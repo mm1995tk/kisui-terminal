@@ -406,21 +406,18 @@ export function createTabs(deps: {
   async function addWorkspaceTab(gid: string, what: NewTabKind) {
     const g = untrack(gws).list.find((x) => x.id === gid);
     if (!g) return;
-    const up = (m: string) => states()[m]?.kind === "connected";
-    const rep = repTerm(g, untrack(focus), up);
+    // 今のタブは、フォーカスが移る前に 1 回だけ決める（待ったあとに読み直さない）
+    const s = startFrom(g);
     const inside = untrack(currentGws)?.id === gid;
     if (!inside) {
-      if (rep) await switchWorkspace(rep.target, rep.ws);
+      if (s) await switchWorkspace(s.target, s.from);
       else showGws(gid);
     }
     if (what === "browser") newBrowserTab(g);
     else if (what === "db") deps.db.openPicker(gid);
     // ターミナルのタブが無いワークスペースには、同じマシン・フォルダにする元のタブが無いので、マシンを選ぶ（tab.newPick と同じ）
-    else if (what === "terminal.pick" || !rep) void newTerminalTab(gid);
-    else {
-      const s = startFrom(g);
-      void newTerminalTab(gid, s?.target, s?.dir, undefined, s?.from);
-    }
+    else if (what === "terminal.pick" || !s) void newTerminalTab(gid);
+    else void newTerminalTab(gid, s.target, s.dir, undefined, s.from);
   }
 
   /**
