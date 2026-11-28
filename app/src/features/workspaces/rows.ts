@@ -259,6 +259,35 @@ export function gwsOfShjFocus(
   return undefined;
 }
 
+/**
+ * どのマシンの shj もフォーカスを持っていないとき（kisui serve が workspaces.json から戻して起動した）に、入る GUI のワークスペースと、そこで出すターミナルのタブ。
+ * つながる途中のマシンと、つながったがフォーカスを尋ね終えていないマシンがあるうちは "wait"（そのマシンが覚えているフォーカスに入れるように、待つ）。
+ * 失敗・切断したマシンは待たない。待たなくてよくなったら、並びで最初の、つながっている行。無ければ undefined。
+ * 行が選んだターミナルのタブ（つながっているマシンのもの）を添える。ターミナルのタブが無い行は term を付けない。
+ */
+export function gwsWithoutShjFocus(
+  rows: Row[],
+  machines: { health: Health; focusKnown: boolean }[],
+  /** マシン以外に待つものが済んだか（マシンへのつなぎを始め終えた・内蔵ブラウザのタブを読み終えた）。false なら "wait" */
+  ready: boolean,
+):
+  | { gws: string; term?: { target: string; ws: WorkspaceId } }
+  | "wait"
+  | undefined {
+  if (
+    !ready ||
+    machines.some(
+      (m) => m.health === "pending" || (m.health === "up" && !m.focusKnown),
+    )
+  )
+    return "wait";
+  const r = rows.find((x) => x.health === "up");
+  if (!r) return undefined;
+  return isTermless(r)
+    ? { gws: r.gws }
+    : { gws: r.gws, term: { target: r.target, ws: r.band.id } };
+}
+
 /** サイドバーの 1 行（GUI のワークスペース 1 つ）。帯に、今出しているターミナルのタブのマシンの名前・色・つながりの状態を添える。 */
 export interface Row {
   /** GUI のワークスペースの id（features/workspaces/model.ts） */

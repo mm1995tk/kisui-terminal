@@ -27,6 +27,7 @@ import {
   stepRow,
   rowNear,
   gwsOfShjFocus,
+  gwsWithoutShjFocus,
   shownIsPage,
   focusedRow,
   unsetTitle,
@@ -401,6 +402,114 @@ describe("gwsOfShjFocus（今いるワークスペースが無いときに入る
   it("どのワークスペースにも入っていない・フォーカスが無ければ undefined", () => {
     assert.equal(gwsOfShjFocus(state, { a: "gone", b: null }), undefined);
     assert.equal(gwsOfShjFocus(state, {}), undefined);
+  });
+});
+
+describe("gwsWithoutShjFocus（shj のフォーカスがどこにも無いときに入る先）", () => {
+  const up: SessionState = { kind: "connected", hello: {} as never };
+  const lists = {
+    a: [ws({ id: "a1", root: "/a" })],
+    b: [ws({ id: "b1", root: "/b" })],
+  };
+
+  it("フォーカスが無いマシンだけなら、並びで最初の行と、そのタブに入る", () => {
+    const rows = rowsOf(["a", "b"], lists, null, { states: { a: up, b: up } });
+    assert.deepEqual(
+      gwsWithoutShjFocus(
+        rows,
+        [
+          { health: "up", focusKnown: true },
+          { health: "up", focusKnown: true },
+        ],
+        true,
+      ),
+      { gws: rows[0].gws, term: { target: "a", ws: "a1" } },
+    );
+  });
+
+  it("いくつかのマシンのタブがあり、最後に使ったタブのマシンがつながっていなければ、つながっているマシンのタブを渡す", () => {
+    const state: GwsState = {
+      list: [
+        {
+          id: "g1",
+          name: "",
+          num: 1,
+          term: { target: "a", ws: "a1" },
+          tabs: [
+            { kind: "term", target: "a", ws: "a1", title: "" },
+            { kind: "term", target: "b", ws: "b1", title: "" },
+          ],
+        },
+      ],
+    };
+    const rows = rowsOf(["a", "b"], lists, null, {
+      state,
+      states: { b: up },
+    });
+    assert.deepEqual(
+      gwsWithoutShjFocus(
+        rows,
+        [
+          { health: "down", focusKnown: false },
+          { health: "up", focusKnown: true },
+        ],
+        true,
+      ),
+      { gws: "g1", term: { target: "b", ws: "b1" } },
+    );
+  });
+
+  it("つながる途中のマシンや、フォーカスを尋ね終えていないマシンがあるうちは待つ。失敗・切断したマシンは待たない", () => {
+    const rows = rowsOf(["a", "b"], lists, null, { states: { a: up } });
+    assert.equal(
+      gwsWithoutShjFocus(
+        rows,
+        [
+          { health: "up", focusKnown: true },
+          { health: "pending", focusKnown: false },
+        ],
+        true,
+      ),
+      "wait",
+    );
+    assert.equal(
+      gwsWithoutShjFocus(
+        rows,
+        [
+          { health: "up", focusKnown: false },
+          { health: "down", focusKnown: false },
+        ],
+        true,
+      ),
+      "wait",
+    );
+    assert.deepEqual(
+      gwsWithoutShjFocus(
+        rows,
+        [
+          { health: "up", focusKnown: true },
+          { health: "down", focusKnown: false },
+        ],
+        true,
+      ),
+      { gws: rows[0].gws, term: { target: "a", ws: "a1" } },
+    );
+  });
+
+  it("マシン以外に待つものがあるうち（つなぎを始め終えていない・ブラウザのタブを読み終えていない）は待つ", () => {
+    const rows = rowsOf(["a"], { a: lists.a }, null, { states: { a: up } });
+    assert.equal(
+      gwsWithoutShjFocus(rows, [{ health: "up", focusKnown: true }], false),
+      "wait",
+    );
+  });
+
+  it("つながっている行が無ければ undefined", () => {
+    const rows = rowsOf(["a"], { a: lists.a }, null, {});
+    assert.equal(
+      gwsWithoutShjFocus(rows, [{ health: "down", focusKnown: false }], true),
+      undefined,
+    );
   });
 });
 

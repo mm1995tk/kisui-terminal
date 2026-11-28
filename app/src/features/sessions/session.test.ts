@@ -29,6 +29,8 @@ function fakeShell(opts: {
   pingError?: () => { code: number; message: string } | undefined;
   /** workspace.list で返すフォーカス */
   focus?: string | null;
+  /** workspace.list が失敗する */
+  listFails?: boolean;
   /** kisui attach が目印のあとに名乗る自分の kisui（attach.info） */
   attach?: AttachInfo;
   /** serve の版。既定は version "1"・commit "x" */
@@ -126,6 +128,16 @@ function fakeShell(opts: {
           break;
         }
         case "workspace.list":
+          if (opts.listFails) {
+            queueMicrotask(() =>
+              emit(id, {
+                jsonrpc: "2.0",
+                id: msg.id,
+                error: { code: -32000, message: "list failed" },
+              }),
+            );
+            break;
+          }
           reply({
             workspaces: [{ id: `w-${serverOf.get(id)}` }],
             focus: opts.focus ?? null,
@@ -469,6 +481,34 @@ describe("Session", () => {
     });
     await new Promise((r) => setTimeout(r, 10));
     assert.deepEqual(seen, ["w-A", null]);
+    await s.close();
+  });
+
+  it("kisui serve が workspaces.json から戻して起動し、フォーカスが無くても、尋ね終えたら focusKnown になり、onFocus に null を知らせる", async () => {
+    const f = fakeShell({ serverIds: ["A"], focus: null });
+    const s = new Session(f.api, "h", fast);
+    const seen: (string | null)[] = [];
+    s.onFocus((id) => seen.push(id));
+    s.start();
+    await waitFor(s, (st) => st.kind === "connected");
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(s.focus, null);
+    assert.equal(s.focusKnown, true);
+    assert.deepEqual(seen, [null]);
+    await s.close();
+  });
+
+  it("workspace.list が失敗しても、接続が切れていなければ、尋ね終えたことにして onFocus に知らせる", async () => {
+    const f = fakeShell({ serverIds: ["A"], listFails: true });
+    const s = new Session(f.api, "h", fast);
+    const seen: (string | null)[] = [];
+    s.onFocus((id) => seen.push(id));
+    s.start();
+    await waitFor(s, (st) => st.kind === "connected");
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(s.focus, null);
+    assert.equal(s.focusKnown, true);
+    assert.deepEqual(seen, [null]);
     await s.close();
   });
 
