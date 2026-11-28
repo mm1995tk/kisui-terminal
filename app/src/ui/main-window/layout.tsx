@@ -28,6 +28,8 @@ export function MainWindowLayout(props: {
   sidebarWidth: number;
   /** CHANGES の一覧の高さ（px） */
   changesHeight: number;
+  /** CHANGES の一覧の高さを境目で決めたか（決めていれば行が少なくてもその高さを保つ。決めていなければ changesHeight は上限で、行の数の高さまで縮む） */
+  changesFixed: boolean;
   /** 右の欄の配置（サイドバーの幅の上限で、どのペインにも 20 列残す。分けていなければ undefined） */
   termLayout: PaneLayout | undefined;
   /** タブの段の高さの上限（サイドバーの高さに対する %） */
@@ -57,6 +59,7 @@ export function MainWindowLayout(props: {
       data-resizing={props.resizing ? "" : undefined}
       data-lit-changes={props.litChanges ? "" : undefined}
       data-lit-tabs={props.litTabs ? "" : undefined}
+      data-changes-fixed={props.changesFixed ? "" : undefined}
       data-sidebar={props.sidebarOpen ? "open" : "closed"}
       style={{
         "--sidebar-w": `${props.sidebarWidth}px`,
