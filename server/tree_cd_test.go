@@ -26,17 +26,17 @@ func TestTermCdMovesShell(t *testing.T) {
 	root := normalizePath(t.TempDir())
 	_, sock := startFastWith(t, func(o *Options) { o.StartDir = root })
 	c, nt := termClient(t, sock)
-	_, primary := createWS(t, c)
+	_, first := createWS(t, c)
 	dir := filepath.Join(root, "it's a dir")
 	if err := os.Mkdir(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := call(t, c, "term.cd", map[string]any{"termId": primary, "path": dir}, nil); err != nil {
+	if err := call(t, c, "term.cd", map[string]any{"termId": first, "path": dir}, nil); err != nil {
 		t.Fatal(err)
 	}
-	call(t, c, "term.input", map[string]any{"termId": primary, "data": b64("pwd\n")}, nil)
+	call(t, c, "term.input", map[string]any{"termId": first, "data": b64("pwd\n")}, nil)
 	waitFor(t, "shell is in the folder", func() bool {
-		out, _ := nt.output(t, primary)
+		out, _ := nt.output(t, first)
 		return strings.Contains(string(out), dir+"\r\n")
 	})
 }
@@ -45,11 +45,11 @@ func TestTermCdMovesShell(t *testing.T) {
 func TestTermCdBusyWhenProgramRuns(t *testing.T) {
 	srv, sock := startFast(t)
 	c, _ := termClient(t, sock)
-	_, primary := createWS(t, c)
-	call(t, c, "term.input", map[string]any{"termId": primary, "data": b64("sleep 60\n")}, nil)
-	tm, _ := srv.terms.get(primary)
+	_, first := createWS(t, c)
+	call(t, c, "term.input", map[string]any{"termId": first, "data": b64("sleep 60\n")}, nil)
+	tm, _ := srv.terms.get(first)
 	waitFor(t, "program running", tm.busy)
-	err := c.Call(context.Background(), "term.cd", map[string]any{"termId": primary, "path": "/"}, nil)
+	err := c.Call(context.Background(), "term.cd", map[string]any{"termId": first, "path": "/"}, nil)
 	if !isCode(err, rpc.CodeBusy) {
 		t.Fatalf("err = %v", err)
 	}

@@ -20,7 +20,7 @@ export type TerminalWindowKey =
   | { kind: "split" }
   /** 選んでいるペインを、その向きの隣と入れ替える */
   | { kind: "swap"; dir: Direction }
-  /** 選んでいるペインを閉じる（プライマリは閉じない） */
+  /** 選んでいるペインを閉じる */
   | { kind: "close" }
   /** フォーカスしているペインだけを出す・全部を戻す */
   | { kind: "zoom" }
@@ -109,8 +109,6 @@ export interface TerminalWindowState {
   splitting: boolean;
   /** ペインを出せない間か */
   empty: boolean;
-  /** 選んでいるペインがプライマリか（プライマリは閉じられない） */
-  primary: boolean;
   /** 選んでいるペインに、入れ替えられる隣があるか */
   swappable: boolean;
   /** フォーカスしているペインだけを出す・全部を戻すことができるか */
@@ -154,7 +152,7 @@ export function terminalWindowFooter(s: TerminalWindowState): FooterRow[] {
       items: [
         ...on(live, item("s", "termWindow.keys.split")),
         ...on(live && s.swappable, item("H J K L", "termWindow.keys.swap")),
-        ...on(live && !s.primary, item("x", "termWindow.keys.close")),
+        ...on(live, item("x", "termWindow.keys.close")),
       ],
     },
     {

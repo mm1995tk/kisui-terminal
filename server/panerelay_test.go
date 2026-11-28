@@ -16,10 +16,10 @@ func TestPaneCmdRelay(t *testing.T) {
 	t.Setenv("HOME", normalizePath(t.TempDir()))
 	srv, sock := startFast(t)
 	c, nt := termClient(t, sock)
-	_, primary := createWS(t, c)
-	token := termToken(t, srv, primary)
+	_, first := createWS(t, c)
+	token := termToken(t, srv, first)
 	do := func(rq panecmd.Request) panecmd.Reply {
-		rq.Pane, rq.Token = primary, token
+		rq.Pane, rq.Token = first, token
 		return paneCmdDo(t, sock, rq)
 	}
 
@@ -129,8 +129,8 @@ func TestPaneRun(t *testing.T) {
 	t.Setenv("HOME", normalizePath(t.TempDir()))
 	srv, sock := startFastAll(t)
 	c, _ := termClient(t, sock)
-	_, primary := createWS(t, c)
-	tm, err := srv.terms.get(primary)
+	_, first := createWS(t, c)
+	tm, err := srv.terms.get(first)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -146,13 +146,13 @@ func TestPaneRun(t *testing.T) {
 	}
 
 	r := run(map[string]any{"cmd": "list"})
-	if !r.OK || len(r.Panes) != 1 || r.Panes[0].ID != primary || r.Panes[0].Name != "foo" || r.Panes[0].Self {
+	if !r.OK || len(r.Panes) != 1 || r.Panes[0].ID != first || r.Panes[0].Name != "foo" || r.Panes[0].Self {
 		t.Fatalf("list: %+v", r)
 	}
-	if r := run(map[string]any{"cmd": "send", "to": "foo", "text": "echo hi"}); !r.OK || r.ID != primary {
+	if r := run(map[string]any{"cmd": "send", "to": "foo", "text": "echo hi"}); !r.OK || r.ID != first {
 		t.Fatalf("send: %+v", r)
 	}
-	if r := run(map[string]any{"cmd": "read", "to": "foo"}); !r.OK || r.ID != primary {
+	if r := run(map[string]any{"cmd": "read", "to": "foo"}); !r.OK || r.ID != first {
 		t.Fatalf("read: %+v", r)
 	}
 	for _, rq := range []map[string]any{
@@ -183,8 +183,8 @@ func TestPaneRelayWaitsAndWithdraws(t *testing.T) {
 	t.Cleanup(func() { paneRelayWait = old })
 	srv, sock := startFast(t)
 	c, nt := termClient(t, sock)
-	_, primary := createWS(t, c)
-	token := termToken(t, srv, primary)
+	_, first := createWS(t, c)
+	token := termToken(t, srv, first)
 	var hello HelloResult
 	if err := c.Call(context.Background(), "session.hello", map[string]any{"protocol": Protocol, "client": map[string]any{"name": "t"}}, &hello); err != nil {
 		t.Fatal(err)
@@ -193,7 +193,7 @@ func TestPaneRelayWaitsAndWithdraws(t *testing.T) {
 		t.Fatalf("capabilities: %v", hello.Capabilities)
 	}
 	start := time.Now()
-	r := paneCmdDo(t, sock, panecmd.Request{Cmd: "open-tab", Machine: "local", Workspace: "w", Name: "x", Pane: primary, Token: token})
+	r := paneCmdDo(t, sock, panecmd.Request{Cmd: "open-tab", Machine: "local", Workspace: "w", Name: "x", Pane: first, Token: token})
 	if r.OK || !strings.Contains(r.Error, "did not answer in time") {
 		t.Fatalf("no answer: %+v", r)
 	}
@@ -218,9 +218,9 @@ func TestPaneRelayWaitsAndWithdraws(t *testing.T) {
 		t.Fatalf("withdraws another request: %+v %+v", relay, cancel)
 	}
 	// 頼んだペインの id と、作るタブに持たせる系譜（自分の serverId 付き）も渡している
-	want := []paneOrigin{{Server: srv.ServerID(), Pane: primary}}
-	if relay.Pane != primary || !slices.Equal(relay.Ancestry, want) {
-		t.Fatalf("pane.relay: %+v, want pane %s and ancestry %+v", relay, primary, want)
+	want := []paneOrigin{{Server: srv.ServerID(), Pane: first}}
+	if relay.Pane != first || !slices.Equal(relay.Ancestry, want) {
+		t.Fatalf("pane.relay: %+v, want pane %s and ancestry %+v", relay, first, want)
 	}
 }
 

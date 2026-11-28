@@ -91,7 +91,7 @@ func (m *termManager) find(target string) (*terminal, error) {
 
 // paneList は kisui pane list。この serve のターミナル（どのワークスペースのものでも）のうち、caller のペインから届くもの
 // （panereach.go。自分と、自分が作ったペインの先。設定で広げていれば全部）を、ワークスペースを作った順に、
-// それぞれのプライマリターミナルを先にして返す。self は頼んだターミナル。Window のワークスペース（Workspace・WorkspaceName）は、
+// その中は作った順（id の順）にして返す。self は頼んだターミナル。Window のワークスペース（Workspace・WorkspaceName）は、
 // Window が最後に知らせたもの（gws.go。Window が閉じていても出す。知らされていなければ空）。
 func (s *Server) paneList(caller paneOrigin, self string) []panecmd.PaneInfo {
 	type tab struct {
@@ -116,7 +116,7 @@ func (s *Server) paneList(caller paneOrigin, self string) []panecmd.PaneInfo {
 			continue
 		}
 		t.mu.Lock()
-		p := panecmd.PaneInfo{ID: t.id, Name: t.name, Tab: t.wsID, Cwd: t.cwd, Title: t.title, Primary: t.primary, Alive: t.alive, Self: t.id == self}
+		p := panecmd.PaneInfo{ID: t.id, Name: t.name, Tab: t.wsID, Cwd: t.cwd, Title: t.title, Alive: t.alive, Self: t.id == self}
 		t.mu.Unlock()
 		// このマシンのペインのうち、このペインを作った側（系譜。panereach.go）
 		for _, o := range t.ancestors {
@@ -140,12 +140,6 @@ func (s *Server) paneList(caller paneOrigin, self string) []panecmd.PaneInfo {
 		}
 		if c := cmp.Compare(a.Tab, b.Tab); c != 0 {
 			return c
-		}
-		if a.Primary != b.Primary {
-			if a.Primary {
-				return -1
-			}
-			return 1
 		}
 		return termIDNum(a.ID) - termIDNum(b.ID)
 	})

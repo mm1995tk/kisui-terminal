@@ -217,7 +217,7 @@ export const en = {
   "err.changes.op": "The CHANGES operation failed",
   "err.cd.send": "Could not send cd to the terminal",
   "err.cd.running":
-    "A program is running in the primary terminal. Finish it and try again.",
+    "A program is running in the terminal. Finish it and try again.",
   "err.url.open": "Could not open the URL",
   "err.download.open": "Could not open {name}",
   "err.download.reveal": "Could not show the folder of {name}",
@@ -595,7 +595,6 @@ export const en = {
   "termWindow.kind.video": "Video",
   "termWindow.kind.image": "Image",
   "termWindow.kind.pdf": "PDF",
-  "termWindow.primary": "primary",
   "termWindow.focused": "focused",
   "termWindow.hidden": "hidden",
   "termWindow.keys.split": "split",
@@ -609,7 +608,6 @@ export const en = {
   "termWindow.foot.tab": "This terminal tab",
   "termWindow.foot.split": "Split direction",
   "termWindow.note.split": "Choose the direction to split with h j k l.",
-  "termWindow.note.primary": "The primary pane cannot be closed.",
   "termWindow.note.zoom":
     "This tab has only one pane, so there is no pane to hide.",
   "place.termWindow.title": "Terminal tab dialog",

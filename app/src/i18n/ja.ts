@@ -219,7 +219,7 @@ export const ja: Record<Key, string> = {
   "err.changes.op": "CHANGES の操作ができませんでした",
   "err.cd.send": "ターミナルに cd を送れませんでした",
   "err.cd.running":
-    "プライマリターミナルでプログラムが動いています。終わらせてからもう一度試してください。",
+    "ターミナルでプログラムが動いています。終わらせてからもう一度試してください。",
   "err.url.open": "URL を開けませんでした",
   "err.download.open": "{name} を開けませんでした",
   "err.download.reveal": "{name} のフォルダを表示できませんでした",
@@ -596,7 +596,6 @@ export const ja: Record<Key, string> = {
   "termWindow.kind.video": "動画",
   "termWindow.kind.image": "画像",
   "termWindow.kind.pdf": "PDF",
-  "termWindow.primary": "プライマリ",
   "termWindow.focused": "フォーカス中",
   "termWindow.hidden": "隠している",
   "termWindow.keys.split": "split",
@@ -610,7 +609,6 @@ export const ja: Record<Key, string> = {
   "termWindow.foot.tab": "このターミナルのタブ",
   "termWindow.foot.split": "分ける向き",
   "termWindow.note.split": "分ける向きを h j k l で選びます。",
-  "termWindow.note.primary": "プライマリのペインは閉じられません。",
   "termWindow.note.zoom":
     "このタブのペインは 1 つだけなので、隠すペインがありません。",
   "place.termWindow.title": "Terminal tab dialog",

@@ -97,23 +97,6 @@ func (s *Server) collectLinks(st *handoverState, fds *fdList) error {
 		}
 		st.Links = append(st.Links, handoverLink{Workspace: claim.wsID, Pane: claim.Pane, FD: fd, Pending: l.pending()})
 	}
-	// プライマリターミナルの shj の接続を先に（#551 より前の serve は、ワークスペースごとに最初の 1 本を、Shj の接続として受け取る）
-	w := s.ws
-	w.mu.Lock()
-	inPrimary := func(l handoverLink) bool {
-		x := w.reg[l.Workspace]
-		return x != nil && x.primary == l.Pane
-	}
-	slices.SortStableFunc(st.Links, func(a, b handoverLink) int {
-		switch pa, pb := inPrimary(a), inPrimary(b); {
-		case pa == pb:
-			return 0
-		case pa:
-			return -1
-		}
-		return 1
-	})
-	w.mu.Unlock()
 	return nil
 }
 
@@ -123,17 +106,11 @@ func (s *Server) collectWorkspaces(st *handoverState) {
 	w.mu.Lock()
 	st.NextWorkspace, st.NextExtra, st.Focus = w.next, w.nextExtra, w.focus
 	for _, x := range w.reg {
-		hw := handoverWS{ID: x.id, Seq: x.seq, Focus: x.focus, FocusTerm: x.focusTerm, Label: x.label, Shell: x.shell, Gws: x.gws, Primary: x.primary, Layout: x.layout, Extras: slices.Clone(x.extras)}
-		if l := w.list[x.id]; l != nil && l.Kind != nil {
-			hw.Root, hw.Kind = l.root, *l.Kind
-		}
+		hw := handoverWS{ID: x.id, Seq: x.seq, Focus: x.focus, FocusTerm: x.focusTerm, Label: x.label, Shell: x.shell, Gws: x.gws, Layout: x.layout, Extras: slices.Clone(x.extras)}
 		for _, c := range x.shjs {
 			hs := handoverShj{Pane: c.Pane, Linked: x.linked == c, Socket: c.Socket, PID: c.PID, File: c.File, Diff: c.Diff,
 				Panes: slices.Clone(c.panes), Extras: slices.Clone(c.extras)}
 			hw.Shjs = append(hw.Shjs, hs)
-			if c.Pane == x.primary {
-				hw.Shj = &hs
-			}
 		}
 		st.Workspaces = append(st.Workspaces, hw)
 	}
@@ -148,7 +125,7 @@ func (s *Server) collectTerms(st *handoverState, fds *fdList) error {
 	s.terms.mu.Unlock()
 	for _, t := range s.terms.all() {
 		t.mu.Lock()
-		ht := handoverTerm{ID: t.id, PID: t.pid, FD: -1, Cwd: t.cwd, Workspace: t.wsID, Primary: t.primary, KeepOnExit: t.keepOnExit, Token: t.token,
+		ht := handoverTerm{ID: t.id, PID: t.pid, FD: -1, Cwd: t.cwd, Workspace: t.wsID, KeepOnExit: t.keepOnExit, Token: t.token,
 			Cols: t.cols, Rows: t.rows, Title: t.title, Name: t.name, Ancestors: t.ancestors, Alive: t.alive, Sent: t.sent, Acked: t.acked}
 		ht.RingStart, ht.Ring = t.ringBytes(t.oldest(), t.total)
 		ptmx := t.ptmx

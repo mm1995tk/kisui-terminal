@@ -14,8 +14,6 @@ export interface PaneCell {
   id: string;
   /** ターミナルか、ターミナルでないペインの種類 */
   kind: "terminal" | ExtraPane["kind"];
-  /** プライマリターミナル（閉じられない） */
-  primary: boolean;
   /** ペインの名前（kisui pane title）。付けていなければ undefined */
   title?: string;
   /** ターミナルでないペインが出しているファイルの名前（パスの最後の部分） */
@@ -30,7 +28,7 @@ export interface PaneCell {
 
 /** 地図の元になる、ターミナルのタブのペインの並び（TermGroup が満たす）。 */
 export interface PaneSource {
-  readonly list: readonly { id: string; primary: boolean }[];
+  readonly list: readonly { id: string }[];
   readonly extras: readonly ExtraPane[];
   readonly layout: PaneLayout | undefined;
   readonly titles: Readonly<Record<string, string>>;
@@ -72,10 +70,9 @@ export function paneCells(
       hidden: zoomed && cell.id !== g.activeId,
     });
   };
-  for (const l of g.list)
-    push({ id: l.id, kind: "terminal", primary: l.primary });
+  for (const l of g.list) push({ id: l.id, kind: "terminal" });
   for (const x of g.extras)
-    push({ id: x.id, kind: x.kind, primary: false, file: baseName(x.path) });
+    push({ id: x.id, kind: x.kind, file: baseName(x.path) });
   return out;
 }
 

@@ -204,7 +204,7 @@ func TestProxyEnvForNewPanesOfAWorkspace(t *testing.T) {
 	_, sock, dir := startProxyServe(t, roots)
 	c, nt := termClient(t, sock)
 	ctx := context.Background()
-	wsID, primary := createWS(t, c)
+	wsID, first := createWS(t, c)
 	other, _ := createWS(t, c)
 	st := proxyStart(t, c, map[string]any{"workspaceId": wsID})
 	if st.Scope != "ws:"+wsID || st.WorkspaceID != wsID {
@@ -237,7 +237,7 @@ func TestProxyEnvForNewPanesOfAWorkspace(t *testing.T) {
 		t.Errorf("a pane opened after proxy.start: %s, want %s", got, want)
 	}
 	// 先に開いていたペインと、ほかのワークスペースのペインには渡らない
-	if got := echo(primary); got != "[][][]" {
+	if got := echo(first); got != "[][][]" {
 		t.Errorf("the pane opened before proxy.start: %s", got)
 	}
 	if got := echo(createTerm(t, c, map[string]any{"workspaceId": other})); got != "[][][]" {

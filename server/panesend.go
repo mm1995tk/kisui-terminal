@@ -18,14 +18,13 @@ import (
 
 // 断る理由（errors.Is で見分けられる）。
 var (
-	errSendControl  = errors.New("the text has a control character (send keys such as esc or ctrl+c with kisui pane keys)")
-	errSendTooLong  = errors.New("the text is too long")
-	errSendInvalid  = errors.New("the text is not valid UTF-8")
-	errNoKeys       = errors.New("no key to send")
-	errTooManyKeys  = errors.New("too many keys")
-	errUnknownKey   = errors.New("unknown key")
-	errPaneEnded    = errors.New("the program of the pane has ended")
-	errClosePrimary = errors.New("the primary terminal of a tab is not closed by itself: it closes with its tab (close the tab in the window)")
+	errSendControl = errors.New("the text has a control character (send keys such as esc or ctrl+c with kisui pane keys)")
+	errSendTooLong = errors.New("the text is too long")
+	errSendInvalid = errors.New("the text is not valid UTF-8")
+	errNoKeys      = errors.New("no key to send")
+	errTooManyKeys = errors.New("too many keys")
+	errUnknownKey  = errors.New("unknown key")
+	errPaneEnded   = errors.New("the program of the pane has ended")
 )
 
 // maxSendText は kisui pane send で 1 度に送れる文字の長さ（バイト）。
@@ -132,16 +131,13 @@ func (t *terminal) typeIn(chunks [][]byte) error {
 	return nil
 }
 
-// closeByName は kisui pane close。プライマリターミナルは閉じない（タブといっしょに閉じる。GUI の term.close と同じ）。
+// closeByName は kisui pane close。どのペインも閉じる（GUI の term.close と同じ。タブの最後のターミナルなら、タブも閉じる）。
 func (w *wsManager) closeByName(target string) (string, error) {
 	t, err := w.srv.terms.find(target)
 	if err != nil {
 		return "", err
 	}
-	if !w.closeSplit(t.id) {
-		return "", fmt.Errorf("%w: %s", errClosePrimary, t.id)
-	}
-	w.recompute() // workspace.changed で GUI に届き、ペインが消える
+	w.closeTerminal(t.id) // workspace.changed で GUI に届き、ペインが消える
 	return t.id, nil
 }
 

@@ -59,10 +59,10 @@ func TestWindowRun(t *testing.T) {
 	t.Setenv("HOME", normalizePath(t.TempDir()))
 	srv, sock := startFast(t)
 	c, nt := windowClient(t, sock, CapWindowRun)
-	ws, primary := createWS(t, c)
-	token := termToken(t, srv, primary)
+	ws, first := createWS(t, c)
+	token := termToken(t, srv, first)
 	do := func(rq panecmd.Request) panecmd.Reply {
-		rq.Cmd, rq.Pane, rq.Token = "window", primary, token
+		rq.Cmd, rq.Pane, rq.Token = "window", first, token
 		return paneCmdDo(t, sock, rq)
 	}
 
@@ -71,7 +71,7 @@ func TestWindowRun(t *testing.T) {
 		done <- do(panecmd.Request{Command: "tab.rename", Args: json.RawMessage(`{"tab":"a","name":"b"}`)})
 	}()
 	p := nthWindowRun(t, nt, 1)
-	if p.ID == "" || p.Pane != primary || p.Tab != ws || p.Command != "tab.rename" || string(p.Args) != `{"tab":"a","name":"b"}` {
+	if p.ID == "" || p.Pane != first || p.Tab != ws || p.Command != "tab.rename" || string(p.Args) != `{"tab":"a","name":"b"}` {
 		t.Fatalf("window.run: %+v", p)
 	}
 	if err := c.Notify("window.ran", map[string]any{"id": p.ID, "result": map[string]any{"id": "w1"}}); err != nil {
@@ -117,7 +117,7 @@ func TestWindowRun(t *testing.T) {
 	}
 
 	// 秘密が合わなければ、Pane の中でない
-	if r := paneCmdDo(t, sock, panecmd.Request{Cmd: "window", Command: "tab.list", Pane: primary, Token: "x"}); r.Code != panecmd.CodeNotInPane {
+	if r := paneCmdDo(t, sock, panecmd.Request{Cmd: "window", Command: "tab.list", Pane: first, Token: "x"}); r.Code != panecmd.CodeNotInPane {
 		t.Fatalf("wrong token: %+v", r)
 	}
 }
@@ -127,8 +127,8 @@ func TestWindowRunNoWindowAndOldWindow(t *testing.T) {
 	t.Setenv("HOME", normalizePath(t.TempDir()))
 	srv, sock := startFast(t)
 	c, nt := windowClient(t, sock) // 印の無い Window
-	_, primary := createWS(t, c)
-	rq := panecmd.Request{Cmd: "window", Command: "tab.list", Pane: primary, Token: termToken(t, srv, primary)}
+	_, first := createWS(t, c)
+	rq := panecmd.Request{Cmd: "window", Command: "tab.list", Pane: first, Token: termToken(t, srv, first)}
 	if r := paneCmdDo(t, sock, rq); r.OK || !strings.Contains(r.Error, "older than this kisui") {
 		t.Fatalf("an old window: %+v", r)
 	}
@@ -153,9 +153,9 @@ func TestWindowRunWithdraws(t *testing.T) {
 	t.Cleanup(func() { windowRunLongWait = old })
 	srv, sock := startFast(t)
 	c, nt := windowClient(t, sock, CapWindowRun)
-	_, primary := createWS(t, c)
+	_, first := createWS(t, c)
 	start := time.Now()
-	r := paneCmdDo(t, sock, panecmd.Request{Cmd: "window", Command: "clipboard.history", Long: true, Pane: primary, Token: termToken(t, srv, primary)})
+	r := paneCmdDo(t, sock, panecmd.Request{Cmd: "window", Command: "clipboard.history", Long: true, Pane: first, Token: termToken(t, srv, first)})
 	if r.OK || !strings.Contains(r.Error, "did not answer in time") {
 		t.Fatalf("no answer: %+v", r)
 	}

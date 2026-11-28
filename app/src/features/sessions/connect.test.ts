@@ -2,7 +2,13 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import type { AskpassRequest, ClosedEvent, ShellApi } from "./shell.ts";
-import { connectShj, ConnectError, ShjMissingError } from "./connect.ts";
+import {
+  connectShj,
+  ConnectError,
+  PREVIOUS_MAJOR,
+  PROTOCOL,
+  ShjMissingError,
+} from "./connect.ts";
 
 type Handlers = {
   line: ((e: { id: string; line: string }) => void)[];
@@ -10,7 +16,11 @@ type Handlers = {
   askpass: ((e: AskpassRequest) => void)[];
 };
 
-function fakeApi(onConnect: (h: Handlers, id: string, target: string) => void) {
+function fakeApi(
+  onConnect: (h: Handlers, id: string, target: string) => void,
+  /** serve が話す major（既定は Window と同じ）。違う major の session.hello は incompatible_protocol で断る */
+  serveMajor: number = PROTOCOL.major,
+) {
   const h: Handlers = { line: [], closed: [], askpass: [] };
   const sent: { id: string; text: string }[] = [];
   const connects: { id: string; target: string }[] = [];
@@ -48,7 +58,27 @@ function fakeApi(onConnect: (h: Handlers, id: string, target: string) => void) {
           ),
         );
       }
-      if (msg.method === "session.hello") {
+      if (
+        msg.method === "session.hello" &&
+        msg.params.protocol.major !== serveMajor
+      ) {
+        queueMicrotask(() =>
+          h.line.forEach((f) =>
+            f({
+              id,
+              line: JSON.stringify({
+                jsonrpc: "2.0",
+                id: msg.id,
+                error: {
+                  code: -32001,
+                  message: `incompatible protocol: server speaks major ${serveMajor}`,
+                  data: { protocol: { major: serveMajor, minor: 1 } },
+                },
+              }),
+            }),
+          ),
+        );
+      } else if (msg.method === "session.hello") {
         queueMicrotask(() =>
           h.line.forEach((f) =>
             f({
@@ -57,7 +87,7 @@ function fakeApi(onConnect: (h: Handlers, id: string, target: string) => void) {
                 jsonrpc: "2.0",
                 id: msg.id,
                 result: {
-                  protocol: { major: 4, minor: 0 },
+                  protocol: { major: serveMajor, minor: 0 },
                   encoding: "json",
                   shj: { version: "1", commit: "x", channel: "stable" },
                   serverId: "s",
@@ -110,6 +140,44 @@ describe("connectShj", () => {
     await c.close();
     assert.ok(f.disconnects.includes("t1"));
     assert.equal(f.h.line.length, 0, "聞くのをやめている");
+  });
+
+  it("1 つ前の major の serve には、その major で session.hello を通し直し、切り替え用の接続の印を付ける（#552）", async () => {
+    const mark = (h: Handlers, id: string) =>
+      h.line.forEach((fn) => fn({ id, line: "@@shj-rpc 1@@" }));
+    const same = fakeApi(mark);
+    const c0 = await connectShj(same.api, "h", { id: "s0" });
+    assert.equal(c0.incompatible, undefined);
+    assert.deepEqual(JSON.parse(same.sent[0].text).params.protocol, PROTOCOL);
+    await c0.close();
+
+    const old = fakeApi(mark, PREVIOUS_MAJOR);
+    const c1 = await connectShj(old.api, "h", { id: "s1" });
+    const hellos = old.sent
+      .map((x) => JSON.parse(x.text))
+      .filter((m) => m.method === "session.hello");
+    assert.deepEqual(
+      hellos.map((m) => m.params.protocol.major),
+      [PROTOCOL.major, PREVIOUS_MAJOR],
+    );
+    assert.match(c1.incompatible ?? "", /incompatible protocol/);
+    assert.equal(c1.hello.protocol.major, PREVIOUS_MAJOR);
+    await c1.close();
+
+    // それより古い major・新しい major の serve には、つながらない
+    for (const major of [PREVIOUS_MAJOR - 1, PROTOCOL.major + 1]) {
+      const f = fakeApi(mark, major);
+      await assert.rejects(
+        connectShj(f.api, "h", { id: `s${major}` }),
+        (e: unknown) =>
+          e instanceof ConnectError && /incompatible protocol/.test(e.message),
+      );
+      assert.equal(
+        f.sent.filter((x) => JSON.parse(x.text).method === "session.hello")
+          .length,
+        1,
+      );
+    }
   });
 
   it("ssh が終わって失敗したら標準エラー付きの ConnectError", async () => {

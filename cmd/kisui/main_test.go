@@ -109,7 +109,7 @@ func TestParseSplitName(t *testing.T) {
 
 func TestWritePaneList(t *testing.T) {
 	panes := []panecmd.PaneInfo{
-		{ID: "t1", Workspace: "gabcdefghij", WorkspaceName: "作業用", Tab: "w1", TabName: "repo", Cwd: "/src/repo", Primary: true, Alive: true, Self: true},
+		{ID: "t1", Workspace: "gabcdefghij", WorkspaceName: "作業用", Tab: "w1", TabName: "repo", Cwd: "/src/repo", Alive: true, Self: true},
 		{ID: "t2", Name: "reviewer", Tab: "w1", TabName: "repo", Cwd: "/src/repo", Title: "a\tb", Alive: false},
 	}
 	var b strings.Builder
@@ -124,7 +124,7 @@ func TestWritePaneList(t *testing.T) {
 	if !strings.Contains(lines[1], "gabcdefghij 作業用  w1 repo") || !strings.Contains(lines[2], "reviewer  -") {
 		t.Errorf("the workspace column:\n%s", b.String())
 	}
-	if !strings.HasPrefix(lines[1], "* t1") || !strings.Contains(lines[1], "w1 repo") || !strings.Contains(lines[1], i18n.T("pane.list.primary")) {
+	if !strings.HasPrefix(lines[1], "* t1") || !strings.Contains(lines[1], "w1 repo") {
 		t.Errorf("the line of the own pane: %q", lines[1])
 	}
 	if !strings.HasPrefix(lines[2], "  t2") || !strings.Contains(lines[2], "reviewer") || !strings.Contains(lines[2], "a b") || !strings.Contains(lines[2], i18n.T("pane.list.ended")) {

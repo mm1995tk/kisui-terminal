@@ -354,7 +354,6 @@ export function TerminalView(props: {
     <div
       class="terminal-cell"
       data-active={props.active ? "" : undefined}
-      data-primary={props.link?.primary ? "" : undefined}
       data-loading={drawn() ? undefined : ""}
       data-leaving={props.leaving ? "" : undefined}
       hidden={props.hidden}

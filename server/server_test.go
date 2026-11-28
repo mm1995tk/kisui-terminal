@@ -20,7 +20,7 @@ func start(t *testing.T) (*Server, string) {
 // startWith は start に、Options を変える関数を足したもの。
 func startWith(t *testing.T, mod func(*Options)) (*Server, string) {
 	t.Helper()
-	t.Setenv("SHELL", "/bin/sh") // workspace.create のプライマリターミナルのシェル
+	t.Setenv("SHELL", "/bin/sh") // workspace.create の最初のターミナルのシェル
 	// Unix ソケットのパスは短くないと作れない。
 	dir, err := os.MkdirTemp("", "shjsrv")
 	if err != nil {

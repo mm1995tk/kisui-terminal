@@ -38,9 +38,18 @@ import (
 // CapHandover は session.hello の capabilities に入れる、server.handover を受けられる印。
 const CapHandover = "server.handover"
 
-// handoverVersions は、この serve が話せる引き継ぎの手順とデータの形の版（古い側でも新しい側でも）。
-// 形を変えるときは版を足し、古い版もしばらく話せるようにしておく（前後の版どうしで引き継げるように）。
-var handoverVersions = []int{1}
+// handoverVersions は、この serve が新しい側として受け取れる、引き継ぎの手順とデータの形の版。
+// 形を変えるときは版を足し、古い版もしばらく受け取れるようにしておく（前の版の serve から引き継げるように）。
+//
+//   - 版 1：ワークスペースにプライマリターミナルがあった形（ターミナルの primary、ワークスペースの primary・shj）。
+//   - 版 2（#552）：プライマリターミナルの区別が無い形。ペインを閉じない印はターミナルごと（keepOnExit）。
+var handoverVersions = []int{1, 2}
+
+// handoverWriteVersion は、この serve が古い側として渡す版。版 1 を渡すには、プライマリターミナルを決めて入れる必要があり、
+// この serve にはその区別がもう無いので、版 1 しか受け取れない serve（#552 より前）には引き継がずに断る
+// （GUI は Window と同じ版の serve に引き継がせるので、起きるのは、古い Window が新しい serve につないだときだけ。
+// そのときは protocol.major が合わず、引き継ぎを頼む前に session.hello が断る）。
+const handoverWriteVersion = 2
 
 const (
 	// handoverHelloTimeout は、新しい serve が起動して hello を返すまで待つ時間。
@@ -79,7 +88,7 @@ type handoverMsg struct {
 	State    *handoverState `json:"state,omitempty"`
 }
 
-// handoverState は古い serve から新しい serve へ渡す状態（版 1）。fd は、state の後に送る fd の並びの位置。
+// handoverState は古い serve から新しい serve へ渡す状態。fd は、state の後に送る fd の並びの位置。
 type handoverState struct {
 	Version       int            `json:"version"`
 	SocketPath    string         `json:"socketPath"`
@@ -111,9 +120,8 @@ type handoverTerm struct {
 	FD        int    `json:"fd"` // PTY の master。シェルが終わっていれば -1
 	Cwd       string `json:"cwd"`
 	Workspace string `json:"workspace"`
-	Primary   bool   `json:"primary"`
-	// KeepOnExit は terminal.keepOnExit（kisui pane open のコマンド。終わってもタブを閉じない）。足した項目で、版は上げない。
-	// 古い serve は送らないので、引き継いだコマンドが終わるとタブが閉じる
+	// KeepOnExit は terminal.keepOnExit（kisui pane open のコマンド。終わってもペインを閉じない）。
+	// 版 1 の serve は、プライマリターミナルのコマンドにだけ付けて送る（印の意味は同じなので、そのまま読む）
 	KeepOnExit bool   `json:"keepOnExit,omitempty"`
 	Token      string `json:"token,omitempty"` // 欄の中のコマンドの秘密（panecmd）。無ければその欄から kisui open は使えない
 	Cols       int    `json:"cols"`
@@ -133,10 +141,6 @@ type handoverTerm struct {
 type handoverWS struct {
 	ID  string `json:"id"`
 	Seq int    `json:"seq"`
-	// Root・Kind は、ワークスペースのフォルダと種類。#550 より前の serve は、これをワークスペースの値として持っていた。
-	// この serve は読まない（フォーカスしているペインの cwd から求める）。#550 より前の serve に渡すときのために、いまのフォルダを送る
-	Root string `json:"root,omitempty"`
-	Kind string `json:"kind,omitempty"`
 	// Focus・FocusTerm は、フォーカスしているペインと、最後にフォーカスしていたターミナルのペイン（wsState.focus・focusTerm）。
 	// 足した項目で、版は上げない（古い serve は送らないので、Window が知らせ直すまで focusSource が選ぶ）
 	Focus     string `json:"focus,omitempty"`
@@ -144,12 +148,12 @@ type handoverWS struct {
 	Label     string `json:"label,omitempty"` // ユーザーがつけた名前（wsState.label）。古い serve は送らない
 	Shell     string `json:"shell,omitempty"` // Window が最後に渡したシェル（wsState.shell）。古い serve は送らない
 	Gws       gwsRef `json:"gws,omitzero"`    // Window が最後に知らせた Window のワークスペース（wsState.gws）。古い serve は送らない
-	Primary   string `json:"primary"`
-	// Shj は、プライマリターミナルで連携している shj。#551 より前の serve は、連携をワークスペースに 1 つ（プライマリターミナルの
-	// shj）だけ持っていた。この serve は、Shjs が無いとき（#551 より前の serve から受け取ったとき）だけ読む。
-	// #551 より前の serve に渡すときのために、送り続ける
-	Shj *handoverShj `json:"shj,omitempty"`
-	// Shjs は、ペインごとの連携している shj（名乗った順。wsState.shjs）。足した項目で、版は上げない
+	// Primary と Shj は、版 1 のものを読むためだけにある（この serve は渡さない）。Primary は、そのときのプライマリターミナルの id。
+	// Shj は、プライマリターミナルで連携している shj：#551 より前の serve は、連携をワークスペースに 1 つ（プライマリターミナルの
+	// shj）だけ持っていたので、Shjs が無いときに、ペインが Primary の shj として読む
+	Primary string       `json:"primary,omitempty"`
+	Shj     *handoverShj `json:"shj,omitempty"`
+	// Shjs は、ペインごとの連携している shj（名乗った順。wsState.shjs）
 	Shjs   []handoverShj `json:"shjs,omitempty"`
 	Extras []extraPane   `json:"extras,omitempty"` // 欄の中から開いた、ターミナルでない欄（wsState.extras）
 	// Layout は欄の配置（分割の木）。古い serve は送らない（recompute が欄から作る）
@@ -157,7 +161,7 @@ type handoverWS struct {
 }
 
 type handoverShj struct {
-	// Pane は、その shj が動いているペイン（ターミナルの id）。#551 より前の serve は送らない（プライマリターミナル）
+	// Pane は、その shj が動いているペイン（ターミナルの id）。#551 より前の serve は送らない（版 1 の handoverWS.Primary のペイン）
 	Pane string `json:"pane,omitempty"`
 	// Linked は、リンク（ctl.GUILinkPath）をこの shj に向けているか（wsState.linked）
 	Linked bool             `json:"linked,omitempty"`
@@ -172,8 +176,7 @@ type handoverShj struct {
 // handoverLink は名乗った shj の接続。Pending は古い serve が読んだが、まだ行として扱っていない分。
 type handoverLink struct {
 	Workspace string `json:"workspace"`
-	// Pane は、その shj が動いているペイン（ターミナルの id）。#551 より前の serve は送らない（プライマリターミナル）。
-	// #551 より前の serve は、ワークスペースごとに最初の 1 本だけを受け取るので、プライマリターミナルの shj の接続を先に並べる
+	// Pane は、その shj が動いているペイン（ターミナルの id）。#551 より前の serve は送らない（版 1 の handoverWS.Primary のペイン）
 	Pane    string `json:"pane,omitempty"`
 	FD      int    `json:"fd"`
 	Pending []byte `json:"pending,omitempty"`
@@ -415,15 +418,12 @@ func handoverError(s *Server, what string, err error) error {
 	return rpc.Errorf(rpc.CodeInternalError, "handover failed: %s: %v", what, err)
 }
 
-// pickVersion は、相手の版の一覧と自分の版の一覧の両方にある一番新しい版。無ければ 0。
+// pickVersion は、渡す版：相手（新しい serve）が受け取れる版の一覧に、自分の渡す版（handoverWriteVersion）があればそれ。無ければ 0。
 func pickVersion(theirs []int) int {
-	best := 0
-	for _, v := range handoverVersions {
-		if slices.Contains(theirs, v) && v > best {
-			best = v
-		}
+	if slices.Contains(theirs, handoverWriteVersion) {
+		return handoverWriteVersion
 	}
-	return best
+	return 0
 }
 
 // successor は起動した新しい serve と、その socketpair。
@@ -483,7 +483,7 @@ func (succ *successor) negotiate() (int, error) {
 	}
 	ver := pickVersion(hello.Versions)
 	if hello.Type != "hello" || ver == 0 {
-		err := fmt.Errorf("no common handover version (old %v, new %v)", handoverVersions, hello.Versions)
+		err := fmt.Errorf("no common handover version (old %v, new %v)", []int{handoverWriteVersion}, hello.Versions)
 		_ = writeFrame(succ.conn, handoverMsg{Type: "error", Error: err.Error()})
 		return 0, err
 	}

@@ -37,10 +37,10 @@ func dbCmdServer(t *testing.T, password *string, conns ...config.DBConnection) (
 		o.DBHistoryDir = t.TempDir()
 	})
 	c, nt = termClient(t, sock)
-	_, primary := createWS(t, c)
-	token := termToken(t, srv, primary)
+	_, first := createWS(t, c)
+	token := termToken(t, srv, first)
 	return srv, sock, c, nt, func(rq panecmd.Request) panecmd.Reply {
-		rq.Pane, rq.Token = primary, token
+		rq.Pane, rq.Token = first, token
 		return paneCmdDo(t, sock, rq)
 	}
 }
@@ -171,15 +171,15 @@ func TestDBCmdCancelledWhenTheCommandGoesAway(t *testing.T) {
 	conn.Agent = config.DBPermission{Name: "r", Run: config.DBRunRead}
 	password := dbtest.Password
 	srv, sock, _, _, _ := dbCmdServer(t, &password, conn)
-	var primary string
+	var first string
 	for _, tm := range srv.terms.all() {
-		primary = tm.id
+		first = tm.id
 	}
 	nc, err := net.Dial("unix", filepath.Join(filepath.Dir(sock), ctl.ServePrimaryName))
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, _ := json.Marshal(panecmd.Request{Cmd: "db-query", Pane: primary, Token: termToken(t, srv, primary), Connection: conn.Name, SQL: "SELECT pg_sleep(60)"})
+	b, _ := json.Marshal(panecmd.Request{Cmd: "db-query", Pane: first, Token: termToken(t, srv, first), Connection: conn.Name, SQL: "SELECT pg_sleep(60)"})
 	if _, err := nc.Write(append(b, '\n')); err != nil {
 		t.Fatal(err)
 	}

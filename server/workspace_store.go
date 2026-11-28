@@ -5,7 +5,8 @@ package server
 // 保存するのは、ワークスペースの id・ターミナルのペインそれぞれの最後の cwd・ペインの配置・フォーカスしていたペイン・
 // つけた名前（あれば）・Window が渡したシェル（あれば）・Window が知らせた Window のワークスペース（あれば。gws.go）・並び順。
 // ワークスペースのフォルダは保存しない（フォルダは、フォーカスしているペインの cwd から求める。#550）。
-// ターミナルでないペイン（動画など）、shj が開いたペイン、シェルが終わったペイン（プライマリターミナルを除く）は保存しない。
+// ターミナルでないペイン（動画など）と、shj が開いたペインは保存しない（シェルが終わったペインは、serve が閉じるので一覧に無い。
+// kisui pane open のコマンドが終わって残したペインは保存し、作り直すとシェルになる）。
 // ワークスペースが変わるたび（recompute のたび）に、前に書いた内容と違えば書く。起動のときに読み、同じ id でワークスペースを
 // 作り直し、ペインそれぞれで、最後の cwd からシェルを始める（ペインの中で動いていたプログラムは戻らない）。
 
@@ -43,7 +44,7 @@ type savedWS struct {
 	ID string `json:"id"`
 	// Folder は版 1 のワークスペースのフォルダ。版 2 は書かない（読むだけ。Panes が無ければ、ここでペイン 1 つを始める）
 	Folder string `json:"folder,omitempty"`
-	// Panes はターミナルのペイン（先頭がプライマリターミナル）。Layout はその配置（葉は Panes の ID）、
+	// Panes はターミナルのペイン（作った順）。Layout はその配置（葉は Panes の ID）、
 	// Focus は最後にフォーカスしていたターミナルのペイン（Panes の ID。無ければ省く）
 	Panes  []savedPane `json:"panes,omitempty"`
 	Layout *layoutNode `json:"layout,omitempty"`
@@ -113,14 +114,14 @@ func (w *wsManager) persist() {
 	w.saved = data
 }
 
-// savedPanes は、ワークスペース st（一覧では x）の保存するペインと、その配置。保存するのは、プライマリターミナルと、
-// シェルが動いている分割したターミナル（shj が開いたものは、shj と一緒に閉じるので除く）。w.mu を持って呼ぶ。
+// savedPanes は、ワークスペース st（一覧では x）の保存するペインと、その配置。保存するのは、ターミナルのペインの全部
+// （shj が開いたものは、shj と一緒に閉じるので除く）。w.mu を持って呼ぶ。
 func savedPanes(st *wsState, x *wsInfo) ([]savedPane, *layoutNode) {
 	var panes []savedPane
 	keep := map[string]bool{}
-	for _, id := range append([]string{x.Primary}, x.Terms...) {
+	for _, id := range x.Terms {
 		cwd, ok := x.cwds[id]
-		if !ok || (id != x.Primary && (!x.alive[id] || st.openerOf(id) != nil)) {
+		if !ok || st.openerOf(id) != nil {
 			continue
 		}
 		panes = append(panes, savedPane{ID: id, Cwd: cwd})

@@ -26,7 +26,7 @@ const CapCreateCommand = "workspace.create.command"
 
 // paneOpenResult は GUI の pane.opened の中身。
 type paneOpenResult struct {
-	// TermID は作ったタブのプライマリターミナル（作れたとき）
+	// TermID は作ったタブの最初のターミナル（作れたとき）
 	TermID string `json:"termId"`
 	// Error は作れなかった理由（GUI が書いた文。そのまま kisui pane open が出す）
 	Error string `json:"error"`

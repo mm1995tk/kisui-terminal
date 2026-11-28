@@ -342,7 +342,7 @@ export function createCommandRunner(deps: {
         newTerminal(c.arg as SplitDir);
         break;
       case "pane.close":
-        // プライマリのターミナルは閉じず、何もしない
+        // どの欄も閉じられる。最後のターミナルなら、serve がタブごと閉じる
         termGroup()?.closeActive();
         break;
       case "pane.zoom":

@@ -13,10 +13,7 @@ const video = {
 
 /** t1 | (t2 の下に x1) と並ぶターミナルのタブ。 */
 const source = (over: Partial<PaneSource> = {}): PaneSource => ({
-  list: [
-    { id: "t1", primary: true },
-    { id: "t2", primary: false },
-  ],
+  list: [{ id: "t1" }, { id: "t2" }],
   extras: [video],
   layout: {
     dir: "right",
@@ -33,11 +30,11 @@ describe("paneCells（ターミナルのタブの Dialog に出すペインの�
   it("ターミナル、ターミナルでないペインの順に、画面と同じ位置で並べる", () => {
     const cells = paneCells(source(), false);
     assert.deepEqual(
-      cells.map((c) => [c.id, c.kind, c.primary]),
+      cells.map((c) => [c.id, c.kind]),
       [
-        ["t1", "terminal", true],
-        ["t2", "terminal", false],
-        ["x1", "video", false],
+        ["t1", "terminal"],
+        ["t2", "terminal"],
+        ["x1", "video"],
       ],
     );
     assert.deepEqual(cells[0]!.rect, { x: 0, y: 0, w: 0.5, h: 1 });

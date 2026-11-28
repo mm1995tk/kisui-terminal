@@ -241,7 +241,7 @@ export function createWorkspaces(deps: {
   }
 
   /**
-   * 見出しの [+]。フォルダ未定のワークスペースを作ってフォーカスし、プライマリターミナルにキーを向ける。
+   * 見出しの [+]。フォルダ未定のワークスペースを作ってフォーカスし、そのターミナルにキーを向ける。
    * フォルダは、そのターミナルで cd すると決まる。
    */
   function createWorkspace(target: string) {

@@ -27,7 +27,7 @@ import (
 )
 
 // Protocol はこのサーバーが話すプロトコルの版。major が違うとつながらない。minor は互換。
-var Protocol = ProtocolVersion{Major: 4, Minor: 1}
+var Protocol = ProtocolVersion{Major: 5, Minor: 0}
 
 // ProtocolVersion はプロトコルの版。
 type ProtocolVersion struct {
@@ -50,7 +50,7 @@ type Options struct {
 	// IdleStop は GUI が何もつながらないままこの時間が過ぎたら止まる設定（[server] idle_stop_days）。0 なら止まらない。
 	IdleStop  time.Duration
 	IdleCheck time.Duration // 止まる時刻を調べる間隔。0 なら 1 分
-	// StartDir は新しいワークスペースのプライマリターミナルが始まるフォルダ（[server] start_dir、絶対パス）。"" なら ~。
+	// StartDir は新しいワークスペースの最初のターミナルが始まるフォルダ（[server] start_dir、絶対パス）。"" なら ~。
 	StartDir string
 	// Shell はこのマシンの既定のシェル（[server] shell、絶対パス）。"" なら $SHELL。実行できるファイルかは、使うたびに確かめる（shell.go）。
 	Shell string

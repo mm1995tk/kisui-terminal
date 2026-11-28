@@ -184,7 +184,7 @@ func (s *Server) adoptTerms(st *handoverState, ft *fdTable) error {
 			return fmt.Errorf("terminal %s: bad state", ht.ID)
 		}
 		t := &terminal{
-			mgr: m, id: ht.ID, pid: ht.PID, cwd: ht.Cwd, wsID: ht.Workspace, primary: ht.Primary, keepOnExit: ht.KeepOnExit, token: ht.Token,
+			mgr: m, id: ht.ID, pid: ht.PID, cwd: ht.Cwd, wsID: ht.Workspace, keepOnExit: ht.KeepOnExit, token: ht.Token,
 			cols: ht.Cols, rows: ht.Rows, title: ht.Title, name: ht.Name, ancestors: ht.Ancestors, alive: ht.Alive,
 			ring: make([]byte, ringSize), base: ht.RingStart, total: ht.RingStart,
 			feed: newScreenFeed(s.log, ht.Rows, ht.Cols),
@@ -219,12 +219,12 @@ func (s *Server) adoptWorkspaces(st *handoverState) {
 	w := s.ws
 	w.next, w.nextExtra, w.focus = st.NextWorkspace, st.NextExtra, st.Focus
 	for _, hw := range st.Workspaces {
-		x := &wsState{id: hw.ID, seq: hw.Seq, focus: hw.Focus, focusTerm: hw.FocusTerm, label: hw.Label, shell: hw.Shell, gws: hw.Gws, primary: hw.Primary, extras: slices.Clone(hw.Extras)}
+		x := &wsState{id: hw.ID, seq: hw.Seq, focus: hw.Focus, focusTerm: hw.FocusTerm, label: hw.Label, shell: hw.Shell, gws: hw.Gws, extras: slices.Clone(hw.Extras)}
 		if validLayout(hw.Layout) {
 			x.layout = hw.Layout
 		}
 		shjs := hw.Shjs
-		if len(shjs) == 0 && hw.Shj != nil { // #551 より前の serve から：連携はプライマリターミナルの shj だけ
+		if len(shjs) == 0 && hw.Shj != nil { // #551 より前の serve（版 1）から：連携は、そのときのプライマリターミナルの shj だけ
 			shjs = []handoverShj{*hw.Shj}
 		}
 		for _, hs := range shjs {
@@ -266,8 +266,8 @@ func (s *Server) adoptLinks(st *handoverState, ft *fdTable) error {
 		var claim *paneShj
 		if x := w.reg[hl.Workspace]; x != nil {
 			pane := hl.Pane
-			if pane == "" { // #551 より前の serve から：プライマリターミナルの shj
-				pane = x.primary
+			if pane == "" && len(x.shjs) == 1 { // #551 より前の serve（版 1）から：ワークスペースの shj は 1 つだけ
+				pane = x.shjs[0].Pane
 			}
 			claim = x.shjIn(pane)
 		}
@@ -318,6 +318,14 @@ func (s *Server) startAdopted(ad *adoption) {
 	s.startAdoptedProxy()
 	for _, claim := range ad.gone {
 		s.ws.releaseShj(claim)
+	}
+	// 終わっているのに残っているペインは、残す印（keepOnExit）のあるものを除いて閉じる。この serve は、終わったペインを自分で
+	// 閉じる（termExited）。#552 より前の serve は、分割したターミナルを閉じるのを Window に任せていたので、Window が
+	// つながっていない間に終わったものが残っていることがある
+	for _, t := range s.terms.all() {
+		if !t.isAlive() {
+			s.ws.termExited(t)
+		}
 	}
 }
 

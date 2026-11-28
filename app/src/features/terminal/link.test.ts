@@ -76,7 +76,6 @@ function alive(termId: string, isAlive = true): TermInfo {
     pid: 1,
     cwd: "/w",
     workspaceId: "w1",
-    primary: false,
     title: "",
     cols: 80,
     rows: 24,
@@ -219,49 +218,19 @@ describe("TermLink", () => {
     ]);
   });
 
-  it("分割したターミナルのシェルが終わったら、残りを取ってから onExit で知らせる（知らせは書かない）", async () => {
-    const f = fakePort();
-    const s = fakeSink();
-    const link = new TermLink(f.port, "t1");
-    let exits = 0;
-    link.onExit = () => exits++;
-    link.bind(s.sink);
-    await tick();
-    f.handlers["term.attach"] = () => ({
-      seq: 5,
-      snapshot: b64("exit\n"),
-      cols: 80,
-      rows: 24,
-    });
-    link.handle(exitOf("t1"));
-    await tick();
-    assert.equal(s.text(), "exit\n");
-    assert.equal(exits, 1);
-    // 分割したターミナルは Enter で作り直さない
-    f.calls.length = 0;
-    link.input(enc.encode("\r"));
-    await tick();
-    assert.deepEqual(f.calls, []);
-  });
-
-  it("プライマリターミナルのシェルが終わってタブが閉じたら（serve にターミナルがもう無い）、知らせを出さず、Enter にも応えない", async () => {
+  it("シェルが終わって serve がペインを閉じたら（serve にターミナルがもう無い）、知らせを出さず、Enter にも応えない", async () => {
     const f = fakePort();
     const s = fakeSink();
     const errors: string[] = [];
-    const link = new TermLink(f.port, "t1", (m) => errors.push(m), {
-      primary: true,
-    });
-    let exits = 0;
-    link.onExit = () => exits++;
+    const link = new TermLink(f.port, "t1", (m) => errors.push(m));
     link.bind(s.sink);
     await tick();
-    // serve は、シェルが終わるとワークスペースごとターミナルを閉じてから term.exit を送る
+    // serve は、シェルが終わるとターミナルを閉じてから term.exit を送る
     f.handlers["term.attach"] = () =>
       new RpcError({ code: ErrorCode.NotFound, message: "no such terminal" });
     link.handle(exitOf("t1"));
     await tick();
     assert.equal(s.text(), "", "作り直しの案内を出さない");
-    assert.equal(exits, 0);
     assert.equal(link.hasExited, true);
     f.calls.length = 0;
     link.input(enc.encode("\r"));
@@ -275,9 +244,9 @@ describe("TermLink", () => {
     assert.deepEqual(errors, []);
   });
 
-  it("外している間にプライマリのシェルが終わってタブが閉じていたら、付け直しても知らせを出さず、Enter にも応えない", async () => {
+  it("外している間にシェルが終わってペインが閉じていたら、付け直しても知らせを出さず、Enter にも応えない", async () => {
     const f = fakePort();
-    const link = new TermLink(f.port, "t1", undefined, { primary: true });
+    const link = new TermLink(f.port, "t1");
     link.bind(fakeSink().sink);
     await tick();
     link.unbind();
@@ -294,9 +263,9 @@ describe("TermLink", () => {
     assert.deepEqual(f.calls, []);
   });
 
-  it("付け直したとき、term.list にターミナルが無ければ（タブが閉じた）、知らせを出さない", async () => {
+  it("付け直したとき、term.list にターミナルが無ければ（ペインが閉じた）、知らせを出さない", async () => {
     const f = fakePort();
-    const link = new TermLink(f.port, "t1", undefined, { primary: true });
+    const link = new TermLink(f.port, "t1");
     link.bind(fakeSink().sink);
     await tick();
     link.unbind();
@@ -311,12 +280,10 @@ describe("TermLink", () => {
     assert.deepEqual(f.calls, []);
   });
 
-  it("終わってもプライマリの欄が残ったら（kisui pane open のコマンド）、知らせを出して Enter で term.restart する", async () => {
+  it("終わっても serve にターミナルが残ったら（kisui pane open のコマンド）、知らせを出して Enter で term.restart する", async () => {
     const f = fakePort();
     const s = fakeSink();
-    const link = new TermLink(f.port, "t1", undefined, { primary: true });
-    let exits = 0;
-    link.onExit = () => exits++;
+    const link = new TermLink(f.port, "t1");
     link.bind(s.sink);
     await tick();
     f.handlers["term.attach"] = () => ({
@@ -328,7 +295,6 @@ describe("TermLink", () => {
     link.handle(exitOf("t1"));
     await tick();
     assert.equal(s.text(), "exit\n" + exitedNotice());
-    assert.equal(exits, 0, "欄を閉じさせない");
 
     f.calls.length = 0;
     link.input(enc.encode("a")); // Enter 以外は何もしない
@@ -364,9 +330,7 @@ describe("TermLink", () => {
   it("term.restart が断られたら知らせ、また Enter で試せる", async () => {
     const f = fakePort();
     const errors: string[] = [];
-    const link = new TermLink(f.port, "t1", (m) => errors.push(m), {
-      primary: true,
-    });
+    const link = new TermLink(f.port, "t1", (m) => errors.push(m));
     link.bind(fakeSink().sink);
     await tick();
     link.handle(exitOf("t1"));
@@ -456,9 +420,9 @@ describe("TermLink", () => {
     answer();
   });
 
-  it("外している間に終わったコマンドの欄が残っていれば、付け直したときに知らせて Enter で作り直せる（プライマリ）", async () => {
+  it("外している間に終わったコマンドの欄が残っていれば、付け直したときに知らせて Enter で作り直せる", async () => {
     const f = fakePort();
-    const link = new TermLink(f.port, "t1", undefined, { primary: true });
+    const link = new TermLink(f.port, "t1");
     link.bind(fakeSink().sink);
     await tick();
     link.unbind();
@@ -478,7 +442,7 @@ describe("TermLink", () => {
   it("term.input が not_found で、ターミナルがもう無ければ、シェルが終わってタブが閉じたものとして扱う（知らせは出さない）", async () => {
     const f = fakePort();
     const s = fakeSink();
-    const link = new TermLink(f.port, "t1", undefined, { primary: true });
+    const link = new TermLink(f.port, "t1");
     link.bind(s.sink);
     await tick();
     f.handlers["term.input"] = () =>
@@ -500,7 +464,7 @@ describe("TermLink", () => {
   it("term.input が not_found で、終わったターミナルが残っていれば（kisui pane open のコマンド）、知らせて Enter で作り直せる", async () => {
     const f = fakePort();
     const s = fakeSink();
-    const link = new TermLink(f.port, "t1", undefined, { primary: true });
+    const link = new TermLink(f.port, "t1");
     link.bind(s.sink);
     await tick();
     f.handlers["term.input"] = () =>
@@ -518,24 +482,28 @@ describe("TermLink", () => {
     assert.equal(f.calls[0]!.method, "term.restart");
   });
 
-  it("shj にターミナルが無ければ（shj が作り直された）、分割したターミナルは欄を閉じさせる", async () => {
+  it("serve にターミナルが無ければ（serve が作り直された）、知らせを出さず、Enter にも応えない", async () => {
     const f = fakePort();
+    const s = fakeSink();
     const link = new TermLink(f.port, "t1");
-    let exits = 0;
-    link.onExit = () => exits++;
-    link.bind(fakeSink().sink);
+    link.bind(s.sink);
     await tick();
     f.handlers["term.attach"] = () =>
       new RpcError({ code: ErrorCode.NotFound, message: "no such terminal" });
     link.reconnected();
     await tick();
-    assert.equal(exits, 1);
+    assert.equal(link.hasExited, true);
+    assert.equal(s.text(), "");
+    f.calls.length = 0;
+    link.input(enc.encode("\r"));
+    await tick();
+    assert.deepEqual(f.calls, []);
   });
 
-  it("終わったプライマリをつなぎ直すと、画面は書き出しに置き換わるので、終わった知らせをもう一度出す", async () => {
+  it("終わって残ったペインをつなぎ直すと、画面は書き出しに置き換わるので、終わった知らせをもう一度出す", async () => {
     const f = fakePort();
     const s = fakeSink();
-    const link = new TermLink(f.port, "t1", undefined, { primary: true });
+    const link = new TermLink(f.port, "t1");
     link.bind(s.sink);
     await tick();
     f.handlers["term.attach"] = () => ({

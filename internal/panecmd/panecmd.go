@@ -60,8 +60,8 @@ const (
 //
 //   - "keys": press the Keys (such as "esc", "ctrl+c", "up") in the terminal To, in order.
 //
-//   - "close": close the terminal To. The primary terminal of a tab is refused
-//     (it closes with its tab).
+//   - "close": close the terminal To. Any terminal is closed; closing the last
+//     terminal of a tab closes the tab.
 //
 //   - "list": the terminals of this "kisui serve", of every workspace (Reply.Panes).
 //
@@ -173,7 +173,7 @@ type Reply struct {
 	// Update is what the window found for "update".
 	Update *UpdateResult `json:"update,omitempty"`
 	// Panes is the answer to "list": the terminals of the machine, by workspace
-	// (in the order they were made), the primary terminal of each first.
+	// (in the order they were made), the terminals of each in the order they were made.
 	Panes []PaneInfo `json:"panes,omitempty"`
 	// Text is the answer to "read": the lines of the screen, each ending in a
 	// newline. A line that the terminal wrapped is one line; spaces at the end of a
@@ -212,8 +212,6 @@ type PaneInfo struct {
 	// Title is what the program in the terminal set as its title (OSC 0/2),
 	// which often tells what runs there. It is not the name.
 	Title string `json:"title,omitempty"`
-	// Primary is the primary terminal of the tab: closing it closes the tab.
-	Primary bool `json:"primary"`
 	// Alive is false when the shell (or the command) of the terminal has ended.
 	Alive bool `json:"alive"`
 	// Self is the terminal that asked.

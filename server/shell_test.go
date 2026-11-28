@@ -46,7 +46,7 @@ func shellOfTerm(t *testing.T, srv *Server, id string) (path, shellEnv string) {
 	return tm.cmd.Path, shellEnv
 }
 
-func createWith(t *testing.T, c *rpc.Conn, params map[string]any) (id, primary string, err error) {
+func createWith(t *testing.T, c *rpc.Conn, params map[string]any) (id, first string, err error) {
 	t.Helper()
 	var r struct {
 		ID     string `json:"id"`
@@ -108,7 +108,7 @@ func TestWorkspaceCreateStartDir(t *testing.T) {
 	}
 }
 
-// workspace.create の shell でプライマリターミナルが始まり、そのワークスペースで Window を通さずに始まるシェルと、
+// workspace.create の shell で最初のターミナルが始まり、そのワークスペースで Window を通さずに始まるシェルと、
 // shell を付けない term.create も同じシェルになる。shell を付けた term.create・term.restart は、そのシェルで始めて覚え直し、
 // 空の shell はこのマシンの既定（[server] shell）に戻す。
 func TestShellOfWorkspace(t *testing.T) {
@@ -139,18 +139,18 @@ func TestShellOfWorkspace(t *testing.T) {
 	}
 
 	// 何も渡さなければ、このマシンの既定（[server] shell）
-	plain, plainPrimary, err := createWith(t, c, map[string]any{})
+	plain, plainTerm, err := createWith(t, c, map[string]any{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	is("no shell", plainPrimary, own)
+	is("no shell", plainTerm, own)
 	is("split without a shell", split(map[string]any{"workspaceId": plain}), own)
 
-	id, primary, err := createWith(t, c, map[string]any{"shell": "~/bin/one"})
+	id, first, err := createWith(t, c, map[string]any{"shell": "~/bin/one"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	is("workspace.create", primary, one)
+	is("workspace.create", first, one)
 	is("split without a shell", split(map[string]any{"workspaceId": id}), one)
 	// kisui pane split と同じ道（Window を通さない）
 	tm, err := srv.terms.start(termStart{cols: 80, rows: 24, dir: home, wsID: id})
@@ -200,19 +200,19 @@ func TestTermRestartWithShell(t *testing.T) {
 	c, nt := termClient(t, sock)
 	ctx := context.Background()
 	exited := func() int { return len(nt.all("term.exit")) }
-	_, primary, err := createWith(t, c, map[string]any{"argv": []string{"/bin/sh", "-c", "exit 0"}, "name": "worker", "shell": one})
+	_, first, err := createWith(t, c, map[string]any{"argv": []string{"/bin/sh", "-c", "exit 0"}, "name": "worker", "shell": one})
 	if err != nil {
 		t.Fatal(err)
 	}
 	waitFor(t, "the command ends", func() bool { return exited() == 1 })
-	if err := c.Call(ctx, "term.restart", map[string]any{"termId": primary, "shell": "~/bin/none"}, nil); !isCode(err, rpc.CodeInvalidParams) {
+	if err := c.Call(ctx, "term.restart", map[string]any{"termId": first, "shell": "~/bin/none"}, nil); !isCode(err, rpc.CodeInvalidParams) {
 		t.Fatalf("restart with a shell that is not there: %v", err)
 	}
 	// shell を付けなければ、作ったときに覚えたシェル
-	if err := c.Call(ctx, "term.restart", map[string]any{"termId": primary}, nil); err != nil {
+	if err := c.Call(ctx, "term.restart", map[string]any{"termId": first}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if path, env := shellOfTerm(t, srv, primary); path != one || env != one {
+	if path, env := shellOfTerm(t, srv, first); path != one || env != one {
 		t.Errorf("restart: runs %q with SHELL=%q, want %q", path, env, one)
 	}
 }
@@ -261,7 +261,7 @@ func TestShellRestoredAfterShutdown(t *testing.T) {
 		if x == nil {
 			t.Fatalf("workspace %s is not restored", id)
 		}
-		if path, _ := shellOfTerm(t, srv2, x.Primary); path != want {
+		if path, _ := shellOfTerm(t, srv2, x.Terms[0]); path != want {
 			t.Errorf("workspace %s runs %q, want %q", id, path, want)
 		}
 	}
@@ -296,11 +296,11 @@ func TestMachineDefaultsAreReadAgain(t *testing.T) {
 	// Window が空を渡したときの、始まるフォルダとシェル
 	started := func() (folder, shell string) {
 		t.Helper()
-		id, primary, err := createWith(t, c, map[string]any{"startDir": "", "shell": ""})
+		id, first, err := createWith(t, c, map[string]any{"startDir": "", "shell": ""})
 		if err != nil {
 			t.Fatal(err)
 		}
-		shell, _ = shellOfTerm(t, srv, primary)
+		shell, _ = shellOfTerm(t, srv, first)
 		return folderOfWS(t, c, id), shell
 	}
 	if f, s := started(); f != work || s != own {
@@ -354,11 +354,11 @@ func TestServerShellThatCannotRun(t *testing.T) {
 	c, _ := termClient(t, sock)
 	started := func(asked string) string {
 		t.Helper()
-		_, primary, err := createWith(t, c, map[string]any{"shell": asked})
+		_, first, err := createWith(t, c, map[string]any{"shell": asked})
 		if err != nil {
 			t.Fatalf("shell %q: %v", asked, err)
 		}
-		got, _ := shellOfTerm(t, srv, primary)
+		got, _ := shellOfTerm(t, srv, first)
 		return got
 	}
 	warnings := func(path string) int {

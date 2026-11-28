@@ -12,12 +12,9 @@ import type { ReportProblem } from "../problem.ts";
 import type { Session } from "../sessions/session.ts";
 import type { TermGroup } from "../terminal/group.ts";
 
-/**
- * ワークスペース w のサイドバーが相手にしている shj が動いているペイン。#551 より前の kisui serve は知らせないので、
- * プライマリターミナル。shj がいなければ undefined。
- */
+/** ワークスペース w のサイドバーが相手にしている shj が動いているペイン。shj がいなければ undefined。 */
 export function shjPaneOf(w: Workspace | undefined): string | undefined {
-  return w?.primaryShj ? (w.primaryShj.pane ?? w.primary) : undefined;
+  return w?.primaryShj?.pane;
 }
 
 /** フォーカスしているペインの shj に頼む関数（createPrimaryShj が返す）。 */
