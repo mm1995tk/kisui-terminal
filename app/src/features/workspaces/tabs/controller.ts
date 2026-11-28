@@ -387,7 +387,7 @@ export function createTabs(deps: {
    * 入口ごとにこれを書くと漏れるので（#558）、ここに 1 か所だけ置く。
    */
   function startFrom(
-    g: Gws["list"][number],
+    g: Gws,
   ):
     { target: string; dir: string | undefined; from: WorkspaceId } | undefined {
     const up = (m: string) => states()[m]?.kind === "connected";
