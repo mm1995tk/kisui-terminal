@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/mm1995tk/kisui-terminal/rpc"
 )
@@ -288,5 +289,77 @@ func TestTermCdGoesToFocusedPane(t *testing.T) {
 	}
 	if err := call(t, c, "term.cd", map[string]any{"termId": primary, "workspaceId": "wnone", "path": sub}, nil); rpcCode(err) != rpc.CodeNotFound {
 		t.Errorf("term.cd with a missing workspace: %v", err)
+	}
+}
+
+// フォーカスを移してフォルダが替わると、git の印は移った先のリポジトリのものだけになる。前のフォルダとの差は、
+// git.changed でも tree.changed でも送らない（Window は workspace.changed でフォルダが替わったのを知り、取り直す）。
+func TestGitMarksAndWatchFollowFocusedPane(t *testing.T) {
+	needCwd(t)
+	t.Setenv("HOME", normalizePath(t.TempDir()))
+	repo := func(file string) string {
+		root := normalizePath(t.TempDir())
+		gitInit(t, root)
+		write(t, filepath.Join(root, file), "1")
+		write(t, filepath.Join(root, "dir-of-"+file, "x"), "1")
+		gitDo(t, root, "add", ".")
+		gitDo(t, root, "commit", "-qm", "init")
+		write(t, filepath.Join(root, file), "2")
+		return root
+	}
+	repoA, repoB := repo("a.txt"), repo("b.txt")
+	srv, sock := startFast(t)
+	c, nt := termClient(t, sock)
+	id, primary := createWS(t, c)
+	split := createTerm(t, c, map[string]any{"workspaceId": id})
+	cd(t, c, primary, repoA)
+	cd(t, c, split, repoB)
+	waitCwd(t, srv, primary, repoA)
+	waitCwd(t, srv, split, repoB)
+	focusPane(t, c, id, primary)
+	waitFor(t, "folder a", func() bool { return folderOfWS(t, c, id) == repoA })
+
+	type status struct {
+		Marks map[string]string `json:"marks"`
+	}
+	marksOf := func() map[string]string {
+		t.Helper()
+		var st status
+		if err := call(t, c, "git.status", map[string]any{"workspaceId": id}, &st); err != nil {
+			t.Fatal(err)
+		}
+		return st.Marks
+	}
+	if m := marksOf(); len(m) != 1 || m["a.txt"] != "M" {
+		t.Fatalf("marks of the first repository: %v", m)
+	}
+	// ルートを見張らせる（2 つのリポジトリは、ルートの中身が違う）
+	if err := call(t, c, "tree.watch", map[string]any{"workspaceId": id, "paths": []string{""}}, nil); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(150 * time.Millisecond)
+	git, tree := len(nt.all("git.changed")), len(nt.all("tree.changed"))
+
+	// フォーカスを移す。見回り（ツリー 20ms・git 50ms）が何度か回る間、差は送られない
+	focusPane(t, c, id, split)
+	time.Sleep(300 * time.Millisecond)
+	if n := len(nt.all("git.changed")); n != git {
+		t.Errorf("git.changed was sent for the change of the folder (x%d)", n-git)
+	}
+	if n := len(nt.all("tree.changed")); n != tree {
+		t.Errorf("tree.changed was sent for the change of the folder (x%d)", n-tree)
+	}
+	if m := marksOf(); len(m) != 1 || m["b.txt"] != "M" {
+		t.Errorf("marks after moving the focus: %v", m)
+	}
+	// 移った先の変化は、今までどおり届く（見張りは新しいフォルダを基準にしている）
+	write(t, filepath.Join(repoB, "new.txt"), "")
+	waitFor(t, "tree.changed in the new folder", func() bool { return len(nt.all("tree.changed")) > tree })
+	waitFor(t, "git.changed in the new folder", func() bool { return len(nt.all("git.changed")) > git })
+
+	// 戻しても同じ
+	focusPane(t, c, id, primary)
+	if m := marksOf(); len(m) != 1 || m["a.txt"] != "M" {
+		t.Errorf("marks after moving the focus back: %v", m)
 	}
 }
