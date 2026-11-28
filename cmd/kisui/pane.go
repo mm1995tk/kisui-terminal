@@ -227,9 +227,6 @@ func writePaneList(w io.Writer, panes []panecmd.PaneInfo) error {
 			mark = "*"
 		}
 		var notes []string
-		if p.Primary {
-			notes = append(notes, i18n.T("pane.list.primary"))
-		}
 		if !p.Alive {
 			notes = append(notes, i18n.T("pane.list.ended"))
 		}
@@ -303,8 +300,8 @@ func runPaneKeys(args []string) int {
 }
 
 // runPaneClose is "kisui pane close <name|id>": close the pane of the machine
-// that has the name or id. The primary pane of a tab is refused (it closes with
-// its tab).
+// that has the name or id. Any pane is closed; closing the last pane of a tab
+// closes the tab.
 func runPaneClose(args []string) int {
 	return runPaneTo(args, "close", 1, 1, func(*panecmd.Request, []string) {})
 }

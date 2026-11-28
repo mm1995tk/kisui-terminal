@@ -2,7 +2,7 @@ package server
 
 // 連携している shj が端末のコマンド（Ctrl+`・:sh・:run など）に使う欄。設計は docs/design/gui-protocol.md の「shj のペイン」。
 //
-// 欄は同じワークスペースの分割したターミナルで、kisui serve が term.create と同じように始める。頼むのは
+// 欄は同じワークスペースの足したターミナルで、kisui serve が term.create と同じように始める。頼むのは
 // 名乗りが通った shj（どのペインの shj でも。ctl.PaneRequest。名乗りとは別の接続で 1 回ごと）。見せる・隠すは GUI の状態なので、
 // pane.show・pane.hide を GUI に通知するだけにする。shj が終わったら（名乗りの接続が切れたら）その shj の欄を閉じる。
 
@@ -208,10 +208,7 @@ func (w *wsManager) closePane(claim *paneShj, id string) {
 	w.mu.Lock()
 	claim.panes = slices.DeleteFunc(claim.panes, func(x string) bool { return x == id })
 	w.mu.Unlock()
-	if !w.closeSplit(id) {
-		w.srv.log.Info("pane not closed: it became the primary", "termId", id)
-	}
-	w.recompute()
+	w.closeTerminal(id)
 }
 
 func (t *terminal) isAlive() bool {

@@ -111,7 +111,6 @@ describe("terminalWindowFooter（Dialog の Key footer の今効く操作。#488
   const all: TerminalWindowState = {
     splitting: false,
     empty: false,
-    primary: false,
     swappable: true,
     canZoom: true,
   };
@@ -125,18 +124,17 @@ describe("terminalWindowFooter（Dialog の Key footer の今効く操作。#488
     ]);
   });
 
-  it("プライマリは x を、隣が無ければ H J K L を、隠せなければ z を出さない", () => {
+  it("隣が無ければ H J K L を、隠せなければ z を出さない（x は、どのペインでも出す）", () => {
     assert.deepEqual(
       shown(
         terminalWindowFooter({
           ...all,
-          primary: true,
           swappable: false,
           canZoom: false,
         }),
       ),
       [
-        ["Selected pane", ["s"]],
+        ["Selected pane", ["s", "x"]],
         ["This terminal tab", ["r"]],
       ],
     );

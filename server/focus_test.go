@@ -15,7 +15,7 @@ import (
 // waitCwd は、ターミナル id のシェルの cwd が dir になるまで待つ（serve が見回りで読むまで）。
 func waitCwd(t *testing.T, srv *Server, id, dir string) {
 	t.Helper()
-	waitFor(t, "cwd "+dir, func() bool { return primaryCwd(t, srv, id) == dir })
+	waitFor(t, "cwd "+dir, func() bool { return termCwd(t, srv, id) == dir })
 }
 
 func focusPane(t *testing.T, c *rpc.Conn, ws, pane string) {
@@ -52,14 +52,14 @@ func TestFolderFollowsFocusedPane(t *testing.T) {
 	write(t, filepath.Join(repo2, "two.txt"), "2")
 	srv, sock := startFast(t)
 	c, nt := termClient(t, sock)
-	id, primary := createWS(t, c)
+	id, first := createWS(t, c)
 	split := createTerm(t, c, map[string]any{"workspaceId": id})
-	cd(t, c, primary, repo)
+	cd(t, c, first, repo)
 	cd(t, c, split, sub2)
-	waitCwd(t, srv, primary, repo)
+	waitCwd(t, srv, first, repo)
 	waitCwd(t, srv, split, sub2)
 
-	// まだ知らされていない間は、配置の最初のターミナルのペイン（ここではプライマリ）
+	// まだ知らされていない間は、配置の最初のターミナルのペイン（ここでは最初のターミナル）
 	waitFor(t, "folder of the first pane", func() bool { return folderOfWS(t, c, id) == repo })
 	if x := listWS(t, c).find(id); x.Focused != "" {
 		t.Errorf("focused before pane.focus: %q", x.Focused)
@@ -90,15 +90,15 @@ func TestFolderFollowsFocusedPane(t *testing.T) {
 	}
 
 	// フォーカスしていないペインの cd は、フォルダを変えない
-	cd(t, c, primary, home)
-	waitCwd(t, srv, primary, home)
+	cd(t, c, first, home)
+	waitCwd(t, srv, first, home)
 	if f := folderOfWS(t, c, id); f != repo2 {
 		t.Errorf("cd in a pane without the focus changed the folder: %s", f)
 	}
 
-	focusPane(t, c, id, primary)
+	focusPane(t, c, id, first)
 	if f := folderOfWS(t, c, id); f != home {
-		t.Errorf("after focusing the primary: %s", f)
+		t.Errorf("after focusing the first: %s", f)
 	}
 
 	// フォーカスしていたペインが閉じたら、忘れて、残ったペインのフォルダになる
@@ -112,14 +112,14 @@ func TestFolderFollowsFocusedPane(t *testing.T) {
 	})
 
 	// 無いペイン・無いワークスペースは not_found
-	for _, p := range []map[string]any{{"workspaceId": id, "pane": "t999"}, {"workspaceId": "wnone", "pane": primary}} {
+	for _, p := range []map[string]any{{"workspaceId": id, "pane": "t999"}, {"workspaceId": "wnone", "pane": first}} {
 		if err := c.Call(context.Background(), "pane.focus", p, nil); rpcCode(err) != rpc.CodeNotFound {
 			t.Errorf("pane.focus %v: %v", p, err)
 		}
 	}
 	// 別のワークスペースのペインも not_found
 	other, _ := createWS(t, c)
-	if err := c.Call(context.Background(), "pane.focus", map[string]any{"workspaceId": other, "pane": primary}, nil); rpcCode(err) != rpc.CodeNotFound {
+	if err := c.Call(context.Background(), "pane.focus", map[string]any{"workspaceId": other, "pane": first}, nil); rpcCode(err) != rpc.CodeNotFound {
 		t.Errorf("pane.focus with a pane of another workspace: %v", err)
 	}
 }
@@ -134,28 +134,28 @@ func TestNewShellStartsInCwdOfAskedPane(t *testing.T) {
 	_, sub2 := project(t)
 	srv, sock := startFast(t)
 	c, _ := termClient(t, sock)
-	id, primary := createWS(t, c)
-	split := createTerm(t, c, map[string]any{"workspaceId": id, "split": map[string]any{"target": primary, "dir": "right"}})
-	if got := primaryCwd(t, srv, split); got != home {
+	id, first := createWS(t, c)
+	split := createTerm(t, c, map[string]any{"workspaceId": id, "split": map[string]any{"target": first, "dir": "right"}})
+	if got := termCwd(t, srv, split); got != home {
 		t.Fatalf("split of a pane in ~ starts in %q", got)
 	}
-	cd(t, c, primary, sub)
+	cd(t, c, first, sub)
 	cd(t, c, split, sub2)
-	waitCwd(t, srv, primary, sub)
+	waitCwd(t, srv, first, sub)
 	waitCwd(t, srv, split, sub2)
 
 	a := createTerm(t, c, map[string]any{"workspaceId": id, "split": map[string]any{"target": split, "dir": "down"}})
-	if got := primaryCwd(t, srv, a); got != sub2 {
+	if got := termCwd(t, srv, a); got != sub2 {
 		t.Errorf("split of the split pane starts in %q, want %q", got, sub2)
 	}
-	b := createTerm(t, c, map[string]any{"workspaceId": id, "split": map[string]any{"target": primary, "dir": "down"}})
-	if got := primaryCwd(t, srv, b); got != sub {
-		t.Errorf("split of the primary starts in %q, want %q", got, sub)
+	b := createTerm(t, c, map[string]any{"workspaceId": id, "split": map[string]any{"target": first, "dir": "down"}})
+	if got := termCwd(t, srv, b); got != sub {
+		t.Errorf("split of the first starts in %q, want %q", got, sub)
 	}
 
 	focusPane(t, c, id, split)
 	d := createTerm(t, c, map[string]any{"workspaceId": id})
-	if got := primaryCwd(t, srv, d); got != sub2 {
+	if got := termCwd(t, srv, d); got != sub2 {
 		t.Errorf("a pane without a target starts in %q, want the cwd of the focused pane %q", got, sub2)
 	}
 	// from は dir より先に使う（dir は、from を知らない古い serve のためのもの）
@@ -163,7 +163,7 @@ func TestNewShellStartsInCwdOfAskedPane(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := primaryCwd(t, srv, p2); got != sub2 {
+	if got := termCwd(t, srv, p2); got != sub2 {
 		t.Errorf("a tab made from this tab starts in %q, want %q", got, sub2)
 	}
 	// from のワークスペースが無ければ dir
@@ -171,7 +171,7 @@ func TestNewShellStartsInCwdOfAskedPane(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := primaryCwd(t, srv, p3); got != sub {
+	if got := termCwd(t, srv, p3); got != sub {
 		t.Errorf("a tab made from a missing tab starts in %q, want dir %q", got, sub)
 	}
 }
@@ -185,9 +185,9 @@ func TestSplitReadsCwdOfAskedPaneAgain(t *testing.T) {
 	// 見回りを止めておく（起動のときの 1 回のあとは、ほぼ読まない）
 	srv, sock := startWith(t, func(o *Options) { o.CwdInterval = 1 << 40 })
 	c, _ := termClient(t, sock)
-	id, primary := createWS(t, c)
-	cd(t, c, primary, sub)
-	tm, _ := srv.terms.get(primary)
+	id, first := createWS(t, c)
+	cd(t, c, first, sub)
+	tm, _ := srv.terms.get(first)
 	waitFor(t, "shell moved", func() bool {
 		tm.mu.Lock()
 		pid := tm.pid
@@ -195,8 +195,8 @@ func TestSplitReadsCwdOfAskedPaneAgain(t *testing.T) {
 		d, _ := shellCwd(pid)
 		return d == sub
 	})
-	a := createTerm(t, c, map[string]any{"workspaceId": id, "split": map[string]any{"target": primary, "dir": "right"}})
-	if got := primaryCwd(t, srv, a); got != sub {
+	a := createTerm(t, c, map[string]any{"workspaceId": id, "split": map[string]any{"target": first, "dir": "right"}})
+	if got := termCwd(t, srv, a); got != sub {
 		t.Errorf("starts in %q, want %q", got, sub)
 	}
 }
@@ -206,16 +206,15 @@ func TestFocusSource(t *testing.T) {
 	isTerm := func(id string) bool { return terms[id] }
 	tree := &layoutNode{Dir: dirRight, Ratio: 0.5, A: leaf("x1"), B: &layoutNode{Dir: dirDown, Ratio: 0.5, A: leaf("t3"), B: leaf("t1")}}
 	for _, tc := range []struct {
-		name, focus, primary, want string
-		layout                     *layoutNode
+		name, focus, want string
+		layout            *layoutNode
 	}{
-		{"the focused terminal", "t2", "t1", "t2", tree},
-		{"nothing told: the first terminal of the layout", "", "t1", "t3", tree},
-		{"the focused pane is gone", "t9", "t1", "t3", tree},
-		{"no layout yet: the primary", "", "t1", "t1", nil},
-		{"no terminal", "", "t9", "", leaf("x1")},
+		{"the focused terminal", "t2", "t2", tree},
+		{"nothing told: the first terminal of the layout", "", "t3", tree},
+		{"the focused pane is gone", "t9", "t3", tree},
+		{"no terminal", "", "", leaf("x1")},
 	} {
-		if got := focusSource(tc.focus, tc.layout, tc.primary, isTerm); got != tc.want {
+		if got := focusSource(tc.focus, tc.layout, isTerm); got != tc.want {
 			t.Errorf("%s: %q, want %q", tc.name, got, tc.want)
 		}
 	}
@@ -276,18 +275,18 @@ func TestTermCdGoesToFocusedPane(t *testing.T) {
 	repo, sub := project(t)
 	srv, sock := startFast(t)
 	c, _ := termClient(t, sock)
-	id, primary := createWS(t, c)
+	id, first := createWS(t, c)
 	split := createTerm(t, c, map[string]any{"workspaceId": id})
 	focusPane(t, c, id, split)
-	if err := call(t, c, "term.cd", map[string]any{"termId": primary, "workspaceId": id, "path": sub}, nil); err != nil {
+	if err := call(t, c, "term.cd", map[string]any{"termId": first, "workspaceId": id, "path": sub}, nil); err != nil {
 		t.Fatal(err)
 	}
 	waitCwd(t, srv, split, sub)
 	waitFor(t, "folder", func() bool { return folderOfWS(t, c, id) == repo })
-	if got := primaryCwd(t, srv, primary); got != home {
-		t.Errorf("the primary moved to %q", got)
+	if got := termCwd(t, srv, first); got != home {
+		t.Errorf("the first moved to %q", got)
 	}
-	if err := call(t, c, "term.cd", map[string]any{"termId": primary, "workspaceId": "wnone", "path": sub}, nil); rpcCode(err) != rpc.CodeNotFound {
+	if err := call(t, c, "term.cd", map[string]any{"termId": first, "workspaceId": "wnone", "path": sub}, nil); rpcCode(err) != rpc.CodeNotFound {
 		t.Errorf("term.cd with a missing workspace: %v", err)
 	}
 }
@@ -310,13 +309,13 @@ func TestGitMarksAndWatchFollowFocusedPane(t *testing.T) {
 	repoA, repoB := repo("a.txt"), repo("b.txt")
 	srv, sock := startFast(t)
 	c, nt := termClient(t, sock)
-	id, primary := createWS(t, c)
+	id, first := createWS(t, c)
 	split := createTerm(t, c, map[string]any{"workspaceId": id})
-	cd(t, c, primary, repoA)
+	cd(t, c, first, repoA)
 	cd(t, c, split, repoB)
-	waitCwd(t, srv, primary, repoA)
+	waitCwd(t, srv, first, repoA)
 	waitCwd(t, srv, split, repoB)
-	focusPane(t, c, id, primary)
+	focusPane(t, c, id, first)
 	waitFor(t, "folder a", func() bool { return folderOfWS(t, c, id) == repoA })
 
 	type status struct {
@@ -358,7 +357,7 @@ func TestGitMarksAndWatchFollowFocusedPane(t *testing.T) {
 	waitFor(t, "git.changed in the new folder", func() bool { return len(nt.all("git.changed")) > git })
 
 	// 戻しても同じ
-	focusPane(t, c, id, primary)
+	focusPane(t, c, id, first)
 	if m := marksOf(); len(m) != 1 || m["a.txt"] != "M" {
 		t.Errorf("marks after moving the focus back: %v", m)
 	}

@@ -99,14 +99,13 @@ export function createTerminals(deps: {
     return f ? zoomWs(f.target, f.id, on) : false;
   }
   /**
-   * shj が端末のコマンドの欄を隠した（muxBackend の hide）。その shj のペイン（termId。#551 より前の kisui serve は送らないので、
-   * プライマリターミナル）にキーを向けて、そのペインだけを出す。
+   * shj が端末のコマンドの欄を隠した（muxBackend の hide）。その shj のペイン（termId）にキーを向けて、
+   * そのペインだけを出す（termId が無ければ、キーを向けているペインのまま）。
    */
   function paneHide(target: string, id: WorkspaceId, termId?: string) {
     const g = termGroups.get(target)?.get(id);
     if (g) {
-      if (termId === undefined) g.setActive(0);
-      else if (!g.activate(termId)) return; // そのペインはもう無い
+      if (termId !== undefined && !g.activate(termId)) return; // そのペインはもう無い
     }
     const was = zoomedWs().has(wsKey(target, id));
     // 隠し始めたときは、zoomWs がキーを向け直す。すでに隠していた・隠せない（ペインが 1 つ）ときは、ここで向け直す
@@ -186,7 +185,7 @@ export function createTerminals(deps: {
   const swapPane = (id: string, dir: Direction): boolean =>
     termGroup()?.swap(dir, id) ?? false;
 
-  /** 欄 id を閉じる。プライマリターミナルは閉じず false。 */
+  /** 欄 id を閉じる（どの欄も閉じられる。最後のターミナルなら、タブごと閉じる）。その欄が無ければ false。 */
   const closePane = (id: string): boolean =>
     termGroup()?.closePane(id) ?? false;
 

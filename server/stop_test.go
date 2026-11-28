@@ -123,7 +123,7 @@ func TestShutdown(t *testing.T) {
 	if err := c.Call(ctx, "server.shutdown", map[string]any{"force": true}, &r); err != nil {
 		t.Fatal(err)
 	}
-	if r.Terminals != 2 { // プライマリターミナルと分割したターミナル
+	if r.Terminals != 2 { // 最初のターミナルと足したターミナル
 		t.Fatalf("terminals: %d", r.Terminals)
 	}
 	waitDone(t, done, true)

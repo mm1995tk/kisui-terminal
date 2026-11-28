@@ -119,12 +119,11 @@ type terminal struct {
 	// inputMu は kisui pane send / keys の入力を 1 つずつにする（2 つの頼みの文字とキーが混ざらないように）。
 	inputMu sync.Mutex
 
-	mu      sync.Mutex
-	cwd     string // シェルの今の cwd（workspace.go が更新）
-	wsID    string // 属するワークスペース（作るときに決まり、cwd が変わっても変わらない）
-	primary bool   // ワークスペースのプライマリターミナル
-	// keepOnExit は、プライマリで動いているのが kisui pane open のコマンド（シェルではない）。終わっても欄を閉じず、
-	// 出力を残す（wsManager.primaryExited）。term.restart でシェルを始めたら false
+	mu   sync.Mutex
+	cwd  string // シェルの今の cwd（workspace.go が更新）
+	wsID string // 属するワークスペース（作るときに決まり、cwd が変わっても変わらない）
+	// keepOnExit は、終わってもペインを閉じない印。動いているのが kisui pane open のコマンド（シェルではない）のペインに付く。
+	// 終わっても出力を残す（wsManager.termExited）。term.restart でシェルを始めたら false
 	keepOnExit bool
 	token      string // 欄の中のコマンド（kisui open など）が名乗る秘密（panecmd.EnvToken）。古い版から引き継いだターミナルでは空
 	cols, rows int
@@ -179,7 +178,7 @@ func (t *terminal) info() map[string]any {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	return map[string]any{
-		"termId": t.id, "pid": t.pid, "cwd": t.cwd, "workspaceId": t.wsID, "primary": t.primary,
+		"termId": t.id, "pid": t.pid, "cwd": t.cwd, "workspaceId": t.wsID,
 		"title": t.title, "cols": t.cols, "rows": t.rows, "alive": t.alive,
 	}
 }
@@ -234,9 +233,11 @@ type termStart struct {
 	shell      string // 始めるシェル（実行できるファイルの絶対パス）。空なら、ワークスペースが覚えているシェル（shell.go）
 	env        []string
 	wsID       string
-	primary    bool
-	argv       []string // 空でなければ、シェルの代わりに動かすコマンド（kisui pane split・kisui pane open のコマンド）。分割した欄は終わると閉じ、プライマリは残る（keepOnExit）
-	name       string   // 欄の名前（kisui pane split --name）。呼ぶ側が nameMu を持って、重ならないことを確かめておく
+	argv       []string // 空でなければ、シェルの代わりに動かすコマンド（kisui pane split・kisui pane open のコマンド）
+	// keepOnExit は、argv のコマンドが終わってもペインを閉じず、出力を残す印（terminal.keepOnExit。kisui pane open のペイン）。
+	// 付けなければ、終わるとペインを閉じる（シェルと、kisui pane split のコマンド）
+	keepOnExit bool
+	name       string // 欄の名前（kisui pane split --name）。呼ぶ側が nameMu を持って、重ならないことを確かめておく
 	// ancestors は、このペインを作ったペインの系譜（panereach.go。人が Window で開いたペインは空）
 	ancestors []paneOrigin
 }
@@ -296,18 +297,18 @@ func (m *termManager) start(a termStart) (*terminal, error) {
 	t := &terminal{
 		mgr: m, id: fmt.Sprintf("t%d", m.next), pid: sess.Pid(),
 		ptmx: ptmx, cmd: cmd, process: cmd.Process, cols: a.cols, rows: a.rows, alive: true,
-		ring: make([]byte, ringSize), wsID: a.wsID, primary: a.primary, keepOnExit: a.primary && len(a.argv) > 0, token: token, name: a.name, ancestors: a.ancestors,
+		ring: make([]byte, ringSize), wsID: a.wsID, keepOnExit: a.keepOnExit && len(a.argv) > 0, token: token, name: a.name, ancestors: a.ancestors,
 		feed: newScreenFeed(m.srv.log, a.rows, a.cols),
 	}
 	t.cwd = normalizePath(a.dir) // 以後 cwd の変化を見るので、読み取った値（実パス）に合わせる
 	m.terms[t.id] = t
 	t.startPump()
 	m.mu.Unlock()
-	m.srv.log.Info("term created", "termId", t.id, "pid", t.pid, "shell", sh, "cwd", a.dir, "workspace", a.wsID, "primary", a.primary)
+	m.srv.log.Info("term created", "termId", t.id, "pid", t.pid, "shell", sh, "cwd", a.dir, "workspace", a.wsID, "keepOnExit", a.keepOnExit && len(a.argv) > 0)
 	return t, nil
 }
 
-// create は term.create。分割したターミナルを足す。
+// create は term.create。ワークスペースにターミナルのペインを足す。
 func (m *termManager) create(p termCreateParams) (any, error) {
 	if p.Cols <= 0 || p.Rows <= 0 || p.Cols > maxTermDim || p.Rows > maxTermDim {
 		return nil, rpc.Errorf(rpc.CodeInvalidParams, "cols and rows must be 1..%d", maxTermDim)
@@ -362,7 +363,7 @@ func (m *termManager) create(p termCreateParams) (any, error) {
 	return map[string]any{"termId": t.id, "pid": t.pid, "cwd": t.cwd}, nil
 }
 
-// closeWorkspace はワークスペースのターミナル（プライマリと分割）を全部終わらせて忘れる。
+// closeWorkspace はワークスペースのターミナルを全部終わらせて忘れる。
 func (m *termManager) closeWorkspace(wsID string) {
 	m.mu.Lock()
 	var mine []*terminal
@@ -384,17 +385,18 @@ func (m *termManager) closeWorkspace(wsID string) {
 	}
 }
 
-// restart は終わったプライマリターミナルに新しいシェルを始める（termId はそのまま）。フォルダは、そのペインの最後の cwd。
-// shell は Window が渡したシェル（nil なら渡していない。shell.go）。
+// restart は、コマンドが終わっても残したペイン（keepOnExit）に新しいシェルを始める（termId はそのまま）。フォルダは、
+// そのペインの最後の cwd。shell は Window が渡したシェル（nil なら渡していない。shell.go）。残したペインでなければ断る
+// （ほかのペインは、終わると serve が閉じるので、始め直すものが無い）。
 func (m *termManager) restart(t *terminal, shell *string) (any, error) {
 	t.mu.Lock()
-	primary, alive, wsID, cols, rows, dir := t.primary, t.alive, t.wsID, t.cols, t.rows, t.cwd
+	keep, alive, wsID, cols, rows, dir := t.keepOnExit, t.alive, t.wsID, t.cols, t.rows, t.cwd
 	t.mu.Unlock()
-	if !primary {
-		return nil, rpc.Errorf(rpc.CodeDenied, "only a primary terminal can be restarted: %s", t.id)
-	}
 	if alive {
 		return nil, rpc.Errorf(rpc.CodeBusy, "the shell is still running: %s", t.id)
+	}
+	if !keep {
+		return nil, rpc.Errorf(rpc.CodeDenied, "only a pane kept after its command ended can be restarted: %s", t.id)
 	}
 	if !m.srv.ws.has(wsID) {
 		return nil, rpc.Errorf(rpc.CodeNotFound, "no such workspace: %s", wsID)
@@ -421,7 +423,7 @@ func (m *termManager) restart(t *terminal, shell *string) (any, error) {
 	ptmx, cmd := pollable(sess.File(), m.srv.log), sess.Cmd()
 	t.mu.Lock()
 	t.ptmx, t.cmd, t.process, t.pid, t.alive = ptmx, cmd, cmd.Process, sess.Pid(), true
-	t.keepOnExit = false // 始めたのはシェル。終わればタブを閉じる
+	t.keepOnExit = false // 始めたのはシェル。終わればペインを閉じる
 	t.cwd = normalizePath(dir)
 	t.osc = oscScan{}
 	cwd, pid := t.cwd, t.pid
@@ -511,9 +513,9 @@ func (t *terminal) pump(ptmx *os.File, cmd *exec.Cmd, p *os.Process) {
 	}
 	t.mu.Unlock()
 	t.flush() // 最後の出力が先に届くように
-	// プライマリのシェルが終わったら、分割したターミナルの 1 つをプライマリにして元の欄を閉じる。
-	// 分割したターミナルが無ければ、ワークスペース（画面ではターミナルのタブ）を閉じる（kisui pane open のコマンドは残す）
-	t.mgr.srv.ws.primaryExited(t)
+	// 終わったペインを閉じる。ワークスペースの最後のターミナルだったら、ワークスペース（画面ではターミナルのタブ）を閉じる
+	// （kisui pane open のコマンドのペインは残す）
+	t.mgr.srv.ws.termExited(t)
 	t.mgr.srv.notifyOwner("term.exit", exit)
 	t.mgr.srv.ws.recompute()
 	t.mgr.srv.log.Info("term exited", "termId", t.id, "code", exit["code"])
@@ -753,10 +755,7 @@ func (ss *session) termRequest(req *rpc.Message) (res any, err error, handled bo
 		res, err = m.restart(t, p.Shell)
 		return res, err, true
 	case "term.close":
-		if !ss.srv.ws.closeSplit(t.id) {
-			return nil, rpc.Errorf(rpc.CodeDenied, "a primary terminal is closed with its workspace (workspace.close): %s", t.id), true
-		}
-		ss.srv.ws.recompute()
+		ss.srv.ws.closeTerminal(t.id)
 		return struct{}{}, nil, true
 	case "term.resize":
 		if p.Cols <= 0 || p.Rows <= 0 || p.Cols > maxTermDim || p.Rows > maxTermDim {
@@ -924,7 +923,8 @@ func cdInput(path string) []byte {
 	return []byte("\x05\x15cd -- " + shellQuote(path) + "\r")
 }
 
-// closeTerm は分割したターミナルを終わらせて忘れる（term.close と欄を閉じるときで同じ）。呼ぶ側が一覧を作り直す。
+// closeTerm はターミナルを終わらせて忘れる（term.close と欄を閉じるときで同じ）。呼ぶ側が一覧を作り直す。
+// ワークスペースの最後のターミナルかどうかは見ない（見るのは wsManager.closeTerminal）。
 func (m *termManager) closeTerm(id string) {
 	t, err := m.get(id)
 	if err != nil {

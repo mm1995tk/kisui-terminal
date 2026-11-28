@@ -2,6 +2,7 @@
 // session.hello を通す。
 
 import { Client, type Transport } from "../../infrastructure/rpc/client.ts";
+import { ErrorCode, RpcError } from "../../infrastructure/rpc/message.ts";
 import {
   WINDOW_CAPABILITIES,
   type AttachInfo,
@@ -17,6 +18,17 @@ import {
 export const GUI_NAME = "kisui-terminal";
 export const GUI_VERSION = "0.0.0";
 
+/** Window が話すプロトコルの版（docs/design/gui-protocol.md の 3 章）。major が違う kisui serve とは話せない。 */
+export const PROTOCOL = { major: 5, minor: 0 } as const;
+
+/**
+ * 1 つ前の major。この major しか話せない kisui serve（Window より古い版が動き続けている）には、この major で session.hello を
+ * 通し直す。新しい版への切り替え（server.handover）を頼むためだけで、ほかの要求は送らない（Connection.incompatible）。
+ * 切り替えが済めば、新しい serve に PROTOCOL でつなぎ直す。こうしないと、major を上げた版に更新するたびに、動いている serve を
+ * ユーザーが手で終わらせることになる（シェルも消える）。
+ */
+export const PREVIOUS_MAJOR = 4;
+
 export interface Connection {
   id: string;
   client: Client;
@@ -26,6 +38,11 @@ export interface Connection {
    * これで引き継ぎを頼む。名乗らなかった（SHIJIMI_REMOTE_KISUI で指した古い kisui など）ときは無い。
    */
   attach?: AttachInfo;
+  /**
+   * つないだ kisui serve は 1 つ前の major（PREVIOUS_MAJOR）しか話せない。値は、PROTOCOL の session.hello を serve が断った理由。
+   * この接続は、新しい版への切り替え（server.handover）を頼むためだけに使う。hello の workspaces などは、前の major の形なので読まない。
+   */
+  incompatible?: string;
   /** session.bye を送って閉じる（shj とシェルは止まらない）。 */
   close(): Promise<void>;
 }
@@ -49,6 +66,15 @@ export class ShjMissingError extends ConnectError {
     super("kisui is not installed on the remote", stderr);
     this.name = "ShjMissingError";
   }
+}
+
+/** session.hello を断った理由 e が「serve は 1 つ前の major（PREVIOUS_MAJOR）を話す」か。 */
+function speaksPreviousMajor(e: unknown): e is RpcError {
+  if (!(e instanceof RpcError) || e.code !== ErrorCode.IncompatibleProtocol)
+    return false;
+  const p = (e.data as { protocol?: { major?: unknown } } | undefined)
+    ?.protocol;
+  return p?.major === PREVIOUS_MAJOR;
 }
 
 let counter = 0;
@@ -122,19 +148,34 @@ export async function connectShj(
 
   try {
     await api.connect(id, target);
-    const hello = await client.request("session.hello", {
-      protocol: { major: 4, minor: 0 },
-      client: { name: GUI_NAME, version: GUI_VERSION, kind: "web" },
-      encoding: ["json"],
-      capabilities: [...WINDOW_CAPABILITIES],
-      ...(opts.resume ? { resume: opts.resume } : {}),
-    });
+    const sayHello = (major: number) =>
+      client.request("session.hello", {
+        protocol: {
+          major,
+          minor: major === PROTOCOL.major ? PROTOCOL.minor : 0,
+        },
+        client: { name: GUI_NAME, version: GUI_VERSION, kind: "web" },
+        encoding: ["json"],
+        capabilities: [...WINDOW_CAPABILITIES],
+        ...(opts.resume ? { resume: opts.resume } : {}),
+      });
+    let hello: HelloResult;
+    let incompatible: string | undefined;
+    try {
+      hello = await sayHello(PROTOCOL.major);
+    } catch (e) {
+      if (!speaksPreviousMajor(e)) throw e;
+      // 1 つ前の major の serve。切り替えを頼むために、その major で通し直す（断られた hello は、serve の状態を変えていない）
+      incompatible = e.message;
+      hello = await sayHello(PREVIOUS_MAJOR);
+    }
     offAttach();
     return {
       id,
       client,
       hello,
       ...(attach ? { attach } : {}),
+      ...(incompatible !== undefined ? { incompatible } : {}),
       async close() {
         try {
           await Promise.race([

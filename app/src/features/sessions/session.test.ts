@@ -36,6 +36,11 @@ function fakeShell(opts: {
   /** hello の capabilities */
   capabilities?: string[];
   /**
+   * 引き継ぐ前の serve は、1 つ前の major（4）しか話せない（Window より古い版が動き続けている）。
+   * ほかの major の session.hello は incompatible_protocol で断る。引き継いだあとの serve は、今の major を話す
+   */
+  previousMajor?: boolean;
+  /**
    * server.handover への答え。"ok" なら返事をして接続を閉じ、serve の版を attach の版にする。
    * エラーなら断る（serve の版は変わらない）。"drop" なら返事をせずに接続を閉じる、"silent" なら何も返さない
    */
@@ -53,6 +58,7 @@ function fakeShell(opts: {
   const hang: (() => void)[] = [];
   const serverOf = new Map<string, string>();
   let shj = opts.shj ?? { version: "1", commit: "x" };
+  let handedOver = false;
   const emit = (id: string, obj: unknown) =>
     lines.forEach((f) => f({ id, line: JSON.stringify(obj) }));
   const api: ShellApi = {
@@ -91,9 +97,24 @@ function fakeShell(opts: {
       const reply = (result: unknown) =>
         queueMicrotask(() => emit(id, { jsonrpc: "2.0", id: msg.id, result }));
       switch (msg.method) {
-        case "session.hello":
+        case "session.hello": {
+          const speaks = opts.previousMajor && !handedOver ? 4 : 5;
+          if (msg.params.protocol.major !== speaks) {
+            queueMicrotask(() =>
+              emit(id, {
+                jsonrpc: "2.0",
+                id: msg.id,
+                error: {
+                  code: -32001,
+                  message: `incompatible protocol: server speaks major ${speaks}, client major ${msg.params.protocol.major}`,
+                  data: { protocol: { major: speaks, minor: 0 } },
+                },
+              }),
+            );
+            break;
+          }
           reply({
-            protocol: { major: 4, minor: 0 },
+            protocol: { major: speaks, minor: 0 },
             encoding: "json",
             shj: { ...shj, channel: "stable" },
             serverId: serverOf.get(id),
@@ -103,6 +124,7 @@ function fakeShell(opts: {
             rev: 3,
           });
           break;
+        }
         case "workspace.list":
           reply({
             workspaces: [{ id: `w-${serverOf.get(id)}` }],
@@ -120,9 +142,7 @@ function fakeShell(opts: {
             );
             break;
           }
-          reply(
-            msg.params.id === "w-A" ? { rev: 9, termId: "t-A" } : { rev: 9 },
-          );
+          reply({ rev: 9 });
           break;
         case "session.ping": {
           const error = opts.pingError?.();
@@ -145,6 +165,7 @@ function fakeShell(opts: {
             );
           } else if (h === "ok") {
             reply({ pid: 42 });
+            handedOver = true;
             // 古い serve は返事のあと接続を閉じる。新しい serve は attach と同じ版
             if (opts.attach)
               shj = {
@@ -458,11 +479,7 @@ describe("Session", () => {
     await waitFor(s, (st) => st.kind === "connected");
     await new Promise((r) => setTimeout(r, 10));
     assert.equal(s.focus, null);
-    assert.equal(
-      await s.focusWorkspace("w-A"),
-      "t-A",
-      "最後に使ったターミナルを返す",
-    );
+    await s.focusWorkspace("w-A");
     await new Promise((r) => setTimeout(r, 10));
     const sentFocus = f.sent.filter((x) => x.msg.method === "workspace.focus");
     assert.deepEqual(sentFocus.at(-1)!.msg.params, { id: "w-A" });
@@ -1059,6 +1076,65 @@ describe("新しい版の kisui serve への切り替え（#8）", () => {
       ),
     );
     await s.close();
+  });
+
+  it("1 つ前の major の serve には、その major で通し直して切り替えを頼み、新しい serve に今の major でつなぐ（#552）", async () => {
+    const f = fakeShell({
+      serverIds: ["A"],
+      attach,
+      capabilities: ["server.handover"],
+      previousMajor: true,
+    });
+    const s = new Session(f.api, "h", fast);
+    const states: SessionState[] = [];
+    s.onState((st) => states.push(st));
+    s.start();
+    const st = await waitFor(s, (x) => x.kind === "connected");
+    assert.equal(st.kind === "connected" && st.hello.shj.version, "2");
+    assert.equal(st.kind === "connected" && st.hello.protocol.major, 5);
+    assert.equal(handovers(f).length, 1);
+    assert.deepEqual(
+      f.sent
+        .filter((x) => x.msg.method === "session.hello")
+        .map((x) => x.msg.params.protocol.major),
+      [5, 4, 5],
+    );
+    // 古い serve では connected にならず、切り替えのほかは何も頼まない
+    assert.equal(states.filter((x) => x.kind === "connected").length, 1);
+    const old = f.sent.filter((x) => x.id === f.sent[0]!.id);
+    assert.deepEqual(
+      old.map((x) => x.msg.method),
+      ["session.hello", "session.hello", "server.handover"],
+    );
+    await s.close();
+  });
+
+  it("1 つ前の major の serve を切り替えられなければ、その serve は使わず、理由を出して failed になる（#552）", async () => {
+    for (const o of [
+      // 切り替えを断られた
+      {
+        attach,
+        capabilities: ["server.handover"],
+        handover: { code: -32603, message: "new serve: exec format error" },
+        want: /incompatible protocol[^]*exec format error/,
+      },
+      // 切り替えを頼めない（server.handover が無い・attach が名乗らない）
+      { attach, capabilities: [], want: /incompatible protocol/ },
+      { capabilities: ["server.handover"], want: /incompatible protocol/ },
+    ]) {
+      const { want, ...rest } = o;
+      const f = fakeShell({ serverIds: ["A"], previousMajor: true, ...rest });
+      const s = new Session(f.api, "h", fast);
+      const states: SessionState[] = [];
+      s.onState((st) => states.push(st));
+      s.start();
+      const st = await waitFor(s, (x) => x.kind === "failed");
+      assert.match(st.kind === "failed" ? st.message : "", want);
+      assert.ok(!states.some((x) => x.kind === "connected"));
+      assert.equal(f.connects, 1, "つなぎ直しを繰り返さない");
+      assert.deepEqual(s.workspaces, [], "前の major の形の一覧は読まない");
+      await s.close();
+    }
   });
 
   it("版が同じ・serve が server.handover を持たない・attach が名乗らないときは頼まない", async () => {

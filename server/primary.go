@@ -32,7 +32,7 @@ import (
 )
 
 // paneShj はペイン（ターミナル）の中で動いていて、名乗りが通った shj。フォーカスしているペインの shj が、
-// GUI へ workspace の primaryShj で届く（項目の名前は、連携がプライマリターミナルだけだったときのまま）。
+// GUI へ workspace の primaryShj で届く（項目の名前は、shj との約束 docs/protocol.md の名前に合わせたもの）。
 type paneShj struct {
 	// Pane はその shj が動いているペイン（ターミナルの id）。
 	Pane string `json:"pane"`

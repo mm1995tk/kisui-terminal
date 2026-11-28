@@ -326,21 +326,19 @@ export class Session {
   /**
    * workspace.focus を送ってフォーカスを移す。
    * つながっていないとき・shj が断ったときは投げる（フォーカスは変えない）。
-   * 返すのは、そのワークスペースで最後に使ったターミナル（無ければ undefined）（F2）。
    */
-  async focusWorkspace(id: WorkspaceId): Promise<TermId | undefined> {
+  async focusWorkspace(id: WorkspaceId): Promise<void> {
     const conn = this.conn;
     if (!conn)
       throw new Error(T("err.session.notConnected", { machine: this.target }));
     const gen = this.generation;
-    const r = await conn.client.request("workspace.focus", { id });
-    if (gen !== this.generation || this.conn !== conn) return r.termId;
+    await conn.client.request("workspace.focus", { id });
+    if (gen !== this.generation || this.conn !== conn) return;
     this.setFocus(id);
-    return r.termId;
   }
 
   /**
-   * workspace.create を送る。ワークスペースとそのプライマリターミナルができる。
+   * workspace.create を送る。ワークスペースと、その最初のターミナルができる。
    * dir（絶対パス）があれば、そのフォルダでシェルを始める（無い・フォルダでなければ start_dir。古い kisui serve は dir を無視する）。
    * 手元の設定の、このマシンの始めのフォルダとシェルを付ける（termDefaults.ts。dir があれば、フォルダは dir が勝つ）。
    * from（今のタブのワークスペースの id）があれば、serve は、そのフォーカスしているペインのシェルの cwd で始める（dir より先。
@@ -695,6 +693,18 @@ export class Session {
         }
         if (sw === "stale") return;
         this.switching = false;
+        if (conn.incompatible !== undefined) {
+          // 1 つ前の major の serve を、新しい版に切り替えられなかった（頼めない・断られた）。この serve とは話せないので、
+          // つながない（つなぎ直しても同じなので、繰り返さない）
+          void conn.close();
+          this.setState({
+            kind: "failed",
+            message: sw?.handoverError
+              ? `${conn.incompatible}\n${sw.handoverError}`
+              : conn.incompatible,
+          });
+          return;
+        }
         await this.adopt(conn, gen, sw?.handoverError);
         return;
       } catch (e) {
@@ -720,6 +730,7 @@ export class Session {
   /**
    * つないだ kisui serve の版が違えば、新しい版への切り替え（server.handover）を頼み、その後始末をする。
    *  - undefined：切り替えない（版が同じ・頼めない・この Session ですでに頼んだ）。呼ぶ側はそのまま受け取る
+   *    （1 つ前の major の serve（Connection.incompatible）は、切り替えないと話せないので、すでに頼んでいても頼む）
    *  - "resume"：切り替わった。古い serve の接続は閉じた。呼ぶ側は同じ serverId の resume でつなぎ直す
    *  - { handoverError }：断られた。古い serve は動き続けているので、呼ぶ側はそのまま受け取る
    *  - "stale"：待つ間に別の run・close に替わった。接続は閉じた
@@ -731,7 +742,8 @@ export class Session {
     waiting: () => SessionState,
   ): Promise<undefined | "resume" | "stale" | { handoverError: string }> {
     const attach = conn.attach;
-    if (this.handoverTried || !attach || !needsHandover(conn)) return;
+    const again = this.handoverTried && conn.incompatible === undefined;
+    if (again || !attach || !needsHandover(conn)) return;
     this.handoverTried = true;
     this.switching = true;
     this.setState(waiting());

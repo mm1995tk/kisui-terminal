@@ -84,19 +84,17 @@ export interface Workspace {
   branch?: string;
   /** HEAD のコミットの先頭 7 文字（帯に「main (9e11274)」と出す）。読めなければ無い。古い kisui serve は送らない */
   sha?: string;
-  /** プライマリターミナル（ワークスペースを閉じるまで残る） */
-  primary: TermId;
-  /** 分割したターミナル（個数に上限は無い） */
+  /** ターミナルのペインの全部（作った順。1 つ以上。個数に上限は無い。どれも同じ扱いで、特別な 1 つは無い。#552） */
   terms: TermId[];
   /**
    * フォーカスしているペイン（folder を求めたのと同じペイン）の shj：そのペインの中で動いている TUI の shj。無ければ、そのペインを開いた shj（#551）。
    * サイドバー（File tree・CHANGES）と shj.open・shj.diff・shj.changesKey の相手。フォーカスを移すと替わる。無ければ null（kisui serve は常に送る）。
-   * 項目の名前は、連携がプライマリターミナルの shj だけだったときのまま（#551 より前の kisui serve は、プライマリターミナルの shj を送る）
+   * 項目の名前は、shj との約束（docs/protocol.md）の名前に合わせたもの
    */
   primaryShj?: PrimaryShj | null;
   /** shj か、ペインの中の kisui open が開かせた、ターミナルでない欄（動画。#555）。並びはターミナルの後ろ。無ければ []（古い kisui serve は送らない） */
   extras?: ExtraPane[];
-  /** 欄の配置（分割の木）。葉は primary・terms・extras の id。古い kisui serve は送らない */
+  /** 欄の配置（分割の木）。葉は terms・extras の id */
   layout?: PaneLayout;
   /** 欄の名前（kisui pane title。欄の id -> 名前）。名前のある欄だけ入る。無ければ省く */
   titles?: Record<string, string>;
@@ -113,7 +111,7 @@ export type TreeDir = "right" | "down";
 /** 欄を分ける向き。左と上は木に出ない（子の順番を逆にして、新しい欄を a にする）ので、木の節の向きは TreeDir。 */
 export type SplitDir = TreeDir | "left" | "up";
 
-/** 欄の配置：葉が欄（pane は primary・terms・extras の id）、節が分割。ratio は a の割合（0〜1） */
+/** 欄の配置：葉が欄（pane は terms・extras の id）、節が分割。ratio は a の割合（0〜1） */
 export type PaneLayout =
   | { pane: string }
   | { dir: TreeDir; ratio: number; a: PaneLayout; b: PaneLayout };
@@ -131,13 +129,13 @@ export interface ExtraPane {
 
 /**
  * shj の CHANGES に渡すキー（shj.changesKey）：s（split / unified）・r・R（読み直す）・x（比べるものを切り替える。shijimi-editor#654）・space（Space メニュー）・:（コマンド行）。
- * space と : のあと、GUI はプライマリの端末にキーを向ける。続きのキー（space w の w など）は端末から shj に届き、shj が CHANGES の続きとして扱う。
+ * space と : のあと、GUI はその shj のペインの端末にキーを向ける。続きのキー（space w の w など）は端末から shj に届き、shj が CHANGES の続きとして扱う。
  */
 export type ChangesShjKey = "s" | "r" | "R" | "x" | "space" | ":";
 
 export interface PrimaryShj {
-  /** その shj が動いているペイン（ターミナルの id）。#551 より前の kisui serve は送らない（プライマリターミナル） */
-  pane?: TermId;
+  /** その shj が動いているペイン（ターミナルの id） */
+  pane: TermId;
   /** その shj の制御用ソケット（core/ctl）の場所 */
   socket: string;
   pid: number;
@@ -416,7 +414,6 @@ export interface TermInfo {
   pid: number;
   cwd: string;
   workspaceId: WorkspaceId;
-  primary: boolean;
   title: string;
   cols: number;
   rows: number;
@@ -464,7 +461,7 @@ export interface Requests {
     params: { workspaceId: WorkspaceId; pane: string; ratio: number };
     result: { ratio: number };
   };
-  /** 2 つの欄の場所を入れ替える（pane と other は Workspace.layout の葉）。役目（プライマリなど）は欄についたまま。どちらかが無ければ not_found、同じ欄なら invalid_params */
+  /** 2 つの欄の場所を入れ替える（pane と other は Workspace.layout の葉）。どちらかが無ければ not_found、同じ欄なら invalid_params */
   "layout.swap": {
     params: { workspaceId: WorkspaceId; pane: string; other: string };
     result: Record<string, never>;
@@ -505,9 +502,9 @@ export interface Requests {
   "term.cd": {
     /**
      * workspaceId があれば、serve は termId の代わりに、そのワークスペースのフォーカスしているターミナルのペイン
-     * （Workspace.folder を求めた元のペイン。#550）に打つ。workspaceId を知らない古い kisui serve は termId に打つ
+     * （Workspace.folder を求めた元のペイン。#550）に打つ。無ければ termId のターミナルに打つ
      */
-    params: { termId: TermId; path: string; workspaceId?: WorkspaceId };
+    params: { termId?: TermId; path: string; workspaceId?: WorkspaceId };
     result: Record<string, never>;
   };
   "term.input": {
@@ -521,7 +518,7 @@ export interface Requests {
   };
   "workspace.focus": {
     params: { id: WorkspaceId };
-    result: { rev: number; termId?: TermId };
+    result: { rev: number };
   };
   /**
    * ターミナルのタブ（kisui serve のワークスペース）の中で、キーを向けているペインを知らせる（#550）。serve はワークスペースごとに覚え、
@@ -554,10 +551,10 @@ export interface Requests {
   "gws.set": { params: { tabs: GwsTab[] }; result: Record<string, never> };
   "workspace.create": {
     /**
-     * dir は、プライマリターミナルのシェルを始めるフォルダ（絶対パス）。無い・フォルダでなければ start_dir。古い kisui serve は無視する。
+     * dir は、最初のターミナルのシェルを始めるフォルダ（絶対パス）。無い・フォルダでなければ start_dir。古い kisui serve は無視する。
      * from は、今のタブ（ワークスペースの id）。serve は、そのフォーカスしているペインのシェルの cwd で始める（#550。dir より先に使う。
      * from を知らない古い serve は無視して dir を使うので、dir には今のタブのフォルダを入れておく）。
-     * argv・env・name は `kisui pane open`（#343）：プライマリターミナルでシェルの代わりに動かすコマンド（最初の語は絶対パス）、
+     * argv・env・name は `kisui pane open`（#343）：最初のターミナルでシェルの代わりに動かすコマンド（最初の語は絶対パス）、
      * その環境変数（"NAME=value"）、そのペインの名前（ほかのペインと重なれば作らずに断る）。hello の capabilities に
      * "workspace.create.command" がある serve だけが受ける（古い serve は無視してシェルを始めるので、送る前に確かめる）
      * startDir・shell は、Dialog が手元の設定から渡す、そのマシンの始めのフォルダとシェル（features/sessions/termDefaults.ts）。
@@ -922,7 +919,7 @@ export interface Notifications {
   };
   "pane.hide": {
     workspaceId: WorkspaceId;
-    /** 頼んだ shj が動いているペイン。Window はこのペインだけを出す。#551 より前の kisui serve は送らない（プライマリターミナル） */
+    /** 頼んだ shj が動いているペイン。Window はこのペインだけを出す */
     termId?: TermId;
   };
   /** `kisui update`（#94）。手元のアプリが新しい版を調べ直し、update.result で答える */

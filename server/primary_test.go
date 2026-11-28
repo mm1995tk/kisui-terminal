@@ -56,12 +56,12 @@ func TestPrimaryShjIsRememberedUntilItEnds(t *testing.T) {
 	t.Setenv("HOME", normalizePath(t.TempDir()))
 	_, sock := startFast(t)
 	c, nt := termClient(t, sock)
-	id, primary := createWS(t, c)
+	id, first := createWS(t, c)
 	if primaryShjOf(t, c, id) != nil {
 		t.Fatal("no shj yet")
 	}
 
-	r, conn := announceShj(t, sock, ctl.PrimaryHello{TermID: primary, Socket: "/run/a.sock", PID: 11})
+	r, conn := announceShj(t, sock, ctl.PrimaryHello{TermID: first, Socket: "/run/a.sock", PID: 11})
 	if !r.OK {
 		t.Fatalf("reply: %+v", r)
 	}
@@ -70,7 +70,7 @@ func TestPrimaryShjIsRememberedUntilItEnds(t *testing.T) {
 	}
 	waitFor(t, "workspace.changed with primaryShj", func() bool {
 		for _, m := range nt.all("workspace.changed") {
-			if strings.Contains(string(*m), `"primaryShj":{"pane":"`+primary+`","socket":"/run/a.sock"`) {
+			if strings.Contains(string(*m), `"primaryShj":{"pane":"`+first+`","socket":"/run/a.sock"`) {
 				return true
 			}
 		}
@@ -78,7 +78,7 @@ func TestPrimaryShjIsRememberedUntilItEnds(t *testing.T) {
 	})
 
 	// 入れ子の shj は最初の 1 つの代わりにならない。
-	if r2, _ := announceShj(t, sock, ctl.PrimaryHello{TermID: primary, Socket: "/run/b.sock", PID: 22}); r2.OK {
+	if r2, _ := announceShj(t, sock, ctl.PrimaryHello{TermID: first, Socket: "/run/b.sock", PID: 22}); r2.OK {
 		t.Fatal("a second shj must be refused")
 	}
 	if p := primaryShjOf(t, c, id); p == nil || p.PID != 11 {
@@ -89,7 +89,7 @@ func TestPrimaryShjIsRememberedUntilItEnds(t *testing.T) {
 	waitFor(t, "primaryShj gone", func() bool { return primaryShjOf(t, c, id) == nil })
 
 	// 終わったあとは、次の shj が名乗れる。
-	if r3, _ := announceShj(t, sock, ctl.PrimaryHello{TermID: primary, Socket: "/run/c.sock", PID: 33}); !r3.OK {
+	if r3, _ := announceShj(t, sock, ctl.PrimaryHello{TermID: first, Socket: "/run/c.sock", PID: 33}); !r3.OK {
 		t.Fatalf("after the end: %+v", r3)
 	}
 }
@@ -113,14 +113,14 @@ func TestPrimaryEnvInEveryPane(t *testing.T) {
 	t.Setenv("HOME", normalizePath(t.TempDir()))
 	_, sock := startFast(t)
 	c, nt := termClient(t, sock)
-	id, primary := createWS(t, c)
+	id, first := createWS(t, c)
 	var res struct {
 		TermID string `json:"termId"`
 	}
 	if err := c.Call(context.Background(), "term.create", map[string]any{"workspaceId": id, "cols": 80, "rows": 24}, &res); err != nil {
 		t.Fatal(err)
 	}
-	for term, want := range map[string]string{primary: "P=" + primary + ".", res.TermID: "P=" + res.TermID + "."} {
+	for term, want := range map[string]string{first: "P=" + first + ".", res.TermID: "P=" + res.TermID + "."} {
 		c.Call(context.Background(), "term.input", map[string]any{"termId": term, "data": b64("echo P=$" + ctl.EnvGUIPrimary + ".\n")}, nil)
 		waitFor(t, "env of "+term, func() bool { d, _ := nt.output(t, term); return strings.Contains(string(d), want) })
 	}
@@ -131,14 +131,14 @@ func TestPrimaryShjLinkAndWorkspaceEnv(t *testing.T) {
 	t.Setenv("HOME", normalizePath(t.TempDir()))
 	_, sock := startFast(t)
 	c, nt := termClient(t, sock)
-	id, primary := createWS(t, c)
+	id, first := createWS(t, c)
 	var res struct {
 		TermID string `json:"termId"`
 	}
 	if err := c.Call(context.Background(), "term.create", map[string]any{"workspaceId": id, "cols": 80, "rows": 24}, &res); err != nil {
 		t.Fatal(err)
 	}
-	for _, term := range []string{primary, res.TermID} {
+	for _, term := range []string{first, res.TermID} {
 		c.Call(context.Background(), "term.input", map[string]any{"termId": term, "data": b64("echo W=$" + ctl.EnvGUIWorkspace + ".\n")}, nil)
 		want := "W=" + id + "."
 		waitFor(t, "env of "+term, func() bool { d, _ := nt.output(t, term); return strings.Contains(string(d), want) })
@@ -149,7 +149,7 @@ func TestPrimaryShjLinkAndWorkspaceEnv(t *testing.T) {
 		t.Fatal("no link before a shj")
 	}
 	want := filepath.Join(filepath.Dir(sock), "11.sock")
-	r, conn := announceShj(t, sock, ctl.PrimaryHello{TermID: primary, Socket: want, PID: 11})
+	r, conn := announceShj(t, sock, ctl.PrimaryHello{TermID: first, Socket: want, PID: 11})
 	if !r.OK {
 		t.Fatalf("reply: %+v", r)
 	}
@@ -165,8 +165,8 @@ func TestPrimaryShjLinkOnlyInsideSocketDir(t *testing.T) {
 	t.Setenv("HOME", normalizePath(t.TempDir()))
 	_, sock := startFast(t)
 	c, _ := termClient(t, sock)
-	id, primary := createWS(t, c)
-	r, _ := announceShj(t, sock, ctl.PrimaryHello{TermID: primary, Socket: "/tmp/x.sock", PID: 11})
+	id, first := createWS(t, c)
+	r, _ := announceShj(t, sock, ctl.PrimaryHello{TermID: first, Socket: "/tmp/x.sock", PID: 11})
 	if !r.OK {
 		t.Fatalf("reply: %+v", r)
 	}
@@ -175,15 +175,15 @@ func TestPrimaryShjLinkOnlyInsideSocketDir(t *testing.T) {
 	}
 }
 
-// shj が出しているファイルは primaryShj.file で届き、shj.open はプライマリの shj の制御用ソケットに open を頼む。
+// shj が出しているファイルは primaryShj.file で届き、shj.open はフォーカスしているペインの shj の制御用ソケットに open を頼む。
 func TestPrimaryShjFileAndOpen(t *testing.T) {
 	needCwd(t)
 	t.Setenv("HOME", normalizePath(t.TempDir()))
 	_, sock := startFast(t)
 	c, _ := termClient(t, sock)
-	id, primary := createWS(t, c)
+	id, first := createWS(t, c)
 	repo, _ := project(t)
-	cd(t, c, primary, repo)
+	cd(t, c, first, repo)
 	waitFor(t, "folder", func() bool { return folderOfWS(t, c, id) == repo })
 	if err := os.WriteFile(filepath.Join(repo, "a.go"), []byte("x\n"), 0o644); err != nil {
 		t.Fatal(err)
@@ -220,9 +220,9 @@ func TestPrimaryShjFileAndOpen(t *testing.T) {
 		return c.Call(context.Background(), "shj.open", map[string]any{"workspaceId": id, "path": path}, nil)
 	}
 	if err := open("a.go"); err == nil {
-		t.Fatal("without a shj in the primary there is nobody to ask")
+		t.Fatal("without a shj in the first there is nobody to ask")
 	}
-	r, conn := announceShj(t, sock, ctl.PrimaryHello{TermID: primary, Socket: shjSock, PID: 11})
+	r, conn := announceShj(t, sock, ctl.PrimaryHello{TermID: first, Socket: shjSock, PID: 11})
 	if !r.OK {
 		t.Fatalf("reply: %+v", r)
 	}
@@ -257,14 +257,14 @@ func TestPrimaryProtocolRange(t *testing.T) {
 	t.Setenv("HOME", normalizePath(t.TempDir()))
 	_, sock := startFast(t)
 	c, _ := termClient(t, sock)
-	_, primary := createWS(t, c)
+	_, first := createWS(t, c)
 
-	r, _ := announceShj(t, sock, ctl.PrimaryHello{TermID: primary, Socket: "/run/a.sock", PID: 11, Protocol: MaxPrimaryProtocol + 1})
+	r, _ := announceShj(t, sock, ctl.PrimaryHello{TermID: first, Socket: "/run/a.sock", PID: 11, Protocol: MaxPrimaryProtocol + 1})
 	if r.OK || r.Code != ctl.ReplyCodeVersion || r.Min != MinPrimaryProtocol || r.Max != MaxPrimaryProtocol {
 		t.Fatalf("a newer version must be refused with the range: %+v", r)
 	}
 	// 断られたあとも、版のない shj は名乗れる（断った名乗りは席を取らない）。
-	if r, _ := announceShj(t, sock, ctl.PrimaryHello{TermID: primary, Socket: "/run/b.sock", PID: 22}); !r.OK {
+	if r, _ := announceShj(t, sock, ctl.PrimaryHello{TermID: first, Socket: "/run/b.sock", PID: 22}); !r.OK {
 		t.Fatalf("version 0 (no protocol) must be accepted: %+v", r)
 	}
 }
@@ -274,7 +274,7 @@ func TestPrimaryShjDiffList(t *testing.T) {
 	t.Setenv("HOME", normalizePath(t.TempDir()))
 	_, sock := startFast(t)
 	c, _ := termClient(t, sock)
-	id, primary := createWS(t, c)
+	id, first := createWS(t, c)
 
 	dir, err := os.MkdirTemp("", "shjd")
 	if err != nil {
@@ -302,7 +302,7 @@ func TestPrimaryShjDiffList(t *testing.T) {
 		}
 	}()
 
-	r, conn := announceShj(t, sock, ctl.PrimaryHello{TermID: primary, Socket: shjSock, PID: 11})
+	r, conn := announceShj(t, sock, ctl.PrimaryHello{TermID: first, Socket: shjSock, PID: 11})
 	if !r.OK || !r.Changes || !r.ChangesPR {
 		t.Fatalf("reply: %+v", r)
 	}
@@ -423,8 +423,8 @@ func TestPrimaryShjLongLineIsDropped(t *testing.T) {
 	t.Setenv("HOME", normalizePath(t.TempDir()))
 	_, sock := startFast(t)
 	c, _ := termClient(t, sock)
-	id, primary := createWS(t, c)
-	r, conn := announceShj(t, sock, ctl.PrimaryHello{TermID: primary, Socket: "/run/a.sock", PID: 11})
+	id, first := createWS(t, c)
+	r, conn := announceShj(t, sock, ctl.PrimaryHello{TermID: first, Socket: "/run/a.sock", PID: 11})
 	if !r.OK {
 		t.Fatalf("reply: %+v", r)
 	}
@@ -437,43 +437,13 @@ func TestPrimaryShjLongLineIsDropped(t *testing.T) {
 	waitFor(t, "file b after the long line", func() bool { p := primaryShjOf(t, c, id); return p != nil && p.File == "/x/b.txt" })
 }
 
-// 分割した欄は、プライマリのシェルが終わって昇格したあとも名乗れる（#50）。
-func TestPrimaryPromotedSplitCanAnnounce(t *testing.T) {
-	t.Setenv("HOME", normalizePath(t.TempDir()))
-	_, sock := startFast(t)
-	c, nt := termClient(t, sock)
-	ctx := context.Background()
-	id, primary := createWS(t, c)
-	split := createTerm(t, c, map[string]any{"workspaceId": id})
-
-	c.Call(ctx, "term.input", map[string]any{"termId": split, "data": b64("echo P=$" + ctl.EnvGUIPrimary + ".\n")}, nil)
-	waitFor(t, "env of split", func() bool { d, _ := nt.output(t, split); return strings.Contains(string(d), "P="+split+".") })
-
-	c.Call(ctx, "term.input", map[string]any{"termId": primary, "data": b64("exit\n")}, nil)
-	waitFor(t, "split becomes primary", func() bool {
-		var l wsList
-		if err := c.Call(ctx, "workspace.list", map[string]any{}, &l); err != nil || len(l.Workspaces) != 1 {
-			return false
-		}
-		return l.Workspaces[0].Primary == split
-	})
-	r, conn := announceShj(t, sock, ctl.PrimaryHello{TermID: split, Socket: "/run/b.sock", PID: 2})
-	if !r.OK {
-		t.Fatalf("a promoted terminal must be able to announce: %+v", r)
-	}
-	defer conn.Close()
-	if primaryShjOf(t, c, id) == nil {
-		t.Fatal("primaryShj must be set")
-	}
-}
-
 // 引数なしで起動した shj（最初の PrimaryFile がファイルなし）は、ファイルツリーにキーを向けさせる。
 // 最初の 1 回だけで、ファイルを開いて起動した shj は向けさせない。
 func TestPrimaryShjStartFocusesExplorerOnlyWithoutFile(t *testing.T) {
 	t.Setenv("HOME", normalizePath(t.TempDir()))
 	_, sock := startFast(t)
 	c, nt := termClient(t, sock)
-	id, primary := createWS(t, c)
+	id, first := createWS(t, c)
 	send := func(conn net.Conn, f ctl.PrimaryFile) {
 		b, _ := json.Marshal(f)
 		conn.Write(append(b, '\n'))
@@ -481,7 +451,7 @@ func TestPrimaryShjStartFocusesExplorerOnlyWithoutFile(t *testing.T) {
 
 	// ファイルを開いて起動した: 向けさせない。あとで閉じても（ファイルなしになっても）向けさせない。
 	file := filepath.Join(t.TempDir(), "a.go")
-	_, conn := announceShj(t, sock, ctl.PrimaryHello{TermID: primary, Socket: "/run/a.sock", PID: 11})
+	_, conn := announceShj(t, sock, ctl.PrimaryHello{TermID: first, Socket: "/run/a.sock", PID: 11})
 	send(conn, ctl.PrimaryFile{File: file})
 	waitFor(t, "file", func() bool { p := primaryShjOf(t, c, id); return p != nil && p.File == file })
 	send(conn, ctl.PrimaryFile{})
@@ -493,7 +463,7 @@ func TestPrimaryShjStartFocusesExplorerOnlyWithoutFile(t *testing.T) {
 	waitFor(t, "shj gone", func() bool { return primaryShjOf(t, c, id) == nil })
 
 	// 引数なしで起動した: 1 回だけ向けさせる。
-	_, conn = announceShj(t, sock, ctl.PrimaryHello{TermID: primary, Socket: "/run/b.sock", PID: 12})
+	_, conn = announceShj(t, sock, ctl.PrimaryHello{TermID: first, Socket: "/run/b.sock", PID: 12})
 	send(conn, ctl.PrimaryFile{})
 	waitFor(t, "explorer.focus", func() bool {
 		ms := nt.all("explorer.focus")

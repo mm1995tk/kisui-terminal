@@ -1,11 +1,11 @@
 // 1 つのワークスペースのターミナルを並べて持つ（F4）。設計書 docs/design/gui-protocol.md の 6 章 F の表の F4。
 //
-// - ワークスペースには、プライマリターミナル 1 つ（先頭。ワークスペースを閉じるまで残る）と、分割したターミナル
-//   何個でもある。何があるかは shj の Workspace（primary と terms）が決め、GUI は update() で合わせる。
+// - ワークスペースには、ターミナルが 1 つ以上ある（どれも同じ扱いで、特別な 1 つは無い。#552）。
+//   何があるかは kisui serve の Workspace（terms）が決め、GUI は update() で合わせる。
 // - フォーカスしているワークスペースのターミナルを全部並べる。並べ方は serve が持つ分割の木（Workspace.layout。grid.ts）。今使っているもの（active）に
-//   キーを向ける。最初の active はプライマリ。
-// - Cmd+D・Cmd+Shift+D（Mac）か Ctrl+Shift+D・Ctrl+Shift+E で、今の欄を右か下に分けて増やす（add。term.create）。分割したターミナルのシェルが終わったら
-//   （`exit`）その欄を閉じて並び直す。プライマリターミナルのシェルが終わったら、serve が分割したターミナルを昇格させるか、タブごと閉じる（#453。update() で合わせる）
+//   キーを向ける。最初の active は、serve が覚えているフォーカス（無ければ最初のターミナル）。
+// - Cmd+D・Cmd+Shift+D（Mac）か Ctrl+Shift+D・Ctrl+Shift+E で、今の欄を右か下に分けて増やす（add。term.create）。ターミナルのシェルが終わったら
+//   （`exit`）、serve がその欄を閉じる（最後のターミナルなら、タブごと閉じる。#453。update() で合わせる）
 //   （ターミナル 1 つの流量制御・取り直し・作り直しは TermLink（link.ts）がする）。
 // - ターミナルでない欄（動画 #555・ブラウザ #556）も同じ木に入る。連携している shj が開かせたもので、
 //   Workspace.extras が決める。キーを向けているのが欄かターミナルかを extraCurrent で持つ（欄を閉じるのは closeExtra）。
@@ -37,7 +37,7 @@ import {
 import { DEFAULT_SIZE, TermLink, type TermPort } from "./link.ts";
 
 /** ワークスペースのうち、ターミナルの並びを決める部分。 */
-export type TermLayout = Pick<Workspace, "id" | "primary" | "terms"> &
+export type TermLayout = Pick<Workspace, "id" | "terms"> &
   Partial<Pick<Workspace, "extras" | "layout" | "titles" | "focused">>;
 
 function sameExtra(a: ExtraPane, b: ExtraPane): boolean {
@@ -52,7 +52,7 @@ export class TermGroup {
   private readonly onError: (message: string) => void;
   private links: TermLink[] = [];
   private current?: TermLink;
-  /** こちらから term.close を送った分割ターミナル。shj の一覧から消えるまで、並べ直さない */
+  /** こちらから term.close を送ったターミナル。serve の一覧から消えるまで、並べ直さない */
   private readonly closing = new Set<TermId>();
   /** serve が持つ欄の配置（Workspace.layout）。古い serve では undefined */
   private serverLayout?: PaneLayout;
@@ -155,7 +155,7 @@ export class TermGroup {
     return true;
   }
 
-  /** 並べるターミナル（並べる順。先頭がプライマリ）。変えるたびに新しい配列にする。 */
+  /** 並べるターミナル（並べる順。serve が作った順）。変えるたびに新しい配列にする。 */
   get list(): readonly TermLink[] {
     return this.links;
   }
@@ -218,19 +218,14 @@ export class TermGroup {
    * 消えたものは外す。active が消えたら隣へ移す。
    */
   update(layout: TermLayout, notify = true): void {
-    const want = [layout.primary, ...layout.terms];
+    const want = layout.terms;
     for (const id of this.closing)
       if (!want.includes(id)) this.closing.delete(id);
     const next: TermLink[] = [];
     for (const id of want) {
       if (this.closing.has(id)) continue;
       const old = this.links.find((l) => l.id === id);
-      if (old && old.primary !== (id === layout.primary)) {
-        // プライマリのシェルが終わって、分割したターミナルが昇格した（serve が決める）
-        old.primary = id === layout.primary;
-        old.onExit = old.primary ? undefined : () => this.exited(old);
-      }
-      next.push(old ?? this.newLink(id, id === layout.primary));
+      next.push(old ?? this.newLink(id));
     }
     const lk = JSON.stringify(layout.layout ?? null);
     const layoutChanged = lk !== this.layoutKey;
@@ -305,7 +300,7 @@ export class TermGroup {
       // workspace.changed が先に届いていれば、もう並んでいる
       let l = this.links.find((x) => x.id === r.termId);
       if (!l) {
-        l = this.newLink(r.termId, false);
+        l = this.newLink(r.termId);
         this.links = [...this.links, l];
       }
       this.current = l;
@@ -479,38 +474,41 @@ export class TermGroup {
       });
   }
 
-  /** 今使っている分割したターミナル（か、ターミナルでない欄）を閉じる（Cmd+W）。プライマリターミナルは閉じず false。閉じたら true。 */
+  /** 今使っている欄（ターミナルでも、ターミナルでない欄でも）を閉じる（Cmd+W）。閉じる欄が無ければ false。閉じたら true。 */
   closeActive(): boolean {
     const id = this.activeId;
     return id !== undefined && this.closePane(id);
   }
 
-  /** id の欄（分割したターミナルか、ターミナルでない欄）を閉じる（ターミナルのタブの Dialog の x）。プライマリターミナルは閉じず false。閉じたら true。 */
+  /**
+   * id の欄（ターミナルでも、ターミナルでない欄でも）を閉じる（ターミナルのタブの Dialog の x）。どの欄も閉じられる。
+   * 最後のターミナルを閉じると、serve がタブ（ワークスペース）ごと閉じる。その欄が無ければ false。閉じたら true。
+   */
   closePane(id: string): boolean {
     if (this.extraList.some((x) => x.id === id)) {
       this.closeExtra(id);
       return true;
     }
     const l = this.links.find((x) => x.id === id);
-    if (!l || l.primary) return false;
-    this.exited(l);
+    if (!l) return false;
+    this.closeTerm(l);
     return true;
   }
 
-  private newLink(id: TermId, primary: boolean): TermLink {
-    const l = new TermLink(this.port, id, this.onError, { primary });
-    if (!primary) l.onExit = () => this.exited(l);
-    return l;
+  private newLink(id: TermId): TermLink {
+    return new TermLink(this.port, id, this.onError);
   }
 
-  /** 分割したターミナルのシェルが終わった。欄を閉じて並び直す。 */
-  private exited(l: TermLink): void {
+  /** ターミナルの欄を閉じる（term.close）。返事を待たずに、欄を外して並び直す。 */
+  private closeTerm(l: TermLink): void {
     if (!this.links.includes(l)) return;
+    this.port.request("term.close", { termId: l.id }).catch(() => {});
+    // 最後のターミナルを閉じると、serve がタブ（ワークスペース）ごと閉じる。タブが一覧から消えるまで、欄はそのまま出しておく
+    // （ターミナルの無いタブを、一瞬でも出さない）
+    if (this.links.length === 1) return;
     const i = this.links.indexOf(l);
     this.links = this.links.filter((x) => x !== l);
-    l.onExit = undefined;
     this.closing.add(l.id);
-    this.port.request("term.close", { termId: l.id }).catch(() => {});
     if (this.current === l)
       this.current = this.links[Math.min(i, this.links.length - 1)];
     this.changed();

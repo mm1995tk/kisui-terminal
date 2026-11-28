@@ -27,8 +27,7 @@ const ws = (over: Partial<Workspace> = {}): Workspace => ({
   folder: "/repo",
   kind: "git",
   name: "repo",
-  primary: "t1",
-  terms: ["t2"],
+  terms: ["t1", "t2"],
   primaryShj: null,
   ...over,
 });
@@ -169,11 +168,11 @@ describe("フォーカスしているペインだけを出す", () => {
     dispose();
   });
 
-  it("古い kisui serve（ペインを知らせない）の頼みは、プライマリターミナルだけを出す", () => {
+  it("ペインを知らせない頼みは、キーを向けているペインだけを出す", () => {
     const { terminals, group, dispose } = setup(ws());
     group.activate("t2");
     terminals.paneHide("local", "w1");
-    assert.equal(group.activeId, "t1");
+    assert.equal(group.activeId, "t2");
     assert.equal(terminals.zoomed(), true);
     dispose();
   });

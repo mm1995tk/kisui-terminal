@@ -33,7 +33,7 @@ func TestLayoutSplitAndPrune(t *testing.T) {
 }
 
 func TestLayoutReconcile(t *testing.T) {
-	// 木が無ければプライマリだけ。増えた欄は交互の向きで足す。上限は無い。
+	// 木が無ければ最初のターミナルだけ。増えた欄は交互の向きで足す。上限は無い。
 	live := []string{"p", "t1", "t2", "t3", "t4", "t5", "t6", "t7"}
 	n := layoutReconcile(nil, live)
 	if got := layoutPanes(n); !reflect.DeepEqual(got, live) {
@@ -47,7 +47,7 @@ func TestLayoutReconcile(t *testing.T) {
 		t.Error("reconcile of an unchanged tree allocated a new one")
 	}
 	if m := layoutReconcile(n, live[:1]); !m.isLeaf() || m.Pane != "p" {
-		t.Errorf("only primary: %+v", m)
+		t.Errorf("only first: %+v", m)
 	}
 }
 
@@ -112,8 +112,8 @@ func TestLayoutResizeRPC(t *testing.T) {
 	_, sock := startFast(t)
 	c, _ := termClient(t, sock)
 	ctx := context.Background()
-	wsID, primary := createWS(t, c)
-	id := createTerm(t, c, map[string]any{"workspaceId": wsID, "split": map[string]any{"target": primary, "dir": "right"}})
+	wsID, first := createWS(t, c)
+	id := createTerm(t, c, map[string]any{"workspaceId": wsID, "split": map[string]any{"target": first, "dir": "right"}})
 	var res struct{ Ratio float64 }
 	if err := c.Call(ctx, "layout.resize", map[string]any{"workspaceId": wsID, "pane": id, "ratio": 0.3333}, &res); err != nil {
 		t.Fatal(err)
@@ -139,7 +139,7 @@ func TestLayoutResizeRPC(t *testing.T) {
 	}
 	for name, p := range map[string]map[string]any{
 		"no workspace": {"workspaceId": "nope", "pane": id, "ratio": 0.5},
-		"no border":    {"workspaceId": wsID, "pane": primary, "ratio": 0.5},
+		"no border":    {"workspaceId": wsID, "pane": first, "ratio": 0.5},
 	} {
 		if err := c.Call(ctx, "layout.resize", p, nil); !isCode(err, rpc.CodeNotFound) {
 			t.Errorf("%s: %v", name, err)
@@ -203,26 +203,26 @@ func TestSplitLeftUpRPC(t *testing.T) {
 	_, sock := startFast(t)
 	c, _ := termClient(t, sock)
 	ctx := context.Background()
-	wsID, primary := createWS(t, c)
-	id := createTerm(t, c, map[string]any{"workspaceId": wsID, "split": map[string]any{"target": primary, "dir": "left"}})
+	wsID, first := createWS(t, c)
+	id := createTerm(t, c, map[string]any{"workspaceId": wsID, "split": map[string]any{"target": first, "dir": "left"}})
 	l := listWS(t, c).Workspaces[0].Layout
-	if l.Dir != "right" || l.A.Pane != id || l.B.Pane != primary {
+	if l.Dir != "right" || l.A.Pane != id || l.B.Pane != first {
 		t.Fatalf("layout: %+v", l)
 	}
 	// Pane border は B 側の左上の葉（今の欄）で指す
 	var res struct{ Ratio float64 }
-	if err := c.Call(ctx, "layout.resize", map[string]any{"workspaceId": wsID, "pane": primary, "ratio": 0.4}, &res); err != nil {
+	if err := c.Call(ctx, "layout.resize", map[string]any{"workspaceId": wsID, "pane": first, "ratio": 0.4}, &res); err != nil {
 		t.Fatal(err)
 	}
 	if got := listWS(t, c).Workspaces[0].Layout; got.Ratio != 0.4 {
 		t.Errorf("listed ratio: %+v", got)
 	}
-	up := createTerm(t, c, map[string]any{"workspaceId": wsID, "split": map[string]any{"target": primary, "dir": "up"}})
+	up := createTerm(t, c, map[string]any{"workspaceId": wsID, "split": map[string]any{"target": first, "dir": "up"}})
 	l = listWS(t, c).Workspaces[0].Layout
-	if l.B.Dir != "down" || l.B.A.Pane != up || l.B.B.Pane != primary {
+	if l.B.Dir != "down" || l.B.A.Pane != up || l.B.B.Pane != first {
 		t.Fatalf("layout after up: %+v", l)
 	}
-	err := c.Call(ctx, "term.create", map[string]any{"workspaceId": wsID, "split": map[string]any{"target": primary, "dir": "diagonal"}}, nil)
+	err := c.Call(ctx, "term.create", map[string]any{"workspaceId": wsID, "split": map[string]any{"target": first, "dir": "diagonal"}}, nil)
 	if !isCode(err, rpc.CodeInvalidParams) {
 		t.Errorf("bad dir: %v", err)
 	}
@@ -260,28 +260,24 @@ func TestLayoutSwap(t *testing.T) {
 	}
 }
 
-// layout.swap は serve の木で 2 つの欄の場所を替える。プライマリの役目は替わらない。木は workspace.list に出る。
+// layout.swap は serve の木で 2 つの欄の場所を替える。木は workspace.list に出る。
 func TestLayoutSwapRPC(t *testing.T) {
 	t.Setenv("HOME", normalizePath(t.TempDir()))
 	_, sock := startFast(t)
 	c, _ := termClient(t, sock)
 	ctx := context.Background()
-	wsID, primary := createWS(t, c)
-	id := createTerm(t, c, map[string]any{"workspaceId": wsID, "split": map[string]any{"target": primary, "dir": "right"}})
-	if err := c.Call(ctx, "layout.swap", map[string]any{"workspaceId": wsID, "pane": primary, "other": id}, nil); err != nil {
+	wsID, first := createWS(t, c)
+	id := createTerm(t, c, map[string]any{"workspaceId": wsID, "split": map[string]any{"target": first, "dir": "right"}})
+	if err := c.Call(ctx, "layout.swap", map[string]any{"workspaceId": wsID, "pane": first, "other": id}, nil); err != nil {
 		t.Fatal(err)
 	}
 	ws := listWS(t, c).Workspaces[0]
-	if l := ws.Layout; l.Dir != "right" || l.A.Pane != id || l.B.Pane != primary {
+	if l := ws.Layout; l.Dir != "right" || l.A.Pane != id || l.B.Pane != first {
 		t.Fatalf("layout: %+v", l)
 	}
-	// プライマリの役目は、場所が替わっても primary に残る
-	if ws.Primary != primary {
-		t.Errorf("primary: %q want %q", ws.Primary, primary)
-	}
 	for name, p := range map[string]map[string]any{
-		"no workspace": {"workspaceId": "nope", "pane": primary, "other": id},
-		"no pane":      {"workspaceId": wsID, "pane": primary, "other": "nope"},
+		"no workspace": {"workspaceId": "nope", "pane": first, "other": id},
+		"no pane":      {"workspaceId": wsID, "pane": first, "other": "nope"},
 		"no pane 2":    {"workspaceId": wsID, "pane": "nope", "other": id},
 	} {
 		if err := c.Call(ctx, "layout.swap", p, nil); !isCode(err, rpc.CodeNotFound) {
@@ -296,7 +292,7 @@ func TestLayoutSwapRPC(t *testing.T) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
-	if l := listWS(t, c).Workspaces[0].Layout; l.A.Pane != id || l.B.Pane != primary {
+	if l := listWS(t, c).Workspaces[0].Layout; l.A.Pane != id || l.B.Pane != first {
 		t.Errorf("a refused swap changed the tree: %+v", l)
 	}
 }

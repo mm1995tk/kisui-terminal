@@ -465,7 +465,7 @@ describe("kisui pane zoom", () => {
       };
     };
     // キーが build の Terminal tab にあるときの、dev の Pane からの build の Pane の zoom。キーを向けている Pane だけを出すので、
-    // キーは動かない（#551 より前は Primary pane へ移ったので、断っていた）
+    // キーは動かない
     const a = zoomCi({ rows: keysOnBuild });
     assert.deepEqual(await a.r(), { id: "t9", zoomed: true });
     assert.ok(!a.f.calls.some((c) => c[0] === "show"));

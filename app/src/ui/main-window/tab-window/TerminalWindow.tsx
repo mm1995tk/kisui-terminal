@@ -76,7 +76,7 @@ export function TerminalWindow(props: {
   const selected = () => selectedPane(cells(), want());
   // 分ける向きを待っているか（s のあと）
   const [splitting, setSplitting] = createSignal(false);
-  // できなかった理由（プライマリは閉じられない、など）。次のキーで消す
+  // できなかった理由（隠せるペインが無い、など）と、次に押すキーの案内。次のキーで消す
   const [note, setNote] = createSignal<string>();
   let acted = false;
 
@@ -87,7 +87,6 @@ export function TerminalWindow(props: {
     return terminalWindowFooter({
       splitting: splitting(),
       empty: cells().length === 0,
-      primary: c?.primary ?? false,
       swappable:
         id !== undefined &&
         DIRECTIONS.some(
@@ -98,12 +97,6 @@ export function TerminalWindow(props: {
   });
 
   function close(id: string) {
-    const c = cells().find((x) => x.id === id);
-    if (!c) return;
-    if (c.primary) {
-      setNote(T("termWindow.note.primary"));
-      return;
-    }
     if (props.terminals.closePane(id)) acted = true;
   }
 
@@ -239,9 +232,6 @@ export function TerminalWindow(props: {
                     <span class={styles.kind}>{kindLabel(c.kind)}</span>
                   </Show>
                   <span class={styles.marks}>
-                    <Show when={c.primary}>
-                      <span class={styles.mark}>{T("termWindow.primary")}</span>
-                    </Show>
                     <Show when={c.active}>
                       <span class={styles.mark} data-focused="">
                         {T("termWindow.focused")}

@@ -53,7 +53,7 @@ export interface PaneEventTargets {
   windowRun(from: string, rq: WindowRunRequest): Promise<WindowRunReport>;
   /** Machine from の serve が、window.run の頼み id を取り下げた */
   windowRunCancel(from: string, id: string): void;
-  /** shj が端末のコマンドの欄を隠した。その shj のペイン（termId。無ければプライマリターミナル）だけを出す */
+  /** shj が端末のコマンドの欄を隠した。その shj のペイン（termId）だけを出す */
   paneHide(target: string, id: WorkspaceId, termId?: string): void;
 }
 

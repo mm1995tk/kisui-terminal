@@ -47,8 +47,7 @@ const ws = (
     folder,
     kind: folder === null ? null : "git",
     name: folder === null ? null : (folder.split("/").at(-1) ?? ""),
-    primary: `p-${w.id}`,
-    terms: [],
+    terms: [`p-${w.id}`],
     ...rest,
   };
 };
@@ -246,12 +245,14 @@ describe("band", () => {
     const on = ws({
       id: "a",
       root: "/x",
-      primaryShj: { socket: "/s", pid: 1 },
+      primaryShj: { pane: "p", socket: "/s", pid: 1 },
     });
     assert.equal(band(on, true).showTree, true);
     assert.equal(
-      band(ws({ id: "u", primaryShj: { socket: "/s", pid: 1 } }), true)
-        .showTree,
+      band(
+        ws({ id: "u", primaryShj: { pane: "p", socket: "/s", pid: 1 } }),
+        true,
+      ).showTree,
       true,
     );
   });

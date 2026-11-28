@@ -12,8 +12,7 @@ const ws = (over: Partial<Workspace> = {}): Workspace => ({
   folder: "/repo",
   kind: "git",
   name: "repo",
-  primary: "t1",
-  terms: ["t2"],
+  terms: ["t1", "t2"],
   primaryShj: null,
   ...over,
 });
@@ -65,14 +64,13 @@ function setup(w: Workspace) {
 }
 
 describe("shjPaneOf", () => {
-  it("shj が動いているペイン。古い kisui serve は知らせないので、プライマリターミナル", () => {
+  it("shj が動いているペイン。shj がいなければ undefined", () => {
     assert.equal(shjPaneOf(ws()), undefined);
     assert.equal(shjPaneOf(undefined), undefined);
     assert.equal(
       shjPaneOf(ws({ primaryShj: { socket: "/s", pid: 1, pane: "t2" } })),
       "t2",
     );
-    assert.equal(shjPaneOf(ws({ primaryShj: { socket: "/s", pid: 1 } })), "t1");
   });
 });
 

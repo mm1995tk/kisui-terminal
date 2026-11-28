@@ -87,8 +87,7 @@ function fakeShell(
     folder: null,
     kind: null,
     name: null,
-    primary: `t-${id}`,
-    terms: [],
+    terms: [`t-${id}`],
     primaryShj: null,
     extras: [],
   });
@@ -174,7 +173,7 @@ function fakeShell(
       switch (msg.method) {
         case "session.hello":
           reply({
-            protocol: { major: 4, minor: 0 },
+            protocol: { major: 5, minor: 0 },
             encoding: "json",
             shj: { version: "1", commit: "x", channel: "stable" },
             serverId: `serve-${target}`,
@@ -544,7 +543,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     );
     assert.ok(ui.includes("focusTerminal"));
     assert.equal(f.focusError(), null);
-    // フォーカスしているワークスペースのターミナルが出る（先頭がプライマリ）
+    // フォーカスしているワークスペースのターミナルが出る（serve の並びの順）
     assert.equal(f.terminals.termList().length, 1);
   });
 

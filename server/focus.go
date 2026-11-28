@@ -28,9 +28,9 @@ import (
 const CapPaneFocus = "pane.focus"
 
 // focusSource は、ワークスペースのフォルダを求める元のターミナルの id。最後にフォーカスしていたターミナル focusTerm が
-// あればそれ。無ければ（Window がまだ知らせていない・古い Window・そのペインが閉じた）、配置 layout の最初のターミナルのペイン、
-// それも無ければ primary。どれもターミナルでなければ ""。isTerm は、id がこのワークスペースのターミナルか。
-func focusSource(focusTerm string, layout *layoutNode, primary string, isTerm func(id string) bool) string {
+// あればそれ。無ければ（Window がまだ知らせていない・そのペインが閉じた）、配置 layout の最初のターミナルのペイン。
+// どれもターミナルでなければ ""。isTerm は、id がこのワークスペースのターミナルか。
+func focusSource(focusTerm string, layout *layoutNode, isTerm func(id string) bool) string {
 	if isTerm(focusTerm) {
 		return focusTerm
 	}
@@ -38,9 +38,6 @@ func focusSource(focusTerm string, layout *layoutNode, primary string, isTerm fu
 		if isTerm(id) {
 			return id
 		}
-	}
-	if isTerm(primary) {
-		return primary
 	}
 	return ""
 }
@@ -71,16 +68,16 @@ func (t *terminal) readCwd() string {
 func (w *wsManager) focusTermOf(wsID string) (t *terminal, ok bool) {
 	w.mu.Lock()
 	st := w.reg[wsID]
-	var focusTerm, primary string
+	var focusTerm string
 	var layout *layoutNode
 	if st != nil {
-		focusTerm, primary, layout = st.focusTerm, st.primary, st.layout
+		focusTerm, layout = st.focusTerm, st.layout
 	}
 	w.mu.Unlock()
 	if st == nil {
 		return nil, false
 	}
-	t, _ = w.termIn(wsID, focusSource(focusTerm, layout, primary, func(id string) bool {
+	t, _ = w.termIn(wsID, focusSource(focusTerm, layout, func(id string) bool {
 		_, ok := w.termIn(wsID, id)
 		return ok
 	}))
