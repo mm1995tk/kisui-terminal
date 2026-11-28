@@ -529,6 +529,10 @@ export function createWorkspaces(deps: {
     }
     // どのマシンの shj もフォーカスを持っていない（kisui serve が workspaces.json から戻して起動した）。並びで最初の行に入る
     const first = gwsWithoutShjFocus(untrack(rows), [
+      // ブラウザのタブを読み終えるまでは、ブラウザのタブだけのワークスペースの行が無い。並びの最初を取り違えないように待つ
+      ...(deps.browser && !untrack(tabsReady)
+        ? [{ health: "pending" as const, focusKnown: false }]
+        : []),
       // つなぎを始め終えるまでは、これから出てくるマシンを待つ
       ...(untrack(connectsBegun)
         ? []
@@ -542,8 +546,8 @@ export function createWorkspaces(deps: {
     else if (id !== null) setCurrentId(null);
   }
   createEffect(on(gws, () => adoptShjFocus()));
-  // つながる途中だったマシンが失敗・切断に変わったら、待つのをやめて入る先を決め直す
-  createEffect(on([states, connectsBegun], () => adoptShjFocus()));
+  // つながる途中だったマシンが失敗・切断に変わったら、待つのをやめて入る先を決め直す（ブラウザのタブを読み終えたときも）
+  createEffect(on([states, connectsBegun, tabsReady], () => adoptShjFocus()));
   // GUI のフォーカスが変わったら（移った・閉じたタブの隣が出た）、そのマシンの shj のフォーカスも合わせる
   // （食い違うと、そのワークスペースのファイルや CHANGES の操作が無視される）。移る途中（switching）は、その返事に任せる
   createEffect(
