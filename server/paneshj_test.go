@@ -274,8 +274,17 @@ func TestPanesOpenedByShjOfSplitPane(t *testing.T) {
 	}
 
 	count := func(method string) int { return len(nt.all(method)) }
-	// フォーカスしているペインの shj ではない shj の頼みは、キーを奪わない
-	e, ch := count("explorer.focus"), count("changes.focus")
+	// フォーカスしているペインの shj ではない shj の頼みは、キーを奪わない（ペインは作るが、出す・隠す知らせは送らない）
+	e, ch, sh, hi := count("explorer.focus"), count("changes.focus"), count("pane.show"), count("pane.hide")
+	quiet := paneDo(t, sock, ctl.PaneRequest{Op: "split", TermID: first, PID: 11})
+	if !quiet.OK || quiet.ID == "" {
+		t.Fatalf("split by the shj without the focus: %+v", quiet)
+	}
+	for _, op := range []string{"show", "hide"} {
+		if r := paneDo(t, sock, ctl.PaneRequest{Op: op, TermID: first, PID: 11, ID: quiet.ID}); !r.OK {
+			t.Fatalf("%s: %+v", op, r)
+		}
+	}
 	for _, op := range []string{"explorer", "changes"} {
 		if r := paneDo(t, sock, ctl.PaneRequest{Op: op, TermID: first, PID: 11}); !r.OK {
 			t.Fatalf("%s: %+v", op, r)
@@ -287,6 +296,9 @@ func TestPanesOpenedByShjOfSplitPane(t *testing.T) {
 	waitFor(t, "focus requests of the shj with the focus", func() bool {
 		return count("explorer.focus") == e+1 && count("changes.focus") == ch+1
 	})
+	if count("pane.show") != sh || count("pane.hide") != hi {
+		t.Errorf("a shj without the focus moved the keys: pane.show %d -> %d, pane.hide %d -> %d", sh, count("pane.show"), hi, count("pane.hide"))
+	}
 	// 隠す頼みは、頼んだ shj のペインを知らせる
 	if r := paneDo(t, sock, ctl.PaneRequest{Op: "hide", TermID: second, PID: 22}); !r.OK {
 		t.Fatalf("hide: %+v", r)

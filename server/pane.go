@@ -96,18 +96,13 @@ func (w *wsManager) pane(rq ctl.PaneRequest) (ctl.PaneReply, error) {
 		id, err := w.openExtra(claim, wsID, rq)
 		return ctl.PaneReply{ID: id}, err
 	case "hide": // その shj のペインだけを出させる（termId。GUI はそのペインにキーを向けて、ほかを隠す）
-		w.srv.notifyOwner("pane.hide", map[string]any{"workspaceId": wsID, "termId": claim.Pane})
+		w.notifyFacing(claim, "pane.hide", map[string]any{"workspaceId": wsID, "termId": claim.Pane})
 		return ctl.PaneReply{}, nil
 	case "explorer": // ファイルエクスプローラにキーを向けさせる。GUI の状態なので、通知するだけ
-		// サイドバーが出しているのは、フォーカスしているペインの shj のツリー。ほかの shj の頼みでは、キーを奪わない
-		if w.faces(claim) {
-			w.srv.notifyOwner("explorer.focus", map[string]any{"workspaceId": wsID})
-		}
+		w.notifyFacing(claim, "explorer.focus", map[string]any{"workspaceId": wsID})
 		return ctl.PaneReply{}, nil
 	case "changes": // サイドバーの CHANGES にキーを向けさせる。explorer と同じく通知するだけ
-		if w.faces(claim) {
-			w.srv.notifyOwner("changes.focus", map[string]any{"workspaceId": wsID})
-		}
+		w.notifyFacing(claim, "changes.focus", map[string]any{"workspaceId": wsID})
 		return ctl.PaneReply{}, nil
 	case "show", "send", "tail", "alive", "close":
 	default:
@@ -116,7 +111,7 @@ func (w *wsManager) pane(rq ctl.PaneRequest) (ctl.PaneReply, error) {
 	if w.ownExtra(claim, rq.ID) { // ターミナルでない欄に効くのは、見せると閉じるだけ
 		switch rq.Op {
 		case "show":
-			w.srv.notifyOwner("pane.show", map[string]any{"workspaceId": wsID, "extraId": rq.ID})
+			w.notifyFacing(claim, "pane.show", map[string]any{"workspaceId": wsID, "extraId": rq.ID})
 			return ctl.PaneReply{}, nil
 		case "close":
 			w.closeExtra(wsID, rq.ID)
@@ -142,7 +137,7 @@ func (w *wsManager) pane(rq ctl.PaneRequest) (ctl.PaneReply, error) {
 	}
 	switch rq.Op {
 	case "show":
-		w.srv.notifyOwner("pane.show", map[string]any{"workspaceId": wsID, "termId": rq.ID})
+		w.notifyFacing(claim, "pane.show", map[string]any{"workspaceId": wsID, "termId": rq.ID})
 	case "send":
 		text := rq.Text
 		if rq.Enter {
@@ -194,8 +189,18 @@ func (w *wsManager) splitPane(claim *paneShj, wsID string, rq ctl.PaneRequest) (
 	w.mu.Unlock()
 	w.placePane(wsID, target, sdir, t.id)
 	w.recomputeLocked() // workspace.changed が先に届くので、GUI は欄を知っている
-	w.srv.notifyOwner("pane.show", map[string]any{"workspaceId": wsID, "termId": t.id})
+	w.notifyFacing(claim, "pane.show", map[string]any{"workspaceId": wsID, "termId": t.id})
 	return t.id, nil
+}
+
+// notifyFacing は、shj claim の頼みで GUI がキーの行き先を変える知らせ（ペインを出す・隠す、ファイルエクスプローラ・CHANGES に
+// キーを向ける）を送る。送るのは、claim が、フォーカスしているペインの shj（faces）のときだけ。フォーカスしていないペインの shj
+// （エージェントが別のペインで動かしているものなど）の頼みでは、人が打っているキーの行き先も、出ているペインも変えない
+// （ペインは作るが、キーは向けない）。
+func (w *wsManager) notifyFacing(claim *paneShj, method string, params map[string]any) {
+	if w.faces(claim) {
+		w.srv.notifyOwner(method, params)
+	}
 }
 
 // closePane は claim の shj の欄を終わらせて忘れる。

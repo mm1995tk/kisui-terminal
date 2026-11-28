@@ -172,7 +172,11 @@ func (w *wsManager) addExtra(wsID string, claim *paneShj, e extraPane) (string, 
 		w.placePane(wsID, target, dir, e.ID)
 	}
 	w.recomputeLocked() // workspace.changed が先に届くので、GUI は欄を知っている
-	w.srv.notifyOwner("pane.show", map[string]any{"workspaceId": wsID, "extraId": e.ID})
+	if claim == nil {   // 欄の中から開いたもの（kisui open）は、いつも出す
+		w.srv.notifyOwner("pane.show", map[string]any{"workspaceId": wsID, "extraId": e.ID})
+	} else {
+		w.notifyFacing(claim, "pane.show", map[string]any{"workspaceId": wsID, "extraId": e.ID})
+	}
 	return e.ID, nil
 }
 
