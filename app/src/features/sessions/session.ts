@@ -994,7 +994,7 @@ export class Session {
       this.emitWorkspaces();
       this._focusKnown = true;
       if (this._focus === r.focus) {
-        // フォーカスが null のままでも、「無い」と分かったことを知らせる（窓が最初のワークスペースに入るきっかけ）
+        // フォーカスが null のままでも、「無い」と分かったことを知らせる（GUI が最初のワークスペースに入るきっかけ）
         for (const h of [...this.focusHandlers]) h(r.focus);
       } else this.setFocus(r.focus);
     } catch (e) {
