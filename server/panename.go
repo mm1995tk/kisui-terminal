@@ -11,7 +11,6 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"path/filepath"
 	"regexp"
 	"slices"
 
@@ -104,8 +103,9 @@ func (s *Server) paneList(caller paneOrigin, self string) []panecmd.PaneInfo {
 	s.ws.mu.Lock()
 	for id, st := range s.ws.reg {
 		name := st.label
-		if name == "" && st.root != "" {
-			name = filepath.Base(st.root)
+		// 名前をつけていないタブは、フォルダの名前（フォーカスしているペインの cwd から求めたもの。Window の帯と同じ）
+		if x := s.ws.list[id]; name == "" && x != nil && x.Name != nil {
+			name = *x.Name
 		}
 		tabs[id] = tab{seq: st.seq, name: name, gws: st.gws}
 	}

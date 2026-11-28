@@ -38,7 +38,7 @@ import { DEFAULT_SIZE, TermLink, type TermPort } from "./link.ts";
 
 /** ワークスペースのうち、ターミナルの並びを決める部分。 */
 export type TermLayout = Pick<Workspace, "id" | "primary" | "terms"> &
-  Partial<Pick<Workspace, "extras" | "layout" | "titles">>;
+  Partial<Pick<Workspace, "extras" | "layout" | "titles" | "focused">>;
 
 function sameExtra(a: ExtraPane, b: ExtraPane): boolean {
   return a.id === b.id && a.kind === b.kind && a.path === b.path;
@@ -81,6 +81,13 @@ export class TermGroup {
   /** 最後に見た active の欄の id と、その前にキーを向けていた欄の id（focusPrevious で戻る先） */
   private seen?: string;
   private previousId?: string;
+  /**
+   * serve に知らせた（か、serve が覚えていると分かっている）、キーを向けているペインの id（pane.focus。#550）。
+   * serve は、File tree の根などのフォルダを、このペインのシェルの cwd から求める
+   */
+  private told?: string;
+  /** pane.focus の返事を待っている（送るのは 1 つずつ。待つ間に移った分は、返事のあとに最新の 1 つだけ送る） */
+  private telling = false;
 
   constructor(
     port: TermPort,
@@ -93,7 +100,34 @@ export class TermGroup {
     this.onChange = onChange;
     this.onError = onError;
     this.update(layout, false);
+    // serve が覚えているフォーカス（別の Window・前の起動で知らせたもの）があれば、そのペインから始める
+    if (layout.focused !== undefined) {
+      const l = this.links.find((x) => x.id === layout.focused);
+      if (l) this.current = l;
+      else if (this.extraList.some((x) => x.id === layout.focused))
+        this.extraCurrent = layout.focused;
+    }
     this.seen = this.activeId;
+    this.told = layout.focused;
+    this.tellFocus();
+  }
+
+  /**
+   * キーを向けているペインを、serve に pane.focus で知らせる（知らせたものと違うときだけ）。断られても（閉じたばかりのペインなど）
+   * 送り直さない。次にペインを移ったとき・serve の一覧（Workspace.focused）が食い違っていると分かったときに、また送る。
+   */
+  private tellFocus(): void {
+    const id = this.activeId;
+    if (id === undefined || id === this.told || this.telling) return;
+    this.told = id;
+    this.telling = true;
+    this.port
+      .request("pane.focus", { workspaceId: this.wsId, pane: id })
+      .catch(() => {})
+      .finally(() => {
+        this.telling = false;
+        this.tellFocus();
+      });
   }
 
   /** 並びか active が変わったことを知らせる。active が変わっていれば、前の欄を覚える（リーダー Tab で戻る先）。 */
@@ -103,6 +137,7 @@ export class TermGroup {
       if (this.seen !== undefined) this.previousId = this.seen;
       this.seen = id;
     }
+    this.tellFocus();
     this.onChange();
   }
 
@@ -222,8 +257,12 @@ export class TermGroup {
     const same =
       next.length === this.links.length &&
       next.every((l, i) => l === this.links[i]);
+    // serve が覚えているフォーカスが、こちらと食い違っている（serve を起動し直した・そのペインが serve の側で消えた）なら、
+    // 知らせ直す（返事を待っている間の一覧は、まだ古いことがあるので見ない）
+    if (!this.telling && notify) this.told = layout.focused;
     if (same && sameX) {
       if ((layoutChanged || titlesChanged) && notify) this.changed();
+      else if (notify) this.tellFocus();
       return;
     }
     const was = this.current ? this.links.indexOf(this.current) : -1;
@@ -249,7 +288,7 @@ export class TermGroup {
 
   /**
    * 欄 target（省くと今使っている欄）を dir（右・下・左・上）に分けて、新しいターミナルを足して active にする（Cmd+D・Cmd+Shift+D
-   * ・Ctrl+Shift+D・Ctrl+Shift+E、ターミナルのタブの Dialog の s）。フォルダは shj が決める（ワークスペースのフォルダ。未定なら start_dir）。
+   * ・Ctrl+Shift+D・Ctrl+Shift+E、ターミナルのタブの Dialog の s）。フォルダは kisui serve が決める（分けるペイン target のシェルの cwd。分からなければ start_dir）。
    * 小さすぎて分けられなければ、serve が断った理由を onError に出して false。足したら true。
    */
   async add(

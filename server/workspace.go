@@ -3,10 +3,11 @@ package server
 // ワークスペース。設計は docs/design/gui-protocol.md の「ワークスペース」。
 //
 // ワークスペースは作業の単位で、フォルダとは 1 対 1 ではない。workspace.create で作り、workspace.close か、
-// 最後のターミナルのシェルが終わったとき（primaryExited）に消える。フォルダは、プライマリターミナルのシェルの cwd だけから決める。
-// シェルの cwd を 1 秒に 1 回読み、別のフォルダに変わったら、そのワークスペースのフォルダを切り替える
-// （開いているファイルを保存または捨てて閉じ、core を作り直す）。
-// 開いているファイルはワークスペースごとの core（Cores）が持つ。
+// 最後のターミナルのシェルが終わったとき（primaryExited）に消える。
+//
+// フォルダ（File tree の根・git の印・帯の名前の元）は、ワークスペースの値としては持たない（#550）。フォーカスしているペイン
+// （Window が pane.focus で知らせる。focus.go）のシェルの cwd から、一覧を作り直すたび（recompute）に求める。
+// シェルの cwd は 1 秒に 1 回読む（poll）。フォーカスを移すか、そのペインが別のプロジェクトへ cd すると、フォルダが切り替わる。
 
 import (
 	"crypto/rand"
@@ -39,7 +40,10 @@ type wsInfo struct {
 	Display string `json:"display,omitempty"`
 	Branch  string `json:"branch,omitempty"`
 	// Sha は HEAD のコミットの先頭 7 文字（帯に「main (9e11274)」と出す）。detached HEAD では Branch が無く、これだけになる。読めなければ省く
-	Sha     string   `json:"sha,omitempty"`
+	Sha string `json:"sha,omitempty"`
+	// Focused は Window が最後に知らせた、フォーカスしているペインの id（pane.focus。ターミナルでも、ターミナルでないペインでも）。
+	// 知らされていない・そのペインがもう無いときは省く
+	Focused string   `json:"focused,omitempty"`
 	Primary string   `json:"primary"` // プライマリターミナル
 	Terms   []string `json:"terms"`   // 分割したターミナル
 	// PrimaryShj は GUI のプライマリターミナルの中で動いている TUI の shj。無ければ null。
@@ -53,21 +57,28 @@ type wsInfo struct {
 
 	root string // Folder の値。未定なら ""
 	seq  int    // 作った順
+	// cwds は、ターミナルの id -> そのシェルの最後の cwd（ワークスペースの保存に使う。workspace_store.go）
+	cwds map[string]string
+	// alive は、シェルが動いているターミナルの id
+	alive map[string]bool
 }
 
 // wsState はワークスペースの、ターミナルから導けない部分。
 type wsState struct {
 	id      string
 	seq     int
-	root    string // 正規化済み。未定なら ""
-	kind    string
 	label   string // ユーザーがつけた名前（workspace.rename）。無ければ ""。w.mu で守る
 	shell   string // Window が最後に渡したシェル（書いた形のまま。shell.go）。無ければ ""。w.mu で守る
 	gws     gwsRef // このタブが入っている、Window のワークスペース（Window が最後に知らせたもの。gws.go）。知らされていなければ空。w.mu で守る
 	primary string // プライマリターミナルの id
-	shj     *primaryShj
-	extras  []extraPane // 欄の中から（kisui open で）開いた、ターミナルでない欄。w.mu で守る。閉じるまで残る（shj が終わっても消えない）
-	layout  *layoutNode // 欄の配置。recompute のたびに、いまある欄に合わせる
+	// focus は Window が最後に知らせた、フォーカスしているペインの id（pane.focus。focus.go）。知らされていなければ ""。w.mu で守る
+	focus string
+	// focusTerm は、最後にフォーカスしていたターミナルのペインの id。フォルダはこのペインの cwd から求める
+	// （ターミナルでないペインにフォーカスしている間も、その前のターミナルのまま）。無ければ ""。w.mu で守る
+	focusTerm string
+	shj       *primaryShj
+	extras    []extraPane // 欄の中から（kisui open で）開いた、ターミナルでない欄。w.mu で守る。閉じるまで残る（shj が終わっても消えない）
+	layout    *layoutNode // 欄の配置。recompute のたびに、いまある欄に合わせる
 }
 
 type wsManager struct {
@@ -91,11 +102,6 @@ type wsManager struct {
 func newWSManager(s *Server) *wsManager {
 	home, _ := os.UserHomeDir()
 	return &wsManager{srv: s, home: normalizePath(home), reg: map[string]*wsState{}, list: map[string]*wsInfo{}}
-}
-
-// resolve は cwd からフォルダを決める。cwd が絶対パスでないときは ok == false。
-func (w *wsManager) resolve(cwd string) (root, kind string, ok bool) {
-	return findRoot(normalizePath(cwd), w.home)
 }
 
 // startDir は新しいワークスペースのプライマリターミナルが始まるフォルダ（[server] start_dir、無ければ ~）。
@@ -136,14 +142,23 @@ func (w *wsManager) count() int {
 }
 
 // rootOf は id のワークスペースのフォルダ（正規化済み）。無いか、フォルダ未定なら ok == false。
+// 返すのは、最後に作り直した一覧（recompute。Window に workspace.changed で知らせたもの）のフォルダ。
+// Window がツリーや git の印を頼むときのパスは、知らされたフォルダからの相対パスなので、同じものを基準にする。
 func (w *wsManager) rootOf(id string) (string, bool) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	st := w.reg[id]
-	if st == nil || st.root == "" {
+	x := w.list[id]
+	if w.reg[id] == nil || x == nil || x.root == "" {
 		return "", false
 	}
-	return st.root, true
+	return x.root, true
+}
+
+// has は id のワークスペースがあるか。
+func (w *wsManager) has(id string) bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.reg[id] != nil
 }
 
 // tracksGit は id のワークスペースが git の印を取る対象かどうか。kind が "cwd"（目印が無い、または ~ と / そのもの）
@@ -151,35 +166,19 @@ func (w *wsManager) rootOf(id string) (string, bool) {
 func (w *wsManager) tracksGit(id string) bool {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	st := w.reg[id]
-	return st != nil && st.root != "" && st.kind != "cwd"
+	x := w.list[id]
+	return w.reg[id] != nil && x != nil && x.root != "" && x.Kind != nil && *x.Kind != "cwd"
 }
 
-// folderOf は新しいシェルを始めるフォルダ（ワークスペースのフォルダ。決まっていなければ start_dir）。
-func (w *wsManager) folderOf(id string) (string, bool) {
-	w.mu.Lock()
-	st := w.reg[id]
-	var root string
-	if st != nil {
-		root = st.root
-	}
-	w.mu.Unlock()
-	if st == nil {
-		return "", false
-	}
-	if root != "" {
-		return root, true
-	}
-	return w.startDir(), true
-}
-
-// create はワークスペースを作り、プライマリターミナルを dir（絶対パスのフォルダ）で始める。
-// dir が無い・フォルダでないときは、Window が渡したマシンの始めのフォルダ startDir（shell.go）、それも使えなければ start_dir。
-// フォルダは始めたフォルダから決まる（プロジェクトの中ならそのルート、~ なら ~）。
+// create はワークスペースを作り、プライマリターミナルを、ワークスペース from のフォーカスしているペインのシェルの cwd
+// （Window が、今のタブから新しいタブを作るときに渡す。focus.go の paneCwd）で始める。from が無い・その cwd が使えないときは
+// dir（絶対パスのフォルダ）、dir が無い・フォルダでないときは、Window が渡したマシンの始めのフォルダ startDir（shell.go）、
+// それも使えなければ start_dir。
+// フォルダは、そのシェルの cwd から求まる（プロジェクトの中ならそのルート、~ なら ~）。
 // cmd は、プライマリターミナルでシェルの代わりに動かすコマンドと、そのペインの名前（kisui pane open。#343）、Window が渡したシェル。
 // 名前はほかのペインと重なれば、ワークスペースを作らずに断る（kisui pane split --name と同じ決まり）。
 // シェルが使えなければ、ワークスペースを作らずに断る。
-func (w *wsManager) create(dir, startDir string, cmd tabCommand) (id, termID string, err error) {
+func (w *wsManager) create(from, dir, startDir string, cmd tabCommand) (id, termID string, err error) {
 	env, err := validCommand(cmd.argv, cmd.env)
 	if err != nil {
 		return "", "", rpc.Errorf(rpc.CodeInvalidParams, "%v", err)
@@ -208,6 +207,9 @@ func (w *wsManager) create(dir, startDir string, cmd tabCommand) (id, termID str
 	} else if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
 		dir = ""
 	}
+	if d := w.paneCwd(from, ""); d != "" {
+		dir = d
+	}
 	if dir == "" {
 		dir = usableDir(startDir)
 	}
@@ -233,9 +235,6 @@ func (w *wsManager) createLocked(wsID, dir, label string, cmd tabCommand) (id, t
 	w.mu.Lock()
 	w.next++
 	st := &wsState{id: wsID, seq: w.next, label: label, shell: cmd.shell}
-	if root, kind, ok := w.resolve(dir); ok {
-		st.root, st.kind = root, kind
-	}
 	w.mu.Unlock()
 	t, err := w.srv.terms.start(termStart{cols: 80, rows: 24, dir: dir, shell: w.usableShell(cmd.shell), env: cmd.env, wsID: st.id, primary: true, argv: cmd.argv, name: cmd.name, ancestors: cmd.ancestors})
 	if err != nil {
@@ -367,6 +366,11 @@ func (w *wsManager) recomputeLocked() {
 	for id, x := range next {
 		if st := w.reg[id]; st != nil {
 			st.layout = x.Layout
+			// 無くなったペインのフォーカスは忘れる（次に知らされるまで、focusSource が代わりのペインを選ぶ）
+			st.focus = x.Focused
+			if _, ok := x.cwds[st.focusTerm]; !ok {
+				st.focusTerm = ""
+			}
 		}
 	}
 	prev := w.list
@@ -384,18 +388,12 @@ func (w *wsManager) recomputeLocked() {
 }
 
 // buildWorkspaces はワークスペースの一覧を作る。分割したターミナルは属するワークスペースごとにまとめる。
+// フォルダ（Folder・Kind・Name・Branch）は、フォーカスしているペインのシェルの cwd から、最後に fillFolder が求める。
 func buildWorkspaces(states []*wsState, terms []*terminal, home string) map[string]*wsInfo {
 	next := map[string]*wsInfo{}
 	for _, st := range states {
-		x := &wsInfo{ID: st.id, Primary: st.primary, Terms: []string{}, Extras: []extraPane{}, root: st.root, seq: st.seq, PrimaryShj: st.shj, Label: st.label}
-		if st.root != "" {
-			folder, kind, name := st.root, st.kind, filepath.Base(st.root)
-			x.Folder, x.Kind, x.Name = &folder, &kind, &name
-			x.Display = tildePath(folder, home)
-			if st.kind == "git" {
-				x.Branch, x.Sha, _ = gitHead(st.root)
-			}
-		}
+		x := &wsInfo{ID: st.id, Primary: st.primary, Terms: []string{}, Extras: []extraPane{}, seq: st.seq, PrimaryShj: st.shj, Label: st.label,
+			cwds: map[string]string{}, alive: map[string]bool{}}
 		x.Extras = append(x.Extras, st.extras...)
 		if st.shj != nil {
 			x.Extras = append(x.Extras, st.shj.extras...)
@@ -406,11 +404,15 @@ func buildWorkspaces(states []*wsState, terms []*terminal, home string) map[stri
 	}
 	for _, t := range terms {
 		t.mu.Lock()
-		id, primary, tid, name := t.wsID, t.primary, t.id, t.name
+		id, primary, tid, name, cwd, alive := t.wsID, t.primary, t.id, t.name, t.cwd, t.alive
 		t.mu.Unlock()
 		x := next[id]
 		if x == nil {
 			continue
+		}
+		x.cwds[tid] = cwd
+		if alive {
+			x.alive[tid] = true
 		}
 		if !primary {
 			x.Terms = append(x.Terms, tid)
@@ -434,7 +436,32 @@ func buildWorkspaces(states []*wsState, terms []*terminal, home string) map[stri
 		}
 		x.Layout = layoutReconcile(layouts[id], live)
 	}
+	for _, st := range states {
+		fillFolder(next[st.id], st, home)
+	}
 	return next
+}
+
+// fillFolder は、一覧のワークスペース x（ペインと配置は入れてある）に、フォーカスしているペイン（Focused）と、
+// そのペイン（focusSource）のシェルの cwd から求めたフォルダ（Folder・Kind・Name・Display・Branch・Sha）を入れる。
+// cwd が分からなければ、フォルダは未定のまま。
+func fillFolder(x *wsInfo, st *wsState, home string) {
+	if slices.Contains(layoutPanes(x.Layout), st.focus) {
+		x.Focused = st.focus
+	}
+	isTerm := func(id string) bool { _, ok := x.cwds[id]; return ok }
+	cwd := x.cwds[focusSource(st.focusTerm, x.Layout, st.primary, isTerm)]
+	root, kind, ok := findRoot(normalizePath(cwd), home)
+	if cwd == "" || !ok {
+		return
+	}
+	name := filepath.Base(root)
+	x.root = root
+	x.Folder, x.Kind, x.Name = &root, &kind, &name
+	x.Display = tildePath(root, home)
+	if kind == "git" {
+		x.Branch, x.Sha, _ = gitHead(root)
+	}
 }
 
 // diffWorkspaces は前回と今回の差。
@@ -494,7 +521,7 @@ func tildePath(p, home string) string {
 func sortWS(l []*wsInfo) { sort.Slice(l, func(i, j int) bool { return l[i].seq < l[j].seq }) }
 
 func wsEqual(a, b *wsInfo) bool {
-	return a.root == b.root && a.Label == b.Label && ptrEq(a.Kind, b.Kind) && a.Branch == b.Branch && a.Sha == b.Sha && a.Primary == b.Primary && shjEq(a.PrimaryShj, b.PrimaryShj) &&
+	return a.root == b.root && a.Focused == b.Focused && a.Label == b.Label && ptrEq(a.Kind, b.Kind) && a.Branch == b.Branch && a.Sha == b.Sha && a.Primary == b.Primary && shjEq(a.PrimaryShj, b.PrimaryShj) &&
 		slices.Equal(a.Terms, b.Terms) && slices.Equal(a.Extras, b.Extras) && maps.Equal(a.Titles, b.Titles) && layoutEqual(a.Layout, b.Layout)
 }
 
@@ -523,48 +550,13 @@ func (w *wsManager) watch(done <-chan struct{}) {
 	}
 }
 
-// poll は全ターミナルの cwd を読む。ワークスペースのフォルダを動かすのはプライマリターミナルだけ。
-// ブランチの変化も拾うので recompute も毎回する。
+// poll は全ターミナルの cwd を読み、一覧を作り直す（recompute）。フォルダは、フォーカスしているペインの cwd から
+// recompute が求めるので、cwd やブランチが変わっていれば、ここで workspace.changed になる。
 func (w *wsManager) poll() {
 	for _, t := range w.srv.terms.all() {
-		t.mu.Lock()
-		alive, pid, old, primary, id := t.alive, t.pid, t.cwd, t.primary, t.wsID
-		t.mu.Unlock()
-		if !alive {
-			continue
-		}
-		cwd, err := shellCwd(pid)
-		if err != nil || cwd == "" || cwd == old {
-			continue
-		}
-		t.mu.Lock()
-		t.cwd = cwd
-		t.mu.Unlock()
-		if !primary {
-			continue
-		}
-		if root, kind, ok := w.resolve(cwd); ok {
-			w.switchFolder(id, root, kind)
-		}
+		t.readCwd()
 	}
 	w.recompute()
-}
-
-// switchFolder は id のワークスペースのフォルダを root に切り替える。同じフォルダなら何もしない。
-// 分割したターミナルはそのまま残す。
-func (w *wsManager) switchFolder(id, root, kind string) {
-	w.recomputeMu.Lock()
-	defer w.recomputeMu.Unlock()
-	w.mu.Lock()
-	st := w.reg[id]
-	if st == nil || st.root == root {
-		w.mu.Unlock()
-		return
-	}
-	st.root, st.kind = root, kind
-	w.mu.Unlock()
-	w.srv.log.Info("workspace folder switched", "workspace", id, "folder", root)
-	w.recomputeLocked()
 }
 
 // running はワークスペースのターミナルのうち、シェルのほかにプログラムが動いているもの。
@@ -647,7 +639,7 @@ func busyError(reason string) *rpc.Error {
 // workspaceRequest は workspace.* のうち返事のあるもの。
 func (ss *session) workspaceRequest(req *rpc.Message) (res any, err error, handled bool) {
 	switch req.Method {
-	case "workspace.list", "workspace.create", "workspace.close", "workspace.focus", "workspace.rename", "layout.resize", "layout.swap":
+	case "workspace.list", "workspace.create", "workspace.close", "workspace.focus", "workspace.rename", "layout.resize", "layout.swap", "pane.focus":
 	default:
 		return nil, nil, false
 	}
@@ -666,6 +658,8 @@ func (ss *session) workspaceRequest(req *rpc.Message) (res any, err error, handl
 	case "workspace.create":
 		var cp struct {
 			Dir string `json:"dir"`
+			// From は、今のタブ（ワークスペースの id）。そのフォーカスしているペインの cwd で始める（#550。dir より先に使う）
+			From string `json:"from"`
 			// StartDir・Shell は、Window が手元の設定から渡す、マシンの始めのフォルダとシェル（shell.go。#485）
 			StartDir string `json:"startDir"`
 			Shell    string `json:"shell"`
@@ -679,7 +673,7 @@ func (ss *session) workspaceRequest(req *rpc.Message) (res any, err error, handl
 		if len(req.Params) > 0 {
 			_ = json.Unmarshal(req.Params, &cp) // 形が違えば dir 無し（start_dir）
 		}
-		id, termID, err := w.create(cp.Dir, cp.StartDir, tabCommand{argv: cp.Argv, env: cp.Env, name: cp.Name, shell: cp.Shell, ancestors: w.srv.adoptLineage(cp.Ancestry)})
+		id, termID, err := w.create(cp.From, cp.Dir, cp.StartDir, tabCommand{argv: cp.Argv, env: cp.Env, name: cp.Name, shell: cp.Shell, ancestors: w.srv.adoptLineage(cp.Ancestry)})
 		if err != nil {
 			return nil, err, true
 		}
@@ -691,6 +685,9 @@ func (ss *session) workspaceRequest(req *rpc.Message) (res any, err error, handl
 		return res, err, true
 	case "layout.swap":
 		res, err := ss.layoutSwapRequest(req)
+		return res, err, true
+	case "pane.focus":
+		res, err := ss.paneFocusRequest(req)
 		return res, err, true
 	}
 	if req.Method == "workspace.rename" {

@@ -399,17 +399,24 @@ export function createTabs(deps: {
     // ターミナルのタブが無いワークスペースには、同じマシン・フォルダにする元のタブが無いので、マシンを選ぶ（tab.newPick と同じ）
     else if (what === "terminal.pick" || !rep) void newTerminalTab(gid);
     else {
-      // 今のターミナルのタブと同じマシン・同じフォルダ（フォルダが未定なら、start_dir）
+      // 今のターミナルのタブと同じマシンの、フォーカスしているペインのシェルの cwd で始める（serve が from から求める。#550）。
+      // from を知らない古い kisui serve は、dir（今のタブのフォルダ。未定なら start_dir）で始める
       const folder = untrack(workspaces)[rep.target]?.find(
         (w) => w.id === rep.ws,
       )?.folder;
-      void newTerminalTab(gid, rep.target, folder ?? undefined);
+      void newTerminalTab(
+        gid,
+        rep.target,
+        folder ?? undefined,
+        undefined,
+        rep.ws,
+      );
     }
   }
 
   /**
    * ワークスペース gid にターミナルのタブを足す。target があればそのマシンに、無ければマシンを選ぶ Dialog を出して、選んだマシンに。
-   * dir があれば、そのフォルダで始める。無ければ、マシンの start_dir で始まる（マシンを選ぶときは、別のマシンのフォルダは使えない）。
+   * from（今のタブ）があれば、そのフォーカスしているペインの cwd で、無ければ dir のフォルダで始める。どちらも無ければ、マシンの start_dir で始まる（マシンを選ぶときは、別のマシンのフォルダは使えない）。
    * name があれば（Workspace switcher の入力欄）、その名前にする。作ったタブの key を返す（作れなければ undefined）。
    */
   async function newTerminalTab(
@@ -417,6 +424,7 @@ export function createTabs(deps: {
     target?: string,
     dir?: string,
     name?: string,
+    from?: WorkspaceId,
   ): Promise<string | undefined> {
     if (target === undefined) {
       if (creatable().length === 0)
@@ -441,6 +449,7 @@ export function createTabs(deps: {
       },
       dir,
       name,
+      from,
     );
     return id === undefined ? undefined : termKey(target, id);
   }

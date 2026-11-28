@@ -3,6 +3,7 @@ package server
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"log/slog"
 	"os"
@@ -62,26 +63,40 @@ func primaryCwd(t *testing.T, srv *Server, id string) string {
 	return tm.cwd
 }
 
-// ワークスペースを 2 つ（1 つはフォルダ未定）作って止めると、次の起動で同じ id・フォルダ・並びで戻る。
-// プライマリターミナルは動いていて、そのフォルダ（未定なら start_dir）で始まる。分割したターミナルは戻らない。
+// ワークスペースを 2 つ作って止めると、次の起動で同じ id・並びで戻る。ペインそれぞれが、最後の cwd で動いていて
+// （プロジェクトのルートではなく、いたフォルダ）、配置とフォーカスしていたペインも戻る。フォルダは、フォーカスしていた
+// ペインの cwd から求まる。
 func TestWorkspacesRestoredAfterShutdown(t *testing.T) {
 	needCwd(t)
 	home := normalizePath(t.TempDir())
 	t.Setenv("HOME", home)
 	state := filepath.Join(t.TempDir(), "state", "workspaces.json")
-	repo, _ := project(t)
+	repo, sub := project(t)
+	repo2, sub2 := project(t)
 	withState := func(o *Options) { o.StatePath = state }
 
 	srv1, sock1 := startFastWith(t, withState)
 	c1, _ := termClient(t, sock1)
 	a, _ := createWS(t, c1) // start_dir（~）のまま
 	b, bPrimary := createWS(t, c1)
-	cd(t, c1, bPrimary, repo)
+	cd(t, c1, bPrimary, sub)
 	waitFor(t, "folder", func() bool { return folderOfWS(t, c1, b) == repo })
-	createTerm(t, c1, map[string]any{"workspaceId": b}) // 分割したターミナル
+	// 分割したターミナル（プライマリの左に置く）は別のリポジトリへ。こちらにフォーカスしておく
+	bSplit := createTerm(t, c1, map[string]any{"workspaceId": b, "split": map[string]any{"target": bPrimary, "dir": "left"}})
+	cd(t, c1, bSplit, sub2)
+	focusPane(t, c1, b, bSplit)
+	// シェルが終わったペインは保存しない
+	dead := createTerm(t, c1, map[string]any{"workspaceId": b})
+	if err := c1.Call(context.Background(), "term.input", map[string]any{"termId": dead, "data": b64("exit\n")}, nil); err != nil {
+		t.Fatal(err)
+	}
 	waitFor(t, "saved", func() bool {
 		l, err := loadState(state)
-		return err == nil && len(l) == 2 && l[1].Folder == repo
+		if err != nil || len(l) != 2 || len(l[1].Panes) != 2 {
+			return false
+		}
+		p := l[1].Panes
+		return l[1].Folder == "" && p[0].ID == bPrimary && p[0].Cwd == sub && p[1].ID == bSplit && p[1].Cwd == sub2 && l[1].Focus == bSplit
 	})
 	if err := c1.Call(context.Background(), "server.shutdown", map[string]any{"force": true}, nil); err != nil {
 		t.Fatal(err)
@@ -102,24 +117,36 @@ func TestWorkspacesRestoredAfterShutdown(t *testing.T) {
 	if xa.Folder == nil || *xa.Folder != home {
 		t.Errorf("a folder (start_dir): %v", xa.Folder)
 	}
-	if xb.Folder == nil || *xb.Folder != repo {
+	// フォーカスしていたのは分割したペイン（repo2 にいた）
+	if xb.Folder == nil || *xb.Folder != repo2 {
 		t.Errorf("b folder: %v", xb.Folder)
 	}
-	for _, x := range l.Workspaces {
-		if len(x.Terms) != 0 {
-			t.Errorf("split terminals must not come back: %+v", x)
-		}
-		if !primaryAlive(t, c2, x.Primary) {
-			t.Errorf("primary %s of %s is not running", x.Primary, x.ID)
+	if len(xa.Terms) != 0 || len(xb.Terms) != 1 {
+		t.Fatalf("panes: a %+v b %+v", xa.Terms, xb.Terms)
+	}
+	for _, id := range []string{xa.Primary, xb.Primary, xb.Terms[0]} {
+		if !primaryAlive(t, c2, id) {
+			t.Errorf("pane %s is not running", id)
 		}
 	}
 	if got := primaryCwd(t, srv2, xa.Primary); got != home {
 		t.Errorf("a starts in %q, want start_dir %q", got, home)
 	}
-	if got := primaryCwd(t, srv2, xb.Primary); got != repo {
-		t.Errorf("b starts in %q, want %q", got, repo)
+	if got := primaryCwd(t, srv2, xb.Primary); got != sub {
+		t.Errorf("the primary of b starts in %q, want %q", got, sub)
 	}
-	if srv2.terms.count() != 2 {
+	if got := primaryCwd(t, srv2, xb.Terms[0]); got != sub2 {
+		t.Errorf("the split pane of b starts in %q, want %q", got, sub2)
+	}
+	if xb.Focused != xb.Terms[0] {
+		t.Errorf("focused: %q, want the split pane %q", xb.Focused, xb.Terms[0])
+	}
+	// 配置も戻る（分割したペインが左）
+	if want := (&layoutNode{Dir: dirRight, Ratio: 0.5, A: leaf(xb.Terms[0]), B: leaf(xb.Primary)}); !layoutEqual(xb.Layout, want) {
+		got, _ := json.Marshal(xb.Layout)
+		t.Errorf("layout: %s", got)
+	}
+	if srv2.terms.count() != 3 {
 		t.Errorf("terminals: %d", srv2.terms.count())
 	}
 }
@@ -144,10 +171,10 @@ func TestWorkspaceRestoredWithoutMissingFolder(t *testing.T) {
 	if got := primaryCwd(t, srv, x.Primary); got != home {
 		t.Errorf("starts in %q, want %q", got, home)
 	}
-	// 保存し直しても、ワークスペースは消えない（フォルダは start_dir になる）。
+	// 保存し直しても、ワークスペースは消えない（版 2 の形になり、ペインの cwd は start_dir になる）。
 	waitFor(t, "saved", func() bool {
 		l, err := loadState(state)
-		return err == nil && len(l) == 1 && l[0].ID == "wkeep" && l[0].Folder == home
+		return err == nil && len(l) == 1 && l[0].ID == "wkeep" && l[0].Folder == "" && len(l[0].Panes) == 1 && l[0].Panes[0].Cwd == home
 	})
 }
 

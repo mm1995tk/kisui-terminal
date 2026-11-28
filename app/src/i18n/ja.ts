@@ -217,7 +217,7 @@ export const ja: Record<Key, string> = {
   "err.file.open": "ファイルを開けませんでした",
   "err.diff.show": "差分を出せませんでした",
   "err.changes.op": "CHANGES の操作ができませんでした",
-  "err.cd.send": "プライマリターミナルに cd を送れませんでした",
+  "err.cd.send": "ターミナルに cd を送れませんでした",
   "err.cd.running":
     "プライマリターミナルでプログラムが動いています。終わらせてからもう一度試してください。",
   "err.url.open": "URL を開けませんでした",

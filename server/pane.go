@@ -156,13 +156,20 @@ func (w *wsManager) pane(rq ctl.PaneRequest) (ctl.PaneReply, error) {
 	return ctl.PaneReply{}, nil
 }
 
-// splitPane は claim の shj の欄を 1 つ足して GUI に出させる。フォルダは cwd（無いか、フォルダでなければワークスペースのフォルダ）。
+// splitPane は claim の shj の欄を 1 つ足して GUI に出させる。フォルダは cwd（無いか、フォルダでなければ、その shj が
+// 動いているペイン（プライマリターミナル）のシェルの cwd）。
 func (w *wsManager) splitPane(claim *primaryShj, wsID string, rq ctl.PaneRequest) (string, error) {
 	env, err := validEnv(rq.Env)
 	if err != nil {
 		return "", err
 	}
-	dir, ok := w.folderOf(wsID)
+	w.mu.Lock()
+	var from string
+	if st := w.reg[wsID]; st != nil {
+		from = st.primary
+	}
+	w.mu.Unlock()
+	dir, ok := w.paneDir(wsID, from)
 	if !ok {
 		return "", fmt.Errorf("no such workspace: %s", wsID)
 	}

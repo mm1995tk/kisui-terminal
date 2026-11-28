@@ -274,7 +274,7 @@ func (ss *session) proxyRequest(req *rpc.Message) (res any, err error, handled b
 	case "proxy.start":
 		key := p.Scope
 		if p.WorkspaceID != "" {
-			if _, ok := ss.srv.ws.folderOf(p.WorkspaceID); !ok {
+			if !ss.srv.ws.has(p.WorkspaceID) {
 				return nil, rpc.Errorf(rpc.CodeNotFound, "no such workspace: %s", p.WorkspaceID), true
 			}
 			key = wsScopePrefix + p.WorkspaceID
@@ -287,7 +287,7 @@ func (ss *session) proxyRequest(req *rpc.Message) (res any, err error, handled b
 		}
 		if p.WorkspaceID != "" {
 			// 始めている間にワークスペースが閉じたら、残さない
-			if _, ok := ss.srv.ws.folderOf(p.WorkspaceID); !ok {
+			if !ss.srv.ws.has(p.WorkspaceID) {
 				m.closeWorkspace(p.WorkspaceID)
 				return nil, rpc.Errorf(rpc.CodeNotFound, "no such workspace: %s", p.WorkspaceID), true
 			}

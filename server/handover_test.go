@@ -146,6 +146,7 @@ func TestHandoverKeepsShellsRunning(t *testing.T) {
 	if wantLayout.Dir != "down" {
 		t.Fatalf("layout before handover: %+v", wantLayout)
 	}
+	focusPane(t, c, wsID, id)
 	c.Call(ctx, "term.input", map[string]any{"termId": id, "data": b64("while read l; do echo \"got:$l\"; done\n")}, nil)
 	c.Call(ctx, "term.input", map[string]any{"termId": id, "data": b64("one\n")}, nil)
 	waitFor(t, "got:one", func() bool { out, _ := nt.output(t, id); return bytes.Contains(out, []byte("got:one")) })
@@ -181,6 +182,9 @@ func TestHandoverKeepsShellsRunning(t *testing.T) {
 	}
 	if got := listWS(t, c2).Workspaces[0].Layout; !layoutEqual(got, wantLayout) {
 		t.Errorf("layout after handover: %+v, want %+v", got, wantLayout)
+	}
+	if got := listWS(t, c2).Workspaces[0].Focused; got != id {
+		t.Errorf("the focused pane after handover: %q, want %q", got, id)
 	}
 	after := listTerms(t, c2)
 	for tid, x := range before {

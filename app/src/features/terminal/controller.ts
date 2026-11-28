@@ -148,7 +148,7 @@ export function createTerminals(deps: {
     // 隠している欄があれば先に戻す（足した欄が見えないままになるため）
     setZoom(false);
     const g = termGroup();
-    // フォルダは shj が決める（ワークスペースのフォルダ。未定なら start_dir）
+    // フォルダは kisui serve が決める（分けるペインのシェルの cwd。分からなければ start_dir）
     if (!g || !(await g.add(dir, target))) return undefined;
     focusTerminal();
     return g.activeId;
