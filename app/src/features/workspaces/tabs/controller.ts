@@ -465,6 +465,18 @@ export function createTabs(deps: {
   ): { error: string } | { key: Promise<string | undefined> } {
     const bad = nameErrorText(name);
     if (bad) return { error: bad };
+    // 今のターミナルのタブと同じマシンなら、「+」のメニューと同じく、フォーカスしているペインの cwd で始める（#558）。別のマシンのフォルダは使えない
+    const g = untrack(gws).list.find((x) => x.id === gid);
+    const up = (m: string) => states()[m]?.kind === "connected";
+    const rep = g ? repTerm(g, untrack(focus), up) : undefined;
+    if (rep && rep.target === machine) {
+      const folder = untrack(workspaces)[rep.target]?.find(
+        (w) => w.id === rep.ws,
+      )?.folder;
+      return {
+        key: newTerminalTab(gid, machine, folder ?? undefined, name, rep.ws),
+      };
+    }
     return { key: newTerminalTab(gid, machine, undefined, name) };
   }
 

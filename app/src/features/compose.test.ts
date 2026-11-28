@@ -598,6 +598,19 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     assert.deepEqual(f.workspaces.focus(), { target: LOCAL, id: "a" });
   });
 
+  it("Workspace switcher の名前の欄で作るタブは、フォーカスしているペインの cwd を求める（#558）", async () => {
+    const { f, serve } = start({
+      serves: { [LOCAL]: { ids: ["a"], focus: "a" } },
+    });
+    await settle();
+    const gid = f.workspaces.currentGws()!.id;
+    const made = f.tabs.createNamedTerminalTab(gid, LOCAL, "");
+    assert.ok("key" in made);
+    await made.key;
+    await settle();
+    assert.equal(serve(LOCAL).created.at(-1)?.from, "a");
+  });
+
   it("ターミナルのタブを足すと同じワークスペースに入り、閉じると隣のタブへ戻る", async () => {
     const { f, serve } = start({
       serves: { [LOCAL]: { ids: ["a"], focus: "a" } },
