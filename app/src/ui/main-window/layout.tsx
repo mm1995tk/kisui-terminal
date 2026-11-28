@@ -7,6 +7,7 @@ import type { JSX } from "solid-js";
 import type { PaneLayout } from "../../infrastructure/rpc/protocol.ts";
 
 import {
+  DEFAULT_SIZES,
   PROXY_PANEL_MIN_WIDTH,
   PROXY_PANEL_RATIO,
   TREE_RESERVE_HEIGHT,
@@ -26,10 +27,8 @@ export function MainWindowLayout(props: {
   sidebarOpen: boolean;
   /** サイドバーの幅（px） */
   sidebarWidth: number;
-  /** CHANGES の一覧の高さ（px） */
-  changesHeight: number;
-  /** CHANGES の一覧の高さを境目で決めたか（決めていれば行が少なくてもその高さを保つ。決めていなければ changesHeight は上限で、行の数の高さまで縮む） */
-  changesFixed: boolean;
+  /** 境目で決めた CHANGES の一覧の高さ（px）。決めていれば、行が少なくてもその高さを保つ。undefined は決めていない（元の大きさを上限に、行の数の高さまで縮む） */
+  changesHeight: number | undefined;
   /** 右の欄の配置（サイドバーの幅の上限で、どのペインにも 20 列残す。分けていなければ undefined） */
   termLayout: PaneLayout | undefined;
   /** タブの段の高さの上限（サイドバーの高さに対する %） */
@@ -59,11 +58,11 @@ export function MainWindowLayout(props: {
       data-resizing={props.resizing ? "" : undefined}
       data-lit-changes={props.litChanges ? "" : undefined}
       data-lit-tabs={props.litTabs ? "" : undefined}
-      data-changes-fixed={props.changesFixed ? "" : undefined}
+      data-changes-fixed={props.changesHeight !== undefined ? "" : undefined}
       data-sidebar={props.sidebarOpen ? "open" : "closed"}
       style={{
         "--sidebar-w": `${props.sidebarWidth}px`,
-        "--changes-h": `${props.changesHeight}px`,
+        "--changes-h": `${props.changesHeight ?? DEFAULT_SIZES.changes}px`,
         "--term-min-w": `${termMinWidth(termCellWidth(), props.termLayout)}px`,
         "--proxy-panel-min-w": `${PROXY_PANEL_MIN_WIDTH}px`,
         "--proxy-panel-ratio": String(PROXY_PANEL_RATIO),
