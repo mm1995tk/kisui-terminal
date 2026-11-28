@@ -65,6 +65,7 @@ import {
   band,
   buildSidebar,
   gwsOfShjFocus,
+  gwsWithoutShjFocus,
   gwsRows,
   health,
   isTermless,
@@ -110,7 +111,6 @@ export function createWorkspaces(deps: {
     colors,
     statusOf,
     shjFocuses,
-    shjFocusKnown,
   } = deps.sessions;
   const { tabs, tabsReady, setTabs } = deps.browserTabs;
 
@@ -522,15 +522,24 @@ export function createWorkspaces(deps: {
     const list = untrack(gws);
     if (id !== null && list.list.some((g) => g.id === id)) return;
     const hit = gwsOfShjFocus(list, shjFocuses());
-    if (hit) enter(hit.gws.id, hit.term);
-    else if (shjFocusKnown()) {
-      // どのマシンの shj もフォーカスを持っていない（kisui serve が workspaces.json から戻して起動した）。並びで最初の行に入る
-      const r = untrack(rows).find((x) => x.health === "up");
-      if (r) enter(r.gws);
-      else if (id !== null) setCurrentId(null);
-    } else if (id !== null) setCurrentId(null);
+    if (hit) {
+      enter(hit.gws.id, hit.term);
+      return;
+    }
+    // どのマシンの shj もフォーカスを持っていない（kisui serve が workspaces.json から戻して起動した）。並びで最初の行に入る
+    const first = gwsWithoutShjFocus(
+      untrack(rows),
+      Object.entries(untrack(sessions)).map(([t, s]) => ({
+        health: health(untrack(states)[t]),
+        focusKnown: s.focusKnown,
+      })),
+    );
+    if (first && first !== "wait") enter(first.gws, first.term);
+    else if (id !== null) setCurrentId(null);
   }
   createEffect(on(gws, () => adoptShjFocus()));
+  // つながる途中だったマシンが失敗・切断に変わったら、待つのをやめて入る先を決め直す
+  createEffect(on(states, () => adoptShjFocus()));
   // GUI のフォーカスが変わったら（移った・閉じたタブの隣が出た）、そのマシンの shj のフォーカスも合わせる
   // （食い違うと、そのワークスペースのファイルや CHANGES の操作が無視される）。移る途中（switching）は、その返事に任せる
   createEffect(
