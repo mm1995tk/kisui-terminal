@@ -77,6 +77,32 @@ function speaksPreviousMajor(e: unknown): e is RpcError {
   return p?.major === PREVIOUS_MAJOR;
 }
 
+/**
+ * session.hello を通す。今の major（PROTOCOL）で送り、serve が 1 つ前の major しか話せなければ、その major で送り直す
+ * （切り替えを頼むため。incompatible は、今の major の hello を serve が断った理由。Connection.incompatible）。
+ * ほかの理由で断られたら投げる。
+ */
+async function helloWithFallback(
+  client: Client,
+  resume: { serverId: string; rev: number } | undefined,
+): Promise<{ hello: HelloResult; incompatible?: string }> {
+  const sayHello = (major: number) =>
+    client.request("session.hello", {
+      protocol: { major, minor: major === PROTOCOL.major ? PROTOCOL.minor : 0 },
+      client: { name: GUI_NAME, version: GUI_VERSION, kind: "web" },
+      encoding: ["json"],
+      capabilities: [...WINDOW_CAPABILITIES],
+      ...(resume ? { resume } : {}),
+    });
+  try {
+    return { hello: await sayHello(PROTOCOL.major) };
+  } catch (e) {
+    if (!speaksPreviousMajor(e)) throw e;
+    // 断られた hello は、serve の状態を変えていない
+    return { hello: await sayHello(PREVIOUS_MAJOR), incompatible: e.message };
+  }
+}
+
 let counter = 0;
 /** 接続（と入れる処理）の id。殻のイベントと、askpass の質問の宛先になる。 */
 export function newId(): string {
@@ -148,27 +174,10 @@ export async function connectShj(
 
   try {
     await api.connect(id, target);
-    const sayHello = (major: number) =>
-      client.request("session.hello", {
-        protocol: {
-          major,
-          minor: major === PROTOCOL.major ? PROTOCOL.minor : 0,
-        },
-        client: { name: GUI_NAME, version: GUI_VERSION, kind: "web" },
-        encoding: ["json"],
-        capabilities: [...WINDOW_CAPABILITIES],
-        ...(opts.resume ? { resume: opts.resume } : {}),
-      });
-    let hello: HelloResult;
-    let incompatible: string | undefined;
-    try {
-      hello = await sayHello(PROTOCOL.major);
-    } catch (e) {
-      if (!speaksPreviousMajor(e)) throw e;
-      // 1 つ前の major の serve。切り替えを頼むために、その major で通し直す（断られた hello は、serve の状態を変えていない）
-      incompatible = e.message;
-      hello = await sayHello(PREVIOUS_MAJOR);
-    }
+    const { hello, incompatible } = await helloWithFallback(
+      client,
+      opts.resume,
+    );
     offAttach();
     return {
       id,
