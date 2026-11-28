@@ -102,7 +102,7 @@ type Server struct {
 	tree       *treeManager
 	rev        int64                             // サーバー全体の版（mu で守る）
 	stopping   bool                              // stop が始まった
-	primary    *primaryServer                    // プライマリの shj の知らせを受ける口（Serve で開く）
+	primary    *primaryServer                    // ペインの shj の知らせを受ける口（Serve で開く）
 	updates    windowWaits[panecmd.UpdateResult] // kisui update が GUI の答えを待っている（update.go）
 	opens      windowWaits[paneOpenResult]       // kisui pane open が GUI の答えを待っている（paneopen.go）
 	relays     windowWaits[paneRelayResult]      // kisui pane の --machine が GUI の答えを待っている（panerelay.go）

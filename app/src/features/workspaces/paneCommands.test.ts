@@ -103,7 +103,7 @@ function setup(
     granted?: boolean;
     down?: string[];
     zoomed?: boolean;
-    noShj?: boolean;
+    onePane?: boolean;
     previous?: boolean;
     rows?: Row[];
   } = {},
@@ -156,7 +156,7 @@ function setup(
     tabs: { activateTab: (gid, ref) => calls.push(["show", gid, ref.kind]) },
     terminals: {
       isZoomed: () => opts.zoomed === true,
-      canZoomWs: () => opts.noShj !== true,
+      canZoomWs: () => opts.onePane !== true,
       zoomWs: (target, id, on) => {
         calls.push(["zoomWs", target, id, on]);
         return on === "toggle" ? !opts.zoomed : on;
@@ -437,14 +437,14 @@ describe("kisui pane zoom", () => {
     );
   });
 
-  it("プライマリで shj が動いていなければ断る。キーは動かさない", async () => {
-    const { run, calls } = setup({ noShj: true });
+  it("Pane が 1 つだけの Tab は断る。キーは動かさない", async () => {
+    const { run, calls } = setup({ onePane: true });
     const e = await refusal(() => run("pane.zoom", { pane: "main" }));
-    assert.ok(e.message.includes("shj"));
-    assert.ok(!calls.some((c) => c[0] === "show"));
+    assert.ok(e.message.includes("main"));
+    assert.ok(!calls.some((c) => c[0] === "show" || c[0] === "zoomWs"));
   });
 
-  it("キーが向いている Terminal tab を Primary pane だけの表示にするときは、キーの行き先を変える頼みと同じ確認をする", async () => {
+  it("キーの行き先を変えないので、キーが別の Machine の Terminal tab に向いていても通る（swap・resize と同じ）", async () => {
     const keysOnBuild = [
       row("gaaaaaaaaaa", termKey(LOCAL, "wlocal"), [
         [termKey(LOCAL, "wlocal"), "repo"],
@@ -464,12 +464,12 @@ describe("kisui pane zoom", () => {
           f.run("pane.zoom", { pane: "ci", machine: "build" }, from, "wdev"),
       };
     };
-    // キーが build の Terminal tab にあるとき、dev の Pane からの build の Pane の zoom は断られ、zoomWs は呼ばれない
+    // キーが build の Terminal tab にあるときの、dev の Pane からの build の Pane の zoom。キーを向けている Pane だけを出すので、
+    // キーは動かない（#551 より前は Primary pane へ移ったので、断っていた）
     const a = zoomCi({ rows: keysOnBuild });
-    const e = await refusal(a.r);
-    assert.ok(e.message.includes("dev-vm"));
-    assert.ok(!a.f.calls.some((c) => c[0] === "zoomWs"));
-    // 表示を戻すときは、キーを動かさないので通る
+    assert.deepEqual(await a.r(), { id: "t9", zoomed: true });
+    assert.ok(!a.f.calls.some((c) => c[0] === "show"));
+    // 表示を戻すときも通る
     assert.deepEqual(await zoomCi({ rows: keysOnBuild, zoomed: true }).r(), {
       id: "t9",
       zoomed: false,

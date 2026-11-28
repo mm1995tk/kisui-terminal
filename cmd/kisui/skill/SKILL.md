@@ -143,7 +143,7 @@ kisui pane focus --last
 
 ### kisui pane swap [--machine <machine>] <name|id> --right|--down|--left|--up
 
-Swap the pane with its neighbor in that direction (the neighbor is the one the key `Go to the pane ...` goes to). The keys stay in the pane they were in. It prints a note, and exits with 0, when the pane has no neighbor that way. It is refused while the tab shows only its primary pane (see `kisui pane zoom`).
+Swap the pane with its neighbor in that direction (the neighbor is the one the key `Go to the pane ...` goes to). The keys stay in the pane they were in. It prints a note, and exits with 0, when the pane has no neighbor that way. It is refused while the tab shows only its focused pane (see `kisui pane zoom`).
 
 ```sh
 kisui pane swap worker --left
@@ -151,7 +151,7 @@ kisui pane swap worker --left
 
 ### kisui pane zoom [--machine <machine>] <name|id>
 
-Toggle: show only the primary pane of the tab of the pane, or show all its panes again. Only a tab whose primary pane runs `shj` can do it. The other panes keep running while they are hidden. It does not move the keys to another tab.
+Toggle: show only the focused pane of the tab of the pane (the pane of that tab that has, or last had, the keys of the user; it may be another pane than the one you name), or show all its panes again. A tab with a single pane refuses it. The other panes keep running while they are hidden. It does not move the keys.
 
 ```sh
 kisui pane zoom worker

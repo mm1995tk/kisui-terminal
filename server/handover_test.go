@@ -316,7 +316,7 @@ func TestHandoverKeepsPrimaryShj(t *testing.T) {
 		p := primaryShjOf(t, c2, wsID)
 		return p != nil && p.File == "/x/b.txt"
 	})
-	// 名乗れるのは 1 つだけのまま
+	// 1 つのペインで名乗れるのは 1 つだけのまま
 	if r2, _ := announceShj(t, sock, ctl.PrimaryHello{TermID: primary, Socket: "/run/b.sock", PID: 22}); r2.OK {
 		t.Fatal("a second shj must be refused")
 	}

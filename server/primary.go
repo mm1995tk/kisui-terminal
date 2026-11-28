@@ -1,13 +1,16 @@
 package server
 
-// プライマリターミナルの中で動く TUI の shj を知る。設計は docs/design/gui-protocol.md の「プライマリの shj」。
+// ペインの中で動く TUI の shj を知る。設計は docs/design/gui-protocol.md の「ペインの shj」。
 //
 // kisui serve は、どのターミナルのシェルにも環境変数 SHIJIMI_GUI_PRIMARY（値はそのターミナルの id）を渡す。
-// 分割したターミナルがプライマリに昇格したあとでも、中の shj が名乗れるように。名乗りを受けるとき、
-// そのターミナルが今プライマリかは claimShj が確かめる（昇格の前の分割したターミナルは断る）。
 // TUI の shj はそれを見つけたら、serve-primary.rpc（serve.rpc と同じ場所・同じ権限）に 1 行の JSON
 // （ctl.PrimaryHello）を送って名乗り、つなぎっぱなしにする。つながっている間がその shj の生きている間で、
-// 切れたら（shj が終わったら）ワークスペースの primaryShj が消える。1 つのプライマリで名乗れるのは最初の 1 つだけ。
+// 切れたら（shj が終わったら）その連携が消える。
+//
+// 連携はペインごとに持つ（#551。前は、ワークスペースに 1 つで、プライマリターミナルの shj だけだった）。どのペインの shj でも
+// 名乗れ、1 つのワークスペースで 2 つ以上の shj が同時に連携してよい。1 つのペインで名乗れるのは最初の 1 つだけ。
+// Window のサイドバー（File tree・CHANGES）と、ツリーから開くファイル（shj.open）・CHANGES の操作（shj.diff・shj.changesKey）は、
+// フォーカスしているペインの shj（facing。Workspace の primaryShj で届く）を相手にする。
 
 import (
 	"bufio"
@@ -28,8 +31,11 @@ import (
 	"github.com/mm1995tk/kisui-terminal/rpc"
 )
 
-// primaryShj はプライマリターミナルで動いている shj。GUI へは workspace の primaryShj で届く。
-type primaryShj struct {
+// paneShj はペイン（ターミナル）の中で動いていて、名乗りが通った shj。フォーカスしているペインの shj が、
+// GUI へ workspace の primaryShj で届く（項目の名前は、連携がプライマリターミナルだけだったときのまま）。
+type paneShj struct {
+	// Pane はその shj が動いているペイン（ターミナルの id）。
+	Pane string `json:"pane"`
 	// Socket はその shj の制御用ソケット（core/ctl）の場所。
 	Socket string `json:"socket"`
 	PID    int    `json:"pid"`
@@ -38,7 +44,7 @@ type primaryShj struct {
 	// Diff は shj が差分モードのときの変更の一覧（CHANGES）。差分モードでなければ nil。
 	// 入れ替えるだけで中身は書き換えない（recompute が写しを渡すため）。
 	Diff   *ctl.PrimaryDiff `json:"diff,omitempty"`
-	wsID   string           // 名乗ったときのワークスペース（リンクを消すため。ワークスペースが先に消えても分かる）
+	wsID   string           // 名乗ったときのワークスペース（ワークスペースが先に消えても分かる）
 	panes  []string         // この shj が作った欄（ターミナルの id）。w.mu で守る。shj が終わると閉じる
 	extras []extraPane      // この shj が開かせた、ターミナルでない欄（動画）。w.mu で守る。shj が終わると消える
 }
@@ -61,9 +67,9 @@ type primaryLink struct {
 	skipping bool   // 上限を超えた行の残りを読み捨てている
 
 	mu    sync.Mutex
-	claim *primaryShj // 名乗りが通った shj。名乗る前は nil
-	ended bool        // 読みが終わった（shj が切った）。mu の中で pause.end を呼ぶ
-	pause pauser      // 引き継ぎで読みを止める
+	claim *paneShj // 名乗りが通った shj。名乗る前は nil
+	ended bool     // 読みが終わった（shj が切った）。mu の中で pause.end を呼ぶ
+	pause pauser   // 引き継ぎで読みを止める
 }
 
 // maxPrimaryLine は serve-primary.rpc の 1 行の上限。
@@ -141,7 +147,7 @@ func (s *Server) primarySocketPath() string {
 	return filepath.Join(filepath.Dir(s.opts.SocketPath), ctl.ServePrimaryName)
 }
 
-// startPrimary は serve-primary.rpc を開く。開けなくても serve は動く（プライマリの shj を知れないだけ）。
+// startPrimary は serve-primary.rpc を開く。開けなくても serve は動く（ペインの shj を知れないだけ）。
 func (s *Server) startPrimary() {
 	path := s.primarySocketPath()
 	_ = os.Remove(path)
@@ -303,7 +309,8 @@ func (s *Server) followShj(l *primaryLink, started bool) {
 			var f ctl.PrimaryFile
 			if json.Unmarshal(line, &f) == nil && (f.File == "" || filepath.IsAbs(f.File)) {
 				s.ws.setShjState(l.claim, f.File, cleanDiff(f.Diff))
-				if first && f.File == "" && f.Diff == nil {
+				// フォーカスしていないペインで起動した shj（エージェントが別のペインで始めたものなど）は、キーを奪わない
+				if first && f.File == "" && f.Diff == nil && s.ws.faces(l.claim) {
 					s.notifyOwner("explorer.focus", map[string]any{"workspaceId": l.claim.wsID, "start": true})
 				}
 				first = false
@@ -336,9 +343,9 @@ func reply(c net.Conn, err error) {
 	_, _ = c.Write(append(b, '\n'))
 }
 
-// claimShj は termID のプライマリターミナルのワークスペースの primaryShj を h にする。
-// すでに別の shj がいれば断る。
-func (w *wsManager) claimShj(h ctl.PrimaryHello) (*primaryShj, error) {
+// claimShj は、ターミナル h.TermID（ペイン）の shj を h にする。どのペインでも名乗れる。そのペインにすでに別の shj が
+// いれば断る。
+func (w *wsManager) claimShj(h ctl.PrimaryHello) (*paneShj, error) {
 	if h.Socket == "" || h.PID <= 0 {
 		return nil, errors.New("socket and pid are required")
 	}
@@ -347,39 +354,36 @@ func (w *wsManager) claimShj(h ctl.PrimaryHello) (*primaryShj, error) {
 		return nil, err
 	}
 	t.mu.Lock()
-	primary, wsID := t.primary, t.wsID
+	wsID := t.wsID
 	t.mu.Unlock()
-	if !primary {
-		return nil, errors.New("not a primary terminal")
-	}
-	claim := &primaryShj{Socket: h.Socket, PID: h.PID, wsID: wsID}
+	claim := &paneShj{Pane: h.TermID, Socket: h.Socket, PID: h.PID, wsID: wsID}
 	w.mu.Lock()
 	st := w.reg[wsID]
 	if st == nil {
 		w.mu.Unlock()
 		return nil, errors.New("no such workspace")
 	}
-	if st.shj != nil {
+	if st.shjIn(h.TermID) != nil {
 		w.mu.Unlock()
-		return nil, errors.New("the primary already has a shj")
+		return nil, errors.New("the pane already has a shj")
 	}
-	st.shj = claim
+	st.shjs = append(st.shjs, claim)
 	w.mu.Unlock()
-	w.linkShj(wsID, claim)
 	w.recompute()
 	return claim, nil
 }
 
-// releaseShj は claim の shj が終わったことを覚え、その shj が開いた欄を閉じる。別の shj に替わっていれば何もしない。
+// releaseShj は claim の shj が終わったことを覚え、その shj が開いた欄を閉じる。もう忘れていれば、欄を閉じるだけ。
 // ワークスペースが先に消えていても、リンクは claim の wsID から消す。
-func (w *wsManager) releaseShj(claim *primaryShj) {
+func (w *wsManager) releaseShj(claim *paneShj) {
 	w.mu.Lock()
 	panes := claim.panes
 	claim.panes = nil
 	claim.extras = nil
-	for _, st := range w.reg {
-		if st.shj == claim {
-			st.shj = nil
+	if st := w.reg[claim.wsID]; st != nil {
+		st.shjs = slices.DeleteFunc(slices.Clone(st.shjs), func(c *paneShj) bool { return c == claim })
+		if st.linked == claim {
+			st.linked = nil
 		}
 	}
 	w.mu.Unlock()
@@ -387,7 +391,78 @@ func (w *wsManager) releaseShj(claim *primaryShj) {
 	for _, id := range panes { // この shj が開いた欄は、shj と一緒に閉じる
 		w.closePane(claim, id)
 	}
-	w.recompute()
+	w.recompute() // 同じワークスペースにほかの shj が残っていれば、リンクをその 1 つに向け直す（relink）
+}
+
+// shjIn は、ペイン pane（ターミナルの id）の中で動いている shj。無ければ nil。w.mu を持って呼ぶ。
+func (st *wsState) shjIn(pane string) *paneShj {
+	for _, c := range st.shjs {
+		if c.Pane == pane {
+			return c
+		}
+	}
+	return nil
+}
+
+// shjFor は、ペイン pane（ターミナルの id）が属する連携の shj：そのペインの中で動いている shj、無ければ、そのペインを
+// 開いた shj（端末のコマンドで足したペインは、開いた shj の連携に属する）。どちらも無ければ nil。w.mu を持って呼ぶ。
+func (st *wsState) shjFor(pane string) *paneShj {
+	if c := st.shjIn(pane); c != nil {
+		return c
+	}
+	return st.openerOf(pane)
+}
+
+// openerOf は、ターミナル pane を端末のコマンドで開いた shj。無ければ nil。w.mu を持って呼ぶ。
+func (st *wsState) openerOf(pane string) *paneShj {
+	for _, c := range st.shjs {
+		if slices.Contains(c.panes, pane) {
+			return c
+		}
+	}
+	return nil
+}
+
+// extraOpener は、ターミナルでないペイン id を開かせた shj。無ければ nil。w.mu を持って呼ぶ。
+func (st *wsState) extraOpener(id string) *paneShj {
+	for _, c := range st.shjs {
+		if slices.ContainsFunc(c.extras, func(e extraPane) bool { return e.ID == id }) {
+			return c
+		}
+	}
+	return nil
+}
+
+// allExtras は、ワークスペースのターミナルでないペインの全部（ペインの中から開いたものと、shj が開かせたもの）。w.mu を持って呼ぶ。
+func (st *wsState) allExtras() []extraPane {
+	all := slices.Clone(st.extras)
+	for _, c := range st.shjs {
+		all = append(all, c.extras...)
+	}
+	return all
+}
+
+// has は、claim の shj がまだ連携しているか。w.mu を持って呼ぶ。
+func (st *wsState) has(claim *paneShj) bool {
+	return st != nil && slices.Contains(st.shjs, claim)
+}
+
+// facing は、ワークスペース id のサイドバーが相手にしている shj（フォーカスしているペインの shj）の写し。無ければ nil。
+// 返すのは、最後に作り直した一覧（recompute。Window に workspace.changed で知らせたもの）のもの（rootOf と同じ理由）。
+func (w *wsManager) facing(id string) *paneShj {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	x := w.list[id]
+	if w.reg[id] == nil || x == nil {
+		return nil
+	}
+	return x.Shj
+}
+
+// faces は、claim の shj が、そのワークスペースのサイドバーが相手にしている shj（facing）か。
+func (w *wsManager) faces(claim *paneShj) bool {
+	f := w.facing(claim.wsID)
+	return f != nil && f.Pane == claim.Pane && f.PID == claim.PID
 }
 
 // cleanDiff は shj が送った一覧から、絶対パスでないファイルを捨てて上限に収める。nil（差分モードでない）はそのまま。
@@ -426,15 +501,14 @@ func diffEq(a, b *ctl.PrimaryDiff) bool {
 }
 
 // setShjState は claim の shj が出しているファイルと、差分モードの一覧（diff。差分モードでなければ nil）を覚え、
-// 変わっていれば GUI に知らせる。別の shj に替わっていれば何もしない。
-func (w *wsManager) setShjState(claim *primaryShj, file string, diff *ctl.PrimaryDiff) {
+// 変わっていれば GUI に知らせる（知らせるのは、フォーカスしているペインの shj のものだけ。recompute が比べる）。
+// もう忘れた shj なら何もしない。
+func (w *wsManager) setShjState(claim *paneShj, file string, diff *ctl.PrimaryDiff) {
 	w.mu.Lock()
 	changed := false
-	for _, st := range w.reg {
-		if st.shj == claim && (claim.File != file || !diffEq(claim.Diff, diff)) {
-			claim.File, claim.Diff = file, diff
-			changed = true
-		}
+	if w.reg[claim.wsID].has(claim) && (claim.File != file || !diffEq(claim.Diff, diff)) {
+		claim.File, claim.Diff = file, diff
+		changed = true
 	}
 	w.mu.Unlock()
 	if changed {
@@ -445,8 +519,8 @@ func (w *wsManager) setShjState(claim *primaryShj, file string, diff *ctl.Primar
 // shjOpenTimeout は shj の制御用ソケットに頼むときの待ち時間。
 const shjOpenTimeout = 5 * time.Second
 
-// primaryRequest は shj.open。ツリーで押したファイルを、ワークスペースのプライマリの shj で開かせる。
-// path はワークスペースのルートからの相対パス（checkFile の検査：ルートの中にあるファイルか）。プライマリに shj がいなければ not_found。
+// primaryRequest は shj.open。ツリーで押したファイルを、ワークスペースのフォーカスしているペインの shj（facing）で開かせる。
+// path はワークスペースのルートからの相対パス（checkFile の検査：ルートの中にあるファイルか）。そのペインに shj がいなければ not_found。
 func (ss *session) primaryRequest(req *rpc.Message) (res any, err error, handled bool) {
 	if req.Method == "shj.diff" {
 		res, err := ss.shjDiff(req)
@@ -485,22 +559,17 @@ func (ss *session) primaryRequest(req *rpc.Message) (res any, err error, handled
 	if err := checkFile(root, full, rel); err != nil {
 		return nil, err, true
 	}
-	w.mu.Lock()
-	var sock string
-	if st := w.reg[p.WorkspaceID]; st != nil && st.shj != nil {
-		sock = st.shj.Socket
+	shj := w.facing(p.WorkspaceID)
+	if shj == nil {
+		return nil, rpc.Errorf(rpc.CodeNotFound, "no shj in the focused pane of %s", p.WorkspaceID), true
 	}
-	w.mu.Unlock()
-	if sock == "" {
-		return nil, rpc.Errorf(rpc.CodeNotFound, "no shj in the primary terminal of %s", p.WorkspaceID), true
-	}
-	if err := askShj(sock, ctl.Request{Cmd: "open", Path: full}); err != nil {
+	if err := askShj(shj.Socket, ctl.Request{Cmd: "open", Path: full}); err != nil {
 		return nil, rpc.Errorf(rpc.CodeInternalError, "%v", err), true
 	}
 	return struct{}{}, nil, true
 }
 
-// shjDiff は shj.diff。サイドバーの CHANGES で選んだファイルの差分を、プライマリの shj に出させる。
+// shjDiff は shj.diff。サイドバーの CHANGES で選んだファイルの差分を、フォーカスしているペインの shj（facing）に出させる。
 // path は primaryShj.diff.files の path（絶対パス）で、その shj が今の一覧に載せているものだけを通す。
 // 削除されたファイルもあるので、ファイルの有無は調べない。差分モードでなければ not_found。
 func (ss *session) shjDiff(req *rpc.Message) (any, error) {
@@ -514,24 +583,14 @@ func (ss *session) shjDiff(req *rpc.Message) (any, error) {
 	if err := json.Unmarshal(req.Params, &p); err != nil {
 		return nil, invalidParams(err)
 	}
-	w := ss.srv.ws
-	w.mu.Lock()
-	var sock string
-	listed := false
-	if st := w.reg[p.WorkspaceID]; st != nil && st.shj != nil {
-		sock = st.shj.Socket
-		if d := st.shj.Diff; d != nil {
-			listed = slices.ContainsFunc(d.Files, func(f ctl.DiffFile) bool { return f.Path == p.Path })
-		}
+	shj := ss.srv.ws.facing(p.WorkspaceID)
+	if shj == nil {
+		return nil, rpc.Errorf(rpc.CodeNotFound, "no shj in the focused pane of %s", p.WorkspaceID)
 	}
-	w.mu.Unlock()
-	if sock == "" {
-		return nil, rpc.Errorf(rpc.CodeNotFound, "no shj in the primary terminal of %s", p.WorkspaceID)
-	}
-	if !listed {
+	if shj.Diff == nil || !slices.ContainsFunc(shj.Diff.Files, func(f ctl.DiffFile) bool { return f.Path == p.Path }) {
 		return nil, rpc.Errorf(rpc.CodeNotFound, "not in the list of changes: %s", p.Path)
 	}
-	if err := askShj(sock, ctl.Request{Cmd: "diff", Path: p.Path}); err != nil {
+	if err := askShj(shj.Socket, ctl.Request{Cmd: "diff", Path: p.Path}); err != nil {
 		return nil, rpc.Errorf(rpc.CodeInternalError, "%v", err)
 	}
 	return struct{}{}, nil
@@ -548,7 +607,7 @@ func validChangesKey(k string) bool {
 	return false
 }
 
-// shjChangesKey は shj.changesKey。サイドバーの CHANGES で押した s・r・R・x・Space・: を、プライマリの shj に
+// shjChangesKey は shj.changesKey。サイドバーの CHANGES で押した s・r・R・x・Space・: を、フォーカスしているペインの shj（facing）に
 // 「CHANGES にフォーカスがあるときに押した」ものとして受けさせる（ctl の changes-key。動きは shj の handleChangesKey が決める）。
 // 差分モードでなければ not_found。
 func (ss *session) shjChangesKey(req *rpc.Message) (any, error) {
@@ -565,19 +624,11 @@ func (ss *session) shjChangesKey(req *rpc.Message) (any, error) {
 	if !validChangesKey(p.Key) {
 		return nil, rpc.Errorf(rpc.CodeInvalidParams, "not a key of the changes list: %q", p.Key)
 	}
-	w := ss.srv.ws
-	w.mu.Lock()
-	var sock string
-	diffMode := false
-	if st := w.reg[p.WorkspaceID]; st != nil && st.shj != nil {
-		sock = st.shj.Socket
-		diffMode = st.shj.Diff != nil
+	shj := ss.srv.ws.facing(p.WorkspaceID)
+	if shj == nil || shj.Diff == nil {
+		return nil, rpc.Errorf(rpc.CodeNotFound, "no shj in diff mode in the focused pane of %s", p.WorkspaceID)
 	}
-	w.mu.Unlock()
-	if sock == "" || !diffMode {
-		return nil, rpc.Errorf(rpc.CodeNotFound, "no shj in diff mode in the primary terminal of %s", p.WorkspaceID)
-	}
-	if err := askShj(sock, ctl.Request{Cmd: "changes-key", Line: p.Key}); err != nil {
+	if err := askShj(shj.Socket, ctl.Request{Cmd: "changes-key", Line: p.Key}); err != nil {
 		return nil, rpc.Errorf(rpc.CodeInternalError, "%v", err)
 	}
 	return struct{}{}, nil
@@ -604,10 +655,35 @@ func askShj(sock string, req ctl.Request) error {
 	return nil
 }
 
+// relink は、ワークスペース st のリンク（ctl.GUILinkPath。同じワークスペースのターミナルの中の shj diff・shj exec などが引く先）を
+// 向ける shj を決め直し、替わっていれば、その shj を返す（呼ぶ側が linkShj で置く）。替わっていなければ nil。
+// リンクはワークスペースに 1 つ（場所は shj との約束で決まっている）なので、連携している shj が 2 つ以上あるときは、
+// 向ける先を次の順で選ぶ：フォーカスしているペインの shj（facing。一覧の shj の動いているペイン）。それが無ければ
+// （shj のいないペインにフォーカスしている）、いま向けている shj のまま（エージェントのペインから shj diff を打つとき、
+// フォーカスはエージェントのペインにあるので、最後にフォーカスしていた shj に届くように）。それも無ければ、
+// いちばん前に名乗った shj。w.mu を持って呼ぶ。
+func (st *wsState) relink(facing *paneShj) *paneShj {
+	var want *paneShj
+	if facing != nil {
+		want = st.shjIn(facing.Pane)
+	}
+	if want == nil && st.has(st.linked) {
+		want = st.linked
+	}
+	if want == nil && len(st.shjs) > 0 {
+		want = st.shjs[0]
+	}
+	if want == st.linked {
+		return nil
+	}
+	st.linked = want
+	return want
+}
+
 // linkShj は同じワークスペースのほかのターミナルが引く先（ctl.GUILinkPath）に、claim の shj のソケットへのリンクを置く。
 // リンクの先は、ソケット自身が ctl.SocketPath の規則どおり kisui serve と同じディレクトリにあるものだけ。
 // 置く場所も同じ 0700 のディレクトリの中で、同じユーザーだけ。置けなくても名乗りは通す（届かないだけ）。
-func (w *wsManager) linkShj(wsID string, claim *primaryShj) {
+func (w *wsManager) linkShj(wsID string, claim *paneShj) {
 	dir := filepath.Dir(w.srv.opts.SocketPath)
 	if !filepath.IsAbs(claim.Socket) || filepath.Dir(claim.Socket) != dir {
 		w.srv.log.Warn("primary link: socket outside the socket directory", "socket", claim.Socket)
@@ -632,8 +708,8 @@ func (w *wsManager) linkShj(wsID string, claim *primaryShj) {
 	}
 }
 
-// unlinkShj は linkShj のリンクを消す。別の shj に替わったあとのリンクは消さない。
-func (w *wsManager) unlinkShj(claim *primaryShj) {
+// unlinkShj は linkShj のリンクを消す。別の shj に向け直したあとのリンクは消さない。
+func (w *wsManager) unlinkShj(claim *paneShj) {
 	link := ctl.GUILinkPath(filepath.Dir(w.srv.opts.SocketPath), claim.wsID)
 	w.linkMu.Lock()
 	defer w.linkMu.Unlock()

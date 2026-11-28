@@ -178,7 +178,7 @@ export function createFeatures(deps: {
             dbProposeCancel: (t, id) => db.cancelPropose(t, id),
             windowRun: (from, rq) => windowRun.run(from, rq),
             windowRunCancel: (from, id) => windowRun.cancel(from, id),
-            zoomWs: terminals.zoomWs,
+            paneHide: terminals.paneHide,
           },
           target,
           ev,

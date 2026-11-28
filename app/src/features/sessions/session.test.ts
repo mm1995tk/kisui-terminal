@@ -509,7 +509,7 @@ describe("待ち時間と閉じる", () => {
   });
 });
 
-describe("プライマリの shj の欄（#553）", () => {
+describe("shj の欄（#553）", () => {
   const settle = () => new Promise((r) => setTimeout(r, 10));
 
   it("URL を外部ブラウザで開く頼みを渡す（browser.open）", async () => {
@@ -697,7 +697,7 @@ describe("プライマリの shj の欄（#553）", () => {
     await s.close();
   });
 
-  it("プライマリの shj が欄を出した・隠した知らせを渡す（pane.show・pane.hide）", async () => {
+  it("shj が欄を出した・隠した知らせを渡す（pane.show・pane.hide）", async () => {
     const f = fakeShell({ serverIds: ["A"] });
     const s = new Session(f.api, "h", fast);
     const got: unknown[] = [];
@@ -715,11 +715,17 @@ describe("プライマリの shj の欄（#553）", () => {
       method: "pane.hide",
       params: { workspaceId: "w1" },
     });
+    f.emit(id, {
+      jsonrpc: "2.0",
+      method: "pane.hide",
+      params: { workspaceId: "w1", termId: "t3" },
+    });
     f.emit(id, { jsonrpc: "2.0", method: "pane.show", params: {} });
     await settle();
     assert.deepEqual(got, [
       { kind: "show", workspaceId: "w1", termId: "t2" },
       { kind: "hide", workspaceId: "w1" },
+      { kind: "hide", workspaceId: "w1", termId: "t3" },
     ]);
     await s.close();
   });
@@ -782,7 +788,7 @@ describe("プライマリの shj の欄（#553）", () => {
     await s.close();
   });
 
-  it("プライマリの shj が動画の欄を出した知らせを渡す（pane.show の extraId）", async () => {
+  it("shj が動画の欄を出した知らせを渡す（pane.show の extraId）", async () => {
     const f = fakeShell({ serverIds: ["A"] });
     const s = new Session(f.api, "h", fast);
     const got: unknown[] = [];

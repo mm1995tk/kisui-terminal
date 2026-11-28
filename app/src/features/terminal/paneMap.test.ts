@@ -59,10 +59,15 @@ describe("paneCells（ターミナルのタブの Dialog に出すペインの�
     );
   });
 
-  it("プライマリ以外を隠している間も全部出し、隠れているペインに hidden を付ける", () => {
+  it("フォーカスしているペインだけを出している間も全部出し、隠れているペインに hidden を付ける", () => {
     assert.deepEqual(
       paneCells(source(), true).map((c) => c.hidden),
-      [false, true, true],
+      [true, false, true],
+    );
+    // ターミナルでないペインにキーを向けていれば、そのペインだけが出ている
+    assert.deepEqual(
+      paneCells(source({ activeId: "x1" }), true).map((c) => c.hidden),
+      [true, true, false],
     );
     assert.deepEqual(
       paneCells(source(), false).map((c) => c.hidden),

@@ -53,8 +53,8 @@ export interface PaneEventTargets {
   windowRun(from: string, rq: WindowRunRequest): Promise<WindowRunReport>;
   /** Machine from の serve が、window.run の頼み id を取り下げた */
   windowRunCancel(from: string, id: string): void;
-  /** プライマリ以外の欄を隠す・戻す */
-  zoomWs(target: string, id: WorkspaceId, on: boolean | "toggle"): boolean;
+  /** shj が端末のコマンドの欄を隠した。その shj のペイン（termId。無ければプライマリターミナル）だけを出す */
+  paneHide(target: string, id: WorkspaceId, termId?: string): void;
 }
 
 /** マシン target の shj の頼み ev を、to の受け持ちへ渡す。 */
@@ -99,5 +99,5 @@ export function routePaneEvent(
   else if (ev.kind === "window-run")
     void to.windowRun(target, ev).then((r) => s.reportWindowRan(ev.id, r));
   else if (ev.kind === "window-run-cancel") to.windowRunCancel(target, ev.id);
-  else to.zoomWs(target, ev.workspaceId, true);
+  else to.paneHide(target, ev.workspaceId, ev.termId);
 }

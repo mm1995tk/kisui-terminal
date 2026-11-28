@@ -11,7 +11,7 @@ import { DbTree } from "./db-tree/DbTree.tsx";
 import { dbTreeTabOf, type Handlers } from "./handlers.ts";
 
 /**
- * タブの段の下の、ファイルツリーの段と CHANGES の段（プライマリで shj が動いている、フォーカスしているワークスペースだけ）。
+ * タブの段の下の、ファイルツリーの段と CHANGES の段（フォーカスしているペインで shj が動いている、フォーカスしているワークスペースだけ）。
  * 境目（タブの段との）をつかむ所も、ここに置く。
  */
 export function Panes(props: Handlers & { row: Row }): JSX.Element {

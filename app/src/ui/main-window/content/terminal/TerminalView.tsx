@@ -57,7 +57,7 @@ export function TerminalView(props: {
   link: TermLink | undefined;
   /** 今使っているターミナルか（F4。並べたときに印を付ける） */
   active?: boolean;
-  /** 隠すか。プライマリ以外の欄を隠しているとき（隠しても中身は動き続ける） */
+  /** 隠すか。フォーカスしている欄だけを出しているときの、ほかの欄（隠しても中身は動き続ける） */
   hidden?: boolean;
   /** 欄の名前（kisui pane title）。あれば欄の上に細い帯で出す */
   name?: string;

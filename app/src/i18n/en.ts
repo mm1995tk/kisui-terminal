@@ -49,7 +49,7 @@ export const en = {
   "leader.pane.swap.up": "Swap with the pane above",
   "leader.pane.swap.right": "Swap with the pane on the right",
   "leader.pane.close": "Close pane",
-  "leader.pane.zoom": "Show only the primary pane / restore",
+  "leader.pane.zoom": "Show only the focused pane / restore",
   "leader.pane.resize": "Resize mode",
   "leader.browser.new": "Open a new tab",
   "leader.browser.incognito": "Open a private tab",
@@ -611,7 +611,7 @@ export const en = {
   "termWindow.note.split": "Choose the direction to split with h j k l.",
   "termWindow.note.primary": "The primary pane cannot be closed.",
   "termWindow.note.zoom":
-    "Panes can be hidden only while shijimi-editor runs in the primary pane.",
+    "This tab has only one pane, so there is no pane to hide.",
   "place.termWindow.title": "Terminal tab dialog",
   "place.termWindow.lead":
     "Opened with a in the leader while a terminal tab is shown. Select a pane on the map, then act on it.",
@@ -621,7 +621,7 @@ export const en = {
     "Split the selected pane (then h j k l for the direction)",
   "place.termWindow.swap": "Swap the selected pane with its neighbor",
   "place.termWindow.close": "Close the selected pane",
-  "place.termWindow.zoom": "Show only the primary pane / restore",
+  "place.termWindow.zoom": "Show only the focused pane / restore",
   "place.termWindow.resize": "Close the dialog and enter resize mode",
   "dbWindow.label": "Result tabs of this database tab",
   "dbWindow.list": "Result tabs",
@@ -880,9 +880,9 @@ export const en = {
   "paneCli.err.focus":
     "A pane of {from} may move the keys to a pane only while the keys of the window are on a terminal tab of {from} and the pane is in a terminal tab of {from}, or while the person at the window allows {from} (in the machine dialog, choose {from} and press p). Otherwise the keys the person is typing would go to another place. Ask the user to go to the pane.",
   "paneCli.err.zoomed":
-    'The tab of the pane "{pane}" shows only its primary pane, so nothing was done. kisui pane zoom shows all its panes again.',
+    'The tab of the pane "{pane}" shows only its focused pane, so nothing was done. kisui pane zoom shows all its panes again.',
   "paneCli.err.noZoom":
-    'The primary pane of the tab of the pane "{pane}" does not run shj, so the tab cannot show only its primary pane',
+    'The tab of the pane "{pane}" has only one pane, so there is no pane to hide',
   "paneOpen.err.noWorkspace":
     'No workspace has the name or id "{name}" (add --new to make one of that name)',
   "paneOpen.err.ambiguous":

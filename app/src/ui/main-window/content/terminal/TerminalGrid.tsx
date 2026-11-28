@@ -33,7 +33,7 @@ import { VideoView } from "../media/VideoView.tsx";
 
 /**
  * ターミナルのカード（F1・F4）。右の欄を全部使い、欄を serve が持つ分割の木（layout。grid.ts）の通りに並べる。
- * プライマリ以外の欄を隠しているときは、プライマリだけを見せる（ほかも作り直さずに動かし続ける）。
+ * フォーカスしている欄だけを出しているときは、キーを向けている欄だけを見せる（ほかも作り直さずに動かし続ける）。
  * タブは作らない。
  */
 export function TerminalGrid(props: {
@@ -59,7 +59,7 @@ export function TerminalGrid(props: {
   onCloseExtra?: (id: string) => void;
   /** 画像の欄で Esc を押した（ターミナルへ戻る） */
   onLeaveExtra?: () => void;
-  /** プライマリ以外の欄を隠しているか（隠した欄のターミナルは動かし続ける） */
+  /** キーを向けている欄だけを出しているか（隠した欄のターミナルは動かし続ける） */
   zoomed?: boolean;
   /** マシンの色（D4）。並べたときの今の欄の印に使う */
   accent?: string;
@@ -90,8 +90,12 @@ export function TerminalGrid(props: {
   props.focusRef?.(focusActive);
 
   const shown = () => (props.zoomed ? 1 : total());
-  const visible = (i: number) => !props.zoomed || i === 0;
-  const extraVisible = (_x: ExtraPane) => !props.zoomed;
+  // 隠している間に出すのは、キーを向けている欄だけ（ターミナルでも、ターミナルでない欄でも）
+  const visible = (i: number) =>
+    !props.zoomed ||
+    (props.activeExtra === undefined && props.links[i] === props.active);
+  const extraVisible = (x: ExtraPane) =>
+    !props.zoomed || props.activeExtra?.id === x.id;
   const tree = () =>
     reconcileLayout(props.layout, [
       ...props.links.map((l) => l.id),

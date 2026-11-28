@@ -8,8 +8,8 @@ package server
 // それより強い立場のこと（root のシェル、別のマシンへの ssh）をしていることがある。そこへ字を打てる・その画面を読める道を、
 // 作った側のペインにだけ残す。[server] pane_reach = "all" で、そのマシンの全部のペインに届くように戻せる。
 //
-// 「作った」は、kisui pane split・kisui pane open（--machine で別のマシンに開いたものも）と、プライマリの shj が
-// 端末のコマンドで足したペイン。作ったペインの系譜（作った側をさかのぼった並び）は、作るときに決めてターミナルが持つ
+// 「作った」は、kisui pane split・kisui pane open（--machine で別のマシンに開いたものも）と、ペインの中の shj が
+// 端末のコマンドで足したペイン（その shj が動いているペインが作ったものとして数える）。作ったペインの系譜（作った側をさかのぼった並び）は、作るときに決めてターミナルが持つ
 // （途中のペインが閉じても変わらない）。別のマシンのペインは、その serve の serverId で見分ける。
 
 import (
@@ -92,18 +92,14 @@ func (s *Server) childAncestors(t *terminal) []paneOrigin {
 	return s.adoptLineage(s.lineage(t))
 }
 
-// primaryAncestors は、ワークスペース wsID のプライマリターミナルが作るペインが持つ系譜。プライマリの shj が端末のコマンドで
-// 足すペインに持たせる（shj はプライマリターミナルの中で動く）。プライマリが無ければ空。
-func (s *Server) primaryAncestors(wsID string) []paneOrigin {
-	for _, t := range s.terms.all() {
-		t.mu.Lock()
-		ok := t.wsID == wsID && t.primary
-		t.mu.Unlock()
-		if ok {
-			return s.childAncestors(t)
-		}
+// paneAncestors は、ワークスペース wsID のターミナル pane が作るペインが持つ系譜。連携している shj が端末のコマンドで
+// 足すペインに持たせる（shj はそのペインの中で動く）。そのターミナルが無ければ空。
+func (s *Server) paneAncestors(wsID, pane string) []paneOrigin {
+	t, ok := s.ws.termIn(wsID, pane)
+	if !ok {
+		return nil
 	}
-	return nil
+	return s.childAncestors(t)
 }
 
 // reachable は、caller のペインの中のコマンドが名前か id で指したペイン target を引く。届いてよいペインだけを返す。

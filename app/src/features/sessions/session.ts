@@ -5,7 +5,7 @@
 //  - ワークスペースの一覧と shj のフォーカスを持ち、workspace.focus でフォーカスを移す（D1）
 //  - ツリーと git の要求（tree.list / tree.watch / git.status）を今の接続に流し、
 //    その通知（tree.changed / git.changed）をつなぎ直しをまたいで渡す（D2）
-//  - プライマリの shj が出した・隠した欄の知らせ（pane.show・pane.hide）を渡す（#553）
+//  - shj が出した・隠した欄の知らせ（pane.show・pane.hide）を渡す（#553）
 //  - kisui serve の版が kisui attach（GUI と同じ版）と違えば、聞かずに server.handover で新しい版に切り替えさせ、
 //    つなぎ直す（#8。needsHandover）
 // Solid などの画面の仕組みには依存しない。
@@ -139,7 +139,7 @@ export type TermMethod =
   | "pane.focus";
 /** Session.request で送れる要求（動画の欄の中身。#555）。 */
 export type BlobMethod = "media.read";
-/** Session.request で送れる要求（プライマリの shj にファイルを開かせる）。 */
+/** Session.request で送れる要求（フォーカスしているペインの shj にファイルを開かせる）。 */
 export type ShjMethod = "shj.open" | "shj.diff" | "shj.changesKey";
 /** Session.request で送れる要求（DB。#345・#347・#349。capabilities に "db" がある kisui serve だけが受ける）。 */
 export type DbMethod =
@@ -171,11 +171,11 @@ export type TermEvent =
   | { method: "term.exit"; params: Notifications["term.exit"] }
   | { method: "term.title"; params: Notifications["term.title"] };
 
-/** shj が出した・隠した欄の知らせ（プライマリの shj の端末のコマンド。#553）。 */
+/** shj が出した・隠した欄の知らせ（連携している shj の端末のコマンド。#553）。 */
 export type PaneEvent =
   | { kind: "show"; workspaceId: WorkspaceId; termId: TermId }
   | { kind: "show-extra"; workspaceId: WorkspaceId; extraId: string }
-  | { kind: "hide"; workspaceId: WorkspaceId }
+  | { kind: "hide"; workspaceId: WorkspaceId; termId?: TermId }
   | { kind: "open-url"; workspaceId: WorkspaceId; url: string }
   | { kind: "explorer"; workspaceId: WorkspaceId; start?: boolean }
   | { kind: "changes"; workspaceId: WorkspaceId }
@@ -419,7 +419,7 @@ export class Session {
   }
 
   /**
-   * ツリーと git（D2）・ターミナル（F1）・プライマリの shj（#551）の要求を今の接続で送る。つながっていないときは投げる。
+   * ツリーと git（D2）・ターミナル（F1）・ペインの shj の要求を今の接続で送る。つながっていないときは投げる。
    * つなぎ直したら、呼ぶ側が取り直す（onState の connected で知る）。
    */
   async request<
@@ -446,7 +446,7 @@ export class Session {
     return conn.client.request(method, params);
   }
 
-  /** pane.show・pane.hide（プライマリの shj が端末のコマンドで欄を出した・隠した）。つなぎ直しても外れない。 */
+  /** pane.show・pane.hide（shj が端末のコマンドで欄を出した・隠した）。つなぎ直しても外れない。 */
   onPane(h: (e: PaneEvent) => void): () => void {
     this.paneHandlers.add(h);
     return () => this.paneHandlers.delete(h);
@@ -838,8 +838,11 @@ export class Session {
       conn.client.on("pane.hide", (n) => {
         if (gen !== this.generation || this.conn !== conn) return;
         if (typeof n?.workspaceId !== "string") return;
-        for (const h of [...this.paneHandlers])
-          h({ kind: "hide", workspaceId: n.workspaceId });
+        const ev: PaneEvent =
+          typeof n.termId === "string"
+            ? { kind: "hide", workspaceId: n.workspaceId, termId: n.termId }
+            : { kind: "hide", workspaceId: n.workspaceId };
+        for (const h of [...this.paneHandlers]) h(ev);
       }),
       conn.client.on("browser.open", (n) => {
         if (gen !== this.generation || this.conn !== conn) return;

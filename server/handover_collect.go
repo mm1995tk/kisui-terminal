@@ -95,12 +95,29 @@ func (s *Server) collectLinks(st *handoverState, fds *fdList) error {
 		if err != nil {
 			return err
 		}
-		st.Links = append(st.Links, handoverLink{Workspace: claim.wsID, FD: fd, Pending: l.pending()})
+		st.Links = append(st.Links, handoverLink{Workspace: claim.wsID, Pane: claim.Pane, FD: fd, Pending: l.pending()})
 	}
+	// プライマリターミナルの shj の接続を先に（#551 より前の serve は、ワークスペースごとに最初の 1 本を、Shj の接続として受け取る）
+	w := s.ws
+	w.mu.Lock()
+	inPrimary := func(l handoverLink) bool {
+		x := w.reg[l.Workspace]
+		return x != nil && x.primary == l.Pane
+	}
+	slices.SortStableFunc(st.Links, func(a, b handoverLink) int {
+		switch pa, pb := inPrimary(a), inPrimary(b); {
+		case pa == pb:
+			return 0
+		case pa:
+			return -1
+		}
+		return 1
+	})
+	w.mu.Unlock()
 	return nil
 }
 
-// collectWorkspaces はワークスペースとプライマリの shj。
+// collectWorkspaces はワークスペースと、連携している shj。
 func (s *Server) collectWorkspaces(st *handoverState) {
 	w := s.ws
 	w.mu.Lock()
@@ -110,9 +127,13 @@ func (s *Server) collectWorkspaces(st *handoverState) {
 		if l := w.list[x.id]; l != nil && l.Kind != nil {
 			hw.Root, hw.Kind = l.root, *l.Kind
 		}
-		if x.shj != nil {
-			hw.Shj = &handoverShj{Socket: x.shj.Socket, PID: x.shj.PID, File: x.shj.File, Diff: x.shj.Diff,
-				Panes: slices.Clone(x.shj.panes), Extras: slices.Clone(x.shj.extras)}
+		for _, c := range x.shjs {
+			hs := handoverShj{Pane: c.Pane, Linked: x.linked == c, Socket: c.Socket, PID: c.PID, File: c.File, Diff: c.Diff,
+				Panes: slices.Clone(c.panes), Extras: slices.Clone(c.extras)}
+			hw.Shjs = append(hw.Shjs, hs)
+			if c.Pane == x.primary {
+				hw.Shj = &hs
+			}
 		}
 		st.Workspaces = append(st.Workspaces, hw)
 	}

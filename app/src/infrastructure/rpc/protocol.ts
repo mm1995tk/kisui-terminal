@@ -88,9 +88,13 @@ export interface Workspace {
   primary: TermId;
   /** 分割したターミナル（個数に上限は無い） */
   terms: TermId[];
-  /** プライマリターミナルの中で動いている TUI の shj。無ければ null（kisui serve は常に送る） */
+  /**
+   * フォーカスしているペイン（folder を求めたのと同じペイン）の shj：そのペインの中で動いている TUI の shj。無ければ、そのペインを開いた shj（#551）。
+   * サイドバー（File tree・CHANGES）と shj.open・shj.diff・shj.changesKey の相手。フォーカスを移すと替わる。無ければ null（kisui serve は常に送る）。
+   * 項目の名前は、連携がプライマリターミナルの shj だけだったときのまま（#551 より前の kisui serve は、プライマリターミナルの shj を送る）
+   */
   primaryShj?: PrimaryShj | null;
-  /** プライマリの shj が開かせた、ターミナルでない欄（動画。#555）。並びはターミナルの後ろ。無ければ []（古い kisui serve は送らない） */
+  /** shj か、ペインの中の kisui open が開かせた、ターミナルでない欄（動画。#555）。並びはターミナルの後ろ。無ければ []（古い kisui serve は送らない） */
   extras?: ExtraPane[];
   /** 欄の配置（分割の木）。葉は primary・terms・extras の id。古い kisui serve は送らない */
   layout?: PaneLayout;
@@ -132,6 +136,8 @@ export interface ExtraPane {
 export type ChangesShjKey = "s" | "r" | "R" | "x" | "space" | ":";
 
 export interface PrimaryShj {
+  /** その shj が動いているペイン（ターミナルの id）。#551 より前の kisui serve は送らない（プライマリターミナル） */
+  pane?: TermId;
   /** その shj の制御用ソケット（core/ctl）の場所 */
   socket: string;
   pid: number;
@@ -611,7 +617,7 @@ export interface Requests {
     result: Record<string, never>;
   };
   "shj.changesKey": {
-    /** TUI の CHANGES のキー（ChangesShjKey）。差分モードのプライマリの shj に、CHANGES でそのキーを押したものとして渡す */
+    /** TUI の CHANGES のキー（ChangesShjKey）。フォーカスしているペインの、差分モードの shj に、CHANGES でそのキーを押したものとして渡す */
     params: { workspaceId: WorkspaceId; key: ChangesShjKey };
     result: Record<string, never>;
   };
@@ -906,7 +912,7 @@ export interface Notifications {
   /** kisui attach が目印のすぐあとに出す、その attach 自身の kisui の説明。serve の版と違えば引き継ぎに使う（#8） */
   "attach.info": AttachInfo;
   "session.superseded": { by: { client: ClientInfo; connectedAt: string } };
-  /** プライマリの shj の欄（#553）。shj が端末のコマンドで欄を出した・隠した */
+  /** shj の欄（#553）。shj が端末のコマンドで欄を出した・隠した */
   "pane.show": {
     workspaceId: WorkspaceId;
     /** 出した欄がターミナルのとき */
@@ -914,7 +920,11 @@ export interface Notifications {
     /** 出した欄がターミナルでないとき（Workspace.extras の id） */
     extraId?: string;
   };
-  "pane.hide": { workspaceId: WorkspaceId };
+  "pane.hide": {
+    workspaceId: WorkspaceId;
+    /** 頼んだ shj が動いているペイン。Window はこのペインだけを出す。#551 より前の kisui serve は送らない（プライマリターミナル） */
+    termId?: TermId;
+  };
   /** `kisui update`（#94）。手元のアプリが新しい版を調べ直し、update.result で答える */
   "update.check": { id: string };
   /**
@@ -951,11 +961,11 @@ export interface Notifications {
    * 途中なら、聞くのをやめる
    */
   "window.runCancel": { id: string };
-  /** プライマリの shj（`ctl.PaneRequest` の `kind: "browser"`）・`kisui open <URL>` が、URL を手元のブラウザで開くよう頼んだ（#96）。欄は作らない。内蔵ブラウザを有効にしていればそのワークスペースの新しいタブ、無効なら外部ブラウザで開く（#203）。リモートのマシンの localhost 系は、GUI が `kisui relay` の中継越しに開く */
+  /** 連携している shj（`ctl.PaneRequest` の `kind: "browser"`）・`kisui open <URL>` が、URL を手元のブラウザで開くよう頼んだ（#96）。欄は作らない。内蔵ブラウザを有効にしていればそのワークスペースの新しいタブ、無効なら外部ブラウザで開く（#203）。リモートのマシンの localhost 系は、GUI が `kisui relay` の中継越しに開く */
   "browser.open": { workspaceId: WorkspaceId; url: string };
-  /** プライマリの shj が、そのワークスペースのファイルエクスプローラにキーを向けるよう頼んだ（Space e）。Esc で端末に戻る。start は、shj が引数なしで起動した直後（ツリーが整うのを待つ）。 */
+  /** フォーカスしているペインの shj が、そのワークスペースのファイルエクスプローラにキーを向けるよう頼んだ（Space e）。Esc で端末に戻る。start は、shj が引数なしで起動した直後（ツリーが整うのを待つ）。 */
   "explorer.focus": { workspaceId: WorkspaceId; start?: boolean };
-  /** プライマリの shj が、サイドバーの CHANGES にキーを向けるよう頼んだ（Space E・cmd.diffchanges）。Esc・q で端末に戻る */
+  /** フォーカスしているペインの shj が、サイドバーの CHANGES にキーを向けるよう頼んだ（Space E・cmd.diffchanges）。Esc・q で端末に戻る */
   "changes.focus": { workspaceId: WorkspaceId };
   notify: { level: string; text: string };
   "term.output": { termId: TermId; seq: number; data: string };

@@ -120,7 +120,7 @@ func savedPanes(st *wsState, x *wsInfo) ([]savedPane, *layoutNode) {
 	keep := map[string]bool{}
 	for _, id := range append([]string{x.Primary}, x.Terms...) {
 		cwd, ok := x.cwds[id]
-		if !ok || (id != x.Primary && (!x.alive[id] || (st.shj != nil && slices.Contains(st.shj.panes, id)))) {
+		if !ok || (id != x.Primary && (!x.alive[id] || st.openerOf(id) != nil)) {
 			continue
 		}
 		panes = append(panes, savedPane{ID: id, Cwd: cwd})
