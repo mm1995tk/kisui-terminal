@@ -234,8 +234,8 @@ type termStart struct {
 	env        []string
 	wsID       string
 	argv       []string // 空でなければ、シェルの代わりに動かすコマンド（kisui pane split・kisui pane open のコマンド）
-	// keepOnExit は、argv のコマンドが終わってもペインを閉じず、出力を残す印（terminal.keepOnExit。kisui pane open のペイン）。
-	// 付けなければ、終わるとペインを閉じる（シェルと、kisui pane split のコマンド）
+	// keepOnExit は、終わってもペインを閉じず、出力を残す印（terminal.keepOnExit）。付けるのは呼ぶ側で、kisui pane open の
+	// コマンドのペインだけ（wsManager.createLocked）。付けなければ、終わるとペインを閉じる（シェルと、kisui pane split のコマンド）
 	keepOnExit bool
 	name       string // 欄の名前（kisui pane split --name）。呼ぶ側が nameMu を持って、重ならないことを確かめておく
 	// ancestors は、このペインを作ったペインの系譜（panereach.go。人が Window で開いたペインは空）
@@ -297,14 +297,14 @@ func (m *termManager) start(a termStart) (*terminal, error) {
 	t := &terminal{
 		mgr: m, id: fmt.Sprintf("t%d", m.next), pid: sess.Pid(),
 		ptmx: ptmx, cmd: cmd, process: cmd.Process, cols: a.cols, rows: a.rows, alive: true,
-		ring: make([]byte, ringSize), wsID: a.wsID, keepOnExit: a.keepOnExit && len(a.argv) > 0, token: token, name: a.name, ancestors: a.ancestors,
+		ring: make([]byte, ringSize), wsID: a.wsID, keepOnExit: a.keepOnExit, token: token, name: a.name, ancestors: a.ancestors,
 		feed: newScreenFeed(m.srv.log, a.rows, a.cols),
 	}
 	t.cwd = normalizePath(a.dir) // 以後 cwd の変化を見るので、読み取った値（実パス）に合わせる
 	m.terms[t.id] = t
 	t.startPump()
 	m.mu.Unlock()
-	m.srv.log.Info("term created", "termId", t.id, "pid", t.pid, "shell", sh, "cwd", a.dir, "workspace", a.wsID, "keepOnExit", a.keepOnExit && len(a.argv) > 0)
+	m.srv.log.Info("term created", "termId", t.id, "pid", t.pid, "shell", sh, "cwd", a.dir, "workspace", a.wsID, "keepOnExit", a.keepOnExit)
 	return t, nil
 }
 

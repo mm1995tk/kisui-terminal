@@ -238,7 +238,7 @@ func (w *wsManager) createLocked(wsID, dir, label string, cmd tabCommand) (id, t
 	w.next++
 	st := &wsState{id: wsID, seq: w.next, label: label, shell: cmd.shell}
 	w.mu.Unlock()
-	t, err := w.srv.terms.start(termStart{cols: 80, rows: 24, dir: dir, shell: w.usableShell(cmd.shell), env: cmd.env, wsID: st.id, keepOnExit: true, argv: cmd.argv, name: cmd.name, ancestors: cmd.ancestors})
+	t, err := w.srv.terms.start(termStart{cols: 80, rows: 24, dir: dir, shell: w.usableShell(cmd.shell), env: cmd.env, wsID: st.id, keepOnExit: len(cmd.argv) > 0, argv: cmd.argv, name: cmd.name, ancestors: cmd.ancestors})
 	if err != nil {
 		return "", "", err
 	}
