@@ -238,6 +238,8 @@ export class Session {
   private _workspaces: HelloResult["workspaces"] = [];
   /** shj がフォーカスしているワークスペース（workspace.list と workspace.focus で知る） */
   private _focus: WorkspaceId | null = null;
+  /** この接続で、workspace.list の答えから shj のフォーカスを知ったか（kisui serve が起動時に戻したワークスペースには、フォーカスが無い） */
+  private _focusKnown = false;
   private wake?: () => void;
   /** 入れている最中の id（「切る」で askpass の質問を取り消すのに使う） */
   private installId?: string;
@@ -306,6 +308,11 @@ export class Session {
   /** shj がフォーカスしているワークスペース。知らないうちは null。 */
   get focus(): WorkspaceId | null {
     return this._focus;
+  }
+
+  /** 今の接続で、shj のフォーカスを尋ね終えたか。focus が null でも、これが true なら「フォーカスしているものが無い」と分かっている。 */
+  get focusKnown(): boolean {
+    return this._focusKnown;
   }
 
   onState(h: (s: SessionState) => void): () => void {
@@ -806,6 +813,7 @@ export class Session {
     handoverError?: string,
   ): Promise<void> {
     this.conn = conn;
+    this._focusKnown = false;
     this._workspaces = conn.hello.workspaces;
     this.serverId = conn.hello.serverId;
     this.rev = conn.hello.rev;
@@ -984,7 +992,11 @@ export class Session {
       if (gen !== this.generation || this.conn !== conn) return;
       this._workspaces = r.workspaces;
       this.emitWorkspaces();
-      this.setFocus(r.focus);
+      this._focusKnown = true;
+      if (this._focus === r.focus) {
+        // フォーカスが null のままでも、「無い」と分かったことを知らせる（窓が最初のワークスペースに入るきっかけ）
+        for (const h of [...this.focusHandlers]) h(r.focus);
+      } else this.setFocus(r.focus);
     } catch (e) {
       // 切れたなら onClose が見る。フォーカスが分からないだけで、帯は出せる
       this.opts.onDiscard?.(

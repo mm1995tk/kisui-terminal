@@ -472,6 +472,20 @@ describe("Session", () => {
     await s.close();
   });
 
+  it("kisui serve が workspaces.json から戻して起動し、フォーカスが無くても、尋ね終えたら focusKnown になり、onFocus に null を知らせる", async () => {
+    const f = fakeShell({ serverIds: ["A"], focus: null });
+    const s = new Session(f.api, "h", fast);
+    const seen: (string | null)[] = [];
+    s.onFocus((id) => seen.push(id));
+    s.start();
+    await waitFor(s, (st) => st.kind === "connected");
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(s.focus, null);
+    assert.equal(s.focusKnown, true);
+    assert.deepEqual(seen, [null]);
+    await s.close();
+  });
+
   it("focusWorkspace は workspace.focus を送り、受け付けられたらフォーカスを移す", async () => {
     const f = fakeShell({ serverIds: ["A"] });
     const s = new Session(f.api, "h", fast);

@@ -180,6 +180,14 @@ export function createSessions(deps: {
     );
   }
 
+  /** つながっているマシンが 1 つ以上あり、そのどれもで shj のフォーカスを尋ね終えたか（フォーカスが null なのが「無い」と分かっているか）。 */
+  function shjFocusKnown(): boolean {
+    const up = Object.entries(sessions()).filter(
+      ([t]) => states()[t]?.kind === "connected",
+    );
+    return up.length > 0 && up.every(([, s]) => s.focusKnown);
+  }
+
   /** マシンの状態の 1 行（サイドバーの見出しの下と、マシンのダイアログ）。 */
   function statusOf(t: string): MachineStatus {
     return sessions()[t]
@@ -551,6 +559,7 @@ export function createSessions(deps: {
     now,
     statusOf,
     shjFocuses,
+    shjFocusKnown,
     connect,
     disconnect,
     retry,
