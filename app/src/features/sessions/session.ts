@@ -1001,6 +1001,11 @@ export class Session {
       this.emitFocus();
     } catch (e) {
       // 切れたなら onClose が見る。フォーカスが分からないだけで、帯は出せる
+      // 尋ね終えたことにして、ほかのマシンの行に入れるようにする（フォーカスは分からないまま）
+      if (gen === this.generation && this.conn === conn) {
+        this._focusKnown = true;
+        this.emitFocus();
+      }
       this.opts.onDiscard?.(
         `workspace.list failed: ${e instanceof Error ? e.message : String(e)}`,
         "",
