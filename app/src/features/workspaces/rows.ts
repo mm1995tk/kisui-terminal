@@ -268,11 +268,14 @@ export function gwsOfShjFocus(
 export function gwsWithoutShjFocus(
   rows: Row[],
   machines: { health: Health; focusKnown: boolean }[],
+  /** マシン以外に待つものが済んだか（マシンへのつなぎを始め終えた・内蔵ブラウザのタブを読み終えた）。false なら "wait" */
+  ready: boolean,
 ):
   | { gws: string; term?: { target: string; ws: WorkspaceId } }
   | "wait"
   | undefined {
   if (
+    !ready ||
     machines.some(
       (m) => m.health === "pending" || (m.health === "up" && !m.focusKnown),
     )

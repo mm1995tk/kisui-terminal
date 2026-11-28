@@ -528,20 +528,16 @@ export function createWorkspaces(deps: {
       return;
     }
     // どのマシンの shj もフォーカスを持っていない（kisui serve が workspaces.json から戻して起動した）。並びで最初の行に入る
-    const first = gwsWithoutShjFocus(untrack(rows), [
-      // ブラウザのタブを読み終えるまでは、ブラウザのタブだけのワークスペースの行が無い。並びの最初を取り違えないように待つ
-      ...(deps.browser && !untrack(tabsReady)
-        ? [{ health: "pending" as const, focusKnown: false }]
-        : []),
-      // つなぎを始め終えるまでは、これから出てくるマシンを待つ
-      ...(untrack(connectsBegun)
-        ? []
-        : [{ health: "pending" as const, focusKnown: false }]),
-      ...Object.entries(untrack(sessions)).map(([t, s]) => ({
+    const first = gwsWithoutShjFocus(
+      untrack(rows),
+      Object.entries(untrack(sessions)).map(([t, s]) => ({
         health: health(untrack(states)[t]),
         focusKnown: s.focusKnown,
       })),
-    ]);
+      // つなぎを始め終えるまでは、これから出てくるマシンを待つ。ブラウザのタブを読み終えるまでは、
+      // ブラウザのタブだけのワークスペースの行が無いので、並びの最初を取り違えないように待つ
+      untrack(connectsBegun) && !(deps.browser && !untrack(tabsReady)),
+    );
     if (first && first !== "wait") enter(first.gws, first.term);
     else if (id !== null) setCurrentId(null);
   }
