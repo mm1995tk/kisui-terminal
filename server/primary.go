@@ -7,7 +7,7 @@ package server
 // （ctl.PrimaryHello）を送って名乗り、つなぎっぱなしにする。つながっている間がその shj の生きている間で、
 // 切れたら（shj が終わったら）その連携が消える。
 //
-// 連携はペインごとに持つ（#551。前は、ワークスペースに 1 つで、プライマリターミナルの shj だけだった）。どのペインの shj でも
+// 連携はペインごとに持つ（#551）。どのペインの shj でも
 // 名乗れ、1 つのワークスペースで 2 つ以上の shj が同時に連携してよい。1 つのペインで名乗れるのは最初の 1 つだけ。
 // Window のサイドバー（File tree・CHANGES）と、ツリーから開くファイル（shj.open）・CHANGES の操作（shj.diff・shj.changesKey）は、
 // フォーカスしているペインの shj（facing。Workspace の primaryShj で届く）を相手にする。

@@ -8,8 +8,8 @@
 //
 // キーの行き先：pane.focus と pane.last は、人のキーをその Pane へ向ける。リモートの Machine の Pane からは、Window の前の人が
 // 時間を決めて許している間（paneGrant.ts）か、キーが今その Machine の Terminal tab に向いていて、行き先の Pane もその Machine の
-// Terminal tab にあるときだけ通す（`kisui workspace show` と同じ。tabs/tabCommands.ts の keysOnMachine）。swap・resize・zoom は、キーを動かさない（zoom は、その Terminal tab でキーを向けている Pane だけを出すので、キーの行き先は変わらない。
-// #551 より前は Primary pane だけを出し、キーが Primary pane へ移ったので、同じ確認をしていた）。
+// Terminal tab にあるときだけ通す（`kisui workspace show` と同じ。tabs/tabCommands.ts の keysOnMachine）。swap・resize・zoom は、キーを動かさない
+// （zoom は、その Terminal tab でキーを向けている Pane だけを出すので、キーの行き先は変わらない）。
 import { untrack, type Accessor } from "solid-js";
 
 import { T } from "../../i18n/index.ts";

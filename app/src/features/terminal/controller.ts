@@ -46,7 +46,7 @@ export function createTerminals(deps: {
   const termList = () => termGroup()?.list ?? [];
   // フォーカスしているペインだけを出しているワークスペース（マシンとワークスペースの組）。GUI だけで持つ。隠した欄のターミナルは止めない。
   // 出すのは、その時々のキーを向けているペイン（TermGroup の active。ターミナルでも、ターミナルでないペインでも）。
-  // shj が動いているかには依らない（#551。前は、プライマリで shj が動いているときだけ、プライマリ以外を隠せた）
+  // shj が動いているかには依らない（#551）
   const [zoomedWs, setZoomedWs] = createSignal<
     ReadonlyMap<string, { target: string; id: WorkspaceId }>
   >(new Map());
