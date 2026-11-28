@@ -983,7 +983,11 @@ export class Session {
   private setFocus(id: WorkspaceId | null): void {
     if (this._focus === id) return;
     this._focus = id;
-    for (const h of [...this.focusHandlers]) h(id);
+    this.emitFocus();
+  }
+
+  private emitFocus(): void {
+    for (const h of [...this.focusHandlers]) h(this._focus);
   }
 
   private async fetchFocus(conn: Connection, gen: number): Promise<void> {
@@ -993,10 +997,8 @@ export class Session {
       this._workspaces = r.workspaces;
       this.emitWorkspaces();
       this._focusKnown = true;
-      if (this._focus === r.focus) {
-        // フォーカスが null のままでも、「無い」と分かったことを知らせる（GUI が最初のワークスペースに入るきっかけ）
-        for (const h of [...this.focusHandlers]) h(r.focus);
-      } else this.setFocus(r.focus);
+      this._focus = r.focus;
+      this.emitFocus();
     } catch (e) {
       // 切れたなら onClose が見る。フォーカスが分からないだけで、帯は出せる
       this.opts.onDiscard?.(
