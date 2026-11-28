@@ -239,58 +239,67 @@ func (w *wsManager) restore() {
 	w.restoring = true
 	w.mu.Unlock()
 	for _, x := range list {
-		panes := x.Panes
-		if len(panes) == 0 {
-			panes = []savedPane{{Cwd: x.Folder}} // 版 1、またはペインを保存できなかったワークスペース
-		}
-		dirOf := func(p savedPane) string {
-			if p.Cwd != "" {
-				if fi, err := os.Stat(p.Cwd); err == nil && fi.IsDir() {
-					return p.Cwd
-				}
-				w.srv.log.Warn("the folder of a pane is gone; restored in start_dir", "workspace", x.ID, "folder", p.Cwd)
-			}
-			return w.startDir()
-		}
-		label, err := cleanPaneName(x.Label)
-		if err != nil {
-			w.srv.log.Warn("workspace name is invalid; restored without a name", "workspace", x.ID, "err", err)
-			label = ""
-		}
-		_, first, err := w.createLocked(x.ID, dirOf(panes[0]), label, tabCommand{shell: x.Shell})
-		if err != nil {
-			w.srv.log.Warn("restore workspace", "workspace", x.ID, "err", err)
-			continue
-		}
-		// 保存したときの id -> 作り直したペインの id
-		ids := map[string]string{}
-		if panes[0].ID != "" {
-			ids[panes[0].ID] = first
-		}
-		for _, p := range panes[1:] {
-			t, err := w.srv.terms.start(termStart{cols: 80, rows: 24, dir: dirOf(p), wsID: x.ID})
-			if err != nil {
-				w.srv.log.Warn("restore pane", "workspace", x.ID, "pane", p.ID, "err", err)
-				continue
-			}
-			ids[p.ID] = t.id
-		}
-		w.mu.Lock()
-		if st := w.reg[x.ID]; st != nil {
-			// 配置に無いペインは、次の recompute が足す（layoutReconcile）
-			st.layout = layoutRemap(x.Layout, ids)
-			if id := ids[x.Focus]; id != "" {
-				st.focus, st.focusTerm = id, id
-			}
-			// Window のワークスペースは、Window がつなぎ直して知らせ直すまで、保存していたものを出す（形が違えば捨てる）
-			if g, err := cleanGwsRef(gwsRef{ID: x.Gws, Name: x.GwsName}); err == nil {
-				st.gws = g
-			}
-		}
-		w.mu.Unlock()
+		w.restoreWorkspace(x)
 	}
 	w.mu.Lock()
 	w.restoring = false
 	w.mu.Unlock()
 	w.recomputeLocked() // 足したペインと配置を一覧に入れて、保存する
+}
+
+// restoreWorkspace は、保存していたワークスペース x を同じ id で作り直す：ペインそれぞれでシェルを始め、保存したときの
+// ペインの id を新しい id に付け替えて、配置とフォーカスを入れる。recomputeMu を持って呼ぶ（restore の途中）。
+// 作れなければ、ログに書いて、そのワークスペースを戻さない。
+func (w *wsManager) restoreWorkspace(x savedWS) {
+	panes := x.Panes
+	if len(panes) == 0 {
+		panes = []savedPane{{Cwd: x.Folder}} // 版 1、またはペインを保存できなかったワークスペース
+	}
+	dirOf := func(p savedPane) string {
+		if p.Cwd != "" {
+			if fi, err := os.Stat(p.Cwd); err == nil && fi.IsDir() {
+				return p.Cwd
+			}
+			w.srv.log.Warn("the folder of a pane is gone; restored in start_dir", "workspace", x.ID, "folder", p.Cwd)
+		}
+		return w.startDir()
+	}
+	label, err := cleanPaneName(x.Label)
+	if err != nil {
+		w.srv.log.Warn("workspace name is invalid; restored without a name", "workspace", x.ID, "err", err)
+		label = ""
+	}
+	_, first, err := w.createLocked(x.ID, dirOf(panes[0]), label, tabCommand{shell: x.Shell})
+	if err != nil {
+		w.srv.log.Warn("restore workspace", "workspace", x.ID, "err", err)
+		return
+	}
+	// 保存したときの id -> 作り直したペインの id
+	ids := map[string]string{}
+	if panes[0].ID != "" {
+		ids[panes[0].ID] = first
+	}
+	for _, p := range panes[1:] {
+		t, err := w.srv.terms.start(termStart{cols: 80, rows: 24, dir: dirOf(p), wsID: x.ID})
+		if err != nil {
+			w.srv.log.Warn("restore pane", "workspace", x.ID, "pane", p.ID, "err", err)
+			continue
+		}
+		ids[p.ID] = t.id
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	st := w.reg[x.ID]
+	if st == nil {
+		return
+	}
+	// 配置に無いペインは、次の recompute が足す（layoutReconcile）
+	st.layout = layoutRemap(x.Layout, ids)
+	if id := ids[x.Focus]; id != "" {
+		st.focus, st.focusTerm = id, id
+	}
+	// Window のワークスペースは、Window がつなぎ直して知らせ直すまで、保存していたものを出す（形が違えば捨てる）
+	if g, err := cleanGwsRef(gwsRef{ID: x.Gws, Name: x.GwsName}); err == nil {
+		st.gws = g
+	}
 }
