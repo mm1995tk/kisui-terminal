@@ -388,7 +388,8 @@ export function createTabs(deps: {
    */
   function startFrom(
     g: Gws["list"][number],
-  ): { target: string; dir: string | undefined; from: WorkspaceId } | undefined {
+  ):
+    { target: string; dir: string | undefined; from: WorkspaceId } | undefined {
     const up = (m: string) => states()[m]?.kind === "connected";
     const rep = repTerm(g, untrack(focus), up);
     if (!rep) return undefined;
