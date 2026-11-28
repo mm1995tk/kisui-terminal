@@ -598,6 +598,19 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     assert.deepEqual(f.workspaces.focus(), { target: LOCAL, id: "a" });
   });
 
+  it("Workspace switcher の名前の欄で作るタブは、フォーカスしているペインの cwd を求める（#558）", async () => {
+    const { f, serve } = start({
+      serves: { [LOCAL]: { ids: ["a"], focus: "a" } },
+    });
+    await settle();
+    const gid = f.workspaces.currentGws()!.id;
+    const made = f.tabs.createNamedTerminalTab(gid, LOCAL, "");
+    assert.ok("key" in made);
+    await made.key;
+    await settle();
+    assert.equal(serve(LOCAL).created.at(-1)?.from, "a");
+  });
+
   it("ターミナルのタブを足すと同じワークスペースに入り、閉じると隣のタブへ戻る", async () => {
     const { f, serve } = start({
       serves: { [LOCAL]: { ids: ["a"], focus: "a" } },
@@ -931,6 +944,26 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     );
     // 内蔵ブラウザを使っているので、そのワークスペースの新しいタブで開く
     assert.equal(f.pages.shownBrowserTab()?.url, "https://example.com/x");
+  });
+
+  it("名前の欄で今のタブと別のマシンを選ぶと、そのマシンのフォルダは使わず from を付けない（#558）", async () => {
+    const { f, serve } = start({
+      serves: {
+        [LOCAL]: { ids: ["a"], focus: "a" },
+        host1: { ids: ["r"], focus: "r" },
+      },
+    });
+    await settle();
+    f.sessions.openAdd();
+    f.sessions.submitAdd("host1", "");
+    await settle();
+    const gid = f.workspaces.currentGws()!.id;
+    const made = f.tabs.createNamedTerminalTab(gid, "host1", "");
+    assert.ok("key" in made);
+    await made.key;
+    await settle();
+    assert.equal("from" in serve("host1").created.at(-1)!, false);
+    assert.equal(serve("host1").created.length, 1);
   });
 
   it("リモートを足すと、つながってから config.local.toml に書き、Dialog を閉じる。外すと config.local.toml から消し、接続を切る", async () => {
