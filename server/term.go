@@ -733,8 +733,11 @@ func (ss *session) termRequest(req *rpc.Message) (res any, err error, handled bo
 		// ツリーの「ここへ移動」は、ツリーの根（フォルダ）を求めた元のペイン（フォーカスしているターミナルのペイン。focus.go）に打つ。
 		// そのシェルが cd すれば、フォルダとツリーが切り替わる。termId は、workspaceId を知らない古い serve のためのもの
 		ft, ok := ss.srv.ws.focusTermOf(p.WorkspaceID)
-		if !ok || ft == nil {
+		if !ok {
 			return nil, rpc.Errorf(rpc.CodeNotFound, "no such workspace: %s", p.WorkspaceID), true
+		}
+		if ft == nil {
+			return nil, rpc.Errorf(rpc.CodeNotFound, "no terminal pane in the workspace: %s", p.WorkspaceID), true
 		}
 		p.TermID = ft.id
 	}
