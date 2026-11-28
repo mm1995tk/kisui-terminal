@@ -13,13 +13,23 @@
 }
 
 /* 6 行半（--changes-h の元の値）。これより多いときは中でスクロールする（ツリーの場所を食いつぶさない）。
-   高さはツリーとの境目のドラッグ・リサイズモードで変えられる（#152。ui/main-window/layout.tsx が --changes-h に入れる）。ファイルツリーなどに --tree-reserve-h（layout.tsx。panes.ts の TREE_RESERVE_HEIGHT）残る高さまでにする */
-.changes-list {
-  max-height: min(
+   高さはツリーとの境目のドラッグ・リサイズモードで変えられる（#152。ui/main-window/layout.tsx が --changes-h に入れる）。ファイルツリーなどに --tree-reserve-h（layout.tsx。panes.ts の TREE_RESERVE_HEIGHT）残る高さまでにする。
+   高さを決めていないときは上限で、行が少なければ行の数の高さまで縮む */
+.changes {
+  --changes-list-h: min(
     var(--changes-h, 143px),
     calc(100vh - var(--tree-reserve-h, 240px))
   );
+}
+.changes-list {
+  max-height: var(--changes-list-h);
   overflow-y: auto;
+}
+/* 境目で高さを決めたら（main.app の data-changes-fixed）、行が少なくてもその高さを保ち、下を空ける（#554） */
+.app[data-changes-fixed] .changes-list,
+.app[data-changes-fixed] .changes-empty {
+  box-sizing: border-box;
+  height: var(--changes-list-h);
 }
 .changes-list::-webkit-scrollbar {
   width: 4px;

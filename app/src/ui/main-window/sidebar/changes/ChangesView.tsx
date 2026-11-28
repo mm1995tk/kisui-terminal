@@ -37,6 +37,8 @@ export function ChangesView(
   const [closed, setClosed] = createSignal<ReadonlySet<string>>(new Set());
   const entries = createMemo(() => changeTree(props.rows, closed()));
   let list: HTMLDivElement | undefined;
+  /** 行が 0 のときに一覧の代わりに出す文 */
+  let empty: HTMLParagraphElement | undefined;
 
   const setFolder = (key: string, open: boolean) =>
     setClosed((s) => {
@@ -75,7 +77,11 @@ export function ChangesView(
             data-border="changes"
             aria-hidden="true"
             onPointerDown={(e) =>
-              start()(e, list?.getBoundingClientRect().height ?? 0)
+              start()(
+                e,
+                (props.rows.length > 0 ? list : empty)?.getBoundingClientRect()
+                  .height ?? 0,
+              )
             }
             onDblClick={() => props.onResizeReset?.()}
           />
@@ -90,7 +96,11 @@ export function ChangesView(
       </h3>
       <Show
         when={props.rows.length > 0}
-        fallback={<p class="changes-empty">{T("changes.empty")}</p>}
+        fallback={
+          <p class="changes-empty" ref={empty}>
+            {T("changes.empty")}
+          </p>
+        }
       >
         <div
           class="changes-list"

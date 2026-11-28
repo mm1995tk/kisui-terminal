@@ -328,7 +328,7 @@ function MainWindow(props: {
       resizing={resize.resizeMode()}
       sidebarOpen={resize.sidebarOpen()}
       sidebarWidth={sizeOf(resize.sizes(), "sidebar")}
-      changesHeight={sizeOf(resize.sizes(), "changes")}
+      changesHeight={resize.sizes().changes}
       termLayout={termLayout()}
       tabsPct={resize.tabsPct()}
       litSidebar={resize.lit("sidebar")}

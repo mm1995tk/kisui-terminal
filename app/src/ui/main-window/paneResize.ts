@@ -203,10 +203,10 @@ export function createPaneResize(deps: {
     return withSize(s, "tabs", t ? t.pct : tabsPct(), maxOf("tabs"));
   }
 
-  /** 画面に出ている CHANGES の一覧の高さ。一覧が無ければ undefined。 */
+  /** 画面に出ている CHANGES の一覧の高さ（行が 0 のときは、代わりに出す文の高さ）。CHANGES が無ければ undefined。 */
   function shownChangesHeight(): number | undefined {
     return els.app
-      ?.querySelector<HTMLElement>(".changes-list")
+      ?.querySelector<HTMLElement>(".changes-list, .changes-empty")
       ?.getBoundingClientRect().height;
   }
 
