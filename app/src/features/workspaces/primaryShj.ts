@@ -1,4 +1,5 @@
-// ワークスペースのプライマリの shj に、ファイルを開く・差分を出すことを頼む（ツリーと CHANGES の行を押したとき）。
+// ワークスペースのフォーカスしているペインの shj（Workspace.primaryShj。#551）に、ファイルを開く・差分を出すことを頼む
+// （ツリーと CHANGES の行を押したとき）。
 // 画面にも Tauri にも触らない。
 import type { Accessor } from "solid-js";
 
@@ -11,10 +12,18 @@ import type { ReportProblem } from "../problem.ts";
 import type { Session } from "../sessions/session.ts";
 import type { TermGroup } from "../terminal/group.ts";
 
-/** プライマリの shj に頼む関数（createPrimaryShj が返す）。 */
+/**
+ * ワークスペース w のサイドバーが相手にしている shj が動いているペイン。#551 より前の kisui serve は知らせないので、
+ * プライマリターミナル。shj がいなければ undefined。
+ */
+export function shjPaneOf(w: Workspace | undefined): string | undefined {
+  return w?.primaryShj ? (w.primaryShj.pane ?? w.primary) : undefined;
+}
+
+/** フォーカスしているペインの shj に頼む関数（createPrimaryShj が返す）。 */
 export type AskPrimaryShj = ReturnType<typeof createPrimaryShj>;
 
-/** プライマリの shj に頼む関数を作る。続けて頼んだときは、最後に頼んだものの結果だけを使う。 */
+/** フォーカスしているペインの shj に頼む関数を作る。続けて頼んだときは、最後に頼んだものの結果だけを使う。 */
 export function createPrimaryShj(deps: {
   sessions: Accessor<Record<string, Session>>;
   workspaces: Accessor<Record<string, Workspace[]>>;
@@ -31,10 +40,10 @@ export function createPrimaryShj(deps: {
     deps;
   let openSeq = 0;
   /**
-   * ツリー・CHANGES の行を押した。プライマリの shj に method（shj.open か shj.diff）を送り、通ったらプライマリのターミナルにキーを向ける。
-   * ready は、その shj が受けられる状態か（ツリーはプライマリで shj が動いているときだけ、CHANGES は差分モードのときだけ出すので、そうでなければ何もしない）。
+   * ツリー・CHANGES の行を押した。フォーカスしているペインの shj に method（shj.open か shj.diff）を送り、通ったらその shj のペインにキーを向ける。
+   * ready は、その shj が受けられる状態か（ツリーはフォーカスしているペインに shj がいるときだけ、CHANGES は差分モードのときだけ出すので、そうでなければ何もしない）。
    * 断られたら、帯を押して移れなかったときと同じ所に title と errorText の文を出す。
-   * ワークスペースを移している途中は送らない（フォーカスを移した先のワークスペースのプライマリで開くため）。
+   * ワークスペースを移している途中は送らない（フォーカスを移した先のワークスペースの shj で開くため）。
    */
   function askPrimaryShj(
     method: "shj.open" | "shj.diff",
@@ -47,8 +56,10 @@ export function createPrimaryShj(deps: {
   ) {
     const s = sessions()[target];
     if (!s || deps.isSwitching() || s.focus !== id) return;
-    if (!ready(workspaces()[target]?.find((w) => w.id === id)?.primaryShj))
-      return;
+    const w = workspaces()[target]?.find((w) => w.id === id);
+    if (!ready(w?.primaryShj)) return;
+    // 頼んだときの shj のペイン（返事を待つあいだにフォーカスが移っても、開かせた shj のペインにキーを向ける）
+    const pane = shjPaneOf(w);
     const seq = ++openSeq; // 続けて押したら、最後に押したものの失敗だけを出す
     setFocusError(null);
     const shown = deps.extraShown();
@@ -56,9 +67,9 @@ export function createPrimaryShj(deps: {
       () => {
         // 返事を待つあいだに別のワークスペースへ移っていたら、そちらのターミナルは動かさない
         if (seq !== openSeq || s.focus !== id) return;
-        // 動画だった（shj が動画の欄を出して、そこにキーを向けた）なら、プライマリに奪い返さない
+        // 動画だった（shj が動画の欄を出して、そこにキーを向けた）なら、shj のペインに奪い返さない
         if (deps.extraShown() !== shown) return;
-        termGroup()?.setActive(0); // 0 番目がプライマリ
+        if (pane !== undefined) termGroup()?.activate(pane);
         focusTerminal();
       },
       (e) => {

@@ -1,8 +1,8 @@
 package server
 
-// プライマリの shj が開かせる、ターミナルでない欄（動画・画像・PDF）と、URL を GUI の手元のブラウザ（内蔵ブラウザのタブか外部ブラウザ）で開かせる通知。設計は docs/design/gui-protocol.md の「ターミナルでないペイン」。
+// 連携している shj が開かせる、ターミナルでない欄（動画・画像・PDF）と、URL を GUI の手元のブラウザ（内蔵ブラウザのタブか外部ブラウザ）で開かせる通知。設計は docs/design/gui-protocol.md の「ターミナルでないペイン」。
 //
-// 欄はプライマリの shj（primaryShj）が持つ extras で、shj が終わると一緒に消える。ctl.PaneRequest の "open" で足し、
+// 欄は連携している shj（paneShj）が持つ extras で、shj が終わると一緒に消える。ctl.PaneRequest の "open" で足し、
 // "close" か GUI の extra.close で閉じる。中身は GUI が media.read で範囲を指して取る（ssh の向こうにある動画も、
 // 同じ接続で GUI に届く）。取れるのは、いま extras にあるファイルだけ。URL（kind が "browser" の要求）は欄を作らず、
 // GUI に browser.open の通知を送るだけで、ページは GUI が手元のブラウザ（内蔵ブラウザを有効にしていればワークスペースのタブ、無効なら外部ブラウザ）で開く。
@@ -95,14 +95,14 @@ func parseOpenURL(s string) (string, error) {
 }
 
 // ownExtra は id が claim の shj の作った、ターミナルでない欄か。
-func (w *wsManager) ownExtra(claim *primaryShj, id string) bool {
+func (w *wsManager) ownExtra(claim *paneShj, id string) bool {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	return slices.ContainsFunc(claim.extras, func(e extraPane) bool { return e.ID == id })
 }
 
 // openExtra は ctl.PaneRequest の "open"。動画・画像・PDF の欄を 1 つ足して GUI に出させる（addExtra）。
-func (w *wsManager) openExtra(claim *primaryShj, wsID string, rq ctl.PaneRequest) (string, error) {
+func (w *wsManager) openExtra(claim *paneShj, wsID string, rq ctl.PaneRequest) (string, error) {
 	e, err := newExtra(rq)
 	if err != nil {
 		return "", err
@@ -112,11 +112,7 @@ func (w *wsManager) openExtra(claim *primaryShj, wsID string, rq ctl.PaneRequest
 
 // sameKindExtra は st で kind の欄（欄の中から開いたものか、shj が開かせたもの）の id。無ければ ""。w.mu を持って呼ぶ。
 func sameKindExtra(st *wsState, kind string) string {
-	all := st.extras
-	if st.shj != nil {
-		all = append(slices.Clone(all), st.shj.extras...)
-	}
-	for _, x := range all {
+	for _, x := range st.allExtras() {
 		if x.Kind == kind {
 			return x.ID
 		}
@@ -127,7 +123,7 @@ func sameKindExtra(st *wsState, kind string) string {
 // addExtra は e をワークスペースの欄に足し、GUI に出させる。claim が nil なら欄の中から開いたもの（閉じるまで残る）、
 // そうでなければその shj が開かせたもの（shj が終わると消える）。欄は種類ごとにワークスペースに 1 つで、
 // 開いてあれば（どちらが開いたものでも）その場所で新しいものと入れ替える（開くたびに増えないように）。
-func (w *wsManager) addExtra(wsID string, claim *primaryShj, e extraPane) (string, error) {
+func (w *wsManager) addExtra(wsID string, claim *paneShj, e extraPane) (string, error) {
 	w.recomputeMu.Lock()
 	defer w.recomputeMu.Unlock()
 	w.mu.Lock()
@@ -136,9 +132,9 @@ func (w *wsManager) addExtra(wsID string, claim *primaryShj, e extraPane) (strin
 		w.mu.Unlock()
 		return "", fmt.Errorf("%w: %s", errNoWorkspace, wsID)
 	}
-	if claim != nil && st.shj != claim {
+	if claim != nil && !st.has(claim) {
 		w.mu.Unlock()
-		return "", errors.New("the shj of the primary has ended")
+		return "", errors.New("the shj has ended")
 	}
 	old := sameKindExtra(st, e.Kind)
 	w.mu.Unlock()
@@ -151,7 +147,7 @@ func (w *wsManager) addExtra(wsID string, claim *primaryShj, e extraPane) (strin
 		}
 	}
 	w.mu.Lock()
-	if w.reg[wsID] != st || (claim != nil && st.shj != claim) || sameKindExtra(st, e.Kind) != old {
+	if w.reg[wsID] != st || (claim != nil && !st.has(claim)) || sameKindExtra(st, e.Kind) != old {
 		w.mu.Unlock()
 		return "", errors.New("the panes changed; try again")
 	}
@@ -160,8 +156,8 @@ func (w *wsManager) addExtra(wsID string, claim *primaryShj, e extraPane) (strin
 	// 写しを置き換える（recompute が渡した写しと、配列を分け合わないように）
 	sameKind := func(x extraPane) bool { return x.Kind == e.Kind }
 	st.extras = slices.DeleteFunc(slices.Clone(st.extras), sameKind)
-	if st.shj != nil {
-		st.shj.extras = slices.DeleteFunc(slices.Clone(st.shj.extras), sameKind)
+	for _, c := range st.shjs { // 種類ごとにワークスペースに 1 つ。ほかの shj が開かせたものも入れ替える
+		c.extras = slices.DeleteFunc(slices.Clone(c.extras), sameKind)
 	}
 	if claim != nil {
 		claim.extras = append(claim.extras, e)
@@ -176,7 +172,11 @@ func (w *wsManager) addExtra(wsID string, claim *primaryShj, e extraPane) (strin
 		w.placePane(wsID, target, dir, e.ID)
 	}
 	w.recomputeLocked() // workspace.changed が先に届くので、GUI は欄を知っている
-	w.srv.notifyOwner("pane.show", map[string]any{"workspaceId": wsID, "extraId": e.ID})
+	if claim == nil {   // 欄の中から開いたもの（kisui open）は、いつも出す
+		w.srv.notifyOwner("pane.show", map[string]any{"workspaceId": wsID, "extraId": e.ID})
+	} else {
+		w.notifyFacing(claim, "pane.show", map[string]any{"workspaceId": wsID, "extraId": e.ID})
+	}
 	return e.ID, nil
 }
 
@@ -186,8 +186,8 @@ func (w *wsManager) closeExtra(wsID, id string) {
 	if st := w.reg[wsID]; st != nil {
 		is := func(e extraPane) bool { return e.ID == id }
 		st.extras = slices.DeleteFunc(slices.Clone(st.extras), is)
-		if st.shj != nil {
-			st.shj.extras = slices.DeleteFunc(slices.Clone(st.shj.extras), is)
+		for _, c := range st.shjs {
+			c.extras = slices.DeleteFunc(slices.Clone(c.extras), is)
 		}
 	}
 	w.mu.Unlock()
@@ -222,11 +222,7 @@ func (w *wsManager) extraOf(wsID, id string) (extraPane, bool) {
 	if st == nil {
 		return extraPane{}, false
 	}
-	all := st.extras
-	if st.shj != nil {
-		all = append(slices.Clone(all), st.shj.extras...)
-	}
-	for _, e := range all {
+	for _, e := range st.allExtras() {
 		if e.ID == id {
 			return e, true
 		}

@@ -96,7 +96,7 @@ func runPaneSwap(args []string) int {
 }
 
 // runPaneZoom is "kisui pane zoom [--machine <machine>] <name|id>": show only
-// the primary pane of the tab of the pane, or show all the panes again (it
+// the focused pane of the tab of the pane, or show all the panes again (it
 // toggles, as the key does).
 func runPaneZoom(args []string) int {
 	usage := i18n.T("pane.zoom.usage")

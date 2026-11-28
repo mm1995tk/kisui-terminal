@@ -1,4 +1,4 @@
-// `kisui pane focus|swap|zoom|resize`（#513）：Pane の中のコマンドが Window に頼む、Pane のフォーカス・入れ替え・Primary の Pane だけの表示・大きさ。
+// `kisui pane focus|swap|zoom|resize`（#513）：Pane の中のコマンドが Window に頼む、Pane のフォーカス・入れ替え・フォーカスしている Pane だけの表示・大きさ。
 // commands/windowRun.ts の受け持ちの表を作る。行うことは、キー操作の Command（pane.focus・pane.last・pane.swap・pane.zoom・pane.resize）と
 // 同じで、違いは、相手の Pane を引数（id か名前）で指すことと、向きではなく Pane を指すこと。画面にも Tauri にも触らない。
 //
@@ -8,7 +8,8 @@
 //
 // キーの行き先：pane.focus と pane.last は、人のキーをその Pane へ向ける。リモートの Machine の Pane からは、Window の前の人が
 // 時間を決めて許している間（paneGrant.ts）か、キーが今その Machine の Terminal tab に向いていて、行き先の Pane もその Machine の
-// Terminal tab にあるときだけ通す（`kisui workspace show` と同じ。tabs/tabCommands.ts の keysOnMachine）。swap・resize は、キーを動かさない。zoom は、Primary pane だけの表示にするとき、その Terminal tab にキーが向いていれば、キーが Primary pane へ移るので、そのときだけ同じ確認をする。
+// Terminal tab にあるときだけ通す（`kisui workspace show` と同じ。tabs/tabCommands.ts の keysOnMachine）。swap・resize・zoom は、キーを動かさない
+// （zoom は、その Terminal tab でキーを向けている Pane だけを出すので、キーの行き先は変わらない）。
 import { untrack, type Accessor } from "solid-js";
 
 import { T } from "../../i18n/index.ts";
@@ -179,8 +180,7 @@ export function createPaneCommands(deps: {
       throw new WindowCommandError(T("paneCli.err.noPane", { pane: p.name }));
     if (paneId !== undefined) {
       // 隠している間は、隠れている Pane は動けないので、戻す（Tab の Dialog で Pane を選ぶときと同じ）
-      if (g.list[0]?.id !== paneId)
-        deps.terminals.zoomWs(p.target, p.ws, false);
+      if (g.activeId !== paneId) deps.terminals.zoomWs(p.target, p.ws, false);
       if (!g.activatePane(paneId))
         throw new WindowCommandError(T("paneCli.err.noPane", { pane: p.name }));
     }
@@ -238,20 +238,7 @@ export function createPaneCommands(deps: {
           throw new WindowCommandError(
             T("paneCli.err.noZoom", { pane: p.name }),
           );
-        // Primary pane だけの表示にすると、その Terminal tab にキーが向いていれば、キーが Primary pane へ移る。
-        // 人が打っているキーを別の Pane へ動かすので、キーの行き先を変える頼みと同じ確認をする
-        // （表示を戻すときと、キーが向いていない Terminal tab は、キーを動かさない）
-        if (
-          !deps.terminals.isZoomed(p.target, p.ws) &&
-          tabEntries(untrack(deps.gws), untrack(deps.rows)).some(
-            (e) =>
-              e.focused &&
-              e.ref.kind === "term" &&
-              e.target === p.target &&
-              e.id === p.ws,
-          )
-        )
-          needKeysOn(c, p.target);
+        // 出すのは、その Terminal tab でキーを向けている Pane。キーの行き先は変えないので、swap・resize と同じく確認は要らない
         return {
           id: p.id,
           zoomed: deps.terminals.zoomWs(p.target, p.ws, "toggle"),

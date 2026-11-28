@@ -51,7 +51,7 @@ export const ja: Record<Key, string> = {
   "leader.pane.swap.up": "Swap with the pane above",
   "leader.pane.swap.right": "Swap with the pane on the right",
   "leader.pane.close": "Close pane",
-  "leader.pane.zoom": "Show only the primary pane / restore",
+  "leader.pane.zoom": "Show only the focused pane / restore",
   "leader.pane.resize": "Resize mode",
   "leader.browser.new": "Open a new tab",
   "leader.browser.incognito": "Open a private tab",
@@ -612,7 +612,7 @@ export const ja: Record<Key, string> = {
   "termWindow.note.split": "分ける向きを h j k l で選びます。",
   "termWindow.note.primary": "プライマリのペインは閉じられません。",
   "termWindow.note.zoom":
-    "ペインを隠せるのは、プライマリのペインで shijimi-editor が動いている間だけです。",
+    "このタブのペインは 1 つだけなので、隠すペインがありません。",
   "place.termWindow.title": "Terminal tab dialog",
   "place.termWindow.lead":
     "ターミナルのタブを出しているときに、リーダーの a で開きます。地図でペインを選んでから操作します。",
@@ -622,7 +622,7 @@ export const ja: Record<Key, string> = {
     "Split the selected pane (then h j k l for the direction)",
   "place.termWindow.swap": "Swap the selected pane with its neighbor",
   "place.termWindow.close": "Close the selected pane",
-  "place.termWindow.zoom": "Show only the primary pane / restore",
+  "place.termWindow.zoom": "Show only the focused pane / restore",
   "place.termWindow.resize": "Close the dialog and enter resize mode",
   "dbWindow.label": "この DB のタブの結果のタブ",
   "dbWindow.list": "結果のタブ",
@@ -882,9 +882,9 @@ export const ja: Record<Key, string> = {
   "paneCli.err.focus":
     "{from} の Pane が、キーを Pane へ向けるのは、Window のキーが今 {from} の Terminal tab に向いていて、その Pane が {from} の Terminal tab にあるときか、Window の前の人が {from} に許している間（Machine の Dialog で {from} を選び、p を押す）だけです。そうでないと、人が打っているキーの行き先が変わってしまいます。その Pane へ移るよう、ユーザーに頼んでください。",
   "paneCli.err.zoomed":
-    "Pane「{pane}」の Tab は Primary の Pane だけを表示しているので、何もしませんでした。kisui pane zoom で、全部の Pane を表示に戻します。",
+    "Pane「{pane}」の Tab はフォーカスしている Pane だけを表示しているので、何もしませんでした。kisui pane zoom で、全部の Pane を表示に戻します。",
   "paneCli.err.noZoom":
-    "Pane「{pane}」の Tab の Primary の Pane では shj が動いていないので、Tab は Primary の Pane だけを表示できません",
+    "Pane「{pane}」の Tab の Pane は 1 つだけなので、隠す Pane がありません",
   "paneOpen.err.noWorkspace":
     "「{name}」という名前か id のワークスペースがありません（--new を付けると、その名前で作ります）",
   "paneOpen.err.ambiguous":

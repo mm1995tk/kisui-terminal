@@ -46,9 +46,10 @@ type wsInfo struct {
 	Focused string   `json:"focused,omitempty"`
 	Primary string   `json:"primary"` // プライマリターミナル
 	Terms   []string `json:"terms"`   // 分割したターミナル
-	// PrimaryShj は GUI のプライマリターミナルの中で動いている TUI の shj。無ければ null。
-	PrimaryShj *primaryShj `json:"primaryShj"`
-	// Extras はターミナルでない欄（プライマリの shj か、欄の中の kisui open が開かせた動画など。docs/design/gui-protocol.md）。
+	// Shj は、フォーカスしているペインの shj（そのペインの中で動いている TUI の shj。無ければ、そのペインを開いた shj。#551）。
+	// 無ければ null。項目の名前は、連携がプライマリターミナルだけだったときのまま（古い Window がそのまま読める）
+	Shj *paneShj `json:"primaryShj"`
+	// Extras はターミナルでない欄（連携している shj か、欄の中の kisui open が開かせた動画など。docs/design/gui-protocol.md）。
 	Extras []extraPane `json:"extras"`
 	// Titles は欄の名前（kisui pane title。欄の id -> 名前）。名前のある欄だけ入る
 	Titles map[string]string `json:"titles,omitempty"`
@@ -76,9 +77,12 @@ type wsState struct {
 	// focusTerm は、最後にフォーカスしていたターミナルのペインの id。フォルダはこのペインの cwd から求める
 	// （ターミナルでないペインにフォーカスしている間も、その前のターミナルのまま）。無ければ ""。w.mu で守る
 	focusTerm string
-	shj       *primaryShj
-	extras    []extraPane // 欄の中から（kisui open で）開いた、ターミナルでない欄。w.mu で守る。閉じるまで残る（shj が終わっても消えない）
-	layout    *layoutNode // 欄の配置。recompute のたびに、いまある欄に合わせる
+	// shjs は、このワークスペースのペインで連携している shj（名乗った順。ペインごとに 1 つまで。primary.go）。w.mu で守る
+	shjs []*paneShj
+	// linked は、リンク（ctl.GUILinkPath）を向けている shj（wsState.relink）。無ければ nil。w.mu で守る
+	linked *paneShj
+	extras []extraPane // 欄の中から（kisui open で）開いた、ターミナルでない欄。w.mu で守る。閉じるまで残る（shj が終わっても消えない）
+	layout *layoutNode // 欄の配置。recompute のたびに、いまある欄に合わせる
 }
 
 type wsManager struct {
@@ -253,7 +257,7 @@ func (w *wsManager) createLocked(wsID, dir, label string, cmd tabCommand) (id, t
 //   - 同じワークスペースに生きている分割したターミナルがあれば、その 1 つをプライマリにして、元のプライマリの
 //     欄を閉じる（term.close と同じ）。選ぶのは、いちばん前に作った（id の番号が小さい）もの。分割した欄の
 //     シェルにも環境変数 SHIJIMI_GUI_PRIMARY（値はその欄の id）を渡してあるので、昇格したあとに起動した shj は
-//     名乗れる（昇格の前は claimShj がプライマリでないと断る）。
+//     名乗れる（#551 からは、昇格の前でも名乗れる）。
 //   - 昇格させるものが無ければ、ワークスペースを閉じる（workspace.close と同じ。画面ではターミナルのタブが
 //     閉じる。#453）。GUI がつながっていない間に終わっても serve が閉じるので、つなぎ直した GUI にも、
 //     起動し直した serve（workspaces.json）にも、終わったタブは戻らない。
@@ -291,7 +295,7 @@ func (w *wsManager) primaryExited(old *terminal) {
 		cand := t.wsID == wsID && !t.primary && t.alive
 		t.mu.Unlock()
 		w.mu.Lock()
-		opened := st.shj != nil && slices.Contains(st.shj.panes, t.id)
+		opened := st.openerOf(t.id) != nil
 		w.mu.Unlock()
 		if cand && opened {
 			cand = false // shj が開いた欄は、shj と一緒に閉じるので昇格させない
@@ -353,18 +357,23 @@ func (w *wsManager) recomputeLocked() {
 	for _, st := range w.reg {
 		c := *st
 		c.extras = slices.Clone(c.extras)
-		if c.shj != nil {
-			cp := *c.shj // File は後から変わるので、写しを渡す
-			cp.extras = slices.Clone(cp.extras)
-			c.shj = &cp
+		c.shjs = make([]*paneShj, len(st.shjs))
+		for i, shj := range st.shjs {
+			cp := *shj // File は後から変わるので、写しを渡す
+			cp.panes, cp.extras = slices.Clone(cp.panes), slices.Clone(cp.extras)
+			c.shjs[i] = &cp
 		}
 		states = append(states, &c)
 	}
 	w.mu.Unlock()
 	next := buildWorkspaces(states, terms, w.home)
+	var links []*paneShj
 	w.mu.Lock()
 	for id, x := range next {
 		if st := w.reg[id]; st != nil {
+			if c := st.relink(x.Shj); c != nil {
+				links = append(links, c)
+			}
 			st.layout = x.Layout
 			// 無くなったペインのフォーカスは忘れる（次に知らされるまで、focusSource が代わりのペインを選ぶ）
 			st.focus = x.Focused
@@ -381,6 +390,17 @@ func (w *wsManager) recomputeLocked() {
 	}
 	added, updated, removed := diffWorkspaces(prev, next)
 	w.mu.Unlock()
+	for _, c := range links { // 向ける先が無くなったリンクは、releaseShj が消している
+		w.linkShj(c.wsID, c)
+		// 向ける先を決めてから置くまでの間に、その shj が終わっていたら（releaseShj は、忘れてからリンクを消す）、
+		// 置いたばかりのリンクを消す（終わった shj へのリンクを残さない）
+		w.mu.Lock()
+		gone := !w.reg[c.wsID].has(c)
+		w.mu.Unlock()
+		if gone {
+			w.unlinkShj(c)
+		}
+	}
 	if p := changedParams(added, updated, removed); p != nil {
 		w.srv.notifyOwner("workspace.changed", p)
 	}
@@ -392,12 +412,9 @@ func (w *wsManager) recomputeLocked() {
 func buildWorkspaces(states []*wsState, terms []*terminal, home string) map[string]*wsInfo {
 	next := map[string]*wsInfo{}
 	for _, st := range states {
-		x := &wsInfo{ID: st.id, Primary: st.primary, Terms: []string{}, Extras: []extraPane{}, seq: st.seq, PrimaryShj: st.shj, Label: st.label,
+		x := &wsInfo{ID: st.id, Primary: st.primary, Terms: []string{}, Extras: []extraPane{}, seq: st.seq, Label: st.label,
 			cwds: map[string]string{}, alive: map[string]bool{}}
-		x.Extras = append(x.Extras, st.extras...)
-		if st.shj != nil {
-			x.Extras = append(x.Extras, st.shj.extras...)
-		}
+		x.Extras = append(x.Extras, st.allExtras()...)
 		// 欄の中から開いたものと shj が開かせたものを、開いた順（id の番号の順）に並べる
 		slices.SortStableFunc(x.Extras, func(a, b extraPane) int { return extraIDNum(a.ID) - extraIDNum(b.ID) })
 		next[st.id] = x
@@ -443,14 +460,17 @@ func buildWorkspaces(states []*wsState, terms []*terminal, home string) map[stri
 }
 
 // fillFolder は、一覧のワークスペース x（ペインと配置は入れてある）に、フォーカスしているペイン（Focused）と、
-// そのペイン（focusSource）のシェルの cwd から求めたフォルダ（Folder・Kind・Name・Display・Branch・Sha）を入れる。
+// そのペイン（focusSource）の shj（Shj）、そのペインのシェルの cwd から求めたフォルダ（Folder・Kind・Name・Display・Branch・Sha）を入れる。
+// フォルダも shj も、同じ 1 つのターミナルのペインから求める（サイドバーの File tree の根と、開く相手の shj がずれないように）。
 // cwd が分からなければ、フォルダは未定のまま。
 func fillFolder(x *wsInfo, st *wsState, home string) {
 	if slices.Contains(layoutPanes(x.Layout), st.focus) {
 		x.Focused = st.focus
 	}
 	isTerm := func(id string) bool { _, ok := x.cwds[id]; return ok }
-	cwd := x.cwds[focusSource(st.focusTerm, x.Layout, st.primary, isTerm)]
+	src := focusSource(st.focusTerm, x.Layout, st.primary, isTerm)
+	x.Shj = st.shjFor(src)
+	cwd := x.cwds[src]
 	root, kind, ok := findRoot(normalizePath(cwd), home)
 	if cwd == "" || !ok {
 		return
@@ -521,7 +541,7 @@ func tildePath(p, home string) string {
 func sortWS(l []*wsInfo) { sort.Slice(l, func(i, j int) bool { return l[i].seq < l[j].seq }) }
 
 func wsEqual(a, b *wsInfo) bool {
-	return a.root == b.root && a.Focused == b.Focused && a.Label == b.Label && ptrEq(a.Kind, b.Kind) && a.Branch == b.Branch && a.Sha == b.Sha && a.Primary == b.Primary && shjEq(a.PrimaryShj, b.PrimaryShj) &&
+	return a.root == b.root && a.Focused == b.Focused && a.Label == b.Label && ptrEq(a.Kind, b.Kind) && a.Branch == b.Branch && a.Sha == b.Sha && a.Primary == b.Primary && shjEq(a.Shj, b.Shj) &&
 		slices.Equal(a.Terms, b.Terms) && slices.Equal(a.Extras, b.Extras) && maps.Equal(a.Titles, b.Titles) && layoutEqual(a.Layout, b.Layout)
 }
 
@@ -737,11 +757,11 @@ func (ss *session) workspaceRequest(req *rpc.Message) (res any, err error, handl
 	return map[string]any{"rev": rev, "termId": primary}, nil, true
 }
 
-func shjEq(a, b *primaryShj) bool {
+func shjEq(a, b *paneShj) bool {
 	if a == nil || b == nil {
 		return a == b
 	}
-	return a.Socket == b.Socket && a.PID == b.PID && a.File == b.File && diffEq(a.Diff, b.Diff) && a.wsID == b.wsID
+	return a.Pane == b.Pane && a.Socket == b.Socket && a.PID == b.PID && a.File == b.File && diffEq(a.Diff, b.Diff) && a.wsID == b.wsID
 }
 
 // layoutResize は layout.resize（Pane border の割合を変える）。

@@ -259,10 +259,10 @@ func (m *termManager) start(a termStart) (*terminal, error) {
 	// （頼まれた env を後ろに置くので、同じ名前は頼まれた方が勝つ）
 	env := append(m.srv.proxy.envFor(a.wsID), a.env...)
 	// 起動する shj が自分で名乗れるように、すべての欄に渡す（値はその欄の id。KISUI_PANE と同じ。この下で振る番号）。
-	// 分割した欄は、プライマリのシェルが終わって昇格したあとに名乗れるように。昇格の前は claimShj が断る。
+	// どの欄の shj でも名乗れる（#551）。
 	env = append(slices.Clone(env), ctl.EnvGUIPrimary+"="+fmt.Sprintf("t%d", m.next+1))
 	if a.wsID != "" {
-		// 同じワークスペースのどのターミナルからも、プライマリの shj に届くように（ctl.GUILinkPath）。
+		// 同じワークスペースのどのターミナルからも、連携している shj に届くように（ctl.GUILinkPath。どの shj に向けるかは wsState.relink）。
 		env = append(slices.Clone(env), ctl.EnvGUIWorkspace+"="+a.wsID)
 	}
 	// 欄の中のコマンド（kisui open など。panecmd）が serve に話しかけるための、ソケット・ターミナルの id・秘密。

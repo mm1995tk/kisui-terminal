@@ -83,12 +83,12 @@ type Story = StoryObj<typeof meta>;
 /** 4 つのペイン。開いたときは、フォーカスがあるペイン（dev server）を選んでいる。 */
 export const Panes: Story = {};
 
-/** プライマリ以外を隠している間。隠れているペインも地図に出し、印を付ける。 */
+/** フォーカスしているペインだけを出している間。隠れているペインも地図に出し、印を付ける。 */
 export const Hidden: Story = {
   args: { terminals: terminals(true) },
 };
 
-/** プライマリで shijimi-editor が動いていない（z を押すと、隠せない理由が出る）。 */
+/** ペインが 1 つだけ（z を押すと、隠せない理由が出る）。 */
 export const CannotHide: Story = {
   args: { terminals: terminals(false, false) },
 };

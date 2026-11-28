@@ -268,7 +268,7 @@ Dialog ごとの Key footer（この形にした Dialog）：
 | 同上 | 名前を打っている間 | 名前を入力中（見出しだけ。ターミナルのタブを作る欄では `Tab` machine・`↓` machine list） |
 | 同上 | ワークスペースを閉じるか確かめる間 | ワークスペース：`y` close・`n` keep |
 | DB のタブの Dialog（DB のタブでリーダー `a`） | いつも | 選んでいるタブ：`x` close・`s` data / structure（木で選んだテーブル）・`f` `b` page（結果が出たとき）・`e` export（書き出せる行があるとき）。結果のタブが無ければこの行は出さない／この DB のタブ：`c` cancel SQL（実行中）・`t` schema tree・`r` reload・`h` history・`p` elevate・`P` end elevation（強めているとき） |
-| ターミナルのタブの Dialog（ターミナルのタブでリーダー `a`） | いつも | 選んでいるペイン：`s` split・`H` `J` `K` `L` swap（入れ替えられる隣があるとき）・`x` close（プライマリ以外）／このターミナルのタブ：`z` zoom（隠せるとき）・`r` resize |
+| ターミナルのタブの Dialog（ターミナルのタブでリーダー `a`） | いつも | 選んでいるペイン：`s` split・`H` `J` `K` `L` swap（入れ替えられる隣があるとき）・`x` close（プライマリ以外）／このターミナルのタブ：`z` zoom（ペインが 2 つ以上あるとき）・`r` resize |
 | 同上 | 分ける向きを待つ間 | 分ける向き：`h` `j` `k` `l` split direction・`Esc` cancel（意味が変わるので出す） |
 | 同上 | ペインを出せない間 | 見出しだけ（選んでいるペイン・このターミナルのタブ） |
 | ブラウザのタブの Dialog（ブラウザのタブでリーダー `a`） | いつも | 移動：`h` back・`l` forward（行き先があるとき。この Dialog では `h` `l` は列でなく戻る・進む）・`r` reload・`c` stop loading（読み込み中）・`u` edit URL／このページ：`y` copy URL・`e` external browser・`s` login・`/` find・`b` bookmark・`B` bookmarks・`i` DevTools（今できる操作だけ。新しいタブのページでは `u` と `B` だけ） |

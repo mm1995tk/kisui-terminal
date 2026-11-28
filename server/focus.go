@@ -11,11 +11,15 @@ package server
 //     フォーカスしているペインの cwd を使う。
 //
 // ターミナルでないペイン（動画など）は cwd を持たないので、そこにフォーカスしている間は、その前にフォーカスしていた
-// ターミナルのペイン（focusTerm）の cwd を使う。
+// ターミナルのペイン（focusTerm）の cwd を使う。shj が開かせたペイン（動画・画像・PDF）なら、その shj が動いているペインの
+// cwd を使う（開いた shj の連携に属する。#551）。
+//
+// サイドバーが相手にする shj（Workspace の primaryShj。primary.go）も、同じペイン（focusSource）から求める。
 
 import (
 	"encoding/json"
 	"os"
+	"slices"
 
 	"github.com/mm1995tk/kisui-terminal/rpc"
 )
@@ -152,10 +156,18 @@ func (w *wsManager) focusPane(wsID, pane string) *rpc.Error {
 		w.mu.Unlock()
 		return rpc.Errorf(rpc.CodeNotFound, "no such pane: %s", pane)
 	}
-	same := st.focus == pane && (!isTerm || st.focusTerm == pane)
-	st.focus = pane
+	// フォルダと shj を求める元のターミナル：ターミナルならそのペイン。shj が開かせたペインなら、その shj のペイン。
+	// それ以外のターミナルでないペインは、前のまま
+	src := ""
 	if isTerm {
-		st.focusTerm = pane
+		src = pane
+	} else if c := st.extraOpener(pane); c != nil {
+		src = c.Pane
+	}
+	same := st.focus == pane && (src == "" || st.focusTerm == src)
+	st.focus = pane
+	if src != "" {
+		st.focusTerm = src
 	}
 	w.mu.Unlock()
 	if !same {
@@ -166,15 +178,7 @@ func (w *wsManager) focusPane(wsID, pane string) *rpc.Error {
 
 // hasExtra は、id がこのワークスペースのターミナルでないペインか。w.mu を持って呼ぶ。
 func (st *wsState) hasExtra(id string) bool {
-	has := func(l []extraPane) bool {
-		for _, e := range l {
-			if e.ID == id {
-				return true
-			}
-		}
-		return false
-	}
-	return has(st.extras) || (st.shj != nil && has(st.shj.extras))
+	return slices.ContainsFunc(st.allExtras(), func(e extraPane) bool { return e.ID == id })
 }
 
 // paneFocusRequest は Window の pane.focus {workspaceId, pane} → {}。

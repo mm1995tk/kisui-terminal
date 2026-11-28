@@ -34,7 +34,7 @@ func announceShj(t *testing.T, sock string, h ctl.PrimaryHello) (ctl.PrimaryRepl
 
 func primaryShjOf(t *testing.T, c interface {
 	Call(context.Context, string, any, any) error
-}, id string) *primaryShj {
+}, id string) *paneShj {
 	t.Helper()
 	var l struct {
 		Workspaces []wsInfo `json:"workspaces"`
@@ -44,14 +44,14 @@ func primaryShjOf(t *testing.T, c interface {
 	}
 	for _, x := range l.Workspaces {
 		if x.ID == id {
-			return x.PrimaryShj
+			return x.Shj
 		}
 	}
 	t.Fatalf("no workspace %s", id)
 	return nil
 }
 
-// プライマリで名乗った shj は workspace に出て、接続が切れると消える。最初の 1 つだけが認められる。
+// ペインで名乗った shj は workspace に出て、接続が切れると消える。1 つのペインで認められるのは、最初の 1 つだけ。
 func TestPrimaryShjIsRememberedUntilItEnds(t *testing.T) {
 	t.Setenv("HOME", normalizePath(t.TempDir()))
 	_, sock := startFast(t)
@@ -70,7 +70,7 @@ func TestPrimaryShjIsRememberedUntilItEnds(t *testing.T) {
 	}
 	waitFor(t, "workspace.changed with primaryShj", func() bool {
 		for _, m := range nt.all("workspace.changed") {
-			if strings.Contains(string(*m), `"primaryShj":{"socket":"/run/a.sock"`) {
+			if strings.Contains(string(*m), `"primaryShj":{"pane":"`+primary+`","socket":"/run/a.sock"`) {
 				return true
 			}
 		}
@@ -94,21 +94,12 @@ func TestPrimaryShjIsRememberedUntilItEnds(t *testing.T) {
 	}
 }
 
-// 分割したターミナルの shj はプライマリの shj にならない。
-func TestSplitTerminalShjIsNotPrimary(t *testing.T) {
+// 無いターミナルでは名乗れない。
+func TestShjOfUnknownTerminalIsRefused(t *testing.T) {
 	t.Setenv("HOME", normalizePath(t.TempDir()))
 	_, sock := startFast(t)
 	c, _ := termClient(t, sock)
 	id, _ := createWS(t, c)
-	var res struct {
-		TermID string `json:"termId"`
-	}
-	if err := c.Call(context.Background(), "term.create", map[string]any{"workspaceId": id, "cols": 80, "rows": 24}, &res); err != nil {
-		t.Fatal(err)
-	}
-	if r, _ := announceShj(t, sock, ctl.PrimaryHello{TermID: res.TermID, Socket: "/run/a.sock", PID: 1}); r.OK {
-		t.Fatal("a split terminal is not a primary")
-	}
 	if r, _ := announceShj(t, sock, ctl.PrimaryHello{TermID: "t999", Socket: "/run/a.sock", PID: 1}); r.OK {
 		t.Fatal("unknown terminal")
 	}
@@ -446,7 +437,7 @@ func TestPrimaryShjLongLineIsDropped(t *testing.T) {
 	waitFor(t, "file b after the long line", func() bool { p := primaryShjOf(t, c, id); return p != nil && p.File == "/x/b.txt" })
 }
 
-// 分割した欄は、昇格の前は名乗りを断られ、プライマリのシェルが終わって昇格したあとは名乗れる（#50）。
+// 分割した欄は、プライマリのシェルが終わって昇格したあとも名乗れる（#50）。
 func TestPrimaryPromotedSplitCanAnnounce(t *testing.T) {
 	t.Setenv("HOME", normalizePath(t.TempDir()))
 	_, sock := startFast(t)
@@ -455,12 +446,8 @@ func TestPrimaryPromotedSplitCanAnnounce(t *testing.T) {
 	id, primary := createWS(t, c)
 	split := createTerm(t, c, map[string]any{"workspaceId": id})
 
-	// 昇格の前：環境変数は渡っているが、プライマリではないので断る
 	c.Call(ctx, "term.input", map[string]any{"termId": split, "data": b64("echo P=$" + ctl.EnvGUIPrimary + ".\n")}, nil)
 	waitFor(t, "env of split", func() bool { d, _ := nt.output(t, split); return strings.Contains(string(d), "P="+split+".") })
-	if r, _ := announceShj(t, sock, ctl.PrimaryHello{TermID: split, Socket: "/run/a.sock", PID: 1}); r.OK {
-		t.Fatal("a split terminal is not a primary before the promotion")
-	}
 
 	c.Call(ctx, "term.input", map[string]any{"termId": primary, "data": b64("exit\n")}, nil)
 	waitFor(t, "split becomes primary", func() bool {

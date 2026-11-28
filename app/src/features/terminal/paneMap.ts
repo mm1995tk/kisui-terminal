@@ -24,7 +24,7 @@ export interface PaneCell {
   rect: Rect;
   /** キーを向けているペイン */
   active: boolean;
-  /** プライマリ以外を隠している間の、隠れているペイン */
+  /** フォーカスしているペインだけを出している間の、隠れているペイン */
   hidden: boolean;
 }
 
@@ -49,7 +49,7 @@ function baseName(path: string): string {
 
 /**
  * ペインの地図。並びはターミナル、ターミナルでないペインの順（TermGroup の paneIds と同じ）。
- * zoomed（プライマリ以外を隠している）なら、プライマリ以外に hidden が付く（隠していても、地図には全部出す）。
+ * zoomed（フォーカスしているペインだけを出している）なら、キーを向けているペインのほかに hidden が付く（隠していても、地図には全部出す）。
  * ペインを出せない（つながっていない）ときは []。
  */
 export function paneCells(
@@ -69,7 +69,7 @@ export function paneCells(
       title: g.titles[cell.id] || undefined,
       rect,
       active: cell.id === g.activeId,
-      hidden: zoomed && !cell.primary,
+      hidden: zoomed && cell.id !== g.activeId,
     });
   };
   for (const l of g.list)

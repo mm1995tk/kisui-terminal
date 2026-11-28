@@ -139,19 +139,28 @@ type handoverWS struct {
 	Kind string `json:"kind,omitempty"`
 	// Focus・FocusTerm は、フォーカスしているペインと、最後にフォーカスしていたターミナルのペイン（wsState.focus・focusTerm）。
 	// 足した項目で、版は上げない（古い serve は送らないので、Window が知らせ直すまで focusSource が選ぶ）
-	Focus     string       `json:"focus,omitempty"`
-	FocusTerm string       `json:"focusTerm,omitempty"`
-	Label     string       `json:"label,omitempty"` // ユーザーがつけた名前（wsState.label）。古い serve は送らない
-	Shell     string       `json:"shell,omitempty"` // Window が最後に渡したシェル（wsState.shell）。古い serve は送らない
-	Gws       gwsRef       `json:"gws,omitzero"`    // Window が最後に知らせた Window のワークスペース（wsState.gws）。古い serve は送らない
-	Primary   string       `json:"primary"`
-	Shj       *handoverShj `json:"shj,omitempty"`
-	Extras    []extraPane  `json:"extras,omitempty"` // 欄の中から開いた、ターミナルでない欄（wsState.extras）
+	Focus     string `json:"focus,omitempty"`
+	FocusTerm string `json:"focusTerm,omitempty"`
+	Label     string `json:"label,omitempty"` // ユーザーがつけた名前（wsState.label）。古い serve は送らない
+	Shell     string `json:"shell,omitempty"` // Window が最後に渡したシェル（wsState.shell）。古い serve は送らない
+	Gws       gwsRef `json:"gws,omitzero"`    // Window が最後に知らせた Window のワークスペース（wsState.gws）。古い serve は送らない
+	Primary   string `json:"primary"`
+	// Shj は、プライマリターミナルで連携している shj。#551 より前の serve は、連携をワークスペースに 1 つ（プライマリターミナルの
+	// shj）だけ持っていた。この serve は、Shjs が無いとき（#551 より前の serve から受け取ったとき）だけ読む。
+	// #551 より前の serve に渡すときのために、送り続ける
+	Shj *handoverShj `json:"shj,omitempty"`
+	// Shjs は、ペインごとの連携している shj（名乗った順。wsState.shjs）。足した項目で、版は上げない
+	Shjs   []handoverShj `json:"shjs,omitempty"`
+	Extras []extraPane   `json:"extras,omitempty"` // 欄の中から開いた、ターミナルでない欄（wsState.extras）
 	// Layout は欄の配置（分割の木）。古い serve は送らない（recompute が欄から作る）
 	Layout *layoutNode `json:"layout,omitempty"`
 }
 
 type handoverShj struct {
+	// Pane は、その shj が動いているペイン（ターミナルの id）。#551 より前の serve は送らない（プライマリターミナル）
+	Pane string `json:"pane,omitempty"`
+	// Linked は、リンク（ctl.GUILinkPath）をこの shj に向けているか（wsState.linked）
+	Linked bool             `json:"linked,omitempty"`
 	Socket string           `json:"socket"`
 	PID    int              `json:"pid"`
 	File   string           `json:"file,omitempty"`
@@ -163,8 +172,11 @@ type handoverShj struct {
 // handoverLink は名乗った shj の接続。Pending は古い serve が読んだが、まだ行として扱っていない分。
 type handoverLink struct {
 	Workspace string `json:"workspace"`
-	FD        int    `json:"fd"`
-	Pending   []byte `json:"pending,omitempty"`
+	// Pane は、その shj が動いているペイン（ターミナルの id）。#551 より前の serve は送らない（プライマリターミナル）。
+	// #551 より前の serve は、ワークスペースごとに最初の 1 本だけを受け取るので、プライマリターミナルの shj の接続を先に並べる
+	Pane    string `json:"pane,omitempty"`
+	FD      int    `json:"fd"`
+	Pending []byte `json:"pending,omitempty"`
 }
 
 func (s *Server) isHandedOver() bool {

@@ -22,7 +22,7 @@ export type TerminalWindowKey =
   | { kind: "swap"; dir: Direction }
   /** 選んでいるペインを閉じる（プライマリは閉じない） */
   | { kind: "close" }
-  /** プライマリ以外のペインを隠す・戻す */
+  /** フォーカスしているペインだけを出す・全部を戻す */
   | { kind: "zoom" }
   /** Dialog を閉じて、リサイズモードに入る */
   | { kind: "resize" }
@@ -113,7 +113,7 @@ export interface TerminalWindowState {
   primary: boolean;
   /** 選んでいるペインに、入れ替えられる隣があるか */
   swappable: boolean;
-  /** プライマリ以外のペインを隠す・戻すことができるか */
+  /** フォーカスしているペインだけを出す・全部を戻すことができるか */
   canZoom: boolean;
 }
 
