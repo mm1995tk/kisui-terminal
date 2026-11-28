@@ -527,14 +527,14 @@ div.band-main {
 .tab-row[data-current] .tab-line {
   box-shadow: inset 5px 0 0 var(--gh-green);
 }
-/* 行の高さは、ターミナルのタブもブラウザのタブも同じ（git のあるターミナルのタブの 3 行ぶん）。行が少ないタブは、真ん中にそろえる */
+/* 行の高さは、ターミナルのタブもブラウザのタブも同じ（2 行ぶん：1 行目と、URL か git の行）。1 行だけのタブは、真ん中にそろえる */
 .tab-line {
   /* 行の寸法の置き場。高さも、鉛筆と ✕ の位置も、ここから計算する */
   --tab-l1-h: 22px;
   --tab-l-h: 16px;
   --tab-gap: 3px;
   --tab-pad-y: 8px;
-  --tab-body-h: calc(var(--tab-l1-h) + (var(--tab-l-h) + var(--tab-gap)) * 2);
+  --tab-body-h: calc(var(--tab-l1-h) + var(--tab-l-h) + var(--tab-gap));
   position: relative;
   box-sizing: border-box;
   display: flex;
@@ -615,7 +615,7 @@ div.band-main {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* 2 行目（フォルダ・URL）と 3 行目（git）は横幅いっぱいに使い、切れるときは「…」で切る */
+/* 2 行目（URL・接続の名前は .tab-l2、ターミナルのタブの git は .tab-l3。1 つのタブに出るのはどちらか）は横幅いっぱいに使い、切れるときは「…」で切る */
 .tab-l2,
 .tab-l3 {
   display: flex;
@@ -657,11 +657,8 @@ div.band-main {
   opacity: 0.55;
 }
 /* 鉛筆と ✕ は 1 行目の右に重ねるので、真ん中にそろえて 1 行目が下がった分だけ下げる。
-   --tab-body-h は中身が入る高さ（.tab-line の先頭で定義）。行が 1 つだけなら 1 行目の高さ、2 つなら 1 行目 + 行の間 + 2 行目 */
-.tab-line:not(:has(.tab-l3)):has(.tab-l2) .tab-actions {
-  top: calc(var(--tab-pad-y) + (var(--tab-body-h) - var(--tab-l1-h) - var(--tab-l-h) - var(--tab-gap)) / 2);
-}
-.tab-line:not(:has(.tab-l2)) .tab-actions {
+   --tab-body-h は中身が入る高さ（.tab-line の先頭で定義）。行が 2 つなら 1 行目は上端にあり、1 つだけなら真ん中にある */
+.tab-line:not(:has(.tab-l2)):not(:has(.tab-l3)) .tab-actions {
   top: calc(var(--tab-pad-y) + (var(--tab-body-h) - var(--tab-l1-h)) / 2);
 }
 

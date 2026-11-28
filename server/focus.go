@@ -1,0 +1,193 @@
+package server
+
+// フォーカスしているペイン（#550）。設計は docs/design/gui-protocol.md の「フォーカスしているペイン」。
+//
+// Window は、ターミナルのタブ（serve のワークスペース）ごとに、キーを向けているペインを pane.focus で知らせる。serve は
+// ワークスペースごとに覚え（wsState.focus・focusTerm）、次の 2 つに使う。
+//
+//   - フォルダ（File tree の根・git の印・CHANGES・帯のブランチ名・名前の元）：フォーカスしているペインのシェルの cwd から
+//     求める（buildWorkspaces）。ワークスペースの値としては持たない。
+//   - 新しいシェルを始めるフォルダ：頼んだペインのシェルの cwd（paneDir）。頼んだペインが分からないときに、
+//     フォーカスしているペインの cwd を使う。
+//
+// ターミナルでないペイン（動画など）は cwd を持たないので、そこにフォーカスしている間は、その前にフォーカスしていた
+// ターミナルのペイン（focusTerm）の cwd を使う。
+
+import (
+	"encoding/json"
+	"os"
+
+	"github.com/mm1995tk/kisui-terminal/rpc"
+)
+
+// CapPaneFocus は session.hello の capabilities に入れる、pane.focus を受けられる印。Window はこれを見てから送る（古い serve には送らない）。
+const CapPaneFocus = "pane.focus"
+
+// focusSource は、ワークスペースのフォルダを求める元のターミナルの id。最後にフォーカスしていたターミナル focusTerm が
+// あればそれ。無ければ（Window がまだ知らせていない・古い Window・そのペインが閉じた）、配置 layout の最初のターミナルのペイン、
+// それも無ければ primary。どれもターミナルでなければ ""。isTerm は、id がこのワークスペースのターミナルか。
+func focusSource(focusTerm string, layout *layoutNode, primary string, isTerm func(id string) bool) string {
+	if isTerm(focusTerm) {
+		return focusTerm
+	}
+	for _, id := range layoutPanes(layout) {
+		if isTerm(id) {
+			return id
+		}
+	}
+	if isTerm(primary) {
+		return primary
+	}
+	return ""
+}
+
+// readCwd はシェルの cwd を OS から読み、覚える（シェルが動いていて、読めたときだけ）。覚えている cwd を返す。
+func (t *terminal) readCwd() string {
+	t.mu.Lock()
+	alive, pid, old := t.alive, t.pid, t.cwd
+	t.mu.Unlock()
+	if !alive {
+		return old
+	}
+	cwd, err := shellCwd(pid)
+	if err != nil || cwd == "" || cwd == old {
+		return old
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	// 読んでいる間に term.restart で別のシェルになっていたら、そのシェルの始めのフォルダを上書きしない
+	if t.pid == pid {
+		t.cwd = cwd
+	}
+	return t.cwd
+}
+
+// focusTermOf は、ワークスペース wsID のフォーカスしているターミナルのペイン（focusSource）。ワークスペースが無ければ ok == false。
+// ターミナルが 1 つも無ければ nil。
+func (w *wsManager) focusTermOf(wsID string) (t *terminal, ok bool) {
+	w.mu.Lock()
+	st := w.reg[wsID]
+	var focusTerm, primary string
+	var layout *layoutNode
+	if st != nil {
+		focusTerm, primary, layout = st.focusTerm, st.primary, st.layout
+	}
+	w.mu.Unlock()
+	if st == nil {
+		return nil, false
+	}
+	t, _ = w.termIn(wsID, focusSource(focusTerm, layout, primary, func(id string) bool {
+		_, ok := w.termIn(wsID, id)
+		return ok
+	}))
+	return t, true
+}
+
+// termIn は、ワークスペース wsID のターミナル id。無いか、別のワークスペースのものなら ok == false。
+func (w *wsManager) termIn(wsID, id string) (*terminal, bool) {
+	if id == "" {
+		return nil, false
+	}
+	t, err := w.srv.terms.get(id)
+	if err != nil {
+		return nil, false
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.wsID != wsID {
+		return nil, false
+	}
+	return t, true
+}
+
+// paneDir は、ワークスペース wsID で新しいシェルを始めるフォルダ：頼んだペイン pane のシェルの今の cwd（paneCwd）。
+// それが使えなければ start_dir。ワークスペースが無ければ ok == false。
+func (w *wsManager) paneDir(wsID, pane string) (dir string, ok bool) {
+	if !w.has(wsID) {
+		return "", false
+	}
+	if d := w.paneCwd(wsID, pane); d != "" {
+		return d, true
+	}
+	return w.startDir(), true
+}
+
+// paneCwd は、ワークスペース wsID のペイン pane のシェルの今の cwd（OS から読み直す）。pane がターミナルでない（動画など）・
+// 無い（空も）・その cwd のフォルダがもう無いときは、フォーカスしているペイン（focusTermOf）の cwd。
+// それも使えない・ワークスペースが無いときは ""。
+func (w *wsManager) paneCwd(wsID, pane string) string {
+	focused, ok := w.focusTermOf(wsID)
+	if !ok {
+		return ""
+	}
+	asked, _ := w.termIn(wsID, pane)
+	for _, t := range []*terminal{asked, focused} {
+		if t == nil {
+			continue
+		}
+		d := t.readCwd()
+		if fi, err := os.Stat(d); d != "" && err == nil && fi.IsDir() {
+			return d
+		}
+	}
+	return ""
+}
+
+// focusPane は pane.focus。ワークスペース wsID のフォーカスしているペインを pane にする。pane がターミナルなら、
+// フォルダもそのペインの cwd から求めるようになる（変われば workspace.changed で知らせる）。
+func (w *wsManager) focusPane(wsID, pane string) *rpc.Error {
+	w.recomputeMu.Lock()
+	defer w.recomputeMu.Unlock()
+	t, isTerm := w.termIn(wsID, pane)
+	if isTerm {
+		t.readCwd() // 移った先のフォルダを、次の見回り（poll）を待たずに出す
+	}
+	w.mu.Lock()
+	st := w.reg[wsID]
+	if st == nil {
+		w.mu.Unlock()
+		return rpc.Errorf(rpc.CodeNotFound, "no such workspace: %s", wsID)
+	}
+	if !isTerm && !st.hasExtra(pane) {
+		w.mu.Unlock()
+		return rpc.Errorf(rpc.CodeNotFound, "no such pane: %s", pane)
+	}
+	same := st.focus == pane && (!isTerm || st.focusTerm == pane)
+	st.focus = pane
+	if isTerm {
+		st.focusTerm = pane
+	}
+	w.mu.Unlock()
+	if !same {
+		w.recomputeLocked()
+	}
+	return nil
+}
+
+// hasExtra は、id がこのワークスペースのターミナルでないペインか。w.mu を持って呼ぶ。
+func (st *wsState) hasExtra(id string) bool {
+	has := func(l []extraPane) bool {
+		for _, e := range l {
+			if e.ID == id {
+				return true
+			}
+		}
+		return false
+	}
+	return has(st.extras) || (st.shj != nil && has(st.shj.extras))
+}
+
+// paneFocusRequest は Window の pane.focus {workspaceId, pane} → {}。
+func (ss *session) paneFocusRequest(req *rpc.Message) (any, error) {
+	var p struct {
+		WorkspaceID string `json:"workspaceId"`
+		Pane        string `json:"pane"`
+	}
+	if err := json.Unmarshal(req.Params, &p); err != nil || p.WorkspaceID == "" || p.Pane == "" {
+		return nil, rpc.Errorf(rpc.CodeInvalidParams, "workspaceId and pane are required")
+	}
+	if err := ss.srv.ws.focusPane(p.WorkspaceID, p.Pane); err != nil {
+		return nil, err
+	}
+	return struct{}{}, nil
+}

@@ -215,7 +215,7 @@ export const en = {
   "err.file.open": "Could not open the file",
   "err.diff.show": "Could not show the diff",
   "err.changes.op": "The CHANGES operation failed",
-  "err.cd.send": "Could not send cd to the primary terminal",
+  "err.cd.send": "Could not send cd to the terminal",
   "err.cd.running":
     "A program is running in the primary terminal. Finish it and try again.",
   "err.url.open": "Could not open the URL",

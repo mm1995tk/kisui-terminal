@@ -302,14 +302,9 @@ func (w *wsManager) splitFrom(wsID string, rq panecmd.Request) (string, error) {
 	dir := ""
 	if fi, err := os.Stat(rq.Cwd); rq.Cwd != "" && err == nil && fi.IsDir() {
 		dir = rq.Cwd
-	} else if t, err := w.srv.terms.get(rq.Pane); err == nil {
-		t.mu.Lock()
-		dir = t.cwd
-		t.mu.Unlock()
-	}
-	if dir == "" {
+	} else {
 		var ok bool
-		if dir, ok = w.folderOf(wsID); !ok {
+		if dir, ok = w.paneDir(wsID, rq.Pane); !ok {
 			return "", fmt.Errorf("%w: %s", errNoWorkspace, wsID)
 		}
 	}

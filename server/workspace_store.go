@@ -2,10 +2,12 @@ package server
 
 // ワークスペースの一覧の保存と復元（#450。設計は docs/design/gui-protocol.md の「ワークスペース」9）。
 //
-// 保存するのは、ワークスペースの id・フォルダ（未定なら無し）・つけた名前（あれば）・Window が渡したシェル（あれば）・
-// Window が知らせた Window のワークスペース（あれば。gws.go）・並び順だけ。分割したターミナルと
-// 開いていたファイルは保存しない。ワークスペースが変わるたび（recompute のたび）に、前に書いた内容と
-// 違えば書く。起動のときに読み、同じ id でワークスペースを作り直す。
+// 保存するのは、ワークスペースの id・ターミナルのペインそれぞれの最後の cwd・ペインの配置・フォーカスしていたペイン・
+// つけた名前（あれば）・Window が渡したシェル（あれば）・Window が知らせた Window のワークスペース（あれば。gws.go）・並び順。
+// ワークスペースのフォルダは保存しない（フォルダは、フォーカスしているペインの cwd から求める。#550）。
+// ターミナルでないペイン（動画など）、shj が開いたペイン、シェルが終わったペイン（プライマリターミナルを除く）は保存しない。
+// ワークスペースが変わるたび（recompute のたび）に、前に書いた内容と違えば書く。起動のときに読み、同じ id でワークスペースを
+// 作り直し、ペインそれぞれで、最後の cwd からシェルを始める（ペインの中で動いていたプログラムは戻らない）。
 
 import (
 	"bytes"
@@ -13,9 +15,12 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 )
 
-const stateVersion = 1
+// stateVersion は書く形の版。版 2（#550）は、ワークスペースの folder の代わりに、ペインごとの cwd（panes）を持つ。
+// 版 1 のファイルも読む（folder で、ペイン 1 つを始める）。
+const stateVersion = 2
 
 // StatePath は workspaces.json の場所（serve.log と同じフォルダ）。
 func StatePath() (string, error) {
@@ -26,9 +31,23 @@ func StatePath() (string, error) {
 	return filepath.Join(dir, "workspaces.json"), nil
 }
 
+// savedPane は保存するターミナルのペイン 1 つ。
+type savedPane struct {
+	// ID は保存したときのペインの id。Layout と Focus が指す。起動し直すと、ペインには新しい id を振る
+	ID string `json:"id"`
+	// Cwd はそのシェルの最後の cwd（絶対パス）。分からなければ省く（start_dir で始める）
+	Cwd string `json:"cwd,omitempty"`
+}
+
 type savedWS struct {
-	ID     string `json:"id"`
-	Folder string `json:"folder,omitempty"` // 未定なら省く
+	ID string `json:"id"`
+	// Folder は版 1 のワークスペースのフォルダ。版 2 は書かない（読むだけ。Panes が無ければ、ここでペイン 1 つを始める）
+	Folder string `json:"folder,omitempty"`
+	// Panes はターミナルのペイン（先頭がプライマリターミナル）。Layout はその配置（葉は Panes の ID）、
+	// Focus は最後にフォーカスしていたターミナルのペイン（Panes の ID。無ければ省く）
+	Panes  []savedPane `json:"panes,omitempty"`
+	Layout *layoutNode `json:"layout,omitempty"`
+	Focus  string      `json:"focus,omitempty"`
 	// Label はユーザーがつけた名前（workspace.rename）。つけていなければ省く。
 	// 足した項目で、版は上げない（名前をつけていない保存は、前の形と同じ内容）
 	Label string `json:"label,omitempty"`
@@ -52,6 +71,11 @@ func (w *wsManager) persist() {
 	if path == "" {
 		return
 	}
+	// serve を止めている途中（shutdown がシェルを終わらせている）は書かない。終わったペインを外した一覧で上書きすると、
+	// 次の起動でそのペインが戻らない
+	if w.srv.terms.stopping() {
+		return
+	}
 	w.mu.Lock()
 	if w.restoring {
 		w.mu.Unlock()
@@ -64,7 +88,14 @@ func (w *wsManager) persist() {
 	out := savedState{Version: stateVersion, Workspaces: []savedWS{}}
 	sortStates(sts)
 	for _, st := range sts {
-		out.Workspaces = append(out.Workspaces, savedWS{ID: st.id, Folder: st.root, Label: st.label, Shell: st.shell, Gws: st.gws.ID, GwsName: st.gws.Name})
+		sw := savedWS{ID: st.id, Label: st.label, Shell: st.shell, Gws: st.gws.ID, GwsName: st.gws.Name}
+		if x := w.list[st.id]; x != nil {
+			sw.Panes, sw.Layout = savedPanes(st, x)
+			if slices.ContainsFunc(sw.Panes, func(p savedPane) bool { return p.ID == st.focusTerm }) {
+				sw.Focus = st.focusTerm
+			}
+		}
+		out.Workspaces = append(out.Workspaces, sw)
 	}
 	w.mu.Unlock()
 	data, err := json.MarshalIndent(out, "", "  ")
@@ -80,6 +111,43 @@ func (w *wsManager) persist() {
 		return
 	}
 	w.saved = data
+}
+
+// savedPanes は、ワークスペース st（一覧では x）の保存するペインと、その配置。保存するのは、プライマリターミナルと、
+// シェルが動いている分割したターミナル（shj が開いたものは、shj と一緒に閉じるので除く）。w.mu を持って呼ぶ。
+func savedPanes(st *wsState, x *wsInfo) ([]savedPane, *layoutNode) {
+	var panes []savedPane
+	keep := map[string]bool{}
+	for _, id := range append([]string{x.Primary}, x.Terms...) {
+		cwd, ok := x.cwds[id]
+		if !ok || (id != x.Primary && (!x.alive[id] || (st.shj != nil && slices.Contains(st.shj.panes, id)))) {
+			continue
+		}
+		panes = append(panes, savedPane{ID: id, Cwd: cwd})
+		keep[id] = true
+	}
+	return panes, layoutPrune(x.Layout, keep, map[string]bool{})
+}
+
+// layoutRemap は木の葉の id を ids（保存したときの id -> 新しい id）で付け替える。ids に無い葉は外す。全部無くなれば nil。
+func layoutRemap(n *layoutNode, ids map[string]string) *layoutNode {
+	if n == nil {
+		return nil
+	}
+	if n.isLeaf() {
+		if id := ids[n.Pane]; id != "" {
+			return leaf(id)
+		}
+		return nil
+	}
+	a, b := layoutRemap(n.A, ids), layoutRemap(n.B, ids)
+	switch {
+	case a == nil:
+		return b
+	case b == nil:
+		return a
+	}
+	return &layoutNode{Dir: n.Dir, Ratio: n.Ratio, A: a, B: b}
 }
 
 func sortStates(l []*wsState) {
@@ -129,21 +197,29 @@ func loadState(path string) ([]savedWS, error) {
 	if err := dec.Decode(&st); err != nil {
 		return nil, err
 	}
-	if st.Version != stateVersion {
+	if st.Version != 1 && st.Version != stateVersion {
 		return nil, errors.New("unsupported version")
 	}
 	seen := map[string]bool{}
 	for _, x := range st.Workspaces {
-		if x.ID == "" || seen[x.ID] || (x.Folder != "" && !filepath.IsAbs(x.Folder)) {
+		if x.ID == "" || seen[x.ID] || (x.Folder != "" && !filepath.IsAbs(x.Folder)) || (x.Layout != nil && !validLayout(x.Layout)) {
 			return nil, errors.New("invalid workspace entry")
 		}
 		seen[x.ID] = true
+		panes := map[string]bool{}
+		for _, p := range x.Panes {
+			if p.ID == "" || panes[p.ID] || (p.Cwd != "" && !filepath.IsAbs(p.Cwd)) {
+				return nil, errors.New("invalid pane entry")
+			}
+			panes[p.ID] = true
+		}
 	}
 	return st.Workspaces, nil
 }
 
 // restore は保存していたワークスペースを同じ id で作り直す。Serve が接続を受ける前に 1 回だけ呼ぶ。
-// プライマリターミナルは、保存したフォルダ（もう無ければフォルダ未定として start_dir）で、保存したシェル（無ければこのマシンの既定）で始める。
+// ペインそれぞれで、保存した cwd（もう無ければ start_dir）から、保存したシェル（無ければこのマシンの既定）を始め、
+// 保存した配置に並べる。版 1 のファイル（ペインが無く、フォルダだけ）は、そのフォルダでペイン 1 つを始める。
 func (w *wsManager) restore() {
 	path := w.srv.opts.StatePath
 	if path == "" {
@@ -163,36 +239,58 @@ func (w *wsManager) restore() {
 	w.restoring = true
 	w.mu.Unlock()
 	for _, x := range list {
-		dir := x.Folder
-		if dir != "" {
-			if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
-				w.srv.log.Warn("workspace folder is gone; restored without a folder", "workspace", x.ID, "folder", dir)
-				dir = ""
-			}
+		panes := x.Panes
+		if len(panes) == 0 {
+			panes = []savedPane{{Cwd: x.Folder}} // 版 1、またはペインを保存できなかったワークスペース
 		}
-		if dir == "" {
-			dir = w.startDir()
+		dirOf := func(p savedPane) string {
+			if p.Cwd != "" {
+				if fi, err := os.Stat(p.Cwd); err == nil && fi.IsDir() {
+					return p.Cwd
+				}
+				w.srv.log.Warn("the folder of a pane is gone; restored in start_dir", "workspace", x.ID, "folder", p.Cwd)
+			}
+			return w.startDir()
 		}
 		label, err := cleanPaneName(x.Label)
 		if err != nil {
 			w.srv.log.Warn("workspace name is invalid; restored without a name", "workspace", x.ID, "err", err)
 			label = ""
 		}
-		if _, _, err := w.createLocked(x.ID, dir, label, tabCommand{shell: x.Shell}); err != nil {
+		_, first, err := w.createLocked(x.ID, dirOf(panes[0]), label, tabCommand{shell: x.Shell})
+		if err != nil {
 			w.srv.log.Warn("restore workspace", "workspace", x.ID, "err", err)
 			continue
 		}
-		// Window のワークスペースは、Window がつなぎ直して知らせ直すまで、保存していたものを出す（形が違えば捨てる）
-		if g, err := cleanGwsRef(gwsRef{ID: x.Gws, Name: x.GwsName}); err == nil {
-			w.mu.Lock()
-			if st := w.reg[x.ID]; st != nil {
+		// 保存したときの id -> 作り直したペインの id
+		ids := map[string]string{}
+		if panes[0].ID != "" {
+			ids[panes[0].ID] = first
+		}
+		for _, p := range panes[1:] {
+			t, err := w.srv.terms.start(termStart{cols: 80, rows: 24, dir: dirOf(p), wsID: x.ID})
+			if err != nil {
+				w.srv.log.Warn("restore pane", "workspace", x.ID, "pane", p.ID, "err", err)
+				continue
+			}
+			ids[p.ID] = t.id
+		}
+		w.mu.Lock()
+		if st := w.reg[x.ID]; st != nil {
+			// 配置に無いペインは、次の recompute が足す（layoutReconcile）
+			st.layout = layoutRemap(x.Layout, ids)
+			if id := ids[x.Focus]; id != "" {
+				st.focus, st.focusTerm = id, id
+			}
+			// Window のワークスペースは、Window がつなぎ直して知らせ直すまで、保存していたものを出す（形が違えば捨てる）
+			if g, err := cleanGwsRef(gwsRef{ID: x.Gws, Name: x.GwsName}); err == nil {
 				st.gws = g
 			}
-			w.mu.Unlock()
 		}
+		w.mu.Unlock()
 	}
 	w.mu.Lock()
 	w.restoring = false
 	w.mu.Unlock()
-	w.persist()
+	w.recomputeLocked() // 足したペインと配置を一覧に入れて、保存する
 }

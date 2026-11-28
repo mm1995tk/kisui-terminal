@@ -285,9 +285,13 @@ export interface TabItem {
   kind: "term" | "browser" | "db";
   /** タブの名前 */
   title: string;
-  /** 2 行目：ターミナルのタブはフォルダのパス（ホームは ~）、ブラウザのタブは URL、DB のタブは名前を付けたときの接続の名前。分からなければ "" */
+  /**
+   * 2 行目：ブラウザのタブは URL、DB のタブは名前を付けたときの接続の名前。分からなければ ""。
+   * ターミナルのタブはいつも ""（フォルダの行は出さない。#550：フォルダはフォーカスしているペインで替わるので、
+   * タブの決まった持ち物ではない。フォルダはツールチップ tip で見られる）
+   */
   path: string;
-  /** 3 行目（ターミナルのタブだけ）：「ブランチ (short sha)」。git が無いフォルダ・分からないときは ""（行を出さない） */
+  /** git の行（ターミナルのタブだけ）：「ブランチ (short sha)」。git が無いフォルダ・分からないときは ""（行を出さない） */
   git: string;
   /** ツールチップ（ブラウザのタブは URL、ターミナルのタブはフォルダ、DB のタブは接続の名前とマシン） */
   tip: string;
@@ -466,12 +470,11 @@ function termItem(r: TermRef, ctx: RowContext): TabItem {
   const health = ctx.healthOf(r.target);
   const git =
     tw && tw.kind !== "cwd" ? branchText(tw.branch ?? "", tw.sha ?? "") : "";
-  const path = tw ? (tw.display ?? tw.folder ?? "") : "";
   return {
     key: refKey(r),
     kind: "term",
     title: tw ? band(tw, false).title : r.title || unsetTitle(),
-    path,
+    path: "",
     git,
     tip: tw?.folder ?? "",
     incognito: false,

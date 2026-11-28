@@ -223,7 +223,8 @@ export function createSessions(deps: {
     const offGit = s.onGitChanged((n) => tr.handleGitChanged(n));
     const offWs = s.onWorkspaces((ws) => {
       tr.retain(ws.map((w) => w.id));
-      // プライマリターミナルで cd してフォルダが切り替わったワークスペースは、ツリーを捨てて取り直す
+      // フォルダが切り替わった（フォーカスしているペインを移した・そのペインが別のプロジェクトへ cd した）ワークスペースは、
+      // ツリーを捨てて取り直す
       for (const w of ws) {
         const before = workspaces()[target]?.find((x) => x.id === w.id);
         if (before && before.folder !== w.folder) tr.reset(w.id);

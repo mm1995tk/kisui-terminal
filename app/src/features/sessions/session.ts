@@ -135,7 +135,8 @@ export type TermMethod =
   | "term.cd"
   | "extra.close"
   | "layout.resize"
-  | "layout.swap";
+  | "layout.swap"
+  | "pane.focus";
 /** Session.request で送れる要求（動画の欄の中身。#555）。 */
 export type BlobMethod = "media.read";
 /** Session.request で送れる要求（プライマリの shj にファイルを開かせる）。 */
@@ -342,6 +343,8 @@ export class Session {
    * workspace.create を送る。ワークスペースとそのプライマリターミナルができる。
    * dir（絶対パス）があれば、そのフォルダでシェルを始める（無い・フォルダでなければ start_dir。古い kisui serve は dir を無視する）。
    * 手元の設定の、このマシンの始めのフォルダとシェルを付ける（termDefaults.ts。dir があれば、フォルダは dir が勝つ）。
+   * from（今のタブのワークスペースの id）があれば、serve は、そのフォーカスしているペインのシェルの cwd で始める（dir より先。
+   * from を知らない古い kisui serve は dir を使う）。
    * つながっていないとき・shj が断ったときは投げる。
    */
   async createWorkspace(
@@ -352,6 +355,7 @@ export class Session {
       name: string;
       ancestry?: PaneOrigin[];
     },
+    from?: WorkspaceId,
   ): Promise<{ id: WorkspaceId; termId: TermId }> {
     const conn = this.conn;
     if (!conn)
@@ -363,7 +367,10 @@ export class Session {
     const defaults = this.defaultsFor(conn);
     if (!defaults) {
       if (!cmd)
-        return conn.client.request("workspace.create", dir ? { dir } : {});
+        return conn.client.request("workspace.create", {
+          ...(dir ? { dir } : {}),
+          ...(from ? { from } : {}),
+        });
       return conn.client.request("workspace.create", {
         ...(dir ? { dir } : {}),
         ...(cmd.argv?.length ? { argv: cmd.argv } : {}),
@@ -377,6 +384,7 @@ export class Session {
       conn.client.request("workspace.create", {
         ...start,
         ...(dir ? { dir } : {}),
+        ...(from ? { from } : {}),
         ...(cmd?.argv?.length ? { argv: cmd.argv } : {}),
         ...(cmd?.env?.length ? { env: cmd.env } : {}),
         ...(cmd ? { name: cmd.name } : {}),
@@ -421,6 +429,9 @@ export class Session {
     const conn = this.conn;
     if (!conn)
       throw new Error(T("err.session.notConnected", { machine: this.target }));
+    // フォーカスしているペインの知らせは、受けられる kisui serve にだけ送る（古い serve は method を知らずに断る）
+    if (method === "pane.focus" && !hasCapability(conn.hello, "pane.focus"))
+      return {} as Requests[M]["result"];
     // このマシンでシェルを始める要求には、手元の設定のシェルを付ける（termDefaults.ts）
     if (method === "term.create" || method === "term.restart") {
       const defaults = this.defaultsFor(conn);

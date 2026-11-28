@@ -20,10 +20,19 @@ type treeWatcher struct {
 	// 通知の順を保つため、署名の更新と送信を 1 つずつにする。
 	run sync.Mutex
 	ws  map[string]map[string]string // workspaceId -> 相対パス -> 署名
+	// roots は workspaceId -> 署名を取ったときのフォルダ。フォルダはフォーカスしているペインで替わる（#550）ので、
+	// 替わっていたら、前のフォルダの署名と比べない。引き継いだ署名（handover）には無い（同じフォルダとして扱う）
+	roots map[string]string
 }
 
 func newTreeWatcher(m *treeManager) *treeWatcher {
-	return &treeWatcher{m: m, ws: map[string]map[string]string{}}
+	return &treeWatcher{m: m, ws: map[string]map[string]string{}, roots: map[string]string{}}
+}
+
+// rootChanged は、id の署名が root でない別のフォルダで取ったものか。mu を持って呼ぶ。
+func (w *treeWatcher) rootChanged(id, root string) bool {
+	r, ok := w.roots[id]
+	return ok && r != root
 }
 
 // dirSig はフォルダの中身の署名。読めなければ "gone"。
@@ -66,6 +75,9 @@ func (w *treeWatcher) set(id, root string, paths []string) (any, error) {
 	defer w.run.Unlock()
 	w.mu.Lock()
 	old := w.ws[id]
+	if w.rootChanged(id, root) {
+		old = nil
+	}
 	w.mu.Unlock()
 	for rel, a := range abs {
 		if s, ok := old[rel]; ok {
@@ -77,8 +89,10 @@ func (w *treeWatcher) set(id, root string, paths []string) (any, error) {
 	w.mu.Lock()
 	if len(next) == 0 {
 		delete(w.ws, id)
+		delete(w.roots, id)
 	} else {
 		w.ws[id] = next
+		w.roots[id] = root
 	}
 	w.mu.Unlock()
 	return struct{}{}, nil
@@ -97,6 +111,7 @@ func (w *treeWatcher) scan() {
 		if !ok {
 			w.mu.Lock()
 			delete(w.ws, id)
+			delete(w.roots, id)
 			w.mu.Unlock()
 			continue
 		}
@@ -118,6 +133,12 @@ func (w *treeWatcher) refresh(id, root string, only []string) {
 	defer w.run.Unlock()
 	w.mu.Lock()
 	cur := w.ws[id]
+	// フォルダが替わった（フォーカスを移した・別のプロジェクトへ cd した）。前のフォルダの署名とは比べず、新しいフォルダの
+	// 署名を基準に取り直す（知らせない。Window は workspace.changed でフォルダが替わったのを知り、ツリーを取り直す）
+	moved := w.rootChanged(id, root)
+	if moved {
+		only = nil
+	}
 	rels := make([]string, 0, len(cur))
 	for rel := range cur {
 		if len(only) == 0 || slices.Contains(only, normRel(rel)) {
@@ -138,6 +159,10 @@ func (w *treeWatcher) refresh(id, root string, only []string) {
 			m[rel] = s
 			changed = append(changed, rel)
 		}
+	}
+	if moved && m != nil {
+		w.roots[id] = root
+		changed = nil
 	}
 	w.mu.Unlock()
 	if len(changed) == 0 {

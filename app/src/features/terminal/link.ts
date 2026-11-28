@@ -19,8 +19,8 @@
 //   ターミナルが serve から無くなったと分かったら（term.attach などが not_found）、Enter にも応えない。
 //   欄は、ワークスペースの一覧から消えたときに TermGroup が外す。
 // - 終わってもプライマリの欄が残るのは、kisui pane open のコマンドが終わったとき（出力を読めるように残す）と、
-//   古い serve のとき。このときだけ知らせを出して、Enter で term.restart する（ワークスペースのフォルダ、
-//   未定なら start_dir でシェルが始まる。termId はそのまま）。
+//   古い serve のとき。このときだけ知らせを出して、Enter で term.restart する（そのペインの最後の cwd、
+//   分からなければ start_dir でシェルが始まる。termId はそのまま）。
 // - 分割したターミナルのシェルが終わったら、onExit で知らせる（並べた欄から外すため。F4）。
 //
 // DOM を使わないので node --test で確かめられる。画面は TermSink、shj は TermPort で差し替える。

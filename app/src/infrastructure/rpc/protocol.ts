@@ -67,7 +67,10 @@ export interface ServerInfo {
 
 export interface Workspace {
   id: WorkspaceId;
-  /** プライマリターミナルの cwd から決まったフォルダ。未定のあいだ null */
+  /**
+   * フォーカスしているペイン（focused。知らせていない間は、配置の最初のターミナルのペイン）のシェルの cwd から求めたフォルダ
+   * （プロジェクトの根）。フォーカスを移すか、そのペインが別のプロジェクトへ cd すると替わる。未定のあいだ null
+   */
   folder: string | null;
   /** folder が未定のあいだ null */
   kind: "git" | "shijimi" | "cwd" | null;
@@ -93,6 +96,11 @@ export interface Workspace {
   layout?: PaneLayout;
   /** 欄の名前（kisui pane title。欄の id -> 名前）。名前のある欄だけ入る。無ければ省く */
   titles?: Record<string, string>;
+  /**
+   * Window が最後に pane.focus で知らせた、フォーカスしているペインの id（ターミナルでも、ターミナルでないペインでも）。
+   * 知らせていない・そのペインがもう無いときは省く。古い kisui serve は送らない
+   */
+  focused?: string;
 }
 
 /** 分割の木の節の向き：右（縦の Pane border。a が左、b が右）か下（横の Pane border。a が上、b が下） */
@@ -489,7 +497,11 @@ export interface Requests {
     result: Record<string, never>;
   };
   "term.cd": {
-    params: { termId: TermId; path: string };
+    /**
+     * workspaceId があれば、serve は termId の代わりに、そのワークスペースのフォーカスしているターミナルのペイン
+     * （Workspace.folder を求めた元のペイン。#550）に打つ。workspaceId を知らない古い kisui serve は termId に打つ
+     */
+    params: { termId: TermId; path: string; workspaceId?: WorkspaceId };
     result: Record<string, never>;
   };
   "term.input": {
@@ -504,6 +516,16 @@ export interface Requests {
   "workspace.focus": {
     params: { id: WorkspaceId };
     result: { rev: number; termId?: TermId };
+  };
+  /**
+   * ターミナルのタブ（kisui serve のワークスペース）の中で、キーを向けているペインを知らせる（#550）。serve はワークスペースごとに覚え、
+   * Workspace.folder（File tree の根・git の印・帯の名前の元）を、そのペインのシェルの cwd から求める。ターミナルでないペインを
+   * 知らせた間は、その前のターミナルのペインのまま。ペインかワークスペースが無ければ not_found。
+   * hello の capabilities に "pane.focus" がある serve だけが受ける（古い serve には送らない。確かめるのは session.ts）
+   */
+  "pane.focus": {
+    params: { workspaceId: WorkspaceId; pane: string };
+    result: Record<string, never>;
   };
   /**
    * `kisui pane` の --machine（#344）。別のマシンのペインから手元の GUI が中継した頼み（list・send・keys・close・read）を、
@@ -527,6 +549,8 @@ export interface Requests {
   "workspace.create": {
     /**
      * dir は、プライマリターミナルのシェルを始めるフォルダ（絶対パス）。無い・フォルダでなければ start_dir。古い kisui serve は無視する。
+     * from は、今のタブ（ワークスペースの id）。serve は、そのフォーカスしているペインのシェルの cwd で始める（#550。dir より先に使う。
+     * from を知らない古い serve は無視して dir を使うので、dir には今のタブのフォルダを入れておく）。
      * argv・env・name は `kisui pane open`（#343）：プライマリターミナルでシェルの代わりに動かすコマンド（最初の語は絶対パス）、
      * その環境変数（"NAME=value"）、そのペインの名前（ほかのペインと重なれば作らずに断る）。hello の capabilities に
      * "workspace.create.command" がある serve だけが受ける（古い serve は無視してシェルを始めるので、送る前に確かめる）
@@ -536,6 +560,7 @@ export interface Requests {
      */
     params: {
       dir?: string;
+      from?: WorkspaceId;
       startDir?: string;
       shell?: string;
       argv?: string[];

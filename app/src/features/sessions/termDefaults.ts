@@ -79,7 +79,7 @@ export function createParams(d: TermDefaults): {
   return { startDir: d.startDir ?? "", shell: d.shell ?? "" };
 }
 
-/** term.create・term.restart に付ける引数（シェルだけ。フォルダは、ワークスペースのフォルダ）。送る相手は createParams と同じ。 */
+/** term.create・term.restart に付ける引数（シェルだけ。フォルダは、分けるペイン・始め直すペインのシェルの cwd から serve が決める）。送る相手は createParams と同じ。 */
 export function shellParam(d: TermDefaults): { shell: string } {
   return { shell: d.shell ?? "" };
 }

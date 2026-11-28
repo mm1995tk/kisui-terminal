@@ -20,9 +20,13 @@ function alive(termId: string): TermInfo {
   };
 }
 
-/** 返事をすぐ返す偽の shj。term.create は t10, t11, … と作る。 */
+/**
+ * 返事をすぐ返す偽の shj。term.create は t10, t11, … と作る。
+ * pane.focus（キーを向けているペインの知らせ）は calls に入れず、知らせたペインの id を focus に並べる。
+ */
 function fakePort() {
   const calls: { method: string; params: any }[] = [];
+  const focus: string[] = [];
   let next = 9;
   const handlers: Record<string, (params: any) => unknown> = {
     // 欄のターミナルは全部動いている
@@ -36,9 +40,16 @@ function fakePort() {
     "term.close": () => ({}),
     "term.restart": () => ({ pid: 2, cwd: "/w" }),
     "layout.resize": (p) => ({ ratio: p.ratio }),
+    "pane.focus": () => ({}),
   };
   const port: TermPort = {
     async request(method, params) {
+      if (method === "pane.focus") {
+        focus.push((params as { pane: string }).pane);
+        const r = handlers[method]!(params);
+        if (r instanceof Error) throw r;
+        return r as never;
+      }
       calls.push({ method, params });
       const r = handlers[method]!(params);
       if (r instanceof Error) throw r;
@@ -46,7 +57,7 @@ function fakePort() {
     },
     ackTerm() {},
   };
-  return { port, calls, handlers };
+  return { port, calls, handlers, focus };
 }
 
 function sink(): TermSink & { text: string } {
@@ -99,6 +110,88 @@ describe("TermGroup", () => {
     assert.equal(g.list[0]!.primary, true);
     assert.equal(g.list[1]!.primary, false);
     assert.deepEqual(f.calls, [], "作るのは shj。ここでは何も送らない");
+  });
+
+  it("キーを向けているペインを、serve に pane.focus で知らせる。移るたびに知らせ、同じペインは知らせ直さない", async () => {
+    const f = fakePort();
+    const g = new TermGroup(f.port, layout(["t2", "t3"]), () => {});
+    await tick();
+    assert.deepEqual(f.focus, ["t1"], "最初にキーを向けるペイン（プライマリ）");
+    g.activate("t2");
+    g.activate("t2");
+    await tick();
+    assert.deepEqual(f.focus, ["t1", "t2"]);
+    // serve の一覧が同じペインを言っている間は、知らせ直さない
+    g.update({ ...layout(["t2", "t3"]), focused: "t2" });
+    await tick();
+    assert.deepEqual(f.focus, ["t1", "t2"]);
+    // 返事を待つ間に続けて移ったら、返事のあとに最新の 1 つだけ送る
+    let release = () => {};
+    f.handlers["pane.focus"] = () =>
+      new Promise((r) => (release = () => r({})));
+    g.activate("t3");
+    g.activate("t1");
+    g.activate("t2");
+    await tick();
+    assert.deepEqual(f.focus, ["t1", "t2", "t3"]);
+    f.handlers["pane.focus"] = () => ({});
+    release();
+    await tick();
+    assert.deepEqual(f.focus, ["t1", "t2", "t3", "t2"]);
+  });
+
+  it("serve が覚えているフォーカス（Workspace.focused）があれば、そのペインから始める。ターミナルでないペインでも", async () => {
+    const f = fakePort();
+    const g = new TermGroup(
+      f.port,
+      { ...layout(["t2", "t3"]), focused: "t3" },
+      () => {},
+    );
+    await tick();
+    assert.equal(g.activeId, "t3");
+    assert.deepEqual(f.focus, [], "serve が覚えているものと同じなら知らせない");
+    const video = {
+      id: "x1",
+      kind: "video" as const,
+      path: "/w/a.mp4",
+      mime: "video/mp4",
+      size: 1,
+    };
+    const g2 = new TermGroup(
+      f.port,
+      { ...layout(["t2"]), extras: [video], focused: "x1" },
+      () => {},
+    );
+    assert.equal(g2.activeId, "x1");
+    // もう無いペインを覚えていたら、プライマリから始めて、知らせ直す
+    const g3 = new TermGroup(
+      f.port,
+      { ...layout(["t2"]), focused: "t9" },
+      () => {},
+    );
+    await tick();
+    assert.equal(g3.activeId, "t1");
+    assert.deepEqual(f.focus, ["t1"]);
+  });
+
+  it("serve の一覧のフォーカスが食い違っていたら（serve が忘れた・断られた）、知らせ直す", async () => {
+    const f = fakePort();
+    const g = new TermGroup(f.port, layout(["t2"]), () => {});
+    g.activate("t2");
+    await tick();
+    assert.deepEqual(f.focus, ["t1", "t2"]);
+    // serve を起動し直した：一覧に focused が無い
+    g.update(layout(["t2"]));
+    await tick();
+    assert.deepEqual(f.focus, ["t1", "t2", "t2"]);
+    // 断られても、続けては送り直さない（次の一覧で食い違っていれば、もう一度だけ送る）
+    f.handlers["pane.focus"] = () => new Error("no such pane");
+    g.activate("t1");
+    await tick();
+    assert.deepEqual(f.focus, ["t1", "t2", "t2", "t1"]);
+    g.update({ ...layout(["t2"]), focused: "t2" });
+    await tick();
+    assert.deepEqual(f.focus, ["t1", "t2", "t2", "t1", "t1"]);
   });
 
   it("shj の一覧が変わったら合わせる。残るものは同じ TermLink のまま", () => {

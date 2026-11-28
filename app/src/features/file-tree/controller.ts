@@ -188,8 +188,9 @@ export function createFileTree(deps: {
   }
 
   /**
-   * ワークスペースのプライマリターミナルに cd を送る。フォルダ（ワークスペースの root）は
-   * そのシェルの cwd で決まるので、シェルが cd すればツリーも切り替わる。
+   * ワークスペースの、フォーカスしているターミナルのペインに cd を送る（どのペインかは、workspaceId から serve が決める）。
+   * フォルダ（ツリーの根）はそのシェルの cwd から求まるので、シェルが cd すればツリーも切り替わる。
+   * termId（プライマリターミナル）は、workspaceId を知らない古い kisui serve のためのもの。
    */
   async function sendCd(target: string, id: WorkspaceId, path: string) {
     const s = sessions()[target];
@@ -197,7 +198,7 @@ export function createFileTree(deps: {
     if (!s || !term) return;
     setFocusError(null);
     try {
-      await s.request("term.cd", { termId: term, path });
+      await s.request("term.cd", { termId: term, path, workspaceId: id });
     } catch (e) {
       const running =
         e instanceof RpcError &&

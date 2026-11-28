@@ -131,16 +131,22 @@ type handoverTerm struct {
 }
 
 type handoverWS struct {
-	ID      string       `json:"id"`
-	Seq     int          `json:"seq"`
-	Root    string       `json:"root,omitempty"`
-	Kind    string       `json:"kind,omitempty"`
-	Label   string       `json:"label,omitempty"` // ユーザーがつけた名前（wsState.label）。古い serve は送らない
-	Shell   string       `json:"shell,omitempty"` // Window が最後に渡したシェル（wsState.shell）。古い serve は送らない
-	Gws     gwsRef       `json:"gws,omitzero"`    // Window が最後に知らせた Window のワークスペース（wsState.gws）。古い serve は送らない
-	Primary string       `json:"primary"`
-	Shj     *handoverShj `json:"shj,omitempty"`
-	Extras  []extraPane  `json:"extras,omitempty"` // 欄の中から開いた、ターミナルでない欄（wsState.extras）
+	ID  string `json:"id"`
+	Seq int    `json:"seq"`
+	// Root・Kind は、ワークスペースのフォルダと種類。#550 より前の serve は、これをワークスペースの値として持っていた。
+	// この serve は読まない（フォーカスしているペインの cwd から求める）。#550 より前の serve に渡すときのために、いまのフォルダを送る
+	Root string `json:"root,omitempty"`
+	Kind string `json:"kind,omitempty"`
+	// Focus・FocusTerm は、フォーカスしているペインと、最後にフォーカスしていたターミナルのペイン（wsState.focus・focusTerm）。
+	// 足した項目で、版は上げない（古い serve は送らないので、Window が知らせ直すまで focusSource が選ぶ）
+	Focus     string       `json:"focus,omitempty"`
+	FocusTerm string       `json:"focusTerm,omitempty"`
+	Label     string       `json:"label,omitempty"` // ユーザーがつけた名前（wsState.label）。古い serve は送らない
+	Shell     string       `json:"shell,omitempty"` // Window が最後に渡したシェル（wsState.shell）。古い serve は送らない
+	Gws       gwsRef       `json:"gws,omitzero"`    // Window が最後に知らせた Window のワークスペース（wsState.gws）。古い serve は送らない
+	Primary   string       `json:"primary"`
+	Shj       *handoverShj `json:"shj,omitempty"`
+	Extras    []extraPane  `json:"extras,omitempty"` // 欄の中から開いた、ターミナルでない欄（wsState.extras）
 	// Layout は欄の配置（分割の木）。古い serve は送らない（recompute が欄から作る）
 	Layout *layoutNode `json:"layout,omitempty"`
 }

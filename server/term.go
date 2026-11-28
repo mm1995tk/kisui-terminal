@@ -319,13 +319,6 @@ func (m *termManager) create(p termCreateParams) (any, error) {
 		}
 		env = append(env, k+"="+v)
 	}
-	dir, ok := m.srv.ws.folderOf(p.WorkspaceID)
-	if !ok {
-		return nil, rpc.Errorf(rpc.CodeNotFound, "no such workspace: %s", p.WorkspaceID)
-	}
-	// 足す場所を決めるのと作るのを、recompute と同じロックで 1 つずつにする
-	m.srv.ws.recomputeMu.Lock()
-	defer m.srv.ws.recomputeMu.Unlock()
 	var want splitParams
 	if p.Split != nil {
 		want = *p.Split
@@ -333,6 +326,15 @@ func (m *termManager) create(p termCreateParams) (any, error) {
 			return nil, rpc.Errorf(rpc.CodeInvalidParams, "split.target is required")
 		}
 	}
+	// 始めるフォルダは、分けるペイン（split.target）のシェルの cwd。split が無い（古い Window）・ターミナルでないペインを
+	// 分けるときは、フォーカスしているペインの cwd（focus.go の paneDir）
+	dir, ok := m.srv.ws.paneDir(p.WorkspaceID, want.Target)
+	if !ok {
+		return nil, rpc.Errorf(rpc.CodeNotFound, "no such workspace: %s", p.WorkspaceID)
+	}
+	// 足す場所を決めるのと作るのを、recompute と同じロックで 1 つずつにする
+	m.srv.ws.recomputeMu.Lock()
+	defer m.srv.ws.recomputeMu.Unlock()
 	target, sdir, perr := m.srv.ws.planSplit(p.WorkspaceID, want.Target, want.Dir)
 	if perr != nil {
 		code := rpc.CodeBusy
@@ -382,11 +384,11 @@ func (m *termManager) closeWorkspace(wsID string) {
 	}
 }
 
-// restart は終わったプライマリターミナルに新しいシェルを始める（termId はそのまま）。
+// restart は終わったプライマリターミナルに新しいシェルを始める（termId はそのまま）。フォルダは、そのペインの最後の cwd。
 // shell は Window が渡したシェル（nil なら渡していない。shell.go）。
 func (m *termManager) restart(t *terminal, shell *string) (any, error) {
 	t.mu.Lock()
-	primary, alive, wsID, cols, rows := t.primary, t.alive, t.wsID, t.cols, t.rows
+	primary, alive, wsID, cols, rows, dir := t.primary, t.alive, t.wsID, t.cols, t.rows, t.cwd
 	t.mu.Unlock()
 	if !primary {
 		return nil, rpc.Errorf(rpc.CodeDenied, "only a primary terminal can be restarted: %s", t.id)
@@ -394,11 +396,10 @@ func (m *termManager) restart(t *terminal, shell *string) (any, error) {
 	if alive {
 		return nil, rpc.Errorf(rpc.CodeBusy, "the shell is still running: %s", t.id)
 	}
-	dir, ok := m.srv.ws.folderOf(wsID)
-	if !ok {
+	if !m.srv.ws.has(wsID) {
 		return nil, rpc.Errorf(rpc.CodeNotFound, "no such workspace: %s", wsID)
 	}
-	if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
+	if fi, err := os.Stat(dir); dir == "" || err != nil || !fi.IsDir() {
 		// フォルダが無くなっていたら、start_dir（それも無ければ ~）で始める。
 		dir = m.srv.ws.startDir()
 	}
@@ -722,9 +723,20 @@ func (ss *session) termRequest(req *rpc.Message) (res any, err error, handled bo
 		Data   string  `json:"data"`
 		Path   *string `json:"path"`
 		Shell  *string `json:"shell"` // term.restart：始めるシェル（shell.go）
+		// WorkspaceID は term.cd だけ：あれば、termId の代わりに、そのワークスペースのフォーカスしているターミナルのペインに打つ
+		WorkspaceID string `json:"workspaceId"`
 	}
 	if err := json.Unmarshal(req.Params, &p); err != nil {
 		return nil, rpc.Errorf(rpc.CodeInvalidParams, "invalid params: %v", err), true
+	}
+	if req.Method == "term.cd" && p.WorkspaceID != "" {
+		// ツリーの「ここへ移動」は、ツリーの根（フォルダ）を求めた元のペイン（フォーカスしているターミナルのペイン。focus.go）に打つ。
+		// そのシェルが cd すれば、フォルダとツリーが切り替わる。termId は、workspaceId を知らない古い serve のためのもの
+		ft, ok := ss.srv.ws.focusTermOf(p.WorkspaceID)
+		if !ok || ft == nil {
+			return nil, rpc.Errorf(rpc.CodeNotFound, "no such workspace: %s", p.WorkspaceID), true
+		}
+		p.TermID = ft.id
 	}
 	t, err := m.get(p.TermID)
 	if err != nil {
