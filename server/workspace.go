@@ -388,7 +388,7 @@ func (w *wsManager) recomputeLocked() {
 }
 
 // buildWorkspaces はワークスペースの一覧を作る。分割したターミナルは属するワークスペースごとにまとめる。
-// フォルダ（Folder・Kind・Name・Branch）は、フォーカスしているペイン（focusSource）のシェルの cwd から、ここで求める。
+// フォルダ（Folder・Kind・Name・Branch）は、フォーカスしているペインのシェルの cwd から、最後に fillFolder が求める。
 func buildWorkspaces(states []*wsState, terms []*terminal, home string) map[string]*wsInfo {
 	next := map[string]*wsInfo{}
 	for _, st := range states {
@@ -437,25 +437,31 @@ func buildWorkspaces(states []*wsState, terms []*terminal, home string) map[stri
 		x.Layout = layoutReconcile(layouts[id], live)
 	}
 	for _, st := range states {
-		x := next[st.id]
-		if slices.Contains(layoutPanes(x.Layout), st.focus) {
-			x.Focused = st.focus
-		}
-		isTerm := func(id string) bool { _, ok := x.cwds[id]; return ok }
-		cwd := x.cwds[focusSource(st.focusTerm, x.Layout, st.primary, isTerm)]
-		root, kind, ok := findRoot(normalizePath(cwd), home)
-		if cwd == "" || !ok {
-			continue
-		}
-		name := filepath.Base(root)
-		x.root = root
-		x.Folder, x.Kind, x.Name = &root, &kind, &name
-		x.Display = tildePath(root, home)
-		if kind == "git" {
-			x.Branch, x.Sha, _ = gitHead(root)
-		}
+		fillFolder(next[st.id], st, home)
 	}
 	return next
+}
+
+// fillFolder は、一覧のワークスペース x（ペインと配置は入れてある）に、フォーカスしているペイン（Focused）と、
+// そのペイン（focusSource）のシェルの cwd から求めたフォルダ（Folder・Kind・Name・Display・Branch・Sha）を入れる。
+// cwd が分からなければ、フォルダは未定のまま。
+func fillFolder(x *wsInfo, st *wsState, home string) {
+	if slices.Contains(layoutPanes(x.Layout), st.focus) {
+		x.Focused = st.focus
+	}
+	isTerm := func(id string) bool { _, ok := x.cwds[id]; return ok }
+	cwd := x.cwds[focusSource(st.focusTerm, x.Layout, st.primary, isTerm)]
+	root, kind, ok := findRoot(normalizePath(cwd), home)
+	if cwd == "" || !ok {
+		return
+	}
+	name := filepath.Base(root)
+	x.root = root
+	x.Folder, x.Kind, x.Name = &root, &kind, &name
+	x.Display = tildePath(root, home)
+	if kind == "git" {
+		x.Branch, x.Sha, _ = gitHead(root)
+	}
 }
 
 // diffWorkspaces は前回と今回の差。
