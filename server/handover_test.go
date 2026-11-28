@@ -551,3 +551,56 @@ func TestHandoverVersion1IsReadNotWritten(t *testing.T) {
 		t.Errorf("the shj of the pane that was the first: %+v", c)
 	}
 }
+
+// 引き継いだ時点ですでに終わっているペインは、残す印（keepOnExit）のあるものだけが残る。印の無いもの（#552 より前の serve は、
+// 分割したターミナルを閉じるのを Window に任せていたので、残っていることがある）は、引き継いだ serve が閉じる。
+func TestHandoverClosesEndedPanesWithoutKeepMark(t *testing.T) {
+	t.Setenv("HOME", normalizePath(t.TempDir()))
+	srv, sock := startFast(t)
+	c, nt := termClient(t, sock)
+	ctx := context.Background()
+	type created struct {
+		ID     string `json:"id"`
+		TermID string `json:"termId"`
+	}
+	var kept, stale created
+	for _, x := range []*created{&kept, &stale} {
+		if err := c.Call(ctx, "workspace.create", map[string]any{"argv": []string{"/bin/sh", "-c", "printf done"}}, x); err != nil {
+			t.Fatal(err)
+		}
+	}
+	waitFor(t, "both commands end", func() bool {
+		ended := map[string]bool{}
+		for _, m := range nt.all("term.exit") {
+			var p struct {
+				TermID string `json:"termId"`
+			}
+			json.Unmarshal(*m, &p)
+			ended[p.TermID] = true
+		}
+		return ended[kept.TermID] && ended[stale.TermID]
+	})
+	// 印の無い、終わったペインが残っている状態を作る（この serve は、そういうペインを自分で閉じるので、印を外して作る）
+	tm, err := srv.terms.get(stale.TermID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tm.mu.Lock()
+	tm.keepOnExit = false
+	tm.mu.Unlock()
+
+	handOver(t, c, sock)
+	c2, _ := termClient(t, sock)
+	waitFor(t, "the ended pane without the mark closes with its workspace", func() bool {
+		return listTerms(t, c2)[stale.TermID] == nil && listWS(t, c2).find(stale.ID) == nil
+	})
+	if x := listTerms(t, c2)[kept.TermID]; x == nil || x["alive"] != false {
+		t.Errorf("the kept pane after the handover: %v", x)
+	}
+	if listWS(t, c2).find(kept.ID) == nil {
+		t.Error("the workspace of the kept pane is gone")
+	}
+	if err := c2.Call(ctx, "term.restart", map[string]any{"termId": kept.TermID}, nil); err != nil {
+		t.Errorf("restart the kept pane after the handover: %v", err)
+	}
+}
