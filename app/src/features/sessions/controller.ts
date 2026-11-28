@@ -151,6 +151,8 @@ export function createSessions(deps: {
   const [termEditBusy, setTermEditBusy] = createSignal(false);
   // 「あと何秒」を動かす
   const [now, setNow] = createSignal(Date.now());
+  // 起動したとき、マシンへのつなぎを始め終えたか（それまでは sessions が空なので、入る先を決めるのを待たせる）
+  const [connectsBegun, setConnectsBegun] = createSignal(false);
   const tick = setInterval(() => setNow(Date.now()), 1000);
 
   // await の後は Owner が無いので、onCleanup は先に登録する
@@ -171,6 +173,7 @@ export function createSessions(deps: {
     );
     // 質問の受け口を用意してから、「ローカル」と設定ファイルのマシンにつなぐ
     for (const t of targets()) connect(t);
+    setConnectsBegun(true);
   });
 
   /** マシンごとの shj のフォーカス（今いる GUI のワークスペースが無いとき、入る先を決めるのに使う）。 */
@@ -551,6 +554,8 @@ export function createSessions(deps: {
     now,
     statusOf,
     shjFocuses,
+    /** 起動したとき、マシンへのつなぎを始め終えたか */
+    connectsBegun,
     connect,
     disconnect,
     retry,
