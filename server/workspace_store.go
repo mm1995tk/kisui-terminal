@@ -129,25 +129,28 @@ func savedPanes(st *wsState, x *wsInfo) ([]savedPane, *layoutNode) {
 	return panes, layoutPrune(x.Layout, keep, map[string]bool{})
 }
 
-// layoutRemap は木の葉の id を ids（保存したときの id -> 新しい id）で付け替える。ids に無い葉は外す。全部無くなれば nil。
+// layoutRemap は木の葉の id を ids（保存したときの id -> 新しい id）で付け替える。ids に無い葉は外す（外し方は
+// layoutPrune：隣が場所を埋める）。全部無くなれば nil。
 func layoutRemap(n *layoutNode, ids map[string]string) *layoutNode {
+	known := make(map[string]bool, len(ids))
+	for old, id := range ids {
+		known[old] = id != ""
+	}
+	return layoutRename(layoutPrune(n, known, map[string]bool{}), ids)
+}
+
+// layoutRename は木の写しを作り、葉の id を ids で付け替える（ids に無い葉はそのまま）。形と割合は変えない。
+func layoutRename(n *layoutNode, ids map[string]string) *layoutNode {
 	if n == nil {
 		return nil
 	}
 	if n.isLeaf() {
-		if id := ids[n.Pane]; id != "" {
+		if id, ok := ids[n.Pane]; ok {
 			return leaf(id)
 		}
-		return nil
+		return leaf(n.Pane)
 	}
-	a, b := layoutRemap(n.A, ids), layoutRemap(n.B, ids)
-	switch {
-	case a == nil:
-		return b
-	case b == nil:
-		return a
-	}
-	return &layoutNode{Dir: n.Dir, Ratio: n.Ratio, A: a, B: b}
+	return &layoutNode{Dir: n.Dir, Ratio: n.Ratio, A: layoutRename(n.A, ids), B: layoutRename(n.B, ids)}
 }
 
 func sortStates(l []*wsState) {
