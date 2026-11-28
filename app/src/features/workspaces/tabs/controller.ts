@@ -381,6 +381,24 @@ export function createTabs(deps: {
   const [pickingFor, setPickingFor] = createSignal<string | null>(null);
 
   /**
+   * ワークスペース g の今のターミナルのタブと同じマシンに、新しいターミナルのタブを足すときの始め方（ターミナルのタブが無ければ undefined）。
+   * 今のタブのフォーカスしているペインのシェルの cwd で始める（serve が from から求める。#550）。
+   * from を知らない古い kisui serve は、dir（今のタブのフォルダ。未定なら start_dir）で始める。
+   * 入口ごとにこれを書くと漏れるので（#558）、ここに 1 か所だけ置く。
+   */
+  function startFrom(
+    g: Gws["list"][number],
+  ): { target: string; dir: string | undefined; from: WorkspaceId } | undefined {
+    const up = (m: string) => states()[m]?.kind === "connected";
+    const rep = repTerm(g, untrack(focus), up);
+    if (!rep) return undefined;
+    const folder = untrack(workspaces)[rep.target]?.find(
+      (w) => w.id === rep.ws,
+    )?.folder;
+    return { target: rep.target, dir: folder ?? undefined, from: rep.ws };
+  }
+
+  /**
    * 「+」のメニューで選んだタブを、ワークスペース gid に足す。選んでいないワークスペースなら、先にそこへ移ってから動く。
    * 中身は newTerminalTab・newBrowserTab で、キーを付けるとき（#235）もこの 2 つを使う。
    */
@@ -399,18 +417,8 @@ export function createTabs(deps: {
     // ターミナルのタブが無いワークスペースには、同じマシン・フォルダにする元のタブが無いので、マシンを選ぶ（tab.newPick と同じ）
     else if (what === "terminal.pick" || !rep) void newTerminalTab(gid);
     else {
-      // 今のターミナルのタブと同じマシンの、フォーカスしているペインのシェルの cwd で始める（serve が from から求める。#550）。
-      // from を知らない古い kisui serve は、dir（今のタブのフォルダ。未定なら start_dir）で始める
-      const folder = untrack(workspaces)[rep.target]?.find(
-        (w) => w.id === rep.ws,
-      )?.folder;
-      void newTerminalTab(
-        gid,
-        rep.target,
-        folder ?? undefined,
-        undefined,
-        rep.ws,
-      );
+      const s = startFrom(g);
+      void newTerminalTab(gid, s?.target, s?.dir, undefined, s?.from);
     }
   }
 
@@ -467,16 +475,9 @@ export function createTabs(deps: {
     if (bad) return { error: bad };
     // 今のターミナルのタブと同じマシンなら、「+」のメニューと同じく、フォーカスしているペインの cwd で始める（#558）。別のマシンのフォルダは使えない
     const g = untrack(gws).list.find((x) => x.id === gid);
-    const up = (m: string) => states()[m]?.kind === "connected";
-    const rep = g ? repTerm(g, untrack(focus), up) : undefined;
-    if (rep && rep.target === machine) {
-      const folder = untrack(workspaces)[rep.target]?.find(
-        (w) => w.id === rep.ws,
-      )?.folder;
-      return {
-        key: newTerminalTab(gid, machine, folder ?? undefined, name, rep.ws),
-      };
-    }
+    const st = g ? startFrom(g) : undefined;
+    if (st && st.target === machine)
+      return { key: newTerminalTab(gid, machine, st.dir, name, st.from) };
     return { key: newTerminalTab(gid, machine, undefined, name) };
   }
 
