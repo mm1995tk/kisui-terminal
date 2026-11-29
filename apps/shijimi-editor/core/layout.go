@@ -100,7 +100,7 @@ func (a *Core) SetTreeHidden(on bool) {
 // without it. Pass nil outside a GUI workspace.
 func (a *Core) SetGUIExplorer(f func() error) { a.guiExplorer = f }
 
-// SetGUIChanges sets how Space E (and the "Diff: Go to the changes list"
+// SetGUIChanges sets how Space g c (and the "Diff: Go to the changes list"
 // command) asks the GUI to focus the CHANGES list it shows (SetChangesInGUI).
 // f returns an error when the GUI cannot (a kisui that does not know the
 // request); nothing moves then. Pass nil outside a GUI workspace.

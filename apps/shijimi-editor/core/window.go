@@ -170,29 +170,6 @@ func (a *Core) NormalizeSplit() {
 	}
 }
 
-// windowKey runs Space w <key> (Helix's window menu).
-func (a *Core) windowKey(key string) []Effect {
-	a.onLeft = false // acts on the file, not on the left side of diff mode
-	if a.single {
-		return nil
-	}
-	switch key {
-	case "v", "s":
-		return a.SplitOpen()
-	case "h", "left":
-		return a.FocusPane(0)
-	case "l", "right":
-		return a.FocusPane(1)
-	case "w":
-		return a.focusOtherPane()
-	case "q":
-		a.closeSplit(false)
-	case "o":
-		a.closeSplit(true)
-	}
-	return nil
-}
-
 // toggleEditorSplit is Ctrl+\: split, or go back to one pane.
 func (a *Core) toggleEditorSplit() []Effect {
 	if a.Split {
@@ -211,14 +188,4 @@ func (a *Core) openFileHere(path string) bool {
 		return true
 	}
 	return a.OpenFile(path)
-}
-
-// WindowItems is the Space w menu.
-var WindowItems = []SpaceItem{
-	{"v", "win.item.split", false},
-	{"h", "win.item.left", false},
-	{"l", "win.item.right", false},
-	{"w", "win.item.other", false},
-	{"q", "win.item.close", false},
-	{"o", "win.item.only", false},
 }

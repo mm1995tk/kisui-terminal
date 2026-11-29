@@ -17,7 +17,7 @@ While in [diff mode](review.md), a header is added at the top and a help line ab
 
 - `Ctrl+E`: move focus between the file tree and the editor.
 - `Space e` (Helix mode): move to the file tree.
-- `Space E` (Helix mode): in diff mode, move to CHANGES. Outside diff mode, move to the file tree.
+- `Space g c` (Helix mode): in diff mode, move to CHANGES.
 - `Esc` in the file tree: go back to the editor.
 - `Alt+I` (also `Space i` in Helix mode): move to the suggestions panel. Press it again to close.
 - Clicking with the mouse also moves focus there.
@@ -73,12 +73,12 @@ There is no tab bar. The files you have opened are kept in a list, and only the 
 
 | Key | Action |
 | --- | --- |
-| `Space b` (Helix mode) / Quick Open | Pick from the open files / any file |
+| `Space b b` (Helix mode) / Quick Open | Pick from the open files / any file |
 | `ga` (Helix mode) / `Ctrl+Tab` | Go back and forth between the last file and this one |
 | `Ctrl+O` / `Ctrl+I` | Go back / forward to where you jumped from |
 | `Ctrl+W` | Close the current file (remove it from the list) |
 
-`Ctrl+Tab` only reaches shijimi on terminals that support the kitty keyboard protocol. Elsewhere use `ga` or `Space b`.
+`Ctrl+Tab` only reaches shijimi on terminals that support the kitty keyboard protocol. Elsewhere use `ga` or `Space b b`.
 
 ## Split editor
 
@@ -92,7 +92,7 @@ You can split the editor into two panes side by side, to read two files together
 
 `:vsplit` (`:vs`) and `:only` do the same from the command line, and the command palette has them too. (`Ctrl+W` is "close the file", so the Helix `Ctrl+W` window keys are under `Space w` instead.)
 
-- `Space b`, `ga` / `Ctrl+Tab` and `Ctrl+O` / `Ctrl+I` act on the focused pane. Each pane keeps its own last file for `ga`. The other pane is not touched; a file the other pane shows is swapped into this pane.
+- `Space b b`, `ga` / `Ctrl+Tab` and `Ctrl+O` / `Ctrl+I` act on the focused pane. Each pane keeps its own last file for `ga`. The other pane is not touched; a file the other pane shows is swapped into this pane.
 - The same file is never in both panes. Opening a file that the other pane shows (from the file tree, for example) moves the focus to that pane.
 - `Ctrl+W` closes the focused pane's file. The split closes too, and the other file fills the area.
 - The two panes are the same width (the mouse cannot resize them). The split needs an editor area at least 41 columns wide.

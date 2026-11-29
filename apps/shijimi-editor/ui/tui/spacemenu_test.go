@@ -11,8 +11,12 @@ import (
 
 func TestMenuOverlay(t *testing.T) {
 	a := newTestApp(t, "x\n")
-	items := a.SpaceMenuItems()
-	ov := core.MenuOverlay(msg.S(" Space"), items)
+	a.Pending = " "
+	title, items, ok := a.SpaceMenu()
+	if !ok {
+		t.Fatal("no guide after Space")
+	}
+	ov := core.MenuOverlay(title, items)
 	if ov.Kind != screen.OverlayMenu || tr(ov.Title) != " Space" || ov.Pane != "" || ov.At != nil || len(ov.Items) != len(items) {
 		t.Fatalf("overlay = %+v", ov)
 	}

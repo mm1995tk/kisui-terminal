@@ -14,11 +14,11 @@ How you open it decides the first pair.
 
 | Key | First pair | Requires |
 | --- | --- | --- |
-| `Space G`, `Ctrl+G`, `:gitdiff` | `HEAD` ← working tree | `git` |
-| `Space g`, `:pr`, `:pr <number>` | PR base ← working tree | `git`, `gh` (after `gh auth login`) |
+| `Space g h`, `Ctrl+G`, `:gitdiff` | `HEAD` ← working tree | `git` |
+| `Space g p`, `:pr`, `:pr <number>` | PR base ← working tree | `git`, `gh` (after `gh auth login`) |
 
-- `Space x` (`x` in CHANGES, `:gitdiff cycle`) switches to the next pair in the order of the table above.
-- When the current branch has no pull request, only `HEAD` ← working tree is available. `Space x` says "This branch has no pull request" and stays.
+- `Space g x` (`x` in CHANGES, `:gitdiff cycle`) switches to the next pair in the order of the table above.
+- When the current branch has no pull request, only `HEAD` ← working tree is available. `Space g x` says "This branch has no pull request" and stays.
 - `:gitdiff head`, `:gitdiff pr` and `:gitdiff pr-head` open a pair directly (`HEAD` ← working tree, PR base ← working tree, PR base ← `HEAD`). When it is already open, they reload the list.
 - Pressing the key you opened it with (the key of the pair with the same left side) while diff mode is open closes it. Pressing the other key switches to its first pair.
 - When the right side is the working tree, you can edit and save the right side (the working tree file) in place.
@@ -65,7 +65,7 @@ When you open a file from CHANGES, the cursor is placed on the first changed lin
 For a change that only removes lines, it is placed on the line after it.
 A file already open in a tab keeps its cursor position.
 
-In Helix mode, `Space E` moves to CHANGES. From the file tree, `Tab` also moves there.
+In Helix mode, `Space g c` moves to CHANGES. From the file tree, `Tab` also moves there.
 
 ### Split and Unified
 
@@ -122,7 +122,7 @@ The left (base) uses the deletion color, and the right (current file) uses the a
 PR base ← working tree gives the diff shown on GitHub's PR page plus your uncommitted changes. PR base ← `HEAD` is the diff shown on GitHub's PR page, once everything is pushed.
 Even if you merge the base branch, the diff shows only your own changes.
 
-The pull request opened with `Space g` is chosen as follows:
+The pull request opened with `Space g p` is chosen as follows:
 
 - If the current branch has exactly one pull request, it opens that one without showing a list.
 - If it has several, you choose from a list of only those pull requests.
@@ -252,8 +252,8 @@ The body of a comment, reply or review is written in an input box. Below the inp
 | `l` | Open the file. On a folder row, open it |
 | `s` | Toggle split / unified |
 | `r` | Refresh the list (for a pull request, it may pull as in the table above) |
-| `x` | Switch what is compared (same as `Space x`) |
-| `Space G` / `Space g` | Switch the comparison base, or close |
+| `x` | Switch what is compared (same as `Space g x`) |
+| `Space g h` / `Space g p` | Switch the comparison base, or close |
 | `Space v` | Review menu |
 | `Tab` | To the file tree |
 | `Esc` | To the editor |

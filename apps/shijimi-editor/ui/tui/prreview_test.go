@@ -117,12 +117,15 @@ func TestSpaceVMenu(t *testing.T) {
 	if len(a.Gd.Rv.Pending) != 1 || !a.Gd.Rv.Pending[0].File {
 		t.Fatal("file comment not added")
 	}
-	// outside a pull request, Space v explains itself
+	// outside a pull request, the guide has no Space v and the key does nothing
 	a.OpenDiff(core.BaseHead)
 	press(a, " ")
+	if strings.Contains(ansi.Strip(a.render()), "レビュー（PR）") {
+		t.Error("Space menu shows v outside a pull request")
+	}
 	press(a, "v")
-	if a.Pending != "" || !strings.Contains(tr(a.Msg), "PR の base と比べているとき") {
-		t.Errorf("pending=%q msg=%q", a.Pending, a.Msg)
+	if a.Pending != "" {
+		t.Errorf("pending=%q", a.Pending)
 	}
 }
 
@@ -318,7 +321,7 @@ func TestPendingCommentsSurviveHeadBase(t *testing.T) {
 	a.OpenDiff(core.BaseHead)
 	a.HandlePRFound(core.PrFoundMsg{Seq: a.Gd.PrSeq, Num: 7, Pr: pr})
 	if len(a.Gd.Rv.Pending) != 1 {
-		t.Fatal("Space G then Space g lost the comment")
+		t.Fatal("Space g h then Space g p lost the comment")
 	}
 	// another pull request asks first
 	other := &core.PrInfo{Number: 8, HeadRefName: "feature", BaseRefName: "main"}

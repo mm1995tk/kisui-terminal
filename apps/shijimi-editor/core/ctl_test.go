@@ -137,20 +137,20 @@ func TestCtlChangesKeyActsOnlyWhenTheGUIShowsTheList(t *testing.T) {
 	}
 }
 
-func TestSpaceEAsksTheGUIChanges(t *testing.T) {
+func TestSpaceGCAsksTheGUIChanges(t *testing.T) {
 	a := newApp(t.TempDir(), "")
 	calls := 0
 	a.SetGUIChanges(func() error { calls++; return nil })
 	a.Gd.On, a.Gd.Base = true, BaseHead
 	a.SetChangesInGUI(true)
-	a.SpaceMode("E")
+	a.SpaceMode("g", "c")
 	a.focusChangesList()
 	if calls != 2 || a.Focus == FocusChanges {
 		t.Errorf("calls=%d focus=%v", calls, a.Focus)
 	}
 	// The diff mode against a pull request keeps the shj's own list.
 	a.Gd.Base = BasePR
-	a.SpaceMode("E")
+	a.SpaceMode("g", "c")
 	if calls != 2 || a.Focus != FocusChanges {
 		t.Errorf("PR: calls=%d focus=%v", calls, a.Focus)
 	}

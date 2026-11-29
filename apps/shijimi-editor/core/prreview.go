@@ -195,65 +195,21 @@ func (a *Core) CommentMark(t *Tab) func(row int) string {
 	}
 }
 
-// ---- the Space v menu ----
-
-var ReviewItems = []SpaceItem{
-	{"c", "rv.item.comment", true},
-	{"C", "rv.item.filecomment", true},
-	{"t", "rv.item.thread", false},
-	{"v", "rv.item.viewed", false},
-	{"A", "rv.item.approve", false},
-	{"R", "rv.item.request", false},
-	{"S", "rv.item.commentonly", false},
-	{"y", "rv.item.copyurl", false},
-	{"o", "rv.item.openurl", false},
-}
-
-// openReviewMenu handles Space v.
-func (a *Core) openReviewMenu() []Effect {
-	if !a.PrShown() {
-		a.InfoText(msg.T("rv.needpr"))
-		return nil
-	}
-	a.Pending = "space v"
-	return nil
-}
+// ---- the Space v menu (its rows are in spaceTree) ----
 
 // ReviewCommand runs Space v <key> from the command palette.
 func (a *Core) ReviewCommand(key string) []Effect {
 	if !a.PrShown() {
-		return a.openReviewMenu() // says where reviewing works
+		a.InfoText(msg.T("rv.needpr")) // says where reviewing works
+		return nil
 	}
 	return a.ReviewKey(key)
 }
 
-// ReviewKey runs the command of Space v <key>.
+// ReviewKey runs Space v <key>.
 func (a *Core) ReviewKey(key string) []Effect {
-	a.onLeft = false // acts on the file, not on the left side of diff mode
-	if !a.PrShown() {
-		return nil
-	}
-	switch key {
-	case "c":
-		return a.commentLines()
-	case "C":
-		return a.commentFile()
-	case "t":
-		return a.openThread()
-	case "v":
-		return a.toggleViewed()
-	case "A":
-		return a.startSubmit("APPROVE")
-	case "R":
-		return a.startSubmit("REQUEST_CHANGES")
-	case "S":
-		return a.startSubmit("COMMENT")
-	case "y":
-		return a.copyPRURL()
-	case "o":
-		return a.openPRURL()
-	}
-	return nil
+	a.Pending = spaceGroupPending("v")
+	return a.spaceKey(key)
 }
 
 // reviewTarget is the file a review command acts on: the selected one in

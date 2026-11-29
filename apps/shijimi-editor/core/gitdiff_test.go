@@ -410,7 +410,7 @@ func TestStalePRLookupIsDropped(t *testing.T) {
 		t.Fatal("no lookup")
 	}
 	seq := a.Gd.PrSeq
-	a.closeDiff() // Space G before gh answers
+	a.closeDiff() // Space g h before gh answers
 	a.HandlePRFound(PrFoundMsg{Seq: seq, Pr: &PrInfo{Number: 3, BaseRefName: "main"}})
 	if a.Gd.On || a.Gd.Base == BasePR {
 		t.Errorf("a lookup answered after closing reopened the mode: on=%v base=%s", a.Gd.On, a.Gd.Base)

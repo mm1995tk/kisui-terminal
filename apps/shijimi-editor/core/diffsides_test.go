@@ -42,7 +42,7 @@ func changedPaths(a *App) string {
 	return strings.Join(got, ",")
 }
 
-// Space x goes round PR base <- working tree, PR base <- HEAD and HEAD <-
+// Space g x goes round PR base <- working tree, PR base <- HEAD and HEAD <-
 // working tree, and each pair lists its own changes.
 func TestCycleSides(t *testing.T) {
 	a, _ := sidesApp(t)
@@ -53,9 +53,9 @@ func TestCycleSides(t *testing.T) {
 		t.Fatalf("PR <- work shows %q (read-only %v)", string(a.Cur().Buf.Lines[0]), a.Cur().ReadOnlyShown())
 	}
 
-	keys(a, "space", "x")
+	keys(a, "space", "g", "x")
 	if a.Sides() != (Sides{BasePR, RightHead}) || !a.Gd.Loading {
-		t.Fatalf("Space x: sides=%v loading=%v", a.Sides(), a.Gd.Loading)
+		t.Fatalf("Space g x: sides=%v loading=%v", a.Sides(), a.Gd.Loading)
 	}
 	loadSides(a)
 	// what is not committed is not in the list: no u.txt
@@ -75,9 +75,9 @@ func TestCycleSides(t *testing.T) {
 	}
 
 	// HEAD <- working tree
-	keys(a, "space", "x")
+	keys(a, "space", "g", "x")
 	if a.Sides() != (Sides{BaseHead, RightWork}) {
-		t.Fatalf("Space x: sides=%v", a.Sides())
+		t.Fatalf("Space g x: sides=%v", a.Sides())
 	}
 	loadSides(a)
 	if changedPaths(a) != "a.txt,u.txt" || a.Cur().ReadOnlyShown() || a.curTab().head != nil {
@@ -86,7 +86,7 @@ func TestCycleSides(t *testing.T) {
 
 	// back to the pull request: the branch's pull request is looked up first
 	if cmd := a.CycleSides(); cmd == nil || a.Sides() != (Sides{BaseHead, RightWork}) {
-		t.Fatalf("Space x from HEAD: cmd=%v sides=%v", cmd, a.Sides())
+		t.Fatalf("Space g x from HEAD: cmd=%v sides=%v", cmd, a.Sides())
 	}
 	a.handleBranchPRs(branchPRsMsg{seq: a.Gd.PrSeq, prs: []prSummary{{Number: 7}}, quiet: true})
 	pr := &PrInfo{ID: "PR_1", Number: 7, State: "OPEN", BaseRefName: "main", HeadRefName: "feature", HeadRefOid: gitOut(t, a.Root, "rev-parse", "HEAD")}
@@ -96,7 +96,7 @@ func TestCycleSides(t *testing.T) {
 	}
 }
 
-// Without a pull request of the branch, Space x stays at HEAD <- working tree
+// Without a pull request of the branch, Space g x stays at HEAD <- working tree
 // and says why.
 func TestCycleSidesWithoutPR(t *testing.T) {
 	a, _ := gitDiffApp(t)
@@ -113,7 +113,7 @@ func TestCycleSidesWithoutPR(t *testing.T) {
 func TestHeadSideIsReadOnly(t *testing.T) {
 	a, file := sidesApp(t)
 	a.Focus = FocusEditor
-	keys(a, "space", "x")
+	keys(a, "space", "g", "x")
 	loadSides(a)
 	h := a.Cur()
 	keys(a, "i", "z", "esc", "d")

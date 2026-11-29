@@ -18,8 +18,8 @@ import (
 
 // Diff mode: the whole editor switches to showing changes between two sides.
 // The left (before) is HEAD or the base of a pull request, the right (after)
-// is the working tree or HEAD; the pairs are in sideCycle, and Space x (x in
-// CHANGES) goes round them. Space G opens HEAD <- working tree, Space g the
+// is the working tree or HEAD; the pairs are in sideCycle, and Space g x (x in
+// CHANGES) goes round them. Space g h opens HEAD <- working tree, Space g p the
 // pull request's base <- working tree. A header line names the two sides, the
 // sidebar gains a CHANGES tree below the file tree, a changed file opens as a
 // full-file diff whose right side is the live (editable) buffer, or the file
@@ -45,7 +45,7 @@ const (
 // Sides is a pair of sides diff mode compares: Left (Base*) <- Right (Right*).
 type Sides struct{ Left, Right string }
 
-// sideCycle is the pairs Space x goes round, in order. Both sides HEAD is no
+// sideCycle is the pairs Space g x goes round, in order. Both sides HEAD is no
 // pair; the pairs with the pull request's base need a pull request.
 var sideCycle = []Sides{
 	{BasePR, RightWork},   // what the pull request becomes once everything here is pushed
@@ -581,7 +581,7 @@ func (g *gitDiff) keepSelVisible(h int) {
 
 // ---- mode switch ----
 
-// OpenDiff handles Space G (base HEAD) and Space g (base PR): it opens diff
+// OpenDiff handles Space g h (base HEAD) and Space g p (base PR): it opens diff
 // mode, HEAD <- working tree or the pull request's base <- working tree. It
 // closes the mode when its left side already is base, and otherwise switches
 // to that pair.
@@ -612,7 +612,7 @@ func normRight(r string) string {
 // Sides is the pair diff mode compares now.
 func (a *Core) Sides() Sides { return Sides{a.Gd.Base, a.Gd.RightSide()} }
 
-// CycleSides is Space x (x in CHANGES): diff mode moves on to the next pair
+// CycleSides is Space g x (x in CHANGES): diff mode moves on to the next pair
 // of sideCycle. From HEAD <- working tree it looks up the branch's pull
 // request first, and stays where it is when the branch has none.
 func (a *Core) CycleSides() []Effect {
@@ -962,7 +962,7 @@ func (a *Core) ToggleSplit() {
 // gitDiffCommand handles ":gitdiff [on|off|head|pr|pr-head|cycle|split|unified]".
 // head (on), pr and pr-head open the pair they name (HEAD <- working tree,
 // the pull request's base <- working tree, the pull request's base <- HEAD),
-// or reload it when it is already shown; cycle is Space x.
+// or reload it when it is already shown; cycle is Space g x.
 func (a *Core) gitDiffCommand(arg string) []Effect {
 	f := strings.Fields(arg)
 	if len(f) == 0 {
@@ -1045,17 +1045,8 @@ func (a *Core) showFirstChange(t *Tab) {
 func (a *Core) handleChangesKey(msg Key) []Effect {
 	g := &a.Gd
 	key := msg.String()
-	if a.Pending == "space v" {
-		a.Pending = ""
-		return a.ReviewKey(key)
-	}
-	if a.Pending == "space w" {
-		a.Pending = ""
-		return a.windowKey(key)
-	}
-	if a.Pending == " " {
-		a.Pending = ""
-		return a.SpaceMode(key)
+	if a.InSpaceTree() {
+		return a.spaceKey(key)
 	}
 	switch key {
 	case "up", "k":

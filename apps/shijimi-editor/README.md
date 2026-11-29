@@ -15,7 +15,7 @@ The UI is in English by default. To switch it to Japanese, set `ui-language = "j
 - **File tree** (shows Git status as M / U / A)
 - **LSP**: diagnostics, completion, hover, signature help, go to definition, references, rename, code actions, symbol list, formatting
 - **LSP configuration** is written in a `languages.toml` that is compatible with Helix's (`.shijimi-editor/languages.toml` or `~/.config/shijimi-editor/languages.toml`). If you are coming from Helix, copy your `languages.toml` to `~/.config/shijimi-editor/`
-- **Diff mode** (`Space G` / `Ctrl+G` compares the working tree with `HEAD`; `Space g` / `:pr` compares it with the base of a pull request; `Space x` switches what is compared, among PR base ← working tree, PR base ← `HEAD` and `HEAD` ← working tree): switches the whole editor to diff mode. Changed files are listed in a tree (CHANGES), and a changed file opens as the **whole file** in a split (or unified) diff. The right side is editable when it is the working tree. The bar on the right edge shows where the changes are, and the parts that changed inside a line are highlighted (see below)
+- **Diff mode** (`Space g h` / `Ctrl+G` compares the working tree with `HEAD`; `Space g p` / `:pr` compares it with the base of a pull request; `Space g x` switches what is compared, among PR base ← working tree, PR base ← `HEAD` and `HEAD` ← working tree): switches the whole editor to diff mode. Changed files are listed in a tree (CHANGES), and a changed file opens as the **whole file** in a split (or unified) diff. The right side is editable when it is the working tree. The bar on the right edge shows where the changes are, and the parts that changed inside a line are highlighted (see below)
 - **Image preview** (PNG / JPEG / GIF / BMP / WebP / TIFF)
 - **Markdown preview** (`Space m` / `:preview`): renders headings, lists, code and tables, and shows them beside the buffer you are editing. Press it again to show only the preview at full width. Mermaid code blocks are shown as diagrams, and an image written alone on a line is shown as an image (see below)
 - **Send the current context to an agent** (`Space a` / `Alt+A` / command palette): formats the selection (or the cursor line) as `path:line-line`, the text, and the diagnostics on those lines, and after you check it in a preview, pastes it into the terminal panel (it does not press Enter)
@@ -207,31 +207,31 @@ An image written alone on a line, `![alt](path)`, is shown as an image in the sa
 | `]d` `[d` | Next / previous diagnostic |
 | `ga` | Go back and forth between the last file and this one |
 | `/` `?` `n` `N` `*` | Search |
+| `K` | Hover. While it is shown, scroll with `Ctrl+D` / `Ctrl+U` (`PgDn` / `PgUp`, wheel); copy the Markdown source with `y` or by clicking `[Copy]` at the top right of the frame |
 | `Ctrl+C` | Toggle a line comment |
 | `:` | Commands (table below) |
 
 ### Space menu
 
-When you press `Space`, a popup at the bottom right of the editor area lists the keys you can press next. Close it with `Esc` or any key with no assignment.
+When you press `Space`, a popup at the bottom right of the editor area lists the keys you can press next (only the ones that work now). Close it with `Esc` or any key with no assignment. A group key (`b` `l` `g` `v` `w` `o` `q`) opens the list of its keys, for example `Space b s` saves.
 
 | Key | Action |
 | --- | --- |
 | `Space f` | Open a file |
-| `Space b` | Open buffers |
-| `Space w` | Window (split) menu: `v` split the editor in two side by side, `h` `l` `w` move the focus, `q` `o` close the split |
-| `Space e` | Go to the file tree |
-| `Space k` | Hover. While it is shown, scroll with `Ctrl+D` / `Ctrl+U` (`PgDn` / `PgUp`, wheel); copy the Markdown source with `y` or by clicking `[Copy]` at the top right of the frame |
-| `Space r` | Rename |
-| `Space .` | Code actions (apply a diagnostic hint) |
-| `Space s` / `Space S` | Symbol list (in the file / in the whole project) |
-| `Space d` | Diagnostics list |
+| `Space b` | Buffers and files: `b` open buffers, `s` save, `S` save all, `n` new file, `d` close, `o` close the others, `D` close all, `r` reload from disk, `y` / `Y` copy the relative / absolute path |
 | `Space /` | Search and replace in the whole project (floating window; see "Search in files") |
-| `Space g` | Open / close diff mode (compared with the base of the pull request) |
+| `Space e` | Go to the file tree |
+| `Space t` | Toggle the terminal |
 | `Space m` | Toggle the Markdown preview (side by side → full width → closed) |
-| `Space G` | Open / close diff mode (compared with `HEAD`) |
-| `Space x` | In diff mode, switch what is compared (PR base ← working tree → PR base ← `HEAD` → `HEAD` ← working tree) |
+| `Space a` | Send the current context to the agent |
+| `Space i` | Go to / close the suggestions panel |
+| `Space y` `Space p` `Space P` | Copy to / paste from the system clipboard (after / before) |
+| `Space l` | LSP: `r` rename, `.` code actions (apply a diagnostic hint), `s` / `S` symbol list (in the file / in the whole project), `d` diagnostics list, `f` format, `p` signature help, `R` restart the language server |
+| `Space g` | Diff mode: `p` open / close it compared with the base of the pull request, `h` open / close it compared with `HEAD`, `x` switch what is compared (PR base ← working tree → PR base ← `HEAD` → `HEAD` ← working tree), `c` go to CHANGES |
 | `Space v` | Review menu (when comparing with the base of a pull request) |
-| `Space y` `Space p` | Copy to / paste from the system clipboard |
+| `Space w` | Window: `v` split the editor in two side by side, `h` `l` `w` move the focus, `q` `o` close the split, `r` resize mode, `b` show / hide the file tree |
+| `Space o` | Settings: `t` switch the theme, `r` reload the config files |
+| `Space q` | Quit: `q` quit (not while files have unsaved changes), `Q` quit without saving, `w` save all and quit |
 | `Space ?` | Command palette |
 
 ### Insert mode
@@ -255,8 +255,8 @@ When you press `Space`, a popup at the bottom right of the editor area lists the
 | `Alt+R` | Pane resize mode (`←→` `↑↓` (`hjkl`) move the borders of the focused pane, `<` `>` boundary between the editor and the preview, `=` defaults, `Esc` to finish). You can also drag the borders with the mouse. The sizes are kept until you quit the editor |
 | `Ctrl+S` | Save |
 | `Ctrl+W` | Close the current file (remove it from the list of open files) |
-| `Ctrl+Tab` | Go back and forth between the last file and this one. It needs a terminal that supports the kitty keyboard protocol; elsewhere use `ga` in Helix mode, or `Space b` |
-| `Ctrl+\` | Split the editor into two panes side by side / close the split (`Ctrl+1` / `Ctrl+2` move the focus). In Helix mode: `Space w v`, `Space w h` `l` `w`, `Space w q` `o`; also `:vsplit` and `:only`. Each pane has its own title line, and `Space b`, `ga` / `Ctrl+Tab`, `Ctrl+O` / `Ctrl+I` act on the focused pane. At most two panes, side by side; the same file is not shown in both. Not available in diff mode (one pane then; there, `Ctrl+1` / `Ctrl+2` and `Space w h` `l` `w` move the cursor between the left and right sides of the diff) |
+| `Ctrl+Tab` | Go back and forth between the last file and this one. It needs a terminal that supports the kitty keyboard protocol; elsewhere use `ga` in Helix mode, or `Space b b` |
+| `Ctrl+\` | Split the editor into two panes side by side / close the split (`Ctrl+1` / `Ctrl+2` move the focus). In Helix mode: `Space w v`, `Space w h` `l` `w`, `Space w q` `o`; also `:vsplit` and `:only`. Each pane has its own title line, and `Space b b`, `ga` / `Ctrl+Tab`, `Ctrl+O` / `Ctrl+I` act on the focused pane. At most two panes, side by side; the same file is not shown in both. Not available in diff mode (one pane then; there, `Ctrl+1` / `Ctrl+2` and `Space w h` `l` `w` move the cursor between the left and right sides of the diff) |
 | `Ctrl+Q` | Quit |
 
 ### File tree
@@ -273,14 +273,14 @@ Diff mode compares two sides: the left (before) is `HEAD` or the base of the pul
 | PR base ← `HEAD` | The pull request as a reviewer sees it now (when everything is pushed) |
 | `HEAD` ← working tree | The changes not committed yet (includes untracked files) |
 
-The PR base is `git merge-base <PR base> HEAD`. The key you open diff mode with decides the first pair, and `Space x` (`x` in CHANGES, `:gitdiff cycle`) switches to the next pair in the order of the table. Pressing the key you opened it with closes it, and pressing the other key switches to its pair.
+The PR base is `git merge-base <PR base> HEAD`. The key you open diff mode with decides the first pair, and `Space g x` (`x` in CHANGES, `:gitdiff cycle`) switches to the next pair in the order of the table. Pressing the key you opened it with closes it, and pressing the other key switches to its pair.
 
 | Key | First pair |
 | --- | --- |
-| `Space G` / `Ctrl+G` / `:gitdiff` | `HEAD` ← working tree |
-| `Space g` / `:pr [number]` | PR base ← working tree. Opens the PR of the current branch. For a PR on another branch, run `gh pr checkout` first (needs `gh`) |
+| `Space g h` / `Ctrl+G` / `:gitdiff` | `HEAD` ← working tree |
+| `Space g p` / `:pr [number]` | PR base ← working tree. Opens the PR of the current branch. For a PR on another branch, run `gh pr checkout` first (needs `gh`) |
 
-- When the current branch has no pull request, only `HEAD` ← working tree is available: `Space x` says so and stays.
+- When the current branch has no pull request, only `HEAD` ← working tree is available: `Space g x` says so and stays.
 - `:gitdiff head`, `:gitdiff pr` and `:gitdiff pr-head` open a pair directly (`HEAD` ← working tree, PR base ← working tree, PR base ← `HEAD`).
 - From the top, the screen is the header (the two sides compared, such as `main (PR base) ← HEAD`), the sidebar and the diff, the help line (the keys you can use now), and the status line.
 - The sidebar is split 7:3 vertically, and **CHANGES** (a tree of the changed files) appears in the lower 3. A folder with a single child is collapsed like `internal/config`. `Tab` moves between it and the file tree.

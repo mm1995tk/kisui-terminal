@@ -51,7 +51,7 @@ Press `:` in normal mode to enter a command.
 
 | Command | Action |
 | --- | --- |
-| `:gitdiff [on\|off\|head\|pr\|pr-head\|cycle\|split\|unified]` (`:gd` `:review`) | Toggle diff mode (`HEAD` ← working tree). `head` (`on`), `pr` and `pr-head` open `HEAD` ← working tree, PR base ← working tree and PR base ← `HEAD`; `cycle` switches what is compared (`Space x`); `split` / `unified` toggle the view |
+| `:gitdiff [on\|off\|head\|pr\|pr-head\|cycle\|split\|unified]` (`:gd` `:review`) | Toggle diff mode (`HEAD` ← working tree). `head` (`on`), `pr` and `pr-head` open `HEAD` ← working tree, PR base ← working tree and PR base ← `HEAD`; `cycle` switches what is compared (`Space g x`); `split` / `unified` toggle the view |
 | `:pr [number]` | Compare with the base of a pull request in diff mode. Without a number, choose from a list |
 
 ## Agent

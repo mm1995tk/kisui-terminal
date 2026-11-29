@@ -104,32 +104,37 @@ The number of cursors is shown at the right of the status bar.
 
 ## Space menu
 
-Press `Space`, then one of the following keys.
+Press `Space`, then one of the following keys. A key runs its action at once, except a group key, which opens the next list, and you press one of its keys (for example `Space b s` saves). The menu shows only the keys that work now (for example, the keys that edit text are hidden while the Markdown preview fills the editor).
 
 | Key | Action |
 | --- | --- |
 | `Space f` | Open a file (Quick Open) |
-| `Space b` | List of open buffers |
-| `Space w` | Window menu: `v` split the editor in two, `h` `l` `w` move the focus, `q` `o` close the split |
-| `Space e` | Move to the file tree |
-| `Space E` | Move to CHANGES (in diff mode; outside diff mode, move to the file tree) |
-| `Space k` | Hover |
-| `Space r` | Rename (LSP) |
-| `Space .` | Code actions (LSP. Apply diagnostic hints) |
-| `Space s` / `Space S` | Symbol list (LSP. In the file / whole project) |
-| `Space d` | List of diagnostics |
+| `Space b` | Group: buffers and files (below) |
 | `Space /` | Search / replace in the whole project (floating window. [Files and search](files.md)) |
-| `Space c` | Toggle line comment |
+| `Space e` | Move to the file tree |
 | `Space t` | Toggle the terminal |
-| `Space g` | Open / close diff mode (compared with the base of the pull request) |
-| `Space G` | Open / close diff mode (compared with `HEAD`) |
-| `Space x` | In diff mode, switch what is compared (PR base ← working tree → PR base ← `HEAD` → `HEAD` ← working tree) |
-| `Space v` | Review menu (when the comparison is with the base of a pull request. [Diff mode](review.md)) |
 | `Space m` | Toggle the Markdown preview (side by side → full width → closed) |
 | `Space a` | Send the current context to the agent |
 | `Space i` | Move to / close the suggestions panel |
-| `Space y` / `Space p` | Copy to / paste from the system clipboard |
+| `Space y` / `Space p` / `Space P` | Copy to / paste from the system clipboard (after / before) |
+| `Space l` | Group: LSP (below) |
+| `Space g` | Group: diff mode (below) |
+| `Space v` | Group: review (when the comparison is with the base of a pull request. [Diff mode](review.md)) |
+| `Space w` | Group: window (below) |
+| `Space o` | Group: settings (below) |
+| `Space q` | Group: quit (below) |
 | `Space ?` | Command palette |
+
+Hover and toggling a line comment are `K` and `Ctrl+C` in the editor.
+
+| Group | Keys |
+| --- | --- |
+| `Space b` buffers and files | `b` list of open buffers, `s` save, `S` save all, `n` new file, `d` close, `o` close the others, `D` close all, `r` reload from disk, `y` / `Y` copy the relative / absolute path of the current file |
+| `Space l` LSP | `r` rename, `.` code actions (apply diagnostic hints), `s` / `S` symbol list (in the file / whole project), `d` list of diagnostics, `f` format, `p` signature help (`:signature`), `R` restart the language server |
+| `Space g` diff mode | `p` open / close diff mode compared with the base of the pull request, `h` open / close diff mode compared with `HEAD`, `x` switch what is compared (PR base ← working tree → PR base ← `HEAD` → `HEAD` ← working tree), `c` move to CHANGES |
+| `Space w` window | `v` split the editor in two, `h` `l` `w` move the focus, `q` `o` close the split, `r` resize mode, `b` show / hide the file tree |
+| `Space o` settings | `t` switch the theme, `r` reload the config files |
+| `Space q` quit | `q` quit (refuses while files have unsaved changes, like `:q`), `Q` quit without saving, `w` save all and quit |
 
 ## Insert mode
 

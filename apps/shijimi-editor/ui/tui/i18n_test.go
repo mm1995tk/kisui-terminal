@@ -43,12 +43,10 @@ func TestNewSelectsTheConfiguredLanguage(t *testing.T) {
 // Menu labels and symbol kinds are looked up by key at draw time, so a key
 // that is not in the table would show up as the key itself.
 func TestTableDrivenLabelsResolve(t *testing.T) {
-	a := newTestApp(t, "x\n")
-	for _, items := range [][]core.SpaceItem{a.SpaceMenuItems(), core.ReviewItems} {
-		for _, it := range items {
-			if i18n.T(it.Label) == it.Label {
-				t.Errorf("menu item %q has no string for %q", it.Key, it.Label)
-			}
+	newTestApp(t, "x\n")
+	for _, l := range core.SpaceTreeLabels() {
+		if i18n.T(l) == l {
+			t.Errorf("the Space tree has no string for %q", l)
 		}
 	}
 	for kind := 0; kind <= 27; kind++ {

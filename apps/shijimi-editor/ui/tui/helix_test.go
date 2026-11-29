@@ -35,8 +35,12 @@ func TestSpaceMenuFiltersItems(t *testing.T) {
 	a.Focus = core.FocusExplorer
 	keys(a, "space")
 	v := a.render()
-	if !strings.Contains(v, "ファイルを開く") || !strings.Contains(v, "名前の変更") {
+	if !strings.Contains(v, "ファイルを開く") || !strings.Contains(v, "LSP") {
 		t.Fatal("explorer: want file and buffer commands")
+	}
+	keys(a, "l")
+	if !strings.Contains(a.render(), "名前の変更") {
+		t.Fatal("explorer: Space l lacks rename")
 	}
 	keys(a, "esc")
 	a.Focus = core.FocusEditor
@@ -44,8 +48,12 @@ func TestSpaceMenuFiltersItems(t *testing.T) {
 	a.CurText().Preview = core.PreviewFull
 	keys(a, "space")
 	v = a.render()
-	if !strings.Contains(v, "ファイルを開く") || strings.Contains(v, "名前の変更") || strings.Contains(v, "貼り付け") {
+	if !strings.Contains(v, "ファイルを開く") || strings.Contains(v, "貼り付け") {
 		t.Fatal("full preview: want only commands usable there")
+	}
+	keys(a, "l")
+	if v = a.render(); !strings.Contains(v, "診断の一覧") || strings.Contains(v, "名前の変更") {
+		t.Fatal("full preview: Space l should keep diagnostics and hide rename")
 	}
 	keys(a, "esc")
 	a.CurText().Preview = core.PreviewOff
@@ -53,7 +61,11 @@ func TestSpaceMenuFiltersItems(t *testing.T) {
 	a.CloseTab(true)
 	keys(a, "space")
 	v = a.render()
-	if !strings.Contains(v, "ファイルを開く") || strings.Contains(v, "名前の変更") || strings.Contains(v, "コピー") {
+	if !strings.Contains(v, "ファイルを開く") || strings.Contains(v, "コピー") || strings.Contains(v, "貼り付け") {
 		t.Fatal("no text tab: want text-only commands hidden")
+	}
+	keys(a, "l")
+	if v = a.render(); !strings.Contains(v, "診断の一覧") || strings.Contains(v, "名前の変更") {
+		t.Fatal("no text tab: Space l should hide rename")
 	}
 }

@@ -44,12 +44,6 @@ func (a *Core) CardOpen() bool { return a.Card != nil && a.Composer == nil }
 // Composing reports whether the review comment editor is open.
 func (a *Core) Composing() bool { return a.Composer != nil }
 
-// MenuOpen reports whether the key menu for the pending keys is on: the
-// palette and the command line hide it.
-func (a *Core) MenuOpen(pending string) bool {
-	return a.Pending == pending && !a.Pal.Open && !a.CmdOpen
-}
-
 // PaletteOpen reports whether the command palette is open.
 func (a *Core) PaletteOpen() bool { return a.Pal.Open }
 

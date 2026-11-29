@@ -26,5 +26,5 @@
                     │
                     │
                     │
- Space G:閉じる  Space g:PR の base と比べる  Space x:比べるものの切り替え  右側は編集・保存できま…
+ Space g h:閉じる  Space g p:PR の base と比べる  Space g x:比べるものの切り替え  右側は編集・保存…
  NOR  ⎇ main                                                    1:1   スペース: 4   plaintext   dev

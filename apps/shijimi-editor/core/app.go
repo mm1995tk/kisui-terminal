@@ -1102,19 +1102,12 @@ func (a *Core) HandleKey(in Key) []Effect {
 			a.Pending = ""
 			return nil
 		}
-		var cmd []Effect
-		switch p := a.Pending; p {
-		case "space v":
-			a.Pending = ""
-			cmd = a.ReviewKey(key)
-		case "space w":
-			a.Pending = ""
-			cmd = a.windowKey(key)
-		default:
-			cmd = a.SpaceMode(key)
+		if !a.InSpaceTree() {
+			a.Pending = " "
 		}
-		// Space w and Space v wait for one more key, which follows the same way.
-		a.changesSpace = a.Pending == "space w" || a.Pending == "space v"
+		cmd := a.spaceKey(key)
+		// A group of the Space tree waits for one more key, which follows the same way.
+		a.changesSpace = a.InSpaceTree()
 		return cmd
 	}
 	if a.Card != nil {
@@ -1246,16 +1239,8 @@ func (a *Core) HandleKey(in Key) []Effect {
 		if a.treeHidden {
 			// The keys stay in the editor with no tab to show: the Space leader works
 			// here as it does in the tree.
-			switch a.Pending {
-			case "space v":
-				a.Pending = ""
-				return a.ReviewKey(key)
-			case "space w":
-				a.Pending = ""
-				return a.windowKey(key)
-			case " ":
-				a.Pending = ""
-				return a.SpaceMode(key)
+			if a.InSpaceTree() {
+				return a.spaceKey(key)
 			}
 			if key == "space" {
 				a.Pending = " "
@@ -1273,20 +1258,8 @@ func (a *Core) HandleKey(in Key) []Effect {
 	}
 	switch t.Kind {
 	case TabImage:
-		if a.Pending == " " {
-			a.Pending = ""
-			if key == "esc" {
-				return nil
-			}
-			return a.SpaceMode(key)
-		}
-		if a.Pending == "space v" {
-			a.Pending = ""
-			return a.ReviewKey(key)
-		}
-		if a.Pending == "space w" {
-			a.Pending = ""
-			return a.windowKey(key)
+		if a.InSpaceTree() {
+			return a.spaceKey(key)
 		}
 		switch key {
 		case "q", "esc":
@@ -1405,17 +1378,8 @@ func (a *Core) submitPalette() []Effect {
 func (a *Core) HandleExplorerKey(in Key) []Effect {
 	e := a.Explorer
 	key := in.String()
-	if a.Pending == "space v" {
-		a.Pending = ""
-		return a.ReviewKey(key)
-	}
-	if a.Pending == "space w" {
-		a.Pending = ""
-		return a.windowKey(key)
-	}
-	if a.Pending == " " {
-		a.Pending = ""
-		return a.SpaceMode(key)
+	if a.InSpaceTree() {
+		return a.spaceKey(key)
 	}
 	switch key {
 	case "up", "k":

@@ -4,21 +4,21 @@ shijimi uses language servers (LSP) to provide the following features.
 
 | Feature | Key |
 | --- | --- |
-| Diagnostics | `]d` / `[d` to move, `Space d` for a list |
+| Diagnostics | `]d` / `[d` to move, `Space l d` for a list |
 | Completion | Automatic. `Ctrl+X` / `Ctrl+Space` for manual |
-| Hover | `K` / `Space k` |
-| Signature help (parameter display) | Automatic. `:signature` for manual |
+| Hover | `K` |
+| Signature help (parameter display) | Automatic. `Space l p` / `:signature` for manual |
 | Go to definition | `gd` |
 | References | `gr` |
-| Rename | `Space r` |
-| Code actions (quick fixes and refactorings) | `Space .` / `:action` |
-| Symbol list (in the file) | `Space s` / `:symbol` |
-| Symbol search (whole project) | `Space S` / `:symbol-all` |
-| Format | `:fmt` |
+| Rename | `Space l r` |
+| Code actions (quick fixes and refactorings) | `Space l .` / `:action` |
+| Symbol list (in the file) | `Space l s` / `:symbol` |
+| Symbol search (whole project) | `Space l S` / `:symbol-all` |
+| Format | `Space l f` / `:fmt` |
 
 ## Code actions
 
-`Space .` (or `:action`) lists the code actions available at the cursor. Choosing one applies it.
+`Space l .` (or `:action`) lists the code actions available at the cursor. Choosing one applies it.
 
 - The fix for a diagnostic hint (for example, gopls's "Loop can be simplified using slices.Contains") appears in this list.
 - When there is a selection, the code actions for the selected range are shown. When there is no selection and the cursor is outside a diagnostic's range, the diagnostics on the cursor's line are used.
@@ -26,12 +26,12 @@ shijimi uses language servers (LSP) to provide the following features.
 
 ## Symbol list
 
-`Space s` (or `:symbol`) lists the functions, types, variables and so on in the open file. Choosing one jumps to its line.
+`Space l s` (or `:symbol`) lists the functions, types, variables and so on in the open file. Choosing one jumps to its line.
 
 - The list shows the kind (function, type, variable, and so on) and the line number. Nested symbols also show the names of their enclosing symbols.
 - You can filter by typing.
 
-`Space S` (or `:symbol-all`) searches the whole project for symbols by name.
+`Space l S` (or `:symbol-all`) searches the whole project for symbols by name.
 
 - When you type a name, shijimi queries the language server and builds the list. The query is sent after you stop typing.
 - Choosing one opens the file and jumps to the line of the definition.

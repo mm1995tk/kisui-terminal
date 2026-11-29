@@ -10,10 +10,14 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
 
-// renderSpaceMenu draws the popup over the bottom-right corner of the editor
-// area while a leader key is waiting for its follow-up.
+// renderSpaceMenu draws the guide of the Space tree over the bottom-right
+// corner of the editor area while a level of it is waiting for a key.
 func (a *App) renderSpaceMenu(rows []string, l layout) []string {
-	return a.renderMenu(rows, l, msg.S(" Space"), a.SpaceMenuItems())
+	title, items, ok := a.SpaceMenu()
+	if !ok {
+		return rows
+	}
+	return a.renderMenu(rows, l, title, items)
 }
 
 // renderMenu draws a menu of leader key items titled title.

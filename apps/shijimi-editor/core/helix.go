@@ -33,14 +33,8 @@ func (m EditMode) label() string {
 // fills the editor area: scrolling, counts, the leader and command line, and
 // ctrl chords. Anything else would edit a buffer that is not visible.
 func (a *Core) fullPreviewKey(key string) bool {
-	if a.Pending == " " {
-		return strings.Contains("fbkodDeEmgGvwy?/ta", key) && len(key) == 1
-	}
-	if a.Pending == "space v" {
-		return true // review commands do not edit the hidden buffer
-	}
-	if a.Pending == "space w" {
-		return true
+	if a.InSpaceTree() {
+		return a.spaceKeyAllowed(key) // the tree hides the rows that would edit the hidden buffer
 	}
 	if a.Pending != "" {
 		return a.Pending == "g"
@@ -78,6 +72,9 @@ func (a *Core) HandleHelixKey(in Key) []Effect {
 	ext := a.Mode == ModeSelect
 
 	// pending multi-key sequences
+	if a.InSpaceTree() {
+		return a.spaceKey(key)
+	}
 	if a.Pending != "" {
 		p := a.Pending
 		a.Pending = ""
@@ -288,96 +285,6 @@ func (a *Core) helixPending(p, key string, msg Key) []Effect {
 		} else if key == "enter" {
 			b.ReplaceChars('\n')
 		}
-	case " ":
-		return a.SpaceMode(key)
-	case "space v":
-		return a.ReviewKey(key)
-	case "space w":
-		return a.windowKey(key)
-	}
-	return nil
-}
-
-// SpaceMode handles "Space <key>" commands (Helix's space menu).
-func (a *Core) SpaceMode(key string) []Effect {
-	a.onLeft = false // the leader acts on the file, not on the left side of diff mode
-	if a.single {
-		switch key {
-		case "f", "b", "d", "D", "e", "E", "g", "G", "x", "v", "w", "i", "?", "/", "t", "a", "s":
-			return nil
-		}
-	}
-	switch key {
-	case "f":
-		return a.Pal.Show(a.Root, "")
-	case "b":
-		return a.BufferPicker()
-	case "k":
-		return a.hover()
-	case "r":
-		return a.rename()
-	case ".":
-		return a.codeAction()
-	case "s":
-		return a.documentSymbols()
-	case "S":
-		return a.workspaceSymbols()
-	case "d", "D":
-		return a.diagnosticPicker()
-	case "e":
-		// The tree is the GUI's: ask it for the focus instead of moving to our own.
-		if a.treeHidden && a.guiExplorer != nil && a.guiExplorer() == nil {
-			return nil
-		}
-		a.SetSide(true)
-		return a.SetFocus(FocusExplorer)
-	case "E":
-		if a.Gd.On {
-			return a.focusChangesList() // the GUI's list, when the GUI has it
-		}
-		a.SetSide(true)
-		return a.SetFocus(FocusExplorer)
-	case "m":
-		return a.TogglePreview()
-	case "g":
-		return a.OpenDiff(BasePR)
-	case "G":
-		return a.OpenDiff(BaseHead)
-	case "x":
-		return a.CycleSides()
-	case "v":
-		return a.openReviewMenu()
-	case "w":
-		a.Pending = "space w"
-		return nil
-	case "i":
-		return a.toggleAgentPanel()
-	case "y":
-		if t := a.sideTab(); t != nil && t.Kind == TabText {
-			s, e := t.Buf.SelectionOrChar()
-			a.CopyText(t.Buf.TextRange(s, e))
-			a.InfoText(msg.T("helix.copied"))
-		}
-	case "p", "P":
-		if a.DiffLeft(a.Cur()) != nil { // the left side cannot be changed
-			a.Fail(msg.Err("gd.readonlyleft"))
-			return nil
-		}
-		if t := a.Cur(); t != nil && t.Kind == TabText {
-			if s, ok := ReadSystemClipboard(); ok {
-				a.paste(t.Buf, s, key == "p")
-			}
-		}
-	case "?":
-		return a.Pal.Show(a.Root, ">")
-	case "/":
-		return a.OpenSearch(FQuery)
-	case "c":
-		a.toggleComment()
-	case "t":
-		return a.ToggleTerm()
-	case "a":
-		return a.SendContext()
 	}
 	return nil
 }
