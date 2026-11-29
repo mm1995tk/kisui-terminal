@@ -1038,6 +1038,11 @@ fn tab_builder(
     let mut builder = WebviewBuilder::new(label(tab), WebviewUrl::External(first))
         .focused(false)
         .devtools(true);
+    // macOS の WKWebView の既定の User-Agent には `Safari/` が無く、Google などが簡易版のページを返す（browser_user_agent.rs）
+    #[cfg(target_os = "macos")]
+    if let Some(ua) = crate::browser_user_agent::for_tabs() {
+        builder = builder.user_agent(&ua);
+    }
     let passkey = app.try_state::<Arc<Passkey>>();
     let sites = passkey.as_deref().map(|p| p.sites());
     let (world, page): (Vec<_>, Vec<_>) = page_scripts(&nonce, keys, sites, &data)
