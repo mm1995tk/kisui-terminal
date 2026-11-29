@@ -10,6 +10,7 @@ mod browser_load;
 mod browser_progress;
 #[cfg(target_os = "macos")]
 mod browser_proxy;
+mod browser_user_agent;
 mod clipboard_history;
 mod clipboard_popup;
 mod config;
