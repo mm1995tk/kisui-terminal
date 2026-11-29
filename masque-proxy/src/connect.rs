@@ -88,6 +88,7 @@ struct Ipv6State {
     /// 回線全体で覚えた時刻
     network: Option<Instant>,
     /// 最後に IPv6 が先につながってから（または回線全体で覚えてから）、IPv6 が IPv4 に負けた違う行き先
+    /// （新しい方から `NETWORK_LOSSES` 個まで）
     losses: Vec<String>,
     /// 最後に IPv6 が先につながった時刻
     last_ipv6_win: Option<Instant>,
