@@ -78,7 +78,7 @@ function TabIcon(props: { t: TabItem }): JSX.Element {
 
 /**
  * ふだんの行のボタンの中身。1 行目にアイコン・名前・マシンの札。2 行目は、ブラウザのタブは URL、DB のタブは接続の名前、
- * ターミナルのタブは git（フォルダの行は出さない。#550）。
+ * ターミナルのタブは出さない（フォルダの行も git の行も出さない。#550・#564）。
  */
 function TabLines(props: { t: TabItem }): JSX.Element {
   const t = () => props.t;
@@ -122,14 +122,6 @@ function TabLines(props: { t: TabItem }): JSX.Element {
           <Nf c={t().kind === "db" ? ICON.plug : ICON.link} />
           <span class="tab-text" {...titleIfClipped(t().path)}>
             {t().path}
-          </span>
-        </span>
-      </Show>
-      <Show when={t().git}>
-        <span class="tab-l3">
-          <Nf c={ICON.git} />
-          <span class="tab-text" {...titleIfClipped(t().git)}>
-            {t().git}
           </span>
         </span>
       </Show>

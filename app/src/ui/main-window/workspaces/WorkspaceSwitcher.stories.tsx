@@ -43,7 +43,6 @@ function term(
   key: string,
   title: string,
   path: string,
-  git: string,
   m: { name: string; color: string },
   health: Health = "up",
 ): TabItem {
@@ -52,7 +51,6 @@ function term(
     kind: "term",
     title,
     path,
-    git,
     tip: path,
     incognito: false,
     machine: { name: m.name, color: m.color, health },
@@ -68,7 +66,6 @@ function page(key: string, title: string, url: string): TabItem {
     kind: "browser",
     title,
     path: url,
-    git: "",
     tip: url,
     incognito: false,
     tab: key,
@@ -101,47 +98,20 @@ const ROWS: Row[] = [
     "kisui-terminal",
     MACHINES.local,
     [
-      term(
-        "t1",
-        "zsh",
-        "~/workspaces/kisui-terminal",
-        "main (81c705b)",
-        MACHINES.local,
-      ),
-      term(
-        "t2",
-        "shj",
-        "~/workspaces/kisui-terminal/app",
-        "main (81c705b)",
-        MACHINES.local,
-      ),
+      term("t1", "zsh", "~/workspaces/kisui-terminal", MACHINES.local),
+      term("t2", "shj", "~/workspaces/kisui-terminal/app", MACHINES.local),
       page("b1", "Storybook", "http://localhost:6006/"),
     ],
     { focused: true },
   ),
   row("g2", "shijimi-editor", MACHINES.local, [
-    term(
-      "t3",
-      "zsh",
-      "~/workspaces/shijimi-editor",
-      "feature/diff (3fa2c1e)",
-      MACHINES.local,
-    ),
+    term("t3", "zsh", "~/workspaces/shijimi-editor", MACHINES.local),
   ]),
   row(
     "g3",
     "api-server",
     MACHINES.devbox,
-    [
-      term(
-        "t4",
-        "zsh",
-        "~/src/api-server",
-        "main (9e01b7d)",
-        MACHINES.devbox,
-        "down",
-      ),
-    ],
+    [term("t4", "zsh", "~/src/api-server", MACHINES.devbox, "down")],
     { health: "down" },
   ),
   row("g4", "docs", MACHINES.local, [
@@ -255,7 +225,6 @@ const MANY_ROWS: Row[] = MANY_NAMES.map((name, i) => {
           `t${i}-${j}`,
           j === 0 ? "zsh" : `shell ${j}`,
           `~/workspaces/${name}`,
-          "main (81c705b)",
           m,
         ),
   );

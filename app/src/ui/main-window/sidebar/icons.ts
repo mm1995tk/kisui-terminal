@@ -14,8 +14,6 @@ export const ICON = {
   link: "",
   /** nf-fa-folder：フォルダのパス */
   folder: "",
-  /** nf-oct-git_branch：ブランチと short sha */
-  git: "",
   /** nf-fa-desktop：マシン */
   machine: "",
   /** nf-fa-plus：タブを足す */

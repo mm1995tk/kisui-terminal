@@ -527,7 +527,7 @@ div.band-main {
 .tab-row[data-current] .tab-line {
   box-shadow: inset 5px 0 0 var(--gh-green);
 }
-/* 行の高さは、ターミナルのタブもブラウザのタブも同じ（2 行ぶん：1 行目と、URL か git の行）。1 行だけのタブは、真ん中にそろえる */
+/* 行の高さは、ターミナルのタブもブラウザのタブも同じ（2 行ぶん：1 行目と、URL か接続の名前の行）。1 行だけのタブは、真ん中にそろえる */
 .tab-line {
   /* 行の寸法の置き場。高さも、鉛筆と ✕ の位置も、ここから計算する */
   --tab-l1-h: 22px;
@@ -615,9 +615,8 @@ div.band-main {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* 2 行目（URL・接続の名前は .tab-l2、ターミナルのタブの git は .tab-l3。1 つのタブに出るのはどちらか）は横幅いっぱいに使い、切れるときは「…」で切る */
-.tab-l2,
-.tab-l3 {
+/* 2 行目（ブラウザのタブの URL・DB のタブの接続の名前。ターミナルのタブには出さない）は横幅いっぱいに使い、切れるときは「…」で切る */
+.tab-l2 {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -626,8 +625,7 @@ div.band-main {
   color: var(--sidebar-muted);
   font-size: 11px;
 }
-.tab-l2 .nf,
-.tab-l3 .nf {
+.tab-l2 .nf {
   width: 14px;
   text-align: center;
 }
@@ -652,13 +650,12 @@ div.band-main {
 /* つながっていないマシンのタブは、文字を薄くする（マシンの札の丸は「切れている」色のまま） */
 .tab-row[data-health="down"] .tab-title,
 .tab-row[data-health="down"] .tab-icon,
-.tab-row[data-health="down"] .tab-l2,
-.tab-row[data-health="down"] .tab-l3 {
+.tab-row[data-health="down"] .tab-l2 {
   opacity: 0.55;
 }
 /* 鉛筆と ✕ は 1 行目の右に重ねるので、真ん中にそろえて 1 行目が下がった分だけ下げる。
    --tab-body-h は中身が入る高さ（.tab-line の先頭で定義）。行が 2 つなら 1 行目は上端にあり、1 つだけなら真ん中にある */
-.tab-line:not(:has(.tab-l2)):not(:has(.tab-l3)) .tab-actions {
+.tab-line:not(:has(.tab-l2)) .tab-actions {
   top: calc(var(--tab-pad-y) + (var(--tab-body-h) - var(--tab-l1-h)) / 2);
 }
 
