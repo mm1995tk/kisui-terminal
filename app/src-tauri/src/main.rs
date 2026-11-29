@@ -190,24 +190,27 @@ fn context() -> tauri::Context<tauri::Wry> {
     ctx
 }
 
-/// macOS：メインの Window の画面（webview）の大きさを、tauri ではなく AppKit の自動リサイズで Window に合わせる。
+/// macOS：Window `label` の画面（webview）の大きさを、tauri ではなく AppKit の自動リサイズで Window に合わせる。
+/// メインの Window と、クリップボードの履歴の Window（clipboard_popup.rs）に使う。
 ///
-/// tauri の feature `unstable` では、メインの Window の webview も子の webview として置かれ、Window の大きさが変わるたびに
+/// tauri の feature `unstable` では、`WebviewWindow` の webview も子の webview として置かれ、Window の大きさが変わるたびに
 /// tauri が大きさを当て直す。そのとき、tao の知らせた大きさ（物理ピクセル。知らせを作った時点の倍率で直したもの）を、知らせを
 /// 受けた時点の倍率で論理ピクセルに戻す。その間に倍率が変わると（全画面の Window が、Retina の Mac と倍率の違う外部
 /// ディスプレイの間で移るとき。外部ディスプレイが省電力から戻るときなど）、画面の大きさが 2 つの倍率の比だけずれたまま
 /// 残る（大きくなれば右と下が Window からはみ出し、小さくなれば右と下が空く）。そこで tauri の当て直しを止め、webview を
 /// 親の view いっぱいに置いて、親に合わせて伸び縮みさせる（点の単位なので、倍率に左右されない）。
 #[cfg(target_os = "macos")]
-fn fill_main_window(app: &tauri::App) -> tauri::Result<()> {
+pub(crate) fn fill_window(app: &tauri::AppHandle, label: &str) -> tauri::Result<()> {
     use objc2_app_kit::NSAutoresizingMaskOptions;
 
-    let Some(main) = app.get_webview("main") else {
-        eprintln!("kisui-terminal: the screen does not follow the Window's size: no main webview");
+    let Some(webview) = app.get_webview(label) else {
+        eprintln!(
+            "kisui-terminal: the screen does not follow the Window's size: no webview {label}"
+        );
         return Ok(());
     };
-    main.set_auto_resize(false)?;
-    main.with_webview(|pv| {
+    webview.set_auto_resize(false)?;
+    webview.with_webview(|pv| {
         // ここで抜けると、tauri の当て直しは止めたまま、webview は Window に合わなくなる。原因を追えるようにログに残す
         let Some((v, _)) = browser::wk_webview(&pv) else {
             eprintln!("kisui-terminal: the screen does not follow the Window's size: no WKWebView");
@@ -267,9 +270,9 @@ fn main() {
         .manage(download::Downloads::default())
         .setup(|app| {
             version::init(app.package_info().version.to_string());
-            // macOS：メインの Window の画面の大きさを、Window の大きさに AppKit で合わせる（fill_main_window）
+            // macOS：メインの Window の画面の大きさを、Window の大きさに AppKit で合わせる（fill_window）
             #[cfg(target_os = "macos")]
-            fill_main_window(app)?;
+            fill_window(app.handle(), "main")?;
             // 「ローカル」の kisui のターミナルに渡す PATH を、先にログインシェルに聞いておく（locate.rs）
             locate::warm_up();
             // クリップボードの履歴を読み込み、OS のクリップボードの見張りを始める（clipboard_history.rs）
