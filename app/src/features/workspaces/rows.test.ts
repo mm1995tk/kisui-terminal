@@ -550,7 +550,7 @@ describe("gwsRows", () => {
     );
   });
 
-  it("ターミナルのタブの行：「ブランチ (sha)」・マシンの札。フォルダの行は出さず（#550）、フォルダはツールチップで見られる。git の無いフォルダは git を出さない。ターミナルのタブが 2 つ以上なら ✕ を出す", () => {
+  it("ターミナルのタブの行：マシンの札。フォルダの行も git の行も出さず（#550）、フォルダはツールチップで見られる。ターミナルのタブが 2 つ以上なら ✕ を出す", () => {
     const l = {
       a: [
         ws({
@@ -582,10 +582,10 @@ describe("gwsRows", () => {
       colors: { a: "#123456" },
     });
     assert.deepEqual(
-      r.tabs.items.map((i) => [i.path, i.git, i.tip, i.closable]),
+      r.tabs.items.map((i) => [i.path, i.tip, i.closable]),
       [
-        ["", "main (9e11274)", "/home/u/src/x", true],
-        ["", "", "/tmp/y", true],
+        ["", "/home/u/src/x", true],
+        ["", "/tmp/y", true],
       ],
     );
     assert.deepEqual(r.tabs.items[0].machine, {

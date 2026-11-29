@@ -36,7 +36,6 @@ function row(gws: string, title: string, tabs: number): Row {
         kind: "browser" as const,
         title: `tab ${i + 1}`,
         path: "",
-        git: "",
         tip: "",
         incognito: false,
         tab: `${gws}-${i}`,

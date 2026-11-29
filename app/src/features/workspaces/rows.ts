@@ -320,8 +320,6 @@ export interface TabItem {
    * タブの決まった持ち物ではない。フォルダはツールチップ tip で見られる）
    */
   path: string;
-  /** git の行（ターミナルのタブだけ）：「ブランチ (short sha)」。git が無いフォルダ・分からないときは ""（行を出さない） */
-  git: string;
   /** ツールチップ（ブラウザのタブは URL、ターミナルのタブはフォルダ、DB のタブは接続の名前とマシン） */
   tip: string;
   /** シークレットのタブか */
@@ -497,14 +495,11 @@ function bandOf(g: Gws, rep: TermRef, focused: boolean, ctx: RowContext): Band {
 function termItem(r: TermRef, ctx: RowContext): TabItem {
   const tw = ctx.workspaces[r.target]?.find((x) => x.id === r.ws);
   const health = ctx.healthOf(r.target);
-  const git =
-    tw && tw.kind !== "cwd" ? branchText(tw.branch ?? "", tw.sha ?? "") : "";
   return {
     key: refKey(r),
     kind: "term",
     title: tw ? band(tw, false).title : r.title || unsetTitle(),
     path: "",
-    git,
     tip: tw?.folder ?? "",
     incognito: false,
     ...(ctx.proxiedTerm?.(r.target, r.ws) ? { proxied: true } : {}),
@@ -530,7 +525,6 @@ function browserItem(r: BrowserRef, ctx: RowContext): TabItem | undefined {
     tab: r.id,
     title,
     path: t.url,
-    git: "",
     tip: t.url,
     incognito: !!t.incognito,
     ...(t.proxy ? { proxied: true } : {}),
@@ -552,7 +546,6 @@ function dbItem(r: DbRef, ctx: RowContext): TabItem {
     tab: r.id,
     title: r.name || dbRefLabel(r),
     path: r.name ? dbRefLabel(r) : "",
-    git: "",
     tip: T("dbTab.tip", { connection: dbRefLabel(r), machine }),
     incognito: false,
     machine: { name: machine, color: ctx.colorOf(r.target), health },
