@@ -134,6 +134,10 @@ fn create(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         .visible(false)
         .focused(true)
         .build()?;
+    // macOS：画面の大きさを、tauri ではなく AppKit で Window に合わせる。カーソルのある画面に出すので、倍率の違う画面へ
+    // 移ることがあり、tauri の当て直しでは大きさがずれる（main.rs の fill_window）
+    #[cfg(target_os = "macos")]
+    crate::fill_window(app, LABEL)?;
     platform::make_panel(&w);
     let app = app.clone();
     w.on_window_event(move |e| match e {
