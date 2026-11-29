@@ -14,7 +14,8 @@
 //! IPv6 が届くかは、TCP と UDP の結果から 2 つの広さで覚える（`Ipv6Unreachable`）。どちらも、確かめるための
 //! 通信は足さず、ブラウザの通信の結果だけから決める。
 //! - 行き先の名前ごと：IPv6 から試したのに IPv4 が先につながった（返事が来た）行き先。
-//! - 回線全体：`NETWORK_LOSSES` 個の違う行き先で続けてそうなり、その間に IPv6 が 1 度も先につながらなかった。
+//! - 回線全体：`NETWORK_LOSSES` 個の違う行き先で続けてそうなり、その間とその前の `IPV6_UNREACHABLE_TTL` の間に
+//!   IPv6 が 1 度も先につながらなかった。
 //!   覚えている間は、初めての行き先でも IPv4 から試す（IPv6 を 250 ms 待つ分が無くなる）。IPv6 が届く回線では、
 //!   IPv6 がどこかで先につながるたびに数え直すので、IPv6 の届かない行き先がいくつかあっても回線全体とはしない（#287）。
 //!
@@ -88,6 +89,8 @@ struct Ipv6State {
     network: Option<Instant>,
     /// 最後に IPv6 が先につながってから（または回線全体で覚えてから）、IPv6 が IPv4 に負けた違う行き先
     losses: Vec<String>,
+    /// 最後に IPv6 が先につながった時刻
+    last_ipv6_win: Option<Instant>,
 }
 
 impl Ipv6Unreachable {
@@ -132,6 +135,7 @@ impl Ipv6Unreachable {
             st.hosts.remove(&host);
             st.network = None;
             st.losses.clear();
+            st.last_ipv6_win = Some(now);
             return;
         }
         // IPv4 から試した接続は、IPv6 を試す前につながっただけなので、IPv6 が届かない証しにならない。覚え直すと、
@@ -140,9 +144,19 @@ impl Ipv6Unreachable {
             return;
         }
         if !st.losses.contains(&host) {
+            // 数えるのは新しい方から `NETWORK_LOSSES` 個まで（IPv6 が少し前に勝った間も、増え続けないように）
+            if st.losses.len() >= NETWORK_LOSSES {
+                st.losses.remove(0);
+            }
             st.losses.push(host.clone());
         }
-        if st.losses.len() >= NETWORK_LOSSES {
+        // IPv6 が少し前に先につながった回線は、IPv6 が届く。ページを開いて一度にいくつもの行き先へつなぐと、
+        // IPv6 の勝ちは数十 ms で、負けは早くても `CONNECTION_ATTEMPT_DELAY` のあとに記録されるので、勝ちのあとに
+        // IPv6 の壊れた行き先の負けが続けて並ぶことがある。それで回線全体を IPv4 からにしないため（#287）
+        let recent_win = st
+            .last_ipv6_win
+            .is_some_and(|t| now.saturating_duration_since(t) < self.ttl);
+        if st.losses.len() >= NETWORK_LOSSES && !recent_win {
             st.network = Some(now);
             st.losses.clear();
         }
@@ -818,6 +832,19 @@ mod tests {
             assert!(!m.contains("www.google.com", t0));
             assert!(!m.contains("new.example", t0));
         }
+        // ページを開いて、IPv6 の勝ちのあとに壊れた行き先の負けが続けて並んでも、回線全体とはしない
+        let later = t0 + Duration::from_secs(1);
+        for host in ["ad1.example", "ad2.example", "ad3.example", "ad4.example"] {
+            m.record(host, true, &both, v4, later);
+        }
+        assert!(!m.contains("new.example", later));
+        // IPv6 の勝ちから覚える長さが過ぎてからなら、回線全体とする
+        let much_later = t0 + Duration::from_secs(700);
+        for host in ["x1.example", "x2.example", "x3.example"] {
+            m.record(host, true, &both, v4, much_later);
+        }
+        assert!(m.contains("new.example", much_later));
+        m.record("www.google.com", true, &both, v6, much_later);
         // IPv6 から試すので、IPv6 の届く行き先は IPv6 から並ぶ
         let ipv6_first = !m.contains("www.google.com", t0);
         assert_eq!(interleave(both.clone(), ipv6_first)[0], v6);
