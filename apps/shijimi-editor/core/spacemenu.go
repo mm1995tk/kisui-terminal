@@ -45,8 +45,15 @@ type keyNode struct {
 	// ok, when set, is one more condition for the row to be usable: shown in
 	// the guide and run by its key. Rows of a place may share a key when their
 	// ok never hold at once (a key that means one thing or another by state).
-	ok    func(a *Core) bool
-	run   func(a *Core) []Effect
+	ok  func(a *Core) bool
+	run func(a *Core) []Effect
+	// cmd is the name of a leaf of the Space tree as a command that [keys.*]
+	// of config.toml can bind (Helix's name when Helix has the operation). ex
+	// is the ":" command that does the same, without the colon: an operation
+	// that has one needs no name of its own, because ":" commands can be
+	// bound already. Every leaf of the Space tree has a cmd or an ex.
+	cmd   string
+	ex    string
 	rows  []keyNode
 	title string // a group's heading
 }
@@ -55,79 +62,116 @@ type keyNode struct {
 // code that reads it (the command palette runs Space v leaves through it).
 var spaceTree []keyNode
 
-func init() { spaceTree = buildSpaceTree() }
+func init() {
+	spaceTree = buildSpaceTree()
+	fillExRuns(spaceTree)
+	registerSpaceCommands(spaceTree, nil)
+}
+
+// registerSpaceCommands makes each leaf with a cmd a command that config.toml
+// can bind. The command does what the Space tree does for the leaf: it is
+// usable under the same conditions (and those of its groups), and it acts on
+// the file, not on the left side of diff mode.
+func registerSpaceCommands(rows []keyNode, groups []*keyNode) {
+	for i := range rows {
+		n := &rows[i]
+		if n.rows != nil {
+			registerSpaceCommands(n.rows, append(slices.Clone(groups), n))
+			continue
+		}
+		if n.cmd == "" {
+			continue
+		}
+		if _, dup := helixCommands[n.cmd]; dup {
+			panic("duplicate command name " + n.cmd)
+		}
+		chain := slices.Clone(groups)
+		helixCommands[n.cmd] = helixCmd{leaf: true, run: func(a *Core, _ *helixCtx) []Effect {
+			for _, g := range chain {
+				if !a.usable(g) {
+					return nil
+				}
+			}
+			if !a.usable(n) {
+				return nil
+			}
+			a.onLeft = false
+			return n.run(a)
+		}}
+	}
+}
 
 func buildSpaceTree() []keyNode {
 	return []keyNode{
-		{key: "f", label: "space.openfile", when: inFull | notSingle, run: func(a *Core) []Effect { return a.Pal.Show(a.Root, "") }},
+		{key: "f", label: "space.openfile", cmd: "file_picker", when: inFull | notSingle, run: func(a *Core) []Effect { return a.Pal.Show(a.Root, "") }},
 		{key: "b", label: "space.files", title: "space.files.title", when: inFull, rows: []keyNode{
-			{key: "b", label: "space.buffers", when: inFull | notSingle, run: (*Core).BufferPicker},
-			{key: "s", label: "space.save", when: inFull, run: (*Core).save},
-			{key: "S", label: "space.saveall", when: inFull, run: (*Core).saveAll},
-			{key: "n", label: "space.newfile", when: inFull | notSingle, run: (*Core).newFile},
-			{key: "d", label: "space.close", when: inFull, run: func(a *Core) []Effect { return a.ExecCommand("bc") }},
-			{key: "o", label: "space.closeothers", when: inFull, run: func(a *Core) []Effect { return a.ExecCommand("bco") }},
-			{key: "D", label: "space.closeall", when: inFull, run: func(a *Core) []Effect { return a.ExecCommand("bca") }},
-			{key: "r", label: "space.reload", when: inFull | textTab, run: func(a *Core) []Effect { return a.ExecCommand("reload") }},
-			{key: "y", label: "space.copyrel", when: inFull, run: func(a *Core) []Effect { return a.ExecCommand("copy-rel") }},
-			{key: "Y", label: "space.copyabs", when: inFull, run: func(a *Core) []Effect { return a.ExecCommand("copy-abs") }},
+			{key: "b", label: "space.buffers", cmd: "buffer_picker", when: inFull | notSingle, run: (*Core).BufferPicker},
+			{key: "s", label: "space.save", ex: "w", when: inFull, run: (*Core).save},
+			{key: "S", label: "space.saveall", ex: "wa", when: inFull, run: (*Core).saveAll},
+			{key: "n", label: "space.newfile", cmd: "new_file", when: inFull | notSingle, run: (*Core).newFile},
+			{key: "d", label: "space.close", ex: "bc", when: inFull},
+			{key: "o", label: "space.closeothers", ex: "bco", when: inFull},
+			{key: "D", label: "space.closeall", ex: "bca", when: inFull},
+			{key: "r", label: "space.reload", ex: "reload", when: inFull | textTab},
+			{key: "y", label: "space.copyrel", ex: "copy-rel", when: inFull},
+			{key: "Y", label: "space.copyabs", ex: "copy-abs", when: inFull},
 		}},
-		{key: "/", label: "space.grep", when: inFull | notSingle, run: func(a *Core) []Effect { return a.OpenSearch(FQuery) }},
-		{key: "e", label: "app.pane.tree", when: inFull | notSingle, run: (*Core).spaceTreeFocus},
-		{key: "t", label: "app.pane.terminal", when: inFull | notSingle, run: (*Core).ToggleTerm},
-		{key: "m", label: "space.preview", when: inFull, run: (*Core).TogglePreview},
-		{key: "a", label: "space.sendagent", when: inFull | notSingle, run: (*Core).SendContext},
-		{key: "i", label: "app.pane.suggest", when: inFull | notSingle, run: (*Core).toggleAgentPanel},
-		{key: "y", label: "space.copy", when: inFull | textTab, run: (*Core).copySystem},
-		{key: "p", label: "space.pasteafter", when: textTab, run: func(a *Core) []Effect { return a.pasteSystem(true) }},
-		{key: "P", label: "space.pastebefore", when: textTab, run: func(a *Core) []Effect { return a.pasteSystem(false) }},
+		{key: "/", label: "space.grep", cmd: "global_search", when: inFull | notSingle, run: func(a *Core) []Effect { return a.OpenSearch(FQuery) }},
+		{key: "e", label: "app.pane.tree", cmd: "focus_file_tree", when: inFull | notSingle, run: (*Core).spaceTreeFocus},
+		{key: "t", label: "app.pane.terminal", ex: "sh", when: inFull | notSingle, run: (*Core).ToggleTerm},
+		{key: "m", label: "space.preview", ex: "preview", when: inFull, run: (*Core).TogglePreview},
+		{key: "a", label: "space.sendagent", cmd: "send_to_agent", when: inFull | notSingle, run: (*Core).SendContext},
+		{key: "i", label: "app.pane.suggest", ex: "agent", when: inFull | notSingle, run: (*Core).toggleAgentPanel},
+		{key: "y", label: "space.copy", cmd: "yank_to_clipboard", when: inFull | textTab, run: (*Core).copySystem},
+		{key: "p", label: "space.pasteafter", cmd: "paste_clipboard_after", when: textTab, run: func(a *Core) []Effect { return a.pasteSystem(true) }},
+		{key: "P", label: "space.pastebefore", cmd: "paste_clipboard_before", when: textTab, run: func(a *Core) []Effect { return a.pasteSystem(false) }},
 		{key: "l", label: "space.lsp", title: "space.lsp.title", when: inFull, rows: []keyNode{
-			{key: "r", label: "space.rename", when: textTab, run: (*Core).rename},
-			{key: ".", label: "lspui.codeactions", when: textTab, run: (*Core).codeAction},
-			{key: "s", label: "space.symbols", when: textTab | notSingle, run: (*Core).documentSymbols},
-			{key: "S", label: "space.wsymbols", when: textTab, run: (*Core).workspaceSymbols},
-			{key: "d", label: "space.diagnostics", when: inFull | notSingle, run: (*Core).diagnosticPicker},
-			{key: "f", label: "space.format", when: textTab, run: func(a *Core) []Effect { return a.Format(false) }},
-			{key: "p", label: "space.signature", when: textTab, run: func(a *Core) []Effect { return a.signatureHelp(true) }},
-			{key: "R", label: "space.lsprestart", when: inFull | notSingle, run: func(a *Core) []Effect { return a.ExecCommand("lsp-restart") }},
+			{key: "r", label: "space.rename", cmd: "rename_symbol", when: textTab, run: (*Core).rename},
+			{key: ".", label: "lspui.codeactions", cmd: "code_action", when: textTab, run: (*Core).codeAction},
+			{key: "s", label: "space.symbols", cmd: "symbol_picker", when: textTab | notSingle, run: (*Core).documentSymbols},
+			{key: "S", label: "space.wsymbols", cmd: "workspace_symbol_picker", when: textTab, run: (*Core).workspaceSymbols},
+			{key: "d", label: "space.diagnostics", cmd: "diagnostics_picker", when: inFull | notSingle, run: (*Core).diagnosticPicker},
+			{key: "f", label: "space.format", ex: "fmt", when: textTab, run: func(a *Core) []Effect { return a.Format(false) }},
+			{key: "p", label: "space.signature", ex: "signature", when: textTab, run: func(a *Core) []Effect { return a.signatureHelp(true) }},
+			{key: "R", label: "space.lsprestart", ex: "lsp-restart", when: inFull | notSingle},
 		}},
 		{key: "g", label: "space.diff", title: "space.diff.title", when: inFull | notSingle, rows: []keyNode{
-			{key: "p", label: "space.diffpr", when: inFull, run: func(a *Core) []Effect { return a.OpenDiff(BasePR) }},
-			{key: "h", label: "space.diffhead", when: inFull, run: func(a *Core) []Effect { return a.OpenDiff(BaseHead) }},
-			{key: "x", label: "space.diffcycle", when: inFull | diffMode, run: (*Core).CycleSides},
-			{key: "c", label: "app.pane.changes", when: inFull | diffMode, run: (*Core).focusChangesList},
+			{key: "p", label: "space.diffpr", cmd: "toggle_diff_pr", when: inFull, run: func(a *Core) []Effect { return a.OpenDiff(BasePR) }},
+			{key: "h", label: "space.diffhead", ex: "gd", when: inFull, run: func(a *Core) []Effect { return a.OpenDiff(BaseHead) }},
+			{key: "x", label: "space.diffcycle", ex: "gd cycle", when: inFull | diffMode, run: (*Core).CycleSides},
+			{key: "c", label: "app.pane.changes", cmd: "focus_changes", when: inFull | diffMode, run: (*Core).focusChangesList},
 		}},
 		{key: "v", label: "space.review", title: "app.reviewhint", when: inFull | prShown | notSingle, rows: []keyNode{
-			{key: "c", label: "rv.item.comment", when: inFull, run: (*Core).commentLines},
-			{key: "C", label: "rv.item.filecomment", when: inFull, run: (*Core).commentFile},
-			{key: "t", label: "rv.item.thread", when: inFull, run: (*Core).openThread},
-			{key: "v", label: "rv.item.viewed", when: inFull, run: (*Core).toggleViewed},
-			{key: "A", label: "rv.item.approve", when: inFull, run: func(a *Core) []Effect { return a.startSubmit("APPROVE") }},
-			{key: "R", label: "rv.item.request", when: inFull, run: func(a *Core) []Effect { return a.startSubmit("REQUEST_CHANGES") }},
-			{key: "S", label: "rv.item.commentonly", when: inFull, run: func(a *Core) []Effect { return a.startSubmit("COMMENT") }},
-			{key: "y", label: "rv.item.copyurl", when: inFull, run: (*Core).copyPRURL},
-			{key: "o", label: "rv.item.openurl", when: inFull, run: (*Core).openPRURL},
+			{key: "c", label: "rv.item.comment", cmd: "review_comment", when: inFull, run: (*Core).commentLines},
+			{key: "C", label: "rv.item.filecomment", cmd: "review_file_comment", when: inFull, run: (*Core).commentFile},
+			{key: "t", label: "rv.item.thread", cmd: "review_thread", when: inFull, run: (*Core).openThread},
+			{key: "v", label: "rv.item.viewed", cmd: "review_toggle_viewed", when: inFull, run: (*Core).toggleViewed},
+			{key: "A", label: "rv.item.approve", cmd: "review_approve", when: inFull, run: func(a *Core) []Effect { return a.startSubmit("APPROVE") }},
+			{key: "R", label: "rv.item.request", cmd: "review_request_changes", when: inFull, run: func(a *Core) []Effect { return a.startSubmit("REQUEST_CHANGES") }},
+			{key: "S", label: "rv.item.commentonly", cmd: "review_comment_only", when: inFull, run: func(a *Core) []Effect { return a.startSubmit("COMMENT") }},
+			{key: "y", label: "rv.item.copyurl", cmd: "copy_pr_url", when: inFull, run: (*Core).copyPRURL},
+			{key: "o", label: "rv.item.openurl", cmd: "open_pr_url", when: inFull, run: (*Core).openPRURL},
 		}},
 		{key: "w", label: "space.window", title: "win.hint", when: inFull | notSingle, rows: []keyNode{
-			{key: "v", label: "win.item.split", also: []string{"s"}, when: inFull, run: (*Core).SplitOpen},
-			{key: "h", label: "win.item.left", also: []string{"left"}, when: inFull, run: func(a *Core) []Effect { return a.FocusPane(0) }},
-			{key: "l", label: "win.item.right", also: []string{"right"}, when: inFull, run: func(a *Core) []Effect { return a.FocusPane(1) }},
-			{key: "w", label: "win.item.other", when: inFull, run: (*Core).focusOtherPane},
-			{key: "q", label: "win.item.close", when: inFull, run: func(a *Core) []Effect { a.closeSplit(false); return nil }},
-			{key: "o", label: "win.item.only", when: inFull, run: func(a *Core) []Effect { a.closeSplit(true); return nil }},
-			{key: "r", label: "win.item.resize", when: inFull, run: (*Core).StartResize},
-			{key: "b", label: "win.item.sidebar", when: inFull, run: func(a *Core) []Effect { a.ToggleSide(); return nil }},
+			{key: "v", label: "win.item.split", ex: "vsplit", also: []string{"s"}, when: inFull, run: (*Core).SplitOpen},
+			{key: "h", label: "win.item.left", cmd: "jump_view_left", also: []string{"left"}, when: inFull, run: func(a *Core) []Effect { return a.FocusPane(0) }},
+			{key: "l", label: "win.item.right", cmd: "jump_view_right", also: []string{"right"}, when: inFull, run: func(a *Core) []Effect { return a.FocusPane(1) }},
+			{key: "w", label: "win.item.other", cmd: "rotate_view", when: inFull, run: (*Core).focusOtherPane},
+			{key: "q", label: "win.item.close", cmd: "wclose", when: inFull, run: func(a *Core) []Effect { a.closeSplit(false); return nil }},
+			{key: "o", label: "win.item.only", ex: "only", when: inFull, run: func(a *Core) []Effect { a.closeSplit(true); return nil }},
+			{key: "r", label: "win.item.resize", cmd: "resize_window", when: inFull, run: (*Core).StartResize},
+			{key: "b", label: "win.item.sidebar", cmd: "toggle_sidebar", when: inFull, run: func(a *Core) []Effect { a.ToggleSide(); return nil }},
 		}},
 		{key: "o", label: "space.settings", title: "space.settings.title", when: inFull, rows: []keyNode{
-			{key: "t", label: "space.theme", when: inFull, run: (*Core).themePicker},
-			{key: "r", label: "space.configreload", when: inFull, run: func(a *Core) []Effect { return a.ExecCommand("config-reload") }},
+			{key: "t", label: "space.theme", ex: "theme", when: inFull, run: (*Core).themePicker},
+			{key: "r", label: "space.configreload", ex: "config-reload", when: inFull},
 		}},
 		{key: "q", label: "space.quit", title: "space.quit.title", when: inFull, rows: []keyNode{
-			{key: "q", label: "space.quit.quit", when: inFull, run: func(a *Core) []Effect { return a.ExecCommand("q") }},
-			{key: "Q", label: "space.quit.force", when: inFull, run: func(a *Core) []Effect { return a.ExecCommand("q!") }},
-			{key: "w", label: "space.quit.saveall", when: inFull, run: func(a *Core) []Effect { return a.ExecCommand("wqa") }},
+			{key: "q", label: "space.quit.quit", ex: "q", when: inFull},
+			{key: "Q", label: "space.quit.force", ex: "q!", when: inFull},
+			{key: "w", label: "space.quit.saveall", ex: "wqa", when: inFull},
 		}},
-		{key: "?", label: "space.commands", when: inFull | notSingle, run: func(a *Core) []Effect { return a.Pal.Show(a.Root, ">") }},
+		{key: "?", label: "space.commands", cmd: "command_palette", when: inFull | notSingle, run: func(a *Core) []Effect { return a.Pal.Show(a.Root, ">") }},
 	}
 }
 
@@ -331,4 +375,18 @@ func KeyTableLabels() []string {
 		walk(areaTables[ar].rows)
 	}
 	return out
+}
+
+// fillExRuns gives a leaf that has an ex and no run the run of its ":" command,
+// so that the ":" command is written once.
+func fillExRuns(rows []keyNode) {
+	for i := range rows {
+		n := &rows[i]
+		if n.rows != nil {
+			fillExRuns(n.rows)
+		} else if n.run == nil && n.ex != "" {
+			ex := n.ex
+			n.run = func(a *Core) []Effect { return a.ExecCommand(ex) }
+		}
+	}
 }

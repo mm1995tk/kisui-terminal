@@ -190,7 +190,7 @@ You can remap keys with `[keys.normal]` `[keys.insert]` `[keys.select]` in `~/.c
 - Write keys like `C-s` (Ctrl), `A-x` (Alt), `S-tab` (Shift). They can be combined, as in `C-A-x`. Special keys use the same names as Helix (`ret` `space` `tab` `esc` `backspace` `del` `ins` `left` `right` `up` `down` `home` `end` `pageup` `pagedown` `F1` to `F12`). Write `-` as `minus`, `<` as `lt`, `>` as `gt`, and `+` as `plus`.
 - A value is a command name from the tables below, or a command starting with `:` (such as `":write"`; see [:Commands](commands.md)).
 - `[keys.select]` is layered on top of `[keys.normal]`.
-- Keys without a name (sequences starting with `g`, `/` `n`, the `Space` menu, and so on) keep working as they are. Sequences of consecutive keys such as `[keys.normal.g]` cannot be written yet.
+- Keys without a name (sequences starting with `g`, `/` `n`, the `Space` menu keys themselves, and so on) keep working as they are. Sequences of consecutive keys such as `[keys.normal.g]` cannot be written yet.
 - Keys for operations that work in every mode, such as `Ctrl+S` `Ctrl+Q` ``Ctrl+` ``, cannot be remapped.
 - If you write an unknown command name or key name, the status line reports it at startup (and on `:config-reload`). That key keeps its default behavior.
 - For safety, `[keys.*]` is read only from `~/.config/shijimi-editor/config.toml` (and `config.local.toml`). It is ignored in a project's `.shijimi-editor/config.toml` (so that just opening a repository that binds `:sh` or similar cannot run a program).
@@ -249,5 +249,37 @@ Editing:
 | `switch_case` | `~` |
 | `switch_to_lowercase` / `switch_to_uppercase` | `` ` `` / `` Alt+` `` |
 | `toggle_comments` | `Ctrl+C` |
+
+Space menu operations and hover:
+
+| Command name | Default key | Note |
+| --- | --- | --- |
+| `hover` | `K` | Show hover information |
+| `file_picker` | `Space f` | Quick Open (in Helix, the file list) |
+| `buffer_picker` | `Space b b` | |
+| `global_search` | `Space /` | Search and replace in the project |
+| `command_palette` | `Space ?` | |
+| `yank_to_clipboard` | `Space y` | Copy to the system clipboard |
+| `paste_clipboard_after` / `paste_clipboard_before` | `Space p` / `Space P` | |
+| `rename_symbol` | `Space l r` | |
+| `code_action` | `Space l .` | |
+| `symbol_picker` / `workspace_symbol_picker` | `Space l s` / `Space l S` | |
+| `diagnostics_picker` | `Space l d` | |
+| `jump_view_left` / `jump_view_right` | `Space w h` / `Space w l` | Move the focus to the left / right editor |
+| `rotate_view` | `Space w w` | Move the focus to the other editor |
+| `wclose` | `Space w q` | Close the split |
+| `resize_window` | `Space w r` | Resize mode |
+| `toggle_sidebar` | `Space w b` | Show or hide the file tree |
+| `new_file` | `Space b n` | Ask for a name and create a file (`:new` takes the name as an argument) |
+| `send_to_agent` | `Space a` | Send the current context to the agent |
+| `focus_file_tree` | `Space e` | Move to the file tree (also asks the GUI for it; `:tree` does not) |
+| `toggle_diff_pr` | `Space g p` | Open diff mode against the PR base, or close it if it is already open (`:gd pr` only opens) |
+| `focus_changes` | `Space g c` | Move to CHANGES |
+| `review_comment` / `review_file_comment` / `review_thread` | `Space v c` / `Space v C` / `Space v t` | Comment on lines / on the file / open the thread |
+| `review_toggle_viewed` | `Space v v` | |
+| `review_approve` / `review_request_changes` / `review_comment_only` | `Space v A` / `Space v R` / `Space v S` | Submit the review |
+| `copy_pr_url` / `open_pr_url` | `Space v y` / `Space v o` | |
+
+These work while a text tab has focus, and only when the same operation in the Space menu works there: they do nothing in the states where the menu does not show that operation (for example `rename_symbol` while the Markdown preview fills the editor area). The names of operations that already have a `:` command are not here, because `:` commands can be bound already (`"A-s" = ":write"`, `"A-t" = ":tree"`, `"A-b" = ":bc"`). The keys of the Space menu themselves cannot be changed.
 
 A number before the key (a repeat count) and application to multiple cursors work the same way for remapped keys.

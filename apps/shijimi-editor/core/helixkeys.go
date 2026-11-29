@@ -31,6 +31,7 @@ func (c *helixCtx) repeat(f func()) {
 // when there are several.
 type helixCmd struct {
 	multi bool
+	leaf  bool // a leaf of the Space tree (spacemenu.go)
 	run   func(a *Core, c *helixCtx) []Effect
 }
 
@@ -236,6 +237,7 @@ func init() {
 	def("switch_to_lowercase", true, func(a *Core, c *helixCtx) []Effect { a.changeCase(c.b, "`"); return nil }, "`")
 	def("switch_to_uppercase", true, func(a *Core, c *helixCtx) []Effect { a.changeCase(c.b, "alt+`"); return nil }, "alt+`")
 	def("toggle_comments", false, func(a *Core, c *helixCtx) []Effect { a.toggleComment(); return nil }, "ctrl+c")
+	def("hover", false, func(a *Core, c *helixCtx) []Effect { return a.hover() }, "K")
 }
 
 // binding is what a key does: a named command or a ":" command line.

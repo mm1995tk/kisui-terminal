@@ -39,6 +39,9 @@ func (a *Core) fullPreviewKey(key string) bool {
 	if a.Pending != "" {
 		return a.Pending == "g"
 	}
+	if bd, ok := a.keymap.normal[key]; ok && helixCommands[bd.name].leaf {
+		return true // the leaf checks its own conditions (usable), so a hidden buffer is not edited
+	}
 	switch key {
 	case "j", "k", "up", "down", "G", "g", "pgup", "pgdown", "esc", ":", "space":
 		return true
@@ -184,8 +187,6 @@ func (a *Core) helixNormalKey(b *buffer.Buffer, key string, ext bool, count int,
 		return nil
 	case ":":
 		return a.openCmdline(":")
-	case "K":
-		return a.hover()
 	}
 	return nil
 }

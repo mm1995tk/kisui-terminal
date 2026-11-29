@@ -114,3 +114,81 @@ func TestRepeatLastInsertRemap(t *testing.T) {
 		t.Fatalf("got %q", string(b.Lines[0]))
 	}
 }
+
+// Every leaf of the Space tree can be bound in [keys.*]: it has a command name,
+// or a ":" command that does the same.
+func TestSpaceLeavesHaveCommandNames(t *testing.T) {
+	var walk func(rows []keyNode, path string)
+	walk = func(rows []keyNode, path string) {
+		for _, n := range rows {
+			p := path + n.key
+			if n.rows != nil {
+				walk(n.rows, p+" ")
+				continue
+			}
+			if n.cmd == "" && n.ex == "" {
+				t.Errorf("Space %s (%s) has neither a command name nor a : command", p, n.label)
+			}
+			if n.cmd != "" {
+				if _, ok := helixCommands[n.cmd]; !ok {
+					t.Errorf("Space %s: command %q is not registered", p, n.cmd)
+				}
+			}
+		}
+	}
+	walk(spaceTree, "")
+}
+
+// A key bound to a name of a Space leaf does what the leaf does, and honours
+// the conditions of the leaf.
+func TestBindSpaceLeafCommand(t *testing.T) {
+	a := newTestApp(t, "one\ntwo\n")
+	a.Cfg.Keys = config.Keys{Normal: map[string]string{"A-f": "file_picker", "A-r": "rename_symbol", "A-k": "hover"}}
+	a.loadKeymap()
+	if a.MsgErr {
+		t.Fatalf("keymap: %v", a.Msg)
+	}
+	a.Update(altKey("f"))
+	if !a.Pal.Open {
+		t.Fatal("alt+f = file_picker should open Quick Open")
+	}
+}
+
+func TestHoverIsACommand(t *testing.T) {
+	if helixDefaultKeys["K"] != "hover" {
+		t.Fatalf("K = %q", helixDefaultKeys["K"])
+	}
+}
+
+// While the Markdown preview fills the editor area, a key bound to a leaf that
+// works there (inFull) runs, and one bound to a leaf that does not is refused.
+func TestBoundSpaceLeafInFullPreview(t *testing.T) {
+	a := newTestApp(t, "one\ntwo\n")
+	a.Cfg.Keys = config.Keys{Normal: map[string]string{"A-f": "file_picker", "A-r": "rename_symbol"}}
+	a.loadKeymap()
+	a.CurText().Preview = PreviewFull
+	a.Update(altKey("r"))
+	if a.Pal.Open {
+		t.Fatal("rename_symbol should not run over the full preview")
+	}
+	a.Update(altKey("f"))
+	if !a.Pal.Open {
+		t.Fatal("file_picker should open Quick Open over the full preview")
+	}
+}
+
+// A bound leaf command does nothing where the leaf is not usable.
+func TestBoundSpaceLeafHonoursConditions(t *testing.T) {
+	a := newTestApp(t, "one\ntwo\n")
+	a.Cfg.Keys = config.Keys{Normal: map[string]string{"A-c": "focus_changes", "A-k": "hover"}}
+	a.loadKeymap()
+	before := a.Focus
+	a.Update(altKey("c")) // not in diff mode
+	if a.Focus != before {
+		t.Fatalf("focus_changes outside diff mode moved the focus to %v", a.Focus)
+	}
+	if bd := a.keymap.normal["alt+k"]; bd.name != "hover" {
+		t.Fatalf("A-k = %+v", bd)
+	}
+	a.Update(altKey("k")) // reaches hover without error
+}

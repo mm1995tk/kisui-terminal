@@ -190,7 +190,7 @@ Helix と同じく「先に選択し、次に操作する」順で編集しま�
 - キーは `C-s`（Ctrl）、`A-x`（Alt）、`S-tab`（Shift）のように書きます。`C-A-x` のように重ねられます。特別なキーは Helix と同じ名前（`ret` `space` `tab` `esc` `backspace` `del` `ins` `left` `right` `up` `down` `home` `end` `pageup` `pagedown` `F1`〜`F12`）です。`-` は `minus`、`<` は `lt`、`>` は `gt`、`+` は `plus` と書きます。
 - 値は、下の表のコマンド名か、`:` から始まるコマンド（`":write"` など。[:コマンド一覧](commands.md)）です。
 - `[keys.select]` は、`[keys.normal]` を土台にして、その上に重ねます。
-- 名前の無いキー（`g` で始まる系列、`/` `n`、`Space` メニューなど）は、今のまま動きます。また `[keys.normal.g]` のような、キーを続けて押す系列の書き方はまだ使えません。
+- 名前の無いキー（`g` で始まる系列、`/` `n`、`Space` メニューのキー自身など）は、今のまま動きます。また `[keys.normal.g]` のような、キーを続けて押す系列の書き方はまだ使えません。
 - `Ctrl+S` `Ctrl+Q` ``Ctrl+` `` など、どのモードでも効く操作のキーは差し替えられません。
 - 知らないコマンド名やキー名を書くと、起動時（と `:config-reload`）にステータス行で知らせます。そのキーは既定のまま動きます。
 - 安全のため、`[keys.*]` は `~/.config/shijimi-editor/config.toml`（と `config.local.toml`）からだけ読みます。プロジェクトの `.shijimi-editor/config.toml` に書いても無視します（`:sh` などを割り当てたリポジトリを開くだけで、プログラムが動くのを防ぐため）。
@@ -249,5 +249,37 @@ Helix と同じく「先に選択し、次に操作する」順で編集しま�
 | `switch_case` | `~` |
 | `switch_to_lowercase` / `switch_to_uppercase` | `` ` `` / `` Alt+` `` |
 | `toggle_comments` | `Ctrl+C` |
+
+Space メニューの操作とホバー:
+
+| コマンド名 | 既定のキー | 補足 |
+| --- | --- | --- |
+| `hover` | `K` | ホバー情報を出す |
+| `file_picker` | `Space f` | Quick Open（Helix ではファイルの一覧） |
+| `buffer_picker` | `Space b b` | |
+| `global_search` | `Space /` | プロジェクト全体を検索・置換 |
+| `command_palette` | `Space ?` | |
+| `yank_to_clipboard` | `Space y` | システムのクリップボードへコピー |
+| `paste_clipboard_after` / `paste_clipboard_before` | `Space p` / `Space P` | |
+| `rename_symbol` | `Space l r` | |
+| `code_action` | `Space l .` | |
+| `symbol_picker` / `workspace_symbol_picker` | `Space l s` / `Space l S` | |
+| `diagnostics_picker` | `Space l d` | |
+| `jump_view_left` / `jump_view_right` | `Space w h` / `Space w l` | 左 / 右のエディタへフォーカスを移す |
+| `rotate_view` | `Space w w` | もう一方のエディタへフォーカスを移す |
+| `wclose` | `Space w q` | 分割を閉じる |
+| `resize_window` | `Space w r` | リサイズモード |
+| `toggle_sidebar` | `Space w b` | ファイルツリーの表示切替 |
+| `new_file` | `Space b n` | 名前を聞いてファイルを作る（`:new` は名前を引数で渡す） |
+| `send_to_agent` | `Space a` | 現在の文脈をエージェントへ送る |
+| `focus_file_tree` | `Space e` | ファイルツリーへ移動（GUI にも頼む。`:tree` はしない） |
+| `toggle_diff_pr` | `Space g p` | 比較元が PR の base の差分モードを開く。開いていれば閉じる（`:gd pr` は開くだけ） |
+| `focus_changes` | `Space g c` | CHANGES へ移動 |
+| `review_comment` / `review_file_comment` / `review_thread` | `Space v c` / `Space v C` / `Space v t` | 行へのコメント / ファイルへのコメント / スレッドを開く |
+| `review_toggle_viewed` | `Space v v` | |
+| `review_approve` / `review_request_changes` / `review_comment_only` | `Space v A` / `Space v R` / `Space v S` | レビューを送る |
+| `copy_pr_url` / `open_pr_url` | `Space v y` / `Space v o` | |
+
+テキストのタブにフォーカスがあり、Space メニューの同じ操作がそこで動くときだけ動きます。メニューにその操作が出ない状態（たとえば Markdown プレビューが全幅のときの `rename_symbol`）では、コマンドも何もしません。すでに `:` コマンドのある操作の名前は、ここにはありません。`:` コマンドは今も書けるからです（`"A-s" = ":write"`、`"A-t" = ":tree"`、`"A-b" = ":bc"`）。Space メニューのキー自身は差し替えられません。
 
 数字を前に付ける回数指定と、複数のカーソルへの適用は、差し替えたキーでも同じように働きます。
