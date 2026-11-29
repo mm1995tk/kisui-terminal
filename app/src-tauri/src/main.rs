@@ -190,14 +190,14 @@ fn context() -> tauri::Context<tauri::Wry> {
     ctx
 }
 
-/// macOS：メイン窓の画面（webview）の大きさを、tauri ではなく AppKit の自動リサイズで窓に合わせる。
+/// macOS：メインの Window の画面（webview）の大きさを、tauri ではなく AppKit の自動リサイズで Window に合わせる。
 ///
-/// tauri の feature `unstable` では、メイン窓の webview も子の webview として置かれ、窓の大きさが変わるたびに tauri が
-/// 大きさを当て直す。そのとき、tao の知らせた大きさ（物理ピクセル。知らせを作った時点の倍率で直したもの）を、知らせを
-/// 受けた時点の倍率で論理ピクセルに戻す。その間に倍率が変わると（全画面の窓が、Retina の Mac と倍率の違う外部ディスプレイの
-/// 間で移るとき。外部ディスプレイが省電力から戻るときなど）、画面が窓の何倍もの大きさになり、右と下が窓からはみ出したまま
-/// 残る。そこで tauri の当て直しを止め、webview を親の view いっぱいに置いて、親に合わせて伸び縮みさせる（点の単位なので、
-/// 倍率に左右されない）。
+/// tauri の feature `unstable` では、メインの Window の webview も子の webview として置かれ、Window の大きさが変わるたびに
+/// tauri が大きさを当て直す。そのとき、tao の知らせた大きさ（物理ピクセル。知らせを作った時点の倍率で直したもの）を、知らせを
+/// 受けた時点の倍率で論理ピクセルに戻す。その間に倍率が変わると（全画面の Window が、Retina の Mac と倍率の違う外部
+/// ディスプレイの間で移るとき。外部ディスプレイが省電力から戻るときなど）、画面が Window の何倍もの大きさになり、右と下が
+/// Window からはみ出したまま残る。そこで tauri の当て直しを止め、webview を親の view いっぱいに置いて、親に合わせて
+/// 伸び縮みさせる（点の単位なので、倍率に左右されない）。
 #[cfg(target_os = "macos")]
 fn fill_main_window(app: &tauri::App) -> tauri::Result<()> {
     use objc2_app_kit::NSAutoresizingMaskOptions;
@@ -263,7 +263,7 @@ fn main() {
         .manage(download::Downloads::default())
         .setup(|app| {
             version::init(app.package_info().version.to_string());
-            // macOS：メイン窓の画面の大きさを、窓の大きさに AppKit で合わせる（fill_main_window）
+            // macOS：メインの Window の画面の大きさを、Window の大きさに AppKit で合わせる（fill_main_window）
             #[cfg(target_os = "macos")]
             fill_main_window(app)?;
             // 「ローカル」の kisui のターミナルに渡す PATH を、先にログインシェルに聞いておく（locate.rs）
