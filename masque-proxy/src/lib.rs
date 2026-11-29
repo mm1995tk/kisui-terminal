@@ -7,7 +7,7 @@
 //!   HTTP/3 では QUIC の DATAGRAM（RFC 9297）で、HTTP/2 では DATAGRAM の capsule で運ぶ。
 //!
 //! 行き先の名前は、`getaddrinfo` を使わずに DNS のサーバーへ自分で問い合わせて引き、
-//! IPv6 のアドレスに先につなぐ（つながらなければ IPv4 につなぐ）。
+//! IPv6 のアドレスに先につなぐ（届かなければ IPv4 につなぐ。TCP も UDP も）。
 //! macOS の名前解決が A レコードしか問い合わせない回線（IPv6 の無い回線の Cloudflare WARP など）でも、
 //! IPv6 の出口を使うため（kisui-terminal の #287）。
 
@@ -15,6 +15,7 @@ mod connect;
 mod h2_server;
 mod h3_server;
 mod tls;
+mod udp;
 mod wire;
 
 use std::io;

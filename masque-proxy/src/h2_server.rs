@@ -155,7 +155,7 @@ async fn udp(
     let Some((host, port)) = wire::parse_udp_path(req.uri().path()) else {
         return reject(respond, StatusCode::BAD_REQUEST);
     };
-    let socket = match ctx.connect_udp(&host, port).await {
+    let flow = match ctx.connect_udp(&host, port).await {
         Ok(s) => s,
         Err(e) => {
             ctx.trace(format_args!("udp {host}:{port}: {e}"));
@@ -181,7 +181,7 @@ async fn udp(
                     continue;
                 }
                 if let Some(payload) = wire::udp_from_payload(value) {
-                    let _ = socket.send(&payload).await;
+                    flow.send(&payload).await;
                 }
             }
             // 取り出せる capsule を全部取り出したあとに上限より多く残っているのは、上限より長い capsule が
@@ -195,7 +195,7 @@ async fn udp(
     let down = async {
         let mut buf = vec![0u8; 65536];
         loop {
-            match socket.recv(&mut buf).await {
+            match flow.recv(&mut buf).await {
                 Ok(n) => send_all(&mut send, wire::datagram_capsule(&buf[..n])).await?,
                 Err(e) if e.kind() == io::ErrorKind::ConnectionRefused => {}
                 Err(e) => return Err::<(), BoxError>(e.into()),
