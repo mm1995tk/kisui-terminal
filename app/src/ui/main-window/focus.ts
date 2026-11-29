@@ -1,6 +1,6 @@
 // メインウィンドウの中で、キーの行き先を移す（表示用の状態）。
 // - 今使っているペイン（ターミナル。内蔵ブラウザのタブを出していればそのページ、DB のタブなら SQL の入力欄）へ。
-// - サイドバーのファイルツリー・CHANGES へ（shj の Space e・Space E。閉じているサイドバーは先に開く）。
+// - サイドバーのファイルツリー・CHANGES へ（shj の Space e・Space g c。閉じているサイドバーは先に開く）。
 // - 内蔵ブラウザのページにキーがあるときに押したリーダー・Shortcut のあと、ページへ戻す。
 // 向ける先の要素は、描いた部品（TerminalGrid・BrowserArea・UrlBar・FindBar）が渡す関数で受け取る。
 import { createEffect, on, onCleanup, untrack, type Accessor } from "solid-js";
@@ -137,7 +137,7 @@ export function createFocus(deps: {
     untrack(retryStartFocus);
   });
   onCleanup(cancelStartFocus);
-  /** shj の Space E・cmd.diffchanges：フォーカスしているワークスペースなら、サイドバーの CHANGES にキーを向ける。 */
+  /** shj の Space g c・cmd.diffchanges：フォーカスしているワークスペースなら、サイドバーの CHANGES にキーを向ける。 */
   function focusChanges(target: string, id: WorkspaceId) {
     const f = untrack(focus);
     if (!f || f.target !== target || f.id !== id) return;

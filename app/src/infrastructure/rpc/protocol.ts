@@ -962,7 +962,7 @@ export interface Notifications {
   "browser.open": { workspaceId: WorkspaceId; url: string };
   /** フォーカスしているペインの shj が、そのワークスペースのファイルエクスプローラにキーを向けるよう頼んだ（Space e）。Esc で端末に戻る。start は、shj が引数なしで起動した直後（ツリーが整うのを待つ）。 */
   "explorer.focus": { workspaceId: WorkspaceId; start?: boolean };
-  /** フォーカスしているペインの shj が、サイドバーの CHANGES にキーを向けるよう頼んだ（Space E・cmd.diffchanges）。Esc・q で端末に戻る */
+  /** フォーカスしているペインの shj が、サイドバーの CHANGES にキーを向けるよう頼んだ（Space g c・cmd.diffchanges）。Esc・q で端末に戻る */
   "changes.focus": { workspaceId: WorkspaceId };
   notify: { level: string; text: string };
   "term.output": { termId: TermId; seq: number; data: string };

@@ -415,7 +415,7 @@ export const LEADER: Node[] = [
         { id: "scale", arg: "in" },
         { repeat: true, shortcut: { mac: "Cmd+=", other: "Ctrl+=" } },
       ),
-      // Linux の Ctrl+- は端末の C-_（shj のコメントの切り替え、シェルの undo）と同じ符号なので、Shortcut にしない
+      // Linux の Ctrl+- は端末の C-_（shj の挿入モードのコメントの切り替え、シェルの undo）と同じ符号なので、Shortcut にしない
       leaf(
         "-",
         T("leader.scale.out"),

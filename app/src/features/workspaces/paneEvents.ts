@@ -24,7 +24,7 @@ export interface PaneEventTargets {
   requestStartFocus(target: string, id: WorkspaceId): void;
   /** shj の Space e：サイドバーのファイルツリーにキーを向ける */
   focusExplorer(target: string, id: WorkspaceId): void;
-  /** shj の Space E・cmd.diffchanges：サイドバーの CHANGES にキーを向ける */
+  /** shj の Space g c・cmd.diffchanges：サイドバーの CHANGES にキーを向ける */
   focusChanges(target: string, id: WorkspaceId): void;
   /** URL を開く（`kisui open`・shj の URL を開く要求） */
   openUrlFor(target: string, url: string, ws?: WorkspaceId): void;

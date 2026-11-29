@@ -317,7 +317,7 @@ P13-09（#385）で `Core` を `core` に移し、分割を終えた。`ui/tui` 
 | `pane.hide` | ← GUI | `{workspaceId, termId?}`。連携している shj がペインを隠した。`termId` はその shj が動いているペインで、GUI はそのペインにキーを向けて、そのペインだけを出す（`Ctrl+Shift+M` と同じ表示） |
 | `browser.open` | ← GUI | `{workspaceId, url}`。連携している shj・`kisui open <URL>` が URL を開くよう頼んだ。GUI は、内蔵ブラウザを有効にしていればそのワークスペースの新しいタブ（#203）、無効なら手元の外部ブラウザ（OS 既定のブラウザ）で開く（ペインは作らない。リモートのマシンの localhost 系の URL は、`kisui relay` の中継越しの URL で開く。下の「ブラウザの URL を開く」）。#96 より前の GUI は知らない通知として無視する |
 | `explorer.focus` | ← GUI | `{workspaceId}`。フォーカスしているペインの shj が `Space e` でファイルエクスプローラへのフォーカスを頼んだ。そのワークスペースにフォーカスしているときだけ、サイドバーのツリーの行（shj が出しているファイル、無ければ最初の行）にキーを向ける。Esc で今使っているターミナルに戻る |
-| `changes.focus` | ← GUI | `{workspaceId}`。フォーカスしているペインの shj が `Space E`・`cmd.diffchanges` でサイドバーの CHANGES へのフォーカスを頼んだ（`PaneRequest` の `op: "changes"`。#45）。そのワークスペースにフォーカスしているときだけ、CHANGES の行（shj が差分を出しているファイル、無ければ最初の行）にキーを向ける。Esc・q で今使っているターミナルに戻る |
+| `changes.focus` | ← GUI | `{workspaceId}`。フォーカスしているペインの shj が `Space g c`・`cmd.diffchanges` でサイドバーの CHANGES へのフォーカスを頼んだ（`PaneRequest` の `op: "changes"`。#45）。そのワークスペースにフォーカスしているときだけ、CHANGES の行（shj が差分を出しているファイル、無ければ最初の行）にキーを向ける。Esc・q で今使っているターミナルに戻る |
 | `notify` | ← GUI | `{level, text}`。画面に出さない通知（接続のログなど） |
 
 - サイドバーとの境目は GUI が持つ。`Cmd+R`（Mac）・`Ctrl+Shift+R`（Linux）のリサイズモードは GUI が受けて、`Tab`・`Shift+Tab` で動かす境目を替え（最初はサイドバー、次からペインどうしの境目を木の順に。選んだ境目は光る）、`←` `→`（`h` `l`）か `↑` `↓`（`k` `j`）で動かす（縦の境目は左右、横の境目は上下だけ効く。サイドバーは 20px ずつ、ペインどうしの境目は 2% ずつ）。`=` で選んでいる境目を元の大きさ（ペインどうしは半分ずつ）に戻し、`Esc`・`Enter`・`q`、入るキーをもう一度押すと終わる。ペインどうしの境目はマウスでもドラッグできる（ペインの間の 6px の隙間にだけつまみを置き、端末の字の上には重ねない。ダブルクリックで半分ずつ）。動かした割合は serve が木に持つ（下の `layout.resize`）。`Alt+R` は GUI が取らず、`shj` に渡す（`shj` 自身のリサイズモード）。
