@@ -359,12 +359,23 @@ impl Ctx {
             first,
             second,
             CONNECTION_ATTEMPT_DELAY,
-            Box::new(move |winner| {
-                self.ipv6_unreachable
-                    .record(&host, ipv6_first, &tried, winner, Instant::now());
-                self.trace(format_args!("udp {host}:{port} -> {winner}"));
-            }),
+            Box::new(move |winner| self.udp_chosen(&host, port, ipv6_first, &tried, winner)),
         ))
+    }
+
+    /// UDP で `winner` から先に返事が来た結果を、TCP と同じく覚える。`ipv6_first` はその流れを IPv6 から試したか、
+    /// `tried` は向けたアドレス。
+    fn udp_chosen(
+        &self,
+        host: &str,
+        port: u16,
+        ipv6_first: bool,
+        tried: &[SocketAddr],
+        winner: SocketAddr,
+    ) {
+        self.ipv6_unreachable
+            .record(host, ipv6_first, tried, winner, Instant::now());
+        self.trace(format_args!("udp {host}:{port} -> {winner}"));
     }
 
     pub(crate) fn trace(&self, args: std::fmt::Arguments<'_>) {
@@ -768,6 +779,26 @@ mod tests {
         assert!(host_known(&m, "d.example", t0 + Duration::from_secs(602)));
         assert!(host_known(&m, "e.example", t0 + Duration::from_secs(602)));
         assert!(!host_known(&m, "c.example", t0 + Duration::from_secs(602)));
+    }
+
+    #[test]
+    fn udp_results_are_remembered_like_tcp() {
+        let ctx = Ctx::new(&Dns::Servers(vec!["127.0.0.1".parse().unwrap()]), false).unwrap();
+        let both = addrs(&["[2001:db8::1]:443", "192.0.2.1:443"]);
+        let v4 = "192.0.2.1:443".parse().unwrap();
+        let v6 = "[2001:db8::1]:443".parse().unwrap();
+        let now = Instant::now;
+        // IPv4 から試して IPv4 に決まっても、IPv6 が届かない証しにはならない
+        ctx.udp_chosen("a.example", 443, false, &both, v4);
+        assert!(!ctx.ipv6_unreachable.contains("a.example", now()));
+        // IPv6 だけを向けたなら（IPv4 のアドレスが無い）、IPv6 に決まって何も覚えない
+        ctx.udp_chosen("a.example", 443, true, &addrs(&["[2001:db8::1]:443"]), v6);
+        assert!(!ctx.ipv6_unreachable.contains("a.example", now()));
+        // IPv6 から試したのに IPv4 に決まったら覚え、IPv6 に決まったら忘れる
+        ctx.udp_chosen("a.example", 443, true, &both, v4);
+        assert!(ctx.ipv6_unreachable.contains("a.example", now()));
+        ctx.udp_chosen("a.example", 443, true, &both, v6);
+        assert!(!ctx.ipv6_unreachable.contains("a.example", now()));
     }
 
     #[test]
