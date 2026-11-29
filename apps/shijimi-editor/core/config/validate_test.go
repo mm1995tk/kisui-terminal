@@ -287,3 +287,17 @@ func TestRemovedKeymapIsAWarning(t *testing.T) {
 		t.Fatalf("warnings = %+v", c.Warnings)
 	}
 }
+
+// [browser] (the port forward, removed in #670) is read by nothing now. A
+// config.toml that still has it loads, and the key is a warning.
+func TestRemovedBrowserTableIsAWarning(t *testing.T) {
+	root, _, write := setup(t)
+	write("config.toml", "[browser]\nlisten-host = \"0.0.0.0\"\n")
+	c, err := Load(root, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(c.Warnings) != 1 || !c.Warnings[0].Warning || c.Warnings[0].Key != "browser" {
+		t.Fatalf("warnings = %+v", c.Warnings)
+	}
+}

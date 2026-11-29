@@ -94,7 +94,6 @@ func defaultCommands() []Command {
 		{msg.T("cmd.treenewfolder"), msg.S("A"), func(a *Core) []Effect { return a.newFolder() }},
 		{msg.T("cmd.treerename"), msg.S("r"), func(a *Core) []Effect { return a.renameFile() }},
 		{msg.T("cmd.treedelete"), msg.S("d"), func(a *Core) []Effect { return a.deleteFile() }},
-		{msg.T("cmd.browserlist"), msg.S(":browser list"), func(a *Core) []Effect { return a.ExecCommand("browser list") }},
 		{msg.T("cmd.theme"), msg.T("cmd.theme.key"), func(a *Core) []Effect { return a.themePicker() }},
 		{msg.T("cmd.reloadconfig"), msg.S(":config-reload"), func(a *Core) []Effect { return a.ExecCommand("config-reload") }},
 		{msg.T("cmd.quit"), msg.S("Ctrl+Q / :q"), func(a *Core) []Effect { return a.Quit() }},
@@ -296,8 +295,6 @@ func (a *Core) ExecCommand(line string) []Effect {
 		return a.prPicker()
 	case "grep", "rg":
 		return a.OpenSearchArgs(arg, false)
-	case "browser":
-		return a.browser(arg)
 	case "agent":
 		return a.agentCommand(arg)
 	case "replace", "rep":

@@ -60,7 +60,7 @@ type Core struct {
 	Focus          Focus
 	Explorer       *Explorer
 	treeTicks      int     // watch ticks since the tree was last reloaded
-	shared         *Shared // the port forwards, which the process has one of
+	shared         *Shared // what the process has one of (open files, the build)
 	ownShared      bool    // the core made shared itself (New), so Close closes it
 	Pal            *Palette
 	wsSyms         []lsp.Symbol // rows of the project symbol picker
@@ -281,7 +281,7 @@ func singleBlocked(key string, typing bool) bool {
 func singleBlockedCommand(name string) bool {
 	switch name {
 	case "o", "open", "e", "edit", "n", "new", "vsplit", "vs", "split", "sp", "only", "on", "sh", "run", "!", "gitdiff", "gd", "review",
-		"pr", "grep", "rg", "replace", "rep", "browser", "agent", "tree", "explorer", "lsp-restart":
+		"pr", "grep", "rg", "replace", "rep", "agent", "tree", "explorer", "lsp-restart":
 		return true
 	}
 	return false
@@ -805,9 +805,6 @@ func (a *Core) Quit() []Effect {
 		return nil
 	}
 	a.port.TermClose()
-	if a.ownShared && a.shared != nil {
-		a.shared.Proxy.StopAll()
-	}
 	return a.exit()
 }
 

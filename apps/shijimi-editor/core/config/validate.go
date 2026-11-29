@@ -158,7 +158,6 @@ var configSchema = map[string]field{
 			}),
 		}),
 	}),
-	"browser": table(map[string]field{"listen-host": fString}),
 	"agent": {kind: kTable, userOnly: true, sub: map[string]field{
 		"command":     fString,
 		"args":        fStrings,

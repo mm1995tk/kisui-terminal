@@ -117,9 +117,6 @@ timeout = 1000            # milliseconds
 exclude = ["*.lock", "dist/**"]
 include = []
 
-[browser]
-listen-host = "127.0.0.1"
-
 [terminal]
 multiplexer = "auto"      # "auto" / "herdr" / "tmux" / "zellij" / "cmux" / "gui" / "none"
 
@@ -147,7 +144,6 @@ args = []
 | `formatter` in `[[language]]` | The formatter command that `:fmt` runs (languages.toml) | [LSP](lsp.md) |
 | `search.exclude` / `search.include` | Exclude / include for project-wide search | [Files and search](files.md) |
 | `[keys.normal]` `[keys.insert]` `[keys.select]` | Remap keys in Helix mode (only in `~/.config/shijimi-editor/`) | [Editing (Helix mode)](editing-helix.md#remapping-keys) |
-| `browser.listen-host` | Listen address for port forwarding | [External browser and port forwarding](browser.md) |
 | `agent.command` / `agent.args` / `agent.environment` | The ACP agent used by the suggestions panel | [AI agent integration](agent.md) |
 
 ## Themes

@@ -83,13 +83,6 @@ type Search struct {
 	Include []string
 }
 
-// Browser holds the settings of `:browser forward` (port forwarding).
-type Browser struct {
-	// ListenHost is the address `:browser forward` listens on. Set it to e.g.
-	// "0.0.0.0" only on a trusted network.
-	ListenHost string
-}
-
 // Agent is the ACP agent (Agent Client Protocol) the suggestion panel runs.
 // It is read only from the user's own config directory, never from a
 // project: a cloned repository must not choose a program to run.
@@ -115,7 +108,6 @@ type Config struct {
 	Editor    Editor
 	Keys      Keys
 	Search    Search
-	Browser   Browser
 	Agent     Agent
 	Languages map[string]*Language
 	Servers   map[string]*Server
@@ -145,7 +137,6 @@ type Config struct {
 // caller must not run with it.
 func Load(root string, o Options) (*Config, error) {
 	c := &Config{
-		Browser:   Browser{ListenHost: "127.0.0.1"},
 		Editor:    Editor{AutoSave: true, AutoSaveDelay: time.Second, WatchFiles: true, LineNumber: "absolute", FileIcons: true, MouseHover: true, IndentGuides: true, MermaidCommand: "mmdc -q -i {in} -o {out} -b transparent -s 2"},
 		Languages: map[string]*Language{},
 		Servers:   map[string]*Server{},
@@ -213,7 +204,6 @@ func Load(root string, o Options) (*Config, error) {
 // it is from the user's own directory.
 func (c *Config) mergeConfigRaw(raw map[string]any, user bool) {
 	c.mergeEditorRaw(raw)
-	c.mergeBrowserRaw(raw)
 	for _, v := range c.values {
 		v.Merge(raw, user)
 	}
@@ -294,14 +284,6 @@ func userConfigDir() (string, bool) {
 		return "", false
 	}
 	return filepath.Join(home, ".config"), true
-}
-
-func (c *Config) mergeBrowserRaw(raw map[string]any) {
-	if br, ok := raw["browser"].(map[string]any); ok {
-		if v, ok := br["listen-host"].(string); ok && v != "" {
-			c.Browser.ListenHost = v
-		}
-	}
 }
 
 func (c *Config) mergeKeysRaw(raw map[string]any) {

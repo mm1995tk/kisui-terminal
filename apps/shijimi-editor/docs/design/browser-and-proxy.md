@@ -2,7 +2,7 @@
 
 Issue #15 の検討結果。方式を決め、実装は個別の Issue に分ける。
 
-> **内蔵ブラウザ（ブラウザタブ）は #116 で外した。** GUI に足したブラウザの欄（#556）も、kisui-terminal の #96 で外した（末尾の「GUI の外部ブラウザ」）。TUI に残っているのはポート転送（`:browser forward`）と、PR を外部ブラウザで開く操作（`Space v o`）だけ。URL を開く `:open-url` は #646 で外した。理由は末尾の「内蔵ブラウザを外した理由」。この文書の他の部分は、当時の検討の記録として残す。
+> **内蔵ブラウザ（ブラウザタブ）は #116 で外した。** GUI に足したブラウザの欄（#556）も、kisui-terminal の #96 で外した（末尾の「GUI の外部ブラウザ」）。ポート転送（`:browser forward`）は #670 で外した。TUI に残っているのは、PR を外部ブラウザで開く操作（`Space v o`）だけ。URL を開く `:open-url` は #646 で外した。理由は末尾の「内蔵ブラウザを外した理由」。この文書の他の部分は、当時の検討の記録として残す。
 
 ## 結論
 
@@ -94,4 +94,4 @@ GUI には #556 で、ページをターミナルの隣に出す「ブラウザ�
 - **ターミナルの URL**：クリック（`cmd + click`・`cmd + shift + click`。macOS 以外は ctrl）は kisui-terminal の中で済み、手元の外部ブラウザで開く。
 - **リモートのマシンの `localhost`**：ワークスペースのマシンが ssh の先のとき、`localhost` 系の URL は kisui-terminal が `kisui relay` で ssh の上に中継し、手元のポートの URL で開く（ポート転送の `ssh -L` は使わない）。取り決めは kisui-terminal の `docs/design/relay.md`。
 
-ポート転送（`:browser forward`）はこの変更に関係なく残る。
+ポート転送（`:browser forward`）はこの変更では残したが、後の #670 で外した。

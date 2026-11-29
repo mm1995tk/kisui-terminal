@@ -44,9 +44,6 @@ timeout = 1000
 exclude = ["*.lock", "dist/**"]
 include = []
 
-[browser]
-listen-host = "127.0.0.1"
-
 [terminal]
 multiplexer = "auto"
 

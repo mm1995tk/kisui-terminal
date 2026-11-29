@@ -95,15 +95,6 @@ Switch with `theme` in `config.toml`, or with `:theme <name>` while running (wit
 theme = "github_light"
 ```
 
-### Listen address of port forwarding
-
-Sets the address that `:browser forward` listens on.
-
-```toml
-[browser]
-listen-host = "127.0.0.1"
-```
-
 ### Agent (suggestions panel)
 
 Write the command of the ACP agent that runs the suggestions in `~/.config/shijimi-editor/config.toml` (it is not read from a project's settings).
@@ -249,7 +240,7 @@ When you press `Space`, a popup at the bottom right of the editor area lists the
 
 ### `:` commands
 
-`:w` `:w <path>` `:wa` `:q` `:q!` `:wq` `:wqa` `:o <path>` `:n <path>` `:bc` `:bc!` `:fmt` `:reload` `:<line number>` `:sh <command>` `:grep [-x exclude-glob] [-i include-glob] <text>` `:replace [-x exclude-glob] [-i include-glob] <text> => <replacement>` `:pr [number]` `:gitdiff [on|off|head|pr|pr-head|cycle|split|unified]` `:preview` `:lsp-restart` `:config-reload` `:browser forward|list|stop`
+`:w` `:w <path>` `:wa` `:q` `:q!` `:wq` `:wqa` `:o <path>` `:n <path>` `:bc` `:bc!` `:fmt` `:reload` `:<line number>` `:sh <command>` `:grep [-x exclude-glob] [-i include-glob] <text>` `:replace [-x exclude-glob] [-i include-glob] <text> => <replacement>` `:pr [number]` `:gitdiff [on|off|head|pr|pr-head|cycle|split|unified]` `:preview` `:lsp-restart` `:config-reload`
 
 ### Global
 
@@ -362,20 +353,6 @@ In the Include and Exclude fields, write comma-separated globs (for example `*.l
 exclude = ["*.lock", "dist/**"]
 include = []
 ```
-
-### Port forwarding (`:browser forward`)
-
-`:browser forward <target port> [listen port]` makes shijimi listen on `127.0.0.1` and forward over TCP to `localhost:<target port>` (both HTTP and WebSocket work). If you omit the listen port, a free port is chosen. `:browser list` lists the forwards, and `:browser stop <listen port>` stops one. Quitting shijimi stops them all.
-
-When shijimi runs on a remote VM, running the following on your own machine lets your local browser see the development server at `http://localhost:8080`.
-
-```sh
-ssh -L 8080:127.0.0.1:<listen port> vm
-```
-
-Compared with running `ssh -L` directly, the advantages are that the listen port can be fixed, and that a server that listens only on `0.0.0.0` or IPv6 can still be reached through `127.0.0.1`. If you do not need those, use `ssh -L` directly.
-
-The listen address can be changed with `listen-host` in `[browser]` (see "Listen address of port forwarding" under Settings). By default it does not bind to `0.0.0.0`. Change it only on a trusted network.
 
 ## Agent integration
 

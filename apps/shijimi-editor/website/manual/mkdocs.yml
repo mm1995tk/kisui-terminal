@@ -55,7 +55,7 @@ plugins:
             Diff mode: 差分モード
             Preview: プレビュー
             Terminal: ターミナル
-            External browser and port forwarding: 外部ブラウザとポート転送
+            External browser: 外部ブラウザ
             AI agent integration: AI エージェント連携
             Configuration: 設定
             Configuration files: 設定ファイル
@@ -87,7 +87,7 @@ nav:
       - Diff mode: review.md
       - Preview: preview.md
       - Terminal: terminal.md
-      - External browser and port forwarding: browser.md
+      - External browser: browser.md
       - AI agent integration: agent.md
   - Configuration:
       - Configuration files: config.md

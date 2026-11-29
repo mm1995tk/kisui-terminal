@@ -65,23 +65,6 @@ include = ["*.go"]
 	}
 }
 
-func TestBrowserConfigOnlyFromOwnDirs(t *testing.T) {
-	root := t.TempDir()
-	cfg := t.TempDir()
-	t.Setenv("XDG_CONFIG_HOME", cfg)
-	t.Setenv("HOME", t.TempDir())
-	os.MkdirAll(filepath.Join(cfg, "shijimi-editor"), 0o755)
-	os.WriteFile(filepath.Join(cfg, "shijimi-editor", "config.toml"), []byte("[browser]\nlisten-host = \"10.0.0.1\"\n"), 0o644)
-	if got := load(root).Browser.ListenHost; got != "10.0.0.1" {
-		t.Fatalf("user = %q", got)
-	}
-	os.MkdirAll(filepath.Join(root, ".shijimi-editor"), 0o755)
-	os.WriteFile(filepath.Join(root, ".shijimi-editor", "config.toml"), []byte("[browser]\nlisten-host = \"::1\"\n"), 0o644)
-	if got := load(root).Browser.ListenHost; got != "::1" {
-		t.Fatalf("listen-host = %q", got)
-	}
-}
-
 func TestUserConfigDirFallsBackToDotConfig(t *testing.T) {
 	root := t.TempDir()
 	home := t.TempDir()
