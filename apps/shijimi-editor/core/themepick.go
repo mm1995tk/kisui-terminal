@@ -25,7 +25,7 @@ func (a *Core) themePicker() []Effect {
 	}
 	return a.Pal.Pick(msg.T("theme.title"), items, func(i int) []Effect {
 		a.setTheme(names[i])
-		a.Info("cmd.themeis", CurTheme.Name)
+		a.Info("ex.themeis", CurTheme.Name)
 		return nil
 	})
 }

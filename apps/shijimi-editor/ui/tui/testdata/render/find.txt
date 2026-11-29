@@ -1,5 +1,5 @@
- EXPLORER: 001      │ a.txt                                                                  コピー
-    a.txt          │ 検索: fmt                                          Enter:次  ↑:前  Esc:閉じる
+ EXPLORER: 001      │ a.txt                                                                    copy
+    a.txt          │ Find: fmt                                       Enter:next  ↑:prev  Esc:close
                     │  1 package main
                     │  2
                     │  3 import "fmt"

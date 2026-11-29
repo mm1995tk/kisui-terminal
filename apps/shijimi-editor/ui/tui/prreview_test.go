@@ -101,15 +101,15 @@ func TestSpaceVMenu(t *testing.T) {
 	a, _ := prApp(t)
 	a.CurText().Buf.Cur = core.Pos{Row: 9}
 	press(a, " ")
-	if !strings.Contains(ansi.Strip(a.render()), "レビュー（PR）") {
+	if !strings.Contains(ansi.Strip(a.render()), "Review (PR)") {
 		t.Error("Space menu lacks v")
 	}
 	press(a, "v")
-	if a.Pending != "space v" || !strings.Contains(ansi.Strip(a.render()), "承認して送信") {
+	if a.Pending != "space v" || !strings.Contains(ansi.Strip(a.render()), "Approve and submit") {
 		t.Fatalf("pending=%q", a.Pending)
 	}
 	press(a, "C")
-	if a.Composer == nil || !strings.Contains(tr(a.Composer.Title), "ファイルへのコメント: a.txt") {
+	if a.Composer == nil || !strings.Contains(tr(a.Composer.Title), "Comment on the file: a.txt") {
 		t.Fatal("Space v C did not open the editor")
 	}
 	a.Composer.Ta.SetValue("全体")
@@ -120,7 +120,7 @@ func TestSpaceVMenu(t *testing.T) {
 	// outside a pull request, the guide has no Space v and the key does nothing
 	a.OpenDiff(core.BaseHead)
 	press(a, " ")
-	if strings.Contains(ansi.Strip(a.render()), "レビュー（PR）") {
+	if strings.Contains(ansi.Strip(a.render()), "Review (PR)") {
 		t.Error("Space menu shows v outside a pull request")
 	}
 	press(a, "v")
@@ -134,7 +134,7 @@ func TestApplySuggestion(t *testing.T) {
 	th := &core.PrThread{ID: "T", Path: "a.txt", Line: 11, StartLine: 10, Side: "RIGHT", Comments: []core.PrComment{{Author: "r", Body: "```suggestion\nfixed\n```"}}}
 	a.Gd.Rv.Threads = []*core.PrThread{th}
 	a.Card = &core.PrCard{Thread: th, Path: "a.txt"}
-	if !strings.Contains(ansi.Strip(a.render()), "s suggestion を適用") {
+	if !strings.Contains(ansi.Strip(a.render()), "s apply suggestion") {
 		t.Error("hint lacks s")
 	}
 	a.HandleKey(textKey("s"))
@@ -243,7 +243,7 @@ func TestComposerNewlineAndPreview(t *testing.T) {
 		t.Fatal("Enter sent the comment")
 	}
 	view := ansi.Strip(a.render())
-	if !strings.Contains(view, "プレビュー") || !strings.Contains(view, "本文") {
+	if !strings.Contains(view, "Preview") || !strings.Contains(view, "本文") {
 		t.Error("preview not drawn")
 	}
 	if _, _, ok := a.caretPos(a.layout()); !ok {

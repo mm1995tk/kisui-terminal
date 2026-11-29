@@ -82,9 +82,11 @@ ui-language = "ja"   # "en"（既定）または "ja"
 
 `LANG` などの環境変数からは選びません。`en` と `ja` 以外の値は無視します。`:config-reload` で再起動なしに反映します。
 
+操作の名前は、日本語にしても英語のままです（Space メニュー・`?` の一覧・コマンドパレット・キーの案内（`Enter:open`・`Esc cancel` など）・窓の見出し）。あなたとコーディングエージェントが、同じ言葉で操作を指せるようにするためです。日本語になるのは文（ヒント・知らせ・エラー・確認・説明）だけです。
+
 ### テーマ
 
-`config.toml` の `theme` か、実行中の `:theme <名前>`（名前を省略すると一覧）で切り替えます。コマンドパレットの「設定: テーマを切り替え」からも選べます。
+`config.toml` の `theme` か、実行中の `:theme <名前>`（名前を省略すると一覧）で切り替えます。コマンドパレットの「Settings: Switch theme」からも選べます。
 
 - 組み込み: `github-dark`（既定）、`dark-plus`、`light-plus`
 - Helix の `github_dark*` は `github-dark`、`github_light*` と `light` は `light-plus` に対応付けます
@@ -312,11 +314,11 @@ scripts/tidy.sh        # go mod tidy / gomod2nix / go fix / nix fmt
 
 push の前に `scripts/tidy.sh` を実行してください（devShell の外では `nix run .#tidy` で同じことができます）。CI も同じスクリプトを動かし、差分が出たら失敗します。`go.mod` を変えたときの `gomod2nix.toml` の更新も、このスクリプトがします。
 
-画面に出る文字列は、言語ごとの表 [`ui/internal/i18n/en.go`](ui/internal/i18n/en.go) と [`ui/internal/i18n/ja.go`](ui/internal/i18n/ja.go) にまとめています。コードは `i18n.T("キー")` で取り出し、画面の文字を直接は書きません。文字列を足すときは両方の表に同じキーを足してください（そろっているかはテストで確かめます）。
+画面に出る文字列は、言語ごとの表 [`ui/internal/i18n/en.go`](ui/internal/i18n/en.go) と [`ui/internal/i18n/ja.go`](ui/internal/i18n/ja.go) にまとめています。コードは `i18n.T("キー")` で取り出し、画面の文字を直接は書きません。文字列を足すときは両方の表に同じキーを足してください（そろっているかはテストで確かめます）。操作の名前のキー（[`ui/internal/i18n/opnames.go`](ui/internal/i18n/opnames.go) で決めます）は、`ja.go` にも `en.go` と同じ英語を書きます（テストで確かめます）。
 
 ### 全文検索・置換
 
-`Space /`、コマンドパレットの「検索: プロジェクト全体を検索 / 置換」、`:grep`、`:replace` はどれも同じフローティング窓（画面の上下左右 1 桁を残してほぼ全画面）を開きます。上部に条件（検索・置換・含める・除外の 4 欄を枠線付きの箱で 2 列に並べ、選択中の欄は枠線の色が変わります。その下にトグル）、左下に一致した行（Matched）、右下に選択行の前後（View）を出します。条件を変えると短い待ち時間のあと自動で検索し直します。置換欄に文字があると、View に `-` / `+` の差分も出ます。
+`Space /`、コマンドパレットの「Search: Search / replace in the project」、`:grep`、`:replace` はどれも同じフローティング窓（画面の上下左右 1 桁を残してほぼ全画面）を開きます。上部に条件（Search・Replace・Include・Exclude の 4 欄を枠線付きの箱で 2 列に並べ、選択中の欄は枠線の色が変わります。その下にトグル）、左下に一致した行（Matched）、右下に選択行の前後（View）を出します。条件を変えると短い待ち時間のあと自動で検索し直します。置換欄に文字があると、View に `-` / `+` の差分も出ます。
 
 | キー | 動作 |
 | --- | --- |
@@ -337,7 +339,7 @@ push の前に `scripts/tidy.sh` を実行してください（devShell の外�
 
 ### 全文検索の除外・包含
 
-「含める」「除外」欄にはカンマ区切りの glob を書きます（例: `*.lock,dist/**`）。`:grep` / `:replace` では `-x` / `--exclude=`（除外）と `-i` / `--include=`（包含）でも指定できます。初期値は `[search]` 設定の値です。常に効かせたい指定は `~/.config/shijimi-editor/config.toml` か `.shijimi-editor/config.toml` に書きます。
+「Include」「Exclude」欄にはカンマ区切りの glob を書きます（例: `*.lock,dist/**`）。`:grep` / `:replace` では `-x` / `--exclude=`（除外）と `-i` / `--include=`（包含）でも指定できます。初期値は `[search]` 設定の値です。常に効かせたい指定は `~/.config/shijimi-editor/config.toml` か `.shijimi-editor/config.toml` に書きます。
 
 ```toml
 [search]

@@ -132,7 +132,7 @@ args = []
 | Option | Description | Details |
 | --- | --- | --- |
 | `theme` | Theme | "Themes" on this page |
-| `ui-language` | Language of the UI text (status line, command palette, suggestions panel, errors, `shj --help`). `en` (English, default) or `ja` (Japanese). It is not chosen from environment variables such as `LANG`. Other values are ignored and English is used. `:config-reload` switches it | — |
+| `ui-language` | Language of the UI text (status line, command palette, suggestions panel, errors, `shj --help`). `en` (English, default) or `ja` (Japanese). It is not chosen from environment variables such as `LANG`. Other values are ignored and English is used. `:config-reload` switches it. Names of operations (the Space menu, the `?` lists, the command palette, key hints, the headings of windows) stay in English in Japanese too | — |
 | `editor.line-number` | How line numbers are shown. `absolute` or `relative`. `\` shows the other way | — |
 | `editor.file-icons` | Icons in the file tree | [Files and search](files.md) |
 | `editor.mermaid-command` | Command that converts mermaid to PNG | [Preview](preview.md) |

@@ -51,7 +51,7 @@ func TestSearchPanelLayout(t *testing.T) {
 		}
 	}
 	got := ansi.Strip(strings.Join(box, "\n"))
-	for _, want := range []string{"┌─ 検索 ", "┌─ 置換 ", "┌─ 含める ", "┌─ 除外 ", "置換", "含めるファイル（例: *.go）"} {
+	for _, want := range []string{"┌─ Search ", "┌─ Replace ", "┌─ Include ", "┌─ Exclude ", "Replace", "含めるファイル（例: *.go）"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing %q in:\n%s", want, got)
 		}

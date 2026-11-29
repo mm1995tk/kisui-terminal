@@ -27,7 +27,7 @@ On the left, from the left, it shows:
 
 1. The mode (when the editor has focus in Helix mode): `NOR` (normal), `INS` (insert), `SEL` (select). Keys you have pressed partway, such as `Space`, are shown too.
 2. The Git branch name (in the form `⎇ main`)
-3. When focus is not on the editor, the name of that place ("File tree", "Terminal", "Suggestions")
+3. When focus is not on the editor, the name of that place ("File tree", "Terminal", "Suggestions"; English in the Japanese screen too)
 4. The number of diagnostics (`● errors  ▲ warnings`)
 5. When the suggestions panel is not shown, the number of suggestions (`Suggestions N (Space i)`)
 

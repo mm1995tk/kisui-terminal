@@ -119,7 +119,7 @@ The bottom row of the window shows the keys you can use now (the keys that act o
 
 ### Include and exclude
 
-In the "include" and "exclude" fields, write comma-separated globs (for example: `*.lock,dist/**`).
+In the "Include" and "Exclude" fields, write comma-separated globs (for example: `*.lock,dist/**`).
 The initial values come from the `[search]` setting.
 
 With `:grep` and `:replace`, you can also give them as arguments. `-x` can also be written as `--exclude=`, and `-i` as `--include=`.

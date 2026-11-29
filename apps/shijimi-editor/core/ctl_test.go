@@ -39,7 +39,7 @@ func TestCtlExec(t *testing.T) {
 	a := newApp(dir, f)
 
 	r := ctlCall(a, ctl.Request{Cmd: "exec", Line: "nosuch"})
-	if r.OK || r.Error != "cmd.unknowncmd(nosuch)" {
+	if r.OK || r.Error != "ex.unknowncmd(nosuch)" {
 		t.Errorf("unknown: %+v", r)
 	}
 	for _, line := range []string{":q", ":q!", ":wq", ":bc!", "qa"} {

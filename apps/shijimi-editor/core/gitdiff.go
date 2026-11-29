@@ -1119,9 +1119,9 @@ func (a *Core) DiffHelp() msg.Msg {
 		return bases.Add(msg.T("gd.bar.list"))
 	}
 	if a.Gd.RightSide() == RightHead {
-		return bases.Add(msg.T("gd.bar.readonly"))
+		return bases.Add(msg.T("gd.side.readonly"), msg.T("gd.bar.click"))
 	}
-	return bases.Add(msg.T("gd.bar.editable"))
+	return bases.Add(msg.T("gd.side.editable"), msg.T("gd.bar.click"))
 }
 
 // ---- per-tab diff view ----

@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/shijimi-editor/core"
+	"github.com/mm1995tk/shijimi-editor/core/msg"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
 )
 
@@ -21,8 +22,8 @@ func TestNewSelectsTheConfiguredLanguage(t *testing.T) {
 	if i18n.Lang() != i18n.English {
 		t.Fatalf("language without ui-language = %q, want en", i18n.Lang())
 	}
-	if got := i18n.T("cmd.quit"); got != "Quit" {
-		t.Fatalf("cmd.quit = %q", got)
+	if got := i18n.T("app.toosmall"); got != "The window is too small" {
+		t.Fatalf("app.toosmall = %q", got)
 	}
 
 	if err := os.MkdirAll(filepath.Join(cfg, "shijimi-editor"), 0o755); err != nil {
@@ -35,7 +36,11 @@ func TestNewSelectsTheConfiguredLanguage(t *testing.T) {
 	if i18n.Lang() != i18n.Japanese {
 		t.Fatalf("language with ui-language = ja is %q", i18n.Lang())
 	}
-	if got := i18n.T("cmd.quit"); got != "終了" {
+	if got := i18n.T("app.toosmall"); got != "ウィンドウが小さすぎます" {
+		t.Fatalf("app.toosmall = %q", got)
+	}
+	// A name of an operation stays in English.
+	if got := i18n.T("cmd.quit"); got != "Quit" {
 		t.Fatalf("cmd.quit = %q", got)
 	}
 }
@@ -56,8 +61,27 @@ func TestTableDrivenLabelsResolve(t *testing.T) {
 	}
 }
 
-// :config-reload switches the language of the command palette and the find
-// box as well, not only of the messages drawn afterwards.
+// Every label of the Space tree and of the `?` lists, and every entry of the
+// command palette, is a name of an operation, so it stays in English in the
+// Japanese screen (the table is ui/internal/i18n/opnames.go).
+func TestMenusShowOperationNames(t *testing.T) {
+	a := newTestApp(t, "x\n")
+	for _, l := range core.KeyTableLabels() {
+		if !i18n.IsOperationName(l) {
+			t.Errorf("%s is a label of the Space tree or of a `?` list, but not a name of an operation in ui/internal/i18n/opnames.go", l)
+		}
+	}
+	for _, c := range a.Commands {
+		for _, m := range []msg.Msg{c.Name, c.Key} {
+			if m.Key != "" && !i18n.IsOperationName(m.Key) {
+				t.Errorf("%s is shown in the command palette, but not a name of an operation in ui/internal/i18n/opnames.go", m.Key)
+			}
+		}
+	}
+}
+
+// :config-reload switches the language of the messages, while the command
+// palette and the find box, which show names of operations, stay in English.
 func TestConfigReloadSwitchesLanguage(t *testing.T) {
 	t.Cleanup(func() { i18n.SetLang(i18n.Japanese) })
 	cfg := t.TempDir()
@@ -74,12 +98,12 @@ func TestConfigReloadSwitchesLanguage(t *testing.T) {
 	write("ui-language = \"ja\"\n")
 	a := mustNew(dir, "")
 	last := func() string { return tr(a.Commands[len(a.Commands)-1].Name) }
-	if last() != "終了" || tr(a.FindInput.Placeholder) != "検索" {
-		t.Fatalf("ja: %q %q", last(), tr(a.FindInput.Placeholder))
+	if last() != "Quit" || tr(a.FindInput.Placeholder) != "Search" || i18n.T("app.toosmall") != "ウィンドウが小さすぎます" {
+		t.Fatalf("ja: %q %q %q", last(), tr(a.FindInput.Placeholder), i18n.T("app.toosmall"))
 	}
 	write("ui-language = \"en\"\n")
 	a.ExecCommand("config-reload")
-	if last() != "Quit" || tr(a.FindInput.Placeholder) != "Search" {
-		t.Fatalf("en after reload: %q %q", last(), tr(a.FindInput.Placeholder))
+	if last() != "Quit" || tr(a.FindInput.Placeholder) != "Search" || i18n.T("app.toosmall") != "The window is too small" {
+		t.Fatalf("en after reload: %q %q %q", last(), tr(a.FindInput.Placeholder), i18n.T("app.toosmall"))
 	}
 }

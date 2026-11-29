@@ -40,11 +40,11 @@ func TestHoverBorderShowsCopyButtonAndHint(t *testing.T) {
 		t.Fatalf("top border: %q", top)
 	}
 	bottom := ansi.Strip(box[len(box)-1])
-	if !strings.Contains(bottom, "y コピー") || !strings.Contains(bottom, "↓") {
+	if !strings.Contains(bottom, "y copy") || !strings.Contains(bottom, "↓") {
 		t.Fatalf("bottom border: %q", bottom)
 	}
 	short := drawHover(core.NewHoverView("short text that fits", 60, 5).Overlay(0))
-	if b := ansi.Strip(short[len(short)-1]); !strings.Contains(b, "y コピー") || strings.Contains(b, "スクロール") {
+	if b := ansi.Strip(short[len(short)-1]); !strings.Contains(b, "y copy") || strings.Contains(b, "scroll") {
 		t.Fatalf("unscrollable bottom border: %q", b)
 	}
 }

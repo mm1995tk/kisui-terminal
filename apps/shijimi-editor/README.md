@@ -84,6 +84,8 @@ ui-language = "ja"   # "en" (default) or "ja"
 
 shijimi does not choose the language from `LANG` or other environment variables. Any value other than `en` and `ja` is ignored. `:config-reload` applies a change without restarting.
 
+Names of operations stay in English in Japanese too: the Space menu, the `?` lists, the command palette, the key hints (`Enter:open`, `Esc cancel`, …) and the headings of windows. This way you and a coding agent point at an operation with the same word. Only sentences (hints, notices, errors, confirmations, descriptions) are in Japanese.
+
 ### Theme
 
 Switch with `theme` in `config.toml`, or with `:theme <name>` while running (without a name it lists the themes). You can also choose it from the command palette ("Settings: Switch theme").
@@ -314,7 +316,7 @@ scripts/tidy.sh        # go mod tidy / gomod2nix / go fix / nix fmt
 
 Run `scripts/tidy.sh` before you push (outside the devShell, `nix run .#tidy` does the same); CI runs it and fails if it changes anything. It also updates `gomod2nix.toml` after you change `go.mod`.
 
-User-visible strings live in one table per language, [`ui/internal/i18n/en.go`](ui/internal/i18n/en.go) and [`ui/internal/i18n/ja.go`](ui/internal/i18n/ja.go). Code asks for a string with `i18n.T("key")` and does not contain UI text. When you add a string, add the key to both tables (a test checks that they match).
+User-visible strings live in one table per language, [`ui/internal/i18n/en.go`](ui/internal/i18n/en.go) and [`ui/internal/i18n/ja.go`](ui/internal/i18n/ja.go). Code asks for a string with `i18n.T("key")` and does not contain UI text. When you add a string, add the key to both tables (a test checks that they match). A key that holds a name of an operation (see [`ui/internal/i18n/opnames.go`](ui/internal/i18n/opnames.go)) has the same English string in `ja.go` too (a test checks it).
 
 ### Search in files
 

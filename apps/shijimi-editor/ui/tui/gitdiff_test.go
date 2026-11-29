@@ -162,7 +162,7 @@ func TestOpenDiffSwitchesAndCloses(t *testing.T) {
 		t.Fatalf("base=%s pr=%v", a.Gd.Base, a.Gd.Pr)
 	}
 	view := ansi.Strip(a.render())
-	for _, s := range []string{"PR #12", "差分モードを 1 つにする", "OPEN", "@someone", "比較 main（PR の base）← 作業ツリー", "Space g h:HEAD と比べる  Space g p:閉じる"} {
+	for _, s := range []string{"PR #12", "差分モードを 1 つにする", "OPEN", "@someone", "比較 main（PR の base）← 作業ツリー", "Space g h:compare with HEAD  Space g p:close"} {
 		if !strings.Contains(view, s) {
 			t.Errorf("view lacks %q", s)
 		}
@@ -185,7 +185,7 @@ func TestDiffModeLayout(t *testing.T) {
 	if len(rows) != a.h {
 		t.Fatalf("%d rows for height %d", len(rows), a.h)
 	}
-	if !strings.Contains(rows[0], "DIFF") || !strings.Contains(rows[a.h-2], "Space g h:閉じる") {
+	if !strings.Contains(rows[0], "DIFF") || !strings.Contains(rows[a.h-2], "Space g h:close") {
 		t.Errorf("header %q / help %q", rows[0], rows[a.h-2])
 	}
 	l := a.layout()
@@ -607,7 +607,7 @@ func TestCompareBarNamesBothSides(t *testing.T) {
 		return nil
 	})
 	view = ansi.Strip(a.render())
-	for _, s := range []string{"比較 main（PR の base）← HEAD（読み取り専用）", "a.txt  +1 -1  HEAD・読み取り専用", "Space g x:比べるものの切り替え", "CHANGES (2)", "PR←HEAD"} {
+	for _, s := range []string{"比較 main（PR の base）← HEAD（読み取り専用）", "a.txt  +1 -1  HEAD・読み取り専用", "Space g x:switch what is compared", "CHANGES (2)", "PR←HEAD"} {
 		if !strings.Contains(view, s) {
 			t.Errorf("PR <- HEAD: view lacks %q\n%s", s, view)
 		}

@@ -1,6 +1,6 @@
   DIFF    比較 HEAD ← 作業ツリー（main）
- EXPLORER: 001      │ a.txt                                                                  コピー
-    a.txt         M│ a.txt  +1 -1                                             [分割 ⇄ 統合] コピー
+ EXPLORER: 001      │ a.txt                                                                    copy
+    a.txt         M│ a.txt  +1 -1                                           [split ⇄ unified] copy
     new.txt       U│ 1 a                                  │ 1 a
                     │-2 b                                  │                                       ▐
                     │ 3 c                                  │ 2 c
@@ -26,5 +26,5 @@
                     │
                     │
                     │
- Space g h:閉じる  Space g p:PR の base と比べる  Space g x:比べるものの切り替え  右側は編集・保存…
+ Space g h:close  Space g p:compare with the PR base  Space g x:switch what is compared  右側は編集…
  NOR  ⎇ main                                                    1:1   スペース: 4   plaintext   dev

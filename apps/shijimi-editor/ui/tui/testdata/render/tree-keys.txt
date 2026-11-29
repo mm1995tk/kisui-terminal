@@ -1,4 +1,4 @@
- EXPLORER: 001      │ a.txt                                                                  コピー
+ EXPLORER: 001      │ a.txt                                                                    copy
     a.txt          │  1 package main
                     │  2
                     │  3 import "fmt"
@@ -15,16 +15,16 @@
                     │
                     │
                     │
-                    │  ファイルツリーのキー
-                    │  j      下へ                            r      名前の変更
-                    │  k      上へ                            d      削除
-                    │  Ctrl+D 半画面下へ                      y      相対パスをコピー
-                    │  Ctrl+U 半画面上へ                      Y      絶対パスをコピー
-                    │  g      先頭へ                          R      ツリーを更新
-                    │  G      末尾へ                          Tab    CHANGES かエディタへ
-                    │  Enter  開く（フォルダーは開閉）        Esc    エディタへ戻る
-                    │  l      プレビュー（フォルダーは展開）  Space  Space メニュー
-                    │  h      フォルダーを閉じる・親へ        :      コマンドライン
-                    │  a      新しいファイル                  ?      この一覧の表示切替
-                    │  A      新しいフォルダー
- ファイルツリー                                                        1:1   タブ   plaintext   dev
+                    │    File tree keys
+                    │    j      Down                           r      Rename
+                    │    k      Up                             d      Delete
+                    │    Ctrl+D Half a screen down             y      Copy the relative path
+                    │    Ctrl+U Half a screen up               Y      Copy the absolute path
+                    │    g      First row                      R      Refresh the tree
+                    │    G      Last row                       Tab    CHANGES, or the editor
+                    │    Enter  Open (folder: open or close)   Esc    Back to the editor
+                    │    l      Preview (folder: expand)       Space  Space menu
+                    │    h      Collapse, or go to the parent  :      Command line
+                    │    a      New file                       ?      Show or close this list
+                    │    A      New folder
+ File tree                                                             1:1   タブ   plaintext   dev

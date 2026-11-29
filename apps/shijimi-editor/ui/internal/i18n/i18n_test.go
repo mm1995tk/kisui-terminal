@@ -125,7 +125,10 @@ func TestSourceUsesTablesOnly(t *testing.T) {
 			t.Fatal(err)
 		}
 		slash := filepath.ToSlash(p)
-		isTable := strings.HasSuffix(slash, "ui/internal/i18n/ja.go") || strings.HasSuffix(slash, "ui/internal/i18n/en.go")
+		// The list of names of operations (opnames.go) names keys, but does
+		// not use them.
+		isTable := strings.HasSuffix(slash, "ui/internal/i18n/ja.go") || strings.HasSuffix(slash, "ui/internal/i18n/en.go") ||
+			strings.HasSuffix(slash, "ui/internal/i18n/opnames.go")
 		// The fake agent used by tests answers in Japanese on purpose.
 		isFake := strings.Contains(slash, "core/acptest/")
 		ast.Inspect(f, func(n ast.Node) bool {
@@ -235,5 +238,76 @@ func TestTableFallsBackToEnglish(t *testing.T) {
 	defer func() { ja["acp.notfound"] = tb["acp.notfound"] }()
 	if got := Table()["acp.notfound"]; got != en["acp.notfound"] {
 		t.Errorf("fallback = %q", got)
+	}
+}
+
+// A name of an operation stays in English in the Japanese screen: ja.go has
+// the same string as en.go for every key that IsOperationName reports.
+func TestOperationNamesStayEnglish(t *testing.T) {
+	n := 0
+	for k, e := range en {
+		if !IsOperationName(k) {
+			continue
+		}
+		n++
+		if ja[k] != e {
+			t.Errorf("%s is a name of an operation, so ja.go must have the English string %q, not %q", k, e, ja[k])
+		}
+	}
+	if n < 200 {
+		t.Errorf("only %d keys are names of operations; is the table in opnames.go read?", n)
+	}
+}
+
+// Every entry of the table of names of operations still means something: a
+// listed key exists and is not already covered by a prefix, and each prefix
+// covers some key.
+func TestOperationNameTableIsCurrent(t *testing.T) {
+	seen := map[string]bool{}
+	for _, k := range operationNameKeys {
+		if seen[k] {
+			t.Errorf("%s is listed twice in operationNameKeys", k)
+		}
+		seen[k] = true
+		if _, ok := en[k]; !ok {
+			t.Errorf("%s is in operationNameKeys but not in the tables", k)
+		}
+		for _, p := range operationNamePrefixes {
+			if strings.HasPrefix(k, p) {
+				t.Errorf("%s is in operationNameKeys but the prefix %q covers it already", k, p)
+			}
+		}
+	}
+	for _, p := range operationNamePrefixes {
+		found := false
+		for k := range en {
+			if strings.HasPrefix(k, p) {
+				found = true
+				break
+			}
+		}
+		if !found {
+			t.Errorf("no key starts with the prefix %q of operationNamePrefixes", p)
+		}
+	}
+}
+
+// The sentences stay Japanese: the table of names of operations does not
+// swallow them (a prefix that is too wide would).
+func TestSentencesStayJapanese(t *testing.T) {
+	n := 0
+	for k := range en {
+		if IsOperationName(k) {
+			continue
+		}
+		for _, r := range ja[k] {
+			if unicode.In(r, unicode.Hiragana, unicode.Katakana, unicode.Han) {
+				n++
+				break
+			}
+		}
+	}
+	if n < 300 {
+		t.Errorf("only %d sentences are Japanese in ja.go", n)
 	}
 }

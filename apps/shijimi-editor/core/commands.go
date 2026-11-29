@@ -174,7 +174,7 @@ func (a *Core) ExecCommand(line string) []Effect {
 	name, arg, _ := strings.Cut(line, " ")
 	arg = strings.TrimSpace(arg)
 	if a.single && singleBlockedCommand(name) {
-		a.Fail(msg.Err("cmd.nosubst", name))
+		a.Fail(msg.Err("ex.nosubst", name))
 		return nil
 	}
 	switch name {
@@ -190,7 +190,7 @@ func (a *Core) ExecCommand(line string) []Effect {
 		return a.saveAll()
 	case "q", "quit", "qa", "quit-all":
 		if d := a.dirtyCount(); d > 0 {
-			a.Fail(msg.Err("cmd.quitunsaved", d))
+			a.Fail(msg.Err("ex.quitunsaved", d))
 			return nil
 		}
 		return a.exit()
@@ -202,7 +202,7 @@ func (a *Core) ExecCommand(line string) []Effect {
 			return nil
 		}
 		if d := a.dirtyCount(); d > 0 && !strings.HasSuffix(name, "!") {
-			a.Fail(msg.Err("cmd.moreunsaved", d))
+			a.Fail(msg.Err("ex.moreunsaved", d))
 			return nil
 		}
 		return a.exit()
@@ -229,7 +229,7 @@ func (a *Core) ExecCommand(line string) []Effect {
 			return nil
 		}
 		if arg == "" {
-			a.Fail(msg.Err("cmd.newfile.usage"))
+			a.Fail(msg.Err("ex.newfile.usage"))
 			return nil
 		}
 		return a.createFile(arg)
@@ -263,7 +263,7 @@ func (a *Core) ExecCommand(line string) []Effect {
 			if err := t.reload(); err != nil {
 				a.Fail(err)
 			} else {
-				a.InfoText(msg.T("cmd.reloaded"))
+				a.InfoText(msg.T("ex.reloaded"))
 			}
 		}
 	case "sh", "run", "!":
@@ -306,7 +306,7 @@ func (a *Core) ExecCommand(line string) []Effect {
 				a.attachLSP(t)
 			}
 		}
-		a.InfoText(msg.T("cmd.lsprestarted"))
+		a.InfoText(msg.T("ex.lsprestarted"))
 	case "config-reload":
 		cfg, err := config.Load(a.Root, a.build().Config)
 		if err != nil {
@@ -329,11 +329,11 @@ func (a *Core) ExecCommand(line string) []Effect {
 		if name := a.Cfg.Editor.Theme; name == "" || !a.setTheme(name) {
 			a.setTheme(DefaultTheme.Name)
 			if name != "" {
-				a.Fail(msg.Err("cmd.unknowntheme.default", name))
+				a.Fail(msg.Err("ex.unknowntheme.default", name))
 				return nil
 			}
 		}
-		a.Info("cmd.configreloaded", strings.Join(a.Cfg.Sources, ", "))
+		a.Info("ex.configreloaded", strings.Join(a.Cfg.Sources, ", "))
 		a.warnConfig()
 		a.loadKeymap()
 	case "theme":
@@ -341,15 +341,15 @@ func (a *Core) ExecCommand(line string) []Effect {
 			return a.themePicker()
 		}
 		if !a.setTheme(arg) {
-			a.Fail(msg.Err("cmd.unknowntheme", arg, strings.Join(themeNames(), ", ")))
+			a.Fail(msg.Err("ex.unknowntheme", arg, strings.Join(themeNames(), ", ")))
 			return nil
 		}
-		a.Info("cmd.themeis", CurTheme.Name)
+		a.Info("ex.themeis", CurTheme.Name)
 	case "tree", "explorer":
 		a.SetSide(true)
 		return a.SetFocus(FocusExplorer)
 	default:
-		a.Fail(msg.Err("cmd.unknowncmd", name))
+		a.Fail(msg.Err("ex.unknowncmd", name))
 	}
 	return nil
 }
