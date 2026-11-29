@@ -47,21 +47,11 @@ func (a *Core) closeProposal(p *Proposal) {
 // cancelProposal drops the proposal whose client disconnected.
 func (a *Core) cancelProposal(reply chan<- IDEReply) { a.props.Cancel(reply) }
 
-// handleProposalKey drives the first pending proposal: Enter accepts, Esc
-// rejects.
+// handleProposalKey drives the first pending proposal with the table of
+// AreaProposal: Enter accepts, Esc rejects.
 func (a *Core) handleProposalKey(msg Key) []Effect {
-	p := a.PropView()
-	switch msg.String() {
-	case "enter", "y":
-		a.resolveProposal(p.Proposal, true)
-	case "esc", "ctrl+c", "n", "q":
-		a.resolveProposal(p.Proposal, false)
-	case "ctrl+d", "pgdown", "down", "j":
-		p.Scroll++
-	case "ctrl+u", "pgup", "up", "k":
-		p.Scroll = max(0, p.Scroll-1)
-	}
-	return nil
+	effs, _ := a.areaKey(AreaProposal, msg.String())
+	return effs
 }
 
 // ProposalH is the height the proposal box is given.

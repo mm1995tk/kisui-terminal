@@ -31,6 +31,7 @@ Suggestions are decided by rules. No AI is used, so they appear instantly and co
 | `y` / `n` | Answer the agent's permission request |
 | `c` | Cancel the agent's work |
 | `Ctrl+U` / `Ctrl+D` | Scroll the reply |
+| `?` | Show the list of the panel's keys at the bottom right of the screen. `Esc` or `?` closes it |
 
 ### Copying the reply text
 
@@ -139,6 +140,7 @@ shijimi supports Claude Code's IDE integration protocol, the same protocol used 
 | `checkDocumentDirty` / `saveDocument` | Check whether there are unsaved changes / save |
 
 - Even if you approve in `openDiff`, shijimi does not write the file. Claude Code writes after the approval.
+- While the diff of `openDiff` is shown, `?` shows the list of its keys at the bottom right of the screen. `Esc` or `?` closes only the list (without the list, `Esc` rejects).
 - Whenever the selection or the cursor moves, shijimi sends `selection_changed`.
 
 ## Sending the current context to the agent

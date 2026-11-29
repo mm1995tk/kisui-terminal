@@ -625,71 +625,64 @@ func (a *Core) cardHint(c *PrCard) msg.Msg {
 	return msg.Cat(msg.T("rv.hint.reply1"), resolve, s, msg.T("rv.hint.reply2"))
 }
 
+// handleCardKey handles a key while a card is open: a key of its table
+// (AreaCard), or another key, which closes the card and goes on to whatever
+// has the focus (handled is false).
 func (a *Core) handleCardKey(in Key) ([]Effect, bool) {
+	if effs, handled := a.areaKey(AreaCard, in.String()); handled {
+		return effs, true
+	}
+	a.Card = nil
+	return nil, false
+}
+
+// cardEdit is r on the card of an unsent comment: edit it.
+func (a *Core) cardEdit() []Effect {
 	c := a.Card
 	t := c.Thread
-	switch key := in.String(); key {
-	case "esc", "q":
-		a.Card = nil
-	case "j", "down", "ctrl+d", "pgdown":
-		d := 1
-		if key == "ctrl+d" || key == "pgdown" {
-			d = 5
-		}
-		c.scroll += d
-	case "k", "up", "ctrl+u", "pgup":
-		d := 1
-		if key == "ctrl+u" || key == "pgup" {
-			d = 5
-		}
-		c.scroll = max(0, c.scroll-d)
-	case "enter":
-		a.Card = nil
-		return a.gotoThread(c), true
-	case "r":
-		if t.Pending {
-			return a.Compose(msg.T("rv.editlabel").Add(threadWhere(t)), t.Comments[0].Body, a.threadLines(c), func(body string) []Effect {
-				t.Comments[0].Body = body
-				return nil
-			}), true
-		}
-		return a.Compose(msg.T("rv.replylabel").Add(threadWhere(t)), "", nil, func(body string) []Effect {
-			a.InfoText(msg.T("rv.replying"))
-			root, id := a.Root, t.ID
-			num := a.Gd.Pr.Number
-			return async(func() Event {
-				return reviewSentMsg{num: num, done: msg.T("rv.replied"), err: replyThread(root, id, body)}
-			})
-		}), true
-	case "x":
-		if t.Pending {
-			for i, p := range a.Gd.Rv.Pending {
-				if p == t {
-					a.Gd.Rv.Pending = append(a.Gd.Rv.Pending[:i], a.Gd.Rv.Pending[i+1:]...)
-					break
-				}
-			}
-			a.Card = nil
-			a.InfoText(msg.T("rv.deletedunsent"))
-			return nil, true
-		}
-		root, id, resolve := a.Root, t.ID, !t.Resolved
-		done := msg.T("rv.resolved")
-		if !resolve {
-			done = msg.T("rv.reopened")
-		}
+	return a.Compose(msg.T("rv.editlabel").Add(threadWhere(t)), t.Comments[0].Body, a.threadLines(c), func(body string) []Effect {
+		t.Comments[0].Body = body
+		return nil
+	})
+}
+
+// cardReply is r on the card of a thread on GitHub: reply to it.
+func (a *Core) cardReply() []Effect {
+	t := a.Card.Thread
+	return a.Compose(msg.T("rv.replylabel").Add(threadWhere(t)), "", nil, func(body string) []Effect {
+		a.InfoText(msg.T("rv.replying"))
+		root, id := a.Root, t.ID
 		num := a.Gd.Pr.Number
-		return async(func() Event { return reviewSentMsg{num: num, done: done, err: resolveThread(root, id, resolve)} }), true
-	case "s":
-		if t.Pending || suggestion(t) == nil {
-			return nil, true
+		return async(func() Event {
+			return reviewSentMsg{num: num, done: msg.T("rv.replied"), err: replyThread(root, id, body)}
+		})
+	})
+}
+
+// cardDelete is x on the card of an unsent comment: delete it.
+func (a *Core) cardDelete() []Effect {
+	t := a.Card.Thread
+	for i, p := range a.Gd.Rv.Pending {
+		if p == t {
+			a.Gd.Rv.Pending = append(a.Gd.Rv.Pending[:i], a.Gd.Rv.Pending[i+1:]...)
+			break
 		}
-		return a.applySuggestion(c), true
-	default:
-		a.Card = nil
-		return nil, false // the key goes on to whatever has the focus
 	}
-	return nil, true
+	a.Card = nil
+	a.InfoText(msg.T("rv.deletedunsent"))
+	return nil
+}
+
+// cardResolve is x on the card of a thread on GitHub: resolve it, or reopen it.
+func (a *Core) cardResolve() []Effect {
+	t := a.Card.Thread
+	root, id, resolve := a.Root, t.ID, !t.Resolved
+	done := msg.T("rv.resolved")
+	if !resolve {
+		done = msg.T("rv.reopened")
+	}
+	num := a.Gd.Pr.Number
+	return async(func() Event { return reviewSentMsg{num: num, done: done, err: resolveThread(root, id, resolve)} })
 }
 
 // gotoThread opens the thread's file with the cursor on its line.

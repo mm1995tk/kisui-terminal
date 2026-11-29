@@ -78,16 +78,27 @@ func statusLine(s *core.SearchPanel) string {
 	return stPalette.Render(out)
 }
 
+// togglesLine is the toggles of the search window, each after the key that
+// switches it (SearchToggleKeys).
 func togglesLine(s *core.SearchPanel) string {
-	t := func(on bool, text string) string {
-		if on {
-			return stPaletteSel.Render(text)
+	keys := core.SearchToggleKeys()
+	on := []bool{s.CaseSens, s.Word, s.Regex, s.KeepCase}
+	names := []string{i18n.T("search.opt.case"), i18n.T("search.opt.word"), i18n.T("search.opt.regex"), i18n.T("search.opt.preserve")}
+	var out strings.Builder
+	out.WriteString(stPalette.Render(" "))
+	for i, name := range names {
+		if i > 0 {
+			out.WriteString(stPalette.Render("  "))
 		}
-		return stPaletteDim.Render(text)
+		look := stPaletteDim
+		if on[i] {
+			look = stPaletteSel
+		}
+		out.WriteString(stPaletteHi.Render(core.KeyName(keys[i])))
+		out.WriteString(stPalette.Render(" "))
+		out.WriteString(look.Render(name))
 	}
-	sp := stPalette.Render("  ")
-	return stPalette.Render(" ") + t(s.CaseSens, i18n.T("search.opt.case")) + sp + t(s.Word, i18n.T("search.opt.word")) + sp +
-		t(s.Regex, i18n.T("search.opt.regex")) + sp + t(s.KeepCase, i18n.T("search.opt.preserve"))
+	return out.String()
 }
 
 // fieldBox draws input field i as a three-row box whose top edge carries the
@@ -206,10 +217,34 @@ func searchPlaceholder(s *core.SearchPanel, i int) string {
 	return first + stPaletteDim.Render(string(rs[1:]))
 }
 
+// searchKeysLine is the foot of the search window: the keys usable now, as
+// "Key label" in the order of the table, in w cells. The keys that come after
+// the first one that does not fit are left out, so a key is never cut.
+func searchKeysLine(items []core.KeyItem, w int) string {
+	var sb strings.Builder
+	used := 0
+	for _, it := range items {
+		key, label := core.KeyName(it.Key), i18n.T(it.Label)
+		cell := ansi.StringWidth(key) + 1 + ansi.StringWidth(label)
+		gap := 2
+		if used == 0 {
+			gap = 1
+		}
+		if used+gap+cell > w {
+			break
+		}
+		sb.WriteString(stPalette.Render(strings.Repeat(" ", gap)))
+		sb.WriteString(stPaletteHi.Render(key))
+		sb.WriteString(stPaletteDim.Render(" " + label))
+		used += gap + cell
+	}
+	return fitStyled(sb.String(), w, stPalette)
+}
+
 // drawSearch draws the window that g places, as a box of cells. The window
-// fills the screen except for a one-cell margin on every side. rel names a
-// path as the editor shows it.
-func drawSearch(s *core.SearchPanel, g core.SearchGeom, rel func(string) string) (box []string) {
+// fills the screen except for a one-cell margin on every side. keys is what
+// its foot lists (SearchKeys), and rel names a path as the editor shows it.
+func drawSearch(s *core.SearchPanel, keys []core.KeyItem, g core.SearchGeom, rel func(string) string) (box []string) {
 	pw, inner, lw, rw := g.Pw, g.Inner, g.Lw, g.Rw
 
 	bs := func(t string) string { return stPaletteBox.Render(t) }
@@ -229,11 +264,7 @@ func drawSearch(s *core.SearchPanel, g core.SearchGeom, rel func(string) string)
 	}
 	box = append(box, line(fitStyled(togglesLine(s), inner, stPalette)))
 
-	left, help := statusLine(s), stPaletteDim.Render(i18n.T("search.keys"))
-	if gap := inner - ansi.StringWidth(left) - ansi.StringWidth(help) - 1; gap > 0 {
-		left += stPalette.Render(strings.Repeat(" ", gap)) + help
-	}
-	box = append(box, line(fitStyled(left, inner, stPalette)))
+	box = append(box, line(fitStyled(statusLine(s), inner, stPalette)))
 	box = append(box, bs("├"+strings.Repeat("─", lw)+"┬"+strings.Repeat("─", rw)+"┤"))
 
 	matched := matchedRows(s, rel, lw, s.BodyH)
@@ -241,6 +272,8 @@ func drawSearch(s *core.SearchPanel, g core.SearchGeom, rel func(string) string)
 	for i := 0; i < s.BodyH; i++ {
 		box = append(box, bs("│")+matched[i]+bs("│")+preview[i]+bs("│"))
 	}
-	box = append(box, bs("└"+strings.Repeat("─", lw)+"┴"+strings.Repeat("─", rw)+"┘"))
+	box = append(box, bs("├"+strings.Repeat("─", lw)+"┴"+strings.Repeat("─", rw)+"┤"))
+	box = append(box, line(searchKeysLine(keys, inner)))
+	box = append(box, bs("└"+strings.Repeat("─", inner)+"┘"))
 	return box
 }

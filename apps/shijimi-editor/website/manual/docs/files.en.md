@@ -33,7 +33,7 @@ Files and folders matched by `.gitignore` are shown dimmed. They get no Git stat
 | Key | Action |
 | --- | --- |
 | `j` / `k` | Move down / up |
-| `Ctrl+D` / `Ctrl+U` | Page down / up |
+| `Ctrl+D` / `Ctrl+U` | Half a screen down / up |
 | `g` / `G` | First / last |
 | `Enter` / `o` | Open the file and move to the editor. Toggle a folder |
 | `l` | Open the file as a preview (focus stays in the tree). Expand a folder |
@@ -44,7 +44,11 @@ Files and folders matched by `.gitignore` are shown dimmed. They get no Git stat
 | `d` / `Delete` | Delete |
 | `y` / `Y` | Copy the relative / absolute path of the selected item ("File: Copy relative path" and "File: Copy absolute path" in the command palette use the file of the current tab) |
 | `R` | Refresh the tree |
-| `Esc` / `q` / `Tab` | Back to the editor |
+| `Esc` / `q` | Back to the editor |
+| `Tab` | Move to CHANGES (in diff mode); otherwise back to the editor |
+| `?` | Show the list of these keys at the bottom right of the screen. `Esc` or `?` closes it |
+
+Inside kisui-terminal, when kisui-terminal shows the file tree itself, its own `?` list appears instead.
 
 ### Opening as a preview
 
@@ -90,6 +94,8 @@ The window is laid out as follows.
 - Bottom right: the surroundings of the selected line (View). When the replace field has text, a `-` / `+` diff is also shown.
 
 When you change the conditions, it searches again automatically after a short delay.
+
+The bottom row of the window shows the keys you can use now (the keys that act on the selected line are left out while no line is selected). They come in the order `Enter`, `Tab`, `Esc`, replace, exclude, and when the row is too narrow, the ones that do not fit are left out. The keys of the toggles (`Alt+C` and so on) are shown in the toggles row, before each toggle. Pressing `?` in the window types it as text to search for.
 
 | Key | Action |
 | --- | --- |

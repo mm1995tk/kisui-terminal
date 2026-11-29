@@ -44,7 +44,7 @@ func TestNewSelectsTheConfiguredLanguage(t *testing.T) {
 // that is not in the table would show up as the key itself.
 func TestTableDrivenLabelsResolve(t *testing.T) {
 	newTestApp(t, "x\n")
-	for _, l := range core.SpaceTreeLabels() {
+	for _, l := range core.KeyTableLabels() {
 		if i18n.T(l) == l {
 			t.Errorf("the Space tree has no string for %q", l)
 		}

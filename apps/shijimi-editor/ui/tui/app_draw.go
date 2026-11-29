@@ -227,7 +227,7 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 
 	if a.SearchOpen() {
 		g := a.SearchGeom()
-		rows = core.Overlay(rows, drawSearch(a.SearchWindow(), g, a.Rel), g.X, g.Y)
+		rows = core.Overlay(rows, drawSearch(a.SearchWindow(), a.SearchKeys(), g, a.Rel), g.X, g.Y)
 	}
 
 	if a.ContextOpen() {
@@ -236,6 +236,7 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 	if a.ProposalsOpen() {
 		rows = a.renderProposal(rows)
 	}
+	rows = a.renderKeyHelp(rows, l)
 
 	if a.CommandLineOpen() {
 		rows = append(rows, drawCmdline(*a.CmdlineState(), viewField(a.CmdField(), inputStyleOn(cEditorBg)), a.ScreenW()))

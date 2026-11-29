@@ -267,50 +267,11 @@ func (a *Core) searchDone(m SearchDone) {
 
 // ---- keys ----
 
-// HandleSearchKey handles a key press in the search window.
+// HandleSearchKey handles a key press in the search window: a key of its
+// table (AreaSearch), or one typed into the focused field.
 func (a *Core) HandleSearchKey(msg Key) []Effect {
-	s := a.Search
-	switch key := msg.String(); key {
-	case "esc", "ctrl+c":
-		s.close()
-		return nil
-	case "tab":
-		return s.FocusField(s.Field + 1)
-	case "shift+tab":
-		return s.FocusField(s.Field - 1)
-	case "up", "ctrl+p":
-		s.move(-1)
-		return nil
-	case "down", "ctrl+n":
-		s.move(1)
-		return nil
-	case "pgup":
-		s.move(-max(1, s.BodyH-1))
-		return nil
-	case "pgdown":
-		s.move(max(1, s.BodyH-1))
-		return nil
-	case "ctrl+x", "alt+x":
-		s.toggleSkip()
-		return nil
-	case "alt+c":
-		s.CaseSens = !s.CaseSens
-		return a.searchNow()
-	case "alt+w":
-		s.Word = !s.Word
-		return a.searchNow()
-	case "alt+r":
-		s.Regex = !s.Regex
-		return a.searchNow()
-	case "alt+p":
-		s.KeepCase = !s.KeepCase
-		return a.searchNow()
-	case "enter":
-		return a.searchOpenHit()
-	case "alt+enter":
-		return a.searchReplaceAll()
-	case "alt+1":
-		return a.searchReplaceOne()
+	if effs, handled := a.areaKey(AreaSearch, msg.String()); handled {
+		return effs
 	}
 	return a.searchInput(msg)
 }
@@ -502,7 +463,7 @@ func (a *Core) SearchGeom() SearchGeom {
 	avail := g.Inner - 2
 	g.Bl = (avail - 1) / 2
 	g.Br = avail - 1 - g.Bl
-	const fixedRows = 11 // title, 2x3 field rows, toggles, status, divider, bottom
+	const fixedRows = 13 // title, 2x3 field rows, toggles, status, divider, divider, keys, bottom
 	g.bodyH = max(1, g.ph-fixedRows)
 	g.X, g.Y = (a.ScreenW()-g.Pw)/2, min(1, max(0, a.ScreenH()-g.ph))
 	return g

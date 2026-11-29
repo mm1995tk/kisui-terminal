@@ -20,9 +20,19 @@ func (a *App) renderSpaceMenu(rows []string, l layout) []string {
 	return a.renderMenu(rows, l, title, items)
 }
 
-// renderMenu draws a menu of leader key items titled title.
-func (a *App) renderMenu(rows []string, l layout, title msg.Msg, items []core.SpaceItem) []string {
-	box := drawMenu(core.MenuOverlay(title, items), l.rightW)
+// renderKeyHelp draws the `?` list of the place that has the keys over the
+// same corner as the guide of the Space tree.
+func (a *App) renderKeyHelp(rows []string, l layout) []string {
+	title, items, ok := a.KeyHelp()
+	if !ok {
+		return rows
+	}
+	return a.renderMenu(rows, l, title, items)
+}
+
+// renderMenu draws a menu of key items titled title.
+func (a *App) renderMenu(rows []string, l layout, title msg.Msg, items []core.KeyItem) []string {
+	box := drawMenu(core.MenuOverlay(title, items), l.rightW, l.editH)
 	if box == nil {
 		return rows
 	}
@@ -31,21 +41,37 @@ func (a *App) renderMenu(rows []string, l layout, title msg.Msg, items []core.Sp
 	return core.Overlay(rows, box, x, max(0, y))
 }
 
-// drawMenu draws a menu Overlay as a box of cells no wider than maxW, or nil
-// when there is nothing to draw.
-func drawMenu(ov screen.Overlay, maxW int) []string {
+// drawMenu draws a menu Overlay as a box of cells no wider than maxW and,
+// when it can, no taller than maxH, or nil when there is nothing to draw. The
+// labels of a column start at the same cell, after the widest key of the
+// menu. It takes two columns when they fit without cutting a label, and more
+// columns, cutting the labels to fit, when the rows would not fit in maxH: a
+// row that is not drawn could not be seen at all, while a cut label still
+// shows its key.
+func drawMenu(ov screen.Overlay, maxW, maxH int) []string {
 	items := ov.Items
 	if len(items) == 0 {
 		return nil
 	}
+	keyW, cellW := 0, 0
+	for _, it := range items {
+		keyW = max(keyW, ansi.StringWidth(tr(it.Detail)))
+	}
+	for _, it := range items {
+		cellW = max(cellW, keyW+1+ansi.StringWidth(tr(it.Label)))
+	}
 	cols := 2
-	if len(items) < 6 || maxW < 60 {
-		cols = 1
+	if len(items) < 6 || maxW < 60 || 2*cellW+4 > maxW {
+		cols = 1 // two columns would cut the labels
+	}
+	// The heading takes a row; add columns until the rows fit, while a column
+	// still has room for its keys and a little of the labels.
+	for (len(items)+cols-1)/cols+1 > maxH && cols < len(items) && (maxW-2-cols*2)/(cols+1) >= keyW+4 {
+		cols++
 	}
 	per := (len(items) + cols - 1) / cols
-	cellW := 0
-	for _, it := range items {
-		cellW = max(cellW, 2+ansi.StringWidth(tr(it.Label)))
+	if fit := (maxW - 2 - (cols-1)*2) / cols; cols*cellW+(cols-1)*2+2 > maxW && cols > 1 {
+		cellW = max(keyW+2, fit)
 	}
 	w := min(cols*cellW+(cols-1)*2+2, maxW)
 	if w < 8 {
@@ -67,10 +93,14 @@ func drawMenu(ov screen.Overlay, maxW int) []string {
 				used += 2
 			}
 			it := items[i]
-			sb.WriteString(stPaletteHi.Render(tr(it.Detail)))
-			sb.WriteString(stPalette.Render(" " + tr(it.Label)))
-			used += 2 + ansi.StringWidth(tr(it.Label))
-			if pad := cellW - 2 - ansi.StringWidth(tr(it.Label)); pad > 0 && c < cols-1 {
+			key, label := tr(it.Detail), tr(it.Label)
+			if cols > 1 {
+				label = ansi.Truncate(label, max(0, cellW-keyW-1), "")
+			}
+			sb.WriteString(stPaletteHi.Render(key))
+			sb.WriteString(stPalette.Render(strings.Repeat(" ", keyW-ansi.StringWidth(key)+1) + label))
+			used += keyW + 1 + ansi.StringWidth(label)
+			if pad := cellW - keyW - 1 - ansi.StringWidth(label); pad > 0 && c < cols-1 {
 				sb.WriteString(stPalette.Render(strings.Repeat(" ", pad)))
 				used += pad
 			}

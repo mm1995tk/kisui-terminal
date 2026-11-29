@@ -8,16 +8,19 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
 
-// SpaceItem is one row of a Space menu popup: the key and the key of its
+// KeyItem is one row of a list of keys (the guide of the Space tree, the `?`
+// list of a place, the foot of the search window): the key and the key of its
 // translated label.
-type SpaceItem struct {
+type KeyItem struct {
 	Key, Label string
 }
 
 // when holds the states a row of the Space tree is usable in. A row with no
 // bit is usable in any state except while the Markdown preview fills the
 // editor area (its key could act on a buffer that cannot be seen); inFull lets
-// it work there too, and each other bit narrows the states.
+// it work there too, and each other bit narrows the states. Only the Space
+// tree reads it: the rows of a place (areakeys.go) work whenever the place has
+// the keys.
 type when uint8
 
 const (
@@ -28,31 +31,36 @@ const (
 	notSingle                  // not in single-file mode
 )
 
-// spaceNode is one row of the Space tree. A leaf has run, which its key runs;
-// a group has rows, the next level, and title, the heading of that level's
-// guide. The guide (SpaceMenu) and the keys accepted (spaceKey) both come from
-// this one table, so a row added here is shown and works, and a key that is
-// not here does nothing.
-type spaceNode struct {
+// keyNode is one row of a table of keys: the Space tree, or the table of a
+// place (areaTables). A leaf has run, which its key runs; a group (only in
+// the Space tree) has rows, the next level, and title, the heading of that
+// level's guide. The guide and the keys accepted both come from the table, so
+// a row added to it is shown and works, and a key that is not in it does
+// nothing there.
+type keyNode struct {
 	key   string
 	label string   // key of the translated label in the guide
 	also  []string // other keys that run the same leaf (not shown in the guide)
 	when  when     // a row in a group also needs the group to be usable
+	// ok, when set, is one more condition for the row to be usable: shown in
+	// the guide and run by its key. Rows of a place may share a key when their
+	// ok never hold at once (a key that means one thing or another by state).
+	ok    func(a *Core) bool
 	run   func(a *Core) []Effect
-	rows  []spaceNode
+	rows  []keyNode
 	title string // a group's heading
 }
 
 // spaceTree is the Space tree. It is built in init because its leaves reach
 // code that reads it (the command palette runs Space v leaves through it).
-var spaceTree []spaceNode
+var spaceTree []keyNode
 
 func init() { spaceTree = buildSpaceTree() }
 
-func buildSpaceTree() []spaceNode {
-	return []spaceNode{
+func buildSpaceTree() []keyNode {
+	return []keyNode{
 		{key: "f", label: "space.openfile", when: inFull | notSingle, run: func(a *Core) []Effect { return a.Pal.Show(a.Root, "") }},
-		{key: "b", label: "space.files", title: "space.files.title", when: inFull, rows: []spaceNode{
+		{key: "b", label: "space.files", title: "space.files.title", when: inFull, rows: []keyNode{
 			{key: "b", label: "space.buffers", when: inFull | notSingle, run: (*Core).BufferPicker},
 			{key: "s", label: "space.save", when: inFull, run: (*Core).save},
 			{key: "S", label: "space.saveall", when: inFull, run: (*Core).saveAll},
@@ -73,7 +81,7 @@ func buildSpaceTree() []spaceNode {
 		{key: "y", label: "space.copy", when: inFull | textTab, run: (*Core).copySystem},
 		{key: "p", label: "space.pasteafter", when: textTab, run: func(a *Core) []Effect { return a.pasteSystem(true) }},
 		{key: "P", label: "space.pastebefore", when: textTab, run: func(a *Core) []Effect { return a.pasteSystem(false) }},
-		{key: "l", label: "space.lsp", title: "space.lsp.title", when: inFull, rows: []spaceNode{
+		{key: "l", label: "space.lsp", title: "space.lsp.title", when: inFull, rows: []keyNode{
 			{key: "r", label: "space.rename", when: textTab, run: (*Core).rename},
 			{key: ".", label: "lspui.codeactions", when: textTab, run: (*Core).codeAction},
 			{key: "s", label: "space.symbols", when: textTab | notSingle, run: (*Core).documentSymbols},
@@ -83,13 +91,13 @@ func buildSpaceTree() []spaceNode {
 			{key: "p", label: "space.signature", when: textTab, run: func(a *Core) []Effect { return a.signatureHelp(true) }},
 			{key: "R", label: "space.lsprestart", when: inFull | notSingle, run: func(a *Core) []Effect { return a.ExecCommand("lsp-restart") }},
 		}},
-		{key: "g", label: "space.diff", title: "space.diff.title", when: inFull | notSingle, rows: []spaceNode{
+		{key: "g", label: "space.diff", title: "space.diff.title", when: inFull | notSingle, rows: []keyNode{
 			{key: "p", label: "space.diffpr", when: inFull, run: func(a *Core) []Effect { return a.OpenDiff(BasePR) }},
 			{key: "h", label: "space.diffhead", when: inFull, run: func(a *Core) []Effect { return a.OpenDiff(BaseHead) }},
 			{key: "x", label: "space.diffcycle", when: inFull | diffMode, run: (*Core).CycleSides},
 			{key: "c", label: "app.pane.changes", when: inFull | diffMode, run: (*Core).focusChangesList},
 		}},
-		{key: "v", label: "space.review", title: "app.reviewhint", when: inFull | prShown | notSingle, rows: []spaceNode{
+		{key: "v", label: "space.review", title: "app.reviewhint", when: inFull | prShown | notSingle, rows: []keyNode{
 			{key: "c", label: "rv.item.comment", when: inFull, run: (*Core).commentLines},
 			{key: "C", label: "rv.item.filecomment", when: inFull, run: (*Core).commentFile},
 			{key: "t", label: "rv.item.thread", when: inFull, run: (*Core).openThread},
@@ -100,7 +108,7 @@ func buildSpaceTree() []spaceNode {
 			{key: "y", label: "rv.item.copyurl", when: inFull, run: (*Core).copyPRURL},
 			{key: "o", label: "rv.item.openurl", when: inFull, run: (*Core).openPRURL},
 		}},
-		{key: "w", label: "space.window", title: "win.hint", when: inFull | notSingle, rows: []spaceNode{
+		{key: "w", label: "space.window", title: "win.hint", when: inFull | notSingle, rows: []keyNode{
 			{key: "v", label: "win.item.split", also: []string{"s"}, when: inFull, run: (*Core).SplitOpen},
 			{key: "h", label: "win.item.left", also: []string{"left"}, when: inFull, run: func(a *Core) []Effect { return a.FocusPane(0) }},
 			{key: "l", label: "win.item.right", also: []string{"right"}, when: inFull, run: func(a *Core) []Effect { return a.FocusPane(1) }},
@@ -110,11 +118,11 @@ func buildSpaceTree() []spaceNode {
 			{key: "r", label: "win.item.resize", when: inFull, run: (*Core).StartResize},
 			{key: "b", label: "win.item.sidebar", when: inFull, run: func(a *Core) []Effect { a.ToggleSide(); return nil }},
 		}},
-		{key: "o", label: "space.settings", title: "space.settings.title", when: inFull, rows: []spaceNode{
+		{key: "o", label: "space.settings", title: "space.settings.title", when: inFull, rows: []keyNode{
 			{key: "t", label: "space.theme", when: inFull, run: (*Core).themePicker},
 			{key: "r", label: "space.configreload", when: inFull, run: func(a *Core) []Effect { return a.ExecCommand("config-reload") }},
 		}},
-		{key: "q", label: "space.quit", title: "space.quit.title", when: inFull, rows: []spaceNode{
+		{key: "q", label: "space.quit", title: "space.quit.title", when: inFull, rows: []keyNode{
 			{key: "q", label: "space.quit.quit", when: inFull, run: func(a *Core) []Effect { return a.ExecCommand("q") }},
 			{key: "Q", label: "space.quit.force", when: inFull, run: func(a *Core) []Effect { return a.ExecCommand("q!") }},
 			{key: "w", label: "space.quit.saveall", when: inFull, run: func(a *Core) []Effect { return a.ExecCommand("wqa") }},
@@ -133,19 +141,19 @@ func (a *Core) InSpaceTree() bool { return a.Pending == " " || strings.HasPrefix
 
 // spaceLevel is the level of the Space tree the next key picks from, and the
 // group it is in (nil on the first level).
-func (a *Core) spaceLevel() ([]spaceNode, *spaceNode) {
+func (a *Core) spaceLevel() ([]keyNode, *keyNode) {
 	if a.Pending == " " {
 		return spaceTree, nil
 	}
-	g := findSpaceNode(spaceTree, strings.TrimPrefix(a.Pending, "space "))
+	g := findKeyNode(spaceTree, strings.TrimPrefix(a.Pending, "space "))
 	if g == nil || g.rows == nil {
 		return nil, nil
 	}
 	return g.rows, g
 }
 
-// findSpaceNode is the row of rows that key picks, or nil.
-func findSpaceNode(rows []spaceNode, key string) *spaceNode {
+// findKeyNode is the row of rows that key picks, or nil.
+func findKeyNode(rows []keyNode, key string) *keyNode {
 	for i := range rows {
 		if rows[i].key == key || slices.Contains(rows[i].also, key) {
 			return &rows[i]
@@ -156,7 +164,7 @@ func findSpaceNode(rows []spaceNode, key string) *spaceNode {
 
 // usable reports whether row n can be used now: whether the guide shows it
 // and its key runs it. A group is usable when one of its rows is.
-func (a *Core) usable(n *spaceNode) bool {
+func (a *Core) usable(n *keyNode) bool {
 	w := n.when
 	if a.single && w&notSingle != 0 {
 		return false
@@ -172,6 +180,9 @@ func (a *Core) usable(n *spaceNode) bool {
 		return false
 	}
 	if w&prShown != 0 && !a.PrShown() {
+		return false
+	}
+	if !a.rowOK(n) {
 		return false
 	}
 	if n.rows != nil {
@@ -195,7 +206,7 @@ func (a *Core) spaceKey(key string) []Effect {
 	if group != nil && !a.usable(group) {
 		return nil
 	}
-	n := findSpaceNode(rows, key)
+	n := findKeyNode(rows, key)
 	if n == nil || !a.usable(n) {
 		return nil
 	}
@@ -213,7 +224,7 @@ func (a *Core) spaceKeyAllowed(key string) bool {
 		return true
 	}
 	rows, _ := a.spaceLevel()
-	n := findSpaceNode(rows, key)
+	n := findKeyNode(rows, key)
 	return n != nil && a.usable(n)
 }
 
@@ -230,7 +241,7 @@ func (a *Core) SpaceMode(keys ...string) []Effect {
 
 // SpaceMenu is the guide of the level of the Space tree waiting for a key: its
 // heading and the rows usable now. ok is false when no level is waiting.
-func (a *Core) SpaceMenu() (title msg.Msg, items []SpaceItem, ok bool) {
+func (a *Core) SpaceMenu() (title msg.Msg, items []KeyItem, ok bool) {
 	if !a.InSpaceTree() || a.Pal.Open || a.CmdOpen {
 		return msg.Msg{}, nil, false
 	}
@@ -241,7 +252,7 @@ func (a *Core) SpaceMenu() (title msg.Msg, items []SpaceItem, ok bool) {
 	}
 	for i := range rows {
 		if a.usable(&rows[i]) {
-			items = append(items, SpaceItem{Key: rows[i].key, Label: rows[i].label})
+			items = append(items, KeyItem{Key: rows[i].key, Label: rows[i].label})
 		}
 	}
 	return title, items, true
@@ -285,24 +296,25 @@ func (a *Core) pasteSystem(after bool) []Effect {
 	return nil
 }
 
-// MenuOverlay is a menu of leader key items titled title, as a screen.Overlay.
-// Each Item has the translated label in Label and the key in Detail. It has no
+// MenuOverlay is a menu of key items titled title (the guide of the Space tree
+// or the `?` list of a place), as a screen.Overlay. Each Item has the
+// translated label in Label and the key, as KeyName shows it, in Detail. It has no
 // place in a pane (the drawer puts it in a corner). It changes nothing.
 // Drawing it as cells is drawMenu's work.
-func MenuOverlay(title msg.Msg, items []SpaceItem) screen.Overlay {
+func MenuOverlay(title msg.Msg, items []KeyItem) screen.Overlay {
 	ov := screen.Overlay{Kind: screen.OverlayMenu, Title: title}
 	for _, it := range items {
-		ov.Items = append(ov.Items, screen.Item{Label: msg.T(it.Label), Detail: msg.S(it.Key)})
+		ov.Items = append(ov.Items, screen.Item{Label: msg.T(it.Label), Detail: msg.S(KeyName(it.Key))})
 	}
 	return ov
 }
 
-// SpaceTreeLabels is the key of every label and group heading in the Space
-// tree, so that a test can check each has a string.
-func SpaceTreeLabels() []string {
+// KeyTableLabels is the key of every label and heading in the Space tree and
+// the tables of the places, so that a test can check each has a string.
+func KeyTableLabels() []string {
 	var out []string
-	var walk func(rows []spaceNode)
-	walk = func(rows []spaceNode) {
+	var walk func(rows []keyNode)
+	walk = func(rows []keyNode) {
 		for _, n := range rows {
 			out = append(out, n.label)
 			if n.rows != nil {
@@ -312,5 +324,11 @@ func SpaceTreeLabels() []string {
 		}
 	}
 	walk(spaceTree)
+	for _, ar := range Areas() {
+		if t := areaTables[ar]; t.title != "" {
+			out = append(out, t.title)
+		}
+		walk(areaTables[ar].rows)
+	}
 	return out
 }

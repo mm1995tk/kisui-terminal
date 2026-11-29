@@ -221,6 +221,7 @@ While a card is open, it receives the following keys:
 | `Enter` | Move the cursor to that line |
 | `j` / `k`, `Ctrl+D` / `Ctrl+U` | Scroll |
 | `Esc` | Close the card |
+| `?` | Show the list of the card's keys at the bottom right of the screen. `Esc` or `?` closes only the list |
 
 Any other key closes the card and is passed to the editor.
 
@@ -257,6 +258,9 @@ The body of a comment, reply or review is written in an input box. Below the inp
 | `Space v` | Review menu |
 | `Tab` | To the file tree |
 | `Esc` | To the editor |
+| `?` | Show the list of the CHANGES keys at the bottom right of the screen. `Esc` or `?` closes it |
+
+Inside kisui-terminal, when kisui-terminal shows CHANGES itself, its own `?` list appears instead.
 
 ## Mouse
 

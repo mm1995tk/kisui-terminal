@@ -1,0 +1,272 @@
+package core
+
+import (
+	"slices"
+	"testing"
+)
+
+// Every table of a place is a list of leaves with a label; a key appears
+// twice only on rows whose ok picks one of them; each place but the search
+// window has a heading and a `?` row, and the search window has neither (it
+// types `?`).
+func TestAreaTablesAreWellFormed(t *testing.T) {
+	for _, ar := range Areas() {
+		tbl, ok := areaTables[ar]
+		if !ok {
+			t.Errorf("area %d has no table", ar)
+			continue
+		}
+		seen := map[string]*keyNode{}
+		help := false
+		for i := range tbl.rows {
+			n := &tbl.rows[i]
+			if n.label == "" || n.run == nil || n.rows != nil {
+				t.Errorf("area %d %s: a row needs a label and run, and no rows", ar, n.key)
+			}
+			help = help || n.key == "?"
+			for _, k := range append([]string{n.key}, n.also...) {
+				if p := seen[k]; p != nil && (p.ok == nil || n.ok == nil) {
+					t.Errorf("area %d %s: key used twice without ok on both rows", ar, k)
+				}
+				seen[k] = n
+			}
+		}
+		if wantHelp := ar != AreaSearch; help != wantHelp || (tbl.title != "") != wantHelp {
+			t.Errorf("area %d: ? row %v and heading %q, want both only outside the search window", ar, help, tbl.title)
+		}
+	}
+}
+
+// helpKeys is the keys of the `?` list open now, or nil when none is.
+func helpKeys(a *App) []string {
+	_, items, ok := a.KeyHelp()
+	if !ok {
+		return nil
+	}
+	var ks []string
+	for _, it := range items {
+		ks = append(ks, it.Key)
+	}
+	return ks
+}
+
+// checkHelp presses ? in the place ar has given the keys to, and checks that
+// the list shows exactly the usable rows of its table, that every key it
+// shows picks a row of the table, that ? and Esc close it and leave the place
+// as it was, and that another key closes it and does its work.
+func checkHelp(t *testing.T, a *App, ar Area) {
+	t.Helper()
+	if got := a.activeArea(); got != ar {
+		t.Fatalf("active area = %d, want %d", got, ar)
+	}
+	if helpKeys(a) != nil {
+		t.Fatal("a list is open before ?")
+	}
+	keys(a, "?")
+	shown := helpKeys(a)
+	if shown == nil {
+		t.Fatalf("area %d: ? did not open the list", ar)
+	}
+	var want []string
+	for i := range areaTables[ar].rows {
+		if n := &areaTables[ar].rows[i]; a.rowOK(n) {
+			want = append(want, n.key)
+		}
+	}
+	if !slices.Equal(shown, want) {
+		t.Errorf("area %d: the list shows %v, the usable rows are %v", ar, shown, want)
+	}
+	seen := map[string]bool{}
+	for _, k := range shown {
+		if seen[k] {
+			t.Errorf("area %d: the list shows %q twice", ar, k)
+		}
+		seen[k] = true
+		if n := a.areaRow(areaTables[ar].rows, k); n == nil || !a.rowOK(n) {
+			t.Errorf("area %d: the list shows %q, which picks no usable row", ar, k)
+		}
+	}
+	keys(a, "?")
+	if helpKeys(a) != nil || a.activeArea() != ar {
+		t.Errorf("area %d: ? did not close the list only (area now %d)", ar, a.activeArea())
+	}
+	keys(a, "?", "esc")
+	if helpKeys(a) != nil || a.activeArea() != ar {
+		t.Errorf("area %d: Esc did not close the list only (area now %d)", ar, a.activeArea())
+	}
+}
+
+func TestFileTreeKeyHelp(t *testing.T) {
+	a := newTestApp(t, "x\n")
+	a.SetSide(true)
+	a.SetFocus(FocusExplorer)
+	checkHelp(t, a, AreaTree)
+	// another key closes the list and does its work: Esc goes to the editor
+	keys(a, "?", "esc", "?", "q")
+	if helpKeys(a) != nil || a.Focus != FocusEditor {
+		t.Errorf("q with the list open: list %v, focus %v", helpKeys(a), a.Focus)
+	}
+	// a key not in the table does nothing
+	a.SetFocus(FocusExplorer)
+	sel := a.Explorer.Sel
+	for _, k := range []string{"z", "Z", "1", "x"} {
+		if effs := a.HandleKey(textKey(k)); effs != nil || a.Focus != FocusExplorer || a.Explorer.Sel != sel {
+			t.Errorf("%s: not in the table but did something", k)
+		}
+	}
+}
+
+func TestChangesKeyHelp(t *testing.T) {
+	a, _ := gitDiffApp(t)
+	a.SetFocus(FocusChanges)
+	a.ApplyChanges(LoadChanges(a.Gd.Gen, a.Root, BaseHead, nil).(ChangesLoadedMsg))
+	checkHelp(t, a, AreaChanges)
+	split := a.Gd.Split
+	keys(a, "?", "s")
+	if helpKeys(a) != nil || a.Gd.Split == split {
+		t.Errorf("s with the list open: list %v, split %v", helpKeys(a), a.Gd.Split)
+	}
+}
+
+func TestSuggestionPanelKeyHelp(t *testing.T) {
+	a := newTestApp(t, "x\n")
+	a.SetAgent(true)
+	a.SetFocus(FocusAgent)
+	checkHelp(t, a, AreaSuggest)
+	if ks := helpKeys(a); ks != nil {
+		t.Fatal("the list stayed open")
+	}
+	// with no permission request and no suggestion, y / n / Enter / x are not listed
+	keys(a, "?")
+	for _, k := range []string{"y", "n", "enter", "x"} {
+		if slices.Contains(helpKeys(a), k) {
+			t.Errorf("%s is listed with nothing to act on", k)
+		}
+	}
+	a.Ag.Perms = []*permAsk{{}}
+	if ks := helpKeys(a); !slices.Contains(ks, "y") || !slices.Contains(ks, "n") {
+		t.Errorf("y / n are not listed with a permission request: %v", ks)
+	}
+	a.Ag.Perms = nil
+}
+
+func TestProposalKeyHelp(t *testing.T) {
+	a := newTestApp(t, "x\n")
+	reply := make(chan IDEReply, 1)
+	a.props.Add(NewProposal("t", "a.txt", "a.txt", "x\n", "y\n", reply))
+	checkHelp(t, a, AreaProposal)
+	if a.props.Len() != 1 || len(reply) != 0 {
+		t.Fatal("Esc closing the list rejected the change")
+	}
+	keys(a, "esc")
+	if a.props.Len() != 0 || len(reply) != 1 {
+		t.Error("Esc without the list did not reject the change")
+	}
+}
+
+// The card lists what x and r do on this thread: delete or edit an unsent
+// comment, resolve or reopen a thread on GitHub.
+func TestCardKeyHelp(t *testing.T) {
+	a, _ := prApp(t)
+	th := &PrThread{ID: "T", Path: "a.txt", Line: 10, Side: "RIGHT", Comments: []PrComment{{Author: "r", Body: "x"}}}
+	a.Gd.Rv.Threads = []*PrThread{th}
+	a.Card = &PrCard{Thread: th, Path: "a.txt"}
+	checkHelp(t, a, AreaCard)
+	if a.Card == nil {
+		t.Fatal("closing the list closed the card")
+	}
+	label := func(key string) string {
+		_, items, _ := a.KeyHelp()
+		for _, it := range items {
+			if it.Key == key {
+				return it.Label
+			}
+		}
+		return ""
+	}
+	keys(a, "?")
+	if label("x") != "areakey.card.resolve" || label("r") != "areakey.card.reply" || label("s") != "" {
+		t.Errorf("open thread: x=%q r=%q s=%q", label("x"), label("r"), label("s"))
+	}
+	th.Resolved = true
+	if label("x") != "areakey.card.reopen" {
+		t.Errorf("resolved thread: x=%q", label("x"))
+	}
+	th.Resolved, th.Pending = false, true
+	if label("x") != "areakey.card.delete" || label("r") != "areakey.card.edit" {
+		t.Errorf("unsent comment: x=%q r=%q", label("x"), label("r"))
+	}
+	// a key not in the table closes the list and the card, and goes on to the editor
+	keys(a, "l")
+	if a.Card != nil || helpKeys(a) != nil || a.CurText().Buf.Cur.Col != 1 {
+		t.Errorf("l: card=%v list=%v col=%d", a.Card != nil, helpKeys(a), a.CurText().Buf.Cur.Col)
+	}
+}
+
+// The list belongs to the place that opened it: it is gone once the focus
+// moves elsewhere, and does not come back.
+func TestKeyHelpFollowsTheFocus(t *testing.T) {
+	a := newTestApp(t, "x\n")
+	a.SetSide(true)
+	a.SetFocus(FocusExplorer)
+	keys(a, "?")
+	a.SetFocus(FocusEditor)
+	a.SetFocus(FocusExplorer)
+	if helpKeys(a) != nil {
+		t.Error("the list came back after the focus left the tree")
+	}
+	// Space in the tree goes to the Space tree, whose guide takes the corner
+	keys(a, "?", "space")
+	if helpKeys(a) != nil || !a.InSpaceTree() {
+		t.Errorf("Space with the list open: list %v, space tree %v", helpKeys(a), a.InSpaceTree())
+	}
+	a.Pending = ""
+}
+
+// The editor (Normal mode) has no `?` list: ? searches backwards there.
+func TestEditorHasNoKeyHelp(t *testing.T) {
+	a := newTestApp(t, "x\n")
+	a.SetFocus(FocusEditor)
+	keys(a, "?")
+	if helpKeys(a) != nil || a.keyHelp != AreaNone {
+		t.Error("? in the editor opened a list")
+	}
+}
+
+// The foot of the search window lists the keys usable now: those that act on
+// the selected line only when there is one.
+func TestSearchKeysFollowTheHits(t *testing.T) {
+	a := newTestApp(t, "needle\n")
+	a.OpenSearch(FQuery)
+	ks := func() []string {
+		var out []string
+		for _, it := range a.SearchKeys() {
+			out = append(out, it.Key)
+		}
+		return out
+	}
+	if got := ks(); slices.Contains(got, "enter") || slices.Contains(got, "ctrl+x") || !slices.Contains(got, "esc") {
+		t.Errorf("no hits: %v", got)
+	}
+	a.Search.Res.Hits = []*SearchHit{{Path: "a.txt", Spans: [][2]int{{0, 1}}}}
+	if got := ks(); !slices.Contains(got, "enter") || !slices.Contains(got, "ctrl+x") {
+		t.Errorf("a hit: %v", got)
+	}
+	// ? is typed into the field, not a list
+	a.HandleSearchKey(textKey("?"))
+	if a.Search.In[FQuery].Value() != "?" || a.keyHelp != AreaNone {
+		t.Errorf("? in the search window: field %q, list %d", a.Search.In[FQuery].Value(), a.keyHelp)
+	}
+}
+
+func TestKeyName(t *testing.T) {
+	for in, want := range map[string]string{
+		"j": "j", "G": "G", "?": "?", "/": "/",
+		"ctrl+d": "Ctrl+D", "alt+enter": "Alt+Enter", "alt+1": "Alt+1", "shift+tab": "Shift+Tab",
+		"enter": "Enter", "esc": "Esc", "space": "Space", "pgdown": "PgDn", "up": "↑",
+	} {
+		if got := KeyName(in); got != want {
+			t.Errorf("KeyName(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

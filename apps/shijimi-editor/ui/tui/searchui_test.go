@@ -10,6 +10,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core"
+	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
 )
 
 // drive feeds the messages produced by cmd back into the app until it settles.
@@ -87,7 +88,7 @@ func TestSearchFieldKeepsCursorCell(t *testing.T) {
 // renderSearch draws the window as the frame does and returns where it sits.
 func (a *App) renderSearch() (x, y int, box []string) {
 	g := a.SearchGeom()
-	return g.X, g.Y, drawSearch(a.SearchWindow(), g, a.Rel)
+	return g.X, g.Y, drawSearch(a.SearchWindow(), a.SearchKeys(), g, a.Rel)
 }
 
 func TestSearchPanelFlow(t *testing.T) {
@@ -193,5 +194,22 @@ func TestSearchReplaceOneStillMatching(t *testing.T) {
 	}
 	if got := a.CurText().Buf.Text(); !strings.HasPrefix(got, "foobar\nfoo") {
 		t.Fatalf("text = %q", got)
+	}
+}
+
+// The foot of the search window lists the keys of its table and leaves out
+// the ones that do not fit, never cutting one in half.
+func TestSearchKeysLine(t *testing.T) {
+	items := []core.KeyItem{{Key: "enter", Label: "areakey.search.open"}, {Key: "tab", Label: "areakey.search.next"}, {Key: "alt+enter", Label: "areakey.search.replaceall"}}
+	full := ansi.Strip(searchKeysLine(items, 200))
+	for _, want := range []string{"Enter", "Tab", "Alt+Enter"} {
+		if !strings.Contains(full, want) {
+			t.Errorf("missing %q in %q", want, full)
+		}
+	}
+	w := ansi.StringWidth(" Enter " + i18n.T("areakey.search.open") + "  Tab " + i18n.T("areakey.search.next"))
+	short := ansi.Strip(searchKeysLine(items, w+3))
+	if !strings.Contains(short, "Tab") || strings.Contains(short, "Alt") || ansi.StringWidth(short) != w+3 {
+		t.Errorf("narrow foot = %q", short)
 	}
 }

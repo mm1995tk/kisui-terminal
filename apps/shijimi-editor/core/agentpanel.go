@@ -67,39 +67,11 @@ func (a *Core) leaveAgentPanel() []Effect {
 }
 
 func (a *Core) handleAgentKey(msg Key) []Effect {
-	n := len(a.Suggestions())
 	if a.InSpaceTree() {
 		return a.spaceKey(msg.String())
 	}
-	switch msg.String() {
-	case "j", "down":
-		a.Sg.Sel = Clamp(a.Sg.Sel+1, 0, max(0, n-1))
-	case "k", "up":
-		a.Sg.Sel = Clamp(a.Sg.Sel-1, 0, max(0, n-1))
-	case "enter":
-		return a.runSuggestion()
-	case "x":
-		a.dismissSuggestion()
-	case "y":
-		a.AnswerPermission(true)
-	case "n":
-		a.AnswerPermission(false)
-	case "c":
-		a.cancelAgent()
-	case "ctrl+u", "pgup":
-		a.Ag.Scroll += 10
-	case "ctrl+d", "pgdown":
-		a.Ag.Scroll = max(0, a.Ag.Scroll-10)
-	case "G", "end":
-		a.Ag.Scroll = 0
-	case ":":
-		return a.openCmdline(":")
-	case "esc", "tab":
-		return a.leaveAgentPanel()
-	case "space":
-		a.Pending = " "
-	}
-	return nil
+	effs, _ := a.areaKey(AreaSuggest, msg.String())
+	return effs
 }
 
 // agentCommand runs ":agent [cancel|stop]".

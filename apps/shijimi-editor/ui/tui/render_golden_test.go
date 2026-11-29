@@ -133,6 +133,13 @@ func TestRenderGolden(t *testing.T) {
 		checkGolden(t, "palette-commands", a)
 	})
 
+	t.Run("tree-keys", func(t *testing.T) {
+		a := goldenApp(t)
+		a.SetFocus(core.FocusExplorer)
+		keys(a, "?")
+		checkGolden(t, "tree-keys", a)
+	})
+
 	t.Run("palette-files", func(t *testing.T) {
 		a := goldenApp(t)
 		a.Pal.Show(a.Root, "")

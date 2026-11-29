@@ -1043,64 +1043,12 @@ func (a *Core) showFirstChange(t *Tab) {
 }
 
 func (a *Core) handleChangesKey(msg Key) []Effect {
-	g := &a.Gd
 	key := msg.String()
 	if a.InSpaceTree() {
 		return a.spaceKey(key)
 	}
-	switch key {
-	case "up", "k":
-		g.move(-1)
-	case "down", "j":
-		g.move(1)
-	case "home", "g":
-		g.move(-len(g.Rows))
-	case "end", "G":
-		g.move(len(g.Rows))
-	case "h", "left":
-		if len(g.Rows) == 0 {
-			break
-		}
-		r := g.selRow()
-		if g.selDir != "" && !g.closed[g.selDir] {
-			g.setFolder(r, false)
-		} else if p := g.parentRow(r); p >= 0 {
-			g.selectRow(p)
-		}
-	case "l", "right":
-		if g.selDir != "" {
-			g.setFolder(g.selRow(), true)
-		} else if f := g.File(); f != nil {
-			return a.OpenChange(f)
-		}
-	case "enter", "o":
-		if g.selDir != "" {
-			g.setFolder(g.selRow(), g.closed[g.selDir])
-		} else if f := g.File(); f != nil {
-			return a.OpenChange(f)
-		}
-	case "s":
-		a.ToggleSplit()
-	case "x":
-		return a.CycleSides()
-	case "r", "R":
-		if g.Base == BasePR && g.Pr != nil {
-			return a.ReloadPR()
-		}
-		return a.ReloadChanges()
-	case "space":
-		a.Pending = " "
-	case ":":
-		return a.openCmdline(":")
-	case "tab":
-		return a.SetFocus(FocusExplorer)
-	case "esc", "q":
-		if len(a.Tabs) > 0 {
-			return a.SetFocus(FocusEditor)
-		}
-		return a.SetFocus(FocusExplorer)
-	}
-	return nil
+	effs, _ := a.areaKey(AreaChanges, key)
+	return effs
 }
 
 // ---- sidebar ----

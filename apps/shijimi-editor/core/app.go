@@ -45,6 +45,8 @@ type Core struct {
 	guiChanges func() error
 	// changesSpace: the next key follows a Space pressed in the GUI CHANGES list (changes-key).
 	changesSpace bool
+	// keyHelp is the place whose `?` list is open (AreaNone: none). See areakeys.go.
+	keyHelp Area
 
 	Root           string
 	GitTop         string
@@ -338,6 +340,9 @@ func (a *Core) SetFocus(f Focus) []Effect {
 	}
 	if f == FocusExplorer {
 		f = a.explorerFocus()
+	}
+	if f != a.Focus {
+		a.keyHelp = AreaNone // the list belongs to the place that had the focus
 	}
 	a.Focus = f
 	a.port.TermFocus(f == FocusTerminal)
@@ -1060,6 +1065,11 @@ func (a *Core) HandleKey(in Key) []Effect {
 	if key != "ctrl+q" {
 		a.confirmQuit = false
 	}
+	if a.keyHelp != a.activeArea() {
+		// The `?` list of a place that no longer has the keys (the pointer moved
+		// the focus, a popup came over it) does not come back.
+		a.keyHelp = AreaNone
+	}
 
 	if a.Search.Open {
 		return a.HandleSearchKey(in)
@@ -1313,74 +1323,12 @@ func (a *Core) submitPalette() []Effect {
 
 // HandleExplorerKey handles a key press while the file tree has the focus.
 func (a *Core) HandleExplorerKey(in Key) []Effect {
-	e := a.Explorer
 	key := in.String()
 	if a.InSpaceTree() {
 		return a.spaceKey(key)
 	}
-	switch key {
-	case "up", "k":
-		e.Sel = max(0, e.Sel-1)
-	case "down", "j":
-		e.Sel = min(len(e.Flat)-1, e.Sel+1)
-	case "pgup", "ctrl+u":
-		e.Sel = max(0, e.Sel-(a.ScreenH()-3)/2)
-	case "pgdown", "ctrl+d":
-		e.Sel = min(len(e.Flat)-1, e.Sel+(a.ScreenH()-3)/2)
-	case "home", "g":
-		e.Sel = 0
-	case "end", "G":
-		e.Sel = len(e.Flat) - 1
-	case "enter", "l", "right", "o":
-		n := e.selected()
-		if n == nil {
-			return nil
-		}
-		if n.isDir {
-			if key == "enter" || key == "o" || !n.expanded {
-				e.Toggle(n)
-			}
-			return nil
-		}
-		if key != "enter" && key != "o" {
-			a.openTransient(n.Path)
-		} else if a.OpenFile(n.Path) {
-			return a.SetFocus(FocusEditor)
-		}
-	case "left", "h":
-		e.collapseOrParent()
-	case "a", "n":
-		return a.newFileIn(e.targetDir())
-	case "A", "N":
-		return a.newFolder()
-	case "r":
-		return a.renameFile()
-	case "d", "delete":
-		return a.deleteFile()
-	case "y", "Y":
-		if n := e.selected(); n != nil {
-			a.copyPath(n.Path, key == "Y")
-		}
-	case "R":
-		e.Refresh()
-		a.InfoText(msg.T("app.treerefreshed"))
-	case "space":
-		a.Pending = " "
-	case ":":
-		return a.openCmdline(":")
-	case "tab":
-		if a.ChangesListShown() {
-			return a.SetFocus(FocusChanges)
-		}
-		if len(a.Tabs) > 0 {
-			return a.SetFocus(FocusEditor)
-		}
-	case "esc", "q":
-		if len(a.Tabs) > 0 {
-			return a.SetFocus(FocusEditor)
-		}
-	}
-	return nil
+	effs, _ := a.areaKey(AreaTree, key)
+	return effs
 }
 
 func (a *Core) handleFindKey(msg Key) []Effect {

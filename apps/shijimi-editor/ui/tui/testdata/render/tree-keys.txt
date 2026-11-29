@@ -1,0 +1,30 @@
+ EXPLORER: 001      │ a.txt                                                                  コピー
+    a.txt          │  1 package main
+                    │  2
+                    │  3 import "fmt"
+                    │  4
+                    │  5 func main() {
+                    │  6 │   fmt.Println("hello")
+                    │  7 │   for i := 0; i < 3; i++ {
+                    │  8 │   │   fmt.Println(i)
+                    │  9 │   }
+                    │ 10 }
+                    │ 11
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │  ファイルツリーのキー
+                    │  j      下へ                            r      名前の変更
+                    │  k      上へ                            d      削除
+                    │  Ctrl+D 半画面下へ                      y      相対パスをコピー
+                    │  Ctrl+U 半画面上へ                      Y      絶対パスをコピー
+                    │  g      先頭へ                          R      ツリーを更新
+                    │  G      末尾へ                          Tab    CHANGES かエディタへ
+                    │  Enter  開く（フォルダーは開閉）        Esc    エディタへ戻る
+                    │  l      プレビュー（フォルダーは展開）  Space  Space メニュー
+                    │  h      フォルダーを閉じる・親へ        :      コマンドライン
+                    │  a      新しいファイル                  ?      この一覧の表示切替
+                    │  A      新しいフォルダー
+ ファイルツリー                                                        1:1   タブ   plaintext   dev

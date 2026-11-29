@@ -56,8 +56,8 @@ func TestSpaceTreeFirstLevel(t *testing.T) {
 // No level has the same key twice, every row has a label, a leaf runs
 // something and a group has rows and a heading.
 func TestSpaceTreeIsWellFormed(t *testing.T) {
-	var walk func(path string, rows []spaceNode)
-	walk = func(path string, rows []spaceNode) {
+	var walk func(path string, rows []keyNode)
+	walk = func(path string, rows []keyNode) {
 		seen := map[string]bool{}
 		for _, n := range rows {
 			for _, k := range append([]string{n.key}, n.also...) {
@@ -89,13 +89,13 @@ func TestSpaceTreeIsWellFormed(t *testing.T) {
 func TestSpaceGuideAndKeysComeFromTheTable(t *testing.T) {
 	a, front, f := spaceApp(t)
 	notInTable := []string{"k", "c", "z", "Z", "1", "enter", "tab", "ctrl+s"}
-	var check func(path []string, rows []spaceNode)
-	check = func(path []string, rows []spaceNode) {
+	var check func(path []string, rows []keyNode)
+	check = func(path []string, rows []keyNode) {
 		a.SpaceMode(path...)
 		shown := menuKeys(a)
 		a.Pending = ""
 		for _, k := range shown {
-			if findSpaceNode(rows, k) == nil {
+			if findKeyNode(rows, k) == nil {
 				t.Errorf("Space %v: the guide shows %q, which is not in the table", path, k)
 			}
 		}
@@ -106,7 +106,7 @@ func TestSpaceGuideAndKeysComeFromTheTable(t *testing.T) {
 			}
 		}
 		for _, k := range notInTable {
-			if findSpaceNode(rows, k) != nil {
+			if findKeyNode(rows, k) != nil {
 				continue
 			}
 			before, focus, side := a.CurText().Buf.Text(), a.Focus, a.SideShown()
@@ -138,7 +138,7 @@ func TestSpaceGuideAndKeysComeFromTheTable(t *testing.T) {
 // Space k and Space c are gone: K and Ctrl+C in the editor do those.
 func TestSpaceHasNoHoverOrComment(t *testing.T) {
 	for _, k := range []string{"k", "c"} {
-		if findSpaceNode(spaceTree, k) != nil {
+		if findKeyNode(spaceTree, k) != nil {
 			t.Errorf("Space %s is still in the tree", k)
 		}
 	}
