@@ -205,8 +205,8 @@ func searchTable() areaTable {
 		{key: "alt+r", label: "areakey.search.regex", run: func(a *Core) []Effect { a.Search.Regex = !a.Search.Regex; return a.searchNow() }},
 		{key: "alt+p", label: "areakey.search.preserve", run: func(a *Core) []Effect { a.Search.KeepCase = !a.Search.KeepCase; return a.searchNow() }},
 		{key: "shift+tab", label: "areakey.search.prev", run: func(a *Core) []Effect { return a.Search.FocusField(a.Search.Field - 1) }},
-		{key: "down", also: []string{"ctrl+n"}, label: "areakey.down", ok: hasHit, run: func(a *Core) []Effect { a.Search.move(1); return nil }},
-		{key: "up", also: []string{"ctrl+p"}, label: "areakey.up", ok: hasHit, run: func(a *Core) []Effect { a.Search.move(-1); return nil }},
+		{key: "down", also: []string{"ctrl+j"}, label: "areakey.down", ok: hasHit, run: func(a *Core) []Effect { a.Search.move(1); return nil }},
+		{key: "up", also: []string{"ctrl+k"}, label: "areakey.up", ok: hasHit, run: func(a *Core) []Effect { a.Search.move(-1); return nil }},
 		{key: "pgdown", label: "areakey.pagedown", ok: hasHit, run: func(a *Core) []Effect { a.Search.move(max(1, a.Search.BodyH-1)); return nil }},
 		{key: "pgup", label: "areakey.pageup", ok: hasHit, run: func(a *Core) []Effect { a.Search.move(-max(1, a.Search.BodyH-1)); return nil }},
 	}}

@@ -321,7 +321,7 @@ push の前に `scripts/tidy.sh` を実行してください（devShell の外�
 | キー | 動作 |
 | --- | --- |
 | `Tab` / `Shift+Tab` | 次 / 前の欄へ |
-| `↑` `↓` / `Ctrl+P` `Ctrl+N` / `PgUp` `PgDn` | 一致した行を選ぶ |
+| `↑` `↓` / `Ctrl+K` `Ctrl+J` / `PgUp` `PgDn` | 一致した行を選ぶ |
 | `Enter` | 選んだ行をそのファイルで開く |
 | `Ctrl+X`（`Alt+X`） | 選んだ行を置換の対象から外す / 戻す（外した行は `x` で表示） |
 | `Alt+C` / `Alt+W` / `Alt+R` / `Alt+P` | 大文字小文字の区別 / 単語単位 / 正規表現 / 置換で大文字小文字を保持 |

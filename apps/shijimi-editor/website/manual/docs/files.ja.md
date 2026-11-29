@@ -100,7 +100,7 @@ kisui-terminal の中で、ファイルツリーを kisui-terminal が出して�
 | キー | 動作 |
 | --- | --- |
 | `Tab` / `Shift+Tab` | 次 / 前の欄へ |
-| `↑` `↓` / `Ctrl+P` `Ctrl+N` / `PgUp` `PgDn` | 一致した行を選ぶ |
+| `↑` `↓` / `Ctrl+K` `Ctrl+J` / `PgUp` `PgDn` | 一致した行を選ぶ |
 | `Enter` | 選んだ行を、そのファイルで開く |
 | `Ctrl+X`（`Alt+X`） | 選んだ行を置換の対象から外す / 戻す。外した行は `x` で表示 |
 | `Alt+C` | 大文字小文字を区別する |

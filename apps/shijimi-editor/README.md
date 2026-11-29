@@ -323,7 +323,7 @@ User-visible strings live in one table per language, [`ui/internal/i18n/en.go`](
 | Key | Action |
 | --- | --- |
 | `Tab` / `Shift+Tab` | Next / previous field |
-| `↑` `↓` / `Ctrl+P` `Ctrl+N` / `PgUp` `PgDn` | Select a matched line |
+| `↑` `↓` / `Ctrl+K` `Ctrl+J` / `PgUp` `PgDn` | Select a matched line |
 | `Enter` | Open the selected line in its file |
 | `Ctrl+X` (`Alt+X`) | Exclude the selected line from the replacement / put it back (an excluded line is marked `x`) |
 | `Alt+C` / `Alt+W` / `Alt+R` / `Alt+P` | Match case / whole word / regex / preserve case when replacing |

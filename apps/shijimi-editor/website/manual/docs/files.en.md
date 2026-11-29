@@ -100,7 +100,7 @@ The bottom row of the window shows the keys you can use now (the keys that act o
 | Key | Action |
 | --- | --- |
 | `Tab` / `Shift+Tab` | Next / previous field |
-| `↑` `↓` / `Ctrl+P` `Ctrl+N` / `PgUp` `PgDn` | Select a matching line |
+| `↑` `↓` / `Ctrl+K` `Ctrl+J` / `PgUp` `PgDn` | Select a matching line |
 | `Enter` | Open the selected line in its file |
 | `Ctrl+X` (`Alt+X`) | Exclude / include the selected line from the replacement. Excluded lines are marked with `x` |
 | `Alt+C` | Match case |
