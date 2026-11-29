@@ -24,6 +24,7 @@ const EARLY_MAX: usize = 16;
 /// 決めたアドレスを受け取る関数。どちらにするかを決めたときに 1 度だけ呼ぶ。
 pub(crate) type OnChoose<'a> = Box<dyn FnOnce(SocketAddr) + Send + 'a>;
 
+/// CONNECT-UDP の 1 つの流れの、行き先への送り先。IPv6 と IPv4 のうち、先に返事が来た方に決める（モジュールの説明を見る）。
 pub(crate) struct UdpFlow<'a> {
     /// 先にする方と、もう一方（あれば）。どれも `connect` 済み。
     paths: Vec<(UdpSocket, SocketAddr)>,
