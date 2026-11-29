@@ -1,7 +1,7 @@
 /* 左の一覧（D1）。親 #271 のモック「案：フラットな一覧」の寸法に合わせる（色は theme.css の GitHub Dark）。
    マシンごとの色（D4）は --machine-color。Sidebar.tsx が帯（.band-item）の style に入れる（決め方は colors.ts）。
    上下の固定（D3）は Sidebar.tsx の説明のとおり、sticky と要素の組み方で決める。
-   一覧（.sidebar）はスクロールし、フォーカスしているワークスペースの帯だけを出す（#283）。
+   一覧（.sidebar）はスクロールし、フォーカスしている Workspace band だけを出す（#283）。
    shj が動いているとき（.sidebar[data-sections]）は、帯の中を「タブ（.tab-rows）」「ファイルツリー（.tree-section）」「CHANGES（.changes）」の 3 段に分け、
    一覧はスクロールせず、タブとファイルツリーの段がそれぞれの中でスクロールする（#284）。
    接続の状態の丸は親 #271 のモック Main.dc.html に合わせる
@@ -97,7 +97,7 @@
   outline-offset: -1px;
 }
 
-/* ワークスペースの帯（li.band-item。#234）。平らな帯（枠・角の丸み・周りの余白は無い。#297）で、ヘッダー（.band-slot > .band）とコンテンツ（.tab-rows）に分ける。ヘッダーは字下げしない。タブの一覧は、角の丸みが見えるよう少し内側に入る。
+/* Workspace band（li.band-item。#234）。平らな帯（枠・角の丸み・周りの余白は無い。#297）で、ヘッダー（.band-slot > .band）とコンテンツ（.tab-rows）に分ける。ヘッダーは字下げしない。タブの一覧は、角の丸みが見えるよう少し内側に入る。
    フォーカスしている帯は見出しの色が明るい。
    --region-bg は不透明な色にする（上下に固定した帯・フォルダの行の後ろが透けないように） */
 .band-item {
@@ -285,7 +285,7 @@
   opacity: 1;
 }
 
-/* ドラッグ中の動き（drag.ts。タブの行と、ワークスペースの窓の行）。つかんだ行は、drag.ts が掛ける transform でマウスについて動く（ついて動くあいだは transition を付けない）。
+/* ドラッグ中の動き（drag.ts。タブの行と、Workspace switcher の行）。つかんだ行は、drag.ts が掛ける transform でマウスについて動く（ついて動くあいだは transition を付けない）。
    つかんだ行は不透明にして、下の行の字が透けないようにし、持ち上げたことは影で示す（#311）。
    ほかの行（data-shift）は、入る場所を空けるように、transform の変化をなめらかにしてよける。
    手を離したとき（data-dropping）は、つかんだ行も、落ちる先まで同じ速さでなめらかに動く（DROP_MS と合わせる）。
@@ -309,7 +309,7 @@
 /* 落ちる先（よけてできた隙間）の薄い枠。drag.ts が body に足す（画面に固定。ポインタは通す） */
 .drag-drop-slot {
   position: fixed;
-  z-index: 800; /* ワークスペースの窓（モーダル）の上でも見えるように */
+  z-index: 800; /* Workspace switcher（モーダル）の上でも見えるように */
   box-sizing: border-box;
   border: 1px dashed var(--color-border-strong);
   border-radius: var(--radius-4);
@@ -523,18 +523,18 @@ div.band-main {
 .tab-row[data-shown] {
   --row-bg: var(--row-shown-bg);
 }
-.tab-row[data-current] {
-  --row-bg: var(--gh-bg-selected);
-  border-color: var(--gh-accent);
+/* 今いるタブは塗らず、行の左端の緑の帯で示す（塗りは Workspace switcher のカーソルが使う。#547） */
+.tab-row[data-current] .tab-line {
+  box-shadow: inset 5px 0 0 var(--gh-green);
 }
-/* 行の高さは、ターミナルのタブもブラウザのタブも同じ（git のあるターミナルのタブの 3 行ぶん）。行が少ないタブは、真ん中にそろえる */
+/* 行の高さは、ターミナルのタブもブラウザのタブも同じ（2 行ぶん：1 行目と、URL か git の行）。1 行だけのタブは、真ん中にそろえる */
 .tab-line {
   /* 行の寸法の置き場。高さも、鉛筆と ✕ の位置も、ここから計算する */
   --tab-l1-h: 22px;
   --tab-l-h: 16px;
   --tab-gap: 3px;
   --tab-pad-y: 8px;
-  --tab-body-h: calc(var(--tab-l1-h) + (var(--tab-l-h) + var(--tab-gap)) * 2);
+  --tab-body-h: calc(var(--tab-l1-h) + var(--tab-l-h) + var(--tab-gap));
   position: relative;
   box-sizing: border-box;
   display: flex;
@@ -544,10 +544,6 @@ div.band-main {
 }
 .tab-line:hover {
   background: var(--band-hover);
-}
-/* 今のタブは、マウスを乗せても地の色を変えない（乗せただけのタブと同じ色になって、どれを選んでいるのか分からなくなるため） */
-.tab-row[data-current] .tab-line:hover {
-  background: transparent;
 }
 .tab-main {
   flex: 1;
@@ -619,7 +615,7 @@ div.band-main {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* 2 行目（フォルダ・URL）と 3 行目（git）は横幅いっぱいに使い、切れるときは「…」で切る */
+/* 2 行目（URL・接続の名前は .tab-l2、ターミナルのタブの git は .tab-l3。1 つのタブに出るのはどちらか）は横幅いっぱいに使い、切れるときは「…」で切る */
 .tab-l2,
 .tab-l3 {
   display: flex;
@@ -661,11 +657,8 @@ div.band-main {
   opacity: 0.55;
 }
 /* 鉛筆と ✕ は 1 行目の右に重ねるので、真ん中にそろえて 1 行目が下がった分だけ下げる。
-   --tab-body-h は中身が入る高さ（.tab-line の先頭で定義）。行が 1 つだけなら 1 行目の高さ、2 つなら 1 行目 + 行の間 + 2 行目 */
-.tab-line:not(:has(.tab-l3)):has(.tab-l2) .tab-actions {
-  top: calc(var(--tab-pad-y) + (var(--tab-body-h) - var(--tab-l1-h) - var(--tab-l-h) - var(--tab-gap)) / 2);
-}
-.tab-line:not(:has(.tab-l2)) .tab-actions {
+   --tab-body-h は中身が入る高さ（.tab-line の先頭で定義）。行が 2 つなら 1 行目は上端にあり、1 つだけなら真ん中にある */
+.tab-line:not(:has(.tab-l2)):not(:has(.tab-l3)) .tab-actions {
   top: calc(var(--tab-pad-y) + (var(--tab-body-h) - var(--tab-l1-h)) / 2);
 }
 

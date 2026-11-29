@@ -1,32 +1,32 @@
-// ターミナルのタブの窓（リーダーの `a`。TerminalWindow.tsx。#457）の中のキー。
+// ターミナルのタブの Dialog（リーダーの `a`。TerminalWindow.tsx。#457）の中のキー。
 // 画面の仕組み（Solid）に依らないので、node --test で確かめる。決まりは docs/key-design.md。
 
 import { isComposingKey } from "../../../features/commands/ime.ts";
 import type { KeyLike } from "../../../features/commands/guiKeys.ts";
 import {
-  basicHints,
-  type BasicHint,
+  placeItem,
+  type FooterRow,
 } from "../../../features/commands/placeKeys.ts";
 import type { Direction } from "../../../features/terminal/grid.ts";
 import { T } from "../../../i18n/index.ts";
 
-/** 窓の中のキーが表す動き。どれも、地図で選んでいるペインに行う。 */
+/** Dialog の中のキーが表す動き。どれも、地図で選んでいるペインに行う。 */
 export type TerminalWindowKey =
   /** 選ぶペインを、その向きの隣へ移す（隣が無ければ動かない） */
   | { kind: "select"; dir: Direction }
-  /** 選んでいるペインにフォーカスを移して、窓を閉じる */
+  /** 選んでいるペインにフォーカスを移して、Dialog を閉じる */
   | { kind: "focus" }
   /** 選んでいるペインを分ける（向きを待つ間のキーに替わる。splitDirKey） */
   | { kind: "split" }
   /** 選んでいるペインを、その向きの隣と入れ替える */
   | { kind: "swap"; dir: Direction }
-  /** 選んでいるペインを閉じる（プライマリは閉じない） */
+  /** 選んでいるペインを閉じる */
   | { kind: "close" }
-  /** プライマリ以外のペインを隠す・戻す */
+  /** フォーカスしているペインだけを出す・全部を戻す */
   | { kind: "zoom" }
-  /** 窓を閉じて、リサイズモードに入る */
+  /** Dialog を閉じて、リサイズモードに入る */
   | { kind: "resize" }
-  /** この窓のキーの一覧を出す（`?`） */
+  /** この Dialog のキーの一覧を出す（`?`） */
   | { kind: "help" };
 
 /** 向きのキー（h j k l と矢印）。向きでなければ undefined。 */
@@ -56,8 +56,8 @@ const SWAP: Readonly<Record<string, Direction>> = {
 };
 
 /**
- * 窓の中のキー（字を打つ入力欄は無いので、字をそのまま使える。Esc は ModalCard が閉じるのに使う）。
- * 選ぶ向きは、リーダーの 1 段目・ワークスペースの窓と同じ h j k l（矢印も）。入れ替えは、ワークスペースの窓の並べ替え（J K）と同じく Shift を足した H J K L。
+ * Dialog の中のキー（字を打つ入力欄は無いので、字をそのまま使える。Esc は ModalCard が閉じるのに使う）。
+ * 選ぶ向きは、リーダーの 1 段目・Workspace switcher と同じ h j k l（矢印も）。入れ替えは、Workspace switcher の並べ替え（J K）と同じく Shift を足した H J K L。
  * Alt・Cmd・Ctrl を重ねたものと、変換中のキーは受けない。
  */
 export function terminalWindowKey(e: KeyLike): TerminalWindowKey | null {
@@ -88,7 +88,7 @@ export function terminalWindowKey(e: KeyLike): TerminalWindowKey | null {
 export type SplitDirKey =
   /** その向きに分ける */
   | { kind: "dir"; dir: Direction }
-  /** 分けるのをやめる（窓は閉じない） */
+  /** 分けるのをやめる（Dialog は閉じない） */
   | { kind: "cancel" };
 
 /**
@@ -103,25 +103,64 @@ export function splitDirKey(e: KeyLike): SplitDirKey | null {
   return dir ? { kind: "dir", dir } : null;
 }
 
-/**
- * 窓の下の段（共通フッタ）に出す基本操作。ほかの窓と同じ順（basicHints）で返す。
- * 分ける・入れ替える・閉じる・隠す・リサイズモード（s H J K L x z r）は出さない（`?` の一覧に出す。表は placeKeys.ts の termWindow）。
- * - splitting：分ける向きを待っている間。向きと、やめる Esc だけ（`?` は効かないので出さない）
- * - empty：ペインを出せない間。閉じる Esc だけ
- */
-export function terminalWindowHints(state: {
+/** Dialog の Key footer を決める、Dialog の今の状態。 */
+export interface TerminalWindowState {
+  /** 分ける向きを待っているか（`s` のあと） */
   splitting: boolean;
+  /** ペインを出せない間か */
   empty: boolean;
-}): BasicHint[] {
-  if (state.empty) return [{ keys: ["Esc"], label: T("basic.close") }];
-  if (state.splitting)
+  /** 選んでいるペインに、入れ替えられる隣があるか */
+  swappable: boolean;
+  /** フォーカスしているペインだけを出す・全部を戻すことができるか */
+  canZoom: boolean;
+}
+
+/**
+ * Dialog の Key footer（共通フッタ）に出す、今効く操作。「選んでいるペイン」と「このタブ」の 2 行。
+ * 効かない操作は出さない。どの Dialog でも同じ意味のキー（h j k l・Enter・Esc・`?`）は出さない（意味が変わる、分ける向きを待つ間を除く）。
+ * - splitting：分ける向きを待っている間。向きと、やめる Esc だけ（`?` は効かないので出さない）
+ * - empty：ペインを出せない間。効く操作は無いので、見出しだけ
+ * ふだんの操作のキーと probes は `?` の一覧の表（placeKeys.ts の termWindow）から引く（placeItem）。terminalWindowKey.test.ts が、出す操作を判定が受けることと、
+ * 表の操作がどれも、どこかの状態で Key footer に出ることを確かめる。
+ */
+export function terminalWindowFooter(s: TerminalWindowState): FooterRow[] {
+  if (!s.empty && s.splitting)
     return [
-      { keys: ["h", "j", "k", "l"], label: T("termWindow.keys.splitDir") },
-      { keys: ["Esc"], label: T("basic.cancel") },
+      {
+        title: T("termWindow.foot.split"),
+        items: [
+          {
+            keys: ["h", "j", "k", "l"],
+            label: T("termWindow.keys.splitDir"),
+            probes: ["h", "j", "k", "l"],
+          },
+          {
+            keys: ["Esc"],
+            label: T("termWindow.keys.splitCancel"),
+            probes: ["Escape"],
+          },
+        ],
+      },
     ];
-  return basicHints({
-    select: ["h", "j", "k", "l"],
-    decide: T("termWindow.keys.focus"),
-    end: "close",
-  });
+  const item = (keys: string, label: Parameters<typeof T>[0]) =>
+    placeItem("termWindow", keys, T(label));
+  const on = <V>(cond: boolean, v: V): V[] => (cond ? [v] : []);
+  const live = !s.empty;
+  return [
+    {
+      title: T("termWindow.foot.pane"),
+      items: [
+        ...on(live, item("s", "termWindow.keys.split")),
+        ...on(live && s.swappable, item("H J K L", "termWindow.keys.swap")),
+        ...on(live, item("x", "termWindow.keys.close")),
+      ],
+    },
+    {
+      title: T("termWindow.foot.tab"),
+      items: [
+        ...on(live && s.canZoom, item("z", "termWindow.keys.zoom")),
+        ...on(live, item("r", "termWindow.keys.resize")),
+      ],
+    },
+  ];
 }

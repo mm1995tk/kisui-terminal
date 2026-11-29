@@ -11,7 +11,6 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"path/filepath"
 	"regexp"
 	"slices"
 
@@ -90,29 +89,43 @@ func (m *termManager) find(target string) (*terminal, error) {
 	return nil, fmt.Errorf("%w: %q", errPaneAmbiguous, target)
 }
 
-// paneList は kisui pane list。この serve の全部のターミナル（どのワークスペースのものでも）を、ワークスペースを作った順に、
-// それぞれのプライマリターミナルを先にして返す。self は頼んだターミナル。
-func (s *Server) paneList(self string) []panecmd.PaneInfo {
+// paneList は kisui pane list。この serve のターミナル（どのワークスペースのものでも）のうち、caller のペインから届くもの
+// （panereach.go。自分と、自分が作ったペインの先。設定で広げていれば全部）を、ワークスペースを作った順に、
+// その中は作った順（id の順）にして返す。self は頼んだターミナル。Window のワークスペース（Workspace・WorkspaceName）は、
+// Window が最後に知らせたもの（gws.go。Window が閉じていても出す。知らされていなければ空）。
+func (s *Server) paneList(caller paneOrigin, self string) []panecmd.PaneInfo {
 	type tab struct {
 		seq  int
 		name string
+		gws  gwsRef
 	}
 	tabs := map[string]tab{}
 	s.ws.mu.Lock()
 	for id, st := range s.ws.reg {
 		name := st.label
-		if name == "" && st.root != "" {
-			name = filepath.Base(st.root)
+		// 名前をつけていないタブは、フォルダの名前（フォーカスしているペインの cwd から求めたもの。Window の帯と同じ）
+		if x := s.ws.list[id]; name == "" && x != nil && x.Name != nil {
+			name = *x.Name
 		}
-		tabs[id] = tab{seq: st.seq, name: name}
+		tabs[id] = tab{seq: st.seq, name: name, gws: st.gws}
 	}
 	s.ws.mu.Unlock()
 	out := []panecmd.PaneInfo{}
 	for _, t := range s.terms.all() {
+		if !s.canReach(caller, t) {
+			continue
+		}
 		t.mu.Lock()
-		p := panecmd.PaneInfo{ID: t.id, Name: t.name, Tab: t.wsID, Cwd: t.cwd, Title: t.title, Primary: t.primary, Alive: t.alive, Self: t.id == self}
+		p := panecmd.PaneInfo{ID: t.id, Name: t.name, Tab: t.wsID, Cwd: t.cwd, Title: t.title, Alive: t.alive, Self: t.id == self}
 		t.mu.Unlock()
-		p.TabName = tabs[p.Tab].name
+		// このマシンのペインのうち、このペインを作った側（系譜。panereach.go）
+		for _, o := range t.ancestors {
+			if o.Server == "" {
+				p.OpenedFrom = append(p.OpenedFrom, o.Pane)
+			}
+		}
+		tab := tabs[p.Tab]
+		p.TabName, p.Workspace, p.WorkspaceName = tab.name, tab.gws.ID, tab.gws.Name
 		out = append(out, p)
 	}
 	seq := func(p panecmd.PaneInfo) int {
@@ -127,12 +140,6 @@ func (s *Server) paneList(self string) []panecmd.PaneInfo {
 		}
 		if c := cmp.Compare(a.Tab, b.Tab); c != 0 {
 			return c
-		}
-		if a.Primary != b.Primary {
-			if a.Primary {
-				return -1
-			}
-			return 1
 		}
 		return termIDNum(a.ID) - termIDNum(b.ID)
 	})

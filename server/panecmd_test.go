@@ -48,18 +48,18 @@ func TestPaneCmdEnv(t *testing.T) {
 	t.Setenv("HOME", normalizePath(t.TempDir()))
 	srv, sock := startFast(t)
 	c, nt := termClient(t, sock)
-	id, primary := createWS(t, c)
+	id, first := createWS(t, c)
 	var res struct {
 		TermID string `json:"termId"`
 	}
 	if err := c.Call(context.Background(), "term.create", map[string]any{"workspaceId": id, "cols": 80, "rows": 24}, &res); err != nil {
 		t.Fatal(err)
 	}
-	if termToken(t, srv, primary) == termToken(t, srv, res.TermID) {
+	if termToken(t, srv, first) == termToken(t, srv, res.TermID) {
 		t.Fatal("each terminal has its own secret")
 	}
 	socket := filepath.Join(filepath.Dir(sock), ctl.ServePrimaryName)
-	for _, term := range []string{primary, res.TermID} {
+	for _, term := range []string{first, res.TermID} {
 		c.Call(context.Background(), "term.input", map[string]any{"termId": term, "data": b64("echo E=$" + panecmd.EnvSocket + ",$" + panecmd.EnvPane + ",$" + panecmd.EnvToken + ".\n")}, nil)
 		want := "E=" + socket + "," + term + "," + termToken(t, srv, term) + "."
 		waitFor(t, "env of "+term, func() bool { d, _ := nt.output(t, term); return strings.Contains(string(d), want) })
@@ -71,8 +71,8 @@ func TestPaneCmdOpen(t *testing.T) {
 	t.Setenv("HOME", normalizePath(t.TempDir()))
 	srv, sock := startFast(t)
 	c, nt := termClient(t, sock)
-	id, primary := createWS(t, c)
-	token := termToken(t, srv, primary)
+	id, first := createWS(t, c)
+	token := termToken(t, srv, first)
 	dir := t.TempDir()
 	write := func(name, body string) string {
 		p := filepath.Join(dir, name)
@@ -87,12 +87,12 @@ func TestPaneCmdOpen(t *testing.T) {
 	sniffed := write("noext", "%PDF-1.4\n")
 	txt := write("a.txt", "hello")
 	open := func(target string) panecmd.Reply {
-		return paneCmdDo(t, sock, panecmd.Request{Cmd: "open", Pane: primary, Token: token, Target: target})
+		return paneCmdDo(t, sock, panecmd.Request{Cmd: "open", Pane: first, Token: token, Target: target})
 	}
 
 	for _, bad := range []panecmd.Request{
-		{Cmd: "open", Pane: primary, Token: "wrong", Target: png},
-		{Cmd: "open", Pane: primary, Target: png},
+		{Cmd: "open", Pane: first, Token: "wrong", Target: png},
+		{Cmd: "open", Pane: first, Target: png},
 		{Cmd: "open", Pane: "t99", Token: token, Target: png},
 	} {
 		if r := paneCmdDo(t, sock, bad); r.OK || r.Code != panecmd.CodeNotInPane {
@@ -104,7 +104,7 @@ func TestPaneCmdOpen(t *testing.T) {
 			t.Fatalf("%q must be refused: %+v", bad, r)
 		}
 	}
-	if r := paneCmdDo(t, sock, panecmd.Request{Cmd: "nope", Pane: primary, Token: token}); r.OK {
+	if r := paneCmdDo(t, sock, panecmd.Request{Cmd: "nope", Pane: first, Token: token}); r.OK {
 		t.Fatal("an unknown command must be refused")
 	}
 
@@ -172,11 +172,11 @@ func TestPaneCmdOpen(t *testing.T) {
 	}
 
 	// shj が開かせた同じ種類の欄とも入れ替わり、shj が終わっても欄の中から開いたものは残る。
-	r0, conn := announceShj(t, sock, ctl.PrimaryHello{TermID: primary, Socket: "/run/a.sock", PID: 11})
+	r0, conn := announceShj(t, sock, ctl.PrimaryHello{TermID: first, Socket: "/run/a.sock", PID: 11})
 	if !r0.OK {
 		t.Fatalf("hello: %+v", r0)
 	}
-	rs := paneDo(t, sock, ctl.PaneRequest{Op: "open", Kind: "image", Path: png, TermID: primary, PID: 11})
+	rs := paneDo(t, sock, ctl.PaneRequest{Op: "open", Kind: "image", Path: png, TermID: first, PID: 11})
 	if !rs.OK {
 		t.Fatalf("shj open: %+v", rs)
 	}
@@ -184,7 +184,7 @@ func TestPaneCmdOpen(t *testing.T) {
 		t.Fatalf("extras after the shj's image: %+v", got)
 	}
 	// shj は、自分が開かせていない欄を閉じられない。
-	if r := paneDo(t, sock, ctl.PaneRequest{Op: "close", ID: ids[mp4], TermID: primary, PID: 11}); r.OK {
+	if r := paneDo(t, sock, ctl.PaneRequest{Op: "close", ID: ids[mp4], TermID: first, PID: 11}); r.OK {
 		t.Fatal("the shj must not close a pane it did not open")
 	}
 	conn.Close()
@@ -227,20 +227,20 @@ func TestHandoverKeepsPaneCmd(t *testing.T) {
 	t.Setenv("HOME", normalizePath(t.TempDir()))
 	srv, sock := startFast(t)
 	c, _ := termClient(t, sock)
-	wsID, primary := createWS(t, c)
-	token := termToken(t, srv, primary)
+	wsID, first := createWS(t, c)
+	token := termToken(t, srv, first)
 	png := filepath.Join(t.TempDir(), "a.png")
 	if err := os.WriteFile(png, []byte("pngdata"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	open := func(target string) panecmd.Reply {
-		return paneCmdDo(t, sock, panecmd.Request{Cmd: "open", Pane: primary, Token: token, Target: target})
+		return paneCmdDo(t, sock, panecmd.Request{Cmd: "open", Pane: first, Token: token, Target: target})
 	}
 	r := open(png)
 	if !r.OK {
 		t.Fatalf("open: %+v", r)
 	}
-	if r := paneCmdDo(t, sock, panecmd.Request{Cmd: "title", Pane: primary, Token: token, Title: "build"}); !r.OK {
+	if r := paneCmdDo(t, sock, panecmd.Request{Cmd: "title", Pane: first, Token: token, Title: "build"}); !r.OK {
 		t.Fatalf("title: %+v", r)
 	}
 
@@ -250,13 +250,13 @@ func TestHandoverKeepsPaneCmd(t *testing.T) {
 		Workspaces []wsInfo `json:"workspaces"`
 	}
 	if err := c2.Call(context.Background(), "workspace.list", map[string]any{}, &l); err != nil || len(l.Workspaces) != 1 || l.Workspaces[0].ID != wsID ||
-		len(l.Workspaces[0].Extras) != 1 || l.Workspaces[0].Extras[0].ID != r.ID || l.Workspaces[0].Titles[primary] != "build" {
+		len(l.Workspaces[0].Extras) != 1 || l.Workspaces[0].Extras[0].ID != r.ID || l.Workspaces[0].Titles[first] != "build" {
 		t.Fatalf("workspace.list after handover: %v %+v", err, l)
 	}
 	if r := open("https://example.com/"); !r.OK {
 		t.Fatalf("open after handover: %+v", r)
 	}
-	if r := paneCmdDo(t, sock, panecmd.Request{Cmd: "open", Pane: primary, Token: "wrong", Target: png}); r.OK {
+	if r := paneCmdDo(t, sock, panecmd.Request{Cmd: "open", Pane: first, Token: "wrong", Target: png}); r.OK {
 		t.Fatal("a wrong secret must be refused after handover")
 	}
 }
@@ -267,10 +267,10 @@ func TestPaneCmdSplitAndTitle(t *testing.T) {
 	t.Setenv("HOME", normalizePath(t.TempDir()))
 	srv, sock := startFast(t)
 	c, nt := termClient(t, sock)
-	id, primary := createWS(t, c)
-	token := termToken(t, srv, primary)
+	id, first := createWS(t, c)
+	token := termToken(t, srv, first)
 	do := func(rq panecmd.Request) panecmd.Reply {
-		rq.Pane, rq.Token = primary, token
+		rq.Pane, rq.Token = first, token
 		return paneCmdDo(t, sock, rq)
 	}
 	ws := func() wsInfo { return listWS(t, c).Workspaces[0] }
@@ -287,7 +287,7 @@ func TestPaneCmdSplitAndTitle(t *testing.T) {
 			t.Fatalf("%+v must be refused: %+v", bad, r)
 		}
 	}
-	if r := paneCmdDo(t, sock, panecmd.Request{Cmd: "split", Dir: "right", Pane: primary, Token: "wrong"}); r.OK || r.Code != panecmd.CodeNotInPane {
+	if r := paneCmdDo(t, sock, panecmd.Request{Cmd: "split", Dir: "right", Pane: first, Token: "wrong"}); r.OK || r.Code != panecmd.CodeNotInPane {
 		t.Fatalf("a wrong secret: %+v", r)
 	}
 
@@ -296,7 +296,7 @@ func TestPaneCmdSplitAndTitle(t *testing.T) {
 	if !r.OK || r.ID == "" {
 		t.Fatalf("split right: %+v", r)
 	}
-	if l := ws().Layout; l.Dir != "right" || l.A.Pane != primary || l.B.Pane != r.ID {
+	if l := ws().Layout; l.Dir != "right" || l.A.Pane != first || l.B.Pane != r.ID {
 		t.Fatalf("layout after split right: %+v", l)
 	}
 	waitFor(t, "pane.show of the new pane", func() bool {
@@ -313,7 +313,7 @@ func TestPaneCmdSplitAndTitle(t *testing.T) {
 	if !r2.OK {
 		t.Fatalf("split down: %+v", r2)
 	}
-	if l := ws().Layout; l.A.Dir != "down" || l.A.A.Pane != primary || l.A.B.Pane != r2.ID {
+	if l := ws().Layout; l.A.Dir != "down" || l.A.A.Pane != first || l.A.B.Pane != r2.ID {
 		t.Fatalf("layout after split down: %+v", l)
 	}
 	waitFor(t, "output of the command", func() bool { d, _ := nt.output(t, r2.ID); return strings.Contains(string(d), "from-cmd") })
@@ -323,7 +323,7 @@ func TestPaneCmdSplitAndTitle(t *testing.T) {
 	if !r3.OK {
 		t.Fatalf("split left: %+v", r3)
 	}
-	if l := ws().Layout; l.A.A.Dir != "right" || l.A.A.A.Pane != r3.ID || l.A.A.B.Pane != primary {
+	if l := ws().Layout; l.A.A.Dir != "right" || l.A.A.A.Pane != r3.ID || l.A.A.B.Pane != first {
 		t.Fatalf("layout after split left: %+v", l)
 	}
 
@@ -338,7 +338,7 @@ func TestPaneCmdSplitAndTitle(t *testing.T) {
 	if r := do(panecmd.Request{Cmd: "title", Title: "  build "}); !r.OK {
 		t.Fatalf("title: %+v", r)
 	}
-	if got := ws().Titles; len(got) != 1 || got[primary] != "build" {
+	if got := ws().Titles; len(got) != 1 || got[first] != "build" {
 		t.Fatalf("titles: %+v", got)
 	}
 	if r := do(panecmd.Request{Cmd: "title", Title: ""}); !r.OK {
@@ -354,12 +354,12 @@ func TestPaneCmdUpdate(t *testing.T) {
 	t.Setenv("HOME", normalizePath(t.TempDir()))
 	srv, sock := startFast(t)
 	c, nt := termClient(t, sock)
-	_, primary := createWS(t, c)
-	token := termToken(t, srv, primary)
+	_, first := createWS(t, c)
+	token := termToken(t, srv, first)
 
 	done := make(chan panecmd.Reply, 1)
 	go func() {
-		done <- paneCmdDo(t, sock, panecmd.Request{Cmd: "update", Pane: primary, Token: token})
+		done <- paneCmdDo(t, sock, panecmd.Request{Cmd: "update", Pane: first, Token: token})
 	}()
 	var id string
 	waitFor(t, "update.check", func() bool {
@@ -379,7 +379,7 @@ func TestPaneCmdUpdate(t *testing.T) {
 	}
 
 	// 欄の外からは頼めない
-	if r := paneCmdDo(t, sock, panecmd.Request{Cmd: "update", Pane: primary, Token: "wrong"}); r.OK || r.Code != panecmd.CodeNotInPane {
+	if r := paneCmdDo(t, sock, panecmd.Request{Cmd: "update", Pane: first, Token: "wrong"}); r.OK || r.Code != panecmd.CodeNotInPane {
 		t.Fatalf("a wrong secret: %+v", r)
 	}
 	// GUI がつながっていなければ断る
@@ -389,7 +389,7 @@ func TestPaneCmdUpdate(t *testing.T) {
 		defer srv.mu.Unlock()
 		return srv.owner == nil
 	})
-	if r := paneCmdDo(t, sock, panecmd.Request{Cmd: "update", Pane: primary, Token: token}); r.OK || !strings.Contains(r.Error, "not connected") {
+	if r := paneCmdDo(t, sock, panecmd.Request{Cmd: "update", Pane: first, Token: token}); r.OK || !strings.Contains(r.Error, "not connected") {
 		t.Fatalf("no window: %+v", r)
 	}
 }
@@ -398,7 +398,7 @@ func TestPaneCmdUpdate(t *testing.T) {
 // list は全部のワークスペースのペインを出し、find は名前か id でペインを 1 つに決める。
 func TestPaneCmdNamesAndList(t *testing.T) {
 	t.Setenv("HOME", normalizePath(t.TempDir()))
-	srv, sock := startFast(t)
+	srv, sock := startFastAll(t)
 	c, _ := termClient(t, sock)
 	ws1, p1 := createWS(t, c)
 	ws2, p2 := createWS(t, c)
@@ -458,13 +458,13 @@ func TestPaneCmdNamesAndList(t *testing.T) {
 		t.Fatalf("list: %+v", l)
 	}
 	want := []panecmd.PaneInfo{
-		{ID: p1, Tab: ws1, Primary: true, Alive: true},
-		{ID: p2, Name: "foo", Tab: ws2, Primary: true, Alive: true, Self: true},
+		{ID: p1, Tab: ws1, Alive: true},
+		{ID: p2, Name: "foo", Tab: ws2, Alive: true, Self: true},
 		{ID: bar, Name: "bar", Tab: ws2, Alive: true},
 	}
 	for i, w := range want {
 		g := l.Panes[i]
-		if g.ID != w.ID || g.Name != w.Name || g.Tab != w.Tab || g.Primary != w.Primary || g.Alive != w.Alive || g.Self != w.Self || g.Cwd == "" || g.TabName == "" {
+		if g.ID != w.ID || g.Name != w.Name || g.Tab != w.Tab || g.Alive != w.Alive || g.Self != w.Self || g.Cwd == "" || g.TabName == "" {
 			t.Errorf("list[%d] = %+v, want %+v", i, g, w)
 		}
 	}

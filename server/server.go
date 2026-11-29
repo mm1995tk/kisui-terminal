@@ -27,7 +27,7 @@ import (
 )
 
 // Protocol はこのサーバーが話すプロトコルの版。major が違うとつながらない。minor は互換。
-var Protocol = ProtocolVersion{Major: 4, Minor: 1}
+var Protocol = ProtocolVersion{Major: 5, Minor: 0}
 
 // ProtocolVersion はプロトコルの版。
 type ProtocolVersion struct {
@@ -50,8 +50,18 @@ type Options struct {
 	// IdleStop は GUI が何もつながらないままこの時間が過ぎたら止まる設定（[server] idle_stop_days）。0 なら止まらない。
 	IdleStop  time.Duration
 	IdleCheck time.Duration // 止まる時刻を調べる間隔。0 なら 1 分
-	// StartDir は新しいワークスペースのプライマリターミナルが始まるフォルダ（[server] start_dir、絶対パス）。"" なら ~。
+	// StartDir は新しいワークスペースの最初のターミナルが始まるフォルダ（[server] start_dir、絶対パス）。"" なら ~。
 	StartDir string
+	// Shell はこのマシンの既定のシェル（[server] shell、絶対パス）。"" なら $SHELL。実行できるファイルかは、使うたびに確かめる（shell.go）。
+	Shell string
+	// ReadDefaults は、設定ファイルの [server] の start_dir と shell を読み直す（StartDir・Shell と同じ形）。
+	// serve は、このマシンの既定を使うたびに呼ぶ（shell.go の machineDefaults。設定を変えた次のターミナルから、serve を止めずに効かせる）。
+	// 読めない・間違いがある間は ok == false を返す（serve は最後に読めた値を使う）。nil なら読み直さず、StartDir・Shell のまま。
+	ReadDefaults func() (startDir, shell string, ok bool)
+	// PaneReachAll は、設定ファイルの [server] pane_reach が "all" か（ペインの中のコマンドが、このマシンの全部のペインに届いてよいか。
+	// panereach.go）。serve は使うたびに呼ぶ（設定を変えたら、serve を止めずに効く）。読めない・間違いがある間は false を返す。
+	// nil なら、いつも false（自分が作ったペインだけ）。
+	PaneReachAll func() bool
 	// StatePath はワークスペースの一覧を保存するファイル。"" なら保存も復元もしない。
 	StatePath string
 	// CwdInterval はシェルの cwd を読む間隔。0 なら 1 秒。
@@ -75,6 +85,7 @@ type Options struct {
 // Server は Unix ソケットで待ち受けるサーバー。
 type Server struct {
 	opts      Options
+	defaults  defaults // 最後に読めた [server] の start_dir と shell（shell.go）
 	log       *slog.Logger
 	ln        *net.UnixListener
 	serverID  string
@@ -91,11 +102,12 @@ type Server struct {
 	tree       *treeManager
 	rev        int64                             // サーバー全体の版（mu で守る）
 	stopping   bool                              // stop が始まった
-	primary    *primaryServer                    // プライマリの shj の知らせを受ける口（Serve で開く）
+	primary    *primaryServer                    // ペインの shj の知らせを受ける口（Serve で開く）
 	updates    windowWaits[panecmd.UpdateResult] // kisui update が GUI の答えを待っている（update.go）
 	opens      windowWaits[paneOpenResult]       // kisui pane open が GUI の答えを待っている（paneopen.go）
 	relays     windowWaits[paneRelayResult]      // kisui pane の --machine が GUI の答えを待っている（panerelay.go）
 	proposes   windowWaits[dbProposeResult]      // kisui db propose が GUI の答えを待っている（dbcmd.go）
+	windowRuns windowWaits[windowRunResult]      // Window に頼むコマンド（kisui tab など）が Window の答えを待っている（windowrun.go）
 	db         *dbManager                        // db.* の要求が使うもの（db.go）
 	proxy      *proxyManager                     // proxy.* の要求が使うもの（proxy.go）
 
@@ -145,14 +157,15 @@ func newServer(opts Options, ln *net.UnixListener) *Server {
 		log = slog.New(slog.DiscardHandler)
 	}
 	srv := &Server{
-		opts:     opts,
-		log:      log,
-		ln:       ln,
-		sessions: map[*session]struct{}{},
-		updates:  windowWaits[panecmd.UpdateResult]{prefix: "u"},
-		opens:    windowWaits[paneOpenResult]{prefix: "o"},
-		relays:   windowWaits[paneRelayResult]{prefix: "r"},
-		proposes: windowWaits[dbProposeResult]{prefix: "d"},
+		opts:       opts,
+		log:        log,
+		ln:         ln,
+		sessions:   map[*session]struct{}{},
+		updates:    windowWaits[panecmd.UpdateResult]{prefix: "u"},
+		opens:      windowWaits[paneOpenResult]{prefix: "o"},
+		relays:     windowWaits[paneRelayResult]{prefix: "r"},
+		proposes:   windowWaits[dbProposeResult]{prefix: "d"},
+		windowRuns: windowWaits[windowRunResult]{prefix: "x"},
 	}
 	srv.terms = newTermManager(srv)
 	srv.ws = newWSManager(srv)
@@ -262,6 +275,8 @@ func (s *Server) accept(c net.Conn) {
 		ownerGone := s.owner == ss
 		if ownerGone {
 			s.owner = nil
+			// Window で打って覚えた DB のパスワードは、その Window がつながっている間だけのもの（db.go）
+			s.forgetDBPasswords()
 		}
 		s.lastClient = s.now()
 		s.mu.Unlock()
@@ -303,6 +318,8 @@ type session struct {
 	client      ClientInfo // session.hello で名乗ったもの
 	connectedAt time.Time  // session.hello が通った時刻
 	superseded  bool       // 後からつないだ GUI に引き継がれた。以後の要求は not_owner
+	// session.hello で知らせた、この Window が受けられること（CapWindowRun など）
+	capabilities []string
 }
 
 // ClientInfo は GUI が session.hello で名乗る内容。
@@ -327,6 +344,9 @@ type HelloParams struct {
 		ServerID string `json:"serverId"`
 		Rev      int64  `json:"rev"`
 	} `json:"resume,omitempty"`
+	// Capabilities は、この Window が受けられる通知の印（CapWindowRun）。古い Window は送らない。
+	// serve は、印の無い Window には、その通知を送らない
+	Capabilities []string `json:"capabilities,omitempty"`
 }
 
 // HelloResult は session.hello の結果。workspaces は後の Issue で埋まる（今は空）。
@@ -389,6 +409,8 @@ func (ss *session) handle(ctx context.Context, req *rpc.Message) (any, error) {
 			ss.paneRelayedNotify(req.Params)
 		case "db.proposed":
 			ss.dbProposedNotify(req.Params)
+		case "window.ran":
+			ss.windowRanNotify(req.Params)
 		}
 		return nil, nil // 知らない通知は無視する
 	}
@@ -418,6 +440,8 @@ func (ss *session) handle(ctx context.Context, req *rpc.Message) (any, error) {
 		return ss.helloReq(req)
 	case "pane.run":
 		return ss.paneRunReq(req)
+	case "gws.set":
+		return ss.gwsSetReq(req)
 	case "session.ping":
 		return struct{}{}, nil
 	case "session.bye":
@@ -496,8 +520,12 @@ func (ss *session) helloReq(req *rpc.Message) (any, error) {
 	if prev != nil {
 		sup = &Peer{Client: prev.client, ConnectedAt: prev.connectedAt}
 		prev.superseded = true
+		// 前の持ち主の Window で打って覚えた DB のパスワードを、新しい持ち主に使わせない（db.go）。この接続が要求を出せるように
+		// なる（下の ss.hello）より前に忘れる。
+		s.forgetDBPasswords()
 	}
 	ss.client, ss.connectedAt = p.Client, now
+	ss.capabilities = cleanCapabilities(p.Capabilities)
 	s.owner = ss
 	s.mu.Unlock()
 	ss.mu.Lock()
@@ -520,10 +548,22 @@ func (ss *session) helloReq(req *rpc.Message) (any, error) {
 		ServerID:     s.serverID,
 		StartedAt:    s.startedAt,
 		Supersedes:   sup,
-		Capabilities: []string{CapHandover, CapDB, CapDBPermissions, CapDBSchema, CapDBStructure, CapDBElevate, CapCreateCommand, CapPaneRun, CapProxy, CapProxyResend, CapProxyHold},
+		Capabilities: []string{CapHandover, CapDB, CapDBPermissions, CapDBSchema, CapDBStructure, CapDBElevate, CapDBRemember, CapCreateCommand, CapCreateShell, CapPaneRun, CapPaneRelayWait, CapGwsSet, CapPaneFocus, CapProxy, CapProxyResend, CapProxyHold},
 		Workspaces:   wsl,
 		Rev:          s.currentRev(),
 	}, nil
+}
+
+// cleanCapabilities は、Window が session.hello で知らせた capabilities を覚えられる形にする（多すぎる・長すぎるものは捨てる）。
+func cleanCapabilities(in []string) []string {
+	var out []string
+	for _, c := range in {
+		if c == "" || len(c) > 64 || len(out) >= 64 {
+			continue
+		}
+		out = append(out, c)
+	}
+	return out
 }
 
 // bumpRev はサーバー全体の版を 1 つ進める。

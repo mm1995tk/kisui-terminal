@@ -1,8 +1,8 @@
-// ワークスペースを切り替える窓（WorkspaceSwitcher.tsx）を、アプリと同じ部品・CSS・字・翻訳で出す。
+// Workspace switcher（WorkspaceSwitcher.tsx）を、アプリと同じ部品・CSS・字・翻訳で出す。
 // 行（Row）は見本のデータ。アプリでは features/workspaces/rows.ts の gwsRows が、マシンとタブの状態から作る。
 // 右のタブの行はサイドバーの TabRow を使い、その見た目は sidebar.css にあるので、ここで読む（アプリでは page.tsx が先に読む）。
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
-import { fn } from "storybook/test";
+import { fn, userEvent } from "storybook/test";
 
 import type {
   Band,
@@ -159,7 +159,7 @@ const meta = {
     onReorder: fn(),
     onDrop: fn(),
     onTabMove: fn(),
-    // アプリと同じ決まりで名前を確かめる。作れたら id を返す（この部品の rows は呼んだ側のものなので、窓には足されない）
+    // アプリと同じ決まりで名前を確かめる。作れたら id を返す（この部品の rows は呼んだ側のものなので、Dialog には足されない）
     onCreate: fn((name: string) => {
       const error = nameErrorText(name);
       return error ? { error } : { id: "new" };
@@ -178,12 +178,12 @@ const meta = {
     ),
     onTabClose: fn(),
     onTabReorder: fn(),
-    // つながっているマシン（アプリでは、マシンを選ぶ窓と同じ creatable()）
+    // つながっているマシン（アプリでは、マシンを選ぶ Dialog と同じ creatable()）
     machines: [
       { target: "local", label: "local", color: MACHINES.local.color },
       { target: "devbox", label: "devbox", color: MACHINES.devbox.color },
     ],
-    // n か右の列の「＋」で種類を選ぶ一覧を出し、ターミナルに決めて、名前とマシンを入れて Enter。アプリと同じ決まりで名前を確かめ、作れたら新しいタブの key を返す（rows は呼んだ側のものなので、窓には足されない）
+    // n か右の列の「＋」で作るタブの種類を選ぶ間にし、ターミナルに決めて、名前とマシンを入れて Enter。アプリと同じ決まりで名前を確かめ、作れたら新しいタブの key を返す（rows は呼んだ側のものなので、Dialog には足されない）
     onCreateTab: fn((_gws: string, _machine: string, name: string) => {
       const error = nameErrorText(name);
       return error ? { error } : { key: Promise.resolve(undefined) };
@@ -199,20 +199,25 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** ローカルと別のマシン（つながっていない）のワークスペースが並ぶ。j / k で選ぶと、右に選んだ行のタブが出る。r で名前を変え（長すぎる名前は断られる）、x で閉じる確認を出す。 */
+/** 開いた直後（#547）：カーソル（青い塗り）は今いるワークスペースの行にあり、その行は今いるタブを持つので緑の帯も出る。右の列の今いるタブは緑の帯だけ（塗らない）。 ローカルと別のマシン（つながっていない）のワークスペースが並ぶ。j / k で選ぶと、右に選んだ行のタブが出る。r で名前を変え（長すぎる名前は断られる）、x で閉じる確認を出す。 */
 export const Default: Story = {};
+
+/** 右の列（タブ）にキーを置いたとき。Key footer はタブの行だけになり Default より低くなるが、一覧の欄の上端と高さは Default と同じ（動くのは Dialog の下端だけ）。 */
+export const TabColumn: Story = {
+  args: { initialCol: "tab" },
+};
 
 /** タブが 1 つも無いワークスペースを選んでいるとき。 */
 export const NoTabs: Story = {
   args: { rows: [row("g1", "scratch", MACHINES.local, [], { focused: true })] },
 };
 
-/** 内蔵ブラウザが無効のとき。種類を選ぶ一覧（n・N・「＋」）に、ブラウザとシークレットの行が無い。 */
+/** 内蔵ブラウザが無効のとき。作るタブの種類（n・N・「＋」）の、Key footer のボタンに、ブラウザとシークレットが無い（t・d だけ）。 */
 export const BrowserDisabled: Story = {
   args: { browser: false, initialNewTab: true },
 };
 
-/** リーダーの n で開いたとき。右の列にキーを置き、作るタブの種類を選ぶ一覧を出している。j / k で選んで Enter か、行の字（t・b・B・d）で決める。Esc は一覧だけを閉じる。 */
+/** リーダーの n で開いたとき。右の列にキーを置き、作るタブの種類を選ぶ間にしている。種類は Key footer の t・b・B・d のボタンで出し、字を押すか、ボタンを押して決める。Esc は種類を選ぶのだけをやめる。 */
 export const NewTab: Story = {
   args: { initialCol: "tab", initialNewTab: true },
 };
@@ -257,7 +262,22 @@ const MANY_ROWS: Row[] = MANY_NAMES.map((name, i) => {
   return row(`g${i}`, name, m, tabs, { focused: i === 0 });
 });
 
-/** ワークスペースもタブも多いとき。窓の大きさは変わらず、左の一覧と右のタブの一覧がそれぞれスクロールし、「ワークスペースを作る」は左の列の下端に残る。h / l で列を移り、j / k でその列の行を選ぶ。 */
+/** ワークスペースもタブも多いとき。Dialog の大きさは変わらず、左の一覧と右のタブの一覧がそれぞれスクロールし、「ワークスペースを作る」は左側の列の下端に残る。h / l で列を移り、j / k でその列の行を選ぶ。 */
 export const Many: Story = {
   args: { rows: MANY_ROWS },
+};
+
+/** タブの列で、今いるタブとは別のタブにカーソルを移したとき（#547）。カーソルのタブは青い塗り。今いるタブと、それを持つワークスペースの行は、緑の帯だけ。 */
+export const CursorOnOtherTab: Story = {
+  args: { initialCol: "tab" },
+  play: async () => {
+    await userEvent.keyboard("j");
+  },
+};
+
+/** 別のワークスペースにカーソルを移したとき（#547）。カーソルの行は青い塗り。今いるタブを持つワークスペースの行は緑の帯だけ。右の列には、カーソルのワークスペースのタブが出る。 */
+export const CursorOnOtherWorkspace: Story = {
+  play: async () => {
+    await userEvent.keyboard("j");
+  },
 };

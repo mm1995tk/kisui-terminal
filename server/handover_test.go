@@ -17,6 +17,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/internal/ctl"
 	"github.com/mm1995tk/kisui-terminal/internal/db/dbtest"
+	"github.com/mm1995tk/kisui-terminal/internal/panecmd"
 	"github.com/mm1995tk/kisui-terminal/internal/term"
 	"github.com/mm1995tk/kisui-terminal/rpc"
 )
@@ -133,20 +134,24 @@ func TestHandoverKeepsShellsRunning(t *testing.T) {
 	srv, sock := startFast(t)
 	c, nt := termClient(t, sock)
 	ctx := context.Background()
-	wsID, primary := createWS(t, c)
-	id := createTerm(t, c, map[string]any{"workspaceId": wsID, "split": map[string]any{"target": primary, "dir": "down"}})
+	wsID, first := createWS(t, c)
+	id := createTerm(t, c, map[string]any{"workspaceId": wsID, "split": map[string]any{"target": first, "dir": "down"}})
 	if err := c.Call(ctx, "workspace.rename", map[string]any{"id": wsID, "name": "引き継ぎの名前"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Call(ctx, "gws.set", map[string]any{"tabs": []map[string]any{{"workspaceId": wsID, "id": "gaaaaaaaaaa", "name": "Window の名前"}}}, nil); err != nil {
 		t.Fatal(err)
 	}
 	wantLayout := listWS(t, c).Workspaces[0].Layout
 	if wantLayout.Dir != "down" {
 		t.Fatalf("layout before handover: %+v", wantLayout)
 	}
+	focusPane(t, c, wsID, id)
 	c.Call(ctx, "term.input", map[string]any{"termId": id, "data": b64("while read l; do echo \"got:$l\"; done\n")}, nil)
 	c.Call(ctx, "term.input", map[string]any{"termId": id, "data": b64("one\n")}, nil)
 	waitFor(t, "got:one", func() bool { out, _ := nt.output(t, id); return bytes.Contains(out, []byte("got:one")) })
 	// 引き継ぐ間に出る出力
-	c.Call(ctx, "term.input", map[string]any{"termId": primary, "data": b64("sleep 0.2; echo LATE-OUTPUT\n")}, nil)
+	c.Call(ctx, "term.input", map[string]any{"termId": first, "data": b64("sleep 0.2; echo LATE-OUTPUT\n")}, nil)
 	before := listTerms(t, c)
 
 	pid := handOver(t, c, sock)
@@ -168,13 +173,23 @@ func TestHandoverKeepsShellsRunning(t *testing.T) {
 	if got := listWS(t, c2).Workspaces[0].Label; got != "引き継ぎの名前" {
 		t.Errorf("label after handover: %q", got)
 	}
+	var listed panecmd.Reply
+	if err := c2.Call(ctx, "pane.run", map[string]any{"cmd": "list", "from": map[string]any{"pane": first}}, &listed); err != nil {
+		t.Fatal(err)
+	}
+	if len(listed.Panes) == 0 || listed.Panes[0].Workspace != "gaaaaaaaaaa" || listed.Panes[0].WorkspaceName != "Window の名前" {
+		t.Errorf("the workspace of the window after handover: %+v", listed.Panes)
+	}
 	if got := listWS(t, c2).Workspaces[0].Layout; !layoutEqual(got, wantLayout) {
 		t.Errorf("layout after handover: %+v, want %+v", got, wantLayout)
+	}
+	if got := listWS(t, c2).Workspaces[0].Focused; got != id {
+		t.Errorf("the focused pane after handover: %q, want %q", got, id)
 	}
 	after := listTerms(t, c2)
 	for tid, x := range before {
 		y := after[tid]
-		if y == nil || y["pid"] != x["pid"] || y["workspaceId"] != x["workspaceId"] || y["primary"] != x["primary"] || y["alive"] != true {
+		if y == nil || y["pid"] != x["pid"] || y["workspaceId"] != x["workspaceId"] || y["alive"] != true {
 			t.Errorf("terminal %s: before %v, after %v", tid, x, y)
 		}
 	}
@@ -185,7 +200,7 @@ func TestHandoverKeepsShellsRunning(t *testing.T) {
 	waitFor(t, "got:two", func() bool { out, _ := nt2.output(t, id); return bytes.Contains(out, []byte("got:two")) })
 	// 引き継ぐ間に出た出力は、画面の状態に入っている
 	waitFor(t, "LATE-OUTPUT", func() bool {
-		return bytes.Contains(attachTerm(t, c2, primary).snapshot(t), []byte("LATE-OUTPUT"))
+		return bytes.Contains(attachTerm(t, c2, first).snapshot(t), []byte("LATE-OUTPUT"))
 	})
 	// 新しく作るターミナルの id は続きから
 	nid := createTerm(t, c2, map[string]any{"workspaceId": wsID})
@@ -271,18 +286,17 @@ func TestHandoverNoticesShellExit(t *testing.T) {
 		}
 		return false
 	})
-	if x := listTerms(t, c2)[id]; x["alive"] != false {
-		t.Errorf("alive after exit: %v", x)
-	}
+	// 終わったペインは、引き継いだ serve が閉じる
+	waitFor(t, "the ended pane closes", func() bool { return listTerms(t, c2)[id] == nil })
 }
 
-// プライマリの shj とのつながりは、引き継ぎで切れない。引き継ぐときに読みかけだった行も落ちない。
+// ペインの shj とのつながりは、引き継ぎで切れない。引き継ぐときに読みかけだった行も落ちない。
 func TestHandoverKeepsPrimaryShj(t *testing.T) {
 	t.Setenv("HOME", normalizePath(t.TempDir()))
 	_, sock := startFast(t)
 	c, _ := termClient(t, sock)
-	wsID, primary := createWS(t, c)
-	r, conn := announceShj(t, sock, ctl.PrimaryHello{TermID: primary, Socket: "/run/a.sock", PID: 11})
+	wsID, first := createWS(t, c)
+	r, conn := announceShj(t, sock, ctl.PrimaryHello{TermID: first, Socket: "/run/a.sock", PID: 11})
 	if !r.OK {
 		t.Fatalf("reply: %+v", r)
 	}
@@ -301,8 +315,8 @@ func TestHandoverKeepsPrimaryShj(t *testing.T) {
 		p := primaryShjOf(t, c2, wsID)
 		return p != nil && p.File == "/x/b.txt"
 	})
-	// 名乗れるのは 1 つだけのまま
-	if r2, _ := announceShj(t, sock, ctl.PrimaryHello{TermID: primary, Socket: "/run/b.sock", PID: 22}); r2.OK {
+	// 1 つのペインで名乗れるのは 1 つだけのまま
+	if r2, _ := announceShj(t, sock, ctl.PrimaryHello{TermID: first, Socket: "/run/b.sock", PID: 22}); r2.OK {
 		t.Fatal("a second shj must be refused")
 	}
 	conn.Close()
@@ -315,9 +329,9 @@ func TestHandoverFailureKeepsOldServe(t *testing.T) {
 	srv, sock := startFast(t)
 	c, nt := termClient(t, sock)
 	ctx := context.Background()
-	wsID, primary := createWS(t, c)
+	wsID, first := createWS(t, c)
 	id := createTerm(t, c, map[string]any{"workspaceId": wsID})
-	_, conn := announceShj(t, sock, ctl.PrimaryHello{TermID: primary, Socket: "/run/a.sock", PID: 11})
+	_, conn := announceShj(t, sock, ctl.PrimaryHello{TermID: first, Socket: "/run/a.sock", PID: 11})
 
 	exe, err := os.Executable()
 	if err != nil {
@@ -453,7 +467,7 @@ func TestAdoptedShellExitForgetsProcess(t *testing.T) {
 	})
 }
 
-// 引き継いだあとも、プライマリのシェルが終わるとワークスペースが閉じ、kisui pane open のコマンドが終わったワークスペースは
+// 引き継いだあとも、最後のターミナルのシェルが終わるとワークスペースが閉じ、kisui pane open のコマンドが終わったワークスペースは
 // 残る（terminal.keepOnExit を引き継ぐ。#453）。
 func TestHandoverKeepsExitRule(t *testing.T) {
 	t.Setenv("HOME", normalizePath(t.TempDir()))
@@ -470,11 +484,20 @@ func TestHandoverKeepsExitRule(t *testing.T) {
 		TermID string `json:"termId"`
 	}
 	argv := []string{"/bin/sh", "-c", `while [ -e "$0" ]; do sleep 0.05; done`, hold}
-	if err := c.Call(ctx, "workspace.create", map[string]any{"argv": argv, "name": "worker"}, &cmd); err != nil {
+	// ペインを作ったペインの系譜（panereach.go）も、次の serve に渡る
+	ancestry := []map[string]any{{"server": "other", "pane": "t7"}}
+	if err := c.Call(ctx, "workspace.create", map[string]any{"argv": argv, "name": "worker", "ancestry": ancestry}, &cmd); err != nil {
 		t.Fatal(err)
 	}
 	handOver(t, c, sock)
 	c2, nt2 := termClient(t, sock)
+	var read panecmd.Reply
+	if err := c2.Call(ctx, "pane.run", map[string]any{"cmd": "read", "to": "worker", "from": ancestry[0]}, &read); err != nil || !read.OK {
+		t.Fatalf("the maker reads the pane after the handover: %v %+v", err, read)
+	}
+	if err := c2.Call(ctx, "pane.run", map[string]any{"cmd": "read", "to": "worker", "from": map[string]any{"server": "other", "pane": "t8"}}, &read); err != nil || read.OK {
+		t.Fatalf("another pane reads the pane after the handover: %v %+v", err, read)
+	}
 	if err := os.Remove(hold); err != nil {
 		t.Fatal(err)
 	}
@@ -493,7 +516,91 @@ func TestHandoverKeepsExitRule(t *testing.T) {
 		return false
 	})
 	time.Sleep(100 * time.Millisecond)
-	if w := listWS(t, c2).find(cmd.ID); w == nil || w.Primary != cmd.TermID {
+	if w := listWS(t, c2).find(cmd.ID); w == nil || !slices.Contains(w.Terms, cmd.TermID) {
 		t.Errorf("the workspace of the ended command: %+v", w)
+	}
+}
+
+// 渡す版は 2 だけ（プライマリターミナルの区別が無い形。#552）。版 1 しか受け取れない serve には渡さない。
+// 版 1 の状態（#552 より前の serve から）は受け取れる：ワークスペースの first と shj（#551 より前の、プライマリターミナルの shj）は、
+// そのペインの shj として読む。
+func TestHandoverVersion1IsReadNotWritten(t *testing.T) {
+	if pickVersion([]int{1}) != 0 || pickVersion([]int{1, 2}) != 2 || pickVersion([]int{2, 3}) != 2 {
+		t.Errorf("the version to write: %d %d %d", pickVersion([]int{1}), pickVersion([]int{1, 2}), pickVersion([]int{2, 3}))
+	}
+	if !slices.Contains(handoverVersions, 1) || !slices.Contains(handoverVersions, handoverWriteVersion) {
+		t.Errorf("the versions to read: %v", handoverVersions)
+	}
+	var st handoverState
+	data := `{"version":1,"terms":[{"id":"t1","workspace":"w1","primary":true,"keepOnExit":true,"cols":80,"rows":24}],
+		"workspaces":[{"id":"w1","seq":1,"primary":"t1","root":"/x","kind":"git","shj":{"socket":"/run/a.sock","pid":11,"panes":["t2"],"extras":[]}}]}`
+	if err := json.Unmarshal([]byte(data), &st); err != nil {
+		t.Fatal(err)
+	}
+	if len(st.Terms) != 1 || !st.Terms[0].KeepOnExit {
+		t.Fatalf("terms: %+v", st.Terms)
+	}
+	s := &Server{}
+	s.ws = newWSManager(s)
+	s.adoptWorkspaces(&st)
+	x := s.ws.reg["w1"]
+	if x == nil {
+		t.Fatal("no workspace")
+	}
+	if c := x.shjIn("t1"); c == nil || c.PID != 11 || !slices.Equal(c.panes, []string{"t2"}) {
+		t.Errorf("the shj of the pane that was the first: %+v", c)
+	}
+}
+
+// 引き継いだ時点ですでに終わっているペインは、残す印（keepOnExit）のあるものだけが残る。印の無いもの（#552 より前の serve は、
+// 分割したターミナルを閉じるのを Window に任せていたので、残っていることがある）は、引き継いだ serve が閉じる。
+func TestHandoverClosesEndedPanesWithoutKeepMark(t *testing.T) {
+	t.Setenv("HOME", normalizePath(t.TempDir()))
+	srv, sock := startFast(t)
+	c, nt := termClient(t, sock)
+	ctx := context.Background()
+	type created struct {
+		ID     string `json:"id"`
+		TermID string `json:"termId"`
+	}
+	var kept, stale created
+	for _, x := range []*created{&kept, &stale} {
+		if err := c.Call(ctx, "workspace.create", map[string]any{"argv": []string{"/bin/sh", "-c", "printf done"}}, x); err != nil {
+			t.Fatal(err)
+		}
+	}
+	waitFor(t, "both commands end", func() bool {
+		ended := map[string]bool{}
+		for _, m := range nt.all("term.exit") {
+			var p struct {
+				TermID string `json:"termId"`
+			}
+			json.Unmarshal(*m, &p)
+			ended[p.TermID] = true
+		}
+		return ended[kept.TermID] && ended[stale.TermID]
+	})
+	// 印の無い、終わったペインが残っている状態を作る（この serve は、そういうペインを自分で閉じるので、印を外して作る）
+	tm, err := srv.terms.get(stale.TermID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tm.mu.Lock()
+	tm.keepOnExit = false
+	tm.mu.Unlock()
+
+	handOver(t, c, sock)
+	c2, _ := termClient(t, sock)
+	waitFor(t, "the ended pane without the mark closes with its workspace", func() bool {
+		return listTerms(t, c2)[stale.TermID] == nil && listWS(t, c2).find(stale.ID) == nil
+	})
+	if x := listTerms(t, c2)[kept.TermID]; x == nil || x["alive"] != false {
+		t.Errorf("the kept pane after the handover: %v", x)
+	}
+	if listWS(t, c2).find(kept.ID) == nil {
+		t.Error("the workspace of the kept pane is gone")
+	}
+	if err := c2.Call(ctx, "term.restart", map[string]any{"termId": kept.TermID}, nil); err != nil {
+		t.Errorf("restart the kept pane after the handover: %v", err)
 	}
 }

@@ -14,10 +14,14 @@ package panecmd
 import (
 	"encoding/json"
 	"errors"
+	"io/fs"
 	"net"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/mm1995tk/kisui-terminal/internal/ctl"
 )
 
 // The environment variables "kisui serve" sets in every terminal it starts.
@@ -56,8 +60,8 @@ const (
 //
 //   - "keys": press the Keys (such as "esc", "ctrl+c", "up") in the terminal To, in order.
 //
-//   - "close": close the terminal To. The primary terminal of a tab is refused
-//     (it closes with its tab).
+//   - "close": close the terminal To. Any terminal is closed; closing the last
+//     terminal of a tab closes the tab.
 //
 //   - "list": the terminals of this "kisui serve", of every workspace (Reply.Panes).
 //
@@ -66,7 +70,9 @@ const (
 //     scrollback above it (Reply.Text). No colors or other attributes.
 //
 //   - "open-tab": add a terminal tab at the end of the workspace of the window
-//     named Workspace (with New, a new workspace of that name), and run its
+//     Workspace (its id, PaneInfo.Workspace, when Workspace is written like one,
+//     "g" and ten letters or digits; otherwise its name; with New, a new
+//     workspace of that name), and run its
 //     shell, or the command Argv (the rules of "split"), in Cwd (empty: the
 //     folder of the terminal that asks). Env is "NAME=value" entries for it. Name
 //     (not empty) is the name of its terminal (the rules of "title"). The focus
@@ -95,6 +101,17 @@ const (
 //     agent allows it. The window owns the tabs, so "kisui serve" asks the window
 //     and waits for its answer: when the input already holds SQL, the window asks
 //     the person first, and their "no" is CodeDeclined.
+//
+//   - "window": ask the window to do Command (a name written like the id of a
+//     Command of the window, such as "tab.rename") with Args (a JSON object),
+//     and give back what it answers (Reply.Result, JSON). The window owns its
+//     workspaces, tabs, focus and what is shown, so "kisui serve" does not look
+//     at Command or Args: it passes them to the window with the id of the
+//     terminal that asks and of its tab, and waits for the answer. The window
+//     decides what it does, and whether the terminal of that machine may ask
+//     for it. Long makes "kisui serve" wait longer (for a request the window
+//     asks a person about). Refused when no window is connected (CodeNoWindow)
+//     or when the window is too old to take it. "kisui tab" uses it.
 //
 // The four "db-" requests are always the coding agent's (the actor "agent" of
 // docs/design/gui-protocol.md), never the person's, and never carry a
@@ -138,6 +155,10 @@ type Request struct {
 	MaxRows    int    `json:"maxRows,omitempty"`
 	// Machine is the machine to do the request on (empty: this one).
 	Machine string `json:"machine,omitempty"`
+	// Command, Args and Long are for "window".
+	Command string          `json:"command,omitempty"`
+	Args    json.RawMessage `json:"args,omitempty"`
+	Long    bool            `json:"long,omitempty"`
 }
 
 // Reply answers a Request. ID is the pane that "open" (a file), "split" or "open-tab" made, or
@@ -152,7 +173,7 @@ type Reply struct {
 	// Update is what the window found for "update".
 	Update *UpdateResult `json:"update,omitempty"`
 	// Panes is the answer to "list": the terminals of the machine, by workspace
-	// (in the order they were made), the primary terminal of each first.
+	// (in the order they were made), the terminals of each in the order they were made.
 	Panes []PaneInfo `json:"panes,omitempty"`
 	// Text is the answer to "read": the lines of the screen, each ending in a
 	// newline. A line that the terminal wrapped is one line; spaces at the end of a
@@ -162,6 +183,9 @@ type Reply struct {
 	// result of the request db.connections, db.schema or db.query, in the JSON
 	// of docs/design/gui-protocol.md. "kisui db ... --json" prints it as it is.
 	DB json.RawMessage `json:"db,omitempty"`
+	// Result is the answer to "window": what the window answered, as JSON
+	// (its shape is the one of the Command).
+	Result json.RawMessage `json:"result,omitempty"`
 }
 
 // PaneInfo is one terminal in the answer to "list". "kisui pane list --json"
@@ -171,21 +195,32 @@ type Reply struct {
 // terminal tab in the window (a workspace of the window holds tabs, and "kisui
 // serve" does not know those). TabName is the name of the tab: the one the user
 // gave it, or else the name of its folder.
+//
+// Workspace and WorkspaceName are the id and the name (the one in the sidebar)
+// of the workspace of the window that holds the tab. The window tells them to
+// "kisui serve", which remembers what it was told last (also while the window
+// is closed, and after "kisui serve" starts again). They are empty when no
+// window told them yet. "kisui pane open --workspace" takes either.
 type PaneInfo struct {
-	ID      string `json:"id"`
-	Name    string `json:"name,omitempty"`
-	Tab     string `json:"tab"`
-	TabName string `json:"tabName,omitempty"`
-	Cwd     string `json:"cwd"`
+	ID            string `json:"id"`
+	Name          string `json:"name,omitempty"`
+	Workspace     string `json:"workspace,omitempty"`
+	WorkspaceName string `json:"workspaceName,omitempty"`
+	Tab           string `json:"tab"`
+	TabName       string `json:"tabName,omitempty"`
+	Cwd           string `json:"cwd"`
 	// Title is what the program in the terminal set as its title (OSC 0/2),
 	// which often tells what runs there. It is not the name.
 	Title string `json:"title,omitempty"`
-	// Primary is the primary terminal of the tab: closing it closes the tab.
-	Primary bool `json:"primary"`
 	// Alive is false when the shell (or the command) of the terminal has ended.
 	Alive bool `json:"alive"`
 	// Self is the terminal that asked.
 	Self bool `json:"self,omitempty"`
+	// OpenedFrom is the ids of the panes of this machine that this pane was
+	// opened from, the oldest first: the pane that opened it, the pane that
+	// opened that one, and so on. Empty for a pane the user opened in the
+	// window, and for one opened from a pane of another machine alone.
+	OpenedFrom []string `json:"openedFrom,omitempty"`
 }
 
 // The Status of an UpdateResult.
@@ -223,6 +258,11 @@ const (
 	CodePasswordRequired = "password-required"
 	// CodeNotFound: the settings have no such connection (or variant).
 	CodeNotFound = "not-found"
+	// CodeNoWindow: no window is connected to "kisui serve" ("window").
+	CodeNoWindow = "no-window"
+	// CodeBusy: a program is running in what the request would close ("window";
+	// the command has a --force for it).
+	CodeBusy = "busy"
 )
 
 // ErrNotInPane is returned by FromEnv when the variables are not set, and by
@@ -258,10 +298,22 @@ func FromEnv() (Pane, error) {
 // Timeout is how long Do waits for "kisui serve".
 const Timeout = 10 * time.Second
 
+// RelayTimeout is how long Do waits for a request for another machine
+// (Request.Machine). The window may ask the person in front of it whether to
+// let the request through, so "kisui serve" waits for the window much longer
+// than for a request of its own machine (server.paneRelayWait); this is a
+// little longer than that, so that the reason of "kisui serve" arrives.
+const RelayTimeout = 100 * time.Second
+
 // Do sends rq (with the pane's id and secret) and reads the reply, waiting up
-// to Timeout. A reply that is not OK is returned as an error with its text
-// (ErrNotInPane for CodeNotInPane), beside the reply (for its Code).
+// to Timeout (RelayTimeout for a request for another machine, and for a Long one). A reply that is not OK is returned as an error with its text
+// (ErrNotInPane for CodeNotInPane), beside the reply (for its Code). Nothing
+// is sent when the directory of the socket is not a private one of this user
+// (ctl.CheckSocketDir): the error is then a *ctl.SocketDirError.
 func (p Pane) Do(rq Request) (Reply, error) {
+	if rq.Machine != "" || rq.Long {
+		return p.DoWithin(rq, RelayTimeout)
+	}
 	return p.DoWithin(rq, Timeout)
 }
 
@@ -271,6 +323,15 @@ func (p Pane) Do(rq Request) (Reply, error) {
 // the socket, which tells "kisui serve" to stop what it was doing for it.
 func (p Pane) DoWithin(rq Request, wait time.Duration) (Reply, error) {
 	rq.Pane, rq.Token = p.ID, p.Token
+	// The socket is trusted for the directory it is in. That directory is
+	// checked here again: a pane lives long, and its variables keep naming
+	// the path whatever becomes of the directory.
+	if err := ctl.CheckSocketDir(filepath.Dir(p.Socket)); err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return Reply{}, noServerError{err}
+		}
+		return Reply{}, err
+	}
 	c, err := net.DialTimeout("unix", p.Socket, Timeout)
 	if err != nil {
 		return Reply{}, noServerError{err}

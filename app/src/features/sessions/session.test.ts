@@ -29,6 +29,8 @@ function fakeShell(opts: {
   pingError?: () => { code: number; message: string } | undefined;
   /** workspace.list で返すフォーカス */
   focus?: string | null;
+  /** workspace.list が失敗する */
+  listFails?: boolean;
   /** kisui attach が目印のあとに名乗る自分の kisui（attach.info） */
   attach?: AttachInfo;
   /** serve の版。既定は version "1"・commit "x" */
@@ -36,10 +38,17 @@ function fakeShell(opts: {
   /** hello の capabilities */
   capabilities?: string[];
   /**
+   * 引き継ぐ前の serve は、1 つ前の major（4）しか話せない（Window より古い版が動き続けている）。
+   * ほかの major の session.hello は incompatible_protocol で断る。引き継いだあとの serve は、今の major を話す
+   */
+  previousMajor?: boolean;
+  /**
    * server.handover への答え。"ok" なら返事をして接続を閉じ、serve の版を attach の版にする。
    * エラーなら断る（serve の版は変わらない）。"drop" なら返事をせずに接続を閉じる、"silent" なら何も返さない
    */
   handover?: "ok" | "drop" | "silent" | { code: number; message: string };
+  /** workspace.create・term.create・term.restart を、このシェルは実行できないと断る（invalid_params。data.reason は "shell"） */
+  refuseShell?: string;
 }) {
   const lines: Line[] = [];
   const closeds: ((e: ClosedEvent) => void)[] = [];
@@ -51,6 +60,7 @@ function fakeShell(opts: {
   const hang: (() => void)[] = [];
   const serverOf = new Map<string, string>();
   let shj = opts.shj ?? { version: "1", commit: "x" };
+  let handedOver = false;
   const emit = (id: string, obj: unknown) =>
     lines.forEach((f) => f({ id, line: JSON.stringify(obj) }));
   const api: ShellApi = {
@@ -61,6 +71,8 @@ function fakeShell(opts: {
       shortcuts: [],
       passkeyRejected: [],
     }),
+    editMachine: async () => [],
+    editLocalTerminal: async () => ({}),
     connect: async (id) => {
       const sid = opts.serverIds[Math.min(n, opts.serverIds.length - 1)];
       n++;
@@ -87,9 +99,24 @@ function fakeShell(opts: {
       const reply = (result: unknown) =>
         queueMicrotask(() => emit(id, { jsonrpc: "2.0", id: msg.id, result }));
       switch (msg.method) {
-        case "session.hello":
+        case "session.hello": {
+          const speaks = opts.previousMajor && !handedOver ? 4 : 5;
+          if (msg.params.protocol.major !== speaks) {
+            queueMicrotask(() =>
+              emit(id, {
+                jsonrpc: "2.0",
+                id: msg.id,
+                error: {
+                  code: -32001,
+                  message: `incompatible protocol: server speaks major ${speaks}, client major ${msg.params.protocol.major}`,
+                  data: { protocol: { major: speaks, minor: 0 } },
+                },
+              }),
+            );
+            break;
+          }
           reply({
-            protocol: { major: 4, minor: 0 },
+            protocol: { major: speaks, minor: 0 },
             encoding: "json",
             shj: { ...shj, channel: "stable" },
             serverId: serverOf.get(id),
@@ -99,7 +126,18 @@ function fakeShell(opts: {
             rev: 3,
           });
           break;
+        }
         case "workspace.list":
+          if (opts.listFails) {
+            queueMicrotask(() =>
+              emit(id, {
+                jsonrpc: "2.0",
+                id: msg.id,
+                error: { code: -32000, message: "list failed" },
+              }),
+            );
+            break;
+          }
           reply({
             workspaces: [{ id: `w-${serverOf.get(id)}` }],
             focus: opts.focus ?? null,
@@ -116,9 +154,7 @@ function fakeShell(opts: {
             );
             break;
           }
-          reply(
-            msg.params.id === "w-A" ? { rev: 9, termId: "t-A" } : { rev: 9 },
-          );
+          reply({ rev: 9 });
           break;
         case "session.ping": {
           const error = opts.pingError?.();
@@ -141,6 +177,7 @@ function fakeShell(opts: {
             );
           } else if (h === "ok") {
             reply({ pid: 42 });
+            handedOver = true;
             // 古い serve は返事のあと接続を閉じる。新しい serve は attach と同じ版
             if (opts.attach)
               shj = {
@@ -158,7 +195,31 @@ function fakeShell(opts: {
           break;
         }
         case "tree.watch":
+        case "gws.set":
           reply({});
+          break;
+        case "workspace.create":
+        case "term.create":
+        case "term.restart":
+          if (opts.refuseShell !== undefined) {
+            queueMicrotask(() =>
+              emit(id, {
+                jsonrpc: "2.0",
+                id: msg.id,
+                error: {
+                  code: -32602,
+                  message: `the shell is not a file that can be run: ${opts.refuseShell}`,
+                  data: { reason: "shell", shell: opts.refuseShell },
+                },
+              }),
+            );
+            break;
+          }
+          reply(
+            msg.method === "workspace.create"
+              ? { id: "w-new", termId: "t-new" }
+              : { termId: "t-new", pid: 1, cwd: "/" },
+          );
           break;
         case "session.bye":
           reply({});
@@ -423,6 +484,34 @@ describe("Session", () => {
     await s.close();
   });
 
+  it("kisui serve が workspaces.json から戻して起動し、フォーカスが無くても、尋ね終えたら focusKnown になり、onFocus に null を知らせる", async () => {
+    const f = fakeShell({ serverIds: ["A"], focus: null });
+    const s = new Session(f.api, "h", fast);
+    const seen: (string | null)[] = [];
+    s.onFocus((id) => seen.push(id));
+    s.start();
+    await waitFor(s, (st) => st.kind === "connected");
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(s.focus, null);
+    assert.equal(s.focusKnown, true);
+    assert.deepEqual(seen, [null]);
+    await s.close();
+  });
+
+  it("workspace.list が失敗しても、接続が切れていなければ、尋ね終えたことにして onFocus に知らせる", async () => {
+    const f = fakeShell({ serverIds: ["A"], listFails: true });
+    const s = new Session(f.api, "h", fast);
+    const seen: (string | null)[] = [];
+    s.onFocus((id) => seen.push(id));
+    s.start();
+    await waitFor(s, (st) => st.kind === "connected");
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(s.focus, null);
+    assert.equal(s.focusKnown, true);
+    assert.deepEqual(seen, [null]);
+    await s.close();
+  });
+
   it("focusWorkspace は workspace.focus を送り、受け付けられたらフォーカスを移す", async () => {
     const f = fakeShell({ serverIds: ["A"] });
     const s = new Session(f.api, "h", fast);
@@ -430,11 +519,7 @@ describe("Session", () => {
     await waitFor(s, (st) => st.kind === "connected");
     await new Promise((r) => setTimeout(r, 10));
     assert.equal(s.focus, null);
-    assert.equal(
-      await s.focusWorkspace("w-A"),
-      "t-A",
-      "最後に使ったターミナルを返す",
-    );
+    await s.focusWorkspace("w-A");
     await new Promise((r) => setTimeout(r, 10));
     const sentFocus = f.sent.filter((x) => x.msg.method === "workspace.focus");
     assert.deepEqual(sentFocus.at(-1)!.msg.params, { id: "w-A" });
@@ -481,7 +566,7 @@ describe("待ち時間と閉じる", () => {
   });
 });
 
-describe("プライマリの shj の欄（#553）", () => {
+describe("shj の欄（#553）", () => {
   const settle = () => new Promise((r) => setTimeout(r, 10));
 
   it("URL を外部ブラウザで開く頼みを渡す（browser.open）", async () => {
@@ -575,6 +660,42 @@ describe("プライマリの shj の欄（#553）", () => {
     await s.close();
   });
 
+  it("syncGws は gws.set で知らせ、同じ接続に同じ中身は送らず、つなぎ直したら送り直す（#502）", async () => {
+    const f = fakeShell({ serverIds: ["A", "A"], capabilities: ["gws.set"] });
+    const s = new Session(f.api, "h", fast);
+    s.start();
+    await waitFor(s, (st) => st.kind === "connected");
+    const tabs = [{ workspaceId: "w-A", id: "gaaaaaaaaaa", name: "ws1" }];
+    const sets = () =>
+      f.sent.filter((x) => x.msg.method === "gws.set").map((x) => x.msg.params);
+    s.syncGws(tabs);
+    s.syncGws([...tabs]);
+    await settle();
+    assert.deepEqual(sets(), [{ tabs }]);
+    const renamed = [{ ...tabs[0], name: "review" }];
+    s.syncGws(renamed);
+    await settle();
+    assert.deepEqual(sets(), [{ tabs }, { tabs: renamed }]);
+    f.drop(connectedId(f));
+    await waitFor(s, (st) => st.kind === "reconnecting");
+    await waitFor(s, (st) => st.kind === "connected");
+    s.syncGws(renamed);
+    await settle();
+    assert.deepEqual(sets(), [{ tabs }, { tabs: renamed }, { tabs: renamed }]);
+    await s.close();
+  });
+
+  it("gws.set の印の無い古い serve には、syncGws は何も送らない（#502）", async () => {
+    const f = fakeShell({ serverIds: ["A"] });
+    const s = new Session(f.api, "h", fast);
+    s.start();
+    await waitFor(s, (st) => st.kind === "connected");
+    s.syncGws([{ workspaceId: "w-A", id: "gaaaaaaaaaa", name: "ws1" }]);
+    await settle();
+    assert.equal(f.sent.filter((x) => x.msg.method === "gws.set").length, 0);
+    await s.close();
+  });
+
   it("kisui db propose の db.propose と取り下げを渡し、答えを db.proposed で送る（#382）", async () => {
     const f = fakeShell({ serverIds: ["A"] });
     const s = new Session(f.api, "h", fast);
@@ -633,7 +754,7 @@ describe("プライマリの shj の欄（#553）", () => {
     await s.close();
   });
 
-  it("プライマリの shj が欄を出した・隠した知らせを渡す（pane.show・pane.hide）", async () => {
+  it("shj が欄を出した・隠した知らせを渡す（pane.show・pane.hide）", async () => {
     const f = fakeShell({ serverIds: ["A"] });
     const s = new Session(f.api, "h", fast);
     const got: unknown[] = [];
@@ -651,11 +772,17 @@ describe("プライマリの shj の欄（#553）", () => {
       method: "pane.hide",
       params: { workspaceId: "w1" },
     });
+    f.emit(id, {
+      jsonrpc: "2.0",
+      method: "pane.hide",
+      params: { workspaceId: "w1", termId: "t3" },
+    });
     f.emit(id, { jsonrpc: "2.0", method: "pane.show", params: {} });
     await settle();
     assert.deepEqual(got, [
       { kind: "show", workspaceId: "w1", termId: "t2" },
       { kind: "hide", workspaceId: "w1" },
+      { kind: "hide", workspaceId: "w1", termId: "t3" },
     ]);
     await s.close();
   });
@@ -718,7 +845,7 @@ describe("プライマリの shj の欄（#553）", () => {
     await s.close();
   });
 
-  it("プライマリの shj が動画の欄を出した知らせを渡す（pane.show の extraId）", async () => {
+  it("shj が動画の欄を出した知らせを渡す（pane.show の extraId）", async () => {
     const f = fakeShell({ serverIds: ["A"] });
     const s = new Session(f.api, "h", fast);
     const got: unknown[] = [];
@@ -991,6 +1118,65 @@ describe("新しい版の kisui serve への切り替え（#8）", () => {
     await s.close();
   });
 
+  it("1 つ前の major の serve には、その major で通し直して切り替えを頼み、新しい serve に今の major でつなぐ（#552）", async () => {
+    const f = fakeShell({
+      serverIds: ["A"],
+      attach,
+      capabilities: ["server.handover"],
+      previousMajor: true,
+    });
+    const s = new Session(f.api, "h", fast);
+    const states: SessionState[] = [];
+    s.onState((st) => states.push(st));
+    s.start();
+    const st = await waitFor(s, (x) => x.kind === "connected");
+    assert.equal(st.kind === "connected" && st.hello.shj.version, "2");
+    assert.equal(st.kind === "connected" && st.hello.protocol.major, 5);
+    assert.equal(handovers(f).length, 1);
+    assert.deepEqual(
+      f.sent
+        .filter((x) => x.msg.method === "session.hello")
+        .map((x) => x.msg.params.protocol.major),
+      [5, 4, 5],
+    );
+    // 古い serve では connected にならず、切り替えのほかは何も頼まない
+    assert.equal(states.filter((x) => x.kind === "connected").length, 1);
+    const old = f.sent.filter((x) => x.id === f.sent[0]!.id);
+    assert.deepEqual(
+      old.map((x) => x.msg.method),
+      ["session.hello", "session.hello", "server.handover"],
+    );
+    await s.close();
+  });
+
+  it("1 つ前の major の serve を切り替えられなければ、その serve は使わず、理由を出して failed になる（#552）", async () => {
+    for (const o of [
+      // 切り替えを断られた
+      {
+        attach,
+        capabilities: ["server.handover"],
+        handover: { code: -32603, message: "new serve: exec format error" },
+        want: /incompatible protocol[^]*exec format error/,
+      },
+      // 切り替えを頼めない（server.handover が無い・attach が名乗らない）
+      { attach, capabilities: [], want: /incompatible protocol/ },
+      { capabilities: ["server.handover"], want: /incompatible protocol/ },
+    ]) {
+      const { want, ...rest } = o;
+      const f = fakeShell({ serverIds: ["A"], previousMajor: true, ...rest });
+      const s = new Session(f.api, "h", fast);
+      const states: SessionState[] = [];
+      s.onState((st) => states.push(st));
+      s.start();
+      const st = await waitFor(s, (x) => x.kind === "failed");
+      assert.match(st.kind === "failed" ? st.message : "", want);
+      assert.ok(!states.some((x) => x.kind === "connected"));
+      assert.equal(f.connects, 1, "つなぎ直しを繰り返さない");
+      assert.deepEqual(s.workspaces, [], "前の major の形の一覧は読まない");
+      await s.close();
+    }
+  });
+
   it("版が同じ・serve が server.handover を持たない・attach が名乗らないときは頼まない", async () => {
     for (const o of [
       {
@@ -1053,5 +1239,153 @@ describe("needsHandover", () => {
       false,
     );
     assert.equal(needsHandover({ hello: hello("0.1.0", "abc") }), false);
+  });
+});
+
+describe("Session：マシンのターミナルの始め方（始めるフォルダとシェル）", () => {
+  const cap = "workspace.create.shell";
+  /** つないだ Session と、ターミナルを始める要求で送った引数。 */
+  async function connected(
+    capabilities: string[],
+    defaults: { startDir?: string; shell?: string } | undefined,
+    refuseShell?: string,
+  ) {
+    const f = fakeShell({ serverIds: ["A"], capabilities, refuseShell });
+    let reads = 0;
+    const s = new Session(f.api, "h", {
+      ...fast,
+      ...(defaults
+        ? {
+            termDefaults: async () => {
+              reads++;
+              return defaults;
+            },
+          }
+        : {}),
+    });
+    s.start();
+    await waitFor(s, (st) => st.kind === "connected");
+    const params = (method: string) =>
+      f.sent.filter((x) => x.msg.method === method).map((x) => x.msg.params);
+    return { s, params, reads: () => reads };
+  }
+
+  it("workspace.create に、設定の startDir と shell を付ける", async () => {
+    const c = await connected([cap], {
+      startDir: "~/work",
+      shell: "/bin/fish",
+    });
+    await c.s.createWorkspace();
+    assert.deepEqual(c.params("workspace.create"), [
+      { startDir: "~/work", shell: "/bin/fish" },
+    ]);
+    await c.s.close();
+  });
+
+  it("フォルダを明示したら dir も送り、startDir はそのまま付ける（serve は dir を先に使う）", async () => {
+    const c = await connected([cap, "workspace.create.command"], {
+      startDir: "~/work",
+      shell: "/bin/fish",
+    });
+    await c.s.createWorkspace("/src");
+    await c.s.createWorkspace("/src", { argv: ["/bin/ls"], name: "ls" });
+    assert.deepEqual(c.params("workspace.create"), [
+      { startDir: "~/work", shell: "/bin/fish", dir: "/src" },
+      {
+        startDir: "~/work",
+        shell: "/bin/fish",
+        dir: "/src",
+        argv: ["/bin/ls"],
+        name: "ls",
+      },
+    ]);
+    await c.s.close();
+  });
+
+  it("書いていない項目は空の文字列で送る（serve が、前に渡したシェルを覚えたままにしない）", async () => {
+    const c = await connected([cap], {});
+    await c.s.createWorkspace();
+    await c.s.request("term.create", { workspaceId: "w", cols: 80, rows: 24 });
+    assert.deepEqual(c.params("workspace.create"), [
+      { startDir: "", shell: "" },
+    ]);
+    assert.deepEqual(c.params("term.create"), [
+      { shell: "", workspaceId: "w", cols: 80, rows: 24 },
+    ]);
+    await c.s.close();
+  });
+
+  it("term.create と term.restart には shell だけを付ける", async () => {
+    const c = await connected([cap], {
+      startDir: "~/work",
+      shell: "/bin/fish",
+    });
+    await c.s.request("term.create", { workspaceId: "w", cols: 80, rows: 24 });
+    await c.s.request("term.restart", { termId: "t1" });
+    // シェルを始めない要求には付けない（返事は待たない。偽の殻は tree.watch に答える）
+    await c.s.request("tree.watch", { workspaceId: "w", paths: [] } as never);
+    assert.deepEqual(c.params("term.create"), [
+      { shell: "/bin/fish", workspaceId: "w", cols: 80, rows: 24 },
+    ]);
+    assert.deepEqual(c.params("term.restart"), [
+      { shell: "/bin/fish", termId: "t1" },
+    ]);
+    assert.deepEqual(c.params("tree.watch"), [{ workspaceId: "w", paths: [] }]);
+    await c.s.close();
+  });
+
+  it("要求のたびに設定を読み直す（設定を変えた次のターミナルから効く）", async () => {
+    const c = await connected([cap], { shell: "/bin/fish" });
+    await c.s.createWorkspace();
+    await c.s.createWorkspace();
+    await c.s.request("term.create", { workspaceId: "w", cols: 80, rows: 24 });
+    assert.equal(c.reads(), 3);
+    await c.s.close();
+  });
+
+  it("印の無い古い kisui serve には、startDir も shell も送らず、設定も読まない", async () => {
+    const c = await connected(["workspace.create.command"], {
+      startDir: "~/work",
+      shell: "/bin/fish",
+    });
+    await c.s.createWorkspace();
+    await c.s.createWorkspace("/src", { argv: ["/bin/ls"], name: "ls" });
+    await c.s.request("term.create", { workspaceId: "w", cols: 80, rows: 24 });
+    await c.s.request("term.restart", { termId: "t1" });
+    assert.deepEqual(c.params("workspace.create"), [
+      {},
+      { dir: "/src", argv: ["/bin/ls"], name: "ls" },
+    ]);
+    assert.deepEqual(c.params("term.create"), [
+      { workspaceId: "w", cols: 80, rows: 24 },
+    ]);
+    assert.deepEqual(c.params("term.restart"), [{ termId: "t1" }]);
+    assert.equal(c.reads(), 0);
+    await c.s.close();
+  });
+
+  it("設定を受け取っていない Session は、印があっても何も付けない", async () => {
+    const c = await connected([cap], undefined);
+    await c.s.createWorkspace();
+    assert.deepEqual(c.params("workspace.create"), [{}]);
+    await c.s.close();
+  });
+
+  it("kisui serve がシェルを断ったら、直し方を添えた文で投げる", async () => {
+    const c = await connected(
+      [cap],
+      { shell: "~/bin/none" },
+      "/home/u/bin/none",
+    );
+    await assert.rejects(c.s.createWorkspace(), /\/home\/u\/bin\/none/);
+    await assert.rejects(
+      c.s.createWorkspace(),
+      (e: Error) => !e.message.includes("rpc error"),
+    );
+    await assert.rejects(
+      c.s.request("term.create", { workspaceId: "w", cols: 80, rows: 24 }),
+      /\/home\/u\/bin\/none/,
+    );
+    await c.s.close();
   });
 });

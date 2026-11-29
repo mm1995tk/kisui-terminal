@@ -1,13 +1,21 @@
 // メインウィンドウの入口。機能の持ち物（features/）とこの画面の表示用の状態を作り、割り付け（layout.tsx）に部品を並べる。
 // ここには動きを書かない。接続・ワークスペース・タブ・ブラウザーなどの状態と操作は features/ の各 controller にあり（つなぐのは features/compose.ts）、
-// キーの入力（keys.ts）・キーの行き先（focus.ts）・境界の大きさ（paneResize.ts）は、この画面の表示用の状態として隣に置く。
+// キーの入力（keys.ts）・キーの行き先（focus.ts）・Pane border の大きさ（paneResize.ts）は、この画面の表示用の状態として隣に置く。
 // 配置と依存の向きの決まりは docs/design/frontend-structure.md。
 //
 // 画面の中身：
-// - 左のサイドバーに、ワークスペースの帯と中のタブ、フォーカスしているワークスペースのファイルツリーと CHANGES を出す（sidebar/）。
+// - 左のサイドバーに、Workspace band と中のタブ、フォーカスしているワークスペースのファイルツリーと CHANGES を出す（sidebar/）。
 // - 右のペインに、フォーカスしているワークスペースのターミナル（内蔵ブラウザのタブを出していればそのページ、DB のタブならその画面）を出す（content/）。
-// - 窓（接続・ワークスペース・ツリー・ブックマークなど）と、右下の知らせ・リーダーの案内を、上に重ねて出す。
-import { createSignal, onMount, Show, untrack, type JSX } from "solid-js";
+// - Dialog（接続・ワークスペース・ツリー・ブックマークなど）と、右下の知らせ・リーダーの案内を、上に重ねて出す。
+import {
+  createEffect,
+  createSignal,
+  on,
+  onMount,
+  Show,
+  untrack,
+  type JSX,
+} from "solid-js";
 
 import { OsClipboard } from "../../features/clipboard/osClipboard.ts";
 import {
@@ -18,10 +26,13 @@ import { IS_MAC } from "../../features/commands/guiKeys.ts";
 import type { TabKind } from "../../features/commands/tabWindow.ts";
 import { placeOf } from "../../features/commands/placeKeys.ts";
 import { createFeatures } from "../../features/compose.ts";
+import type { Problem } from "../../features/problem.ts";
 import type { ConfigMachine } from "../../features/sessions/machines.ts";
+import type { TermDefaults } from "../../features/sessions/termDefaults.ts";
+import { moveMachineRecords } from "../../features/sessions/moveRecords.ts";
 import { PortsContext, type Ports } from "../ports.ts";
 // ここから下の、CSS を持つ部品の import は、順を変えない。CSS の規則は import の順に並び、同じ強さの規則は後のものが勝つ。
-// 順は、キーの一覧 → トースト → サイドバー → 切り替える窓 → 割り付け → ブラウザ → リーダーの案内 → ターミナル → 空のワークスペース → DB のタブ（cssOrder.test.ts が見張る）。
+// 順は、キーの一覧 → トースト → サイドバー → Workspace switcher → 割り付け → ブラウザ → リーダーの案内 → ターミナル → 空のワークスペース → DB のタブ（cssOrder.test.ts が見張る）。
 import { KeyListDialog, openKeyList } from "./commands/KeyListDialog.tsx";
 import {
   CopiedToast,
@@ -63,7 +74,8 @@ import { TabWindows } from "./tab-window/TabWindows.tsx";
 
 /**
  * 起動したら、先に手元の設定ファイルの [[gui.machines]] を読む。間違いがあれば、場所・行・理由だけを出して、ほかは何もしない
- * （どこにもつながない）。読めたら本体（MainWindow）を出す。
+ * （どこにもつながない）。読めたら、前の版が localStorage に記録した「Window で足したマシン」を config.local.toml に移し（初めの 1 度だけ）、
+ * 本体（MainWindow）を出す。
  * ports は外（Tauri の殻・記録）への頼みの本物で、index.tsx が組み立てて渡す。
  */
 export function MainWindowPage(props: { ports: Ports }): JSX.Element {
@@ -71,23 +83,33 @@ export function MainWindowPage(props: { ports: Ports }): JSX.Element {
   const [loaded, setLoaded] = createSignal<
     | {
         config: ConfigMachine[];
+        localTerminal?: TermDefaults | null;
         browser: boolean;
         shortcutProblems: string[];
         passkeyRejected: string[];
         tabsHeight?: number;
+        startupProblem?: Problem;
       }
     | { error: string }
     | null
   >(null);
   onMount(() => {
     api.configGui().then(
-      (g) => {
-        // 内蔵ブラウザ（#202）は、設定で有効にしたときだけ、ブラウザの操作（ブラウザのタブの窓と、設定の近道の browser.*）を使えるようにする
+      async (g) => {
+        // 前の版の記録を移す。移せなかったマシンは、知らせに出す（起動は止めない）
+        const moved = await moveMachineRecords({
+          api,
+          store: props.ports.store,
+          config: g.machines,
+        });
+        // 内蔵ブラウザ（#202）は、設定で有効にしたときだけ、ブラウザの操作（ブラウザのタブの Dialog と、設定の Shortcut の browser.*）を使えるようにする
         setBrowserEnabled(g.browser);
-        // 近道の間違い（読めないキー・知らないコマンド）では止めず、お知らせで知らせる
+        // Shortcut の間違い（読めないキー・知らないコマンド）では止めず、Notice で知らせる
         const shortcutProblems = setUserShortcuts(g.shortcuts, IS_MAC);
         setLoaded({
-          config: g.machines,
+          config: moved.machines,
+          localTerminal: g.localTerminal,
+          startupProblem: moved.problem,
           browser: g.browser,
           shortcutProblems,
           // passkey_sites の公開サフィックスの項目（使わない）。内蔵ブラウザを使うときだけ知らせる
@@ -109,10 +131,12 @@ export function MainWindowPage(props: { ports: Ports }): JSX.Element {
             <MainWindow
               ports={props.ports}
               config={v.config}
+              localTerminal={v.localTerminal}
               browser={v.browser}
               tabsHeight={v.tabsHeight}
               shortcutProblems={v.shortcutProblems}
               passkeyRejected={v.passkeyRejected}
+              startupProblem={v.startupProblem}
             />
           );
         }}
@@ -125,14 +149,18 @@ function MainWindow(props: {
   ports: Ports;
   /** 手元の設定ファイルで決めたマシン */
   config: ConfigMachine[];
+  /** 手元のマシンの、新しいターミナルが始まるフォルダとシェル（設定の [server] start_dir・shell。#485） */
+  localTerminal?: TermDefaults | null;
   /** 内蔵ブラウザのタブを使うか（設定の [gui.browser] enabled。#202） */
   browser: boolean;
-  /** 設定の [gui.shortcuts] の間違い（あればお知らせに出す） */
+  /** 設定の [gui.shortcuts] の間違い（あれば Notice に出す） */
   shortcutProblems: string[];
-  /** 設定の [gui.browser] passkey_sites の、公開サフィックスなので使わない項目（あればお知らせに出す） */
+  /** 設定の [gui.browser] passkey_sites の、公開サフィックスなので使わない項目（あれば Notice に出す） */
   passkeyRejected: string[];
   /** タブの段の高さの上限の元の値（設定の [gui.sidebar] tabs-height。サイドバーの高さに対する %）。無ければ 40 */
   tabsHeight?: number;
+  /** 起動のときから右下に出しておく、できなかったこと（前の版のマシンの記録を移せなかった） */
+  startupProblem?: Problem;
 }): JSX.Element {
   // 設定は起動のときに 1 回読んだもので、出している間は変わらない
   const { ports, browser } = props;
@@ -150,11 +178,11 @@ function MainWindow(props: {
   }
   // マシンのダイアログ（リーダーの m）を出しているか
   const [machinesOpen, setMachinesOpen] = createSignal(false);
-  // キャラクターを選ぶ窓（リーダーの c s）を出しているか
+  // キャラクターを選ぶ Dialog（リーダーの c s）を出しているか
   const [mascotPicking, setMascotPicking] = createSignal(false);
-  // ワークスペースを切り替える窓（リーダーの w・t・n）を出しているか（出していれば、開いたときの初めの状態。サイドバーの見出しからも、マシンのダイアログの Enter からも開く）
+  // Workspace switcher（リーダーの w・t・n）を出しているか（出していれば、開いたときの初めの状態。サイドバーの見出しからも、マシンのダイアログの Enter からも開く）
   const [wsSwitcher, setWsSwitcher] = createSignal<SwitcherOpen | undefined>();
-  // 今出しているタブの種類ごとの窓（リーダーの a）を出しているか（出していれば、その種類）
+  // 今出しているタブの種類ごとの Dialog（リーダーの a）を出しているか（出していれば、その種類）
   const [tabWindow, setTabWindow] = createSignal<TabKind | undefined>();
 
   // ---- 機能の持ち物（features/）。画面の側ですること（下で作る resize・focusUi・notices）は、呼ばれたときに引く ----
@@ -180,6 +208,8 @@ function MainWindow(props: {
   } = createFeatures({
     ports,
     config: props.config,
+    localTerminal: props.localTerminal,
+    startupProblem: props.startupProblem,
     browser,
     mac: IS_MAC,
     ui: {
@@ -215,8 +245,11 @@ function MainWindow(props: {
     },
   });
 
-  // ---- この画面の表示用の状態（境界の大きさ・キーの行き先・知らせ・キーの入力）----
+  // ---- この画面の表示用の状態（Pane border の大きさ・キーの行き先・知らせ・キーの入力）----
   const focusTerminal = () => focusUi.focusTerminal();
+  // 右の欄の配置（隠している間は 1 つだけ出るので、分けていないものとする）
+  const termLayout = () =>
+    terminals.zoomed() ? undefined : terminals.termLayout();
   const resize = createPaneResize({
     store: ports.store,
     tabsHeight: props.tabsHeight,
@@ -224,6 +257,7 @@ function MainWindow(props: {
     focus: workspaces.focus,
     rows: workspaces.rows,
     termGroup: terminals.termGroup,
+    termLayout,
     termBars: terminals.termBars,
     changesOf: changes.changesOf,
     walking: workspaces.walking,
@@ -239,6 +273,7 @@ function MainWindow(props: {
     workspaces: sessions.workspaces,
     treeVersion: fileTree.treeVersion,
     shownBrowserTab: pages.shownBrowserTab,
+    newTabShown: () => pages.newTabPageId() !== undefined,
     shownDbTab: db.shownDbTab,
     emptyShown: workspaces.currentEmpty,
     sidebarOpen: resize.sidebarOpen,
@@ -246,6 +281,25 @@ function MainWindow(props: {
     resizeMode: resize.resizeMode,
     inLeader: () => keys.inLeader(),
   });
+  /**
+   * 新しいタブのページを出しているなら、検索欄にキーを向ける（#545）。Workspace switcher・「+」のメニューを閉じたあとは、
+   * Dialog が戻す先の要素より後にしたいので、描いたあとに向ける。
+   */
+  const focusNewTabPage = (onlyIfChanged = false) =>
+    requestAnimationFrame(() => {
+      const now = pages.newTabPageId();
+      if (now === undefined) return;
+      // Workspace switcher を閉じたとき、開いている間に新しいタブのページを出したのでなければ、Dialog が戻した先（ファイルツリーなど）に残す
+      if (onlyIfChanged && now === newTabAtSwitcherOpen) return;
+      focusUi.focusTerminal();
+    });
+  // Workspace switcher を開いたときに出していた新しいタブのページ
+  let newTabAtSwitcherOpen: string | undefined;
+  createEffect(
+    on(wsSwitcher, (open, prev) => {
+      if (open && !prev) newTabAtSwitcherOpen = untrack(pages.newTabPageId);
+    }),
+  );
   const notices = createNotices({
     shortcutProblems: props.shortcutProblems,
     passkeyRejected: props.passkeyRejected,
@@ -274,7 +328,8 @@ function MainWindow(props: {
       resizing={resize.resizeMode()}
       sidebarOpen={resize.sidebarOpen()}
       sidebarWidth={sizeOf(resize.sizes(), "sidebar")}
-      changesHeight={sizeOf(resize.sizes(), "changes")}
+      changesHeight={resize.sizes().changes}
+      termLayout={termLayout()}
       tabsPct={resize.tabsPct()}
       litSidebar={resize.lit("sidebar")}
       litChanges={resize.lit("changes")}
@@ -298,7 +353,9 @@ function MainWindow(props: {
           }
           onTabRenameSubmit={(name) => void tabs.submitTabRename(name)}
           onTabRenameCancel={tabs.cancelTabRename}
-          onAddTab={(gid, what) => void tabs.addWorkspaceTab(gid, what)}
+          onAddTab={(gid, what) =>
+            void tabs.addWorkspaceTab(gid, what).then(() => focusNewTabPage())
+          }
           browser={browser}
           onTabMove={tabs.moveTabBefore}
           treeOf={fileTree.treeOf}
@@ -385,7 +442,7 @@ function MainWindow(props: {
         onCloseMachines={() => setMachinesOpen(false)}
         hasWorkspace={() => !!workspaces.currentGws()}
         onNewTab={(target) => {
-          // 先にマシンのダイアログを閉じる（閉じたときにフォーカスを戻す先が、ワークスペースの窓を閉じたときの戻り先になる）
+          // 先にマシンのダイアログを閉じる（閉じたときにフォーカスを戻す先が、Workspace switcher を閉じたときの戻り先になる）
           setMachinesOpen(false);
           setWsSwitcher({ terminalOn: target });
         }}
@@ -394,7 +451,10 @@ function MainWindow(props: {
         workspaces={workspaces}
         tabs={tabs}
         switcherOpen={wsSwitcher()}
-        onCloseSwitcher={() => setWsSwitcher(undefined)}
+        onCloseSwitcher={() => {
+          setWsSwitcher(undefined);
+          focusNewTabPage(true);
+        }}
         colors={sessions.colors()}
         browser={props.browser}
       />
@@ -431,7 +491,7 @@ function MainWindow(props: {
       <Show when={bookmarks.bookmarkDialog()}>
         <BookmarkDialog
           own={bookmarks.bookmarks()}
-          chrome={bookmarks.chromeBookmarks()}
+          firefox={bookmarks.firefoxBookmarks()}
           failed={bookmarks.failed()}
           onOpen={bookmarks.openBookmark}
           onDelete={bookmarks.deleteBookmark}

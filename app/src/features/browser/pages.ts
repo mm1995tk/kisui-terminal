@@ -1,6 +1,6 @@
 // 内蔵ブラウザのタブ（#202。設定の [gui.browser] enabled で有効にしたときだけ）の、ページの操作。
-// タブは GUI のワークスペースに属し、サイドバーのワークスペースの帯の下に、ターミナルのタブと一緒に並ぶ（#231）。タブを選ぶと、グリッドの場所すべてがそのページになる。
-// 今出しているタブ、URL を開く（新しいタブ・URL バー）、リモートの localhost の中継、ページが開いた・閉じた窓、ページ内検索、ページの表示の大きさを受け持つ。
+// タブは GUI のワークスペースに属し、サイドバーの Workspace band の下に、ターミナルのタブと一緒に並ぶ（#231）。タブを選ぶと、グリッドの場所すべてがそのページになる。
+// 今出しているタブ、URL を開く（新しいタブ・URL バー）、リモートの localhost の中継、ページが開いた・閉じた Dialog、ページ内検索、ページの表示の大きさを受け持つ。
 // タブの追加・削除・並び順・選択は features/workspaces/tabs/controller.ts。
 // 画面にも Tauri にも触らない。殻への頼みは BrowserOs（os.ts）で受け取る。
 import { T } from "../../i18n/index.ts";
@@ -94,6 +94,22 @@ export function createPages(deps: {
     );
     return id === undefined ? undefined : tabs().tabs.find((t) => t.id === id);
   });
+  /**
+   * 画面に出したことのあるタブの id。ページ（子の webview）は、タブを初めて出すときに作られる（BrowserArea）ので、まだ出していない
+   * タブ（今いない Workspace のタブ・起動し直してからまだ出していないタブ）には、ページが無い。閉じたタブは忘れる。
+   */
+  const viewed = new Set<string>();
+  createEffect(() => {
+    const t = shownBrowserTab();
+    if (t && !isNewTab(t)) viewed.add(t.id);
+  });
+  createEffect(() => {
+    const alive = new Set(tabs().tabs.map((t) => t.id));
+    for (const id of [...viewed]) if (!alive.has(id)) viewed.delete(id);
+  });
+  /** タブ t に、ページ（子の webview）が今あるか（`kisui browser` が、ページに頼む前に確かめる。#515）。 */
+  const hasPage = (t: Pick<BrowserTab, "id" | "made">): boolean =>
+    t.made === true || viewed.has(t.id);
   /** 出しているタブのうち、ページを開いているもの（URL バーを出す）と、新しいタブのページ（#238。NewTabPage を出す）の id */
   const pageTabId = createMemo(() => {
     const t = shownBrowserTab();
@@ -159,8 +175,36 @@ export function createPages(deps: {
     );
   }
   /**
-   * 新しいタブのページのタブを開く（ワークスペースの窓の種類を選ぶ一覧（リーダーの n）の「ブラウザ」「シークレット」と、「+」のメニューの「ブラウザ」。#238）。URL は聞かず、URL が空のタブ（newTab.ts）を
-   * 足して出す。検索窓とブックマークの中身は NewTabPage が描く（出たら検索窓にキーがある）。今のタブの URL の書き換えは、ページの上の URL バー（#232）
+   * ワークスペース owner に、ページ url のブラウザのタブ（incognito ならシークレットのタブ）を足して出す（`kisui browser new <url>`。#515）。
+   * openInNewTab と同じに、リモートのマシンの localhost 系は先に中継を用意する。用意できなければ、タブを作らずに理由で断る。
+   * 作ったタブの id を返す。
+   */
+  async function openUrlTab(
+    target: string,
+    ws: WorkspaceId,
+    url: string,
+    incognito: boolean,
+    owner: string,
+  ): Promise<string> {
+    const tab: BrowserTab = {
+      id: newTabId(),
+      target,
+      workspace: ws,
+      url,
+      title: "",
+      ...(incognito ? { incognito: true } : {}),
+    };
+    await resolveFor(tab, url);
+    deps.forgetPageReturn();
+    batch(() => {
+      setTabs((s) => addTab(s, tab, owner));
+      setGws((g) => addBrowser(g, owner, tab.id));
+    });
+    return tab.id;
+  }
+  /**
+   * 新しいタブのページのタブを開く（Workspace switcher の、作るタブの種類（リーダーの n）の「ブラウザ」「シークレット」と、「+」のメニューの「ブラウザ」。#238）。URL は聞かず、URL が空のタブ（newTab.ts）を
+   * 足して出す。検索欄とブックマークの中身は NewTabPage が描く（出たら検索欄にキーがある）。今のタブの URL の書き換えは、ページの上の URL バー（#232）
    */
   function openNewTab(
     target: string,
@@ -170,7 +214,7 @@ export function createPages(deps: {
   ): string {
     const id = newTabId();
     const gid = owner ?? gwsOfTerm(untrack(gws), target, ws)?.id;
-    // ページから押したときに覚えた「戻す先」を捨てる（検索窓にキーを向けるのを、ページに戻させない。openFind と同じ）
+    // ページから押したときに覚えた「戻す先」を捨てる（検索欄にキーを向けるのを、ページに戻させない。openFind と同じ）
     deps.forgetPageReturn();
     // batch で囲む。囲まないと、setTabs の直後に整理（reconcile）の effect が走り、まだどのワークスペースにも入っていないタブを
     // 「持ち主の無いタブ」として新しいワークスペースに入れてしまう（ターミナルのタブが無いワークスペースでは workspace が空。#416）
@@ -194,7 +238,7 @@ export function createPages(deps: {
     return id;
   }
   /**
-   * ページが新しい窓（`target=_blank` のリンク・`window.open`）を開いた（#204）。殻はもう webview を作ってある。
+   * ページが新しい Window（`target=_blank` のリンク・`window.open`）を開いた（#204）。殻はもう webview を作ってある。
    * 開いた元のタブと同じワークスペースの新しいタブにして出す（元がシークレットならシークレット。データは元と同じ）。
    * 元のタブがもう無ければ、webview を壊す。
    */
@@ -228,7 +272,7 @@ export function createPages(deps: {
     if (gid && untrack(currentGws)?.id === gid) focusTerminal();
   }
   /**
-   * まだ足していないタブの「閉じた」（ページが開いた新しい窓が、画面に知らせが届く前に閉じた）。あとで届く「新しいタブ」を足さない。
+   * まだ足していないタブの「閉じた」（ページが開いた新しい Window が、画面に知らせが届く前に閉じた）。あとで届く「新しいタブ」を足さない。
    * 知らないタブの知らせが積もらないよう、新しい 32 個だけ覚える
    */
   const closedEarly = new Set<string>();
@@ -266,7 +310,7 @@ export function createPages(deps: {
     focusTerminal();
   }
   /**
-   * 戻る・進む・読み込み直す（ブラウザのタブの窓の h・l・r と Cmd+R、URL バーのボタン、失敗の表示の「もう一度開く」）。
+   * 戻る・進む・読み込み直す（ブラウザのタブの Dialog の h・l・r と Cmd+R、URL バーのボタン、失敗の表示の「もう一度開く」）。
    * 読み込みが失敗したままのタブ（#432）の「読み込み直す」は、WebView の読み込み直しでなく、失敗の表示に出している URL を
    * URL バーと同じ道（goTo）で開き直す。WebView は失敗した読み込みを覚えない（履歴にも今の URL にも入らない）ので、
    * 読み込み直すと失敗の前のページを読み直してしまう。開き直す URL は、利用者が見ている失敗の表示のもの（タブの loadError）
@@ -280,30 +324,37 @@ export function createPages(deps: {
     if (failed && isOpenableUrl(failed)) goTo(tab, failed);
     else void navTab(tab, action).catch(() => {});
   }
-  /** 読み込みを止める（URL バーの「×」・読み込み中の Esc・ブラウザのタブの窓の c）。読み込み中でなければ何もしない。 */
+  /** 読み込みを止める（URL バーの「×」・読み込み中の Esc・ブラウザのタブの Dialog の c）。読み込み中でなければ何もしない。 */
   function stopPage(tab: string) {
     if (!untrack(tabs).tabs.find((x) => x.id === tab)?.loading) return;
     // 殻の知らせを待たずに印を消す（読み込みが終われば、殻が「読み込み中でない」を知らせる）
     setTabs((s) => updateTab(s, tab, { loading: undefined }));
     void stopTab(tab).catch(() => {});
   }
-  /** タブ tab で url を開く（URL バー・「もう一度開く」）。 */
+  /**
+   * タブ tab で url を開く（URL バー・「もう一度開く」）。開けなければ（リモートのマシンの localhost 系で、中継を用意できない）、
+   * ページも URL も前のままにして、理由を画面に出す。
+   */
   function goTo(tab: string, url: string) {
+    goToChecked(tab, url).catch((e: unknown) =>
+      setFocusError({
+        title: T("err.page.open"),
+        error: e instanceof Error ? e.message : String(e),
+      }),
+    );
+  }
+  /**
+   * goTo と同じに開く。開けなければ、画面に出さず、理由で断る（`kisui browser url`。#515）。タブがもう無ければ何もしない。
+   * 開くのを頼むところまでで、読み込みは待たない。
+   */
+  async function goToChecked(tab: string, url: string): Promise<void> {
     // 中継を用意できてから（リモートのマシンの localhost 系）タブの URL を書き換える。用意できなければ、ページも URL も前のまま。
     // まだ作っていない・開けなかったタブは、BrowserArea が書き換えた URL で作る（goTab は失敗する）
     const t = untrack(tabs).tabs.find((x) => x.id === tab);
-    if (t)
-      resolveFor(t, url).then(
-        (opened) => {
-          setTabs((s) => updateTab(s, tab, { url }));
-          void goTab(tab, opened).catch(() => {});
-        },
-        (e: unknown) =>
-          setFocusError({
-            title: T("err.page.open"),
-            error: e instanceof Error ? e.message : String(e),
-          }),
-      );
+    if (!t) return;
+    const opened = await resolveFor(t, url);
+    setTabs((s) => updateTab(s, tab, { url }));
+    void goTab(tab, opened).catch(() => {});
   }
 
   /** 検索の欄を閉じ、キーをページに戻す。 */
@@ -452,14 +503,17 @@ export function createPages(deps: {
     pageTabId,
     /** 出しているタブのうち、新しいタブのページ（#238）の id */
     newTabPageId,
+    hasPage,
     resolveFor,
     openInNewTab,
+    openUrlTab,
     openNewTab,
     /** 検索の欄を出しているタブ。無ければ null */
     findTab,
     openFind,
     closeFind,
     submitUrlBar,
+    goToChecked,
     navPage,
     stopPage,
     changePageZoom,

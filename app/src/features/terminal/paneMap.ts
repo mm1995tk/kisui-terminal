@@ -1,6 +1,6 @@
-// ターミナルのタブの窓（リーダーの `a`。#457）に出す、ペインの地図。
+// ターミナルのタブの Dialog（リーダーの `a`。#457）に出す、ペインの地図。
 // 今のターミナルのタブのペイン（分けたターミナルと、動画・画像・PDF のペイン）を、画面と同じ配置（grid.ts の layoutRects）で並べる。
-// 窓は、この並びから 1 つを選んで操作する（選ぶだけでは、キーを向けているペインは変わらない）。
+// Dialog は、この並びから 1 つを選んで操作する（選ぶだけでは、キーを向けているペインは変わらない）。
 // DOM を使わないので node --test で確かめられる。
 
 import type {
@@ -14,8 +14,6 @@ export interface PaneCell {
   id: string;
   /** ターミナルか、ターミナルでないペインの種類 */
   kind: "terminal" | ExtraPane["kind"];
-  /** プライマリターミナル（閉じられない） */
-  primary: boolean;
   /** ペインの名前（kisui pane title）。付けていなければ undefined */
   title?: string;
   /** ターミナルでないペインが出しているファイルの名前（パスの最後の部分） */
@@ -24,13 +22,13 @@ export interface PaneCell {
   rect: Rect;
   /** キーを向けているペイン */
   active: boolean;
-  /** プライマリ以外を隠している間の、隠れているペイン */
+  /** フォーカスしているペインだけを出している間の、隠れているペイン */
   hidden: boolean;
 }
 
 /** 地図の元になる、ターミナルのタブのペインの並び（TermGroup が満たす）。 */
 export interface PaneSource {
-  readonly list: readonly { id: string; primary: boolean }[];
+  readonly list: readonly { id: string }[];
   readonly extras: readonly ExtraPane[];
   readonly layout: PaneLayout | undefined;
   readonly titles: Readonly<Record<string, string>>;
@@ -49,7 +47,7 @@ function baseName(path: string): string {
 
 /**
  * ペインの地図。並びはターミナル、ターミナルでないペインの順（TermGroup の paneIds と同じ）。
- * zoomed（プライマリ以外を隠している）なら、プライマリ以外に hidden が付く（隠していても、地図には全部出す）。
+ * zoomed（フォーカスしているペインだけを出している）なら、キーを向けているペインのほかに hidden が付く（隠していても、地図には全部出す）。
  * ペインを出せない（つながっていない）ときは []。
  */
 export function paneCells(
@@ -69,18 +67,17 @@ export function paneCells(
       title: g.titles[cell.id] || undefined,
       rect,
       active: cell.id === g.activeId,
-      hidden: zoomed && !cell.primary,
+      hidden: zoomed && cell.id !== g.activeId,
     });
   };
-  for (const l of g.list)
-    push({ id: l.id, kind: "terminal", primary: l.primary });
+  for (const l of g.list) push({ id: l.id, kind: "terminal" });
   for (const x of g.extras)
-    push({ id: x.id, kind: x.kind, primary: false, file: baseName(x.path) });
+    push({ id: x.id, kind: x.kind, file: baseName(x.path) });
   return out;
 }
 
 /**
- * 窓で選んでいるペインの id。選んでいたペイン（want）がもう無ければ、キーを向けているペイン、それも無ければ最初のペイン。
+ * Dialog で選んでいるペインの id。選んでいたペイン（want）がもう無ければ、キーを向けているペイン、それも無ければ最初のペイン。
  * ペインが無ければ undefined。
  */
 export function selectedPane(

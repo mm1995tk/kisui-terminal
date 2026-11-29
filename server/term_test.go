@@ -9,6 +9,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -101,14 +102,14 @@ func waitFor(t *testing.T, what string, f func() bool) {
 
 func b64(s string) string { return base64.StdEncoding.EncodeToString([]byte(s)) }
 
-// createWS は workspace.create を送り、ワークスペースとそのプライマリターミナルの id を返す。
-func createWS(t *testing.T, c *rpc.Conn) (id, primary string) {
+// createWS は workspace.create を送り、ワークスペースとその最初のターミナルの id を返す。
+func createWS(t *testing.T, c *rpc.Conn) (id, first string) {
 	t.Helper()
 	return createWSIn(t, c, "")
 }
 
 // createWSIn は dir つきの workspace.create を送る（dir が空なら付けない）。
-func createWSIn(t *testing.T, c *rpc.Conn, dir string) (id, primary string) {
+func createWSIn(t *testing.T, c *rpc.Conn, dir string) (id, first string) {
 	t.Helper()
 	var r struct {
 		ID     string `json:"id"`
@@ -127,7 +128,7 @@ func createWSIn(t *testing.T, c *rpc.Conn, dir string) (id, primary string) {
 	return r.ID, r.TermID
 }
 
-// createTerm は分割したターミナルを足して id を返す。extra に workspaceId が無ければ、ワークスペースも作る。
+// createTerm は足したターミナルを足して id を返す。extra に workspaceId が無ければ、ワークスペースも作る。
 func createTerm(t *testing.T, c *rpc.Conn, extra map[string]any) string {
 	t.Helper()
 	p := map[string]any{"cols": 80, "rows": 24, "shell": "/bin/sh"}
@@ -185,18 +186,16 @@ func TestTermInputOutputExitTitle(t *testing.T) {
 	if err := c.Call(ctx, "term.list", struct{}{}, &l); err != nil {
 		t.Fatal(err)
 	}
-	if len(l.Terms) != 2 || l.Terms[1].TermID != id || l.Terms[1].Alive || l.Terms[1].Title != "mytitle" || l.Terms[1].Cols != 80 {
+	// シェルが終わったペインは serve が閉じる（ほかのペインがあるので、ワークスペースは残る）
+	if len(l.Terms) != 1 || l.Terms[0].TermID == id || !l.Terms[0].Alive || l.Terms[0].Cols != 80 {
 		t.Errorf("list: %+v", l)
 	}
-	if srv.terms.count() != 2 { // プライマリターミナルと分割したターミナル
+	if srv.terms.count() != 1 {
 		t.Errorf("count")
-	}
-	if err := c.Call(ctx, "term.close", map[string]any{"termId": id}, nil); err != nil {
-		t.Fatal(err)
 	}
 	err := c.Call(ctx, "term.input", map[string]any{"termId": id, "data": b64("x")}, nil)
 	if e, ok := err.(*rpc.Error); !ok || e.Code != rpc.CodeNotFound {
-		t.Errorf("input after close: %v", err)
+		t.Errorf("input after exit: %v", err)
 	}
 }
 
@@ -284,7 +283,7 @@ func TestTermFlowControlAndAttach(t *testing.T) {
 	c.Call(ctx, "term.input", map[string]any{"termId": id, "data": b64("exit\n")}, nil)
 }
 
-// 窓の中なら ack の度に続きが送られる。
+// Window の中なら ack の度に続きが送られる。
 func TestTermAckResumes(t *testing.T) {
 	_, sock := start(t)
 	c, nt := termClient(t, sock)
@@ -293,7 +292,7 @@ func TestTermAckResumes(t *testing.T) {
 	const total = 600 << 10
 	// 終わりの印 DONE は printf の書式で組み立てる。打ち込んだ行のエコーに DONE がそのまま出ると、
 	// 出力が届き切る前に待ちを抜けてしまう。
-	c.Call(ctx, "term.input", map[string]any{"termId": id, "data": b64("head -c 614400 /dev/zero | tr '\\0' 'b'; printf 'DO%s' NE; exit\n")}, nil)
+	c.Call(ctx, "term.input", map[string]any{"termId": id, "data": b64("head -c 614400 /dev/zero | tr '\\0' 'b'; printf 'DO%s' NE\n")}, nil)
 	acked := int64(0)
 	waitFor(t, "all output", func() bool {
 		out, last := nt.output(t, id)
@@ -375,15 +374,15 @@ func TestTermResumesAfterOverflow(t *testing.T) {
 func TestTermSplitTree(t *testing.T) {
 	_, sock := start(t)
 	c, _ := termClient(t, sock)
-	id, primary := createWS(t, c)
+	id, first := createWS(t, c)
 	layout := func() *layoutNode { return listWS(t, c).Workspaces[0].Layout }
-	if l := layout(); !l.isLeaf() || l.Pane != primary {
+	if l := layout(); !l.isLeaf() || l.Pane != first {
 		t.Fatalf("initial layout: %+v", l)
 	}
 	// 右に分ける
-	t1 := createTerm(t, c, map[string]any{"workspaceId": id, "split": map[string]any{"target": primary, "dir": "right"}})
+	t1 := createTerm(t, c, map[string]any{"workspaceId": id, "split": map[string]any{"target": first, "dir": "right"}})
 	l := layout()
-	if l.Dir != "right" || l.A.Pane != primary || l.B.Pane != t1 || l.Ratio != 0.5 {
+	if l.Dir != "right" || l.A.Pane != first || l.B.Pane != t1 || l.Ratio != 0.5 {
 		t.Fatalf("after right split: %+v", l)
 	}
 	// 入れ子に下へ分ける
@@ -400,7 +399,7 @@ func TestTermSplitTree(t *testing.T) {
 		t.Errorf("panes in layout: %d", n)
 	}
 	// 小さい欄は分けられない
-	small := createTerm(t, c, map[string]any{"workspaceId": id, "cols": 30, "rows": 8, "split": map[string]any{"target": primary, "dir": "down"}})
+	small := createTerm(t, c, map[string]any{"workspaceId": id, "cols": 30, "rows": 8, "split": map[string]any{"target": first, "dir": "down"}})
 	for _, dir := range []string{"right", "down"} {
 		err := c.Call(context.Background(), "term.create", map[string]any{"workspaceId": id, "cols": 80, "rows": 24, "shell": "/bin/sh", "split": map[string]any{"target": small, "dir": dir}}, nil)
 		if e, ok := err.(*rpc.Error); !ok || e.Code != rpc.CodeBusy {
@@ -417,11 +416,10 @@ func TestTermSplitTree(t *testing.T) {
 	}
 }
 
-// プライマリターミナルは term.close で閉じられない。kisui pane open のコマンド（workspace.create の argv）が
-// 終わっても、ワークスペースは閉じず、欄は出力と一緒に残る。term.restart で新しいシェルが始まり、termId はそのまま。
-// 始めたシェルが終わると、今度はワークスペースが閉じる。分割したターミナルに term.restart は送れない。
-// 動いているプロセスにも送れない。
-func TestTermPrimaryCloseAndRestart(t *testing.T) {
+// kisui pane open のコマンド（workspace.create の argv）が終わっても、ワークスペースは閉じず、ペインは出力と一緒に残る
+// （ペインごとの印 keepOnExit）。term.restart で新しいシェルが始まり、termId はそのまま。始めたシェルが終わると、
+// 今度はワークスペースが閉じる。動いているプロセスには term.restart を送れない。
+func TestTermKeptPaneRestart(t *testing.T) {
 	_, sock := start(t)
 	c, nt := termClient(t, sock)
 	ctx := context.Background()
@@ -438,19 +436,16 @@ func TestTermPrimaryCloseAndRestart(t *testing.T) {
 	if err := c.Call(ctx, "workspace.create", map[string]any{"argv": argv, "name": "worker"}, &created); err != nil {
 		t.Fatal(err)
 	}
-	id, primary := created.ID, created.TermID
+	id, first := created.ID, created.TermID
 	split := createTerm(t, c, map[string]any{"workspaceId": id})
 
-	if err := c.Call(ctx, "term.close", map[string]any{"termId": primary}, nil); !isCode(err, rpc.CodeDenied) {
-		t.Errorf("close primary: %v", err)
+	if err := c.Call(ctx, "term.restart", map[string]any{"termId": split}, nil); !isCode(err, rpc.CodeBusy) {
+		t.Errorf("restart a running split: %v", err)
 	}
-	if err := c.Call(ctx, "term.restart", map[string]any{"termId": split}, nil); !isCode(err, rpc.CodeDenied) {
-		t.Errorf("restart split: %v", err)
-	}
-	if err := c.Call(ctx, "term.restart", map[string]any{"termId": primary}, nil); !isCode(err, rpc.CodeBusy) {
+	if err := c.Call(ctx, "term.restart", map[string]any{"termId": first}, nil); !isCode(err, rpc.CodeBusy) {
 		t.Errorf("restart a running shell: %v", err)
 	}
-	// 分割したターミナルがあるとプライマリのシェルが終わったときに昇格するので（TestTermPrimaryExitPromotesSplit）、先に閉じる
+	// 残すのはコマンドのペインだけにする（ほかのペインがあっても、コマンドのペインは残る。TestTermEveryPaneCloses）
 	if err := c.Call(ctx, "term.close", map[string]any{"termId": split}, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -464,7 +459,7 @@ func TestTermPrimaryCloseAndRestart(t *testing.T) {
 				TermID string `json:"termId"`
 			}
 			json.Unmarshal(*raw, &e)
-			if e.TermID == primary {
+			if e.TermID == first {
 				return true
 			}
 		}
@@ -473,23 +468,23 @@ func TestTermPrimaryCloseAndRestart(t *testing.T) {
 	// コマンドが終わってもワークスペースは残り、出力を読める（kisui pane read）。
 	time.Sleep(100 * time.Millisecond)
 	var l wsList
-	if err := c.Call(ctx, "workspace.list", map[string]any{}, &l); err != nil || len(l.Workspaces) != 1 || l.Workspaces[0].Primary != primary {
+	if err := c.Call(ctx, "workspace.list", map[string]any{}, &l); err != nil || len(l.Workspaces) != 1 || !slices.Equal(l.Workspaces[0].Terms, []string{first}) {
 		t.Fatalf("list: %+v %v", l, err)
 	}
-	if err := c.Call(ctx, "term.attach", map[string]any{"termId": primary}, nil); err != nil {
+	if err := c.Call(ctx, "term.attach", map[string]any{"termId": first}, nil); err != nil {
 		t.Errorf("attach to the ended command: %v", err)
 	}
-	if out, _ := nt.output(t, primary); !bytes.Contains(out, []byte("cmd-done")) {
+	if out, _ := nt.output(t, first); !bytes.Contains(out, []byte("cmd-done")) {
 		t.Errorf("output of the command: %q", out)
 	}
 	var r struct {
 		PID int    `json:"pid"`
 		Cwd string `json:"cwd"`
 	}
-	if err := c.Call(ctx, "term.restart", map[string]any{"termId": primary}, &r); err != nil || r.PID == 0 {
+	if err := c.Call(ctx, "term.restart", map[string]any{"termId": first}, &r); err != nil || r.PID == 0 {
 		t.Fatalf("restart: %+v %v", r, err)
 	}
-	c.Call(ctx, "term.input", map[string]any{"termId": primary, "data": b64("printf again-ok; exit 4\n")}, nil)
+	c.Call(ctx, "term.input", map[string]any{"termId": first, "data": b64("printf again-ok; exit 4\n")}, nil)
 	waitFor(t, "second exit", func() bool {
 		n := 0
 		for _, raw := range nt.all("term.exit") {
@@ -501,7 +496,7 @@ func TestTermPrimaryCloseAndRestart(t *testing.T) {
 		}
 		return n == 1
 	})
-	if out, _ := nt.output(t, primary); !bytes.Contains(out, []byte("again-ok")) {
+	if out, _ := nt.output(t, first); !bytes.Contains(out, []byte("again-ok")) {
 		t.Errorf("output after restart: %q", out)
 	}
 	// term.restart で始めたのはシェルなので、終わるとワークスペースが閉じる
@@ -511,49 +506,99 @@ func TestTermPrimaryCloseAndRestart(t *testing.T) {
 	})
 }
 
-// プライマリのシェルが終わったとき、分割したターミナルがあれば、その 1 つがプライマリになり、
-// 元のプライマリは閉じる。新しいプライマリのシェルも終わると、ワークスペースが閉じる。
-func TestTermPrimaryExitPromotesSplit(t *testing.T) {
+// どのペインも同じ扱い（#552）：最初に作ったペインのシェルが終わっても、ほかのペインがあればワークスペースは残り、
+// そのペインだけが閉じる。どのペインも term.close で閉じられ、最後のペインを閉じるとワークスペースが閉じる。
+func TestTermEveryPaneCloses(t *testing.T) {
 	_, sock := start(t)
 	c, _ := termClient(t, sock)
 	ctx := context.Background()
-	id, primary := createWS(t, c)
+	id, first := createWS(t, c)
 	split := createTerm(t, c, map[string]any{"workspaceId": id})
+	termsOf := func() []string {
+		var l wsList
+		if err := c.Call(ctx, "workspace.list", map[string]any{}, &l); err != nil || len(l.Workspaces) != 1 {
+			return nil
+		}
+		return l.Workspaces[0].Terms
+	}
 
-	c.Call(ctx, "term.input", map[string]any{"termId": primary, "data": b64("exit\n")}, nil)
-	waitFor(t, "split becomes primary", func() bool {
+	c.Call(ctx, "term.input", map[string]any{"termId": first, "data": b64("exit\n")}, nil)
+	waitFor(t, "the first pane closes, the workspace stays", func() bool { return slices.Equal(termsOf(), []string{split}) })
+	if err := c.Call(ctx, "term.attach", map[string]any{"termId": first}, nil); !isCode(err, rpc.CodeNotFound) {
+		t.Errorf("the ended pane should be closed: %v", err)
+	}
+	// 残ったペインから分けて、古いほうを閉じる
+	other := createTerm(t, c, map[string]any{"workspaceId": id})
+	if err := c.Call(ctx, "term.close", map[string]any{"termId": split}, nil); err != nil {
+		t.Fatalf("close a pane: %v", err)
+	}
+	if got := termsOf(); !slices.Equal(got, []string{other}) {
+		t.Fatalf("panes after close: %v", got)
+	}
+	// 最後のペインを閉じると、ワークスペースが閉じる
+	if err := c.Call(ctx, "term.close", map[string]any{"termId": other}, nil); err != nil {
+		t.Fatalf("close the last pane: %v", err)
+	}
+	var l wsList
+	if err := c.Call(ctx, "workspace.list", map[string]any{}, &l); err != nil || len(l.Workspaces) != 0 {
+		t.Errorf("the workspace should close with its last pane: %+v %v", l, err)
+	}
+	if err := c.Call(ctx, "term.attach", map[string]any{"termId": other}, nil); !isCode(err, rpc.CodeNotFound) {
+		t.Errorf("the last pane should be closed: %v", err)
+	}
+}
+
+// シェルのペインが終わっても、同じワークスペースの、コマンドが終わって残したペイン（keepOnExit）は残る
+// （残したペインも 1 つのペインとして数えるので、ワークスペースは閉じない）。
+func TestTermKeptPaneOutlivesShellPane(t *testing.T) {
+	_, sock := start(t)
+	c, nt := termClient(t, sock)
+	ctx := context.Background()
+	var created struct {
+		ID     string `json:"id"`
+		TermID string `json:"termId"`
+	}
+	if err := c.Call(ctx, "workspace.create", map[string]any{"argv": []string{"/bin/sh", "-c", "printf kept-out"}, "name": "worker"}, &created); err != nil {
+		t.Fatal(err)
+	}
+	split := createTerm(t, c, map[string]any{"workspaceId": created.ID})
+	waitFor(t, "the command ends", func() bool {
+		for _, raw := range nt.all("term.exit") {
+			var e struct {
+				TermID string `json:"termId"`
+			}
+			json.Unmarshal(*raw, &e)
+			if e.TermID == created.TermID {
+				return true
+			}
+		}
+		return false
+	})
+	c.Call(ctx, "term.input", map[string]any{"termId": split, "data": b64("exit\n")}, nil)
+	waitFor(t, "the shell pane closes, the kept pane stays", func() bool {
 		var l wsList
 		if err := c.Call(ctx, "workspace.list", map[string]any{}, &l); err != nil || len(l.Workspaces) != 1 {
 			return false
 		}
-		return l.Workspaces[0].Primary == split && len(l.Workspaces[0].Terms) == 0
+		return slices.Equal(l.Workspaces[0].Terms, []string{created.TermID})
 	})
-	if err := c.Call(ctx, "term.attach", map[string]any{"termId": primary}, nil); !isCode(err, rpc.CodeNotFound) {
-		t.Errorf("old primary should be closed: %v", err)
+	if err := c.Call(ctx, "term.restart", map[string]any{"termId": created.TermID}, nil); err != nil {
+		t.Errorf("restart the kept pane: %v", err)
 	}
-	// 昇格したので term.close は断られ、終わればワークスペースが閉じる（もう昇格させるものが無い）
-	if err := c.Call(ctx, "term.close", map[string]any{"termId": split}, nil); !isCode(err, rpc.CodeDenied) {
-		t.Errorf("close promoted: %v", err)
-	}
-	c.Call(ctx, "term.input", map[string]any{"termId": split, "data": b64("exit\n")}, nil)
-	waitFor(t, "closed with the last shell", func() bool {
-		var l wsList
-		return c.Call(ctx, "workspace.list", map[string]any{}, &l) == nil && len(l.Workspaces) == 0
-	})
 }
 
 // term.create の split の誤りは、小さすぎるときだけ busy。ほかは not_found と invalid_params。
 func TestTermSplitErrorCodes(t *testing.T) {
 	_, sock := start(t)
 	c, _ := termClient(t, sock)
-	id, primary := createWS(t, c)
+	id, first := createWS(t, c)
 	call := func(split map[string]any) error {
 		return c.Call(context.Background(), "term.create", map[string]any{"workspaceId": id, "cols": 80, "rows": 24, "shell": "/bin/sh", "split": split}, nil)
 	}
 	if err := call(map[string]any{"target": "t999", "dir": "right"}); !isCode(err, rpc.CodeNotFound) {
 		t.Errorf("missing target: %v", err)
 	}
-	if err := call(map[string]any{"target": primary, "dir": "diagonal"}); !isCode(err, rpc.CodeInvalidParams) {
+	if err := call(map[string]any{"target": first, "dir": "diagonal"}); !isCode(err, rpc.CodeInvalidParams) {
 		t.Errorf("bad dir: %v", err)
 	}
 }

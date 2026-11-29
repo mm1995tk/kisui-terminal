@@ -5,6 +5,7 @@ import {
   selectedPane,
   type PaneCell,
 } from "../../../features/terminal/paneMap.ts";
+import type { Direction } from "../../../features/terminal/grid.ts";
 import { T } from "../../../i18n/index.ts";
 import {
   ModalCard,
@@ -16,11 +17,12 @@ import { KeyFooter } from "../../components/KeyFooter.tsx";
 import { openKeyList } from "../commands/KeyListDialog.tsx";
 import {
   splitDirKey,
-  terminalWindowHints,
+  terminalWindowFooter,
   terminalWindowKey,
 } from "./terminalWindowKey.ts";
 import styles from "./TerminalWindow.module.css";
 
+const DIRECTIONS: readonly Direction[] = ["left", "right", "up", "down"];
 const cellId = (id: string) => `terminal-window-pane-${id}`;
 const pct = (v: number) => `${v * 100}%`;
 
@@ -39,10 +41,10 @@ function kindLabel(kind: PaneCell["kind"]): string {
 }
 
 /**
- * ターミナルのタブの窓（リーダーの `a`。#457）。今のターミナルのタブのペインを、画面と同じ配置の地図として並べ、
- * 1 つを選んで操作する（フォーカスを移す・分ける・隣と入れ替える・閉じる・プライマリ以外を隠す・リサイズモードに入る）。
- * ワークスペースの窓と同じく、選ぶだけでは実際のフォーカスは動かない。分ける・入れ替える・閉じる・隠すは押したときに行い、窓は開いたまま（結果が地図に出る）。
- * タブを作る・閉じる・名前を変える・移すは、ここには置かない（ワークスペースの窓。リーダーの `t` `n`）。
+ * ターミナルのタブの Dialog（リーダーの `a`。#457）。今のターミナルのタブのペインを、画面と同じ配置の地図として並べ、
+ * 1 つを選んで操作する（フォーカスを移す・分ける・隣と入れ替える・閉じる・フォーカスしているペインだけを出す・リサイズモードに入る）。
+ * Workspace switcher と同じく、選ぶだけでは実際のフォーカスは動かない。分ける・入れ替える・閉じる・隠すは押したときに行い、Dialog は開いたまま（結果が地図に出る）。
+ * タブを作る・閉じる・名前を変える・移すは、ここには置かない（Workspace switcher。リーダーの `t` `n`）。
  * キーは terminalWindowKey.ts、決まりは docs/key-design.md。ペインを 1 回押すと選ぶだけで、ダブルクリックでフォーカスを移す（Enter と同じ）。
  */
 export function TerminalWindow(props: {
@@ -60,10 +62,10 @@ export function TerminalWindow(props: {
   accent?: string;
   /** 選んだペインにフォーカスを移して閉じる（Enter・ダブルクリック） */
   onFocusPane: (id: string) => void;
-  /** 窓を閉じて、リサイズモードに入る（r） */
+  /** Dialog を閉じて、リサイズモードに入る（r） */
   onResize: () => void;
   /**
-   * 閉じる（Esc・窓の外を押した）。acted は、窓の中で操作（分ける・入れ替える・閉じる・隠す）をしたか。
+   * 閉じる（Esc・Dialog の外を押した）。acted は、Dialog の中で操作（分ける・入れ替える・閉じる・隠す）をしたか。
    * していれば、開く前にフォーカスがあった所が、閉じた・隠したペインのことがあるので、呼んだ側が今のペインにキーを向け直す。
    */
   onCancel: (acted: boolean) => void;
@@ -74,17 +76,27 @@ export function TerminalWindow(props: {
   const selected = () => selectedPane(cells(), want());
   // 分ける向きを待っているか（s のあと）
   const [splitting, setSplitting] = createSignal(false);
-  // できなかった理由（プライマリは閉じられない、など）。次のキーで消す
+  // できなかった理由（隠せるペインが無い、など）と、次に押すキーの案内。次のキーで消す
   const [note, setNote] = createSignal<string>();
   let acted = false;
 
-  function close(id: string) {
+  /** Key footer に出す、今効く操作（terminalWindowKey.ts の terminalWindowFooter） */
+  const footer = createMemo(() => {
+    const id = selected();
     const c = cells().find((x) => x.id === id);
-    if (!c) return;
-    if (c.primary) {
-      setNote(T("termWindow.note.primary"));
-      return;
-    }
+    return terminalWindowFooter({
+      splitting: splitting(),
+      empty: cells().length === 0,
+      swappable:
+        id !== undefined &&
+        DIRECTIONS.some(
+          (d) => props.terminals.paneNeighbor(id, d) !== undefined,
+        ),
+      canZoom: props.terminals.canZoom(),
+    });
+  });
+
+  function close(id: string) {
     if (props.terminals.closePane(id)) acted = true;
   }
 
@@ -95,13 +107,13 @@ export function TerminalWindow(props: {
     if (splitting()) {
       const k = splitDirKey(e);
       if (!k) return;
-      // Esc は、分けるのをやめるだけ（窓は閉じない。ModalCard に渡さない）
+      // Esc は、分けるのをやめるだけ（Dialog は閉じない。ModalCard に渡さない）
       e.preventDefault();
       setSplitting(false);
       setNote(undefined);
       if (k.kind === "dir") {
         acted = true;
-        // 足したペインを選ぶ（足せなかった理由は、右下のお知らせに出る）
+        // 足したペインを選ぶ（足せなかった理由は、右下の Notice に出る）
         void props.terminals.splitPane(k.dir, id).then((added) => {
           if (added !== undefined) setWant(added);
         });
@@ -166,17 +178,14 @@ export function TerminalWindow(props: {
               )}
             </Show>
           }
-          items={terminalWindowHints({
-            splitting: splitting(),
-            empty: cells().length === 0,
-          })}
+          rows={footer()}
         />
       }
     >
       <Show
         when={cells().length > 0}
         fallback={
-          // ペインを出せない（そのタブのマシンにつながっていない）。フォーカスは窓そのものにあり、Esc は ModalCard が受ける
+          // ペインを出せない（そのタブのマシンにつながっていない）。フォーカスは Dialog そのものにあり、Esc は ModalCard が受ける
           <CardBody>
             <CardText role="status">{T("termWindow.empty")}</CardText>
           </CardBody>
@@ -223,9 +232,6 @@ export function TerminalWindow(props: {
                     <span class={styles.kind}>{kindLabel(c.kind)}</span>
                   </Show>
                   <span class={styles.marks}>
-                    <Show when={c.primary}>
-                      <span class={styles.mark}>{T("termWindow.primary")}</span>
-                    </Show>
                     <Show when={c.active}>
                       <span class={styles.mark} data-focused="">
                         {T("termWindow.focused")}

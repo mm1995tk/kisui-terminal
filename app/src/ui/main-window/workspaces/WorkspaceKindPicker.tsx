@@ -3,7 +3,7 @@ import { createSignal, For, type JSX } from "solid-js";
 
 import { KeyFooter } from "../../components/KeyFooter.tsx";
 import { ModalCard, CardTitle } from "../../components/Card.tsx";
-import { basicHints } from "../../../features/commands/placeKeys.ts";
+import { pickOnlyRows } from "../../../features/commands/placeKeys.ts";
 import { openKeyList } from "../commands/KeyListDialog.tsx";
 import { moveRow, pickerKey } from "../../../features/sessions/machineList.ts";
 
@@ -15,9 +15,9 @@ const KINDS: readonly WorkspaceKind[] = ["terminal", "browser"];
 const rowId = (i: number) => `kind-picker-row-${i}`;
 
 /**
- * ワークスペースの種類（ターミナルかブラウザか）を選ぶ窓（リーダーの `w n`。内蔵ブラウザを有効にしているとき。#257）。
+ * ワークスペースの種類（ターミナルかブラウザか）を選ぶ Dialog（リーダーの `w n`。内蔵ブラウザを有効にしているとき。#257）。
  * j / k で選び、Enter かダブルクリックで onChoose、Esc かボタンで onCancel を呼ぶ。
- * 窓のキーは、マシンを選ぶ窓（MachinePicker.tsx）と同じ（machineList.ts の pickerKey）。決まりは docs/key-design.md。
+ * Dialog のキーは、マシンを選ぶ Dialog（MachinePicker.tsx）と同じ（machineList.ts の pickerKey）。決まりは docs/key-design.md。
  */
 export function WorkspaceKindPicker(props: {
   onChoose: (kind: WorkspaceKind) => void;
@@ -40,11 +40,7 @@ export function WorkspaceKindPicker(props: {
       label={T("kindPicker.label")}
       width={560}
       onCancel={props.onCancel}
-      footer={
-        <KeyFooter
-          items={basicHints({ decide: T("basic.decide"), end: "cancel" })}
-        />
-      }
+      footer={<KeyFooter rows={pickOnlyRows(T("kindPicker.foot.kind"))} />}
       header={<CardTitle>{T("kindPicker.title")}</CardTitle>}
     >
       <div class="machine-dialog">

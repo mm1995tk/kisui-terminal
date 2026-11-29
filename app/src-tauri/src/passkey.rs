@@ -3,18 +3,20 @@
 //!
 //! 流れ:
 //! 1. 内蔵ブラウザのページ（設定の `[gui.browser] passkey_sites` に書いたサイト）が `navigator.credentials.get` か `create` で
-//!    パスキーを求めると、ページに入れたスクリプト（browser_passkey.js）が `kisui-passkey:` の URL で殻に知らせる
-//!    （browser.rs の on_new_window が受ける。nonce が合うものだけ）。
+//!    パスキーを求めると、ページに入れたスクリプトが `kisui-passkey:` の URL で殻に知らせる
+//!    （browser.rs の on_new_window が受ける。nonce が合うものだけ）。スクリプトは 2 つ。ページの世界で動く
+//!    browser_passkey.js が求めを捕まえ、ページの外の世界で動く browser_passkey_tell.js（nonce を持つ）が殻に知らせる
+//!    （nonce をページのスクリプトに読ませないため。browser.rs の頭の説明）。
 //! 2. 殻は、そのタブの今の URL（一番上のフレーム）の host が設定の項目に当たれば（`site_matches`）、その URL を外のブラウザで開き、
 //!    「その項目のログインを待っている」と覚える（`WAIT` の間）。ページには NotAllowedError を返す。
 //! 3. 外のブラウザの拡張機能（#207）がログインした後の Cookie を native messaging で送る。ブラウザが起動する受け口
-//!    （この実行ファイルを `--native-messaging-host` で起動したもの。`run_host`）が、それを窓の Unix ソケットに渡す。
-//! 4. 窓は、待っているサイトの Cookie だけを、内蔵ブラウザの共有のデータに入れ、移る前のタブを開き直す。開くのは、外のブラウザの
+//!    （この実行ファイルを `--native-messaging-host` で起動したもの。`run_host`）が、それを Window の Unix ソケットに渡す。
+//! 4. Window は、待っているサイトの Cookie だけを、内蔵ブラウザの共有のデータに入れ、移る前のタブを開き直す。開くのは、外のブラウザの
 //!    タブがログインを終えた URL（拡張機能が `url` で送る。待っているサイトのものだけ）。無ければ移る前の URL（`reopen_url`）。
 //!
-//! 受け口から窓への経路（Unix ソケット）は、データのフォルダの `passkey/`（自分だけが入れる 0700 のフォルダ）に置き、
+//! 受け口から Window への経路（Unix ソケット）は、データのフォルダの `passkey/`（自分だけが入れる 0700 のフォルダ）に置き、
 //! つないだ相手のユーザーが自分と同じかも確かめる（ほかのユーザーは Cookie を差し込めず、一覧も読めない）。
-//! さらに、窓が外のブラウザに移ったサイトの Cookie だけを、移ってから `WAIT` の間に 1 回だけ受ける。
+//! さらに、Window が外のブラウザに移ったサイトの Cookie だけを、移ってから `WAIT` の間に 1 回だけ受ける。
 //! 同じユーザーのほかのプログラムは、受け口を真似れば、その間に限って Cookie を差し込める。ただし同じユーザーのプログラムは、
 //! もともと内蔵ブラウザの Cookie の置き場（同じユーザーのファイル）を直接読み書きできるので、この経路で広がる害は無い。
 
@@ -33,14 +35,16 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use tauri::webview::cookie::{time::OffsetDateTime, Cookie, SameSite};
-use tauri::{AppHandle, Manager, Url};
+use tauri::{AppHandle, Emitter, Manager, Url};
 
 use crate::config::GuiConfig;
 
 /// ページのスクリプトが殻に知らせる URL の scheme。
 pub const SCHEME: &str = "kisui-passkey";
-/// ページに入れるスクリプト。
-const SCRIPT: &str = include_str!("browser_passkey.js");
+/// ページに入れるスクリプト（ページの世界で動かす。パスキーの求めを捕まえる。nonce は持たない）。
+const PAGE_SCRIPT: &str = include_str!("browser_passkey.js");
+/// ページに入れるスクリプト（ページの外の世界で動かす。捕まえた求めを殻に知らせる）。
+const TELL_SCRIPT: &str = include_str!("browser_passkey_tell.js");
 /// ブラウザが受け口として起動したとき（登録のファイルの指すスクリプトが付ける）の引数。続けてソケットのパス。
 pub const HOST_FLAG: &str = "--native-messaging-host";
 /// 受け口につないでよい Firefox の拡張機能（#207 の拡張機能の `browser_specific_settings.gecko.id`）。
@@ -218,11 +222,19 @@ pub fn is_request(u: &Url, nonce: &str) -> bool {
             .any(|(k, v)| k == "n" && v.as_ref() == nonce)
 }
 
-/// ページに入れるスクリプト（nonce・サイトの一覧・続けて知らせない間隔を埋めたもの）。
-pub fn script(nonce: &str, sites: &[String]) -> String {
+/// ページの世界で動かすスクリプト（サイトの一覧を埋めたもの）。パスキーの求めを捕まえ、`tell_script` に知らせる。
+/// ページのスクリプトから中身を読めるので、nonce は入れない。
+pub fn page_script(sites: &[String]) -> String {
+    let s = serde_json::to_string(sites).unwrap_or_else(|_| "[]".into());
+    PAGE_SCRIPT.replace("__KISUI_PASSKEY_SITES__", &s)
+}
+
+/// ページの外の世界で動かすスクリプト（nonce・サイトの一覧・続けて知らせない間隔を埋めたもの）。`page_script` が捕まえた
+/// 求めを、殻に知らせる。
+pub fn tell_script(nonce: &str, sites: &[String]) -> String {
     let n = serde_json::to_string(nonce).unwrap_or_else(|_| "\"\"".into());
     let s = serde_json::to_string(sites).unwrap_or_else(|_| "[]".into());
-    SCRIPT
+    TELL_SCRIPT
         .replace("__KISUI_NONCE__", &n)
         .replace("__KISUI_PASSKEY_SITES__", &s)
         .replace(
@@ -528,7 +540,7 @@ fn command() -> (&'static str, Vec<&'static str>) {
     }
 }
 
-// ---- 窓の受け口（Unix ソケット） ----
+// ---- Window の受け口（Unix ソケット） ----
 
 /// つないだ相手のユーザー。
 #[cfg(target_os = "linux")]
@@ -598,7 +610,7 @@ fn socket_dir(app: &AppHandle) -> Option<PathBuf> {
     Some(app.path().app_data_dir().ok()?.join(DIR))
 }
 
-/// 窓の受け口を作り、受け付けるスレッドを始める。
+/// Window の受け口を作り、受け付けるスレッドを始める。
 fn serve(app: &AppHandle, dir: &Path, passkey: Arc<Passkey>) -> std::io::Result<PathBuf> {
     private_dir(dir)?;
     let sock = dir.join(SOCK);
@@ -638,7 +650,10 @@ fn serve_one(app: &AppHandle, p: &Passkey, stream: UnixStream) {
     let _ = writeln!(w, "{reply}");
 }
 
-/// Cookie を内蔵ブラウザの共有のデータに入れ、移る前のタブで `reopen`（開き直す URL。`reopen_url`）を開き、窓を前に出す。
+/// 内蔵ブラウザに入れた Cookie が、渡したとおりの属性で入らなかった知らせ（中身は食い違いの行の並び。Cookie の値は含まない）。
+const EVENT_COOKIE_MISMATCH: &str = "browser-cookie-mismatch";
+
+/// Cookie を内蔵ブラウザの共有のデータに入れ、移る前のタブで `reopen`（開き直す URL。`reopen_url`）を開き、Window を前に出す。
 fn apply_cookies(
     app: &AppHandle,
     w: &Waiting,
@@ -656,8 +671,21 @@ fn apply_cookies(
     let Some(v) = any else {
         return Err("no browser tab is open".into());
     };
-    for c in cookies {
-        v.set_cookie(c).map_err(|e| e.to_string())?;
+    replace_cookies(&v, &cookies)?;
+    // 渡したとおりの属性で入ったかを、読み戻して確かめる（cookie_check.rs）。食い違っても入れたものはそのままにし、
+    // ログと Notice に出す（ログインは続ける。直すには wry の写し方を見直す）
+    let problems = match v.cookies() {
+        Ok(stored) => crate::cookie_check::check(&cookies, &stored)
+            .iter()
+            .map(crate::cookie_check::Mismatch::line)
+            .collect(),
+        Err(e) => vec![format!("could not read the cookies back: {e}")],
+    };
+    if !problems.is_empty() {
+        for p in &problems {
+            eprintln!("kisui-terminal: passkey: cookie not stored as sent: {p}");
+        }
+        let _ = app.emit_to("main", EVENT_COOKIE_MISMATCH, &problems);
     }
     if let Some(t) = tab {
         t.navigate(reopen.clone()).map_err(|e| e.to_string())?;
@@ -666,6 +694,88 @@ fn apply_cookies(
         let _ = win.set_focus();
     }
     Ok(())
+}
+
+/// 外のブラウザから写した `cookies` を、同じ名前・domain・path の Cookie を消してから WebView に入れる。
+fn replace_cookies(v: &tauri::Webview, cookies: &[Cookie<'static>]) -> Result<(), String> {
+    // 入れる前に、同じ名前・domain・path の Cookie を消す。macOS の実機では、HttpOnly の Cookie が既にあると、HttpOnly で
+    // ない Cookie を入れても置き換わらなかった（HttpOnly が同じ `HSID` は置き換わった）。#276 を直す前の版が誤って
+    // Secure・HttpOnly で入れた Google の `SAPISID` などは、ログインを写し直しても残り、ページのスクリプトが読めない
+    // ままになる（#476）。
+    // 消すときは、入れる Cookie でなく、いま入っている Cookie を読み戻して、その属性で渡す（入れる Cookie の属性では
+    // 消えなかった。cookie_check.rs の `to_delete`）。wry の `delete_cookie`・`set_cookie`・`cookies` は、WebView が
+    // 終わったと知らせるまで待って返るので、ふつうは消し終わってから入れる。ただし macOS の wry は約 1 秒で待つのを
+    // やめて時間切れの Err を返し、WebKit は消す処理を別のスレッドで続ける。そのまま入れると、入れた後に消す処理が
+    // 走り、入れたばかりの Cookie が消えうる。なので、消すのが Err なら、消えたのを読み戻して確かめてから入れる
+    // （`wait_until_deleted`）。
+    // 消すのは手当てなので、読めない・消せないときもログに出して入れるほうへ進む（入った後の属性は、呼ぶ側の `apply_cookies` が読み戻して確かめる）
+    let mut stored = match v.cookies() {
+        Ok(s) => Some(s),
+        Err(e) => {
+            eprintln!(
+                "kisui-terminal: passkey: could not read the cookies before setting them: {e}"
+            );
+            None
+        }
+    };
+    for c in cookies {
+        let old = match &stored {
+            Some(s) => crate::cookie_check::to_delete(c, s),
+            // 読めなければ、入れる Cookie そのもので消してみる（入っている Cookie と属性が同じなら消える）
+            None => vec![c.clone()],
+        };
+        let mut failed = false;
+        for o in &old {
+            if let Err(e) = v.delete_cookie(o.clone()) {
+                eprintln!(
+                    "kisui-terminal: passkey: could not delete cookie {} before setting it: {e}",
+                    c.name()
+                );
+                failed = true;
+            }
+        }
+        if failed {
+            wait_until_deleted(v, &old);
+        }
+        v.set_cookie(c.clone()).map_err(|e| e.to_string())?;
+        if let Some(s) = &mut stored {
+            crate::cookie_check::remember_set(s, c);
+        }
+    }
+    Ok(())
+}
+
+/// 消すのが Err を返したとき、消した Cookie が読み戻しから無くなるのを待つ上限。
+const DELETE_WAIT: Duration = Duration::from_secs(3);
+/// 消えたかを読み直す間。
+const DELETE_POLL: Duration = Duration::from_millis(100);
+
+/// `deleted`（`delete_cookie` に渡した Cookie）が WebView から無くなるまで、読み戻して待つ（上限 `DELETE_WAIT`）。
+/// 上限を過ぎたら、ログに出して戻る（入れるほうへ進む。入った後の属性は読み戻しで確かめる）。
+///
+/// 写す Cookie の中に、同じ名前・path で `.google.com` のものと host だけの `google.com` のものの両方があると、
+/// `deleted` には、もう一方の書き方の Cookie を写す Cookie の domain で作り直したものも入る。それは WebView では
+/// 消えないが、読み戻しでは domain の書き方を見分けられないので、上限まで待つ。消えたものだけを見分けて早く抜ける
+/// 手は無く、待ちを短くすると、消す処理が入れた後に走る（この関数で防ぎたいこと）ので、上限までの待ちを取る。
+fn wait_until_deleted(v: &tauri::Webview, deleted: &[Cookie<'static>]) {
+    let deadline = Instant::now() + DELETE_WAIT;
+    loop {
+        // network process が遅くて時間切れになったときに来るので、読み直しを詰めて送らず、間を空ける
+        std::thread::sleep(DELETE_POLL);
+        // `cookies` は WebView の答えを待つあいだ、イベントループを回す
+        if let Ok(now) = v.cookies() {
+            if !crate::cookie_check::still_stored(deleted, &now) {
+                return;
+            }
+        }
+        if Instant::now() >= deadline {
+            eprintln!(
+                "kisui-terminal: passkey: cookies were still stored {}s after deleting them; setting the new ones anyway",
+                DELETE_WAIT.as_secs()
+            );
+            return;
+        }
+    }
 }
 
 // ---- ブラウザが起動する受け口（native messaging のホスト） ----
@@ -699,7 +809,7 @@ fn write_message(w: &mut impl Write, v: &Value) -> std::io::Result<()> {
     w.flush()
 }
 
-/// 窓に 1 つのメッセージを渡し、答えを受ける。
+/// Window に 1 つのメッセージを渡し、答えを受ける。
 fn forward(sock: &Path, msg: &Value) -> Value {
     let Ok(mut s) = UnixStream::connect(sock) else {
         return error("not-running", "kisui-terminal is not running");
@@ -717,7 +827,7 @@ fn forward(sock: &Path, msg: &Value) -> Value {
     }
 }
 
-/// 受け口の本体。標準入力のメッセージを窓に渡し、答えを標準出力に返す。終了コードを返す。
+/// 受け口の本体。標準入力のメッセージを Window に渡し、答えを標準出力に返す。終了コードを返す。
 pub fn run_host(sock: &Path) -> i32 {
     let mut stdin = std::io::stdin().lock();
     let mut stdout = std::io::stdout().lock();
@@ -850,7 +960,7 @@ fn uninstall(name: &str, home: &Path, config_home: Option<&Path>) {
     }
 }
 
-/// 起動したときに呼ぶ。設定にサイトがあれば、窓の受け口を作り、登録のファイルを置き、状態を `app` に持たせる。
+/// 起動したときに呼ぶ。設定にサイトがあれば、Window の受け口を作り、登録のファイルを置き、状態を `app` に持たせる。
 /// 無ければ、前に置いた登録のファイルを消す。
 pub fn setup(app: &AppHandle, cfg: Option<&GuiConfig>) {
     let home = std::env::var_os("HOME").map(PathBuf::from);
@@ -935,15 +1045,29 @@ mod tests {
     }
 
     #[test]
-    fn script_has_the_nonce_and_sites() {
-        let s = script("abc\"</script>", &sites());
+    fn tell_script_has_the_nonce_and_sites() {
+        let s = tell_script("abc\"</script>", &sites());
         assert!(!s.contains("__KISUI_"));
         assert!(s.contains(r#"const nonce = "abc\"</script>";"#), "{s}");
         assert!(s.contains(r#"const sites = ["github.com","dash.cloudflare.com"];"#));
         assert!(s.contains("const interval = 3000;"), "{s}");
         // 殻の受ける URL の形で知らせる
-        assert!(SCRIPT.contains("\"kisui-passkey://passkey?n=\""));
-        assert!(!SCRIPT.contains("location.href"));
+        assert!(TELL_SCRIPT.contains("\"kisui-passkey://passkey?n=\""));
+        assert!(!TELL_SCRIPT.contains("location.href"));
+    }
+
+    // ページの世界で動かすスクリプトは、ページのスクリプトから中身を読めるので、nonce を持たず、殻にも直接は知らせない。
+    // 外の世界のスクリプトが受けるのと同じ名前のイベントで知らせる
+    #[test]
+    fn page_script_has_the_sites_but_no_nonce() {
+        let s = page_script(&sites());
+        assert!(!s.contains("__KISUI_"), "{s}");
+        assert!(s.contains(r#"const sites = ["github.com","dash.cloudflare.com"];"#));
+        assert!(!PAGE_SCRIPT.contains("__KISUI_NONCE__"));
+        assert!(!PAGE_SCRIPT.contains("kisui-passkey://"));
+        assert!(!PAGE_SCRIPT.contains("window.open"));
+        assert!(PAGE_SCRIPT.contains(r#"new Ev("kisui-passkey")"#));
+        assert!(TELL_SCRIPT.contains(r#""kisui-passkey","#));
     }
 
     #[test]
@@ -1259,7 +1383,7 @@ mod tests {
         d
     }
 
-    // 受け口は、ソケットの向こうの窓にメッセージを渡し、答えを返す。窓が無ければ not-running
+    // 受け口は、ソケットの向こうの Window にメッセージを渡し、答えを返す。Window が無ければ not-running
     #[test]
     fn the_host_forwards_to_the_socket() {
         let d = temp_dir("forward");

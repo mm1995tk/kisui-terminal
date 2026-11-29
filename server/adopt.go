@@ -21,7 +21,7 @@ type adoption struct {
 	primaryLn   *net.UnixListener // nil なら serve-primary.rpc を新しく開く
 	primaryPath string
 	links       []*primaryLink // 名乗った shj の接続
-	gone        []*primaryShj  // 接続を受け取らなかった shj（前の serve の中で切れた）。Serve で忘れる
+	gone        []*paneShj     // 接続を受け取らなかった shj（前の serve の中で切れた）。Serve で忘れる
 }
 
 // Adopt は、fd 3（f）でつながった古い serve から状態を受け取って、引き継いだ Server を作る。
@@ -184,8 +184,8 @@ func (s *Server) adoptTerms(st *handoverState, ft *fdTable) error {
 			return fmt.Errorf("terminal %s: bad state", ht.ID)
 		}
 		t := &terminal{
-			mgr: m, id: ht.ID, pid: ht.PID, cwd: ht.Cwd, wsID: ht.Workspace, primary: ht.Primary, keepOnExit: ht.KeepOnExit, token: ht.Token,
-			cols: ht.Cols, rows: ht.Rows, title: ht.Title, name: ht.Name, alive: ht.Alive,
+			mgr: m, id: ht.ID, pid: ht.PID, cwd: ht.Cwd, wsID: ht.Workspace, keepOnExit: ht.KeepOnExit, token: ht.Token,
+			cols: ht.Cols, rows: ht.Rows, title: ht.Title, name: ht.Name, ancestors: ht.Ancestors, alive: ht.Alive,
 			ring: make([]byte, ringSize), base: ht.RingStart, total: ht.RingStart,
 			feed: newScreenFeed(s.log, ht.Rows, ht.Cols),
 		}
@@ -214,18 +214,32 @@ func (s *Server) adoptTerms(st *handoverState, ft *fdTable) error {
 	return nil
 }
 
-// adoptWorkspaces はワークスペースとプライマリの shj を作り直す。
+// adoptWorkspaces はワークスペースと、連携している shj を作り直す。
 func (s *Server) adoptWorkspaces(st *handoverState) {
 	w := s.ws
 	w.next, w.nextExtra, w.focus = st.NextWorkspace, st.NextExtra, st.Focus
 	for _, hw := range st.Workspaces {
-		x := &wsState{id: hw.ID, seq: hw.Seq, root: hw.Root, kind: hw.Kind, label: hw.Label, primary: hw.Primary, extras: slices.Clone(hw.Extras)}
+		x := &wsState{id: hw.ID, seq: hw.Seq, focus: hw.Focus, focusTerm: hw.FocusTerm, label: hw.Label, shell: hw.Shell, gws: hw.Gws, extras: slices.Clone(hw.Extras)}
 		if validLayout(hw.Layout) {
 			x.layout = hw.Layout
 		}
-		if hw.Shj != nil {
-			x.shj = &primaryShj{Socket: hw.Shj.Socket, PID: hw.Shj.PID, File: hw.Shj.File, Diff: hw.Shj.Diff, wsID: hw.ID,
-				panes: slices.Clone(hw.Shj.Panes), extras: slices.Clone(hw.Shj.Extras)}
+		shjs := hw.Shjs
+		if len(shjs) == 0 && hw.Shj != nil { // #551 より前の serve（版 1）から：連携は、そのときのプライマリターミナルの shj だけ
+			shjs = []handoverShj{*hw.Shj}
+		}
+		for _, hs := range shjs {
+			if hs.Pane == "" {
+				hs.Pane = hw.Primary
+			}
+			if x.shjIn(hs.Pane) != nil {
+				continue // 1 つのペインに 1 つまで
+			}
+			c := &paneShj{Pane: hs.Pane, Socket: hs.Socket, PID: hs.PID, File: hs.File, Diff: hs.Diff, wsID: hw.ID,
+				panes: slices.Clone(hs.Panes), extras: slices.Clone(hs.Extras)}
+			x.shjs = append(x.shjs, c)
+			if hs.Linked {
+				x.linked = c
+			}
 		}
 		w.reg[x.id] = x
 	}
@@ -243,25 +257,34 @@ func (s *Server) adoptLinks(st *handoverState, ft *fdTable) error {
 		ad.primaryPath = st.PrimaryPath
 	}
 	w := s.ws
-	linked := map[string]bool{}
+	linked := map[*paneShj]bool{}
 	for _, hl := range st.Links {
 		c, err := ft.conn(hl.FD, "shj")
 		if err != nil {
 			return err
 		}
-		x := w.reg[hl.Workspace]
-		if x == nil || x.shj == nil || linked[hl.Workspace] {
+		var claim *paneShj
+		if x := w.reg[hl.Workspace]; x != nil {
+			pane := hl.Pane
+			if pane == "" && len(x.shjs) == 1 { // #551 より前の serve（版 1）から：ワークスペースの shj は 1 つだけ
+				pane = x.shjs[0].Pane
+			}
+			claim = x.shjIn(pane)
+		}
+		if claim == nil || linked[claim] {
 			c.Close() // 渡されても持ち主がいない。切れば shj はつなぎ直さずに終わったことになる
 			continue
 		}
 		l := newPrimaryLink(c, hl.Pending)
-		l.claim = x.shj
+		l.claim = claim
 		ad.links = append(ad.links, l)
-		linked[hl.Workspace] = true
+		linked[claim] = true
 	}
-	for id, x := range w.reg {
-		if x.shj != nil && !linked[id] {
-			ad.gone = append(ad.gone, x.shj)
+	for _, x := range w.reg {
+		for _, c := range x.shjs {
+			if !linked[c] {
+				ad.gone = append(ad.gone, c)
+			}
 		}
 	}
 	return nil
@@ -295,6 +318,14 @@ func (s *Server) startAdopted(ad *adoption) {
 	s.startAdoptedProxy()
 	for _, claim := range ad.gone {
 		s.ws.releaseShj(claim)
+	}
+	// 終わっているのに残っているペインは、残す印（keepOnExit）のあるものを除いて閉じる。この serve は、終わったペインを自分で
+	// 閉じる（termExited）。#552 より前の serve は、分割したターミナルを閉じるのを Window に任せていたので、Window が
+	// つながっていない間に終わったものが残っていることがある
+	for _, t := range s.terms.all() {
+		if !t.isAlive() {
+			s.ws.termExited(t)
+		}
 	}
 }
 

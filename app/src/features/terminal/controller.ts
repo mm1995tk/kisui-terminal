@@ -1,6 +1,6 @@
 // フォーカスしているワークスペースのターミナルのペイン（F1・F4）の持ち物と操作。
 // マシンごと・ワークスペースごとのターミナル（TermGroups。作るのは features/sessions/controller.ts）のうち、フォーカスしているものを出す。
-// プライマリ以外のペインを隠す（Ctrl+Shift+M）・shj の頼みでペインを出す・ペインを分けて足す、を受け持つ。
+// フォーカスしているペインだけを出す（Ctrl+Shift+M）・shj の頼みでペインを出す・ペインを分けて足す、を受け持つ。
 // 画面にも Tauri にも触らない。キーをターミナルに向けるのは、受け取った focusTerminal に頼む。
 import { T } from "../../i18n/index.ts";
 import { createEffect, createSignal, untrack, type Accessor } from "solid-js";
@@ -21,7 +21,7 @@ import { paneCells } from "./paneMap.ts";
 /** createTerminals が返す持ち物。 */
 export type Terminals = ReturnType<typeof createTerminals>;
 
-/** ターミナルのペインの持ち物を作る。フォーカスしているワークスペースのペインの並びを出し、プライマリ以外を隠す・ペインを分けて足すを受け持つ。 */
+/** ターミナルのペインの持ち物を作る。フォーカスしているワークスペースのペインの並びを出し、フォーカスしているペインだけを出す・ペインを分けて足すを受け持つ。 */
 export function createTerminals(deps: {
   sessions: Accessor<Record<string, Session>>;
   workspaces: Accessor<Record<string, Workspace[]>>;
@@ -44,49 +44,50 @@ export function createTerminals(deps: {
       : undefined;
   };
   const termList = () => termGroup()?.list ?? [];
-  // プライマリ以外の欄を隠しているワークスペース（マシンとワークスペースの組）。GUI だけで持つ。隠した欄のターミナルは止めない
+  // フォーカスしているペインだけを出しているワークスペース（マシンとワークスペースの組）。GUI だけで持つ。隠した欄のターミナルは止めない。
+  // 出すのは、その時々のキーを向けているペイン（TermGroup の active。ターミナルでも、ターミナルでないペインでも）。
+  // shj が動いているかには依らない（#551）
   const [zoomedWs, setZoomedWs] = createSignal<
     ReadonlyMap<string, { target: string; id: WorkspaceId }>
   >(new Map());
   const wsKey = (target: string, id: WorkspaceId) =>
     JSON.stringify([target, id]);
-  /** そのワークスペースのプライマリで shj が動いているか */
-  const primaryShjOn = (target: string, id: WorkspaceId) =>
-    !!workspaces()[target]?.find((w) => w.id === id)?.primaryShj;
+  /** そのワークスペースに、隠せるペインがあるか（ペインが 2 つ以上）。ワークスペースが無ければ false */
+  const canZoomWs = (target: string, id: WorkspaceId) => {
+    const w = workspaces()[target]?.find((x) => x.id === id);
+    return !!w && 1 + w.terms.length + (w.extras?.length ?? 0) > 1;
+  };
+  /** ワークスペース（target, id）が、フォーカスしているペインだけを出しているか */
+  const isZoomed = (target: string, id: WorkspaceId) =>
+    zoomedWs().has(wsKey(target, id)) && canZoomWs(target, id);
   const zoomed = () => {
     const f = focus();
-    return (
-      !!f &&
-      zoomedWs().has(wsKey(f.target, f.id)) &&
-      primaryShjOn(f.target, f.id)
-    );
+    return !!f && isZoomed(f.target, f.id);
   };
-  // プライマリの shj が終わったら（#549 の primaryShj が null）、隠していた欄を出す
+  // ペインが 1 つになった・ワークスペースが閉じたら、隠している状態を忘れる（あとから足したペインが、隠れたまま始まらないように）
   createEffect(() => {
     void workspaces();
     const cur = untrack(zoomedWs);
-    const keep = [...cur].filter(([, v]) => primaryShjOn(v.target, v.id));
+    const keep = [...cur].filter(([, v]) => canZoomWs(v.target, v.id));
     if (keep.length !== cur.size) setZoomedWs(new Map(keep));
   });
   /**
-   * ワークスペース（target, id）のプライマリ以外の欄を隠す・戻す。プライマリで shj が動いていなければ何もしない。
-   * 隠すときはプライマリを使う欄にする。そのワークスペースにフォーカスしているときだけ、キーを向け直す。
+   * ワークスペース（target, id）で、フォーカスしているペインだけを出す・全部を戻す。ペインが 1 つなら何もしない。
+   * キーを向けているペインは変えない。そのワークスペースにフォーカスしているときだけ、キーを向け直す。
    */
   function zoomWs(
     target: string,
     id: WorkspaceId,
     on: boolean | "toggle",
   ): boolean {
-    if (!primaryShjOn(target, id)) return false;
+    if (!canZoomWs(target, id)) return false;
     const k = wsKey(target, id);
     const was = zoomedWs().has(k);
     const want = on === "toggle" ? !was : on;
     if (want === was) return want;
     const next = new Map(zoomedWs());
-    if (want) {
-      next.set(k, { target, id });
-      termGroups.get(target)?.get(id)?.setActive(0);
-    } else next.delete(k);
+    if (want) next.set(k, { target, id });
+    else next.delete(k);
     setZoomedWs(next);
     const f = untrack(focus);
     if (f && f.target === target && f.id === id) focusTerminal();
@@ -96,6 +97,21 @@ export function createTerminals(deps: {
   function setZoom(on: boolean | "toggle" = "toggle"): boolean {
     const f = focus();
     return f ? zoomWs(f.target, f.id, on) : false;
+  }
+  /**
+   * shj が端末のコマンドの欄を隠した（muxBackend の hide）。その shj のペイン（termId）にキーを向けて、
+   * そのペインだけを出す（termId が無ければ、キーを向けているペインのまま）。
+   */
+  function paneHide(target: string, id: WorkspaceId, termId?: string) {
+    const g = termGroups.get(target)?.get(id);
+    if (g) {
+      if (termId !== undefined && !g.activate(termId)) return; // そのペインはもう無い
+    }
+    const was = zoomedWs().has(wsKey(target, id));
+    // 隠し始めたときは、zoomWs がキーを向け直す。すでに隠していた・隠せない（ペインが 1 つ）ときは、ここで向け直す
+    if (zoomWs(target, id, true) && !was) return;
+    const f = untrack(focus);
+    if (f && f.target === target && f.id === id) focusTerminal();
   }
   /** shj が端末のコマンドで欄を出した（muxBackend の show・split）。隠していれば戻し、その欄にキーを向ける。 */
   function paneShow(target: string, id: WorkspaceId, termId: string) {
@@ -119,7 +135,7 @@ export function createTerminals(deps: {
     if (!f || f.target !== target || f.id !== id) return;
     focusTerminal();
   }
-  // 隠している間（zoomed）はつまみが出ないので、境界も無いものとする
+  // 隠している間（zoomed）はつまみが出ないので、Pane border も無いものとする
   const termBars = () => (zoomed() ? [] : (termGroup()?.bars ?? []));
 
   /** フォーカスしているワークスペースの、ターミナルでない欄（動画）の中身を取る関数。 */
@@ -145,7 +161,7 @@ export function createTerminals(deps: {
     // 隠している欄があれば先に戻す（足した欄が見えないままになるため）
     setZoom(false);
     const g = termGroup();
-    // フォルダは shj が決める（ワークスペースのフォルダ。未定なら start_dir）
+    // フォルダは kisui serve が決める（分けるペインのシェルの cwd。分からなければ start_dir）
     if (!g || !(await g.add(dir, target))) return undefined;
     focusTerminal();
     return g.activeId;
@@ -156,12 +172,12 @@ export function createTerminals(deps: {
     void splitPane(dir);
   }
 
-  // ---- ターミナルのタブの窓（リーダーの a。#457）。窓で選んだ欄（id）に操作する ----
+  // ---- ターミナルのタブの Dialog（リーダーの a。#457）。Dialog で選んだ欄（id）に操作する ----
 
-  /** 窓に出す、今のターミナルのタブのペインの地図（paneMap.ts）。 */
+  /** Dialog に出す、今のターミナルのタブのペインの地図（paneMap.ts）。 */
   const panes = () => paneCells(termGroup(), zoomed());
 
-  /** 欄 id から dir の向きの隣の欄の id（窓で選ぶ欄を動かす）。隣が無ければ undefined。 */
+  /** 欄 id から dir の向きの隣の欄の id（Dialog で選ぶ欄を動かす）。隣が無ければ undefined。 */
   const paneNeighbor = (id: string, dir: Direction): string | undefined =>
     termGroup()?.neighborOf(dir, id)?.to;
 
@@ -169,7 +185,7 @@ export function createTerminals(deps: {
   const swapPane = (id: string, dir: Direction): boolean =>
     termGroup()?.swap(dir, id) ?? false;
 
-  /** 欄 id を閉じる。プライマリターミナルは閉じず false。 */
+  /** 欄 id を閉じる（どの欄も閉じられる。最後のターミナルなら、タブごと閉じる）。その欄が無ければ false。 */
   const closePane = (id: string): boolean =>
     termGroup()?.closePane(id) ?? false;
 
@@ -178,16 +194,16 @@ export function createTerminals(deps: {
     const f = focus();
     const g = termGroup();
     if (!f || !g) return false;
-    if (g.list[0]?.id !== id) zoomWs(f.target, f.id, false);
+    if (g.activeId !== id) zoomWs(f.target, f.id, false);
     if (!g.activatePane(id)) return false;
     focusTerminal();
     return true;
   }
 
-  /** プライマリ以外の欄を隠せるか（フォーカスしているワークスペースのプライマリで shj が動いているときだけ）。 */
+  /** フォーカスしているペインだけを出せるか（フォーカスしているワークスペースに、ペインが 2 つ以上あるとき）。 */
   const canZoom = () => {
     const f = focus();
-    return !!f && primaryShjOn(f.target, f.id);
+    return !!f && canZoomWs(f.target, f.id);
   };
 
   return {
@@ -202,9 +218,12 @@ export function createTerminals(deps: {
     termActiveExtra,
     termBars,
     zoomed,
+    isZoomed,
+    canZoomWs,
     zoomWs,
     setZoom,
     paneShow,
+    paneHide,
     paneShowExtra,
     /** shj が動画などのペインを出した回数（ツリーで押したファイルの返事で、動画のペインから奪い返さないため） */
     extraShown: () => extraShown,

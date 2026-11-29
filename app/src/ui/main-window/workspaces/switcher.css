@@ -1,26 +1,41 @@
-/* ワークスペースを切り替える窓（WorkspaceSwitcher.tsx。リーダーの w）。カードは card.css。
+/* Workspace switcher（WorkspaceSwitcher.tsx。リーダーの w）。カードは card.css。
    左に全ワークスペース、右に選んでいる行のタブの一覧（サイドバーのタブの行 .tab-row を、sidebar.css のまま使う）。 */
 
-/* 窓の大きさは、メインのウィンドウの幅と高さの 60% に固定する（中身の数では伸び縮みしない）。
-   小さすぎ・大きすぎにならないよう、上限と下限を付ける（画面が小さければ、画面に収まる大きさまで縮む） */
+/* Dialog の大きさは、メインのウィンドウの幅と高さの 60% にする（中身の数では伸び縮みしない）。
+   小さすぎ・大きすぎにならないよう、上限と下限を付ける（画面が小さければ、画面に収まる大きさまで縮む）。
+   高さを固定するのは中身の段（.card-content）で、Dialog 全体ではない。Key footer は状態で行の数が変わる（ワークスペースの列は 2 行、
+   タブの列は 1 行など）。Dialog 全体の高さを固定すると、Key footer が伸び縮みするたびに中身の段が縮み伸びし、列を移るだけで一覧が動く。
+   上端も、真ん中に寄せず決まった位置に置く（真ん中に寄せると、Key footer が伸びた分の半分だけ Dialog が上へずれ、中身が動く）。
+   Key footer が 2 行のとき、Dialog の高さがウィンドウのおよそ 60% になり、上下の真ん中に来る */
 .card-modal:has(.switcher) {
+  /* Key footer が 2 行のときの Dialog の高さ */
+  --switcher-height: clamp(420px, 60vh, 900px);
+  /* 中身の段の外の高さ（Key footer が 2 行のとき）：見出し（およそ 50px）と Key footer（およそ 71px）。
+     card.css の見出しや Key footer の余白・字の大きさを変えたら、ここも測り直す（ずれても一覧は動かず、Dialog の大きさが少し変わるだけ） */
+  --switcher-chrome-height: calc(50px + 71px);
+  --switcher-top: max(
+    var(--space-16),
+    calc((100vh - var(--switcher-height)) / 2)
+  );
   box-sizing: border-box;
   width: clamp(640px, 60vw, 1200px);
-  height: clamp(420px, 60vh, 900px);
-  max-height: calc(100vh - 2 * var(--space-16));
-  margin: auto;
+  max-height: calc(100vh - var(--switcher-top) - var(--space-16));
+  margin: var(--switcher-top) auto auto;
 }
-/* 中身の高さは窓が決める。一覧のスクロールは、列の中でする */
+/* 中身の段の高さ。Dialog の高さから、中身の段の外の高さ（見出しと 2 行の Key footer）を引いたもの。
+   画面が小さくて Dialog が max-height に当たるときだけ、ここが縮む。一覧のスクロールは、列の中でする */
 .card-modal:has(.switcher) .card-content {
+  flex: 0 1 auto;
+  height: calc(var(--switcher-height) - var(--switcher-chrome-height));
   overflow: hidden;
 }
-/* 高さを決めた窓（上）に収め、左右の列の中でスクロールする。.machine-dialog は縮まない形（card.css）なので、ここで縮めてよいと書く */
+/* 高さを決めた Dialog（上）に収め、左右の列の中でスクロールする。.card-content の子は縮まない決まり（card.css）なので、ここで縮めてよいと書く */
 .switcher {
   flex: 1;
   min-height: 0;
 }
 
-/* 左右の 2 列を半分ずつにする。右の列は、余白を取らず、窓の右端・見出しの線・下の段の線までいっぱいに使い、左の線だけを残す。
+/* 左右の 2 列を半分ずつにする。右の列は、余白を取らず、Dialog の右端・見出しの線・Key footer の線までいっぱいに使い、左の線だけを残す。
    左で選んでいる行は、右の列と同じ地の色・同じ枠の線にし、その所だけ右の列の左の線を消して、1 枚につながって見せる */
 .switcher-cols {
   display: grid;
@@ -40,7 +55,7 @@
   position: relative;
   z-index: 1;
 }
-/* 一覧だけがスクロールし、「ワークスペースを作る」は左の列の下端に固定する */
+/* 一覧だけがスクロールし、「ワークスペースを作る」は左側の列の下端に固定する */
 .switcher-left .card-rows {
   flex: 1;
   padding: 8px 0 4px 8px;
@@ -136,11 +151,8 @@
   --health-pending: var(--gh-yellow);
   --health-down: var(--gh-text-dim);
   --row-bg: var(--gh-bg-side);
-  --row-shown-bg: color-mix(
-    in srgb,
-    var(--gh-bg-raised) 70%,
-    var(--gh-bg-side)
-  );
+  /* 各ワークスペースで出しているタブに薄い地の色は付けない（カーソルの塗りと見分けにくい。今いるタブは緑の帯で示す。#547） */
+  --row-shown-bg: var(--gh-bg-side);
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -196,7 +208,7 @@
 }
 
 /* 右のタブの行のドラッグ（tabMoveDrag.ts。#308）。つかんだ行の写しがポインタについて動き、入る位置に線を出す。
-   写しと線は窓（dialog）の中に置き、画面に固定する。ポインタは通す（下の行を調べるため） */
+   写しと線は Dialog（dialog）の中に置き、画面に固定する。ポインタは通す（下の行を調べるため） */
 .tab-drag-ghost {
   position: fixed;
   z-index: 3;
@@ -229,15 +241,21 @@
   background: var(--gh-bg-side);
   outline: none;
 }
-/* いまキーが効いている列の、選んでいる行の左端に、色の線を出す */
+/* カーソル（キーで選んでいる行）は、いまキーが効いている列の行だけ、青い塗りと枠で示す */
 .switcher-cols[data-col="ws"] .switch-row[aria-selected="true"] {
-  box-shadow: inset 3px 0 0 var(--card-accent);
+  border-color: var(--gh-accent);
+  background: var(--gh-bg-selected);
 }
 .switcher-cols[data-col="tab"] .switch-tabs .tab-row[data-selected] {
-  box-shadow: inset 3px 0 0 var(--card-accent);
+  --row-bg: var(--gh-bg-selected);
+  border-color: var(--gh-accent);
+}
+/* 今いるタブ（を持つワークスペースの行）は、塗らずに左端の緑の帯で示す。右のタブの行の帯は sidebar.css の .tab-row[data-current] */
+.switch-row[data-current] {
+  box-shadow: inset 5px 0 0 var(--gh-green);
 }
 
-/* 左の列の一番下の、新しいワークスペースの名前の入力欄（n・「ワークスペースを作る」）。行と同じ枠の中で、入力欄が幅いっぱいを使う */
+/* 左側の列の一番下の、新しいワークスペースの名前の入力欄（n・「ワークスペースを作る」）。行と同じ枠の中で、入力欄が幅いっぱいを使う */
 .switch-create {
   cursor: default;
 }
@@ -356,39 +374,14 @@
   outline: 1px dashed var(--card-field-border);
   outline-offset: -2px;
 }
-
-/* 右の列の一番下の、作るタブの種類を選ぶ一覧（SwitcherNewTabKinds.tsx）：見出しの下に、種類を 1 行ずつ。行の左に、その種類に決める字 */
-.switch-newkind {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-  padding: 2px 0 2px 8px;
-  cursor: default;
+/* 帯は box-shadow で描くので、同じ行の別の box-shadow（落とす先の枠・つかんだ行の影）は、帯と並べて書き直す */
+.switch-row[data-current][data-drop-target] {
+  box-shadow:
+    inset 5px 0 0 var(--gh-green),
+    inset 0 0 0 1px var(--card-accent);
 }
-.switch-newkind-title {
-  color: var(--gh-text-muted);
-  font-size: 12px;
-}
-.switch-newkind-list {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.switch-newkind-list li {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 8px;
-  border-radius: 4px;
-  font-size: 12px;
-  cursor: pointer;
-}
-.switch-newkind-list li[data-cursor] {
-  background: var(--gh-bg-hover);
-  box-shadow: inset 2px 0 0 var(--card-accent);
+.switch-row[data-current][data-dragging] {
+  box-shadow:
+    inset 5px 0 0 var(--gh-green),
+    var(--shadow-raised);
 }

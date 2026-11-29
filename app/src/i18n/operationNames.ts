@@ -4,7 +4,9 @@
 // ja.ts でも en.ts と同じ英語の文にする。操作の名前とは次のもの。
 //   ボタン・メニューの項目・リーダーの案内に並ぶ操作の名前・キーの一覧（?）の操作の名前・
 //   キーの案内（「select」「cancel」など）・見出し（ダイアログやポップアップの題）
-// 説明の文（ヒント・お知らせ・エラー・確認の文・案内の説明）は、日本語にする。
+// 説明の文（ヒント・Notice・エラー・確認の文・案内の説明）は、日本語にする。
+// Dialog の Key footer（KeyFooter）の行の見出し（`<Dialog>.foot.<名前>`。「選んでいるタブ」など、その行の操作が何に効くか）は説明の文で、日本語の Dialog では日本語、
+// 英語の Dialog では英語。行の中の操作（`<Dialog>.keys.<名前>`）は操作の名前で、どちらの言語でも英語（#487）。
 //
 // 迷ったら「その言葉でその操作を指すか」で決める。指すなら操作の名前（ここに足す）。
 // i18n.test.ts が、ここにあるキーの ja.ts の文が en.ts と同じことを確かめる。
@@ -42,7 +44,18 @@ const OPERATION_NAME_KEYS: readonly Key[] = [
   "closeWorkspace.title",
   "installCard.title",
   "addMachine.title",
+  "termSettings.title",
+  "paneGrant.title",
+  "paneGrant.allow",
+  "paneGrant.end",
+  "paneApproval.title.open",
+  "paneApproval.title.op",
+  "paneApproval.deny",
+  "paneApproval.allow",
+  "paneApproval.allowQuiet",
+  "paneApproval.allowAsk",
   "clipboardAsk.title",
+  "clipboardAsk.history.title",
   "mascot.title",
   "transfer.write.title",
   "transfer.read.title",
@@ -52,6 +65,9 @@ const OPERATION_NAME_KEYS: readonly Key[] = [
   "dialog.tree.newFile",
   "dialog.tree.newDir",
   "db.picker.title",
+  "dbConn.title.add",
+  "dbConn.title.edit",
+  "dbConn.title.remove",
   "db.propose.title",
   "db.elevate.title",
   "db.export.title",
@@ -70,6 +86,9 @@ const OPERATION_NAME_KEYS: readonly Key[] = [
   "deleteDialog.yes",
   "closeWorkspace.yes",
   "addMachine.add",
+  "termSettings.save",
+  "dbConn.save",
+  "dbConn.remove",
   "update.later",
   "update.install",
   "askpass.cancel",
@@ -113,8 +132,6 @@ const OPERATION_NAME_KEYS: readonly Key[] = [
   "proxy.edit.forward",
   "proxy.edit.cancel",
   "sidebar.addDb",
-  "db.picker.open",
-  "db.export.do",
   "history.label",
   "machineDialog.label",
   "askpass.label",

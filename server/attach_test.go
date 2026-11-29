@@ -149,7 +149,7 @@ func TestTermAttachSeqJoinsOutput(t *testing.T) {
 			t.Fatal(err)
 		}
 		data, _ := base64.StdEncoding.DecodeString(p.Data)
-		if p.TermID != id || p.Seq <= a.Seq { // ワークスペースのプライマリターミナルの出力も届く
+		if p.TermID != id || p.Seq <= a.Seq { // ワークスペースの最初のターミナルの出力も届く
 			continue
 		}
 		if start := p.Seq - int64(len(data)); start != next {

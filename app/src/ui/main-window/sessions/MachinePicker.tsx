@@ -3,7 +3,7 @@ import { For, type JSX } from "solid-js";
 
 import { KeyFooter } from "../../components/KeyFooter.tsx";
 import { ModalCard, CardTitle } from "../../components/Card.tsx";
-import { basicHints } from "../../../features/commands/placeKeys.ts";
+import { pickOnlyRows } from "../../../features/commands/placeKeys.ts";
 import { openKeyList } from "../commands/KeyListDialog.tsx";
 import {
   pickerKey,
@@ -14,9 +14,9 @@ import { createRowSelection } from "./rowSelection.ts";
 const rowId = (i: number) => `machine-picker-row-${i}`;
 
 /**
- * ワークスペースを作るマシンを選ぶ窓（リーダーの `w n`）。rows のマシンを並べ、j / k で選び、Enter かダブルクリックで
+ * ワークスペースを作るマシンを選ぶ Dialog（リーダーの `w n`）。rows のマシンを並べ、j / k で選び、Enter かダブルクリックで
  * onChoose、Esc かボタンで onCancel を呼ぶ。並べるのはつながっているマシンだけで、それを選ぶのは呼んだ側。
- * マシンが 1 つしか無ければ、呼んだ側がこの窓を出さずに作る。窓のキーは machineList.ts の pickerKey、決まりは docs/key-design.md。
+ * マシンが 1 つしか無ければ、呼んだ側がこの Dialog を出さずに作る。Dialog のキーは machineList.ts の pickerKey、決まりは docs/key-design.md。
  */
 export function MachinePicker(props: {
   rows: MachineRow[];
@@ -44,11 +44,7 @@ export function MachinePicker(props: {
       label={T("picker.label")}
       width={560}
       onCancel={props.onCancel}
-      footer={
-        <KeyFooter
-          items={basicHints({ decide: T("picker.keys.create"), end: "cancel" })}
-        />
-      }
+      footer={<KeyFooter rows={pickOnlyRows(T("picker.foot.machine"))} />}
       header={<CardTitle>{T("picker.title")}</CardTitle>}
     >
       <div class="machine-dialog">

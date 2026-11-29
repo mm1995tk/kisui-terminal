@@ -1,15 +1,15 @@
-// 足したマシンの記録。サイドバーに出るのは「ローカル」と、ここに記録したマシンだけ。
-// 記録の形は、{ target, name? } の配列を JSON にしたもの（target は ssh の行き先。name は付けた名前）。
-// 置き場所は webview の localStorage（Tauri のアプリごとに残る。消えたらマシンを足し直す）。
+// Dialog のマシンの一覧と、その決まり。サイドバーに出るのは「ローカル」と、設定ファイルの [[gui.machines]] のマシンだけ。
+// 一覧を持つのは設定ファイル（config.toml に config.local.toml を重ねたもの）で、Dialog で足す・名前を変える・外すと、
+// 殻が config.local.toml を書き換える（config_list.rs。config.toml には書かない）。ここは、書く前の確かめと、一覧の組み立てを持つ。
 //
-// 以前は「前回ワークスペースがあったマシン」だけを記録していた（キー shijimi-editor.lastTargets）。
-// 足したマシンの記録がまだ無いときだけ、その記録を引き継ぐ。
+// 前の版は、Window で足したマシンを webview の localStorage（キー shijimi-editor.machines。その前は shijimi-editor.lastTargets）に
+// 記録していた。その記録は、この版で最初に起動したときに config.local.toml に移す（moveRecords.ts）。ここの loadMachines は、そのときだけ読む。
 
 import type { KeyValueStore } from "../keyValueStore.ts";
 import { LOCAL } from "./shell.ts";
 import { T, inAllLangs } from "../../i18n/index.ts";
 
-/** 設定ファイルで決めたマシンを変えようとしたときの理由。 */
+/** config.toml にだけ書いたマシンを変えようとしたときの理由。 */
 export const fixedReason = (): string => T("machine.fixedReason");
 
 /** 「ローカル」の表示名。 */
@@ -18,19 +18,24 @@ export const localLabel = (): string => T("machine.local");
 /** 「ローカル」の名前（どの言語のものも。言語を切り替えたあとで、名前が重ならないようにする）。 */
 const localLabels = (): string[] => inAllLangs("machine.local");
 
-/** 足したマシン 1 台。 */
+/** Dialog のマシン 1 台。 */
 export interface Machine {
   /** ssh の行き先（~/.ssh/config のホスト名など） */
   target: string;
   /** 付けた名前。無ければ target を出す */
   name?: string;
-  /** 設定ファイルで決めたマシン。外せず、名前も変えられない（保存もしない） */
+  /** config.toml にだけ書いたマシン。Dialog からは外せず、名前も変えられない（Dialog は config.toml に書かない） */
   fixed?: boolean;
+  /**
+   * このマシンのペインが `kisui pane … --machine` で指してよいマシンの名前（設定ファイルの `allow_pane_to`）。
+   * 設定ファイルの一覧（fromConfig）だけが付ける。Dialog からは書かない。
+   */
+  allowPaneTo?: string[];
 }
 
-/** localStorage のキー。値は Machine の JSON 配列。 */
+/** 前の版の、Window で足したマシンの記録（localStorage のキー。値は Machine の JSON 配列）。config.local.toml に移すときだけ読む。 */
 export const MACHINES_KEY = "shijimi-editor.machines";
-/** 以前の記録のキー（つなぎ先の JSON 配列）。引き継ぐときだけ読む。 */
+/** もっと前の版の記録のキー（つなぎ先の JSON 配列）。MACHINES_KEY が無いときだけ、移すために読む。 */
 export const LEGACY_KEY = "shijimi-editor.lastTargets";
 
 /** ssh の引数に渡してよい行き先か（殻の valid_host と同じ決まり）。理由を返す。よければ undefined。 */
@@ -69,7 +74,7 @@ function parseList(v: unknown[]): Machine[] {
   return out;
 }
 
-/** 記録を読む。無い・壊れている・読めないときは空（以前の記録があれば、そこから引き継ぐ）。 */
+/** 前の版の記録を読む。無い・壊れている・読めないときは空（MACHINES_KEY が無ければ、LEGACY_KEY の記録を読む）。 */
 export function loadMachines(store: KeyValueStore | undefined): Machine[] {
   try {
     const cur = parse(store?.getItem(MACHINES_KEY));
@@ -89,18 +94,6 @@ export function loadMachines(store: KeyValueStore | undefined): Machine[] {
     // 読めなければ空
   }
   return [];
-}
-
-/** 記録を書く。保存できなくても動く（次の起動で消えるだけ）。 */
-export function saveMachines(
-  store: KeyValueStore | undefined,
-  machines: Machine[],
-): void {
-  try {
-    store?.setItem(MACHINES_KEY, JSON.stringify(machines));
-  } catch {
-    // 保存できなくても動く
-  }
 }
 
 /** 名前の前後の空白を除く。空なら名前なし。 */
@@ -159,11 +152,6 @@ export function renameMachine(
   };
 }
 
-/** マシンを外す。 */
-export function removeMachine(list: Machine[], target: string): Machine[] {
-  return list.filter((m) => m.target !== target || m.fixed);
-}
-
 /** サイドバーに出す名前。付けた名前、無ければ ssh の行き先。「ローカル」はそのまま。 */
 export function labelOf(list: Machine[], target: string): string {
   if (target === LOCAL) return localLabel();
@@ -190,45 +178,62 @@ export function filterCandidates(
 export interface ConfigMachine {
   ssh: string;
   name?: string | null;
+  /** config.local.toml の項目か（両方のファイルにあれば true）。Window が書き換えられるのは true のマシンだけ */
+  local?: boolean;
+  /** このマシンの新しいターミナルが始まるフォルダ（start_dir。termDefaults.ts）。書いていなければ無い */
+  startDir?: string | null;
+  /** このマシンの新しいターミナルのシェル（shell。termDefaults.ts）。書いていなければ無い */
+  shell?: string | null;
+  /** allow_pane_to：このマシンのペインが `--machine` で指してよいマシンの名前（省くと空） */
+  allowPaneTo?: string[] | null;
 }
 
-/**
- * サイドバーに出すマシンの一覧。設定ファイルのマシン（fixed）が先で、そのあとに GUI で足したマシン。
- * GUI で足したマシンのうち、設定ファイルと同じ ssh の行き先のものは、設定ファイルのほうを出す。
- * 名前が設定ファイルのマシンと重なる足したマシンは、表示の取り違えを避けるため出さない（記録は消さない）。
- */
-export function mergeMachines(
-  config: ConfigMachine[],
-  saved: Machine[],
-): Machine[] {
-  const fixed: Machine[] = config.map((c) =>
-    c.name
-      ? { target: c.ssh, name: c.name, fixed: true }
-      : { target: c.ssh, fixed: true },
-  );
-  const names = new Set(fixed.map((m) => m.name ?? m.target));
-  const rest = saved.filter(
-    (m) =>
-      !fixed.some((f) => f.target === m.target) &&
-      !names.has(m.name ?? m.target),
-  );
-  return [...fixed, ...rest];
+/** サイドバーに出すマシンの一覧（設定ファイルの順）。config.toml にだけ書いたマシンは fixed（Dialog から変えない）。 */
+export function fromConfig(config: ConfigMachine[]): Machine[] {
+  return config.map((c) => {
+    const m: Machine = c.name
+      ? { target: c.ssh, name: c.name }
+      : { target: c.ssh };
+    if (c.allowPaneTo?.length) m.allowPaneTo = c.allowPaneTo;
+    return c.local ? m : { ...m, fixed: true };
+  });
 }
 
-/**
- * localStorage に書く記録。設定ファイルのマシンは書かない（設定ファイルが持つ）。
- * 設定ファイルと重なって出ていない足したマシンの記録は、設定ファイルから消したときに戻るよう残す。
- */
-export function recordToSave(
-  next: Machine[],
-  saved: Machine[],
-  config: ConfigMachine[],
-): Machine[] {
-  const shown = mergeMachines(config, saved);
-  const hidden = saved.filter(
-    (m) => !shown.some((s) => s.target === m.target && !s.fixed),
+/** 殻が config.local.toml に書けなかった理由（config_list.rs の EditError）。 */
+export interface MachineEditError {
+  kind:
+    "exists" | "missing" | "entry" | "file" | "rejected" | "notdir" | "notexec";
+  /**
+   * 足す・変える・外す相手の ssh の行き先（exists・missing）、手元のマシンに書こうとした start_dir（notdir）・shell（notexec）、
+   * 設定の間違いと同じ形の説明（ほか）
+   */
+  detail: string;
+}
+
+/** 殻から来た、書けなかった理由（MachineEditError の形）か。 */
+export function isMachineEditError(e: unknown): e is MachineEditError {
+  return (
+    typeof e === "object" &&
+    e !== null &&
+    "kind" in e &&
+    typeof e.kind === "string" &&
+    "detail" in e
   );
-  return [...next.filter((m) => !m.fixed), ...hidden];
+}
+
+/** 殻が config.local.toml に書けなかった理由を、画面に出す 1 文にする（殻から来たもの以外も受ける）。 */
+export function machineEditError(e: unknown): string {
+  if (isMachineEditError(e)) {
+    const { kind, detail } = e;
+    if (kind === "exists") return T("machine.edit.exists", { ssh: detail });
+    if (kind === "missing") return T("machine.edit.missing", { ssh: detail });
+    if (kind === "notdir")
+      return T("termSettings.err.notDir", { path: detail });
+    if (kind === "notexec")
+      return T("termSettings.err.notExec", { path: detail });
+    return T("machine.edit.failed", { error: String(detail) });
+  }
+  return T("machine.edit.failed", { error: String(e) });
 }
 
 /** `kisui pane … --machine` で、GUI の動く手元の PC を指す名前（予約語。#344）。 */
@@ -240,7 +245,7 @@ const nameOf = (m: { target: string; name?: string }): string =>
 
 /**
  * `kisui pane … --machine name` のマシンの行き先。local は手元の PC（LOCAL）。ほかは、名前（付けた名前、無ければ ssh の行き先）が
- * name のマシン。無ければ undefined。名前が local のマシンは、手元の PC と区別できないので選ばない（設定ファイルならお知らせを出す）。
+ * name のマシン。無ければ undefined。名前が local のマシンは、手元の PC と区別できないので選ばない（設定ファイルなら Notice を出す）。
  */
 export function machineTarget(
   list: Machine[],
@@ -259,9 +264,78 @@ export function machineNames(list: Machine[]): string[] {
 }
 
 /**
- * 名前（付けた名前、無ければ ssh の行き先）が local のマシンの ssh の行き先（`--machine` で選べない。お知らせに出す）。
- * 設定ファイルのマシンも、GUI で足したマシン（足すときの確かめより前に足した記録）も。
+ * 名前（付けた名前、無ければ ssh の行き先）が local のマシンの ssh の行き先（`--machine` で選べない。Notice に出す）。
+ * Window で足したマシンも、設定ファイルに手で書いたマシンも。
  */
 export function localNamed(list: Machine[]): string[] {
   return list.filter((m) => nameOf(m) === LOCAL_MACHINE).map((m) => m.target);
+}
+
+/**
+ * マシン from（ssh の行き先。手元の PC は LOCAL）のペインの `kisui pane … --machine` を、マシン to に中継してよいか。
+ * 手元の PC からは、どのマシンにも中継する（そのマシンには、Window がもう ssh でつないでいる）。自分のマシンを指したものも通す。
+ * ssh 先のマシンからは、そのマシンの `allow_pane_to`（設定ファイル）に名前のある先にだけ中継する。書いていなければ、どこにも中継しない。
+ * 手元の PC（local）は、設定ファイルでは許せない（書いてあっても数えない）。Window の前の人が時間を決めて許している間（granted。
+ * paneGrant.ts）だけ中継する：手元の PC にペインを作らせると、そのマシンは手元の PC でコマンドを動かせるので、
+ * 書いたまま忘れられる設定には任せない。
+ * 中継を頼む通知は ssh 先の serve が作るので、頼んだ serve の言うことではなく、手元の設定で決める。
+ */
+export function paneRelayAllowed(
+  list: Machine[],
+  from: string,
+  to: string,
+  granted = false,
+): boolean {
+  if (from === LOCAL || from === to) return true;
+  if (to === LOCAL) return granted;
+  const allowed = list.find((m) => m.target === from)?.allowPaneTo ?? [];
+  return allowed.some(
+    (name) => name !== LOCAL_MACHINE && machineTarget(list, name) === to,
+  );
+}
+
+/**
+ * Window に頼むコマンド（`kisui tab` など。#511）が、Machine from（ssh の行き先。手元の PC は LOCAL）の Pane から、Machine to の
+ * Tab に届いてよいか。決まりは `--machine` と同じ（paneRelayAllowed）：手元の PC の Pane からは、どの Machine の Tab にも届く。
+ * リモートの Machine の Pane からは、その Machine の Tab と、その Machine の `allow_pane_to` に名前のある Machine の Tab にだけ届く。
+ * 手元の PC の Tab（Browser tab と Database tab は、どれも手元の PC の Tab として扱う）には、Window の前の人が時間を決めて
+ * 許している間（grantedLocal。paneGrant.ts）だけ届く（`allow_pane_to` の `local` は数えない）。`[server] pane_reach` は関係しない
+ * （Tab は Window のもので、どの Workspace の Tab にも届く）。
+ */
+export function windowReachAllowed(
+  list: Machine[],
+  from: string,
+  to: string,
+  grantedLocal: boolean,
+): boolean {
+  return paneRelayAllowed(list, from, to, grantedLocal);
+}
+
+/** Machine target（ssh の行き先。手元の PC は LOCAL）の、CLI での名前（`--machine` で選ぶ名前。手元の PC は local）。 */
+export function machineCliName(list: Machine[], target: string): string {
+  if (target === LOCAL) return LOCAL_MACHINE;
+  const m = list.find((x) => x.target === target);
+  return m ? nameOf(m) : target;
+}
+
+/**
+ * `allow_pane_to` に `local` を書いているマシンの名前（効かないので、Notice に出す）。
+ */
+export function localInAllowPaneTo(list: Machine[]): string[] {
+  return list.filter((m) => m.allowPaneTo?.includes(LOCAL_MACHINE)).map(nameOf);
+}
+
+/**
+ * `allow_pane_to` に書いてあるが、その名前のマシンが無いもの（書き間違い。Notice に出す）。
+ * マシンごとに、そのマシンの名前と、無い名前の一覧。
+ */
+export function unknownAllowPaneTo(
+  list: Machine[],
+): { machine: string; names: string[] }[] {
+  return list.flatMap((m) => {
+    const names = (m.allowPaneTo ?? []).filter(
+      (n) => machineTarget(list, n) === undefined,
+    );
+    return names.length > 0 ? [{ machine: nameOf(m), names }] : [];
+  });
 }

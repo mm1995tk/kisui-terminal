@@ -110,18 +110,18 @@ func needCwd(t *testing.T) {
 	}
 }
 
-// workspace.create はワークスペースとプライマリターミナルをすぐ作る。シェルは start_dir（無ければ ~）で始まり、
+// workspace.create はワークスペースと最初のターミナルをすぐ作る。シェルは start_dir（無ければ ~）で始まり、
 // ~ で始まったときもフォルダは ~ になる（git なし）。
 func TestWorkspaceCreateStartsInStartDir(t *testing.T) {
 	home := normalizePath(t.TempDir())
 	t.Setenv("HOME", home)
 	_, sock := startFast(t)
 	c, nt := termClient(t, sock)
-	id, primary := createWS(t, c)
+	id, first := createWS(t, c)
 
 	l := listWS(t, c)
 	x := l.find(id)
-	if x == nil || x.Folder == nil || *x.Folder != home || x.Kind == nil || *x.Kind != "cwd" || x.Name == nil || x.Primary != primary || len(x.Terms) != 0 {
+	if x == nil || x.Folder == nil || *x.Folder != home || x.Kind == nil || *x.Kind != "cwd" || x.Name == nil || len(x.Terms) != 1 || x.Terms[0] != first {
 		t.Fatalf("workspace: %+v", x)
 	}
 	if l.Focus != nil {
@@ -134,14 +134,13 @@ func TestWorkspaceCreateStartsInStartDir(t *testing.T) {
 			TermID      string `json:"termId"`
 			Cwd         string `json:"cwd"`
 			WorkspaceID string `json:"workspaceId"`
-			Primary     bool   `json:"primary"`
 		} `json:"terms"`
 	}
 	if err := c.Call(context.Background(), "term.list", map[string]any{}, &tl); err != nil || len(tl.Terms) != 1 {
 		t.Fatalf("terms: %+v %v", tl, err)
 	}
-	if tm := tl.Terms[0]; tm.TermID != primary || tm.Cwd != home || tm.WorkspaceID != id || !tm.Primary {
-		t.Errorf("primary: %+v", tm)
+	if tm := tl.Terms[0]; tm.TermID != first || tm.Cwd != home || tm.WorkspaceID != id {
+		t.Errorf("the first terminal: %+v", tm)
 	}
 	// 新しい要求は新しいワークスペースを作る（同じフォルダでも）。
 	id2, _ := createWS(t, c)
@@ -170,10 +169,10 @@ func TestWorkspaceStartDirInProjectAndSameFolder(t *testing.T) {
 	}
 }
 
-// プライマリターミナルが別のフォルダへ cd したら、ワークスペースのフォルダが切り替わる（新しいワークスペースは
+// フォーカスしているターミナルが別のフォルダへ cd したら、ワークスペースのフォルダが切り替わる（新しいワークスペースは
 // 増えず、id も変わらない）。~ と / へ移ると、そこに切り替わる。同じフォルダの中で移っても、
-// 切り替えない。分割したターミナルの cd は何も起こさない。
-func TestWorkspaceFollowsPrimaryCd(t *testing.T) {
+// 切り替えない。フォーカスしていないターミナルの cd は何も起こさない（ここでは、配置の最初のターミナルがフォーカスの元）。
+func TestWorkspaceFollowsFocusedCd(t *testing.T) {
 	needCwd(t)
 	home := normalizePath(t.TempDir())
 	t.Setenv("HOME", home)
@@ -182,21 +181,21 @@ func TestWorkspaceFollowsPrimaryCd(t *testing.T) {
 	srv, sock := startFast(t)
 	c, nt := termClient(t, sock)
 	ctx := context.Background()
-	id, primary := createWS(t, c)
+	id, first := createWS(t, c)
 	split := createTerm(t, c, map[string]any{"workspaceId": id})
 	if err := c.Call(ctx, "workspace.focus", map[string]any{"id": id}, nil); err != nil {
 		t.Fatal(err)
 	}
 
-	// 分割したターミナルの cd は何もしない。
+	// フォーカスしていないターミナルの cd は何もしない。
 	cd(t, c, split, repo)
 	time.Sleep(200 * time.Millisecond)
 	if f := folderOfWS(t, c, id); f != home {
 		t.Fatalf("a split terminal's cd changed the folder: %s", f)
 	}
 
-	// プライマリターミナルの cd でフォルダが決まる（サブフォルダからでも、.git のあるフォルダに）。
-	cd(t, c, primary, sub)
+	// フォーカスの元のターミナル（配置の最初）の cd でフォルダが決まる（サブフォルダからでも、.git のあるフォルダに）。
+	cd(t, c, first, sub)
 	waitFor(t, "folder", func() bool { return folderOfWS(t, c, id) == repo })
 	if n := len(listWS(t, c).Workspaces); n != 1 {
 		t.Fatalf("%d workspaces", n)
@@ -204,7 +203,7 @@ func TestWorkspaceFollowsPrimaryCd(t *testing.T) {
 	changed := len(nt.all("workspace.changed"))
 
 	// 同じフォルダの中の cd では何も起きない。
-	cd(t, c, primary, repo)
+	cd(t, c, first, repo)
 	time.Sleep(200 * time.Millisecond)
 	if len(nt.all("workspace.changed")) != changed {
 		t.Errorf("cd inside the folder switched it")
@@ -212,9 +211,9 @@ func TestWorkspaceFollowsPrimaryCd(t *testing.T) {
 
 	// ~ と / へ移ると、そこに切り替わる（git なし）。
 	for _, d := range []string{home, "/"} {
-		cd(t, c, primary, d)
+		cd(t, c, first, d)
 		waitFor(t, "cwd "+d, func() bool {
-			tm, _ := srv.terms.get(primary)
+			tm, _ := srv.terms.get(first)
 			tm.mu.Lock()
 			defer tm.mu.Unlock()
 			return tm.cwd == normalizePath(d)
@@ -227,10 +226,10 @@ func TestWorkspaceFollowsPrimaryCd(t *testing.T) {
 	}
 
 	// 別のプロジェクトへ cd すると切り替わる。
-	cd(t, c, primary, repo2)
+	cd(t, c, first, repo2)
 	waitFor(t, "switch", func() bool { return folderOfWS(t, c, id) == repo2 })
 	x := listWS(t, c).find(id)
-	if x == nil || len(x.Terms) != 1 || x.Terms[0] != split || x.Primary != primary {
+	if x == nil || len(x.Terms) != 2 || x.Terms[0] != first || x.Terms[1] != split {
 		t.Errorf("after switch: %+v", x)
 	}
 	var upd bool
@@ -258,7 +257,7 @@ func TestWorkspaceCdDoesNotMerge(t *testing.T) {
 	cd(t, c, pa, repo)
 	waitFor(t, "a", func() bool { return folderOfWS(t, c, a) == repo })
 	// b も同じフォルダへ。
-	pb := listWS(t, c).find(b).Primary
+	pb := listWS(t, c).find(b).Terms[0]
 	cd(t, c, pb, repo)
 	waitFor(t, "b", func() bool { return folderOfWS(t, c, b) == repo })
 	if n := len(listWS(t, c).Workspaces); n != 2 {
@@ -272,7 +271,7 @@ func TestWorkspaceClose(t *testing.T) {
 	srv, sock := startFastWith(t, func(o *Options) { o.StartDir = root })
 	c, nt := termClient(t, sock)
 	ctx := context.Background()
-	id, primary := createWS(t, c)
+	id, first := createWS(t, c)
 	split := createTerm(t, c, map[string]any{"workspaceId": id})
 	other, _ := createWS(t, c)
 
@@ -286,7 +285,7 @@ func TestWorkspaceClose(t *testing.T) {
 	if l.find(id) != nil || l.find(other) == nil {
 		t.Errorf("list: %+v", l)
 	}
-	for _, tm := range []string{primary, split} {
+	for _, tm := range []string{first, split} {
 		if _, err := srv.terms.get(tm); err == nil {
 			t.Errorf("terminal %s is still there", tm)
 		}
@@ -307,9 +306,9 @@ func TestWorkspaceCloseBusyWhenProgramRuns(t *testing.T) {
 	srv, sock := startFast(t)
 	c, _ := termClient(t, sock)
 	ctx := context.Background()
-	id, primary := createWS(t, c)
-	c.Call(ctx, "term.input", map[string]any{"termId": primary, "data": b64("sleep 60\n")}, nil)
-	tm, _ := srv.terms.get(primary)
+	id, first := createWS(t, c)
+	c.Call(ctx, "term.input", map[string]any{"termId": first, "data": b64("sleep 60\n")}, nil)
+	tm, _ := srv.terms.get(first)
 	waitFor(t, "program running", tm.busy)
 	err := c.Call(ctx, "workspace.close", map[string]any{"id": id}, nil)
 	if !isCode(err, rpc.CodeBusy) {
@@ -329,9 +328,9 @@ func TestWorkspaceCloseBusyWhenProgramRuns(t *testing.T) {
 	}
 }
 
-// ターミナルがプライマリしか無いワークスペースは、そのシェルが終わると閉じる（#453。画面ではターミナルのタブが閉じる）。
+// ターミナルが 1 つしか無いワークスペースは、そのシェルが終わると閉じる（#453。画面ではターミナルのタブが閉じる）。
 // exit でも Ctrl+D（EOF）でも同じ。ほかのワークスペースは残り、保存した一覧（次の起動で作り直すもの）からも消える。
-func TestWorkspaceClosesWhenPrimaryShellExits(t *testing.T) {
+func TestWorkspaceClosesWhenLastShellExits(t *testing.T) {
 	for name, input := range map[string]string{"exit": "exit\n", "ctrl+d": "\x04"} {
 		t.Run(name, func(t *testing.T) {
 			t.Setenv("HOME", normalizePath(t.TempDir()))
@@ -339,19 +338,19 @@ func TestWorkspaceClosesWhenPrimaryShellExits(t *testing.T) {
 			srv, sock := startFastWith(t, func(o *Options) { o.StatePath = state })
 			c, nt := termClient(t, sock)
 			ctx := context.Background()
-			id, primary := createWS(t, c)
+			id, first := createWS(t, c)
 			other, _ := createWS(t, c)
 			waitFor(t, "two saved", func() bool {
 				l, err := loadState(state)
 				return err == nil && len(l) == 2
 			})
 			// シェルがプロンプトを出して入力を読むようになってから送る（Ctrl+D は、読む前に届くと EOF にならない）
-			c.Call(ctx, "term.input", map[string]any{"termId": primary, "data": b64("printf 'rea''dy\\n'\n")}, nil)
+			c.Call(ctx, "term.input", map[string]any{"termId": first, "data": b64("printf 'rea''dy\\n'\n")}, nil)
 			waitFor(t, "shell reads", func() bool {
-				out, _ := nt.output(t, primary)
+				out, _ := nt.output(t, first)
 				return bytes.Contains(out, []byte("ready"))
 			})
-			c.Call(ctx, "term.input", map[string]any{"termId": primary, "data": b64(input)}, nil)
+			c.Call(ctx, "term.input", map[string]any{"termId": first, "data": b64(input)}, nil)
 			waitFor(t, "removed", func() bool {
 				for _, raw := range nt.all("workspace.changed") {
 					var m struct{ Removed []string }
@@ -365,11 +364,11 @@ func TestWorkspaceClosesWhenPrimaryShellExits(t *testing.T) {
 			if l.find(id) != nil || l.find(other) == nil {
 				t.Errorf("list: %+v", l)
 			}
-			if _, err := srv.terms.get(primary); err == nil {
+			if _, err := srv.terms.get(first); err == nil {
 				t.Error("the terminal of the closed workspace is still there")
 			}
 			// 終わったターミナルは開き直せない（タブはもう無い）
-			if err := c.Call(ctx, "term.restart", map[string]any{"termId": primary}, nil); !isCode(err, rpc.CodeNotFound) {
+			if err := c.Call(ctx, "term.restart", map[string]any{"termId": first}, nil); !isCode(err, rpc.CodeNotFound) {
 				t.Errorf("restart after the tab closed: %v", err)
 			}
 			waitFor(t, "one saved", func() bool {
@@ -385,9 +384,9 @@ func TestWorkspaceClosesWhenPrimaryShellExits(t *testing.T) {
 func TestWorkspaceClosesWhileNoClient(t *testing.T) {
 	srv, sock := startFast(t)
 	c, _ := termClient(t, sock)
-	id, primary := createWS(t, c)
+	id, first := createWS(t, c)
 	other, _ := createWS(t, c)
-	tm, err := srv.terms.get(primary)
+	tm, err := srv.terms.get(first)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -424,7 +423,7 @@ func TestTildePath(t *testing.T) {
 	}
 }
 
-// workspace.create の dir は、プライマリターミナルのシェルを始めるフォルダ。フォルダでない・絶対パスでないときは start_dir（~）。
+// workspace.create の dir は、最初のターミナルのシェルを始めるフォルダ。フォルダでない・絶対パスでないときは start_dir（~）。
 func TestWorkspaceCreateWithDir(t *testing.T) {
 	home := normalizePath(t.TempDir())
 	t.Setenv("HOME", home)
@@ -445,4 +444,11 @@ func TestWorkspaceCreateWithDir(t *testing.T) {
 			t.Errorf("dir %q: workspace %+v, want folder %q", tc.dir, x, tc.want)
 		}
 	}
+}
+
+// startFastAll は、ペインの中のコマンドが全部のペインに届く設定（[server] pane_reach = "all"）の startFast。
+// 届く範囲によらない動き（送る・読む・名前）を、別のワークスペースのペインどうしで確かめるテストが使う。
+func startFastAll(t *testing.T) (*Server, string) {
+	t.Helper()
+	return startFastWith(t, func(o *Options) { o.PaneReachAll = func() bool { return true } })
 }

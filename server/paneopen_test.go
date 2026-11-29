@@ -18,10 +18,10 @@ func TestPaneCmdOpenTab(t *testing.T) {
 	t.Setenv("HOME", normalizePath(t.TempDir()))
 	srv, sock := startFast(t)
 	c, nt := termClient(t, sock)
-	_, primary := createWS(t, c)
-	token := termToken(t, srv, primary)
+	_, first := createWS(t, c)
+	token := termToken(t, srv, first)
 	do := func(rq panecmd.Request) panecmd.Reply {
-		rq.Cmd, rq.Pane, rq.Token = "open-tab", primary, token
+		rq.Cmd, rq.Pane, rq.Token = "open-tab", first, token
 		return paneCmdDo(t, sock, rq)
 	}
 	sh, err := exec.LookPath("sh")
@@ -74,10 +74,10 @@ func TestPaneCmdOpenTab(t *testing.T) {
 		t.Fatal(err)
 	}
 	tm.mu.Lock()
-	name, isPrimary, dir := tm.name, tm.primary, tm.cwd
+	name, keep, dir := tm.name, tm.keepOnExit, tm.cwd
 	tm.mu.Unlock()
-	if name != "reviewer" || !isPrimary || dir != cwd {
-		t.Fatalf("the new tab: name %q primary %v cwd %q", name, isPrimary, dir)
+	if name != "reviewer" || !keep || dir != cwd {
+		t.Fatalf("the new tab: name %q keepOnExit %v cwd %q", name, keep, dir)
 	}
 	if err := c.Notify("pane.opened", map[string]any{"id": p.ID, "termId": created.TermID}); err != nil {
 		t.Fatal(err)

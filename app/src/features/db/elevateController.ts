@@ -1,6 +1,6 @@
-// DB の権限を、時間を決めて一時的に強める（#383）の操作：強める窓を出す（DB のタブの窓の `p`）・強める・時間の前に戻す（`P`）・
+// DB の権限を、時間を決めて一時的に強める（#383）の操作：強める Dialog を出す（DB のタブの Dialog の `p`）・強める・時間の前に戻す（`P`）・
 // 強めていることと残りの時間を DB のタブに出す。強めた状態を持つのは kisui serve（メモリだけ。止まる・引き継がれると元に戻る）で、
-// 窓は db.connections の答えから「誰の権限を、あと何秒強めているか」を覚え、時計で残りを数える。画面にも Tauri にも触らない。
+// Window は db.connections の答えから「誰の権限を、あと何秒強めているか」を覚え、時計で残りを数える。画面にも Tauri にも触らない。
 import { T } from "../../i18n/index.ts";
 import { createSignal, untrack } from "solid-js";
 
@@ -21,7 +21,7 @@ import {
 } from "./elevate.ts";
 import { connectionOf } from "./model.ts";
 
-/** 強める窓に出すもの。rows は聞き終えるまで無い。 */
+/** 強める Dialog に出すもの。rows は聞き終えるまで無い。 */
 export interface DbElevateAsk {
   /** 強める接続の DB のタブ */
   tab: string;
@@ -29,7 +29,7 @@ export interface DbElevateAsk {
   connection: string;
   /** 強められる権限（人・エージェントの順） */
   rows?: ElevateRow[];
-  /** 強められなかった理由（窓は開いたまま、時間を直せる） */
+  /** 強められなかった理由（Dialog は開いたまま、時間を直せる） */
   error?: string;
 }
 
@@ -161,7 +161,7 @@ export function createDbElevate(deps: {
     return h ? elevationTexts(h.list, now()) : [];
   }
 
-  // ---- 強める窓 ----
+  // ---- 強める Dialog ----
   const [elevateAsk, setElevateAsk] = createSignal<DbElevateAsk | null>(null);
   let gen = 0;
 
@@ -173,7 +173,7 @@ export function createDbElevate(deps: {
   }
 
   /**
-   * タブ id の接続の権限を強める窓を出す。その接続の強められる権限を kisui serve に聞き、1 つも無ければ窓を出さずに理由を伝える。
+   * タブ id の接続の権限を強める Dialog を出す。その接続の強められる権限を kisui serve に聞き、1 つも無ければ Dialog を出さずに理由を伝える。
    */
   async function openElevate(id: string): Promise<void> {
     const ref = deps.refOf(id);
@@ -204,7 +204,7 @@ export function createDbElevate(deps: {
     setElevateAsk({ tab: id, connection, rows });
   }
 
-  /** 窓をやめる（キーを今のペインに戻す）。 */
+  /** Dialog をやめる（キーを今のペインに戻す）。 */
   function closeElevate() {
     gen++;
     setElevateAsk(null);
@@ -212,8 +212,8 @@ export function createDbElevate(deps: {
   }
 
   /**
-   * 窓で決めた：actor の権限を、duration（打たれた字のまま。読むのは kisui serve）の間だけ強める。強められたら窓を閉じて知らせ、
-   * 断られたら（上限を超える・書き方が違う）理由を窓に出して、開いたままにする。
+   * Dialog で決めた：actor の権限を、duration（打たれた字のまま。読むのは kisui serve）の間だけ強める。強められたら Dialog を閉じて知らせ、
+   * 断られたら（上限を超える・書き方が違う）理由を Dialog に出して、開いたままにする。
    */
   async function submitElevate(actor: DbActor, duration: string) {
     const a = untrack(elevateAsk);
@@ -246,21 +246,32 @@ export function createDbElevate(deps: {
 
   /**
    * タブ id の接続の、強めている権限を全部、時間の前に元に戻す（人のものもエージェントのものも。戻すのは弱める向きなので、聞かない）。
-   * 強めているものが無ければ、その旨を伝える。
+   * 戻した権限の持ち主の字（`人 と エージェント` など）か、戻せなかった理由（題と文）を返す。強めているものが無いときも理由。
+   * Toast も知らせも出さない（`kisui db elevate-end` と、キーの endElevation が使う）。
    */
-  async function endElevation(id: string): Promise<void> {
+  async function endNow(
+    id: string,
+  ): Promise<{ who: string } | { title: string; text: string }> {
     const ref = deps.refOf(id);
-    if (!ref || oldServe(ref)) return;
+    if (!ref)
+      return {
+        title: T("cannot.dbElevateEnd.title"),
+        text: T("db.err.noConnection"),
+      };
+    if (deps.supported(ref) === "no")
+      return {
+        title: T("cannot.dbElevate.title"),
+        text: T("cannot.dbElevate.old"),
+      };
     try {
       let c = await ask(ref);
       const actors = ACTORS.filter((actor) => c?.[actor]?.elevated);
       if (actors.length === 0) {
         note(ref, c);
-        deps.fail(
-          T("cannot.dbElevateEnd.title"),
-          T("cannot.dbElevateEnd.none"),
-        );
-        return;
+        return {
+          title: T("cannot.dbElevateEnd.title"),
+          text: T("cannot.dbElevateEnd.none"),
+        };
       }
       const session = deps.sessionFor(ref);
       for (const actor of actors)
@@ -271,20 +282,27 @@ export function createDbElevate(deps: {
           })
         ).connection;
       note(ref, c);
-      deps.showToast(
-        T("db.elevate.ended", {
-          who: actors.map(actorText).join(T("db.elevate.and")),
-        }),
-      );
+      return { who: actors.map(actorText).join(T("db.elevate.and")) };
     } catch (e) {
-      deps.fail(T("cannot.dbElevateEnd.title"), elevateFailure(e));
       void refresh(ref);
+      return {
+        title: T("cannot.dbElevateEnd.title"),
+        text: elevateFailure(e),
+      };
     }
   }
 
+  /** タブ id の接続の、強めている権限を全部、時間の前に元に戻す（キー）。戻したら Toast で、戻せなければ知らせで伝える。 */
+  async function endElevation(id: string): Promise<void> {
+    if (!deps.refOf(id)) return;
+    const r = await endNow(id);
+    if ("who" in r) deps.showToast(T("db.elevate.ended", { who: r.who }));
+    else deps.fail(r.title, r.text);
+  }
+
   /**
-   * alive が false を返す接続（DB のタブが 1 つも残っていない）の強めた状態を忘れる（窓が覚えている分だけ。kisui serve の
-   * 強めた状態は変えない）。次にその接続の DB のタブを出したときに、聞き直す。閉じたタブの強める窓も閉じる。
+   * alive が false を返す接続（DB のタブが 1 つも残っていない）の強めた状態を忘れる（Window が覚えている分だけ。kisui serve の
+   * 強めた状態は変えない）。次にその接続の DB のタブを出したときに、聞き直す。閉じたタブの強める Dialog も閉じる。
    */
   function forgetElevations(alive: (ref: Held["ref"]) => boolean) {
     for (const h of Object.values(untrack(held)))
@@ -305,5 +323,6 @@ export function createDbElevate(deps: {
     closeElevate,
     submitElevate,
     endElevation,
+    endNow,
   };
 }

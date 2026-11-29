@@ -1,13 +1,13 @@
 // 1 つのワークスペースのターミナルを並べて持つ（F4）。設計書 docs/design/gui-protocol.md の 6 章 F の表の F4。
 //
-// - ワークスペースには、プライマリターミナル 1 つ（先頭。ワークスペースを閉じるまで残る）と、分割したターミナル
-//   何個でもある。何があるかは shj の Workspace（primary と terms）が決め、GUI は update() で合わせる。
+// - ワークスペースには、ターミナルが 1 つ以上ある。
+//   何があるかは kisui serve の Workspace（terms）が決め、GUI は update() で合わせる。
 // - フォーカスしているワークスペースのターミナルを全部並べる。並べ方は serve が持つ分割の木（Workspace.layout。grid.ts）。今使っているもの（active）に
-//   キーを向ける。最初の active はプライマリ。
-// - Cmd+D・Cmd+Shift+D（Mac）か Ctrl+Shift+D・Ctrl+Shift+E で、今の欄を右か下に分けて増やす（add。term.create）。分割したターミナルのシェルが終わったら
-//   （`exit`）その欄を閉じて並び直す。プライマリターミナルのシェルが終わったら、serve が分割したターミナルを昇格させるか、タブごと閉じる（#453。update() で合わせる）
+//   キーを向ける。最初の active は、serve が覚えているフォーカス（無ければ最初のターミナル）。
+// - Cmd+D・Cmd+Shift+D（Mac）か Ctrl+Shift+D・Ctrl+Shift+E で、今の欄を右か下に分けて増やす（add。term.create）。ターミナルのシェルが終わったら
+//   （`exit`）、serve がその欄を閉じる（最後のターミナルなら、タブごと閉じる。#453。update() で合わせる）
 //   （ターミナル 1 つの流量制御・取り直し・作り直しは TermLink（link.ts）がする）。
-// - ターミナルでない欄（動画 #555・ブラウザ #556）も同じ木に入る。プライマリの shj が開かせたもので、
+// - ターミナルでない欄（動画 #555・ブラウザ #556）も同じ木に入る。連携している shj が開かせたもので、
 //   Workspace.extras が決める。キーを向けているのが欄かターミナルかを extraCurrent で持つ（欄を閉じるのは closeExtra）。
 // - マシンの全ワークスペースの組は TermGroups が持つ。
 //
@@ -23,11 +23,13 @@ import type {
 } from "../../infrastructure/rpc/protocol.ts";
 import type { TermEvent } from "../sessions/session.ts";
 import {
+  borderToward,
   layoutBars,
   layoutRects,
   limitedRatio,
   neighbor,
   reconcileLayout,
+  SPLIT_KEY_STEP,
   withRatio,
   type Bar,
   type Direction,
@@ -35,8 +37,8 @@ import {
 import { DEFAULT_SIZE, TermLink, type TermPort } from "./link.ts";
 
 /** ワークスペースのうち、ターミナルの並びを決める部分。 */
-export type TermLayout = Pick<Workspace, "id" | "primary" | "terms"> &
-  Partial<Pick<Workspace, "extras" | "layout" | "titles">>;
+export type TermLayout = Pick<Workspace, "id" | "terms"> &
+  Partial<Pick<Workspace, "extras" | "layout" | "titles" | "focused">>;
 
 function sameExtra(a: ExtraPane, b: ExtraPane): boolean {
   return a.id === b.id && a.kind === b.kind && a.path === b.path;
@@ -50,7 +52,7 @@ export class TermGroup {
   private readonly onError: (message: string) => void;
   private links: TermLink[] = [];
   private current?: TermLink;
-  /** こちらから term.close を送った分割ターミナル。shj の一覧から消えるまで、並べ直さない */
+  /** こちらから term.close を送ったターミナル。serve の一覧から消えるまで、並べ直さない */
   private readonly closing = new Set<TermId>();
   /** serve が持つ欄の配置（Workspace.layout）。古い serve では undefined */
   private serverLayout?: PaneLayout;
@@ -65,9 +67,9 @@ export class TermGroup {
     tree?: PaneLayout;
   };
   private ratioRev = 0;
-  /** 動かしている境界の、serve にまだ反映されていない割合（key は境界の B 側の左上の欄 id。grid.ts）。描くときは木に重ねる */
+  /** 動かしている Pane border の、serve にまだ反映されていない割合（key は Pane border の B 側の左上の欄 id。grid.ts）。描くときは木に重ねる */
   private readonly ratios = new Map<string, number>();
-  /** layout.resize を送っている境界、送る順番を待っている最新の割合 */
+  /** layout.resize を送っている Pane border、送る順番を待っている最新の割合 */
   private readonly resizing = new Set<string>();
   private readonly resizeQueued = new Map<string, number>();
   /** ターミナルでない欄（動画。#555）。並べるのはターミナルの後ろ */
@@ -79,6 +81,13 @@ export class TermGroup {
   /** 最後に見た active の欄の id と、その前にキーを向けていた欄の id（focusPrevious で戻る先） */
   private seen?: string;
   private previousId?: string;
+  /**
+   * serve に知らせた（か、serve が覚えていると分かっている）、キーを向けているペインの id（pane.focus。#550）。
+   * serve は、File tree の根などのフォルダを、このペインのシェルの cwd から求める
+   */
+  private told?: string;
+  /** pane.focus の返事を待っている（送るのは 1 つずつ。待つ間に移った分は、返事のあとに最新の 1 つだけ送る） */
+  private telling = false;
 
   constructor(
     port: TermPort,
@@ -91,7 +100,34 @@ export class TermGroup {
     this.onChange = onChange;
     this.onError = onError;
     this.update(layout, false);
+    // serve が覚えているフォーカス（別の Window・前の起動で知らせたもの）があれば、そのペインから始める
+    if (layout.focused !== undefined) {
+      const l = this.links.find((x) => x.id === layout.focused);
+      if (l) this.current = l;
+      else if (this.extraList.some((x) => x.id === layout.focused))
+        this.extraCurrent = layout.focused;
+    }
     this.seen = this.activeId;
+    this.told = layout.focused;
+    this.tellFocus();
+  }
+
+  /**
+   * キーを向けているペインを、serve に pane.focus で知らせる（知らせたものと違うときだけ）。断られても（閉じたばかりのペインなど）
+   * 送り直さない。次にペインを移ったとき・serve の一覧（Workspace.focused）が食い違っていると分かったときに、また送る。
+   */
+  private tellFocus(): void {
+    const id = this.activeId;
+    if (id === undefined || id === this.told || this.telling) return;
+    this.told = id;
+    this.telling = true;
+    this.port
+      .request("pane.focus", { workspaceId: this.wsId, pane: id })
+      .catch(() => {})
+      .finally(() => {
+        this.telling = false;
+        this.tellFocus();
+      });
   }
 
   /** 並びか active が変わったことを知らせる。active が変わっていれば、前の欄を覚える（リーダー Tab で戻る先）。 */
@@ -101,6 +137,7 @@ export class TermGroup {
       if (this.seen !== undefined) this.previousId = this.seen;
       this.seen = id;
     }
+    this.tellFocus();
     this.onChange();
   }
 
@@ -118,7 +155,7 @@ export class TermGroup {
     return true;
   }
 
-  /** 並べるターミナル（並べる順。先頭がプライマリ）。変えるたびに新しい配列にする。 */
+  /** 並べるターミナル（並べる順。serve が作った順）。変えるたびに新しい配列にする。 */
   get list(): readonly TermLink[] {
     return this.links;
   }
@@ -153,7 +190,7 @@ export class TermGroup {
       this.cache.src !== this.serverLayout ||
       this.cache.rev !== this.ratioRev
     ) {
-      // 動かしている境界の割合を重ねる
+      // 動かしている Pane border の割合を重ねる
       let tree = reconcileLayout(this.serverLayout, ids);
       for (const [k, r] of this.ratios) tree = withRatio(tree, k, r);
       this.cache = {
@@ -181,19 +218,14 @@ export class TermGroup {
    * 消えたものは外す。active が消えたら隣へ移す。
    */
   update(layout: TermLayout, notify = true): void {
-    const want = [layout.primary, ...layout.terms];
+    const want = layout.terms;
     for (const id of this.closing)
       if (!want.includes(id)) this.closing.delete(id);
     const next: TermLink[] = [];
     for (const id of want) {
       if (this.closing.has(id)) continue;
       const old = this.links.find((l) => l.id === id);
-      if (old && old.primary !== (id === layout.primary)) {
-        // プライマリのシェルが終わって、分割したターミナルが昇格した（serve が決める）
-        old.primary = id === layout.primary;
-        old.onExit = old.primary ? undefined : () => this.exited(old);
-      }
-      next.push(old ?? this.newLink(id, id === layout.primary));
+      next.push(old ?? this.newLink(id));
     }
     const lk = JSON.stringify(layout.layout ?? null);
     const layoutChanged = lk !== this.layoutKey;
@@ -220,8 +252,12 @@ export class TermGroup {
     const same =
       next.length === this.links.length &&
       next.every((l, i) => l === this.links[i]);
+    // serve が覚えているフォーカスが、こちらと食い違っている（serve を起動し直した・そのペインが serve の側で消えた）なら、
+    // 知らせ直す（返事を待っている間の一覧は、まだ古いことがあるので見ない）
+    if (!this.telling && notify) this.told = layout.focused;
     if (same && sameX) {
       if ((layoutChanged || titlesChanged) && notify) this.changed();
+      else if (notify) this.tellFocus();
       return;
     }
     const was = this.current ? this.links.indexOf(this.current) : -1;
@@ -247,7 +283,7 @@ export class TermGroup {
 
   /**
    * 欄 target（省くと今使っている欄）を dir（右・下・左・上）に分けて、新しいターミナルを足して active にする（Cmd+D・Cmd+Shift+D
-   * ・Ctrl+Shift+D・Ctrl+Shift+E、ターミナルのタブの窓の s）。フォルダは shj が決める（ワークスペースのフォルダ。未定なら start_dir）。
+   * ・Ctrl+Shift+D・Ctrl+Shift+E、ターミナルのタブの Dialog の s）。フォルダは kisui serve が決める（分けるペイン target のシェルの cwd。分からなければ start_dir）。
    * 小さすぎて分けられなければ、serve が断った理由を onError に出して false。足したら true。
    */
   async add(
@@ -264,7 +300,7 @@ export class TermGroup {
       // workspace.changed が先に届いていれば、もう並んでいる
       let l = this.links.find((x) => x.id === r.termId);
       if (!l) {
-        l = this.newLink(r.termId, false);
+        l = this.newLink(r.termId);
         this.links = [...this.links, l];
       }
       this.current = l;
@@ -317,13 +353,13 @@ export class TermGroup {
     return true;
   }
 
-  /** id の欄（ターミナルでも、ターミナルでない欄でも）を active にする（ターミナルのタブの窓の Enter）。無ければ false。 */
+  /** id の欄（ターミナルでも、ターミナルでない欄でも）を active にする（ターミナルのタブの Dialog の Enter）。無ければ false。 */
   activatePane(id: string): boolean {
     return this.activate(id) || this.activateExtra(id);
   }
 
   /**
-   * 欄 from（省くと active の欄）と、dir の向きの隣の欄（移る・入れ替える・ターミナルのタブの窓で選ぶときの「隣」の決め方はここだけ）。
+   * 欄 from（省くと active の欄）と、dir の向きの隣の欄（移る・入れ替える・ターミナルのタブの Dialog で選ぶときの「隣」の決め方はここだけ）。
    * 隣が無ければ undefined。
    */
   neighborOf(
@@ -350,7 +386,7 @@ export class TermGroup {
   }
 
   /**
-   * 欄 pane（省くと active の欄）と、dir の向きの隣の欄の場所を入れ替える（ターミナルのタブの窓の H J K L、設定の近道の pane.swap）。入れ替えるのは場所だけで、
+   * 欄 pane（省くと active の欄）と、dir の向きの隣の欄の場所を入れ替える（ターミナルのタブの Dialog の H J K L、設定の Shortcut の pane.swap）。入れ替えるのは場所だけで、
    * フォーカスは今の欄についていく（キーを向けている欄の id は変わらない）。隣が無ければ何もせず false。
    * 隣は move と同じ規則で決め、serve に layout.swap を送る。木は serve が持つので、画面は workspace.changed で入れ替わる。
    */
@@ -369,16 +405,16 @@ export class TermGroup {
     return true;
   }
 
-  /** 動かせる欄どうしの境界（#18）。 */
+  /** 動かせる欄どうしの Pane border（#18）。 */
   get bars(): Bar[] {
     return layoutBars(this.layout);
   }
 
   /**
-   * key の境界（grid.ts。B 側の左上の欄 id）を割合 ratio に動かす（ドラッグ・リサイズモードのキー）。
+   * key の Pane border（grid.ts。B 側の左上の欄 id）を割合 ratio に動かす（ドラッグ・リサイズモードのキー）。
    * 両側が最小の大きさを下回らないように収め、すぐ画面に出して、serve に layout.resize を送る
-   * （送るのは 1 境界につき 1 つずつで、待つ間に動かした分は最新の 1 つだけ送る）。serve の木が追いつくまでの間は、
-   * 動かした割合を木に重ねて描く。動かせなければ（境界が無い・すでに小さすぎる）false。
+   * （送るのは 1 Pane border につき 1 つずつで、待つ間に動かした分は最新の 1 つだけ送る）。serve の木が追いつくまでの間は、
+   * 動かした割合を木に重ねて描く。動かせなければ（Pane border が無い・すでに小さすぎる）false。
    */
   setBorder(key: string, ratio: number): boolean {
     const r = limitedRatio(this.layout, key, ratio, (id) => this.sizeOf(id));
@@ -391,6 +427,24 @@ export class TermGroup {
     this.resizeQueued.set(key, r);
     this.sendBorder(key);
     return true;
+  }
+
+  /**
+   * 欄 pane の dir の向きに面した境界を、その向きへ steps 回分動かす（`kisui pane resize`。1 回分はリサイズモードのキーと同じ SPLIT_KEY_STEP）。
+   * 面した境界が無ければ反対側の境界を動かす（borderToward）。動かせなければ（境界が無い・すでに小さすぎる）false。
+   */
+  resizeToward(pane: string, dir: Direction, steps: number): boolean {
+    const b = borderToward(this.layout, pane, dir);
+    const cur = b && this.bars.find((x) => x.key === b.key)?.ratio;
+    if (!b || cur === undefined) return false;
+    const next = limitedRatio(
+      this.layout,
+      b.key,
+      cur + b.sign * steps * SPLIT_KEY_STEP,
+      (id) => this.sizeOf(id),
+    );
+    if (next === undefined || next === cur) return false;
+    return this.setBorder(b.key, next);
   }
 
   private sizeOf(id: string): { cols: number; rows: number } | undefined {
@@ -420,38 +474,41 @@ export class TermGroup {
       });
   }
 
-  /** 今使っている分割したターミナル（か、ターミナルでない欄）を閉じる（Cmd+W）。プライマリターミナルは閉じず false。閉じたら true。 */
+  /** 今使っている欄（ターミナルでも、ターミナルでない欄でも）を閉じる（Cmd+W）。閉じる欄が無ければ false。閉じたら true。 */
   closeActive(): boolean {
     const id = this.activeId;
     return id !== undefined && this.closePane(id);
   }
 
-  /** id の欄（分割したターミナルか、ターミナルでない欄）を閉じる（ターミナルのタブの窓の x）。プライマリターミナルは閉じず false。閉じたら true。 */
+  /**
+   * id の欄（ターミナルでも、ターミナルでない欄でも）を閉じる（ターミナルのタブの Dialog の x）。どの欄も閉じられる。
+   * 最後のターミナルを閉じると、serve がタブ（ワークスペース）ごと閉じる。その欄が無ければ false。閉じたら true。
+   */
   closePane(id: string): boolean {
     if (this.extraList.some((x) => x.id === id)) {
       this.closeExtra(id);
       return true;
     }
     const l = this.links.find((x) => x.id === id);
-    if (!l || l.primary) return false;
-    this.exited(l);
+    if (!l) return false;
+    this.closeTerm(l);
     return true;
   }
 
-  private newLink(id: TermId, primary: boolean): TermLink {
-    const l = new TermLink(this.port, id, this.onError, { primary });
-    if (!primary) l.onExit = () => this.exited(l);
-    return l;
+  private newLink(id: TermId): TermLink {
+    return new TermLink(this.port, id, this.onError);
   }
 
-  /** 分割したターミナルのシェルが終わった。欄を閉じて並び直す。 */
-  private exited(l: TermLink): void {
+  /** ターミナルの欄を閉じる（term.close）。返事を待たずに、欄を外して並び直す。 */
+  private closeTerm(l: TermLink): void {
     if (!this.links.includes(l)) return;
+    this.port.request("term.close", { termId: l.id }).catch(() => {});
+    // 最後のターミナルを閉じると、serve がタブ（ワークスペース）ごと閉じる。タブが一覧から消えるまで、欄はそのまま出しておく
+    // （ターミナルの無いタブを、一瞬でも出さない）
+    if (this.links.length === 1) return;
     const i = this.links.indexOf(l);
     this.links = this.links.filter((x) => x !== l);
-    l.onExit = undefined;
     this.closing.add(l.id);
-    this.port.request("term.close", { termId: l.id }).catch(() => {});
     if (this.current === l)
       this.current = this.links[Math.min(i, this.links.length - 1)];
     this.changed();

@@ -12,7 +12,7 @@ import type {
 import type { ReportProblem } from "../problem.ts";
 import type { Session } from "../sessions/session.ts";
 import type { TermGroup } from "../terminal/group.ts";
-import type { AskPrimaryShj } from "../workspaces/primaryShj.ts";
+import { shjPaneOf, type AskPrimaryShj } from "../workspaces/primaryShj.ts";
 import type { WorkspaceFocus } from "../workspaces/rows.ts";
 import { afterChangesKey } from "./handover.ts";
 import { changeErrorText, changeRows, changesBaseOf } from "./model.ts";
@@ -20,7 +20,7 @@ import { changeErrorText, changeRows, changesBaseOf } from "./model.ts";
 /** createChanges が返す持ち物。 */
 export type Changes = ReturnType<typeof createChanges>;
 
-/** CHANGES の操作を作る。フォーカスしているワークスペースの変更の一覧を出し、行を押した・キーを押したことをプライマリの shj に渡す。 */
+/** CHANGES の操作を作る。フォーカスしているワークスペースの変更の一覧を出し、行を押した・キーを押したことをフォーカスしているペインの shj に渡す。 */
 export function createChanges(deps: {
   sessions: Accessor<Record<string, Session>>;
   workspaces: Accessor<Record<string, Workspace[]>>;
@@ -62,19 +62,21 @@ export function createChanges(deps: {
 
   /**
    * CHANGES で押した shj のキー（s・r・R・Space・:）を、shj に「CHANGES で押した」ものとして渡す。
-   * s・r・R は一覧にフォーカスを残す。Space と : は、通ってからプライマリのターミナルにキーを向ける（handover.ts。先に向けると続きのキーが先に届く）。
+   * s・r・R は一覧にフォーカスを残す。Space と : は、通ってからその shj のペインにキーを向ける（handover.ts。先に向けると続きのキーが先に届く）。
    */
   function changesShjKey(target: string, id: WorkspaceId, key: ChangesShjKey) {
     const s = sessions()[target];
     if (!s || deps.isSwitching() || s.focus !== id) return;
     setFocusError(null);
+    // 頼んだときの shj のペイン（続きのキーは、キーを渡した shj に届ける）
+    const pane = shjPaneOf(workspaces()[target]?.find((x) => x.id === id));
     afterChangesKey(
       key,
       s.request("shj.changesKey", { workspaceId: id, key }),
       {
         toTerminal: () => {
           if (s.focus !== id) return;
-          termGroup()?.setActive(0); // 0 番目がプライマリ
+          if (pane !== undefined) termGroup()?.activate(pane);
           focusTerminal();
         },
         fail: (e) =>
@@ -86,7 +88,7 @@ export function createChanges(deps: {
     );
   }
 
-  /** 差分モードの CHANGES の一覧。フォーカスしているワークスペースの、差分モードのプライマリの shj のものだけ。 */
+  /** 差分モードの CHANGES の一覧。フォーカスしているワークスペースの、フォーカスしているペインの、差分モードの shj のものだけ。 */
   function changesOf(target: string, id: WorkspaceId) {
     if (walking()) return undefined;
     const f = focus();

@@ -26,7 +26,7 @@ const CapCreateCommand = "workspace.create.command"
 
 // paneOpenResult は GUI の pane.opened の中身。
 type paneOpenResult struct {
-	// TermID は作ったタブのプライマリターミナル（作れたとき）
+	// TermID は作ったタブの最初のターミナル（作れたとき）
 	TermID string `json:"termId"`
 	// Error は作れなかった理由（GUI が書いた文。そのまま kisui pane open が出す）
 	Error string `json:"error"`
@@ -77,7 +77,8 @@ func (s *Server) paneOpenStart(t *terminal, rq panecmd.Request) (panecmd.Reply, 
 		dir = t.cwd
 		t.mu.Unlock()
 	}
-	params := map[string]any{"workspace": ws, "name": name, "dir": dir}
+	// ancestry は、作るタブのペインに持たせる系譜（打ったペインから届くように。Window が workspace.create にそのまま渡す。panereach.go）
+	params := map[string]any{"workspace": ws, "name": name, "dir": dir, "ancestry": s.lineage(t)}
 	if rq.New {
 		params["new"] = true
 	}

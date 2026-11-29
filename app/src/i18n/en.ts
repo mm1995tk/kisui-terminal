@@ -19,7 +19,7 @@ export const en = {
   "leader.ws.close": "Close workspace",
   "leader.ws.rename": "Rename",
   "leader.tab.switch":
-    "Open the workspace window on the tabs of this workspace",
+    "Open the Workspace switcher on the tabs of this workspace",
   "leader.tab.create": "New tab",
   "leader.tab.new": "New terminal tab (same machine and folder)",
   "leader.tab.newPick": "New terminal tab on another machine",
@@ -33,7 +33,7 @@ export const en = {
   "leader.tab.moveTo": "Move this tab to another workspace",
   "leader.tab.window": "Actions for this tab",
   "leader.direct.group": "Shortcuts only",
-  "cannot.tabWindow.title": "This tab has no window",
+  "cannot.tabWindow.title": "This tab has no dialog",
   "cannot.tabWindow.noTab":
     "No tab is shown. Press n after the leader to create one.",
   "cannot.pane.none.title": "No panes here",
@@ -49,7 +49,7 @@ export const en = {
   "leader.pane.swap.up": "Swap with the pane above",
   "leader.pane.swap.right": "Swap with the pane on the right",
   "leader.pane.close": "Close pane",
-  "leader.pane.zoom": "Show only the primary pane / restore",
+  "leader.pane.zoom": "Show only the focused pane / restore",
   "leader.pane.resize": "Resize mode",
   "leader.browser.new": "Open a new tab",
   "leader.browser.incognito": "Open a private tab",
@@ -142,15 +142,17 @@ export const en = {
     "Remove from the list (a machine from the config file cannot be removed)",
   "place.machines.disconnect": "Disconnect",
   "place.machines.reconnect": "Reconnect / connect now",
+  "place.machines.terminal":
+    "Terminal settings: the start folder and the shell of new terminals (a machine from the config file cannot be changed)",
   "place.machines.newTab":
-    "Start a terminal tab on the selected machine in the current workspace (opens the workspace window; the tab is created when you confirm its name)",
+    "Start a terminal tab on the selected machine in the current workspace (opens the Workspace switcher; the tab is created when you confirm its name)",
   "place.row.close": "Close",
   "place.list.title": "Candidate / history list",
   "place.list.lead": "Keys that work only inside a candidate or history list.",
   "place.list.step": "Select the next / previous row",
   "place.bookmarks.title": "Bookmarks",
   "place.bookmarks.lead":
-    "Keys in the bookmark list (B in the window of a in the leader, on a browser tab). Type to filter by title or URL.",
+    "Keys in the bookmark list (B in the dialog of a in the leader, on a browser tab). Type to filter by title or URL.",
   "place.bookmarks.open":
     "Open the bookmark in a new tab of this workspace, or open / close the folder",
   "place.bookmarks.delete": "Delete the selected bookmark",
@@ -160,20 +162,28 @@ export const en = {
   "basic.help": "key list",
   "basic.cancel": "cancel",
   "basic.close": "close",
-  "bookmarks.keys.open": "open",
+  "bookmarks.keys.delete": "delete",
+  "bookmarks.foot.selected": "Selected bookmark",
   "history.keys.paste": "paste",
   "history.keys.copy": "copy",
-  "place.picker.title": "Selection window",
+  "place.picker.title": "Selection dialog",
   "place.picker.lead":
-    "Keys in a window that asks you to choose one row (a machine, a workspace, a kind, a character).",
+    "Keys in a dialog that asks you to choose one row (a machine, a workspace, a kind, a character).",
   "place.picker.choose": "Choose the selected row",
   "place.picker.cancel": "Cancel without choosing",
+  "place.dbPicker.title": "DB connection dialog",
+  "place.dbPicker.lead":
+    "Keys in the dialog that lists the DB connections of every connected machine. Adding, editing and removing write config.local.toml of this PC.",
+  "place.dbPicker.open": "Open a DB tab on the selected connection",
+  "place.dbPicker.add": "Add a connection to this PC",
+  "place.dbPicker.edit": "Edit the selected connection",
+  "place.dbPicker.remove": "Remove the selected connection",
   "place.switcher.title": "Workspace switcher: workspace column",
   "place.switcher.lead":
     "Keys that work while the left (workspace) column has the keys. You can also reorder by dragging the grip at the left of a row.",
   "place.switcher.nextPrev": "Select the next / previous workspace",
   "place.switcher.toTabs": "Move to the tab column (when there are tabs)",
-  "place.switcher.go": "Switch to the selected workspace and close the window",
+  "place.switcher.go": "Switch to the selected workspace and close the dialog",
   "place.switcher.new": "Create a workspace",
   "place.switcher.newTab":
     "Create a tab in the selected workspace (shows the list of kinds to choose from)",
@@ -185,7 +195,7 @@ export const en = {
     "Keys that work while the right (tab) column has the keys. You can also drag a tab row by its grip over a workspace on the left to move it there.",
   "place.switcherTabs.nextPrev": "Select the next / previous tab",
   "place.switcherTabs.toWorkspaces": "Move to the workspace column",
-  "place.switcherTabs.show": "Show the selected tab and close the window",
+  "place.switcherTabs.show": "Show the selected tab and close the dialog",
   "place.switcherTabs.new":
     "Create a tab (shows the list of kinds to choose from)",
   "place.switcherTabs.close": "Close the selected tab",
@@ -193,7 +203,7 @@ export const en = {
   "place.switcherTabs.hold":
     "Pick up the selected tab (choose where with j k and h l, drop with Enter, cancel with Esc)",
   "place.history.title": "Clipboard history",
-  "place.history.lead": "Keys in the clipboard history window. Type to filter.",
+  "place.history.lead": "Keys in the clipboard history dialog. Type to filter.",
   "place.history.paste":
     "Paste the selected entry (or put it back on the clipboard when there is nowhere to paste)",
   "place.history.putBack": "Put the selected entry back on the clipboard",
@@ -205,12 +215,14 @@ export const en = {
   "err.file.open": "Could not open the file",
   "err.diff.show": "Could not show the diff",
   "err.changes.op": "The CHANGES operation failed",
-  "err.cd.send": "Could not send cd to the primary terminal",
+  "err.cd.send": "Could not send cd to the terminal",
   "err.cd.running":
-    "A program is running in the primary terminal. Finish it and try again.",
+    "A program is running in the terminal. Finish it and try again.",
   "err.url.open": "Could not open the URL",
   "err.download.open": "Could not open {name}",
   "err.download.reveal": "Could not show the folder of {name}",
+  "err.browser.cookieMismatch":
+    "Some cookies copied from the external browser were not stored in the built-in browser as sent",
   "button.close": "Close",
   "download.done.title": "Downloaded",
   "download.done.text":
@@ -239,13 +251,14 @@ export const en = {
   "cannot.tabMove.title": "Cannot move the tab",
   "cannot.tabMove.noTab": "This workspace has no tab to move.",
   "cannot.tabMove.noWorkspace":
-    "There is no other workspace to move it to. Create one with n in the workspace window (leader w).",
+    "There is no other workspace to move it to. Create one with n in the Workspace switcher (leader w).",
   "cannot.tab.disconnected":
     "Not connected to {machine}. Reconnect it in the machine dialog (m in the leader).",
   "cannot.workspace.text":
     "No machine is connected. Reconnect one in the machine dialog (m in the leader).",
   "cannot.update.title": "No new version",
   "cannot.update.text": "There is no new version to update to right now.",
+  "cannot.update.checkFailed": "Could not look for a new version: {error}",
   "cannot.download.title": "No downloaded file",
   "cannot.download.text":
     "Files downloaded in the built-in browser appear in the notice at the bottom right.",
@@ -257,7 +270,10 @@ export const en = {
     "Only the shortcuts with mistakes are ignored. The others work.",
   "notice.localMachine.title": "The machine name local is reserved",
   "notice.localMachine.text":
-    "In kisui pane --machine, local always means this computer, so --machine cannot choose {machines}. Give it another name: in [[gui.machines]] of the config file for a machine set there, or with n in the machine dialog ({leader} m) for one added in the window.",
+    "In kisui pane --machine, local always means this computer, so --machine cannot choose {machines}. Give it another name: in [[gui.machines]] of config.toml for a machine set there, or with n in the machine dialog ({leader} m) for the others.",
+  "notice.allowPaneTo.title": "Some allow_pane_to entries name no machine",
+  "notice.allowPaneTo.text":
+    "No machine has these names, so they allow nothing. Write the name of a machine ([[gui.machines]] name, or the ssh destination when it has no name), or local for this computer.",
   "notice.passkeySites.title": "Some passkey_sites entries are not used",
   "notice.passkeySites.text":
     "These entries are public suffixes (names under which anyone can have a subdomain, such as .com or .github.io), so they would copy the cookies of other people's sites too. kisui-terminal does not use them; the other entries work.",
@@ -355,7 +371,7 @@ export const en = {
     "A program in the terminal is trying to read the following files on this machine. A program on an ssh host can make the same request. If you do not recognize it, do not allow it.",
   "transfer.read.item": "{path} ({kind})",
   "transfer.read.itemSize": "{path} ({kind}, {size})",
-  "transfer.read.more": "and {n} more",
+  "transfer.read.list": "Files to send",
   "transfer.read.total": "{files} files, {size} in total",
   "transfer.deny": "Do not allow",
   "transfer.allow": "Allow",
@@ -410,31 +426,63 @@ export const en = {
   "history.filter": "Filter",
   "history.copied": "Copied",
   "history.list": "History",
-  "machineDialog.fixed": "(config file)",
+  "machineDialog.fixed": "(config.toml)",
   "machineDialog.terminalTabs": "Terminal tabs {n}",
   "machineDialog.label": "Machines",
   "machineDialog.list": "Machine list",
   "machine.cant.rename.local": "{label} cannot be renamed (it is Local)",
   "machine.cant.rename.fixed":
-    "{label} cannot be renamed (it is set in [[gui.machines]] of the config file)",
+    "{label} cannot be renamed (it is set in [[gui.machines]] of config.toml)",
   "machine.cant.remove.local": "{label} cannot be removed (it is Local)",
   "machine.cant.remove.fixed":
-    "{label} cannot be removed (it is set in [[gui.machines]] of the config file)",
+    "{label} cannot be removed (it is set in [[gui.machines]] of config.toml)",
   "machine.cant.disconnect.local":
     "{label} cannot be disconnected (it is Local)",
   "machine.cant.disconnect.none": "{label} is not connected",
   "machine.cant.reconnect.up": "{label} is connected",
   "machine.cant.reconnect.pending": "{label} is connecting right now",
+  "machine.cant.terminal.fixed":
+    "The start folder and the shell of {label} cannot be changed here (it is a machine set in [[gui.machines]] of config.toml; write start_dir and shell there)",
+  "termSettings.title": "Terminal settings",
+  "termSettings.save": "Save",
+  "termSettings.lead":
+    "The folder a new terminal of {machine} starts in, and its shell. Both are paths on that machine (~ is its home folder). An empty field keeps the setting of that machine itself. It is used from the next terminal you open.",
+  "termSettings.startDir": "Start folder",
+  "termSettings.startDirPlaceholder":
+    "~/work (if empty: start_dir of that machine, or its home folder)",
+  "termSettings.shell": "Shell",
+  "termSettings.shellPlaceholder":
+    "/usr/bin/fish (if empty: the shell of that machine, $SHELL)",
+  "termSettings.err.startDir":
+    "Write the start folder as an absolute path, or as a path that starts with ~",
+  "termSettings.err.shell":
+    "Write the shell as the absolute path of its file, or as a path that starts with ~/ (arguments cannot be written)",
+  "termSettings.err.control": "A path cannot have a control character",
+  "termSettings.err.notDir":
+    "{path} is not a folder that exists on this computer",
+  "termSettings.err.notExec":
+    "{path} is not a file that can be run on this computer",
+  "err.term.shell":
+    "The shell {shell} is not a file that can be run on that machine. Fix the shell of that machine in the machine dialog (t), or in the config file (shell).",
   "machine.cant.newTab.down":
     "{label} is not connected, so a tab cannot be created on it. Reconnect it with r",
   "machine.cant.newTab.pending":
     "{label} is connecting right now, so a tab cannot be created on it yet. Press Enter once it is connected",
   "machine.cant.newTab.noWorkspace":
-    "There is no workspace to create the tab in. Create one with n in the workspace window (leader w).",
+    "There is no workspace to create the tab in. Create one with n in the Workspace switcher (leader w).",
   "machineDialog.keys.newTab": "new tab",
+  "machineDialog.keys.rename": "rename",
+  "machineDialog.keys.remove": "remove",
+  "machineDialog.keys.disconnect": "disconnect",
+  "machineDialog.keys.reconnect": "reconnect",
+  "machineDialog.keys.terminal": "terminal",
+  "machineDialog.keys.add": "add",
+  "machineDialog.foot.selected": "Selected machine",
+  "machineDialog.foot.list": "Machine list",
+  "machineDialog.foot.typing": "Typing a name",
   "machine.local": "Local",
   "machine.fixedReason":
-    "This machine is set in the config file ([[gui.machines]] in config.toml or config.local.toml). To change it, edit the config file.",
+    "This machine is set in [[gui.machines]] of config.toml, which the window does not write. To change it, edit config.toml.",
   "machine.err.empty": "Enter an ssh destination",
   "machine.err.reserved": "That destination cannot be used",
   "machine.err.long": "The ssh destination is too long",
@@ -445,6 +493,25 @@ export const en = {
   "machine.err.nameTaken": "The name {name} is used by another machine",
   "machine.err.localName":
     "The name local is reserved for this computer (kisui pane --machine local). Give the machine another name",
+  "machine.err.connecting":
+    "{label} is being connected right now (by the add dialog or by kisui machine add), so it was not added again",
+  "machine.err.addCancelled":
+    "Adding the machine was stopped before it connected, so it was not added",
+  "machineCli.err.noMachine":
+    'No machine has the name or the ssh destination "{machine}" (the machines: {names}; kisui machine list prints them)',
+  "machineCli.err.setAndUnset":
+    "Give a value or its --unset flag, not both, for the start folder and for the shell",
+  "machine.edit.exists": "{ssh} is already in config.local.toml",
+  "machine.edit.missing":
+    "{ssh} is not in config.local.toml (a machine only in config.toml cannot be changed from the window)",
+  "machine.edit.failed": "Could not write config.local.toml: {error}",
+  "machine.remove.failed": "Could not remove {label}",
+  "machine.move.failed.title":
+    "Could not move the machines added in the window to config.local.toml",
+  "machine.move.failed.left":
+    "Not shown this time: {machines}. kisui-terminal tries again at the next start. You can also write them in [[gui.machines]] of config.local.toml yourself.",
+  "machine.move.skipped.title":
+    "Some machines added in the window were not moved to config.local.toml",
   "treeMenu.copy-name": "Copy the name",
   "treeMenu.copy-relative": "Copy the relative path",
   "treeMenu.copy-absolute": "Copy the absolute path",
@@ -459,6 +526,11 @@ export const en = {
     "A program in the terminal is trying to read what is on the clipboard of this machine. A program on an ssh host can make the same request. If you do not recognize it, do not allow it.",
   "clipboardAsk.kinds": "Requested types: {kinds}",
   "clipboardAsk.allow": "Allow reading",
+  "clipboardAsk.history.title": "Allow reading the clipboard history?",
+  "clipboardAsk.history.text":
+    'A command in a pane of the tab "{tab}" on this machine (kisui clipboard history) is trying to read the clipboard history: the text copied before, which can include passwords. If you did not ask for it, do not allow it.',
+  "clipboardAsk.history.range":
+    "It gets every text kept in the history (up to the last 20), each in full.",
   "changes.status.added": "added",
   "changes.status.deleted": "deleted",
   "changes.status.renamed": "renamed",
@@ -476,7 +548,11 @@ export const en = {
   "history.empty.noMatch": "Nothing matches",
   "picker.label": "Machine for the new workspace",
   "picker.title": "On which machine do you want to create the workspace?",
-  "picker.keys.create": "create",
+  "picker.foot.machine": "Machine for the workspace",
+  "kindPicker.foot.kind": "Kind of workspace",
+  "tabMove.foot.to": "Workspace to move the tab to",
+  "mascot.foot.mascot": "Mascot",
+  "db.export.foot.format": "Format and destination",
   "switcher.label": "Switch workspace",
   "switcher.title": "Workspaces",
   "switcher.tabCount": "Tabs: {n}",
@@ -484,19 +560,31 @@ export const en = {
   "switcher.empty": "No workspaces",
   "switcher.new": "New workspace",
   "switcher.newTab": "New tab",
-  "switcher.newTabKind": "New tab: choose the kind",
   "switcher.newTab.incognito": "Private browser",
   "switcher.newTabPlaceholder": "Tab name (empty: folder name)",
   "switcher.newTab.machineGone":
     "{machine} is no longer connected. Choose another machine with Tab, or reconnect it.",
-  "switcher.keys.go": "go",
-  "switcher.keys.showTab": "show tab",
-  "switcher.keys.toTabs": "tabs",
-  "switcher.keys.toWorkspaces": "workspaces",
+  "switcher.keys.machine": "machine",
   "switcher.confirmClose": "Close {title}? y: close, n: cancel",
-  "switcher.keys.holdMove": "choose where",
-  "switcher.keys.holdCols": "switch column",
+  "switcher.keys.holdMove": "where",
+  "switcher.keys.holdCols": "column",
   "switcher.keys.holdDrop": "drop",
+  "switcher.keys.newTab": "new tab",
+  "switcher.keys.rename": "rename",
+  "switcher.keys.close": "close",
+  "switcher.keys.reorder": "reorder",
+  "switcher.keys.new": "new workspace",
+  "switcher.keys.hold": "grab to move",
+  "switcher.keys.holdCancel": "put back",
+  "switcher.keys.machineList": "machine list",
+  "switcher.keys.confirmYes": "close",
+  "switcher.keys.confirmNo": "keep",
+  "switcher.foot.ws": "Workspace",
+  "switcher.foot.tab": "Tab",
+  "switcher.foot.window": "Dialog",
+  "switcher.foot.hold": "Moving a tab",
+  "switcher.foot.kinds": "New tab",
+  "switcher.foot.typing": "Typing a name",
   "switcher.holding": "Moving {title}",
   "switcher.dropHere": "goes to the end →",
   "termWindow.label": "Panes of this terminal tab",
@@ -507,29 +595,51 @@ export const en = {
   "termWindow.kind.video": "Video",
   "termWindow.kind.image": "Image",
   "termWindow.kind.pdf": "PDF",
-  "termWindow.primary": "primary",
   "termWindow.focused": "focused",
   "termWindow.hidden": "hidden",
-  "termWindow.keys.focus": "focus",
+  "termWindow.keys.split": "split",
+  "termWindow.keys.swap": "swap",
+  "termWindow.keys.close": "close",
+  "termWindow.keys.zoom": "zoom",
+  "termWindow.keys.resize": "resize",
   "termWindow.keys.splitDir": "split direction",
+  "termWindow.keys.splitCancel": "cancel",
+  "termWindow.foot.pane": "Selected pane",
+  "termWindow.foot.tab": "This terminal tab",
+  "termWindow.foot.split": "Split direction",
   "termWindow.note.split": "Choose the direction to split with h j k l.",
-  "termWindow.note.primary": "The primary pane cannot be closed.",
   "termWindow.note.zoom":
-    "Panes can be hidden only while shijimi-editor runs in the primary pane.",
-  "place.termWindow.title": "Terminal tab window",
+    "This tab has only one pane, so there is no pane to hide.",
+  "place.termWindow.title": "Terminal tab dialog",
   "place.termWindow.lead":
     "Opened with a in the leader while a terminal tab is shown. Select a pane on the map, then act on it.",
   "place.termWindow.select": "Select the neighbor pane",
-  "place.termWindow.focus": "Focus the selected pane and close the window",
+  "place.termWindow.focus": "Focus the selected pane and close the dialog",
   "place.termWindow.split":
     "Split the selected pane (then h j k l for the direction)",
   "place.termWindow.swap": "Swap the selected pane with its neighbor",
   "place.termWindow.close": "Close the selected pane",
-  "place.termWindow.zoom": "Show only the primary pane / restore",
-  "place.termWindow.resize": "Close the window and enter resize mode",
+  "place.termWindow.zoom": "Show only the focused pane / restore",
+  "place.termWindow.resize": "Close the dialog and enter resize mode",
   "dbWindow.label": "Result tabs of this database tab",
   "dbWindow.list": "Result tabs",
-  "dbWindow.keys.show": "show",
+  "dbWindow.keys.close": "close",
+  "dbWindow.keys.view": "data / structure",
+  "dbWindow.keys.page": "page",
+  "dbWindow.keys.export": "export",
+  "dbWindow.keys.cancel": "cancel SQL",
+  "dbWindow.keys.tree": "schema tree",
+  "dbWindow.keys.refresh": "reload",
+  "dbWindow.keys.history": "history",
+  "dbWindow.keys.elevate": "elevate",
+  "dbWindow.keys.elevateEnd": "end elevation",
+  "dbWindow.foot.selected": "Selected",
+  "dbWindow.foot.tab": "This DB tab",
+  "dbPicker.keys.add": "add",
+  "dbPicker.keys.edit": "edit",
+  "dbPicker.keys.remove": "remove",
+  "dbPicker.foot.selected": "Selected connection",
+  "dbPicker.foot.list": "Connections of this PC",
   "dbWindow.offline": "Not connected",
   "dbWindow.running": "Running a SQL",
   "dbWindow.treeLoading": "Loading the schema tree…",
@@ -545,11 +655,11 @@ export const en = {
   "dbWindow.state.none": "No result yet",
   "dbWindow.note.noResult": "There is no result tab.",
   "dbWindow.note.notRunning": "No SQL is running.",
-  "place.dbWindow.title": "Database tab window",
+  "place.dbWindow.title": "Database tab dialog",
   "place.dbWindow.lead":
     "Opened with a in the leader while a database tab is shown. Select a result tab, then act on it, or act on the whole tab.",
   "place.dbWindow.select": "Select the next or previous result tab",
-  "place.dbWindow.show": "Show the selected result tab and close the window",
+  "place.dbWindow.show": "Show the selected result tab and close the dialog",
   "place.dbWindow.close":
     "Close the selected result tab (cancels its SQL if it is running)",
   "place.dbWindow.view":
@@ -565,7 +675,20 @@ export const en = {
   "place.dbWindow.elevateEnd": "End the elevated permissions now",
   "browserWindow.label": "This browser tab",
   "browserWindow.list": "Actions on this page",
-  "browserWindow.keys.run": "run",
+  "browserWindow.keys.back": "back",
+  "browserWindow.keys.forward": "forward",
+  "browserWindow.keys.reload": "reload",
+  "browserWindow.keys.stop": "stop loading",
+  "browserWindow.keys.url": "edit URL",
+  "browserWindow.keys.copyUrl": "copy URL",
+  "browserWindow.keys.external": "external browser",
+  "browserWindow.keys.login": "login",
+  "browserWindow.keys.find": "find",
+  "browserWindow.keys.bookmark": "bookmark",
+  "browserWindow.keys.bookmarks": "bookmarks",
+  "browserWindow.keys.devtools": "DevTools",
+  "browserWindow.foot.nav": "Navigate",
+  "browserWindow.foot.page": "This page",
   "browserWindow.newTabTitle": "New tab",
   "browserWindow.incognito": "Private",
   "browserWindow.loading": "Loading {percent}%",
@@ -576,16 +699,14 @@ export const en = {
   "browserWindow.why.noBack": "Nothing to go back to",
   "browserWindow.why.noForward": "Nothing to go forward to",
   "browserWindow.why.notLoading": "The page is not loading",
-  "place.browserWindow.title": "Browser tab window",
+  "place.browserWindow.title": "Browser tab dialog",
   "place.browserWindow.lead":
     "Opened with a in the leader while a browser tab is shown. Shows the state of the page; select an action and press Enter, or press its key.",
   "place.browserWindow.select":
     "Select the next or previous action (skips the ones that cannot be done now)",
   "place.browserWindow.run": "Do the selected action",
-  "place.browserWindow.history": "Back / forward (the window stays open)",
   "tabMove.label": "Workspace to move the tab to",
   "tabMove.title": "Move “{title}” to which workspace?",
-  "tabMove.keys.move": "Move",
   "kindPicker.label": "Kind of the new workspace",
   "kindPicker.title": "What do you want to create the workspace with?",
   "kindPicker.terminal": "Terminal",
@@ -619,10 +740,151 @@ export const en = {
     "The kisui serve of {machine} is too old for this. Update kisui-terminal there.",
   "paneRelay.err.noMachine":
     'No machine is named "{machine}" (machines: {machines})',
+  "paneRelay.err.timeout":
+    "{machine} did not answer in time (the request may still be done there)",
+  "paneRelay.err.localNotGranted":
+    "The panes of {from} may not reach this computer (local) now. Only the person at the window can allow it, and only for a time: in the machine dialog, choose {from} and press p. Ask the user to do that.",
+  "paneRelay.err.refused": "The person at the window did not allow it.",
+  "paneGrant.err.format": "Write a time such as 30m, 1h or 1h30m.",
+  "paneGrant.err.max": "At most 8h.",
+  "paneGrant.title": "Allow panes on this computer",
+  "paneGrant.lead":
+    "For the time below, the commands in the panes of {machine} (kisui pane … --machine local) may work on panes of this computer. Each time they ask to open a pane here, you are asked. When the time is over, this ends by itself; P in the machine dialog ends it earlier. It is kept only while this window is open.",
+  "paneGrant.time": "Time (30m, 1h, 1h30m; at most 8h)",
+  "paneGrant.allow": "Allow",
+  "paneGrant.end": "End now",
+  "machineDialog.granted": "may work on panes of this computer: {time} left",
+  "machineDialog.keys.grant": "allow panes here",
+  "machineDialog.keys.grantEnd": "end allowing",
+  "place.machines.grant":
+    "Allow the panes of the machine to work on panes of this computer, for a time",
+  "place.machines.grantEnd": "End that before the time",
+  "machine.cant.grant.local":
+    "{label} is this computer. Choose a remote machine to allow.",
+  "machine.cant.grantEnd.none":
+    "{label} is not allowed to work on panes of this computer now.",
+  "paneApproval.label": "A request from another machine",
+  "paneApproval.title.open": "Open a pane on this computer?",
+  "paneApproval.title.op": "Let this through to a pane of this computer?",
+  "paneApproval.lead.open":
+    "A command in a pane of {machine} asks to open a terminal tab on this computer. What it runs, and what is sent to it later, runs on this computer as you.",
+  "paneApproval.lead.op":
+    "A command in a pane of {machine} asks this for the pane {pane} of this computer.",
+  "paneApproval.field.workspace": "Workspace",
+  "paneApproval.field.workspaceNew": "Workspace (new)",
+  "paneApproval.field.name": "Name of the pane",
+  "paneApproval.field.cwd": "Folder",
+  "paneApproval.field.command": "Command",
+  "paneApproval.shell": "(a shell)",
+  "paneApproval.startDir": "(the start folder of this computer)",
+  "paneApproval.op.send": "Type this text and press Enter",
+  "paneApproval.op.keys": "Press these keys",
+  "paneApproval.op.read": "Read what its screen shows",
+  "paneApproval.op.close": "Close it (what runs in it ends)",
+  "paneApproval.note":
+    "The command, the names and the text were chosen on that machine. The name of the machine above is the one this window knows.",
+  "paneApproval.deny": "Deny",
+  "paneApproval.allow": "Allow",
+  "paneApproval.allowQuiet": "Allow, do not ask for this pane",
+  "paneApproval.allowAsk": "Allow, ask each time",
+  "notice.paneGrant.title":
+    "{machine} may work on panes of this computer until {until}",
+  "notice.paneGrant.text":
+    "You are asked each time it asks to open a pane here. It ends by itself at that time.",
+  "notice.allowPaneToLocal.title": "local in allow_pane_to has no effect",
+  "notice.allowPaneToLocal.text":
+    "Working on panes of this computer cannot be allowed in the config file. Allow it for a time instead: choose the machine in the machine dialog ({leader} m) and press p.",
+  "paneRelay.err.notAllowed":
+    'The panes of {from} may not reach the machine "{machine}" with --machine. To allow it, write allow_pane_to = ["{machine}"] in the [[gui.machines]] entry of {from}, in the config file of the computer the window runs on, and start kisui-terminal again.',
+  "windowRun.err.unknown":
+    "This version of the window cannot do {command}. Update kisui-terminal.",
+  "windowRun.err.arg": "The request has no usable argument {name}.",
+  "windowRun.err.localOnly":
+    "{command} can be asked only from a pane of the computer the window runs on, not from a pane of a remote machine.",
+  "globalCli.err.noNotified":
+    "No pane has shown a notification yet (or that pane is gone)",
+  "globalCli.err.otherDownload":
+    'The last downloaded file is "{last}", not "{name}", so nothing was opened. Check the name and give it again.',
+  "clipboardCli.err.denied":
+    "The clipboard history was not read, because it was not allowed in kisui-terminal",
+  "proxyCli.err.kind":
+    'Tab "{tab}" is a database tab. Only terminal tabs and browser tabs go through the proxy.',
+  "proxyCli.err.held":
+    'Tab "{tab}" has {count} held requests. Closing the panel or turning holding off would send them on as they are, so it was refused: ask the user to forward or drop them in the proxy panel.',
+  "proxyCli.err.busy":
+    "The proxy is starting for that tab now. Try again in a moment.",
+  "tabCli.err.noTab":
+    'No tab has the id or the name "{tab}" (kisui tab list prints the tabs)',
+  "tabCli.err.noTabReach":
+    'No tab has the id or the name "{tab}" among the tabs the panes of {from} may reach (kisui tab list prints them). They reach the tabs of {from}, and the tabs of the machines in allow_pane_to of the [[gui.machines]] entry of {from}. The tabs of the computer the window runs on (its terminal tabs, and every browser and database tab) are reached only while the person at the window allows it: in the machine dialog, choose {from} and press p.',
+  "tabCli.err.ambiguous":
+    '{count} tabs have the name or id "{tab}"; point at one of them by its id ({ids}; kisui tab list prints them)',
+  "tabCli.err.noWorkspace": 'No workspace has the name or id "{name}"',
+  "tabCli.err.running":
+    'A program is running in the tab "{tab}", so it was not closed. kisui tab close --force ends the program and closes the tab.',
+  "tabCli.err.askEach":
+    "A pane of this computer is set to ask the person every time, so a remote machine may not close terminal tabs of this computer. Ask the user to close the tab in the window.",
+  "tabCli.err.focus":
+    "A pane of {from} may show a tab, or move one to another workspace, only while the keys of the window are on a terminal tab of {from}, or while the person at the window allows {from} (in the machine dialog, choose {from} and press p). Otherwise the keys the person is typing would go to another place. Ask the user to show the tab.",
+  "tabCli.err.sameWorkspace":
+    'The tab "{tab}" is already in the workspace "{workspace}"',
+  "dbCli.err.notDb":
+    'The tab "{tab}" is not a database tab (kisui tab list prints the kind of each tab)',
+  "dbCli.err.reach":
+    "A pane of {from} may open a database tab only while the person at the window allows {from} (in the machine dialog, choose {from} and press p). Ask the user to open it.",
+  "dbCli.err.askEach":
+    "A pane of this computer is set to ask the person every time, so a remote machine may not read the result or the history of a database tab of this computer. Ask the user to do it in the window.",
+  "dbCli.err.agentNone":
+    "The permission of a coding agent on this connection does not allow running SQL (RUN is none in kisui db connections), so the result and the history of this tab are not given. The result and the history are what the person ran with the permission of the person.",
+  "dbCli.err.agentUser":
+    "The coding agent logs in to this connection as another database user (agent-user), so the result and the history of this tab are not given: the person ran them as the user of the connection, and may have read rows that the agent's user may not.",
+  "dbCli.err.noOwnWorkspace":
+    "The workspace of this pane was not found. Point at a workspace with --workspace.",
+  "dbCli.err.running":
+    "A statement is running in this database tab. Run the command again when it ends.",
+  "dbCli.err.noResult": "This database tab has no result tab to close.",
+  "browserCli.err.disabled":
+    "The built-in browser is off, so there are no browser tabs. The user turns it on with enabled = true under [gui.browser] in the config file of the computer the window runs on, and starts kisui-terminal again.",
+  "browserCli.err.reach":
+    "A pane of {from} may use the browser tabs of the computer the window runs on only while the person at the window allows {from}: in the machine dialog, choose {from} and press p. Ask the user.",
+  "browserCli.err.askEach":
+    "A pane of this computer is set to ask the person every time, so a remote machine may not open a URL, the external browser, DevTools or a login in the browser of this computer, or read from it (the URL of a page, a find, the bookmarks). Ask the user to do it in the window.",
+  "browserCli.err.notBrowser":
+    'The tab "{tab}" is not a browser tab (kisui tab list prints the kind of each tab)',
+  "browserCli.err.noView":
+    'The tab "{tab}" has no page yet: the window has not shown it since it started (a page is made when the tab is first shown), or it is still opening. Ask the user to show the tab (kisui tab show), then try again.',
+  "browserCli.err.noWorkspace":
+    "The workspace of this pane is not in the window, so a browser tab cannot be added to it.",
+  "browserCli.err.url":
+    'Only an http or https URL with a host (no user name or password, at most 4096 bytes) can be opened: "{url}"',
+  "wsCli.err.noWorkspace":
+    'No workspace has the id or the name "{name}" (kisui workspace list prints the workspaces)',
+  "wsCli.err.noWorkspaceReach":
+    'No workspace has the id or the name "{name}" among the workspaces the panes of {from} may reach (kisui workspace list prints them). A workspace is reached when it has a tab the panes of {from} may reach, or no tab. They reach the tabs of {from}, and the tabs of the machines in allow_pane_to of the [[gui.machines]] entry of {from}. The tabs of the computer the window runs on (its terminal tabs, and every browser and database tab) are reached only while the person at the window allows it: in the machine dialog, choose {from} and press p.',
+  "wsCli.err.ambiguous":
+    '{count} workspaces have the name or id "{name}"; point at one of them by its id ({ids}; kisui workspace list prints them)',
+  "wsCli.err.closeReach":
+    'The workspace "{name}" has tabs that the panes of {from} may not reach, so it was not closed. Closing a workspace closes all its tabs. Ask the user to close it in the window.',
+  "wsCli.err.running":
+    'A program is running in a terminal tab of the workspace "{name}", so it was not closed. kisui workspace close --force ends the programs and closes the workspace and its tabs.',
+  "wsCli.err.closeFocus":
+    "A pane of {from} may close the workspace the window is in only while the keys of the window are on a terminal tab of {from}, or while the person at the window allows {from} (in the machine dialog, choose {from} and press p). Otherwise the keys the person is typing would move to another workspace, and could end up on a tab of {from}. Ask the user to close the workspace.",
+  "wsCli.err.focus":
+    "A pane of {from} may show a workspace only while the keys of the window are on a terminal tab of {from} and the workspace shows a terminal tab of {from}, or while the person at the window allows {from} (in the machine dialog, choose {from} and press p). Otherwise the keys the person is typing would go to another place. Ask the user to show the workspace.",
+  "paneCli.err.noPane":
+    'No pane has the id or the name "{pane}" among the panes this pane may reach (kisui pane list prints them)',
+  "paneCli.err.ambiguous":
+    '{count} panes have the name or id "{pane}"; point at one of them by its id ({ids}; kisui pane list prints them)',
+  "paneCli.err.focus":
+    "A pane of {from} may move the keys to a pane only while the keys of the window are on a terminal tab of {from} and the pane is in a terminal tab of {from}, or while the person at the window allows {from} (in the machine dialog, choose {from} and press p). Otherwise the keys the person is typing would go to another place. Ask the user to go to the pane.",
+  "paneCli.err.zoomed":
+    'The tab of the pane "{pane}" shows only its focused pane, so nothing was done. kisui pane zoom shows all its panes again.',
+  "paneCli.err.noZoom":
+    'The tab of the pane "{pane}" has only one pane, so there is no pane to hide',
   "paneOpen.err.noWorkspace":
-    'No workspace is named "{name}" (add --new to make one)',
+    'No workspace has the name or id "{name}" (add --new to make one of that name)',
   "paneOpen.err.ambiguous":
-    '{count} workspaces are named "{name}"; give one of them another name',
+    '{count} workspaces are named "{name}"; point at one of them by its id (kisui pane list prints it), or give one of them another name',
   "paneOpen.err.hidden":
     'A workspace hidden from the sidebar (it has only browser tabs, and the built-in browser is off) is named "{name}"; use another name',
   "paneOpen.err.exists":
@@ -640,6 +902,8 @@ export const en = {
   "file.tooLarge":
     "The {what} is too large to open ({size}; the limit is {max})",
   "file.fetchFailed": "Could not fetch the {what}: {reason}",
+  "file.wrongType":
+    "Cannot open the {what}: the file is not of a type this pane shows ({path})",
   "video.closePane": "Close the video pane",
   "video.unsupported":
     "This video cannot be played (the format is not supported)",
@@ -657,6 +921,8 @@ export const en = {
     "A program is running in a terminal of {name}. Closing ends all its terminals. Open files are saved before closing.",
   "closeWorkspace.yes": "End them and close",
   "askpass.label": "ssh question",
+  "askpass.machine": "Connecting to",
+  "askpass.prompt": "Text from ssh (the server you connect to can choose it)",
   "askpass.reveal": "Show what you type (type yes / no for the host key check)",
   "askpass.cancel": "Cancel",
   "browser.opening": "Opening {url}…",
@@ -703,6 +969,8 @@ export const en = {
   "rename.err.tooLong": "The name is too long",
   "rename.err.control":
     "A name cannot contain control characters such as a line break",
+  "rename.err.likeWorkspaceId":
+    'A workspace cannot be named "{name}": it looks like the id of a workspace (g and 10 letters or digits)',
   "terminal.label": "Terminal",
   "terminal.others": "{n} more hidden ({key} to restore)",
   "leader.label": "Leader",
@@ -718,23 +986,27 @@ export const en = {
   "toast.bookmarked": "Bookmarked",
   "toast.browser.login":
     "Opened in the external browser. After you log in, press the button of the kisui-terminal extension",
-  "toast.bookmarks.chromeKept":
-    "Bookmarks from Chrome cannot be deleted here (delete them in Chrome)",
+  "toast.bookmarks.firefoxKept":
+    "Bookmarks from Firefox cannot be deleted here (delete them in Firefox)",
   "bookmarks.title": "Bookmarks",
   "bookmarks.filter": "Filter bookmarks",
   "bookmarks.filterPlaceholder": "Type to filter by title or URL",
   "bookmarks.list": "Bookmarks",
-  "bookmarks.chrome": "Chrome",
+  "bookmarks.firefox": "Firefox",
+  "bookmarks.root.toolbar": "Bookmarks Toolbar",
+  "bookmarks.root.menu": "Bookmarks Menu",
+  "bookmarks.root.unfiled": "Other Bookmarks",
+  "bookmarks.root.mobile": "Mobile Bookmarks",
   "bookmarks.empty.loading": "Loading…",
   "bookmarks.empty.failed": "Could not read the bookmarks",
   "bookmarks.empty.none":
     "No bookmarks yet. Add the page you are viewing with {leader} a b.",
   "bookmarks.empty.noMatch": "Nothing matches",
   "err.bookmarks.read": "Could not read your own bookmarks",
-  "err.bookmarks.chrome":
-    "Could not read the Chrome bookmarks: {reason} ({path})",
-  "err.bookmarks.chromePermission":
-    "Could not read the Chrome bookmarks: {reason} ({path}). Add kisui-terminal in System Settings > Privacy & Security > Full Disk Access.",
+  "err.bookmarks.firefox":
+    "Could not read the Firefox bookmarks: {reason} ({path})",
+  "err.bookmarks.firefoxPermission":
+    "Could not read the Firefox bookmarks: {reason} ({path}). Add kisui-terminal in System Settings > Privacy & Security > Full Disk Access.",
   "err.bookmarks.save": "Could not save the bookmarks",
   "err.devtools": "Could not open DevTools",
   "find.label": "Find in page",
@@ -828,9 +1100,79 @@ export const en = {
   "db.picker.emptyHint":
     "Write them under [[db.connections]] in config.toml on the machine that should connect.",
   "db.picker.readOnly": "read-only",
-  "db.picker.open": "open",
   "db.picker.problem": "{machine}: {problem}",
   "db.picker.failed": "{machine}: could not get the connections ({error})",
+  "dbConn.title.add": "Add a connection",
+  "dbConn.title.edit": "Edit connection",
+  "dbConn.title.remove": "Remove connection",
+  "dbConn.save": "Save",
+  "dbConn.remove": "Remove",
+  "dbConn.lead":
+    "This is written to config.local.toml of this PC (not to config.toml). The password is not written: it is asked when you connect. Write variants and permissions in the settings file.",
+  "dbConn.removeLead":
+    "Remove {name} from config.local.toml of this PC? DB tabs open on it can no longer run SQL.",
+  "dbConn.removeLeadOverride":
+    "Remove {name} from config.local.toml of this PC? It goes back to the connection of the same name in config.toml.",
+  "dbConn.mark.local": "in config.local.toml",
+  "dbConn.field.name": "Name",
+  "dbConn.field.kind": "Kind",
+  "dbConn.field.host": "Host",
+  "dbConn.field.port": "Port",
+  "dbConn.field.user": "User",
+  "dbConn.field.database": "Database",
+  "dbConn.field.tls": "TLS",
+  "dbConn.field.tlsCa": "Certificate authority (PEM file)",
+  "dbConn.field.readOnly":
+    "Read only: run every statement in a read-only transaction",
+  "dbConn.placeholder.host": "localhost, or a socket such as /run/postgresql",
+  "dbConn.placeholder.port": "the default of the kind (5432 / 3306)",
+  "dbConn.placeholder.database":
+    "empty: PostgreSQL opens the one named like the user, MySQL selects none",
+  "dbConn.placeholder.tlsCa":
+    "an absolute path or ~/…; empty: the authorities of the OS",
+  "dbConn.tls.prefer":
+    "prefer: TLS when offered, without checking the certificate",
+  "dbConn.tls.disable": "disable: never TLS",
+  "dbConn.tls.require": "require: always TLS, without checking the certificate",
+  "dbConn.tls.verify": "verify: always TLS, and check the certificate",
+  "dbConn.note.fileOnly":
+    "This connection has keys or values the window does not edit (variants, permissions, a password, a key the window does not know, or a value of another type). Edit it in config.local.toml; you can remove it here.",
+  "dbConn.note.fixed":
+    "This connection is written in config.toml, which the window does not change. Edit config.toml.",
+  "dbConn.note.remote":
+    "This connection is in the settings of that machine. The window only writes the settings of this PC: edit config.local.toml on that machine.",
+  "dbConn.note.unknown":
+    "The settings of this PC could not be read, so this connection cannot be changed here.",
+  "dbConn.note.listFailed": "Could not read the settings of this PC: {error}",
+  "dbConn.err.problem": "{key}: {why}",
+  "dbConn.err.required": "is required",
+  "dbConn.err.string": "must be a string",
+  "dbConn.err.int": "must be an integer",
+  "dbConn.err.bool": "must be true or false",
+  "dbConn.err.control": "must not have a control character",
+  "dbConn.err.toolong": "must be {arg} characters or fewer",
+  "dbConn.err.port": "must be from 1 to 65535",
+  "dbConn.err.oneof":
+    "is not valid, or this version of kisui cannot use it. It must be one of: {arg}",
+  "dbConn.err.abspath": "must be an absolute path, or start with ~",
+  "dbConn.err.tlssocket":
+    "a Unix socket (a host that starts with /) carries no TLS, so this must be one of: {arg}",
+  "dbConn.err.tlsca":
+    'is only used to check the certificate: choose the TLS "{arg}"',
+  "dbConn.err.password":
+    "a password is not written in the settings. Remove this key in config.local.toml, and type the password when asked",
+  "dbConn.err.unknown": "is not a key of a connection. The keys are: {arg}",
+  "dbConn.err.fileonly":
+    "the window does not edit this key. Edit this connection in config.local.toml",
+  "dbConn.err.hosturl":
+    "write only a host name, an address or a socket here, not a URL, user@host or a connection string (a password in it would be written to the file)",
+  "dbConn.err.url":
+    "write the value itself here, not a URL (a password in it would be written to the file)",
+  "dbConn.err.exists": "{name} is already in config.local.toml",
+  "dbConn.err.missing": "{name} is not in config.local.toml",
+  "dbConn.err.fixed":
+    "{name} is a connection of config.toml, which the window does not change. Choose another name, or edit config.toml",
+  "dbConn.err.failed": "Could not write config.local.toml: {error}",
   "db.err.noConnection":
     "This connection is no longer in the settings of its machine.",
   "db.err.busy":
@@ -908,7 +1250,7 @@ export const en = {
   "db.password.rejectedFile":
     "The database refused the password found in ~/.pgpass or ~/.my.cnf for {connection} on {machine}. Type the password to use instead.",
   "db.password.note":
-    "The window does not save it. After the login works, kisui serve on that machine keeps it in memory until it stops.",
+    "It is not written to any file. After the login works, this window and kisui serve on that machine keep it in memory until you close the window.",
   "db.password.reveal": "Show the password",
   "db.password.ok": "Run",
   // ---- コーディングエージェントが入力欄に SQL を書く頼み（kisui db propose。#382）----
@@ -981,7 +1323,6 @@ export const en = {
   "db.export.title": "Export the result ({n} rows)",
   "db.export.clipboard": "Copy to the clipboard",
   "db.export.file": "Save to a file…",
-  "db.export.do": "export",
   "db.export.saved": "Saved to {path}",
   "db.export.failed": "Could not save the file",
   "db.export.truncated":
@@ -989,7 +1330,7 @@ export const en = {
   "db.export.truncatedCells": "Some long values are cut in the export.",
   "place.dbHistory.title": "SQL history of a database tab",
   "place.dbHistory.lead":
-    "Keys in the history window. Type to filter. Only this connection's history is shown.",
+    "Keys in the history dialog. Type to filter. Only this connection's history is shown.",
   "place.dbHistory.choose": "Put the selected SQL in the input (it is not run)",
   "db.history.label": "SQL history",
   "db.history.title": "SQL history of {connection}",

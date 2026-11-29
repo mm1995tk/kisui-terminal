@@ -3,10 +3,12 @@ package server
 // ワークスペース。設計は docs/design/gui-protocol.md の「ワークスペース」。
 //
 // ワークスペースは作業の単位で、フォルダとは 1 対 1 ではない。workspace.create で作り、workspace.close か、
-// 最後のターミナルのシェルが終わったとき（primaryExited）に消える。フォルダは、プライマリターミナルのシェルの cwd だけから決める。
-// シェルの cwd を 1 秒に 1 回読み、別のフォルダに変わったら、そのワークスペースのフォルダを切り替える
-// （開いているファイルを保存または捨てて閉じ、core を作り直す）。
-// 開いているファイルはワークスペースごとの core（Cores）が持つ。
+// 最後のターミナルのペインが閉じたとき（シェルが終わった・閉じた。termExited・closeTerminal）に消える。
+// ワークスペースのターミナルは、どれも閉じられ、終われば閉じる。
+//
+// フォルダ（File tree の根・git の印・帯の名前の元）は、ワークスペースの値としては持たない（#550）。フォーカスしているペイン
+// （Window が pane.focus で知らせる。focus.go）のシェルの cwd から、一覧を作り直すたび（recompute）に求める。
+// シェルの cwd は 1 秒に 1 回読む（poll）。フォーカスを移すか、そのペインが別のプロジェクトへ cd すると、フォルダが切り替わる。
 
 import (
 	"crypto/rand"
@@ -39,33 +41,45 @@ type wsInfo struct {
 	Display string `json:"display,omitempty"`
 	Branch  string `json:"branch,omitempty"`
 	// Sha は HEAD のコミットの先頭 7 文字（帯に「main (9e11274)」と出す）。detached HEAD では Branch が無く、これだけになる。読めなければ省く
-	Sha     string   `json:"sha,omitempty"`
-	Primary string   `json:"primary"` // プライマリターミナル
-	Terms   []string `json:"terms"`   // 分割したターミナル
-	// PrimaryShj は GUI のプライマリターミナルの中で動いている TUI の shj。無ければ null。
-	PrimaryShj *primaryShj `json:"primaryShj"`
-	// Extras はターミナルでない欄（プライマリの shj か、欄の中の kisui open が開かせた動画など。docs/design/gui-protocol.md）。
+	Sha string `json:"sha,omitempty"`
+	// Focused は Window が最後に知らせた、フォーカスしているペインの id（pane.focus。ターミナルでも、ターミナルでないペインでも）。
+	// 知らされていない・そのペインがもう無いときは省く
+	Focused string   `json:"focused,omitempty"`
+	Terms   []string `json:"terms"` // ターミナルのペインの全部（作った順）
+	// Shj は、フォーカスしているペインの shj（そのペインの中で動いている TUI の shj。無ければ、そのペインを開いた shj。#551）。
+	// 無ければ null。項目の名前は、shj との約束（docs/protocol.md）の名前に合わせたもの
+	Shj *paneShj `json:"primaryShj"`
+	// Extras はターミナルでない欄（連携している shj か、欄の中の kisui open が開かせた動画など。docs/design/gui-protocol.md）。
 	Extras []extraPane `json:"extras"`
 	// Titles は欄の名前（kisui pane title。欄の id -> 名前）。名前のある欄だけ入る
 	Titles map[string]string `json:"titles,omitempty"`
-	// Layout は欄の配置（分割の木。layout.go）。葉は primary・terms・extras の id。
+	// Layout は欄の配置（分割の木。layout.go）。葉は terms・extras の id。
 	Layout *layoutNode `json:"layout"`
 
 	root string // Folder の値。未定なら ""
 	seq  int    // 作った順
+	// cwds は、ターミナルの id -> そのシェルの最後の cwd（ワークスペースの保存に使う。workspace_store.go）
+	cwds map[string]string
 }
 
 // wsState はワークスペースの、ターミナルから導けない部分。
 type wsState struct {
-	id      string
-	seq     int
-	root    string // 正規化済み。未定なら ""
-	kind    string
-	label   string // ユーザーがつけた名前（workspace.rename）。無ければ ""。w.mu で守る
-	primary string // プライマリターミナルの id
-	shj     *primaryShj
-	extras  []extraPane // 欄の中から（kisui open で）開いた、ターミナルでない欄。w.mu で守る。閉じるまで残る（shj が終わっても消えない）
-	layout  *layoutNode // 欄の配置。recompute のたびに、いまある欄に合わせる
+	id    string
+	seq   int
+	label string // ユーザーがつけた名前（workspace.rename）。無ければ ""。w.mu で守る
+	shell string // Window が最後に渡したシェル（書いた形のまま。shell.go）。無ければ ""。w.mu で守る
+	gws   gwsRef // このタブが入っている、Window のワークスペース（Window が最後に知らせたもの。gws.go）。知らされていなければ空。w.mu で守る
+	// focus は Window が最後に知らせた、フォーカスしているペインの id（pane.focus。focus.go）。知らされていなければ ""。w.mu で守る
+	focus string
+	// focusTerm は、最後にフォーカスしていたターミナルのペインの id。フォルダはこのペインの cwd から求める
+	// （ターミナルでないペインにフォーカスしている間も、その前のターミナルのまま）。無ければ ""。w.mu で守る
+	focusTerm string
+	// shjs は、このワークスペースのペインで連携している shj（名乗った順。ペインごとに 1 つまで。primary.go）。w.mu で守る
+	shjs []*paneShj
+	// linked は、リンク（ctl.GUILinkPath）を向けている shj（wsState.relink）。無ければ nil。w.mu で守る
+	linked *paneShj
+	extras []extraPane // 欄の中から（kisui open で）開いた、ターミナルでない欄。w.mu で守る。閉じるまで残る（shj が終わっても消えない）
+	layout *layoutNode // 欄の配置。recompute のたびに、いまある欄に合わせる
 }
 
 type wsManager struct {
@@ -91,14 +105,10 @@ func newWSManager(s *Server) *wsManager {
 	return &wsManager{srv: s, home: normalizePath(home), reg: map[string]*wsState{}, list: map[string]*wsInfo{}}
 }
 
-// resolve は cwd からフォルダを決める。cwd が絶対パスでないときは ok == false。
-func (w *wsManager) resolve(cwd string) (root, kind string, ok bool) {
-	return findRoot(normalizePath(cwd), w.home)
-}
-
-// startDir は新しいワークスペースのプライマリターミナルが始まるフォルダ（[server] start_dir、無ければ ~）。
+// startDir は新しいワークスペースの最初のターミナルが始まるフォルダ（[server] start_dir、無ければ ~）。
+// [server] は、呼ばれるたびに読み直す（shell.go の machineDefaults）。
 func (w *wsManager) startDir() string {
-	if d := w.srv.opts.StartDir; d != "" {
+	if d, _ := w.srv.machineDefaults(); d != "" {
 		return d
 	}
 	if w.home != "" {
@@ -133,14 +143,23 @@ func (w *wsManager) count() int {
 }
 
 // rootOf は id のワークスペースのフォルダ（正規化済み）。無いか、フォルダ未定なら ok == false。
+// 返すのは、最後に作り直した一覧（recompute。Window に workspace.changed で知らせたもの）のフォルダ。
+// Window がツリーや git の印を頼むときのパスは、知らされたフォルダからの相対パスなので、同じものを基準にする。
 func (w *wsManager) rootOf(id string) (string, bool) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	st := w.reg[id]
-	if st == nil || st.root == "" {
+	x := w.list[id]
+	if w.reg[id] == nil || x == nil || x.root == "" {
 		return "", false
 	}
-	return st.root, true
+	return x.root, true
+}
+
+// has は id のワークスペースがあるか。
+func (w *wsManager) has(id string) bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.reg[id] != nil
 }
 
 // tracksGit は id のワークスペースが git の印を取る対象かどうか。kind が "cwd"（目印が無い、または ~ と / そのもの）
@@ -148,36 +167,28 @@ func (w *wsManager) rootOf(id string) (string, bool) {
 func (w *wsManager) tracksGit(id string) bool {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	st := w.reg[id]
-	return st != nil && st.root != "" && st.kind != "cwd"
+	x := w.list[id]
+	return w.reg[id] != nil && x != nil && x.root != "" && x.Kind != nil && *x.Kind != "cwd"
 }
 
-// folderOf は新しいシェルを始めるフォルダ（ワークスペースのフォルダ。決まっていなければ start_dir）。
-func (w *wsManager) folderOf(id string) (string, bool) {
-	w.mu.Lock()
-	st := w.reg[id]
-	var root string
-	if st != nil {
-		root = st.root
-	}
-	w.mu.Unlock()
-	if st == nil {
-		return "", false
-	}
-	if root != "" {
-		return root, true
-	}
-	return w.startDir(), true
-}
-
-// create はワークスペースを作り、プライマリターミナルを dir（絶対パスのフォルダ）で始める。
-// dir が無い・フォルダでないときは start_dir。フォルダは始めたフォルダから決まる（プロジェクトの中ならそのルート、~ なら ~）。
-// cmd は、プライマリターミナルでシェルの代わりに動かすコマンドと、そのペインの名前（kisui pane open。#343）。
+// create はワークスペースを作り、最初のターミナルを、ワークスペース from のフォーカスしているペインのシェルの cwd
+// （Window が、今のタブから新しいタブを作るときに渡す。focus.go の paneCwd）で始める。from が無い・その cwd が使えないときは
+// dir（絶対パスのフォルダ）、dir が無い・フォルダでないときは、Window が渡したマシンの始めのフォルダ startDir（shell.go）、
+// それも使えなければ start_dir。
+// フォルダは、そのシェルの cwd から求まる（プロジェクトの中ならそのルート、~ なら ~）。
+// cmd は、最初のターミナルでシェルの代わりに動かすコマンドと、そのペインの名前（kisui pane open。#343）、Window が渡したシェル。
+// コマンドを動かすペインは、終わっても閉じない（terminal.keepOnExit）。
 // 名前はほかのペインと重なれば、ワークスペースを作らずに断る（kisui pane split --name と同じ決まり）。
-func (w *wsManager) create(dir string, cmd tabCommand) (id, termID string, err error) {
+// シェルが使えなければ、ワークスペースを作らずに断る。
+func (w *wsManager) create(from, dir, startDir string, cmd tabCommand) (id, termID string, err error) {
 	env, err := validCommand(cmd.argv, cmd.env)
 	if err != nil {
 		return "", "", rpc.Errorf(rpc.CodeInvalidParams, "%v", err)
+	}
+	if cmd.shell != "" {
+		if _, err := w.checkShell(cmd.shell); err != nil {
+			return "", "", err
+		}
 	}
 	name, err := cleanPaneName(cmd.name)
 	if err != nil {
@@ -198,33 +209,39 @@ func (w *wsManager) create(dir string, cmd tabCommand) (id, termID string, err e
 	} else if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
 		dir = ""
 	}
+	if d := w.paneCwd(from, ""); d != "" {
+		dir = d
+	}
+	if dir == "" {
+		dir = usableDir(startDir)
+	}
 	if dir == "" {
 		dir = w.startDir()
 	}
-	return w.createLocked(newWorkspaceID(), dir, "", tabCommand{argv: cmd.argv, env: env, name: name})
+	return w.createLocked(newWorkspaceID(), dir, "", tabCommand{argv: cmd.argv, env: env, name: name, shell: cmd.shell, ancestors: cmd.ancestors})
 }
 
-// tabCommand は、新しいワークスペースのプライマリターミナルで動かすコマンド（空ならシェル）と、その環境変数（"NAME=value"）・名前。
+// tabCommand は、新しいワークスペースの最初のターミナルで動かすコマンド（空ならシェル）と、その環境変数（"NAME=value"）・名前、
+// ワークスペースが覚えるシェル（Window が渡したもの。書いた形のまま。空なら無し）。
 type tabCommand struct {
 	argv, env []string
 	name      string
+	shell     string
+	// ancestors は、このタブを作らせたペインの系譜（kisui pane open。panereach.go）。Window の操作で作ったタブは空
+	ancestors []paneOrigin
 }
 
 // createLocked は recomputeMu を持って呼ぶ（cmd.name があれば nameMu も。名前は確かめておく）。wsID のワークスペースを作り、
-// プライマリターミナルを dir で始める。
+// 最初のターミナルを dir で始める。cmd.argv（kisui pane open のコマンド）があれば、そのペインは終わっても閉じない（keepOnExit）。
 func (w *wsManager) createLocked(wsID, dir, label string, cmd tabCommand) (id, termID string, err error) {
 	w.mu.Lock()
 	w.next++
-	st := &wsState{id: wsID, seq: w.next, label: label}
-	if root, kind, ok := w.resolve(dir); ok {
-		st.root, st.kind = root, kind
-	}
+	st := &wsState{id: wsID, seq: w.next, label: label, shell: cmd.shell}
 	w.mu.Unlock()
-	t, err := w.srv.terms.start(termStart{cols: 80, rows: 24, dir: dir, env: cmd.env, wsID: st.id, primary: true, argv: cmd.argv, name: cmd.name})
+	t, err := w.srv.terms.start(termStart{cols: 80, rows: 24, dir: dir, shell: w.usableShell(cmd.shell), env: cmd.env, wsID: st.id, keepOnExit: len(cmd.argv) > 0, argv: cmd.argv, name: cmd.name, ancestors: cmd.ancestors})
 	if err != nil {
 		return "", "", err
 	}
-	st.primary = t.id
 	w.mu.Lock()
 	w.reg[st.id] = st
 	w.mu.Unlock()
@@ -232,25 +249,24 @@ func (w *wsManager) createLocked(wsID, dir, label string, cmd tabCommand) (id, t
 	return st.id, t.id, nil
 }
 
-// primaryExited は、ターミナル old のプロセスが終わったときに呼ぶ。old がプライマリなら、次のどれかをする。
+// termExited は、ターミナル old のプロセスが終わったときに呼ぶ。どのペインも同じ扱いで、次のどれかをする（#552）。
 //
-//   - 同じワークスペースに生きている分割したターミナルがあれば、その 1 つをプライマリにして、元のプライマリの
-//     欄を閉じる（term.close と同じ）。選ぶのは、いちばん前に作った（id の番号が小さい）もの。分割した欄の
-//     シェルにも環境変数 SHIJIMI_GUI_PRIMARY（値はその欄の id）を渡してあるので、昇格したあとに起動した shj は
-//     名乗れる（昇格の前は claimShj がプライマリでないと断る）。
-//   - 昇格させるものが無ければ、ワークスペースを閉じる（workspace.close と同じ。画面ではターミナルのタブが
-//     閉じる。#453）。GUI がつながっていない間に終わっても serve が閉じるので、つなぎ直した GUI にも、
-//     起動し直した serve（workspaces.json）にも、終わったタブは戻らない。
-//   - ただし、kisui pane open のコマンド（terminal.keepOnExit）が終わったときは閉じない。欄は出力と一緒に残り、
+//   - kisui pane open のコマンドのペイン（terminal.keepOnExit）は閉じない。ペインは出力と一緒に残り、
 //     term.restart でシェルを始められる（エージェントが kisui pane read で結果を読めるように）。
-func (w *wsManager) primaryExited(old *terminal) {
+//   - 同じワークスペースにほかのターミナルがあれば、終わったペインだけを閉じる（term.close と同じ）。
+//   - ワークスペースの最後のターミナルだったら、ワークスペースを閉じる（workspace.close と同じ。画面ではターミナルのタブが
+//     閉じる。#453）。
+//
+// GUI がつながっていない間に終わっても serve が閉じるので、つなぎ直した GUI にも、起動し直した serve
+// （workspaces.json）にも、終わったペインは戻らない。
+func (w *wsManager) termExited(old *terminal) {
 	w.recomputeMu.Lock()
 	defer w.recomputeMu.Unlock()
 	old.mu.Lock()
-	primary, wsID, alive, keep := old.primary, old.wsID, old.alive, old.keepOnExit
+	alive, keep := old.alive, old.keepOnExit
 	old.mu.Unlock()
 	// alive: 終わったあと、ここに来る前に term.restart で新しいシェルが始まっていた
-	if !primary || alive {
+	if alive || keep {
 		return
 	}
 	// serve を止めている途中（shutdown がシェルを終わらせた）なら何もしない。ここで閉じると、次の起動で作り直す
@@ -258,68 +274,54 @@ func (w *wsManager) primaryExited(old *terminal) {
 	if w.srv.terms.stopping() {
 		return
 	}
-	// ワークスペースを閉じている途中で、すでに外されたターミナルのときは何もしない
+	// ワークスペースを閉じている途中などで、すでに外されたターミナルのときは何もしない
 	if t, err := w.srv.terms.get(old.id); err != nil || t != old {
 		return
 	}
-	w.mu.Lock()
-	st := w.reg[wsID]
-	ok := st != nil && st.primary == old.id
-	w.mu.Unlock()
-	if !ok {
-		return
-	}
-	var next *terminal
-	for _, t := range w.srv.terms.all() { // all は作った順ではないので、番号の小さいものを選ぶ
-		t.mu.Lock()
-		cand := t.wsID == wsID && !t.primary && t.alive
-		t.mu.Unlock()
-		w.mu.Lock()
-		opened := st.shj != nil && slices.Contains(st.shj.panes, t.id)
-		w.mu.Unlock()
-		if cand && opened {
-			cand = false // shj が開いた欄は、shj と一緒に閉じるので昇格させない
-		}
-		if cand && (next == nil || termIDNum(t.id) < termIDNum(next.id)) {
-			next = t
-		}
-	}
-	if next == nil {
-		if keep {
-			return
-		}
-		w.closeLocked(wsID)
+	if wsID, closed := w.closeTerminalLocked(old); closed {
 		w.srv.log.Info("workspace closed: its last shell exited", "workspace", wsID, "termId", old.id)
-		return
 	}
-	next.mu.Lock()
-	next.primary = true
-	next.mu.Unlock()
-	w.mu.Lock()
-	st.primary = next.id
-	w.mu.Unlock()
-	w.srv.terms.closeTerm(old.id)
-	w.srv.log.Info("primary promoted", "workspace", wsID, "from", old.id, "to", next.id)
-	w.recomputeLocked()
 }
 
-// closeSplit は分割したターミナル id を閉じる。プライマリなら閉じず false。primaryExited と同じ recomputeMu の中で
-// 確かめて閉じるので、確かめたあとに昇格したターミナルを閉じてしまうことがない。
-func (w *wsManager) closeSplit(id string) bool {
+// closeTerminal はターミナル id のペインを閉じる（term.close・kisui pane close・shj が開いたペインの片付け）。
+// どのペインも閉じられる。ワークスペースの最後のターミナルを閉じたら、ワークスペースも閉じる。もう無ければ何もしない。
+func (w *wsManager) closeTerminal(id string) {
 	w.recomputeMu.Lock()
 	defer w.recomputeMu.Unlock()
 	t, err := w.srv.terms.get(id)
 	if err != nil {
-		return true // もう無い
+		return // もう無い
 	}
+	w.closeTerminalLocked(t)
+}
+
+// closeTerminalLocked は recomputeMu を持って呼ぶ。ターミナル t を終わらせて忘れ、一覧を作り直す。t がワークスペースの
+// 最後のターミナルだったら、ワークスペースごと閉じて wsClosed == true（ターミナルでないペインだけのワークスペースは残さない：
+// フォルダも、新しいシェルを始める場所も、ターミナルのペインから求めるため）。
+func (w *wsManager) closeTerminalLocked(t *terminal) (wsID string, wsClosed bool) {
 	t.mu.Lock()
-	primary := t.primary
+	wsID = t.wsID
 	t.mu.Unlock()
-	if primary {
-		return false
+	last := w.has(wsID)
+	for _, o := range w.srv.terms.all() {
+		if o == t {
+			continue
+		}
+		o.mu.Lock()
+		same := o.wsID == wsID
+		o.mu.Unlock()
+		if same {
+			last = false
+			break
+		}
 	}
-	w.srv.terms.closeTerm(id)
-	return true
+	if last {
+		w.closeLocked(wsID)
+		return wsID, true
+	}
+	w.srv.terms.closeTerm(t.id)
+	w.recomputeLocked()
+	return wsID, false
 }
 
 // recompute は reg と生きているターミナルからワークスペースの一覧を作り直し、前回との差を workspace.changed で通知する。
@@ -337,19 +339,29 @@ func (w *wsManager) recomputeLocked() {
 	for _, st := range w.reg {
 		c := *st
 		c.extras = slices.Clone(c.extras)
-		if c.shj != nil {
-			cp := *c.shj // File は後から変わるので、写しを渡す
-			cp.extras = slices.Clone(cp.extras)
-			c.shj = &cp
+		c.shjs = make([]*paneShj, len(st.shjs))
+		for i, shj := range st.shjs {
+			cp := *shj // File は後から変わるので、写しを渡す
+			cp.panes, cp.extras = slices.Clone(cp.panes), slices.Clone(cp.extras)
+			c.shjs[i] = &cp
 		}
 		states = append(states, &c)
 	}
 	w.mu.Unlock()
 	next := buildWorkspaces(states, terms, w.home)
+	var links []*paneShj
 	w.mu.Lock()
 	for id, x := range next {
 		if st := w.reg[id]; st != nil {
+			if c := st.relink(x.Shj); c != nil {
+				links = append(links, c)
+			}
 			st.layout = x.Layout
+			// 無くなったペインのフォーカスは忘れる（次に知らされるまで、focusSource が代わりのペインを選ぶ）
+			st.focus = x.Focused
+			if _, ok := x.cwds[st.focusTerm]; !ok {
+				st.focusTerm = ""
+			}
 		}
 	}
 	prev := w.list
@@ -360,44 +372,45 @@ func (w *wsManager) recomputeLocked() {
 	}
 	added, updated, removed := diffWorkspaces(prev, next)
 	w.mu.Unlock()
+	for _, c := range links { // 向ける先が無くなったリンクは、releaseShj が消している
+		w.linkShj(c.wsID, c)
+		// 向ける先を決めてから置くまでの間に、その shj が終わっていたら（releaseShj は、忘れてからリンクを消す）、
+		// 置いたばかりのリンクを消す（終わった shj へのリンクを残さない）
+		w.mu.Lock()
+		gone := !w.reg[c.wsID].has(c)
+		w.mu.Unlock()
+		if gone {
+			w.unlinkShj(c)
+		}
+	}
 	if p := changedParams(added, updated, removed); p != nil {
 		w.srv.notifyOwner("workspace.changed", p)
 	}
 	w.persist()
 }
 
-// buildWorkspaces はワークスペースの一覧を作る。分割したターミナルは属するワークスペースごとにまとめる。
+// buildWorkspaces はワークスペースの一覧を作る。ターミナルは属するワークスペースごとにまとめる（作った順）。
+// フォルダ（Folder・Kind・Name・Branch）は、フォーカスしているペインのシェルの cwd から、最後に fillFolder が求める。
 func buildWorkspaces(states []*wsState, terms []*terminal, home string) map[string]*wsInfo {
 	next := map[string]*wsInfo{}
 	for _, st := range states {
-		x := &wsInfo{ID: st.id, Primary: st.primary, Terms: []string{}, Extras: []extraPane{}, root: st.root, seq: st.seq, PrimaryShj: st.shj, Label: st.label}
-		if st.root != "" {
-			folder, kind, name := st.root, st.kind, filepath.Base(st.root)
-			x.Folder, x.Kind, x.Name = &folder, &kind, &name
-			x.Display = tildePath(folder, home)
-			if st.kind == "git" {
-				x.Branch, x.Sha, _ = gitHead(st.root)
-			}
-		}
-		x.Extras = append(x.Extras, st.extras...)
-		if st.shj != nil {
-			x.Extras = append(x.Extras, st.shj.extras...)
-		}
+		x := &wsInfo{ID: st.id, Terms: []string{}, Extras: []extraPane{}, seq: st.seq, Label: st.label,
+			cwds: map[string]string{}}
+		x.Extras = append(x.Extras, st.allExtras()...)
 		// 欄の中から開いたものと shj が開かせたものを、開いた順（id の番号の順）に並べる
 		slices.SortStableFunc(x.Extras, func(a, b extraPane) int { return extraIDNum(a.ID) - extraIDNum(b.ID) })
 		next[st.id] = x
 	}
 	for _, t := range terms {
 		t.mu.Lock()
-		id, primary, tid, name := t.wsID, t.primary, t.id, t.name
+		id, tid, name, cwd := t.wsID, t.id, t.name, t.cwd
 		t.mu.Unlock()
 		x := next[id]
 		if x == nil {
 			continue
 		}
-		if !primary {
-			x.Terms = append(x.Terms, tid)
-		}
+		x.cwds[tid] = cwd
+		x.Terms = append(x.Terms, tid)
 		if name != "" {
 			if x.Titles == nil {
 				x.Titles = map[string]string{}
@@ -411,13 +424,41 @@ func buildWorkspaces(states []*wsState, terms []*terminal, home string) map[stri
 	}
 	for id, x := range next {
 		slices.SortFunc(x.Terms, func(a, b string) int { return termIDNum(a) - termIDNum(b) })
-		live := append([]string{x.Primary}, x.Terms...)
+		live := slices.Clone(x.Terms)
 		for _, e := range x.Extras {
 			live = append(live, e.ID)
 		}
 		x.Layout = layoutReconcile(layouts[id], live)
 	}
+	for _, st := range states {
+		fillFolder(next[st.id], st, home)
+	}
 	return next
+}
+
+// fillFolder は、一覧のワークスペース x（ペインと配置は入れてある）に、フォーカスしているペイン（Focused）と、
+// そのペイン（focusSource）の shj（Shj）、そのペインのシェルの cwd から求めたフォルダ（Folder・Kind・Name・Display・Branch・Sha）を入れる。
+// フォルダも shj も、同じ 1 つのターミナルのペインから求める（サイドバーの File tree の根と、開く相手の shj がずれないように）。
+// cwd が分からなければ、フォルダは未定のまま。
+func fillFolder(x *wsInfo, st *wsState, home string) {
+	if slices.Contains(layoutPanes(x.Layout), st.focus) {
+		x.Focused = st.focus
+	}
+	isTerm := func(id string) bool { _, ok := x.cwds[id]; return ok }
+	src := focusSource(st.focusTerm, x.Layout, isTerm)
+	x.Shj = st.shjFor(src)
+	cwd := x.cwds[src]
+	root, kind, ok := findRoot(normalizePath(cwd), home)
+	if cwd == "" || !ok {
+		return
+	}
+	name := filepath.Base(root)
+	x.root = root
+	x.Folder, x.Kind, x.Name = &root, &kind, &name
+	x.Display = tildePath(root, home)
+	if kind == "git" {
+		x.Branch, x.Sha, _ = gitHead(root)
+	}
 }
 
 // diffWorkspaces は前回と今回の差。
@@ -477,7 +518,7 @@ func tildePath(p, home string) string {
 func sortWS(l []*wsInfo) { sort.Slice(l, func(i, j int) bool { return l[i].seq < l[j].seq }) }
 
 func wsEqual(a, b *wsInfo) bool {
-	return a.root == b.root && a.Label == b.Label && ptrEq(a.Kind, b.Kind) && a.Branch == b.Branch && a.Sha == b.Sha && a.Primary == b.Primary && shjEq(a.PrimaryShj, b.PrimaryShj) &&
+	return a.root == b.root && a.Focused == b.Focused && a.Label == b.Label && ptrEq(a.Kind, b.Kind) && a.Branch == b.Branch && a.Sha == b.Sha && shjEq(a.Shj, b.Shj) &&
 		slices.Equal(a.Terms, b.Terms) && slices.Equal(a.Extras, b.Extras) && maps.Equal(a.Titles, b.Titles) && layoutEqual(a.Layout, b.Layout)
 }
 
@@ -506,48 +547,13 @@ func (w *wsManager) watch(done <-chan struct{}) {
 	}
 }
 
-// poll は全ターミナルの cwd を読む。ワークスペースのフォルダを動かすのはプライマリターミナルだけ。
-// ブランチの変化も拾うので recompute も毎回する。
+// poll は全ターミナルの cwd を読み、一覧を作り直す（recompute）。フォルダは、フォーカスしているペインの cwd から
+// recompute が求めるので、cwd やブランチが変わっていれば、ここで workspace.changed になる。
 func (w *wsManager) poll() {
 	for _, t := range w.srv.terms.all() {
-		t.mu.Lock()
-		alive, pid, old, primary, id := t.alive, t.pid, t.cwd, t.primary, t.wsID
-		t.mu.Unlock()
-		if !alive {
-			continue
-		}
-		cwd, err := shellCwd(pid)
-		if err != nil || cwd == "" || cwd == old {
-			continue
-		}
-		t.mu.Lock()
-		t.cwd = cwd
-		t.mu.Unlock()
-		if !primary {
-			continue
-		}
-		if root, kind, ok := w.resolve(cwd); ok {
-			w.switchFolder(id, root, kind)
-		}
+		t.readCwd()
 	}
 	w.recompute()
-}
-
-// switchFolder は id のワークスペースのフォルダを root に切り替える。同じフォルダなら何もしない。
-// 分割したターミナルはそのまま残す。
-func (w *wsManager) switchFolder(id, root, kind string) {
-	w.recomputeMu.Lock()
-	defer w.recomputeMu.Unlock()
-	w.mu.Lock()
-	st := w.reg[id]
-	if st == nil || st.root == root {
-		w.mu.Unlock()
-		return
-	}
-	st.root, st.kind = root, kind
-	w.mu.Unlock()
-	w.srv.log.Info("workspace folder switched", "workspace", id, "folder", root)
-	w.recomputeLocked()
 }
 
 // running はワークスペースのターミナルのうち、シェルのほかにプログラムが動いているもの。
@@ -630,7 +636,7 @@ func busyError(reason string) *rpc.Error {
 // workspaceRequest は workspace.* のうち返事のあるもの。
 func (ss *session) workspaceRequest(req *rpc.Message) (res any, err error, handled bool) {
 	switch req.Method {
-	case "workspace.list", "workspace.create", "workspace.close", "workspace.focus", "workspace.rename", "layout.resize", "layout.swap":
+	case "workspace.list", "workspace.create", "workspace.close", "workspace.focus", "workspace.rename", "layout.resize", "layout.swap", "pane.focus":
 	default:
 		return nil, nil, false
 	}
@@ -649,15 +655,22 @@ func (ss *session) workspaceRequest(req *rpc.Message) (res any, err error, handl
 	case "workspace.create":
 		var cp struct {
 			Dir string `json:"dir"`
-			// Argv・Env・Name は kisui pane open（#343）：プライマリターミナルで動かすコマンドと、そのペインの名前
+			// From は、今のタブ（ワークスペースの id）。そのフォーカスしているペインの cwd で始める（#550。dir より先に使う）
+			From string `json:"from"`
+			// StartDir・Shell は、Window が手元の設定から渡す、マシンの始めのフォルダとシェル（shell.go。#485）
+			StartDir string `json:"startDir"`
+			Shell    string `json:"shell"`
+			// Argv・Env・Name は kisui pane open（#343）：最初のターミナルで動かすコマンドと、そのペインの名前
 			Argv []string `json:"argv"`
 			Env  []string `json:"env"`
 			Name string   `json:"name"`
+			// Ancestry は、kisui pane open を打ったペインの系譜（pane.open・pane.relay で serve が Window に渡したものを、Window がそのまま返す）
+			Ancestry []paneOrigin `json:"ancestry"`
 		}
 		if len(req.Params) > 0 {
 			_ = json.Unmarshal(req.Params, &cp) // 形が違えば dir 無し（start_dir）
 		}
-		id, termID, err := w.create(cp.Dir, tabCommand{argv: cp.Argv, env: cp.Env, name: cp.Name})
+		id, termID, err := w.create(cp.From, cp.Dir, cp.StartDir, tabCommand{argv: cp.Argv, env: cp.Env, name: cp.Name, shell: cp.Shell, ancestors: w.srv.adoptLineage(cp.Ancestry)})
 		if err != nil {
 			return nil, err, true
 		}
@@ -669,6 +682,9 @@ func (ss *session) workspaceRequest(req *rpc.Message) (res any, err error, handl
 		return res, err, true
 	case "layout.swap":
 		res, err := ss.layoutSwapRequest(req)
+		return res, err, true
+	case "pane.focus":
+		res, err := ss.paneFocusRequest(req)
 		return res, err, true
 	}
 	if req.Method == "workspace.rename" {
@@ -701,10 +717,6 @@ func (ss *session) workspaceRequest(req *rpc.Message) (res any, err error, handl
 	w.recomputeMu.Lock()
 	w.mu.Lock()
 	st := w.reg[p.ID]
-	var primary string
-	if st != nil {
-		primary = st.primary
-	}
 	w.mu.Unlock()
 	if st == nil {
 		w.recomputeMu.Unlock()
@@ -715,17 +727,17 @@ func (ss *session) workspaceRequest(req *rpc.Message) (res any, err error, handl
 	w.mu.Unlock()
 	w.recomputeMu.Unlock()
 	rev := ss.srv.bumpRev()
-	return map[string]any{"rev": rev, "termId": primary}, nil, true
+	return map[string]any{"rev": rev}, nil, true
 }
 
-func shjEq(a, b *primaryShj) bool {
+func shjEq(a, b *paneShj) bool {
 	if a == nil || b == nil {
 		return a == b
 	}
-	return a.Socket == b.Socket && a.PID == b.PID && a.File == b.File && diffEq(a.Diff, b.Diff) && a.wsID == b.wsID
+	return a.Pane == b.Pane && a.Socket == b.Socket && a.PID == b.PID && a.File == b.File && diffEq(a.Diff, b.Diff) && a.wsID == b.wsID
 }
 
-// layoutResize は layout.resize（境界の割合を変える）。
+// layoutResize は layout.resize（Pane border の割合を変える）。
 func (ss *session) layoutResize(req *rpc.Message) (any, error) {
 	var lp struct {
 		WorkspaceID string   `json:"workspaceId"`

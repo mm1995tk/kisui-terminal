@@ -27,7 +27,18 @@ export interface HelloParams {
   client: ClientInfo;
   encoding: Encoding[];
   resume?: { serverId: string; rev: number };
+  /**
+   * この Window が受けられる通知の印（WINDOW_CAPABILITIES）。serve は、印の無い Window には、その通知を送らない
+   * （古い serve は知らずに無視する）
+   */
+  capabilities?: string[];
 }
+
+/**
+ * Window が session.hello の capabilities で知らせる印。
+ * "window.run"：window.run（Window に頼む、Pane の中のコマンド。`kisui tab` など）を受けて、window.ran で答えられる。
+ */
+export const WINDOW_CAPABILITIES: readonly string[] = ["window.run"];
 
 export interface HelloResult {
   protocol: ProtocolVersion;
@@ -56,7 +67,10 @@ export interface ServerInfo {
 
 export interface Workspace {
   id: WorkspaceId;
-  /** プライマリターミナルの cwd から決まったフォルダ。未定のあいだ null */
+  /**
+   * フォーカスしているペイン（focused。知らせていない間は、配置の最初のターミナルのペイン）のシェルの cwd から求めたフォルダ
+   * （プロジェクトの根）。フォーカスを移すか、そのペインが別のプロジェクトへ cd すると替わる。未定のあいだ null
+   */
   folder: string | null;
   /** folder が未定のあいだ null */
   kind: "git" | "shijimi" | "cwd" | null;
@@ -70,27 +84,34 @@ export interface Workspace {
   branch?: string;
   /** HEAD のコミットの先頭 7 文字（帯に「main (9e11274)」と出す）。読めなければ無い。古い kisui serve は送らない */
   sha?: string;
-  /** プライマリターミナル（ワークスペースを閉じるまで残る） */
-  primary: TermId;
-  /** 分割したターミナル（個数に上限は無い） */
+  /** ターミナルのペインの全部（作った順。1 つ以上。個数に上限は無い。どれも同じ扱いで、特別な 1 つは無い。#552） */
   terms: TermId[];
-  /** プライマリターミナルの中で動いている TUI の shj。無ければ null（kisui serve は常に送る） */
+  /**
+   * フォーカスしているペイン（folder を求めたのと同じペイン）の shj：そのペインの中で動いている TUI の shj。無ければ、そのペインを開いた shj（#551）。
+   * サイドバー（File tree・CHANGES）と shj.open・shj.diff・shj.changesKey の相手。フォーカスを移すと替わる。無ければ null（kisui serve は常に送る）。
+   * 項目の名前は、shj との約束（docs/protocol.md）の名前に合わせたもの
+   */
   primaryShj?: PrimaryShj | null;
-  /** プライマリの shj が開かせた、ターミナルでない欄（動画。#555）。並びはターミナルの後ろ。無ければ []（古い kisui serve は送らない） */
+  /** shj か、ペインの中の kisui open が開かせた、ターミナルでない欄（動画。#555）。並びはターミナルの後ろ。無ければ []（古い kisui serve は送らない） */
   extras?: ExtraPane[];
-  /** 欄の配置（分割の木）。葉は primary・terms・extras の id。古い kisui serve は送らない */
+  /** 欄の配置（分割の木）。葉は terms・extras の id */
   layout?: PaneLayout;
   /** 欄の名前（kisui pane title。欄の id -> 名前）。名前のある欄だけ入る。無ければ省く */
   titles?: Record<string, string>;
+  /**
+   * Window が最後に pane.focus で知らせた、フォーカスしているペインの id（ターミナルでも、ターミナルでないペインでも）。
+   * 知らせていない・そのペインがもう無いときは省く。古い kisui serve は送らない
+   */
+  focused?: string;
 }
 
-/** 分割の木の節の向き：右（縦の境界。a が左、b が右）か下（横の境界。a が上、b が下） */
+/** 分割の木の節の向き：右（縦の Pane border。a が左、b が右）か下（横の Pane border。a が上、b が下） */
 export type TreeDir = "right" | "down";
 
 /** 欄を分ける向き。左と上は木に出ない（子の順番を逆にして、新しい欄を a にする）ので、木の節の向きは TreeDir。 */
 export type SplitDir = TreeDir | "left" | "up";
 
-/** 欄の配置：葉が欄（pane は primary・terms・extras の id）、節が分割。ratio は a の割合（0〜1） */
+/** 欄の配置：葉が欄（pane は terms・extras の id）、節が分割。ratio は a の割合（0〜1） */
 export type PaneLayout =
   | { pane: string }
   | { dir: TreeDir; ratio: number; a: PaneLayout; b: PaneLayout };
@@ -108,11 +129,13 @@ export interface ExtraPane {
 
 /**
  * shj の CHANGES に渡すキー（shj.changesKey）：s（split / unified）・r・R（読み直す）・x（比べるものを切り替える。shijimi-editor#654）・space（Space メニュー）・:（コマンド行）。
- * space と : のあと、GUI はプライマリの端末にキーを向ける。続きのキー（space w の w など）は端末から shj に届き、shj が CHANGES の続きとして扱う。
+ * space と : のあと、GUI はその shj のペインの端末にキーを向ける。続きのキー（space w の w など）は端末から shj に届き、shj が CHANGES の続きとして扱う。
  */
 export type ChangesShjKey = "s" | "r" | "R" | "x" | "space" | ":";
 
 export interface PrimaryShj {
+  /** その shj が動いているペイン（ターミナルの id） */
+  pane: TermId;
   /** その shj の制御用ソケット（core/ctl）の場所 */
   socket: string;
   pid: number;
@@ -178,9 +201,9 @@ export interface DbConnection {
   user: string;
   /** 設定に書いていなければ "" */
   database: string;
-  /** true の接続は、窓からの SQL を読み取り専用のトランザクションで実行する（書き込みは DB が断る）。人の実行の段階が "read"（human.run）ということ */
+  /** true の接続は、Dialog からの SQL を読み取り専用のトランザクションで実行する（書き込みは DB が断る）。人の実行の段階が "read"（human.run）ということ */
   readOnly: boolean;
-  /** 人（窓）がこの接続にしてよいこと（#381。権限を知らない古い kisui serve は付けない） */
+  /** 人（Window）がこの接続にしてよいこと（#381。権限を知らない古い kisui serve は付けない） */
   human?: DbHumanAccess;
   /** コーディングエージェント（kisui db のコマンド）がこの接続にしてよいこと（#381。権限を知らない古い kisui serve は付けない） */
   agent?: DbAgentAccess;
@@ -216,7 +239,7 @@ export interface DbElevated {
   from: string;
   /** 元に戻る時刻（kisui serve のマシンの時計。RFC 3339） */
   until: string;
-  /** 答えたときの残りの時間（秒）。窓は、マシンの時計のずれに関わらず、これで残りを数える */
+  /** 答えたときの残りの時間（秒）。Dialog は、マシンの時計のずれに関わらず、これで残りを数える */
   remainingSeconds: number;
 }
 
@@ -359,11 +382,11 @@ export interface DbHistoryEntry {
   at: string;
   /** DB が間違いなく実行した。DB が断った・取り消したものは false */
   ok: boolean;
-  /** コーディングエージェントが実行した文（`kisui db query`。#382）なら "agent"。人が窓で実行した文には無い */
+  /** コーディングエージェントが実行した文（`kisui db query`。#382）なら "agent"。人が Dialog で実行した文には無い */
   actor?: string;
 }
 
-/** password_required（-32006）の data。missing：どこにも無い、rejected：DB が断った。どちらも窓はパスワードを聞く */
+/** password_required（-32006）の data。missing：どこにも無い、rejected：DB が断った。どちらも Dialog はパスワードを聞く */
 export interface DbPasswordRequiredData {
   reason: "missing" | "rejected";
   /**
@@ -391,7 +414,6 @@ export interface TermInfo {
   pid: number;
   cwd: string;
   workspaceId: WorkspaceId;
-  primary: boolean;
   title: string;
   cols: number;
   rows: number;
@@ -434,12 +456,12 @@ export interface Requests {
     params: { workspaceId: WorkspaceId; id: string };
     result: Record<string, never>;
   };
-  /** 欄どうしの境界の割合を変える。pane は境界の B 側の左上の欄（grid.ts の firstPane）。serve が範囲に収めた割合を返す */
+  /** 欄どうしの Pane border の割合を変える。pane は Pane border の B 側の左上の欄（grid.ts の firstPane）。serve が範囲に収めた割合を返す */
   "layout.resize": {
     params: { workspaceId: WorkspaceId; pane: string; ratio: number };
     result: { ratio: number };
   };
-  /** 2 つの欄の場所を入れ替える（pane と other は Workspace.layout の葉）。役目（プライマリなど）は欄についたまま。どちらかが無ければ not_found、同じ欄なら invalid_params */
+  /** 2 つの欄の場所を入れ替える（pane と other は Workspace.layout の葉）。どちらかが無ければ not_found、同じ欄なら invalid_params */
   "layout.swap": {
     params: { workspaceId: WorkspaceId; pane: string; other: string };
     result: Record<string, never>;
@@ -450,6 +472,11 @@ export interface Requests {
       workspaceId: WorkspaceId;
       cols: number;
       rows: number;
+      /**
+       * 始めるシェル（そのマシンでの、実行できるファイルのパス。~/x も書ける）。serve はワークスペースごとに覚え、無ければ覚えているもの、
+       * 空の文字列ならそのマシンの既定で始める。実行できなければ invalid_params（data.reason は "shell"）。
+       * Window は、hello の capabilities に "workspace.create.shell" がある serve にだけ送る（features/sessions/termDefaults.ts）
+       */
       shell?: string;
       env?: Record<string, string>;
       /** 足す場所：欄 target（Workspace.layout の葉）を dir に分ける。無ければ自動。小さすぎる欄は busy で断られる */
@@ -464,7 +491,8 @@ export interface Requests {
   };
   "term.close": { params: { termId: TermId }; result: Record<string, never> };
   "term.restart": {
-    params: { termId: TermId };
+    /** shell は term.create と同じ（"workspace.create.shell" がある serve だけが受ける。古い serve は無視する） */
+    params: { termId: TermId; shell?: string };
     result: { pid: number; cwd: string };
   };
   "term.resize": {
@@ -472,7 +500,11 @@ export interface Requests {
     result: Record<string, never>;
   };
   "term.cd": {
-    params: { termId: TermId; path: string };
+    /**
+     * workspaceId があれば、serve は termId の代わりに、そのワークスペースのフォーカスしているターミナルのペイン
+     * （Workspace.folder を求めた元のペイン。#550）に打つ。無ければ termId のターミナルに打つ
+     */
+    params: { termId?: TermId; path: string; workspaceId?: WorkspaceId };
     result: Record<string, never>;
   };
   "term.input": {
@@ -486,21 +518,60 @@ export interface Requests {
   };
   "workspace.focus": {
     params: { id: WorkspaceId };
-    result: { rev: number; termId?: TermId };
+    result: { rev: number };
+  };
+  /**
+   * ターミナルのタブ（kisui serve のワークスペース）の中で、キーを向けているペインを知らせる（#550）。serve はワークスペースごとに覚え、
+   * Workspace.folder（File tree の根・git の印・帯の名前の元）を、そのペインのシェルの cwd から求める。ターミナルでないペインを
+   * 知らせた間は、その前のターミナルのペインのまま。ペインかワークスペースが無ければ not_found。
+   * hello の capabilities に "pane.focus" がある serve だけが受ける（古い serve には送らない。確かめるのは session.ts）
+   */
+  "pane.focus": {
+    params: { workspaceId: WorkspaceId; pane: string };
+    result: Record<string, never>;
   };
   /**
    * `kisui pane` の --machine（#344）。別のマシンのペインから手元の GUI が中継した頼み（list・send・keys・close・read）を、
    * このマシンで行う。断るときも result の error で答える。hello の capabilities に "pane.run" がある serve だけが受ける
    */
-  "pane.run": { params: PaneRunRequest; result: PaneRunReply };
+  "pane.run": {
+    /**
+     * from は、頼んだペイン（Window が、頼みを送ってきた serve の serverId を付ける）。serve は、from が作ったペインと、
+     * その先にだけ届かせる。無ければ、どのペインにも届かない（そのマシンが [server] pane_reach = "all" なら全部に届く）
+     */
+    params: PaneRunRequest & { from?: PaneOrigin };
+    result: PaneRunReply;
+  };
+  /**
+   * このマシンのターミナルのタブ（kisui serve のワークスペース）それぞれが入っている、Window のワークスペースの id と名前を知らせる
+   * （#502。`kisui pane list` が出す）。いつもこのマシンの全部のタブの分を送り、serve は覚えていた対応を丸ごと置き換える
+   * （載っていないタブの対応は消える）。serve は覚えた対応を保存し、Window が閉じていても出す。
+   * hello の capabilities に "gws.set" がある serve だけが受ける（古い serve には送らない）
+   */
+  "gws.set": { params: { tabs: GwsTab[] }; result: Record<string, never> };
   "workspace.create": {
     /**
-     * dir は、プライマリターミナルのシェルを始めるフォルダ（絶対パス）。無い・フォルダでなければ start_dir。古い kisui serve は無視する。
-     * argv・env・name は `kisui pane open`（#343）：プライマリターミナルでシェルの代わりに動かすコマンド（最初の語は絶対パス）、
+     * dir は、最初のターミナルのシェルを始めるフォルダ（絶対パス）。無い・フォルダでなければ start_dir。古い kisui serve は無視する。
+     * from は、今のタブ（ワークスペースの id）。serve は、そのフォーカスしているペインのシェルの cwd で始める（#550。dir より先に使う。
+     * from を知らない古い serve は無視して dir を使うので、dir には今のタブのフォルダを入れておく）。
+     * argv・env・name は `kisui pane open`（#343）：最初のターミナルでシェルの代わりに動かすコマンド（最初の語は絶対パス）、
      * その環境変数（"NAME=value"）、そのペインの名前（ほかのペインと重なれば作らずに断る）。hello の capabilities に
      * "workspace.create.command" がある serve だけが受ける（古い serve は無視してシェルを始めるので、送る前に確かめる）
+     * startDir・shell は、Dialog が手元の設定から渡す、そのマシンの始めのフォルダとシェル（features/sessions/termDefaults.ts）。
+     * startDir は dir が無い・使えないときに使い（~ と ~/x は、そのマシンのホーム）、これも使えなければ start_dir。
+     * shell は term.create と同じ。capabilities に "workspace.create.shell" がある serve だけが受ける（古い serve は無視するので、送らない）
      */
-    params: { dir?: string; argv?: string[]; env?: string[]; name?: string };
+    params: {
+      dir?: string;
+      from?: WorkspaceId;
+      startDir?: string;
+      shell?: string;
+      argv?: string[];
+      env?: string[];
+      name?: string;
+      /** `kisui pane open` で作るタブのペインに持たせる系譜（pane.open・pane.relay で serve が渡したもの。そのまま返す） */
+      ancestry?: PaneOrigin[];
+    };
     result: { id: WorkspaceId; termId: TermId };
   };
   "workspace.close": {
@@ -543,7 +614,7 @@ export interface Requests {
     result: Record<string, never>;
   };
   "shj.changesKey": {
-    /** TUI の CHANGES のキー（ChangesShjKey）。差分モードのプライマリの shj に、CHANGES でそのキーを押したものとして渡す */
+    /** TUI の CHANGES のキー（ChangesShjKey）。フォーカスしているペインの、差分モードの shj に、CHANGES でそのキーを押したものとして渡す */
     params: { workspaceId: WorkspaceId; key: ChangesShjKey };
     result: Record<string, never>;
   };
@@ -564,9 +635,9 @@ export interface Requests {
   };
   /**
    * 接続に SQL を 1 つ実行する。variant は環境の変種の名前（変種の無い接続では省く。変種のある接続で省くと not_found）。password は画面で入力されたもの（省くのと "" は違う："" はパスワード無しでログインする）。
-   * maxRows は rows の上限（省くと 1000、最大 10000）。queryId は db.cancel で取り消すための、窓が付ける名前。
+   * maxRows は rows の上限（省くと 1000、最大 10000）。queryId は db.cancel で取り消すための、Dialog が付ける名前。
    * 断られ方：not_found（接続が無い）、password_required、db_error、busy（同時に動かせる数を超えた）、denied（権限が実行を許していない。#381）。
-   * actor は誰の要求か（#381）：省くか "human" は人（窓）、"agent" はコーディングエージェント。窓は付けない（人として扱われる）
+   * actor は誰の要求か（#381）：省くか "human" は人（Window）、"agent" はコーディングエージェント。Dialog は付けない（人として扱われる）
    */
   "db.query": {
     params: {
@@ -654,9 +725,29 @@ export interface Requests {
     result: { connection: DbConnection };
   };
   /**
+   * Window が覚えている、前に打って通ったパスワードを渡し直す。capabilities に "db-remember" のある kisui serve だけが受ける。
+   * その kisui serve は、Window で打って覚えたパスワードを、Window の接続が切れたとき・別の Window が持ち主になったときに全部忘れるので、
+   * Window はつなぎ直した直後に送る（コーディングエージェントの kisui db のコマンドが、人の操作を待たずにまた使えるように）。
+   * kind・host・port・user は、パスワードを打ったときの、その接続の行き先（db.connections が返していたもの）。今の設定の
+   * 接続と同じなら覚えて remembered は true。接続が無い・行き先が違えば、覚えずに false（Window は、覚えていたものを捨てる）。
+   * DB にはつながない。password を省くと invalid_params（"" はパスワード無しのログイン）
+   */
+  "db.remember": {
+    params: {
+      connection: string;
+      variant?: string;
+      kind: "postgres" | "mysql";
+      host: string;
+      port: number;
+      user: string;
+      password: string;
+    };
+    result: { remembered: boolean };
+  };
+  /**
    * 通信をプロキシに通し始める（#409）。capabilities に "proxy" がある kisui serve だけが受ける。workspaceId はターミナルのタブ
    * （そのあとに開いたペインに、プロキシと認証局の環境変数が渡る。scope は "ws:<id>" になる）、scope は内蔵ブラウザのタブ
-   * （窓が決めた名前。英数字と _ . : - で 64 字まで。"ws:" では始めない）。どちらか 1 つを渡す。もう通していれば、
+   * （Dialog が決めた名前。英数字と _ . : - で 64 字まで。"ws:" では始めない）。どちらか 1 つを渡す。もう通していれば、
    * 同じ待ち受け口のまま答える（やめていたワークスペースは、記録を始め直す）。flows は、それまでに記録した通信（古い順）。
    * 断られ方：not_found（ワークスペースが無い）、busy（通している数が上限）、internal_error（認証局・待ち受けを作れない）
    */
@@ -707,7 +798,7 @@ export interface Requests {
    * scope の要求を、行き先に送る前に止めるかを切り替える（#411）。capabilities に "proxy.hold" がある kisui serve だけが受ける。
    * 入れている間、クライアント（ページ・シェルのプログラム）の要求は、state が held の通信として記録に出て（proxy.flow で知らせる）、
    * proxy.release を待つ。止めるのは要求だけ（応答と、proxy.resend の要求は止めない）。on を false にすると、止めていた要求は
-   * そのまま流れる。窓の接続が切れたとき・ワークスペースの scope を通すのをやめたとき（proxy.stop）も、同じように流れて、止めるのをやめる。
+   * そのまま流れる。Window の接続が切れたとき・ワークスペースの scope を通すのをやめたとき（proxy.stop）も、同じように流れて、止めるのをやめる。
    * 待ち受け口を閉じるとき（内蔵ブラウザのタブの scope の proxy.stop・ワークスペースを閉じる・kisui serve の終了と引き継ぎ）は、
    * 流さずに接続ごと切る（その通信は failed）。
    * 断られ方：not_found（scope が無い・やめたあと中継だけしている）
@@ -818,7 +909,7 @@ export interface Notifications {
   /** kisui attach が目印のすぐあとに出す、その attach 自身の kisui の説明。serve の版と違えば引き継ぎに使う（#8） */
   "attach.info": AttachInfo;
   "session.superseded": { by: { client: ClientInfo; connectedAt: string } };
-  /** プライマリの shj の欄（#553）。shj が端末のコマンドで欄を出した・隠した */
+  /** shj の欄（#553）。shj が端末のコマンドで欄を出した・隠した */
   "pane.show": {
     workspaceId: WorkspaceId;
     /** 出した欄がターミナルのとき */
@@ -826,7 +917,11 @@ export interface Notifications {
     /** 出した欄がターミナルでないとき（Workspace.extras の id） */
     extraId?: string;
   };
-  "pane.hide": { workspaceId: WorkspaceId };
+  "pane.hide": {
+    workspaceId: WorkspaceId;
+    /** 頼んだ shj が動いているペイン。Window はこのペインだけを出す */
+    termId?: TermId;
+  };
   /** `kisui update`（#94）。手元のアプリが新しい版を調べ直し、update.result で答える */
   "update.check": { id: string };
   /**
@@ -840,6 +935,11 @@ export interface Notifications {
    */
   "pane.relay": PaneRelayRequest;
   /**
+   * serve が、pane.relay の頼み id の答えを待つのをやめた（頼んだコマンドが止められた・時間切れ）。その頼みを人に聞いている
+   * 途中なら、聞くのをやめる（断ったことにする）。capabilities に "pane.relay.wait" がある serve だけが送る
+   */
+  "pane.relayCancel": { id: string };
+  /**
    * `kisui db propose`（#382）。コーディングエージェントが、このマシンの接続 connection（と variant）の DB のタブの入力欄に
    * sql を書くよう頼んだ。今のワークスペースのそのタブ（無ければ開く）に書き、db.proposed で答える。入力欄に SQL があれば、
    * 上書きの前に人に聞く
@@ -847,11 +947,22 @@ export interface Notifications {
   "db.propose": DbProposeRequest;
   /** db.propose の取り下げ（serve が答えを待つのをやめた：時間切れ・コマンドが止められた）。人に聞いている途中なら、聞くのをやめて書かない */
   "db.proposeCancel": { id: string };
-  /** プライマリの shj（`ctl.PaneRequest` の `kind: "browser"`）・`kisui open <URL>` が、URL を手元のブラウザで開くよう頼んだ（#96）。欄は作らない。内蔵ブラウザを有効にしていればそのワークスペースの新しいタブ、無効なら外部ブラウザで開く（#203）。リモートのマシンの localhost 系は、GUI が `kisui relay` の中継越しに開く */
+  /**
+   * Window に頼む、Pane の中のコマンド（`kisui tab` など。#511）。Workspace・Tab・フォーカス・表示は Window が持つので、serve は
+   * 中身を見ずに取り次ぐ。Window は command を args で行い、window.ran で答える。session.hello の capabilities に
+   * "window.run" を入れた Window にだけ届く
+   */
+  "window.run": WindowRunRequest;
+  /**
+   * serve が、window.run の頼み id の答えを待つのをやめた（頼んだコマンドが止められた・時間切れ）。その頼みを人に聞いている
+   * 途中なら、聞くのをやめる
+   */
+  "window.runCancel": { id: string };
+  /** 連携している shj（`ctl.PaneRequest` の `kind: "browser"`）・`kisui open <URL>` が、URL を手元のブラウザで開くよう頼んだ（#96）。欄は作らない。内蔵ブラウザを有効にしていればそのワークスペースの新しいタブ、無効なら外部ブラウザで開く（#203）。リモートのマシンの localhost 系は、GUI が `kisui relay` の中継越しに開く */
   "browser.open": { workspaceId: WorkspaceId; url: string };
-  /** プライマリの shj が、そのワークスペースのファイルエクスプローラにキーを向けるよう頼んだ（Space e）。Esc で端末に戻る。start は、shj が引数なしで起動した直後（ツリーが整うのを待つ）。 */
+  /** フォーカスしているペインの shj が、そのワークスペースのファイルエクスプローラにキーを向けるよう頼んだ（Space e）。Esc で端末に戻る。start は、shj が引数なしで起動した直後（ツリーが整うのを待つ）。 */
   "explorer.focus": { workspaceId: WorkspaceId; start?: boolean };
-  /** プライマリの shj が、サイドバーの CHANGES にキーを向けるよう頼んだ（Space E・cmd.diffchanges）。Esc・q で端末に戻る */
+  /** フォーカスしているペインの shj が、サイドバーの CHANGES にキーを向けるよう頼んだ（Space E・cmd.diffchanges）。Esc・q で端末に戻る */
   "changes.focus": { workspaceId: WorkspaceId };
   notify: { level: string; text: string };
   "term.output": { termId: TermId; seq: number; data: string };
@@ -904,7 +1015,29 @@ export interface GuiNotifications {
   "pane.relayed": { id: string; reply: PaneRunReply };
   /** db.propose への答え（`kisui db propose` に渡る） */
   "db.proposed": { id: string } & DbProposeReport;
+  /** window.run への答え（`kisui tab` などに渡る）。行えたら result（そのままコマンドに渡る）、行えなければ error（そのままコマンドが出す） */
+  "window.ran": { id: string } & WindowRunReport;
 }
+
+/** window.run の中身（#511）。 */
+export interface WindowRunRequest {
+  id: string;
+  /** 頼んだ Pane の id（頼みを送ってきた serve でのもの） */
+  pane: string;
+  /** 頼んだ Pane の Terminal tab（頼みを送ってきた serve のワークスペースの id） */
+  tab: string;
+  /** 行うことの名前。Command の id と同じ形（"tab.rename"）。Command の無いもの（"tab.list"）も同じ形の名前 */
+  command: string;
+  /** その引数（中身は command ごと） */
+  args: Record<string, unknown>;
+}
+
+/**
+ * window.run への答え（#511）。result は、行った結果（中身は command ごと）。error は、行えなかった理由で、code は、コマンドが
+ * 見分ける断り（serve の panecmd.Reply.Code。"busy" など）。
+ */
+export type WindowRunReport =
+  { result: unknown } | { error: string; code?: string };
 
 /** db.propose の中身（`kisui db propose`。#382）。 */
 export interface DbProposeRequest {
@@ -924,10 +1057,28 @@ export interface DbProposeRequest {
 export type DbProposeReport =
   { status: "written" | "declined" } | { error: string };
 
+/** gws.set の 1 つ：ターミナルのタブ workspaceId が入っている、Window のワークスペースの id と、サイドバーに出ている名前。 */
+export interface GwsTab {
+  workspaceId: WorkspaceId;
+  id: string;
+  name: string;
+}
+
+/**
+ * ペイン 1 つを、マシンをまたいで見分ける名前（serve の paneOrigin）。ペインの中のコマンドが届くペインの範囲を、serve が
+ * これで決める（頼んだペインが作ったペインと、その先。server/panereach.go）。
+ */
+export interface PaneOrigin {
+  /** そのペインの serve の serverId。無ければ、受け取った serve 自身 */
+  server?: string;
+  /** その serve でのターミナルの id */
+  pane: string;
+}
+
 /** pane.open の中身（`kisui pane open`。#343）。 */
 export interface PaneOpenRequest {
   id: string;
-  /** 足す先の GUI のワークスペースの名前（サイドバーに出ている名前） */
+  /** 足す先の GUI のワークスペースの名前（サイドバーに出ている名前）か、その id（id の形の値は、先に id として探す） */
   workspace: string;
   /** その名前のワークスペースを新しく作る */
   new?: boolean;
@@ -939,6 +1090,8 @@ export interface PaneOpenRequest {
   argv?: string[];
   /** コマンドの環境変数（"NAME=value"） */
   env?: string[];
+  /** 作るタブのペインに持たせる系譜（頼んだペインと、そのペインを作ったペインたち）。workspace.create にそのまま渡す */
+  ancestry?: PaneOrigin[];
 }
 
 /** pane.open への答え（#343）。 */
@@ -950,6 +1103,10 @@ export interface PaneRelayRequest {
   /** 頼む先のマシンの名前（[[gui.machines]] の名前。local は GUI の動く手元の PC） */
   machine: string;
   request: PaneRunRequest;
+  /** 頼んだペインの id（頼みを送ってきた serve でのもの）。古い serve は付けない */
+  pane?: string;
+  /** open-tab で、作るタブのペインに持たせる系譜（PaneOpenRequest と同じ） */
+  ancestry?: PaneOrigin[];
 }
 
 /** 別のマシンのペインへの頼み（serve の panecmd.Request から、頼んだペインの id・秘密・マシンを除いたもの）。 */
@@ -964,7 +1121,7 @@ export interface PaneRunRequest {
   keys?: string[];
   /** read の scrollback の行数 */
   lines?: number;
-  /** open-tab のワークスペースの名前 */
+  /** open-tab のワークスペースの名前か id */
   workspace?: string;
   /** open-tab で、その名前のワークスペースを新しく作る */
   new?: boolean;
@@ -982,7 +1139,7 @@ export interface PaneRunReply {
   error?: string;
   /** 頼みが指した・作ったペインの id */
   id?: string;
-  /** list の答え */
+  /** list の答え（そのマシンの serve が覚えている Window のワークスペースの id と名前も入っている） */
   panes?: unknown[];
   /** read の答え */
   text?: string;

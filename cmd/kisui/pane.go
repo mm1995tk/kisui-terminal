@@ -128,7 +128,8 @@ func runPaneTitle(args []string) int {
 
 // runPaneList is "kisui pane list [--json] [--machine <machine>]": the panes
 // (terminals) of the machine of the pane it runs in (with --machine, of that
-// machine), of every workspace and tab. --json prints them as JSON ({"panes":
+// machine), of every workspace and tab, each with the workspace of the window
+// (its id and name) and the tab it is in. --json prints them as JSON ({"panes":
 // [panecmd.PaneInfo...]}) for a program to read.
 func runPaneList(args []string) int {
 	if len(args) == 1 && (args[0] == "-h" || args[0] == "--help") {
@@ -218,19 +219,7 @@ func writePaneListJSON(w io.Writer, panes []panecmd.PaneInfo) error {
 // writePaneList writes the panes as a table for a person: one line each, with
 // a "*" in front of the pane it runs in. Empty columns are "-".
 func writePaneList(w io.Writer, panes []panecmd.PaneInfo) error {
-	// cell is the text of one column: control characters become spaces, and empty is "-".
-	cell := func(s string) string {
-		s = strings.TrimSpace(strings.Map(func(r rune) rune {
-			if unicode.IsControl(r) {
-				return ' '
-			}
-			return r
-		}, s))
-		if s == "" {
-			return "-"
-		}
-		return s
-	}
+	cell := tableCell
 	rows := [][]string{append([]string{" "}, strings.Split(i18n.T("pane.list.header"), "\t")...)}
 	for _, p := range panes {
 		mark := " "
@@ -238,17 +227,29 @@ func writePaneList(w io.Writer, panes []panecmd.PaneInfo) error {
 			mark = "*"
 		}
 		var notes []string
-		if p.Primary {
-			notes = append(notes, i18n.T("pane.list.primary"))
-		}
 		if !p.Alive {
 			notes = append(notes, i18n.T("pane.list.ended"))
 		}
-		rows = append(rows, []string{mark, cell(p.ID), cell(p.Name), cell(p.Tab + " " + p.TabName), cell(p.Cwd), cell(p.Title), cell(strings.Join(notes, ","))})
+		rows = append(rows, []string{mark, cell(p.ID), cell(p.Name), cell(p.Workspace + " " + p.WorkspaceName), cell(p.Tab + " " + p.TabName), cell(p.Cwd), cell(p.Title), cell(strings.Join(notes, ","))})
 	}
 	// the mark and the id are one space apart, the other columns two
 	_, err := io.WriteString(w, alignColumns(rows, 1))
 	return err
+}
+
+// tableCell is the text of one column of a table: control characters become
+// spaces, and empty is "-".
+func tableCell(s string) string {
+	s = strings.TrimSpace(strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return ' '
+		}
+		return r
+	}, s))
+	if s == "" {
+		return "-"
+	}
+	return s
 }
 
 // alignColumns writes rows as lines whose columns line up by the width on the
@@ -299,8 +300,8 @@ func runPaneKeys(args []string) int {
 }
 
 // runPaneClose is "kisui pane close <name|id>": close the pane of the machine
-// that has the name or id. The primary pane of a tab is refused (it closes with
-// its tab).
+// that has the name or id. Any pane is closed; closing the last pane of a tab
+// closes the tab.
 func runPaneClose(args []string) int {
 	return runPaneTo(args, "close", 1, 1, func(*panecmd.Request, []string) {})
 }

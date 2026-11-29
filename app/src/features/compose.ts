@@ -6,6 +6,7 @@
 import { createSignal } from "solid-js";
 
 import { createBookmarks } from "./browser/bookmarksStore.ts";
+import { watchCookieMismatch } from "./browser/cookieMismatch.ts";
 import { createDownloads } from "./browser/downloads.ts";
 import type { BrowserOs } from "./browser/os.ts";
 import { createPages } from "./browser/pages.ts";
@@ -13,6 +14,7 @@ import { createBrowserTabs } from "./browser/tabsStore.ts";
 import { createChanges } from "./changes/controller.ts";
 import { createCommandRunner, type CommandUi } from "./commands/run.ts";
 import { createDbTabs } from "./db/controller.ts";
+import type { DbConfigFiles } from "./db/connectionForm.ts";
 import type { SaveTextFile } from "./db/export.ts";
 import { createFileTree } from "./file-tree/controller.ts";
 import type { KeyValueStore } from "./keyValueStore.ts";
@@ -22,9 +24,29 @@ import type { Problem } from "./problem.ts";
 import { createScale } from "./scale/controller.ts";
 import type { ApplyScale } from "./scale/scale.ts";
 import { createSessions } from "./sessions/controller.ts";
+import {
+  anyAskEach,
+  askPaneOp,
+  askPaneOpen,
+  cancelPaneApproval,
+  cancelPaneApprovalsFrom,
+  markAskEach,
+  mustAskEach,
+} from "./sessions/paneApproval.ts";
+import { onPaneGrantEnd, paneGrantActive } from "./sessions/paneGrant.ts";
 import { createPaneRelay } from "./sessions/paneRelay.ts";
+import { createWindowRun } from "./commands/windowRun.ts";
+import { createGlobalCommands } from "./commands/globalCommands.ts";
+import { createNoticeCommands } from "./commands/noticeCommands.ts";
+import { createMascotCommands } from "./mascot/mascotCommands.ts";
+import { askClipboardHistory } from "./clipboard/clipboardPrompt.ts";
+import type { ListClipboardHistory } from "./clipboard/history.ts";
+import { createClipboardCommands } from "./clipboard/historyCommand.ts";
+import { createProxyCommands } from "./proxy/proxyCommands.ts";
+import { createMachineCommands } from "./sessions/machineCommands.ts";
 import type { ConfigMachine } from "./sessions/machines.ts";
-import type { ShellApi } from "./sessions/shell.ts";
+import type { TermDefaults } from "./sessions/termDefaults.ts";
+import { LOCAL, type ShellApi } from "./sessions/shell.ts";
 import { createTerminals } from "./terminal/controller.ts";
 import type { OpenUrlExternally } from "./terminal/urlOpen.ts";
 import { createUpdates, type UpdatesOs } from "./updates/store.ts";
@@ -34,6 +56,14 @@ import { createPrimaryShj } from "./workspaces/primaryShj.ts";
 import { createProxy, type Proxy } from "./proxy/controller.ts";
 import { createTabs } from "./workspaces/tabs/controller.ts";
 import { createPaneOpen } from "./workspaces/tabs/paneOpen.ts";
+import {
+  createTabCommands,
+  tabEntries,
+} from "./workspaces/tabs/tabCommands.ts";
+import { createDbCommands } from "./db/dbCommands.ts";
+import { createBrowserCommands } from "./browser/browserCommands.ts";
+import { createPaneCommands } from "./workspaces/paneCommands.ts";
+import { createWorkspaceCommands } from "./workspaces/workspaceCommands.ts";
 import type { WorkspaceId } from "../infrastructure/rpc/protocol.ts";
 
 /** 機能が外に頼むこと（本物は infrastructure/。index.tsx が組み立てる）。 */
@@ -46,7 +76,7 @@ export interface FeaturePorts {
   browser: BrowserOs;
   /** 外部ブラウザ */
   openUrl: OpenUrlExternally;
-  /** 窓の中の画面全体の大きさ */
+  /** Window の中の画面全体の大きさ */
   applyScale: ApplyScale;
   /** キャラクター */
   mascot: MascotOs;
@@ -54,6 +84,10 @@ export interface FeaturePorts {
   updates: UpdatesOs;
   /** DB のタブの結果の、ファイルへの書き出し（保存のダイアログ。#349） */
   exportFile: SaveTextFile;
+  /** 手元の PC の config.local.toml の DB の接続を読む・書く（#486） */
+  dbConfig: DbConfigFiles;
+  /** クリップボードの履歴（Dialog と `kisui clipboard history`。#517） */
+  clipboardHistory: ListClipboardHistory;
 }
 
 /** 機能が、画面の側に頼むこと（キーを向ける・スクロールを戻す・短い知らせを出す）。 */
@@ -92,6 +126,10 @@ export function createFeatures(deps: {
   ports: FeaturePorts;
   /** 手元の設定ファイルで決めたマシン */
   config: ConfigMachine[];
+  /** 手元のマシンの、新しいターミナルが始まるフォルダとシェル（設定の [server] start_dir・shell。#485） */
+  localTerminal?: TermDefaults | null;
+  /** 起動のときから出しておく、できなかったこと（前の版の、Window で足したマシンの記録を移せなかった、など） */
+  startupProblem?: Problem;
   /** 内蔵ブラウザのタブを使うか（設定の [gui.browser] enabled。#202） */
   browser: boolean;
   /** macOS か */
@@ -102,7 +140,9 @@ export function createFeatures(deps: {
   const { ports, browser, ui } = deps;
   const store = ports.store;
   // ワークスペースに移れなかった・ファイルを開けなかったなど、できなかったことの知らせ（見出しと本文）。無ければ null
-  const [focusError, setFocusError] = createSignal<Problem | null>(null);
+  const [focusError, setFocusError] = createSignal<Problem | null>(
+    deps.startupProblem ?? null,
+  );
   const focusTerminal = () => ui.focusTerminal();
   const forgetPageReturn = () => ui.forgetPageReturn();
 
@@ -114,6 +154,8 @@ export function createFeatures(deps: {
     api: ports.shell,
     store,
     config: deps.config,
+    localTerminal: deps.localTerminal,
+    report: (p) => setFocusError(p),
     hooks: {
       treeChanged: () => fileTree.changed(),
       termChanged: () => terminals.changed(),
@@ -130,10 +172,13 @@ export function createFeatures(deps: {
             openUrlFor: pages.openUrlFor,
             checkNow: updates.checkNow,
             openTab: (t, rq) => openTab(t, rq),
-            relay: (m, rq) => relay(m, rq),
+            relay: (from, m, rq, by) => relay(from, m, rq, by),
+            relayCancel: cancelPaneApproval,
             dbPropose: (t, rq) => db.propose(t, rq),
             dbProposeCancel: (t, id) => db.cancelPropose(t, id),
-            zoomWs: terminals.zoomWs,
+            windowRun: (from, rq) => windowRun.run(from, rq),
+            windowRunCancel: (from, id) => windowRun.cancel(from, id),
+            paneHide: terminals.paneHide,
           },
           target,
           ev,
@@ -172,6 +217,7 @@ export function createFeatures(deps: {
     saveFile: ports.exportFile,
     copyToClipboard: (text) => ui.copyToClipboard(text),
     showToast: (text) => ui.showToast(text),
+    configDb: ports.dbConfig,
   });
   const openTab = createPaneOpen({
     browser,
@@ -180,7 +226,21 @@ export function createFeatures(deps: {
     setGws: workspaces.setGws,
     justCreated: workspaces.justCreated,
   });
-  const relay = createPaneRelay({ sessions, openTab });
+  // ssh 先のマシンから手元の PC への頼みは、人が時間を決めて許している間だけ通し、ペインを作る頼みは人に聞く
+  const relay = createPaneRelay({
+    sessions,
+    openTab,
+    local: {
+      granted: paneGrantActive,
+      askOpen: askPaneOpen,
+      askOp: askPaneOp,
+      anyAskEach,
+      mustAskEach,
+      markAskEach,
+    },
+  });
+  // 許可が終わったら（時間が来た・途中で終えた）、そのマシンの、聞いている途中の頼みを断る
+  onPaneGrantEnd(cancelPaneApprovalsFrom);
   const askPrimaryShj = createPrimaryShj({
     sessions: sessions.sessions,
     workspaces: sessions.workspaces,
@@ -243,6 +303,7 @@ export function createFeatures(deps: {
     browser,
     setFocusError,
   });
+  watchCookieMismatch({ os: ports.browser, browser, setFocusError });
   const tabs = createTabs({
     sessions,
     workspaces,
@@ -289,6 +350,90 @@ export function createFeatures(deps: {
     focusTerminal,
     ui: deps.commandUi,
   });
+  // Window に頼む、Pane の中のコマンド（`kisui tab` など。#511）。CLI を足すときは、受け持ちの表をここに足す
+  const windowRun = createWindowRun([
+    createTabCommands({
+      sessions,
+      gws: workspaces.gws,
+      rows: workspaces.rows,
+      tabs,
+      browser,
+      granted: paneGrantActive,
+      anyAskEach,
+    }),
+    createWorkspaceCommands({
+      sessions,
+      gws: workspaces.gws,
+      rows: workspaces.rows,
+      workspaces,
+      tabs,
+      browser,
+      granted: paneGrantActive,
+      anyAskEach,
+    }),
+    createBrowserCommands({
+      sessions,
+      gws: workspaces.gws,
+      rows: workspaces.rows,
+      browser,
+      browserTabs,
+      tabs,
+      pages,
+      bookmarks,
+      os: ports.browser,
+      openUrlExternally: ports.openUrl,
+      granted: paneGrantActive,
+      anyAskEach,
+    }),
+    createPaneCommands({
+      sessions,
+      termGroups: sessions.termGroups,
+      gws: workspaces.gws,
+      rows: workspaces.rows,
+      tabs,
+      terminals,
+      relay,
+      granted: paneGrantActive,
+    }),
+    createDbCommands({
+      sessions,
+      gws: workspaces.gws,
+      rows: workspaces.rows,
+      browser,
+      db,
+      granted: paneGrantActive,
+      anyAskEach,
+    }),
+    // 手元の PC の Pane の頼みだけを受ける（Machine の設定を変え、接続を切れるので。machineCommands.ts）
+    createMachineCommands({
+      sessions,
+      machineList: () => workspaces.machineList(),
+    }),
+    createGlobalCommands({
+      runCommand: (c) => commands.runCommand(c),
+    }),
+    createNoticeCommands({
+      runCommand: (c) => commands.runCommand(c),
+      updates,
+      downloads,
+    }),
+    createMascotCommands({ mascot }),
+    createClipboardCommands({
+      list: ports.clipboardHistory,
+      ask: askClipboardHistory,
+      // 頼むのは手元の PC の Pane だけ（remote を書かない）なので、手元の PC の Terminal tab から探す
+      tabName: (c) =>
+        tabEntries(workspaces.gws(), workspaces.rows()).find(
+          (e) =>
+            e.ref.kind === "term" && e.target === LOCAL && e.ref.ws === c.tab,
+        )?.name,
+    }),
+    createProxyCommands({
+      proxy,
+      gws: workspaces.gws,
+      rows: workspaces.rows,
+    }),
+  ]);
 
   return {
     /** できなかったことの知らせ（無ければ null） */

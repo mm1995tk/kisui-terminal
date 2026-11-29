@@ -1,4 +1,4 @@
-// サイドバーの、タブの段の下の段（ファイルツリーと CHANGES）。描くのは file-tree/TreeView.tsx と changes/ChangesView.tsx。
+// サイドバーの、タブの段の下の部分（ファイルツリーと CHANGES）。描くのは file-tree/TreeView.tsx と changes/ChangesView.tsx。
 // DB のタブを出している間（#374）は、ファイルツリーの場所にそのタブの接続の木（db-tree/DbTree.tsx）を出し、ファイルツリーと CHANGES は外さずに見えなくする（状態を保つ）。
 import { T } from "../../../i18n/index.ts";
 import { Show, type JSX } from "solid-js";
@@ -11,7 +11,7 @@ import { DbTree } from "./db-tree/DbTree.tsx";
 import { dbTreeTabOf, type Handlers } from "./handlers.ts";
 
 /**
- * タブの段の下の、ファイルツリーの段と CHANGES の段（プライマリで shj が動いている、フォーカスしているワークスペースだけ）。
+ * タブの段の下の、ファイルツリーの段と CHANGES の段（フォーカスしているペインで shj が動いている、フォーカスしているワークスペースだけ）。
  * 境目（タブの段との）をつかむ所も、ここに置く。
  */
 export function Panes(props: Handlers & { row: Row }): JSX.Element {

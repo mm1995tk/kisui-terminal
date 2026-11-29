@@ -126,7 +126,7 @@ export function createFileTree(deps: {
       openErrorText,
     );
 
-  // ツリーの右クリックのメニューから開いた削除の確認の窓
+  // ツリーの右クリックのメニューから開いた削除の確認の Dialog
   const [treeDialog, setTreeDialog] = createSignal<{
     kind: "delete";
     target: string;
@@ -140,7 +140,7 @@ export function createFileTree(deps: {
   const [treeEditError, setTreeEditError] = createSignal<string>();
   const [treeEditBusy, setTreeEditBusy] = createSignal(false);
 
-  /** ツリーの行のメニューで項目を選んだ。コピーと cd はすぐ、新規・名前の変更はツリーの中のその場の入力欄、削除は確認の窓を出す。 */
+  /** ツリーの行のメニューで項目を選んだ。コピーと cd はすぐ、新規・名前の変更はツリーの中のその場の入力欄、削除は確認の Dialog を出す。 */
   function treeAction(
     target: string,
     id: WorkspaceId,
@@ -188,16 +188,15 @@ export function createFileTree(deps: {
   }
 
   /**
-   * ワークスペースのプライマリターミナルに cd を送る。フォルダ（ワークスペースの root）は
-   * そのシェルの cwd で決まるので、シェルが cd すればツリーも切り替わる。
+   * ワークスペースの、フォーカスしているターミナルのペインに cd を送る（どのペインかは、workspaceId から serve が決める）。
+   * フォルダ（ツリーの根）はそのシェルの cwd から求まるので、シェルが cd すればツリーも切り替わる。
    */
   async function sendCd(target: string, id: WorkspaceId, path: string) {
     const s = sessions()[target];
-    const term = workspaces()[target]?.find((w) => w.id === id)?.primary;
-    if (!s || !term) return;
+    if (!s) return;
     setFocusError(null);
     try {
-      await s.request("term.cd", { termId: term, path });
+      await s.request("term.cd", { path, workspaceId: id });
     } catch (e) {
       const running =
         e instanceof RpcError &&
@@ -282,7 +281,7 @@ export function createFileTree(deps: {
     setTreeDialog(null);
   }
 
-  /** プライマリの shj が出しているファイル（ツリーで強調する行）。 */
+  /** フォーカスしているペインの shj が出しているファイル（ツリーで強調する行）。 */
   function currentOf(target: string, id: WorkspaceId) {
     const f = focus();
     if (f?.target !== target || f.id !== id) return undefined;
@@ -300,7 +299,7 @@ export function createFileTree(deps: {
     toggle: (target: string, id: WorkspaceId, path: string) =>
       trees.get(target)?.toggle(id, path),
     openFile,
-    /** ツリーの右クリックのメニューから開いた削除の確認の窓。無ければ null */
+    /** ツリーの右クリックのメニューから開いた削除の確認の Dialog。無ければ null */
     treeDialog,
     closeTreeDialog: () => setTreeDialog(null),
     treeAction,

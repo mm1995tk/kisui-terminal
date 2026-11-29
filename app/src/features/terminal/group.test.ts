@@ -12,7 +12,6 @@ function alive(termId: string): TermInfo {
     pid: 1,
     cwd: "/w",
     workspaceId: "w1",
-    primary: false,
     title: "",
     cols: 80,
     rows: 24,
@@ -20,9 +19,13 @@ function alive(termId: string): TermInfo {
   };
 }
 
-/** 返事をすぐ返す偽の shj。term.create は t10, t11, … と作る。 */
+/**
+ * 返事をすぐ返す偽の shj。term.create は t10, t11, … と作る。
+ * pane.focus（キーを向けているペインの知らせ）は calls に入れず、知らせたペインの id を focus に並べる。
+ */
 function fakePort() {
   const calls: { method: string; params: any }[] = [];
+  const focus: string[] = [];
   let next = 9;
   const handlers: Record<string, (params: any) => unknown> = {
     // 欄のターミナルは全部動いている
@@ -36,9 +39,16 @@ function fakePort() {
     "term.close": () => ({}),
     "term.restart": () => ({ pid: 2, cwd: "/w" }),
     "layout.resize": (p) => ({ ratio: p.ratio }),
+    "pane.focus": () => ({}),
   };
   const port: TermPort = {
     async request(method, params) {
+      if (method === "pane.focus") {
+        focus.push((params as { pane: string }).pane);
+        const r = handlers[method]!(params);
+        if (r instanceof Error) throw r;
+        return r as never;
+      }
       calls.push({ method, params });
       const r = handlers[method]!(params);
       if (r instanceof Error) throw r;
@@ -46,7 +56,7 @@ function fakePort() {
     },
     ackTerm() {},
   };
-  return { port, calls, handlers };
+  return { port, calls, handlers, focus };
 }
 
 function sink(): TermSink & { text: string } {
@@ -81,24 +91,108 @@ function bindAll(g: TermGroup, sinks = new Map<unknown, TermSink>()) {
   return sinks;
 }
 
-const layout = (terms: string[] = [], primary = "t1"): TermLayout => ({
+/** ワークスペース w1 の並び：最初のターミナル first と、そのあとに足した rest。 */
+const layout = (rest: string[] = [], first = "t1"): TermLayout => ({
   id: "w1",
-  primary,
-  terms,
+  terms: [first, ...rest],
 });
 const ids = (g: TermGroup) => g.list.map((l) => l.id);
 const extraId = (g: TermGroup): string | undefined => g.activeExtra?.id;
 const extraIds = (g: TermGroup): string[] => g.extras.map((x) => x.id);
 
 describe("TermGroup", () => {
-  it("プライマリを先頭に、分割したターミナルを続けて並べる。最初の active はプライマリ", () => {
+  it("serve の並び（terms）のとおりに並べる。最初の active は最初のターミナル", () => {
     const f = fakePort();
     const g = new TermGroup(f.port, layout(["t2", "t3"]), () => {});
     assert.deepEqual(ids(g), ["t1", "t2", "t3"]);
     assert.equal(g.active?.id, "t1");
-    assert.equal(g.list[0]!.primary, true);
-    assert.equal(g.list[1]!.primary, false);
-    assert.deepEqual(f.calls, [], "作るのは shj。ここでは何も送らない");
+    assert.deepEqual(f.calls, [], "作るのは serve。ここでは何も送らない");
+  });
+
+  it("キーを向けているペインを、serve に pane.focus で知らせる。移るたびに知らせ、同じペインは知らせ直さない", async () => {
+    const f = fakePort();
+    const g = new TermGroup(f.port, layout(["t2", "t3"]), () => {});
+    await tick();
+    assert.deepEqual(
+      f.focus,
+      ["t1"],
+      "最初にキーを向けるペイン（最初のターミナル）",
+    );
+    g.activate("t2");
+    g.activate("t2");
+    await tick();
+    assert.deepEqual(f.focus, ["t1", "t2"]);
+    // serve の一覧が同じペインを言っている間は、知らせ直さない
+    g.update({ ...layout(["t2", "t3"]), focused: "t2" });
+    await tick();
+    assert.deepEqual(f.focus, ["t1", "t2"]);
+    // 返事を待つ間に続けて移ったら、返事のあとに最新の 1 つだけ送る
+    let release = () => {};
+    f.handlers["pane.focus"] = () =>
+      new Promise((r) => (release = () => r({})));
+    g.activate("t3");
+    g.activate("t1");
+    g.activate("t2");
+    await tick();
+    assert.deepEqual(f.focus, ["t1", "t2", "t3"]);
+    f.handlers["pane.focus"] = () => ({});
+    release();
+    await tick();
+    assert.deepEqual(f.focus, ["t1", "t2", "t3", "t2"]);
+  });
+
+  it("serve が覚えているフォーカス（Workspace.focused）があれば、そのペインから始める。ターミナルでないペインでも", async () => {
+    const f = fakePort();
+    const g = new TermGroup(
+      f.port,
+      { ...layout(["t2", "t3"]), focused: "t3" },
+      () => {},
+    );
+    await tick();
+    assert.equal(g.activeId, "t3");
+    assert.deepEqual(f.focus, [], "serve が覚えているものと同じなら知らせない");
+    const video = {
+      id: "x1",
+      kind: "video" as const,
+      path: "/w/a.mp4",
+      mime: "video/mp4",
+      size: 1,
+    };
+    const g2 = new TermGroup(
+      f.port,
+      { ...layout(["t2"]), extras: [video], focused: "x1" },
+      () => {},
+    );
+    assert.equal(g2.activeId, "x1");
+    // もう無いペインを覚えていたら、最初のターミナルから始めて、知らせ直す
+    const g3 = new TermGroup(
+      f.port,
+      { ...layout(["t2"]), focused: "t9" },
+      () => {},
+    );
+    await tick();
+    assert.equal(g3.activeId, "t1");
+    assert.deepEqual(f.focus, ["t1"]);
+  });
+
+  it("serve の一覧のフォーカスが食い違っていたら（serve が忘れた・断られた）、知らせ直す", async () => {
+    const f = fakePort();
+    const g = new TermGroup(f.port, layout(["t2"]), () => {});
+    g.activate("t2");
+    await tick();
+    assert.deepEqual(f.focus, ["t1", "t2"]);
+    // serve を起動し直した：一覧に focused が無い
+    g.update(layout(["t2"]));
+    await tick();
+    assert.deepEqual(f.focus, ["t1", "t2", "t2"]);
+    // 断られても、続けては送り直さない（次の一覧で食い違っていれば、もう一度だけ送る）
+    f.handlers["pane.focus"] = () => new Error("no such pane");
+    g.activate("t1");
+    await tick();
+    assert.deepEqual(f.focus, ["t1", "t2", "t2", "t1"]);
+    g.update({ ...layout(["t2"]), focused: "t2" });
+    await tick();
+    assert.deepEqual(f.focus, ["t1", "t2", "t2", "t1", "t1"]);
   });
 
   it("shj の一覧が変わったら合わせる。残るものは同じ TermLink のまま", () => {
@@ -120,15 +214,18 @@ describe("TermGroup", () => {
     assert.equal(g.active?.id, "t2");
   });
 
-  it("プライマリが外れて分割したターミナルが昇格したら、同じ TermLink がプライマリになる", () => {
+  it("最初のターミナルが閉じても（シェルが終わった・閉じた）、残りは同じ TermLink のまま並ぶ", () => {
     const f = fakePort();
     const g = new TermGroup(f.port, layout(["t2", "t3"]), () => {});
     const t2 = g.list[1]!;
     g.update(layout(["t3"], "t2"));
     assert.deepEqual(ids(g), ["t2", "t3"]);
     assert.equal(g.list[0], t2);
-    assert.equal(t2.primary, true);
-    assert.equal(t2.onExit, undefined);
+    assert.equal(
+      g.active?.id,
+      "t2",
+      "active だった欄が消えたら、同じ場所の欄へ",
+    );
   });
 
   it("shj が出した欄（termId）を active にする。無ければ false", () => {
@@ -323,7 +420,7 @@ describe("TermGroup", () => {
     assert.equal(g.swap("left"), false);
     assert.equal(g.swap("up"), false);
     assert.equal(f.calls.length, n);
-    // serve の木が替わっても、プライマリは先頭のまま、フォーカスも今の欄のまま
+    // serve の木が替わっても、並びは serve の terms のまま、フォーカスも今の欄のまま
     g.update({
       ...layout(["t2"]),
       layout: {
@@ -334,7 +431,6 @@ describe("TermGroup", () => {
       },
     });
     assert.deepEqual(ids(g), ["t1", "t2"]);
-    assert.equal(g.list[0]!.primary, true);
     assert.equal(g.active?.id, "t1");
     assert.equal(g.swap("left"), true);
     assert.deepEqual(f.calls.at(-1)!.params, {
@@ -344,30 +440,26 @@ describe("TermGroup", () => {
     });
   });
 
-  it("分割したターミナルのシェルが終わったら欄を閉じて並び直し、term.close を送る。shj の一覧から消えるまで戻さない", async () => {
+  it("シェルが終わった欄は、serve が閉じる。こちらからは term.close を送らず、serve の一覧から消えたら外す", async () => {
     const f = fakePort();
     const g = new TermGroup(f.port, layout(["t2", "t3"]), () => {});
     bindAll(g);
     await tick();
     g.setActive(1);
     f.calls.length = 0;
+    // serve は、ターミナルを閉じてから term.exit を送る
+    f.handlers["term.attach"] = () =>
+      new RpcError({ code: ErrorCode.NotFound, message: "no such terminal" });
     g.handle({ method: "term.exit", params: { termId: "t2", code: 0 } });
     await tick();
-    assert.deepEqual(ids(g), ["t1", "t3"]);
-    assert.equal(g.active?.id, "t3", "隣が active になる");
-    assert.ok(
-      f.calls.some(
-        (c) => c.method === "term.close" && c.params.termId === "t2",
-      ),
-    );
-    // term.close の結果が workspace.changed で届く前の一覧に t2 が残っていても、並べ直さない
-    g.update(layout(["t2", "t3"]));
-    assert.deepEqual(ids(g), ["t1", "t3"]);
+    assert.deepEqual(ids(g), ["t1", "t2", "t3"], "一覧から消えるまで残す");
+    assert.ok(!f.calls.some((c) => c.method === "term.close"));
     g.update(layout(["t3"]));
     assert.deepEqual(ids(g), ["t1", "t3"]);
+    assert.equal(g.active?.id, "t3", "同じ場所の欄が active になる");
   });
 
-  it("closeActive：分割したターミナルを閉じて term.close を送り、隣が active になる。同じ id の term.exit が来ても二重に閉じない", async () => {
+  it("closeActive：欄を閉じて term.close を送り、隣が active になる。同じ id の term.exit が来ても二重に閉じない", async () => {
     const f = fakePort();
     const g = new TermGroup(f.port, layout(["t2", "t3"]), () => {});
     bindAll(g);
@@ -388,21 +480,45 @@ describe("TermGroup", () => {
     );
   });
 
-  it("closeActive：プライマリターミナルが active なら何も閉じず、term.close も送らない", async () => {
+  it("closeActive：最初のターミナルも閉じられる。term.close の結果が一覧に届くまで、並べ直さない", async () => {
     const f = fakePort();
     const g = new TermGroup(f.port, layout(["t2"]), () => {});
     bindAll(g);
     await tick();
     f.calls.length = 0;
     assert.equal(g.active?.id, "t1");
-    assert.equal(g.closeActive(), false);
+    assert.equal(g.closeActive(), true);
     await tick();
-    assert.deepEqual(ids(g), ["t1", "t2"]);
-    assert.equal(g.active?.id, "t1");
-    assert.ok(!f.calls.some((c) => c.method === "term.close"));
+    assert.deepEqual(ids(g), ["t2"]);
+    assert.equal(g.active?.id, "t2");
+    assert.deepEqual(
+      f.calls.filter((c) => c.method === "term.close").map((c) => c.params),
+      [{ termId: "t1" }],
+    );
+    // term.close の結果が workspace.changed で届く前の一覧に t1 が残っていても、並べ直さない
+    g.update(layout(["t2"]));
+    assert.deepEqual(ids(g), ["t2"]);
+    g.update(layout([], "t2"));
+    assert.deepEqual(ids(g), ["t2"]);
   });
 
-  // ターミナルのタブの窓（リーダーの a。#457）は、今使っている欄ではなく、窓で選んだ欄に操作する
+  it("closeActive：最後のターミナルを閉じると term.close を送る。欄は、serve がタブごと閉じて一覧から消えるまで出しておく", async () => {
+    const f = fakePort();
+    const g = new TermGroup(f.port, layout(), () => {});
+    bindAll(g);
+    await tick();
+    f.calls.length = 0;
+    assert.equal(g.closeActive(), true);
+    await tick();
+    assert.deepEqual(
+      f.calls.filter((c) => c.method === "term.close").map((c) => c.params),
+      [{ termId: "t1" }],
+    );
+    assert.deepEqual(ids(g), ["t1"], "ターミナルの無いタブを出さない");
+    assert.equal(g.active?.id, "t1");
+  });
+
+  // ターミナルのタブの Dialog（リーダーの a。#457）は、今使っている欄ではなく、Dialog で選んだ欄に操作する
   it("欄を id で指して操作する：隣を調べる・active にする・分ける・入れ替える・閉じる。今使っている欄は、指した操作のほかでは動かない", async () => {
     const f = fakePort();
     const video = {
@@ -454,17 +570,18 @@ describe("TermGroup", () => {
     assert.equal(g.activatePane("x1"), true);
     assert.equal(g.activeId, "x1");
     assert.equal(g.activatePane("nope"), false);
-    // 閉じる：プライマリは閉じない。今使っていない欄を閉じても、今使っている欄は変わらない
-    assert.equal(g.closePane("t1"), false);
+    // 閉じる：どの欄も閉じられる。今使っていない欄を閉じても、今使っている欄は変わらない
     assert.equal(g.closePane("t2"), true);
     assert.deepEqual(ids(g), ["t1", "t10"]);
+    assert.equal(g.closePane("t1"), true);
+    assert.deepEqual(ids(g), ["t10"]);
     assert.equal(g.activeId, "x1");
     assert.equal(g.closePane("x1"), true);
     assert.deepEqual(extraIds(g), []);
     assert.equal(g.closePane("nope"), false);
   });
 
-  it("プライマリターミナルのコマンド（kisui pane open）が終わって欄が残ったら、Enter で作り直せる", async () => {
+  it("コマンド（kisui pane open）が終わって serve が残した欄は、Enter で作り直せる", async () => {
     const f = fakePort();
     const g = new TermGroup(f.port, layout(["t2"]), () => {});
     const sinks = bindAll(g) as Map<unknown, TermSink & { text: string }>;
@@ -506,17 +623,12 @@ describe("直前の欄へ戻る（リーダーの Tab）", () => {
 });
 
 describe("TermGroups", () => {
-  const ws = (
-    id: string,
-    primary: string,
-    terms: string[] = [],
-  ): Workspace => ({
+  const ws = (id: string, first: string, rest: string[] = []): Workspace => ({
     id,
     folder: null,
     kind: null,
     name: null,
-    primary,
-    terms,
+    terms: [first, ...rest],
   });
 
   it("ワークスペースごとに持ち、増えたら作り、消えたら忘れる。残るものは同じまま", () => {
@@ -554,7 +666,7 @@ describe("TermGroups", () => {
   });
 });
 
-describe("欄どうしの境界を動かす（#18）", () => {
+describe("欄どうしの Pane border を動かす（#18）", () => {
   const split = (terms: string[]): TermLayout => ({
     ...layout(terms),
     layout: {
@@ -612,7 +724,7 @@ describe("欄どうしの境界を動かす（#18）", () => {
     await tick();
   });
 
-  it("最小の大きさを下回る位置には動かさない。境界が無ければ false", async () => {
+  it("最小の大きさを下回る位置には動かさない。Pane border が無ければ false", async () => {
     const f = fakePort();
     f.handlers["layout.resize"] = (p) => ({ ratio: p.ratio });
     const g = new TermGroup(f.port, split(["t2"]), () => {});
@@ -637,6 +749,38 @@ describe("欄どうしの境界を動かす（#18）", () => {
     await tick();
     assert.equal(errors.length, 1);
     assert.equal((g.layout as { ratio: number }).ratio, 0.5);
+  });
+  describe("resizeToward（kisui pane resize）", () => {
+    it("面した境界を、リサイズモードのキー 1 回分（2%）の回数分、その向きへ動かす", async () => {
+      const f = fakePort();
+      f.handlers["layout.resize"] = (p) => ({ ratio: p.ratio });
+      const g = new TermGroup(f.port, split(["t2"]), () => {});
+      assert.equal(g.resizeToward("t1", "right", 5), true);
+      assert.ok(Math.abs((g.layout as { ratio: number }).ratio - 0.6) < 1e-9);
+      assert.equal(g.resizeToward("t1", "left", 2), true);
+      assert.ok(Math.abs((g.layout as { ratio: number }).ratio - 0.56) < 1e-9);
+      await tick();
+      assert.equal(f.calls.at(-1)?.method, "layout.resize");
+    });
+
+    it("端の欄は反対側の境界を動かす。その軸の境界が無ければ false", async () => {
+      const f = fakePort();
+      f.handlers["layout.resize"] = (p) => ({ ratio: p.ratio });
+      const g = new TermGroup(f.port, split(["t2"]), () => {});
+      assert.equal(g.resizeToward("t2", "right", 5), true);
+      assert.ok(Math.abs((g.layout as { ratio: number }).ratio - 0.6) < 1e-9);
+      assert.equal(g.resizeToward("t1", "down", 1), false);
+      await tick();
+    });
+
+    it("すでに最小の大きさなら、動かさず false", async () => {
+      const f = fakePort();
+      f.handlers["layout.resize"] = (p) => ({ ratio: p.ratio });
+      const g = new TermGroup(f.port, split(["t2"]), () => {});
+      g.setBorder("t2", 0.01); // 0.125 に収まる
+      assert.equal(g.resizeToward("t1", "left", 3), false);
+      await tick();
+    });
   });
 });
 

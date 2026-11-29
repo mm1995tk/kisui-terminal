@@ -1,8 +1,8 @@
-// 組み合わせの例：ターミナルのタブの窓（TerminalWindow.tsx。リーダーの a。#457）を、アプリと同じ部品・CSS・字・翻訳で出す。
+// 組み合わせの例：ターミナルのタブの Dialog（TerminalWindow.tsx。リーダーの a。#457）を、アプリと同じ部品・CSS・字・翻訳で出す。
 // ペインの並びは見本のデータ（下の panes）で、分ける・入れ替える・閉じるなどの操作は Actions に出るだけ（地図は変わらない）。
-// 選ぶ（h j k l・クリック）・分ける向きを待つ（s）・理由の表示（プライマリを x）・`?` は、そのまま動く。
+// 選ぶ（h j k l・クリック）・分ける向きを待つ（s）・`?` は、そのまま動く。
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
-import { fn } from "storybook/test";
+import { fn, userEvent, waitFor } from "storybook/test";
 
 import { paneCells } from "../../../features/terminal/paneMap.ts";
 import type { PaneSource } from "../../../features/terminal/paneMap.ts";
@@ -10,13 +10,9 @@ import { neighbor, layoutRects } from "../../../features/terminal/grid.ts";
 import { KeyListDialog } from "../commands/KeyListDialog.tsx";
 import { TerminalWindow } from "./TerminalWindow.tsx";
 
-/** 左にプライマリ、右の上に名前を付けたターミナル、右の下に動画のペイン。 */
+/** 左にターミナル、右の上に名前を付けたターミナル、右の下に動画のペイン。 */
 const source: PaneSource = {
-  list: [
-    { id: "t1", primary: true },
-    { id: "t2", primary: false },
-    { id: "t3", primary: false },
-  ],
+  list: [{ id: "t1" }, { id: "t2" }, { id: "t3" }],
   extras: [
     {
       id: "x1",
@@ -68,7 +64,7 @@ const meta = {
     onResize: fn(),
     onCancel: fn(),
   },
-  // `?` の一覧は、アプリと同じく、窓の上に重ねて出す
+  // `?` の一覧は、アプリと同じく、Dialog の上に重ねて出す
   render: (args) => (
     <>
       <TerminalWindow {...args} />
@@ -83,14 +79,26 @@ type Story = StoryObj<typeof meta>;
 /** 4 つのペイン。開いたときは、フォーカスがあるペイン（dev server）を選んでいる。 */
 export const Panes: Story = {};
 
-/** プライマリ以外を隠している間。隠れているペインも地図に出し、印を付ける。 */
+/** フォーカスしているペインだけを出している間。隠れているペインも地図に出し、印を付ける。 */
 export const Hidden: Story = {
   args: { terminals: terminals(true) },
 };
 
-/** プライマリで shijimi-editor が動いていない（z を押すと、隠せない理由が出る）。 */
+/** ペインが 1 つだけ（z を押すと、隠せない理由が出る）。 */
 export const CannotHide: Story = {
   args: { terminals: terminals(false, false) },
+};
+
+/** 分ける向きを待つ間（s を押したあと）。Key footer は、向きと、やめる Esc だけになる。 */
+export const Splitting: Story = {
+  play: async ({ canvasElement }) => {
+    const map = canvasElement.querySelector<HTMLElement>("[role=listbox]");
+    await waitFor(() => {
+      if (!map || document.activeElement !== map)
+        throw new Error("the map has no focus yet");
+    });
+    await userEvent.keyboard("s");
+  },
 };
 
 /** ペインを出せない（そのタブのマシンにつながっていない）。Esc で閉じるだけ。 */

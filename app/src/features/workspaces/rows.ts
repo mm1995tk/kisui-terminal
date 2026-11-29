@@ -1,7 +1,7 @@
 // 左の一覧（D1）に出すものを、接続の状態とワークスペースの一覧から組み立てる。
 // 画面の仕組み（Solid）には依存しない。描くのは Sidebar.tsx。
 //
-// 見た目は親 #271 のモックを元に、マシンの見出しをやめてワークスペースの帯だけを 1 列に並べる（#201）。
+// 見た目は親 #271 のモックを元に、マシンの見出しをやめて Workspace band だけを 1 列に並べる（#201）。
 // 帯は GUI のワークスペース（features/workspaces/model.ts。#231）1 つが 1 つ。中のターミナルのタブがマシンの kisui serve のワークスペース（Workspace）1 つに当たる。
 // 各帯の隅にマシンの名前と状態を出す。ツリー（D2）は ui/main-window/sidebar/file-tree/、上への固定（D3）は Sidebar.tsx、
 // マシンごとの色（D4）の決め方と保存は colors.ts。
@@ -44,7 +44,7 @@ export interface WorkspaceFocus {
 /** 見出しの横の丸。つながっている・つなぎ直している・それ以外。 */
 export type Health = "up" | "pending" | "down";
 
-/** フォルダが決まっていないワークスペースの帯の名前。 */
+/** フォルダが決まっていない Workspace band の名前。 */
 export const unsetTitle = (): string => T("sidebar.noFolder");
 
 /** ワークスペース 1 つ分の帯に出すもの。 */
@@ -75,7 +75,7 @@ export interface Band {
   /** ツールチップに出すフォルダのパス（未定なら ""） */
   root: string;
   focused: boolean;
-  /** プライマリターミナルで TUI の shj が動いているか。動いているときだけツリーを出す */
+  /** フォーカスしているペインで TUI の shj が動いているか。動いているときだけツリーを出す */
   showTree: boolean;
 }
 
@@ -86,7 +86,7 @@ export interface MachineGroup {
   label: string;
   /** 名前を変えたり外したり切ったりできるか（「ローカル」はできない） */
   removable: boolean;
-  /** 設定ファイル（config.toml か config.local.toml の [[gui.machines]]）で決めたマシンか。外せず、名前も変えられない */
+  /** config.toml にだけ書いたマシンか（Dialog は config.toml に書かない）。外せず、名前も変えられない */
   fixed: boolean;
   /** マシンの色（D4）。見出しと帯の左端の線などに使う */
   color: string;
@@ -208,7 +208,7 @@ function autoBand(w: Workspace, focused: boolean, nth: number): Band {
  * 帯は shj の workspace.list と同じく作った順。
  * colors はつなぎ先 → 色（colors.ts の machineColors）。無いつなぎ先は候補の最初の色にする。
  * labelOf は見出しの文字（省くと machineLabel）。
- * fixedOf は設定ファイルで決めたマシンか（省くと全部 false）。
+ * fixedOf は config.toml にだけ書いたマシンか（省くと全部 false）。
  */
 export function buildSidebar(
   targets: string[],
@@ -259,6 +259,35 @@ export function gwsOfShjFocus(
   return undefined;
 }
 
+/**
+ * どのマシンの shj もフォーカスを持っていないとき（kisui serve が workspaces.json から戻して起動した）に、入る GUI のワークスペースと、そこで出すターミナルのタブ。
+ * つながる途中のマシンと、つながったがフォーカスを尋ね終えていないマシンがあるうちは "wait"（そのマシンが覚えているフォーカスに入れるように、待つ）。
+ * 失敗・切断したマシンは待たない。待たなくてよくなったら、並びで最初の、つながっている行。無ければ undefined。
+ * 行が選んだターミナルのタブ（つながっているマシンのもの）を添える。ターミナルのタブが無い行は term を付けない。
+ */
+export function gwsWithoutShjFocus(
+  rows: Row[],
+  machines: { health: Health; focusKnown: boolean }[],
+  /** マシン以外に待つものが済んだか（マシンへのつなぎを始め終えた・内蔵ブラウザのタブを読み終えた）。false なら "wait" */
+  ready: boolean,
+):
+  | { gws: string; term?: { target: string; ws: WorkspaceId } }
+  | "wait"
+  | undefined {
+  if (
+    !ready ||
+    machines.some(
+      (m) => m.health === "pending" || (m.health === "up" && !m.focusKnown),
+    )
+  )
+    return "wait";
+  const r = rows.find((x) => x.health === "up");
+  if (!r) return undefined;
+  return isTermless(r)
+    ? { gws: r.gws }
+    : { gws: r.gws, term: { target: r.target, ws: r.band.id } };
+}
+
 /** サイドバーの 1 行（GUI のワークスペース 1 つ）。帯に、今出しているターミナルのタブのマシンの名前・色・つながりの状態を添える。 */
 export interface Row {
   /** GUI のワークスペースの id（features/workspaces/model.ts） */
@@ -285,9 +314,13 @@ export interface TabItem {
   kind: "term" | "browser" | "db";
   /** タブの名前 */
   title: string;
-  /** 2 行目：ターミナルのタブはフォルダのパス（ホームは ~）、ブラウザのタブは URL、DB のタブは名前を付けたときの接続の名前。分からなければ "" */
+  /**
+   * 2 行目：ブラウザのタブは URL、DB のタブは名前を付けたときの接続の名前。分からなければ ""。
+   * ターミナルのタブはいつも ""（フォルダの行は出さない。#550：フォルダはフォーカスしているペインで替わるので、
+   * タブの決まった持ち物ではない。フォルダはツールチップ tip で見られる）
+   */
   path: string;
-  /** 3 行目（ターミナルのタブだけ）：「ブランチ (short sha)」。git が無いフォルダ・分からないときは ""（行を出さない） */
+  /** git の行（ターミナルのタブだけ）：「ブランチ (short sha)」。git が無いフォルダ・分からないときは ""（行を出さない） */
   git: string;
   /** ツールチップ（ブラウザのタブは URL、ターミナルのタブはフォルダ、DB のタブは接続の名前とマシン） */
   tip: string;
@@ -404,7 +437,7 @@ export function gwsRows(state: GwsState, ctx: RowContext): Row[] {
   });
 }
 
-/** ターミナルのタブが無いワークスペースの帯（ワークスペースの名前だけ。フォルダ・ブランチ・ツリーは無い）。id は GUI のワークスペースの id。 */
+/** ターミナルのタブが無い Workspace band（ワークスペースの名前だけ。フォルダ・ブランチ・ツリーは無い）。id は GUI のワークスペースの id。 */
 function bandOfTermless(g: Gws, focused: boolean): Band {
   return {
     id: g.id,
@@ -429,7 +462,7 @@ function bandOfTermless(g: Gws, focused: boolean): Band {
 export const isTermless = (r: Pick<Row, "target">): boolean => r.target === "";
 
 /**
- * ワークスペースの帯。rep（今出しているターミナルのタブ）の一覧があればフォルダ・ブランチを出し、
+ * Workspace band。rep（今出しているターミナルのタブ）の一覧があればフォルダ・ブランチを出し、
  * 無ければ（つながっていない）最後に分かった名前を 2 行目に出す。帯の名前はワークスペースの名前。
  */
 function bandOf(g: Gws, rep: TermRef, focused: boolean, ctx: RowContext): Band {
@@ -466,12 +499,11 @@ function termItem(r: TermRef, ctx: RowContext): TabItem {
   const health = ctx.healthOf(r.target);
   const git =
     tw && tw.kind !== "cwd" ? branchText(tw.branch ?? "", tw.sha ?? "") : "";
-  const path = tw ? (tw.display ?? tw.folder ?? "") : "";
   return {
     key: refKey(r),
     kind: "term",
     title: tw ? band(tw, false).title : r.title || unsetTitle(),
-    path,
+    path: "",
     git,
     tip: tw?.folder ?? "",
     incognito: false,

@@ -1,9 +1,9 @@
 package server
 
-// プライマリの shj が端末のコマンド（Ctrl+`・:sh・:run など）に使う欄。設計は docs/design/gui-protocol.md の「プライマリの shj のペイン」。
+// 連携している shj が端末のコマンド（Ctrl+`・:sh・:run など）に使う欄。設計は docs/design/gui-protocol.md の「shj のペイン」。
 //
-// 欄は同じワークスペースの分割したターミナルで、kisui serve が term.create と同じように始める。頼むのは
-// プライマリとして名乗った shj（ctl.PaneRequest。名乗りとは別の接続で 1 回ごと）。見せる・隠すは GUI の状態なので、
+// 欄は同じワークスペースの足したターミナルで、kisui serve が term.create と同じように始める。頼むのは
+// 名乗りが通った shj（どのペインの shj でも。ctl.PaneRequest。名乗りとは別の接続で 1 回ごと）。見せる・隠すは GUI の状態なので、
 // pane.show・pane.hide を GUI に通知するだけにする。shj が終わったら（名乗りの接続が切れたら）その shj の欄を閉じる。
 
 import (
@@ -49,39 +49,36 @@ func replyPane(c net.Conn, r ctl.PaneReply) {
 	_, _ = c.Write(append(b, '\n'))
 }
 
-// claimOf は rq を頼んだ shj が、そのワークスペースのプライマリの shj かを確かめ、その claim とワークスペースを返す。
-func (w *wsManager) claimOf(rq ctl.PaneRequest) (*primaryShj, string, error) {
+// claimOf は rq を頼んだ shj が、ペイン rq.TermID で連携している shj かを確かめ、その claim とワークスペースを返す。
+func (w *wsManager) claimOf(rq ctl.PaneRequest) (*paneShj, string, error) {
 	t, err := w.srv.terms.get(rq.TermID)
 	if err != nil {
 		return nil, "", err
 	}
 	t.mu.Lock()
-	primary, wsID := t.primary, t.wsID
+	wsID := t.wsID
 	t.mu.Unlock()
-	if !primary {
-		return nil, "", errors.New("not a primary terminal")
-	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	var claim *primaryShj
+	var claim *paneShj
 	if st := w.reg[wsID]; st != nil {
-		claim = st.shj
+		claim = st.shjIn(rq.TermID)
 	}
 	if claim == nil || claim.PID != rq.PID {
-		return nil, "", errors.New("not the shj of the primary")
+		return nil, "", errors.New("not the shj of the pane")
 	}
 	return claim, wsID, nil
 }
 
 // ownPane は id が claim の shj の作った欄か。
-func (w *wsManager) ownPane(claim *primaryShj, id string) bool {
+func (w *wsManager) ownPane(claim *paneShj, id string) bool {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	return slices.Contains(claim.panes, id)
 }
 
-// pane は rq を行う。頼んだ shj が、そのワークスペースのプライマリの shj でなければ断る。
-// split・open・hide・explorer のほかは、その shj が作った欄にだけ効く。
+// pane は rq を行う。頼んだ shj が、そのペインで連携している shj でなければ断る。
+// split・open・hide・explorer・changes のほかは、その shj が作った欄にだけ効く。
 func (w *wsManager) pane(rq ctl.PaneRequest) (ctl.PaneReply, error) {
 	claim, wsID, err := w.claimOf(rq)
 	if err != nil {
@@ -98,14 +95,14 @@ func (w *wsManager) pane(rq ctl.PaneRequest) (ctl.PaneReply, error) {
 		}
 		id, err := w.openExtra(claim, wsID, rq)
 		return ctl.PaneReply{ID: id}, err
-	case "hide":
-		w.srv.notifyOwner("pane.hide", map[string]any{"workspaceId": wsID})
+	case "hide": // その shj のペインだけを出させる（termId。GUI はそのペインにキーを向けて、ほかを隠す）
+		w.notifyFacing(claim, "pane.hide", map[string]any{"workspaceId": wsID, "termId": claim.Pane})
 		return ctl.PaneReply{}, nil
 	case "explorer": // ファイルエクスプローラにキーを向けさせる。GUI の状態なので、通知するだけ
-		w.srv.notifyOwner("explorer.focus", map[string]any{"workspaceId": wsID})
+		w.notifyFacing(claim, "explorer.focus", map[string]any{"workspaceId": wsID})
 		return ctl.PaneReply{}, nil
 	case "changes": // サイドバーの CHANGES にキーを向けさせる。explorer と同じく通知するだけ
-		w.srv.notifyOwner("changes.focus", map[string]any{"workspaceId": wsID})
+		w.notifyFacing(claim, "changes.focus", map[string]any{"workspaceId": wsID})
 		return ctl.PaneReply{}, nil
 	case "show", "send", "tail", "alive", "close":
 	default:
@@ -114,7 +111,7 @@ func (w *wsManager) pane(rq ctl.PaneRequest) (ctl.PaneReply, error) {
 	if w.ownExtra(claim, rq.ID) { // ターミナルでない欄に効くのは、見せると閉じるだけ
 		switch rq.Op {
 		case "show":
-			w.srv.notifyOwner("pane.show", map[string]any{"workspaceId": wsID, "extraId": rq.ID})
+			w.notifyFacing(claim, "pane.show", map[string]any{"workspaceId": wsID, "extraId": rq.ID})
 			return ctl.PaneReply{}, nil
 		case "close":
 			w.closeExtra(wsID, rq.ID)
@@ -140,7 +137,7 @@ func (w *wsManager) pane(rq ctl.PaneRequest) (ctl.PaneReply, error) {
 	}
 	switch rq.Op {
 	case "show":
-		w.srv.notifyOwner("pane.show", map[string]any{"workspaceId": wsID, "termId": rq.ID})
+		w.notifyFacing(claim, "pane.show", map[string]any{"workspaceId": wsID, "termId": rq.ID})
 	case "send":
 		text := rq.Text
 		if rq.Enter {
@@ -156,13 +153,14 @@ func (w *wsManager) pane(rq ctl.PaneRequest) (ctl.PaneReply, error) {
 	return ctl.PaneReply{}, nil
 }
 
-// splitPane は claim の shj の欄を 1 つ足して GUI に出させる。フォルダは cwd（無いか、フォルダでなければワークスペースのフォルダ）。
-func (w *wsManager) splitPane(claim *primaryShj, wsID string, rq ctl.PaneRequest) (string, error) {
+// splitPane は claim の shj の欄を 1 つ足して GUI に出させる。フォルダは cwd（無いか、フォルダでなければ、その shj が
+// 動いているペインのシェルの cwd）。
+func (w *wsManager) splitPane(claim *paneShj, wsID string, rq ctl.PaneRequest) (string, error) {
 	env, err := validEnv(rq.Env)
 	if err != nil {
 		return "", err
 	}
-	dir, ok := w.folderOf(wsID)
+	dir, ok := w.paneDir(wsID, claim.Pane)
 	if !ok {
 		return "", fmt.Errorf("no such workspace: %s", wsID)
 	}
@@ -175,35 +173,42 @@ func (w *wsManager) splitPane(claim *primaryShj, wsID string, rq ctl.PaneRequest
 	if err != nil {
 		return "", err
 	}
-	t, err := w.srv.terms.start(termStart{cols: 80, rows: 24, dir: dir, env: env, wsID: wsID})
+	// shj が足すペインは、その shj が動いているペインが作ったペインとして数える（panereach.go）
+	t, err := w.srv.terms.start(termStart{cols: 80, rows: 24, dir: dir, env: env, wsID: wsID, ancestors: w.srv.paneAncestors(wsID, claim.Pane)})
 	if err != nil {
 		return "", err
 	}
 	// 確かめてから始めるまでの間に shj が終わっていたら、誰も閉じないので、ここで閉じる。
 	w.mu.Lock()
-	st := w.reg[wsID]
-	if st == nil || st.shj != claim {
+	if !w.reg[wsID].has(claim) {
 		w.mu.Unlock()
 		w.srv.terms.closeTerm(t.id)
-		return "", errors.New("the shj of the primary has ended")
+		return "", errors.New("the shj has ended")
 	}
 	claim.panes = append(claim.panes, t.id)
 	w.mu.Unlock()
 	w.placePane(wsID, target, sdir, t.id)
 	w.recomputeLocked() // workspace.changed が先に届くので、GUI は欄を知っている
-	w.srv.notifyOwner("pane.show", map[string]any{"workspaceId": wsID, "termId": t.id})
+	w.notifyFacing(claim, "pane.show", map[string]any{"workspaceId": wsID, "termId": t.id})
 	return t.id, nil
 }
 
+// notifyFacing は、shj claim の頼みで GUI がキーの行き先を変える知らせ（ペインを出す・隠す、ファイルエクスプローラ・CHANGES に
+// キーを向ける）を送る。送るのは、claim が、フォーカスしているペインの shj（faces）のときだけ。フォーカスしていないペインの shj
+// （エージェントが別のペインで動かしているものなど）の頼みでは、人が打っているキーの行き先も、出ているペインも変えない
+// （ペインは作るが、キーは向けない）。
+func (w *wsManager) notifyFacing(claim *paneShj, method string, params map[string]any) {
+	if w.faces(claim) {
+		w.srv.notifyOwner(method, params)
+	}
+}
+
 // closePane は claim の shj の欄を終わらせて忘れる。
-func (w *wsManager) closePane(claim *primaryShj, id string) {
+func (w *wsManager) closePane(claim *paneShj, id string) {
 	w.mu.Lock()
 	claim.panes = slices.DeleteFunc(claim.panes, func(x string) bool { return x == id })
 	w.mu.Unlock()
-	if !w.closeSplit(id) {
-		w.srv.log.Info("pane not closed: it became the primary", "termId", id)
-	}
-	w.recompute()
+	w.closeTerminal(id)
 }
 
 func (t *terminal) isAlive() bool {

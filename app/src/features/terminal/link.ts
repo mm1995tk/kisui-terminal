@@ -1,7 +1,7 @@
 // 1 つのワークスペースのターミナル 1 つと、それを描く画面（coneko-term）をつなぐ（F1）。
 // 設計は docs/design/gui-protocol.md の 3 章「ターミナル」。
 //
-// - ターミナルは shj が作る（ワークスペースを作るとプライマリターミナルが、term.create で分割したターミナルができる）。
+// - ターミナルは kisui serve が作る（ワークスペースを作ると最初の 1 つが、term.create で分けたターミナルができる）。
 //   TermLink は termId を知った状態で作り、作る・拾う仕事はしない。
 // - term.output は seq（バイト数の累計。そのかたまりの終わり）の順に画面へ書き、書き終えたら term.ack で返す。
 //   shj は ack から 256 KiB より先を送らないので、画面が遅れると shj が待ち、`yes` のような大量の出力でも
@@ -14,14 +14,13 @@
 //   つなぐ（seq 以前の分は書き出しに入っているので捨てる）。
 // - bind した画面は、最初の書き出しを書き終えるまで中身が空（カーソルだけ）。書き終えたら（取り直せなかったときも）
 //   TermSink.drawn で知らせる。画面はそれまで見せない（タブを切り替えた直後に空のペインが見えないように。TerminalGrid）。
-// - プライマリターミナルのシェルが終わったら、serve がターミナルのタブ（serve のワークスペース）ごと閉じるので
-//   （分割したターミナルがあれば、その 1 つをプライマリにする。#453）、ここでは知らせも出さず、何も待たない。
+// - ターミナルのシェルが終わったら、serve がそのペインを閉じる（ワークスペースの最後のターミナルなら、
+//   ターミナルのタブ（serve のワークスペース）ごと閉じる。#453）ので、ここでは知らせも出さず、何も待たない。
 //   ターミナルが serve から無くなったと分かったら（term.attach などが not_found）、Enter にも応えない。
 //   欄は、ワークスペースの一覧から消えたときに TermGroup が外す。
-// - 終わってもプライマリの欄が残るのは、kisui pane open のコマンドが終わったとき（出力を読めるように残す）と、
-//   古い serve のとき。このときだけ知らせを出して、Enter で term.restart する（ワークスペースのフォルダ、
-//   未定なら start_dir でシェルが始まる。termId はそのまま）。
-// - 分割したターミナルのシェルが終わったら、onExit で知らせる（並べた欄から外すため。F4）。
+// - 終わっても serve にターミナルが残るのは、kisui pane open のコマンドが終わったとき（出力を読めるように、serve が
+//   ペインごとの印で残す）。このときだけ知らせを出して、Enter で term.restart する（そのペインの最後の cwd、
+//   分からなければ start_dir でシェルが始まる。termId はそのまま）。
 //
 // DOM を使わないので node --test で確かめられる。画面は TermSink、shj は TermPort で差し替える。
 
@@ -57,7 +56,7 @@ export interface TermSink {
 /** 大きさが分からないうちの大きさ。 */
 export const DEFAULT_SIZE = { cols: 80, rows: 24 };
 
-/** 終わってもプライマリの欄が残ったとき（kisui pane open のコマンドが終わった）に画面に出す知らせ。 */
+/** 終わっても欄が残ったとき（kisui pane open のコマンドが終わった）に画面に出す知らせ。 */
 export const exitedNotice = (): string =>
   `\r\n${T("terminal.commandExited")}\r\n`;
 
@@ -71,8 +70,6 @@ export class TermLink {
   private readonly onError: (message: string) => void;
   private sink?: TermSink;
   private readonly termId: TermId;
-  /** ワークスペースのプライマリターミナルか（終わったあとの始末は serve がする。分割したターミナルは onExit で外す）。分割したターミナルが昇格すると true になる */
-  primary: boolean;
   /** 画面に渡した分の seq（バイト数の累計） */
   private received = 0;
   /** attach の返事待ち。この間の term.output は取っておく（queued） */
@@ -94,19 +91,15 @@ export class TermLink {
   private op = 0;
   /** bind したあと、まだ TermSink.drawn を呼んでいない */
   private drawPending = false;
-  /** 分割したターミナルのシェルが終わったと分かったとき（F4。並べた欄から外すため） */
-  onExit?: () => void;
 
   constructor(
     port: TermPort,
     termId: TermId,
     onError: (message: string) => void = () => {},
-    opts: { primary?: boolean } = {},
   ) {
     this.port = port;
     this.termId = termId;
     this.onError = onError;
-    this.primary = opts.primary ?? false;
   }
 
   /** プロセスが終わったか（残った欄を Enter で作り直す前）。 */
@@ -163,7 +156,7 @@ export class TermLink {
     const id = this.termId;
     if (this.exited) {
       // 残った欄（kisui pane open のコマンドが終わった）だけ、Enter で新しいシェルを開く
-      if (this.primary && !this.gone && data.includes(13)) void this.restart();
+      if (!this.gone && data.includes(13)) void this.restart();
       return;
     }
     // 取り直しの最中でも送る（PTY に書くだけで取り直しとは関係ない。`yes` を止める Ctrl+C を落とさない）
@@ -184,10 +177,9 @@ export class TermLink {
         this.exited = true;
         void this.attach(this.op).then((r) => {
           if (!this.exited) return;
-          // serve がタブごと閉じたら、ターミナルはもう無い（not_found）。残っているときだけ作り直せる
+          // serve がペインを閉じたら、ターミナルはもう無い（not_found）。残っているとき（serve が残したペイン）だけ作り直せる
           if (r === "missing") this.gone = true;
-          if (r === "ok" && this.primary) this.sink?.notice(exitedNotice());
-          if (!this.primary) this.onExit?.();
+          if (r === "ok") this.sink?.notice(exitedNotice());
         });
         return;
       case "term.title":
@@ -204,7 +196,7 @@ export class TermLink {
     const start = seq - data.length;
     if (start > this.received) {
       // 溢れて捨てられた分がある。画面の状態を取り直す。前に取り直した分を画面が書き終える前なら、
-      // 書き終えてから 1 回だけ取り直す（画面に積まれる量を「書き出し 1 回分 + ack の窓」までにする）
+      // 書き終えてから 1 回だけ取り直す（画面に積まれる量を「書き出し 1 回分 + ack の範囲」までにする）
       if (this.restoring) this.gapPending = true;
       else void this.attach(this.op);
       return;
@@ -235,14 +227,13 @@ export class TermLink {
     if (r === "ok" && !wasExited) await this.checkAlive(op);
     if (op !== this.op) return;
     // 前から終わっていたものは、取り直して描き直した画面にもう一度出す（checkAlive で知ったときはそちらが出す）
-    if (r === "ok" && wasExited && this.primary)
-      this.sink?.notice(exitedNotice());
+    if (r === "ok" && wasExited) this.sink?.notice(exitedNotice());
     // serve にターミナルが無い（外している間・切れている間にシェルが終わってタブが閉じた。serve が作り直された）。
     // 欄は、ワークスペースが一覧から消えるまで残る
     if (r === "missing") this.markExited(true);
   }
 
-  /** シェルが終わったあと。プライマリターミナルは term.restart で同じ termId に新しいシェルを始める。 */
+  /** コマンドが終わって残った欄。term.restart で同じ termId に新しいシェルを始める。 */
   private async restart(): Promise<void> {
     if (this.restarting) return;
     this.restarting = true;
@@ -327,14 +318,13 @@ export class TermLink {
 
   /**
    * プロセスが終わったことにして知らせる（もう知っていれば何もしない）。gone は、serve にターミナルがもう無い
-   * （作り直せないので、プライマリでも知らせを出さない）。
+   * （作り直せないので、知らせを出さない）。
    */
   private markExited(gone = false): void {
     if (gone) this.gone = true;
     if (this.exited) return;
     this.exited = true;
-    if (!this.primary) this.onExit?.();
-    else if (!gone) this.sink?.notice(exitedNotice());
+    if (!gone) this.sink?.notice(exitedNotice());
   }
 
   /** つないだターミナルが term.list で生きているかを確かめ、終わっていれば知らせる。 */

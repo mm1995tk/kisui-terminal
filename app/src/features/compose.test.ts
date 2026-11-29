@@ -11,7 +11,13 @@ import type { StoredTabs } from "./browser/tabs.ts";
 import type { CommandUi } from "./commands/run.ts";
 import type { FeaturePorts, Features, FeatureUi } from "./compose.ts";
 import type { KeyValueStore } from "./keyValueStore.ts";
-import type { ClosedEvent, ShellApi } from "./sessions/shell.ts";
+import type { ConfigMachine } from "./sessions/machines.ts";
+import type {
+  AskpassRequest,
+  ClosedEvent,
+  ShellApi,
+} from "./sessions/shell.ts";
+import type { TermDefaults } from "./sessions/termDefaults.ts";
 import type { ProxyFlow, Workspace } from "../infrastructure/rpc/protocol.ts";
 
 // node では solid-js がサーバー用（反応しない作り）に解決されるので、ブラウザー用に向け直す
@@ -57,6 +63,8 @@ interface Serve {
   >;
   /** 受けた proxy.release のパラメータ（#411。届いた順） */
   released: Record<string, unknown>[];
+  /** 受けた workspace.create のパラメータ（届いた順） */
+  created: Record<string, unknown>[];
 }
 
 /** 偽の殻。つなぎ先（target）ごとに Serve を 1 つ持ち、JSON-RPC の要求に答える。 */
@@ -69,6 +77,8 @@ function fakeShell(
   type Line = (e: { id: string; line: string }) => void;
   const lines: Line[] = [];
   const closeds: ((e: ClosedEvent) => void)[] = [];
+  // ssh の質問の受け手（テストが質問を送る）
+  const askeds: ((e: AskpassRequest) => void)[] = [];
   const serves = new Map<string, Serve>();
   const connOf = new Map<string, string>(); // 接続の id -> target
   let seq = 0;
@@ -77,8 +87,7 @@ function fakeShell(
     folder: null,
     kind: null,
     name: null,
-    primary: `t-${id}`,
-    terms: [],
+    terms: [`t-${id}`],
     primaryShj: null,
     extras: [],
   });
@@ -98,19 +107,49 @@ function fakeShell(
         notify: (method, params) => emit({ jsonrpc: "2.0", method, params }),
         proxy: new Map(),
         released: [],
+        created: [],
       };
       serves.set(target, s);
     }
     return s;
   };
+  // config.local.toml のマシン（Dialog で足す・名前を変える・外すと書き換わる）
+  const machines: ConfigMachine[] = [];
+  // config.local.toml に書けない（読み取り専用など）ふりをするか
+  const edit = { fail: false };
+  // 設定ファイルの [server] の start_dir と shell（Dialog で変えると書き換わる。手で書き換えるふりもできる）
+  const local: { terminal: TermDefaults } = { terminal: {} };
   const api: ShellApi = {
     listSshHosts: async () => ["host1"],
     configGui: async () => ({
-      machines: [],
+      machines: machines.map((m) => ({ ...m })),
       browser: false,
       shortcuts: [],
       passkeyRejected: [],
+      localTerminal: { ...local.terminal },
     }),
+    editMachine: async (e) => {
+      if (edit.fail)
+        throw { kind: "file", detail: "/c/config.local.toml: 書けません" };
+      const at = machines.findIndex((m) => m.ssh === e.ssh);
+      if (e.kind === "add")
+        machines.push({ ssh: e.ssh, name: e.name, local: true });
+      else if (e.kind === "rename")
+        machines[at] = { ...machines[at], name: e.name };
+      else if (e.kind === "terminal")
+        machines[at] = {
+          ...machines[at],
+          startDir: e.startDir,
+          shell: e.shell,
+        };
+      else machines.splice(at, 1);
+      return machines.map((m) => ({ ...m }));
+    },
+    editLocalTerminal: async (e) => {
+      if (edit.fail) throw { kind: "notexec", detail: e.shell };
+      local.terminal = { ...e };
+      return { ...e };
+    },
     connect: async (id, target) => {
       connOf.set(id, target);
       serveOf(target);
@@ -134,7 +173,7 @@ function fakeShell(
       switch (msg.method) {
         case "session.hello":
           reply({
-            protocol: { major: 4, minor: 0 },
+            protocol: { major: 5, minor: 0 },
             encoding: "json",
             shj: { version: "1", commit: "x", channel: "stable" },
             serverId: `serve-${target}`,
@@ -148,6 +187,7 @@ function fakeShell(
           reply({ workspaces: s.workspaces, focus: s.focus });
           break;
         case "workspace.create": {
+          s.created.push(msg.params);
           const w = workspace(`w${++seq}`);
           s.workspaces = [...s.workspaces, w];
           // 本物と同じく、一覧の知らせは返事と前後しうる。ここでは知らせを先に送る
@@ -286,10 +326,15 @@ function fakeShell(
       closeds.push(f);
       return () => void closeds.splice(closeds.indexOf(f), 1);
     },
-    onAskpass: async () => () => {},
+    onAskpass: async (f) => {
+      askeds.push(f);
+      return () => void askeds.splice(askeds.indexOf(f), 1);
+    },
     onAskpassDone: async () => () => {},
   };
-  return { api, serveOf };
+  /** 殻が ssh の質問を Window へ渡したふりをする。 */
+  const ask = (e: AskpassRequest) => askeds.forEach((f) => f(e));
+  return { api, serveOf, machines, edit, local, ask };
 }
 
 /** 偽のブラウザの殻。覚えているタブを返し、頼まれたことを覚える。 */
@@ -318,7 +363,7 @@ function fakeBrowser(
     openTabDevtools: async () => {},
     startPasskeyLogin: async () => "opened",
     loadBookmarks: async () => [],
-    loadChromeBookmarks: async () => ({}),
+    loadFirefoxBookmarks: async () => ({}),
     saveBookmarks: async () => {},
     closeTabView: async (tab) => void calls.push(`close ${tab}`),
     loadTabs: async () => stored,
@@ -347,6 +392,7 @@ function fakeBrowser(
       return () => void escape.splice(escape.indexOf(h), 1);
     },
     onDownload: off,
+    onCookieMismatch: off,
     openDownload: async () => {},
     revealDownload: async () => {},
     enableOverlay: async () => false,
@@ -433,6 +479,11 @@ function start(opts: {
       frameUrl: (id) => id,
     },
     exportFile: async () => null,
+    clipboardHistory: async () => [],
+    dbConfig: {
+      list: async () => ({ local: [], fixed: [] }),
+      edit: async () => ({ local: [], fixed: [] }),
+    },
     updates: {
       check: async () => null,
       checkNow: async () => ({ status: "latest", current: "1" }) as never,
@@ -455,6 +506,10 @@ function start(opts: {
     f,
     ui,
     store,
+    machines: shell.machines,
+    edit: shell.edit,
+    local: shell.local,
+    ask: shell.ask,
     serve: shell.serveOf,
     browserCalls: browser.calls,
     loadFailed: browser.loadFailed,
@@ -488,7 +543,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     );
     assert.ok(ui.includes("focusTerminal"));
     assert.equal(f.focusError(), null);
-    // フォーカスしているワークスペースのターミナルが出る（先頭がプライマリ）
+    // フォーカスしているワークスペースのターミナルが出る（serve の並びの順）
     assert.equal(f.terminals.termList().length, 1);
   });
 
@@ -541,6 +596,19 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     f.commands.runCommand({ id: "workspace.last" });
     await settle();
     assert.deepEqual(f.workspaces.focus(), { target: LOCAL, id: "a" });
+  });
+
+  it("Workspace switcher の名前の欄で作るタブは、フォーカスしているペインの cwd を求める（#558）", async () => {
+    const { f, serve } = start({
+      serves: { [LOCAL]: { ids: ["a"], focus: "a" } },
+    });
+    await settle();
+    const gid = f.workspaces.currentGws()!.id;
+    const made = f.tabs.createNamedTerminalTab(gid, LOCAL, "");
+    assert.ok("key" in made);
+    await made.key;
+    await settle();
+    assert.equal(serve(LOCAL).created.at(-1)?.from, "a");
   });
 
   it("ターミナルのタブを足すと同じワークスペースに入り、閉じると隣のタブへ戻る", async () => {
@@ -606,7 +674,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     assert.ok(ui.includes("focusTerminal"));
   });
 
-  it("内蔵ブラウザ：ブラウザのタブの窓の操作（runBrowserOn）は、指したタブに行う。無いタブ・ページの無いタブには何もしない (#459)", async () => {
+  it("内蔵ブラウザ：ブラウザのタブの Dialog の操作（runBrowserOn）は、指したタブに行う。無いタブ・ページの無いタブには何もしない (#459)", async () => {
     const { f, browserCalls } = start({
       serves: { [LOCAL]: { ids: ["a"], focus: "a" } },
       browser: true,
@@ -638,7 +706,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     assert.deepEqual(browserCalls, []);
   });
 
-  it("内蔵ブラウザ：browser.rename・browser.close（設定の近道。#459 で木から外した）は、タブ共通の処理で、ブラウザのタブを出しているときだけ動く", async () => {
+  it("内蔵ブラウザ：browser.rename・browser.close（設定の Shortcut。#459 で木から外した）は、タブ共通の処理で、ブラウザのタブを出しているときだけ動く", async () => {
     const { f } = start({
       serves: { [LOCAL]: { ids: ["a"], focus: "a" } },
       browser: true,
@@ -685,7 +753,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
       h({ tab: tab.id, url: failed, reason: "cert-untrusted", detail: "" });
     await settle();
     assert.equal(f.pages.shownBrowserTab()?.loadError?.url, failed);
-    // ブラウザのタブの窓の r・Cmd+R も、失敗の表示の「もう一度開く」（navPage）も、開けなかった URL を開く
+    // ブラウザのタブの Dialog の r・Cmd+R も、失敗の表示の「もう一度開く」（navPage）も、開けなかった URL を開く
     browserCalls.length = 0;
     f.commands.runCommand({ id: "browser.reload" });
     f.pages.navPage(tab.id, "reload");
@@ -701,7 +769,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     assert.deepEqual(browserCalls, [`nav ${tab.id} back`]);
   });
 
-  it("内蔵ブラウザ：読み込み中は、ブラウザのタブの窓の c・URL バーの「×」・ページの Esc のどれでも止まる。読み込み中でなければ何もしない (#449)", async () => {
+  it("内蔵ブラウザ：読み込み中は、ブラウザのタブの Dialog の c・URL バーの「×」・ページの Esc のどれでも止まる。読み込み中でなければ何もしない (#449)", async () => {
     const { f, browserCalls, loading, escape } = start({
       serves: { [LOCAL]: { ids: ["a"], focus: "a" } },
       browser: true,
@@ -878,8 +946,28 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     assert.equal(f.pages.shownBrowserTab()?.url, "https://example.com/x");
   });
 
-  it("リモートを足すと、つながってからマシンを記録し、窓を閉じる。外すと接続を切る", async () => {
-    const { f, serve, store } = start({
+  it("名前の欄で今のタブと別のマシンを選ぶと、そのマシンのフォルダは使わず from を付けない（#558）", async () => {
+    const { f, serve } = start({
+      serves: {
+        [LOCAL]: { ids: ["a"], focus: "a" },
+        host1: { ids: ["r"], focus: "r" },
+      },
+    });
+    await settle();
+    f.sessions.openAdd();
+    f.sessions.submitAdd("host1", "");
+    await settle();
+    const gid = f.workspaces.currentGws()!.id;
+    const made = f.tabs.createNamedTerminalTab(gid, "host1", "");
+    assert.ok("key" in made);
+    await made.key;
+    await settle();
+    assert.equal("from" in serve("host1").created.at(-1)!, false);
+    assert.equal(serve("host1").created.length, 1);
+  });
+
+  it("リモートを足すと、つながってから config.local.toml に書き、Dialog を閉じる。外すと config.local.toml から消し、接続を切る", async () => {
+    const { f, serve, machines } = start({
       serves: {
         [LOCAL]: { ids: ["a"], focus: "a" },
         host1: { ids: ["r"], focus: "r" },
@@ -899,11 +987,8 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     );
     assert.deepEqual(f.sessions.targets(), [LOCAL, "host1"]);
     assert.equal(f.sessions.states().host1?.kind, "connected");
-    assert.ok(
-      [...(store as ReturnType<typeof memoryStore>).map.values()].some((v) =>
-        v.includes("host1"),
-      ),
-    );
+    // localStorage でなく config.local.toml に書いた
+    assert.deepEqual(machines, [{ ssh: "host1", name: null, local: true }]);
     // リモートのワークスペースも並ぶ。フォーカスは「ローカル」のまま
     assert.equal(f.workspaces.rows().length, 2);
     assert.deepEqual(f.workspaces.focus(), { target: LOCAL, id: "a" });
@@ -911,12 +996,197 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
 
     f.sessions.removeFromSidebar("host1");
     await settle();
+    assert.deepEqual(machines, []);
     assert.deepEqual(f.sessions.targets(), [LOCAL]);
     assert.equal(f.sessions.sessions().host1, undefined);
     assert.deepEqual(f.workspaces.focus(), { target: LOCAL, id: "a" });
   });
 
-  it("コマンドは、画面の側ですること（窓を出す・サイドバーの開閉）を CommandUi に頼む", async () => {
+  it("config.local.toml に書けなければ、足す Dialog に理由を出して切る。名前を変える・外すも、理由を出して変えない", async () => {
+    const { f, machines, edit } = start({
+      serves: {
+        [LOCAL]: { ids: ["a"], focus: "a" },
+        host1: { ids: ["r"], focus: "r" },
+      },
+    });
+    await settle();
+    // 足す：書けなければ、Dialog は開いたまま理由を出し、一覧に入れず、接続を切る
+    edit.fail = true;
+    f.sessions.openAdd();
+    f.sessions.submitAdd("host1", "");
+    await settle();
+    assert.equal(f.sessions.adding(), true);
+    assert.equal(f.sessions.addPending(), null);
+    assert.equal(
+      f.sessions.addError(),
+      "Could not write config.local.toml: /c/config.local.toml: 書けません",
+    );
+    assert.deepEqual(f.sessions.targets(), [LOCAL]);
+    assert.equal(f.sessions.sessions().host1, undefined);
+    assert.deepEqual(machines, []);
+
+    // 書けるようになれば足せる
+    edit.fail = false;
+    f.sessions.submitAdd("host1", "");
+    await settle();
+    assert.equal(f.sessions.adding(), false);
+    assert.deepEqual(f.sessions.targets(), [LOCAL, "host1"]);
+
+    // 名前を変える：config.local.toml の名前が変わり、入力欄を閉じる
+    f.sessions.openRename("host1");
+    f.sessions.submitRename("host1", "ホスト");
+    await settle();
+    assert.equal(f.sessions.renaming(), null);
+    assert.deepEqual(machines, [{ ssh: "host1", name: "ホスト", local: true }]);
+    assert.equal(f.sessions.labelOf("host1"), "ホスト");
+    // 書けなければ、入力欄に理由を出し、名前は変えない
+    edit.fail = true;
+    f.sessions.openRename("host1");
+    f.sessions.submitRename("host1", "別");
+    await settle();
+    assert.equal(f.sessions.renaming(), "host1");
+    assert.match(f.sessions.renameError() ?? "", /書けません/);
+    assert.equal(f.sessions.labelOf("host1"), "ホスト");
+    f.sessions.closeRename();
+
+    // 外す：書けなければ、右下の知らせに理由を出し、一覧にも残し、接続も切らない
+    f.sessions.removeFromSidebar("host1");
+    await settle();
+    assert.equal(f.focusError()?.title, "Could not remove ホスト");
+    assert.match(f.focusError()?.error ?? "", /書けません/);
+    assert.deepEqual(f.sessions.targets(), [LOCAL, "host1"]);
+    assert.equal(f.sessions.states().host1?.kind, "connected");
+    assert.equal(machines.length, 1);
+  });
+
+  it("ssh の質問の Dialog に出すマシンは、その質問を出した接続の行き先のマシン（サイドバーの名前・ssh の行き先・色）", async () => {
+    const { f, ask } = start({
+      serves: {
+        [LOCAL]: { ids: ["a"], focus: "a" },
+        host1: { ids: ["r"], focus: "r" },
+      },
+    });
+    await settle();
+    f.sessions.openAdd();
+    f.sessions.submitAdd("host1", "本番");
+    await settle();
+    assert.deepEqual(f.sessions.targets(), [LOCAL, "host1"]);
+
+    // 質問の文は、つなぎ先のサーバーが決められる（別のマシンの名前も書ける）。Dialog に出すマシンは、殻が渡した行き先で決まる
+    ask({
+      requestId: 1,
+      conn: "c1",
+      target: "host1",
+      prompt: "(other-host) Password:",
+    });
+    const asked = f.sessions.asks()[0];
+    assert.equal(asked?.prompt, "(other-host) Password:");
+    assert.deepEqual(f.sessions.askMachine(asked!.target), {
+      label: "本番",
+      target: "host1",
+      color: f.sessions.colors().host1,
+    });
+    assert.notEqual(f.sessions.colors().host1, undefined);
+
+    // サイドバーにまだ無いマシン（足すためにつないでいる最中）の質問は、行き先をそのまま出す
+    ask({ requestId: 2, conn: "c2", target: "host2", prompt: "Password:" });
+    assert.deepEqual(f.sessions.askMachine(f.sessions.asks()[1]!.target), {
+      label: "host2",
+    });
+  });
+
+  it("マシンのターミナルの始め方を変えると config.local.toml に書き、次に作るターミナルから kisui serve に渡す（設定は作るたびに読み直す）", async () => {
+    const cap = ["workspace.create.shell"];
+    const { f, serve, machines, local, edit } = start({
+      serves: {
+        [LOCAL]: { ids: ["a"], focus: "a", capabilities: cap },
+        host1: { ids: ["r"], focus: "r", capabilities: cap },
+        old: { ids: ["o"], focus: "o" },
+      },
+    });
+    await settle();
+    for (const t of ["host1", "old"]) {
+      f.sessions.openAdd();
+      f.sessions.submitAdd(t, "");
+      await settle();
+    }
+    // 何も書いていなければ、空で渡す（そのマシンの設定のまま）
+    await f.workspaces.createWorkspace("host1");
+    assert.deepEqual(serve("host1").created, [{ startDir: "", shell: "" }]);
+
+    // リモート：[[gui.machines]] の項目に書く。前後の空白は除く
+    await f.sessions.openTermEdit("host1");
+    assert.deepEqual(f.sessions.termEditing(), { target: "host1", values: {} });
+    f.sessions.submitTermEdit(" ~/work ", "/usr/bin/fish");
+    await settle();
+    assert.equal(f.sessions.termEditing(), null);
+    assert.deepEqual(machines[0], {
+      ssh: "host1",
+      name: null,
+      local: true,
+      startDir: "~/work",
+      shell: "/usr/bin/fish",
+    });
+    await f.workspaces.createWorkspace("host1");
+    assert.deepEqual(serve("host1").created[1], {
+      startDir: "~/work",
+      shell: "/usr/bin/fish",
+    });
+    // 開き直すと、今の値が入っている。形の違う値は書かずに、理由を出す
+    await f.sessions.openTermEdit("host1");
+    assert.deepEqual(f.sessions.termEditing()?.values, {
+      startDir: "~/work",
+      shell: "/usr/bin/fish",
+    });
+    f.sessions.submitTermEdit("work", "");
+    assert.match(f.sessions.termEditError() ?? "", /absolute path/);
+    f.sessions.submitTermEdit("", "fish -l");
+    assert.match(f.sessions.termEditError() ?? "", /absolute path/);
+    assert.equal(machines[0].startDir, "~/work");
+    // 空にすると消す
+    f.sessions.submitTermEdit("", "");
+    await settle();
+    assert.equal(f.sessions.termEditing(), null);
+    assert.deepEqual([machines[0].startDir, machines[0].shell], [null, null]);
+
+    // ローカル：[server] に書く。殻が断れば（この PC で実行できない）、理由を出して Dialog を閉じない
+    await f.sessions.openTermEdit(LOCAL);
+    edit.fail = true;
+    f.sessions.submitTermEdit("", "~/bin/none");
+    await settle();
+    assert.equal(f.sessions.termEditing()?.target, LOCAL);
+    assert.equal(
+      f.sessions.termEditError(),
+      "~/bin/none is not a file that can be run on this computer",
+    );
+    edit.fail = false;
+    f.sessions.submitTermEdit("~/src", "/bin/zsh");
+    await settle();
+    assert.equal(f.sessions.termEditing(), null);
+    assert.deepEqual(local.terminal, { startDir: "~/src", shell: "/bin/zsh" });
+    await f.workspaces.createWorkspace(LOCAL);
+    assert.deepEqual(serve(LOCAL).created.at(-1), {
+      startDir: "~/src",
+      shell: "/bin/zsh",
+    });
+    // 設定ファイルを手で書き換えても、kisui serve を止めずに、次のターミナルから効く
+    local.terminal = { shell: "/bin/bash" };
+    await f.workspaces.createWorkspace(LOCAL);
+    assert.deepEqual(serve(LOCAL).created.at(-1), {
+      startDir: "",
+      shell: "/bin/bash",
+    });
+
+    // 印の無い古い kisui serve には、設定があっても送らない
+    await f.sessions.openTermEdit("old");
+    f.sessions.submitTermEdit("~/work", "/bin/zsh");
+    await settle();
+    assert.equal(machines[1].shell, "/bin/zsh");
+    await f.workspaces.createWorkspace("old");
+    assert.deepEqual(serve("old").created, [{}]);
+  });
+
+  it("コマンドは、画面の側ですること（Dialog を出す・サイドバーの開閉）を CommandUi に頼む", async () => {
     const { f, ui } = start({
       serves: { [LOCAL]: { ids: ["a"], focus: "a" } },
     });
@@ -956,6 +1226,63 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     respSize: 2,
     durationMs: 1,
     ...over,
+  });
+
+  it("プロキシ：CLI（kisui proxy。#517）が指した、出していないタブは、通し始め・止め・やめても、キーを動かさない", async () => {
+    const { f, ui, serve } = start({
+      serves: {
+        [LOCAL]: {
+          ids: ["a", "b"],
+          focus: "a",
+          capabilities: ["proxy", "proxy.hold"],
+        },
+      },
+    });
+    await settle();
+    const s = f.proxy.subjectOf({
+      kind: "term",
+      target: LOCAL,
+      ws: "b",
+      title: "",
+    });
+    assert.ok(s);
+    const fails: unknown[] = [];
+    const fail = (p: unknown) => void fails.push(p);
+    // 通していないタブを止める・やめるのは、理由を返してできない
+    assert.equal(await f.proxy.holdOf(s, true, fail), false);
+    assert.equal(await f.proxy.stopOf(s, fail), false);
+    assert.equal(fails.length, 2);
+    assert.equal(f.focusError(), null, "Notice には出さない");
+    ui.length = 0;
+    assert.equal(await f.proxy.openPanelOf(s, fail), true);
+    assert.deepEqual([...serve(LOCAL).proxy.keys()], ["ws:b"]);
+    assert.deepEqual(f.proxy.stateOf(s), {
+      port: 40000,
+      holding: false,
+      held: 0,
+    });
+    // 出しているのは a なので、パネルは出ず、キーも動かない
+    assert.equal(f.proxy.panel(), undefined);
+    assert.equal(await f.proxy.holdOf(s, true, fail), true);
+    assert.equal(f.proxy.stateOf(s)?.holding, true);
+    assert.equal(f.proxy.closePanelOf(s), true);
+    await settle();
+    assert.equal(f.proxy.stateOf(s)?.holding, false);
+    assert.equal(await f.proxy.stopOf(s, fail), true);
+    assert.equal(f.proxy.stateOf(s), undefined);
+    assert.ok(!ui.includes("focusProxyPanel"));
+    assert.ok(!ui.includes("focusTerminal"));
+    assert.equal(fails.length, 2);
+    // Database tab は通せない
+    assert.equal(
+      f.proxy.subjectOf({
+        kind: "db",
+        id: "d1",
+        target: LOCAL,
+        connection: "main",
+      }),
+      undefined,
+    );
   });
 
   it("プロキシ：ターミナルのタブでパネルを開くと、そのワークスペースを通し始め、通信が一覧に出る。閉じても通したまま、やめると外れる", async () => {
@@ -1183,7 +1510,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     assert.equal(f.proxy.panel(), undefined);
   });
 
-  it("プロキシ：つないだとき、kisui serve が通しているワークスペースは通したまま戻り、前の窓のブラウザのタブの残りは止める", async () => {
+  it("プロキシ：つないだとき、kisui serve が通しているワークスペースは通したまま戻り、前の Window のブラウザのタブの残りは止める", async () => {
     const { f, serve } = start({
       serves: { [LOCAL]: { ids: ["a"], focus: "a", capabilities: ["proxy"] } },
     });

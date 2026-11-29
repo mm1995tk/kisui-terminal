@@ -1,9 +1,9 @@
-// DB のタブの結果の書き出しの窓（DB のタブの窓（リーダーの `a`）の `e`。#349・#458）。形（CSV・TSV・JSON）と書き出し先（クリップボード・ファイル）の組を、
-// 1 つの一覧から選ぶ。窓のキーは、ほかの一覧から選ぶ窓と同じ（machineList.ts の pickerKey）。決まりは docs/key-design.md。
+// DB のタブの結果の書き出しの Dialog（DB のタブの Dialog（リーダーの `a`）の `e`。#349・#458）。形（CSV・TSV・JSON）と書き出し先（クリップボード・ファイル）の組を、
+// 1 つの一覧から選ぶ。Dialog のキーは、ほかの一覧から選ぶ Dialog と同じ（machineList.ts の pickerKey）。決まりは docs/key-design.md。
 import { T } from "../../../i18n/index.ts";
 import { createSignal, For, type JSX } from "solid-js";
 
-import { basicHints } from "../../../features/commands/placeKeys.ts";
+import { pickOnlyRows } from "../../../features/commands/placeKeys.ts";
 import type { DbExportAsk } from "../../../features/db/exportController.ts";
 import {
   EXPORT_CHOICES,
@@ -17,7 +17,7 @@ import { openKeyList } from "../commands/KeyListDialog.tsx";
 
 const rowId = (i: number) => `db-export-row-${i}`;
 
-/** 書き出しの窓。j / k で選び、Enter かダブルクリックで onChoose、Esc かボタンで onCancel を呼ぶ。 */
+/** 書き出しの Dialog。j / k で選び、Enter かダブルクリックで onChoose、Esc かボタンで onCancel を呼ぶ。 */
 export function DbExportDialog(props: {
   ask: DbExportAsk;
   onChoose: (c: ExportChoice) => void;
@@ -43,11 +43,7 @@ export function DbExportDialog(props: {
       header={
         <CardTitle>{T("db.export.title", { n: props.ask.rows })}</CardTitle>
       }
-      footer={
-        <KeyFooter
-          items={basicHints({ decide: T("db.export.do"), end: "cancel" })}
-        />
-      }
+      footer={<KeyFooter rows={pickOnlyRows(T("db.export.foot.format"))} />}
     >
       <div class="machine-dialog">
         <For each={exportNoteKeys(props.ask)}>

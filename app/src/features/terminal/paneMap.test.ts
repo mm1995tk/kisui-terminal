@@ -13,10 +13,7 @@ const video = {
 
 /** t1 | (t2 の下に x1) と並ぶターミナルのタブ。 */
 const source = (over: Partial<PaneSource> = {}): PaneSource => ({
-  list: [
-    { id: "t1", primary: true },
-    { id: "t2", primary: false },
-  ],
+  list: [{ id: "t1" }, { id: "t2" }],
   extras: [video],
   layout: {
     dir: "right",
@@ -29,15 +26,15 @@ const source = (over: Partial<PaneSource> = {}): PaneSource => ({
   ...over,
 });
 
-describe("paneCells（ターミナルのタブの窓に出すペインの地図）", () => {
+describe("paneCells（ターミナルのタブの Dialog に出すペインの地図）", () => {
   it("ターミナル、ターミナルでないペインの順に、画面と同じ位置で並べる", () => {
     const cells = paneCells(source(), false);
     assert.deepEqual(
-      cells.map((c) => [c.id, c.kind, c.primary]),
+      cells.map((c) => [c.id, c.kind]),
       [
-        ["t1", "terminal", true],
-        ["t2", "terminal", false],
-        ["x1", "video", false],
+        ["t1", "terminal"],
+        ["t2", "terminal"],
+        ["x1", "video"],
       ],
     );
     assert.deepEqual(cells[0]!.rect, { x: 0, y: 0, w: 0.5, h: 1 });
@@ -59,10 +56,15 @@ describe("paneCells（ターミナルのタブの窓に出すペインの地図�
     );
   });
 
-  it("プライマリ以外を隠している間も全部出し、隠れているペインに hidden を付ける", () => {
+  it("フォーカスしているペインだけを出している間も全部出し、隠れているペインに hidden を付ける", () => {
     assert.deepEqual(
       paneCells(source(), true).map((c) => c.hidden),
-      [false, true, true],
+      [true, false, true],
+    );
+    // ターミナルでないペインにキーを向けていれば、そのペインだけが出ている
+    assert.deepEqual(
+      paneCells(source({ activeId: "x1" }), true).map((c) => c.hidden),
+      [true, true, false],
     );
     assert.deepEqual(
       paneCells(source(), false).map((c) => c.hidden),
@@ -75,7 +77,7 @@ describe("paneCells（ターミナルのタブの窓に出すペインの地図�
   });
 });
 
-describe("selectedPane（窓で選んでいるペイン）", () => {
+describe("selectedPane（Dialog で選んでいるペイン）", () => {
   const cells = paneCells(source(), false);
 
   it("選んでいたペインがあれば、そのまま", () => {

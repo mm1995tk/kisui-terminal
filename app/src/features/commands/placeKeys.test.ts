@@ -5,12 +5,14 @@ import { changesKey } from "../changes/keys.ts";
 import { bookmarkKey } from "../browser/bookmarks.ts";
 import { historyKey } from "../clipboard/history.ts";
 import { machineKey, pickerKey } from "../sessions/machineList.ts";
+import { dbPickerKey } from "../db/pickerKeys.ts";
 import {
   basicHints,
   isHelpKey,
   isWindowPlace,
   listStep,
-  PLACE_KEYS,
+  placeKeys,
+  pickOnlyRows,
   placeOf,
   type Place,
 } from "./placeKeys.ts";
@@ -36,56 +38,79 @@ const ev = (key: string, extra: object = {}) => ({
   ...extra,
 });
 
+describe("場所のキーの表は、使うときの言語で出る", () => {
+  it("読み込んだあとに言語を日本語にすると、説明文（lead）が日本語で出る（読み込みの時点で英語に固めない）", () => {
+    try {
+      setLang("ja");
+      assert.equal(
+        placeKeys().machines.lead,
+        "リーダーの m で開くマシンのダイアログの中だけで効くキーです。",
+      );
+      // 操作の名前は、日本語の Dialog でも英語のまま
+      assert.equal(placeKeys().machines.title, "Machine dialog");
+    } finally {
+      setLang("en");
+    }
+    assert.match(placeKeys().machines.lead ?? "", /^Keys that work only/);
+  });
+});
+
 describe("場所のキーの表は、その場所の判定と合っている", () => {
   it("ファイルツリー：表のキーは、どれも判定が受ける", () => {
     const closedDir = { dir: true, expanded: false };
-    for (const r of PLACE_KEYS.tree.rows)
+    for (const r of placeKeys().tree.rows)
       for (const p of r.probes)
         assert.notEqual(treeKey(closedDir, ev(p)), null, `${r.keys}: ${p}`);
   });
 
-  it("変更一覧：表のキーは、どれも判定が受ける", () => {
+  it("CHANGES：表のキーは、どれも判定が受ける", () => {
     const dir = { kind: "dir", expanded: false } as const;
-    for (const r of PLACE_KEYS.changes.rows)
+    for (const r of placeKeys().changes.rows)
       for (const p of r.probes)
         assert.notEqual(changesKey(dir, ev(p)), null, `${r.keys}: ${p}`);
   });
 
   it("動画のペイン：表のキーは、どれも判定が受ける", () => {
-    for (const r of PLACE_KEYS.video.rows)
+    for (const r of placeKeys().video.rows)
       for (const p of r.probes)
         assert.notEqual(videoKey(ev(p)), null, `${r.keys}: ${p}`);
   });
 
   it("画像のペイン：表のキーは、どれも判定が受ける", () => {
-    for (const r of PLACE_KEYS.image.rows)
+    for (const r of placeKeys().image.rows)
       for (const p of r.probes)
         assert.notEqual(imageKey(ev(p)), null, `${r.keys}: ${p}`);
   });
 
   it("マシンのダイアログ：表のキーは、どれも判定が受ける", () => {
-    for (const r of PLACE_KEYS.machines.rows)
+    for (const r of placeKeys().machines.rows)
       for (const p of r.probes)
         assert.notEqual(machineKey(ev(p)), null, `${r.keys}: ${p}`);
   });
 
-  it("一覧から選ぶ窓：表のキーは、どれも判定が受ける", () => {
-    for (const r of PLACE_KEYS.picker.rows)
+  it("一覧から選ぶ Dialog：表のキーは、どれも判定が受ける", () => {
+    for (const r of placeKeys().picker.rows)
       for (const p of r.probes)
         assert.notEqual(pickerKey(ev(p)), null, `${r.keys}: ${p}`);
   });
 
+  it("DB の接続を選ぶ Dialog：表のキーは、どれも判定が受ける", () => {
+    for (const r of placeKeys().dbPicker.rows)
+      for (const p of r.probes)
+        assert.notEqual(dbPickerKey(ev(p)), null, `${r.keys}: ${p}`);
+  });
+
   it("ブックマークの一覧・クリップボードの履歴：表のキーは、絞り込みが空のとき、どれも判定が受ける", () => {
-    for (const r of PLACE_KEYS.bookmarks.rows)
+    for (const r of placeKeys().bookmarks.rows)
       for (const p of r.probes)
         assert.notEqual(bookmarkKey(ev(p), true), null, `${r.keys}: ${p}`);
-    for (const r of PLACE_KEYS.history.rows)
+    for (const r of placeKeys().history.rows)
       for (const p of r.probes)
         assert.notEqual(historyKey(ev(p), true), null, `${r.keys}: ${p}`);
   });
 
   it("DB のタブ（#347）：表のキーは、どれも判定が受ける（Cmd+Enter / Ctrl+Enter は keys.test.ts）", () => {
-    for (const r of PLACE_KEYS.db.rows)
+    for (const r of placeKeys().db.rows)
       for (const p of r.probes)
         for (const mac of [true, false])
           assert.notEqual(dbEditorKey(ev(p), mac), null, `${r.keys}: ${p}`);
@@ -103,44 +128,44 @@ describe("場所のキーの表は、その場所の判定と合っている", (
 
   it("DB のタブの結果の表（#372・#380）：表のキーは、Cmd+C / Ctrl+C と s と [ / ]（判定は keys.test.ts）", () => {
     assert.deepEqual(
-      PLACE_KEYS.dbResult.rows.map((r) => r.keys),
+      placeKeys().dbResult.rows.map((r) => r.keys),
       ["Cmd+C / Ctrl+C", "s", "[ / ]"],
     );
     // s は修飾キー無しのキー（probes に書ける）。判定が受ける
     assert.equal(dbResultKey(ev("s"), true), "sort");
     // [ ] は結果のタブの切り替え（#404）。表でもタブの列でも受ける
-    for (const p of PLACE_KEYS.dbResult.rows[2]!.probes)
+    for (const p of placeKeys().dbResult.rows[2]!.probes)
       for (const onTabs of [true, false])
         assert.notEqual(dbResultTabKey(ev(p), onTabs), 0, p);
   });
 
   it("サイドバーの DB のタブの木（#348・#374）：表のキーは、どれも判定が受ける", () => {
-    for (const r of PLACE_KEYS.dbTree.rows)
+    for (const r of placeKeys().dbTree.rows)
       for (const p of r.probes)
         assert.notEqual(dbTreeKey(ev(p)), null, `${r.keys}: ${p}`);
   });
 
   it("プロキシのパネル（#409）：表のキーは、どれも判定が受ける", () => {
-    for (const r of PLACE_KEYS.proxy.rows)
+    for (const r of placeKeys().proxy.rows)
       for (const p of r.probes)
         assert.notEqual(proxyPanelKey(ev(p)), null, `${r.keys}: ${p}`);
   });
 
   it("プロキシの要求を書き換える欄（#410）：表のキーは、どれも判定が受ける", () => {
-    for (const r of PLACE_KEYS.proxyEdit.rows)
+    for (const r of placeKeys().proxyEdit.rows)
       for (const p of r.probes)
         for (const mac of [true, false])
           assert.notEqual(proxyEditKey(ev(p), mac), null, `${r.keys}: ${p}`);
   });
 
-  it("DB のタブの履歴の窓（#349）：表のキーは、絞り込みが空のとき、どれも判定が受ける", () => {
-    for (const r of PLACE_KEYS.dbHistory.rows)
+  it("DB のタブの履歴の Dialog（#349）：表のキーは、絞り込みが空のとき、どれも判定が受ける", () => {
+    for (const r of placeKeys().dbHistory.rows)
       for (const p of r.probes)
         assert.notEqual(dbHistoryKey(ev(p), true), null, `${r.keys}: ${p}`);
   });
 
-  it("窓の表には、`?`（キーの一覧）と Esc の行がある", () => {
-    for (const [place, t] of Object.entries(PLACE_KEYS))
+  it("Dialog の表には、`?`（キーの一覧）と Esc の行がある", () => {
+    for (const [place, t] of Object.entries(placeKeys()))
       if (isWindowPlace(place as Place)) {
         assert.ok(
           t.rows.some((r) => r.keys === "?"),
@@ -153,7 +178,7 @@ describe("場所のキーの表は、その場所の判定と合っている", (
       }
   });
 
-  it("`?` は、ファイルツリー・変更一覧・動画・画像のどれでも一覧を出す", () => {
+  it("`?` は、ファイルツリー・CHANGES・動画・画像のどれでも一覧を出す", () => {
     const f = ev("?", { shiftKey: true });
     assert.deepEqual(treeKey({ dir: false, expanded: false }, f), {
       kind: "help",
@@ -237,12 +262,13 @@ describe("listStep（ダイアログの一覧の Ctrl+J / Ctrl+K）", () => {
   });
 });
 
-describe("isWindowPlace（`?` の一覧に、その窓のキーだけを出す場所）", () => {
-  it("真ん中に出す窓は窓の場所、ペインの場所（リーダーが効く）は違う", () => {
+describe("isWindowPlace（`?` の一覧に、その Dialog のキーだけを出す場所）", () => {
+  it("真ん中に出す Dialog は Dialog の場所、ペインの場所（リーダーが効く）は違う", () => {
     for (const p of [
       "machines",
       "bookmarks",
       "picker",
+      "dbPicker",
       "switcher",
       "switcherTabs",
       "termWindow",
@@ -255,7 +281,7 @@ describe("isWindowPlace（`?` の一覧に、その窓のキーだけを出す�
   });
 });
 
-describe("basicHints（窓の下の段の基本操作）", () => {
+describe("basicHints（Dialog の Key footer の基本操作）", () => {
   const keys = (o: Parameters<typeof basicHints>[0]) =>
     basicHints(o).map((h) => h.keys.join(" "));
 
@@ -270,7 +296,7 @@ describe("basicHints（窓の下の段の基本操作）", () => {
     );
   });
 
-  it("決めるものが無い窓は Enter を出さず、`?` が効かない間は `?` を出さない", () => {
+  it("決めるものが無い Dialog は Enter を出さず、`?` が効かない間は `?` を出さない", () => {
     assert.deepEqual(keys({ end: "close" }), ["j k", "?", "Esc"]);
     assert.deepEqual(keys({ decide: "開く", help: false, end: "close" }), [
       "j k",
@@ -279,7 +305,7 @@ describe("basicHints（窓の下の段の基本操作）", () => {
     ]);
   });
 
-  it("入力欄に字を打つ窓は、選ぶキーに ↓ ↑ を渡す", () => {
+  it("入力欄に字を打つ Dialog は、選ぶキーに ↓ ↑ を渡す", () => {
     assert.deepEqual(keys({ select: ["↓", "↑"], end: "close" })[0], "↓ ↑");
   });
 
@@ -330,5 +356,25 @@ describe("placeOf", () => {
     assert.equal(placeOf(el("other")), undefined);
     assert.equal(placeOf(el("list")), undefined);
     assert.equal(placeOf(null), undefined);
+  });
+});
+
+describe("pickOnlyRows（選ぶだけの小さな Dialog の Key footer。#489）", () => {
+  it("見出しだけの 1 行を返す（Key footer はいつも出す）", () => {
+    assert.deepEqual(pickOnlyRows("Mascot"), [{ title: "Mascot", items: [] }]);
+  });
+
+  it("選ぶ Dialog の表（picker）のキーは、どの Dialog でも同じキーか、その別のキー（g G Home End・Ctrl+J / Ctrl+K）だけ。だから Key footer には操作が無い", () => {
+    // probes が空の行（Ctrl+J / Ctrl+K・Esc）も見るので、行の書き方（keys）で比べる
+    const same = new Set([
+      "j k / ↓ ↑",
+      "g G / Home End",
+      "Ctrl+J / Ctrl+K",
+      "Enter",
+      "?",
+      "Esc",
+    ]);
+    for (const r of placeKeys().picker.rows)
+      assert.ok(same.has(r.keys), r.keys);
   });
 });

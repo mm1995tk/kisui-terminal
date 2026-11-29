@@ -4,8 +4,11 @@ import type {
   DbProposeRequest,
   PaneOpenReport,
   PaneOpenRequest,
+  PaneOrigin,
   PaneRunReply,
   PaneRunRequest,
+  WindowRunReport,
+  WindowRunRequest,
   WorkspaceId,
 } from "../../infrastructure/rpc/protocol.ts";
 import type { PaneEvent, Session } from "../sessions/session.ts";
@@ -29,14 +32,29 @@ export interface PaneEventTargets {
   checkNow(): Promise<UpdateOutcome>;
   /** マシン target に、ワークスペースのターミナルのタブを開く（`kisui pane open`。投げずに、開けなければ理由を返す） */
   openTab(target: string, rq: PaneOpenRequest): Promise<PaneOpenReport>;
-  /** 別のマシン machine のペインへの頼みを中継する（`kisui pane … --machine`。投げずに、できなければ理由を返す） */
-  relay(machine: string, rq: PaneRunRequest): Promise<PaneRunReply>;
+  /**
+   * マシン from のペインが頼んだ、別のマシン machine のペインへの頼みを中継する（`kisui pane … --machine`。投げずに、できなければ理由を返す）。
+   * from は頼みの通知を送ってきた serve のマシン（中継してよいかを、これで決める）
+   */
+  relay(
+    from: string,
+    machine: string,
+    rq: PaneRunRequest,
+    /** 待ちの id（取り下げで使う）・頼んだペインの id（from の serve でのもの）・open-tab で作るタブに持たせる系譜 */
+    by: { id?: string; pane?: string; ancestry?: PaneOrigin[] },
+  ): Promise<PaneRunReply>;
+  /** マシン from の serve が、頼み id を取り下げた（人に聞いている途中なら、聞くのをやめる） */
+  relayCancel(from: string, id: string): void;
   /** マシン target の接続の DB のタブの入力欄に、SQL を書く（`kisui db propose`。投げずに、書けなければ理由を返す） */
   dbPropose(target: string, rq: DbProposeRequest): Promise<DbProposeReport>;
   /** マシン target の `kisui db propose` の取り下げ（人に聞いている途中なら、聞くのをやめる） */
   dbProposeCancel(target: string, id: string): void;
-  /** プライマリ以外の欄を隠す・戻す */
-  zoomWs(target: string, id: WorkspaceId, on: boolean | "toggle"): boolean;
+  /** Machine from の Pane が Window に頼んだコマンドを行う（`kisui tab` など。投げずに、行えなければ理由を返す） */
+  windowRun(from: string, rq: WindowRunRequest): Promise<WindowRunReport>;
+  /** Machine from の serve が、window.run の頼み id を取り下げた */
+  windowRunCancel(from: string, id: string): void;
+  /** shj が端末のコマンドの欄を隠した。その shj のペイン（termId）だけを出す */
+  paneHide(target: string, id: WorkspaceId, termId?: string): void;
 }
 
 /** マシン target の shj の頼み ev を、to の受け持ちへ渡す。 */
@@ -50,6 +68,7 @@ export function routePaneEvent(
     | "reportPaneOpened"
     | "reportPaneRelayed"
     | "reportDbProposed"
+    | "reportWindowRan"
   >,
 ): void {
   if (ev.kind === "show") to.paneShow(target, ev.workspaceId, ev.termId);
@@ -67,10 +86,18 @@ export function routePaneEvent(
     void to.openTab(target, ev).then((r) => s.reportPaneOpened(ev.id, r));
   else if (ev.kind === "relay")
     void to
-      .relay(ev.machine, ev.request)
+      .relay(target, ev.machine, ev.request, {
+        id: ev.id,
+        pane: ev.pane,
+        ancestry: ev.ancestry,
+      })
       .then((r) => s.reportPaneRelayed(ev.id, r));
+  else if (ev.kind === "relay-cancel") to.relayCancel(target, ev.id);
   else if (ev.kind === "db-propose")
     void to.dbPropose(target, ev).then((r) => s.reportDbProposed(ev.id, r));
   else if (ev.kind === "db-propose-cancel") to.dbProposeCancel(target, ev.id);
-  else to.zoomWs(target, ev.workspaceId, true);
+  else if (ev.kind === "window-run")
+    void to.windowRun(target, ev).then((r) => s.reportWindowRan(ev.id, r));
+  else if (ev.kind === "window-run-cancel") to.windowRunCancel(target, ev.id);
+  else to.paneHide(target, ev.workspaceId, ev.termId);
 }

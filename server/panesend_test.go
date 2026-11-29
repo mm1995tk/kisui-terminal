@@ -19,7 +19,7 @@ import (
 // kisui pane send / keys / close は、名前か id で指したほかのペイン（別のワークスペースのものでも）に効く。
 func TestPaneCmdSendKeysClose(t *testing.T) {
 	t.Setenv("HOME", normalizePath(t.TempDir()))
-	srv, sock := startFast(t)
+	srv, sock := startFastAll(t)
 	c, nt := termClient(t, sock)
 	_, p1 := createWS(t, c)
 	ws2, p2 := createWS(t, c)
@@ -80,7 +80,6 @@ func TestPaneCmdSendKeysClose(t *testing.T) {
 		{Cmd: "keys", To: "foo", Keys: slices.Repeat([]string{"esc"}, maxKeys+1)},
 		{Cmd: "keys", To: "nope", Keys: []string{"esc"}},
 		{Cmd: "close", To: "nope"},
-		{Cmd: "close", To: p1},
 	} {
 		if r := do1(bad); r.OK || r.Error == "" {
 			t.Fatalf("%+v must be refused with a reason: %+v", bad, r)
@@ -88,9 +87,6 @@ func TestPaneCmdSendKeysClose(t *testing.T) {
 	}
 	if r := do1(panecmd.Request{Cmd: "send", To: "nope", Text: "x"}); !strings.Contains(r.Error, "no pane") {
 		t.Fatalf("the reason for no pane: %+v", r)
-	}
-	if r := do1(panecmd.Request{Cmd: "close", To: p2}); !strings.Contains(r.Error, "primary") {
-		t.Fatalf("the reason for the primary: %+v", r)
 	}
 
 	// 閉じる
@@ -105,6 +101,13 @@ func TestPaneCmdSendKeysClose(t *testing.T) {
 	}
 	if _, err := srv.terms.find("foo"); !errors.Is(err, errNoSuchPane) {
 		t.Fatalf("the name of a closed pane: %v", err)
+	}
+	// どのペインも閉じられる。タブの最後のペインを閉じると、タブ（ワークスペース）も閉じる
+	if r := do1(panecmd.Request{Cmd: "close", To: p2}); !r.OK || r.ID != p2 {
+		t.Fatalf("close the last pane of a tab: %+v", r)
+	}
+	if listWS(t, c).find(ws2) != nil {
+		t.Fatal("the tab is still there after its last pane was closed")
 	}
 }
 

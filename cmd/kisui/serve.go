@@ -95,6 +95,18 @@ func runServe(args []string) int {
 		Logger:       logger,
 		IdleStop:     idle,
 		StartDir:     cfg.StartDir,
+		Shell:        cfg.Shell,
+		// [server] の start_dir と shell は、使うたびに読み直す（設定を変えた次のターミナルから、serve を止めずに効く）。
+		// 間違いのある間は、最後に読めた値のまま
+		ReadDefaults: func() (string, string, bool) {
+			c, err := config.Load(buildinfo.Suffix())
+			return c.StartDir, c.Shell, err == nil
+		},
+		// [server] pane_reach も、使うたびに読み直す。読めない・間違いがある間は、狭いほう（自分が作ったペインだけ）
+		PaneReachAll: func() bool {
+			c, err := config.Load(buildinfo.Suffix())
+			return err == nil && c.PaneReach == config.PaneReachAll
+		},
 	}
 	var srv *server.Server
 	if handover != nil {

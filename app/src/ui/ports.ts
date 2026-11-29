@@ -1,11 +1,10 @@
-// 画面が外（Tauri の殻・webview の記録）に頼むことの束。形は機能ごとの窓口（features/ の各インターフェース）で、
+// 画面が外（Tauri の殻・webview の記録）に頼むことの束。形は機能ごとの受け口（features/ の各インターフェース）で、
 // 本物（infrastructure/）を組み立てて渡すのは index.tsx。画面は本物を直に読まず、ここから受け取る
 // （Tauri の無い所でも、偽物を渡せば部品を出せる）。
 import { createContext, useContext } from "solid-js";
 
 import type { FeaturePorts } from "../features/compose.ts";
 import type { ClipboardOs } from "../features/clipboard/clipboardBridge.ts";
-import type { ListClipboardHistory } from "../features/clipboard/history.ts";
 import type { TransferOs } from "../features/file-transfer/transfer.ts";
 import type { ShowOsNotification } from "../features/terminal/notify.ts";
 
@@ -13,8 +12,6 @@ import type { ShowOsNotification } from "../features/terminal/notify.ts";
 export interface Ports extends FeaturePorts {
   /** OS のクリップボード */
   clipboard: ClipboardOs;
-  /** クリップボードの履歴 */
-  clipboardHistory: ListClipboardHistory;
   /** ターミナルのファイル転送 */
   transfer: TransferOs;
   /** OS の通知 */

@@ -91,8 +91,15 @@ describe("machineKey", () => {
       ["d", "remove"],
       ["x", "disconnect"],
       ["r", "reconnect"],
+      ["t", "terminal"],
+      ["p", "grant"],
     ] as const)
       assert.deepEqual(machineKey(ev(k)), { kind: "action", action });
+    // P（Shift+p）は、時間の前に終える
+    assert.deepEqual(machineKey(ev("P", { shiftKey: true })), {
+      kind: "action",
+      action: "grantEnd",
+    });
   });
 
   it("移るキー（j k / 矢印 / Ctrl+J Ctrl+K / g G）", () => {
@@ -157,15 +164,55 @@ describe("moveRow・keepRow", () => {
 });
 
 describe("canDo", () => {
-  it("設定ファイルで決めたマシンと「ローカル」は、名前を変えられず外せない", () => {
+  it("config.toml で決めたマシンと「ローカル」は、名前を変えられず外せない", () => {
     for (const a of ["rename", "remove"] as const) {
-      assert.match(canDo(row({ fixed: true }), a, true) ?? "", /設定ファイル/);
+      assert.match(canDo(row({ fixed: true }), a, true) ?? "", /config\.toml/);
       assert.match(canDo(row({ removable: false }), a, true) ?? "", /ローカル/);
       assert.equal(canDo(row(), a, true), null);
     }
   });
 
-  it("設定ファイルで決めたマシンでも、切る・つなぎ直すはできる", () => {
+  it("ターミナルの始め方は、「ローカル」でも変えられる（[server] に書く）。config.toml で決めたマシンは変えられない", () => {
+    assert.equal(canDo(row(), "terminal", true), null);
+    assert.equal(canDo(row({ removable: false }), "terminal", true), null);
+    // つながっていなくても、設定は変えられる
+    assert.equal(canDo(row({ health: "down" }), "terminal", false), null);
+    assert.match(
+      canDo(row({ fixed: true }), "terminal", true) ?? "",
+      /config\.toml/,
+    );
+  });
+
+  it("手元の PC のペインの操作を許す相手は、ssh 先のマシン。途中で終えられるのは、許している間だけ", () => {
+    assert.equal(canDo(row(), "grant", true), null);
+    assert.equal(canDo(row({ fixed: true }), "grant", true), null);
+    assert.equal(canDo(row({ health: "down" }), "grant", false), null);
+    assert.notEqual(canDo(row({ removable: false }), "grant", true), null);
+    // もう許していても、許し直せる（時間を数え直す）
+    assert.equal(canDo(row({ grant: "5m" }), "grant", true), null);
+    assert.equal(canDo(row({ grant: "5m" }), "grantEnd", true), null);
+    assert.notEqual(canDo(row(), "grantEnd", true), null);
+  });
+
+  it("許している間は、行に残りの時間が入る", () => {
+    const rows = machineRows(
+      [group({})],
+      () => ({ text: "", title: "" }),
+      () => true,
+      (t) => (t === group({}).target ? "12m" : undefined),
+    );
+    assert.equal(rows[0].grant, "12m");
+    assert.equal(
+      machineRows(
+        [group({})],
+        () => ({ text: "", title: "" }),
+        () => true,
+      )[0].grant,
+      undefined,
+    );
+  });
+
+  it("config.toml で決めたマシンでも、切る・つなぎ直すはできる", () => {
     assert.equal(canDo(row({ fixed: true }), "disconnect", true), null);
     assert.equal(
       canDo(
@@ -221,7 +268,7 @@ describe("canDo", () => {
   });
 });
 
-describe("pickerKey / creatableRows（ワークスペースを作るマシンを選ぶ窓）", () => {
+describe("pickerKey / creatableRows（ワークスペースを作るマシンを選ぶ Dialog）", () => {
   it("Enter で決め、j k g G・矢印で動かす。修飾キーを重ねた Enter と変換中は受けない", () => {
     assert.deepEqual(pickerKey(ev("Enter")), { kind: "choose" });
     assert.deepEqual(pickerKey(ev("j")), { kind: "move", to: "next" });
@@ -229,7 +276,7 @@ describe("pickerKey / creatableRows（ワークスペースを作るマシンを
     assert.equal(pickerKey(ev("Enter", { shiftKey: true })), null);
     assert.equal(pickerKey(ev("Enter", { ctrlKey: true })), null);
     assert.equal(pickerKey(ev("Enter", { isComposing: true })), null);
-    // マシンのダイアログの操作（足す・外すなど）は、この窓では受けない
+    // マシンのダイアログの操作（足す・外すなど）は、この Dialog では受けない
     assert.equal(pickerKey(ev("a")), null);
     assert.equal(pickerKey(ev("d")), null);
   });

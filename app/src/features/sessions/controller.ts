@@ -1,8 +1,9 @@
-// マシンへの接続の持ち物と操作（C3〜C7）。サイドバーに出るのは「ローカル」と、足したマシンだけ。起動時は、そのどれにも自動でつなぐ（C5）。
-// マシンを足す・名前を変える・外す、つなぐ・切る・つなぎ直す、ssh の質問（パスワードなど）への答えを受け持つ。
+// マシンへの接続の持ち物と操作（C3〜C7）。サイドバーに出るのは「ローカル」と、設定ファイルの [[gui.machines]] のマシンだけ。起動時は、そのどれにも自動でつなぐ（C5）。
+// マシンを足す・名前を変える・外す・ターミナルの始め方（始めるフォルダとシェル。termDefaults.ts）を変える（殻が config.local.toml に書く）、
+// つなぐ・切る・つなぎ直す、ssh の質問（パスワードなど）への答えを受け持つ。
 // つないだマシンごとに、接続（Session）・ツリー（WorkspaceTrees）・ターミナル（TermGroups）を 1 組ずつ持つ。
 // 一覧やフォーカスの知らせを受けたあとにワークスペースの側ですること（フォーカスを直す・最初のワークスペースを作る・ペインの頼み）は hooks で外へ渡す。
-// 画面にも Tauri にも触らない。殻への頼みは ShellApi（shell.ts）、記録は KeyValueStore で受け取る。
+// 画面にも Tauri にも触らない。殻への頼み（設定ファイルへの書き込みも）は ShellApi（shell.ts）、色の記録は KeyValueStore で受け取る。
 import { T } from "../../i18n/index.ts";
 import {
   createEffect,
@@ -19,23 +20,35 @@ import type {
 } from "../../infrastructure/rpc/protocol.ts";
 import { WorkspaceTrees } from "../file-tree/trees.ts";
 import type { KeyValueStore } from "../keyValueStore.ts";
+import type { ReportProblem } from "../problem.ts";
 import { TermGroups } from "../terminal/group.ts";
+import { addAfterConnect } from "./addAfterConnect.ts";
+import { askpassMachine, type AskpassMachine } from "./askpass.ts";
 import { machineColors } from "./colors.ts";
 import {
   addMachine,
+  fixedReason,
+  fromConfig,
   labelOf as machineLabelOf,
-  loadMachines,
-  mergeMachines,
-  recordToSave,
-  removeMachine,
+  machineEditError,
   renameMachine,
-  saveMachines,
   type ConfigMachine,
   type Machine,
 } from "./machines.ts";
 import { Session, type PaneEvent, type SessionState } from "./session.ts";
-import { LOCAL, type AskpassRequest, type ShellApi } from "./shell.ts";
+import {
+  LOCAL,
+  type AskpassRequest,
+  type MachineEdit,
+  type ShellApi,
+} from "./shell.ts";
 import { statusLine, type MachineStatus } from "./status.ts";
+import {
+  shellProblem,
+  startDirProblem,
+  termDefaultsByTarget,
+  type TermDefaults,
+} from "./termDefaults.ts";
 
 /** 接続の知らせを受けたあとに、ワークスペースの側ですること。 */
 export interface SessionHooks {
@@ -54,33 +67,59 @@ export interface SessionHooks {
 /** createSessions が返す持ち物。 */
 export type Sessions = ReturnType<typeof createSessions>;
 
-/** 接続の持ち物を作る。足したマシンの記録を読み、起動したら「ローカル」と足したマシンにつなぎ、マシンごとの接続・状態・ワークスペースの一覧を持つ。 */
+/** 接続の持ち物を作る。起動したら「ローカル」と設定ファイルのマシンにつなぎ、マシンごとの接続・状態・ワークスペースの一覧を持つ。 */
 export function createSessions(deps: {
   api: ShellApi;
-  /** 足したマシンなどの記録の置き場 */
+  /** マシンの色などの記録の置き場 */
   store: KeyValueStore | undefined;
-  /** 手元の設定ファイルで決めたマシン */
+  /** 手元の設定ファイルのマシン（起動のときに読んだもの） */
   config: ConfigMachine[];
+  /** 手元のマシンの、新しいターミナルが始まるフォルダとシェル（起動のときに読んだもの） */
+  localTerminal?: TermDefaults | null;
   hooks: SessionHooks;
+  /** できなかったこと（マシンを外せなかった）の知らせ */
+  report?: ReportProblem;
 }) {
   const { api, store, hooks } = deps;
   // ~/.ssh/config のホスト（マシンを足すときの候補）
   const [hosts, setHosts] = createSignal<string[]>([]);
-  // 足したマシン（サイドバーには、これと「ローカル」だけを出す）
-  // GUI で足したマシンの記録（設定ファイルと重なって出ていないものも含む）
-  let saved = loadMachines(store);
-  // 設定ファイルのマシン（fixed）が先、そのあとに足したマシン
+  // 設定ファイルのマシン（サイドバーには、これと「ローカル」だけを出す）。Dialog で書き換えるたびに、殻が返す一覧に置き換える
   const [machines, setMachines] = createSignal<Machine[]>(
-    mergeMachines(deps.config, saved),
+    fromConfig(deps.config),
   );
   const targets = createMemo(() => [LOCAL, ...machines().map((m) => m.target)]);
   const labelOf = (t: string) => machineLabelOf(machines(), t);
   const fixedOf = (t: string) =>
     machines().some((m) => m.target === t && m.fixed);
-  function updateMachines(next: Machine[]) {
-    setMachines(next);
-    saved = recordToSave(next, saved, deps.config);
-    saveMachines(store, saved);
+  /** config.local.toml に書き、書いたあとの一覧にする。書けなければ理由を返す（一覧は変えない）。 */
+  async function writeMachine(edit: MachineEdit): Promise<string | undefined> {
+    try {
+      setMachines(fromConfig(await api.editMachine(edit)));
+      return undefined;
+    } catch (e) {
+      return machineEditError(e);
+    }
+  }
+  // マシンごとの、新しいターミナルが始まるフォルダとシェル（最後に読めた設定のもの。termDefaults.ts）
+  const [termDefaults, setTermDefaults] = createSignal<
+    Record<string, TermDefaults>
+  >(
+    termDefaultsByTarget({
+      machines: deps.config,
+      localTerminal: deps.localTerminal,
+    }),
+  );
+  /**
+   * マシン target の、新しいターミナルが始まるフォルダとシェル。設定ファイルを読み直して答える（ターミナルを始める要求のたびに呼ばれる。
+   * 設定を変えた次のターミナルから効く）。読めない（書きかけで間違いがある、など）間は、最後に読めたものを答える。
+   */
+  async function readTermDefaults(target: string): Promise<TermDefaults> {
+    try {
+      setTermDefaults(termDefaultsByTarget(await api.configGui()));
+    } catch {
+      // 最後に読めたもののまま
+    }
+    return termDefaults()[target] ?? {};
   }
   const [sessions, setSessions] = createSignal<Record<string, Session>>({});
   const [states, setStates] = createSignal<Record<string, SessionState>>({});
@@ -95,15 +134,25 @@ export function createSessions(deps: {
   // マシンごと・ワークスペースごとのターミナル（F1・F4）。並びが変わったら hooks.termChanged で描き直させる（TermGroup は signal ではない）
   const termGroups = new Map<string, TermGroups>();
   const [asks, setAsks] = createSignal<AskpassRequest[]>([]);
-  // リモートを足す窓を出しているか。足すためにつないでいる最中のマシン、足せなかった理由
+  // リモートを足す Dialog を出しているか。足すためにつないでいる最中のマシン、足せなかった理由
   const [adding, setAdding] = createSignal(false);
   const [addPending, setAddPending] = createSignal<Machine | null>(null);
   const [addError, setAddError] = createSignal<string | undefined>();
   // 名前を変えているマシン（マシンのダイアログの行が入力欄になる）、変えられなかった理由
   const [renaming, setRenaming] = createSignal<string | null>(null);
   const [renameError, setRenameError] = createSignal<string | undefined>();
+  // ターミナルの始め方を変えているマシンと、Dialog に初めに入れる値（今の設定）、変えられなかった理由
+  const [termEditing, setTermEditing] = createSignal<{
+    target: string;
+    values: TermDefaults;
+  } | null>(null);
+  const [termEditError, setTermEditError] = createSignal<string | undefined>();
+  // 書いている最中か（「保存」を続けて押しても 1 回だけ書く）
+  const [termEditBusy, setTermEditBusy] = createSignal(false);
   // 「あと何秒」を動かす
   const [now, setNow] = createSignal(Date.now());
+  // 起動したとき、マシンへのつなぎを始め終えたか（それまでは sessions が空なので、入る先を決めるのを待たせる）
+  const [connectsBegun, setConnectsBegun] = createSignal(false);
   const tick = setInterval(() => setNow(Date.now()), 1000);
 
   // await の後は Owner が無いので、onCleanup は先に登録する
@@ -122,8 +171,9 @@ export function createSessions(deps: {
         setAsks((a) => a.filter((x) => x.requestId !== id)),
       ),
     );
-    // 質問の窓口を用意してから、「ローカル」と足したマシンにつなぐ
+    // 質問の受け口を用意してから、「ローカル」と設定ファイルのマシンにつなぐ
     for (const t of targets()) connect(t);
+    setConnectsBegun(true);
   });
 
   /** マシンごとの shj のフォーカス（今いる GUI のワークスペースが無いとき、入る先を決めるのに使う）。 */
@@ -149,7 +199,9 @@ export function createSessions(deps: {
       }
       return; // つないでいる最中、またはつながっている
     }
-    const s = new Session(api, target);
+    const s = new Session(api, target, {
+      termDefaults: () => readTermDefaults(target),
+    });
     const tr = new WorkspaceTrees({
       request: (method, params) => s.request(method, params),
       onChange: () => hooks.treeChanged(),
@@ -174,7 +226,8 @@ export function createSessions(deps: {
     const offGit = s.onGitChanged((n) => tr.handleGitChanged(n));
     const offWs = s.onWorkspaces((ws) => {
       tr.retain(ws.map((w) => w.id));
-      // プライマリターミナルで cd してフォルダが切り替わったワークスペースは、ツリーを捨てて取り直す
+      // フォルダが切り替わった（フォーカスしているペインを移した・そのペインが別のプロジェクトへ cd した）ワークスペースは、
+      // ツリーを捨てて取り直す
       for (const w of ws) {
         const before = workspaces()[target]?.find((x) => x.id === w.id);
         if (before && before.folder !== w.folder) tr.reset(w.id);
@@ -218,7 +271,7 @@ export function createSessions(deps: {
     await s.close();
   }
 
-  /** 「足す」を押した。ssh でつなぎ（kisui が無ければ確認して送り）、つながったら保存する（下の effect）。 */
+  /** 「足す」を押した。ssh でつなぎ（kisui が無ければ確認して送り）、つながったら config.local.toml に書く（下の effect）。 */
   function submitAdd(target: string, name: string) {
     const r = addMachine(machines(), target, name);
     if ("error" in r) {
@@ -226,12 +279,21 @@ export function createSessions(deps: {
       return;
     }
     const m = r.machines[r.machines.length - 1];
+    // `kisui machine add`（addNow）が同じ行き先につないでいる最中なら、触らない（addNow と同じ決まり。
+    // 両方が書くと、断られた側が切って、もう片方が書いたばかりのマシンが切れる）
+    if (sessions()[m.target]) {
+      setAddError(T("machine.err.connecting", { label: m.target }));
+      return;
+    }
     setAddError(undefined);
     setAddPending(m);
     connect(m.target);
   }
 
-  // 足すためにつないだマシンの結果を待つ。つながったら保存して窓を閉じ、つなげなければ理由を窓に出して保存しない
+  // config.local.toml に書いている最中の、足すマシン（書き終わるまで、つながりの知らせで書き直さない）
+  let addWriting: Machine | null = null;
+  // 足すためにつないだマシンの結果を待つ。つながったら config.local.toml に書いて Dialog を閉じ、
+  // つなげない・書けなければ理由を Dialog に出して、書かずに切る
   createEffect(() => {
     const p = addPending();
     if (!p) return;
@@ -239,10 +301,24 @@ export function createSessions(deps: {
     if (!st) return;
     untrack(() => {
       if (st.kind === "connected") {
-        const r = addMachine(machines(), p.target, p.name);
-        if ("machines" in r) updateMachines(r.machines);
-        setAddPending(null);
-        setAdding(false);
+        if (addWriting === p) return;
+        addWriting = p;
+        void writeMachine({
+          kind: "add",
+          ssh: p.target,
+          name: p.name ?? null,
+        }).then((err) => {
+          addWriting = null;
+          // 書いている間にやめた（キャンセル・Esc）なら、Dialog は閉じてある
+          if (addPending() !== p) return;
+          setAddPending(null);
+          if (err === undefined) {
+            setAdding(false);
+          } else {
+            setAddError(err);
+            void disconnect(p.target);
+          }
+        });
       } else if (st.kind === "failed" || st.kind === "superseded") {
         setAddError(
           st.kind === "failed"
@@ -266,20 +342,164 @@ export function createSessions(deps: {
     if (p) void disconnect(p.target);
   }
 
+  /** マシン target の名前を変える。確かめてから config.local.toml に書く。変えられなければ理由を返す（名前の入力欄と `kisui machine rename`）。 */
+  async function renameNow(
+    target: string,
+    name: string,
+  ): Promise<string | undefined> {
+    const r = renameMachine(machines(), target, name);
+    if ("error" in r) return r.error;
+    const next = r.machines.find((m) => m.target === target);
+    return writeMachine({
+      kind: "rename",
+      ssh: target,
+      name: next?.name ?? null,
+    });
+  }
+
+  /** 名前の入力欄の Enter。書けたら入力欄を閉じる（書けなければ理由を入力欄に出す）。 */
   function submitRename(target: string, name: string) {
     const r = renameMachine(machines(), target, name);
     if ("error" in r) {
       setRenameError(r.error);
       return;
     }
-    updateMachines(r.machines);
-    setRenaming(null);
+    void renameNow(target, name).then((err) => {
+      if (renaming() !== target) return;
+      if (err === undefined) setRenaming(null);
+      else setRenameError(err);
+    });
   }
 
-  /** 見出しのメニューの「外す」。記録から外し、GUI の接続を切る（そのマシンの kisui serve は止めない）。 */
+  /** マシン target のターミナルの始め方を変える Dialog を出す（今の設定を読み直して、入力欄に入れる）。 */
+  async function openTermEdit(target: string) {
+    setTermEditError(undefined);
+    const values = await readTermDefaults(target);
+    setTermEditing({ target, values });
+  }
+
+  /**
+   * ターミナルの始め方を変える Dialog の「保存」。形を確かめてから config.local.toml に書き、書けたら Dialog を閉じる（書けなければ理由を Dialog に出す）。
+   * 空の欄は、その項目を消す（そのマシンの設定のままになる）。リモートのマシンは [[gui.machines]] の項目に、
+   * 「ローカル」は [server] に書く。次に作るターミナルから効く（kisui serve は止めない）。
+   */
+  function submitTermEdit(startDirText: string, shellText: string) {
+    const editing = termEditing();
+    if (!editing || termEditBusy()) return;
+    const problem = termProblem(startDirText, shellText);
+    if (problem) {
+      setTermEditError(problem);
+      return;
+    }
+    setTermEditBusy(true);
+    void writeTermDefaults(editing.target, startDirText, shellText).then(
+      (err) => {
+        setTermEditBusy(false);
+        // 書いている間にやめた（Esc）なら、Dialog は閉じてある
+        if (termEditing() !== editing) return;
+        if (err === undefined) setTermEditing(null);
+        else setTermEditError(err);
+      },
+    );
+  }
+
+  /** ターミナルの始め方の、書けない形の理由（前後の空白は除いて見る）。よければ undefined。 */
+  function termProblem(startDirText: string, shellText: string) {
+    return (
+      startDirProblem(startDirText.trim()) ?? shellProblem(shellText.trim())
+    );
+  }
+
+  /**
+   * マシン target のターミナルの始め方を config.local.toml に書く（Dialog の「保存」と `kisui machine terminal`）。前後の空白は除き、
+   * 空の値は、その項目を消す。リモートのマシンは [[gui.machines]] の項目に、「ローカル」は [server] に書く。書けなければ理由を返す。
+   */
+  async function writeTermDefaults(
+    target: string,
+    startDirText: string,
+    shellText: string,
+  ): Promise<string | undefined> {
+    const problem = termProblem(startDirText, shellText);
+    if (problem) return problem;
+    const [startDir, shell] = [startDirText.trim(), shellText.trim()];
+    const edit = { startDir: startDir || null, shell: shell || null };
+    try {
+      if (target === LOCAL) {
+        const d = await api.editLocalTerminal(edit);
+        setTermDefaults((m) => ({ ...m, [LOCAL]: d }));
+      } else {
+        const list = await api.editMachine({
+          kind: "terminal",
+          ssh: target,
+          ...edit,
+        });
+        setMachines(fromConfig(list));
+        setTermDefaults((m) => ({
+          ...termDefaultsByTarget({ machines: list }),
+          [LOCAL]: m[LOCAL] ?? {},
+        }));
+      }
+      return undefined;
+    } catch (e) {
+      return machineEditError(e);
+    }
+  }
+
+  /**
+   * 見出しのメニューの「外す」。config.local.toml から消し、GUI の接続を切る（そのマシンの kisui serve は止めない）。
+   * config.toml にもあるマシン（config.local.toml の項目が代わっていたもの）は、config.toml のものに戻って一覧に残るので、切らない。
+   * 書けなければ、知らせに理由を出す。config.toml にだけあるマシン（fixed）は外さない（呼ぶ側が先に断る）。
+   */
   function removeFromSidebar(target: string) {
-    updateMachines(removeMachine(machines(), target));
-    void disconnect(target);
+    const label = labelOf(target);
+    void removeNow(target).then((err) => {
+      if (err !== undefined)
+        deps.report?.({
+          title: T("machine.remove.failed", { label }),
+          error: err,
+        });
+    });
+  }
+
+  /**
+   * マシン target を外す（removeFromSidebar と `kisui machine remove`）。外せなければ理由を返す。
+   * config.toml にだけあるマシンは外さない（理由を返す）。
+   */
+  async function removeNow(target: string): Promise<string | undefined> {
+    if (fixedOf(target)) return fixedReason();
+    const err = await writeMachine({ kind: "remove", ssh: target });
+    if (err !== undefined) return err;
+    if (!targets().includes(target)) await disconnect(target);
+    return undefined;
+  }
+
+  /**
+   * マシンを足す（`kisui machine add`。足す Dialog の submitAdd と同じ決まり）。ssh でつなぎ（kisui が無ければ、Window で人に聞いて送り、
+   * ssh の質問も Window で聞く）、つながったら config.local.toml に書く。つなげない・書けない・signal で取り下げられたときは、書かずに切り、
+   * 理由を返す。足したら、足したマシンの ssh の行き先を返す。
+   */
+  async function addNow(
+    target: string,
+    name: string,
+    signal: AbortSignal,
+  ): Promise<{ target: string } | { error: string }> {
+    const r = addMachine(machines(), target, name);
+    if ("error" in r) return r;
+    const m = r.machines[r.machines.length - 1];
+    const err = await addAfterConnect({
+      hasSession: () => !!sessions()[m.target],
+      connect: () => {
+        connect(m.target);
+        return sessions()[m.target];
+      },
+      current: () => sessions()[m.target],
+      write: () =>
+        writeMachine({ kind: "add", ssh: m.target, name: m.name ?? null }),
+      disconnect: () => void disconnect(m.target),
+      label: labelOf(m.target),
+      signal,
+    });
+    return err === undefined ? { target: m.target } : { error: err };
   }
 
   /** 見出しのそばのボタン。待ち時間中なら今すぐ、使い切った・引き継がれたあとならつなぎ直す。 */
@@ -316,9 +536,9 @@ export function createSessions(deps: {
   return {
     /** ~/.ssh/config のホスト（マシンを足すときの候補） */
     hosts,
-    /** 設定ファイルのマシン（fixed）が先、そのあとに足したマシン */
+    /** 設定ファイルのマシン（config.toml の順、そのあとに config.local.toml にだけあるもの） */
     machines,
-    /** 「ローカル」と、足したマシンのつなぎ先 */
+    /** 「ローカル」と、設定ファイルのマシンのつなぎ先 */
     targets,
     labelOf,
     fixedOf,
@@ -334,15 +554,20 @@ export function createSessions(deps: {
     now,
     statusOf,
     shjFocuses,
+    /** 起動したとき、マシンへのつなぎを始め終えたか */
+    connectsBegun,
     connect,
     disconnect,
     retry,
     /** 答えを待っている ssh の質問（先頭から順に聞く） */
     asks,
+    /** ssh の質問の Dialog に出す、質問を出した接続の行き先（target）のマシン（名前・ssh の行き先・色） */
+    askMachine: (target: string): AskpassMachine =>
+      askpassMachine(machines(), colors(), target),
     reply,
-    /** リモートを足す窓を出しているか */
+    /** リモートを足す Dialog を出しているか */
     adding,
-    /** リモートを足す窓を出す */
+    /** リモートを足す Dialog を出す */
     openAdd() {
       setAddError(undefined);
       setAdding(true);
@@ -363,6 +588,18 @@ export function createSessions(deps: {
     renameError,
     submitRename,
     removeFromSidebar,
+    renameNow,
+    removeNow,
+    addNow,
+    readTermDefaults,
+    writeTermDefaults,
+    /** ターミナルの始め方（始めるフォルダとシェル）を変えているマシンと、今の設定の値 */
+    termEditing,
+    openTermEdit,
+    closeTermEdit: () => setTermEditing(null),
+    termEditError,
+    termEditBusy,
+    submitTermEdit,
     /** kisui を入れるかを聞くマシン（一度に 1 台。答えたら次のマシン） */
     installing,
   };

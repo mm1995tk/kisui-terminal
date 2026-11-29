@@ -95,21 +95,22 @@ func (s *Server) collectLinks(st *handoverState, fds *fdList) error {
 		if err != nil {
 			return err
 		}
-		st.Links = append(st.Links, handoverLink{Workspace: claim.wsID, FD: fd, Pending: l.pending()})
+		st.Links = append(st.Links, handoverLink{Workspace: claim.wsID, Pane: claim.Pane, FD: fd, Pending: l.pending()})
 	}
 	return nil
 }
 
-// collectWorkspaces はワークスペースとプライマリの shj。
+// collectWorkspaces はワークスペースと、連携している shj。
 func (s *Server) collectWorkspaces(st *handoverState) {
 	w := s.ws
 	w.mu.Lock()
 	st.NextWorkspace, st.NextExtra, st.Focus = w.next, w.nextExtra, w.focus
 	for _, x := range w.reg {
-		hw := handoverWS{ID: x.id, Seq: x.seq, Root: x.root, Kind: x.kind, Label: x.label, Primary: x.primary, Layout: x.layout, Extras: slices.Clone(x.extras)}
-		if x.shj != nil {
-			hw.Shj = &handoverShj{Socket: x.shj.Socket, PID: x.shj.PID, File: x.shj.File, Diff: x.shj.Diff,
-				Panes: slices.Clone(x.shj.panes), Extras: slices.Clone(x.shj.extras)}
+		hw := handoverWS{ID: x.id, Seq: x.seq, Focus: x.focus, FocusTerm: x.focusTerm, Label: x.label, Shell: x.shell, Gws: x.gws, Layout: x.layout, Extras: slices.Clone(x.extras)}
+		for _, c := range x.shjs {
+			hs := handoverShj{Pane: c.Pane, Linked: x.linked == c, Socket: c.Socket, PID: c.PID, File: c.File, Diff: c.Diff,
+				Panes: slices.Clone(c.panes), Extras: slices.Clone(c.extras)}
+			hw.Shjs = append(hw.Shjs, hs)
 		}
 		st.Workspaces = append(st.Workspaces, hw)
 	}
@@ -124,8 +125,8 @@ func (s *Server) collectTerms(st *handoverState, fds *fdList) error {
 	s.terms.mu.Unlock()
 	for _, t := range s.terms.all() {
 		t.mu.Lock()
-		ht := handoverTerm{ID: t.id, PID: t.pid, FD: -1, Cwd: t.cwd, Workspace: t.wsID, Primary: t.primary, KeepOnExit: t.keepOnExit, Token: t.token,
-			Cols: t.cols, Rows: t.rows, Title: t.title, Name: t.name, Alive: t.alive, Sent: t.sent, Acked: t.acked}
+		ht := handoverTerm{ID: t.id, PID: t.pid, FD: -1, Cwd: t.cwd, Workspace: t.wsID, KeepOnExit: t.keepOnExit, Token: t.token,
+			Cols: t.cols, Rows: t.rows, Title: t.title, Name: t.name, Ancestors: t.ancestors, Alive: t.alive, Sent: t.sent, Acked: t.acked}
 		ht.RingStart, ht.Ring = t.ringBytes(t.oldest(), t.total)
 		ptmx := t.ptmx
 		res := t.feed.snapshot(snapshotScrollback)

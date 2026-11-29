@@ -18,6 +18,8 @@ import (
 
 // gitState は 1 回の git status の結果。作ったあとは書き換えない。
 type gitState struct {
+	// root は、この結果を取ったフォルダ。フォルダはフォーカスしているペインで替わる（#550）ので、替わっていたら取り直す
+	root    string
 	branch  string
 	marks   map[string]string // ルートからの相対パス -> 文字（無視されたものは入れない）
 	dirs    map[string]bool   // 印のあるものの親フォルダ（ルートは除く）
@@ -50,7 +52,7 @@ func (c *gitCache) state(id, root string) *gitState {
 	c.mu.Lock()
 	g := c.by[id]
 	c.mu.Unlock()
-	if g != nil {
+	if g != nil && g.root == root {
 		return g
 	}
 	return c.refresh(id, root)
@@ -70,10 +72,17 @@ func (c *gitCache) refresh(id, root string) *gitState {
 	next, ok := readGit(root)
 	c.mu.Lock()
 	prev := c.by[id]
+	if prev != nil && prev.root != root {
+		// フォルダが替わった。前のフォルダの印との差は知らせない（Window は workspace.changed でフォルダが替わったのを知り、
+		// git.status で取り直す）
+		prev = nil
+		delete(c.by, id)
+	}
 	c.mu.Unlock()
 	if !ok {
 		return nil
 	}
+	next.root = root
 	if prev != nil && sameGit(prev, next) {
 		return prev
 	}

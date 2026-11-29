@@ -2,20 +2,35 @@
 //!
 //! 読むのは設定のフォルダの `config.toml` と `config.local.toml` の 2 つ。`config.toml` が土台で、
 //! `config.local.toml` を上に重ねる（kisui の `config/config.go` と同じファイルを同じ順で読む）。
-//! `config.local.toml` に `[[gui.machines]]`（`[gui] machines = []` も）があれば、`config.toml` の一覧を丸ごと置き換える。
-//! 無ければ `config.toml` の一覧を使う。どちらのファイルも無くてよい。
+//! `[[gui.machines]]` の一覧は、項目（マシン）ごとに重ねる。ssh の行き先（`ssh`）が同じ項目が両方にあれば、`config.local.toml` の項目が
+//! `config.toml` の項目に丸ごと代わる（項目の中のキーごとには重ねない。`config.toml` にだけ書いた `name` は引き継がない）。
+//! 片方にしかない項目は、どちらも残る。並びは `config.toml` の順で、そのあとに `config.local.toml` にだけある項目が続く。
+//! Window が `config.local.toml` に 1 件足しても、`config.toml` の一覧が隠れないようにするため（kisui の `config/db.go` の `[[db.connections]]` も、
+//! 名前（`name`）ごとに同じように重ねる）。
+//! `config.local.toml` の空の一覧（`[gui] machines = []`）は、何も足さず、何も消さない。`config.toml` の項目を `config.local.toml` から消す書き方は無い。
+//! 重ねたあとの一覧で名前が重なったら、間違いにする（`config.local.toml` の行を指す）。どちらのファイルも無くてよい。
 //! `[gui.browser] enabled`（内蔵ブラウザのタブを使うか。#202）は、書いてあるファイルのものを使い、両方にあれば `config.local.toml` が勝つ。
 //! どちらにも無ければ使わない。
 //! `[gui.browser] passkey_sites`（パスキーのときに外のブラウザ（Firefox）へ移り、Cookie を写して戻ってよいサイト。#206）も、
 //! `enabled` と同じく、書いてあるファイルのものを使い、両方にあれば `config.local.toml` が勝つ。
 //! 前の版の `passkey_browser`（移る先のブラウザを選んだ。#433 で Firefox だけにして外した）は、ほかの知らない項目と同じく読み飛ばす。
 //! `passkey_sites` に `.google.com`（先頭に `.`）の書き方で公開サフィックス（`.com`・`.github.io`）を書いた項目は、間違いにせず使わない
-//! （`passkey_rejected` に入れ、画面がお知らせに出す。ほかの項目は使う）。
+//! （`passkey_rejected` に入れ、画面が Notice に出す。ほかの項目は使う）。
 //! `[gui.sidebar] tabs-height`（タブの段の高さの上限。サイドバーの高さに対する %。10〜90 の整数。#284）も、書いてあるファイルのものを使い、両方にあれば `config.local.toml` が勝つ。
-//! `[gui.shortcuts]`（近道。`"Ctrl+Shift+N" = "workspace.new"` のように、キー = コマンドの名前）は、キーごとに重ね、同じキーは `config.local.toml` が勝つ。
-//! キーの書き方とコマンドの名前が使えるかは、画面側が確かめる（間違いはお知らせに出し、起動は止めない）。
-//! 窓が設定を書くときは `config.local.toml` に書く（`config.toml` は home-manager が読み取り専用で置くことがある）。
-//! GUI が読むのはこの節と `[gui] mascot`（リーダーの案内を運ぶキャラクターの名前。mascot.rs）だけ。ほかの節（`kisui serve` の `[server]` など）は kisui が読む。
+//! `[gui.shortcuts]`（Shortcut。`"Ctrl+Shift+N" = "workspace.new"` のように、キー = コマンドの名前）は、キーごとに重ね、同じキーは `config.local.toml` が勝つ。
+//! キーの書き方とコマンドの名前が使えるかは、画面側が確かめる（間違いは Notice に出し、起動は止めない）。
+//! Window が設定を書くときは `config.local.toml` に書く（`config.toml` は home-manager が読み取り専用で置くことがある）。
+//! `[[gui.machines]]` の項目の `start_dir` と `shell`（そのマシンの新しいターミナルが始まるフォルダとシェル。#485）は、そのマシンでのパスで、
+//! 手元では有るかを確かめられないので、形だけを確かめる（`start_dir` は絶対パスか `~`・`~/…`、`shell` は絶対パスか `~/…`。制御文字は書けない）。
+//! 手元のマシンの分は `[server] start_dir` と `[server] shell`（kisui と同じ項目。`[server]` はキーごとに重ね、`config.local.toml` が勝つ）。
+//! `[[gui.machines]]` の項目の `allow_pane_to`（そのマシンのペインが `kisui pane --machine` で指してよいマシンの名前。`local` は手元の PC）は、
+//! 名前の一覧で、省くと空（そのマシンからは、ほかのどのマシンにも届かない）。ここでは空の名前だけを断り、その名前のマシンがあるかは画面が見る
+//! （app/src/features/sessions/machines.ts の `paneRelayAllowed`・`unknownAllowPaneTo`）。項目は丸ごと代わるので、`config.toml` にだけ書いた
+//! `allow_pane_to` は、`config.local.toml` に同じ ssh の行き先の項目があれば引き継がない（`name` と同じ）。Window はこのキーを書かない。
+//! Window は、新しいターミナルを作るたびに設定を読み直し、そのマシンの `kisui serve` に渡す（app/src/features/sessions/termDefaults.ts）。
+//! `[server]` を確かめるのは kisui（`config/config.go`。間違いがあれば `kisui serve` が起動せず、理由を出す）なので、ここでは
+//! 文字列でない値・形の違う値を、書いていないのと同じに扱う（間違いにしない）。
+//! GUI が読むのはこの節と `[gui] mascot`（リーダーの案内を運ぶキャラクターの名前。mascot.rs）、`[server]` の上の 2 つだけ。ほかの節と `[server]` のほかの項目は kisui が読む。
 //! 知らない項目は間違いにしない（新しい版用に書いた項目があっても起動する）。読み飛ばす。
 //! 間違い（TOML の書き方・型の違い・使えない ssh の行き先・重なり）は、
 //! 「ファイル:行: 理由」の 1 行の文字列にして返す（2 つのファイルにあれば改行でつなぐ）。画面側はそれを出して、ほかは何もしない（起動しない）。
@@ -40,21 +55,61 @@ pub struct ConfigMachine {
     pub ssh: String,
     /// サイドバーに出す名前。省くと ssh の行き先
     pub name: Option<String>,
+    /// `config.local.toml` の項目か（両方のファイルにあれば true。`config.local.toml` の項目が代わっている）。
+    /// Window が書き換えられるのは、これが true のマシンだけ（`config.toml` には書かない）
+    pub local: bool,
+    /// このマシンの新しいターミナルが始まるフォルダとシェル（`start_dir`・`shell`）
+    #[serde(flatten)]
+    pub terminal: TermDefaults,
+    /// このマシンのペインが `kisui pane --machine` で指してよいマシンの名前（`allow_pane_to`。`local` は手元の PC）。
+    /// 省くと空で、このマシンからは別のマシンのペインに届かない。その名前のマシンがあるかは画面が見る
+    #[serde(rename = "allowPaneTo")]
+    pub allow_pane_to: Vec<String>,
+}
+
+/// マシン 1 台の、新しいターミナルが始まるフォルダとシェル（#485）。書いていない項目は None（そのマシンの設定のまま）。
+/// どちらも、そのマシンでのパス（`~` は、そのマシンのホーム）。
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct TermDefaults {
+    /// 始めるフォルダ（`start_dir`）
+    #[serde(rename = "startDir")]
+    pub start_dir: Option<String>,
+    /// シェル（`shell`。実行できるファイルのパス。引数は書けない）
+    pub shell: Option<String>,
+}
+
+/// 1 つのファイルから読んだマシン 1 台と、間違いを指すための場所。
+struct ParsedMachine {
+    ssh: String,
+    name: Option<String>,
+    terminal: TermDefaults,
+    allow_pane_to: Vec<String>,
+    /// 一覧の中の番号（0 始まり）
+    index: usize,
+    /// 名前（無ければ ssh の行き先）を書いた行
+    line: usize,
+}
+
+impl ParsedMachine {
+    /// 出す名前（付けた名前、無ければ ssh の行き先）。
+    fn label(&self) -> &str {
+        self.name.as_deref().unwrap_or(&self.ssh)
+    }
 }
 
 #[derive(Deserialize)]
 struct File {
-    // ほかの節は kisui（`[server]`）などが読む
     gui: Option<Gui>,
+    /// `[server]`。読むのは `start_dir` と `shell` だけ。確かめるのは kisui なので、型を決めずに受ける（表でなくても間違いにしない）
+    server: Option<toml::Value>,
 }
 
 #[derive(Deserialize)]
 struct Gui {
-    // 書いていない（None）と書いて空（Some(空)）を分ける。config.local.toml の空の一覧は、config.toml の一覧を消す
     machines: Option<Vec<Entry>>,
     /// 内蔵ブラウザ（#202）
     browser: Option<Browser>,
-    /// 近道（キー = コマンドの名前）
+    /// Shortcut（キー = コマンドの名前）
     shortcuts: Option<BTreeMap<String, String>>,
     /// サイドバー（#284）
     sidebar: Option<Sidebar>,
@@ -89,22 +144,25 @@ pub struct GuiConfig {
     /// パスキーのときに外のブラウザへ移ってよいサイト（`[gui.browser] passkey_sites`。殻だけが使う）
     #[serde(skip)]
     pub passkey_sites: Vec<String>,
-    /// `passkey_sites` に書いたが、公開サフィックスなので使わない項目（`.com` など。書いた形のまま。画面がお知らせに出す）
+    /// `passkey_sites` に書いたが、公開サフィックスなので使わない項目（`.com` など。書いた形のまま。画面が Notice に出す）
     #[serde(rename = "passkeyRejected")]
     pub passkey_rejected: Vec<String>,
-    /// 設定で足した近道（`[gui.shortcuts]`。キーの順）
+    /// 設定で足した Shortcut（`[gui.shortcuts]`。キーの順）
     pub shortcuts: Vec<ConfigShortcut>,
     /// タブの段の高さの上限の元の値（`[gui.sidebar] tabs-height`。サイドバーの高さに対する %）。書いていなければ None（画面が 40 にする）
     #[serde(rename = "sidebarTabsHeight")]
     pub sidebar_tabs_height: Option<u8>,
+    /// 手元のマシンの、新しいターミナルが始まるフォルダとシェル（`[server] start_dir`・`[server] shell`）
+    #[serde(rename = "localTerminal")]
+    pub local_terminal: TermDefaults,
 }
 
-/// 設定ファイルに書いた近道 1 つ。
+/// 設定ファイルに書いた Shortcut 1 つ。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ConfigShortcut {
     /// キー（`Ctrl+Shift+N` など。書き方は画面側が読む）
     pub key: String,
-    /// コマンドの名前（`workspace.new`、引数があれば `pane.focus:right`、既定の近道を消すなら `none`）
+    /// コマンドの名前（`workspace.new`、引数があれば `pane.focus:right`、既定の Shortcut を消すなら `none`）
     pub command: String,
     /// どのファイルに書いたか（0 が `config.toml`、1 が `config.local.toml`）。同じキーを別の書き方（大文字小文字など）で両方に書いたとき、画面が後のものを勝たせる
     pub source: u8,
@@ -113,11 +171,13 @@ pub struct ConfigShortcut {
 /// 1 つのファイルから読んだもの（書いていない項目は None）。
 #[derive(Default)]
 struct Parsed {
-    machines: Option<Vec<ConfigMachine>>,
+    machines: Option<Vec<ParsedMachine>>,
     browser: Option<bool>,
     passkey_sites: Option<PasskeySites>,
     shortcuts: Option<BTreeMap<String, String>>,
     sidebar_tabs_height: Option<u8>,
+    /// `[server]` の `start_dir` と `shell`（使える形のものだけ）
+    local_terminal: TermDefaults,
 }
 
 /// 1 つのファイルの `[gui.browser] passkey_sites`（`check_sites` が分けたもの）。
@@ -132,13 +192,32 @@ struct PasskeySites {
 struct Entry {
     ssh: Spanned<String>,
     name: Option<Spanned<String>>,
+    start_dir: Option<Spanned<String>>,
+    shell: Option<Spanned<String>>,
+    allow_pane_to: Option<Vec<Spanned<String>>>,
+}
+
+/// 制御文字が無く、長すぎないか（パスの形の確かめの共通の部分）。
+fn plain_path(s: &str) -> bool {
+    s.len() <= 4096 && !s.chars().any(|c| c.is_control())
+}
+
+/// `start_dir` に書ける形か：絶対パスか、`~`・`~/…`（そのマシンのホーム）。有るかは見ない（リモートのパスは手元で確かめられない）。
+pub fn valid_start_dir(s: &str) -> bool {
+    plain_path(s) && (s == "~" || s.starts_with("~/") || s.starts_with('/'))
+}
+
+/// `shell` に書ける形か：絶対パスか `~/…` の、ファイルのパス。引数は書けない（空白を含むパスは、その名前のファイルとして扱う）。
+/// 有るか・実行できるかは見ない（そのマシンの `kisui serve` が、始めるときに確かめる）。
+pub fn valid_shell(s: &str) -> bool {
+    plain_path(s) && (s.starts_with("~/") || s.starts_with('/')) && !s.ends_with('/')
 }
 
 /// 「ローカル」の名前（画面の言葉ごとの、GUI の localLabel。どちらの名前のマシンも出せない）。
 const LOCAL_LABELS: [&str; 2] = ["Local", "ローカル"];
 
 /// 設定のフォルダで読むファイル。重ねる順（後のものが勝つ）。
-const FILES: [&str; 2] = ["config.toml", "config.local.toml"];
+pub(crate) const FILES: [&str; 2] = ["config.toml", "config.local.toml"];
 
 /// 設定の置き場所の土台（`$XDG_CONFIG_HOME` が絶対パスならそれ、なければ `~/.config`）。
 fn base_dir(config_home: Option<&Path>, home: Option<&Path>) -> Option<PathBuf> {
@@ -180,10 +259,15 @@ pub(crate) fn env() -> (Option<PathBuf>, Option<PathBuf>, bool) {
     (xdg, home, nightly)
 }
 
+/// 環境から決めた設定のフォルダ。`$HOME` も `$XDG_CONFIG_HOME` も無ければ None。
+pub fn default_dir() -> Option<PathBuf> {
+    let (xdg, home, nightly) = env();
+    config_dir(xdg.as_deref(), home.as_deref(), nightly)
+}
+
 /// 環境から設定のフォルダを決めて読む。
 pub fn load_default() -> Result<GuiConfig, String> {
-    let (xdg, home, nightly) = env();
-    match config_dir(xdg.as_deref(), home.as_deref(), nightly) {
+    match default_dir() {
         Some(d) => load_gui(&d),
         None => Ok(GuiConfig::default()),
     }
@@ -191,15 +275,37 @@ pub fn load_default() -> Result<GuiConfig, String> {
 
 /// 設定のフォルダの 2 つのファイルを読んで重ねる。どちらかに間違いがあれば、全部の間違いを改行でつないで返す。
 pub fn load_gui(dir: &Path) -> Result<GuiConfig, String> {
+    overlay(dir, FILES.map(|name| load(&dir.join(name))))
+}
+
+/// `config.local.toml` の中身を `local_text` にしたときの、重ねたあとの設定。`config.toml` は今あるものを読む。
+/// Window が `config.local.toml` を書く前に、これで確かめる（間違いのある設定を書くと、次の起動で Window が出ない）。
+pub(crate) fn load_with_local(dir: &Path, local_text: &str) -> Result<GuiConfig, String> {
+    let [base, local] = FILES;
+    overlay(
+        dir,
+        [
+            load(&dir.join(base)),
+            parse_at(&dir.join(local), local_text),
+        ],
+    )
+}
+
+/// 2 つのファイルから読んだもの（`FILES` の順）を重ねる。
+fn overlay(dir: &Path, files: [Result<Parsed, String>; 2]) -> Result<GuiConfig, String> {
     let mut out = GuiConfig::default();
     let mut errs = Vec::new();
     let mut shortcuts: BTreeMap<String, (String, u8)> = BTreeMap::new();
-    for (source, name) in FILES.into_iter().enumerate() {
-        match load(&dir.join(name)) {
+    for (source, (name, file)) in FILES.into_iter().zip(files).enumerate() {
+        match file {
             Ok(p) => {
-                // 一覧があるファイルが、前のファイルの一覧を丸ごと置き換える
+                // マシンの一覧は ssh の行き先ごとに重ねる（同じ行き先は後のファイルの項目が代わる）
                 if let Some(m) = p.machines {
-                    out.machines = m;
+                    if let Err(e) =
+                        overlay_machines(&mut out.machines, m, name == FILES[1], &dir.join(name))
+                    {
+                        errs.push(e);
+                    }
                 }
                 // 書いてあるファイルが、前のファイルのものに勝つ
                 if let Some(b) = p.browser {
@@ -212,7 +318,15 @@ pub fn load_gui(dir: &Path) -> Result<GuiConfig, String> {
                 if let Some(h) = p.sidebar_tabs_height {
                     out.sidebar_tabs_height = Some(h);
                 }
-                // 近道はキーごとに重ねる（同じキーは後のファイルが勝つ）
+                // `[server]` はキーごとに重ねる（kisui の config/config.go と同じ）
+                let t = p.local_terminal;
+                if t.start_dir.is_some() {
+                    out.local_terminal.start_dir = t.start_dir;
+                }
+                if t.shell.is_some() {
+                    out.local_terminal.shell = t.shell;
+                }
+                // Shortcut はキーごとに重ねる（同じキーは後のファイルが勝つ）
                 if let Some(m) = p.shortcuts {
                     shortcuts.extend(m.into_iter().map(|(k, c)| (k, (c, source as u8))));
                 }
@@ -235,6 +349,46 @@ pub fn load_gui(dir: &Path) -> Result<GuiConfig, String> {
     }
 }
 
+/// 前のファイルまでのマシンの一覧 `base` に、`path` のファイル（`local`：`config.local.toml` か）の一覧 `over` を重ねる。
+/// ssh の行き先が同じ項目は、その場所で `over` の項目に代える。`base` に無い項目は、後ろに足す。
+/// 重ねたあとに名前が重なったら Err（`over` の項目の行を指す。1 つのファイルの中の重なりは `check_machines` が先に断っている）。
+fn overlay_machines(
+    base: &mut Vec<ConfigMachine>,
+    over: Vec<ParsedMachine>,
+    local: bool,
+    path: &Path,
+) -> Result<(), String> {
+    for m in &over {
+        let machine = ConfigMachine {
+            ssh: m.ssh.clone(),
+            name: m.name.clone(),
+            local,
+            terminal: m.terminal.clone(),
+            allow_pane_to: m.allow_pane_to.clone(),
+        };
+        match base.iter_mut().find(|b| b.ssh == m.ssh) {
+            Some(b) => *b = machine,
+            None => base.push(machine),
+        }
+    }
+    for m in &over {
+        let taken = base
+            .iter()
+            .any(|b| b.ssh != m.ssh && b.name.as_deref().unwrap_or(&b.ssh) == m.label());
+        if taken {
+            return Err(format!(
+                "{}:{}: gui.machines[{}]: 名前 {} は {} のマシンで使っています",
+                path.display(),
+                m.line,
+                m.index,
+                m.label(),
+                FILES[0]
+            ));
+        }
+    }
+    Ok(())
+}
+
 /// `load_gui` のマシンの一覧だけ。
 #[cfg(test)]
 fn load_dir(dir: &Path) -> Result<Vec<ConfigMachine>, String> {
@@ -243,14 +397,26 @@ fn load_dir(dir: &Path) -> Result<Vec<ConfigMachine>, String> {
 
 /// 設定ファイルを 1 つ読む。無ければ何も書いていないものとする。
 fn load(path: &Path) -> Result<Parsed, String> {
-    let text = match fs::read(path) {
-        Ok(b) => {
-            String::from_utf8(b).map_err(|_| format!("{}: UTF-8 で読めません", path.display()))?
-        }
-        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(Parsed::default()),
-        Err(e) => return Err(format!("{}: 読めません（{e}）", path.display())),
-    };
-    parse_all(&text).map_err(|(line, why)| match line {
+    match read_text(path)? {
+        Some(text) => parse_at(path, &text),
+        None => Ok(Parsed::default()),
+    }
+}
+
+/// ファイルの中身。無ければ None。
+pub(crate) fn read_text(path: &Path) -> Result<Option<String>, String> {
+    match fs::read(path) {
+        Ok(b) => String::from_utf8(b)
+            .map(Some)
+            .map_err(|_| format!("{}: UTF-8 で読めません", path.display())),
+        Err(e) if e.kind() == ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(format!("{}: 読めません（{e}）", path.display())),
+    }
+}
+
+/// `path` のファイルの中身 `text` を読む。間違いは「ファイル:行: 理由」にする。
+fn parse_at(path: &Path, text: &str) -> Result<Parsed, String> {
+    parse_all(text).map_err(|(line, why)| match line {
         Some(l) => format!("{}:{l}: {why}", path.display()),
         None => format!("{}: {why}", path.display()),
     })
@@ -312,43 +478,55 @@ pub fn mascot_name(dir: &Path) -> Option<String> {
 /// 読み取り専用のファイルのことがあるため）。ほかの項目・コメント・並びは変えない。ファイルが無ければ作る。
 /// 読めない・TOML として壊れているファイルは、上書きせずに Err を返す。
 pub fn write_mascot_name(dir: &Path, name: &str) -> Result<(), String> {
-    use toml_edit::{DocumentMut, Item, Table, Value};
-    let path = dir.join("config.local.toml");
-    let text = match fs::read(&path) {
-        Ok(b) => {
-            String::from_utf8(b).map_err(|_| format!("{}: UTF-8 で読めません", path.display()))?
+    use toml_edit::{Item, Table, Value};
+    edit_local(dir, |doc, path| {
+        let gui = doc
+            .entry("gui")
+            .or_insert_with(|| Item::Table(Table::new()));
+        if let Some(t) = gui.as_table_mut() {
+            // `[gui.browser]` だけを書いたファイルでは `[gui]` の見出しは省かれているので、`mascot` を書くために出す
+            t.set_implicit(false);
         }
-        Err(e) if e.kind() == ErrorKind::NotFound => String::new(),
-        Err(e) => return Err(format!("{}: 読めません（{e}）", path.display())),
-    };
-    let mut doc: DocumentMut = text
+        let table = gui
+            .as_table_like_mut()
+            .ok_or_else(|| format!("{}: [gui] が表ではありません", path.display()))?;
+        match table.get_mut("mascot").and_then(|i| i.as_value_mut()) {
+            // 前の値の前後の空白と、行末のコメントを残す
+            Some(v) => {
+                let decor = v.decor().clone();
+                let mut nv = Value::from(name);
+                *nv.decor_mut() = decor;
+                *v = nv;
+            }
+            None => {
+                table.insert("mascot", Item::Value(Value::from(name)));
+            }
+        }
+        Ok(())
+    })
+}
+
+/// `config.local.toml` を読み、`edit` で書き換えて、書き戻す（Window が設定を書く処理は、どれもここを通す）。
+/// `edit` には、読んだ中身（コメント・並びを持ったまま）と、ファイルのパス（間違いの文に使う）を渡す。
+/// ファイルが無ければ空の中身から始め、設定のフォルダごと作る。読めない・TOML として壊れているファイルは、上書きせずに Err を返す。
+/// `edit` が Err を返したら、何も書かない。
+/// 読んでから書くまでの間に、この Window のほかの書き込みが挟まらないよう、1 つずつ行う。
+pub(crate) fn edit_local<E: From<String>>(
+    dir: &Path,
+    edit: impl FnOnce(&mut toml_edit::DocumentMut, &Path) -> Result<(), E>,
+) -> Result<(), E> {
+    static WRITING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _one_at_a_time = WRITING.lock().unwrap_or_else(|e| e.into_inner());
+    let path = dir.join(FILES[1]);
+    let text = read_text(&path)?.unwrap_or_default();
+    let mut doc: toml_edit::DocumentMut = text
         .parse()
-        .map_err(|e| format!("{}: TOML として読めません（{e}）", path.display()))?;
-    let gui = doc
-        .entry("gui")
-        .or_insert_with(|| Item::Table(Table::new()));
-    if let Some(t) = gui.as_table_mut() {
-        // `[gui.browser]` だけを書いたファイルでは `[gui]` の見出しは省かれているので、`mascot` を書くために出す
-        t.set_implicit(false);
-    }
-    let table = gui
-        .as_table_like_mut()
-        .ok_or_else(|| format!("{}: [gui] が表ではありません", path.display()))?;
-    match table.get_mut("mascot").and_then(|i| i.as_value_mut()) {
-        // 前の値の前後の空白と、行末のコメントを残す
-        Some(v) => {
-            let decor = v.decor().clone();
-            let mut nv = Value::from(name);
-            *nv.decor_mut() = decor;
-            *v = nv;
-        }
-        None => {
-            table.insert("mascot", Item::Value(Value::from(name)));
-        }
-    }
+        .map_err(|e: toml_edit::TomlError| unreadable(&path, &text, e.span()))?;
+    edit(&mut doc, &path)?;
     fs::create_dir_all(dir).map_err(|e| format!("{}: 作れません（{e}）", dir.display()))?;
     replace_file(&path, doc.to_string().as_bytes())
-        .map_err(|e| format!("{}: 書けません（{e}）", path.display()))
+        .map_err(|e| format!("{}: 書けません（{e}）", path.display()))?;
+    Ok(())
 }
 
 /// `path` の中身を `bytes` に置き換える。同じフォルダの一時ファイルに書いてから名前を付け替えるので、途中で落ちても、
@@ -392,8 +570,20 @@ fn replace_file(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     }
 }
 
+/// TOML として読めないときの理由。場所（行）だけを言い、間違いの文は入れない（その行の中身、たとえば手で書いたパスワードを含むため）。
+pub(crate) fn unreadable(path: &Path, text: &str, span: Option<std::ops::Range<usize>>) -> String {
+    match span {
+        Some(r) => format!(
+            "{}:{}: TOML として読めません",
+            path.display(),
+            line_of(text, r.start)
+        ),
+        None => format!("{}: TOML として読めません", path.display()),
+    }
+}
+
 /// 1 始まりの行番号。
-fn line_of(text: &str, offset: usize) -> usize {
+pub(crate) fn line_of(text: &str, offset: usize) -> usize {
     let end = offset.min(text.len());
     text.as_bytes()[..end]
         .iter()
@@ -405,7 +595,18 @@ fn line_of(text: &str, offset: usize) -> usize {
 /// 1 つのファイルの `[[gui.machines]]`。書いていなければ None。
 #[cfg(test)]
 fn parse_file(text: &str) -> Result<Option<Vec<ConfigMachine>>, (Option<usize>, String)> {
-    parse_all(text).map(|p| p.machines)
+    let machines = |list: Vec<ParsedMachine>| {
+        list.into_iter()
+            .map(|m| ConfigMachine {
+                ssh: m.ssh,
+                name: m.name,
+                local: false,
+                terminal: m.terminal,
+                allow_pane_to: m.allow_pane_to,
+            })
+            .collect()
+    };
+    parse_all(text).map(|p| p.machines.map(machines))
 }
 
 /// 1 つのファイルの `[gui]` の、画面が使う項目。
@@ -416,8 +617,19 @@ fn parse_all(text: &str) -> Result<Parsed, (Option<usize>, String)> {
             e.message().to_string(),
         )
     })?;
+    let server_text = |key: &str, valid: fn(&str) -> bool| {
+        let v = file.server.as_ref()?.get(key)?.as_str()?;
+        valid(v).then(|| v.to_string())
+    };
+    let local_terminal = TermDefaults {
+        start_dir: server_text("start_dir", valid_start_dir),
+        shell: server_text("shell", valid_shell),
+    };
     let Some(gui) = file.gui else {
-        return Ok(Parsed::default());
+        return Ok(Parsed {
+            local_terminal,
+            ..Parsed::default()
+        });
     };
     let (browser, passkey_sites) = match gui.browser {
         Some(b) => (
@@ -441,6 +653,7 @@ fn parse_all(text: &str) -> Result<Parsed, (Option<usize>, String)> {
         passkey_sites,
         shortcuts,
         sidebar_tabs_height,
+        local_terminal,
     })
 }
 
@@ -523,12 +736,12 @@ fn check_tabs_height(text: &str, h: &Spanned<i64>) -> Result<u8, (Option<usize>,
     }
 }
 
-/// `[[gui.machines]]` を確かめる。
+/// 1 つのファイルの `[[gui.machines]]` を確かめる（2 つのファイルを重ねたあとの名前の重なりは `overlay_machines` が見る）。
 fn check_machines(
     text: &str,
     entries: Vec<Entry>,
-) -> Result<Vec<ConfigMachine>, (Option<usize>, String)> {
-    let mut out: Vec<ConfigMachine> = Vec::new();
+) -> Result<Vec<ParsedMachine>, (Option<usize>, String)> {
+    let mut out: Vec<ParsedMachine> = Vec::new();
     let mut targets = HashSet::new();
     let mut labels = HashSet::new();
     for (i, e) in entries.into_iter().enumerate() {
@@ -571,7 +784,55 @@ fn check_machines(
                 format!("gui.machines[{i}]: 名前 {label} はほかのマシンで使っています"),
             ));
         }
-        out.push(ConfigMachine { ssh, name });
+        let path = |key: &str, v: &Option<Spanned<String>>, valid: fn(&str) -> bool, form: &str| {
+            match v {
+            None => Ok(None),
+            Some(s) if valid(s.get_ref()) => Ok(Some(s.get_ref().clone())),
+            Some(s) => Err((
+                at(s),
+                format!(
+                    "gui.machines[{i}].{key}: {form}を書きます（そのマシンでのパス。制御文字は書けません。省くと、そのマシンの設定のまま）"
+                ),
+            )),
+        }
+        };
+        let terminal = TermDefaults {
+            start_dir: path(
+                "start_dir",
+                &e.start_dir,
+                valid_start_dir,
+                "絶対パスか、~ で始まるパス",
+            )?,
+            shell: path(
+                "shell",
+                &e.shell,
+                valid_shell,
+                "シェルのファイルの絶対パスか、~/ で始まるパス（引数は書けません）",
+            )?,
+        };
+        let line = line_of(text, e.name.as_ref().unwrap_or(&e.ssh).span().start);
+        // 前後の空白を除き、重なりは 1 つにまとめる
+        let mut allow_pane_to: Vec<String> = Vec::new();
+        for (j, m) in e.allow_pane_to.iter().flatten().enumerate() {
+            let t = m.get_ref().trim();
+            if t.is_empty() {
+                return Err((
+                    at(m),
+                    format!("gui.machines[{i}].allow_pane_to[{j}]: 名前が空です"),
+                ));
+            }
+            if !allow_pane_to.iter().any(|x| x == t) {
+                allow_pane_to.push(t.to_string());
+            }
+        }
+        out.push(ParsedMachine {
+            ssh,
+            name,
+            terminal,
+            allow_pane_to,
+            index: i,
+            line,
+        });
     }
     Ok(out)
 }
@@ -606,11 +867,17 @@ mod tests {
             vec![
                 ConfigMachine {
                     ssh: "dev-vm".into(),
-                    name: Some("dev".into())
+                    name: Some("dev".into()),
+                    local: false,
+                    terminal: TermDefaults::default(),
+                    allow_pane_to: vec![],
                 },
                 ConfigMachine {
                     ssh: "build".into(),
-                    name: None
+                    name: None,
+                    local: false,
+                    terminal: TermDefaults::default(),
+                    allow_pane_to: vec![],
                 },
             ]
         );
@@ -728,43 +995,130 @@ mod tests {
         ConfigMachine {
             ssh: ssh.into(),
             name: None,
+            local: false,
+            terminal: TermDefaults::default(),
+            allow_pane_to: vec![],
         }
     }
 
-    // config.local.toml の一覧は、config.toml の一覧を丸ごと置き換える
+    /// config.local.toml のマシン。
+    fn local(ssh: &str, name: Option<&str>) -> ConfigMachine {
+        ConfigMachine {
+            ssh: ssh.into(),
+            name: name.map(str::to_string),
+            local: true,
+            terminal: TermDefaults::default(),
+            allow_pane_to: vec![],
+        }
+    }
+
+    // 2 つのファイルの一覧は、ssh の行き先ごとに重ねる。同じ行き先は config.local.toml の項目が代わり、片方にしかない項目は残る
     #[test]
-    fn local_replaces_machines() {
-        let d = temp_dir("local-wins");
+    fn local_merges_machines_by_ssh() {
+        let d = temp_dir("local-merges");
         fs::write(
             d.join("config.toml"),
-            "[[gui.machines]]\nssh = \"a\"\n[[gui.machines]]\nssh = \"b\"\n",
+            "[[gui.machines]]\nssh = \"a\"\n[[gui.machines]]\nssh = \"b\"\nname = \"bee\"\n[[gui.machines]]\nssh = \"c\"\n",
         )
         .unwrap();
-        assert_eq!(load_dir(&d).unwrap(), vec![machine("a"), machine("b")]);
+        let named = |ssh: &str, name: &str| ConfigMachine {
+            name: Some(name.into()),
+            ..machine(ssh)
+        };
+        let base = vec![machine("a"), named("b", "bee"), machine("c")];
+        assert_eq!(load_dir(&d).unwrap(), base);
         // 一覧の無い config.local.toml は、config.toml の一覧を変えない
         fs::write(
             d.join("config.local.toml"),
             "[server]\nidle_stop_days = 1\n",
         )
         .unwrap();
-        assert_eq!(load_dir(&d).unwrap(), vec![machine("a"), machine("b")]);
+        assert_eq!(load_dir(&d).unwrap(), base);
+        // 空の一覧も、何も足さず、何も消さない
+        fs::write(d.join("config.local.toml"), "[gui]\nmachines = []\n").unwrap();
+        assert_eq!(load_dir(&d).unwrap(), base);
+        // config.toml の順のまま、同じ行き先（b）はその場所で代わり、config.local.toml にだけある項目（d）は後ろに続く
         fs::write(
             d.join("config.local.toml"),
-            "[[gui.machines]]\nssh = \"c\"\n",
+            "[[gui.machines]]\nssh = \"d\"\n[[gui.machines]]\nssh = \"b\"\nname = \"B\"\n",
         )
         .unwrap();
-        assert_eq!(load_dir(&d).unwrap(), vec![machine("c")]);
-        // 空の一覧も置き換える
-        fs::write(d.join("config.local.toml"), "[gui]\nmachines = []\n").unwrap();
-        assert_eq!(load_dir(&d).unwrap(), vec![]);
+        assert_eq!(
+            load_dir(&d).unwrap(),
+            vec![
+                machine("a"),
+                local("b", Some("B")),
+                machine("c"),
+                local("d", None)
+            ]
+        );
+        // 項目は丸ごと代わる。config.toml にだけ書いた名前は引き継がない
+        fs::write(
+            d.join("config.local.toml"),
+            "[[gui.machines]]\nssh = \"b\"\n",
+        )
+        .unwrap();
+        assert_eq!(
+            load_dir(&d).unwrap(),
+            vec![machine("a"), local("b", None), machine("c")]
+        );
         // config.local.toml だけでもよい
         fs::remove_file(d.join("config.toml")).unwrap();
+        assert_eq!(load_dir(&d).unwrap(), vec![local("b", None)]);
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    // 重ねたあとに名前が重なったら、config.local.toml の行を指して間違いにする。代わった項目の前の名前とは重ならない
+    #[test]
+    fn merged_machine_names_must_differ() {
+        let d = temp_dir("local-names");
         fs::write(
-            d.join("config.local.toml"),
-            "[[gui.machines]]\nssh = \"c\"\n",
+            d.join("config.toml"),
+            "[[gui.machines]]\nssh = \"a\"\nname = \"x\"\n[[gui.machines]]\nssh = \"b\"\n",
         )
         .unwrap();
-        assert_eq!(load_dir(&d).unwrap(), vec![machine("c")]);
+        let local_path = d.join("config.local.toml");
+        // 名前が config.toml のマシンの名前と同じ
+        fs::write(&local_path, "[[gui.machines]]\nssh = \"c\"\nname = \"x\"\n").unwrap();
+        let e = load_dir(&d).unwrap_err();
+        assert!(
+            e.starts_with(&format!("{}:3: gui.machines[0]: ", local_path.display())),
+            "{e}"
+        );
+        // 名前を省いた項目の ssh の行き先が、config.toml のマシンの名前と同じ
+        fs::write(
+            &local_path,
+            "[[gui.machines]]\nssh = \"z\"\n[[gui.machines]]\nssh = \"x\"\n",
+        )
+        .unwrap();
+        let e = load_dir(&d).unwrap_err();
+        assert!(
+            e.starts_with(&format!("{}:4: gui.machines[1]: ", local_path.display())),
+            "{e}"
+        );
+        // 名前が config.toml のマシンの ssh の行き先と同じ
+        fs::write(&local_path, "[[gui.machines]]\nssh = \"c\"\nname = \"b\"\n").unwrap();
+        assert!(load_dir(&d).is_err());
+        // a を代えた項目は、a の前の名前（x）を使える。a が手放した名前は、ほかの項目が使える
+        fs::write(&local_path, "[[gui.machines]]\nssh = \"a\"\nname = \"x\"\n").unwrap();
+        assert_eq!(
+            load_dir(&d).unwrap(),
+            vec![local("a", Some("x")), machine("b")]
+        );
+        fs::write(
+            &local_path,
+            "[[gui.machines]]\nssh = \"a\"\nname = \"y\"\n[[gui.machines]]\nssh = \"c\"\nname = \"x\"\n",
+        )
+        .unwrap();
+        assert_eq!(
+            load_dir(&d).unwrap(),
+            vec![local("a", Some("y")), machine("b"), local("c", Some("x"))]
+        );
+        // 書く前の確かめ（load_with_local）も同じ結果になる。ファイルは変えない
+        assert!(load_with_local(&d, "[[gui.machines]]\nssh = \"c\"\nname = \"x\"\n").is_err());
+        assert!(load_with_local(&d, "[[gui.machines]]\nssh = \"c\"\n").is_ok());
+        assert!(load_with_local(&d, "[[gui.machines]]\nssh = \"-o\"\n").is_err());
+        assert_eq!(load_dir(&d).unwrap().len(), 3);
         let _ = fs::remove_dir_all(&d);
     }
 
@@ -1173,5 +1527,133 @@ mod tests {
         ] {
             assert!(!public_suffix_site(s), "{s}");
         }
+    }
+
+    // allow_pane_to は、前後の空白を除いて重なりをまとめる。省くと空。名前のマシンがあるかは、ここでは見ない
+    #[test]
+    fn reads_allow_pane_to() {
+        let got = parse(
+            "[[gui.machines]]\nssh = \"dev-vm\"\nname = \"dev\"\nallow_pane_to = [\"local\", \" build \", \"build\", \"nope\"]\n\n[[gui.machines]]\nssh = \"build\"\n",
+        )
+        .unwrap();
+        assert_eq!(got[0].allow_pane_to, vec!["local", "build", "nope"]);
+        assert_eq!(got[1].allow_pane_to, Vec::<String>::new());
+        let (line, why) = err("[[gui.machines]]\nssh = \"a\"\nallow_pane_to = [\"b\", \" \"]\n");
+        assert_eq!(line, Some(3));
+        assert!(why.contains("allow_pane_to[1]"), "{why}");
+        let (line, _) = err("[[gui.machines]]\nssh = \"a\"\nallow_pane_to = \"b\"\n");
+        assert_eq!(line, Some(3));
+    }
+
+    // 画面には allowPaneTo の名前で渡す（app/src/features/sessions/machines.ts の ConfigMachine）
+    #[test]
+    fn allow_pane_to_reaches_the_window_as_camel_case() {
+        let got = parse("[[gui.machines]]\nssh = \"a\"\nallow_pane_to = [\"local\"]\n").unwrap();
+        let v = serde_json::to_value(&got).unwrap();
+        assert_eq!(v[0]["allowPaneTo"], serde_json::json!(["local"]));
+    }
+
+    // 項目は丸ごと代わる：config.local.toml に同じ ssh の行き先の項目があれば、config.toml の allow_pane_to は引き継がない
+    #[test]
+    fn local_entry_does_not_inherit_allow_pane_to() {
+        let d = temp_dir("allow-pane-to-overlay");
+        fs::write(
+            d.join("config.toml"),
+            "[[gui.machines]]\nssh = \"a\"\nallow_pane_to = [\"local\"]\n\n[[gui.machines]]\nssh = \"b\"\nallow_pane_to = [\"a\"]\n",
+        )
+        .unwrap();
+        fs::write(
+            d.join("config.local.toml"),
+            "[[gui.machines]]\nssh = \"a\"\nname = \"dev\"\n",
+        )
+        .unwrap();
+        let got = load_dir(&d).unwrap();
+        assert_eq!(got[0].allow_pane_to, Vec::<String>::new());
+        assert_eq!(got[1].allow_pane_to, vec!["a"]);
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    // マシンごとの start_dir と shell。そのマシンでのパスなので、形だけを確かめる
+    #[test]
+    fn machine_start_dir_and_shell() {
+        let got = parse(
+            "[[gui.machines]]\nssh = \"a\"\nstart_dir = \"~/work\"\nshell = \"/usr/bin/fish\"\n\n[[gui.machines]]\nssh = \"b\"\nshell = \"~/.nix-profile/bin/zsh\"\n",
+        )
+        .unwrap();
+        assert_eq!(
+            got[0].terminal,
+            TermDefaults {
+                start_dir: Some("~/work".into()),
+                shell: Some("/usr/bin/fish".into()),
+            }
+        );
+        assert_eq!(
+            got[1].terminal,
+            TermDefaults {
+                start_dir: None,
+                shell: Some("~/.nix-profile/bin/zsh".into()),
+            }
+        );
+        // 画面へは startDir・shell の名前で、マシンの項目に並べて渡す
+        assert_eq!(
+            serde_json::to_string(&got[0]).unwrap(),
+            r#"{"ssh":"a","name":null,"local":false,"startDir":"~/work","shell":"/usr/bin/fish","allowPaneTo":[]}"#
+        );
+        for (text, key, line) in [
+            ("start_dir = \"work\"", "start_dir", 3),
+            ("start_dir = \"\"", "start_dir", 3),
+            ("start_dir = \"~user/x\"", "start_dir", 3),
+            ("shell = \"fish\"", "shell", 3),
+            ("shell = \"~\"", "shell", 3),
+            ("shell = \"/bin/\"", "shell", 3),
+            ("shell = \"/bin/sh\\n-l\"", "shell", 3),
+        ] {
+            let (l, why) = err(&format!("[[gui.machines]]\nssh = \"a\"\n{text}\n"));
+            assert_eq!(l, Some(line), "{text}");
+            assert!(why.contains(&format!("gui.machines[0].{key}")), "{why}");
+        }
+        assert_eq!(err("[[gui.machines]]\nssh = \"a\"\nshell = 1\n").0, Some(3));
+    }
+
+    // 手元のマシンの分は [server]。キーごとに重ね、使えない値は書いていないのと同じ（確かめるのは kisui）
+    #[test]
+    fn local_terminal_from_server_table() {
+        let d = temp_dir("local-terminal");
+        assert_eq!(
+            load_gui(&d).unwrap().local_terminal,
+            TermDefaults::default()
+        );
+        fs::write(
+            d.join("config.toml"),
+            "[server]\nidle_stop_days = 3\nstart_dir = \"~/work\"\nshell = \"/bin/zsh\"\n",
+        )
+        .unwrap();
+        fs::write(
+            d.join("config.local.toml"),
+            "[server]\nshell = \"~/bin/fish\"\n",
+        )
+        .unwrap();
+        assert_eq!(
+            load_gui(&d).unwrap().local_terminal,
+            TermDefaults {
+                start_dir: Some("~/work".into()),
+                shell: Some("~/bin/fish".into()),
+            }
+        );
+        for bad in [
+            "[server]\nshell = 5\nstart_dir = \"work\"\n",
+            "server = 1\n",
+        ] {
+            fs::write(d.join("config.local.toml"), bad).unwrap();
+            assert_eq!(
+                load_gui(&d).unwrap().local_terminal,
+                TermDefaults {
+                    start_dir: Some("~/work".into()),
+                    shell: Some("/bin/zsh".into()),
+                },
+                "{bad}"
+            );
+        }
+        let _ = fs::remove_dir_all(&d);
     }
 }

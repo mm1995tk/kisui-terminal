@@ -10,14 +10,17 @@
 //   タブが閉じたら捨てる。アプリを開き直したら戻る。
 // - 選んだ既定のスキーマは、接続ごとに同じ KeyValueStore に覚える（#398。treeController.ts）。
 // - 結果のタブ（#404。結果・実行中の印・間違い）は、メモリだけに持つ（アプリを開き直したら残らない。もう一度実行する）。
-// - パスワードは持たない。kisui serve が password_required を返したら画面で聞き、その 1 回の要求に付けて送るだけ
-//   （ログインが通れば kisui serve が覚える。PR #354 の「資格情報の置き場」）。
+// - パスワードは、kisui serve が password_required を返したら画面で聞き、その要求に付けて送る。ログインが通ったものは、
+//   kisui serve が覚え（Window がつながっている間だけ）、Window も、閉じるまでメモリにだけ覚える（passwords.ts。localStorage などには
+//   書かない）。つなぎ直したら、覚えているものを kisui serve に渡し直す（db.remember）。
 import { T } from "../../i18n/index.ts";
 import { createEffect, createMemo, createSignal, on, untrack } from "solid-js";
 
 import {
   hasCapability,
   type DbPasswordRequiredData,
+  type DbRun as DbPermissionRun,
+  type HelloResult,
   type Requests,
 } from "../../infrastructure/rpc/protocol.ts";
 import type { BrowserTabs } from "../browser/tabsStore.ts";
@@ -78,10 +81,22 @@ import {
   sortable,
   type PageStep,
 } from "./paging.ts";
+import { createDbConnections } from "./connectionController.ts";
+import type { DbConfigFiles } from "./connectionForm.ts";
 import { createDbElevate } from "./elevateController.ts";
 import { createDbExport } from "./exportController.ts";
 import type { SaveTextFile } from "./export.ts";
 import { createDbHistory } from "./historyController.ts";
+import {
+  DB_REMEMBER_CAPABILITY,
+  handBackAll,
+  newlyConnected,
+  passwordKeeper,
+  passwordOwner,
+  PasswordMemory,
+  type PasswordKeeper,
+  type SendRemember,
+} from "./passwords.ts";
 import { createDbPropose } from "./proposeController.ts";
 import { createDbStructure } from "./structureController.ts";
 import type {
@@ -96,7 +111,7 @@ export type DbTabs = ReturnType<typeof createDbTabs>;
 
 export type { DbResultTab, DbRun, RunInto } from "./results.ts";
 
-/** 接続を選ぶ窓（ワークスペースの窓の種類を選ぶ一覧の「DB」）に出すもの。 */
+/** 接続を選ぶ Dialog（Workspace switcher の、作るタブの種類の「DB」）に出すもの。 */
 export interface DbPicker {
   /** 開いたタブを足すワークスペース */
   gws: string;
@@ -107,7 +122,7 @@ export interface DbPicker {
   notes: string[];
 }
 
-/** パスワードを聞いている窓に出すもの。reason と passwordSource は kisui serve の password_required の data のまま。 */
+/** パスワードを聞いている Dialog に出すもの。reason と passwordSource は kisui serve の password_required の data のまま。 */
 export type DbPasswordAsk = {
   tab: string;
   connection: string;
@@ -131,6 +146,8 @@ export function createDbTabs(deps: {
   copyToClipboard: (text: string) => Promise<void>;
   /** 少しの間だけ出る短い知らせ */
   showToast: (text: string) => void;
+  /** 手元の PC の config.local.toml の DB の接続を読む・書く（#486。殻の config_db.rs） */
+  configDb: DbConfigFiles;
 }) {
   const { store, focusTerminal } = deps;
   const { sessions, states, targets, labelOf, colors } = deps.sessions;
@@ -172,7 +189,7 @@ export function createDbTabs(deps: {
   const runOf = (id: string): DbRun => runs()[id] ?? EMPTY_RUN;
   /** タブ id の結果の場所に出している結果のタブ（まだ実行していなければ undefined） */
   const shownOf = (id: string) => activeTab(untrack(runs)[id] ?? EMPTY_RUN);
-  /** 結果のタブの名前（窓の中で重ならない。テーブルの構造（structureController.ts）も、この名前ごとに持つ） */
+  /** 結果のタブの名前（Dialog の中で重ならない。テーブルの構造（structureController.ts）も、この名前ごとに持つ） */
   let resultTabs = 0;
   const newResultTabId = () => `r${++resultTabs}`;
   /** 結果のタブ tab を持つ DB のタブの id（無ければ undefined）。 */
@@ -199,10 +216,13 @@ export function createDbTabs(deps: {
     if (untrack(runs)[id]?.preview !== tab) return;
     setRun(id, (cur) => keepTab(cur, tab));
   }
-  /** 結果のタブを step（1 は次、-1 は前）だけ動かす。端では動かない。 */
-  function stepResultTab(id: string, step: 1 | -1) {
-    const to = stepTab(untrack(runs)[id] ?? EMPTY_RUN, step);
-    if (to !== undefined) showResult(id, to);
+  /** 結果のタブを step（1 は次、-1 は前）だけ動かす。端では動かない（動かなければ false。`kisui db result` が伝える）。 */
+  function stepResultTab(id: string, step: 1 | -1): boolean {
+    const r = untrack(runs)[id] ?? EMPTY_RUN;
+    const to = stepTab(r, step);
+    if (to === undefined || to === r.active) return false;
+    showResult(id, to);
+    return true;
   }
   /**
    * タブ id の結果のタブ tab（省くと、出しているタブ）を閉じる。その文を実行している最中なら取り消し、順に実行している
@@ -228,7 +248,7 @@ export function createDbTabs(deps: {
     null,
   );
   let answer: ((p: string | null) => void) | undefined;
-  /** パスワードを聞く窓を出し、答え（やめたら null）を待つ。前に聞いていたものは、やめたことにする。 */
+  /** パスワードを聞く Dialog を出し、答え（やめたら null）を待つ。前に聞いていたものは、やめたことにする。 */
   function askPassword(
     ref: DbRef,
     reason: DbPasswordAsk["reason"],
@@ -246,7 +266,7 @@ export function createDbTabs(deps: {
       });
     });
   }
-  /** パスワードを聞く窓の答え（null はやめた）。答えは覚えない。refocus なら、キーを今のタブ（SQL の入力欄）に戻す。 */
+  /** パスワードを聞く Dialog の答え（null はやめた）。refocus なら、キーを今のタブ（SQL の入力欄）に戻す。 */
   function replyPassword(password: string | null, refocus = true) {
     const a = answer;
     answer = undefined;
@@ -268,9 +288,48 @@ export function createDbTabs(deps: {
     return s;
   }
 
+  // ---- 打って通ったパスワードを覚える（passwords.ts） ----
+  // Window を閉じるまで、メモリにだけ持つ。kisui serve は、Window の接続が切れると覚えたものを忘れるので、つなぎ直したら渡し直す
+  const passwords = new PasswordMemory();
+  /** マシン target の kisui serve に db.remember を送る。 */
+  const sendRemember =
+    (target: string): SendRemember =>
+    async (params) =>
+      sessionFor({ target }).request("db.remember", params);
+  /**
+   * タブ ref の接続の、覚えたパスワードの扱い。db.remember を受けない kisui serve（古い版。つながっていないときも）には
+   * 渡さない：覚えも渡し直しもせず、前と同じに聞くだけ。
+   */
+  function keeperOf(ref: DbRef): PasswordKeeper | undefined {
+    const st = untrack(states)[ref.target];
+    if (st?.kind !== "connected") return undefined;
+    if (!hasCapability(st.hello, DB_REMEMBER_CAPABILITY)) return undefined;
+    return passwordKeeper(passwords, ref, {
+      owner: async () => {
+        const { connections } = await sessionFor(ref).request(
+          "db.connections",
+          {},
+        );
+        const c = connectionOf(connections, ref);
+        return c && passwordOwner(ref.target, c);
+      },
+      send: sendRemember(ref.target),
+    });
+  }
+  // つながった・つなぎ直した（session.hello が通った）マシンに、覚えているパスワードを渡し直す。コーディングエージェントの
+  // kisui db のコマンドが、人の操作を待たずにまた使えるように
+  const helloSeen = new Map<string, HelloResult>();
+  createEffect(
+    on(states, (st) => {
+      for (const target of newlyConnected(helloSeen, st))
+        void handBackAll(passwords, target, sendRemember(target));
+    }),
+  );
+
   /**
    * タブ ref の接続に、DB の要求を送る。kisui serve が password_required を返したら、パスワードを聞いて、
-   * それを付けて送り直す（DB が断ったら、また聞く）。聞く窓をやめたら PasswordCancelled を投げる。
+   * それを付けて送り直す（DB が断ったら、また聞く）。聞く Dialog をやめたら PasswordCancelled を投げる。
+   * 前に打って通ったパスワードを覚えていれば、聞かずに 1 度だけ、kisui serve に渡し直して送り直す（model.ts の withPassword）。
    * SQL の実行（run）が使う。スキーマの一覧（#348）のような、ほかの db.* の要求も、これで送れば同じ流れになる。
    */
   async function request<M extends DbMethod>(
@@ -287,6 +346,7 @@ export function createDbTabs(deps: {
             : ({ ...params, password } as Requests[M]["params"]),
         ),
       (reason, source) => askPassword(ref, reason, source),
+      keeperOf(ref),
     );
   }
 
@@ -415,7 +475,7 @@ export function createDbTabs(deps: {
 
   /**
    * 実行している間に押したページ送りの向き（タブ id → 押した順）。結果が来たら、1 つずつその向きに送る
-   * （DB のタブの窓の f f f が、読み込みの速さによらず 3 ページ進むように）。実行が失敗した・取り消した・端に着いたら捨てる。
+   * （DB のタブの Dialog の f f f が、読み込みの速さによらず 3 ページ進むように）。実行が失敗した・取り消した・端に着いたら捨てる。
    */
   const queuedSteps = new Map<string, readonly PageStep[]>();
 
@@ -721,20 +781,20 @@ export function createDbTabs(deps: {
     focusTerminal,
   });
 
-  // マシンとの接続が切れたら、そのマシンの頼みは取り下げとして扱う（聞く窓を残さない）
+  // マシンとの接続が切れたら、そのマシンの頼みは取り下げとして扱う（聞く Dialog を残さない）
   createEffect(
     on(states, (st) =>
       proposer.withdrawProposesWhere((t) => st[t]?.kind !== "connected"),
     ),
   );
 
-  // ---- 接続を選ぶ窓 ----
+  // ---- 接続を選ぶ Dialog ----
   const [picker, setPicker] = createSignal<DbPicker | null>(null);
   let pickerGen = 0;
 
   /**
-   * 接続を選ぶ窓を出す（ワークスペースの窓の種類を選ぶ一覧（リーダーの n）の「DB」・サイドバーの「+」のメニューの「DB」）。選んだ接続のタブを、ワークスペース gid
-   * （省くと今のワークスペース）に足す。窓がつないでいる全部のマシンの kisui serve に一覧を聞き、答えた順に足していく。
+   * 接続を選ぶ Dialog を出す（Workspace switcher の、作るタブの種類（リーダーの n）の「DB」・サイドバーの「+」のメニューの「DB」）。選んだ接続のタブを、ワークスペース gid
+   * （省くと今のワークスペース）に足す。Window がつないでいる全部のマシンの kisui serve に一覧を聞き、答えた順に足していく。
    */
   function openPicker(gid?: string) {
     const g = gid ?? untrack(currentGws)?.id;
@@ -742,6 +802,8 @@ export function createDbTabs(deps: {
       cannot(T("cannot.db.title"), T("cannot.db.noWorkspace"));
       return;
     }
+    // 手元の PC の接続を、Dialog から直せるか（#486）。kisui serve の一覧と並べて読む
+    void connections.loadLocal();
     const gen = ++pickerGen;
     const list: MachineConnections[] = [];
     const pending = new Set<string>();
@@ -787,24 +849,84 @@ export function createDbTabs(deps: {
     show();
   }
 
-  /** 接続を選ぶ窓で決めた：その接続の DB のタブを開いて出し、入力欄にキーを向ける。 */
+  // 接続を選ぶ Dialog から、手元の PC の接続を足す・直す・消す（#486。connectionController.ts）。書けたら一覧を聞き直す
+  const connections = createDbConnections({
+    config: deps.configDb,
+    refresh: () => {
+      const p = untrack(picker);
+      if (p) openPicker(p.gws);
+    },
+  });
+
+  /** マシン target の接続 name（variant）の DB のタブをワークスペース gid の最後に足して出す（キーは入力欄に向く）。 */
+  function addTab(
+    gid: string,
+    target: string,
+    name: string,
+    variant?: string,
+  ): DbRef {
+    const ref: DbRef = {
+      kind: "db",
+      id: newDbTabId(),
+      target,
+      connection: name,
+      ...(variant ? { variant } : {}),
+    };
+    setGws((s) => addDb(s, gid, ref));
+    deps.activateTab(gid, ref);
+    return ref;
+  }
+
+  /** 接続を選ぶ Dialog で決めた：その接続の DB のタブを開いて出し、入力欄にキーを向ける。 */
   function choose(c: DbChoice) {
     const p = untrack(picker);
     pickerGen++;
     setPicker(null);
     if (!p) return;
-    const ref: DbRef = {
-      kind: "db",
-      id: newDbTabId(),
-      target: c.target,
-      connection: c.connection.name,
-      ...(c.connection.variant ? { variant: c.connection.variant } : {}),
-    };
-    setGws((s) => addDb(s, p.gws, ref));
-    deps.activateTab(p.gws, ref);
+    addTab(p.gws, c.target, c.connection.name, c.connection.variant);
   }
 
-  /** 接続を選ぶ窓をやめる（キーを今のペインに戻す）。 */
+  /**
+   * `kisui db open`：マシン target の設定にある接続 name（variant）の DB のタブを、ワークスペース gid に足して出す（db.open のキー
+   * と同じ）。そのマシンの kisui serve に接続の一覧を聞き、無ければ投げる。足したタブを返す。
+   */
+  async function openConnection(
+    gid: string,
+    target: string,
+    name: string,
+    variant?: string,
+  ): Promise<DbRef> {
+    const { connections } = await sessionFor({ target }).request(
+      "db.connections",
+      {},
+    );
+    if (!connectionOf(connections, { connection: name, variant }))
+      throw new Error(T("db.err.noConnection"));
+    return addTab(gid, target, name, variant);
+  }
+
+  /**
+   * タブ id の接続で、コーディングエージェントに許していること（`kisui db connections` の RUN と、ログインする DB のユーザー）。
+   * run は、SQL を実行してよい段階（強めている間は強めた先）。sameUser は、エージェントのユーザー（権限の agent-user）が接続の user と
+   * 同じか：違えば、エージェントが読めない行を人が接続の user で出していることがある。
+   * 結果や履歴を Pane に返す `kisui db export`・`kisui db history` が、エージェントに許していない中身を返さないために聞く。
+   * 聞けなかった・接続が設定に無ければ投げる。権限を知らない古い kisui serve は、何も許さない（none）。
+   */
+  async function agentAccessOf(
+    id: string,
+  ): Promise<{ run: DbPermissionRun; sameUser: boolean }> {
+    const ref = refOf(id);
+    if (!ref) throw new Error(T("db.err.noConnection"));
+    const { connections } = await sessionFor(ref).request("db.connections", {});
+    const c = connectionOf(connections, ref);
+    if (!c) throw new Error(T("db.err.noConnection"));
+    return {
+      run: c.agent?.run ?? "none",
+      sameUser: c.agent?.user === c.user,
+    };
+  }
+
+  /** 接続を選ぶ Dialog をやめる（キーを今のペインに戻す）。 */
   function closePicker() {
     pickerGen++;
     setPicker(null);
@@ -871,7 +993,7 @@ export function createDbTabs(deps: {
     ...tree,
     // テーブルの構造と、結果の場所の切り替え（#379。structureController.ts）。出している結果のタブのもの
     structureOf,
-    /** 結果のタブ tab の構造（テーブルに結び付いていなければ undefined）。出していない結果のタブのものも読める（DB のタブの窓。#458） */
+    /** 結果のタブ tab の構造（テーブルに結び付いていなければ undefined）。出していない結果のタブのものも読める（DB のタブの Dialog。#458） */
     resultStructureOf: (tab: string): DbStructureState | undefined =>
       structures.structureOf(tab),
     showView,
@@ -885,14 +1007,18 @@ export function createDbTabs(deps: {
     ...proposer,
     /** 結果の表で選んだセルの文字をクリップボードに入れる（#372） */
     copyCells: (text: string) => void deps.copyToClipboard(text),
-    /** パスワードを聞いている窓（無ければ null） */
+    /** パスワードを聞いている Dialog（無ければ null） */
     passwordAsk,
     replyPassword: (password: string | null) => replyPassword(password),
-    /** 接続を選ぶ窓（出していなければ null） */
+    /** 接続を選ぶ Dialog（出していなければ null） */
     picker,
     openPicker,
     choose,
     closePicker,
+    openConnection,
+    agentAccessOf,
+    // 接続を選ぶ Dialog から、手元の PC の接続を足す・直す・消す（#486）
+    ...connections,
   };
 }
 

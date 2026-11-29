@@ -1,7 +1,7 @@
 // メインウィンドウの中で、キーの行き先を移す（表示用の状態）。
 // - 今使っているペイン（ターミナル。内蔵ブラウザのタブを出していればそのページ、DB のタブなら SQL の入力欄）へ。
 // - サイドバーのファイルツリー・CHANGES へ（shj の Space e・Space E。閉じているサイドバーは先に開く）。
-// - 内蔵ブラウザのページにキーがあるときに押したリーダー・近道のあと、ページへ戻す。
+// - 内蔵ブラウザのページにキーがあるときに押したリーダー・Shortcut のあと、ページへ戻す。
 // 向ける先の要素は、描いた部品（TerminalGrid・BrowserArea・UrlBar・FindBar）が渡す関数で受け取る。
 import { createEffect, on, onCleanup, untrack, type Accessor } from "solid-js";
 
@@ -31,6 +31,8 @@ export function createFocus(deps: {
   treeVersion: Accessor<number>;
   /** 今のワークスペースで出しているブラウザのタブ（ターミナルのタブを出していれば undefined） */
   shownBrowserTab: Accessor<unknown>;
+  /** 出しているブラウザのタブが、新しいタブのページ（#238。子の webview は無く、検索欄を画面が描く）か */
+  newTabShown: Accessor<boolean>;
   /** 今のワークスペースで出している DB のタブ（#347。出していなければ undefined） */
   shownDbTab: Accessor<unknown>;
   /** 空のワークスペース（#307）を選んでいて、タブが無いことを伝える画面を出しているか */
@@ -142,11 +144,31 @@ export function createFocus(deps: {
     focusInSidebar(() => changesRow(els.nav));
   }
 
+  /** 描かれるのを待って向ける。まず microtask で向け、キーが届かなかった（reached が false）ら、2 フレーム後にもう一度向ける。 */
+  function focusWhenDrawn(go: () => void, reached: () => boolean) {
+    queueMicrotask(() => {
+      go();
+      if (!reached()) requestAnimationFrame(() => requestAnimationFrame(go));
+    });
+  }
+
   /**
    * 今使っているターミナルの欄にキーを向ける。今のワークスペースで内蔵ブラウザのタブを出していれば、そのページに向ける。
    */
   function focusTerminal() {
     if (untrack(shownBrowserTab)) {
+      // 新しいタブのページには、キーを向けるページ（webview）がまだ無い。検索欄に向ける
+      // （Workspace switcher などの Dialog が閉じる・画面が描かれるのを待つ）
+      if (untrack(deps.newTabShown)) {
+        focusWhenDrawn(
+          () => focusUrlBar?.(),
+          () => {
+            const a = document.activeElement;
+            return a instanceof HTMLInputElement && !a.closest("dialog");
+          },
+        );
+        return;
+      }
       focusBrowserPage?.();
       return;
     }
@@ -162,16 +184,14 @@ export function createFocus(deps: {
       return;
     }
     // 足した欄のターミナルが開くのを待つ（作ったばかりのワークスペースは、欄が描かれるまでもう少しかかる）
-    const focus = () => focusActiveTerminal?.();
-    queueMicrotask(() => {
-      focus();
-      if (!els.main?.contains(document.activeElement))
-        requestAnimationFrame(() => requestAnimationFrame(focus));
-    });
+    focusWhenDrawn(
+      () => focusActiveTerminal?.(),
+      () => !!els.main?.contains(document.activeElement),
+    );
   }
 
   /**
-   * ページにキーがあるときにリーダーか近道を押した（殻がキーをこの画面に移してから届く）。そのときの画面のキーの行き先。
+   * ページにキーがあるときにリーダーか Shortcut を押した（殻がキーをこの画面に移してから届く）。そのときの画面のキーの行き先。
    * 押した操作が終わって（リーダーなら出て）も、キーの行き先がそのままなら、ページにキーを戻す
    */
   let pageReturn: Element | null | undefined;
@@ -255,7 +275,7 @@ export function createFocus(deps: {
       focusInSidebar(() =>
         els.nav?.querySelector<HTMLElement>('[data-place="dbTree"]'),
       ),
-    /** URL バー（新しいタブのページなら検索窓）にキーを向ける関数を受け取る（UrlBar・NewTabPage） */
+    /** URL バー（新しいタブのページなら検索欄）にキーを向ける関数を受け取る（UrlBar・NewTabPage） */
     setUrlBarFocus(f: () => void) {
       focusUrlBar = f;
     },

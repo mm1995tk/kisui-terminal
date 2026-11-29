@@ -1,4 +1,4 @@
-// 右のペイン。フォーカスしているワークスペースのターミナル（先頭がプライマリ）を、kisui serve が持つ分割の木の通りに並べる（terminal/）。
+// 右のペイン。フォーカスしているワークスペースのターミナルを、kisui serve が持つ分割の木の通りに並べる（terminal/）。
 // 内蔵ブラウザのタブを出していれば、その場所すべてがそのページになる（browser/。URL バー・新しいタブのページ・ページ内検索もここに重ねる）。
 // 空のワークスペース（#307）を選んでいる間は、タブが無いことを伝える画面（EmptyWorkspace.tsx）で覆う。
 // DB のタブ（#347）を出している間は、その画面（db/DbTabView.tsx）で覆う。
@@ -49,7 +49,7 @@ export function ContentArea(props: {
   labelOf: (target: string) => string;
   bookmarks: Bookmarks;
   focusUi: FocusUi;
-  /** リサイズモードで選んでいる、ペインどうしの境界 */
+  /** リサイズモードで選んでいる、ペインどうしの Pane border */
   litSplit: string | undefined;
   /** フォーカスしているワークスペースのマシンの色 */
   accent: string | undefined;
@@ -81,7 +81,7 @@ export function ContentArea(props: {
     closeFind,
     openUrl,
   } = props.pages;
-  const { bookmarks, chromeBookmarks } = props.bookmarks;
+  const { bookmarks, firefoxBookmarks } = props.bookmarks;
   const { focusTerminal } = props.focusUi;
   return (
     <div
@@ -146,7 +146,7 @@ export function ContentArea(props: {
               <NewTabPage
                 incognito={!!shownBrowserTab()?.incognito}
                 own={bookmarks()}
-                chrome={chromeBookmarks()}
+                firefox={firefoxBookmarks()}
                 failed={props.bookmarks.failed()}
                 onOpen={(url) => submitUrlBar(id, url)}
                 focusRef={(f) => props.focusUi.setUrlBarFocus(f)}
@@ -204,7 +204,7 @@ export function ContentArea(props: {
             onStep={props.proxy.step}
             onSide={props.proxy.toggleSide}
             onBack={() => focusTerminal()}
-            onClose={props.proxy.closePanel}
+            onClose={() => props.proxy.closePanel()}
             onHelp={() => openKeyList("proxy")}
             mac={IS_MAC}
             onEdit={() => void props.proxy.startEdit()}

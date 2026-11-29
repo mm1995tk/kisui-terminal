@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { PLACE_KEYS } from "../commands/placeKeys.ts";
-import { chromeTreeFromLoaded } from "./bookmarkTree.ts";
+import { placeKeys } from "../commands/placeKeys.ts";
+import { firefoxTreeFromLoaded } from "./bookmarkTree.ts";
 import {
   addBookmark,
   bookmarkKey,
-  chromeProblemFromLoaded,
-  chromeProblemKey,
+  firefoxProblemFromLoaded,
+  firefoxProblemKey,
   filterBookmarks,
   fromLoaded,
   MAX_BOOKMARKS,
@@ -103,7 +103,7 @@ describe("ブックマークの一覧のキー（bookmarkKey）", () => {
     assert.deepEqual(bookmarkKey(ev("Enter"), false), { kind: "open" });
     assert.deepEqual(bookmarkKey(ev("d", "c"), false), { kind: "delete" });
     assert.deepEqual(bookmarkKey(ev("D", "c"), false), { kind: "delete" });
-    // 修飾キーの違うものは受けない（Ctrl+Shift+D は右に分ける近道）
+    // 修飾キーの違うものは受けない（Ctrl+Shift+D は右に分ける Shortcut）
     assert.equal(bookmarkKey(ev("D", "cs"), false), null);
     assert.equal(bookmarkKey(ev("d", "m"), false), null);
     assert.equal(bookmarkKey(ev("Enter", "m"), false), null);
@@ -121,7 +121,7 @@ describe("ブックマークの一覧のキー（bookmarkKey）", () => {
   });
 
   it("`?` の一覧の表のキーは、どれも判定が受ける", () => {
-    for (const r of PLACE_KEYS.bookmarks.rows)
+    for (const r of placeKeys().bookmarks.rows)
       for (const p of r.probes)
         assert.notEqual(
           bookmarkKey(ev(p, p === "?" ? "s" : ""), true),
@@ -131,7 +131,7 @@ describe("ブックマークの一覧のキー（bookmarkKey）", () => {
   });
 });
 
-it("Chrome のブックマークの読み込みから、ブックマークと読めなかった理由を取り出す（#265）", () => {
+it("Firefox のブックマークの読み込みから、ブックマークと読めなかった理由を取り出す（#265）", () => {
   const ok = {
     roots: [
       {
@@ -142,9 +142,9 @@ it("Chrome のブックマークの読み込みから、ブックマークと読
     ],
     problem: null,
   };
-  assert.equal(chromeTreeFromLoaded(ok).length, 1);
-  assert.equal(chromeProblemFromLoaded(ok), undefined);
-  assert.equal(chromeProblemFromLoaded([]), undefined);
+  assert.equal(firefoxTreeFromLoaded(ok).length, 1);
+  assert.equal(firefoxProblemFromLoaded(ok), undefined);
+  assert.equal(firefoxProblemFromLoaded([]), undefined);
   const denied = {
     roots: [],
     problem: {
@@ -153,13 +153,13 @@ it("Chrome のブックマークの読み込みから、ブックマークと読
       needsPermission: true,
     },
   };
-  assert.equal(chromeTreeFromLoaded(denied).length, 0);
-  const p = chromeProblemFromLoaded(denied);
+  assert.equal(firefoxTreeFromLoaded(denied).length, 0);
+  const p = firefoxProblemFromLoaded(denied);
   assert.deepEqual(p, denied.problem);
-  assert.equal(chromeProblemKey(p!), chromeProblemKey({ ...denied.problem }));
+  assert.equal(firefoxProblemKey(p!), firefoxProblemKey({ ...denied.problem }));
   assert.notEqual(
-    chromeProblemKey(p!),
-    chromeProblemKey({ ...denied.problem, reason: "invalid JSON" }),
+    firefoxProblemKey(p!),
+    firefoxProblemKey({ ...denied.problem, reason: "invalid JSON" }),
   );
-  assert.equal(chromeProblemFromLoaded({ problem: { path: 1 } }), undefined);
+  assert.equal(firefoxProblemFromLoaded({ problem: { path: 1 } }), undefined);
 });

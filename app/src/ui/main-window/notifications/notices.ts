@@ -1,4 +1,4 @@
-// 右下に積む知らせを組み立てる（文とボタン）。つながらない・別の GUI に移った・できなかったこと・近道の間違い・使わない passkey_sites の項目・ダウンロード。
+// 右下に積む知らせを組み立てる（文とボタン）。つながらない・別の GUI に移った・できなかったこと・Shortcut の間違い・使わない passkey_sites の項目・ダウンロード。
 // 描くのは Notices.tsx。
 import { T } from "../../../i18n/index.ts";
 import { createMemo, createSignal, type Accessor } from "solid-js";
@@ -8,7 +8,16 @@ import type { DownloadDone } from "../../../features/browser/os.ts";
 import { leaderKeyName } from "../../../features/commands/commands.ts";
 import { IS_MAC } from "../../../features/commands/guiKeys.ts";
 import type { Problem, ReportProblem } from "../../../features/problem.ts";
-import { localNamed } from "../../../features/sessions/machines.ts";
+import {
+  localInAllowPaneTo,
+  localNamed,
+  unknownAllowPaneTo,
+} from "../../../features/sessions/machines.ts";
+import {
+  endPaneGrant,
+  grantUntilText,
+  paneGrants,
+} from "../../../features/sessions/paneGrant.ts";
 import type { Sessions } from "../../../features/sessions/controller.ts";
 import type { SessionState } from "../../../features/sessions/session.ts";
 import {
@@ -19,9 +28,9 @@ import type { Notice } from "./Notices.tsx";
 
 /** 右下に積む知らせの並びを作る（古い順）。元の状態が同じ間は、同じ知らせのオブジェクトを返す（描き直さないため）。 */
 export function createNotices(deps: {
-  /** 設定の [gui.shortcuts] の間違い（あればお知らせに出す） */
+  /** 設定の [gui.shortcuts] の間違い（あれば Notice に出す） */
   shortcutProblems: string[] | undefined;
-  /** 設定の [gui.browser] passkey_sites の、公開サフィックスなので使わない項目（あればお知らせに出す） */
+  /** 設定の [gui.browser] passkey_sites の、公開サフィックスなので使わない項目（あれば Notice に出す） */
   passkeyRejected: string[] | undefined;
   /** できなかったこと（無ければ null） */
   focusError: Accessor<Problem | null>;
@@ -114,6 +123,78 @@ export function createNotices(deps: {
     }
     return localCache.notice;
   }
+  // allow_pane_to に書いた、どのマシンの名前でもない語（書き間違い）。閉じたら、同じ並びの間は出さない
+  const [allowPaneToDismissed, setAllowPaneToDismissed] = createSignal("");
+  let allowPaneToCache: { key: string; notice: Notice } | undefined;
+  function allowPaneToNotice(): Notice | undefined {
+    const lines = unknownAllowPaneTo(deps.sessions.machines()).map(
+      (u) => `${u.machine}: ${u.names.join(", ")}`,
+    );
+    const key = lines.join("\n");
+    if (lines.length === 0 || allowPaneToDismissed() === key) return undefined;
+    if (allowPaneToCache?.key !== key) {
+      const close = () => setAllowPaneToDismissed(key);
+      allowPaneToCache = {
+        key,
+        notice: {
+          title: T("notice.allowPaneTo.title"),
+          text: T("notice.allowPaneTo.text"),
+          error: key,
+          primary: { label: T("button.close"), run: close },
+          dismiss: close,
+        },
+      };
+    }
+    return allowPaneToCache.notice;
+  }
+  // allow_pane_to に書いた local（効かない。手元の PC のペインの操作は、時間を決めて許す）。閉じたら、同じ並びの間は出さない
+  const [allowLocalDismissed, setAllowLocalDismissed] = createSignal("");
+  let allowLocalCache: { key: string; notice: Notice } | undefined;
+  function allowLocalNotice(): Notice | undefined {
+    const key = localInAllowPaneTo(deps.sessions.machines()).join(", ");
+    if (key === "" || allowLocalDismissed() === key) return undefined;
+    if (allowLocalCache?.key !== key) {
+      const close = () => setAllowLocalDismissed(key);
+      allowLocalCache = {
+        key,
+        notice: {
+          title: T("notice.allowPaneToLocal.title"),
+          text: T("notice.allowPaneToLocal.text", {
+            leader: leaderKeyName(IS_MAC),
+          }),
+          error: key,
+          primary: { label: T("button.close"), run: close },
+          dismiss: close,
+        },
+      };
+    }
+    return allowLocalCache.notice;
+  }
+  // 手元の PC のペインの操作を、時間を決めて許している間の知らせ（マシンごと。許している間は出したままにし、閉じさせない。
+  // 毎秒描き直さないよう、残りの時間ではなく終わる時刻を出し、終わる時刻が同じ間は同じオブジェクトを返す）
+  const grantNotices = new Map<string, { until: number; notice: Notice }>();
+  function grantNoticeList(): Notice[] {
+    const granted = paneGrants();
+    for (const t of [...grantNotices.keys()])
+      if (granted[t] === undefined) grantNotices.delete(t);
+    return Object.entries(granted).map(([target, until]) => {
+      const had = grantNotices.get(target);
+      if (had?.until === until) return had.notice;
+      const notice: Notice = {
+        title: T("notice.paneGrant.title", {
+          machine: labelOf(target),
+          until: grantUntilText(until),
+        }),
+        text: T("notice.paneGrant.text"),
+        primary: {
+          label: T("paneGrant.end"),
+          run: () => endPaneGrant(target),
+        },
+      };
+      grantNotices.set(target, { until, notice });
+      return notice;
+    });
+  }
   const [passkeyDismissed, setPasskeyDismissed] = createSignal(false);
   const passkeyNotice: Notice | undefined = deps.passkeyRejected?.length
     ? {
@@ -136,6 +217,11 @@ export function createNotices(deps: {
     if (shortcutNotice && !shortcutDismissed()) out.push(shortcutNotice);
     const local = localNotice();
     if (local) out.push(local);
+    const allowPaneTo = allowPaneToNotice();
+    if (allowPaneTo) out.push(allowPaneTo);
+    const allowLocal = allowLocalNotice();
+    if (allowLocal) out.push(allowLocal);
+    out.push(...grantNoticeList());
     if (passkeyNotice && !passkeyDismissed()) out.push(passkeyNotice);
     const err = focusError();
     if (err) {
@@ -156,7 +242,7 @@ export function createNotices(deps: {
       out.push(focusNotice.notice);
     }
     for (const [t, st] of Object.entries(states())) {
-      // 足している最中のマシンの失敗は、窓に出す
+      // 足している最中のマシンの失敗は、Dialog に出す
       if (!targets().includes(t)) continue;
       if (dismissed().has(st)) continue;
       if (!noticeOf.has(st)) noticeOf.set(st, makeNotice(t, st));

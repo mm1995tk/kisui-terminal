@@ -5,7 +5,7 @@ package server
 // PTY の出力は Screen に変換せず、そのまま term.output で流す（ui/tui/vt は使わない）。
 // 出力は 1 ターミナルにつき最大 1 MiB のリングバッファに溜め、seq はそのバイト数の累計。
 // GUI が term.ack で返した seq から 256 KiB より先は送らない。止まっても PTY は読み続け、
-// 溢れた分は捨てる。リングバッファは、この送り出し（ack の窓）のためだけに持つ。
+// 溢れた分は捨てる。リングバッファは、この送り出し（ack の範囲）のためだけに持つ。
 //
 // GUI が取り直す（つなぎ直し・溢れて欠けた）ときは、過去のバイト列は流さず、欄ごとの画面の状態
 // （screen.go の coneko-term）の書き出しを term.attach で返す。過去の出力に入っている端末への問い合わせ
@@ -119,26 +119,28 @@ type terminal struct {
 	// inputMu は kisui pane send / keys の入力を 1 つずつにする（2 つの頼みの文字とキーが混ざらないように）。
 	inputMu sync.Mutex
 
-	mu      sync.Mutex
-	cwd     string // シェルの今の cwd（workspace.go が更新）
-	wsID    string // 属するワークスペース（作るときに決まり、cwd が変わっても変わらない）
-	primary bool   // ワークスペースのプライマリターミナル
-	// keepOnExit は、プライマリで動いているのが kisui pane open のコマンド（シェルではない）。終わっても欄を閉じず、
-	// 出力を残す（wsManager.primaryExited）。term.restart でシェルを始めたら false
+	mu   sync.Mutex
+	cwd  string // シェルの今の cwd（workspace.go が更新）
+	wsID string // 属するワークスペース（作るときに決まり、cwd が変わっても変わらない）
+	// keepOnExit は、終わってもペインを閉じない印。動いているのが kisui pane open のコマンド（シェルではない）のペインに付く。
+	// 終わっても出力を残す（wsManager.termExited）。term.restart でシェルを始めたら false
 	keepOnExit bool
 	token      string // 欄の中のコマンド（kisui open など）が名乗る秘密（panecmd.EnvToken）。古い版から引き継いだターミナルでは空
 	cols, rows int
 	title      string
 	name       string // 欄の名前（kisui pane title。空なら無い）。OSC のタイトル（title）とは別
-	alive      bool
-	ring       []byte // 循環バッファ。直近 ringSize バイトが入っている
-	total      int64  // これまでに読んだバイト数（seq）
-	sent       int64  // ここまで送った
-	acked      int64  // GUI が処理したと言ったところ
-	osc        oscScan
-	modes      modeScan    // 送り方に関わるモード（panesend.go）
-	feed       *screenFeed // 画面の状態を持つ coneko-term（screen.go）。term.attach はこの書き出しを返す
-	base       int64       // リングに入っている一番古い seq の下限（引き継いだときは、受け取ったリングの先頭）
+	// ancestors は、このペインを作ったペインの系譜（古いほうから。panereach.go）。作るときに決まり、変わらない。
+	// この serve のペインは Server が空。人が Window で開いたペインは空
+	ancestors []paneOrigin
+	alive     bool
+	ring      []byte // 循環バッファ。直近 ringSize バイトが入っている
+	total     int64  // これまでに読んだバイト数（seq）
+	sent      int64  // ここまで送った
+	acked     int64  // GUI が処理したと言ったところ
+	osc       oscScan
+	modes     modeScan    // 送り方に関わるモード（panesend.go）
+	feed      *screenFeed // 画面の状態を持つ coneko-term（screen.go）。term.attach はこの書き出しを返す
+	base      int64       // リングに入っている一番古い seq の下限（引き継いだときは、受け取ったリングの先頭）
 
 	pumpDone chan struct{} // 今の pump が終わると閉じる。pump が無ければ nil（mu で守る）
 	pause    pauser        // 引き継ぎ（handover.go）のために pump を止める
@@ -176,7 +178,7 @@ func (t *terminal) info() map[string]any {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	return map[string]any{
-		"termId": t.id, "pid": t.pid, "cwd": t.cwd, "workspaceId": t.wsID, "primary": t.primary,
+		"termId": t.id, "pid": t.pid, "cwd": t.cwd, "workspaceId": t.wsID,
 		"title": t.title, "cols": t.cols, "rows": t.rows, "alive": t.alive,
 	}
 }
@@ -228,12 +230,16 @@ func (t *terminal) busy() bool {
 type termStart struct {
 	cols, rows int
 	dir        string // 始めるフォルダ
-	shell      string
+	shell      string // 始めるシェル（実行できるファイルの絶対パス）。空なら、ワークスペースが覚えているシェル（shell.go）
 	env        []string
 	wsID       string
-	primary    bool
-	argv       []string // 空でなければ、シェルの代わりに動かすコマンド（kisui pane split・kisui pane open のコマンド）。分割した欄は終わると閉じ、プライマリは残る（keepOnExit）
-	name       string   // 欄の名前（kisui pane split --name）。呼ぶ側が nameMu を持って、重ならないことを確かめておく
+	argv       []string // 空でなければ、シェルの代わりに動かすコマンド（kisui pane split・kisui pane open のコマンド）
+	// keepOnExit は、終わってもペインを閉じず、出力を残す印（terminal.keepOnExit）。付けるのは呼ぶ側で、kisui pane open の
+	// コマンドのペインだけ（wsManager.createLocked）。付けなければ、終わるとペインを閉じる（シェルと、kisui pane split のコマンド）
+	keepOnExit bool
+	name       string // 欄の名前（kisui pane split --name）。呼ぶ側が nameMu を持って、重ならないことを確かめておく
+	// ancestors は、このペインを作ったペインの系譜（panereach.go。人が Window で開いたペインは空）
+	ancestors []paneOrigin
 }
 
 // start はシェルを始めてターミナルを足す。ワークスペースの一覧は作り直さない（呼ぶ側がする）。
@@ -243,7 +249,7 @@ func (m *termManager) start(a termStart) (*terminal, error) {
 	}
 	sh := a.shell
 	if sh == "" {
-		sh = term.DefaultShell()
+		sh = m.srv.ws.rememberedShell(a.wsID)
 	}
 	m.mu.Lock()
 	if m.closed {
@@ -254,10 +260,10 @@ func (m *termManager) start(a termStart) (*terminal, error) {
 	// （頼まれた env を後ろに置くので、同じ名前は頼まれた方が勝つ）
 	env := append(m.srv.proxy.envFor(a.wsID), a.env...)
 	// 起動する shj が自分で名乗れるように、すべての欄に渡す（値はその欄の id。KISUI_PANE と同じ。この下で振る番号）。
-	// 分割した欄は、プライマリのシェルが終わって昇格したあとに名乗れるように。昇格の前は claimShj が断る。
+	// どの欄の shj でも名乗れる（#551）。
 	env = append(slices.Clone(env), ctl.EnvGUIPrimary+"="+fmt.Sprintf("t%d", m.next+1))
 	if a.wsID != "" {
-		// 同じワークスペースのどのターミナルからも、プライマリの shj に届くように（ctl.GUILinkPath）。
+		// 同じワークスペースのどのターミナルからも、連携している shj に届くように（ctl.GUILinkPath。どの shj に向けるかは wsState.relink）。
 		env = append(slices.Clone(env), ctl.EnvGUIWorkspace+"="+a.wsID)
 	}
 	// 欄の中のコマンド（kisui open など。panecmd）が serve に話しかけるための、ソケット・ターミナルの id・秘密。
@@ -279,7 +285,7 @@ func (m *termManager) start(a termStart) (*terminal, error) {
 		sh, args = a.argv[0], a.argv[1:]
 		env = withKisuiPath(env, dirs)
 	} else {
-		args, env = bundledShellWith(sh, env, dirs)
+		args, env = bundledShellWith(sh, shellEnv(sh, env), dirs)
 	}
 	sess, err := term.Start(term.Options{Shell: sh, Args: args, Dir: a.dir, Env: env, Cols: a.cols, Rows: a.rows})
 	if err != nil {
@@ -291,18 +297,18 @@ func (m *termManager) start(a termStart) (*terminal, error) {
 	t := &terminal{
 		mgr: m, id: fmt.Sprintf("t%d", m.next), pid: sess.Pid(),
 		ptmx: ptmx, cmd: cmd, process: cmd.Process, cols: a.cols, rows: a.rows, alive: true,
-		ring: make([]byte, ringSize), wsID: a.wsID, primary: a.primary, keepOnExit: a.primary && len(a.argv) > 0, token: token, name: a.name,
+		ring: make([]byte, ringSize), wsID: a.wsID, keepOnExit: a.keepOnExit, token: token, name: a.name, ancestors: a.ancestors,
 		feed: newScreenFeed(m.srv.log, a.rows, a.cols),
 	}
 	t.cwd = normalizePath(a.dir) // 以後 cwd の変化を見るので、読み取った値（実パス）に合わせる
 	m.terms[t.id] = t
 	t.startPump()
 	m.mu.Unlock()
-	m.srv.log.Info("term created", "termId", t.id, "pid", t.pid, "shell", sh, "cwd", a.dir, "workspace", a.wsID, "primary", a.primary)
+	m.srv.log.Info("term created", "termId", t.id, "pid", t.pid, "shell", sh, "cwd", a.dir, "workspace", a.wsID, "keepOnExit", a.keepOnExit)
 	return t, nil
 }
 
-// create は term.create。分割したターミナルを足す。
+// create は term.create。ワークスペースにターミナルのペインを足す。
 func (m *termManager) create(p termCreateParams) (any, error) {
 	if p.Cols <= 0 || p.Rows <= 0 || p.Cols > maxTermDim || p.Rows > maxTermDim {
 		return nil, rpc.Errorf(rpc.CodeInvalidParams, "cols and rows must be 1..%d", maxTermDim)
@@ -314,13 +320,6 @@ func (m *termManager) create(p termCreateParams) (any, error) {
 		}
 		env = append(env, k+"="+v)
 	}
-	dir, ok := m.srv.ws.folderOf(p.WorkspaceID)
-	if !ok {
-		return nil, rpc.Errorf(rpc.CodeNotFound, "no such workspace: %s", p.WorkspaceID)
-	}
-	// 足す場所を決めるのと作るのを、recompute と同じロックで 1 つずつにする
-	m.srv.ws.recomputeMu.Lock()
-	defer m.srv.ws.recomputeMu.Unlock()
 	var want splitParams
 	if p.Split != nil {
 		want = *p.Split
@@ -328,6 +327,15 @@ func (m *termManager) create(p termCreateParams) (any, error) {
 			return nil, rpc.Errorf(rpc.CodeInvalidParams, "split.target is required")
 		}
 	}
+	// 始めるフォルダは、分けるペイン（split.target）のシェルの cwd。split が無い（古い Window）・ターミナルでないペインを
+	// 分けるときは、フォーカスしているペインの cwd（focus.go の paneDir）
+	dir, ok := m.srv.ws.paneDir(p.WorkspaceID, want.Target)
+	if !ok {
+		return nil, rpc.Errorf(rpc.CodeNotFound, "no such workspace: %s", p.WorkspaceID)
+	}
+	// 足す場所を決めるのと作るのを、recompute と同じロックで 1 つずつにする
+	m.srv.ws.recomputeMu.Lock()
+	defer m.srv.ws.recomputeMu.Unlock()
 	target, sdir, perr := m.srv.ws.planSplit(p.WorkspaceID, want.Target, want.Dir)
 	if perr != nil {
 		code := rpc.CodeBusy
@@ -339,10 +347,15 @@ func (m *termManager) create(p termCreateParams) (any, error) {
 		}
 		return nil, rpc.Errorf(code, "%v", perr)
 	}
-	t, err := m.start(termStart{cols: p.Cols, rows: p.Rows, dir: dir, shell: p.Shell, env: env, wsID: p.WorkspaceID})
+	sh, serr := m.srv.ws.shellFor(p.WorkspaceID, p.Shell)
+	if serr != nil {
+		return nil, serr
+	}
+	t, err := m.start(termStart{cols: p.Cols, rows: p.Rows, dir: dir, shell: sh, env: env, wsID: p.WorkspaceID})
 	if err != nil {
 		return nil, err
 	}
+	m.srv.ws.rememberShell(p.WorkspaceID, p.Shell)
 	m.srv.ws.placePane(p.WorkspaceID, target, sdir, t.id)
 	m.srv.ws.recomputeLocked()
 	t.mu.Lock()
@@ -350,7 +363,7 @@ func (m *termManager) create(p termCreateParams) (any, error) {
 	return map[string]any{"termId": t.id, "pid": t.pid, "cwd": t.cwd}, nil
 }
 
-// closeWorkspace はワークスペースのターミナル（プライマリと分割）を全部終わらせて忘れる。
+// closeWorkspace はワークスペースのターミナルを全部終わらせて忘れる。
 func (m *termManager) closeWorkspace(wsID string) {
 	m.mu.Lock()
 	var mine []*terminal
@@ -372,32 +385,36 @@ func (m *termManager) closeWorkspace(wsID string) {
 	}
 }
 
-// restart は終わったプライマリターミナルに新しいシェルを始める（termId はそのまま）。
-func (m *termManager) restart(t *terminal) (any, error) {
+// restart は、コマンドが終わっても残したペイン（keepOnExit）に新しいシェルを始める（termId はそのまま）。フォルダは、
+// そのペインの最後の cwd。shell は Window が渡したシェル（nil なら渡していない。shell.go）。残したペインでなければ断る
+// （ほかのペインは、終わると serve が閉じるので、始め直すものが無い）。
+func (m *termManager) restart(t *terminal, shell *string) (any, error) {
 	t.mu.Lock()
-	primary, alive, wsID, cols, rows := t.primary, t.alive, t.wsID, t.cols, t.rows
+	keep, alive, wsID, cols, rows, dir := t.keepOnExit, t.alive, t.wsID, t.cols, t.rows, t.cwd
 	t.mu.Unlock()
-	if !primary {
-		return nil, rpc.Errorf(rpc.CodeDenied, "only a primary terminal can be restarted: %s", t.id)
-	}
 	if alive {
 		return nil, rpc.Errorf(rpc.CodeBusy, "the shell is still running: %s", t.id)
 	}
-	dir, ok := m.srv.ws.folderOf(wsID)
-	if !ok {
+	if !keep {
+		return nil, rpc.Errorf(rpc.CodeDenied, "only a pane kept after its command ended can be restarted: %s", t.id)
+	}
+	if !m.srv.ws.has(wsID) {
 		return nil, rpc.Errorf(rpc.CodeNotFound, "no such workspace: %s", wsID)
 	}
-	if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
+	if fi, err := os.Stat(dir); dir == "" || err != nil || !fi.IsDir() {
 		// フォルダが無くなっていたら、start_dir（それも無ければ ~）で始める。
 		dir = m.srv.ws.startDir()
+	}
+	sh, serr := m.srv.ws.shellFor(wsID, shell)
+	if serr != nil {
+		return nil, serr
 	}
 	m.mu.Lock()
 	if m.closed || m.terms[t.id] != t {
 		m.mu.Unlock()
 		return nil, rpc.Errorf(rpc.CodeNotFound, "no such terminal: %s", t.id)
 	}
-	sh := term.DefaultShell()
-	args, env := bundledShell(sh, append(m.srv.proxy.envFor(wsID), ctl.EnvGUIPrimary+"="+t.id, ctl.EnvGUIWorkspace+"="+wsID))
+	args, env := bundledShell(sh, shellEnv(sh, append(m.srv.proxy.envFor(wsID), ctl.EnvGUIPrimary+"="+t.id, ctl.EnvGUIWorkspace+"="+wsID)))
 	sess, err := term.Start(term.Options{Shell: sh, Args: args, Dir: dir, Env: env, Cols: cols, Rows: rows})
 	if err != nil {
 		m.mu.Unlock()
@@ -406,13 +423,16 @@ func (m *termManager) restart(t *terminal) (any, error) {
 	ptmx, cmd := pollable(sess.File(), m.srv.log), sess.Cmd()
 	t.mu.Lock()
 	t.ptmx, t.cmd, t.process, t.pid, t.alive = ptmx, cmd, cmd.Process, sess.Pid(), true
-	t.keepOnExit = false // 始めたのはシェル。終わればタブを閉じる
+	t.keepOnExit = false // 始めたのはシェル。終わればペインを閉じる
 	t.cwd = normalizePath(dir)
 	t.osc = oscScan{}
 	cwd, pid := t.cwd, t.pid
 	t.mu.Unlock()
 	t.startPump()
 	m.mu.Unlock()
+	m.srv.ws.recomputeMu.Lock()
+	m.srv.ws.rememberShell(wsID, shell)
+	m.srv.ws.recomputeMu.Unlock()
 	m.srv.log.Info("term restarted", "termId", t.id, "pid", pid, "cwd", dir)
 	return map[string]any{"pid": pid, "cwd": cwd}, nil
 }
@@ -493,9 +513,9 @@ func (t *terminal) pump(ptmx *os.File, cmd *exec.Cmd, p *os.Process) {
 	}
 	t.mu.Unlock()
 	t.flush() // 最後の出力が先に届くように
-	// プライマリのシェルが終わったら、分割したターミナルの 1 つをプライマリにして元の欄を閉じる。
-	// 分割したターミナルが無ければ、ワークスペース（画面ではターミナルのタブ）を閉じる（kisui pane open のコマンドは残す）
-	t.mgr.srv.ws.primaryExited(t)
+	// 終わったペインを閉じる。ワークスペースの最後のターミナルだったら、ワークスペース（画面ではターミナルのタブ）を閉じる
+	// （kisui pane open のコマンドのペインは残す）
+	t.mgr.srv.ws.termExited(t)
 	t.mgr.srv.notifyOwner("term.exit", exit)
 	t.mgr.srv.ws.recompute()
 	t.mgr.srv.log.Info("term exited", "termId", t.id, "code", exit["code"])
@@ -579,7 +599,7 @@ func (t *terminal) flush() {
 	defer t.sendMu.Unlock()
 	for {
 		t.mu.Lock()
-		// 窓は ack 済みか、リングに残っている先頭のどちらか進んだ方から数える。溢れて捨てられた分は
+		// 範囲は ack 済みか、リングに残っている先頭のどちらか進んだ方から数える。溢れて捨てられた分は
 		// GUI が受け取れず ack も進められないので、ack だけを基準にすると永久に止まる。
 		// 捨てられた分は seq が飛んで届くので、GUI は欠けを知って term.attach で取り直せる。
 		base := max(t.acked, t.oldest())
@@ -638,11 +658,12 @@ func (t *terminal) attach() (any, error) {
 }
 
 type termCreateParams struct {
-	WorkspaceID string            `json:"workspaceId"`
-	Cols        int               `json:"cols"`
-	Rows        int               `json:"rows"`
-	Shell       string            `json:"shell"`
-	Env         map[string]string `json:"env"`
+	WorkspaceID string `json:"workspaceId"`
+	Cols        int    `json:"cols"`
+	Rows        int    `json:"rows"`
+	// Shell は始めるシェル（shell.go）。無ければ、ワークスペースが覚えているシェル
+	Shell *string           `json:"shell"`
+	Env   map[string]string `json:"env"`
 	// Split は足す場所。無ければ自動（layout.go の autoTarget）
 	Split *splitParams `json:"split,omitempty"`
 }
@@ -703,9 +724,24 @@ func (ss *session) termRequest(req *rpc.Message) (res any, err error, handled bo
 		Rows   int     `json:"rows"`
 		Data   string  `json:"data"`
 		Path   *string `json:"path"`
+		Shell  *string `json:"shell"` // term.restart：始めるシェル（shell.go）
+		// WorkspaceID は term.cd だけ：あれば、termId の代わりに、そのワークスペースのフォーカスしているターミナルのペインに打つ
+		WorkspaceID string `json:"workspaceId"`
 	}
 	if err := json.Unmarshal(req.Params, &p); err != nil {
 		return nil, rpc.Errorf(rpc.CodeInvalidParams, "invalid params: %v", err), true
+	}
+	if req.Method == "term.cd" && p.WorkspaceID != "" {
+		// ツリーの「ここへ移動」は、ツリーの根（フォルダ）を求めた元のペイン（フォーカスしているターミナルのペイン。focus.go）に打つ。
+		// そのシェルが cd すれば、フォルダとツリーが切り替わる。termId は、workspaceId を知らない古い serve のためのもの
+		ft, ok := ss.srv.ws.focusTermOf(p.WorkspaceID)
+		if !ok {
+			return nil, rpc.Errorf(rpc.CodeNotFound, "no such workspace: %s", p.WorkspaceID), true
+		}
+		if ft == nil {
+			return nil, rpc.Errorf(rpc.CodeNotFound, "no terminal pane in the workspace: %s", p.WorkspaceID), true
+		}
+		p.TermID = ft.id
 	}
 	t, err := m.get(p.TermID)
 	if err != nil {
@@ -716,13 +752,10 @@ func (ss *session) termRequest(req *rpc.Message) (res any, err error, handled bo
 		res, err = t.attach()
 		return res, err, true
 	case "term.restart":
-		res, err = m.restart(t)
+		res, err = m.restart(t, p.Shell)
 		return res, err, true
 	case "term.close":
-		if !ss.srv.ws.closeSplit(t.id) {
-			return nil, rpc.Errorf(rpc.CodeDenied, "a primary terminal is closed with its workspace (workspace.close): %s", t.id), true
-		}
-		ss.srv.ws.recompute()
+		ss.srv.ws.closeTerminal(t.id)
 		return struct{}{}, nil, true
 	case "term.resize":
 		if p.Cols <= 0 || p.Rows <= 0 || p.Cols > maxTermDim || p.Rows > maxTermDim {
@@ -890,7 +923,8 @@ func cdInput(path string) []byte {
 	return []byte("\x05\x15cd -- " + shellQuote(path) + "\r")
 }
 
-// closeTerm は分割したターミナルを終わらせて忘れる（term.close と欄を閉じるときで同じ）。呼ぶ側が一覧を作り直す。
+// closeTerm はターミナルを終わらせて忘れる（term.close と欄を閉じるときで同じ）。呼ぶ側が一覧を作り直す。
+// ワークスペースの最後のターミナルかどうかは見ない（見るのは wsManager.closeTerminal）。
 func (m *termManager) closeTerm(id string) {
 	t, err := m.get(id)
 	if err != nil {
