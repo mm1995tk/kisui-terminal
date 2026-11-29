@@ -28,6 +28,15 @@ Run every command from the root of the repository.
 
 ## Conventions
 
+- **Key operations** (the policy; code that does not yet follow it is brought in line by separate issues):
+  1. **Operations go in the Space tree.** Give an operation a key under `Space` (the Space of Helix-mode Normal mode). Put only the operations used most often on the first level and the rest under groups, so the first level stays short and its guide stays readable. An operation that points at a place on the screen (dragging a border, clicking) may be mouse-only.
+  2. **`:` commands may stay.** An operation that has a `:` command also gets a key in the Space tree.
+  3. **Keep the default shortcuts (keys that skip `Space`) few.** The defaults are only `Ctrl+S` (save), `Ctrl+Q` (quit) and ``Ctrl+` `` (show or hide the terminal; it is needed to leave the terminal panel). Users add shortcuts for the operations they use often in `[keys.*]` of `config.toml`.
+  4. **One shortcut per operation.** Do not give the same operation two shortcuts under different names. (A Space-tree key plus one shortcut is fine.)
+  5. **Keep the hands on the home position.** Directions and stepping are `h` `j` `k` `l`. Choosing a row of a list is `Ctrl+J` / `Ctrl+K` (`Down` / `Up` stay too). Do not add new Emacs-style keys (`Ctrl+N` / `Ctrl+P`).
+  6. **Keys of a place go in that place's `?` list.** A key that works only while a place has focus (the file tree, CHANGES, a review card, the suggestion panel) does not overlap the Space tree; list it in what `?` shows in that place. Keys inside the editor (`K` for hover, `Ctrl+C` for a line comment, and so on) are keys of a place too, and do not overlap the Space tree.
+  7. **One table makes both the guide and the keys.** The guide of the Space tree and the keys it actually accepts come from one definition.
+  8. **Names of operations stay in English in the Japanese screen.** The operations in the Space menu, the `?` lists and the command palette, the key hints (`select`, `cancel`, and so on), and the headings of windows and guides are English even when the UI language is Japanese, so that the user and a coding agent point at an operation with the same word. Only sentences (hints, notices, errors, confirmations, descriptions) are Japanese.
 - `README.md` and `README.ja.md` describe the same things. When you change one, change the other.
 - One pull request is one change. Describe what changed and why, and link the issue if there is one.
 - Commit messages and pull request text may be in Japanese or English. The existing history is in Japanese.
