@@ -195,9 +195,9 @@ fn context() -> tauri::Context<tauri::Wry> {
 /// tauri の feature `unstable` では、メインの Window の webview も子の webview として置かれ、Window の大きさが変わるたびに
 /// tauri が大きさを当て直す。そのとき、tao の知らせた大きさ（物理ピクセル。知らせを作った時点の倍率で直したもの）を、知らせを
 /// 受けた時点の倍率で論理ピクセルに戻す。その間に倍率が変わると（全画面の Window が、Retina の Mac と倍率の違う外部
-/// ディスプレイの間で移るとき。外部ディスプレイが省電力から戻るときなど）、画面が Window の何倍もの大きさになり、右と下が
-/// Window からはみ出したまま残る。そこで tauri の当て直しを止め、webview を親の view いっぱいに置いて、親に合わせて
-/// 伸び縮みさせる（点の単位なので、倍率に左右されない）。
+/// ディスプレイの間で移るとき。外部ディスプレイが省電力から戻るときなど）、画面の大きさが 2 つの倍率の比だけずれたまま
+/// 残る（大きくなれば右と下が Window からはみ出し、小さくなれば右と下が空く）。そこで tauri の当て直しを止め、webview を
+/// 親の view いっぱいに置いて、親に合わせて伸び縮みさせる（点の単位なので、倍率に左右されない）。
 #[cfg(target_os = "macos")]
 fn fill_main_window(app: &tauri::App) -> tauri::Result<()> {
     use objc2_app_kit::NSAutoresizingMaskOptions;
