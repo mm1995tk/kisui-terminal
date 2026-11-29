@@ -203,15 +203,19 @@ fn fill_main_window(app: &tauri::App) -> tauri::Result<()> {
     use objc2_app_kit::NSAutoresizingMaskOptions;
 
     let Some(main) = app.get_webview("main") else {
+        eprintln!("kisui-terminal: the screen does not follow the Window's size: no main webview");
         return Ok(());
     };
     main.set_auto_resize(false)?;
     main.with_webview(|pv| {
+        // ここで抜けると、tauri の当て直しは止めたまま、webview は Window に合わなくなる。原因を追えるようにログに残す
         let Some((v, _)) = browser::wk_webview(&pv) else {
+            eprintln!("kisui-terminal: the screen does not follow the Window's size: no WKWebView");
             return;
         };
         // SAFETY: with_webview の閉包はメインスレッドで動く。生きている view の親を読むだけ
         let Some(parent) = (unsafe { v.superview() }) else {
+            eprintln!("kisui-terminal: the screen does not follow the Window's size: the view has no parent");
             return;
         };
         v.setFrame(parent.bounds());
