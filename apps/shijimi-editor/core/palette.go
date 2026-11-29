@@ -25,7 +25,7 @@ type PaletteItem struct {
 	index   int
 }
 
-// Palette is the overlay used for Quick Open (Ctrl+P), the command palette
+// Palette is the overlay used for Quick Open (Space f), the command palette
 // (">" prefix), go-to-line (":" prefix) and free-text prompts.
 type Palette struct {
 	Open  bool

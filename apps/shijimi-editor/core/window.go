@@ -170,15 +170,6 @@ func (a *Core) NormalizeSplit() {
 	}
 }
 
-// toggleEditorSplit is Ctrl+\: split, or go back to one pane.
-func (a *Core) toggleEditorSplit() []Effect {
-	if a.Split {
-		a.closeSplit(true)
-		return nil
-	}
-	return a.SplitOpen()
-}
-
 // openFileHere is OpenFile for commands that act on the focused pane (Ctrl+O,
 // Ctrl+I): a file the other pane shows is swapped into this one.
 func (a *Core) openFileHere(path string) bool {

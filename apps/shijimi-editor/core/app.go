@@ -126,6 +126,7 @@ type Core struct {
 	MsgErr       bool
 	confirmQuit  bool
 	confirmClose bool
+	closeAsked   bool // CloseTab asked the question during this key
 	Follow       bool // scroll to the cursor on next render
 	dragging     bool
 	Hold         holdScroll
@@ -133,7 +134,7 @@ type Core struct {
 	LineFlip     bool // line numbers shown the other way (\ held, or toggled with \)
 
 	single  bool // 単体編集モード: 1 つのファイルだけを開き、閉じたら終了する
-	PrevTab *Tab // the file shown before the current one (ga / Ctrl+Tab)
+	PrevTab *Tab // the file shown before the current one (ga)
 	// side by side editor panes (see window.go): the focused pane shows cur(), the
 	// other one shows other, and pane is the side (0 = left) the focused one is on
 	Split     bool
@@ -262,19 +263,8 @@ func (a *Core) typing() bool {
 }
 
 // singleBlocked reports whether key opens something single-file mode does not
-// have: the file palette, tree, terminal, diff mode, agent panel, or tabs.
-func singleBlocked(key string, typing bool) bool {
-	switch key {
-	case "ctrl+p", "f1", "ctrl+b", "ctrl+`", "ctrl+j", "ctrl+g", "ctrl+e", "ctrl+n",
-		"ctrl+tab", "ctrl+\\", "ctrl+1", "ctrl+2", "alt+a", "alt+i", "alt+r":
-		return true
-	case "ctrl+k":
-		return true
-	case "ctrl+space":
-		return !typing
-	}
-	return false
-}
+// have: the terminal.
+func singleBlocked(key string) bool { return key == "ctrl+`" }
 
 // singleBlockedCommand reports whether the ":" command is unavailable in
 // single-file mode.
@@ -663,6 +653,7 @@ func (a *Core) CloseTab(force bool) []Effect {
 	}
 	if !force && t.dirty() && !a.confirmClose {
 		a.confirmClose = true
+		a.closeAsked = true
 		a.Msg, a.MsgErr = msg.T("app.closeunsaved"), true
 		return nil
 	}
@@ -736,7 +727,7 @@ func (a *Core) dropTab(i int) {
 	a.Tabs = append(a.Tabs[:i], a.Tabs[i+1:]...)
 }
 
-// SwitchLast shows the file shown before the current one (ga / Ctrl+Tab).
+// SwitchLast shows the file shown before the current one (ga).
 func (a *Core) SwitchLast() {
 	i := slices.Index(a.Tabs, a.PrevTab)
 	if a.PrevTab == nil || i < 0 || i == a.Active {
@@ -1045,6 +1036,15 @@ func (a *Core) handleLSPEvent(e lsp.Event) []Effect {
 // region.
 func (a *Core) HandleKey(in Key) []Effect {
 	key := in.String()
+	// The question "discard and close?" is answered by asking to close again, by
+	// any key that does it (Space b d, or a key the user bound to :bc). It ends
+	// with the first key that neither asks again nor continues a Space sequence.
+	a.closeAsked = false
+	defer func() {
+		if !a.closeAsked && key != "q" && key != "esc" && !a.InSpaceTree() {
+			a.confirmClose = false
+		}
+	}()
 	a.Msg = msg.Msg{}
 	if a.sig != nil && (key == "esc" || !a.sigVisible()) {
 		a.closeSignature()
@@ -1059,9 +1059,6 @@ func (a *Core) HandleKey(in Key) []Effect {
 	}
 	if key != "ctrl+q" {
 		a.confirmQuit = false
-	}
-	if key != "ctrl+w" && key != "q" && key != "esc" {
-		a.confirmClose = false
 	}
 
 	if a.Search.Open {
@@ -1141,7 +1138,7 @@ func (a *Core) HandleKey(in Key) []Effect {
 	}
 
 	if a.Focus == FocusTerminal {
-		// The shell owns the keyboard; only these stay global. Ctrl+J is not
+		// The shell owns the keyboard; only these two stay global. Ctrl+J is not
 		// one of them: many terminals send Shift+Enter as LF, which arrives as
 		// ctrl+j, and the program in the shell takes it as a newline.
 		switch key {
@@ -1149,19 +1146,12 @@ func (a *Core) HandleKey(in Key) []Effect {
 			return a.Quit()
 		case "ctrl+`":
 			return a.ToggleTerm()
-		case "alt+i":
-			return a.toggleAgentPanel()
-		case "alt+r":
-			return a.StartResize()
-		case "f1":
-			return a.Pal.Show(a.Root, ">")
 		}
 		a.port.TermKey(in)
 		return nil
 	}
 
-	insert := a.Mode == ModeInsert && a.Focus == FocusEditor
-	if a.single && singleBlocked(key, a.typing()) {
+	if a.single && singleBlocked(key) {
 		return nil
 	}
 	switch key {
@@ -1169,61 +1159,8 @@ func (a *Core) HandleKey(in Key) []Effect {
 		return a.Quit()
 	case "ctrl+s":
 		return a.save()
-	case "ctrl+p":
-		return a.Pal.Show(a.Root, "")
-	case "f1":
-		return a.Pal.Show(a.Root, ">")
-	case "ctrl+k":
-		if !insert {
-			return a.Pal.Show(a.Root, ">")
-		}
-	case "ctrl+b":
-		a.ToggleSide()
-		return nil
 	case "ctrl+`":
 		return a.ToggleTerm()
-	case "ctrl+j", "ctrl+space":
-		// Ctrl+Space is completion wherever the editor accepts typing
-		// (Helix insert mode).
-		if key == "ctrl+j" && a.TermInPane() {
-			a.port.ShowTerm(true)
-			return nil
-		}
-		typing := a.typing()
-		if key == "ctrl+j" || !typing {
-			return a.ToggleTerm()
-		}
-	case "ctrl+g":
-		return a.OpenDiff(BaseHead)
-	case "ctrl+e":
-		if a.Focus == FocusExplorer && len(a.Tabs) > 0 {
-			return a.SetFocus(FocusEditor)
-		}
-		a.SetSide(true)
-		return a.SetFocus(FocusExplorer)
-	case "ctrl+n":
-		if !insert {
-			return a.newFile()
-		}
-	case "ctrl+w":
-		if !insert {
-			return a.CloseTab(false)
-		}
-	case "ctrl+tab":
-		a.SwitchLast()
-		return nil
-	case "ctrl+\\":
-		return a.toggleEditorSplit()
-	case "ctrl+1":
-		return a.FocusPane(0)
-	case "ctrl+2":
-		return a.FocusPane(1)
-	case "alt+a":
-		return a.SendContext()
-	case "alt+i":
-		return a.toggleAgentPanel()
-	case "alt+r":
-		return a.StartResize()
 	}
 
 	switch a.Focus {

@@ -4,22 +4,21 @@ The screen has the same layout as VS Code.
 
 | Place | Contents | Toggle |
 | --- | --- | --- |
-| Left | File tree | `Ctrl+B` |
+| Left | File tree | `Space w b` |
 | Top | Title line (the path of the open file, and ● when unsaved) | — |
 | Center | The contents of the open file: editor, preview, browser, and so on | — |
 | Bottom | Terminal panel | ``Ctrl+` `` |
-| Right | Suggestions panel ([AI agent integration](agent.md)) | `Alt+I` |
+| Right | Suggestions panel ([AI agent integration](agent.md)) | `Space i` |
 | Very bottom | Status bar | — |
 
 While in [diff mode](review.md), a header is added at the top and a help line above the status bar.
 
 ## Moving focus
 
-- `Ctrl+E`: move focus between the file tree and the editor.
-- `Space e` (Helix mode): move to the file tree.
-- `Space g c` (Helix mode): in diff mode, move to CHANGES.
+- `Space e`: move to the file tree.
+- `Space g c`: in diff mode, move to CHANGES.
 - `Esc` in the file tree: go back to the editor.
-- `Alt+I` (also `Space i` in Helix mode): move to the suggestions panel. Press it again to close.
+- `Space i`: move to the suggestions panel. Press it again to close.
 - Clicking with the mouse also moves focus there.
 
 ## Status bar
@@ -30,7 +29,7 @@ On the left, from the left, it shows:
 2. The Git branch name (in the form `⎇ main`)
 3. When focus is not on the editor, the name of that place ("File tree", "Terminal", "Suggestions")
 4. The number of diagnostics (`● errors  ▲ warnings`)
-5. When the suggestions panel is not shown, the number of suggestions (`Suggestions N (Alt+I)`)
+5. When the suggestions panel is not shown, the number of suggestions (`Suggestions N (Space i)`)
 
 On the right, it shows:
 
@@ -40,7 +39,7 @@ On the right, it shows:
 
 ## Resizing panes
 
-Press `Alt+R` to enter resize mode.
+Press `Space w r` to enter resize mode.
 
 | Key | Action |
 | --- | --- |
@@ -65,7 +64,7 @@ The sizes are kept until you quit shijimi.
 
 In kisui-terminal, the border you can move is the one between the sidebar and the terminals to its right. Drag it with the mouse, and double-click it to reset it. `Alt+R` enters resize mode: `←` `→` (`h` `l`) move the border, `=` resets it, and `Esc`, `Enter`, `q` or `Alt+R` leave the mode. The border is drawn in the machine color while it moves. The terminals laid out side by side have no borders to move. kisui-terminal keeps the size when you restart it. kisui-terminal takes `Alt+R` itself, so it does not reach a `shj` in a terminal.
 
-In kisui-terminal, while shj is running in the primary terminal, `Ctrl+Shift+M` (on a Mac, `Cmd+Shift+Enter` too) hides every terminal except the primary and moves the keys to the primary. Press it again to bring them back. While they are hidden, the number of hidden terminals appears at the top right. Hidden terminals keep running and come back as they were. When shj exits, the hidden terminals reappear. The key does nothing while shj is not running in the primary.
+In kisui-terminal, `Ctrl+Shift+M` (on a Mac, `Cmd+Shift+Enter`) hides every terminal pane except the focused one. Press it again to bring them back. Hidden terminals keep running and come back as they were. It works in whichever pane has the focus, whether or not `shj` is running there.
 
 ## Switching files
 
@@ -73,12 +72,10 @@ There is no tab bar. The files you have opened are kept in a list, and only the 
 
 | Key | Action |
 | --- | --- |
-| `Space b b` (Helix mode) / Quick Open | Pick from the open files / any file |
-| `ga` (Helix mode) / `Ctrl+Tab` | Go back and forth between the last file and this one |
+| `Space b b` / Quick Open (`Space f`) | Pick from the open files / any file |
+| `ga` | Go back and forth between the last file and this one |
 | `Ctrl+O` / `Ctrl+I` | Go back / forward to where you jumped from |
-| `Ctrl+W` | Close the current file (remove it from the list) |
-
-`Ctrl+Tab` only reaches shijimi on terminals that support the kitty keyboard protocol. Elsewhere use `ga` or `Space b b`.
+| `Space b d` | Close the current file (remove it from the list) |
 
 ## Split editor
 
@@ -88,17 +85,17 @@ You can split the editor into two panes side by side, to read two files together
 | --- | --- |
 | `Space w v` | Split. The current file stays on the left, and the right pane, which takes the focus, shows the last file (`ga`). If there is none, the file picker opens |
 | `Space w h` / `Space w l` / `Space w w` | Move the focus to the left pane / the right pane / the other pane (also: click or scroll in a pane). In diff mode they move the cursor to the left / right side of the diff |
-| `Space w q` / `Space w o` | Close the split. `q` keeps the other pane's file and `o` (and `Ctrl+\`) keeps the focused pane's file. The closed file stays in the list of open files |
+| `Space w q` / `Space w o` | Close the split. `q` keeps the other pane's file and `o` keeps the focused pane's file. The closed file stays in the list of open files |
 
-`:vsplit` (`:vs`) and `:only` do the same from the command line, and the command palette has them too. (`Ctrl+W` is "close the file", so the Helix `Ctrl+W` window keys are under `Space w` instead.)
+`:vsplit` (`:vs`) and `:only` do the same from the command line, and the command palette has them too.
 
-- `Space b b`, `ga` / `Ctrl+Tab` and `Ctrl+O` / `Ctrl+I` act on the focused pane. Each pane keeps its own last file for `ga`. The other pane is not touched; a file the other pane shows is swapped into this pane.
+- `Space b b`, `ga` and `Ctrl+O` / `Ctrl+I` act on the focused pane. Each pane keeps its own last file for `ga`. The other pane is not touched; a file the other pane shows is swapped into this pane.
 - The same file is never in both panes. Opening a file that the other pane shows (from the file tree, for example) moves the focus to that pane.
-- `Ctrl+W` closes the focused pane's file. The split closes too, and the other file fills the area.
+- `Space b d` closes the focused pane's file. The split closes too, and the other file fills the area.
 - The two panes are the same width (the mouse cannot resize them). The split needs an editor area at least 41 columns wide.
 - In diff mode the editor is one pane, and the split comes back when you leave diff mode. The Markdown preview and images work inside a pane.
 
 ## Command palette
 
-Open the command palette with `F1` or `Ctrl+K` (also `Space ?` in Helix mode).
+Open the command palette with `Space ?`.
 Type part of a name and choose the operation to run. You can run operations whose keys you do not remember from here.

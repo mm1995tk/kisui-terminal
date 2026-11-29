@@ -14,7 +14,7 @@ import (
 func agentSelApp(t *testing.T, log ...core.LogEntry) (*App, layout) {
 	t.Helper()
 	a := newTestApp(t, "x\n")
-	a.HandleKey(core.Key{Code: 'i', Mod: core.ModAlt})
+	keys(a, "space", "i")
 	a.Ag.Log = log
 	a.render()
 	return a, a.layout()

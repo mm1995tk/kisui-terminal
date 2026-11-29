@@ -68,6 +68,9 @@ func (a *Core) leaveAgentPanel() []Effect {
 
 func (a *Core) handleAgentKey(msg Key) []Effect {
 	n := len(a.Suggestions())
+	if a.InSpaceTree() {
+		return a.spaceKey(msg.String())
+	}
 	switch msg.String() {
 	case "j", "down":
 		a.Sg.Sel = Clamp(a.Sg.Sel+1, 0, max(0, n-1))
@@ -93,8 +96,8 @@ func (a *Core) handleAgentKey(msg Key) []Effect {
 		return a.openCmdline(":")
 	case "esc", "tab":
 		return a.leaveAgentPanel()
-	case "alt+i":
-		return a.toggleAgentPanel()
+	case "space":
+		a.Pending = " "
 	}
 	return nil
 }

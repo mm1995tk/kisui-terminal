@@ -4,10 +4,10 @@
 
 | Method | Action |
 | --- | --- |
-| `Ctrl+P` (also `Space f` in Helix mode) | Quick Open. Type part of a file name and pick it |
-| `Space b b` (Helix mode) | Pick from the list of open buffers |
+| `Space f` | Quick Open. Type part of a file name and pick it |
+| `Space b b` | Pick from the list of open buffers |
 | `:o <path>` | Open a file by path |
-| `Ctrl+N` / `:n <path>` | New file (asks for a name; `:n` needs a path) |
+| `Space b n` / `:n <path>` | New file (asks for a name; `:n` needs a path) |
 | `Enter` in the file tree | Open the selected file |
 
 ## Saving
@@ -22,9 +22,9 @@
 
 ## File tree
 
-`Ctrl+B` toggles it. `Ctrl+E` moves focus.
+`Space w b` toggles it. `Space e` moves focus.
 
-A `shj` run in the primary terminal of a kisui-terminal (`kisui serve`) workspace does not show the file tree. The tree is in the sidebar of kisui-terminal, so the editor uses the whole width, and `Ctrl+E` and `:tree` move focus to CHANGES in [diff mode](review.md) and to the editor otherwise. The left side shows only the CHANGES list, and only in diff mode (`Ctrl+B` toggles it). The sidebar of kisui-terminal shows the tree only while a `shj` runs in that workspace's primary terminal. When the `shj` ends, the tree goes away and only the machine and the workspace remain. A `shj` run in a split terminal shows the file tree as usual.
+A `shj` run in a pane of a kisui-terminal (`kisui serve`) workspace does not show the file tree. The tree is in the sidebar of kisui-terminal, so the editor uses the whole width, and `Space e` moves focus to that tree (`:tree` moves focus to CHANGES in [diff mode](review.md) and to the editor otherwise). The left side shows only the CHANGES list, and only in diff mode (`Space w b` toggles it). The sidebar of kisui-terminal shows the tree of the `shj` in the pane that has the focus. When that `shj` ends, the tree goes away and only the machine and the workspace remain.
 
 The sort order is: folders starting with a dot, other folders, files starting with a dot, other files. Within each group, names are sorted by letters, ignoring case.
 

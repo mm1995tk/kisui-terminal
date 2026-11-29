@@ -184,7 +184,7 @@ type PrimaryHello struct {
 // or an image, also while a diff or a preview of it is shown), or "" when there
 // is no tab (the welcome page). Every line is the whole state, not a change.
 //
-// Diff is present while the shj is in diff mode against HEAD (Ctrl+G) and
+// Diff is present while the shj is in diff mode against HEAD (Space g h) and
 // absent otherwise: its presence is the beginning of the diff mode and its
 // absence the end. The diff mode against a pull request (Space g) is reported
 // too, with PrimaryDiff.Base "pr", but only to a kisui that answered with

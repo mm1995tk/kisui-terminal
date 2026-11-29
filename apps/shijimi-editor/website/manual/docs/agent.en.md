@@ -14,11 +14,11 @@ Suggestions are decided by rules. No AI is used, so they appear instantly and co
 
 | Key | Action |
 | --- | --- |
-| `Alt+I` / `Space i` / `:agent` | Move to the panel (opening it if closed). Closes it when you are already in the panel |
+| `Space i` / `:agent` | Move to the panel (opening it if closed). Closes it when you are already in the panel |
 | `Esc` / `Tab` | Return to the editor (the panel stays open) |
 
-- It is closed at startup. Open it with `Alt+I`.
-- When the panel is not shown and there are suggestions, the status line shows "Suggestions N (Alt+I)".
+- It is closed at startup. Open it with `Space i`.
+- When the panel is not shown and there are suggestions, the status line shows "Suggestions N (Space i)".
 - Dragging the border between the panel and the editor with the mouse changes the width.
 
 ### Keys in the panel
@@ -145,8 +145,7 @@ shijimi supports Claude Code's IDE integration protocol, the same protocol used 
 
 Run it with any of these:
 
-- `Space a` (Helix mode)
-- `Alt+A`
+- `Space a`
 - The command palette
 
 The selection (or the cursor line if nothing is selected) is formatted as follows:
@@ -191,8 +190,8 @@ This lets a shell command bound to a key of herdr run `shj exec ":sh hide"`, for
 
 ## Inside herdr, tmux, zellij and cmux
 
-When shijimi runs in herdr (`HERDR_ENV=1`), tmux (`TMUX` set), zellij (`ZELLIJ` set) or cmux on macOS (`CMUX_SURFACE_ID` set) and `[experimental]` `multiplexer` is `true`, ``Ctrl+` ``, `Space t`, `:sh`, `Space a` and `Alt+A` use a pane of the multiplexer instead of the terminal panel ([Terminal](terminal.md#inside-a-terminal-multiplexer)).
-The pane gets the same environment variables, so `claude` started there connects to the IDE integration, and `Space a` / `Alt+A` paste the context into the pane without sending Enter (while connected, `at_mentioned` is sent as before).
+When shijimi runs in herdr (`HERDR_ENV=1`), tmux (`TMUX` set), zellij (`ZELLIJ` set) or cmux on macOS (`CMUX_SURFACE_ID` set) and `[experimental]` `multiplexer` is `true`, ``Ctrl+` ``, `Space t`, `:sh`, `Space a` use a pane of the multiplexer instead of the terminal panel ([Terminal](terminal.md#inside-a-terminal-multiplexer)).
+The pane gets the same environment variables, so `claude` started there connects to the IDE integration, and `Space a` pastes the context into the pane without sending Enter (while connected, `at_mentioned` is sent as before).
 The shell of the pane reports each command's exit code with `shj command-end <code>`, so the suggestion to investigate a failed command still appears.
 
 ## Installing the skill

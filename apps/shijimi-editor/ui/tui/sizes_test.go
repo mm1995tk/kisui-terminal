@@ -26,7 +26,7 @@ func TestSizesFollowMessages(t *testing.T) {
 	same("after the window size")
 
 	rows, cols := a.Core.EditRows(), a.Core.EditorCols()
-	a.Update(core.Key{Code: 'b', Mod: core.ModCtrl}) // the sidebar
+	keys(a, "space", "w", "b") // the sidebar
 	same("after the sidebar toggled")
 	if a.Core.EditorCols() == cols {
 		t.Fatal("the editor area did not change width with the sidebar")

@@ -62,8 +62,8 @@ func TestSplitFocusMovesCommands(t *testing.T) {
 	if a.Pane != 0 || a.Cur().Path() != a.Tabs[0].Path() || a.Other.Path() != ps[0] {
 		t.Fatalf("pane=%d cur=%s", a.Pane, a.Cur().Path())
 	}
-	// Ctrl+2 goes back right
-	a.HandleKey(core.Key{Code: '2', Mod: core.ModCtrl})
+	// Space w l goes back right
+	keys(a, "space", "w", "l")
 	if a.Pane != 1 || a.Cur().Path() != ps[0] {
 		t.Fatalf("pane=%d cur=%s", a.Pane, a.Cur().Path())
 	}
@@ -100,7 +100,7 @@ func TestSplitSwitchLastActsOnFocusedPane(t *testing.T) {
 
 func TestSplitClose(t *testing.T) {
 	a, ps := splitApp(t)
-	a.HandleKey(core.Key{Code: '\\', Mod: core.ModCtrl})
+	keys(a, "space", "w", "o")
 	if a.Split || a.Cur().Path() != ps[0] || a.Other != nil {
 		t.Fatalf("split=%v cur=%s", a.Split, a.Cur().Path())
 	}

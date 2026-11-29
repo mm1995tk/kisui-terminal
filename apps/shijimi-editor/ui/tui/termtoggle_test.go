@@ -31,7 +31,27 @@ func TestTerminalToggleKeys(t *testing.T) {
 	}
 
 	a.Update(ctrlJ)
-	if !a.showTerm || a.Focus != core.FocusTerminal {
-		t.Fatalf("ctrl+j from editor: showTerm=%v focus=%v, want terminal", a.showTerm, a.Focus)
+	// Ctrl+J from the editor is not a shortcut any more (Space t toggles it).
+	if a.showTerm || a.Focus == core.FocusTerminal {
+		t.Fatalf("ctrl+j from editor: showTerm=%v focus=%v, want nothing", a.showTerm, a.Focus)
+	}
+}
+
+// The shortcuts that skip Space are only Ctrl+S, Ctrl+Q and Ctrl+`. The others
+// that used to open something do nothing now (the same operations are in the
+// Space tree).
+func TestRemovedShortcutsDoNothing(t *testing.T) {
+	ctrl := func(r rune) core.Key { return core.Key{Code: r, Mod: core.ModCtrl} }
+	removed := []core.Key{ctrl('p'), ctrl('b'), ctrl('e'), ctrl('j'), ctrl('g'), ctrl('n'), ctrl('w'),
+		ctrl('k'), ctrl('1'), ctrl('2'), ctrl('\\'), {Code: KeyTab, Mod: core.ModCtrl}, {Code: KeyF1},
+		{Code: 'a', Mod: core.ModAlt}, {Code: 'i', Mod: core.ModAlt}, {Code: 'r', Mod: core.ModAlt}}
+	for _, k := range removed {
+		a := newTestApp(t, "hello")
+		a.Focus = core.FocusEditor
+		a.Mode = core.ModeNormal
+		a.Update(k)
+		if a.Pal.Open || a.showTerm || a.Gd.On || a.showAgent || a.Split || len(a.Tabs) != 1 || a.Focus != core.FocusEditor || a.resizeMode {
+			t.Fatalf("%s did something", k)
+		}
 	}
 }

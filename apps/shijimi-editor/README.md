@@ -15,11 +15,11 @@ The UI is in English by default. To switch it to Japanese, set `ui-language = "j
 - **File tree** (shows Git status as M / U / A)
 - **LSP**: diagnostics, completion, hover, signature help, go to definition, references, rename, code actions, symbol list, formatting
 - **LSP configuration** is written in a `languages.toml` that is compatible with Helix's (`.shijimi-editor/languages.toml` or `~/.config/shijimi-editor/languages.toml`). If you are coming from Helix, copy your `languages.toml` to `~/.config/shijimi-editor/`
-- **Diff mode** (`Space g h` / `Ctrl+G` compares the working tree with `HEAD`; `Space g p` / `:pr` compares it with the base of a pull request; `Space g x` switches what is compared, among PR base ← working tree, PR base ← `HEAD` and `HEAD` ← working tree): switches the whole editor to diff mode. Changed files are listed in a tree (CHANGES), and a changed file opens as the **whole file** in a split (or unified) diff. The right side is editable when it is the working tree. The bar on the right edge shows where the changes are, and the parts that changed inside a line are highlighted (see below)
+- **Diff mode** (`Space g h` compares the working tree with `HEAD`; `Space g p` / `:pr` compares it with the base of a pull request; `Space g x` switches what is compared, among PR base ← working tree, PR base ← `HEAD` and `HEAD` ← working tree): switches the whole editor to diff mode. Changed files are listed in a tree (CHANGES), and a changed file opens as the **whole file** in a split (or unified) diff. The right side is editable when it is the working tree. The bar on the right edge shows where the changes are, and the parts that changed inside a line are highlighted (see below)
 - **Image preview** (PNG / JPEG / GIF / BMP / WebP / TIFF)
 - **Markdown preview** (`Space m` / `:preview`): renders headings, lists, code and tables, and shows them beside the buffer you are editing. Press it again to show only the preview at full width. Mermaid code blocks are shown as diagrams, and an image written alone on a line is shown as an image (see below)
-- **Send the current context to an agent** (`Space a` / `Alt+A` / command palette): formats the selection (or the cursor line) as `path:line-line`, the text, and the diagnostics on those lines, and after you check it in a preview, pastes it into the terminal panel (it does not press Enter)
-- **Suggestions panel and ACP** (`Alt+I` / `Space i`): lists suggestions such as "Resolve the conflicts?", "Create a PR?" and "Investigate the cause of the failure?" in the right panel, based on the state of git, LSP and the terminal. When you pick one, it asks an agent over ACP (Agent Client Protocol), shows the progress and the reply in the panel, and shows changes in diff mode. Comments proposed by an AI review are placed as unsent comments
+- **Send the current context to an agent** (`Space a` / command palette): formats the selection (or the cursor line) as `path:line-line`, the text, and the diagnostics on those lines, and after you check it in a preview, pastes it into the terminal panel (it does not press Enter)
+- **Suggestions panel and ACP** (`Space i`): lists suggestions such as "Resolve the conflicts?", "Create a PR?" and "Investigate the cause of the failure?" in the right panel, based on the state of git, LSP and the terminal. When you pick one, it asks an agent over ACP (Agent Client Protocol), shows the progress and the reply in the panel, and shows changes in diff mode. Comments proposed by an AI review are placed as unsent comments
 - **Claude Code IDE integration**: Claude Code running in the terminal panel can get the selection, the open files and the diagnostics, and you approve its changes as a diff (Claude Code writes the file after you approve; see "Agent integration" below)
 - A title line with the open file, syntax highlighting, Quick Open, project-wide search, a terminal panel, mouse support
 
@@ -244,20 +244,13 @@ When you press `Space`, a popup at the bottom right of the editor area lists the
 
 ### Global
 
+The shortcuts that skip `Space` are only these three. Everything else is in the Space menu above (`Space ?` lists it); to give an operation a shortcut, write it in `[keys.normal]` of `config.toml` (for example `":write"`). The other keys go to the editor (`Ctrl+B` pages up, for example).
+
 | Key | Action |
 | --- | --- |
-| `Ctrl+P` | Open a file |
-| `F1` / `Ctrl+K` | Command palette |
-| `Ctrl+B` | Toggle the file tree |
-| `Ctrl+E` | Switch focus between the file tree and the editor |
-| `Ctrl+G` | Open / close diff mode (compared with `HEAD`) |
-| ``Ctrl+` `` / `Ctrl+J` | Toggle the terminal (inside the terminal, only ``Ctrl+` ``) |
-| `Alt+R` | Pane resize mode (`←→` `↑↓` (`hjkl`) move the borders of the focused pane, `<` `>` boundary between the editor and the preview, `=` defaults, `Esc` to finish). You can also drag the borders with the mouse. The sizes are kept until you quit the editor |
 | `Ctrl+S` | Save |
-| `Ctrl+W` | Close the current file (remove it from the list of open files) |
-| `Ctrl+Tab` | Go back and forth between the last file and this one. It needs a terminal that supports the kitty keyboard protocol; elsewhere use `ga` in Helix mode, or `Space b b` |
-| `Ctrl+\` | Split the editor into two panes side by side / close the split (`Ctrl+1` / `Ctrl+2` move the focus). In Helix mode: `Space w v`, `Space w h` `l` `w`, `Space w q` `o`; also `:vsplit` and `:only`. Each pane has its own title line, and `Space b b`, `ga` / `Ctrl+Tab`, `Ctrl+O` / `Ctrl+I` act on the focused pane. At most two panes, side by side; the same file is not shown in both. Not available in diff mode (one pane then; there, `Ctrl+1` / `Ctrl+2` and `Space w h` `l` `w` move the cursor between the left and right sides of the diff) |
 | `Ctrl+Q` | Quit |
+| ``Ctrl+` `` | Toggle the terminal (inside the terminal, too: the terminal has the keyboard, so this is the way out of it) |
 
 ### File tree
 
@@ -277,7 +270,7 @@ The PR base is `git merge-base <PR base> HEAD`. The key you open diff mode with 
 
 | Key | First pair |
 | --- | --- |
-| `Space g h` / `Ctrl+G` / `:gitdiff` | `HEAD` ← working tree |
+| `Space g h` / `:gitdiff` | `HEAD` ← working tree |
 | `Space g p` / `:pr [number]` | PR base ← working tree. Opens the PR of the current branch. For a PR on another branch, run `gh pr checkout` first (needs `gh`) |
 
 - When the current branch has no pull request, only `HEAD` ← working tree is available: `Space g x` says so and stays.
@@ -286,7 +279,7 @@ The PR base is `git merge-base <PR base> HEAD`. The key you open diff mode with 
 - The sidebar is split 7:3 vertically, and **CHANGES** (a tree of the changed files) appears in the lower 3. A folder with a single child is collapsed like `internal/config`. `Tab` moves between it and the file tree.
 - A file without changes opens in the normal editor. A changed file opens as the whole file in **Split** (the left side on the left, the right side on the right). A new file (including an untracked one) opens in a single editor. Lines are not colored, the bar on the right edge turns all green, and the `+N` / `-N` in the file name row at the top remain.
 - When the right side is the working tree, it can be edited and saved as usual. The diff updates right away when you edit. When the right side is `HEAD`, it shows the file as `HEAD` has it and cannot be edited (the file name row says `HEAD · read-only`); you can still move, select, search and copy.
-- The left side (before the change) can hold the cursor too: move to it with `Ctrl+1` (`Space w h`) or a click, select with the same keys and the mouse as on the right, and copy (`y`). It cannot be edited. `Ctrl+2` (`Space w l`) or a click goes back to the right side, and `Space w w` switches. The left side exists in Split only, and not for a new file
+- The left side (before the change) can hold the cursor too: move to it with `Space w h` or a click, select with the same keys and the mouse as on the right, and copy (`y`). It cannot be edited. `Space w l` or a click goes back to the right side, and `Space w w` switches. The left side exists in Split only, and not for a new file
 - You can also switch to **Unified** (`s`, `:gitdiff unified` / `split`, or a click on the file name row).
 - The bar on the right edge of the diff shows where the changes are by color (green: added, red: deleted, blue: modified). The range now shown is brighter, and clicking scrolls to that position.
 - In a line where only a part changed, the changed part is highlighted in a darker color.
@@ -304,7 +297,7 @@ The PR base is `git merge-base <PR base> HEAD`. The key you open diff mode with 
 
 ## Limitations
 
-- The terminal panel is a login shell (`$SHELL -l`) on a PTY. `.zshrc` and the like are read, and `vim` / `top` / `lazygit` work. While it has focus, almost every key goes to the shell (the global ones are only `Ctrl+Q` / ``Ctrl+` `` / `F1` / `Alt+R`). `Ctrl+J` goes to the shell, so you can enter a newline in Claude Code even on a terminal that sends Shift+Enter as LF. There is one terminal (for several, use a multiplexer such as herdr or tmux); when the shell exits the panel closes, and the next time it opens a new shell starts. You can scroll back through the output with the mouse wheel.
+- The terminal panel is a login shell (`$SHELL -l`) on a PTY. `.zshrc` and the like are read, and `vim` / `top` / `lazygit` work. While it has focus, almost every key goes to the shell (the global ones are only `Ctrl+Q` / ``Ctrl+` ``). `Ctrl+J` goes to the shell, so you can enter a newline in Claude Code even on a terminal that sends Shift+Enter as LF. There is one terminal (for several, use a multiplexer such as herdr or tmux); when the shell exits the panel closes, and the next time it opens a new shell starts. You can scroll back through the output with the mouse wheel.
 - Images and mermaid diagrams are drawn with the Kitty graphics protocol. You need a terminal that supports it (Kitty / Ghostty / WezTerm and others).
 
 ## Development
@@ -375,7 +368,7 @@ Tools the agent can use:
 | `checkDocumentDirty` / `saveDocument` | Check for unsaved changes / save |
 
 - Whenever the selection or the cursor moves, it sends `selection_changed`.
-- While connected, `Space a` / `Alt+A` (send the current context to the agent) sends `at_mentioned` instead of pasting. When not connected, it shows the preview and pastes into the terminal as before.
+- While connected, `Space a` (send the current context to the agent) sends `at_mentioned` instead of pasting. When not connected, it shows the preview and pastes into the terminal as before.
 - Connections without an authentication token, and connections from a browser (with an `Origin` header), are refused.
 
 ### Control socket
@@ -397,14 +390,14 @@ When the first argument is `diff` / `exec` / `command-end` / `skill`, it is trea
 
 When shijimi runs in a terminal multiplexer, `[experimental]` `multiplexer` is `true` in `config.toml` (the default is `true` in the nightly build and `false` in the stable build; the old key `herdr` is read as the same key) and the multiplexer is supported, ``Ctrl+` ``, `Space t`, `:sh`, `:sh <command>`, `:run` and `:!` use a pane of the multiplexer instead of the terminal panel. The multiplexer then detects the state of the agents run in the pane, notifies you and restores them.
 
-Which multiplexer is used is set by `multiplexer` in `[terminal]`: `"auto"` (default), `"herdr"`, `"tmux"`, `"zellij"`, `"cmux"`, `"gui"` or `"none"`. `"auto"` takes the panes of kisui-terminal in its primary terminal (see the manual); otherwise it follows the parent processes of shijimi and takes the first multiplexer it finds, that is the innermost one when several are nested (for example tmux inside herdr); with none, the terminal panel is used. `"none"` always uses the terminal panel. herdr, tmux, zellij, cmux (macOS only) and kisui-terminal are supported. Without a supported multiplexer, or with `multiplexer = false`, the terminal panel is used as before.
+Which multiplexer is used is set by `multiplexer` in `[terminal]`: `"auto"` (default), `"herdr"`, `"tmux"`, `"zellij"`, `"cmux"`, `"gui"` or `"none"`. `"auto"` takes the panes of kisui-terminal in a terminal pane of kisui-terminal (see the manual); otherwise it follows the parent processes of shijimi and takes the first multiplexer it finds, that is the innermost one when several are nested (for example tmux inside herdr); with none, the terminal panel is used. `"none"` always uses the terminal panel. herdr, tmux, zellij, cmux (macOS only) and kisui-terminal are supported. Without a supported multiplexer, or with `multiplexer = false`, the terminal panel is used as before.
 
 The rest of this section describes [herdr](https://herdr.dev) (`HERDR_ENV=1`); tmux is described at the end.
 
-- The first time, a pane is created right below shijimi's pane (`herdr pane split`) in the workspace root, with `SHIJIMI_SOCKET` and the IDE integration variables, and gets focus. The next time, the same pane is shown again; when it has ended, a new one is created. Pressing the key again hides it (zooms shijimi's pane), and `shj exec ":sh hide"` in the pane does the same. `Ctrl+J` shows the pane and moves focus there; to come back, use herdr's key (`Ctrl+B` `k` by default).
-- `:sh <command>` runs the command in the pane. `Space a` / `Alt+A` pastes the context into the pane without Enter (`at_mentioned` is unchanged while the IDE integration is connected).
+- The first time, a pane is created right below shijimi's pane (`herdr pane split`) in the workspace root, with `SHIJIMI_SOCKET` and the IDE integration variables, and gets focus. The next time, the same pane is shown again; when it has ended, a new one is created. Pressing the key again hides it (zooms shijimi's pane), and `shj exec ":sh hide"` in the pane does the same. The key moves focus to the pane when it is shown; to come back, use herdr's key (`Ctrl+B` `k` by default).
+- `:sh <command>` runs the command in the pane. `Space a` pastes the context into the pane without Enter (`at_mentioned` is unchanged while the IDE integration is connected).
 - The shell of the pane (zsh, bash) reports each exit code with `shj command-end <code>`, so the suggestion to investigate a failed command appears as before. The pane ends with `exit` or herdr's `Ctrl+B x`, and shijimi closes the pane it created when it quits.
-- The screen, scrolling, copying with the mouse and OSC 52 of the pane are herdr's, and shijimi's own keys (`Ctrl+Q`, ``Ctrl+` ``, `Alt+R`, `F1`) do not work in it.
+- The screen, scrolling, copying with the mouse and OSC 52 of the pane are herdr's, and shijimi's own keys (`Ctrl+Q`, ``Ctrl+` ``) do not work in it.
 
 tmux 3.1 or later (`TMUX` set) works the same way. The pane is created with `tmux split-window -v -l 30%` below shijimi's pane (the one in `TMUX_PANE`), with the variables passed by `-e`; it is hidden and shown again by zooming shijimi's pane (`resize-pane -Z`), text is sent with `send-keys`, and the pane is closed with `kill-pane` when shijimi quits. To go back from the pane, use tmux's own keys (prefix, then an arrow key). shijimi does not set up tmux keys.
 

@@ -188,10 +188,10 @@ func TestPanelOpensBesideTheEditor(t *testing.T) {
 	}
 	// while it is closed, the status line counts the suggestions
 	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
-	if !strings.Contains(ansi.Strip(a.renderStatus()), "提案 1（Alt+I）") {
+	if !strings.Contains(ansi.Strip(a.renderStatus()), "提案 1（Space i）") {
 		t.Errorf("status = %q", ansi.Strip(a.renderStatus()))
 	}
-	a.HandleKey(core.Key{Code: 'i', Mod: core.ModAlt})
+	keys(a, "space", "i")
 	l := a.layout()
 	if a.Focus != core.FocusAgent || l.agentW == 0 || l.agentX+l.agentW != a.w || l.rightX+l.rightW+1 != l.agentX {
 		t.Fatalf("focus = %v, layout = %+v", a.Focus, l)
@@ -208,9 +208,9 @@ func TestPanelOpensBesideTheEditor(t *testing.T) {
 	if !strings.Contains(strings.Join(screen, "\n"), "エラー 1 件を直しますか") {
 		t.Errorf("screen lacks the suggestion:\n%s", strings.Join(screen, "\n"))
 	}
-	a.HandleKey(core.Key{Code: 'i', Mod: core.ModAlt})
+	keys(a, "space", "i")
 	if a.Focus != core.FocusEditor || a.layout().agentW != 0 {
-		t.Error("Alt+I did not close the panel")
+		t.Error("Space i did not close the panel")
 	}
 }
 

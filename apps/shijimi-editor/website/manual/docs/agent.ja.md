@@ -14,11 +14,11 @@ shijimi と AI エージェントをつなぐ方法は 2 つあります。
 
 | キー | 動作 |
 | --- | --- |
-| `Alt+I` / `Space i` / `:agent` | パネルへ移る（閉じていれば開く）。パネルにいるときは閉じる |
+| `Space i` / `:agent` | パネルへ移る（閉じていれば開く）。パネルにいるときは閉じる |
 | `Esc` / `Tab` | エディタへ戻る（パネルは開いたまま） |
 
-- 起動したときは閉じています。`Alt+I` で開きます。
-- パネルを出していないときに提案があれば、ステータス行に「提案 N（Alt+I）」と出します。
+- 起動したときは閉じています。`Space i` で開きます。
+- パネルを出していないときに提案があれば、ステータス行に「提案 N（Space i）」と出します。
 - パネルとエディタの境目をマウスでドラッグすると、幅を変えられます。
 
 ### パネルの中のキー
@@ -145,8 +145,7 @@ shijimi は Claude Code の IDE 連携プロトコルに対応しています。
 
 次のどれかで実行します。
 
-- `Space a`（Helix モード）
-- `Alt+A`
+- `Space a`
 - コマンドパレット
 
 選択範囲（選択がなければカーソルの行）を、次の形に整えます。
@@ -191,8 +190,8 @@ herdr の外では、そのユーザーで 1 つだけ起動している shijimi
 
 ## herdr・tmux・zellij・cmux の中で
 
-herdr の中（`HERDR_ENV=1`）・tmux の中（`TMUX` あり）・zellij の中（`ZELLIJ` あり）・macOS の cmux の中（`CMUX_SURFACE_ID` あり）のどれかで shijimi を動かしていて、`[experimental]` の `multiplexer` が `true` のとき、``Ctrl+` ``・`Space t`・`:sh`・`Space a`・`Alt+A` はターミナルパネルの代わりにそのマルチプレクサのペインを使います（[ターミナル](terminal.md#ターミナルマルチプレクサの中で)）。
-ペインにも同じ環境変数が入るので、そこで起動した `claude` は IDE 連携につながります。`Space a` / `Alt+A` はペインに文脈を貼り（Enter は送りません）、接続中の `at_mentioned` は今までどおりです。
+herdr の中（`HERDR_ENV=1`）・tmux の中（`TMUX` あり）・zellij の中（`ZELLIJ` あり）・macOS の cmux の中（`CMUX_SURFACE_ID` あり）のどれかで shijimi を動かしていて、`[experimental]` の `multiplexer` が `true` のとき、``Ctrl+` ``・`Space t`・`:sh`・`Space a` はターミナルパネルの代わりにそのマルチプレクサのペインを使います（[ターミナル](terminal.md#ターミナルマルチプレクサの中で)）。
+ペインにも同じ環境変数が入るので、そこで起動した `claude` は IDE 連携につながります。`Space a` はペインに文脈を貼り（Enter は送りません）、接続中の `at_mentioned` は今までどおりです。
 ペインのシェルは、コマンドごとの終了コードを `shj command-end <終了コード>` で知らせるので、失敗したコマンドを調べる提案は今までどおり出ます。
 
 ## スキルを書き出す
