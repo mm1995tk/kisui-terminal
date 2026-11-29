@@ -49,10 +49,7 @@ func defaultCommands() []Command {
 		{msg.T("cmd.splitfocus"), msg.S("Ctrl+1 Ctrl+2 / Space w h l w"), func(a *Core) []Effect { return a.focusOtherPane() }},
 		{msg.T("cmd.splitclose"), msg.S("Ctrl+\\ / Space w q o / :only"), func(a *Core) []Effect { a.closeSplit(true); return nil }},
 		{msg.T("cmd.find"), msg.S("Ctrl+F / /"), func(a *Core) []Effect {
-			if a.Helix {
-				return a.openCmdline("/")
-			}
-			return a.OpenFind()
+			return a.openCmdline("/")
 		}},
 		{msg.T("cmd.goto"), msg.T("cmd.goto.key"), func(a *Core) []Effect { return a.openCmdline(":") }},
 		{msg.T("cmd.back"), msg.S("Ctrl+O / Alt+←"), func(a *Core) []Effect { return a.jumpMove(-1) }},
@@ -99,7 +96,6 @@ func defaultCommands() []Command {
 		{msg.T("cmd.treedelete"), msg.S("d"), func(a *Core) []Effect { return a.deleteFile() }},
 		{msg.T("cmd.browserlist"), msg.S(":browser list"), func(a *Core) []Effect { return a.ExecCommand("browser list") }},
 		{msg.T("cmd.theme"), msg.T("cmd.theme.key"), func(a *Core) []Effect { return a.themePicker() }},
-		{msg.T("cmd.keymap"), msg.S(":keymap"), func(a *Core) []Effect { return a.ExecCommand("keymap") }},
 		{msg.T("cmd.reloadconfig"), msg.S(":config-reload"), func(a *Core) []Effect { return a.ExecCommand("config-reload") }},
 		{msg.T("cmd.quit"), msg.S("Ctrl+Q / :q"), func(a *Core) []Effect { return a.Quit() }},
 	}
@@ -332,7 +328,6 @@ func (a *Core) ExecCommand(line string) []Effect {
 		a.FindInput.Placeholder = msg.T("app.find")
 		a.Lsp.cfg = a.Cfg
 		a.Explorer.Icons = a.Cfg.Editor.FileIcons
-		a.Helix = a.Cfg.Editor.Keymap != "vscode"
 		// No theme (or an unknown one) falls back to the default theme, as at startup.
 		if name := a.Cfg.Editor.Theme; name == "" || !a.setTheme(name) {
 			a.setTheme(DefaultTheme.Name)
@@ -353,21 +348,6 @@ func (a *Core) ExecCommand(line string) []Effect {
 			return nil
 		}
 		a.Info("cmd.themeis", CurTheme.Name)
-	case "keymap":
-		switch arg {
-		case "helix":
-			a.Helix = true
-		case "vscode":
-			a.Helix = false
-		default:
-			a.Helix = !a.Helix
-		}
-		a.Mode = ModeNormal
-		if a.Helix {
-			a.InfoText(msg.T("cmd.keymap.helix"))
-		} else {
-			a.InfoText(msg.T("cmd.keymap.vscode"))
-		}
 	case "tree", "explorer":
 		a.SetSide(true)
 		return a.SetFocus(FocusExplorer)

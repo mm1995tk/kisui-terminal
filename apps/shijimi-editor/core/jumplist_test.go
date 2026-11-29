@@ -96,18 +96,3 @@ func TestJumpListNewJumpDropsForward(t *testing.T) {
 		t.Fatalf("forward after a new jump moved to row %d", b.Cur.Row)
 	}
 }
-
-func TestJumpListAltArrowsInVSCodeMode(t *testing.T) {
-	a := newTestApp(t, "1\n2\n3\n")
-	a.Helix = false
-	b := a.CurText().Buf
-	a.ExecCommand("3")
-	a.Update(Key{Code: KeyLeft, Mod: ModAlt})
-	if b.Cur.Row != 0 {
-		t.Fatalf("Alt+Left -> row %d, want 0", b.Cur.Row)
-	}
-	a.Update(Key{Code: KeyRight, Mod: ModAlt})
-	if b.Cur.Row != 2 {
-		t.Fatalf("Alt+Right -> row %d, want 2", b.Cur.Row)
-	}
-}

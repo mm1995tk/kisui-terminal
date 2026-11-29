@@ -47,7 +47,6 @@ func scrollLimitApp(t *testing.T, diff bool) (*App, *Tab) {
 	write(mod)
 
 	a, f := newTestCore(t, dir, file, 100, 30)
-	a.Helix = true
 	if diff {
 		a.Gd.On = true
 		a.Gd.Base = BaseHead

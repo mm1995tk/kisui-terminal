@@ -247,7 +247,7 @@ func (a *Core) snippetActive() bool {
 		return false
 	}
 	t := a.CurText()
-	if t != s.tab || !t.Buf.HasMarks() || a.Focus != FocusEditor || a.Helix && a.Mode != ModeInsert {
+	if t != s.tab || !t.Buf.HasMarks() || a.Focus != FocusEditor || a.Mode != ModeInsert {
 		a.endSnippet()
 		return false
 	}

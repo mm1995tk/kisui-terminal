@@ -1,7 +1,6 @@
 # Editing (Helix mode)
 
-The default is Helix-style modal editing.
-To switch to VS Code-style editing, see [Editing (VS Code mode)](editing-vscode.md).
+Helix-style modal editing.
 
 ## Modes
 
@@ -147,7 +146,22 @@ Completion appears automatically after typing `.` and similar characters, or aft
 
 When you accept a completion with placeholders (a snippet), such as function arguments, the first placeholder is selected. Type to replace it. `Tab` moves to the next placeholder and `Shift+Tab` to the previous one. It ends when you reach the last placeholder (or `$0`) or press `Esc`. Placeholders with the same number change together. It also ends if you move the cursor out of the placeholders.
 
-Other keys (arrow keys, `Ctrl+Z`, and so on) behave the same as in [VS Code mode](editing-vscode.md).
+Other keys that work while typing:
+
+| Key | Action |
+| --- | --- |
+| Arrow keys | Move. Add `Shift` to select |
+| `Ctrl+←` / `Ctrl+→` (`Alt+B` / `Alt+F`) | Move by word. Add `Shift` to select |
+| `Home` / `End` | Start / end of line. Add `Shift` to select |
+| `Ctrl+Home` / `Ctrl+End` | Start / end of the file. Add `Shift` to select |
+| `PgUp` / `PgDn` | One screen up / down. Add `Shift` to select |
+| `Alt+↑` / `Alt+↓` | Move the line up / down |
+| `Alt+PgUp` / `Alt+PgDn` | Scroll the view left / right by half a screen without moving the cursor. It stops at the left edge and where the end of the longest line is visible. The horizontal mouse wheel and `Shift` + wheel do the same |
+| `Ctrl+Z` | Undo |
+| `Ctrl+Y` / `Ctrl+Shift+Z` | Redo |
+| `Ctrl+A` | Select all |
+| `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | Copy / cut / paste. With no selection, copy and cut take the whole line |
+| `Ctrl+/` | Toggle a line comment |
 
 ## Remapping keys
 

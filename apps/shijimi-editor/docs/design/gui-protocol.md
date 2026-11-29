@@ -143,7 +143,7 @@ type Line struct {
 | --- | --- | --- |
 | `root`, `gitTop` | 中身 | `core` のワークスペースのフォルダ。GUI ではワークスペースごとに 1 つの `core` を持つ（フォルダ未定のあいだは、ファイルを持たない `core`） |
 | `cfg` | 中身 | サーバー全体の設定 + ワークスペースの設定を `core` が読む |
-| `keymap`, `helix`, `mode`, `pending`, `count`, `lastSearch`, `searchBackward` | 中身 | キー操作の状態。`mode` は状態行の表示用に `Screen.Status` へ出す |
+| `keymap`, `mode`, `pending`, `count`, `lastSearch`, `searchBackward` | 中身 | キー操作の状態。`mode` は状態行の表示用に `Screen.Status` へ出す |
 | `lastIns`, `recIns`, `replaying` | 中身 | `.` の繰り返し |
 | `caret`, `cellSize` | TUI | 端末への出力と、セルのピクセル数。GUI にはいらない |
 | `caretAt` | TUI | 今は描画中に書き戻している。`Pane.Cursors` から TUI が計算する形にする |

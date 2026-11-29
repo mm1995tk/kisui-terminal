@@ -430,7 +430,7 @@ func (a *App) renderPane(t *core.Tab, l layout, current, focused bool) []string 
 	}
 	switch {
 	case t == nil:
-		rows = append(rows, renderWelcome(l.rightW, l.editH, a.HelixOn())...)
+		rows = append(rows, renderWelcome(l.rightW, l.editH)...)
 	case t.Kind == core.TabImage:
 		rows = append(rows, a.imageLines(t, l.rightW, l.editH)...)
 	default:

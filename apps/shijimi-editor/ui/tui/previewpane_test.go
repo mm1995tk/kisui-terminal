@@ -217,9 +217,9 @@ func TestWheelOverSplitPreview(t *testing.T) {
 
 func TestPreviewFollowsDocumentEndWithinOneSourceLine(t *testing.T) {
 	a := newTestApp(t, strings.Repeat("x", 153))
-	a.Helix = false
 	a.ShowSide(false)
 	a.SetFocus(core.FocusEditor)
+	a.Mode = core.ModeInsert
 	tb := a.CurText()
 	tb.Buf.Path = filepath.Join(t.TempDir(), "a.md")
 	tb.Preview = core.PreviewSplit

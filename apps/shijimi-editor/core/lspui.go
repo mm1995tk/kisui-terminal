@@ -754,7 +754,7 @@ func (a *Core) handleLSPReply(ev Event) (effs []Effect, ok bool) {
 		return a.showLocations(in), true
 	case CompletionMsg:
 		t := a.CurText()
-		if t == nil || t != in.Tab || a.Mode != ModeInsert && a.Helix || len(in.Items) == 0 {
+		if t == nil || t != in.Tab || a.Mode != ModeInsert || len(in.Items) == 0 {
 			return nil, true
 		}
 		a.Comp = &CompletionPopup{Tab: t, start: in.Start, All: in.Items}

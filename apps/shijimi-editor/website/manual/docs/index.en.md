@@ -3,7 +3,7 @@
 shijimi is a terminal-based integrated development environment (TUI). The command is `shj`.
 
 - The screen layout follows **VS Code**.
-- For editing, you can choose between Helix-style modal editing and VS Code-style modeless editing.
+- Editing is Helix-style modal editing.
 
 ## Features
 
@@ -23,4 +23,4 @@ shijimi is a terminal-based integrated development environment (TUI). The comman
 
 1. [Installation and startup](install.md)
 2. [Understanding the screen](screen.md)
-3. [Editing (Helix mode)](editing-helix.md). If you prefer VS Code-style operation, see [Editing (VS Code mode)](editing-vscode.md)
+3. [Editing (Helix mode)](editing-helix.md)

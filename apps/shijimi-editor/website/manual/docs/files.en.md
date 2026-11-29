@@ -72,8 +72,7 @@ Clicking a file or pressing `l` opens it as a **preview**. A preview is not kept
 
 | Method | Action |
 | --- | --- |
-| `/` / `?` (Helix mode) | Search forward / backward. `n` / `N` for next / previous |
-| `Ctrl+F` (VS Code mode) | Open the search field. The selected text (within one line) becomes the initial value |
+| `/` / `?` | Search forward / backward. `n` / `N` for next / previous |
 
 ## Searching and replacing in the project
 

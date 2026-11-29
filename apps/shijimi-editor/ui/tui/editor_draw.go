@@ -315,33 +315,21 @@ func (ld lineDrawer) draw(pl screen.Line) string {
 	return sb.String()
 }
 
-func renderWelcome(w, h int, helix bool) []string {
+func renderWelcome(w, h int) []string {
 	type row struct {
 		text string
 		head bool
 	}
 	msg := []row{{"shijimi", true}, {"", false}}
-	if helix {
-		msg = append(msg,
-			row{i18n.T("help.vs.openfile"), false},
-			row{i18n.T("help.vs.palette"), false},
-			row{i18n.T("help.vs.tree"), false},
-			row{i18n.T("help.vs.diffpr"), false},
-			row{i18n.T("help.vs.diffhead"), false},
-			row{i18n.T("help.vs.terminal"), false},
-			row{i18n.T("help.vs.quit"), false},
-		)
-	} else {
-		msg = append(msg,
-			row{i18n.T("help.vsc.openfile"), false},
-			row{i18n.T("help.vsc.palette"), false},
-			row{i18n.T("help.vsc.sidebar"), false},
-			row{i18n.T("help.vsc.tree"), false},
-			row{i18n.T("help.vs.diffhead"), false},
-			row{i18n.T("help.vs.terminal"), false},
-			row{i18n.T("help.vsc.quit"), false},
-		)
-	}
+	msg = append(msg,
+		row{i18n.T("help.vs.openfile"), false},
+		row{i18n.T("help.vs.palette"), false},
+		row{i18n.T("help.vs.tree"), false},
+		row{i18n.T("help.vs.diffpr"), false},
+		row{i18n.T("help.vs.diffhead"), false},
+		row{i18n.T("help.vs.terminal"), false},
+		row{i18n.T("help.vs.quit"), false},
+	)
 	out := make([]string, h)
 	top := max(0, (h-len(msg))/2)
 	for i := range out {

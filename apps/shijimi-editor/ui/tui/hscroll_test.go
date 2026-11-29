@@ -56,7 +56,6 @@ func TestHScrollWheelAndAltPgDn(t *testing.T) {
 	if b.ScrollCol != core.HscrollWheel || b.ScrollRow != 0 {
 		t.Fatalf("wheel left -> col %d row %d", b.ScrollCol, b.ScrollRow)
 	}
-	a.Helix = false
 	a.Update(core.Key{Code: KeyPgDown, Mod: core.ModAlt})
 	if b.ScrollCol <= core.HscrollWheel {
 		t.Fatalf("alt+pgdn -> %d", b.ScrollCol)

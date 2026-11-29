@@ -25,7 +25,7 @@ GUI のワークスペースのターミナル（環境変数 `SHIJIMI_GUI_WORKS
 - 検索: `:grep [-x 除外glob] [-i 含めるglob] <文字列>`、`:replace [...] <文字列> => <置換後>`
 - 差分: `:pr <番号>`（プルリクエストの base と比べる差分モードにする）
 - LSP: `:fmt`、`:signature`、`:lsp-restart`
-- 設定: `:theme <名前>`、`:keymap [helix|vscode]`、`:config-reload`
+- 設定: `:theme <名前>`、`:config-reload`
 - そのほか: `:browser forward|list|stop`
 
 ## exec で使えないもの

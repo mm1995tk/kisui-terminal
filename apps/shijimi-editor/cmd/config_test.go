@@ -24,7 +24,6 @@ func TestDocumentedExamplesLoad(t *testing.T) {
 	}
 	write("config.toml", `
 theme = "github_dark"
-keymap = "helix"
 ui-language = "en"
 
 [editor]

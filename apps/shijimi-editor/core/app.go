@@ -80,7 +80,6 @@ type Core struct {
 	// pane sizes picked by the user (0 = automatic), see resize.go
 
 	// Helix modal state
-	Helix          bool
 	Mode           EditMode
 	Pending        string
 	count          int
@@ -93,7 +92,7 @@ type Core struct {
 	cmdInput InputField
 	cmdFrom  buffer.Pos
 
-	// VS Code-style find bar
+	// find bar (Ctrl+F in insert mode)
 	FindOpen   bool
 	FindInput  InputField
 	findOrigin buffer.Pos
@@ -182,7 +181,6 @@ func newCore(sh *Shared, p Port, dir, file string) (*Core, error) {
 		Pal:      newPalette(),
 		Search:   newSearchPanel(cfg.Search),
 		Focus:    FocusExplorer,
-		Helix:    cfg.Editor.Keymap != "vscode",
 		Gd:       gitDiff{Split: true},
 		Ag:       newAgentState(),
 		port:     portOrNop(p),
@@ -232,7 +230,6 @@ func NewSingle(p Port, file string, b Build) (*Core, error) {
 		Pal:       newPalette(),
 		Search:    newSearchPanel(cfg.Search),
 		Focus:     FocusEditor,
-		Helix:     cfg.Editor.Keymap != "vscode",
 		Gd:        gitDiff{Split: true},
 		Ag:        newAgentState(),
 		single:    true,
@@ -259,10 +256,9 @@ func NewSingle(p Port, file string, b Build) (*Core, error) {
 	return a, nil
 }
 
-// typing reports whether the editor accepts typed text right now: VS Code
-// mode, or Helix insert mode.
+// typing reports whether the editor accepts typed text right now (Helix insert mode).
 func (a *Core) typing() bool {
-	return a.Focus == FocusEditor && a.CurText() != nil && (!a.Helix || a.Mode == ModeInsert)
+	return a.Focus == FocusEditor && a.CurText() != nil && a.Mode == ModeInsert
 }
 
 // singleBlocked reports whether key opens something single-file mode does not
@@ -1174,7 +1170,7 @@ func (a *Core) HandleKey(in Key) []Effect {
 		return nil
 	}
 
-	insert := a.Helix && a.Mode == ModeInsert && a.Focus == FocusEditor
+	insert := a.Mode == ModeInsert && a.Focus == FocusEditor
 	if a.single && singleBlocked(key, a.typing()) {
 		return nil
 	}
@@ -1197,8 +1193,8 @@ func (a *Core) HandleKey(in Key) []Effect {
 	case "ctrl+`":
 		return a.ToggleTerm()
 	case "ctrl+j", "ctrl+space":
-		// Ctrl+Space is completion wherever the editor accepts typing: VS Code
-		// mode, or Helix insert mode.
+		// Ctrl+Space is completion wherever the editor accepts typing
+		// (Helix insert mode).
 		if key == "ctrl+j" && a.TermInPane() {
 			a.port.ShowTerm(true)
 			return nil
@@ -1316,14 +1312,7 @@ func (a *Core) dispatchEditorKey(in Key) []Effect {
 	if a.FindOpen {
 		return a.handleFindKey(in)
 	}
-	if a.Helix {
-		return a.HandleHelixKey(in)
-	}
-	if t := a.CurText(); a.FullPreview(t) && !fullPreviewEditorKey(in) {
-		a.InfoText(msg.T("app.fullpreview"))
-		return nil
-	}
-	return a.handleEditorKey(in)
+	return a.HandleHelixKey(in)
 }
 
 func (a *Core) handleCompletionKey(msg Key) ([]Effect, bool) {
@@ -1340,7 +1329,7 @@ func (a *Core) handleCompletionKey(msg Key) ([]Effect, bool) {
 		return nil, true
 	case "esc":
 		a.Comp = nil
-		return nil, !a.Helix
+		return nil, false
 	}
 	return nil, false
 }
@@ -1532,8 +1521,7 @@ func (a *Core) findInputUpdate(msg Input) []Effect {
 	return nil
 }
 
-// handleEditorKey is the modeless (VS Code style) editing used by the
-// vscode keymap and by Helix insert mode.
+// handleEditorKey is the modeless editing used by Helix insert mode.
 func (a *Core) handleEditorKey(msg Key) []Effect {
 	t := a.CurText()
 	if t != nil && t.Buf.HasExtra() && multiEditable(msg) {
@@ -1769,25 +1757,20 @@ func (a *Core) EditorOpts(t *Tab, focused bool) EditorOpts {
 	if a.CmdOpen && (a.cmdKind == "/" || a.cmdKind == "?") {
 		o.Query = a.cmdInput.Value()
 	}
-	if a.Helix {
-		switch a.Mode {
-		case ModeInsert:
-			o.CursorColor = CurTheme.ModeInsert
-		case ModeSelect:
-			o.CursorColor = CurTheme.ModeSelect
-		}
-		// Helix draws the cursor on the last selected character
-		o.cursorAt = a.cursorCell(t.Buf, t.Buf.Anchor, t.Buf.Cur)
+	switch a.Mode {
+	case ModeInsert:
+		o.CursorColor = CurTheme.ModeInsert
+	case ModeSelect:
+		o.CursorColor = CurTheme.ModeSelect
 	}
+	// Helix draws the cursor on the last selected character
+	o.cursorAt = a.cursorCell(t.Buf, t.Buf.Anchor, t.Buf.Cur)
 	for _, r := range t.Buf.Extra() {
 		var anchor *buffer.Pos
 		if r.HasAnchor {
 			anchor = &r.Anchor
 		}
-		c := r.Cur
-		if a.Helix {
-			c = a.cursorCell(t.Buf, anchor, r.Cur)
-		}
+		c := a.cursorCell(t.Buf, anchor, r.Cur)
 		sel := [2]buffer.Pos{c, c}
 		if r.HasAnchor && r.Anchor != r.Cur {
 			sel = [2]buffer.Pos{r.Start(), r.End()}

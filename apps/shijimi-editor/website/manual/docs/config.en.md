@@ -60,6 +60,8 @@ While it is running, `:config-reload` with a mistake in a file does not stop the
 
 A key that this version does not read is not a mistake. shijimi-editor ignores it and starts. This lets one file be used by versions of different ages (a file written for a newer version still starts an older one), and it includes keys that Helix has but shijimi-editor does not read, such as `comment-token` in `languages.toml`. Only the keys in this manual are read.
 
+`keymap` was a setting once (`"vscode"` chose VS Code-style editing). That style is gone, and a `config.toml` that still has `keymap` starts as usual with this warning.
+
 - `shj` shows the first ignored key (with the file and line) in the status line when it starts, and after `:config-reload`.
 - kisui-terminal's settings (`[server]`, `[gui]`, such as `[[gui.machines]]`) are not read from these files. kisui-terminal has its own file, `~/.config/kisui-terminal/config.toml` (`~/.config/kisui-terminal-nightly/config.toml` for the nightly build); move them there (see its README). Keys of those tables left in a file here are ignored like any other key, and `shj` shows the first one in the status line.
 
@@ -93,7 +95,6 @@ A key that this version does not read is not a mistake. shijimi-editor ignores i
 
 ```toml
 theme = "github_dark"
-keymap = "helix"          # "vscode" for VS Code-style operation
 ui-language = "en"        # language of the UI text: "en" (default) or "ja"
 
 [editor]
@@ -134,9 +135,8 @@ args = []
 | Option | Description | Details |
 | --- | --- | --- |
 | `theme` | Theme | "Themes" on this page |
-| `keymap` | `helix` (default) or `vscode` | [Editing (VS Code mode)](editing-vscode.md) |
 | `ui-language` | Language of the UI text (status line, command palette, suggestions panel, errors, `shj --help`). `en` (English, default) or `ja` (Japanese). It is not chosen from environment variables such as `LANG`. Other values are ignored and English is used. `:config-reload` switches it | — |
-| `editor.line-number` | How line numbers are shown. `absolute` or `relative`. With the Helix keymap, `\` shows the other way | — |
+| `editor.line-number` | How line numbers are shown. `absolute` or `relative`. `\` shows the other way | — |
 | `editor.file-icons` | Icons in the file tree | [Files and search](files.md) |
 | `editor.mermaid-command` | Command that converts mermaid to PNG | [Preview](preview.md) |
 | `editor.watch-files` | Whether to reflect external changes | [Files and search](files.md) |

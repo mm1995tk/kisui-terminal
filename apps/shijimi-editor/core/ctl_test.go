@@ -38,9 +38,6 @@ func TestCtlExec(t *testing.T) {
 	os.WriteFile(f, []byte("# a\n"), 0o644)
 	a := newApp(dir, f)
 
-	if r := ctlCall(a, ctl.Request{Cmd: "exec", Line: ":keymap vscode"}); !r.OK || r.Message == "" || a.Helix {
-		t.Errorf("keymap: %+v helix=%v", r, a.Helix)
-	}
 	r := ctlCall(a, ctl.Request{Cmd: "exec", Line: "nosuch"})
 	if r.OK || r.Error != "cmd.unknowncmd(nosuch)" {
 		t.Errorf("unknown: %+v", r)
@@ -114,7 +111,6 @@ func TestCtlChangesKeyActsOnlyWhenTheGUIShowsTheList(t *testing.T) {
 		t.Errorf("space: %+v", r)
 	}
 	// The next key is the Space's, with the keys of any editor.
-	a.Helix = false
 	f := filepath.Join(a.Root, "t.txt")
 	os.WriteFile(f, []byte("x\n"), 0o644)
 	if !a.OpenFile(f) {

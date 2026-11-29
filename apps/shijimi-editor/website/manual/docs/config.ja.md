@@ -60,6 +60,8 @@
 
 この版が読まない項目は、間違いではありません。shijimi-editor は無視して起動します。新しい版用に書いた項目があっても古い版が起動するので、1 つのファイルを版の違う shijimi-editor で使えます。Helix にあっても shijimi-editor が読まない項目（`languages.toml` の `comment-token` など）も同じです。このマニュアルに載っている項目だけを読みます。
 
+`keymap` はかつての設定項目です（`"vscode"` で VS Code 風の操作にできました）。VS Code 風の操作は廃止したので、`config.toml` に `keymap` が残っていても、この警告を出して今までどおり起動します。
+
 - `shj` は、起動したときと `:config-reload` のあとに、無視した最初の項目（ファイルの場所と行つき）をステータス行に出します。
 - kisui-terminal の設定（`[server]`・`[gui]`。`[[gui.machines]]` など）は、これらのファイルからは読みません。kisui-terminal は自分の設定ファイル `~/.config/kisui-terminal/config.toml`（nightly 版は `~/.config/kisui-terminal-nightly/config.toml`）を持っています。そちらへ移してください（kisui-terminal の README）。ここに残っているこれらの項目は、ほかの項目と同じく無視し、`shj` は最初の 1 つをステータス行に出します。
 
@@ -93,7 +95,6 @@
 
 ```toml
 theme = "github_dark"
-keymap = "helix"          # "vscode" で VS Code 風の操作
 ui-language = "en"        # 画面の文字の言語。"en"（既定）または "ja"
 
 [editor]
@@ -134,9 +135,8 @@ args = []
 | 項目 | 説明 | 詳しいページ |
 | --- | --- | --- |
 | `theme` | テーマ | このページの「テーマ」 |
-| `keymap` | `helix`（既定）または `vscode` | [編集（VS Code モード）](editing-vscode.md) |
 | `ui-language` | 画面の文字（ステータス行・コマンドパレット・提案パネル・エラー・`shj --help`）の言語。`en`（英語、既定）または `ja`（日本語）。`LANG` などの環境変数からは選びません。ほかの値は無視して英語になります。`:config-reload` で切り替わります | — |
-| `editor.line-number` | 行番号の表示。`absolute` または `relative`。Helix のキー操作では `\` で反対の方式を出せる | — |
+| `editor.line-number` | 行番号の表示。`absolute` または `relative`。`\` で反対の方式を出せる | — |
 | `editor.file-icons` | ファイルツリーのアイコン | [ファイルと検索](files.md) |
 | `editor.mermaid-command` | mermaid を PNG にするコマンド | [プレビュー](preview.md) |
 | `editor.watch-files` | 外部での変更を反映するか | [ファイルと検索](files.md) |

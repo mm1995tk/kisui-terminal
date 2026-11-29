@@ -45,7 +45,7 @@ func problems(t *testing.T, root string) []Problem {
 
 func TestSyntaxErrorHasFileAndLine(t *testing.T) {
 	root, _, write := setup(t)
-	path := write("config.toml", "keymap = \"x\"\n\n[editor\nwatch-files = true\n")
+	path := write("config.toml", "theme = \"x\"\n\n[editor\nwatch-files = true\n")
 	if !strings.Contains(path, "config.toml") {
 		t.Fatal(path)
 	}
@@ -60,7 +60,7 @@ func TestSyntaxErrorHasFileAndLine(t *testing.T) {
 
 func TestUnknownKey(t *testing.T) {
 	root, _, write := setup(t)
-	path := write("config.toml", "keymap = \"x\"\n\n[editor]\nwatch-files = true\nline-numbers = \"relative\"\n\n[editr]\na = 1\n")
+	path := write("config.toml", "theme = \"x\"\n\n[editor]\nwatch-files = true\nline-numbers = \"relative\"\n\n[editr]\na = 1\n")
 	// an unknown key is a warning: Load goes on, and the known keys are read
 	c, err := Load(root, Options{})
 	if err != nil {
@@ -81,10 +81,10 @@ func TestUnknownKey(t *testing.T) {
 // A wrong value of a known key stays an error, with the unknown key beside it only a warning.
 func TestUnknownKeyBesideMistake(t *testing.T) {
 	root, _, write := setup(t)
-	write("config.toml", "keymap = 1\nbogus = 2\n")
+	write("config.toml", "theme = 1\nbogus = 2\n")
 	c, err := Load(root, Options{})
 	var ce *Error
-	if !errors.As(err, &ce) || len(ce.Problems) != 1 || ce.Problems[0].Key != "keymap" {
+	if !errors.As(err, &ce) || len(ce.Problems) != 1 || ce.Problems[0].Key != "theme" {
 		t.Fatalf("err = %v", err)
 	}
 	if len(c.Warnings) != 1 || c.Warnings[0].Key != "bogus" {
@@ -144,7 +144,7 @@ func TestWrongValues(t *testing.T) {
 
 func TestEveryProblemIsListed(t *testing.T) {
 	root, _, write := setup(t)
-	write("config.toml", "keymap = 1\nbogus = 2\n")
+	write("config.toml", "theme = 1\nbogus = 2\n")
 	write("languages.toml", "[[language]]\nname = 3\n")
 	ps := problems(t, root)
 	if len(ps) != 2 {
@@ -244,13 +244,13 @@ func TestLanguageNameIsRequired(t *testing.T) {
 // not a mistake, so the file still starts the editor.
 func TestKisuiTerminalKeysAreUnknownKeys(t *testing.T) {
 	root, _, write := setup(t)
-	path := write("config.toml", "keymap = \"vscode\"\n\n[server]\nidle_stop_days = 3\n\n[[gui.machines]]\nssh = \"dev\"\n")
+	path := write("config.toml", "theme = \"x\"\n\n[server]\nidle_stop_days = 3\n\n[[gui.machines]]\nssh = \"dev\"\n")
 	c, err := Load(root, Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.Editor.Keymap != "vscode" {
-		t.Fatalf("keymap = %q", c.Editor.Keymap)
+	if c.Editor.Theme != "x" {
+		t.Fatalf("theme = %q", c.Editor.Theme)
 	}
 	got := map[string]int{}
 	for _, w := range c.Warnings {
@@ -260,6 +260,30 @@ func TestKisuiTerminalKeysAreUnknownKeys(t *testing.T) {
 		got[w.Key] = w.Line
 	}
 	if _, ok := got["gui"]; !ok || got["server"] != 3 || len(got) != 2 {
+		t.Fatalf("warnings = %+v", c.Warnings)
+	}
+}
+
+// keymap = "vscode" was a setting once. A config.toml that still has it starts
+// the editor, with a warning that the key is not read.
+func TestRemovedKeymapIsAWarning(t *testing.T) {
+	root, _, write := setup(t)
+	path := write("config.toml", "keymap = \"vscode\"\n\n[editor]\nkeymap = \"vscode\"\nwatch-files = false\n")
+	c, err := Load(root, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Editor.WatchFiles {
+		t.Fatal("the known key beside it was not read")
+	}
+	got := map[string]bool{}
+	for _, w := range c.Warnings {
+		if !w.Warning || w.File != path {
+			t.Fatalf("warning = %+v", w)
+		}
+		got[w.Key] = true
+	}
+	if !got["keymap"] || !got["editor.keymap"] {
 		t.Fatalf("warnings = %+v", c.Warnings)
 	}
 }

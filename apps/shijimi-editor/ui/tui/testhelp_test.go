@@ -162,7 +162,6 @@ func newTestApp(t *testing.T, content string) *App {
 	p := filepath.Join(dir, "a.txt")
 	os.WriteFile(p, []byte(content), 0o644)
 	a := mustNew(dir, p)
-	a.Helix = true
 	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 	return a
 }
@@ -173,7 +172,6 @@ func newGoApp(t *testing.T, src string) (*App, *core.Tab) {
 	p := filepath.Join(dir, "a.go")
 	os.WriteFile(p, []byte(src), 0o644)
 	a := mustNew(dir, p)
-	a.Helix = true
 	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 	return a, a.CurText()
 }

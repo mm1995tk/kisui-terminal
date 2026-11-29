@@ -50,8 +50,6 @@ type Formatter struct {
 
 // Editor holds editor settings (subset of Helix's config.toml [editor]).
 type Editor struct {
-	Keymap string // "helix" (default) or "vscode"
-
 	// AutoSave mirrors Helix's [editor.auto-save.after-delay]; unlike Helix
 	// it is enabled by default with a 1 second timeout.
 	AutoSave      bool
@@ -148,7 +146,7 @@ type Config struct {
 func Load(root string, o Options) (*Config, error) {
 	c := &Config{
 		Browser:   Browser{ListenHost: "127.0.0.1"},
-		Editor:    Editor{Keymap: "helix", AutoSave: true, AutoSaveDelay: time.Second, WatchFiles: true, LineNumber: "absolute", FileIcons: true, MouseHover: true, IndentGuides: true, MermaidCommand: "mmdc -q -i {in} -o {out} -b transparent -s 2"},
+		Editor:    Editor{AutoSave: true, AutoSaveDelay: time.Second, WatchFiles: true, LineNumber: "absolute", FileIcons: true, MouseHover: true, IndentGuides: true, MermaidCommand: "mmdc -q -i {in} -o {out} -b transparent -s 2"},
 		Languages: map[string]*Language{},
 		Servers:   map[string]*Server{},
 	}
@@ -358,9 +356,6 @@ func (c *Config) mergeAgentRaw(raw map[string]any) {
 }
 
 func (c *Config) mergeEditorRaw(raw map[string]any) {
-	if v, ok := raw["keymap"].(string); ok {
-		c.Editor.Keymap = v
-	}
 	if sr, ok := raw["search"].(map[string]any); ok {
 		if v, ok := sr["exclude"]; ok {
 			c.Search.Exclude = stringList(v)
@@ -395,9 +390,6 @@ func (c *Config) mergeEditorRaw(raw map[string]any) {
 	}
 	if v, ok := ed["watch-files"].(bool); ok {
 		c.Editor.WatchFiles = v
-	}
-	if v, ok := ed["keymap"].(string); ok {
-		c.Editor.Keymap = v
 	}
 	if as, ok := ed["auto-save"].(map[string]any); ok {
 		if ad, ok := as["after-delay"].(map[string]any); ok {

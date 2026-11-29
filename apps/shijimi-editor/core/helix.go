@@ -55,16 +55,6 @@ func (a *Core) fullPreviewKey(key string) bool {
 	return strings.HasPrefix(key, "ctrl+")
 }
 
-// fullPreviewEditorKey is fullPreviewKey for the modeless (vscode) keymap,
-// where plain characters would be typed into the hidden buffer.
-func fullPreviewEditorKey(msg Key) bool {
-	switch msg.String() {
-	case "up", "down", "pgup", "pgdown", "home", "end", "ctrl+home", "ctrl+end", "esc":
-		return true
-	}
-	return false
-}
-
 // HandleHelixKey implements Helix-style modal editing for text tabs.
 func (a *Core) HandleHelixKey(in Key) []Effect {
 	t := a.Cur()

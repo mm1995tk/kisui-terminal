@@ -16,7 +16,7 @@ Import the flake's `homeManagerModules.default`.
   imports = [ inputs.shijimi.homeManagerModules.default ];
   programs.shijimi-editor = {
     enable = true;
-    settings = { keymap = "vscode"; editor.line-number = "relative"; };
+    settings = { editor.line-number = "relative"; };
     languages = {
       language-server.gopls.command = "gopls";
       language = [ { name = "go"; language-servers = [ "gopls" ]; } ];

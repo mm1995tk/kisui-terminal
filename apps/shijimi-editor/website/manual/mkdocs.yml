@@ -51,7 +51,6 @@ plugins:
             Understanding the screen: 画面の見方
             Usage: 使い方
             Editing (Helix mode): 編集（Helix モード）
-            Editing (VS Code mode): 編集（VS Code モード）
             Files and search: ファイルと検索
             Diff mode: 差分モード
             Preview: プレビュー
@@ -83,7 +82,6 @@ nav:
       - Understanding the screen: screen.md
   - Usage:
       - Editing (Helix mode): editing-helix.md
-      - Editing (VS Code mode): editing-vscode.md
       - Files and search: files.md
       - LSP: lsp.md
       - Diff mode: review.md

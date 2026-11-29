@@ -15,7 +15,6 @@ import (
 func leftDiffApp(t *testing.T) *App {
 	t.Helper()
 	a, _ := gitDiffApp(t)
-	a.Helix = true
 	a.Gd.Split = true
 	a.DiffFor(a.CurText())
 	return a
@@ -139,7 +138,6 @@ func TestLeftSideMouse(t *testing.T) {
 
 func TestLeftSideReachesALongDeletion(t *testing.T) {
 	a, file := gitDiffApp(t)
-	a.Helix = true
 	var old, cur []string
 	old = append(old, "top")
 	for i := range 60 {
@@ -174,25 +172,6 @@ func TestLeftSideReachesALongDeletion(t *testing.T) {
 	}
 	if want := string(lt.Buf.Lines[lt.Buf.Cur.Row]); !strings.Contains(view, want) {
 		t.Errorf("the line under the cursor %q is not on screen:\n%s", want, view)
-	}
-}
-
-func TestLeftSideInVSCodeMode(t *testing.T) {
-	a := leftDiffApp(t)
-	a.Helix = false
-	a.Update(core.Key{Code: '1', Mod: core.ModCtrl})
-	if a.DiffLeft(a.CurText()) == nil {
-		t.Fatal("Ctrl+1 did not put the cursor on the left side")
-	}
-	a.Update(core.Key{Code: KeyDown})
-	a.Update(core.Key{Code: KeyDown, Mod: core.ModShift})
-	a.Update(core.Key{Code: 'c', Mod: core.ModCtrl})
-	if a.Clipboard != "b\n" {
-		t.Errorf("copied %q, want \"b\\n\"", a.Clipboard)
-	}
-	a.Update(core.Key{Code: '2', Mod: core.ModCtrl})
-	if a.DiffLeft(a.CurText()) != nil {
-		t.Error("Ctrl+2 kept the cursor on the left side")
 	}
 }
 

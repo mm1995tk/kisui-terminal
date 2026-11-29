@@ -48,13 +48,13 @@ func TestSingleBlocksOtherViews(t *testing.T) {
 	ctrl := func(r rune) core.Key { return core.Key{Code: r, Mod: core.ModCtrl} }
 	keys := []core.Key{ctrl('p'), ctrl('b'), ctrl('`'), ctrl('j'), ctrl('g'), ctrl('e'), ctrl('n'), ctrl('k'),
 		{Code: 'i', Mod: core.ModAlt}, {Code: KeyF1}}
-	for _, helix := range []bool{true, false} {
+	for _, mode := range []core.EditMode{core.ModeNormal, core.ModeInsert} {
 		a, _ := newSingleApp(t, "a.txt", "hello\n")
-		a.Helix = helix
+		a.Mode = mode
 		for _, k := range keys {
 			a.HandleKey(k)
 			if a.Pal.Open || a.showSide || a.showTerm || a.Gd.On || a.showAgent || len(a.Tabs) != 1 || a.Focus != core.FocusEditor {
-				t.Fatalf("helix=%v %s opened something", helix, k)
+				t.Fatalf("mode=%v %s opened something", mode, k)
 			}
 		}
 		if len(a.Commands) != 0 {

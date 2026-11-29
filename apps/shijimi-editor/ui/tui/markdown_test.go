@@ -124,7 +124,7 @@ func TestFullPreviewBlocksEditing(t *testing.T) {
 	b := core.NewBuffer()
 	b.Insert("# 見出し\n")
 	b.Path = "x.md"
-	a := appOf(&core.Core{Cfg: &config.Config{}, Tabs: []*core.Tab{core.NewTab(b)}, Helix: true, Mode: core.ModeInsert})
+	a := appOf(&core.Core{Cfg: &config.Config{}, Tabs: []*core.Tab{core.NewTab(b)}, Mode: core.ModeInsert})
 	tb := a.Tabs[0]
 	tb.Preview = core.PreviewFull
 	ver := b.Version
@@ -150,11 +150,11 @@ func TestFullPreviewBlocksEditing(t *testing.T) {
 	}
 }
 
-func TestFullPreviewBlocksLeaderPasteAndVscodeKeymap(t *testing.T) {
+func TestFullPreviewBlocksLeaderAndInsertPaste(t *testing.T) {
 	b := core.NewBuffer()
 	b.Insert("abc\n")
 	b.Path = "x.md"
-	a := appOf(&core.Core{Cfg: &config.Config{}, Tabs: []*core.Tab{core.NewTab(b)}, Helix: true, Pal: &core.Palette{}, Search: &core.SearchPanel{}})
+	a := appOf(&core.Core{Cfg: &config.Config{}, Tabs: []*core.Tab{core.NewTab(b)}, Pal: &core.Palette{}, Search: &core.SearchPanel{}})
 	a.Tabs[0].Preview = core.PreviewFull
 	ver := b.Version
 
@@ -164,11 +164,10 @@ func TestFullPreviewBlocksLeaderPasteAndVscodeKeymap(t *testing.T) {
 		t.Fatalf("Space p: version %d (want %d), pending %q", b.Version, ver, a.Pending)
 	}
 
-	a.Helix = false
-	a.HandleKey(textKey("j"))
+	a.Mode = core.ModeInsert
 	a.HandlePaste(core.Paste{Content: "pasted"})
 	if b.Version != ver {
-		t.Fatalf("vscode keymap edited the hidden buffer: version %d, want %d", b.Version, ver)
+		t.Fatalf("paste in insert mode edited the hidden buffer: version %d, want %d", b.Version, ver)
 	}
 }
 

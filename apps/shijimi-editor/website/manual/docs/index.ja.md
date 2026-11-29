@@ -3,7 +3,7 @@
 shijimi はターミナルで動く統合開発環境（TUI）です。コマンド名は `shj` です。
 
 - 画面の作りは **VS Code** に合わせています。
-- 編集操作は、Helix 風のモード編集と、モードの無い VS Code 風の操作から選べます。
+- 編集操作は Helix 風のモード編集です。
 
 ## できること
 
@@ -23,4 +23,4 @@ shijimi はターミナルで動く統合開発環境（TUI）です。コマン
 
 1. [インストールと起動](install.md)
 2. [画面の見方](screen.md)
-3. [編集（Helix モード）](editing-helix.md)。VS Code 風に操作したい場合は [編集（VS Code モード）](editing-vscode.md)
+3. [編集（Helix モード）](editing-helix.md)

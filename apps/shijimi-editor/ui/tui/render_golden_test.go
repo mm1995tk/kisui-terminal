@@ -75,7 +75,6 @@ func goldenApp(t *testing.T) *App {
 		t.Fatal(err)
 	}
 	a := mustNew(dir, p)
-	a.Helix = true
 	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 	return a
 }

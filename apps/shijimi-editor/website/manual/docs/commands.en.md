@@ -1,7 +1,6 @@
 # :Command reference
 
-Press `:` in normal mode in Helix mode to enter a command.
-In VS Code mode, you can do the same from the command palette (`F1`).
+Press `:` in normal mode to enter a command.
 
 ## Files and buffers
 
@@ -76,5 +75,4 @@ In VS Code mode, you can do the same from the command palette (`F1`).
 | Command | Action |
 | --- | --- |
 | `:theme [name]` | Switch the theme. Without a name, show the list |
-| `:keymap [helix\|vscode]` | Switch the editing style |
 | `:config-reload` | Reload the configuration files |

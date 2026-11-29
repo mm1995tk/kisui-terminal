@@ -18,7 +18,7 @@ func badProject(t *testing.T) (dir, file string) {
 	dir = t.TempDir()
 	os.MkdirAll(filepath.Join(dir, ".shijimi-editor"), 0o755)
 	file = filepath.Join(dir, ".shijimi-editor", "config.toml")
-	if err := os.WriteFile(file, []byte("theme = \"github-dark\"\nkeymap = 1\n"), 0o644); err != nil {
+	if err := os.WriteFile(file, []byte("theme = \"github-dark\"\nsearch = 1\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	return dir, file
@@ -31,7 +31,7 @@ func TestNewFailsOnConfigMistake(t *testing.T) {
 	if c != nil || !errors.As(err, &ce) || len(ce.Problems) != 1 {
 		t.Fatalf("core = %v, err = %v", c, err)
 	}
-	if p := ce.Problems[0]; p.File != file || p.Line != 2 || p.Key != "keymap" {
+	if p := ce.Problems[0]; p.File != file || p.Line != 2 || p.Key != "search" {
 		t.Fatalf("problem = %+v", p)
 	}
 }

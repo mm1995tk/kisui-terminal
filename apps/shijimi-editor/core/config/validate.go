@@ -134,8 +134,7 @@ func table(sub map[string]field) field { return field{kind: kTable, sub: sub} }
 
 // configSchema is every setting of config.toml and config.local.toml.
 var configSchema = map[string]field{
-	"keymap": fString,
-	"theme":  fString,
+	"theme": fString,
 	"search": table(map[string]field{
 		"exclude": fStrings,
 		"include": fStrings,
@@ -143,7 +142,6 @@ var configSchema = map[string]field{
 	"editor": table(map[string]field{
 		"mermaid-command": fString,
 		"watch-files":     fBool,
-		"keymap":          fString,
 		"line-number":     fString,
 		"file-icons":      fBool,
 		"mouse-hover":     fBool,

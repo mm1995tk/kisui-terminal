@@ -42,7 +42,7 @@ func modeStyleName(m EditMode) screen.Style {
 // StatusOf is the status line as it is now.
 func (a *Core) StatusOf() screen.Status {
 	var s screen.Status
-	if a.Helix && a.Focus == FocusEditor && a.CurText() != nil {
+	if a.Focus == FocusEditor && a.CurText() != nil {
 		s.Mode, s.Style = a.Mode.label(), modeStyleName(a.Mode)
 		if p := a.Pending; p != "" {
 			if p == " " {

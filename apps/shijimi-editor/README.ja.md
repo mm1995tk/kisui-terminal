@@ -2,13 +2,13 @@
 
 [English](README.md) | 日本語
 
-ターミナルで動く統合開発環境 (TUI) です。画面の作りは VS Code に合わせています。編集操作は、Helix 風のモード編集と、モードの無い VS Code 風の操作から選べます。コマンド名は `shj` です。
+ターミナルで動く統合開発環境 (TUI) です。画面の作りは VS Code に合わせています。編集操作は Helix 風のモード編集です。コマンド名は `shj` です。
 
 ホームページ: <https://mm1995tk.github.io/shijimi-editor/ja/> / 説明書（英語と日本語）: <https://mm1995tk.github.io/shijimi-editor/manual/ja/>（ソースは [`website/home/`](website/home/) と [`website/manual/`](website/manual/)）
 
 ## 機能
 
-- **モード編集と VS Code 風の操作**：Helix 風のモード編集（ノーマル / 挿入 / 選択、`:` コマンド）と、モードの無い VS Code 風の操作から選べます
+- **モード編集**：Helix 風のモード編集（ノーマル / 挿入 / 選択、`:` コマンド）
 - **マルチカーソル**（Helix 風）：`C` / `Alt+C` で下 / 上の行に複製、`s` で選択範囲を正規表現で分割、`,` で 1 つに戻す。挿入・削除・`c` などは全カーソルに適用
 - **ファイルツリー**（Git の変更状態を M / U / A で表示）
 - **LSP**：診断・補完・ホバー・シグネチャヘルプ・定義へ移動・参照・名前の変更・コードアクション・シンボル一覧・整形
@@ -133,8 +133,6 @@ indent = { tab-width = 4, unit = "\t" }
 ### エディタの設定（`config.toml`）
 
 ```toml
-keymap = "helix"          # "vscode" で VS Code 風の操作
-
 [editor]
 line-number = "relative"  # 行番号の表示
 file-icons = true         # ファイルツリーの Nerd Font アイコン。false で ▸/▾ 表示
@@ -162,7 +160,7 @@ flake の `homeManagerModules.default` を読み込みます。`settings` が `c
   imports = [ inputs.shijimi.homeManagerModules.default ];
   programs.shijimi-editor = {
     enable = true;
-    settings = { keymap = "vscode"; editor.line-number = "relative"; };
+    settings = { editor.line-number = "relative"; };
     languages = {
       language-server.gopls.command = "gopls";
       language = [ { name = "go"; language-servers = [ "gopls" ]; } ];
@@ -211,10 +209,10 @@ mermaid の図は [mermaid-cli](https://github.com/mermaid-js/mermaid-cli)（`mm
 | `mm` | 対応する括弧へ |
 | `gg` `ge` `gh` `gl` `gs` / `数字g` | ジャンプ |
 | `gd` `gr` | 定義へ移動 / 参照 |
-| `Ctrl+O` `Ctrl+I` | 飛ぶ前の場所へ戻る / 進む（VS Code モードは `Alt+←` `Alt+→`） |
+| `Ctrl+O` `Ctrl+I` | 飛ぶ前の場所へ戻る / 進む |
 | `Ctrl+Alt+D` `Ctrl+Alt+U` | カーソルを元の行に残したまま画面だけを下 / 上へスクロール（動き方は `Ctrl+D` / `Ctrl+U` と同じ。キーを離したことを伝える端末では押している間 1 行ずつ、それ以外は 1 回で半画面）。画面の端に来たらカーソルは端に留まり、押し出される |
 | `]d` `[d` | 次 / 前の診断 |
-| `ga` | 直前に開いていたファイルと今のファイルを行き来（VS Code モードでは `Ctrl+Tab`） |
+| `ga` | 直前に開いていたファイルと今のファイルを行き来 |
 | `/` `?` `n` `N` `*` | 検索 |
 | `Ctrl+C` | 行コメントの切替 |
 | `:` | コマンド（下の表） |
@@ -249,7 +247,7 @@ mermaid の図は [mermaid-cli](https://github.com/mermaid-js/mermaid-cli)（`mm
 
 ### `:` コマンド
 
-`:w` `:w <パス>` `:wa` `:q` `:q!` `:wq` `:wqa` `:o <パス>` `:n <パス>` `:bc` `:bc!` `:fmt` `:reload` `:<行番号>` `:sh <コマンド>` `:grep [-x 除外glob] [-i 含めるglob] <文字列>` `:replace [-x 除外glob] [-i 含めるglob] <文字列> => <置換後>` `:pr [番号]` `:gitdiff [on|off|head|pr|pr-head|cycle|split|unified]` `:preview` `:lsp-restart` `:config-reload` `:browser forward|list|stop` `:keymap [helix|vscode]`
+`:w` `:w <パス>` `:wa` `:q` `:q!` `:wq` `:wqa` `:o <パス>` `:n <パス>` `:bc` `:bc!` `:fmt` `:reload` `:<行番号>` `:sh <コマンド>` `:grep [-x 除外glob] [-i 含めるglob] <文字列>` `:replace [-x 除外glob] [-i 含めるglob] <文字列> => <置換後>` `:pr [番号]` `:gitdiff [on|off|head|pr|pr-head|cycle|split|unified]` `:preview` `:lsp-restart` `:config-reload` `:browser forward|list|stop`
 
 ### 全体
 
@@ -295,7 +293,7 @@ PR の base は `git merge-base <PR の base> HEAD` です。開いたキーで�
 - サイドバーが上下 7:3 に分かれ、下の 3 に **CHANGES**（変更ファイルのツリー）が出ます。子が 1 つだけのフォルダは `internal/config` のようにまとめます。`Tab` でファイルツリーと行き来します。
 - 変更のないファイルは通常のエディターで開きます。変更のあるファイルは、ファイル全体を **Split**（左に左側、右に右側）で開きます。新規ファイル（未追跡を含む）は、エディター 1 枚で開きます。行に色は付けず、右端のバーは全体が緑になり、上のファイル名の行の `+N` / `-N` は残ります。
 - 右側が作業ツリーのときは、右側を通常どおり編集・保存できます。編集すると diff がすぐに更新されます。右側が `HEAD` のときは、`HEAD` の中身を出し、編集できません（ファイル名の行に `HEAD・読み取り専用` と出ます）。移動・選択・検索・コピーはできます。
-- 左側（変更前）にもカーソルを移せます。`Ctrl+1`（`Space w h`）かクリックで左側に移り、右側と同じキーとマウスで選び、コピー（Helix モードは `y`、VS Code モードは `Ctrl+C`）できます。編集はできません。`Ctrl+2`（`Space w l`）かクリックで右側に戻り、`Space w w` で切り替わります。左側があるのは Split のときだけで、新規ファイルにはありません
+- 左側（変更前）にもカーソルを移せます。`Ctrl+1`（`Space w h`）かクリックで左側に移り、右側と同じキーとマウスで選び、コピー（`y`）できます。編集はできません。`Ctrl+2`（`Space w l`）かクリックで右側に戻り、`Space w w` で切り替わります。左側があるのは Split のときだけで、新規ファイルにはありません
 - **Unified** にも切り替えられます（`s`、`:gitdiff unified` / `split`、ファイル名の行のクリック）。
 - 差分の右端のバーに、変更の位置を色で出します（緑：追加、赤：削除、青：書き換え）。今表示している範囲は明るくなり、クリックするとその位置へスクロールします。
 - 行の一部だけが変わった行は、変わった部分を濃い色で強調します。

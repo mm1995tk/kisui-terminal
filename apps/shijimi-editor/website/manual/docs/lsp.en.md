@@ -2,21 +2,19 @@
 
 shijimi uses language servers (LSP) to provide the following features.
 
-| Feature | Helix mode | VS Code mode |
-| --- | --- | --- |
-| Diagnostics | `]d` / `[d` to move, `Space d` for a list | — |
-| Completion | Automatic. `Ctrl+X` / `Ctrl+Space` for manual | Automatic. `Ctrl+Space` for manual |
-| Hover | `K` / `Space k` | — |
-| Signature help (parameter display) | Automatic. `:signature` for manual | Automatic. `:signature` for manual |
-| Go to definition | `gd` | `F12` |
-| References | `gr` | `Shift+F12` |
-| Rename | `Space r` | `F2` |
-| Code actions (quick fixes and refactorings) | `Space .` / `:action` | `:action` |
-| Symbol list (in the file) | `Space s` / `:symbol` | `:symbol` |
-| Symbol search (whole project) | `Space S` / `:symbol-all` | `:symbol-all` |
-| Format | `:fmt` | `:fmt` |
-
-Operations marked `—` can be run from the command palette (`F1`).
+| Feature | Key |
+| --- | --- |
+| Diagnostics | `]d` / `[d` to move, `Space d` for a list |
+| Completion | Automatic. `Ctrl+X` / `Ctrl+Space` for manual |
+| Hover | `K` / `Space k` |
+| Signature help (parameter display) | Automatic. `:signature` for manual |
+| Go to definition | `gd` |
+| References | `gr` |
+| Rename | `Space r` |
+| Code actions (quick fixes and refactorings) | `Space .` / `:action` |
+| Symbol list (in the file) | `Space s` / `:symbol` |
+| Symbol search (whole project) | `Space S` / `:symbol-all` |
+| Format | `:fmt` |
 
 ## Code actions
 

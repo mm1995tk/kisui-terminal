@@ -40,7 +40,6 @@ in
       default = { };
       example = lib.literalExpression ''
         {
-          keymap = "vscode";
           editor.line-number = "relative";
         }
       '';

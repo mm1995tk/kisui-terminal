@@ -2,7 +2,7 @@
 
 English | [日本語](README.ja.md)
 
-An integrated development environment for the terminal (TUI). The screen is laid out like VS Code. For editing you can choose between Helix-style modal editing and modeless VS Code-style keys. The command is `shj`.
+An integrated development environment for the terminal (TUI). The screen is laid out like VS Code. Editing is Helix-style modal editing. The command is `shj`.
 
 Home page: <https://mm1995tk.github.io/shijimi-editor/> / Manual (English, with a Japanese version): <https://mm1995tk.github.io/shijimi-editor/manual/> (source in [`website/home/`](website/home/) and [`website/manual/`](website/manual/))
 
@@ -10,7 +10,7 @@ The UI is in English by default. To switch it to Japanese, set `ui-language = "j
 
 ## Features
 
-- **Modal editing and VS Code-style keys**: choose Helix-style modal editing (normal / insert / select, `:` commands) or modeless VS Code-style keys
+- **Modal editing**: Helix-style modal editing (normal / insert / select, `:` commands)
 - **Multiple cursors** (Helix-style): `C` / `Alt+C` copy the cursor to the line below / above, `s` splits a selection by a regex, `,` goes back to one cursor. Inserting, deleting, `c` and so on apply to every cursor
 - **File tree** (shows Git status as M / U / A)
 - **LSP**: diagnostics, completion, hover, signature help, go to definition, references, rename, code actions, symbol list, formatting
@@ -135,8 +135,6 @@ Supported keys: `command`, `args`, `config` and `environment` of `[language-serv
 ### Editor settings (`config.toml`)
 
 ```toml
-keymap = "helix"          # "vscode" for VS Code-style keys
-
 [editor]
 line-number = "relative"  # how line numbers are shown
 file-icons = true         # Nerd Font icons in the file tree; false shows ▸/▾
@@ -164,7 +162,7 @@ Import the flake's `homeManagerModules.default`. `settings` is written to `~/.co
   imports = [ inputs.shijimi.homeManagerModules.default ];
   programs.shijimi-editor = {
     enable = true;
-    settings = { keymap = "vscode"; editor.line-number = "relative"; };
+    settings = { editor.line-number = "relative"; };
     languages = {
       language-server.gopls.command = "gopls";
       language = [ { name = "go"; language-servers = [ "gopls" ]; } ];
@@ -213,10 +211,10 @@ An image written alone on a line, `![alt](path)`, is shown as an image in the sa
 | `mm` | Go to the matching bracket |
 | `gg` `ge` `gh` `gl` `gs` / `<number>g` | Jump |
 | `gd` `gr` | Go to definition / references |
-| `Ctrl+O` `Ctrl+I` | Go back / forward to where you jumped from (VS Code mode: `Alt+←` `Alt+→`) |
+| `Ctrl+O` `Ctrl+I` | Go back / forward to where you jumped from |
 | `Ctrl+Alt+D` `Ctrl+Alt+U` | Scroll down / up while the cursor stays on its line (like `Ctrl+D` / `Ctrl+U` otherwise: line by line while held on terminals that report key release, half a screen per press elsewhere). At the top or bottom edge of the screen the cursor stays on the edge and is pushed along |
 | `]d` `[d` | Next / previous diagnostic |
-| `ga` | Go back and forth between the last file and this one (VS Code mode: `Ctrl+Tab`) |
+| `ga` | Go back and forth between the last file and this one |
 | `/` `?` `n` `N` `*` | Search |
 | `Ctrl+C` | Toggle a line comment |
 | `:` | Commands (table below) |
@@ -251,7 +249,7 @@ When you press `Space`, a popup at the bottom right of the editor area lists the
 
 ### `:` commands
 
-`:w` `:w <path>` `:wa` `:q` `:q!` `:wq` `:wqa` `:o <path>` `:n <path>` `:bc` `:bc!` `:fmt` `:reload` `:<line number>` `:sh <command>` `:grep [-x exclude-glob] [-i include-glob] <text>` `:replace [-x exclude-glob] [-i include-glob] <text> => <replacement>` `:pr [number]` `:gitdiff [on|off|head|pr|pr-head|cycle|split|unified]` `:preview` `:lsp-restart` `:config-reload` `:browser forward|list|stop` `:keymap [helix|vscode]`
+`:w` `:w <path>` `:wa` `:q` `:q!` `:wq` `:wqa` `:o <path>` `:n <path>` `:bc` `:bc!` `:fmt` `:reload` `:<line number>` `:sh <command>` `:grep [-x exclude-glob] [-i include-glob] <text>` `:replace [-x exclude-glob] [-i include-glob] <text> => <replacement>` `:pr [number]` `:gitdiff [on|off|head|pr|pr-head|cycle|split|unified]` `:preview` `:lsp-restart` `:config-reload` `:browser forward|list|stop`
 
 ### Global
 
@@ -297,7 +295,7 @@ The PR base is `git merge-base <PR base> HEAD`. The key you open diff mode with 
 - The sidebar is split 7:3 vertically, and **CHANGES** (a tree of the changed files) appears in the lower 3. A folder with a single child is collapsed like `internal/config`. `Tab` moves between it and the file tree.
 - A file without changes opens in the normal editor. A changed file opens as the whole file in **Split** (the left side on the left, the right side on the right). A new file (including an untracked one) opens in a single editor. Lines are not colored, the bar on the right edge turns all green, and the `+N` / `-N` in the file name row at the top remain.
 - When the right side is the working tree, it can be edited and saved as usual. The diff updates right away when you edit. When the right side is `HEAD`, it shows the file as `HEAD` has it and cannot be edited (the file name row says `HEAD · read-only`); you can still move, select, search and copy.
-- The left side (before the change) can hold the cursor too: move to it with `Ctrl+1` (`Space w h`) or a click, select with the same keys and the mouse as on the right, and copy (`y` in Helix mode, `Ctrl+C` in VS Code mode). It cannot be edited. `Ctrl+2` (`Space w l`) or a click goes back to the right side, and `Space w w` switches. The left side exists in Split only, and not for a new file
+- The left side (before the change) can hold the cursor too: move to it with `Ctrl+1` (`Space w h`) or a click, select with the same keys and the mouse as on the right, and copy (`y`). It cannot be edited. `Ctrl+2` (`Space w l`) or a click goes back to the right side, and `Space w w` switches. The left side exists in Split only, and not for a new file
 - You can also switch to **Unified** (`s`, `:gitdiff unified` / `split`, or a click on the file name row).
 - The bar on the right edge of the diff shows where the changes are by color (green: added, red: deleted, blue: modified). The range now shown is brighter, and clicking scrolls to that position.
 - In a line where only a part changed, the changed part is highlighted in a darker color.

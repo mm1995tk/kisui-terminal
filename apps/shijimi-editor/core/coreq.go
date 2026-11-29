@@ -20,9 +20,6 @@ func (a *Core) CmdlineOpen() bool { return a.CmdOpen }
 // SingleFile reports whether this is the single file editor.
 func (a *Core) SingleFile() bool { return a.single }
 
-// HelixOn reports whether the Helix keys are on.
-func (a *Core) HelixOn() bool { return a.Helix }
-
 // FocusIs reports whether region f has the keys (FocusIn is the other
 // question: whether a floating window is over it).
 func (a *Core) FocusIs(f Focus) bool { return a.Focus == f }

@@ -17,7 +17,7 @@ How you open it decides the first pair.
 | `Space G`, `Ctrl+G`, `:gitdiff` | `HEAD` ← working tree | `git` |
 | `Space g`, `:pr`, `:pr <number>` | PR base ← working tree | `git`, `gh` (after `gh auth login`) |
 
-- `Space x` (`x` in CHANGES, `:gitdiff cycle`, or "Diff: Switch what is compared" in `F1` with the VS Code keymap) switches to the next pair in the order of the table above.
+- `Space x` (`x` in CHANGES, `:gitdiff cycle`) switches to the next pair in the order of the table above.
 - When the current branch has no pull request, only `HEAD` ← working tree is available. `Space x` says "This branch has no pull request" and stays.
 - `:gitdiff head`, `:gitdiff pr` and `:gitdiff pr-head` open a pair directly (`HEAD` ← working tree, PR base ← working tree, PR base ← `HEAD`). When it is already open, they reload the list.
 - Pressing the key you opened it with (the key of the pair with the same left side) while diff mode is open closes it. Pressing the other key switches to its first pair.
@@ -82,7 +82,7 @@ You can edit in Unified too. Deleted lines are interleaved as read-only lines.
 In Split, the left side (before the change) can hold the cursor too, so you can select text there and copy it (to bring back a deleted line, for example).
 
 - Move to it with `Ctrl+1` (`Space w h`) or a click. Back to the right side with `Ctrl+2` (`Space w l`) or a click on it. `Space w w` switches
-- Move, select (keys, mouse drag, and double-click for a word) and copy (`y` in Helix mode, `Ctrl+C` in VS Code mode) as on the right side. Search works there too
+- Move, select (keys, mouse drag, and double-click for a word) and copy (`y`) as on the right side. Search works there too
 - It cannot be edited. A key that would change it shows "cannot be edited" in the status line
 - The cursor is on one side at a time: the cursor and the current line are shown on that side only, and the status line shows its position
 - There is no left side in Unified or for a new file
@@ -171,7 +171,6 @@ The right side is an editor, so review operations are gathered in this menu to a
 | `Space v o` | Open the PR in the external browser. Over SSH, or if it cannot be opened, the URL is copied instead |
 
 - The range is the editor selection (made with `x` and so on) as is.
-- With the VS Code keymap, the same operations are available in the command palette (`F1`) under "Review:".
 - When CHANGES has focus, `Space v C`, `t` and `v` act on the selected file.
 
 ### Files you can comment on

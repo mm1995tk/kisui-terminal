@@ -15,7 +15,6 @@ func newGoApp(t *testing.T, src string) (*App, *Tab) {
 	p := filepath.Join(dir, "a.go")
 	os.WriteFile(p, []byte(src), 0o644)
 	a := newApp(dir, p)
-	a.Helix = true
 	resized(a, 100, 30)
 	return a, a.CurText()
 }

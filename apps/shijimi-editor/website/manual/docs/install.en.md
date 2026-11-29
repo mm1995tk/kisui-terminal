@@ -48,11 +48,11 @@ shj main.go    # edit only that file (single-file mode)
 
 `shijimi` works the same as `shj` (installing with Nix gives you both).
 
-When you give it a file, shijimi opens in single-file mode, which edits only that file. It is meant to be called from `$EDITOR`. It does not start the file tree, LSP, terminal, diff mode, suggestions panel or the Claude Code IDE integration, and it does not use tabs. When you close the file with `:q` or `:wq` (`Ctrl+W` or `Ctrl+Q` in VS Code mode), shijimi exits, so the caller can wait for it to finish and move on. A path that does not exist is opened as an empty buffer, and the file is created when you save. Giving a directory behaves as before.
+When you give it a file, shijimi opens in single-file mode, which edits only that file. It is meant to be called from `$EDITOR`. It does not start the file tree, LSP, terminal, diff mode, suggestions panel or the Claude Code IDE integration, and it does not use tabs. When you close the file with `:q` or `:wq`, shijimi exits, so the caller can wait for it to finish and move on. A path that does not exist is opened as an empty buffer, and the file is created when you save. Giving a directory behaves as before.
 
 ## Quitting
 
-Press `Ctrl+Q`. In Helix mode you can also quit with `:q`.
+Press `Ctrl+Q`. You can also quit with `:q`.
 
 !!! note "Files with the same name as a subcommand"
     When the first argument is `diff` or `skill`, it is treated as a subcommand.

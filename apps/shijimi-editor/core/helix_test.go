@@ -45,7 +45,6 @@ func newTestApp(t *testing.T, content string) *App {
 	p := filepath.Join(dir, "a.txt")
 	os.WriteFile(p, []byte(content), 0o644)
 	a := newApp(dir, p)
-	a.Helix = true
 	resized(a, 100, 30)
 	return a
 }
@@ -171,9 +170,9 @@ func TestAutoCloseBracketHelixInsert(t *testing.T) {
 	}
 }
 
-func TestAutoCloseBracketVSCode(t *testing.T) {
+func TestAutoCloseBracketInsertMode(t *testing.T) {
 	a := newTestApp(t, "")
-	a.Helix = false
+	a.Mode = ModeInsert
 	b := a.CurText().Buf
 	keys(a, "(", ")")
 	if got := b.Text(); got != "()" || b.Cur.Col != 2 {

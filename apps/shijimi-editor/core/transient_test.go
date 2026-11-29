@@ -48,11 +48,11 @@ func TestTransientTabKeepsPosition(t *testing.T) {
 
 func TestTransientTabKeptByEditOrOpen(t *testing.T) {
 	a := newTestApp(t, "one\n")
-	a.Helix = false
 	ps := writeFiles(t, a.Root, "b.txt", "c.txt", "d.txt")
 
 	a.openTransient(ps[0])
 	a.Focus = FocusEditor
+	a.Mode = ModeInsert
 	a.Update(Key{Code: 'x', Text: "x"})
 	if a.Tabs[1].Transient {
 		t.Fatal("an edit did not keep the tab")

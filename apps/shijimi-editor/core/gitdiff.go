@@ -1176,13 +1176,6 @@ func (a *Core) DiffHelp() msg.Msg {
 	if a.Gd.Base == BasePR {
 		bases = msg.T("gd.bar.prreview")
 	}
-	if !a.Helix && a.Focus != FocusChanges {
-		// the VS Code keymap has no Space menu in the editor
-		bases = msg.T("gd.bar.head")
-		if a.Gd.Base == BasePR {
-			bases = msg.T("gd.bar.headvsc")
-		}
-	}
 	if a.Focus == FocusChanges {
 		return bases.Add(msg.T("gd.bar.list"))
 	}

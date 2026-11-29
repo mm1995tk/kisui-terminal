@@ -169,12 +169,12 @@ func TestLocalFilesWin(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			write("config.toml", "keymap = \"vscode\"\n[editor]\nwatch-files = false\nline-number = \"relative\"\n[search]\nexclude = [\"a\", \"b\"]\n")
+			write("config.toml", "theme = \"x\"\n[editor]\nwatch-files = false\nline-number = \"relative\"\n[search]\nexclude = [\"a\", \"b\"]\n")
 			write("config.local.toml", "[editor]\nwatch-files = true\n[search]\nexclude = [\"c\"]\n")
 			write("languages.toml", "[language-server.my-ls]\ncommand = \"one\"\nargs = [\"x\"]\n\n[[language]]\nname = \"go\"\nlanguage-servers = [\"my-ls\"]\n")
 			write("languages.local.toml", "[language-server.my-ls]\ncommand = \"two\"\n")
 			c := load(root)
-			if c.Editor.Keymap != "vscode" || !c.Editor.WatchFiles || c.Editor.LineNumber != "relative" {
+			if !c.Editor.WatchFiles || c.Editor.LineNumber != "relative" {
 				t.Fatalf("editor = %+v", c.Editor)
 			}
 			if len(c.Search.Exclude) != 1 || c.Search.Exclude[0] != "c" {
@@ -199,11 +199,11 @@ func TestProjectWinsOverHomeLocal(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", xdg)
 	t.Setenv("HOME", t.TempDir())
 	os.MkdirAll(filepath.Join(xdg, "shijimi-editor"), 0o755)
-	os.WriteFile(filepath.Join(xdg, "shijimi-editor", "config.local.toml"), []byte("keymap = \"vscode\"\n"), 0o644)
+	os.WriteFile(filepath.Join(xdg, "shijimi-editor", "config.local.toml"), []byte("theme = \"x\"\n"), 0o644)
 	os.MkdirAll(filepath.Join(root, ".shijimi-editor"), 0o755)
-	os.WriteFile(filepath.Join(root, ".shijimi-editor", "config.toml"), []byte("keymap = \"helix\"\n"), 0o644)
-	if c := load(root); c.Editor.Keymap != "helix" {
-		t.Fatalf("keymap = %q", c.Editor.Keymap)
+	os.WriteFile(filepath.Join(root, ".shijimi-editor", "config.toml"), []byte("theme = \"two\"\n"), 0o644)
+	if c := load(root); c.Editor.Theme != "two" {
+		t.Fatalf("theme = %q", c.Editor.Theme)
 	}
 }
 
@@ -235,14 +235,14 @@ func TestNixFilesAreNotRead(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	for _, d := range []string{filepath.Join(xdg, "shijimi-editor"), filepath.Join(root, ".shijimi-editor")} {
 		os.MkdirAll(d, 0o755)
-		os.WriteFile(filepath.Join(d, "config.nix"), []byte(`{ keymap = "vscode"; editor = ; }`), 0o644)
+		os.WriteFile(filepath.Join(d, "config.nix"), []byte(`{ theme = "x"; editor = ; }`), 0o644)
 		os.WriteFile(filepath.Join(d, "languages.nix"), []byte(`{ language = [ { name = "mylang"; file-types = [ "ml2" ]; } ]; }`), 0o644)
 	}
 	c, err := Load(root, Options{})
 	if err != nil || len(c.Warnings) != 0 || len(c.Sources) != 0 {
 		t.Fatalf("err = %v, warnings = %v, sources = %v", err, c.Warnings, c.Sources)
 	}
-	if c.Editor.Keymap != "helix" || c.LanguageFor("a.ml2") != nil {
+	if c.Editor.Theme != "" || c.LanguageFor("a.ml2") != nil {
 		t.Fatalf("a Nix file was read: %+v", c.Editor)
 	}
 }
@@ -277,11 +277,11 @@ func TestHelixDirsAreIgnored(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	for _, d := range []string{filepath.Join(cfg, "helix"), filepath.Join(root, ".helix")} {
 		os.MkdirAll(d, 0o755)
-		os.WriteFile(filepath.Join(d, "config.toml"), []byte("keymap = \"vscode\"\n[editor]\nwatch-files = false\n"), 0o644)
+		os.WriteFile(filepath.Join(d, "config.toml"), []byte("theme = \"x\"\n[editor]\nwatch-files = false\n"), 0o644)
 		os.WriteFile(filepath.Join(d, "languages.toml"), []byte("[[language]]\nname = \"mylang\"\nfile-types = [\"ml2\"]\n"), 0o644)
 	}
 	c := load(root)
-	if c.Editor.Keymap != "helix" || !c.Editor.WatchFiles {
+	if c.Editor.Theme != "" || !c.Editor.WatchFiles {
 		t.Fatalf("helix config.toml must be ignored: %+v", c.Editor)
 	}
 	if l := c.LanguageFor("a.ml2"); l != nil {
@@ -400,12 +400,12 @@ func TestNightlyReadsItsOwnUserDir(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", cfg)
 	t.Setenv("HOME", t.TempDir())
 	os.MkdirAll(filepath.Join(cfg, "shijimi-editor"), 0o755)
-	os.WriteFile(filepath.Join(cfg, "shijimi-editor", "config.toml"), []byte("keymap = \"stable\"\n[agent]\ncommand = \"a\"\n"), 0o644)
+	os.WriteFile(filepath.Join(cfg, "shijimi-editor", "config.toml"), []byte("theme = \"stable\"\n[agent]\ncommand = \"a\"\n"), 0o644)
 
 	// A nightly build without its own directory reads the stable one, [agent] included.
 	o = nightly
 	c := loadWith(root, o)
-	if c.Editor.Keymap != "stable" || c.Agent.Command != "a" {
+	if c.Editor.Theme != "stable" || c.Agent.Command != "a" {
 		t.Fatalf("nightly without its own dir must read shijimi-editor: %+v %+v", c.Editor, c.Agent)
 	}
 
@@ -413,7 +413,7 @@ func TestNightlyReadsItsOwnUserDir(t *testing.T) {
 	os.MkdirAll(filepath.Join(cfg, "shijimi-editor-nightly"), 0o755)
 	os.WriteFile(filepath.Join(cfg, "shijimi-editor-nightly", "config.toml"), []byte("[agent]\ncommand = \"b\"\n"), 0o644)
 	c = loadWith(root, o)
-	if c.Editor.Keymap != "helix" || c.Agent.Command != "b" {
+	if c.Editor.Theme != "" || c.Agent.Command != "b" {
 		t.Fatalf("nightly must read only shijimi-editor-nightly: %+v %+v", c.Editor, c.Agent)
 	}
 	if want := filepath.Join(cfg, "shijimi-editor-nightly", "config.toml"); len(c.Sources) != 1 || c.Sources[0] != want {
@@ -423,7 +423,7 @@ func TestNightlyReadsItsOwnUserDir(t *testing.T) {
 	// The stable build never looks at the nightly directory.
 	o = Options{}
 	c = loadWith(root, o)
-	if c.Editor.Keymap != "stable" || c.Agent.Command != "a" {
+	if c.Editor.Theme != "stable" || c.Agent.Command != "a" {
 		t.Fatalf("stable must read shijimi-editor: %+v %+v", c.Editor, c.Agent)
 	}
 }
