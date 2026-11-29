@@ -344,11 +344,11 @@ impl Ctx {
         let ipv6_first = !self.ipv6_unreachable.contains(host, Instant::now());
         let (v6, v4): (Vec<SocketAddr>, Vec<SocketAddr>) =
             addrs.into_iter().partition(|a| a.is_ipv6());
-        let (first, second) = if ipv6_first { (v6, v4) } else { (v4, v6) };
-        let (first, second) = match (open_udp(&first).await, open_udp(&second).await) {
+        let (first_addrs, second_addrs) = if ipv6_first { (v6, v4) } else { (v4, v6) };
+        let (first, second) = match (open_udp(&first_addrs).await, open_udp(&second_addrs).await) {
             (Ok(a), Ok(b)) => (a, Some(b)),
             (Ok(a), Err(_)) | (Err(_), Ok(a)) => (a, None),
-            (Err(e), Err(_)) if !first.is_empty() => return Err(e),
+            (Err(e), Err(_)) if !first_addrs.is_empty() => return Err(e),
             (Err(_), Err(e)) => return Err(e),
         };
         let tried: Vec<SocketAddr> = std::iter::once(first.1)
