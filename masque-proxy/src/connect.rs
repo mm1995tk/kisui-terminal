@@ -7,13 +7,21 @@
 //! （IPv6 のアドレスはあるが行き先まで届かない）でも、IPv6 のアドレスの数だけ待たずに IPv4 でつながる。
 //!
 //! UDP（CONNECT-UDP）には接続の確立が無く、経路さえあれば IPv6 への `connect` が成功するので、同じ回線では
-//! 送ったものが全部消える。そこで、行き先の名前ごとに「TCP で IPv6 のアドレスも試したのに、IPv4 が先につながった」
-//! ことを `IPV6_UNREACHABLE_TTL` の間だけ覚え（`Ipv6Unreachable`）、覚えている行き先には、UDP は IPv4 を先にし、
-//! TCP も IPv4 から試す（RFC 8305 の 4 節の、前の結果を使う並べ方）。覚えた時刻が切れたら、TCP は IPv6 から
-//! 試し直す。TCP で IPv6 が先につながったら忘れる。
-//! ブラウザは、たいてい HTTP/3 を先に TCP で受けた応答（Alt-Svc）で知ってから使うので、UDP の前に同じ行き先の TCP が
-//! ある。無いこともある（ブラウザが前に覚えた Alt-Svc を、このプロキシを起動し直したあとに使う・DNS の HTTPS
-//! レコードで HTTP/3 を知る）。そのときは最初の HTTP/3 が届かず、ブラウザが TCP に戻ったときに覚える。
+//! IPv6 に送ったものが全部消える。そこで UDP も、IPv6 と IPv4 のアドレスを 1 つずつ持ち、はじめは IPv6 だけに送り、
+//! `CONNECTION_ATTEMPT_DELAY` のうちに返事が来なければ IPv4 にも送り、先に返事が来た方に決める（`udp::UdpFlow`）。
+//! 同じ行き先の TCP が前に無くても（DNS の HTTPS レコードで HTTP/3 を知る・プロキシを起動し直した）、消えない。
+//!
+//! IPv6 が届くかは、TCP と UDP の結果から 2 つの広さで覚える（`Ipv6Unreachable`）。どちらも、確かめるための
+//! 通信は足さず、ブラウザの通信の結果だけから決める。
+//! - 行き先の名前ごと：IPv6 から試したのに IPv4 が先につながった（返事が来た）行き先。
+//! - 回線全体：`NETWORK_LOSSES` 個の違う行き先で続けてそうなり、その間とその前の `IPV6_UNREACHABLE_TTL` の間に
+//!   IPv6 が 1 度も先につながらなかった。
+//!   覚えている間は、初めての行き先でも IPv4 から試す（IPv6 を 250 ms 待つ分が無くなる）。IPv6 が届く回線では、
+//!   IPv6 がどこかで先につながるたびに数え直すので、IPv6 の届かない行き先がいくつかあっても回線全体とはしない（#287）。
+//!
+//! 覚えた行き先と回線には、UDP も TCP も IPv4 から試す（RFC 8305 の 4 節の、前の結果を使う並べ方）。覚えるのは
+//! `IPV6_UNREACHABLE_TTL` の間だけで、IPv4 から試した結果では覚え直さず、切れたら IPv6 から試し直す。IPv6 が先に
+//! つながったら、その行き先と回線全体の分を忘れる。OS の DNS の設定が変わったら（回線が変わった）、全部忘れる。
 
 use std::collections::HashMap;
 use std::io;
@@ -28,6 +36,8 @@ use hickory_resolver::TokioResolver;
 use tokio::net::{TcpStream, UdpSocket};
 use tokio::task::JoinSet;
 
+use crate::udp::UdpFlow;
+
 /// 1 つのアドレスへの TCP の接続を待つ長さ。過ぎたら、その試みはあきらめる。
 const TCP_CONNECT_TIMEOUT: Duration = Duration::from_secs(3);
 /// TCP で、前の試みがつながらないまま、次のアドレスを試し始めるまでの長さ（RFC 8305 の Connection Attempt Delay の
@@ -38,6 +48,9 @@ const CONNECTION_ATTEMPT_DELAY: Duration = Duration::from_millis(250);
 const IPV6_UNREACHABLE_TTL: Duration = Duration::from_secs(10 * 60);
 /// 覚える行き先の数の上限（覚えるだけ増えないように）。超えそうなら、切れたものを捨て、それでも多ければ全部忘れる。
 const MAX_IPV6_UNREACHABLE: usize = 4096;
+/// 回線全体で IPv6 が届かないと覚えるのに要る、IPv6 が IPv4 に負けた違う行き先の数（その間に IPv6 が 1 度も
+/// 先につながらなかったとき）。1 つの行き先の IPv6 が壊れているだけで、回線全体を IPv4 からにしないため。
+const NETWORK_LOSSES: usize = 3;
 /// `Dns::System` で、OS に設定された DNS のサーバーを読み直す間隔。回線が変わる（Wi-Fi を移る・WARP を入れ切りする）と
 /// サーバーも変わるので、起動のときに 1 度読むだけにはしない。
 const SYSTEM_DNS_RECHECK: Duration = Duration::from_secs(5);
@@ -60,11 +73,25 @@ pub(crate) struct Ctx {
     pub(crate) log: bool,
 }
 
-/// 行き先の名前ごとに、IPv6 が届かなかった（TCP で IPv6 のアドレスも試したのに、IPv4 が先につながった）時刻。
+/// IPv6 が届かなかった（IPv6 のアドレスも試したのに、IPv4 が先につながった）ことを、行き先の名前ごとと回線全体で
+/// 覚えたもの（モジュールの説明を見る）。
 struct Ipv6Unreachable {
     ttl: Duration,
     max: usize,
-    hosts: Mutex<HashMap<String, Instant>>,
+    state: Mutex<Ipv6State>,
+}
+
+#[derive(Default)]
+struct Ipv6State {
+    /// 行き先の名前ごとの、覚えた時刻
+    hosts: HashMap<String, Instant>,
+    /// 回線全体で覚えた時刻
+    network: Option<Instant>,
+    /// 最後に IPv6 が先につながってから（または回線全体で覚えてから）、IPv6 が IPv4 に負けた違う行き先
+    /// （新しい方から `NETWORK_LOSSES` 個まで）
+    losses: Vec<String>,
+    /// 最後に IPv6 が先につながった時刻
+    last_ipv6_win: Option<Instant>,
 }
 
 impl Ipv6Unreachable {
@@ -72,20 +99,29 @@ impl Ipv6Unreachable {
         Ipv6Unreachable {
             ttl,
             max,
-            hosts: Mutex::new(HashMap::new()),
+            state: Mutex::new(Ipv6State::default()),
         }
     }
 
-    /// `host` には、今 IPv6 が届かないと覚えているか。
-    fn contains(&self, host: &str, now: Instant) -> bool {
-        let hosts = self.hosts.lock().unwrap_or_else(|e| e.into_inner());
-        hosts
-            .get(&host.to_ascii_lowercase())
-            .is_some_and(|t| now.saturating_duration_since(*t) < self.ttl)
+    fn state(&self) -> std::sync::MutexGuard<'_, Ipv6State> {
+        self.state.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    /// TCP でつながった結果を覚える。`ipv6_first` はその接続を IPv6 から試したか、`tried` は並べたアドレス、
-    /// `winner` は先につながったアドレス。
+    /// `host` には、今 IPv6 が届かないと覚えているか（その行き先か、回線全体で）。
+    fn contains(&self, host: &str, now: Instant) -> bool {
+        let st = self.state();
+        let fresh = |t: &Instant| now.saturating_duration_since(*t) < self.ttl;
+        st.network.as_ref().is_some_and(fresh)
+            || st.hosts.get(&host.to_ascii_lowercase()).is_some_and(fresh)
+    }
+
+    /// 回線が変わったので、覚えたものを全部忘れる。
+    fn forget_all(&self) {
+        *self.state() = Ipv6State::default();
+    }
+
+    /// TCP でつながった（UDP で返事が来た）結果を覚える。`ipv6_first` はその接続を IPv6 から試したか、`tried` は
+    /// 並べたアドレス、`winner` は先につながったアドレス。
     fn record(
         &self,
         host: &str,
@@ -95,9 +131,12 @@ impl Ipv6Unreachable {
         now: Instant,
     ) {
         let host = host.to_ascii_lowercase();
-        let mut hosts = self.hosts.lock().unwrap_or_else(|e| e.into_inner());
+        let mut st = self.state();
         if winner.is_ipv6() {
-            hosts.remove(&host);
+            st.hosts.remove(&host);
+            st.network = None;
+            st.losses.clear();
+            st.last_ipv6_win = Some(now);
             return;
         }
         // IPv4 から試した接続は、IPv6 を試す前につながっただけなので、IPv6 が届かない証しにならない。覚え直すと、
@@ -105,6 +144,24 @@ impl Ipv6Unreachable {
         if !ipv6_first || !tried.iter().any(|a| a.is_ipv6()) {
             return;
         }
+        if !st.losses.contains(&host) {
+            // 数えるのは新しい方から `NETWORK_LOSSES` 個まで（IPv6 が少し前に勝った間も、増え続けないように）
+            if st.losses.len() >= NETWORK_LOSSES {
+                st.losses.remove(0);
+            }
+            st.losses.push(host.clone());
+        }
+        // IPv6 が少し前に先につながった回線は、IPv6 が届く。ページを開いて一度にいくつもの行き先へつなぐと、
+        // IPv6 の勝ちは数十 ms で、負けは早くても `CONNECTION_ATTEMPT_DELAY` のあとに記録されるので、勝ちのあとに
+        // IPv6 の壊れた行き先の負けが続けて並ぶことがある。それで回線全体を IPv4 からにしないため（#287）
+        let recent_win = st
+            .last_ipv6_win
+            .is_some_and(|t| now.saturating_duration_since(t) < self.ttl);
+        if st.losses.len() >= NETWORK_LOSSES && !recent_win {
+            st.network = Some(now);
+            st.losses.clear();
+        }
+        let hosts = &mut st.hosts;
         if hosts.len() >= self.max && !hosts.contains_key(&host) {
             let ttl = self.ttl;
             hosts.retain(|_, t| now.saturating_duration_since(*t) < ttl);
@@ -156,14 +213,15 @@ impl SystemResolver {
         }
     }
 
-    /// 今使う resolver。読み直す時が来ていれば設定を読み、変わっていれば作り直す。
-    /// 読めなかったときは、前の resolver を使い続ける（前が無ければ失敗）。
-    fn get(&self, now: Instant) -> io::Result<TokioResolver> {
+    /// 今使う resolver と、前の設定から変わったか（回線が変わった）。読み直す時が来ていれば設定を読み、変わっていれば
+    /// 作り直す。読めなかったときは、前の resolver を使い続ける（前が無ければ失敗）。
+    fn get(&self, now: Instant) -> io::Result<(TokioResolver, bool)> {
         let mut st = self.state.lock().unwrap_or_else(|e| e.into_inner());
         let due = st.current.is_none()
             || st
                 .checked
                 .is_none_or(|t| now.saturating_duration_since(t) >= self.recheck);
+        let mut changed = false;
         if due {
             st.checked = Some(now);
             match (self.read)() {
@@ -173,6 +231,7 @@ impl SystemResolver {
                         config.search().to_vec(),
                     );
                     if st.current.as_ref().map(|(k, _)| k) != Some(&key) {
+                        changed = st.current.is_some();
                         let resolver = build_resolver(config, opts)?;
                         st.current = Some((key, resolver));
                     }
@@ -182,7 +241,7 @@ impl SystemResolver {
             }
         }
         match &st.current {
-            Some((_, resolver)) => Ok(resolver.clone()),
+            Some((_, resolver)) => Ok((resolver.clone(), changed)),
             None => Err(io::Error::from(io::ErrorKind::NotFound)),
         }
     }
@@ -223,7 +282,15 @@ impl Ctx {
     fn resolver(&self) -> io::Result<TokioResolver> {
         match &self.resolver {
             Resolvers::Fixed(r) => Ok(r.clone()),
-            Resolvers::System(s) => s.get(Instant::now()),
+            Resolvers::System(s) => {
+                let (resolver, changed) = s.get(Instant::now())?;
+                if changed {
+                    // OS の DNS の設定が変わった（Wi-Fi を移った・WARP を入れ切りした）なら、IPv6 が届くかも変わりうる
+                    self.ipv6_unreachable.forget_all();
+                    self.trace(format_args!("dns changed: forget ipv6 reachability"));
+                }
+                Ok(resolver)
+            }
         }
     }
 
@@ -267,35 +334,49 @@ impl Ctx {
         Ok(stream)
     }
 
-    /// 行き先に UDP のソケットを向ける（`connect` する）。経路の無いアドレスは飛ばす。
-    /// IPv6 が届かないと覚えている行き先（モジュールの説明を見る）には、IPv4 を先にする。
-    pub(crate) async fn connect_udp(&self, host: &str, port: u16) -> io::Result<UdpSocket> {
-        let mut addrs = self.resolve(host, port).await?;
-        if self.ipv6_unreachable.contains(host, Instant::now()) {
-            prefer_ipv4(&mut addrs);
-        }
-        let mut last = None;
-        for addr in addrs {
-            let local: SocketAddr = match addr {
-                SocketAddr::V6(_) => (Ipv6Addr::UNSPECIFIED, 0).into(),
-                SocketAddr::V4(_) => (Ipv4Addr::UNSPECIFIED, 0).into(),
-            };
-            let socket = match UdpSocket::bind(local).await {
-                Ok(socket) => socket,
-                Err(e) => {
-                    last = Some(e);
-                    continue;
-                }
-            };
-            match socket.connect(addr).await {
-                Ok(()) => {
-                    self.trace(format_args!("udp {host}:{port} -> {addr}"));
-                    return Ok(socket);
-                }
-                Err(e) => last = Some(e),
-            }
-        }
-        Err(last.unwrap_or_else(|| io::Error::from(io::ErrorKind::NotFound)))
+    /// 行き先に UDP の送り先を作る（`udp::UdpFlow`。モジュールの説明を見る）。IPv6 と IPv4 のアドレスを 1 つずつ
+    /// 向け、IPv6 を先にする（IPv6 が届かないと覚えている行き先と回線では IPv4 を先にする）。経路の無いアドレスは飛ばす。
+    pub(crate) async fn connect_udp<'a>(
+        &'a self,
+        host: &str,
+        port: u16,
+    ) -> io::Result<UdpFlow<'a>> {
+        let addrs = self.resolve(host, port).await?;
+        let ipv6_first = !self.ipv6_unreachable.contains(host, Instant::now());
+        let (v6, v4): (Vec<SocketAddr>, Vec<SocketAddr>) =
+            addrs.into_iter().partition(|a| a.is_ipv6());
+        let (first_addrs, second_addrs) = if ipv6_first { (v6, v4) } else { (v4, v6) };
+        let (first, second) = match (open_udp(&first_addrs).await, open_udp(&second_addrs).await) {
+            (Ok(a), Ok(b)) => (a, Some(b)),
+            (Ok(a), Err(_)) | (Err(_), Ok(a)) => (a, None),
+            (Err(e), Err(_)) if !first_addrs.is_empty() => return Err(e),
+            (Err(_), Err(e)) => return Err(e),
+        };
+        let tried: Vec<SocketAddr> = std::iter::once(first.1)
+            .chain(second.as_ref().map(|s| s.1))
+            .collect();
+        let host = host.to_string();
+        Ok(UdpFlow::new(
+            first,
+            second,
+            CONNECTION_ATTEMPT_DELAY,
+            Box::new(move |winner| self.udp_chosen(&host, port, ipv6_first, &tried, winner)),
+        ))
+    }
+
+    /// UDP で `winner` から先に返事が来た結果を、TCP と同じく覚える。`ipv6_first` はその流れを IPv6 から試したか、
+    /// `tried` は向けたアドレス。
+    fn udp_chosen(
+        &self,
+        host: &str,
+        port: u16,
+        ipv6_first: bool,
+        tried: &[SocketAddr],
+        winner: SocketAddr,
+    ) {
+        self.ipv6_unreachable
+            .record(host, ipv6_first, tried, winner, Instant::now());
+        self.trace(format_args!("udp {host}:{port} -> {winner}"));
     }
 
     pub(crate) fn trace(&self, args: std::fmt::Arguments<'_>) {
@@ -310,9 +391,27 @@ fn prefer_ipv6(addrs: &mut [SocketAddr]) {
     addrs.sort_by_key(|a| a.is_ipv4());
 }
 
-/// IPv4 のアドレスを先に並べる。同じ種類の中の順は、渡された順のまま（安定な並べ替え）。
-fn prefer_ipv4(addrs: &mut [SocketAddr]) {
-    addrs.sort_by_key(|a| a.is_ipv6());
+/// `addrs` に順に UDP のソケットを向け（`connect` し）、最初に向けられたものを返す。
+async fn open_udp(addrs: &[SocketAddr]) -> io::Result<(UdpSocket, SocketAddr)> {
+    let mut last = None;
+    for &addr in addrs {
+        let local: SocketAddr = match addr {
+            SocketAddr::V6(_) => (Ipv6Addr::UNSPECIFIED, 0).into(),
+            SocketAddr::V4(_) => (Ipv4Addr::UNSPECIFIED, 0).into(),
+        };
+        let socket = match UdpSocket::bind(local).await {
+            Ok(socket) => socket,
+            Err(e) => {
+                last = Some(e);
+                continue;
+            }
+        };
+        match socket.connect(addr).await {
+            Ok(()) => return Ok((socket, addr)),
+            Err(e) => last = Some(e),
+        }
+    }
+    Err(last.unwrap_or_else(|| io::Error::from(io::ErrorKind::NotFound)))
 }
 
 /// IPv6 と IPv4 のアドレスを交互に並べる（RFC 8305 の 4 節）。`ipv6_first` なら IPv6 から、でなければ IPv4 から。
@@ -406,21 +505,22 @@ mod tests {
         let a: IpAddr = "192.0.2.53".parse().unwrap();
         let b: IpAddr = "127.0.2.2".parse().unwrap();
         *SERVERS.lock().unwrap() = vec![a];
-        r.get(t0).unwrap();
+        // 初めて読めたのは、変わったことにしない
+        assert!(!r.get(t0).unwrap().1);
         assert_eq!(servers_of(&r), [a]);
 
         // 間隔の内は読み直さない
         *SERVERS.lock().unwrap() = vec![b];
-        r.get(t0 + Duration::from_secs(1)).unwrap();
+        assert!(!r.get(t0 + Duration::from_secs(1)).unwrap().1);
         assert_eq!(servers_of(&r), [a]);
 
         // 間隔が過ぎたら読み直し、変わったサーバーを使う
-        r.get(t0 + Duration::from_secs(6)).unwrap();
+        assert!(r.get(t0 + Duration::from_secs(6)).unwrap().1);
         assert_eq!(servers_of(&r), [b]);
 
         // 読めなくなっても、前のサーバーを使い続ける
         SERVERS.lock().unwrap().clear();
-        r.get(t0 + Duration::from_secs(12)).unwrap();
+        assert!(!r.get(t0 + Duration::from_secs(12)).unwrap().1);
         assert_eq!(servers_of(&r), [b]);
     }
 
@@ -654,6 +754,14 @@ mod tests {
         assert!(!m.contains("v4only.example", t0));
     }
 
+    /// 行き先の名前ごとの分だけを見る（回線全体の分を見ない）。
+    fn host_known(m: &Ipv6Unreachable, host: &str, now: Instant) -> bool {
+        m.state()
+            .hosts
+            .get(host)
+            .is_some_and(|t| now.saturating_duration_since(*t) < m.ttl)
+    }
+
     #[test]
     fn remembered_hosts_are_bounded() {
         let m = Ipv6Unreachable::new(Duration::from_secs(600), 2);
@@ -664,33 +772,113 @@ mod tests {
         m.record("b.example", true, &both, v4, t0 + Duration::from_secs(1));
         // いっぱいで、切れたものも無ければ全部忘れてから覚える
         m.record("c.example", true, &both, v4, t0 + Duration::from_secs(2));
-        assert!(!m.contains("a.example", t0 + Duration::from_secs(2)));
-        assert!(m.contains("c.example", t0 + Duration::from_secs(2)));
+        assert!(!host_known(&m, "a.example", t0 + Duration::from_secs(2)));
+        assert!(host_known(&m, "c.example", t0 + Duration::from_secs(2)));
         // 切れたものがあれば、それだけ捨てる
         m.record("d.example", true, &both, v4, t0 + Duration::from_secs(3));
         m.record("e.example", true, &both, v4, t0 + Duration::from_secs(602));
-        assert!(m.contains("d.example", t0 + Duration::from_secs(602)));
-        assert!(m.contains("e.example", t0 + Duration::from_secs(602)));
-        assert!(!m.contains("c.example", t0 + Duration::from_secs(602)));
+        assert!(host_known(&m, "d.example", t0 + Duration::from_secs(602)));
+        assert!(host_known(&m, "e.example", t0 + Duration::from_secs(602)));
+        assert!(!host_known(&m, "c.example", t0 + Duration::from_secs(602)));
     }
 
     #[test]
-    fn ipv4_first_keeps_the_order_within_a_family() {
-        let mut list = addrs(&[
-            "[2001:db8::1]:443",
-            "192.0.2.1:443",
-            "[2001:db8::2]:443",
-            "192.0.2.2:443",
-        ]);
-        prefer_ipv4(&mut list);
-        assert_eq!(
-            list,
-            addrs(&[
-                "192.0.2.1:443",
-                "192.0.2.2:443",
-                "[2001:db8::1]:443",
-                "[2001:db8::2]:443",
-            ])
-        );
+    fn udp_results_are_remembered_like_tcp() {
+        let ctx = Ctx::new(&Dns::Servers(vec!["127.0.0.1".parse().unwrap()]), false).unwrap();
+        let both = addrs(&["[2001:db8::1]:443", "192.0.2.1:443"]);
+        let v4 = "192.0.2.1:443".parse().unwrap();
+        let v6 = "[2001:db8::1]:443".parse().unwrap();
+        let now = Instant::now;
+        // IPv4 から試して IPv4 に決まっても、IPv6 が届かない証しにはならない
+        ctx.udp_chosen("a.example", 443, false, &both, v4);
+        assert!(!ctx.ipv6_unreachable.contains("a.example", now()));
+        // IPv6 だけを向けたなら（IPv4 のアドレスが無い）、IPv6 に決まって何も覚えない
+        ctx.udp_chosen("a.example", 443, true, &addrs(&["[2001:db8::1]:443"]), v6);
+        assert!(!ctx.ipv6_unreachable.contains("a.example", now()));
+        // IPv6 から試したのに IPv4 に決まったら覚え、IPv6 に決まったら忘れる
+        ctx.udp_chosen("a.example", 443, true, &both, v4);
+        assert!(ctx.ipv6_unreachable.contains("a.example", now()));
+        ctx.udp_chosen("a.example", 443, true, &both, v6);
+        assert!(!ctx.ipv6_unreachable.contains("a.example", now()));
+    }
+
+    #[test]
+    fn the_network_is_remembered_after_losses_on_several_hosts() {
+        // IPv6 の経路はあるが届かない回線：違う行き先で続けて IPv6 が負けたら、初めての行き先も IPv4 から試す
+        let m = Ipv6Unreachable::new(Duration::from_secs(600), 4096);
+        let t0 = Instant::now();
+        let both = addrs(&["[2001:db8::1]:443", "192.0.2.1:443"]);
+        let v4 = "192.0.2.1:443".parse().unwrap();
+        for (n, host) in ["a.example", "b.example"].iter().enumerate() {
+            m.record(host, true, &both, v4, t0);
+            assert!(!m.contains("new.example", t0), "after {} losses", n + 1);
+        }
+        // 同じ行き先が何度負けても、数は増えない
+        m.record("b.example", true, &both, v4, t0);
+        assert!(!m.contains("new.example", t0));
+        m.record("c.example", true, &both, v4, t0);
+        assert!(m.contains("new.example", t0 + Duration::from_secs(1)));
+        // 覚える長さを過ぎたら、IPv6 から試し直す
+        assert!(!m.contains("new.example", t0 + Duration::from_secs(600)));
+    }
+
+    #[test]
+    fn the_network_is_forgotten_when_ipv6_wins_or_the_network_changes() {
+        let m = Ipv6Unreachable::new(Duration::from_secs(600), 4096);
+        let t0 = Instant::now();
+        let both = addrs(&["[2001:db8::1]:443", "192.0.2.1:443"]);
+        let v4 = "192.0.2.1:443".parse().unwrap();
+        let v6 = "[2001:db8::1]:443".parse().unwrap();
+        for host in ["a.example", "b.example", "c.example"] {
+            m.record(host, true, &both, v4, t0);
+        }
+        assert!(m.contains("new.example", t0));
+        // どこかで IPv6 が先につながったら、回線全体の分を忘れる
+        m.record("v6.example", true, &both, v6, t0);
+        assert!(!m.contains("new.example", t0));
+        // 負けた行き先ごとの分は残る
+        assert!(m.contains("a.example", t0));
+
+        // 回線が変わったら全部忘れる
+        for host in ["a.example", "b.example", "c.example"] {
+            m.record(host, true, &both, v4, t0);
+        }
+        m.forget_all();
+        assert!(!m.contains("new.example", t0));
+        assert!(!m.contains("a.example", t0));
+    }
+
+    #[test]
+    fn a_few_broken_hosts_do_not_turn_an_ipv6_network_to_ipv4() {
+        // IPv6 が届く回線（#287）：IPv6 の壊れた行き先がいくつかあっても、その間に IPv6 が先につながる行き先が
+        // あれば、回線全体を IPv4 からにしない
+        let m = Ipv6Unreachable::new(Duration::from_secs(600), 4096);
+        let t0 = Instant::now();
+        let both = addrs(&["[2001:db8::1]:443", "192.0.2.1:443"]);
+        let v4 = "192.0.2.1:443".parse().unwrap();
+        let v6 = "[2001:db8::1]:443".parse().unwrap();
+        for round in 0..10 {
+            m.record(&format!("broken{round}a.example"), true, &both, v4, t0);
+            m.record(&format!("broken{round}b.example"), true, &both, v4, t0);
+            m.record("www.google.com", true, &both, v6, t0);
+            assert!(!m.contains("www.google.com", t0));
+            assert!(!m.contains("new.example", t0));
+        }
+        // ページを開いて、IPv6 の勝ちのあとに壊れた行き先の負けが続けて並んでも、回線全体とはしない
+        let later = t0 + Duration::from_secs(1);
+        for host in ["ad1.example", "ad2.example", "ad3.example", "ad4.example"] {
+            m.record(host, true, &both, v4, later);
+        }
+        assert!(!m.contains("new.example", later));
+        // IPv6 の勝ちから覚える長さが過ぎてからなら、回線全体とする
+        let much_later = t0 + Duration::from_secs(700);
+        for host in ["x1.example", "x2.example", "x3.example"] {
+            m.record(host, true, &both, v4, much_later);
+        }
+        assert!(m.contains("new.example", much_later));
+        m.record("www.google.com", true, &both, v6, much_later);
+        // IPv6 から試すので、IPv6 の届く行き先は IPv6 から並ぶ
+        let ipv6_first = !m.contains("www.google.com", t0);
+        assert_eq!(interleave(both.clone(), ipv6_first)[0], v6);
     }
 }

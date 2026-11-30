@@ -254,7 +254,7 @@ async fn udp(
     let Some((host, port)) = wire::parse_udp_path(req.uri().path()) else {
         return reject(stream, StatusCode::BAD_REQUEST).await;
     };
-    let socket = match ctx.connect_udp(&host, port).await {
+    let flow = match ctx.connect_udp(&host, port).await {
         Ok(s) => s,
         Err(e) => {
             ctx.trace(format_args!("udp {host}:{port}: {e}"));
@@ -274,13 +274,13 @@ async fn udp(
 
     let up = async {
         while let Some(payload) = rx.recv().await {
-            let _ = socket.send(&payload).await;
+            flow.send(&payload).await;
         }
     };
     let down = async {
         let mut buf = vec![0u8; 65536];
         loop {
-            match socket.recv(&mut buf).await {
+            match flow.recv(&mut buf).await {
                 Ok(n) => {
                     let mut datagram = BytesMut::with_capacity(n + 16);
                     wire::put_varint(&mut datagram, quarter_id);
