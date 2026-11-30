@@ -86,18 +86,16 @@ objc2-web-kit = { version = "=0.3.2", default-features = false, features = [
   # 内蔵ブラウザのページに入れるスクリプト（browser.rs の add_world_scripts）：ページの外の世界で動かすスクリプトを足す
   "WKUserScript",
   "WKUserContentController",
-  # 内蔵ブラウザのプロキシ（browser_proxy.rs。#294）：データストアに中継の設定を当て、シークレットのタブの設定を作る
+  # 通信を記録するプロキシに通すタブ（browser_capture.rs。#409）：そのタブだけのデータストアにプロキシを当て、WebView の設定を作る
   "WKWebsiteDataStore",
   "WKWebViewConfiguration",
 ] }
 block2 = "=0.6.2"
-# 内蔵ブラウザを通す中継型のプロキシ（browser_proxy.rs。#294）。同じ workspace の独立した crate
-masque-proxy = { path = "../../masque-proxy" }
-# 内蔵ブラウザのプロキシ（browser_proxy.rs。#294）の鍵と証明書をログインのキーチェーンに置き、証明書を SSL・localhost に限って
-# 信頼させ、信頼されているかを確かめる。版は Cargo.lock にすでにある（rustls-platform-verifier が使っている）ものに合わせる
+# 内蔵ブラウザの読み込みの失敗（browser_load.rs。#432）：証明書のエラーで、サーバーが出した証明書を読む。
+# 版は Cargo.lock にすでにある（rustls-platform-verifier が使っている）ものに合わせる
 security-framework = "=3.7.0"
 core-foundation = "=0.10.1"
-# 内蔵ブラウザのプロキシ（browser_proxy.rs）を初めてのタブで 1 度だけ用意し、メインスレッドの答えを待つ。
+# メインスレッドの答えを待つ（browser_capture.rs・browser_load.rs の oneshot）。
 # 版は Cargo.lock にすでにある（tauri が使っている）ものに合わせる
 tokio = { version = "=1.53.3", features = ["sync"] }
 
