@@ -58,11 +58,7 @@ import { band, unsetTitle, type Step } from "../rows.ts";
 
 /** 「+」のメニューで選べるタブの種類。incognito は、シークレットのブラウザのタブ。 */
 export type NewTabKind =
-  | "terminal"
-  | "terminal.pick"
-  | "browser"
-  | "incognito"
-  | "db";
+  "terminal" | "terminal.pick" | "browser" | "incognito" | "db";
 
 /** createTabs が返す持ち物。 */
 export type Tabs = ReturnType<typeof createTabs>;

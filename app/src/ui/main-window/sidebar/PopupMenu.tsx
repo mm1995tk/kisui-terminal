@@ -32,7 +32,10 @@ export function PopupMenu(props: {
     const close = () => props.onClose();
     const down = (e: Event) => {
       const t = e.target as Node;
-      if (!el.contains(t) && !props.anchor?.contains(t)) close();
+      if (el.contains(t) || props.anchor?.contains(t)) return;
+      // Dialog の背景を押してメニューを閉じるときは、Dialog には渡さない（Dialog まで閉じないように）
+      if (t instanceof HTMLDialogElement) e.stopPropagation();
+      close();
     };
     const buttons = () => [
       ...el.querySelectorAll<HTMLElement>("[role=menuitem]"),

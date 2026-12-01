@@ -565,7 +565,10 @@ export function WorkspaceSwitcher(props: {
           onKeyDown={onKeyDown}
           ref={(el) => {
             root = el;
-            queueMicrotask(() => el.focus());
+            // 種類のメニューが開いているなら、フォーカスはメニューに置いたまま（Enter が項目のボタンに届くように）
+            queueMicrotask(() => {
+              if (!newTab.choosing()) el.focus();
+            });
           }}
         >
           <div class="switcher-left">
