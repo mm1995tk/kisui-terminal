@@ -469,7 +469,10 @@ div.band-main {
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
 }
 .machine-menu-item {
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
   width: 100%;
   padding: 6px 10px;
   border: 0;
@@ -481,7 +484,7 @@ div.band-main {
   cursor: pointer;
 }
 .machine-menu-item:hover,
-.machine-menu-item:focus-visible {
+.machine-menu-item:focus {
   background: var(--band-hover);
   outline: none;
 }

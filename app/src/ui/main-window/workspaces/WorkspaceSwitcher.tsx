@@ -26,7 +26,8 @@ import {
   switcherKey,
   type SwitcherState,
 } from "./switcherKey.ts";
-import { newTabKindKey } from "./newTabKey.ts";
+import { newTabMenuItems } from "./newTabKey.ts";
+import { PopupMenu } from "../sidebar/PopupMenu.tsx";
 import { createSwitcherColumns, type Col } from "./switcherColumns.ts";
 import { createSwitcherTabActions } from "./switcherTabActions.ts";
 import { createSwitcherNewTab } from "./switcherNewTab.ts";
@@ -55,11 +56,11 @@ const tabId = (key: string) => `switcher-tab-${key}`;
  * 右のタブの行を開くと、そのワークスペースのそのタブへ移る。移ったあとに Dialog を閉じるのは、呼んだ側（出すのをやめる）。
  * 右のタブの行のつかむ所からのドラッグで、タブを並べ替える・別のワークスペースへ移す（#308。tabMoveDrag.ts）。ドラッグ中に左の行の上へ来ると、
  * 右の列がそのワークスペースのタブに替わり、落とした位置に入る（左の行の上で落とすと、一番後ろに入る。空のワークスペースにも落とせる）。
- * 右の列の上の「＋」か、タブの列の n か、N（どちらの列でも）で、作るタブの種類を選ぶ（#456。種類は Dialog の Key footer にボタンで出し、字か、ボタンで決める。#487。リーダーの n は、種類を選ぶ間にして Dialog を開く）。
+ * 右の列の上の「＋」か、タブの列の n か、N（どちらの列でも）で、作るタブの種類のメニューを「＋」のすぐ下に開く（#456・#576。項目の右にキーを出し、項目を押す・字を押す・↑↓ と Enter のどれでも決める。リーダーの n は、メニューを開いて Dialog を開く）。
  * ターミナルに決めると、同じ所に、名前の入力欄とマシンを 1 行で出し、Enter でそのワークスペースのそのマシンにターミナルのタブを作る（#331。SwitcherNewTab.tsx）。
  * マシンのダイアログ（リーダーの m）の Enter は、種類を選ぶのを飛ばして、この行を、そこで選んだマシンを選んでおいて出した状態で Dialog を開く（#461。initialTerminal）。
  * ブラウザ・シークレットに決めると、そのワークスペースに新しいタブのページのブラウザのタブを開く（内蔵ブラウザが有効なときだけ選べる）。どちらも Dialog は閉じず、作ったタブを右の列で選ぶ。
- * DB に決めると、Dialog を閉じて、接続を選ぶ Dialog を出す（呼んだ側）。種類を選んでいる間は、種類の字と Esc だけを受ける（Esc は種類を選ぶのだけをやめる）。
+ * DB に決めると、Dialog を閉じて、接続を選ぶ Dialog を出す（呼んだ側）。メニューが開いている間のキーは、メニュー（PopupMenu）が受ける（Esc はメニューだけを閉じる。Dialog は閉じない）。
  * タブの列の m で、選んでいるタブをキーでつかみ、別のワークスペースへ移す（#332。switcherHold.ts）。つかむとキーは左側の列へ移り、j k で移す先を選ぶと、右の列がそのワークスペースのタブに替わって、つかんだタブが一番後ろに出る。
  * 右の列で j k を押すと入る位置を 1 つずつ動かし、Enter か m で、見えている位置に落とす（onTabMove。ドラッグと同じ）。Esc で、つかんだときのワークスペースと位置に戻す（Dialog は閉じない）。つかんでいる間は、ほかのキーは効かない。
  * 名前を変えるのは、行の中の入力欄（サイドバーの帯と同じ。変換を確定する Enter では決めない）。閉じるのは、y / n で確かめてから。
@@ -67,7 +68,7 @@ const tabId = (key: string) => `switcher-tab-${key}`;
 export function WorkspaceSwitcher(props: {
   /** 開いたときにキーを置く列（既定は左のワークスペース。タブが無いワークスペースでは左のまま） */
   initialCol?: Col;
-  /** 開いたときに、選んでいるワークスペースについて、作るタブの種類を選ぶ間にしておく（リーダーの n。ワークスペースが無ければしない） */
+  /** 開いたときに、選んでいるワークスペースについて、作るタブの種類のメニューを開いておく（リーダーの n。ワークスペースが無ければしない） */
   initialNewTab?: boolean;
   /**
    * 開いたときに、選んでいるワークスペースについて、このマシンを選んでおいたターミナルのタブを作る行を出しておく
@@ -165,6 +166,8 @@ export function WorkspaceSwitcher(props: {
   let list!: HTMLUListElement;
   let right!: HTMLDivElement;
   let root!: HTMLDivElement;
+  // タブの列の「+」（作るタブの種類のメニューを、そのすぐ下に出す）
+  const [newTabBtn, setNewTabBtn] = createSignal<HTMLElement>();
 
   // 選ぶ行が見える所へ（一覧に収まらないと、一覧がスクロールする）
   createEffect(() => {
@@ -244,7 +247,7 @@ export function WorkspaceSwitcher(props: {
     focusList,
     clearOthers: resetInputs,
   });
-  // リーダーの n で開いたときは、種類を選ぶ間にしておく（選ぶワークスペースが無ければ、何も出さない）。
+  // リーダーの n で開いたときは、種類のメニューを開いておく（選ぶワークスペースが無ければ、何も出さない）。
   // マシンのダイアログの Enter で開いたときは、そのマシンを選んでおいたターミナルのタブを作る行を出しておく
   if (props.initialNewTab) newTab.start();
   else if (props.initialTerminal !== undefined)
@@ -394,26 +397,6 @@ export function WorkspaceSwitcher(props: {
     }
   }
 
-  /** 作るタブの種類を選んでいる間のキー。種類の字と Esc だけを受け、ほかのキーは何もしない（Dialog も閉じない） */
-  function onNewTabKindKey(e: KeyboardEvent) {
-    const k = newTabKindKey(e, newTab.kinds());
-    if (!k) {
-      // Tab と、修飾キー付きのキーは、そのまま通す
-      if (e.key !== "Tab" && !e.metaKey && !e.ctrlKey && !e.altKey)
-        e.preventDefault();
-      return;
-    }
-    e.preventDefault();
-    switch (k.kind) {
-      case "pick":
-        newTab.pick(k.what);
-        break;
-      case "cancel":
-        newTab.cancel();
-        break;
-    }
-  }
-
   function onKeyDown(e: KeyboardEvent) {
     // 名前を変える入力欄の中のキーは、入力欄が受ける（j や n を打てるように）
     if (e.target instanceof HTMLInputElement) return;
@@ -422,10 +405,8 @@ export function WorkspaceSwitcher(props: {
       onHoldKey(e, h);
       return;
     }
-    if (newTab.choosing()) {
-      onNewTabKindKey(e);
-      return;
-    }
+    // 作るタブの種類のメニューが開いている間は、キーはメニューが受ける（PopupMenu。ここには届かない）
+    if (newTab.choosing()) return;
     const c = confirming();
     if (c !== undefined) {
       // 閉じる確認の間は y / n / Esc だけ（Esc は、Dialog ではなく確認をやめる）
@@ -544,7 +525,7 @@ export function WorkspaceSwitcher(props: {
     });
   }
 
-  /** Key footer を決める、Dialog の今の状態（キーを受ける判定の順と同じ。つかんでいる → 種類を選んでいる → 名前を打っている → 確かめている → 列） */
+  /** Key footer を決める、Dialog の今の状態（キーを受ける判定の順と同じ。つかんでいる → 種類のメニューが開いている → 名前を打っている → 確かめている → 列） */
   const footerState = (): SwitcherState => {
     if (hold.held()) return { mode: "hold" };
     if (newTab.choosing()) return { mode: "kinds", kinds: newTab.kinds() };
@@ -562,13 +543,7 @@ export function WorkspaceSwitcher(props: {
       closeOnOutside
       onCancel={props.onCancel}
       header={<CardTitle>{T("switcher.title")}</CardTitle>}
-      footer={
-        <KeyFooter
-          rows={switcherFooter(footerState())}
-          // 作るタブの種類のボタン（字を押したのと同じ）
-          onPress={newTab.pick}
-        />
-      }
+      footer={<KeyFooter rows={switcherFooter(footerState())} />}
     >
       <div class="machine-dialog switcher">
         <div
@@ -680,7 +655,8 @@ export function WorkspaceSwitcher(props: {
                     tabActions.stop();
                     if (byKey) focusList();
                   }}
-                  onNewTab={newTab.start}
+                  onNewTab={newTab.toggle}
+                  newTabButton={setNewTabBtn}
                   newTab={
                     newTab.creating()?.gws === r().gws
                       ? {
@@ -700,6 +676,23 @@ export function WorkspaceSwitcher(props: {
             </Show>
           </div>
         </div>
+        {/* 作るタブの種類のメニュー。showModal した Dialog の中に置く（body に足すと Dialog の下に隠れる）。キーを受ける 2 つの列の外に置く（Enter は項目のボタンが受ける） */}
+        <Show when={newTab.choosing() ? newTabBtn() : undefined} keyed>
+          {(anchor) => (
+            <PopupMenu
+              anchor={anchor}
+              label={T("switcher.newTab")}
+              items={newTabMenuItems(
+                props.browser,
+                (what) => {
+                  if (what !== "terminal.pick") newTab.pick(what);
+                },
+                false,
+              )}
+              onClose={newTab.cancel}
+            />
+          )}
+        </Show>
       </div>
     </ModalCard>
   );

@@ -6,7 +6,7 @@ import { newTabKinds, type NewTabChoice } from "./newTabKey.ts";
 
 /**
  * タブを作る操作（n・N・「＋」・リーダーの n）の状態と、決めたあとの操作を持つ（#456）。
- * まず種類を選ばせ（choosing。種類は Dialog の Key footer のボタンと字で選ぶ。#487）、決めた種類ごとに、今ある作る操作へつなぐ：
+ * まず種類を選ばせ（choosing。種類は「+」の下のメニューで、項目を押すか、字か ↑↓ と Enter で選ぶ）、決めた種類ごとに、今ある作る操作へつなぐ：
  * ターミナルは名前とマシンの行（creating）、ブラウザ・シークレットはすぐ開く、DB は接続を選ぶ Dialog（呼んだ側が出す）。
  * clearOthers は、ほかの入力欄・確認をやめる（この操作を始めるとき、ほかのものは残さない）。
  */
@@ -36,7 +36,7 @@ export function createSwitcherNewTab(args: {
   focusList: () => void;
   clearOthers: () => void;
 }) {
-  // 作るタブの種類を選んでいる間（gws はそのワークスペースの id。種類は Dialog の Key footer のボタンと字で選ぶ）
+  // 作るタブの種類のメニューを開いている間（gws はそのワークスペースの id。種類のメニューが開いている間）
   const [choosing, setChoosing] = createSignal<{ gws: string } | undefined>();
   // ターミナルのタブを作る行を出している間（gws はそのワークスペースの id、machine は初めに選んでおくマシン（無ければワークスペースのマシン）、error は断られた理由）
   const [creating, setCreating] = createSignal<
@@ -83,18 +83,33 @@ export function createSwitcherNewTab(args: {
     args.focusList();
   }
 
+  /** 作るタブの種類のメニューを開く */
+  function start() {
+    const r = args.selected();
+    if (!r) return;
+    args.clearOthers();
+    setChoosing({ gws: r.gws });
+  }
+
+  /** メニューを閉じるだけにする（Esc・メニューの外を押す。Dialog は閉じない）。開いていなければ何もしない（項目を選んだあとにも、メニューは閉じる処理を呼ぶ） */
+  function cancel() {
+    if (!choosing()) return;
+    setChoosing(undefined);
+    args.focusList();
+  }
+
   return {
     choosing,
     creating,
     kinds,
     stop,
-    /** 作るタブの種類を選び始める（n・N・「＋」・リーダーの n）。ワークスペースを選んでいなければ何もしない */
-    start() {
-      const r = args.selected();
-      if (!r) return;
-      args.clearOthers();
-      setChoosing({ gws: r.gws });
+    /** 「＋」を押した：種類のメニューが開いていれば閉じ、閉じていれば開く */
+    toggle() {
+      if (choosing()) cancel();
+      else start();
     },
+    /** 作るタブの種類のメニューを開く（n・N・「＋」・リーダーの n）。ワークスペースを選んでいなければ何もしない */
+    start,
     /**
      * 種類を選ぶのを飛ばして、選んでいるワークスペースに、マシン machine を選んでおいたターミナルのタブを作る行を出す
      * （マシンのダイアログの Enter で開いたとき。#461）。ほかの入力欄・確認はやめる。ワークスペースを選んでいなければ何もしない
@@ -106,11 +121,7 @@ export function createSwitcherNewTab(args: {
       startTerminal(r.gws, machine);
     },
     pick,
-    /** 種類を選ぶのだけをやめる（Esc。Dialog は閉じない） */
-    cancel() {
-      setChoosing(undefined);
-      args.focusList();
-    },
+    cancel,
     /** 名前とマシンを決めた。作れそうなら行を閉じ、できたタブを右の列で選ぶ（Dialog は閉じない）。断られたら、理由を出して行は開けたまま */
     submit(name: string, machine: string) {
       const c = creating();

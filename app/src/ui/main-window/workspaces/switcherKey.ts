@@ -10,11 +10,7 @@ import {
   type FooterRow,
 } from "../../../features/commands/placeKeys.ts";
 import { T } from "../../../i18n/index.ts";
-import {
-  kindLabel,
-  NEW_TAB_KIND_KEYS,
-  type NewTabChoice,
-} from "./newTabKey.ts";
+import { NEW_TAB_KIND_KEYS, type NewTabChoice } from "./newTabKey.ts";
 
 /** Dialog の中のキーが表す動き。 */
 export type SwitcherKey =
@@ -144,7 +140,7 @@ export function confirmKey(e: KeyLike): "yes" | "no" | null {
 export type SwitcherState =
   /** タブをつかんでいる（m のあと） */
   | { mode: "hold" }
-  /** 作るタブの種類を選んでいる。kinds は選べる種類 */
+  /** 作るタブの種類のメニューが開いている。kinds は選べる種類 */
   | { mode: "kinds"; kinds: readonly NewTabChoice[] }
   /** 名前を打っている。newTab はターミナルのタブを作る欄か（マシンを替えられる。ほかはワークスペース・タブの名前） */
   | { mode: "typing"; newTab: boolean }
@@ -157,12 +153,11 @@ export type SwitcherState =
 
 /**
  * Dialog の Key footer（共通フッタ）に出す、今効く操作。何に効くか（ワークスペース・タブ・この Dialog など）で行を分ける。
- * どの Dialog でも同じ意味のキー（j k h l・矢印・Enter・Esc・`?`）は出さない。意味が変わる間（タブをつかんでいる間・作るタブの種類を選ぶ間の Esc）だけ出す。
+ * どの Dialog でも同じ意味のキー（j k h l・矢印・Enter・Esc・`?`）は出さない。意味が変わる間（タブをつかんでいる間）だけ出す。
  * ふだんの操作のキーと probes は `?` の一覧の表（placeKeys.ts の switcher・switcherTabs）から引く（placeItem）。
- * 作るタブの種類の項目は、押せるボタンにする（act に種類を入れる。Dialog が、押したら決めるように結ぶ）。
  * switcherKey.test.ts が、出す操作をその状態の判定が受けることと、表の操作がどれも、どこかの状態で Key footer に出ることを確かめる。
  */
-export function switcherFooter(s: SwitcherState): FooterRow<NewTabChoice>[] {
+export function switcherFooter(s: SwitcherState): FooterRow[] {
   switch (s.mode) {
     case "hold":
       return holdRows();
@@ -196,20 +191,18 @@ function holdRows(): FooterRow[] {
   ];
 }
 
-/** 作るタブの種類を選ぶ間。種類は押せるボタン（act に種類）。 */
-function kindRows(kinds: readonly NewTabChoice[]): FooterRow<NewTabChoice>[] {
+/** 作るタブの種類のメニューが開いている間。種類の字は、1 つの項目にまとめる（メニューの項目の右にも出ている）。Esc は、Dialog ではなくメニューだけを閉じる（意味が変わるので出す）。 */
+function kindRows(kinds: readonly NewTabChoice[]): FooterRow[] {
+  const letters = kinds.map((k) => NEW_TAB_KIND_KEYS[k]);
   return [
     {
       title: T("switcher.foot.kinds"),
       items: [
-        ...kinds.map((k) => ({
-          keys: [NEW_TAB_KIND_KEYS[k]],
-          label: kindLabel(k),
-          probes: [NEW_TAB_KIND_KEYS[k]],
-          act: k,
-        })),
-        // Dialog ではなく、種類を選ぶのだけをやめる（意味が変わるので出す）
-        item(["Esc"], "basic.cancel", ["Escape"]),
+        {
+          keys: letters,
+          label: T("switcher.keys.chooseKind"),
+          probes: letters,
+        },
       ],
     },
   ];

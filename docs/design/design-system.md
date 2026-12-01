@@ -170,10 +170,9 @@ Dialog と知らせの下のボタンは `Button` を使う（`button` に CSS �
   - どの Dialog でも同じ意味のキー（`Enter`・`Esc`・`h` `j` `k` `l`・矢印・`?`。`placeKeys.ts` の `COMMON_KEYS`）は出さない。意味が変わる間だけ出す。
   - `?` の一覧への案内は出さない。
   - Key footer はいつも出す。操作が無い行も、見出しは出す。
-  - 選ぶ間の選択肢（作るタブの種類）は、押せるボタンにする（項目の `act`。押すと `onPress(act)`。字を押したのと同じ）。
+  - Key footer に押せるボタンは出さない（枠の付いたボタンにしない）。選ぶ間の選択肢（作るタブの種類）は、Key footer ではなく、操作の場所のすぐ近くのメニュー（`PopupMenu`）に出し、Key footer には、そのキーを 1 つの項目（`t` `b` `B` `d` choose kind）にまとめて出す。
 - **引数**：
   - `rows`：今効く操作の行（`placeKeys.ts` の `FooterRow`）。Dialog ごとのキーのファイル（`dbWindowKey.ts` の `dbWindowFooter`・`switcherKey.ts` の `switcherFooter`・`terminalWindowKey.ts` の `terminalWindowFooter`・`browserWindowKey.ts` の `browserWindowFooter`・`machineFooter.ts` の `machineDialogFooter`・`bookmarkFooter.ts` の `bookmarkDialogFooter`・`features/db/pickerKeys.ts` の `dbPickerFooter`）が、Dialog の状態から作る。選ぶだけの小さな Dialog は、`pickOnlyRows(見出し)` で見出しだけの 1 行にする。ふだんの操作の項目は `placeItem(場所, キー, 名前)` で `?` の一覧の表の行から引くので、Key footer・`?` の一覧・判定のキーがずれない。
-  - `onPress`：押せる項目を押した。
   - `items`：まだ行の形にしていない Dialog（クリップボードの履歴・DB の履歴・DB の権限を強める Dialog）の基本操作のヒント（`basicHints`）。使う Dialog が無くなったら消す。
   - `note`：行の上に出す知らせ（操作できない理由など。`role` を付けた `CardText`）。
 - **`?` の一覧**：Dialog のキーの全部の表（今効かない操作・どの Dialog でも同じキー・別のキーを含む）。`placeKeys.ts` の表（`placeKeys()`。使うときに今の言語で作る）に書き、Dialog のキーの判定が `?` を受けて `openKeyList(場所)` を呼ぶ。Dialog の場所（`isWindowPlace`）は、その Dialog のキーだけを出す。閉じると、下の Dialog の、`?` を押す前にフォーカスがあった所へ戻る（`ModalCard` が戻す）。

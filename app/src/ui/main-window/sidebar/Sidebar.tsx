@@ -39,6 +39,7 @@ import { BandItem } from "./workspaces/BandItem.tsx";
 import { EmptyHeader } from "./workspaces/BandHeader.tsx";
 import { TreeMenu } from "./file-tree/TreeMenu.tsx";
 import { dbTreeTabOf, handlers, type Handlers } from "./handlers.ts";
+import { newTabMenuItems } from "../workspaces/newTabKey.ts";
 import { PopupMenu } from "./PopupMenu.tsx";
 import "./sidebar.css";
 
@@ -197,28 +198,11 @@ export function Sidebar(
             x={m.x}
             y={m.y}
             label={T("sidebar.addTab")}
-            items={[
-              {
-                label: T("sidebar.addTerminal"),
-                run: () => props.onAddTab?.(m.gws, "terminal"),
-              },
-              {
-                label: T("sidebar.addTerminalPick"),
-                run: () => props.onAddTab?.(m.gws, "terminal.pick"),
-              },
-              ...(props.browser
-                ? [
-                    {
-                      label: T("sidebar.addBrowser"),
-                      run: () => props.onAddTab?.(m.gws, "browser"),
-                    },
-                  ]
-                : []),
-              {
-                label: T("sidebar.addDb"),
-                run: () => props.onAddTab?.(m.gws, "db"),
-              },
-            ]}
+            items={newTabMenuItems(
+              !!props.browser,
+              (what) => props.onAddTab?.(m.gws, what),
+              true,
+            )}
             onClose={() => setAddMenu(null)}
           />
         )}
