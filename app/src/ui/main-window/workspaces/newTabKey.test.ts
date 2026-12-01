@@ -5,9 +5,9 @@ import type { KeyLike } from "../../../features/commands/guiKeys.ts";
 import {
   NEW_TAB_KIND_KEYS,
   newTabInputKey,
-  newTabKindKey,
   newTabKinds,
   newTabListKey,
+  newTabMenuItems,
 } from "./newTabKey.ts";
 
 const key = (k: string, mods: Partial<KeyLike> = {}): KeyLike => ({
@@ -76,53 +76,13 @@ describe("タブを作る行の、マシンの一覧のキー", () => {
   });
 });
 
-describe("作るタブの種類を選ぶ間のキー（#456）", () => {
+describe("作るタブの種類のメニュー（#456・#576）", () => {
   const all = newTabKinds(true);
+  const run = () => {};
 
   it("内蔵ブラウザが無効なら、ブラウザとシークレットは一覧に無い", () => {
     assert.deepEqual(all, ["terminal", "browser", "incognito", "db"]);
     assert.deepEqual(newTabKinds(false), ["terminal", "db"]);
-  });
-
-  it("Esc で種類を選ぶのをやめる。選ぶ行は出さないので、j k・矢印・Ctrl+J / Ctrl+K・Enter は受けない", () => {
-    assert.deepEqual(newTabKindKey(key("Escape"), all), { kind: "cancel" });
-    for (const k of ["j", "k", "ArrowDown", "ArrowUp", "Enter"])
-      assert.equal(newTabKindKey(key(k), all), null, k);
-    for (const k of ["j", "k"])
-      assert.equal(newTabKindKey(key(k, { ctrlKey: true }), all), null, k);
-  });
-
-  it("行の字（t・b・B・d）で、その種類に決める", () => {
-    assert.deepEqual(newTabKindKey(key("t"), all), {
-      kind: "pick",
-      what: "terminal",
-    });
-    assert.deepEqual(newTabKindKey(key("b"), all), {
-      kind: "pick",
-      what: "browser",
-    });
-    assert.deepEqual(newTabKindKey(key("B", { shiftKey: true }), all), {
-      kind: "pick",
-      what: "incognito",
-    });
-    assert.deepEqual(newTabKindKey(key("d"), all), {
-      kind: "pick",
-      what: "db",
-    });
-  });
-
-  it("一覧に出していない種類の字は受けない（内蔵ブラウザが無効なときの b・B）", () => {
-    const off = newTabKinds(false);
-    assert.equal(newTabKindKey(key("b"), off), null);
-    assert.equal(newTabKindKey(key("B", { shiftKey: true }), off), null);
-    assert.deepEqual(newTabKindKey(key("t"), off), {
-      kind: "pick",
-      what: "terminal",
-    });
-    assert.deepEqual(newTabKindKey(key("d"), off), {
-      kind: "pick",
-      what: "db",
-    });
   });
 
   it("種類の字は、種類どうしで重ならない", () => {
@@ -130,18 +90,55 @@ describe("作るタブの種類を選ぶ間のキー（#456）", () => {
     assert.equal(new Set(keys).size, keys.length);
   });
 
-  it("ほかの字・Cmd・Ctrl・Alt を重ねたもの・変換中のキーは受けない", () => {
-    for (const k of ["n", "N", "x", "r", "h", "l", "?", "Tab"])
-      assert.equal(newTabKindKey(key(k), all), null, k);
-    assert.equal(newTabKindKey(key("t", { metaKey: true }), all), null);
-    assert.equal(newTabKindKey(key("d", { ctrlKey: true }), all), null);
-    assert.equal(newTabKindKey(key("b", { altKey: true }), all), null);
-    assert.equal(newTabKindKey(key("Enter", { shiftKey: true }), all), null);
-    assert.equal(newTabKindKey(key("Enter", { keyCode: 229 }), all), null);
-    assert.equal(
-      newTabKindKey(key("Escape", { isComposing: true }), all),
-      null,
+  it("Workspace switcher のメニュー：上から Terminal・Browser・Private browser・Database に、t・b・B・d", () => {
+    const items = newTabMenuItems(true, run, false);
+    assert.deepEqual(
+      items.map((i) => [i.label, i.key]),
+      [
+        ["Terminal", "t"],
+        ["Browser", "b"],
+        ["Private browser", "B"],
+        ["Database", "d"],
+      ],
     );
-    assert.equal(newTabKindKey(key("t", { isComposing: true }), all), null);
+  });
+
+  it("内蔵ブラウザが無効なら、Terminal と Database だけ", () => {
+    assert.deepEqual(
+      newTabMenuItems(false, run, true).map((i) => i.key),
+      ["t", "T", "d"],
+    );
+    assert.deepEqual(
+      newTabMenuItems(false, run, false).map((i) => i.key),
+      ["t", "d"],
+    );
+  });
+
+  it("サイドバーのメニューは、Terminal の下に Terminal (choose a machine)（T）を足す。字はどれも重ならない", () => {
+    const items = newTabMenuItems(true, run, true);
+    assert.deepEqual(
+      items.map((i) => [i.label, i.key]),
+      [
+        ["Terminal", "t"],
+        ["Terminal (choose a machine)", "T"],
+        ["Browser", "b"],
+        ["Private browser", "B"],
+        ["Database", "d"],
+      ],
+    );
+    const keys = items.map((i) => i.key);
+    assert.equal(new Set(keys).size, keys.length);
+  });
+
+  it("項目を決めると、その種類で run を呼ぶ", () => {
+    const got: string[] = [];
+    for (const i of newTabMenuItems(true, (w) => got.push(w), true)) i.run();
+    assert.deepEqual(got, [
+      "terminal",
+      "terminal.pick",
+      "browser",
+      "incognito",
+      "db",
+    ]);
   });
 });

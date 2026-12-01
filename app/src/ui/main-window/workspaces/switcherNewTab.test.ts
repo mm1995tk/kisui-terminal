@@ -41,6 +41,25 @@ describe("Workspace switcher の、タブを作る操作（#456）", () => {
     assert.deepEqual(log, ["clearOthers"]);
   });
 
+  it("「+」を押すたびに、メニューを開け閉めする。閉じるだけなら、ほかは何もしない（Dialog は閉じない）", () => {
+    const { newTab, log } = setup({});
+    newTab.toggle();
+    assert.deepEqual(newTab.choosing(), { gws: "g1" });
+    newTab.toggle();
+    assert.equal(newTab.choosing(), undefined);
+    assert.deepEqual(log, ["clearOthers", "focusList"]);
+  });
+
+  it("決めたあとに、メニューが閉じる処理を呼んでも、何もしない（名前の欄からフォーカスを奪わない）", () => {
+    const { newTab, log } = setup({});
+    newTab.start();
+    newTab.pick("terminal");
+    log.length = 0;
+    newTab.cancel();
+    assert.deepEqual(log, []);
+    assert.deepEqual(newTab.creating(), { gws: "g1" });
+  });
+
   it("ワークスペースを選んでいなければ（1 つも無い）、何も出さない", () => {
     const { newTab, log } = setup({ row: null });
     newTab.start();

@@ -10,35 +10,22 @@ import { KeyHints, type KeyHint } from "./KeyHints.tsx";
 import "./key-footer.css";
 
 /** Key footer の 1 行（features/commands/placeKeys.ts の FooterRow と同じ形。部品は機能の知識を持たないので、形だけを書く）。 */
-export interface FooterRow<A extends string = never> {
+export interface FooterRow {
   /** 何に効くか（説明の文） */
   title: string;
-  /** 今効く操作。act のある項目は押せるボタンにする */
-  items: readonly { keys: string[]; label: string; act?: A }[];
+  /** 今効く操作 */
+  items: readonly { keys: string[]; label: string }[];
 }
 
 /** Dialog の Key footer の中身。rows か items のどちらかを渡す。 */
-export function KeyFooter<A extends string = never>(props: {
+export function KeyFooter(props: {
   /** 今効く操作の行（何に効くかの見出し付き） */
-  rows?: readonly FooterRow<A>[];
-  /** 押せるボタンにする項目（act の付いた項目）を押した */
-  onPress?: (act: A) => void;
+  rows?: readonly FooterRow[];
   /** 基本操作のヒント（まだ行の形にしていない Dialog） */
   items?: KeyHint[];
   /** ヒントの上に出す知らせ（できなかった理由など。ふつうは role を付けた CardText） */
   note?: JSX.Element;
 }): JSX.Element {
-  const hints = (r: FooterRow<A>): KeyHint[] =>
-    r.items.map((i) => {
-      const act = i.act;
-      return {
-        keys: i.keys,
-        label: i.label,
-        ...(act !== undefined && props.onPress
-          ? { onPress: () => props.onPress?.(act) }
-          : {}),
-      };
-    });
   return (
     <CardBody>
       {props.note}
@@ -49,7 +36,7 @@ export function KeyFooter<A extends string = never>(props: {
               {(r) => (
                 <div class="key-footer-row">
                   <span class="key-footer-title">{r.title}</span>
-                  <KeyHints items={hints(r)} />
+                  <KeyHints items={[...r.items]} />
                 </div>
               )}
             </For>

@@ -543,22 +543,20 @@ export function isWindowPlace(p: Place): boolean {
 /**
  * Dialog の Key footer（共通フッタ）の 1 項目（今効く操作 1 つ）。keys は出すキー、label は操作の名前（日本語の Dialog でも英語。
  * i18n のキーは `<Dialog>.keys.<名前>`）。probes は、その操作で Dialog の判定が受けるはずのキー（KeyboardEvent.key。テストで使う）。
- * act は、押せるボタンにする項目の印（呼んだ側が、押したときの動きに結ぶ。作るタブの種類など）。A は act の型（押せる項目が無ければ never）。
  */
-export interface FooterItem<A extends string = never> {
+export interface FooterItem {
   keys: string[];
   label: string;
   probes: readonly string[];
-  act?: A;
 }
 
 /**
  * Dialog の Key footer の 1 行。title は、その行の操作が何に効くか（「選んでいるタブ」など。説明の文なので、日本語の Dialog では日本語）。
  * items が空でも行は出す（見出しだけ。Key footer が出たり消えたりしないように）。決まりは docs/design/ui-ux-review.md の「ヒントとヘルプ」。
  */
-export interface FooterRow<A extends string = never> {
+export interface FooterRow {
   title: string;
-  items: FooterItem<A>[];
+  items: FooterItem[];
 }
 
 /**

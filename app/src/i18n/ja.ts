@@ -571,6 +571,7 @@ export const ja: Record<Key, string> = {
   "switcher.keys.holdCols": "column",
   "switcher.keys.holdDrop": "drop",
   "switcher.keys.newTab": "new tab",
+  "switcher.keys.chooseKind": "choose kind",
   "switcher.keys.rename": "rename",
   "switcher.keys.close": "close",
   "switcher.keys.reorder": "reorder",
