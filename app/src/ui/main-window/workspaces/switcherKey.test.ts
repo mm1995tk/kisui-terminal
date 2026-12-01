@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import type { KeyLike } from "../../../features/commands/guiKeys.ts";
-import { NEW_TAB_KIND_KEYS, newTabInputKey, newTabKinds } from "./newTabKey.ts";
+import { popupMenuKey } from "../sidebar/popupMenuKey.ts";
+import { newTabInputKey, newTabKinds, newTabMenuItems } from "./newTabKey.ts";
 import {
   COMMON_KEYS,
   placeKeys,
@@ -133,8 +134,13 @@ describe("Dialog の Key footer（共通フッタ）の今効く操作（#487）
       case "hold":
         return holdKey(k);
       case "kinds":
-        // 種類の字は、メニュー（PopupMenu）が受ける。ここでは、案内の字が、選べる種類の字であることを見る
-        return s.kinds.find((c) => NEW_TAB_KIND_KEYS[c] === k.key) ?? null;
+        // 種類の字は、メニュー（PopupMenu）が受ける。実際にメニューの項目が持つ字（newTabMenuItems）を、popupMenuKey に通す
+        return popupMenuKey(
+          k,
+          newTabMenuItems(s.kinds.includes("browser"), () => {}, false).map(
+            (i) => i.key,
+          ),
+        );
       case "typing":
         return newTabInputKey(k);
       case "confirm":
