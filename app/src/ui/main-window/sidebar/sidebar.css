@@ -534,13 +534,14 @@ div.band-main {
   --tab-l-h: 16px;
   --tab-gap: 3px;
   --tab-pad-y: 8px;
+  --tab-pad-x: 6px;
   --tab-body-h: calc(var(--tab-l1-h) + var(--tab-l-h) + var(--tab-gap));
   position: relative;
   box-sizing: border-box;
   display: flex;
   align-items: center;
   min-height: calc(var(--tab-pad-y) * 2 + var(--tab-body-h));
-  padding: var(--tab-pad-y) 6px var(--tab-pad-y) 0;
+  padding: var(--tab-pad-y) var(--tab-pad-x) var(--tab-pad-y) 0;
 }
 .tab-line:hover {
   background: var(--band-hover);
@@ -554,8 +555,9 @@ div.band-main {
   flex-direction: column;
   justify-content: center;
   gap: var(--tab-gap);
-  margin: calc(-1 * var(--tab-pad-y)) -6px calc(-1 * var(--tab-pad-y)) 0;
-  padding: var(--tab-pad-y) 6px var(--tab-pad-y) 0;
+  margin: calc(-1 * var(--tab-pad-y)) calc(-1 * var(--tab-pad-x))
+    calc(-1 * var(--tab-pad-y)) 0;
+  padding: var(--tab-pad-y) var(--tab-pad-x) var(--tab-pad-y) 0;
   border: 0;
   background: transparent;
   color: var(--sidebar-text);
@@ -567,7 +569,7 @@ div.band-main {
 .tab-actions {
   position: absolute;
   top: var(--tab-pad-y);
-  right: 6px;
+  right: var(--tab-pad-x);
   display: flex;
   gap: 0;
 }
