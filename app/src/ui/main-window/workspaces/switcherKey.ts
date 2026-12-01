@@ -191,7 +191,7 @@ function holdRows(): FooterRow[] {
   ];
 }
 
-/** 作るタブの種類のメニューが開いている間。種類の字は、1 つの項目にまとめる（メニューの項目の右にも出ている）。Esc は、Dialog ではなくメニューだけを閉じる（意味が変わるので出す）。 */
+/** 作るタブの種類のメニューが開いている間。種類の字は、1 つの項目にまとめる（メニューの項目の右にも出ている）。Esc は、メニューが受けてメニューだけを閉じるので、ここには出さない。 */
 function kindRows(kinds: readonly NewTabChoice[]): FooterRow[] {
   const letters = kinds.map((k) => NEW_TAB_KIND_KEYS[k]);
   return [

@@ -36,7 +36,7 @@ export function createSwitcherNewTab(args: {
   focusList: () => void;
   clearOthers: () => void;
 }) {
-  // 作るタブの種類のメニューを開いている間（gws はそのワークスペースの id。種類のメニューが開いている間）
+  // 作るタブの種類のメニューを開いている間（gws はそのワークスペースの id）
   const [choosing, setChoosing] = createSignal<{ gws: string } | undefined>();
   // ターミナルのタブを作る行を出している間（gws はそのワークスペースの id、machine は初めに選んでおくマシン（無ければワークスペースのマシン）、error は断られた理由）
   const [creating, setCreating] = createSignal<
@@ -54,7 +54,7 @@ export function createSwitcherNewTab(args: {
     if (g !== undefined && !args.has(g)) stop();
   });
 
-  /** ターミナルのタブを作る行を出す（machine は初めに選んでおくマシン）。マシンが 1 つも無ければ、出さずに伝える（種類を選んでいる間のまま。ほかの種類を選べる） */
+  /** ターミナルのタブを作る行を出す（machine は初めに選んでおくマシン）。マシンが 1 つも無ければ、出さずに伝える（choosing は残るが、メニューは項目を選ぶと必ず閉じるので、閉じたあとにほかの種類は選べない。PopupMenu の choose が onClose を呼ぶ） */
   function startTerminal(gws: string, machine?: string) {
     if (args.machineCount() === 0) {
       args.noMachine();
