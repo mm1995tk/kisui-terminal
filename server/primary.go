@@ -43,10 +43,11 @@ type paneShj struct {
 	File string `json:"file,omitempty"`
 	// Diff は shj が差分モードのときの変更の一覧（CHANGES）。差分モードでなければ nil。
 	// 入れ替えるだけで中身は書き換えない（recompute が写しを渡すため）。
-	Diff   *ctl.PrimaryDiff `json:"diff,omitempty"`
-	wsID   string           // 名乗ったときのワークスペース（ワークスペースが先に消えても分かる）
-	panes  []string         // この shj が作った欄（ターミナルの id）。w.mu で守る。shj が終わると閉じる
-	extras []extraPane      // この shj が開かせた、ターミナルでない欄（動画）。w.mu で守る。shj が終わると消える
+	Diff    *ctl.PrimaryDiff `json:"diff,omitempty"`
+	wsID    string           // 名乗ったときのワークスペース（ワークスペースが先に消えても分かる）
+	askedAt time.Time        // サイドバーから最後に頼んだ（shj.open・shj.diff・shj.changesKey）時刻。w.mu で守る（faces）
+	panes   []string         // この shj が作った欄（ターミナルの id）。w.mu で守る。shj が終わると閉じる
+	extras  []extraPane      // この shj が開かせた、ターミナルでない欄（動画）。w.mu で守る。shj が終わると消える
 }
 
 type primaryServer struct {
@@ -472,17 +473,36 @@ func (w *wsManager) facing(id string) *paneShj {
 	return x.Shj
 }
 
-// faces は、claim の shj が、そのワークスペースのフォーカスしているペインの shj（wsInfo.focusShj）か。サイドバーが相手にしている
-// shj（facing）でも、フォーカスしているペインに無ければ違う（キーの行き先を変える頼みは、人が打っているペインの shj だけが通す）。
+// sidebarAskWindow は、サイドバーから頼んだ shj の、キーの行き先を変える頼みを通す間（faces）。shj は頼みに答えてから
+// ファイルを開くので、答えを待つだけでは足りない。
+const sidebarAskWindow = shjOpenTimeout
+
+// faces は、claim の shj が、キーの行き先を変える頼み（ペインを出す・隠す、ファイルエクスプローラ・CHANGES にキーを向ける）を
+// 通してよい shj か：そのワークスペースのフォーカスしているペインの shj（wsInfo.focusShj）。サイドバーが相手にしている shj（facing）
+// でも、フォーカスしているペインに無ければ通さない（人が打っているペインのキーを奪わない）。ただし、サイドバーから頼んだ直後
+// （sidebarAskWindow の間。markAsked）は、その頼みの続き（ツリーで押した動画のペインを出すなど）として通す（#578）。
 func (w *wsManager) faces(claim *paneShj) bool {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	x := w.list[claim.wsID]
-	if w.reg[claim.wsID] == nil || x == nil || x.focusShj == nil {
+	if w.reg[claim.wsID] == nil || x == nil {
 		return false
 	}
-	f := x.focusShj
-	return f.Pane == claim.Pane && f.PID == claim.PID
+	same := func(f *paneShj) bool { return f != nil && f.Pane == claim.Pane && f.PID == claim.PID }
+	return same(x.focusShj) || (same(x.Shj) && time.Since(claim.askedAt) < sidebarAskWindow)
+}
+
+// markAsked は、サイドバーからワークスペース wsID の shj（facing の写し）に頼むことを覚える（faces）。
+func (w *wsManager) markAsked(wsID string, shj *paneShj) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	st := w.reg[wsID]
+	if st == nil {
+		return
+	}
+	if c := st.shjIn(shj.Pane); c != nil && c.PID == shj.PID {
+		c.askedAt = time.Now()
+	}
 }
 
 // cleanDiff は shj が送った一覧から、絶対パスでないファイルを捨てて上限に収める。nil（差分モードでない）はそのまま。
@@ -583,6 +603,7 @@ func (ss *session) primaryRequest(req *rpc.Message) (res any, err error, handled
 	if shj == nil {
 		return nil, rpc.Errorf(rpc.CodeNotFound, "no shj in the focused pane of %s", p.WorkspaceID), true
 	}
+	w.markAsked(p.WorkspaceID, shj)
 	if err := askShj(shj.Socket, ctl.Request{Cmd: "open", Path: full}); err != nil {
 		return nil, rpc.Errorf(rpc.CodeInternalError, "%v", err), true
 	}
@@ -610,6 +631,7 @@ func (ss *session) shjDiff(req *rpc.Message) (any, error) {
 	if shj.Diff == nil || !slices.ContainsFunc(shj.Diff.Files, func(f ctl.DiffFile) bool { return f.Path == p.Path }) {
 		return nil, rpc.Errorf(rpc.CodeNotFound, "not in the list of changes: %s", p.Path)
 	}
+	ss.srv.ws.markAsked(p.WorkspaceID, shj)
 	if err := askShj(shj.Socket, ctl.Request{Cmd: "diff", Path: p.Path}); err != nil {
 		return nil, rpc.Errorf(rpc.CodeInternalError, "%v", err)
 	}
@@ -648,6 +670,7 @@ func (ss *session) shjChangesKey(req *rpc.Message) (any, error) {
 	if shj == nil || shj.Diff == nil {
 		return nil, rpc.Errorf(rpc.CodeNotFound, "no shj in diff mode in the focused pane of %s", p.WorkspaceID)
 	}
+	ss.srv.ws.markAsked(p.WorkspaceID, shj)
 	if err := askShj(shj.Socket, ctl.Request{Cmd: "changes-key", Line: p.Key}); err != nil {
 		return nil, rpc.Errorf(rpc.CodeInternalError, "%v", err)
 	}

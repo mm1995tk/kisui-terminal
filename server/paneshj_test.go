@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mm1995tk/kisui-terminal/internal/ctl"
 	"github.com/mm1995tk/kisui-terminal/rpc"
@@ -199,22 +200,38 @@ func TestShjOfEveryPaneFollowsFocus(t *testing.T) {
 	if x := listWS(t, c).find(id); x.Shj == nil || x.Shj.PID != 22 || x.Folder == nil || *x.Folder != repo2 {
 		t.Fatalf("a pane without a shj: shj %+v folder %v", x.Shj, x.Folder)
 	}
-	if err := open("b.go"); err != nil {
-		t.Fatal(err)
-	}
-	if got := <-askedB; got.Cmd != "open" || got.Path != fileB {
-		t.Errorf("asked: %+v", got)
-	}
 	if to := linkTo(); to != sockB {
 		t.Fatalf("link while a pane without a shj has the focus: %q", to)
 	}
 	// ただし、フォーカスしているペインの shj ではないので、キーの行き先を変える頼みは通さない
+	// （上でサイドバーから頼んだ shj.open などの直後の扱いは、忘れさせておく）
+	srv.ws.mu.Lock()
+	srv.ws.reg[id].shjIn(second).askedAt = time.Time{}
+	srv.ws.mu.Unlock()
 	explorers := len(nt.all("explorer.focus"))
 	if r := paneDo(t, sock, ctl.PaneRequest{Op: "explorer", TermID: second, PID: 22}); !r.OK {
 		t.Fatalf("explorer: %+v", r)
 	}
 	if n := len(nt.all("explorer.focus")); n != explorers {
 		t.Errorf("the shj of the sidebar moved the keys while another pane has the focus: %d -> %d", explorers, n)
+	}
+	// サイドバーから頼んだ直後は、その続き（ツリーで押した動画のペインを出すなど）として通す
+	if err := open("b.go"); err != nil {
+		t.Fatal(err)
+	}
+	if got := <-askedB; got.Cmd != "open" || got.Path != fileB {
+		t.Errorf("asked: %+v", got)
+	}
+	if r := paneDo(t, sock, ctl.PaneRequest{Op: "explorer", TermID: second, PID: 22}); !r.OK {
+		t.Fatalf("explorer: %+v", r)
+	}
+	waitFor(t, "a request of the shj right after the sidebar asked it", func() bool { return len(nt.all("explorer.focus")) == explorers+1 })
+	// フォーカスしていないペインの、サイドバーの shj でもない shj は、通さない
+	if r := paneDo(t, sock, ctl.PaneRequest{Op: "explorer", TermID: first, PID: 11}); !r.OK {
+		t.Fatalf("explorer: %+v", r)
+	}
+	if n := len(nt.all("explorer.focus")); n != explorers+1 {
+		t.Errorf("a shj neither focused nor of the sidebar moved the keys: %d -> %d", explorers+1, n)
 	}
 
 	// 相手にしていた shj が終わると、サイドバーとリンクは残った shj（そのペインのフォルダ）に替わる。全部終わると消える
