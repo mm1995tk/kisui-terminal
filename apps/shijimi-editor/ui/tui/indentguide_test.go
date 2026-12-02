@@ -1,12 +1,19 @@
 package tui
 
 import (
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core"
+	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
 
 func guideRows(src string, on bool) []string {
@@ -50,5 +57,108 @@ func TestIndentGuidesTabsAndOff(t *testing.T) {
 	}
 	if off := guideRows(src, false); strings.Contains(strings.Join(off, ""), "│") {
 		t.Errorf("guides drawn while disabled: %q", off)
+	}
+}
+
+// The base side of a diff (the left pane of a split diff, the deleted lines of
+// a unified one) gets indent guides as the buffer's side does.
+func TestIndentGuidesOnDiffBase(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git がありません")
+	}
+	dir := t.TempDir()
+	gitIn(t, dir, "init", "-q")
+	file := filepath.Join(dir, "a.go")
+	os.WriteFile(file, []byte("func f() {\n    a()\n    b()\n}\n"), 0o644)
+	gitIn(t, dir, "add", ".")
+	gitIn(t, dir, "commit", "-q", "-m", "init")
+	os.WriteFile(file, []byte("func f() {\n    a()\n}\n"), 0o644)
+	a := mustNew(dir, file)
+	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+	a.Gd.On = true
+	a.Gd.Base = core.BaseHead
+	a.ApplyChanges(core.LoadChanges(a.Gd.Gen, a.Root, core.BaseHead, nil).(core.ChangesLoadedMsg))
+	tb := a.CurText()
+	o := a.EditorOpts(tb, true).PaneOpts
+	o.IndentGuides = true
+
+	a.Gd.Split = true
+	panes := a.BuildDiffPanes(tb, a.DiffFor(tb), a.dvGeom(a.layout()), o)
+	if len(panes) != 2 {
+		t.Fatalf("split diff has %d panes", len(panes))
+	}
+	left, right := panes[0], panes[1]
+	want := right.Lines[1].Guides // "    a()" on the buffer's side
+	if len(want) == 0 {
+		t.Fatalf("no guides on the right: %+v", right.Lines[1])
+	}
+	for _, row := range []int{1, 2} { // "    a()" and the deleted "    b()"
+		if got := left.Lines[row].Guides; !slices.Equal(got, want) {
+			t.Errorf("left row %d guides = %v, want %v", row, got, want)
+		}
+	}
+	if got := left.Lines[0].Guides; len(got) != 0 {
+		t.Errorf("left row 0 guides = %v, want none", got)
+	}
+
+	a.Gd.Split = false
+	panes = a.BuildDiffPanes(tb, a.DiffFor(tb), a.dvGeom(a.layout()), o)
+	if got := panes[0].Lines[2].Guides; !slices.Equal(got, want) { // the deleted "    b()"
+		t.Errorf("unified deleted line guides = %v, want %v", got, want)
+	}
+
+	o.IndentGuides = false
+	a.Gd.Split = true
+	panes = a.BuildDiffPanes(tb, a.DiffFor(tb), a.dvGeom(a.layout()), o)
+	if got := panes[0].Lines[1].Guides; len(got) != 0 {
+		t.Errorf("guides while disabled: %v", got)
+	}
+}
+
+// A guide on a colored line (an added or a deleted line of a diff) stands out
+// from that line about as much as a guide on the editor background does (it
+// goes the same part of the way from the background to the text), instead of
+// keeping the guide color, which is nearly the green of an added line.
+func TestIndentGuideColorOnColoredLines(t *testing.T) {
+	dist := func(a, b string) int {
+		x, y := hexRGB(a), hexRGB(b)
+		d := 0
+		for i := range 3 {
+			d += max(x[i]-y[i], y[i]-x[i])
+		}
+		return d
+	}
+	if got := guideColor(cEditorBg); got != cIndentGuide {
+		t.Errorf("guide on the editor background = %s, want %s", got, cIndentGuide)
+	}
+	want := dist(cIndentGuide, cEditorBg)
+	for _, bg := range []string{cAddBg, cDelBg, cCurLine} {
+		if d := dist(guideColor(bg), bg); d < want*4/5 || d > want*6/5 {
+			t.Errorf("guide on %s = %s, %d from it, want about %d", bg, guideColor(bg), d, want)
+		}
+	}
+
+	// the added line of a diff draws its guide in that color
+	a, _ := gitDiffApp(t)
+	tb := a.CurText()
+	tb.Buf.Lines[3] = []rune("    x") // the added line, indented
+	dv := a.DiffFor(tb)
+	o := a.EditorOpts(tb, false)
+	o.IndentGuides = true
+	panes := a.BuildDiffPanes(tb, dv, a.dvGeom(a.layout()), o.PaneOpts)
+	p := panes[len(panes)-1]
+	var added screen.Line
+	for _, ln := range p.Lines {
+		if ln.No == 3 {
+			added = ln
+		}
+	}
+	if len(added.Guides) == 0 {
+		t.Fatalf("added line has no guides: %+v", added)
+	}
+	line := newLineDrawer(p, 60, o).draw(added)
+	rgb := hexRGB(guideColor(cAddBg))
+	if fg := fmt.Sprintf("38;2;%d;%d;%d;", rgb[0], rgb[1], rgb[2]); !strings.Contains(line, fg+"48;2;") || !strings.Contains(ansi.Strip(line), "│") {
+		t.Errorf("added line does not draw its guide in %s: %q", guideColor(cAddBg), line)
 	}
 }

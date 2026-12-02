@@ -1579,11 +1579,11 @@ func (a *Core) BuildDiffPanes(t *Tab, dv *DiffView, g DiffGeom, o PaneOpts) []sc
 		case two:
 			right.Lines = append(right.Lines, screen.Line{No: -1, Blank: true})
 		default:
-			right.Lines = append(right.Lines, dv.oldLine(r))
+			right.Lines = append(right.Lines, dv.oldLine(r, o, unit))
 		}
 		if two {
 			if r.old >= 0 {
-				left.Lines = append(left.Lines, dv.oldLine(r))
+				left.Lines = append(left.Lines, dv.oldLine(r, o, unit))
 			} else {
 				left.Lines = append(left.Lines, screen.Line{No: -1, Blank: true})
 			}
@@ -1607,9 +1607,14 @@ func (a *Core) BuildDiffPanes(t *Tab, dv *DiffView, g DiffGeom, o PaneOpts) []sc
 }
 
 // oldLine is the line of the base that row r shows, marked deleted when it
-// is part of a change.
-func (dv *DiffView) oldLine(r dispRow) screen.Line {
+// is part of a change, with indent guides (unit apart, as on the buffer's
+// side) when o asks for them.
+func (dv *DiffView) oldLine(r dispRow, o PaneOpts, unit int) screen.Line {
 	ln := screen.Line{No: r.old, Spans: LexSpans(dv.old[r.old], dv.lexer), Words: ColsOf(dv.oldSpans[r.old])}
+	if o.IndentGuides {
+		ln.Indent = guideWidthOf(len(dv.old), func(i int) []rune { return []rune(dv.old[i]) }, r.old)
+		ln.Guides = guideCols(ln.Indent, unit)
+	}
 	if r.changed {
 		ln.Marks = []screen.Mark{{Kind: screen.MarkDeleted, Style: screen.StyleDiffDelSign}}
 	}

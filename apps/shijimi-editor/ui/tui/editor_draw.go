@@ -254,7 +254,7 @@ func (ld lineDrawer) draw(pl screen.Line) string {
 		}
 		isGuide := col < len(line) && (r == ' ' || r == '\t') && vis < guideW && isGuideCol(vis)
 		if isGuide {
-			k.fg = cIndentGuide
+			k.fg = guideColor(k.bg)
 		}
 		if cursorHere {
 			k.cursor = o.CursorColor
@@ -298,7 +298,8 @@ func (ld lineDrawer) draw(pl screen.Line) string {
 		if isGuideCol(v) {
 			ch = "│"
 		}
-		put(cellStyle{fg: cIndentGuide, bg: cellBg(len(line))}, ch)
+		bg := cellBg(len(line))
+		put(cellStyle{fg: guideColor(bg), bg: bg}, ch)
 		drawn++
 	}
 	flush()

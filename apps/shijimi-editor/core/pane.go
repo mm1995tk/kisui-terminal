@@ -115,9 +115,7 @@ func textLine(b *buffer.Buffer, colors [][]string, row int, o PaneOpts, unit int
 	}
 	if o.IndentGuides {
 		ln.Indent = indentGuideWidth(b, row)
-		for v := 0; v < ln.Indent; v += unit {
-			ln.Guides = append(ln.Guides, v)
-		}
+		ln.Guides = guideCols(ln.Indent, unit)
 	}
 	return ln
 }

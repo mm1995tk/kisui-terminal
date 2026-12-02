@@ -31,22 +31,37 @@ func leadingWidth(line []rune) (w int, blank bool) {
 // its leading whitespace, or for a blank line the deeper of the nearest
 // non-blank lines above and below.
 func indentGuideWidth(b *buffer.Buffer, row int) int {
-	w, blank := leadingWidth(b.Lines[row])
+	return guideWidthOf(len(b.Lines), func(r int) []rune { return b.Lines[r] }, row)
+}
+
+// guideWidthOf is indentGuideWidth over n lines that line gives.
+func guideWidthOf(n int, line func(int) []rune, row int) int {
+	w, blank := leadingWidth(line(row))
 	if !blank {
 		return w
 	}
 	deepest := 0
 	for r := row - 1; r >= 0; r-- {
-		if lw, bl := leadingWidth(b.Lines[r]); !bl {
+		if lw, bl := leadingWidth(line(r)); !bl {
 			deepest = lw
 			break
 		}
 	}
-	for r := row + 1; r < len(b.Lines); r++ {
-		if lw, bl := leadingWidth(b.Lines[r]); !bl {
+	for r := row + 1; r < n; r++ {
+		if lw, bl := leadingWidth(line(r)); !bl {
 			deepest = max(deepest, lw)
 			break
 		}
 	}
 	return deepest
+}
+
+// guideCols are the columns of the indent guides of a line whose guides
+// reach indent columns, unit apart.
+func guideCols(indent, unit int) []int {
+	var cols []int
+	for v := 0; v < indent; v += unit {
+		cols = append(cols, v)
+	}
+	return cols
 }
