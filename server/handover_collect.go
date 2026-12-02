@@ -106,7 +106,7 @@ func (s *Server) collectWorkspaces(st *handoverState) {
 	w.mu.Lock()
 	st.NextWorkspace, st.NextExtra, st.Focus = w.next, w.nextExtra, w.focus
 	for _, x := range w.reg {
-		hw := handoverWS{ID: x.id, Seq: x.seq, Focus: x.focus, FocusTerm: x.focusTerm, ShjPane: x.shjPane, Label: x.label, Shell: x.shell, Gws: x.gws, Layout: x.layout, Extras: slices.Clone(x.extras)}
+		hw := handoverWS{ID: x.id, Seq: x.seq, Focus: x.focus, FocusTerm: x.focusTerm, Label: x.label, Shell: x.shell, Gws: x.gws, Layout: x.layout, Extras: slices.Clone(x.extras)}
 		for _, c := range x.shjs {
 			hs := handoverShj{Pane: c.Pane, Linked: x.linked == c, Socket: c.Socket, PID: c.PID, File: c.File, Diff: c.Diff,
 				Panes: slices.Clone(c.panes), Extras: slices.Clone(c.extras)}

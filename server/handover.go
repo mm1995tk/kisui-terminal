@@ -145,12 +145,9 @@ type handoverWS struct {
 	// 足した項目で、版は上げない（古い serve は送らないので、Window が知らせ直すまで focusSource が選ぶ）
 	Focus     string `json:"focus,omitempty"`
 	FocusTerm string `json:"focusTerm,omitempty"`
-	// ShjPane は、サイドバーが最後に相手にした shj のペイン（wsState.shjPane。#578）。古い serve は送らない（そのときは treeShj が
-	// いちばん前に名乗った shj を選ぶ）
-	ShjPane string `json:"shjPane,omitempty"`
-	Label   string `json:"label,omitempty"` // ユーザーがつけた名前（wsState.label）。古い serve は送らない
-	Shell   string `json:"shell,omitempty"` // Window が最後に渡したシェル（wsState.shell）。古い serve は送らない
-	Gws     gwsRef `json:"gws,omitzero"`    // Window が最後に知らせた Window のワークスペース（wsState.gws）。古い serve は送らない
+	Label     string `json:"label,omitempty"` // ユーザーがつけた名前（wsState.label）。古い serve は送らない
+	Shell     string `json:"shell,omitempty"` // Window が最後に渡したシェル（wsState.shell）。古い serve は送らない
+	Gws       gwsRef `json:"gws,omitzero"`    // Window が最後に知らせた Window のワークスペース（wsState.gws）。古い serve は送らない
 	// Primary と Shj は、版 1 のものを読むためだけにある（この serve は渡さない）。Primary は、そのときのプライマリターミナルの id。
 	// Shj は、プライマリターミナルで連携している shj：#551 より前の serve は、連携をワークスペースに 1 つ（プライマリターミナルの
 	// shj）だけ持っていたので、Shjs が無いときに、ペインが Primary の shj として読む

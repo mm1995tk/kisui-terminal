@@ -31,7 +31,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/rpc"
 )
 
-// paneShj はペイン（ターミナル）の中で動いていて、名乗りが通った shj。フォーカスしているペインの shj が、
+// paneShj はペイン（ターミナル）の中で動いていて、名乗りが通った shj。サイドバーが相手にする shj（wsInfo.Shj）が、
 // GUI へ workspace の primaryShj で届く（項目の名前は、shj との約束 docs/protocol.md の名前に合わせたもの）。
 type paneShj struct {
 	// Pane はその shj が動いているペイン（ターミナルの id）。
@@ -414,12 +414,15 @@ func (st *wsState) shjFor(pane string) *paneShj {
 	return st.openerOf(pane)
 }
 
-// treeShj は、フォーカスしているペインに shj が無い間に、サイドバーが相手にする shj：最後に相手にした shj（shjPane）。
-// それが終わっていれば、いちばん前に名乗った shj。どれも無ければ nil。w.mu を持って呼ぶ（recompute の写しでもよい）。
+// treeShj は、フォーカスしているペインに shj が無い間に、サイドバーが相手にする shj：最後に相手にした shj（リンクを向けている
+// shj。linked。relink がいつもサイドバーの shj に向けるので同じもの）。それが終わっていれば、いちばん前に名乗った shj。
+// どれも無ければ nil。w.mu を持って呼ぶ（recompute の写しでもよい。写しの linked は元の paneShj を指すので、ペインで引き直す）。
 // shj のいないペイン（エージェントのペインなど）にフォーカスを移しても、File tree と CHANGES を出したままにするため（#578）。
 func (st *wsState) treeShj() *paneShj {
-	if c := st.shjIn(st.shjPane); st.shjPane != "" && c != nil {
-		return c
+	if l := st.linked; l != nil {
+		if c := st.shjIn(l.Pane); c != nil && c.PID == l.PID {
+			return c
+		}
 	}
 	if len(st.shjs) > 0 {
 		return st.shjs[0]
@@ -541,7 +544,7 @@ func diffEq(a, b *ctl.PrimaryDiff) bool {
 }
 
 // setShjState は claim の shj が出しているファイルと、差分モードの一覧（diff。差分モードでなければ nil）を覚え、
-// 変わっていれば GUI に知らせる（知らせるのは、フォーカスしているペインの shj のものだけ。recompute が比べる）。
+// 変わっていれば GUI に知らせる（知らせるのは、サイドバーが相手にする shj のものだけ。recompute が比べる）。
 // もう忘れた shj なら何もしない。
 func (w *wsManager) setShjState(claim *paneShj, file string, diff *ctl.PrimaryDiff) {
 	w.mu.Lock()
@@ -559,8 +562,8 @@ func (w *wsManager) setShjState(claim *paneShj, file string, diff *ctl.PrimaryDi
 // shjOpenTimeout は shj の制御用ソケットに頼むときの待ち時間。
 const shjOpenTimeout = 5 * time.Second
 
-// primaryRequest は shj.open。ツリーで押したファイルを、ワークスペースのフォーカスしているペインの shj（facing）で開かせる。
-// path はワークスペースのルートからの相対パス（checkFile の検査：ルートの中にあるファイルか）。そのペインに shj がいなければ not_found。
+// primaryRequest は shj.open。ツリーで押したファイルを、ワークスペースのサイドバーが相手にする shj（facing）で開かせる。
+// path はワークスペースのルートからの相対パス（checkFile の検査：ルートの中にあるファイルか）。その shj がいなければ not_found。
 func (ss *session) primaryRequest(req *rpc.Message) (res any, err error, handled bool) {
 	if req.Method == "shj.diff" {
 		res, err := ss.shjDiff(req)
@@ -601,7 +604,7 @@ func (ss *session) primaryRequest(req *rpc.Message) (res any, err error, handled
 	}
 	shj := w.facing(p.WorkspaceID)
 	if shj == nil {
-		return nil, rpc.Errorf(rpc.CodeNotFound, "no shj in the focused pane of %s", p.WorkspaceID), true
+		return nil, rpc.Errorf(rpc.CodeNotFound, "no shj for the sidebar of %s", p.WorkspaceID), true
 	}
 	w.markAsked(p.WorkspaceID, shj)
 	if err := askShj(shj.Socket, ctl.Request{Cmd: "open", Path: full}); err != nil {
@@ -610,7 +613,7 @@ func (ss *session) primaryRequest(req *rpc.Message) (res any, err error, handled
 	return struct{}{}, nil, true
 }
 
-// shjDiff は shj.diff。サイドバーの CHANGES で選んだファイルの差分を、フォーカスしているペインの shj（facing）に出させる。
+// shjDiff は shj.diff。サイドバーの CHANGES で選んだファイルの差分を、サイドバーが相手にする shj（facing）に出させる。
 // path は primaryShj.diff.files の path（絶対パス）で、その shj が今の一覧に載せているものだけを通す。
 // 削除されたファイルもあるので、ファイルの有無は調べない。差分モードでなければ not_found。
 func (ss *session) shjDiff(req *rpc.Message) (any, error) {
@@ -626,7 +629,7 @@ func (ss *session) shjDiff(req *rpc.Message) (any, error) {
 	}
 	shj := ss.srv.ws.facing(p.WorkspaceID)
 	if shj == nil {
-		return nil, rpc.Errorf(rpc.CodeNotFound, "no shj in the focused pane of %s", p.WorkspaceID)
+		return nil, rpc.Errorf(rpc.CodeNotFound, "no shj for the sidebar of %s", p.WorkspaceID)
 	}
 	if shj.Diff == nil || !slices.ContainsFunc(shj.Diff.Files, func(f ctl.DiffFile) bool { return f.Path == p.Path }) {
 		return nil, rpc.Errorf(rpc.CodeNotFound, "not in the list of changes: %s", p.Path)
@@ -649,7 +652,7 @@ func validChangesKey(k string) bool {
 	return false
 }
 
-// shjChangesKey は shj.changesKey。サイドバーの CHANGES で押した s・r・R・x・Space・: を、フォーカスしているペインの shj（facing）に
+// shjChangesKey は shj.changesKey。サイドバーの CHANGES で押した s・r・R・x・Space・: を、サイドバーが相手にする shj（facing）に
 // 「CHANGES にフォーカスがあるときに押した」ものとして受けさせる（ctl の changes-key。動きは shj の handleChangesKey が決める）。
 // 差分モードでなければ not_found。
 func (ss *session) shjChangesKey(req *rpc.Message) (any, error) {
@@ -668,7 +671,7 @@ func (ss *session) shjChangesKey(req *rpc.Message) (any, error) {
 	}
 	shj := ss.srv.ws.facing(p.WorkspaceID)
 	if shj == nil || shj.Diff == nil {
-		return nil, rpc.Errorf(rpc.CodeNotFound, "no shj in diff mode in the focused pane of %s", p.WorkspaceID)
+		return nil, rpc.Errorf(rpc.CodeNotFound, "no shj in diff mode for the sidebar of %s", p.WorkspaceID)
 	}
 	ss.srv.ws.markAsked(p.WorkspaceID, shj)
 	if err := askShj(shj.Socket, ctl.Request{Cmd: "changes-key", Line: p.Key}); err != nil {
@@ -700,11 +703,10 @@ func askShj(sock string, req ctl.Request) error {
 
 // relink は、ワークスペース st のリンク（ctl.GUILinkPath。同じワークスペースのターミナルの中の shj diff・shj exec などが引く先）を
 // 向ける shj を決め直し、替わっていれば、その shj を返す（呼ぶ側が linkShj で置く）。替わっていなければ nil。
-// リンクはワークスペースに 1 つ（場所は shj との約束で決まっている）なので、連携している shj が 2 つ以上あるときは、
-// 向ける先を次の順で選ぶ：フォーカスしているペインの shj（facing。一覧の shj の動いているペイン）。それが無ければ
-// （shj のいないペインにフォーカスしている）、いま向けている shj のまま（エージェントのペインから shj diff を打つとき、
-// フォーカスはエージェントのペインにあるので、最後にフォーカスしていた shj に届くように）。それも無ければ、
-// いちばん前に名乗った shj。w.mu を持って呼ぶ。
+// リンクはワークスペースに 1 つ（場所は shj との約束で決まっている）なので、サイドバーが相手にする shj（facing。wsInfo.Shj）に
+// 向ける。サイドバーの shj は、フォーカスしているペインの shj、無ければ、いま向けている shj（treeShj）なので、エージェントの
+// ペインから shj diff を打つときも、最後にフォーカスしていた shj に届く。facing が無いのは連携している shj がいないときだけ
+// だが、念のため、いま向けている shj、いちばん前に名乗った shj の順に選ぶ。w.mu を持って呼ぶ。
 func (st *wsState) relink(facing *paneShj) *paneShj {
 	var want *paneShj
 	if facing != nil {

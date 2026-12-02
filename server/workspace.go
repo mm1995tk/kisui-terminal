@@ -78,9 +78,6 @@ type wsState struct {
 	// focusTerm は、最後にフォーカスしていたターミナルのペインの id。フォルダはこのペインの cwd から求める
 	// （ターミナルでないペインにフォーカスしている間も、その前のターミナルのまま）。無ければ ""。w.mu で守る
 	focusTerm string
-	// shjPane は、サイドバーが最後に相手にした shj（wsInfo.Shj）の動いているペインの id。フォーカスしているペインに shj が
-	// 無い間は、この shj をツリーの shj にする（#578）。無ければ ""。w.mu で守る
-	shjPane string
 	// shjs は、このワークスペースのペインで連携している shj（名乗った順。ペインごとに 1 つまで。primary.go）。w.mu で守る
 	shjs []*paneShj
 	// linked は、リンク（ctl.GUILinkPath）を向けている shj（wsState.relink）。無ければ nil。w.mu で守る
@@ -364,9 +361,6 @@ func (w *wsManager) recomputeLocked() {
 				links = append(links, c)
 			}
 			st.layout = x.Layout
-			if x.Shj != nil {
-				st.shjPane = x.Shj.Pane
-			}
 			// 無くなったペインのフォーカスは忘れる（次に知らされるまで、focusSource が代わりのペインを選ぶ）
 			st.focus = x.Focused
 			if _, ok := x.cwds[st.focusTerm]; !ok {
