@@ -20,7 +20,8 @@ func mdGraphemes(spans []screen.Span) mdText {
 	var plain strings.Builder
 	ends := make([]int, len(spans))
 	for i, sp := range spans {
-		plain.WriteString(strings.ReplaceAll(sp.Text, "\t", "    "))
+		// a control character is drawn as its visible stand-in, so it is measured as one
+		plain.WriteString(Visible(strings.ReplaceAll(sp.Text, "\t", "    ")))
 		ends[i] = plain.Len()
 	}
 	var glyphs mdText

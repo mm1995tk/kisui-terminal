@@ -52,7 +52,7 @@ func drawTitle(title *screen.Title, w int, current bool) string {
 		st = stTabInactive // the pane without the focus
 	}
 	bw := titleCopyWidth(title, w)
-	s := fitStyled(st.Render(" "+title.Text+mark+" "), w-bw, stTabBar) // the path is cut first
+	s := fitStyled(st.Render(" "+core.Visible(title.Text)+mark+" "), w-bw, stTabBar) // the path is cut first
 	if n := ansi.StringWidth(s); n < w-bw {
 		s += stTabBar.Render(strings.Repeat(" ", w-bw-n))
 	}
@@ -101,12 +101,13 @@ func drawStatus(s screen.Status, ov *screen.Overlay, w int) string {
 		if len(ov.Items) > 0 {
 			right = "" // the question must not be cut off
 		}
-		left += "   " + tr(ov.Title)
+		left += "   " + core.Visible(tr(ov.Title))
 	case !s.Msg.IsZero():
 		if s.MsgErr {
 			st = stStatusError
 		}
-		left += "   " + tr(s.Msg)
+		// a message can carry a file name or another program's text
+		left += "   " + core.Visible(tr(s.Msg))
 	}
 	lw := w - prefixW - ansi.StringWidth(right)
 	return prefix + st.Render(core.Fit(left, lw)+right)

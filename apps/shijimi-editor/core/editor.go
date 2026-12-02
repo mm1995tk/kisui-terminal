@@ -72,9 +72,9 @@ func NewTab(b *buffer.Buffer) *Tab {
 func (t *Tab) Title() string {
 	switch t.Kind {
 	case TabImage:
-		return t.Img.Name()
+		return Visible(t.Img.Name())
 	}
-	return t.Buf.Name()
+	return Visible(t.Buf.Name())
 }
 
 func (t *Tab) dirty() bool { return t.Kind == TabText && t.Buf.Dirty }

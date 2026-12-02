@@ -281,7 +281,7 @@ func (ld lineDrawer) draw(pl screen.Line) string {
 			if isGuide {
 				r = '│'
 			}
-			put(k, string(r))
+			put(k, string(core.VisibleRune(r)))
 			drawn += rw
 		} else if vis+rw > scrollCol {
 			put(k, strings.Repeat(" ", vis+rw-scrollCol))

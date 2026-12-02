@@ -16,7 +16,7 @@ func renderContext(c *core.CtxPreview, w, body int) []string {
 	lines := strings.Split(strings.TrimRight(c.Text, "\n"), "\n")
 	out := []string{stPaletteBox.Render(core.Fit(i18n.T("ctx.title"), w))}
 	for _, l := range lines[c.Scroll:min(len(lines), c.Scroll+body)] {
-		out = append(out, stPalette.Render(core.Fit(" "+strings.ReplaceAll(l, "\t", "    "), w)))
+		out = append(out, stPalette.Render(core.Fit(" "+core.Visible(strings.ReplaceAll(l, "\t", "    ")), w)))
 	}
 	if len(lines) > body {
 		out = append(out, stPaletteDim.Render(core.Fit(fmt.Sprintf(i18n.T("ctx.lines"), c.Scroll+1, min(len(lines), c.Scroll+body), len(lines)), w)))

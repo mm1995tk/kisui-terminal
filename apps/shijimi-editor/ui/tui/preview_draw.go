@@ -112,7 +112,7 @@ func drawMdLine(l screen.Line, w int) string {
 			st = bgfg(k.bg, k.fg).Bold(k.bold).Italic(k.italic).Underline(k.under).Strikethrough(k.strike)
 			mdSpanStyles[k] = st
 		}
-		sb.WriteString(st.Render(sp.Text))
+		sb.WriteString(st.Render(core.Visible(sp.Text)))
 	}
 	if pad := w - ansi.StringWidth(sb.String()); pad > 0 {
 		sb.WriteString(stEmpty.Render(strings.Repeat(" ", pad)))

@@ -28,9 +28,7 @@ func styledRunes(rs []rune, colors []string, from, w int, bg, fg string, spans [
 		if r == '\t' {
 			r = ' '
 		}
-		if r < ' ' {
-			continue
-		}
+		r = core.VisibleRune(r)
 		rw := ansi.StringWidth(string(r))
 		if used+rw > w {
 			break
@@ -147,7 +145,7 @@ func matchedRow(rel func(string) string, h *core.SearchHit, w int, selected bool
 	case selected:
 		marker = "> "
 	}
-	label := fmt.Sprintf("%s:%d", rel(h.Path), h.Row+1)
+	label := fmt.Sprintf("%s:%d", core.Visible(rel(h.Path)), h.Row+1)
 	if maxL := max(12, w*3/5); ansi.StringWidth(label) > maxL {
 		label = "…" + ansi.TruncateLeft(label, ansi.StringWidth(label)-maxL+1, "")
 	}
@@ -169,7 +167,7 @@ func viewRows(s *core.SearchPanel, rel func(string) string, w, h int) []string {
 	var out []string
 	if hit := s.Cur(); hit != nil && h > 0 {
 		v := s.View // loaded in fit
-		out = append(out, bgfg(cPaletteBg, core.CurTheme.Heading).Bold(true).Render(core.Fit(fmt.Sprintf(" %s:%d", rel(hit.Path), hit.Row+1), w)), blank)
+		out = append(out, bgfg(cPaletteBg, core.CurTheme.Heading).Bold(true).Render(core.Fit(fmt.Sprintf(" %s:%d", core.Visible(rel(hit.Path)), hit.Row+1), w)), blank)
 
 		nd := max(3, core.Digits(len(v.Lines)))
 		cw := max(1, w-nd-3)

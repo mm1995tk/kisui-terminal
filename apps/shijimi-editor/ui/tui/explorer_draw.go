@@ -35,7 +35,7 @@ func explorerRows(e *core.Explorer, h int, activePath string) []explorerRow {
 		}
 		n := e.Flat[idx]
 		r := explorerRow{
-			depth: n.Depth(), name: n.Name, dir: n.IsDir(), expanded: n.Expanded(),
+			depth: n.Depth(), name: core.Visible(n.Name), dir: n.IsDir(), expanded: n.Expanded(),
 			open: n.Path == activePath, selected: idx == e.Sel,
 			git: e.Git[n.Path], ignored: e.IsIgnored(n),
 		}

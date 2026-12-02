@@ -471,7 +471,7 @@ func (a *Core) BufferPicker() []Effect {
 		if t.dirty() {
 			label += " ●"
 		}
-		items[i] = PaletteItem{Label: msg.S(label), Detail: msg.S(a.Rel(t.Path()))}
+		items[i] = PaletteItem{Label: msg.S(label), Detail: msg.S(Visible(a.Rel(t.Path())))}
 	}
 	return a.Pal.Pick(msg.T("helix.buffers"), items, func(i int) []Effect {
 		a.pushJump()

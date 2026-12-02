@@ -237,7 +237,11 @@ func (p *Palette) Overlay() screen.Overlay {
 	ov.Active = p.Sel - start
 	for i := start; i < len(p.items) && i < start+MaxPaletteItems; i++ {
 		it := p.items[i]
-		item := screen.Item{Label: it.Label, Detail: it.Detail, Matched: runeIndexes(p.tr(it.Label), it.matched)}
+		// Names of files and the like come from outside: draw their control
+		// characters as text (Visible keeps one rune for one rune, so the
+		// matched places stay).
+		label := p.tr(it.Label)
+		item := screen.Item{Label: msg.S(Visible(label)), Detail: msg.S(Visible(p.tr(it.Detail))), Matched: runeIndexes(label, it.matched)}
 		ov.Items = append(ov.Items, item)
 	}
 	if p.prompt.IsZero() && len(p.items) == 0 {
