@@ -38,7 +38,7 @@ export function createPrimaryShj(deps: {
   let openSeq = 0;
   /**
    * ツリー・CHANGES の行を押した。サイドバーが相手にする shj に method（shj.open か shj.diff）を送り、通ったらその shj のペインにキーを向ける。
-   * ready は、その shj が受けられる状態か（ツリーはフォーカスしているペインに shj がいるときだけ、CHANGES は差分モードのときだけ出すので、そうでなければ何もしない）。
+   * ready は、その shj が受けられる状態か（ツリーはサイドバーが相手にする shj がいるときだけ、CHANGES は差分モードのときだけ出すので、そうでなければ何もしない）。
    * 断られたら、帯を押して移れなかったときと同じ所に title と errorText の文を出す。
    * ワークスペースを移している途中は送らない（フォーカスを移した先のワークスペースの shj で開くため）。
    */

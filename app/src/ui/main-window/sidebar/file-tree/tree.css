@@ -56,7 +56,7 @@
 .tree-row:hover {
   background: var(--tree-hover);
 }
-/* フォーカスしているペインの shj が出しているファイルの行（モックの色） */
+/* サイドバーが相手にする shj が出しているファイルの行（モックの色） */
 .tree-row[aria-selected="true"] {
   background: var(--tree-current);
 }
