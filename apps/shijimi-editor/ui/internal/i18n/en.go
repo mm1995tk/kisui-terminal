@@ -88,6 +88,7 @@ var en = map[string]string{
 	"agent.notconfigured":       "No agent is configured. Set command under [agent] in %s",
 	"agent.notrunning":          "The agent is not running",
 	"agent.nowrite":             "This request cannot modify files",
+	"agent.outside":             "Cannot use %s because it is outside the open folder",
 	"agent.permask":             "The agent is asking for permission (Space i to move to the right panel, y to allow / n to deny)",
 	"agent.prefix":              "Agent: %s",
 	"agent.refused":             "The agent declined the request",

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -440,10 +441,61 @@ func (a *Core) agentPath(p string) string {
 	return filepath.Clean(p)
 }
 
+// agentPathInRoot is agentPath, refused unless the file is inside the open
+// folder once symbolic links are followed.
+func (a *Core) agentPathInRoot(p string) (string, error) {
+	p = a.agentPath(p)
+	outside := errors.New(a.text(msg.T("agent.outside", p)))
+	if a.Root == "" {
+		return "", outside
+	}
+	root, err := filepath.EvalSymlinks(a.Root)
+	if err != nil {
+		return "", outside
+	}
+	resolved, err := resolveLinks(p)
+	if err != nil {
+		return "", outside
+	}
+	rel, err := filepath.Rel(root, resolved)
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || filepath.IsAbs(rel) {
+		return "", outside
+	}
+	return p, nil
+}
+
+// resolveLinks is the absolute path p with its symbolic links followed. A file
+// that does not exist yet is put under the nearest folder above it that does.
+// A link whose target cannot be followed (one that points at nothing) is an
+// error, as writing to it would make its target.
+func resolveLinks(p string) (string, error) {
+	existing, rest := p, ""
+	for {
+		if _, err := os.Lstat(existing); err == nil {
+			r, err := filepath.EvalSymlinks(existing)
+			if err != nil {
+				return "", err
+			}
+			return filepath.Join(r, rest), nil
+		} else if !errors.Is(err, fs.ErrNotExist) {
+			return "", err
+		}
+		parent := filepath.Dir(existing)
+		if parent == existing {
+			return "", fs.ErrNotExist
+		}
+		rest = filepath.Join(filepath.Base(existing), rest)
+		existing = parent
+	}
+}
+
 // agentRead answers fs/read_text_file: an open file is read from its buffer,
 // unsaved edits included.
 func (a *Core) agentRead(r acp.ReadRequest) (string, error) {
-	p := a.agentPath(r.Path)
+	p, err := a.agentPathInRoot(r.Path)
+	if err != nil {
+		return "", err
+	}
 	var text string
 	if t := a.tabFor(p); t != nil {
 		text = t.Buf.Text()
@@ -473,7 +525,10 @@ func (a *Core) agentRead(r acp.ReadRequest) (string, error) {
 // open buffer follows as for any outside change. A buffer with unsaved edits
 // is never overwritten.
 func (a *Core) agentWrite(r acp.WriteRequest) error {
-	p := a.agentPath(r.Path)
+	p, err := a.agentPathInRoot(r.Path)
+	if err != nil {
+		return err
+	}
 	if run := a.Ag.Run; run != nil && (run.kind == SgAIReview || run.kind == SgFailure) {
 		// These only read: a pull request or a log could carry instructions.
 		return errors.New(a.text(msg.T("agent.nowrite")))

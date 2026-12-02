@@ -88,6 +88,7 @@ var ja = map[string]string{
 	"agent.notconfigured":       "エージェントが設定されていません。%s の [agent] に command を書いてください",
 	"agent.notrunning":          "エージェントは動いていません",
 	"agent.nowrite":             "この依頼ではファイルを書き換えられません",
+	"agent.outside":             "%s は開いているフォルダの外にあるため使えません",
 	"agent.permask":             "エージェントが許可を求めています（Space i で右のパネルへ移り、y で許可 / n で拒否）",
 	"agent.prefix":              "エージェント: %s",
 	"agent.refused":             "エージェントが依頼を断りました",
