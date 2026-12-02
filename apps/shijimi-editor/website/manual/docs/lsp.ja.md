@@ -86,7 +86,7 @@ Helix から移る人は、`languages.toml` を `~/.config/shijimi-editor/` に�
 読み込む場所と順番は [設定ファイル](config.md) にあります。
 
 ```toml
-# .shijimi-editor/languages.toml
+# ~/.config/shijimi-editor/languages.toml
 [language-server.my-gopls]
 command = "gopls"
 args = ["serve"]
@@ -106,6 +106,18 @@ indent = { tab-width = 4, unit = "\t" }
 | --- | --- |
 | `[language-server.*]` | `command` `args` `config` `environment` |
 | `[[language]]` | `name` `language-id` `file-types` `roots` `language-servers` `indent.unit` `formatter` |
+
+`[language-server.*]` の `command`・`args`・`environment` と `formatter` は、エディタが動かすものを決めるので、自分の `~/.config/shijimi-editor/` からだけ読みます。プロジェクトの `.shijimi-editor/languages.toml` に書くと間違いです（[設定ファイル](config.md#ファイルに間違いがあるとき)）。プロジェクトでは、手元にある言語サーバーから選ぶこと（`language-servers`）と、その `config` を書けます。
+
+```toml
+# .shijimi-editor/languages.toml
+[language-server.gopls]
+config = { gofumpt = true }
+
+[[language]]
+name = "go"
+language-servers = ["gopls"]
+```
 
 ## formatter で整形する
 

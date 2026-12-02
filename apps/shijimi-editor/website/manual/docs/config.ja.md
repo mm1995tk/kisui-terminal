@@ -17,6 +17,7 @@
 - 実行中に `:config-reload` を実行すると、読み直します。
 - 間違いのあるファイルがあると、shijimi-editor は起動しません。知らない項目は警告だけです（[ファイルに間違いがあるとき](#ファイルに間違いがあるとき)）。
 - `[agent]` はユーザー自身の `config.toml` と `config.local.toml`（`~/.config/shijimi-editor/`、または下の nightly 版のディレクトリ）からだけ読みます（[AI エージェント連携](agent.md)）。
+- エディタが動かすコマンドも、ユーザー自身のフォルダからだけ読みます。`[language-server.*]` の `command`・`args`・`environment`、`[[language]]` の `formatter`（[LSP](lsp.md)）、`editor.mermaid-command`（[プレビュー](preview.md)）です。言語が使う言語サーバーを選ぶこと（`language-servers`）と、言語サーバーの `config` は、プロジェクトでも書けます。
 - `config.nix`・`languages.nix` は読みません。設定は TOML で書いてください（home-manager では `settings` と `languages` に書きます。[Nix と home-manager](nix.md)）。
 
 ## 手元だけのファイル
@@ -35,7 +36,7 @@
 - 表（`[editor]`・`[search]`・`[keys.normal]` など）は項目ごとに重ねます。書かなかった項目は前の値のままです。ただし `environment`（`[agent]` と言語サーバーのもの）は丸ごと置き換えます。
 - それ以外の値は、配列（`search.exclude`・`args`・`file-types` など）も含めて丸ごと置き換えます。
 - `languages.toml` では、同じ名前の `[language-server.<名前>]` と、同じ `name` の `[[language]]` を項目ごとに重ねます。言語サーバーの `config` は表ごとに重ねます。
-- ユーザー自身のフォルダからだけ読むもの（`[agent]`・`[keys]`）は、`~/.config/shijimi-editor/config.local.toml` からも読みます。プロジェクトの `.shijimi-editor/config.local.toml` に書くと間違いです。
+- ユーザー自身のフォルダからだけ読むもの（`[agent]`・`[keys]`・上のコマンド）は、`~/.config/shijimi-editor/config.local.toml` からも読みます。プロジェクトの `.shijimi-editor/config.local.toml` に書くと間違いです。
 
 ## ファイルに間違いがあるとき
 
@@ -50,7 +51,7 @@
 
 - TOML の書き方の間違い。
 - 型の違い（数を書くところに文字を書いた、など）と、使えない値（`ui-language`、`[terminal]` の `multiplexer`、0 以下の `timeout`）。値が決まっている項目では、新しい版で足された値も、この版では使えないので止まります（メッセージに「値が正しくないか、この版の shijimi-editor では使えない値です」と出ます）。
-- プロジェクトの `.shijimi-editor/config.toml`・`config.local.toml` に書いた `[agent]`・`[keys]`。これらはユーザー自身のフォルダからだけ読みます。
+- プロジェクトの `.shijimi-editor/config.toml`・`config.local.toml` に書いた `[agent]`・`[keys]` と、プロジェクトの `.shijimi-editor/` のどのファイルかに書いた、エディタが動かすコマンド（言語サーバーの `command`・`args`・`environment`、`formatter`、`editor.mermaid-command`）。これらはユーザー自身のフォルダからだけ読みます。
 
 以前のバージョンは、これらの間違いを黙って無視していました。更新したあと、今まで起動できたファイルで起動しなくなることがあります。出たメッセージの場所を直してください。
 

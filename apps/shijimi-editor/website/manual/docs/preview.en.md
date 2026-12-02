@@ -27,7 +27,7 @@ mermaid code blocks are shown as diagrams.
 - If `mmdc` is not on the PATH, or rendering fails, the source and the error are shown instead of the diagram.
 - Rendered results are stored in `~/.cache/shijimi/mermaid`.
 
-You can replace the command with `mermaid-command` in `[editor]`. `{in}` is the input file and `{out}` is the output PNG. Setting it to empty disables it.
+You can replace the command with `mermaid-command` in `[editor]`. `{in}` is the input file and `{out}` is the output PNG. Setting it to empty disables it. It is read only from your own `~/.config/shijimi-editor/`, not from a project's `.shijimi-editor/`.
 
 ```toml
 [editor]

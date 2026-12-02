@@ -17,6 +17,7 @@ They are loaded in the following order. Later ones take precedence.
 - Run `:config-reload` while running to reload them.
 - If a file has a mistake, shijimi-editor does not start. Keys it does not know are only a warning ([If a file has a mistake](#if-a-file-has-a-mistake)).
 - `[agent]` is read only from the user's own `config.toml` and `config.local.toml` (in `~/.config/shijimi-editor/`, or the nightly build's directory below) ([AI agent integration](agent.md)).
+- The commands the editor runs are also read only from the user's own folder: `command`, `args` and `environment` of a `[language-server.*]`, `formatter` of a `[[language]]` ([LSP](lsp.md)), and `editor.mermaid-command` ([Preview](preview.md)). A project can still choose which language servers a language uses (`language-servers`) and set a server's `config`.
 - `config.nix` and `languages.nix` are not read. Write the settings in TOML (with home-manager, in `settings` and `languages`; [Nix and home-manager](nix.md)).
 
 ## Local files
@@ -35,7 +36,7 @@ Each file is laid over what was read before it, in the same way for a `.local` f
 - A table (`[editor]`, `[search]`, `[keys.normal]`, ...) is merged key by key: a key you do not write keeps its value. `environment` (of `[agent]` and of a language server) is the exception: it is replaced as a whole.
 - Any other value, an array included (`search.exclude`, `args`, `file-types`, ...), is replaced as a whole.
 - In `languages.toml`, a `[language-server.<name>]` and a `[[language]]` with the same `name` are merged key by key; a server's `config` is merged table by table.
-- What is read only from the user's own folder (`[agent]`, `[keys]`) is also read from `~/.config/shijimi-editor/config.local.toml`, and is a mistake in the project's `.shijimi-editor/config.local.toml`.
+- What is read only from the user's own folder (`[agent]`, `[keys]`, and the commands above) is also read from `~/.config/shijimi-editor/config.local.toml`, and is a mistake in the project's `.shijimi-editor/config.local.toml`.
 
 ## If a file has a mistake
 
@@ -50,7 +51,7 @@ These are mistakes:
 
 - TOML syntax errors.
 - Values of the wrong type, such as a string where a number goes, and values that are not allowed (`ui-language`, `[terminal]` `multiplexer`, `timeout` of 0 or less). A setting that has a fixed list of values also stops on a value that a newer version added, because this version cannot use it: the message says "is not valid, or this version of shijimi-editor cannot use it".
-- `[agent]` and `[keys]` in a project's `.shijimi-editor/config.toml` or `config.local.toml`, because they are read only from the user's own directory.
+- `[agent]` and `[keys]` in a project's `.shijimi-editor/config.toml` or `config.local.toml`, and the commands the editor runs (`command`, `args` and `environment` of a language server, `formatter`, `editor.mermaid-command`) in any file of a project's `.shijimi-editor/`, because they are read only from the user's own directory.
 
 Older versions ignored these mistakes in silence. After an update, a file that used to start the editor may stop it; fix what the message points at.
 

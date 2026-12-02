@@ -27,7 +27,7 @@ mermaid のコードブロックは図として表示します。
 - `mmdc` が PATH に無いときや、描画に失敗したときは、図の代わりにソースとエラーを表示します。
 - 描画した結果は `~/.cache/shijimi/mermaid` に保存します。
 
-`[editor]` の `mermaid-command` で、使うコマンドを差し替えられます。`{in}` が入力ファイル、`{out}` が出力する PNG です。空にすると無効になります。
+`[editor]` の `mermaid-command` で、使うコマンドを差し替えられます。`{in}` が入力ファイル、`{out}` が出力する PNG です。空にすると無効になります。自分の `~/.config/shijimi-editor/` からだけ読み、プロジェクトの `.shijimi-editor/` からは読みません。
 
 ```toml
 [editor]

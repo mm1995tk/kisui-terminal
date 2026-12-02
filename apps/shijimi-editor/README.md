@@ -72,6 +72,8 @@ Files are read in the following order, and later ones win (`languages.toml` uses
 
 In each folder, `config.local.toml` wins over `config.toml`, and `languages.local.toml` over `languages.toml`. The `.local` files are for what you change on your own machine only: the `config.toml` that home-manager writes is read-only, and a project's `.shijimi-editor/config.toml` is shared through git. In a project, add `.shijimi-editor/*.local.toml` to `.gitignore`.
 
+The commands the editor runs (`command`, `args` and `environment` of a language server, `formatter`, `editor.mermaid-command`) and `[agent]` / `[keys]` are read only from your own `~/.config/shijimi-editor/`; in a project's `.shijimi-editor/` they are a mistake.
+
 `~/.config` means `$XDG_CONFIG_HOME` when it is set. It is read from there on every OS, macOS included (not from `~/Library/Application Support`).
 
 ### UI language
@@ -107,7 +109,7 @@ command = "claude-agent-acp"
 args = []
 ```
 
-### Example LSP settings (`.shijimi-editor/languages.toml`)
+### Example LSP settings (`~/.config/shijimi-editor/languages.toml`)
 
 ```toml
 [language-server.my-gopls]

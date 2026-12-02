@@ -140,7 +140,8 @@ var configSchema = map[string]field{
 		"include": fStrings,
 	}),
 	"editor": table(map[string]field{
-		"mermaid-command": fString,
+		// a command run by the editor: a project must not choose it
+		"mermaid-command": {kind: kString, userOnly: true},
 		"watch-files":     fBool,
 		"line-number":     fString,
 		"file-icons":      fBool,
@@ -172,10 +173,12 @@ var configSchema = map[string]field{
 
 // languagesSchema is every setting of languages.toml and languages.local.toml.
 var languagesSchema = map[string]field{
+	// command, args and environment choose what runs: read only from the user's
+	// own directory. A project may still pick a server by name and set its config.
 	"language-server": {kind: kTableOf, sub: map[string]field{
-		"command":     fString,
-		"args":        fStrings,
-		"environment": {kind: kStringMap},
+		"command":     {kind: kString, userOnly: true},
+		"args":        {kind: kStrings, userOnly: true},
+		"environment": {kind: kStringMap, userOnly: true},
 		"config":      {kind: kAny},
 	}},
 	"language": {kind: kTables, required: []string{"name"}, sub: map[string]field{
@@ -198,10 +201,10 @@ var languagesSchema = map[string]field{
 			"unit":      fString,
 			"tab-width": fInt,
 		}),
-		"formatter": table(map[string]field{
+		"formatter": {kind: kTable, userOnly: true, sub: map[string]field{
 			"command": fString,
 			"args":    fStrings,
-		}),
+		}},
 	}},
 }
 

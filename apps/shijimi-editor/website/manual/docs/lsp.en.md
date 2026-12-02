@@ -86,7 +86,7 @@ If you are moving from Helix, copy your `languages.toml` to `~/.config/shijimi-e
 Where files are read from and in what order is described in [Configuration files](config.md).
 
 ```toml
-# .shijimi-editor/languages.toml
+# ~/.config/shijimi-editor/languages.toml
 [language-server.my-gopls]
 command = "gopls"
 args = ["serve"]
@@ -106,6 +106,18 @@ The supported keys are as follows.
 | --- | --- |
 | `[language-server.*]` | `command` `args` `config` `environment` |
 | `[[language]]` | `name` `language-id` `file-types` `roots` `language-servers` `indent.unit` `formatter` |
+
+`command`, `args` and `environment` of a `[language-server.*]`, and `formatter`, choose what the editor runs, so they are read only from your own `~/.config/shijimi-editor/`. In a project's `.shijimi-editor/languages.toml` they are a mistake ([Configuration files](config.md#if-a-file-has-a-mistake)). A project can choose among the servers you have (`language-servers`) and set their `config`:
+
+```toml
+# .shijimi-editor/languages.toml
+[language-server.gopls]
+config = { gofumpt = true }
+
+[[language]]
+name = "go"
+language-servers = ["gopls"]
+```
 
 ## Formatting with a formatter
 

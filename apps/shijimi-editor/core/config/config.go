@@ -144,12 +144,12 @@ func Load(root string, o Options) (*Config, error) {
 	schema, values := withSections(o.Sections)
 	c.values = values
 	var probs []Problem
-	if err := c.mergeLanguages(defaultLanguages, ""); err != nil {
+	if err := c.mergeLanguages(defaultLanguages); err != nil {
 		// the built-in table is part of the program; a mistake in it is a bug
 		panic(err)
 	}
 
-	// user marks the user's own directory, the only one [agent] and [keys] are read from.
+	// user marks the user's own directory, the only one the user-only settings are read from.
 	type configDir struct {
 		path string
 		user bool
@@ -182,7 +182,7 @@ func Load(root string, o Options) (*Config, error) {
 				c.mergeConfigRaw(raw, dir.user)
 				c.Sources = append(c.Sources, path)
 			} else {
-				c.mergeLanguagesRaw(raw, path)
+				c.mergeLanguagesRaw(raw, path, dir.user)
 			}
 		}
 	}
@@ -203,7 +203,7 @@ func Load(root string, o Options) (*Config, error) {
 // mergeConfigRaw applies a decoded config.toml or config.local.toml. user is whether
 // it is from the user's own directory.
 func (c *Config) mergeConfigRaw(raw map[string]any, user bool) {
-	c.mergeEditorRaw(raw)
+	c.mergeEditorRaw(raw, user)
 	for _, v := range c.values {
 		v.Merge(raw, user)
 	}
@@ -337,7 +337,9 @@ func (c *Config) mergeAgentRaw(raw map[string]any) {
 	}
 }
 
-func (c *Config) mergeEditorRaw(raw map[string]any) {
+// mayChooseCommands is whether raw may choose a command the editor runs
+// (mermaid-command): only the user's own directory may.
+func (c *Config) mergeEditorRaw(raw map[string]any, mayChooseCommands bool) {
 	if sr, ok := raw["search"].(map[string]any); ok {
 		if v, ok := sr["exclude"]; ok {
 			c.Search.Exclude = stringList(v)
@@ -367,7 +369,7 @@ func (c *Config) mergeEditorRaw(raw map[string]any) {
 	if v, ok := ed["theme"].(string); ok {
 		c.Editor.Theme = v
 	}
-	if v, ok := ed["mermaid-command"].(string); ok {
+	if v, ok := ed["mermaid-command"].(string); ok && mayChooseCommands {
 		c.Editor.MermaidCommand = v
 	}
 	if v, ok := ed["watch-files"].(bool); ok {
@@ -396,13 +398,13 @@ func stringList(v any) []string {
 	return out
 }
 
-// mergeLanguages applies a languages.toml given as text.
-func (c *Config) mergeLanguages(data, source string) error {
+// mergeLanguages applies the built-in languages.toml.
+func (c *Config) mergeLanguages(data string) error {
 	var raw map[string]any
 	if _, err := toml.Decode(data, &raw); err != nil {
 		return err
 	}
-	c.mergeLanguagesRaw(raw, source)
+	c.mergeLanguagesRaw(raw, "", true)
 	return nil
 }
 
@@ -427,7 +429,10 @@ func mergeConfig(base, over any) any {
 	return out
 }
 
-func (c *Config) mergeLanguagesRaw(raw map[string]any, source string) {
+// mergeLanguagesRaw applies a decoded languages.toml. mayChooseCommands is
+// whether it may choose what runs (a server's command, args and environment, and
+// a formatter): the built-in one and the user's own directory may.
+func (c *Config) mergeLanguagesRaw(raw map[string]any, source string, mayChooseCommands bool) {
 	if source != "" {
 		c.Sources = append(c.Sources, source)
 	}
@@ -439,13 +444,13 @@ func (c *Config) mergeLanguagesRaw(raw map[string]any, source string) {
 				s = &Server{Name: name}
 				c.Servers[name] = s
 			}
-			if cmd, ok := m["command"].(string); ok {
+			if cmd, ok := m["command"].(string); ok && mayChooseCommands {
 				s.Command = cmd
 			}
-			if args, ok := m["args"]; ok {
+			if args, ok := m["args"]; ok && mayChooseCommands {
 				s.Args = strings_(args)
 			}
-			if env, ok := m["environment"].(map[string]any); ok {
+			if env, ok := m["environment"].(map[string]any); ok && mayChooseCommands {
 				s.Env = map[string]string{}
 				for k, v := range env {
 					if sv, ok := v.(string); ok {
@@ -502,7 +507,7 @@ func (c *Config) mergeLanguagesRaw(raw map[string]any, source string) {
 				}
 			}
 		}
-		if f, ok := m["formatter"].(map[string]any); ok {
+		if f, ok := m["formatter"].(map[string]any); ok && mayChooseCommands {
 			if cmd, _ := f["command"].(string); cmd != "" {
 				l.Formatter = &Formatter{Command: cmd, Args: strings_(f["args"])}
 			}

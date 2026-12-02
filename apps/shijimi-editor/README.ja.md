@@ -70,6 +70,8 @@ shj main.go    # ファイルだけを編集する（単体編集モード。$ED
 
 同じフォルダでは、`config.local.toml` が `config.toml` より、`languages.local.toml` が `languages.toml` より優先されます。`.local` のファイルは、自分の手元だけで変えるものを書く場所です。home-manager が書き出す `config.toml` は読み取り専用で、プロジェクトの `.shijimi-editor/config.toml` は git で共有するためです。プロジェクトでは `.shijimi-editor/*.local.toml` を `.gitignore` に入れてください。
 
+エディタが動かすコマンド（言語サーバーの `command`・`args`・`environment`、`formatter`、`editor.mermaid-command`）と `[agent]`・`[keys]` は、自分の `~/.config/shijimi-editor/` からだけ読みます。プロジェクトの `.shijimi-editor/` に書くと間違いです。
+
 `~/.config` は、`$XDG_CONFIG_HOME` があればその場所です。macOS も含めて、OS を問わずこの場所から読みます（`~/Library/Application Support` からは読みません）。
 
 ### 画面の言語
@@ -105,7 +107,7 @@ command = "claude-agent-acp"
 args = []
 ```
 
-### LSP の設定例（`.shijimi-editor/languages.toml`）
+### LSP の設定例（`~/.config/shijimi-editor/languages.toml`）
 
 ```toml
 [language-server.my-gopls]
