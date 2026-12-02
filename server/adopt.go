@@ -219,7 +219,7 @@ func (s *Server) adoptWorkspaces(st *handoverState) {
 	w := s.ws
 	w.next, w.nextExtra, w.focus = st.NextWorkspace, st.NextExtra, st.Focus
 	for _, hw := range st.Workspaces {
-		x := &wsState{id: hw.ID, seq: hw.Seq, focus: hw.Focus, focusTerm: hw.FocusTerm, label: hw.Label, shell: hw.Shell, gws: hw.Gws, extras: slices.Clone(hw.Extras)}
+		x := &wsState{id: hw.ID, seq: hw.Seq, focus: hw.Focus, focusTerm: hw.FocusTerm, shjPane: hw.ShjPane, label: hw.Label, shell: hw.Shell, gws: hw.Gws, extras: slices.Clone(hw.Extras)}
 		if validLayout(hw.Layout) {
 			x.layout = hw.Layout
 		}

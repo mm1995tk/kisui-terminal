@@ -46,9 +46,13 @@ type wsInfo struct {
 	// 知らされていない・そのペインがもう無いときは省く
 	Focused string   `json:"focused,omitempty"`
 	Terms   []string `json:"terms"` // ターミナルのペインの全部（作った順）
-	// Shj は、フォーカスしているペインの shj（そのペインの中で動いている TUI の shj。無ければ、そのペインを開いた shj。#551）。
-	// 無ければ null。項目の名前は、shj との約束（docs/protocol.md）の名前に合わせたもの
+	// Shj は、サイドバー（File tree・CHANGES）が相手にする shj（ツリーの shj。treeShj）。フォーカスしているペインの shj
+	// （そのペインの中で動いている TUI の shj。無ければ、そのペインを開いた shj。#551）。それが無ければ、最後に相手にした shj
+	// （終わっていれば、このワークスペースのほかの shj。#578）。どれも無ければ null。
+	// 項目の名前は、shj との約束（docs/protocol.md）の名前に合わせたもの
 	Shj *paneShj `json:"primaryShj"`
+	// focusShj は、フォーカスしているペインの shj（Shj の 1 つ目）。無ければ nil。キーの行き先を変える頼みを通すかを決める（faces）
+	focusShj *paneShj
 	// Extras はターミナルでない欄（連携している shj か、欄の中の kisui open が開かせた動画など。docs/design/gui-protocol.md）。
 	Extras []extraPane `json:"extras"`
 	// Titles は欄の名前（kisui pane title。欄の id -> 名前）。名前のある欄だけ入る
@@ -74,6 +78,9 @@ type wsState struct {
 	// focusTerm は、最後にフォーカスしていたターミナルのペインの id。フォルダはこのペインの cwd から求める
 	// （ターミナルでないペインにフォーカスしている間も、その前のターミナルのまま）。無ければ ""。w.mu で守る
 	focusTerm string
+	// shjPane は、サイドバーが最後に相手にした shj（wsInfo.Shj）の動いているペインの id。フォーカスしているペインに shj が
+	// 無い間は、この shj をツリーの shj にする（#578）。無ければ ""。w.mu で守る
+	shjPane string
 	// shjs は、このワークスペースのペインで連携している shj（名乗った順。ペインごとに 1 つまで。primary.go）。w.mu で守る
 	shjs []*paneShj
 	// linked は、リンク（ctl.GUILinkPath）を向けている shj（wsState.relink）。無ければ nil。w.mu で守る
@@ -357,6 +364,9 @@ func (w *wsManager) recomputeLocked() {
 				links = append(links, c)
 			}
 			st.layout = x.Layout
+			if x.Shj != nil {
+				st.shjPane = x.Shj.Pane
+			}
 			// 無くなったペインのフォーカスは忘れる（次に知らされるまで、focusSource が代わりのペインを選ぶ）
 			st.focus = x.Focused
 			if _, ok := x.cwds[st.focusTerm]; !ok {
@@ -437,7 +447,8 @@ func buildWorkspaces(states []*wsState, terms []*terminal, home string) map[stri
 }
 
 // fillFolder は、一覧のワークスペース x（ペインと配置は入れてある）に、フォーカスしているペイン（Focused）と、
-// そのペイン（focusSource）の shj（Shj）、そのペインのシェルの cwd から求めたフォルダ（Folder・Kind・Name・Display・Branch・Sha）を入れる。
+// サイドバーが相手にする shj（Shj）、その元のペインのシェルの cwd から求めたフォルダ（Folder・Kind・Name・Display・Branch・Sha）を入れる。
+// 元のペインは、フォーカスしているペイン（focusSource）。そこに shj が無ければ、ツリーの shj（treeShj）の動いているペイン（#578）。
 // フォルダも shj も、同じ 1 つのターミナルのペインから求める（サイドバーの File tree の根と、開く相手の shj がずれないように）。
 // cwd が分からなければ、フォルダは未定のまま。
 func fillFolder(x *wsInfo, st *wsState, home string) {
@@ -446,7 +457,13 @@ func fillFolder(x *wsInfo, st *wsState, home string) {
 	}
 	isTerm := func(id string) bool { _, ok := x.cwds[id]; return ok }
 	src := focusSource(st.focusTerm, x.Layout, isTerm)
-	x.Shj = st.shjFor(src)
+	x.focusShj = st.shjFor(src)
+	x.Shj = x.focusShj
+	if x.Shj == nil {
+		if c := st.treeShj(); c != nil && isTerm(c.Pane) {
+			x.Shj, src = c, c.Pane
+		}
+	}
 	cwd := x.cwds[src]
 	root, kind, ok := findRoot(normalizePath(cwd), home)
 	if cwd == "" || !ok {

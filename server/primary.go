@@ -10,7 +10,7 @@ package server
 // 連携はペインごとに持つ（#551）。どのペインの shj でも
 // 名乗れ、1 つのワークスペースで 2 つ以上の shj が同時に連携してよい。1 つのペインで名乗れるのは最初の 1 つだけ。
 // Window のサイドバー（File tree・CHANGES）と、ツリーから開くファイル（shj.open）・CHANGES の操作（shj.diff・shj.changesKey）は、
-// フォーカスしているペインの shj（facing。Workspace の primaryShj で届く）を相手にする。
+// サイドバーが相手にする shj（facing。Workspace の primaryShj で届く。ふだんはフォーカスしているペインの shj。#578）を相手にする。
 
 import (
 	"bufio"
@@ -413,6 +413,19 @@ func (st *wsState) shjFor(pane string) *paneShj {
 	return st.openerOf(pane)
 }
 
+// treeShj は、フォーカスしているペインに shj が無い間に、サイドバーが相手にする shj：最後に相手にした shj（shjPane）。
+// それが終わっていれば、いちばん前に名乗った shj。どれも無ければ nil。w.mu を持って呼ぶ（recompute の写しでもよい）。
+// shj のいないペイン（エージェントのペインなど）にフォーカスを移しても、File tree と CHANGES を出したままにするため（#578）。
+func (st *wsState) treeShj() *paneShj {
+	if c := st.shjIn(st.shjPane); st.shjPane != "" && c != nil {
+		return c
+	}
+	if len(st.shjs) > 0 {
+		return st.shjs[0]
+	}
+	return nil
+}
+
 // openerOf は、ターミナル pane を端末のコマンドで開いた shj。無ければ nil。w.mu を持って呼ぶ。
 func (st *wsState) openerOf(pane string) *paneShj {
 	for _, c := range st.shjs {
@@ -447,7 +460,7 @@ func (st *wsState) has(claim *paneShj) bool {
 	return st != nil && slices.Contains(st.shjs, claim)
 }
 
-// facing は、ワークスペース id のサイドバーが相手にしている shj（フォーカスしているペインの shj）の写し。無ければ nil。
+// facing は、ワークスペース id のサイドバーが相手にしている shj（ツリーの shj。wsInfo.Shj）の写し。無ければ nil。
 // 返すのは、最後に作り直した一覧（recompute。Window に workspace.changed で知らせたもの）のもの（rootOf と同じ理由）。
 func (w *wsManager) facing(id string) *paneShj {
 	w.mu.Lock()
@@ -459,10 +472,17 @@ func (w *wsManager) facing(id string) *paneShj {
 	return x.Shj
 }
 
-// faces は、claim の shj が、そのワークスペースのサイドバーが相手にしている shj（facing）か。
+// faces は、claim の shj が、そのワークスペースのフォーカスしているペインの shj（wsInfo.focusShj）か。サイドバーが相手にしている
+// shj（facing）でも、フォーカスしているペインに無ければ違う（キーの行き先を変える頼みは、人が打っているペインの shj だけが通す）。
 func (w *wsManager) faces(claim *paneShj) bool {
-	f := w.facing(claim.wsID)
-	return f != nil && f.Pane == claim.Pane && f.PID == claim.PID
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	x := w.list[claim.wsID]
+	if w.reg[claim.wsID] == nil || x == nil || x.focusShj == nil {
+		return false
+	}
+	f := x.focusShj
+	return f.Pane == claim.Pane && f.PID == claim.PID
 }
 
 // cleanDiff は shj が送った一覧から、絶対パスでないファイルを捨てて上限に収める。nil（差分モードでない）はそのまま。
