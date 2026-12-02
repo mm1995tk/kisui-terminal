@@ -1,4 +1,4 @@
-// ワークスペースのフォーカスしているペインの shj（Workspace.primaryShj。#551）に、ファイルを開く・差分を出すことを頼む
+// ワークスペースのサイドバーが相手にする shj（Workspace.primaryShj。#551・#578）に、ファイルを開く・差分を出すことを頼む
 // （ツリーと CHANGES の行を押したとき）。
 // 画面にも Tauri にも触らない。
 import type { Accessor } from "solid-js";
@@ -17,10 +17,10 @@ export function shjPaneOf(w: Workspace | undefined): string | undefined {
   return w?.primaryShj?.pane;
 }
 
-/** フォーカスしているペインの shj に頼む関数（createPrimaryShj が返す）。 */
+/** サイドバーが相手にする shj に頼む関数（createPrimaryShj が返す）。 */
 export type AskPrimaryShj = ReturnType<typeof createPrimaryShj>;
 
-/** フォーカスしているペインの shj に頼む関数を作る。続けて頼んだときは、最後に頼んだものの結果だけを使う。 */
+/** サイドバーが相手にする shj に頼む関数を作る。続けて頼んだときは、最後に頼んだものの結果だけを使う。 */
 export function createPrimaryShj(deps: {
   sessions: Accessor<Record<string, Session>>;
   workspaces: Accessor<Record<string, Workspace[]>>;
@@ -37,8 +37,8 @@ export function createPrimaryShj(deps: {
     deps;
   let openSeq = 0;
   /**
-   * ツリー・CHANGES の行を押した。フォーカスしているペインの shj に method（shj.open か shj.diff）を送り、通ったらその shj のペインにキーを向ける。
-   * ready は、その shj が受けられる状態か（ツリーはフォーカスしているペインに shj がいるときだけ、CHANGES は差分モードのときだけ出すので、そうでなければ何もしない）。
+   * ツリー・CHANGES の行を押した。サイドバーが相手にする shj に method（shj.open か shj.diff）を送り、通ったらその shj のペインにキーを向ける。
+   * ready は、その shj が受けられる状態か（ツリーはサイドバーが相手にする shj がいるときだけ、CHANGES は差分モードのときだけ出すので、そうでなければ何もしない）。
    * 断られたら、帯を押して移れなかったときと同じ所に title と errorText の文を出す。
    * ワークスペースを移している途中は送らない（フォーカスを移した先のワークスペースの shj で開くため）。
    */

@@ -75,7 +75,7 @@ export interface Band {
   /** ツールチップに出すフォルダのパス（未定なら ""） */
   root: string;
   focused: boolean;
-  /** フォーカスしているペインで TUI の shj が動いているか。動いているときだけツリーを出す */
+  /** サイドバーが相手にする shj（primaryShj）があるか。あるときだけツリーを出す */
   showTree: boolean;
 }
 

@@ -69,7 +69,8 @@ export interface Workspace {
   id: WorkspaceId;
   /**
    * フォーカスしているペイン（focused。知らせていない間は、配置の最初のターミナルのペイン）のシェルの cwd から求めたフォルダ
-   * （プロジェクトの根）。フォーカスを移すか、そのペインが別のプロジェクトへ cd すると替わる。未定のあいだ null
+   * （プロジェクトの根）。そのペインに shj がいなくて primaryShj があれば、primaryShj のペインのシェルの cwd から求める（#578）。
+   * フォーカスを移すか、そのペインが別のプロジェクトへ cd すると替わる。未定のあいだ null
    */
   folder: string | null;
   /** folder が未定のあいだ null */
@@ -87,8 +88,11 @@ export interface Workspace {
   /** ターミナルのペインの全部（作った順。1 つ以上。個数に上限は無い。どれも同じ扱いで、特別な 1 つは無い。#552） */
   terms: TermId[];
   /**
-   * フォーカスしているペイン（folder を求めたのと同じペイン）の shj：そのペインの中で動いている TUI の shj。無ければ、そのペインを開いた shj（#551）。
-   * サイドバー（File tree・CHANGES）と shj.open・shj.diff・shj.changesKey の相手。フォーカスを移すと替わる。無ければ null（kisui serve は常に送る）。
+   * サイドバーが相手にする shj。フォーカスしているペイン（folder を求めたのと同じペイン）の shj：そのペインの中で動いている TUI の shj。
+   * 無ければ、そのペインを開いた shj（#551）。それも無ければ（shj のいないペインにフォーカスしている）、最後に相手にした shj のまま
+   * （終わっていれば、このワークスペースのほかの shj。folder もその shj のペインのもの。#578）。
+   * サイドバー（File tree・CHANGES）と shj.open・shj.diff・shj.changesKey の相手。shj のいる別のペインにフォーカスを移すと替わる。
+   * 無ければ null（kisui serve は常に送る）。
    * 項目の名前は、shj との約束（docs/protocol.md）の名前に合わせたもの
    */
   primaryShj?: PrimaryShj | null;

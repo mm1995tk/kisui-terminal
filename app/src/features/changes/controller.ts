@@ -20,7 +20,7 @@ import { changeErrorText, changeRows, changesBaseOf } from "./model.ts";
 /** createChanges が返す持ち物。 */
 export type Changes = ReturnType<typeof createChanges>;
 
-/** CHANGES の操作を作る。フォーカスしているワークスペースの変更の一覧を出し、行を押した・キーを押したことをフォーカスしているペインの shj に渡す。 */
+/** CHANGES の操作を作る。フォーカスしているワークスペースの変更の一覧を出し、行を押した・キーを押したことをサイドバーが相手にする shj に渡す。 */
 export function createChanges(deps: {
   sessions: Accessor<Record<string, Session>>;
   workspaces: Accessor<Record<string, Workspace[]>>;
@@ -88,7 +88,7 @@ export function createChanges(deps: {
     );
   }
 
-  /** 差分モードの CHANGES の一覧。フォーカスしているワークスペースの、フォーカスしているペインの、差分モードの shj のものだけ。 */
+  /** 差分モードの CHANGES の一覧。フォーカスしているワークスペースの、サイドバーが相手にする、差分モードの shj のものだけ。 */
   function changesOf(target: string, id: WorkspaceId) {
     if (walking()) return undefined;
     const f = focus();

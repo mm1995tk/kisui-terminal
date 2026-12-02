@@ -14,7 +14,8 @@ package server
 // ターミナルのペイン（focusTerm）の cwd を使う。shj が開かせたペイン（動画・画像・PDF）なら、その shj が動いているペインの
 // cwd を使う（開いた shj の連携に属する。#551）。
 //
-// サイドバーが相手にする shj（Workspace の primaryShj。primary.go）も、同じペイン（focusSource）から求める。
+// サイドバーが相手にする shj（Workspace の primaryShj。primary.go）も、同じペイン（focusSource）から求める。そのペインに shj が
+// いなければ、最後に相手にした shj（treeShj）のペインから、フォルダも shj も求める（#578）。
 
 import (
 	"encoding/json"
