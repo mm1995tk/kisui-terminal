@@ -170,11 +170,20 @@ func (c *gitCache) status(id, root string) (any, error) {
 	return out, nil
 }
 
+// gitSafeConfig は、kisui が自分で動かす git に付ける設定。リポジトリの .git/config
+// にある、コマンドを動かす設定を上書きする。
+var gitSafeConfig = []string{
+	"-c", "core.fsmonitor=false",
+	"-c", "core.hooksPath=/dev/null",
+}
+
 func gitRun(dir string, args ...string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	// --no-optional-locks: 状態を読むだけで index を書いて、ユーザーの git と競らない。
-	cmd := exec.CommandContext(ctx, "git", append([]string{"--no-optional-locks"}, args...)...)
+	// gitSafeConfig: ユーザーが git を打たなくても動くので、リポジトリの設定が指す
+	// コマンドは動かさない。
+	cmd := exec.CommandContext(ctx, "git", append(append([]string{"--no-optional-locks"}, gitSafeConfig...), args...)...)
 	cmd.Dir = dir
 	return cmd.Output()
 }
