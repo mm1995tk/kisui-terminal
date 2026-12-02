@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -153,7 +152,7 @@ func planHit(re *regexp.Regexp, o SearchOpts, line string) (h *SearchHit, ok boo
 // tracked and untracked-but-not-ignored files in a git work tree, otherwise a
 // walk that skips the usual build directories.
 func projectFiles(root string) []string {
-	cmd := exec.Command("git", "ls-files", "-z", "--cached", "--others", "--exclude-standard")
+	cmd := gitCommand("ls-files", "-z", "--cached", "--others", "--exclude-standard")
 	cmd.Dir = root
 	if out, err := cmd.Output(); err == nil {
 		var files []string

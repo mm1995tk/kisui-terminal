@@ -50,8 +50,25 @@ type prListMsg struct {
 	err   error
 }
 
+// gitSafeConfig goes before the arguments of every git the editor runs. Many of
+// them run without the user typing git (the status of the file tree, the diff,
+// the list of files), so a command named in the repository's config
+// (core.fsmonitor) is not run.
+var gitSafeConfig = []string{"-c", "core.fsmonitor=false"}
+
+// gitCommand is how the editor starts git: every git goes through it, so
+// gitSafeConfig is added in one place.
+func gitCommand(args ...string) *exec.Cmd {
+	return exec.Command("git", append(append([]string{}, gitSafeConfig...), args...)...)
+}
+
 func run(dir string, stdin []byte, name string, args ...string) ([]byte, error) {
-	cmd := exec.Command(name, args...)
+	var cmd *exec.Cmd
+	if name == "git" {
+		cmd = gitCommand(args...)
+	} else {
+		cmd = exec.Command(name, args...)
+	}
 	cmd.Dir = dir
 	if stdin != nil {
 		cmd.Stdin = bytes.NewReader(stdin)
