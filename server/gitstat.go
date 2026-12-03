@@ -173,17 +173,36 @@ func gitFromShj(root string, pg *ctl.PrimaryGit) (*gitState, bool) {
 		roots = append(roots, r)
 	}
 	g := &gitState{marks: map[string]string{}, dirs: map[string]bool{}, ignored: map[string]bool{}, branch: gitBranch(root)}
-	rel := func(p string) (string, bool) {
-		if !filepath.IsAbs(p) {
-			return "", false
-		}
+	under := func(p string) (string, bool) {
 		for _, top := range roots {
-			r, err := filepath.Rel(top, filepath.Clean(p))
+			r, err := filepath.Rel(top, p)
 			if err == nil && r != "." && r != ".." && !strings.HasPrefix(r, ".."+string(filepath.Separator)) {
 				return filepath.ToSlash(r), true
 			}
 		}
 		return "", false
+	}
+	// shj は開いたフォルダの書き方のままのパスを送る。ルートと書き方が違う（シンボリックリンクを通る）ときは、
+	// 親のフォルダの実体で比べ直す（フォルダごとに 1 回）
+	resolved := map[string]string{}
+	rel := func(p string) (string, bool) {
+		if !filepath.IsAbs(p) {
+			return "", false
+		}
+		p = filepath.Clean(p)
+		if r, ok := under(p); ok {
+			return r, true
+		}
+		dir := filepath.Dir(p)
+		d, ok := resolved[dir]
+		if !ok {
+			d, _ = filepath.EvalSymlinks(dir)
+			resolved[dir] = d
+		}
+		if d == "" {
+			return "", false
+		}
+		return under(filepath.Join(d, filepath.Base(p)))
 	}
 	for p, xy := range pg.Status {
 		r, ok := rel(p)

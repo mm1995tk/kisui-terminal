@@ -66,3 +66,20 @@ func TestGitFromShj(t *testing.T) {
 		t.Errorf("ignored: %v", g.ignored)
 	}
 }
+
+// shj のパスがシンボリックリンクを通る書き方でも、ルートの中なら印にする。
+func TestGitFromShjThroughSymlink(t *testing.T) {
+	real := normalizePath(t.TempDir())
+	link := filepath.Join(t.TempDir(), "link")
+	if err := os.Symlink(real, link); err != nil {
+		t.Skip(err)
+	}
+	os.Mkdir(filepath.Join(real, "dir"), 0o755)
+	g, _ := gitFromShj(real, &ctl.PrimaryGit{Status: map[string]string{
+		filepath.Join(link, "a.txt"):        " M",
+		filepath.Join(link, "dir", "b.txt"): "??",
+	}})
+	if g.marks["a.txt"] != "M" || g.marks["dir/b.txt"] != "?" {
+		t.Errorf("marks: %v", g.marks)
+	}
+}

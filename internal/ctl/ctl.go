@@ -219,8 +219,9 @@ type PrimaryFile struct {
 // Status maps the absolute path of a file to the two letters `git status
 // --porcelain` gives it (XY, such as " M", "A " or "??"); a renamed file is
 // under its new path. Ignored are the absolute paths .gitignore matches; a
-// folder stands for everything in it. Each has at most maxGitMarks entries,
-// so that the line stays far under the limit of one line.
+// folder stands for everything in it. Each has at most 5000 entries and the
+// paths at most 1 MiB in all, so that the line stays far under the limit of
+// one line.
 type PrimaryGit struct {
 	Status  map[string]string `json:"status"`
 	Ignored []string          `json:"ignored,omitempty"`
