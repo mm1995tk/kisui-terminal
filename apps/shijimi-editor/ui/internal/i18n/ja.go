@@ -323,6 +323,7 @@ var ja = map[string]string{
 	"gd.nobranchpr":             "このブランチのプルリクエストが見つかりません。一覧から選んでください",
 	"gd.nochanges":              " 変更はありません",
 	"gd.noopenprs":              "オープンなプルリクエストはありません",
+	"gd.badpr":                  "gh から受け取ったプルリクエストの base のブランチか head のコミットが使えない形です",
 	"gd.nopr":                   "プルリクエストが選ばれていません",
 	"gd.prbase":                 "（PR の base）← ",
 	"gd.prs":                    "Pull requests",

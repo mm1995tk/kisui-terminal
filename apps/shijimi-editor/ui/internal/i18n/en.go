@@ -323,6 +323,7 @@ var en = map[string]string{
 	"gd.nobranchpr":             "No pull request found for this branch. Choose one from the list",
 	"gd.nochanges":              " No changes",
 	"gd.noopenprs":              "There are no open pull requests",
+	"gd.badpr":                  "The pull request from gh has a base branch or head commit that cannot be used",
 	"gd.nopr":                   "No pull request is selected",
 	"gd.prbase":                 " (PR base) ← ",
 	"gd.prs":                    "Pull requests",
