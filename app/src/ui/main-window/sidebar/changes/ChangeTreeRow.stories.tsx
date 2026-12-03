@@ -38,7 +38,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** HEAD との差分。印の無い行 */
+/** HEAD との差分。Mark の無い行 */
 export const Plain: Story = {
   render: () => (
     <Frame
@@ -53,7 +53,7 @@ export const Plain: Story = {
   ),
 };
 
-/** エージェントが shj mark で「後で見て」の印を付けたファイルは、増減の数の左に紫の ◆n を出す。印の無いファイルには出さない */
+/** エージェントが shj mark で Mark を付けたファイルは、増減の数の左に紫の ◆n（Mark の数）を出す。Mark の無いファイルには出さない */
 export const WithMarks: Story = {
   render: () => (
     <Frame
@@ -69,7 +69,7 @@ export const WithMarks: Story = {
   ),
 };
 
-/** PR との差分。viewed のチェックボックスと印の数が並ぶ */
+/** PR との差分。viewed のチェックボックスと Mark の数が並ぶ */
 export const WithMarksPR: Story = {
   render: () => (
     <Frame

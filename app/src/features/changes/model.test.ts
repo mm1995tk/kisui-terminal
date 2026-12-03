@@ -78,7 +78,7 @@ describe("changeRows", () => {
     );
   });
 
-  it("印の数は HEAD でも PR でも持つ。無い欄と負の数は 0", () => {
+  it("Mark の数は HEAD でも PR でも持つ。無い欄と負の数は 0", () => {
     const files = [
       { path: "/w/a.go", marks: 2 },
       { path: "/w/b.go" },

@@ -28,7 +28,7 @@ export interface ChangeRow {
   selected: boolean;
   /** PR モードのときだけ：PR で viewed にしているか。HEAD モードでは undefined（チェックボックスを出さない） */
   viewed: boolean | undefined;
-  /** エージェントが shj mark で付けた「後で見て」の印の数。0 なら出さない */
+  /** Mark（エージェントが shj mark で行に付ける「後で見て」の印）の数。0 なら出さない */
   marks: number;
 }
 

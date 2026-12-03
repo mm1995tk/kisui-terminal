@@ -409,7 +409,7 @@ func TestPrimaryShjDiffList(t *testing.T) {
 	waitFor(t, "viewed changed", func() bool { return slices.Equal(viewedOf(), []bool{true, true}) })
 	send(`{"file":"/x/a.go","diff":{"files":[{"path":"/x/a.go","viewed":true}]}}`)
 	waitFor(t, "viewed dropped in the HEAD mode", func() bool { return slices.Equal(viewedOf(), []bool{false}) })
-	// 印の数（marks）は HEAD でも PR でも通る。負の数は 0 にする
+	// Mark の数（marks）は HEAD でも PR でも通る。負の数は 0 にする
 	marksOf := func() []int {
 		p := primaryShjOf(t, c, id)
 		if p == nil || p.Diff == nil {

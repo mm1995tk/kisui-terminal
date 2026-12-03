@@ -117,7 +117,7 @@
   font-family: var(--gh-mono);
   color: var(--gh-text-dim);
 }
-/* エージェントが shj mark で付けた「後で見て」の印の数（◆n）。色は shj の印と同じ紫 */
+/* Mark（エージェントが shj mark で行に付ける「後で見て」の印）の数（◆n）。色は shj が出す Mark と同じ紫 */
 .changes-marks {
   flex: none;
   font-size: 11px;
