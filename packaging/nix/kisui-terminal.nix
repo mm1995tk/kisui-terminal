@@ -114,7 +114,11 @@ pkgs.rustPlatform.buildRustPackage {
     pkgs.glib
     pkgs.openssl
     pkgs.glib-networking
-  ];
+  ]
+  # macOS で殻をリンクする SDK。nixpkgs の既定（apple-sdk、14.x）でなく、配る版（build.yml。runner の Xcode）と
+  # 同じ世代にする。古い SDK にリンクした殻では、記録するプロキシに通したタブの HTTPS が NSURLErrorDomain -1200 で失敗する。
+  # runner（macos-latest）の Xcode の SDK が上がったら、ここも上げる（flake-shell.nix も同じ）
+  ++ lib.optionals stdenv.hostPlatform.isDarwin [ pkgs.apple-sdk_26 ];
 
   # ssh_config のパース・ホスト名の検査などの単体テスト（cargo test）
   doCheck = true;
