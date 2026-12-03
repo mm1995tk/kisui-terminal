@@ -62,7 +62,18 @@ func gitCommand(args ...string) *exec.Cmd {
 	return exec.Command("git", append(append([]string{}, gitSafeConfig...), args...)...)
 }
 
-func run(dir string, stdin []byte, name string, args ...string) ([]byte, error) {
+// command is the command name (git, gh, or another) with args to run in dir. In
+// a folder that is not trusted, git and gh run with its restriction (see
+// restrictedArgs), or not at all (the error).
+func command(dir, name string, args ...string) (*exec.Cmd, error) {
+	r, restricted := restrictionOf(dir)
+	withEnv := false
+	if restricted {
+		var err error
+		if args, withEnv, err = restrictedArgs(name, args, r.full); err != nil {
+			return nil, err
+		}
+	}
 	var cmd *exec.Cmd
 	if name == "git" {
 		cmd = gitCommand(args...)
@@ -70,6 +81,17 @@ func run(dir string, stdin []byte, name string, args ...string) ([]byte, error) 
 		cmd = exec.Command(name, args...)
 	}
 	cmd.Dir = dir
+	if withEnv {
+		cmd.Env = append(os.Environ(), r.env()...)
+	}
+	return cmd, nil
+}
+
+func run(dir string, stdin []byte, name string, args ...string) ([]byte, error) {
+	cmd, err := command(dir, name, args...)
+	if err != nil {
+		return nil, err
+	}
 	if stdin != nil {
 		cmd.Stdin = bytes.NewReader(stdin)
 	}

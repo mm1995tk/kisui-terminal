@@ -169,7 +169,9 @@ func Load(root string, o Options) (*Config, error) {
 	if d, ok := userConfigDir(); ok {
 		dirs = append(dirs, configDir{userDir(d, o), true})
 	}
-	dirs = append(dirs, configDir{filepath.Join(root, ".shijimi-editor"), false})
+	if !o.NoProject {
+		dirs = append(dirs, configDir{filepath.Join(root, ".shijimi-editor"), false})
+	}
 	for _, dir := range dirs {
 		for _, f := range files {
 			path := filepath.Join(dir.path, f.name)

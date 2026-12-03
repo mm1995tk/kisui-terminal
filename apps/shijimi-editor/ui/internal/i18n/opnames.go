@@ -27,16 +27,17 @@ import "strings"
 // operationNamePrefixes are the prefixes of keys that hold only names of
 // operations.
 var operationNamePrefixes = []string{
-	"space.",      // the Space tree: leaves, groups and the headings of the groups
-	"app.pane.",   // the panes, as leaves of the Space tree (Space e, t, i, g c)
-	"win.item.",   // the leaves of Space w
-	"rv.item.",    // the leaves of Space v
-	"areakey.",    // the `?` lists of the places
-	"cmd.",        // the command palette: the names and the keys beside them
-	"gd.bar.",     // the key hints of diff mode
-	"panel.hint.", // the key hints of the suggestions panel
-	"rv.hint.",    // the key hints of a review card and of its input
-	"search.opt.", // the toggles of the search window
+	"space.",        // the Space tree: leaves, groups and the headings of the groups
+	"app.pane.",     // the panes, as leaves of the Space tree (Space e, t, i, g c)
+	"win.item.",     // the leaves of Space w
+	"rv.item.",      // the leaves of Space v
+	"areakey.",      // the `?` lists of the places
+	"cmd.",          // the command palette: the names and the keys beside them
+	"gd.bar.",       // the key hints of diff mode
+	"panel.hint.",   // the key hints of the suggestions panel
+	"rv.hint.",      // the key hints of a review card and of its input
+	"search.opt.",   // the toggles of the search window
+	"trust.choice.", // the answers to the question whether to trust the folder
 }
 
 // operationNameKeys are the other keys that hold names of operations.
@@ -46,6 +47,8 @@ var operationNameKeys = []string{
 	"app.reviewhint",
 	// leaves of the Space tree that are also the headings of their pickers
 	"lspui.codeactions",
+	// the key hints of the question whether to trust the folder
+	"trust.hint",
 	// the headings of pickers and prompts
 	"lspui.definition",
 	"lspui.references",

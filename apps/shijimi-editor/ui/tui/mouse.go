@@ -70,6 +70,9 @@ func (a *App) termMouse(l layout, msg core.Mouse) (cmd []core.Effect, ok bool) {
 
 // HandleMouse handles a pointer event.
 func (a *App) HandleMouse(msg core.Mouse) []core.Effect {
+	if a.TrustAsk != nil {
+		return nil // the question is answered with keys; nothing else happens until then
+	}
 	if a.SearchOpen() {
 		return a.searchMouse(msg)
 	}

@@ -73,6 +73,9 @@ func drawStatus(s screen.Status, ov *screen.Overlay, w int) string {
 		prefixW = ansi.StringWidth(label)
 	}
 	var leftParts []string
+	if !s.Restricted.IsZero() {
+		leftParts = append(leftParts, tr(s.Restricted))
+	}
 	if s.Branch != "" {
 		leftParts = append(leftParts, "⎇ "+s.Branch)
 	}

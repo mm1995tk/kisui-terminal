@@ -9,6 +9,10 @@ import (
 // HandlePaste sends a bracketed paste to whatever has the keyboard, the same
 // way HandleKey routes keys. Overlays that take no text ignore it.
 func (a *Core) HandlePaste(in Paste) []Effect {
+	if a.TrustAsk != nil {
+		// nothing happens until the question is answered (handleTrustKey)
+		return nil
+	}
 	a.Msg = msg.Msg{}
 	switch {
 	case a.Search.Open:

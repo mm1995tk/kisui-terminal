@@ -210,6 +210,7 @@ type Status struct {
 	Style   Style  `json:"style"`             // モードの色（StyleModeNormal など）
 
 	Pane        msg.Msg `json:"pane,omitzero"`        // キーを受けているエディタ以外の領域の名前
+	Restricted  msg.Msg `json:"restricted,omitzero"`  // 信頼していないフォルダを制限モードで開いているときの印
 	Branch      string  `json:"branch,omitempty"`     // git のブランチ
 	Errors      int     `json:"errors,omitempty"`     // 診断の数
 	Warnings    int     `json:"warnings,omitempty"`   // 診断の数
@@ -237,6 +238,7 @@ const (
 	OverlayPalette    OverlayKind = "palette"
 	OverlayMenu       OverlayKind = "menu"
 	OverlayReviewCard OverlayKind = "reviewCard"
+	OverlayTrust      OverlayKind = "trust" // whether to trust the folder (Lines explain it, Items are the answers)
 )
 
 // Overlay はペインの上に重ねるもの。At はペインの中の位置（無ければ中央など描く側が決める）。

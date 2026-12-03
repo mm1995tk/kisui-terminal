@@ -34,6 +34,7 @@ func (a *App) reportFile() {
 		return
 	}
 	pf.Diff = d
+	pf.Restricted = a.Restricted
 	if a.reported && reflect.DeepEqual(pf, a.reportedFile) {
 		return
 	}

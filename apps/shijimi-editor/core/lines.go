@@ -51,6 +51,9 @@ func (a *Core) StatusOf() screen.Status {
 			s.Pending = p
 		}
 	}
+	if a.Restricted {
+		s.Restricted = msg.T("trust.status")
+	}
 	s.Branch = a.Branch
 	switch a.Focus {
 	case FocusExplorer:

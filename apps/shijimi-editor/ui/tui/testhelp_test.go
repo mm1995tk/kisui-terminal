@@ -38,8 +38,24 @@ func TestMain(m *testing.M) {
 	if err := os.WriteFile(filepath.Join(cfgDir, "shijimi-editor", "config.toml"), []byte("ui-language = \"ja\"\n"), 0o644); err != nil {
 		panic(err)
 	}
+	// The folders the tests make are trusted (see trust.go), so that their
+	// project settings are read; the tests of trust use a state directory of
+	// their own.
+	tmp, err := filepath.EvalSymlinks(os.TempDir())
+	if err != nil {
+		panic(err)
+	}
+	state := filepath.Join(cfgDir, ".local", "state", "shijimi-editor")
+	if err := os.MkdirAll(state, 0o755); err != nil {
+		panic(err)
+	}
+	if err := os.WriteFile(filepath.Join(state, "trusted-folders"), []byte(tmp+"\n"), 0o644); err != nil {
+		panic(err)
+	}
 	os.Setenv("XDG_CONFIG_HOME", cfgDir)
 	os.Setenv("HOME", cfgDir)
+	// a test that changes HOME keeps the trusted folders
+	os.Setenv("XDG_STATE_HOME", filepath.Join(cfgDir, ".local", "state"))
 	i18n.SetLang(i18n.Japanese)
 	code := m.Run()
 	os.RemoveAll(cfgDir)

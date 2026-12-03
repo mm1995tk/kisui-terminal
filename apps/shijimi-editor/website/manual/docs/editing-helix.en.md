@@ -133,7 +133,7 @@ Hover and toggling a line comment are `K` and `Ctrl+C` in the editor.
 | `Space l` LSP | `r` rename, `.` code actions (apply diagnostic hints), `s` / `S` symbol list (in the file / whole project), `d` list of diagnostics, `f` format, `p` signature help (`:signature`), `R` restart the language server |
 | `Space g` diff mode | `p` open / close diff mode compared with the base of the pull request, `h` open / close diff mode compared with `HEAD`, `x` switch what is compared (PR base ← working tree → PR base ← `HEAD` → `HEAD` ← working tree), `c` move to CHANGES |
 | `Space w` window | `v` split the editor in two, `h` `l` `w` move the focus, `q` `o` close the split, `r` resize mode, `b` show / hide the file tree |
-| `Space o` settings | `t` switch the theme, `r` reload the config files |
+| `Space o` settings | `t` switch the theme, `r` reload the config files, `f` ask whether to trust the folder (`:trust`) |
 | `Space q` quit | `q` quit (refuses while files have unsaved changes, like `:q`), `Q` quit without saving, `w` save all and quit |
 
 ## Insert mode

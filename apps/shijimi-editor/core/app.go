@@ -76,6 +76,8 @@ type Core struct {
 	Gd             gitDiff
 	onLeft         bool      // while a key acts on the left side of diff mode, Cur is its tab (diffleft.go)
 	Confirm        *YesNo    // a y/n question on the status line
+	Restricted     bool      // the folder is not trusted: restricted mode (trust.go)
+	TrustAsk       *TrustAsk // the question whether to trust the folder (trust.go)
 	Card           *PrCard   // a review thread shown like a hover
 	Composer       *composer // the editor for a review comment
 
@@ -169,24 +171,32 @@ func New(p Port, dir, file string, b Build) (*Core, error) {
 
 func newCore(sh *Shared, p Port, dir, file string) (*Core, error) {
 	abs, _ := filepath.Abs(dir)
-	cfg, err := config.Load(abs, sh.Build.Config)
+	untrusted := !isTrusted(sh.Build.Config, abs)
+	restricted := untrusted && needsTrust(abs)
+	// before the first git the editor runs in it
+	restrict(abs, restrictModeOf(untrusted, restricted))
+	o := sh.Build.Config
+	o.NoProject = restricted
+	cfg, err := config.Load(abs, o)
 	// also with a mistake: the settings that did read give the language of the report
 	p.ConfigRead(cfg)
 	if err != nil {
+		restrict(abs, restrictOff)
 		return nil, err
 	}
 	a := &Core{
-		Root:     abs,
-		Cfg:      cfg,
-		Lsp:      newLSPManager(cfg, abs),
-		Explorer: NewExplorer(abs),
-		shared:   sh,
-		Pal:      newPalette(),
-		Search:   newSearchPanel(cfg.Search),
-		Focus:    FocusExplorer,
-		Gd:       gitDiff{Split: true},
-		Ag:       newAgentState(),
-		port:     portOrNop(p),
+		Root:       abs,
+		Restricted: restricted,
+		Cfg:        cfg,
+		Lsp:        newLSPManager(cfg, abs),
+		Explorer:   NewExplorer(abs),
+		shared:     sh,
+		Pal:        newPalette(),
+		Search:     newSearchPanel(cfg.Search),
+		Focus:      FocusExplorer,
+		Gd:         gitDiff{Split: true},
+		Ag:         newAgentState(),
+		port:       portOrNop(p),
 	}
 	a.Pal.tr = a.text
 	a.Explorer.Icons = cfg.Editor.FileIcons
@@ -206,6 +216,9 @@ func newCore(sh *Shared, p Port, dir, file string) (*Core, error) {
 	if file != "" && a.OpenFile(file) {
 		a.Focus = FocusEditor
 	}
+	if restricted {
+		a.TrustAsk = &TrustAsk{}
+	}
 	a.warnConfig()
 	a.loadKeymap()
 	return a, nil
@@ -218,25 +231,34 @@ func newCore(sh *Shared, p Port, dir, file string) (*Core, error) {
 func NewSingle(p Port, file string, b Build) (*Core, error) {
 	abs, _ := filepath.Abs(file)
 	dir := filepath.Dir(abs)
-	cfg, err := config.Load(dir, b.Config)
+	// Single-file mode does not ask (it is the $EDITOR of other programs): a
+	// folder that is not trusted opens in restricted mode.
+	untrusted := !isTrusted(b.Config, dir)
+	restricted := untrusted && needsTrust(dir)
+	restrict(dir, restrictModeOf(untrusted, restricted))
+	o := b.Config
+	o.NoProject = restricted
+	cfg, err := config.Load(dir, o)
 	p.ConfigRead(cfg)
 	if err != nil {
+		restrict(dir, restrictOff)
 		return nil, err
 	}
 	a := &Core{
-		Root:      dir,
-		Cfg:       cfg,
-		Lsp:       newLSPManager(cfg, dir),
-		Explorer:  &Explorer{root: &Node{Name: filepath.Base(dir), Path: dir, isDir: true, expanded: true, depth: -1}}, // not loaded: no tree is shown
-		shared:    NewShared(b),
-		ownShared: true,
-		Pal:       newPalette(),
-		Search:    newSearchPanel(cfg.Search),
-		Focus:     FocusEditor,
-		Gd:        gitDiff{Split: true},
-		Ag:        newAgentState(),
-		single:    true,
-		port:      portOrNop(p),
+		Root:       dir,
+		Restricted: restricted,
+		Cfg:        cfg,
+		Lsp:        newLSPManager(cfg, dir),
+		Explorer:   &Explorer{root: &Node{Name: filepath.Base(dir), Path: dir, isDir: true, expanded: true, depth: -1}}, // not loaded: no tree is shown
+		shared:     NewShared(b),
+		ownShared:  true,
+		Pal:        newPalette(),
+		Search:     newSearchPanel(cfg.Search),
+		Focus:      FocusEditor,
+		Gd:         gitDiff{Split: true},
+		Ag:         newAgentState(),
+		single:     true,
+		port:       portOrNop(p),
 	}
 	a.Pal.tr = a.text
 	if cfg.Editor.Theme != "" {
@@ -293,6 +315,7 @@ func (a *Core) Close() {
 	if a.ownShared && a.shared != nil {
 		a.shared.Close()
 	}
+	restrict(a.Root, restrictOff)
 }
 
 // ---- helpers ----
@@ -1071,6 +1094,9 @@ func (a *Core) HandleKey(in Key) []Effect {
 		a.keyHelp = AreaNone
 	}
 
+	if a.TrustAsk != nil {
+		return a.handleTrustKey(key)
+	}
 	if a.Search.Open {
 		return a.HandleSearchKey(in)
 	}

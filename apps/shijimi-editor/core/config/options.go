@@ -13,4 +13,8 @@ type Options struct {
 	// core does not know (see Section). A key no section or the core reads is a
 	// mistake.
 	Sections []Section
+	// NoProject leaves out the project's `.shijimi-editor/` directory: the
+	// folder is in restricted mode (it is not trusted), and only the user's own
+	// settings are read.
+	NoProject bool
 }

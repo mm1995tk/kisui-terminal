@@ -68,3 +68,4 @@ Press `:` in normal mode to enter a command.
 | --- | --- |
 | `:theme [name]` | Switch the theme. Without a name, show the list |
 | `:config-reload` | Reload the configuration files |
+| `:trust` (`Space o f`) | Ask whether to trust the folder, also one that opened without asking ([Trusting a folder](config.md#trusting-a-folder)) |

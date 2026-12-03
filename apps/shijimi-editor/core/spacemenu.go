@@ -165,6 +165,7 @@ func buildSpaceTree() []keyNode {
 		{key: "o", label: "space.settings", title: "space.settings.title", when: inFull, rows: []keyNode{
 			{key: "t", label: "space.theme", ex: "theme", when: inFull, run: (*Core).themePicker},
 			{key: "r", label: "space.configreload", ex: "config-reload", when: inFull},
+			{key: "f", label: "space.trust", ex: "trust", when: inFull | notSingle},
 		}},
 		{key: "q", label: "space.quit", title: "space.quit.title", when: inFull, rows: []keyNode{
 			{key: "q", label: "space.quit.quit", ex: "q", when: inFull},
