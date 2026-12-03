@@ -1068,6 +1068,9 @@ describe("設定で足す Shortcut（[gui.shortcuts]）", () => {
     assert.equal(of(T("leader.pane.focus.left")), "Ctrl+Alt+H");
     assert.equal(of(T("leader.pane.focus.down")), "Ctrl+Alt+J");
     assert.equal(of(T("leader.pane.focus.up")), undefined);
+    // 押しっぱなしの繰り返しも受ける（リーダーにあったときの葉と同じ）
+    const held = route(IDLE, { ...key("j", "ca"), repeat: true }, env(LINUX));
+    assert.equal(held.consume && held.repeat, true);
     assert.deepEqual(press(LINUX, [key("j", "ca"), key("h", "ca")]).runs, [
       { id: "pane.focus", arg: "down" },
       { id: "pane.focus", arg: "left" },

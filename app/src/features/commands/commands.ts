@@ -211,7 +211,12 @@ const SHORTCUT_ONLY: Leaf[] = [
   ),
   // 隣のペインへ移る。ペインの移動は、Actions for this tab（リーダーの `a`）の中の `h`・`j`・`k`・`l` でする（#597）。リーダーの 1 段目からは外した。続けて押したい人が、自分で Shortcut を足す
   ...(["left", "down", "up", "right"] as const).map((dir) =>
-    leaf("", T(`leader.pane.focus.${dir}`), { id: "pane.focus", arg: dir }),
+    leaf(
+      "",
+      T(`leader.pane.focus.${dir}`),
+      { id: "pane.focus", arg: dir },
+      { repeat: true },
+    ),
   ),
   leaf("", T("leader.pane.split.left"), { id: "pane.split", arg: "left" }),
   leaf("", T("leader.pane.split.up"), { id: "pane.split", arg: "up" }),
