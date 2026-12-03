@@ -16,6 +16,7 @@ import {
   explorerRow,
   startFocusStep,
 } from "./sidebar/file-tree/explorerFocus.ts";
+import { startTerminalFocus } from "./startTerminalFocus.ts";
 
 /** createFocus が返す、キーの行き先を移す操作。 */
 export type FocusUi = ReturnType<typeof createFocus>;
@@ -26,6 +27,8 @@ export function createFocus(deps: {
   /** 内蔵ブラウザのタブを使うか（設定の [gui.browser] enabled） */
   browser: boolean;
   focus: Accessor<WorkspaceFocus | null>;
+  /** いま居るワークスペースの id（無ければ null）。起動して最初に入ったときに、ターミナルにキーを向ける（#596） */
+  currentId: Accessor<string | null>;
   workspaces: Accessor<Record<string, Workspace[]>>;
   /** ツリーの中身が変わるたびに進む数 */
   treeVersion: Accessor<number>;
@@ -222,6 +225,45 @@ export function createFocus(deps: {
       }),
     );
   }
+
+  // 起動した直後、最初にワークスペースに入ったときの 1 回だけ、そのワークスペースのターミナルにキーを向ける（#596）。
+  // ターミナルが開く（term.open）まで 1 フレームごとに試し、利用者が先に押した・打ったら、あとから横取りしない
+  let startTermFocusDone = false;
+  let stopStartTermFocus: (() => void) | undefined;
+  createEffect(
+    on(deps.currentId, (id) => {
+      if (id === null || startTermFocusDone) return;
+      startTermFocusDone = true;
+      stopStartTermFocus = startTerminalFocus({
+        nextFrame: (cb) => {
+          const h = requestAnimationFrame(cb);
+          return () => cancelAnimationFrame(h);
+        },
+        onUserInput: (cb) => {
+          window.addEventListener("keydown", cb, true);
+          window.addEventListener("pointerdown", cb, true);
+          return () => {
+            window.removeEventListener("keydown", cb, true);
+            window.removeEventListener("pointerdown", cb, true);
+          };
+        },
+        tryFocus: () => {
+          // ブラウザのタブ・DB のタブ・空のワークスペースは、focusTerminal が向け先を決める（待ちも持つ）
+          if (
+            untrack(shownBrowserTab) ||
+            untrack(deps.shownDbTab) ||
+            untrack(deps.emptyShown)
+          ) {
+            focusTerminal();
+            return "done";
+          }
+          focusActiveTerminal?.();
+          return els.main?.contains(document.activeElement) ? "done" : "retry";
+        },
+      });
+    }),
+  );
+  onCleanup(() => stopStartTermFocus?.());
 
   return {
     focusTerminal,
