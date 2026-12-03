@@ -95,6 +95,15 @@ export function createFocus(deps: {
    */
   let startFocus: { target: string; id: WorkspaceId; off: () => void } | null =
     null;
+  /** 利用者のキー・ポインタの入力を見張る（起動の直後の自動のフォーカスを、入力で取り消すため）。返す関数でやめる。 */
+  function watchUserInput(cb: () => void): () => void {
+    window.addEventListener("keydown", cb, true);
+    window.addEventListener("pointerdown", cb, true);
+    return () => {
+      window.removeEventListener("keydown", cb, true);
+      window.removeEventListener("pointerdown", cb, true);
+    };
+  }
   function cancelStartFocus() {
     startFocus?.off();
     startFocus = null;
@@ -105,16 +114,13 @@ export function createFocus(deps: {
     // 閉じているサイドバーは、起動した直後の自動のフォーカスでは開かない（開けるのは、利用者がツリーへ移る操作だけ）
     if (!untrack(sidebarOpen)) return;
     cancelStartFocus();
-    const cancel = () => cancelStartFocus();
-    window.addEventListener("keydown", cancel, true);
-    window.addEventListener("pointerdown", cancel, true);
-    const timer = window.setTimeout(cancel, 3000);
+    const stopInput = watchUserInput(() => cancelStartFocus());
+    const timer = window.setTimeout(() => cancelStartFocus(), 3000);
     startFocus = {
       target,
       id,
       off: () => {
-        window.removeEventListener("keydown", cancel, true);
-        window.removeEventListener("pointerdown", cancel, true);
+        stopInput();
         window.clearTimeout(timer);
       },
     };
@@ -239,14 +245,7 @@ export function createFocus(deps: {
           const h = requestAnimationFrame(cb);
           return () => cancelAnimationFrame(h);
         },
-        onUserInput: (cb) => {
-          window.addEventListener("keydown", cb, true);
-          window.addEventListener("pointerdown", cb, true);
-          return () => {
-            window.removeEventListener("keydown", cb, true);
-            window.removeEventListener("pointerdown", cb, true);
-          };
-        },
+        onUserInput: watchUserInput,
         tryFocus: () => {
           // ブラウザのタブ・DB のタブ・空のワークスペースは、focusTerminal が向け先を決める（待ちも持つ）
           if (
