@@ -12,7 +12,11 @@ import {
 } from "solid-js";
 
 import type { KeyValueStore } from "../../features/keyValueStore.ts";
-import type { Bar } from "../../features/terminal/grid.ts";
+import {
+  borderToward,
+  type Bar,
+  type Direction,
+} from "../../features/terminal/grid.ts";
 import type { TermGroup } from "../../features/terminal/group.ts";
 import {
   focusedRow,
@@ -29,6 +33,7 @@ import { termCellWidth } from "./termCell.ts";
 import {
   applyMove,
   changesMax,
+  directionOf,
   CHANGES_BORDER,
   KEY_STEP,
   LIMITS,
@@ -129,17 +134,27 @@ export function createPaneResize(deps: {
   const [resizeMode, setResizeMode] = createSignal(false);
   // リサイズモードで動かす Pane border（光らせる）。ドラッグ中の Pane border も光る
   const [dragging, setDragging] = createSignal<Border | null>(null);
-  // リサイズモードで動かしている境目：サイドバー（null）か、欄どうしの境目（grid.ts の key）。入るたびにサイドバーから始める
+  // リサイズモードで動かしている境目：サイドバー（null）か、欄どうしの境目（grid.ts の key）。Tab で選んだときだけ使う
   const [resizeSel, setResizeSel] = createSignal<string | null>(null);
+  // Tab で境目を選ぶまでの間（入るたびにここから始める）は、h・j・k・l がフォーカスしているペインの、その向きの境目を動かす（`kisui pane resize` と同じ）
+  const [byFocus, setByFocus] = createSignal(true);
+  // byFocus の間、最後に動かした境目（grid.ts の key）。光らせる
+  const [focusBar, setFocusBar] = createSignal<string | undefined>();
   createEffect(
     on(resizeMode, (m) => {
-      if (!m) setResizeSel(null);
+      if (m) return;
+      setResizeSel(null);
+      setByFocus(true);
+      setFocusBar(undefined);
     }),
   );
   // リサイズモードで選んでいる境目が無くなったら（欄を閉じた）サイドバーに戻す
   const litSplit = () => {
-    const k = resizeSel();
-    return resizeMode() && k !== null && termBars().some((b) => b.key === k)
+    const k = byFocus() ? focusBar() : resizeSel();
+    return resizeMode() &&
+      k !== null &&
+      k !== undefined &&
+      termBars().some((b) => b.key === k)
       ? k
       : undefined;
   };
@@ -156,6 +171,7 @@ export function createPaneResize(deps: {
       : b === "tabs"
         ? litTabs()
         : resizeMode() &&
+          !byFocus() &&
           litSplit() === undefined &&
           !litChanges() &&
           !litTabs());
@@ -244,11 +260,27 @@ export function createPaneResize(deps: {
     );
   }
 
+  /** リサイズモードで、フォーカスしているペインの、その向きにある境目を動かす（`kisui pane resize` と同じ。向きの端なら反対側の境目）。境目が無ければ何もしない。 */
+  function nudgeFocused(axis: "x" | "y", sign: 1 | -1) {
+    const g = termGroup();
+    const id = g?.activeId;
+    if (!g || id === undefined) return;
+    const dir: Direction = directionOf(axis, sign);
+    const b = borderToward(deps.termLayout(), id, dir);
+    if (!b) return;
+    g.resizeToward(id, dir, 1);
+    setFocusBar(b.key);
+  }
+
   /** リサイズモードで key（TUI と同じ名前。panes.ts）を押した。 */
   function resizeKey(key: string) {
     const a = resizeAction(key);
     switch (a.kind) {
       case "nudge": {
+        if (byFocus()) {
+          nudgeFocused(a.axis, a.sign);
+          break;
+        }
         if (litTabs()) {
           nudgeTabs(a.axis, a.sign);
           break;
@@ -279,16 +311,21 @@ export function createPaneResize(deps: {
           ...(changesShown() ? [CHANGES_BORDER] : []),
           ...termBars().map((b) => b.key),
         ];
-        const cur = litTabs()
-          ? TABS_BORDER
-          : litChanges()
-            ? CHANGES_BORDER
-            : (litSplit() ?? null);
+        const cur = byFocus()
+          ? null
+          : litTabs()
+            ? TABS_BORDER
+            : litChanges()
+              ? CHANGES_BORDER
+              : (litSplit() ?? null);
         const i = order.indexOf(cur);
+        setByFocus(false);
         setResizeSel(order[(i + a.step + order.length) % order.length]);
         break;
       }
       case "reset": {
+        // Tab で選ぶまでは、どの境目も選んでいないので何もしない
+        if (byFocus()) break;
         if (litTabs()) {
           changeSizes(withoutSize(sizes(), "tabs"));
           break;
