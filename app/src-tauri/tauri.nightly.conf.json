@@ -8,7 +8,10 @@
         "title": "kisui-terminal-nightly",
         "width": 1200,
         "height": 800,
-        "dragDropEnabled": false
+        "dragDropEnabled": false,
+        "backgroundColor": "#0d1117",
+        "visible": false,
+        "theme": "Dark"
       }
     ]
   },
