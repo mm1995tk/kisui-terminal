@@ -5,7 +5,7 @@ import { Show, type JSX } from "solid-js";
 import type { ChangeEntry } from "../../../../features/changes/model.ts";
 
 /**
- * CHANGES の木の 1 行：フォルダ（開閉の矢印・名前・中のファイルの数）か、変更のあるファイル（名前・PR モードだけ viewed のチェックボックス・+n・-n・印 M/A/D/R/B）。
+ * CHANGES の木の 1 行：フォルダ（開閉の矢印・名前・中のファイルの数）か、変更のあるファイル（名前・PR モードだけ viewed のチェックボックス・印があれば「後で見て」の印の数 ◆n・+n・-n・印 M/A/D/R/B）。
  * aria-selected は shj が今差分を出しているファイルの行。data-holds は、閉じたフォルダの中にそのファイルがあるフォルダの行
  * （space E でキーを向ける先。changesRow が探す）。
  * onPress は行をクリックしたとき、onKeyDown は行にフォーカスがあるときのキー（割り当ては ChangesView が keys.ts で決める）。
@@ -66,6 +66,15 @@ export function ChangeTreeRow(props: {
                 aria-label={T("changes.viewed")}
               >
                 {row().viewed ? "[x]" : "[ ]"}
+              </span>
+            </Show>
+            <Show when={row().marks > 0}>
+              <span
+                class="changes-marks"
+                role="img"
+                aria-label={T("changes.marks", { n: row().marks })}
+              >
+                ◆{row().marks}
               </span>
             </Show>
             <Show when={row().added > 0}>

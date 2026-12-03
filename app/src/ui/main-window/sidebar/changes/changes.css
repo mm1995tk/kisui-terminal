@@ -117,6 +117,12 @@
   font-family: var(--gh-mono);
   color: var(--gh-text-dim);
 }
+/* エージェントが shj mark で付けた「後で見て」の印の数（◆n）。色は shj の印と同じ紫 */
+.changes-marks {
+  flex: none;
+  font-size: 11px;
+  color: var(--gh-purple);
+}
 .changes-added {
   flex: none;
   font-size: 11px;

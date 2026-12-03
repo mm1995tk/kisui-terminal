@@ -28,6 +28,8 @@ export interface ChangeRow {
   selected: boolean;
   /** PR モードのときだけ：PR で viewed にしているか。HEAD モードでは undefined（チェックボックスを出さない） */
   viewed: boolean | undefined;
+  /** エージェントが shj mark で付けた「後で見て」の印の数。0 なら出さない */
+  marks: number;
 }
 
 const letters = new Map<string, [ChangeLetter, Key]>([
@@ -68,6 +70,7 @@ export function changeRows(
       deleted: f.deleted ?? 0,
       selected: f.path === diff.selected,
       viewed: pr ? f.viewed === true : undefined,
+      marks: Math.max(f.marks ?? 0, 0),
     };
   });
 }

@@ -409,6 +409,22 @@ func TestPrimaryShjDiffList(t *testing.T) {
 	waitFor(t, "viewed changed", func() bool { return slices.Equal(viewedOf(), []bool{true, true}) })
 	send(`{"file":"/x/a.go","diff":{"files":[{"path":"/x/a.go","viewed":true}]}}`)
 	waitFor(t, "viewed dropped in the HEAD mode", func() bool { return slices.Equal(viewedOf(), []bool{false}) })
+	// 印の数（marks）は HEAD でも PR でも通る。負の数は 0 にする
+	marksOf := func() []int {
+		p := primaryShjOf(t, c, id)
+		if p == nil || p.Diff == nil {
+			return nil
+		}
+		var m []int
+		for _, f := range p.Diff.Files {
+			m = append(m, f.Marks)
+		}
+		return m
+	}
+	send(`{"file":"/x/a.go","diff":{"files":[{"path":"/x/a.go","marks":2},{"path":"/x/b.go"},{"path":"/x/c.go","marks":-1}]}}`)
+	waitFor(t, "marks", func() bool { return slices.Equal(marksOf(), []int{2, 0, 0}) })
+	send(`{"file":"/x/a.go","diff":{"files":[{"path":"/x/a.go","marks":1}],"base":"pr"}}`)
+	waitFor(t, "marks changed in the PR mode", func() bool { return slices.Equal(marksOf(), []int{1}) })
 	send(`{"file":"/x/a.go","diff":{"files":[{"path":"/x/a.go"}],"base":"other"}}`)
 	waitFor(t, "unknown base is head", func() bool { p := primaryShjOf(t, c, id); return p != nil && p.Diff != nil && p.Diff.Base == "" })
 	send(`{"file":"/x/a.go"}`)
