@@ -34,6 +34,7 @@ import {
   applyMove,
   changesMax,
   directionOf,
+  nextBorder,
   CHANGES_BORDER,
   KEY_STEP,
   LIMITS,
@@ -311,16 +312,13 @@ export function createPaneResize(deps: {
           ...(changesShown() ? [CHANGES_BORDER] : []),
           ...termBars().map((b) => b.key),
         ];
-        const cur = byFocus()
-          ? null
-          : litTabs()
-            ? TABS_BORDER
-            : litChanges()
-              ? CHANGES_BORDER
-              : (litSplit() ?? null);
-        const i = order.indexOf(cur);
+        const cur = litTabs()
+          ? TABS_BORDER
+          : litChanges()
+            ? CHANGES_BORDER
+            : (litSplit() ?? null);
+        setResizeSel(nextBorder(order, cur, a.step, byFocus()));
         setByFocus(false);
-        setResizeSel(order[(i + a.step + order.length) % order.length]);
         break;
       }
       case "reset": {

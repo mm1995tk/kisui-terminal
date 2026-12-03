@@ -8,6 +8,7 @@ import {
   changesMax,
   clampBorder,
   directionOf,
+  nextBorder,
   loadSidebarOpen,
   loadSizes,
   resizeAction,
@@ -383,5 +384,18 @@ describe("リサイズモードの h・j・k・l が動かす、フォーカス�
     assert.equal(toward("a", "j"), undefined);
     assert.equal(borderToward(pane("a"), "a", "right"), undefined);
     assert.equal(borderToward(undefined, "a", "right"), undefined);
+  });
+});
+
+describe("Tab で選ぶ境目", () => {
+  const order = [null, "@tabs", "b", "c"];
+  it("入った直後（フォーカスしているペインの境目を動かしている間）の Tab・Shift+Tab は、サイドバーの幅を選ぶ", () => {
+    assert.equal(nextBorder(order, null, 1, true), null);
+    assert.equal(nextBorder(order, null, -1, true), null);
+  });
+  it("選んだあとは、順に回る", () => {
+    assert.equal(nextBorder(order, null, 1, false), "@tabs");
+    assert.equal(nextBorder(order, "c", 1, false), null);
+    assert.equal(nextBorder(order, null, -1, false), "c");
   });
 });

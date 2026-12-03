@@ -217,6 +217,21 @@ export function directionOf(axis: "x" | "y", sign: 1 | -1): Direction {
   return sign === 1 ? "down" : "up";
 }
 
+/**
+ * Tab（step 1）・Shift+Tab（step -1）で次に選ぶ境目。order は回る順（先頭はサイドバー = null）、cur は今選んでいる境目。
+ * Tab で選ぶ前（fromFocus。フォーカスしているペインの境目を動かしている間）は、どちら向きでも先頭（サイドバーの幅）を選ぶ。
+ */
+export function nextBorder(
+  order: readonly (string | null)[],
+  cur: string | null,
+  step: number,
+  fromFocus: boolean,
+): string | null {
+  if (fromFocus) return order[0] ?? null;
+  const i = Math.max(0, order.indexOf(cur));
+  return order[(i + step + order.length) % order.length];
+}
+
 /** リサイズモードで key（resizeKeyName の名前）を押したときの動き。 */
 export function resizeAction(key: string): ResizeAction {
   switch (key) {
