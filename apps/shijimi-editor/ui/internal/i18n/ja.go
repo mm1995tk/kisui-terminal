@@ -161,6 +161,8 @@ var ja = map[string]string{
 	"app.tab":                   "タブ",
 	"app.termcopied":            "ターミナルから %d 文字をコピーしました",
 	"app.termcopybig":           "ターミナルからのコピーが大きすぎるため、コピーしませんでした",
+	"app.notregular":            "通常のファイルではありません: %s",
+	"image.toolarge":            "画像が大きすぎて表示できません (%d x %d 画素)",
 	"app.toolarge":              "ファイルが大きすぎます (10MB 超): %s",
 	"app.toosmall":              "ウィンドウが小さすぎます",
 	"app.treerefreshed":         "ファイルツリーを更新しました",

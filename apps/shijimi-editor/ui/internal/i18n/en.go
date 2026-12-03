@@ -161,6 +161,8 @@ var en = map[string]string{
 	"app.tab":                   "Tab",
 	"app.termcopied":            "Copied %d characters from the terminal",
 	"app.termcopybig":           "The copy from the terminal is too large, so it was not copied",
+	"app.notregular":            "Not a regular file: %s",
+	"image.toolarge":            "The image is too large to show (%d x %d pixels)",
 	"app.toolarge":              "File is too large (over 10MB): %s",
 	"app.toosmall":              "The window is too small",
 	"app.treerefreshed":         "Refreshed the file tree",

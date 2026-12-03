@@ -432,6 +432,10 @@ func (a *Core) OpenFile(path string) bool {
 			a.reveal(abs)
 			return true
 		}
+		if !st.Mode().IsRegular() {
+			a.Fail(msg.Err("app.notregular", a.Rel(abs)))
+			return false
+		}
 		if st.Size() > maxOpenSize {
 			a.Fail(msg.Err("app.toolarge", a.Rel(abs)))
 			return false

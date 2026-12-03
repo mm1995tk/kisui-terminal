@@ -6,9 +6,9 @@ import (
 	"image"
 	_ "image/gif"
 	_ "image/jpeg"
+	"io"
 	"math"
 	"math/rand/v2"
-	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -47,24 +47,42 @@ type ImageView struct {
 // NewImageView loads the image at path.
 func NewImageView(path string) *ImageView {
 	v := &ImageView{Path: path, Id: nextImageID()}
-	f, err := os.Open(path)
+	f, st, err := openRegular(path)
 	if err != nil {
 		v.Err = err
 		return v
 	}
 	defer f.Close()
-	if st, err := f.Stat(); err == nil {
-		v.Size = st.Size()
-	}
-	v.Img, v.Format, v.Err = image.Decode(f)
+	v.Size = st.Size()
+	v.Img, v.Format, v.Err = decodeImage(f)
 	return v
+}
+
+// maxImagePixels is the most pixels an image may have to be decoded (8192 x
+// 8192, 256 MiB as RGBA). The size is read from the header first, so a small
+// file that claims a huge image is not decoded.
+const maxImagePixels = 8192 * 8192
+
+// decodeImage decodes an image after checking the size its header claims.
+func decodeImage(r io.ReadSeeker) (image.Image, string, error) {
+	cfg, format, err := image.DecodeConfig(r)
+	if err != nil {
+		return nil, "", err
+	}
+	if cfg.Width <= 0 || cfg.Height <= 0 || int64(cfg.Width)*int64(cfg.Height) > maxImagePixels {
+		return nil, format, msg.Err("image.toolarge", cfg.Width, cfg.Height)
+	}
+	if _, err := r.Seek(0, io.SeekStart); err != nil {
+		return nil, "", err
+	}
+	return image.Decode(r)
 }
 
 // NewImageViewFromData shows already-loaded image bytes (for example a
 // rendered web page) under the given display name.
 func NewImageViewFromData(name string, data []byte) *ImageView {
 	v := &ImageView{Path: name, Size: int64(len(data)), Id: nextImageID()}
-	v.Img, v.Format, v.Err = image.Decode(bytes.NewReader(data))
+	v.Img, v.Format, v.Err = decodeImage(bytes.NewReader(data))
 	return v
 }
 
