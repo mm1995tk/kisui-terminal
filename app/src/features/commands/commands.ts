@@ -115,7 +115,7 @@ export interface Leaf extends Common {
   /** 行ったあともリーダーを出ず、同じ一覧のまま次のキーを待つ（ペインを `j` `j` `l` と続けて移れる） */
   repeat?: boolean;
   /**
-   * 案内（menuRows）と `?` の一覧（helpRows）では、同じ range.keys が続く葉を 1 行にまとめて出す（`h|j|k|l  ペインを移動`、`j|k  結果の次・前のページ`）。キーを押したときの動きは葉ごと。
+   * 案内（menuRows）と `?` の一覧（helpRows）では、同じ range.keys が続く葉を 1 行にまとめて出す（`j|k  結果の次・前のページ`）。キーを押したときの動きは葉ごと。
    */
   range?: { keys: string; label: string };
   /** Shortcut は、キーがペインに向いているときか、どこにも向いていないときだけ受ける（Cmd+W が、Dialog を閉じるのを防ぐため） */
@@ -176,27 +176,6 @@ export const LEADER_SHORTCUT: Shortcut = {
   other: "Ctrl+Shift+K",
 };
 
-/** ペインを移る向きの葉（1 段目）。 */
-const paneMoves = (): Leaf[] =>
-  (
-    [
-      ["h", "left"],
-      ["j", "down"],
-      ["k", "up"],
-      ["l", "right"],
-    ] as const
-  ).map(([k, dir]) =>
-    leaf(
-      k,
-      T(`leader.pane.focus.${dir}`),
-      { id: "pane.focus", arg: dir },
-      {
-        repeat: true,
-        range: { keys: "h|j|k|l", label: T("leader.pane.focus.range") },
-      },
-    ),
-  );
-
 /**
  * リーダーの木に載せず、設定の `[gui.shortcuts]` からだけ使えるコマンド（#296）。
  * ワークスペースの操作は、リーダーの `w` で開く Dialog（WorkspaceSwitcher.tsx）に集めた。ここのコマンドは、Dialog を開かずに 1 回で動かしたい人が、自分で Shortcut を足すために残す。
@@ -229,6 +208,10 @@ const SHORTCUT_ONLY: Leaf[] = [
     T("leader.pane.split.down"),
     { id: "pane.split", arg: "down" },
     { shortcut: { mac: "Cmd+Shift+D", other: "Ctrl+Shift+E" } },
+  ),
+  // 隣のペインへ移る。ペインの移動は、Actions for this tab（リーダーの `a`）の中の `h`・`j`・`k`・`l` でする（#597）。リーダーの 1 段目からは外した。続けて押したい人が、自分で Shortcut を足す
+  ...(["left", "down", "up", "right"] as const).map((dir) =>
+    leaf("", T(`leader.pane.focus.${dir}`), { id: "pane.focus", arg: dir }),
   ),
   leaf("", T("leader.pane.split.left"), { id: "pane.split", arg: "left" }),
   leaf("", T("leader.pane.split.up"), { id: "pane.split", arg: "up" }),
@@ -361,7 +344,6 @@ const SHORTCUT_ONLY_BROWSER: Leaf[] = [
  * 文は i18n の表から引く（言語は起動時に決まるので、この木は言語を選んだあとに読み込む）。
  */
 export const LEADER: Node[] = [
-  ...paneMoves(),
   leaf(
     "Tab",
     T("leader.pane.last"),
@@ -387,7 +369,12 @@ export const LEADER: Node[] = [
   leaf("m", T("leader.machine"), { id: "machine.dialog" }),
   // 今出しているタブの種類ごとの Dialog を開く（#457。ターミナルのタブなら、ペインを選んで操作する Dialog。DB のタブなら、結果のタブを選んで操作する Dialog（#458）。
   // ブラウザのタブなら、ページの状態を見て、ページへの操作を選ぶ Dialog（#459））。どの種類の Dialog を開くかは、押したときに出しているタブで決まる（tabWindow.ts の shownTabKind）
-  leaf("a", T("leader.tab.window"), { id: "tab.window" }),
+  leaf(
+    "a",
+    T("leader.tab.window"),
+    { id: "tab.window" },
+    { shortcut: { mac: "Cmd+Shift+P", other: "Ctrl+Shift+P" } },
+  ),
   // プロキシ（#409。今のタブの HTTP・HTTPS の通信を記録して見る。pro**x**y の x。p は #457 までペインのグループだった字）。パネルの中だけで使う操作は、場所のキー（placeKeys.ts の proxy）
   group("x", T("leader.proxy.group"), [
     leaf("p", T("leader.proxy.panel"), { id: "proxy.panel" }),

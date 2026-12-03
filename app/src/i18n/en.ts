@@ -6,7 +6,6 @@ export const en = {
   "leader.pane.focus.down": "Go to the pane below",
   "leader.pane.focus.up": "Go to the pane above",
   "leader.pane.focus.right": "Go to the pane on the right",
-  "leader.pane.focus.range": "Move between panes",
   "leader.ws.next": "Go to the workspace below",
   "leader.ws.prev": "Go to the workspace above",
   "leader.ws.moveDown": "Move this workspace down by one",
