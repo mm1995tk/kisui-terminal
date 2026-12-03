@@ -118,7 +118,7 @@
   color: var(--gh-text-dim);
 }
 /* Mark（エージェントが shj mark で行に付ける「後で見て」の印）の数（◆n）。色は shj が出す Mark と同じ紫 */
-.changes-marks {
+.changes-agent-marks {
   flex: none;
   font-size: 11px;
   color: var(--gh-purple);

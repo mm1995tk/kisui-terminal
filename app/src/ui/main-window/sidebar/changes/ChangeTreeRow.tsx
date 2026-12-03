@@ -70,7 +70,7 @@ export function ChangeTreeRow(props: {
             </Show>
             <Show when={row().marks > 0}>
               <span
-                class="changes-marks"
+                class="changes-agent-marks"
                 role="img"
                 aria-label={T("changes.marks", { n: row().marks })}
               >
