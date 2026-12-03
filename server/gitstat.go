@@ -196,7 +196,7 @@ func gitFromShj(root string, pg *ctl.PrimaryGit) (*gitState, bool) {
 		dir := filepath.Dir(p)
 		d, ok := resolved[dir]
 		if !ok {
-			d, _ = filepath.EvalSymlinks(dir)
+			d = realDir(dir)
 			resolved[dir] = d
 		}
 		if d == "" {
@@ -220,6 +220,21 @@ func gitFromShj(root string, pg *ctl.PrimaryGit) (*gitState, bool) {
 		}
 	}
 	return g, true
+}
+
+// realDir は dir の実体。消えたフォルダ（中のファイルを消した）は、残っているいちばん近い親の実体に、残りをつなげる。
+// どの親も読めなければ ""。
+func realDir(dir string) string {
+	rest := ""
+	for d := dir; ; d = filepath.Dir(d) {
+		if r, err := filepath.EvalSymlinks(d); err == nil {
+			return filepath.Join(r, rest)
+		}
+		if filepath.Dir(d) == d {
+			return ""
+		}
+		rest = filepath.Join(filepath.Base(d), rest)
+	}
 }
 
 // gitLetter は git status --porcelain の 2 文字から印を決める。

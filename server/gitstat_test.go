@@ -76,10 +76,11 @@ func TestGitFromShjThroughSymlink(t *testing.T) {
 	}
 	os.Mkdir(filepath.Join(real, "dir"), 0o755)
 	g, _ := gitFromShj(real, &ctl.PrimaryGit{Status: map[string]string{
-		filepath.Join(link, "a.txt"):        " M",
-		filepath.Join(link, "dir", "b.txt"): "??",
+		filepath.Join(link, "a.txt"):         " M",
+		filepath.Join(link, "dir", "b.txt"):  "??",
+		filepath.Join(link, "gone", "c.txt"): " D", // 消したフォルダの中
 	}})
-	if g.marks["a.txt"] != "M" || g.marks["dir/b.txt"] != "?" {
+	if g.marks["a.txt"] != "M" || g.marks["dir/b.txt"] != "?" || g.marks["gone/c.txt"] != "D" {
 		t.Errorf("marks: %v", g.marks)
 	}
 }
