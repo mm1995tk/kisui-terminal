@@ -120,6 +120,12 @@ func TestShjOfEveryPaneFollowsFocus(t *testing.T) {
 	sendFile(t, connA, ctl.PrimaryFile{File: fileA})
 	sendFile(t, connB, ctl.PrimaryFile{File: fileB, Diff: &ctl.PrimaryDiff{Files: []ctl.DiffFile{{Path: fileB, Status: "modified"}}}})
 	waitFor(t, "file of the focused shj", func() bool { p := primaryShjOf(t, c, id); return p != nil && p.File == fileA })
+	if srv.ws.restricted(id) {
+		t.Fatal("restricted before a shj said so")
+	}
+	// shj が制限モードと知らせたら、ワークスペースの git も制限する（#581）
+	sendFile(t, connB, ctl.PrimaryFile{File: fileB, Diff: &ctl.PrimaryDiff{Files: []ctl.DiffFile{{Path: fileB, Status: "modified"}}}, Restricted: true})
+	waitFor(t, "restricted", func() bool { return srv.ws.restricted(id) })
 	waitFor(t, "state of the other shj", func() bool {
 		srv.ws.mu.Lock()
 		defer srv.ws.mu.Unlock()

@@ -206,6 +206,10 @@ type PrimaryHello struct {
 type PrimaryFile struct {
 	File string       `json:"file"`
 	Diff *PrimaryDiff `json:"diff,omitempty"`
+	// Restricted is true while the shj has its folder in restricted mode: the
+	// user has not trusted it (shijimi-editor#693). kisui then runs its own git
+	// in the folder the same way (kisui-terminal#581).
+	Restricted bool `json:"restricted,omitempty"`
 }
 
 // PrimaryDiff is the list of changes (CHANGES) of the diff mode of a shj that

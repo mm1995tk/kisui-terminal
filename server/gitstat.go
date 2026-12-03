@@ -69,7 +69,7 @@ func (c *gitCache) refresh(id, root string) *gitState {
 		c.mu.Unlock()
 		return nil
 	}
-	next, ok := readGit(root)
+	next, ok := readGit(root, c.m.srv.ws.restricted(id))
 	c.mu.Lock()
 	prev := c.by[id]
 	if prev != nil && prev.root != root {
@@ -159,7 +159,7 @@ func (c *gitCache) status(id, root string) (any, error) {
 		return out, nil
 	}
 	out["branch"], out["marks"], out["rev"] = g.branch, g.marks, g.rev
-	if a, b, ok := aheadBehind(root); ok {
+	if a, b, ok := aheadBehind(root, c.m.srv.ws.restricted(id)); ok {
 		if a > 0 {
 			out["ahead"] = a
 		}
@@ -177,7 +177,17 @@ var gitSafeConfig = []string{
 	"-c", "core.hooksPath=/dev/null",
 }
 
-func gitRun(dir string, args ...string) ([]byte, error) {
+// gitRun は、kisui が自分で動かす git。restricted は、shj がそのフォルダを制限モードで開いていること
+// （gitrestrict.go）。
+func gitRun(dir string, restricted bool, args ...string) ([]byte, error) {
+	var env []string
+	if restricted {
+		env = restrictedGitEnv(dir)
+	}
+	return gitRawRun(dir, env, args...)
+}
+
+func gitRawRun(dir string, env []string, args ...string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	// --no-optional-locks: 状態を読むだけで index を書いて、ユーザーの git と競らない。
@@ -185,11 +195,12 @@ func gitRun(dir string, args ...string) ([]byte, error) {
 	// コマンドは動かさない。
 	cmd := exec.CommandContext(ctx, "git", append(append([]string{"--no-optional-locks"}, gitSafeConfig...), args...)...)
 	cmd.Dir = dir
+	cmd.Env = env // nil なら kisui の環境のまま
 	return cmd.Output()
 }
 
-func aheadBehind(root string) (ahead, behind int, ok bool) {
-	out, err := gitRun(root, "rev-list", "--left-right", "--count", "HEAD...@{upstream}")
+func aheadBehind(root string, restricted bool) (ahead, behind int, ok bool) {
+	out, err := gitRun(root, restricted, "rev-list", "--left-right", "--count", "HEAD...@{upstream}")
 	if err != nil {
 		return 0, 0, false
 	}
@@ -203,8 +214,8 @@ func aheadBehind(root string) (ahead, behind int, ok bool) {
 }
 
 // readGit は root の git status を読む。git のリポジトリの中でなければ ok == false。
-func readGit(root string) (*gitState, bool) {
-	top, err := gitRun(root, "rev-parse", "--show-toplevel")
+func readGit(root string, restricted bool) (*gitState, bool) {
+	top, err := gitRun(root, restricted, "rev-parse", "--show-toplevel")
 	if err != nil {
 		return nil, false
 	}
@@ -213,9 +224,9 @@ func readGit(root string) (*gitState, bool) {
 		topDir = r
 	}
 	// --ignored=matching は無視されたフォルダを 1 件にまとめる。
-	out, err := gitRun(root, "status", "--porcelain", "--untracked-files=all", "--ignored=matching", "-z")
+	out, err := gitRun(root, restricted, "status", "--porcelain", "--untracked-files=all", "--ignored=matching", "-z")
 	if err != nil {
-		out, err = gitRun(root, "status", "--porcelain", "--untracked-files=all", "-z")
+		out, err = gitRun(root, restricted, "status", "--porcelain", "--untracked-files=all", "-z")
 		if err != nil {
 			return nil, false
 		}

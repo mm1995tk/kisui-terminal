@@ -43,11 +43,14 @@ type paneShj struct {
 	File string `json:"file,omitempty"`
 	// Diff は shj が差分モードのときの変更の一覧（CHANGES）。差分モードでなければ nil。
 	// 入れ替えるだけで中身は書き換えない（recompute が写しを渡すため）。
-	Diff    *ctl.PrimaryDiff `json:"diff,omitempty"`
-	wsID    string           // 名乗ったときのワークスペース（ワークスペースが先に消えても分かる）
-	askedAt time.Time        // サイドバーから最後に頼んだ（shj.open・shj.diff・shj.changesKey）時刻。w.mu で守る（faces）
-	panes   []string         // この shj が作った欄（ターミナルの id）。w.mu で守る。shj が終わると閉じる
-	extras  []extraPane      // この shj が開かせた、ターミナルでない欄（動画）。w.mu で守る。shj が終わると消える
+	Diff *ctl.PrimaryDiff `json:"diff,omitempty"`
+	// Restricted は、shj がフォルダを制限モードで開いていること（ユーザーが信頼していない。shijimi-editor#693）。
+	// そのワークスペースで kisui が動かす git も制限する（gitstat.go の gitRun）。
+	Restricted bool        `json:"restricted,omitempty"`
+	wsID       string      // 名乗ったときのワークスペース（ワークスペースが先に消えても分かる）
+	askedAt    time.Time   // サイドバーから最後に頼んだ（shj.open・shj.diff・shj.changesKey）時刻。w.mu で守る（faces）
+	panes      []string    // この shj が作った欄（ターミナルの id）。w.mu で守る。shj が終わると閉じる
+	extras     []extraPane // この shj が開かせた、ターミナルでない欄（動画）。w.mu で守る。shj が終わると消える
 }
 
 type primaryServer struct {
@@ -309,7 +312,7 @@ func (s *Server) followShj(l *primaryLink, started bool) {
 		if err == nil {
 			var f ctl.PrimaryFile
 			if json.Unmarshal(line, &f) == nil && (f.File == "" || filepath.IsAbs(f.File)) {
-				s.ws.setShjState(l.claim, f.File, cleanDiff(f.Diff))
+				s.ws.setShjState(l.claim, f.File, cleanDiff(f.Diff), f.Restricted)
 				// フォーカスしていないペインで起動した shj（エージェントが別のペインで始めたものなど）は、キーを奪わない
 				if first && f.File == "" && f.Diff == nil && s.ws.faces(l.claim) {
 					s.notifyOwner("explorer.focus", map[string]any{"workspaceId": l.claim.wsID, "start": true})
@@ -546,17 +549,25 @@ func diffEq(a, b *ctl.PrimaryDiff) bool {
 // setShjState は claim の shj が出しているファイルと、差分モードの一覧（diff。差分モードでなければ nil）を覚え、
 // 変わっていれば GUI に知らせる（知らせるのは、サイドバーが相手にする shj のものだけ。recompute が比べる）。
 // もう忘れた shj なら何もしない。
-func (w *wsManager) setShjState(claim *paneShj, file string, diff *ctl.PrimaryDiff) {
+func (w *wsManager) setShjState(claim *paneShj, file string, diff *ctl.PrimaryDiff, restricted bool) {
 	w.mu.Lock()
 	changed := false
-	if w.reg[claim.wsID].has(claim) && (claim.File != file || !diffEq(claim.Diff, diff)) {
-		claim.File, claim.Diff = file, diff
+	if w.reg[claim.wsID].has(claim) && (claim.File != file || !diffEq(claim.Diff, diff) || claim.Restricted != restricted) {
+		claim.File, claim.Diff, claim.Restricted = file, diff, restricted
 		changed = true
 	}
 	w.mu.Unlock()
 	if changed {
 		w.recompute()
 	}
+}
+
+// restricted は、ワークスペース id のペインの shj のどれかが、フォルダを制限モードで開いているか。
+func (w *wsManager) restricted(id string) bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	st := w.reg[id]
+	return st != nil && slices.ContainsFunc(st.shjs, func(c *paneShj) bool { return c.Restricted })
 }
 
 // shjOpenTimeout は shj の制御用ソケットに頼むときの待ち時間。
