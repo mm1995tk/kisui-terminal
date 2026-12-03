@@ -143,7 +143,6 @@ describe("コマンドの表", () => {
   it("キーの定義の、docs/key-design.md の表のとおりの並び（#51 のキーはまだ無い。#93 は場所のキーで、ここには足さない）", () => {
     const rows = helpRows(MAC).map((r) => r.path.join(" "));
     assert.deepEqual(rows, [
-      "h|j|k|l",
       "Tab",
       "w",
       "t",
@@ -215,11 +214,14 @@ describe("コマンドの表", () => {
     );
   });
 
-  it("a は、今出しているタブの種類の Dialog を開く 1 つの葉（#457）。既定の Shortcut は無く、その下にほかの操作は無い", () => {
+  it("a は、今出しているタブの種類の Dialog を開く 1 つの葉（#457）。既定の Shortcut は Cmd+Shift+P / Ctrl+Shift+P（#597）で、その下にほかの操作は無い", () => {
     const a = LEADER.find((n) => n.type === "leaf" && n.keys.includes("a"));
     assert.ok(a && a.type === "leaf");
     assert.deepEqual(a.run, { id: "tab.window" });
-    assert.equal(a.shortcut, undefined);
+    assert.deepEqual(a.shortcut, {
+      mac: "Cmd+Shift+P",
+      other: "Ctrl+Shift+P",
+    });
     assert.equal(childrenAt(["a"]), undefined);
     for (const mac of [MAC, LINUX]) {
       const r = press(mac, [LEADER_KEY(mac), key("a")]);
@@ -228,15 +230,17 @@ describe("コマンドの表", () => {
     }
   });
 
-  it("ペインの操作のグループ（旧 p）は木に無い（#457。ターミナルのタブの Dialog がする）。ペインを移る h j k l と Tab は 1 段目に残る", () => {
+  it("ペインの操作のグループ（旧 p）は木に無い（#457。ターミナルのタブの Dialog がする）。直前のペインへ戻る Tab は 1 段目に残る（h j k l は #597 で外した）", () => {
     assert.equal(childrenAt(["p"]), undefined);
     for (const mac of [MAC, LINUX]) {
       const r = press(mac, [LEADER_KEY(mac), key("p"), key("x")]);
       assert.deepEqual(r.runs, []);
       assert.equal(r.state.leader, null);
-      // 旧い入口の Shortcut（Cmd+Shift+P / Ctrl+Shift+P）も無く、ターミナルに届く
+      // Cmd+Shift+P / Ctrl+Shift+P は、Actions for this tab を直接開く（#597）。ターミナルには届かない
       const P = mac ? key("P", "ms", "KeyP") : key("P", "cs", "KeyP");
-      assert.equal(press(mac, [P]).passed.length, 1);
+      const direct = press(mac, [P]);
+      assert.deepEqual(direct.runs, [{ id: "tab.window" }]);
+      assert.equal(direct.passed.length, 0);
     }
     const ids = (list: Node[]): string[] =>
       list.flatMap((n) => (n.type === "leaf" ? [n.run.id] : ids(n.children)));
@@ -249,7 +253,9 @@ describe("コマンドの表", () => {
       "pane.resize",
     ])
       assert.equal(inTree.has(id as Command["id"]), false, id);
-    assert.ok(inTree.has("pane.focus") && inTree.has("pane.last"));
+    // 隣のペインへ移る h j k l は木に無い（#597）。直前のペインへ戻る Tab だけが残る
+    assert.equal(inTree.has("pane.focus"), false);
+    assert.ok(inTree.has("pane.last"));
   });
 
   it("木の外の操作のうち Shortcut があるものは、`?` の一覧の最後に、見出しの行を付けて並ぶ", () => {
@@ -315,12 +321,8 @@ describe("リーダー", () => {
     });
 
     it(`${os}：続けて押せる葉は、行ってもリーダーを出ない`, () => {
-      const r = press(mac, [L, key("j"), key("j"), key("l")]);
-      assert.deepEqual(r.runs, [
-        { id: "pane.focus", arg: "down" },
-        { id: "pane.focus", arg: "down" },
-        { id: "pane.focus", arg: "right" },
-      ]);
+      const r = press(mac, [L, key("Tab"), key("Tab")]);
+      assert.deepEqual(r.runs, [{ id: "pane.last" }, { id: "pane.last" }]);
       assert.deepEqual(r.state.leader, []);
       // 続けて押せない葉は出る
       assert.equal(press(mac, [L, key("y")]).state.leader, null);
@@ -495,9 +497,9 @@ describe("リーダーを押したとき以外は、キーがターミナル（s
   it("リーダーに入っている間だけ、字をリーダーが受ける", () => {
     const L = LEADER_KEY(LINUX);
     const r = press(LINUX, [key("h"), L, key("h"), key("h")]);
-    // 1 つ目の h はターミナルへ。L のあとの h は左へ移る葉（続けて押せる）なので、2 つ目の h もリーダー
-    assert.equal(r.passed.length, 1);
-    assert.equal(r.runs.length, 2);
+    // 1 つ目の h はターミナルへ。L のあとの h は葉に当たらない（#597 で外した）ので、何も動かさずリーダーを出て、次の h はターミナルへ
+    assert.equal(r.passed.length, 2);
+    assert.equal(r.runs.length, 0);
   });
 });
 
@@ -764,14 +766,12 @@ describe("リーダーの案内（menuRows）", () => {
       assert.equal(ids(LEADER).includes(id), false, id);
   });
 
-  it("向きの hjkl は、案内では 1 行にまとまる", () => {
+  it("リーダーの 1 段目に h j k l は無い（#597）。Tab が先頭に残る", () => {
     const rows = (path: string[]) =>
       menuRows(path, LINUX).map((r) => [r.keys, r.label]);
-    const move = ["h|j|k|l", T("leader.pane.focus.range")];
-    assert.deepEqual(rows([]).slice(0, 2), [
-      move,
-      ["Tab", T("leader.pane.last")],
-    ]);
+    assert.deepEqual(rows([]).slice(0, 1), [["Tab", T("leader.pane.last")]]);
+    for (const k of ["h", "j", "k", "l"])
+      assert.equal(press(LINUX, [LEADER_KEY(LINUX), key(k)]).runs.length, 0, k);
     // 旧 p のグループ（分ける・入れ替える向き）は無い（#457）
     assert.deepEqual(rows(["p"]), []);
   });
@@ -779,7 +779,7 @@ describe("リーダーの案内（menuRows）", () => {
   it("`?` の一覧でも、向きと番号の同種の操作は 1 行にまとまり、Shortcut はどのキーのものかを添えて残る。押したときの動きは葉ごとで変わらない", () => {
     const rows = helpRows(MAC);
     const paths = rows.map((r) => r.path.join(" "));
-    assert.ok(paths.includes("h|j|k|l"));
+    assert.ok(!paths.includes("h|j|k|l"));
     for (const k of ["h", "j", "k", "l"]) assert.ok(!paths.includes(k), k);
     // 番号指定（1–9）の行は、#454 で t の下から無くなり、木のどこにも無い
     assert.ok(!paths.some((p) => /(^| )[1-9]$/.test(p)));
@@ -790,8 +790,8 @@ describe("リーダーの案内（menuRows）", () => {
         .map((r) => [...p, r.keys].join(" "));
       for (const m of menu) assert.ok(paths.includes(m), m);
     }
-    assert.deepEqual(press(LINUX, [LEADER_KEY(LINUX), key("j")]).runs, [
-      { id: "pane.focus", arg: "down" },
+    assert.deepEqual(press(LINUX, [LEADER_KEY(LINUX), key("Tab")]).runs, [
+      { id: "pane.last" },
     ]);
   });
 
@@ -1037,9 +1037,8 @@ describe("内蔵ブラウザ（#202。設定で有効にしたときだけ）", 
           );
         assert.ok(has(mac ? "Cmd+K" : "Ctrl+Shift+K", true));
         assert.ok(has(mac ? "Cmd+Shift+W" : "Ctrl+Shift+W", false));
-        // 旧い入口の Shortcut（#457 で無くした）は渡さない
-        assert.ok(!has(mac ? "Cmd+Shift+P" : "Ctrl+Shift+P", true));
-        assert.ok(!has(mac ? "Cmd+Shift+P" : "Ctrl+Shift+P", false));
+        // Actions for this tab の Shortcut（#597）は渡す。続くキーは受けない
+        assert.ok(has(mac ? "Cmd+Shift+P" : "Ctrl+Shift+P", false));
         assert.ok(has(mac ? "Cmd+R" : "Ctrl+Shift+R", false));
         assert.ok(has(mac ? "Cmd+D" : "Ctrl+Shift+D", false));
         // Cmd+C・Cmd+V（ページのコピー・貼り付け）は渡さない
@@ -1053,7 +1052,7 @@ describe("内蔵ブラウザ（#202。設定で有効にしたときだけ）", 
 describe("設定で足す Shortcut（[gui.shortcuts]）", () => {
   after(() => setUserShortcuts([], LINUX));
 
-  it("まとめた行（h|j|k|l）に設定の Shortcut を足すと、Shortcut 1 つずつに、どのキーのものかが付く", () => {
+  it("リーダーから外した h j k l のコマンド（pane.focus。#597）は、設定の Shortcut に足せ、`?` の一覧には Shortcut のある分だけ出る", () => {
     assert.deepEqual(
       setUserShortcuts(
         [
@@ -1064,8 +1063,18 @@ describe("設定で足す Shortcut（[gui.shortcuts]）", () => {
       ),
       [],
     );
-    const row = helpRows(LINUX).find((r) => r.path.join(" ") === "h|j|k|l");
-    assert.equal(row?.shortcut, "Ctrl+Alt+H (h), Ctrl+Alt+J (j)");
+    const rows = helpRows(LINUX);
+    const of = (label: string) => rows.find((r) => r.label === label)?.shortcut;
+    assert.equal(of(T("leader.pane.focus.left")), "Ctrl+Alt+H");
+    assert.equal(of(T("leader.pane.focus.down")), "Ctrl+Alt+J");
+    assert.equal(of(T("leader.pane.focus.up")), undefined);
+    // 押しっぱなしの繰り返しも受ける（リーダーにあったときの葉と同じ）
+    const held = route(IDLE, { ...key("j", "ca"), repeat: true }, env(LINUX));
+    assert.equal(held.consume && held.repeat, true);
+    assert.deepEqual(press(LINUX, [key("j", "ca"), key("h", "ca")]).runs, [
+      { id: "pane.focus", arg: "down" },
+      { id: "pane.focus", arg: "left" },
+    ]);
   });
 
   it("木の外のペインの操作（#457）は、設定の Shortcut に足せる。既定の Shortcut のある行には並べて出し、無いものは行が増える", () => {
@@ -1095,10 +1104,10 @@ describe("設定で足す Shortcut（[gui.shortcuts]）", () => {
     assert.equal(of(T("leader.pane.split.left")), "Ctrl+Alt+H");
     assert.equal(of(T("leader.pane.swap.right")), "Ctrl+Alt+S");
     assert.equal(of(T("leader.pane.swap.left")), undefined);
-    // 木の葉（a）に足した Shortcut は、その行に出る
+    // 木の葉（a）に足した Shortcut は、既定の Shortcut（#597）と並んで、その行に出る
     assert.equal(
       rows.find((r) => r.path.join(" ") === "a")?.shortcut,
-      "Ctrl+Alt+A",
+      "Ctrl+Shift+P, Ctrl+Alt+A",
     );
   });
 
