@@ -536,6 +536,7 @@ func cleanDiff(d *ctl.PrimaryDiff) *ctl.PrimaryDiff {
 			break
 		}
 		f.Viewed = f.Viewed && out.Base == ctl.BasePR // viewed は PR モードのときだけ
+		f.Marks = max(f.Marks, 0)                     // Mark の数。負の数は無いものとする
 		out.Files = append(out.Files, f)
 	}
 	if filepath.IsAbs(d.Selected) {

@@ -170,6 +170,8 @@ export interface DiffFile {
   deleted?: number;
   /** PR で viewed にしている（base が 'pr' のときだけ入る。無ければ viewed でない） */
   viewed?: boolean;
+  /** Mark（エージェントが shj mark で行に付ける「後で見て」の印。shijimi-editor#699）の数。無ければ 0 */
+  marks?: number;
 }
 
 // ---- ファイルのツリー ----

@@ -1013,6 +1013,7 @@ export const ja: Record<Key, string> = {
   "find.notFound": "見つかりません",
   "find.hint": "Enter で次・Shift+Enter で前・Esc で閉じる",
   "changes.viewed": "確認済み",
+  "changes.marks": "エージェントが付けた「後で見て」の印：{n} 個",
   "changes.empty": "変更はありません",
   "keyspec.err": "キーの書き方が読めません: {key}",
   "machineDialog.countdownSep": "・",

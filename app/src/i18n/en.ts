@@ -1015,6 +1015,7 @@ export const en = {
   "find.notFound": "Not found",
   "find.hint": "Enter next · Shift+Enter previous · Esc close",
   "changes.viewed": "Viewed",
+  "changes.marks": "Marks left by an agent: {n}",
   "changes.empty": "No changes",
   "keyspec.err": "Cannot read the key: {key}",
   "machineDialog.countdownSep": " · ",
