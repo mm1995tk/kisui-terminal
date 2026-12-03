@@ -1,6 +1,7 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -9,9 +10,11 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/mm1995tk/kisui-terminal/internal/ctl"
 	"github.com/mm1995tk/kisui-terminal/rpc"
 )
 
@@ -71,8 +74,85 @@ func treeEnv(t *testing.T) (c *rpc.Conn, nt *notes, root, wsid string) {
 	gitInit(t, root)
 	_, sock := startFastWith(t, func(o *Options) { o.StartDir = root })
 	c, nt = termClient(t, sock)
-	wsid, _ = createWS(t, c)
+	wsid, term := createWS(t, c)
+	fakeShjGit(t, sock, term, root)
 	return c, nt, root, wsid
+}
+
+// fakeShjGit は、ペイン term で動く shj の代わりに名乗り、root の git status を shj と同じ形（ctl.PrimaryGit）で
+// 知らせ続ける（変わったときだけ）。kisui は自分では git を動かさず、ファイルツリーの印はこれから作る。
+func fakeShjGit(t *testing.T, sock, term, root string) {
+	t.Helper()
+	r, conn := announceShj(t, sock, ctl.PrimaryHello{TermID: term, Socket: filepath.Join(filepath.Dir(sock), term+".sock"), PID: 4242})
+	if !r.OK {
+		t.Fatalf("announce: %+v", r)
+	}
+	done := make(chan struct{})
+	stopped := make(chan struct{})
+	t.Cleanup(func() { close(done); <-stopped })
+	go func() {
+		defer close(stopped)
+		var last []byte
+		for {
+			b, _ := json.Marshal(ctl.PrimaryFile{Git: gitStatusLikeShj(root)})
+			if !bytes.Equal(b, last) {
+				if _, err := conn.Write(append(b, '\n')); err != nil {
+					return
+				}
+				last = b
+			}
+			select {
+			case <-done:
+				return
+			case <-time.After(20 * time.Millisecond):
+			}
+		}
+	}()
+}
+
+// gitStatusLikeShj は shj の core/explorer.go の loadGitStatus と同じ求め方の git status。git のリポジトリの外なら nil。
+func gitStatusLikeShj(root string) *ctl.PrimaryGit {
+	top, err := exec.Command("git", "-C", root, "rev-parse", "--show-toplevel").Output()
+	if err != nil {
+		return nil
+	}
+	topDir := strings.TrimSpace(string(top))
+	out, err := exec.Command("git", "--no-optional-locks", "-C", root, "status", "--porcelain", "--untracked-files=all", "--ignored=matching", "-z").Output()
+	if err != nil {
+		return nil
+	}
+	g := &ctl.PrimaryGit{Status: map[string]string{}}
+	parts := strings.Split(string(out), "\x00")
+	for i := 0; i < len(parts); i++ {
+		p := parts[i]
+		if len(p) < 4 {
+			continue
+		}
+		xy, name := p[:2], p[3:]
+		if xy[0] == 'R' || xy[0] == 'C' {
+			i++
+		}
+		if xy == "!!" {
+			g.Ignored = append(g.Ignored, filepath.Join(topDir, strings.TrimSuffix(name, "/")))
+			continue
+		}
+		g.Status[filepath.Join(topDir, name)] = xy
+	}
+	return g
+}
+
+// waitMarks は、git.status の印が ok になるまで待つ（shj の代わりが知らせるまで）。
+func waitMarks(t *testing.T, c *rpc.Conn, id string, ok func(map[string]string) bool) {
+	t.Helper()
+	waitFor(t, "git marks", func() bool {
+		var st struct {
+			Marks map[string]string `json:"marks"`
+		}
+		if err := call(t, c, "git.status", map[string]any{"workspaceId": id}, &st); err != nil {
+			t.Fatal(err)
+		}
+		return ok(st.Marks)
+	})
 }
 
 func call(t *testing.T, c *rpc.Conn, method string, p map[string]any, out any) error {
@@ -121,6 +201,7 @@ func TestTreeListOrderAndIgnore(t *testing.T) {
 	os.Symlink("b.txt", filepath.Join(root, "link"))
 	os.Symlink("adir", filepath.Join(root, "dlink"))
 
+	waitMarks(t, c, id, func(m map[string]string) bool { return m["b.txt"] == "?" })
 	var l tList
 	if err := call(t, c, "tree.list", map[string]any{"workspaceId": id, "path": ""}, &l); err != nil {
 		t.Fatal(err)
@@ -378,6 +459,7 @@ func TestGitStatusAndChanged(t *testing.T) {
 		Marks  map[string]string `json:"marks"`
 		Rev    int64             `json:"rev"`
 	}
+	waitMarks(t, c, id, func(m map[string]string) bool { return m["a.txt"] == "M" && m["sub/new.txt"] == "?" })
 	if err := call(t, c, "git.status", map[string]any{"workspaceId": id}, &st); err != nil {
 		t.Fatal(err)
 	}
@@ -385,7 +467,8 @@ func TestGitStatusAndChanged(t *testing.T) {
 		t.Fatalf("status: %+v", st)
 	}
 	// 印が変わると git.changed が差分だけ届く。2 つの変更の間に監視が発火すると、
-	// 通知は 2 回に分かれることがあるので、届いた通知をまとめて見る。
+	// 通知は 2 回に分かれることがあるので、届いた通知をまとめて見る（ここまでに届いたものは除く）。
+	before := len(nt.all("git.changed"))
 	gitDo(t, root, "checkout", "-q", "--", "a.txt")
 	write(t, filepath.Join(root, "sub", "b.txt"), "2")
 	type changed struct {
@@ -397,7 +480,7 @@ func TestGitStatusAndChanged(t *testing.T) {
 	marks := map[string]*string{}
 	merge := func() {
 		marks = map[string]*string{}
-		for _, raw := range nt.all("git.changed") {
+		for _, raw := range nt.all("git.changed")[before:] {
 			var m changed
 			mustJSON(t, *raw, &m)
 			if m.WorkspaceID != id || m.Branch != nil || m.Rev <= st.Rev {
@@ -478,17 +561,10 @@ func TestGitStatusForShijimiRootInsideRepo(t *testing.T) {
 	write(t, filepath.Join(pkg, "a.txt"), "2")
 	_, sock := startFastWith(t, func(o *Options) { o.StartDir = pkg })
 	c, _ := termClient(t, sock)
-	id, _ := createWS(t, c)
+	id, term := createWS(t, c)
 	if x := listWS(t, c).find(id); x == nil || x.Kind == nil || *x.Kind != "shijimi" {
 		t.Fatalf("workspace: %+v", x)
 	}
-	var st struct {
-		Marks map[string]string `json:"marks"`
-	}
-	if err := call(t, c, "git.status", map[string]any{"workspaceId": id}, &st); err != nil {
-		t.Fatal(err)
-	}
-	if st.Marks["a.txt"] != "M" {
-		t.Fatalf("marks: %+v", st.Marks)
-	}
+	fakeShjGit(t, sock, term, pkg)
+	waitMarks(t, c, id, func(m map[string]string) bool { return m["a.txt"] == "M" })
 }

@@ -1,19 +1,18 @@
 package server
 
 // git の印（git.status / git.changed）と、tree.list の git / gitChildren / "!"。
-// 印の求め方は core/explorer.go の loadGitStatus と同じ（git status --porcelain -z）。
+// 印は、サイドバーが相手にしている shj が知らせる git status（ctl.PrimaryFile.Git。shj の core/explorer.go の
+// loadGitStatus）から作る。kisui は自分では git を動かさない（フォルダの設定のコマンドを、shj の信頼の確かめの外で動かさないため）。
 // 印の文字は設計書の表に合わせる：M 変更、A 追加、D 削除、R 名前変更、? 追跡していない、U 衝突、! .gitignore で無視。
 
 import (
-	"context"
 	"maps"
-	"os/exec"
 	"path"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"sync"
-	"time"
+
+	"github.com/mm1995tk/kisui-terminal/internal/ctl"
 )
 
 // gitState は 1 回の git status の結果。作ったあとは書き換えない。
@@ -69,7 +68,7 @@ func (c *gitCache) refresh(id, root string) *gitState {
 		c.mu.Unlock()
 		return nil
 	}
-	next, ok := readGit(root)
+	next, ok := gitFromShj(root, c.m.srv.ws.facingGit(id))
 	c.mu.Lock()
 	prev := c.by[id]
 	if prev != nil && prev.root != root {
@@ -159,96 +158,45 @@ func (c *gitCache) status(id, root string) (any, error) {
 		return out, nil
 	}
 	out["branch"], out["marks"], out["rev"] = g.branch, g.marks, g.rev
-	if a, b, ok := aheadBehind(root); ok {
-		if a > 0 {
-			out["ahead"] = a
-		}
-		if b > 0 {
-			out["behind"] = b
-		}
-	}
 	return out, nil
 }
 
-// gitSafeConfig は、kisui が自分で動かす git に付ける設定。リポジトリの .git/config
-// にある、コマンドを動かす設定を上書きする。
-var gitSafeConfig = []string{
-	"-c", "core.fsmonitor=false",
-	"-c", "core.hooksPath=/dev/null",
-}
-
-func gitRun(dir string, args ...string) ([]byte, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-	defer cancel()
-	// --no-optional-locks: 状態を読むだけで index を書いて、ユーザーの git と競らない。
-	// gitSafeConfig: ユーザーが git を打たなくても動くので、リポジトリの設定が指す
-	// コマンドは動かさない。
-	cmd := exec.CommandContext(ctx, "git", append(append([]string{"--no-optional-locks"}, gitSafeConfig...), args...)...)
-	cmd.Dir = dir
-	return cmd.Output()
-}
-
-func aheadBehind(root string) (ahead, behind int, ok bool) {
-	out, err := gitRun(root, "rev-list", "--left-right", "--count", "HEAD...@{upstream}")
-	if err != nil {
-		return 0, 0, false
-	}
-	f := strings.Fields(string(out))
-	if len(f) != 2 {
-		return 0, 0, false
-	}
-	a, err1 := strconv.Atoi(f[0])
-	b, err2 := strconv.Atoi(f[1])
-	return a, b, err1 == nil && err2 == nil
-}
-
-// readGit は root の git status を読む。git のリポジトリの中でなければ ok == false。
-func readGit(root string) (*gitState, bool) {
-	top, err := gitRun(root, "rev-parse", "--show-toplevel")
-	if err != nil {
+// gitFromShj は、shj が知らせた git status（絶対パス）を root からの印にする。shj がいない・git のリポジトリの外なら
+// ok == false。root の外のパスは捨てる。
+func gitFromShj(root string, pg *ctl.PrimaryGit) (*gitState, bool) {
+	if pg == nil {
 		return nil, false
 	}
-	topDir := strings.TrimSpace(string(top))
-	if r, err := filepath.EvalSymlinks(topDir); err == nil {
-		topDir = r
-	}
-	// --ignored=matching は無視されたフォルダを 1 件にまとめる。
-	out, err := gitRun(root, "status", "--porcelain", "--untracked-files=all", "--ignored=matching", "-z")
-	if err != nil {
-		out, err = gitRun(root, "status", "--porcelain", "--untracked-files=all", "-z")
-		if err != nil {
-			return nil, false
-		}
+	roots := []string{root}
+	if r, err := filepath.EvalSymlinks(root); err == nil && r != root {
+		roots = append(roots, r)
 	}
 	g := &gitState{marks: map[string]string{}, dirs: map[string]bool{}, ignored: map[string]bool{}, branch: gitBranch(root)}
 	rel := func(p string) (string, bool) {
-		r, err := filepath.Rel(root, filepath.Join(topDir, p))
-		if err != nil || r == ".." || strings.HasPrefix(r, ".."+string(filepath.Separator)) {
+		if !filepath.IsAbs(p) {
 			return "", false
 		}
-		return filepath.ToSlash(r), true
+		for _, top := range roots {
+			r, err := filepath.Rel(top, filepath.Clean(p))
+			if err == nil && r != "." && r != ".." && !strings.HasPrefix(r, ".."+string(filepath.Separator)) {
+				return filepath.ToSlash(r), true
+			}
+		}
+		return "", false
 	}
-	parts := strings.Split(string(out), "\x00")
-	for i := 0; i < len(parts); i++ {
-		p := parts[i]
-		if len(p) < 4 {
-			continue
-		}
-		xy, name := p[:2], p[3:]
-		if xy[0] == 'R' || xy[0] == 'C' {
-			i++ // 元のパスが続く
-		}
-		r, ok := rel(strings.TrimSuffix(name, "/"))
-		if !ok || r == "." {
-			continue
-		}
-		if xy == "!!" {
-			g.ignored[r] = true
+	for p, xy := range pg.Status {
+		r, ok := rel(p)
+		if !ok || len(xy) != 2 {
 			continue
 		}
 		g.marks[r] = gitLetter(xy)
 		for d := path.Dir(r); d != "." && d != "/"; d = path.Dir(d) {
 			g.dirs[d] = true
+		}
+	}
+	for _, p := range pg.Ignored {
+		if r, ok := rel(p); ok {
+			g.ignored[r] = true
 		}
 	}
 	return g, true

@@ -23,6 +23,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"sync"
 	"time"
@@ -43,11 +44,13 @@ type paneShj struct {
 	File string `json:"file,omitempty"`
 	// Diff は shj が差分モードのときの変更の一覧（CHANGES）。差分モードでなければ nil。
 	// 入れ替えるだけで中身は書き換えない（recompute が写しを渡すため）。
-	Diff    *ctl.PrimaryDiff `json:"diff,omitempty"`
-	wsID    string           // 名乗ったときのワークスペース（ワークスペースが先に消えても分かる）
-	askedAt time.Time        // サイドバーから最後に頼んだ（shj.open・shj.diff・shj.changesKey）時刻。w.mu で守る（faces）
-	panes   []string         // この shj が作った欄（ターミナルの id）。w.mu で守る。shj が終わると閉じる
-	extras  []extraPane      // この shj が開かせた、ターミナルでない欄（動画）。w.mu で守る。shj が終わると消える
+	Diff *ctl.PrimaryDiff `json:"diff,omitempty"`
+	// Git は shj が知らせた git status（ファイルツリーの印。gitFromShj）。Window には送らない。入れ替えるだけで中身は書き換えない
+	Git     *ctl.PrimaryGit `json:"-"`
+	wsID    string          // 名乗ったときのワークスペース（ワークスペースが先に消えても分かる）
+	askedAt time.Time       // サイドバーから最後に頼んだ（shj.open・shj.diff・shj.changesKey）時刻。w.mu で守る（faces）
+	panes   []string        // この shj が作った欄（ターミナルの id）。w.mu で守る。shj が終わると閉じる
+	extras  []extraPane     // この shj が開かせた、ターミナルでない欄（動画）。w.mu で守る。shj が終わると消える
 }
 
 type primaryServer struct {
@@ -310,6 +313,11 @@ func (s *Server) followShj(l *primaryLink, started bool) {
 			var f ctl.PrimaryFile
 			if json.Unmarshal(line, &f) == nil && (f.File == "" || filepath.IsAbs(f.File)) {
 				s.ws.setShjState(l.claim, f.File, cleanDiff(f.Diff))
+				if s.ws.setShjGit(l.claim, f.Git) && s.tree != nil {
+					if root, ok := s.ws.rootOf(l.claim.wsID); ok {
+						s.tree.g.refreshAsync(l.claim.wsID, root)
+					}
+				}
 				// フォーカスしていないペインで起動した shj（エージェントが別のペインで始めたものなど）は、キーを奪わない
 				if first && f.File == "" && f.Diff == nil && s.ws.faces(l.claim) {
 					s.notifyOwner("explorer.focus", map[string]any{"workspaceId": l.claim.wsID, "start": true})
@@ -557,6 +565,31 @@ func (w *wsManager) setShjState(claim *paneShj, file string, diff *ctl.PrimaryDi
 	if changed {
 		w.recompute()
 	}
+}
+
+// setShjGit は claim の shj が知らせた git status を覚える。変わったら true（ファイルツリーの印を作り直す）。
+func (w *wsManager) setShjGit(claim *paneShj, g *ctl.PrimaryGit) bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if !w.reg[claim.wsID].has(claim) || reflect.DeepEqual(claim.Git, g) {
+		return false
+	}
+	claim.Git = g
+	return true
+}
+
+// facingGit は、ワークスペース id のサイドバーが相手にしている shj（facing）が知らせた git status。無ければ nil。
+func (w *wsManager) facingGit(id string) *ctl.PrimaryGit {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	x, st := w.list[id], w.reg[id]
+	if x == nil || x.Shj == nil || st == nil {
+		return nil
+	}
+	if c := st.shjIn(x.Shj.Pane); c != nil {
+		return c.Git
+	}
+	return nil
 }
 
 // shjOpenTimeout は shj の制御用ソケットに頼むときの待ち時間。

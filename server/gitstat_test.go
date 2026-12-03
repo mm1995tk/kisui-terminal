@@ -1,29 +1,67 @@
 package server
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strings"
 	"testing"
+
+	"github.com/mm1995tk/kisui-terminal/internal/ctl"
 )
 
-// kisui が自分で動かす git は、リポジトリの設定にあるコマンド（core.fsmonitor）を動かさない。
-func TestReadGitDoesNotRunRepositoryCommands(t *testing.T) {
-	root := t.TempDir()
-	gitInit(t, root)
-	write(t, filepath.Join(root, "a.txt"), "a")
-	gitDo(t, root, "add", "a.txt")
-	gitDo(t, root, "commit", "-qm", "init")
-	marker := filepath.Join(t.TempDir(), "ran")
-	gitDo(t, root, "config", "core.fsmonitor", "touch "+marker+"; true")
-	write(t, filepath.Join(root, "b.txt"), "b")
+// kisui は git を動かさない。git の印は shj が知らせる git status から作る（フォルダの設定のコマンドを、shj の信頼の
+// 確かめの外で動かさないため）。
+func TestServerRunsNoGit(t *testing.T) {
+	files, err := filepath.Glob("*.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	runsGit := regexp.MustCompile(`exec\.Command(Context)?\([^)]*"git"`)
+	for _, f := range files {
+		if strings.HasSuffix(f, "_test.go") {
+			continue
+		}
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if runsGit.Match(b) {
+			t.Errorf("%s runs git", f)
+		}
+	}
+}
 
-	if _, ok := readGit(root); !ok {
-		t.Fatal("readGit: not a repository")
+// shj が知らせた git status（絶対パス）を、ワークスペースのルートからの印にする。ルートの外は捨てる。
+func TestGitFromShj(t *testing.T) {
+	root := t.TempDir()
+	if _, ok := gitFromShj(root, nil); ok {
+		t.Fatal("marks without a shj")
 	}
-	if _, _, ok := aheadBehind(root); ok {
-		t.Fatal("aheadBehind: no upstream, want ok == false")
+	g, ok := gitFromShj(root, &ctl.PrimaryGit{
+		Status: map[string]string{
+			filepath.Join(root, "a.txt"):        " M",
+			filepath.Join(root, "dir", "b.txt"): "??",
+			filepath.Join(root, "c.txt"):        "UU",
+			filepath.Join(root, "d.txt"):        "R ",
+			filepath.Dir(root) + "/out.txt":     " M",
+			"rel.txt":                           " M",
+			filepath.Join(root, "bad.txt"):      "M",
+		},
+		Ignored: []string{filepath.Join(root, "build"), filepath.Join(filepath.Dir(root), "x")},
+	})
+	if !ok {
+		t.Fatal("no marks")
 	}
-	if _, err := os.Stat(marker); err == nil {
-		t.Fatal("a command in the repository's config ran")
+	want := map[string]string{"a.txt": "M", "dir/b.txt": "?", "c.txt": "U", "d.txt": "R"}
+	if !maps.Equal(g.marks, want) {
+		t.Errorf("marks: %v", g.marks)
+	}
+	if !g.dirs["dir"] || len(g.dirs) != 1 {
+		t.Errorf("dirs: %v", g.dirs)
+	}
+	if !g.isIgnored("build/x.o") || len(g.ignored) != 1 {
+		t.Errorf("ignored: %v", g.ignored)
 	}
 }

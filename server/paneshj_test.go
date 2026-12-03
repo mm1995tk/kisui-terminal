@@ -6,6 +6,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -118,14 +119,32 @@ func TestShjOfEveryPaneFollowsFocus(t *testing.T) {
 
 	fileA, fileB := filepath.Join(repo, "a.go"), filepath.Join(repo2, "b.go")
 	sendFile(t, connA, ctl.PrimaryFile{File: fileA})
-	sendFile(t, connB, ctl.PrimaryFile{File: fileB, Diff: &ctl.PrimaryDiff{Files: []ctl.DiffFile{{Path: fileB, Status: "modified"}}}})
+	gitB := &ctl.PrimaryGit{Status: map[string]string{fileB: " M"}}
+	sendFile(t, connB, ctl.PrimaryFile{File: fileB, Diff: &ctl.PrimaryDiff{Files: []ctl.DiffFile{{Path: fileB, Status: "modified"}}}, Git: gitB})
 	waitFor(t, "file of the focused shj", func() bool { p := primaryShjOf(t, c, id); return p != nil && p.File == fileA })
 	waitFor(t, "state of the other shj", func() bool {
 		srv.ws.mu.Lock()
 		defer srv.ws.mu.Unlock()
 		x := srv.ws.reg[id].shjIn(second)
-		return x != nil && x.File == fileB && x.Diff != nil
+		return x != nil && x.File == fileB && x.Diff != nil && x.Git != nil
 	})
+	// 引き継ぎ（serve の入れ替え）のあとも、shj が知らせた git status（ファイルツリーの印）は残る
+	var st handoverState
+	srv.collectWorkspaces(&st)
+	data, err := json.Marshal(&st)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var st2 handoverState
+	if err := json.Unmarshal(data, &st2); err != nil {
+		t.Fatal(err)
+	}
+	next := &Server{}
+	next.ws = newWSManager(next)
+	next.adoptWorkspaces(&st2)
+	if x := next.ws.reg[id].shjIn(second); x == nil || !reflect.DeepEqual(x.Git, gitB) {
+		t.Fatalf("git status after the handover: %+v", x)
+	}
 
 	open := func(path string) error {
 		return c.Call(ctx, "shj.open", map[string]any{"workspaceId": id, "path": path}, nil)
