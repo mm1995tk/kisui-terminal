@@ -11,6 +11,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -28,6 +30,7 @@ type proxyStarted struct {
 	WorkspaceID string          `json:"workspaceId"`
 	Port        int             `json:"port"`
 	Recording   bool            `json:"recording"`
+	CACert      string          `json:"caCert"`
 	Flows       []proxy.Summary `json:"flows"`
 }
 
@@ -503,5 +506,23 @@ func TestProxyHoldAndRelease(t *testing.T) {
 	}
 	if sc := srv.proxy.get(st.Scope); sc == nil || sc.px.Holding() {
 		t.Error("still holding after the window left")
+	}
+}
+
+// 内蔵ブラウザのタブが、この認証局に連なる証明書だけを受け入れられるよう、proxy.start と proxy.list は認証局の証明書を返す。
+func TestProxyStartReturnsTheCACertificate(t *testing.T) {
+	_, sock, dir := startProxyServe(t, nil)
+	c, _ := termClient(t, sock)
+	r := proxyStart(t, c, map[string]any{"scope": "browser:tab1"})
+	want, err := os.ReadFile(filepath.Join(dir, "proxy-ca.pem"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.CACert != string(want) {
+		t.Fatalf("caCert = %q, want the CA certificate", r.CACert)
+	}
+	scopes := proxyScopes(t, c)
+	if len(scopes) != 1 || scopes[0].CACert != string(want) {
+		t.Fatalf("proxy.list: %+v", scopes)
 	}
 }

@@ -311,7 +311,7 @@ export function createProxy(deps: {
         if (s.browserTab !== undefined)
           setTabs((t) =>
             updateTab(t, s.browserTab!, {
-              proxy: { scope: r.scope, port: r.port },
+              proxy: { scope: r.scope, port: r.port, ca: r.caCert },
             }),
           );
       });
