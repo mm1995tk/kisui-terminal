@@ -270,6 +270,7 @@ function MainWindow(props: {
     els,
     browser,
     focus: workspaces.focus,
+    currentId: workspaces.currentId,
     workspaces: sessions.workspaces,
     treeVersion: fileTree.treeVersion,
     shownBrowserTab: pages.shownBrowserTab,

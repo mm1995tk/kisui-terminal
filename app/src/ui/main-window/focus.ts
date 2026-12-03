@@ -16,6 +16,7 @@ import {
   explorerRow,
   startFocusStep,
 } from "./sidebar/file-tree/explorerFocus.ts";
+import { startTerminalFocus } from "./startTerminalFocus.ts";
 
 /** createFocus が返す、キーの行き先を移す操作。 */
 export type FocusUi = ReturnType<typeof createFocus>;
@@ -26,6 +27,8 @@ export function createFocus(deps: {
   /** 内蔵ブラウザのタブを使うか（設定の [gui.browser] enabled） */
   browser: boolean;
   focus: Accessor<WorkspaceFocus | null>;
+  /** いま居るワークスペースの id（無ければ null）。起動して最初に入ったときに、ターミナルにキーを向ける（#596） */
+  currentId: Accessor<string | null>;
   workspaces: Accessor<Record<string, Workspace[]>>;
   /** ツリーの中身が変わるたびに進む数 */
   treeVersion: Accessor<number>;
@@ -92,6 +95,15 @@ export function createFocus(deps: {
    */
   let startFocus: { target: string; id: WorkspaceId; off: () => void } | null =
     null;
+  /** 利用者のキー・ポインタの入力を見張る（起動の直後の自動のフォーカスを、入力で取り消すため）。返す関数でやめる。 */
+  function watchUserInput(cb: () => void): () => void {
+    window.addEventListener("keydown", cb, true);
+    window.addEventListener("pointerdown", cb, true);
+    return () => {
+      window.removeEventListener("keydown", cb, true);
+      window.removeEventListener("pointerdown", cb, true);
+    };
+  }
   function cancelStartFocus() {
     startFocus?.off();
     startFocus = null;
@@ -102,16 +114,13 @@ export function createFocus(deps: {
     // 閉じているサイドバーは、起動した直後の自動のフォーカスでは開かない（開けるのは、利用者がツリーへ移る操作だけ）
     if (!untrack(sidebarOpen)) return;
     cancelStartFocus();
-    const cancel = () => cancelStartFocus();
-    window.addEventListener("keydown", cancel, true);
-    window.addEventListener("pointerdown", cancel, true);
-    const timer = window.setTimeout(cancel, 3000);
+    const stopInput = watchUserInput(() => cancelStartFocus());
+    const timer = window.setTimeout(() => cancelStartFocus(), 3000);
     startFocus = {
       target,
       id,
       off: () => {
-        window.removeEventListener("keydown", cancel, true);
-        window.removeEventListener("pointerdown", cancel, true);
+        stopInput();
         window.clearTimeout(timer);
       },
     };
@@ -222,6 +231,41 @@ export function createFocus(deps: {
       }),
     );
   }
+
+  // 起動した直後、最初にワークスペースに入ったときの 1 回だけ、そのワークスペースのターミナルにキーを向ける（#596）。
+  // ターミナルが開く（term.open）まで 1 フレームごとに試し、利用者が先に押した・打ったら、あとから横取りしない
+  let startTermFocusDone = false;
+  let stopStartTermFocus: (() => void) | undefined;
+  createEffect(
+    on(deps.currentId, (id) => {
+      if (id === null || startTermFocusDone) return;
+      startTermFocusDone = true;
+      stopStartTermFocus = startTerminalFocus({
+        nextFrame: (cb) => {
+          const h = requestAnimationFrame(cb);
+          return () => cancelAnimationFrame(h);
+        },
+        onUserInput: watchUserInput,
+        tryFocus: () => {
+          // ブラウザのタブ・DB のタブ・空のワークスペースは、focusTerminal が向け先を決める（待ちも持つ）
+          if (
+            untrack(shownBrowserTab) ||
+            untrack(deps.shownDbTab) ||
+            untrack(deps.emptyShown)
+          ) {
+            focusTerminal();
+            return "done";
+          }
+          // キーが body にある（誰も向けていない）あいだだけ向ける。ツリーなど、ほかの自動のフォーカスが先に向けたなら、取り返さない
+          const a = document.activeElement;
+          if (a && a !== document.body) return "done";
+          focusActiveTerminal?.();
+          return els.main?.contains(document.activeElement) ? "done" : "retry";
+        },
+      });
+    }),
+  );
+  onCleanup(() => stopStartTermFocus?.());
 
   return {
     focusTerminal,
