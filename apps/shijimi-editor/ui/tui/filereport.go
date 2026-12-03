@@ -35,6 +35,9 @@ func (a *App) reportFile() {
 	}
 	pf.Diff = d
 	pf.Restricted = a.Restricted
+	if a.Explorer != nil {
+		pf.Git = a.Explorer.GitReport()
+	}
 	if a.reported && reflect.DeepEqual(pf, a.reportedFile) {
 		return
 	}

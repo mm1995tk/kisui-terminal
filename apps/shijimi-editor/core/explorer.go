@@ -3,8 +3,13 @@ package core
 import (
 	"os"
 	"path/filepath"
+	"reflect"
+	"slices"
 	"sort"
 	"strings"
+	"unicode/utf8"
+
+	"github.com/mm1995tk/shijimi-editor/core/ctl"
 )
 
 // Node is a file or directory in the file tree.
@@ -30,6 +35,10 @@ type Explorer struct {
 	// A directory entry stands for everything under it.
 	ignored map[string]bool
 	Icons   bool // Nerd Font icons; off falls back to ▸/▾
+	// report is the same status for a GUI (ctl.PrimaryFile.Git). It is a new
+	// value only when the status changes, so that the one already told is
+	// found equal without comparing it.
+	report *ctl.PrimaryGit
 }
 
 // NewExplorer is the file tree of root, with root expanded.
@@ -244,6 +253,8 @@ func (e *Explorer) IsIgnored(n *Node) bool {
 func (e *Explorer) loadGitStatus() {
 	e.Git = map[string]string{}
 	e.ignored = map[string]bool{}
+	var report *ctl.PrimaryGit
+	defer func() { e.setReport(report) }()
 	topDir, err := gitTop(e.root.Path)
 	if err != nil {
 		return
@@ -257,6 +268,8 @@ func (e *Explorer) loadGitStatus() {
 			return
 		}
 	}
+	report = &ctl.PrimaryGit{Status: map[string]string{}}
+	budget := maxGitBytes
 	parts := strings.Split(string(out), "\x00")
 	for i := 0; i < len(parts); i++ {
 		p := parts[i]
@@ -268,8 +281,17 @@ func (e *Explorer) loadGitStatus() {
 			i++ // the original path follows
 		}
 		if xy == "!!" {
-			e.ignored[filepath.Join(topDir, strings.TrimSuffix(path, "/"))] = true
+			abs := filepath.Join(topDir, strings.TrimSuffix(path, "/"))
+			e.ignored[abs] = true
+			if n := jsonLen(abs); len(report.Ignored) < maxGitMarks && budget >= n {
+				budget -= n
+				report.Ignored = append(report.Ignored, abs)
+			}
 			continue
+		}
+		if abs := filepath.Join(topDir, path); len(report.Status) < maxGitMarks && budget >= jsonLen(abs) {
+			budget -= jsonLen(abs)
+			report.Status[abs] = xy
 		}
 		letter := "M"
 		switch {
@@ -291,6 +313,48 @@ func (e *Explorer) loadGitStatus() {
 		}
 	}
 }
+
+// maxGitMarks is how many entries each part of ctl.PrimaryGit has at most,
+// like maxDiffFiles for the list of changes.
+const maxGitMarks = 5000
+
+// maxGitBytes is how many bytes the paths of ctl.PrimaryGit take in JSON at
+// most in all, so that the line stays far under its limit however long the
+// paths are.
+const maxGitBytes = 1 << 20
+
+// jsonLen is at most how many bytes s takes as a JSON string: a byte that JSON
+// escapes (a control character, ", \, <, > and &, or one that is not UTF-8)
+// takes up to 6.
+func jsonLen(s string) int {
+	n := 2
+	for i := 0; i < len(s); {
+		r, size := utf8.DecodeRuneInString(s[i:])
+		switch {
+		case r == utf8.RuneError && size == 1, r < 0x20, r == '"', r == '\\', r == '<', r == '>', r == '&', r == 0x2028, r == 0x2029:
+			n += 6
+		default:
+			n += size
+		}
+		i += size
+	}
+	return n
+}
+
+// setReport keeps the status for a GUI, and the value already kept when the
+// status is the same.
+func (e *Explorer) setReport(r *ctl.PrimaryGit) {
+	if r != nil {
+		slices.Sort(r.Ignored)
+	}
+	if !reflect.DeepEqual(r, e.report) {
+		e.report = r
+	}
+}
+
+// GitReport is the git status of the folder of the tree for a GUI, or nil when
+// the folder is not in a git repository.
+func (e *Explorer) GitReport() *ctl.PrimaryGit { return e.report }
 
 // IsDir reports whether n is a directory.
 func (n *Node) IsDir() bool { return n.isDir }
