@@ -232,7 +232,7 @@ pub(crate) fn fill_window(app: &tauri::AppHandle, label: &str) -> tauri::Result<
 /// メインの Window は見えない状態で作り（tauri.conf.json の `visible: false`）、画面の最初の読み込みが終わってから見せる。
 /// 作った時点で見せると、WKWebView が最初に描くまでの間、Window が白く光る（#594）。
 fn show_main_window(app: &tauri::AppHandle) {
-    if let Some(w) = app.get_webview_window("main") {
+    if let Some(w) = app.get_window("main") {
         if !w.is_visible().unwrap_or(false) {
             let _ = w.show();
         }
@@ -406,4 +406,23 @@ fn main() {
                 }
             }
         });
+}
+
+#[cfg(test)]
+mod tests {
+    /// nightly の設定は `app.windows` を丸ごと置き換える（配列は重ねられない）ので、`title` のほかは普通の版と同じにしておく。
+    /// 食い違うと、nightly だけ Window が見えた状態で作られ、白く光る（#594）。
+    #[test]
+    fn nightly_window_matches_stable_except_title() {
+        let window = |f: &str| -> serde_json::Value {
+            let p = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(f);
+            let v: serde_json::Value = serde_json::from_slice(&std::fs::read(p).unwrap()).unwrap();
+            let mut w = v["app"]["windows"][0].clone();
+            w.as_object_mut().unwrap().remove("title");
+            w
+        };
+        let stable = window("tauri.conf.json");
+        assert_eq!(stable["visible"], false);
+        assert_eq!(stable, window("tauri.nightly.conf.json"));
+    }
 }
