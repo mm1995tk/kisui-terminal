@@ -19,7 +19,8 @@ func (a *Core) FocusedFirst() bool { return a.Pane == 0 }
 // DiffMode reports whether the diff mode is on.
 func (a *Core) DiffMode() bool { return a.Gd.On }
 
-// Completing reports whether the completion popup is open.
+// Completing reports whether the completion popup is open and still applies:
+// it belongs to the tab shown and the cursor is on its word (completionApplies).
 func (a *Core) Completing() bool { return a.completionApplies() }
 
 // Hovering reports whether a hover popup is open.

@@ -206,9 +206,10 @@ type Diagnostic struct {
 // Status は状態行。文言はキーと値の msg.Msg で持ち、訳すのは UI（TUI は描くとき、server は送る直前）。左（モード・領域・ブランチ・診断・メッセージ）と
 // 右（位置・字下げ・言語・版）に分かれる。右は Position が空なら（テキスト以外のとき）出さない。
 type Status struct {
-	Mode    string `json:"mode"`              // モードの表示（"NOR" など）。空ならモードの欄を出さない
-	Pending string `json:"pending,omitempty"` // 途中まで押されたキー（"space" など）
-	Style   Style  `json:"style"`             // モードの色（StyleModeNormal など）
+	Mode    string  `json:"mode"`              // モードの表示（"NOR" など）。空ならモードの欄を出さない
+	Pending string  `json:"pending,omitempty"` // 途中まで押されたキー（"space" など）
+	Style   Style   `json:"style"`             // モードの色（StyleModeNormal など）
+	Tour    msg.Msg `json:"tour,omitzero"`     // ツアー（shj tour）の今の所（"TOUR 2/5"）。モードの右に StylePoint の地で出す。空ならツアーは無い
 
 	Pane        msg.Msg `json:"pane,omitzero"`        // キーを受けているエディタ以外の領域の名前
 	Restricted  msg.Msg `json:"restricted,omitzero"`  // 信頼していないフォルダを制限モードで開いているときの印

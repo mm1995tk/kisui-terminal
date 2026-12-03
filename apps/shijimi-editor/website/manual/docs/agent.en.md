@@ -187,6 +187,7 @@ This lets a shell command bound to a key of herdr run `shj exec ":sh hide"`, for
 | --- | --- |
 | `shj diff [path]` | Switch to diff mode (base `HEAD`). With a path, opens that file in diff view |
 | `shj point <path> <line>[-<last line>] [text]` | Point at lines of a file. See [Pointing at lines](#pointing-at-lines) |
+| `shj tour <file.json>` | Show a tour of places, which you step through. See [Tours](#tours) |
 
 !!! note "Removed commands"
     `shj open` and `shj status` were removed. They were replaced by the IDE integration's `openFile` and `getOpenEditors` / `getCurrentSelection`.
@@ -203,7 +204,39 @@ shj point server.go 35-37 "The request's context gets s.timeout and goes to the 
 - The lines turn yellow for 3 seconds, with a yellow band left of the line numbers. Lines of a diff turn yellow too.
 - The text appears in a bubble under the lines (above them when there is no room below), as wide as the pane, with the heading `AI`. It stays until you press the next key in the editor or the agent points again. `Esc` only closes it; any other key closes it and then works as usual. Without text, only the lines are lit.
 - The keys stay where they are: while the agent runs in the terminal panel, you go on talking to it.
-- Lines count from 1. Without a last line, it points at one line. A file that does not exist, or a line outside the file, is an error: `shj` writes it to standard error and exits with code 1.
+- Lines count from 1. Without a last line, it points at one line. A file that does not exist, a line outside the file, or an image, a video or a PDF is an error: `shj` writes it to standard error and exits with code 1.
+
+### Tours
+
+When an agent explains a pull request, it can line up the places it wants you to see as a tour, and you step through them at your own pace:
+
+```sh
+shj tour tour.json     # - reads the JSON from standard input
+```
+
+```json
+[
+  {"path": "server.go", "line": "35-37", "text": "The request's context gets s.timeout"},
+  {"path": "store.go",  "line": "12",    "text": "The list is sorted by name here"}
+]
+```
+
+- The tour starts at the first stop. Each stop is shown as [`shj point`](#pointing-at-lines) shows it: the file (or its diff) opens, the cursor goes to the first line and the text appears in a bubble with the heading `Tour 2/5`.
+- The lines of the stop stay yellow until you move to another stop.
+- The status line shows `TOUR 2/5` on yellow right of the mode, so that you know a tour is on and where you are, also after closing the bubble.
+- While the editor has the keys in Normal mode, the tour takes these keys before the editor (the usual `n` and `p` come back when the tour ends):
+
+| Key | Action |
+| --- | --- |
+| `n` | Go to the next stop. On the last stop, end the tour |
+| `p` | Go back to the previous stop |
+| `q` | End the tour |
+| `?` | Show the list of the tour's keys at the bottom right of the screen. `Esc` or `?` closes it |
+
+- The bubble shows the keys you can use there: no `p prev` on the first stop and no `n next` on the last. A stop without text still gets a bubble, with only its heading and keys.
+- `Esc` only closes the bubble. The tour goes on, and `n` / `p` show the bubble again.
+- Every stop is checked before the tour starts. When one cannot be shown (no such file, a line outside the file, an image, a video or a PDF), `shj` writes an error that names the stop and exits with code 1, and nothing changes. A new tour replaces the one running.
+- Paths are relative to the current directory, as in `shj point`.
 
 ## Inside herdr, tmux, zellij and cmux
 
@@ -217,6 +250,6 @@ The shell of the pane reports each command's exit code with `shj command-end <co
 shj skill install [destination]
 ```
 
-This writes a skill (`SKILL.md`) that describes how to use `shj diff`, `shj exec` and `shj point`.
+This writes a skill (`SKILL.md`) that describes how to use `shj diff`, `shj exec`, `shj point` and `shj tour`.
 If you omit the destination, it writes to `~/.claude/skills/shijimi/`.
 Claude Code reads this skill and becomes able to open diffs in shijimi.

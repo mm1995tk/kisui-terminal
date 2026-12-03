@@ -24,6 +24,7 @@ func Help() {
 	fmt.Println("       shj diff [path]")
 	fmt.Println(i18n.T("help.exec"))
 	fmt.Println(i18n.T("help.point"))
+	fmt.Println(i18n.T("help.tour"))
 	fmt.Println(i18n.T("help.skill"))
 	fmt.Println("       shj -v, --version")
 	fmt.Println(i18n.T("help.sub1") + ctl.EnvSocket + i18n.T("help.sub2"))

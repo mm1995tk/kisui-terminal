@@ -297,8 +297,7 @@ func (a *Core) AgentMouse(msg Mouse) ([]Effect, bool) {
 		if a.HoverAt != nil {
 			a.HoverText, a.HoverAt = "", nil
 		}
-		a.HoverSeq++
-		a.HoverWord = WordSpan{}
+		a.staleMouseHover()
 		a.HoverCell = ScreenPt{-1, -1}
 		a.hoverPosOK = false
 		return nil, true

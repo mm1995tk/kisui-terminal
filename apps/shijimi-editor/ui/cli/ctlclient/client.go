@@ -20,7 +20,7 @@ import (
 
 // Subcommands are matched before file paths; write "./diff" to open a file
 // with the same name.
-var Subcommands = []string{"diff", "exec", "command-end", "point", "skill"}
+var Subcommands = []string{"diff", "exec", "command-end", "point", "tour", "skill"}
 
 // IsSubcommand reports whether arg selects a subcommand.
 func IsSubcommand(arg string) bool {
@@ -176,6 +176,17 @@ func Run(args []string, stdout, stderr func(string)) int {
 			return 1
 		}
 		req = ctl.Request{Cmd: "point", Path: abs, Line: args[2], Text: strings.Join(args[3:], " ")}
+	case "tour":
+		if len(args) != 2 {
+			stderr(i18n.T("ctl.usage.tour"))
+			return 2
+		}
+		stops, err := readTour(args[1])
+		if err != nil {
+			stderr(err.Error())
+			return 1
+		}
+		req = ctl.Request{Cmd: "tour", Stops: stops}
 	case "skill":
 		return runSkill(args[1:], stdout, stderr)
 	default:

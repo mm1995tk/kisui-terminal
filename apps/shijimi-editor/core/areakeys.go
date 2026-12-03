@@ -26,11 +26,12 @@ const (
 	AreaSuggest       // the suggestion panel
 	AreaProposal      // a change an agent proposes
 	AreaSearch        // the search window (no `?` list: it shows its keys at its foot)
+	AreaTour          // a tour (shj tour), while the editor has the keys in Normal mode
 )
 
 // Areas is every place with its own keys.
 func Areas() []Area {
-	return []Area{AreaTree, AreaChanges, AreaCard, AreaSuggest, AreaProposal, AreaSearch}
+	return []Area{AreaTree, AreaChanges, AreaCard, AreaSuggest, AreaProposal, AreaSearch, AreaTour}
 }
 
 // areaTable is the table of a place: the heading of its `?` list and its rows.
@@ -65,6 +66,7 @@ func buildAreaTables() map[Area]areaTable {
 		AreaSuggest:  suggestTable(),
 		AreaProposal: proposalTable(),
 		AreaSearch:   searchTable(),
+		AreaTour:     tourTable(),
 	}
 }
 
@@ -291,6 +293,9 @@ func (a *Core) activeArea() Area {
 		return AreaChanges
 	case FocusAgent:
 		return AreaSuggest
+	}
+	if a.tourHasKeys() {
+		return AreaTour
 	}
 	return AreaNone
 }

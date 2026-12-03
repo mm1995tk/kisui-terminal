@@ -26,10 +26,11 @@ While in [diff mode](review.md), a header is added at the top and a help line ab
 On the left, from the left, it shows:
 
 1. The mode (when the editor has focus in Helix mode): `NOR` (normal), `INS` (insert), `SEL` (select). Keys you have pressed partway, such as `Space`, are shown too.
-2. The Git branch name (in the form `⎇ main`)
-3. When focus is not on the editor, the name of that place ("File tree", "Terminal", "Suggestions"; English in the Japanese screen too)
-4. The number of diagnostics (`● errors  ▲ warnings`)
-5. When the suggestions panel is not shown, the number of suggestions (`Suggestions N (Space i)`)
+2. Only during a tour, where you are in it, on yellow (in the form `TOUR 2/5`; see [Tours](agent.md#tours))
+3. The Git branch name (in the form `⎇ main`)
+4. When focus is not on the editor, the name of that place ("File tree", "Terminal", "Suggestions"; English in the Japanese screen too)
+5. The number of diagnostics (`● errors  ▲ warnings`)
+6. When the suggestions panel is not shown, the number of suggestions (`Suggestions N (Space i)`)
 
 On the right, it shows:
 

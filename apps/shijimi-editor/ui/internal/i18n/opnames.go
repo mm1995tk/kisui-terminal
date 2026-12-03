@@ -39,6 +39,7 @@ var operationNamePrefixes = []string{
 	"search.opt.",   // the toggles of the search window
 	"trust.choice.", // the answers to the question whether to trust the folder
 	"point.",        // the heading and the key hints of the bubble of a pointing (shj point)
+	"tour.",         // the heading and the key hints of the bubble of a tour (shj tour), and its mark on the status line
 }
 
 // operationNameKeys are the other keys that hold names of operations.

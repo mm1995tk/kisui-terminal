@@ -1,0 +1,280 @@
+package core
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/mm1995tk/shijimi-editor/core/ctl"
+	"github.com/mm1995tk/shijimi-editor/core/msg"
+)
+
+// tourCall sends "tour" and returns the reply with the Effects of the request.
+func tourCall(a *App, stops ...ctl.TourStop) (ctl.Response, []Effect) {
+	ch := make(chan CtlResponse, 1)
+	effs := a.Update(CtlRequest{Req: ctl.Request{Cmd: "tour", Stops: stops}, Reply: ch})
+	for _, e := range effs {
+		if rc, ok := e.(ReplyCtl); ok {
+			rc.To <- rc.Resp
+		}
+	}
+	return (<-ch).Wire(tt), effs
+}
+
+// tourApp is an editor with a.txt (100 lines) and b.txt (10 lines) open on
+// b.txt, the keys in the editor, and the paths of the two files.
+func tourApp(t *testing.T) (a *App, fa, fb string) {
+	t.Helper()
+	dir := t.TempDir()
+	fa, fb = filepath.Join(dir, "a.txt"), filepath.Join(dir, "b.txt")
+	os.WriteFile(fa, []byte(numbered(100)), 0o644)
+	os.WriteFile(fb, []byte(numbered(10)), 0o644)
+	a, _ = newTestCore(t, dir, fb, 100, 30)
+	resized(a, 100, 30)
+	a.Focus = FocusEditor
+	return a, fa, fb
+}
+
+// at checks that the tour shows stop i (0-based) of n at row of file.
+func at(t *testing.T, a *App, i, n int, file string, row int) {
+	t.Helper()
+	if a.Tour == nil || a.Tour.At != i || len(a.Tour.Stops) != n {
+		t.Fatalf("tour = %+v, want stop %d of %d", a.Tour, i, n)
+	}
+	tb := a.CurText()
+	if tb == nil || tb.Buf.Path != file || tb.Buf.Cur.Row != row {
+		t.Fatalf("stop %d: cur = %v", i, tb)
+	}
+	if _, _, ok := a.pointLit(tb); !ok {
+		t.Errorf("stop %d: the lines are not lit", i)
+	}
+	if got := a.StatusOf().Tour; got.Key != "tour.status" || got.String() != msg.T("tour.status", i+1, n).String() {
+		t.Errorf("stop %d: status = %v", i, got)
+	}
+	if a.Point.Title.String() != msg.T("tour.title", i+1, n).String() {
+		t.Errorf("stop %d: title = %v", i, a.Point.Title)
+	}
+}
+
+func TestTourStepsThroughItsStops(t *testing.T) {
+	a, fa, fb := tourApp(t)
+	r, effs := tourCall(a,
+		ctl.TourStop{Path: fa, Line: "50-52", Text: "one"},
+		ctl.TourStop{Path: fb, Line: "3", Text: "two"},
+		ctl.TourStop{Path: fa, Line: "10", Text: "three"})
+	if !r.OK {
+		t.Fatalf("tour: %+v", r)
+	}
+	if _, ok := fadeTimer(effs); ok {
+		t.Error("the light of a stop fades")
+	}
+	at(t, a, 0, 3, fa, 49)
+	if h := a.Point.Hint.String(); !strings.Contains(h, "tour.key.next") || strings.Contains(h, "tour.key.prev") || !strings.Contains(h, "tour.key.end") {
+		t.Errorf("first stop hint = %s", h)
+	}
+	// p on the first stop does nothing (and does not paste)
+	text := a.CurText().Buf.Text()
+	keys(a, "p")
+	at(t, a, 0, 3, fa, 49)
+	if a.CurText().Buf.Text() != text {
+		t.Error("p pasted during the tour")
+	}
+	keys(a, "n")
+	at(t, a, 1, 3, fb, 2)
+	if h := a.Point.Hint.String(); !strings.Contains(h, "tour.key.next") || !strings.Contains(h, "tour.key.prev") {
+		t.Errorf("middle stop hint = %s", h)
+	}
+	// Esc closes the bubble only; the tour, the light and n stay, and n shows the bubble again
+	keys(a, "esc")
+	if a.Tour == nil || a.Point == nil || a.Point.Bubble || !a.Point.Lit {
+		t.Fatalf("Esc: tour=%v point=%+v", a.Tour, a.Point)
+	}
+	keys(a, "j") // another key goes on to the editor
+	if a.CurText().Buf.Cur.Row != 3 || a.Tour == nil {
+		t.Fatalf("j: row %d tour %v", a.CurText().Buf.Cur.Row, a.Tour)
+	}
+	keys(a, "n")
+	at(t, a, 2, 3, fa, 9)
+	if !a.Point.Bubble {
+		t.Error("n did not show the bubble again")
+	}
+	if h := a.Point.Hint.String(); strings.Contains(h, "tour.key.next") {
+		t.Errorf("last stop hint = %s", h)
+	}
+	keys(a, "p")
+	at(t, a, 1, 3, fb, 2)
+	keys(a, "n", "n") // n on the last stop ends the tour
+	if a.Tour != nil || a.Point != nil || !a.StatusOf().Tour.IsZero() {
+		t.Fatalf("n on the last stop: tour=%v point=%v", a.Tour, a.Point)
+	}
+	// n and p are the editor's again
+	a.CurText().Buf.SetCursor(0, 0, false)
+	keys(a, "y", "p")
+	if a.CurText().Buf.Text() == text {
+		t.Error("p does not paste after the tour")
+	}
+}
+
+func TestTourKeysAreTheEditorsOnlyInNormalMode(t *testing.T) {
+	a, fa, _ := tourApp(t)
+	if r, _ := tourCall(a, ctl.TourStop{Path: fa, Line: "3"}, ctl.TourStop{Path: fa, Line: "5"}); !r.OK {
+		t.Fatalf("tour: %+v", r)
+	}
+	keys(a, "i", "n", "esc")
+	if a.Tour.At != 0 || !strings.HasPrefix(string(a.CurText().Buf.Lines[2]), "n") {
+		t.Errorf("n in insert mode: at %d, line %q", a.Tour.At, string(a.CurText().Buf.Lines[2]))
+	}
+	a.Focus = FocusExplorer
+	keys(a, "q")
+	if a.Tour == nil {
+		t.Error("q in the file tree ended the tour")
+	}
+	a.Focus = FocusEditor
+	keys(a, "q")
+	if a.Tour != nil {
+		t.Error("q in the editor did not end the tour")
+	}
+}
+
+func TestTourKeyHelp(t *testing.T) {
+	a, fa, _ := tourApp(t)
+	tourCall(a, ctl.TourStop{Path: fa, Line: "3"}, ctl.TourStop{Path: fa, Line: "5"}, ctl.TourStop{Path: fa, Line: "7"})
+	checkHelp(t, a, AreaTour)
+	label := func(key string) string {
+		_, items, _ := a.KeyHelp()
+		for _, it := range items {
+			if it.Key == key {
+				return it.Label
+			}
+		}
+		return ""
+	}
+	keys(a, "?")
+	if label("n") != "areakey.tour.next" || label("p") != "" || label("q") != "areakey.tour.end" {
+		t.Errorf("first stop: n=%q p=%q q=%q", label("n"), label("p"), label("q"))
+	}
+	keys(a, "n") // closes the list and goes on
+	if helpKeys(a) != nil || a.Tour.At != 1 {
+		t.Fatalf("n with the list open: list %v at %d", helpKeys(a), a.Tour.At)
+	}
+	keys(a, "n", "?")
+	if label("n") != "areakey.tour.end" || label("p") != "areakey.tour.prev" {
+		t.Errorf("last stop: n=%q p=%q", label("n"), label("p"))
+	}
+	keys(a, "esc", "q")
+	if a.activeArea() == AreaTour {
+		t.Error("the tour has the keys after it ended")
+	}
+}
+
+// Every stop is checked before anything changes: a stop that cannot be shown
+// is an error that names it, and the tour that was running goes on.
+func TestTourRefusesAStopThatIsNotThere(t *testing.T) {
+	a, fa, fb := tourApp(t)
+	if r, _ := tourCall(a, ctl.TourStop{Path: fb, Line: "2"}, ctl.TourStop{Path: fb, Line: "4"}); !r.OK {
+		t.Fatalf("tour: %+v", r)
+	}
+	keys(a, "n")
+	for _, c := range []struct {
+		stops []ctl.TourStop
+		want  string
+	}{
+		{nil, "ctl.tour.empty()"},
+		{[]ctl.TourStop{{Path: fa, Line: "1"}, {Path: fa, Line: "102"}}, "ctl.tour.stop(2)ctl.point.outside(102, a.txt, 101)"},
+		{[]ctl.TourStop{{Path: fa, Line: "x"}}, "ctl.tour.stop(1)ctl.point.badline(x)"},
+		{[]ctl.TourStop{{Path: fa, Line: "1"}, {Path: "a.txt", Line: "1"}}, "ctl.tour.stop(2)ctl.cantopen()a.txt"},
+		{[]ctl.TourStop{{Path: filepath.Join(filepath.Dir(fa), "nosuch"), Line: "1"}}, "ctl.tour.stop(1)ctl.point.nofile(nosuch)"},
+	} {
+		r, _ := tourCall(a, c.stops...)
+		if r.OK || r.Error != c.want {
+			t.Errorf("%v: %+v, want %q", c.stops, r, c.want)
+		}
+	}
+	at(t, a, 1, 2, fb, 3)
+	if len(a.Tabs) != 1 {
+		t.Errorf("a refused tour opened a tab: %d", len(a.Tabs))
+	}
+
+	// a new tour replaces the one running
+	if r, _ := tourCall(a, ctl.TourStop{Path: fa, Line: "20", Text: "new"}); !r.OK {
+		t.Fatalf("tour: %+v", r)
+	}
+	at(t, a, 0, 1, fa, 19)
+	if h := a.Point.Hint.String(); strings.Contains(h, "tour.key.next") || strings.Contains(h, "tour.key.prev") {
+		t.Errorf("a tour of one stop: hint = %s", h)
+	}
+}
+
+// A pointing during a tour shows itself; the tour goes on, and ending it does
+// not put out the pointing.
+func TestPointDuringATour(t *testing.T) {
+	a, fa, fb := tourApp(t)
+	tourCall(a, ctl.TourStop{Path: fa, Line: "3"}, ctl.TourStop{Path: fa, Line: "5"})
+	if r, _ := pointCall(a, fb, "2", "look"); !r.OK {
+		t.Fatalf("point: %+v", r)
+	}
+	if a.Tour == nil || a.Point.Path != fb {
+		t.Fatalf("tour=%v point=%+v", a.Tour, a.Point)
+	}
+	keys(a, "esc", "q")
+	if a.Tour != nil || a.Point == nil || !a.Point.Lit {
+		t.Errorf("q: tour=%v point=%+v", a.Tour, a.Point)
+	}
+}
+
+// An image, a video or a PDF is not a stop: the tour is refused before
+// anything opens, and the tour that was running goes on.
+func TestTourRefusesAStopThatIsNotText(t *testing.T) {
+	a, fa, fb := tourApp(t)
+	if r, _ := tourCall(a, ctl.TourStop{Path: fb, Line: "2"}, ctl.TourStop{Path: fb, Line: "4"}); !r.OK {
+		t.Fatalf("tour: %+v", r)
+	}
+	dir := filepath.Dir(fa)
+	for _, name := range []string{"pic.png", "clip.mp4", "doc.pdf"} {
+		f := filepath.Join(dir, name)
+		os.WriteFile(f, []byte("1\n2\n3\n"), 0o644) // lines enough to count
+		r, _ := tourCall(a, ctl.TourStop{Path: fa, Line: "1"}, ctl.TourStop{Path: f, Line: "2"})
+		if want := "ctl.tour.stop(2)ctl.cantopen()" + name; r.OK || r.Error != want {
+			t.Errorf("%s: %+v, want %q", name, r, want)
+		}
+		if r, _ := pointCall(a, f, "1", ""); r.OK {
+			t.Errorf("point %s: %+v", name, r)
+		}
+	}
+	at(t, a, 0, 2, fb, 1)
+	if len(a.Tabs) != 1 {
+		t.Errorf("a refused stop opened a tab: %d", len(a.Tabs))
+	}
+}
+
+// A stop without text still has a bubble, with its heading and keys only: the
+// bubble is where the person sees where the tour is and how to go on.
+func TestTourStopWithoutTextHasABareBubble(t *testing.T) {
+	a, fa, _ := tourApp(t)
+	if r, _ := tourCall(a, ctl.TourStop{Path: fa, Line: "50"}, ctl.TourStop{Path: fa, Line: "60", Text: "x"}); !r.OK {
+		t.Fatalf("tour: %+v", r)
+	}
+	tb := a.CurText()
+	if s, e, ok := a.PointBubble(tb); !ok || s != 49 || e != 49 {
+		t.Fatalf("bubble = %d %d %v", s, e, ok)
+	}
+	ov := a.PointOverlay(40, 5)
+	if len(ov.Lines) != 0 || ov.Title.Key != "tour.title" || !strings.Contains(ov.Hint.String(), "tour.key.next") {
+		t.Errorf("overlay = %+v", ov)
+	}
+	// Esc closes it as any bubble, and n / p show it again
+	keys(a, "esc")
+	if a.Point.Bubble {
+		t.Error("Esc did not close the bubble")
+	}
+	keys(a, "n", "p")
+	if !a.Point.Bubble {
+		t.Error("p did not show the bubble again")
+	}
+	// shj point without text still has no bubble
+	pointCall(a, fa, "3", "")
+	if _, _, ok := a.PointBubble(a.CurText()); ok {
+		t.Error("a pointing without text has a bubble")
+	}
+}

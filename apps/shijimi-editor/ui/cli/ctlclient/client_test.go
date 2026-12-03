@@ -3,6 +3,7 @@ package ctlclient
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -13,7 +14,7 @@ import (
 )
 
 func TestIsSubcommand(t *testing.T) {
-	for _, s := range []string{"diff", "exec", "command-end", "point", "skill"} {
+	for _, s := range []string{"diff", "exec", "command-end", "point", "tour", "skill"} {
 		if !IsSubcommand(s) {
 			t.Errorf("%s should be a subcommand", s)
 		}
@@ -297,7 +298,7 @@ func TestRunPoint(t *testing.T) {
 		t.Fatalf("out=%v err=%v", out, errOut)
 	}
 	abs, _ := filepath.Abs("a.go")
-	if got != (ctl.Request{Cmd: "point", Path: abs, Line: "3-5", Text: "the words"}) {
+	if !reflect.DeepEqual(got, ctl.Request{Cmd: "point", Path: abs, Line: "3-5", Text: "the words"}) {
 		t.Errorf("request = %+v", got)
 	}
 	if Run([]string{"point", "a.go", "4"}, o, e) != 0 || got.Text != "" {
@@ -308,5 +309,55 @@ func TestRunPoint(t *testing.T) {
 	}
 	if Run([]string{"point", "a.go"}, o, e) != 2 {
 		t.Error("a missing line should be a usage error")
+	}
+}
+
+func TestRunTour(t *testing.T) {
+	dir := t.TempDir()
+	sock := filepath.Join(dir, "s.sock")
+	var got ctl.Request
+	srv, err := core.ListenCtl(sock, func(r ctl.Request) ctl.Response {
+		got = r
+		return ctl.Response{OK: true}
+	}, i18n.Text)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer srv.Close()
+	t.Setenv(ctl.EnvSocket, sock)
+	var out, errOut []string
+	o := func(s string) { out = append(out, s) }
+	e := func(s string) { errOut = append(errOut, s) }
+
+	f := filepath.Join(dir, "tour.json")
+	os.WriteFile(f, []byte(`[{"path": "a.go", "line": "35-37", "text": "the words"}, {"path": "/abs/b.go", "line": 12}]`), 0o644)
+	if Run([]string{"tour", f}, o, e) != 0 || len(out) != 0 {
+		t.Fatalf("out=%v err=%v", out, errOut)
+	}
+	abs, _ := filepath.Abs("a.go")
+	want := ctl.Request{Cmd: "tour", Stops: []ctl.TourStop{
+		{Path: abs, Line: "35-37", Text: "the words"},
+		{Path: "/abs/b.go", Line: "12"},
+	}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("request = %+v", got)
+	}
+
+	// - reads standard input
+	stdin = strings.NewReader(`[{"path": "c.go", "line": "1"}]`)
+	defer func() { stdin = os.Stdin }()
+	if Run([]string{"tour", "-"}, o, e) != 0 || len(got.Stops) != 1 || got.Stops[0].Path != filepath.Join(filepath.Dir(abs), "c.go") {
+		t.Errorf("stdin: %+v, err=%v", got, errOut)
+	}
+
+	for _, bad := range []string{`{"path": "a.go"}`, `not json`, `[{"line": "3"}]`} {
+		os.WriteFile(f, []byte(bad), 0o644)
+		got = ctl.Request{}
+		if Run([]string{"tour", f}, o, e) != 1 || got.Cmd != "" {
+			t.Errorf("%s: should fail before sending", bad)
+		}
+	}
+	if Run([]string{"tour"}, o, e) != 2 || Run([]string{"tour", "a", "b"}, o, e) != 2 {
+		t.Error("a missing or extra argument should be a usage error")
 	}
 }

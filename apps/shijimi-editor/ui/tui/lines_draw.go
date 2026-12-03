@@ -72,6 +72,12 @@ func drawStatus(s screen.Status, ov *screen.Overlay, w int) string {
 		prefix = modeStyleOf(s.Style).Render(label)
 		prefixW = ansi.StringWidth(label)
 	}
+	if !s.Tour.IsZero() {
+		// the tour and its stop, also when the bubble is closed (#698)
+		label := " " + tr(s.Tour) + " "
+		prefix += bgfg(cPoint, cEditorBg).Bold(true).Render(label)
+		prefixW += ansi.StringWidth(label)
+	}
 	var leftParts []string
 	if !s.Restricted.IsZero() {
 		leftParts = append(leftParts, tr(s.Restricted))

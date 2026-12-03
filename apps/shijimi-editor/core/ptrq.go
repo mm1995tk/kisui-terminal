@@ -82,14 +82,21 @@ func (a *Core) ClickSide(sy int, double bool) []Effect {
 // pointer (it hangs from the character under it, not from the cursor).
 func (a *Core) HoverByPointer() bool { return a.HoverAt != nil }
 
+// staleMouseHover drops a mouse hover that is pending: the reply or the
+// timer of the word the pointer rested on is for a place that is gone, and
+// the word is forgotten so that resting on it again asks anew.
+func (a *Core) staleMouseHover() {
+	a.HoverSeq++
+	a.HoverWord = WordSpan{}
+}
+
 // CloseHover closes the hover popup.
 func (a *Core) CloseHover() { a.HoverText, a.HoverAt = "", nil }
 
 // PointerMoved ends the pointer's hover: a pending one is stale, the word it
 // belonged to and the cell it rested on are forgotten, and an open popup closes.
 func (a *Core) PointerMoved() {
-	a.HoverSeq++
-	a.HoverWord = WordSpan{}
+	a.staleMouseHover()
 	a.HoverCell = ScreenPt{-1, -1}
 	a.hoverPosOK = false
 	a.CloseHover()
@@ -142,8 +149,7 @@ func (a *Core) PointerRests(pos buffer.Pos, word WordSpan, ok, inBox bool) []Eff
 	} else if ok && word == a.HoverWord {
 		return nil // the timer for this word is already running
 	}
-	a.HoverSeq++
-	a.HoverWord = WordSpan{}
+	a.staleMouseHover()
 	if !ok {
 		return nil
 	}

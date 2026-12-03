@@ -95,9 +95,9 @@ type Screen struct {
     AckSeq  uint64      // どの入力（Input.Seq）までがこの画面に入っているか
     Focus   Region      // 今キーを受ける領域
     Files   *Files      // ファイルの欄
-    Status  Status      // 状態行（モード、メッセージ、ブランチ、診断の数 …）
+    Status  Status      // 状態行（モード、ツアーの今の所（shj tour。#698）、メッセージ、ブランチ、診断の数 …）
     Cmdline *Cmdline    // ":" と "/" の入力行。無ければ nil
-    Overlay []Overlay   // 補完・ホバー・シグネチャ・確認・パレット・メニュー・レビューカード・検索の窓・エージェントの変更の承認の窓・指差しの吹き出し（shj point。#697）
+    Overlay []Overlay   // 補完・ホバー・シグネチャ・確認・パレット・メニュー・レビューカード・検索の窓・エージェントの変更の承認の窓・指差しの吹き出し（shj point。#697。ツアー（shj tour。#698）の所も同じ）
 }
 
 type Files struct {

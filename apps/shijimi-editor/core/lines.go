@@ -51,6 +51,7 @@ func (a *Core) StatusOf() screen.Status {
 			s.Pending = p
 		}
 	}
+	s.Tour = a.TourStatus()
 	if a.Restricted {
 		s.Restricted = msg.T("trust.status")
 	}

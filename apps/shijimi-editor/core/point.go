@@ -29,11 +29,25 @@ const pointFade = 3 * time.Second
 type Pointer struct {
 	Path       string  // the file, an absolute path
 	Start, End int     // the lines, 0-based, End included
-	Text       string  // the words of the bubble; "" = no bubble
+	Text       string  // the words of the bubble; "" = none (no bubble then, unless Bare)
 	Title      msg.Msg // the heading on the bubble's top border
 	Hint       msg.Msg // the keys on the bubble's bottom border
 	Lit        bool    // the lines are lit
 	Bubble     bool    // the bubble is shown
+	Bare       bool    // the bubble is shown also without text, with its heading and keys only (a stop of a tour)
+}
+
+// hasBubble reports whether p is shown with a bubble: it has text, or it is
+// a stop of a tour, whose bubble shows where the tour is and its keys.
+func (p Pointer) hasBubble() bool { return p.Text != "" || p.Bare }
+
+// bubbleLines is the lines of text in the bubble of text, w cells wide: none
+// for a bubble without text (a stop of a tour), pointLines otherwise.
+func bubbleLines(text string, w int) [][]rune {
+	if text == "" {
+		return nil
+	}
+	return pointLines(text, w)
 }
 
 // PointFade ends the light of the pointing seq when it is still the one shown.
@@ -60,20 +74,31 @@ func ParseLineRange(s string) (start, end int, ok bool) {
 
 // ctlPoint handles "point" of the control socket: shj point <path> <lines> [text].
 func (a *Core) ctlPoint(r ctl.Request) (CtlResponse, []Effect) {
-	start, end, ok := ParseLineRange(r.Line)
-	if !ok {
-		return CtlResponse{Error: msg.T("ctl.point.badline", r.Line)}, nil
+	p, m := pointerOf(r.Path, r.Line, r.Text)
+	if !m.IsZero() {
+		return CtlResponse{Error: m}, nil
 	}
-	if !filepath.IsAbs(r.Path) {
-		return CtlResponse{Error: msg.T("ctl.cantopen").Add(r.Path)}, nil
-	}
-	p := Pointer{Path: r.Path, Start: start, End: end, Text: strings.TrimSpace(r.Text),
-		Title: msg.T("point.title"), Hint: msg.T("point.hint")}
+	p.Title, p.Hint = msg.T("point.title"), msg.T("point.hint")
 	m, effs := a.pointAt(p, pointFade)
 	if !m.IsZero() {
 		return CtlResponse{Error: m}, nil
 	}
 	return CtlResponse{OK: true}, effs
+}
+
+// pointerOf is the Pointer of a place as the control socket gives it (shj
+// point, a stop of shj tour): an absolute path, lines as "35" or "35-37" and
+// the words of the bubble. The answer is the reason when they are not written
+// as they should be; whether the place is there is pointTarget's.
+func pointerOf(path, lines, text string) (Pointer, msg.Msg) {
+	start, end, ok := ParseLineRange(lines)
+	if !ok {
+		return Pointer{}, msg.T("ctl.point.badline", lines)
+	}
+	if !filepath.IsAbs(path) {
+		return Pointer{}, msg.T("ctl.cantopen").Add(path)
+	}
+	return Pointer{Path: path, Start: start, End: end, Text: strings.TrimSpace(text)}, msg.Msg{}
 }
 
 // pointAt shows p: it opens its file (the diff of it when it is one of the
@@ -95,7 +120,7 @@ func (a *Core) pointAt(p Pointer, fade time.Duration) (msg.Msg, []Effect) {
 	p.Path = t.Path() // a file open through a symbolic link keeps the name it was opened by
 	a.placeAtPoint(t, p)
 	a.pointSeq++
-	p.Lit, p.Bubble = true, p.Text != ""
+	p.Lit, p.Bubble = true, p.hasBubble()
 	a.Point = &p
 	if fade <= 0 {
 		return msg.Msg{}, nil
@@ -104,7 +129,8 @@ func (a *Core) pointAt(p Pointer, fade time.Duration) (msg.Msg, []Effect) {
 }
 
 // pointTarget checks, changing nothing, that p can be shown: the file is
-// there, not too large, and has the lines. The answer is p with the path it
+// there, is text (not an image, a video or a PDF), not too large, and has the
+// lines. The answer is p with the path it
 // is opened by (the name of a tab open through a symbolic link), or the
 // reason it cannot be shown.
 func (a *Core) pointTarget(p Pointer) (Pointer, msg.Msg) {
@@ -113,6 +139,9 @@ func (a *Core) pointTarget(p Pointer) (Pointer, msg.Msg) {
 	st, err := os.Stat(p.Path)
 	if err != nil || st.IsDir() {
 		return p, msg.T("ctl.point.nofile", rel)
+	}
+	if isImage(p.Path) || MediaKind(p.Path) != "" {
+		return p, msg.T("ctl.cantopen").Add(rel) // OpenFile would show it as a picture, not lines
 	}
 	open := a.openTab(p.Path)
 	if st.Size() > maxOpenSize && open == nil {
@@ -135,7 +164,8 @@ func (a *Core) pointTarget(p Pointer) (Pointer, msg.Msg) {
 // diff mode at its changed side when it is one of the changes, with its
 // source in view when it is a Markdown file shown as a full preview. The
 // answer is the tab that shows it (the HEAD view of diff mode when there is
-// one), or the reason it cannot be shown (not text: an image, a video).
+// one), or the reason it cannot be shown (the file went away or cannot be
+// read since pointTarget checked it).
 func (a *Core) openPointed(p Pointer) (*Tab, msg.Msg) {
 	rel := a.Rel(p.Path)
 	a.pushJump()
@@ -163,8 +193,7 @@ func (a *Core) placeAtPoint(t *Tab, p Pointer) {
 	// The popups that hang from the cursor, and a completion that would replace
 	// up to it, belong to where it was.
 	a.Comp, a.HoverText, a.HoverAt = nil, "", nil
-	a.HoverSeq++ // a hover the pointer asked for and not answered yet is for there too
-	a.HoverWord = WordSpan{}
+	a.staleMouseHover() // a hover the pointer asked for and not answered yet is for there too
 	a.closeSignature()
 	a.endSnippet()
 	// t is the HEAD view of diff mode (diffhead.go) when it shows one; the tab
@@ -176,7 +205,7 @@ func (a *Core) placeAtPoint(t *Tab, p Pointer) {
 		b.ClearExtra()
 		b.SetCursor(start, 0, false) // also ends the column kept for j/k and the undo step being typed
 		b.ScrollCol = 0
-		a.scrollToPoint(tab, start, end, p.Text)
+		a.scrollToPoint(tab, start, end, p)
 	}
 }
 
@@ -222,18 +251,18 @@ func sameFile(a, b string) bool {
 	return err == nil && os.SameFile(sa, sb)
 }
 
-// scrollToPoint scrolls t so that lines start to end and a bubble of text
-// under them are in view, with a few lines above them when there is room.
+// scrollToPoint scrolls t so that lines start to end and the bubble of p
+// under them (if it has one) are in view, with a few lines above them when there is room.
 // The cursor is on start, so the scroll that follows the cursor leaves it.
-func (a *Core) scrollToPoint(t *Tab, start, end int, text string) {
+func (a *Core) scrollToPoint(t *Tab, start, end int, p Pointer) {
 	h := a.EditRows()
 	if h <= 0 {
 		a.Follow = true // no size yet: follow the cursor once there is one
 		return
 	}
 	bubble := 0
-	if text != "" {
-		bubble = len(pointLines(text, pointTextW(a.TextCols()))) + 2
+	if p.hasBubble() {
+		bubble = len(bubbleLines(p.Text, pointTextW(a.TextCols()))) + 2
 	}
 	// top is the first row in view, in the rows of the view: the buffer's
 	// lines, or the diff's rows (which count the deleted lines too).
@@ -384,7 +413,7 @@ func (a *Core) PointOverlay(w, rows int) screen.Overlay {
 		return ov
 	}
 	tw := pointTextW(w)
-	lines := pointLines(p.Text, tw)
+	lines := bubbleLines(p.Text, tw)
 	rows = max(1, rows)
 	cut := len(lines) > rows
 	if cut {
