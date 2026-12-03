@@ -82,6 +82,8 @@ export function TerminalView(props: {
     // Linux の kitty は 96dpi を基準にするので 11pt はおよそ 14.7px になる。Linux の kitty にはそろえていない
     fontSize: TERM_FONT_SIZE,
     cursorBlink: true,
+    // macOS で Option を Alt として送る（ESC を前に付ける）。shj の Ctrl+Alt+D / U やシェルの Alt+B / F を使うため、Option で特殊な字（å、∂）を打てることは捨てる。戻す設定は作らない。Linux・Windows の Alt には効かない
+    macOptionIsMeta: true,
     scrollback: 5000,
     // ファイルエクスプローラ（sidebar.css の .sidebar::-webkit-scrollbar）と同じ細さ
     scrollbarWidth: TERM_SCROLLBAR_WIDTH,
