@@ -22,7 +22,6 @@
 //!   `NSAllowsArbitraryLoadsInWebContent` で、WebView の通信に限って ATS を外している。外れるのは ATS の上乗せの確認
 //!   （TLS 1.2 以上など）と外の `http://` を止める動きだけで、通していないタブの証明書の確認は変わらない。
 //! - macOS は 14 以降（データごとのプロキシの設定 `proxyConfigurations` が要る）。13 以前では、通せないと答える。
-//!   通すタブは、#294 の中継型のプロキシ（browser_proxy.rs）には通らない（プロキシを 2 つ重ねない）。
 
 use tauri::Url;
 
@@ -134,7 +133,7 @@ mod mac {
     /// 通すタブに使う WebView の設定（そのタブだけの、ディスクに残さないデータストアにプロキシを当てたもの）。
     pub struct Configuration(pub Retained<WKWebViewConfiguration>);
 
-    // SAFETY: 作ったメインスレッドの外では、持って運ぶだけで、メッセージを送らない（browser_proxy.rs の PrivateConfiguration と同じ）。
+    // SAFETY: 作ったメインスレッドの外では、持って運ぶだけで、メッセージを送らない。
     unsafe impl Send for Configuration {}
 
     thread_local! {

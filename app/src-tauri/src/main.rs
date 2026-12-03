@@ -8,8 +8,6 @@ mod browser_capture;
 mod browser_frame;
 mod browser_load;
 mod browser_progress;
-#[cfg(target_os = "macos")]
-mod browser_proxy;
 mod browser_swipe;
 mod browser_user_agent;
 mod clipboard_history;

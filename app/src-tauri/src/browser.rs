@@ -37,8 +37,6 @@
 //! `browser/` に置く。macOS は WKWebView の既定の置き場（`~/Library/WebKit/<アプリの id>/` など。場所は OS が決める）を使う。
 //! シークレットのタブ（#204）は、タブごとに別の、ディスクに残さないデータを使う（tauri の `incognito`）。パスキーのスクリプトは入れない。
 //! 開いていたタブ（ワークスペースと URL）は、データのフォルダの `browser-tabs.json` に覚える（画面が書く。シークレットのタブは書かない）。
-//! macOS では、全部のタブ（シークレットのタブ・新しい Window のタブも）を、手元で動かす中継型のプロキシに通す（browser_proxy.rs。#294）。
-//! 初めてのタブを開く前に用意し（`browser_open`。証明書の信頼を聞くことがある）、データストアに当てる。
 //!
 //! #205：ページの表示の大きさ（`browser_zoom`。タブごとに、覚えるタブと一緒に覚える）、ページ内検索（`browser_find`）、
 //! DevTools（`browser_devtools`）。ブックマークは bookmarks.rs。
@@ -269,10 +267,6 @@ enum Data {
     Shared,
     /// このタブだけの、ディスクに残さないデータ（シークレットのタブ）
     Incognito,
-    /// macOS で、内蔵ブラウザのプロキシ（browser_proxy.rs。#294）を使うシークレットのタブ。
-    /// このタブだけの、ディスクに残さないデータストアに、プロキシを当てた WebView の設定
-    #[cfg(target_os = "macos")]
-    ProxiedIncognito(crate::browser_proxy::PrivateConfiguration),
     /// 通信を記録するプロキシ（browser_capture.rs。#409）に通すタブ。このタブだけの、ディスクに残さないデータに、
     /// プロキシを当てる（Linux はプロキシの URL、macOS はプロキシを当てた WebView の設定）
     #[cfg(target_os = "linux")]
@@ -293,8 +287,6 @@ impl Data {
         match self {
             Data::Shared => false,
             Data::Incognito => true,
-            #[cfg(target_os = "macos")]
-            Data::ProxiedIncognito(_) => true,
             // 共有のログインを使わないので、シークレットと同じに扱う（パスキーのスクリプトを入れない）
             #[cfg(any(target_os = "linux", target_os = "macos"))]
             Data::Captured(_) => true,
@@ -1004,8 +996,6 @@ fn with_data(
             builder
         }
         Data::Incognito => builder.incognito(true),
-        #[cfg(target_os = "macos")]
-        Data::ProxiedIncognito(c) => builder.with_webview_configuration(c.0),
         #[cfg(target_os = "linux")]
         Data::Captured(proxy) => crate::browser_capture::with_proxy(builder, proxy),
         #[cfg(target_os = "macos")]
@@ -1063,8 +1053,6 @@ fn tab_builder(
 /// タブを作る（子の webview）。`x`・`y`・`w`・`h` は画面が測ったページの四角、`vw`・`vh` はそのときの viewport の大きさ
 /// （論理ピクセル。browser_frame.rs の `Placement`）。作るだけで、キーは向けない（`browser_focus`）。
 /// `keys` はページにキーがある間も受けるキー（リーダーと Shortcut）。`incognito` はシークレットのタブ（#204）。
-/// macOS では、初めてのタブの前に内蔵ブラウザのプロキシを用意する（browser_proxy.rs。#294。証明書の信頼を聞くことがあり、
-/// 答えを待つ）。
 /// `proxy` があれば、通信を記録するプロキシ（127.0.0.1 のそのポート。#409）に通すタブにする（browser_capture.rs）。
 /// そのタブだけの、ディスクに残さないデータを使う。通せなければ（macOS 13 以前など）、作らずに理由を返す。
 #[tauri::command]
@@ -1108,7 +1096,7 @@ pub async fn browser_open(
     crate::browser_load::install(&app).await;
     let data = match proxy {
         Some(port) => captured_data(&app, &tab, port, proxy_ca.as_deref()).await?,
-        None => tab_data(&app, incognito).await,
+        None => tab_data(incognito),
     };
     // Linux の通すタブは、証明書の扱いを決めてから読み込む（browser_capture.rs の trust_and_load）。それまでは空のページ
     #[cfg(target_os = "linux")]
@@ -1193,27 +1181,7 @@ async fn captured_data(_: &AppHandle, _: &str, _: u16, _: Option<&str>) -> Resul
 }
 
 /// 新しいタブ（ページが開いた新しい Window でないもの）のデータの置き場。
-/// macOS では、内蔵ブラウザのプロキシを用意する（共有のデータストアには、用意したときに当ててある）。
-/// シークレットのタブは、プロキシを当てたディスクに残さないデータストアを作る。プロキシが使えなければ、今までどおり。
-#[cfg(target_os = "macos")]
-async fn tab_data(app: &AppHandle, incognito: bool) -> Data {
-    let ports = crate::browser_proxy::ready(app).await;
-    if !incognito {
-        return Data::Shared;
-    }
-    if let Some(p) = ports {
-        match crate::browser_proxy::private_configuration(app, p).await {
-            Some(c) => return Data::ProxiedIncognito(c),
-            None => eprintln!(
-                "kisui-terminal: cannot set the proxy on a private tab; it goes without the proxy"
-            ),
-        }
-    }
-    Data::Incognito
-}
-
-#[cfg(not(target_os = "macos"))]
-async fn tab_data(_: &AppHandle, incognito: bool) -> Data {
+fn tab_data(incognito: bool) -> Data {
     if incognito {
         Data::Incognito
     } else {
