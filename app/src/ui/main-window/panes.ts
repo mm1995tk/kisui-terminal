@@ -8,7 +8,7 @@
 // キー：Tab / Shift+Tab で動かす Pane border を替え、←→（h l）か↑↓（k j）で動かす。縦の Pane border は左右、横の Pane border は上下だけ効く。
 
 import { TERM_PADDING_X, TERM_SCROLLBAR_WIDTH } from "../styles/monoFont.ts";
-import { widthForPanes } from "../../features/terminal/grid.ts";
+import { widthForPanes, type Direction } from "../../features/terminal/grid.ts";
 import type { PaneLayout } from "../../infrastructure/rpc/protocol.ts";
 import type { KeyValueStore } from "../../features/keyValueStore.ts";
 import { shortcutCommand } from "../../features/commands/commands.ts";
@@ -209,6 +209,27 @@ export function resizeKeyName(e: KeyLike, mac = false): string | null {
       return e.shiftKey ? "shift+tab" : "tab";
   }
   return e.key.length === 1 ? e.key : null;
+}
+
+/** リサイズモードの h・j・k・l（nudge の軸と符号）が指す向き。 */
+export function directionOf(axis: "x" | "y", sign: 1 | -1): Direction {
+  if (axis === "x") return sign === 1 ? "right" : "left";
+  return sign === 1 ? "down" : "up";
+}
+
+/**
+ * Tab（step 1）・Shift+Tab（step -1）で次に選ぶ境目。order は回る順（先頭はサイドバー = null）、cur は今選んでいる境目。
+ * Tab で選ぶ前（fromFocus。フォーカスしているペインの境目を動かしている間）は、どちら向きでも先頭（サイドバーの幅）を選ぶ。
+ */
+export function nextBorder(
+  order: readonly (string | null)[],
+  cur: string | null,
+  step: number,
+  fromFocus: boolean,
+): string | null {
+  if (fromFocus) return order[0] ?? null;
+  const i = Math.max(0, order.indexOf(cur));
+  return order[(i + step + order.length) % order.length];
 }
 
 /** リサイズモードで key（resizeKeyName の名前）を押したときの動き。 */

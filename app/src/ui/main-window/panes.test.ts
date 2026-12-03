@@ -1,11 +1,14 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
+import { borderToward } from "../../features/terminal/grid.ts";
 import type { PaneLayout } from "../../infrastructure/rpc/protocol.ts";
 import {
   applyMove,
   changesMax,
   clampBorder,
+  directionOf,
+  nextBorder,
   loadSidebarOpen,
   loadSizes,
   resizeAction,
@@ -342,5 +345,57 @@ describe("Dialog の大きさで決まる上限（#501）", () => {
       "shijimi.paneSizes": JSON.stringify({ sidebar: 1200, changes: 700 }),
     });
     assert.deepEqual(loadSizes(s), { sidebar: 1200, changes: 700 });
+  });
+});
+
+describe("リサイズモードの h・j・k・l が動かす、フォーカスしているペインの境目", () => {
+  // 左に a、右を上下に b（上）と c（下）
+  const pane = (id: string): PaneLayout => ({ pane: id });
+  const tree: PaneLayout = {
+    dir: "right",
+    ratio: 0.5,
+    a: pane("a"),
+    b: { dir: "down", ratio: 0.5, a: pane("b"), b: pane("c") },
+  };
+  const toward = (id: string, key: string) => {
+    const a = resizeAction(key);
+    assert.equal(a.kind, "nudge");
+    if (a.kind !== "nudge") return undefined;
+    return borderToward(tree, id, directionOf(a.axis, a.sign));
+  };
+
+  it("キーの向きを、ペインの向きに直す", () => {
+    assert.equal(directionOf("x", -1), "left");
+    assert.equal(directionOf("x", 1), "right");
+    assert.equal(directionOf("y", -1), "up");
+    assert.equal(directionOf("y", 1), "down");
+  });
+
+  it("右下のペインは、h で左右の境目、k で上下の境目を動かす（サイドバーではない）", () => {
+    // 右下 c：左に面した境目は左右の節（key は右側の先頭の b）、上に面した境目は上下の節（key は c）
+    assert.deepEqual(toward("c", "h"), { key: "b", sign: -1 });
+    assert.deepEqual(toward("c", "k"), { key: "c", sign: -1 });
+    // 右端・下端なので、l と j は反対側の境目を、その向きへ動かす
+    assert.deepEqual(toward("c", "l"), { key: "b", sign: 1 });
+    assert.deepEqual(toward("c", "j"), { key: "c", sign: 1 });
+  });
+
+  it("その向きに境目が無いとき、ペインが 1 つだけのときは、何も動かさない", () => {
+    assert.equal(toward("a", "j"), undefined);
+    assert.equal(borderToward(pane("a"), "a", "right"), undefined);
+    assert.equal(borderToward(undefined, "a", "right"), undefined);
+  });
+});
+
+describe("Tab で選ぶ境目", () => {
+  const order = [null, "@tabs", "b", "c"];
+  it("入った直後（フォーカスしているペインの境目を動かしている間）の Tab・Shift+Tab は、サイドバーの幅を選ぶ", () => {
+    assert.equal(nextBorder(order, null, 1, true), null);
+    assert.equal(nextBorder(order, null, -1, true), null);
+  });
+  it("選んだあとは、順に回る", () => {
+    assert.equal(nextBorder(order, null, 1, false), "@tabs");
+    assert.equal(nextBorder(order, "c", 1, false), null);
+    assert.equal(nextBorder(order, null, -1, false), "c");
   });
 });
