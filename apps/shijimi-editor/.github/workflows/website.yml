@@ -28,7 +28,9 @@ jobs:
           fetch-depth: 0
       - name: Check that the Japanese and English pages are in sync
         if: github.event_name == 'pull_request' && !contains(github.event.pull_request.title, '[skip-i18n-check]')
-        run: website/manual/check-translations.sh "origin/${{ github.base_ref }}"
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: website/manual/check-translations.sh "origin/$BASE_REF"
       - name: Check the page pairs and their structure
         if: github.event_name != 'pull_request' || contains(github.event.pull_request.title, '[skip-i18n-check]')
         run: website/manual/check-translations.sh
