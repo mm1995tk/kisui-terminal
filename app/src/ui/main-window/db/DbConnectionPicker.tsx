@@ -5,6 +5,7 @@
 // a・e・d で、この PC の config.local.toml の接続を足す・直す・消す（#486。features/db/pickerKeys.ts）。直せない行では、理由を Key footer に出す。
 // config.local.toml で登録している行には印を付ける（上書きを消すと config.toml の接続に戻り、印が外れる）。
 // 決まりは docs/key-design.md。
+import { createScrollSelected } from "../../components/scrollSelected.ts";
 import { T } from "../../../i18n/index.ts";
 import { createEffect, createSignal, For, on, Show, type JSX } from "solid-js";
 
@@ -54,6 +55,10 @@ export function DbConnectionPicker(props: {
   // 答えたマシンの分が後から足されても、ある行を選ぶ
   const at = () => Math.min(index(), Math.max(0, choices().length - 1));
   const editState = () => rowEditState(choices()[at()], props.local);
+  createScrollSelected(
+    () => (choices().length > 0 ? at() : undefined),
+    (i) => document.getElementById(rowId(i)),
+  );
   let list: HTMLUListElement | undefined;
   createEffect(
     on(

@@ -2,6 +2,7 @@
 // ssh の行き先は、~/.ssh/config のホストの候補から選ぶか、打って入れる（打った文字で候補を絞る）。
 // 名前は空なら ssh の行き先を使う。「足す」で ssh につなぎ、つながったら呼んだ側がマシンを保存して Dialog を閉じる。
 // つないでいる最中は入力を止めて状態を出し、つなげなければ理由を出して、直して足し直せるようにする。
+import { createScrollSelected } from "../../components/scrollSelected.ts";
 import { isComposingKey } from "../../../features/commands/ime.ts";
 import { T } from "../../../i18n/index.ts";
 import { createMemo, createSignal, For, Show, type JSX } from "solid-js";
@@ -42,6 +43,8 @@ export function AddMachine(props: {
   const [name, setName] = createSignal("");
   const [active, setActive] = createSignal<number | undefined>();
   const shown = createMemo(() => filterCandidates(props.candidates, target()));
+
+  createScrollSelected(active, (i) => document.getElementById(optionId(i)));
 
   function pick(t: string) {
     setTarget(t);

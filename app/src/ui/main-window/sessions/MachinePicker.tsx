@@ -1,3 +1,4 @@
+import { createScrollSelected } from "../../components/scrollSelected.ts";
 import { T } from "../../../i18n/index.ts";
 import { For, type JSX } from "solid-js";
 
@@ -26,6 +27,10 @@ export function MachinePicker(props: {
   onCancel: () => void;
 }): JSX.Element {
   const sel = createRowSelection(() => props.rows, props.initial);
+  createScrollSelected(
+    () => (sel.selected() ? sel.index() : undefined),
+    (i) => document.getElementById(rowId(i)),
+  );
 
   function onKeyDown(e: KeyboardEvent) {
     const k = pickerKey(e);

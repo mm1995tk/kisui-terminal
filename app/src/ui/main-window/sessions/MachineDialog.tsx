@@ -4,6 +4,7 @@
 // 足す Dialog と、ターミナルの始め方（始めるフォルダとシェル）を変える Dialog は、これを出したまま、その上に出す（呼んだ側。SessionDialogs.tsx）。
 // 名前は、選んだ行をその場で入力欄にして変える。
 // キーの決まりは machineList.ts と docs/key-design.md。
+import { createScrollSelected } from "../../components/scrollSelected.ts";
 import { T } from "../../../i18n/index.ts";
 import {
   createEffect,
@@ -132,12 +133,10 @@ export function MachineDialog(props: {
   const [note, setNote] = createSignal<string | undefined>();
   let list: HTMLUListElement | undefined;
 
-  createEffect(() => {
-    const i = sel.index();
-    queueMicrotask(() =>
-      list?.children[i]?.scrollIntoView?.({ block: "nearest" }),
-    );
-  });
+  createScrollSelected(
+    () => sel.index(),
+    (i) => list?.children[i],
+  );
 
   // 名前を決めて入力欄が消えたら、キーを一覧に戻す
   let wasRenaming = false;

@@ -1,9 +1,9 @@
 // クリップボードの履歴の一覧の中身（#54）。メインウィンドウの履歴の Dialog（ui/main-window/clipboard/ClipboardHistoryDialog.tsx）と、
 // kisui-terminal の外から開く小さな Window（ui/utilities/clipboard/page.tsx。#95）の両方が使う。
 // 履歴を持つのは Tauri の側（clipboard_history.rs）。ここは出すたびに読み（props.list）、選ばせる。
+import { createScrollSelected } from "../../components/scrollSelected.ts";
 import { T } from "../../../i18n/index.ts";
 import {
-  createEffect,
   createMemo,
   createSignal,
   For,
@@ -71,12 +71,10 @@ export function HistoryPanel(props: {
   const selected = () => shown()[selectedIndex()];
 
   // 選んだ行が見える所へ
-  createEffect(() => {
-    const i = selectedIndex();
-    queueMicrotask(() =>
-      list?.children[i]?.scrollIntoView?.({ block: "nearest" }),
-    );
-  });
+  createScrollSelected(
+    () => selectedIndex(),
+    (i) => list?.children[i],
+  );
 
   function paste() {
     const e = selected();
