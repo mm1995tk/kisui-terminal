@@ -206,6 +206,25 @@ type PrimaryHello struct {
 type PrimaryFile struct {
 	File string       `json:"file"`
 	Diff *PrimaryDiff `json:"diff,omitempty"`
+	// Restricted is true while the shj has its folder in restricted mode: the
+	// user has not trusted it (shijimi-editor#693).
+	Restricted bool `json:"restricted,omitempty"`
+	// Git is the git status of the folder of the shj's file explorer, or nil
+	// when it is not in a git repository. kisui marks the rows of its file
+	// tree with it, so that it runs no git of its own in the folder.
+	Git *PrimaryGit `json:"git,omitempty"`
+}
+
+// PrimaryGit is the git status of the folder of a shj's file explorer.
+// Status maps the absolute path of a file to the two letters `git status
+// --porcelain` gives it (XY, such as " M", "A " or "??"); a renamed file is
+// under its new path. Ignored are the absolute paths .gitignore matches; a
+// folder stands for everything in it. Each has at most 5000 entries and the
+// paths at most 1 MiB in all, so that the line stays far under the limit of
+// one line.
+type PrimaryGit struct {
+	Status  map[string]string `json:"status"`
+	Ignored []string          `json:"ignored,omitempty"`
 }
 
 // PrimaryDiff is the list of changes (CHANGES) of the diff mode of a shj that

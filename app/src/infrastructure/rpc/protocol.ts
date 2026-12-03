@@ -626,8 +626,6 @@ export interface Requests {
     params: { workspaceId: WorkspaceId };
     result: {
       branch: string;
-      ahead?: number;
-      behind?: number;
       marks: Record<string, GitMark>;
       rev: number;
     };

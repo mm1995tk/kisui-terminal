@@ -169,8 +169,10 @@ type handoverShj struct {
 	PID    int              `json:"pid"`
 	File   string           `json:"file,omitempty"`
 	Diff   *ctl.PrimaryDiff `json:"diff,omitempty"`
-	Panes  []string         `json:"panes"`
-	Extras []extraPane      `json:"extras"`
+	// Git は shj が知らせた git status（paneShj.Git）。古い serve は送らない（次の知らせまで印が無い）
+	Git    *ctl.PrimaryGit `json:"git,omitempty"`
+	Panes  []string        `json:"panes"`
+	Extras []extraPane     `json:"extras"`
 }
 
 // handoverLink は名乗った shj の接続。Pending は古い serve が読んだが、まだ行として扱っていない分。
