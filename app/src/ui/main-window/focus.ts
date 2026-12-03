@@ -257,6 +257,9 @@ export function createFocus(deps: {
             focusTerminal();
             return "done";
           }
+          // キーが body にある（誰も向けていない）あいだだけ向ける。ツリーなど、ほかの自動のフォーカスが先に向けたなら、取り返さない
+          const a = document.activeElement;
+          if (a && a !== document.body) return "done";
           focusActiveTerminal?.();
           return els.main?.contains(document.activeElement) ? "done" : "retry";
         },
