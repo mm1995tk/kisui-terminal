@@ -209,7 +209,7 @@ const SHORTCUT_ONLY: Leaf[] = [
     { id: "pane.split", arg: "down" },
     { shortcut: { mac: "Cmd+Shift+D", other: "Ctrl+Shift+E" } },
   ),
-  // 隣のペインへ移る。ペインの移動は、Actions for this tab（リーダーの `a`）の中の `h`・`j`・`k`・`l` でする（#597）。リーダーの 1 段目からは外した。続けて押したい人が、自分で Shortcut を足す
+  // 隣のペインへ移る。ペインの移動は、Actions for this tab（リーダーの `a`）の中の `h`・`j`・`k`・`l` でする。続けて押したい人が、自分で Shortcut を足す
   ...(["left", "down", "up", "right"] as const).map((dir) =>
     leaf(
       "",
