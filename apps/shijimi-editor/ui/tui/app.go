@@ -23,7 +23,8 @@ type App struct {
 	cellSize    func() (w, h int) // terminal cell size in pixels; nil in tests
 	w, h        int
 	term        *terminal
-	mux         muxPane // the multiplexer pane that replaces term inside a multiplexer
+	hsel        hoverSel // the mouse selection in the hover popup
+	mux         muxPane  // the multiplexer pane that replaces term inside a multiplexer
 	showSide    bool
 	showTerm    bool
 	sideWPref   int

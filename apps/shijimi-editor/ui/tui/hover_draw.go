@@ -10,23 +10,34 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
 
-// renderCells draws cells on bg, padded with spaces to w cells.
-func renderCells(cs []core.HoverCell, bg string, w int) string {
+// renderCells draws cells on bg, padded with spaces to w cells. The columns
+// [s0, s1) are drawn reversed, as selected.
+func renderCells(cs []core.HoverCell, bg string, w, s0, s1 int) string {
 	var sb strings.Builder
 	width := 0
+	ins := core.SelectedCells(cs, s0, s1)
 	for i := 0; i < len(cs); {
 		j := i
 		var run strings.Builder
+		sel := ins[i]
 		for j < len(cs) && cs[j].St == cs[i].St {
+			cw := ansi.StringWidth(string(cs[j].R))
+			if ins[j] != sel {
+				break
+			}
 			run.WriteRune(cs[j].R)
-			width += ansi.StringWidth(string(cs[j].R))
+			width += cw
 			j++
 		}
 		fg := core.StyleColor(cs[i].St)
 		if fg == "" {
 			fg = cHoverFg
 		}
-		sb.WriteString(bgfg(bg, fg).Bold(cs[i].St == screen.StyleHoverHead).Render(run.String()))
+		st := bgfg(bg, fg).Bold(cs[i].St == screen.StyleHoverHead)
+		if sel {
+			st = st.Reverse(true)
+		}
+		sb.WriteString(st.Render(run.String()))
 		i = j
 	}
 	if width < w {
@@ -36,8 +47,9 @@ func renderCells(cs []core.HoverCell, bg string, w int) string {
 }
 
 // drawHover draws a hover Overlay as a box of cells: border, padding, code
-// bands and a scroll indicator on the bottom border.
-func drawHover(ov screen.Overlay) []string {
+// bands and a scroll indicator on the bottom border. cols, when not nil, says
+// for a line (its No) the columns of its text that are selected.
+func drawHover(ov screen.Overlay, cols func(no int) (s0, s1 int)) []string {
 	vw := screen.Viewport{Cols: 1}
 	if ov.View != nil {
 		vw = *ov.View
@@ -71,7 +83,11 @@ func drawHover(ov screen.Overlay) []string {
 				cells = append(cells, core.HoverCell{R: r, St: sp.Style})
 			}
 		}
-		out = append(out, bd.Render("│")+pad+renderCells(cells, bg, width)+pad+bd.Render("│"))
+		s0, s1 := 0, 0
+		if cols != nil && !l.Rule {
+			s0, s1 = cols(l.No)
+		}
+		out = append(out, bd.Render("│")+pad+renderCells(cells, bg, width, s0, s1)+pad+bd.Render("│"))
 	}
 	ind := ""
 	hint := tr(ov.Hint)
@@ -95,4 +111,26 @@ func drawHover(ov screen.Overlay) []string {
 	}
 	out = append(out, bd.Render("╰"+bottom+"╯"))
 	return out
+}
+
+// hoverSel is the mouse selection in the hover popup: a press in the popup
+// starts it, a drag widens it, and the release copies what it covers (as the
+// terminal panel's selection does). It belongs to the text it was made in;
+// when the popup shows other text, it is nothing.
+type hoverSel struct {
+	text     string // the hover text it was made in
+	dragging bool
+	on       bool // moved from where it began: something is selected and drawn
+	a, b     core.HoverPt
+}
+
+// hoverSelLive reports whether the selection is of the text the popup shows now.
+func (a *App) hoverSelLive() bool { return a.hsel.text != "" && a.hsel.text == a.HoverContent() }
+
+// hoverSelCols is what hoverBox draws as selected: nil when nothing is.
+func (a *App) hoverSelCols(v core.HoverView) func(int) (int, int) {
+	if !a.hsel.on || !a.hoverSelLive() {
+		return nil
+	}
+	return func(no int) (int, int) { return v.SelCols(no, a.hsel.a, a.hsel.b) }
 }

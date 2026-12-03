@@ -17,7 +17,7 @@ func TestHoverBoxShapeAndScroll(t *testing.T) {
 		t.Fatal("expected scrollable content")
 	}
 	for _, s := range []int{0, 2, 99} {
-		box := drawHover(v.Overlay(s))
+		box := drawHover(v.Overlay(s), nil)
 		if len(box) != v.Height+2 {
 			t.Fatalf("scroll %d: %d rows", s, len(box))
 		}
@@ -28,14 +28,14 @@ func TestHoverBoxShapeAndScroll(t *testing.T) {
 			}
 		}
 	}
-	if !strings.Contains(ansi.Strip(drawHover(v.Overlay(0))[v.Height+1]), "↓") {
+	if !strings.Contains(ansi.Strip(drawHover(v.Overlay(0), nil)[v.Height+1]), "↓") {
 		t.Fatal("missing scroll indicator")
 	}
 }
 
 func TestHoverBorderShowsCopyButtonAndHint(t *testing.T) {
 	v := core.NewHoverView(goplsHover, 60, 5)
-	box := drawHover(v.Overlay(0))
+	box := drawHover(v.Overlay(0), nil)
 	if top := ansi.Strip(box[0]); !strings.Contains(top, tr(core.HoverCopyLabel())+"─╮") {
 		t.Fatalf("top border: %q", top)
 	}
@@ -43,7 +43,7 @@ func TestHoverBorderShowsCopyButtonAndHint(t *testing.T) {
 	if !strings.Contains(bottom, "y copy") || !strings.Contains(bottom, "↓") {
 		t.Fatalf("bottom border: %q", bottom)
 	}
-	short := drawHover(core.NewHoverView("short text that fits", 60, 5).Overlay(0))
+	short := drawHover(core.NewHoverView("short text that fits", 60, 5).Overlay(0), nil)
 	if b := ansi.Strip(short[len(short)-1]); !strings.Contains(b, "y copy") || strings.Contains(b, "scroll") {
 		t.Fatalf("unscrollable bottom border: %q", b)
 	}
@@ -79,9 +79,9 @@ func TestHoverCopyKeyAndButton(t *testing.T) {
 	}
 
 	a.Clipboard = ""
-	a.HandleMouse(a.locate(bx+2, by+1, core.Mouse{Action: core.MousePress, Button: core.MouseLeft}))
+	a.HandleMouse(a.locate(bx+v.Width+10, by+v.Height+5, core.Mouse{Action: core.MousePress, Button: core.MouseLeft})) // outside the box (a press inside selects its text)
 	if a.Clipboard != "" || a.HoverText != "" {
-		t.Fatalf("click elsewhere: clipboard=%q hover=%v", a.Clipboard, a.HoverText != "")
+		t.Fatalf("click outside: clipboard=%q hover=%v", a.Clipboard, a.HoverText != "")
 	}
 }
 

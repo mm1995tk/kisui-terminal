@@ -69,3 +69,13 @@ func TestHoverPlaintextFallback(t *testing.T) {
 		t.Fatalf("text lost:\n%s", plain(lines))
 	}
 }
+
+func TestHoverSelTextKeepsCombiningMark(t *testing.T) {
+	v := NewHoverView("xéy\n", 40, 6)
+	if got := v.SelText(HoverPt{Row: 0, Col: 0}, HoverPt{Row: 0, Col: 1}); got != "xé" {
+		t.Fatalf("got %q", got)
+	}
+	if got := v.SelText(HoverPt{Row: 0, Col: 2}, HoverPt{Row: 0, Col: 2}); got != "y" {
+		t.Fatalf("got %q", got)
+	}
+}

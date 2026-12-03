@@ -311,7 +311,9 @@ func (a *App) hoverOverlay(l layout) screen.Overlay {
 }
 
 // hoverBox is the hover popup as a box of cells.
-func (a *App) hoverBox(l layout) []string { return drawHover(a.hoverOverlay(l)) }
+func (a *App) hoverBox(l layout) []string {
+	return drawHover(a.hoverOverlay(l), a.hoverSelCols(a.hoverView(l)))
+}
 
 // fit brings the state that depends on the window size and on what is open
 // up to date for the frame about to be drawn: the scroll that follows the
@@ -320,6 +322,9 @@ func (a *App) hoverBox(l layout) []string { return drawHover(a.hoverOverlay(l)) 
 // images sent to the terminal. It runs before renderFrame, which only reads
 // the state.
 func (a *App) fit() {
+	if !a.Hovering() && !a.hsel.dragging {
+		a.hsel = hoverSel{} // a popup that opens again starts without the old selection
+	}
 	// Key releases let Ctrl+D / Ctrl+U scroll only while held. Some terminals
 	// (herdr 0.9.5) then drop text committed by an IME, so they are asked
 	// for only where those keys scroll. The request is frozen once quitting

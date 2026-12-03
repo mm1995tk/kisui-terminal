@@ -115,6 +115,7 @@ var ja = map[string]string{
 	"app.formatted":             "整形しました",
 	"app.fullpreview":           "全幅プレビュー中は編集できません",
 	"app.hovercopied":           "ホバーをコピーしました",
+	"app.hoverselcopied":        "ホバーから %d 文字をコピーしました",
 	"app.newfile":               "New file",
 	"app.newfolder":             "New folder",
 	"app.newname":               "New name",

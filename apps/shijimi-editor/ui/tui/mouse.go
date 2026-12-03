@@ -99,6 +99,12 @@ func (a *App) HandleMouse(msg core.Mouse) []core.Effect {
 			return cmd
 		}
 	}
+	if a.hsel.dragging {
+		x, y := a.screenCell(l, msg)
+		if a.hoverSelect(l, msg, x, y) {
+			return nil
+		}
+	}
 	if a.resizing == core.ResizeNone && !a.IsDragging() && !a.term.sel.dragging {
 		if cmd, ok := a.AgentMouse(msg); ok {
 			return cmd
@@ -106,7 +112,7 @@ func (a *App) HandleMouse(msg core.Mouse) []core.Effect {
 	}
 	// Some terminals report a drag as motion with no button; while a border
 	// or a selection is being dragged, motion is the drag whatever it says.
-	if msg.Action == core.MouseMotion && msg.Button == core.MouseNone && a.resizing == core.ResizeNone && !a.IsDragging() && !a.term.sel.dragging {
+	if msg.Action == core.MouseMotion && msg.Button == core.MouseNone && a.resizing == core.ResizeNone && !a.IsDragging() && !a.term.sel.dragging && !a.hsel.dragging {
 		return a.passiveMotion(l, msg)
 	}
 	shiftSideways := msg.Shift && a.inEditorText(l, msg) // Shift turns the vertical wheel sideways, over the text only
@@ -144,6 +150,12 @@ func (a *App) HandleMouse(msg core.Mouse) []core.Effect {
 			}
 			return nil
 		}
+		if a.hoverSelect(l, msg, x, y) {
+			return nil // selecting its text; the popup stays
+		}
+	}
+	if msg.Action == core.MousePress {
+		a.hsel = hoverSel{} // a press the popup does not take: whatever was selected is gone
 	}
 	if a.OpenCard() != nil && msg.Action == core.MousePress {
 		if box, bx, by := a.cardBox(l); box != nil && x >= bx && y >= by && y < by+len(box) && x < bx+ansi.StringWidth(box[0]) {
@@ -455,4 +467,49 @@ func (a *App) copyButtonHit(l layout, msg core.Mouse) bool {
 	}
 	bw := titleCopyWidth(a.TitleOf(t), w) // the same width as drawDiffHeader
 	return bw > 0 && msg.Col >= l.rightW-bw && msg.Col < l.rightW
+}
+
+// hoverSelect is the left button on the hover popup's text: a press starts a
+// selection, motion widens it (it stops at the edge of the box), and the
+// release copies what it covers. The popup stays open throughout. handled is
+// false when the event is not for the selection.
+func (a *App) hoverSelect(l layout, msg core.Mouse, x, y int) (handled bool) {
+	if a.hsel.dragging {
+		switch msg.Action {
+		case core.MouseMotion, core.MouseRelease:
+		default:
+			a.hsel.dragging = false // the release was lost
+			return false
+		}
+		if !a.Hovering() || !a.hoverSelLive() {
+			a.hsel = hoverSel{}
+			return true
+		}
+		bx, by, ok := a.hoverPos(l)
+		if !ok {
+			a.hsel = hoverSel{}
+			return true
+		}
+		v := a.hoverView(l)
+		a.hsel.b = v.PointAt(x-bx, y-by, a.HoverTop())
+		a.hsel.on = a.hsel.a != a.hsel.b
+		if msg.Action == core.MouseRelease {
+			a.hsel.dragging = false
+			if s := v.SelText(a.hsel.a, a.hsel.b); a.hsel.on && s != "" { // empty when only the blank right of a short line was dragged: the clipboard stays
+				a.CopyText(s)
+				a.Info("app.hoverselcopied", utf8.RuneCountInString(s))
+			}
+		}
+		return true
+	}
+	if msg.Action == core.MousePress && msg.Button == core.MouseLeft && a.Hovering() && a.inHoverBox(l, core.ScreenPt{X: x, Y: y}) {
+		bx, by, ok := a.hoverPos(l)
+		if !ok {
+			return false
+		}
+		p := a.hoverView(l).PointAt(x-bx, y-by, a.HoverTop())
+		a.hsel = hoverSel{text: a.HoverContent(), dragging: true, a: p, b: p}
+		return true
+	}
+	return false
 }

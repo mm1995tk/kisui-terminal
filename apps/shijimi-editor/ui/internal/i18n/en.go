@@ -115,6 +115,7 @@ var en = map[string]string{
 	"app.formatted":             "Formatted",
 	"app.fullpreview":           "Cannot edit while the preview is full width",
 	"app.hovercopied":           "Copied the hover",
+	"app.hoverselcopied":        "Copied %d characters from the hover",
 	"app.newfile":               "New file",
 	"app.newfolder":             "New folder",
 	"app.newname":               "New name",

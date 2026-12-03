@@ -1,6 +1,8 @@
 package core
 
 import (
+	"strings"
+
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core/msg"
@@ -146,4 +148,87 @@ func (v HoverView) Overlay(scroll int) screen.Overlay {
 		ov.Lines = append(ov.Lines, sl)
 	}
 	return ov
+}
+
+// HoverPt is a cell of the text in a hover popup: Row counts the laid-out
+// lines from the first one (not from the top of the view, so a scroll does
+// not move it), Col the cells from the left of the text.
+type HoverPt struct{ Row, Col int }
+
+func (p HoverPt) less(q HoverPt) bool {
+	return p.Row < q.Row || (p.Row == q.Row && p.Col < q.Col)
+}
+
+// PointAt is the cell of the text under the box cell (col, row), counted from
+// the box's top-left corner, when the view is scrolled by scroll. A point on
+// the border, the padding or past the text is brought to the nearest cell of
+// the text in view, so a drag past the edge of the box stops at the edge.
+func (v HoverView) PointAt(col, row, scroll int) HoverPt {
+	scroll = Clamp(scroll, 0, v.MaxScroll())
+	r := Clamp(row-1, 0, v.Height-1)
+	return HoverPt{Row: min(scroll+r, max(len(v.lines)-1, 0)), Col: Clamp(col-2, 0, v.Width-1)}
+}
+
+// SelCols is the columns [s0, s1) of line row that the selection from a to b
+// (either order) covers; s0 == s1 when it covers none of it.
+func (v HoverView) SelCols(row int, a, b HoverPt) (s0, s1 int) {
+	if b.less(a) {
+		a, b = b, a
+	}
+	if row < a.Row || row > b.Row {
+		return 0, 0
+	}
+	s0, s1 = 0, v.Width
+	if row == a.Row {
+		s0 = a.Col
+	}
+	if row == b.Row {
+		s1 = b.Col + 1
+	}
+	return s0, s1
+}
+
+// SelText is the text the selection from a to b (either order) covers, one
+// line of the popup per line; a rule gives an empty line.
+func (v HoverView) SelText(a, b HoverPt) string {
+	if b.less(a) {
+		a, b = b, a
+	}
+	var out []string
+	for row := a.Row; row <= b.Row && row < len(v.lines); row++ {
+		l := v.lines[row]
+		if l.rule {
+			out = append(out, "")
+			continue
+		}
+		s0, s1 := v.SelCols(row, a, b)
+		var sb []rune
+		for i, in := range SelectedCells(l.cells, s0, s1) {
+			if in {
+				sb = append(sb, l.cells[i].R)
+			}
+		}
+		out = append(out, string(sb))
+	}
+	return strings.Join(out, "\n")
+}
+
+// SelectedCells says for each cell of a line whether the columns [s0, s1)
+// cover it. A character of width 0 (a combining mark) goes with the character
+// before it. The drawing and the copy both use this, so they agree.
+func SelectedCells(cs []HoverCell, s0, s1 int) []bool {
+	out := make([]bool, len(cs))
+	x := 0
+	prev := false
+	for i, c := range cs {
+		w := ansi.StringWidth(string(c.R))
+		if w == 0 {
+			out[i] = prev
+			continue
+		}
+		prev = x+w > s0 && x < s1
+		out[i] = prev
+		x += w
+	}
+	return out
 }

@@ -41,7 +41,8 @@ shijimi uses language servers (LSP) to provide the following features.
 If you rest the mouse on a word in the editor for 0.5 seconds, the hover for that position appears. The cursor does not move.
 
 - The popup appears at the mouse position. It stays open while the mouse is over the popup, and you can scroll it with the wheel.
-- It closes when the mouse leaves the word (moving to another character of the same word does not close it) and the popup, when you click, or when you press a key.
+- It closes when the mouse leaves the word (moving to another character of the same word does not close it) and the popup, when you click outside the popup, or when you press a key.
+- Press the left button inside the popup and drag to select its text; when you release, the selected text is copied to the clipboard (as in the terminal panel). The popup stays open, and the drag stops at the edge of the popup. `y` and `[Copy]` still copy the whole Markdown source.
 - It opens only while the editor has focus. The popup does not take keys; pressing a key closes it.
 - Nothing is shown when the language server is not running, when there is no hover information, or on errors.
 - You can turn it off with `mouse-hover = false` under `[editor]` ([Configuration files](config.md)). When turned off, mouse movement events without a button press are not received either.

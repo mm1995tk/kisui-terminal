@@ -168,7 +168,7 @@ func (a *App) locate(x, y int, m core.Mouse) core.Mouse {
 // pointerHeld reports whether something is being dragged, for the terminals
 // that report a drag as motion with no button.
 func (a *App) pointerHeld() bool {
-	return a.resizing != core.ResizeNone || a.IsDragging() || a.term.sel.dragging || a.term.grab || a.AgentDragging()
+	return a.resizing != core.ResizeNone || a.IsDragging() || a.term.sel.dragging || a.hsel.dragging || a.term.grab || a.AgentDragging()
 }
 
 // regionOrigin is the screen cell that is row 0, column 0 of a region.
