@@ -169,8 +169,10 @@ type handoverShj struct {
 	PID    int              `json:"pid"`
 	File   string           `json:"file,omitempty"`
 	Diff   *ctl.PrimaryDiff `json:"diff,omitempty"`
-	Panes  []string         `json:"panes"`
-	Extras []extraPane      `json:"extras"`
+	// Restricted は、shj がフォルダを制限モードで開いているか（paneShj.Restricted）。古い serve は送らない
+	Restricted bool        `json:"restricted,omitempty"`
+	Panes      []string    `json:"panes"`
+	Extras     []extraPane `json:"extras"`
 }
 
 // handoverLink は名乗った shj の接続。Pending は古い serve が読んだが、まだ行として扱っていない分。

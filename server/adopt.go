@@ -234,7 +234,7 @@ func (s *Server) adoptWorkspaces(st *handoverState) {
 			if x.shjIn(hs.Pane) != nil {
 				continue // 1 つのペインに 1 つまで
 			}
-			c := &paneShj{Pane: hs.Pane, Socket: hs.Socket, PID: hs.PID, File: hs.File, Diff: hs.Diff, wsID: hw.ID,
+			c := &paneShj{Pane: hs.Pane, Socket: hs.Socket, PID: hs.PID, File: hs.File, Diff: hs.Diff, Restricted: hs.Restricted, wsID: hw.ID,
 				panes: slices.Clone(hs.Panes), extras: slices.Clone(hs.Extras)}
 			x.shjs = append(x.shjs, c)
 			if hs.Linked {

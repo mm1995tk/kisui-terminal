@@ -126,6 +126,23 @@ func TestShjOfEveryPaneFollowsFocus(t *testing.T) {
 	// shj が制限モードと知らせたら、ワークスペースの git も制限する（#581）
 	sendFile(t, connB, ctl.PrimaryFile{File: fileB, Diff: &ctl.PrimaryDiff{Files: []ctl.DiffFile{{Path: fileB, Status: "modified"}}}, Restricted: true})
 	waitFor(t, "restricted", func() bool { return srv.ws.restricted(id) })
+	// 引き継ぎ（serve の入れ替え）のあとも、制限は続く
+	var st handoverState
+	srv.collectWorkspaces(&st)
+	data, err := json.Marshal(&st)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var st2 handoverState
+	if err := json.Unmarshal(data, &st2); err != nil {
+		t.Fatal(err)
+	}
+	next := &Server{}
+	next.ws = newWSManager(next)
+	next.adoptWorkspaces(&st2)
+	if !next.ws.restricted(id) {
+		t.Fatal("restricted is lost across the handover")
+	}
 	waitFor(t, "state of the other shj", func() bool {
 		srv.ws.mu.Lock()
 		defer srv.ws.mu.Unlock()

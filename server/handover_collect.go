@@ -108,7 +108,7 @@ func (s *Server) collectWorkspaces(st *handoverState) {
 	for _, x := range w.reg {
 		hw := handoverWS{ID: x.id, Seq: x.seq, Focus: x.focus, FocusTerm: x.focusTerm, Label: x.label, Shell: x.shell, Gws: x.gws, Layout: x.layout, Extras: slices.Clone(x.extras)}
 		for _, c := range x.shjs {
-			hs := handoverShj{Pane: c.Pane, Linked: x.linked == c, Socket: c.Socket, PID: c.PID, File: c.File, Diff: c.Diff,
+			hs := handoverShj{Pane: c.Pane, Linked: x.linked == c, Socket: c.Socket, PID: c.PID, File: c.File, Diff: c.Diff, Restricted: c.Restricted,
 				Panes: slices.Clone(c.panes), Extras: slices.Clone(c.extras)}
 			hw.Shjs = append(hw.Shjs, hs)
 		}

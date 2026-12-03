@@ -183,6 +183,10 @@ func gitRun(dir string, restricted bool, args ...string) ([]byte, error) {
 	var env []string
 	if restricted {
 		env = restrictedGitEnv(dir)
+		if len(args) > 0 && args[0] == "status" {
+			// サブモジュールの config（submodule.<名前>.ignore）は diff.ignoreSubmodules より強いので、引数で指定する
+			args = append([]string{"status", "--ignore-submodules=all"}, args[1:]...)
+		}
 	}
 	return gitRawRun(dir, env, args...)
 }
