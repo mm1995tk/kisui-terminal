@@ -197,7 +197,7 @@ shj を引数なしで起動した直後は、kisui が同じ `explorer` の通�
 次のキーは、ペインの中のプログラムか WebView に任せていて、kisui-terminal は割り当てを持たない。
 
 - ターミナルのペインの中の字・Ctrl・Alt のキー、貼り付け、マウスの報告：`coneko-term` が受けて（`ui/main-window/content/terminal/TerminalView.tsx:88`）、バイト列にして shj やシェルへ送る。Mac の `Cmd+C` でのコピーはしない（選んで離すとコピーする。2.1 の表）。
-- Mac のターミナルのペインでは、Option を Alt として送る（`ESC` を前に付ける。kitty のキーの方式を使うプログラムには Alt の修飾として送る。`macOptionIsMeta`）。`Ctrl+Option+D` / `Ctrl+Option+U`（shj で、カーソルを元の行に残したまま画面だけをスクロールする）や、シェルの `Option+B` / `Option+F` が使える。代わりに、Option で特殊な字（å・∂ など）は打てない。元に戻す設定は無い。Linux・Windows は元から Alt として送る。
+- Mac のターミナルのペインでは、Option を Alt として送る（`ESC` を前に付ける。kitty のキーの方式を使うプログラムには Alt の修飾として送る。`macOptionIsMeta`）。シェルの `Option+B` / `Option+F` が使える。shj の `Ctrl+Option+D` / `Ctrl+Option+U` は、kitty のキーの方式で Option で変わった字が送られるため、まだ届かない（coneko-term の直しを待つ。mm1995tk/coneko-term#120）。代わりに、Option で特殊な字（å・∂ など）は打てない。元に戻す設定は無い。Linux・Windows は元から Alt として送る。
 - 上の表に無い Ctrl・Cmd・Alt 付きのキー：全体のキーに当たらなければ、そのままペインに届く。
 
 ## 2. マウスでしかできない操作
