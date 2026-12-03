@@ -126,6 +126,8 @@ mod mac {
     use objc2_foundation::{NSArray, NSString};
     use objc2_web_kit::{WKWebView, WKWebViewConfiguration, WKWebsiteDataStore};
     use security_framework::certificate::SecCertificate;
+    use security_framework::policy::SecPolicy;
+    use security_framework::secure_transport::SslProtocolSide;
     use security_framework::trust::SecTrust as Trust;
     use tauri::{AppHandle, Manager};
 
@@ -300,16 +302,22 @@ mod mac {
         (store, ca.is_some())
     }
 
-    /// 行き先の証明書（trust）が、認証局 ca だけを根にして確かめ直したときに正しいか（名前の確かめは trust の決まりのまま）。
+    /// 行き先 host の証明書（trust）が、認証局 ca だけを根にし、host の名前の SSL の決まりで確かめ直したときに正しいか。
     ///
     /// # Safety
     /// trust は、問い合わせが持つ生きている SecTrustRef。
-    unsafe fn chains_to(trust: *mut SecTrust, ca: &[u8]) -> bool {
+    unsafe fn chains_to(trust: *mut SecTrust, ca: &[u8], host: &str) -> bool {
+        if host.is_empty() {
+            return false;
+        }
         let Ok(ca) = SecCertificate::from_der(ca) else {
             return false;
         };
         let mut t = Trust::wrap_under_get_rule(trust.cast());
-        t.set_anchor_certificates(&[ca]).is_ok()
+        // 名前の確かめを、WebKit が渡す trust の決まりに頼らず、行き先の名前で入れ直す
+        let policy = SecPolicy::create_ssl(SslProtocolSide::SERVER, Some(host));
+        t.set_policy(&policy).is_ok()
+            && t.set_anchor_certificates(&[ca]).is_ok()
             && t.set_trust_anchor_certificates_only(true).is_ok()
             && t.set_network_fetch_allowed(false).is_ok()
             && t.evaluate_with_error().is_ok()
@@ -368,7 +376,7 @@ mod mac {
                 note(&format!(
                     "server trust for {host} without a trust object; default handling"
                 ));
-            } else if !chains_to(trust, &ca) {
+            } else if !chains_to(trust, &ca, &host) {
                 // プロキシの認証局に連ならない。127.0.0.1 のポートで、プロキシでないものが答えている
                 note(&format!(
                     "server trust for {host}; the certificate is not from the proxy; cancelled"
