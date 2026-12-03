@@ -13,7 +13,7 @@
 //! 命令はメイン Window の画面からだけ呼べる（`from_main`）。開いてよい URL は http と https だけ（`parse_url`）。
 
 use std::collections::HashMap;
-use std::net::{Ipv4Addr, TcpListener, TcpStream};
+use std::net::{IpAddr, Ipv4Addr, TcpListener, TcpStream};
 use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -33,6 +33,9 @@ const PROBE_TIMEOUT: Duration = Duration::from_secs(15);
 /// （開発サーバーの HMR のように、ページが何度もつなぎ直すと、そのたびに ssh を起こしてしまうため）。
 /// URL を開くとき（`ensure`）は、いつでも張り直す。
 const RETRY_AFTER: Duration = Duration::from_secs(10);
+/// 手元に作る中継の待ち受けの数の上限。リモートのマシンの URL を開くたびに、ポートごとに 1 つ作り、アプリの終了まで残すので、
+/// 数を限る。
+const MAX_LISTENERS: usize = 32;
 
 /// マシン 1 つの `kisui relay`。
 #[derive(Default)]
@@ -152,11 +155,40 @@ pub fn parse_url(s: &str) -> Result<Url, String> {
 }
 
 /// そのマシン自身を指す host か（リモートのマシンでは、`kisui relay` の中継で見せる）。
+/// IP アドレスは数として見る（`127.0.0.0/8` 全体、`::1`、`::ffff:127.0.0.1` のような IPv4 を写した IPv6、`0.0.0.0`・`::`）。
 pub fn is_loopback(host: &str) -> bool {
-    matches!(
-        host.trim_matches(|c| c == '[' || c == ']'),
-        "localhost" | "127.0.0.1" | "::1" | "0.0.0.0"
-    ) || host.ends_with(".localhost")
+    let h = host.trim_matches(|c| c == '[' || c == ']');
+    if let Ok(ip) = h.parse::<IpAddr>() {
+        return match ip {
+            IpAddr::V4(v4) => v4.is_loopback() || v4.is_unspecified(),
+            IpAddr::V6(v6) => {
+                v6.is_loopback()
+                    || v6.is_unspecified()
+                    || v6
+                        .to_ipv4_mapped()
+                        .is_some_and(|v4| v4.is_loopback() || v4.is_unspecified())
+            }
+        };
+    }
+    let h = h.trim_end_matches('.').to_ascii_lowercase();
+    h == "localhost" || h.ends_with(".localhost")
+}
+
+/// `kisui relay` の中継でつなぐ先と同じ相手を指す host か。中継はリモートのマシンの `localhost` にだけつなぐので、
+/// `127.0.0.2` のようなほかのループバックのアドレスは、同じポートでも別のサービスのことがある。
+fn reaches_localhost(host: &str) -> bool {
+    let h = host.trim_matches(|c| c == '[' || c == ']');
+    match h.parse::<IpAddr>() {
+        Ok(IpAddr::V4(v4)) => v4 == Ipv4Addr::LOCALHOST || v4.is_unspecified(),
+        Ok(IpAddr::V6(v6)) => {
+            v6.is_loopback()
+                || v6.is_unspecified()
+                || v6
+                    .to_ipv4_mapped()
+                    .is_some_and(|v4| v4 == Ipv4Addr::LOCALHOST || v4.is_unspecified())
+        }
+        Err(_) => is_loopback(h),
+    }
 }
 
 /// リモートのマシンの `remote` のポートを、手元の `local` で見るための URL（host は 127.0.0.1 にする）。
@@ -256,6 +288,11 @@ impl Forwards {
         if let Some(l) = map.get(&key) {
             return Ok(l.port);
         }
+        if map.len() >= MAX_LISTENERS {
+            return Err(format!(
+                "could not open port {remote} of {target}: kisui-terminal already relays {MAX_LISTENERS} ports (restart kisui-terminal to close them)"
+            ));
+        }
         let l = bind_listener(preferred_port(target, remote))?;
         let port = l.local_addr().map_err(|e| e.to_string())?.port();
         let stop = Arc::new(AtomicBool::new(false));
@@ -310,6 +347,12 @@ fn resolve(f: &Forwards, target: &str, u: Url) -> Result<Url, String> {
     };
     if target == LOCAL || !is_loopback(host) {
         return Ok(u);
+    }
+    // 手元で開くと手元の別のサービスに行き、中継すると localhost の別のサービスに行くことがあるので、開かない
+    if !reaches_localhost(host) {
+        return Err(format!(
+            "could not open {host}: the relay reaches only localhost of the remote machine"
+        ));
     }
     let remote = u
         .port_or_known_default()
@@ -403,6 +446,13 @@ mod tests {
             "[::1]",
             "0.0.0.0",
             "app.localhost",
+            "LOCALHOST",
+            "localhost.",
+            "127.0.0.2",
+            "127.1.2.3",
+            "[::ffff:127.0.0.1]",
+            "[::]",
+            "[0:0:0:0:0:0:0:1]",
         ] {
             assert!(is_loopback(h), "{h}");
         }
@@ -410,10 +460,39 @@ mod tests {
             "example.com",
             "192.168.0.2",
             "localhost.example.com",
-            "127.0.0.2",
+            "[::ffff:192.168.0.2]",
+            "[fe80::1]",
+            "127.0.0.1.example.com",
         ] {
             assert!(!is_loopback(h), "{h}");
         }
+    }
+
+    #[test]
+    fn relays_only_hosts_that_mean_localhost() {
+        for h in [
+            "localhost",
+            "app.localhost",
+            "127.0.0.1",
+            "0.0.0.0",
+            "[::1]",
+            "[::]",
+            "[::ffff:127.0.0.1]",
+        ] {
+            assert!(reaches_localhost(h), "{h}");
+        }
+        for h in ["127.0.0.2", "127.1.2.3", "[::ffff:127.0.0.2]"] {
+            assert!(is_loopback(h) && !reaches_localhost(h), "{h}");
+        }
+    }
+
+    #[test]
+    fn another_loopback_address_of_a_remote_machine_is_not_opened() {
+        let (f, _) = fake_forwards();
+        let u = parse_url("http://127.0.0.2:3000/").unwrap();
+        let err = resolve(&f, "dev", u).unwrap_err();
+        assert!(err.contains("only localhost"), "{err}");
+        f.close_all();
     }
 
     #[test]
@@ -477,6 +556,21 @@ mod tests {
             .map(|(t, _)| t.clone())
             .collect();
         assert_eq!(names, ["dev", "other"]);
+        f.close_all();
+    }
+
+    // 中継の待ち受けは MAX_LISTENERS 個まで。それより多くは作らず、理由を返す。作ったものは使い回せる。
+    #[test]
+    fn limits_the_number_of_listeners() {
+        let (f, _) = fake_forwards();
+        let ports: Vec<u16> = (0..=MAX_LISTENERS).map(|_| fake::echo_server()).collect();
+        let first = f.ensure("dev", ports[0]).unwrap();
+        for &p in &ports[1..MAX_LISTENERS] {
+            f.ensure("dev", p).unwrap();
+        }
+        let err = f.ensure("dev", ports[MAX_LISTENERS]).unwrap_err();
+        assert!(err.contains("already relays"), "{err}");
+        assert_eq!(f.ensure("dev", ports[0]).unwrap(), first);
         f.close_all();
     }
 
