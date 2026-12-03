@@ -32,7 +32,7 @@ var lipglossFiles = []string{
 // cell into a region and back.
 var layoutFiles = []string{
 	"layout.go", "mouse.go", "resize.go", "caret.go", "inputtea.go", "app_draw.go", "gitdiff_draw.go", "prreview_draw.go",
-	"signature_draw.go", "spacemenu_draw.go",
+	"signature_draw.go", "spacemenu_draw.go", "point_draw.go",
 }
 
 func TestFileKnowledge(t *testing.T) {

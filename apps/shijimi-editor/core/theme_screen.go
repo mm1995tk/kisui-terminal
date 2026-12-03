@@ -58,5 +58,7 @@ func (t *Theme) Palette() screen.Palette {
 		screen.StyleDiffAddWordBg: t.AddWordBg, screen.StyleDiffDelWordBg: t.DelWordBg,
 		screen.StyleDiffHunkFg: t.HunkFg, screen.StyleDiffHunkBg: t.HunkBg, screen.StyleDiffNoteBg: t.NoteBg,
 		screen.StyleDiffBarView: t.BarView,
+
+		screen.StylePoint: t.Point, screen.StylePointBg: t.PointBg,
 	}
 }

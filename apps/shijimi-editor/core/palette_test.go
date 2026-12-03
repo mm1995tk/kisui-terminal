@@ -1,6 +1,8 @@
 package core
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/lsp"
@@ -26,7 +28,11 @@ func TestListRowKeysAreCtrlJK(t *testing.T) {
 		}
 	}
 
-	a.Comp = &CompletionPopup{Items: make([]lsp.CompletionItem, 3)}
+	// The popup of the file shown, with the cursor on its word.
+	f := filepath.Join(a.Root, "a.txt")
+	os.WriteFile(f, []byte("x\n"), 0o644)
+	a.OpenFile(f)
+	a.Comp = &CompletionPopup{Tab: a.CurText(), Items: make([]lsp.CompletionItem, 3)}
 	for _, c := range []struct {
 		key  Key
 		want int

@@ -20,7 +20,7 @@ func (a *Core) FocusedFirst() bool { return a.Pane == 0 }
 func (a *Core) DiffMode() bool { return a.Gd.On }
 
 // Completing reports whether the completion popup is open.
-func (a *Core) Completing() bool { return a.Comp != nil }
+func (a *Core) Completing() bool { return a.completionApplies() }
 
 // Hovering reports whether a hover popup is open.
 func (a *Core) Hovering() bool { return a.HoverText != "" }

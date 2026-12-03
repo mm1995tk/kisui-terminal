@@ -27,6 +27,7 @@ type PaneOpts struct {
 	IndentGuides bool          // fill Line.Guides
 	title        *screen.Title // the title row of the pane, nil = just the file name
 	diags        []lsp.Diagnostic
+	point        *[2]int // the lines the pointing lights (Line.Point), first and last; nil = none
 }
 
 // BuildTextPane makes the screen.Pane of the buffer of t as it is now: the
@@ -117,6 +118,7 @@ func textLine(b *buffer.Buffer, colors [][]string, row int, o PaneOpts, unit int
 		ln.Indent = indentGuideWidth(b, row)
 		ln.Guides = guideCols(ln.Indent, unit)
 	}
+	ln.Point = o.point != nil && row >= o.point[0] && row <= o.point[1]
 	return ln
 }
 

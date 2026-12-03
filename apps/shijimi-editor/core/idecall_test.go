@@ -13,7 +13,9 @@ import (
 
 	"github.com/gorilla/websocket"
 
+	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/ide"
+	"github.com/mm1995tk/shijimi-editor/core/internal/lsp"
 )
 
 // ideCall runs a tool and returns the first text block; pending replies are
@@ -205,5 +207,42 @@ func TestIDENotifications(t *testing.T) {
 	}
 	if m := read(); m["method"] != "at_mentioned" || m["params"].(map[string]any)["lineStart"] != float64(1) {
 		t.Errorf("at_mentioned = %v", m)
+	}
+}
+
+// A completion popup left open while the IDE connection's openFile moves the
+// cursor goes at the next key, which goes on as usual: accepting it would
+// replace from where it was opened to the new cursor.
+func TestCompletionGoesWhenOpenFileMovesTheCursor(t *testing.T) {
+	dir := t.TempDir()
+	var src strings.Builder
+	for i := 1; i <= 20; i++ {
+		fmt.Fprintf(&src, "line %d\n", i)
+	}
+	f := filepath.Join(dir, "a.txt")
+	os.WriteFile(f, []byte(src.String()), 0o644)
+	a := newApp(dir, f)
+	a.Focus = FocusEditor
+	tb := a.CurText()
+	tb.Buf.SetCursor(1, 4, false)
+	a.Mode = ModeInsert
+	a.Comp = &CompletionPopup{Tab: tb, start: buffer.Pos{Row: 1}, All: []lsp.CompletionItem{{Label: "lineword"}}}
+	a.Comp.filter()
+	if len(a.Comp.Items) == 0 {
+		t.Fatal("no items")
+	}
+	if _, r, _ := ideCallRaw(a, "openFile", map[string]any{"filePath": "a.txt", "startText": "line 15"}); r.Err != nil {
+		t.Fatalf("openFile: %+v", r)
+	}
+	if a.Completing() {
+		t.Error("the popup of the old word is still drawn")
+	}
+	n := len(tb.Buf.Lines)
+	a.Update(Key{Code: KeyEnter})
+	if len(tb.Buf.Lines) != n+1 || a.Comp != nil {
+		t.Errorf("lines %d -> %d (want a new line from Enter), comp=%v", n, len(tb.Buf.Lines), a.Comp)
+	}
+	if string(tb.Buf.Lines[1]) != "line 2" {
+		t.Errorf("line 2 = %q", string(tb.Buf.Lines[1]))
 	}
 }

@@ -53,6 +53,9 @@ type Theme struct {
 	// diff mode: changed parts of a line, rewrites on the change bar, and the
 	// part of the bar that is on screen
 	AddWordBg, DelWordBg, ModSign, BarView string
+	// the lines an agent points at (shj point): the band before the line
+	// numbers and the bubble's border, and the background of the lines
+	Point, PointBg string
 
 	Syntax SyntaxColors
 
@@ -79,6 +82,7 @@ var DarkPlus = Theme{
 	AddBg: "#203a27", DelBg: "#3d2125", AddSign: "#3fb950", DelSign: "#f85149",
 	HunkFg: "#79c0ff", HunkBg: "#1d2733", NoteBg: "#2b2b31",
 	AddWordBg: "#2f6b3c", DelWordBg: "#7a2e35", ModSign: "#3794ff", BarView: "#45494e",
+	Point: "#e2b93d", PointBg: "#4a3d12",
 	Syntax: SyntaxColors{
 		Text: "#d4d4d4", Comment: "#6a9955", Preproc: "#c586c0", Keyword: "#569cd6",
 		Namespace: "#c586c0", Type: "#4ec9b0", Name: "#9cdcfe", Function: "#dcdcaa",
@@ -104,6 +108,7 @@ var GithubDark = Theme{
 	AddBg: "#1a3b2a", DelBg: "#2d1214", AddSign: "#3fb950", DelSign: "#f85149",
 	HunkFg: "#79c0ff", HunkBg: "#121d2f", NoteBg: "#161b22",
 	AddWordBg: "#287140", DelWordBg: "#6e2027", ModSign: "#58a6ff", BarView: "#30363d",
+	Point: "#d29922", PointBg: "#3f3210",
 	Syntax: SyntaxColors{
 		Text: "#c9d1d9", Comment: "#8b949e", Preproc: "#ff7b72", Keyword: "#ff7b72",
 		Namespace: "#ff7b72", Type: "#ffa657", Name: "#c9d1d9", Function: "#d2a8ff",
@@ -129,6 +134,7 @@ var LightPlus = Theme{
 	AddBg: "#dafbe1", DelBg: "#ffebe9", AddSign: "#1a7f37", DelSign: "#cf222e",
 	HunkFg: "#0550ae", HunkBg: "#ddf4ff", NoteBg: "#fff8c5",
 	AddWordBg: "#aceebb", DelWordBg: "#ffcecb", ModSign: "#0969da", BarView: "#d0d7de",
+	Point: "#bf8803", PointBg: "#fff1b0",
 	Syntax: SyntaxColors{
 		Text: "#000000", Comment: "#008000", Preproc: "#af00db", Keyword: "#0000ff",
 		Namespace: "#af00db", Type: "#267f99", Name: "#001080", Function: "#795e26",

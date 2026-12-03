@@ -148,6 +148,7 @@ type Line struct {
 	Band   Style        `json:"band,omitempty"`   // 行の背景の色（ホバーのコードブロック）。空は標準
 	Dim    bool         `json:"dim,omitempty"`    // 差分で、HEAD が remote とずれているときの HEAD 側の行。文字も差分の色も灰色に落として描く
 	Rule   bool         `json:"rule,omitempty"`   // 水平線（ホバー）。幅いっぱいに引く。Spans は空
+	Point  bool         `json:"point,omitempty"`  // 指差し（shj point）の行。地を StylePointBg にし（差分の色より先）、行番号の左に StylePoint の帯を出す
 }
 
 // Cols は行の中の rune の範囲 [Start, End)。
@@ -239,6 +240,7 @@ const (
 	OverlayMenu       OverlayKind = "menu"
 	OverlayReviewCard OverlayKind = "reviewCard"
 	OverlayTrust      OverlayKind = "trust" // whether to trust the folder (Lines explain it, Items are the answers)
+	OverlayPoint      OverlayKind = "point" // 指差しの吹き出し（Title は見出し、Lines は折り返した一言、Hint は下の枠の案内）
 )
 
 // Overlay はペインの上に重ねるもの。At はペインの中の位置（無ければ中央など描く側が決める）。
@@ -254,7 +256,7 @@ type Overlay struct {
 	// パレットが使う。入力欄。Title は見出し（プロンプトの文言や選ぶものの名前）、Hint は候補が無いときの案内。
 	Field *Field `json:"field,omitempty"`
 
-	// ホバーとレビューカードが使う。Lines には見えている行だけが入り、View がその位置を表す
+	// ホバーとレビューカードと指差しの吹き出しが使う。Lines には見えている行だけが入り、View がその位置を表す
 	// （Top は先頭の行、Rows は窓の高さ、Cols は文字の幅、Total は全体の行数）。
 	View      *Viewport `json:"view,omitempty"`
 	Hint      msg.Msg   `json:"hint,omitzero"`      // 枠の下の案内

@@ -94,9 +94,14 @@ func (ld lineDrawer) draw(pl screen.Line) string {
 			lineBg = cSideBg
 		}
 	}
+	if pl.Point { // the lines an agent points at: yellow, over the colors of a diff too
+		lineBg = cPointBg
+	}
 	numSt := stLineNo
 	if isCur {
 		numSt = bgfg(lineBg, cLineNoCur)
+	} else if pl.Point {
+		numSt = bgfg(lineBg, cLineNo)
 	}
 	n := row + 1
 	if o.Relative && !isCur {
@@ -120,7 +125,9 @@ func (ld lineDrawer) draw(pl screen.Line) string {
 			diagMark = core.StyleColor(m.Style)
 		}
 	}
-	if isDeletedLine(pl) {
+	if pl.Point {
+		sb.WriteString(bgfg(lineBg, cPoint).Render("▌"))
+	} else if isDeletedLine(pl) {
 		sb.WriteString(bgfg(lineBg, cDelSign).Render("-"))
 	} else if mark != "" {
 		sb.WriteString(bgfg(lineBg, mark).Render("●"))
@@ -214,7 +221,7 @@ func (ld lineDrawer) draw(pl screen.Line) string {
 		}
 		for _, m := range pl.Words {
 			if col >= m.Start && col < m.End {
-				if pl.Dim {
+				if pl.Dim || pl.Point {
 					return lineBg
 				}
 				if isDeletedLine(pl) {

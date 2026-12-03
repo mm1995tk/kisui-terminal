@@ -186,6 +186,11 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 		rows = append(rows, drawDiffHelp(tr(a.DiffHelp()), a.w))
 	}
 
+	// the bubble of an agent's pointing, under the lines it points at
+	if box, x, y, ok := a.pointBox(l); ok {
+		rows = core.Overlay(rows, box, x, y)
+	}
+
 	// popups anchored at the cursor
 	if t := a.CurText(); t != nil && !a.FullPreview(t) && (a.Completing() || a.Hovering()) {
 		cx, cy := a.popupAnchor(t, l)

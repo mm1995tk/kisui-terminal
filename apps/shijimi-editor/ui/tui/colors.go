@@ -17,3 +17,7 @@ var (
 
 // The hover box's colors.
 var cHoverBg, cHoverFg, cHoverBorder, cHoverRule string
+
+// The pointing of an agent (shj point): the band and the bubble's border, and
+// the background of the lines.
+var cPoint, cPointBg string

@@ -97,7 +97,7 @@ type Screen struct {
     Files   *Files      // ファイルの欄
     Status  Status      // 状態行（モード、メッセージ、ブランチ、診断の数 …）
     Cmdline *Cmdline    // ":" と "/" の入力行。無ければ nil
-    Overlay []Overlay   // 補完・ホバー・シグネチャ・確認・パレット・メニュー・レビューカード・検索の窓・エージェントの変更の承認の窓
+    Overlay []Overlay   // 補完・ホバー・シグネチャ・確認・パレット・メニュー・レビューカード・検索の窓・エージェントの変更の承認の窓・指差しの吹き出し（shj point。#697）
 }
 
 type Files struct {
@@ -122,6 +122,7 @@ type Line struct {
     Marks  []Mark       // 行番号の横の印（git の変更、診断 …）
     Diag   []Diagnostic // この行の診断（範囲、重さ、文言）
     Guides []int        // インデントガイドの位置
+    Point  bool         // 指差し（shj point。#697）の行。地を黄色にし、行番号の左に帯を出す
 }
 ```
 

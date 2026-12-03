@@ -1,0 +1,404 @@
+package core
+
+import (
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/charmbracelet/x/ansi"
+
+	"github.com/mm1995tk/shijimi-editor/core/ctl"
+	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/msg"
+	"github.com/mm1995tk/shijimi-editor/core/screen"
+)
+
+// point.go is the pointing of an agent (shj point, #697): lines of a file lit
+// in yellow for a moment, with a bubble of text under them that stays until
+// the next key of the editor or the next pointing. A tour (#698) shows each of
+// its stops the same way, with its own heading and hint on the bubble and
+// lines that stay lit: it fills a Pointer and calls pointAt.
+
+// pointFade is how long the lines that shj point points at stay lit.
+const pointFade = 3 * time.Second
+
+// Pointer is a place shown to the person: lines of a file, lit, and a bubble
+// of text under them.
+type Pointer struct {
+	Path       string  // the file, an absolute path
+	Start, End int     // the lines, 0-based, End included
+	Text       string  // the words of the bubble; "" = no bubble
+	Title      msg.Msg // the heading on the bubble's top border
+	Hint       msg.Msg // the keys on the bubble's bottom border
+	Lit        bool    // the lines are lit
+	Bubble     bool    // the bubble is shown
+}
+
+// PointFade ends the light of the pointing seq when it is still the one shown.
+type PointFade struct{ seq int }
+
+func (PointFade) isEvent() {}
+
+// ParseLineRange reads "35" or "35-37" (1-based, as people write lines) as the
+// 0-based lines start and end, end included.
+func ParseLineRange(s string) (start, end int, ok bool) {
+	a, b, isRange := strings.Cut(strings.TrimSpace(s), "-")
+	first, err := strconv.Atoi(a)
+	if err != nil || first < 1 {
+		return 0, 0, false
+	}
+	last := first
+	if isRange {
+		if last, err = strconv.Atoi(b); err != nil || last < first {
+			return 0, 0, false
+		}
+	}
+	return first - 1, last - 1, true
+}
+
+// ctlPoint handles "point" of the control socket: shj point <path> <lines> [text].
+func (a *Core) ctlPoint(r ctl.Request) (CtlResponse, []Effect) {
+	start, end, ok := ParseLineRange(r.Line)
+	if !ok {
+		return CtlResponse{Error: msg.T("ctl.point.badline", r.Line)}, nil
+	}
+	if !filepath.IsAbs(r.Path) {
+		return CtlResponse{Error: msg.T("ctl.cantopen").Add(r.Path)}, nil
+	}
+	p := Pointer{Path: r.Path, Start: start, End: end, Text: strings.TrimSpace(r.Text),
+		Title: msg.T("point.title"), Hint: msg.T("point.hint")}
+	m, effs := a.pointAt(p, pointFade)
+	if !m.IsZero() {
+		return CtlResponse{Error: m}, nil
+	}
+	return CtlResponse{OK: true}, effs
+}
+
+// pointAt shows p: it opens its file (the diff of it when it is one of the
+// changes of the diff mode, pointing at the changed side), puts the cursor on
+// its first line, scrolls so that the lines and the bubble are in view, and
+// lights the lines; the light ends after fade (0 = it stays). The keys stay
+// where they are, so a person talking to the agent in the terminal goes on
+// doing so. The answer is the reason when p cannot be shown; a file or a
+// line that is not there is found before anything changes (pointTarget).
+func (a *Core) pointAt(p Pointer, fade time.Duration) (msg.Msg, []Effect) {
+	p, m := a.pointTarget(p)
+	if !m.IsZero() {
+		return m, nil
+	}
+	t, m := a.openPointed(p)
+	if !m.IsZero() {
+		return m, nil
+	}
+	p.Path = t.Path() // a file open through a symbolic link keeps the name it was opened by
+	a.placeAtPoint(t, p)
+	a.pointSeq++
+	p.Lit, p.Bubble = true, p.Text != ""
+	a.Point = &p
+	if fade <= 0 {
+		return msg.Msg{}, nil
+	}
+	return msg.Msg{}, []Effect{StartTimer{After: fade, Fire: PointFade{a.pointSeq}}}
+}
+
+// pointTarget checks, changing nothing, that p can be shown: the file is
+// there, not too large, and has the lines. The answer is p with the path it
+// is opened by (the name of a tab open through a symbolic link), or the
+// reason it cannot be shown.
+func (a *Core) pointTarget(p Pointer) (Pointer, msg.Msg) {
+	p.Path = filepath.Clean(p.Path)
+	rel := a.Rel(p.Path)
+	st, err := os.Stat(p.Path)
+	if err != nil || st.IsDir() {
+		return p, msg.T("ctl.point.nofile", rel)
+	}
+	open := a.openTab(p.Path)
+	if st.Size() > maxOpenSize && open == nil {
+		return p, msg.T("app.toolarge", rel) // as OpenFile, before reading it to count the lines
+	}
+	n, err := a.lineCount(p.Path)
+	if err != nil {
+		return p, msg.Cat(msg.T("ctl.cantopen"), rel, ": ", msg.Of(err))
+	}
+	if p.End >= n {
+		return p, msg.T("ctl.point.outside", p.End+1, rel, n)
+	}
+	if open != nil {
+		p.Path = open.Path() // the tab open through a symbolic link, not a second one
+	}
+	return p, msg.Msg{}
+}
+
+// openPointed shows the file of p, which pointTarget checked: in the diff of
+// diff mode at its changed side when it is one of the changes, with its
+// source in view when it is a Markdown file shown as a full preview. The
+// answer is the tab that shows it (the HEAD view of diff mode when there is
+// one), or the reason it cannot be shown (not text: an image, a video).
+func (a *Core) openPointed(p Pointer) (*Tab, msg.Msg) {
+	rel := a.Rel(p.Path)
+	a.pushJump()
+	if f := a.Gd.ByAbs[p.Path]; a.Gd.On && f != nil {
+		a.Gd.Left = false // the changed side, where the lines are
+	}
+	if !a.OpenFile(p.Path) {
+		return nil, msg.T("ctl.cantopen").Add(rel)
+	}
+	a.syncHeads() // a tab just opened gets its HEAD view now, which is what is shown
+	t := a.CurText()
+	if t == nil || !sameFile(t.Path(), p.Path) {
+		return nil, msg.T("ctl.cantopen").Add(rel)
+	}
+	if t.Preview == PreviewFull {
+		t.Preview, t.scanned = PreviewSplit, false // the lines are not shown in the full preview
+	}
+	return t, msg.Msg{}
+}
+
+// placeAtPoint closes what hangs from the cursor, puts the cursor on the
+// first line of p in t and scrolls t so that the lines and the bubble are in
+// view.
+func (a *Core) placeAtPoint(t *Tab, p Pointer) {
+	// The popups that hang from the cursor, and a completion that would replace
+	// up to it, belong to where it was.
+	a.Comp, a.HoverText, a.HoverAt = nil, "", nil
+	a.HoverSeq++ // a hover the pointer asked for and not answered yet is for there too
+	a.HoverWord = WordSpan{}
+	a.closeSignature()
+	a.endSnippet()
+	// t is the HEAD view of diff mode (diffhead.go) when it shows one; the tab
+	// itself goes to the same place, for when the view is dropped.
+	for _, tab := range []*Tab{a.curTab(), t} {
+		b := tab.Buf
+		last := max(0, len(b.Lines)-1)
+		start, end := min(p.Start, last), min(p.End, last)
+		b.ClearExtra()
+		b.SetCursor(start, 0, false) // also ends the column kept for j/k and the undo step being typed
+		b.ScrollCol = 0
+		a.scrollToPoint(tab, start, end, p.Text)
+	}
+}
+
+// lineCount is the number of lines of the file at path as the editor would
+// show it: its open tab's (with the edits not saved yet), HEAD's when diff
+// mode shows HEAD on the right and the file is one of the changes (the tab
+// opened for it will show that), or the disk's.
+func (a *Core) lineCount(path string) (int, error) {
+	if t := a.openTab(path); t != nil {
+		return len(a.shownTab(t).Buf.Lines), nil
+	}
+	if f := a.Gd.ByAbs[path]; a.headShown() && hasHeadView(f) {
+		return len(buffer.NewReadOnly(path, a.headText(f)).Lines), nil
+	}
+	b, err := buffer.Open(path)
+	if err != nil {
+		return 0, err
+	}
+	return len(b.Lines), nil
+}
+
+// openTab is the text tab of the file at path, or nil when it is not open.
+func (a *Core) openTab(path string) *Tab {
+	for _, t := range a.Tabs {
+		if t.Kind == TabText && sameFile(t.Path(), path) {
+			return t
+		}
+	}
+	return nil
+}
+
+// sameFile reports whether the paths a and b name one file, also when one of
+// them goes through a symbolic link.
+func sameFile(a, b string) bool {
+	if a == b {
+		return true
+	}
+	sa, err := os.Stat(a)
+	if err != nil {
+		return false
+	}
+	sb, err := os.Stat(b)
+	return err == nil && os.SameFile(sa, sb)
+}
+
+// scrollToPoint scrolls t so that lines start to end and a bubble of text
+// under them are in view, with a few lines above them when there is room.
+// The cursor is on start, so the scroll that follows the cursor leaves it.
+func (a *Core) scrollToPoint(t *Tab, start, end int, text string) {
+	h := a.EditRows()
+	if h <= 0 {
+		a.Follow = true // no size yet: follow the cursor once there is one
+		return
+	}
+	bubble := 0
+	if text != "" {
+		bubble = len(pointLines(text, pointTextW(a.TextCols()))) + 2
+	}
+	// top is the first row in view, in the rows of the view: the buffer's
+	// lines, or the diff's rows (which count the deleted lines too).
+	row := func(line int) int { return line }
+	dv := a.DiffFor(t)
+	if dv != nil && len(dv.NewIdx) > 0 {
+		h = diffRows(h)
+		row = func(line int) int { return dv.NewIdx[min(line, len(dv.NewIdx)-1)] }
+	}
+	s, e := row(start), row(end)
+	top := max(0, s-3)
+	if need := e + bubble + 1 - h; need > top {
+		top = need
+	}
+	top = min(top, s) // the first line stays in view
+	b := t.Buf
+	if dv != nil && len(dv.NewIdx) > 0 {
+		dv.sub = 0
+		b.ScrollRow = dv.scrollFor(top)
+	} else {
+		b.ScrollRow = top
+	}
+	b.ScrollRow = Clamp(b.ScrollRow, 0, a.maxScrollRow(t, a.EditRows()))
+	a.Follow = false
+}
+
+// pointFaded ends the light of the pointing that m belongs to.
+func (a *Core) pointFaded(m PointFade) {
+	if a.Point == nil || m.seq != a.pointSeq {
+		return
+	}
+	a.Point.Lit = false
+	if !a.Point.Bubble {
+		a.Point = nil
+	}
+}
+
+// closePointBubble closes the bubble of the pointing; its light stays for as
+// long as it was to stay.
+func (a *Core) closePointBubble() {
+	if a.Point == nil {
+		return
+	}
+	a.Point.Bubble = false
+	if !a.Point.Lit {
+		a.Point = nil
+	}
+}
+
+// pointLit reports which lines of t are lit by the pointing.
+func (a *Core) pointLit(t *Tab) (start, end int, ok bool) {
+	p := a.Point
+	if p == nil || !p.Lit || t == nil || t.Kind != TabText || t.Buf.Path != p.Path {
+		return 0, 0, false
+	}
+	return p.Start, p.End, true
+}
+
+// PointBubble reports whether t shows the bubble of the pointing, and under
+// which lines it hangs.
+func (a *Core) PointBubble(t *Tab) (start, end int, ok bool) {
+	p := a.Point
+	if p == nil || !p.Bubble || t == nil || t.Kind != TabText || t.Buf.Path != p.Path {
+		return 0, 0, false
+	}
+	last := max(0, len(t.Buf.Lines)-1)
+	return min(p.Start, last), min(p.End, last), true
+}
+
+// pointTextW is the width of the text inside a bubble w cells wide: the
+// border and a space on each side take 4.
+func pointTextW(w int) int { return max(1, w-4) }
+
+// pointLines wraps the bubble's text to w cells, with its control characters
+// made visible (Visible), at the line breaks of the
+// text and where a line is full. A line breaks at a space when what moves to
+// the next line is a short word of English, and anywhere otherwise (Japanese
+// has no spaces between words), but not before a closing mark such as "、" or
+// "。".
+func pointLines(text string, w int) [][]rune {
+	w = max(w, 1)
+	var out [][]rune
+	for l := range strings.SplitSeq(text, "\n") {
+		// The text comes from the agent, which may have it from a file or a pull
+		// request: no control character reaches the terminal (each line, after
+		// the split, so the line breaks stay breaks).
+		rs := []rune(Visible(strings.ReplaceAll(strings.TrimRight(l, "\r"), "\t", " ")))
+		for {
+			width, cut, space := 0, len(rs), -1
+			for i, r := range rs {
+				cw := ansi.StringWidth(string(r))
+				if width+cw > w {
+					cut = i
+					break
+				}
+				width += cw
+				if r == ' ' {
+					space = i
+				}
+			}
+			if cut == len(rs) {
+				out = append(out, rs)
+				break
+			}
+			next := cut
+			switch {
+			case rs[cut] == ' ':
+				next = cut + 1
+			case space > 0 && cut-space <= pointWordMax && narrow(rs[space+1:cut]):
+				cut, next = space, space+1
+			case cut > 1 && strings.ContainsRune(pointNoStart, rs[cut]):
+				cut, next = cut-1, cut-1
+			case cut == 0: // a rune wider than w: still make progress
+				cut, next = 1, 1
+			}
+			out = append(out, rs[:cut])
+			rs = rs[next:]
+		}
+	}
+	return out
+}
+
+// narrow reports whether rs is all one-cell runes: a word of English, which
+// pointLines does not break, unlike a run of Japanese.
+func narrow(rs []rune) bool {
+	for _, r := range rs {
+		if ansi.StringWidth(string(r)) != 1 {
+			return false
+		}
+	}
+	return true
+}
+
+// pointWordMax is the longest word (in runes) that pointLines moves to the
+// next line whole.
+const pointWordMax = 16
+
+// pointNoStart are the marks a line of the bubble does not start with.
+const pointNoStart = "、。，．,.)）」』】！？!?ー"
+
+// PointOverlay is the bubble of the pointing as an Overlay w cells wide (its
+// border included), with at most rows lines of text: a text longer than that
+// ends in "…".
+func (a *Core) PointOverlay(w, rows int) screen.Overlay {
+	p := a.Point
+	ov := screen.Overlay{Kind: screen.OverlayPoint}
+	if p == nil {
+		return ov
+	}
+	tw := pointTextW(w)
+	lines := pointLines(p.Text, tw)
+	rows = max(1, rows)
+	cut := len(lines) > rows
+	if cut {
+		lines = lines[:rows]
+	}
+	ov.Pane, ov.Title, ov.Hint = p.Path, p.Title, p.Hint
+	ov.At = &screen.Pos{Line: p.End + 1}
+	ov.View = &screen.Viewport{Rows: len(lines), Cols: tw, Total: len(lines)}
+	for i, l := range lines {
+		s := string(l)
+		if cut && i == len(lines)-1 {
+			s = ansi.Truncate(s+" …", tw, "…")
+		}
+		ov.Lines = append(ov.Lines, screen.Line{No: i, Spans: []screen.Span{{Text: s}}})
+	}
+	return ov
+}

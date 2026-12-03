@@ -13,7 +13,7 @@ import (
 )
 
 func TestIsSubcommand(t *testing.T) {
-	for _, s := range []string{"diff", "exec", "command-end", "skill"} {
+	for _, s := range []string{"diff", "exec", "command-end", "point", "skill"} {
 		if !IsSubcommand(s) {
 			t.Errorf("%s should be a subcommand", s)
 		}
@@ -267,5 +267,46 @@ func TestFindSocketGUIWorkspaceLink(t *testing.T) {
 	os.Symlink(filepath.Join(dir, "gone.sock"), dead)
 	if got, _ := FindSocket(); got != serve {
 		t.Fatalf("dangling: %q", got)
+	}
+}
+
+func TestRunPoint(t *testing.T) {
+	dir, err := os.MkdirTemp("", "ghp")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(dir)
+	sock := filepath.Join(dir, "s.sock")
+	var got ctl.Request
+	srv, err := core.ListenCtl(sock, func(r ctl.Request) ctl.Response {
+		got = r
+		if r.Line == "99" {
+			return ctl.Response{Error: "outside"}
+		}
+		return ctl.Response{OK: true}
+	}, i18n.Text)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer srv.Close()
+	t.Setenv(ctl.EnvSocket, sock)
+	var out, errOut []string
+	o := func(s string) { out = append(out, s) }
+	e := func(s string) { errOut = append(errOut, s) }
+	if Run([]string{"point", "a.go", "3-5", "the", "words"}, o, e) != 0 || len(out) != 0 {
+		t.Fatalf("out=%v err=%v", out, errOut)
+	}
+	abs, _ := filepath.Abs("a.go")
+	if got != (ctl.Request{Cmd: "point", Path: abs, Line: "3-5", Text: "the words"}) {
+		t.Errorf("request = %+v", got)
+	}
+	if Run([]string{"point", "a.go", "4"}, o, e) != 0 || got.Text != "" {
+		t.Errorf("without text: %+v", got)
+	}
+	if Run([]string{"point", "a.go", "99", "x"}, o, e) != 1 || errOut[len(errOut)-1] != "outside" {
+		t.Errorf("error reply: %v", errOut)
+	}
+	if Run([]string{"point", "a.go"}, o, e) != 2 {
+		t.Error("a missing line should be a usage error")
 	}
 }

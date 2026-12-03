@@ -114,6 +114,8 @@ type Core struct {
 	hoverPosOK  bool
 	HoverSeq    int // bumped on every input; stale dwell timers and replies are dropped
 	Ctx         *CtxPreview
+	Point       *Pointer // the lines an agent points at and its bubble (point.go); nil = none
+	pointSeq    int      // bumped on every pointing; the timer of an older one's light is dropped
 
 	// Claude Code IDE integration (see ide.go)
 	ide       *ide.Server
@@ -389,6 +391,9 @@ func (a *Core) reveal(path string) {
 	}
 }
 
+// maxOpenSize is the largest file (in bytes) the editor opens as text.
+const maxOpenSize = 10 << 20
+
 // OpenFile shows the file at path, opening a tab for it unless one is open. It
 // reports whether the file is shown.
 func (a *Core) OpenFile(path string) bool {
@@ -422,7 +427,7 @@ func (a *Core) OpenFile(path string) bool {
 			a.reveal(abs)
 			return true
 		}
-		if st.Size() > 10<<20 {
+		if st.Size() > maxOpenSize {
 			a.Fail(msg.Err("app.toolarge", a.Rel(abs)))
 			return false
 		}
@@ -1148,6 +1153,15 @@ func (a *Core) HandleKey(in Key) []Effect {
 			return cmd
 		}
 	}
+	if a.Point != nil && a.Point.Bubble && a.Focus != FocusTerminal {
+		// The bubble of a pointing closes at a key that does not go to the
+		// terminal (where the person may be talking to the agent): Esc only
+		// closes it, any other key closes it and goes on.
+		a.closePointBubble()
+		if key == "esc" {
+			return nil
+		}
+	}
 	if a.HoverText != "" {
 		if d := hoverScrollKey(key); d != 0 {
 			a.ScrollHover(d)
@@ -1259,6 +1273,13 @@ func (a *Core) dispatchEditorKey(in Key) []Effect {
 }
 
 func (a *Core) handleCompletionKey(msg Key) ([]Effect, bool) {
+	if !a.completionApplies() {
+		// Something other than typing moved the cursor (shj point, the IDE
+		// connection's openFile, ...): the popup would replace from where it was
+		// opened to the cursor. It goes, and the key goes on.
+		a.Comp = nil
+		return nil, false
+	}
 	c := a.Comp
 	switch msg.String() {
 	case "up", "ctrl+k", "shift+tab":
@@ -1605,8 +1626,7 @@ func (a *Core) refreshCompletion() []Effect {
 	if a.Comp == nil {
 		return nil
 	}
-	b := a.Comp.Tab.Buf
-	if b.Cur.Less(a.Comp.start) || b.Cur.Row != a.Comp.start.Row {
+	if leftCompletionWord(a.Comp.Tab.Buf, a.Comp.start) {
 		a.Comp = nil
 		return nil
 	}
@@ -1628,6 +1648,9 @@ func (a *Core) EditorOpts(t *Tab, focused bool) EditorOpts {
 		IndentGuides: a.Cfg.Editor.IndentGuides,
 		title:        a.TitleOf(t),
 		diags:        a.Lsp.diagnostics(t.Buf.Path),
+	}
+	if s, e, ok := a.pointLit(t); ok {
+		o.point = &[2]int{s, e}
 	}
 	if a.FindOpen {
 		o.Query = a.FindInput.Value()

@@ -38,6 +38,7 @@ var operationNamePrefixes = []string{
 	"rv.hint.",      // the key hints of a review card and of its input
 	"search.opt.",   // the toggles of the search window
 	"trust.choice.", // the answers to the question whether to trust the folder
+	"point.",        // the heading and the key hints of the bubble of a pointing (shj point)
 }
 
 // operationNameKeys are the other keys that hold names of operations.

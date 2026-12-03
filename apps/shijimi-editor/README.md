@@ -384,7 +384,9 @@ When `SHIJIMI_SOCKET` is not set (for example in a shell command bound to a key 
 - `shj diff [path]`: switch to diff mode (base `HEAD`). With `path`, opens that file as a diff
 - `shj exec ":<command>"`: run a `:` command as it is (for example `shj exec ":preview"`). On success it writes the status-line text to standard output; on failure it writes the error text to standard error and exits with code 1. It returns an error without running commands that quit or discard (`:q` `:q!` `:wq` `:bc!` and so on), commands that open a picker when given no argument (`:o` `:theme` `:grep` `:replace` `:symbol` `:action`, and `:pr` with a non-numeric argument), and `:reload` and `:bc` on a file with unsaved changes
 
-When the first argument is `diff` / `exec` / `command-end` / `skill`, it is treated as a subcommand. Write a file with the same name as `./diff`.
+- `shj point <path> <line>[-<last line>] [text]`: point at lines of a file (for example `shj point server.go 35-37 "pass the timeout to the Store"`). shijimi-editor opens the file (its diff, at the changed side, when it is in the CHANGES list of diff mode), moves the cursor to the first line, lights the lines in yellow for 3 seconds and shows the text in a bubble under them. The bubble stays until the next key in the editor (`Esc` only closes it) or the next pointing. Without text there is no bubble. The keys stay where they are. A file that does not exist or a line outside the file is an error (exit code 1). Lines count from 1
+
+When the first argument is `diff` / `exec` / `command-end` / `point` / `skill`, it is treated as a subcommand. Write a file with the same name as `./diff`.
 
 `shj skill install [destination]` writes a skill (`SKILL.md`) that describes how to use this command. Without a destination it writes to `~/.claude/skills/shijimi/`.
 

@@ -244,6 +244,9 @@ func (a *Core) HandleEvent(ev Event) []Effect {
 		return a.HoverDwell(ev)
 	case SearchTick:
 		return a.searchTick(ev)
+	case PointFade:
+		a.pointFaded(ev)
+		return nil
 	case RepoProbed:
 		a.handleRepoProbed(ev)
 		return nil
