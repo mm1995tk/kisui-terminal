@@ -329,9 +329,14 @@ func restrictedArgs(name string, args []string, full bool) ([]string, bool, erro
 	case "git":
 		if len(args) > 0 {
 			switch args[0] {
+			// --ignore-submodules: the settings of a submodule are not the
+			// folder's, and submodule.<name>.ignore is stronger than
+			// diff.ignoreSubmodules, so it is given as an argument
 			case "diff", "show", "log":
-				return append([]string{args[0], "--no-ext-diff", "--no-textconv"}, args[1:]...), true, nil
-			case "status", "ls-files", "grep", "rev-parse", "rev-list", "merge-base", "symbolic-ref", "cat-file":
+				return append([]string{args[0], "--no-ext-diff", "--no-textconv", "--ignore-submodules=all"}, args[1:]...), true, nil
+			case "status":
+				return append([]string{"status", "--ignore-submodules=all"}, args[1:]...), true, nil
+			case "ls-files", "grep", "rev-parse", "rev-list", "merge-base", "symbolic-ref", "cat-file":
 				return args, true, nil
 			}
 		}

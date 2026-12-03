@@ -580,3 +580,47 @@ func TestRestrictedGitTurnsOffANewFilter(t *testing.T) {
 		t.Fatal("the new filter ran")
 	}
 }
+
+// The git that reads does not look into a submodule: its settings are not the
+// folder's, so the restriction cannot turn them off. This holds even when the
+// folder's settings say to look (submodule.<name>.ignore).
+func TestRestrictedGitSkipsSubmodules(t *testing.T) {
+	untrusted(t)
+	sub, _ := gitRepo(t)
+	root := t.TempDir()
+	marker := filepath.Join(t.TempDir(), "ran")
+	git := func(dir string, a ...string) {
+		t.Helper()
+		cmd := exec.Command("git", a...)
+		cmd.Dir = dir
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v %s", a, err, out)
+		}
+	}
+	git(root, "init", "-q")
+	git(root, "config", "user.email", "t@example.com")
+	git(root, "config", "user.name", "t")
+	git(root, "-c", "protocol.file.allow=always", "submodule", "add", "-q", sub, "sub")
+	git(root, "commit", "-qm", "sub")
+	git(root, "config", "submodule.sub.ignore", "none")
+	git(filepath.Join(root, "sub"), "config", "filter.Mark.clean", "touch "+marker+"; cat")
+	git(filepath.Join(root, "sub"), "config", "diff.mark.textconv", "touch "+marker+"; cat")
+	os.WriteFile(filepath.Join(root, "sub", "a.txt"), []byte("b\n"), 0o644)
+	restrict(root, restrictGuard)
+	defer restrict(root, restrictOff)
+	for _, args := range [][]string{{"status", "--porcelain"}, {"diff", "--submodule=diff"}, {"diff", "--stat"}} {
+		if _, err := run(root, nil, "git", args...); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := os.Stat(marker); err == nil {
+			t.Fatalf("git %v ran the submodule's settings", args)
+		}
+	}
+	restrict(root, restrictOff)
+	if _, err := run(root, nil, "git", "status", "--porcelain"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(marker); err != nil {
+		t.Fatal("setup: the submodule's filter does not run without the restriction")
+	}
+}
