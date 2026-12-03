@@ -38,6 +38,7 @@ mod version;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use tauri::webview::PageLoadEvent;
 use tauri::{Manager, RunEvent, State, WindowEvent};
 
 use askpass::AskpassServer;
@@ -228,6 +229,19 @@ pub(crate) fn fill_window(app: &tauri::AppHandle, label: &str) -> tauri::Result<
     })
 }
 
+/// メインの Window は見えない状態で作り（tauri.conf.json の `visible: false`）、画面の最初の読み込みが終わってから見せる。
+/// 作った時点で見せると、WKWebView が最初に描くまでの間、Window が白く光る（#594）。
+fn show_main_window(app: &tauri::AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        if !w.is_visible().unwrap_or(false) {
+            let _ = w.show();
+        }
+    }
+}
+
+/// 画面の読み込みが終わらなくても Window を出すための安全策（読み込みの失敗で Window が出ないままにならないように）。
+const SHOW_MAIN_WINDOW_DEADLINE: std::time::Duration = std::time::Duration::from_secs(3);
+
 fn main() {
     // ssh が SSH_ASKPASS としてこの実行ファイルを起動したときは、Window を出さず質問を本体に中継する。
     if std::env::var_os(askpass::ENV_SOCK).is_some() {
@@ -263,12 +277,24 @@ fn main() {
                 menu::on_close(app);
             }
         })
+        // メインの画面の読み込みが終わったら Window を見せる（子の webview＝内蔵ブラウザのタブの読み込みでは見せない）
+        .on_page_load(|webview, payload| {
+            if webview.label() == "main" && matches!(payload.event(), PageLoadEvent::Finished) {
+                show_main_window(webview.app_handle());
+            }
+        })
         .manage(update::Updates::default())
         .manage(transfer::Transfers::default())
         .manage(browser::Tabs::default())
         .manage(download::Downloads::default())
         .setup(|app| {
             version::init(app.package_info().version.to_string());
+            let handle = app.handle().clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(SHOW_MAIN_WINDOW_DEADLINE);
+                let h = handle.clone();
+                let _ = handle.run_on_main_thread(move || show_main_window(&h));
+            });
             // macOS：メインの Window の画面の大きさを、Window の大きさに AppKit で合わせる（fill_window）
             #[cfg(target_os = "macos")]
             fill_window(app.handle(), "main")?;
