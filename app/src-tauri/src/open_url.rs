@@ -174,6 +174,23 @@ pub fn is_loopback(host: &str) -> bool {
     h == "localhost" || h.ends_with(".localhost")
 }
 
+/// `kisui relay` の中継でつなぐ先と同じ相手を指す host か。中継はリモートのマシンの `localhost` にだけつなぐので、
+/// `127.0.0.2` のようなほかのループバックのアドレスは、同じポートでも別のサービスのことがある。
+fn reaches_localhost(host: &str) -> bool {
+    let h = host.trim_matches(|c| c == '[' || c == ']');
+    match h.parse::<IpAddr>() {
+        Ok(IpAddr::V4(v4)) => v4 == Ipv4Addr::LOCALHOST || v4.is_unspecified(),
+        Ok(IpAddr::V6(v6)) => {
+            v6.is_loopback()
+                || v6.is_unspecified()
+                || v6
+                    .to_ipv4_mapped()
+                    .is_some_and(|v4| v4 == Ipv4Addr::LOCALHOST || v4.is_unspecified())
+        }
+        Err(_) => is_loopback(h),
+    }
+}
+
 /// リモートのマシンの `remote` のポートを、手元の `local` で見るための URL（host は 127.0.0.1 にする）。
 pub fn rewrite(u: &Url, local: u16) -> Url {
     let mut v = u.clone();
@@ -331,6 +348,12 @@ fn resolve(f: &Forwards, target: &str, u: Url) -> Result<Url, String> {
     if target == LOCAL || !is_loopback(host) {
         return Ok(u);
     }
+    // 手元で開くと手元の別のサービスに行き、中継すると localhost の別のサービスに行くことがあるので、開かない
+    if !reaches_localhost(host) {
+        return Err(format!(
+            "could not open {host}: the relay reaches only localhost of the remote machine"
+        ));
+    }
     let remote = u
         .port_or_known_default()
         .ok_or_else(|| "no port".to_string())?;
@@ -443,6 +466,33 @@ mod tests {
         ] {
             assert!(!is_loopback(h), "{h}");
         }
+    }
+
+    #[test]
+    fn relays_only_hosts_that_mean_localhost() {
+        for h in [
+            "localhost",
+            "app.localhost",
+            "127.0.0.1",
+            "0.0.0.0",
+            "[::1]",
+            "[::]",
+            "[::ffff:127.0.0.1]",
+        ] {
+            assert!(reaches_localhost(h), "{h}");
+        }
+        for h in ["127.0.0.2", "127.1.2.3", "[::ffff:127.0.0.2]"] {
+            assert!(is_loopback(h) && !reaches_localhost(h), "{h}");
+        }
+    }
+
+    #[test]
+    fn another_loopback_address_of_a_remote_machine_is_not_opened() {
+        let (f, _) = fake_forwards();
+        let u = parse_url("http://127.0.0.2:3000/").unwrap();
+        let err = resolve(&f, "dev", u).unwrap_err();
+        assert!(err.contains("only localhost"), "{err}");
+        f.close_all();
     }
 
     #[test]
