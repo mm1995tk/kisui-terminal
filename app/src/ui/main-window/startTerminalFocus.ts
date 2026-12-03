@@ -7,6 +7,7 @@
 /** 試すのをやめるまでのフレーム数（60fps でおよそ 10 秒）。 */
 export const START_FOCUS_MAX_FRAMES = 600;
 
+/** startTerminalFocus が画面に触れる口（フレーム・入力の見張り・ターミナルへの向け直し）。テストでは手で進める偽物を渡す。 */
 export interface StartTerminalFocusEnv {
   /** 次のフレームで cb を呼ぶ。返す関数で取り消す。 */
   nextFrame: (cb: () => void) => () => void;
