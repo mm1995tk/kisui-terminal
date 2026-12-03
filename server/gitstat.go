@@ -161,11 +161,12 @@ func (c *gitCache) status(id, root string) (any, error) {
 	return out, nil
 }
 
-// gitFromShj は、shj が知らせた git status（絶対パス）を root からの印にする。shj がいない・git のリポジトリの外なら
-// ok == false。root の外のパスは捨てる。
+// gitFromShj は、shj が知らせた git status（絶対パス）を root からの印にする。root の外のパスは捨てる。shj がいない・
+// まだ知らせていない・git のリポジトリの外なら、印の無い状態（nil にはしない。あとで届いた印や、印が消えたことを、
+// 前との差として git.changed で送るため）。
 func gitFromShj(root string, pg *ctl.PrimaryGit) (*gitState, bool) {
 	if pg == nil {
-		return nil, false
+		pg = &ctl.PrimaryGit{}
 	}
 	roots := []string{root}
 	if r, err := filepath.EvalSymlinks(root); err == nil && r != root {

@@ -36,8 +36,9 @@ func TestServerRunsNoGit(t *testing.T) {
 // shj が知らせた git status（絶対パス）を、ワークスペースのルートからの印にする。ルートの外は捨てる。
 func TestGitFromShj(t *testing.T) {
 	root := t.TempDir()
-	if _, ok := gitFromShj(root, nil); ok {
-		t.Fatal("marks without a shj")
+	// shj がいない（知らせていない）ときは、印の無い状態（あとで届いた印を差として送れるように）
+	if g, ok := gitFromShj(root, nil); !ok || len(g.marks) != 0 || len(g.ignored) != 0 {
+		t.Fatalf("without a shj: %+v", g)
 	}
 	g, ok := gitFromShj(root, &ctl.PrimaryGit{
 		Status: map[string]string{

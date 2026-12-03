@@ -568,3 +568,38 @@ func TestGitStatusForShijimiRootInsideRepo(t *testing.T) {
 	fakeShjGit(t, sock, term, pkg)
 	waitMarks(t, c, id, func(m map[string]string) bool { return m["a.txt"] == "M" })
 }
+
+// shj の知らせより先に Window が git.status を取っても、あとで届いた印は git.changed で届く。shj が git status を
+// 知らせなくなったら（古い shj に替わったなど）、印が消えたことも git.changed で届く。
+func TestGitMarksArriveAndLeaveWithShj(t *testing.T) {
+	root := normalizePath(t.TempDir())
+	gitInit(t, root)
+	_, sock := startFastWith(t, func(o *Options) { o.StartDir = root })
+	c, nt := termClient(t, sock)
+	id, term := createWS(t, c)
+	var st struct {
+		Marks map[string]string `json:"marks"`
+	}
+	if err := call(t, c, "git.status", map[string]any{"workspaceId": id}, &st); err != nil || len(st.Marks) != 0 {
+		t.Fatalf("before the shj: %+v %v", st, err)
+	}
+	r, conn := announceShj(t, sock, ctl.PrimaryHello{TermID: term, Socket: filepath.Join(filepath.Dir(sock), "s.sock"), PID: 4243})
+	if !r.OK {
+		t.Fatalf("announce: %+v", r)
+	}
+	marks := func() map[string]*string {
+		m := map[string]*string{}
+		for _, raw := range nt.all("git.changed") {
+			var n struct {
+				Marks map[string]*string `json:"marks"`
+			}
+			mustJSON(t, *raw, &n)
+			maps.Copy(m, n.Marks)
+		}
+		return m
+	}
+	sendFile(t, conn, ctl.PrimaryFile{Git: &ctl.PrimaryGit{Status: map[string]string{filepath.Join(root, "a.txt"): "??"}}})
+	waitFor(t, "the first marks", func() bool { v := marks()["a.txt"]; return v != nil && *v == "?" })
+	sendFile(t, conn, ctl.PrimaryFile{})
+	waitFor(t, "the marks gone", func() bool { v, ok := marks()["a.txt"]; return ok && v == nil })
+}
