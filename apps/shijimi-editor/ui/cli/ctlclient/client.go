@@ -5,7 +5,9 @@ package ctlclient
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"net"
 	"os"
 	"path/filepath"
@@ -45,6 +47,14 @@ func FindSocket() (string, error) {
 	if err != nil {
 		return "", fmt.Errorf(i18n.T("ctl.nosocket"), ctl.EnvSocket)
 	}
+	// A directory that another user could have made or written to may hold
+	// sockets that are not this user's editors: do not connect to them.
+	if err := ctl.CheckSocketDir(dir); err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return "", fmt.Errorf(i18n.T("ctl.nosocket"), ctl.EnvSocket)
+		}
+		return "", errors.New(i18n.ErrText(err))
+	}
 	var live []string
 	if ws := os.Getenv(ctl.EnvHerdrWorkspace); ws != "" {
 		wsDir := ctl.HerdrDir(dir, ws)
@@ -75,7 +85,7 @@ func guiPrimarySocket() string {
 		return ""
 	}
 	dir, err := ctl.SocketDir(buildinfo.Suffix(), false)
-	if err != nil {
+	if err != nil || ctl.CheckSocketDir(dir) != nil {
 		return ""
 	}
 	if p := ctl.GUILinkPath(dir, ws); alive(p) {

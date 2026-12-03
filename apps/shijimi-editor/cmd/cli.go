@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -16,6 +17,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/config"
 	"github.com/mm1995tk/shijimi-editor/core/ctl"
+	"github.com/mm1995tk/shijimi-editor/core/msg"
 	"github.com/mm1995tk/shijimi-editor/ui/cli"
 	"github.com/mm1995tk/shijimi-editor/ui/cli/ctlclient"
 	"github.com/mm1995tk/shijimi-editor/ui/tui"
@@ -80,8 +82,15 @@ func Main() {
 			core.SetIDEEnv(srv.Port())
 		}
 	}
-	// The socket is best-effort: the editor still works without it.
-	if path, err := ctl.SocketPath(cli.Suffix()); err == nil && !single {
+	// The socket is best-effort: the editor still works without it. A socket
+	// directory that is not used (it is not this user's own private directory)
+	// is told on the status line, so the user knows why shj commands cannot
+	// find this editor.
+	path, sockErr := ctl.SocketPath(cli.Suffix())
+	if me, ok := errors.AsType[*msg.Error](sockErr); ok && !single && strings.HasPrefix(me.Msg.Key, "socketdir.") {
+		app.Fail(sockErr)
+	}
+	if sockErr == nil && !single {
 		if srv, err := core.ListenCtl(path, tui.ControlHandler(p), cli.Text); err == nil {
 			closeSock = srv.Close
 			os.Setenv(ctl.EnvSocket, path)
