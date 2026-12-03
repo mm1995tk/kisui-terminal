@@ -1,15 +1,9 @@
 // DB のタブの、接続ごとのクエリの履歴の Dialog（DB のタブの Dialog（リーダーの `a`）の `h`。#349・#458）。その接続で実行した SQL を新しい順に出し、
 // 字を打って絞り込み、選んだものを入力欄に入れる（実行はしない）。履歴は kisui serve が持ち、Dialog を開けるたびに聞く。
 // 一覧の見た目（.history-*）は、クリップボードの履歴の Dialog と同じ（ui/components/card.css）。
+import { createScrollSelected } from "../../components/scrollSelected.ts";
 import { T } from "../../../i18n/index.ts";
-import {
-  createEffect,
-  createMemo,
-  createSignal,
-  For,
-  Show,
-  type JSX,
-} from "solid-js";
+import { createMemo, createSignal, For, Show, type JSX } from "solid-js";
 
 import { basicHints } from "../../../features/commands/placeKeys.ts";
 import type { DbHistoryAsk } from "../../../features/db/historyController.ts";
@@ -121,12 +115,10 @@ function HistoryRows(props: {
   onChoose: () => void;
 }): JSX.Element {
   let list: HTMLUListElement | undefined;
-  createEffect(() => {
-    const i = props.selectedIndex;
-    queueMicrotask(() =>
-      list?.children[i]?.scrollIntoView?.({ block: "nearest" }),
-    );
-  });
+  createScrollSelected(
+    () => props.selectedIndex,
+    (i) => list?.children[i],
+  );
   return (
     <ul
       class="card-rows history-rows"

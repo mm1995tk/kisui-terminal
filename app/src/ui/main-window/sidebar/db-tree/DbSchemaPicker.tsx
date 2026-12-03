@@ -2,15 +2,9 @@
 // （Dialog は出さない）。欄が絞り込みの入力欄になり、その下にスキーマの一覧が出る。
 // キーはクエリの履歴の Dialog（ui/main-window/db/DbHistoryDialog.tsx）と同じ：字を打って絞り込み、↓ ↑・Ctrl+J / Ctrl+K で選び、
 // Enter かクリックで決め、Esc で閉じる。ほかの所を押してフォーカスが外れても閉じる。
+import { createScrollSelected } from "../../../components/scrollSelected.ts";
 import { T } from "../../../../i18n/index.ts";
-import {
-  createEffect,
-  createMemo,
-  createSignal,
-  For,
-  Show,
-  type JSX,
-} from "solid-js";
+import { createMemo, createSignal, For, Show, type JSX } from "solid-js";
 
 import { isComposingKey } from "../../../../features/commands/ime.ts";
 import { dbHistoryKey } from "../../../../features/db/keys.ts";
@@ -44,12 +38,10 @@ export function DbSchemaPicker(props: {
   );
   const selectedIndex = () => Math.min(sel(), shown().length - 1);
 
-  createEffect(() => {
-    const i = selectedIndex();
-    queueMicrotask(() =>
-      list?.children[i]?.scrollIntoView?.({ block: "nearest" }),
-    );
-  });
+  createScrollSelected(
+    () => selectedIndex(),
+    (i) => list?.children[i],
+  );
 
   function choose(i = selectedIndex()) {
     const o = shown()[i];

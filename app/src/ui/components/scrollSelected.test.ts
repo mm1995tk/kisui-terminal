@@ -1,0 +1,68 @@
+// 選んだ行を見える所までスクロールする共通の処理の見張り（#600）。
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { describe, it } from "node:test";
+
+import { scrollSelectedIntoView } from "./scrollSelected.ts";
+
+describe("scrollSelectedIntoView", () => {
+  it("行を block: nearest で見える所へ動かす", () => {
+    const calls: unknown[] = [];
+    scrollSelectedIntoView({ scrollIntoView: (a) => calls.push(a) });
+    assert.deepEqual(calls, [{ block: "nearest" }]);
+  });
+
+  it("行が無くても、scrollIntoView が無くても、何もしない", () => {
+    scrollSelectedIntoView(undefined);
+    scrollSelectedIntoView(null);
+    scrollSelectedIntoView({});
+  });
+});
+
+// 各 Dialog が scrollIntoView を自分で書かない。共通の処理（scrollSelected.ts）を呼ぶ。
+// 一覧の Dialog の選択は、aria-activedescendant でだけ示すと、ブラウザはスクロールしない。
+describe("一覧の Dialog のスクロール", () => {
+  const ui = new URL("../", import.meta.url);
+  const sources = (dir: URL, base = ""): Record<string, string> => {
+    const out: Record<string, string> = {};
+    for (const e of readdirSync(dir, { withFileTypes: true })) {
+      const name = base + e.name;
+      if (e.isDirectory())
+        Object.assign(out, sources(new URL(`${e.name}/`, dir), `${name}/`));
+      else if (/\.tsx$/.test(e.name))
+        out[name] = readFileSync(new URL(e.name, dir), "utf8");
+    }
+    return out;
+  };
+  const files = sources(ui);
+
+  it("Dialog の一覧は createScrollSelected を呼ぶ", () => {
+    const need = [
+      "main-window/tab-window/BrowserWindow.tsx",
+      "main-window/tab-window/DbWindow.tsx",
+      "main-window/sessions/AddMachine.tsx",
+      "main-window/sessions/MachinePicker.tsx",
+      "main-window/sessions/MachineDialog.tsx",
+      "main-window/workspaces/TabMovePicker.tsx",
+      "main-window/db/DbConnectionPicker.tsx",
+      "main-window/db/DbHistoryDialog.tsx",
+      "main-window/mascot/MascotDialog.tsx",
+      "main-window/content/browser/BookmarkDialog.tsx",
+      "main-window/sidebar/db-tree/DbSchemaPicker.tsx",
+      "modules/clipboard-history/HistoryPanel.tsx",
+    ];
+    for (const f of need) {
+      assert.ok(files[f], `${f} が無い`);
+      assert.match(
+        files[f]!,
+        /createScrollSelected\(/,
+        `${f} が createScrollSelected を呼んでいない`,
+      );
+      assert.doesNotMatch(
+        files[f]!,
+        /scrollIntoView/,
+        `${f} が scrollIntoView を自分で書いている`,
+      );
+    }
+  });
+});

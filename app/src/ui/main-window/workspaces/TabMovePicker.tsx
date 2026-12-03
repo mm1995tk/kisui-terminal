@@ -1,3 +1,4 @@
+import { createScrollSelected } from "../../components/scrollSelected.ts";
 import { T } from "../../../i18n/index.ts";
 import { createSignal, For, type JSX } from "solid-js";
 
@@ -26,6 +27,10 @@ export function TabMovePicker(props: {
   const [index, setIndex] = createSignal(0);
   // 出している間に行が減っても（ほかの GUI がワークスペースを閉じたなど）、ある行を選ぶ
   const at = () => Math.min(index(), Math.max(0, props.rows.length - 1));
+  createScrollSelected(
+    () => (props.rows.length > 0 ? at() : undefined),
+    (i) => document.getElementById(rowId(i)),
+  );
 
   function onKeyDown(e: KeyboardEvent) {
     const k = pickerKey(e);

@@ -1,3 +1,4 @@
+import { createScrollSelected } from "../../components/scrollSelected.ts";
 import {
   createEffect,
   createMemo,
@@ -82,6 +83,8 @@ export function BrowserWindow(props: {
   // 選んでいる行。初めは、上から見て最初の今できる行
   const [want, setWant] = createSignal<BrowserOp | undefined>();
   const selected = () => selectedRow(rows(), want());
+  // 選んだ行を見える所へ（行が Dialog に入りきらないと、中身がスクロールする。aria-activedescendant ではブラウザはスクロールしない）
+  createScrollSelected(selected, (op) => document.getElementById(rowId(op)));
   // できなかった理由。次のキーで消す
   const [note, setNote] = createSignal<string>();
   let acted = false;

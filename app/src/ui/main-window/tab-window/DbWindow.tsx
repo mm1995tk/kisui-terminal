@@ -1,3 +1,4 @@
+import { createScrollSelected } from "../../components/scrollSelected.ts";
 import {
   createEffect,
   createMemo,
@@ -114,15 +115,7 @@ export function DbWindow(props: {
   );
   const selected = () => selectedResult(rows(), want());
   // 選んでいる行を見える所へ（結果のタブは 20 個まで増え、Dialog に収まらないと中身がスクロールする）。開いたときも、出しているタブが見えるように
-  createEffect(() => {
-    const tab = selected();
-    if (tab === undefined) return;
-    queueMicrotask(() =>
-      document
-        .getElementById(rowId(tab))
-        ?.scrollIntoView?.({ block: "nearest" }),
-    );
-  });
+  createScrollSelected(selected, (tab) => document.getElementById(rowId(tab)));
   // できなかった理由。次のキーで消す
   const [note, setNote] = createSignal<string>();
   let acted = false;

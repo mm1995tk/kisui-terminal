@@ -87,6 +87,8 @@
   flex-direction: column;
   min-height: 0;
   overflow-y: auto;
+  /* 一覧のスクロールは、行の入れ物（.card-rows）か、収まらないときのこの段（.card-content）のどちらか。選んだ行の枠（outline）を、どちらでも切らない */
+  scroll-padding: var(--space-4) 0;
 }
 /* 中身の中の部品は縮めない。Dialog に収まらない分は .card-content がスクロールする。
    :where で強さを 0 にしてあるので、高さを固定した Dialog の中で縮める部品（.switcher）は、ふつうの class の規則で書き替えられる */
@@ -418,10 +420,6 @@
 .machine-dialog {
   display: flex;
   flex-direction: column;
-}
-/* スクロールするのは .card-content なので、選んだ行の枠を切らない間（.card-rows の scroll-padding と同じ）をここにも付ける */
-.card-content:has(> .machine-dialog) {
-  scroll-padding: var(--space-4) 0;
 }
 .machine-dialog .card-rows:focus {
   outline: none;

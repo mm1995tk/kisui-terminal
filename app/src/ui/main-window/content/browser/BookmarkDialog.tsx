@@ -1,15 +1,9 @@
 // 内蔵ブラウザのブックマークの一覧（#205。ブラウザのタブの Dialog の B）。字を打って題か URL で絞り込み、Enter で今のワークスペースの新しいタブに開く。
 // Ctrl+D で選んでいるものを消す。キーの判定は bookmarks.ts の bookmarkKey、`?` の一覧の表は placeKeys.ts の bookmarks。
 // 見た目はクリップボードの履歴（ClipboardHistoryDialog.tsx）と同じカードの一覧。
+import { createScrollSelected } from "../../../components/scrollSelected.ts";
 import { T } from "../../../../i18n/index.ts";
-import {
-  createEffect,
-  createMemo,
-  createSignal,
-  For,
-  Show,
-  type JSX,
-} from "solid-js";
+import { createMemo, createSignal, For, Show, type JSX } from "solid-js";
 
 import { leaderKeyName } from "../../../../features/commands/commands.ts";
 import { ModalCard, CardBody, CardTitle } from "../../../components/Card.tsx";
@@ -105,12 +99,10 @@ export function BookmarkDialog(props: {
   };
 
   // 選んだ行が見える所へ
-  createEffect(() => {
-    const i = selectedIndex();
-    queueMicrotask(() =>
-      rows?.children[i]?.scrollIntoView?.({ block: "nearest" }),
-    );
-  });
+  createScrollSelected(
+    () => selectedIndex(),
+    (i) => rows?.children[i],
+  );
 
   function onKeyDown(e: KeyboardEvent) {
     const k = bookmarkKey(e, query() === "");
