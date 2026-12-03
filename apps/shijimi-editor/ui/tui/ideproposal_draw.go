@@ -13,15 +13,15 @@ import (
 
 func renderProposalBox(p *core.ProposalView, a *App, w, maxH int) []string {
 	body := max(1, maxH-3)
-	title := fmt.Sprintf(i18n.T("idep.title"), a.Rel(p.NewPath))
+	title := fmt.Sprintf(i18n.T("idep.title"), core.Visible(a.Rel(p.NewPath)))
 	if a.ProposalCount() > 1 {
 		title += fmt.Sprintf(i18n.T("idep.waiting"), a.ProposalCount()-1)
 	}
 	out := []string{stPaletteBox.Render(core.Fit(title, w))}
 	for _, l := range p.Lines[p.Scroll:min(len(p.Lines), p.Scroll+body)] {
-		text := core.Fit(" "+string(l.Kind)+" "+strings.ReplaceAll(tr(l.Text), "\t", "    "), w)
+		text := core.Fit(" "+string(l.Kind)+" "+core.Visible(strings.ReplaceAll(tr(l.Text), "\t", "    ")), w)
 		if l.Kind == '@' {
-			text = core.Fit(" "+tr(l.Text), w)
+			text = core.Fit(" "+core.Visible(tr(l.Text)), w)
 		}
 		switch l.Kind {
 		case '+':

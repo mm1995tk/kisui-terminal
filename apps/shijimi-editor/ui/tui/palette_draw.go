@@ -42,7 +42,7 @@ func drawTrust(ov screen.Overlay, w, h int) []string {
 	for _, l := range lines {
 		var sb strings.Builder
 		for _, sp := range l.Spans {
-			sb.WriteString(sp.Text)
+			sb.WriteString(core.Visible(sp.Text))
 		}
 		if l.Dim {
 			out = append(out, stPaletteDim.Render(text(sb.String())))
@@ -81,7 +81,7 @@ func renderItem(it screen.Item, w int, selected bool) string {
 	var sb strings.Builder
 	sb.WriteString(base.Render("  "))
 	used := 2
-	for i, r := range []rune(tr(it.Label)) {
+	for i, r := range []rune(core.Visible(tr(it.Label))) {
 		rw := ansi.StringWidth(string(r))
 		if used+rw > w-1 {
 			break
@@ -93,7 +93,7 @@ func renderItem(it screen.Item, w int, selected bool) string {
 		}
 		used += rw
 	}
-	if detail := tr(it.Detail); detail != "" && detail != "." {
+	if detail := core.Visible(tr(it.Detail)); detail != "" && detail != "." {
 		d := "  " + detail
 		dw := ansi.StringWidth(d)
 		if used+dw < w {

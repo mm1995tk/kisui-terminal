@@ -25,8 +25,8 @@ func drawAgent(ag core.AgentPanel, w, h int, focused bool) []string {
 				st = stSideSelFocus
 			}
 		}
-		out = append(out, st.Render(core.Fit(mark+s.Title, w)))
-		out = append(out, stPanelDim.Render(core.Fit("     "+s.Detail, w)))
+		out = append(out, st.Render(core.Fit(mark+core.Visible(s.Title), w)))
+		out = append(out, stPanelDim.Render(core.Fit("     "+core.Visible(s.Detail), w)))
 	}
 	// The agent starts only when a suggestion runs, so its status line stays
 	// hidden until then; a log left by an agent that stopped keeps the rule.
@@ -40,7 +40,7 @@ func drawAgent(ag core.AgentPanel, w, h int, focused bool) []string {
 			name = i18n.T("panel.agent")
 		}
 		out = append(out, stPanelBord.Render(strings.Repeat("─", w)))
-		out = append(out, stPanelTitle.Render(core.Fit(" "+name+": "+status, w)))
+		out = append(out, stPanelTitle.Render(core.Fit(" "+core.Visible(name)+": "+status, w)))
 	} else if ag.HasLog {
 		out = append(out, stPanelBord.Render(strings.Repeat("─", w)))
 	}
@@ -49,7 +49,7 @@ func drawAgent(ag core.AgentPanel, w, h int, focused bool) []string {
 	for _, lines := range ag.Perms {
 		card = append(card, stPaletteHi.Render(core.Fit(i18n.T("panel.permtitle"), w)))
 		for _, l := range lines {
-			card = append(card, stPalette.Render(core.Fit("  "+l, w)))
+			card = append(card, stPalette.Render(core.Fit("  "+core.Visible(l), w)))
 		}
 		card = append(card, stPaletteDim.Render(core.Fit(i18n.T("panel.permkeys"), w)))
 	}
@@ -68,7 +68,7 @@ func drawAgent(ag core.AgentPanel, w, h int, focused bool) []string {
 		out = append(out, stPanel.Render(strings.Repeat(" ", w)))
 	}
 	if ag.Hint != "" {
-		out = append(out, stPanelDim.Render(core.Fit(" "+ag.Hint, w)))
+		out = append(out, stPanelDim.Render(core.Fit(" "+core.Visible(ag.Hint), w)))
 	}
 	return out[:h]
 }

@@ -33,7 +33,7 @@ func drawSignature(ov screen.Overlay, maxW int) []string {
 		if sp.Style == screen.StylePaletteHi {
 			st = stPaletteHi
 		}
-		sb.WriteString(st.Render(sp.Text))
+		sb.WriteString(st.Render(core.Visible(sp.Text)))
 	}
 	sb.WriteString(stPalette.Render(" "))
 	line := sb.String()

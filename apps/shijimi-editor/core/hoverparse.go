@@ -39,11 +39,11 @@ func textCells(l string) [][]HoverCell {
 		case r == '`':
 			inCode = !inCode
 		case inCode:
-			cs = append(cs, HoverCell{R: r, St: screen.StyleHoverInline})
+			cs = append(cs, HoverCell{R: VisibleRune(r), St: screen.StyleHoverInline})
 		case head:
-			cs = append(cs, HoverCell{R: r, St: screen.StyleHoverHead})
+			cs = append(cs, HoverCell{R: VisibleRune(r), St: screen.StyleHoverHead})
 		default:
-			cs = append(cs, HoverCell{R: r})
+			cs = append(cs, HoverCell{R: VisibleRune(r)})
 		}
 	}
 	return [][]HoverCell{cs}
@@ -54,7 +54,7 @@ func codeCells(lang string, lines []string) [][]HoverCell {
 	out := make([][]HoverCell, len(lines))
 	for i, l := range lines {
 		for _, r := range l {
-			out[i] = append(out[i], HoverCell{R: r})
+			out[i] = append(out[i], HoverCell{R: VisibleRune(r)})
 		}
 	}
 	var lx chroma.Lexer

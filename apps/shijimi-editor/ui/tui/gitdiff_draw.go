@@ -184,7 +184,7 @@ func drawChanges(l core.ChangesList, w, h int, focused, lit bool) []string {
 				case l.Loading:
 					msg = i18n.T("gd.loading")
 				case !l.Err.IsZero():
-					msg = i18n.T("gd.error") + tr(l.Err)
+					msg = i18n.T("gd.error") + core.Visible(tr(l.Err))
 				default:
 					msg = i18n.T("gd.nochanges")
 				}
@@ -408,14 +408,14 @@ func drawCompareBar(branch string, pr *core.PrInfo, right string, w int) string 
 	sb.WriteString(text.Render(" "))
 	rightSide := text.Render(i18n.T("gd.worktree"))
 	if branch != "" {
-		rightSide = text.Render(fmt.Sprintf(i18n.T("gd.worktreebranch"), branch))
+		rightSide = text.Render(fmt.Sprintf(i18n.T("gd.worktreebranch"), core.Visible(branch)))
 	}
 	if right == core.RightHead {
 		rightSide = strong.Render("HEAD") + dim.Render(i18n.T("gd.readonlyside"))
 	}
 	if pr != nil {
 		sb.WriteString(bgfg(core.CurTheme.Renamed, core.CurTheme.CursorFg).Bold(true).Render(fmt.Sprintf(" PR #%d ", pr.Number)))
-		sb.WriteString(strong.Render(" " + pr.Title))
+		sb.WriteString(strong.Render(" " + core.Visible(pr.Title)))
 		state, col := pr.State, cAddSign
 		switch {
 		case pr.IsDraft && pr.State == "OPEN":
@@ -426,12 +426,12 @@ func drawCompareBar(branch string, pr *core.PrInfo, right string, w int) string 
 			col = cDelSign
 		}
 		sb.WriteString(text.Render("  "))
-		sb.WriteString(bgfg(bg, col).Bold(true).Render(state))
+		sb.WriteString(bgfg(bg, col).Bold(true).Render(core.Visible(state)))
 		if pr.Author.Login != "" {
-			sb.WriteString(dim.Render("  @" + pr.Author.Login))
+			sb.WriteString(dim.Render("  @" + core.Visible(pr.Author.Login)))
 		}
 		sb.WriteString(dim.Render(i18n.T("gd.comparing")))
-		sb.WriteString(strong.Render(pr.BaseRefName))
+		sb.WriteString(strong.Render(core.Visible(pr.BaseRefName)))
 		sb.WriteString(text.Render(i18n.T("gd.prbase")))
 	} else {
 		sb.WriteString(bgfg(cAccent, core.CurTheme.AccentFg).Bold(true).Render(" DIFF "))

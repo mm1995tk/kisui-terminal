@@ -74,7 +74,7 @@ func drawStatus(s screen.Status, ov *screen.Overlay, w int) string {
 	}
 	if !s.Tour.IsZero() {
 		// the tour and its stop, also when the bubble is closed (#698)
-		label := " " + tr(s.Tour) + " "
+		label := " " + core.Visible(tr(s.Tour)) + " "
 		prefix += bgfg(cPoint, cEditorBg).Bold(true).Render(label)
 		prefixW += ansi.StringWidth(label)
 	}
@@ -83,7 +83,7 @@ func drawStatus(s screen.Status, ov *screen.Overlay, w int) string {
 		leftParts = append(leftParts, tr(s.Restricted))
 	}
 	if s.Branch != "" {
-		leftParts = append(leftParts, "⎇ "+s.Branch)
+		leftParts = append(leftParts, "⎇ "+core.Visible(s.Branch))
 	}
 	if !s.Pane.IsZero() {
 		leftParts = append(leftParts, tr(s.Pane))

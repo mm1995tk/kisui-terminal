@@ -79,3 +79,12 @@ func TestHoverSelTextKeepsCombiningMark(t *testing.T) {
 		t.Fatalf("got %q", got)
 	}
 }
+
+// A control character in a hover is a visible stand-in of width 1 from the
+// start, so the box is sized and selected by the cells it draws.
+func TestHoverControlCharsTakeACell(t *testing.T) {
+	v := NewHoverView("a\x07b", 40, 10)
+	if v.Width != 3 {
+		t.Fatalf("width = %d, want 3", v.Width)
+	}
+}

@@ -312,7 +312,7 @@ func (ld lineDrawer) draw(pl screen.Line) string {
 	flush()
 	// inline diagnostic message (like Helix's inline diagnostics)
 	if hd != nil && drawn+6 < textW {
-		msg := "   ● " + core.FirstLine(hd.Message)
+		msg := "   ● " + core.Visible(core.FirstLine(hd.Message))
 		msg = core.Fit(msg, textW-drawn)
 		sb.WriteString(bgfg(lineBg, core.StyleColor(core.DiagStyle(hd.Severity))).Faint(true).Render(msg))
 		drawn = textW
