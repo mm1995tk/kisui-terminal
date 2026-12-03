@@ -8,6 +8,7 @@ import {
   type JSX,
 } from "solid-js";
 
+import { createScrollSelected } from "../../components/scrollSelected.ts";
 import { startDrag } from "../sidebar/drag.ts";
 import type { Row } from "../../../features/workspaces/rows.ts";
 import { type RowEdit, SwitcherRow, SwitcherTabs } from "./SwitcherParts.tsx";
@@ -170,25 +171,16 @@ export function WorkspaceSwitcher(props: {
   const [newTabBtn, setNewTabBtn] = createSignal<HTMLElement>();
 
   // 選ぶ行が見える所へ（一覧に収まらないと、一覧がスクロールする）
-  createEffect(() => {
-    const i = index();
-    document.getElementById(rowId(i))?.scrollIntoView?.({ block: "nearest" });
-  });
-  createEffect(() => {
-    selectedTab();
-    right
-      .querySelector(".tab-row[data-selected]")
-      ?.scrollIntoView?.({ block: "nearest" });
-  });
+  createScrollSelected(index, (i) => document.getElementById(rowId(i)));
+  createScrollSelected(
+    () => selectedTab() ?? null,
+    () => right.querySelector(".tab-row[data-selected]"),
+  );
   // つかんでいる間は、つかんだタブ（入る位置）が見える所へ（移す先や入る位置を動かしたとき）
-  createEffect(() => {
-    if (!hold.held()) return;
-    sel();
-    hold.pos();
-    right
-      .querySelector(".tab-row[data-held]")
-      ?.scrollIntoView?.({ block: "nearest" });
-  });
+  createScrollSelected(
+    () => (hold.held() ? [sel(), hold.pos()] : undefined),
+    () => right.querySelector(".tab-row[data-held]"),
+  );
 
   // 確認や入力欄を出している行が、Workspace switcher の外の理由（マシンが切れて記録から外れたなど）で消えたら、やめる（確認が見えないまま、キーが効かなくならないように）
   createEffect(() => {

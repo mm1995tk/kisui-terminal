@@ -44,6 +44,7 @@ describe("一覧の Dialog のスクロール", () => {
       "main-window/sessions/MachinePicker.tsx",
       "main-window/sessions/MachineDialog.tsx",
       "main-window/workspaces/TabMovePicker.tsx",
+      "main-window/workspaces/WorkspaceSwitcher.tsx",
       "main-window/db/DbConnectionPicker.tsx",
       "main-window/db/DbHistoryDialog.tsx",
       "main-window/mascot/MascotDialog.tsx",
