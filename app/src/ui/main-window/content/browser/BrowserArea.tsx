@@ -211,7 +211,15 @@ export function BrowserArea(props: {
       if (disposed || views.get(tab.id) !== v) return;
       for (let tries = 1; ; tries++) {
         try {
-          await openTab(tab.id, url, props.keys(), !!tab.incognito, at, proxy);
+          await openTab(
+            tab.id,
+            url,
+            props.keys(),
+            !!tab.incognito,
+            at,
+            proxy,
+            tab.proxy?.ca,
+          );
           break;
         } catch (e) {
           // 作り直すとき、殻が前の webview を壊し終えるまで少しかかる。その間は「もう開いている」と断られるので、待って試し直す

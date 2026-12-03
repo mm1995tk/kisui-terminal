@@ -11,10 +11,12 @@
 //!   ページが開いた新しい Window のタブは、開いた元のタブと同じデータを使うので、同じプロキシに通る。
 //! - **証明書**：プロキシは HTTPS の間に入り、自前の認証局で作った証明書を返す。認証局は OS に入れないので、
 //!   WebView はその証明書を信じない。OS の WebView には、認証局をデータごとに足す口が無い。そこで、通すタブのデータに限って、
-//!   WebView には証明書を確かめさせない（Linux は TLS のエラーを無視する設定、macOS は証明書の確認の問い合わせに「使う」と答える）。
+//!   証明書の確かめ方を変える。macOS は、証明書の確認の問い合わせで、プロキシの認証局（`kisui serve` が `proxy.start` で
+//!   返す証明書）だけを根にして確かめ直し、それに連なる証明書（行き先の名前も合うもの）だけを「使う」と答える。ほかは断る
+//!   （127.0.0.1 のポートを、プロキシの代わりに別のプログラムが待ち受けても、そのタブの通信は読めない）。Linux は TLS の
+//!   エラーを無視する設定にしている（kisui-terminal は macOS だけをサポートする）。
 //!   このタブの通信は、すべて 127.0.0.1 のプロキシに行き、行き先の証明書はプロキシが OS の認証局で確かめる
-//!   （正しくなければ、プロキシが 502 を返す）。確かめる役が、WebView からプロキシに移るだけで、確かめない通信は無い。
-//!   ほかのタブ・メインの画面の確かめ方は変えない。
+//!   （正しくなければ、プロキシが 502 を返す）。ほかのタブ・メインの画面の確かめ方は変えない。
 //! - **macOS の ATS**：App Transport Security が掛かっている間は、「使う」と答えても信頼の確認を緩められず、TLS が
 //!   errSSLATSViolation（-9880）で失敗する。そこで、Info.plist（app/src-tauri/Info.plist）の
 //!   `NSAllowsArbitraryLoadsInWebContent` で、WebView の通信に限って ATS を外している。外れるのは ATS の上乗せの確認
@@ -23,6 +25,50 @@
 //!   通すタブは、#294 の中継型のプロキシ（browser_proxy.rs）には通らない（プロキシを 2 つ重ねない）。
 
 use tauri::Url;
+
+/// PEM の証明書（最初の 1 つ）の DER。読めなければ None。
+pub fn ca_der(pem: &str) -> Option<Vec<u8>> {
+    const BEGIN: &str = "-----BEGIN CERTIFICATE-----";
+    const END: &str = "-----END CERTIFICATE-----";
+    let body = pem.split_once(BEGIN)?.1.split_once(END)?.0;
+    let der = base64_decode(body)?;
+    (!der.is_empty()).then_some(der)
+}
+
+/// 標準の base64（空白と改行は飛ばす）。正しくなければ None。
+fn base64_decode(s: &str) -> Option<Vec<u8>> {
+    let mut out = Vec::new();
+    let mut acc: u32 = 0;
+    let mut bits = 0;
+    let mut pad = 0;
+    for c in s.bytes() {
+        let v = match c {
+            b'A'..=b'Z' => c - b'A',
+            b'a'..=b'z' => c - b'a' + 26,
+            b'0'..=b'9' => c - b'0' + 52,
+            b'+' => 62,
+            b'/' => 63,
+            b'=' => {
+                pad += 1;
+                continue;
+            }
+            b' ' | b'\t' | b'\r' | b'\n' => continue,
+            _ => return None,
+        };
+        // 埋め草の後に字は来ない
+        if pad > 0 {
+            return None;
+        }
+        acc = (acc << 6) | u32::from(v);
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push((acc >> bits) as u8);
+            acc &= (1 << bits) - 1;
+        }
+    }
+    (pad <= 2).then_some(out)
+}
 
 /// プロキシの待ち受け口（127.0.0.1 の port）の URL。
 pub fn proxy_url(port: u16) -> Result<Url, String> {
@@ -72,12 +118,17 @@ mod mac {
     use std::sync::OnceLock;
 
     use block2::Block;
+    use core_foundation::base::TCFType;
     use objc2::encode::{Encoding, RefEncode};
     use objc2::rc::Retained;
     use objc2::runtime::{AnyObject, Imp, NSObject, NSObjectProtocol, Sel};
     use objc2::{class, msg_send, sel};
     use objc2_foundation::{NSArray, NSString};
     use objc2_web_kit::{WKWebView, WKWebViewConfiguration, WKWebsiteDataStore};
+    use security_framework::certificate::SecCertificate;
+    use security_framework::policy::SecPolicy;
+    use security_framework::secure_transport::SslProtocolSide;
+    use security_framework::trust::SecTrust as Trust;
     use tauri::{AppHandle, Manager};
 
     /// 通すタブに使う WebView の設定（そのタブだけの、ディスクに残さないデータストアにプロキシを当てたもの）。
@@ -89,7 +140,8 @@ mod mac {
     thread_local! {
         /// 通しているタブのデータストア（元のタブの id → データストア）。証明書の確認の問い合わせで、通しているタブの
         /// webview かを見分ける。メインスレッドだけが触る。
-        static STORES: RefCell<Vec<(String, Retained<WKWebsiteDataStore>)>> = const { RefCell::new(Vec::new()) };
+        /// 3 つ目は、そのタブのプロキシの認証局の証明書（DER）。
+        static STORES: RefCell<Vec<(String, Retained<WKWebsiteDataStore>, Vec<u8>)>> = const { RefCell::new(Vec::new()) };
         /// 「この証明書を使う」と答えたことを、もうログに書いたデータストア（アドレス）。データストアごとに最初の 1 回だけ
         /// 書く（見たサイトの名前が、通している間ずっとログに溜まらないように）。メインスレッドだけが触る。
         static ANSWERED: RefCell<Vec<usize>> = const { RefCell::new(Vec::new()) };
@@ -162,16 +214,21 @@ mod mac {
         }
     }
 
-    /// 元のタブ root を port のプロキシに通す WebView の設定を作る。作れなければ、その理由。
+    /// 元のタブ root を port のプロキシに通す WebView の設定を作る。ca はプロキシの認証局の証明書（DER）。
+    /// 作れなければ、その理由。
     pub async fn configuration(
         app: &AppHandle,
         root: String,
         port: u16,
+        ca: Vec<u8>,
     ) -> Result<Configuration, String> {
+        if SecCertificate::from_der(&ca).is_err() {
+            return Err("cannot read the certificate authority of the proxy".into());
+        }
         let main = app.get_webview("main").ok_or("no main webview")?;
         let (tx, rx) = tokio::sync::oneshot::channel();
         main.with_webview(move |pv| {
-            let _ = tx.send(configure(&pv, root, port));
+            let _ = tx.send(configure(&pv, root, port, ca));
         })
         .map_err(|e| e.to_string())?;
         rx.await.map_err(|e| e.to_string())?
@@ -182,6 +239,7 @@ mod mac {
         pv: &tauri::webview::PlatformWebview,
         root: String,
         port: u16,
+        ca: Vec<u8>,
     ) -> Result<Configuration, String> {
         let (main, mtm) = crate::browser::wk_webview(pv).ok_or("not on the main thread")?;
         // SAFETY: メインスレッドで呼ぶ（mtm）
@@ -209,8 +267,8 @@ mod mac {
             ANSWERED.with(|a| a.borrow_mut().retain(|x| *x != addr));
             STORES.with(|s| {
                 let mut s = s.borrow_mut();
-                s.retain(|(r, _)| *r != root);
-                s.push((root, store));
+                s.retain(|(r, _, _)| *r != root);
+                s.push((root, store, ca));
             });
             Ok(Configuration(config))
         }
@@ -221,20 +279,48 @@ mod mac {
     pub fn forget(app: &AppHandle, root: &str) {
         let root = root.to_string();
         let _ = app.run_on_main_thread(move || {
-            STORES.with(|s| s.borrow_mut().retain(|(r, _)| *r != root))
+            STORES.with(|s| s.borrow_mut().retain(|(r, _, _)| *r != root))
         });
     }
 
-    /// webview のデータストアと、それが通しているタブのもの（覚えたデータストア）か。
-    fn proxied_store(webview: &WKWebView) -> (Retained<WKWebsiteDataStore>, bool) {
+    /// webview のデータストアと、それが通しているタブのもの（覚えたデータストア）なら、そのプロキシの認証局の証明書（DER）。
+    fn proxied_ca(webview: &WKWebView) -> (Retained<WKWebsiteDataStore>, Option<Vec<u8>>) {
         // SAFETY: メインスレッドで呼ばれる（WKNavigationDelegate の受け口の中）
         let store = unsafe { webview.configuration().websiteDataStore() };
-        let proxied = STORES.with(|s| {
+        let ca = STORES.with(|s| {
             s.borrow()
                 .iter()
-                .any(|(_, kept)| std::ptr::eq(Retained::as_ptr(kept), Retained::as_ptr(&store)))
+                .find(|(_, kept, _)| std::ptr::eq(Retained::as_ptr(kept), Retained::as_ptr(&store)))
+                .map(|(_, _, ca)| ca.clone())
         });
-        (store, proxied)
+        (store, ca)
+    }
+
+    /// webview のデータストアと、それが通しているタブのものか。
+    fn proxied_store(webview: &WKWebView) -> (Retained<WKWebsiteDataStore>, bool) {
+        let (store, ca) = proxied_ca(webview);
+        (store, ca.is_some())
+    }
+
+    /// 行き先 host の証明書（trust）が、認証局 ca だけを根にし、host の名前の SSL の決まりで確かめ直したときに正しいか。
+    ///
+    /// # Safety
+    /// trust は、問い合わせが持つ生きている SecTrustRef。
+    unsafe fn chains_to(trust: *mut SecTrust, ca: &[u8], host: &str) -> bool {
+        if host.is_empty() {
+            return false;
+        }
+        let Ok(ca) = SecCertificate::from_der(ca) else {
+            return false;
+        };
+        let mut t = Trust::wrap_under_get_rule(trust.cast());
+        // 名前の確かめを、WebKit が渡す trust の決まりに頼らず、行き先の名前で入れ直す
+        let policy = SecPolicy::create_ssl(SslProtocolSide::SERVER, Some(host));
+        t.set_policy(&policy).is_ok()
+            && t.set_anchor_certificates(&[ca]).is_ok()
+            && t.set_trust_anchor_certificates_only(true).is_ok()
+            && t.set_network_fetch_allowed(false).is_ok()
+            && t.evaluate_with_error().is_ok()
     }
 
     /// 通しているタブがあるか（無ければ、ほかのタブの問い合わせをログに書かない）。
@@ -256,9 +342,11 @@ mod mac {
     /// NSURLSessionAuthChallengeDisposition の値。
     const USE_CREDENTIAL: isize = 0;
     const DEFAULT_HANDLING: isize = 1;
+    const CANCEL: isize = 2;
 
-    /// `webView:didReceiveAuthenticationChallenge:completionHandler:`。通しているタブの、サーバーの証明書の確認にだけ
-    /// 「この証明書を使う」と答える（確かめるのはプロキシ）。ほかは、何も足さなかったときと同じ既定の扱いにする。
+    /// `webView:didReceiveAuthenticationChallenge:completionHandler:`。通しているタブの、サーバーの証明書の確認では、
+    /// プロキシの認証局に連なる証明書にだけ「この証明書を使う」と答え、ほかは断る（行き先の本当の証明書を確かめるのはプロキシ）。
+    /// ほかは、何も足さなかったときと同じ既定の扱いにする。
     /// 通しているタブがある間は、問い合わせが来たことと答えをログに書く（ほかのタブの問い合わせは、行き先の名前を書かない）。
     unsafe extern "C-unwind" fn did_receive_challenge(
         _this: &AnyObject,
@@ -277,9 +365,10 @@ mod mac {
         };
         let method: Option<Retained<NSString>> = msg_send![&*space, authenticationMethod];
         let method = method.map(|m| m.to_string()).unwrap_or_default();
-        let (store, proxied) = proxied_store(webview);
+        let (store, ca) = proxied_ca(webview);
+        let proxied = ca.is_some();
         let server_trust = method == "NSURLAuthenticationMethodServerTrust";
-        if proxied && server_trust {
+        if let (Some(ca), true) = (ca, server_trust) {
             let host: Option<Retained<NSString>> = msg_send![&*space, host];
             let host = host.map(|h| h.to_string()).unwrap_or_default();
             let trust: *mut SecTrust = msg_send![&*space, serverTrust];
@@ -287,6 +376,13 @@ mod mac {
                 note(&format!(
                     "server trust for {host} without a trust object; default handling"
                 ));
+            } else if !chains_to(trust, &ca, &host) {
+                // プロキシの認証局に連ならない。127.0.0.1 のポートで、プロキシでないものが答えている
+                note(&format!(
+                    "server trust for {host}; the certificate is not from the proxy; cancelled"
+                ));
+                handler.call((CANCEL, std::ptr::null_mut()));
+                return;
             } else {
                 let credential: Option<Retained<AnyObject>> =
                     msg_send![class!(NSURLCredential), credentialForTrust: trust];
@@ -463,5 +559,24 @@ mod tests {
             Ok("http://127.0.0.1:8080/".to_string())
         );
         assert!(proxy_url(0).is_err());
+    }
+
+    #[test]
+    fn reads_the_der_of_a_pem_certificate() {
+        let pem = "-----BEGIN CERTIFICATE-----\nAAEC\nA/8=\n-----END CERTIFICATE-----\n";
+        assert_eq!(ca_der(pem), Some(vec![0, 1, 2, 3, 255]));
+        assert_eq!(ca_der("no certificate"), None);
+        assert_eq!(
+            ca_der("-----BEGIN CERTIFICATE-----\n-----END CERTIFICATE-----"),
+            None
+        );
+        assert_eq!(
+            ca_der("-----BEGIN CERTIFICATE-----\nA*==\n-----END CERTIFICATE-----"),
+            None
+        );
+        assert_eq!(
+            ca_der("-----BEGIN CERTIFICATE-----\nAA==AA\n-----END CERTIFICATE-----"),
+            None
+        );
     }
 }

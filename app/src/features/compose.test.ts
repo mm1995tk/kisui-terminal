@@ -237,6 +237,7 @@ function fakeShell(
             workspaceId: ws,
             port: p.port,
             recording: true,
+            caCert: "CA",
             flows: p.flows,
           });
           break;
@@ -1460,7 +1461,12 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     await settle();
     const scope = `browser:${tab.id}`;
     assert.deepEqual([...serve(LOCAL).proxy.keys()], [scope]);
-    assert.deepEqual(f.pages.shownBrowserTab()?.proxy, { scope, port: 40000 });
+    // タブは、プロキシの認証局の証明書を持つ（殻は、これに連なる証明書だけを受け入れる）
+    assert.deepEqual(f.pages.shownBrowserTab()?.proxy, {
+      scope,
+      port: 40000,
+      ca: "CA",
+    });
     assert.equal(f.proxy.panel()?.subject.kind, "browser");
     // ターミナルのタブに移ると、そのタブのパネルは出ない（タブごとに開く）。戻ると出る
     const gid = f.workspaces.currentGws()!.id;

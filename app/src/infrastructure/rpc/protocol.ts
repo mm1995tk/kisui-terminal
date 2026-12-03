@@ -843,6 +843,8 @@ export interface ProxyScope {
   recording: boolean;
   /** 要求を行き先に送る前に止めるのを入れているか（#411。知らない kisui serve は返さない） */
   holding?: boolean;
+  /** プロキシの認証局の証明書（PEM）。内蔵ブラウザのタブは、これに連なる証明書だけを受け入れる（知らない kisui serve は返さない） */
+  caCert?: string;
 }
 
 /** プロキシを通った通信 1 つの、一覧の 1 行（#409。Go の proxy.Summary）。 */

@@ -53,6 +53,7 @@ type proxyScope struct {
 	ln    net.Listener
 	px    *proxy.Proxy
 	store *proxy.Store
+	ca    *proxy.CA
 }
 
 func (sc *proxyScope) port() int {
@@ -71,10 +72,16 @@ type proxyScopeInfo struct {
 	Recording bool `json:"recording"`
 	// Holding は、要求を行き先に送る前に止めるのを入れているか（#411）。
 	Holding bool `json:"holding"`
+	// CACert はプロキシの認証局の証明書（PEM）。内蔵ブラウザのタブは、この認証局に連なる証明書だけを受け入れる。
+	CACert string `json:"caCert,omitempty"`
 }
 
 func (sc *proxyScope) info() proxyScopeInfo {
-	return proxyScopeInfo{Scope: sc.key, WorkspaceID: sc.wsID, Port: sc.port(), Recording: sc.px.Intercepting(), Holding: sc.px.Holding()}
+	info := proxyScopeInfo{Scope: sc.key, WorkspaceID: sc.wsID, Port: sc.port(), Recording: sc.px.Intercepting(), Holding: sc.px.Holding()}
+	if sc.ca != nil {
+		info.CACert = string(sc.ca.CertPEM())
+	}
+	return info
 }
 
 type proxyManager struct {
@@ -109,7 +116,7 @@ func (m *proxyManager) loadCA() (*proxy.CA, error) {
 
 // newScope は ln で待ち受ける scope を作る（mu を持って呼ぶ）。動かすのは serve。
 func (m *proxyManager) newScope(key, wsID string, ln net.Listener, ca *proxy.CA) *proxyScope {
-	sc := &proxyScope{key: key, wsID: wsID, ln: ln}
+	sc := &proxyScope{key: key, wsID: wsID, ln: ln, ca: ca}
 	sc.store = proxy.NewStore(func(sum proxy.Summary) {
 		m.srv.notifyOwner("proxy.flow", map[string]any{"scope": key, "flow": sum})
 	})
