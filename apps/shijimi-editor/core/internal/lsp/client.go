@@ -401,24 +401,71 @@ func (c *Client) Call(ctx context.Context, method string, params any, out any) e
 	}
 }
 
+// maxMessage is the largest message read from a language server. A header
+// that asks for more, or that cannot be read, ends the connection.
+const maxMessage = 64 << 20
+
+// maxHeaderLine is the longest header line read from a language server.
+const maxHeaderLine = 4096
+
+// readMessage reads one message: header lines up to an empty line, then a
+// body of Content-Length bytes.
+func readMessage(r *bufio.Reader) ([]byte, error) {
+	length := -1
+	for {
+		line, err := readHeaderLine(r)
+		if err != nil {
+			return nil, err
+		}
+		line = strings.TrimSpace(line)
+		if line == "" {
+			break
+		}
+		if v, ok := strings.CutPrefix(line, "Content-Length:"); ok {
+			n, err := strconv.Atoi(strings.TrimSpace(v))
+			if err != nil || n < 0 || n > maxMessage {
+				return nil, fmt.Errorf("lsp: bad Content-Length %q", v)
+			}
+			length = n
+		}
+	}
+	if length < 0 {
+		return nil, errors.New("lsp: no Content-Length")
+	}
+	body := make([]byte, length)
+	if _, err := io.ReadFull(r, body); err != nil {
+		return nil, err
+	}
+	return body, nil
+}
+
+// readHeaderLine reads a line of at most maxHeaderLine bytes.
+func readHeaderLine(r *bufio.Reader) (string, error) {
+	var sb strings.Builder
+	for {
+		part, err := r.ReadSlice('\n')
+		if sb.Len()+len(part) > maxHeaderLine {
+			return "", errors.New("lsp: header line too long")
+		}
+		sb.Write(part)
+		if err == nil {
+			return sb.String(), nil
+		}
+		if err != bufio.ErrBufferFull {
+			return "", err
+		}
+	}
+}
+
 func (c *Client) readLoop(r *bufio.Reader) {
 	for {
-		length := 0
-		for {
-			line, err := r.ReadString('\n')
-			if err != nil {
-				return
+		body, err := readMessage(r)
+		if err != nil {
+			// A server that breaks the framing cannot be read any further:
+			// stop it, so that waiting requests end (c.dead).
+			if c.cmd != nil && c.cmd.Process != nil {
+				c.cmd.Process.Kill()
 			}
-			line = strings.TrimSpace(line)
-			if line == "" {
-				break
-			}
-			if v, ok := strings.CutPrefix(line, "Content-Length:"); ok {
-				length, _ = strconv.Atoi(strings.TrimSpace(v))
-			}
-		}
-		body := make([]byte, length)
-		if _, err := io.ReadFull(r, body); err != nil {
 			return
 		}
 		var msg struct {

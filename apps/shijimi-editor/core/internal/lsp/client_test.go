@@ -1,10 +1,15 @@
 package lsp
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"reflect"
+	"strings"
 	"testing"
+	"time"
+
+	"github.com/mm1995tk/shijimi-editor/core/config"
 )
 
 func TestHoverText(t *testing.T) {
@@ -155,5 +160,44 @@ func TestSemanticTokensNoFull(t *testing.T) {
 		if got != nil || err != nil {
 			t.Fatalf("%v: got %v, %v", p, got, err)
 		}
+	}
+}
+
+// A message whose header cannot be trusted is refused, not read.
+func TestReadMessageChecksTheHeader(t *testing.T) {
+	read := func(s string) ([]byte, error) { return readMessage(bufio.NewReader(strings.NewReader(s))) }
+	if body, err := read("Content-Length: 2\r\n\r\n{}"); err != nil || string(body) != "{}" {
+		t.Fatalf("good message: %q, %v", body, err)
+	}
+	for _, bad := range []string{
+		"Content-Length: -1\r\n\r\n",
+		"Content-Length: 99999999999\r\n\r\n",
+		"Content-Length: x\r\n\r\n",
+		"Content-Type: a\r\n\r\n{}",
+		"Content-Length: 2" + strings.Repeat(" ", maxHeaderLine) + "\r\n\r\n{}",
+	} {
+		if _, err := read(bad); err == nil {
+			t.Errorf("%.40q: read, want refused", bad)
+		}
+	}
+}
+
+// A server that breaks the framing is stopped, so that a waiting request
+// returns instead of waiting for its answer forever.
+func TestBrokenFramingStopsTheServer(t *testing.T) {
+	s := &config.Server{
+		Name:    "broken",
+		Command: "sh",
+		Args:    []string{"-c", `printf 'Content-Length: nope\r\n\r\n'; exec sleep 60`},
+	}
+	c, err := Start(s, t.TempDir(), make(chan Event, 16))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	err = c.Call(ctx, "textDocument/hover", nil, nil)
+	if err == nil || ctx.Err() != nil {
+		t.Fatalf("Call = %v, ctx = %v; want it to end because the server stopped", err, ctx.Err())
 	}
 }
