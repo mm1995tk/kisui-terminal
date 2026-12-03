@@ -40,7 +40,7 @@ func menuKeys(a *App) []string {
 func TestSpaceTreeFirstLevel(t *testing.T) {
 	a, _, _ := spaceApp(t)
 	keys(a, "space")
-	want := []string{"f", "b", "/", "e", "t", "m", "a", "i", "y", "p", "P", "l", "g", "w", "o", "q", "?"}
+	want := []string{"f", "b", "/", "e", "t", "m", "a", "i", "y", "p", "P", "l", "k", "g", "w", "o", "q", "?"}
 	if got := menuKeys(a); !slices.Equal(got, want) {
 		t.Errorf("first level = %v, want %v (v shows only while reviewing a PR)", got, want)
 	}
@@ -48,7 +48,7 @@ func TestSpaceTreeFirstLevel(t *testing.T) {
 	for _, n := range spaceTree {
 		all = append(all, n.key)
 	}
-	if want := []string{"f", "b", "/", "e", "t", "m", "a", "i", "y", "p", "P", "l", "g", "v", "w", "o", "q", "?"}; !slices.Equal(all, want) {
+	if want := []string{"f", "b", "/", "e", "t", "m", "a", "i", "y", "p", "P", "l", "k", "g", "v", "w", "o", "q", "?"}; !slices.Equal(all, want) {
 		t.Errorf("table first level = %v, want %v", all, want)
 	}
 }
@@ -135,12 +135,14 @@ func TestSpaceGuideAndKeysComeFromTheTable(t *testing.T) {
 	}
 }
 
-// Space k and Space c are gone: K and Ctrl+C in the editor do those.
+// The hover and the line comment are not in the tree: K and Ctrl+C in the
+// editor do those. Space c is gone, and Space k is the marks (shj mark) now.
 func TestSpaceHasNoHoverOrComment(t *testing.T) {
-	for _, k := range []string{"k", "c"} {
-		if findKeyNode(spaceTree, k) != nil {
-			t.Errorf("Space %s is still in the tree", k)
-		}
+	if findKeyNode(spaceTree, "c") != nil {
+		t.Error("Space c is still in the tree")
+	}
+	if n := findKeyNode(spaceTree, "k"); n == nil || n.label != "space.marks" {
+		t.Errorf("Space k = %+v, want the marks", n)
 	}
 }
 

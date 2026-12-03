@@ -74,6 +74,9 @@ func newLineDrawer(p screen.Pane, w int, o core.EditorOpts) lineDrawer {
 
 // draw draws the line pl, which is one of ld.p.Lines.
 func (ld lineDrawer) draw(pl screen.Line) string {
+	if pl.Note != "" {
+		return drawNoteRow(pl.Note, ld.gw, ld.gw+ld.textW)
+	}
 	p, o, gw, textW, scrollCol, q, hasSel := ld.p, ld.o, ld.gw, ld.textW, ld.scrollCol, ld.q, ld.hasSel
 	row := pl.No
 	isCur := row == p.CurLine && !ld.fadeCur
@@ -125,12 +128,16 @@ func (ld lineDrawer) draw(pl screen.Line) string {
 			diagMark = core.StyleColor(m.Style)
 		}
 	}
+	// One cell: the thread of a pull request (mark) comes before the ◆ of a
+	// mark of an agent, because clicking the cell opens the thread.
 	if pl.Point {
 		sb.WriteString(bgfg(lineBg, cPoint).Render("▌"))
 	} else if isDeletedLine(pl) {
 		sb.WriteString(bgfg(lineBg, cDelSign).Render("-"))
 	} else if mark != "" {
 		sb.WriteString(bgfg(lineBg, mark).Render("●"))
+	} else if pl.HasMark(screen.MarkNote) {
+		sb.WriteString(bgfg(lineBg, cMark).Render("◆"))
 	} else if diagMark != "" {
 		sb.WriteString(bgfg(lineBg, diagMark).Render("●"))
 	} else {
@@ -321,6 +328,15 @@ func (ld lineDrawer) draw(pl screen.Line) string {
 		sb.WriteString(styleFor(cellStyle{fg: cEditorFg, bg: lineBg}).Render(strings.Repeat(" ", textW-drawn)))
 	}
 	return sb.String()
+}
+
+// drawNoteRow draws the note row of a mark (shj mark) w cells wide: the note
+// after a ◆ that stands where the text of the lines begins (gw is the width
+// of the gutter), in the mark's color on its background. The note comes from
+// an agent, so its control characters are made visible.
+func drawNoteRow(note string, gw, w int) string {
+	lead := strings.Repeat(" ", gw) + "◆ "
+	return bgfg(cMarkBg, cMark).Render(core.Fit(lead+core.Visible(note), w))
 }
 
 func renderWelcome(w, h int) []string {

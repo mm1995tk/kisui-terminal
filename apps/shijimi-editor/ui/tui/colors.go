@@ -21,3 +21,7 @@ var cHoverBg, cHoverFg, cHoverBorder, cHoverRule string
 // The pointing of an agent (shj point): the band and the bubble's border, and
 // the background of the lines.
 var cPoint, cPointBg string
+
+// The marks of agents (shj mark): the ◆ and the words of the note row, and
+// the background of the note row.
+var cMark, cMarkBg string

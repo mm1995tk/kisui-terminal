@@ -105,6 +105,10 @@ const (
 	// 指差し（shj point）
 	StylePoint   Style = "point"    // 行番号の左の帯と、吹き出しの枠
 	StylePointBg Style = "point.bg" // 指した行の地
+
+	// 後で見ての印（shj mark）
+	StyleMark   Style = "mark"    // 行番号の左の ◆ と、はさんだ一言の行の文字
+	StyleMarkBg Style = "mark.bg" // はさんだ一言の行の地
 )
 
 // Palette は Style → 色（"#rrggbb"）の対応。テーマ 1 つ分。

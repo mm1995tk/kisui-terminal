@@ -88,6 +88,7 @@ For example, select a word with `w`, then delete it with `d`.
 | --- | --- |
 | `K` | Hover (LSP) |
 | `]d` / `[d` | Next / previous diagnostic |
+| `]m` / `[m` | Next / previous mark of an agent, on into the next file ([Marks](agent.md#marks)) |
 | `:` | Enter a command ([:Commands](commands.md)) |
 
 ## Multiple cursors
@@ -118,6 +119,7 @@ Press `Space`, then one of the following keys. A key runs its action at once, ex
 | `Space i` | Move to / close the suggestions panel |
 | `Space y` / `Space p` / `Space P` | Copy to / paste from the system clipboard (after / before) |
 | `Space l` | Group: LSP (below) |
+| `Space k` | Group: marks of agents (below) |
 | `Space g` | Group: diff mode (below) |
 | `Space v` | Group: review (when the comparison is with the base of a pull request. [Diff mode](review.md)) |
 | `Space w` | Group: window (below) |
@@ -131,6 +133,7 @@ Hover and toggling a line comment are `K` and `Ctrl+C` in the editor.
 | --- | --- |
 | `Space b` buffers and files | `b` list of open buffers, `s` save, `S` save all, `n` new file, `d` close, `o` close the others, `D` close all, `r` reload from disk, `y` / `Y` copy the relative / absolute path of the current file |
 | `Space l` LSP | `r` rename, `.` code actions (apply diagnostic hints), `s` / `S` symbol list (in the file / whole project), `d` list of diagnostics, `f` format, `p` signature help (`:signature`), `R` restart the language server |
+| `Space k` marks | `n` / `p` next / previous mark (the same as `]m` / `[m`), `d` remove the mark of the cursor's line (done), `D` remove all the marks of the file, `l` list of marks ([Marks](agent.md#marks)) |
 | `Space g` diff mode | `p` open / close diff mode compared with the base of the pull request, `h` open / close diff mode compared with `HEAD`, `x` switch what is compared (PR base ← working tree → PR base ← `HEAD` → `HEAD` ← working tree), `c` move to CHANGES |
 | `Space w` window | `v` split the editor in two, `h` `l` `w` move the focus, `q` `o` close the split, `r` resize mode, `b` show / hide the file tree |
 | `Space o` settings | `t` switch the theme, `r` reload the config files, `f` ask whether to trust the folder (`:trust`) |
@@ -265,6 +268,9 @@ Space menu operations and hover:
 | `code_action` | `Space l .` | |
 | `symbol_picker` / `workspace_symbol_picker` | `Space l s` / `Space l S` | |
 | `diagnostics_picker` | `Space l d` | |
+| `goto_next_mark` / `goto_prev_mark` | `Space k n` / `Space k p` | Next / previous mark (also `]m` / `[m`) |
+| `remove_mark` / `remove_file_marks` | `Space k d` / `Space k D` | Remove the mark of the cursor's line / all the marks of the file |
+| `mark_picker` | `Space k l` | List of marks |
 | `jump_view_left` / `jump_view_right` | `Space w h` / `Space w l` | Move the focus to the left / right editor |
 | `rotate_view` | `Space w w` | Move the focus to the other editor |
 | `wclose` | `Space w q` | Close the split |

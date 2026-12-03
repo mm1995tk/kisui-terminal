@@ -188,6 +188,7 @@ herdr の外では、そのユーザーで 1 つだけ起動している shijimi
 | `shj diff [パス]` | 差分モード（比較元 `HEAD`）にする。パスを付けるとそのファイルを diff 表示で開く |
 | `shj point <パス> <行>[-<終わりの行>] [一言]` | ファイルの行を指す。[行を指す](#行を指す)を見てください |
 | `shj tour <ファイル.json>` | 見てほしい所を順に並べたツアーを出し、人が進める。[ツアー](#ツアー)を見てください |
+| `shj mark add <パス> <行> <一言>` / `shj mark list` / `shj mark clear [パス]` | 行に「後で見て」の印を残す・一覧する・消す。[後で見ての印](#後で見ての印)を見てください |
 
 !!! note "削除したコマンド"
     `shj open` と `shj status` は、IDE 連携の `openFile` と `getOpenEditors` / `getCurrentSelection` に置き換えて削除しました。
@@ -238,6 +239,33 @@ shj tour tour.json     # - なら JSON を標準入力から読む
 - ツアーを始める前に、全部の所を確かめます。出せない所（ファイルが無い、行がファイルの外、画像・動画・PDF）があれば、`shj` はその所を書いたエラーを標準エラーに書いて終了コード 1 で終わり、何も変えません。新しいツアーは、動いているツアーを置き換えます。
 - パスは `shj point` と同じく、今のディレクトリから読みます。
 
+### 後で見ての印
+
+エージェントは PR の解説やレビューの途中で、すぐには判断できない行に「後で見て」の印を残せます。印は人が消すまで残り、shijimi-editor を閉じても残ります。手元だけのもので、GitHub には送りません。
+
+```sh
+shj mark add server.go 37 "List が遅いときの挙動を確認したい"
+shj mark list              # 今の印を「path:行: 一言」で 1 行ずつ
+shj mark clear [パス]      # 全部、または 1 ファイルの印を消す
+```
+
+- 印のある行は、行番号の左に紫の `◆` が出て、行のすぐ下に一言の行が 1 行はさまります（紫の文字、薄い紫の地）。はさんだ行には行番号が無く、カーソルも止まりません。分割の差分では、反対の側に空の行をはさんで高さを揃えます。
+- CHANGES の一覧には、印のあるファイルの行に印の数（`◆2`。増減の数の左）が出ます。kisui-terminal のサイドバーの CHANGES にも出ます。
+- カーソルが印の行にあるときは、下のキーの行（差分モードの外では状態行）に `]m:next mark  [m:prev mark  Space k d:done (remove)  Space k l:list` が出ます。
+- キー:
+
+| キー | 動作 |
+| --- | --- |
+| `]m` / `[m` | 次 / 前の印へ。ファイルをまたいで進む |
+| `Space k n` / `Space k p` | `]m` / `[m` と同じ |
+| `Space k d` | カーソルの行の印を消す（見た） |
+| `Space k D` | このファイルの印を全部消す |
+| `Space k l` | 印の一覧。選ぶとそこへ移る |
+
+- 印は行の番号と、その行の本文を覚えます。ファイルが変わって本文がずれたら、近くの同じ本文の行へ移ります。見つからなければ番号のままです。
+- 印は開いているフォルダごとに、利用者の状態のディレクトリのファイル（`$XDG_STATE_HOME/shijimi-editor/marks/`、または `~/.local/state/shijimi-editor/marks/`）に保存します。信頼したフォルダの一覧と同じ場所です。リポジトリの中には何も書きません。
+- 行は 1 から数え、印は 1 行に付けます。印のある行にもう一度付けると、一言を置き換えます。ファイルが無い・行がファイルの外・画像・動画・PDF・一言が無いときはエラー（終了コード 1）です。パスは `shj point` と同じく、今のディレクトリから読みます。
+
 ## herdr・tmux・zellij・cmux の中で
 
 herdr の中（`HERDR_ENV=1`）・tmux の中（`TMUX` あり）・zellij の中（`ZELLIJ` あり）・macOS の cmux の中（`CMUX_SURFACE_ID` あり）のどれかで shijimi を動かしていて、`[experimental]` の `multiplexer` が `true` のとき、``Ctrl+` ``・`Space t`・`:sh`・`Space a` はターミナルパネルの代わりにそのマルチプレクサのペインを使います（[ターミナル](terminal.md#ターミナルマルチプレクサの中で)）。
@@ -250,6 +278,6 @@ herdr の中（`HERDR_ENV=1`）・tmux の中（`TMUX` あり）・zellij の中
 shj skill install [書き出し先]
 ```
 
-`shj diff`・`shj exec`・`shj point`・`shj tour` の使い方を書いたスキル（`SKILL.md`）を書き出します。
+`shj diff`・`shj exec`・`shj point`・`shj tour`・`shj mark` の使い方を書いたスキル（`SKILL.md`）を書き出します。
 書き出し先を省略すると `~/.claude/skills/shijimi/` に書きます。
 Claude Code はこのスキルを読んで、差分を shijimi で開けるようになります。

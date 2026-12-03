@@ -1,6 +1,8 @@
 package core
 
 import (
+	"path/filepath"
+
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
@@ -39,6 +41,7 @@ type ChangeRow struct {
 	Viewed  bool // PR: the file is marked as viewed
 	Stale   bool // PR: the file changed after the review
 	Threads int  // PR: review threads in the file
+	Marks   int  // marks agents left on the file (shj mark)
 }
 
 // ChangesOf is the list of changes, h rows high with the title.
@@ -74,6 +77,7 @@ func (a *Core) ChangesOf(h int) ChangesList {
 		r.Selected = row.file == g.Sel && g.selDir == ""
 		r.Status = f.Status
 		r.Added, r.Deleted = f.Added, f.Deleted
+		r.Marks = a.MarkCount(filepath.Join(a.GitTopDir(), f.Path()))
 		if pr {
 			r.Viewed = g.Rv.Viewed[f.Path()]
 			r.Stale = a.IsStale(f.Path())

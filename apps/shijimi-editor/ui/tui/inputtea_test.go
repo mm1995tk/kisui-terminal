@@ -179,3 +179,19 @@ func TestDoubleClickOutsideTextSelectsNothing(t *testing.T) {
 		}
 	}
 }
+
+// Below the end of a file whose last line has words (no newline at its end),
+// a double click selects nothing either.
+func TestDoubleClickBelowTheLastWordsSelectsNothing(t *testing.T) {
+	a := newTestApp(t, "foo bar")
+	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+	l := a.layout()
+	x, y := l.rightX+core.GutterWidth(a.CurText().Buf)+1, l.editY+5
+	for range 2 {
+		a.Update(tea.MouseClickMsg{X: x, Y: y, Button: tea.MouseLeft})
+		a.Update(tea.MouseReleaseMsg{X: x, Y: y, Button: tea.MouseLeft})
+	}
+	if got := a.CurText().Buf.SelectedText(); got != "" {
+		t.Errorf("selected %q", got)
+	}
+}

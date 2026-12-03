@@ -35,6 +35,7 @@ func (a *Core) ChangesReport() (d *ctl.PrimaryDiff, loading bool) {
 			Added:   f.Added,
 			Deleted: f.Deleted,
 			Viewed:  pr && g.Rv.Viewed[f.Path()],
+			Marks:   a.MarkCount(filepath.Join(top, f.Path())),
 		})
 	}
 	if pr {

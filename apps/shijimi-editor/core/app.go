@@ -114,9 +114,12 @@ type Core struct {
 	hoverPosOK  bool
 	HoverSeq    int // bumped on every input; stale dwell timers and replies are dropped
 	Ctx         *CtxPreview
-	Point       *Pointer // the lines an agent points at and its bubble (point.go); nil = none
-	pointSeq    int      // bumped on every pointing; the timer of an older one's light is dropped
-	Tour        *Tour    // the tour being shown (tour.go); nil = none
+	Point       *Pointer   // the lines an agent points at and its bubble (point.go); nil = none
+	pointSeq    int        // bumped on every pointing; the timer of an older one's light is dropped
+	marks       *markState // the marks of agents (mark.go); nil until first needed
+	markGen     int        // bumped on every change of the marks; a diff view built before it is out of date
+	noteFit     noteFit    // the cursor as the last frame showed it, to keep it in view when note rows come or go (FitCursor)
+	Tour        *Tour      // the tour being shown (tour.go); nil = none
 
 	// Claude Code IDE integration (see ide.go)
 	ide       *ide.Server
@@ -202,6 +205,7 @@ func newCore(sh *Shared, p Port, dir, file string) (*Core, error) {
 		port:       portOrNop(p),
 	}
 	a.Pal.tr = a.text
+	a.markList() // the marks of agents kept for the folder (mark.go)
 	a.Explorer.Icons = cfg.Editor.FileIcons
 	if cfg.Editor.Theme != "" {
 		a.port.SetPalette(ThemeOrDefault(cfg.Editor.Theme))
@@ -495,9 +499,18 @@ func (a *Core) save() []Effect {
 }
 
 func (a *Core) saveTab(t *Tab) []Effect {
+	if !a.writeTab(t) {
+		return nil
+	}
+	return Batch(a.settleMarks(t), a.afterSave())
+}
+
+// writeTab writes t to its file and tells the language servers. The answer
+// is false when it could not be written (the reason is on the status line).
+func (a *Core) writeTab(t *Tab) bool {
 	if err := t.Buf.Save(); err != nil {
 		a.Fail(err)
-		return nil
+		return false
 	}
 	cs, _ := a.Lsp.clientsFor(t)
 	a.SyncLSP()
@@ -506,22 +519,25 @@ func (a *Core) saveTab(t *Tab) []Effect {
 	}
 	a.Explorer.loadGitStatus()
 	a.Info("app.saved", a.Rel(t.Buf.Path))
-	return a.afterSave()
+	return true
 }
 
+// saveAll writes every changed file. The answer is the writes of the marks
+// file for the marks whose lines moved (settleMarks).
 func (a *Core) saveAll() []Effect {
 	n := 0
+	var marks []Effect
 	for _, t := range a.Tabs {
 		if t.dirty() && t.Buf.Path != "" {
-			a.saveTab(t)
-			if a.MsgErr {
-				return nil
+			if !a.writeTab(t) {
+				return marks
 			}
+			marks = Batch(marks, a.settleMarks(t))
 			n++
 		}
 	}
 	a.Info("app.savedmany", n)
-	return nil
+	return marks
 }
 
 func (a *Core) saveAs() []Effect {
@@ -835,6 +851,7 @@ func (a *Core) Quit() []Effect {
 
 // exit says the program may end (the Port's Exit).
 func (a *Core) exit() []Effect {
+	a.flushMarks() // a write of the marks file that has not run yet would be lost
 	a.port.Exit()
 	return nil
 }
@@ -1658,6 +1675,7 @@ func (a *Core) EditorOpts(t *Tab, focused bool) EditorOpts {
 	if s, e, ok := a.pointLit(t); ok {
 		o.point = &[2]int{s, e}
 	}
+	o.marks = a.marksOn(t)
 	if a.FindOpen {
 		o.Query = a.FindInput.Value()
 	}

@@ -123,6 +123,7 @@ type Line struct {
     Diag   []Diagnostic // この行の診断（範囲、重さ、文言）
     Guides []int        // インデントガイドの位置
     Point  bool         // 指差し（shj point。#697）の行。地を黄色にし、行番号の左に帯を出す
+    Note   string       // 後で見ての印（shj mark。#699）の一言をはさむ行。No は印のある行。印のある行は Marks に "note" を持つ
 }
 ```
 

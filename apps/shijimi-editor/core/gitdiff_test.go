@@ -64,7 +64,7 @@ func TestDiffViewRows(t *testing.T) {
 		t.Fatal("no diff view for a changed file")
 	}
 	// split: a | (b -> -) | c d | (- -> x) | e
-	want := []dispRow{{0, 0, false, hunkNone}, {1, -1, true, hunkDel}, {2, 1, false, hunkNone}, {3, 2, false, hunkNone}, {-1, 3, true, hunkAdd}, {4, 4, false, hunkNone}, {5, 5, false, hunkNone}}
+	want := []dispRow{{old: 0, New: 0, changed: false, hunk: hunkNone}, {old: 1, New: -1, changed: true, hunk: hunkDel}, {old: 2, New: 1, changed: false, hunk: hunkNone}, {old: 3, New: 2, changed: false, hunk: hunkNone}, {old: -1, New: 3, changed: true, hunk: hunkAdd}, {old: 4, New: 4, changed: false, hunk: hunkNone}, {old: 5, New: 5, changed: false, hunk: hunkNone}}
 	if len(dv.Rows) != len(want) {
 		t.Fatalf("split rows = %v", dv.Rows)
 	}
@@ -75,7 +75,7 @@ func TestDiffViewRows(t *testing.T) {
 	}
 	a.Gd.Split = false
 	dv = a.DiffFor(tb)
-	if len(dv.Rows) != 7 || dv.Rows[1] != (dispRow{1, -1, true, hunkDel}) || dv.Rows[4] != (dispRow{-1, 3, true, hunkAdd}) {
+	if len(dv.Rows) != 7 || dv.Rows[1] != (dispRow{old: 1, New: -1, changed: true, hunk: hunkDel}) || dv.Rows[4] != (dispRow{old: -1, New: 3, changed: true, hunk: hunkAdd}) {
 		t.Errorf("unified rows = %v", dv.Rows)
 	}
 	if !dv.Changed[3] || dv.Changed[0] {

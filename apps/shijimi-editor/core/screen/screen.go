@@ -149,6 +149,7 @@ type Line struct {
 	Dim    bool         `json:"dim,omitempty"`    // 差分で、HEAD が remote とずれているときの HEAD 側の行。文字も差分の色も灰色に落として描く
 	Rule   bool         `json:"rule,omitempty"`   // 水平線（ホバー）。幅いっぱいに引く。Spans は空
 	Point  bool         `json:"point,omitempty"`  // 指差し（shj point）の行。地を StylePointBg にし（差分の色より先）、行番号の左に StylePoint の帯を出す
+	Note   string       `json:"note,omitempty"`   // 後で見ての印（shj mark）の一言をはさむ行。No は印のある行で、Spans は空。地を StyleMarkBg、文字を StyleMark にして行の幅いっぱいに描き、行番号は出さない
 }
 
 // Cols は行の中の rune の範囲 [Start, End)。
@@ -182,6 +183,7 @@ const (
 	MarkModified MarkKind = "modified"
 	MarkDeleted  MarkKind = "deleted"
 	MarkDiag     MarkKind = "diag"
+	MarkNote     MarkKind = "note" // 後で見ての印（shj mark）。行番号の左に StyleMark の ◆ を出す
 )
 
 // Severity は診断の重さ（LSP の DiagnosticSeverity と同じ数）。

@@ -56,7 +56,7 @@ func (a *App) pointBox(l layout) (box []string, x, y int, ok bool) {
 	}
 	b := t.Buf
 	x, w, top, h := l.rightX, a.editW(t, l), l.editY, l.editH
-	ys, ye := top+start-b.ScrollRow, top+end-b.ScrollRow
+	ys, ye := top+a.TextRowOf(t, start), top+a.TextRowOf(t, end)
 	if dv := a.DiffOf(t); dv != nil {
 		if len(dv.NewIdx) == 0 {
 			return nil, 0, 0, false
@@ -66,6 +66,9 @@ func (a *App) pointBox(l layout) (box []string, x, y int, ok bool) {
 		first := dv.Start(b.ScrollRow)
 		row := func(line int) int { return top + dv.NewIdx[min(line, len(dv.NewIdx)-1)] - first }
 		ys, ye = row(start), row(end)
+	}
+	if a.HasNoteRow(t, end) {
+		ye++ // under the note row of the last line, which it would hide
 	}
 	if w < 8 || h < 3 || ye < top || ys >= top+h {
 		return nil, 0, 0, false

@@ -44,6 +44,11 @@ func (a *Core) halfPage(b *buffer.Buffer, dir int, ext bool, msg Key) []Effect {
 		} else {
 			b.MoveLines(dir*a.PageSize()/2, ext)
 			b.ScrollRow = Clamp(b.Cur.Row-a.EditRows()/2, 0, a.maxScrollRowOf(b))
+			if t := a.plainTab(b); t != nil { // the note rows above push the line down
+				for top := a.maxScrollRowOf(b); b.ScrollRow < min(b.Cur.Row, top) && a.TextRowOf(t, b.Cur.Row) > a.EditRows()/2; {
+					b.ScrollRow++
+				}
+			}
 		}
 		return nil
 	}
@@ -113,7 +118,7 @@ func (a *Core) scrollKeepCursor(b *buffer.Buffer, n int, ext bool) bool {
 	b.ScrollRow = Clamp(old+n, 0, a.maxScrollRowOf(b))
 	moved := b.ScrollRow != old
 	margin := min(3, (h-1)/2)
-	lo, hi := b.ScrollRow+margin, b.ScrollRow+h-1-margin
+	lo, hi := a.screenLine(b, margin), a.screenLine(b, h-1-margin)
 	if b.ScrollRow == 0 {
 		lo = 0 // the top of the file has no line above to keep in view
 	}

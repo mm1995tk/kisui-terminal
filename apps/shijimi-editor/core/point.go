@@ -210,21 +210,28 @@ func (a *Core) placeAtPoint(t *Tab, p Pointer) {
 }
 
 // lineCount is the number of lines of the file at path as the editor would
-// show it: its open tab's (with the edits not saved yet), HEAD's when diff
-// mode shows HEAD on the right and the file is one of the changes (the tab
-// opened for it will show that), or the disk's.
+// show it (shownLines).
 func (a *Core) lineCount(path string) (int, error) {
+	lines, err := a.shownLines(path)
+	return len(lines), err
+}
+
+// shownLines is the lines of the file at path as the editor would show it:
+// its open tab's (with the edits not saved yet), HEAD's when diff mode shows
+// HEAD on the right and the file is one of the changes (the tab opened for it
+// will show that), or the disk's.
+func (a *Core) shownLines(path string) ([][]rune, error) {
 	if t := a.openTab(path); t != nil {
-		return len(a.shownTab(t).Buf.Lines), nil
+		return a.shownTab(t).Buf.Lines, nil
 	}
 	if f := a.Gd.ByAbs[path]; a.headShown() && hasHeadView(f) {
-		return len(buffer.NewReadOnly(path, a.headText(f)).Lines), nil
+		return buffer.NewReadOnly(path, a.headText(f)).Lines, nil
 	}
 	b, err := buffer.Open(path)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
-	return len(b.Lines), nil
+	return b.Lines, nil
 }
 
 // openTab is the text tab of the file at path, or nil when it is not open.
@@ -266,13 +273,17 @@ func (a *Core) scrollToPoint(t *Tab, start, end int, p Pointer) {
 	}
 	// top is the first row in view, in the rows of the view: the buffer's
 	// lines, or the diff's rows (which count the deleted lines too).
-	row := func(line int) int { return line }
+	notes := a.marksOn(t) // the lines with a note row under them
+	row := func(line int) int { return line + notesIn(notes, 0, line) }
 	dv := a.DiffFor(t)
 	if dv != nil && len(dv.NewIdx) > 0 {
 		h = diffRows(h)
 		row = func(line int) int { return dv.NewIdx[min(line, len(dv.NewIdx)-1)] }
 	}
 	s, e := row(start), row(end)
+	if _, ok := notes[end]; ok {
+		e++ // the bubble hangs under the note row of the last line
+	}
 	top := max(0, s-3)
 	if need := e + bubble + 1 - h; need > top {
 		top = need
@@ -283,7 +294,10 @@ func (a *Core) scrollToPoint(t *Tab, start, end int, p Pointer) {
 		dv.sub = 0
 		b.ScrollRow = dv.scrollFor(top)
 	} else {
-		b.ScrollRow = top
+		b.ScrollRow = 0
+		for b.ScrollRow < len(b.Lines)-1 && row(b.ScrollRow) < top {
+			b.ScrollRow++
+		}
 	}
 	b.ScrollRow = Clamp(b.ScrollRow, 0, a.maxScrollRow(t, a.EditRows()))
 	a.Follow = false

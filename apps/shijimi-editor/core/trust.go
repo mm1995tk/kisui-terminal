@@ -26,11 +26,19 @@ import (
 // opens. Trusting a folder trusts the folders under it too.
 
 // trustFile is the file that lists the trusted folders, one absolute path a
-// line, under the user's state directory: $XDG_STATE_HOME/shijimi-editor (or
-// ~/.local/state/shijimi-editor; shijimi-editor-nightly for a nightly build).
-// It is not in the configuration directory, which the home-manager module may
+// line, under the user's state directory (stateDir). It is not in the
+// configuration directory, which the home-manager module may
 // make read-only.
 func trustFile(o config.Options) (string, bool) {
+	dir, ok := stateDir(o)
+	return filepath.Join(dir, "trusted-folders"), ok
+}
+
+// stateDir is the user's state directory of shijimi-editor:
+// $XDG_STATE_HOME/shijimi-editor (or ~/.local/state/shijimi-editor;
+// shijimi-editor-nightly for a nightly build). ok is false when there is no
+// home directory to put it in.
+func stateDir(o config.Options) (string, bool) {
 	base := os.Getenv("XDG_STATE_HOME")
 	if !filepath.IsAbs(base) {
 		home, err := os.UserHomeDir()
@@ -39,7 +47,7 @@ func trustFile(o config.Options) (string, bool) {
 		}
 		base = filepath.Join(home, ".local", "state")
 	}
-	return filepath.Join(base, "shijimi-editor"+o.DirSuffix, "trusted-folders"), true
+	return filepath.Join(base, "shijimi-editor"+o.DirSuffix), true
 }
 
 // canonical is dir made absolute and with its symbolic links resolved, so

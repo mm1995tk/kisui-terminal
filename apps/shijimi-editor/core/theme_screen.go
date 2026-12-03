@@ -60,5 +60,6 @@ func (t *Theme) Palette() screen.Palette {
 		screen.StyleDiffBarView: t.BarView,
 
 		screen.StylePoint: t.Point, screen.StylePointBg: t.PointBg,
+		screen.StyleMark: t.Mark, screen.StyleMarkBg: t.MarkBg,
 	}
 }

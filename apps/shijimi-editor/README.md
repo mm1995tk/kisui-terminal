@@ -209,6 +209,7 @@ An image written alone on a line, `![alt](path)`, is shown as an image in the sa
 | `Ctrl+O` `Ctrl+I` | Go back / forward to where you jumped from |
 | `Ctrl+Alt+D` `Ctrl+Alt+U` | Scroll down / up while the cursor stays on its line (like `Ctrl+D` / `Ctrl+U` otherwise: line by line while held on terminals that report key release, half a screen per press elsewhere). At the top or bottom edge of the screen the cursor stays on the edge and is pushed along |
 | `]d` `[d` | Next / previous diagnostic |
+| `]m` `[m` | Next / previous mark of an agent (`shj mark`), on into the next file |
 | `ga` | Go back and forth between the last file and this one |
 | `/` `?` `n` `N` `*` | Search |
 | `K` | Hover. While it is shown, scroll with `Ctrl+D` / `Ctrl+U` (`PgDn` / `PgUp`, wheel); copy the Markdown source with `y` or by clicking `[Copy]` at the top right of the frame |
@@ -217,7 +218,7 @@ An image written alone on a line, `![alt](path)`, is shown as an image in the sa
 
 ### Space menu
 
-When you press `Space`, a popup at the bottom right of the editor area lists the keys you can press next (only the ones that work now). Close it with `Esc` or any key with no assignment. A group key (`b` `l` `g` `v` `w` `o` `q`) opens the list of its keys, for example `Space b s` saves.
+When you press `Space`, a popup at the bottom right of the editor area lists the keys you can press next (only the ones that work now). Close it with `Esc` or any key with no assignment. A group key (`b` `l` `k` `g` `v` `w` `o` `q`) opens the list of its keys, for example `Space b s` saves.
 
 | Key | Action |
 | --- | --- |
@@ -231,6 +232,7 @@ When you press `Space`, a popup at the bottom right of the editor area lists the
 | `Space i` | Go to / close the suggestions panel |
 | `Space y` `Space p` `Space P` | Copy to / paste from the system clipboard (after / before) |
 | `Space l` | LSP: `r` rename, `.` code actions (apply a diagnostic hint), `s` / `S` symbol list (in the file / in the whole project), `d` diagnostics list, `f` format, `p` signature help, `R` restart the language server |
+| `Space k` | Marks of agents (`shj mark`): `n` / `p` next / previous mark (the same as `]m` / `[m`), `d` remove the mark of the cursor's line (done), `D` remove all the marks of the file, `l` list of marks |
 | `Space g` | Diff mode: `p` open / close it compared with the base of the pull request, `h` open / close it compared with `HEAD`, `x` switch what is compared (PR base ← working tree → PR base ← `HEAD` → `HEAD` ← working tree), `c` go to CHANGES |
 | `Space v` | Review menu (when comparing with the base of a pull request) |
 | `Space w` | Window: `v` split the editor in two side by side, `h` `l` `w` move the focus, `q` `o` close the split, `r` resize mode, `b` show / hide the file tree |
@@ -387,7 +389,9 @@ When `SHIJIMI_SOCKET` is not set (for example in a shell command bound to a key 
 - `shj point <path> <line>[-<last line>] [text]`: point at lines of a file (for example `shj point server.go 35-37 "pass the timeout to the Store"`). shijimi-editor opens the file (its diff, at the changed side, when it is in the CHANGES list of diff mode), moves the cursor to the first line, lights the lines in yellow for 3 seconds and shows the text in a bubble under them. The bubble stays until the next key in the editor (`Esc` only closes it) or the next pointing. Without text there is no bubble. The keys stay where they are. A file that does not exist, a line outside the file, or an image, a video or a PDF is an error (exit code 1). Lines count from 1
 - `shj tour <file.json>`: show a tour, the places an agent wants you to see, in order (`-` reads the JSON from standard input). The JSON is an array of stops: `[{"path": "server.go", "line": "35-37", "text": "..."}, ...]`. Each stop is shown as `shj point` shows it, with the heading `Tour 2/5` on the bubble (a stop without text gets a bubble with only the heading and the keys), and its lines stay lit until you move on. While the editor has the keys in Normal mode, `n` goes to the next stop, `p` to the previous one and `q` ends the tour (`n` on the last stop ends it too); the usual `n` and `p` come back when it ends. `Esc` only closes the bubble, and the status line keeps `TOUR 2/5`. Every stop is checked first: when one cannot be shown, it is an error that names it (exit code 1) and nothing changes. A new tour replaces the one running
 
-When the first argument is `diff` / `exec` / `command-end` / `point` / `tour` / `skill`, it is treated as a subcommand. Write a file with the same name as `./diff`.
+- `shj mark add <path> <line> <text>` / `shj mark list` / `shj mark clear [path]`: leave a "look at this later" mark on a line, list the marks (one `path:line: text` a line), or remove all of them or those of one file. A line with a mark has a purple `◆` left of its line number and its text on a row of its own under it; CHANGES shows how many marks each file has (`◆2`). `]m` / `[m` go through the marks, `Space k d` removes the one on the cursor's line and `Space k l` lists them. A mark stays until you remove it, also after shijimi-editor is closed: the marks are kept per folder in your state directory (`~/.local/state/shijimi-editor/marks/`), not in the repository, and are never sent to GitHub. A mark remembers the number and the text of its line, and moves to the nearest line with the same text when the file changes. Lines count from 1; a file that does not exist, a line outside the file, an image, a video or a PDF, or no text is an error (exit code 1)
+
+When the first argument is `diff` / `exec` / `command-end` / `point` / `tour` / `mark` / `skill`, it is treated as a subcommand. Write a file with the same name as `./diff`.
 
 `shj skill install [destination]` writes a skill (`SKILL.md`) that describes how to use this command. Without a destination it writes to `~/.claude/skills/shijimi/`.
 

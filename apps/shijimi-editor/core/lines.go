@@ -110,6 +110,8 @@ func (a *Core) StatusOf() screen.Status {
 		s.Msg, s.MsgErr = a.Msg, a.MsgErr
 	case a.PrShown() && !a.Gd.Rv.Sync.text().IsZero():
 		s.Msg = a.Gd.Rv.Sync.text()
+	case !a.DiffMode():
+		s.Msg = a.MarkHint() // the keys of the marks; diff mode has them in its row of keys (DiffHelp)
 	}
 	return s
 }

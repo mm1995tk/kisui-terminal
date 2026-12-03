@@ -51,6 +51,9 @@ var operationNameKeys = []string{
 	"lspui.codeactions",
 	// the key hints of the question whether to trust the folder
 	"trust.hint",
+	// the key hints of a line with a mark (shj mark), and the heading of the list of marks
+	"mark.hint",
+	"mark.list.title",
 	// the headings of pickers and prompts
 	"lspui.definition",
 	"lspui.references",

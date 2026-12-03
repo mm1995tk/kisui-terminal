@@ -85,7 +85,8 @@ func (a *App) renderText(t *core.Tab, l layout, focused bool) []string {
 	ew := a.editW(t, l)
 	edit := renderEditor(t, ew, l.editH, a.EditorOpts(t, focused))
 	if ew < a.editAreaW(t, l) { // the scroll bar in the last column
-		bar := scrollBar(len(t.Buf.Lines), t.Buf.ScrollRow, l.editH, nil)
+		total, top := a.TextBarRows(t) // with the note rows of the marks
+		bar := scrollBar(total, top, l.editH, nil)
 		for i := range edit {
 			edit[i] += bar[i]
 		}

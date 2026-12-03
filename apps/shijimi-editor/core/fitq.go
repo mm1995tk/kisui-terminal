@@ -27,10 +27,59 @@ func (a *Core) FitCursor(t *Tab, editW, editH int) {
 			}
 		} else if !a.FullPreview(t) { // the hidden editor is 0 wide: following it would scroll to the cursor column
 			EnsureCursorVisible(t.Buf, editW, editH)
+			a.keepCursorAboveNotes(t, editH)
 		}
 		a.Follow = false
+	} else {
+		a.keepCursorThroughNotes(t, editH)
 	}
 	t.Buf.ScrollRow = Clamp(t.Buf.ScrollRow, 0, a.maxScrollRow(t, editH))
+	row, h, ok := a.cursorRowShown(t, editH)
+	a.noteFit = noteFit{tab: t, marks: a.markGen, shown: ok && row >= 0 && row < h}
+}
+
+// noteFit is the cursor of the text tab as the last frame showed it: whether
+// it was in view, and the marks (Core.markGen) the note rows were placed by.
+type noteFit struct {
+	tab   *Tab
+	marks int
+	shown bool
+}
+
+// keepCursorThroughNotes scrolls t so that its cursor stays in view when
+// note rows came above it (marks put since the last frame) and pushed it out
+// at the bottom. Only a cursor the last frame showed is kept: a view the
+// person scrolled away from the cursor stays where it is.
+func (a *Core) keepCursorThroughNotes(t *Tab, editH int) {
+	if f := a.noteFit; f.tab != t || f.marks == a.markGen || !f.shown {
+		return
+	}
+	b := t.Buf
+	for b.ScrollRow < b.Cur.Row {
+		row, h, ok := a.cursorRowShown(t, editH)
+		if !ok || row < h {
+			return
+		}
+		b.ScrollRow++
+	}
+}
+
+// cursorRowShown is the row of t's view (0 = the first row of the text) that
+// its cursor is on, counting the note rows, and the rows of the view; ok is
+// false where the rows are not counted so (the base side of a diff, a full
+// preview).
+func (a *Core) cursorRowShown(t *Tab, editH int) (row, h int, ok bool) {
+	b := t.Buf
+	if dv := a.DiffFor(t); dv != nil {
+		if a.DiffLeft(t) != nil || len(dv.NewIdx) == 0 {
+			return 0, 0, false
+		}
+		return dv.NewIdx[min(b.Cur.Row, len(dv.NewIdx)-1)] - dv.Start(b.ScrollRow), diffRows(editH), true
+	}
+	if a.FullPreview(t) {
+		return 0, 0, false
+	}
+	return a.TextRowOf(t, b.Cur.Row), editH, true
 }
 
 // diffRows is the rows of text the diff view shows in an editor editH rows
@@ -50,7 +99,7 @@ func (a *Core) maxScrollRow(t *Tab, editH int) int {
 	if dv := a.DiffFor(t); dv != nil {
 		return dv.maxScroll(diffRows(editH))
 	}
-	return MaxScrollRow(len(t.Buf.Lines), editH)
+	return maxScrollNotes(len(t.Buf.Lines), editH, a.marksOn(t))
 }
 
 // maxScrollRowOf is maxScrollRow for the buffer b of the current tab, with

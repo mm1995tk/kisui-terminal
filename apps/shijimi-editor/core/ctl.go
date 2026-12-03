@@ -65,6 +65,8 @@ func (a *Core) handleCtl(m CtlRequest) []Effect {
 		resp, cmd = a.ctlPoint(m.Req)
 	case "tour":
 		resp, cmd = a.ctlTour(m.Req)
+	case "mark":
+		resp, cmd = a.ctlMark(m.Req)
 	default:
 		resp = CtlResponse{Error: msg.T("ctl.unknowncmd").Add(m.Req.Cmd)}
 	}

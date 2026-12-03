@@ -28,6 +28,7 @@ func applyTheme(t *core.Theme) {
 	cHoverBg, cHoverFg, cHoverBorder = t.PaletteBg, t.EditorFg, t.Accent
 	cHoverRule = t.HoverRule
 	cPoint, cPointBg = t.Point, t.PointBg
+	cMark, cMarkBg = t.Mark, t.MarkBg
 
 	modeStyles = map[core.EditMode]lipgloss.Style{
 		core.ModeNormal: bgfg(t.ModeNormal, t.CursorFg).Bold(true),

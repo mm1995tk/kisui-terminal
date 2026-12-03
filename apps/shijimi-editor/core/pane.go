@@ -27,13 +27,15 @@ type PaneOpts struct {
 	IndentGuides bool          // fill Line.Guides
 	title        *screen.Title // the title row of the pane, nil = just the file name
 	diags        []lsp.Diagnostic
-	point        *[2]int // the lines the pointing lights (Line.Point), first and last; nil = none
+	point        *[2]int        // the lines the pointing lights (Line.Point), first and last; nil = none
+	marks        map[int]string // the lines with a mark of an agent (shj mark) and their notes; nil = none
 }
 
 // BuildTextPane makes the screen.Pane of the buffer of t as it is now: the
-// lines in view (scrolled by the buffer's ScrollRow, h of them at most) with
-// their text split into spans by syntax color, the cursors and selections, the
-// diagnostics and the indent guides. It changes nothing. w is the width of
+// lines in view (scrolled by the buffer's ScrollRow, h rows of them at most)
+// with their text split into spans by syntax color, the cursors and
+// selections, the diagnostics and the indent guides, and the note row of each
+// line with a mark (o.marks) under it. It changes nothing. w is the width of
 // the pane with the line numbers; the line numbers themselves, the widths of
 // characters and the tab stops are the drawing side's work (the mapping from
 // a screen column back to a rune is buffer.ColFromVisual).
@@ -42,14 +44,18 @@ func BuildTextPane(t *Tab, w, h int, o PaneOpts) screen.Pane {
 	p := textPaneHead(t, w, h, o)
 	colors := t.Hl.Colors(b)
 	unit := guideUnit(b, o)
-	for i := range h {
-		row := b.ScrollRow + i
-		if row >= len(b.Lines) {
-			break
-		}
+	for row := b.ScrollRow; row < len(b.Lines) && len(p.Lines) < h; row++ {
 		p.Lines = append(p.Lines, textLine(b, colors, row, o, unit))
+		if note, ok := o.marks[row]; ok && len(p.Lines) < h {
+			p.Lines = append(p.Lines, noteLine(row, note))
+		}
 	}
 	return p
+}
+
+// noteLine is the note row of a mark (shj mark) on line row.
+func noteLine(row int, note string) screen.Line {
+	return screen.Line{No: row, Note: note}
 }
 
 // guideUnit is the step of the indent guides of b (1 when there are none).
@@ -119,6 +125,9 @@ func textLine(b *buffer.Buffer, colors [][]string, row int, o PaneOpts, unit int
 		ln.Guides = guideCols(ln.Indent, unit)
 	}
 	ln.Point = o.point != nil && row >= o.point[0] && row <= o.point[1]
+	if _, ok := o.marks[row]; ok {
+		ln.Marks = append(ln.Marks, screen.Mark{Kind: screen.MarkNote, Style: screen.StyleMark})
+	}
 	return ln
 }
 

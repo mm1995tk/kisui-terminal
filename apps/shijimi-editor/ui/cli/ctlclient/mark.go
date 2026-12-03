@@ -1,0 +1,45 @@
+package ctlclient
+
+import (
+	"path/filepath"
+	"strings"
+
+	"github.com/mm1995tk/shijimi-editor/core/ctl"
+)
+
+// markRequest is the request of "shj mark" with args (after "mark"):
+// add <path> <line> <text>, list, or clear [path]. A relative path is from
+// the current directory, as in "shj point". ok is false when args are not
+// one of those forms.
+func markRequest(args []string) (req ctl.Request, ok bool, err error) {
+	if len(args) == 0 {
+		return ctl.Request{}, false, nil
+	}
+	req = ctl.Request{Cmd: "mark", Op: args[0]}
+	switch args[0] {
+	case "add":
+		if len(args) < 4 {
+			return ctl.Request{}, false, nil
+		}
+		if req.Path, err = filepath.Abs(args[1]); err != nil {
+			return ctl.Request{}, false, err
+		}
+		req.Line, req.Text = args[2], strings.Join(args[3:], " ")
+	case "list":
+		if len(args) != 1 {
+			return ctl.Request{}, false, nil
+		}
+	case "clear":
+		if len(args) > 2 {
+			return ctl.Request{}, false, nil
+		}
+		if len(args) == 2 {
+			if req.Path, err = filepath.Abs(args[1]); err != nil {
+				return ctl.Request{}, false, err
+			}
+		}
+	default:
+		return ctl.Request{}, false, nil
+	}
+	return req, true, nil
+}

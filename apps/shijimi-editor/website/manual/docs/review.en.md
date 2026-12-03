@@ -50,7 +50,7 @@ From top to bottom:
 It is shown as a folder tree, like the file tree.
 A folder with only one child is collapsed into one row, such as `internal/config`.
 
-A file row shows a status letter, the file name, the number of added lines `+N` and the number of removed lines `-N`.
+A file row shows a status letter, the file name, the number of added lines `+N` and the number of removed lines `-N`. A file with marks of an agent shows their number left of them, as `◆2` ([Marks](agent.md#marks)).
 
 | Letter | Status |
 | --- | --- |

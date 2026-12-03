@@ -135,6 +135,13 @@ func buildSpaceTree() []keyNode {
 			{key: "p", label: "space.signature", ex: "signature", when: textTab, run: func(a *Core) []Effect { return a.signatureHelp(true) }},
 			{key: "R", label: "space.lsprestart", ex: "lsp-restart", when: inFull | notSingle},
 		}},
+		{key: "k", label: "space.marks", title: "space.marks.title", when: notSingle, rows: []keyNode{
+			{key: "n", label: "space.marks.next", cmd: "goto_next_mark", when: notSingle, run: func(a *Core) []Effect { return a.gotoMark(1) }},
+			{key: "p", label: "space.marks.prev", cmd: "goto_prev_mark", when: notSingle, run: func(a *Core) []Effect { return a.gotoMark(-1) }},
+			{key: "d", label: "space.marks.done", cmd: "remove_mark", when: textTab, run: (*Core).removeMarkAtCursor},
+			{key: "D", label: "space.marks.clearfile", cmd: "remove_file_marks", when: textTab, run: (*Core).removeFileMarks},
+			{key: "l", label: "space.marks.list", cmd: "mark_picker", when: notSingle, run: (*Core).markPicker},
+		}},
 		{key: "g", label: "space.diff", title: "space.diff.title", when: inFull | notSingle, rows: []keyNode{
 			{key: "p", label: "space.diffpr", cmd: "toggle_diff_pr", when: inFull, run: func(a *Core) []Effect { return a.OpenDiff(BasePR) }},
 			{key: "h", label: "space.diffhead", ex: "gd", when: inFull, run: func(a *Core) []Effect { return a.OpenDiff(BaseHead) }},

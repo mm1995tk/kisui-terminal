@@ -188,6 +188,7 @@ This lets a shell command bound to a key of herdr run `shj exec ":sh hide"`, for
 | `shj diff [path]` | Switch to diff mode (base `HEAD`). With a path, opens that file in diff view |
 | `shj point <path> <line>[-<last line>] [text]` | Point at lines of a file. See [Pointing at lines](#pointing-at-lines) |
 | `shj tour <file.json>` | Show a tour of places, which you step through. See [Tours](#tours) |
+| `shj mark add <path> <line> <text>` / `shj mark list` / `shj mark clear [path]` | Leave a "look at this later" mark on a line, list the marks, remove them. See [Marks](#marks) |
 
 !!! note "Removed commands"
     `shj open` and `shj status` were removed. They were replaced by the IDE integration's `openFile` and `getOpenEditors` / `getCurrentSelection`.
@@ -238,6 +239,33 @@ shj tour tour.json     # - reads the JSON from standard input
 - Every stop is checked before the tour starts. When one cannot be shown (no such file, a line outside the file, an image, a video or a PDF), `shj` writes an error that names the stop and exits with code 1, and nothing changes. A new tour replaces the one running.
 - Paths are relative to the current directory, as in `shj point`.
 
+### Marks
+
+While an agent explains a pull request or reviews a change, it can leave a "look at this later" mark on a line it cannot decide about at once. A mark stays until you remove it, also after shijimi-editor is closed. It is only on your machine and is never sent to GitHub.
+
+```sh
+shj mark add server.go 37 "Check what happens when List is slow"
+shj mark list              # the marks, one "path:line: text" a line
+shj mark clear [path]      # remove all the marks, or those of one file
+```
+
+- A line with a mark has a purple `◆` left of its line number, and its text on a row of its own right under it (purple text on a light purple background). The row has no line number and the cursor does not stop on it. In a split diff, the other side gets an empty row there so that the two sides stay level.
+- The CHANGES list shows how many marks each file has (`◆2`, left of the numbers of added and deleted lines). The CHANGES of kisui-terminal's sidebar shows them too.
+- When the cursor is on a line with a mark, the row of keys at the foot (the status line outside diff mode) shows `]m:next mark  [m:prev mark  Space k d:done (remove)  Space k l:list`.
+- The keys:
+
+| Key | Action |
+| --- | --- |
+| `]m` / `[m` | Go to the next / previous mark, on into the next file |
+| `Space k n` / `Space k p` | The same as `]m` / `[m` |
+| `Space k d` | Remove the mark of the cursor's line (you have looked at it) |
+| `Space k D` | Remove all the marks of this file |
+| `Space k l` | List the marks; picking one goes there |
+
+- A mark remembers the number and the text of its line. When the file changes and the text moves, the mark moves to the nearest line with the same text; when no line has it, the mark stays on its number.
+- The marks are kept per folder in a file of your state directory (`$XDG_STATE_HOME/shijimi-editor/marks/`, or `~/.local/state/shijimi-editor/marks/`), next to the list of trusted folders. Nothing is written in the repository.
+- Lines count from 1, and a mark is on one line. Adding a mark to a line that has one replaces its text. A file that does not exist, a line outside the file, an image, a video or a PDF, or no text is an error (exit code 1). Paths are relative to the current directory, as in `shj point`.
+
 ## Inside herdr, tmux, zellij and cmux
 
 When shijimi runs in herdr (`HERDR_ENV=1`), tmux (`TMUX` set), zellij (`ZELLIJ` set) or cmux on macOS (`CMUX_SURFACE_ID` set) and `[experimental]` `multiplexer` is `true`, ``Ctrl+` ``, `Space t`, `:sh`, `Space a` use a pane of the multiplexer instead of the terminal panel ([Terminal](terminal.md#inside-a-terminal-multiplexer)).
@@ -250,6 +278,6 @@ The shell of the pane reports each command's exit code with `shj command-end <co
 shj skill install [destination]
 ```
 
-This writes a skill (`SKILL.md`) that describes how to use `shj diff`, `shj exec`, `shj point` and `shj tour`.
+This writes a skill (`SKILL.md`) that describes how to use `shj diff`, `shj exec`, `shj point`, `shj tour` and `shj mark`.
 If you omit the destination, it writes to `~/.claude/skills/shijimi/`.
 Claude Code reads this skill and becomes able to open diffs in shijimi.

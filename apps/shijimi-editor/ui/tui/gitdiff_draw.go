@@ -42,7 +42,7 @@ func (a *App) cursorScreen(t *core.Tab, l layout) (x, y int) {
 func (a *App) posScreen(t *core.Tab, l layout, p core.Pos) (x, y int) {
 	b := t.Buf
 	x = l.rightX + core.GutterWidth(b) + core.VisualCol(b.Lines[p.Row], p.Col) - b.ScrollCol
-	y = l.editY + p.Row - b.ScrollRow
+	y = l.editY + a.TextRowOf(t, p.Row)
 	if dv := a.DiffOf(t); dv != nil {
 		g := a.dvGeom(l)
 		x += g.RightX - l.rightX
@@ -216,17 +216,20 @@ func drawChanges(l core.ChangesList, w, h int, focused, lit bool) []string {
 			name += " ✎"
 		}
 		add, del := fmt.Sprintf(" +%d", row.Added), fmt.Sprintf(" -%d ", row.Deleted)
-		viewed, notes := " ", ""
+		viewed, notes, marks := " ", "", ""
 		if row.Viewed {
 			viewed = "✓"
 		}
 		if row.Threads > 0 {
 			notes = fmt.Sprintf(" ●%d", row.Threads)
 		}
-		nameW := max(0, w-ansi.StringWidth(indent)-2-ansi.StringWidth(notes+add+del))
+		if row.Marks > 0 {
+			marks = fmt.Sprintf(" ◆%d", row.Marks)
+		}
+		nameW := max(0, w-ansi.StringWidth(indent)-2-ansi.StringWidth(notes+marks+add+del))
 		line := bgfg(bg, cAddSign).Render(viewed) + bgfg(bg, cSideFg).Render(indent[1:]) + bgfg(bg, col).Bold(true).Render(letter) +
 			bgfg(bg, cSideFg).Render(" "+core.Fit(name, nameW)) + bgfg(bg, core.CurTheme.Renamed).Render(notes) +
-			bgfg(bg, cAddSign).Render(add) + bgfg(bg, cDelSign).Render(del)
+			bgfg(bg, cMark).Render(marks) + bgfg(bg, cAddSign).Render(add) + bgfg(bg, cDelSign).Render(del)
 		out = append(out, fitStyled(line, w, bgfg(bg, cSideFg)))
 	}
 	return out

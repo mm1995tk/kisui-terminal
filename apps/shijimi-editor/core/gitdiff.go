@@ -1109,8 +1109,12 @@ func (a *Core) CompareBase() (branch string, pr *PrInfo, right string) {
 	return a.Branch, pr, a.Gd.RightSide()
 }
 
-// DiffHelp lists the keys usable in diff mode right now.
+// DiffHelp lists the keys usable in diff mode right now: the keys of the
+// marks while the cursor is on a line with one (MarkHint).
 func (a *Core) DiffHelp() msg.Msg {
+	if h := a.MarkHint(); !h.IsZero() {
+		return h
+	}
 	bases := msg.T("gd.bar.pr")
 	if a.Gd.Base == BasePR {
 		bases = msg.T("gd.bar.prreview")
@@ -1137,11 +1141,15 @@ const (
 )
 
 // dispRow is one screen row of a diff view. old/new are line indexes into the
-// base and the buffer, or -1 when that side has no line on this row.
+// base and the buffer, or -1 when that side has no line on this row. A note
+// row (note) has no line on either side: it shows the note of the mark
+// (shj mark) on buffer line noteOf, right under that line.
 type dispRow struct {
 	old, New int
 	changed  bool
 	hunk     hunkKind
+	note     bool
+	noteOf   int
 }
 
 // inlineBudget is how many bytes of changed line pairs one build compares
@@ -1164,6 +1172,7 @@ type DiffView struct {
 	Single  bool // a new file shown in one pane, with no line marked
 	ver     int
 	split   bool
+	marks   int // Core.markGen the note rows were placed with
 	valid   bool
 	Rows    []dispRow
 	NewIdx  []int  // display row of every buffer line
@@ -1222,7 +1231,7 @@ func (a *Core) DiffFor(t *Tab) *DiffView {
 	}
 	dv := t.Dv
 	if !a.diffBuilt(dv, t) {
-		dv.build(t, a.Gd.Split)
+		dv.build(t, a.Gd.Split, a.marksOn(t), a.markGen)
 	}
 	if a.Gd.Left && dv.Left == nil && a.Gd.Split && !dv.Single {
 		dv.Left = newLeftTab(dv, t)
@@ -1242,7 +1251,7 @@ func (a *Core) DiffOf(t *Tab) *DiffView {
 		return dv
 	}
 	dv := a.newDiffView(f)
-	dv.build(t, a.Gd.Split)
+	dv.build(t, a.Gd.Split, a.marksOn(t), a.markGen)
 	return dv
 }
 
@@ -1252,10 +1261,12 @@ func (a *Core) diffBaseFresh(dv *DiffView, f *diff.File) bool {
 	return dv != nil && dv.rev == a.Gd.rev && dv.Single == a.DiffSingle(f)
 }
 
-// diffBuilt reports whether dv's rows are built from t's buffer as it is and
-// for the layout (split or unified) diff mode has now.
+// diffBuilt reports whether dv's rows are built from t's buffer as it is, for
+// the layout (split or unified) diff mode has now and with the marks as they
+// are.
 func (a *Core) diffBuilt(dv *DiffView, t *Tab) bool {
-	return dv.valid && dv.ver == t.Buf.Version && dv.split == a.Gd.Split
+	a.markList() // reads the marks when they were not yet, which moves markGen
+	return dv.valid && dv.ver == t.Buf.Version && dv.split == a.Gd.Split && dv.marks == a.markGen
 }
 
 // newDiffView is the diff view of the changed file f against the compared
@@ -1281,12 +1292,15 @@ func splitText(s string) []string {
 	return strings.Split(strings.ReplaceAll(s, "\r\n", "\n"), "\n")
 }
 
-func (dv *DiffView) build(t *Tab, split bool) {
+// build compares t's buffer with the base into display rows, split (the two
+// sides side by side) or not, with a note row under each line of notes (the
+// marks, shj mark; gen is Core.markGen they are of).
+func (dv *DiffView) build(t *Tab, split bool, notes map[int]string, gen int) {
 	lines := make([]string, len(t.Buf.Lines))
 	for i, l := range t.Buf.Lines {
 		lines[i] = string(l)
 	}
-	dv.ver, dv.split, dv.valid = t.Buf.Version, split, true
+	dv.ver, dv.split, dv.marks, dv.valid = t.Buf.Version, split, gen, true
 	defer func() { dv.Hunks = hunksOf(dv.Rows) }()
 	dv.Rows = dv.Rows[:0]
 	dv.NewIdx = make([]int, len(lines))
@@ -1297,13 +1311,22 @@ func (dv *DiffView) build(t *Tab, split bool) {
 	dv.inline = map[[2]string]inlinePair{}
 	budget := inlineBudget
 	oi, ni := 0, 0
+	// push adds row r, and the note row under it when its buffer line has a
+	// mark; the note row belongs to the same change as the line, so that the
+	// change bar does not break there.
+	push := func(r dispRow) {
+		dv.Rows = append(dv.Rows, r)
+		if _, ok := notes[r.New]; ok && r.New >= 0 {
+			dv.Rows = append(dv.Rows, dispRow{old: -1, New: -1, hunk: r.hunk, note: true, noteOf: r.New})
+		}
+	}
 	ctx := func(n int) {
 		for ; n > 0; n-- {
 			dv.NewIdx[ni] = len(dv.Rows)
 			if oi < len(dv.OldIdx) {
 				dv.OldIdx[oi] = len(dv.Rows)
 			}
-			dv.Rows = append(dv.Rows, dispRow{old: oi, New: ni})
+			push(dispRow{old: oi, New: ni})
 			oi++
 			ni++
 		}
@@ -1334,7 +1357,7 @@ func (dv *DiffView) build(t *Tab, split bool) {
 			if o >= 0 {
 				dv.OldIdx[o] = len(dv.Rows)
 			}
-			dv.Rows = append(dv.Rows, dispRow{old: o, New: n, changed: true, hunk: kind})
+			push(dispRow{old: o, New: n, changed: true, hunk: kind})
 		}
 		// the k-th deleted line pairs with the k-th added line, as split
 		// view shows them side by side
@@ -1510,12 +1533,39 @@ func BarTarget(i, h, n int) int {
 }
 
 // TextBarClick scrolls the plain editor of t, h rows high, to the part of the
-// file that the scroll bar cell i stands for.
+// file that the scroll bar cell i stands for. The bar counts the rows of the
+// editor, the note rows among them (TextBarRows).
 func (a *Core) TextBarClick(t *Tab, h, i int) {
 	if i < 0 || i >= h {
 		return
 	}
-	t.Buf.ScrollRow = min(BarTarget(i, h, len(t.Buf.Lines)), a.maxScrollRow(t, h))
+	total, _ := a.TextBarRows(t)
+	t.Buf.ScrollRow = min(lineOfRow(a.marksOn(t), len(t.Buf.Lines), BarTarget(i, h, total)), a.maxScrollRow(t, h))
+}
+
+// TextBarRows is the rows the scroll bar of the plain editor of t stands
+// for: all the rows of the file, its lines and the note rows under them, and
+// the row of them at the top of the view.
+func (a *Core) TextBarRows(t *Tab) (total, top int) {
+	notes := a.marksOn(t)
+	n := len(t.Buf.Lines)
+	return n + notesIn(notes, 0, n), t.Buf.ScrollRow + notesIn(notes, 0, t.Buf.ScrollRow)
+}
+
+// lineOfRow is the line of a file of n lines that row r of all its rows
+// (the lines and the note rows under those in notes) belongs to.
+func lineOfRow(notes map[int]string, n, r int) int {
+	row := 0
+	for l := range n {
+		row++
+		if _, ok := notes[l]; ok {
+			row++
+		}
+		if row > r {
+			return l
+		}
+	}
+	return max(0, n-1)
 }
 
 // ---- the diff Panes ----
@@ -1558,6 +1608,7 @@ func (a *Core) BuildDiffPanes(t *Tab, dv *DiffView, g DiffGeom, o PaneOpts) []sc
 
 	colors := t.Hl.Colors(b)
 	unit := guideUnit(b, o)
+	notes := a.marksOn(t)
 	topOld := true
 	for i := 0; i < g.H && start+i < len(dv.Rows); i++ {
 		r := dv.Rows[start+i]
@@ -1565,6 +1616,8 @@ func (a *Core) BuildDiffPanes(t *Tab, dv *DiffView, g DiffGeom, o PaneOpts) []sc
 			left.Viewport.Top, topOld = r.old, false
 		}
 		switch {
+		case r.note:
+			right.Lines = append(right.Lines, noteLine(r.noteOf, notes[r.noteOf]))
 		case r.New >= 0:
 			ln := textLine(b, colors, r.New, o, unit)
 			if r.changed {
