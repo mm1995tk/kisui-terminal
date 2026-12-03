@@ -139,7 +139,7 @@ export type TermMethod =
   | "pane.focus";
 /** Session.request で送れる要求（動画の欄の中身。#555）。 */
 export type BlobMethod = "media.read";
-/** Session.request で送れる要求（フォーカスしているペインの shj にファイルを開かせる）。 */
+/** Session.request で送れる要求（サイドバーが相手にする shj にファイルを開かせる）。 */
 export type ShjMethod = "shj.open" | "shj.diff" | "shj.changesKey";
 /** Session.request で送れる要求（DB。#345・#347・#349。capabilities に "db" がある kisui serve だけが受ける）。 */
 export type DbMethod =

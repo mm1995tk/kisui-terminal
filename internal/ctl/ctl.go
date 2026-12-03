@@ -45,9 +45,19 @@ const (
 
 // Request is sent by the CLI to the editor.
 type Request struct {
-	Cmd  string `json:"cmd"`            // diff | exec | command-end | open | changes-key
-	Path string `json:"path,omitempty"` // diff, open: an absolute path (diff: also the Path of a DiffFile, which may be deleted)
-	Line string `json:"line,omitempty"` // exec: the ":" command to run; command-end: the exit code; changes-key: the key ("s", "r", "R", "x", "space" or ":")
+	Cmd   string     `json:"cmd"`             // diff | exec | command-end | open | changes-key | point | tour | mark
+	Op    string     `json:"op,omitempty"`    // mark: add | list | clear
+	Path  string     `json:"path,omitempty"`  // diff, open, point, mark add: an absolute path (diff: also the Path of a DiffFile, which may be deleted); mark clear: the file whose marks to remove ("" = all)
+	Line  string     `json:"line,omitempty"`  // exec: the ":" command to run; command-end: the exit code; changes-key: the key ("s", "r", "R", "x", "space" or ":"); point: the lines, "35" or "35-37" (1-based); mark add: the line, "35" (1-based)
+	Text  string     `json:"text,omitempty"`  // point: the words of the bubble under the lines ("" = no bubble); mark add: the words of the mark
+	Stops []TourStop `json:"stops,omitempty"` // tour: the places, in order
+}
+
+// TourStop is one place of a tour: what "point" takes, for each stop.
+type TourStop struct {
+	Path string `json:"path"`           // an absolute path
+	Line string `json:"line"`           // the lines, "35" or "35-37" (1-based)
+	Text string `json:"text,omitempty"` // the words of the bubble ("" = no bubble)
 }
 
 // Response is the editor's reply.
@@ -206,6 +216,25 @@ type PrimaryHello struct {
 type PrimaryFile struct {
 	File string       `json:"file"`
 	Diff *PrimaryDiff `json:"diff,omitempty"`
+	// Restricted is true while the shj has its folder in restricted mode: the
+	// user has not trusted it (shijimi-editor#693).
+	Restricted bool `json:"restricted,omitempty"`
+	// Git is the git status of the folder of the shj's file explorer, or nil
+	// when it is not in a git repository. kisui marks the rows of its file
+	// tree with it, so that it runs no git of its own in the folder.
+	Git *PrimaryGit `json:"git,omitempty"`
+}
+
+// PrimaryGit is the git status of the folder of a shj's file explorer.
+// Status maps the absolute path of a file to the two letters `git status
+// --porcelain` gives it (XY, such as " M", "A " or "??"); a renamed file is
+// under its new path. Ignored are the absolute paths .gitignore matches; a
+// folder stands for everything in it. Each has at most 5000 entries and the
+// paths at most 1 MiB in all, so that the line stays far under the limit of
+// one line.
+type PrimaryGit struct {
+	Status  map[string]string `json:"status"`
+	Ignored []string          `json:"ignored,omitempty"`
 }
 
 // PrimaryDiff is the list of changes (CHANGES) of the diff mode of a shj that
@@ -243,13 +272,17 @@ const (
 // none) as "modified". Added and Deleted are numbers of lines (0 for a binary
 // file). Viewed is true when the file is marked as viewed in the pull request
 // (told only when PrimaryDiff.Base is BasePR, left out otherwise; a shj that
-// does not know it, or a list without it, means not viewed).
+// does not know it, or a list without it, means not viewed). Marks is how
+// many marks agents left on the file with shj mark (shijimi-editor#699);
+// kisui shows the number beside the file, and a shj that does not know it,
+// or a list without it, means none.
 type DiffFile struct {
 	Path    string `json:"path"`
 	Status  string `json:"status,omitempty"`
 	Added   int    `json:"added,omitempty"`
 	Deleted int    `json:"deleted,omitempty"`
 	Viewed  bool   `json:"viewed,omitempty"`
+	Marks   int    `json:"marks,omitempty"`
 }
 
 // PrimaryReply answers a PrimaryHello with one line. When OK, the connection

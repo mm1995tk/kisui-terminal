@@ -6,8 +6,10 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mm1995tk/kisui-terminal/internal/ctl"
 	"github.com/mm1995tk/kisui-terminal/rpc"
@@ -58,6 +60,7 @@ func noneAsked(t *testing.T, what string, ch chan ctl.Request) {
 
 // どのペインの shj でも名乗れ、1 つのワークスペースで 2 つの shj が同時に連携する（#551）。
 // サイドバーが相手にする shj（Workspace の primaryShj）は、フォーカスしているペインの shj で、フォーカスを移すと切り替わる。
+// shj のいないペインにフォーカスしている間は、最後に相手にした shj のまま（終わっていれば、ほかの shj。#578）。
 // ツリーから開くファイル（shj.open）と CHANGES の操作（shj.diff・shj.changesKey）も、その shj に行く。
 func TestShjOfEveryPaneFollowsFocus(t *testing.T) {
 	needCwd(t)
@@ -90,8 +93,9 @@ func TestShjOfEveryPaneFollowsFocus(t *testing.T) {
 	if !rB.OK {
 		t.Fatalf("a shj in a split pane must be able to announce: %+v", rB)
 	}
-	if p := primaryShjOf(t, c, id); p != nil {
-		t.Fatalf("the focused pane has no shj yet: %+v", p)
+	// フォーカスしているペインには shj がいないので、サイドバーはその shj を相手にする（フォルダもその shj のペインから）
+	if x := listWS(t, c).find(id); x.Shj == nil || x.Shj.PID != 22 || x.Folder == nil || *x.Folder != repo2 {
+		t.Fatalf("the only shj while the focused pane has none: shj %+v folder %v", x.Shj, x.Folder)
 	}
 	// リンクは、フォーカスしているペインに shj がいなければ、連携している shj に向く
 	if to := linkTo(); to != sockB {
@@ -115,14 +119,32 @@ func TestShjOfEveryPaneFollowsFocus(t *testing.T) {
 
 	fileA, fileB := filepath.Join(repo, "a.go"), filepath.Join(repo2, "b.go")
 	sendFile(t, connA, ctl.PrimaryFile{File: fileA})
-	sendFile(t, connB, ctl.PrimaryFile{File: fileB, Diff: &ctl.PrimaryDiff{Files: []ctl.DiffFile{{Path: fileB, Status: "modified"}}}})
+	gitB := &ctl.PrimaryGit{Status: map[string]string{fileB: " M"}}
+	sendFile(t, connB, ctl.PrimaryFile{File: fileB, Diff: &ctl.PrimaryDiff{Files: []ctl.DiffFile{{Path: fileB, Status: "modified"}}}, Git: gitB})
 	waitFor(t, "file of the focused shj", func() bool { p := primaryShjOf(t, c, id); return p != nil && p.File == fileA })
 	waitFor(t, "state of the other shj", func() bool {
 		srv.ws.mu.Lock()
 		defer srv.ws.mu.Unlock()
 		x := srv.ws.reg[id].shjIn(second)
-		return x != nil && x.File == fileB && x.Diff != nil
+		return x != nil && x.File == fileB && x.Diff != nil && x.Git != nil
 	})
+	// 引き継ぎ（serve の入れ替え）のあとも、shj が知らせた git status（ファイルツリーの印）は残る
+	var st handoverState
+	srv.collectWorkspaces(&st)
+	data, err := json.Marshal(&st)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var st2 handoverState
+	if err := json.Unmarshal(data, &st2); err != nil {
+		t.Fatal(err)
+	}
+	next := &Server{}
+	next.ws = newWSManager(next)
+	next.adoptWorkspaces(&st2)
+	if x := next.ws.reg[id].shjIn(second); x == nil || !reflect.DeepEqual(x.Git, gitB) {
+		t.Fatalf("git status after the handover: %+v", x)
+	}
 
 	open := func(path string) error {
 		return c.Call(ctx, "shj.open", map[string]any{"workspaceId": id, "path": path}, nil)
@@ -191,26 +213,59 @@ func TestShjOfEveryPaneFollowsFocus(t *testing.T) {
 		t.Errorf("workspace.changed for a shj without the focus: %d -> %d", before, n)
 	}
 
-	// shj のいないペインにフォーカスすると、サイドバーの相手はいない。リンクは、最後にフォーカスしていた shj のまま
+	// shj のいないペインにフォーカスしても、サイドバーの相手は最後にフォーカスしていた shj のまま（ツリーを出したまま）。
+	// リンクも同じ
 	focusPane(t, c, id, plain)
-	if p := primaryShjOf(t, c, id); p != nil {
-		t.Fatalf("a pane without a shj: %+v", p)
-	}
-	if err := open("b.go"); rpcCode(err) != rpc.CodeNotFound {
-		t.Errorf("shj.open without a shj in the focused pane: %v", err)
+	if x := listWS(t, c).find(id); x.Shj == nil || x.Shj.PID != 22 || x.Folder == nil || *x.Folder != repo2 {
+		t.Fatalf("a pane without a shj: shj %+v folder %v", x.Shj, x.Folder)
 	}
 	if to := linkTo(); to != sockB {
 		t.Fatalf("link while a pane without a shj has the focus: %q", to)
 	}
+	// ただし、フォーカスしているペインの shj ではないので、キーの行き先を変える頼みは通さない
+	// （上でサイドバーから頼んだ shj.open などの直後の扱いは、忘れさせておく）
+	srv.ws.mu.Lock()
+	srv.ws.reg[id].shjIn(second).askedAt = time.Time{}
+	srv.ws.mu.Unlock()
+	explorers := len(nt.all("explorer.focus"))
+	if r := paneDo(t, sock, ctl.PaneRequest{Op: "explorer", TermID: second, PID: 22}); !r.OK {
+		t.Fatalf("explorer: %+v", r)
+	}
+	if n := len(nt.all("explorer.focus")); n != explorers {
+		t.Errorf("the shj of the sidebar moved the keys while another pane has the focus: %d -> %d", explorers, n)
+	}
+	// サイドバーから頼んだ直後は、その続き（ツリーで押した動画のペインを出すなど）として通す
+	if err := open("b.go"); err != nil {
+		t.Fatal(err)
+	}
+	if got := <-askedB; got.Cmd != "open" || got.Path != fileB {
+		t.Errorf("asked: %+v", got)
+	}
+	if r := paneDo(t, sock, ctl.PaneRequest{Op: "explorer", TermID: second, PID: 22}); !r.OK {
+		t.Fatalf("explorer: %+v", r)
+	}
+	waitFor(t, "a request of the shj right after the sidebar asked it", func() bool { return len(nt.all("explorer.focus")) == explorers+1 })
+	// フォーカスしていないペインの、サイドバーの shj でもない shj は、通さない
+	if r := paneDo(t, sock, ctl.PaneRequest{Op: "explorer", TermID: first, PID: 11}); !r.OK {
+		t.Fatalf("explorer: %+v", r)
+	}
+	if n := len(nt.all("explorer.focus")); n != explorers+1 {
+		t.Errorf("a shj neither focused nor of the sidebar moved the keys: %d -> %d", explorers+1, n)
+	}
 
-	// 向けていた shj が終わると、リンクは残った shj に向く。全部終わると消える
+	// 相手にしていた shj が終わると、サイドバーとリンクは残った shj（そのペインのフォルダ）に替わる。全部終わると消える
 	connB.Close()
 	waitFor(t, "link to the remaining shj", func() bool { return linkTo() == sockA })
+	waitFor(t, "the sidebar turns to the remaining shj", func() bool {
+		x := listWS(t, c).find(id)
+		return x.Shj != nil && x.Shj.PID == 11 && x.Folder != nil && *x.Folder == repo
+	})
 	focusPane(t, c, id, second)
-	if p := primaryShjOf(t, c, id); p != nil {
+	if p := primaryShjOf(t, c, id); p == nil || p.PID != 11 {
 		t.Fatalf("the shj of the second pane has ended: %+v", p)
 	}
 	connA.Close()
+	waitFor(t, "no shj for the sidebar", func() bool { return primaryShjOf(t, c, id) == nil })
 	waitFor(t, "link removed", func() bool { _, err := os.Lstat(link); return err != nil })
 }
 
@@ -368,11 +423,37 @@ func TestHandoverKeepsShjOfEveryPane(t *testing.T) {
 		t.Fatal("a second shj in the same pane must be refused")
 	}
 	connA.Close()
-	waitFor(t, "the shj of the first pane gone", func() bool { return primaryShjOf(t, c2, wsID) == nil })
+	waitFor(t, "the sidebar turns to the shj of the second pane", func() bool { p := primaryShjOf(t, c2, wsID); return p != nil && p.PID == 22 })
 	focusPane(t, c2, wsID, second)
 	if p := primaryShjOf(t, c2, wsID); p == nil || p.PID != 22 {
 		t.Fatalf("the shj of the second pane stays: %+v", p)
 	}
 	connB.Close()
 	waitFor(t, "the shj of the second pane gone", func() bool { return primaryShjOf(t, c2, wsID) == nil })
+}
+
+// 引き継ぎのあとも、shj のいないペインにフォーカスしている間のサイドバーの相手は、最後に相手にした shj のまま（#578）。
+// いちばん前に名乗った shj に戻らない。
+func TestHandoverKeepsShjOfSidebar(t *testing.T) {
+	t.Setenv("HOME", normalizePath(t.TempDir()))
+	_, sock := startFast(t)
+	c, _ := termClient(t, sock)
+	wsID, first := createWS(t, c)
+	second := createTerm(t, c, map[string]any{"workspaceId": wsID})
+	plain := createTerm(t, c, map[string]any{"workspaceId": wsID})
+	dir := filepath.Dir(sock)
+	_, connA := announceShj(t, sock, ctl.PrimaryHello{TermID: first, Socket: filepath.Join(dir, "11.sock"), PID: 11})
+	defer connA.Close()
+	_, connB := announceShj(t, sock, ctl.PrimaryHello{TermID: second, Socket: filepath.Join(dir, "22.sock"), PID: 22})
+	defer connB.Close()
+	focusPane(t, c, wsID, second)
+	focusPane(t, c, wsID, plain)
+	if p := primaryShjOf(t, c, wsID); p == nil || p.PID != 22 {
+		t.Fatalf("before the handover: %+v", p)
+	}
+	handOver(t, c, sock)
+	c2, _ := termClient(t, sock)
+	if p := primaryShjOf(t, c2, wsID); p == nil || p.PID != 22 || p.Pane != second {
+		t.Fatalf("after the handover: %+v", p)
+	}
 }

@@ -184,7 +184,7 @@ export function SwitcherRow(props: {
 /**
  * 右の列：上に選んでいるワークスペースのタブの数、その下にタブの行（サイドバーの TabRow）。行のつかむ所からのドラッグで、タブを移す（tabMoveDrag.ts）。
  * 余白は取らず、列いっぱいに使う（枠と地の色は、列の入れ物 .switcher-right が持つ）。
- * 上の右端に、タブを作る「＋」を置く。押すと、作るタブの種類を選ぶ間になる（種類は Dialog の Key footer のボタン）。ターミナルに決めると、タブの行の一番下に、タブを作る行（newTab）が出る。
+ * 上の右端に、タブを作る「＋」を置く。押すと、作るタブの種類のメニューをそのすぐ下に開く（呼んだ側が出す。もう 1 回押すと閉じる）。ターミナルに決めると、タブの行の一番下に、タブを作る行（newTab）が出る。
  */
 export function SwitcherTabs(props: {
   row: Row;
@@ -210,6 +210,8 @@ export function SwitcherTabs(props: {
   onRenameCancel?: (byKey: boolean) => void;
   /** 「＋」（n と同じ）を押した */
   onNewTab?: () => void;
+  /** 「＋」のボタン（作るタブの種類のメニューを、そのすぐ下に出す） */
+  newTabButton?: (el: HTMLButtonElement) => void;
   /** タブを作る行（SwitcherNewTab）。出している間だけ渡す */
   newTab?: {
     machines: readonly MachineChoice[];
@@ -244,6 +246,8 @@ export function SwitcherTabs(props: {
             type="button"
             class="switch-btn"
             tabIndex={-1}
+            ref={(el) => props.newTabButton?.(el)}
+            aria-haspopup="menu"
             aria-label={T("switcher.newTab")}
             title={`${T("switcher.newTab")} (n)`}
             onClick={() => props.onNewTab?.()}

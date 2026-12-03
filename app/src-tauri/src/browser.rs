@@ -1066,6 +1066,7 @@ pub async fn browser_open(
     keys: Vec<KeySpec>,
     incognito: bool,
     proxy: Option<u16>,
+    proxy_ca: Option<String>,
     x: f64,
     y: f64,
     w: f64,
@@ -1094,7 +1095,7 @@ pub async fn browser_open(
     #[cfg(target_os = "macos")]
     crate::browser_load::install(&app).await;
     let data = match proxy {
-        Some(port) => captured_data(&app, &tab, port).await?,
+        Some(port) => captured_data(&app, &tab, port, proxy_ca.as_deref()).await?,
         None => tab_data(incognito),
     };
     // Linux の通すタブは、証明書の扱いを決めてから読み込む（browser_capture.rs の trust_and_load）。それまでは空のページ
@@ -1151,21 +1152,31 @@ pub async fn browser_open(
 }
 
 /// 通信を記録するプロキシ（127.0.0.1 の port。#409）に通すタブのデータの置き場。
+/// ca はプロキシの認証局の証明書（PEM）。macOS では、タブはこれに連なる証明書だけを受け入れる。
 #[cfg(target_os = "linux")]
-async fn captured_data(_: &AppHandle, _: &str, port: u16) -> Result<Data, String> {
+async fn captured_data(_: &AppHandle, _: &str, port: u16, _: Option<&str>) -> Result<Data, String> {
     Ok(Data::Captured(crate::browser_capture::proxy_url(port)?))
 }
 
 #[cfg(target_os = "macos")]
-async fn captured_data(app: &AppHandle, tab: &str, port: u16) -> Result<Data, String> {
+async fn captured_data(
+    app: &AppHandle,
+    tab: &str,
+    port: u16,
+    ca: Option<&str>,
+) -> Result<Data, String> {
     crate::browser_capture::proxy_url(port)?;
+    // 認証局が分からなければ、どの証明書も受け入れられないので、通さない
+    let ca = ca
+        .and_then(crate::browser_capture::ca_der)
+        .ok_or("the proxy did not tell its certificate authority (update kisui)")?;
     Ok(Data::Captured(
-        crate::browser_capture::configuration(app, tab.to_string(), port).await?,
+        crate::browser_capture::configuration(app, tab.to_string(), port, ca).await?,
     ))
 }
 
 #[cfg(not(any(target_os = "linux", target_os = "macos")))]
-async fn captured_data(_: &AppHandle, _: &str, _: u16) -> Result<Data, String> {
+async fn captured_data(_: &AppHandle, _: &str, _: u16, _: Option<&str>) -> Result<Data, String> {
     Err("the proxy is not supported on this OS".into())
 }
 

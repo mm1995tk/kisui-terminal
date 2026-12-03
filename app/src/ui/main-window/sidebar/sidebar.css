@@ -463,30 +463,33 @@ div.band-main {
   z-index: 200;
   min-width: 140px;
   padding: 4px;
-  border: 1px solid var(--new-workspace-border);
+  border: 1px solid var(--new-workspace-border, var(--gh-border-strong));
   border-radius: 6px;
   background: var(--gh-bg-raised);
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
 }
 .machine-menu-item {
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
   width: 100%;
   padding: 6px 10px;
   border: 0;
   border-radius: 4px;
   background: transparent;
-  color: var(--sidebar-text);
+  color: var(--sidebar-text, var(--card-text));
   font: inherit;
   text-align: left;
   cursor: pointer;
 }
 .machine-menu-item:hover,
-.machine-menu-item:focus-visible {
-  background: var(--band-hover);
+.machine-menu-item:focus {
+  background: var(--band-hover, var(--card-row-active));
   outline: none;
 }
 .machine-menu-item:disabled {
-  color: var(--sidebar-muted);
+  color: var(--sidebar-muted, var(--card-muted));
   cursor: default;
 }
 .machine-menu-item:disabled:hover {
@@ -496,8 +499,8 @@ div.band-main {
   max-width: 240px;
   margin: 4px 0 2px;
   padding: 6px 10px 2px;
-  border-top: 1px solid var(--sidebar-border);
-  color: var(--sidebar-muted);
+  border-top: 1px solid var(--sidebar-border, var(--gh-border));
+  color: var(--sidebar-muted, var(--card-muted));
   font-size: 11px;
   line-height: 1.5;
 }
@@ -534,24 +537,31 @@ div.band-main {
   --tab-l-h: 16px;
   --tab-gap: 3px;
   --tab-pad-y: 8px;
+  --tab-pad-x: 6px;
   --tab-body-h: calc(var(--tab-l1-h) + var(--tab-l-h) + var(--tab-gap));
   position: relative;
   box-sizing: border-box;
   display: flex;
   align-items: center;
   min-height: calc(var(--tab-pad-y) * 2 + var(--tab-body-h));
-  padding: var(--tab-pad-y) 6px var(--tab-pad-y) 0;
+  padding: var(--tab-pad-y) var(--tab-pad-x) var(--tab-pad-y) 0;
 }
 .tab-line:hover {
   background: var(--band-hover);
 }
+/* 行のボタンは、行の上下と右の余白まで広げ、つかむ所より右の、行の枠の中のどこを押しても反応するようにする（中身は真ん中にそろえる）。
+   左のつかむ所の列は、ドラッグで並べ替えるための所なので、ボタンに含めない */
 .tab-main {
   flex: 1;
+  align-self: stretch;
   min-width: 0;
   display: flex;
   flex-direction: column;
+  justify-content: center;
   gap: var(--tab-gap);
-  padding: 0;
+  margin: calc(-1 * var(--tab-pad-y)) calc(-1 * var(--tab-pad-x))
+    calc(-1 * var(--tab-pad-y)) 0;
+  padding: var(--tab-pad-y) var(--tab-pad-x) var(--tab-pad-y) 0;
   border: 0;
   background: transparent;
   color: var(--sidebar-text);
@@ -563,7 +573,7 @@ div.band-main {
 .tab-actions {
   position: absolute;
   top: var(--tab-pad-y);
-  right: 6px;
+  right: var(--tab-pad-x);
   display: flex;
   gap: 0;
 }

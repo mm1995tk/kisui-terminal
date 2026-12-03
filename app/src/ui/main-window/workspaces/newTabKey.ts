@@ -1,4 +1,4 @@
-// Workspace switcher の「タブを作る」操作のキー：作るタブの種類を選ぶ間と、ターミナルのタブを作る行（SwitcherNewTab.tsx）。画面の仕組み（Solid）に依らないので、node --test で確かめる。決まりは docs/key-design.md。
+// Workspace switcher の「タブを作る」操作のキー：作るタブの種類のメニューの項目と、ターミナルのタブを作る行（SwitcherNewTab.tsx）。画面の仕組み（Solid）に依らないので、node --test で確かめる。決まりは docs/key-design.md。
 import { isComposingKey } from "../../../features/commands/ime.ts";
 import type { KeyLike } from "../../../features/commands/guiKeys.ts";
 import { inlineKeyAction } from "../../components/inlineInputKeys.ts";
@@ -58,10 +58,10 @@ export function newTabListKey(e: KeyLike): NewTabListKey | null {
   return null;
 }
 
-/** Workspace switcher から作れるタブの種類（Key footer のボタン。#456）。incognito は、シークレットのブラウザのタブ */
+/** Workspace switcher から作れるタブの種類（#456）。incognito は、シークレットのブラウザのタブ */
 export type NewTabChoice = "terminal" | "browser" | "incognito" | "db";
 
-/** 作るタブの種類に決める字（Dialog の Key footer のボタンに出す）。 */
+/** 作るタブの種類に決める字（メニューの項目の右に出す）。 */
 export const NEW_TAB_KIND_KEYS: Readonly<Record<NewTabChoice, string>> = {
   terminal: "t",
   browser: "b",
@@ -83,31 +83,48 @@ export function kindLabel(kind: NewTabChoice): string {
   }
 }
 
-/** 一覧に出す種類（上から）。内蔵ブラウザが無効なら、ブラウザとシークレットは出さない。 */
+/** メニューに出す種類（上から）。内蔵ブラウザが無効なら、ブラウザとシークレットは出さない。 */
 export function newTabKinds(browser: boolean): NewTabChoice[] {
   return browser
     ? ["terminal", "browser", "incognito", "db"]
     : ["terminal", "db"];
 }
 
-/** 作るタブの種類を選んでいる間のキーが表す動き */
-export type NewTabKindKey =
-  /** その種類に決める（種類の字） */
-  | { kind: "pick"; what: NewTabChoice }
-  /** 種類を選ぶのだけをやめる（Dialog は閉じない） */
-  | { kind: "cancel" };
+/** 「+」のメニュー（PopupMenu）の項目 1 つ。key は、メニューが開いている間にその項目に決める字 */
+export interface NewTabMenuItem {
+  label: string;
+  key: string;
+  run: () => void;
+}
 
 /**
- * 作るタブの種類を選んでいる間のキー（種類の字と Esc。種類は Dialog の Key footer にボタンで出す。#487）。kinds は、いま選べる種類（選べない種類の字は受けない）。
- * 選ぶ行を出さないので、j k・Enter では選ばない。変換中のキーと、Ctrl・Cmd・Alt を重ねたものは受けない。
+ * 作るタブの種類のメニューの項目（上から。Workspace switcher の「+」・n と、サイドバーの Workspace band の「+」で同じ中身）。
+ * 内蔵ブラウザが無効なら、ブラウザとシークレットは出さない。pickMachine は、サイドバーだけにある「Terminal (choose a machine)」（字は T。
+ * ターミナルの t の大文字で、b の大文字 B がシークレットのブラウザなのと同じ組み方）。Workspace switcher は、名前の欄でマシンを選ぶので出さない。
  */
-export function newTabKindKey(
-  e: KeyLike,
-  kinds: readonly NewTabChoice[],
-): NewTabKindKey | null {
-  if (isComposingKey(e)) return null;
-  if (e.ctrlKey || e.metaKey || e.altKey) return null;
-  if (e.key === "Escape") return { kind: "cancel" };
-  const what = kinds.find((k) => NEW_TAB_KIND_KEYS[k] === e.key);
-  return what ? { kind: "pick", what } : null;
+export function newTabMenuItems(
+  browser: boolean,
+  run: (what: NewTabChoice | "terminal.pick") => void,
+  pickMachine: boolean,
+): NewTabMenuItem[] {
+  const item = (what: NewTabChoice): NewTabMenuItem => ({
+    label: kindLabel(what),
+    key: NEW_TAB_KIND_KEYS[what],
+    run: () => run(what),
+  });
+  return newTabKinds(browser).flatMap((what) =>
+    what === "terminal" && pickMachine
+      ? [
+          item(what),
+          {
+            label: T("sidebar.addTerminalPick"),
+            key: NEW_TAB_PICK_KEY,
+            run: () => run("terminal.pick"),
+          },
+        ]
+      : [item(what)],
+  );
 }
+
+/** サイドバーの「Terminal (choose a machine)」の字 */
+export const NEW_TAB_PICK_KEY = "T";

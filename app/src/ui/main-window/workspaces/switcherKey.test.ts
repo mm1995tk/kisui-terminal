@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import type { KeyLike } from "../../../features/commands/guiKeys.ts";
-import { newTabInputKey, newTabKindKey, newTabKinds } from "./newTabKey.ts";
+import { popupMenuKey } from "../sidebar/popupMenuKey.ts";
+import { newTabInputKey, newTabKinds, newTabMenuItems } from "./newTabKey.ts";
 import {
   COMMON_KEYS,
   placeKeys,
@@ -133,7 +134,13 @@ describe("Dialog の Key footer（共通フッタ）の今効く操作（#487）
       case "hold":
         return holdKey(k);
       case "kinds":
-        return newTabKindKey(k, s.kinds);
+        // 種類の字は、メニュー（PopupMenu）が受ける。実際にメニューの項目が持つ字（newTabMenuItems）を、popupMenuKey に通す
+        return popupMenuKey(
+          k,
+          newTabMenuItems(s.kinds.includes("browser"), () => {}, false).map(
+            (i) => i.key,
+          ),
+        );
       case "typing":
         return newTabInputKey(k);
       case "confirm":
@@ -142,7 +149,7 @@ describe("Dialog の Key footer（共通フッタ）の今効く操作（#487）
         return switcherKey(k);
     }
   };
-  const shown = (rows: FooterRow<string>[]) =>
+  const shown = (rows: FooterRow[]) =>
     rows.map((r) => [r.title, r.items.map((i) => i.keys.join(" "))]);
 
   it("Key footer に出す操作は、どの状態でも、その状態の判定が受ける（案内と受けるキーがずれない）", () => {
@@ -210,22 +217,19 @@ describe("Dialog の Key footer（共通フッタ）の今効く操作（#487）
     assert.equal(holdKey(key("?", { shiftKey: true })), null);
   });
 
-  it("作るタブの種類を選ぶ間は、選べる種類を押せるボタン（act に種類）にし、選ぶのをやめる Esc を出す", () => {
-    const [r] = switcherFooter({ mode: "kinds", kinds: all });
+  it("作るタブの種類のメニューが開いている間は、種類の字を 1 つの項目（choose kind）にまとめる。押せるボタンは出さない", () => {
     assert.deepEqual(
-      r.items.map((i) => [i.keys.join(" "), i.act]),
-      [
-        ["t", "terminal"],
-        ["b", "browser"],
-        ["B", "incognito"],
-        ["d", "db"],
-        ["Esc", undefined],
-      ],
+      switcherFooter({ mode: "kinds", kinds: all }).map((r) => [
+        r.title,
+        r.items.map((i) => [i.keys.join(" "), i.label]),
+      ]),
+      [["New tab", [["t b B d", "choose kind"]]]],
     );
-    const [off] = switcherFooter({ mode: "kinds", kinds: newTabKinds(false) });
     assert.deepEqual(
-      off.items.map((i) => i.keys.join(" ")),
-      ["t", "d", "Esc"],
+      switcherFooter({ mode: "kinds", kinds: newTabKinds(false) }).map((r) =>
+        r.items.map((i) => i.keys.join(" ")),
+      ),
+      [["t d"]],
     );
   });
 

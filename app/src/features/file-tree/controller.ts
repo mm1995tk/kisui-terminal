@@ -281,7 +281,7 @@ export function createFileTree(deps: {
     setTreeDialog(null);
   }
 
-  /** フォーカスしているペインの shj が出しているファイル（ツリーで強調する行）。 */
+  /** サイドバーが相手にする shj が出しているファイル（ツリーで強調する行）。 */
   function currentOf(target: string, id: WorkspaceId) {
     const f = focus();
     if (f?.target !== target || f.id !== id) return undefined;

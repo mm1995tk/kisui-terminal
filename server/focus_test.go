@@ -315,6 +315,8 @@ func TestGitMarksAndWatchFollowFocusedPane(t *testing.T) {
 	cd(t, c, split, repoB)
 	waitCwd(t, srv, first, repoA)
 	waitCwd(t, srv, split, repoB)
+	fakeShjGit(t, sock, first, repoA)
+	fakeShjGit(t, sock, split, repoB)
 	focusPane(t, c, id, first)
 	waitFor(t, "folder a", func() bool { return folderOfWS(t, c, id) == repoA })
 
@@ -329,9 +331,7 @@ func TestGitMarksAndWatchFollowFocusedPane(t *testing.T) {
 		}
 		return st.Marks
 	}
-	if m := marksOf(); len(m) != 1 || m["a.txt"] != "M" {
-		t.Fatalf("marks of the first repository: %v", m)
-	}
+	waitFor(t, "marks of the first repository", func() bool { m := marksOf(); return len(m) == 1 && m["a.txt"] == "M" })
 	// ルートを見張らせる（2 つのリポジトリは、ルートの中身が違う）
 	if err := call(t, c, "tree.watch", map[string]any{"workspaceId": id, "paths": []string{""}}, nil); err != nil {
 		t.Fatal(err)

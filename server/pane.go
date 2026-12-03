@@ -197,6 +197,7 @@ func (w *wsManager) splitPane(claim *paneShj, wsID string, rq ctl.PaneRequest) (
 // キーを向ける）を送る。送るのは、claim が、フォーカスしているペインの shj（faces）のときだけ。フォーカスしていないペインの shj
 // （エージェントが別のペインで動かしているものなど）の頼みでは、人が打っているキーの行き先も、出ているペインも変えない
 // （ペインは作るが、キーは向けない）。
+// サイドバーから頼んだ直後の、サイドバーの shj の頼みは通す（faces）。
 func (w *wsManager) notifyFacing(claim *paneShj, method string, params map[string]any) {
 	if w.faces(claim) {
 		w.srv.notifyOwner(method, params)

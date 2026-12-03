@@ -182,12 +182,12 @@ export const NoTabs: Story = {
   args: { rows: [row("g1", "scratch", MACHINES.local, [], { focused: true })] },
 };
 
-/** 内蔵ブラウザが無効のとき。作るタブの種類（n・N・「＋」）の、Key footer のボタンに、ブラウザとシークレットが無い（t・d だけ）。 */
+/** 内蔵ブラウザが無効のとき。作るタブの種類（n・N・「＋」）のメニューに、ブラウザとシークレットが無い（Terminal `t`・Database `d` だけ）。 */
 export const BrowserDisabled: Story = {
   args: { browser: false, initialNewTab: true },
 };
 
-/** リーダーの n で開いたとき。右の列にキーを置き、作るタブの種類を選ぶ間にしている。種類は Key footer の t・b・B・d のボタンで出し、字を押すか、ボタンを押して決める。Esc は種類を選ぶのだけをやめる。 */
+/** リーダーの n で開いたとき。右の列にキーを置き、「＋」の下に作るタブの種類のメニューを開いている（右端をそろえる。各項目の右に `t`・`b`・`B`・`d`）。項目を押すか、字か ↑↓ と Enter で決める。Esc はメニューだけを閉じる。Key footer は、枠の無い「choose kind」のヒントだけ。 */
 export const NewTab: Story = {
   args: { initialCol: "tab", initialNewTab: true },
 };

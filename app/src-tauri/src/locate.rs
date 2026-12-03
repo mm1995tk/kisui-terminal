@@ -271,11 +271,22 @@ mod tests {
         d
     }
 
+    /// 実行できるファイルを書く。中身は別のプロセス（`cp`）に書かせる。
+    /// このプロセスが書き込み用に開いている間に、並んで動く別のテストが子プロセスを fork すると、子は exec するまで
+    /// その fd を持ち続ける。その間にこのファイルを exec すると ETXTBSY（Text file busy）で起動に失敗する。
+    /// `cp` が書いて終われば、書き込み用の fd を持つプロセスは残らない。
     #[cfg(unix)]
     fn write_exe(p: &Path, body: &str) {
         use std::os::unix::fs::PermissionsExt;
         std::fs::create_dir_all(p.parent().unwrap()).unwrap();
-        std::fs::write(p, body).unwrap();
+        let mut src = p.as_os_str().to_owned();
+        src.push(".src");
+        let src = PathBuf::from(src);
+        std::fs::write(&src, body).unwrap();
+        let _ = std::fs::remove_file(p);
+        let st = Command::new("cp").arg(&src).arg(p).status().unwrap();
+        assert!(st.success(), "cp {src:?} {p:?}");
+        std::fs::remove_file(&src).unwrap();
         std::fs::set_permissions(p, std::fs::Permissions::from_mode(0o755)).unwrap();
     }
 

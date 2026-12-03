@@ -237,7 +237,7 @@ describe("band", () => {
     assert.equal(b.root, "");
   });
 
-  it("フォーカスしているペインで shj が動いているときだけ showTree が true（ツリーを出す）", () => {
+  it("サイドバーが相手にする shj（primaryShj）があるときだけ showTree が true（ツリーを出す）", () => {
     assert.equal(band(ws({ id: "a", root: "/x" }), true).showTree, false);
     assert.equal(
       band(ws({ id: "a", root: "/x", primaryShj: null }), true).showTree,

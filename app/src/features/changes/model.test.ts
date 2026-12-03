@@ -78,6 +78,20 @@ describe("changeRows", () => {
     );
   });
 
+  it("Mark の数は HEAD でも PR でも持つ。無い欄と負の数は 0", () => {
+    const files = [
+      { path: "/w/a.go", marks: 2 },
+      { path: "/w/b.go" },
+      { path: "/w/c.go", marks: -1 },
+    ];
+    for (const base of ["head", "pr"] as const) {
+      assert.deepEqual(
+        changeRows({ files, base }, "/w").map((r) => r.marks),
+        [2, 0, 0],
+      );
+    }
+  });
+
   it("空の一覧は空の行", () => {
     assert.deepEqual(changeRows({ files: [] }, "/w"), []);
   });

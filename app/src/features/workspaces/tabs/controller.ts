@@ -56,8 +56,9 @@ import {
 } from "../model.ts";
 import { band, unsetTitle, type Step } from "../rows.ts";
 
-/** 「+」のメニューで選べるタブの種類。 */
-export type NewTabKind = "terminal" | "terminal.pick" | "browser" | "db";
+/** 「+」のメニューで選べるタブの種類。incognito は、シークレットのブラウザのタブ。 */
+export type NewTabKind =
+  "terminal" | "terminal.pick" | "browser" | "incognito" | "db";
 
 /** createTabs が返す持ち物。 */
 export type Tabs = ReturnType<typeof createTabs>;
@@ -413,7 +414,8 @@ export function createTabs(deps: {
       if (s) await switchWorkspace(s.target, s.from);
       else showGws(gid);
     }
-    if (what === "browser") newBrowserTab(g);
+    if (what === "browser" || what === "incognito")
+      newBrowserTab(g, what === "incognito");
     else if (what === "db") deps.db.openPicker(gid);
     // ターミナルのタブが無いワークスペースには、同じマシン・フォルダにする元のタブが無いので、マシンを選ぶ（tab.newPick と同じ）
     else if (what === "terminal.pick" || !s) void newTerminalTab(gid);
