@@ -81,3 +81,19 @@ func TestGitFromShjThroughSymlink(t *testing.T) {
 		t.Errorf("marks: %v", g.marks)
 	}
 }
+
+// ワークスペースのフォルダそのもの、またはその親が無視されているときは、中が全部無視になる。
+func TestGitFromShjIgnoredRoot(t *testing.T) {
+	parent := normalizePath(t.TempDir())
+	root := filepath.Join(parent, "build", "out")
+	os.MkdirAll(root, 0o755)
+	for _, ig := range []string{filepath.Join(parent, "build"), root} {
+		g := gitFromShj(root, &ctl.PrimaryGit{Ignored: []string{ig}})
+		if !g.isIgnored("a.txt") || !g.isIgnored("dir/b.txt") {
+			t.Errorf("%s ignored: %v", ig, g.ignored)
+		}
+	}
+	if g := gitFromShj(root, &ctl.PrimaryGit{Ignored: []string{filepath.Join(parent, "bu")}}); g.isIgnored("a.txt") {
+		t.Errorf("a folder whose name begins the same: %v", g.ignored)
+	}
+}

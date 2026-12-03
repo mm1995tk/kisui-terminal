@@ -26,14 +26,15 @@ type gitState struct {
 	rev     int64
 }
 
-// isIgnored は p か、その親のどれかが無視されているか。
+// isIgnored は p か、その親のどれかが無視されているか。ignored["."] は、ワークスペースのフォルダそのもの（か、その親）が
+// 無視されていること。
 func (g *gitState) isIgnored(p string) bool {
 	for ; p != "." && p != ""; p = path.Dir(p) {
 		if g.ignored[p] {
 			return true
 		}
 	}
-	return false
+	return g.ignored["."]
 }
 
 type gitCache struct {
@@ -211,9 +212,23 @@ func gitFromShj(root string, pg *ctl.PrimaryGit) *gitState {
 			g.dirs[d] = true
 		}
 	}
+	// ルートそのもの、またはその親が無視されている（無視されたフォルダの中をワークスペースにした）なら、中は全部無視
+	covers := func(p string) bool {
+		for _, top := range roots {
+			if top == p || strings.HasPrefix(top, p+string(filepath.Separator)) {
+				return true
+			}
+		}
+		return false
+	}
 	for _, p := range pg.Ignored {
 		if r, ok := rel(p); ok {
 			g.ignored[r] = true
+		} else if filepath.IsAbs(p) {
+			p = filepath.Clean(p)
+			if covers(p) || covers(filepath.Join(realDir(filepath.Dir(p)), filepath.Base(p))) {
+				g.ignored["."] = true
+			}
 		}
 	}
 	return g
