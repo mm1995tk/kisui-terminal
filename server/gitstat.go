@@ -15,7 +15,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/internal/ctl"
 )
 
-// gitState は 1 回の git status の結果。作ったあとは書き換えない。
+// gitState は、shj が知らせた git status から作ったワークスペースの印（gitFromShj）。作ったあとは書き換えない。
 type gitState struct {
 	// root は、この結果を取ったフォルダ。フォルダはフォーカスしているペインで替わる（#550）ので、替わっていたら取り直す
 	root    string
@@ -46,7 +46,7 @@ type gitCache struct {
 
 func newGitCache(m *treeManager) *gitCache { return &gitCache{m: m, by: map[string]*gitState{}} }
 
-// state は id の最新の結果。まだ無ければ取る。git のリポジトリでなければ nil。
+// state は id の最新の印。まだ無ければ作る。git の印を取らないワークスペース（tracksGit）なら nil。
 func (c *gitCache) state(id, root string) *gitState {
 	c.mu.Lock()
 	g := c.by[id]
@@ -57,18 +57,18 @@ func (c *gitCache) state(id, root string) *gitState {
 	return c.refresh(id, root)
 }
 
-// refresh は git status を取り直し、前回との差を git.changed で送る。
+// refresh は、shj が知らせた git status から印を作り直し、前回との差を git.changed で送る。
 func (c *gitCache) refresh(id, root string) *gitState {
 	c.run.Lock()
 	defer c.run.Unlock()
-	// git の印を取らないのは kind が "cwd" のワークスペース（~ や / のフォルダで git status をかけ続けない）。
+	// git の印を取らないのは kind が "cwd" のワークスペース（~ や / のフォルダ）。
 	if !c.m.srv.ws.tracksGit(id) {
 		c.mu.Lock()
 		delete(c.by, id)
 		c.mu.Unlock()
 		return nil
 	}
-	next, ok := gitFromShj(root, c.m.srv.ws.facingGit(id))
+	next := gitFromShj(root, c.m.srv.ws.facingGit(id))
 	c.mu.Lock()
 	prev := c.by[id]
 	if prev != nil && prev.root != root {
@@ -78,9 +78,6 @@ func (c *gitCache) refresh(id, root string) *gitState {
 		delete(c.by, id)
 	}
 	c.mu.Unlock()
-	if !ok {
-		return nil
-	}
 	next.root = root
 	if prev != nil && sameGit(prev, next) {
 		return prev
@@ -164,7 +161,7 @@ func (c *gitCache) status(id, root string) (any, error) {
 // gitFromShj は、shj が知らせた git status（絶対パス）を root からの印にする。root の外のパスは捨てる。shj がいない・
 // まだ知らせていない・git のリポジトリの外なら、印の無い状態（nil にはしない。あとで届いた印や、印が消えたことを、
 // 前との差として git.changed で送るため）。
-func gitFromShj(root string, pg *ctl.PrimaryGit) (*gitState, bool) {
+func gitFromShj(root string, pg *ctl.PrimaryGit) *gitState {
 	if pg == nil {
 		pg = &ctl.PrimaryGit{}
 	}
@@ -219,7 +216,7 @@ func gitFromShj(root string, pg *ctl.PrimaryGit) (*gitState, bool) {
 			g.ignored[r] = true
 		}
 	}
-	return g, true
+	return g
 }
 
 // realDir は dir の実体。消えたフォルダ（中のファイルを消した）は、残っているいちばん近い親の実体に、残りをつなげる。

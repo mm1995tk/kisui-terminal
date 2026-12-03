@@ -37,10 +37,10 @@ func TestServerRunsNoGit(t *testing.T) {
 func TestGitFromShj(t *testing.T) {
 	root := t.TempDir()
 	// shj がいない（知らせていない）ときは、印の無い状態（あとで届いた印を差として送れるように）
-	if g, ok := gitFromShj(root, nil); !ok || len(g.marks) != 0 || len(g.ignored) != 0 {
+	if g := gitFromShj(root, nil); len(g.marks) != 0 || len(g.ignored) != 0 {
 		t.Fatalf("without a shj: %+v", g)
 	}
-	g, ok := gitFromShj(root, &ctl.PrimaryGit{
+	g := gitFromShj(root, &ctl.PrimaryGit{
 		Status: map[string]string{
 			filepath.Join(root, "a.txt"):        " M",
 			filepath.Join(root, "dir", "b.txt"): "??",
@@ -52,9 +52,6 @@ func TestGitFromShj(t *testing.T) {
 		},
 		Ignored: []string{filepath.Join(root, "build"), filepath.Join(filepath.Dir(root), "x")},
 	})
-	if !ok {
-		t.Fatal("no marks")
-	}
 	want := map[string]string{"a.txt": "M", "dir/b.txt": "?", "c.txt": "U", "d.txt": "R"}
 	if !maps.Equal(g.marks, want) {
 		t.Errorf("marks: %v", g.marks)
@@ -75,7 +72,7 @@ func TestGitFromShjThroughSymlink(t *testing.T) {
 		t.Skip(err)
 	}
 	os.Mkdir(filepath.Join(real, "dir"), 0o755)
-	g, _ := gitFromShj(real, &ctl.PrimaryGit{Status: map[string]string{
+	g := gitFromShj(real, &ctl.PrimaryGit{Status: map[string]string{
 		filepath.Join(link, "a.txt"):         " M",
 		filepath.Join(link, "dir", "b.txt"):  "??",
 		filepath.Join(link, "gone", "c.txt"): " D", // 消したフォルダの中
