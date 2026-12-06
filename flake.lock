@@ -99,11 +99,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796153060,
-        "narHash": "sha256-Ern04zCQCoDyiejWuTcNG+1sSz/lf8dr9NVERJvnXJY=",
+        "lastModified": 1796498663,
+        "narHash": "sha256-0i+cw5JVmxnc3pelYYLH9Bqt4wMdUpiJ0GKxUaG8LEc=",
         "owner": "mm1995tk",
         "repo": "shijimi-editor",
-        "rev": "d09ecf8025228bcca73df9713d06b9a71a20d9a0",
+        "rev": "85f59b5f78a98c5130735f15f0925a493d3490b7",
         "type": "github"
       },
       "original": {
@@ -129,11 +129,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796308370,
-        "narHash": "sha256-cFQ/NZTs6SpKA3dvaQHHiPqIjYBGol3uZiunXUpHaug=",
+        "lastModified": 1796498663,
+        "narHash": "sha256-xzrr4XNHSLPqbZW1bAzSeF5EbrueqpD0m4rokqFg/Xw=",
         "owner": "mm1995tk",
         "repo": "shijimi-editor",
-        "rev": "87feba5dc8fcc1f6d58bea93efa5cef223bac6e8",
+        "rev": "bec4acd4006a8f4ebeb1d2d28ffafbcefd74d159",
         "type": "github"
       },
       "original": {
