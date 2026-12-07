@@ -15,7 +15,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, Webview};
+use tauri::{AppHandle, Webview};
 
 /// ページの中で動かすスクリプト（関数の宣言だけ。`main` を呼んで答えを返す）。
 const SCRIPT: &str = include_str!("browser_favicon.js");
@@ -99,7 +99,8 @@ fn tell(app: &AppHandle, tab: &str, page: &Page, asked: u64, answer: &str) {
     if !page.current(asked) {
         return;
     }
-    let _ = app.emit(
+    crate::browser::tell_main(
+        app,
         EVENT_FAVICON,
         FaviconEvent {
             tab: tab.to_string(),

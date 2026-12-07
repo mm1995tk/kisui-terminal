@@ -6,10 +6,12 @@
 //! - クリップボードの履歴の Window の画面（clipboard_popup.rs）。
 //! - 内蔵ブラウザのタブのページ（browser.rs。子の webview。ラベルは `browser-…`）。外のページなので、何も許さない。
 //!
-//! 検査は 2 つ。どの命令も、どちらか（履歴の Window だけの命令は clipboard_popup.rs の `from_popup`）で確かめる。
+//! 検査は 3 つ。どの命令も、どれか（履歴の Window だけの命令は clipboard_popup.rs の `from_popup`）で確かめる。
 //! - `from_main`：Main Window の画面だけ。既定はこちら。
 //! - `from_app_screen`：Main Window と Detached Window の画面。Detached Window で要る命令だけに使う
 //!   （どれかは、下のテスト `every_command_checks_its_caller` の表にある）。
+//! - `from_detached`：Detached Window の画面だけ。その Window が今持っているタブについての命令に使う。呼んだ Window の
+//!   ラベルを返すので、命令はそのラベルから相手のタブを決める（画面からタブの id を受け取らない。#608）。
 //!
 //! Detached Window かどうかは、ラベルの形ではなく、殻が作って覚えているラベルの集合（`DetachedWindows`）で確かめる。
 //! 内蔵ブラウザのタブを Detached Window に置いても、その子の webview のラベルは `browser-…` のままで、集合に無いので断る。
@@ -59,6 +61,14 @@ impl Caller {
             Caller::Other => Err("not allowed".into()),
         }
     }
+
+    /// Detached Window の画面だけを通す。
+    pub(crate) fn detached_only(self) -> Result<(), String> {
+        match self {
+            Caller::Detached => Ok(()),
+            _ => Err("not allowed".into()),
+        }
+    }
 }
 
 fn caller(w: &Webview) -> Caller {
@@ -73,6 +83,12 @@ pub(crate) fn from_main(w: &Webview) -> Result<(), String> {
 /// 命令を呼んだのが kisui-terminal の画面（Main Window か Detached Window）か（子の webview ではないか）。
 pub(crate) fn from_app_screen(w: &Webview) -> Result<(), String> {
     caller(w).app_screen()
+}
+
+/// 命令を呼んだのが Detached Window の画面か。そうなら、その Window のラベル（殻が作って覚えているもの）を返す。
+pub(crate) fn from_detached(w: &Webview) -> Result<String, String> {
+    caller(w).detached_only()?;
+    Ok(w.label().to_string())
 }
 
 #[cfg(test)]
@@ -96,6 +112,8 @@ mod tests {
         assert_eq!(c, Caller::Main);
         assert!(c.main_only().is_ok());
         assert!(c.app_screen().is_ok());
+        // Detached Window の画面だけの命令は、Main Window の画面からも呼べない
+        assert!(c.detached_only().is_err());
     }
 
     /// Detached Window の画面は、Detached Window で要る命令の検査だけを通る。Main Window だけの命令は断る。
@@ -106,12 +124,14 @@ mod tests {
         let c = Caller::of(&label, |l| d.contains(l));
         assert_eq!(c, Caller::Detached);
         assert!(c.app_screen().is_ok());
+        assert!(c.detached_only().is_ok());
         assert!(c.main_only().is_err());
         // 閉じたあとの同じラベルは、もう通らない
         d.forget(&label);
         let c = Caller::of(&label, |l| d.contains(l));
         assert_eq!(c, Caller::Other);
         assert!(c.app_screen().is_err());
+        assert!(c.detached_only().is_err());
     }
 
     /// 内蔵ブラウザのタブを Detached Window に置いた形でも、その子の webview（`browser-…`）からの命令は断る。
@@ -133,6 +153,7 @@ mod tests {
             assert_eq!(c, Caller::Other, "{label}");
             assert!(c.main_only().is_err(), "{label}");
             assert!(c.app_screen().is_err(), "{label}");
+            assert!(c.detached_only().is_err(), "{label}");
         }
     }
 
@@ -170,6 +191,8 @@ mod tests {
     fn every_command_checks_its_caller() {
         // Detached Window の画面からも呼べる命令
         const APP_SCREEN: &[&str] = &["ui_language"];
+        // Detached Window の画面だけが呼べる命令（その Window が今持っているタブについてのもの。#608）
+        const DETACHED: &[&str] = &["detached_browser_bounds", "detached_browser_focus"];
         // クリップボードの履歴の Window の画面だけが呼べる命令
         const POPUP: &[&str] = &["clipboard_popup_copy", "clipboard_popup_dismiss"];
 
@@ -180,6 +203,7 @@ mod tests {
             let checks: Vec<&str> = [
                 "from_main(&webview)",
                 "from_app_screen(&webview)",
+                "from_detached(&webview)",
                 "from_popup(&webview)",
             ]
             .into_iter()
@@ -187,6 +211,8 @@ mod tests {
             .collect();
             let want = if APP_SCREEN.contains(&name.as_str()) {
                 "from_app_screen(&webview)"
+            } else if DETACHED.contains(&name.as_str()) {
+                "from_detached(&webview)"
             } else if POPUP.contains(&name.as_str()) {
                 "from_popup(&webview)"
             } else {
@@ -194,7 +220,7 @@ mod tests {
             };
             assert_eq!(checks, [want], "the caller check of the command {name}");
         }
-        for name in APP_SCREEN.iter().chain(POPUP) {
+        for name in APP_SCREEN.iter().chain(DETACHED).chain(POPUP) {
             assert!(commands.contains_key(*name), "no command {name}");
         }
         // Main Window だけと決めた命令（#606）が、表から外れていないこと
@@ -205,6 +231,9 @@ mod tests {
             "detached_window_open",
             "detached_window_close",
             "detached_window_focus",
+            // タブを Detached Window へ移す・Main Window へ戻す（#608）
+            "browser_detach",
+            "browser_attach",
             "browser_bookmarks_load",
             "browser_bookmarks_save",
             "clipboard_history_list",

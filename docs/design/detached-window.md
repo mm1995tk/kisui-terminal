@@ -7,15 +7,16 @@
 
 ## 今あるもの（土台）と、これから足すもの
 
-今あるのは土台だけで、利用者に見える操作は無い。
+今あるのは土台と、Browser tab を移す殻の命令で、利用者に見える操作は無い。
 
 | もの | 今 |
 | --- | --- |
 | Detached Window を作る・閉じる・前に出す殻の命令 | ある（`detached_window.rs`） |
 | 命令を呼んだ画面の検査（Main Window だけ／Main Window と Detached Window） | ある（`caller.rs`） |
-| Detached Window の画面 | 空の画面（`app/src/ui/detached-window/page.tsx`） |
+| Detached Window の画面 | Browser tab のページを画面いっぱいに出す。ほかは空（`app/src/ui/detached-window/page.tsx`） |
 | Main Window を閉じたら Detached Window も全部閉じる | ある |
-| タブを実際に移す（Terminal tab・Browser tab・Database tab） | 無い。種類ごとに足す |
+| Browser tab を移す・戻す | ある（殻の命令 `browser_detach`・`browser_attach`。下の「Browser tab を移す」。#608） |
+| Terminal tab・Database tab を移す | 無い。種類ごとに足す |
 | 利用者に見える操作とキー | 無い。全部の種類がそろってから出す |
 | 位置と大きさを覚えて、次の起動で開き直す | 無い。下の「保存の形」のとおりに足す |
 
@@ -32,7 +33,7 @@
 
 - 画面の記録（webview の localStorage）は、同じ origin の画面で共有される。2 つの画面が同じキーを読んで書くと、片方の書いたものをもう片方が古い中身で上書きする。だから書くのは Main Window の画面だけにする。
 - `app/src/index.tsx` は、Detached Window の画面に記録の受け口（`KeyValueStore`）を渡さない。`app/src/architecture.test.ts` が、`ui/detached-window/` が `localStorage` などに触らないことを見張る。
-- どのタブがどの Detached Window にあるかも、Main Window の画面が持つ。殻が持つのは、作った Detached Window のラベルの集合だけ（命令の検査に使う）。
+- どのタブがどの Detached Window にあるかは、殻が覚える（`detached_window.rs` の `DetachedWindows`。ラベル → 今持っているタブ）。Detached Window の画面からの命令を「その Window が今持っているタブのものだけ」に絞るのと、ページからのキーを届ける先を決めるのに要る。Main Window の画面は、殻の知らせ（Browser tab は `browser-detached`）で、タブが Detached Window にあるかを知る。覚えるのは起動している間だけで、記録には書かない（下の「保存の形」）。
 
 **`kisui serve` への接続も、Main Window の画面が持つ。** `kisui serve` が受け付ける GUI は 1 つだけなので（[gui-protocol.md](gui-protocol.md) の「1 つの GUI だけ」）、Detached Window の画面は自分ではつながない。殻の `connect`・`send`・`disconnect` は Main Window の画面だけが呼べる。
 
@@ -50,7 +51,7 @@ Detached Window の画面 ◀──知らせ── 殻（宛先のラベルを�
 - **画面どうしで直に知らせを送り合わない。** Detached Window の画面には、知らせを送る権限（`core:event:allow-emit`）を渡していない。渡すと、Detached Window の画面が Main Window の画面の受ける知らせ（`askpass` など）を偽って送れる。
 - Detached Window → Main Window：Detached Window の画面が殻の命令を呼ぶ。殻は呼んだ webview が自分の作った Detached Window かを確かめ（`from_app_screen`）、そのラベルを付けて Main Window の画面に知らせる。どの Window から来たかは、画面の言い分ではなく殻が付けたラベルで分かる。
 - Main Window → Detached Window：Main Window の画面が殻の命令を呼び（`from_main`）、殻が宛先のラベルを確かめてから、その Window の画面にだけ知らせる。
-- この向きの命令と知らせは、タブの種類ごとに、要る分だけ足す。今あるのは、Detached Window が閉じたことを Main Window の画面に知らせる `detached-window-closed`（中身は閉じた Window のラベル）だけ。
+- この向きの命令と知らせは、タブの種類ごとに、要る分だけ足す。今あるのは、Detached Window が閉じたことを Main Window の画面に知らせる `detached-window-closed`（中身は閉じた Window のラベル）と、Browser tab のもの（下の「Browser tab を移す」）。
 
 知らせの受け方の決まり：
 
@@ -66,12 +67,14 @@ Detached Window の画面 ◀──知らせ── 殻（宛先のラベルを�
 | --- | --- | --- |
 | `from_main` | Main Window | 既定。Detached Window を作る・閉じる・前に出す命令、`connect`・`send`・`disconnect`、ブックマーク、クリップボードの履歴、更新など |
 | `from_app_screen` | Main Window と Detached Window | Detached Window で要る命令だけ。今は `ui_language`（画面の言葉。起動のときに読む） |
+| `from_detached` | Detached Window | その Window が今持っているタブについての命令。今は `detached_browser_bounds`・`detached_browser_focus`（#608） |
 | `from_popup` | クリップボードの履歴の Window | 履歴の Window の命令 |
 
 - Detached Window かどうかは、ラベルの形ではなく、殻が作って覚えているラベルの集合（`DetachedWindows`）で確かめる。
 - ラベルは殻が作る（`detached-<番号>`。番号は使い回さない）。画面から受け取った文字をラベルにしない。内蔵ブラウザのタブ（子の webview。`browser-…`）と同じ始まりにしない。
 - Browser tab を Detached Window に置くと、タブのページ（子の webview）は Detached Window の中に移る。その webview のラベルは `browser-…` のままで集合に無いので、そこからの命令はどの検査も通らない。
 - 命令を足したら `from_main` にする。Detached Window で要るものだけを `from_app_screen` に広げ、`caller.rs` のテスト `every_command_checks_its_caller` の表に足す（表に無い命令が `from_app_screen` を使うと、テストが落ちる）。
+- Detached Window の画面が、自分の Window のタブを動かす命令は `from_detached` にする。`from_detached` は呼んだ Window のラベルを返すので、命令は相手のタブを、そのラベルの Window が今持っているものに決める。画面からタブの id を受け取らない（受け取ると、ほかの Window のタブを指せる）。
 
 tauri の権限（`app/src-tauri/capabilities/`）：
 
@@ -84,10 +87,11 @@ tauri の権限（`app/src-tauri/capabilities/`）：
 ## Window の動き
 
 - 作る：`detached_window_open`（Main Window の画面だけ）。作った Window のラベルを返す。中身は Main Window と同じ `index.html` で、画面はラベルを見て Detached Window の画面を出す（`app/src/index.tsx`）。見えない状態で作り、画面の読み込みが終わってから見せる（白く光らないように。#594）。
-- 閉じる：`detached_window_close`（Main Window の画面だけ）。利用者が Window の閉じるボタンで閉じたときも含めて、閉じたら殻がラベルを忘れ、`detached-window-closed` を Main Window の画面に知らせる。
+- 閉じる：`detached_window_close`（Main Window の画面だけ）。利用者が Window の閉じるボタンで閉じたときも含めて、閉じたら殻がラベルを忘れ、`detached-window-closed` を Main Window の画面に知らせる。タブを持ったまま閉じたら、そのタブも閉じる。
+- Window を探すのは `get_window`。tauri の `get_webview_window`・`webview_windows` は、webview が 1 つだけの Window しか返さないので、Browser tab のページ（子の webview）を置いた Window を見つけられない。
 - 前に出す：`detached_window_focus`（Main Window の画面だけ）。
 - Main Window が閉じたら、殻が Detached Window を全部閉じる（残るとアプリが終わらない）。
-- macOS の Cmd+W（メニューの「Close」）：Detached Window にフォーカスがあるときは、Window を丸ごと閉じない。今は何もしない（Main Window の画面にも送らない。送ると、見えていない Main Window のペインが閉じる）。何を閉じるかは、移すタブの種類ごとに決める。
+- macOS の Cmd+W（メニューの「Close」）：Detached Window にフォーカスがあるときは、Window を丸ごと閉じない。今は何もしない（Main Window の画面にも送らない。送ると、見えていない Main Window のペインが閉じる）。何を閉じるかは、移すタブの種類ごとに決める。Browser tab を置いた Detached Window でも、何もしない（Main Window で Browser tab を出している間の Cmd+W が、何も閉じないのと同じ）。
 
 利用者に見える操作ができるまでは、開発のときだけ、Main Window の DevTools（debug のビルド）から命令を呼んで確かめる。
 
@@ -95,6 +99,35 @@ tauri の権限（`app/src-tauri/capabilities/`）：
 const label = await window.__TAURI_INTERNALS__.invoke("detached_window_open");
 await window.__TAURI_INTERNALS__.invoke("detached_window_focus", { label });
 await window.__TAURI_INTERNALS__.invoke("detached_window_close", { label });
+```
+
+## Browser tab を移す
+
+Browser tab のページ（子の webview。`browser.rs`）を、Main Window から Detached Window へ移し、また戻す（#608）。移動であって複製ではない：同じページを 2 つの Window に出さない（ページを 2 回読み込まない。音が 2 つ鳴らない）。
+
+- **ページは作り直さない。** 子の webview をそのまま移す（tauri の `Webview::reparent`）。ログインもスクロールの位置も残り、読み込み直さない。
+- **移す**：`browser_detach`（Main Window の画面だけ。引数はタブの id）。殻が Detached Window を 1 つ作り、その Window にタブを持たせ、ページを移して隠す。作った Window のラベルを返す。ページがまだ無いタブ（一度も出していないタブ・新しいタブのページ）と、もう Detached Window にあるタブは断る。
+- **戻す**：`browser_attach`（Main Window の画面だけ）。殻がページを Main Window に移して隠し、タブを手放させてから Detached Window を閉じる。
+- **Main Window の画面への知らせ**：どちらのあとも、殻が `browser-detached`（`tab` と、持っている Detached Window の `label`。Main Window に戻ったら `null`）を送る。画面はタブに「Detached Window にある」と書く（`BrowserTab.detached`。記録には書かない）。ある間、ページを出す場所（`BrowserArea`）は、そのタブのページを置かない・見せない・隠さない・前に出さない・キーを向けない（タブを選ぶと、「Detached Window に出している」という文を出す）。戻ってきたページは、出しているタブなら、置き直して見せる。
+- **殻も断る**：Detached Window にあるタブについて、Main Window の画面からの `browser_bounds`・`browser_visible`・`browser_layer`・`browser_focus` は断る。画面は知らせでタブが移ったことを知るので、行き違いの頼みが届くことがある（`browser_layer` は Main Window への `reparent` なので、通すとページが戻ってしまう）。URL を開く・戻る・進む・読み込み直す・止める・表示の大きさ・ページ内検索・DevTools・閉じるは、タブが Detached Window にあっても Main Window の画面から働く（状態の持ち主は Main Window の画面）。
+- **Detached Window の画面**は、ページを出す四角（今は画面いっぱい）を測って `detached_browser_bounds` で殻に渡し（殻は置いて見せる）、`detached_browser_focus` でキーをページに向ける。どちらもタブの id を受け取らず、呼んだ Window が今持っているタブのページだけを動かす。画面が動き出す前にページが置かれることも、あとで置かれることもあるので、画面は動き出したときに 1 回置き、殻は置いたときに `detached-window-browser-held` を送る（画面はそれでもう 1 回置く）。
+- **置き場所**：決め方は Main Window と同じで、`browser_frame.rs` が受け持つ（[browser-and-proxy.md](browser-and-proxy.md) の「ページを置く座標」）。macOS は、ページごとに「どの Window の画面の view を基準にするか」を覚え、その view の枠が変わったら置き直す（Detached Window の大きさを変えると、ページも合う）。Linux は、画面が大きさの変化を見て置き直す。
+- **ページからの知らせ**は、全部の webview には送らない（`emit` を使わず `emit_to`）。
+  - キー（リーダーと Shortcut。`kisui-key:`）は、そのタブを今持っている Window の画面にだけ送り、キーもその画面に向ける。Main Window なら `browser-key`、Detached Window なら `detached-window-browser-key`。Detached Window には操作（リーダーの案内など）がまだ無いので、画面は受けたキーでは何も動かさず、キーをページに戻す。Main Window の画面には届かないので、Detached Window のページで押したリーダーが、見えていない Main Window の操作を動かすことはない。
+  - タブの状態（URL・題・読み込み中か・戻る先と進む先・favicon・読み込みの失敗・ページの Esc・ページが開いた新しい Window・ページが自分を閉じた）とダウンロードは、Main Window の画面にだけ送る。状態の持ち主が Main Window の画面だから（サイドバーのタブの行の題、覚えるタブの URL は、タブが Detached Window にある間も変わり続ける）。Detached Window の画面に URL バーなどを足すときは、上の「中継の形」のとおり、Main Window の画面から殻を通して渡す。
+- **ページが開く新しい Window**（`target=_blank`・`window.open`）は、開いた元が Detached Window にあっても、今までどおり Main Window のワークスペースのタブにする。
+- **Detached Window を閉じると、タブも閉じる。** Window が閉じると、そこに置いたページも壊れる。殻は、タブについて覚えていることを忘れ、Main Window の画面に `browser-closed`（ページが自分を閉じたときと同じ知らせ）を送り、画面がタブを閉じる。Main Window でそのタブを閉じたとき（`browser_close`）は、殻がページを壊し、Detached Window も閉じる。
+- パスキーのログイン（外のブラウザから戻ったとき。`passkey.rs`）で前に出すのは、そのタブを今持っている Window。
+
+まだ無いもの：Detached Window の中の URL バー・ページ内検索の欄・読み込みの失敗の表示・リーダーの案内。macOS で、Detached Window の画面の上に浮かべるもの（`browser_layer` に当たるもの。浮かべるものがまだ無い）。
+
+開発のときは、Main Window の DevTools（debug のビルド）から呼ぶ。タブの id は `browser_tabs_load` で分かる（シークレットのタブは出ない）。移せるのは、一度出したことのあるタブ。
+
+```js
+const { invoke } = window.__TAURI_INTERNALS__;
+const { tabs } = await invoke("browser_tabs_load"); // id・url・title
+const label = await invoke("browser_detach", { tab: tabs[0].id });
+await invoke("browser_attach", { tab: tabs[0].id });
 ```
 
 ## 保存の形
@@ -105,8 +138,10 @@ await window.__TAURI_INTERNALS__.invoke("detached_window_close", { label });
 - 位置と大きさが変わったことは、殻が Main Window の画面に知らせる（Detached Window の画面は書かない）。
 - 起動のとき、Main Window の画面がタブを読み込んだあと、Detached Window にあったタブごとに、殻に位置と大きさを渡して作らせる（`detached_window_open` に引数を足す）。覚えた位置が今のモニターの外なら、殻が見える所に置き直す。
 - Detached Window のラベルは起動のたびに作り直すので、記録には書かない。
+- これを足すまでは、タブが Detached Window にあることを覚えない。Detached Window にタブを置いたまま終わると、次の起動では Main Window のタブとして戻る。
 
 ## 画面のコードの置き場
 
 - `app/src/ui/detached-window/`：Detached Window の画面。`ui/main-window/`・`ui/utilities/` とは互いに読まない。共に使う部品は `ui/modules/`・`ui/components/` に置く（[frontend-structure.md](frontend-structure.md)）。
 - `app/src/features/workspaces/detachedWindow.ts`：画面にも Tauri にも触らない部分（今はラベルの見分けだけ）。
+- `app/src/features/browser/detachedPage.ts`：Detached Window の画面が、そこに置いた Browser tab のページについて殻に頼むことの受け口（`DetachedPageOs`）と、置く場所の決め方。本物は `app/src/infrastructure/tauri/detachedPage.ts`。

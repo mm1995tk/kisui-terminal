@@ -82,6 +82,7 @@ export function createPages(deps: {
     onTabFavicon,
     onTabPopup,
     onTabClosed,
+    onTabDetached,
   } = deps.os;
   const { tabs, setTabs } = deps.browserTabs;
   const { focus, gws, setGws, currentGws, cannot } = deps.workspaces;
@@ -476,6 +477,12 @@ export function createPages(deps: {
         ),
         await onTabPopup(addPopupTab),
         await onTabClosed((e) => closedByPage(e.tab)),
+        // ページが Detached Window へ移った・Main Window へ戻った（#608）。出す場所（BrowserArea）が、ページを置くかを決める
+        await onTabDetached((e) =>
+          setTabs((t) =>
+            updateTab(t, e.tab, { detached: e.detached || undefined }),
+          ),
+        ),
       );
     });
   }

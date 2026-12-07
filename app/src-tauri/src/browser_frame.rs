@@ -1,7 +1,11 @@
 //! 内蔵ブラウザのタブのページ（子の webview）を、Window のどこに置くか。座標の扱いは、すべてここで決める（#442）。
 //!
-//! 画面（メインの webview の DOM）は、ページを出す四角を「viewport の左上からの論理ピクセル」で測り、測ったときの
-//! viewport の大きさと一緒に渡す（`Placement`。`browser_open`・`browser_bounds`）。ここは、それを Window の中の場所に直して置く。
+//! 画面（タブを持っている Window の画面の DOM）は、ページを出す四角を「viewport の左上からの論理ピクセル」で測り、測ったときの
+//! viewport の大きさと一緒に渡す（`Placement`。`browser_open`・`browser_bounds`・`detached_browser_bounds`）。ここは、それを
+//! Window の中の場所に直して置く。
+//!
+//! タブを持っている Window は、Main Window か Detached Window（#608）。どの画面を基準に置くかは、ページごとに決まる
+//! （`place` の `screen`。その Window の画面の webview のラベル）。
 //!
 //! macOS の決まり（`mac`）:
 //! - **数える座標**は、Window の座標（原点は Window の左下、y は上向き。点）。画面の view の枠も、ページの view の枠も、いったん Window の座標に
@@ -23,7 +27,7 @@
 
 use tauri::{AppHandle, Webview};
 
-/// 画面（メインの webview の DOM）が測った、ページを出す四角（論理ピクセル。viewport の左上が原点、y は下向き）と、
+/// 画面（タブを持っている Window の画面の DOM）が測った、ページを出す四角（論理ピクセル。viewport の左上が原点、y は下向き）と、
 /// そのときの viewport の大きさ（`vw`×`vh`）。
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Placement {
@@ -111,31 +115,40 @@ fn page_in_window(view: WindowRect, e: Excess, p: &Placement) -> WindowRect {
     }
 }
 
-/// タブのページ `v` を、画面が測った場所 `p` に置く。macOS では、Window の形が変わったら自分で置き直すように覚える。
+/// タブのページ `v` を、画面 `screen`（タブを持っている Window の画面の webview のラベル）が測った場所 `p` に置く。
+/// macOS では、その Window の形が変わったら自分で置き直すように覚える。
 #[cfg(target_os = "macos")]
-pub fn place(app: &AppHandle, v: &Webview, tab: &str, p: Placement) -> Result<(), String> {
+pub fn place(
+    app: &AppHandle,
+    v: &Webview,
+    tab: &str,
+    screen: &str,
+    p: Placement,
+) -> Result<(), String> {
     use tauri::Manager;
 
-    let main = app
-        .get_webview("main")
-        .ok_or_else(|| "no main webview".to_string())?;
+    let s = app
+        .get_webview(screen)
+        .ok_or_else(|| "no screen webview".to_string())?;
     // 閉包はメインスレッドで、頼んだ順に動く。先に画面の view を覚え、次にページを置く
-    main.with_webview(|pv| match crate::browser::wk_webview(&pv) {
-        Some((mv, _)) => mac::set_screen(mv),
+    let label = screen.to_string();
+    s.with_webview(move |pv| match crate::browser::wk_webview(&pv) {
+        Some((sv, _)) => mac::set_screen(&label, sv),
         None => mac::log_skipped("the screen's view was not found"),
     })
     .map_err(|e| e.to_string())?;
-    let tab = tab.to_string();
+    let (tab, label) = (tab.to_string(), screen.to_string());
     v.with_webview(move |pv| match crate::browser::wk_webview(&pv) {
-        Some((cv, _)) => mac::place(&tab, cv, p),
+        Some((cv, _)) => mac::place(&tab, &label, cv, p),
         None => mac::log_skipped("the page's view was not found"),
     })
     .map_err(|e| e.to_string())
 }
 
 /// タブのページ `v` を、画面が測った場所 `p` に置く。wry の数え方（Window の中身の左上から）が、画面の測り方と合う。
+/// ページは、タブを持っている Window の中にある（`reparent` で移してある）ので、どの画面かは要らない。
 #[cfg(not(target_os = "macos"))]
-pub fn place(_: &AppHandle, v: &Webview, _: &str, p: Placement) -> Result<(), String> {
+pub fn place(_: &AppHandle, v: &Webview, _: &str, _: &str, p: Placement) -> Result<(), String> {
     use tauri::{LogicalPosition, LogicalSize};
 
     v.set_position(LogicalPosition::new(p.x, p.y))
@@ -144,7 +157,20 @@ pub fn place(_: &AppHandle, v: &Webview, _: &str, p: Placement) -> Result<(), St
         .map_err(|e| e.to_string())
 }
 
-/// 閉じたタブを忘れる（macOS。Window の形が変わっても、もう置き直さない）。
+/// 閉じた Window の画面を忘れる（macOS。その画面を基準に置いていたページも忘れる）。
+pub fn forget_screen(app: &AppHandle, screen: &str) {
+    #[cfg(target_os = "macos")]
+    {
+        let screen = screen.to_string();
+        if let Err(e) = app.run_on_main_thread(move || mac::forget_screen(&screen)) {
+            eprintln!("kisui-terminal: cannot forget the screen's view: {e}");
+        }
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = (app, screen);
+}
+
+/// 閉じたタブ・ほかの Window へ移したタブを忘れる（macOS。Window の形が変わっても、もう置き直さない。次に置くまで）。
 pub fn forget(app: &AppHandle, tab: &str) {
     #[cfg(target_os = "macos")]
     {
@@ -177,6 +203,8 @@ mod mac {
     /// 置いているページ 1 つ。
     struct Page {
         view: Retained<NSView>,
+        /// 基準にする画面（タブを持っている Window の画面の webview のラベル。`Placed::screens` の鍵）
+        screen: String,
         place: Placement,
         /// 画面が場所を測ったときの、画面の view の余白（次に画面が測るまで、変わらないものとして使う）
         excess: Excess,
@@ -184,8 +212,8 @@ mod mac {
 
     #[derive(Default)]
     struct Placed {
-        /// 画面（メインの webview）の view
-        screen: Option<Retained<NSView>>,
+        /// 画面の webview のラベル（Main Window と、タブを置いた Detached Window）→ 画面の view
+        screens: HashMap<String, Retained<NSView>>,
         pages: HashMap<String, Page>,
     }
 
@@ -193,14 +221,17 @@ mod mac {
         static PLACED: RefCell<Placed> = RefCell::default();
     }
 
-    /// 画面の view を覚え、その枠（と、親の view の枠）が変わったら、ページを置き直すようにする。同じ view なら何もしない。
-    pub fn set_screen(view: &NSView) {
+    /// 画面 `label` の view を覚え、その枠（と、親の view の枠）が変わったら、ページを置き直すようにする。同じ view なら何もしない。
+    pub fn set_screen(label: &str, view: &NSView) {
         let same = PLACED.with(|p| {
             let mut p = p.borrow_mut();
-            if p.screen.as_deref().is_some_and(|s| std::ptr::eq(s, view)) {
+            if p.screens
+                .get(label)
+                .is_some_and(|s| std::ptr::eq(&**s, view))
+            {
                 return true;
             }
-            p.screen = Some(view.retain());
+            p.screens.insert(label.to_string(), view.retain());
             false
         });
         if same {
@@ -213,7 +244,9 @@ mod mac {
         }
     }
 
-    /// view の枠が変わったら、ページを置き直す。見張りは、アプリが終わるまで外さない（画面の view はアプリと同じだけ生きる）。
+    /// view の枠が変わったら、ページを置き直す。見張りは、アプリが終わるまで外さない（Main Window の画面の view はアプリと
+    /// 同じだけ生きる。Detached Window の画面の view は Window と一緒に無くなり、そのあと知らせは来ない。見張りの小さな
+    /// ブロックが、Browser tab を置いた Detached Window 1 つにつき 2 つ残る）。
     fn watch(view: &NSView) {
         view.setPostsFrameChangedNotifications(true);
         let block = RcBlock::new(|_: NonNull<NSNotification>| follow());
@@ -230,11 +263,11 @@ mod mac {
         std::mem::forget(token);
     }
 
-    /// ページの view を、画面が測った場所に置き、覚える。
-    pub fn place(tab: &str, view: &NSView, p: Placement) {
+    /// ページの view を、画面 `label` が測った場所に置き、覚える。
+    pub fn place(tab: &str, label: &str, view: &NSView, p: Placement) {
         // ページを動かすのは、ここだけにする（wry は、親の大きさが変わると上の端に付いて動くようにしている）
         view.setAutoresizingMask(NSAutoresizingMaskOptions::empty());
-        let Some(screen) = PLACED.with(|pl| pl.borrow().screen.clone()) else {
+        let Some(screen) = PLACED.with(|pl| pl.borrow().screens.get(label).cloned()) else {
             log_skipped("the screen's view is not known");
             return;
         };
@@ -245,8 +278,15 @@ mod mac {
         // Window の端をドラッグしている間は、余白を決め直さない。画面が測った viewport の大きさは、殻に届くまでに古くなるので、
         // その間に view が大きくなった分を、上の余白と取り違える（ページと URL バーの間にすき間が空く）。
         // ドラッグでは余白（タイトルバーの分など）は変わらないので、覚えている余白を使う
+        // ほかの Window から移ってきたページの余白は、前の Window のものなので使わない
         let kept = if screen.inLiveResize() {
-            PLACED.with(|pl| pl.borrow().pages.get(tab).map(|page| page.excess))
+            PLACED.with(|pl| {
+                pl.borrow()
+                    .pages
+                    .get(tab)
+                    .filter(|page| page.screen == label)
+                    .map(|page| page.excess)
+            })
         } else {
             None
         };
@@ -258,6 +298,7 @@ mod mac {
                 tab.to_string(),
                 Page {
                     view: view.retain(),
+                    screen: label.to_string(),
                     place: p,
                     excess: e,
                 },
@@ -270,6 +311,15 @@ mod mac {
         PLACED.with(|p| p.borrow_mut().pages.remove(tab));
     }
 
+    /// 閉じた Window の画面を忘れる（view を放す）。その画面を基準に置いていたページも忘れる。
+    pub fn forget_screen(label: &str) {
+        PLACED.with(|p| {
+            let mut p = p.borrow_mut();
+            p.screens.remove(label);
+            p.pages.retain(|_, page| page.screen != label);
+        });
+    }
+
     /// 画面の view の枠が変わった。覚えているページを、今の枠に合わせて置き直す。
     fn follow() {
         // AppKit から呼ばれるので、ここで panic させない。アプリが終わるとき（覚えを片付けたあと）に呼ばれたら、何もしない
@@ -278,10 +328,13 @@ mod mac {
             let Ok(p) = p.try_borrow() else {
                 return;
             };
-            let Some(area) = p.screen.as_deref().and_then(frame_in_window) else {
-                return;
-            };
+            // どの画面の枠が変わったかは見分けず、覚えているページを全部、それぞれの画面の今の枠で置き直す
+            // （枠が変わっていないページは、apply が何もしない）
             for page in p.pages.values() {
+                let Some(area) = p.screens.get(&page.screen).and_then(|s| frame_in_window(s))
+                else {
+                    continue;
+                };
                 apply(&page.view, area, page.excess, &page.place);
             }
         });

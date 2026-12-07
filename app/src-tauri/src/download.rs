@@ -19,7 +19,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, Manager, State, Webview};
+use tauri::{AppHandle, Manager, State, Webview};
 
 use crate::caller::from_main;
 
@@ -150,12 +150,13 @@ fn finished(app: &AppHandle, path: &Path, ok: bool) {
         .parent()
         .map(|d| d.display().to_string())
         .unwrap_or_default();
-    let _ = app.emit(EVENT_DOWNLOAD, DownloadEvent { id, name, dir, ok });
+    crate::browser::tell_main(app, EVENT_DOWNLOAD, DownloadEvent { id, name, dir, ok });
 }
 
 /// 保存先を決められなかった（フォルダを作れない、など）ことを画面に知らせる（何も起きなかったように見せない）。
 fn cannot_save(app: &AppHandle, suggested: &str) {
-    let _ = app.emit(
+    crate::browser::tell_main(
+        app,
         EVENT_DOWNLOAD,
         DownloadEvent {
             id: 0,

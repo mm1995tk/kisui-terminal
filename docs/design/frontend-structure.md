@@ -53,7 +53,7 @@ app/src/
       notifications/        # 右下の知らせ、トースト、新しい版の知らせ
       commands/             # リーダーの案内、キーの一覧
     detached-window/        # Detached Window（Main Window から移したタブを 1 つ表示する、別の Window。#606。設計は detached-window.md）
-      page.tsx              # 入口。今は空の画面
+      page.tsx              # 入口。Browser tab のページを画面いっぱいに出す（#608）。ほかの種類のタブは、まだ出せない
     utilities/              # ほかのアプリを使っている間でも、デスクトップから呼び出す常駐ツール
       clipboard/
         page.tsx            # クリップボードの履歴の小さな Dialog（今あるのはこれだけ）
@@ -124,6 +124,7 @@ index.tsx ──▶ ui ──▶ features ◀── infrastructure
 | 接続（ssh・kisui attach）と設定  | `features/sessions/shell.ts` の `ShellApi`              | `infrastructure/tauri/shell.ts`        |
 | 小さな記録                       | `features/keyValueStore.ts` の `KeyValueStore`          | `infrastructure/storage/localStorage.ts` |
 | 内蔵ブラウザのタブ               | `features/browser/os.ts` の `BrowserOs`                 | `infrastructure/tauri/browser.ts`      |
+| Detached Window に置いた内蔵ブラウザのタブのページ | `features/browser/detachedPage.ts` の `DetachedPageOs` | `infrastructure/tauri/detachedPage.ts` |
 | OS のクリップボード              | `features/clipboard/clipboardBridge.ts` の `ClipboardOs` | `infrastructure/tauri/clipboard.ts`    |
 | クリップボードの履歴・履歴の Dialog   | `features/clipboard/history.ts` の `ListClipboardHistory`・`ClipboardPopupOs` | `infrastructure/tauri/clipboardHistory.ts` |
 | ターミナルのファイル転送         | `features/file-transfer/transfer.ts` の `TransferOs`    | `infrastructure/tauri/transfer.ts`     |

@@ -67,6 +67,12 @@ export interface BrowserTab {
    * 画面は URL バーの ←・→ を、先が無いときは押せない見た目にする。覚えない
    */
   history?: { back: boolean; forward: boolean };
+  /**
+   * ページが Detached Window（タブを 1 つ表示する別の Window。#608）にある。殻が、移した・戻したときに知らせる（onTabDetached）。
+   * ある間、Main Window の画面はページを置かない・見せない・隠さない（ページはこの Window に無い）。覚えない
+   * （再起動したら、Main Window のタブに戻る）
+   */
+  detached?: boolean;
 }
 
 /** タブ全部と、ワークスペースごとの表示。 */
@@ -187,7 +193,7 @@ export function closeTab(s: TabsState, id: string): TabsState {
   return { ...dropView(s, id), tabs: s.tabs.filter((t) => t.id !== id) };
 }
 
-/** タブの URL・題・表示の大きさ・favicon・プロキシを書き換える（ページが変わった・通し始めた・やめた）。同じなら s をそのまま返す。 */
+/** タブの URL・題・表示の大きさ・favicon・プロキシ・Detached Window にあるかを書き換える（ページが変わった・通し始めた・やめた・移した・戻した）。同じなら s をそのまま返す。 */
 export function updateTab(
   s: TabsState,
   id: string,
@@ -200,6 +206,7 @@ export function updateTab(
     loading?: BrowserTab["loading"];
     history?: BrowserTab["history"];
     proxy?: BrowserTab["proxy"];
+    detached?: boolean;
   },
 ): TabsState {
   const i = s.tabs.findIndex((t) => t.id === id);
@@ -216,7 +223,8 @@ export function updateTab(
     next.history?.back === t.history?.back &&
     next.history?.forward === t.history?.forward &&
     next.proxy?.scope === t.proxy?.scope &&
-    next.proxy?.port === t.proxy?.port
+    next.proxy?.port === t.proxy?.port &&
+    next.detached === t.detached
   )
     return s;
   const tabs = [...s.tabs];

@@ -78,6 +78,10 @@ export const tauriBrowser: BrowserOs = {
   onTabPopup: (h) => listen<TabPopup>("browser-popup", (e) => h(e.payload)),
   onTabClosed: (h) =>
     listen<{ tab: string }>("browser-closed", (e) => h(e.payload)),
+  onTabDetached: (h) =>
+    listen<{ tab: string; label: string | null }>("browser-detached", (e) =>
+      h({ tab: e.payload.tab, detached: e.payload.label !== null }),
+    ),
   onDownload: (h) =>
     listen<DownloadDone>("browser-download", (e) => h(e.payload)),
   onCookieMismatch: (h) =>

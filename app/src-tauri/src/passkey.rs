@@ -690,7 +690,8 @@ fn apply_cookies(
     if let Some(t) = tab {
         t.navigate(reopen.clone()).map_err(|e| e.to_string())?;
     }
-    if let Some(win) = app.get_window("main") {
+    // 前に出すのは、移る前のタブを今持っている Window（Detached Window にあれば、その Window。#608）
+    if let Some(win) = app.get_window(&crate::browser::screen_of(app, &w.tab)) {
         let _ = win.set_focus();
     }
     Ok(())
