@@ -22,6 +22,7 @@ import {
 import { tauriMascot } from "./infrastructure/tauri/mascot.ts";
 import { showOsNotification } from "./infrastructure/tauri/notify.ts";
 import { openUrlExternally } from "./infrastructure/tauri/openUrl.ts";
+import { tauriWorkspaceContext } from "./infrastructure/tauri/workspaceContext.ts";
 import { applyScale } from "./infrastructure/tauri/scale.ts";
 import { tauriShell } from "./infrastructure/tauri/shell.ts";
 import { tauriTransferOs } from "./infrastructure/tauri/transfer.ts";
@@ -92,6 +93,7 @@ if (label !== undefined && isDetachedWindowLabel(label)) {
     transfer: tauriTransferOs,
     notify: showOsNotification,
     openUrl: openUrlExternally,
+    workspaceContext: tauriWorkspaceContext,
     applyScale,
     mascot: tauriMascot,
     updates: tauriUpdates,

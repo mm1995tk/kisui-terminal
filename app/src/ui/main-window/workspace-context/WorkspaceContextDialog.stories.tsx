@@ -1,0 +1,64 @@
+// Workspace context の一覧の Dialog（WorkspaceContextDialog.tsx。#607）を、アプリと同じ部品・CSS・字・翻訳で出す。
+// 行には、題と、実際の URL・マシンとパスを出す。Key footer は、選んでいる項目に今できる操作だけ。
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
+import { fn } from "storybook/test";
+
+import {
+  cannotDo,
+  type ContextMachine,
+} from "../../../features/workspace-context/items.ts";
+import { WorkspaceContextDialog } from "./WorkspaceContextDialog.tsx";
+
+const machines: Record<string, ContextMachine> = {
+  "@local": { label: "Local", connected: true, canOpenDir: true },
+  "dev.example": { label: "dev", connected: true, canOpenDir: true },
+  "old.example": { label: "old", connected: true, canOpenDir: false },
+};
+const machineOf = (target: string) => machines[target];
+
+const meta = {
+  title: "main-window/workspace-context/WorkspaceContextDialog",
+  component: WorkspaceContextDialog,
+  args: {
+    name: "ws1",
+    items: [
+      { kind: "url", url: "https://example.com/design", title: "Design doc" },
+      { kind: "url", url: "http://localhost:3000/", title: "" },
+      { kind: "path", machine: "@local", path: "~/work/api", title: "API" },
+      { kind: "path", machine: "dev.example", path: "/srv/data", title: "" },
+      {
+        kind: "path",
+        machine: "old.example",
+        path: "~/legacy",
+        title: "Old serve",
+      },
+      { kind: "path", machine: "gone.example", path: "/srv", title: "Gone" },
+    ],
+    failed: false,
+    machines: [
+      { target: "@local", label: "Local" },
+      { target: "dev.example", label: "dev" },
+      { target: "old.example", label: "old" },
+    ],
+    defaultMachine: "@local",
+    machineOf,
+    cannotDo: (item, action) => cannotDo(item, action, machineOf),
+    onOpen: fn(),
+    onCopy: fn(),
+    onAdd: fn(async () => undefined),
+    onRemove: fn(async () => undefined),
+    onCancel: fn(),
+  },
+} satisfies Meta<typeof WorkspaceContextDialog>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+/** 開いたところ。古い kisui serve のマシン・一覧に無いマシンのパスを選ぶと、Key footer から open が消える。 */
+export const Default: Story = {};
+
+/** まだ何も登録していない。 */
+export const Empty: Story = { args: { items: [] } };
+
+/** 読めなかった。 */
+export const Failed: Story = { args: { items: undefined, failed: true } };

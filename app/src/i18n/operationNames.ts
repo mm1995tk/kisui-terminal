@@ -57,6 +57,7 @@ const OPERATION_NAME_KEYS: readonly Key[] = [
   "clipboardAsk.title",
   "clipboardAsk.history.title",
   "mascot.title",
+  "workspaceContext.title",
   "transfer.write.title",
   "transfer.read.title",
   "newTab.title",

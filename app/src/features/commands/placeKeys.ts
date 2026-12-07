@@ -1,7 +1,7 @@
 // 場所のキー（docs/key-design.md の 5 章）の定義。ファイルツリー・CHANGES・動画のペイン・画像のペイン・Dialog（ダイアログ）の
 // キーを、リーダーの木（commands.ts）と同じ流儀で、ここ 1 か所に書く。`?` の一覧（KeyListDialog.tsx）はこの表から作る。
 // 実際にキーを受ける判定は、場所ごとのファイル（features/file-tree/keys.ts・features/changes/keys.ts・features/terminal/media.ts・ui/main-window/content/media/imageView.ts・
-// features/sessions/machineList.ts・features/browser/bookmarks.ts・features/clipboard/history.ts・ui/main-window/workspaces/switcherKey.ts・
+// features/sessions/machineList.ts・features/browser/bookmarks.ts・features/workspace-context/items.ts・features/clipboard/history.ts・ui/main-window/workspaces/switcherKey.ts・
 // ui/main-window/tab-window/terminalWindowKey.ts・ui/main-window/tab-window/dbWindowKey.ts・ui/main-window/tab-window/browserWindowKey.ts・features/db/keys.ts）にあり、
 // placeKeys.test.ts（Workspace switcher は switcherKey.test.ts、ターミナルのタブの Dialog は terminalWindowKey.test.ts、DB のタブの Dialog は dbWindowKey.test.ts、ブラウザのタブの Dialog は browserWindowKey.test.ts）が「表に書いたキーを、その場所の判定が受ける」ことを確かめる。だから案内と受けるキーはずれない。
 // Dialog の Key footer（共通フッタ）に出す今効く操作も、ここの表の行から作る（placeItem。決まりは docs/design/ui-ux-review.md の「ヒントとヘルプ」）。
@@ -22,6 +22,7 @@ export type Place =
   | "machines"
   | "list"
   | "bookmarks"
+  | "workspaceContext"
   | "picker"
   | "dbPicker"
   | "switcher"
@@ -204,6 +205,32 @@ const buildPlaceKeys = (): Record<Place, PlaceKeys> => ({
       row("Ctrl+D", T("place.bookmarks.delete"), []),
       row("?", T("place.bookmarks.help")),
       row("Esc", T("place.row.close"), []),
+    ],
+  },
+  // Workspace context の一覧（リーダーの r。#607）。判定は features/workspace-context/items.ts の contextKey
+  workspaceContext: {
+    title: T("place.workspaceContext.title"),
+    lead: T("place.workspaceContext.lead"),
+    rows: [
+      row("j k / ↓ ↑", T("place.row.nextPrev"), [
+        "j",
+        "k",
+        "ArrowDown",
+        "ArrowUp",
+      ]),
+      row("g G / Home End", T("place.row.firstLast"), [
+        "g",
+        "G",
+        "Home",
+        "End",
+      ]),
+      row("Enter", T("place.workspaceContext.open")),
+      row("o", T("place.workspaceContext.external")),
+      row("y", T("place.workspaceContext.copy")),
+      row("a", T("place.workspaceContext.add")),
+      row("d", T("place.workspaceContext.remove")),
+      row("Esc", T("place.row.close"), []),
+      row("?", T("place.row.keyList")),
     ],
   },
   // 一覧から 1 つ選ぶ Dialog（マシン・移す先のワークスペース・ワークスペースの種類・キャラクター）。判定は features/sessions/machineList.ts の pickerKey
@@ -524,6 +551,7 @@ export function placeKeys(): Record<Place, PlaceKeys> {
 const WINDOW_PLACES = new Set<Place>([
   "machines",
   "bookmarks",
+  "workspaceContext",
   "picker",
   "dbPicker",
   "switcher",

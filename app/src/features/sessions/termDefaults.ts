@@ -27,6 +27,9 @@ export interface TermDefaults {
 /** workspace.create の startDir・shell と、term.create・term.restart の shell を受けられる kisui serve の印。 */
 export const TERM_DEFAULTS_CAPABILITY = "workspace.create.shell";
 
+/** workspace.create の requireDir（dir のフォルダでだけ始め、使えなければ断る。Workspace context のパスを開く。#607）を受けられる kisui serve の印。 */
+export const REQUIRE_DIR_CAPABILITY = "workspace.create.requireDir";
+
 /** 設定のうち、ここで使う部分（殻の config_gui の結果）。 */
 export interface TermDefaultsConfig {
   machines: readonly ConfigMachine[];

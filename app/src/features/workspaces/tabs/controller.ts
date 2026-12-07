@@ -463,6 +463,40 @@ export function createTabs(deps: {
   }
 
   /**
+   * ワークスペース gid に、マシン target のフォルダ dir でだけ始めるターミナルのタブを足して出す（Workspace context のパスを開く。#607）。
+   * dir は絶対パスか ~・~/…（そのマシンの kisui serve がホームに直す）。フォルダでなければ、ほかのフォルダでは始めずに、理由を伝える
+   * （今のタブの cwd も、マシンの start_dir も使わない）。つながっていないマシン・古い kisui serve のマシンでも、理由を伝えて作らない。
+   * 作ったタブの key を返す（作れなければ undefined）。
+   */
+  async function newTerminalTabAt(
+    gid: string,
+    target: string,
+    dir: string,
+  ): Promise<string | undefined> {
+    const s = sessions()[target];
+    if (!s || states()[target]?.kind !== "connected") {
+      cannot(
+        T("err.tab.add", { machine: labelOf(target) }),
+        T("cannot.tab.disconnected", { machine: labelOf(target) }),
+      );
+      return undefined;
+    }
+    const id = await createMachineWorkspace(
+      target,
+      "err.tab.add",
+      (id) => {
+        setGws((x) => addTerm(x, gid, target, id));
+        setTabs((t) => showTab(t, gid, null));
+      },
+      undefined,
+      undefined,
+      undefined,
+      dir,
+    );
+    return id === undefined ? undefined : termKey(target, id);
+  }
+
+  /**
    * Workspace switcher の「タブを作る」入力欄で決めた：ワークスペース gid の machine に、name の名前のターミナルのタブを作る（空ならマシンの自動の名前）。
    * 名前の決まりに合わなければ、何も作らず理由を返す。作れたら、作ったタブの key（作れなければ undefined）を、待てる形で返す。
    */
@@ -718,12 +752,14 @@ export function createTabs(deps: {
     closeTabMachinePicker: () => setPickingFor(null),
     addWorkspaceTab,
     newTerminalTab,
+    newTerminalTabAt,
     createNamedTerminalTab,
     openNewBrowserTabIn,
     /** Workspace switcher の、作るタブの種類の「DB」：接続を選ぶ Dialog を出す。選んだ接続のタブは、ワークスペース gid に入る（今いるワークスペースは、選ぶまで変えない） */
     openDbPickerIn: (gid: string) => deps.db.openPicker(gid),
     newBrowserTab,
     newBrowserTabAt,
+    browserOrigin,
     openBrowserTab,
     currentTabKey,
     stepTab,

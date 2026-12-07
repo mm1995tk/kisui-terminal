@@ -184,10 +184,20 @@ func (w *wsManager) tracksGit(id string) bool {
 // コマンドを動かすペインは、終わっても閉じない（terminal.keepOnExit）。
 // 名前はほかのペインと重なれば、ワークスペースを作らずに断る（kisui pane split --name と同じ決まり）。
 // シェルが使えなければ、ワークスペースを作らずに断る。
-func (w *wsManager) create(from, dir, startDir string, cmd tabCommand) (id, termID string, err error) {
+//
+// requireDir（Workspace context のパスを開くとき。#607）なら、dir のフォルダでだけ始める：dir の ~ と ~/x をこのマシンのホームに直し、
+// 絶対パスのフォルダでなければ、ワークスペースを作らずに断る（ほかのフォルダでは始めない。from と startDir は使わない。shell.go の requiredDir）。
+func (w *wsManager) create(from, dir, startDir string, requireDir bool, cmd tabCommand) (id, termID string, err error) {
 	env, err := validCommand(cmd.argv, cmd.env)
 	if err != nil {
 		return "", "", rpc.Errorf(rpc.CodeInvalidParams, "%v", err)
+	}
+	if requireDir {
+		d, derr := requiredDir(dir)
+		if derr != nil {
+			return "", "", derr
+		}
+		dir = d
 	}
 	if cmd.shell != "" {
 		if _, err := w.checkShell(cmd.shell); err != nil {
@@ -207,22 +217,28 @@ func (w *wsManager) create(from, dir, startDir string, cmd tabCommand) (id, term
 	}
 	w.recomputeMu.Lock()
 	defer w.recomputeMu.Unlock()
-	// dir（GUI が、今のタブのフォルダを引き継ぐために送る）が絶対パスのフォルダなら、そこで始める。そうでなければ start_dir
-	if !filepath.IsAbs(dir) {
-		dir = ""
-	} else if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
-		dir = ""
-	}
-	if d := w.paneCwd(from, ""); d != "" {
-		dir = d
-	}
-	if dir == "" {
-		dir = usableDir(startDir)
-	}
-	if dir == "" {
-		dir = w.startDir()
+	if !requireDir {
+		dir = w.firstDir(from, dir, startDir)
 	}
 	return w.createLocked(newWorkspaceID(), dir, "", tabCommand{argv: cmd.argv, env: env, name: name, shell: cmd.shell, ancestors: cmd.ancestors})
+}
+
+// firstDir は、requireDir でないときに、最初のターミナルを始めるフォルダを決める（recomputeMu を持って呼ぶ）。
+// 順は、from のフォーカスしているペインのシェルの cwd → dir（絶対パスのフォルダのとき）→ startDir → start_dir。
+// requireDir のときは通さない（requiredDir が確かめたフォルダのほかでは始めないため）。
+func (w *wsManager) firstDir(from, dir, startDir string) string {
+	if d := w.paneCwd(from, ""); d != "" {
+		return d
+	}
+	if filepath.IsAbs(dir) {
+		if fi, err := os.Stat(dir); err == nil && fi.IsDir() {
+			return dir
+		}
+	}
+	if d := usableDir(startDir); d != "" {
+		return d
+	}
+	return w.startDir()
 }
 
 // tabCommand は、新しいワークスペースの最初のターミナルで動かすコマンド（空ならシェル）と、その環境変数（"NAME=value"）・名前、
@@ -671,6 +687,8 @@ func (ss *session) workspaceRequest(req *rpc.Message) (res any, err error, handl
 			// StartDir・Shell は、Window が手元の設定から渡す、マシンの始めのフォルダとシェル（shell.go。#485）
 			StartDir string `json:"startDir"`
 			Shell    string `json:"shell"`
+			// RequireDir は、dir のフォルダでだけ始める指定（#607。使えなければ断る。CapCreateRequireDir）
+			RequireDir bool `json:"requireDir"`
 			// Argv・Env・Name は kisui pane open（#343）：最初のターミナルで動かすコマンドと、そのペインの名前
 			Argv []string `json:"argv"`
 			Env  []string `json:"env"`
@@ -681,7 +699,7 @@ func (ss *session) workspaceRequest(req *rpc.Message) (res any, err error, handl
 		if len(req.Params) > 0 {
 			_ = json.Unmarshal(req.Params, &cp) // 形が違えば dir 無し（start_dir）
 		}
-		id, termID, err := w.create(cp.From, cp.Dir, cp.StartDir, tabCommand{argv: cp.Argv, env: cp.Env, name: cp.Name, shell: cp.Shell, ancestors: w.srv.adoptLineage(cp.Ancestry)})
+		id, termID, err := w.create(cp.From, cp.Dir, cp.StartDir, cp.RequireDir, tabCommand{argv: cp.Argv, env: cp.Env, name: cp.Name, shell: cp.Shell, ancestors: w.srv.adoptLineage(cp.Ancestry)})
 		if err != nil {
 			return nil, err, true
 		}

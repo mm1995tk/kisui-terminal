@@ -256,7 +256,7 @@ export function createWorkspaces(deps: {
   /**
    * マシンにワークスペース（ターミナルのタブ）を 1 つ作り、place で GUI の記録に入れ、フォーカスして、ターミナルにキーを向ける。
    * 記録には、マシンの一覧の知らせより先に入れてよい（二重には入らない）。作れなければ errKey の題で理由を伝える。
-   * ワークスペースを作る（リーダーの w の Dialog の n）・ターミナルのタブを足す（「+」・t n）の共通の部分。from（今のタブ）があれば、そのフォーカスしているペインの cwd でシェルを始める（from を知らない古い kisui serve は、dir のフォルダで始める）。name があれば、その名前にする。作ったワークスペースの id を返す（作れなければ undefined）。
+   * ワークスペースを作る（リーダーの w の Dialog の n）・ターミナルのタブを足す（「+」・t n）の共通の部分。from（今のタブ）があれば、そのフォーカスしているペインの cwd でシェルを始める（from を知らない古い kisui serve は、dir のフォルダで始める）。name があれば、その名前にする。onlyDir（Workspace context のパス。#607）があれば、dir と from を使わず、そのフォルダでだけ始める（フォルダでなければ、ほかのフォルダでは始めずに理由を伝える）。作ったワークスペースの id を返す（作れなければ undefined）。
    */
   async function createMachineWorkspace(
     target: string,
@@ -265,12 +265,16 @@ export function createWorkspaces(deps: {
     dir?: string,
     name?: string,
     from?: WorkspaceId,
+    onlyDir?: string,
   ): Promise<WorkspaceId | undefined> {
     const s = sessions()[target];
     if (!s) return undefined;
     setFocusError(null);
     try {
-      const { id } = await s.createWorkspace(dir, undefined, from);
+      const { id } =
+        onlyDir === undefined
+          ? await s.createWorkspace(dir, undefined, from)
+          : await s.createWorkspaceAt(onlyDir);
       // 名前（空でなければ）は、ターミナルのタブの名前＝マシンのワークスペースの名前。付けられなくても、タブは作ってある
       if (name?.trim()) {
         try {

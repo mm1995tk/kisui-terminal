@@ -572,6 +572,13 @@ export interface Requests {
       from?: WorkspaceId;
       startDir?: string;
       shell?: string;
+      /**
+       * true なら、dir のフォルダでだけ始める（Workspace context のパスを開く。#607）。dir の ~ と ~/x は、そのマシンのホームに直す。
+       * 絶対パスのフォルダでなければ、ほかのフォルダでは始めずに invalid_params（data は {reason: "dir", why: "form" | "missing"}）。
+       * from と startDir は使わない。capabilities に "workspace.create.requireDir" がある serve だけが受ける（古い serve は無視して
+       * start_dir で始めるので、送る前に確かめる）
+       */
+      requireDir?: boolean;
       argv?: string[];
       env?: string[];
       name?: string;
