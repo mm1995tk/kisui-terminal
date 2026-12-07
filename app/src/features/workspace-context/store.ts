@@ -126,6 +126,9 @@ export function createWorkspaceContext(deps: {
     machine: string;
   } | null>(null);
 
+  /** 一覧の Dialog を開いた・閉じた回数。殻の答えを待つ間に、開いていた Dialog が閉じた（開き直した）かを、openMemo が見分ける */
+  let shown = 0;
+
   /** 書き換えた回数（change のたびに進む）。読んでいる間に書き換えたかを、read が見分ける */
   let edits = 0;
 
@@ -193,6 +196,7 @@ export function createWorkspaceContext(deps: {
 
   /** 一覧の Dialog を閉じ、キーをターミナル（ブラウザのタブを出していればそのページ）に戻す。 */
   function closeDialog() {
+    shown++;
     setDialog(null);
     focusTerminal();
   }
@@ -305,6 +309,8 @@ export function createWorkspaceContext(deps: {
    * 開けなければ理由（error。一覧が出す）。
    * 殻の答えを待つ間（ログインシェルに $EDITOR を聞くので、プロファイルが重いと数秒かかる）に重ねて呼ばれたら、何もしない
    * （同じメモのタブを 2 つ作らないため）。
+   * 答えを待つ間に一覧の Dialog が閉じたら（開き直したものも含む）、答えは捨てる（あとで開いた Dialog を閉じたり、
+   * 前のワークスペースにタブを足したりしないため）。
    */
   async function openMemo(
     item: ContextItem,
@@ -313,6 +319,7 @@ export function createWorkspaceContext(deps: {
     const d = untrack(dialog);
     if (!d || item.kind !== "memo" || memoOpening) return { kind: "done" };
     memoOpening = true;
+    const at = shown;
     let r: unknown;
     try {
       r = await os.memo(item.id, mode);
@@ -324,6 +331,7 @@ export function createWorkspaceContext(deps: {
     } finally {
       memoOpening = false;
     }
+    if (shown !== at) return { kind: "done" };
     const got = memoOpenFrom(r);
     if (!got)
       return {
@@ -332,7 +340,7 @@ export function createWorkspaceContext(deps: {
       };
     if (got.kind === "text")
       return { kind: "text", item, ...memoShownText(got.text) };
-    if (untrack(dialog)) closeDialog();
+    closeDialog();
     // 作れなかった理由は、タブを作る側が伝える
     void deps.runLocal(d.id, got.argv);
     return { kind: "done" };
@@ -369,6 +377,7 @@ export function createWorkspaceContext(deps: {
         );
         return;
       }
+      shown++;
       setDialog(g);
       read().catch(() => {});
     },

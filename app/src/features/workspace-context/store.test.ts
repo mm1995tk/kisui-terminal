@@ -413,4 +413,30 @@ describe("Workspace context のメモの二度押し（#612）", () => {
     assert.equal(asked, 1);
     assert.deepEqual(ran, [[GID, ["/bin/sh"]]]);
   });
+
+  it("殻の答えを待つ間に Dialog を閉じて開き直したら、答えは捨てる", async () => {
+    const memo: ContextItem = {
+      kind: "memo",
+      id: "m0123456789abcdef",
+      title: "",
+    };
+    const fake = slowOs([memo]);
+    let answer: (() => void) | undefined;
+    fake.os.memo = () =>
+      new Promise((resolve) => {
+        answer = () => resolve({ kind: "run", argv: ["/bin/sh"] });
+      });
+    const ran: [string, string[]][] = [];
+    const ctx = start(fake.os, { ran });
+    ctx.openDialog();
+    await settle();
+    const first = ctx.openMemo(memo, "edit");
+    ctx.closeDialog();
+    ctx.openDialog();
+    await settle();
+    answer?.();
+    assert.deepEqual(await first, { kind: "done" });
+    assert.deepEqual(ran, []);
+    assert.notEqual(ctx.dialog(), null);
+  });
 });
