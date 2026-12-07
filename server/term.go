@@ -308,6 +308,24 @@ func (m *termManager) start(a termStart) (*terminal, error) {
 	return t, nil
 }
 
+// startDirFor は、term.create で足すペインを始めるフォルダ。ワークスペースが無ければ not_found。
+//   - p.Dir がある（#610）：そのフォルダでだけ始める。絶対パスのフォルダでなければ、ほかのフォルダでは始めずに断る（shell.go の requiredDir）。
+//   - 無い：分けるペイン target（split.target）のシェルの cwd。split が無い（古い Window）・ターミナルでないペインを分けるときは、
+//     フォーカスしているペインの cwd（focus.go の paneDir）。
+func (m *termManager) startDirFor(p termCreateParams, target string) (string, *rpc.Error) {
+	if p.Dir != nil {
+		if !m.srv.ws.has(p.WorkspaceID) {
+			return "", rpc.Errorf(rpc.CodeNotFound, "no such workspace: %s", p.WorkspaceID)
+		}
+		return requiredDir(*p.Dir)
+	}
+	dir, ok := m.srv.ws.paneDir(p.WorkspaceID, target)
+	if !ok {
+		return "", rpc.Errorf(rpc.CodeNotFound, "no such workspace: %s", p.WorkspaceID)
+	}
+	return dir, nil
+}
+
 // create は term.create。ワークスペースにターミナルのペインを足す。
 func (m *termManager) create(p termCreateParams) (any, error) {
 	if p.Cols <= 0 || p.Rows <= 0 || p.Cols > maxTermDim || p.Rows > maxTermDim {
@@ -327,25 +345,9 @@ func (m *termManager) create(p termCreateParams) (any, error) {
 			return nil, rpc.Errorf(rpc.CodeInvalidParams, "split.target is required")
 		}
 	}
-	// 始めるフォルダは、分けるペイン（split.target）のシェルの cwd。split が無い（古い Window）・ターミナルでないペインを
-	// 分けるときは、フォーカスしているペインの cwd（focus.go の paneDir）
-	// dir があれば（#610）、そのフォルダでだけ始める（使えなければ、ほかのフォルダでは始めずに断る）
-	var dir string
-	if p.Dir != nil {
-		if !m.srv.ws.has(p.WorkspaceID) {
-			return nil, rpc.Errorf(rpc.CodeNotFound, "no such workspace: %s", p.WorkspaceID)
-		}
-		d, derr := requiredDir(*p.Dir)
-		if derr != nil {
-			return nil, derr
-		}
-		dir = d
-	} else {
-		d, ok := m.srv.ws.paneDir(p.WorkspaceID, want.Target)
-		if !ok {
-			return nil, rpc.Errorf(rpc.CodeNotFound, "no such workspace: %s", p.WorkspaceID)
-		}
-		dir = d
+	dir, derr := m.startDirFor(p, want.Target)
+	if derr != nil {
+		return nil, derr
 	}
 	// 足す場所を決めるのと作るのを、recompute と同じロックで 1 つずつにする
 	m.srv.ws.recomputeMu.Lock()
