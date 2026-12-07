@@ -41,10 +41,13 @@ type Off = () => void;
 /** 中継できる要求（殻の detached_term.rs の METHODS と同じ。term.cd は中継しない）。 */
 export type RelayMethod = Exclude<TermMethod, "term.cd"> | "media.read";
 
-/** Detached Window の画面から、Main Window の画面へ。 */
 export type FromDetached =
-  /** 画面が動き出した。タブの状態を送ってほしい */
-  | { kind: "hello" }
+  /** Detached Window の画面から、Main Window の画面へ。 */
+  /**
+   * 画面が動き出した。タブの状態を送ってほしい。client は、この画面（読み込み 1 回分）を見分ける文字。Main Window の画面は、
+   * 要求の返事に、頼んだ画面の client を付けて返す
+   */
+  | { kind: "hello"; client: string }
   /** kisui serve への要求。返事は、同じ id の reply で届く */
   | { kind: "request"; id: number; method: RelayMethod; params: unknown }
   /** term.ack（画面が seq までの出力を書き終えた） */
@@ -59,8 +62,12 @@ export type ToDetached =
   | { kind: "state"; workspace: TermLayout | null; connected: boolean }
   /** タブに足したターミナル（term.create の返事で分かったもの）。状態より先に返事が届いても、そのターミナルにつなげるように送る */
   | { kind: "pane"; id: TermId }
-  | { kind: "reply"; id: number; result: unknown }
-  | { kind: "reply"; id: number; error: ErrorObject }
+  /**
+   * 要求の返事。client は、頼んだ画面の client（hello で名乗ったもの）。画面は、自分のものでない返事を捨てる
+   * （画面が読み込み直されると、要求の id はまた 1 から始まるので、id だけでは前の画面の要求の返事と見分けられない）
+   */
+  | { kind: "reply"; id: number; client: string; result: unknown }
+  | { kind: "reply"; id: number; client: string; error: ErrorObject }
   /** ターミナルの通知（term.output・term.exit・term.title）。そのタブのターミナルのものだけ */
   | ({ kind: "event" } & TermEvent)
   /** そのマシンにつなぎ直した。画面の状態を取り直す */
@@ -160,9 +167,18 @@ export class DetachedTermClient implements TermPort {
   private readonly connectedHandlers = new Set<() => void>();
   private off?: Off;
   private disposed = false;
+  /** start() で hello を送ったか。それまでは要求を出せない（返事の宛先を、Main Window の画面がまだ知らない） */
+  private started = false;
+  /** この画面（読み込み 1 回分）を見分ける文字。前の画面の要求への遅れた返事を、自分の要求の返事と取り違えないために使う */
+  private readonly me: string;
 
-  constructor(os: DetachedTermOs) {
+  constructor(
+    os: DetachedTermOs,
+    /** この画面を見分ける文字（テストで決めるためのもの。省くと作る） */
+    client: string = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`,
+  ) {
     this.os = os;
+    this.me = client;
     this.out = new Batcher<FromDetached>(
       async (batch) => {
         const refused = await os.send(batch);
@@ -193,7 +209,8 @@ export class DetachedTermClient implements TermPort {
       return;
     }
     this.off = off;
-    this.out.push({ kind: "hello" });
+    this.started = true;
+    this.out.push({ kind: "hello", client: this.me });
   }
 
   /** 聞くのをやめ、待っている要求を失敗させる。 */
@@ -211,6 +228,8 @@ export class DetachedTermClient implements TermPort {
     params: Requests[M]["params"],
   ): Promise<Requests[M]["result"]> {
     if (this.disposed) return Promise.reject(new Error("the relay is closed"));
+    if (!this.started)
+      return Promise.reject(new Error("the relay has not started"));
     const id = this.nextId++;
     return new Promise((resolve, reject) => {
       this.pending.set(id, {
@@ -227,7 +246,7 @@ export class DetachedTermClient implements TermPort {
   }
 
   ackTerm(termId: TermId, seq: number): void {
-    if (this.disposed) return;
+    if (this.disposed || !this.started) return;
     this.out.push({ kind: "ack", termId, seq });
   }
 
@@ -264,7 +283,8 @@ export class DetachedTermClient implements TermPort {
           h({ workspace: m.workspace, connected: m.connected });
         return;
       case "reply":
-        this.settle(m.id, m);
+        // 前の画面（読み込み直す前）の要求への返事は捨てる
+        if (m.client === this.me) this.settle(m.id, m);
         return;
       case "event": {
         const e = { method: m.method, params: m.params } as TermEvent;
@@ -337,10 +357,9 @@ interface Entry {
   /** 画面が動き出して、状態を頼んできたか（それまでは、状態も出力も送らない。画面は聞いていない） */
   ready: boolean;
   /**
-   * 画面が動き出した回数（hello のたびに進める）。画面が読み込み直されると、要求の id はまた 1 から始まるので、
-   * 読み込み直す前の要求への遅れた返事を、同じ id の新しい要求の返事として渡さないために使う
+   * 今の画面が hello で名乗った client。画面が読み込み直されると替わる。要求の返事には、頼んだ画面の client を付ける
    */
-  epoch: number;
+  client?: string;
   /** タブのターミナル（最後に送った状態と、term.create の返事で足した分）。出力を渡すかを決める */
   terms: Set<TermId>;
   /** 最後に送った状態（同じ状態を送り直さない） */
@@ -393,7 +412,6 @@ export class TermRelay {
       label,
       out: new Batcher<ToDetached>((batch) => this.os.deliver(label, batch)),
       ready: false,
-      epoch: 0,
       terms: new Set(),
     };
     this.entries.set(key, entry);
@@ -410,7 +428,7 @@ export class TermRelay {
       switch (m.kind) {
         case "hello":
           entry.ready = true;
-          entry.epoch++;
+          entry.client = m.client;
           entry.sent = undefined;
           this.sendState(entry);
           break;
@@ -510,12 +528,15 @@ export class TermRelay {
     method: RelayMethod,
     params: unknown,
   ): void {
-    const epoch = entry.epoch;
+    // 頼んだ画面（hello で名乗った client）。hello の前の要求は、返す先が分からないので受けない
+    const client = entry.client;
+    if (client === undefined) return;
     const reply = (r: { result: unknown } | { error: ErrorObject }) => {
       // 返事を待つ間に、タブが Main Window に戻った・Window が閉じたら、渡す先はもう無い。画面が読み込み直されていたら
-      // （hello がもう一度来た）、頼んだ画面はもう無い
-      if (this.current(entry) && entry.epoch === epoch)
-        entry.out.push({ kind: "reply", id, ...r });
+      // （別の client の hello が来た）、頼んだ画面はもう無い。ここを通ったあとに読み込み直された分（送る順番を待っている返事・
+      // 新しい画面の hello が届く前の返事）は、返事に付けた client を見て、新しい画面が捨てる
+      if (this.current(entry) && entry.client === client)
+        entry.out.push({ kind: "reply", id, client, ...r });
     };
     const s = this.session(entry.machine);
     if (!s) {

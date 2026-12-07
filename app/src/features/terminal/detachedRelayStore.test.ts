@@ -114,7 +114,7 @@ describe("createTermRelay", () => {
 
     shell.moved({ machine: "m1", workspace: "w1", label: "d1" });
     assert.equal(relay.holder("m1", "w1"), "d1");
-    shell.from([{ kind: "hello" }]);
+    shell.from([{ kind: "hello", client: "c1" }]);
     a.emit(output);
     await settle();
     assert.deepEqual(shell.delivered, [

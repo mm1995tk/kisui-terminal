@@ -158,7 +158,7 @@ async function fakePair(
       return () => main.connect(() => {});
     },
   };
-  const client = new DetachedTermClient(os);
+  const client = new DetachedTermClient(os, "c1");
   const states: DetachedTermState[] = [];
   client.onState((s) => states.push(s));
   await client.start();
@@ -261,7 +261,7 @@ describe("TermRelay（Main Window の画面の側）", () => {
     await settle();
     assert.deepEqual(main.delivered, []);
 
-    main.relay.fromDetached("d1", [{ kind: "hello" }]);
+    main.relay.fromDetached("d1", [{ kind: "hello", client: "c1" }]);
     await settle();
     assert.deepEqual(main.delivered, [
       {
@@ -285,7 +285,7 @@ describe("TermRelay（Main Window の画面の側）", () => {
   it("そのタブのターミナルの通知だけを、届いた順に渡す。ほかのタブ・ほかのマシンのものは渡さない", async () => {
     const main = fakeMain();
     main.relay.moved({ machine: "m1", workspace: "w1", label: "d1" });
-    main.relay.fromDetached("d1", [{ kind: "hello" }]);
+    main.relay.fromDetached("d1", [{ kind: "hello", client: "c1" }]);
     await settle();
     main.delivered.length = 0;
     main.relay.termEvent("m1", output("t1", 1, "a"));
@@ -312,7 +312,7 @@ describe("TermRelay（Main Window の画面の側）", () => {
   it("ワークスペースの一覧が変わったら状態を渡し直す。ペインに関わらない変化では渡し直さない", async () => {
     const main = fakeMain();
     main.relay.moved({ machine: "m1", workspace: "w1", label: "d1" });
-    main.relay.fromDetached("d1", [{ kind: "hello" }]);
+    main.relay.fromDetached("d1", [{ kind: "hello", client: "c1" }]);
     await settle();
     main.delivered.length = 0;
     // ブランチが変わっただけ・ほかのタブが変わっただけ
@@ -345,7 +345,7 @@ describe("TermRelay（Main Window の画面の側）", () => {
       new RpcError({ code: ErrorCode.NotFound, message: "no such terminal" });
     main.relay.moved({ machine: "m1", workspace: "w1", label: "d1" });
     main.relay.fromDetached("d1", [
-      { kind: "hello" },
+      { kind: "hello", client: "c1" },
       {
         kind: "request",
         id: 7,
@@ -367,10 +367,11 @@ describe("TermRelay（Main Window の画面の側）", () => {
     ]);
     assert.deepEqual(main.serve.acks, [{ termId: "t1", seq: 42 }]);
     assert.deepEqual(main.sent().slice(1), [
-      { kind: "reply", id: 7, result: {} },
+      { kind: "reply", id: 7, client: "c1", result: {} },
       {
         kind: "reply",
         id: 8,
+        client: "c1",
         error: {
           code: ErrorCode.NotFound,
           message: "no such terminal",
@@ -384,13 +385,15 @@ describe("TermRelay（Main Window の画面の側）", () => {
     const main = fakeMain();
     main.relay.moved({ machine: "m1", workspace: "w1", label: "d1" });
     main.relay.fromDetached("d1", [
+      { kind: "hello", client: "c1" },
       { kind: "request", id: 1, method: "term.list", params: {} },
     ]);
     await settle();
-    assert.deepEqual(main.sent(), [
+    assert.deepEqual(main.sent().slice(1), [
       {
         kind: "reply",
         id: 1,
+        client: "c1",
         result: { terms: [info("t1", "w1"), info("t2", "w1")] },
       },
     ]);
@@ -400,7 +403,7 @@ describe("TermRelay（Main Window の画面の側）", () => {
     const main = fakeMain();
     main.relay.moved({ machine: "m1", workspace: "w1", label: "d1" });
     main.relay.fromDetached("d1", [
-      { kind: "hello" },
+      { kind: "hello", client: "c1" },
       {
         kind: "request",
         id: 1,
@@ -418,7 +421,12 @@ describe("TermRelay（Main Window の画面の側）", () => {
         .map((m) => (m.kind === "event" ? "event" : m)),
       [
         { kind: "pane", id: "t3" },
-        { kind: "reply", id: 1, result: { termId: "t3", pid: 3, cwd: "/w" } },
+        {
+          kind: "reply",
+          id: 1,
+          client: "c1",
+          result: { termId: "t3", pid: 3, cwd: "/w" },
+        },
         "event",
       ],
     );
@@ -433,7 +441,7 @@ describe("TermRelay（Main Window の画面の側）", () => {
     main.list.m1 = [];
     main.relay.listChanged("m1");
     main.relay.fromDetached("d1", [
-      { kind: "hello" },
+      { kind: "hello", client: "c1" },
       {
         kind: "request",
         id: 1,
@@ -448,6 +456,7 @@ describe("TermRelay（Main Window の画面の側）", () => {
       {
         kind: "reply",
         id: 1,
+        client: "c1",
         error: { code: ErrorCode.InternalError, message: "not connected" },
       },
     ]);
@@ -470,7 +479,7 @@ describe("TermRelay（Main Window の画面の側）", () => {
   it("タブが閉じた（つながっている kisui serve の一覧から消えた）ら、持っている Window を閉じる", async () => {
     const main = fakeMain();
     main.relay.moved({ machine: "m1", workspace: "w1", label: "d1" });
-    main.relay.fromDetached("d1", [{ kind: "hello" }]);
+    main.relay.fromDetached("d1", [{ kind: "hello", client: "c1" }]);
     await settle();
     main.delivered.length = 0;
     main.list.m1 = [workspace("w2", ["t9"])];
@@ -484,7 +493,7 @@ describe("TermRelay（Main Window の画面の側）", () => {
     main.relay.moved({ machine: "m1", workspace: "w1", label: null });
     assert.equal(main.relay.holder("m1", "w1"), undefined);
     assert.equal(main.changes(), 2);
-    main.relay.fromDetached("d1", [{ kind: "hello" }]);
+    main.relay.fromDetached("d1", [{ kind: "hello", client: "c1" }]);
     main.relay.termEvent("m1", output("t1", 1, "a"));
     await settle();
     assert.equal(main.delivered.length, 1);
@@ -508,6 +517,7 @@ describe("TermRelay（Main Window の画面の側）", () => {
     main.serve.handlers["term.attach"] = () => new Promise((r) => (answer = r));
     main.relay.moved({ machine: "m1", workspace: "w1", label: "d1" });
     main.relay.fromDetached("d1", [
+      { kind: "hello", client: "c1" },
       {
         kind: "request",
         id: 1,
@@ -516,6 +526,7 @@ describe("TermRelay（Main Window の画面の側）", () => {
       },
     ]);
     await settle();
+    main.delivered.length = 0;
     main.relay.moved({ machine: "m1", workspace: "w1", label: null });
     answer!({ seq: 0, snapshot: "", cols: 80, rows: 24 });
     await settle();
@@ -526,7 +537,7 @@ describe("TermRelay（Main Window の画面の側）", () => {
 describe("DetachedTermClient（Detached Window の画面の側）と TermRelay をつないで", () => {
   it("動き出したら状態を頼み、受け取る", async () => {
     const { states, sentBatches } = await fakePair();
-    assert.deepEqual(sentBatches, [[{ kind: "hello" }]]);
+    assert.deepEqual(sentBatches, [[{ kind: "hello", client: "c1" }]]);
     assert.deepEqual(states, [
       { workspace: { id: "w1", terms: ["t1", "t2"] }, connected: true },
     ]);
@@ -592,7 +603,7 @@ describe("DetachedTermClient（Detached Window の画面の側）と TermRelay �
       },
       onMessages: async () => () => {},
     };
-    const client = new DetachedTermClient(os);
+    const client = new DetachedTermClient(os, "c1");
     await client.start();
     await assert.rejects(client.request("term.list", {}), /no terminal tab/);
     client.dispose();
@@ -671,10 +682,16 @@ describe("TermRelay：Detached Window の画面が読み込み直されたとき
       method: "term.attach",
       params: { termId },
     });
-    main.relay.fromDetached("d1", [{ kind: "hello" }, attach("t1")]);
+    main.relay.fromDetached("d1", [
+      { kind: "hello", client: "c1" },
+      attach("t1"),
+    ]);
     await settle();
     // 画面が読み込み直され、同じ id で別の要求を出す
-    main.relay.fromDetached("d1", [{ kind: "hello" }, attach("t2")]);
+    main.relay.fromDetached("d1", [
+      { kind: "hello", client: "c2" },
+      attach("t2"),
+    ]);
     await settle();
     main.delivered.length = 0;
     answers[0]!({ seq: 111, snapshot: "", cols: 80, rows: 24 });
@@ -686,8 +703,85 @@ describe("TermRelay：Detached Window の画面が読み込み直されたとき
       {
         kind: "reply",
         id: 1,
+        client: "c2",
         result: { seq: 222, snapshot: "", cols: 80, rows: 24 },
       },
     ]);
+  });
+});
+
+describe("DetachedTermClient：画面が読み込み直されたとき", () => {
+  /** 殻の代わり。送られたものを覚え、渡す口を返す。 */
+  function fakeShell() {
+    const sent: FromDetached[] = [];
+    let deliver: ((messages: ToDetached[]) => void) | undefined;
+    const os: DetachedTermOs = {
+      send: async (messages) => {
+        sent.push(...messages);
+        return [];
+      },
+      onMessages: async (h) => {
+        deliver = h;
+        return () => (deliver = undefined);
+      },
+    };
+    return { os, sent, deliver: (m: ToDetached[]) => deliver?.(m) };
+  }
+
+  it("前の画面の要求への返事（同じ id でも、付いている client が違う）は捨てる。送る順番を待っていた返事と、hello が届く前に送られた返事のどちらも", async () => {
+    const shell = fakeShell();
+    const client = new DetachedTermClient(shell.os, "new");
+    await client.start();
+    let got: unknown;
+    void client.request("term.attach", { termId: "t2" }).then((r) => (got = r));
+    await settle();
+    assert.deepEqual(shell.sent, [
+      { kind: "hello", client: "new" },
+      {
+        kind: "request",
+        id: 1,
+        method: "term.attach",
+        params: { termId: "t2" },
+      },
+    ]);
+    // 読み込み直す前の画面（client は old）が出した、同じ id の要求への返事が、遅れて届く
+    shell.deliver([
+      { kind: "reply", id: 1, client: "old", result: { seq: 111 } },
+    ]);
+    await settle();
+    assert.equal(got, undefined);
+    shell.deliver([
+      { kind: "reply", id: 1, client: "new", result: { seq: 222 } },
+    ]);
+    await settle();
+    assert.deepEqual(got, { seq: 222 });
+  });
+
+  it("動き出す（hello を送る）前の要求は失敗する（返事の宛先を、Main Window の画面がまだ知らない）", async () => {
+    const shell = fakeShell();
+    const client = new DetachedTermClient(shell.os);
+    await assert.rejects(client.request("term.list", {}), /not started/);
+    client.ackTerm("t1", 1);
+    await settle();
+    assert.equal(shell.sent.length, 0);
+    // 画面ごとに、違う client を名乗る
+    await client.start();
+    const other = new DetachedTermClient(shell.os);
+    await other.start();
+    await settle();
+    const names = shell.sent.map((m) => m.kind === "hello" && m.client);
+    assert.equal(names.length, 2);
+    assert.notEqual(names[0], names[1]);
+  });
+
+  it("Main Window の画面は、hello の前に届いた要求には答えない（返す先の画面が分からない）", async () => {
+    const main = fakeMain();
+    main.relay.moved({ machine: "m1", workspace: "w1", label: "d1" });
+    main.relay.fromDetached("d1", [
+      { kind: "request", id: 1, method: "term.list", params: {} },
+    ]);
+    await settle();
+    assert.deepEqual(main.serve.calls, []);
+    assert.deepEqual(main.delivered, []);
   });
 });

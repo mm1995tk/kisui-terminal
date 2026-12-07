@@ -164,12 +164,12 @@ Detached Window の画面は、ターミナルの持ち物（`TermGroup`・`Term
 
 | 向き | もの | 中身 |
 | --- | --- | --- |
-| Detached → Main | `hello` | 画面が動き出した。タブの状態を送ってほしい（画面が聞き始める前に送られた状態は、受け取れないため） |
+| Detached → Main | `hello` | 画面が動き出した。タブの状態を送ってほしい（画面が聞き始める前に送られた状態は、受け取れないため）。`client` は、この画面（読み込み 1 回分）を見分ける文字 |
 | Detached → Main | `request` | `kisui serve` への要求（`id`・`method`・`params`）。返事は同じ `id` の `reply` |
 | Detached → Main | `ack` | `term.ack`（画面が `seq` までの出力を書き終えた） |
 | Main → Detached | `state` | タブの状態：`kisui serve` のワークスペースのうち、ペインの並びを決める部分（`id`・`terms`・`extras`・`layout`・`titles`・`focused`。フォルダやブランチは渡さない）と、つながっているか。タブが無くなったら `workspace` は `null` |
 | Main → Detached | `pane` | `term.create` で足したターミナルの id。返事より先に送る（一覧の知らせより先に返事が届いても、殻がそのターミナルを通すように） |
-| Main → Detached | `reply` | 要求の返事（`result` か `error`） |
+| Main → Detached | `reply` | 要求の返事（`result` か `error`）。`client` は、頼んだ画面の `client` |
 | Main → Detached | `event` | ターミナルの通知（`term.output`・`term.exit`・`term.title`） |
 | Main → Detached | `connected` | そのマシンにつなぎ直した。画面の状態を取り直す |
 
@@ -183,7 +183,7 @@ Detached Window の画面は、ターミナルの持ち物（`TermGroup`・`Term
 - 要求に書ける項目も決まっている。`term.create`・`term.restart` の `shell`・`env` は書けない（始めるシェルは、Main Window の画面が設定から付ける）。
 - **Detached Window の画面は、自分のタブ以外の出力を受け取らない。** `detached_term_deliver`（Main Window の画面だけ）は、宛先の Window が今持っているタブのターミナルの通知だけを、`emit_to` でその Window の画面にだけ渡す。全部の webview に送る `emit` は使わない。
 - どのペインがタブのものかは、Main Window の画面が渡す `state`（と `pane`）で、殻が覚え直す。ペインの一覧の持ち主は `kisui serve` で、受け取っているのは Main Window の画面。別のタブの `state` は断る。
-- Detached Window の画面が読み込み直されると、要求の `id` はまた 1 から始まる。Main Window の画面は、`hello` より前に受けた要求への遅れた返事を渡さない（同じ `id` の新しい要求の返事と取り違えない）。
+- Detached Window の画面が読み込み直されると、要求の `id` はまた 1 から始まるので、`id` だけでは、前の画面の要求への遅れた返事と、新しい画面の要求の返事を見分けられない。画面は `hello` で、自分（読み込み 1 回分）を見分ける文字 `client` を名乗り、Main Window の画面は、返事に、頼んだ画面の `client` を付ける。Detached Window の画面は、自分の `client` でない返事を捨てる（Main Window の画面も、頼んだ画面がもう替わっていれば渡さないが、送る順番を待っている返事と、新しい `hello` が届く前の返事は止められないので、決めるのは受け取る側）。`hello` を送る前の要求は、Detached Window の画面の側で失敗にする。
 - 殻が断った要求は、Detached Window の画面では `not_found` の失敗になる（閉じたばかりのペインへの行き違いの要求と同じ扱い。`TermLink` は「ターミナルがもう無い」と扱う）。まとめて渡されたものは、断るものだけを外し、残りの順は変えない。
 - `term.list` の返事（そのマシンのターミナルの全部）は、Main Window の画面が、そのタブのものだけにして返す。
 

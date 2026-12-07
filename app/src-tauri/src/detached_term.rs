@@ -179,7 +179,7 @@ fn check_request(panes: &Panes, method: &str, params: &Value) -> Result<(), Stri
 }
 
 /// Detached Window の画面からのもの `msg` を、Main Window の画面に渡してよいか。`panes` は、その Window が持つタブのペイン。
-/// - `hello`：画面が動き出した（タブの状態を送ってほしい）。
+/// - `hello`：画面が動き出した（タブの状態を送ってほしい。`client` は、その画面を見分ける文字で、殻は中身を見ない）。
 /// - `request`：`kisui serve` への要求（`id`・`method`・`params`）。そのタブのものだけ（`check_request`）。
 /// - `ack`：`term.ack`（`termId`・`seq`）。そのタブのターミナルのものだけ。
 pub(crate) fn check_from_detached(panes: &Panes, msg: &Value) -> Result<(), String> {
