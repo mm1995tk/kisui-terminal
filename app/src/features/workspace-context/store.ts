@@ -106,8 +106,22 @@ export function createWorkspaceContext(deps: {
     );
   }
 
+  /** 前の書き換え（足す・消す）が済むのを待つ列 */
+  let queue: Promise<unknown> = Promise.resolve();
+
   /**
-   * ワークスペース gid の項目を next に書き換えて覚える。書けなければ前の一覧に戻して、理由で断る
+   * 書き換えを 1 つずつ順に行う（前のものが、覚え終えるか断られるまで待つ）。次に置き換える一覧も、その中で作る。
+   * 重ねて行うと、あとの書き換えが、まだ覚えていない一覧から次の一覧を作り、前のものが断られても、その分まで覚えてしまう
+   * （A を消すのが断られたのに、続けて B を消すと、A も消える）。
+   */
+  function inTurn<R>(f: () => Promise<R>): Promise<R> {
+    const p = queue.then(f, f);
+    queue = p.catch(() => {});
+    return p;
+  }
+
+  /**
+   * ワークスペース gid の項目を next に書き換えて覚える（inTurn の中で呼ぶ）。書けなければ前の一覧に戻して、理由で断る
    * （書けないものを一覧に残すと、画面とファイルが食い違うため）。
    */
   async function change(gid: string, next: ContextItem[]): Promise<void> {
@@ -119,10 +133,14 @@ export function createWorkspaceContext(deps: {
     setAll(now);
     try {
       await os.save(gid, next);
+      // 覚えている間に読み直しが届いていても、覚えたものを出す
+      setAll(now);
     } catch (e) {
-      // 書いている間に、ほかの操作がまた書き換えていれば、そちらを残す
-      if (untrack(all) === now) setAll(prev);
+      setAll(prev);
       throw e;
+    } finally {
+      // 覚えている間に始まった読み取りは、書く前のファイルを読んだかもしれないので、捨てさせる
+      edits++;
     }
   }
 
@@ -174,11 +192,13 @@ export function createWorkspaceContext(deps: {
       const d = untrack(dialog);
       if (!d) return undefined;
       try {
-        const loaded = untrack(all) ?? (await read());
-        const next = addItem(loaded[d.id] ?? [], item);
-        if ("error" in next) return next.error;
-        await change(d.id, next.list);
-        return undefined;
+        return await inTurn(async () => {
+          const loaded = untrack(all) ?? (await read());
+          const next = addItem(loaded[d.id] ?? [], item);
+          if ("error" in next) return next.error;
+          await change(d.id, next.list);
+          return undefined;
+        });
       } catch (e) {
         return T("workspaceContext.err.save", { error: text(e) });
       }
@@ -186,10 +206,11 @@ export function createWorkspaceContext(deps: {
     /** 出しているワークスペースから、項目を消して覚える。消せなければ、その理由を返す。 */
     async remove(item: ContextItem): Promise<string | undefined> {
       const d = untrack(dialog);
-      const loaded = untrack(all);
-      if (!d || !loaded) return undefined;
+      if (!d || !untrack(all)) return undefined;
       try {
-        await change(d.id, removeItem(loaded[d.id] ?? [], item));
+        await inTurn(() =>
+          change(d.id, removeItem((untrack(all) ?? {})[d.id] ?? [], item)),
+        );
         return undefined;
       } catch (e) {
         return T("workspaceContext.err.save", { error: text(e) });

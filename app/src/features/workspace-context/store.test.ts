@@ -97,4 +97,33 @@ describe("Workspace context の持ち物", () => {
     await settle();
     assert.deepEqual(ctx.items(), [A, B]);
   });
+
+  it("消すのが断られたものは、重ねて行った次の書き換えでも消えない", async () => {
+    const saved: Record<string, ContextItem[]> = { [GID]: [A, B, C] };
+    // 1 回目の save は、finish を呼ぶまで待ってから断る。2 回目からは覚える
+    let failFirst: (() => void) | undefined;
+    let calls = 0;
+    const ctx = start({
+      load: async () => structuredClone(saved),
+      save: (workspace, items) => {
+        if (calls++ === 0)
+          return new Promise((_, reject) => {
+            failFirst = () => reject(new Error("disk full"));
+          });
+        saved[workspace] = [...items];
+        return Promise.resolve();
+      },
+    });
+    ctx.openDialog();
+    await settle();
+
+    const first = ctx.remove(A);
+    const second = ctx.remove(B);
+    await settle();
+    failFirst?.();
+    assert.match((await first) ?? "", /disk full/);
+    assert.equal(await second, undefined);
+    assert.deepEqual(saved[GID], [A, C]);
+    assert.deepEqual(ctx.items(), [A, C]);
+  });
 });
