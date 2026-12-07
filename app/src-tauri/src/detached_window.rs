@@ -119,7 +119,7 @@ fn create(app: &AppHandle, label: &str) -> tauri::Result<()> {
         .get_webview_window(MAIN)
         .and_then(|w| w.title().ok())
         .unwrap_or_else(|| app.package_info().name.clone());
-    WebviewWindowBuilder::new(app, label, WebviewUrl::App("index.html".into()))
+    let _window = WebviewWindowBuilder::new(app, label, WebviewUrl::App("index.html".into()))
         .title(title)
         .inner_size(WIDTH, HEIGHT)
         // Main Window と同じ（tauri.conf.json）：OS からのドロップは画面が受ける。地は暗い色
@@ -131,8 +131,13 @@ fn create(app: &AppHandle, label: &str) -> tauri::Result<()> {
         .visible(false)
         .build()?;
     // macOS：画面の大きさを、tauri ではなく AppKit で Window に合わせる（main.rs の fill_window）
+    // 失敗したら、作った Window を閉じてから返す。残すと、呼んだ側がラベルを忘れたあとも見えない Window が残り、
+    // Main Window を閉じてもアプリが終わらない（close_all は覚えているラベルの Window だけを閉じる）
     #[cfg(target_os = "macos")]
-    crate::fill_window(app, label)?;
+    if let Err(e) = crate::fill_window(app, label) {
+        let _ = _window.destroy();
+        return Err(e);
+    }
     // 画面の読み込みが終わったら見せる（main.rs の on_page_load）。終わらなくても、少し待ったら見せる
     let (app, label) = (app.clone(), label.to_string());
     std::thread::spawn(move || {
