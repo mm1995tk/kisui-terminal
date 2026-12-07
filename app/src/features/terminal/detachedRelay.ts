@@ -41,8 +41,8 @@ type Off = () => void;
 /** 中継できる要求（殻の detached_term.rs の METHODS と同じ。term.cd は中継しない）。 */
 export type RelayMethod = Exclude<TermMethod, "term.cd"> | "media.read";
 
+/** Detached Window の画面から、Main Window の画面へ。 */
 export type FromDetached =
-  /** Detached Window の画面から、Main Window の画面へ。 */
   /**
    * 画面が動き出した。タブの状態を送ってほしい。client は、この画面（読み込み 1 回分）を見分ける文字。Main Window の画面は、
    * 要求の返事に、頼んだ画面の client を付けて返す
