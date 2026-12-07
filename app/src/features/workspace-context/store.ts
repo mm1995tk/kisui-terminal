@@ -295,18 +295,24 @@ export function createWorkspaceContext(deps: {
     }
   }
 
+  /** メモを開くのに、殻の答えを待っているか */
+  let memoOpening = false;
+
   /**
    * メモを書く（edit。一覧の e）・プレビューする（preview。一覧の Enter）（#612）。殻に、手元のマシンのペインで動かすものを聞き、
    * argv なら一覧の Dialog を閉じて、出しているワークスペースに手元のマシンの新しい Terminal tab を足して動かす（done）。
    * プレビューのコマンドが無く、$EDITOR が shj でもなければ、殻が答えた中身を、一覧の中に出す形に整えて返す（text）。
    * 開けなければ理由（error。一覧が出す）。
+   * 殻の答えを待つ間（ログインシェルに $EDITOR を聞くので、プロファイルが重いと数秒かかる）に重ねて呼ばれたら、何もしない
+   * （同じメモのタブを 2 つ作らないため）。
    */
   async function openMemo(
     item: ContextItem,
     mode: "edit" | "preview",
   ): Promise<MemoShown> {
     const d = untrack(dialog);
-    if (!d || item.kind !== "memo") return { kind: "done" };
+    if (!d || item.kind !== "memo" || memoOpening) return { kind: "done" };
+    memoOpening = true;
     let r: unknown;
     try {
       r = await os.memo(item.id, mode);
@@ -315,6 +321,8 @@ export function createWorkspaceContext(deps: {
         kind: "error",
         error: T("workspaceContext.err.memo", { error: text(e) }),
       };
+    } finally {
+      memoOpening = false;
     }
     const got = memoOpenFrom(r);
     if (!got)

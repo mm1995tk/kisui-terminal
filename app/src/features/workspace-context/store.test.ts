@@ -385,3 +385,32 @@ describe("Workspace context のメモ（#612）", () => {
     assert.deepEqual(ran, []);
   });
 });
+
+describe("Workspace context のメモの二度押し（#612）", () => {
+  it("殻の答えを待つ間に重ねて開いても、タブは 1 つだけ", async () => {
+    const memo: ContextItem = {
+      kind: "memo",
+      id: "m0123456789abcdef",
+      title: "",
+    };
+    const fake = slowOs([memo]);
+    let answer: (() => void) | undefined;
+    let asked = 0;
+    fake.os.memo = () => {
+      asked++;
+      return new Promise((resolve) => {
+        answer = () => resolve({ kind: "run", argv: ["/bin/sh"] });
+      });
+    };
+    const ran: [string, string[]][] = [];
+    const ctx = start(fake.os, { ran });
+    ctx.openDialog();
+    await settle();
+    const first = ctx.openMemo(memo, "preview");
+    assert.deepEqual(await ctx.openMemo(memo, "edit"), { kind: "done" });
+    answer?.();
+    await first;
+    assert.equal(asked, 1);
+    assert.deepEqual(ran, [[GID, ["/bin/sh"]]]);
+  });
+});
