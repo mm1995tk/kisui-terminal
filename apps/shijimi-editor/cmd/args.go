@@ -1,0 +1,59 @@
+package cmd
+
+import (
+	"os"
+
+	"github.com/mm1995tk/shijimi-editor/core/msg"
+)
+
+// startArgs is what the arguments of a start ask for: a directory to open, or
+// a file to edit alone (single is true), and whether to show the Markdown
+// preview beside the file when it opens.
+type startArgs struct {
+	dir     string
+	file    string
+	single  bool
+	preview bool
+}
+
+// parseStartArgs reads the arguments of a start that is not a subcommand,
+// --help or --version (args is os.Args[1:]). Options come before the path.
+// "--" ends the options, so that a file name may begin with "-". An option it
+// does not know is an error, not a file name, and so is --preview without a
+// file or with a directory. Arguments after the path are ignored, so that a
+// caller that passes more to $EDITOR still gets the file opened.
+func parseStartArgs(args []string) (startArgs, error) {
+	s := startArgs{dir: "."}
+	i := 0
+	for ; i < len(args); i++ {
+		a := args[i]
+		if a == "--" {
+			i++
+			break
+		}
+		if len(a) < 2 || a[0] != '-' {
+			break
+		}
+		if a == "--preview" {
+			s.preview = true
+			continue
+		}
+		return s, msg.Err("cli.arg.unknown", a)
+	}
+	if i >= len(args) {
+		if s.preview {
+			return s, msg.Err("cli.arg.previewfile")
+		}
+		return s, nil
+	}
+	path := args[i]
+	if st, err := os.Stat(path); err == nil && st.IsDir() {
+		if s.preview {
+			return s, msg.Err("cli.arg.previewdir", path)
+		}
+		s.dir = path
+		return s, nil
+	}
+	s.file, s.single = path, true
+	return s, nil
+}

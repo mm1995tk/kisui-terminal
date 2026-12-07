@@ -56,11 +56,12 @@ To compare with the base of a pull request you need [gh](https://cli.github.com/
 shj            # open the current directory
 shj ./src      # open a directory
 shj main.go    # edit just one file (single-file mode, for $EDITOR)
+shj --preview notes.md   # open a Markdown file with the preview shown
 ```
 
 `shijimi` works the same as `shj` (installing with Nix gives you both).
 
-Given a file, shj starts in single-file mode. It does not start the file tree, LSP, terminal, diff mode or agent, and exits when you close it with `:q` or `:wq` (see [Installation and startup](website/manual/docs/install.en.md) in the manual).
+Given a file, shj starts in single-file mode. It does not start the file tree, LSP, terminal, diff mode or agent, and exits when you close it with `:q` or `:wq` (see [Installation and startup](website/manual/docs/install.en.md) in the manual). `--preview` shows the Markdown preview beside the file as it opens (a file that is not Markdown opens as usual). A file name that begins with `-` goes after `--` (`shj -- -x.md`); an unknown option is an error.
 
 ## Settings
 

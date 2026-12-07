@@ -44,11 +44,14 @@ shijimi alone is enough for editing. The following features need other commands.
 shj            # open the current directory
 shj ./src      # open a directory
 shj main.go    # edit only that file (single-file mode)
+shj --preview notes.md   # open a Markdown file with the preview shown
 ```
 
 `shijimi` works the same as `shj` (installing with Nix gives you both).
 
 When you give it a file, shijimi opens in single-file mode, which edits only that file. It is meant to be called from `$EDITOR`. It does not start the file tree, LSP, terminal, diff mode, suggestions panel or the Claude Code IDE integration, and it does not use tabs. When you close the file with `:q` or `:wq`, shijimi exits, so the caller can wait for it to finish and move on. A path that does not exist is opened as an empty buffer, and the file is created when you save. Giving a directory behaves as before.
+
+With `--preview` (`shj --preview notes.md`), the Markdown preview appears beside the file as soon as it opens, the same as the first press of `Space m`. A file that is not Markdown opens as usual. `--preview` needs a file, not a directory. To open a file whose name begins with `-`, write it after `--` (`shj -- -x.md`); an option shj does not know is an error, not a file name.
 
 ## Quitting
 

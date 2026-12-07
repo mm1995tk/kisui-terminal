@@ -2,6 +2,8 @@ package core
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -70,5 +72,38 @@ func TestPreviewOneRowViewportCanReadEveryRow(t *testing.T) {
 			}
 			a.WheelPreview(1)
 		}
+	}
+}
+
+func TestShowPreviewOpensBesideMarkdownOnly(t *testing.T) {
+	dir := t.TempDir()
+	md, txt := filepath.Join(dir, "note.md"), filepath.Join(dir, "note.txt")
+	for _, p := range []string{md, txt} {
+		if err := os.WriteFile(p, []byte("# hi\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	c, err := newSingleCore(md)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.ShowPreview()
+	if got := c.CurText().Preview; got != PreviewSplit {
+		t.Errorf("markdown: preview = %v, want split", got)
+	}
+	c.ShowPreview() // a second call does not cycle on to the full preview
+	if got := c.CurText().Preview; got != PreviewSplit {
+		t.Errorf("markdown, second call: preview = %v, want split", got)
+	}
+	c, err = newSingleCore(txt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.ShowPreview()
+	if got := c.CurText().Preview; got != PreviewOff {
+		t.Errorf("not markdown: preview = %v, want off", got)
+	}
+	if !c.Msg.IsZero() {
+		t.Errorf("not markdown: a message was shown: %v", c.Msg)
 	}
 }

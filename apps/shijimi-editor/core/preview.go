@@ -149,6 +149,17 @@ func (a *Core) TogglePreview() []Effect {
 	return nil
 }
 
+// ShowPreview shows the preview beside the buffer of the current file, as the
+// first press of the preview key does. It is for the start with --preview: a
+// file that is not Markdown stays as it is, with no message.
+func (a *Core) ShowPreview() {
+	t := a.CurText()
+	if t == nil || !isMarkdown(t.Buf.Path) || t.Preview != PreviewOff {
+		return
+	}
+	a.TogglePreview()
+}
+
 // SyncPreview starts rendering for mermaid blocks and loading the images of
 // the visible preview. The lists are cached per buffer version, so each call
 // only does a few map lookups and a stat of each image.

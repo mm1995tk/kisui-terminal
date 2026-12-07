@@ -28,7 +28,7 @@ import (
 // Main runs shijimi with the command-line arguments in os.Args.
 func Main() {
 	dir, file := ".", ""
-	single := false
+	single, preview := false, false
 	if len(os.Args) > 1 {
 		arg := os.Args[1]
 		if arg == "-v" || arg == "--version" {
@@ -46,17 +46,22 @@ func Main() {
 				func(s string) { fmt.Println(s) },
 				func(s string) { fmt.Fprintln(os.Stderr, s) }))
 		}
-		if st, err := os.Stat(arg); err == nil && st.IsDir() {
-			dir = arg
-		} else {
-			file, single = arg, true
+		sa, err := parseStartArgs(os.Args[1:])
+		if err != nil {
+			setLangFromConfig(dir)
+			fmt.Fprintln(os.Stderr, cli.ErrText(err))
+			os.Exit(2)
 		}
+		dir, file, single, preview = sa.dir, sa.file, sa.single, sa.preview
 	}
 	var app *tui.App
 	if single {
 		var err error
 		if app, err = tui.NewSingle(file, coreBuild()); err != nil {
 			failConfig(err)
+		}
+		if preview {
+			app.ShowPreview()
 		}
 	} else {
 		var err error
