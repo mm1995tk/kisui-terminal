@@ -197,7 +197,7 @@ func (w *wsManager) create(from, dir, startDir string, requireDir bool, cmd tabC
 		if derr != nil {
 			return "", "", derr
 		}
-		from, dir, startDir = "", d, ""
+		dir = d
 	}
 	if cmd.shell != "" {
 		if _, err := w.checkShell(cmd.shell); err != nil {
@@ -217,22 +217,28 @@ func (w *wsManager) create(from, dir, startDir string, requireDir bool, cmd tabC
 	}
 	w.recomputeMu.Lock()
 	defer w.recomputeMu.Unlock()
-	// dir（GUI が、今のタブのフォルダを引き継ぐために送る）が絶対パスのフォルダなら、そこで始める。そうでなければ start_dir
-	if !filepath.IsAbs(dir) {
-		dir = ""
-	} else if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
-		dir = ""
-	}
-	if d := w.paneCwd(from, ""); d != "" {
-		dir = d
-	}
-	if dir == "" {
-		dir = usableDir(startDir)
-	}
-	if dir == "" {
-		dir = w.startDir()
+	if !requireDir {
+		dir = w.firstDir(from, dir, startDir)
 	}
 	return w.createLocked(newWorkspaceID(), dir, "", tabCommand{argv: cmd.argv, env: env, name: name, shell: cmd.shell, ancestors: cmd.ancestors})
+}
+
+// firstDir は、requireDir でないときに、最初のターミナルを始めるフォルダを決める（recomputeMu を持って呼ぶ）。
+// 順は、from のフォーカスしているペインのシェルの cwd → dir（絶対パスのフォルダのとき）→ startDir → start_dir。
+// requireDir のときは通さない（requiredDir が確かめたフォルダのほかでは始めないため）。
+func (w *wsManager) firstDir(from, dir, startDir string) string {
+	if d := w.paneCwd(from, ""); d != "" {
+		return d
+	}
+	if filepath.IsAbs(dir) {
+		if fi, err := os.Stat(dir); err == nil && fi.IsDir() {
+			return dir
+		}
+	}
+	if d := usableDir(startDir); d != "" {
+		return d
+	}
+	return w.startDir()
 }
 
 // tabCommand は、新しいワークスペースの最初のターミナルで動かすコマンド（空ならシェル）と、その環境変数（"NAME=value"）・名前、
