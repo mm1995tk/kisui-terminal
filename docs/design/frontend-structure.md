@@ -48,6 +48,7 @@ app/src/
       tab-window/           # 今出しているタブの種類ごとの Dialog（リーダーの a）。種類の出し分けと、ターミナルのタブの Dialog（#457）・DB のタブの Dialog（#458）・ブラウザのタブの Dialog（#459）
       db/                   # DB の接続を選ぶ Dialog、DB のパスワードを聞く Dialog（#347）
       clipboard/            # メインウィンドウの中の履歴の Dialog・読み取りの許可の確認
+      workspace-context/    # Workspace context の Dialog（リーダーの r。#607）
       file-transfer/
       mascot/
       notifications/        # 右下の知らせ、トースト、新しい版の知らせ
@@ -71,6 +72,7 @@ app/src/
     file-tree/
     changes/
     clipboard/              # クリップボードの読み取りの許可、履歴、CLI の `kisui clipboard history` の受け持ち（`historyCommand.ts`）
+    workspace-context/      # Workspace context（#607）：ワークスペースごとの URL とパスの項目と決まり、足す・消す・開く・コピー、Dialog のキー
     file-transfer/
     mascot/                 # キャラクター、CLI の `kisui mascot` の受け持ち（`mascotCommands.ts`）
     updates/
@@ -123,6 +125,7 @@ index.tsx ──▶ ui ──▶ features ◀── infrastructure
 | 内蔵ブラウザのタブ               | `features/browser/os.ts` の `BrowserOs`                 | `infrastructure/tauri/browser.ts`      |
 | OS のクリップボード              | `features/clipboard/clipboardBridge.ts` の `ClipboardOs` | `infrastructure/tauri/clipboard.ts`    |
 | クリップボードの履歴・履歴の Dialog   | `features/clipboard/history.ts` の `ListClipboardHistory`・`ClipboardPopupOs` | `infrastructure/tauri/clipboardHistory.ts` |
+| Workspace context の読み書き      | `features/workspace-context/store.ts` の `WorkspaceContextOs` | `infrastructure/tauri/workspaceContext.ts` |
 | ターミナルのファイル転送         | `features/file-transfer/transfer.ts` の `TransferOs`    | `infrastructure/tauri/transfer.ts`     |
 | OS の通知                        | `features/terminal/notify.ts` の `ShowOsNotification`   | `infrastructure/tauri/notify.ts`       |
 | 外部ブラウザ                     | `features/terminal/urlOpen.ts` の `OpenUrlExternally`   | `infrastructure/tauri/openUrl.ts`      |
@@ -170,6 +173,7 @@ index.tsx ──▶ ui ──▶ features ◀── infrastructure
 | タブの種類ごとの Dialog（DB のタブの Dialog）           | `tab-window/`                 | `commands/`（種類の決め方）・`db/`（結果のタブの行と、タブの操作） | `ShellApi`（kisui serve へ）       |
 | タブの種類ごとの Dialog（ブラウザのタブの Dialog）     | `tab-window/`                 | `commands/`（種類の決め方と、ページへの操作 `runBrowserOn`）・`browser/`（操作の行と、今できない理由） | `BrowserOs`                        |
 | クリップボードの履歴         | `clipboard/`、常駐ツールは `ui/utilities/clipboard/` | `clipboard/`                           | `ListClipboardHistory`・`ClipboardPopupOs` |
+| Workspace context の Dialog   | `workspace-context/`                        | `workspace-context/`                            | `WorkspaceContextOs`               |
 
 ## CSS の並び
 

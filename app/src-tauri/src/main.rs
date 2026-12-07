@@ -34,6 +34,7 @@ mod ssh_config;
 mod transfer;
 mod update;
 mod version;
+mod workspace_context;
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -360,6 +361,8 @@ fn main() {
             bookmarks::browser_bookmarks_load,
             bookmarks::browser_bookmarks_save,
             bookmarks::browser_firefox_bookmarks_load,
+            workspace_context::workspace_context_load,
+            workspace_context::workspace_context_save,
             download::download_open,
             download::download_reveal,
             export::export_save_text,

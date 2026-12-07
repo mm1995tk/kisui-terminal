@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"maps"
 	"os"
@@ -396,5 +397,87 @@ func TestServerShellThatCannotRun(t *testing.T) {
 	set(own)
 	if s := started(""); s != own {
 		t.Errorf("after [server] shell is fixed: started %q", s)
+	}
+}
+
+// session.hello の capabilities に、workspace.create の requireDir を受けられる印がある。
+func TestHelloHasCreateRequireDir(t *testing.T) {
+	_, sock := start(t)
+	c := dial(t, sock)
+	var r struct {
+		Capabilities []string `json:"capabilities"`
+	}
+	if err := c.Call(context.Background(), "session.hello", hello(Protocol.Major), &r); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(r.Capabilities, CapCreateRequireDir) {
+		t.Errorf("capabilities: %v", r.Capabilities)
+	}
+}
+
+// workspace.create の requireDir は、dir のフォルダでだけ始める（#607）。~ と ~/x はこのマシンのホーム。
+// 絶対パスのフォルダでなければ、ほかのフォルダ（startDir・start_dir）で始めずに、ワークスペースを作らずに断る。
+func TestWorkspaceCreateRequireDir(t *testing.T) {
+	home := normalizePath(t.TempDir())
+	t.Setenv("HOME", home)
+	work := filepath.Join(home, "work")
+	if err := os.Mkdir(work, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(home, "file")
+	if err := os.WriteFile(file, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, sock := startFast(t)
+	c, _ := termClient(t, sock)
+	for _, tc := range []struct {
+		name, dir, want string
+	}{
+		{"absolute", work, work},
+		{"~/x", "~/work", work},
+		{"~", "~", home},
+	} {
+		// startDir は使わない（dir が勝つのではなく、dir だけを使う）
+		id, _, err := createWith(t, c, map[string]any{"dir": tc.dir, "requireDir": true, "startDir": "~"})
+		if err != nil {
+			t.Fatalf("%s: %v", tc.name, err)
+		}
+		if got := folderOfWS(t, c, id); got != tc.want {
+			t.Errorf("%s: folder %q, want %q", tc.name, got, tc.want)
+		}
+	}
+	before := len(listWS(t, c).Workspaces)
+	for _, tc := range []struct {
+		name, dir, why string
+	}{
+		{"empty", "", "form"},
+		{"relative", "work", "form"},
+		{"~user", "~root", "form"},
+		{"~user/x", "~root/work", "form"},
+		{"control character", work + "\n", "form"},
+		{"too long", "/" + strings.Repeat("a", maxRequiredDir), "form"},
+		{"gone", filepath.Join(home, "gone"), "missing"},
+		{"~/gone", "~/gone", "missing"},
+		{"a file", file, "missing"},
+	} {
+		_, _, err := createWith(t, c, map[string]any{"dir": tc.dir, "requireDir": true, "startDir": "~/work"})
+		var re *rpc.Error
+		if !errors.As(err, &re) || re.Code != rpc.CodeInvalidParams {
+			t.Errorf("%s: got %v, want invalid_params", tc.name, err)
+			continue
+		}
+		var d struct {
+			Reason, Why string
+		}
+		if json.Unmarshal(re.Data, &d) != nil || d.Reason != "dir" || d.Why != tc.why {
+			t.Errorf("%s: data %s, want reason dir, why %s", tc.name, re.Data, tc.why)
+		}
+	}
+	if after := len(listWS(t, c).Workspaces); after != before {
+		t.Errorf("a refused request made a workspace: %d -> %d", before, after)
+	}
+	// requireDir が無ければ、今までどおり（使えない dir は断らずに、ほかのフォルダで始める）
+	if _, _, err := createWith(t, c, map[string]any{"dir": filepath.Join(home, "gone")}); err != nil {
+		t.Errorf("without requireDir: %v", err)
 	}
 }

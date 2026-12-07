@@ -1,0 +1,33 @@
+/* Workspace context の一覧の Dialog（WorkspaceContextDialog.tsx。リーダーの r。#607）。カードと一覧の行（.card-rows・.card-row）は card.css。
+   行は、種類の札・題（無ければ URL かパス）・右に薄く実際の URL か、マシンとパス。 */
+
+/* 一覧は Dialog の高さの半分まで。超える分は一覧の中でスクロールする（ブックマークの一覧と同じ） */
+.rows {
+  max-height: 50vh;
+}
+.rows:focus {
+  outline: none;
+}
+.row {
+  cursor: default;
+}
+/* 種類の札（URL・Folder） */
+.kind {
+  flex: none;
+  padding: 0 var(--space-6);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-4);
+  color: var(--card-muted);
+  font-size: var(--text-label);
+  font-weight: var(--weight-regular);
+  white-space: nowrap;
+}
+/* 実際の URL・マシンとパス。長ければ末尾を省く（全部は行の title に出す） */
+.target {
+  flex: 0 1 auto;
+  max-width: 55%;
+  overflow: hidden;
+  font-family: var(--font-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

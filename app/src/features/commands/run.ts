@@ -22,6 +22,7 @@ import type { Terminals } from "../terminal/controller.ts";
 import type { Direction } from "../terminal/grid.ts";
 import { focusLastNotified } from "../terminal/lastNotified.ts";
 import type { Updates } from "../updates/store.ts";
+import type { WorkspaceContext } from "../workspace-context/store.ts";
 import type { Workspaces } from "../workspaces/controller.ts";
 import type { Step } from "../workspaces/rows.ts";
 import type { Tabs } from "../workspaces/tabs/controller.ts";
@@ -126,6 +127,7 @@ export function createCommandRunner(deps: {
     | "endElevation"
   >;
   bookmarks: Bookmarks;
+  workspaceContext: Pick<WorkspaceContext, "openDialog">;
   downloads: Downloads;
   updates: Updates;
   mascot: MascotStore;
@@ -524,6 +526,10 @@ export function createCommandRunner(deps: {
         break;
       case "clipboard.history":
         ui.openClipboardHistory();
+        break;
+      case "workspaceContext.open":
+        // 今のワークスペースの Workspace context の一覧（#607）。ワークスペースが無ければ、できないことを伝える
+        deps.workspaceContext.openDialog();
         break;
       case "scale": {
         // ブラウザを出している間は、ページの表示の大きさ（#205）。画面全体の大きさは、グリッドに戻してから変える

@@ -1,0 +1,303 @@
+// Workspace context（#607）の項目の決まりと、一覧の Dialog のキーの判定。
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import type { KeyLike } from "../commands/guiKeys.ts";
+import {
+  addItem,
+  cannotDo,
+  contextConfirmKey,
+  contextEntryKey,
+  contextKey,
+  fromLoaded,
+  itemFromEntry,
+  itemText,
+  kindOfEntry,
+  MAX_ITEMS,
+  MAX_TITLE,
+  pathProblem,
+  removeItem,
+  titleProblem,
+  urlProblem,
+  type ContextItem,
+  type ContextMachine,
+} from "./items.ts";
+
+const key = (k: string, mods: Partial<KeyLike> = {}): KeyLike => ({
+  key: k,
+  ctrlKey: false,
+  shiftKey: false,
+  altKey: false,
+  metaKey: false,
+  ...mods,
+});
+
+const url = (u: string, title = ""): ContextItem => ({
+  kind: "url",
+  url: u,
+  title,
+});
+const dir = (machine: string, path: string, title = ""): ContextItem => ({
+  kind: "path",
+  machine,
+  path,
+  title,
+});
+
+describe("登録してよい URL（http と https だけ）", () => {
+  it("http と https の URL は登録できる", () => {
+    for (const u of [
+      "https://example.com/",
+      "http://localhost:3000/a?b=1#c",
+      "https://例え.テスト/パス",
+    ])
+      assert.equal(urlProblem(u), undefined, u);
+  });
+
+  it("http・https 以外と、URL でないものは断る", () => {
+    for (const u of [
+      "javascript:alert(1)",
+      "file:///etc/passwd",
+      "ftp://example.com/",
+      "data:text/html,x",
+      "example.com",
+      "https://",
+      "",
+    ])
+      assert.notEqual(urlProblem(u), undefined, u);
+  });
+
+  it("制御文字入り・ユーザー名とパスワード入り・長すぎるものは断る", () => {
+    assert.notEqual(urlProblem("https://example.com/\n"), undefined);
+    assert.notEqual(urlProblem("https://example.com/\u0007x"), undefined);
+    assert.notEqual(urlProblem("https://user:pw@example.com/"), undefined);
+    assert.notEqual(urlProblem("https://user@example.com/"), undefined);
+    assert.equal(
+      urlProblem(`https://example.com/${"x".repeat(4096 - 20)}`),
+      undefined,
+    );
+    assert.notEqual(
+      urlProblem(`https://example.com/${"x".repeat(4096)}`),
+      undefined,
+    );
+  });
+});
+
+describe("登録してよいパス（絶対パスか、~・~/…）", () => {
+  it("絶対パスと、~・~/… は登録できる", () => {
+    for (const p of ["/", "/srv/data", "~", "~/work/a b", "/日本語/パス"])
+      assert.equal(pathProblem(p), undefined, p);
+  });
+
+  it("相対パス・~user の形・制御文字入り・長すぎるものは断る", () => {
+    for (const p of [
+      "work",
+      "./work",
+      "../work",
+      "~root",
+      "~root/work",
+      "/a\nb",
+      `/${"x".repeat(4096)}`,
+    ])
+      assert.notEqual(pathProblem(p), undefined, p);
+  });
+});
+
+describe("題", () => {
+  it("制御文字入りと、長すぎるものは断る", () => {
+    assert.equal(titleProblem(""), undefined);
+    assert.equal(titleProblem("設計の資料"), undefined);
+    assert.equal(titleProblem("あ".repeat(MAX_TITLE)), undefined);
+    assert.notEqual(titleProblem("あ".repeat(MAX_TITLE + 1)), undefined);
+    assert.notEqual(titleProblem("a\tb"), undefined);
+  });
+});
+
+describe("入力欄に打ったものから項目を作る", () => {
+  it("/ か ~ で始まればパス、ほかは URL として確かめる", () => {
+    assert.equal(kindOfEntry(" /srv "), "path");
+    assert.equal(kindOfEntry("~/work"), "path");
+    assert.equal(kindOfEntry("~root"), "path");
+    assert.equal(kindOfEntry("https://example.com/"), "url");
+    assert.equal(kindOfEntry("work"), "url");
+  });
+
+  it("前後の空白を除いて、URL の項目・パスの項目にする", () => {
+    assert.deepEqual(itemFromEntry(" https://example.com/ ", " Docs ", "m"), {
+      item: url("https://example.com/", "Docs"),
+    });
+    assert.deepEqual(itemFromEntry("~/work", "", "dev"), {
+      item: dir("dev", "~/work"),
+    });
+  });
+
+  it("登録できないものは、理由を返す", () => {
+    for (const [text, title, machine] of [
+      ["", "", "m"],
+      ["javascript:alert(1)", "", "m"],
+      ["work/relative", "", "m"],
+      ["~root/x", "", "m"],
+      ["https://example.com/", "a\nb", "m"],
+      // パスはマシンが要る
+      ["/srv", "", undefined],
+    ] as const)
+      assert.ok("error" in itemFromEntry(text, title, machine), text);
+  });
+});
+
+describe("足す・消す", () => {
+  it("足したものは一番下に入る。同じものは足さずに、題を書き換える", () => {
+    const a = url("https://a.example/", "A");
+    const b = dir("dev", "/srv");
+    let list: ContextItem[] = [];
+    for (const item of [a, b]) {
+      const r = addItem(list, item);
+      assert.ok("list" in r);
+      list = r.list;
+    }
+    assert.deepEqual(list, [a, b]);
+    const again = addItem(list, url("https://a.example/", "New"));
+    assert.deepEqual(again, {
+      list: [url("https://a.example/", "New"), b],
+    });
+    // 同じパスでも、マシンが違えば別のもの
+    const other = addItem(list, dir("@local", "/srv"));
+    assert.ok("list" in other && other.list.length === 3);
+  });
+
+  it("上限を超えるなら、足さずに理由を返す（古いものを黙って捨てない）", () => {
+    const full = Array.from({ length: MAX_ITEMS }, (_, i) =>
+      url(`https://a.example/${i}`),
+    );
+    assert.ok("error" in addItem(full, url("https://b.example/")));
+    // 同じものの題の書き換えは、上限でもできる
+    assert.ok("list" in addItem(full, url("https://a.example/0", "t")));
+  });
+
+  it("消すのは、同じものだけ", () => {
+    const a = url("https://a.example/", "A");
+    const b = dir("dev", "/srv");
+    assert.deepEqual(removeItem([a, b], url("https://a.example/")), [b]);
+    assert.deepEqual(removeItem([a, b], dir("other", "/srv")), [a, b]);
+    assert.equal(itemText(a), "https://a.example/");
+    assert.equal(itemText(b), "/srv");
+  });
+});
+
+describe("殻が読んだものの形を確かめる", () => {
+  it("形の違うもの・同じものの 2 つ目は捨てる", () => {
+    assert.deepEqual(
+      fromLoaded({
+        g0123456789: [
+          { kind: "url", url: "https://a.example/", title: "A" },
+          { kind: "url", url: "https://a.example/", title: "again" },
+          { kind: "path", machine: "dev", path: "~/work" },
+          { kind: "memo", text: "x" },
+          { kind: "url" },
+          { kind: "path", path: "/srv" },
+          "text",
+          null,
+        ],
+        gabcdefghij: "not a list",
+        gzzzzzzzzzz: [],
+      }),
+      {
+        g0123456789: [url("https://a.example/", "A"), dir("dev", "~/work")],
+      },
+    );
+    for (const v of [undefined, null, "x", 1, []])
+      assert.deepEqual(fromLoaded(v), {});
+  });
+});
+
+describe("今できない操作と、その理由", () => {
+  const up: ContextMachine = {
+    label: "dev",
+    connected: true,
+    canOpenDir: true,
+  };
+  const machines: Record<string, ContextMachine> = {
+    dev: up,
+    down: { ...up, label: "down", connected: false },
+    old: { ...up, label: "old", canOpenDir: false },
+  };
+  const of = (t: string) => machines[t];
+
+  it("URL は、どの操作もできる", () => {
+    for (const a of ["open", "external", "copy", "remove"] as const)
+      assert.equal(cannotDo(url("https://a.example/"), a, of), null, a);
+  });
+
+  it("パスは、OS のブラウザでは開けない。コピーと消すのは、いつでもできる", () => {
+    for (const m of ["dev", "down", "old", "gone"]) {
+      assert.notEqual(cannotDo(dir(m, "/srv"), "external", of), null, m);
+      assert.equal(cannotDo(dir(m, "/srv"), "copy", of), null, m);
+      assert.equal(cannotDo(dir(m, "/srv"), "remove", of), null, m);
+    }
+  });
+
+  it("パスを開けるのは、マシンが一覧にあり、つながっていて、kisui serve が古くないときだけ", () => {
+    assert.equal(cannotDo(dir("dev", "/srv"), "open", of), null);
+    // 今のマシンの一覧に無い・つながっていない・古い kisui serve（黙って別のフォルダで始めるので、開かない）
+    for (const m of ["gone", "down", "old"])
+      assert.notEqual(cannotDo(dir(m, "/srv"), "open", of), null, m);
+  });
+});
+
+describe("一覧の Dialog のキー", () => {
+  it("選ぶ・開く・OS のブラウザで開く・コピー・足す・消す・キーの一覧", () => {
+    assert.deepEqual(contextKey(key("j")), { kind: "move", to: "next" });
+    assert.deepEqual(contextKey(key("ArrowUp")), { kind: "move", to: "prev" });
+    assert.deepEqual(contextKey(key("G", { shiftKey: true })), {
+      kind: "move",
+      to: "last",
+    });
+    assert.deepEqual(contextKey(key("k", { ctrlKey: true })), {
+      kind: "move",
+      to: "prev",
+    });
+    assert.deepEqual(contextKey(key("Enter")), {
+      kind: "action",
+      action: "open",
+    });
+    assert.deepEqual(contextKey(key("o")), {
+      kind: "action",
+      action: "external",
+    });
+    assert.deepEqual(contextKey(key("y")), { kind: "action", action: "copy" });
+    assert.deepEqual(contextKey(key("d")), {
+      kind: "action",
+      action: "remove",
+    });
+    assert.deepEqual(contextKey(key("a")), { kind: "add" });
+    assert.deepEqual(contextKey(key("?", { shiftKey: true })), {
+      kind: "help",
+    });
+  });
+
+  it("修飾キーを重ねたもの・変換の確定の Enter は受けない", () => {
+    assert.equal(contextKey(key("Enter", { shiftKey: true })), null);
+    assert.equal(contextKey(key("Enter", { metaKey: true })), null);
+    assert.equal(contextKey(key("d", { ctrlKey: true })), null);
+    assert.equal(contextKey(key("y", { altKey: true })), null);
+    assert.equal(contextKey(key("Enter", { isComposing: true })), null);
+    assert.equal(contextKey(key("Enter", { keyCode: 229 })), null);
+    assert.equal(contextKey(key("x")), null);
+  });
+
+  it("消すかを聞いている間は、y と n だけを受ける", () => {
+    assert.equal(contextConfirmKey(key("y")), "yes");
+    assert.equal(contextConfirmKey(key("n")), "no");
+    for (const k of ["Enter", "d", "j", "a"])
+      assert.equal(contextConfirmKey(key(k)), null, k);
+    assert.equal(contextConfirmKey(key("y", { ctrlKey: true })), null);
+  });
+
+  it("足す入力欄は、修飾キーの無い Enter（変換の確定ではないもの）で登録する", () => {
+    assert.equal(contextEntryKey(key("Enter")), "submit");
+    assert.equal(contextEntryKey(key("Enter", { isComposing: true })), null);
+    assert.equal(contextEntryKey(key("Enter", { keyCode: 229 })), null);
+    assert.equal(contextEntryKey(key("Enter", { shiftKey: true })), null);
+    assert.equal(contextEntryKey(key("a")), null);
+  });
+});

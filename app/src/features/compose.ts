@@ -6,6 +6,12 @@
 import { createSignal } from "solid-js";
 
 import { createBookmarks } from "./browser/bookmarksStore.ts";
+import {
+  createWorkspaceContext,
+  type WorkspaceContextOs,
+} from "./workspace-context/store.ts";
+import { T } from "../i18n/index.ts";
+import { displayName } from "./workspaces/model.ts";
 import { watchCookieMismatch } from "./browser/cookieMismatch.ts";
 import { createDownloads } from "./browser/downloads.ts";
 import type { BrowserOs } from "./browser/os.ts";
@@ -88,6 +94,8 @@ export interface FeaturePorts {
   dbConfig: DbConfigFiles;
   /** クリップボードの履歴（Dialog と `kisui clipboard history`。#517） */
   clipboardHistory: ListClipboardHistory;
+  /** Workspace context（#607）を覚える */
+  workspaceContext: WorkspaceContextOs;
 }
 
 /** 機能が、画面の側に頼むこと（キーを向ける・スクロールを戻す・短い知らせを出す）。 */
@@ -314,6 +322,41 @@ export function createFeatures(deps: {
     focusTerminal,
     revealSidebar: () => ui.revealSidebar(),
   });
+  const workspaceContext = createWorkspaceContext({
+    os: ports.workspaceContext,
+    current: () => {
+      const g = workspaces.currentGws();
+      return g
+        ? { id: g.id, name: displayName(g), machine: g.term?.target ?? LOCAL }
+        : undefined;
+    },
+    machines: () =>
+      workspaces
+        .machineList()
+        .map((r) => ({ target: r.target, label: r.label })),
+    machineOf: (target) => {
+      const r = workspaces.machineList().find((x) => x.target === target);
+      if (!r) return undefined;
+      return {
+        label: r.label,
+        connected: sessions.states()[target]?.kind === "connected",
+        canOpenDir: sessions.sessions()[target]?.canRequireDir ?? false,
+      };
+    },
+    openUrl: (gid, url, external) => {
+      const g = workspaces.gws().list.find((x) => x.id === gid);
+      if (!g) return Promise.reject(new Error(T("workspaceContext.err.gone")));
+      // 開いたところ（リモートのマシンの localhost 系の URL を、どのマシンの中継で開くか）は、そのワークスペースのタブから決まる
+      if (browser && !external)
+        return tabs.newBrowserTabAt(g, url).then(() => {});
+      return ports.openUrl(tabs.browserOrigin(g).target, url);
+    },
+    openDir: (gid, target, path) => tabs.newTerminalTabAt(gid, target, path),
+    copyToClipboard: (text) => ui.copyToClipboard(text),
+    setFocusError,
+    cannot: workspaces.cannot,
+    focusTerminal,
+  });
   const proxy = createProxy({
     sessions,
     workspaces,
@@ -339,6 +382,7 @@ export function createFeatures(deps: {
     pages,
     db,
     bookmarks,
+    workspaceContext,
     downloads,
     updates,
     mascot,
@@ -450,6 +494,7 @@ export function createFeatures(deps: {
     pages,
     db,
     bookmarks,
+    workspaceContext,
     downloads,
     tabs,
     scale,

@@ -1006,6 +1006,77 @@ export const ja: Record<Key, string> = {
   "err.bookmarks.firefoxPermission":
     "Firefox のブックマークを読めませんでした: {reason}（{path}）。「システム設定」→「プライバシーとセキュリティ」→「フルディスクアクセス」に kisui-terminal を足してください。",
   "err.bookmarks.save": "ブックマークを保存できませんでした",
+  // Workspace context（#607）
+  "leader.workspaceContext": "Workspace context",
+  "cannot.workspaceContext.title": "Workspace context を開けません",
+  "cannot.workspaceContext.noWorkspace":
+    "ワークスペースがありません。Workspace context は、ワークスペースごとに持ちます。",
+  "place.workspaceContext.title": "Workspace context",
+  "place.workspaceContext.lead":
+    "リーダーの r で開く Workspace context の一覧（今のワークスペースに登録した URL とフォルダ）の中だけで効くキーです。",
+  "place.workspaceContext.open":
+    "Open: a URL in a new browser tab of this workspace (the OS browser when the built-in browser is off), a folder in a new terminal tab on its machine",
+  "place.workspaceContext.external": "Open the URL in the OS browser",
+  "place.workspaceContext.copy": "Copy the URL or the path",
+  "place.workspaceContext.add": "Add a URL or a folder",
+  "place.workspaceContext.remove": "Delete the selected item",
+  "workspaceContext.title": "Workspace context",
+  "workspaceContext.lead":
+    "ワークスペース {name} に登録した URL とフォルダです。",
+  "workspaceContext.list": "Workspace context の項目",
+  "workspaceContext.kind.url": "URL",
+  "workspaceContext.kind.path": "フォルダ",
+  "workspaceContext.machineGone": "{machine}（マシンの一覧にありません）",
+  "workspaceContext.empty.none":
+    "まだ何も登録していません。a で URL かフォルダを足せます。",
+  "workspaceContext.empty.loading": "読み込んでいます…",
+  "workspaceContext.empty.failed": "Workspace context を読めませんでした",
+  "workspaceContext.confirmRemove": "{name} を消しますか。y：消す、n：やめる",
+  "workspaceContext.keys.open": "open",
+  "workspaceContext.keys.external": "open in OS browser",
+  "workspaceContext.keys.copy": "copy",
+  "workspaceContext.keys.remove": "delete",
+  "workspaceContext.keys.add": "add",
+  "workspaceContext.foot.selected": "選んでいる項目",
+  "workspaceContext.foot.list": "一覧",
+  "workspaceContext.foot.adding": "項目を入力中",
+  "workspaceContext.foot.confirming": "項目を消すかの確認中",
+  "workspaceContext.add.lead":
+    "URL（http:// か https://）か、フォルダのパス（絶対パスか、~/ で始まるパス）を入れてください。Enter で登録し、Esc でやめます。",
+  "workspaceContext.add.entry": "URL かパス",
+  "workspaceContext.add.entryPlaceholder":
+    "https://example.com/docs  または  ~/work/another-repo",
+  "workspaceContext.add.title": "題（省けます）",
+  "workspaceContext.add.titlePlaceholder": "一覧に出す名前",
+  "workspaceContext.add.machine": "フォルダのあるマシン",
+  "workspaceContext.err.empty": "URL かパスを入れてください",
+  "workspaceContext.err.control": "URL・パス・題に、制御文字は書けません",
+  "workspaceContext.err.long": "URL かパスが長すぎます",
+  "workspaceContext.err.url":
+    "http:// か https:// で始まる URL か、/ か ~/ で始まるパスを入れてください",
+  "workspaceContext.err.userinfo":
+    "ユーザー名やパスワードの入った URL は登録できません",
+  "workspaceContext.err.path":
+    "パスは、絶対パスか、~/ で始まるパスで書いてください（相対パスと ~user の形は登録できません）",
+  "workspaceContext.err.titleLong": "題が長すぎます（{max} 字まで）",
+  "workspaceContext.err.noMachine": "フォルダのあるマシンを選んでください",
+  "workspaceContext.err.full":
+    "1 つのワークスペースに登録できるのは {max} 個までです。先にどれかを消してください。",
+  "workspaceContext.err.save":
+    "Workspace context を保存できませんでした：{error}",
+  "workspaceContext.err.gone": "そのワークスペースは、もう閉じられています",
+  "workspaceContext.cant.externalPath":
+    "フォルダは OS のブラウザでは開けません。Enter で、ターミナルのタブに開けます。",
+  "workspaceContext.cant.noMachine":
+    "{machine} がマシンの一覧に無いので、フォルダを開けません。マシンのダイアログ（リーダーの m）でマシンを足してください。",
+  "workspaceContext.cant.disconnected":
+    "{machine} はつながっていないので、フォルダを開けません",
+  "workspaceContext.cant.oldServe":
+    "{machine} の kisui serve が古く、フォルダを開けません。そのマシンの kisui-terminal を新しくしてください",
+  "err.term.dirMissing":
+    "{dir} は、そのマシンのフォルダではないので、ターミナルのタブを開きませんでした",
+  "err.term.dirForm":
+    "{dir} は、そのマシンで開けるパス（絶対パスか、~・~/…）ではないので、ターミナルのタブを開きませんでした",
   "err.devtools": "DevTools を開けませんでした",
   "find.label": "ページ内を検索",
   "find.placeholder": "ページ内を検索",

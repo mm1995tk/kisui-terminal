@@ -136,6 +136,8 @@ describe("メインウィンドウの CSS の並び", () => {
       "ui/main-window/tab-window/DbWindow.module.css",
       // ブラウザのタブの Dialog（#459）。CSS Modules なので、クラス名はほかと重ならない
       "ui/main-window/tab-window/BrowserWindow.module.css",
+      // Workspace context の一覧の Dialog（#607）。CSS Modules なので、クラス名はほかと重ならない
+      "ui/main-window/workspace-context/WorkspaceContextDialog.module.css",
     ]);
   });
 

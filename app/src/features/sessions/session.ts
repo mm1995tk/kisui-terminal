@@ -38,6 +38,7 @@ import type { InstallPlan, ShellApi } from "./shell.ts";
 import {
   createParams,
   shellParam,
+  REQUIRE_DIR_CAPABILITY,
   TERM_DEFAULTS_CAPABILITY,
   type TermDefaults,
 } from "./termDefaults.ts";
@@ -396,6 +397,56 @@ export class Session {
         ...(cmd?.ancestry?.length ? { ancestry: cmd.ancestry } : {}),
       }),
     );
+  }
+
+  /**
+   * 今つながっている kisui serve が、workspace.create の requireDir（dir のフォルダでだけ始め、使えなければ断る。#607）を受けるか。
+   * 無い（古い）serve は、使えない dir を黙って start_dir に替えるので、Workspace context のパスを開く操作を出さない。
+   */
+  get canRequireDir(): boolean {
+    return (
+      !!this.conn && hasCapability(this.conn.hello, REQUIRE_DIR_CAPABILITY)
+    );
+  }
+
+  /**
+   * workspace.create を、dir のフォルダでだけ始める指定（requireDir）で送る（Workspace context のパスを開く。#607）。
+   * dir は絶対パスか、~・~/…（kisui serve が、そのマシンのホームに直す）。フォルダでなければ、ほかのフォルダでは始めずに断られる
+   * （理由を付けて投げる）。つながっていないとき・古い kisui serve のときも投げる（送らない）。
+   */
+  async createWorkspaceAt(
+    dir: string,
+  ): Promise<{ id: WorkspaceId; termId: TermId }> {
+    const conn = this.conn;
+    if (!conn)
+      throw new Error(T("err.session.notConnected", { machine: this.target }));
+    if (!hasCapability(conn.hello, REQUIRE_DIR_CAPABILITY))
+      throw new Error(T("err.session.tooOld", { machine: this.target }));
+    const defaults = this.defaultsFor(conn);
+    const start = defaults ? createParams(await defaults) : {};
+    try {
+      return await shellChecked(
+        conn.client.request("workspace.create", {
+          ...start,
+          dir,
+          requireDir: true,
+        }),
+      );
+    } catch (e) {
+      if (e instanceof RpcError && e.code === ErrorCode.InvalidParams) {
+        const d = e.data as { reason?: unknown; why?: unknown } | undefined;
+        if (d?.reason === "dir")
+          throw new Error(
+            T(
+              d.why === "missing" ? "err.term.dirMissing" : "err.term.dirForm",
+              {
+                dir,
+              },
+            ),
+          );
+      }
+      throw e;
+    }
   }
 
   /**

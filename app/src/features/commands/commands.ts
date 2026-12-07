@@ -45,6 +45,7 @@ export type CommandId =
   | "tab.window"
   | "machine.dialog"
   | "clipboard.history"
+  | "workspaceContext.open"
   | "scale"
   | "notice.update"
   | "notice.dismiss"
@@ -388,6 +389,8 @@ export const LEADER: Node[] = [
     // 要求を、行き先に送る前に止める・止めるのをやめる（#411。intercept の i）
     leaf("i", T("leader.proxy.hold"), { id: "proxy.hold" }),
   ]),
+  // Workspace context（#607。今のワークスペースに登録した URL とパスの一覧の Dialog を開く。作業の資料 reference の r）。Dialog の中のキーは、場所のキー（placeKeys.ts の workspaceContext）
+  leaf("r", T("leader.workspaceContext"), { id: "workspaceContext.open" }),
   leaf("b", T("leader.sidebar"), { id: "sidebar.toggle" }),
   leaf(
     "y",
