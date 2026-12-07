@@ -183,6 +183,7 @@ Detached Window の画面は、ターミナルの持ち物（`TermGroup`・`Term
 - 要求に書ける項目も決まっている。`term.create`・`term.restart` の `shell`・`env` は書けない（始めるシェルは、Main Window の画面が設定から付ける）。
 - **Detached Window の画面は、自分のタブ以外の出力を受け取らない。** `detached_term_deliver`（Main Window の画面だけ）は、宛先の Window が今持っているタブのターミナルの通知だけを、`emit_to` でその Window の画面にだけ渡す。全部の webview に送る `emit` は使わない。
 - どのペインがタブのものかは、Main Window の画面が渡す `state`（と `pane`）で、殻が覚え直す。ペインの一覧の持ち主は `kisui serve` で、受け取っているのは Main Window の画面。別のタブの `state` は断る。
+- Detached Window の画面が読み込み直されると、要求の `id` はまた 1 から始まる。Main Window の画面は、`hello` より前に受けた要求への遅れた返事を渡さない（同じ `id` の新しい要求の返事と取り違えない）。
 - 殻が断った要求は、Detached Window の画面では `not_found` の失敗になる（閉じたばかりのペインへの行き違いの要求と同じ扱い。`TermLink` は「ターミナルがもう無い」と扱う）。まとめて渡されたものは、断るものだけを外し、残りの順は変えない。
 - `term.list` の返事（そのマシンのターミナルの全部）は、Main Window の画面が、そのタブのものだけにして返す。
 

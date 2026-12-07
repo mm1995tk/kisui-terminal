@@ -336,6 +336,11 @@ interface Entry {
   out: Batcher<ToDetached>;
   /** 画面が動き出して、状態を頼んできたか（それまでは、状態も出力も送らない。画面は聞いていない） */
   ready: boolean;
+  /**
+   * 画面が動き出した回数（hello のたびに進める）。画面が読み込み直されると、要求の id はまた 1 から始まるので、
+   * 読み込み直す前の要求への遅れた返事を、同じ id の新しい要求の返事として渡さないために使う
+   */
+  epoch: number;
   /** タブのターミナル（最後に送った状態と、term.create の返事で足した分）。出力を渡すかを決める */
   terms: Set<TermId>;
   /** 最後に送った状態（同じ状態を送り直さない） */
@@ -388,6 +393,7 @@ export class TermRelay {
       label,
       out: new Batcher<ToDetached>((batch) => this.os.deliver(label, batch)),
       ready: false,
+      epoch: 0,
       terms: new Set(),
     };
     this.entries.set(key, entry);
@@ -404,6 +410,7 @@ export class TermRelay {
       switch (m.kind) {
         case "hello":
           entry.ready = true;
+          entry.epoch++;
           entry.sent = undefined;
           this.sendState(entry);
           break;
@@ -503,9 +510,12 @@ export class TermRelay {
     method: RelayMethod,
     params: unknown,
   ): void {
+    const epoch = entry.epoch;
     const reply = (r: { result: unknown } | { error: ErrorObject }) => {
-      // 返事を待つ間に、タブが Main Window に戻った・Window が閉じたら、渡す先はもう無い
-      if (this.current(entry)) entry.out.push({ kind: "reply", id, ...r });
+      // 返事を待つ間に、タブが Main Window に戻った・Window が閉じたら、渡す先はもう無い。画面が読み込み直されていたら
+      // （hello がもう一度来た）、頼んだ画面はもう無い
+      if (this.current(entry) && entry.epoch === epoch)
+        entry.out.push({ kind: "reply", id, ...r });
     };
     const s = this.session(entry.machine);
     if (!s) {

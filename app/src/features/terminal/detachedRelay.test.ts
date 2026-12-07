@@ -657,3 +657,37 @@ describe("DetachedTermClient（Detached Window の画面の側）と TermRelay �
     );
   });
 });
+
+describe("TermRelay：Detached Window の画面が読み込み直されたとき", () => {
+  it("読み込み直す前の要求への遅れた返事は渡さない（要求の id はまた 1 から始まるので、新しい要求の返事と取り違えない）", async () => {
+    const main = fakeMain();
+    const answers: ((v: unknown) => void)[] = [];
+    main.serve.handlers["term.attach"] = () =>
+      new Promise((r) => answers.push(r));
+    main.relay.moved({ machine: "m1", workspace: "w1", label: "d1" });
+    const attach = (termId: string): FromDetached => ({
+      kind: "request",
+      id: 1,
+      method: "term.attach",
+      params: { termId },
+    });
+    main.relay.fromDetached("d1", [{ kind: "hello" }, attach("t1")]);
+    await settle();
+    // 画面が読み込み直され、同じ id で別の要求を出す
+    main.relay.fromDetached("d1", [{ kind: "hello" }, attach("t2")]);
+    await settle();
+    main.delivered.length = 0;
+    answers[0]!({ seq: 111, snapshot: "", cols: 80, rows: 24 });
+    await settle();
+    assert.deepEqual(main.delivered, []);
+    answers[1]!({ seq: 222, snapshot: "", cols: 80, rows: 24 });
+    await settle();
+    assert.deepEqual(main.sent(), [
+      {
+        kind: "reply",
+        id: 1,
+        result: { seq: 222, snapshot: "", cols: 80, rows: 24 },
+      },
+    ]);
+  });
+});
