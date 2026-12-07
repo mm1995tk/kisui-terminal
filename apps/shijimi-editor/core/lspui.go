@@ -3,7 +3,6 @@ package core
 import (
 	"context"
 	"fmt"
-	"os"
 	"slices"
 	"sort"
 	"strings"
@@ -505,7 +504,7 @@ func lineAt(a *Core, path string, n int) string {
 			return string(t.Buf.Lines[n])
 		}
 	}
-	data, err := os.ReadFile(path)
+	data, err := readRegularFile(path)
 	if err != nil {
 		return ""
 	}

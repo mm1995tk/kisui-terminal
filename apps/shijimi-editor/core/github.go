@@ -548,17 +548,34 @@ func submitReview(root string, pr *PrInfo, event, body string, threads []*PrThre
 // untrackedFile returns the diff of an untracked file: every line added.
 func untrackedFile(abs, rel string) *diff.File {
 	f := &diff.File{NewPath: rel, Status: "added"}
-	st, err := os.Stat(abs)
+	// a symlink is not followed: git keeps the path it points to as its content
+	st, err := os.Lstat(abs)
 	if err != nil || st.IsDir() {
 		return nil
 	}
-	if st.Size() > 1<<20 {
-		f.Status = "binary"
-		return f
-	}
-	data, err := os.ReadFile(abs)
-	if err != nil {
+	var data []byte
+	switch {
+	case st.Mode()&os.ModeSymlink != 0:
+		target, err := os.Readlink(abs)
+		if err != nil {
+			return nil
+		}
+		data = []byte(target)
+	case !st.Mode().IsRegular():
 		return nil
+	default:
+		const limit = 1 << 20
+		if st.Size() > limit {
+			f.Status = "binary"
+			return f
+		}
+		b, ok := readRegular(abs, limit)
+		if !ok {
+			// it grew past the limit, or is no longer a regular file
+			f.Status = "binary"
+			return f
+		}
+		data = b
 	}
 	if bytes.IndexByte(data, 0) >= 0 {
 		f.Status = "binary"

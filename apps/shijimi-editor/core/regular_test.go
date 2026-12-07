@@ -137,3 +137,42 @@ func TestDecodeImageChecksTheSize(t *testing.T) {
 		t.Fatalf("a huge image was decoded: %v", v.Err)
 	}
 }
+
+// The other readers of files refuse a device or a FIFO too, and the diff of an
+// untracked symlink is the path it points to, not what is there.
+func TestOtherReadersReadOnlyRegularFiles(t *testing.T) {
+	dir := t.TempDir()
+	zero := filepath.Join(dir, "zero")
+	if err := os.Symlink("/dev/zero", zero); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := readRegularFile(zero); err == nil {
+		t.Error("readRegularFile read /dev/zero")
+	}
+	if got := lineAt(&Core{}, zero, 0); got != "" {
+		t.Errorf("lineAt read /dev/zero: %q", got)
+	}
+	f := untrackedFile(zero, "zero")
+	if f == nil || f.Status != "added" || len(f.Hunks) != 1 || len(f.Hunks[0].Lines) != 1 || f.Hunks[0].Lines[0].Text != "/dev/zero" {
+		t.Errorf("untracked symlink: %+v", f)
+	}
+	fifo := filepath.Join(dir, "fifo")
+	if err := syscall.Mkfifo(fifo, 0o600); err == nil {
+		if f := untrackedFile(fifo, "fifo"); f != nil {
+			t.Errorf("untracked FIFO: %+v", f)
+		}
+		done := make(chan error)
+		go func() {
+			_, err := readRegularFile(fifo)
+			done <- err
+		}()
+		select {
+		case err := <-done:
+			if err == nil {
+				t.Error("a FIFO was read")
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatal("waited on a FIFO")
+		}
+	}
+}

@@ -475,3 +475,18 @@ func TestSetCursorDragFromTab(t *testing.T) {
 		}
 	}
 }
+
+// A device or a FIFO, also behind a symlink, is not read into a buffer.
+func TestOpenRefusesWhatIsNotARegularFile(t *testing.T) {
+	dir := t.TempDir()
+	zero := filepath.Join(dir, "zero")
+	if err := os.Symlink("/dev/zero", zero); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Open(zero); err == nil {
+		t.Error("/dev/zero behind a symlink was read")
+	}
+	if b, err := Open(filepath.Join(dir, "missing")); err != nil || len(b.Lines) != 1 {
+		t.Errorf("a missing file: %v", err)
+	}
+}

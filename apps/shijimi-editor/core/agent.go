@@ -500,7 +500,7 @@ func (a *Core) agentRead(r acp.ReadRequest) (string, error) {
 	if t := a.tabFor(p); t != nil {
 		text = t.Buf.Text()
 	} else {
-		b, err := os.ReadFile(p)
+		b, err := readRegularFile(p)
 		if err != nil {
 			return "", err
 		}

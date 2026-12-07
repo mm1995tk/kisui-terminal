@@ -52,3 +52,14 @@ func readRegular(p string, limit int64) (b []byte, ok bool) {
 	}
 	return b, true
 }
+
+// readRegularFile reads the regular file p whole (see openRegular). It is for
+// what is read whatever its size; readRegular takes a limit.
+func readRegularFile(p string) ([]byte, error) {
+	f, _, err := openRegular(p)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	return io.ReadAll(f)
+}
