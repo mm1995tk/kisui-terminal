@@ -191,8 +191,13 @@ mod tests {
     fn every_command_checks_its_caller() {
         // Detached Window の画面からも呼べる命令
         const APP_SCREEN: &[&str] = &["ui_language"];
-        // Detached Window の画面だけが呼べる命令（その Window が今持っているタブについてのもの。#608）
-        const DETACHED: &[&str] = &["detached_browser_bounds", "detached_browser_focus"];
+        // Detached Window の画面だけが呼べる命令（その Window が今持っているタブについてのもの。Browser tab のページ #608 と、
+        // Terminal tab の中継の頼み #609）
+        const DETACHED: &[&str] = &[
+            "detached_browser_bounds",
+            "detached_browser_focus",
+            "detached_term_send",
+        ];
         // クリップボードの履歴の Window の画面だけが呼べる命令
         const POPUP: &[&str] = &["clipboard_popup_copy", "clipboard_popup_dismiss"];
 
@@ -234,6 +239,10 @@ mod tests {
             // タブを Detached Window へ移す・Main Window へ戻す（#608）
             "browser_detach",
             "browser_attach",
+            // Terminal tab を移す・戻す、Detached Window の画面に出力を渡す（#609）
+            "term_detach",
+            "term_attach",
+            "detached_term_deliver",
             "browser_bookmarks_load",
             "browser_bookmarks_save",
             "clipboard_history_list",

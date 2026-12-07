@@ -1,7 +1,8 @@
 //! Detached Window：Main Window から移したタブを 1 つ表示する、別の Window（#606）。設計は docs/design/detached-window.md。
 //!
 //! ここにあるのは、Window を作る・閉じる・前に出す命令と、殻が作ったラベルの集合と、それぞれの Window が今持っているタブ。
-//! タブを実際に移すのは、タブの種類ごとの命令（Browser tab は browser.rs の `browser_detach`・`browser_attach`。#608）。
+//! タブを実際に移すのは、タブの種類ごとの命令（Browser tab は browser.rs の `browser_detach`・`browser_attach`。#608。
+//! Terminal tab は detached_term.rs の `term_detach`・`term_attach`。#609）。
 //! 利用者に見える操作はまだ無く、命令は Main Window の画面からだけ呼べる
 //! （`kisui` コマンド＝`window.run` の受け持ちには足さない。ペインのプログラムから Window を開けないようにするため）。
 //!
@@ -43,6 +44,9 @@ const SHOW_DEADLINE: Duration = Duration::from_secs(3);
 pub(crate) enum Held {
     /// Browser tab（中身はタブの id。browser.rs）
     Browser(String),
+    /// Terminal tab（マシンと、そのマシンの `kisui serve` のワークスペースの id。Main Window の画面が決めた文字で、
+    /// 殻は中身を見ない。detached_term.rs。#609）
+    Terminal { machine: String, workspace: String },
 }
 
 /// 殻が作って、まだ閉じていない Detached Window のラベルと、それぞれが今持っているタブ。
@@ -256,6 +260,9 @@ pub fn on_destroyed(app: &AppHandle, label: &str) {
     crate::browser_frame::forget_screen(app, label);
     match held {
         Some(Held::Browser(tab)) => crate::browser::on_holder_destroyed(app, &tab),
+        Some(Held::Terminal { machine, workspace }) => {
+            crate::detached_term::on_holder_destroyed(app, label, &machine, &workspace)
+        }
         None => {}
     }
     let _ = app.emit_to(MAIN, EVENT_CLOSED, label);

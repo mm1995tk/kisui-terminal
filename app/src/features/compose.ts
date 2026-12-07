@@ -54,6 +54,8 @@ import type { ConfigMachine } from "./sessions/machines.ts";
 import type { TermDefaults } from "./sessions/termDefaults.ts";
 import { LOCAL, type ShellApi } from "./sessions/shell.ts";
 import { createTerminals } from "./terminal/controller.ts";
+import type { TermRelayOs } from "./terminal/detachedRelay.ts";
+import { createTermRelay } from "./terminal/detachedRelayStore.ts";
 import type { OpenUrlExternally } from "./terminal/urlOpen.ts";
 import { createUpdates, type UpdatesOs } from "./updates/store.ts";
 import { createWorkspaces } from "./workspaces/controller.ts";
@@ -94,6 +96,8 @@ export interface FeaturePorts {
   dbConfig: DbConfigFiles;
   /** クリップボードの履歴（Dialog と `kisui clipboard history`。#517） */
   clipboardHistory: ListClipboardHistory;
+  /** 別の Window（Detached Window）に置いた Terminal tab の中継（#609）。Tauri の無い所（テスト・Storybook）では渡さない（中継しない） */
+  termRelay?: TermRelayOs;
   /** Workspace context（#607）を覚える */
   workspaceContext: WorkspaceContextOs;
 }
@@ -201,6 +205,14 @@ export function createFeatures(deps: {
     focus: () => workspaces.focus(),
     focusTerminal,
   });
+  // 別の Window に置いた Terminal tab の、kisui serve との間の中継（#609）
+  const termRelay =
+    ports.termRelay &&
+    createTermRelay({
+      os: ports.termRelay,
+      sessions: sessions.sessions,
+      workspaces: sessions.workspaces,
+    });
   const browserTabs = createBrowserTabs({ os: ports.browser });
   const workspaces = createWorkspaces({
     store,
@@ -487,6 +499,7 @@ export function createFeatures(deps: {
     mascot,
     sessions,
     terminals,
+    termRelay,
     browserTabs,
     workspaces,
     fileTree,

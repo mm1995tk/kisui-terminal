@@ -70,7 +70,7 @@ app/src/
     db/                     # DB のタブ（#347）の中身：書きかけの SQL、SQL の実行と結果、接続の一覧、パスワードを聞く、CLI の `kisui db open` などの受け持ち（`dbCommands.ts`）
     browser/                # ブラウザのタブ 1 つずつのページの操作、ブックマーク、ダウンロード、CLI の `kisui browser` の受け持ち（`browserCommands.ts`）
     proxy/                  # プロキシのパネル（#409）：タブの通信を kisui serve のプロキシに通す、一覧と中身、CLI の `kisui proxy panel` などの受け持ち（`proxyCommands.ts`）
-    terminal/               # ターミナルのペイン（分割の木、ペインの中身のつなぎ）
+    terminal/               # ターミナルのペイン（分割の木、ペインの中身のつなぎ）、Detached Window に置いた Terminal tab の中継（`detachedRelay.ts`。#609）
     file-tree/
     changes/
     clipboard/              # クリップボードの読み取りの許可、履歴、CLI の `kisui clipboard history` の受け持ち（`historyCommand.ts`）
@@ -127,6 +127,7 @@ index.tsx ──▶ ui ──▶ features ◀── infrastructure
 | 小さな記録                       | `features/keyValueStore.ts` の `KeyValueStore`          | `infrastructure/storage/localStorage.ts` |
 | 内蔵ブラウザのタブ               | `features/browser/os.ts` の `BrowserOs`                 | `infrastructure/tauri/browser.ts`      |
 | Detached Window に置いた内蔵ブラウザのタブのページ | `features/browser/detachedPage.ts` の `DetachedPageOs` | `infrastructure/tauri/detachedPage.ts` |
+| Detached Window に置いた Terminal tab の中継 | `features/terminal/detachedRelay.ts` の `TermRelayOs`（Main Window の画面）・`DetachedTermOs`（Detached Window の画面） | `infrastructure/tauri/detachedTerm.ts` |
 | OS のクリップボード              | `features/clipboard/clipboardBridge.ts` の `ClipboardOs` | `infrastructure/tauri/clipboard.ts`    |
 | クリップボードの履歴・履歴の Dialog   | `features/clipboard/history.ts` の `ListClipboardHistory`・`ClipboardPopupOs` | `infrastructure/tauri/clipboardHistory.ts` |
 | Workspace context の読み書き      | `features/workspace-context/store.ts` の `WorkspaceContextOs` | `infrastructure/tauri/workspaceContext.ts` |
