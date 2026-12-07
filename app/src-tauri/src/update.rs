@@ -42,9 +42,11 @@ pub struct Updates {
 /// （調べられなかったことは画面に出さない。ネットにつながっていないだけのことが多いため）。
 #[tauri::command]
 pub async fn update_check(
+    webview: tauri::Webview,
     app: tauri::AppHandle,
     state: State<'_, Updates>,
 ) -> Result<Option<UpdateInfo>, String> {
+    crate::caller::from_main(&webview)?;
     Ok(match imp::check(&app, &state).await? {
         Outcome::Available(info) => Some(info),
         _ => None,
@@ -55,18 +57,22 @@ pub async fn update_check(
 /// （調べられなかったときも `Failed` で返す。頼んだ人がいるので、画面に出さない理由が無い）。
 #[tauri::command]
 pub async fn update_check_now(
+    webview: tauri::Webview,
     app: tauri::AppHandle,
     state: State<'_, Updates>,
 ) -> Result<Outcome, String> {
+    crate::caller::from_main(&webview)?;
     imp::check(&app, &state).await
 }
 
 /// 調べた新しい版を取って入れ替え、起動し直す。戻るのは失敗したときだけ。
 #[tauri::command]
 pub async fn update_install(
+    webview: tauri::Webview,
     app: tauri::AppHandle,
     state: State<'_, Updates>,
 ) -> Result<(), String> {
+    crate::caller::from_main(&webview)?;
     imp::install(&app, &state).await
 }
 

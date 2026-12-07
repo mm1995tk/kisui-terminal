@@ -247,13 +247,19 @@ fn insert(map: &mut HashMap<String, Session>, key: String, s: Session) -> R<()> 
 
 /// 書き込み先のディレクトリ（ユーザーに見せる）。
 #[tauri::command]
-pub fn transfer_dest() -> R<String> {
+pub fn transfer_dest(webview: tauri::Webview) -> R<String> {
+    crate::caller::from_main(&webview).map_err(|e| coded("EPERM", &e))?;
     dest_dir().map(|p| p.to_string_lossy().into_owned())
 }
 
 /// ユーザーが許したあとに呼ぶ。書き込み先を開いて、このセッションの書き込みを始める。書き込み先のパスを返す。
 #[tauri::command]
-pub fn transfer_write_begin(state: State<Transfers>, key: String) -> R<String> {
+pub fn transfer_write_begin(
+    webview: tauri::Webview,
+    state: State<Transfers>,
+    key: String,
+) -> R<String> {
+    crate::caller::from_main(&webview).map_err(|e| coded("EPERM", &e))?;
     let dir = dest_dir()?;
     let root = File::open(&dir).map_err(|e| err(&e))?;
     let mut map = state.sessions.lock().unwrap();
@@ -286,7 +292,13 @@ pub struct WriteOpen {
 
 /// ファイルかディレクトリを作る。ファイルは書き終えるまで `transfer_write_end` で閉じない。作った相対パスを返す。
 #[tauri::command]
-pub fn transfer_write_open(state: State<Transfers>, key: String, open: WriteOpen) -> R<String> {
+pub fn transfer_write_open(
+    webview: tauri::Webview,
+    state: State<Transfers>,
+    key: String,
+    open: WriteOpen,
+) -> R<String> {
+    crate::caller::from_main(&webview).map_err(|e| coded("EPERM", &e))?;
     let mut map = state.sessions.lock().unwrap();
     let Some(Session::Write(w)) = map.get_mut(&key) else {
         return Err(coded("EPERM", "no write session"));
@@ -338,7 +350,12 @@ pub fn transfer_write_open(state: State<Transfers>, key: String, open: WriteOpen
 
 /// データを書く。本体が書くデータ（生のバイト列）、ヘッダ `x-key`・`x-file` がセッションとファイル。ここまでに書いた大きさを返す。
 #[tauri::command]
-pub fn transfer_write_chunk(state: State<Transfers>, request: Request<'_>) -> R<u64> {
+pub fn transfer_write_chunk(
+    webview: tauri::Webview,
+    state: State<Transfers>,
+    request: Request<'_>,
+) -> R<u64> {
+    crate::caller::from_main(&webview).map_err(|e| coded("EPERM", &e))?;
     let InvokeBody::Raw(data) = request.body() else {
         return Err(coded("EINVAL", "raw body expected"));
     };
@@ -370,7 +387,13 @@ pub fn transfer_write_chunk(state: State<Transfers>, request: Request<'_>) -> R<
 
 /// ファイルを書き終える。権限（所有者の読み書きは必ず付ける。setuid などは付けない）と更新時刻を直し、書いた大きさを返す。
 #[tauri::command]
-pub fn transfer_write_end(state: State<Transfers>, key: String, file_id: String) -> R<u64> {
+pub fn transfer_write_end(
+    webview: tauri::Webview,
+    state: State<Transfers>,
+    key: String,
+    file_id: String,
+) -> R<u64> {
+    crate::caller::from_main(&webview).map_err(|e| coded("EPERM", &e))?;
     let mut map = state.sessions.lock().unwrap();
     let Some(Session::Write(w)) = map.get_mut(&key) else {
         return Err(coded("EPERM", "no write session"));
@@ -401,7 +424,13 @@ pub fn transfer_write_end(state: State<Transfers>, key: String, file_id: String)
 /// 書き込みのセッションを閉じる。`keep_done` が真なら、書き終えたファイルは残し、途中のものだけ消す。
 /// 偽（取り消し・断り）なら、このセッションで作ったファイルを全部消す。
 #[tauri::command]
-pub fn transfer_write_close(state: State<Transfers>, key: String, keep_done: bool) {
+pub fn transfer_write_close(
+    webview: tauri::Webview,
+    state: State<Transfers>,
+    key: String,
+    keep_done: bool,
+) -> R<()> {
+    crate::caller::from_main(&webview).map_err(|e| coded("EPERM", &e))?;
     let mut map = state.sessions.lock().unwrap();
     if let Some(Session::Write(mut w)) = map.remove(&key) {
         let created = std::mem::take(&mut w.created);
@@ -416,6 +445,7 @@ pub fn transfer_write_close(state: State<Transfers>, key: String, keep_done: boo
             }
         }
     }
+    Ok(())
 }
 
 // ---- 読む（手元 → リモート） ----
@@ -576,10 +606,12 @@ impl Lister<'_> {
 /// 頼まれたパスを（ディレクトリは中まで）並べる。まだ読めない。ユーザーが許したあとに `transfer_read_approve` を呼ぶ。
 #[tauri::command]
 pub fn transfer_read_list(
+    webview: tauri::Webview,
     state: State<Transfers>,
     key: String,
     requests: Vec<ReadRequest>,
 ) -> R<Listing> {
+    crate::caller::from_main(&webview).map_err(|e| coded("EPERM", &e))?;
     let home = home()?;
     let mut index = HashMap::new();
     let mut entries = Vec::new();
@@ -629,7 +661,12 @@ pub fn transfer_read_list(
 
 /// ユーザーが許したあとに呼ぶ。これ以後、並べたファイルだけ読める。
 #[tauri::command]
-pub fn transfer_read_approve(state: State<Transfers>, key: String) -> R<()> {
+pub fn transfer_read_approve(
+    webview: tauri::Webview,
+    state: State<Transfers>,
+    key: String,
+) -> R<()> {
+    crate::caller::from_main(&webview).map_err(|e| coded("EPERM", &e))?;
     let mut map = state.sessions.lock().unwrap();
     match map.get_mut(&key) {
         Some(Session::Read(r)) => {
@@ -642,7 +679,13 @@ pub fn transfer_read_approve(state: State<Transfers>, key: String) -> R<()> {
 
 /// 並べたファイルの 1 つを開く（`entry_id` は並べたときのもの）。開いた fd が普通のファイルかを確かめる。大きさを返す。
 #[tauri::command]
-pub fn transfer_read_open(state: State<Transfers>, key: String, entry_id: String) -> R<u64> {
+pub fn transfer_read_open(
+    webview: tauri::Webview,
+    state: State<Transfers>,
+    key: String,
+    entry_id: String,
+) -> R<u64> {
+    crate::caller::from_main(&webview).map_err(|e| coded("EPERM", &e))?;
     let mut map = state.sessions.lock().unwrap();
     let Some(Session::Read(r)) = map.get_mut(&key) else {
         return Err(coded("EPERM", "no read session"));
@@ -670,11 +713,13 @@ pub fn transfer_read_open(state: State<Transfers>, key: String, entry_id: String
 /// 開いたファイルを `len` バイトまで読む（空は終わり。終わったら閉じる）。
 #[tauri::command]
 pub fn transfer_read_next(
+    webview: tauri::Webview,
     state: State<Transfers>,
     key: String,
     entry_id: String,
     len: usize,
 ) -> R<Response> {
+    crate::caller::from_main(&webview).map_err(|e| coded("EPERM", &e))?;
     let mut map = state.sessions.lock().unwrap();
     let Some(Session::Read(r)) = map.get_mut(&key) else {
         return Err(coded("EPERM", "no read session"));
@@ -694,8 +739,10 @@ pub fn transfer_read_next(
 
 /// 読みのセッションを閉じる。
 #[tauri::command]
-pub fn transfer_read_close(state: State<Transfers>, key: String) {
+pub fn transfer_read_close(webview: tauri::Webview, state: State<Transfers>, key: String) -> R<()> {
+    crate::caller::from_main(&webview).map_err(|e| coded("EPERM", &e))?;
     state.sessions.lock().unwrap().remove(&key);
+    Ok(())
 }
 
 #[cfg(test)]

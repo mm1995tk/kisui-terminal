@@ -149,30 +149,72 @@ describe("app/src の配置と依存の向き", () => {
     );
   });
 
-  it("メインウィンドウ（ui/main-window）と常駐ツール（ui/utilities）は、互いを読まない（共に使う部品は ui/modules・ui/components に置く）", () => {
+  it("メインウィンドウ（ui/main-window）・Detached Window（ui/detached-window）・常駐ツール（ui/utilities）は、互いを読まない（共に使う部品は ui/modules・ui/components に置く）", () => {
+    assert.ok(files.includes("ui/detached-window/page.tsx"));
+    const screens = ["ui/main-window", "ui/detached-window", "ui/utilities"];
     assert.deepEqual(
-      [
-        ...violations(inDir("ui/main-window"), (t) =>
-          t.startsWith("ui/utilities/"),
+      screens.flatMap((own) =>
+        violations(inDir(own), (t) =>
+          screens.some((other) => other !== own && t.startsWith(`${other}/`)),
         ),
-        ...violations(inDir("ui/utilities"), (t) =>
-          t.startsWith("ui/main-window/"),
-        ),
-      ],
+      ),
       [],
     );
   });
 
-  it("共有の部品（ui/modules・ui/components・ui/styles）は、画面（ui/main-window・ui/utilities）を読まない", () => {
+  it("共有の部品（ui/modules・ui/components・ui/styles）は、画面（ui/main-window・ui/detached-window・ui/utilities）を読まない", () => {
     assert.deepEqual(
       violations(
         (f) =>
           f.startsWith("ui/modules/") ||
           f.startsWith("ui/components/") ||
           f.startsWith("ui/styles/"),
-        (t) => t.startsWith("ui/main-window/") || t.startsWith("ui/utilities/"),
+        (t) =>
+          t.startsWith("ui/main-window/") ||
+          t.startsWith("ui/detached-window/") ||
+          t.startsWith("ui/utilities/"),
       ),
       [],
+    );
+  });
+
+  it("Detached Window の画面（ui/detached-window）は、webview の記録（localStorage など）に触らない（状態を書くのは Main Window の画面だけ）", () => {
+    const hits: string[] = [];
+    for (const f of files.filter(inDir("ui/detached-window"))) {
+      const code = readFileSync(new URL(f, root), "utf8")
+        .split("\n")
+        // コメントの行は見ない（決まりの説明に localStorage と書いてある）
+        .filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l));
+      if (
+        code.some((l) =>
+          /\b(localStorage|sessionStorage|indexedDB)\b/.test(
+            l.replace(/\/\/.*$/, ""),
+          ),
+        )
+      )
+        hits.push(f);
+    }
+    assert.deepEqual(hits, []);
+  });
+
+  it("Detached Window を作る・閉じる・前に出す命令（detached_window_…）を、Pane の中のコマンド（window.run の受け持ち）から呼べない", () => {
+    // 命令を呼ぶのは infrastructure/tauri だけ（上のテスト）で、機能はそれを受け口（Ports）で受け取る。
+    // window.run の受け持ちは features/ にあるので、features/ のどこにも Detached Window を作る口が無ければ、
+    // `kisui` コマンド（ペインのプログラム）から Detached Window を開けない。利用者に見える操作を足すときも、
+    // window.run の受け持ち（…Commands.ts・windowRun.ts）には足さない（#606）
+    const hits: string[] = [];
+    for (const f of files.filter(inDir("features"))) {
+      if (f === "features/workspaces/detachedWindow.ts") continue;
+      const src = readFileSync(new URL(f, root), "utf8");
+      if (/detached[_-]?window/i.test(src)) hits.push(f);
+    }
+    assert.deepEqual(hits, []);
+    assert.doesNotMatch(
+      readFileSync(
+        new URL("features/workspaces/detachedWindow.ts", root),
+        "utf8",
+      ),
+      /detached_window_|invoke|WindowCommand/,
     );
   });
 
