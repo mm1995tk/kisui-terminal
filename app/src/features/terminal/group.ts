@@ -291,26 +291,50 @@ export class TermGroup {
     target: string | undefined = this.activeId,
   ): Promise<boolean> {
     try {
-      const r = await this.port.request("term.create", {
-        workspaceId: this.wsId,
-        cols: DEFAULT_SIZE.cols,
-        rows: DEFAULT_SIZE.rows,
-        ...(target ? { split: { target, dir } } : {}),
-      });
-      // workspace.changed が先に届いていれば、もう並んでいる
-      let l = this.links.find((x) => x.id === r.termId);
-      if (!l) {
-        l = this.newLink(r.termId);
-        this.links = [...this.links, l];
-      }
-      this.current = l;
-      this.extraCurrent = undefined;
-      this.changed();
+      await this.create(dir, target);
       return true;
     } catch (e) {
       this.onError(`term.create: ${e instanceof Error ? e.message : e}`);
       return false;
     }
+  }
+
+  /**
+   * add と同じに分けて足すが、分けるペインの cwd ではなく、フォルダ startDir でだけ始める（Workspace context のパスを、今のタブの
+   * ペインで開く。#610）。startDir は絶対パスか ~・~/…（kisui serve がそのマシンのホームに直して確かめる）。
+   * フォルダでない・小さすぎて分けられない・古い kisui serve のときは、ほかのフォルダでは始めずに、理由を付けて投げる
+   * （人が選んだフォルダなので、開けなかった理由を呼んだ側が画面に出す）。
+   */
+  async addIn(
+    startDir: string,
+    dir: SplitDir = "right",
+    target: string | undefined = this.activeId,
+  ): Promise<void> {
+    await this.create(dir, target, startDir);
+  }
+
+  /** term.create を送り、足したターミナルを並びに入れて active にする（add・addIn）。断られたら投げる。 */
+  private async create(
+    dir: SplitDir,
+    target: string | undefined,
+    startDir?: string,
+  ): Promise<void> {
+    const r = await this.port.request("term.create", {
+      workspaceId: this.wsId,
+      cols: DEFAULT_SIZE.cols,
+      rows: DEFAULT_SIZE.rows,
+      ...(target ? { split: { target, dir } } : {}),
+      ...(startDir === undefined ? {} : { dir: startDir }),
+    });
+    // workspace.changed が先に届いていれば、もう並んでいる
+    let l = this.links.find((x) => x.id === r.termId);
+    if (!l) {
+      l = this.newLink(r.termId);
+      this.links = [...this.links, l];
+    }
+    this.current = l;
+    this.extraCurrent = undefined;
+    this.changed();
   }
 
   /** i 番目を active にする（押した欄）。 */

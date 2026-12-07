@@ -127,7 +127,7 @@ export function createCommandRunner(deps: {
     | "endElevation"
   >;
   bookmarks: Bookmarks;
-  workspaceContext: Pick<WorkspaceContext, "openDialog">;
+  workspaceContext: Pick<WorkspaceContext, "openDialog" | "addCurrent">;
   downloads: Downloads;
   updates: Updates;
   mascot: MascotStore;
@@ -530,6 +530,11 @@ export function createCommandRunner(deps: {
       case "workspaceContext.open":
         // 今のワークスペースの Workspace context の一覧（#607）。ワークスペースが無ければ、できないことを伝える
         deps.workspaceContext.openDialog();
+        break;
+      case "workspaceContext.addCurrent":
+        // 今見ているもの（Browser tab のページの URL・今のペインの作業ディレクトリとマシン）を、入力せずに足す（#610）。
+        // 足せなければ、理由を伝える
+        void deps.workspaceContext.addCurrent();
         break;
       case "scale": {
         // ブラウザを出している間は、ページの表示の大きさ（#205）。画面全体の大きさは、グリッドに戻してから変える

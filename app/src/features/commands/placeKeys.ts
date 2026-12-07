@@ -225,6 +225,8 @@ const buildPlaceKeys = (): Record<Place, PlaceKeys> => ({
         "End",
       ]),
       row("Enter", T("place.workspaceContext.open")),
+      // パスを、今出している Terminal tab のペインを分けて開く（#610。そのタブのマシンのパスだけ）
+      row("p", T("place.workspaceContext.pane")),
       row("o", T("place.workspaceContext.external")),
       row("y", T("place.workspaceContext.copy")),
       row("a", T("place.workspaceContext.add")),

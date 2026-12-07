@@ -1,6 +1,6 @@
 // Workspace context の一覧の Dialog（リーダーの `r`。#607）。今のワークスペースに登録した URL と、フォルダへのパスを並べる。
 // j k / ↓ ↑ で選び、Enter で開く（URL はそのワークスペースの新しい Browser tab、パスはそのマシンの新しい Terminal tab）、
-// o で URL を OS のブラウザで開く、y で URL かパスをコピーする、a で足す、d で消す（y / n で確かめる）。
+// p でパスを今出している Terminal tab のペインを分けて開く（そのタブのマシンのパスだけ。#610）、o で URL を OS のブラウザで開く、y で URL かパスをコピーする、a で足す、d で消す（y / n で確かめる）。
 // 行には、題だけでなく、実際の URL・マシンとパスを出す（開く前に、何が開くかが見える）。
 // キーの判定は features/workspace-context/items.ts の contextKey、`?` の一覧の表は placeKeys.ts の workspaceContext、
 // Key footer に出す今効く操作は contextFooter.ts。開く・覚えるのは呼んだ側（features/workspace-context/store.ts）。
@@ -20,6 +20,7 @@ import {
   type ContextAction,
   type ContextItem,
   type ContextMachine,
+  type ContextOpen,
 } from "../../../features/workspace-context/items.ts";
 import type { ContextMachineChoice } from "../../../features/workspace-context/store.ts";
 import {
@@ -202,8 +203,8 @@ export function WorkspaceContextDialog(props: {
   machineOf: (target: string) => ContextMachine | undefined;
   /** 選んでいる項目に、操作が今できないなら、その理由（できるなら null） */
   cannotDo: (item: ContextItem, action: ContextAction) => string | null;
-  /** 開く（external なら、URL を OS のブラウザで） */
-  onOpen: (item: ContextItem, external: boolean) => void;
+  /** 開く（how が external なら、URL を OS のブラウザで。pane なら、パスを今のタブのペインで） */
+  onOpen: (item: ContextItem, how: ContextOpen) => void;
   onCopy: (item: ContextItem) => void;
   /** 足す。足せなければ理由を返す */
   onAdd: (item: ContextItem) => Promise<string | undefined>;
@@ -234,8 +235,8 @@ export function WorkspaceContextDialog(props: {
       setNote(why);
       return;
     }
-    if (action === "open") props.onOpen(item, false);
-    else if (action === "external") props.onOpen(item, true);
+    if (action === "open" || action === "pane" || action === "external")
+      props.onOpen(item, action);
     else if (action === "copy") props.onCopy(item);
     else setRemoving(item);
   }

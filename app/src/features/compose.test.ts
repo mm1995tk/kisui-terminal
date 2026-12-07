@@ -67,13 +67,25 @@ interface Serve {
   released: Record<string, unknown>[];
   /** 受けた workspace.create のパラメータ（届いた順） */
   created: Record<string, unknown>[];
+  /** 受けた term.create のパラメータ（届いた順） */
+  split: Record<string, unknown>[];
+  /** 受けた pane.cwd のパラメータ（届いた順） */
+  asked: Record<string, unknown>[];
 }
 
 /** 偽の殻。つなぎ先（target）ごとに Serve を 1 つ持ち、JSON-RPC の要求に答える。 */
 function fakeShell(
   initial: Record<
     string,
-    { ids: string[]; focus?: string; capabilities?: string[] }
+    {
+      ids: string[];
+      focus?: string;
+      capabilities?: string[];
+      /** pane.cwd の答え（無ければ断る） */
+      cwd?: string;
+      /** term.create の dir を断る理由（data.why。無ければ足す） */
+      refuseDir?: "form" | "missing";
+    }
   >,
 ) {
   type Line = (e: { id: string; line: string }) => void;
@@ -110,6 +122,8 @@ function fakeShell(
         proxy: new Map(),
         released: [],
         created: [],
+        split: [],
+        asked: [],
       };
       serves.set(target, s);
     }
@@ -195,6 +209,31 @@ function fakeShell(
           // 本物と同じく、一覧の知らせは返事と前後しうる。ここでは知らせを先に送る
           s.notify("workspace.changed", { added: [w] });
           reply({ id: w.id });
+          break;
+        }
+        case "term.create": {
+          s.split.push(msg.params);
+          const why = initial[target]?.refuseDir;
+          if (why && msg.params.dir !== undefined) {
+            emit({
+              jsonrpc: "2.0",
+              id: msg.id,
+              error: {
+                code: -32602,
+                message: "cannot start a terminal in the folder",
+                data: { reason: "dir", why },
+              },
+            });
+            break;
+          }
+          reply({ termId: `t${++seq}`, pid: 1, cwd: "/" });
+          break;
+        }
+        case "pane.cwd": {
+          s.asked.push(msg.params);
+          const cwd = initial[target]?.cwd;
+          if (cwd === undefined) fail("no such terminal pane");
+          else reply({ cwd });
           break;
         }
         case "workspace.focus":
@@ -444,10 +483,7 @@ afterEach(() => {
 
 /** 機能の持ち物を、偽の殻につないで作る。 */
 function start(opts: {
-  serves?: Record<
-    string,
-    { ids: string[]; focus?: string; capabilities?: string[] }
-  >;
+  serves?: Parameters<typeof fakeShell>[0];
   browser?: boolean;
   store?: KeyValueStore;
   stored?: StoredTabs;
@@ -1734,7 +1770,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     assert.ok(!on.ui.some((x) => x.startsWith("openUrl ")));
     // o は、内蔵ブラウザが有効でも OS のブラウザ
     on.f.workspaceContext.openDialog();
-    on.f.workspaceContext.open(item, true);
+    on.f.workspaceContext.open(item, "external");
     await settle();
     assert.ok(on.ui.includes(`openUrl ${LOCAL} ${item.url}`));
     on.f.workspaceContext.openDialog();
@@ -1792,6 +1828,204 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
       assert.notEqual(f.workspaceContext.dialog(), null, m);
     }
     assert.deepEqual(serve("old").created, []);
+  });
+
+  it("Workspace context（#610）：パスを、今出している Terminal tab のペインを分けて、そのフォルダでだけ始める指定（term.create の dir）で開く。違うマシンのパス・古い kisui serve では開かない", async () => {
+    const { f, serve } = start({
+      serves: {
+        [LOCAL]: {
+          ids: ["a"],
+          focus: "a",
+          capabilities: ["workspace.create.requireDir", "term.create.dir"],
+        },
+        other: {
+          ids: ["o"],
+          focus: "o",
+          capabilities: ["workspace.create.requireDir", "term.create.dir"],
+        },
+      },
+    });
+    await settle();
+    f.sessions.openAdd();
+    f.sessions.submitAdd("other", "");
+    await settle();
+    const dir = (machine: string) =>
+      ({ kind: "path", machine, path: "~/work", title: "" }) as const;
+
+    f.workspaceContext.openDialog();
+    assert.equal(f.workspaceContext.cannotDo(dir(LOCAL), "pane"), null);
+    f.workspaceContext.open(dir(LOCAL), "pane");
+    await settle();
+    assert.equal(f.workspaceContext.dialog(), null);
+    // 今のタブ（a）のペインを分け、フォルダは dir で渡す（~ は kisui serve がホームに直す）。新しいタブは作らない
+    assert.equal(serve(LOCAL).split.length, 1);
+    assert.equal(serve(LOCAL).split[0]?.workspaceId, "a");
+    assert.equal(serve(LOCAL).split[0]?.dir, "~/work");
+    assert.deepEqual(serve(LOCAL).created, []);
+    assert.equal(f.focusError(), null);
+
+    // 違うマシンのパス：ペインでは開けず（1 つのタブに 1 つのマシン）、何も送らない。新しいタブでは開ける
+    f.workspaceContext.openDialog();
+    assert.notEqual(f.workspaceContext.cannotDo(dir("other"), "pane"), null);
+    assert.equal(f.workspaceContext.cannotDo(dir("other"), "open"), null);
+    f.workspaceContext.open(dir("other"), "pane");
+    await settle();
+    assert.notEqual(f.workspaceContext.dialog(), null);
+    assert.equal(serve(LOCAL).split.length, 1);
+    assert.deepEqual(serve("other").split, []);
+  });
+
+  it("Workspace context（#610）：term.create の dir を知らない古い kisui serve には、ペインで開く操作を出さず、送らない", async () => {
+    const { f, serve } = start({
+      serves: {
+        [LOCAL]: {
+          ids: ["a"],
+          focus: "a",
+          capabilities: ["workspace.create.requireDir"],
+        },
+      },
+    });
+    await settle();
+    const item = {
+      kind: "path",
+      machine: LOCAL,
+      path: "/srv",
+      title: "",
+    } as const;
+    f.workspaceContext.openDialog();
+    assert.notEqual(f.workspaceContext.cannotDo(item, "pane"), null);
+    assert.equal(f.workspaceContext.cannotDo(item, "open"), null);
+    f.workspaceContext.open(item, "pane");
+    await settle();
+    assert.deepEqual(serve(LOCAL).split, []);
+  });
+
+  it("Workspace context（#610）：ペインで開くフォルダが無ければ、ペインを足さずに、理由を伝える", async () => {
+    const { f, serve } = start({
+      serves: {
+        [LOCAL]: {
+          ids: ["a"],
+          focus: "a",
+          capabilities: ["term.create.dir"],
+          refuseDir: "missing",
+        },
+      },
+    });
+    await settle();
+    f.workspaceContext.openDialog();
+    f.workspaceContext.open(
+      { kind: "path", machine: LOCAL, path: "~/gone", title: "" },
+      "pane",
+    );
+    await settle();
+    assert.equal(serve(LOCAL).split.length, 1);
+    assert.equal(f.focusError()?.title, "Could not open the folder in a pane");
+    assert.match(f.focusError()?.error ?? "", /~\/gone is not a folder/);
+  });
+
+  it("Workspace context（#610）：Browser tab を出している間は、パスをペインで開く操作を出さない。リーダーの R は、そのページの URL と題を足す", async () => {
+    const { f, context, ui, serve } = start({
+      serves: {
+        [LOCAL]: {
+          ids: ["a"],
+          focus: "a",
+          capabilities: ["term.create.dir", "pane.cwd"],
+          cwd: "/srv/app",
+        },
+      },
+      browser: true,
+    });
+    await settle();
+    const gid = f.workspaces.currentGws()!.id;
+    f.tabs.openBrowserTab("https://example.com/docs", "Docs");
+    await settle();
+    assert.equal(f.pages.shownBrowserTab()?.url, "https://example.com/docs");
+    f.workspaceContext.openDialog();
+    assert.notEqual(
+      f.workspaceContext.cannotDo(
+        { kind: "path", machine: LOCAL, path: "/srv", title: "" },
+        "pane",
+      ),
+      null,
+    );
+    f.workspaceContext.closeDialog();
+
+    f.commands.runCommand({ id: "workspaceContext.addCurrent" });
+    await settle();
+    assert.deepEqual(context[gid], [
+      { kind: "url", url: "https://example.com/docs", title: "Docs" },
+    ]);
+    assert.ok(
+      ui.includes(
+        "toast Added to the Workspace context: https://example.com/docs",
+      ),
+    );
+    // ページを出している間は、裏の Terminal tab のフォルダを聞かない
+    assert.deepEqual(serve(LOCAL).asked, []);
+  });
+
+  it("Workspace context（#610）：シークレットのタブの URL は、リーダーの R で足さない", async () => {
+    const { f, context } = start({
+      serves: { [LOCAL]: { ids: ["a"], focus: "a" } },
+      browser: true,
+    });
+    await settle();
+    const gid = f.workspaces.currentGws()!.id;
+    f.commands.runCommand({ id: "browser.incognito" });
+    await settle();
+    const t = f.pages.shownBrowserTab()!;
+    assert.equal(t.incognito, true);
+    f.browserTabs.setTabs((x) => ({
+      ...x,
+      tabs: x.tabs.map((y) =>
+        y.id === t.id ? { ...y, url: "https://secret.example/" } : y,
+      ),
+    }));
+    f.commands.runCommand({ id: "workspaceContext.addCurrent" });
+    await settle();
+    assert.equal(context[gid], undefined);
+    assert.notEqual(f.focusError(), null);
+  });
+
+  it("Workspace context（#610）：Terminal tab を出している間のリーダーの R は、キーを向けているペインの作業ディレクトリを kisui serve に聞き、そのタブのマシンと一緒に足す", async () => {
+    const { f, context, ui, serve } = start({
+      serves: {
+        [LOCAL]: {
+          ids: ["a"],
+          focus: "a",
+          capabilities: ["pane.cwd"],
+          cwd: "/srv/app",
+        },
+      },
+    });
+    await settle();
+    const gid = f.workspaces.currentGws()!.id;
+    f.commands.runCommand({ id: "workspaceContext.addCurrent" });
+    await settle();
+    assert.deepEqual(serve(LOCAL).asked, [{ workspaceId: "a", pane: "t-a" }]);
+    assert.deepEqual(context[gid], [
+      { kind: "path", machine: LOCAL, path: "/srv/app", title: "" },
+    ]);
+    assert.ok(
+      ui.some(
+        (x) =>
+          x.startsWith("toast Added to the Workspace context: ") &&
+          x.endsWith(": /srv/app"),
+      ),
+    );
+  });
+
+  it("Workspace context（#610）：pane.cwd を知らない古い kisui serve には聞かず、足さずに理由を伝える", async () => {
+    const { f, context, serve } = start({
+      serves: { [LOCAL]: { ids: ["a"], focus: "a", cwd: "/srv/app" } },
+    });
+    await settle();
+    const gid = f.workspaces.currentGws()!.id;
+    f.commands.runCommand({ id: "workspaceContext.addCurrent" });
+    await settle();
+    assert.deepEqual(serve(LOCAL).asked, []);
+    assert.equal(context[gid], undefined);
+    assert.equal(f.focusError()?.title, "Cannot add to the Workspace context");
   });
 
   it("Workspace context：ワークスペースが無ければ、一覧を開かずに、できないことを伝える", async () => {

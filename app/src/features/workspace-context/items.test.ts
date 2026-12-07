@@ -11,6 +11,7 @@ import {
   contextKey,
   fromLoaded,
   itemFromEntry,
+  itemFromSeen,
   itemText,
   kindOfEntry,
   MAX_ITEMS,
@@ -215,11 +216,15 @@ describe("今できない操作と、その理由", () => {
     label: "dev",
     connected: true,
     canOpenDir: true,
+    canOpenPane: true,
   };
   const machines: Record<string, ContextMachine> = {
     dev: up,
+    other: { ...up, label: "other" },
     down: { ...up, label: "down", connected: false },
-    old: { ...up, label: "old", canOpenDir: false },
+    old: { ...up, label: "old", canOpenDir: false, canOpenPane: false },
+    // フォルダを決めたタブは作れるが、フォルダを決めたペインは足せない kisui serve
+    noPane: { ...up, label: "noPane", canOpenPane: false },
   };
   const of = (t: string) => machines[t];
 
@@ -241,6 +246,27 @@ describe("今できない操作と、その理由", () => {
     // 今のマシンの一覧に無い・つながっていない・古い kisui serve（黙って別のフォルダで始めるので、開かない）
     for (const m of ["gone", "down", "old"])
       assert.notEqual(cannotDo(dir(m, "/srv"), "open", of), null, m);
+    // フォルダを決めたペインを足せない kisui serve でも、新しいタブでは開ける
+    assert.equal(cannotDo(dir("noPane", "/srv"), "open", of), null);
+  });
+
+  it("パスを今のタブのペインで開けるのは、出している Terminal tab と同じマシンのパスで、つながっていて、kisui serve が古くないときだけ（#610）", () => {
+    assert.equal(cannotDo(dir("dev", "/srv"), "pane", of, "dev"), null);
+    // 違うマシンのパス（1 つのタブに 1 つのマシン）。理由に、両方のマシンの名前を出す
+    const why = cannotDo(dir("other", "/srv"), "pane", of, "dev");
+    assert.match(why ?? "", /other/);
+    assert.match(why ?? "", /dev/);
+    // Terminal tab を出していない（Browser tab・Database tab を出している・タブが無い）
+    assert.notEqual(cannotDo(dir("dev", "/srv"), "pane", of, undefined), null);
+    assert.notEqual(cannotDo(dir("dev", "/srv"), "pane", of), null);
+    // 同じマシンでも、一覧に無い・つながっていない・古い kisui serve
+    for (const m of ["gone", "down", "old", "noPane"])
+      assert.notEqual(cannotDo(dir(m, "/srv"), "pane", of, m), null, m);
+    // URL は、ペインでは開けない
+    assert.notEqual(
+      cannotDo(url("https://a.example/"), "pane", of, "dev"),
+      null,
+    );
   });
 });
 
@@ -264,6 +290,7 @@ describe("一覧の Dialog のキー", () => {
       kind: "action",
       action: "external",
     });
+    assert.deepEqual(contextKey(key("p")), { kind: "action", action: "pane" });
     assert.deepEqual(contextKey(key("y")), { kind: "action", action: "copy" });
     assert.deepEqual(contextKey(key("d")), {
       kind: "action",
@@ -299,5 +326,65 @@ describe("一覧の Dialog のキー", () => {
     assert.equal(contextEntryKey(key("Enter", { keyCode: 229 })), null);
     assert.equal(contextEntryKey(key("Enter", { shiftKey: true })), null);
     assert.equal(contextEntryKey(key("a")), null);
+  });
+});
+
+describe("今見ているものから作る項目（入力せずに登録する。#610）", () => {
+  const page = (u: string, title = "", incognito = false) =>
+    ({ kind: "page", url: u, title, incognito }) as const;
+  const pane = (machine: string, cwd: string) =>
+    ({ kind: "pane", machine, cwd }) as const;
+
+  it("ページの URL と題を、そのまま項目にする", () => {
+    assert.deepEqual(itemFromSeen(page("https://example.com/a?b=1", "Docs")), {
+      item: url("https://example.com/a?b=1", "Docs"),
+    });
+  });
+
+  it("ページの URL は、入力欄から足すときと同じ検査に通す（http・https だけ、制御文字・長さ・ユーザー名とパスワード）", () => {
+    for (const u of [
+      "about:blank",
+      "file:///etc/passwd",
+      "javascript:alert(1)",
+      "data:text/html,x",
+      "https://user:pw@example.com/",
+      "https://example.com/\u0000",
+      `https://example.com/${"a".repeat(5000)}`,
+    ])
+      assert.ok("error" in itemFromSeen(page(u, "t")), u);
+  });
+
+  it("まだページを開いていないタブ（URL が空）・シークレットのタブは登録しない", () => {
+    assert.ok("error" in itemFromSeen(page("", "New tab")));
+    assert.ok("error" in itemFromSeen(page("https://example.com/", "t", true)));
+  });
+
+  it("検査に通らない題（制御文字・長すぎる）は付けない（URL は登録する）", () => {
+    for (const t of ["a\u0007b", "x".repeat(MAX_TITLE + 1)])
+      assert.deepEqual(itemFromSeen(page("https://example.com/", t)), {
+        item: url("https://example.com/"),
+      });
+  });
+
+  it("ペインの作業ディレクトリは、マシンと一緒に、題なしで項目にする", () => {
+    assert.deepEqual(itemFromSeen(pane("dev", "/srv/app")), {
+      item: dir("dev", "/srv/app"),
+    });
+  });
+
+  it("作業ディレクトリは絶対パスだけ（~ で始まる答え・相対パス・制御文字・長すぎるものは登録しない）", () => {
+    for (const p of [
+      "",
+      "srv/app",
+      "~",
+      "~/work",
+      "/srv/\napp",
+      `/${"a".repeat(5000)}`,
+    ])
+      assert.ok("error" in itemFromSeen(pane("dev", p)), JSON.stringify(p));
+  });
+
+  it("マシンが分からなければ登録しない", () => {
+    assert.ok("error" in itemFromSeen(pane("", "/srv/app")));
   });
 });

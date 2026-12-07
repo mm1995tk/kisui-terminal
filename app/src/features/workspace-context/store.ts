@@ -1,5 +1,5 @@
 // Workspace context（#607）の持ち物。ワークスペースごとの項目（URL とパス）を読み、足す・消す・開く・コピーと、
-// 一覧の Dialog（リーダーの `r`）の開け閉めを受け持つ。項目の決まりは items.ts。
+// 一覧の Dialog（リーダーの `r`）の開け閉め、今見ているものを入力せずに足す操作（リーダーの `R`。#610）を受け持つ。項目の決まりは items.ts。
 // 覚えるのは殻（Window のある PC のデータのフォルダ）。画面にも Tauri にも触らない：殻への頼みは WorkspaceContextOs で受け取る。
 //
 // ワークスペースを閉じても、その Workspace context は消さない（閉じる操作で、確認なしに登録したものを失わないため。
@@ -12,11 +12,15 @@ import {
   addItem,
   cannotDo,
   fromLoaded,
+  itemFromSeen,
   itemText,
   removeItem,
+  sameItem,
   type ContextAction,
   type ContextItem,
   type ContextMachine,
+  type ContextOpen,
+  type Seen,
 } from "./items.ts";
 
 /** 殻に頼むこと（本物は infrastructure/tauri/workspaceContext.ts）。 */
@@ -32,6 +36,14 @@ export interface ContextMachineChoice {
   target: string;
   label: string;
 }
+
+/**
+ * 今見ているもの（リーダーの `R` で登録するもの。#610）。出している Browser tab のページか、出している Terminal tab のキーを向けている
+ * ペイン（作業ディレクトリは、そのマシンの kisui serve に聞くので、待てる形で受け取る）。どちらも出していなければ undefined。
+ */
+export type Looking =
+  | Extract<Seen, { kind: "page" }>
+  | { kind: "pane"; machine: string; cwd: () => Promise<string> };
 
 /** createWorkspaceContext が返す持ち物。 */
 export type WorkspaceContext = ReturnType<typeof createWorkspaceContext>;
@@ -58,6 +70,20 @@ export function createWorkspaceContext(deps: {
    * （フォルダでなければ、ほかのフォルダでは始めずに、理由を伝える。features/workspaces/tabs/controller.ts の newTerminalTabAt）
    */
   openDir: (gid: string, target: string, path: string) => Promise<unknown>;
+  /**
+   * 今出している Terminal tab（そのタブがある Workspace の id と、そのタブのマシン）。Browser tab・Database tab を出している・
+   * タブが無いときは undefined。パスを今のタブのペインで開けるかを決める（#610）
+   */
+  shownTerminal: () => { gid: string; machine: string } | undefined;
+  /**
+   * 今出している Terminal tab のキーを向けているペインを分けて、マシン target のフォルダ path でだけ始めるペインを足す（#610）。
+   * 出している Terminal tab がそのマシンのものでない・フォルダでない・分けられないときは、足さずに、理由で断る
+   */
+  openDirInPane: (target: string, path: string) => Promise<void>;
+  /** 今見ているもの（リーダーの `R` で登録するもの。#610）。無ければ undefined */
+  looking: () => Looking | undefined;
+  /** 短い知らせを出す（登録したものを見せる） */
+  showToast: (text: string) => void;
   /** OS のクリップボードに入れ、書けたときだけ「コピーしました」を出す */
   copyToClipboard: (text: string) => Promise<void>;
   setFocusError: ReportProblem;
@@ -150,6 +176,84 @@ export function createWorkspaceContext(deps: {
     focusTerminal();
   }
 
+  /**
+   * 一覧の Dialog を出しているワークスペースで、今出している Terminal tab のマシン（パスをペインで開く先）。
+   * Terminal tab を出していない・出しているタブが別のワークスペースのものなら undefined。
+   */
+  const paneMachine = (): string | undefined => {
+    const d = dialog();
+    const t = deps.shownTerminal();
+    return d && t && t.gid === d.id ? t.machine : undefined;
+  };
+
+  /** 一覧・知らせに出す、項目の中身（URL か、マシンの名前とパス）。 */
+  const shownText = (item: ContextItem): string =>
+    item.kind === "url"
+      ? item.url
+      : `${deps.machineOf(item.machine)?.label ?? item.machine}: ${item.path}`;
+
+  /**
+   * 今見ているものを、今いるワークスペースに足して覚える（リーダーの `R`。#610）。入力はしない。
+   * Browser tab を出していれば、そのページの URL と題。Terminal tab を出していれば、キーを向けているペインの作業ディレクトリ
+   * （そのマシンの kisui serve に聞く）と、そのタブのマシン。どちらも外から来た値なので、入力欄から足すときと同じ検査に通し、
+   * 通らなければ登録せずに理由を伝える（itemFromSeen）。シークレットのタブの URL は登録しない。
+   * 登録したら、登録した URL か、マシンとパスを、そのまま短い知らせに出す。もう登録してあれば、書き換えずにそう伝える
+   * （付けてある題を、ページの題や空の題で上書きしない）。
+   */
+  async function addCurrent(): Promise<void> {
+    const title = T("cannot.workspaceContext.add.title");
+    const g = deps.current();
+    if (!g) {
+      deps.cannot(title, T("cannot.workspaceContext.noWorkspace"));
+      return;
+    }
+    const now = deps.looking();
+    if (!now) {
+      deps.cannot(title, T("cannot.workspaceContext.add.nothing"));
+      return;
+    }
+    let seen: Seen;
+    if (now.kind === "page") seen = now;
+    else {
+      try {
+        seen = { kind: "pane", machine: now.machine, cwd: await now.cwd() };
+      } catch (e) {
+        deps.cannot(title, T("workspaceContext.err.cwd", { error: text(e) }));
+        return;
+      }
+    }
+    const made = itemFromSeen(seen);
+    if ("error" in made) {
+      deps.cannot(title, made.error);
+      return;
+    }
+    try {
+      const done = await inTurn(async () => {
+        const loaded = untrack(all) ?? (await read());
+        const list = loaded[g.id] ?? [];
+        if (list.some((x) => sameItem(x, made.item))) return "had" as const;
+        const next = addItem(list, made.item);
+        if ("error" in next) return next;
+        await change(g.id, next.list);
+        return "added" as const;
+      });
+      if (typeof done !== "string") {
+        deps.cannot(title, done.error);
+        return;
+      }
+      deps.showToast(
+        T(
+          done === "added"
+            ? "toast.workspaceContext.added"
+            : "toast.workspaceContext.had",
+          { what: shownText(made.item) },
+        ),
+      );
+    } catch (e) {
+      deps.cannot(title, T("workspaceContext.err.save", { error: text(e) }));
+    }
+  }
+
   /** 出しているワークスペースの項目（読み終えるまでは undefined）。 */
   const items = (): ContextItem[] | undefined => {
     const d = dialog();
@@ -169,7 +273,8 @@ export function createWorkspaceContext(deps: {
     machineOf: deps.machineOf,
     /** 選んでいる項目に、操作が今できないなら、その理由（できるなら null） */
     cannotDo: (item: ContextItem, action: ContextAction) =>
-      cannotDo(item, action, deps.machineOf),
+      cannotDo(item, action, deps.machineOf, paneMachine()),
+    addCurrent,
     /** 一覧の Dialog を出す（リーダーの `r`）。今いるワークスペースのものを出し、開くたびに読み直す。ワークスペースが無ければ、できないことを伝える */
     openDialog() {
       const g = deps.current();
@@ -218,19 +323,29 @@ export function createWorkspaceContext(deps: {
     },
     /**
      * 選んだ項目を開く（一覧の Enter）。URL は、そのワークスペースの新しい Browser tab（内蔵ブラウザが無効なら OS のブラウザ）、
-     * パスは、そのマシンの、そのフォルダで始める新しい Terminal tab。external（一覧の o）なら、URL を OS のブラウザで開く。
+     * パスは、そのマシンの、そのフォルダで始める新しい Terminal tab。how が external（一覧の o）なら、URL を OS のブラウザで開く。
+     * how が pane（一覧の p。#610）なら、パスを、今出している Terminal tab のペインを分けて開く（そのタブのマシンのパスだけ）。
      * できないとき（cannotDo）は何もしない（理由は、一覧が出す）。
      */
-    open(item: ContextItem, external = false) {
+    open(item: ContextItem, how: ContextOpen = "open") {
       const d = untrack(dialog);
-      if (!d || cannotDo(item, external ? "external" : "open", deps.machineOf))
+      if (!d || cannotDo(item, how, deps.machineOf, untrack(paneMachine)))
         return;
       closeDialog();
       if (item.kind === "path") {
+        if (how === "pane") {
+          deps
+            .openDirInPane(item.machine, item.path)
+            .catch((e: unknown) =>
+              setFocusError({ title: T("err.pane.open"), error: text(e) }),
+            );
+          return;
+        }
         // 作れなかった理由は、タブを作る側が伝える
         void deps.openDir(d.id, item.machine, item.path);
         return;
       }
+      const external = how === "external";
       deps.openUrl(d.id, item.url, external).then(
         // 新しいタブのページにキーを向ける
         () => focusTerminal(),
