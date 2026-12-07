@@ -79,13 +79,23 @@ export function createWorkspaceContext(deps: {
     machine: string;
   } | null>(null);
 
-  /** 覚えているものを読む（一覧を開くたび。読めなければ前のまま）。 */
+  /** 書き換えた回数（change のたびに進む）。読んでいる間に書き換えたかを、read が見分ける */
+  let edits = 0;
+
+  /**
+   * 覚えているものを読む（一覧を開くたび。読めなければ前のまま）。
+   * 読んでいる間に書き換えていたら（足した・消した）、読んだものは書き換える前のものなので捨て、今の一覧を返す
+   * （あとから届いた古い一覧で、書き換えたものを画面から消し、次の書き換えでそれを覚えてしまわないように）。
+   */
   function read(): Promise<Record<string, ContextItem[]>> {
+    const at = edits;
     return os.load().then(
       (v) => {
+        setFailed(false);
+        const now = untrack(all);
+        if (at !== edits && now) return now;
         const loaded = fromLoaded(v);
         setAll(loaded);
-        setFailed(false);
         return loaded;
       },
       (e: unknown) => {
@@ -101,6 +111,7 @@ export function createWorkspaceContext(deps: {
    * （書けないものを一覧に残すと、画面とファイルが食い違うため）。
    */
   async function change(gid: string, next: ContextItem[]): Promise<void> {
+    edits++;
     const prev = untrack(all) ?? {};
     const now = { ...prev };
     if (next.length > 0) now[gid] = next;
