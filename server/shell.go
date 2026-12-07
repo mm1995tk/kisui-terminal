@@ -42,10 +42,15 @@ const CapCreateShell = "workspace.create.shell"
 // Window はこれを見てから送る（印が無ければ、パスを開く操作を出さない）。
 const CapCreateRequireDir = "workspace.create.requireDir"
 
+// CapTermCreateDir は session.hello の capabilities に入れる、term.create の dir（そのフォルダでだけ始めるペインを足し、
+// 使えなければ断る。#610）を受けられる印。古い serve は dir を知らずに無視し、分けるペインの cwd で始めるので、
+// Window はこれを見てから送る（印が無ければ、パスを今のタブのペインで開く操作を出さない）。
+const CapTermCreateDir = "term.create.dir"
+
 // maxRequiredDir は、requireDir のときの dir の長さの上限（バイト。Window が覚えるパスの上限と同じ）。
 const maxRequiredDir = 4096
 
-// requiredDir は、workspace.create の requireDir のときの dir を確かめて、始めるフォルダ（絶対パス）にする。
+// requiredDir は、workspace.create の requireDir のときの dir と、term.create の dir（#610）を確かめて、始めるフォルダ（絶対パス）にする。
 // ~ と ~/x はこのマシンのホーム。空・~user の形・相対パス・制御文字入り・長すぎるもの・フォルダでないものは、invalid_params で断る
 // （data は {reason: "dir", why}。why は "form"（形が違う）か "missing"（フォルダが無い・フォルダでない）。Window がその理由を出す）。
 func requiredDir(v string) (string, *rpc.Error) {

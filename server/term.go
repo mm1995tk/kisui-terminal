@@ -329,9 +329,23 @@ func (m *termManager) create(p termCreateParams) (any, error) {
 	}
 	// 始めるフォルダは、分けるペイン（split.target）のシェルの cwd。split が無い（古い Window）・ターミナルでないペインを
 	// 分けるときは、フォーカスしているペインの cwd（focus.go の paneDir）
-	dir, ok := m.srv.ws.paneDir(p.WorkspaceID, want.Target)
-	if !ok {
-		return nil, rpc.Errorf(rpc.CodeNotFound, "no such workspace: %s", p.WorkspaceID)
+	// dir があれば（#610）、そのフォルダでだけ始める（使えなければ、ほかのフォルダでは始めずに断る）
+	var dir string
+	if p.Dir != nil {
+		if !m.srv.ws.has(p.WorkspaceID) {
+			return nil, rpc.Errorf(rpc.CodeNotFound, "no such workspace: %s", p.WorkspaceID)
+		}
+		d, derr := requiredDir(*p.Dir)
+		if derr != nil {
+			return nil, derr
+		}
+		dir = d
+	} else {
+		d, ok := m.srv.ws.paneDir(p.WorkspaceID, want.Target)
+		if !ok {
+			return nil, rpc.Errorf(rpc.CodeNotFound, "no such workspace: %s", p.WorkspaceID)
+		}
+		dir = d
 	}
 	// 足す場所を決めるのと作るのを、recompute と同じロックで 1 つずつにする
 	m.srv.ws.recomputeMu.Lock()
@@ -666,6 +680,10 @@ type termCreateParams struct {
 	Env   map[string]string `json:"env"`
 	// Split は足す場所。無ければ自動（layout.go の autoTarget）
 	Split *splitParams `json:"split,omitempty"`
+	// Dir は始めるフォルダ（Workspace context のパスを、今のタブのペインで開く。#610。CapTermCreateDir）。あれば、分けるペインの cwd を
+	// 使わず、このフォルダでだけ始める。~ と ~/x はこのマシンのホーム。絶対パスのフォルダでなければ、ペインを足さずに断る
+	// （workspace.create の requireDir と同じ確かめ。shell.go の requiredDir）
+	Dir *string `json:"dir"`
 }
 
 // splitParams は term.create の split：欄 Target を Dir（"right"・"down"・"left"・"up"）に分けて、新しい欄を足す。

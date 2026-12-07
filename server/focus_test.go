@@ -362,3 +362,53 @@ func TestGitMarksAndWatchFollowFocusedPane(t *testing.T) {
 		t.Errorf("marks after moving the focus back: %v", m)
 	}
 }
+
+// pane.cwd は、頼んだペインのシェルの今の cwd を、見回りを待たずに答える（#610）。pane が無ければ、フォーカスしているペイン。
+// 無いペイン・別のワークスペースのペイン・無いワークスペースは not_found（ほかのペインの cwd では答えない）。
+func TestPaneCwd(t *testing.T) {
+	needCwd(t)
+	home := normalizePath(t.TempDir())
+	t.Setenv("HOME", home)
+	_, sub := project(t)
+	_, sub2 := project(t)
+	srv, sock := startFast(t)
+	c, _ := termClient(t, sock)
+	id, first := createWS(t, c)
+	split := createTerm(t, c, map[string]any{"workspaceId": id})
+	cd(t, c, first, sub)
+	cd(t, c, split, sub2)
+	waitCwd(t, srv, first, sub)
+	waitCwd(t, srv, split, sub2)
+	cwd := func(p map[string]any) (string, error) {
+		var r struct {
+			Cwd string `json:"cwd"`
+		}
+		err := c.Call(context.Background(), "pane.cwd", p, &r)
+		return r.Cwd, err
+	}
+	for _, tc := range []struct {
+		pane, want string
+	}{{first, sub}, {split, sub2}} {
+		if got, err := cwd(map[string]any{"workspaceId": id, "pane": tc.pane}); err != nil || got != tc.want {
+			t.Errorf("pane %s: %q, %v, want %q", tc.pane, got, err, tc.want)
+		}
+	}
+	// pane が無ければ、フォーカスしているペイン
+	focusPane(t, c, id, split)
+	if got, err := cwd(map[string]any{"workspaceId": id}); err != nil || got != sub2 {
+		t.Errorf("without pane: %q, %v, want %q", got, err, sub2)
+	}
+	other, _ := createWS(t, c)
+	for _, p := range []map[string]any{
+		{"workspaceId": id, "pane": "t999"},
+		{"workspaceId": "wnone", "pane": first},
+		{"workspaceId": other, "pane": first},
+	} {
+		if _, err := cwd(p); rpcCode(err) != rpc.CodeNotFound {
+			t.Errorf("pane.cwd %v: %v", p, err)
+		}
+	}
+	if _, err := cwd(map[string]any{"pane": first}); rpcCode(err) != rpc.CodeInvalidParams {
+		t.Errorf("without workspaceId: %v", err)
+	}
+}

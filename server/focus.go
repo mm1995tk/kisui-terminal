@@ -28,6 +28,10 @@ import (
 // CapPaneFocus は session.hello の capabilities に入れる、pane.focus を受けられる印。Window はこれを見てから送る（古い serve には送らない）。
 const CapPaneFocus = "pane.focus"
 
+// CapPaneCwd は session.hello の capabilities に入れる、pane.cwd（ペインのシェルの今の cwd を答える。#610）を受けられる印。
+// Window はこれを見てから送る（古い serve には送らない）。
+const CapPaneCwd = "pane.cwd"
+
 // focusSource は、ワークスペースのフォルダを求める元のターミナルの id。最後にフォーカスしていたターミナル focusTerm が
 // あればそれ。無ければ（Window がまだ知らせていない・そのペインが閉じた）、配置 layout の最初のターミナルのペイン。
 // どれもターミナルでなければ ""。isTerm は、id がこのワークスペースのターミナルか。
@@ -133,6 +137,31 @@ func (w *wsManager) paneCwd(wsID, pane string) string {
 		}
 	}
 	return ""
+}
+
+// cwdOf は pane.cwd（#610）。ワークスペース wsID のペイン pane のシェルの今の cwd（OS から読み直す）。pane が空なら、
+// フォーカスしているターミナルのペイン（focusTermOf）。paneCwd と違い、頼んだペインのほかのペインの cwd では答えない
+// （Window が、答えを Workspace context に登録するため。違うペインのフォルダを登録させない）。
+// ワークスペースが無い・pane がそのワークスペースのターミナルでない・cwd が分からなければ not_found。
+func (w *wsManager) cwdOf(wsID, pane string) (string, *rpc.Error) {
+	focused, ok := w.focusTermOf(wsID)
+	if !ok {
+		return "", rpc.Errorf(rpc.CodeNotFound, "no such workspace: %s", wsID)
+	}
+	t := focused
+	if pane != "" {
+		if t, ok = w.termIn(wsID, pane); !ok {
+			return "", rpc.Errorf(rpc.CodeNotFound, "no such terminal pane: %s", pane)
+		}
+	}
+	if t == nil {
+		return "", rpc.Errorf(rpc.CodeNotFound, "no terminal pane in the workspace: %s", wsID)
+	}
+	d := t.readCwd()
+	if d == "" {
+		return "", rpc.Errorf(rpc.CodeNotFound, "the working directory of the pane is unknown: %s", t.id)
+	}
+	return d, nil
 }
 
 // focusPane は pane.focus。ワークスペース wsID のフォーカスしているペインを pane にする。pane がターミナルなら、
