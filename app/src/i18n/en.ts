@@ -1062,6 +1062,8 @@ export const en = {
   "workspaceContext.empty.loading": "Loading…",
   "workspaceContext.empty.failed": "Could not read the Workspace context",
   "workspaceContext.confirmRemove": "Delete {name}? y: delete, n: cancel",
+  "workspaceContext.confirmRemoveMemo":
+    "Delete the memo {name}? Its file, with the text you wrote, is deleted too. y: delete, n: cancel",
   "workspaceContext.keys.open": "open",
   "workspaceContext.keys.pane": "open in pane",
   "workspaceContext.keys.external": "open in OS browser",

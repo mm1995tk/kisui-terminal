@@ -439,9 +439,13 @@ export function WorkspaceContextDialog(props: {
               <Show when={removing()} keyed>
                 {(item) => (
                   <CardText role="alert">
-                    {T("workspaceContext.confirmRemove", {
-                      name: item.title || itemText(item),
-                    })}
+                    {T(
+                      // メモは、書いた中身のファイルも消えることを出す（#612）
+                      item.kind === "memo"
+                        ? "workspaceContext.confirmRemoveMemo"
+                        : "workspaceContext.confirmRemove",
+                      { name: item.title || itemText(item) },
+                    )}
                   </CardText>
                 )}
               </Show>

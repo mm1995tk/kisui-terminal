@@ -1059,6 +1059,8 @@ export const ja: Record<Key, string> = {
   "workspaceContext.empty.loading": "読み込んでいます…",
   "workspaceContext.empty.failed": "Workspace context を読めませんでした",
   "workspaceContext.confirmRemove": "{name} を消しますか。y：消す、n：やめる",
+  "workspaceContext.confirmRemoveMemo":
+    "メモ {name} を消しますか。書いた中身のファイルも消えます。y：消す、n：やめる",
   "workspaceContext.keys.open": "open",
   "workspaceContext.keys.pane": "open in pane",
   "workspaceContext.keys.external": "open in OS browser",
