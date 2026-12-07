@@ -22,6 +22,43 @@ import { samePlace } from "../../features/browser/placement.ts";
 import type { Placement } from "../../features/browser/os.ts";
 
 /**
+ * ページを、画面の四角 area いっぱいに置き、area と Window の大きさが変わるたびに置き直す。
+ * place は置き直す関数（again なら、同じ場所でも殻に送り直す）、stop は大きさを見るのをやめる関数。
+ */
+function keepPageIn(
+  area: HTMLElement,
+  os: DetachedPageOs,
+): { place: (again?: boolean) => void; stop: () => void } {
+  /** 殻に渡した場所（同じ場所は送り直さない）。まだ置けていなければ null */
+  let placed: Placement | null = null;
+  const place = (again = false) => {
+    const r = area.getBoundingClientRect();
+    const b = pagePlacement(
+      { x: r.left, y: r.top, w: r.width, h: r.height },
+      { w: window.innerWidth, h: window.innerHeight },
+    );
+    if (!again && samePlace(placed, b)) return;
+    placed = b;
+    os.placePage(b).catch(() => {
+      // この Window にページが無い（まだ移っていない・タブを持っていない）。置かれた知らせ（onPageHeld）で置き直す
+      if (placed === b) placed = null;
+    });
+  };
+  // Window の大きさが変わったら置き直す（macOS は殻が自分で追従させるが、測り直した場所も送る。ほかの OS は、これで追従する）
+  const resized = new ResizeObserver(() => place());
+  resized.observe(area);
+  const onResize = () => place();
+  window.addEventListener("resize", onResize);
+  return {
+    place,
+    stop: () => {
+      resized.disconnect();
+      window.removeEventListener("resize", onResize);
+    },
+  };
+}
+
+/**
  * Detached Window の中身。内蔵ブラウザのタブのページ（殻が重ねる子の webview）を、画面いっぱいに置く。
  * page は、ページについて殻に頼むこと（Tauri の無い所では渡さない。何も出さない）。
  */
@@ -34,38 +71,16 @@ export function DetachedWindowPage(props: {
     const os = props.page;
     if (!os) return;
     let disposed = false;
-    /** 殻に渡した場所（同じ場所は送り直さない）。まだ置けていなければ null */
-    let placed: Placement | null = null;
     const offs: (() => void)[] = [];
-
-    /** ページを、画面の四角いっぱいに置く。again なら、同じ場所でも送り直す。 */
-    const place = (again = false) => {
-      const r = area.getBoundingClientRect();
-      const b = pagePlacement(
-        { x: r.left, y: r.top, w: r.width, h: r.height },
-        { w: window.innerWidth, h: window.innerHeight },
-      );
-      if (!again && samePlace(placed, b)) return;
-      placed = b;
-      os.placePage(b).catch(() => {
-        // この Window にページが無い（まだ移っていない・タブを持っていない）。置かれた知らせ（onPageHeld）で置き直す
-        if (placed === b) placed = null;
-      });
-    };
+    const page = keepPageIn(area, os);
     /** キーをページに向ける（この Window には、キーを受ける部品がまだ無い）。 */
     const toPage = () => void os.focusPage().catch(() => {});
 
-    // Window の大きさが変わったら置き直す（macOS は殻が自分で追従させるが、測り直した場所も送る。ほかの OS は、これで追従する）
-    const resized = new ResizeObserver(() => place());
-    resized.observe(area);
-    const onResize = () => place();
-    window.addEventListener("resize", onResize);
     // Window が前に出て、画面にキーが来たら、ページに渡す
     window.addEventListener("focus", toPage);
     onCleanup(() => {
       disposed = true;
-      resized.disconnect();
-      window.removeEventListener("resize", onResize);
+      page.stop();
       window.removeEventListener("focus", toPage);
       offs.forEach((f) => f());
     });
@@ -74,7 +89,7 @@ export function DetachedWindowPage(props: {
       const listening = [
         // ページがこの Window に置かれた。場所を測って置き、キーを向ける
         await os.onPageHeld(() => {
-          place(true);
+          page.place(true);
           toPage();
         }),
         // ページで、リーダーか Shortcut が押された。殻は、キーをこの画面に移してから知らせる。この Window での操作は
@@ -84,7 +99,7 @@ export function DetachedWindowPage(props: {
       if (disposed) listening.forEach((f) => f());
       else offs.push(...listening);
       // 聞き始めたあとで置く（画面が動き出す前にページが置かれていたら、置かれた知らせは届いていない）
-      place(true);
+      page.place(true);
       toPage();
     })().catch((e) => console.error("detached window: cannot listen", e));
   });
