@@ -19,7 +19,7 @@ import { createPages } from "./browser/pages.ts";
 import { createBrowserTabs } from "./browser/tabsStore.ts";
 import { createChanges } from "./changes/controller.ts";
 import { createCommandRunner, type CommandUi } from "./commands/run.ts";
-import { shownTabKind } from "./commands/tabWindow.ts";
+import { currentTabKind } from "./commands/tabWindow.ts";
 import { createDbTabs } from "./db/controller.ts";
 import type { DbConfigFiles } from "./db/connectionForm.ts";
 import type { SaveTextFile } from "./db/export.ts";
@@ -325,16 +325,16 @@ export function createFeatures(deps: {
   });
   /**
    * 今出している Terminal tab（その Workspace の id・マシン・そのマシンの kisui serve のワークスペースの id）。
-   * Browser tab・Database tab を出している間は、裏に Terminal tab が残っていても undefined（決め方は commands/tabWindow.ts の shownTabKind）。
+   * Browser tab・Database tab を出している間は、裏に Terminal tab が残っていても undefined（決め方は commands/tabWindow.ts の currentTabKind。コマンドの側と同じ）。
    */
   const shownTerminalTab = ():
     { gid: string; target: string; ws: WorkspaceId } | undefined => {
     const g = workspaces.currentGws();
     const f = workspaces.focus();
-    const kind = shownTabKind({
-      browser: !!pages.shownBrowserTab(),
-      db: !!db.shownDbTab(),
-      terminal: !!f,
+    const kind = currentTabKind({
+      shownBrowserTab: pages.shownBrowserTab,
+      shownDbTab: db.shownDbTab,
+      focus: workspaces.focus,
     });
     return g && f && kind === "terminal"
       ? { gid: g.id, target: f.target, ws: f.id }
