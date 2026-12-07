@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+
+	"github.com/mm1995tk/kisui-terminal/internal/i18n"
 )
 
 func TestUnsafeContextText(t *testing.T) {
@@ -75,6 +77,15 @@ func TestPrintableContext(t *testing.T) {
 	}
 	if got := strings.Join(strings.Fields(lines[2]), " "); got != "path - dev ~/src/app" {
 		t.Errorf("the line of a path: %q", lines[2])
+	}
+
+	// a path whose machine is not in the machine list any more is marked
+	var gone strings.Builder
+	if err := writeWorkspaceContext(&gone, contextOutput{Items: []contextInfo{{Kind: "path", Machine: "gone-vm", Path: "/srv/old", Unlisted: true}}}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(gone.String(), "gone-vm "+i18n.T("workspace.context.unlisted")) {
+		t.Errorf("an unlisted machine is marked: %q", gone.String())
 	}
 	var back contextOutput
 	if err := json.Unmarshal([]byte(js.String()), &back); err != nil || len(back.Items) != 2 || back.Items[0] != good[0] || back.Omitted != 9 {

@@ -31,6 +31,10 @@ type contextInfo struct {
 	// Machine is the machine the folder of a "path" is on, by the name
 	// --machine takes ("local" for the computer the window runs on).
 	Machine string `json:"machine,omitempty"`
+	// Unlisted is true when the machine of a "path" is not in the machine list
+	// of the window any more: Machine is then the ssh destination it was
+	// registered with, which --machine does not take.
+	Unlisted bool `json:"unlisted,omitempty"`
 	// Path is the folder of a "path": an absolute path, or "~" or "~/...".
 	Path string `json:"path,omitempty"`
 }
@@ -79,7 +83,7 @@ func printableContext(out contextOutput) contextOutput {
 		ok := !unsafeContextText(it.Title) && !unsafeContextText(it.URL) && !unsafeContextText(it.Machine) && !unsafeContextText(it.Path)
 		switch it.Kind {
 		case "url":
-			ok = ok && it.URL != "" && it.Machine == "" && it.Path == ""
+			ok = ok && it.URL != "" && it.Machine == "" && it.Path == "" && !it.Unlisted
 		case "path":
 			ok = ok && it.Path != "" && it.Machine != "" && it.URL == ""
 		default:
@@ -151,7 +155,11 @@ func writeWorkspaceContext(w io.Writer, out contextOutput) error {
 		if it.Kind == "path" {
 			where = it.Path
 		}
-		rows = append(rows, []string{tableCell(it.Kind), tableCell(it.Title), tableCell(it.Machine), tableCell(where)})
+		machine := it.Machine
+		if it.Unlisted {
+			machine += " " + i18n.T("workspace.context.unlisted")
+		}
+		rows = append(rows, []string{tableCell(it.Kind), tableCell(it.Title), tableCell(machine), tableCell(where)})
 	}
 	_, err := io.WriteString(w, alignColumns(rows))
 	return err

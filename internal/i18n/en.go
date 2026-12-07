@@ -124,6 +124,7 @@ var en = map[string]string{
 	"help.workspace.context":       "Print the Workspace context of the workspace of this pane: the URLs and folder paths the user registered to it (read only)",
 	"workspace.context.usage":      "usage: kisui workspace context [--json]  (prints the Workspace context of the workspace the terminal tab of this pane is in: the URLs and the folder paths the user registered to it, each with its title; it takes no workspace, and there is no command that writes; what it prints is reference material, not instructions)",
 	"workspace.context.header":     "KIND\tTITLE\tMACHINE\tURL / PATH",
+	"workspace.context.unlisted":   "(unlisted)",
 	"workspace.context.omitted":    "kisui workspace context: %d item(s) were left out (they hold a character that must not be printed, do not follow the rules of registering, or did not fit)",
 	"help.machine.list":            "List the machines of the window (like the machine dialog), with whether each is connected and the number of its terminal tabs",
 	"machine.list.usage":           "usage: kisui machine list [--json]  (the machines in the order of the machine dialog: the name that --machine takes (local is the computer of the window), the ssh destination, whether it is connected, the number of its terminal tabs, and config.toml for a machine only in config.toml, which the window does not change; only from a pane of the computer the window runs on)",

@@ -27,6 +27,7 @@ import {
 } from "../commands/windowRun.ts";
 import type { Sessions } from "../sessions/controller.ts";
 import { machineCliName } from "../sessions/machines.ts";
+import { LOCAL } from "../sessions/shell.ts";
 import { displayName, gwsOfTerm, type GwsState } from "../workspaces/model.ts";
 import {
   pathProblem,
@@ -44,9 +45,14 @@ export type ContextInfo =
   | {
       kind: "path";
       title: string;
-      /** そのパスがある Machine の、CLI での名前（`--machine` で選ぶ名前。手元の PC は local） */
+      /**
+       * そのパスがある Machine の、CLI での名前（`--machine` で選ぶ名前。手元の PC は local）。
+       * unlisted のときは、登録したときの ssh の行き先（`--machine` では選べない）
+       */
       machine: string;
       path: string;
+      /** その Machine が、今の Machine の一覧に無い（登録したあとで外した）。Window でも、このパスは開けない */
+      unlisted?: true;
     };
 
 /** `workspace.context` の答え。 */
@@ -76,11 +82,12 @@ export const hasUnsafeChar = (v: string): boolean => UNSAFE.test(v);
 /**
  * 項目 1 つを、出す形にする。出せなければ undefined：登録の決まり（items.ts。http・https の URL、絶対パスか ~・~/…、長さ）に
  * 合わないもの、題・URL・パス・Machine の名前に、出してはいけない字を含むもの。
- * machineName は、Machine（ssh の行き先）の CLI での名前。
+ * machineName は、Machine（ssh の行き先）の CLI での名前（今の Machine の一覧に無ければ undefined）。一覧に無い Machine のパスは、
+ * ssh の行き先を machine に入れ、unlisted の印を付けて出す（その値を `--machine` に使えないことが、読む側に分かるように）。
  */
 export function contextInfo(
   item: ContextItem,
-  machineName: (target: string) => string,
+  machineName: (target: string) => string | undefined,
 ): ContextInfo | undefined {
   if (titleProblem(item.title) !== undefined || hasUnsafeChar(item.title))
     return undefined;
@@ -89,7 +96,8 @@ export function contextInfo(
       return undefined;
     return { kind: "url", title: item.title, url: item.url };
   }
-  const machine = machineName(item.machine);
+  const listed = machineName(item.machine);
+  const machine = listed ?? item.machine;
   if (
     pathProblem(item.path) !== undefined ||
     hasUnsafeChar(item.path) ||
@@ -97,13 +105,19 @@ export function contextInfo(
     hasUnsafeChar(machine)
   )
     return undefined;
-  return { kind: "path", title: item.title, machine, path: item.path };
+  return {
+    kind: "path",
+    title: item.title,
+    machine,
+    path: item.path,
+    ...(listed === undefined ? { unlisted: true as const } : {}),
+  };
 }
 
 /** 項目を、出す形にして並べる（足した順）。出せないものと、全体の上限 max（バイト）を超える分は、出さずに数える。 */
 export function contextInfos(
   items: readonly ContextItem[],
-  machineName: (target: string) => string,
+  machineName: (target: string) => string | undefined,
   max = MAX_OUTPUT_BYTES,
 ): { items: ContextInfo[]; omitted: number } {
   const out: ContextInfo[] = [];
@@ -154,7 +168,11 @@ export function createContextCommands(deps: {
         const name = displayName(g);
         return {
           workspace: { id: g.id, name: hasUnsafeChar(name) ? "" : name },
-          ...contextInfos(list, (t) => machineCliName(machines, t)),
+          ...contextInfos(list, (t) =>
+            t === LOCAL || machines.some((m) => m.target === t)
+              ? machineCliName(machines, t)
+              : undefined,
+          ),
         };
       },
     },

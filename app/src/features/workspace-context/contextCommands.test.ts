@@ -61,6 +61,9 @@ const saved: Record<string, ContextItem[]> = {
     { kind: "path", machine: "dev-vm", path: "~/src/app", title: "" },
     { kind: "path", machine: LOCAL, path: "/home/me/notes", title: "notes" },
   ],
+  [DEV_ONLY]: [
+    { kind: "path", machine: "gone-vm", path: "/srv/old", title: "" },
+  ],
   [LOCAL_ONLY]: [
     { kind: "url", url: "https://example.com/private", title: "" },
   ],
@@ -126,11 +129,19 @@ describe("workspace.context：読めるワークスペース", () => {
     assert.deepEqual(viaWindow, { result: out });
   });
 
-  it("何も登録していないワークスペースは、空の一覧", async () => {
+  it("今の Machine の一覧に無い Machine のパスは、ssh の行き先と unlisted の印で出す", async () => {
     const { run } = setup();
     assert.deepEqual(await run("dev-vm", "wdev2"), {
       workspace: { id: DEV_ONLY, name: "ws3" },
-      items: [],
+      items: [
+        {
+          kind: "path",
+          title: "",
+          machine: "gone-vm",
+          path: "/srv/old",
+          unlisted: true,
+        },
+      ],
       omitted: 0,
     });
   });
