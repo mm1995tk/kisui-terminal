@@ -17,7 +17,7 @@ import { TermRelay, type TermRelayOs } from "./detachedRelay.ts";
 export type TermRelayStore = ReturnType<typeof createTermRelay>;
 
 /**
- * 別の Window に置いた Terminal tab の中継を始める。殻の知らせ（タブを持つ Window が替わった・別の Window の画面からの要求）と、
+ * Detached Window に置いた Terminal tab の中継を始める。殻の知らせ（タブを持つ Window が替わった・Detached Window の画面からの要求）と、
  * 接続に届くターミナルの通知・接続の状態・ワークスペースの一覧を、TermRelay に渡す。
  * Solid の所有者の中で呼ぶ。
  */
@@ -29,7 +29,7 @@ export function createTermRelay(deps: {
   workspaces: Accessor<Record<string, Workspace[]>>;
 }) {
   const { os, sessions, workspaces } = deps;
-  // 別の Window にあるタブが変わったら進める（TermRelay は signal ではない）
+  // Detached Window にあるタブが変わったら進める（TermRelay は signal ではない）
   const [version, setVersion] = createSignal(0);
   const relay = new TermRelay({
     os,
@@ -96,7 +96,7 @@ export function createTermRelay(deps: {
 
   return {
     /**
-     * Terminal tab（マシンと、kisui serve のワークスペース）を今持っている別の Window のラベル。Main Window にあれば undefined。
+     * Terminal tab（マシンと、kisui serve のワークスペース）を今持っている Detached Window のラベル。Main Window にあれば undefined。
      * signal として読める。
      */
     holder(machine: string, workspace: string): string | undefined {

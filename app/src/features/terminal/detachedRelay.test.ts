@@ -1,4 +1,4 @@
-// 別の Window に置いた Terminal tab の中継（detachedRelay.ts。#609）を、偽の殻と偽の kisui serve で確かめる。
+// Detached Window に置いた Terminal tab の中継（detachedRelay.ts。#609）を、偽の殻と偽の kisui serve で確かめる。
 // 殻が確かめること（ほかのタブのものを断る）は、殻のテスト（src-tauri/src/detached_term.rs）が見る。
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
@@ -95,7 +95,7 @@ function fakeMain(
   const delivered: { label: string; messages: ToDetached[] }[] = [];
   const closed: string[] = [];
   let changes = 0;
-  /** 別の Window の画面の側（つないでいれば、渡されたものを受ける） */
+  /** Detached Window の画面の側（つないでいれば、渡されたものを受ける） */
   let toDetached: ((messages: ToDetached[]) => void) | undefined;
   const relay = new TermRelay({
     os: {
@@ -128,7 +128,7 @@ function fakeMain(
   };
 }
 
-/** Main Window の側と、別の Window の画面の側（DetachedTermClient）を、偽の殻でつなぐ。refuse は、殻が断るものを決める。 */
+/** Main Window の側と、Detached Window の画面の側（DetachedTermClient）を、偽の殻でつなぐ。refuse は、殻が断るものを決める。 */
 async function fakePair(
   refuse: (m: FromDetached) => string | undefined = () => undefined,
 ) {
@@ -238,7 +238,7 @@ describe("Batcher", () => {
 });
 
 describe("TermRelay（Main Window の画面の側）", () => {
-  it("別の Window の画面が動き出したら、タブの状態を渡す。ペインの並びを決める部分だけで、ほかのタブのものは渡さない", async () => {
+  it("Detached Window の画面が動き出したら、タブの状態を渡す。ペインの並びを決める部分だけで、ほかのタブのものは渡さない", async () => {
     const main = fakeMain({
       list: {
         m1: [
@@ -523,7 +523,7 @@ describe("TermRelay（Main Window の画面の側）", () => {
   });
 });
 
-describe("DetachedTermClient（別の Window の画面の側）と TermRelay をつないで", () => {
+describe("DetachedTermClient（Detached Window の画面の側）と TermRelay をつないで", () => {
   it("動き出したら状態を頼み、受け取る", async () => {
     const { states, sentBatches } = await fakePair();
     assert.deepEqual(sentBatches, [[{ kind: "hello" }]]);
@@ -599,7 +599,7 @@ describe("DetachedTermClient（別の Window の画面の側）と TermRelay を
     await assert.rejects(client.request("term.list", {}), /closed/);
   });
 
-  it("流量の調整は端から端まで 1 本：term.ack は、別の Window の画面が書き終えた分だけ kisui serve に届く", async () => {
+  it("流量の調整は端から端まで 1 本：term.ack は、Detached Window の画面が書き終えた分だけ kisui serve に届く", async () => {
     const { main, client } = await fakePair();
     const link = new TermLink(client, "t1");
     client.onEvent((e) => link.handle(e));

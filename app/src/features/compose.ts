@@ -96,7 +96,7 @@ export interface FeaturePorts {
   dbConfig: DbConfigFiles;
   /** クリップボードの履歴（Dialog と `kisui clipboard history`。#517） */
   clipboardHistory: ListClipboardHistory;
-  /** 別の Window（Detached Window）に置いた Terminal tab の中継（#609）。Tauri の無い所（テスト・Storybook）では渡さない（中継しない） */
+  /** Detached Window に置いた Terminal tab の中継（#609）。Tauri の無い所（テスト・Storybook）では渡さない（中継しない） */
   termRelay?: TermRelayOs;
   /** Workspace context（#607）を覚える */
   workspaceContext: WorkspaceContextOs;
@@ -205,7 +205,7 @@ export function createFeatures(deps: {
     focus: () => workspaces.focus(),
     focusTerminal,
   });
-  // 別の Window に置いた Terminal tab の、kisui serve との間の中継（#609）
+  // Detached Window に置いた Terminal tab の、kisui serve との間の中継（#609）
   const termRelay =
     ports.termRelay &&
     createTermRelay({

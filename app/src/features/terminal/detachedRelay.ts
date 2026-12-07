@@ -1,16 +1,16 @@
-// 別の Window（タブを 1 つ表示する Window。docs/glossary.md の Detached Window）に置いた Terminal tab の中継（#609）。
-// 設計は docs/design/ の、その Window の文書の「Terminal tab を移す」。
+// Detached Window（タブを 1 つ表示する別の Window。docs/glossary.md）に置いた Terminal tab の中継（#609）。
+// 設計は docs/design/ の、Detached Window の文書の「Terminal tab を移す」。
 //
 // kisui serve への接続は Main Window の画面が持ったまま（kisui serve が受け付ける GUI は 1 つだけで、term.ack による流量の
-// 調整も受け手が 1 つである前提）。別の Window の画面は、殻（src-tauri/src/detached_term.rs）を通して、Main Window の画面に
+// 調整も受け手が 1 つである前提）。Detached Window の画面は、殻（src-tauri/src/detached_term.rs）を通して、Main Window の画面に
 // 中継してもらう。画面どうしは直に知らせを送り合わない。
 //
-//   別の Window の画面（DetachedTermClient）──▶ 殻（確かめる）──▶ Main Window の画面（TermRelay）──▶ kisui serve
-//   別の Window の画面（DetachedTermClient）◀── 殻（確かめる）◀── Main Window の画面（TermRelay）◀── kisui serve
+//   Detached Window の画面（DetachedTermClient）──▶ 殻（確かめる）──▶ Main Window の画面（TermRelay）──▶ kisui serve
+//   Detached Window の画面（DetachedTermClient）◀── 殻（確かめる）◀── Main Window の画面（TermRelay）◀── kisui serve
 //
-// - 別の Window の画面は、ターミナルの持ち物（TermGroup・TermLink）をそのまま使う。それらが kisui serve に頼む口（TermPort）を、
+// - Detached Window の画面は、ターミナルの持ち物（TermGroup・TermLink）をそのまま使う。それらが kisui serve に頼む口（TermPort）を、
 //   DetachedTermClient が中継で満たす。
-// - 流量の調整は、端から端まで 1 本のまま：term.ack を送るのは、別の Window の画面が出力を書き終えたときだけで、Main Window の
+// - 流量の調整は、端から端まで 1 本のまま：term.ack を送るのは、Detached Window の画面が出力を書き終えたときだけで、Main Window の
 //   画面は自分では返さない（渡すだけ）。画面が遅れると kisui serve が送るのを待つので、中継の途中に溜まる出力は、
 //   ターミナルごとに kisui serve の決めた量（256 KiB）まで。
 // - 順を保つ：殻への頼みは 1 つずつ送り、待っている間に溜まった分は、次の 1 回でまとめて送る（Batcher）。キーの入力も、
@@ -41,7 +41,7 @@ type Off = () => void;
 /** 中継できる要求（殻の detached_term.rs の METHODS と同じ。term.cd は中継しない）。 */
 export type RelayMethod = Exclude<TermMethod, "term.cd"> | "media.read";
 
-/** 別の Window の画面から、Main Window の画面へ。 */
+/** Detached Window の画面から、Main Window の画面へ。 */
 export type FromDetached =
   /** 画面が動き出した。タブの状態を送ってほしい */
   | { kind: "hello" }
@@ -50,7 +50,7 @@ export type FromDetached =
   /** term.ack（画面が seq までの出力を書き終えた） */
   | { kind: "ack"; termId: TermId; seq: number };
 
-/** Main Window の画面から、別の Window の画面へ。 */
+/** Main Window の画面から、Detached Window の画面へ。 */
 export type ToDetached =
   /**
    * タブの状態。workspace は kisui serve のワークスペースのうち、ペインの並びを決める部分（タブが無くなったら null）。
@@ -123,9 +123,9 @@ function errorObject(e: unknown): ErrorObject {
   };
 }
 
-// ---- 別の Window の画面の側 ----
+// ---- Detached Window の画面の側 ----
 
-/** 別の Window の画面が、自分の Window にある Terminal tab について、外（Tauri の殻）に頼むこと。 */
+/** Detached Window の画面が、自分の Window にある Terminal tab について、外（Tauri の殻）に頼むこと。 */
 export interface DetachedTermOs {
   /**
    * 要求と term.ack を、Main Window の画面に中継してもらう。殻は、この Window が今持っているタブのペインのものだけを通し、
@@ -136,14 +136,14 @@ export interface DetachedTermOs {
   onMessages(h: (messages: ToDetached[]) => void): Promise<Off>;
 }
 
-/** 別の Window の画面が受け取る、タブの状態。 */
+/** Detached Window の画面が受け取る、タブの状態。 */
 export interface DetachedTermState {
   workspace: TermLayout | null;
   connected: boolean;
 }
 
 /**
- * 別の Window の画面の側の中継。ターミナルの持ち物（TermGroup・TermLink）が kisui serve に頼む口（TermPort）を、
+ * Detached Window の画面の側の中継。ターミナルの持ち物（TermGroup・TermLink）が kisui serve に頼む口（TermPort）を、
  * Main Window の画面への中継で満たす。start() のあと、タブの状態（onState）・ターミナルの通知（onEvent）・
  * つなぎ直し（onConnected）が届く。
  */
@@ -282,14 +282,14 @@ export class DetachedTermClient implements TermPort {
 
 // ---- Main Window の画面の側 ----
 
-/** Terminal tab を持つ Window が替わった知らせ。label は、持っている別の Window（Main Window に戻った・その Window が閉じたら null）。 */
+/** Terminal tab を持つ Window が替わった知らせ。label は、持っている Detached Window（Main Window に戻った・その Window が閉じたら null）。 */
 export interface TermDetachedEvent {
   machine: string;
   workspace: string;
   label: string | null;
 }
 
-/** Main Window の画面が、別の Window に置いた Terminal tab の中継のために、外（Tauri の殻）に頼むこと。 */
+/** Main Window の画面が、Detached Window に置いた Terminal tab の中継のために、外（Tauri の殻）に頼むこと。 */
 export interface TermRelayOs {
   /**
    * Window label の画面に、そこにある Terminal tab の状態・要求の返事・出力を渡す。殻は、そのタブのペインのものだけを、
@@ -298,7 +298,7 @@ export interface TermRelayOs {
   deliver(label: string, messages: ToDetached[]): Promise<void>;
   /** Window label を閉じる（そこにあったタブが無くなった）。 */
   closeWindow(label: string): Promise<void>;
-  /** 別の Window の画面からの要求と term.ack。label は殻が付けたもの（どの Window から来たか）。 */
+  /** Detached Window の画面からの要求と term.ack。label は殻が付けたもの（どの Window から来たか）。 */
   onFromDetached(
     h: (e: { label: string; messages: FromDetached[] }) => void,
   ): Promise<Off>;
@@ -317,7 +317,7 @@ export interface RelaySession {
 const tabKey = (machine: string, workspace: string): string =>
   JSON.stringify([machine, workspace]);
 
-/** 別の Window に渡す、ワークスペースのうちペインの並びを決める部分（フォルダやブランチは渡さない）。 */
+/** Detached Window に渡す、ワークスペースのうちペインの並びを決める部分（フォルダやブランチは渡さない）。 */
 function layoutOf(w: Workspace): TermLayout {
   return {
     id: w.id,
@@ -343,7 +343,7 @@ interface Entry {
 }
 
 /**
- * Main Window の画面の側の中継。別の Window にある Terminal tab ごとに、その画面からの要求を kisui serve に送り、返事と、
+ * Main Window の画面の側の中継。Detached Window にある Terminal tab ごとに、その画面からの要求を kisui serve に送り、返事と、
  * そのタブのターミナルの通知と、タブの状態を渡す。知らせの受け口（moved・fromDetached・termEvent・sessionChanged・
  * listChanged）は、呼ぶ側（createTermRelay）がつなぐ。
  */
@@ -360,7 +360,7 @@ export class TermRelay {
     session: (machine: string) => RelaySession | undefined;
     /** マシンのワークスペースの一覧。まだ分からなければ undefined */
     workspaces: (machine: string) => readonly Workspace[] | undefined;
-    /** 別の Window にあるタブが増えた・減った */
+    /** Detached Window にあるタブが増えた・減った */
     onChange?: () => void;
   }) {
     this.os = deps.os;
@@ -369,7 +369,7 @@ export class TermRelay {
     this.onChange = deps.onChange ?? (() => {});
   }
 
-  /** タブ（マシンと、kisui serve のワークスペース）を今持っている別の Window のラベル。Main Window にあれば undefined。 */
+  /** タブ（マシンと、kisui serve のワークスペース）を今持っている Detached Window のラベル。Main Window にあれば undefined。 */
   holder(machine: string, workspace: string): string | undefined {
     return this.entries.get(tabKey(machine, workspace))?.label;
   }
@@ -396,7 +396,7 @@ export class TermRelay {
     this.closeIfGone(entry);
   }
 
-  /** 別の Window の画面からの要求と term.ack（殻が、そのタブのペインのものだけを通したもの）。 */
+  /** Detached Window の画面からの要求と term.ack（殻が、そのタブのペインのものだけを通したもの）。 */
   fromDetached(label: string, messages: readonly FromDetached[]): void {
     const entry = [...this.entries.values()].find((x) => x.label === label);
     if (!entry) return;
@@ -417,7 +417,7 @@ export class TermRelay {
     }
   }
 
-  /** マシン machine の接続に届いた、ターミナルの通知。別の Window にあるタブのターミナルのものなら、その Window に渡す。 */
+  /** マシン machine の接続に届いた、ターミナルの通知。Detached Window にあるタブのターミナルのものなら、その Window に渡す。 */
   termEvent(machine: string, e: TermEvent): void {
     for (const entry of this.entries.values())
       if (
@@ -429,7 +429,7 @@ export class TermRelay {
   }
 
   /**
-   * マシン machine の接続の状態が変わった（つながった・切れた・接続を外した）。つながったら、別の Window の画面に
+   * マシン machine の接続の状態が変わった（つながった・切れた・接続を外した）。つながったら、Detached Window の画面に
    * 画面の状態を取り直させる。接続を外したマシンのタブを持つ Window は閉じる。
    */
   sessionChanged(machine: string): void {
