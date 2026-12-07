@@ -167,6 +167,20 @@ export function createTerminals(deps: {
     return g.activeId;
   }
 
+  /**
+   * 今のペインを右に分けて、フォルダ startDir でだけ始めるターミナルを足し、キーを向ける（Workspace context のパスを、今のタブの
+   * ペインで開く。#610）。フォーカスしているワークスペース（ターミナルのタブ）に属する。startDir は絶対パスか ~・~/…
+   * （kisui serve がホームに直す）。フォルダでない・分けられない・ターミナルのタブが無いときは、足さずに、理由を付けて投げる。
+   */
+  async function openPaneIn(startDir: string): Promise<void> {
+    const g = termGroup();
+    if (!g) throw new Error(T("status.disconnected"));
+    // 隠している欄があれば先に戻す（足した欄が見えないままになるため）
+    setZoom(false);
+    await g.addIn(startDir);
+    focusTerminal();
+  }
+
   /** 今の欄を右・下・左・上に分けてターミナルを足し、キーを向ける（Cmd+D・Ctrl+Shift+D など。F4）。 */
   function newTerminal(dir: SplitDir) {
     void splitPane(dir);
@@ -230,6 +244,7 @@ export function createTerminals(deps: {
     readExtra,
     newTerminal,
     splitPane,
+    openPaneIn,
     panes,
     paneNeighbor,
     swapPane,

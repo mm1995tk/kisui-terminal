@@ -487,6 +487,14 @@ export interface Requests {
       env?: Record<string, string>;
       /** 足す場所：欄 target（Workspace.layout の葉）を dir に分ける。無ければ自動。小さすぎる欄は busy で断られる */
       split?: { target: string; dir: SplitDir };
+      /**
+       * 始めるフォルダ（Workspace context のパスを、今のタブのペインで開く。#610）。あれば、分けるペインの cwd を使わず、このフォルダで
+       * だけ始める。~ と ~/x は、そのマシンのホームに直す。絶対パスのフォルダでなければ、ペインを足さずに invalid_params
+       * （data は {reason: "dir", why: "form" | "missing"}。workspace.create の requireDir と同じ）。
+       * capabilities に "term.create.dir" がある serve だけが受ける（古い serve は無視して、分けるペインの cwd で始めるので、
+       * 送る前に確かめる。確かめるのは session.ts）
+       */
+      dir?: string;
     };
     result: { termId: TermId; pid: number; cwd: string };
   };
@@ -535,6 +543,16 @@ export interface Requests {
   "pane.focus": {
     params: { workspaceId: WorkspaceId; pane: string };
     result: Record<string, never>;
+  };
+  /**
+   * ペイン pane（ターミナル）のシェルの今の作業ディレクトリ（#610。serve が OS から読み直す。Workspace.folder はプロジェクトの根、
+   * TermInfo.cwd は作ったときの値なので、今の値はこれで聞く）。pane を省くと、フォーカスしているターミナルのペイン。
+   * ワークスペースが無い・pane がそのワークスペースのターミナルでない・分からなければ not_found（ほかのペインの値では答えない）。
+   * hello の capabilities に "pane.cwd" がある serve だけが受ける（古い serve には送らない。確かめるのは session.ts）
+   */
+  "pane.cwd": {
+    params: { workspaceId: WorkspaceId; pane?: string };
+    result: { cwd: string };
   };
   /**
    * `kisui pane` の --machine（#344）。別のマシンのペインから手元の GUI が中継した頼み（list・send・keys・close・read）を、

@@ -30,6 +30,12 @@ export const TERM_DEFAULTS_CAPABILITY = "workspace.create.shell";
 /** workspace.create の requireDir（dir のフォルダでだけ始め、使えなければ断る。Workspace context のパスを開く。#607）を受けられる kisui serve の印。 */
 export const REQUIRE_DIR_CAPABILITY = "workspace.create.requireDir";
 
+/** term.create の dir（そのフォルダでだけ始めるペインを足し、使えなければ断る。Workspace context のパスを今のタブのペインで開く。#610）を受けられる kisui serve の印。 */
+export const TERM_DIR_CAPABILITY = "term.create.dir";
+
+/** pane.cwd（ペインのシェルの今の作業ディレクトリを答える。今のペインのフォルダを Workspace context に登録する。#610）を受けられる kisui serve の印。 */
+export const PANE_CWD_CAPABILITY = "pane.cwd";
+
 /** 設定のうち、ここで使う部分（殻の config_gui の結果）。 */
 export interface TermDefaultsConfig {
   machines: readonly ConfigMachine[];

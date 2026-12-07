@@ -308,6 +308,24 @@ func (m *termManager) start(a termStart) (*terminal, error) {
 	return t, nil
 }
 
+// startDirFor は、term.create で足すペインを始めるフォルダ。ワークスペースが無ければ not_found。
+//   - p.Dir がある（#610）：そのフォルダでだけ始める。絶対パスのフォルダでなければ、ほかのフォルダでは始めずに断る（shell.go の requiredDir）。
+//   - 無い：分けるペイン target（split.target）のシェルの cwd。split が無い（古い Window）・ターミナルでないペインを分けるときは、
+//     フォーカスしているペインの cwd（focus.go の paneDir）。
+func (m *termManager) startDirFor(p termCreateParams, target string) (string, *rpc.Error) {
+	if p.Dir != nil {
+		if !m.srv.ws.has(p.WorkspaceID) {
+			return "", rpc.Errorf(rpc.CodeNotFound, "no such workspace: %s", p.WorkspaceID)
+		}
+		return requiredDir(*p.Dir)
+	}
+	dir, ok := m.srv.ws.paneDir(p.WorkspaceID, target)
+	if !ok {
+		return "", rpc.Errorf(rpc.CodeNotFound, "no such workspace: %s", p.WorkspaceID)
+	}
+	return dir, nil
+}
+
 // create は term.create。ワークスペースにターミナルのペインを足す。
 func (m *termManager) create(p termCreateParams) (any, error) {
 	if p.Cols <= 0 || p.Rows <= 0 || p.Cols > maxTermDim || p.Rows > maxTermDim {
@@ -327,11 +345,9 @@ func (m *termManager) create(p termCreateParams) (any, error) {
 			return nil, rpc.Errorf(rpc.CodeInvalidParams, "split.target is required")
 		}
 	}
-	// 始めるフォルダは、分けるペイン（split.target）のシェルの cwd。split が無い（古い Window）・ターミナルでないペインを
-	// 分けるときは、フォーカスしているペインの cwd（focus.go の paneDir）
-	dir, ok := m.srv.ws.paneDir(p.WorkspaceID, want.Target)
-	if !ok {
-		return nil, rpc.Errorf(rpc.CodeNotFound, "no such workspace: %s", p.WorkspaceID)
+	dir, derr := m.startDirFor(p, want.Target)
+	if derr != nil {
+		return nil, derr
 	}
 	// 足す場所を決めるのと作るのを、recompute と同じロックで 1 つずつにする
 	m.srv.ws.recomputeMu.Lock()
@@ -666,6 +682,10 @@ type termCreateParams struct {
 	Env   map[string]string `json:"env"`
 	// Split は足す場所。無ければ自動（layout.go の autoTarget）
 	Split *splitParams `json:"split,omitempty"`
+	// Dir は始めるフォルダ（Workspace context のパスを、今のタブのペインで開く。#610。CapTermCreateDir）。あれば、分けるペインの cwd を
+	// 使わず、このフォルダでだけ始める。~ と ~/x はこのマシンのホーム。絶対パスのフォルダでなければ、ペインを足さずに断る
+	// （workspace.create の requireDir と同じ確かめ。shell.go の requiredDir）
+	Dir *string `json:"dir"`
 }
 
 // splitParams は term.create の split：欄 Target を Dir（"right"・"down"・"left"・"up"）に分けて、新しい欄を足す。

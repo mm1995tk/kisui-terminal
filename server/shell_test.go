@@ -481,3 +481,109 @@ func TestWorkspaceCreateRequireDir(t *testing.T) {
 		t.Errorf("without requireDir: %v", err)
 	}
 }
+
+// session.hello の capabilities に、term.create の dir と pane.cwd を受けられる印がある（#610）。
+func TestHelloHasTermCreateDirAndPaneCwd(t *testing.T) {
+	_, sock := start(t)
+	c := dial(t, sock)
+	var r struct {
+		Capabilities []string `json:"capabilities"`
+	}
+	if err := c.Call(context.Background(), "session.hello", hello(Protocol.Major), &r); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{CapTermCreateDir, CapPaneCwd} {
+		if !slices.Contains(r.Capabilities, want) {
+			t.Errorf("capabilities have no %s: %v", want, r.Capabilities)
+		}
+	}
+}
+
+// term.create の dir は、そのフォルダでだけ始めるペインを足す（#610）。~ と ~/x はこのマシンのホーム。シンボリックリンクはたどる。
+// 絶対パスのフォルダでなければ、分けるペインの cwd では始めずに、ペインを足さずに断る。
+func TestTermCreateDir(t *testing.T) {
+	home := normalizePath(t.TempDir())
+	t.Setenv("HOME", home)
+	work := filepath.Join(home, "work")
+	if err := os.Mkdir(work, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(home, "file")
+	if err := os.WriteFile(file, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// フォルダへのリンクと、ファイルへのリンク・切れたリンク
+	for name, to := range map[string]string{"to-work": work, "to-file": file, "broken": filepath.Join(home, "gone")} {
+		if err := os.Symlink(to, filepath.Join(home, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	srv, sock := startFast(t)
+	c, _ := termClient(t, sock)
+	ws, first := createWS(t, c)
+	create := func(dir string) (string, error) {
+		var r struct {
+			TermID string `json:"termId"`
+		}
+		err := c.Call(context.Background(), "term.create", map[string]any{
+			"workspaceId": ws, "cols": 80, "rows": 24, "shell": "/bin/sh",
+			"split": map[string]any{"target": first, "dir": "right"}, "dir": dir,
+		}, &r)
+		return r.TermID, err
+	}
+	for _, tc := range []struct {
+		name, dir, want string
+	}{
+		{"absolute", work, work},
+		{"~/x", "~/work", work},
+		{"~", "~", home},
+		{"a link to a folder", "~/to-work", work},
+	} {
+		id, err := create(tc.dir)
+		if err != nil {
+			t.Fatalf("%s: %v", tc.name, err)
+		}
+		if got := termCwd(t, srv, id); got != tc.want {
+			t.Errorf("%s: cwd %q, want %q", tc.name, got, tc.want)
+		}
+		if err := c.Call(context.Background(), "term.close", map[string]any{"termId": id}, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	terms := func() int { return len(listWS(t, c).find(ws).Terms) }
+	waitFor(t, "the added panes to close", func() bool { return terms() == 1 })
+	for _, tc := range []struct {
+		name, dir, why string
+	}{
+		{"empty", "", "form"},
+		{"relative", "work", "form"},
+		{"~user", "~root", "form"},
+		{"control character", work + "\n", "form"},
+		{"too long", "/" + strings.Repeat("a", maxRequiredDir), "form"},
+		{"gone", filepath.Join(home, "gone"), "missing"},
+		{"a file", file, "missing"},
+		{"a link to a file", "~/to-file", "missing"},
+		{"a broken link", "~/broken", "missing"},
+	} {
+		_, err := create(tc.dir)
+		var re *rpc.Error
+		if !errors.As(err, &re) || re.Code != rpc.CodeInvalidParams {
+			t.Errorf("%s: got %v, want invalid_params", tc.name, err)
+			continue
+		}
+		var d struct {
+			Reason, Why string
+		}
+		if json.Unmarshal(re.Data, &d) != nil || d.Reason != "dir" || d.Why != tc.why {
+			t.Errorf("%s: data %s, want reason dir, why %s", tc.name, re.Data, tc.why)
+		}
+	}
+	if n := terms(); n != 1 {
+		t.Errorf("a refused request added a pane: %d terminals", n)
+	}
+	// 無いワークスペースは、dir があっても not_found
+	err := c.Call(context.Background(), "term.create", map[string]any{"workspaceId": "wnone", "cols": 80, "rows": 24, "dir": work}, nil)
+	if rpcCode(err) != rpc.CodeNotFound {
+		t.Errorf("no such workspace: %v", err)
+	}
+}

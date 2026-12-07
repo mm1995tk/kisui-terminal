@@ -38,8 +38,10 @@ import type { InstallPlan, ShellApi } from "./shell.ts";
 import {
   createParams,
   shellParam,
+  PANE_CWD_CAPABILITY,
   REQUIRE_DIR_CAPABILITY,
   TERM_DEFAULTS_CAPABILITY,
+  TERM_DIR_CAPABILITY,
   type TermDefaults,
 } from "./termDefaults.ts";
 import {
@@ -166,6 +168,29 @@ export type ProxyMethod =
   | "proxy.resend"
   | "proxy.hold"
   | "proxy.release";
+/**
+ * kisui serve が、始めるフォルダ dir を断った（invalid_params の data.reason が "dir"。workspace.create の requireDir・
+ * term.create の dir）なら、その理由の文のエラー。ほかのエラーなら undefined。what は、開こうとしたもの（タブかペイン）。
+ */
+function dirRefusal(
+  e: unknown,
+  dir: string,
+  what: "tab" | "pane",
+): Error | undefined {
+  if (!(e instanceof RpcError) || e.code !== ErrorCode.InvalidParams)
+    return undefined;
+  const d = e.data as { reason?: unknown; why?: unknown } | undefined;
+  if (d?.reason !== "dir") return undefined;
+  const missing = d.why === "missing";
+  if (what === "tab")
+    return new Error(
+      T(missing ? "err.term.dirMissing" : "err.term.dirForm", { dir }),
+    );
+  return new Error(
+    T(missing ? "err.pane.dirMissing" : "err.pane.dirForm", { dir }),
+  );
+}
+
 /** ターミナルの通知（F1）。method で見分ける。 */
 export type TermEvent =
   | { method: "term.output"; params: Notifications["term.output"] }
@@ -433,20 +458,37 @@ export class Session {
         }),
       );
     } catch (e) {
-      if (e instanceof RpcError && e.code === ErrorCode.InvalidParams) {
-        const d = e.data as { reason?: unknown; why?: unknown } | undefined;
-        if (d?.reason === "dir")
-          throw new Error(
-            T(
-              d.why === "missing" ? "err.term.dirMissing" : "err.term.dirForm",
-              {
-                dir,
-              },
-            ),
-          );
-      }
-      throw e;
+      throw dirRefusal(e, dir, "tab") ?? e;
     }
+  }
+
+  /**
+   * 今つながっている kisui serve が、term.create の dir（そのフォルダでだけ始めるペインを足し、使えなければ断る。#610）を受けるか。
+   * 無い（古い）serve は、dir を無視して、分けるペインの cwd で始めるので、Workspace context のパスをペインで開く操作を出さない。
+   */
+  get canTermDir(): boolean {
+    return !!this.conn && hasCapability(this.conn.hello, TERM_DIR_CAPABILITY);
+  }
+
+  /**
+   * ワークスペース workspaceId のペイン pane（ターミナル。省くと、フォーカスしているターミナルのペイン）のシェルの、今の作業ディレクトリを
+   * kisui serve に聞く（pane.cwd。#610）。つながっていないとき・古い kisui serve のとき・分からないときは投げる。
+   * 答えは、そのマシンから来た値（外から来た値）なので、使う側が確かめる。
+   */
+  async paneCwd(workspaceId: WorkspaceId, pane?: string): Promise<string> {
+    const conn = this.conn;
+    if (!conn)
+      throw new Error(T("err.session.notConnected", { machine: this.target }));
+    if (!hasCapability(conn.hello, PANE_CWD_CAPABILITY))
+      throw new Error(T("err.session.tooOld", { machine: this.target }));
+    const r = await conn.client.request("pane.cwd", {
+      workspaceId,
+      ...(pane === undefined ? {} : { pane }),
+    });
+    // 形の違う答え（文字列でない）は、分からなかったものとして断る
+    if (typeof (r as { cwd?: unknown } | null)?.cwd !== "string")
+      throw new Error(T("err.session.badReply", { machine: this.target }));
+    return r.cwd;
   }
 
   /**
@@ -490,14 +532,27 @@ export class Session {
       return {} as Requests[M]["result"];
     // このマシンでシェルを始める要求には、手元の設定のシェルを付ける（termDefaults.ts）
     if (method === "term.create" || method === "term.restart") {
+      // フォルダを決めてペインを足す指定（term.create の dir。#610）は、受けられる kisui serve にだけ送る
+      // （古い serve は dir を無視して、分けるペインの cwd で始めるので、送らずに断る）
+      const dir =
+        method === "term.create"
+          ? (params as Requests["term.create"]["params"]).dir
+          : undefined;
+      if (dir !== undefined && !hasCapability(conn.hello, TERM_DIR_CAPABILITY))
+        throw new Error(T("err.session.tooOld", { machine: this.target }));
       const defaults = this.defaultsFor(conn);
-      if (defaults)
-        return shellChecked(
-          conn.client.request(method, {
-            ...shellParam(await defaults),
-            ...params,
-          }),
-        );
+      const sent: Promise<Requests[M]["result"]> = defaults
+        ? shellChecked(
+            conn.client.request(method, {
+              ...shellParam(await defaults),
+              ...params,
+            }),
+          )
+        : conn.client.request(method, params);
+      if (dir === undefined) return sent;
+      return sent.catch((e: unknown) => {
+        throw dirRefusal(e, dir, "pane") ?? e;
+      });
     }
     return conn.client.request(method, params);
   }

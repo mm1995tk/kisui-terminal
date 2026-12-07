@@ -4,7 +4,7 @@ import { registerHooks } from "node:module";
 import { describe, it } from "node:test";
 
 import type { ContextItem } from "./items.ts";
-import type { WorkspaceContextOs } from "./store.ts";
+import type { Looking, WorkspaceContextOs } from "./store.ts";
 
 // node では solid-js がサーバー用（反応しない作り）に解決されるので、ブラウザー用に向け直す
 registerHooks({
@@ -48,17 +48,35 @@ function slowOs(initial: ContextItem[]) {
 
 const settle = () => new Promise<void>((r) => setTimeout(r, 0));
 
-function start(os: WorkspaceContextOs) {
+function start(
+  os: WorkspaceContextOs,
+  more: {
+    looking?: () => Looking | undefined;
+    said?: string[];
+  } = {},
+) {
   return createWorkspaceContext({
     os,
     current: () => ({ id: GID, name: "w", machine: "@local" }),
     machines: () => [],
-    machineOf: () => undefined,
+    machineOf: (t) =>
+      t === "dev"
+        ? {
+            label: "Dev box",
+            connected: true,
+            canOpenDir: true,
+            canOpenPane: true,
+          }
+        : undefined,
     openUrl: async () => {},
     openDir: async () => {},
+    shownTerminal: () => undefined,
+    openDirInPane: async () => {},
+    looking: more.looking ?? (() => undefined),
+    showToast: (text) => void more.said?.push(`toast ${text}`),
     copyToClipboard: async () => {},
     setFocusError: () => {},
-    cannot: () => {},
+    cannot: (_title, error) => void more.said?.push(`cannot ${error}`),
     focusTerminal: () => {},
   });
 }
@@ -125,5 +143,114 @@ describe("Workspace context の持ち物", () => {
     assert.equal(await second, undefined);
     assert.deepEqual(saved[GID], [A, C]);
     assert.deepEqual(ctx.items(), [A, C]);
+  });
+});
+
+describe("今見ているものを、入力せずに足す（リーダーの R。#610）", () => {
+  const page = (u: string, title: string, incognito = false): Looking => ({
+    kind: "page",
+    url: u,
+    title,
+    incognito,
+  });
+
+  it("Browser tab のページの URL と題を足し、登録した URL をそのまま知らせる", async () => {
+    const fake = slowOs([A]);
+    const said: string[] = [];
+    const ctx = start(fake.os, {
+      looking: () => page("https://docs.example/x", "Docs"),
+      said,
+    });
+    await ctx.addCurrent();
+    assert.deepEqual(fake.saved[GID], [
+      A,
+      { kind: "url", url: "https://docs.example/x", title: "Docs" },
+    ]);
+    assert.deepEqual(said, [
+      "toast Added to the Workspace context: https://docs.example/x",
+    ]);
+  });
+
+  it("ペインの作業ディレクトリを、そのタブのマシンと一緒に足し、マシンとパスを知らせる", async () => {
+    const fake = slowOs([]);
+    const said: string[] = [];
+    const ctx = start(fake.os, {
+      looking: () => ({
+        kind: "pane",
+        machine: "dev",
+        cwd: async () => "/srv/app",
+      }),
+      said,
+    });
+    await ctx.addCurrent();
+    assert.deepEqual(fake.saved[GID], [
+      { kind: "path", machine: "dev", path: "/srv/app", title: "" },
+    ]);
+    assert.deepEqual(said, [
+      "toast Added to the Workspace context: Dev box: /srv/app",
+    ]);
+  });
+
+  it("検査に通らない値（http・https でない URL・シークレットのタブ・絶対パスでない答え）は登録せず、理由を伝える", async () => {
+    for (const looking of [
+      () => page("file:///etc/passwd", "x"),
+      () => page("https://secret.example/", "x", true),
+      (): Looking => ({ kind: "pane", machine: "dev", cwd: async () => "~" }),
+      (): Looking => ({
+        kind: "pane",
+        machine: "dev",
+        cwd: async () => "/srv/\u001b[31m",
+      }),
+    ]) {
+      const fake = slowOs([A]);
+      const said: string[] = [];
+      await start(fake.os, { looking, said }).addCurrent();
+      assert.deepEqual(fake.saved[GID], [A]);
+      assert.equal(said.length, 1);
+      assert.match(said[0]!, /^cannot /);
+    }
+  });
+
+  it("作業ディレクトリを聞けなければ（古い kisui serve・つながっていない）、登録せずに理由を伝える", async () => {
+    const fake = slowOs([A]);
+    const said: string[] = [];
+    await start(fake.os, {
+      looking: () => ({
+        kind: "pane",
+        machine: "dev",
+        cwd: () => Promise.reject(new Error("too old")),
+      }),
+      said,
+    }).addCurrent();
+    assert.deepEqual(fake.saved[GID], [A]);
+    assert.deepEqual(said, [
+      "cannot Could not read the folder of the pane: too old",
+    ]);
+  });
+
+  it("見ているものが無ければ（Database tab・タブが無い）、登録せずに伝える", async () => {
+    const fake = slowOs([A]);
+    const said: string[] = [];
+    await start(fake.os, { said }).addCurrent();
+    assert.deepEqual(fake.saved[GID], [A]);
+    assert.match(said[0] ?? "", /^cannot /);
+  });
+
+  it("もう登録してあるものは書き換えない（付けてある題を、ページの題で上書きしない）", async () => {
+    const titled: ContextItem = {
+      kind: "url",
+      url: "https://a.example/",
+      title: "My title",
+    };
+    const fake = slowOs([titled]);
+    const said: string[] = [];
+    await start(fake.os, {
+      looking: () => page("https://a.example/", "Page title"),
+      said,
+    }).addCurrent();
+    assert.deepEqual(fake.saved[GID], [titled]);
+    assert.deepEqual(said, [
+      "toast Already in the Workspace context: https://a.example/",
+    ]);
   });
 });

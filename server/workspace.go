@@ -663,7 +663,7 @@ func busyError(reason string) *rpc.Error {
 // workspaceRequest は workspace.* のうち返事のあるもの。
 func (ss *session) workspaceRequest(req *rpc.Message) (res any, err error, handled bool) {
 	switch req.Method {
-	case "workspace.list", "workspace.create", "workspace.close", "workspace.focus", "workspace.rename", "layout.resize", "layout.swap", "pane.focus":
+	case "workspace.list", "workspace.create", "workspace.close", "workspace.focus", "workspace.rename", "layout.resize", "layout.swap", "pane.focus", "pane.cwd":
 	default:
 		return nil, nil, false
 	}
@@ -715,6 +715,20 @@ func (ss *session) workspaceRequest(req *rpc.Message) (res any, err error, handl
 	case "pane.focus":
 		res, err := ss.paneFocusRequest(req)
 		return res, err, true
+	case "pane.cwd":
+		// ペインのシェルの今の cwd（#610。focus.go の cwdOf）
+		var cp struct {
+			WorkspaceID string `json:"workspaceId"`
+			Pane        string `json:"pane"`
+		}
+		if err := json.Unmarshal(req.Params, &cp); err != nil || cp.WorkspaceID == "" {
+			return nil, rpc.Errorf(rpc.CodeInvalidParams, "workspaceId is required"), true
+		}
+		d, cerr := w.cwdOf(cp.WorkspaceID, cp.Pane)
+		if cerr != nil {
+			return nil, cerr, true
+		}
+		return map[string]any{"cwd": d}, nil, true
 	}
 	if req.Method == "workspace.rename" {
 		var rp struct {

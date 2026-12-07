@@ -736,6 +736,8 @@ export const en = {
   "rename.name": "Name",
   "rename.placeholder": "If empty: {fallback}",
   "err.session.notConnected": "Not connected to {machine}",
+  "err.session.badReply":
+    "The kisui serve of {machine} answered in a form this window does not understand",
   "err.session.tooOld":
     "The kisui serve of {machine} is too old for this. Update kisui-terminal there.",
   "paneRelay.err.noMachine":
@@ -984,6 +986,8 @@ export const en = {
   "terminal.commandExited":
     "[The command has exited. Press Enter to open a shell]",
   "toast.copied": "Copied",
+  "toast.workspaceContext.added": "Added to the Workspace context: {what}",
+  "toast.workspaceContext.had": "Already in the Workspace context: {what}",
   "toast.bookmarked": "Bookmarked",
   "toast.browser.login":
     "Opened in the external browser. After you log in, press the button of the kisui-terminal extension",
@@ -1011,6 +1015,11 @@ export const en = {
   "err.bookmarks.save": "Could not save the bookmarks",
   // Workspace context（#607）
   "leader.workspaceContext": "Workspace context",
+  "leader.workspaceContext.addCurrent":
+    "Add this page or pane folder to Workspace context",
+  "cannot.workspaceContext.add.title": "Cannot add to the Workspace context",
+  "cannot.workspaceContext.add.nothing":
+    "Nothing to add. Show a browser tab (its URL is added) or a terminal tab (the folder of the focused pane is added) and try again.",
   "cannot.workspaceContext.title": "Cannot open the Workspace context",
   "cannot.workspaceContext.noWorkspace":
     "There is no workspace. A Workspace context belongs to a workspace.",
@@ -1019,6 +1028,8 @@ export const en = {
     "Keys in the Workspace context list (r in the leader): the URLs and folders registered to this workspace.",
   "place.workspaceContext.open":
     "Open: a URL in a new browser tab of this workspace (the OS browser when the built-in browser is off), a folder in a new terminal tab on its machine",
+  "place.workspaceContext.pane":
+    "Open the folder in a new pane of the current terminal tab (only a folder on the machine of that tab)",
   "place.workspaceContext.external": "Open the URL in the OS browser",
   "place.workspaceContext.copy": "Copy the URL or the path",
   "place.workspaceContext.add": "Add a URL or a folder",
@@ -1035,6 +1046,7 @@ export const en = {
   "workspaceContext.empty.failed": "Could not read the Workspace context",
   "workspaceContext.confirmRemove": "Delete {name}? y: delete, n: cancel",
   "workspaceContext.keys.open": "open",
+  "workspaceContext.keys.pane": "open in pane",
   "workspaceContext.keys.external": "open in OS browser",
   "workspaceContext.keys.copy": "copy",
   "workspaceContext.keys.remove": "delete",
@@ -1068,6 +1080,18 @@ export const en = {
     "A workspace can have at most {max} items. Delete one first.",
   "workspaceContext.err.save": "Could not save the Workspace context: {error}",
   "workspaceContext.err.gone": "The workspace has been closed",
+  "workspaceContext.err.private":
+    "The URL of a private browser tab is not added to the Workspace context",
+  "workspaceContext.err.noPage": "This tab has no page yet",
+  "workspaceContext.err.cwd": "Could not read the folder of the pane: {error}",
+  "workspaceContext.cant.paneUrl":
+    "A URL cannot be opened in a pane. Press Enter to open it in a browser tab.",
+  "workspaceContext.cant.paneNoTab":
+    "A folder opens in a pane only while a terminal tab of this workspace is shown. Press Enter to open it in a new terminal tab.",
+  "workspaceContext.cant.paneOtherMachine":
+    "The folder is on {machine}, but the current tab is on {tab}. A tab holds the panes of one machine. Press Enter to open it in a new terminal tab.",
+  "workspaceContext.cant.paneOldServe":
+    "The kisui serve of {machine} is too old to open a folder in a pane. Update kisui-terminal there, or press Enter to open it in a new terminal tab.",
   "workspaceContext.cant.externalPath":
     "A folder cannot be opened in the OS browser. Enter opens it in a terminal tab.",
   "workspaceContext.cant.noMachine":
@@ -1076,6 +1100,11 @@ export const en = {
     "{machine} is not connected, so the folder cannot be opened",
   "workspaceContext.cant.oldServe":
     "The kisui serve of {machine} is too old to open a folder. Update kisui-terminal there.",
+  "err.pane.open": "Could not open the folder in a pane",
+  "err.pane.dirMissing":
+    "{dir} is not a folder on that machine, so the pane was not opened",
+  "err.pane.dirForm":
+    "{dir} is not a path that can be opened on that machine (an absolute path, ~ or ~/…), so the pane was not opened",
   "err.term.dirMissing":
     "{dir} is not a folder on that machine, so the terminal tab was not opened",
   "err.term.dirForm":

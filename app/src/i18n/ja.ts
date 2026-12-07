@@ -736,6 +736,8 @@ export const ja: Record<Key, string> = {
   "rename.name": "名前",
   "rename.placeholder": "空なら {fallback}",
   "err.session.notConnected": "{machine} につながっていません",
+  "err.session.badReply":
+    "{machine} の kisui serve の答えが、この Window の分かる形ではありませんでした",
   "err.session.tooOld":
     "{machine} の kisui serve が古く、この操作に対応していません。そのマシンの kisui-terminal を新しくしてください",
   "paneRelay.err.noMachine":
@@ -982,6 +984,8 @@ export const ja: Record<Key, string> = {
   "terminal.commandExited":
     "[コマンドが終わりました。Enter でシェルを開きます]",
   "toast.copied": "コピーしました",
+  "toast.workspaceContext.added": "Workspace context に足しました: {what}",
+  "toast.workspaceContext.had": "Workspace context に、もうあります: {what}",
   "toast.bookmarked": "ブックマークに足しました",
   "toast.browser.login":
     "外のブラウザで開きました。ログインしたら、kisui-terminal の拡張機能のボタンを押してください",
@@ -1009,6 +1013,11 @@ export const ja: Record<Key, string> = {
   "err.bookmarks.save": "ブックマークを保存できませんでした",
   // Workspace context（#607）
   "leader.workspaceContext": "Workspace context",
+  "leader.workspaceContext.addCurrent":
+    "Add this page or pane folder to Workspace context",
+  "cannot.workspaceContext.add.title": "Workspace context に足せません",
+  "cannot.workspaceContext.add.nothing":
+    "足すものがありません。ブラウザのタブ（その URL を足します）か、ターミナルのタブ（キーを向けているペインのフォルダを足します）を出してから、もう一度行ってください。",
   "cannot.workspaceContext.title": "Workspace context を開けません",
   "cannot.workspaceContext.noWorkspace":
     "ワークスペースがありません。Workspace context は、ワークスペースごとに持ちます。",
@@ -1017,6 +1026,8 @@ export const ja: Record<Key, string> = {
     "リーダーの r で開く Workspace context の一覧（今のワークスペースに登録した URL とフォルダ）の中だけで効くキーです。",
   "place.workspaceContext.open":
     "Open: a URL in a new browser tab of this workspace (the OS browser when the built-in browser is off), a folder in a new terminal tab on its machine",
+  "place.workspaceContext.pane":
+    "Open the folder in a new pane of the current terminal tab (only a folder on the machine of that tab)",
   "place.workspaceContext.external": "Open the URL in the OS browser",
   "place.workspaceContext.copy": "Copy the URL or the path",
   "place.workspaceContext.add": "Add a URL or a folder",
@@ -1034,6 +1045,7 @@ export const ja: Record<Key, string> = {
   "workspaceContext.empty.failed": "Workspace context を読めませんでした",
   "workspaceContext.confirmRemove": "{name} を消しますか。y：消す、n：やめる",
   "workspaceContext.keys.open": "open",
+  "workspaceContext.keys.pane": "open in pane",
   "workspaceContext.keys.external": "open in OS browser",
   "workspaceContext.keys.copy": "copy",
   "workspaceContext.keys.remove": "delete",
@@ -1066,6 +1078,18 @@ export const ja: Record<Key, string> = {
   "workspaceContext.err.save":
     "Workspace context を保存できませんでした：{error}",
   "workspaceContext.err.gone": "そのワークスペースは、もう閉じられています",
+  "workspaceContext.err.private":
+    "シークレットのタブの URL は、Workspace context に足しません",
+  "workspaceContext.err.noPage": "このタブは、まだページを開いていません",
+  "workspaceContext.err.cwd": "ペインのフォルダを読めませんでした: {error}",
+  "workspaceContext.cant.paneUrl":
+    "URL はペインでは開けません。Enter で、ブラウザのタブに開けます。",
+  "workspaceContext.cant.paneNoTab":
+    "フォルダをペインで開けるのは、このワークスペースのターミナルのタブを出している間だけです。Enter で、新しいターミナルのタブに開けます。",
+  "workspaceContext.cant.paneOtherMachine":
+    "フォルダは {machine} にありますが、今のタブは {tab} のものです。1 つのタブには 1 つのマシンのペインだけを置きます。Enter で、新しいターミナルのタブに開けます。",
+  "workspaceContext.cant.paneOldServe":
+    "{machine} の kisui serve が古く、フォルダをペインで開けません。そのマシンの kisui-terminal を新しくするか、Enter で、新しいターミナルのタブに開いてください。",
   "workspaceContext.cant.externalPath":
     "フォルダは OS のブラウザでは開けません。Enter で、ターミナルのタブに開けます。",
   "workspaceContext.cant.noMachine":
@@ -1074,6 +1098,11 @@ export const ja: Record<Key, string> = {
     "{machine} はつながっていないので、フォルダを開けません",
   "workspaceContext.cant.oldServe":
     "{machine} の kisui serve が古く、フォルダを開けません。そのマシンの kisui-terminal を新しくしてください",
+  "err.pane.open": "フォルダをペインで開けませんでした",
+  "err.pane.dirMissing":
+    "{dir} は、そのマシンのフォルダではないので、ペインを開きませんでした",
+  "err.pane.dirForm":
+    "{dir} は、そのマシンで開けるパス（絶対パスか、~・~/…）ではないので、ペインを開きませんでした",
   "err.term.dirMissing":
     "{dir} は、そのマシンのフォルダではないので、ターミナルのタブを開きませんでした",
   "err.term.dirForm":

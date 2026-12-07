@@ -27,7 +27,7 @@ import type { Workspaces } from "../workspaces/controller.ts";
 import type { Step } from "../workspaces/rows.ts";
 import type { Tabs } from "../workspaces/tabs/controller.ts";
 import type { Command, CommandId } from "./commands.ts";
-import { shownTabKind, type TabKind } from "./tabWindow.ts";
+import { currentTabKind, type TabKind } from "./tabWindow.ts";
 
 /**
  * Workspace switcher を開いたときの初めの状態。ws は左のワークスペースの列にキーを置く（リーダーの w）。tab は右のタブの列（t）。
@@ -127,7 +127,7 @@ export function createCommandRunner(deps: {
     | "endElevation"
   >;
   bookmarks: Bookmarks;
-  workspaceContext: Pick<WorkspaceContext, "openDialog">;
+  workspaceContext: Pick<WorkspaceContext, "openDialog" | "addCurrent">;
   downloads: Downloads;
   updates: Updates;
   mascot: MascotStore;
@@ -284,10 +284,10 @@ export function createCommandRunner(deps: {
    * 出している Dialog を閉じるか（タブの種類が変わったか）を画面が決めるのも、これを使う（決め方を 2 か所に書かない）。
    */
   const shownKind = (): TabKind | undefined =>
-    shownTabKind({
-      browser: !!shownBrowserTab(),
-      db: !!deps.db.shownDbTab(),
-      terminal: !!focus(),
+    currentTabKind({
+      shownBrowserTab,
+      shownDbTab: deps.db.shownDbTab,
+      focus,
     });
 
   /** キャラクターの読み直し・選び直しの結果。できなかったときは、その理由を伝える */
@@ -530,6 +530,11 @@ export function createCommandRunner(deps: {
       case "workspaceContext.open":
         // 今のワークスペースの Workspace context の一覧（#607）。ワークスペースが無ければ、できないことを伝える
         deps.workspaceContext.openDialog();
+        break;
+      case "workspaceContext.addCurrent":
+        // 今見ているもの（Browser tab のページの URL・今のペインの作業ディレクトリとマシン）を、入力せずに足す（#610）。
+        // 足せなければ、理由を伝える
+        void deps.workspaceContext.addCurrent();
         break;
       case "scale": {
         // ブラウザを出している間は、ページの表示の大きさ（#205）。画面全体の大きさは、グリッドに戻してから変える

@@ -10,9 +10,24 @@ import {
 import { WorkspaceContextDialog } from "./WorkspaceContextDialog.tsx";
 
 const machines: Record<string, ContextMachine> = {
-  "@local": { label: "Local", connected: true, canOpenDir: true },
-  "dev.example": { label: "dev", connected: true, canOpenDir: true },
-  "old.example": { label: "old", connected: true, canOpenDir: false },
+  "@local": {
+    label: "Local",
+    connected: true,
+    canOpenDir: true,
+    canOpenPane: true,
+  },
+  "dev.example": {
+    label: "dev",
+    connected: true,
+    canOpenDir: true,
+    canOpenPane: true,
+  },
+  "old.example": {
+    label: "old",
+    connected: true,
+    canOpenDir: false,
+    canOpenPane: false,
+  },
 };
 const machineOf = (target: string) => machines[target];
 
@@ -42,7 +57,8 @@ const meta = {
     ],
     defaultMachine: "@local",
     machineOf,
-    cannotDo: (item, action) => cannotDo(item, action, machineOf),
+    // 今出している Terminal tab は、手元のマシンのもの（手元のパスにだけ、ペインで開く操作が出る）
+    cannotDo: (item, action) => cannotDo(item, action, machineOf, "@local"),
     onOpen: fn(),
     onCopy: fn(),
     onAdd: fn(async () => undefined),
@@ -54,7 +70,10 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** 開いたところ。古い kisui serve のマシン・一覧に無いマシンのパスを選ぶと、Key footer から open が消える。 */
+/**
+ * 開いたところ。古い kisui serve のマシン・一覧に無いマシンのパスを選ぶと、Key footer から open が消える。
+ * 今のタブのペインで開く操作（open in pane）は、今出している Terminal tab と同じマシン（Local）のパスにだけ出る。
+ */
 export const Default: Story = {};
 
 /** まだ何も登録していない。 */

@@ -1,7 +1,8 @@
 // Workspace context の一覧の Dialog（WorkspaceContextDialog.tsx。#607）の Key footer（共通フッタ）に出す、今効く操作。
-// 「選んでいる項目」の行（Enter o y d のうち、選んでいる項目に今できるもの）と、「一覧」の行（a）。
+// 「選んでいる項目」の行（Enter p o y d のうち、選んでいる項目に今できるもの）と、「一覧」の行（a）。
 // 効かない操作（cannotDo が理由を返すもの）は出さない：パスは OS のブラウザでは開けず、マシンがつながっていない・
-// 古い kisui serve のマシンのパスは、開く操作を出さない。
+// 古い kisui serve のマシンのパスは、開く操作を出さない。今のタブのペインで開く操作（p。#610）は、今出している Terminal tab と
+// 同じマシンのパスにだけ出す（違うマシンのパス・URL・Terminal tab を出していないときは出さない）。
 // 選ぶ・Esc・`?` は、どの Dialog でも同じキーなので出さない。Enter は、項目の種類で開き方が変わる（URL は Browser tab、
 // パスは Terminal tab）、この Dialog だけの意味なので出す。
 // キーと probes は `?` の一覧の表（placeKeys.ts の workspaceContext）から引く（placeItem）。contextFooter.test.ts が、
@@ -20,6 +21,7 @@ import { T } from "../../../i18n/index.ts";
 /** 選んでいる項目への操作の、表の行の書き方と、名前（i18n のキー）。出す順。 */
 const SELECTED: readonly [ContextAction, string, Parameters<typeof T>[0]][] = [
   ["open", "Enter", "workspaceContext.keys.open"],
+  ["pane", "p", "workspaceContext.keys.pane"],
   ["external", "o", "workspaceContext.keys.external"],
   ["copy", "y", "workspaceContext.keys.copy"],
   ["remove", "d", "workspaceContext.keys.remove"],

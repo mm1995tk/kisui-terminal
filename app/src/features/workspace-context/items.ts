@@ -3,7 +3,9 @@
 // 並びは足した順（新しいものが下）。同じ URL・同じマシンの同じパスは 1 つだけ持つ。
 // 登録してよい形（http と https の URL、絶対パスか ~・~/…、制御文字が無い、長すぎない）は、ここと殻の両方で確かめる
 // （殻は、覚えるときと読むときに確かめ、URL は開くときにも確かめる。保存したファイルは手で書き換えられるため）。
-// パスが今もフォルダかは、開くときに、そのマシンの kisui serve が確かめる（session.ts の createWorkspaceAt）。
+// パスが今もフォルダかは、開くときに、そのマシンの kisui serve が確かめる（session.ts の createWorkspaceAt。今のタブのペインで
+// 開くときは term.create の dir。#610）。
+// 今見ているもの（Browser tab のページ・今のペインの作業ディレクトリ）を、入力せずに登録するときの検査（itemFromSeen。#610）もここ。
 // リーダーの `r` で開く一覧の Dialog（ui/main-window/workspace-context/WorkspaceContextDialog.tsx）のキーの判定もここ。
 // DOM も Tauri も使わない（node --test で確かめられる）。
 
@@ -101,6 +103,47 @@ export function itemFromEntry(
   return { item: { kind: "path", machine, path: v, title: t } };
 }
 
+/**
+ * 今見ているもの（リーダーの `R` で、入力せずに登録する。#610）。
+ * - page：出している Browser tab のページ（url は今のページの URL、title はページの題、incognito はシークレットのタブか）
+ * - pane：出している Terminal tab の、キーを向けているペイン（machine はそのタブのマシン、cwd は kisui serve が答えた作業ディレクトリ）
+ * どれも外から来た値（ページ・そのマシン）なので、itemFromSeen が、入力欄から足すときと同じ検査に通す。
+ */
+export type Seen =
+  | { kind: "page"; url: string; title: string; incognito: boolean }
+  | { kind: "pane"; machine: string; cwd: string };
+
+/**
+ * 今見ているものから、項目を作る。登録できなければ理由（登録しない）。
+ * - シークレットのタブの URL は登録しない（閉じると消えるはずのものを、ファイルに残さない）。
+ * - URL は、入力欄から足すときと同じ検査（http・https、制御文字、長さ、ユーザー名とパスワードが無い）。
+ * - ページの題は、検査（制御文字・長さ）に通らなければ付けない（題は無くてもよく、通らない題は覚えない）。
+ * - 作業ディレクトリは、絶対パスだけ（kisui serve は OS から読んだ絶対パスを答える。~ で始まる答えは、ホームに直すと別の
+ *   フォルダになるので受けない）。パスの検査（制御文字・長さ）にも通す。題は付けない。
+ */
+export function itemFromSeen(
+  seen: Seen,
+): { item: ContextItem } | { error: string } {
+  if (seen.kind === "page") {
+    if (seen.incognito) return { error: T("workspaceContext.err.private") };
+    const url = seen.url.trim();
+    if (url === "") return { error: T("workspaceContext.err.noPage") };
+    const bad = urlProblem(url);
+    if (bad) return { error: bad };
+    const t = seen.title.trim();
+    return {
+      item: { kind: "url", url, title: titleProblem(t) ? "" : t },
+    };
+  }
+  const path = seen.cwd;
+  const bad =
+    pathProblem(path) ??
+    (path.startsWith("/") ? undefined : T("workspaceContext.err.path"));
+  if (bad) return { error: bad };
+  if (!seen.machine) return { error: T("workspaceContext.err.noMachine") };
+  return { item: { kind: "path", machine: seen.machine, path, title: "" } };
+}
+
 /** 同じものを指す項目か（同じ URL、または同じマシンの同じパス。題は見ない）。 */
 export function sameItem(a: ContextItem, b: ContextItem): boolean {
   if (a.kind === "url") return b.kind === "url" && a.url === b.url;
@@ -165,8 +208,14 @@ export function fromLoaded(v: unknown): Record<string, ContextItem[]> {
   return out;
 }
 
-/** 選んでいる項目への操作。open は開く、external は URL を OS のブラウザで開く、copy は URL かパスをコピーする、remove は消す。 */
-export type ContextAction = "open" | "external" | "copy" | "remove";
+/**
+ * 選んでいる項目への操作。open は開く（URL は新しい Browser tab、パスは新しい Terminal tab）、pane はパスを今のタブのペインで開く（#610）、
+ * external は URL を OS のブラウザで開く、copy は URL かパスをコピーする、remove は消す。
+ */
+export type ContextAction = "open" | "pane" | "external" | "copy" | "remove";
+
+/** 開く操作（一覧の Enter・p・o）。 */
+export type ContextOpen = Extract<ContextAction, "open" | "pane" | "external">;
 
 /** パスのマシンの、今の状態。 */
 export interface ContextMachine {
@@ -176,6 +225,8 @@ export interface ContextMachine {
   connected: boolean;
   /** そのマシンの kisui serve が、フォルダを決めたターミナルのタブを作れるか（古い serve は作れない。session.ts の canRequireDir） */
   canOpenDir: boolean;
+  /** そのマシンの kisui serve が、フォルダを決めたペインを足せるか（古い serve は足せない。session.ts の canTermDir。#610） */
+  canOpenPane: boolean;
 }
 
 /**
@@ -184,22 +235,41 @@ export interface ContextMachine {
  * - URL は、いつでも開ける・コピーできる・消せる。
  * - パスは、OS のブラウザでは開けない。開く（そのマシンの新しい Terminal tab）のは、マシンが一覧にあり、つながっていて、
  *   その kisui serve が古くないときだけ（古い serve は、フォルダが無いと黙って別のフォルダで始めるので、開く操作を出さない）。
+ * - 今のタブのペインで開く（pane。#610）のは、パスだけ。shownTerminal は、そのワークスペースで今出している Terminal tab のマシン
+ *   （Terminal tab を出していなければ undefined）。パスのマシンが、そのタブのマシンと同じで（1 つのタブに 1 つのマシン、という決まり）、
+ *   つながっていて、その kisui serve が古くない（term.create の dir を受ける）ときだけ。
  */
 export function cannotDo(
   item: ContextItem,
   action: ContextAction,
   machineOf: (target: string) => ContextMachine | undefined,
+  shownTerminal?: string,
 ): string | null {
-  if (item.kind === "url" || action === "copy" || action === "remove")
-    return null;
+  if (action === "copy" || action === "remove") return null;
+  if (item.kind === "url")
+    return action === "pane" ? T("workspaceContext.cant.paneUrl") : null;
   if (action === "external") return T("workspaceContext.cant.externalPath");
   const m = machineOf(item.machine);
   if (!m)
     return T("workspaceContext.cant.noMachine", { machine: item.machine });
+  if (action === "pane") {
+    if (shownTerminal === undefined)
+      return T("workspaceContext.cant.paneNoTab");
+    if (shownTerminal !== item.machine)
+      return T("workspaceContext.cant.paneOtherMachine", {
+        machine: m.label,
+        tab: machineOf(shownTerminal)?.label ?? shownTerminal,
+      });
+  }
   if (!m.connected)
     return T("workspaceContext.cant.disconnected", { machine: m.label });
-  if (!m.canOpenDir)
-    return T("workspaceContext.cant.oldServe", { machine: m.label });
+  if (action === "pane" ? !m.canOpenPane : !m.canOpenDir)
+    return T(
+      action === "pane"
+        ? "workspaceContext.cant.paneOldServe"
+        : "workspaceContext.cant.oldServe",
+      { machine: m.label },
+    );
   return null;
 }
 
@@ -212,8 +282,8 @@ export type ContextKey =
 
 /**
  * 一覧の Dialog の中のキー（一覧にキーがある間。入力欄が無いので、字をそのまま使える。Esc は ModalCard が閉じるのに使う）。
- * j k / ↓ ↑・Ctrl+J / Ctrl+K で選ぶ行を動かし、g G / Home End で先頭・最後へ。Enter で開き、o で OS のブラウザで開き、
- * y でコピーし、a で足し、d で消し、? でキーの一覧。
+ * j k / ↓ ↑・Ctrl+J / Ctrl+K で選ぶ行を動かし、g G / Home End で先頭・最後へ。Enter で開き、p でパスを今のタブのペインで開き（#610）、
+ * o で OS のブラウザで開き、y でコピーし、a で足し、d で消し、? でキーの一覧。
  * Alt・Cmd・Ctrl を重ねたものは受けない。Enter は、修飾キーを何も重ねないときだけ受ける。変換を確定する Enter は受けない。
  */
 export function contextKey(e: KeyLike): ContextKey | null {
@@ -238,6 +308,8 @@ export function contextKey(e: KeyLike): ContextKey | null {
     case "G":
     case "End":
       return { kind: "move", to: "last" };
+    case "p":
+      return { kind: "action", action: "pane" };
     case "o":
       return { kind: "action", action: "external" };
     case "y":

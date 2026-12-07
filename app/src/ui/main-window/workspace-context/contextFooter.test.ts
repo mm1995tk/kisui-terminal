@@ -23,13 +23,23 @@ const key = (k: string): KeyLike => ({
   metaKey: false,
 });
 
-const up: ContextMachine = { label: "dev", connected: true, canOpenDir: true };
+const up: ContextMachine = {
+  label: "dev",
+  connected: true,
+  canOpenDir: true,
+  canOpenPane: true,
+};
 const machines: Record<string, ContextMachine> = {
   dev: up,
-  old: { ...up, label: "old", canOpenDir: false },
+  other: { ...up, label: "other" },
+  old: { ...up, label: "old", canOpenDir: false, canOpenPane: false },
+  // フォルダを決めたタブは作れるが、フォルダを決めたペインは足せない kisui serve（#607 と #610 の間の版）
+  noPane: { ...up, label: "noPane", canOpenPane: false },
 };
-const can = (item: ContextItem, action: Parameters<typeof cannotDo>[1]) =>
-  cannotDo(item, action, (t) => machines[t]);
+type Action = Parameters<typeof cannotDo>[1];
+/** 今出している Terminal tab が、マシン dev のもの。 */
+const can = (item: ContextItem, action: Action) =>
+  cannotDo(item, action, (t) => machines[t], "dev");
 
 const url: ContextItem = { kind: "url", url: "https://a.example/", title: "" };
 const dir = (machine: string): ContextItem => ({
@@ -41,8 +51,10 @@ const dir = (machine: string): ContextItem => ({
 
 const shown = (rows: FooterRow[]) =>
   rows.map((r) => [r.title, r.items.map((i) => i.keys.join(" "))]);
-const footer = (selected: ContextItem | undefined) =>
-  contextDialogFooter({ mode: "list", selected, cannotDo: can });
+const footer = (
+  selected: ContextItem | undefined,
+  cannot: (item: ContextItem, action: Action) => string | null = can,
+) => contextDialogFooter({ mode: "list", selected, cannotDo: cannot });
 
 describe("contextDialogFooter（Workspace context の一覧の Key footer の今効く操作。#607）", () => {
   it("URL には Enter o y d を、一覧の行に a を出す", () => {
@@ -52,8 +64,30 @@ describe("contextDialogFooter（Workspace context の一覧の Key footer の今
     ]);
   });
 
-  it("パスには o（OS のブラウザで開く）を出さない", () => {
+  it("パスには o（OS のブラウザで開く）を出さない。今出している Terminal tab と同じマシンのパスには p（ペインで開く）を出す", () => {
     assert.deepEqual(shown(footer(dir("dev")))[0], [
+      "Selected item",
+      ["Enter", "p", "y", "d"],
+    ]);
+  });
+
+  it("違うマシンのパスには、p（ペインで開く）を出さない（#610）。Enter（新しいタブ）は出す", () => {
+    assert.deepEqual(shown(footer(dir("other")))[0], [
+      "Selected item",
+      ["Enter", "y", "d"],
+    ]);
+  });
+
+  it("Terminal tab を出していない間・ペインを足せない古い kisui serve のマシンのパスには、p を出さない", () => {
+    const noTab = (item: ContextItem, action: Action) =>
+      cannotDo(item, action, (t) => machines[t], undefined);
+    assert.deepEqual(shown(footer(dir("dev"), noTab))[0], [
+      "Selected item",
+      ["Enter", "y", "d"],
+    ]);
+    const onNoPane = (item: ContextItem, action: Action) =>
+      cannotDo(item, action, (t) => machines[t], "noPane");
+    assert.deepEqual(shown(footer(dir("noPane"), onNoPane))[0], [
       "Selected item",
       ["Enter", "y", "d"],
     ]);
@@ -80,23 +114,23 @@ describe("contextDialogFooter（Workspace context の一覧の Key footer の今
   });
 
   it("出す操作は、どれも一覧の判定（contextKey）が受ける", () => {
-    for (const r of footer(url))
+    for (const r of [...footer(url), ...footer(dir("dev"))])
       for (const i of r.items)
         for (const p of i.probes)
           assert.notEqual(contextKey(key(p)), null, `${i.label}: ${p}`);
   });
 
   it("`?` の一覧の表の操作は、どの Dialog でも同じキーを除き、どれも Key footer に出る", () => {
-    const out = new Set(
-      footer(url).flatMap((r) => r.items.map((i) => i.label)),
-    );
+    // URL に効く操作と、パスに効く操作を合わせたもの（o は URL だけ、p はパスだけ）
+    const rows = [...footer(url), ...footer(dir("dev"))];
+    const out = new Set(rows.flatMap((r) => r.items.map((i) => i.label)));
     const inFooter = new Set(
-      footer(url).flatMap((r) => r.items.flatMap((i) => i.probes)),
+      rows.flatMap((r) => r.items.flatMap((i) => i.probes)),
     );
     for (const r of placeKeys().workspaceContext.rows)
       for (const p of r.probes)
         if (!COMMON_KEYS.has(p) && !["g", "G", "Home", "End"].includes(p))
           assert.ok(inFooter.has(p), `${r.keys}: ${p}`);
-    assert.equal(out.size, 5);
+    assert.equal(out.size, 6);
   });
 });

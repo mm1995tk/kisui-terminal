@@ -46,6 +46,7 @@ export type CommandId =
   | "machine.dialog"
   | "clipboard.history"
   | "workspaceContext.open"
+  | "workspaceContext.addCurrent"
   | "scale"
   | "notice.update"
   | "notice.dismiss"
@@ -391,6 +392,11 @@ export const LEADER: Node[] = [
   ]),
   // Workspace context（#607。今のワークスペースに登録した URL とパスの一覧の Dialog を開く。作業の資料 reference の r）。Dialog の中のキーは、場所のキー（placeKeys.ts の workspaceContext）
   leaf("r", T("leader.workspaceContext"), { id: "workspaceContext.open" }),
+  // 今見ているものを、入力せずに今のワークスペースの Workspace context に足す（#610。Browser tab ならそのページの URL、Terminal tab なら
+  // キーを向けているペインの作業ディレクトリとマシン）。一覧を開く r の Shift（登録する register の R）
+  leaf("R", T("leader.workspaceContext.addCurrent"), {
+    id: "workspaceContext.addCurrent",
+  }),
   leaf("b", T("leader.sidebar"), { id: "sidebar.toggle" }),
   leaf(
     "y",

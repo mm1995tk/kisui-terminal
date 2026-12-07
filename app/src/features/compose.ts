@@ -19,6 +19,7 @@ import { createPages } from "./browser/pages.ts";
 import { createBrowserTabs } from "./browser/tabsStore.ts";
 import { createChanges } from "./changes/controller.ts";
 import { createCommandRunner, type CommandUi } from "./commands/run.ts";
+import { currentTabKind } from "./commands/tabWindow.ts";
 import { createDbTabs } from "./db/controller.ts";
 import type { DbConfigFiles } from "./db/connectionForm.ts";
 import type { SaveTextFile } from "./db/export.ts";
@@ -322,6 +323,23 @@ export function createFeatures(deps: {
     focusTerminal,
     revealSidebar: () => ui.revealSidebar(),
   });
+  /**
+   * 今出している Terminal tab（その Workspace の id・マシン・そのマシンの kisui serve のワークスペースの id）。
+   * Browser tab・Database tab を出している間は、裏に Terminal tab が残っていても undefined（決め方は commands/tabWindow.ts の currentTabKind。コマンドの側と同じ）。
+   */
+  const shownTerminalTab = ():
+    { gid: string; target: string; ws: WorkspaceId } | undefined => {
+    const g = workspaces.currentGws();
+    const f = workspaces.focus();
+    const kind = currentTabKind({
+      shownBrowserTab: pages.shownBrowserTab,
+      shownDbTab: db.shownDbTab,
+      focus: workspaces.focus,
+    });
+    return g && f && kind === "terminal"
+      ? { gid: g.id, target: f.target, ws: f.id }
+      : undefined;
+  };
   const workspaceContext = createWorkspaceContext({
     os: ports.workspaceContext,
     current: () => {
@@ -341,6 +359,7 @@ export function createFeatures(deps: {
         label: r.label,
         connected: sessions.states()[target]?.kind === "connected",
         canOpenDir: sessions.sessions()[target]?.canRequireDir ?? false,
+        canOpenPane: sessions.sessions()[target]?.canTermDir ?? false,
       };
     },
     openUrl: (gid, url, external) => {
@@ -352,6 +371,39 @@ export function createFeatures(deps: {
       return ports.openUrl(tabs.browserOrigin(g).target, url);
     },
     openDir: (gid, target, path) => tabs.newTerminalTabAt(gid, target, path),
+    shownTerminal: () => {
+      const t = shownTerminalTab();
+      return t ? { gid: t.gid, machine: t.target } : undefined;
+    },
+    openDirInPane: async (target, path) => {
+      // 1 つのタブに 1 つのマシン：出している Terminal tab のマシンのパスだけを、そのタブのペインで開く
+      const t = shownTerminalTab();
+      if (!t || t.target !== target)
+        throw new Error(T("workspaceContext.cant.paneNoTab"));
+      await terminals.openPaneIn(path);
+    },
+    looking: () => {
+      const page = pages.shownBrowserTab();
+      if (page)
+        return {
+          kind: "page",
+          url: page.url,
+          title: page.title,
+          incognito: page.incognito === true,
+        };
+      const t = shownTerminalTab();
+      const s = t ? sessions.sessions()[t.target] : undefined;
+      if (!t || !s) return undefined;
+      // キーを向けているペインがターミナルでなければ（動画など）、pane を付けずに聞く（フォーカスしているターミナルのペインの値が返る）
+      const g = terminals.termGroup();
+      const pane = g?.activeExtra ? undefined : g?.active?.id;
+      return {
+        kind: "pane",
+        machine: t.target,
+        cwd: () => s.paneCwd(t.ws, pane),
+      };
+    },
+    showToast: (text) => ui.showToast(text),
     copyToClipboard: (text) => ui.copyToClipboard(text),
     setFocusError,
     cannot: workspaces.cannot,
