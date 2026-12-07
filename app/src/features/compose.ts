@@ -372,6 +372,8 @@ export function createFeatures(deps: {
       return ports.openUrl(tabs.browserOrigin(g).target, url);
     },
     openDir: (gid, target, path) => tabs.newTerminalTabAt(gid, target, path),
+    // メモ（#612）は Window のある PC のファイルなので、いつも手元のマシンのペインで書く・プレビューする
+    runLocal: (gid, argv) => tabs.newCommandTabAt(gid, LOCAL, argv),
     shownTerminal: () => {
       const t = shownTerminalTab();
       return t ? { gid: t.gid, machine: t.target } : undefined;

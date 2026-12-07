@@ -1,12 +1,15 @@
 // Workspace context の一覧の Dialog（リーダーの `r`。#607）。今のワークスペースに登録した URL と、フォルダへのパスを並べる。
 // j k / ↓ ↑ で選び、Enter で開く（URL はそのワークスペースの新しい Browser tab、パスはそのマシンの新しい Terminal tab）、
 // p でパスを今出している Terminal tab のペインを分けて開く（そのタブのマシンのパスだけ。#610）、o で URL を OS のブラウザで開く、y で URL かパスをコピーする、a で足す、d で消す（y / n で確かめる）。
+// メモ（#612）は、Enter でプレビューし、e で $EDITOR で書き、m で足す（題を打つと、そのまま書き始める）。プレビューのコマンドが無く、
+// $EDITOR が shj でもなければ、中身を Markdown として描かずに文字のまま一覧の中に出し、設定でプレビューのコマンドを指定できることも出す
+// （中身は文字として出す。HTML として読ませない。制御文字を落とし、長さを切るのは memoShownText）。
 // 行には、題だけでなく、実際の URL・マシンとパスを出す（開く前に、何が開くかが見える）。
 // キーの判定は features/workspace-context/items.ts の contextKey、`?` の一覧の表は placeKeys.ts の workspaceContext、
 // Key footer に出す今効く操作は contextFooter.ts。開く・覚えるのは呼んだ側（features/workspace-context/store.ts）。
 import { createScrollSelected } from "../../components/scrollSelected.ts";
 import { T } from "../../../i18n/index.ts";
-import { createSignal, For, Show, type JSX } from "solid-js";
+import { createSignal, For, Match, Show, Switch, type JSX } from "solid-js";
 
 import { moveRow } from "../../../features/sessions/machineList.ts";
 import {
@@ -16,13 +19,18 @@ import {
   itemFromEntry,
   itemText,
   kindOfEntry,
+  MAX_MEMO_SHOWN,
+  memoViewKey,
   sameItem,
   type ContextAction,
   type ContextItem,
   type ContextMachine,
   type ContextOpen,
 } from "../../../features/workspace-context/items.ts";
-import type { ContextMachineChoice } from "../../../features/workspace-context/store.ts";
+import type {
+  ContextMachineChoice,
+  MemoShown,
+} from "../../../features/workspace-context/store.ts";
 import {
   ModalCard,
   CardBody,
@@ -44,6 +52,7 @@ function targetText(
   machineOf: (target: string) => ContextMachine | undefined,
 ): string {
   if (item.kind === "url") return item.title ? item.url : "";
+  if (item.kind === "memo") return "";
   const m = machineOf(item.machine);
   // 今のマシンの一覧に無いマシンは、覚えている ssh の行き先のまま出し、無いことを添える
   const label = m
@@ -77,7 +86,9 @@ function ContextRow(props: {
         {T(
           it().kind === "url"
             ? "workspaceContext.kind.url"
-            : "workspaceContext.kind.path",
+            : it().kind === "memo"
+              ? "workspaceContext.kind.memo"
+              : "workspaceContext.kind.path",
         )}
       </span>
       <span class="card-row-name">{it().title || itemText(it())}</span>
@@ -185,6 +196,88 @@ function AddForm(props: {
   );
 }
 
+/** メモを足す入力欄（題だけ。#612）。Enter で登録して書き始め、Esc でやめる（Esc は Dialog が受ける）。 */
+function MemoForm(props: {
+  /** 登録して書き始める。できなければ理由を返す */
+  onAdd: (title: string) => Promise<string | undefined>;
+  onError: (why: string | undefined) => void;
+}): JSX.Element {
+  const [title, setTitle] = createSignal("");
+  const [busy, setBusy] = createSignal(false);
+
+  async function submit() {
+    if (busy()) return;
+    setBusy(true);
+    const why = await props.onAdd(title());
+    setBusy(false);
+    if (why) props.onError(why);
+  }
+
+  function onKeyDown(e: KeyboardEvent) {
+    if (contextEntryKey(e) !== "submit") return;
+    e.preventDefault();
+    // この Enter を、ほかのキーの受け手に届かせない
+    e.stopPropagation();
+    void submit();
+  }
+
+  return (
+    <CardBody onKeyDown={onKeyDown}>
+      <CardText>{T("workspaceContext.memo.lead")}</CardText>
+      <Field>
+        {T("workspaceContext.add.title")}
+        <Input
+          type="text"
+          autocomplete="off"
+          placeholder={T("workspaceContext.add.titlePlaceholder")}
+          value={title()}
+          disabled={busy()}
+          onInput={(e) => {
+            setTitle(e.currentTarget.value);
+            props.onError(undefined);
+          }}
+          ref={(el) => queueMicrotask(() => el.focus())}
+        />
+      </Field>
+    </CardBody>
+  );
+}
+
+/**
+ * メモの中身を、Markdown として描かずに文字のまま出す（#612。プレビューのコマンドが無く、$EDITOR が shj でもないとき）。
+ * 中身は Solid の文字として入れる（HTML として読ませない）。設定でプレビューのコマンドを指定できることも一緒に出す。
+ * e でそのメモを書く。Esc は Dialog が受けて、一覧に戻る。
+ */
+function MemoView(props: {
+  shown: Extract<MemoShown, { kind: "text" }>;
+  onEdit: () => void;
+}): JSX.Element {
+  function onKeyDown(e: KeyboardEvent) {
+    if (memoViewKey(e) !== "edit") return;
+    e.preventDefault();
+    props.onEdit();
+  }
+  return (
+    <CardBody>
+      <CardText>{T("workspaceContext.memo.hint")}</CardText>
+      <pre
+        class={styles.memo}
+        tabIndex={0}
+        aria-label={T("workspaceContext.memo.text")}
+        onKeyDown={onKeyDown}
+        ref={(el) => queueMicrotask(() => el.focus())}
+      >
+        {props.shown.text}
+      </pre>
+      <Show when={props.shown.truncated}>
+        <CardText>
+          {T("workspaceContext.memo.truncated", { max: MAX_MEMO_SHOWN })}
+        </CardText>
+      </Show>
+    </CardBody>
+  );
+}
+
 /**
  * Workspace context の一覧の Dialog。items が undefined なら読み込み中、failed なら読めなかった。
  * 開く・コピー・足す・消すそのものは呼んだ側がする（onOpen・onCopy・onAdd・onRemove）。この Dialog は、できない操作を
@@ -210,10 +303,20 @@ export function WorkspaceContextDialog(props: {
   onAdd: (item: ContextItem) => Promise<string | undefined>;
   /** 消す。消せなければ理由を返す */
   onRemove: (item: ContextItem) => Promise<string | undefined>;
+  /** メモを書く・プレビューする（#612）。中身を一覧の中に出すときは text が返る */
+  onMemo: (item: ContextItem, mode: "edit" | "preview") => Promise<MemoShown>;
+  /** 題 title のメモを足して、書き始める（#612）。できなければ理由を返す */
+  onAddMemo: (title: string) => Promise<string | undefined>;
   onCancel: () => void;
 }): JSX.Element {
   const [sel, setSel] = createSignal(0);
   const [adding, setAdding] = createSignal(false);
+  /** メモの題を打っている間（#612） */
+  const [addingMemo, setAddingMemo] = createSignal(false);
+  /** 一覧の中に出しているメモの中身（#612） */
+  const [viewing, setViewing] = createSignal<
+    Extract<MemoShown, { kind: "text" }> | undefined
+  >();
   /** 消してよいかを聞いている項目 */
   const [removing, setRemoving] = createSignal<ContextItem | undefined>();
   const [note, setNote] = createSignal<string | undefined>();
@@ -223,7 +326,24 @@ export function WorkspaceContextDialog(props: {
   const shown = () => props.items ?? [];
   const index = () => Math.max(0, Math.min(sel(), shown().length - 1));
   const selected = (): ContextItem | undefined => shown()[index()];
-  const mode = () => (adding() ? "adding" : removing() ? "confirming" : "list");
+  const mode = () =>
+    adding()
+      ? "adding"
+      : addingMemo()
+        ? "addingMemo"
+        : viewing()
+          ? "viewing"
+          : removing()
+            ? "confirming"
+            : "list";
+
+  /** メモを書く・プレビューする。中身が返れば一覧の中に出し、理由が返れば Key footer の上に出す。 */
+  function memo(item: ContextItem, how: "edit" | "preview") {
+    void props.onMemo(item, how).then((r) => {
+      if (r.kind === "text") setViewing(r);
+      else if (r.kind === "error") setNote(r.error);
+    });
+  }
 
   createScrollSelected(index, (i) => list?.children[i]);
 
@@ -235,7 +355,14 @@ export function WorkspaceContextDialog(props: {
       setNote(why);
       return;
     }
-    if (action === "open" || action === "pane" || action === "external")
+    if (item.kind === "memo" && (action === "open" || action === "edit"))
+      memo(item, action === "edit" ? "edit" : "preview");
+    else if (
+      action === "open" ||
+      action === "pane" ||
+      action === "external" ||
+      action === "edit"
+    )
       props.onOpen(item, action);
     else if (action === "copy") props.onCopy(item);
     else setRemoving(item);
@@ -261,7 +388,7 @@ export function WorkspaceContextDialog(props: {
     setNote(undefined);
     if (k.kind === "move") setSel(moveRow(index(), k.to, shown().length));
     else if (k.kind === "help") openKeyList("workspaceContext");
-    else if (k.kind === "add") {
+    else if (k.kind === "add" || k.kind === "addMemo") {
       // 読めていない間は足さない（読めないまま覚えると、覚えていたものを消してしまう）
       if (props.items === undefined)
         setNote(
@@ -271,16 +398,19 @@ export function WorkspaceContextDialog(props: {
               : "workspaceContext.empty.loading",
           ),
         );
-      else setAdding(true);
+      else if (k.kind === "add") setAdding(true);
+      else setAddingMemo(true);
     } else act(k.action, selected());
   }
 
-  /** Esc：足す入力欄・消す問いを出していれば、それをやめる。そうでなければ Dialog を閉じる。 */
+  /** Esc：足す入力欄・メモの中身・消す問いを出していれば、それをやめて一覧に戻る。そうでなければ Dialog を閉じる。 */
   function cancel() {
-    if (adding()) {
+    if (adding() || addingMemo()) {
       setAdding(false);
+      setAddingMemo(false);
       setAddError(undefined);
-    } else if (removing()) setRemoving(undefined);
+    } else if (viewing()) setViewing(undefined);
+    else if (removing()) setRemoving(undefined);
     else props.onCancel();
   }
 
@@ -298,7 +428,7 @@ export function WorkspaceContextDialog(props: {
       onCancel={cancel}
       header={<CardTitle>{T("workspaceContext.title")}</CardTitle>}
       status={
-        <Show when={adding() && addError()}>
+        <Show when={(adding() || addingMemo()) && addError()}>
           {(why) => <CardError role="alert">{why()}</CardError>}
         </Show>
       }
@@ -332,20 +462,39 @@ export function WorkspaceContextDialog(props: {
         <CardText>{T("workspaceContext.lead", { name: props.name })}</CardText>
       </CardBody>
       <Show
-        when={!adding()}
+        when={!adding() && !addingMemo() && !viewing()}
         fallback={
-          <AddForm
-            machines={props.machines}
-            defaultMachine={props.defaultMachine}
-            onAdd={props.onAdd}
-            onError={setAddError}
-            onAdded={(item) => {
-              setAdding(false);
-              // 足した（か、題を書き換えた）項目を選ぶ
-              const at = shown().findIndex((x) => sameItem(x, item));
-              if (at >= 0) setSel(at);
-            }}
-          />
+          <Switch>
+            <Match when={addingMemo()}>
+              <MemoForm
+                onAdd={async (title) => {
+                  const why = await props.onAddMemo(title);
+                  if (!why) setAddingMemo(false);
+                  return why;
+                }}
+                onError={setAddError}
+              />
+            </Match>
+            <Match when={viewing()} keyed>
+              {(v) => (
+                <MemoView shown={v} onEdit={() => memo(v.item, "edit")} />
+              )}
+            </Match>
+            <Match when={adding()}>
+              <AddForm
+                machines={props.machines}
+                defaultMachine={props.defaultMachine}
+                onAdd={props.onAdd}
+                onError={setAddError}
+                onAdded={(item) => {
+                  setAdding(false);
+                  // 足した（か、題を書き換えた）項目を選ぶ
+                  const at = shown().findIndex((x) => sameItem(x, item));
+                  if (at >= 0) setSel(at);
+                }}
+              />
+            </Match>
+          </Switch>
         }
       >
         <ul

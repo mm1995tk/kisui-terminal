@@ -1,5 +1,6 @@
 // Workspace context の一覧の Dialog（WorkspaceContextDialog.tsx。#607）の Key footer（共通フッタ）に出す、今効く操作。
-// 「選んでいる項目」の行（Enter p o y d のうち、選んでいる項目に今できるもの）と、「一覧」の行（a）。
+// 「選んでいる項目」の行（Enter p o e y d のうち、選んでいる項目に今できるもの）と、「一覧」の行（a m）。
+// メモ（#612）の中身を一覧の中に出している間は、そのメモを書く e だけ。
 // 効かない操作（cannotDo が理由を返すもの）は出さない：パスは OS のブラウザでは開けず、マシンがつながっていない・
 // 古い kisui serve のマシンのパスは、開く操作を出さない。今のタブのペインで開く操作（p。#610）は、今出している Terminal tab と
 // 同じマシンのパスにだけ出す（違うマシンのパス・URL・Terminal tab を出していないときは出さない）。
@@ -23,19 +24,20 @@ const SELECTED: readonly [ContextAction, string, Parameters<typeof T>[0]][] = [
   ["open", "Enter", "workspaceContext.keys.open"],
   ["pane", "p", "workspaceContext.keys.pane"],
   ["external", "o", "workspaceContext.keys.external"],
+  ["edit", "e", "workspaceContext.keys.edit"],
   ["copy", "y", "workspaceContext.keys.copy"],
   ["remove", "d", "workspaceContext.keys.remove"],
 ];
 
 /**
  * Dialog の Key footer。
- * - mode：list は一覧にキーがある間、adding は足す入力欄に打っている間、confirming は消してよいかを聞いている間
- *   （キーは入力欄・問いが受けるので、見出しだけ）
+ * - mode：list は一覧にキーがある間、adding は足す入力欄に打っている間、addingMemo はメモの題を打っている間（#612）、
+ *   confirming は消してよいかを聞いている間（キーは入力欄・問いが受けるので、見出しだけ）、viewing はメモの中身を出している間（#612）
  * - selected：選んでいる項目（無ければ undefined。「選んでいる項目」の行は見出しだけ）
  * - cannotDo：選んでいる項目に、その操作が今できないなら理由（できるなら null）
  */
 export function contextDialogFooter(s: {
-  mode: "list" | "adding" | "confirming";
+  mode: "list" | "adding" | "addingMemo" | "confirming" | "viewing";
   selected: ContextItem | undefined;
   cannotDo: (item: ContextItem, action: ContextAction) => string | null;
 }): FooterRow[] {
@@ -43,6 +45,17 @@ export function contextDialogFooter(s: {
     return [{ title: T("workspaceContext.foot.adding"), items: [] }];
   if (s.mode === "confirming")
     return [{ title: T("workspaceContext.foot.confirming"), items: [] }];
+  if (s.mode === "addingMemo")
+    return [{ title: T("workspaceContext.foot.addingMemo"), items: [] }];
+  if (s.mode === "viewing")
+    return [
+      {
+        title: T("workspaceContext.foot.viewing"),
+        items: [
+          placeItem("workspaceContext", "e", T("workspaceContext.keys.edit")),
+        ],
+      },
+    ];
   const item = s.selected;
   const items: FooterItem[] = item
     ? SELECTED.filter(([a]) => s.cannotDo(item, a) === null).map(
@@ -55,6 +68,7 @@ export function contextDialogFooter(s: {
       title: T("workspaceContext.foot.list"),
       items: [
         placeItem("workspaceContext", "a", T("workspaceContext.keys.add")),
+        placeItem("workspaceContext", "m", T("workspaceContext.keys.addMemo")),
       ],
     },
   ];

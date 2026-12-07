@@ -74,7 +74,7 @@ app/src/
     file-tree/
     changes/
     clipboard/              # クリップボードの読み取りの許可、履歴、CLI の `kisui clipboard history` の受け持ち（`historyCommand.ts`）
-    workspace-context/      # Workspace context（#607）：ワークスペースごとの URL とパスの項目と決まり、足す・消す・開く・コピー、Dialog のキー
+    workspace-context/      # Workspace context（#607）：ワークスペースごとの URL・パス・メモ（#612）の項目と決まり、足す・消す・開く・コピー、メモを書く・プレビューする、Dialog のキー
     file-transfer/
     mascot/                 # キャラクター、CLI の `kisui mascot` の受け持ち（`mascotCommands.ts`）
     updates/

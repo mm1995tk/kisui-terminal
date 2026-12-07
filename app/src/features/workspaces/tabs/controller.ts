@@ -468,10 +468,32 @@ export function createTabs(deps: {
    * （今のタブの cwd も、マシンの start_dir も使わない）。つながっていないマシン・古い kisui serve のマシンでも、理由を伝えて作らない。
    * 作ったタブの key を返す（作れなければ undefined）。
    */
-  async function newTerminalTabAt(
+  function newTerminalTabAt(
     gid: string,
     target: string,
     dir: string,
+  ): Promise<string | undefined> {
+    return newTabWith(gid, target, { dir });
+  }
+
+  /**
+   * ワークスペース gid に、マシン target のターミナルのタブを足し、シェルの代わりに argv（最初の語は絶対パス）を動かして出す
+   * （Workspace context のメモを書く・プレビューする。#612）。コマンドが終わっても、ペインは出力と一緒に残る（kisui pane open と同じ）。
+   * つながっていないマシン・古い kisui serve のマシンでは、理由を伝えて作らない。作ったタブの key を返す（作れなければ undefined）。
+   */
+  function newCommandTabAt(
+    gid: string,
+    target: string,
+    argv: string[],
+  ): Promise<string | undefined> {
+    return newTabWith(gid, target, { argv });
+  }
+
+  /** newTerminalTabAt・newCommandTabAt の共通の部分。 */
+  async function newTabWith(
+    gid: string,
+    target: string,
+    start: { dir: string } | { argv: string[] },
   ): Promise<string | undefined> {
     const s = sessions()[target];
     if (!s || states()[target]?.kind !== "connected") {
@@ -491,7 +513,8 @@ export function createTabs(deps: {
       undefined,
       undefined,
       undefined,
-      dir,
+      "dir" in start ? start.dir : undefined,
+      "argv" in start ? start.argv : undefined,
     );
     return id === undefined ? undefined : termKey(target, id);
   }
@@ -753,6 +776,7 @@ export function createTabs(deps: {
     addWorkspaceTab,
     newTerminalTab,
     newTerminalTabAt,
+    newCommandTabAt,
     createNamedTerminalTab,
     openNewBrowserTabIn,
     /** Workspace switcher の、作るタブの種類の「DB」：接続を選ぶ Dialog を出す。選んだ接続のタブは、ワークスペース gid に入る（今いるワークスペースは、選ぶまで変えない） */

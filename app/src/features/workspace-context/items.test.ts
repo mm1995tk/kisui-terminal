@@ -15,7 +15,13 @@ import {
   itemText,
   kindOfEntry,
   MAX_ITEMS,
+  MAX_MEMO_SHOWN,
   MAX_TITLE,
+  memoFromEntry,
+  memoOpenFrom,
+  memoShownText,
+  memoViewKey,
+  newMemoId,
   pathProblem,
   removeItem,
   titleProblem,
@@ -386,5 +392,100 @@ describe("今見ているものから作る項目（入力せずに登録する�
 
   it("マシンが分からなければ登録しない", () => {
     assert.ok("error" in itemFromSeen(pane("", "/srv/app")));
+  });
+});
+
+describe("メモ（#612）", () => {
+  const ID = "m0123456789abcdef";
+  const memo: ContextItem = { kind: "memo", id: ID, title: "手順" };
+  const none = () => undefined;
+
+  it("id は m と 16 進の 16 字", () => {
+    assert.equal(
+      newMemoId((b) => b.map((_, i) => i * 17)),
+      "m0011223344556677",
+    );
+    assert.match(newMemoId(), /^m[0-9a-f]{16}$/);
+    assert.notEqual(newMemoId(), newMemoId());
+  });
+
+  it("題から作る。題が使えなければ理由", () => {
+    assert.deepEqual(memoFromEntry("  手順 ", ID), { item: memo });
+    assert.deepEqual(memoFromEntry("", ID), {
+      item: { kind: "memo", id: ID, title: "" },
+    });
+    assert.ok("error" in memoFromEntry("a\nb", ID));
+  });
+
+  it("殻が読んだもののうち、id の形が違うメモは捨てる。同じ id は 1 つ", () => {
+    assert.deepEqual(
+      fromLoaded({
+        g0123456789: [
+          { kind: "memo", id: ID, title: "手順" },
+          { kind: "memo", id: ID, title: "2 つ目" },
+          { kind: "memo", id: "../../etc/passwd" },
+          { kind: "memo", id: "M0123456789ABCDEF" },
+          { kind: "memo" },
+        ],
+      }),
+      { g0123456789: [memo] },
+    );
+  });
+
+  it("メモはプレビュー（Enter）・書く（e）・消す（d）だけ。書くのはメモだけ", () => {
+    assert.equal(cannotDo(memo, "open", none), null);
+    assert.equal(cannotDo(memo, "edit", none), null);
+    assert.equal(cannotDo(memo, "remove", none), null);
+    for (const a of ["pane", "external", "copy"] as const)
+      assert.notEqual(cannotDo(memo, a, none), null, a);
+    assert.notEqual(cannotDo(url("https://a.example/"), "edit", none), null);
+    assert.equal(cannotDo(url("https://a.example/"), "copy", none), null);
+  });
+
+  it("一覧の e は書く、m はメモを足す。中身を出している間は e だけ", () => {
+    assert.deepEqual(contextKey(key("e")), {
+      kind: "action",
+      action: "edit",
+    });
+    assert.deepEqual(contextKey(key("m")), { kind: "addMemo" });
+    assert.equal(contextKey(key("m", { ctrlKey: true })), null);
+    assert.equal(memoViewKey(key("e")), "edit");
+    assert.equal(memoViewKey(key("e", { metaKey: true })), null);
+    assert.equal(memoViewKey(key("j")), null);
+  });
+
+  it("一覧に出すのは題（無ければ「題の無いメモ」）", () => {
+    assert.equal(itemText(memo), "手順");
+    assert.equal(itemText({ ...memo, title: "" }), "Untitled memo");
+  });
+
+  it("中身は、改行とタブのほかの制御文字と、文字の向きを変える字を落とし、長さを切る", () => {
+    assert.deepEqual(memoShownText("a\r\nb\rc\td\u0000e\u001b[1mf‮g⁦h"), {
+      text: "a\nb\nc\tde[1mfgh",
+      truncated: false,
+    });
+    const long = memoShownText("あ".repeat(MAX_MEMO_SHOWN + 5));
+    assert.equal(long.truncated, true);
+    assert.equal([...long.text].length, MAX_MEMO_SHOWN);
+  });
+
+  it("殻の答えは、run（最初の語が絶対パス）か text だけ", () => {
+    assert.deepEqual(memoOpenFrom({ kind: "text", text: "x" }), {
+      kind: "text",
+      text: "x",
+    });
+    assert.deepEqual(memoOpenFrom({ kind: "run", argv: ["/bin/sh", "-c"] }), {
+      kind: "run",
+      argv: ["/bin/sh", "-c"],
+    });
+    for (const bad of [
+      { kind: "run", argv: ["sh"] },
+      { kind: "run", argv: [] },
+      { kind: "run", argv: "/bin/sh" },
+      { kind: "text" },
+      "x",
+      null,
+    ])
+      assert.equal(memoOpenFrom(bad), undefined);
   });
 });

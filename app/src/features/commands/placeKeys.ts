@@ -228,8 +228,11 @@ const buildPlaceKeys = (): Record<Place, PlaceKeys> => ({
       // パスを、今出している Terminal tab のペインを分けて開く（#610。そのタブのマシンのパスだけ）
       row("p", T("place.workspaceContext.pane")),
       row("o", T("place.workspaceContext.external")),
+      // メモを $EDITOR で書く（#612。メモだけ）
+      row("e", T("place.workspaceContext.edit")),
       row("y", T("place.workspaceContext.copy")),
       row("a", T("place.workspaceContext.add")),
+      row("m", T("place.workspaceContext.addMemo")),
       row("d", T("place.workspaceContext.remove")),
       row("Esc", T("place.row.close"), []),
       row("?", T("place.row.keyList")),
