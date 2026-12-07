@@ -12,7 +12,7 @@
 use tauri::{AppHandle, Emitter, Manager, Runtime};
 
 use crate::caller::{Caller, MAIN};
-use crate::detached_window::DetachedWindows;
+use crate::detached_window::is_detached;
 
 /// 差し替えた「閉じる」のメニューの id。
 pub const CLOSE_ID: &str = "kisui-close";
@@ -123,10 +123,7 @@ pub fn on_close<R: Runtime>(app: &AppHandle<R>) {
         .webview_windows()
         .into_values()
         .find(|w| w.is_focused().unwrap_or(false));
-    let action = close_action(focused.as_ref().map(|w| w.label()), |l| {
-        app.try_state::<DetachedWindows>()
-            .is_some_and(|d| d.contains(l))
-    });
+    let action = close_action(focused.as_ref().map(|w| w.label()), |l| is_detached(app, l));
     match action {
         CloseAction::AskMain => {
             let _ = app.emit_to(MAIN, CLOSE_EVENT, ());
@@ -151,6 +148,7 @@ pub fn window_close(webview: tauri::Webview, window: tauri::WebviewWindow) -> Re
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::detached_window::DetachedWindows;
 
     #[test]
     fn close_is_left_to_the_main_window_screen() {

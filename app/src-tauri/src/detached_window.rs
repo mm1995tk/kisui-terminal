@@ -16,7 +16,8 @@ use std::sync::{Mutex, MutexGuard};
 use std::time::Duration;
 
 use tauri::{
-    AppHandle, Emitter, Manager, State, Webview, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
+    AppHandle, Emitter, Manager, Runtime, State, Webview, WebviewUrl, WebviewWindow,
+    WebviewWindowBuilder,
 };
 
 use crate::caller::{from_main, MAIN};
@@ -76,9 +77,15 @@ impl DetachedWindows {
     }
 }
 
+/// `label` が、殻が作ってまだ閉じていない Detached Window のラベルか（caller.rs の検査と、menu.rs の「閉じる」が使う）。
+pub(crate) fn is_detached<R: Runtime>(app: &AppHandle<R>, label: &str) -> bool {
+    app.try_state::<DetachedWindows>()
+        .is_some_and(|d| d.contains(label))
+}
+
 /// 覚えているラベルの Window。画面から受け取ったラベルは、これで確かめてから使う（ほかの Window を指させない）。
 fn window(app: &AppHandle, label: &str) -> Result<WebviewWindow, String> {
-    if !app.state::<DetachedWindows>().contains(label) {
+    if !is_detached(app, label) {
         return Err(format!("no detached window: {label:?}"));
     }
     app.get_webview_window(label)

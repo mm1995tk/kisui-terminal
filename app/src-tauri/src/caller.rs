@@ -16,7 +16,7 @@
 
 use tauri::{Manager, Webview};
 
-use crate::detached_window::DetachedWindows;
+use crate::detached_window::is_detached;
 
 /// Main Window と、その画面（webview）のラベル（tauri.conf.json の既定）。
 pub(crate) const MAIN: &str = "main";
@@ -62,11 +62,7 @@ impl Caller {
 }
 
 fn caller(w: &Webview) -> Caller {
-    Caller::of(w.label(), |l| {
-        w.app_handle()
-            .try_state::<DetachedWindows>()
-            .is_some_and(|d| d.contains(l))
-    })
+    Caller::of(w.label(), |l| is_detached(w.app_handle(), l))
 }
 
 /// 命令を呼んだのが Main Window の画面か（Detached Window の画面でも、子の webview でもないか）。
@@ -82,6 +78,7 @@ pub(crate) fn from_app_screen(w: &Webview) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::detached_window::DetachedWindows;
     use std::collections::BTreeMap;
 
     fn windows(n: usize) -> DetachedWindows {
