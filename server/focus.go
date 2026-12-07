@@ -49,15 +49,26 @@ func focusSource(focusTerm string, layout *layoutNode, isTerm func(id string) bo
 
 // readCwd はシェルの cwd を OS から読み、覚える（シェルが動いていて、読めたときだけ）。覚えている cwd を返す。
 func (t *terminal) readCwd() string {
+	cwd, _ := t.readCwdNow()
+	return cwd
+}
+
+// readCwdNow は readCwd と同じに読んで覚え、覚えている cwd と、それが今の値と言えるか（now）を返す。
+// now が false なのは、シェルが動いているのに、OS から読めなかったとき（返すのは、前に読めた値か、ペインを作ったときのフォルダ）。
+// シェルが動いていないペイン（コマンドが終わっても残したペイン）は、最後の cwd がそのペインの値なので true。
+func (t *terminal) readCwdNow() (cwd string, now bool) {
 	t.mu.Lock()
 	alive, pid, old := t.alive, t.pid, t.cwd
 	t.mu.Unlock()
 	if !alive {
-		return old
+		return old, true
 	}
 	cwd, err := shellCwd(pid)
-	if err != nil || cwd == "" || cwd == old {
-		return old
+	if err != nil || cwd == "" {
+		return old, false
+	}
+	if cwd == old {
+		return old, true
 	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -65,7 +76,7 @@ func (t *terminal) readCwd() string {
 	if t.pid == pid {
 		t.cwd = cwd
 	}
-	return t.cwd
+	return t.cwd, true
 }
 
 // focusTermOf は、ワークスペース wsID のフォーカスしているターミナルのペイン（focusSource）。ワークスペースが無ければ ok == false。
@@ -143,6 +154,7 @@ func (w *wsManager) paneCwd(wsID, pane string) string {
 // フォーカスしているターミナルのペイン（focusTermOf）。paneCwd と違い、頼んだペインのほかのペインの cwd では答えない
 // （Window が、答えを Workspace context に登録するため。違うペインのフォルダを登録させない）。
 // ワークスペースが無い・pane がそのワークスペースのターミナルでない・cwd が分からなければ not_found。
+// シェルが動いているのに今読めなかったときも not_found（前に読めた古い値を、今のフォルダとして登録させない）。
 func (w *wsManager) cwdOf(wsID, pane string) (string, *rpc.Error) {
 	focused, ok := w.focusTermOf(wsID)
 	if !ok {
@@ -157,8 +169,8 @@ func (w *wsManager) cwdOf(wsID, pane string) (string, *rpc.Error) {
 	if t == nil {
 		return "", rpc.Errorf(rpc.CodeNotFound, "no terminal pane in the workspace: %s", wsID)
 	}
-	d := t.readCwd()
-	if d == "" {
+	d, now := t.readCwdNow()
+	if d == "" || !now {
 		return "", rpc.Errorf(rpc.CodeNotFound, "the working directory of the pane is unknown: %s", t.id)
 	}
 	return d, nil

@@ -411,4 +411,20 @@ func TestPaneCwd(t *testing.T) {
 	if _, err := cwd(map[string]any{"pane": first}); rpcCode(err) != rpc.CodeInvalidParams {
 		t.Errorf("without workspaceId: %v", err)
 	}
+	// シェルが動いているのに今読めないとき（ここでは、無いプロセスの番号にして読めなくする）は、前に読めた値では答えずに not_found
+	tm, err := srv.terms.get(first)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tm.mu.Lock()
+	pid := tm.pid
+	tm.pid = 1 << 30
+	tm.mu.Unlock()
+	_, err = cwd(map[string]any{"workspaceId": id, "pane": first})
+	tm.mu.Lock()
+	tm.pid = pid
+	tm.mu.Unlock()
+	if rpcCode(err) != rpc.CodeNotFound {
+		t.Errorf("pane.cwd while the cwd cannot be read: %v", err)
+	}
 }
