@@ -685,7 +685,7 @@ fn apply_cookies(
         for p in &problems {
             eprintln!("kisui-terminal: passkey: cookie not stored as sent: {p}");
         }
-        let _ = app.emit_to("main", EVENT_COOKIE_MISMATCH, &problems);
+        let _ = app.emit_to(crate::caller::MAIN, EVENT_COOKIE_MISMATCH, &problems);
     }
     if let Some(t) = tab {
         t.navigate(reopen.clone()).map_err(|e| e.to_string())?;

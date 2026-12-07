@@ -763,7 +763,7 @@ mod mac {
     /// メインの webview の delegate のクラスに、読み込みの失敗の受け口を足す。メインスレッドの外から呼んでよい
     /// （メインスレッドで動かして、終わるのを待つ）。足せなければ、失敗を知らせずに今までどおり開く。
     pub async fn install(app: &AppHandle) {
-        let Some(main) = app.get_webview("main") else {
+        let Some(main) = app.get_webview(crate::caller::MAIN) else {
             return;
         };
         let (tx, rx) = tokio::sync::oneshot::channel();
