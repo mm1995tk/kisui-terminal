@@ -6,6 +6,8 @@
 // （画面をページより前に出し、ページはすりガラス越しに見える。操作はできない。殻の browser_layer）。
 // 子の webview はタブごとに 1 つで、初めて出すときに作る。ほかのワークスペースに移る・グリッドに戻るときは隠すだけで、
 // ページはそのまま残す（戻ったときに、読んでいた所から続けられる）。タブを閉じたら壊す。
+// Detached Window へ移したタブ（#608。tab.detached）は、ページがこの Window に無い。その間は置かない・見せない・隠さない・
+// キーを向けない（殻も断る）。戻ってきたら、置き直して見せる。
 import { T } from "../../../../i18n/index.ts";
 import {
   createEffect,
@@ -17,6 +19,7 @@ import {
   type JSX,
 } from "solid-js";
 
+import { samePlace } from "../../../../features/browser/placement.ts";
 import type { InterceptKey } from "../../../../features/commands/commands.ts";
 import { Button } from "../../../components/Button.tsx";
 import { usePorts } from "../../../ports.ts";
@@ -26,7 +29,6 @@ import {
   OVERLAY_SELECTORS,
   pageBounds,
   placeIn,
-  samePlace,
   type Bounds,
   type Placement,
 } from "./overlay.ts";
@@ -315,6 +317,18 @@ export function BrowserArea(props: {
     }
   });
 
+  // Detached Window へ移したタブ（#608）。殻は、移すとき・戻すときにページを隠すので、「隠している」ことにしておく
+  // （戻ってきて、出すタブなら、見回り（tick）が置き直して見せる）
+  createEffect(() => {
+    for (const t of props.tabs) {
+      if (!t.detached) continue;
+      const v = views.get(t.id);
+      if (v) v.shown = null;
+      if (wantFocus === t.id) wantFocus = null;
+      if (layer?.tab === t.id) releaseLayer();
+    }
+  });
+
   // 出すタブが替わったら、前のタブは隠す
   createEffect((prev: string | undefined) => {
     const id = props.shown?.id;
@@ -330,6 +344,8 @@ export function BrowserArea(props: {
   props.focusRef(() => {
     const id = untrack(() => props.shown?.id);
     if (!id) return;
+    // Detached Window にあるページには、この Window からキーを向けない
+    if (untrack(() => props.shown?.detached)) return;
     const v = views.get(id);
     if (
       v?.state === "open" &&
@@ -359,6 +375,12 @@ export function BrowserArea(props: {
       }
       // 新しいタブのページ（URL が空。#238）は、画面（NewTabPage）が描く。webview は、何かを開いて URL が決まってから作る
       if (isNewTab(tab)) {
+        releaseLayer();
+        setHidden(false);
+        return;
+      }
+      // Detached Window にあるタブ（#608）は、ページがこの Window に無い。案内だけ出す
+      if (tab.detached) {
         releaseLayer();
         setHidden(false);
         return;
@@ -424,13 +446,15 @@ export function BrowserArea(props: {
             when={t().loadError}
             fallback={
               <p class="browser-note" role="status">
-                {status() === "opening"
-                  ? T("browser.opening", { url: t().url })
-                  : status() === "failed"
-                    ? T("browser.failed", { url: t().url })
-                    : hidden()
-                      ? T("browser.hidden")
-                      : ""}
+                {t().detached
+                  ? T("browser.detached")
+                  : status() === "opening"
+                    ? T("browser.opening", { url: t().url })
+                    : status() === "failed"
+                      ? T("browser.failed", { url: t().url })
+                      : hidden()
+                        ? T("browser.hidden")
+                        : ""}
               </p>
             }
           >

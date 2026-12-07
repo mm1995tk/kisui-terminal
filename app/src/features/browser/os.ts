@@ -164,8 +164,19 @@ export interface BrowserOs {
    * 画面は、開いた元のタブと同じワークスペースに、新しいタブとして足す。
    */
   onTabPopup(h: (e: TabPopup) => void): Promise<Off>;
-  /** ページが自分を閉じた（`window.close()`。#204）。 */
+  /**
+   * ページが自分を閉じた（`window.close()`。#204）。タブを持っていた Detached Window が閉じたときも来る（#608。Window が
+   * 閉じると、そこにあったページも壊れる）。どちらも、画面はタブを閉じる。
+   */
   onTabClosed(h: (e: { tab: string }) => void): Promise<Off>;
+  /**
+   * タブのページを持つ Window が替わった（#608）。detached が true なら Detached Window（タブを 1 つ表示する別の Window）へ
+   * 移った、false なら Main Window へ戻った。ページは作り直されない（殻が、子の webview をそのまま移す）。
+   * 殻は、移すとき・戻すときにページを隠す。戻ってきたページは、画面が置き直して見せる。
+   */
+  onTabDetached(
+    h: (e: { tab: string; detached: boolean }) => void,
+  ): Promise<Off>;
   /** ダウンロードが終わった。 */
   onDownload(h: (e: DownloadDone) => void): Promise<Off>;
   /**

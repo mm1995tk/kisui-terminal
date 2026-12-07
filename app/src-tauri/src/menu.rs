@@ -119,8 +119,11 @@ fn close_action(focused: Option<&str>, is_detached: impl FnOnce(&str) -> bool) -
 
 /// 差し替えた「閉じる」が選ばれたとき（することは `close_action`）。
 pub fn on_close<R: Runtime>(app: &AppHandle<R>) {
+    // `webview_windows` ではなく `windows` で探す。Browser tab のページ（子の webview）を置いた Window は、
+    // `webview_windows` に出てこない（webview が 1 つだけの Window しか返さない）。出てこないと、Browser tab を置いた
+    // Detached Window での「閉じる」が、フォーカスのある Window が分からないものとして Main Window の画面に送られる（#608）
     let focused = app
-        .webview_windows()
+        .windows()
         .into_values()
         .find(|w| w.is_focused().unwrap_or(false));
     let action = close_action(focused.as_ref().map(|w| w.label()), |l| is_detached(app, l));

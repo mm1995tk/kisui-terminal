@@ -217,7 +217,7 @@ impl ClipboardHistory {
             }
         }
         drop(h);
-        let _ = app.emit_to("main", EVENT_CHANGED, ());
+        let _ = app.emit_to(crate::caller::MAIN, EVENT_CHANGED, ());
     }
 
     /// `text` が履歴にあるか。

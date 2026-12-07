@@ -31,7 +31,7 @@
 //!   出ないように。browser_capture.rs の失敗のログと同じ方針）。
 
 use serde::Serialize;
-use tauri::{AppHandle, Emitter};
+use tauri::AppHandle;
 
 /// 読み込みが失敗した知らせ（画面へ）。
 const EVENT_LOAD_FAILED: &str = "browser-load-failed";
@@ -126,7 +126,8 @@ fn cut(s: &str, max: usize) -> String {
 /// 失敗を画面に知らせる。殻は失敗を覚えない：「もう一度開く」（読み込み直す）が開き直す URL は、画面が出している
 /// 失敗の表示のものだけ（app/src/features/browser/pages.ts の navPage）。
 pub fn report(app: &AppHandle, tab: &str, url: &str, reason: Reason, detail: &str) {
-    let _ = app.emit(
+    crate::browser::tell_main(
+        app,
         EVENT_LOAD_FAILED,
         LoadFailed {
             tab: tab.to_string(),
@@ -140,7 +141,8 @@ pub fn report(app: &AppHandle, tab: &str, url: &str, reason: Reason, detail: &st
 /// 前の失敗は、もう無い（次の読み込みを頼んだ・ページが替わった）。画面に片付けさせる。
 /// 画面は、失敗の表示が無ければ何もしない（ページが替わるたびに来ても変わらない）。
 pub fn clear_failure(app: &AppHandle, tab: &str) {
-    let _ = app.emit(
+    crate::browser::tell_main(
+        app,
         EVENT_LOAD_CLEARED,
         LoadCleared {
             tab: tab.to_string(),
@@ -761,7 +763,7 @@ mod mac {
     /// メインの webview の delegate のクラスに、読み込みの失敗の受け口を足す。メインスレッドの外から呼んでよい
     /// （メインスレッドで動かして、終わるのを待つ）。足せなければ、失敗を知らせずに今までどおり開く。
     pub async fn install(app: &AppHandle) {
-        let Some(main) = app.get_webview("main") else {
+        let Some(main) = app.get_webview(crate::caller::MAIN) else {
             return;
         };
         let (tx, rx) = tokio::sync::oneshot::channel();

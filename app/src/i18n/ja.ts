@@ -929,6 +929,7 @@ export const ja: Record<Key, string> = {
     "{url} を開けませんでした。リーダーの a u で URL を書き換えられます",
   "browser.hidden":
     "ダイアログ・Notice・案内を出している間は、ページを隠しています",
+  "browser.detached": "このページは Detached Window に出しています",
   "browser.loadFailed.title": "このページを開けませんでした",
   "browser.loadFailed.retry": "Try again",
   "browser.loadFailed.certNote":

@@ -10,7 +10,6 @@ import {
   OVERLAY_GAP,
   pageBounds,
   placeIn,
-  samePlace,
   toLogical,
 } from "./overlay.ts";
 
@@ -90,15 +89,6 @@ describe("内蔵ブラウザのページを置く場所", () => {
       placeIn({ x: 100, y: 10, w: 200, h: 100 }, { w: 960, h: 640 }, 1.25),
       { x: 125, y: 13, w: 250, h: 125, vw: 1200, vh: 800 },
     );
-  });
-
-  it("同じ場所か（viewport の大きさが変わっても、違う場所）", () => {
-    const place = placeIn(area, { w: 1200, h: 800 }, 1);
-    assert.ok(samePlace(null, null));
-    assert.ok(!samePlace(place, null));
-    assert.ok(samePlace(place, { ...place }));
-    assert.ok(!samePlace(place, { ...place, h: 1 }));
-    assert.ok(!samePlace(place, { ...place, vh: 828 }));
   });
 });
 

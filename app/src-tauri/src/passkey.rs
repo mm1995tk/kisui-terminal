@@ -685,12 +685,13 @@ fn apply_cookies(
         for p in &problems {
             eprintln!("kisui-terminal: passkey: cookie not stored as sent: {p}");
         }
-        let _ = app.emit_to("main", EVENT_COOKIE_MISMATCH, &problems);
+        let _ = app.emit_to(crate::caller::MAIN, EVENT_COOKIE_MISMATCH, &problems);
     }
     if let Some(t) = tab {
         t.navigate(reopen.clone()).map_err(|e| e.to_string())?;
     }
-    if let Some(win) = app.get_window("main") {
+    // 前に出すのは、移る前のタブを今持っている Window（Detached Window にあれば、その Window。#608）
+    if let Some(win) = app.get_window(&crate::browser::screen_of(app, &w.tab)) {
         let _ = win.set_focus();
     }
     Ok(())

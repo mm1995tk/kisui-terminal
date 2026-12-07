@@ -25,7 +25,7 @@ use std::sync::{mpsc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, Manager, Webview};
+use tauri::{AppHandle, Manager, Webview};
 
 /// 読み込み中か・進み具合が変わった知らせ（画面へ）。
 const EVENT_LOADING: &str = "browser-loading";
@@ -150,7 +150,8 @@ fn poll(app: &AppHandle, tab: &str) {
                 }
                 if (loading || seen) && last != Some(now) {
                     last = Some(now);
-                    let _ = app.emit(
+                    crate::browser::tell_main(
+                        app,
                         EVENT_LOADING,
                         Loading {
                             tab: tab.to_string(),
@@ -174,7 +175,8 @@ fn poll(app: &AppHandle, tab: &str) {
 }
 
 fn emit_history(app: &AppHandle, tab: &str, back: bool, forward: bool) {
-    let _ = app.emit(
+    crate::browser::tell_main(
+        app,
         EVENT_HISTORY,
         History {
             tab: tab.to_string(),

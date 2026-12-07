@@ -13,6 +13,7 @@ import { browserStore } from "./infrastructure/storage/localStorage.ts";
 import { tauriBrowser } from "./infrastructure/tauri/browser.ts";
 import { tauriClipboard } from "./infrastructure/tauri/clipboard.ts";
 import { tauriDbConfig } from "./infrastructure/tauri/dbConfig.ts";
+import { tauriDetachedPage } from "./infrastructure/tauri/detachedPage.ts";
 import { tauriExportFile } from "./infrastructure/tauri/export.ts";
 import {
   listClipboardHistory,
@@ -58,11 +59,13 @@ document.documentElement.lang = lang();
 
 // この画面が、どの Window の画面か（Window のラベルで見分ける）
 const label = windowLabel();
-if (isDetachedWindowLabel(label)) {
-  // Detached Window（detached_window.rs。#606）：Main Window から移したタブを 1 つ表示する。今は空の画面。
-  // ワークスペースとタブの状態と `kisui serve` への接続は Main Window の画面が持つので、記録（store）も接続（shell）も渡さない
+if (label !== undefined && isDetachedWindowLabel(label)) {
+  // Detached Window（detached_window.rs。#606）：Main Window から移したタブを 1 つ表示する。今出せるのは、内蔵ブラウザの
+  // タブのページ（#608）。ワークスペースとタブの状態と `kisui serve` への接続は Main Window の画面が持つので、
+  // 記録（store）も接続（shell）も渡さない。渡すのは、この Window にあるページについて殻に頼むことだけ
   const { DetachedWindowPage } = await import("./ui/detached-window/page.tsx");
-  render(() => <DetachedWindowPage />, root);
+  const page = tauriDetachedPage(label);
+  render(() => <DetachedWindowPage page={page} />, root);
 } else if (label === POPUP_LABEL) {
   // kisui-terminal の外から開くクリップボードの履歴の Window（clipboard_popup.rs）。
   // 履歴の一覧だけを出す（ターミナルは使わない）。Dialog は透明で、カードの丸い角の外は地を塗らない

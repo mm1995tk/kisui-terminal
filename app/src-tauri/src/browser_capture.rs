@@ -224,7 +224,9 @@ mod mac {
         if SecCertificate::from_der(&ca).is_err() {
             return Err("cannot read the certificate authority of the proxy".into());
         }
-        let main = app.get_webview("main").ok_or("no main webview")?;
+        let main = app
+            .get_webview(crate::caller::MAIN)
+            .ok_or("no main webview")?;
         let (tx, rx) = tokio::sync::oneshot::channel();
         main.with_webview(move |pv| {
             let _ = tx.send(configure(&pv, root, port, ca));

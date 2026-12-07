@@ -352,6 +352,9 @@ function fakeBrowser(
   const loading: Parameters<BrowserOs["onTabLoading"]>[0][] = [];
   const escape: Parameters<BrowserOs["onTabEscape"]>[0][] = [];
   const history: Parameters<BrowserOs["onTabHistory"]>[0][] = [];
+  /** 殻からの「ページを持つ Window が替わった」「閉じた」の受け手 */
+  const detached: Parameters<BrowserOs["onTabDetached"]>[0][] = [];
+  const closed: Parameters<BrowserOs["onTabClosed"]>[0][] = [];
   const os: BrowserOs = {
     openTab: async () => {},
     resolveTabUrl: async (_target, url) => url,
@@ -376,7 +379,14 @@ function fakeBrowser(
     onTabFavicon: off,
     onTabKey: off,
     onTabPopup: off,
-    onTabClosed: off,
+    onTabClosed: async (h) => {
+      closed.push(h);
+      return () => void closed.splice(closed.indexOf(h), 1);
+    },
+    onTabDetached: async (h) => {
+      detached.push(h);
+      return () => void detached.splice(detached.indexOf(h), 1);
+    },
     onTabLoadFailed: async (h) => {
       loadFailed.push(h);
       return () => void loadFailed.splice(loadFailed.indexOf(h), 1);
@@ -401,7 +411,7 @@ function fakeBrowser(
     enableOverlay: async () => false,
     layerTab: async () => {},
   };
-  return { os, calls, loadFailed, loading, escape, history };
+  return { os, calls, loadFailed, loading, escape, history, detached, closed };
 }
 
 /** Workspace context（#607）を覚える殻の代わり。覚えたものを saved に持つ。 */
@@ -534,6 +544,8 @@ function start(opts: {
     loading: browser.loading,
     escape: browser.escape,
     history: browser.history,
+    detached: browser.detached,
+    closed: browser.closed,
     context: context.saved,
   };
 }
@@ -748,6 +760,50 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     await settle();
     assert.equal(f.browserTabs.tabs().tabs.length, 0);
     assert.equal(f.workspaces.gws().list[0]!.tabs.length, 1);
+  });
+
+  it("内蔵ブラウザ：ページを Detached Window へ移した・戻した知らせで、タブに印を書き、消す。タブは Main Window の一覧に残る (#608)", async () => {
+    const { f, detached } = start({
+      serves: { [LOCAL]: { ids: ["a"], focus: "a" } },
+      browser: true,
+    });
+    await settle();
+    f.commands.runCommand({ id: "browser.new" });
+    await settle();
+    const tab = f.pages.shownBrowserTab()!;
+    f.pages.submitUrlBar(tab.id, "https://example.com/");
+    await settle();
+    assert.equal(f.pages.shownBrowserTab()?.detached, undefined);
+    for (const h of detached) h({ tab: tab.id, detached: true });
+    assert.equal(f.pages.shownBrowserTab()?.id, tab.id);
+    assert.equal(f.pages.shownBrowserTab()?.detached, true);
+    for (const h of detached) h({ tab: tab.id, detached: false });
+    assert.equal(f.pages.shownBrowserTab()?.id, tab.id);
+    assert.equal(f.pages.shownBrowserTab()?.detached, undefined);
+    // もう無いタブの知らせは、何も変えない
+    for (const h of detached) h({ tab: "nope", detached: true });
+    assert.equal(f.browserTabs.tabs().tabs.length, 1);
+  });
+
+  it("内蔵ブラウザ：タブを持っていた Detached Window が閉じた知らせ（「閉じた」）で、タブを閉じる (#608)", async () => {
+    const { f, detached, closed } = start({
+      serves: { [LOCAL]: { ids: ["a"], focus: "a" } },
+      browser: true,
+    });
+    await settle();
+    f.commands.runCommand({ id: "browser.new" });
+    await settle();
+    const tab = f.pages.shownBrowserTab()!;
+    f.pages.submitUrlBar(tab.id, "https://example.com/");
+    await settle();
+    for (const h of detached) h({ tab: tab.id, detached: true });
+    for (const h of closed) h({ tab: tab.id });
+    await settle();
+    assert.equal(f.pages.shownBrowserTab(), undefined);
+    assert.equal(
+      f.browserTabs.tabs().tabs.some((t) => t.id === tab.id),
+      false,
+    );
   });
 
   it("内蔵ブラウザ：読み込みが失敗したままのタブの「読み込み直す」は、前のページでなく、開けなかった URL を開き直す (#432)", async () => {

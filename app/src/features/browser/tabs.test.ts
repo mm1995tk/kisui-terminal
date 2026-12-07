@@ -173,6 +173,17 @@ describe("内蔵ブラウザのタブ", () => {
     assert.ok(!JSON.stringify(toStored(t)).includes("secret"));
   });
 
+  it("Detached Window にあるかを書き換える。覚える形には書かない（#608。再起動したら Main Window のタブに戻る）", () => {
+    const t = updateTab(three(), "a", { detached: true });
+    assert.equal(t.tabs[0].detached, true);
+    assert.equal(updateTab(t, "a", { detached: true }), t);
+    assert.ok(!JSON.stringify(toStored(t)).includes("detached"));
+    const back = updateTab(t, "a", { detached: undefined });
+    assert.equal(back.tabs[0].detached, undefined);
+    // 知らないタブ（もう閉じたタブ）の知らせは、何も変えない
+    assert.equal(updateTab(t, "nope", { detached: true }), t);
+  });
+
   it("タブの名前は、つけた名前、無ければページの題、それも無ければ host", () => {
     const t = { ...tab("a"), title: "Page" };
     assert.equal(tabTitle(t, "Mine"), "Mine");
