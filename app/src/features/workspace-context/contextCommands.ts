@@ -65,7 +65,7 @@ export const MAX_OUTPUT_BYTES = 256 << 10;
  * 出してはいけない字：制御文字（C0・DEL・U+0080〜U+009F）と、文字の向きを変える文字（U+202A〜U+202E・U+2066〜U+2069）。
  * 制御文字は、読む側のターミナルを操作できる。向きを変える文字は、URL やパスを、実際と違う並びに見せられる。
  */
-const UNSAFE = /[\p{Cc}‪-‮⁦-⁩]/u;
+const UNSAFE = /[\p{Cc}\u202a-\u202e\u2066-\u2069]/u;
 
 /** 出してはいけない字を含むか。 */
 export const hasUnsafeChar = (v: string): boolean => UNSAFE.test(v);

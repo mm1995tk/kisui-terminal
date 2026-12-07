@@ -7,7 +7,7 @@ import (
 )
 
 func TestUnsafeContextText(t *testing.T) {
-	for _, c := range []string{"\x00", "\x07", "\t", "\n", "\x1b", "\x7f", "\u0080", "\u009b", "\u009f", "‪", "‮", "⁦", "⁩"} {
+	for _, c := range []string{"\x00", "\x07", "\t", "\n", "\x1b", "\x7f", "\u0080", "\u009b", "\u009f", "\u202a", "\u202e", "\u2066", "\u2069"} {
 		if !unsafeContextText("a" + c + "b") {
 			t.Errorf("%q must not be printed", c)
 		}
@@ -32,8 +32,8 @@ func TestPrintableContext(t *testing.T) {
 		Items: []contextInfo{
 			good[0],
 			{Kind: "url", Title: "a\x1b[2Jb", URL: "https://example.com/"},
-			{Kind: "url", Title: "moc.live‮", URL: "https://example.com/"},
-			{Kind: "url", URL: "https://example.com/⁦x"},
+			{Kind: "url", Title: "moc.live\u202e", URL: "https://example.com/"},
+			{Kind: "url", URL: "https://example.com/\u2066x"},
 			{Kind: "path", Machine: "dev", Path: "/tmp/a\u009bb"},
 			{Kind: "path", Machine: "de\nv", Path: "/tmp"},
 			{Kind: "path", Path: "/tmp"},

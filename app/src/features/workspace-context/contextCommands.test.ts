@@ -197,10 +197,10 @@ describe("workspace.context：出すもの", () => {
       "\u0080",
       "\u009b",
       "\u009f",
-      "‪",
-      "‮",
-      "⁦",
-      "⁩",
+      "\u202a",
+      "\u202e",
+      "\u2066",
+      "\u2069",
     ])
       assert.equal(hasUnsafeChar(`a${c}b`), true, JSON.stringify(c));
     for (const s of ["", "abc", "日本語 の題", " ", " ", "⁪"])
@@ -210,11 +210,11 @@ describe("workspace.context：出すもの", () => {
   it("題・URL・パス・Machine の名前に、出してはいけない字を含む項目は出さない", () => {
     const bad: ContextItem[] = [
       url("https://example.com/", "a\u001b[2Jb"),
-      url("https://example.com/", "moc.live‮"),
-      url("https://example.com/⁦x"),
+      url("https://example.com/", "moc.live\u202e"),
+      url("https://example.com/\u2066x"),
       url("https://example.com/a\nb"),
       path("/tmp/a\u009bb"),
-      path("/tmp/‮gnp.exe"),
+      path("/tmp/\u202egnp.exe"),
       path("/tmp/ok", "x\u007f"),
       path("/tmp/ok", "", "bad\u001bname"),
     ];
@@ -264,5 +264,15 @@ describe("workspace.context：出すもの", () => {
     assert.ok(
       new TextEncoder().encode(JSON.stringify(out.items)).length <= 1000,
     );
+  });
+});
+
+describe("ソースに、文字の向きを変える文字そのものを書かない", () => {
+  it("この機能のファイルは、その字をエスケープで書いている", async () => {
+    const { readFile } = await import("node:fs/promises");
+    for (const f of ["contextCommands.ts", "contextCommands.test.ts"]) {
+      const text = await readFile(new URL(f, import.meta.url), "utf8");
+      assert.equal(hasUnsafeChar(text.replaceAll("\n", "")), false, f);
+    }
   });
 });
