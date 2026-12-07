@@ -226,6 +226,10 @@ func needsTrust(root string) bool {
 // (env), and the drivers of diffs are not used. Git that changes the repository or talks to a remote is not run.
 type restriction struct {
 	root string
+	// top is the top folder of the repository root is in (empty when it is
+	// in none). The git the editor runs at the top (show of an old version)
+	// reads the same config, so it is restricted too.
+	top  string
 	full bool // restricted mode; false: a folder not trusted that did not ask
 }
 
@@ -252,13 +256,34 @@ var (
 // restrict sets how the git the editor runs in the folder root is restricted.
 func restrict(root string, mode restrictMode) {
 	root = canonical(root)
+	top := ""
+	if mode != restrictOff {
+		top = repoTop(root)
+	}
 	restrictMu.Lock()
 	defer restrictMu.Unlock()
 	restrictions = slices.DeleteFunc(restrictions, func(r restriction) bool { return r.root == root })
 	if mode == restrictOff {
 		return
 	}
-	restrictions = append(restrictions, restriction{root: root, full: mode == restrictFull})
+	restrictions = append(restrictions, restriction{root: root, top: top, full: mode == restrictFull})
+}
+
+// repoTop is the top folder of the repository dir is in, or "" when it is in
+// none. `git rev-parse` runs none of the repository's commands.
+func repoTop(dir string) string {
+	cmd := gitCommand("rev-parse", "--show-toplevel")
+	cmd.Dir = dir
+	out, err := cmd.Output()
+	if err != nil {
+		return ""
+	}
+	// only the line end: a folder's name may end in spaces
+	top := strings.TrimSuffix(strings.TrimSuffix(string(out), "\n"), "\r")
+	if top == "" {
+		return ""
+	}
+	return canonical(top)
 }
 
 // env is the environment of the git the editor reads with in the folder. It is
@@ -297,7 +322,9 @@ func (r restriction) env() []string {
 	return env
 }
 
-// restrictionOf is the restriction of the folder dir is in, if any.
+// restrictionOf is the restriction of the folder dir is in, if any. A folder
+// in the repository of a restricted folder (its top, when a subfolder of the
+// repository was opened) has the restriction too.
 func restrictionOf(dir string) (restriction, bool) {
 	restrictMu.Lock()
 	defer restrictMu.Unlock()
@@ -306,7 +333,7 @@ func restrictionOf(dir string) (restriction, bool) {
 	}
 	dir = canonical(dir)
 	for _, r := range restrictions {
-		if within(dir, r.root) {
+		if within(dir, r.root) || (r.top != "" && within(dir, r.top)) {
 			return r, true
 		}
 	}

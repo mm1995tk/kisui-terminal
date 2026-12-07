@@ -219,6 +219,56 @@ func TestRestrictedGitRunsNoRepositoryCommand(t *testing.T) {
 	}
 }
 
+// When the folder opened is a subfolder of a repository, the git the editor
+// runs at the top of the repository is restricted too.
+func TestRestrictedSubfolderRestrictsTheRepository(t *testing.T) {
+	untrusted(t)
+	root, marker := gitRepo(t)
+	sub := filepath.Join(root, "sub")
+	os.Mkdir(sub, 0o755)
+	restrict(sub, restrictFull)
+	defer restrict(sub, restrictOff)
+	if r, ok := restrictionOf(root); !ok || !r.full {
+		t.Fatal("the top of the repository is not restricted")
+	}
+	if _, err := run(root, nil, "git", "show", "HEAD:a.txt"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := run(root, nil, "git", "diff", "HEAD"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(marker); err == nil {
+		t.Fatal("a command in the repository's config ran at the top")
+	}
+	if _, err := run(root, nil, "git", "stash"); !errors.Is(err, errRestricted) {
+		t.Fatalf("top: err = %v", err)
+	}
+	// a folder outside the repository is not restricted
+	if _, ok := restrictionOf(t.TempDir()); ok {
+		t.Fatal("a folder outside the repository is restricted")
+	}
+}
+
+// The top of a repository whose folder's name ends in a space is the folder
+// itself.
+func TestRepoTopKeepsTrailingSpaces(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not found")
+	}
+	root := filepath.Join(t.TempDir(), "project ")
+	os.Mkdir(root, 0o755)
+	cmd := exec.Command("git", "init", "-q")
+	cmd.Dir = root
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v %s", err, out)
+	}
+	sub := filepath.Join(root, "sub")
+	os.Mkdir(sub, 0o755)
+	if got, want := repoTop(sub), canonical(root); got != want {
+		t.Fatalf("repoTop = %q, want %q", got, want)
+	}
+}
+
 // What the user's own git config names is not a reason to ask.
 func TestUserGitConfigNeedsNoTrust(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
