@@ -54,7 +54,10 @@ export interface ContextOutput {
   /** 頼んだ Pane の Terminal tab が入っているワークスペース */
   workspace: { id: string; name: string };
   items: ContextInfo[];
-  /** 出さなかった項目の数（出してはいけない字を含む・登録の決まりに合わない・全体が大きすぎる） */
+  /**
+   * 一覧の Dialog に出ている項目のうち、出さなかった数（出してはいけない字を含む・登録の決まりに合わない・全体が大きすぎる）。
+   * 殻が読むときに捨てた項目（workspace_context.rs。一覧の Dialog にも出ない）は、ここに届かないので数えない
+   */
   omitted: number;
 }
 

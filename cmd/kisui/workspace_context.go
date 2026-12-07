@@ -45,9 +45,11 @@ type contextWorkspace struct {
 type contextOutput struct {
 	Workspace contextWorkspace `json:"workspace"`
 	Items     []contextInfo    `json:"items"`
-	// Omitted is the number of items left out: they hold a character that
+	// Omitted is the number of items the list in the window shows but this
+	// answer leaves out: they hold a character that
 	// must not be printed, do not follow the rules of registering, or did not
-	// fit in the size the answer may have.
+	// fit in the size the answer may have. An item the window dropped when it
+	// read its file is not in that list, and is not counted.
 	Omitted int `json:"omitted"`
 }
 
