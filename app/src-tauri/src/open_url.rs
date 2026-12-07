@@ -10,7 +10,7 @@
 //!
 //! 内蔵ブラウザ（browser.rs）のタブで開くときも、同じ中継を使う。タブに開かせる URL を返すのが `browser_resolve_url`（#203）。
 //!
-//! 命令はメイン Window の画面からだけ呼べる（`from_main`）。開いてよい URL は http と https だけ（`parse_url`）。
+//! 命令はメイン Window の画面からだけ呼べる（caller.rs の `from_main`）。開いてよい URL は http と https だけ（`parse_url`）。
 
 use std::collections::HashMap;
 use std::net::{IpAddr, Ipv4Addr, TcpListener, TcpStream};
@@ -22,6 +22,7 @@ use std::time::{Duration, Instant};
 use tauri::{State, Url, Webview};
 
 use crate::askpass::AskpassServer;
+use crate::caller::from_main;
 use crate::connection::{spawn_relay, LOCAL};
 use crate::relay::{ProbeError, Relay, Transport};
 
@@ -126,15 +127,6 @@ pub struct Forwards {
     listeners: Mutex<HashMap<(String, u16), Listener>>,
     /// URL を開く前の確かめを待つ上限（試験では短くする）
     probe_timeout: Duration,
-}
-
-/// 命令を呼んだのがメイン Window の画面か（子の webview ではないか）。
-pub(crate) fn from_main(w: &Webview) -> Result<(), String> {
-    if w.label() == "main" {
-        Ok(())
-    } else {
-        Err("not allowed".into())
-    }
 }
 
 /// 開いてよい URL か。http と https だけ（file:・javascript:・tauri: などは開かない）。
@@ -717,18 +709,69 @@ mod tests {
                 v.get("remote").is_none(),
                 "a capability must not have remote"
             );
-            // 権限を持つのは、メイン Window の画面（webview の main）と、kisui-terminal の外から開く履歴の Window（clipboard_popup.rs）だけ。
-            // メイン Window は Window（windows）で指さない。Window で指すと、同じ Window に重ねる内蔵ブラウザのタブ（子の webview。browser.rs）にも当たる。
-            // ワイルドカードは書かない
+            // 権限を持つのは、Main Window の画面（webview の main）と、Detached Window の画面（detached_window.rs）と、
+            // kisui-terminal の外から開く履歴の Window（clipboard_popup.rs）だけ。
+            // Main Window と Detached Window は Window（windows）で指さない。Window で指すと、同じ Window に重ねる内蔵ブラウザのタブ
+            // （子の webview。browser.rs）にも当たる。
+            // ワイルドカードは、Detached Window のラベル（殻が作る `detached-<番号>`）に当てる 1 つだけ
             let none = serde_json::json!([]);
             let windows = v.get("windows").unwrap_or(&none);
             let webviews = v.get("webviews").unwrap_or(&none);
+            let detached = format!("{}*", crate::detached_window::LABEL_PREFIX);
             assert!(
-                (*windows == none && *webviews == serde_json::json!(["main"]))
+                (*windows == none
+                    && (*webviews == serde_json::json!([crate::caller::MAIN])
+                        || *webviews == serde_json::json!([detached])))
                     || (*windows == serde_json::json!([crate::clipboard_popup::LABEL])
                         && *webviews == none),
                 "unexpected windows or webviews in a capability: {windows} {webviews}"
             );
+            // どの指し方も、内蔵ブラウザのタブのページ（子の webview。ラベルは `browser-…`）には当たらない。
+            // Detached Window に置いたタブでも、Window のラベルは windows で指していないので当たらない
+            let tab = crate::browser::label("t1");
+            assert!(crate::browser::is_tab_label(&tab));
+            for p in windows
+                .as_array()
+                .unwrap()
+                .iter()
+                .chain(webviews.as_array().unwrap())
+            {
+                let p = p.as_str().unwrap();
+                assert!(!matches_label(p, &tab), "{p} matches a browser tab");
+                // 当たるのは、決めたラベルだけ
+                for (label, want) in [
+                    (crate::caller::MAIN, p == crate::caller::MAIN),
+                    ("detached-1", p == detached),
+                    ("detached-27", p == detached),
+                    (
+                        crate::clipboard_popup::LABEL,
+                        p == crate::clipboard_popup::LABEL,
+                    ),
+                ] {
+                    assert_eq!(matches_label(p, label), want, "{p} {label}");
+                }
+            }
+        }
+    }
+
+    /// capability の `windows`・`webviews` の 1 つ `pattern` が、ラベルに当たるか。この試験が許す形（そのままの名前か、
+    /// 終わりに `*` が 1 つ）だけを読む。ほかのワイルドカードの字があれば、当たるとみなして落とす。
+    fn matches_label(pattern: &str, label: &str) -> bool {
+        match pattern.strip_suffix('*') {
+            Some(prefix) => {
+                assert!(
+                    !prefix.is_empty() && !prefix.contains(['*', '?', '[', ']']),
+                    "unexpected wildcard in a capability: {pattern}"
+                );
+                label.starts_with(prefix)
+            }
+            None => {
+                assert!(
+                    !pattern.contains(['*', '?', '[', ']']),
+                    "unexpected wildcard in a capability: {pattern}"
+                );
+                pattern == label
+            }
         }
     }
 }

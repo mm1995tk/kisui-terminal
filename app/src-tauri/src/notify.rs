@@ -35,12 +35,14 @@ struct Response {
 /// 出せなかったときはエラー。ただし macOS は通知を出すのが待つ側（`wait_for_response`）なので、出せなかったことはログに出るだけでエラーにならない。
 #[tauri::command]
 pub fn notify_show(
+    webview: tauri::Webview,
     app: AppHandle,
     key: u64,
     title: String,
     body: Option<String>,
     focus: bool,
 ) -> Result<(), String> {
+    crate::caller::from_main(&webview)?;
     let mut n = Notification::new();
     n.summary(&title);
     if let Some(body) = &body {

@@ -11,6 +11,9 @@
 
 use tauri::{AppHandle, Emitter, Manager, Runtime};
 
+use crate::caller::{Caller, MAIN};
+use crate::detached_window::DetachedWindows;
+
 /// 差し替えた「閉じる」のメニューの id。
 pub const CLOSE_ID: &str = "kisui-close";
 /// 画面へ送るイベント名（`app/src/ui/main-window/keys.ts` が受ける）。
@@ -87,24 +90,92 @@ pub fn install<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
     Ok(())
 }
 
-/// 差し替えた「閉じる」が選ばれたとき。メイン Window には画面へ任せ、ほかの Window（クリップボードの履歴の Window）は、今までどおりその Window を閉じる。
+/// 差し替えた「閉じる」が選ばれたときに、することの種類。
+#[derive(Debug, PartialEq, Eq)]
+enum CloseAction {
+    /// Main Window の画面に任せる（`close-request`）
+    AskMain,
+    /// 何もしない
+    Nothing,
+    /// その Window を閉じる
+    CloseWindow,
+}
+
+/// フォーカスのある Window（`focused` はそのラベル。無ければ None）で「閉じる」が選ばれたときに、すること。
+/// - Main Window（と、フォーカスのある Window が分からないとき）：画面に任せる。
+/// - Detached Window：Window を丸ごと閉じない（閉じるとタブも閉じる。何を閉じるかは、移すタブの種類ごとに決める。#606）。
+///   今は何もしない。Main Window の画面にも送らない（送ると、見えていない Main Window のペインが閉じる）。
+/// - ほかの Window（クリップボードの履歴の Window）：今までどおりその Window を閉じる。
+fn close_action(focused: Option<&str>, is_detached: impl FnOnce(&str) -> bool) -> CloseAction {
+    match focused {
+        None => CloseAction::AskMain,
+        Some(l) => match Caller::of(l, is_detached) {
+            Caller::Main => CloseAction::AskMain,
+            Caller::Detached => CloseAction::Nothing,
+            Caller::Other => CloseAction::CloseWindow,
+        },
+    }
+}
+
+/// 差し替えた「閉じる」が選ばれたとき（することは `close_action`）。
 pub fn on_close<R: Runtime>(app: &AppHandle<R>) {
     let focused = app
         .webview_windows()
         .into_values()
         .find(|w| w.is_focused().unwrap_or(false));
-    match focused {
-        Some(w) if w.label() != "main" => {
-            let _ = w.close();
+    let action = close_action(focused.as_ref().map(|w| w.label()), |l| {
+        app.try_state::<DetachedWindows>()
+            .is_some_and(|d| d.contains(l))
+    });
+    match action {
+        CloseAction::AskMain => {
+            let _ = app.emit_to(MAIN, CLOSE_EVENT, ());
         }
-        _ => {
-            let _ = app.emit_to("main", CLOSE_EVENT, ());
+        CloseAction::Nothing => {}
+        CloseAction::CloseWindow => {
+            if let Some(w) = focused {
+                let _ = w.close();
+            }
         }
     }
 }
 
 /// Window を閉じる（画面が、欄ではなく Window を閉じると決めたとき）。
 #[tauri::command]
-pub fn window_close(window: tauri::WebviewWindow) {
+pub fn window_close(webview: tauri::Webview, window: tauri::WebviewWindow) -> Result<(), String> {
+    crate::caller::from_main(&webview)?;
     let _ = window.close();
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn close_is_left_to_the_main_window_screen() {
+        assert_eq!(close_action(Some("main"), |_| false), CloseAction::AskMain);
+        assert_eq!(close_action(None, |_| false), CloseAction::AskMain);
+    }
+
+    /// Detached Window で Cmd+W を押しても、Window を丸ごと閉じない。Main Window のペインも閉じない。
+    #[test]
+    fn close_does_not_close_a_detached_window() {
+        let d = DetachedWindows::default();
+        let label = d.reserve();
+        assert_eq!(
+            close_action(Some(&label), |l| d.contains(l)),
+            CloseAction::Nothing
+        );
+    }
+
+    #[test]
+    fn close_closes_the_other_windows() {
+        let d = DetachedWindows::default();
+        d.reserve();
+        assert_eq!(
+            close_action(Some(crate::clipboard_popup::LABEL), |l| d.contains(l)),
+            CloseAction::CloseWindow
+        );
+    }
 }

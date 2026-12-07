@@ -7,6 +7,7 @@ import "./ui/styles/theme.css";
 import "./ui/styles/tokens.css";
 import "./ui/styles/fonts.ts";
 import { POPUP_LABEL } from "./features/clipboard/history.ts";
+import { isDetachedWindowLabel } from "./features/workspaces/detachedWindow.ts";
 import { lang, setLang, T } from "./i18n/index.ts";
 import { browserStore } from "./infrastructure/storage/localStorage.ts";
 import { tauriBrowser } from "./infrastructure/tauri/browser.ts";
@@ -54,8 +55,15 @@ try {
 // 文書の言語も合わせる（スクリーンリーダーの読み方・字形の選び方が変わる）
 document.documentElement.lang = lang();
 
-// この画面が、kisui-terminal の外から開くクリップボードの履歴の Window（clipboard_popup.rs）か
-if (windowLabel() === POPUP_LABEL) {
+// この画面が、どの Window の画面か（Window のラベルで見分ける）
+const label = windowLabel();
+if (isDetachedWindowLabel(label)) {
+  // Detached Window（detached_window.rs。#606）：Main Window から移したタブを 1 つ表示する。今は空の画面。
+  // ワークスペースとタブの状態と `kisui serve` への接続は Main Window の画面が持つので、記録（store）も接続（shell）も渡さない
+  const { DetachedWindowPage } = await import("./ui/detached-window/page.tsx");
+  render(() => <DetachedWindowPage />, root);
+} else if (label === POPUP_LABEL) {
+  // kisui-terminal の外から開くクリップボードの履歴の Window（clipboard_popup.rs）。
   // 履歴の一覧だけを出す（ターミナルは使わない）。Dialog は透明で、カードの丸い角の外は地を塗らない
   document.documentElement.style.background = "transparent";
   document.body.style.background = "transparent";

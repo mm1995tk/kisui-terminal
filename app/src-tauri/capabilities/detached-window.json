@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "detached-window",
+  "description": "Detached Window の画面（detached_window.rs が作る webview。ラベルは detached-<番号>）の権限。Main Window の画面が殻を通して送る知らせを受け取るイベントの listen だけ許可する。窓（windows）ではなく webview で指すのは、Detached Window に置く内蔵ブラウザのタブ（子の webview。ラベルは browser-…）に権限を渡さないため。ワイルドカードは detached- で始まるラベルにだけ当たる",
+  "webviews": ["detached-*"],
+  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
+}

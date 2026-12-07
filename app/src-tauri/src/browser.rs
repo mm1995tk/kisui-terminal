@@ -58,7 +58,8 @@ use tauri::{
 };
 
 use crate::browser_frame::Placement;
-use crate::open_url::{from_main, parse_url};
+use crate::caller::from_main;
+use crate::open_url::parse_url;
 use crate::passkey::{self, Passkey};
 
 /// 子の webview のラベルの頭（画面が決めたタブの id を後ろに付ける）。

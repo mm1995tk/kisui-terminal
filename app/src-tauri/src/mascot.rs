@@ -372,8 +372,10 @@ fn commit(generation: u64) {
 
 /// 画面がデコードし終えた、読み直したキャラクターの世代（`mascot_reload` が返した画像の番号の `<世代>`）を、使うものにする。
 #[tauri::command]
-pub fn mascot_commit(generation: u64) {
+pub fn mascot_commit(webview: tauri::Webview, generation: u64) -> Result<(), String> {
+    crate::caller::from_main(&webview)?;
     commit(generation);
+    Ok(())
 }
 
 /// URL のパス（`/<世代>-<番号>`）の画像のバイト列。使っている世代か、読み直した世代の番号でなければ None。
@@ -444,18 +446,20 @@ fn load_selected(commit: bool) -> Result<Option<Character<String>>, String> {
 /// 設定で選んだキャラクター。選んでいない・使えないときは None（案内だけが出る。Window を開いたときの 1 回。理由は標準エラーに書く）。
 /// ファイルを読むので、メインスレッドの外で動かす。
 #[tauri::command(async)]
-pub fn mascot_load() -> Option<Character<String>> {
-    load_selected(true).unwrap_or_else(|e| {
+pub fn mascot_load(webview: tauri::Webview) -> Result<Option<Character<String>>, String> {
+    crate::caller::from_main(&webview)?;
+    Ok(load_selected(true).unwrap_or_else(|e| {
         eprintln!("kisui-terminal: mascot: {e}");
         None
-    })
+    }))
 }
 
 /// 今選んでいるキャラクターを読み直す（リーダーの `c r`）。`mascot_load` と同じ読み方で、使えないときは理由を返す
 /// （画面が Notice に出す。前のキャラクターはそのまま使う）。選んでいなければ Ok(None)。
 /// 返した画像は、画面がデコードし終えて `mascot_commit` を呼ぶまで、使っているキャラクターの画像を置き換えない。
 #[tauri::command(async)]
-pub fn mascot_reload() -> Result<Option<Character<String>>, String> {
+pub fn mascot_reload(webview: tauri::Webview) -> Result<Option<Character<String>>, String> {
+    crate::caller::from_main(&webview)?;
     load_selected(false)
 }
 
@@ -505,7 +509,8 @@ fn list_characters(root: &Path) -> Vec<Entry> {
 
 /// 選べるキャラクターの一覧と、今選んでいるもの。ファイルを読むので、メインスレッドの外で動かす。
 #[tauri::command(async)]
-pub fn mascot_list() -> Result<Listing, String> {
+pub fn mascot_list(webview: tauri::Webview) -> Result<Listing, String> {
+    crate::caller::from_main(&webview)?;
     let (config, root) = locate()?;
     Ok(Listing {
         entries: list_characters(&root),
@@ -517,7 +522,8 @@ pub fn mascot_list() -> Result<Listing, String> {
 /// キャラクターを選ぶ（リーダーの `c s`）。`name` が使えることを確かめ、`config.local.toml` の `[gui] mascot` に書く。
 /// 読み込みは、画面が続けて `mascot_reload` を呼ぶ。
 #[tauri::command(async)]
-pub fn mascot_select(name: String) -> Result<(), String> {
+pub fn mascot_select(webview: tauri::Webview, name: String) -> Result<(), String> {
+    crate::caller::from_main(&webview)?;
     let (config, root) = locate()?;
     load_character(&character_dir(&root, &name)?)?;
     crate::config::write_mascot_name(&config, &name)
