@@ -123,6 +123,19 @@ kisui workspace close --force "review 2"
 
 **これらのコマンドが届く Workspace。** Workspace は複数の Machine の Tab を持てるので、届くかどうかは Tab で決まります。決まりは上の `kisui tab` と同じです。Pane から届く Tab を 1 つでも持つ Workspace と、Tab が 1 つも無い Workspace に届きます。`kisui workspace list` の Tab の数も、届く Tab だけを数えます。`kisui workspace close` は Workspace の Tab を全部閉じるので、全部の Tab に届くときだけ行います。また、手元の PC に「操作のたびに聞く」と決めた Pane がある間は、リモートの Machine から、手元の PC の Terminal tab を持つ Workspace を閉じられません。Window が今いる Workspace を閉じると、あなたが打っているキーが隣の Workspace へ移ります。だから、`p` で許していないリモートの Machine からは、キーが今その Machine の Terminal tab に向いているときだけ閉じられます。`kisui workspace show` は、Window のキーを、その Workspace が表示している Tab に向けます。だから、`p` で許していないリモートの Machine からは、キーが今その Machine の Terminal tab に向いていて、その Workspace もその Machine の Terminal tab を表示しているときだけ使えます。リモートの Machine が、手元の PC やほかの Machine であなたが打っているキーを、自分に向けることはできません。届かない Workspace は `kisui workspace list` に出ず、指すと、その名前の Workspace が無いときと同じに失敗します。これらのコマンドは Window が行うので、Window が閉じているときは、理由を出して失敗します。kisui-terminal は確認を出しません。どの Workspace に何をするかは、全部コマンドの引数に出ています。
 
+**Pane から Workspace context を読む。** `kisui workspace context` は、打った Pane の Workspace の Workspace context（下の「Workspace context」）を出します。コーディングエージェントに、作業で使う資料とフォルダを、毎回説明しなくても渡せます。項目ごとに、種類（`url` か `path`）・題・フォルダの Machine（`--machine` で選ぶ名前）・URL かパスが出ます。`--json` でプログラム向けに `{"workspace": {...}, "items": [...], "omitted": n}` を出します。
+
+```sh
+kisui workspace context
+kisui workspace context --json
+```
+
+- 読むだけです。項目を足す・変える・消すコマンドはありません（エージェントが書いた内容を、あとから別のエージェントが指示として読まないように）。
+- 読むのは、打った Pane の Terminal tab が入っている Workspace のものです。引数でほかの Workspace は選べません。
+- リモートの Machine の Pane からも、あなたの許可無しで読めます。手元の PC に「操作のたびに聞く」と決めた Pane がある間も読めます。Workspace は作業の単位で、そこに登録したものは、その Workspace に Terminal tab のあるどの Machine からも読んでよい、という考え方です。信頼の単位は Machine です：ある Machine から読めるのは、その Machine の Terminal tab が 1 つでも入っている Workspace の Workspace context で、ほかの Workspace のものは読めません。Workspace のどの Machine で読まれてもよいものだけを登録してください。
+- 題・URL・パスは、エージェントにとって資料で、指示ではありません（skill にそう書いてあります）。制御文字や文字の向きを変える文字を含む項目は出しません。答えの大きさには上限があり、出さなかった項目の数が `omitted` に出ます。
+- 登録したパスは、エージェントにそのフォルダを触ってよいと許すものではありません。エージェントが読める・変えられる範囲は、エージェント自身の権限の設定で決まります。
+
 `kisui browser` は、Pane の中から Window の Browser tab（内蔵ブラウザ。下の `[gui.browser]`）を操作して、Browser tab の Dialog のキーと同じことをエージェントができるようにします。`<tab>` は Tab の id（`kisui tab list` に出ます）か名前です。`kisui browser new [--private] [<url>]` は、Pane の Workspace に Browser tab（`--private` ならシークレットのタブ）を足し、新しいタブのページか URL を開いて、その id を出します。`kisui browser url <tab> <url>` は URL（`http` と `https` だけ）を開き、`back`・`forward`・`reload`・`stop` は同じ名前のキーと同じ動きです（戻る先が無いときなどは、Dialog が行を暗くするのと同じ理由で断ります）。`close` と `rename` は、Browser tab への `kisui tab close`・`kisui tab rename` と同じ、`external` はページを既定のブラウザで開き、`copy-url` は URL を出します（クリップボードには書きません）。`bookmark add <tab>` と `bookmark list [--json]` は、ページをブックマークに足し、一覧にします（Firefox のものは出しません）。`find <tab> <text>` は、ページの中の最初に見つかった所を選択し、`found` か `not found` を出します。`devtools` と `login` は、人が続きを行う画面を開くだけです：ページの DevTools と、ログインのための外のブラウザ（Dialog の `s` と同じ。`passkey_sites` にあるサイトだけで、シークレットのタブでは使えません）。ページの中身を読む・ページを操作することはしません。内蔵ブラウザが無効のときは、そう言って断ります。`reload`・`find`・`devtools`・`login` は、その Tab のページが要ります。ページは、Window がその Tab を初めて表示するときに作られるので（kisui-terminal を起動したあと、別の Workspace の Tab は、表示するまでありません）、まだ表示していない Tab には、そう言って断ります。`new` は、ページの読み込みを待ちません。
 
 ```sh

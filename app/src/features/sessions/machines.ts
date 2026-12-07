@@ -301,6 +301,10 @@ export function paneRelayAllowed(
  * 手元の PC の Tab（Browser tab と Database tab は、どれも手元の PC の Tab として扱う）には、Window の前の人が時間を決めて
  * 許している間（grantedLocal。paneGrant.ts）だけ届く（`allow_pane_to` の `local` は数えない）。`[server] pane_reach` は関係しない
  * （Tab は Window のもので、どの Workspace の Tab にも届く）。
+ *
+ * 例外：`kisui workspace context`（#613）は、この決まりを使わない。頼んだ Machine の Terminal tab が入っているワークスペースの
+ * Workspace context（手元の PC に覚えたもの）を、リモートの Machine の Pane も、許し無しで読む
+ * （理由と決まりは workspace-context/contextCommands.ts）。
  */
 export function windowReachAllowed(
   list: Machine[],
