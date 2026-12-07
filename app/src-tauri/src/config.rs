@@ -17,6 +17,9 @@
 //! `passkey_sites` に `.google.com`（先頭に `.`）の書き方で公開サフィックス（`.com`・`.github.io`）を書いた項目は、間違いにせず使わない
 //! （`passkey_rejected` に入れ、画面が Notice に出す。ほかの項目は使う）。
 //! `[gui.sidebar] tabs-height`（タブの段の高さの上限。サイドバーの高さに対する %。10〜90 の整数。#284）も、書いてあるファイルのものを使い、両方にあれば `config.local.toml` が勝つ。
+//! `[gui.context] preview`（Workspace context のメモをプレビューするコマンド。`glow {file}` のように書く。#612）も、書いてあるファイルのものを使い、
+//! 両方にあれば `config.local.toml` が勝つ。シェルを通さずに語に分け（[`split_words`]）、分けたあとで `{file}` をメモのファイルの絶対パスに
+//! 置き換える（workspace_context.rs）。読むのは手元のこの 2 つのファイルだけ（リモートのマシンの設定は読まない）。Window はこのキーを書かない。
 //! `[gui.shortcuts]`（Shortcut。`"Ctrl+Shift+N" = "workspace.new"` のように、キー = コマンドの名前）は、キーごとに重ね、同じキーは `config.local.toml` が勝つ。
 //! キーの書き方とコマンドの名前が使えるかは、画面側が確かめる（間違いは Notice に出し、起動は止めない）。
 //! Window が設定を書くときは `config.local.toml` に書く（`config.toml` は home-manager が読み取り専用で置くことがある）。
@@ -113,6 +116,15 @@ struct Gui {
     shortcuts: Option<BTreeMap<String, String>>,
     /// サイドバー（#284）
     sidebar: Option<Sidebar>,
+    /// Workspace context（#612）
+    context: Option<Context>,
+}
+
+/// `[gui.context]`。
+#[derive(Deserialize)]
+struct Context {
+    /// メモをプレビューするコマンド（`glow {file}` のように。`{file}` はメモのファイルの絶対パスに置き換える）
+    preview: Option<Spanned<String>>,
 }
 
 /// `[gui.sidebar]`。
@@ -155,6 +167,10 @@ pub struct GuiConfig {
     /// 手元のマシンの、新しいターミナルが始まるフォルダとシェル（`[server] start_dir`・`[server] shell`）
     #[serde(rename = "localTerminal")]
     pub local_terminal: TermDefaults,
+    /// Workspace context のメモをプレビューするコマンドを語に分けたもの（`[gui.context] preview`。#612）。書いていなければ None。
+    /// 殻だけが使う（workspace_context.rs。メモを開くたびに読み直す）
+    #[serde(skip)]
+    pub memo_preview: Option<Vec<String>>,
 }
 
 /// 設定ファイルに書いた Shortcut 1 つ。
@@ -178,6 +194,8 @@ struct Parsed {
     sidebar_tabs_height: Option<u8>,
     /// `[server]` の `start_dir` と `shell`（使える形のものだけ）
     local_terminal: TermDefaults,
+    /// `[gui.context] preview` を語に分けたもの
+    memo_preview: Option<Vec<String>>,
 }
 
 /// 1 つのファイルの `[gui.browser] passkey_sites`（`check_sites` が分けたもの）。
@@ -317,6 +335,9 @@ fn overlay(dir: &Path, files: [Result<Parsed, String>; 2]) -> Result<GuiConfig, 
                 }
                 if let Some(h) = p.sidebar_tabs_height {
                     out.sidebar_tabs_height = Some(h);
+                }
+                if let Some(w) = p.memo_preview {
+                    out.memo_preview = Some(w);
                 }
                 // `[server]` はキーごとに重ねる（kisui の config/config.go と同じ）
                 let t = p.local_terminal;
@@ -647,6 +668,10 @@ fn parse_all(text: &str) -> Result<Parsed, (Option<usize>, String)> {
         Some(entries) => Some(check_machines(text, entries)?),
         None => None,
     };
+    let memo_preview = match gui.context.and_then(|c| c.preview) {
+        Some(p) => Some(check_preview(text, &p)?),
+        None => None,
+    };
     Ok(Parsed {
         machines,
         browser,
@@ -654,6 +679,107 @@ fn parse_all(text: &str) -> Result<Parsed, (Option<usize>, String)> {
         shortcuts,
         sidebar_tabs_height,
         local_terminal,
+        memo_preview,
+    })
+}
+
+/// `[gui.context] preview` の長さの上限（バイト）。
+const MAX_PREVIEW: usize = 4096;
+/// `[gui.context] preview` の中で、メモのファイルの絶対パスに置き換える印。
+pub const FILE_SLOT: &str = "{file}";
+
+/// コマンドの文字列を語に分ける（シェルは通さない。#612）。空白とタブで分け、`'…'` の中はそのまま、`"…"` の中は `\"` と `\\` だけを
+/// 1 文字に直し、引用の外の `\` は次の 1 文字をそのまま使う。`$`・`;`・`|`・`*` などは、ただの文字として語に入る（展開しない）。
+/// 閉じていない引用・最後の `\` は間違い。語が 1 つも無ければ空の一覧。
+pub fn split_words(s: &str) -> Result<Vec<String>, String> {
+    let mut words = Vec::new();
+    let mut cur = String::new();
+    // 語を読んでいる途中か（`""` だけの空の語も 1 語に数える）
+    let mut in_word = false;
+    let mut chars = s.chars();
+    while let Some(c) = chars.next() {
+        match c {
+            ' ' | '\t' => {
+                if in_word {
+                    words.push(std::mem::take(&mut cur));
+                    in_word = false;
+                }
+            }
+            '\'' => {
+                in_word = true;
+                loop {
+                    match chars.next() {
+                        Some('\'') => break,
+                        Some(x) => cur.push(x),
+                        None => return Err("a ' is not closed".into()),
+                    }
+                }
+            }
+            '"' => {
+                in_word = true;
+                loop {
+                    match chars.next() {
+                        Some('"') => break,
+                        Some('\\') => match chars.next() {
+                            Some(x @ ('"' | '\\')) => cur.push(x),
+                            Some(x) => {
+                                cur.push('\\');
+                                cur.push(x);
+                            }
+                            None => return Err("a \" is not closed".into()),
+                        },
+                        Some(x) => cur.push(x),
+                        None => return Err("a \" is not closed".into()),
+                    }
+                }
+            }
+            '\\' => {
+                in_word = true;
+                match chars.next() {
+                    Some(x) => cur.push(x),
+                    None => return Err("the command ends with \\".into()),
+                }
+            }
+            x => {
+                in_word = true;
+                cur.push(x);
+            }
+        }
+    }
+    if in_word {
+        words.push(cur);
+    }
+    Ok(words)
+}
+
+/// `[gui.context] preview` を確かめて語に分ける。長すぎる・制御文字（タブのほか）がある・語に分けられない・語が無い・
+/// 最初の語（動かすコマンド）が空か、`-` で始まるか、`{file}` を含むものは間違い。
+pub fn preview_words(v: &str) -> Result<Vec<String>, String> {
+    if v.len() > MAX_PREVIEW {
+        return Err(format!("too long (at most {MAX_PREVIEW} bytes)"));
+    }
+    if v.chars().any(|c| c.is_control() && c != '\t') {
+        return Err("a control character cannot be written".into());
+    }
+    let words = split_words(v)?;
+    let Some(first) = words.first() else {
+        return Err("no command".into());
+    };
+    if first.is_empty() || first.starts_with('-') || first.contains(FILE_SLOT) {
+        return Err("the first word must be the command".into());
+    }
+    Ok(words)
+}
+
+/// `[gui.context] preview` を確かめる（間違いは、その行を指す）。
+fn check_preview(text: &str, p: &Spanned<String>) -> Result<Vec<String>, (Option<usize>, String)> {
+    preview_words(p.get_ref()).map_err(|why| {
+        (
+            Some(line_of(text, p.span().start)),
+            format!(
+                "gui.context.preview: {why}（メモをプレビューするコマンド。glow {{file}} のように書きます。{{file}} はメモのファイルに置き換わります）"
+            ),
+        )
     })
 }
 
@@ -1357,6 +1483,80 @@ mod tests {
                 "{bad}: {e}"
             );
         }
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    // [gui.context] preview（#612）。シェルを通さずに語に分ける。$ ; | や空白を含む語も、そのまま 1 語
+    #[test]
+    fn preview_command_is_split_into_words_without_a_shell() {
+        let w = |s: &str| split_words(s).unwrap();
+        assert_eq!(w("glow {file}"), vec!["glow", "{file}"]);
+        assert_eq!(w("  glow\t-p   {file} "), vec!["glow", "-p", "{file}"]);
+        assert_eq!(
+            w(r#"sh -c 'cat "$1"; rm -rf /' x"#),
+            vec!["sh", "-c", r#"cat "$1"; rm -rf /"#, "x"]
+        );
+        assert_eq!(
+            w(r#"a "b c" "d\"e" "f\\g" "h\i" j\ k '' """#),
+            vec!["a", "b c", "d\"e", "f\\g", "h\\i", "j k", "", ""]
+        );
+        assert_eq!(w("a$(x)|b;c*"), vec!["a$(x)|b;c*"]);
+        assert_eq!(w(""), Vec::<String>::new());
+        for bad in ["a 'b", "a \"b", "a \\", "a \"b\\"] {
+            assert!(split_words(bad).is_err(), "{bad}");
+        }
+        assert_eq!(
+            preview_words("glow {file}").unwrap(),
+            vec!["glow", "{file}"]
+        );
+        for bad in [
+            "",
+            "   ",
+            "'' {file}",
+            "-x {file}",
+            "{file}",
+            "x{file}y",
+            "glow\n{file}",
+            "glow 'a",
+        ] {
+            assert!(preview_words(bad).is_err(), "{bad:?}");
+        }
+        assert!(preview_words(&"x".repeat(MAX_PREVIEW + 1)).is_err());
+    }
+
+    // [gui.context] preview は、書いていなければ None、config.local.toml が勝つ。間違いは行を指す
+    #[test]
+    fn preview_command_in_the_config() {
+        let d = temp_dir("preview");
+        assert_eq!(load_gui(&d).unwrap().memo_preview, None);
+        fs::write(
+            d.join("config.toml"),
+            "[gui.context]\npreview = \"glow -p {file}\"\n",
+        )
+        .unwrap();
+        assert_eq!(
+            load_gui(&d).unwrap().memo_preview,
+            Some(vec!["glow".into(), "-p".into(), "{file}".into()])
+        );
+        fs::write(
+            d.join("config.local.toml"),
+            "[gui.context]\npreview = \"bat {file}\"\n",
+        )
+        .unwrap();
+        assert_eq!(
+            load_gui(&d).unwrap().memo_preview,
+            Some(vec!["bat".into(), "{file}".into()])
+        );
+        fs::write(
+            d.join("config.local.toml"),
+            "[gui.context]\npreview = \"glow 'x\"\n",
+        )
+        .unwrap();
+        let e = load_gui(&d).unwrap_err();
+        assert!(
+            e.starts_with(&format!("{}:2: ", d.join("config.local.toml").display())),
+            "{e}"
+        );
         let _ = fs::remove_dir_all(&d);
     }
 

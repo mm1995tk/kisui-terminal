@@ -6,10 +6,19 @@
 //! ファイルは手で書き換えられるので、読むときにも確かめる：ワークスペースの id の形、ワークスペースと項目の数の上限、
 //! 項目 1 つずつ（URL は `parse_url` に通るもの、パスは絶対パスか `~`・`~/…`、どれも制御文字が無く長すぎない）。
 //! 確かめに通らない項目は捨てる（ファイルそのものが読めない・JSON でない・版が違うときは、空にせずに断る。`load`）。パスが今もフォルダかは、ここでは確かめない（開くときに、そのマシンの `kisui serve` が確かめる）。
+//!
+//! メモ（#612）は Markdown のファイルで、同じデータのフォルダの `workspace-context-memos/<id>.md` に置く（フォルダは 0700、ファイルは 0600）。
+//! 項目はメモを id（`m` と 16 進の 16 字）で指し、パスを持たない（ファイルの場所は id から決まる）。保存ファイルを手で書き換えても、
+//! 手元の PC のほかのファイルを指せないようにするため。メモのファイルを開くときは、id の形・普通のファイルであること
+//! （シンボリックリンクはたどらない。`O_NOFOLLOW`。ハードリンクも断る）・大きさの上限を確かめる（`open_memo`）。
+//! メモを足した項目を覚えるときに空のファイルを作り、どのワークスペースからも指されなくなったメモのファイルは消す（`replace`）。
+//! 書くのは手元のマシンのペインの `$EDITOR`、プレビューは `[gui.context] preview` のコマンド（無ければ、`$EDITOR` が shj なら
+//! `shj --preview`、どちらでもなければ中身の文字を画面が一覧の中に出す）。どれも、ペインで動かすコマンド（argv）をここで作り、
+//! 画面が手元のマシンの新しい Terminal tab で動かす（`memo_command`）。メモのファイルは、シェルの文字列に埋め込まず、引数（`"$@"`）で渡す。
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::io::ErrorKind;
+use std::io::{ErrorKind, Read};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
@@ -21,8 +30,14 @@ use crate::open_url::parse_url;
 
 /// 覚えるファイル（データのフォルダの中）。
 const FILE: &str = "workspace-context.json";
-/// 覚えるファイルの形式の版。
-const FORMAT_VERSION: u32 = 1;
+/// メモのフォルダ（覚えるファイルと同じフォルダの中）。
+const MEMO_DIR: &str = "workspace-context-memos";
+/// メモのファイルの大きさの上限（バイト）。超えるファイルは開かない。
+const MAX_MEMO: u64 = 1024 * 1024;
+/// 覚えるファイルの形式の版（2 でメモを足した。古い版の Window は 2 のファイルを読まずに断るので、メモの項目を消さない）。
+const FORMAT_VERSION: u32 = 2;
+/// 読める版（1 は、メモの無い前の版）。
+const READABLE_VERSIONS: [u32; 2] = [1, 2];
 /// 覚えるワークスペースの数の上限。
 const MAX_WORKSPACES: usize = 2000;
 /// ワークスペース 1 つの項目の数の上限。
@@ -48,6 +63,12 @@ pub enum Item {
     Path {
         machine: String,
         path: String,
+        #[serde(default)]
+        title: String,
+    },
+    /// Markdown のメモ（#612）。id は `m` と 16 進の 16 字。ファイルはメモのフォルダの `<id>.md`
+    Memo {
+        id: String,
         #[serde(default)]
         title: String,
     },
@@ -119,6 +140,99 @@ fn valid(item: &Item) -> bool {
                 && !has_control(machine)
                 && valid_path(path)
         }
+        Item::Memo { id, title } => title_ok(title) && valid_memo_id(id),
+    }
+}
+
+/// メモの id の形か（`m` と、16 進の小文字・数字 16 字。画面の `newMemoId` が振る形）。
+/// この形だけなので、ファイルの名前（`<id>.md`）は、メモのフォルダの外を指せない。
+fn valid_memo_id(id: &str) -> bool {
+    let b = id.as_bytes();
+    b.len() == 17
+        && b[0] == b'm'
+        && b[1..]
+            .iter()
+            .all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(c))
+}
+
+/// メモのフォルダ（覚えるファイル `path` と同じフォルダの中）。
+fn memo_dir(path: &Path) -> PathBuf {
+    path.parent().unwrap_or(Path::new(".")).join(MEMO_DIR)
+}
+
+/// メモ id のファイル（id は確かめてあるもの）。
+fn memo_file(dir: &Path, id: &str) -> PathBuf {
+    dir.join(format!("{id}.md"))
+}
+
+/// 覚えている全部のメモの id。
+fn memo_ids(all: &Stored) -> BTreeSet<String> {
+    all.values()
+        .flatten()
+        .filter_map(|i| match i {
+            Item::Memo { id, .. } => Some(id.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+/// メモのファイルを開く（create なら、無ければ空のファイルを 0600 で作る。中身は消さない）。
+/// id の形・メモのフォルダが本物のフォルダであること（シンボリックリンクでない）・ファイルが普通のファイルであること
+/// （シンボリックリンクはたどらない。ハードリンクも断る）・大きさの上限を確かめる。開いたファイルを返す。
+fn open_memo(dir: &Path, id: &str, create: bool) -> Result<fs::File, String> {
+    use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
+    if !valid_memo_id(id) {
+        return Err("invalid memo id".into());
+    }
+    if create {
+        crate::clipboard_history::create_private_dir(dir)
+            .map_err(|e| format!("cannot make {}: {e}", dir.display()))?;
+    }
+    match fs::symlink_metadata(dir) {
+        Ok(m) if m.is_dir() => {}
+        Ok(_) => return Err(format!("{} is not a folder", dir.display())),
+        Err(e) => return Err(format!("cannot read {}: {e}", dir.display())),
+    }
+    let p = memo_file(dir, id);
+    let mut o = fs::OpenOptions::new();
+    o.read(true)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC);
+    if create {
+        // append：あるファイルの中身を消さない
+        o.append(true).create(true).mode(0o600);
+    }
+    let f = o.open(&p).map_err(|e| match e.raw_os_error() {
+        Some(libc::ELOOP) => format!("{} is a symbolic link", p.display()),
+        _ => format!("cannot open {}: {e}", p.display()),
+    })?;
+    let m = f
+        .metadata()
+        .map_err(|e| format!("cannot read {}: {e}", p.display()))?;
+    if !m.is_file() {
+        return Err(format!("{} is not a file", p.display()));
+    }
+    if m.nlink() != 1 {
+        return Err(format!("{} has another name (a hard link)", p.display()));
+    }
+    if m.len() > MAX_MEMO {
+        return Err(format!(
+            "{} is too large (at most {} KiB)",
+            p.display(),
+            MAX_MEMO / 1024
+        ));
+    }
+    // umask に関わらず 0600 にする（ほかの人が読める形で残っていたら、狭める）
+    if create && m.permissions().mode() & 0o077 != 0 {
+        f.set_permissions(fs::Permissions::from_mode(0o600))
+            .map_err(|e| format!("cannot change {}: {e}", p.display()))?;
+    }
+    Ok(f)
+}
+
+/// メモのファイルを消す（無ければそのまま。シンボリックリンクなら、たどらずにリンクだけを消す）。
+fn remove_memo(dir: &Path, id: &str) {
+    if valid_memo_id(id) {
+        let _ = fs::remove_file(memo_file(dir, id));
     }
 }
 
@@ -135,9 +249,9 @@ pub fn load(path: &Path) -> Result<Stored, String> {
     };
     let f = serde_json::from_slice::<LoadedFile>(&text)
         .map_err(|e| format!("{} is not valid: {e}", path.display()))?;
-    if f.version != FORMAT_VERSION {
+    if !READABLE_VERSIONS.contains(&f.version) {
         return Err(format!(
-            "{} has format version {} (this kisui-terminal reads version {FORMAT_VERSION})",
+            "{} has format version {} (this kisui-terminal reads version {FORMAT_VERSION} or older)",
             path.display(),
             f.version
         ));
@@ -176,6 +290,8 @@ fn save(path: &Path, all: &Stored) -> std::io::Result<()> {
 /// ワークスペース workspace の項目を items に置き換えて覚える（空なら、そのワークスペースの分を消す）。
 /// ほかのワークスペースの分は、ファイルから読み直したものを残す。確かめに通らなければ、何も書かずに断る。
 /// 今のファイルを読めないとき（`load` が断るとき）も、何も書かずに断る（ファイルは元のまま残る）。
+/// メモ（#612）：新しく指されたメモは、覚える前に空のファイルを作る（作れなければ、何も書かずに断る）。覚えたあとで、
+/// このワークスペースから外れ、ほかのどのワークスペースからも指されなくなったメモのファイルを消す。
 pub fn replace(path: &Path, workspace: &str, items: Vec<Item>) -> Result<(), String> {
     if !valid_workspace(workspace) {
         return Err("invalid workspace".into());
@@ -188,6 +304,26 @@ pub fn replace(path: &Path, workspace: &str, items: Vec<Item>) -> Result<(), Str
     }
     let _writing = WRITING.lock().unwrap_or_else(|e| e.into_inner());
     let mut all = load(path)?;
+    let before = memo_ids(&all);
+    let dir = memo_dir(path);
+    for i in &items {
+        if let Item::Memo { id, .. } = i {
+            if !before.contains(id) {
+                open_memo(&dir, id, true)?;
+            }
+        }
+    }
+    let dropped: Vec<String> = all
+        .get(workspace)
+        .map(|old| {
+            old.iter()
+                .filter_map(|i| match i {
+                    Item::Memo { id, .. } => Some(id.clone()),
+                    _ => None,
+                })
+                .collect()
+        })
+        .unwrap_or_default();
     if items.is_empty() {
         all.remove(workspace);
     } else {
@@ -199,7 +335,177 @@ pub fn replace(path: &Path, workspace: &str, items: Vec<Item>) -> Result<(), Str
         }
         all.insert(workspace.to_string(), items);
     }
-    save(path, &all).map_err(|e| e.to_string())
+    save(path, &all).map_err(|e| e.to_string())?;
+    let after = memo_ids(&all);
+    for id in dropped.iter().filter(|id| !after.contains(*id)) {
+        remove_memo(&dir, id);
+    }
+    Ok(())
+}
+
+/// メモを開くときに、ペインで動かすもの（#612）。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "kind", rename_all = "lowercase")]
+pub enum MemoOpen {
+    /// 手元のマシンの新しい Terminal tab で、この argv を動かす（最初の語は絶対パス）
+    Run { argv: Vec<String> },
+    /// プレビューのコマンドが無く、`$EDITOR` が shj でもない：中身の文字（画面が、描かずにそのまま出す）
+    Text { text: String },
+}
+
+/// 書く・プレビューする、のどちらか。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum MemoMode {
+    Edit,
+    Preview,
+}
+
+/// ペインで動かすシェル。argv の最初の語は絶対パスに決まっている（kisui serve の決まり）。
+const SH: &str = "/bin/sh";
+
+/// `$EDITOR` でファイル file を開く argv。`$EDITOR` は、git と同じく、シェルの文字列として動かす（`code --wait` のように
+/// 引数を書ける）。file はその文字列に埋め込まず、`"$@"` で渡す。
+fn edit_argv(editor: &str, file: &str) -> Vec<String> {
+    vec![
+        SH.into(),
+        "-c".into(),
+        format!("{editor} \"$@\""),
+        "sh".into(),
+        file.into(),
+    ]
+}
+
+/// `[gui.context] preview` の語（config.rs の `preview_words` が分けたもの）で、file をプレビューする argv。
+/// 分けたあとの語の `{file}` を file に置き換える（`{file}` がどの語にも無ければ、最後の語として足す）。
+/// 語は `exec "$@"` の引数で渡すので、どの字もシェルに読まれない（最初の語のコマンドは PATH から探す）。
+fn preview_argv(words: &[String], file: &str) -> Vec<String> {
+    let mut argv: Vec<String> = vec![SH.into(), "-c".into(), "exec \"$@\"".into(), "sh".into()];
+    argv.extend(
+        words
+            .iter()
+            .map(|w| w.replace(crate::config::FILE_SLOT, file)),
+    );
+    if !words.iter().any(|w| w.contains(crate::config::FILE_SLOT)) {
+        argv.push(file.into());
+    }
+    argv
+}
+
+/// `$EDITOR` が shj か（最初の語の、最後の `/` の後ろが `shj`）。
+fn editor_is_shj(editor: &str) -> bool {
+    editor
+        .split_whitespace()
+        .next()
+        .and_then(|w| w.rsplit('/').next())
+        == Some("shj")
+}
+
+/// `$EDITOR` の shj で、file を Markdown のプレビュー付きで開く argv（`shj --preview <file>`。shijimi-editor の起動の引数）。
+fn shj_preview_argv(editor: &str, file: &str) -> Vec<String> {
+    vec![
+        SH.into(),
+        "-c".into(),
+        format!("{editor} --preview \"$@\""),
+        "sh".into(),
+        file.into(),
+    ]
+}
+
+/// メモを開くのに、ペインで動かすもの（Text のときは中身を読む前の印として空の文字）。
+/// preview は `[gui.context] preview` の語、editor は `$EDITOR`（要るときだけ聞く）。
+fn memo_command(
+    mode: MemoMode,
+    file: &str,
+    preview: Option<&[String]>,
+    editor: impl FnOnce() -> Result<String, String>,
+) -> Result<MemoOpen, String> {
+    match (mode, preview) {
+        (MemoMode::Preview, Some(words)) => Ok(MemoOpen::Run {
+            argv: preview_argv(words, file),
+        }),
+        (MemoMode::Edit, _) => Ok(MemoOpen::Run {
+            argv: edit_argv(&editor()?, file),
+        }),
+        (MemoMode::Preview, None) => {
+            let e = editor()?;
+            Ok(if editor_is_shj(&e) {
+                MemoOpen::Run {
+                    argv: shj_preview_argv(&e, file),
+                }
+            } else {
+                MemoOpen::Text {
+                    text: String::new(),
+                }
+            })
+        }
+    }
+}
+
+/// 手元のマシンの `$EDITOR`。ペインのシェル（`[server] shell`、無ければ `$SHELL`）にログインシェルとして聞く
+/// （Finder から起動した macOS の Window は、シェルの環境変数を引き継がないため。fish でも同じ聞き方で通る。locate.rs）。
+/// 聞けなければ Window の `$EDITOR`、それも無ければ `vi`。制御文字を含むものは使わない。
+fn local_editor(shell: Option<&str>) -> Result<String, String> {
+    let home = std::env::var("HOME").ok();
+    let shell: Option<PathBuf> = match shell {
+        Some(s) => match (s.strip_prefix("~/"), home.as_deref()) {
+            (Some(rest), Some(h)) => Some(Path::new(h).join(rest)),
+            (Some(_), None) => None,
+            (None, _) => Some(PathBuf::from(s)),
+        },
+        None => std::env::var_os("SHELL").map(PathBuf::from),
+    };
+    let asked = shell
+        .and_then(|s| {
+            crate::locate::ask_login_shell_var(&s, "EDITOR", crate::locate::LOGIN_SHELL_TIMEOUT)
+        })
+        .and_then(|v| v.into_string().ok());
+    let editor = asked
+        .or_else(|| std::env::var("EDITOR").ok())
+        .map(|e| e.trim().to_string())
+        .filter(|e| !e.is_empty())
+        .unwrap_or_else(|| "vi".into());
+    if editor.chars().any(char::is_control) {
+        return Err("$EDITOR has a control character".into());
+    }
+    Ok(editor)
+}
+
+/// メモ id を開く（#612）。id が覚えたどれかのワークスペースにあり、ファイルが確かめに通るときだけ。
+/// 書く（Edit）なら `$EDITOR`、プレビュー（Preview）なら `[gui.context] preview` か `shj --preview` の argv。
+/// どちらも無ければ、中身の文字（UTF-8 でない所は置き換える）。設定は開くたびに手元の設定のフォルダから読み直す。
+fn open_memo_for(
+    path: &Path,
+    id: &str,
+    mode: MemoMode,
+    preview: Option<&[String]>,
+    editor: impl FnOnce() -> Result<String, String>,
+) -> Result<MemoOpen, String> {
+    if !valid_memo_id(id) {
+        return Err("invalid memo id".into());
+    }
+    if !memo_ids(&load(path)?).contains(id) {
+        return Err("the memo is not in the Workspace context".into());
+    }
+    let dir = memo_dir(path);
+    let mut f = open_memo(&dir, id, true)?;
+    let file = memo_file(&dir, id);
+    let file = file
+        .to_str()
+        .ok_or_else(|| format!("{} is not UTF-8", file.display()))?;
+    match memo_command(mode, file, preview, editor)? {
+        MemoOpen::Text { .. } => {
+            let mut b = Vec::new();
+            (&mut f)
+                .take(MAX_MEMO)
+                .read_to_end(&mut b)
+                .map_err(|e| format!("cannot read {file}: {e}"))?;
+            Ok(MemoOpen::Text {
+                text: String::from_utf8_lossy(&b).into_owned(),
+            })
+        }
+        run => Ok(run),
+    }
 }
 
 /// 覚えた Workspace context（ワークスペースの id → 項目）。
@@ -219,6 +525,21 @@ pub fn workspace_context_save(
 ) -> Result<(), String> {
     from_main(&webview)?;
     replace(&path(&app)?, &workspace, items)
+}
+
+/// Workspace context のメモ id を書く・プレビューするのに、手元のマシンのペインで動かすもの（#612）。
+#[tauri::command(async)]
+pub fn workspace_context_memo(
+    app: AppHandle,
+    webview: Webview,
+    id: String,
+    mode: MemoMode,
+) -> Result<MemoOpen, String> {
+    from_main(&webview)?;
+    let cfg = crate::config::load_default()?;
+    open_memo_for(&path(&app)?, &id, mode, cfg.memo_preview.as_deref(), || {
+        local_editor(cfg.local_terminal.shell.as_deref())
+    })
 }
 
 #[cfg(test)]
@@ -419,6 +740,224 @@ mod tests {
             load(&p).unwrap().get(WS),
             Some(&vec![url("https://a.example/", "")])
         );
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    const MEMO: &str = "m0123456789abcdef";
+    const MEMO2: &str = "mfedcba9876543210";
+
+    fn memo(id: &str, title: &str) -> Item {
+        Item::Memo {
+            id: id.into(),
+            title: title.into(),
+        }
+    }
+
+    #[test]
+    fn memo_ids_have_one_form() {
+        assert!(valid_memo_id(MEMO));
+        for bad in [
+            "",
+            "m",
+            "m0123456789abcde",
+            "m0123456789abcdef0",
+            "x0123456789abcdef",
+            "m0123456789abcdeF",
+            "m0123456789abcdeg",
+            "m../../../etc/pas",
+            "m0123456789abc/ef",
+        ] {
+            assert!(!valid_memo_id(bad), "{bad:?}");
+            assert!(!valid(&memo(bad, "")), "{bad:?}");
+        }
+        assert!(valid(&memo(MEMO, "手順")));
+        assert!(!valid(&memo(MEMO, "a\nb")));
+    }
+
+    #[test]
+    fn a_memo_file_is_made_when_saved_and_removed_when_no_longer_used() {
+        let d = temp_dir("memo");
+        let p = d.join(FILE);
+        let dir = memo_dir(&p);
+        let f = memo_file(&dir, MEMO);
+        replace(&p, WS, vec![memo(MEMO, "a")]).unwrap();
+        assert_eq!(fs::read(&f).unwrap(), b"");
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = |x: &Path| fs::metadata(x).unwrap().permissions().mode() & 0o777;
+            assert_eq!(mode(&f), 0o600);
+            assert_eq!(mode(&dir), 0o700);
+        }
+        // 書いた中身は、覚え直しても消えない
+        fs::write(&f, "# memo\n").unwrap();
+        replace(&p, WS, vec![memo(MEMO, "b"), url("https://a.example/", "")]).unwrap();
+        assert_eq!(fs::read_to_string(&f).unwrap(), "# memo\n");
+        // ほかのワークスペースも指していれば、外しても消さない
+        replace(&p, WS2, vec![memo(MEMO, "")]).unwrap();
+        replace(&p, WS, vec![url("https://a.example/", "")]).unwrap();
+        assert!(f.exists());
+        // どこからも指されなくなったら消す
+        replace(&p, WS2, Vec::new()).unwrap();
+        assert!(!f.exists());
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_memo_file_must_be_a_plain_small_file() {
+        use std::os::unix::fs::symlink;
+        let d = temp_dir("memo-check");
+        let p = d.join(FILE);
+        let dir = memo_dir(&p);
+        fs::create_dir_all(&dir).unwrap();
+        let secret = d.join("secret.txt");
+        fs::write(&secret, "secret").unwrap();
+        // シンボリックリンクはたどらない（覚えるのも断り、何も書かない）
+        symlink(&secret, memo_file(&dir, MEMO)).unwrap();
+        assert!(replace(&p, WS, vec![memo(MEMO, "")]).is_err());
+        assert_eq!(load(&p), Ok(Stored::new()));
+        assert!(open_memo(&dir, MEMO, false).is_err());
+        assert!(open_memo(&dir, MEMO, true).is_err());
+        assert_eq!(fs::read_to_string(&secret).unwrap(), "secret");
+        fs::remove_file(memo_file(&dir, MEMO)).unwrap();
+        // ハードリンクも断る
+        fs::hard_link(&secret, memo_file(&dir, MEMO)).unwrap();
+        assert!(open_memo(&dir, MEMO, false).is_err());
+        fs::remove_file(memo_file(&dir, MEMO)).unwrap();
+        // フォルダも断る
+        fs::create_dir(memo_file(&dir, MEMO)).unwrap();
+        assert!(open_memo(&dir, MEMO, false).is_err());
+        fs::remove_dir(memo_file(&dir, MEMO)).unwrap();
+        // 大きすぎるもの
+        fs::write(memo_file(&dir, MEMO), vec![b'x'; MAX_MEMO as usize + 1]).unwrap();
+        assert!(open_memo(&dir, MEMO, false).is_err());
+        fs::write(memo_file(&dir, MEMO), vec![b'x'; MAX_MEMO as usize]).unwrap();
+        assert!(open_memo(&dir, MEMO, false).is_ok());
+        // メモのフォルダがシンボリックリンクなら断る
+        let other = d.join("other");
+        fs::create_dir_all(&other).unwrap();
+        fs::write(memo_file(&other, MEMO2), "x").unwrap();
+        assert!(open_memo(&other, MEMO2, false).is_ok());
+        let linked = d.join("linked");
+        symlink(&other, &linked).unwrap();
+        assert!(open_memo(&linked, MEMO2, false).is_err());
+        // id の形でないものは開かない
+        assert!(open_memo(&dir, "../secret", false).is_err());
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_memo_is_opened_only_when_registered() {
+        let d = temp_dir("memo-open");
+        let p = d.join(FILE);
+        let no_editor = || -> Result<String, String> { panic!("not asked") };
+        let preview = vec!["glow".to_string(), "{file}".to_string()];
+        assert!(open_memo_for(&p, MEMO, MemoMode::Preview, Some(&preview), no_editor).is_err());
+        replace(&p, WS, vec![memo(MEMO, "")]).unwrap();
+        let file = memo_file(&memo_dir(&p), MEMO);
+        let file = file.to_str().unwrap();
+        assert_eq!(
+            open_memo_for(&p, MEMO, MemoMode::Preview, Some(&preview), no_editor),
+            Ok(MemoOpen::Run {
+                argv: vec![
+                    SH.into(),
+                    "-c".into(),
+                    "exec \"$@\"".into(),
+                    "sh".into(),
+                    "glow".into(),
+                    file.into()
+                ]
+            })
+        );
+        // 指定が無く、$EDITOR が shj でなければ、中身の文字
+        fs::write(file, "# a\n\u{1b}[31mb\n").unwrap();
+        assert_eq!(
+            open_memo_for(&p, MEMO, MemoMode::Preview, None, || Ok("vim".into())),
+            Ok(MemoOpen::Text {
+                text: "# a\n\u{1b}[31mb\n".into()
+            })
+        );
+        // $EDITOR が shj なら shj --preview
+        assert_eq!(
+            open_memo_for(&p, MEMO, MemoMode::Preview, None, || Ok(
+                "/nix/store/x/bin/shj".into()
+            )),
+            Ok(MemoOpen::Run {
+                argv: shj_preview_argv("/nix/store/x/bin/shj", file)
+            })
+        );
+        assert_eq!(
+            open_memo_for(&p, MEMO, MemoMode::Edit, Some(&preview), || Ok(
+                "nvim".into()
+            )),
+            Ok(MemoOpen::Run {
+                argv: edit_argv("nvim", file)
+            })
+        );
+        assert!(open_memo_for(&p, MEMO2, MemoMode::Edit, None, || Ok("nvim".into())).is_err());
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn editor_is_shj_only_by_the_name_of_the_command() {
+        assert!(editor_is_shj("shj"));
+        assert!(editor_is_shj("/opt/bin/shj --x"));
+        assert!(!editor_is_shj("vim"));
+        assert!(!editor_is_shj("shjx"));
+        assert!(!editor_is_shj("vim shj"));
+        assert!(!editor_is_shj(""));
+    }
+
+    /// argv を動かして、標準出力を返す。
+    fn run(argv: &[String], dir: &Path) -> String {
+        let out = std::process::Command::new(&argv[0])
+            .args(&argv[1..])
+            .current_dir(dir)
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "{argv:?}");
+        String::from_utf8(out.stdout).unwrap()
+    }
+
+    // 空白や記号を含むファイルの名前でも、別のコマンドが動かない（ファイルはシェルの文字列に埋め込まず、引数で渡す）
+    #[test]
+    fn a_file_name_with_symbols_never_runs_another_command() {
+        let d = temp_dir("argv");
+        fs::create_dir_all(&d).unwrap();
+        let names = [
+            "a b.md",
+            "x'; touch pwned; '.md",
+            "x\"; touch pwned; \".md",
+            "$(touch pwned).md",
+            "`touch pwned`.md",
+            "x;touch pwned.md",
+            "x|touch pwned.md",
+            "x && touch pwned.md",
+            "-n.md",
+            "*.md",
+            "{file}.md",
+        ];
+        for name in names {
+            let file = d.join(name);
+            let file = file.to_str().unwrap();
+            // プレビューのコマンド（語の中の {file} も、語を分けたあとで置き換える）
+            let words = crate::config::preview_words("printf %s|%s {file} x{file}y").unwrap();
+            assert_eq!(
+                run(&preview_argv(&words, file), &d),
+                format!("{file}|x{file}y"),
+                "{name}"
+            );
+            // {file} が無ければ、最後の語として渡す
+            let words = crate::config::preview_words("printf <%s>").unwrap();
+            assert_eq!(run(&preview_argv(&words, file), &d), format!("<{file}>"));
+            // $EDITOR と shj --preview
+            assert_eq!(run(&edit_argv("printf %s", file), &d), file, "{name}");
+            assert_eq!(
+                run(&shj_preview_argv("printf %s,%s", file), &d),
+                format!("--preview,{file}"),
+                "{name}"
+            );
+            assert!(!d.join("pwned").exists(), "{name}");
+        }
         let _ = fs::remove_dir_all(&d);
     }
 
