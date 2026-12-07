@@ -266,6 +266,20 @@ describe("workspace.context：出すもの", () => {
       assert.equal(contextInfo(item, name), undefined, JSON.stringify(item));
   });
 
+  it("メモ（#612）は、まだ出さず、出さなかった数に数える", () => {
+    const out = contextInfos(
+      [
+        url("https://a.example/"),
+        { kind: "memo", id: "m0123456789abcdef", title: "手順" },
+      ],
+      name,
+    );
+    assert.deepEqual(out, {
+      items: [{ kind: "url", title: "", url: "https://a.example/" }],
+      omitted: 1,
+    });
+  });
+
   it("出せない項目だけを落とし、ほかは足した順に出して、落とした数を返す", () => {
     const out = contextInfos(
       [url("https://a.example/"), url("ftp://b.example/"), path("/c", "C")],

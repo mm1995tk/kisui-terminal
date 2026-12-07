@@ -96,6 +96,8 @@ export function contextInfo(
       return undefined;
     return { kind: "url", title: item.title, url: item.url };
   }
+  // メモ（#612）は、まだ出さない（中身を出す形は別に決める。出さなかった数として omitted に数える）
+  if (item.kind === "memo") return undefined;
   const listed = machineName(item.machine);
   const machine = listed ?? item.machine;
   if (

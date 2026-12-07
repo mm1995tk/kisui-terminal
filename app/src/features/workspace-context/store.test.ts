@@ -164,6 +164,7 @@ describe("Workspace context の持ち物", () => {
     let finish: (() => void) | undefined;
     const ctx = start({
       load: async () => structuredClone(saved),
+      memo: async () => ({ kind: "text", text: "" }),
       save: (workspace, items) =>
         new Promise((resolve) => {
           finish = () => {
@@ -190,6 +191,7 @@ describe("Workspace context の持ち物", () => {
         return { [GID]: [A] };
       },
       save: async () => {},
+      memo: async () => ({ kind: "text", text: "" }),
     });
     assert.deepEqual(await ctx.itemsOf(GID), [A]);
     fail = true;
