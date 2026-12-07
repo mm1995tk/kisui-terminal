@@ -402,11 +402,17 @@ fn editor_is_shj(editor: &str) -> bool {
 }
 
 /// `$EDITOR` の shj で、file を Markdown のプレビュー付きで開く argv（`shj --preview <file>`。shijimi-editor の起動の引数）。
+/// `--preview` を知らない古い shj（v0.12.0 まで）は、`--preview` をファイルの名前として扱い、メモでなく空のバッファを開くので、
+/// ペインの中で、その shj の `--help` に `--preview` が書いてあるかを先に見る。書いていなければ、`--preview` を付けずにメモを
+/// 開く（プレビューはその中の `Space m` で出せる）。確かめるのはペインの中なので、ペインの PATH の shj（kisui serve が先頭に
+/// 足す同梱の shj）と同じものを見る。
 fn shj_preview_argv(editor: &str, file: &str) -> Vec<String> {
     vec![
         SH.into(),
         "-c".into(),
-        format!("{editor} --preview \"$@\""),
+        format!(
+            "if {editor} --help </dev/null 2>/dev/null | grep -q -F -e --preview; then {editor} --preview \"$@\"; else {editor} \"$@\"; fi"
+        ),
         "sh".into(),
         file.into(),
     ]
@@ -907,6 +913,55 @@ mod tests {
         assert!(!editor_is_shj(""));
     }
 
+    /// 偽の shj（実行できる /bin/sh のスクリプト）を書く。knows は `--help` に `--preview` を書くか（shijimi-editor#718 より後の shj）。
+    /// 動かすと、引数を `|` で区切って出す。中身は `cp` に書かせる（locate.rs の write_exe と同じ。ETXTBSY を避ける）。
+    fn fake_shj(dir: &Path, name: &str, knows: bool) -> PathBuf {
+        use std::os::unix::fs::PermissionsExt;
+        let help = if knows {
+            "usage: shj [directory | [--preview] [--] file]"
+        } else {
+            "usage: shj [directory | file]"
+        };
+        let src = dir.join(format!("{name}.src"));
+        fs::write(
+            &src,
+            format!(
+                "#!/bin/sh\nif [ \"$1\" = --help ]; then echo '{help}'; exit 0; fi\nprintf '%s|' \"$@\"\n"
+            ),
+        )
+        .unwrap();
+        let p = dir.join(name);
+        assert!(std::process::Command::new("cp")
+            .arg(&src)
+            .arg(&p)
+            .status()
+            .unwrap()
+            .success());
+        fs::remove_file(&src).unwrap();
+        fs::set_permissions(&p, fs::Permissions::from_mode(0o755)).unwrap();
+        p
+    }
+
+    // --preview を知らない古い shj（shijimi-editor#718 より前）には、--preview を付けずにメモを開く（空のバッファ「--preview」を開かない）
+    #[test]
+    fn an_old_shj_opens_the_memo_without_preview() {
+        let d = temp_dir("old-shj");
+        fs::create_dir_all(&d).unwrap();
+        let new = fake_shj(&d, "shj", true);
+        let old = fake_shj(&d, "old-shj", false);
+        let file = d.join("m 1.md");
+        let file = file.to_str().unwrap();
+        assert_eq!(
+            run(&shj_preview_argv(new.to_str().unwrap(), file), &d),
+            format!("--preview|{file}|")
+        );
+        assert_eq!(
+            run(&shj_preview_argv(old.to_str().unwrap(), file), &d),
+            format!("{file}|")
+        );
+        let _ = fs::remove_dir_all(&d);
+    }
+
     /// argv を動かして、標準出力を返す。
     fn run(argv: &[String], dir: &Path) -> String {
         let out = std::process::Command::new(&argv[0])
@@ -923,6 +978,8 @@ mod tests {
     fn a_file_name_with_symbols_never_runs_another_command() {
         let d = temp_dir("argv");
         fs::create_dir_all(&d).unwrap();
+        let shj = fake_shj(&d, "shj", true);
+        let shj = shj.to_str().unwrap();
         let names = [
             "a b.md",
             "x'; touch pwned; '.md",
@@ -952,8 +1009,8 @@ mod tests {
             // $EDITOR と shj --preview
             assert_eq!(run(&edit_argv("printf %s", file), &d), file, "{name}");
             assert_eq!(
-                run(&shj_preview_argv("printf %s,%s", file), &d),
-                format!("--preview,{file}"),
+                run(&shj_preview_argv(shj, file), &d),
+                format!("--preview|{file}|"),
                 "{name}"
             );
             assert!(!d.join("pwned").exists(), "{name}");
