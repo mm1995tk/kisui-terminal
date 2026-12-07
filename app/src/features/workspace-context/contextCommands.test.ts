@@ -19,10 +19,12 @@ import {
 } from "./contextCommands.ts";
 import type { ContextItem } from "./items.ts";
 
-// shared に手元の PC と dev の Terminal tab、localonly に手元の PC の Terminal tab だけ、devonly に dev の Terminal tab だけ
+// shared に手元の PC と dev の Terminal tab、localonly に手元の PC の Terminal tab だけ、devonly に dev の Terminal tab だけ、
+// empty は手元の PC の Terminal tab だけで、何も登録していない
 const SHARED = "gaaaaaaaaaa";
 const LOCAL_ONLY = "gbbbbbbbbbb";
 const DEV_ONLY = "gcccccccccc";
+const EMPTY = "gdddddddddd";
 const state: GwsState = {
   list: [
     {
@@ -46,6 +48,12 @@ const state: GwsState = {
       name: "",
       num: 3,
       tabs: [{ kind: "term", target: "dev-vm", ws: "wdev2", title: "" }],
+    },
+    {
+      id: EMPTY,
+      name: "empty",
+      num: 4,
+      tabs: [{ kind: "term", target: LOCAL, ws: "wlocal3", title: "" }],
     },
   ],
 };
@@ -127,6 +135,15 @@ describe("workspace.context：読めるワークスペース", () => {
       args: {},
     });
     assert.deepEqual(viaWindow, { result: out });
+  });
+
+  it("何も登録していないワークスペースは、空の一覧", async () => {
+    const { run } = setup();
+    assert.deepEqual(await run(LOCAL, "wlocal3"), {
+      workspace: { id: EMPTY, name: "empty" },
+      items: [],
+      omitted: 0,
+    });
   });
 
   it("今の Machine の一覧に無い Machine のパスは、ssh の行き先と unlisted の印で出す", async () => {
