@@ -35,11 +35,13 @@ pub fn clean_name(name: &str) -> String {
 /// （足した名前は、ダイアログが上書きを確かめた相手ではないため）。
 #[tauri::command]
 pub async fn export_save_text(
+    webview: tauri::Webview,
     app: AppHandle,
     default_name: String,
     extension: String,
     text: String,
 ) -> Result<Option<String>, String> {
+    crate::caller::from_main(&webview)?;
     let ext = extension.trim_start_matches('.').to_string();
     let mut dialog = app
         .dialog()

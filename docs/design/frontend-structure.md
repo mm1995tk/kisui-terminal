@@ -52,6 +52,8 @@ app/src/
       mascot/
       notifications/        # 右下の知らせ、トースト、新しい版の知らせ
       commands/             # リーダーの案内、キーの一覧
+    detached-window/        # Detached Window（Main Window から移したタブを 1 つ表示する、別の Window。#606。設計は detached-window.md）
+      page.tsx              # 入口。今は空の画面
     utilities/              # ほかのアプリを使っている間でも、デスクトップから呼び出す常駐ツール
       clipboard/
         page.tsx            # クリップボードの履歴の小さな Dialog（今あるのはこれだけ）
@@ -89,6 +91,7 @@ app/src/
 
 置き場の名前についての決まり：
 
+- `ui/detached-window/` は Detached Window の画面。メインウィンドウ・常駐ツールとは互いに読まない。状態（webview の記録）を書かず、`kisui serve` にも自分ではつながない（[detached-window.md](detached-window.md)）。`ui/main-window/tab-window/`（「Actions for this tab」の Dialog）とは別のもの。
 - `ui/main-window/` はメインウィンドウ全体。`ui/utilities/` は常駐ツールの画面で、今あるのはクリップボードの履歴だけ。メインウィンドウの中の Dialog（ダイアログ）は `utilities/` に置かない。
 - 画面全体の分け方の名前に、`workspace`（アプリのワークスペースと取り違える）・`workbench`・`global`・`popups`・`daemon`・`screens` は使わない。`ui/main-window/workspaces/` と `ui/main-window/sidebar/workspaces/` は、アプリのワークスペースそのものの部品なので、この名前でよい。
 - `layout.tsx` と `page.tsx` は置き方の決まりで、Next.js や自動のルーティングを入れたのではない。`layout.tsx` は割り付けだけ、`page.tsx` は何を出すかを持つ。
@@ -179,7 +182,7 @@ CSS は部品ごとのファイルに分けてあり、ビルドすると、部�
 
 | テスト                                            | 見張ること                                                                                   |
 | ------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `app/src/architecture.test.ts`                    | 依存の向き（`features/` は画面と外の実装に依存しない、Tauri の API は `infrastructure/tauri/` だけ、本物を組み立てるのは `index.tsx` だけ、など） |
+| `app/src/architecture.test.ts`                    | 依存の向き（`features/` は画面と外の実装に依存しない、Tauri の API は `infrastructure/tauri/` だけ、本物を組み立てるのは `index.tsx` だけ、Detached Window の画面は webview の記録に触らない、Detached Window を作る口を `features/` に置かない、など） |
 | `app/src/ui/main-window/cssOrder.test.ts`         | メインウィンドウの CSS の並び                                                                |
 | `app/src/features/compose.test.ts`                | 機能の持ち物のつなぎ。偽の殻（kisui serve の代わり）につないで、接続 → フォーカス、作る・閉じる → 移る、タブ → ブラウザのページ、shj の頼み → 画面、の流れが通ること |
 | `app/src/features/commands/ime.test.ts`           | `app/src/` のどのファイルも、かな漢字変換のキーを `isComposingKey` で見分ける                |

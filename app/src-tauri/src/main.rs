@@ -10,6 +10,7 @@ mod browser_load;
 mod browser_progress;
 mod browser_swipe;
 mod browser_user_agent;
+mod caller;
 mod clipboard_history;
 mod clipboard_popup;
 mod config;
@@ -18,6 +19,7 @@ mod config_list;
 mod config_terminal;
 mod connection;
 mod cookie_check;
+mod detached_window;
 mod download;
 mod export;
 mod favicon;
@@ -51,17 +53,19 @@ struct AppState {
 
 /// `~/.ssh/config` のホスト一覧（「ローカル」は含まない。画面側で足す）。
 #[tauri::command]
-fn list_ssh_hosts() -> Vec<String> {
-    std::env::var_os("HOME")
+fn list_ssh_hosts(webview: tauri::Webview) -> Result<Vec<String>, String> {
+    crate::caller::from_main(&webview)?;
+    Ok(std::env::var_os("HOME")
         .map(PathBuf::from)
         .map(|h| ssh_config::list_hosts(&h))
-        .unwrap_or_default()
+        .unwrap_or_default())
 }
 
 /// 手元の設定ファイル（config.toml に config.local.toml を重ねたもの）の `[[gui.machines]]` と `[gui.browser]`。
 /// 間違いがあれば「ファイル:行: 理由」を返す（画面は起動しない）。
 #[tauri::command]
-fn config_gui() -> Result<config::GuiConfig, String> {
+fn config_gui(webview: tauri::Webview) -> Result<config::GuiConfig, String> {
+    crate::caller::from_main(&webview)?;
     config::load_default()
 }
 
@@ -76,15 +80,20 @@ fn config_dir_or_err() -> Result<std::path::PathBuf, config_list::EditError> {
 /// 書いたあとのマシンの一覧（`config_gui` の `machines` と同じ形）を返す。書けなければ `{ kind, detail }`（config_list.rs の EditError）。
 #[tauri::command(async)]
 fn config_machine_edit(
+    webview: tauri::Webview,
     edit: config_list::MachineEdit,
 ) -> Result<Vec<config::ConfigMachine>, config_list::EditError> {
+    crate::caller::from_main(&webview).map_err(config_list::EditError::File)?;
     let dir = config_dir_or_err()?;
     config_list::edit_machine(&dir, edit)
 }
 
 /// Window が知る、手元の DB の接続（`config.local.toml` の `[[db.connections]]` と、`config.toml` の接続の名前）。config_db.rs。
 #[tauri::command(async)]
-fn config_db_connections() -> Result<config_db::DbConnections, config_list::EditError> {
+fn config_db_connections(
+    webview: tauri::Webview,
+) -> Result<config_db::DbConnections, config_list::EditError> {
+    crate::caller::from_main(&webview).map_err(config_list::EditError::File)?;
     let dir = config_dir_or_err()?;
     config_db::list(&dir)
 }
@@ -93,8 +102,10 @@ fn config_db_connections() -> Result<config_db::DbConnections, config_list::Edit
 /// 書いたあとの `config_db_connections` と同じ形を返す。書けなければ `{ kind, detail }`（config_list.rs の EditError）。
 #[tauri::command(async)]
 fn config_db_connection_edit(
+    webview: tauri::Webview,
     edit: config_db::DbEdit,
 ) -> Result<config_db::DbConnections, config_list::EditError> {
+    crate::caller::from_main(&webview).map_err(config_list::EditError::File)?;
     let dir = config_dir_or_err()?;
     config_db::edit(&dir, edit)
 }
@@ -103,48 +114,65 @@ fn config_db_connection_edit(
 /// 書いたあとの手元のマシンの分（`config_gui` の `localTerminal` と同じ形）を返す。書けなければ `{ kind, detail }`（config_list.rs の EditError）。
 #[tauri::command(async)]
 fn config_local_terminal_edit(
+    webview: tauri::Webview,
     start_dir: Option<String>,
     shell: Option<String>,
 ) -> Result<config::TermDefaults, config_list::EditError> {
+    crate::caller::from_main(&webview).map_err(config_list::EditError::File)?;
     let dir = config_dir_or_err()?;
     let (_, home, _) = config::env();
     config_terminal::edit_local(&dir, home.as_deref(), start_dir, shell)
 }
 
 /// 画面の言葉（設定ファイルの `ui-language`。`"en"` か `"ja"`。無い・分からない値は `"en"`）。画面は起動時に 1 度だけ読む。
+/// kisui-terminal の画面（Main Window・Detached Window・クリップボードの履歴の Window）のどれもが呼ぶ。
 #[tauri::command]
-fn ui_language() -> &'static str {
-    config::ui_language_default()
+fn ui_language(webview: tauri::Webview) -> Result<&'static str, String> {
+    if webview.label() != clipboard_popup::LABEL {
+        caller::from_app_screen(&webview)?;
+    }
+    Ok(config::ui_language_default())
 }
 
 /// kisui につなぐ。`target` は ssh のホスト名か `@local`。`id` は画面側が決める（イベントの宛先）。
 /// メインスレッドの外で動かす。「ローカル」は、ログインシェルが PATH を答えるのを待つことがある（locate.rs）
 #[tauri::command(async)]
 fn connect(
+    webview: tauri::Webview,
     app: tauri::AppHandle,
     state: State<AppState>,
     id: String,
     target: String,
 ) -> Result<(), String> {
+    crate::caller::from_main(&webview)?;
     state.conns.open(&app, &state.askpass, id, &target)
 }
 
 /// プロトコルの 1 メッセージを送る。
 #[tauri::command]
-fn send(state: State<AppState>, id: String, text: String) -> Result<(), String> {
+fn send(
+    webview: tauri::Webview,
+    state: State<AppState>,
+    id: String,
+    text: String,
+) -> Result<(), String> {
+    crate::caller::from_main(&webview)?;
     state.conns.send(&id, &text)
 }
 
 /// 接続を閉じる（待っている ssh の質問も取り消す）。リモートの kisui serve は止まらない。
 #[tauri::command]
-fn disconnect(state: State<AppState>, id: String) {
+fn disconnect(webview: tauri::Webview, state: State<AppState>, id: String) -> Result<(), String> {
+    crate::caller::from_main(&webview)?;
     state.askpass.cancel_conn(&id);
     state.conns.close(&id);
+    Ok(())
 }
 
 /// リモートに入れるものの説明（ユーザーに聞くときに見せる）。
 #[tauri::command]
-fn install_plan() -> Result<install::InstallPlan, String> {
+fn install_plan(webview: tauri::Webview) -> Result<install::InstallPlan, String> {
+    crate::caller::from_main(&webview)?;
     install::plan()
 }
 
@@ -152,10 +180,12 @@ fn install_plan() -> Result<install::InstallPlan, String> {
 /// `id` は askpass の質問の宛先（接続の id と同じ形）。
 #[tauri::command]
 async fn install_remote(
+    webview: tauri::Webview,
     state: State<'_, AppState>,
     id: String,
     target: String,
 ) -> Result<install::InstallResult, String> {
+    crate::caller::from_main(&webview)?;
     if id.is_empty() || id.len() > 64 {
         return Err("invalid connection id".into());
     }
@@ -168,14 +198,27 @@ async fn install_remote(
 /// 入れている最中の取り消し（「切る」）。待っている ssh の質問を消し、あとで来る質問（ssh のパスワードの聞き直し）も断り、
 /// 転送中の ssh を殺す。入れる処理は `cancelled` で終わる（取得中の curl は終わるのを待つ）。
 #[tauri::command]
-fn install_cancel(state: State<AppState>, id: String) {
+fn install_cancel(
+    webview: tauri::Webview,
+    state: State<AppState>,
+    id: String,
+) -> Result<(), String> {
+    crate::caller::from_main(&webview)?;
     state.askpass.abort_conn(&id);
+    Ok(())
 }
 
 /// ssh の質問（askpass）への答え。`None` は取り消し。
 #[tauri::command]
-fn askpass_reply(state: State<AppState>, request_id: u64, value: Option<String>) {
+fn askpass_reply(
+    webview: tauri::Webview,
+    state: State<AppState>,
+    request_id: u64,
+    value: Option<String>,
+) -> Result<(), String> {
+    crate::caller::from_main(&webview)?;
     state.askpass.reply(request_id, value);
+    Ok(())
 }
 
 /// tauri の設定（tauri.conf.json）。内蔵ブラウザの DevTools（ブラウザのタブの Dialog の `i`。#205）のために tauri の feature `devtools` を入れて
@@ -191,7 +234,7 @@ fn context() -> tauri::Context<tauri::Wry> {
 }
 
 /// macOS：Window `label` の画面（webview）の大きさを、tauri ではなく AppKit の自動リサイズで Window に合わせる。
-/// メインの Window と、クリップボードの履歴の Window（clipboard_popup.rs）に使う。
+/// メインの Window と、クリップボードの履歴の Window（clipboard_popup.rs）と、Detached Window（detached_window.rs）に使う。
 ///
 /// tauri の feature `unstable` では、`WebviewWindow` の webview も子の webview として置かれ、Window の大きさが変わるたびに
 /// tauri が大きさを当て直す。そのとき、tao の知らせた大きさ（物理ピクセル。知らせを作った時点の倍率で直したもの）を、知らせを
@@ -232,7 +275,7 @@ pub(crate) fn fill_window(app: &tauri::AppHandle, label: &str) -> tauri::Result<
 /// メインの Window は見えない状態で作り（tauri.conf.json の `visible: false`）、画面の最初の読み込みが終わってから見せる。
 /// 作った時点で見せると、WKWebView が最初に描くまでの間、Window が白く光る（#594）。
 fn show_main_window(app: &tauri::AppHandle) {
-    if let Some(w) = app.get_window("main") {
+    if let Some(w) = app.get_window(caller::MAIN) {
         if !w.is_visible().unwrap_or(false) {
             let _ = w.show();
         }
@@ -277,16 +320,24 @@ fn main() {
                 menu::on_close(app);
             }
         })
-        // メインの画面の読み込みが終わったら Window を見せる（子の webview＝内蔵ブラウザのタブの読み込みでは見せない）
+        // 画面の読み込みが終わったら Window を見せる（子の webview＝内蔵ブラウザのタブの読み込みでは見せない）。
+        // Detached Window（detached_window.rs）も同じ
         .on_page_load(|webview, payload| {
-            if webview.label() == "main" && matches!(payload.event(), PageLoadEvent::Finished) {
+            if !matches!(payload.event(), PageLoadEvent::Finished) {
+                return;
+            }
+            if webview.label() == caller::MAIN {
                 show_main_window(webview.app_handle());
+            } else {
+                // 殻が作った Detached Window のラベルでなければ、何もしない
+                detached_window::show(webview.app_handle(), webview.label());
             }
         })
         .manage(update::Updates::default())
         .manage(transfer::Transfers::default())
         .manage(browser::Tabs::default())
         .manage(download::Downloads::default())
+        .manage(detached_window::DetachedWindows::default())
         .setup(|app| {
             version::init(app.package_info().version.to_string());
             let handle = app.handle().clone();
@@ -297,7 +348,7 @@ fn main() {
             });
             // macOS：メインの Window の画面の大きさを、Window の大きさに AppKit で合わせる（fill_window）
             #[cfg(target_os = "macos")]
-            fill_window(app.handle(), "main")?;
+            fill_window(app.handle(), caller::MAIN)?;
             // 「ローカル」の kisui のターミナルに渡す PATH を、先にログインシェルに聞いておく（locate.rs）
             locate::warm_up();
             // クリップボードの履歴を読み込み、OS のクリップボードの見張りを始める（clipboard_history.rs）
@@ -339,6 +390,9 @@ fn main() {
             install_remote,
             install_cancel,
             menu::window_close,
+            detached_window::detached_window_open,
+            detached_window::detached_window_close,
+            detached_window::detached_window_focus,
             open_url::open_url_external,
             open_url::browser_resolve_url,
             browser::browser_open,
@@ -385,15 +439,19 @@ fn main() {
         .build(context())
         .expect("failed to build kisui-terminal")
         .run(|app, event| {
-            // メイン Window が閉じたら、隠れている履歴の Window も閉じる（残るとアプリが終わらない）
+            // Main Window が閉じたら、隠れている履歴の Window と、Detached Window も全部閉じる（残るとアプリが終わらない）
             if let RunEvent::WindowEvent {
                 label,
                 event: WindowEvent::Destroyed,
                 ..
             } = &event
             {
-                if label == "main" {
+                if label == caller::MAIN {
                     clipboard_popup::close(app);
+                    detached_window::close_all(app);
+                } else {
+                    // Detached Window が閉じたら、忘れて Main Window の画面に知らせる
+                    detached_window::on_destroyed(app, label);
                 }
             }
             if let RunEvent::Exit = event {
