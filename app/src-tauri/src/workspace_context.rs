@@ -16,7 +16,8 @@ use std::sync::Mutex;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, Webview};
 
-use crate::open_url::{from_main, parse_url};
+use crate::caller::from_main;
+use crate::open_url::parse_url;
 
 /// 覚えるファイル（データのフォルダの中）。
 const FILE: &str = "workspace-context.json";
