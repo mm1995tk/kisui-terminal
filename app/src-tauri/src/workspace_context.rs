@@ -5,7 +5,7 @@
 //!
 //! ファイルは手で書き換えられるので、読むときにも確かめる：ワークスペースの id の形、ワークスペースと項目の数の上限、
 //! 項目 1 つずつ（URL は `parse_url` に通るもの、パスは絶対パスか `~`・`~/…`、どれも制御文字が無く長すぎない）。
-//! 確かめに通らない項目は捨てる。パスが今もフォルダかは、ここでは確かめない（開くときに、そのマシンの `kisui serve` が確かめる）。
+//! 確かめに通らない項目は捨てる（ファイルそのものが読めない・JSON でない・版が違うときは、空にせずに断る。`load`）。パスが今もフォルダかは、ここでは確かめない（開くときに、そのマシンの `kisui serve` が確かめる）。
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -121,22 +121,25 @@ fn valid(item: &Item) -> bool {
     }
 }
 
-/// 覚えた Workspace context を読む。無い・壊れている・版が違うときは空。
+/// 覚えた Workspace context を読む。ファイルが無いときだけ空。
+/// 読めない・JSON でない・版が違うときは、空にせずに断る（`replace` は、読んだものに 1 つのワークスペースの分を入れて
+/// 全部を書き直すので、空として扱うと、次に覚えたときに、ほかのワークスペースの分が全部消える。
+/// 新しい版が書いたファイルを、古い版が消すことにもなる）。
 /// id の形が違うワークスペースと、確かめに通らない項目は捨てる。項目が残らないワークスペースも出さない。
-pub fn load(path: &Path) -> Stored {
+pub fn load(path: &Path) -> Result<Stored, String> {
     let text = match fs::read(path) {
         Ok(b) => b,
-        Err(e) if e.kind() == ErrorKind::NotFound => return Stored::new(),
-        Err(e) => {
-            eprintln!("kisui-terminal: cannot read {}: {e}", path.display());
-            return Stored::new();
-        }
+        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(Stored::new()),
+        Err(e) => return Err(format!("cannot read {}: {e}", path.display())),
     };
-    let Ok(f) = serde_json::from_slice::<LoadedFile>(&text) else {
-        return Stored::new();
-    };
+    let f = serde_json::from_slice::<LoadedFile>(&text)
+        .map_err(|e| format!("{} is not valid: {e}", path.display()))?;
     if f.version != FORMAT_VERSION {
-        return Stored::new();
+        return Err(format!(
+            "{} has format version {} (this kisui-terminal reads version {FORMAT_VERSION})",
+            path.display(),
+            f.version
+        ));
     }
     let mut out = Stored::new();
     for (id, raw) in f.workspaces {
@@ -156,7 +159,7 @@ pub fn load(path: &Path) -> Stored {
             out.insert(id, items);
         }
     }
-    out
+    Ok(out)
 }
 
 /// 覚える（自分だけが読めるファイル。書きかけを残さないよう、別の名前に書いてから置き換える）。
@@ -171,6 +174,7 @@ fn save(path: &Path, all: &Stored) -> std::io::Result<()> {
 
 /// ワークスペース workspace の項目を items に置き換えて覚える（空なら、そのワークスペースの分を消す）。
 /// ほかのワークスペースの分は、ファイルから読み直したものを残す。確かめに通らなければ、何も書かずに断る。
+/// 今のファイルを読めないとき（`load` が断るとき）も、何も書かずに断る（ファイルは元のまま残る）。
 pub fn replace(path: &Path, workspace: &str, items: Vec<Item>) -> Result<(), String> {
     if !valid_workspace(workspace) {
         return Err("invalid workspace".into());
@@ -182,7 +186,7 @@ pub fn replace(path: &Path, workspace: &str, items: Vec<Item>) -> Result<(), Str
         return Err("invalid item".into());
     }
     let _writing = WRITING.lock().unwrap_or_else(|e| e.into_inner());
-    let mut all = load(path);
+    let mut all = load(path)?;
     if items.is_empty() {
         all.remove(workspace);
     } else {
@@ -201,7 +205,7 @@ pub fn replace(path: &Path, workspace: &str, items: Vec<Item>) -> Result<(), Str
 #[tauri::command]
 pub fn workspace_context_load(app: AppHandle, webview: Webview) -> Result<Stored, String> {
     from_main(&webview)?;
-    Ok(load(&path(&app)?))
+    load(&path(&app)?)
 }
 
 /// ワークスペース 1 つの Workspace context を覚える（そのワークスペースの分を丸ごと置き換える）。
@@ -251,7 +255,7 @@ mod tests {
     fn round_trip_in_a_private_file() {
         let d = temp_dir("rt");
         let p = d.join("sub").join(FILE);
-        assert_eq!(load(&p), Stored::new());
+        assert_eq!(load(&p), Ok(Stored::new()));
         let one = vec![
             url("https://example.com/docs", "Docs"),
             dir("@local", "/srv/data", ""),
@@ -260,7 +264,7 @@ mod tests {
         let two = vec![url("http://localhost:3000/", "")];
         replace(&p, WS, one.clone()).unwrap();
         replace(&p, WS2, two.clone()).unwrap();
-        let got = load(&p);
+        let got = load(&p).unwrap();
         assert_eq!(got.get(WS), Some(&one));
         assert_eq!(got.get(WS2), Some(&two));
         #[cfg(unix)]
@@ -272,7 +276,7 @@ mod tests {
         }
         // 空にすると、そのワークスペースの分だけ消える
         replace(&p, WS, Vec::new()).unwrap();
-        let got = load(&p);
+        let got = load(&p).unwrap();
         assert_eq!(got.get(WS), None);
         assert_eq!(got.get(WS2), Some(&two));
         let _ = fs::remove_dir_all(&d);
@@ -350,10 +354,6 @@ mod tests {
         let d = temp_dir("edited");
         fs::create_dir_all(&d).unwrap();
         let p = d.join(FILE);
-        fs::write(&p, "{").unwrap();
-        assert_eq!(load(&p), Stored::new());
-        fs::write(&p, r#"{"version":99,"workspaces":{}}"#).unwrap();
-        assert_eq!(load(&p), Stored::new());
         fs::write(
             &p,
             r#"{"version":1,"workspaces":{
@@ -373,7 +373,7 @@ mod tests {
             }}"#,
         )
         .unwrap();
-        let got = load(&p);
+        let got = load(&p).unwrap();
         assert_eq!(got.len(), 1);
         assert_eq!(
             got.get(WS),
@@ -394,7 +394,7 @@ mod tests {
             ),
         )
         .unwrap();
-        assert_eq!(load(&p).get(WS).map(Vec::len), Some(MAX_ITEMS));
+        assert_eq!(load(&p).unwrap().get(WS).map(Vec::len), Some(MAX_ITEMS));
         let _ = fs::remove_dir_all(&d);
     }
 
@@ -414,7 +414,40 @@ mod tests {
                 .collect()
         )
         .is_err());
-        assert_eq!(load(&p).get(WS), Some(&vec![url("https://a.example/", "")]));
+        assert_eq!(
+            load(&p).unwrap().get(WS),
+            Some(&vec![url("https://a.example/", "")])
+        );
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_file_that_cannot_be_read_is_never_replaced() {
+        let d = temp_dir("unreadable");
+        fs::create_dir_all(&d).unwrap();
+        let p = d.join(FILE);
+        let add = || replace(&p, WS, vec![url("https://a.example/", "")]);
+        // JSON でない・版が違う：読むのも覚えるのも断り、ファイルは元のまま
+        for body in [
+            "{",
+            r#"{"version":99,"workspaces":{"gabcdefghij":[{"kind":"memo","text":"x"}]}}"#,
+        ] {
+            fs::write(&p, body).unwrap();
+            assert!(load(&p).is_err(), "{body}");
+            assert!(add().is_err(), "{body}");
+            assert!(replace(&p, WS, Vec::new()).is_err(), "{body}");
+            assert_eq!(fs::read_to_string(&p).unwrap(), body);
+        }
+        // 読めない（ここでは、同じ名前のフォルダ）：同じく断り、置き換えない
+        fs::remove_file(&p).unwrap();
+        fs::create_dir(&p).unwrap();
+        assert!(load(&p).is_err());
+        assert!(add().is_err());
+        assert!(p.is_dir());
+        // ファイルが無いときだけ、空として始められる
+        fs::remove_dir(&p).unwrap();
+        assert_eq!(load(&p), Ok(Stored::new()));
+        add().unwrap();
         let _ = fs::remove_dir_all(&d);
     }
 }
