@@ -113,7 +113,7 @@ func probeRepoState(root string, prev repoProbe, askPR bool) repoProbe {
 	p.conflicts = conflictFiles(root)
 	p.base = defaultBranch(root)
 	if p.base != "" && p.head != "" {
-		if out, err := run(root, nil, "git", "rev-list", "--count", p.base+"..HEAD"); err == nil {
+		if out, err := run(root, nil, "git", "rev-list", "--count", "--end-of-options", p.base+"..HEAD"); err == nil {
 			p.ahead, _ = strconv.Atoi(strings.TrimSpace(string(out)))
 		}
 	}
@@ -146,9 +146,13 @@ func conflictFiles(root string) []string {
 }
 
 // defaultBranch is the branch pull requests usually go to, as a revision.
+// The name the repository's origin/HEAD points to is used only when it is a
+// valid branch name (branchName), since it goes to git as an argument.
 func defaultBranch(root string) string {
 	if out, err := run(root, nil, "git", "symbolic-ref", "--short", "refs/remotes/origin/HEAD"); err == nil {
-		return strings.TrimSpace(string(out))
+		if name := strings.TrimSpace(string(out)); branchName(name) {
+			return name
+		}
 	}
 	for _, r := range []string{"origin/main", "origin/master", "main", "master"} {
 		if _, err := run(root, nil, "git", "rev-parse", "--verify", "-q", r); err == nil {
