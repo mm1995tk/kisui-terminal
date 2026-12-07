@@ -82,19 +82,6 @@ export function placeIn(
   };
 }
 
-/** 同じ場所か（変わったときだけ殻に送る）。viewport の大きさが変わったときも、殻が決め直せるように送る。 */
-export function samePlace(a: Placement | null, b: Placement | null): boolean {
-  if (a === null || b === null) return a === b;
-  return (
-    a.x === b.x &&
-    a.y === b.y &&
-    a.w === b.w &&
-    a.h === b.h &&
-    a.vw === b.vw &&
-    a.vh === b.vh
-  );
-}
-
 /**
  * ページの上に浮かべる（縮めずに、ページの上に重ねる）ものが、ページを出す場所に重なっているか。
  * 重なっていれば、画面（メインの webview）をページより前に出し、ページはすりガラス越しに見せる（BrowserArea.tsx）。

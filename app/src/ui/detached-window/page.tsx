@@ -16,9 +16,9 @@ import { onCleanup, onMount, type JSX } from "solid-js";
 
 import {
   pagePlacement,
-  samePlacement,
   type DetachedPageOs,
 } from "../../features/browser/detachedPage.ts";
+import { samePlace } from "../../features/browser/placement.ts";
 import type { Placement } from "../../features/browser/os.ts";
 
 /**
@@ -45,7 +45,7 @@ export function DetachedWindowPage(props: {
         { x: r.left, y: r.top, w: r.width, h: r.height },
         { w: window.innerWidth, h: window.innerHeight },
       );
-      if (!again && samePlacement(placed, b)) return;
+      if (!again && samePlace(placed, b)) return;
       placed = b;
       os.placePage(b).catch(() => {
         // この Window にページが無い（まだ移っていない・タブを持っていない）。置かれた知らせ（onPageHeld）で置き直す

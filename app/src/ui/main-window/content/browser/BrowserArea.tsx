@@ -19,6 +19,7 @@ import {
   type JSX,
 } from "solid-js";
 
+import { samePlace } from "../../../../features/browser/placement.ts";
 import type { InterceptKey } from "../../../../features/commands/commands.ts";
 import { Button } from "../../../components/Button.tsx";
 import { usePorts } from "../../../ports.ts";
@@ -28,7 +29,6 @@ import {
   OVERLAY_SELECTORS,
   pageBounds,
   placeIn,
-  samePlace,
   type Bounds,
   type Placement,
 } from "./overlay.ts";

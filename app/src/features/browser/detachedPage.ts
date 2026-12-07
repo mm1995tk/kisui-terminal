@@ -46,16 +46,3 @@ export function pagePlacement(
     vh: Math.round(viewport.h),
   };
 }
-
-/** 同じ場所か（変わったときだけ殻に送る）。 */
-export function samePlacement(a: Placement | null, b: Placement): boolean {
-  return (
-    a !== null &&
-    a.x === b.x &&
-    a.y === b.y &&
-    a.w === b.w &&
-    a.h === b.h &&
-    a.vw === b.vw &&
-    a.vh === b.vh
-  );
-}
