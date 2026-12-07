@@ -23,7 +23,9 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
+	"unicode"
 
 	"github.com/mm1995tk/kisui-terminal/config"
 	"github.com/mm1995tk/kisui-terminal/internal/term"
@@ -34,6 +36,36 @@ import (
 // shell（上の決まり）を受けられる印。古い serve は workspace.create と term.restart の shell を知らずに無視するので、
 // Window はこれを見てから送る。
 const CapCreateShell = "workspace.create.shell"
+
+// CapCreateRequireDir は session.hello の capabilities に入れる、workspace.create の requireDir（dir のフォルダでだけ始め、
+// 使えなければ断る。#607）を受けられる印。古い serve は requireDir を知らずに無視し、dir が使えないと黙って start_dir で始めるので、
+// Window はこれを見てから送る（印が無ければ、パスを開く操作を出さない）。
+const CapCreateRequireDir = "workspace.create.requireDir"
+
+// maxRequiredDir は、requireDir のときの dir の長さの上限（バイト。Window が覚えるパスの上限と同じ）。
+const maxRequiredDir = 4096
+
+// requiredDir は、workspace.create の requireDir のときの dir を確かめて、始めるフォルダ（絶対パス）にする。
+// ~ と ~/x はこのマシンのホーム。空・~user の形・相対パス・制御文字入り・長すぎるもの・フォルダでないものは、invalid_params で断る
+// （data は {reason: "dir", why}。why は "form"（形が違う）か "missing"（フォルダが無い・フォルダでない）。Window がその理由を出す）。
+func requiredDir(v string) (string, *rpc.Error) {
+	refuse := func(why, text string) (string, *rpc.Error) {
+		e := rpc.Errorf(rpc.CodeInvalidParams, "cannot start a terminal in the folder: %s", text)
+		e.Data, _ = json.Marshal(map[string]any{"reason": "dir", "why": why})
+		return "", e
+	}
+	if v == "" || len(v) > maxRequiredDir || strings.ContainsFunc(v, unicode.IsControl) {
+		return refuse("form", "the path is empty, too long, or has a control character")
+	}
+	dir, ok := config.ExpandHome(v)
+	if !ok || !filepath.IsAbs(dir) {
+		return refuse("form", "the path is not an absolute path (only ~ and ~/… are expanded)")
+	}
+	if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
+		return refuse("missing", "there is no such folder, or it is not a folder")
+	}
+	return dir, nil
+}
 
 // defaults は、最後に読めた [server] の start_dir と shell（machineDefaults が持つ）。
 type defaults struct {

@@ -18,6 +18,8 @@ import type {
   ShellApi,
 } from "./sessions/shell.ts";
 import type { TermDefaults } from "./sessions/termDefaults.ts";
+import type { ContextItem } from "./workspace-context/items.ts";
+import type { WorkspaceContextOs } from "./workspace-context/store.ts";
 import type { ProxyFlow, Workspace } from "../infrastructure/rpc/protocol.ts";
 
 // node では solid-js がサーバー用（反応しない作り）に解決されるので、ブラウザー用に向け直す
@@ -402,6 +404,19 @@ function fakeBrowser(
   return { os, calls, loadFailed, loading, escape, history };
 }
 
+/** Workspace context（#607）を覚える殻の代わり。覚えたものを saved に持つ。 */
+function fakeContext() {
+  const saved: Record<string, ContextItem[]> = {};
+  const os: WorkspaceContextOs = {
+    load: async () => structuredClone(saved),
+    save: async (workspace, items) => {
+      if (items.length > 0) saved[workspace] = [...items];
+      else delete saved[workspace];
+    },
+  };
+  return { os, saved };
+}
+
 function memoryStore(): KeyValueStore & { map: Map<string, string> } {
   const map = new Map<string, string>();
   return {
@@ -429,6 +444,7 @@ function start(opts: {
 }) {
   const shell = fakeShell(opts.serves ?? {});
   const browser = fakeBrowser(opts.stored);
+  const context = fakeContext();
   const store = opts.store ?? memoryStore();
   /** 画面の側に頼まれたこと（届いた順） */
   const ui: string[] = [];
@@ -481,6 +497,7 @@ function start(opts: {
     },
     exportFile: async () => null,
     clipboardHistory: async () => [],
+    workspaceContext: context.os,
     dbConfig: {
       list: async () => ({ local: [], fixed: [] }),
       edit: async () => ({ local: [], fixed: [] }),
@@ -517,6 +534,7 @@ function start(opts: {
     loading: browser.loading,
     escape: browser.escape,
     history: browser.history,
+    context: context.saved,
   };
 }
 
@@ -1596,5 +1614,138 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     assert.notEqual(f.sessions.states()[LOCAL]?.kind, "connected");
     assert.equal(f.pages.shownBrowserTab()?.proxy, undefined);
     assert.equal(f.proxy.panel(), undefined);
+  });
+  it("Workspace context（#607）：リーダーの r で今のワークスペースの一覧を開き、足す・消すと殻が覚える", async () => {
+    const { f, context } = start({
+      serves: { [LOCAL]: { ids: ["a"], focus: "a" } },
+    });
+    await settle();
+    const gid = f.workspaces.currentGws()!.id;
+    f.commands.runCommand({ id: "workspaceContext.open" });
+    await settle();
+    assert.equal(f.workspaceContext.dialog()?.id, gid);
+    // そのワークスペースのマシンを、パスのマシンに選んでおく
+    assert.equal(f.workspaceContext.dialog()?.machine, LOCAL);
+    assert.deepEqual(f.workspaceContext.items(), []);
+    const url = {
+      kind: "url",
+      url: "https://example.com/docs",
+      title: "Docs",
+    } as const;
+    const dir = {
+      kind: "path",
+      machine: LOCAL,
+      path: "~/work",
+      title: "",
+    } as const;
+    assert.equal(await f.workspaceContext.add(url), undefined);
+    assert.equal(await f.workspaceContext.add(dir), undefined);
+    assert.deepEqual(f.workspaceContext.items(), [url, dir]);
+    assert.deepEqual(context[gid], [url, dir]);
+    assert.equal(await f.workspaceContext.remove(url), undefined);
+    assert.deepEqual(context[gid], [dir]);
+    // 閉じて開き直すと、覚えたものが出る
+    f.workspaceContext.closeDialog();
+    assert.equal(f.workspaceContext.dialog(), null);
+    f.commands.runCommand({ id: "workspaceContext.open" });
+    await settle();
+    assert.deepEqual(f.workspaceContext.items(), [dir]);
+  });
+
+  it("Workspace context：URL は、内蔵ブラウザが有効ならそのワークスペースの新しい Browser tab で開き、o と、無効なときは OS のブラウザで開く。コピーは URL をクリップボードに入れる", async () => {
+    const item = {
+      kind: "url",
+      url: "https://example.com/docs",
+      title: "",
+    } as const;
+    const on = start({
+      serves: { [LOCAL]: { ids: ["a"], focus: "a" } },
+      browser: true,
+    });
+    await settle();
+    const gid = on.f.workspaces.currentGws()!.id;
+    on.f.workspaceContext.openDialog();
+    on.f.workspaceContext.open(item);
+    await settle();
+    assert.equal(on.f.workspaceContext.dialog(), null);
+    assert.equal(on.f.pages.shownBrowserTab()?.url, item.url);
+    assert.ok(
+      on.f.workspaces
+        .gws()
+        .list.find((g) => g.id === gid)
+        ?.tabs.some((t) => t.kind === "browser"),
+    );
+    assert.ok(!on.ui.some((x) => x.startsWith("openUrl ")));
+    // o は、内蔵ブラウザが有効でも OS のブラウザ
+    on.f.workspaceContext.openDialog();
+    on.f.workspaceContext.open(item, true);
+    await settle();
+    assert.ok(on.ui.includes(`openUrl ${LOCAL} ${item.url}`));
+    on.f.workspaceContext.openDialog();
+    on.f.workspaceContext.copy(item);
+    await settle();
+    assert.ok(on.ui.includes(`copy ${item.url}`));
+
+    const off = start({ serves: { [LOCAL]: { ids: ["a"], focus: "a" } } });
+    await settle();
+    off.f.workspaceContext.openDialog();
+    off.f.workspaceContext.open(item);
+    await settle();
+    assert.ok(off.ui.includes(`openUrl ${LOCAL} ${item.url}`));
+  });
+
+  it("Workspace context：パスは、そのマシンの新しい Terminal tab を、そのフォルダでだけ始める指定（requireDir）で開く。古い kisui serve のマシンには送らない", async () => {
+    const { f, serve } = start({
+      serves: {
+        [LOCAL]: {
+          ids: ["a"],
+          focus: "a",
+          capabilities: ["workspace.create.requireDir"],
+        },
+        old: { ids: ["o"], focus: "o" },
+      },
+    });
+    await settle();
+    f.sessions.openAdd();
+    f.sessions.submitAdd("old", "");
+    await settle();
+    const gid = f.workspaces.currentGws()!.id;
+    const dir = (machine: string) =>
+      ({ kind: "path", machine, path: "~/work", title: "" }) as const;
+
+    f.workspaceContext.openDialog();
+    assert.equal(f.workspaceContext.cannotDo(dir(LOCAL), "open"), null);
+    f.workspaceContext.open(dir(LOCAL));
+    await settle();
+    // 今のタブの cwd（from）も、今のタブのフォルダも付けない
+    assert.deepEqual(serve(LOCAL).created, [
+      { dir: "~/work", requireDir: true },
+    ]);
+    // 作ったタブは、一覧を開いたワークスペースに入る
+    assert.equal(
+      f.workspaces.gws().list.find((g) => g.id === gid)?.tabs.length,
+      2,
+    );
+
+    // 古い kisui serve（印が無い）・今のマシンの一覧に無いマシン：開く操作ができず、何も送らない
+    f.workspaceContext.openDialog();
+    for (const m of ["old", "gone"]) {
+      assert.notEqual(f.workspaceContext.cannotDo(dir(m), "open"), null, m);
+      f.workspaceContext.open(dir(m));
+      await settle();
+      assert.notEqual(f.workspaceContext.dialog(), null, m);
+    }
+    assert.deepEqual(serve("old").created, []);
+  });
+
+  it("Workspace context：ワークスペースが無ければ、一覧を開かずに、できないことを伝える", async () => {
+    const { f } = start({ serves: { [LOCAL]: { ids: ["a"], focus: "a" } } });
+    await settle();
+    await f.workspaces.closeWorkspace(f.workspaces.currentGws()!.id);
+    await settle();
+    assert.equal(f.workspaces.currentGws(), undefined);
+    f.commands.runCommand({ id: "workspaceContext.open" });
+    assert.equal(f.workspaceContext.dialog(), null);
+    assert.notEqual(f.focusError(), null);
   });
 });

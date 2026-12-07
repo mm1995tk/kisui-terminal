@@ -1008,6 +1008,77 @@ export const en = {
   "err.bookmarks.firefoxPermission":
     "Could not read the Firefox bookmarks: {reason} ({path}). Add kisui-terminal in System Settings > Privacy & Security > Full Disk Access.",
   "err.bookmarks.save": "Could not save the bookmarks",
+  // Workspace context（#607）
+  "leader.workspaceContext": "Workspace context",
+  "cannot.workspaceContext.title": "Cannot open the Workspace context",
+  "cannot.workspaceContext.noWorkspace":
+    "There is no workspace. A Workspace context belongs to a workspace.",
+  "place.workspaceContext.title": "Workspace context",
+  "place.workspaceContext.lead":
+    "Keys in the Workspace context list (r in the leader): the URLs and folders registered to this workspace.",
+  "place.workspaceContext.open":
+    "Open: a URL in a new browser tab of this workspace (the OS browser when the built-in browser is off), a folder in a new terminal tab on its machine",
+  "place.workspaceContext.external": "Open the URL in the OS browser",
+  "place.workspaceContext.copy": "Copy the URL or the path",
+  "place.workspaceContext.add": "Add a URL or a folder",
+  "place.workspaceContext.remove": "Delete the selected item",
+  "workspaceContext.title": "Workspace context",
+  "workspaceContext.lead": "URLs and folders registered to workspace {name}.",
+  "workspaceContext.list": "Items of the Workspace context",
+  "workspaceContext.kind.url": "URL",
+  "workspaceContext.kind.path": "Folder",
+  "workspaceContext.machineGone": "{machine} (not in the machine list)",
+  "workspaceContext.empty.none":
+    "Nothing is registered yet. Press a to add a URL or a folder.",
+  "workspaceContext.empty.loading": "Loading…",
+  "workspaceContext.empty.failed": "Could not read the Workspace context",
+  "workspaceContext.confirmRemove": "Delete {name}? y: delete, n: cancel",
+  "workspaceContext.keys.open": "open",
+  "workspaceContext.keys.external": "open in OS browser",
+  "workspaceContext.keys.copy": "copy",
+  "workspaceContext.keys.remove": "delete",
+  "workspaceContext.keys.add": "add",
+  "workspaceContext.foot.selected": "Selected item",
+  "workspaceContext.foot.list": "List",
+  "workspaceContext.foot.adding": "Adding an item",
+  "workspaceContext.foot.confirming": "Deleting an item",
+  "workspaceContext.add.lead":
+    "Type a URL (http:// or https://) or the path of a folder (an absolute path, or one that starts with ~/). Enter adds it, Esc cancels.",
+  "workspaceContext.add.entry": "URL or path",
+  "workspaceContext.add.entryPlaceholder":
+    "https://example.com/docs  or  ~/work/another-repo",
+  "workspaceContext.add.title": "Title (optional)",
+  "workspaceContext.add.titlePlaceholder": "The name shown in the list",
+  "workspaceContext.add.machine": "Machine of the folder",
+  "workspaceContext.err.empty": "Type a URL or a path",
+  "workspaceContext.err.control":
+    "A URL, a path and a title cannot have control characters",
+  "workspaceContext.err.long": "The URL or the path is too long",
+  "workspaceContext.err.url":
+    "Type a URL that starts with http:// or https://, or a path that starts with / or ~/",
+  "workspaceContext.err.userinfo":
+    "A URL with a user name or a password cannot be registered",
+  "workspaceContext.err.path":
+    "Type the path as an absolute path, or one that starts with ~/ (a relative path and ~user cannot be registered)",
+  "workspaceContext.err.titleLong":
+    "The title is too long (at most {max} characters)",
+  "workspaceContext.err.noMachine": "Choose the machine of the folder",
+  "workspaceContext.err.full":
+    "A workspace can have at most {max} items. Delete one first.",
+  "workspaceContext.err.save": "Could not save the Workspace context: {error}",
+  "workspaceContext.err.gone": "The workspace has been closed",
+  "workspaceContext.cant.externalPath":
+    "A folder cannot be opened in the OS browser. Enter opens it in a terminal tab.",
+  "workspaceContext.cant.noMachine":
+    "{machine} is not in the machine list, so the folder cannot be opened. Add the machine in the machine dialog (leader m).",
+  "workspaceContext.cant.disconnected":
+    "{machine} is not connected, so the folder cannot be opened",
+  "workspaceContext.cant.oldServe":
+    "The kisui serve of {machine} is too old to open a folder. Update kisui-terminal there.",
+  "err.term.dirMissing":
+    "{dir} is not a folder on that machine, so the terminal tab was not opened",
+  "err.term.dirForm":
+    "{dir} is not a path that can be opened on that machine (an absolute path, ~ or ~/…), so the terminal tab was not opened",
   "err.devtools": "Could not open DevTools",
   "find.label": "Find in page",
   "find.placeholder": "Find in page",

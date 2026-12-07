@@ -5,6 +5,7 @@ import { changesKey } from "../changes/keys.ts";
 import { bookmarkKey } from "../browser/bookmarks.ts";
 import { historyKey } from "../clipboard/history.ts";
 import { machineKey, pickerKey } from "../sessions/machineList.ts";
+import { contextKey } from "../workspace-context/items.ts";
 import { dbPickerKey } from "../db/pickerKeys.ts";
 import {
   basicHints,
@@ -98,6 +99,12 @@ describe("場所のキーの表は、その場所の判定と合っている", (
     for (const r of placeKeys().dbPicker.rows)
       for (const p of r.probes)
         assert.notEqual(dbPickerKey(ev(p)), null, `${r.keys}: ${p}`);
+  });
+
+  it("Workspace context の一覧（#607）：表のキーは、どれも判定が受ける", () => {
+    for (const r of placeKeys().workspaceContext.rows)
+      for (const p of r.probes)
+        assert.notEqual(contextKey(ev(p)), null, `${r.keys}: ${p}`);
   });
 
   it("ブックマークの一覧・クリップボードの履歴：表のキーは、絞り込みが空のとき、どれも判定が受ける", () => {

@@ -49,6 +49,7 @@ describe("一覧の Dialog のスクロール", () => {
       "main-window/db/DbHistoryDialog.tsx",
       "main-window/mascot/MascotDialog.tsx",
       "main-window/content/browser/BookmarkDialog.tsx",
+      "main-window/workspace-context/WorkspaceContextDialog.tsx",
       "main-window/sidebar/db-tree/DbSchemaPicker.tsx",
       "modules/clipboard-history/HistoryPanel.tsx",
     ];

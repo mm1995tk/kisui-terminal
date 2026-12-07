@@ -71,6 +71,7 @@ import { DbDialogs } from "./db/DbDialogs.tsx";
 import { SessionDialogs } from "./sessions/SessionDialogs.tsx";
 import { FileTreeDialogs } from "./sidebar/file-tree/FileTreeDialogs.tsx";
 import { TabWindows } from "./tab-window/TabWindows.tsx";
+import { WorkspaceContextDialog } from "./workspace-context/WorkspaceContextDialog.tsx";
 
 /**
  * 起動したら、先に手元の設定ファイルの [[gui.machines]] を読む。間違いがあれば、場所・行・理由だけを出して、ほかは何もしない
@@ -200,6 +201,7 @@ function MainWindow(props: {
     pages,
     db,
     bookmarks,
+    workspaceContext,
     downloads,
     tabs,
     scale,
@@ -498,6 +500,24 @@ function MainWindow(props: {
           onDelete={bookmarks.deleteBookmark}
           onCancel={bookmarks.closeDialog}
         />
+      </Show>
+      <Show when={workspaceContext.dialog()} keyed>
+        {(d) => (
+          <WorkspaceContextDialog
+            name={d.name}
+            items={workspaceContext.items()}
+            failed={workspaceContext.failed()}
+            machines={workspaceContext.machines()}
+            defaultMachine={d.machine}
+            machineOf={workspaceContext.machineOf}
+            cannotDo={workspaceContext.cannotDo}
+            onOpen={workspaceContext.open}
+            onCopy={workspaceContext.copy}
+            onAdd={workspaceContext.add}
+            onRemove={workspaceContext.remove}
+            onCancel={workspaceContext.closeDialog}
+          />
+        )}
       </Show>
       <ClipboardDialog />
       <ClipboardHistoryDialog />
