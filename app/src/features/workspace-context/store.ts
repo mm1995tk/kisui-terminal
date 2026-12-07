@@ -397,8 +397,11 @@ export function createWorkspaceContext(deps: {
     async addMemo(title: string): Promise<string | undefined> {
       const made = memoFromEntry(title);
       if ("error" in made) return made.error;
+      const at = shown;
       const why = await add(made.item);
       if (why) return why;
+      // 覚える間に Dialog が閉じた（開き直した）なら、書き始めない（あとで開いたワークスペースで開かないため。メモは一覧に残る）
+      if (shown !== at) return undefined;
       const r = await openMemo(made.item, "edit");
       return r.kind === "error" ? r.error : undefined;
     },

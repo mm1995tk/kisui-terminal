@@ -330,6 +330,36 @@ describe("Workspace context のメモ（#612）", () => {
     assert.equal(ctx.dialog(), null);
   });
 
+  it("メモを覚える間に Dialog を閉じて開き直したら、書き始めない（メモは残る）", async () => {
+    const fake = slowOs([A]);
+    let saveDone: (() => void) | undefined;
+    const save = fake.os.save;
+    fake.os.save = (workspace, items) =>
+      new Promise((resolve) => {
+        saveDone = () => resolve(save(workspace, items));
+      });
+    let asked = 0;
+    fake.os.memo = async () => {
+      asked++;
+      return { kind: "run", argv: ["/bin/sh"] };
+    };
+    const ran: [string, string[]][] = [];
+    const ctx = start(fake.os, { ran });
+    ctx.openDialog();
+    await settle();
+    const adding = ctx.addMemo("手順");
+    await settle();
+    ctx.closeDialog();
+    ctx.openDialog();
+    await settle();
+    saveDone?.();
+    assert.equal(await adding, undefined);
+    assert.equal(fake.saved[GID][1]?.title, "手順");
+    assert.equal(asked, 0);
+    assert.deepEqual(ran, []);
+    assert.notEqual(ctx.dialog(), null);
+  });
+
   it("プレビューのコマンドが無ければ、中身を整えて返し、一覧は閉じない", async () => {
     const memo: ContextItem = {
       kind: "memo",
