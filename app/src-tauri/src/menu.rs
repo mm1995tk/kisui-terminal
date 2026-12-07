@@ -105,7 +105,7 @@ enum CloseAction {
 /// - Main Window（と、フォーカスのある Window が分からないとき）：画面に任せる。
 /// - Detached Window：Window を丸ごと閉じない（閉じるとタブも閉じる。何を閉じるかは、移すタブの種類ごとに決める。#606）。
 ///   今は何もしない。Main Window の画面にも送らない（送ると、見えていない Main Window のペインが閉じる）。
-/// - ほかの Window（クリップボードの履歴の Window）：今までどおりその Window を閉じる。
+/// - ほかの Window（クリップボードの履歴の Window）：その Window を閉じる。
 fn close_action(focused: Option<&str>, is_detached: impl FnOnce(&str) -> bool) -> CloseAction {
     match focused {
         None => CloseAction::AskMain,
