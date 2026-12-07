@@ -10,7 +10,7 @@
 //! メモ（#612）は Markdown のファイルで、同じデータのフォルダの `workspace-context-memos/<id>.md` に置く（フォルダは 0700、ファイルは 0600）。
 //! 項目はメモを id（`m` と 16 進の 16 字）で指し、パスを持たない（ファイルの場所は id から決まる）。保存ファイルを手で書き換えても、
 //! 手元の PC のほかのファイルを指せないようにするため。メモのファイルを開くときは、id の形・普通のファイルであること
-//! （シンボリックリンクはたどらない。`O_NOFOLLOW`。ハードリンクも断る）・大きさの上限を確かめる（`open_memo`）。
+//! （シンボリックリンクはたどらない。`O_NOFOLLOW`。ハードリンクも断る）・大きさの上限（中身を読む・プレビューするときだけ）を確かめる（`open_memo`）。
 //! メモを足した項目を覚えるときに空のファイルを作り、どのワークスペースからも指されなくなったメモのファイルは消す（`replace`）。
 //! 書くのは手元のマシンのペインの `$EDITOR`、プレビューは `[gui.context] preview` のコマンド（無ければ、`$EDITOR` が shj なら
 //! `shj --preview`、どちらでもなければ中身の文字を画面が一覧の中に出す）。どれも、ペインで動かすコマンド（argv）をここで作り、
@@ -178,8 +178,9 @@ fn memo_ids(all: &Stored) -> BTreeSet<String> {
 
 /// メモのファイルを開く（create なら、無ければ空のファイルを 0600 で作る。中身は消さない）。
 /// id の形・メモのフォルダが本物のフォルダであること（シンボリックリンクでない）・ファイルが普通のファイルであること
-/// （シンボリックリンクはたどらない。ハードリンクも断る）・大きさの上限を確かめる。開いたファイルを返す。
-fn open_memo(dir: &Path, id: &str, create: bool) -> Result<fs::File, String> {
+/// （シンボリックリンクはたどらない。ハードリンクも断る）を確かめる。limit なら、大きさの上限も確かめる（中身を読む・プレビューするとき。
+/// 書くときは見ない：上限を超えたメモも、$EDITOR で開いて小さくできるように）。開いたファイルを返す。
+fn open_memo(dir: &Path, id: &str, create: bool, limit: bool) -> Result<fs::File, String> {
     use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
     if !valid_memo_id(id) {
         return Err("invalid memo id".into());
@@ -214,7 +215,7 @@ fn open_memo(dir: &Path, id: &str, create: bool) -> Result<fs::File, String> {
     if m.nlink() != 1 {
         return Err(format!("{} has another name (a hard link)", p.display()));
     }
-    if m.len() > MAX_MEMO {
+    if limit && m.len() > MAX_MEMO {
         return Err(format!(
             "{} is too large (at most {} KiB)",
             p.display(),
@@ -309,7 +310,7 @@ pub fn replace(path: &Path, workspace: &str, items: Vec<Item>) -> Result<(), Str
     for i in &items {
         if let Item::Memo { id, .. } = i {
             if !before.contains(id) {
-                open_memo(&dir, id, true)?;
+                open_memo(&dir, id, true, true)?;
             }
         }
     }
@@ -494,7 +495,7 @@ fn open_memo_for(
         return Err("the memo is not in the Workspace context".into());
     }
     let dir = memo_dir(path);
-    let mut f = open_memo(&dir, id, true)?;
+    let mut f = open_memo(&dir, id, true, mode == MemoMode::Preview)?;
     let file = memo_file(&dir, id);
     let file = file
         .to_str()
@@ -821,33 +822,35 @@ mod tests {
         symlink(&secret, memo_file(&dir, MEMO)).unwrap();
         assert!(replace(&p, WS, vec![memo(MEMO, "")]).is_err());
         assert_eq!(load(&p), Ok(Stored::new()));
-        assert!(open_memo(&dir, MEMO, false).is_err());
-        assert!(open_memo(&dir, MEMO, true).is_err());
+        assert!(open_memo(&dir, MEMO, false, true).is_err());
+        assert!(open_memo(&dir, MEMO, true, true).is_err());
         assert_eq!(fs::read_to_string(&secret).unwrap(), "secret");
         fs::remove_file(memo_file(&dir, MEMO)).unwrap();
         // ハードリンクも断る
         fs::hard_link(&secret, memo_file(&dir, MEMO)).unwrap();
-        assert!(open_memo(&dir, MEMO, false).is_err());
+        assert!(open_memo(&dir, MEMO, false, true).is_err());
         fs::remove_file(memo_file(&dir, MEMO)).unwrap();
         // フォルダも断る
         fs::create_dir(memo_file(&dir, MEMO)).unwrap();
-        assert!(open_memo(&dir, MEMO, false).is_err());
+        assert!(open_memo(&dir, MEMO, false, true).is_err());
         fs::remove_dir(memo_file(&dir, MEMO)).unwrap();
         // 大きすぎるもの
         fs::write(memo_file(&dir, MEMO), vec![b'x'; MAX_MEMO as usize + 1]).unwrap();
-        assert!(open_memo(&dir, MEMO, false).is_err());
+        assert!(open_memo(&dir, MEMO, false, true).is_err());
+        // 書くとき（limit でない）は、大きさを見ない（$EDITOR で開いて小さくできるように）
+        assert!(open_memo(&dir, MEMO, false, false).is_ok());
         fs::write(memo_file(&dir, MEMO), vec![b'x'; MAX_MEMO as usize]).unwrap();
-        assert!(open_memo(&dir, MEMO, false).is_ok());
+        assert!(open_memo(&dir, MEMO, false, true).is_ok());
         // メモのフォルダがシンボリックリンクなら断る
         let other = d.join("other");
         fs::create_dir_all(&other).unwrap();
         fs::write(memo_file(&other, MEMO2), "x").unwrap();
-        assert!(open_memo(&other, MEMO2, false).is_ok());
+        assert!(open_memo(&other, MEMO2, false, true).is_ok());
         let linked = d.join("linked");
         symlink(&other, &linked).unwrap();
-        assert!(open_memo(&linked, MEMO2, false).is_err());
+        assert!(open_memo(&linked, MEMO2, false, true).is_err());
         // id の形でないものは開かない
-        assert!(open_memo(&dir, "../secret", false).is_err());
+        assert!(open_memo(&dir, "../secret", false, true).is_err());
         let _ = fs::remove_dir_all(&d);
     }
 
