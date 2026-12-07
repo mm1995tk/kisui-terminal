@@ -150,11 +150,14 @@ func hasProjectConfig(root string) bool {
 // git the editor runs by itself would run: the filters (status, diff, the
 // list of files), the drivers of diffs (diff, show, log), the folder of the
 // hooks (status runs post-index-change), the program that checks signatures
-// (log, show), and a partial clone, which fetches the objects it lacks with
-// the remote's commands (restricted, diff and show of an old version fail, so
-// it asks). The file system monitor is off for every git the
-// editor runs (gitSafeConfig).
-var riskyGitKey = regexp.MustCompile(`^(filter\.(.+)\.(clean|smudge|process)|diff\.(.+)\.(textconv|command)|diff\.external|core\.hookspath|gpg\.program|gpg\.[^.]+\.program|extensions\.partialclone|remote\.(.+)\.promisor)$`)
+// (log, show), a partial clone, which fetches the objects it lacks with the
+// remote's commands (restricted, diff and show of an old version fail, so it
+// asks), and what talking to a remote runs (the fetch of a pull request the
+// editor makes when its review opens): the ssh and proxy commands, the asking
+// for a password and the credential helpers, the remote programs and helpers,
+// the rewriting of URLs and the transports allowed. The file system monitor is
+// off for every git the editor runs (gitSafeConfig).
+var riskyGitKey = regexp.MustCompile(`^(filter\.(.+)\.(clean|smudge|process)|diff\.(.+)\.(textconv|command)|diff\.external|core\.hookspath|gpg\.program|gpg\.[^.]+\.program|extensions\.partialclone|remote\.(.+)\.promisor|core\.(?:sshcommand|gitproxy|askpass|alternaterefscommand)|credential\.(?:.+\.)?helper|remote\..+\.(?:uploadpack|receivepack|vcs)|url\..+\.(?:insteadof|pushinsteadof)|protocol\.(?:.+\.)?allow)$`)
 
 // repoGitCommands lists the filters of the repository's own config (the
 // local and worktree scopes, with what they include) that name a command, and
@@ -192,10 +195,12 @@ func repoGitCommands(root string) (filters []string, other bool) {
 	return filters, other
 }
 
-// hasIndexHook reports whether the repository's own folder of hooks has
-// post-index-change, the hook that git status can run. A folder of hooks that
-// the repository's config names counts as other in repoGitCommands.
-func hasIndexHook(root string) bool {
+// hasRepoHooks reports whether the repository's own folder of hooks has a
+// hook: a file that is not one of the samples git puts there. git status can
+// run post-index-change, and the fetch of a pull request reference-transaction.
+// A folder of hooks that the repository's config names counts as other in
+// repoGitCommands.
+func hasRepoHooks(root string) bool {
 	// the hooks are shared by the worktrees of a repository
 	cmd := gitCommand("rev-parse", "--git-common-dir")
 	cmd.Dir = root
@@ -207,8 +212,16 @@ func hasIndexHook(root string) bool {
 	if !filepath.IsAbs(dir) {
 		dir = filepath.Join(root, dir)
 	}
-	_, err = os.Stat(filepath.Join(dir, "hooks", "post-index-change"))
-	return err == nil
+	entries, err := os.ReadDir(filepath.Join(dir, "hooks"))
+	if err != nil {
+		return false
+	}
+	for _, e := range entries {
+		if !e.IsDir() && !strings.HasSuffix(e.Name(), ".sample") {
+			return true
+		}
+	}
+	return false
 }
 
 // needsTrust reports whether root has anything restricted mode leaves out, so
@@ -218,7 +231,7 @@ func needsTrust(root string) bool {
 		return true
 	}
 	filters, other := repoGitCommands(root)
-	return len(filters) > 0 || other || hasIndexHook(root)
+	return len(filters) > 0 || other || hasRepoHooks(root)
 }
 
 // restriction is how the git of a folder in restricted mode runs: the filters
@@ -364,6 +377,14 @@ func restrictedArgs(name string, args []string, full bool) ([]string, bool, erro
 	case "git":
 		if len(args) > 0 {
 			switch args[0] {
+			case "fetch":
+				// the fetch of a pull request, which the editor makes by
+				// itself: not in restricted mode; otherwise without the hooks
+				// and the transport that runs a command
+				if full {
+					return nil, false, errRestricted
+				}
+				return append([]string{"-c", "core.hooksPath=" + os.DevNull, "-c", "protocol.ext.allow=never", "fetch"}, args[1:]...), false, nil
 			// --ignore-submodules: the settings of a submodule are not the
 			// folder's, and submodule.<name>.ignore is stronger than
 			// diff.ignoreSubmodules, so it is given as an argument

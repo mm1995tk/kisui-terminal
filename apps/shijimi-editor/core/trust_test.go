@@ -674,3 +674,99 @@ func TestRestrictedGitSkipsSubmodules(t *testing.T) {
 		t.Fatal("setup: the submodule's filter does not run without the restriction")
 	}
 }
+
+// A command that talking to a remote runs, named in the repository's config,
+// or a hook of the repository's own, is a reason to ask.
+func TestRemoteCommandsAndHooksNeedTrust(t *testing.T) {
+	untrusted(t)
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not found")
+	}
+	for _, kv := range [][2]string{
+		{"core.sshCommand", "true"},
+		{"core.gitProxy", "true"},
+		{"core.askPass", "true"},
+		{"credential.helper", "true"},
+		{"credential.https://example.com.helper", "true"},
+		{"remote.origin.uploadpack", "true"},
+		{"remote.origin.vcs", "x"},
+		{"url.ext::true.insteadOf", "https://example.com/"},
+		{"protocol.ext.allow", "always"},
+		{"core.alternateRefsCommand", "true"},
+	} {
+		root := t.TempDir()
+		for _, a := range [][]string{{"init", "-q"}, {"config", kv[0], kv[1]}} {
+			cmd := exec.Command("git", a...)
+			cmd.Dir = root
+			if out, err := cmd.CombinedOutput(); err != nil {
+				t.Fatalf("git %v: %v %s", a, err, out)
+			}
+		}
+		if !needsTrust(root) {
+			t.Errorf("%s does not ask", kv[0])
+		}
+	}
+	root := t.TempDir()
+	cmd := exec.Command("git", "init", "-q")
+	cmd.Dir = root
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v %s", err, out)
+	}
+	if needsTrust(root) {
+		t.Fatal("the sample hooks ask")
+	}
+	os.WriteFile(filepath.Join(root, ".git", "hooks", "reference-transaction"), []byte("#!/bin/sh\n"), 0o755)
+	if !needsTrust(root) {
+		t.Fatal("a hook does not ask")
+	}
+}
+
+// In a folder that is not trusted and did not ask, the fetch the editor makes
+// by itself runs no hook; in restricted mode it does not run.
+func TestGuardedFetchRunsNoHook(t *testing.T) {
+	untrusted(t)
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not found")
+	}
+	git := func(dir string, a ...string) {
+		t.Helper()
+		cmd := exec.Command("git", a...)
+		cmd.Dir = dir
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v %s", a, err, out)
+		}
+	}
+	server := t.TempDir()
+	git(server, "init", "-q", "-b", "main")
+	git(server, "config", "user.email", "t@example.com")
+	git(server, "config", "user.name", "t")
+	os.WriteFile(filepath.Join(server, "a.txt"), []byte("a\n"), 0o644)
+	git(server, "add", ".")
+	git(server, "commit", "-qm", "init")
+	parent := t.TempDir()
+	git(parent, "clone", "-q", "file://"+server, "c")
+	root := filepath.Join(parent, "c")
+	git(server, "commit", "-q", "--allow-empty", "-m", "second")
+	marker := filepath.Join(t.TempDir(), "ran")
+	hook := filepath.Join(root, ".git", "hooks", "reference-transaction")
+	os.WriteFile(hook, []byte("#!/bin/sh\ntouch '"+marker+"'\n"), 0o755)
+	restrict(root, restrictGuard)
+	defer restrict(root, restrictOff)
+	if _, err := run(root, nil, "git", "fetch", "--quiet", "origin", "refs/heads/main:refs/remotes/origin/y"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(marker); err == nil {
+		t.Fatal("a hook ran on the fetch")
+	}
+	restrict(root, restrictFull)
+	if _, err := run(root, nil, "git", "fetch", "--quiet", "origin"); !errors.Is(err, errRestricted) {
+		t.Fatalf("restricted: err = %v", err)
+	}
+	restrict(root, restrictOff)
+	if _, err := run(root, nil, "git", "fetch", "--quiet", "origin", "refs/heads/main:refs/remotes/origin/x"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(marker); err != nil {
+		t.Fatal("setup: the hook does not run on a fetch")
+	}
+}
