@@ -6,6 +6,7 @@
 import { createSignal } from "solid-js";
 
 import { createBookmarks } from "./browser/bookmarksStore.ts";
+import { createContextCommands } from "./workspace-context/contextCommands.ts";
 import {
   createWorkspaceContext,
   type WorkspaceContextOs,
@@ -466,6 +467,11 @@ export function createFeatures(deps: {
       browser,
       granted: paneGrantActive,
       anyAskEach,
+    }),
+    createContextCommands({
+      sessions,
+      gws: workspaces.gws,
+      itemsOf: (gid) => workspaceContext.itemsOf(gid),
     }),
     createBrowserCommands({
       sessions,

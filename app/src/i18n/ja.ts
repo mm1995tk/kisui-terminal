@@ -875,6 +875,9 @@ export const ja: Record<Key, string> = {
     "{from} の Pane が、Window が今いる Workspace を閉じるのは、Window のキーが今 {from} の Terminal tab に向いているときか、Window の前の人が {from} に許している間（Machine の Dialog で {from} を選び、p を押す）だけです。そうでないと、人が打っているキーが隣の Workspace へ移り、{from} の Tab に向いてしまうことがあります。Workspace を閉じるよう、ユーザーに頼んでください。",
   "wsCli.err.focus":
     "{from} の Pane が Workspace を表示するのは、Window のキーが今 {from} の Terminal tab に向いていて、その Workspace が {from} の Terminal tab を表示しているときか、Window の前の人が {from} に許している間（Machine の Dialog で {from} を選び、p を押す）だけです。そうでないと、人が打っているキーの行き先が変わってしまいます。Workspace を表示するよう、ユーザーに頼んでください。",
+  "contextCli.err.noWorkspace":
+    "この Pane の Terminal tab が、Window のどの Workspace にも入っていないので、読める Workspace context がありません。",
+  "contextCli.err.read": "Workspace context を読めませんでした：{error}",
   "paneCli.err.noPane":
     "「{pane}」という id か名前の Pane が、この Pane の届く Pane の中にありません（kisui pane list に出ます）",
   "paneCli.err.ambiguous":

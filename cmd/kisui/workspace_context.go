@@ -1,0 +1,166 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"os"
+	"strings"
+	"unicode"
+
+	"github.com/mm1995tk/kisui-terminal/internal/i18n"
+)
+
+// "kisui workspace context": read the Workspace context of the workspace of
+// this pane (the URLs and the folder paths the user registered to it). It only
+// reads; there is no command that writes, so that what one agent wrote is
+// never read by another as an instruction. The window picks the workspace from
+// the machine that asked and the terminal tab of the pane; no argument chooses
+// one (app/src/features/workspace-context/contextCommands.ts has the rule).
+
+// contextInfo is one item of the answer to "workspace.context". "kisui
+// workspace context --json" prints these as they are, so the names of the
+// fields are what an agent reads. A kind to come (a note) adds its own fields.
+type contextInfo struct {
+	// Kind is "url" or "path".
+	Kind string `json:"kind"`
+	// Title is the title the user gave, or "".
+	Title string `json:"title"`
+	// URL is the http or https URL of a "url".
+	URL string `json:"url,omitempty"`
+	// Machine is the machine the folder of a "path" is on, by the name
+	// --machine takes ("local" for the computer the window runs on).
+	Machine string `json:"machine,omitempty"`
+	// Unlisted is true when the machine of a "path" is not in the machine list
+	// of the window any more: Machine is then the ssh destination it was
+	// registered with, which --machine does not take.
+	Unlisted bool `json:"unlisted,omitempty"`
+	// Path is the folder of a "path": an absolute path, or "~" or "~/...".
+	Path string `json:"path,omitempty"`
+}
+
+// contextWorkspace is the workspace the items belong to.
+type contextWorkspace struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// contextOutput is the answer to "workspace.context", and what --json prints.
+type contextOutput struct {
+	Workspace contextWorkspace `json:"workspace"`
+	Items     []contextInfo    `json:"items"`
+	// Omitted is the number of items the list in the window shows but this
+	// answer leaves out: they hold a character that
+	// must not be printed, do not follow the rules of registering, or did not
+	// fit in the size the answer may have. An item the window dropped when it
+	// read its file is not in that list, and is not counted.
+	Omitted int `json:"omitted"`
+}
+
+// unsafeContextText reports whether s has a character that must not be
+// printed: a control character (C0, DEL, U+0080 to U+009F), which can drive
+// the terminal of the reader, or a character that changes the direction of
+// the text (U+202A to U+202E, U+2066 to U+2069), which can show a URL or a
+// path in another order than it is.
+func unsafeContextText(s string) bool {
+	return strings.ContainsFunc(s, func(r rune) bool {
+		return unicode.IsControl(r) || (r >= 0x202A && r <= 0x202E) || (r >= 0x2066 && r <= 0x2069)
+	})
+}
+
+// printableContext keeps the items that may be printed, and counts the others
+// in Omitted. The window checked them already; this checks again where they
+// are printed, because the answer came through "kisui serve" of this machine.
+func printableContext(out contextOutput) contextOutput {
+	if unsafeContextText(out.Workspace.ID) {
+		out.Workspace.ID = ""
+	}
+	if unsafeContextText(out.Workspace.Name) {
+		out.Workspace.Name = ""
+	}
+	kept := []contextInfo{}
+	for _, it := range out.Items {
+		ok := !unsafeContextText(it.Title) && !unsafeContextText(it.URL) && !unsafeContextText(it.Machine) && !unsafeContextText(it.Path)
+		switch it.Kind {
+		case "url":
+			ok = ok && it.URL != "" && it.Machine == "" && it.Path == "" && !it.Unlisted
+		case "path":
+			ok = ok && it.Path != "" && it.Machine != "" && it.URL == ""
+		default:
+			ok = false
+		}
+		if !ok {
+			out.Omitted++
+			continue
+		}
+		kept = append(kept, it)
+	}
+	out.Items = kept
+	return out
+}
+
+// runWorkspaceContext is "kisui workspace context [--json]": the Workspace
+// context of the workspace the terminal tab of this pane is in.
+func runWorkspaceContext(args []string) int {
+	usage := i18n.T("workspace.context.usage")
+	if isHelp(args) {
+		fmt.Println(usage)
+		return 0
+	}
+	f, ok := parseFlags(args, nil, []string{"--json"})
+	if !ok || len(f.rest) != 0 {
+		fmt.Fprintln(os.Stderr, usage)
+		return 2
+	}
+	var out contextOutput
+	if code := windowRun("workspace context", "workspace.context", map[string]any{}, &out); code != 0 {
+		return code
+	}
+	out = printableContext(out)
+	var err error
+	if f.on["--json"] {
+		err = writeWorkspaceContextJSON(os.Stdout, out)
+	} else {
+		err = writeWorkspaceContext(os.Stdout, out)
+		if err == nil && out.Omitted > 0 {
+			fmt.Fprintf(os.Stderr, i18n.T("workspace.context.omitted")+"\n", out.Omitted)
+		}
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, windowError("workspace context", err))
+		return 1
+	}
+	return 0
+}
+
+// writeWorkspaceContextJSON writes the answer as {"workspace": {...},
+// "items": [...], "omitted": n}, no items as [].
+func writeWorkspaceContextJSON(w io.Writer, out contextOutput) error {
+	if out.Items == nil {
+		out.Items = []contextInfo{}
+	}
+	e := json.NewEncoder(w)
+	e.SetIndent("", "  ")
+	// keep & of a URL as it is
+	e.SetEscapeHTML(false)
+	return e.Encode(out)
+}
+
+// writeWorkspaceContext writes the items as a table for a person: one line
+// each, with the kind, the title, the machine (of a path) and the URL or path.
+func writeWorkspaceContext(w io.Writer, out contextOutput) error {
+	rows := [][]string{strings.Split(i18n.T("workspace.context.header"), "\t")}
+	for _, it := range out.Items {
+		where := it.URL
+		if it.Kind == "path" {
+			where = it.Path
+		}
+		machine := it.Machine
+		if it.Unlisted {
+			machine += " " + i18n.T("workspace.context.unlisted")
+		}
+		rows = append(rows, []string{tableCell(it.Kind), tableCell(it.Title), tableCell(machine), tableCell(where)})
+	}
+	_, err := io.WriteString(w, alignColumns(rows))
+	return err
+}

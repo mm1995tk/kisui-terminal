@@ -290,6 +290,13 @@ export function createWorkspaceContext(deps: {
     },
     closeDialog,
     /**
+     * ワークスペース gid の項目を、覚えているファイルから読み直して返す（`kisui workspace context`。contextCommands.ts）。
+     * 書き換え（足す・消す）の途中なら、済むのを待ってから読む。読めなければ断る（前に読んだものでは答えない）。
+     */
+    itemsOf(gid: string): Promise<ContextItem[]> {
+      return inTurn(read).then((a) => a[gid] ?? []);
+    },
+    /**
      * 出しているワークスペースに、項目を足して覚える。足せなければ、その理由を返す（足せたら undefined）。
      * 読めていなければ、先に読んでから足す（覚えていたものを消さないため。読めなければ足さない）。
      */

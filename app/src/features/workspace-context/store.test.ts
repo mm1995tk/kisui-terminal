@@ -144,6 +144,53 @@ describe("Workspace context の持ち物", () => {
     assert.deepEqual(saved[GID], [A, C]);
     assert.deepEqual(ctx.items(), [A, C]);
   });
+
+  it("itemsOf は、Dialog を開いていなくても、ファイルから読み直したそのワークスペースの項目を返す", async () => {
+    const fake = slowOs([A]);
+    const ctx = start(fake.os);
+    assert.deepEqual(await ctx.itemsOf(GID), [A]);
+    assert.deepEqual(await ctx.itemsOf("gzzzzzzzzzz"), []);
+    // ファイルが変わっていれば、前に読んだものではなく、今のものを返す
+    fake.saved[GID] = [A, B];
+    assert.deepEqual(await ctx.itemsOf(GID), [A, B]);
+  });
+
+  it("itemsOf は、書き換えの途中なら、済むのを待ってから読む", async () => {
+    const saved: Record<string, ContextItem[]> = { [GID]: [A, B] };
+    let finish: (() => void) | undefined;
+    const ctx = start({
+      load: async () => structuredClone(saved),
+      save: (workspace, items) =>
+        new Promise((resolve) => {
+          finish = () => {
+            saved[workspace] = [...items];
+            resolve();
+          };
+        }),
+    });
+    ctx.openDialog();
+    await settle();
+    const removing = ctx.remove(A);
+    const reading = ctx.itemsOf(GID);
+    await settle();
+    finish?.();
+    assert.equal(await removing, undefined);
+    assert.deepEqual(await reading, [B]);
+  });
+
+  it("itemsOf は、読めなければ断る（前に読んだものでは答えない）", async () => {
+    let fail = false;
+    const ctx = start({
+      load: async () => {
+        if (fail) throw new Error("disk");
+        return { [GID]: [A] };
+      },
+      save: async () => {},
+    });
+    assert.deepEqual(await ctx.itemsOf(GID), [A]);
+    fail = true;
+    await assert.rejects(ctx.itemsOf(GID), /disk/);
+  });
 });
 
 describe("今見ているものを、入力せずに足す（リーダーの R。#610）", () => {

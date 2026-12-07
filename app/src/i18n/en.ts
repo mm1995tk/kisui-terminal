@@ -873,6 +873,9 @@ export const en = {
     "A pane of {from} may close the workspace the window is in only while the keys of the window are on a terminal tab of {from}, or while the person at the window allows {from} (in the machine dialog, choose {from} and press p). Otherwise the keys the person is typing would move to another workspace, and could end up on a tab of {from}. Ask the user to close the workspace.",
   "wsCli.err.focus":
     "A pane of {from} may show a workspace only while the keys of the window are on a terminal tab of {from} and the workspace shows a terminal tab of {from}, or while the person at the window allows {from} (in the machine dialog, choose {from} and press p). Otherwise the keys the person is typing would go to another place. Ask the user to show the workspace.",
+  "contextCli.err.noWorkspace":
+    "The terminal tab of this pane is in no workspace of the window, so there is no Workspace context to read.",
+  "contextCli.err.read": "The Workspace context could not be read: {error}",
   "paneCli.err.noPane":
     'No pane has the id or the name "{pane}" among the panes this pane may reach (kisui pane list prints them)',
   "paneCli.err.ambiguous":
