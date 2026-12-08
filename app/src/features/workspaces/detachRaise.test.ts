@@ -36,6 +36,7 @@ function setup() {
       holder: () => holder(),
       tabOf: () => undefined,
       shown: () => BROWSER,
+      pageReady: async () => true,
       connected: () => true,
       activate: () => {},
       openSwitcher: () => {},
