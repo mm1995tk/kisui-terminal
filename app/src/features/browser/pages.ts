@@ -39,6 +39,9 @@ import { addRelayed, relayedOf, unrelay, type Relayed } from "./relay.ts";
 import { addTab, newTabId, updateTab, type BrowserTab } from "./tabs.ts";
 import type { BrowserTabs } from "./tabsStore.ts";
 
+/** ページを作ってもらうのを待つ時間の上限（#616）。過ぎたら、作れなかったことにする。 */
+const PREPARE_TIMEOUT_MS = 30_000;
+
 /** createPages が返す持ち物。 */
 export type Pages = ReturnType<typeof createPages>;
 
@@ -97,6 +100,13 @@ export function createPages(deps: {
     return id === undefined ? undefined : tabs().tabs.find((t) => t.id === id);
   });
   /**
+   * 出していなくても、今ページを作ってほしいタブの id（次の起動で Detached Window に開き直すタブ。#616）。画面（BrowserArea）が作り、
+   * 作り終えた・作れなかったことを pageOpened・pageFailed で知らせる（待つのは、下の waiters）
+   */
+  const [preparing, setPreparing] = createSignal<readonly string[]>([]);
+  const unprepare = (id: string) =>
+    setPreparing((p) => (p.includes(id) ? p.filter((x) => x !== id) : p));
+  /**
    * 画面に出したことのあるタブの id。ページ（子の webview）は、タブを初めて出すときに作られる（BrowserArea）ので、まだ出していない
    * タブ（今いない Workspace のタブ・起動し直してからまだ出していないタブ）には、ページが無い。閉じたタブは忘れる。
    */
@@ -112,10 +122,17 @@ export function createPages(deps: {
     for (const id of [...viewed]) if (!alive.has(id)) viewed.delete(id);
     waiters.forget(alive);
   });
-  /** 画面が、タブ id のページを作り終えた（BrowserArea）。 */
-  const pageOpened = (id: string) => waiters.opened(id);
+  /** 画面が、タブ id のページを作り終えた（BrowserArea。出したタブも、prepare で頼んだタブも）。 */
+  const pageOpened = (id: string) => {
+    viewed.add(id);
+    unprepare(id);
+    waiters.opened(id);
+  };
   /** 画面が、タブ id のページを作れなかった（BrowserArea。理由は画面が伝える）。 */
-  const pageFailed = (id: string) => waiters.failed(id);
+  const pageFailed = (id: string) => {
+    unprepare(id);
+    waiters.failed(id);
+  };
   /** タブ id のページができるのを待つ（できたら true。pageWaiters.ts。作ったばかりのタブを Detached Window へ移す。detachNew） */
   const whenPage = (id: string): Promise<boolean> =>
     waiters.wait(
@@ -125,6 +142,24 @@ export function createPages(deps: {
   /** タブ t に、ページ（子の webview）が今あるか（`kisui browser` が、ページに頼む前に確かめる。#515）。 */
   const hasPage = (t: Pick<BrowserTab, "id" | "made">): boolean =>
     t.made === true || viewed.has(t.id);
+  /** タブ id のページを作ってもらう。作り終えたら（もうあれば、すぐ）true、作れなかった・タブが無い・待ちきれなければ false。 */
+  function preparePage(id: string): Promise<boolean> {
+    const t = untrack(tabs).tabs.find((x) => x.id === id);
+    if (!deps.browser || !t || isNewTab(t)) return Promise.resolve(false);
+    if (t.made === true) return Promise.resolve(true);
+    // 「一度出した」（hasPage）では足りない：出しているタブでも、作っている途中ならページはまだ無い。作り終えたことは waiters が知っている
+    const made = waiters.wait(id, true);
+    setPreparing((p) => (p.includes(id) ? p : [...p, id]));
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<boolean>((resolve) => {
+      timer = setTimeout(() => resolve(false), PREPARE_TIMEOUT_MS);
+    });
+    return Promise.race([made, late]).then((ok) => {
+      clearTimeout(timer);
+      unprepare(id);
+      return ok;
+    });
+  }
   /** 出しているタブのうち、ページを開いているもの（URL バーを出す）と、新しいタブのページ（#238。NewTabPage を出す）の id */
   const pageTabId = createMemo(() => {
     const t = shownBrowserTab();
@@ -528,6 +563,9 @@ export function createPages(deps: {
     pageOpened,
     pageFailed,
     whenPage,
+    /** 出していなくても、今ページを作ってほしいタブの id（画面 BrowserArea が作る。#616） */
+    preparing,
+    preparePage,
     resolveFor,
     openInNewTab,
     openUrlTab,

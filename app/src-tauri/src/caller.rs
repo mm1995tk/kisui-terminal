@@ -254,6 +254,9 @@ mod tests {
             "db_attach",
             "detached_db_deliver",
             "main_window_focus",
+            // 前の起動で Detached Window にあったタブを聞く・捨てる（#616）
+            "detached_saved",
+            "detached_saved_drop",
             "browser_bookmarks_load",
             "browser_bookmarks_save",
             "clipboard_history_list",

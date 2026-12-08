@@ -3,8 +3,8 @@ import { describe, it } from "node:test";
 
 import { createRoot } from "solid-js";
 
-import { createDetach, type DetachOs } from "./detach.ts";
-import type { TabRef } from "./model.ts";
+import { createDetach, windowToRaise, type DetachOs } from "./detach.ts";
+import { refKey, type TabRef } from "./model.ts";
 
 const BROWSER: TabRef = { kind: "browser", id: "b1" };
 const TERM: TabRef = { kind: "term", target: "@local", ws: "1", title: "t" };
@@ -82,5 +82,37 @@ describe("作ったばかりの Browser tab を Detached Window へ移す（#617
     const { d, calls } = setup({}, true, async () => false);
     await d.detachNew(NEW_TAB);
     assert.deepEqual(calls, []);
+  });
+});
+
+describe("次の起動で開き直したタブの Window は、前に出さない（#616）", () => {
+  const key = refKey(BROWSER);
+  const shown = (label = "") => `${key}\n${label}`;
+
+  it("出しているタブを開き直しで移しても、その Window を前に出さない（答えるだけで、印は変えない）", () => {
+    const quiet = new Set([key]);
+    assert.equal(windowToRaise(shown("detached-1"), shown(), quiet), undefined);
+    assert.equal(quiet.size, 1);
+  });
+
+  it("d で移したとき（開き直しでない）は、今までどおり前に出す", () => {
+    assert.equal(
+      windowToRaise(shown("detached-1"), shown(), new Set()),
+      "detached-1",
+    );
+  });
+
+  it("開き直したタブを、利用者があとで選んだときは前に出す", () => {
+    const quiet = new Set([key]);
+    assert.equal(
+      windowToRaise(shown("detached-1"), `${refKey(TERM)}\n`, quiet),
+      "detached-1",
+    );
+  });
+
+  it("開き直しは、殻の「移す」を呼ぶ", async () => {
+    const { d, calls } = setup({});
+    await d.restore(BROWSER);
+    assert.deepEqual(calls, ["detach browser"]);
   });
 });

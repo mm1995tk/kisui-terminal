@@ -383,7 +383,7 @@ pub fn term_detach(
     if windows.holder(&held).is_some() {
         return Err("the tab is already in a detached window".into());
     }
-    let label = crate::detached_window::open(&app)?;
+    let label = crate::detached_window::open_for(&app, &held)?;
     if let Err(e) = windows.hold(&label, held) {
         crate::detached_window::release_and_close(&app, &label);
         return Err(e);

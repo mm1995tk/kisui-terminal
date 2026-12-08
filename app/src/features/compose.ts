@@ -77,6 +77,10 @@ import {
   type DetachOs,
 } from "./workspaces/detach.ts";
 import { routePaneEvent } from "./workspaces/paneEvents.ts";
+import {
+  createRestoreDetached,
+  type RestoreDetachedOs,
+} from "./workspaces/restoreDetached.ts";
 import { createPrimaryShj } from "./workspaces/primaryShj.ts";
 import { createProxy, type Proxy } from "./proxy/controller.ts";
 import { createTabs } from "./workspaces/tabs/controller.ts";
@@ -119,6 +123,8 @@ export interface FeaturePorts {
   dbRelay?: DbRelayOs;
   /** タブを Detached Window へ移す・戻す（#614）。Tauri の無い所（テスト・Storybook）では渡さない（その操作はできない） */
   detach?: DetachOs;
+  /** 前の起動で Detached Window にあったタブを開き直す（#616）。Tauri の無い所（テスト・Storybook）では渡さない（開き直さない） */
+  restoreDetached?: RestoreDetachedOs;
   /** Workspace context（#607）を覚える */
   workspaceContext: WorkspaceContextOs;
 }
@@ -464,6 +470,30 @@ export function createFeatures(deps: {
       })
     : undefined;
   setDetachMade(detach);
+  // 前の起動で Detached Window にあったタブを、前の位置と大きさの Detached Window に開き直す（#616）。タブが戻るのを待ってから、
+  // ふつうの「移す」命令を呼ぶ（殻が、覚えていた位置と大きさで Window を作る）
+  const restoreDetach = detach;
+  if (restoreDetach && ports.restoreDetached)
+    createRestoreDetached({
+      os: ports.restoreDetached,
+      view: {
+        tabs: () => workspaces.gws().list.flatMap((g) => g.tabs),
+        browser,
+        browserReady: browserTabs.tabsReady,
+        browserUrl: (id) =>
+          browserTabs.tabs().tabs.find((t) => t.id === id)?.url,
+        connected: (m) => sessions.states()[m]?.kind === "connected",
+        serveWorkspaces: (m) => sessions.workspaces()[m]?.map((w) => w.id),
+        holder: holderOf,
+      },
+      open: async (tab) => {
+        // Browser tab は、ページ（子の webview）を作ってから移す（まだ出していないタブには、ページが無い）
+        if (tab.kind === "browser" && !(await pages.preparePage(tab.id)))
+          throw new Error("cannot open the page");
+        // 出しているタブでも、Window を前に出さない（起動の直後は Main Window のターミナルがキーを受ける。#601）
+        await restoreDetach.restore(tab);
+      },
+    });
   /**
    * 今出している Terminal tab（その Workspace の id・マシン・そのマシンの kisui serve のワークスペースの id）。
    * Browser tab・Database tab を出している間は、裏に Terminal tab が残っていても undefined（決め方は commands/tabWindow.ts の currentTabKind。コマンドの側と同じ）。

@@ -20,6 +20,7 @@ mod config_terminal;
 mod connection;
 mod cookie_check;
 mod detached_db;
+mod detached_place;
 mod detached_term;
 mod detached_window;
 mod download;
@@ -342,6 +343,7 @@ fn main() {
         .manage(download::Downloads::default())
         .manage(detached_window::DetachedWindows::default())
         .manage(detached_term::DetachedTerms::default())
+        .manage(detached_place::Places::default())
         .setup(|app| {
             version::init(app.package_info().version.to_string());
             let handle = app.handle().clone();
@@ -355,6 +357,8 @@ fn main() {
             fill_window(app.handle(), caller::MAIN)?;
             // 「ローカル」の kisui のターミナルに渡す PATH を、先にログインシェルに聞いておく（locate.rs）
             locate::warm_up();
+            // 前の起動で Detached Window にあったタブと、その位置と大きさを読む（detached_place.rs。#616）
+            detached_place::start(app.handle());
             // クリップボードの履歴を読み込み、OS のクリップボードの見張りを始める（clipboard_history.rs）
             clipboard_history::start(app.handle());
             // 全体のキー（Option+Space・Alt+Space）で、履歴の小さな Window を出す（clipboard_popup.rs）
@@ -399,6 +403,8 @@ fn main() {
             detached_window::detached_window_focus,
             detached_window::main_window_focus,
             detached_window::detached_request,
+            detached_place::detached_saved,
+            detached_place::detached_saved_drop,
             detached_db::db_detach,
             detached_db::db_attach,
             detached_db::detached_db_send,
@@ -470,6 +476,8 @@ fn main() {
             {
                 if label == caller::MAIN {
                     clipboard_popup::close(app);
+                    // Detached Window の位置と大きさを、閉じる前に書く（次の起動で開き直す。#616）
+                    detached_place::on_quit(app);
                     detached_window::close_all(app);
                 } else {
                     // Detached Window が閉じたら、忘れて Main Window の画面に知らせる
@@ -491,7 +499,23 @@ fn main() {
                     api.prevent_close();
                 }
             }
+            // Detached Window が動いた・大きさが変わったら、位置と大きさを書き直す（#616）
+            if let RunEvent::WindowEvent {
+                label,
+                event: WindowEvent::Moved(_) | WindowEvent::Resized(_),
+                ..
+            } = &event
+            {
+                detached_place::on_window_changed(app, label);
+            }
+            // アプリを終える頼み（Tauri の app.exit()・最後の Window が消えた）。Detached Window が閉じていく前に、位置と大きさを書く
+            if let RunEvent::ExitRequested { .. } = &event {
+                detached_place::on_quit(app);
+            }
             if let RunEvent::Exit = event {
+                // macOS の Cmd+Q（PredefinedMenuItem::quit）は、ExitRequested も Window の Destroyed も無く、ここにだけ来る。
+                // 待っている書き込みのスレッドごと終わるので、ここで書く（ほかの終わり方では、もう書いてあるので何もしない）
+                detached_place::on_quit(app);
                 if let Some(s) = app.try_state::<AppState>() {
                     s.conns.close_all();
                     if let Some(b) = app.try_state::<open_url::Forwards>() {

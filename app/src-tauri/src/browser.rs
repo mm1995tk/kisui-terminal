@@ -361,7 +361,7 @@ struct StoredFile {
 }
 
 /// 画面が付けるタブの id（子の webview のラベルにする）。
-fn valid_tab(t: &str) -> bool {
+pub(crate) fn valid_tab(t: &str) -> bool {
     !t.is_empty()
         && t.len() <= 32
         && t.chars()
@@ -1508,7 +1508,7 @@ pub fn browser_detach(webview: Webview, app: AppHandle, tab: String) -> Result<S
     let state = app
         .try_state::<DetachedWindows>()
         .ok_or("no detached windows")?;
-    let label = crate::detached_window::open(&app)?;
+    let label = crate::detached_window::open_for(&app, &Held::Browser(tab.clone()))?;
     // 移す前に持たせる。ここから先、Main Window の画面はこのタブを置けない・前に出せない（行き違いの頼みで、
     // 移したページが Main Window に戻らないように）
     let moved = state

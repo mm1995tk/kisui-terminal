@@ -97,6 +97,11 @@ export function BrowserArea(props: {
   focusRef: (focus: () => void) => void;
   /** リーダーに入っているか。入っている間は、ページにキーを向けない（向けると画面がキーを失い、リーダーが閉じる。#256）。出たら向ける */
   leaderOpen: () => boolean;
+  /**
+   * 出していなくても、今ページ（子の webview）を作っておくタブの id（次の起動で Detached Window に開き直すタブ。#616）。
+   * 作ったら隠す。作り終えた・作れなかったことは、出したタブと同じく onOpened・onFailed で知らせる
+   */
+  prepare?: readonly string[];
   /** ページの上に重ねて出すもの（ページ内検索の欄。#205）。data-overlay を付ければ、浮かべるものとして重なる */
   children?: JSX.Element;
 }): JSX.Element {
@@ -319,6 +324,18 @@ export function BrowserArea(props: {
         if (shown) releaseLayer();
         void recreate(t, shown ? bounds().b : null);
       });
+    }
+  });
+
+  // 次の起動で Detached Window に開き直すタブ（#616）。出していなくても、ページを作っておく（作ったあと隠す）。
+  // 隅の小さな四角で作る（見える状態で作られるので、隠すまでの間に画面を覆わないように）。Detached Window へ移すと、そこで置き直す
+  createEffect(() => {
+    for (const id of props.prepare ?? []) {
+      const t = props.tabs.find((x) => x.id === id);
+      if (!t || t.detached || isNewTab(t) || views.has(id)) continue;
+      untrack(
+        () => void create(t, placeOf({ x: 0, y: 0, w: 1, h: 1 }, props.zoom())),
+      );
     }
   });
 
