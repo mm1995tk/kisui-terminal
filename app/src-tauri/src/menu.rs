@@ -95,6 +95,8 @@ pub fn install<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
 enum CloseAction {
     /// Main Window の画面に任せる（`close-request`）
     AskMain,
+    /// その Detached Window の画面に任せる（`detached-window-close-pane`。キーを向けているペインを閉じる）
+    AskDetached,
     /// 何もしない
     Nothing,
     /// その Window を閉じる
@@ -104,13 +106,20 @@ enum CloseAction {
 /// フォーカスのある Window（`focused` はそのラベル。無ければ None）で「閉じる」が選ばれたときに、すること。
 /// - Main Window（と、フォーカスのある Window が分からないとき）：画面に任せる。
 /// - Detached Window：Window を丸ごと閉じない（閉じるとタブも閉じる。何を閉じるかは、移すタブの種類ごとに決める。#606）。
-///   今は何もしない。Main Window の画面にも送らない（送ると、見えていない Main Window のペインが閉じる）。
+///   Main Window の画面にも送らない（送ると、見えていない Main Window のペインが閉じる）。
+///   Terminal tab を持つ Window（`holds_terminal`）は、その Window の画面に任せる（キーを向けているペインを閉じる。
+///   Main Window の Cmd+W と同じ。#609）。ほかは何もしない。
 /// - ほかの Window（クリップボードの履歴の Window）：その Window を閉じる。
-fn close_action(focused: Option<&str>, is_detached: impl FnOnce(&str) -> bool) -> CloseAction {
+fn close_action(
+    focused: Option<&str>,
+    is_detached: impl FnOnce(&str) -> bool,
+    holds_terminal: impl FnOnce(&str) -> bool,
+) -> CloseAction {
     match focused {
         None => CloseAction::AskMain,
         Some(l) => match Caller::of(l, is_detached) {
             Caller::Main => CloseAction::AskMain,
+            Caller::Detached if holds_terminal(l) => CloseAction::AskDetached,
             Caller::Detached => CloseAction::Nothing,
             Caller::Other => CloseAction::CloseWindow,
         },
@@ -126,10 +135,19 @@ pub fn on_close<R: Runtime>(app: &AppHandle<R>) {
         .windows()
         .into_values()
         .find(|w| w.is_focused().unwrap_or(false));
-    let action = close_action(focused.as_ref().map(|w| w.label()), |l| is_detached(app, l));
+    let action = close_action(
+        focused.as_ref().map(|w| w.label()),
+        |l| is_detached(app, l),
+        |l| crate::detached_term::holds_terminal(app, l),
+    );
     match action {
         CloseAction::AskMain => {
             let _ = app.emit_to(MAIN, CLOSE_EVENT, ());
+        }
+        CloseAction::AskDetached => {
+            if let Some(w) = focused {
+                let _ = app.emit_to(w.label(), crate::detached_term::EVENT_CLOSE_PANE, ());
+            }
         }
         CloseAction::Nothing => {}
         CloseAction::CloseWindow => {
@@ -155,8 +173,14 @@ mod tests {
 
     #[test]
     fn close_is_left_to_the_main_window_screen() {
-        assert_eq!(close_action(Some("main"), |_| false), CloseAction::AskMain);
-        assert_eq!(close_action(None, |_| false), CloseAction::AskMain);
+        assert_eq!(
+            close_action(Some("main"), |_| false, |_| false),
+            CloseAction::AskMain
+        );
+        assert_eq!(
+            close_action(None, |_| false, |_| false),
+            CloseAction::AskMain
+        );
     }
 
     /// Detached Window で Cmd+W を押しても、Window を丸ごと閉じない。Main Window のペインも閉じない。
@@ -165,17 +189,46 @@ mod tests {
         let d = DetachedWindows::default();
         let label = d.reserve();
         assert_eq!(
-            close_action(Some(&label), |l| d.contains(l)),
+            close_action(Some(&label), |l| d.contains(l), |_| false),
             CloseAction::Nothing
         );
     }
 
+    /// Terminal tab を持つ Detached Window で Cmd+W を押したら、その Window の画面に任せる（ペインを閉じる）。
+    /// Main Window の画面には送らない。
+    #[test]
+    fn close_in_a_detached_window_with_a_terminal_tab_is_left_to_its_screen() {
+        let d = DetachedWindows::default();
+        let label = d.reserve();
+        d.hold(
+            &label,
+            crate::detached_window::Held::Terminal {
+                machine: "local".into(),
+                workspace: "w1".into(),
+            },
+        )
+        .unwrap();
+        let holds = |l: &str| {
+            matches!(
+                d.held(l),
+                Some(crate::detached_window::Held::Terminal { .. })
+            )
+        };
+        assert_eq!(
+            close_action(Some(&label), |l| d.contains(l), holds),
+            CloseAction::AskDetached
+        );
+    }
     #[test]
     fn close_closes_the_other_windows() {
         let d = DetachedWindows::default();
         d.reserve();
         assert_eq!(
-            close_action(Some(crate::clipboard_popup::LABEL), |l| d.contains(l)),
+            close_action(
+                Some(crate::clipboard_popup::LABEL),
+                |l| d.contains(l),
+                |_| false
+            ),
             CloseAction::CloseWindow
         );
     }

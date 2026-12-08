@@ -596,6 +596,34 @@ describe("DetachedTermClient（Detached Window の画面の側）と TermRelay �
     );
   });
 
+  it("タブを持たされた知らせ（onHeld）で、タブの状態を頼み直す（最初の hello が、タブを持たされる前で断られていたときのため）", async () => {
+    const sent: FromDetached[][] = [];
+    let held: (() => void) | undefined;
+    let holding = false;
+    const os: DetachedTermOs = {
+      send: async (messages) => {
+        if (!holding) throw new Error("no terminal tab in this window");
+        sent.push(messages);
+        return [];
+      },
+      onMessages: async () => () => {},
+      onHeld: async (h) => {
+        held = h;
+        return () => (held = undefined);
+      },
+    };
+    const client = new DetachedTermClient(os, "c1");
+    await client.start();
+    await settle();
+    assert.deepEqual(sent, [], "タブを持つ前の hello は、殻に断られる");
+    holding = true;
+    held?.();
+    await settle();
+    assert.deepEqual(sent, [[{ kind: "hello", client: "c1" }]]);
+    client.dispose();
+    assert.equal(held, undefined, "やめたら、聞くのもやめる");
+  });
+
   it("殻に渡せなかった要求（この Window がタブを持っていない）は失敗する。やめたあとの要求も失敗する", async () => {
     const os: DetachedTermOs = {
       send: async () => {

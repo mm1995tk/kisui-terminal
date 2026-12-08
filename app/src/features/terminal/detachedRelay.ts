@@ -141,6 +141,16 @@ export interface DetachedTermOs {
   send(messages: FromDetached[]): Promise<Refused[]>;
   /** Main Window の画面が、この Window に渡したもの（届いた順）。 */
   onMessages(h: (messages: ToDetached[]) => void): Promise<Off>;
+  /**
+   * この Window に Terminal tab が持たされた（殻の知らせ）。画面が、タブを持たされる前に動き出していると、最初の hello は
+   * 殻に断られるので、この知らせで頼み直す。渡さなければ聞かない。
+   */
+  onHeld?(h: () => void): Promise<Off>;
+  /**
+   * この Window で「閉じる」（macOS のメニュー。Cmd+W）が選ばれた。キーを向けているペインを閉じる（メニューが先に受けるので、
+   * キーは画面に届かない）。渡さなければ聞かない。
+   */
+  onClosePane?(h: () => void): Promise<Off>;
 }
 
 /** Detached Window の画面が受け取る、タブの状態。 */
@@ -204,11 +214,20 @@ export class DetachedTermClient implements TermPort {
     const off = await this.os.onMessages((messages) => {
       for (const m of messages) this.receive(m);
     });
-    if (this.disposed) {
+    // タブを持たされた知らせで、頼み直す（最初の hello が、タブを持たされる前で断られていたときのため）
+    const offHeld = await this.os.onHeld?.(() => {
+      if (!this.disposed && this.started)
+        this.out.push({ kind: "hello", client: this.me });
+    });
+    const offAll = () => {
       off();
+      offHeld?.();
+    };
+    if (this.disposed) {
+      offAll();
       return;
     }
-    this.off = off;
+    this.off = offAll;
     this.started = true;
     this.out.push({ kind: "hello", client: this.me });
   }
@@ -324,6 +343,13 @@ export interface TermRelayOs {
   ): Promise<Off>;
   /** Terminal tab を持つ Window が替わった。 */
   onTermDetached(h: (e: TermDetachedEvent) => void): Promise<Off>;
+  /**
+   * Terminal tab を持つ Detached Window（label）を、利用者が閉じようとした（Window の閉じるボタンなど）。殻は Window を
+   * まだ閉じていない。そのタブを閉じる（Detached Window を閉じると、タブも閉じる）。渡さなければ聞かない。
+   */
+  onCloseRequested?(
+    h: (e: { machine: string; workspace: string; label: string }) => void,
+  ): Promise<Off>;
 }
 
 /** 中継が使う、接続（Session）の部分。 */

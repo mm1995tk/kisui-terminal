@@ -26,7 +26,7 @@ use std::sync::{Mutex, MutexGuard};
 
 use serde::Serialize;
 use serde_json::Value;
-use tauri::{AppHandle, Emitter, Manager, Webview};
+use tauri::{AppHandle, Emitter, Manager, Runtime, Webview};
 
 use crate::caller::{from_detached, from_main, MAIN};
 use crate::detached_window::{DetachedWindows, Held};
@@ -38,6 +38,15 @@ const EVENT_FROM_DETACHED: &str = "term-from-detached";
 /// Main Window の画面が渡したもの（タブの状態・要求の返事・出力）を、Detached Window の画面に渡すイベント。
 /// その Window の画面にだけ送る。名前は、Detached Window の画面が受ける知らせの決まりどおり `detached-window-` で始める。
 const EVENT_TO_DETACHED: &str = "detached-window-term";
+/// Terminal tab を持たせたことを、その Detached Window の画面に知らせるイベント（中身は無い）。画面は、これでタブの状態を
+/// 頼み直す（画面が、タブを持たせる前に動き出していたときのため）。その Window の画面にだけ送る。
+const EVENT_HELD: &str = "detached-window-term-held";
+/// Terminal tab を持つ Detached Window を、利用者が閉じようとしたことを、Main Window の画面に知らせるイベント（`DetachedEvent`）。
+/// Window はまだ閉じていない。Main Window の画面が、タブを閉じる（プログラムが動いていれば確認の Dialog を出す）。
+const EVENT_CLOSE: &str = "term-detached-close";
+/// 「閉じる」（macOS のメニュー。Cmd+W）が選ばれたことを、Terminal tab を持つ Detached Window の画面に知らせるイベント（中身は無い）。
+/// 画面は、キーを向けているペインを閉じる。その Window の画面にだけ送る。
+pub(crate) const EVENT_CLOSE_PANE: &str = "detached-window-close-pane";
 
 /// Detached Window の画面が送れる要求と、それぞれに書ける項目。ここに無い要求・項目は断る。
 /// ペインの分割・フォーカスの移動・境目の移動・入れ替え・閉じるなど、そのタブの中で完結するものだけ。
@@ -380,6 +389,8 @@ pub fn term_detach(
         return Err(e);
     }
     terms.lock().insert(label.clone(), Panes::new(&workspace));
+    // 画面が先に動き出していたら、タブの状態を頼み直させる（まだ動き出していなければ、届かなくてよい。動き出したときに頼む）
+    let _ = app.emit_to(label.as_str(), EVENT_HELD, ());
     tell_main(&app, &machine, &workspace, Some(&label));
     Ok(label)
 }
@@ -416,6 +427,45 @@ pub(crate) fn on_holder_destroyed(app: &AppHandle, label: &str, machine: &str, w
         terms.lock().remove(label);
     }
     tell_main(app, machine, workspace, None);
+}
+
+/// Window `label` が、Terminal tab を持っている Detached Window か。
+pub(crate) fn holds_terminal<R: Runtime>(app: &AppHandle<R>, label: &str) -> bool {
+    app.try_state::<DetachedWindows>()
+        .is_some_and(|s| matches!(s.held(label), Some(Held::Terminal { .. })))
+}
+
+/// 利用者が Window `label` を閉じようとした（main.rs の `WindowEvent::CloseRequested`。Window の閉じるボタンなど）。
+/// Terminal tab を持つ Detached Window なら、ここでは閉じずに true を返し（呼んだ側が閉じるのを止める）、Main Window の画面に
+/// タブを閉じるよう頼む：Detached Window を閉じると、そのタブも閉じる（#609）。プログラムが動いていれば、Main Window でタブを
+/// 閉じるときと同じ確認の Dialog が Main Window に出るので、Main Window を前に出す。タブが閉じたら、Main Window の画面が
+/// この Window を閉じる（`detached_window_close`。こちらは確かめずに閉じる）。
+/// Main Window の画面に頼めなかったときは false（Window は閉じ、タブは Main Window に戻る）。
+pub(crate) fn on_close_requested(app: &AppHandle, label: &str) -> bool {
+    let Some(Held::Terminal { machine, workspace }) = app
+        .try_state::<DetachedWindows>()
+        .and_then(|s| s.held(label))
+    else {
+        return false;
+    };
+    let asked = app.emit_to(
+        MAIN,
+        EVENT_CLOSE,
+        DetachedEvent {
+            machine,
+            workspace,
+            label: Some(label.to_string()),
+        },
+    );
+    if asked.is_err() {
+        return false;
+    }
+    if let Some(w) = app.get_window(MAIN) {
+        let _ = w.unminimize();
+        let _ = w.show();
+        let _ = w.set_focus();
+    }
+    true
 }
 
 /// Detached Window の画面が、自分の Window にある Terminal tab について、`kisui serve` への要求と `term.ack` を
