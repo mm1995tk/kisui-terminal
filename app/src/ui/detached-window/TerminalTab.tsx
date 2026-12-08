@@ -178,6 +178,13 @@ export function TerminalTab(props: {
         () => dialog() || panes.resizing(),
       ),
     );
+  });
+  // この Window が Terminal tab を持っている間だけ、キーの処理に渡す（持っていなければ、ほかの種類のタブの登録を上書きしない）
+  createEffect(() => {
+    if (group() === undefined) {
+      props.bind(undefined);
+      return;
+    }
     props.bind({
       modal: dialog,
       resizing: panes.resizing,
@@ -185,8 +192,8 @@ export function TerminalTab(props: {
       openWindow: () => setDialog(true),
       refocus: () => focusActive(),
     });
-    onCleanup(() => props.bind(undefined));
   });
+  onCleanup(() => props.bind(undefined));
 
   return (
     <Show when={group() !== undefined}>

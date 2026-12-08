@@ -40,10 +40,14 @@ export function DbTab(props: {
       if (s) queueMicrotask(() => focusInput?.());
     }),
   );
+  // この Window が Database tab を持っている間だけ、キーの処理に渡す（持っていなければ、ほかの種類のタブの登録を上書きしない）。
+  // リーダーを出たら、SQL の入力欄にキーを戻す。この種類のタブには、ペインの Dialog（リーダーの a）は無い
+  createEffect(() => {
+    if (shown()) props.bind({ refocus: () => focusInput?.() });
+    else props.bind(undefined);
+  });
+  onCleanup(() => props.bind(undefined));
   onMount(() => {
-    // リーダーを出たら、SQL の入力欄にキーを戻す。この種類のタブには、ペインの Dialog（リーダーの a）は無い
-    props.bind({ refocus: () => focusInput?.() });
-    onCleanup(() => props.bind(undefined));
     const onFocus = () => {
       const a = document.activeElement;
       if (!a || a === document.body) focusInput?.();

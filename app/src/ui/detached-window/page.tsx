@@ -34,7 +34,7 @@ import {
   DetachedLeaderMenu,
 } from "./DetachedLeaderMenu.tsx";
 import { createDetachedKeys } from "./keys.ts";
-import type { TabControl } from "./tabControl.ts";
+import { pickControl, type TabControl } from "./tabControl.ts";
 import { TerminalTab } from "./TerminalTab.tsx";
 
 /**
@@ -90,10 +90,12 @@ export function DetachedWindowPage(props: {
 }): JSX.Element {
   let area!: HTMLElement;
   // この Window のタブの中身（Terminal tab・Database tab）が渡す、キーの処理に要る状態
-  const [control, bind] = createSignal<TabControl | undefined>();
+  const [termControl, bindTerm] = createSignal<TabControl | undefined>();
+  const [dbControl, bindDb] = createSignal<TabControl | undefined>();
   // Browser tab のページを持っているときの、キーの処理に渡すもの（リーダーを出たら、キーをページに戻す）
   const [pageControl, setPageControl] = createSignal<TabControl | undefined>();
-  const either = () => control() ?? pageControl();
+  const either = () =>
+    pickControl({ term: termControl(), db: dbControl(), page: pageControl() });
   // 何かのタブを持っているか。ページ（Browser tab）か、Terminal tab・Database tab
   const hasTab = () => either() !== undefined;
   const keys = createDetachedKeys({
@@ -162,12 +164,12 @@ export function DetachedWindowPage(props: {
           <TerminalTab
             os={os}
             onAttach={() => void props.request?.("attach").catch(() => {})}
-            bind={bind}
+            bind={bindTerm}
           />
         )}
       </Show>
       <Show when={props.db} keyed>
-        {(os) => <DbTab os={os} bind={bind} />}
+        {(os) => <DbTab os={os} bind={bindDb} />}
       </Show>
     </>
   );
