@@ -60,42 +60,19 @@ type mdWrappedLine struct {
 	space bool // a space separates this row from the next one when copied
 }
 
-// wrap prefers spaces in prose. In code every space belongs to a row,
-// including each of the four spaces drawn for a tab.
+// wrap wraps the text with wrapUnits: prose (atSpaces) at the line breaks of
+// UAX #14, code at the width, where every space belongs to a row, including
+// each of the four spaces drawn for a tab.
 func (text mdText) wrap(w int, atSpaces bool) []mdWrappedLine {
-	w = max(1, w)
-	var lines []mdWrappedLine
-	for {
-		n := len(text.prefix(w))
-		if n == 0 && len(text) > 0 {
-			n = 1 // a grapheme wider than the row occupies a row of its own
-		}
-		end, next := n, n
-		if atSpaces && n < len(text) {
-			if text[n].text != " " {
-				for i := n - 1; i > 0; i-- {
-					if text[i].text == " " {
-						end, next = i, i
-						break
-					}
-				}
-			}
-			for next < len(text) && text[next].text == " " {
-				next++
-			}
-		}
-		line := mdWrappedLine{text: text[:end], space: next > end}
-		if atSpaces {
-			for len(line.text) > 0 && line.text[len(line.text)-1].text == " " {
-				line.text = line.text[:len(line.text)-1]
-			}
-		}
-		lines = append(lines, line)
-		if next == len(text) {
-			return lines
-		}
-		text = text[next:]
+	texts, widths := make([]string, len(text)), make([]int, len(text))
+	for i, glyph := range text {
+		texts[i], widths[i] = glyph.text, glyph.width
 	}
+	var lines []mdWrappedLine
+	for _, r := range wrapUnits(texts, widths, w, atSpaces) {
+		lines = append(lines, mdWrappedLine{text: text[r.Start:r.End], space: r.Next > r.End && r.Next < len(text)})
+	}
+	return lines
 }
 
 func (text mdText) spans() []screen.Span {

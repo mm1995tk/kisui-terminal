@@ -351,71 +351,25 @@ func (a *Core) PointBubble(t *Tab) (start, end int, ok bool) {
 func pointTextW(w int) int { return max(1, w-4) }
 
 // pointLines wraps the bubble's text to w cells, with its control characters
-// made visible (Visible), at the line breaks of the
-// text and where a line is full. A line breaks at a space when what moves to
-// the next line is a short word of English, and anywhere otherwise (Japanese
-// has no spaces between words), but not before a closing mark such as "、" or
-// "。".
+// made visible (Visible), at the line breaks of the text and with wrapUnits.
 func pointLines(text string, w int) [][]rune {
-	w = max(w, 1)
 	var out [][]rune
 	for l := range strings.SplitSeq(text, "\n") {
 		// The text comes from the agent, which may have it from a file or a pull
 		// request: no control character reaches the terminal (each line, after
 		// the split, so the line breaks stay breaks).
 		rs := []rune(Visible(strings.ReplaceAll(strings.TrimRight(l, "\r"), "\t", " ")))
-		for {
-			width, cut, space := 0, len(rs), -1
-			for i, r := range rs {
-				cw := ansi.StringWidth(string(r))
-				if width+cw > w {
-					cut = i
-					break
-				}
-				width += cw
-				if r == ' ' {
-					space = i
-				}
-			}
-			if cut == len(rs) {
-				out = append(out, rs)
-				break
-			}
-			next := cut
-			switch {
-			case rs[cut] == ' ':
-				next = cut + 1
-			case space > 0 && cut-space <= pointWordMax && narrow(rs[space+1:cut]):
-				cut, next = space, space+1
-			case cut > 1 && strings.ContainsRune(pointNoStart, rs[cut]):
-				cut, next = cut-1, cut-1
-			case cut == 0: // a rune wider than w: still make progress
-				cut, next = 1, 1
-			}
-			out = append(out, rs[:cut])
-			rs = rs[next:]
+		texts, widths := make([]string, len(rs)), make([]int, len(rs))
+		for i, r := range rs {
+			texts[i] = string(r)
+			widths[i] = ansi.StringWidth(texts[i])
+		}
+		for _, r := range wrapUnits(texts, widths, w, true) {
+			out = append(out, rs[r.Start:r.End])
 		}
 	}
 	return out
 }
-
-// narrow reports whether rs is all one-cell runes: a word of English, which
-// pointLines does not break, unlike a run of Japanese.
-func narrow(rs []rune) bool {
-	for _, r := range rs {
-		if ansi.StringWidth(string(r)) != 1 {
-			return false
-		}
-	}
-	return true
-}
-
-// pointWordMax is the longest word (in runes) that pointLines moves to the
-// next line whole.
-const pointWordMax = 16
-
-// pointNoStart are the marks a line of the bubble does not start with.
-const pointNoStart = "、。，．,.)）」』】！？!?ー"
 
 // PointOverlay is the bubble of the pointing as an Overlay w cells wide (its
 // border included), with at most rows lines of text: a text longer than that

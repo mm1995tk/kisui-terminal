@@ -260,22 +260,15 @@ type wrapRow struct {
 
 // wrapPlainRows is wrapPlain that also says which rows continue the one above.
 func wrapPlainRows(text string, w int) []wrapRow {
-	w = max(1, w)
 	var out []wrapRow
 	for line := range strings.SplitSeq(text, "\n") {
-		pos := 0
-		for i, piece := range strings.Split(ansi.Wrap(line, w, ""), "\n") {
-			if i > 0 {
-				// the wrapper drops the spaces at a cut
-				out[len(out)-1].space = pos < len(line) && line[pos] == ' ' || strings.HasSuffix(out[len(out)-1].text, " ")
-				for pos < len(line) && line[pos] == ' ' {
-					pos++
-				}
-			}
-			if strings.HasPrefix(line[pos:], piece) {
-				pos += len(piece)
-			}
-			out = append(out, wrapRow{text: piece, cont: i > 0})
+		texts, widths := graphemeUnits(line)
+		for i, r := range wrapUnits(texts, widths, w, true) {
+			out = append(out, wrapRow{
+				text:  strings.Join(texts[r.Start:r.End], ""),
+				cont:  i > 0,
+				space: r.Next > r.End && r.Next < len(texts),
+			})
 		}
 	}
 	return out

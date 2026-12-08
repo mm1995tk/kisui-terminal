@@ -29,43 +29,33 @@ func wrapHover(lines []hoverLine, w int) []hoverLine {
 	return out
 }
 
-// wrapCells wraps each logical line to w cells, preferring to break at spaces
-// in text lines.
+// wrapCells wraps each logical line to w cells with wrapUnits: a text line as
+// prose, a code line cut at the width.
 func wrapCells(lines [][]HoverCell, w int, code bool) []hoverLine {
 	var out []hoverLine
 	for _, cs := range lines {
-		for {
-			width, cut, space := 0, len(cs), -1
-			for i, c := range cs {
-				cw := ansi.StringWidth(string(c.R))
-				if width+cw > w {
-					cut = i
-					break
-				}
-				width += cw
-				if c.R == ' ' {
-					space = i
-				}
-			}
-			if cut == len(cs) {
-				out = append(out, hoverLine{cells: cs, code: code})
-				break
-			}
-			next := cut
-			if !code && space > 0 {
-				cut, next = space, space+1
-			}
-			if cut == 0 { // first rune wider than w: still make progress
-				cut, next = 1, 1
-			}
-			out = append(out, hoverLine{cells: cs[:cut], code: code})
-			cs = cs[next:]
+		texts, widths := make([]string, len(cs)), make([]int, len(cs))
+		for i, c := range cs {
+			texts[i], widths[i] = string(c.R), cellWidth(c)
+		}
+		for _, r := range wrapUnits(texts, widths, w, !code) {
+			out = append(out, hoverLine{cells: cs[r.Start:r.End], code: code})
 		}
 	}
 	if len(lines) == 0 {
 		out = append(out, hoverLine{code: code})
 	}
 	return out
+}
+
+func cellWidth(c HoverCell) int { return ansi.StringWidth(string(c.R)) }
+
+func cellsWidth(cs []HoverCell) int {
+	w := 0
+	for _, c := range cs {
+		w += cellWidth(c)
+	}
+	return w
 }
 
 // HoverCopyLabel is the click target drawn on the top border's right end.
@@ -104,11 +94,7 @@ func NewHoverView(text string, boxW, boxH int) HoverView {
 	lines := hoverLines(text, cw)
 	w := 0
 	for _, l := range lines {
-		cells := 0
-		for _, c := range l.cells {
-			cells += ansi.StringWidth(string(c.R))
-		}
-		w = max(w, cells)
+		w = max(w, cellsWidth(l.cells))
 	}
 	return HoverView{lines: lines, Width: max(w, 1), Height: max(boxH-2, 1)}
 }

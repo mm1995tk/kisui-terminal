@@ -88,3 +88,68 @@ func TestHoverControlCharsTakeACell(t *testing.T) {
 		t.Fatalf("width = %d, want 3", v.Width)
 	}
 }
+
+func rows(ls []hoverLine) []string {
+	return strings.Split(strings.TrimSuffix(plain(ls), "\n"), "\n")
+}
+
+// A space in Japanese text is not where the row must end: the row is filled
+// and breaks between Japanese characters.
+func TestHoverWrapJapaneseFillsRow(t *testing.T) {
+	got := rows(hoverLines("この関数は設定ファイルを読み込んで Config を返す。ファイルが見つからない場合は既定値を使う。", 40))
+	want := []string{
+		"この関数は設定ファイルを読み込んで",
+		"Config を返す。ファイルが見つからない場",
+		"合は既定値を使う。",
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Fatalf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+// 。 and a small kana do not start a row.
+func TestHoverWrapKeepsKinsoku(t *testing.T) {
+	for _, r := range rows(hoverLines("あいうえおかきくけこ。バッファ", 10)) {
+		if strings.HasPrefix(r, "。") || strings.HasPrefix(r, "ッ") || strings.HasPrefix(r, "ァ") {
+			t.Fatalf("row starts with a character that must not: %q", r)
+		}
+	}
+}
+
+func TestHoverWrapEnglishAtSpaces(t *testing.T) {
+	got := rows(hoverLines("Println formats using the default formats for its operands.", 20))
+	want := []string{"Println formats", "using the default", "formats for its", "operands."}
+	if strings.Join(got, "|") != strings.Join(want, "|") {
+		t.Fatalf("got %q", got)
+	}
+}
+
+func TestHoverWrapCutsLongWord(t *testing.T) {
+	got := rows(hoverLines("see https://pkg.go.dev/net/http#ListenAndServe now", 12))
+	for _, r := range got {
+		if len(r) > 12 {
+			t.Fatalf("row wider than 12: %q (all %q)", r, got)
+		}
+	}
+	if !strings.Contains(strings.Join(got, ""), "https://pkg.go.dev/net/http#ListenAndServe") {
+		t.Fatalf("text lost: %q", got)
+	}
+}
+
+// gopls sends two blank lines before its rule; one is drawn.
+func TestHoverCollapsesBlankLines(t *testing.T) {
+	ls := parseHover("doc\n\n\n---\n\nlink")
+	var blank int
+	for _, l := range ls {
+		if isBlank(l) {
+			blank++
+		}
+	}
+	if blank != 2 || len(ls) != 5 {
+		t.Fatalf("lines=%d blank=%d", len(ls), blank)
+	}
+	code := parseHover("```go\na\n\n\nb\n```")
+	if len(code) != 4 {
+		t.Fatalf("blank lines in code changed: %d", len(code))
+	}
+}

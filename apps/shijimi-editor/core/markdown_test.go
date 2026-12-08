@@ -79,7 +79,7 @@ func TestMdWrapGraphemeWidth(t *testing.T) {
 		{"xxx👩‍💻", 4, []string{"xxx", "👩‍💻"}},
 		{"xxx🇯🇵", 4, []string{"xxx", "🇯🇵"}},
 		{"xxxé", 4, []string{"xxxé"}},
-		{"a ❤️x❤️", 4, []string{"a", "❤️x", "❤️"}},
+		{"a ❤️x❤️", 4, []string{"a ❤️", "x❤️"}},
 		{"❤️", 1, []string{"❤️"}},
 	} {
 		lines := RenderMarkdown(tc.text, tc.width, MdOpts{}).Lines

@@ -89,6 +89,8 @@ func codeCells(lang string, lines []string) [][]HoverCell {
 	return out
 }
 
+func isBlank(l hoverLine) bool { return !l.code && !l.rule && len(l.cells) == 0 }
+
 // parseHover converts hover markdown into logical lines: one per text line and
 // one per line of a fenced block, not yet wrapped. Wrapping needs the width of
 // the popup, which is the TUI's (wrapHover).
@@ -126,6 +128,11 @@ func parseHover(text string) []hoverLine {
 		switch trim {
 		case "---", "***", "___":
 			out = append(out, hoverLine{rule: true})
+		case "":
+			// One blank line is enough: gopls sends two before its rule.
+			if n := len(out); n == 0 || !isBlank(out[n-1]) {
+				out = append(out, hoverLine{})
+			}
 		default:
 			out = append(out, hoverLine{cells: textCells(l)[0]})
 		}
