@@ -171,6 +171,8 @@ export function ContentArea(props: {
           onError={(title, error) => props.setFocusError({ title, error })}
           focusRef={(f) => props.focusUi.setBrowserPageFocus(f)}
           leaderOpen={() => leaderPath() !== null}
+          prepare={props.pages.preparing()}
+          onMade={props.pages.pageMade}
         >
           <Show when={pageTabId()} keyed>
             {(id) => (

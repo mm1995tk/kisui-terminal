@@ -14,6 +14,7 @@ import { tauriBrowser } from "./infrastructure/tauri/browser.ts";
 import { tauriClipboard } from "./infrastructure/tauri/clipboard.ts";
 import { tauriDbConfig } from "./infrastructure/tauri/dbConfig.ts";
 import { tauriDetachedPage } from "./infrastructure/tauri/detachedPage.ts";
+import { tauriRestoreDetached } from "./infrastructure/tauri/restoreDetached.ts";
 import {
   tauriDetach,
   tauriDetachedRequest,
@@ -119,6 +120,7 @@ if (label !== undefined && isDetachedWindowLabel(label)) {
     termRelay: tauriTermRelay,
     dbRelay: tauriDbRelay,
     detach: tauriDetach,
+    restoreDetached: tauriRestoreDetached,
     store: browserStore(),
     browser: tauriBrowser,
     clipboard: tauriClipboard,

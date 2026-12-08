@@ -19,7 +19,7 @@
 | Terminal tab を移す・戻す | ある（殻の命令 `term_detach`・`term_attach`。`kisui serve` とは Main Window の画面が中継し、Detached Window がペインを描く。下の「Terminal tab を移す」。#609） |
 | Database tab を移す・戻す | ある（殻の命令 `db_detach`・`db_attach`。状態は Main Window の画面が持ち、Detached Window の画面は描いて操作を渡す。下の「Database tab を移す」。#611） |
 | 利用者に見える操作とキー | ある（リーダーの `d`、Detached Window のリーダー。下の「利用者に見える操作」。#614） |
-| 位置と大きさを覚えて、次の起動で開き直す | 無い。下の「保存の形」のとおりに足す |
+| 位置と大きさを覚えて、次の起動で開き直す | ある（`detached_place.rs`・`features/workspaces/restoreDetached.ts`。下の「保存の形」。#616） |
 
 これから足すものの、利用者から見た動き：
 
@@ -34,7 +34,7 @@
 
 - 画面の記録（webview の localStorage）は、同じ origin の画面で共有される。2 つの画面が同じキーを読んで書くと、片方の書いたものをもう片方が古い中身で上書きする。だから書くのは Main Window の画面だけにする。
 - `app/src/index.tsx` は、Detached Window の画面に記録の受け口（`KeyValueStore`）を渡さない。`app/src/architecture.test.ts` が、`ui/detached-window/` が `localStorage` などに触らないことを見張る。
-- どのタブがどの Detached Window にあるかは、殻が覚える（`detached_window.rs` の `DetachedWindows`。ラベル → 今持っているタブ）。Detached Window の画面からの命令を「その Window が今持っているタブのものだけ」に絞るのと、ページからのキーを届ける先を決めるのに要る。Main Window の画面は、殻の知らせ（Browser tab は `browser-detached`）で、タブが Detached Window にあるかを知る。覚えるのは起動している間だけで、記録には書かない（下の「保存の形」）。
+- どのタブがどの Detached Window にあるかは、殻が覚える（`detached_window.rs` の `DetachedWindows`。ラベル → 今持っているタブ）。Detached Window の画面からの命令を「その Window が今持っているタブのものだけ」に絞るのと、ページからのキーを届ける先を決めるのに要る。Main Window の画面は、殻の知らせ（Browser tab は `browser-detached`）で、タブが Detached Window にあるかを知る。ラベルは起動している間だけのもので、記録には書かない。次の起動で開き直すために、タブと Window の位置と大きさは別に書く（下の「保存の形」）。
 
 **`kisui serve` への接続も、Main Window の画面が持つ。** `kisui serve` が受け付ける GUI は 1 つだけなので（[gui-protocol.md](gui-protocol.md) の「1 つの GUI だけ」）、Detached Window の画面は自分ではつながない。殻の `connect`・`send`・`disconnect` は Main Window の画面だけが呼べる。
 
@@ -348,13 +348,40 @@ await invoke("db_attach", { tab: tab.id });
 
 ## 保存の形
 
-次に起動したとき、Detached Window を前回と同じ位置と大きさで開き直す（まだ作っていない）。
+次に起動したとき、終了したときに Detached Window にあったタブを、前回と同じ位置と大きさの Detached Window で開き直す（#616）。
 
-- 覚えるのは Main Window の画面（状態の持ち主）。タブの記録に、「Detached Window にある」ことと、その Window の位置と大きさ（論理ピクセルの `x`・`y`・`width`・`height`）を足す。殻は記録を持たない。
-- 位置と大きさが変わったことは、殻が Main Window の画面に知らせる（Detached Window の画面は書かない）。
-- 起動のとき、Main Window の画面がタブを読み込んだあと、Detached Window にあったタブごとに、殻に位置と大きさを渡して作らせる（`detached_window_open` に引数を足す）。覚えた位置が今のモニターの外なら、殻が見える所に置き直す。
-- Detached Window のラベルは起動のたびに作り直すので、記録には書かない。
-- これを足すまでは、タブが Detached Window にあることを覚えない。Detached Window にタブを置いたまま終わると、次の起動では Main Window のタブとして戻る。
+### 覚えるのは殻
+
+- 殻（`detached_place.rs`）が、データのフォルダの `detached-windows.json` に書く（`browser-tabs.json` と同じ作り。自分だけが読めるファイルに、別の名前で書いてから置き換える）。新しい依存（`tauri-plugin-window-state` など）は足さない。
+- 中身は、Detached Window ごとに、持っているタブと、その Window の位置と大きさ（論理ピクセルの `x`・`y`・`width`・`height`。位置は枠を含む Window の左上、大きさは中身）。タブは、Browser tab と Database tab は id（`{"kind":"browser","id":…}`・`{"kind":"db","id":…}`）、Terminal tab はマシンと `kisui serve` のワークスペースの id（`{"kind":"term","machine":…,"workspace":…}`）。種類の名前は画面の `TabRef` と同じ。
+- **Detached Window のラベルは書かない。** 起動のたびに殻が作り直す。ファイルにラベルがあっても読まない。
+- 初めの案（Main Window の画面がタブの記録に足す）はやめた。Main Window が閉じると、Detached Window も閉じていく。そのときに届く知らせ（タブが Main Window に戻った）で、画面が「Detached Window にある」を消してしまう。終わり方（Main Window を閉じる・Cmd+Q）を見分けられるのは殻だけなので、殻が書く。
+
+### いつ書くか
+
+- Window がタブを持った・手放した（移す・戻す）・タブを持った Window が閉じた・Detached Window が動いた・大きさが変わったとき。少し（0.5 秒）待って、まとめて書く。書くのは、そのときの Window の形を測ったもの（しまっている間は、その前に測れたもの）。
+- **アプリを終えるとき**（Main Window が閉じた・終える頼み `ExitRequested`）は、Detached Window を閉じる前に今の形を書き、そのあとは書かない。閉じていく Detached Window で、覚えたものを消さない。
+- 利用者が Detached Window を閉じた（タブも閉じた）ときも、書き直す。書けずに残っても、次の起動でタブが無いので開かない（下）。
+
+### 読むときに確かめること
+
+ファイルは手で書き換えられるので、読むときに確かめる。合わないものは、その Window だけを捨てる。
+
+- 版（`version`）が違う・JSON でない：全部捨てる。
+- タブの形：Browser tab の id は殻がタブに使う形（`browser.rs` の `valid_tab`）。ほかは、空でなく、256 バイトまでで、制御文字を含まない。知らない種類は捨てる。同じタブの 2 つめは捨てる。
+- 位置と大きさ：有限の数で、位置は ±100000、大きさは 200〜16384 の間。数は 32 まで。
+- 測ったものを書くときは、範囲の中に入れてから書く（とても小さくした Window も開き直す）。
+
+### 開き直す
+
+- 殻は、起動のときに読んだもの（まだ開き直していないタブ）を持つ。Main Window の画面は `detached_saved` でタブの一覧を聞く（位置と大きさは渡さない）。
+- 画面（`features/workspaces/restoreDetached.ts`）は、タブが戻るのを待ってから、ふつうの「移す」命令（`browser_detach`・`term_detach`・`db_detach`）を呼ぶ。殻は Detached Window を作るとき（`detached_window.rs` の `open_for`）に、そのタブの位置と大きさを取り出して使う。利用者の操作で移したタブも、まだ開き直していなければ、覚えていた所に開く。
+  - Terminal tab：マシンにつながって、そのマシンの `kisui serve` のワークスペースの一覧が届き、GUI のワークスペースの記録に入ってから。
+  - Database tab：マシンにつながってから。
+  - Browser tab：覚えていたタブを読み終えてから。ページ（子の webview）は、タブを初めて出すときに作られるので、先に作らせる（`pages.ts` の `preparePage`。`BrowserArea` が、出していないタブのページを隅の小さな四角で作って隠す）。作ってから移す。
+- **タブが戻らなかったら、Detached Window を開かない。** タブが無くなっていた（GUI のワークスペースの記録に無い・`kisui serve` の一覧に無い・新しいタブのページ・内蔵ブラウザを使わない設定）・移せなかったときは、`detached_saved_drop` で殻に捨てさせる。マシンにつながらないタブは待ったまま（殻は、開き直していないタブも書くので、次の起動でまた待つ）。
+- **前のモニターがもう無いときは、見える所に出す。** 殻が、今のモニターの使える場所（タスクバーなどを除いた所）と比べ、題名の棒（上の 32 ピクセル）が上下は全部、左右は 100 ピクセル以上入るモニターが無ければ、主のモニターの真ん中に、入る大きさで置き直す（`fit`）。
+- Detached Window の capabilities は変えない（画面には位置と大きさを渡さず、新しい命令は Main Window の画面だけが呼べる）。
 
 ## 画面のコードの置き場
 

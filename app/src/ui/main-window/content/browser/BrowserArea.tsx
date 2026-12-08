@@ -94,6 +94,13 @@ export function BrowserArea(props: {
   focusRef: (focus: () => void) => void;
   /** リーダーに入っているか。入っている間は、ページにキーを向けない（向けると画面がキーを失い、リーダーが閉じる。#256）。出たら向ける */
   leaderOpen: () => boolean;
+  /**
+   * 出していなくても、今ページ（子の webview）を作っておくタブの id（次の起動で Detached Window に開き直すタブ。#616）。
+   * 作ったら隠す。作り終えた・作れなかったことは onMade で知らせる
+   */
+  prepare?: readonly string[];
+  /** タブのページを作り終えた（ok）・作れなかった。作ったわけ（出した・prepare）を問わず知らせる */
+  onMade?: (tab: string, ok: boolean) => void;
   /** ページの上に重ねて出すもの（ページ内検索の欄。#205）。data-overlay を付ければ、浮かべるものとして重なる */
   children?: JSX.Element;
 }): JSX.Element {
@@ -234,6 +241,7 @@ export function BrowserArea(props: {
       if (views.get(tab.id) !== v) return;
       v.state = "failed";
       refreshStatus();
+      props.onMade?.(tab.id, false);
       props.onError(
         T("err.page.open"),
         e instanceof Error ? e.message : String(e),
@@ -255,6 +263,7 @@ export function BrowserArea(props: {
     // 作っている間に出すタブが替わった（t j で先へ進んだ・グリッドに戻った）なら、隠す。
     // 子の webview は見える状態で作られ、見回り（tick）は今出しているタブしか見ないので、ここで隠さないとグリッドを覆ったまま残る
     if (untrack(() => props.shown?.id) !== tab.id) hide(tab.id, v);
+    props.onMade?.(tab.id, true);
     refreshStatus();
     // 作っている間に、タブのプロキシ（#409）が替わった（通すのをやめた・kisui serve が止まった）。下の作り直しの
     // createEffect は、作っている途中のタブを飛ばすので、ここで作り直す
@@ -314,6 +323,18 @@ export function BrowserArea(props: {
         if (shown) releaseLayer();
         void recreate(t, shown ? bounds().b : null);
       });
+    }
+  });
+
+  // 次の起動で Detached Window に開き直すタブ（#616）。出していなくても、ページを作っておく（作ったあと隠す）。
+  // 隅の小さな四角で作る（見える状態で作られるので、隠すまでの間に画面を覆わないように）。Detached Window へ移すと、そこで置き直す
+  createEffect(() => {
+    for (const id of props.prepare ?? []) {
+      const t = props.tabs.find((x) => x.id === id);
+      if (!t || t.detached || isNewTab(t) || views.has(id)) continue;
+      untrack(
+        () => void create(t, placeOf({ x: 0, y: 0, w: 1, h: 1 }, props.zoom())),
+      );
     }
   });
 

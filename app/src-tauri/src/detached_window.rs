@@ -18,7 +18,7 @@
 //! - Main Window が閉じたら、全部閉じる（main.rs。残るとアプリが終わらない）。
 
 use std::collections::BTreeMap;
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{Mutex, MutexGuard, OnceLock};
 use std::time::Duration;
 
 use tauri::{
@@ -26,6 +26,7 @@ use tauri::{
 };
 
 use crate::caller::{from_detached, from_main, MAIN};
+use crate::detached_place::Place;
 
 /// ラベルの始まり（画面側の app/src/features/workspaces/detachedWindow.ts・capabilities/detached-window.json と同じ）。
 pub(crate) const LABEL_PREFIX: &str = "detached-";
@@ -62,6 +63,8 @@ pub(crate) enum Held {
 #[derive(Default)]
 pub struct DetachedWindows {
     inner: Mutex<Inner>,
+    /// Window が持つタブが変わった・タブを持った Window を忘れたときに呼ぶもの（位置と大きさを書く。detached_place.rs。#616）
+    changed: OnceLock<Box<dyn Fn() + Send + Sync>>,
 }
 
 #[derive(Default)]
@@ -77,6 +80,17 @@ impl DetachedWindows {
         self.inner.lock().unwrap_or_else(|e| e.into_inner())
     }
 
+    /// 持つタブが変わったときに呼ぶものを決める（起動のときに 1 回。detached_place.rs）。
+    pub(crate) fn on_change(&self, f: impl Fn() + Send + Sync + 'static) {
+        let _ = self.changed.set(Box::new(f));
+    }
+
+    fn changed(&self) {
+        if let Some(f) = self.changed.get() {
+            f();
+        }
+    }
+
     /// 新しいラベルを作って覚える。
     pub(crate) fn reserve(&self) -> String {
         let mut inner = self.lock();
@@ -88,7 +102,11 @@ impl DetachedWindows {
 
     /// ラベルを忘れる（Window が閉じた・作れなかった）。覚えていたら、そのとき持っていたタブ（無ければ `Some(None)`）。
     pub(crate) fn forget(&self, label: &str) -> Option<Option<Held>> {
-        self.lock().windows.remove(label)
+        let was = self.lock().windows.remove(label);
+        if matches!(was, Some(Some(_))) {
+            self.changed();
+        }
+        was
     }
 
     /// 殻が作って、まだ閉じていない Detached Window のラベルか。
@@ -104,6 +122,12 @@ impl DetachedWindows {
     /// Window `label` に、タブ `held` を持たせる。Window が持てるタブは 1 つで、1 つのタブを持てる Window も 1 つ
     /// （同じタブを 2 つの Window に出さない）。知らないラベル・もう持っている Window・もう持たれているタブは断る。
     pub(crate) fn hold(&self, label: &str, held: Held) -> Result<(), String> {
+        self.hold_locked(label, held)?;
+        self.changed();
+        Ok(())
+    }
+
+    fn hold_locked(&self, label: &str, held: Held) -> Result<(), String> {
         let mut inner = self.lock();
         if inner.windows.values().any(|h| h.as_ref() == Some(&held)) {
             return Err("the tab is already in a detached window".into());
@@ -120,7 +144,11 @@ impl DetachedWindows {
 
     /// Window `label` に、持っているタブを手放させる（Window は覚えたまま）。持っていたタブを返す。
     pub(crate) fn release(&self, label: &str) -> Option<Held> {
-        self.lock().windows.get_mut(label).and_then(Option::take)
+        let was = self.lock().windows.get_mut(label).and_then(Option::take);
+        if was.is_some() {
+            self.changed();
+        }
+        was
     }
 
     /// Window `label` が今持っているタブ。
@@ -173,27 +201,42 @@ pub fn detached_window_open(webview: Webview, app: AppHandle) -> Result<String, 
 
 /// Detached Window を 1 つ作り、ラベルを返す（命令の中身。タブを移す命令も使う）。メインスレッドの外で呼ぶ。
 pub(crate) fn open(app: &AppHandle) -> Result<String, String> {
+    open_at(app, None)
+}
+
+/// タブ `held` を移す Detached Window を 1 つ作り、ラベルを返す。前の起動でそのタブが Detached Window にあったなら、
+/// そのときの位置と大きさで作る（detached_place.rs。#616）。メインスレッドの外で呼ぶ。
+pub(crate) fn open_for(app: &AppHandle, held: &Held) -> Result<String, String> {
+    open_at(app, crate::detached_place::take(app, held))
+}
+
+fn open_at(app: &AppHandle, place: Option<Place>) -> Result<String, String> {
     let state = app
         .try_state::<DetachedWindows>()
         .ok_or("no detached windows")?;
     // 画面が動き出す前に覚える（画面は起動のときに `ui_language` を呼び、そこでラベルを確かめる）
     let label = state.reserve();
-    if let Err(e) = create(app, &label) {
+    if let Err(e) = create(app, &label, place) {
         state.forget(&label);
         return Err(e.to_string());
     }
     Ok(label)
 }
 
-fn create(app: &AppHandle, label: &str) -> tauri::Result<()> {
+fn create(app: &AppHandle, label: &str, place: Option<Place>) -> tauri::Result<()> {
     // 題名は Main Window と同じにする（nightly の版は名前が違う）
     let title = app
         .get_window(MAIN)
         .and_then(|w| w.title().ok())
         .unwrap_or_else(|| app.package_info().name.clone());
-    let _window = WebviewWindowBuilder::new(app, label, WebviewUrl::App("index.html".into()))
-        .title(title)
-        .inner_size(WIDTH, HEIGHT)
+    let builder =
+        WebviewWindowBuilder::new(app, label, WebviewUrl::App("index.html".into())).title(title);
+    // 前の起動の位置と大きさ（論理ピクセル。今のモニターで見える所に置き直したもの）。無ければ、OS が決める所に決まった大きさで
+    let builder = match place {
+        Some(p) => builder.inner_size(p.width, p.height).position(p.x, p.y),
+        None => builder.inner_size(WIDTH, HEIGHT),
+    };
+    let _window = builder
         // Main Window と同じ（tauri.conf.json）：OS からのドロップは画面が受ける。地は暗い色
         .disable_drag_drop_handler()
         .background_color(BACKGROUND)

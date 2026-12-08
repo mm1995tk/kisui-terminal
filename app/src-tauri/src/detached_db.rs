@@ -226,7 +226,7 @@ pub fn db_detach(webview: Webview, app: AppHandle, tab: String) -> Result<String
     if windows.holder(&held).is_some() {
         return Err("the tab is already in a detached window".into());
     }
-    let label = crate::detached_window::open(&app)?;
+    let label = crate::detached_window::open_for(&app, &held)?;
     // Main Window の画面に先に知らせる。持たせた（下の hold）あとは、Detached Window の画面の頼み（`hello`）が
     // `detached_db_send` を通る。それが、この知らせより先に Main Window の画面に届くと、Main Window の画面はまだその Window を
     // 知らず、`hello` を捨てる（その画面には、タブの状態が届かないままになる）

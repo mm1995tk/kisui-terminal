@@ -1,0 +1,190 @@
+// 前の起動で Detached Window（タブを 1 つ表示する別の Window。#606）にあったタブを、次の起動で Detached Window に開き直す（#616）。
+// 設計は docs/design の Detached Window の設計の「保存の形」。
+// 覚えるのは殻（detached_place.rs）：Detached Window にあるタブと、その Window の位置と大きさ。ここは、殻が覚えていたタブ
+// （位置と大きさは殻が持ったまま）が戻ったら、ふつうの「移す」命令を呼ぶ。殻は、その Window を前の位置と大きさで作る。
+// - タブが戻るのを待つ：Terminal tab はマシンにつながって、そのマシンの kisui serve のワークスペースの一覧が届いてから。
+//   Database tab はマシンにつながってから。Browser tab は覚えていたタブを読み終えて、ページを作ってから。
+// - タブが無くなっていた・移せなかったら、殻に捨てさせる（Detached Window は開かない）。つながらないマシンのタブは待ったまま
+//   （殻は、開き直していないタブも書くので、次の起動でまた待つ）。
+// 画面にも Tauri にも触らない。殻とのやりとりは受け取った RestoreDetachedOs で行い、本物は infrastructure/tauri/restoreDetached.ts にある。
+import { createEffect, createSignal, onMount, untrack } from "solid-js";
+
+import type { TabRef } from "./model.ts";
+
+/** 前の起動で Detached Window にあったタブ（殻の SavedTab と同じ形。種類の名前は TabRef と同じ）。 */
+export type SavedTab =
+  | { kind: "browser"; id: string }
+  | { kind: "term"; machine: string; workspace: string }
+  | { kind: "db"; id: string };
+
+/** 殻とのやりとり（本物は infrastructure/tauri/restoreDetached.ts）。 */
+export interface RestoreDetachedOs {
+  /** 前の起動で Detached Window にあって、まだ開き直していないタブ。 */
+  saved(): Promise<SavedTab[]>;
+  /** 開き直さないタブを捨てさせる（タブが無くなっていた・移せなかった）。 */
+  drop(tab: SavedTab): Promise<void>;
+}
+
+/** 今の様子（どれも signal として読める）。 */
+export interface RestoreView {
+  /** GUI のワークスペースにあるタブ全部 */
+  tabs: () => readonly TabRef[];
+  /** 内蔵ブラウザのタブを使うか（設定の [gui.browser] enabled） */
+  browser: boolean;
+  /** 覚えていたブラウザのタブを読み終えたか */
+  browserReady: () => boolean;
+  /** ブラウザのタブ id の、開いている URL（無いタブは undefined。新しいタブのページは空の文字） */
+  browserUrl: (id: string) => string | undefined;
+  /** マシンにつながっているか */
+  connected: (machine: string) => boolean;
+  /** マシンの kisui serve のワークスペースの id（一覧がまだ届いていなければ undefined） */
+  serveWorkspaces: (machine: string) => readonly string[] | undefined;
+  /** タブを今持っている Detached Window のラベル（Main Window にあれば undefined） */
+  holder: (tab: TabRef) => string | undefined;
+}
+
+/** 覚えていたタブを、今どうするか：待つ・捨てる・開き直す（そのタブ）。 */
+export type RestoreStep =
+  { kind: "wait" } | { kind: "drop" } | { kind: "open"; tab: TabRef };
+
+const WAIT: RestoreStep = { kind: "wait" };
+const DROP: RestoreStep = { kind: "drop" };
+
+/** 覚えていたタブ saved を、今の様子 v で、どうするか決める。 */
+export function restoreStep(saved: SavedTab, v: RestoreView): RestoreStep {
+  // Terminal tab は、kisui serve のワークスペースの一覧で決める（GUI のワークスペースの記録に無くても、一覧にあれば、
+  // 記録に入れ直される。reconcile）。一覧が届くまでは待つ
+  if (saved.kind === "term") {
+    if (!v.connected(saved.machine)) return WAIT;
+    const list = v.serveWorkspaces(saved.machine);
+    if (list === undefined) return WAIT;
+    if (!list.includes(saved.workspace)) return DROP;
+  }
+  const tab = v
+    .tabs()
+    .find((r) =>
+      saved.kind === "term"
+        ? r.kind === "term" &&
+          r.target === saved.machine &&
+          r.ws === saved.workspace
+        : r.kind === saved.kind && r.id === saved.id,
+    );
+  if (!tab) {
+    // Terminal tab は、GUI のワークスペースの記録に入るのを待つ。ほかのタブの記録は起動のときに読んであるので、無いタブは閉じたタブ
+    return saved.kind === "term" ? WAIT : DROP;
+  }
+  // もう Detached Window にある（画面を読み込み直した・利用者が先に移した）
+  if (v.holder(tab) !== undefined) return DROP;
+  switch (tab.kind) {
+    case "browser": {
+      if (!v.browser) return DROP;
+      if (!v.browserReady()) return WAIT;
+      const url = v.browserUrl(tab.id);
+      // ページの無い、新しいタブのページは移せない
+      return url ? { kind: "open", tab } : DROP;
+    }
+    case "db":
+      return v.connected(tab.target) ? { kind: "open", tab } : WAIT;
+    case "term":
+      // つながっていて、一覧にあることは上で確かめた
+      return { kind: "open", tab };
+  }
+}
+
+/** 覚えていたタブを見分ける字。 */
+function savedKey(t: SavedTab): string {
+  return t.kind === "term"
+    ? `term\n${t.machine}\n${t.workspace}`
+    : `${t.kind}\n${t.id}`;
+}
+
+/** DetachedRestorer が受け取るもの。 */
+export interface RestorerDeps {
+  os: RestoreDetachedOs;
+  view: RestoreView;
+  /** タブを Detached Window へ移す（殻が、覚えていた位置と大きさで作る） */
+  open: (tab: TabRef) => Promise<void>;
+  /** まだ開き直していないタブが変わった（run を呼び直す） */
+  onChange: () => void;
+}
+
+/** 覚えていたタブを開き直す手順（Solid に頼らない部分。createRestoreDetached がつなぐ）。 */
+export class DetachedRestorer {
+  /** まだ開き直していないタブ（殻から聞いたもの。開き直した・捨てたら外す） */
+  private pending: SavedTab[] = [];
+  /** 開き直している途中のタブ（同じタブを 2 度移さない） */
+  private readonly busy = new Set<string>();
+
+  private readonly deps: RestorerDeps;
+
+  constructor(deps: RestorerDeps) {
+    this.deps = deps;
+  }
+
+  /** 殻に、覚えていたタブを聞く（起動のあとに 1 回）。 */
+  async load(): Promise<void> {
+    try {
+      this.pending = await this.deps.os.saved();
+    } catch (e) {
+      console.warn("detached windows:", e);
+      return;
+    }
+    this.deps.onChange();
+  }
+
+  /** 今の様子で、戻ったタブを開き直し、無くなったタブを捨てる。様子（view）が変わるたびに呼ぶ。 */
+  run(): void {
+    for (const saved of [...this.pending]) {
+      const key = savedKey(saved);
+      if (this.busy.has(key)) continue;
+      const step = restoreStep(saved, this.deps.view);
+      if (step.kind === "wait") continue;
+      if (step.kind === "drop") {
+        this.drop(saved);
+        continue;
+      }
+      this.busy.add(key);
+      this.deps.open(step.tab).then(
+        // 殻は、Window を作るときに覚えていたものを使い終えている
+        () => this.done(saved),
+        (e: unknown) => {
+          console.warn("detached windows:", e);
+          this.drop(saved);
+        },
+      );
+    }
+  }
+
+  private done(t: SavedTab): void {
+    const key = savedKey(t);
+    this.busy.delete(key);
+    this.pending = this.pending.filter((x) => savedKey(x) !== key);
+  }
+
+  private drop(t: SavedTab): void {
+    this.done(t);
+    this.deps.os.drop(t).catch(() => {});
+  }
+}
+
+/** 覚えていたタブを開き直すのを始める。Solid の所有者の中で、Main Window の画面で呼ぶ。 */
+export function createRestoreDetached(deps: {
+  os: RestoreDetachedOs;
+  view: RestoreView;
+  /** タブを Detached Window へ移す（殻が、覚えていた位置と大きさで作る）。Browser tab は、先にページを作ってから移す */
+  open: (tab: TabRef) => Promise<void>;
+}): void {
+  const [loaded, setLoaded] = createSignal(0);
+  const restorer = new DetachedRestorer({
+    os: deps.os,
+    view: deps.view,
+    open: (tab) => untrack(() => deps.open(tab)),
+    onChange: () => setLoaded((n) => n + 1),
+  });
+  onMount(() => void restorer.load());
+  // 様子（view の signal）が変わるたびに見直す。移す・捨てるのは、ここで読む signal に数えない
+  createEffect(() => {
+    loaded();
+    restorer.run();
+  });
+}

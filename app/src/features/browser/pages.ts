@@ -38,6 +38,9 @@ import { addRelayed, relayedOf, unrelay, type Relayed } from "./relay.ts";
 import { addTab, newTabId, updateTab, type BrowserTab } from "./tabs.ts";
 import type { BrowserTabs } from "./tabsStore.ts";
 
+/** ページを作ってもらうのを待つ時間の上限（#616）。過ぎたら、作れなかったことにする。 */
+const PREPARE_TIMEOUT_MS = 30_000;
+
 /** createPages が返す持ち物。 */
 export type Pages = ReturnType<typeof createPages>;
 
@@ -111,6 +114,36 @@ export function createPages(deps: {
   /** タブ t に、ページ（子の webview）が今あるか（`kisui browser` が、ページに頼む前に確かめる。#515）。 */
   const hasPage = (t: Pick<BrowserTab, "id" | "made">): boolean =>
     t.made === true || viewed.has(t.id);
+  /**
+   * 出していなくても、今ページを作ってほしいタブの id（次の起動で Detached Window に開き直すタブ。#616）と、作り終えるのを待つ人。
+   * 画面（BrowserArea）が作り、作り終えた・作れなかったことを pageMade で知らせる
+   */
+  const [preparing, setPreparing] = createSignal<readonly string[]>([]);
+  const waiting = new Map<string, ((ok: boolean) => void)[]>();
+  /** タブ id のページを作ってもらう。作り終えたら（もうあれば、すぐ）true、作れなかった・タブが無い・待ちきれなければ false。 */
+  function preparePage(id: string): Promise<boolean> {
+    const t = untrack(tabs).tabs.find((x) => x.id === id);
+    if (!deps.browser || !t || isNewTab(t)) return Promise.resolve(false);
+    if (hasPage(t)) return Promise.resolve(true);
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => pageMade(id, false), PREPARE_TIMEOUT_MS);
+      const list = waiting.get(id) ?? [];
+      list.push((ok) => {
+        clearTimeout(timer);
+        resolve(ok);
+      });
+      waiting.set(id, list);
+      setPreparing((p) => (p.includes(id) ? p : [...p, id]));
+    });
+  }
+  /** タブ id のページを作り終えた（ok）・作れなかった（画面 BrowserArea が知らせる）。 */
+  function pageMade(id: string, ok: boolean) {
+    if (ok) viewed.add(id);
+    setPreparing((p) => (p.includes(id) ? p.filter((x) => x !== id) : p));
+    const list = waiting.get(id);
+    waiting.delete(id);
+    list?.forEach((done) => done(ok));
+  }
   /** 出しているタブのうち、ページを開いているもの（URL バーを出す）と、新しいタブのページ（#238。NewTabPage を出す）の id */
   const pageTabId = createMemo(() => {
     const t = shownBrowserTab();
@@ -511,6 +544,10 @@ export function createPages(deps: {
     /** 出しているタブのうち、新しいタブのページ（#238）の id */
     newTabPageId,
     hasPage,
+    /** 出していなくても、今ページを作ってほしいタブの id（画面 BrowserArea が作る。#616） */
+    preparing,
+    preparePage,
+    pageMade,
     resolveFor,
     openInNewTab,
     openUrlTab,
