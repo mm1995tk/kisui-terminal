@@ -236,6 +236,10 @@ pub fn db_detach(webview: Webview, app: AppHandle, tab: String) -> Result<String
         // 先に送った知らせを取り消す（同時に移されて、ほかの Window が持ったなら、その Window）
         let holder = windows.holder(&Held::Database(tab.clone()));
         tell_main(&app, &tab, holder.as_deref());
+        // Main Window の画面は、その Window の記録を作り直して、画面の client を忘れている。その画面に、状態を頼み直させる
+        if let Some(h) = holder {
+            let _ = app.emit_to(h.as_str(), EVENT_HELD, ());
+        }
         return Err(e);
     }
     // 画面が先に動き出していたら、タブの状態を頼み直させる（まだ動き出していなければ、届かなくてよい。動き出したときに頼む）
