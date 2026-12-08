@@ -9,6 +9,7 @@ import {
   createSignal,
   For,
   Match,
+  on,
   onCleanup,
   Show,
   Switch,
@@ -105,6 +106,8 @@ export function DbTabView(props: {
   focusRef?: (f: (() => void) | undefined) => void;
 }): JSX.Element {
   let input!: HTMLTextAreaElement;
+  /** 結果の場所（結果のタブの列・切り替え・表） */
+  let data!: HTMLDivElement;
   props.focusRef?.(() => input.focus());
   onCleanup(() => props.focusRef?.(undefined));
   const runKey = () => (props.mac ? "Cmd+Enter" : "Ctrl+Enter");
@@ -133,14 +136,37 @@ export function DbTabView(props: {
     const step = dbResultTabKey(e, false);
     if (step === 0) return;
     e.preventDefault();
-    props.onStepResult(step);
     // 次のタブに、キーのあった所が無い（表が無い：エラー・行が無い、切り替えが無い）ときは、キーを失わないよう選んだタブに移す
-    const target = e.target as HTMLElement;
-    const root = e.currentTarget as HTMLElement;
-    queueMicrotask(() => {
-      if (!target.isConnected) focusSelectedTab(root);
-    });
+    refocusAfterChange("lost");
+    props.onStepResult(step);
   }
+
+  /**
+   * 結果のタブを切り替えた・閉じたあとの、キーの行き先（#611）。結果が変わったら（Main Window ではその場で、Detached Window では
+   * Main Window の画面から状態が返ってきたとき）、キーが消えた所にあれば（lost）、またはタブの列にあれば（tab）、選んだタブに
+   * 向ける。選んだタブが無ければ SQL の入力欄に向ける。利用者がほかの所にキーを移していたら、動かさない。
+   */
+  let refocus: "tab" | "lost" | undefined;
+  function refocusAfterChange(kind: "tab" | "lost") {
+    refocus = kind;
+  }
+  createEffect(
+    on(
+      () => props.run,
+      () => {
+        const kind = refocus;
+        if (!kind) return;
+        queueMicrotask(() => {
+          refocus = undefined;
+          const a = document.activeElement;
+          const lost = !a || a === document.body || !a.isConnected;
+          if (!lost && (kind === "lost" || !data.contains(a))) return;
+          if (!data.isConnected || !focusSelectedTab(data)) input.focus();
+        });
+      },
+      { defer: true },
+    ),
+  );
 
   return (
     <div
@@ -190,6 +216,7 @@ export function DbTabView(props: {
           onKeyDown={onKeyDown}
         />
         <div
+          ref={data}
           class={styles.data}
           data-place="dbResult"
           onKeyDown={resultKeydown}
@@ -201,7 +228,7 @@ export function DbTabView(props: {
               onStepResult={props.onStepResult}
               onClose={props.onCloseResult}
               onKeep={props.onKeepResult}
-              focusInput={() => input.focus()}
+              refocusAfterChange={refocusAfterChange}
             />
           </Show>
           {/* 結果の場所の切り替え（#379）。出している結果のタブが、木でテーブルを選んで出したものなら出す */}
@@ -336,8 +363,11 @@ function ResultTabs(props: {
   onClose: (tab: string) => void;
   /** 仮のタブを、残るタブに変える（ダブルクリック） */
   onKeep: (tab: string) => void;
-  /** SQL の入力欄にキーを向ける（最後のタブを閉じて、キーを置く所が無くなったとき） */
-  focusInput: () => void;
+  /**
+   * 結果が変わったら、キーを選んだタブ（無ければ SQL の入力欄）に向けるよう頼む。tab：キーがこの列にあれば向ける、
+   * lost：キーが消えた所にあったときだけ向ける
+   */
+  refocusAfterChange: (kind: "tab" | "lost") => void;
 }): JSX.Element {
   let list!: HTMLDivElement;
   function keydown(e: KeyboardEvent) {
@@ -346,17 +376,13 @@ function ResultTabs(props: {
     e.preventDefault();
     // 結果の場所のキー（DbTabView の resultKeydown）に、もう一度受けさせない
     e.stopPropagation();
+    props.refocusAfterChange("tab");
     props.onStepResult(step);
-    queueMicrotask(() => focusSelectedTab(list));
   }
   /** タブを閉じる。キーが閉じたタブにあったなら、選んだタブ（無ければ SQL の入力欄）に移す */
   function close(tab: string) {
+    props.refocusAfterChange("lost");
     props.onClose(tab);
-    queueMicrotask(() => {
-      const at = document.activeElement;
-      if (at && at !== document.body && at.isConnected) return;
-      if (!list.isConnected || !focusSelectedTab(list)) props.focusInput();
-    });
   }
   // 出しているタブが替わったら、列の見える所に入れる
   createEffect(() => {
