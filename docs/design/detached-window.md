@@ -68,7 +68,7 @@ Detached Window の画面 ◀──知らせ── 殻（宛先のラベルを�
 | --- | --- | --- |
 | `from_main` | Main Window | 既定。Detached Window を作る・閉じる・前に出す命令、`connect`・`send`・`disconnect`、タブを移す・戻す命令、Detached Window の画面に Terminal tab の出力を渡す `detached_term_deliver`・Database tab の状態を渡す `detached_db_deliver`、Main Window を前に出す `main_window_focus`、ブックマーク、クリップボードの履歴、更新など |
 | `from_app_screen` | Main Window と Detached Window | Detached Window で要る命令だけ。今は `ui_language`（画面の言葉。起動のときに読む） |
-| `from_detached` | Detached Window | その Window が今持っているタブについての命令。今は `detached_browser_bounds`・`detached_browser_focus`（#608）と `detached_term_send`（#609）と `detached_db_send`（#611）と `detached_request`（#614） |
+| `from_detached` | Detached Window | その Window が今持っているタブについての命令。今は `detached_browser_bounds`・`detached_browser_focus`（#608）と `detached_term_send`（#609）と `detached_db_send`（#611）と `detached_request`（#614）と `detached_browser_layer`（#614） |
 | `from_popup` | クリップボードの履歴の Window | 履歴の Window の命令 |
 
 - Detached Window かどうかは、ラベルの形ではなく、殻が作って覚えているラベルの集合（`DetachedWindows`）で確かめる。
@@ -90,7 +90,7 @@ tauri の権限（`app/src-tauri/capabilities/`）：
 - **移す・戻す**：リーダーの `d`（コマンド `tab.detach`）。Main Window にあるタブは移し、Detached Window にあるタブは戻す。`a` の Dialog（ターミナル・ブラウザ・DB）の `d` も同じ。つながっていないマシンのターミナル・DB のタブと、ページがまだ無いブラウザのタブは移さない（理由を Notice に出す）。`kisui` コマンドと Pane の中のプログラムからは、移せない・戻せない。
 - **タブの一覧の印**：サイドバーと Workspace switcher のタブの行に「Detached」の印（`.tab-detached`）。
 - **選ぶと前に出る**：Main Window で、Detached Window にあるタブを選ぶと（行を押す・順に回る・`kisui tab show` など、どの道でも。同じタブをもう一度押したときも）、その Window を前に出す。`kisui tab show` など Pane の中から来る道は、今までの `keysMayMove` の確かめを通ったときだけ動くので、Window を前に出すのも同じ確かめの内側（Pane の中のプログラムが、許されていないのに Window を動かすことはない）。
-- **Detached Window のリーダー**：Main Window と同じキーで入る。`w` `t` `n` は Main Window を前に出して Workspace switcher を開き、`a` はターミナルのタブのペインの Dialog（Main Window と同じ部品を、この Window の中に開く）、`d` は戻す。ペインを移る・入れ替える・リサイズモードに入る操作は、この Dialog の中のキーでする。案内は Window の下の 1 行。リーダーを通さない Shortcut のうち、ペインを分ける・閉じる・隠す・リサイズモードは、その Window のターミナルが受ける。
+- **Detached Window のリーダー**：Main Window と同じキーで入る。`w` `t` `n` は Main Window を前に出して Workspace switcher を開き、`a` はターミナルのタブのペインの Dialog（Main Window と同じ部品を、この Window の中に開く）、`d` は戻す。ペインを移る・入れ替える・リサイズモードに入る操作は、この Dialog の中のキーでする。案内は Window の下の 1 行。内蔵ブラウザのページの上では、macOS は、ページを縮めずに、画面をページより前に出して案内を重ねる（殻の `detached_browser_layer`。`from_detached`。引数は重ねるかどうかの真偽値だけで、相手のページは呼んだ Window が持つもの）。重ねる仕組みが無い OS は、Main Window の今の扱いに合わせ、ページの下の端を案内の行の分だけ上げる。リーダーを通さない Shortcut のうち、ペインを分ける・閉じる・隠す・リサイズモードは、その Window のターミナルが受ける。
 - **Detached Window の画面から Main Window への頼み**：殻の `detached_request`（`from_detached`）。頼めるのは、決めた 4 つ（`attach` `workspace` `tab` `newTab`）だけで、引数を持たない。どのタブかは、頼んだ Window が今持っているタブで決まる（画面からタブの id を受け取らない）。殻が頼んだ Window のラベルを付けて Main Window の画面に `detached-request` を送り、Main Window を前に出す。capability（`detached-window.json`）は広げていない。
 - **Detached Window を閉じる**：そのタブも閉じる。Main Window を閉じると、Detached Window も全部閉じる（土台）。
 - **Main Window のペインの操作**：選んでいるのが Detached Window にあるターミナルのタブのとき、`pane.*`（Cmd+W・Cmd+D・リサイズモードなど）と `a` のターミナルのタブの Dialog は、Main Window の（見えていない）ペインには何もせず、その Window を前に出す。転送はしない（どのペインを閉じるかの判断を、見ている Window に任せる）。ブラウザのタブ・DB のタブの Dialog は、状態を Main Window が持つので、移していても開く。

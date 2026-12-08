@@ -16,7 +16,15 @@
 // - `kisui serve` への接続も Main Window の画面が持つ。この画面は Main Window に中継してもらう。
 // - 人に聞く Dialog や知らせ（ssh の質問・OS の通知の答え・「閉じる」の頼みなど）は、Main Window の画面だけが受けて処理する。
 // - メインウィンドウ（ui/main-window/）と常駐ツール（ui/utilities/）の部品を直に読まない。共に使う部品は ui/modules・ui/components に置く。
-import { createSignal, onCleanup, onMount, Show, type JSX } from "solid-js";
+import {
+  createEffect,
+  createSignal,
+  on,
+  onCleanup,
+  onMount,
+  Show,
+  type JSX,
+} from "solid-js";
 
 import {
   pagePlacement,
@@ -104,8 +112,14 @@ export function DetachedWindowPage(props: {
     control: either,
     request: (op) => void props.request?.(op).catch(() => {}),
   });
-  // リーダーの案内の行の分だけ、ページを出す四角を狭める（ページは画面に重なる子の webview で、案内が隠れてしまうため）
-  const reserved = () => (keys.leader() !== null ? DETACHED_MENU_HEIGHT : 0);
+  // ページの上に案内を重ねられるか（macOS。殻の detached_browser_layer）。重ねられる OS は、ページを縮めない。
+  // 重ねられない OS は、Main Window と同じく、案内の行の分だけページの下の端を上げて避ける（ページは画面に重なる子の webview で、
+  // 案内が隠れてしまうため）。答えが来るまでは、重ねられるものとして縮めない
+  const [canFloat, setCanFloat] = createSignal(true);
+  const reserved = () =>
+    keys.leader() !== null && pageControl() !== undefined && !canFloat()
+      ? DETACHED_MENU_HEIGHT
+      : 0;
 
   onMount(() => {
     const os = props.page;
@@ -113,15 +127,50 @@ export function DetachedWindowPage(props: {
     let disposed = false;
     const offs: (() => void)[] = [];
     const page = keepPageIn(area, os);
-    /** キーをページに向ける（この Window には、キーを受ける部品がまだ無い）。 */
+    /** キーをページに向ける。 */
     const toPage = () => void os.focusPage().catch(() => {});
+    /** 案内をページの上に重ねている間（macOS）に、ページを前に戻す。戻したら、キーをページに向ける。 */
+    const back = () =>
+      void os
+        .layerPage(false)
+        .then(() => {
+          delete document.documentElement.dataset.pageOverlay;
+        })
+        .catch(() => {})
+        .finally(toPage);
+    // リーダーを開いた間、画面をページより前に出して、案内をページの上に重ねる（ページの大きさと場所は変えない）。
+    // 閉じたら、ページを前に戻す。ページを持っていない間は何もしない
+    createEffect(
+      on(
+        () => keys.leader() !== null,
+        (open) => {
+          if (pageControl() === undefined) return;
+          if (!open) {
+            if (canFloat()) back();
+            return;
+          }
+          if (!canFloat()) return;
+          void os
+            .layerPage(true)
+            .then((ok) => {
+              if (ok) document.documentElement.dataset.pageOverlay = "";
+              else setCanFloat(false);
+            })
+            .catch(() => {});
+        },
+        { defer: true },
+      ),
+    );
 
-    // Window が前に出て、画面にキーが来たら、ページに渡す
-    window.addEventListener("focus", toPage);
+    // Window が前に出て、画面にキーが来たら、ページに渡す（リーダーを開いている間は、案内の操作のために画面にキーを残す）
+    const onFocus = () => {
+      if (keys.leader() === null) toPage();
+    };
+    window.addEventListener("focus", onFocus);
     onCleanup(() => {
       disposed = true;
       page.stop();
-      window.removeEventListener("focus", toPage);
+      window.removeEventListener("focus", onFocus);
       offs.forEach((f) => f());
     });
 
@@ -129,14 +178,15 @@ export function DetachedWindowPage(props: {
       const listening = [
         // ページがこの Window に置かれた。場所を測って置き、キーを向ける
         await os.onPageHeld(() => {
-          setPageControl({ refocus: toPage });
+          // 重ねている間（macOS）は、リーダーを出たときに back がキーを戻す
+          setPageControl({ refocus: () => canFloat() || toPage() });
           page.place(true);
           toPage();
         }),
         // ページで、リーダーか Shortcut が押された。殻は、キーをこの画面に移してから知らせる。リーダーの処理に渡す。
         // リーダーに入った（入ったまま）なら、次のキーもこの画面で受けるので、キーをページに戻すのは出たあと
         await os.onPageKey((e) => {
-          if (!keys.handle(e) || keys.leader() === null) toPage();
+          if (!keys.handle(e) && keys.leader() === null) toPage();
         }),
       ];
       if (disposed) listening.forEach((f) => f());

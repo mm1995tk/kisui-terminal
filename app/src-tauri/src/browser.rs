@@ -1590,6 +1590,44 @@ pub fn detached_browser_focus(app: AppHandle, webview: Webview) -> Result<(), St
     v.set_focus().map_err(|e| e.to_string())
 }
 
+/// Detached Window の画面が、案内（リーダーの案内など）を、ページを縮めずにページの上に重ねる・やめる（macOS だけ。#614）。
+/// overlay なら、この Window の画面（webview）の背景を透明にして、ページより前に出し、キーも画面に向ける（ページは操作できなくなる。
+/// 動き続ける）。そうでなければ、ページを前に出す（キーを向け直すのは画面）。重ねられる OS（macOS）では true を返す。
+/// ほかの OS は何もせず false を返し、画面は、ページの下の端を上げて避ける（Main Window の `browser_layer` と同じ扱い）。
+/// 相手のページは、呼んだ Window が今持っているもの（画面からタブの id を受け取らない。引数は、重ねるかどうかの真偽値だけ）。
+#[tauri::command]
+pub fn detached_browser_layer(
+    app: AppHandle,
+    webview: Webview,
+    overlay: bool,
+) -> Result<bool, String> {
+    let label = from_detached(&webview)?;
+    let (_, v) = held_page(&app, &label)?;
+    #[cfg(target_os = "macos")]
+    {
+        let win = app
+            .get_window(&label)
+            .ok_or_else(|| "no detached window".to_string())?;
+        if overlay {
+            let s = app
+                .get_webview(&label)
+                .ok_or_else(|| "no detached screen".to_string())?;
+            s.set_background_color(Some(tauri::webview::Color(0, 0, 0, 0)))
+                .map_err(|e| e.to_string())?;
+            s.reparent(&win).map_err(|e| e.to_string())?;
+            let _ = s.set_focus();
+        } else {
+            v.reparent(&win).map_err(|e| e.to_string())?;
+        }
+        Ok(true)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = (overlay, v);
+        Ok(false)
+    }
+}
+
 /// ページの表示の大きさの範囲（倍率。#205）。画面が選ぶ段（app/src/features/scale/scale.ts の SCALES）より広く受ける。
 const MIN_ZOOM: f64 = 0.25;
 const MAX_ZOOM: f64 = 5.0;

@@ -14,6 +14,7 @@ import type { KeyLike } from "../../features/commands/guiKeys.ts";
 export function tauriDetachedPage(label: string): DetachedPageOs {
   return {
     placePage: (b) => invoke("detached_browser_bounds", { ...b }),
+    layerPage: (overlay) => invoke("detached_browser_layer", { overlay }),
     focusPage: () => invoke("detached_browser_focus"),
     onPageHeld: (h) =>
       listen("detached-window-browser-held", () => h(), { target: label }),

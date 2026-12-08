@@ -92,7 +92,7 @@ kisui-terminal のキー操作の表。今のキーとマウスの操作の一�
 
 ### 3.2.1 Detached Window のリーダー（#614）
 
-Detached Window（タブを 1 つ表示する別の Window。`docs/design/detached-window.md`）にも、Main Window と同じキー（Mac は Cmd+K、Linux は Ctrl+Shift+K）で入るリーダーがある。木は、その Window にあるタブに行える操作だけで、案内は Window の下の 1 行に出る（`ui/detached-window/DetachedLeaderMenu.tsx`。内蔵ブラウザのページは画面の上に重なるので、案内の行の分だけページを狭める）。リーダーを通さない Shortcut は、この Window では受けない（ターミナルのタブの、ペインを分ける・閉じる・隠す・リサイズモードの Shortcut（4.2）だけは、その Window のターミナルが受ける）。
+Detached Window（タブを 1 つ表示する別の Window。`docs/design/detached-window.md`）にも、Main Window と同じキー（Mac は Cmd+K、Linux は Ctrl+Shift+K）で入るリーダーがある。木は、その Window にあるタブに行える操作だけで、案内は Window の下の 1 行に出る（`ui/detached-window/DetachedLeaderMenu.tsx`。内蔵ブラウザのページは画面の上に重なる子の webview なので、macOS では、ページを縮めずに、画面をページより前に出して案内を重ねる（殻の `detached_browser_layer`。Main Window の `browser_layer` と同じ重ね方）。重ねる仕組みが無い OS（Linux）では、Main Window と同じく、案内の行の分だけページの下の端を上げて避ける）。リーダーを通さない Shortcut は、この Window では受けない（ターミナルのタブの、ペインを分ける・閉じる・隠す・リサイズモードの Shortcut（4.2）だけは、その Window のターミナルが受ける）。
 
 | 段 | キー | 動き |
 | --- | --- | --- |

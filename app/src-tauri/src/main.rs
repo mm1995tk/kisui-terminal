@@ -423,6 +423,7 @@ fn main() {
             browser::browser_attach,
             browser::detached_browser_bounds,
             browser::detached_browser_focus,
+            browser::detached_browser_layer,
             browser::browser_tabs_load,
             browser::browser_tabs_save,
             browser::browser_zoom,

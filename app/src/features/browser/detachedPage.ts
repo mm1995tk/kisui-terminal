@@ -18,6 +18,11 @@ export interface DetachedPageOs {
    * Window の形が変わったときは、殻（macOS）が、次にこれを呼ぶまで、自分でページを追従させる。
    */
   placePage(b: Placement): Promise<void>;
+  /**
+   * 案内（リーダーの案内）を、ページを縮めずにページの上に重ねる・やめる（#614）。overlay なら画面をページより前に出し、そうでなければ
+   * ページを前に出す。重ねられる OS（macOS）では true、ほかは何もせず false（画面は、ページの下の端を上げて避ける）。
+   */
+  layerPage(overlay: boolean): Promise<boolean>;
   /** ページにキーを向ける。 */
   focusPage(): Promise<void>;
   /** この Window にページが置かれた（殻が、ページを移し終えた）。画面は、場所を測って置く。 */

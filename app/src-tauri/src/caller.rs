@@ -196,6 +196,8 @@ mod tests {
         const DETACHED: &[&str] = &[
             "detached_browser_bounds",
             "detached_browser_focus",
+            // 案内をページの上に重ねる・やめる（#614）
+            "detached_browser_layer",
             "detached_term_send",
             // Database tab の操作を Main Window の画面に渡してもらう頼み（#611）
             "detached_db_send",

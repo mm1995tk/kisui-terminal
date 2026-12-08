@@ -37,3 +37,10 @@
   margin-left: auto;
   color: var(--gh-text-muted);
 }
+
+/* 案内をページの上に重ねている間（macOS。page.tsx）：画面の背景を塗らない。ページが透けて見える。
+   html と body のインラインの背景（index.html）に勝つので、!important が要る */
+html[data-page-overlay],
+html[data-page-overlay] body {
+  background: transparent !important;
+}

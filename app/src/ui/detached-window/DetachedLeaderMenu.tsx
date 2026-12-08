@@ -1,6 +1,7 @@
 // Detached Window のリーダーの案内（#614）。リーダーを押すと、次に押せるキーとその動きを、Window の下に 1 行で出す。
-// 内蔵ブラウザのページは画面の上に重なる子の webview なので、案内を重ねても隠れる。ページを出す四角を、この行の分だけ
-// 狭める（page.tsx）。行の高さは DETACHED_MENU_HEIGHT。
+// 内蔵ブラウザのページは画面の上に重なる子の webview なので、案内が隠れる。macOS は、ページを縮めずに、画面をページより前に出して
+// 案内を重ねる（殻の detached_browser_layer）。重ねられない OS は、Main Window と同じく、ページの下の端をこの行の分だけ上げる
+// （page.tsx。行の高さは DETACHED_MENU_HEIGHT）。
 import { For, Show, type JSX } from "solid-js";
 
 import {
