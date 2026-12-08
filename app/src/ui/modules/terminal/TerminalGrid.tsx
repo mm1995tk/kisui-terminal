@@ -27,20 +27,20 @@ import type { TermLink } from "../../../features/terminal/link.ts";
 import { createHold } from "./createHold.ts";
 import { TerminalView } from "./TerminalView.tsx";
 
-/** ターミナルでない欄 1 つを描く部品に渡すもの（升目の中の位置と、欄の操作）。active・hidden・place は変わるので、関数で読む。 */
+/** ターミナルでないペイン 1 つを描く部品に渡すもの（升目の中の位置と、ペインの操作）。active・hidden・place は変わるので、関数で読む。 */
 export interface ExtraPaneView {
   pane: ExtraPane;
-  /** 今キーを向けている欄か */
+  /** 今キーを向けているペインか */
   active: () => boolean;
-  /** 隠すか（ほかの欄を隠しているとき） */
+  /** 隠すか（ほかのペインを隠しているとき） */
   hidden: () => boolean;
-  /** 欄の位置（親の中の left・top・width・height） */
+  /** ペインの位置（親の中の left・top・width・height） */
   place: () => Record<string, string>;
   onFocus: () => void;
   onClose: () => void;
-  /** 欄から、ターミナルへ戻る（画像の欄の Esc） */
+  /** ペインから、ターミナルへ戻る（画像のペインの Esc） */
   onLeave: () => void;
-  /** この欄にキーを向ける関数を受け取る（欄が無くなるとき undefined で呼ぶ） */
+  /** このペインにキーを向ける関数を受け取る（ペインが無くなるとき undefined で呼ぶ） */
   focusRef: (focus: (() => void) | undefined) => void;
 }
 
@@ -67,8 +67,8 @@ export function TerminalGrid(props: {
   /** キーを向けているターミナルでない欄。ターミナルを使っているときは undefined */
   activeExtra?: ExtraPane;
   /**
-   * ターミナルでない欄を描く。欄の部品（動画・画像・PDF）は画面ごとに違うので、置く画面が渡す（Main Window は
-   * ui/main-window/content/media/ の部品）。渡さなければ、その欄は描かない
+   * ターミナルでないペインを描く。ペインの部品（動画・画像・PDF）は画面ごとに違うので、置く画面が渡す（Main Window は
+   * ui/main-window/content/media/ の部品）。渡さなければ、そのペインは描かない
    */
   renderExtra?: (view: ExtraPaneView) => JSX.Element;
   onActivateExtra?: (id: string) => void;
