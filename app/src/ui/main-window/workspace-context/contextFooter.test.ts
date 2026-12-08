@@ -63,9 +63,9 @@ const footer = (
 ) => contextDialogFooter({ mode: "list", selected, cannotDo: cannot });
 
 describe("contextDialogFooter（Workspace context の一覧の Key footer の今効く操作。#607）", () => {
-  it("URL には Enter o y d を、一覧の行に a を出す", () => {
+  it("URL には Enter o w y d を、一覧の行に a を出す", () => {
     assert.deepEqual(shown(footer(url)), [
-      ["Selected item", ["Enter", "o", "y", "d"]],
+      ["Selected item", ["Enter", "o", "w", "y", "d"]],
       ["List", ["a", "m"]],
     ]);
   });
@@ -143,7 +143,7 @@ describe("contextDialogFooter（Workspace context の一覧の Key footer の今
   });
 
   it("`?` の一覧の表の操作は、どの Dialog でも同じキーを除き、どれも Key footer に出る", () => {
-    // URL に効く操作と、パスに効く操作と、メモに効く操作を合わせたもの（o は URL だけ、p はパスだけ、e はメモだけ）
+    // URL に効く操作と、パスに効く操作と、メモに効く操作を合わせたもの（o・w は URL だけ、p はパスだけ、e はメモだけ）
     const rows = [...footer(url), ...footer(dir("dev")), ...footer(memo)];
     const out = new Set(rows.flatMap((r) => r.items.map((i) => i.label)));
     const inFooter = new Set(
@@ -153,6 +153,6 @@ describe("contextDialogFooter（Workspace context の一覧の Key footer の今
       for (const p of r.probes)
         if (!COMMON_KEYS.has(p) && !["g", "G", "Home", "End"].includes(p))
           assert.ok(inFooter.has(p), `${r.keys}: ${p}`);
-    assert.equal(out.size, 8);
+    assert.equal(out.size, 9);
   });
 });

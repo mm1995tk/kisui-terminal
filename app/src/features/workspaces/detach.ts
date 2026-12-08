@@ -10,7 +10,7 @@ import { createEffect, on, onCleanup, onMount, untrack } from "solid-js";
 
 import type { SwitcherStart } from "../commands/run.ts";
 import type { Problem } from "../problem.ts";
-import { refKey, type TabRef } from "./model.ts";
+import { refKey, type BrowserRef, type TabRef } from "./model.ts";
 
 /** 知らせを聞くのをやめる関数。 */
 type Off = () => void;
@@ -52,6 +52,11 @@ export function createDetach(deps: {
   openSwitcher: (start: SwitcherStart) => void;
   /** できなかったことの知らせ（見出しと本文） */
   report: (p: Problem) => void;
+  /**
+   * Browser tab のページ（子の webview）ができるのを待つ（作ったばかりのタブを移すため）。できたら true、
+   * できなかった（その理由は、ページを作る側が伝える）・待つ間にタブが閉じられたら false
+   */
+  pageReady: (tab: BrowserRef) => Promise<boolean>;
   /** できないことを伝える（見出しと本文） */
   cannot: (title: string, text: string) => void;
 }) {
@@ -70,6 +75,15 @@ export function createDetach(deps: {
       return;
     }
     os.detach(tab).catch(fail(T("err.detach")));
+  }
+
+  /**
+   * 作ったばかりの Browser tab を Detached Window へ移す（Workspace context の URL を別の Window で開く。#617）。
+   * ページ（子の webview）は、タブを出してから画面が作るので、できたという知らせ（pageReady）を待ってから移す。
+   * ページができなかった・待つ間にタブが閉じられたときは、黙ってやめる。移せなければ理由を断る。
+   */
+  async function detachNew(tab: BrowserRef): Promise<void> {
+    if (await deps.pageReady(tab)) await os.detach(tab);
   }
 
   /** タブ tab を Main Window へ戻す。 */
@@ -148,6 +162,7 @@ export function createDetach(deps: {
     /** タブが Detached Window にあるか（タブの一覧の印） */
     isDetached: (tab: TabRef): boolean => holder(tab) !== undefined,
     detach,
+    detachNew,
     attach,
     toggle,
     reveal,

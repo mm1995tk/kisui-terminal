@@ -98,6 +98,8 @@ export function ContentArea(props: {
     resolveFor,
     submitUrlBar,
     navPage,
+    pageOpened,
+    pageFailed,
     stopPage,
     closeFind,
     openUrl,
@@ -169,10 +171,11 @@ export function ContentArea(props: {
           resolve={resolveFor}
           onRetry={(id) => navPage(id, "reload")}
           onError={(title, error) => props.setFocusError({ title, error })}
+          onOpened={pageOpened}
+          onFailed={pageFailed}
           focusRef={(f) => props.focusUi.setBrowserPageFocus(f)}
           leaderOpen={() => leaderPath() !== null}
           prepare={props.pages.preparing()}
-          onMade={props.pages.pageMade}
         >
           <Show when={pageTabId()} keyed>
             {(id) => (

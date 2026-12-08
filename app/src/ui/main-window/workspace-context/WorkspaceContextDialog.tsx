@@ -361,6 +361,7 @@ export function WorkspaceContextDialog(props: {
       action === "open" ||
       action === "pane" ||
       action === "external" ||
+      action === "window" ||
       action === "edit"
     )
       props.onOpen(item, action);

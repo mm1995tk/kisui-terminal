@@ -1,5 +1,5 @@
 // Workspace context の一覧の Dialog（WorkspaceContextDialog.tsx。#607）の Key footer（共通フッタ）に出す、今効く操作。
-// 「選んでいる項目」の行（Enter p o e y d のうち、選んでいる項目に今できるもの）と、「一覧」の行（a m）。
+// 「選んでいる項目」の行（Enter p o w e y d のうち、選んでいる項目に今できるもの）と、「一覧」の行（a m）。
 // メモ（#612）の中身を一覧の中に出している間は、そのメモを書く e だけ。
 // 効かない操作（cannotDo が理由を返すもの）は出さない：パスは OS のブラウザでは開けず、マシンがつながっていない・
 // 古い kisui serve のマシンのパスは、開く操作を出さない。今のタブのペインで開く操作（p。#610）は、今出している Terminal tab と
@@ -24,6 +24,7 @@ const SELECTED: readonly [ContextAction, string, Parameters<typeof T>[0]][] = [
   ["open", "Enter", "workspaceContext.keys.open"],
   ["pane", "p", "workspaceContext.keys.pane"],
   ["external", "o", "workspaceContext.keys.external"],
+  ["window", "w", "workspaceContext.keys.window"],
   ["edit", "e", "workspaceContext.keys.edit"],
   ["copy", "y", "workspaceContext.keys.copy"],
   ["remove", "d", "workspaceContext.keys.remove"],

@@ -466,6 +466,7 @@ export function createFeatures(deps: {
         openSwitcher: (start) => deps.commandUi.openWorkspaceSwitcher(start),
         report: setFocusError,
         cannot: workspaces.cannot,
+        pageReady: (r) => pages.whenPage(r.id),
       })
     : undefined;
   setDetachMade(detach);
@@ -538,6 +539,25 @@ export function createFeatures(deps: {
       if (browser && !external)
         return tabs.newBrowserTabAt(g, url).then(() => {});
       return ports.openUrl(tabs.browserOrigin(g).target, url);
+    },
+    // 内蔵ブラウザが有効で、タブを別の Window に出せる（殻がある）ときだけ。Browser tab を作るのも移すのも、いつもの道（newBrowserTabAt・detach）
+    canOpenInWindow: () => browser && detach !== undefined,
+    openUrlInWindow: async (gid, url) => {
+      const g = workspaces.gws().list.find((x) => x.id === gid);
+      if (!g) throw new Error(T("workspaceContext.err.gone"));
+      if (!browser || !detach)
+        throw new Error(T("workspaceContext.cant.windowOff"));
+      const id = await tabs.newBrowserTabAt(g, url);
+      // 中継の用意を待つ間に別のワークスペースへ移ると、足したタブは出ておらず、ページは作られない（画面は出しているタブのページだけを作る）。
+      // 待たずに、移さない理由を伝える（タブは、そのワークスペースに残る）
+      if (pages.shownBrowserTab()?.id !== id) {
+        workspaces.cannot(
+          T("cannot.detach.title"),
+          T("workspaceContext.cant.windowNotShown"),
+        );
+        return;
+      }
+      await detach.detachNew({ kind: "browser", id });
     },
     openDir: (gid, target, path) => tabs.newTerminalTabAt(gid, target, path),
     // メモ（#612）は Window のある PC のファイルなので、いつも手元のマシンのペインで書く・プレビューする

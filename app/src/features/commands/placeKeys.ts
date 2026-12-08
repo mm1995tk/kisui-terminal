@@ -228,6 +228,8 @@ const buildPlaceKeys = (): Record<Place, PlaceKeys> => ({
       // パスを、今出している Terminal tab のペインを分けて開く（#610。そのタブのマシンのパスだけ）
       row("p", T("place.workspaceContext.pane")),
       row("o", T("place.workspaceContext.external")),
+      // URL を、新しい Browser tab で開いて、Detached Window に出す（#617。内蔵ブラウザが無効なときは出さない）
+      row("w", T("place.workspaceContext.window")),
       // メモを $EDITOR で書く（#612。メモだけ）
       row("e", T("place.workspaceContext.edit")),
       row("y", T("place.workspaceContext.copy")),

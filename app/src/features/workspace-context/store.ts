@@ -26,6 +26,7 @@ import {
   type ContextMachine,
   type ContextOpen,
   type Seen,
+  urlProblem,
 } from "./items.ts";
 
 /** 殻に頼むこと（本物は infrastructure/tauri/workspaceContext.ts）。 */
@@ -82,6 +83,13 @@ export function createWorkspaceContext(deps: {
    */
   openUrl: (gid: string, url: string, external: boolean) => Promise<void>;
   /**
+   * ワークスペース gid の新しい Browser tab で URL を開き、そのタブを Detached Window に出す（#617）。
+   * 開いたあとの移し方は、タブを移す操作（features/workspaces/detach.ts）と同じ。開けなければ理由で断る
+   */
+  openUrlInWindow: (gid: string, url: string) => Promise<void>;
+  /** URL を Detached Window に開けるか（内蔵ブラウザが有効で、Window に出せるとき。#617）。出せなければ、その操作は一覧に出さない */
+  canOpenInWindow: () => boolean;
+  /**
    * ワークスペース gid に、マシン target のフォルダ path でだけ始める新しい Terminal tab を足して出す
    * （フォルダでなければ、ほかのフォルダでは始めずに、理由を伝える。features/workspaces/tabs/controller.ts の newTerminalTabAt）
    */
@@ -113,6 +121,17 @@ export function createWorkspaceContext(deps: {
   focusTerminal: () => void;
 }) {
   const { os, setFocusError, focusTerminal } = deps;
+
+  /** 選んでいる項目に、操作 action が今できないなら、その理由（できるなら null）。 */
+  const blocked = (
+    item: ContextItem,
+    action: ContextAction,
+    shownTerminal?: string,
+  ): string | null =>
+    cannotDo(item, action, deps.machineOf, shownTerminal) ??
+    (action === "window" && !deps.canOpenInWindow()
+      ? T("workspaceContext.cant.windowOff")
+      : null);
   /** 覚えている Workspace context（ワークスペースの id → 項目）。読み終えるまでは undefined */
   const [all, setAll] = createSignal<
     Record<string, ContextItem[]> | undefined
@@ -365,7 +384,7 @@ export function createWorkspaceContext(deps: {
     machineOf: deps.machineOf,
     /** 選んでいる項目に、操作が今できないなら、その理由（できるなら null） */
     cannotDo: (item: ContextItem, action: ContextAction) =>
-      cannotDo(item, action, deps.machineOf, paneMachine()),
+      blocked(item, action, paneMachine()),
     addCurrent,
     /** 一覧の Dialog を出す（リーダーの `r`）。今いるワークスペースのものを出し、開くたびに読み直す。ワークスペースが無ければ、できないことを伝える */
     openDialog() {
@@ -428,8 +447,7 @@ export function createWorkspaceContext(deps: {
      */
     open(item: ContextItem, how: ContextOpen = "open") {
       const d = untrack(dialog);
-      if (!d || cannotDo(item, how, deps.machineOf, untrack(paneMachine)))
-        return;
+      if (!d || blocked(item, how, untrack(paneMachine))) return;
       if (item.kind === "memo") {
         void openMemo(item, how === "edit" ? "edit" : "preview").then((r) => {
           if (r.kind === "error")
@@ -451,12 +469,27 @@ export function createWorkspaceContext(deps: {
         void deps.openDir(d.id, item.machine, item.path);
         return;
       }
-      const external = how === "external";
-      deps.openUrl(d.id, item.url, external).then(
+      // 保存したファイルは手で書き換えられるので、開くときにも、登録のときと同じ検査（http・https の URL）に通す
+      const bad = urlProblem(item.url);
+      const inWindow = how === "window";
+      if (bad !== undefined) {
+        setFocusError({
+          title: T(inWindow ? "err.url.openWindow" : "err.url.open"),
+          error: bad,
+        });
+        return;
+      }
+      const done = inWindow
+        ? deps.openUrlInWindow(d.id, item.url)
+        : deps.openUrl(d.id, item.url, how === "external");
+      done.then(
         // 新しいタブのページにキーを向ける
         () => focusTerminal(),
         (e: unknown) =>
-          setFocusError({ title: T("err.url.open"), error: text(e) }),
+          setFocusError({
+            title: T(inWindow ? "err.url.openWindow" : "err.url.open"),
+            error: text(e),
+          }),
       );
     },
     /** 選んだ項目の URL かパスを、OS のクリップボードに入れる（一覧の y）。 */
