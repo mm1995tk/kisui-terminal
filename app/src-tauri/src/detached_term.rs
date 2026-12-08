@@ -388,10 +388,13 @@ pub fn term_detach(
         crate::detached_window::release_and_close(&app, &label);
         return Err(e);
     }
+    // Main Window の画面に先に知らせる。ペインを覚えた（下の insert）あとは、Detached Window の画面の頼み（`hello`）が
+    // `detached_term_send` を通る。それが、この知らせより先に Main Window の画面に届くと、中継はまだその Window を知らず、
+    // `hello` を捨てる（その画面には、タブの状態が届かないままになる）
+    tell_main(&app, &machine, &workspace, Some(&label));
     terms.lock().insert(label.clone(), Panes::new(&workspace));
     // 画面が先に動き出していたら、タブの状態を頼み直させる（まだ動き出していなければ、届かなくてよい。動き出したときに頼む）
     let _ = app.emit_to(label.as_str(), EVENT_HELD, ());
-    tell_main(&app, &machine, &workspace, Some(&label));
     Ok(label)
 }
 
