@@ -9,7 +9,6 @@ import {
   untrack,
 } from "solid-js";
 
-import type { DbPasswordAsk } from "./controller.ts";
 import { DbRelay, type DbRelayOs, type DbRelayTabs } from "./detachedRelay.ts";
 
 /** createDbRelay が返す持ち物。 */
@@ -24,8 +23,11 @@ export type DbRelayStore = ReturnType<typeof createDbRelay>;
 export function createDbRelay(deps: {
   os: DbRelayOs;
   tabs: DbRelayTabs;
-  /** パスワードを聞いている Dialog（Detached Window にあるタブのためなら、Main Window を前に出す） */
-  passwordAsk: () => DbPasswordAsk | null;
+  /**
+   * Main Window で人に聞いている Dialog（パスワード・kisui db propose の上書き）の、相手の Database tab（聞いていなければ
+   * undefined）。Detached Window にあるタブのためなら、Main Window を前に出す。signal として読めるもの
+   */
+  askedTab: () => string | undefined;
   /**
    * Database tab を閉じる。利用者が Detached Window を閉じようとしたときに呼ぶ（Detached Window を閉じると、そのタブも閉じる）。
    * 渡さなければ、閉じようとしても何もしない。
@@ -63,11 +65,21 @@ export function createDbRelay(deps: {
     }
   });
 
-  // Detached Window の Database tab で実行した SQL のパスワードを、Main Window で聞いている。Main Window を前に出す
+  // Detached Window にあるタブのために、Main Window で人に聞いている（パスワード・kisui db propose の上書き）。Main Window を
+  // 前に出し、答えたら、そのタブの Detached Window を前に戻す（結果はそこに出るので、続けて作業できるように）
+  let askedFrom: { tab: string; label: string } | undefined;
   createEffect(
-    on(deps.passwordAsk, (ask) => {
-      if (ask && relay.holder(ask.tab) !== undefined)
+    on(deps.askedTab, (tab) => {
+      const back = askedFrom;
+      askedFrom = undefined;
+      const label = tab === undefined ? undefined : relay.holder(tab);
+      if (tab !== undefined && label !== undefined) {
+        askedFrom = { tab, label };
         os.focusMain().catch(() => {});
+        return;
+      }
+      if (tab === undefined && back && relay.holder(back.tab) === back.label)
+        os.focusWindow(back.label).catch(() => {});
     }),
   );
 

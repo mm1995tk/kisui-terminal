@@ -386,7 +386,7 @@ export function createFeatures(deps: {
         keepResult: (id, r) => db.keepResult(id, r),
         showView: (id, view) => void db.showView(id, view),
       },
-      passwordAsk: db.passwordAsk,
+      askedTab: () => db.passwordAsk()?.tab ?? db.proposeAsk()?.tab,
       // Detached Window を閉じると、そのタブも閉じる（Main Window でタブを閉じるときと同じ。聞くことは無い）
       closeTab: (id) => tabs.closeDbTab(id),
     });

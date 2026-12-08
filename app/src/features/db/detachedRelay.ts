@@ -261,6 +261,8 @@ export interface DbRelayOs {
   closeWindow(label: string): Promise<void>;
   /** Main Window を前に出す（Detached Window にあるタブのために、人に聞く Dialog を出した）。 */
   focusMain(): Promise<void>;
+  /** Detached Window label を前に出す（そのタブのために Main Window で聞いたことに、答え終えた）。 */
+  focusWindow(label: string): Promise<void>;
   /** Detached Window の画面でした操作。label と tab は殻が付けたもの（どの Window の、どのタブのものか）。 */
   onFromDetached(
     h: (e: { label: string; tab: string; messages: FromDetachedDb[] }) => void,

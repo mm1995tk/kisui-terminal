@@ -35,6 +35,7 @@ export const tauriDbRelay: DbRelayOs = {
     invoke("detached_db_deliver", { label, tab, messages }),
   closeWindow: (label) => invoke("detached_window_close", { label }),
   focusMain: () => invoke("main_window_focus"),
+  focusWindow: (label) => invoke("detached_window_focus", { label }),
   onFromDetached: (h) =>
     listen<{ label: string; tab: string; messages: FromDetachedDb[] }>(
       "db-from-detached",

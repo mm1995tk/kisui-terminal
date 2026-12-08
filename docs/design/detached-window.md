@@ -303,8 +303,9 @@ tauri の権限（`capabilities/detached-window.json`）は変えない（知ら
 
 人に聞く Dialog は、タブが Detached Window にある間も **Main Window に出す**（Terminal tab と同じ）。
 
-- パスワード（`password_required`）：Detached Window で実行した SQL でも、Main Window に出る。そのタブが Detached Window にあれば、Main Window の画面が `main_window_focus` で Main Window を前に出す。
-- `kisui db propose`：今までどおり Main Window の画面が受け、入力欄が空でなければ上書きを Main Window の Dialog で聞く。書いた SQL は、上の `sql` で Detached Window の入力欄に届く。
+- パスワード（`password_required`）：Detached Window で実行した SQL でも、Main Window に出る。
+- `kisui db propose`：今までどおり Main Window の画面が受け、入力欄が空でなければ上書きを Main Window の Dialog で聞く。
+- どちらも、聞く相手のタブが Detached Window にあれば、Main Window の画面が `main_window_focus` で Main Window を前に出し、答え終えたら `detached_window_focus` でその Detached Window を前に戻す（結果はそこに出る）。書いた SQL は、上の `sql` で Detached Window の入力欄に届く。
 - `agent-permission` と、権限を時間を決めて強める操作：決めるのは `kisui serve` で、Window の側の動きは変わらない。強めている権限の字は、`head` で Detached Window の見出しにも出る。
 - スキーマとテーブルの木（サイドバー）・DB のタブの Dialog（書き出し・履歴・権限を強める）は Main Window にあり、Detached Window にあるタブにも効く（状態の持ち主が同じなので、結果は Detached Window に届く）。
 
