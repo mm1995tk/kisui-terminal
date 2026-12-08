@@ -1,0 +1,770 @@
+//! Detached Window に置いた Terminal tab の中継（#609）。設計は docs/design/detached-window.md の「Terminal tab を移す」。
+//!
+//! `kisui serve` への接続は Main Window の画面が持ったまま（`kisui serve` が受け付ける GUI は 1 つだけで、`term.ack` による
+//! 流量の調整も受け手が 1 つである前提）。Detached Window の画面は、ここを通して Main Window の画面に中継してもらう。
+//!
+//! ```text
+//! Detached Window の画面 ──detached_term_send──▶ ここ（確かめる）──term-from-detached──▶ Main Window の画面 ──▶ kisui serve
+//! Detached Window の画面 ◀──detached-window-term── ここ（確かめる）◀──detached_term_deliver── Main Window の画面 ◀── kisui serve
+//! ```
+//!
+//! ここが確かめること：
+//! - `detached_term_send` を呼んだのが Detached Window の画面で、その Window が Terminal tab を持っていること。
+//! - 要求と `term.ack` が、その Window が今持っているタブのペインのものであること（`check_from_detached`）。ほかのタブの
+//!   ターミナルに入力を送れない。使える要求と、要求に書ける項目も決まっている（シェルや環境変数は指定できない）。
+//! - Main Window の画面が渡す出力（`term.output` など）が、宛先の Window が今持っているタブのペインのものであること
+//!   （`check_to_detached`）。Detached Window の画面は、自分のタブ以外の出力を受け取らない。
+//!
+//! どのペインがタブのものかは、Main Window の画面が渡す「タブの状態」（`state`。ペインの一覧）で、ここが覚える
+//! （ペインは分割で増え、シェルが終わると減る。一覧の持ち主は `kisui serve` で、Main Window の画面が受け取っている）。
+//!
+//! 届けるのは `emit_to` で相手の画面にだけ。全部の webview に送る `emit` は使わない。
+//! タブ（マシンと、`kisui serve` のワークスペース）を見分ける文字は Main Window の画面が決めたもので、ここは中身を見ない。
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::{Mutex, MutexGuard};
+
+use serde::Serialize;
+use serde_json::Value;
+use tauri::{AppHandle, Emitter, Manager, Webview};
+
+use crate::caller::{from_detached, from_main, MAIN};
+use crate::detached_window::{DetachedWindows, Held};
+
+/// Terminal tab を持つ Window が替わったことを、Main Window の画面に知らせるイベント（`DetachedEvent`）。
+const EVENT_DETACHED: &str = "term-detached";
+/// Detached Window の画面からの要求と `term.ack` を、Main Window の画面に渡すイベント（`FromDetached`）。
+const EVENT_FROM_DETACHED: &str = "term-from-detached";
+/// Main Window の画面が渡したもの（タブの状態・要求の返事・出力）を、Detached Window の画面に渡すイベント。
+/// その Window の画面にだけ送る。名前は、Detached Window の画面が受ける知らせの決まりどおり `detached-window-` で始める。
+const EVENT_TO_DETACHED: &str = "detached-window-term";
+
+/// Detached Window の画面が送れる要求と、それぞれに書ける項目。ここに無い要求・項目は断る。
+/// ペインの分割・フォーカスの移動・境目の移動・入れ替え・閉じるなど、そのタブの中で完結するものだけ。
+/// `term.create`・`term.restart` の `shell`・`env` は書けない（始めるシェルは Main Window の画面が設定から付ける）。
+const METHODS: &[(&str, &[&str])] = &[
+    ("term.attach", &["termId"]),
+    ("term.close", &["termId"]),
+    ("term.restart", &["termId"]),
+    ("term.resize", &["termId", "cols", "rows"]),
+    ("term.input", &["termId", "data"]),
+    ("term.list", &[]),
+    ("term.create", &["workspaceId", "cols", "rows", "split"]),
+    ("pane.focus", &["workspaceId", "pane"]),
+    ("layout.resize", &["workspaceId", "pane", "ratio"]),
+    ("layout.swap", &["workspaceId", "pane", "other"]),
+    ("extra.close", &["workspaceId", "id"]),
+    ("media.read", &["workspaceId", "id", "offset", "length"]),
+];
+
+/// Detached Window の画面に渡せる、ターミナルの通知。
+const EVENTS: &[&str] = &["term.output", "term.exit", "term.title"];
+
+/// Detached Window が持っている Terminal tab のペイン。
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub(crate) struct Panes {
+    /// タブ（`kisui serve` のワークスペース）の id
+    workspace: String,
+    /// ターミナルのペインの id
+    terms: BTreeSet<String>,
+    /// ターミナルでないペイン（動画・画像・PDF）の id
+    extras: BTreeSet<String>,
+}
+
+impl Panes {
+    fn new(workspace: &str) -> Self {
+        Panes {
+            workspace: workspace.to_string(),
+            ..Default::default()
+        }
+    }
+
+    fn has_pane(&self, id: &str) -> bool {
+        self.terms.contains(id) || self.extras.contains(id)
+    }
+}
+
+/// Terminal tab を持っている Detached Window のラベル → そのタブのペイン。
+#[derive(Default)]
+pub struct DetachedTerms {
+    inner: Mutex<BTreeMap<String, Panes>>,
+}
+
+impl DetachedTerms {
+    fn lock(&self) -> MutexGuard<'_, BTreeMap<String, Panes>> {
+        self.inner.lock().unwrap_or_else(|e| e.into_inner())
+    }
+}
+
+fn str_of<'a>(v: &'a Value, key: &str) -> Result<&'a str, String> {
+    v.get(key)
+        .and_then(Value::as_str)
+        .ok_or_else(|| format!("no {key}"))
+}
+
+fn kind_of(msg: &Value) -> Result<&str, String> {
+    str_of(msg, "kind")
+}
+
+/// 要求 `method`（中身は `params`）を、ペインが `panes` のタブを持つ Detached Window の画面が送ってよいか。
+fn check_request(panes: &Panes, method: &str, params: &Value) -> Result<(), String> {
+    let allowed = METHODS
+        .iter()
+        .find(|(m, _)| *m == method)
+        .map(|(_, keys)| *keys)
+        .ok_or_else(|| format!("not allowed: {method}"))?;
+    let empty = serde_json::Map::new();
+    let fields = match params {
+        Value::Object(m) => m,
+        Value::Null => &empty,
+        _ => return Err(format!("{method}: invalid params")),
+    };
+    if let Some(k) = fields.keys().find(|k| !allowed.contains(&k.as_str())) {
+        return Err(format!("not allowed: {method} with {k}"));
+    }
+    // その Window のタブのもの（ワークスペース・ターミナル・ペイン）だけを指せる。指す項目は省けない
+    let workspace = || match str_of(params, "workspaceId")? {
+        w if w == panes.workspace => Ok(()),
+        _ => Err(format!("{method}: not the tab of this window")),
+    };
+    let term = |key: &str| match str_of(params, key)? {
+        t if panes.terms.contains(t) => Ok(()),
+        _ => Err(format!("{method}: not a terminal of this window's tab")),
+    };
+    let pane = |v: &Value, key: &str| match str_of(v, key)? {
+        p if panes.has_pane(p) => Ok(()),
+        _ => Err(format!("{method}: not a pane of this window's tab")),
+    };
+    let extra = |key: &str| match str_of(params, key)? {
+        x if panes.extras.contains(x) => Ok(()),
+        _ => Err(format!("{method}: not a pane of this window's tab")),
+    };
+    match method {
+        "term.attach" | "term.close" | "term.restart" | "term.resize" | "term.input" => {
+            term("termId")
+        }
+        // 返事（そのマシンのターミナルの全部）は、Main Window の画面が、このタブのものだけに絞って返す
+        "term.list" => Ok(()),
+        "term.create" => {
+            workspace()?;
+            match params.get("split") {
+                None | Some(Value::Null) => Ok(()),
+                Some(split) => {
+                    let ok = split.as_object().is_some_and(|m| {
+                        m.keys().all(|k| k == "target" || k == "dir")
+                            && m.get("dir").is_some_and(Value::is_string)
+                    });
+                    if !ok {
+                        return Err(format!("{method}: invalid split"));
+                    }
+                    pane(split, "target")
+                }
+            }
+        }
+        "pane.focus" | "layout.resize" => {
+            workspace()?;
+            pane(params, "pane")
+        }
+        "layout.swap" => {
+            workspace()?;
+            pane(params, "pane")?;
+            pane(params, "other")
+        }
+        "extra.close" | "media.read" => {
+            workspace()?;
+            extra("id")
+        }
+        _ => Err(format!("not allowed: {method}")),
+    }
+}
+
+/// Detached Window の画面からのもの `msg` を、Main Window の画面に渡してよいか。`panes` は、その Window が持つタブのペイン。
+/// - `hello`：画面が動き出した（タブの状態を送ってほしい。`client` は、その画面を見分ける文字で、殻は中身を見ない）。
+/// - `request`：`kisui serve` への要求（`id`・`method`・`params`）。そのタブのものだけ（`check_request`）。
+/// - `ack`：`term.ack`（`termId`・`seq`）。そのタブのターミナルのものだけ。
+pub(crate) fn check_from_detached(panes: &Panes, msg: &Value) -> Result<(), String> {
+    match kind_of(msg)? {
+        "hello" => Ok(()),
+        "request" => {
+            if !msg.get("id").is_some_and(Value::is_u64) {
+                return Err("no id".into());
+            }
+            let method = str_of(msg, "method")?;
+            check_request(panes, method, msg.get("params").unwrap_or(&Value::Null))
+        }
+        "ack" => {
+            if !msg.get("seq").is_some_and(Value::is_u64) {
+                return Err("no seq".into());
+            }
+            match str_of(msg, "termId")? {
+                t if panes.terms.contains(t) => Ok(()),
+                _ => Err("term.ack: not a terminal of this window's tab".into()),
+            }
+        }
+        k => Err(format!("not allowed: {k}")),
+    }
+}
+
+fn ids(
+    v: Option<&Value>,
+    id_of: impl Fn(&Value) -> Option<&str>,
+) -> Result<BTreeSet<String>, String> {
+    match v {
+        None | Some(Value::Null) => Ok(BTreeSet::new()),
+        Some(Value::Array(a)) => a
+            .iter()
+            .map(|x| {
+                id_of(x)
+                    .map(str::to_string)
+                    .ok_or("invalid pane".to_string())
+            })
+            .collect(),
+        Some(_) => Err("invalid panes".into()),
+    }
+}
+
+/// Main Window の画面が渡したもの `msg` を、ペインが `panes` のタブを持つ Detached Window の画面に渡してよいか。
+/// タブの状態（`state`）と、足したペイン（`pane`）なら、`panes` を書き換える。
+/// - `state`：タブの状態（`workspace` は `kisui serve` のワークスペースのうち、ペインの並びを決める部分。無くなったら null）。
+///   ペインの一覧を覚え直す。別のタブのものは断る。
+/// - `pane`：タブに足したターミナル（`id`。`term.create` の返事で分かったもの。状態より先に返事が届いても、画面がその
+///   ターミナルにつなげるように）。
+/// - `reply`：要求の返事。`connected`：つなぎ直した。どちらも、宛先の Window が出した要求・その Window のタブの接続のもの。
+/// - `event`：ターミナルの通知（`term.output` など）。そのタブのターミナルのものだけ。
+pub(crate) fn check_to_detached(panes: &mut Panes, msg: &Value) -> Result<(), String> {
+    match kind_of(msg)? {
+        "state" => {
+            let (terms, extras) = match msg.get("workspace") {
+                None | Some(Value::Null) => (BTreeSet::new(), BTreeSet::new()),
+                Some(ws) => {
+                    if str_of(ws, "id")? != panes.workspace {
+                        return Err("state: not the tab of the window".into());
+                    }
+                    (
+                        ids(ws.get("terms"), Value::as_str)?,
+                        ids(ws.get("extras"), |x| x.get("id").and_then(Value::as_str))?,
+                    )
+                }
+            };
+            panes.terms = terms;
+            panes.extras = extras;
+            Ok(())
+        }
+        "pane" => {
+            panes.terms.insert(str_of(msg, "id")?.to_string());
+            Ok(())
+        }
+        "reply" | "connected" => Ok(()),
+        "event" => {
+            let method = str_of(msg, "method")?;
+            if !EVENTS.contains(&method) {
+                return Err(format!("not allowed: {method}"));
+            }
+            let params = msg.get("params").ok_or("no params")?;
+            match str_of(params, "termId")? {
+                t if panes.terms.contains(t) => Ok(()),
+                _ => Err(format!("{method}: not a terminal of the window's tab")),
+            }
+        }
+        k => Err(format!("not allowed: {k}")),
+    }
+}
+
+/// Main Window の画面への知らせ：Terminal tab を持つ Window が替わった。`label` は、持っている Detached Window
+/// （Main Window に戻った・Detached Window が閉じたら `None`）。
+#[derive(Clone, Serialize)]
+struct DetachedEvent {
+    machine: String,
+    workspace: String,
+    label: Option<String>,
+}
+
+/// Main Window の画面への知らせ：Detached Window `label` の画面からのもの。`label` は殻が付ける（画面の言い分ではない）。
+#[derive(Clone, Serialize)]
+struct FromDetached {
+    label: String,
+    messages: Vec<Value>,
+}
+
+/// 断ったもの。`index` は渡された並びの中の位置、`id` は要求の id（要求のとき）。
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct Refused {
+    index: usize,
+    id: Option<u64>,
+    reason: String,
+}
+
+/// `messages` を、通すもの（順はそのまま）と、断ったものに分ける。
+fn sort_from_detached(panes: &Panes, messages: Vec<Value>) -> (Vec<Value>, Vec<Refused>) {
+    let mut pass = Vec::with_capacity(messages.len());
+    let mut refused = Vec::new();
+    for (index, msg) in messages.into_iter().enumerate() {
+        match check_from_detached(panes, &msg) {
+            Ok(()) => pass.push(msg),
+            Err(reason) => refused.push(Refused {
+                index,
+                id: msg.get("id").and_then(Value::as_u64),
+                reason,
+            }),
+        }
+    }
+    (pass, refused)
+}
+
+/// `messages` のうち、宛先の Window に渡してよいもの（順はそのまま）。状態は、並びの順に `panes` に書く。
+fn sort_to_detached(panes: &mut Panes, messages: Vec<Value>) -> Vec<Value> {
+    messages
+        .into_iter()
+        .filter(|msg| check_to_detached(panes, msg).is_ok())
+        .collect()
+}
+
+fn states<'a>(
+    app: &'a AppHandle,
+) -> Result<
+    (
+        tauri::State<'a, DetachedWindows>,
+        tauri::State<'a, DetachedTerms>,
+    ),
+    String,
+> {
+    Ok((
+        app.try_state::<DetachedWindows>()
+            .ok_or("no detached windows")?,
+        app.try_state::<DetachedTerms>()
+            .ok_or("no detached terminals")?,
+    ))
+}
+
+fn tell_main(app: &AppHandle, machine: &str, workspace: &str, label: Option<&str>) {
+    let _ = app.emit_to(
+        MAIN,
+        EVENT_DETACHED,
+        DetachedEvent {
+            machine: machine.to_string(),
+            workspace: workspace.to_string(),
+            label: label.map(str::to_string),
+        },
+    );
+}
+
+/// Terminal tab（マシン `machine` の、`kisui serve` のワークスペース `workspace`）を、新しい Detached Window に持たせる（#609）。
+/// 作った Window のラベルを返す。もう Detached Window にあるタブは断る。シェルと中のプログラムには何もしない
+/// （`kisui serve` への接続は Main Window の画面が持ったまま。ここから先、その Window の画面は、このタブのペインについてだけ
+/// 中継を頼める）。Main Window の画面には、タブが移ったことを `term-detached` で知らせる。
+/// 利用者に見える操作はまだ無い（開発のときに、Main Window の DevTools から呼ぶ。docs/design/detached-window.md）。
+/// メインスレッドの外で動かす（Window を作るのはメインスレッドで、そこで待つと止まる）。
+#[tauri::command(async)]
+pub fn term_detach(
+    webview: Webview,
+    app: AppHandle,
+    machine: String,
+    workspace: String,
+) -> Result<String, String> {
+    from_main(&webview)?;
+    if machine.is_empty() || workspace.is_empty() {
+        return Err("no terminal tab".into());
+    }
+    let (windows, terms) = states(&app)?;
+    let held = Held::Terminal {
+        machine: machine.clone(),
+        workspace: workspace.clone(),
+    };
+    // Window を作る前に確かめる（もう出しているタブのために、空の Window を作って閉じない）
+    if windows.holder(&held).is_some() {
+        return Err("the tab is already in a detached window".into());
+    }
+    let label = crate::detached_window::open(&app)?;
+    if let Err(e) = windows.hold(&label, held) {
+        crate::detached_window::release_and_close(&app, &label);
+        return Err(e);
+    }
+    terms.lock().insert(label.clone(), Panes::new(&workspace));
+    tell_main(&app, &machine, &workspace, Some(&label));
+    Ok(label)
+}
+
+/// Detached Window にある Terminal tab を、Main Window へ戻し、その Detached Window を閉じる（#609）。
+/// タブは閉じない（シェルは止まらない）。Main Window の画面には `term-detached`（`label` は null）で知らせる。
+#[tauri::command(async)]
+pub fn term_attach(
+    webview: Webview,
+    app: AppHandle,
+    machine: String,
+    workspace: String,
+) -> Result<(), String> {
+    from_main(&webview)?;
+    let (windows, terms) = states(&app)?;
+    let label = windows
+        .holder(&Held::Terminal {
+            machine: machine.clone(),
+            workspace: workspace.clone(),
+        })
+        .ok_or("the tab is not in a detached window")?;
+    // 先に忘れる。ここから先、その Window の画面は中継を頼めない
+    terms.lock().remove(&label);
+    // タブを手放させてから Window を閉じる（`on_destroyed` は、手放したタブについては何もしない）
+    crate::detached_window::release_and_close(&app, &label);
+    tell_main(&app, &machine, &workspace, None);
+    Ok(())
+}
+
+/// Terminal tab を持っていた Detached Window が閉じた（detached_window.rs の `on_destroyed`）。ペインを忘れ、Main Window の
+/// 画面に、タブがもう Detached Window に無いことを知らせる。シェルには何もしない。
+pub(crate) fn on_holder_destroyed(app: &AppHandle, label: &str, machine: &str, workspace: &str) {
+    if let Some(terms) = app.try_state::<DetachedTerms>() {
+        terms.lock().remove(label);
+    }
+    tell_main(app, machine, workspace, None);
+}
+
+/// Detached Window の画面が、自分の Window にある Terminal tab について、`kisui serve` への要求と `term.ack` を
+/// Main Window の画面に中継してもらう。相手のタブは、呼んだ Window が今持っているもの（画面からタブを受け取らない）。
+/// そのタブのペインのものだけを、順を変えずに Main Window の画面に渡し、断ったものを返す。
+#[tauri::command]
+pub fn detached_term_send(
+    webview: Webview,
+    app: AppHandle,
+    messages: Vec<Value>,
+) -> Result<Vec<Refused>, String> {
+    let label = from_detached(&webview)?;
+    let (_, terms) = states(&app)?;
+    let (pass, refused) = {
+        let terms = terms.lock();
+        let panes = terms.get(&label).ok_or("no terminal tab in this window")?;
+        sort_from_detached(panes, messages)
+    };
+    if !pass.is_empty() {
+        app.emit_to(
+            MAIN,
+            EVENT_FROM_DETACHED,
+            FromDetached {
+                label,
+                messages: pass,
+            },
+        )
+        .map_err(|e| e.to_string())?;
+    }
+    Ok(refused)
+}
+
+/// Main Window の画面が、Detached Window `label` の画面に、そこにある Terminal tab の状態・要求の返事・出力を渡す。
+/// その Window が Terminal tab を持っていなければ断る。そのタブのペインのものだけを、順を変えずに、その Window の画面にだけ渡す
+/// （行き違いで届いた、もうタブに無いペインの出力は捨てる）。
+#[tauri::command]
+pub fn detached_term_deliver(
+    webview: Webview,
+    app: AppHandle,
+    label: String,
+    messages: Vec<Value>,
+) -> Result<(), String> {
+    from_main(&webview)?;
+    let (_, terms) = states(&app)?;
+    let pass = {
+        let mut terms = terms.lock();
+        let panes = terms
+            .get_mut(&label)
+            .ok_or_else(|| format!("no terminal tab in the detached window: {label:?}"))?;
+        sort_to_detached(panes, messages)
+    };
+    if pass.is_empty() {
+        return Ok(());
+    }
+    app.emit_to(label.as_str(), EVENT_TO_DETACHED, pass)
+        .map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    /// タブ `ws1` を持つ Window のペイン：ターミナル `t1`・`t2` と、動画のペイン `x1`。
+    fn panes() -> Panes {
+        let mut p = Panes::new("ws1");
+        let state = json!({
+            "kind": "state",
+            "workspace": { "id": "ws1", "terms": ["t1", "t2"], "extras": [{ "id": "x1", "kind": "video", "path": "/a.mp4" }] },
+            "connected": true,
+        });
+        check_to_detached(&mut p, &state).unwrap();
+        p
+    }
+
+    fn request(method: &str, params: Value) -> Value {
+        json!({ "kind": "request", "id": 1, "method": method, "params": params })
+    }
+
+    #[test]
+    fn a_window_can_send_input_to_its_own_terminals() {
+        let p = panes();
+        for msg in [
+            json!({ "kind": "hello" }),
+            request("term.input", json!({ "termId": "t1", "data": "YQ==" })),
+            request(
+                "term.resize",
+                json!({ "termId": "t2", "cols": 80, "rows": 24 }),
+            ),
+            request("term.attach", json!({ "termId": "t1" })),
+            request("term.restart", json!({ "termId": "t1" })),
+            request("term.close", json!({ "termId": "t2" })),
+            request("term.list", json!({})),
+            request(
+                "term.create",
+                json!({ "workspaceId": "ws1", "cols": 80, "rows": 24 }),
+            ),
+            request(
+                "term.create",
+                json!({ "workspaceId": "ws1", "cols": 80, "rows": 24, "split": { "target": "x1", "dir": "right" } }),
+            ),
+            request("pane.focus", json!({ "workspaceId": "ws1", "pane": "x1" })),
+            request(
+                "layout.resize",
+                json!({ "workspaceId": "ws1", "pane": "t2", "ratio": 0.4 }),
+            ),
+            request(
+                "layout.swap",
+                json!({ "workspaceId": "ws1", "pane": "t1", "other": "t2" }),
+            ),
+            request("extra.close", json!({ "workspaceId": "ws1", "id": "x1" })),
+            request(
+                "media.read",
+                json!({ "workspaceId": "ws1", "id": "x1", "offset": 0 }),
+            ),
+            json!({ "kind": "ack", "termId": "t1", "seq": 1024 }),
+        ] {
+            assert_eq!(check_from_detached(&p, &msg), Ok(()), "{msg}");
+        }
+    }
+
+    /// ほかのタブの `term.input` を Detached Window から送ると断る（#609 の完了条件）。入力のほかの要求と `term.ack` も同じ。
+    #[test]
+    fn input_to_a_terminal_of_another_tab_is_refused() {
+        let p = panes();
+        for msg in [
+            request("term.input", json!({ "termId": "other", "data": "YQ==" })),
+            request(
+                "term.resize",
+                json!({ "termId": "other", "cols": 80, "rows": 24 }),
+            ),
+            request("term.attach", json!({ "termId": "other" })),
+            request("term.close", json!({ "termId": "other" })),
+            request("term.restart", json!({ "termId": "other" })),
+            // ターミナルでないペインは、ターミナルとしては指せない
+            request("term.input", json!({ "termId": "x1", "data": "YQ==" })),
+            // 相手を省いたもの・文字でないもの
+            request("term.input", json!({ "data": "YQ==" })),
+            request("term.input", json!({ "termId": 1, "data": "YQ==" })),
+            request("term.input", json!(["t1"])),
+            json!({ "kind": "ack", "termId": "other", "seq": 1 }),
+            json!({ "kind": "ack", "termId": "t1" }),
+        ] {
+            assert!(check_from_detached(&p, &msg).is_err(), "{msg}");
+        }
+    }
+
+    #[test]
+    fn requests_about_another_tab_are_refused() {
+        let p = panes();
+        for msg in [
+            request(
+                "term.create",
+                json!({ "workspaceId": "ws2", "cols": 80, "rows": 24 }),
+            ),
+            request("term.create", json!({ "cols": 80, "rows": 24 })),
+            request(
+                "term.create",
+                json!({ "workspaceId": "ws1", "cols": 80, "rows": 24, "split": { "target": "other", "dir": "right" } }),
+            ),
+            request(
+                "term.create",
+                json!({ "workspaceId": "ws1", "cols": 80, "rows": 24, "split": "t1" }),
+            ),
+            request("pane.focus", json!({ "workspaceId": "ws2", "pane": "t1" })),
+            request(
+                "pane.focus",
+                json!({ "workspaceId": "ws1", "pane": "other" }),
+            ),
+            request(
+                "layout.resize",
+                json!({ "workspaceId": "ws1", "pane": "other", "ratio": 0.4 }),
+            ),
+            request(
+                "layout.swap",
+                json!({ "workspaceId": "ws1", "pane": "t1", "other": "other" }),
+            ),
+            request(
+                "layout.swap",
+                json!({ "workspaceId": "ws2", "pane": "t1", "other": "t2" }),
+            ),
+            request("extra.close", json!({ "workspaceId": "ws1", "id": "t1" })),
+            request("media.read", json!({ "workspaceId": "ws2", "id": "x1" })),
+            request("media.read", json!({ "workspaceId": "ws1", "id": "other" })),
+        ] {
+            assert!(check_from_detached(&p, &msg).is_err(), "{msg}");
+        }
+    }
+
+    /// 中継できる要求は、タブの中で完結するものだけ。ほかの要求（ワークスペース・ファイル・DB など）と、シェルや環境変数の
+    /// 指定は断る。
+    #[test]
+    fn other_methods_and_fields_are_refused() {
+        let p = panes();
+        for msg in [
+            request("workspace.close", json!({ "id": "ws1" })),
+            request("workspace.list", json!({})),
+            request("session.hello", json!({})),
+            request("term.cd", json!({ "termId": "t1", "path": "/" })),
+            request("tree.list", json!({ "workspaceId": "ws1" })),
+            request("db.query", json!({})),
+            request(
+                "term.create",
+                json!({ "workspaceId": "ws1", "cols": 80, "rows": 24, "shell": "/bin/sh" }),
+            ),
+            request(
+                "term.create",
+                json!({ "workspaceId": "ws1", "cols": 80, "rows": 24, "env": { "A": "b" } }),
+            ),
+            request(
+                "term.create",
+                json!({ "workspaceId": "ws1", "cols": 80, "rows": 24, "split": { "target": "t1", "dir": "right", "x": 1 } }),
+            ),
+            request(
+                "term.restart",
+                json!({ "termId": "t1", "shell": "/bin/sh" }),
+            ),
+            // id の無い要求・知らない種類・種類の無いもの
+            json!({ "kind": "request", "method": "term.list", "params": {} }),
+            json!({ "kind": "state", "workspace": null }),
+            json!({ "kind": "event", "method": "term.output", "params": { "termId": "t1" } }),
+            json!({ "method": "term.list" }),
+            json!("hello"),
+        ] {
+            assert!(check_from_detached(&p, &msg).is_err(), "{msg}");
+        }
+    }
+
+    /// Detached Window の画面は、自分のタブ以外の出力を受け取らない。
+    #[test]
+    fn output_of_another_tab_is_not_delivered() {
+        let mut p = panes();
+        let event = |method: &str, term: &str| json!({ "kind": "event", "method": method, "params": { "termId": term, "seq": 3, "data": "YWJj" } });
+        assert_eq!(
+            check_to_detached(&mut p, &event("term.output", "t1")),
+            Ok(())
+        );
+        assert_eq!(check_to_detached(&mut p, &event("term.exit", "t2")), Ok(()));
+        assert_eq!(
+            check_to_detached(&mut p, &event("term.title", "t2")),
+            Ok(())
+        );
+        assert!(check_to_detached(&mut p, &event("term.output", "other")).is_err());
+        assert!(check_to_detached(&mut p, &event("term.output", "x1")).is_err());
+        // ターミナルの通知でないもの（ほかのタブの一覧が入るワークスペースの知らせなど）は渡さない
+        assert!(check_to_detached(&mut p, &event("workspace.changed", "t1")).is_err());
+        assert!(
+            check_to_detached(&mut p, &json!({ "kind": "event", "method": "term.output" }))
+                .is_err()
+        );
+        assert!(check_to_detached(&mut p, &json!({ "kind": "request", "id": 1 })).is_err());
+        // 返事と、つなぎ直した知らせは通す
+        assert_eq!(
+            check_to_detached(&mut p, &json!({ "kind": "reply", "id": 1, "result": {} })),
+            Ok(())
+        );
+        assert_eq!(
+            check_to_detached(&mut p, &json!({ "kind": "connected" })),
+            Ok(())
+        );
+    }
+
+    /// どのペインがタブのものかは、Main Window の画面が渡す状態で決まる。閉じたペインには、もう送れない・届かない。
+    #[test]
+    fn the_state_from_the_main_window_decides_the_panes() {
+        let mut p = Panes::new("ws1");
+        let input = |t: &str| request("term.input", json!({ "termId": t, "data": "YQ==" }));
+        // 状態が届く前は、どのターミナルにも送れない
+        assert!(check_from_detached(&p, &input("t1")).is_err());
+        let state =
+            |terms: Value| json!({ "kind": "state", "workspace": { "id": "ws1", "terms": terms } });
+        check_to_detached(&mut p, &state(json!(["t1"]))).unwrap();
+        assert_eq!(check_from_detached(&p, &input("t1")), Ok(()));
+        // 分割で足したターミナルは、状態より先に知らせる
+        check_to_detached(&mut p, &json!({ "kind": "pane", "id": "t2" })).unwrap();
+        assert_eq!(check_from_detached(&p, &input("t2")), Ok(()));
+        // 閉じたペインは、次の状態で外れる
+        check_to_detached(&mut p, &state(json!(["t2"]))).unwrap();
+        assert!(check_from_detached(&p, &input("t1")).is_err());
+        assert_eq!(check_from_detached(&p, &input("t2")), Ok(()));
+        // 別のタブの状態は断り、ペインも変えない
+        let other = json!({ "kind": "state", "workspace": { "id": "ws2", "terms": ["t9"] } });
+        assert!(check_to_detached(&mut p, &other).is_err());
+        assert!(check_from_detached(&p, &input("t9")).is_err());
+        assert_eq!(check_from_detached(&p, &input("t2")), Ok(()));
+        // 形の違う状態も断り、ペインを変えない
+        let broken = json!({ "kind": "state", "workspace": { "id": "ws1", "terms": [1] } });
+        assert!(check_to_detached(&mut p, &broken).is_err());
+        assert_eq!(check_from_detached(&p, &input("t2")), Ok(()));
+        // タブが無くなった（ワークスペースが閉じた）ら、何も送れない
+        check_to_detached(&mut p, &json!({ "kind": "state", "workspace": null })).unwrap();
+        assert!(check_from_detached(&p, &input("t2")).is_err());
+    }
+
+    /// まとめて渡されたものは、断るものだけを外し、残りの順は変えない（キーの入力の順が入れ替わらない）。
+    #[test]
+    fn a_batch_keeps_its_order_and_reports_what_was_refused() {
+        let p = panes();
+        let input = |id: u64, t: &str| json!({ "kind": "request", "id": id, "method": "term.input", "params": { "termId": t, "data": "YQ==" } });
+        let (pass, refused) = sort_from_detached(
+            &p,
+            vec![
+                input(1, "t1"),
+                input(2, "other"),
+                json!({ "kind": "ack", "termId": "other", "seq": 1 }),
+                input(3, "t2"),
+            ],
+        );
+        assert_eq!(pass, [input(1, "t1"), input(3, "t2")]);
+        assert_eq!(
+            refused.iter().map(|r| (r.index, r.id)).collect::<Vec<_>>(),
+            [(1, Some(2)), (2, None)]
+        );
+
+        // Main Window の画面からのもの：状態は、並びの順に効く
+        let mut p = Panes::new("ws1");
+        let output = |t: &str| json!({ "kind": "event", "method": "term.output", "params": { "termId": t, "seq": 1, "data": "YQ==" } });
+        let state = json!({ "kind": "state", "workspace": { "id": "ws1", "terms": ["t1"] } });
+        let pass = sort_to_detached(
+            &mut p,
+            vec![output("t1"), state.clone(), output("t1"), output("t2")],
+        );
+        assert_eq!(pass, [state, output("t1")]);
+    }
+
+    /// 中継できる要求の表に、シェル・環境変数を指定する項目と、タブの外に効く要求が入っていない。
+    #[test]
+    fn the_method_table_has_no_shell_and_nothing_outside_the_tab() {
+        for (method, keys) in METHODS {
+            assert!(
+                !keys.contains(&"shell") && !keys.contains(&"env"),
+                "{method}"
+            );
+            assert!(
+                [
+                    "term.",
+                    "pane.focus",
+                    "layout.",
+                    "extra.close",
+                    "media.read"
+                ]
+                .iter()
+                .any(|p| method.starts_with(p)),
+                "{method}"
+            );
+            // 表にある要求は、どれも `check_request` が受け持つ（表にだけあって、通らない要求が無い）
+            let r = check_request(&panes(), method, &json!({}));
+            assert!(r != Err(format!("not allowed: {method}")), "{method}");
+        }
+        assert!(!METHODS.iter().any(|(m, _)| *m == "term.cd"));
+    }
+}

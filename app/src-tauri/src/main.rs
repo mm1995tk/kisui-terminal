@@ -19,6 +19,7 @@ mod config_list;
 mod config_terminal;
 mod connection;
 mod cookie_check;
+mod detached_term;
 mod detached_window;
 mod download;
 mod export;
@@ -339,6 +340,7 @@ fn main() {
         .manage(browser::Tabs::default())
         .manage(download::Downloads::default())
         .manage(detached_window::DetachedWindows::default())
+        .manage(detached_term::DetachedTerms::default())
         .setup(|app| {
             version::init(app.package_info().version.to_string());
             let handle = app.handle().clone();
@@ -394,6 +396,10 @@ fn main() {
             detached_window::detached_window_open,
             detached_window::detached_window_close,
             detached_window::detached_window_focus,
+            detached_term::term_detach,
+            detached_term::term_attach,
+            detached_term::detached_term_send,
+            detached_term::detached_term_deliver,
             open_url::open_url_external,
             open_url::browser_resolve_url,
             browser::browser_open,

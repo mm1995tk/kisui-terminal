@@ -14,6 +14,7 @@ import { tauriBrowser } from "./infrastructure/tauri/browser.ts";
 import { tauriClipboard } from "./infrastructure/tauri/clipboard.ts";
 import { tauriDbConfig } from "./infrastructure/tauri/dbConfig.ts";
 import { tauriDetachedPage } from "./infrastructure/tauri/detachedPage.ts";
+import { tauriTermRelay } from "./infrastructure/tauri/detachedTerm.ts";
 import { tauriExportFile } from "./infrastructure/tauri/export.ts";
 import {
   listClipboardHistory,
@@ -86,6 +87,7 @@ if (label !== undefined && isDetachedWindowLabel(label)) {
   // メインウィンドウが外に頼むことの本物
   const ports: Ports = {
     shell: tauriShell,
+    termRelay: tauriTermRelay,
     store: browserStore(),
     browser: tauriBrowser,
     clipboard: tauriClipboard,
