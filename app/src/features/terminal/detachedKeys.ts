@@ -1,7 +1,7 @@
 // Detached Window の画面で、Terminal tab に効くキー（#609）。
 // そのタブの中で完結する操作のうち、リーダーを通さない Shortcut を持つものを、Main Window と同じキーで受ける
-// （ペインを分ける・閉じる・フォーカスしているペインだけを出す）。キーの割り当ては commands.ts の Shortcut をそのまま使う
-// （Main Window と食い違わないように、ここに書き写さない）。リーダーは、この Window にはまだ無い。
+// （ペインを分ける・閉じる・フォーカスしているペインだけを出す・リサイズモード）。キーの割り当ては commands.ts の Shortcut をそのまま使う
+// （Main Window と食い違わないように、ここに書き写さない）。リーダーは、Detached Window の画面のキーの処理が受ける（#614）。
 // DOM には触らない。
 import type { SplitDir } from "../../infrastructure/rpc/protocol.ts";
 import { isLeaderKey, shortcutCommand } from "../commands/commands.ts";
@@ -15,7 +15,9 @@ export type DetachedTabOp =
   /** キーを向けているペインを閉じる */
   | { kind: "close" }
   /** キーを向けているペインだけを出す・全部を戻す */
-  | { kind: "zoom" };
+  | { kind: "zoom" }
+  /** リサイズモードに入る・出る（#614） */
+  | { kind: "resize" };
 
 const DIRS: readonly string[] = ["right", "down", "left", "up"];
 
@@ -43,6 +45,8 @@ export function detachedTabKey(
       return { kind: "close" };
     case "pane.zoom":
       return { kind: "zoom" };
+    case "pane.resize":
+      return { kind: "resize" };
     default:
       return "none";
   }

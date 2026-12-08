@@ -80,7 +80,7 @@ export const tauriBrowser: BrowserOs = {
     listen<{ tab: string }>("browser-closed", (e) => h(e.payload)),
   onTabDetached: (h) =>
     listen<{ tab: string; label: string | null }>("browser-detached", (e) =>
-      h({ tab: e.payload.tab, detached: e.payload.label !== null }),
+      h({ tab: e.payload.tab, label: e.payload.label }),
     ),
   onDownload: (h) =>
     listen<DownloadDone>("browser-download", (e) => h(e.payload)),

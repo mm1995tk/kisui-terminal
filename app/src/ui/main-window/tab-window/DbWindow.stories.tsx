@@ -84,6 +84,7 @@ const db = (r: DbRun, elevated: string[] = []) => ({
   openHistory: fn(async () => undefined),
   openElevate: fn(async () => undefined),
   endElevation: fn(async () => undefined),
+  detachedOf: () => false,
 });
 
 const meta = {
@@ -95,6 +96,7 @@ const meta = {
     connected: (): boolean => true,
     mac: false,
     onFocusTree: fn(),
+    onDetach: fn(),
     onClose: fn(),
   },
   // `?` の一覧は、アプリと同じく、Dialog の上に重ねて出す

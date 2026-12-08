@@ -16,7 +16,10 @@ import {
   dbRefLabel,
   dbTabsOf,
   displayName,
+  gwsOfTab,
   gwsOfTerm,
+  refKey,
+  type TabRef,
 } from "./workspaces/model.ts";
 import { watchCookieMismatch } from "./browser/cookieMismatch.ts";
 import { createDownloads } from "./browser/downloads.ts";
@@ -68,6 +71,11 @@ import { createTermRelay } from "./terminal/detachedRelayStore.ts";
 import type { OpenUrlExternally } from "./terminal/urlOpen.ts";
 import { createUpdates, type UpdatesOs } from "./updates/store.ts";
 import { createWorkspaces } from "./workspaces/controller.ts";
+import {
+  createDetach,
+  type Detach,
+  type DetachOs,
+} from "./workspaces/detach.ts";
 import { routePaneEvent } from "./workspaces/paneEvents.ts";
 import { createPrimaryShj } from "./workspaces/primaryShj.ts";
 import { createProxy, type Proxy } from "./proxy/controller.ts";
@@ -109,6 +117,8 @@ export interface FeaturePorts {
   termRelay?: TermRelayOs;
   /** Detached Window に置いた Database tab の中継（#611）。Tauri の無い所（テスト・Storybook）では渡さない（中継しない） */
   dbRelay?: DbRelayOs;
+  /** タブを Detached Window へ移す・戻す（#614）。Tauri の無い所（テスト・Storybook）では渡さない（その操作はできない） */
+  detach?: DetachOs;
   /** Workspace context（#607）を覚える */
   workspaceContext: WorkspaceContextOs;
 }
@@ -141,6 +151,13 @@ export interface FeatureUi {
   focusProxyPanel(): void;
 }
 
+/** タブを Detached Window へ移す・戻す操作が無いとき（Tauri の無い所）の、コマンドの相手。 */
+const NO_DETACH: Pick<Detach, "toggle" | "reveal" | "shown"> = {
+  toggle: () => {},
+  reveal: () => false,
+  shown: () => undefined,
+};
+
 /** createFeatures が返す、メインウィンドウの機能の持ち物の全部。 */
 export type Features = ReturnType<typeof createFeatures>;
 
@@ -171,6 +188,8 @@ export function createFeatures(deps: {
 
   // プロキシの持ち物（下で作る）。サイドバーの行は、作る前から引かれるので、作ったあとに知らせる
   const [proxyMade, setProxyMade] = createSignal<Proxy | undefined>();
+  // タブを Detached Window へ移す・戻す操作（下で作る）。サイドバーの行は、作る前から引かれるので、作ったあとに知らせる
+  const [detachMade, setDetachMade] = createSignal<Detach | undefined>();
   const updates = createUpdates(ports.updates);
   const mascot = createMascotStore(ports.mascot);
   const sessions = createSessions({
@@ -244,6 +263,7 @@ export function createFeatures(deps: {
     revealSidebar: () => ui.revealSidebar(),
     proxiedTerm: (target, ws) =>
       proxyMade()?.isProxiedTerm(target, ws) ?? false,
+    detached: (ref) => detachMade()?.isDetached(ref) ?? false,
   });
   const db = createDbTabs({
     store,
@@ -352,6 +372,7 @@ export function createFeatures(deps: {
     setFocusError,
     focusTerminal,
     revealSidebar: () => ui.revealSidebar(),
+    revealDetached: (ref) => void detachMade()?.reveal(ref),
   });
   // Detached Window に置いた Database tab の中継（#611）。接続と、書きかけの SQL・結果は Main Window の画面が持ったまま
   const dbRef = (id: string) =>
@@ -390,6 +411,58 @@ export function createFeatures(deps: {
       // Detached Window を閉じると、そのタブも閉じる（Main Window でタブを閉じるときと同じ。聞くことは無い）
       closeTab: (id) => tabs.closeDbTab(id),
     });
+  // タブを Detached Window へ移す・戻す操作（#614）。タブを今持っている Window は、種類ごとの中継（Terminal tab・Database tab）と、
+  // ページの記録（Browser tab）が知っている
+  const holderOf = (r: TabRef): string | undefined =>
+    r.kind === "term"
+      ? termRelay?.holder(r.target, r.ws)
+      : r.kind === "db"
+        ? dbRelay?.holder(r.id)
+        : browserTabs.tabs().tabs.find((t) => t.id === r.id)?.detached;
+  const detach = ports.detach
+    ? createDetach({
+        os: ports.detach,
+        holder: holderOf,
+        tabOf: (label) =>
+          workspaces
+            .gws()
+            .list.flatMap((g) => g.tabs)
+            .find((r) => holderOf(r) === label),
+        // 今出しているタブ（種類の決め方は commands/tabWindow.ts の currentTabKind。コマンドの側と同じ）
+        shown: () => {
+          const g = workspaces.currentGws();
+          const f = workspaces.focus();
+          const kind = currentTabKind({
+            shownBrowserTab: pages.shownBrowserTab,
+            shownDbTab: db.shownDbTab,
+            focus: workspaces.focus,
+          });
+          if (!g || !kind) return undefined;
+          const id =
+            kind === "browser"
+              ? pages.shownBrowserTab()?.id
+              : kind === "db"
+                ? db.shownDbTab()?.id
+                : undefined;
+          return g.tabs.find((r) =>
+            kind === "terminal"
+              ? r.kind === "term" && r.target === f?.target && r.ws === f.id
+              : r.kind === kind && r.id === id,
+          );
+        },
+        connected: (r) =>
+          r.kind === "browser" ||
+          sessions.states()[r.target]?.kind === "connected",
+        activate: (r) => {
+          const g = gwsOfTab(workspaces.gws(), refKey(r));
+          if (g) tabs.activateTab(g.id, r);
+        },
+        openSwitcher: (start) => deps.commandUi.openWorkspaceSwitcher(start),
+        report: setFocusError,
+        cannot: workspaces.cannot,
+      })
+    : undefined;
+  setDetachMade(detach);
   /**
    * 今出している Terminal tab（その Workspace の id・マシン・そのマシンの kisui serve のワークスペースの id）。
    * Browser tab・Database tab を出している間は、裏に Terminal tab が残っていても undefined（決め方は commands/tabWindow.ts の currentTabKind。コマンドの側と同じ）。
@@ -509,6 +582,7 @@ export function createFeatures(deps: {
     mascot,
     scale,
     proxy,
+    detach: detach ?? NO_DETACH,
     os: ports.browser,
     setFocusError,
     showToast: (text) => ui.showToast(text),
@@ -626,6 +700,7 @@ export function createFeatures(deps: {
     tabs,
     scale,
     proxy,
+    detach,
     commands,
   };
 }

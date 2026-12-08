@@ -8,7 +8,7 @@ import {
   placeKeys,
   type FooterRow,
 } from "../../../features/commands/placeKeys.ts";
-import { NEW_TAB_URL } from "../../../features/browser/newTab.ts";
+import { isNewTab, NEW_TAB_URL } from "../../../features/browser/newTab.ts";
 import type { BrowserTab } from "../../../features/browser/tabs.ts";
 import { browserWindowFooter, browserWindowKey } from "./browserWindowKey.ts";
 
@@ -93,7 +93,11 @@ describe("browserWindowFooter（Dialog の Key footer の今効く操作。#488�
   });
   const shown = (rows: FooterRow[]) =>
     rows.map((r) => [r.title, r.items.map((i) => i.keys.join(" "))]);
-  const footer = (t: BrowserTab) => browserWindowFooter(browserWindowRows(t));
+  const footer = (t: BrowserTab) =>
+    browserWindowFooter(browserWindowRows(t), {
+      page: !isNewTab(t),
+      detached: !!t.detached,
+    });
   const full = tab({
     history: { back: true, forward: true },
     loading: { progress: 50 },
@@ -102,7 +106,7 @@ describe("browserWindowFooter（Dialog の Key footer の今効く操作。#488�
   it("全部効くときは、移動の行と、このページの行に、全部の操作を出す", () => {
     assert.deepEqual(shown(footer(full)), [
       ["Navigate", ["h", "l", "r", "c", "u"]],
-      ["This page", ["y", "e", "s", "/", "b", "B", "i"]],
+      ["This page", ["y", "e", "s", "/", "b", "B", "i", "d"]],
     ]);
   });
 
@@ -122,14 +126,20 @@ describe("browserWindowFooter（Dialog の Key footer の今効く操作。#488�
         "bookmark",
         "bookmarks",
         "DevTools",
+        "detach",
       ],
     );
+  });
+
+  it("Detached Window にあるページでは、d は戻す操作の名前で出る", () => {
+    const items = footer(tab({ detached: "detached-1" }))[1].items;
+    assert.equal(items.at(-1)?.label, "attach");
   });
 
   it("今できない操作は出さない（履歴が無ければ h l、読み込み中でなければ c、シークレットなら s）", () => {
     assert.deepEqual(shown(footer(tab({ incognito: true }))), [
       ["Navigate", ["r", "u"]],
-      ["This page", ["y", "e", "/", "b", "B", "i"]],
+      ["This page", ["y", "e", "/", "b", "B", "i", "d"]],
     ]);
   });
 

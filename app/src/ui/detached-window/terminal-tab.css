@@ -35,3 +35,19 @@
   outline: 1px solid var(--gh-border);
   outline-offset: -1px;
 }
+
+/* リサイズモードの案内（Window の下に重ねる。ターミナルを動かさない） */
+.detached-resize-hint {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  z-index: 10;
+  margin: 0;
+  padding: 6px 12px;
+  font-size: 12px;
+  color: var(--gh-text);
+  background: var(--gh-bg-raised);
+  border: 1px solid var(--gh-border);
+  border-radius: 6px;
+  transform: translateX(-50%);
+}

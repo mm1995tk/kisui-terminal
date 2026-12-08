@@ -398,6 +398,7 @@ fn main() {
             detached_window::detached_window_close,
             detached_window::detached_window_focus,
             detached_window::main_window_focus,
+            detached_window::detached_request,
             detached_db::db_detach,
             detached_db::db_attach,
             detached_db::detached_db_send,

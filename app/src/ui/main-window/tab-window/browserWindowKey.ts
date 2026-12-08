@@ -22,6 +22,8 @@ export type BrowserWindowKey =
   | { kind: "run" }
   /** 字で、その操作を行う */
   | { kind: "op"; op: BrowserOp }
+  /** このタブを、Detached Window へ移す（Detached Window にあるなら、Main Window へ戻す） */
+  | { kind: "detach" }
   /** この Dialog のキーの一覧を出す（`?`） */
   | { kind: "help" };
 
@@ -49,6 +51,8 @@ export function browserWindowKey(e: KeyLike): BrowserWindowKey | null {
       return e.shiftKey ? null : { kind: "select", step: -1 };
     case "Enter":
       return e.shiftKey ? null : { kind: "run" };
+    case "d":
+      return { kind: "detach" };
     case "?":
       return { kind: "help" };
   }
@@ -68,6 +72,8 @@ export function browserWindowKey(e: KeyLike): BrowserWindowKey | null {
  */
 export function browserWindowFooter(
   rows: readonly BrowserWindowRow[],
+  /** page：ページがある（新しいタブのページは、Detached Window へ移せない）。detached：Detached Window にある（`d` の名前が、戻す操作になる） */
+  tab: { page: boolean; detached: boolean } = { page: true, detached: false },
 ): FooterRow[] {
   const items = (ops: readonly BrowserOp[]) =>
     rows
@@ -87,15 +93,30 @@ export function browserWindowFooter(
     },
     {
       title: T("browserWindow.foot.page"),
-      items: items([
-        "copyUrl",
-        "external",
-        "login",
-        "find",
-        "bookmark",
-        "bookmarks",
-        "devtools",
-      ]),
+      items: [
+        ...items([
+          "copyUrl",
+          "external",
+          "login",
+          "find",
+          "bookmark",
+          "bookmarks",
+          "devtools",
+        ]),
+        ...(tab.page
+          ? [
+              placeItem(
+                "browserWindow",
+                "d",
+                T(
+                  tab.detached
+                    ? "browserWindow.keys.attach"
+                    : "browserWindow.keys.detach",
+                ),
+              ),
+            ]
+          : []),
+      ],
     },
   ];
 }

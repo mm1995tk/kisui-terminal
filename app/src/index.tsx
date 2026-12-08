@@ -15,6 +15,10 @@ import { tauriClipboard } from "./infrastructure/tauri/clipboard.ts";
 import { tauriDbConfig } from "./infrastructure/tauri/dbConfig.ts";
 import { tauriDetachedPage } from "./infrastructure/tauri/detachedPage.ts";
 import {
+  tauriDetach,
+  tauriDetachedRequest,
+} from "./infrastructure/tauri/detach.ts";
+import {
   tauriDetachedTerm,
   tauriTermRelay,
 } from "./infrastructure/tauri/detachedTerm.ts";
@@ -85,7 +89,13 @@ if (label !== undefined && isDetachedWindowLabel(label)) {
   const page = tauriDetachedPage(label);
   // Database tab は、Main Window の画面が渡す状態を描き、操作を渡す
   const db = tauriDetachedDb(label);
-  render(() => <DetachedWindowPage page={page} term={term} db={db} />, root);
+  const request = tauriDetachedRequest();
+  render(
+    () => (
+      <DetachedWindowPage page={page} term={term} db={db} request={request} />
+    ),
+    root,
+  );
 } else if (label === POPUP_LABEL) {
   // kisui-terminal の外から開くクリップボードの履歴の Window（clipboard_popup.rs）。
   // 履歴の一覧だけを出す（ターミナルは使わない）。Dialog は透明で、カードの丸い角の外は地を塗らない
@@ -108,6 +118,7 @@ if (label !== undefined && isDetachedWindowLabel(label)) {
     shell: tauriShell,
     termRelay: tauriTermRelay,
     dbRelay: tauriDbRelay,
+    detach: tauriDetach,
     store: browserStore(),
     browser: tauriBrowser,
     clipboard: tauriClipboard,

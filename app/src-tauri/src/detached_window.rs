@@ -25,12 +25,19 @@ use tauri::{
     AppHandle, Emitter, Manager, Runtime, Webview, WebviewUrl, WebviewWindowBuilder, Window,
 };
 
-use crate::caller::{from_main, MAIN};
+use crate::caller::{from_detached, from_main, MAIN};
 
 /// ラベルの始まり（画面側の app/src/features/workspaces/detachedWindow.ts・capabilities/detached-window.json と同じ）。
 pub(crate) const LABEL_PREFIX: &str = "detached-";
 /// Detached Window が閉じたことを、Main Window の画面に知らせるイベント。中身は閉じた Window のラベル。
 const EVENT_CLOSED: &str = "detached-window-closed";
+/// Detached Window の画面が、Main Window の画面に頼んだこと（`detached_request`）を知らせるイベント。中身は `{label, op}`。
+const EVENT_REQUEST: &str = "detached-request";
+/// Detached Window の画面が頼める操作（`detached_request` の `op`）。引数は取らない：どのタブについてかは、頼んだ Window が持っている
+/// タブで決まる（画面から相手のタブを受け取らない）。
+/// - `attach`：このタブを Main Window へ戻す（Detached Window は閉じる）。
+/// - `workspace`・`tab`・`newTab`：Workspace switcher を、Main Window で開く（Detached Window でワークスペースやタブを切り替える操作）。
+const REQUESTS: &[&str] = &["attach", "workspace", "tab", "newTab"];
 /// 作るときの大きさ（論理ピクセル）。
 const WIDTH: f64 = 1000.0;
 const HEIGHT: f64 = 700.0;
@@ -241,6 +248,38 @@ pub fn detached_window_focus(
     w.set_focus().map_err(|e| e.to_string())
 }
 
+/// Detached Window の画面が、Main Window の画面に頼む（タブを Main Window へ戻す・ワークスペースやタブを切り替える）。
+/// 頼める操作は `REQUESTS` のどれかだけで、引数は無い。殻は、呼んだ Window のラベル（殻が付ける。画面の言い分ではない）と操作を
+/// `detached-request` で Main Window の画面に知らせ、Main Window を前に出す。どのタブが戻るかは、Main Window の画面が、ラベルから決める。
+#[tauri::command(async)]
+pub fn detached_request(webview: Webview, app: AppHandle, op: String) -> Result<(), String> {
+    let label = from_detached(&webview)?;
+    request(&app, &label, &op)
+}
+
+fn request(app: &AppHandle, label: &str, op: &str) -> Result<(), String> {
+    if !REQUESTS.contains(&op) {
+        return Err(format!("unknown request: {op:?}"));
+    }
+    // 持っているタブが無い Window（まだ移っていない・もう戻した）の頼みは、行き違いなので断る
+    if !app
+        .try_state::<DetachedWindows>()
+        .is_some_and(|d| d.held(label).is_some())
+    {
+        return Err("the detached window has no tab".into());
+    }
+    app.emit_to(
+        MAIN,
+        EVENT_REQUEST,
+        serde_json::json!({ "label": label, "op": op }),
+    )
+    .map_err(|e| e.to_string())?;
+    let w = app.get_window(MAIN).ok_or("no main window")?;
+    let _ = w.unminimize();
+    let _ = w.show();
+    w.set_focus().map_err(|e| e.to_string())
+}
+
 /// Main Window を前に出す。Detached Window にあるタブのために、Main Window の画面が人に聞く Dialog を出したとき
 /// （Detached Window の Database tab で実行した SQL のパスワード。#611）に、Main Window の画面が呼ぶ。
 #[tauri::command(async)]
@@ -349,6 +388,15 @@ mod tests {
         // 殻が作っていないラベルには持たせない
         assert!(d.hold("detached-999", browser("t2")).is_err());
         assert_eq!(d.holder(&browser("t2")), None);
+    }
+
+    /// Detached Window の画面が頼める操作は、決まったものだけ（引数を取らない。Window を閉じる・別のタブを動かす操作は無い）。
+    #[test]
+    fn a_detached_window_can_only_make_the_listed_requests() {
+        assert_eq!(REQUESTS, ["attach", "workspace", "tab", "newTab"]);
+        for op in REQUESTS {
+            assert!(op.chars().all(|c| c.is_ascii_alphabetic()), "{op}");
+        }
     }
 
     #[test]

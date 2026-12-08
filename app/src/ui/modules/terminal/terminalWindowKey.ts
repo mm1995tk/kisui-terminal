@@ -1,4 +1,4 @@
-// ターミナルのタブの Dialog（リーダーの `a`。TerminalWindow.tsx。#457）の中のキー。
+// ターミナルのタブの Dialog（リーダーの `a`。TerminalWindow.tsx。#457）の中のキー。Main Window と Detached Window（#614）の両方が使う。
 // 画面の仕組み（Solid）に依らないので、node --test で確かめる。決まりは docs/key-design.md。
 
 import { isComposingKey } from "../../../features/commands/ime.ts";
@@ -26,6 +26,8 @@ export type TerminalWindowKey =
   | { kind: "zoom" }
   /** Dialog を閉じて、リサイズモードに入る */
   | { kind: "resize" }
+  /** このタブを、Detached Window へ移す（Detached Window にあるなら、Main Window へ戻す）。Dialog は閉じる */
+  | { kind: "detach" }
   /** この Dialog のキーの一覧を出す（`?`） */
   | { kind: "help" };
 
@@ -78,6 +80,8 @@ export function terminalWindowKey(e: KeyLike): TerminalWindowKey | null {
       return { kind: "zoom" };
     case "r":
       return { kind: "resize" };
+    case "d":
+      return { kind: "detach" };
     case "?":
       return { kind: "help" };
   }
@@ -113,6 +117,8 @@ export interface TerminalWindowState {
   swappable: boolean;
   /** フォーカスしているペインだけを出す・全部を戻すことができるか */
   canZoom: boolean;
+  /** このタブが Detached Window にあるか（Detached Window の Dialog。`d` の名前が、戻す操作になる） */
+  detached: boolean;
 }
 
 /**
@@ -160,6 +166,13 @@ export function terminalWindowFooter(s: TerminalWindowState): FooterRow[] {
       items: [
         ...on(live && s.canZoom, item("z", "termWindow.keys.zoom")),
         ...on(live, item("r", "termWindow.keys.resize")),
+        ...on(
+          live,
+          item(
+            "d",
+            s.detached ? "termWindow.keys.attach" : "termWindow.keys.detach",
+          ),
+        ),
       ],
     },
   ];

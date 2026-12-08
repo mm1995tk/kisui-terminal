@@ -199,6 +199,8 @@ mod tests {
             "detached_term_send",
             // Database tab の操作を Main Window の画面に渡してもらう頼み（#611）
             "detached_db_send",
+            // タブを Main Window へ戻す・Main Window でワークスペースやタブを切り替えてもらう頼み（#614）
+            "detached_request",
         ];
         // クリップボードの履歴の Window の画面だけが呼べる命令
         const POPUP: &[&str] = &["clipboard_popup_copy", "clipboard_popup_dismiss"];

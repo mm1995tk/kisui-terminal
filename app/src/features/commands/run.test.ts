@@ -28,6 +28,7 @@ function setup(tab: { id: string } | undefined) {
       cannot: (title: string) => void seen.push(`cannot ${title}`),
     }),
     tabs: stub(),
+    detach: stub(),
     terminals: stub(),
     browserTabs: stub(),
     pages: stub(),
@@ -168,6 +169,7 @@ describe("tab.window（今出しているタブの種類の Dialog を開く。�
           void seen.push(`cannot ${title} / ${text}`),
       }),
       tabs: stub(),
+      detach: stub(),
       terminals: stub(),
       browserTabs: stub(),
       pages: stub({

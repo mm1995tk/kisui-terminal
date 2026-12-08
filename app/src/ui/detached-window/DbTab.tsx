@@ -20,10 +20,15 @@ import { createDetachedDb } from "../../features/db/detachedDb.ts";
 import type { DetachedDbOs } from "../../features/db/detachedRelay.ts";
 import { T } from "../../i18n/index.ts";
 import { DbTabView } from "../modules/db/DbTabView.tsx";
+import type { TabControl } from "./tabControl.ts";
 import "./db-tab.css";
 
 /** この Window にある Database tab。タブを持っていない Window では、何も出さない。 */
-export function DbTab(props: { os: DetachedDbOs }): JSX.Element {
+export function DbTab(props: {
+  os: DetachedDbOs;
+  /** キーの処理（keys.ts）に、この中身の状態を渡す */
+  bind: (c: TabControl | undefined) => void;
+}): JSX.Element {
   const db = createDetachedDb({ os: props.os });
   /** SQL の入力欄にキーを向ける関数（DbTabView から受け取る） */
   let focusInput: (() => void) | undefined;
@@ -36,6 +41,9 @@ export function DbTab(props: { os: DetachedDbOs }): JSX.Element {
     }),
   );
   onMount(() => {
+    // リーダーを出たら、SQL の入力欄にキーを戻す。この種類のタブには、ペインの Dialog（リーダーの a）は無い
+    props.bind({ refocus: () => focusInput?.() });
+    onCleanup(() => props.bind(undefined));
     const onFocus = () => {
       const a = document.activeElement;
       if (!a || a === document.body) focusInput?.();

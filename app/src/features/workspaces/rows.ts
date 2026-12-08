@@ -32,6 +32,7 @@ import {
   type DbRef,
   type Gws,
   type GwsState,
+  type TabRef,
   type TermRef,
 } from "./model.ts";
 
@@ -336,6 +337,11 @@ export interface TabItem {
   tab?: string;
   /** ターミナルのタブのマシンとワークスペース（ブラウザのタブは undefined） */
   term?: { target: string; ws: WorkspaceId };
+  /**
+   * タブが Detached Window（タブを 1 つ表示する別の Window。#606）にある。タブの行に印を出し、選ぶと Detached Window が前に出る（#614）。
+   * Main Window にあるタブは省く
+   */
+  detached?: boolean;
   /** 行の ✕ を出すか（どのタブもいつも。最後のタブを閉じても、ワークスペースは空のまま残る。#307） */
   closable: boolean;
 }
@@ -370,6 +376,8 @@ export interface RowContext {
   healthOf: (target: string) => Health;
   /** ターミナルのタブ（マシンのワークスペース）を、プロキシ（#409）に通しているか。省くと、通していない */
   proxiedTerm?: (target: string, ws: WorkspaceId) => boolean;
+  /** タブを、Detached Window に出しているか（#614）。省くと、出していない */
+  detached?: (ref: TabRef) => boolean;
 }
 
 /**
@@ -397,7 +405,8 @@ export function gwsRows(state: GwsState, ctx: RowContext): Row[] {
           : r.kind === "db"
             ? dbItem(r, ctx)
             : browserItem(r, ctx);
-      return item ? [item] : [];
+      if (!item) return [];
+      return [ctx.detached?.(r) ? { ...item, detached: true } : item];
     });
     const tabs = (shown: string): BandTabs => ({
       items,

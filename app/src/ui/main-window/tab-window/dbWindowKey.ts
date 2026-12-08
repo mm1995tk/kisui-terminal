@@ -35,6 +35,8 @@ export type DbWindowKey =
   | { kind: "elevate" }
   /** 強めている権限を全部元に戻す */
   | { kind: "elevateEnd" }
+  /** このタブを、Detached Window へ移す（Detached Window にあるなら、Main Window へ戻す） */
+  | { kind: "detach" }
   /** この Dialog のキーの一覧を出す（`?`） */
   | { kind: "help" };
 
@@ -78,6 +80,8 @@ export function dbWindowKey(e: KeyLike): DbWindowKey | null {
       return { kind: "elevate" };
     case "P":
       return { kind: "elevateEnd" };
+    case "d":
+      return { kind: "detach" };
     case "?":
       return { kind: "help" };
   }
@@ -98,6 +102,8 @@ export interface DbWindowState {
   running: boolean;
   /** 強めている権限があるか（元に戻せる） */
   elevated: boolean;
+  /** このタブが Detached Window にあるか（`d` の名前が、戻す操作になる） */
+  detached: boolean;
 }
 
 /**
@@ -130,6 +136,7 @@ export function dbWindowFooter(s: DbWindowState): FooterRow[] {
         item("h", "dbWindow.keys.history"),
         item("p", "dbWindow.keys.elevate"),
         ...on(s.elevated, item("P", "dbWindow.keys.elevateEnd")),
+        item("d", s.detached ? "dbWindow.keys.attach" : "dbWindow.keys.detach"),
       ],
     },
   ];

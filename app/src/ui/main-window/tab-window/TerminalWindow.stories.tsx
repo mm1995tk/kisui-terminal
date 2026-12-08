@@ -8,7 +8,7 @@ import { paneCells } from "../../../features/terminal/paneMap.ts";
 import type { PaneSource } from "../../../features/terminal/paneMap.ts";
 import { neighbor, layoutRects } from "../../../features/terminal/grid.ts";
 import { KeyListDialog } from "../commands/KeyListDialog.tsx";
-import { TerminalWindow } from "./TerminalWindow.tsx";
+import { TerminalWindow } from "../../modules/terminal/TerminalWindow.tsx";
 
 /** 左にターミナル、右の上に名前を付けたターミナル、右の下に動画のペイン。 */
 const source: PaneSource = {
@@ -62,6 +62,7 @@ const meta = {
     accent: "#58a6ff",
     onFocusPane: fn(),
     onResize: fn(),
+    onDetach: fn(),
     onCancel: fn(),
   },
   // `?` の一覧は、アプリと同じく、Dialog の上に重ねて出す

@@ -68,11 +68,11 @@ export interface BrowserTab {
    */
   history?: { back: boolean; forward: boolean };
   /**
-   * ページが Detached Window（タブを 1 つ表示する別の Window。#608）にある。殻が、移した・戻したときに知らせる（onTabDetached）。
+   * ページが Detached Window（タブを 1 つ表示する別の Window。#608）にある（Window のラベル。前に出すのに使う。#614）。殻が、移した・戻したときに知らせる（onTabDetached）。
    * ある間、Main Window の画面はページを置かない・見せない・隠さない（ページはこの Window に無い）。覚えない
    * （再起動したら、Main Window のタブに戻る）
    */
-  detached?: boolean;
+  detached?: string;
 }
 
 /** タブ全部と、ワークスペースごとの表示。 */
@@ -206,7 +206,7 @@ export function updateTab(
     loading?: BrowserTab["loading"];
     history?: BrowserTab["history"];
     proxy?: BrowserTab["proxy"];
-    detached?: boolean;
+    detached?: string;
   },
 ): TabsState {
   const i = s.tabs.findIndex((t) => t.id === id);

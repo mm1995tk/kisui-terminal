@@ -22,6 +22,7 @@ kisui-terminal の Dialog（`app/`）が受けているキー操作と、マウ�
 | 全体                                | Cmd+K                               | Ctrl+Shift+K                      | リーダーに入る（かな漢字変換中・ダイアログが出ている間・リサイズモードの中は入らない）                                       | —        |
 | 全体                                | Cmd+Shift+W                         | Ctrl+Shift+W                      | Workspace switcher を開く                                                                                 | `w`      |
 | 全体                                | Cmd+Shift+P                         | Ctrl+Shift+P                      | Actions for this tab を開く（今出しているタブの種類の Dialog。ターミナルにフォーカスがあるときも開く。#597）                                                                                 | `a`      |
+| 全体                                | （無い）                            | （無い）                          | 今出しているタブを、Detached Window へ移す・Main Window へ戻す（#614）。Detached Window にあるタブは、サイドバーと Workspace switcher に「Detached」の印が付き、選ぶとその Window が前に出る | `d`      |
 | 全体                                | Cmd+`+` / Cmd+`=`（Shift 付きも可） | Ctrl+`+` / Ctrl+`=`（Shift 付き） | 表示を大きくする（0.7 / 0.8 / 0.9 / 1 / 1.1 / 1.25 / 1.5 / 1.75 / 2 の次の段）。大きさは覚えて、起動し直しても残す           | `v +`    |
 | 全体                                | Cmd+`-`                             | （無い）                          | 表示を小さくする（1 段）。Linux の Ctrl+`-` は端末の C-\_（shj の挿入モードのコメントの切り替え `Ctrl+/`、readline の undo）を奪うので消した      | `v -`    |
 | 全体                                | Cmd+`0`                             | Ctrl+`0`                          | 表示の大きさを 1 に戻す                                                                                                      | `v 0`    |
@@ -193,6 +194,18 @@ shj を引数なしで起動した直後は、kisui が同じ `explorer` の通�
 | 同上                                                            | `Esc`                        | `Esc`                        | メニューを閉じる                                                                                      | `ui/main-window/sidebar/Sidebar.tsx`                                                          |
 
 メニューの項目や Dialog のボタンは、`Tab` でフォーカスを動かして `Enter` / `Space` で押せる（ブラウザの既定の動き。割り当てではない）。
+
+### 1.6.1 Detached Window（#614）
+
+Detached Window（タブを 1 つ表示する別の Window）では、リーダー（Mac は Cmd+K、Linux は Ctrl+Shift+K。案内は Window の下の 1 行）に次のキーがある。ターミナルのタブを持っているときは、ペインを分ける・閉じる・隠す・リサイズモードの Shortcut（Mac は Cmd+D・Cmd+Shift+D・Cmd+Shift+Enter・Cmd+R、Linux は Ctrl+Shift+D・Ctrl+Shift+E・Ctrl+Shift+M・Ctrl+Shift+R）も効く。
+
+| キー | 動き |
+| --- | --- |
+| `w` `t` `n` | Main Window を前に出し、Workspace switcher を開く（`t` は右のタブの列、`n` は作るタブの種類を選ぶ間にして開く） |
+| `a` | ターミナルのタブの Dialog（ペインを選ぶ・フォーカスを移す・入れ替える・分ける・閉じる・隠す・リサイズモード）。ターミナルのタブを持っているときだけ |
+| `d` | このタブを Main Window へ戻す |
+
+リサイズモード（1.3）の `h` `j` `k` `l`・`Tab`・`=`・`Esc` は、Detached Window のターミナルのタブでも同じ（動かせるのはペインどうしの Pane border だけ）。
 
 ### 1.7 kisui-terminal が割り当てていないキー
 

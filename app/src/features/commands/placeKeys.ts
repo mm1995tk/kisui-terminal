@@ -332,7 +332,7 @@ const buildPlaceKeys = (): Record<Place, PlaceKeys> => ({
       row("Esc", T("place.row.close"), []),
     ],
   },
-  // ターミナルのタブの Dialog（リーダーの a。#457）。判定は ui/main-window/tab-window/terminalWindowKey.ts の terminalWindowKey
+  // ターミナルのタブの Dialog（リーダーの a。#457）。判定は ui/modules/terminal/terminalWindowKey.ts の terminalWindowKey
   // （表のキーを判定が受けることは、terminalWindowKey.test.ts が確かめる）
   termWindow: {
     title: T("place.termWindow.title"),
@@ -354,6 +354,7 @@ const buildPlaceKeys = (): Record<Place, PlaceKeys> => ({
       row("x", T("place.termWindow.close")),
       row("z", T("place.termWindow.zoom")),
       row("r", T("place.termWindow.resize")),
+      row("d", T("place.termWindow.detach")),
       row("?", T("place.row.keyList")),
       row("Esc", T("place.row.close"), []),
     ],
@@ -381,6 +382,7 @@ const buildPlaceKeys = (): Record<Place, PlaceKeys> => ({
       row("h", T("place.dbWindow.history")),
       row("p", T("place.dbWindow.elevate")),
       row("P", T("place.dbWindow.elevateEnd")),
+      row("d", T("place.dbWindow.detach")),
       row("?", T("place.row.keyList")),
       row("Esc", T("place.row.close"), []),
     ],
@@ -410,6 +412,7 @@ const buildPlaceKeys = (): Record<Place, PlaceKeys> => ({
       row("b", T("leader.browser.bookmark")),
       row("B", T("leader.browser.bookmarks")),
       row("i", T("leader.browser.devtools")),
+      row("d", T("place.browserWindow.detach")),
       row("?", T("place.row.keyList")),
       row("Esc", T("place.row.close"), []),
     ],

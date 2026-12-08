@@ -55,6 +55,8 @@ export function BrowserWindow(props: {
   shown: () => BrowserTab | undefined;
   /** ブラウザのタブ tab（id）のページに、操作 op を行う（features/commands/run.ts の runBrowserOn） */
   run: (tab: string, op: BrowserOp) => void;
+  /** このタブを、Detached Window へ移す（Detached Window にあるなら、Main Window へ戻す。Dialog は閉じてから呼ぶ。#614） */
+  onDetach: () => void;
   /**
    * 閉じる。refocus なら、閉じたあと、今のページにキーを向け直す（操作をしたあと）。
    * refocus でなければ、開く前にキーがあった所に戻る（何もせずに Esc。キーをほかへ向ける操作も、その先が自分でキーを取る）
@@ -126,6 +128,17 @@ export function BrowserWindow(props: {
       case "op":
         run(k.op);
         break;
+      case "detach": {
+        // 新しいタブのページ（ページがまだ無い）は、移せない
+        const t = tab();
+        if (t && isNewTab(t)) {
+          setNote(T("browserWindow.why.noPage"));
+          break;
+        }
+        props.onClose(false);
+        props.onDetach();
+        break;
+      }
       case "help":
         openKeyList("browserWindow");
         break;
@@ -174,7 +187,10 @@ export function BrowserWindow(props: {
               {(n) => <CardText role="alert">{n()}</CardText>}
             </Show>
           }
-          rows={browserWindowFooter(rows())}
+          rows={browserWindowFooter(rows(), {
+            page: !!tab() && !isNewTab(tab()!),
+            detached: !!tab()?.detached,
+          })}
         />
       }
     >

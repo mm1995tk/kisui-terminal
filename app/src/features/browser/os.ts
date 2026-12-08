@@ -170,12 +170,12 @@ export interface BrowserOs {
    */
   onTabClosed(h: (e: { tab: string }) => void): Promise<Off>;
   /**
-   * タブのページを持つ Window が替わった（#608）。detached が true なら Detached Window（タブを 1 つ表示する別の Window）へ
-   * 移った、false なら Main Window へ戻った。ページは作り直されない（殻が、子の webview をそのまま移す）。
+   * タブのページを持つ Window が替わった（#608）。label が Detached Window（タブを 1 つ表示する別の Window）のラベルなら、そこへ
+   * 移った。null なら Main Window へ戻った。ページは作り直されない（殻が、子の webview をそのまま移す）。
    * 殻は、移すとき・戻すときにページを隠す。戻ってきたページは、画面が置き直して見せる。
    */
   onTabDetached(
-    h: (e: { tab: string; detached: boolean }) => void,
+    h: (e: { tab: string; label: string | null }) => void,
   ): Promise<Off>;
   /** ダウンロードが終わった。 */
   onDownload(h: (e: DownloadDone) => void): Promise<Off>;

@@ -6,7 +6,8 @@
 //   （画面いっぱい）を測って殻に渡し、キーをページに向けるだけ。URL バーなどの部品は、まだ無い。
 // - Terminal tab は、ターミナルのペインを Window いっぱいに描く（TerminalTab.tsx）。
 // - Database tab は、DB のタブの画面を Window いっぱいに描く（DbTab.tsx）。中身は Main Window の画面が持つ。
-// この Window での操作（リーダー）は、まだ無い（利用者に見える操作と一緒に足す）。
+// この Window での操作（リーダー。#614）：Main Window と同じキーで入り、ワークスペースやタブの切り替え（Main Window を前に出して
+// そこで行う）・タブを Main Window へ戻す・Terminal tab のペインの操作（Actions for this tab）をする（keys.ts・DetachedLeaderMenu.tsx）。
 // タブを持っていない Window では、何も出さない（地の色だけ）。
 //
 // 中身を足すときの決まり：
@@ -15,7 +16,7 @@
 // - `kisui serve` への接続も Main Window の画面が持つ。この画面は Main Window に中継してもらう。
 // - 人に聞く Dialog や知らせ（ssh の質問・OS の通知の答え・「閉じる」の頼みなど）は、Main Window の画面だけが受けて処理する。
 // - メインウィンドウ（ui/main-window/）と常駐ツール（ui/utilities/）の部品を直に読まない。共に使う部品は ui/modules・ui/components に置く。
-import { onCleanup, onMount, Show, type JSX } from "solid-js";
+import { createSignal, onCleanup, onMount, Show, type JSX } from "solid-js";
 
 import {
   pagePlacement,
@@ -25,7 +26,15 @@ import { samePlace } from "../../features/browser/placement.ts";
 import type { Placement } from "../../features/browser/os.ts";
 import type { DetachedTermOs } from "../../features/terminal/detachedRelay.ts";
 import type { DetachedDbOs } from "../../features/db/detachedRelay.ts";
+import { IS_MAC } from "../../features/commands/guiKeys.ts";
+import type { DetachedRequest } from "../../features/workspaces/detach.ts";
 import { DbTab } from "./DbTab.tsx";
+import {
+  DETACHED_MENU_HEIGHT,
+  DetachedLeaderMenu,
+} from "./DetachedLeaderMenu.tsx";
+import { createDetachedKeys } from "./keys.ts";
+import type { TabControl } from "./tabControl.ts";
 import { TerminalTab } from "./TerminalTab.tsx";
 
 /**
@@ -76,8 +85,25 @@ export function DetachedWindowPage(props: {
   page?: DetachedPageOs;
   term?: DetachedTermOs;
   db?: DetachedDbOs;
+  /** Main Window に頼む（リーダーの操作。渡さなければ、リーダーは受けない） */
+  request?: (op: DetachedRequest) => Promise<void>;
 }): JSX.Element {
   let area!: HTMLElement;
+  // この Window のタブの中身（Terminal tab・Database tab）が渡す、キーの処理に要る状態
+  const [control, bind] = createSignal<TabControl | undefined>();
+  // Browser tab のページを持っているときの、キーの処理に渡すもの（リーダーを出たら、キーをページに戻す）
+  const [pageControl, setPageControl] = createSignal<TabControl | undefined>();
+  const either = () => control() ?? pageControl();
+  // 何かのタブを持っているか。ページ（Browser tab）か、Terminal tab・Database tab
+  const hasTab = () => either() !== undefined;
+  const keys = createDetachedKeys({
+    mac: IS_MAC,
+    hasTab: () => !!props.request && hasTab(),
+    control: either,
+    request: (op) => void props.request?.(op).catch(() => {}),
+  });
+  // リーダーの案内の行の分だけ、ページを出す四角を狭める（ページは画面に重なる子の webview で、案内が隠れてしまうため）
+  const reserved = () => (keys.leader() !== null ? DETACHED_MENU_HEIGHT : 0);
 
   onMount(() => {
     const os = props.page;
@@ -101,12 +127,15 @@ export function DetachedWindowPage(props: {
       const listening = [
         // ページがこの Window に置かれた。場所を測って置き、キーを向ける
         await os.onPageHeld(() => {
+          setPageControl({ refocus: toPage });
           page.place(true);
           toPage();
         }),
-        // ページで、リーダーか Shortcut が押された。殻は、キーをこの画面に移してから知らせる。この Window での操作は
-        // まだ無いので、何も動かさず、キーをページに戻す
-        await os.onPageKey(() => toPage()),
+        // ページで、リーダーか Shortcut が押された。殻は、キーをこの画面に移してから知らせる。リーダーの処理に渡す。
+        // リーダーに入った（入ったまま）なら、次のキーもこの画面で受けるので、キーをページに戻すのは出たあと
+        await os.onPageKey((e) => {
+          if (!keys.handle(e) || keys.leader() === null) toPage();
+        }),
       ];
       if (disposed) listening.forEach((f) => f());
       else offs.push(...listening);
@@ -122,13 +151,23 @@ export function DetachedWindowPage(props: {
       <main
         data-screen="detached-window"
         ref={area}
-        style={{ position: "fixed", inset: "0" }}
+        style={{
+          position: "fixed",
+          inset: `0 0 ${reserved()}px 0`,
+        }}
       />
+      <DetachedLeaderMenu path={keys.leader()} tree={keys.tree()} />
       <Show when={props.term} keyed>
-        {(os) => <TerminalTab os={os} />}
+        {(os) => (
+          <TerminalTab
+            os={os}
+            onAttach={() => void props.request?.("attach").catch(() => {})}
+            bind={bind}
+          />
+        )}
       </Show>
       <Show when={props.db} keyed>
-        {(os) => <DbTab os={os} />}
+        {(os) => <DbTab os={os} bind={bind} />}
       </Show>
     </>
   );

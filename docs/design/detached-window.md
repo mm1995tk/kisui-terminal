@@ -7,7 +7,7 @@
 
 ## 今あるもの（土台）と、これから足すもの
 
-今あるのは土台と、Browser tab と Terminal tab と Database tab を移す殻の命令で、利用者に見える操作は無い。
+今あるのは土台と、Browser tab と Terminal tab と Database tab を移す殻の命令と、それを利用者に出す操作（#614。下の「利用者に見える操作」）。
 
 | もの | 今 |
 | --- | --- |
@@ -18,7 +18,7 @@
 | Browser tab を移す・戻す | ある（殻の命令 `browser_detach`・`browser_attach`。下の「Browser tab を移す」。#608） |
 | Terminal tab を移す・戻す | ある（殻の命令 `term_detach`・`term_attach`。`kisui serve` とは Main Window の画面が中継し、Detached Window がペインを描く。下の「Terminal tab を移す」。#609） |
 | Database tab を移す・戻す | ある（殻の命令 `db_detach`・`db_attach`。状態は Main Window の画面が持ち、Detached Window の画面は描いて操作を渡す。下の「Database tab を移す」。#611） |
-| 利用者に見える操作とキー | 無い。全部の種類がそろってから出す |
+| 利用者に見える操作とキー | ある（リーダーの `d`、Detached Window のリーダー。下の「利用者に見える操作」。#614） |
 | 位置と大きさを覚えて、次の起動で開き直す | 無い。下の「保存の形」のとおりに足す |
 
 これから足すものの、利用者から見た動き：
@@ -68,7 +68,7 @@ Detached Window の画面 ◀──知らせ── 殻（宛先のラベルを�
 | --- | --- | --- |
 | `from_main` | Main Window | 既定。Detached Window を作る・閉じる・前に出す命令、`connect`・`send`・`disconnect`、タブを移す・戻す命令、Detached Window の画面に Terminal tab の出力を渡す `detached_term_deliver`・Database tab の状態を渡す `detached_db_deliver`、Main Window を前に出す `main_window_focus`、ブックマーク、クリップボードの履歴、更新など |
 | `from_app_screen` | Main Window と Detached Window | Detached Window で要る命令だけ。今は `ui_language`（画面の言葉。起動のときに読む） |
-| `from_detached` | Detached Window | その Window が今持っているタブについての命令。今は `detached_browser_bounds`・`detached_browser_focus`（#608）と `detached_term_send`（#609）と `detached_db_send`（#611） |
+| `from_detached` | Detached Window | その Window が今持っているタブについての命令。今は `detached_browser_bounds`・`detached_browser_focus`（#608）と `detached_term_send`（#609）と `detached_db_send`（#611）と `detached_request`（#614） |
 | `from_popup` | クリップボードの履歴の Window | 履歴の Window の命令 |
 
 - Detached Window かどうかは、ラベルの形ではなく、殻が作って覚えているラベルの集合（`DetachedWindows`）で確かめる。
@@ -85,6 +85,16 @@ tauri の権限（`app/src-tauri/capabilities/`）：
 
 `kisui` コマンドからは Detached Window を開けない・タブを移せない。Pane の中のプログラムが Window を増やせないようにするため、`window.run` の受け持ち（`app/src/features/` の `…Commands.ts`）には足さない（`architecture.test.ts` が見張る）。
 
+## 利用者に見える操作（#614）
+
+- **移す・戻す**：リーダーの `d`（コマンド `tab.detach`）。Main Window にあるタブは移し、Detached Window にあるタブは戻す。`a` の Dialog（ターミナル・ブラウザ・DB）の `d` も同じ。つながっていないマシンのターミナル・DB のタブと、ページがまだ無いブラウザのタブは移さない（理由を Notice に出す）。`kisui` コマンドと Pane の中のプログラムからは、移せない・戻せない。
+- **タブの一覧の印**：サイドバーと Workspace switcher のタブの行に「Detached」の印（`.tab-detached`）。
+- **選ぶと前に出る**：Main Window で、Detached Window にあるタブを選ぶと（行を押す・順に回る・`kisui tab show` など、どの道でも。同じタブをもう一度押したときも）、その Window を前に出す。`kisui tab show` など Pane の中から来る道は、今までの `keysMayMove` の確かめを通ったときだけ動くので、Window を前に出すのも同じ確かめの内側（Pane の中のプログラムが、許されていないのに Window を動かすことはない）。
+- **Detached Window のリーダー**：Main Window と同じキーで入る。`w` `t` `n` は Main Window を前に出して Workspace switcher を開き、`a` はターミナルのタブのペインの Dialog（Main Window と同じ部品を、この Window の中に開く）、`d` は戻す。ペインを移る・入れ替える・リサイズモードに入る操作は、この Dialog の中のキーでする。案内は Window の下の 1 行。リーダーを通さない Shortcut のうち、ペインを分ける・閉じる・隠す・リサイズモードは、その Window のターミナルが受ける。
+- **Detached Window の画面から Main Window への頼み**：殻の `detached_request`（`from_detached`）。頼めるのは、決めた 4 つ（`attach` `workspace` `tab` `newTab`）だけで、引数を持たない。どのタブかは、頼んだ Window が今持っているタブで決まる（画面からタブの id を受け取らない）。殻が頼んだ Window のラベルを付けて Main Window の画面に `detached-request` を送り、Main Window を前に出す。capability（`detached-window.json`）は広げていない。
+- **Detached Window を閉じる**：そのタブも閉じる。Main Window を閉じると、Detached Window も全部閉じる（土台）。
+- **Main Window のペインの操作**：選んでいるのが Detached Window にあるターミナルのタブのとき、`pane.*`（Cmd+W・Cmd+D・リサイズモードなど）と `a` のターミナルのタブの Dialog は、Main Window の（見えていない）ペインには何もせず、その Window を前に出す。転送はしない（どのペインを閉じるかの判断を、見ている Window に任せる）。ブラウザのタブ・DB のタブの Dialog は、状態を Main Window が持つので、移していても開く。
+
 ## Window の動き
 
 - 作る：`detached_window_open`（Main Window の画面だけ）。作った Window のラベルを返す。中身は Main Window と同じ `index.html` で、画面はラベルを見て Detached Window の画面を出す（`app/src/index.tsx`）。見えない状態で作り、画面の読み込みが終わってから見せる（白く光らないように。#594）。
@@ -94,7 +104,7 @@ tauri の権限（`app/src-tauri/capabilities/`）：
 - Main Window が閉じたら、殻が Detached Window を全部閉じる（残るとアプリが終わらない）。
 - macOS の Cmd+W（メニューの「Close」）：Detached Window にフォーカスがあるときは、Window を丸ごと閉じない。Main Window の画面にも送らない（送ると、見えていない Main Window のペインが閉じる）。何を閉じるかは、移すタブの種類ごとに決める。Terminal tab を置いた Detached Window では、その Window の画面が、キーを向けているペインを閉じる（下の「Terminal tab を移す」）。ほかは、今は何もしない（Database tab を置いた Detached Window でも）。Browser tab を置いた Detached Window でも、何もしない（Main Window で Browser tab を出している間の Cmd+W が、何も閉じないのと同じ）。
 
-利用者に見える操作ができるまでは、開発のときだけ、Main Window の DevTools（debug のビルド）から命令を呼んで確かめる。
+利用者に見える操作は、下の「利用者に見える操作」。命令を直に呼んで確かめるときは、開発のときだけ、Main Window の DevTools（debug のビルド）から呼ぶ。
 
 ```js
 const label = await window.__TAURI_INTERNALS__.invoke("detached_window_open");
@@ -114,7 +124,7 @@ Browser tab のページ（子の webview。`browser.rs`）を、Main Window か
 - **Detached Window の画面**は、ページを出す四角（今は画面いっぱい）を測って `detached_browser_bounds` で殻に渡し（殻は置いて見せる）、`detached_browser_focus` でキーをページに向ける。どちらもタブの id を受け取らず、呼んだ Window が今持っているタブのページだけを動かす。画面が動き出す前にページが置かれることも、あとで置かれることもあるので、画面は動き出したときに 1 回置き、殻は置いたときに `detached-window-browser-held` を送る（画面はそれでもう 1 回置く）。
 - **置き場所**：決め方は Main Window と同じで、`browser_frame.rs` が受け持つ（[browser-and-proxy.md](browser-and-proxy.md) の「ページを置く座標」）。macOS は、ページごとに「どの Window の画面の view を基準にするか」を覚え、その view の枠が変わったら置き直す（Detached Window の大きさを変えると、ページも合う）。Linux は、画面が大きさの変化を見て置き直す。
 - **ページからの知らせ**は、全部の webview には送らない（`emit` を使わず `emit_to`）。
-  - キー（リーダーと Shortcut。`kisui-key:`）は、そのタブを今持っている Window の画面にだけ送り、キーもその画面に向ける。Main Window なら `browser-key`、Detached Window なら `detached-window-browser-key`。Detached Window には操作（リーダーの案内など）がまだ無いので、画面は受けたキーでは何も動かさず、キーをページに戻す。Main Window の画面には届かないので、Detached Window のページで押したリーダーが、見えていない Main Window の操作を動かすことはない。
+  - キー（リーダーと Shortcut。`kisui-key:`）は、そのタブを今持っている Window の画面にだけ送り、キーもその画面に向ける。Main Window なら `browser-key`、Detached Window なら `detached-window-browser-key`。Detached Window の画面は、受けたキーを Detached Window のリーダー（下の「利用者に見える操作」）に渡し、リーダーに入らないキーなら、キーをページに戻す。Main Window の画面には届かないので、Detached Window のページで押したリーダーが、見えていない Main Window の操作を動かすことはない。
   - タブの状態（URL・題・読み込み中か・戻る先と進む先・favicon・読み込みの失敗・ページの Esc・ページが開いた新しい Window・ページが自分を閉じた）とダウンロードは、Main Window の画面にだけ送る。状態の持ち主が Main Window の画面だから（サイドバーのタブの行の題、覚えるタブの URL は、タブが Detached Window にある間も変わり続ける）。Detached Window の画面に URL バーなどを足すときは、上の「中継の形」のとおり、Main Window の画面から殻を通して渡す。
 - **ページが開く新しい Window**（`target=_blank`・`window.open`）は、開いた元が Detached Window にあっても、今までどおり Main Window のワークスペースのタブにする。
 - **Detached Window を閉じると、タブも閉じる。** Window が閉じると、そこに置いたページも壊れる。殻は、タブについて覚えていることを忘れ、Main Window の画面に `browser-closed`（ページが自分を閉じたときと同じ知らせ）を送り、画面がタブを閉じる。Main Window でそのタブを閉じたとき（`browser_close`）は、殻がページを壊し、Detached Window も閉じる。
@@ -135,7 +145,7 @@ await invoke("browser_attach", { tab: tabs[0].id });
 
 Terminal tab（マシンと、そのマシンの `kisui serve` のワークスペース）を、Main Window から Detached Window へ移し、また戻す（#609）。移動であって複製ではない：同じ Terminal tab を 2 つの Window に同時に描かない（ターミナルの行数と列数は 1 つしか持てない）。
 
-利用者に見える操作は、まだ無い（開発のときに、Main Window の DevTools から殻の命令を呼ぶ。下の「まだ無いもの」）。
+利用者に見える操作は、下の「利用者に見える操作」。
 
 ### 接続は Main Window の画面が持ったまま
 
