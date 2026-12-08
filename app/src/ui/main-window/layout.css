@@ -1,5 +1,5 @@
 /* 画面全体の割り付け。左に一覧（sidebar.css）、右に残り。
-   右は全部ターミナル（F1。ui/main-window/content/terminal/terminal.css）。編集はターミナルの欄の中の shj が受け持つ。
+   右は全部ターミナル（F1。ui/modules/terminal/terminal.css）。編集はターミナルの欄の中の shj が受け持つ。
    接続の Dialog は sessions/、知らせは notifications/（カードの決まりは ui/components/card.css）。 */
 html,
 body,
@@ -70,7 +70,7 @@ a {
   flex-direction: column;
 }
 
-/* ターミナル（F1。ui/main-window/content/terminal/terminal.css）は右の欄いっぱいに広げる */
+/* ターミナル（F1。ui/modules/terminal/terminal.css）は右の欄いっぱいに広げる */
 .main > .terminal {
   flex: 1;
   min-height: 0;

@@ -121,7 +121,7 @@ describe("メインウィンドウの CSS の並び", () => {
       // 字の定義（@font-face だけ）。起動のときに index.tsx が先に読むので、実際にはいちばん先に並ぶ
       "ui/styles/jetbrains-mono.css",
       "ui/styles/symbols-nerd-font.css",
-      "ui/main-window/content/terminal/terminal.css",
+      "ui/modules/terminal/terminal.css",
       "ui/main-window/content/EmptyWorkspace.module.css",
       // DB のタブの画面（#347。CSS Modules なので、クラス名はほかと重ならない）
       "ui/main-window/content/db/DbTabView.module.css",
