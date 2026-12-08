@@ -11,7 +11,7 @@
 //! - `from_app_screen`：Main Window と Detached Window の画面。Detached Window で要る命令だけに使う
 //!   （どれかは、下のテスト `every_command_checks_its_caller` の表にある）。
 //! - `from_detached`：Detached Window の画面だけ。その Window が今持っているタブについての命令に使う。呼んだ Window の
-//!   ラベルを返すので、命令はそのラベルから相手のタブを決める（画面からタブの id を受け取らない。#608）。
+//!   ラベルを返すので、命令はそのラベルから相手のタブを決める（画面からタブの id を受け取らない。#608・#609・#611）。
 //!
 //! Detached Window かどうかは、ラベルの形ではなく、殻が作って覚えているラベルの集合（`DetachedWindows`）で確かめる。
 //! 内蔵ブラウザのタブを Detached Window に置いても、その子の webview のラベルは `browser-…` のままで、集合に無いので断る。
@@ -197,6 +197,8 @@ mod tests {
             "detached_browser_bounds",
             "detached_browser_focus",
             "detached_term_send",
+            // Database tab の操作を Main Window の画面に渡してもらう頼み（#611）
+            "detached_db_send",
         ];
         // クリップボードの履歴の Window の画面だけが呼べる命令
         const POPUP: &[&str] = &["clipboard_popup_copy", "clipboard_popup_dismiss"];
@@ -243,6 +245,11 @@ mod tests {
             "term_detach",
             "term_attach",
             "detached_term_deliver",
+            // Database tab を移す・戻す、Detached Window の画面に状態を渡す、Main Window を前に出す（#611）
+            "db_detach",
+            "db_attach",
+            "detached_db_deliver",
+            "main_window_focus",
             "browser_bookmarks_load",
             "browser_bookmarks_save",
             "clipboard_history_list",

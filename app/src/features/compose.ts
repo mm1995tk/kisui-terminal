@@ -12,7 +12,12 @@ import {
   type WorkspaceContextOs,
 } from "./workspace-context/store.ts";
 import { T } from "../i18n/index.ts";
-import { displayName, gwsOfTerm } from "./workspaces/model.ts";
+import {
+  dbRefLabel,
+  dbTabsOf,
+  displayName,
+  gwsOfTerm,
+} from "./workspaces/model.ts";
 import { watchCookieMismatch } from "./browser/cookieMismatch.ts";
 import { createDownloads } from "./browser/downloads.ts";
 import type { BrowserOs } from "./browser/os.ts";
@@ -22,6 +27,8 @@ import { createChanges } from "./changes/controller.ts";
 import { createCommandRunner, type CommandUi } from "./commands/run.ts";
 import { currentTabKind } from "./commands/tabWindow.ts";
 import { createDbTabs } from "./db/controller.ts";
+import type { DbRelayOs } from "./db/detachedRelay.ts";
+import { createDbRelay } from "./db/detachedRelayStore.ts";
 import type { DbConfigFiles } from "./db/connectionForm.ts";
 import type { SaveTextFile } from "./db/export.ts";
 import { createFileTree } from "./file-tree/controller.ts";
@@ -100,6 +107,8 @@ export interface FeaturePorts {
   clipboardHistory: ListClipboardHistory;
   /** Detached Window に置いた Terminal tab の中継（#609）。Tauri の無い所（テスト・Storybook）では渡さない（中継しない） */
   termRelay?: TermRelayOs;
+  /** Detached Window に置いた Database tab の中継（#611）。Tauri の無い所（テスト・Storybook）では渡さない（中継しない） */
+  dbRelay?: DbRelayOs;
   /** Workspace context（#607）を覚える */
   workspaceContext: WorkspaceContextOs;
 }
@@ -247,6 +256,7 @@ export function createFeatures(deps: {
     copyToClipboard: (text) => ui.copyToClipboard(text),
     showToast: (text) => ui.showToast(text),
     configDb: ports.dbConfig,
+    detached: (id) => dbRelay?.holder(id) !== undefined,
   });
   const openTab = createPaneOpen({
     browser,
@@ -343,8 +353,45 @@ export function createFeatures(deps: {
     focusTerminal,
     revealSidebar: () => ui.revealSidebar(),
   });
+  // Detached Window に置いた Database tab の中継（#611）。接続と、書きかけの SQL・結果は Main Window の画面が持ったまま
+  const dbRef = (id: string) =>
+    dbTabsOf(workspaces.gws()).find((r) => r.id === id);
+  const dbRelay =
+    ports.dbRelay &&
+    createDbRelay({
+      os: ports.dbRelay,
+      tabs: {
+        exists: (id) => dbRef(id) !== undefined,
+        sql: (id) => db.draftOf(id),
+        head: (id) => {
+          const ref = dbRef(id);
+          return {
+            connection: ref ? dbRefLabel(ref) : "",
+            machine: ref ? sessions.labelOf(ref.target) : "",
+            elevated: db.elevatedOf(id),
+          };
+        },
+        run: (id) => db.runOf(id),
+        // 出している結果のタブのテーブルの構造（Main Window の画面と同じ）
+        structure: (id) => db.structureOf(id),
+        setDraft: (id, sql) => db.setDraft(id, sql),
+        runSelection: (id, text, from, to, into) =>
+          void db.runSelection(id, text, from, to, into),
+        stepPage: (id, step) => void db.stepPage(id, step),
+        sortBy: (id, column) => void db.sortBy(id, column),
+        cancel: (id) => db.cancel(id),
+        showResult: (id, r) => db.showResult(id, r),
+        stepResultTab: (id, step) => void db.stepResultTab(id, step),
+        closeResult: (id, r) => void db.closeResult(id, r),
+        keepResult: (id, r) => db.keepResult(id, r),
+        showView: (id, view) => void db.showView(id, view),
+      },
+      passwordAsk: db.passwordAsk,
+      // Detached Window を閉じると、そのタブも閉じる（Main Window でタブを閉じるときと同じ。聞くことは無い）
+      closeTab: (id) => tabs.closeDbTab(id),
+    });
   /**
-   * 今出している Terminal tab（その Workspace の id・マシン・そのマシンの kisui serve のワークスペースの id）。
+   * 今出している Terminal tab)（その Workspace の id・マシン・そのマシンの kisui serve のワークスペースの id）。
    * Browser tab・Database tab を出している間は、裏に Terminal tab が残っていても undefined（決め方は commands/tabWindow.ts の currentTabKind。コマンドの側と同じ）。
    */
   const shownTerminalTab = ():

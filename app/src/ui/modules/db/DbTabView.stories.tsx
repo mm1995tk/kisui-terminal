@@ -5,7 +5,7 @@ import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { fn } from "storybook/test";
 import { createSignal, type JSX } from "solid-js";
 
-import { firstPage } from "../../../../features/db/paging.ts";
+import { firstPage } from "../../../features/db/paging.ts";
 import {
   closeTab,
   EMPTY_RUN,
@@ -15,8 +15,8 @@ import {
   updateTab,
   type DbRun,
   type RunInto,
-} from "../../../../features/db/results.ts";
-import type { DbQueryResult } from "../../../../infrastructure/rpc/protocol.ts";
+} from "../../../features/db/results.ts";
+import type { DbQueryResult } from "../../../infrastructure/rpc/protocol.ts";
 import { DbTabView } from "./DbTabView.tsx";
 
 /** 文 sql の見本の結果（n は何番目に実行したか）。 */
@@ -113,7 +113,7 @@ function Demo(props: { sql: string; first?: readonly string[] }): JSX.Element {
 }
 
 const meta = {
-  title: "main-window/content/db/DbTabView",
+  title: "modules/db/DbTabView",
   component: Demo,
   args: { sql: "select * from users where id = 3" },
 } satisfies Meta<typeof Demo>;

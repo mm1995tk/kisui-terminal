@@ -1322,6 +1322,7 @@ export const ja: Record<Key, string> = {
   "db.summary.truncatedCells": "長い値の一部を切りました",
   "db.summary.range": "{from}〜{to} 行目",
   "db.summary.more": "続きは次のページ",
+  "db.detached": "このタブは Detached Window に出しています",
   "db.view.label": "DB のタブ：{connection}",
   "db.view.sql": "SQL",
   "db.view.placeholder":

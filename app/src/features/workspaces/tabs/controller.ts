@@ -753,6 +753,8 @@ export function createTabs(deps: {
 
   return {
     removeTab,
+    /** DB のタブ id を閉じる（Detached Window を閉じたとき。#611） */
+    closeDbTab: removeDbTab,
     activateTab,
     selectTab,
     closeTabRow,

@@ -19,6 +19,10 @@ import {
   tauriTermRelay,
 } from "./infrastructure/tauri/detachedTerm.ts";
 import type { DetachedTermOs } from "./features/terminal/detachedRelay.ts";
+import {
+  tauriDbRelay,
+  tauriDetachedDb,
+} from "./infrastructure/tauri/detachedDb.ts";
 import { tauriExportFile } from "./infrastructure/tauri/export.ts";
 import {
   listClipboardHistory,
@@ -66,7 +70,7 @@ document.documentElement.lang = lang();
 const label = windowLabel();
 if (label !== undefined && isDetachedWindowLabel(label)) {
   // Detached Window（detached_window.rs。#606）：Main Window から移したタブを 1 つ表示する。出せるのは、内蔵ブラウザの
-  // タブのページ（#608）と、Terminal tab（#609）。ワークスペースとタブの状態と `kisui serve` への接続は Main Window の画面が
+  // タブのページ（#608）と、Terminal tab（#609）と、Database tab（#611）。ワークスペースとタブの状態と `kisui serve` への接続は Main Window の画面が
   // 持つので、記録（store）も接続（shell）も渡さない。渡すのは、この Window にあるタブについて殻に頼むことだけ
   // （Terminal tab は、Main Window の画面に中継してもらう）
   let term: DetachedTermOs | undefined;
@@ -79,7 +83,9 @@ if (label !== undefined && isDetachedWindowLabel(label)) {
   }
   const { DetachedWindowPage } = await import("./ui/detached-window/page.tsx");
   const page = tauriDetachedPage(label);
-  render(() => <DetachedWindowPage page={page} term={term} />, root);
+  // Database tab は、Main Window の画面が渡す状態を描き、操作を渡す
+  const db = tauriDetachedDb(label);
+  render(() => <DetachedWindowPage page={page} term={term} db={db} />, root);
 } else if (label === POPUP_LABEL) {
   // kisui-terminal の外から開くクリップボードの履歴の Window（clipboard_popup.rs）。
   // 履歴の一覧だけを出す（ターミナルは使わない）。Dialog は透明で、カードの丸い角の外は地を塗らない
@@ -101,6 +107,7 @@ if (label !== undefined && isDetachedWindowLabel(label)) {
   const ports: Ports = {
     shell: tauriShell,
     termRelay: tauriTermRelay,
+    dbRelay: tauriDbRelay,
     store: browserStore(),
     browser: tauriBrowser,
     clipboard: tauriClipboard,

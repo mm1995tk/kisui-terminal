@@ -148,6 +148,8 @@ export function createDbTabs(deps: {
   showToast: (text: string) => void;
   /** 手元の PC の config.local.toml の DB の接続を読む・書く（#486。殻の config_db.rs） */
   configDb: DbConfigFiles;
+  /** DB のタブ id を、Detached Window に出しているか（#611）。渡さなければ、出していない */
+  detached?: (id: string) => boolean;
 }) {
   const { store, focusTerminal } = deps;
   const { sessions, states, targets, labelOf, colors } = deps.sessions;
@@ -974,6 +976,8 @@ export function createDbTabs(deps: {
   return {
     shownDbTab,
     refOf,
+    /** DB のタブ id を、Detached Window に出しているか（#611）。出している間、Main Window はそのタブの画面を描かない。signal として読める */
+    detachedOf: (id: string): boolean => deps.detached?.(id) ?? false,
     /** タブ id の入力欄の SQL */
     draftOf: (id: string): string => drafts()[id] ?? "",
     setDraft,

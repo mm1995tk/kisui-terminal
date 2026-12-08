@@ -1328,6 +1328,7 @@ export const en = {
   "db.summary.truncatedCells": "some long values are cut",
   "db.summary.range": "rows {from}–{to}",
   "db.summary.more": "more rows on the next page",
+  "db.detached": "This tab is shown in a Detached Window",
   "db.view.label": "Database tab: {connection}",
   "db.view.sql": "SQL",
   "db.view.placeholder":

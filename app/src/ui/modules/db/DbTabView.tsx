@@ -1,8 +1,9 @@
 // DB のタブ（#347）を出している間に、右のペインに出す画面。グリッドの場所すべてを覆う（ブラウザのページ・空のワークスペースの画面と同じ）。
+// Main Window と、Detached Window（#611。ui/detached-window/DbTab.tsx）の両方が使う。
 // 上に SQL の入力欄、その下に結果のタブの列（#404）、結果の表、件数とかかった時間を出す。
 // 中身（書きかけの SQL・結果・実行中の印）は features/db/controller.ts が持ち、ここは出すことと入力だけ。
-// スキーマとテーブルの木は、サイドバーのファイルツリーの場所に出す（#348・#374。sidebar/db-tree/DbTree.tsx）。
-import { T } from "../../../../i18n/index.ts";
+// スキーマとテーブルの木は、Main Window のサイドバーのファイルツリーの場所に出す（#348・#374。ui/main-window/sidebar/db-tree/DbTree.tsx）。
+import { T } from "../../../i18n/index.ts";
 import {
   createEffect,
   createSignal,
@@ -18,18 +19,18 @@ import type {
   DbResultTab,
   DbRun,
   RunInto,
-} from "../../../../features/db/controller.ts";
+} from "../../../features/db/controller.ts";
 import {
   dbEditorKey,
   dbResultKey,
   dbResultTabKey,
-} from "../../../../features/db/keys.ts";
+} from "../../../features/db/keys.ts";
 import {
   activeRunning,
   activeTab,
   resultTabLabel,
-} from "../../../../features/db/results.ts";
-import { cellText, resultSummary } from "../../../../features/db/model.ts";
+} from "../../../features/db/results.ts";
+import { cellText, resultSummary } from "../../../features/db/model.ts";
 import {
   ariaSort,
   canStep,
@@ -38,26 +39,26 @@ import {
   type DbPage,
   type DbSort,
   type PageStep,
-} from "../../../../features/db/paging.ts";
+} from "../../../features/db/paging.ts";
 import type {
   DbQueryResult,
   DbStructure,
-} from "../../../../infrastructure/rpc/protocol.ts";
+} from "../../../infrastructure/rpc/protocol.ts";
 import {
   indexKindText,
   keyColumnsText,
   referenceText,
   type DbResultView,
   type DbStructureState,
-} from "../../../../features/db/structure.ts";
+} from "../../../features/db/structure.ts";
 import {
   clampRange,
   inRange,
   rangeText,
   type CellPos,
   type CellRange,
-} from "../../../../features/db/selection.ts";
-import { Button } from "../../../components/Button.tsx";
+} from "../../../features/db/selection.ts";
+import { Button } from "../../components/Button.tsx";
 import styles from "./DbTabView.module.css";
 
 /** DB のタブの画面。 */

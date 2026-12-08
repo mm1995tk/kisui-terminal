@@ -1,10 +1,11 @@
 // Detached Window の画面（#606）。Main Window から移したタブを 1 つ表示する、別の Window の中身。
 // 設計は docs/design/detached-window.md。Window を作る・閉じる・前に出すのは Tauri の側（detached_window.rs）。
 //
-// 出せるのは、内蔵ブラウザのタブのページ（#608）と、Terminal tab（#609）。
+// 出せるのは、内蔵ブラウザのタブのページ（#608）と、Terminal tab（#609）と、Database tab（#611）。
 // - ページそのものは、殻がこの Window に移した子の webview で、画面（DOM）の上に重なる。この画面は、ページを出す四角
 //   （画面いっぱい）を測って殻に渡し、キーをページに向けるだけ。URL バーなどの部品は、まだ無い。
 // - Terminal tab は、ターミナルのペインを Window いっぱいに描く（TerminalTab.tsx）。
+// - Database tab は、DB のタブの画面を Window いっぱいに描く（DbTab.tsx）。中身は Main Window の画面が持つ。
 // この Window での操作（リーダー）は、まだ無い（利用者に見える操作と一緒に足す）。
 // タブを持っていない Window では、何も出さない（地の色だけ）。
 //
@@ -23,6 +24,8 @@ import {
 import { samePlace } from "../../features/browser/placement.ts";
 import type { Placement } from "../../features/browser/os.ts";
 import type { DetachedTermOs } from "../../features/terminal/detachedRelay.ts";
+import type { DetachedDbOs } from "../../features/db/detachedRelay.ts";
+import { DbTab } from "./DbTab.tsx";
 import { TerminalTab } from "./TerminalTab.tsx";
 
 /**
@@ -67,10 +70,12 @@ function keepPageIn(
  * 持っていれば、そのペインを描く。
  * page は、ページについて殻に頼むこと（Tauri の無い所では渡さない。何も出さない）。
  * term は、Terminal tab について殻に頼むこと（渡さなければ、Terminal tab は描かない。ターミナルの部品を読み込めなかったときも）。
+ * db は、Database tab について殻に頼むこと（渡さなければ、Database tab は描かない）。
  */
 export function DetachedWindowPage(props: {
   page?: DetachedPageOs;
   term?: DetachedTermOs;
+  db?: DetachedDbOs;
 }): JSX.Element {
   let area!: HTMLElement;
 
@@ -121,6 +126,9 @@ export function DetachedWindowPage(props: {
       />
       <Show when={props.term} keyed>
         {(os) => <TerminalTab os={os} />}
+      </Show>
+      <Show when={props.db} keyed>
+        {(os) => <DbTab os={os} />}
       </Show>
     </>
   );

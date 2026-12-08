@@ -1,9 +1,9 @@
 // 右のペイン。フォーカスしているワークスペースのターミナルを、kisui serve が持つ分割の木の通りに並べる（terminal/）。
 // 内蔵ブラウザのタブを出していれば、その場所すべてがそのページになる（browser/。URL バー・新しいタブのページ・ページ内検索もここに重ねる）。
 // 空のワークスペース（#307）を選んでいる間は、タブが無いことを伝える画面（EmptyWorkspace.tsx）で覆う。
-// DB のタブ（#347）を出している間は、その画面（db/DbTabView.tsx）で覆う。
+// DB のタブ（#347）を出している間は、その画面（ui/modules/db/DbTabView.tsx）で覆う。
 // プロキシのパネル（#409）を開いているタブでは、場所を左右に分け、右にパネル（proxy/ProxyPanel.tsx）を出す（左のターミナル・ページは縮む）。
-import { Show, type JSX } from "solid-js";
+import { onCleanup, Show, type JSX } from "solid-js";
 import { Dynamic } from "solid-js/web";
 
 import type { Bookmarks } from "../../../features/browser/bookmarksStore.ts";
@@ -42,7 +42,7 @@ import {
 import { FileView } from "./media/FileView.tsx";
 import { VideoView } from "./media/VideoView.tsx";
 import { EmptyWorkspace } from "./EmptyWorkspace.tsx";
-import { DbTabView } from "./db/DbTabView.tsx";
+import { DbTabView } from "../../modules/db/DbTabView.tsx";
 import { openKeyList } from "../commands/KeyListDialog.tsx";
 import { ProxyPanel } from "./proxy/ProxyPanel.tsx";
 
@@ -221,29 +221,36 @@ export function ContentArea(props: {
           const db = props.db;
           const ref = () => db.refOf(id);
           return (
-            <DbTabView
-              connection={dbLabel(ref()?.connection ?? "", ref()?.variant)}
-              machine={props.labelOf(ref()?.target ?? "")}
-              mac={IS_MAC}
-              sql={db.draftOf(id)}
-              onSql={(sql) => db.setDraft(id, sql)}
-              run={db.runOf(id)}
-              onRun={(text, from, to, into) =>
-                void db.runSelection(id, text, from, to, into)
+            <Show
+              when={!db.detachedOf(id)}
+              fallback={
+                <DbDetachedNote focusRef={(f) => props.focusUi.setDbFocus(f)} />
               }
-              onPage={(step) => void db.stepPage(id, step)}
-              onSort={(column) => void db.sortBy(id, column)}
-              onCancel={() => db.cancel(id)}
-              onCopyCells={db.copyCells}
-              onResult={(tab) => db.showResult(id, tab)}
-              onStepResult={(step) => db.stepResultTab(id, step)}
-              onCloseResult={(tab) => void db.closeResult(id, tab)}
-              onKeepResult={(tab) => db.keepResult(id, tab)}
-              elevated={db.elevatedOf(id)}
-              structure={db.structureOf(id)}
-              onView={(view) => void db.showView(id, view)}
-              focusRef={(f) => props.focusUi.setDbFocus(f)}
-            />
+            >
+              <DbTabView
+                connection={dbLabel(ref()?.connection ?? "", ref()?.variant)}
+                machine={props.labelOf(ref()?.target ?? "")}
+                mac={IS_MAC}
+                sql={db.draftOf(id)}
+                onSql={(sql) => db.setDraft(id, sql)}
+                run={db.runOf(id)}
+                onRun={(text, from, to, into) =>
+                  void db.runSelection(id, text, from, to, into)
+                }
+                onPage={(step) => void db.stepPage(id, step)}
+                onSort={(column) => void db.sortBy(id, column)}
+                onCancel={() => db.cancel(id)}
+                onCopyCells={db.copyCells}
+                onResult={(tab) => db.showResult(id, tab)}
+                onStepResult={(step) => db.stepResultTab(id, step)}
+                onCloseResult={(tab) => void db.closeResult(id, tab)}
+                onKeepResult={(tab) => db.keepResult(id, tab)}
+                elevated={db.elevatedOf(id)}
+                structure={db.structureOf(id)}
+                onView={(view) => void db.showView(id, view)}
+                focusRef={(f) => props.focusUi.setDbFocus(f)}
+              />
+            </Show>
           );
         }}
       </Show>
@@ -276,6 +283,23 @@ export function ContentArea(props: {
           focusRef={(f) => props.focusUi.setEmptyFocus(f)}
         />
       </Show>
+    </div>
+  );
+}
+
+/**
+ * Detached Window に出している Database tab を選んでいる間（#611）。タブの画面は描かず（同じタブを 2 つの Window に出さない）、
+ * 下のターミナルを覆って、Detached Window に出していることを 1 行だけ出す。キーはここに置く（リーダーなどが効くように）。
+ */
+function DbDetachedNote(props: {
+  focusRef: (f: (() => void) | undefined) => void;
+}): JSX.Element {
+  let el!: HTMLDivElement;
+  props.focusRef(() => el.focus());
+  onCleanup(() => props.focusRef(undefined));
+  return (
+    <div class="db-detached-note" ref={el} tabindex="-1">
+      <p role="status">{T("db.detached")}</p>
     </div>
   );
 }

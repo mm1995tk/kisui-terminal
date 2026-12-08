@@ -1,0 +1,110 @@
+// Main Window の画面の側の、Detached Window に置いた Database tab の中継（detachedRelay.ts の DbRelay）を、Database tab の
+// 持ち物（controller.ts）につなぐ（#611）。作るのは features/compose.ts。画面にも Tauri にも触らない。
+import {
+  createEffect,
+  createSignal,
+  on,
+  onCleanup,
+  onMount,
+  untrack,
+} from "solid-js";
+
+import type { DbPasswordAsk } from "./controller.ts";
+import { DbRelay, type DbRelayOs, type DbRelayTabs } from "./detachedRelay.ts";
+
+/** createDbRelay が返す持ち物。 */
+export type DbRelayStore = ReturnType<typeof createDbRelay>;
+
+/**
+ * Detached Window に置いた Database tab の中継を始める。殻の知らせ（タブを持つ Window が替わった・Detached Window の画面の操作）を
+ * DbRelay に渡し、タブの状態が変わるたびに、その Window の画面に渡す。
+ * tabs の読み出し（exists・sql・head・run・structure）は signal として読めるもの（変わったら渡し直す）。
+ * Solid の所有者の中で呼ぶ。
+ */
+export function createDbRelay(deps: {
+  os: DbRelayOs;
+  tabs: DbRelayTabs;
+  /** パスワードを聞いている Dialog（Detached Window にあるタブのためなら、Main Window を前に出す） */
+  passwordAsk: () => DbPasswordAsk | null;
+  /**
+   * Database tab を閉じる。利用者が Detached Window を閉じようとしたときに呼ぶ（Detached Window を閉じると、そのタブも閉じる）。
+   * 渡さなければ、閉じようとしても何もしない。
+   */
+  closeTab?: (tab: string) => void;
+}) {
+  const { os, tabs } = deps;
+  // Detached Window にあるタブが変わったら進める（DbRelay は signal ではない）
+  const [version, setVersion] = createSignal(0);
+  const relay = new DbRelay({
+    os,
+    tabs: {
+      ...tabs,
+      // 操作を行うときと、渡すものを読むときに、ここの effect が読むものを増やさない
+      exists: (t) => untrack(() => tabs.exists(t)),
+      sql: (t) => untrack(() => tabs.sql(t)),
+      head: (t) => untrack(() => tabs.head(t)),
+      run: (t) => untrack(() => tabs.run(t)),
+      structure: (t) => untrack(() => tabs.structure(t)),
+    },
+    onChange: () => setVersion((v) => v + 1),
+  });
+
+  // Detached Window にあるタブの状態が変わったら、渡し直す（DbRelay が、前に渡したものと違う部分だけを渡す）
+  createEffect(() => {
+    void version();
+    for (const tab of relay.detachedTabs()) {
+      // 読んで、変わったら、ここをもう一度動かす
+      tabs.exists(tab);
+      tabs.sql(tab);
+      tabs.head(tab);
+      tabs.run(tab);
+      tabs.structure(tab);
+      untrack(() => relay.sync(tab));
+    }
+  });
+
+  // Detached Window の Database tab で実行した SQL のパスワードを、Main Window で聞いている。Main Window を前に出す
+  createEffect(
+    on(deps.passwordAsk, (ask) => {
+      if (ask && relay.holder(ask.tab) !== undefined)
+        os.focusMain().catch(() => {});
+    }),
+  );
+
+  // await の後は Owner が無いので、onCleanup は先に登録する
+  const offs: (() => void)[] = [];
+  let disposed = false;
+  onCleanup(() => {
+    disposed = true;
+    offs.forEach((f) => f());
+  });
+  onMount(async () => {
+    const listening = [
+      await os.onDbDetached((e) => relay.moved(e)),
+      await os.onFromDetached((e) =>
+        relay.fromDetached(e.label, e.tab, e.messages),
+      ),
+    ];
+    const closeTab = deps.closeTab;
+    if (os.onCloseRequested && closeTab)
+      listening.push(
+        await os.onCloseRequested((e) => {
+          // タブを閉じてから、Window を閉じる。DbRelay がその Window を覚えているかは見ない：この画面が読み込み直されたあとは、
+          // DbRelay は忘れているが、殻は覚えたまま閉じるのを止めるので、ここで閉じないと Window が残る。label は、殻が
+          // 「このタブを持っている」と確かめて付けたもの
+          closeTab(e.tab);
+          os.closeWindow(e.label).catch(() => {});
+        }),
+      );
+    if (disposed) listening.forEach((f) => f());
+    else offs.push(...listening);
+  });
+
+  return {
+    /** Database tab を今持っている Detached Window のラベル。Main Window にあれば undefined。signal として読める。 */
+    holder(tab: string): string | undefined {
+      void version();
+      return relay.holder(tab);
+    },
+  };
+}

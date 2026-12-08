@@ -1,0 +1,6 @@
+/* Detached Window の Database tab（DbTab.tsx。#611）。DB のタブの画面（ui/modules/db/DbTabView.module.css の .root。親いっぱいに広がる）を、Window いっぱいに置く */
+.detached-db {
+  position: fixed;
+  inset: 0;
+  background: var(--color-bg);
+}
