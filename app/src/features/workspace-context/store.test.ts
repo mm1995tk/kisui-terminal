@@ -55,6 +55,8 @@ function start(
     looking?: () => Looking | undefined;
     said?: string[];
     ran?: [string, string[]][];
+    /** 別の Window で開く（#617）：できるか、開いた URL、知らせた問題 */
+    window?: { can: boolean; opened: string[]; problems?: string[] };
   } = {},
 ) {
   return createWorkspaceContext({
@@ -71,6 +73,8 @@ function start(
           }
         : undefined,
     openUrl: async () => {},
+    openUrlInWindow: async (_gid, url) => void more.window?.opened.push(url),
+    canOpenInWindow: () => more.window?.can ?? true,
     openDir: async () => {},
     shownTerminal: () => undefined,
     openDirInPane: async () => {},
@@ -78,13 +82,55 @@ function start(
     looking: more.looking ?? (() => undefined),
     showToast: (text) => void more.said?.push(`toast ${text}`),
     copyToClipboard: async () => {},
-    setFocusError: () => {},
+    setFocusError: (p) => void more.window?.problems?.push(p?.error ?? ""),
     cannot: (_title, error) => void more.said?.push(`cannot ${error}`),
     focusTerminal: () => {},
   });
 }
 
 describe("Workspace context の持ち物", () => {
+  it("w：URL を別の Window の Browser tab で開く。内蔵ブラウザが無効なら開かず、一覧にも出さない（#617）", async () => {
+    const window = {
+      can: true,
+      opened: [] as string[],
+      problems: [] as string[],
+    };
+    const ctx = start(slowOs([A]).os, { window });
+    ctx.openDialog();
+    await settle();
+    assert.equal(ctx.cannotDo(A, "window"), null);
+    ctx.open(A, "window");
+    await settle();
+    assert.deepEqual(window.opened, ["https://a.example/"]);
+
+    window.can = false;
+    assert.notEqual(ctx.cannotDo(A, "window"), null);
+    ctx.openDialog();
+    ctx.open(A, "window");
+    await settle();
+    assert.equal(window.opened.length, 1);
+  });
+
+  it("w：手で書き換えた、http・https でない URL は、別の Window でも開かない（#617）", async () => {
+    const bad: ContextItem = {
+      kind: "url",
+      url: "file:///etc/passwd",
+      title: "",
+    };
+    const window = {
+      can: true,
+      opened: [] as string[],
+      problems: [] as string[],
+    };
+    const ctx = start(slowOs([bad]).os, { window });
+    ctx.openDialog();
+    await settle();
+    ctx.open(bad, "window");
+    await settle();
+    assert.deepEqual(window.opened, []);
+    assert.equal(window.problems.length, 1);
+  });
+
   it("読んでいる間に消したものは、あとから届いた古い読み取りで戻らない", async () => {
     const fake = slowOs([A, B]);
     const ctx = start(fake.os);

@@ -460,6 +460,9 @@ export function createFeatures(deps: {
         openSwitcher: (start) => deps.commandUi.openWorkspaceSwitcher(start),
         report: setFocusError,
         cannot: workspaces.cannot,
+        alive: (r) =>
+          r.kind !== "browser" ||
+          browserTabs.tabs().tabs.some((t) => t.id === r.id),
       })
     : undefined;
   setDetachMade(detach);
@@ -509,6 +512,16 @@ export function createFeatures(deps: {
       if (browser && !external)
         return tabs.newBrowserTabAt(g, url).then(() => {});
       return ports.openUrl(tabs.browserOrigin(g).target, url);
+    },
+    // 内蔵ブラウザが有効で、タブを別の Window に出せる（殻がある）ときだけ。Browser tab を作るのも移すのも、いつもの道（newBrowserTabAt・detach）
+    canOpenInWindow: () => browser && detach !== undefined,
+    openUrlInWindow: async (gid, url) => {
+      const g = workspaces.gws().list.find((x) => x.id === gid);
+      if (!g) throw new Error(T("workspaceContext.err.gone"));
+      if (!browser || !detach)
+        throw new Error(T("workspaceContext.cant.windowOff"));
+      const id = await tabs.newBrowserTabAt(g, url);
+      await detach.detachNew({ kind: "browser", id });
     },
     openDir: (gid, target, path) => tabs.newTerminalTabAt(gid, target, path),
     // メモ（#612）は Window のある PC のファイルなので、いつも手元のマシンのペインで書く・プレビューする
