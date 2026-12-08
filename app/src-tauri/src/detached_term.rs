@@ -443,7 +443,9 @@ pub(crate) fn holds_terminal<R: Runtime>(app: &AppHandle<R>, label: &str) -> boo
 /// タブを閉じるよう頼む：Detached Window を閉じると、そのタブも閉じる（#609）。プログラムが動いていれば、Main Window でタブを
 /// 閉じるときと同じ確認の Dialog が Main Window に出るので、Main Window を前に出す。タブが閉じたら、Main Window の画面が
 /// この Window を閉じる（`detached_window_close`。こちらは確かめずに閉じる）。
-/// Main Window の画面に頼めなかったときは false（Window は閉じ、タブは Main Window に戻る）。
+/// Main Window の画面に知らせを送れなかったときは false（Window は閉じ、タブは Main Window に戻る）。
+/// 送れたかしか分からない：Main Window の画面が聞いていない間（読み込み直している間など）も送るのは成功するので、
+/// そのときは閉じるのを止めたまま、だれもタブを閉じない。読み込みが終わってから、もう一度閉じると届く。
 pub(crate) fn on_close_requested(app: &AppHandle, label: &str) -> bool {
     let Some(Held::Terminal { machine, workspace }) = app
         .try_state::<DetachedWindows>()

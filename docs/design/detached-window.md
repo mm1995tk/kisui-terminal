@@ -224,7 +224,7 @@ Detached Window の画面（`app/src/ui/detached-window/TerminalTab.tsx`）は�
   - 殻は、Terminal tab を持つ Detached Window の閉じる頼み（`WindowEvent::CloseRequested`。Window の閉じるボタンなど）を止めて、Main Window の画面に `term-detached-close`（`machine`・`workspace`・`label`）を送り、Main Window を前に出す。
   - Main Window の画面は、Main Window でタブを閉じるときと同じ手順でタブを閉じる（`closeTermTab`）。プログラムが動いていれば、同じ確認の Dialog が Main Window に出る。取り消せば、タブも Detached Window もそのまま。
   - タブが閉じたら、上のとおり Main Window の画面が Detached Window を閉じる。つながっていないマシンのタブは、記録から外すだけで、そのときも Detached Window を閉じる。
-  - Main Window の画面に頼めなかったときは、止めずに閉じる（タブは Main Window に戻る）。
+  - Main Window の画面に知らせを送れなかったときは、止めずに閉じる（タブは Main Window に戻る）。殻に分かるのは送れたかだけで、Main Window の画面が聞いていない間（読み込み直している間など）は、送れても、だれもタブを閉じない。そのときは Detached Window は閉じず、読み込みが終わってから、もう一度閉じると届く。
 - Detached Window が、タブを持ったまま閉じた（Main Window が閉じた、など）ら、殻はペインを忘れ、`term-detached`（`label` は `null`）を Main Window の画面に送る。シェルには何もしない。
 
 ### まだ無いもの
