@@ -19,6 +19,9 @@ import { IS_MAC } from "../../../features/commands/guiKeys.ts";
 import type { ReportProblem } from "../../../features/problem.ts";
 import type { Proxy } from "../../../features/proxy/controller.ts";
 import type { Terminals } from "../../../features/terminal/controller.ts";
+import type { TermLink } from "../../../features/terminal/link.ts";
+import type { ExtraPane } from "../../../infrastructure/rpc/protocol.ts";
+import { T } from "../../../i18n/index.ts";
 import type { FocusUi } from "../focus.ts";
 import { askClipboardRead } from "../../../features/clipboard/clipboardPrompt.ts";
 import { askTransfer } from "../../../features/file-transfer/transferPrompt.ts";
@@ -42,6 +45,11 @@ import { EmptyWorkspace } from "./EmptyWorkspace.tsx";
 import { DbTabView } from "./db/DbTabView.tsx";
 import { openKeyList } from "../commands/KeyListDialog.tsx";
 import { ProxyPanel } from "./proxy/ProxyPanel.tsx";
+
+// Detached Window に出している Terminal tab は、Main Window では描かない（#609）。同じターミナルを 2 つの画面が描くと、大きさと、
+// 出力を書き終えた知らせ（term.ack）を取り合う。空の並びを渡して、ペインの部品を外す（シェルは止まらない）
+const NO_LINKS: readonly TermLink[] = [];
+const NO_EXTRAS: readonly ExtraPane[] = [];
 
 /** 右のペイン。ターミナルのグリッドと、内蔵ブラウザを使うときはブラウザのページ（URL バー・新しいタブのページ・ページ内検索）を出す。 */
 export function ContentArea(props: {
@@ -72,6 +80,7 @@ export function ContentArea(props: {
   // 部品は作り直さないので、持ち物は 1 回だけ取り出す
   const {
     termList,
+    termDetached,
     termLayout,
     termGroup,
     termActive,
@@ -114,12 +123,12 @@ export function ContentArea(props: {
     >
       <TerminalEnvContext.Provider value={terminalEnv}>
         <TerminalGrid
-          links={termList()}
+          links={termDetached() ? NO_LINKS : termList()}
           layout={termLayout()}
           titles={termGroup()?.titles}
-          active={termActive()}
-          extras={termExtras()}
-          activeExtra={termActiveExtra()}
+          active={termDetached() ? undefined : termActive()}
+          extras={termDetached() ? NO_EXTRAS : termExtras()}
+          activeExtra={termDetached() ? undefined : termActiveExtra()}
           renderExtra={(v) => (
             <Dynamic
               component={v.pane.kind === "video" ? VideoView : FileView}
@@ -146,6 +155,11 @@ export function ContentArea(props: {
           focusRef={(f) => props.focusUi.setTerminalFocus(f)}
         />
       </TerminalEnvContext.Provider>
+      <Show when={termDetached()}>
+        <p class="term-detached-note" role="status">
+          {T("terminal.detached")}
+        </p>
+      </Show>
       <Show when={props.browser}>
         <BrowserArea
           tabs={tabs().tabs}

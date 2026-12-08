@@ -31,6 +31,8 @@ export function createTerminals(deps: {
   focus: Accessor<WorkspaceFocus | null>;
   /** 今使っているペイン（ブラウザのタブを出していればそのページ）にキーを向ける */
   focusTerminal: () => void;
+  /** Terminal tab（マシン target の、ワークスペース id）を、Detached Window に出しているか（#609）。渡さなければ、出していない */
+  detached?: (target: string, id: WorkspaceId) => boolean;
 }) {
   const { sessions, workspaces, termGroups, focus, focusTerminal } = deps;
   // 並びが変わったら termVersion を進める（TermGroup は signal ではない）
@@ -44,6 +46,11 @@ export function createTerminals(deps: {
       : undefined;
   };
   const termList = () => termGroup()?.list ?? [];
+  /** フォーカスしている Terminal tab を、Detached Window に出しているか（#609）。出している間、Main Window はそのタブのペインを描かない */
+  const termDetached = () => {
+    const f = focus();
+    return !!f && (deps.detached?.(f.target, f.id) ?? false);
+  };
   // フォーカスしているペインだけを出しているワークスペース（マシンとワークスペースの組）。GUI だけで持つ。隠した欄のターミナルは止めない。
   // 出すのは、その時々のキーを向けているペイン（TermGroup の active。ターミナルでも、ターミナルでないペインでも）。
   // shj が動いているかには依らない（#551）
@@ -226,6 +233,7 @@ export function createTerminals(deps: {
     termTarget,
     termGroup,
     termList,
+    termDetached,
     termActive,
     termExtras,
     termLayout,

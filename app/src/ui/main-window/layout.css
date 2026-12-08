@@ -119,3 +119,17 @@ a {
 .main[data-proxy-panel] > .terminal {
   margin-right: var(--proxy-panel-w);
 }
+
+/* Detached Window に出している Terminal tab を選んでいる間（#609。ContentArea.tsx）。ペインは描かず、空のターミナルの上に 1 行だけ出す */
+.main > .term-detached-note {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: fit-content;
+  height: fit-content;
+  max-width: 40em;
+  font-size: 12px;
+  color: var(--gh-text-muted);
+  text-align: center;
+  pointer-events: none;
+}

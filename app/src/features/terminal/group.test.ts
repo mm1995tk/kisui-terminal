@@ -800,3 +800,57 @@ describe("欄の名前", () => {
     assert.equal(changes, 2);
   });
 });
+
+describe("TermGroup：別の画面（Detached Window の画面）がタブを描いている間", () => {
+  it("キーを向けているペインを serve に知らせず、serve が覚えているフォーカス（その画面が知らせたもの）に合わせる", async () => {
+    const f = fakePort();
+    let remote = false;
+    let changes = 0;
+    const g = new TermGroup(
+      f.port,
+      layout(["t2", "t3"]),
+      () => changes++,
+      () => {},
+      () => remote,
+    );
+    await tick();
+    assert.deepEqual(f.focus, ["t1"]);
+
+    // タブが Detached Window に移った。その画面が t3 にキーを向けた（serve の一覧に出る）
+    remote = true;
+    changes = 0;
+    g.update({ ...layout(["t2", "t3"]), focused: "t3" });
+    await tick();
+    assert.equal(g.active?.id, "t3", "serve のフォーカスに合わせる");
+    assert.ok(changes > 0, "描き直しを知らせる");
+    assert.deepEqual(f.focus, ["t1"], "食い違いと見て、送り直さない");
+    // こちらでペインを移しても、知らせない（決めるのは、描いている画面）
+    g.activate("t2");
+    await tick();
+    assert.deepEqual(f.focus, ["t1"]);
+
+    // タブが戻ったら、また知らせる
+    remote = false;
+    g.activate("t1");
+    await tick();
+    assert.deepEqual(f.focus, ["t1", "t1"]);
+  });
+
+  it("TermGroups は、ワークスペースごとに、別の画面が描いているかを渡す", async () => {
+    const f = fakePort();
+    const remote = new Set<string>(["w1"]);
+    const groups = new TermGroups(
+      f.port,
+      () => {},
+      () => {},
+      (id) => remote.has(id),
+    );
+    groups.sync([layout(["t2"]), { id: "w2", terms: ["t5"] }]);
+    await tick();
+    assert.deepEqual(
+      f.focus,
+      ["t5"],
+      "w1 は別の画面が描いているので、知らせない",
+    );
+  });
+});

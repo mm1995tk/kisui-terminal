@@ -979,6 +979,9 @@ export const en = {
     'A workspace cannot be named "{name}": it looks like the id of a workspace (g and 10 letters or digits)',
   "terminal.label": "Terminal",
   "terminal.others": "{n} more hidden ({key} to restore)",
+  "terminal.detached": "This tab is shown in a Detached Window",
+  "terminal.detachedPane":
+    "This pane cannot be shown in a Detached Window. Move the tab back to the Main Window to see it.",
   "leader.label": "Leader",
   "leader.foot.esc": "Esc leaves",
   "leader.foot.escBack": "Esc leaves · Backspace goes up one level",
