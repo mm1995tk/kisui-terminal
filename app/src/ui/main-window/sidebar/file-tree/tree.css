@@ -29,7 +29,9 @@
   user-select: none;
   /* キーで動かしてフォーカスした行が、上に固定された親のフォルダの行（top と同じ式）に隠れないようにする
      （ファイルツリーの段は、CHANGES とは別にスクロールするので、下には何も重ならない） */
-  scroll-margin-top: calc(var(--tree-sticky-top, 0px) + var(--tree-depth, 0) * 22px);
+  scroll-margin-top: calc(
+    var(--tree-sticky-top, 0px) + var(--tree-depth, 0) * 22px
+  );
 }
 .tree-row:not(.tree-truncated) {
   cursor: pointer;

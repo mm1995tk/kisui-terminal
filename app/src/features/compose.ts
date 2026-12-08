@@ -460,9 +460,7 @@ export function createFeatures(deps: {
         openSwitcher: (start) => deps.commandUi.openWorkspaceSwitcher(start),
         report: setFocusError,
         cannot: workspaces.cannot,
-        alive: (r) =>
-          r.kind !== "browser" ||
-          browserTabs.tabs().tabs.some((t) => t.id === r.id),
+        pageReady: (r) => pages.whenPage(r.id),
       })
     : undefined;
   setDetachMade(detach);

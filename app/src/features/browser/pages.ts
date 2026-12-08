@@ -107,7 +107,40 @@ export function createPages(deps: {
   createEffect(() => {
     const alive = new Set(tabs().tabs.map((t) => t.id));
     for (const id of [...viewed]) if (!alive.has(id)) viewed.delete(id);
+    // 閉じたタブのページを待っている人には、できなかったと知らせる
+    for (const id of [...opened]) if (!alive.has(id)) opened.delete(id);
+    for (const id of [...waiting.keys()]) if (!alive.has(id)) settle(id, false);
   });
+  /** 画面がページ（子の webview）を作り終えたタブの id（閉じたタブは忘れる）。 */
+  const opened = new Set<string>();
+  /** ページができるのを待っている人（タブの id → 答えを返す関数）。 */
+  const waiting = new Map<string, ((ok: boolean) => void)[]>();
+  function settle(id: string, ok: boolean) {
+    const ws = waiting.get(id);
+    waiting.delete(id);
+    for (const w of ws ?? []) w(ok);
+  }
+  /** 画面が、タブ id のページを作り終えた（BrowserArea）。 */
+  function pageOpened(id: string) {
+    opened.add(id);
+    settle(id, true);
+  }
+  /** 画面が、タブ id のページを作れなかった（BrowserArea。理由は画面が伝える）。 */
+  function pageFailed(id: string) {
+    settle(id, false);
+  }
+  /**
+   * タブ id のページができるのを待つ。できたら true。できなかった・待つ間にタブが閉じられた（もう無い）ときは false
+   * （作ったばかりのタブを Detached Window へ移すため。features/workspaces/detach.ts の detachNew）。
+   */
+  function whenPage(id: string): Promise<boolean> {
+    if (opened.has(id)) return Promise.resolve(true);
+    if (!untrack(tabs).tabs.some((t) => t.id === id))
+      return Promise.resolve(false);
+    return new Promise((resolve) => {
+      waiting.set(id, [...(waiting.get(id) ?? []), resolve]);
+    });
+  }
   /** タブ t に、ページ（子の webview）が今あるか（`kisui browser` が、ページに頼む前に確かめる。#515）。 */
   const hasPage = (t: Pick<BrowserTab, "id" | "made">): boolean =>
     t.made === true || viewed.has(t.id);
@@ -511,6 +544,9 @@ export function createPages(deps: {
     /** 出しているタブのうち、新しいタブのページ（#238）の id */
     newTabPageId,
     hasPage,
+    pageOpened,
+    pageFailed,
+    whenPage,
     resolveFor,
     openInNewTab,
     openUrlTab,

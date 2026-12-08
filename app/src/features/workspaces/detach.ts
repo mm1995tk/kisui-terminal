@@ -12,12 +12,6 @@ import type { SwitcherStart } from "../commands/run.ts";
 import type { Problem } from "../problem.ts";
 import { refKey, type BrowserRef, type TabRef } from "./model.ts";
 
-/** 殻が、ページがまだ無い Browser tab を移すときに返す理由の一部（browser.rs の child）。 */
-const PAGE_NOT_YET = "no such browser tab";
-/** ページができるのを待つ間隔と、試す回数の上限（合わせて 10 秒ほど）。 */
-const PAGE_WAIT_MS = 100;
-const PAGE_TRIES = 100;
-
 /** 知らせを聞くのをやめる関数。 */
 type Off = () => void;
 
@@ -58,8 +52,11 @@ export function createDetach(deps: {
   openSwitcher: (start: SwitcherStart) => void;
   /** できなかったことの知らせ（見出しと本文） */
   report: (p: Problem) => void;
-  /** タブがまだあるか（作ったばかりのタブのページを待つ間に、閉じられたかを見る。省けば、いつもある） */
-  alive?: (tab: TabRef) => boolean;
+  /**
+   * Browser tab のページ（子の webview）ができるのを待つ（作ったばかりのタブを移すため）。できたら true、
+   * できなかった（その理由は、ページを作る側が伝える）・待つ間にタブが閉じられたら false
+   */
+  pageReady: (tab: BrowserRef) => Promise<boolean>;
   /** できないことを伝える（見出しと本文） */
   cannot: (title: string, text: string) => void;
 }) {
@@ -82,21 +79,11 @@ export function createDetach(deps: {
 
   /**
    * 作ったばかりの Browser tab を Detached Window へ移す（Workspace context の URL を別の Window で開く。#617）。
-   * ページ（子の webview）は、タブを出してから画面が作るので、できるまで少し待って試し直す（殻が「そのタブが無い」と断る間だけ）。
-   * 待つ間にタブが閉じられたら、黙ってやめる。移せなければ理由を断る。
+   * ページ（子の webview）は、タブを出してから画面が作るので、できたという知らせ（pageReady）を待ってから移す。
+   * ページができなかった・待つ間にタブが閉じられたときは、黙ってやめる。移せなければ理由を断る。
    */
   async function detachNew(tab: BrowserRef): Promise<void> {
-    for (let tries = 1; ; tries++) {
-      try {
-        await os.detach(tab);
-        return;
-      } catch (e) {
-        const msg = e instanceof Error ? e.message : String(e);
-        if (!msg.includes(PAGE_NOT_YET) || tries >= PAGE_TRIES) throw e;
-      }
-      await new Promise((r) => setTimeout(r, PAGE_WAIT_MS));
-      if (deps.alive && !deps.alive(tab)) return;
-    }
+    if (await deps.pageReady(tab)) await os.detach(tab);
   }
 
   /** タブ tab を Main Window へ戻す。 */
