@@ -1,13 +1,15 @@
 // DB のタブ（#347）を出している間に、右のペインに出す画面。グリッドの場所すべてを覆う（ブラウザのページ・空のワークスペースの画面と同じ）。
+// Main Window と、Detached Window（#611。ui/detached-window/DbTab.tsx）の両方が使う。
 // 上に SQL の入力欄、その下に結果のタブの列（#404）、結果の表、件数とかかった時間を出す。
 // 中身（書きかけの SQL・結果・実行中の印）は features/db/controller.ts が持ち、ここは出すことと入力だけ。
-// スキーマとテーブルの木は、サイドバーのファイルツリーの場所に出す（#348・#374。sidebar/db-tree/DbTree.tsx）。
-import { T } from "../../../../i18n/index.ts";
+// スキーマとテーブルの木は、Main Window のサイドバーのファイルツリーの場所に出す（#348・#374。ui/main-window/sidebar/db-tree/DbTree.tsx）。
+import { T } from "../../../i18n/index.ts";
 import {
   createEffect,
   createSignal,
   For,
   Match,
+  on,
   onCleanup,
   Show,
   Switch,
@@ -18,18 +20,18 @@ import type {
   DbResultTab,
   DbRun,
   RunInto,
-} from "../../../../features/db/controller.ts";
+} from "../../../features/db/controller.ts";
 import {
   dbEditorKey,
   dbResultKey,
   dbResultTabKey,
-} from "../../../../features/db/keys.ts";
+} from "../../../features/db/keys.ts";
 import {
   activeRunning,
   activeTab,
   resultTabLabel,
-} from "../../../../features/db/results.ts";
-import { cellText, resultSummary } from "../../../../features/db/model.ts";
+} from "../../../features/db/results.ts";
+import { cellText, resultSummary } from "../../../features/db/model.ts";
 import {
   ariaSort,
   canStep,
@@ -38,26 +40,26 @@ import {
   type DbPage,
   type DbSort,
   type PageStep,
-} from "../../../../features/db/paging.ts";
+} from "../../../features/db/paging.ts";
 import type {
   DbQueryResult,
   DbStructure,
-} from "../../../../infrastructure/rpc/protocol.ts";
+} from "../../../infrastructure/rpc/protocol.ts";
 import {
   indexKindText,
   keyColumnsText,
   referenceText,
   type DbResultView,
   type DbStructureState,
-} from "../../../../features/db/structure.ts";
+} from "../../../features/db/structure.ts";
 import {
   clampRange,
   inRange,
   rangeText,
   type CellPos,
   type CellRange,
-} from "../../../../features/db/selection.ts";
-import { Button } from "../../../components/Button.tsx";
+} from "../../../features/db/selection.ts";
+import { Button } from "../../components/Button.tsx";
 import styles from "./DbTabView.module.css";
 
 /** DB のタブの画面。 */
@@ -104,6 +106,8 @@ export function DbTabView(props: {
   focusRef?: (f: (() => void) | undefined) => void;
 }): JSX.Element {
   let input!: HTMLTextAreaElement;
+  /** 結果の場所（結果のタブの列・切り替え・表） */
+  let data!: HTMLDivElement;
   props.focusRef?.(() => input.focus());
   onCleanup(() => props.focusRef?.(undefined));
   const runKey = () => (props.mac ? "Cmd+Enter" : "Ctrl+Enter");
@@ -132,14 +136,41 @@ export function DbTabView(props: {
     const step = dbResultTabKey(e, false);
     if (step === 0) return;
     e.preventDefault();
-    props.onStepResult(step);
     // 次のタブに、キーのあった所が無い（表が無い：エラー・行が無い、切り替えが無い）ときは、キーを失わないよう選んだタブに移す
-    const target = e.target as HTMLElement;
-    const root = e.currentTarget as HTMLElement;
-    queueMicrotask(() => {
-      if (!target.isConnected) focusSelectedTab(root);
-    });
+    refocusAfterChange("lost");
+    props.onStepResult(step);
   }
+
+  /**
+   * 結果のタブを切り替えた・閉じたあとの、キーの行き先（#611）。結果が変わったら（Main Window ではその場で、Detached Window では
+   * Main Window の画面から状態が返ってきたとき）、キーが消えた所にあれば（lost）、またはタブの列にあれば（tab）、選んだタブに
+   * 向ける。選んだタブが無ければ SQL の入力欄に向ける。キーが、頼んだときの要素から（消えずに）ほかへ移っていたら、動かさない
+   * （操作で結果が変わらなかったあとに、利用者が表をクリックしてからページを送った、など。印が残っていても、キーを奪わない）。
+   */
+  let refocus: { kind: "tab" | "lost"; from: Element | null } | undefined;
+  function refocusAfterChange(kind: "tab" | "lost") {
+    refocus = { kind, from: document.activeElement };
+  }
+  createEffect(
+    on(
+      () => props.run,
+      () => {
+        const mark = refocus;
+        if (!mark) return;
+        queueMicrotask(() => {
+          refocus = undefined;
+          const a = document.activeElement;
+          const lost = !a || a === document.body || !a.isConnected;
+          // 消えたのが、頼んだときにキーのあった要素か（ほかの所から消えたなら、利用者が移したあと）
+          const fromGone = !mark.from?.isConnected;
+          const move = lost ? fromGone : mark.kind === "tab" && a === mark.from;
+          if (!move) return;
+          if (!data.isConnected || !focusSelectedTab(data)) input.focus();
+        });
+      },
+      { defer: true },
+    ),
+  );
 
   return (
     <div
@@ -189,6 +220,7 @@ export function DbTabView(props: {
           onKeyDown={onKeyDown}
         />
         <div
+          ref={data}
           class={styles.data}
           data-place="dbResult"
           onKeyDown={resultKeydown}
@@ -200,7 +232,7 @@ export function DbTabView(props: {
               onStepResult={props.onStepResult}
               onClose={props.onCloseResult}
               onKeep={props.onKeepResult}
-              focusInput={() => input.focus()}
+              refocusAfterChange={refocusAfterChange}
             />
           </Show>
           {/* 結果の場所の切り替え（#379）。出している結果のタブが、木でテーブルを選んで出したものなら出す */}
@@ -335,8 +367,11 @@ function ResultTabs(props: {
   onClose: (tab: string) => void;
   /** 仮のタブを、残るタブに変える（ダブルクリック） */
   onKeep: (tab: string) => void;
-  /** SQL の入力欄にキーを向ける（最後のタブを閉じて、キーを置く所が無くなったとき） */
-  focusInput: () => void;
+  /**
+   * 結果が変わったら、キーを選んだタブ（無ければ SQL の入力欄）に向けるよう頼む。tab：キーがこの列にあれば向ける、
+   * lost：キーが消えた所にあったときだけ向ける
+   */
+  refocusAfterChange: (kind: "tab" | "lost") => void;
 }): JSX.Element {
   let list!: HTMLDivElement;
   function keydown(e: KeyboardEvent) {
@@ -345,17 +380,13 @@ function ResultTabs(props: {
     e.preventDefault();
     // 結果の場所のキー（DbTabView の resultKeydown）に、もう一度受けさせない
     e.stopPropagation();
+    props.refocusAfterChange("tab");
     props.onStepResult(step);
-    queueMicrotask(() => focusSelectedTab(list));
   }
   /** タブを閉じる。キーが閉じたタブにあったなら、選んだタブ（無ければ SQL の入力欄）に移す */
   function close(tab: string) {
+    props.refocusAfterChange("lost");
     props.onClose(tab);
-    queueMicrotask(() => {
-      const at = document.activeElement;
-      if (at && at !== document.body && at.isConnected) return;
-      if (!list.isConnected || !focusSelectedTab(list)) props.focusInput();
-    });
   }
   // 出しているタブが替わったら、列の見える所に入れる
   createEffect(() => {

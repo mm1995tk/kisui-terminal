@@ -2,7 +2,7 @@
 //!
 //! ここにあるのは、Window を作る・閉じる・前に出す命令と、殻が作ったラベルの集合と、それぞれの Window が今持っているタブ。
 //! タブを実際に移すのは、タブの種類ごとの命令（Browser tab は browser.rs の `browser_detach`・`browser_attach`。#608。
-//! Terminal tab は detached_term.rs の `term_detach`・`term_attach`。#609）。
+//! Terminal tab は detached_term.rs の `term_detach`・`term_attach`。#609。Database tab は detached_db.rs の `db_detach`・`db_attach`。#611）。
 //! 利用者に見える操作はまだ無く、命令は Main Window の画面からだけ呼べる
 //! （`kisui` コマンド＝`window.run` の受け持ちには足さない。ペインのプログラムから Window を開けないようにするため）。
 //!
@@ -47,6 +47,8 @@ pub(crate) enum Held {
     /// Terminal tab（マシンと、そのマシンの `kisui serve` のワークスペースの id。Main Window の画面が決めた文字で、
     /// 殻は中身を見ない。detached_term.rs。#609）
     Terminal { machine: String, workspace: String },
+    /// Database tab（中身はタブの id。Main Window の画面が決めた文字で、殻は中身を見ない。detached_db.rs。#611）
+    Database(String),
 }
 
 /// 殻が作って、まだ閉じていない Detached Window のラベルと、それぞれが今持っているタブ。
@@ -239,6 +241,17 @@ pub fn detached_window_focus(
     w.set_focus().map_err(|e| e.to_string())
 }
 
+/// Main Window を前に出す。Detached Window にあるタブのために、Main Window の画面が人に聞く Dialog を出したとき
+/// （Detached Window の Database tab で実行した SQL のパスワード。#611）に、Main Window の画面が呼ぶ。
+#[tauri::command(async)]
+pub fn main_window_focus(webview: Webview, app: AppHandle) -> Result<(), String> {
+    from_main(&webview)?;
+    let w = app.get_window(MAIN).ok_or("no main window")?;
+    let _ = w.unminimize();
+    let _ = w.show();
+    w.set_focus().map_err(|e| e.to_string())
+}
+
 /// Window `label` に持っているタブを手放させてから、その Window を閉じる（タブは閉じない。タブを Main Window へ戻した・
 /// タブだけを先に閉じたときに使う）。手放してから閉じるので、`on_destroyed` はタブを閉じない。
 pub(crate) fn release_and_close(app: &AppHandle, label: &str) {
@@ -265,6 +278,7 @@ pub fn on_destroyed(app: &AppHandle, label: &str) {
         Some(Held::Terminal { machine, workspace }) => {
             crate::detached_term::on_holder_destroyed(app, label, &machine, &workspace)
         }
+        Some(Held::Database(tab)) => crate::detached_db::on_holder_destroyed(app, &tab),
         None => {}
     }
     let _ = app.emit_to(MAIN, EVENT_CLOSED, label);
