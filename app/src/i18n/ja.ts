@@ -1153,6 +1153,8 @@ export const ja: Record<Key, string> = {
     "{machine} の kisui serve が古く、フォルダをペインで開けません。そのマシンの kisui-terminal を新しくするか、Enter で、新しいターミナルのタブに開いてください。",
   "workspaceContext.cant.windowPath":
     "フォルダは Detached Window では開けません。Enter で、ターミナルのタブに開けます。",
+  "workspaceContext.cant.windowNotShown":
+    "ブラウザのタブは足しましたが、今見ているタブではない（別のワークスペースに移った）ので、Detached Window には移していません。そのタブを出して、リーダーの d で移してください。",
   "workspaceContext.cant.windowOff":
     "内蔵ブラウザが無効なので、URL を Detached Window では開けません。o で、OS のブラウザに開けます。",
   "workspaceContext.cant.externalPath":

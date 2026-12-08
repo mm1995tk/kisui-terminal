@@ -519,6 +519,15 @@ export function createFeatures(deps: {
       if (!browser || !detach)
         throw new Error(T("workspaceContext.cant.windowOff"));
       const id = await tabs.newBrowserTabAt(g, url);
+      // 中継の用意を待つ間に別のワークスペースへ移ると、足したタブは出ておらず、ページは作られない（画面は出しているタブのページだけを作る）。
+      // 待たずに、移さない理由を伝える（タブは、そのワークスペースに残る）
+      if (pages.shownBrowserTab()?.id !== id) {
+        workspaces.cannot(
+          T("cannot.detach.title"),
+          T("workspaceContext.cant.windowNotShown"),
+        );
+        return;
+      }
       await detach.detachNew({ kind: "browser", id });
     },
     openDir: (gid, target, path) => tabs.newTerminalTabAt(gid, target, path),

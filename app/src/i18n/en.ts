@@ -1157,6 +1157,8 @@ export const en = {
     "The kisui serve of {machine} is too old to open a folder in a pane. Update kisui-terminal there, or press Enter to open it in a new terminal tab.",
   "workspaceContext.cant.windowPath":
     "A folder cannot be opened in a Detached Window. Press Enter to open it in a terminal tab.",
+  "workspaceContext.cant.windowNotShown":
+    "The browser tab was added to the workspace, but it is not the tab you are looking at (you moved to another workspace), so it was not moved to a Detached Window. Show it and press d after the leader to move it.",
   "workspaceContext.cant.windowOff":
     "The built-in browser is off, so a URL cannot be opened in a Detached Window. Press o to open it in the OS browser.",
   "workspaceContext.cant.externalPath":
