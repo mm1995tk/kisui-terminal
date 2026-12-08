@@ -230,6 +230,7 @@ export const ja: Record<Key, string> = {
   "err.cd.running":
     "ターミナルでプログラムが動いています。終わらせてからもう一度試してください。",
   "err.url.open": "URL を開けませんでした",
+  "err.url.openWindow": "URL を Detached Window で開けませんでした",
   "err.download.open": "{name} を開けませんでした",
   "err.download.reveal": "{name} のフォルダを表示できませんでした",
   "err.browser.cookieMismatch":
@@ -1062,6 +1063,8 @@ export const ja: Record<Key, string> = {
   "place.workspaceContext.pane":
     "Open the folder in a new pane of the current terminal tab (only a folder on the machine of that tab)",
   "place.workspaceContext.external": "Open the URL in the OS browser",
+  "place.workspaceContext.window":
+    "Open the URL in a new browser tab and show it in a Detached Window (only while the built-in browser is on)",
   "place.workspaceContext.edit":
     "Edit the memo with $EDITOR in a new terminal tab on this computer",
   "place.workspaceContext.copy": "Copy the URL or the path",
@@ -1094,6 +1097,7 @@ export const ja: Record<Key, string> = {
   "workspaceContext.keys.open": "open",
   "workspaceContext.keys.pane": "open in pane",
   "workspaceContext.keys.external": "open in OS browser",
+  "workspaceContext.keys.window": "open in Detached Window",
   "workspaceContext.keys.edit": "edit",
   "workspaceContext.keys.copy": "copy",
   "workspaceContext.keys.remove": "delete",
@@ -1147,6 +1151,12 @@ export const ja: Record<Key, string> = {
     "フォルダは {machine} にありますが、今のタブは {tab} のものです。1 つのタブには 1 つのマシンのペインだけを置きます。Enter で、新しいターミナルのタブに開けます。",
   "workspaceContext.cant.paneOldServe":
     "{machine} の kisui serve が古く、フォルダをペインで開けません。そのマシンの kisui-terminal を新しくするか、Enter で、新しいターミナルのタブに開いてください。",
+  "workspaceContext.cant.windowPath":
+    "フォルダは Detached Window では開けません。Enter で、ターミナルのタブに開けます。",
+  "workspaceContext.cant.windowNotShown":
+    "ブラウザのタブは足しましたが、今見ているタブではない（別のワークスペースに移った）ので、Detached Window には移していません。そのタブを出して、リーダーの d で移してください。",
+  "workspaceContext.cant.windowOff":
+    "内蔵ブラウザが無効なので、URL を Detached Window では開けません。o で、OS のブラウザに開けます。",
   "workspaceContext.cant.externalPath":
     "フォルダは OS のブラウザでは開けません。Enter で、ターミナルのタブに開けます。",
   "workspaceContext.cant.noMachine":

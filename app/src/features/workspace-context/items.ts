@@ -297,15 +297,16 @@ export function fromLoaded(v: unknown): Record<string, ContextItem[]> {
 /**
  * 選んでいる項目への操作。open は開く（URL は新しい Browser tab、パスは新しい Terminal tab、メモはプレビュー。#612）、
  * pane はパスを今のタブのペインで開く（#610）、external は URL を OS のブラウザで開く、edit はメモを $EDITOR で書く（#612）、
+ * window は URL を新しい Browser tab で開き、それを Detached Window に出す（#617）、
  * copy は URL かパスをコピーする、remove は消す。
  */
 export type ContextAction =
-  "open" | "pane" | "external" | "edit" | "copy" | "remove";
+  "open" | "pane" | "external" | "window" | "edit" | "copy" | "remove";
 
-/** 開く操作（一覧の Enter・p・o・e）。 */
+/** 開く操作（一覧の Enter・p・o・w・e）。 */
 export type ContextOpen = Extract<
   ContextAction,
-  "open" | "pane" | "external" | "edit"
+  "open" | "pane" | "external" | "window" | "edit"
 >;
 
 /** パスのマシンの、今の状態。 */
@@ -323,7 +324,7 @@ export interface ContextMachine {
 /**
  * 選んでいる項目に、操作 action が今できないなら、その理由（できるなら null）。
  * machineOf は、パスのマシンの今の状態（今のマシンの一覧に無ければ undefined）。
- * - URL は、いつでも開ける・コピーできる・消せる。
+ * - URL は、いつでも開ける・コピーできる・消せる。別の Window（window）に開くのも URL だけ（内蔵ブラウザが無効なときに出さないのは store.ts）。
  * - パスは、OS のブラウザでは開けない。開く（そのマシンの新しい Terminal tab）のは、マシンが一覧にあり、つながっていて、
  *   その kisui serve が古くないときだけ（古い serve は、フォルダが無いと黙って別のフォルダで始めるので、開く操作を出さない）。
  * - 今のタブのペインで開く（pane。#610）のは、パスだけ。shownTerminal は、そのワークスペースで今出している Terminal tab のマシン
@@ -348,6 +349,7 @@ export function cannotDo(
   if (item.kind === "url")
     return action === "pane" ? T("workspaceContext.cant.paneUrl") : null;
   if (action === "external") return T("workspaceContext.cant.externalPath");
+  if (action === "window") return T("workspaceContext.cant.windowPath");
   const m = machineOf(item.machine);
   if (!m)
     return T("workspaceContext.cant.noMachine", { machine: item.machine });
@@ -412,6 +414,8 @@ export function contextKey(e: KeyLike): ContextKey | null {
       return { kind: "action", action: "pane" };
     case "o":
       return { kind: "action", action: "external" };
+    case "w":
+      return { kind: "action", action: "window" };
     case "e":
       return { kind: "action", action: "edit" };
     case "y":

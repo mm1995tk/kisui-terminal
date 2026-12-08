@@ -32,6 +32,7 @@ import {
   shownBrowserId,
 } from "../workspaces/model.ts";
 import { toLoadError } from "./loadError.ts";
+import { createPageWaiters } from "./pageWaiters.ts";
 import { isNewTab, NEW_TAB_URL } from "./newTab.ts";
 import type { BrowserOs, TabPopup } from "./os.ts";
 import { addRelayed, relayedOf, unrelay, type Relayed } from "./relay.ts";
@@ -104,10 +105,23 @@ export function createPages(deps: {
     const t = shownBrowserTab();
     if (t && !isNewTab(t)) viewed.add(t.id);
   });
+  /** ページ（子の webview）ができるのを待つ人の記録（作ったばかりのタブを Detached Window へ移す。#617） */
+  const waiters = createPageWaiters();
   createEffect(() => {
     const alive = new Set(tabs().tabs.map((t) => t.id));
     for (const id of [...viewed]) if (!alive.has(id)) viewed.delete(id);
+    waiters.forget(alive);
   });
+  /** 画面が、タブ id のページを作り終えた（BrowserArea）。 */
+  const pageOpened = (id: string) => waiters.opened(id);
+  /** 画面が、タブ id のページを作れなかった（BrowserArea。理由は画面が伝える）。 */
+  const pageFailed = (id: string) => waiters.failed(id);
+  /** タブ id のページができるのを待つ（できたら true。pageWaiters.ts。作ったばかりのタブを Detached Window へ移す。detachNew） */
+  const whenPage = (id: string): Promise<boolean> =>
+    waiters.wait(
+      id,
+      untrack(tabs).tabs.some((t) => t.id === id),
+    );
   /** タブ t に、ページ（子の webview）が今あるか（`kisui browser` が、ページに頼む前に確かめる。#515）。 */
   const hasPage = (t: Pick<BrowserTab, "id" | "made">): boolean =>
     t.made === true || viewed.has(t.id);
@@ -511,6 +525,9 @@ export function createPages(deps: {
     /** 出しているタブのうち、新しいタブのページ（#238）の id */
     newTabPageId,
     hasPage,
+    pageOpened,
+    pageFailed,
+    whenPage,
     resolveFor,
     openInNewTab,
     openUrlTab,

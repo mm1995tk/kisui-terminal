@@ -239,6 +239,12 @@ describe("今できない操作と、その理由", () => {
       assert.equal(cannotDo(url("https://a.example/"), a, of), null, a);
   });
 
+  it("別の Window（window）に開けるのは URL だけ（#617）", () => {
+    assert.equal(cannotDo(url("https://a.example/"), "window", of), null);
+    for (const m of ["dev", "down"])
+      assert.notEqual(cannotDo(dir(m, "/srv"), "window", of), null, m);
+  });
+
   it("パスは、OS のブラウザでは開けない。コピーと消すのは、いつでもできる", () => {
     for (const m of ["dev", "down", "old", "gone"]) {
       assert.notEqual(cannotDo(dir(m, "/srv"), "external", of), null, m);

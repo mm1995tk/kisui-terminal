@@ -90,6 +90,9 @@ export function BrowserArea(props: {
   onRetry: (tab: string) => void;
   /** ページを開けなかった */
   onError: (title: string, error: string) => void;
+  /** タブ id のページ（子の webview）を作り終えた・作れなかった（作れなかった理由は onError で伝える） */
+  onOpened: (tab: string) => void;
+  onFailed: (tab: string) => void;
   /** 今出しているタブのページにキーを向ける関数を受け取る */
   focusRef: (focus: () => void) => void;
   /** リーダーに入っているか。入っている間は、ページにキーを向けない（向けると画面がキーを失い、リーダーが閉じる。#256）。出たら向ける */
@@ -234,6 +237,7 @@ export function BrowserArea(props: {
       if (views.get(tab.id) !== v) return;
       v.state = "failed";
       refreshStatus();
+      props.onFailed(tab.id);
       props.onError(
         T("err.page.open"),
         e instanceof Error ? e.message : String(e),
@@ -245,6 +249,7 @@ export function BrowserArea(props: {
       return;
     }
     v.state = "open";
+    props.onOpened(tab.id);
     // 作り直した webview は前に来る。層を決め直させる
     layer = null;
     v.shown = at;

@@ -9,7 +9,11 @@ import type { TabRef } from "./model.ts";
 const BROWSER: TabRef = { kind: "browser", id: "b1" };
 const TERM: TabRef = { kind: "term", target: "@local", ws: "1", title: "t" };
 
-function setup(held: Record<string, string>, connected = true) {
+function setup(
+  held: Record<string, string>,
+  connected = true,
+  pageReady: () => Promise<boolean> = async () => true,
+) {
   const calls: string[] = [];
   const cannot: string[] = [];
   const os: DetachOs = {
@@ -29,6 +33,7 @@ function setup(held: Record<string, string>, connected = true) {
       openSwitcher: () => {},
       report: () => {},
       cannot: (title) => void cannot.push(title),
+      pageReady,
     }),
   );
   return { d, calls, cannot };
@@ -56,5 +61,26 @@ describe("タブを Detached Window へ移す・戻す（#614）", () => {
     assert.deepEqual(calls, ["focus detached-1"]);
     assert.equal(d.isDetached(TERM), true);
     assert.equal(d.isDetached(BROWSER), false);
+  });
+});
+
+describe("作ったばかりの Browser tab を Detached Window へ移す（#617）", () => {
+  const NEW_TAB = { kind: "browser", id: "b2" } as const;
+
+  it("ページができたという知らせを待ってから移す", async () => {
+    let ready!: (ok: boolean) => void;
+    const { d, calls } = setup({}, true, () => new Promise((r) => (ready = r)));
+    const done = d.detachNew(NEW_TAB);
+    await Promise.resolve();
+    assert.deepEqual(calls, []);
+    ready(true);
+    await done;
+    assert.deepEqual(calls, ["detach browser"]);
+  });
+
+  it("ページができなかった・待つ間にタブが閉じられたら、移さずに黙ってやめる", async () => {
+    const { d, calls } = setup({}, true, async () => false);
+    await d.detachNew(NEW_TAB);
+    assert.deepEqual(calls, []);
   });
 });

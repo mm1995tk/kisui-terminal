@@ -228,6 +228,7 @@ export const en = {
   "err.cd.running":
     "A program is running in the terminal. Finish it and try again.",
   "err.url.open": "Could not open the URL",
+  "err.url.openWindow": "Could not open the URL in a Detached Window",
   "err.download.open": "Could not open {name}",
   "err.download.reveal": "Could not show the folder of {name}",
   "err.browser.cookieMismatch":
@@ -1064,6 +1065,8 @@ export const en = {
   "place.workspaceContext.pane":
     "Open the folder in a new pane of the current terminal tab (only a folder on the machine of that tab)",
   "place.workspaceContext.external": "Open the URL in the OS browser",
+  "place.workspaceContext.window":
+    "Open the URL in a new browser tab and show it in a Detached Window (only while the built-in browser is on)",
   "place.workspaceContext.edit":
     "Edit the memo with $EDITOR in a new terminal tab on this computer",
   "place.workspaceContext.copy": "Copy the URL or the path",
@@ -1097,6 +1100,7 @@ export const en = {
   "workspaceContext.keys.open": "open",
   "workspaceContext.keys.pane": "open in pane",
   "workspaceContext.keys.external": "open in OS browser",
+  "workspaceContext.keys.window": "open in Detached Window",
   "workspaceContext.keys.edit": "edit",
   "workspaceContext.keys.copy": "copy",
   "workspaceContext.keys.remove": "delete",
@@ -1151,6 +1155,12 @@ export const en = {
     "The folder is on {machine}, but the current tab is on {tab}. A tab holds the panes of one machine. Press Enter to open it in a new terminal tab.",
   "workspaceContext.cant.paneOldServe":
     "The kisui serve of {machine} is too old to open a folder in a pane. Update kisui-terminal there, or press Enter to open it in a new terminal tab.",
+  "workspaceContext.cant.windowPath":
+    "A folder cannot be opened in a Detached Window. Press Enter to open it in a terminal tab.",
+  "workspaceContext.cant.windowNotShown":
+    "The browser tab was added to the workspace, but it is not the tab you are looking at (you moved to another workspace), so it was not moved to a Detached Window. Show it and press d after the leader to move it.",
+  "workspaceContext.cant.windowOff":
+    "The built-in browser is off, so a URL cannot be opened in a Detached Window. Press o to open it in the OS browser.",
   "workspaceContext.cant.externalPath":
     "A folder cannot be opened in the OS browser. Enter opens it in a terminal tab.",
   "workspaceContext.cant.noMachine":
