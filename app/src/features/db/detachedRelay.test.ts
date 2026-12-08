@@ -366,3 +366,16 @@ describe("DetachedDbClient（Detached Window の画面の側）", () => {
     });
   });
 });
+
+describe("DbRelay.moved", () => {
+  it("同じ Window の知らせが重ねて来ても、その画面を忘れない", async () => {
+    const f = fakeTabs(["d1"]);
+    const o = fakeRelayOs();
+    const relay = new DbRelay({ os: o.os, tabs: f.tabs });
+    relay.moved({ tab: "d1", label: "detached-1" });
+    relay.fromDetached("detached-1", "d1", [{ kind: "hello", client: "c" }]);
+    relay.moved({ tab: "d1", label: "detached-1" });
+    relay.fromDetached("detached-1", "d1", [{ kind: "cancel", client: "c" }]);
+    assert.deepEqual(f.calls, [["cancel", "d1"]]);
+  });
+});

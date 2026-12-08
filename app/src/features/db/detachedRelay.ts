@@ -358,6 +358,9 @@ export class DbRelay {
     }
     const label = e.label;
     const tab = e.tab;
+    // 同じ Window の知らせが重ねて来た（殻が、同時に移そうとした分を取り消すときに、持っている Window を送り直す）。
+    // 作り直すと、その画面の client を忘れ、画面は hello を送り直さないので、状態が届かなくなる
+    if (this.entries.get(tab)?.label === label) return;
     const entry: Entry = {
       tab,
       label,
