@@ -17,7 +17,7 @@
 //!   では見つからない（webview が 1 つだけの Window しか返さない）。
 //! - Main Window が閉じたら、全部閉じる（main.rs。残るとアプリが終わらない）。
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Mutex, MutexGuard, OnceLock};
 use std::time::Duration;
 
@@ -73,6 +73,8 @@ struct Inner {
     next: u64,
     /// ラベル → 今持っているタブ（まだ持っていなければ None）
     windows: BTreeMap<String, Option<Held>>,
+    /// 前の起動の位置と大きさで開き直した Window のうち、まだ見せていないもの（見せるときにキーを取らない。#616）
+    restored: BTreeSet<String>,
 }
 
 impl DetachedWindows {
@@ -102,11 +104,25 @@ impl DetachedWindows {
 
     /// ラベルを忘れる（Window が閉じた・作れなかった）。覚えていたら、そのとき持っていたタブ（無ければ `Some(None)`）。
     pub(crate) fn forget(&self, label: &str) -> Option<Option<Held>> {
-        let was = self.lock().windows.remove(label);
+        let was = {
+            let mut inner = self.lock();
+            inner.restored.remove(label);
+            inner.windows.remove(label)
+        };
         if matches!(was, Some(Some(_))) {
             self.changed();
         }
         was
+    }
+
+    /// Window `label` を、前の起動の位置と大きさで開き直した Window として覚える（見せるときにキーを取らない）。
+    fn mark_restored(&self, label: &str) {
+        self.lock().restored.insert(label.to_string());
+    }
+
+    /// Window `label` が、開き直してまだ見せていない Window か（印は外す）。
+    fn take_restored(&self, label: &str) -> bool {
+        self.lock().restored.remove(label)
     }
 
     /// 殻が作って、まだ閉じていない Detached Window のラベルか。
@@ -183,11 +199,29 @@ pub(crate) fn window(app: &AppHandle, label: &str) -> Result<Window, String> {
 
 /// Window を見せる（作った時点では見えない。見えた状態で作ると、画面が最初に描くまで白く光る。#594）。
 pub(crate) fn show(app: &AppHandle, label: &str) {
-    if let Ok(w) = window(app, label) {
-        if !w.is_visible().unwrap_or(false) {
-            let _ = w.show();
-            let _ = w.set_focus();
-        }
+    let Ok(w) = window(app, label) else {
+        return;
+    };
+    if w.is_visible().unwrap_or(false) {
+        return;
+    }
+    let restored = app
+        .try_state::<DetachedWindows>()
+        .is_some_and(|d| d.take_restored(label));
+    if !restored {
+        let _ = w.show();
+        let _ = w.set_focus();
+        return;
+    }
+    // 次の起動で開き直した Window（#616）は、キーを取らない。起動の直後は Main Window のターミナルがキーを受ける（#601）。
+    // 見せるだけでキーが移る OS（macOS の makeKeyAndOrderFront）があるので、Main Window がキーを持っていたら、見せたあとで返す
+    let main = app.get_window(MAIN);
+    let main_had_focus = main
+        .as_ref()
+        .is_some_and(|m| m.is_focused().unwrap_or(false));
+    let _ = w.show();
+    if let (true, Some(m)) = (main_had_focus, main) {
+        let _ = m.set_focus();
     }
 }
 
@@ -216,6 +250,9 @@ fn open_at(app: &AppHandle, place: Option<Place>) -> Result<String, String> {
         .ok_or("no detached windows")?;
     // 画面が動き出す前に覚える（画面は起動のときに `ui_language` を呼び、そこでラベルを確かめる）
     let label = state.reserve();
+    if place.is_some() {
+        state.mark_restored(&label);
+    }
     if let Err(e) = create(app, &label, place) {
         state.forget(&label);
         return Err(e.to_string());
@@ -455,6 +492,20 @@ mod tests {
         assert_eq!(d.holder(&browser("t1")), None);
         d.hold(&b, browser("t1")).unwrap();
         assert_eq!(d.holder(&browser("t1")), Some(b));
+    }
+
+    /// 開き直した Window の印（見せるときにキーを取らない。#616）は、1 回だけ見え、忘れた Window には残らない。
+    #[test]
+    fn the_restored_mark_is_taken_once() {
+        let d = DetachedWindows::default();
+        let a = d.reserve();
+        let b = d.reserve();
+        d.mark_restored(&a);
+        d.mark_restored(&b);
+        assert!(d.take_restored(&a));
+        assert!(!d.take_restored(&a));
+        d.forget(&b);
+        assert!(!d.take_restored(&b));
     }
 
     /// Window を忘れるとき、持っていたタブが分かる（タブを持ったまま閉じた Window は、タブも閉じる）。
