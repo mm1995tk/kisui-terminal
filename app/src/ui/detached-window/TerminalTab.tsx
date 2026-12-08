@@ -27,30 +27,23 @@ import { TerminalGrid } from "../modules/terminal/TerminalGrid.tsx";
 import { detachedTerminalEnv } from "./terminalEnv.ts";
 import "./terminal-tab.css";
 
-/** この Window にある Terminal tab。タブを持っていない Window では、何も出さない。 */
-export function TerminalTab(props: { os: DetachedTermOs }): JSX.Element {
-  const term = createDetachedTerminal({ os: props.os });
-  // TermGroup は signal ではないので、中身を読むたびに group() を呼ぶ（並びが変わると、読み直される）
-  const group = term.group;
-  // フォーカスしているペインだけを出しているか（この画面だけで持つ。Main Window の同じ状態とは別）
-  const [zoomOn, setZoomOn] = createSignal(false);
-  const count = () => {
-    const g = group();
-    return g ? g.list.length + g.extras.length : 0;
-  };
-  const zoomed = () => zoomOn() && count() > 1;
-  /** キーを向けているペインにキーを向ける関数（TerminalGrid から受け取る） */
-  let focusActive: () => void = () => {};
-  let root: HTMLDivElement | undefined;
-
-  // タブが出たら、ターミナルにキーを向ける。ターミナルは、フォントを読み終えて開くまでキーを受けないので、向けられるまで
-  // 1 フレームごとに試す。利用者が先に押した・打ったら、あとから横取りしない（Main Window の起動のときと同じ）
-  let startFocusDone = false;
-  let stopStartFocus: (() => void) | undefined;
+/**
+ * タブが出たら（shown が真になったら）、1 回だけ、ターミナルにキーを向ける。ターミナルは、フォントを読み終えて開くまでキーを
+ * 受けないので、向けられるまで 1 フレームごとに試す。利用者が先に押した・打ったら、あとから横取りしない（Main Window の
+ * 起動のときと同じ。startTerminalFocus）。focusActive は、キーを向けているペインにキーを向ける関数。root は、ペインを
+ * 置いている要素（キーがこの中に入ったら、向け終えた）。Solid の所有者の中で呼ぶ。
+ */
+function focusWhenShown(
+  shown: () => boolean,
+  focusActive: () => void,
+  root: () => HTMLElement | undefined,
+): void {
+  let started = false;
+  let stop: (() => void) | undefined;
   createEffect(() => {
-    if (!group() || startFocusDone) return;
-    startFocusDone = true;
-    stopStartFocus = startTerminalFocus({
+    if (!shown() || started) return;
+    started = true;
+    stop = startTerminalFocus({
       nextFrame: (cb) => {
         const h = requestAnimationFrame(cb);
         return () => cancelAnimationFrame(h);
@@ -67,11 +60,76 @@ export function TerminalTab(props: { os: DetachedTermOs }): JSX.Element {
         const a = document.activeElement;
         if (a && a !== document.body) return "done";
         focusActive();
-        return root?.contains(document.activeElement) ? "done" : "retry";
+        return root()?.contains(document.activeElement) ? "done" : "retry";
       },
     });
   });
-  onCleanup(() => stopStartFocus?.());
+  onCleanup(() => stop?.());
+}
+
+/**
+ * この Window のタブに効くキー（detachedKeys.ts）と、macOS のメニューの「閉じる」（殻の知らせ）を聞き、操作を run に渡す。
+ * Window が前に出たら、focusActive でキーをペインに向ける。hasTab が偽の間（タブを持っていない）は、キーに触らない。
+ * 返す関数で、聞くのをやめる。
+ */
+function listenTabKeys(
+  os: DetachedTermOs,
+  hasTab: () => boolean,
+  run: (op: DetachedTabOp) => void,
+  focusActive: () => void,
+): () => void {
+  const onKey = (e: KeyboardEvent) => {
+    if (!hasTab()) return;
+    const op = detachedTabKey(e, IS_MAC);
+    if (op === null) return;
+    // kisui-terminal のキーは、ターミナルのプログラムに渡さない
+    e.preventDefault();
+    e.stopPropagation();
+    if (op !== "none" && !e.repeat) run(op);
+  };
+  // Window が前に出たら、キーをペインに向ける
+  const onFocus = () => focusActive();
+  window.addEventListener("keydown", onKey, true);
+  window.addEventListener("focus", onFocus);
+  let stopped = false;
+  let offClose: (() => void) | undefined;
+  // macOS のメニューの「閉じる」（Cmd+W）。メニューが先に受けたときは、キーが画面に届かないので、殻の知らせで受ける
+  void os
+    .onClosePane?.(() => run({ kind: "close" }))
+    .then((off) => {
+      if (stopped) off();
+      else offClose = off;
+    })
+    .catch((e) => console.error("detached terminal: cannot listen", e));
+  return () => {
+    stopped = true;
+    offClose?.();
+    window.removeEventListener("keydown", onKey, true);
+    window.removeEventListener("focus", onFocus);
+  };
+}
+
+/** この Window にある Terminal tab。タブを持っていない Window では、何も出さない。 */
+export function TerminalTab(props: { os: DetachedTermOs }): JSX.Element {
+  const term = createDetachedTerminal({ os: props.os });
+  // TermGroup は signal ではないので、中身を読むたびに group() を呼ぶ（並びが変わると、読み直される）
+  const group = term.group;
+  // フォーカスしているペインだけを出しているか（この画面だけで持つ。Main Window の同じ状態とは別）
+  const [zoomOn, setZoomOn] = createSignal(false);
+  const count = () => {
+    const g = group();
+    return g ? g.list.length + g.extras.length : 0;
+  };
+  const zoomed = () => zoomOn() && count() > 1;
+  /** キーを向けているペインにキーを向ける関数（TerminalGrid から受け取る） */
+  let focusActive: () => void = () => {};
+  let root: HTMLDivElement | undefined;
+
+  focusWhenShown(
+    () => group() !== undefined,
+    () => focusActive(),
+    () => root,
+  );
 
   function run(op: DetachedTabOp) {
     const g = group();
@@ -96,35 +154,14 @@ export function TerminalTab(props: { os: DetachedTermOs }): JSX.Element {
   }
 
   onMount(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (!group()) return;
-      const op = detachedTabKey(e, IS_MAC);
-      if (op === null) return;
-      // kisui-terminal のキーは、ターミナルのプログラムに渡さない
-      e.preventDefault();
-      e.stopPropagation();
-      if (op !== "none" && !e.repeat) run(op);
-    };
-    // Window が前に出たら、キーをペインに向ける
-    const onFocus = () => focusActive();
-    window.addEventListener("keydown", onKey, true);
-    window.addEventListener("focus", onFocus);
-    let disposed = false;
-    let offClose: (() => void) | undefined;
-    // macOS のメニューの「閉じる」（Cmd+W）。メニューが先に受けたときは、キーが画面に届かないので、殻の知らせで受ける
-    void props.os
-      .onClosePane?.(() => run({ kind: "close" }))
-      .then((off) => {
-        if (disposed) off();
-        else offClose = off;
-      })
-      .catch((e) => console.error("detached terminal: cannot listen", e));
-    onCleanup(() => {
-      disposed = true;
-      offClose?.();
-      window.removeEventListener("keydown", onKey, true);
-      window.removeEventListener("focus", onFocus);
-    });
+    onCleanup(
+      listenTabKeys(
+        props.os,
+        () => group() !== undefined,
+        run,
+        () => focusActive(),
+      ),
+    );
   });
 
   return (
