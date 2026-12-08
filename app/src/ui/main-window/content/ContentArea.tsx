@@ -4,6 +4,7 @@
 // DB のタブ（#347）を出している間は、その画面（db/DbTabView.tsx）で覆う。
 // プロキシのパネル（#409）を開いているタブでは、場所を左右に分け、右にパネル（proxy/ProxyPanel.tsx）を出す（左のターミナル・ページは縮む）。
 import { Show, type JSX } from "solid-js";
+import { Dynamic } from "solid-js/web";
 
 import type { Bookmarks } from "../../../features/browser/bookmarksStore.ts";
 import type { Pages } from "../../../features/browser/pages.ts";
@@ -18,18 +19,37 @@ import { IS_MAC } from "../../../features/commands/guiKeys.ts";
 import type { ReportProblem } from "../../../features/problem.ts";
 import type { Proxy } from "../../../features/proxy/controller.ts";
 import type { Terminals } from "../../../features/terminal/controller.ts";
+import type { TermLink } from "../../../features/terminal/link.ts";
+import type { ExtraPane } from "../../../infrastructure/rpc/protocol.ts";
+import { T } from "../../../i18n/index.ts";
 import type { FocusUi } from "../focus.ts";
+import { askClipboardRead } from "../../../features/clipboard/clipboardPrompt.ts";
+import { askTransfer } from "../../../features/file-transfer/transferPrompt.ts";
+import { usePorts } from "../../ports.ts";
+import { copiedNotice } from "../notifications/CopiedToast.tsx";
+import { reportTermCellWidth } from "../termCell.ts";
 // CSS を持つ部品の import は、この順（ブラウザ → リーダーの案内 → ターミナル → 空のワークスペース → DB のタブ → プロキシのパネル）を変えない（理由は page.tsx）
 import { BrowserArea } from "./browser/BrowserArea.tsx";
 import { FindBar } from "./browser/FindBar.tsx";
 import { NewTabPage } from "./browser/NewTabPage.tsx";
 import { UrlBar } from "./browser/UrlBar.tsx";
 import { leaderPath } from "../commands/LeaderMenu.tsx";
-import { TerminalGrid } from "./terminal/TerminalGrid.tsx";
+import { TerminalGrid } from "../../modules/terminal/TerminalGrid.tsx";
+import {
+  TerminalEnvContext,
+  type TerminalEnv,
+} from "../../modules/terminal/env.ts";
+import { FileView } from "./media/FileView.tsx";
+import { VideoView } from "./media/VideoView.tsx";
 import { EmptyWorkspace } from "./EmptyWorkspace.tsx";
 import { DbTabView } from "./db/DbTabView.tsx";
 import { openKeyList } from "../commands/KeyListDialog.tsx";
 import { ProxyPanel } from "./proxy/ProxyPanel.tsx";
+
+// Detached Window に出している Terminal tab は、Main Window では描かない（#609）。同じターミナルを 2 つの画面が描くと、大きさと、
+// 出力を書き終えた知らせ（term.ack）を取り合う。空の並びを渡して、ペインの部品を外す（シェルは止まらない）
+const NO_LINKS: readonly TermLink[] = [];
+const NO_EXTRAS: readonly ExtraPane[] = [];
 
 /** 右のペイン。ターミナルのグリッドと、内蔵ブラウザを使うときはブラウザのページ（URL バー・新しいタブのページ・ページ内検索）を出す。 */
 export function ContentArea(props: {
@@ -60,6 +80,7 @@ export function ContentArea(props: {
   // 部品は作り直さないので、持ち物は 1 回だけ取り出す
   const {
     termList,
+    termDetached,
     termLayout,
     termGroup,
     termActive,
@@ -83,31 +104,62 @@ export function ContentArea(props: {
   } = props.pages;
   const { bookmarks, firefoxBookmarks } = props.bookmarks;
   const { focusTerminal } = props.focusUi;
+  // ターミナルのペインが、この画面に頼むこと（Main Window では、OS のクリップボード・ファイル転送・OS の通知と、人に聞く Dialog が使える）
+  const ports = usePorts();
+  const terminalEnv: TerminalEnv = {
+    clipboard: ports.clipboard,
+    askClipboardRead,
+    transfer: ports.transfer,
+    askTransfer,
+    notify: ports.notify,
+    copied: () => copiedNotice.show(),
+    cellWidth: reportTermCellWidth,
+  };
   return (
     <div
       class="main"
       ref={props.ref}
       data-proxy-panel={props.proxy.panel() ? "" : undefined}
     >
-      <TerminalGrid
-        links={termList()}
-        layout={termLayout()}
-        titles={termGroup()?.titles}
-        active={termActive()}
-        extras={termExtras()}
-        activeExtra={termActiveExtra()}
-        readExtra={readExtra}
-        onActivateExtra={(x) => termGroup()?.activateExtra(x)}
-        onCloseExtra={(x) => termGroup()?.closeExtra(x)}
-        onLeaveExtra={() => focusTerminal()}
-        zoomed={zoomed()}
-        onBorder={(k, r) => termGroup()?.setBorder(k, r)}
-        litBorder={props.litSplit}
-        accent={props.accent}
-        onActivate={(i) => termGroup()?.setActive(i)}
-        onUrl={openUrl}
-        focusRef={(f) => props.focusUi.setTerminalFocus(f)}
-      />
+      <TerminalEnvContext.Provider value={terminalEnv}>
+        <TerminalGrid
+          links={termDetached() ? NO_LINKS : termList()}
+          layout={termLayout()}
+          titles={termGroup()?.titles}
+          active={termDetached() ? undefined : termActive()}
+          extras={termDetached() ? NO_EXTRAS : termExtras()}
+          activeExtra={termDetached() ? undefined : termActiveExtra()}
+          renderExtra={(v) => (
+            <Dynamic
+              component={v.pane.kind === "video" ? VideoView : FileView}
+              pane={v.pane}
+              read={readExtra(v.pane)}
+              active={v.active()}
+              hidden={v.hidden()}
+              place={v.place()}
+              onFocus={v.onFocus}
+              onClose={v.onClose}
+              onLeave={v.onLeave}
+              focusRef={v.focusRef}
+            />
+          )}
+          onActivateExtra={(x) => termGroup()?.activateExtra(x)}
+          onCloseExtra={(x) => termGroup()?.closeExtra(x)}
+          onLeaveExtra={() => focusTerminal()}
+          zoomed={zoomed()}
+          onBorder={(k, r) => termGroup()?.setBorder(k, r)}
+          litBorder={props.litSplit}
+          accent={props.accent}
+          onActivate={(i) => termGroup()?.setActive(i)}
+          onUrl={openUrl}
+          focusRef={(f) => props.focusUi.setTerminalFocus(f)}
+        />
+      </TerminalEnvContext.Provider>
+      <Show when={termDetached()}>
+        <p class="term-detached-note" role="status">
+          {T("terminal.detached")}
+        </p>
+      </Show>
       <Show when={props.browser}>
         <BrowserArea
           tabs={tabs().tabs}

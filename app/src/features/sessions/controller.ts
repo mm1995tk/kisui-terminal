@@ -62,6 +62,8 @@ export interface SessionHooks {
   shjFocus(target: string, id: WorkspaceId | null): void;
   /** shj が端末のコマンドで頼んだこと（欄を出す・ツリーへ・URL を開く、など） */
   pane(target: string, ev: PaneEvent, s: Session): void;
+  /** マシン target の Terminal tab（ワークスペース ws）を、別の画面（Detached Window の画面）が描いているか（#609。TermGroup の remote）。無ければ、描いていない */
+  termRemote?(target: string, ws: WorkspaceId): boolean;
 }
 
 /** createSessions が返す持ち物。 */
@@ -212,6 +214,7 @@ export function createSessions(deps: {
       s,
       () => hooks.termChanged(),
       (m) => console.warn(`[${target}] ${m}`),
+      (ws) => hooks.termRemote?.(target, ws) ?? false,
     );
     termGroups.set(target, group);
     const offTerm = s.onTerm((e) => group.handle(e));

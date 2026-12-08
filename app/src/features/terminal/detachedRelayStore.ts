@@ -27,6 +27,13 @@ export function createTermRelay(deps: {
   sessions: Accessor<Record<string, Session>>;
   /** マシンごとの、kisui serve のワークスペースの一覧 */
   workspaces: Accessor<Record<string, Workspace[]>>;
+  /**
+   * Terminal tab（マシンと、kisui serve のワークスペース）を閉じる。利用者が Detached Window を閉じようとしたときに呼ぶ
+   * （Detached Window を閉じると、そのタブも閉じる）。プログラムが動いていれば、渡す側が確認の Dialog を出す（Main Window で
+   * タブを閉じるときと同じもの）。返す値は、タブがもう無いか（閉じた・記録から外した）。確認を待っている・閉じられなかった
+   * ときは false。渡さなければ、閉じようとしても何もしない。
+   */
+  closeTab?: (machine: string, workspace: string) => Promise<boolean>;
 }) {
   const { os, sessions, workspaces } = deps;
   // Detached Window にあるタブが変わったら進める（TermRelay は signal ではない）
@@ -90,6 +97,23 @@ export function createTermRelay(deps: {
       await os.onTermDetached((e) => relay.moved(e)),
       await os.onFromDetached((e) => relay.fromDetached(e.label, e.messages)),
     ];
+    const closeTab = deps.closeTab;
+    if (os.onCloseRequested && closeTab)
+      listening.push(
+        await os.onCloseRequested((e) => {
+          void closeTab(e.machine, e.workspace).then(
+            (gone) => {
+              // タブが無くなったら、Window を閉じる。つながっている kisui serve の一覧から消えたときは TermRelay も閉じるが、
+              // つながっていないマシンのタブは記録から外れるだけなので、ここでも閉じる（閉じた Window をもう一度閉じても、何も起きない）。
+              // TermRelay がその Window を覚えているかは見ない：この画面が読み込み直されたあとは、TermRelay は忘れているが、
+              // 殻は覚えたまま閉じるのを止めるので、ここで閉じないと Window が残る。label は、殻が「このタブを持っている」と
+              // 確かめて付けたもので、Detached Window は閉じるまで同じタブしか持たない
+              if (gone) os.closeWindow(e.label).catch(() => {});
+            },
+            () => {},
+          );
+        }),
+      );
     if (disposed) listening.forEach((f) => f());
     else offs.push(...listening);
   });

@@ -977,6 +977,9 @@ export const ja: Record<Key, string> = {
     "「{name}」はワークスペースの id の形（g と英数字 10 字）なので、ワークスペースの名前には使えません",
   "terminal.label": "ターミナル",
   "terminal.others": "ほかに {n} つを隠している（{key} で戻す）",
+  "terminal.detached": "このタブは Detached Window に出しています",
+  "terminal.detachedPane":
+    "このペインは Detached Window に出せません。見るには、タブを Main Window に戻してください。",
   "leader.label": "Leader",
   "leader.foot.esc": "Esc で出る",
   "leader.foot.escBack": "Esc で出る ・ Backspace で一段戻る",

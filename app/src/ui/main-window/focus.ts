@@ -16,7 +16,7 @@ import {
   explorerRow,
   startFocusStep,
 } from "./sidebar/file-tree/explorerFocus.ts";
-import { startTerminalFocus } from "./startTerminalFocus.ts";
+import { startTerminalFocus } from "../modules/terminal/startTerminalFocus.ts";
 
 /** createFocus が返す、キーの行き先を移す操作。 */
 export type FocusUi = ReturnType<typeof createFocus>;

@@ -63,6 +63,9 @@ function fakeOs() {
   let moved: ((e: TermDetachedEvent) => void) | undefined;
   let from:
     ((e: { label: string; messages: FromDetached[] }) => void) | undefined;
+  let closing:
+    | ((e: { machine: string; workspace: string; label: string }) => void)
+    | undefined;
   const os: TermRelayOs = {
     deliver: async (_label, messages) => void delivered.push(...messages),
     closeWindow: async (label) => {
@@ -78,6 +81,10 @@ function fakeOs() {
       from = h;
       return () => (from = undefined);
     },
+    onCloseRequested: async (h) => {
+      closing = h;
+      return () => (closing = undefined);
+    },
   };
   return {
     os,
@@ -85,6 +92,9 @@ function fakeOs() {
     closed,
     moved: (e: TermDetachedEvent) => moved?.(e),
     from: (messages: FromDetached[]) => from?.({ label: "d1", messages }),
+    /** 利用者が、タブ m1・w1 を持つ Detached Window d1 を閉じようとした */
+    closeRequested: () =>
+      closing?.({ machine: "m1", workspace: "w1", label: "d1" }),
     listening: () => moved !== undefined && from !== undefined,
   };
 }
@@ -158,5 +168,66 @@ describe("createTermRelay", () => {
     dispose();
     assert.equal(b.listeners(), 0);
     assert.ok(!shell.listening());
+  });
+
+  it("利用者が Detached Window を閉じようとしたら、そのタブを閉じる。タブが無くなったら Window を閉じ、確認を待つ間は閉じない", async () => {
+    const shell = fakeOs();
+    const a = fakeSession();
+    const [sessions] = createSignal<Record<string, Session>>({ m1: a.session });
+    const [workspaces] = createSignal<Record<string, Workspace[]>>({
+      m1: [workspace("w1", ["t1"])],
+    });
+    const asked: string[] = [];
+    let gone = false;
+    const dispose = createRoot((dispose) => {
+      createTermRelay({
+        os: shell.os,
+        sessions,
+        workspaces,
+        closeTab: async (machine, ws) => {
+          asked.push(`${machine}/${ws}`);
+          return gone;
+        },
+      });
+      return dispose;
+    });
+    await settle();
+    shell.moved({ machine: "m1", workspace: "w1", label: "d1" });
+
+    // プログラムが動いていて、確認の Dialog を出した（タブはまだある）。Window は閉じない
+    shell.closeRequested();
+    await settle();
+    assert.deepEqual(asked, ["m1/w1"]);
+    assert.deepEqual(shell.closed, []);
+
+    // タブが閉じた（つながっていないマシンのタブは、記録から外れるだけ）。Window を閉じる
+    gone = true;
+    shell.closeRequested();
+    await settle();
+    assert.deepEqual(asked, ["m1/w1", "m1/w1"]);
+    assert.deepEqual(shell.closed, ["d1"]);
+    dispose();
+  });
+
+  it("この画面が読み込み直されたあと（どの Window がタブを持っているかを、中継が覚えていない）でも、閉じようとした Detached Window を、タブが無くなったら閉じる", async () => {
+    const shell = fakeOs();
+    const [sessions] = createSignal<Record<string, Session>>({});
+    const [workspaces] = createSignal<Record<string, Workspace[]>>({});
+    const dispose = createRoot((dispose) => {
+      const relay = createTermRelay({
+        os: shell.os,
+        sessions,
+        workspaces,
+        closeTab: async () => true,
+      });
+      assert.equal(relay.holder("m1", "w1"), undefined);
+      return dispose;
+    });
+    await settle();
+    // タブが移った知らせ（onTermDetached）は、読み込み直す前の画面に届いたきり。殻は、Window がタブを持っていると覚えている
+    shell.closeRequested();
+    await settle();
+    assert.deepEqual(shell.closed, ["d1"]);
+    dispose();
   });
 });

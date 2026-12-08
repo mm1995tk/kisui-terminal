@@ -1,5 +1,5 @@
 /* 画面全体の割り付け。左に一覧（sidebar.css）、右に残り。
-   右は全部ターミナル（F1。ui/main-window/content/terminal/terminal.css）。編集はターミナルの欄の中の shj が受け持つ。
+   右は全部ターミナル（F1。ui/modules/terminal/terminal.css）。編集はターミナルの欄の中の shj が受け持つ。
    接続の Dialog は sessions/、知らせは notifications/（カードの決まりは ui/components/card.css）。 */
 html,
 body,
@@ -70,7 +70,7 @@ a {
   flex-direction: column;
 }
 
-/* ターミナル（F1。ui/main-window/content/terminal/terminal.css）は右の欄いっぱいに広げる */
+/* ターミナル（F1。ui/modules/terminal/terminal.css）は右の欄いっぱいに広げる */
 .main > .terminal {
   flex: 1;
   min-height: 0;
@@ -118,4 +118,18 @@ a {
 
 .main[data-proxy-panel] > .terminal {
   margin-right: var(--proxy-panel-w);
+}
+
+/* Detached Window に出している Terminal tab を選んでいる間（#609。ContentArea.tsx）。ペインは描かず、空のターミナルの上に 1 行だけ出す */
+.main > .term-detached-note {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: fit-content;
+  height: fit-content;
+  max-width: 40em;
+  font-size: 12px;
+  color: var(--gh-text-muted);
+  text-align: center;
+  pointer-events: none;
 }

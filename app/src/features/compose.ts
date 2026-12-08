@@ -12,7 +12,7 @@ import {
   type WorkspaceContextOs,
 } from "./workspace-context/store.ts";
 import { T } from "../i18n/index.ts";
-import { displayName } from "./workspaces/model.ts";
+import { displayName, gwsOfTerm } from "./workspaces/model.ts";
 import { watchCookieMismatch } from "./browser/cookieMismatch.ts";
 import { createDownloads } from "./browser/downloads.ts";
 import type { BrowserOs } from "./browser/os.ts";
@@ -175,6 +175,7 @@ export function createFeatures(deps: {
       termChanged: () => terminals.changed(),
       firstList: (target, list) => workspaces.firstList(target, list),
       shjFocus: () => workspaces.shjFocusChanged(),
+      termRemote: (t, ws) => termRelay?.holder(t, ws) !== undefined,
       pane: (target, ev, s) =>
         routePaneEvent(
           {
@@ -206,6 +207,7 @@ export function createFeatures(deps: {
     termGroups: sessions.termGroups,
     focus: () => workspaces.focus(),
     focusTerminal,
+    detached: (t, id) => termRelay?.holder(t, id) !== undefined,
   });
   // Detached Window に置いた Terminal tab の、kisui serve との間の中継（#609）
   const termRelay =
@@ -214,6 +216,11 @@ export function createFeatures(deps: {
       os: ports.termRelay,
       sessions: sessions.sessions,
       workspaces: sessions.workspaces,
+      // Detached Window を閉じると、そのタブも閉じる。Main Window でタブを閉じるときと同じ手順（プログラムが動いていれば確認の Dialog）
+      closeTab: async (machine, ws) => {
+        await tabs.closeTermTab(machine, ws);
+        return !gwsOfTerm(workspaces.gws(), machine, ws);
+      },
     });
   const browserTabs = createBrowserTabs({ os: ports.browser });
   const workspaces = createWorkspaces({

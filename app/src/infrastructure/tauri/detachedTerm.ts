@@ -24,6 +24,10 @@ export function tauriDetachedTerm(label: string): DetachedTermOs {
       listen<ToDetached[]>("detached-window-term", (e) => h(e.payload), {
         target: label,
       }),
+    onHeld: (h) =>
+      listen("detached-window-term-held", () => h(), { target: label }),
+    onClosePane: (h) =>
+      listen("detached-window-close-pane", () => h(), { target: label }),
   };
 }
 
@@ -39,4 +43,9 @@ export const tauriTermRelay: TermRelayOs = {
     ),
   onTermDetached: (h) =>
     listen<TermDetachedEvent>("term-detached", (e) => h(e.payload)),
+  onCloseRequested: (h) =>
+    listen<{ machine: string; workspace: string; label: string }>(
+      "term-detached-close",
+      (e) => h(e.payload),
+    ),
 };

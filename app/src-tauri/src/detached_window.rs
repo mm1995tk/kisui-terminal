@@ -212,7 +212,9 @@ fn create(app: &AppHandle, label: &str) -> tauri::Result<()> {
 }
 
 /// Detached Window を閉じる。閉じたことは、`detached-window-closed` で Main Window の画面に届く。
-/// タブを持っている Window なら、そのタブも閉じる（利用者が Window の閉じるボタンで閉じたときと同じ。`on_destroyed`）。
+/// 確かめずに閉じる（利用者が閉じるボタンで閉じるときの、Terminal tab の確認 `detached_term::on_close_requested` は通らない）。
+/// タブを持っている Window なら、`on_destroyed` のとおり：Browser tab は、そのタブも閉じる。Terminal tab は、タブを閉じず、
+/// Main Window に戻る（Main Window の画面は、タブが無くなったあとでこの命令を呼ぶ）。
 #[tauri::command(async)]
 pub fn detached_window_close(
     webview: Webview,

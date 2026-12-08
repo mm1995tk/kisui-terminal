@@ -83,7 +83,7 @@ describe("字の幅（coneko-term の CanvasRenderer.measure と同じ式）", (
 describe("サイドバーの幅の上限と、ターミナルの列の数（#501）", () => {
   it("字の列の外側の幅は、terminal.css の余白とスクロールバーの幅と同じ", () => {
     const css = readFileSync(
-      new URL("./content/terminal/terminal.css", import.meta.url),
+      new URL("../modules/terminal/terminal.css", import.meta.url),
       "utf8",
     );
     const m = /\.terminal-cell\s*\{[^}]*?padding:\s*(\d+)px\s+(\d+)px/.exec(

@@ -1,4 +1,4 @@
-import { T } from "../../../../i18n/index.ts";
+import { T } from "../../../i18n/index.ts";
 import {
   createEffect,
   createSignal,
@@ -10,26 +10,39 @@ import {
   type JSX,
 } from "solid-js";
 import type { UrlClick } from "coneko-term";
-import { Dynamic } from "solid-js/web";
 
-import { IS_MAC } from "../../../../features/commands/guiKeys.ts";
+import { IS_MAC } from "../../../features/commands/guiKeys.ts";
 import type {
   ExtraPane,
   PaneLayout,
-} from "../../../../infrastructure/rpc/protocol.ts";
+} from "../../../infrastructure/rpc/protocol.ts";
 import {
   GAP,
   layoutBars,
   layoutRects,
   reconcileLayout,
   type Bar,
-} from "../../../../features/terminal/grid.ts";
-import type { TermLink } from "../../../../features/terminal/link.ts";
-import type { MediaFetch } from "../../../../features/terminal/media.ts";
+} from "../../../features/terminal/grid.ts";
+import type { TermLink } from "../../../features/terminal/link.ts";
 import { createHold } from "./createHold.ts";
 import { TerminalView } from "./TerminalView.tsx";
-import { FileView } from "../media/FileView.tsx";
-import { VideoView } from "../media/VideoView.tsx";
+
+/** ターミナルでないペイン 1 つを描く部品に渡すもの（升目の中の位置と、ペインの操作）。active・hidden・place は変わるので、関数で読む。 */
+export interface ExtraPaneView {
+  pane: ExtraPane;
+  /** 今キーを向けているペインか */
+  active: () => boolean;
+  /** 隠すか（ほかのペインを隠しているとき） */
+  hidden: () => boolean;
+  /** ペインの位置（親の中の left・top・width・height） */
+  place: () => Record<string, string>;
+  onFocus: () => void;
+  onClose: () => void;
+  /** ペインから、ターミナルへ戻る（画像のペインの Esc） */
+  onLeave: () => void;
+  /** このペインにキーを向ける関数を受け取る（ペインが無くなるとき undefined で呼ぶ） */
+  focusRef: (focus: (() => void) | undefined) => void;
+}
 
 /**
  * ターミナルのカード（F1・F4）。右の欄を全部使い、欄を serve が持つ分割の木（layout。grid.ts）の通りに並べる。
@@ -53,8 +66,11 @@ export function TerminalGrid(props: {
   extras?: readonly ExtraPane[];
   /** キーを向けているターミナルでない欄。ターミナルを使っているときは undefined */
   activeExtra?: ExtraPane;
-  /** ターミナルでない欄の中身を取る関数を作る */
-  readExtra?: (pane: ExtraPane) => MediaFetch;
+  /**
+   * ターミナルでないペインを描く。ペインの部品（動画・画像・PDF）は画面ごとに違うので、置く画面が渡す（Main Window は
+   * ui/main-window/content/media/ の部品）。渡さなければ、そのペインは描かない
+   */
+  renderExtra?: (view: ExtraPaneView) => JSX.Element;
   onActivateExtra?: (id: string) => void;
   onCloseExtra?: (id: string) => void;
   /** 画像の欄で Esc を押した（ターミナルへ戻る） */
@@ -220,22 +236,19 @@ export function TerminalGrid(props: {
         }}
       </For>
       <For each={extras()}>
-        {(x) => (
-          <Dynamic
-            component={x.kind === "video" ? VideoView : FileView}
-            pane={x}
-            read={props.readExtra!(x)}
-            active={x.id === props.activeExtra?.id}
-            hidden={!extraVisible(x)}
-            place={place(x.id)}
-            onFocus={() => props.onActivateExtra?.(x.id)}
-            onClose={() => props.onCloseExtra?.(x.id)}
-            onLeave={() => props.onLeaveExtra?.()}
-            focusRef={(f) =>
-              f ? extraFocusers.set(x.id, f) : extraFocusers.delete(x.id)
-            }
-          />
-        )}
+        {(x) =>
+          props.renderExtra?.({
+            pane: x,
+            active: () => x.id === props.activeExtra?.id,
+            hidden: () => !extraVisible(x),
+            place: () => place(x.id),
+            onFocus: () => props.onActivateExtra?.(x.id),
+            onClose: () => props.onCloseExtra?.(x.id),
+            onLeave: () => props.onLeaveExtra?.(),
+            focusRef: (f) =>
+              f ? extraFocusers.set(x.id, f) : extraFocusers.delete(x.id),
+          })
+        }
       </For>
       <Index each={frame().bars}>
         {(bar) => {

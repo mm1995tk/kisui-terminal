@@ -8,21 +8,17 @@ import {
   type JSX,
 } from "solid-js";
 
-import { copiedNotice } from "../../notifications/CopiedToast.tsx";
-import { copyAndNotify } from "../../notifications/copiedNotice.ts";
-import { monoFontsReady } from "../../../styles/fonts.ts";
+import { monoFontsReady } from "../../styles/fonts.ts";
 import {
   MONO_FONT_FAMILY,
   TERM_FONT_SIZE,
   TERM_SCROLLBAR_WIDTH,
-} from "../../../styles/monoFont.ts";
-import type { TermLink, TermSink } from "../../../../features/terminal/link.ts";
-import { connectClipboard } from "../../../../features/clipboard/clipboardBridge.ts";
-import { askClipboardRead } from "../../../../features/clipboard/clipboardPrompt.ts";
+} from "../../styles/monoFont.ts";
+import type { TermLink, TermSink } from "../../../features/terminal/link.ts";
+import { connectClipboard } from "../../../features/clipboard/clipboardBridge.ts";
 import { registerPasteTarget } from "./pasteTarget.ts";
 import { SelectionCopy } from "./selectionCopy.ts";
-import { createTransfer } from "../../../../features/file-transfer/transfer.ts";
-import { askTransfer } from "../../../../features/file-transfer/transferPrompt.ts";
+import { createTransfer } from "../../../features/file-transfer/transfer.ts";
 import {
   collectDrop,
   locate,
@@ -34,13 +30,12 @@ import {
   notificationSupportFor,
   shouldNotify,
   toOsNotification,
-} from "../../../../features/terminal/notify.ts";
-import { usePorts } from "../../../ports.ts";
-import { rememberNotified } from "../../../../features/terminal/lastNotified.ts";
+} from "../../../features/terminal/notify.ts";
+import { useTerminalEnv } from "./env.ts";
+import { rememberNotified } from "../../../features/terminal/lastNotified.ts";
 import "./terminal.css";
 import { terminalTheme } from "./theme.ts";
 import { throttle } from "./throttle.ts";
-import { reportTermCellWidth } from "../../termCell.ts";
 
 /** 欄の大きさが変わり続けるとき、列の数を測り直す間隔（ms）。 */
 const REFIT_INTERVAL_MS = 80;
@@ -74,7 +69,7 @@ export function TerminalView(props: {
   /** 最初の画面を書き終えて、ペインを見せ始めた（kisui serve が答えないときは DRAWN_TIMEOUT_MS で見せる） */
   onDrawn?: () => void;
 }): JSX.Element {
-  const ports = usePorts();
+  const env = useTerminalEnv();
   let host!: HTMLDivElement;
   const term = new Terminal({
     fontFamily: MONO_FONT_FAMILY,
@@ -136,7 +131,7 @@ export function TerminalView(props: {
       return;
     void (async () => {
       try {
-        const cancel = await ports.notify(
+        const cancel = await env.notify(
           toOsNotification(n),
           n.actions.focus,
           (kind) => {
@@ -167,13 +162,13 @@ export function TerminalView(props: {
   });
 
   // ターミナルのクリップボード（kitty の OSC 5522 と xterm の OSC 52）を OS につなぐ（clipboardBridge.ts）
-  onCleanup(connectClipboard(term, ports.clipboard, askClipboardRead));
+  onCleanup(connectClipboard(term, env.clipboard, env.askClipboardRead));
 
   // ターミナルのファイル転送（kitty の OSC 5113）を OS につなぐ。聞いてから、許された範囲だけ読み書きする（transfer.ts）
   const transfer = createTransfer(
     term,
-    ports.transfer,
-    askTransfer,
+    env.transfer,
+    env.askTransfer,
     `v${++viewSeq}`,
   );
   term.onFileTransfer((e) => transfer.handle(e));
@@ -261,13 +256,9 @@ export function TerminalView(props: {
       if (!term.hasSelection()) return;
       const text = term.getSelection();
       if (text) {
-        void copyAndNotify(
-          () =>
-            ports.clipboard.write({ kind: "text", text }).then(
-              () => true,
-              () => false,
-            ),
-          () => copiedNotice.show(),
+        void env.clipboard.write({ kind: "text", text }).then(
+          () => env.copied(),
+          () => {},
         );
       }
     }, 0);
@@ -319,7 +310,7 @@ export function TerminalView(props: {
       // サイドバーの幅の上限（panes.ts）が、この字の幅で 20 列を残す
       const reportCell = () => {
         const c = term.cellSize;
-        if (c) reportTermCellWidth(c.width);
+        if (c) env.cellWidth(c.width);
       };
       reportCell();
       cellSub = term.onCellSizeChange(reportCell);

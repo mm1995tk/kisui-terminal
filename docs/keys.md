@@ -198,7 +198,7 @@ shj を引数なしで起動した直後は、kisui が同じ `explorer` の通�
 
 次のキーは、ペインの中のプログラムか WebView に任せていて、kisui-terminal は割り当てを持たない。
 
-- ターミナルのペインの中の字・Ctrl・Alt のキー、貼り付け、マウスの報告：`coneko-term` が受けて（`ui/main-window/content/terminal/TerminalView.tsx:88`）、バイト列にして shj やシェルへ送る。Mac の `Cmd+C` でのコピーはしない（選んで離すとコピーする。2.1 の表）。
+- ターミナルのペインの中の字・Ctrl・Alt のキー、貼り付け、マウスの報告：`coneko-term` が受けて（`ui/modules/terminal/TerminalView.tsx:88`）、バイト列にして shj やシェルへ送る。Mac の `Cmd+C` でのコピーはしない（選んで離すとコピーする。2.1 の表）。
 - Mac のターミナルのペインでは、Option を Alt として送る（`ESC` を前に付ける。kitty のキーの方式を使うプログラムには Alt の修飾として送る。`macOptionIsMeta`）。シェルの `Option+B` / `Option+F` が使える。shj など kitty のキーの方式を使うプログラムにも、Option+字のキー（`Ctrl+Option+D` / `Ctrl+Option+U` など）は、Option で変わった字（`∂` など）ではなく US 配列の字に Alt の修飾を付けて届く（coneko-term 0.1.16 から）。代わりに、Option で特殊な字（å・∂ など）は打てない。元に戻す設定は無い。Linux・Windows は元から Alt として送る。
 - 上の表に無い Ctrl・Cmd・Alt 付きのキー：全体のキーに当たらなければ、そのままペインに届く。
 
@@ -210,12 +210,12 @@ shj を引数なしで起動した直後は、kisui が同じ `explorer` の通�
 
 | どこで                       | 操作                                                                 | 動き                                                                                                                                                     | 定義の場所                                                            |
 | ---------------------------- | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| ターミナルのペイン               | 文字をドラッグで選んで離す                                           | 選んだ文字を OS のクリップボードに入れ、知らせを出す（プログラムがマウスを受けている間は選択が変わらないので、コピーしない）                             | `ui/main-window/content/terminal/TerminalView.tsx:261`・`ui/main-window/content/terminal/selectionCopy.ts:6`        |
-| ターミナルのペイン               | 出ている URL を Cmd+クリック（Mac）/ Ctrl+クリック（Linux）          | 内蔵ブラウザを有効にしていれば、今のワークスペースの新しいタブで開く。無効なら OS 既定のブラウザで開く（#203）。URL には波線が付く                                                   | `features/terminal/urlOpen.ts`・`ui/main-window/content/terminal/TerminalView.tsx:91`・`features/browser/pages.ts` の `openUrl` |
+| ターミナルのペイン               | 文字をドラッグで選んで離す                                           | 選んだ文字を OS のクリップボードに入れ、知らせを出す（プログラムがマウスを受けている間は選択が変わらないので、コピーしない）                             | `ui/modules/terminal/TerminalView.tsx:261`・`ui/modules/terminal/selectionCopy.ts:6`        |
+| ターミナルのペイン               | 出ている URL を Cmd+クリック（Mac）/ Ctrl+クリック（Linux）          | 内蔵ブラウザを有効にしていれば、今のワークスペースの新しいタブで開く。無効なら OS 既定のブラウザで開く（#203）。URL には波線が付く                                                   | `features/terminal/urlOpen.ts`・`ui/modules/terminal/TerminalView.tsx:91`・`features/browser/pages.ts` の `openUrl` |
 | ターミナルのペイン               | URL を Cmd+Shift+クリック（Mac）/ Ctrl+Shift+クリック（Linux）       | Cmd+クリックと同じ（マウスの報告を有効にしたアプリが動いていても届く）                                                                                                                                           | `features/terminal/urlOpen.ts`                                              |
 | ターミナルのペイン               | URL を Cmd+Option+クリック（Mac）/ Ctrl+Alt+クリック（Linux）。Shift を足しても同じ | 内蔵ブラウザの有無にかかわらず、OS 既定のブラウザで開く（#203）                                                                                                                                           | `features/terminal/urlOpen.ts`                                              |
-| ターミナルのペイン               | OS からテキストやファイルをドロップ                                  | 受け付けているプログラムにだけ渡す（受け付けていなければ何もしない）。ほかのペイン・Dialog へのドロップは断る                                                     | `ui/main-window/content/terminal/TerminalView.tsx:218`・`ui/main-window/content/terminal/TerminalView.tsx:236`・`index.tsx:10` |
-| ペイン（ターミナル・動画・ファイル） | ペインを押す                                                             | そのペインに GUI のフォーカスを移す                                                                                                                          | `ui/main-window/content/media/VideoView.tsx:65`・`ui/main-window/content/media/FileView.tsx:89`・`ui/main-window/content/terminal/TerminalView.tsx:355`（`onFocusIn`） |
+| ターミナルのペイン               | OS からテキストやファイルをドロップ                                  | 受け付けているプログラムにだけ渡す（受け付けていなければ何もしない）。ほかのペイン・Dialog へのドロップは断る                                                     | `ui/modules/terminal/TerminalView.tsx:218`・`ui/modules/terminal/TerminalView.tsx:236`・`index.tsx:10` |
+| ペイン（ターミナル・動画・ファイル） | ペインを押す                                                             | そのペインに GUI のフォーカスを移す                                                                                                                          | `ui/main-window/content/media/VideoView.tsx:65`・`ui/main-window/content/media/FileView.tsx:89`・`ui/modules/terminal/TerminalView.tsx:355`（`onFocusIn`） |
 
 ### 2.2 Pane border とリサイズ
 
@@ -227,8 +227,8 @@ shj を引数なしで起動した直後は、kisui が同じ `explorer` の通�
 | 同上                           | ダブルクリック               | 上限を設定 `[gui.sidebar] tabs-height` の値（無ければ 40%）に戻す | `ui/main-window/paneResize.ts` の `resetSize`・`ui/main-window/sidebar/Sidebar.tsx`              |
 | ファイルツリーと CHANGES の境目（CHANGES の上の縁） | ドラッグ                     | CHANGES の一覧の高さを変える。上へ動かすと高くなる（44px から、ファイルツリーなどに 240px 残るところまで。覚えておく。決めた高さは、行が少なくても保ち、一覧の下が空く） | `ui/main-window/paneResize.ts` の `dragChanges`・`ui/main-window/sidebar/changes/ChangesView.tsx`・`ui/main-window/panes.ts` |
 | 同上                           | ダブルクリック               | 高さを元に戻す（143px を上限に、行が少なければ行の数の高さまで縮む） | `ui/main-window/paneResize.ts` の `resetSize`・`ui/main-window/sidebar/changes/ChangesView.tsx`          |
-| ペインどうしの Pane border（隙間のつまみ） | ドラッグ                     | Pane border の割合を変える（両側の最小の大きさまで）                  | `ui/main-window/content/terminal/TerminalGrid.tsx:123`・`ui/main-window/content/terminal/TerminalGrid.tsx:252` |
-| 同上                           | ダブルクリック               | 割合を 50% に戻す                                             | `ui/main-window/content/terminal/TerminalGrid.tsx:253`               |
+| ペインどうしの Pane border（隙間のつまみ） | ドラッグ                     | Pane border の割合を変える（両側の最小の大きさまで）                  | `ui/modules/terminal/TerminalGrid.tsx:123`・`ui/modules/terminal/TerminalGrid.tsx:252` |
+| 同上                           | ダブルクリック               | 割合を 50% に戻す                                             | `ui/modules/terminal/TerminalGrid.tsx:253`               |
 
 ### 2.3 サイドバー
 
@@ -269,7 +269,7 @@ shj を引数なしで起動した直後は、kisui が同じ `explorer` の通�
 | リモートを足す Dialog の候補                   | クリック                          | 候補の行き先を入れる                                       | `ui/main-window/sessions/AddMachine.tsx:120`                                      |
 | 右下の Notice（つながらない・引き継がれた） | ボタンをクリック              | Notice のボタンの動き                                     | `ui/main-window/notifications/Notices.tsx:53`・`ui/main-window/notifications/Notices.tsx:63`                |
 | 右下の「新しい版があります」             | 「あとで」「更新」をクリック      | 閉じる・更新して起動し直す                                 | `ui/main-window/notifications/UpdateBar.tsx:60`・`ui/main-window/notifications/UpdateBar.tsx:63`              |
-| OS の通知                                | クリック                          | 通知に `a=focus` があれば、そのペインを前に出す                | `ui/main-window/content/terminal/TerminalView.tsx:118`                                   |
+| OS の通知                                | クリック                          | 通知に `a=focus` があれば、そのペインを前に出す                | `ui/modules/terminal/TerminalView.tsx:118`                                   |
 
 ## 3. 気づいたこと（表を作って分かったもの。変える・変えないはこの Issue では決めない）
 

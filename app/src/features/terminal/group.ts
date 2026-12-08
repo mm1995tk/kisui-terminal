@@ -88,15 +88,24 @@ export class TermGroup {
   private told?: string;
   /** pane.focus の返事を待っている（送るのは 1 つずつ。待つ間に移った分は、返事のあとに最新の 1 つだけ送る） */
   private telling = false;
+  /**
+   * このタブを、別の画面（Detached Window の画面。#609）が描いているか。描いている間、キーを向けているペインを決めるのは
+   * その画面で、こちらは serve に知らせず（pane.focus を送らず）、serve が覚えているフォーカス（Workspace.focused）に合わせる。
+   * 両方の画面が知らせると、互いの知らせを「食い違い」と見て送り直し続ける
+   */
+  private readonly remote: () => boolean;
 
   constructor(
     port: TermPort,
     layout: TermLayout,
     onChange: () => void,
     onError: (message: string) => void = () => {},
+    /** このタブを、別の画面（Detached Window の画面）が描いているか。下の「別の画面が描いている間」 */
+    remote: () => boolean = () => false,
   ) {
     this.port = port;
     this.wsId = layout.id;
+    this.remote = remote;
     this.onChange = onChange;
     this.onError = onError;
     this.update(layout, false);
@@ -118,6 +127,7 @@ export class TermGroup {
    */
   private tellFocus(): void {
     const id = this.activeId;
+    if (this.remote()) return;
     if (id === undefined || id === this.told || this.telling) return;
     this.told = id;
     this.telling = true;
@@ -218,6 +228,24 @@ export class TermGroup {
    * 消えたものは外す。active が消えたら隣へ移す。
    */
   update(layout: TermLayout, notify = true): void {
+    this.apply(layout, notify);
+    if (this.remote()) this.follow(layout.focused, notify);
+  }
+
+  /** 別の画面が描いている間：serve が覚えているフォーカス（その画面が知らせたもの）に、キーを向けているペインを合わせる。 */
+  private follow(focused: string | undefined, notify: boolean): void {
+    if (focused === undefined || focused === this.activeId) return;
+    const l = this.links.find((x) => x.id === focused);
+    if (l) {
+      this.current = l;
+      this.extraCurrent = undefined;
+    } else if (this.extraList.some((x) => x.id === focused))
+      this.extraCurrent = focused;
+    else return;
+    if (notify) this.changed();
+  }
+
+  private apply(layout: TermLayout, notify: boolean): void {
     const want = layout.terms;
     for (const id of this.closing)
       if (!want.includes(id)) this.closing.delete(id);
@@ -544,16 +572,20 @@ export class TermGroups {
   private readonly port: TermPort;
   private readonly onChange: () => void;
   private readonly onError: (message: string) => void;
+  private readonly remote: (id: WorkspaceId) => boolean;
   private readonly groups = new Map<WorkspaceId, TermGroup>();
 
   constructor(
     port: TermPort,
     onChange: () => void,
     onError: (message: string) => void = () => {},
+    /** ワークスペース（Terminal tab）を、別の画面（Detached Window の画面）が描いているか（TermGroup の remote） */
+    remote: (id: WorkspaceId) => boolean = () => false,
   ) {
     this.port = port;
     this.onChange = onChange;
     this.onError = onError;
+    this.remote = remote;
   }
 
   /** そのワークスペースのターミナル。一覧に無ければ undefined。 */
@@ -577,7 +609,9 @@ export class TermGroups {
       else {
         this.groups.set(
           w.id,
-          new TermGroup(this.port, w, this.onChange, this.onError),
+          new TermGroup(this.port, w, this.onChange, this.onError, () =>
+            this.remote(w.id),
+          ),
         );
         changed = true;
       }

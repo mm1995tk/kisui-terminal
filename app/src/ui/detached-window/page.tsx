@@ -1,9 +1,11 @@
 // Detached Window の画面（#606）。Main Window から移したタブを 1 つ表示する、別の Window の中身。
 // 設計は docs/design/detached-window.md。Window を作る・閉じる・前に出すのは Tauri の側（detached_window.rs）。
 //
-// 今出せるのは、内蔵ブラウザのタブのページ（#608）。ページそのものは、殻がこの Window に移した子の webview で、画面
-// （DOM）の上に重なる。この画面は、ページを出す四角（画面いっぱい）を測って殻に渡し、キーをページに向けるだけ。
-// URL バーなどの部品と、この Window での操作（リーダー）は、まだ無い（利用者に見える操作と一緒に足す）。
+// 出せるのは、内蔵ブラウザのタブのページ（#608）と、Terminal tab（#609）。
+// - ページそのものは、殻がこの Window に移した子の webview で、画面（DOM）の上に重なる。この画面は、ページを出す四角
+//   （画面いっぱい）を測って殻に渡し、キーをページに向けるだけ。URL バーなどの部品は、まだ無い。
+// - Terminal tab は、ターミナルのペインを Window いっぱいに描く（TerminalTab.tsx）。
+// この Window での操作（リーダー）は、まだ無い（利用者に見える操作と一緒に足す）。
 // タブを持っていない Window では、何も出さない（地の色だけ）。
 //
 // 中身を足すときの決まり：
@@ -12,7 +14,7 @@
 // - `kisui serve` への接続も Main Window の画面が持つ。この画面は Main Window に中継してもらう。
 // - 人に聞く Dialog や知らせ（ssh の質問・OS の通知の答え・「閉じる」の頼みなど）は、Main Window の画面だけが受けて処理する。
 // - メインウィンドウ（ui/main-window/）と常駐ツール（ui/utilities/）の部品を直に読まない。共に使う部品は ui/modules・ui/components に置く。
-import { onCleanup, onMount, type JSX } from "solid-js";
+import { onCleanup, onMount, Show, type JSX } from "solid-js";
 
 import {
   pagePlacement,
@@ -20,6 +22,8 @@ import {
 } from "../../features/browser/detachedPage.ts";
 import { samePlace } from "../../features/browser/placement.ts";
 import type { Placement } from "../../features/browser/os.ts";
+import type { DetachedTermOs } from "../../features/terminal/detachedRelay.ts";
+import { TerminalTab } from "./TerminalTab.tsx";
 
 /**
  * ページを、画面の四角 area いっぱいに置き、area と Window の大きさが変わるたびに置き直す。
@@ -59,11 +63,14 @@ function keepPageIn(
 }
 
 /**
- * Detached Window の中身。内蔵ブラウザのタブのページ（殻が重ねる子の webview）を、画面いっぱいに置く。
+ * Detached Window の中身。内蔵ブラウザのタブのページ（殻が重ねる子の webview）を、画面いっぱいに置く。Terminal tab を
+ * 持っていれば、そのペインを描く。
  * page は、ページについて殻に頼むこと（Tauri の無い所では渡さない。何も出さない）。
+ * term は、Terminal tab について殻に頼むこと（渡さなければ、Terminal tab は描かない。ターミナルの部品を読み込めなかったときも）。
  */
 export function DetachedWindowPage(props: {
   page?: DetachedPageOs;
+  term?: DetachedTermOs;
 }): JSX.Element {
   let area!: HTMLElement;
 
@@ -106,10 +113,15 @@ export function DetachedWindowPage(props: {
 
   // ページを出す四角。画面いっぱい（中身が無いので、大きさは置き方で決める）
   return (
-    <main
-      data-screen="detached-window"
-      ref={area}
-      style={{ position: "fixed", inset: "0" }}
-    />
+    <>
+      <main
+        data-screen="detached-window"
+        ref={area}
+        style={{ position: "fixed", inset: "0" }}
+      />
+      <Show when={props.term} keyed>
+        {(os) => <TerminalTab os={os} />}
+      </Show>
+    </>
   );
 }

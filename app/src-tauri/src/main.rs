@@ -468,6 +468,18 @@ fn main() {
                     detached_window::on_destroyed(app, label);
                 }
             }
+            // Terminal tab を持つ Detached Window を利用者が閉じようとしたら、閉じるのを止めて、Main Window の画面に
+            // タブを閉じるよう頼む（確認の Dialog は Main Window に出る。#609）
+            if let RunEvent::WindowEvent {
+                label,
+                event: WindowEvent::CloseRequested { api, .. },
+                ..
+            } = &event
+            {
+                if detached_term::on_close_requested(app, label) {
+                    api.prevent_close();
+                }
+            }
             if let RunEvent::Exit = event {
                 if let Some(s) = app.try_state::<AppState>() {
                     s.conns.close_all();
