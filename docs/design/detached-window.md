@@ -355,12 +355,12 @@ await invoke("db_attach", { tab: tab.id });
 - 殻（`detached_place.rs`）が、データのフォルダの `detached-windows.json` に書く（`browser-tabs.json` と同じ作り。自分だけが読めるファイルに、別の名前で書いてから置き換える）。新しい依存（`tauri-plugin-window-state` など）は足さない。
 - 中身は、Detached Window ごとに、持っているタブと、その Window の位置と大きさ（論理ピクセルの `x`・`y`・`width`・`height`。位置は枠を含む Window の左上、大きさは中身）。タブは、Browser tab と Database tab は id（`{"kind":"browser","id":…}`・`{"kind":"db","id":…}`）、Terminal tab はマシンと `kisui serve` のワークスペースの id（`{"kind":"term","machine":…,"workspace":…}`）。種類の名前は画面の `TabRef` と同じ。
 - **Detached Window のラベルは書かない。** 起動のたびに殻が作り直す。ファイルにラベルがあっても読まない。
-- 初めの案（Main Window の画面がタブの記録に足す）はやめた。Main Window が閉じると、Detached Window も閉じていく。そのときに届く知らせ（タブが Main Window に戻った）で、画面が「Detached Window にある」を消してしまう。終わり方（Main Window を閉じる・Cmd+Q）を見分けられるのは殻だけなので、殻が書く。
+- 初めの案（Main Window の画面がタブの記録に足す）はやめた。Main Window が閉じると、Detached Window も閉じていく。そのときに届く知らせ（タブが Main Window に戻った）で、画面が「Detached Window にある」を消してしまう。終わり方（Main Window を閉じる・アプリを終える）を見分けられるのは殻だけなので、殻が書く。
 
 ### いつ書くか
 
 - Window がタブを持った・手放した（移す・戻す）・タブを持った Window が閉じた・Detached Window が動いた・大きさが変わったとき。少し（0.5 秒）待って、まとめて書く。書くのは、そのときの Window の形を測ったもの（しまっている間は、その前に測れたもの）。
-- **アプリを終えるとき**（Main Window が閉じた・終える頼み `ExitRequested`）は、Detached Window を閉じる前に今の形を書き、そのあとは書かない。閉じていく Detached Window で、覚えたものを消さない。
+- **アプリを終えるとき**（Main Window が閉じた・終える頼み `ExitRequested`・終わる直前の `Exit`）は、Detached Window を閉じる前に今の形を書き、そのあとは書かない。閉じていく Detached Window で、覚えたものを消さない。macOS の Cmd+Q は、`ExitRequested` も Window の `Destroyed` も無く `Exit` だけが来るので、そこで書く（待っている書き込みは、スレッドごと終わるため）。
 - 利用者が Detached Window を閉じた（タブも閉じた）ときも、書き直す。書けずに残っても、次の起動でタブが無いので開かない（下）。
 
 ### 読むときに確かめること

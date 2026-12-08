@@ -508,11 +508,14 @@ fn main() {
             {
                 detached_place::on_window_changed(app, label);
             }
-            // アプリを終える（macOS の Cmd+Q など）。Detached Window が閉じていく前に、位置と大きさを書く
+            // アプリを終える頼み（Tauri の app.exit()・最後の Window が消えた）。Detached Window が閉じていく前に、位置と大きさを書く
             if let RunEvent::ExitRequested { .. } = &event {
                 detached_place::on_quit(app);
             }
             if let RunEvent::Exit = event {
+                // macOS の Cmd+Q（PredefinedMenuItem::quit）は、ExitRequested も Window の Destroyed も無く、ここにだけ来る。
+                // 待っている書き込みのスレッドごと終わるので、ここで書く（ほかの終わり方では、もう書いてあるので何もしない）
+                detached_place::on_quit(app);
                 if let Some(s) = app.try_state::<AppState>() {
                     s.conns.close_all();
                     if let Some(b) = app.try_state::<open_url::Forwards>() {

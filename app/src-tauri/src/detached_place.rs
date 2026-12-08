@@ -447,7 +447,7 @@ pub fn on_window_changed(app: &AppHandle, label: &str) {
     }
 }
 
-/// アプリを終える（main.rs。Main Window が閉じた・終える頼みが来た。Detached Window を閉じる前に呼ぶ）。今の形を書き、
+/// アプリを終える（main.rs。Main Window が閉じた・終える頼みが来た・終わる直前。Detached Window を閉じる前に呼ぶ）。今の形を書き、
 /// そのあとは書かない（閉じていく Detached Window で、覚えたものを消さない）。
 pub fn on_quit(app: &AppHandle) {
     save(app, true);
