@@ -14,7 +14,11 @@ import { tauriBrowser } from "./infrastructure/tauri/browser.ts";
 import { tauriClipboard } from "./infrastructure/tauri/clipboard.ts";
 import { tauriDbConfig } from "./infrastructure/tauri/dbConfig.ts";
 import { tauriDetachedPage } from "./infrastructure/tauri/detachedPage.ts";
-import { tauriTermRelay } from "./infrastructure/tauri/detachedTerm.ts";
+import {
+  tauriDetachedTerm,
+  tauriTermRelay,
+} from "./infrastructure/tauri/detachedTerm.ts";
+import type { DetachedTermOs } from "./features/terminal/detachedRelay.ts";
 import { tauriExportFile } from "./infrastructure/tauri/export.ts";
 import {
   listClipboardHistory,
@@ -61,12 +65,21 @@ document.documentElement.lang = lang();
 // この画面が、どの Window の画面か（Window のラベルで見分ける）
 const label = windowLabel();
 if (label !== undefined && isDetachedWindowLabel(label)) {
-  // Detached Window（detached_window.rs。#606）：Main Window から移したタブを 1 つ表示する。今出せるのは、内蔵ブラウザの
-  // タブのページ（#608）。ワークスペースとタブの状態と `kisui serve` への接続は Main Window の画面が持つので、
-  // 記録（store）も接続（shell）も渡さない。渡すのは、この Window にあるページについて殻に頼むことだけ
+  // Detached Window（detached_window.rs。#606）：Main Window から移したタブを 1 つ表示する。出せるのは、内蔵ブラウザの
+  // タブのページ（#608）と、Terminal tab（#609）。ワークスペースとタブの状態と `kisui serve` への接続は Main Window の画面が
+  // 持つので、記録（store）も接続（shell）も渡さない。渡すのは、この Window にあるタブについて殻に頼むことだけ
+  // （Terminal tab は、Main Window の画面に中継してもらう）
+  let term: DetachedTermOs | undefined;
+  try {
+    // ターミナル（coneko-term）は wasm を読み終えてから作る。読み込めなければ、Terminal tab は描かない（ページは出せる）
+    await init();
+    term = tauriDetachedTerm(label);
+  } catch (e) {
+    console.error("detached window: cannot load the terminal", e);
+  }
   const { DetachedWindowPage } = await import("./ui/detached-window/page.tsx");
   const page = tauriDetachedPage(label);
-  render(() => <DetachedWindowPage page={page} />, root);
+  render(() => <DetachedWindowPage page={page} term={term} />, root);
 } else if (label === POPUP_LABEL) {
   // kisui-terminal の外から開くクリップボードの履歴の Window（clipboard_popup.rs）。
   // 履歴の一覧だけを出す（ターミナルは使わない）。Dialog は透明で、カードの丸い角の外は地を塗らない

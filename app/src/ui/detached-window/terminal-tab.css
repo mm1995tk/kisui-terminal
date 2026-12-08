@@ -1,0 +1,37 @@
+/* Detached Window の Terminal tab（TerminalTab.tsx。#609）。ターミナルのカード（ui/modules/terminal/terminal.css）を、Window いっぱいに置く */
+.detached-terminal {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--gh-bg);
+}
+
+.detached-terminal > .terminal {
+  flex: 1;
+  min-height: 0;
+  border-top: none;
+}
+
+/* ターミナルでないペイン（動画・画像・PDF）は、この Window ではまだ描けない。場所だけ取り、1 行で伝える */
+.detached-extra {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  font-size: 12px;
+  color: var(--gh-text-muted);
+  text-align: center;
+  background: var(--gh-bg);
+}
+
+.detached-extra[hidden] {
+  display: none;
+}
+
+.detached-extra[data-active] {
+  outline: 1px solid var(--gh-border);
+  outline-offset: -1px;
+}
