@@ -144,23 +144,27 @@ export function DbTabView(props: {
   /**
    * 結果のタブを切り替えた・閉じたあとの、キーの行き先（#611）。結果が変わったら（Main Window ではその場で、Detached Window では
    * Main Window の画面から状態が返ってきたとき）、キーが消えた所にあれば（lost）、またはタブの列にあれば（tab）、選んだタブに
-   * 向ける。選んだタブが無ければ SQL の入力欄に向ける。利用者がほかの所にキーを移していたら、動かさない。
+   * 向ける。選んだタブが無ければ SQL の入力欄に向ける。キーが、頼んだときの要素から（消えずに）ほかへ移っていたら、動かさない
+   * （操作で結果が変わらなかったあとに、利用者が表をクリックしてからページを送った、など。印が残っていても、キーを奪わない）。
    */
-  let refocus: "tab" | "lost" | undefined;
+  let refocus: { kind: "tab" | "lost"; from: Element | null } | undefined;
   function refocusAfterChange(kind: "tab" | "lost") {
-    refocus = kind;
+    refocus = { kind, from: document.activeElement };
   }
   createEffect(
     on(
       () => props.run,
       () => {
-        const kind = refocus;
-        if (!kind) return;
+        const mark = refocus;
+        if (!mark) return;
         queueMicrotask(() => {
           refocus = undefined;
           const a = document.activeElement;
           const lost = !a || a === document.body || !a.isConnected;
-          if (!lost && (kind === "lost" || !data.contains(a))) return;
+          // 消えたのが、頼んだときにキーのあった要素か（ほかの所から消えたなら、利用者が移したあと）
+          const fromGone = !mark.from?.isConnected;
+          const move = lost ? fromGone : mark.kind === "tab" && a === mark.from;
+          if (!move) return;
           if (!data.isConnected || !focusSelectedTab(data)) input.focus();
         });
       },
