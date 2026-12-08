@@ -208,4 +208,26 @@ describe("createTermRelay", () => {
     assert.deepEqual(shell.closed, ["d1"]);
     dispose();
   });
+
+  it("この画面が読み込み直されたあと（どの Window がタブを持っているかを、中継が覚えていない）でも、閉じようとした Detached Window を、タブが無くなったら閉じる", async () => {
+    const shell = fakeOs();
+    const [sessions] = createSignal<Record<string, Session>>({});
+    const [workspaces] = createSignal<Record<string, Workspace[]>>({});
+    const dispose = createRoot((dispose) => {
+      const relay = createTermRelay({
+        os: shell.os,
+        sessions,
+        workspaces,
+        closeTab: async () => true,
+      });
+      assert.equal(relay.holder("m1", "w1"), undefined);
+      return dispose;
+    });
+    await settle();
+    // タブが移った知らせ（onTermDetached）は、読み込み直す前の画面に届いたきり。殻は、Window がタブを持っていると覚えている
+    shell.closeRequested();
+    await settle();
+    assert.deepEqual(shell.closed, ["d1"]);
+    dispose();
+  });
 });
