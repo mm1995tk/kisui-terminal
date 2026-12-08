@@ -391,7 +391,7 @@ export function createFeatures(deps: {
       closeTab: (id) => tabs.closeDbTab(id),
     });
   /**
-   * 今出している Terminal tab)（その Workspace の id・マシン・そのマシンの kisui serve のワークスペースの id）。
+   * 今出している Terminal tab（その Workspace の id・マシン・そのマシンの kisui serve のワークスペースの id）。
    * Browser tab・Database tab を出している間は、裏に Terminal tab が残っていても undefined（決め方は commands/tabWindow.ts の currentTabKind。コマンドの側と同じ）。
    */
   const shownTerminalTab = ():
