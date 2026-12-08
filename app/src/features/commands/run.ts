@@ -25,6 +25,8 @@ import type { Updates } from "../updates/store.ts";
 import type { WorkspaceContext } from "../workspace-context/store.ts";
 import type { Workspaces } from "../workspaces/controller.ts";
 import type { Step } from "../workspaces/rows.ts";
+import type { Detach } from "../workspaces/detach.ts";
+import type { TermRef } from "../workspaces/model.ts";
 import type { Tabs } from "../workspaces/tabs/controller.ts";
 import type { Command, CommandId } from "./commands.ts";
 import { currentTabKind, type TabKind } from "./tabWindow.ts";
@@ -97,6 +99,14 @@ const PAGE_OPS: Record<
   "browser.login": "login",
 };
 
+/** フォーカスしている Terminal tab（マシンと、そのマシンのワークスペース）を指す、タブの記録の形。 */
+const termRef = (f: { target: string; id: string }): TermRef => ({
+  kind: "term",
+  target: f.target,
+  ws: f.id,
+  title: "",
+});
+
 /** 内蔵ブラウザのコマンドか。 */
 const isBrowserCommand = (id: CommandId): id is BrowserCommandId =>
   id.startsWith("browser.");
@@ -108,6 +118,8 @@ export type CommandRunner = ReturnType<typeof createCommandRunner>;
 export function createCommandRunner(deps: {
   workspaces: Workspaces;
   tabs: Tabs;
+  /** タブを Detached Window へ移す・戻す（#614） */
+  detach: Pick<Detach, "toggle" | "reveal" | "shown">;
   terminals: Terminals;
   browserTabs: BrowserTabs;
   pages: Pages;
@@ -315,6 +327,13 @@ export function createCommandRunner(deps: {
       cannot(T("cannot.pane.none.title"), T("cannot.pane.none.text"));
       return;
     }
+    // フォーカスしている Terminal tab を Detached Window に出している間は、Main Window からはそのペインが見えない。
+    // ペインの操作（Cmd+W・Cmd+D・リサイズモードなど）は、見えないペインを動かさないよう止めて、Detached Window を前に出す
+    // （その Window で、同じ操作ができる。#614）
+    if (c.id.startsWith("pane.") && f && deps.terminals.termDetached()) {
+      deps.detach.reveal(termRef(f));
+      return;
+    }
     // ページのタブ（ブラウザのタブ・DB のタブ）を出している間のペインの操作は、まずグリッドに戻す（見えないペインは動かさない）。
     // ペインを閉じる（Cmd+W・設定の Shortcut の pane.close）は、戻すだけで閉じない（どのペインが閉じるか見えないまま閉じないため）
     if (
@@ -515,7 +534,17 @@ export function createCommandRunner(deps: {
         const kind = shownKind();
         if (!kind)
           cannot(T("cannot.tabWindow.title"), T("cannot.tabWindow.noTab"));
+        // Detached Window に出している Terminal tab の Dialog は、その Window にある（Main Window では、見えないペインを操作しない。#614）
+        else if (kind === "terminal" && f && deps.terminals.termDetached())
+          deps.detach.reveal(termRef(f));
         else ui.openTabWindow(kind);
+        break;
+      }
+      case "tab.detach": {
+        // 今出しているタブを、Detached Window へ移す。もう Detached Window にあるタブなら、Main Window へ戻す（#614）
+        const t = deps.detach.shown();
+        if (!t) cannot(T("cannot.detach.title"), T("cannot.detach.noTab"));
+        else deps.detach.toggle(t);
         break;
       }
       case "machine.dialog":

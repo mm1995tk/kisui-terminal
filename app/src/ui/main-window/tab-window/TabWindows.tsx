@@ -7,7 +7,8 @@ import { createEffect, Match, Switch, type JSX } from "solid-js";
 
 import type { TabKind } from "../../../features/commands/tabWindow.ts";
 import type { Terminals } from "../../../features/terminal/controller.ts";
-import { TerminalWindow } from "./TerminalWindow.tsx";
+import { TerminalWindow } from "../../modules/terminal/TerminalWindow.tsx";
+import { openKeyList } from "../commands/KeyListDialog.tsx";
 import { DbWindow } from "./DbWindow.tsx";
 import { BrowserWindow } from "./BrowserWindow.tsx";
 
@@ -30,6 +31,8 @@ export function TabWindows(props: {
   labelOf: (target: string) => string;
   /** マシンにつながっているか */
   connected: (target: string) => boolean;
+  /** 今出しているタブを、Detached Window へ移す・戻す（#614） */
+  onDetach: () => void;
   /** macOS か */
   mac: boolean;
   /** サイドバーの DB のタブの木にキーを向ける */
@@ -61,6 +64,8 @@ export function TabWindows(props: {
             props.onResizeMode();
           }}
           onCancel={(acted) => props.onClose(acted)}
+          onDetach={props.onDetach}
+          onHelp={() => openKeyList("termWindow")}
         />
       </Match>
       <Match when={props.open === "db"}>
@@ -70,6 +75,7 @@ export function TabWindows(props: {
           connected={props.connected}
           mac={props.mac}
           onFocusTree={props.onFocusDbTree}
+          onDetach={props.onDetach}
           onClose={props.onClose}
         />
       </Match>
@@ -77,6 +83,7 @@ export function TabWindows(props: {
         <BrowserWindow
           shown={props.shownBrowserTab}
           run={props.runBrowser}
+          onDetach={props.onDetach}
           onClose={props.onClose}
         />
       </Match>

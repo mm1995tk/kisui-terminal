@@ -76,6 +76,11 @@ export function createTabs(deps: {
   focusTerminal: () => void;
   /** 閉じているサイドバーを開ける（タブの名前の入力欄を出す前） */
   revealSidebar: () => void;
+  /**
+   * タブが Detached Window（#606）にあれば、その Window を前に出す（#614）。サイドバーでタブを押したときに呼ぶ
+   * （すでに出しているタブをもう一度押したときも、Window を前に出す）。渡さなければ、何もしない
+   */
+  revealDetached?: (ref: TabRef) => void;
 }) {
   const { setFocusError, focusTerminal } = deps;
   const { sessions, states, workspaces, labelOf } = deps.sessions;
@@ -156,7 +161,9 @@ export function createTabs(deps: {
     const ref = gws()
       .list.find((g) => g.id === gid)
       ?.tabs.find((r) => refKey(r) === key);
-    if (ref) activateTab(gid, ref);
+    if (!ref) return;
+    activateTab(gid, ref);
+    deps.revealDetached?.(ref);
   }
 
   /** サイドバーのタブの行の ✕。ブラウザのタブはそのページを閉じ、ターミナルのタブはそのターミナルを終わらせる。 */

@@ -33,6 +33,16 @@ export const ja: Record<Key, string> = {
   "leader.tab.rename": "Rename this tab",
   "leader.tab.moveTo": "Move this tab to another workspace",
   "leader.tab.window": "Actions for this tab",
+  "leader.tab.detach":
+    "Move this tab to a Detached Window / back to the Main Window",
+  "leader.tab.attach": "Move this tab back to the Main Window",
+  "cannot.detach.title": "このタブは移せません",
+  "cannot.detach.noTab":
+    "タブを出していません。タブは、リーダーの n で作れます。",
+  "cannot.detach.offline":
+    "このタブのマシンにつながっていないので、別の Window には出せません。先につないでください。",
+  "err.detach": "タブを Detached Window に移せませんでした",
+  "err.attach": "タブを Main Window に戻せませんでした",
   "leader.direct.group": "Shortcuts only",
   "cannot.tabWindow.title": "このタブのダイアログはありません",
   "cannot.tabWindow.noTab":
@@ -336,6 +346,9 @@ export const ja: Record<Key, string> = {
   "sidebar.noFocus": "ワークスペースを選んでいません",
   "sidebar.tabsOf": "{title} のタブ",
   "sidebar.incognito": "シークレット",
+  "sidebar.detached": "Detached",
+  "sidebar.detached.tip":
+    "このタブは Detached Window に出しています。選ぶと、その Window が前に出ます（リーダーの d で戻す）",
   "sidebar.proxied": "プロキシ",
   "sidebar.proxied.tip":
     "このタブの HTTP・HTTPS は、記録するプロキシを通っています（リーダーの x s でやめる）",
@@ -603,6 +616,12 @@ export const ja: Record<Key, string> = {
   "termWindow.keys.close": "close",
   "termWindow.keys.zoom": "zoom",
   "termWindow.keys.resize": "resize",
+  "termWindow.keys.detach": "detach",
+  "termWindow.keys.attach": "attach",
+  "dbWindow.keys.detach": "detach",
+  "dbWindow.keys.attach": "attach",
+  "browserWindow.keys.detach": "detach",
+  "browserWindow.keys.attach": "attach",
   "termWindow.keys.splitDir": "split direction",
   "termWindow.keys.splitCancel": "cancel",
   "termWindow.foot.pane": "選んでいるペイン",
@@ -621,6 +640,12 @@ export const ja: Record<Key, string> = {
   "place.termWindow.swap": "Swap the selected pane with its neighbor",
   "place.termWindow.close": "Close the selected pane",
   "place.termWindow.zoom": "Show only the focused pane / restore",
+  "place.termWindow.detach":
+    "Move this tab to a Detached Window / back to the Main Window",
+  "place.dbWindow.detach":
+    "Move this tab to a Detached Window / back to the Main Window",
+  "place.browserWindow.detach":
+    "Move this tab to a Detached Window / back to the Main Window",
   "place.termWindow.resize": "Close the dialog and enter resize mode",
   "dbWindow.label": "この DB のタブの結果のタブ",
   "dbWindow.list": "結果のタブ",
@@ -978,6 +1003,8 @@ export const ja: Record<Key, string> = {
   "terminal.label": "ターミナル",
   "terminal.others": "ほかに {n} つを隠している（{key} で戻す）",
   "terminal.detached": "このタブは Detached Window に出しています",
+  "terminal.detachedResize":
+    "リサイズモード：h j k l で境目を動かし、Tab で境目を選び、= で戻し、Esc で出ます",
   "terminal.detachedPane":
     "このペインは Detached Window に出せません。見るには、タブを Main Window に戻してください。",
   "leader.label": "Leader",

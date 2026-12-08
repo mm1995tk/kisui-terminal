@@ -5,6 +5,7 @@ import { after, before, describe, it } from "node:test";
 import {
   afterKeyUp,
   childrenAt,
+  detachedLeader,
   helpRows,
   interceptKeys,
   IDLE,
@@ -149,6 +150,7 @@ describe("コマンドの表", () => {
       "n",
       "m",
       "a",
+      "d",
       "x",
       "x p",
       "x c",
@@ -182,11 +184,11 @@ describe("コマンドの表", () => {
     ]);
   });
 
-  it("旧 d のグループ（DB のタブの操作）は木に無い（#458）。d は何も動かさずリーダーを出る。DB のタブの操作のコマンドは木の外に残り、設定の Shortcut で使える", () => {
+  it("旧 d のグループ（DB のタブの操作）は木に無い（#458）。d は Detached Window へ移す・戻す葉（#614）。DB のタブの操作のコマンドは木の外に残り、設定の Shortcut で使える", () => {
     for (const mac of [MAC, LINUX]) {
       for (const k of ["t", "r", "e", "h", "s", "j", "]", "x", "p"]) {
         const r = press(mac, [LEADER_KEY(mac), key("d"), key(k)]);
-        assert.deepEqual(r.runs, [], k);
+        assert.deepEqual(r.runs, [{ id: "tab.detach" }], k);
         assert.equal(r.state.leader, null);
       }
     }
@@ -757,9 +759,9 @@ describe("リーダーの案内（menuRows）", () => {
       const r = press(mac, [LEADER_KEY(mac), key("n")]);
       assert.deepEqual(r.runs, [{ id: "workspace.switch", arg: "newTab" }]);
       assert.equal(r.state.leader, null);
-      // d n は何も動かさず、リーダーを出る
+      // d は葉（#614）。押すと動いてリーダーを出る
       const d = press(mac, [LEADER_KEY(mac), key("d"), key("n")]);
-      assert.deepEqual(d.runs, []);
+      assert.deepEqual(d.runs, [{ id: "tab.detach" }]);
       assert.equal(d.state.leader, null);
     }
     const ids = (list: Node[]): string[] =>
@@ -1288,5 +1290,39 @@ describe("設定で足す Shortcut（[gui.shortcuts]）", () => {
         (k) => k.ctrl && k.alt && k.key === "n" && !k.enter,
       ),
     );
+  });
+});
+
+describe("Detached Window のリーダー（#614）", () => {
+  const ENV: Partial<Env> = { tree: detachedLeader(true), shortcuts: false };
+
+  it("w t n は Main Window で切り替える頼み、d はタブを戻す、a は Dialog。それ以外のキーは何も動かさず出る", () => {
+    for (const mac of [MAC, LINUX]) {
+      const run = (k: string) =>
+        press(mac, [LEADER_KEY(mac), key(k)], ENV).runs;
+      assert.deepEqual(run("w"), [{ id: "workspace.switch" }]);
+      assert.deepEqual(run("t"), [{ id: "workspace.switch", arg: "tab" }]);
+      assert.deepEqual(run("n"), [{ id: "workspace.switch", arg: "newTab" }]);
+      assert.deepEqual(run("d"), [{ id: "tab.detach" }]);
+      assert.deepEqual(run("a"), [{ id: "tab.window" }]);
+      assert.deepEqual(run("x"), []);
+    }
+  });
+
+  it("Terminal tab でないタブには、a が無い", () => {
+    const tree = detachedLeader(false);
+    const r = press(LINUX, [LEADER_KEY(LINUX), key("a")], { tree });
+    assert.deepEqual(r.runs, []);
+    assert.equal(
+      menuRows([], LINUX, tree).some((m) => m.keys === "a"),
+      false,
+    );
+  });
+
+  it("リーダーを通さない Shortcut は受けない（shortcuts が偽）。リーダーのキーは受ける", () => {
+    const r = press(MAC, [key("w", "m")], ENV);
+    assert.deepEqual(r.runs, []);
+    assert.equal(r.passed.length, 1);
+    assert.deepEqual(press(MAC, [LEADER_KEY(MAC)], ENV).state.leader, []);
   });
 });

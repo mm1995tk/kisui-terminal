@@ -2,8 +2,9 @@
 // Window いっぱいに描く。kisui serve とのやりとりは、Main Window の画面に中継してもらう（features/terminal/detachedTerminal.ts）。
 //
 // この Window でできるのは、そのタブの中で完結する操作：キー入力・貼り付け・大きさの変更、ペインを分ける・閉じる・
-// フォーカスしているペインだけを出す（Main Window と同じ Shortcut。features/terminal/detachedKeys.ts）、ペインを押して
-// キーを向ける、Pane border をドラッグして動かす。リーダーと、ターミナルでないペイン（動画・画像・PDF）の中身は、まだ無い。
+// フォーカスしているペインだけを出す・リサイズモード（Main Window と同じ Shortcut。features/terminal/detachedKeys.ts）、ペインを押して
+// キーを向ける、Pane border をドラッグして動かす。リーダーの `a`（Actions for this tab）で、ペインを移す・入れ替える・
+// リサイズモードに入る（#614）。ターミナルでないペイン（動画・画像・PDF）の中身は、まだ無い。
 import {
   createEffect,
   createSignal,
@@ -19,11 +20,14 @@ import {
   detachedTabKey,
   type DetachedTabOp,
 } from "../../features/terminal/detachedKeys.ts";
+import { createDetachedPanes } from "../../features/terminal/detachedPanes.ts";
 import { createDetachedTerminal } from "../../features/terminal/detachedTerminal.ts";
 import { T } from "../../i18n/index.ts";
 import { TerminalEnvContext } from "../modules/terminal/env.ts";
 import { startTerminalFocus } from "../modules/terminal/startTerminalFocus.ts";
 import { TerminalGrid } from "../modules/terminal/TerminalGrid.tsx";
+import { TerminalWindow } from "../modules/terminal/TerminalWindow.tsx";
+import type { TabControl } from "./tabControl.ts";
 import { detachedTerminalEnv } from "./terminalEnv.ts";
 import "./terminal-tab.css";
 
@@ -77,9 +81,11 @@ function listenTabKeys(
   hasTab: () => boolean,
   run: (op: DetachedTabOp) => void,
   focusActive: () => void,
+  blocked: () => boolean,
 ): () => void {
   const onKey = (e: KeyboardEvent) => {
-    if (!hasTab()) return;
+    // Dialog・リサイズモードの間は、Dialog とリーダー（keys.ts）のキーに任せる
+    if (!hasTab() || blocked()) return;
     const op = detachedTabKey(e, IS_MAC);
     if (op === null) return;
     // kisui-terminal のキーは、ターミナルのプログラムに渡さない
@@ -110,19 +116,30 @@ function listenTabKeys(
 }
 
 /** この Window にある Terminal tab。タブを持っていない Window では、何も出さない。 */
-export function TerminalTab(props: { os: DetachedTermOs }): JSX.Element {
+export function TerminalTab(props: {
+  os: DetachedTermOs;
+  /** Main Window に、このタブを戻してもらう（Dialog の d） */
+  onAttach: () => void;
+  /** キーの処理（keys.ts）に、この中身の状態を渡す */
+  bind: (c: TabControl | undefined) => void;
+}): JSX.Element {
   const term = createDetachedTerminal({ os: props.os });
   // TermGroup は signal ではないので、中身を読むたびに group() を呼ぶ（並びが変わると、読み直される）
   const group = term.group;
   // フォーカスしているペインだけを出しているか（この画面だけで持つ。Main Window の同じ状態とは別）
-  const [zoomOn, setZoomOn] = createSignal(false);
-  const count = () => {
-    const g = group();
-    return g ? g.list.length + g.extras.length : 0;
-  };
-  const zoomed = () => zoomOn() && count() > 1;
   /** キーを向けているペインにキーを向ける関数（TerminalGrid から受け取る） */
   let focusActive: () => void = () => {};
+  const panes = createDetachedPanes({
+    group,
+    focusActive: () => focusActive(),
+  });
+  // ペインの Dialog（リーダーの a）が出ているか
+  const [dialog, setDialog] = createSignal(false);
+  const closeDialog = () => {
+    setDialog(false);
+    // 開く前にキーがあったペインは、閉じた・隠したペインのことがある。今のペインにキーを向ける
+    queueMicrotask(() => focusActive());
+  };
   let root: HTMLDivElement | undefined;
 
   focusWhenShown(
@@ -136,19 +153,17 @@ export function TerminalTab(props: { os: DetachedTermOs }): JSX.Element {
     if (!g) return;
     switch (op.kind) {
       case "split":
-        // 隠しているペインがあれば先に戻す（足したペインが見えないままになるため）
-        setZoomOn(false);
-        void g.add(op.dir).then((ok) => {
-          if (ok) focusActive();
-        });
+        void panes.splitPane(op.dir);
         return;
       case "close":
         // 最後のターミナルを閉じると、kisui serve がタブごと閉じ、Main Window の画面がこの Window を閉じる
         g.closeActive();
         return;
       case "zoom":
-        if (count() > 1) setZoomOn((v) => !v);
-        focusActive();
+        if (!panes.setZoom()) focusActive();
+        return;
+      case "resize":
+        panes.setResizeMode(!panes.resizing());
         return;
     }
   }
@@ -160,9 +175,25 @@ export function TerminalTab(props: { os: DetachedTermOs }): JSX.Element {
         () => group() !== undefined,
         run,
         () => focusActive(),
+        () => dialog() || panes.resizing(),
       ),
     );
   });
+  // この Window が Terminal tab を持っている間だけ、キーの処理に渡す（持っていなければ、ほかの種類のタブの登録を上書きしない）
+  createEffect(() => {
+    if (group() === undefined) {
+      props.bind(undefined);
+      return;
+    }
+    props.bind({
+      modal: dialog,
+      resizing: panes.resizing,
+      resizeKey: panes.resizeKey,
+      openWindow: () => setDialog(true),
+      refocus: () => focusActive(),
+    });
+  });
+  onCleanup(() => props.bind(undefined));
 
   return (
     <Show when={group() !== undefined}>
@@ -194,12 +225,34 @@ export function TerminalTab(props: { os: DetachedTermOs }): JSX.Element {
             onActivateExtra={(x) => group()?.activateExtra(x)}
             onCloseExtra={(x) => group()?.closeExtra(x)}
             onLeaveExtra={() => focusActive()}
-            zoomed={zoomed()}
+            zoomed={panes.zoomed()}
+            litBorder={panes.litBorder()}
             onBorder={(k, r) => group()?.setBorder(k, r)}
             onActivate={(i) => group()?.setActive(i)}
             focusRef={(f) => (focusActive = f)}
           />
         </TerminalEnvContext.Provider>
+        <Show when={panes.resizing()}>
+          <p class="detached-resize-hint" role="status">
+            {T("terminal.detachedResize")}
+          </p>
+        </Show>
+        <Show when={dialog()}>
+          <TerminalWindow
+            terminals={panes}
+            detached
+            onDetach={props.onAttach}
+            onFocusPane={(id) => {
+              panes.focusPane(id);
+              closeDialog();
+            }}
+            onResize={() => {
+              closeDialog();
+              panes.setResizeMode(true);
+            }}
+            onCancel={() => closeDialog()}
+          />
+        </Show>
       </div>
     </Show>
   );

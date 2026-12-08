@@ -24,6 +24,7 @@ const meta = {
   args: {
     shown: () => page,
     run: fn(),
+    onDetach: fn(),
     onClose: fn(),
   },
   // `?` の一覧は、アプリと同じく、Dialog の上に重ねて出す

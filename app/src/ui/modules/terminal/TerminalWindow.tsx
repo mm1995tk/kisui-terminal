@@ -14,7 +14,7 @@ import {
   CardTitle,
 } from "../../components/Card.tsx";
 import { KeyFooter } from "../../components/KeyFooter.tsx";
-import { openKeyList } from "../commands/KeyListDialog.tsx";
+import "../../components/card.css";
 import {
   splitDirKey,
   terminalWindowFooter,
@@ -58,6 +58,12 @@ export function TerminalWindow(props: {
     | "setZoom"
     | "canZoom"
   >;
+  /** このタブが Detached Window にあるか（Detached Window の Dialog。`d` の名前が、戻す操作になる。#614） */
+  detached?: boolean;
+  /** このタブを、Detached Window へ移す（Detached Window にあるなら、Main Window へ戻す。Dialog は閉じてから呼ぶ。#614） */
+  onDetach: () => void;
+  /** この Dialog のキーの一覧（`?`）を出す。渡さなければ、何もしない（キーの一覧の Dialog は Main Window の画面にある） */
+  onHelp?: () => void;
   /** マシンの色（今フォーカスがあるペインの印に使う） */
   accent?: string;
   /** 選んだペインにフォーカスを移して閉じる（Enter・ダブルクリック） */
@@ -93,6 +99,7 @@ export function TerminalWindow(props: {
           (d) => props.terminals.paneNeighbor(id, d) !== undefined,
         ),
       canZoom: props.terminals.canZoom(),
+      detached: !!props.detached,
     });
   });
 
@@ -154,8 +161,12 @@ export function TerminalWindow(props: {
       case "resize":
         props.onResize();
         break;
+      case "detach":
+        props.onCancel(acted);
+        props.onDetach();
+        break;
       case "help":
-        openKeyList("termWindow");
+        props.onHelp?.();
         break;
     }
   }

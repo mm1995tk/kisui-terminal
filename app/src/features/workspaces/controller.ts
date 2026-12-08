@@ -59,6 +59,7 @@ import {
   type Gws,
   type GwsState,
   type Lists,
+  type TabRef,
 } from "./model.ts";
 import { loadOrder } from "./order.ts";
 import {
@@ -99,6 +100,8 @@ export function createWorkspaces(deps: {
   revealSidebar: () => void;
   /** ターミナルのタブ（マシンのワークスペース）を、プロキシ（#409）に通しているか（タブの行に札を出す） */
   proxiedTerm: (target: string, ws: WorkspaceId) => boolean;
+  /** タブを、Detached Window に出しているか（#614。タブの行に印を出す）。渡さなければ、出していない */
+  detached?: (ref: TabRef) => boolean;
 }) {
   const { store, setFocusError, focusTerminal, closeTabView } = deps;
   const {
@@ -473,6 +476,7 @@ export function createWorkspaces(deps: {
       colorOf: (t) => colors()[t] ?? MACHINE_COLORS[0],
       healthOf: (t) => health(states()[t]),
       proxiedTerm: deps.proxiedTerm,
+      detached: deps.detached,
     }),
   );
   /** つながって一覧が分かっているマシンの、ワークスペース（ターミナルのタブ）の一覧（reconcile に渡す形）。 */

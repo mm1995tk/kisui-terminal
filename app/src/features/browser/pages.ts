@@ -480,7 +480,7 @@ export function createPages(deps: {
         // ページが Detached Window へ移った・Main Window へ戻った（#608）。出す場所（BrowserArea）が、ページを置くかを決める
         await onTabDetached((e) =>
           setTabs((t) =>
-            updateTab(t, e.tab, { detached: e.detached || undefined }),
+            updateTab(t, e.tab, { detached: e.label ?? undefined }),
           ),
         ),
       );

@@ -31,6 +31,16 @@ export const en = {
   "leader.tab.rename": "Rename this tab",
   "leader.tab.moveTo": "Move this tab to another workspace",
   "leader.tab.window": "Actions for this tab",
+  "leader.tab.detach":
+    "Move this tab to a Detached Window / back to the Main Window",
+  "leader.tab.attach": "Move this tab back to the Main Window",
+  "cannot.detach.title": "Cannot move this tab",
+  "cannot.detach.noTab":
+    "No tab is shown. Press n after the leader to create one.",
+  "cannot.detach.offline":
+    "The machine of this tab is not connected, so the tab cannot be shown in another window. Connect it first.",
+  "err.detach": "Could not move the tab to a Detached Window",
+  "err.attach": "Could not move the tab back to the Main Window",
   "leader.direct.group": "Shortcuts only",
   "cannot.tabWindow.title": "This tab has no dialog",
   "cannot.tabWindow.noTab":
@@ -333,6 +343,9 @@ export const en = {
   "sidebar.noFocus": "No workspace selected",
   "sidebar.tabsOf": "Tabs of {title}",
   "sidebar.incognito": "Private",
+  "sidebar.detached": "Detached",
+  "sidebar.detached.tip":
+    "This tab is shown in a Detached Window. Selecting it brings that window to the front (leader d moves it back)",
   "sidebar.proxied": "Proxy",
   "sidebar.proxied.tip":
     "The HTTP and HTTPS of this tab go through the recording proxy (leader x s stops it)",
@@ -602,6 +615,12 @@ export const en = {
   "termWindow.keys.close": "close",
   "termWindow.keys.zoom": "zoom",
   "termWindow.keys.resize": "resize",
+  "termWindow.keys.detach": "detach",
+  "termWindow.keys.attach": "attach",
+  "dbWindow.keys.detach": "detach",
+  "dbWindow.keys.attach": "attach",
+  "browserWindow.keys.detach": "detach",
+  "browserWindow.keys.attach": "attach",
   "termWindow.keys.splitDir": "split direction",
   "termWindow.keys.splitCancel": "cancel",
   "termWindow.foot.pane": "Selected pane",
@@ -620,6 +639,12 @@ export const en = {
   "place.termWindow.swap": "Swap the selected pane with its neighbor",
   "place.termWindow.close": "Close the selected pane",
   "place.termWindow.zoom": "Show only the focused pane / restore",
+  "place.termWindow.detach":
+    "Move this tab to a Detached Window / back to the Main Window",
+  "place.dbWindow.detach":
+    "Move this tab to a Detached Window / back to the Main Window",
+  "place.browserWindow.detach":
+    "Move this tab to a Detached Window / back to the Main Window",
   "place.termWindow.resize": "Close the dialog and enter resize mode",
   "dbWindow.label": "Result tabs of this database tab",
   "dbWindow.list": "Result tabs",
@@ -980,6 +1005,8 @@ export const en = {
   "terminal.label": "Terminal",
   "terminal.others": "{n} more hidden ({key} to restore)",
   "terminal.detached": "This tab is shown in a Detached Window",
+  "terminal.detachedResize":
+    "Resize mode: h j k l move the border, Tab picks a border, = resets it, Esc leaves",
   "terminal.detachedPane":
     "This pane cannot be shown in a Detached Window. Move the tab back to the Main Window to see it.",
   "leader.label": "Leader",

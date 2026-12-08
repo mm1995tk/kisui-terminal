@@ -811,14 +811,14 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     f.pages.submitUrlBar(tab.id, "https://example.com/");
     await settle();
     assert.equal(f.pages.shownBrowserTab()?.detached, undefined);
-    for (const h of detached) h({ tab: tab.id, detached: true });
+    for (const h of detached) h({ tab: tab.id, label: "detached-1" });
     assert.equal(f.pages.shownBrowserTab()?.id, tab.id);
-    assert.equal(f.pages.shownBrowserTab()?.detached, true);
-    for (const h of detached) h({ tab: tab.id, detached: false });
+    assert.equal(f.pages.shownBrowserTab()?.detached, "detached-1");
+    for (const h of detached) h({ tab: tab.id, label: null });
     assert.equal(f.pages.shownBrowserTab()?.id, tab.id);
     assert.equal(f.pages.shownBrowserTab()?.detached, undefined);
     // もう無いタブの知らせは、何も変えない
-    for (const h of detached) h({ tab: "nope", detached: true });
+    for (const h of detached) h({ tab: "nope", label: "detached-1" });
     assert.equal(f.browserTabs.tabs().tabs.length, 1);
   });
 
@@ -833,7 +833,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     const tab = f.pages.shownBrowserTab()!;
     f.pages.submitUrlBar(tab.id, "https://example.com/");
     await settle();
-    for (const h of detached) h({ tab: tab.id, detached: true });
+    for (const h of detached) h({ tab: tab.id, label: "detached-1" });
     for (const h of closed) h({ tab: tab.id });
     await settle();
     assert.equal(f.pages.shownBrowserTab(), undefined);

@@ -43,6 +43,7 @@ export type CommandId =
   | "tab.rename"
   | "tab.moveTo"
   | "tab.window"
+  | "tab.detach"
   | "machine.dialog"
   | "clipboard.history"
   | "workspaceContext.open"
@@ -382,6 +383,9 @@ export const LEADER: Node[] = [
     { id: "tab.window" },
     { shortcut: { mac: "Cmd+Shift+P", other: "Ctrl+Shift+P" } },
   ),
+  // 今出しているタブを、別の Window（Detached Window。#606）へ移す。もう Detached Window にあるタブなら、Main Window へ戻す
+  // （同じ操作で行き来する。#614。detach の d）。Detached Window でも同じキー（DETACHED_LEADER）で、そのタブを Main Window へ戻す
+  leaf("d", T("leader.tab.detach"), { id: "tab.detach" }),
   // プロキシ（#409。今のタブの HTTP・HTTPS の通信を記録して見る。pro**x**y の x。p は #457 までペインのグループだった字）。パネルの中だけで使う操作は、場所のキー（placeKeys.ts の proxy）
   group("x", T("leader.proxy.group"), [
     leaf("p", T("leader.proxy.panel"), { id: "proxy.panel" }),
@@ -450,6 +454,31 @@ export const LEADER: Node[] = [
   ]),
   leaf("?", T("help.keys"), { id: "help.keys" }),
 ];
+
+/**
+ * Detached Window（タブを 1 つ表示する別の Window。#606）のリーダーの木（#614）。Main Window のリーダー（LEADER）と同じキーで、
+ * その Window にあるタブに行える操作だけを並べる。Detached Window には、ワークスペースの一覧もサイドバーも無いので：
+ * - `w` `t` `n`（ワークスペースやタブを切り替える・作る）は、Main Window を前に出して、そこで Workspace switcher を開く。
+ * - `d` は、このタブを Main Window へ戻す。
+ * - `a` は、Terminal tab のペインの Dialog（Actions for this tab）。ペインを移る・入れ替える・リサイズモードに入るのも、ここのキーでする。
+ *   ほかの種類のタブ（Browser tab・Database tab）の Dialog は、この Window には無い（actions が false）。
+ * 動かすのは Detached Window の画面の側で、コマンドの id は Main Window と同じものを使う。
+ * 文は i18n の表から引く（言語は起動時に決まる）。
+ */
+export function detachedLeader(actions: boolean): Node[] {
+  return [
+    leaf("w", T("leader.ws.switch"), { id: "workspace.switch" }),
+    leaf("t", T("leader.tab.switch"), { id: "workspace.switch", arg: "tab" }),
+    leaf("n", T("leader.tab.create"), {
+      id: "workspace.switch",
+      arg: "newTab",
+    }),
+    ...(actions
+      ? [leaf("a", T("leader.tab.window"), { id: "tab.window" })]
+      : []),
+    leaf("d", T("leader.tab.attach"), { id: "tab.detach" }),
+  ];
+}
 
 /** 内蔵ブラウザのコマンド（SHORTCUT_ONLY_BROWSER）を使えるか。設定で有効にしたときだけ、画面（ui/main-window/page.tsx）が true にする。 */
 let browserEnabled = false;
@@ -541,10 +570,14 @@ export interface MenuRow {
  * 案内に出す行。この OS で出さないもの（hideInMenuOn）は除き、range が同じ葉の並びは 1 行にまとめる。
  * `?` の一覧（helpRows）は、この OS で出さないものも含めて全部出す（range のまとめ方は同じ）。
  */
-export function menuRows(path: Path, mac: boolean): MenuRow[] {
+export function menuRows(
+  path: Path,
+  mac: boolean,
+  root: Node[] = LEADER,
+): MenuRow[] {
   const out: MenuRow[] = [];
   let lastRange: string | undefined;
-  for (const n of childrenAt(path) ?? []) {
+  for (const n of childrenAt(path, root) ?? []) {
     if (mac && n.hideInMenuOn === "mac") continue;
     const range = n.type === "leaf" ? n.range : undefined;
     if (range) {
@@ -864,6 +897,10 @@ export interface Env {
   inPane: boolean;
   /** 内蔵ブラウザのタブを出している（shortcutInBrowser の Shortcut を受ける条件。リサイズモードの中は受けない） */
   browser?: boolean;
+  /** リーダーの木。省くと Main Window のもの（LEADER）。Detached Window は、その Window でできる操作だけの木（detachedLeader）を渡す */
+  tree?: Node[];
+  /** 偽なら、リーダーを通さない Shortcut を受けない（リーダーのキーだけを受ける）。省くと受ける。Detached Window は、自分の Shortcut の受け方を持つ */
+  shortcuts?: boolean;
 }
 
 /** route の結果。consume なら、呼んだ側は preventDefault と stopPropagation をして、ターミナルに送らない。 */
@@ -891,6 +928,7 @@ export function route(state: RouterState, e: KeyLike, env: Env): Routed {
       ? { consume: true, state }
       : { consume: true, state: { leader: [], swallow: false } };
   }
+  if (env.shortcuts === false) return { consume: false, state };
   for (const { spec, entry } of shortcuts(env.mac)) {
     if (!matchSpec(e, spec)) continue;
     if (entry.inBrowser && (!env.browser || env.resizeMode)) continue;
@@ -917,7 +955,7 @@ function inLeader(
     state: { leader: null, swallow: true },
   };
   if (isModifierOnly(e)) return stay;
-  const list = childrenAt(path) ?? [];
+  const list = childrenAt(path, env.tree) ?? [];
   const node = nodeFor(list, e);
   const leafNode = node?.type === "leaf" ? node : undefined;
   // 押しっぱなしの繰り返しは、続けて押せる葉のほかは捨てる（出ない。入るときのキーの繰り返しで、すぐ出てしまわないように）

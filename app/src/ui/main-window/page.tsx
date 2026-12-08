@@ -476,6 +476,7 @@ function MainWindow(props: {
         connected={(t) => sessions.states()[t]?.kind === "connected"}
         mac={IS_MAC}
         onFocusDbTree={() => focusUi.focusDbTree()}
+        onDetach={() => commands.runCommand({ id: "tab.detach" })}
         shownBrowserTab={pages.shownBrowserTab}
         runBrowser={commands.runBrowserOn}
       />

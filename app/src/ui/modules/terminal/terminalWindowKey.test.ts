@@ -53,6 +53,7 @@ describe("ターミナルのタブの Dialog のキー", () => {
     assert.deepEqual(terminalWindowKey(key("x")), { kind: "close" });
     assert.deepEqual(terminalWindowKey(key("z")), { kind: "zoom" });
     assert.deepEqual(terminalWindowKey(key("r")), { kind: "resize" });
+    assert.deepEqual(terminalWindowKey(key("d")), { kind: "detach" });
     assert.deepEqual(terminalWindowKey(key("?", { shiftKey: true })), {
       kind: "help",
     });
@@ -113,6 +114,7 @@ describe("terminalWindowFooter（Dialog の Key footer の今効く操作。#488
     empty: false,
     swappable: true,
     canZoom: true,
+    detached: false,
   };
   const shown = (rows: FooterRow[]) =>
     rows.map((r) => [r.title, r.items.map((i) => i.keys.join(" "))]);
@@ -120,8 +122,17 @@ describe("terminalWindowFooter（Dialog の Key footer の今効く操作。#488
   it("全部効くときは、選んでいるペインの行と、このターミナルのタブの行に、全部の操作を出す", () => {
     assert.deepEqual(shown(terminalWindowFooter(all)), [
       ["Selected pane", ["s", "H J K L", "x"]],
-      ["This terminal tab", ["z", "r"]],
+      ["This terminal tab", ["z", "r", "d"]],
     ]);
+  });
+
+  it("Detached Window にあるタブでは、d は戻す操作の名前で出る", () => {
+    const items = terminalWindowFooter({ ...all, detached: true })[1].items;
+    assert.deepEqual(items.at(-1)?.label, "attach");
+    assert.deepEqual(
+      terminalWindowFooter(all)[1].items.at(-1)?.label,
+      "detach",
+    );
   });
 
   it("隣が無ければ H J K L を、隠せなければ z を出さない（x は、どのペインでも出す）", () => {
@@ -135,7 +146,7 @@ describe("terminalWindowFooter（Dialog の Key footer の今効く操作。#488
       ),
       [
         ["Selected pane", ["s", "x"]],
-        ["This terminal tab", ["r"]],
+        ["This terminal tab", ["r", "d"]],
       ],
     );
   });

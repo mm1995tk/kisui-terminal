@@ -1,0 +1,35 @@
+// タブを Detached Window へ移す・戻す操作（features/workspaces/detach.ts）の、殻とのやりとりの本物（#614）。
+// Tauri の殻（src-tauri/src/）の命令と知らせ。タブの種類ごとの命令は、土台（#608 browser.rs・#609 detached_term.rs・#611 detached_db.rs）が持つ。
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+
+import type {
+  DetachedRequest,
+  DetachOs,
+} from "../../features/workspaces/detach.ts";
+
+/** Main Window の画面の DetachOs。 */
+export const tauriDetach: DetachOs = {
+  detach: async (tab) => {
+    if (tab.kind === "term")
+      await invoke("term_detach", { machine: tab.target, workspace: tab.ws });
+    else if (tab.kind === "db") await invoke("db_detach", { tab: tab.id });
+    else await invoke("browser_detach", { tab: tab.id });
+  },
+  attach: async (tab) => {
+    if (tab.kind === "term")
+      await invoke("term_attach", { machine: tab.target, workspace: tab.ws });
+    else if (tab.kind === "db") await invoke("db_attach", { tab: tab.id });
+    else await invoke("browser_attach", { tab: tab.id });
+  },
+  focusWindow: (label) => invoke("detached_window_focus", { label }),
+  onRequest: (h) =>
+    listen<{ label: string; op: DetachedRequest }>("detached-request", (e) =>
+      h(e.payload),
+    ),
+};
+
+/** Detached Window の画面が、Main Window の画面に頼む（殻の detached_request。タブを戻す・ワークスペースやタブを切り替える）。 */
+export function tauriDetachedRequest(): (op: DetachedRequest) => Promise<void> {
+  return (op) => invoke("detached_request", { op });
+}

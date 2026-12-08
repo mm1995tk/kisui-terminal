@@ -132,7 +132,7 @@ describe("メインウィンドウの CSS の並び", () => {
       // ssh の質問の Dialog の、マシンの行と質問の文の枠。CSS Modules なので、クラス名はほかと重ならない
       "ui/main-window/sessions/AskpassDialog.module.css",
       // ターミナルのタブの Dialog（#457）と DB のタブの Dialog（#458）。CSS Modules なので、クラス名はほかと重ならない
-      "ui/main-window/tab-window/TerminalWindow.module.css",
+      "ui/modules/terminal/TerminalWindow.module.css",
       "ui/main-window/tab-window/DbWindow.module.css",
       // ブラウザのタブの Dialog（#459）。CSS Modules なので、クラス名はほかと重ならない
       "ui/main-window/tab-window/BrowserWindow.module.css",

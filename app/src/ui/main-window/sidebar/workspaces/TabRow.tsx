@@ -89,6 +89,11 @@ function TabLines(props: { t: TabItem }): JSX.Element {
         <Show when={t().incognito}>
           <span class="tab-incognito">{T("sidebar.incognito")}</span>
         </Show>
+        <Show when={t().detached}>
+          <span class="tab-detached" title={T("sidebar.detached.tip")}>
+            {T("sidebar.detached")}
+          </span>
+        </Show>
         <Show when={t().proxied}>
           <span class="tab-proxied" title={T("sidebar.proxied.tip")}>
             {T("sidebar.proxied")}
@@ -189,6 +194,7 @@ export function TabRow(props: {
       data-key={t().key}
       data-kind={t().kind}
       data-health={t().health}
+      data-detached={t().detached ? "" : undefined}
       data-shown={props.shown ? "" : undefined}
       data-current={props.current ? "" : undefined}
       data-selected={props.selected ? "" : undefined}
