@@ -72,7 +72,7 @@ function start(
             canOpenPane: true,
           }
         : undefined,
-    openUrl: async () => {},
+    openUrl: async (_gid, url) => void more.window?.opened.push(url),
     openUrlInWindow: async (_gid, url) => void more.window?.opened.push(url),
     canOpenInWindow: () => more.window?.can ?? true,
     openDir: async () => {},
@@ -111,7 +111,7 @@ describe("Workspace context の持ち物", () => {
     assert.equal(window.opened.length, 1);
   });
 
-  it("w：手で書き換えた、http・https でない URL は、別の Window でも開かない（#617）", async () => {
+  it("手で書き換えた、http・https でない URL は、Enter・o・w のどれでも開かない（#617）", async () => {
     const bad: ContextItem = {
       kind: "url",
       url: "file:///etc/passwd",
@@ -125,10 +125,13 @@ describe("Workspace context の持ち物", () => {
     const ctx = start(slowOs([bad]).os, { window });
     ctx.openDialog();
     await settle();
-    ctx.open(bad, "window");
-    await settle();
+    for (const how of ["open", "external", "window"] as const) {
+      ctx.openDialog();
+      ctx.open(bad, how);
+      await settle();
+    }
     assert.deepEqual(window.opened, []);
-    assert.equal(window.problems.length, 1);
+    assert.equal(window.problems.length, 3);
   });
 
   it("読んでいる間に消したものは、あとから届いた古い読み取りで戻らない", async () => {
