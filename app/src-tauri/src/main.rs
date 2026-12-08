@@ -427,6 +427,7 @@ fn main() {
             bookmarks::browser_firefox_bookmarks_load,
             workspace_context::workspace_context_load,
             workspace_context::workspace_context_save,
+            workspace_context::workspace_context_memo,
             download::download_open,
             download::download_reveal,
             export::export_save_text,

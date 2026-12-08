@@ -48,6 +48,8 @@ const meta = {
         title: "Old serve",
       },
       { kind: "path", machine: "gone.example", path: "/srv", title: "Gone" },
+      { kind: "memo", id: "m0123456789abcdef", title: "Release steps" },
+      { kind: "memo", id: "mfedcba9876543210", title: "" },
     ],
     failed: false,
     machines: [
@@ -63,6 +65,14 @@ const meta = {
     onCopy: fn(),
     onAdd: fn(async () => undefined),
     onRemove: fn(async () => undefined),
+    // メモは、プレビューのコマンドが無いときのように、中身を一覧の中に出す
+    onMemo: fn(async (item) => ({
+      kind: "text" as const,
+      item,
+      text: "# Release steps\n\n1. Run the nightly first.\n2. <b>Not HTML</b> is shown as text.\n",
+      truncated: false,
+    })),
+    onAddMemo: fn(async () => undefined),
     onCancel: fn(),
   },
 } satisfies Meta<typeof WorkspaceContextDialog>;

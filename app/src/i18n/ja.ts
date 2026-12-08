@@ -1028,35 +1028,53 @@ export const ja: Record<Key, string> = {
   "place.workspaceContext.lead":
     "リーダーの r で開く Workspace context の一覧（今のワークスペースに登録した URL とフォルダ）の中だけで効くキーです。",
   "place.workspaceContext.open":
-    "Open: a URL in a new browser tab of this workspace (the OS browser when the built-in browser is off), a folder in a new terminal tab on its machine",
+    "Open: a URL in a new browser tab of this workspace (the OS browser when the built-in browser is off), a folder in a new terminal tab on its machine, a memo in its preview",
   "place.workspaceContext.pane":
     "Open the folder in a new pane of the current terminal tab (only a folder on the machine of that tab)",
   "place.workspaceContext.external": "Open the URL in the OS browser",
+  "place.workspaceContext.edit":
+    "Edit the memo with $EDITOR in a new terminal tab on this computer",
   "place.workspaceContext.copy": "Copy the URL or the path",
   "place.workspaceContext.add": "Add a URL or a folder",
+  "place.workspaceContext.addMemo":
+    "Add a memo (Markdown) and start editing it",
   "place.workspaceContext.remove": "Delete the selected item",
   "workspaceContext.title": "Workspace context",
   "workspaceContext.lead":
-    "ワークスペース {name} に登録した URL とフォルダです。",
+    "ワークスペース {name} に登録した URL・フォルダ・メモです。このワークスペースのどのマシンのエージェントも読めるので、秘密（パスワード・トークン・署名付きの URL）は書かないでください。",
   "workspaceContext.list": "Workspace context の項目",
   "workspaceContext.kind.url": "URL",
   "workspaceContext.kind.path": "フォルダ",
+  "workspaceContext.kind.memo": "メモ",
+  "workspaceContext.memo.untitled": "題の無いメモ",
+  "workspaceContext.memo.hint":
+    'Markdown として描かずに、そのまま出しています。コマンドでプレビューするには、config.toml に書いてください。例：[gui.context] preview = "glow {file}"',
+  "workspaceContext.memo.truncated": "初めの {max} 字だけを出しています。",
+  "workspaceContext.memo.text": "メモの中身",
+  "workspaceContext.memo.lead":
+    "メモの題を入れてください。Enter で登録し、この PC の新しいターミナルのタブで $EDITOR が開きます。Esc でやめます。",
   "workspaceContext.machineGone": "{machine}（マシンの一覧にありません）",
   "workspaceContext.empty.none":
-    "まだ何も登録していません。a で URL かフォルダを足せます。",
+    "まだ何も登録していません。a で URL かフォルダを、m でメモを足せます。",
   "workspaceContext.empty.loading": "読み込んでいます…",
   "workspaceContext.empty.failed": "Workspace context を読めませんでした",
   "workspaceContext.confirmRemove": "{name} を消しますか。y：消す、n：やめる",
+  "workspaceContext.confirmRemoveMemo":
+    "メモ {name} を消しますか。書いた中身のファイルも消えます。y：消す、n：やめる",
   "workspaceContext.keys.open": "open",
   "workspaceContext.keys.pane": "open in pane",
   "workspaceContext.keys.external": "open in OS browser",
+  "workspaceContext.keys.edit": "edit",
   "workspaceContext.keys.copy": "copy",
   "workspaceContext.keys.remove": "delete",
   "workspaceContext.keys.add": "add",
+  "workspaceContext.keys.addMemo": "add memo",
   "workspaceContext.foot.selected": "選んでいる項目",
   "workspaceContext.foot.list": "一覧",
   "workspaceContext.foot.adding": "項目を入力中",
   "workspaceContext.foot.confirming": "項目を消すかの確認中",
+  "workspaceContext.foot.addingMemo": "メモを入力中",
+  "workspaceContext.foot.viewing": "メモの中身",
   "workspaceContext.add.lead":
     "URL（http:// か https://）か、フォルダのパス（絶対パスか、~/ で始まるパス）を入れてください。Enter で登録し、Esc でやめます。",
   "workspaceContext.add.entry": "URL かパス",
@@ -1085,6 +1103,12 @@ export const ja: Record<Key, string> = {
     "シークレットのタブの URL は、Workspace context に足しません",
   "workspaceContext.err.noPage": "このタブは、まだページを開いていません",
   "workspaceContext.err.cwd": "ペインのフォルダを読めませんでした: {error}",
+  "workspaceContext.err.memo": "メモを開けませんでした：{error}",
+  "workspaceContext.err.memoAnswer":
+    "メモを開けませんでした：Window の殻の答えを読めませんでした",
+  "workspaceContext.cant.memo":
+    "メモは、プレビュー（Enter）・書く（e）・消す（d）だけができます",
+  "workspaceContext.cant.editNotMemo": "書けるのはメモだけです",
   "workspaceContext.cant.paneUrl":
     "URL はペインでは開けません。Enter で、ブラウザのタブに開けます。",
   "workspaceContext.cant.paneNoTab":
@@ -1102,6 +1126,7 @@ export const ja: Record<Key, string> = {
   "workspaceContext.cant.oldServe":
     "{machine} の kisui serve が古く、フォルダを開けません。そのマシンの kisui-terminal を新しくしてください",
   "err.pane.open": "フォルダをペインで開けませんでした",
+  "err.memo.open": "メモを開けませんでした",
   "err.pane.dirMissing":
     "{dir} は、そのマシンのフォルダではないので、ペインを開きませんでした",
   "err.pane.dirForm":

@@ -31,3 +31,18 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* メモの中身（#612）。Markdown として描かずに、文字のまま出す。長い行は折り返し、多ければ中でスクロールする */
+.memo {
+  max-height: 50vh;
+  margin: 0;
+  padding: var(--space-6);
+  overflow: auto;
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-4);
+  font-family: var(--font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.memo:focus {
+  outline: none;
+}

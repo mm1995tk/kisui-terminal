@@ -29,7 +29,7 @@ pub const COMMON_DIRS: &[&str] = &[
 ];
 
 /// ログインシェルの答えを待つ上限。プロファイルが重い・止まるときは諦めて、よく使う場所だけで探す。
-const LOGIN_SHELL_TIMEOUT: Duration = Duration::from_secs(5);
+pub(crate) const LOGIN_SHELL_TIMEOUT: Duration = Duration::from_secs(5);
 const PATH_MARKER: &str = "@@shj-path@@";
 
 /// ログインシェルの PATH（取れなければ None）。初めの 1 回だけ聞いて覚える。
@@ -53,14 +53,24 @@ pub fn warm_up() {
 
 /// shell にログインシェルとして PATH を聞く。timeout までに閉じる側の印が来なければ None。
 fn ask_login_shell_path(shell: &Path, timeout: Duration) -> Option<OsString> {
-    if !shell.is_absolute() {
+    ask_login_shell_var(shell, "PATH", timeout)
+}
+
+/// shell にログインシェルとして環境変数 var（英大文字と `_` だけの名前）の値を聞く。timeout までに閉じる側の印が来ない・空なら None。
+/// 聞くコマンドは `printf '<印>%s<印>' "$VAR"` で、sh・bash・zsh・fish のどれでも同じに動く
+/// （Workspace context のメモを書く `$EDITOR` も、これで聞く。#612）。
+pub(crate) fn ask_login_shell_var(shell: &Path, var: &str, timeout: Duration) -> Option<OsString> {
+    if !shell.is_absolute()
+        || var.is_empty()
+        || !var.bytes().all(|b| b.is_ascii_uppercase() || b == b'_')
+    {
         return None;
     }
     // -i も付ける（VS Code と同じ）。nix の設定を ~/.zshrc などに書いている人もいるため。
     // 標準入力は閉じ、プロファイルが出す文字は印で切り分ける。
     let mut cmd = Command::new(shell);
     cmd.args(["-l", "-i", "-c"])
-        .arg(format!("printf '{PATH_MARKER}%s{PATH_MARKER}' \"$PATH\""))
+        .arg(format!("printf '{PATH_MARKER}%s{PATH_MARKER}' \"${var}\""))
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null());
@@ -337,6 +347,19 @@ mod tests {
         assert_eq!(ask_login_shell_path(&quiet, t), None);
         assert_eq!(ask_login_shell_path(&root.join("missing"), t), None);
         assert_eq!(ask_login_shell_path(Path::new("sh"), t), None);
+
+        // ほかの環境変数（$EDITOR。#612）。空なら None。名前は英大文字と _ だけ
+        let editor = root.join("editor");
+        write_exe(
+            &editor,
+            "#!/bin/sh\necho hi\nEDITOR='nvim -f'\nexport EDITOR\neval \"$4\"\n",
+        );
+        assert_eq!(
+            ask_login_shell_var(&editor, "EDITOR", t),
+            Some(OsString::from("nvim -f"))
+        );
+        assert_eq!(ask_login_shell_var(&editor, "NO_SUCH_VAR", t), None);
+        assert_eq!(ask_login_shell_var(&editor, "X;rm", t), None);
 
         std::fs::remove_dir_all(&root).unwrap();
     }

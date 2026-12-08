@@ -7,6 +7,9 @@
 // 開くときは term.create の dir。#610）。
 // 今見ているもの（Browser tab のページ・今のペインの作業ディレクトリ）を、入力せずに登録するときの検査（itemFromSeen。#610）もここ。
 // リーダーの `r` で開く一覧の Dialog（ui/main-window/workspace-context/WorkspaceContextDialog.tsx）のキーの判定もここ。
+// メモ（#612）は Markdown のファイルで、項目は id（`m` と 16 進の 16 字。newMemoId）で指し、パスを持たない。ファイルは殻が
+// Window のある PC のデータのフォルダに置き、開くときに確かめる（workspace_context.rs）。メモの中身を一覧の中に出すときの
+// 整え方（memoShownText）もここ。
 // DOM も Tauri も使わない（node --test で確かめられる）。
 
 import { T } from "../../i18n/index.ts";
@@ -29,7 +32,83 @@ export type ContextItem =
       /** 絶対パスか、~・~/…（開くときに、そのマシンの kisui serve がホームに直す） */
       path: string;
       title: string;
+    }
+  | {
+      /** Markdown のメモ（#612）。ファイルは、Window のある PC のメモのフォルダの `<id>.md`（殻が id から決める） */
+      kind: "memo";
+      /** `m` と 16 進の 16 字（newMemoId） */
+      id: string;
+      title: string;
     };
+
+/** メモの id の形（workspace_context.rs の valid_memo_id と同じ）。 */
+const MEMO_ID = /^m[0-9a-f]{16}$/;
+
+/** メモの id の形か。 */
+export const isMemoId = (v: string): boolean => MEMO_ID.test(v);
+
+/** 新しいメモの id（`m` と、推し量れない 8 バイトの 16 進）。random はテストで差し替える。 */
+export function newMemoId(
+  random: (b: Uint8Array<ArrayBuffer>) => Uint8Array = (b) =>
+    crypto.getRandomValues(b),
+): string {
+  const b = random(new Uint8Array(8));
+  return `m${[...b].map((x) => x.toString(16).padStart(2, "0")).join("")}`;
+}
+
+/** メモを足す入力欄に打った題から、メモの項目を作る（id は新しく振る）。題が使えなければ理由。 */
+export function memoFromEntry(
+  title: string,
+  id: string = newMemoId(),
+): { item: ContextItem } | { error: string } {
+  const t = title.trim();
+  const bad = titleProblem(t);
+  return bad ? { error: bad } : { item: { kind: "memo", id, title: t } };
+}
+
+/**
+ * メモを開くのに殻が答えたもの（workspace_context.rs の MemoOpen）。run は、手元のマシンの新しい Terminal tab で動かす argv
+ * （最初の語は絶対パス）、text は、一覧の中に出す中身。形の違うものは undefined。
+ */
+export type MemoOpen =
+  { kind: "run"; argv: string[] } | { kind: "text"; text: string };
+
+/** 殻の答えを MemoOpen として読む。 */
+export function memoOpenFrom(v: unknown): MemoOpen | undefined {
+  if (typeof v !== "object" || v === null) return undefined;
+  const { kind, argv, text } = v as Record<string, unknown>;
+  if (kind === "text" && typeof text === "string") return { kind, text };
+  if (
+    kind === "run" &&
+    Array.isArray(argv) &&
+    argv.length > 0 &&
+    argv.every((x) => typeof x === "string") &&
+    (argv[0] as string).startsWith("/")
+  )
+    return { kind, argv: argv as string[] };
+  return undefined;
+}
+
+/** 一覧の中に出すメモの中身の長さの上限（字）。超えた分は出さない。 */
+export const MAX_MEMO_SHOWN = 20000;
+
+/**
+ * メモの中身を、一覧の中に Markdown として描かずに出す形に整える（#612）。改行とタブのほかの制御文字（端末の色の指定など）と、
+ * 文字の向きを変える字（U+202A〜U+202E・U+2066〜U+2069。見えている文と中身を食い違わせられる）を落とし、改行を \n にそろえ、
+ * MAX_MEMO_SHOWN 字で切る（truncated は切ったか）。画面は、これを文字として出す（HTML として読ませない）。
+ */
+export function memoShownText(raw: string): {
+  text: string;
+  truncated: boolean;
+} {
+  const clean = raw
+    .replace(/\r\n?/g, "\n")
+    .replace(/[\p{Cc}‪-‮⁦-⁩]/gu, (c) => (c === "\n" || c === "\t" ? c : ""));
+  const chars = [...clean];
+  return chars.length > MAX_MEMO_SHOWN
+    ? { text: chars.slice(0, MAX_MEMO_SHOWN).join(""), truncated: true }
+    : { text: clean, truncated: false };
+}
 
 /** ワークスペース 1 つの項目の数の上限（workspace_context.rs の MAX_ITEMS と同じ）。 */
 export const MAX_ITEMS = 200;
@@ -144,9 +223,10 @@ export function itemFromSeen(
   return { item: { kind: "path", machine: seen.machine, path, title: "" } };
 }
 
-/** 同じものを指す項目か（同じ URL、または同じマシンの同じパス。題は見ない）。 */
+/** 同じものを指す項目か（同じ URL、同じマシンの同じパス、または同じ id のメモ。題は見ない）。 */
 export function sameItem(a: ContextItem, b: ContextItem): boolean {
   if (a.kind === "url") return b.kind === "url" && a.url === b.url;
+  if (a.kind === "memo") return b.kind === "memo" && a.id === b.id;
   return b.kind === "path" && a.machine === b.machine && a.path === b.path;
 }
 
@@ -173,16 +253,22 @@ export function removeItem(
   return list.filter((x) => !sameItem(x, item));
 }
 
-/** コピーするもの・一覧に出すもの（URL か、パス）。 */
+/** コピーするもの・一覧に出すもの（URL か、パス。メモは題、無ければ「題の無いメモ」。メモはコピーできない）。 */
 export const itemText = (item: ContextItem): string =>
-  item.kind === "url" ? item.url : item.path;
+  item.kind === "url"
+    ? item.url
+    : item.kind === "path"
+      ? item.path
+      : item.title || T("workspaceContext.memo.untitled");
 
 /** 殻が読んだもの 1 つ。形の違うものは undefined（中身の決まりは殻が確かめてある）。 */
 function itemFromLoaded(v: unknown): ContextItem | undefined {
   if (typeof v !== "object" || v === null) return undefined;
-  const { kind, url, machine, path, title } = v as Record<string, unknown>;
+  const { kind, url, machine, path, title, id } = v as Record<string, unknown>;
   const t = typeof title === "string" ? title : "";
   if (kind === "url" && typeof url === "string") return { kind, url, title: t };
+  if (kind === "memo" && typeof id === "string" && isMemoId(id))
+    return { kind, id, title: t };
   if (
     kind === "path" &&
     typeof machine === "string" &&
@@ -209,13 +295,18 @@ export function fromLoaded(v: unknown): Record<string, ContextItem[]> {
 }
 
 /**
- * 選んでいる項目への操作。open は開く（URL は新しい Browser tab、パスは新しい Terminal tab）、pane はパスを今のタブのペインで開く（#610）、
- * external は URL を OS のブラウザで開く、copy は URL かパスをコピーする、remove は消す。
+ * 選んでいる項目への操作。open は開く（URL は新しい Browser tab、パスは新しい Terminal tab、メモはプレビュー。#612）、
+ * pane はパスを今のタブのペインで開く（#610）、external は URL を OS のブラウザで開く、edit はメモを $EDITOR で書く（#612）、
+ * copy は URL かパスをコピーする、remove は消す。
  */
-export type ContextAction = "open" | "pane" | "external" | "copy" | "remove";
+export type ContextAction =
+  "open" | "pane" | "external" | "edit" | "copy" | "remove";
 
-/** 開く操作（一覧の Enter・p・o）。 */
-export type ContextOpen = Extract<ContextAction, "open" | "pane" | "external">;
+/** 開く操作（一覧の Enter・p・o・e）。 */
+export type ContextOpen = Extract<
+  ContextAction,
+  "open" | "pane" | "external" | "edit"
+>;
 
 /** パスのマシンの、今の状態。 */
 export interface ContextMachine {
@@ -238,6 +329,8 @@ export interface ContextMachine {
  * - 今のタブのペインで開く（pane。#610）のは、パスだけ。shownTerminal は、そのワークスペースで今出している Terminal tab のマシン
  *   （Terminal tab を出していなければ undefined）。パスのマシンが、そのタブのマシンと同じで（1 つのタブに 1 つのマシン、という決まり）、
  *   つながっていて、その kisui serve が古くない（term.create の dir を受ける）ときだけ。
+ * - メモ（#612）は、プレビューする（open）・書く（edit）・消すだけ。ファイルは Window のある PC にあり、手元のマシンのペインで開く
+ *   （つながっていない・古い kisui serve のときは、ペインを作るときに理由を伝える）。書く（edit）のはメモだけ。
  */
 export function cannotDo(
   item: ContextItem,
@@ -245,7 +338,13 @@ export function cannotDo(
   machineOf: (target: string) => ContextMachine | undefined,
   shownTerminal?: string,
 ): string | null {
-  if (action === "copy" || action === "remove") return null;
+  if (action === "remove") return null;
+  if (item.kind === "memo")
+    return action === "open" || action === "edit"
+      ? null
+      : T("workspaceContext.cant.memo");
+  if (action === "edit") return T("workspaceContext.cant.editNotMemo");
+  if (action === "copy") return null;
   if (item.kind === "url")
     return action === "pane" ? T("workspaceContext.cant.paneUrl") : null;
   if (action === "external") return T("workspaceContext.cant.externalPath");
@@ -278,12 +377,13 @@ export type ContextKey =
   | { kind: "move"; to: "next" | "prev" | "first" | "last" }
   | { kind: "action"; action: ContextAction }
   | { kind: "add" }
+  | { kind: "addMemo" }
   | { kind: "help" };
 
 /**
  * 一覧の Dialog の中のキー（一覧にキーがある間。入力欄が無いので、字をそのまま使える。Esc は ModalCard が閉じるのに使う）。
  * j k / ↓ ↑・Ctrl+J / Ctrl+K で選ぶ行を動かし、g G / Home End で先頭・最後へ。Enter で開き、p でパスを今のタブのペインで開き（#610）、
- * o で OS のブラウザで開き、y でコピーし、a で足し、d で消し、? でキーの一覧。
+ * o で OS のブラウザで開き、e でメモを書き（#612）、y でコピーし、a で足し、m でメモを足し（#612）、d で消し、? でキーの一覧。
  * Alt・Cmd・Ctrl を重ねたものは受けない。Enter は、修飾キーを何も重ねないときだけ受ける。変換を確定する Enter は受けない。
  */
 export function contextKey(e: KeyLike): ContextKey | null {
@@ -312,12 +412,16 @@ export function contextKey(e: KeyLike): ContextKey | null {
       return { kind: "action", action: "pane" };
     case "o":
       return { kind: "action", action: "external" };
+    case "e":
+      return { kind: "action", action: "edit" };
     case "y":
       return { kind: "action", action: "copy" };
     case "d":
       return { kind: "action", action: "remove" };
     case "a":
       return { kind: "add" };
+    case "m":
+      return { kind: "addMemo" };
     case "?":
       return { kind: "help" };
   }
@@ -333,6 +437,15 @@ export function contextConfirmKey(e: KeyLike): "yes" | "no" | null {
   if (e.key === "y") return "yes";
   if (e.key === "n") return "no";
   return null;
+}
+
+/**
+ * メモの中身を一覧の中に出している間のキー（#612）。e でそのメモを書く。Esc は、ModalCard を通って一覧に戻る。ほかのキーは、
+ * 出している文の中のスクロールに任せる（受けない）。
+ */
+export function memoViewKey(e: KeyLike): "edit" | null {
+  if (isComposingKey(e) || e.ctrlKey || e.metaKey || e.altKey) return null;
+  return e.key === "e" ? "edit" : null;
 }
 
 /** 足す入力欄の中のキー。修飾キーの無い Enter（変換の確定ではないもの）で登録する。ほかは入力欄に任せる。 */

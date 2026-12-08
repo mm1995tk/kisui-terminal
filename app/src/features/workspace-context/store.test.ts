@@ -37,6 +37,7 @@ function slowOs(initial: ContextItem[]) {
       if (items.length > 0) saved[workspace] = [...items];
       else delete saved[workspace];
     },
+    memo: async () => ({ kind: "text", text: "" }),
   };
   return {
     os,
@@ -53,6 +54,7 @@ function start(
   more: {
     looking?: () => Looking | undefined;
     said?: string[];
+    ran?: [string, string[]][];
   } = {},
 ) {
   return createWorkspaceContext({
@@ -72,6 +74,7 @@ function start(
     openDir: async () => {},
     shownTerminal: () => undefined,
     openDirInPane: async () => {},
+    runLocal: async (gid, argv) => void more.ran?.push([gid, argv]),
     looking: more.looking ?? (() => undefined),
     showToast: (text) => void more.said?.push(`toast ${text}`),
     copyToClipboard: async () => {},
@@ -123,6 +126,7 @@ describe("Workspace context の持ち物", () => {
     let calls = 0;
     const ctx = start({
       load: async () => structuredClone(saved),
+      memo: async () => ({ kind: "text", text: "" }),
       save: (workspace, items) => {
         if (calls++ === 0)
           return new Promise((_, reject) => {
@@ -160,6 +164,7 @@ describe("Workspace context の持ち物", () => {
     let finish: (() => void) | undefined;
     const ctx = start({
       load: async () => structuredClone(saved),
+      memo: async () => ({ kind: "text", text: "" }),
       save: (workspace, items) =>
         new Promise((resolve) => {
           finish = () => {
@@ -186,6 +191,7 @@ describe("Workspace context の持ち物", () => {
         return { [GID]: [A] };
       },
       save: async () => {},
+      memo: async () => ({ kind: "text", text: "" }),
     });
     assert.deepEqual(await ctx.itemsOf(GID), [A]);
     fail = true;
@@ -299,5 +305,168 @@ describe("今見ているものを、入力せずに足す（リーダーの R�
     assert.deepEqual(said, [
       "toast Already in the Workspace context: https://a.example/",
     ]);
+  });
+});
+
+describe("Workspace context のメモ（#612）", () => {
+  it("メモを足すと覚え、手元のマシンのペインで $EDITOR を動かす（一覧は閉じる）", async () => {
+    const fake = slowOs([A]);
+    const asked: [string, string][] = [];
+    fake.os.memo = async (id, mode) => {
+      asked.push([id, mode]);
+      return { kind: "run", argv: ["/bin/sh", "-c", 'vi "$@"', "sh", "/m.md"] };
+    };
+    const ran: [string, string[]][] = [];
+    const ctx = start(fake.os, { ran });
+    ctx.openDialog();
+    await settle();
+    assert.equal(await ctx.addMemo("  手順  "), undefined);
+    const memo = fake.saved[GID][1];
+    assert.equal(memo.kind, "memo");
+    assert.match(memo.kind === "memo" ? memo.id : "", /^m[0-9a-f]{16}$/);
+    assert.equal(memo.title, "手順");
+    assert.deepEqual(asked, [[memo.kind === "memo" ? memo.id : "", "edit"]]);
+    assert.deepEqual(ran, [[GID, ["/bin/sh", "-c", 'vi "$@"', "sh", "/m.md"]]]);
+    assert.equal(ctx.dialog(), null);
+  });
+
+  it("メモを覚える間に Dialog を閉じて開き直したら、書き始めない（メモは残る）", async () => {
+    const fake = slowOs([A]);
+    let saveDone: (() => void) | undefined;
+    const save = fake.os.save;
+    fake.os.save = (workspace, items) =>
+      new Promise((resolve) => {
+        saveDone = () => resolve(save(workspace, items));
+      });
+    let asked = 0;
+    fake.os.memo = async () => {
+      asked++;
+      return { kind: "run", argv: ["/bin/sh"] };
+    };
+    const ran: [string, string[]][] = [];
+    const ctx = start(fake.os, { ran });
+    ctx.openDialog();
+    await settle();
+    const adding = ctx.addMemo("手順");
+    await settle();
+    ctx.closeDialog();
+    ctx.openDialog();
+    await settle();
+    saveDone?.();
+    assert.equal(await adding, undefined);
+    assert.equal(fake.saved[GID][1]?.title, "手順");
+    assert.equal(asked, 0);
+    assert.deepEqual(ran, []);
+    assert.notEqual(ctx.dialog(), null);
+  });
+
+  it("プレビューのコマンドが無ければ、中身を整えて返し、一覧は閉じない", async () => {
+    const memo: ContextItem = {
+      kind: "memo",
+      id: "m0123456789abcdef",
+      title: "",
+    };
+    const fake = slowOs([memo]);
+    fake.os.memo = async () => ({
+      kind: "text",
+      text: "# a\r\n\u001b[31mb<script>‮\n",
+    });
+    const ran: [string, string[]][] = [];
+    const ctx = start(fake.os, { ran });
+    ctx.openDialog();
+    await settle();
+    assert.deepEqual(await ctx.openMemo(memo, "preview"), {
+      kind: "text",
+      item: memo,
+      text: "# a\n[31mb<script>\n",
+      truncated: false,
+    });
+    assert.deepEqual(ran, []);
+    assert.notEqual(ctx.dialog(), null);
+  });
+
+  it("殻が断ったとき・形の違う答えのときは、理由を返し、ペインを作らない", async () => {
+    const memo: ContextItem = {
+      kind: "memo",
+      id: "m0123456789abcdef",
+      title: "",
+    };
+    const fake = slowOs([memo]);
+    const ran: [string, string[]][] = [];
+    const ctx = start(fake.os, { ran });
+    ctx.openDialog();
+    await settle();
+    fake.os.memo = async () => {
+      throw new Error("is a symbolic link");
+    };
+    const r = await ctx.openMemo(memo, "edit");
+    assert.equal(r.kind, "error");
+    assert.match(r.kind === "error" ? r.error : "", /symbolic link/);
+    for (const bad of [
+      { kind: "run", argv: ["sh", "-c", "x"] },
+      { kind: "run", argv: [] },
+      { kind: "run", argv: ["/bin/sh", 1] },
+      { kind: "other" },
+      null,
+    ]) {
+      fake.os.memo = async () => bad;
+      assert.equal((await ctx.openMemo(memo, "edit")).kind, "error");
+    }
+    assert.deepEqual(ran, []);
+  });
+});
+
+describe("Workspace context のメモの二度押し（#612）", () => {
+  it("殻の答えを待つ間に重ねて開いても、タブは 1 つだけ", async () => {
+    const memo: ContextItem = {
+      kind: "memo",
+      id: "m0123456789abcdef",
+      title: "",
+    };
+    const fake = slowOs([memo]);
+    let answer: (() => void) | undefined;
+    let asked = 0;
+    fake.os.memo = () => {
+      asked++;
+      return new Promise((resolve) => {
+        answer = () => resolve({ kind: "run", argv: ["/bin/sh"] });
+      });
+    };
+    const ran: [string, string[]][] = [];
+    const ctx = start(fake.os, { ran });
+    ctx.openDialog();
+    await settle();
+    const first = ctx.openMemo(memo, "preview");
+    assert.deepEqual(await ctx.openMemo(memo, "edit"), { kind: "done" });
+    answer?.();
+    await first;
+    assert.equal(asked, 1);
+    assert.deepEqual(ran, [[GID, ["/bin/sh"]]]);
+  });
+
+  it("殻の答えを待つ間に Dialog を閉じて開き直したら、答えは捨てる", async () => {
+    const memo: ContextItem = {
+      kind: "memo",
+      id: "m0123456789abcdef",
+      title: "",
+    };
+    const fake = slowOs([memo]);
+    let answer: (() => void) | undefined;
+    fake.os.memo = () =>
+      new Promise((resolve) => {
+        answer = () => resolve({ kind: "run", argv: ["/bin/sh"] });
+      });
+    const ran: [string, string[]][] = [];
+    const ctx = start(fake.os, { ran });
+    ctx.openDialog();
+    await settle();
+    const first = ctx.openMemo(memo, "edit");
+    ctx.closeDialog();
+    ctx.openDialog();
+    await settle();
+    answer?.();
+    assert.deepEqual(await first, { kind: "done" });
+    assert.deepEqual(ran, []);
+    assert.notEqual(ctx.dialog(), null);
   });
 });

@@ -515,6 +515,8 @@ function MainWindow(props: {
             onCopy={workspaceContext.copy}
             onAdd={workspaceContext.add}
             onRemove={workspaceContext.remove}
+            onMemo={workspaceContext.openMemo}
+            onAddMemo={workspaceContext.addMemo}
             onCancel={workspaceContext.closeDialog}
           />
         )}

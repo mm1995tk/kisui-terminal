@@ -1030,34 +1030,54 @@ export const en = {
   "place.workspaceContext.lead":
     "Keys in the Workspace context list (r in the leader): the URLs and folders registered to this workspace.",
   "place.workspaceContext.open":
-    "Open: a URL in a new browser tab of this workspace (the OS browser when the built-in browser is off), a folder in a new terminal tab on its machine",
+    "Open: a URL in a new browser tab of this workspace (the OS browser when the built-in browser is off), a folder in a new terminal tab on its machine, a memo in its preview",
   "place.workspaceContext.pane":
     "Open the folder in a new pane of the current terminal tab (only a folder on the machine of that tab)",
   "place.workspaceContext.external": "Open the URL in the OS browser",
+  "place.workspaceContext.edit":
+    "Edit the memo with $EDITOR in a new terminal tab on this computer",
   "place.workspaceContext.copy": "Copy the URL or the path",
   "place.workspaceContext.add": "Add a URL or a folder",
+  "place.workspaceContext.addMemo":
+    "Add a memo (Markdown) and start editing it",
   "place.workspaceContext.remove": "Delete the selected item",
   "workspaceContext.title": "Workspace context",
-  "workspaceContext.lead": "URLs and folders registered to workspace {name}.",
+  "workspaceContext.lead":
+    "URLs, folders and memos registered to workspace {name}. Agents on any machine of this workspace can read them, so do not write secrets (passwords, tokens, signed URLs).",
   "workspaceContext.list": "Items of the Workspace context",
   "workspaceContext.kind.url": "URL",
   "workspaceContext.kind.path": "Folder",
+  "workspaceContext.kind.memo": "Memo",
+  "workspaceContext.memo.untitled": "Untitled memo",
+  "workspaceContext.memo.hint":
+    'Shown as plain text. To preview a memo with a command, write it in config.toml, for example: [gui.context] preview = "glow {file}"',
+  "workspaceContext.memo.truncated":
+    "Only the first {max} characters are shown.",
+  "workspaceContext.memo.text": "Text of the memo",
+  "workspaceContext.memo.lead":
+    "Type a title for the memo. Enter adds it and opens it with $EDITOR in a new terminal tab on this computer; Esc cancels.",
   "workspaceContext.machineGone": "{machine} (not in the machine list)",
   "workspaceContext.empty.none":
-    "Nothing is registered yet. Press a to add a URL or a folder.",
+    "Nothing is registered yet. Press a to add a URL or a folder, or m to add a memo.",
   "workspaceContext.empty.loading": "Loading…",
   "workspaceContext.empty.failed": "Could not read the Workspace context",
   "workspaceContext.confirmRemove": "Delete {name}? y: delete, n: cancel",
+  "workspaceContext.confirmRemoveMemo":
+    "Delete the memo {name}? Its file, with the text you wrote, is deleted too. y: delete, n: cancel",
   "workspaceContext.keys.open": "open",
   "workspaceContext.keys.pane": "open in pane",
   "workspaceContext.keys.external": "open in OS browser",
+  "workspaceContext.keys.edit": "edit",
   "workspaceContext.keys.copy": "copy",
   "workspaceContext.keys.remove": "delete",
   "workspaceContext.keys.add": "add",
+  "workspaceContext.keys.addMemo": "add memo",
   "workspaceContext.foot.selected": "Selected item",
   "workspaceContext.foot.list": "List",
   "workspaceContext.foot.adding": "Adding an item",
   "workspaceContext.foot.confirming": "Deleting an item",
+  "workspaceContext.foot.addingMemo": "Adding a memo",
+  "workspaceContext.foot.viewing": "Text of the memo",
   "workspaceContext.add.lead":
     "Type a URL (http:// or https://) or the path of a folder (an absolute path, or one that starts with ~/). Enter adds it, Esc cancels.",
   "workspaceContext.add.entry": "URL or path",
@@ -1087,6 +1107,12 @@ export const en = {
     "The URL of a private browser tab is not added to the Workspace context",
   "workspaceContext.err.noPage": "This tab has no page yet",
   "workspaceContext.err.cwd": "Could not read the folder of the pane: {error}",
+  "workspaceContext.err.memo": "Could not open the memo: {error}",
+  "workspaceContext.err.memoAnswer":
+    "Could not open the memo: the answer from the window was not understood",
+  "workspaceContext.cant.memo":
+    "A memo can only be previewed (Enter), edited (e) or deleted (d)",
+  "workspaceContext.cant.editNotMemo": "Only a memo can be edited",
   "workspaceContext.cant.paneUrl":
     "A URL cannot be opened in a pane. Press Enter to open it in a browser tab.",
   "workspaceContext.cant.paneNoTab":
@@ -1104,6 +1130,7 @@ export const en = {
   "workspaceContext.cant.oldServe":
     "The kisui serve of {machine} is too old to open a folder. Update kisui-terminal there.",
   "err.pane.open": "Could not open the folder in a pane",
+  "err.memo.open": "Could not open the memo",
   "err.pane.dirMissing":
     "{dir} is not a folder on that machine, so the pane was not opened",
   "err.pane.dirForm":

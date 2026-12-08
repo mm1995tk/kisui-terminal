@@ -462,6 +462,7 @@ function fakeContext() {
       if (items.length > 0) saved[workspace] = [...items];
       else delete saved[workspace];
     },
+    memo: async () => ({ kind: "text", text: "" }),
   };
   return { os, saved };
 }
