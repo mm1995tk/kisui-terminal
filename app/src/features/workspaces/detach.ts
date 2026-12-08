@@ -35,16 +35,16 @@ export interface DetachOs {
 /**
  * 出しているタブと、それを持つ Window（`<refKey>\n<ラベル>`。Main Window にあればラベルは空）が was から now に替わったとき、
  * 前に出す Detached Window のラベル（出さなければ undefined）。quiet は開き直しで移したタブの refKey（#616）：そのタブが、出している
- * タブのまま Window だけが替わったなら、前に出さない（印は、見たら外す）。
+ * タブのまま Window だけが替わったなら、前に出さない。答えるだけで、印は変えない（外すのは呼ぶ側）。
  */
 export function windowToRaise(
   now: string,
   was: string | undefined,
-  quiet: Set<string>,
+  quiet: ReadonlySet<string>,
 ): string | undefined {
   if (now === was) return undefined;
   const [key, label] = now.split("\n");
-  if (quiet.delete(key) && key === was?.split("\n")[0]) return undefined;
+  if (quiet.has(key) && key === was?.split("\n")[0]) return undefined;
   return label || undefined;
 }
 
@@ -157,6 +157,8 @@ export function createDetach(deps: {
       },
       (now, was) => {
         const label = windowToRaise(now, was, quiet);
+        // 開き直しの印は、出しているタブとして 1 度見たら外す（あとで Window が替わったとき・選び直したときは、前に出す）
+        if (now !== was) quiet.delete(now.split("\n")[0]);
         if (label) os.focusWindow(label).catch(() => {});
       },
     ),

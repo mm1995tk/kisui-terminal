@@ -89,10 +89,10 @@ describe("次の起動で開き直したタブの Window は、前に出さな�
   const key = refKey(BROWSER);
   const shown = (label = "") => `${key}\n${label}`;
 
-  it("出しているタブを開き直しで移しても、その Window を前に出さない（印は 1 回で外す）", () => {
+  it("出しているタブを開き直しで移しても、その Window を前に出さない（答えるだけで、印は変えない）", () => {
     const quiet = new Set([key]);
     assert.equal(windowToRaise(shown("detached-1"), shown(), quiet), undefined);
-    assert.equal(quiet.size, 0);
+    assert.equal(quiet.size, 1);
   });
 
   it("d で移したとき（開き直しでない）は、今までどおり前に出す", () => {
@@ -108,7 +108,6 @@ describe("次の起動で開き直したタブの Window は、前に出さな�
       windowToRaise(shown("detached-1"), `${refKey(TERM)}\n`, quiet),
       "detached-1",
     );
-    assert.equal(quiet.size, 0);
   });
 
   it("開き直しは、殻の「移す」を呼ぶ", async () => {
