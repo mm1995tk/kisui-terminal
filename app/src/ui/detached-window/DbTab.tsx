@@ -5,11 +5,20 @@
 // この Window でできるのは、DB のタブの画面でできること：SQL を書く・実行する・取り消す、結果のタブ・ページ・並べ替え・
 // データと Structure の切り替え、選んだセルのコピー。スキーマとテーブルの木・DB のタブの Dialog（書き出し・履歴・権限を強める）は
 // Main Window にある。パスワードなど人に聞く Dialog も Main Window に出る（Main Window が前に出る）。
-import { createEffect, on, onCleanup, onMount, Show, type JSX } from "solid-js";
+import {
+  createEffect,
+  createSignal,
+  on,
+  onCleanup,
+  onMount,
+  Show,
+  type JSX,
+} from "solid-js";
 
 import { IS_MAC } from "../../features/commands/guiKeys.ts";
 import { createDetachedDb } from "../../features/db/detachedDb.ts";
 import type { DetachedDbOs } from "../../features/db/detachedRelay.ts";
+import { T } from "../../i18n/index.ts";
 import { DbTabView } from "../modules/db/DbTabView.tsx";
 import "./db-tab.css";
 
@@ -35,9 +44,27 @@ export function DbTab(props: { os: DetachedDbOs }): JSX.Element {
     onCleanup(() => window.removeEventListener("focus", onFocus));
   });
 
-  /** 結果の表で選んだセルをコピーする。殻の命令は Main Window の画面だけのものなので、webview の Clipboard API を使う */
+  /** コピーできなかったことを少しの間だけ出す */
+  const [copyFailed, setCopyFailed] = createSignal(false);
+  let copyTimer: ReturnType<typeof setTimeout> | undefined;
+  onCleanup(() => clearTimeout(copyTimer));
+  /**
+   * 結果の表で選んだセルをコピーする。殻の命令は Main Window の画面だけのものなので、webview の Clipboard API を使う。
+   * 使えない・断られたときは、黙らずに 1 行で伝える
+   */
   function copyCells(text: string) {
-    navigator.clipboard?.writeText(text).catch(() => {});
+    const failed = () => {
+      setCopyFailed(true);
+      clearTimeout(copyTimer);
+      copyTimer = setTimeout(() => setCopyFailed(false), 4000);
+    };
+    if (!navigator.clipboard) {
+      failed();
+      return;
+    }
+    navigator.clipboard
+      .writeText(text)
+      .then(() => setCopyFailed(false), failed);
   }
 
   return (
@@ -73,6 +100,11 @@ export function DbTab(props: { os: DetachedDbOs }): JSX.Element {
             onView={(view) => db.op({ kind: "view", view })}
             focusRef={(f) => (focusInput = f)}
           />
+          <Show when={copyFailed()}>
+            <p class="detached-db-note" role="alert">
+              {T("db.detachedCopyFailed")}
+            </p>
+          </Show>
         </div>
       )}
     </Show>

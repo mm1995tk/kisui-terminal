@@ -1329,6 +1329,8 @@ export const en = {
   "db.summary.range": "rows {from}–{to}",
   "db.summary.more": "more rows on the next page",
   "db.detached": "This tab is shown in a Detached Window",
+  "db.detachedCopyFailed":
+    "Could not copy. Move the tab back to the Main Window to copy.",
   "db.view.label": "Database tab: {connection}",
   "db.view.sql": "SQL",
   "db.view.placeholder":
