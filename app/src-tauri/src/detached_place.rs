@@ -155,6 +155,9 @@ pub struct Places {
     inner: Mutex<Inner>,
     /// 書くのを待っているか（待っている間に変わったものは、その 1 回で書く）
     scheduled: AtomicBool,
+    /// ファイルに書いている間持つ（同じ `.tmp` に 2 つのスレッドが書かない）。中身は、書き終えた形の番号（`Inner::seq`）。
+    /// 測るのはこの外で行う（測るのはメインスレッドに頼むので、メインスレッドで待つ `on_quit` と止め合わない）
+    written: Mutex<u64>,
 }
 
 #[derive(Default)]
@@ -165,6 +168,8 @@ struct Inner {
     last: BTreeMap<String, Place>,
     /// Main Window が閉じた。もう書かない（閉じていく Detached Window を、覚えたものから消さない）
     quitting: bool,
+    /// 測った形の番号（測るたびに増やす）。古い形で、あとから測った形を上書きしない
+    seq: u64,
 }
 
 impl Places {
@@ -373,8 +378,9 @@ fn merge(current: Vec<(SavedTab, Place)>, pending: &[(SavedTab, Place)]) -> Vec<
     out
 }
 
-/// 今の形を書く。Main Window が閉じたあとは書かない。
-fn save(app: &AppHandle) {
+/// 今の形を書く。アプリを終えたあとは書かない。`last` は、アプリを終えるときの最後の 1 回（書いたあとは書かない）。
+/// 書くのは 1 つずつで、先に測った形が、あとから測った形を上書きしない。
+fn save(app: &AppHandle, last: bool) {
     let Some(places) = app.try_state::<Places>() else {
         return;
     };
@@ -382,26 +388,37 @@ fn save(app: &AppHandle) {
         return;
     }
     let current = current(app, &places);
-    let entries = {
+    let (seq, entries) = {
         let mut inner = places.lock();
         if inner.quitting {
             return;
         }
+        // 最後の 1 回は、測った形の番号を取るのと同時に、もう書かないことにする（ここから先に測った形は書かない）
+        if last {
+            inner.quitting = true;
+        }
+        inner.seq += 1;
         // 閉じた Window の、最後に測れた形は忘れる
         if let Some(windows) = app.try_state::<DetachedWindows>() {
             let labels = windows.labels();
             inner.last.retain(|l, _| labels.contains(l));
         }
-        merge(current, &inner.pending)
+        (inner.seq, merge(current, &inner.pending))
     };
     let Ok(p) = path(app) else {
         return;
     };
-    let written = to_json(&entries)
+    let mut written = places.written.lock().unwrap_or_else(|e| e.into_inner());
+    // あとから測った形を、もう書いた
+    if *written > seq {
+        return;
+    }
+    let result = to_json(&entries)
         .map_err(std::io::Error::other)
         .and_then(|body| crate::browser::write_private(&p, &body));
-    if let Err(e) = written {
-        eprintln!("kisui-terminal: cannot write {}: {e}", p.display());
+    match result {
+        Ok(()) => *written = seq,
+        Err(e) => eprintln!("kisui-terminal: cannot write {}: {e}", p.display()),
     }
 }
 
@@ -419,7 +436,7 @@ fn schedule_save(app: &AppHandle) {
         if let Some(places) = app.try_state::<Places>() {
             places.scheduled.store(false, Ordering::SeqCst);
         }
-        save(&app);
+        save(&app, false);
     });
 }
 
@@ -433,10 +450,7 @@ pub fn on_window_changed(app: &AppHandle, label: &str) {
 /// アプリを終える（main.rs。Main Window が閉じた・終える頼みが来た。Detached Window を閉じる前に呼ぶ）。今の形を書き、
 /// そのあとは書かない（閉じていく Detached Window で、覚えたものを消さない）。
 pub fn on_quit(app: &AppHandle) {
-    save(app);
-    if let Some(places) = app.try_state::<Places>() {
-        places.lock().quitting = true;
-    }
+    save(app, true);
 }
 
 /// 前の起動で Detached Window にあって、まだ開き直していないタブ（Main Window の画面が、起動のあとに聞く）。
