@@ -38,7 +38,6 @@ app/src/
         changes/
       content/
         ContentArea.tsx
-        terminal/
         browser/            # URL バー、ページ内検索、ブックマーク、新しいタブのページ
         db/                 # DB のタブの画面（SQL の入力欄と結果の表。#347）
         proxy/              # プロキシのパネル（通信の一覧と中身。#409）
@@ -54,12 +53,15 @@ app/src/
       notifications/        # 右下の知らせ、トースト、新しい版の知らせ
       commands/             # リーダーの案内、キーの一覧
     detached-window/        # Detached Window（Main Window から移したタブを 1 つ表示する、別の Window。#606。設計は detached-window.md）
-      page.tsx              # 入口。Browser tab のページを画面いっぱいに出す（#608）。ほかの種類のタブは、まだ出せない
+      page.tsx              # 入口。Browser tab のページを画面いっぱいに出す（#608）。Terminal tab のペインを描く（#609）
+      TerminalTab.tsx       # そこに置いた Terminal tab（ペインの並び・効くキー）
+      terminalEnv.ts        # ターミナルのペインに渡す、この画面でできること（TerminalEnv）
     utilities/              # ほかのアプリを使っている間でも、デスクトップから呼び出す常駐ツール
       clipboard/
         page.tsx            # クリップボードの履歴の小さな Dialog（今あるのはこれだけ）
     modules/                # 画面をまたいで使う、機能の知識を持つ部品
       clipboard-history/
+      terminal/             # ターミナルのペイン（TerminalGrid・TerminalView）。Main Window と Detached Window が使う。画面ごとに違うものは env.ts の TerminalEnv で受け取る
         HistoryPanel.tsx    # 履歴の一覧（メインウィンドウの Dialog と、常駐ツールの Dialog の両方が使う）
     components/             # 機能の知識を持たない部品（ボタン、ダイアログの枠と中の部分、入力欄、その場の入力欄）。決まりは design-system.md
     styles/                 # 共通の色・余白・字（theme.css はパレット、tokens.css は役割の名前、字の定義）
@@ -168,7 +170,7 @@ index.tsx ──▶ ui ──▶ features ◀── infrastructure
 | サイドバーの帯とタブの行     | `sidebar/workspaces/`                       | `workspaces/`・`workspaces/tabs/`               | `KeyValueStore`、`ShellApi`        |
 | ファイルツリー               | `sidebar/file-tree/`                        | `file-tree/`                                    | `ShellApi`（kisui serve へ）       |
 | CHANGES                      | `sidebar/changes/`                          | `changes/`                                      | `ShellApi`                         |
-| ターミナルのペイン           | `content/terminal/`・`content/media/`       | `terminal/`・`clipboard/`・`file-transfer/`     | `ClipboardOs`・`TransferOs`・`ShowOsNotification` |
+| ターミナルのペイン           | `ui/modules/terminal/`（`ui/main-window/` の外）・`content/media/` | `terminal/`・`clipboard/`・`file-transfer/`     | `ClipboardOs`・`TransferOs`・`ShowOsNotification` |
 | ブラウザのページ             | `content/browser/`                          | `browser/`                                      | `BrowserOs`                        |
 | プロキシのパネル             | `content/proxy/`                            | `proxy/`                                        | `ShellApi`（kisui serve へ）・`BrowserOs` |
 | マシンのダイアログ・足す Dialog   | `sessions/`                                 | `sessions/`                                     | `ShellApi`                         |
