@@ -70,8 +70,7 @@
 .mascot {
   position: fixed;
   right: calc(
-    var(--leader-menu-gap) +
-      min(var(--leader-menu-width), 100vw - 2 * var(--leader-menu-gap))
+    var(--leader-menu-gap) + min(var(--leader-menu-width), 100vw - 2 * var(--leader-menu-gap))
   );
   bottom: var(--leader-menu-gap);
   pointer-events: none;
