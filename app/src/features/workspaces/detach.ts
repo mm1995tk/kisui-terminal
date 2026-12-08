@@ -32,6 +32,22 @@ export interface DetachOs {
   ): Promise<Off>;
 }
 
+/**
+ * 出しているタブと、それを持つ Window（`<refKey>\n<ラベル>`。Main Window にあればラベルは空）が was から now に替わったとき、
+ * 前に出す Detached Window のラベル（出さなければ undefined）。quiet は開き直しで移したタブの refKey（#616）：そのタブが、出している
+ * タブのまま Window だけが替わったなら、前に出さない（印は、見たら外す）。
+ */
+export function windowToRaise(
+  now: string,
+  was: string | undefined,
+  quiet: Set<string>,
+): string | undefined {
+  if (now === was) return undefined;
+  const [key, label] = now.split("\n");
+  if (quiet.delete(key) && key === was?.split("\n")[0]) return undefined;
+  return label || undefined;
+}
+
 /** createDetach が返す持ち物。 */
 export type Detach = ReturnType<typeof createDetach>;
 
@@ -91,6 +107,28 @@ export function createDetach(deps: {
     os.attach(tab).catch(fail(T("err.attach")));
   }
 
+  /**
+   * 開き直しで移したタブ（refKey）。次の起動で Detached Window に開き直すとき（#616）は、そのタブが Main Window で出しているタブでも、
+   * Window を前に出さない（起動の直後は Main Window のターミナルがキーを受ける。#601）。下の createEffect が、そのタブの Window が
+   * 替わったのを見たら外す。利用者がそのタブを選び直したとき（出しているタブが替わった）は、今までどおり前に出す
+   */
+  const quiet = new Set<string>();
+
+  /** タブ tab を、Window を前に出さずに Detached Window へ移す（次の起動で開き直す。#616）。できなければ失敗する。 */
+  async function restore(tab: TabRef): Promise<void> {
+    const key = refKey(tab);
+    quiet.add(key);
+    try {
+      await os.detach(tab);
+    } catch (e) {
+      quiet.delete(key);
+      throw e;
+    }
+    // Window が替わったことが、もう届いている（出しているタブなら、下の createEffect がもう外した）。まだ届いていなければ、
+    // 届いたときに createEffect が外す（出していないタブなら、利用者がそのタブを選んだときに外す）
+    if (untrack(() => holder(tab)) !== undefined) quiet.delete(key);
+  }
+
   /** 移す・戻す（同じ操作で行き来する）。Detached Window にあれば戻し、Main Window にあれば移す。 */
   function toggle(tab: TabRef): void {
     if (holder(tab) !== undefined) attach(tab);
@@ -118,8 +156,7 @@ export function createDetach(deps: {
         return t ? `${refKey(t)}\n${holder(t) ?? ""}` : "";
       },
       (now, was) => {
-        if (now === was) return;
-        const label = now.split("\n")[1];
+        const label = windowToRaise(now, was, quiet);
         if (label) os.focusWindow(label).catch(() => {});
       },
     ),
@@ -163,6 +200,7 @@ export function createDetach(deps: {
     isDetached: (tab: TabRef): boolean => holder(tab) !== undefined,
     detach,
     detachNew,
+    restore,
     attach,
     toggle,
     reveal,

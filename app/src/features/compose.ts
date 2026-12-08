@@ -472,8 +472,8 @@ export function createFeatures(deps: {
   setDetachMade(detach);
   // 前の起動で Detached Window にあったタブを、前の位置と大きさの Detached Window に開き直す（#616）。タブが戻るのを待ってから、
   // ふつうの「移す」命令を呼ぶ（殻が、覚えていた位置と大きさで Window を作る）
-  const detachOs = ports.detach;
-  if (detachOs && ports.restoreDetached)
+  const restoreDetach = detach;
+  if (restoreDetach && ports.restoreDetached)
     createRestoreDetached({
       os: ports.restoreDetached,
       view: {
@@ -490,7 +490,8 @@ export function createFeatures(deps: {
         // Browser tab は、ページ（子の webview）を作ってから移す（まだ出していないタブには、ページが無い）
         if (tab.kind === "browser" && !(await pages.preparePage(tab.id)))
           throw new Error("cannot open the page");
-        await detachOs.detach(tab);
+        // 出しているタブでも、Window を前に出さない（起動の直後は Main Window のターミナルがキーを受ける。#601）
+        await restoreDetach.restore(tab);
       },
     });
   /**
