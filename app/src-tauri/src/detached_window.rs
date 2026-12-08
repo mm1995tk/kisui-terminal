@@ -273,6 +273,9 @@ fn create(app: &AppHandle, label: &str, place: Option<Place>) -> tauri::Result<(
         Some(p) => builder.inner_size(p.width, p.height).position(p.x, p.y),
         None => builder.inner_size(WIDTH, HEIGHT),
     };
+    // 開き直す Window は、出たときにキーを取らない（#616）。Linux では、見せたあとで Main Window にキーを返しても、ウィンドウ
+    // マネージャーがあとから新しい Window にキーを渡すことがあるので、作るときに決めておく（macOS は `show` で Main Window に返す）
+    let builder = builder.focused(place.is_none());
     let _window = builder
         // Main Window と同じ（tauri.conf.json）：OS からのドロップは画面が受ける。地は暗い色
         .disable_drag_drop_handler()
