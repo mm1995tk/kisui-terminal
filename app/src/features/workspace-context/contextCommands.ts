@@ -255,6 +255,9 @@ export function createContextCommands(deps: {
           };
         const room = addItem(list, made.item);
         if ("error" in room) throw new WindowCommandError(room.error);
+        // 読んでいる間に serve が待つのをやめていたら、聞かない（abort はあとから付けた受け手には届かない）
+        if (c.signal.aborted)
+          throw new WindowCommandError(T("contextCli.err.denied"));
         // どの Machine の、どの Tab の Pane が頼んだかと、足すものを全部見せる
         const q = deps.ask({
           machine: deps.machineLabel(c.from),

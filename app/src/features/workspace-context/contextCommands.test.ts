@@ -548,6 +548,22 @@ describe("workspace.context.add：人に聞く", () => {
     assert.deepEqual(addedTo, []);
   });
 
+  it("読んでいる間に serve が待つのをやめていたら、聞かずに断る", async () => {
+    const { add, asked, addedTo } = setup({ answer: true });
+    const abort = new AbortController();
+    const p = add(
+      LOCAL,
+      "wlocal",
+      { kind: "url", value: "https://example.com/new" },
+      abort.signal,
+    );
+    // itemsOf を待っている間に取り下げる
+    abort.abort();
+    await assert.rejects(p, WindowCommandError);
+    assert.equal(asked.length, 0);
+    assert.deepEqual(addedTo, []);
+  });
+
   it("覚えられなければ、理由で断る", async () => {
     const { add } = setup({ answer: true, added: new Error("disk full") });
     await rejectsWith(
