@@ -193,32 +193,56 @@ type contextAddOutput struct {
 
 // contextAddRequest makes the request of "kisui workspace context add" from
 // its argument and title. An argument with "://" is a URL, anything else a
-// folder of this machine: a relative path is made absolute from cwd, and it
-// must be a folder (home is the home folder, for "~" and "~/...", which are
-// sent as they are; the window checks the rest of the rules).
+// folder of this machine (home is the home folder, for "~" and "~/..."): it
+// must be a folder, as the system finds it. A relative path is made absolute
+// from cwd. A path with a "." or ".." component is sent as the real folder it
+// names (symbolic links resolved): removing ".." as text could name another
+// folder when the part before it is a link. Any other path is sent as it is
+// ("~" and "~/..." too); the window checks the rest of the rules.
 func contextAddRequest(arg, title, cwd, home string) (contextAddArgs, error) {
 	if strings.Contains(arg, "://") {
 		return contextAddArgs{Kind: "url", Value: arg, Title: title}, nil
 	}
-	value, local := arg, arg
+	tilde := arg == "~" || strings.HasPrefix(arg, "~/")
+	// the path the system looks up, with no part changed as text
+	local := arg
 	switch {
-	case arg == "~" || strings.HasPrefix(arg, "~/"):
-		local = filepath.Join(home, strings.TrimPrefix(arg, "~"))
-	case filepath.IsAbs(arg):
-		value = filepath.Clean(arg)
-		local = value
-	default:
-		value = filepath.Join(cwd, arg)
-		local = value
+	case tilde:
+		local = home + strings.TrimPrefix(arg, "~")
+	case !filepath.IsAbs(arg):
+		local = cwd + string(filepath.Separator) + arg
+	}
+	notFolder := func(why any) error {
+		return fmt.Errorf(i18n.T("workspace.context.add.notFolder"), arg, why)
 	}
 	st, err := os.Stat(local)
 	if err != nil {
-		return contextAddArgs{}, fmt.Errorf(i18n.T("workspace.context.add.notFolder"), arg, err)
+		return contextAddArgs{}, notFolder(err)
 	}
 	if !st.IsDir() {
-		return contextAddArgs{}, fmt.Errorf(i18n.T("workspace.context.add.notFolder"), arg, i18n.T("workspace.context.add.file"))
+		return contextAddArgs{}, notFolder(i18n.T("workspace.context.add.file"))
+	}
+	value := arg
+	switch {
+	case hasDotPart(arg):
+		if value, err = filepath.EvalSymlinks(local); err != nil {
+			return contextAddArgs{}, notFolder(err)
+		}
+	case !tilde:
+		// with no "." or "..", Clean only drops repeated and trailing slashes
+		value = filepath.Clean(local)
 	}
 	return contextAddArgs{Kind: "path", Value: value, Title: title}, nil
+}
+
+// hasDotPart reports whether the path p has a "." or ".." component.
+func hasDotPart(p string) bool {
+	for _, part := range strings.Split(p, string(filepath.Separator)) {
+		if part == "." || part == ".." {
+			return true
+		}
+	}
+	return false
 }
 
 // runWorkspaceContextAdd is "kisui workspace context add [--title <title>]

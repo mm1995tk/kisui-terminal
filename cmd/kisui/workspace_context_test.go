@@ -131,6 +131,10 @@ func TestWorkspaceContextAddUsage(t *testing.T) {
 func TestContextAddRequest(t *testing.T) {
 	home := t.TempDir()
 	cwd := t.TempDir()
+	realCwd, err := filepath.EvalSymlinks(cwd)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := os.MkdirAll(filepath.Join(cwd, "sub"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -148,7 +152,8 @@ func TestContextAddRequest(t *testing.T) {
 		// not checked here: the window refuses it with the reason
 		{"ftp://example.com/", contextAddArgs{Kind: "url", Value: "ftp://example.com/", Title: "t"}},
 		{"sub", contextAddArgs{Kind: "path", Value: filepath.Join(cwd, "sub"), Title: "t"}},
-		{".", contextAddArgs{Kind: "path", Value: cwd, Title: "t"}},
+		{".", contextAddArgs{Kind: "path", Value: realCwd, Title: "t"}},
+		{"sub/..", contextAddArgs{Kind: "path", Value: realCwd, Title: "t"}},
 		{cwd + "/sub/", contextAddArgs{Kind: "path", Value: filepath.Join(cwd, "sub"), Title: "t"}},
 		{"~", contextAddArgs{Kind: "path", Value: "~", Title: "t"}},
 		{"~/src", contextAddArgs{Kind: "path", Value: "~/src", Title: "t"}},
@@ -158,6 +163,33 @@ func TestContextAddRequest(t *testing.T) {
 			t.Errorf("%q: %+v %v, want %+v", tc.arg, got, err, tc.want)
 		}
 	}
+	// ".." after a link is the parent of the folder the link points at, not
+	// the folder before the link
+	target := filepath.Join(t.TempDir(), "project")
+	if err := os.MkdirAll(filepath.Join(filepath.Dir(target), "notes"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(target, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, filepath.Join(cwd, "link")); err != nil {
+		t.Fatal(err)
+	}
+	wantNotes, err := filepath.EvalSymlinks(filepath.Join(filepath.Dir(target), "notes"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, arg := range []string{"link/../notes", cwd + "/link/../notes"} {
+		got, err := contextAddRequest(arg, "", cwd, home)
+		if err != nil || got.Value != wantNotes {
+			t.Errorf("%q: %+v %v, want %s", arg, got, err, wantNotes)
+		}
+	}
+	// a link without "." or ".." is kept as the user wrote it
+	if got, err := contextAddRequest("link", "", cwd, home); err != nil || got.Value != filepath.Join(cwd, "link") {
+		t.Errorf("link: %+v %v", got, err)
+	}
+
 	for _, arg := range []string{"file", "missing", "~/missing", filepath.Join(cwd, "file")} {
 		if got, err := contextAddRequest(arg, "", cwd, home); err == nil {
 			t.Errorf("%q must be refused: %+v", arg, got)
