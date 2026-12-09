@@ -237,7 +237,7 @@ func contextAddRequest(arg, title, cwd, home string) (contextAddArgs, error) {
 
 // hasDotPart reports whether the path p has a "." or ".." component.
 func hasDotPart(p string) bool {
-	for _, part := range strings.Split(p, string(filepath.Separator)) {
+	for part := range strings.SplitSeq(p, string(filepath.Separator)) {
 		if part == "." || part == ".." {
 			return true
 		}
