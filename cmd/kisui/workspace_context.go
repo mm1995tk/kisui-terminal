@@ -288,16 +288,26 @@ func contextAddText(out contextAddOutput) string {
 	if out.Status == "had" {
 		key = "workspace.context.add.had"
 	}
-	what := out.Item.URL
-	if out.Item.Kind == "path" {
-		what = out.Item.Machine + ": " + out.Item.Path
+	// the answer came through "kisui serve", so check it again as
+	// "kisui workspace context" does: a part with a character that must not
+	// be printed is left out
+	clean := func(s string) string {
+		if unsafeContextText(s) {
+			return ""
+		}
+		return s
 	}
-	if out.Item.Title != "" {
-		what += " (" + out.Item.Title + ")"
+	it := out.Item
+	what := clean(it.URL)
+	if it.Kind == "path" {
+		what = clean(it.Machine) + ": " + clean(it.Path)
 	}
-	ws := out.Workspace.Name
+	if t := clean(it.Title); t != "" {
+		what += " (" + t + ")"
+	}
+	ws := clean(out.Workspace.Name)
 	if ws == "" {
-		ws = out.Workspace.ID
+		ws = clean(out.Workspace.ID)
 	}
 	return fmt.Sprintf(i18n.T(key), tableCell(ws), tableCell(what))
 }

@@ -208,7 +208,13 @@ func TestContextAddText(t *testing.T) {
 		t.Errorf("had: %q", had)
 	}
 	// a control character from the answer is not printed
-	if s := contextAddText(contextAddOutput{Status: "added", Workspace: contextWorkspace{Name: "w\x1b[2J"}, Item: contextInfo{Kind: "url", URL: "https://example.com/\x07"}}); unsafeContextText(s) {
-		t.Errorf("unsafe: %q", s)
+	// a character that must not be printed is not printed, as in "kisui workspace context"
+	for _, out := range []contextAddOutput{
+		{Status: "added", Workspace: contextWorkspace{Name: "w\x1b[2J"}, Item: contextInfo{Kind: "url", URL: "https://example.com/\x07"}},
+		{Status: "added", Workspace: contextWorkspace{Name: "w\u202e", ID: "g\u2066"}, Item: contextInfo{Kind: "path", Machine: "dev\u202e", Path: "/srv/\u2066a", Title: "moc.live\u202e"}},
+	} {
+		if s := contextAddText(out); unsafeContextText(s) {
+			t.Errorf("unsafe: %q", s)
+		}
 	}
 }
