@@ -260,8 +260,13 @@ export function createContextCommands(deps: {
           throw new WindowCommandError(T("contextCli.err.denied"));
         // どの Machine の、どの Tab の Pane が頼んだかと、足すものを全部見せる。名前は頼む側の Pane から変えられるので
         // （kisui tab rename など）、出してはいけない字を含む名前は出さず、id を出す（足すものは、もう確かめてある）
+        // id も、頼んだ serve が言う値（c.tab）なので確かめ、当たれば決まった文を出す
         const safe = (name: string | undefined, id: string) =>
-          name !== undefined && !hasUnsafeChar(name) ? name : id;
+          name !== undefined && !hasUnsafeChar(name)
+            ? name
+            : hasUnsafeChar(id)
+              ? T("contextAsk.unshown")
+              : id;
         const q = deps.ask({
           machine: safe(deps.machineLabel(c.from), c.from),
           tab: safe(deps.tabName(c), c.tab),

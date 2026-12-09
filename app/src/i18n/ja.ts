@@ -924,6 +924,8 @@ export const ja: Record<Key, string> = {
   "contextAsk.field.pathMachine": "フォルダのある Machine",
   "contextAsk.field.path": "フォルダ",
   "contextAsk.noTitle": "（無し）",
+  "contextAsk.unshown":
+    "（制御文字か文字の向きを変える字を含むので出せません）",
   "contextAsk.waiting": "このあとに、ほかの頼みが {count} 件待っています。",
   "contextAsk.allow": "Add",
   "paneCli.err.noPane":

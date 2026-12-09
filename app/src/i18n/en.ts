@@ -922,6 +922,8 @@ export const en = {
   "contextAsk.field.pathMachine": "Machine of the folder",
   "contextAsk.field.path": "Folder",
   "contextAsk.noTitle": "(none)",
+  "contextAsk.unshown":
+    "(cannot be shown: it has a control character or a character that changes the direction of the text)",
   "contextAsk.waiting": "{count} more request(s) are waiting after this one.",
   "contextAsk.allow": "Add",
   "paneCli.err.noPane":

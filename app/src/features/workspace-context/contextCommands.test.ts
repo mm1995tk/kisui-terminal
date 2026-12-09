@@ -564,6 +564,47 @@ describe("workspace.context.add：人に聞く", () => {
     assert.equal(asked[0]?.workspace, SHARED);
   });
 
+  it("名前の代わりの id にも出してはいけない字があれば、決まった文を出す", async () => {
+    const asked: ContextAddAsk[] = [];
+    const bad = "w\u202edev";
+    const table = createContextCommands({
+      sessions: { machines: () => machines },
+      gws: () => ({
+        list: [
+          {
+            id: SHARED,
+            name: "shared",
+            num: 1,
+            tabs: [{ kind: "term", target: "dev-vm", ws: bad, title: "" }],
+          },
+        ],
+      }),
+      itemsOf: async () => [],
+      addTo: async () => ({ status: "added" }),
+      ask: (a) => {
+        asked.push(a);
+        return { allowed: Promise.resolve(false), cancel: () => {} };
+      },
+      machineLabel: (t) => t,
+      tabName: () => undefined,
+    });
+    await assert.rejects(
+      table["workspace.context.add"].run(
+        { kind: "url", value: "https://example.com/" },
+        {
+          from: "dev-vm",
+          pane: "p1",
+          tab: bad,
+          signal: new AbortController().signal,
+        },
+      ) as Promise<unknown>,
+      WindowCommandError,
+    );
+    assert.equal(asked.length, 1);
+    assert.equal(hasUnsafeChar(asked[0]!.tab), false);
+    assert.notEqual(asked[0]!.tab, bad);
+  });
+
   it("手元の PC の Pane のパスは local の Machine に付く。Tab の名前が分からなければ id を見せる", async () => {
     const { add, asked, addedTo } = setup({ answer: true });
     await add(LOCAL, "wlocal2", { kind: "path", value: "~/notes" });
