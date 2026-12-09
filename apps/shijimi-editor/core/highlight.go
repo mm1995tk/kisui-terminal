@@ -151,35 +151,24 @@ func highlightNow(path string, b *buffer.Buffer) [][]string {
 	return LexColors(h.Lexer, ChromaStyle, lines)
 }
 
-// LexColors returns per-rune colors of lines, or nil if lexing fails.
+// LexColors returns per-rune colors ("" = default) of lines under style, or
+// nil if lexing fails. It is where source is lexed and colored: the text of a
+// tab and the right side of a diff (the highlighter), and through it the
+// lines of lexLine (the left side of a diff), LexSpans (the code blocks of
+// Markdown) and codeCells (the code blocks of hover).
 func LexColors(lexer chroma.Lexer, style *chroma.Style, lines []string) [][]string {
 	it, err := lexer.Tokenise(nil, strings.Join(lines, "\n"))
 	if err != nil {
 		return nil
 	}
-	isGo := lexer.Config() != nil && lexer.Config().Name == "Go"
-	cache := map[chroma.TokenType]string{}
-	color := func(tt chroma.TokenType) string {
-		c, ok := cache[tt]
-		if !ok {
-			if e := style.Get(tt); e.Colour.IsSet() {
-				c = e.Colour.String()
-			}
-			cache[tt] = c
-		}
-		return c
-	}
+	color := newSyntaxColors(lexer, style)
 	colors := make([][]string, len(lines))
 	for i, l := range lines {
 		colors[i] = make([]string, len([]rune(l)))
 	}
 	row, col := 0, 0
 	for tok := it(); tok != chroma.EOF; tok = it() {
-		tt := tok.Type
-		if isGo && tt == chroma.CommentPreproc && !goDirective(tok.Value) {
-			tt = chroma.CommentSingle
-		}
-		c := color(tt)
+		c := color.of(tok)
 		if !strings.ContainsRune(tok.Value, '\n') && c == "" {
 			col += len([]rune(tok.Value))
 			continue
@@ -236,12 +225,47 @@ func (a *Core) LexTabs() []Effect {
 	return Batch(cmds...)
 }
 
+// isGoLexer reports whether lexer is chroma's Go lexer (possibly coalesced).
+func isGoLexer(lexer chroma.Lexer) bool {
+	return lexer != nil && lexer.Config() != nil && lexer.Config().Name == "Go"
+}
+
+// syntaxColors turns the tokens of one lexer into colors under one style. Its
+// of is the only place that does: LexColors uses it, and every place that
+// colors source goes through LexColors, so the rules of one language are
+// written once (#634).
+type syntaxColors struct {
+	style *chroma.Style
+	isGo  bool
+	cache map[chroma.TokenType]string
+}
+
+func newSyntaxColors(lexer chroma.Lexer, style *chroma.Style) *syntaxColors {
+	return &syntaxColors{style: style, isGo: isGoLexer(lexer), cache: map[chroma.TokenType]string{}}
+}
+
+// of is the color ("" = default) of tok.
+func (s *syntaxColors) of(tok chroma.Token) string {
+	tt := tok.Type
+	if s.isGo && tt == chroma.CommentPreproc && !goDirective(tok.Value) {
+		tt = chroma.CommentSingle
+	}
+	c, ok := s.cache[tt]
+	if !ok {
+		if e := s.style.Get(tt); e.Colour.IsSet() {
+			c = e.Colour.String()
+		}
+		s.cache[tt] = c
+	}
+	return c
+}
+
 // goDirective reports whether a Go line comment that has no space after "//"
 // is a directive: "//go:build", "//nolint:x" (a lower-case word, ":" and a
 // word character), a bare "//nolint", "//line ", "//export " or "//extern ".
 // chroma's Go lexer marks every such comment as a preprocessor line, so a
-// plain "//Note" would get the directive color; LexColors keeps that color
-// only for these forms.
+// plain "//Note" would get the directive color; syntaxColors keeps that
+// color only for these forms.
 func goDirective(s string) bool {
 	for _, p := range []string{"//line ", "//export ", "//extern "} {
 		if strings.HasPrefix(s, p) {

@@ -1,12 +1,17 @@
 package core
 
 import (
+	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/alecthomas/chroma/v2"
 	"github.com/alecthomas/chroma/v2/lexers"
+
+	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
 
 func newGoApp(t *testing.T, src string) (*App, *Tab) {
@@ -52,6 +57,173 @@ func TestLexColorsGoComment(t *testing.T) {
 	for i := range lines {
 		if got[i][0] != want[i] {
 			t.Errorf("%q: color %q, want %q", lines[i], got[i][0], want[i])
+		}
+	}
+}
+
+// goCommentDiffApp is diff mode, split, on a.go whose base and buffer each
+// have an indented "//x" comment that is not a directive, with the
+// highlighter of its tab up to date.
+func goCommentDiffApp(t *testing.T) (*App, *Tab) {
+	t.Helper()
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git がありません")
+	}
+	dir := t.TempDir()
+	gitIn(t, dir, "init", "-q")
+	file := filepath.Join(dir, "a.go")
+	os.WriteFile(file, []byte("package a\n\nfunc f() {\n\t//old\n\tx := 1\n}\n"), 0o644)
+	gitIn(t, dir, "add", ".")
+	gitIn(t, dir, "commit", "-q", "-m", "init")
+	os.WriteFile(file, []byte("package a\n\nfunc f() {\n\t//foo\n\ty := 2\n}\n"), 0o644)
+	a := newApp(dir, file)
+	resized(a, 100, 30)
+	a.Gd.On, a.Gd.Base, a.Gd.Split = true, BaseHead, true
+	a.ApplyChanges(LoadChanges(a.Gd.Gen, a.Root, BaseHead, nil).(ChangesLoadedMsg))
+	a.OpenFile(file)
+	tb := a.CurText()
+	lines := make([]string, len(tb.Buf.Lines))
+	for i, l := range tb.Buf.Lines {
+		lines[i] = string(l)
+	}
+	tb.Hl.Apply(HighlightMsg{H: tb.Hl, Version: tb.Buf.Version, Gen: ThemeGen, Lines: lines,
+		Colors: LexColors(tb.Hl.Lexer, ChromaStyle, lines)})
+	return a, tb
+}
+
+// commentStyles are the styles of a Go comment and of a Go directive, which
+// the tests below tell apart.
+func commentStyles(t *testing.T) (com, pre screen.Style) {
+	t.Helper()
+	sc := newSyntaxColors(lexers.Get("go"), ChromaStyle)
+	com = syntaxStyleOf(sc.of(chroma.Token{Type: chroma.CommentSingle, Value: "// x"}))
+	pre = syntaxStyleOf(sc.of(chroma.Token{Type: chroma.CommentPreproc, Value: "//go:build x"}))
+	if com == "" || com == pre {
+		t.Fatalf("the theme does not tell a comment (%q) from a directive (%q)", com, pre)
+	}
+	return com, pre
+}
+
+// styleOfText is the style of the span of ln whose text, with the leading
+// whitespace dropped, is text.
+func styleOfText(ln screen.Line, text string) (screen.Style, bool) {
+	for _, sp := range ln.Spans {
+		if strings.TrimLeft(sp.Text, " \t") == text {
+			return sp.Style, true
+		}
+	}
+	return "", false
+}
+
+// "//foo" in Go is a comment wherever source is colored: the text of a tab,
+// both sides of a diff, the code blocks of Markdown and of hover (#634).
+func TestGoCommentHasTheCommentColorEverywhere(t *testing.T) {
+	a, tb := goCommentDiffApp(t)
+	com, _ := commentStyles(t)
+	o := a.EditorOpts(tb, true).PaneOpts
+
+	check := func(where string, ln screen.Line, text string) {
+		t.Helper()
+		if st, ok := styleOfText(ln, text); !ok || st != com {
+			t.Errorf("%s: %q has style %q (found %v), want the comment's %q; spans %+v", where, text, st, ok, com, ln.Spans)
+		}
+	}
+
+	check("the text of a tab", BuildTextPane(tb, 80, 10, o).Lines[3], "//foo")
+
+	dv := a.DiffFor(tb)
+	if dv == nil {
+		t.Fatal("no diff view")
+	}
+	panes := a.BuildDiffPanes(tb, dv, DiffGeom{Top: 1, H: 20, RightW: 40, LeftW: 40}, o)
+	if len(panes) != 2 {
+		t.Fatalf("panes = %d, want the two sides", len(panes))
+	}
+	found := map[string]bool{}
+	for _, p := range panes {
+		for _, ln := range p.Lines {
+			for _, text := range []string{"//old", "//foo"} {
+				if _, ok := styleOfText(ln, text); ok {
+					check(string(p.Diff.Side)+" side of the diff", ln, text)
+					found[string(p.Diff.Side)+text] = true
+				}
+			}
+		}
+	}
+	if !found[string(screen.SideOld)+"//old"] || !found[string(screen.SideNew)+"//foo"] {
+		t.Errorf("the comments are not on their sides: %v", found)
+	}
+
+	check("a code block of Markdown", screen.Line{Spans: LexSpans("\t//foo", chroma.Coalesce(lexers.Get("go")))}, "//foo")
+
+	var hover []string
+	for _, l := range parseHover("```go\ntype T struct {\n\tX int //foo\n}\n```") {
+		if !l.code {
+			continue
+		}
+		var text []rune
+		for _, c := range l.cells {
+			text = append(text, c.R)
+		}
+		hover = append(hover, string(text))
+		if i := strings.Index(string(text), "//foo"); i >= 0 {
+			if st := l.cells[len([]rune(string(text)[:i]))].St; st != com {
+				t.Errorf("a code block of hover: //foo has style %q, want %q", st, com)
+			}
+		}
+	}
+	if !strings.Contains(strings.Join(hover, "\n"), "//foo") {
+		t.Errorf("hover code = %q", hover)
+	}
+}
+
+// The left side of a diff gets indent guides as the right side does, from
+// the same line maker (#688).
+func TestIndentGuidesOnTheLeftSideOfADiff(t *testing.T) {
+	a, tb := goCommentDiffApp(t)
+	o := a.EditorOpts(tb, true).PaneOpts
+	o.IndentGuides = true
+	panes := a.BuildDiffPanes(tb, a.DiffFor(tb), DiffGeom{Top: 1, H: 20, RightW: 40, LeftW: 40}, o)
+	if len(panes) != 2 {
+		t.Fatalf("panes = %d, want the two sides", len(panes))
+	}
+	for _, p := range panes {
+		var got []string
+		for _, ln := range p.Lines {
+			if !ln.Blank {
+				got = append(got, fmt.Sprintf("%d:%v", ln.No, ln.Guides))
+			}
+		}
+		// lines 3 and 4 (the comment and the assignment) are indented one level
+		want := "0:[] 1:[] 2:[] 3:[0] 4:[0] 5:[] 6:[]"
+		if strings.Join(got, " ") != want {
+			t.Errorf("%s side: guides %v, want %s", p.Diff.Side, got, want)
+		}
+	}
+}
+
+// Directives keep the directive color, and "//foo" the comment color, in
+// LexSpans as in LexColors.
+func TestGoDirectiveColorIsTheSameInLexSpansAndLexColors(t *testing.T) {
+	lex := chroma.Coalesce(lexers.Get("go"))
+	com, pre := commentStyles(t)
+	cases := []struct {
+		line string
+		want screen.Style
+	}{
+		{"//foo", com},
+		{"// foo", com},
+		{"//go:build linux", pre},
+		{"//nolint", pre},
+	}
+	for _, c := range cases {
+		spans := LexSpans(c.line, lex)
+		if len(spans) != 1 || spans[0].Style != c.want {
+			t.Errorf("LexSpans(%q) = %+v, want one span of %q", c.line, spans, c.want)
+		}
+		col := LexColors(lex, ChromaStyle, []string{c.line})[0][0]
+		if got := syntaxStyleOf(col); got != c.want {
+			t.Errorf("LexColors(%q) = %q (%q), want %q", c.line, col, got, c.want)
 		}
 	}
 }

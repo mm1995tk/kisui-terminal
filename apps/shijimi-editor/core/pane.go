@@ -115,18 +115,27 @@ func textLine(b *buffer.Buffer, colors [][]string, row int, o PaneOpts, unit int
 	if colors != nil && row < len(colors) {
 		lc = colors[row]
 	}
-	ln := screen.Line{No: row, Spans: spansOf(line, lc)}
+	ln := sourceLine(len(b.Lines), func(i int) []rune { return b.Lines[i] }, lc, row, o, unit)
 	ln.Diag = lineDiagnostics(line, row, o.diags)
 	if d, ok := HeadDiagnostic(ln.Diag); ok {
 		ln.Marks = append(ln.Marks, screen.Mark{Kind: screen.MarkDiag, Style: DiagStyle(d.Severity)})
 	}
-	if o.IndentGuides {
-		ln.Indent = indentGuideWidth(b, row)
-		ln.Guides = guideCols(ln.Indent, unit)
-	}
 	ln.Point = o.point != nil && row >= o.point[0] && row <= o.point[1]
 	if _, ok := o.marks[row]; ok {
 		ln.Marks = append(ln.Marks, screen.Mark{Kind: screen.MarkNote, Style: screen.StyleMark})
+	}
+	return ln
+}
+
+// sourceLine is line row of the n lines that line gives, colored by lc (the
+// per-rune colors of LexColors, may be nil), with indent guides (unit apart)
+// when o asks for them. Every line of source in an editor pane is made by it:
+// a line of a tab, and either side of a diff.
+func sourceLine(n int, line func(int) []rune, lc []string, row int, o PaneOpts, unit int) screen.Line {
+	ln := screen.Line{No: row, Spans: spansOf(line(row), lc)}
+	if o.IndentGuides {
+		ln.Indent = guideWidthOf(n, line, row)
+		ln.Guides = guideCols(ln.Indent, unit)
 	}
 	return ln
 }

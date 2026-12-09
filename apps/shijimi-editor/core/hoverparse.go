@@ -64,26 +64,12 @@ func codeCells(lang string, lines []string) [][]HoverCell {
 	if lx == nil {
 		return out
 	}
-	it, err := chroma.Coalesce(lx).Tokenise(nil, strings.Join(lines, "\n"))
-	if err != nil {
-		return out
-	}
-	row, col := 0, 0
-	for tok := it(); tok != chroma.EOF; tok = it() {
-		var c screen.Style
-		if e := ChromaStyle.Get(tok.Type); e.Colour.IsSet() {
-			c = syntaxStyleOf(e.Colour.String())
-		}
-		for _, r := range tok.Value {
-			if r == '\n' {
-				row++
-				col = 0
-				continue
+	colors := LexColors(chroma.Coalesce(lx), ChromaStyle, lines)
+	for i, lc := range colors {
+		for j := range out[i] {
+			if j < len(lc) {
+				out[i][j].St = syntaxStyleOf(lc[j])
 			}
-			if row < len(out) && col < len(out[row]) {
-				out[row][col].St = c
-			}
-			col++
 		}
 	}
 	return out

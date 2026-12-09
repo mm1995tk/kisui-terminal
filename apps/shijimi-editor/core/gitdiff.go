@@ -1659,15 +1659,13 @@ func (a *Core) BuildDiffPanes(t *Tab, dv *DiffView, g DiffGeom, o PaneOpts) []sc
 	return []screen.Pane{right}
 }
 
-// oldLine is the line of the base that row r shows, marked deleted when it
-// is part of a change, with indent guides (unit apart, as on the buffer's
-// side) when o asks for them.
+// oldLine is the line of the base that row r shows: sourceLine, as a line
+// of the buffer's side is made, with the changed parts of the line and
+// marked deleted when it is part of a change.
 func (dv *DiffView) oldLine(r dispRow, o PaneOpts, unit int) screen.Line {
-	ln := screen.Line{No: r.old, Spans: LexSpans(dv.old[r.old], dv.lexer), Words: ColsOf(dv.oldSpans[r.old])}
-	if o.IndentGuides {
-		ln.Indent = guideWidthOf(len(dv.old), func(i int) []rune { return []rune(dv.old[i]) }, r.old)
-		ln.Guides = guideCols(ln.Indent, unit)
-	}
+	line := func(i int) []rune { return []rune(dv.old[i]) }
+	ln := sourceLine(len(dv.old), line, lexLine(dv.old[r.old], dv.lexer), r.old, o, unit)
+	ln.Words = ColsOf(dv.oldSpans[r.old])
 	if r.changed {
 		ln.Marks = []screen.Mark{{Kind: screen.MarkDeleted, Style: screen.StyleDiffDelSign}}
 	}
@@ -1683,45 +1681,29 @@ func ColsOf(spans []diff.Span) []screen.Cols {
 	return out
 }
 
-// LexSpans splits text into runs of one syntax color. With no lexer (or when
-// lexing fails) it is one run of the plain text color.
+// LexSpans splits text, one line, into runs of one syntax color, colored by
+// LexColors as a line of a tab is. With no lexer (or when lexing fails) it is
+// one run of the plain text color.
 func LexSpans(text string, lex chroma.Lexer) []screen.Span {
-	var spans []screen.Span
-	if lex != nil {
-		if it, err := lex.Tokenise(nil, text); err == nil {
-			for tok := it(); tok != chroma.EOF; tok = it() {
-				v := strings.TrimRight(tok.Value, "\n")
-				if v == "" {
-					continue
-				}
-				st := syntaxStyleOf(tokenColor(tok.Type))
-				if n := len(spans); n > 0 && spans[n-1].Style == st {
-					spans[n-1].Text += v
-				} else {
-					spans = append(spans, screen.Span{Text: v, Style: st})
-				}
-			}
-			return spans
-		}
+	if lc := lexLine(text, lex); lc != nil {
+		return spansOf([]rune(text), lc)
 	}
 	return []screen.Span{{Text: text}}
 }
 
-// ---- rendering ----
-
-var tokenColors = map[chroma.TokenType]string{} // cleared by ActivateTheme
-
-func tokenColor(tt chroma.TokenType) string {
-	if c, ok := tokenColors[tt]; ok {
-		return c
+// lexLine is the per-rune colors of text, one line, lexed alone by lex; nil
+// with no lexer or when lexing fails.
+func lexLine(text string, lex chroma.Lexer) []string {
+	if lex == nil {
+		return nil
 	}
-	c := ""
-	if e := ChromaStyle.Get(tt); e.Colour.IsSet() {
-		c = e.Colour.String()
+	if c := LexColors(lex, ChromaStyle, []string{text}); c != nil {
+		return c[0]
 	}
-	tokenColors[tt] = c
-	return c
+	return nil
 }
+
+// ---- rendering ----
 
 // afterSave refreshes what depends on the files on disk.
 func (a *Core) afterSave() []Effect {

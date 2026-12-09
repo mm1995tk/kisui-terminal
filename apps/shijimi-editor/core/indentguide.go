@@ -27,14 +27,9 @@ func leadingWidth(line []rune) (w int, blank bool) {
 	return w, true
 }
 
-// indentGuideWidth is how many columns of row get indent guides: the width of
-// its leading whitespace, or for a blank line the deeper of the nearest
-// non-blank lines above and below.
-func indentGuideWidth(b *buffer.Buffer, row int) int {
-	return guideWidthOf(len(b.Lines), func(r int) []rune { return b.Lines[r] }, row)
-}
-
-// guideWidthOf is indentGuideWidth over n lines that line gives.
+// guideWidthOf is how many columns of row, one of the n lines that line
+// gives, get indent guides: the width of its leading whitespace, or for a
+// blank line the deeper of the nearest non-blank lines above and below.
 func guideWidthOf(n int, line func(int) []rune, row int) int {
 	w, blank := leadingWidth(line(row))
 	if !blank {

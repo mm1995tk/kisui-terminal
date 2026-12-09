@@ -264,7 +264,6 @@ func ActivateTheme(t *Theme) {
 		chroma.GenericEmph:         "italic",
 		chroma.GenericStrong:       "bold",
 	})
-	tokenColors = map[chroma.TokenType]string{}
 }
 
 // init makes the default theme the active one before any config is read.
