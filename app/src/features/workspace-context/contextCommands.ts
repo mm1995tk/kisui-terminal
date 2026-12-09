@@ -43,6 +43,7 @@ import type { AskContextAdd } from "./addPrompt.ts";
 import type { AddResult } from "./store.ts";
 import {
   addItem,
+  hasDirection,
   pathProblem,
   sameItem,
   titleProblem,
@@ -88,10 +89,9 @@ export const MAX_OUTPUT_BYTES = 256 << 10;
  * 出してはいけない字：制御文字（C0・DEL・U+0080〜U+009F）と、文字の向きを変える文字（U+202A〜U+202E・U+2066〜U+2069）。
  * 制御文字は、読む側のターミナルを操作できる。向きを変える文字は、URL やパスを、実際と違う並びに見せられる。
  */
-const UNSAFE = /[\p{Cc}\u202a-\u202e\u2066-\u2069]/u;
-
-/** 出してはいけない字を含むか。 */
-export const hasUnsafeChar = (v: string): boolean => UNSAFE.test(v);
+/** 出してはいけない字を含むか（文字の向きを変える字の範囲は items.ts の hasDirection）。 */
+export const hasUnsafeChar = (v: string): boolean =>
+  /\p{Cc}/u.test(v) || hasDirection(v);
 
 /**
  * 項目 1 つを、出す形にする。出せなければ undefined：登録の決まり（items.ts。http・https の URL、絶対パスか ~・~/…、長さ）に

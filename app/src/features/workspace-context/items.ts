@@ -120,10 +120,10 @@ export const MAX_TITLE = 250;
 
 const hasControl = (v: string): boolean => /\p{Cc}/u.test(v);
 /**
- * 文字の向きを変える字（U+202A〜U+202E・U+2066〜U+2069）を含むか。URL やパスを、実際と違う並びに見せられるので、登録しない
+ * 文字の向きを変える字（U+202A〜U+202E・U+2066〜U+2069）を含むか（範囲は、ここだけに書く。contextCommands.ts も使う）。URL やパスを、実際と違う並びに見せられるので、登録しない
  * （`kisui workspace context add` の確認の欄に、人が見るものと違うものを入れさせないため。入力欄から足すときも同じ）。
  */
-const hasDirection = (v: string): boolean =>
+export const hasDirection = (v: string): boolean =>
   /[\u202a-\u202e\u2066-\u2069]/u.test(v);
 const bytes = (v: string): number => new TextEncoder().encode(v).length;
 
