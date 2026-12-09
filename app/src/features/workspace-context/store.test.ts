@@ -250,11 +250,14 @@ describe("Workspace context の持ち物", () => {
   it("addTo（`kisui workspace context add`）は、Dialog を開いていなくても足し、もう登録してあるものは題も書き換えない", async () => {
     const fake = slowOs([{ ...A, title: "前の題" }]);
     const ctx = start(fake.os);
-    assert.equal(await ctx.addTo(GID, B), "added");
-    assert.equal(await ctx.addTo(GID, { ...A, title: "新しい題" }), "had");
+    assert.deepEqual(await ctx.addTo(GID, B), { status: "added" });
+    assert.deepEqual(await ctx.addTo(GID, { ...A, title: "新しい題" }), {
+      status: "had",
+      item: { ...A, title: "前の題" },
+    });
     assert.deepEqual(fake.saved[GID], [{ ...A, title: "前の題" }, B]);
     // 別のワークスペースにも足せる
-    assert.equal(await ctx.addTo("g9999999999", C), "added");
+    assert.deepEqual(await ctx.addTo("g9999999999", C), { status: "added" });
     assert.deepEqual(fake.saved["g9999999999"], [C]);
   });
 });

@@ -22,6 +22,7 @@ import {
   type ContextOutput,
 } from "./contextCommands.ts";
 import type { ContextItem } from "./items.ts";
+import type { AddResult } from "./store.ts";
 
 // shared に手元の PC と dev の Terminal tab、localonly に手元の PC の Terminal tab だけ、devonly に dev の Terminal tab だけ、
 // empty は手元の PC の Terminal tab だけで、何も登録していない
@@ -87,7 +88,7 @@ function setup(
     /** 人の答え（無ければ答えず、待ったまま） */
     answer?: boolean;
     /** 足すときの殻の答え（既定は added） */
-    added?: "added" | "had" | { error: string } | Error;
+    added?: AddResult | Error;
     /** 読んで返す項目（既定は saved） */
     items?: Record<string, ContextItem[]>;
   } = {},
@@ -106,7 +107,7 @@ function setup(
     },
     addTo: async (gid, item) => {
       addedTo.push({ gid, item });
-      const r = opts.added ?? "added";
+      const r = opts.added ?? { status: "added" };
       if (r instanceof Error) throw r;
       return r;
     },
@@ -625,13 +626,25 @@ describe("workspace.context.add：足す先と、もう登録してあるもの"
     assert.equal(asked.length, 1);
   });
 
-  it("聞いている間に、ほかで足されていたら had と答える", async () => {
-    const { add } = setup({ answer: true, added: "had" });
+  it("聞いている間に、ほかで足されていたら had と、覚えてある項目（題）を答える", async () => {
+    const { add } = setup({
+      answer: true,
+      added: {
+        status: "had",
+        item: { kind: "url", url: "https://example.com/new", title: "先の題" },
+      },
+    });
     const out = await add(LOCAL, "wlocal", {
       kind: "url",
       value: "https://example.com/new",
+      title: "あとの題",
     });
     assert.equal(out.status, "had");
+    assert.deepEqual(out.item, {
+      kind: "url",
+      title: "先の題",
+      url: "https://example.com/new",
+    });
   });
 
   it("頼んだ組の Terminal tab が入っているワークスペースが無ければ、聞かずに断る", async () => {

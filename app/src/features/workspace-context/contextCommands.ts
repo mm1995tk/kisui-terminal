@@ -40,6 +40,7 @@ import { machineCliName } from "../sessions/machines.ts";
 import { LOCAL } from "../sessions/shell.ts";
 import { displayName, gwsOfTerm, type GwsState } from "../workspaces/model.ts";
 import type { AskContextAdd } from "./addPrompt.ts";
+import type { AddResult } from "./store.ts";
 import {
   addItem,
   pathProblem,
@@ -195,11 +196,8 @@ export function createContextCommands(deps: {
   gws: Accessor<GwsState>;
   /** ワークスペース gid の項目を、覚えているファイルから読み直す（store.ts の itemsOf）。読めなければ断る */
   itemsOf: (gid: string) => Promise<readonly ContextItem[]>;
-  /** ワークスペース gid に項目を足して覚える（store.ts の addTo）。もう登録してあれば had。覚えられなければ投げる */
-  addTo: (
-    gid: string,
-    item: ContextItem,
-  ) => Promise<"added" | "had" | { error: string }>;
+  /** ワークスペース gid に項目を足して覚える（store.ts の addTo）。もう登録してあれば had と登録してある項目。覚えられなければ投げる */
+  addTo: (gid: string, item: ContextItem) => Promise<AddResult>;
   /** 足してよいかを、毎回人に聞く（本物は addPrompt.ts の askContextAdd） */
   ask: AskContextAdd;
   /** 頼んだ Machine（ssh の行き先。手元の PC は LOCAL）の、画面に出す名前 */
@@ -286,8 +284,15 @@ export function createContextCommands(deps: {
               }),
             );
           });
-        if (typeof done !== "string") throw new WindowCommandError(done.error);
-        return { status: done, workspace, item };
+        if ("error" in done) throw new WindowCommandError(done.error);
+        // 聞いている間にほかで足されていたら、登録してある項目（覚えた題）を答える
+        return done.status === "had"
+          ? {
+              status: "had",
+              workspace,
+              item: contextInfo(done.item, machineName) ?? item,
+            }
+          : { status: "added", workspace, item };
       },
     },
     "workspace.context": {

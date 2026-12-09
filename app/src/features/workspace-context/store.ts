@@ -63,6 +63,15 @@ export type Looking =
   | Extract<Seen, { kind: "page" }>
   | { kind: "pane"; machine: string; cwd: () => Promise<string> };
 
+/** 項目を足した結果（addTo）。had は、もう登録してあった（何も変えない。item は登録してある項目）。error は足せなかった理由。 */
+export type AddResult = { status: "added" } | AddHad | { error: string };
+
+/** もう登録してあった（AddResult）。 */
+interface AddHad {
+  status: "had";
+  item: ContextItem;
+}
+
 /** createWorkspaceContext が返す持ち物。 */
 export type WorkspaceContext = ReturnType<typeof createWorkspaceContext>;
 
@@ -238,22 +247,21 @@ export function createWorkspaceContext(deps: {
       : itemText(item);
 
   /**
-   * ワークスペース gid に、項目を足して覚える（一番下に）。もう登録してあれば、書き換えずに "had"（題も上書きしない）。
+   * ワークスペース gid に、項目を足して覚える（一番下に）。もう登録してあれば、書き換えずに had と、登録してある項目を返す
+   * （題も上書きしない。答える側が、覚えていない題を見せないように）。
    * 上限を超えるなら、足さずに理由。読めていなければ、先に読んでから足す（読めない・覚えられなければ投げる）。
    * リーダーの `R`（addCurrent）と `kisui workspace context add`（contextCommands.ts）が使う。
    */
-  function addTo(
-    gid: string,
-    item: ContextItem,
-  ): Promise<"added" | "had" | { error: string }> {
-    return inTurn(async () => {
+  function addTo(gid: string, item: ContextItem): Promise<AddResult> {
+    return inTurn(async (): Promise<AddResult> => {
       const loaded = untrack(all) ?? (await read());
       const list = loaded[gid] ?? [];
-      if (list.some((x) => sameItem(x, item))) return "had" as const;
+      const had = list.find((x) => sameItem(x, item));
+      if (had) return { status: "had", item: had };
       const next = addItem(list, item);
       if ("error" in next) return next;
       await change(gid, next.list);
-      return "added" as const;
+      return { status: "added" };
     });
   }
 
@@ -294,13 +302,13 @@ export function createWorkspaceContext(deps: {
     }
     try {
       const done = await addTo(g.id, made.item);
-      if (typeof done !== "string") {
+      if ("error" in done) {
         deps.cannot(title, done.error);
         return;
       }
       deps.showToast(
         T(
-          done === "added"
+          done.status === "added"
             ? "toast.workspaceContext.added"
             : "toast.workspaceContext.had",
           { what: shownText(made.item) },
