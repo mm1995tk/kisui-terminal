@@ -278,6 +278,9 @@ export function createContextCommands(deps: {
           c.signal.removeEventListener("abort", stop);
         }
         if (!allowed) throw new WindowCommandError(T("contextCli.err.denied"));
+        // 聞いている間にワークスペースが閉じられていたら、足さない（もう無いワークスペースの項目をファイルに残さない）
+        if (!untrack(deps.gws).list.some((g) => g.id === workspace.id))
+          throw new WindowCommandError(T("workspaceContext.err.gone"));
         const done = await deps
           .addTo(workspace.id, made.item)
           .catch((e: unknown) => {

@@ -628,6 +628,41 @@ describe("workspace.context.add：人に聞く", () => {
     assert.deepEqual(addedTo, []);
   });
 
+  it("聞いている間にワークスペースが閉じられたら、許しても足さない", async () => {
+    let now: GwsState = state;
+    const added: string[] = [];
+    let answer!: (ok: boolean) => void;
+    const table = createContextCommands({
+      sessions: { machines: () => machines },
+      gws: () => now,
+      itemsOf: async () => [],
+      addTo: async (gid) => {
+        added.push(gid);
+        return { status: "added" };
+      },
+      ask: () => ({
+        allowed: new Promise<boolean>((r) => (answer = r)),
+        cancel: () => {},
+      }),
+      machineLabel: (t) => t,
+      tabName: () => undefined,
+    });
+    const p = table["workspace.context.add"].run(
+      { kind: "url", value: "https://example.com/new" },
+      {
+        from: LOCAL,
+        pane: "p1",
+        tab: "wlocal2",
+        signal: new AbortController().signal,
+      },
+    ) as Promise<unknown>;
+    await new Promise((r) => setTimeout(r, 0));
+    now = { list: state.list.filter((g) => g.id !== LOCAL_ONLY) };
+    answer(true);
+    await assert.rejects(p, WindowCommandError);
+    assert.deepEqual(added, []);
+  });
+
   it("覚えられなければ、理由で断る", async () => {
     const { add } = setup({ answer: true, added: new Error("disk full") });
     await rejectsWith(
