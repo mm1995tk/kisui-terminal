@@ -441,7 +441,7 @@ describe("workspace.context.add：検査", () => {
   it("パスの Machine は、頼んだ Machine に決める（引数の machine は見ない）", () => {
     assert.deepEqual(
       contextAddItem(
-        { kind: "path", value: " /srv/app ", title: " app ", machine: LOCAL },
+        { kind: "path", value: "/srv/app", title: " app ", machine: LOCAL },
         "dev-vm",
       ),
       {
@@ -452,6 +452,28 @@ describe("workspace.context.add：検査", () => {
           title: "app",
         },
       },
+    );
+  });
+
+  it("パスの前後の空白は削らない（名前のうち。削ると別のフォルダになる）。URL の前後の空白は削る", () => {
+    assert.deepEqual(
+      contextAddItem({ kind: "path", value: "/tmp/project " }, LOCAL),
+      {
+        item: {
+          kind: "path",
+          machine: LOCAL,
+          path: "/tmp/project ",
+          title: "",
+        },
+      },
+    );
+    // 空白で始まるものは絶対パスではないので断る
+    assert.ok(
+      "error" in contextAddItem({ kind: "path", value: " /tmp/p" }, LOCAL),
+    );
+    assert.deepEqual(
+      contextAddItem({ kind: "url", value: " https://example.com/ " }, LOCAL),
+      { item: { kind: "url", url: "https://example.com/", title: "" } },
     );
   });
 });

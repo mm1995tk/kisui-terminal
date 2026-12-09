@@ -174,11 +174,13 @@ export function contextAddItem(
   from: string,
 ): { item: ContextItem } | { error: string } {
   const kind = argString(args, "kind");
-  const v = argString(args, "value").trim();
+  const raw = argString(args, "value");
   const t = (argOptionalString(args, "title") ?? "").trim();
   if (kind !== "url" && kind !== "path")
     throw new WindowCommandError(T("windowRun.err.arg", { name: "kind" }));
-  if (v === "") return { error: T("workspaceContext.err.empty") };
+  if (raw.trim() === "") return { error: T("workspaceContext.err.empty") };
+  // パスは、そのまま使う（コマンドが確かめたフォルダの名前の、前後の空白も名前のうち。削ると別のフォルダになる）
+  const v = kind === "url" ? raw.trim() : raw;
   const bad =
     (kind === "url" ? urlProblem(v) : pathProblem(v)) ?? titleProblem(t);
   if (bad) return { error: bad };
