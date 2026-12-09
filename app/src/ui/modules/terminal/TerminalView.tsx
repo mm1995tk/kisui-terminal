@@ -313,7 +313,13 @@ export function TerminalView(props: {
         if (c) env.cellWidth(c.width);
       };
       reportCell();
-      cellSub = term.onCellSizeChange(reportCell);
+      // 字の大きさは、倍率の違う画面へ移ったとき（スリープから戻ったときなど）にも変わる（coneko-term が測り直す）。
+      // 欄の大きさは変わらないので ResizeObserver は動かない。数え直さないと、古い字の大きさで数えた列と行の数が残り、
+      // ターミナルが欄より小さく（右と下が空く）、または大きく（はみ出す）なる
+      cellSub = term.onCellSizeChange(() => {
+        reportCell();
+        refitThrottled();
+      });
       refit();
       ro.observe(host);
       setOpened(true);
