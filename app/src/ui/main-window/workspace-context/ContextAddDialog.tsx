@@ -1,7 +1,7 @@
 // `kisui workspace context add` が Workspace context に足そうとしたとき、許すかを人に聞く Dialog。決まりは
 // features/workspace-context/addPrompt.ts と contextCommands.ts。毎回聞き、答えを覚えない。
 // 頼んだ Machine と Terminal tab の名前、足す先のワークスペース、足すもの（題・URL、または Machine とパス）を、省かずに全部出す
-// （等幅で折り返す。字の検査は聞く前に済んでいる）。頼みが重なったら 1 つずつ出し、後ろで待っている数を出す。
+// （等幅で折り返す。足すものの字の検査は聞く前に済んでいて、Machine・Terminal tab・ワークスペースの名前は、出してはいけない字を含めば id に代えてある。contextCommands.ts）。頼みが重なったら 1 つずつ出し、後ろで待っている数を出す。
 // Dialog そのものにフォーカスを置き（打っていた Enter がボタンを押さないように）、Esc と「Do not allow」は断り。
 import { T } from "../../../i18n/index.ts";
 import { Show, type JSX } from "solid-js";

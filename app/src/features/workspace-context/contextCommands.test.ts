@@ -523,6 +523,47 @@ describe("workspace.context.add：人に聞く", () => {
     });
   });
 
+  it("名前に文字の向きを変える字や制御文字があれば、名前でなく id を見せる", async () => {
+    const odd: GwsState = {
+      list: [
+        {
+          id: SHARED,
+          name: "evil\u202eeman",
+          num: 1,
+          tabs: [{ kind: "term", target: "dev-vm", ws: "wdev", title: "" }],
+        },
+      ],
+    };
+    const asked: ContextAddAsk[] = [];
+    const table = createContextCommands({
+      sessions: { machines: () => machines },
+      gws: () => odd,
+      itemsOf: async () => [],
+      addTo: async () => ({ status: "added" }),
+      ask: (a) => {
+        asked.push(a);
+        return { allowed: Promise.resolve(false), cancel: () => {} };
+      },
+      machineLabel: () => "dev\u001b[2J",
+      tabName: () => "api\u2066",
+    });
+    await assert.rejects(
+      table["workspace.context.add"].run(
+        { kind: "url", value: "https://example.com/" },
+        {
+          from: "dev-vm",
+          pane: "p1",
+          tab: "wdev",
+          signal: new AbortController().signal,
+        },
+      ) as Promise<unknown>,
+      WindowCommandError,
+    );
+    assert.equal(asked[0]?.machine, "dev-vm");
+    assert.equal(asked[0]?.tab, "wdev");
+    assert.equal(asked[0]?.workspace, SHARED);
+  });
+
   it("手元の PC の Pane のパスは local の Machine に付く。Tab の名前が分からなければ id を見せる", async () => {
     const { add, asked, addedTo } = setup({ answer: true });
     await add(LOCAL, "wlocal2", { kind: "path", value: "~/notes" });
