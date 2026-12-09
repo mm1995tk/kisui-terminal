@@ -1,8 +1,7 @@
-// `kisui workspace context add` の頼みを、許すかを人に聞く列。頼みが重なったら 1 つずつ順に出す（clipboard/clipboardPrompt.ts と同じ）。
+// `kisui workspace context add` の頼みを、許すかを人に聞く列。頼みが重なったら 1 つずつ順に出す（列は askQueue.ts。clipboard/clipboardPrompt.ts と同じ）。
 // そのたびに聞き、答えを覚えない（人が中身を見て許したものだけが Workspace context に入るように）。
 // 画面に出すのは ui/main-window/workspace-context/ContextAddDialog.tsx。画面にも Tauri にも触らない。
-import { createSignal } from "solid-js";
-
+import { createAskQueue, type Asked, type Asking } from "../askQueue.ts";
 import type { ContextInfo } from "./contextCommands.ts";
 
 /** 許すかを聞く頼み 1 つ。どれも画面に省かずに出す。 */
@@ -18,46 +17,18 @@ export interface ContextAddAsk {
 }
 
 /** 許可を待っている頼み。resolve で、許す（true）か断る（false）かを答える。 */
-export type ContextAddPrompt = ContextAddAsk & {
-  resolve: (allowed: boolean) => void;
-};
+export type ContextAddPrompt = Asking<ContextAddAsk>;
 
 /** 許すかを聞く関数の形（本物は askContextAdd）。cancel は、答えが要らなくなったときに断りとして取り下げる。 */
-export type AskContextAdd = (ask: ContextAddAsk) => {
-  allowed: Promise<boolean>;
-  cancel: () => void;
-};
+export type AskContextAdd = (ask: ContextAddAsk) => Asked;
 
 /** 聞く列を作る（テストで、列を 1 つずつ作れるように）。 */
-export function createContextAddPrompts() {
-  const [queue, setQueue] = createSignal<ContextAddPrompt[]>([]);
-  const ask: AskContextAdd = (what) => {
-    let entry!: ContextAddPrompt;
-    const allowed = new Promise<boolean>((resolve) => {
-      entry = {
-        ...what,
-        resolve: (ok) => {
-          setQueue((q) => q.filter((e) => e !== entry));
-          resolve(ok);
-        },
-      };
-    });
-    setQueue((q) => [...q, entry]);
-    return { allowed, cancel: () => entry.resolve(false) };
-  };
-  return {
-    ask,
-    /** いま画面に出す頼み（先頭 1 つ。残りは順に出す） */
-    current: (): ContextAddPrompt | undefined => queue()[0],
-    /** 今出している頼みの後ろで待っている数 */
-    waiting: (): number => Math.max(0, queue().length - 1),
-  };
-}
+export const createContextAddPrompts = () => createAskQueue<ContextAddAsk>();
 
 const prompts = createContextAddPrompts();
 
 /** `kisui workspace context add` の頼みを、許すかを人に聞く。 */
-export const askContextAdd: AskContextAdd = prompts.ask;
+export const askContextAdd: AskContextAdd = (a) => prompts.ask(a);
 /** いま画面に出す頼み。 */
 export const currentContextAdd = prompts.current;
 /** 今出している頼みの後ろで待っている数。 */
