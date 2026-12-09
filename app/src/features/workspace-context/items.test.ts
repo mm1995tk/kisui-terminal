@@ -120,6 +120,18 @@ describe("題", () => {
   });
 });
 
+describe("文字の向きを変える字", () => {
+  it("URL・パス・題のどれにも書けない（入力欄からも、`kisui workspace context add` からも）", () => {
+    for (const c of ["\u202a", "\u202e", "\u2066", "\u2069"]) {
+      assert.notEqual(urlProblem(`https://example.com/${c}`), undefined);
+      assert.notEqual(pathProblem(`/srv/${c}a`), undefined);
+      assert.notEqual(titleProblem(`moc.live${c}`), undefined);
+    }
+    // 向きを変えない字（U+2060 WORD JOINER など）は書ける
+    assert.equal(titleProblem("a\u2060b"), undefined);
+  });
+});
+
 describe("入力欄に打ったものから項目を作る", () => {
   it("/ か ~ で始まればパス、ほかは URL として確かめる", () => {
     assert.equal(kindOfEntry(" /srv "), "path");

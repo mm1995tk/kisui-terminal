@@ -5,18 +5,23 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 	"unicode"
 
 	"github.com/mm1995tk/kisui-terminal/internal/i18n"
+	"github.com/mm1995tk/kisui-terminal/internal/panecmd"
 )
 
 // "kisui workspace context": read the Workspace context of the workspace of
-// this pane (the URLs and the folder paths the user registered to it). It only
-// reads; there is no command that writes, so that what one agent wrote is
-// never read by another as an instruction. The window picks the workspace from
-// the machine that asked and the terminal tab of the pane; no argument chooses
-// one (app/src/features/workspace-context/contextCommands.ts has the rule).
+// this pane (the URLs and the folder paths the user registered to it), and
+// "kisui workspace context add": add a URL or a folder of this machine to it.
+// The window asks the person at it every time before it adds, shows all of
+// what is added, and does not remember the answer, so only what a person saw
+// and allowed gets in (as when they add it with the keys); there is no command
+// that changes or removes an item. The window picks the workspace from the
+// machine that asked and the terminal tab of the pane; no argument chooses one
+// (app/src/features/workspace-context/contextCommands.ts has the rule).
 
 // contextInfo is one item of the answer to "workspace.context". "kisui
 // workspace context --json" prints these as they are, so the names of the
@@ -163,4 +168,112 @@ func writeWorkspaceContext(w io.Writer, out contextOutput) error {
 	}
 	_, err := io.WriteString(w, alignColumns(rows))
 	return err
+}
+
+// contextAddArgs is the request of "workspace.context.add".
+type contextAddArgs struct {
+	// Kind is "url" or "path".
+	Kind string `json:"kind"`
+	// Value is the URL, or the folder of this machine (absolute, or "~" or
+	// "~/..."). The window checks it again, and the folder is on the machine
+	// of the pane: no argument chooses another machine.
+	Value string `json:"value"`
+	// Title is the title, or "".
+	Title string `json:"title,omitempty"`
+}
+
+// contextAddOutput is the answer to "workspace.context.add".
+type contextAddOutput struct {
+	// Status is "added", or "had" when the workspace had it already (the
+	// window then changes nothing, not even the title).
+	Status    string           `json:"status"`
+	Workspace contextWorkspace `json:"workspace"`
+	Item      contextInfo      `json:"item"`
+}
+
+// contextAddRequest makes the request of "kisui workspace context add" from
+// its argument and title. An argument with "://" is a URL, anything else a
+// folder of this machine: a relative path is made absolute from cwd, and it
+// must be a folder (home is the home folder, for "~" and "~/...", which are
+// sent as they are; the window checks the rest of the rules).
+func contextAddRequest(arg, title, cwd, home string) (contextAddArgs, error) {
+	if strings.Contains(arg, "://") {
+		return contextAddArgs{Kind: "url", Value: arg, Title: title}, nil
+	}
+	value, local := arg, arg
+	switch {
+	case arg == "~" || strings.HasPrefix(arg, "~/"):
+		local = filepath.Join(home, strings.TrimPrefix(arg, "~"))
+	case filepath.IsAbs(arg):
+		value = filepath.Clean(arg)
+		local = value
+	default:
+		value = filepath.Join(cwd, arg)
+		local = value
+	}
+	st, err := os.Stat(local)
+	if err != nil {
+		return contextAddArgs{}, fmt.Errorf(i18n.T("workspace.context.add.notFolder"), arg, err)
+	}
+	if !st.IsDir() {
+		return contextAddArgs{}, fmt.Errorf(i18n.T("workspace.context.add.notFolder"), arg, i18n.T("workspace.context.add.file"))
+	}
+	return contextAddArgs{Kind: "path", Value: value, Title: title}, nil
+}
+
+// runWorkspaceContextAdd is "kisui workspace context add [--title <title>]
+// <url|path>": add a URL, or a folder of this machine, to the Workspace
+// context of the workspace of this pane. The window asks the person at it
+// every time; it adds nothing when they do not allow it.
+func runWorkspaceContextAdd(args []string) int {
+	const name = "workspace context add"
+	usage := i18n.T("workspace.context.add.usage")
+	if isHelp(args) {
+		fmt.Println(usage)
+		return 0
+	}
+	f, ok := parseFlags(args, []string{"--title"}, nil)
+	if !ok || len(f.rest) != 1 || strings.TrimSpace(f.rest[0]) == "" {
+		fmt.Fprintln(os.Stderr, usage)
+		return 2
+	}
+	cwd, err := os.Getwd()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, windowError(name, err))
+		return 1
+	}
+	home, _ := os.UserHomeDir()
+	rq, err := contextAddRequest(f.rest[0], f.value["--title"], cwd, home)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, windowError(name, err))
+		return 1
+	}
+	var out contextAddOutput
+	// the window asks a person, so "kisui serve" waits longer
+	if code := windowRunWith(name, panecmd.Request{Command: "workspace.context.add", Long: true}, rq, &out); code != 0 {
+		return code
+	}
+	fmt.Println(contextAddText(out))
+	return 0
+}
+
+// contextAddText is the line "kisui workspace context add" prints: whether it
+// was added or was there already, the workspace, and the item.
+func contextAddText(out contextAddOutput) string {
+	key := "workspace.context.add.added"
+	if out.Status == "had" {
+		key = "workspace.context.add.had"
+	}
+	what := out.Item.URL
+	if out.Item.Kind == "path" {
+		what = out.Item.Machine + ": " + out.Item.Path
+	}
+	if out.Item.Title != "" {
+		what += " (" + out.Item.Title + ")"
+	}
+	ws := out.Workspace.Name
+	if ws == "" {
+		ws = out.Workspace.ID
+	}
+	return fmt.Sprintf(i18n.T(key), tableCell(ws), tableCell(what))
 }

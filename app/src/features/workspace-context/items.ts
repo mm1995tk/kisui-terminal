@@ -3,6 +3,7 @@
 // 並びは足した順（新しいものが下）。同じ URL・同じマシンの同じパスは 1 つだけ持つ。
 // 登録してよい形（http と https の URL、絶対パスか ~・~/…、制御文字が無い、長すぎない）は、ここと殻の両方で確かめる
 // （殻は、覚えるときと読むときに確かめ、URL は開くときにも確かめる。保存したファイルは手で書き換えられるため）。
+// 文字の向きを変える字が無いことは、ここだけで確かめる（足すときと開くとき。`kisui workspace context` も出すときに確かめる）。
 // パスが今もフォルダかは、開くときに、そのマシンの kisui serve が確かめる（session.ts の createWorkspaceAt。今のタブのペインで
 // 開くときは term.create の dir。#610）。
 // 今見ているもの（Browser tab のページ・今のペインの作業ディレクトリ）を、入力せずに登録するときの検査（itemFromSeen。#610）もここ。
@@ -71,7 +72,8 @@ export function memoFromEntry(
  * （最初の語は絶対パス）、text は、一覧の中に出す中身。形の違うものは undefined。
  */
 export type MemoOpen =
-  { kind: "run"; argv: string[] } | { kind: "text"; text: string };
+  | { kind: "run"; argv: string[] }
+  | { kind: "text"; text: string };
 
 /** 殻の答えを MemoOpen として読む。 */
 export function memoOpenFrom(v: unknown): MemoOpen | undefined {
@@ -118,11 +120,18 @@ const MAX_BYTES = 4096;
 export const MAX_TITLE = 250;
 
 const hasControl = (v: string): boolean => /\p{Cc}/u.test(v);
+/**
+ * 文字の向きを変える字（U+202A〜U+202E・U+2066〜U+2069）を含むか。URL やパスを、実際と違う並びに見せられるので、登録しない
+ * （`kisui workspace context add` の確認の欄に、人が見るものと違うものを入れさせないため。入力欄から足すときも同じ）。
+ */
+const hasDirection = (v: string): boolean =>
+  /[\u202a-\u202e\u2066-\u2069]/u.test(v);
 const bytes = (v: string): number => new TextEncoder().encode(v).length;
 
 /** 登録してよい URL か（http と https だけ。open_url.rs の parse_url と同じ決まり）。だめなら理由。v は前後の空白を除いたもの。 */
 export function urlProblem(v: string): string | undefined {
   if (hasControl(v)) return T("workspaceContext.err.control");
+  if (hasDirection(v)) return T("workspaceContext.err.direction");
   if (bytes(v) > MAX_BYTES) return T("workspaceContext.err.long");
   let u: URL;
   try {
@@ -140,6 +149,7 @@ export function urlProblem(v: string): string | undefined {
 /** 登録してよいパスか（絶対パスか、~・~/…。相対パスと ~user の形は断る）。だめなら理由。v は前後の空白を除いたもの。 */
 export function pathProblem(v: string): string | undefined {
   if (hasControl(v)) return T("workspaceContext.err.control");
+  if (hasDirection(v)) return T("workspaceContext.err.direction");
   if (bytes(v) > MAX_BYTES) return T("workspaceContext.err.long");
   if (v.startsWith("/") || v === "~" || v.startsWith("~/")) return undefined;
   return T("workspaceContext.err.path");
@@ -148,6 +158,7 @@ export function pathProblem(v: string): string | undefined {
 /** 付けてよい題か。だめなら理由。v は前後の空白を除いたもの。 */
 export function titleProblem(v: string): string | undefined {
   if (hasControl(v)) return T("workspaceContext.err.control");
+  if (hasDirection(v)) return T("workspaceContext.err.direction");
   if ([...v].length > MAX_TITLE)
     return T("workspaceContext.err.titleLong", { max: MAX_TITLE });
   return undefined;
@@ -301,7 +312,13 @@ export function fromLoaded(v: unknown): Record<string, ContextItem[]> {
  * copy は URL かパスをコピーする、remove は消す。
  */
 export type ContextAction =
-  "open" | "pane" | "external" | "window" | "edit" | "copy" | "remove";
+  | "open"
+  | "pane"
+  | "external"
+  | "window"
+  | "edit"
+  | "copy"
+  | "remove";
 
 /** 開く操作（一覧の Enter・p・o・w・e）。 */
 export type ContextOpen = Extract<

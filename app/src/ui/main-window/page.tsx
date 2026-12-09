@@ -72,6 +72,7 @@ import { SessionDialogs } from "./sessions/SessionDialogs.tsx";
 import { FileTreeDialogs } from "./sidebar/file-tree/FileTreeDialogs.tsx";
 import { TabWindows } from "./tab-window/TabWindows.tsx";
 import { WorkspaceContextDialog } from "./workspace-context/WorkspaceContextDialog.tsx";
+import { ContextAddDialog } from "./workspace-context/ContextAddDialog.tsx";
 
 /**
  * 起動したら、先に手元の設定ファイルの [[gui.machines]] を読む。間違いがあれば、場所・行・理由だけを出して、ほかは何もしない
@@ -523,6 +524,7 @@ function MainWindow(props: {
         )}
       </Show>
       <ClipboardDialog />
+      <ContextAddDialog />
       <ClipboardHistoryDialog />
       <TransferDialog />
       <CopiedToast overPage={!!pages.shownBrowserTab()} />

@@ -1,11 +1,15 @@
 // `kisui workspace context`（#613）：Pane の中のコマンド（コーディングエージェント）が、その Pane のワークスペースの Workspace context
-// （#607。登録した URL とパス）を読む。commands/windowRun.ts の受け持ちの表を作る。画面にも Tauri にも触らない。
+// （#607。登録した URL とパス）を読む。`kisui workspace context add`：そこに URL か、頼んだ Machine のフォルダを足す。
+// commands/windowRun.ts の受け持ちの表を作る。画面にも Tauri にも触らない。
 //
-// 読むだけ。書き込む頼みは作らない（エージェントが書いた内容を、後から別のエージェントが指示として読む危険を避けるため）。
+// 足すのは、人が毎回中身を見て許したものだけ（addPrompt.ts。答えは覚えない）。人が見て許したものは、人がリーダーの `r` → `a` で
+// 入れたものと同じ扱いになるので、エージェントが書いた内容を、後から別のエージェントが指示として読む危険（#613 で、書き込む頼みを
+// 作らなかった理由）は、人の確認で止める。変える・消す頼みは作らない。もう登録してあるものは、上書きせずに（題も）そう答える。
 //
 // 届く範囲：ほかの Window に頼むコマンドの決まり（sessions/machines.ts の windowReachAllowed）の例外。
 //   - ワークスペースは、頼んだ Machine（caller.from。Window が接続から決める）と、頼んだ Pane の Terminal tab（caller.tab）の組だけで
 //     決める（gwsOfTerm）。引数ではワークスペースを選べない。その組の Terminal tab が入っているワークスペースが無ければ断る。
+//     読むのも足すのも同じ。
 //   - 信頼の単位は Machine。tab は頼んだ Machine の serve が言う値なので、その Machine を自由にできる者は、その Machine の
 //     Terminal tab のどれでも名乗れる。だから、ある Machine から読めるのは、その Machine の Terminal tab が 1 つでも入っている
 //     ワークスペースの Workspace context。その Machine の Terminal tab が 1 つも入っていないワークスペースのものは読めない。
@@ -14,6 +18,9 @@
 //     そのワークスペースのどの Machine からも読んでよい、とオーナーが決めた。
 //   - 手元の PC に「操作のたびに聞く」と決めた Pane（paneApproval.ts）がある間も、通す（`browser.bookmarks` などは通さない）：
 //     Workspace context には、どの Machine で読まれてもよいものだけを書く、とオーナーが決めたので、読むたびに人に聞く理由が無い。
+//   - 足す（workspace.context.add）のは、読むのと違って、どの Machine からでも許しなしでは通さない：手元の PC の Pane の頼みも、
+//     リモートの Machine の Pane の頼みも、毎回人に聞く。`p` の許しは要らない（人が中身を見て、そのたびに許すので）。
+//   - 足すパスの Machine は、頼んだ Machine に決める（引数では選ばせない。リーダーの `R` と同じく、付け間違いと偽装を防ぐ）。
 //
 // 出すもの：題・URL・Machine（CLI の名前）とパス。保存したファイルは手で書き換えられるので、出すときにもう一度確かめる
 // （登録の決まりに合わないもの、制御文字や文字の向きを変える文字を含むものは出さない）。全体の大きさにも上限を付ける。
@@ -22,15 +29,21 @@ import { untrack, type Accessor } from "solid-js";
 
 import { T } from "../../i18n/index.ts";
 import {
+  argOptionalString,
+  argString,
   WindowCommandError,
+  type WindowCaller,
   type WindowCommandTable,
 } from "../commands/windowRun.ts";
 import type { Sessions } from "../sessions/controller.ts";
 import { machineCliName } from "../sessions/machines.ts";
 import { LOCAL } from "../sessions/shell.ts";
 import { displayName, gwsOfTerm, type GwsState } from "../workspaces/model.ts";
+import type { AskContextAdd } from "./addPrompt.ts";
 import {
+  addItem,
   pathProblem,
+  sameItem,
   titleProblem,
   urlProblem,
   type ContextItem,
@@ -143,39 +156,145 @@ export function contextInfos(
   return { items: out, omitted };
 }
 
+/** `kisui workspace context add` の答え（cmd/kisui/workspace_context.go の contextAddOutput と同じ形）。 */
+export interface ContextAddOutput {
+  /** added は足した、had はもう登録してあった（何も変えない。題も） */
+  status: "added" | "had";
+  workspace: { id: string; name: string };
+  item: ContextInfo;
+}
+
+/**
+ * `workspace.context.add` の引数（kind・value・title）から、足す項目を作る。登録できなければ理由（人に聞く前に断る）。
+ * 検査は、一覧の Dialog の入力欄から足すときと同じ（items.ts の urlProblem・pathProblem・titleProblem。http・https の URL、
+ * 絶対パスか ~・~/…、制御文字、文字の向きを変える文字、長さ）。パスの Machine は、頼んだ Machine from に決める（引数では選ばせない）。
+ */
+export function contextAddItem(
+  args: Record<string, unknown>,
+  from: string,
+): { item: ContextItem } | { error: string } {
+  const kind = argString(args, "kind");
+  const v = argString(args, "value").trim();
+  const t = (argOptionalString(args, "title") ?? "").trim();
+  if (kind !== "url" && kind !== "path")
+    throw new WindowCommandError(T("windowRun.err.arg", { name: "kind" }));
+  if (v === "") return { error: T("workspaceContext.err.empty") };
+  const bad =
+    (kind === "url" ? urlProblem(v) : pathProblem(v)) ?? titleProblem(t);
+  if (bad) return { error: bad };
+  return kind === "url"
+    ? { item: { kind, url: v, title: t } }
+    : { item: { kind, machine: from, path: v, title: t } };
+}
+
 /** `kisui workspace context` の受け持ちの表を作る。 */
 export function createContextCommands(deps: {
   sessions: Pick<Sessions, "machines">;
   gws: Accessor<GwsState>;
   /** ワークスペース gid の項目を、覚えているファイルから読み直す（store.ts の itemsOf）。読めなければ断る */
   itemsOf: (gid: string) => Promise<readonly ContextItem[]>;
+  /** ワークスペース gid に項目を足して覚える（store.ts の addTo）。もう登録してあれば had。覚えられなければ投げる */
+  addTo: (
+    gid: string,
+    item: ContextItem,
+  ) => Promise<"added" | "had" | { error: string }>;
+  /** 足してよいかを、毎回人に聞く（本物は addPrompt.ts の askContextAdd） */
+  ask: AskContextAdd;
+  /** 頼んだ Machine（ssh の行き先。手元の PC は LOCAL）の、画面に出す名前 */
+  machineLabel: (target: string) => string;
+  /** 頼んだ Pane の Terminal tab の、Sidebar の名前（見つからなければ undefined） */
+  tabName: (c: WindowCaller) => string | undefined;
 }): WindowCommandTable {
+  /** Machine target の CLI での名前（今の Machine の一覧に無ければ undefined） */
+  const machineName = (t: string): string | undefined => {
+    const machines = untrack(deps.sessions.machines);
+    return t === LOCAL || machines.some((m) => m.target === t)
+      ? machineCliName(machines, t)
+      : undefined;
+  };
+  /** 頼んだ組（Machine と Terminal tab）のワークスペースの項目を読む。無い・読めなければ断る */
+  const workspaceOf = async (c: WindowCaller, none: string) => {
+    // 引数は見ない（ワークスペースを引数で選ばせない）
+    const g = gwsOfTerm(untrack(deps.gws), c.from, c.tab);
+    if (!g) throw new WindowCommandError(none);
+    const list = await deps.itemsOf(g.id).catch((e: unknown) => {
+      throw new WindowCommandError(
+        T("contextCli.err.read", {
+          error: e instanceof Error ? e.message : String(e),
+        }),
+      );
+    });
+    const name = displayName(g);
+    return {
+      list,
+      workspace: { id: g.id, name: hasUnsafeChar(name) ? "" : name },
+      shownName: name,
+    };
+  };
   return {
+    "workspace.context.add": {
+      // 手元の PC の Pane も、リモートの Machine の Pane も、毎回人に聞く（上の「届く範囲」）
+      remote: true,
+      run: async (args, c): Promise<ContextAddOutput> => {
+        // 検査に通らなければ、人に聞く前に断る
+        const made = contextAddItem(args, c.from);
+        if ("error" in made) throw new WindowCommandError(made.error);
+        const { list, workspace, shownName } = await workspaceOf(
+          c,
+          T("contextCli.err.noWorkspaceAdd"),
+        );
+        const item = contextInfo(made.item, machineName);
+        if (!item) throw new WindowCommandError(T("contextCli.err.machine"));
+        // もう登録してあれば、聞かずにそう答える（何も変えないので。答えるのは登録してあるもの）。いっぱいなら、聞かずに断る
+        const had = list.find((x) => sameItem(x, made.item));
+        if (had)
+          return {
+            status: "had",
+            workspace,
+            item: contextInfo(had, machineName) ?? item,
+          };
+        const room = addItem(list, made.item);
+        if ("error" in room) throw new WindowCommandError(room.error);
+        // どの Machine の、どの Tab の Pane が頼んだかと、足すものを全部見せる
+        const q = deps.ask({
+          machine: deps.machineLabel(c.from),
+          tab: deps.tabName(c) ?? c.tab,
+          workspace: shownName,
+          item,
+        });
+        // serve が待つのをやめたら、聞くのをやめる（断りとして取り下げる）
+        const stop = () => q.cancel();
+        c.signal.addEventListener("abort", stop);
+        let allowed: boolean;
+        try {
+          allowed = await q.allowed;
+        } finally {
+          c.signal.removeEventListener("abort", stop);
+        }
+        if (!allowed) throw new WindowCommandError(T("contextCli.err.denied"));
+        const done = await deps
+          .addTo(workspace.id, made.item)
+          .catch((e: unknown) => {
+            throw new WindowCommandError(
+              T("workspaceContext.err.save", {
+                error: e instanceof Error ? e.message : String(e),
+              }),
+            );
+          });
+        if (typeof done !== "string") throw new WindowCommandError(done.error);
+        return { status: done, workspace, item };
+      },
+    },
     "workspace.context": {
       // 上の「届く範囲」のとおり、許しも「操作のたびに聞く」も確かめない。確かめるのは、頼んだ Machine の Terminal tab が
       // 入っているワークスペースがあるか、だけ
       remote: true,
       run: async (_args, c): Promise<ContextOutput> => {
-        // 引数は見ない（ワークスペースを引数で選ばせない）
-        const g = gwsOfTerm(untrack(deps.gws), c.from, c.tab);
-        if (!g) throw new WindowCommandError(T("contextCli.err.noWorkspace"));
-        const list = await deps.itemsOf(g.id).catch((e: unknown) => {
-          throw new WindowCommandError(
-            T("contextCli.err.read", {
-              error: e instanceof Error ? e.message : String(e),
-            }),
-          );
-        });
-        const machines = untrack(deps.sessions.machines);
-        const name = displayName(g);
-        return {
-          workspace: { id: g.id, name: hasUnsafeChar(name) ? "" : name },
-          ...contextInfos(list, (t) =>
-            t === LOCAL || machines.some((m) => m.target === t)
-              ? machineCliName(machines, t)
-              : undefined,
-          ),
-        };
+        const { list, workspace } = await workspaceOf(
+          c,
+          T("contextCli.err.noWorkspace"),
+        );
+        return { workspace, ...contextInfos(list, machineName) };
       },
     },
   };

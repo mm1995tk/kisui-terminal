@@ -1,5 +1,6 @@
 // Workspace context（#607）の持ち物。ワークスペースごとの項目（URL とパス）を読み、足す・消す・開く・コピーと、
-// 一覧の Dialog（リーダーの `r`）の開け閉め、今見ているものを入力せずに足す操作（リーダーの `R`。#610）を受け持つ。項目の決まりは items.ts。
+// 一覧の Dialog（リーダーの `r`）の開け閉め、今見ているものを入力せずに足す操作（リーダーの `R`。#610）を受け持つ。
+// Pane の中のコマンドから足す（`kisui workspace context add`。人が毎回許したものだけ。contextCommands.ts）ときも、ここの addTo で足す。項目の決まりは items.ts。
 // 覚えるのは殻（Window のある PC のデータのフォルダ）。画面にも Tauri にも触らない：殻への頼みは WorkspaceContextOs で受け取る。
 // メモ（#612）を足す・書く・プレビューするのもここ。書く・プレビューするコマンド（argv）は殻が作り、ここは手元のマシンの新しい
 // Terminal tab で動かす（runLocal）。プレビューのコマンドが無く、$EDITOR が shj でもなければ、殻が答えた中身を一覧の中に出す。
@@ -237,6 +238,26 @@ export function createWorkspaceContext(deps: {
       : itemText(item);
 
   /**
+   * ワークスペース gid に、項目を足して覚える（一番下に）。もう登録してあれば、書き換えずに "had"（題も上書きしない）。
+   * 上限を超えるなら、足さずに理由。読めていなければ、先に読んでから足す（読めない・覚えられなければ投げる）。
+   * リーダーの `R`（addCurrent）と `kisui workspace context add`（contextCommands.ts）が使う。
+   */
+  function addTo(
+    gid: string,
+    item: ContextItem,
+  ): Promise<"added" | "had" | { error: string }> {
+    return inTurn(async () => {
+      const loaded = untrack(all) ?? (await read());
+      const list = loaded[gid] ?? [];
+      if (list.some((x) => sameItem(x, item))) return "had" as const;
+      const next = addItem(list, item);
+      if ("error" in next) return next;
+      await change(gid, next.list);
+      return "added" as const;
+    });
+  }
+
+  /**
    * 今見ているものを、今いるワークスペースに足して覚える（リーダーの `R`。#610）。入力はしない。
    * Browser tab を出していれば、そのページの URL と題。Terminal tab を出していれば、キーを向けているペインの作業ディレクトリ
    * （そのマシンの kisui serve に聞く）と、そのタブのマシン。どちらも外から来た値なので、入力欄から足すときと同じ検査に通し、
@@ -272,15 +293,7 @@ export function createWorkspaceContext(deps: {
       return;
     }
     try {
-      const done = await inTurn(async () => {
-        const loaded = untrack(all) ?? (await read());
-        const list = loaded[g.id] ?? [];
-        if (list.some((x) => sameItem(x, made.item))) return "had" as const;
-        const next = addItem(list, made.item);
-        if ("error" in next) return next;
-        await change(g.id, next.list);
-        return "added" as const;
-      });
+      const done = await addTo(g.id, made.item);
       if (typeof done !== "string") {
         deps.cannot(title, done.error);
         return;
@@ -402,6 +415,7 @@ export function createWorkspaceContext(deps: {
     },
     closeDialog,
     add,
+    addTo,
     /**
      * ワークスペース gid の項目を、覚えているファイルから読み直して返す（`kisui workspace context`。contextCommands.ts）。
      * 書き換え（足す・消す）の途中なら、済むのを待ってから読む。読めなければ断る（前に読んだものでは答えない）。

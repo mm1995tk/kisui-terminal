@@ -902,6 +902,28 @@ export const en = {
   "contextCli.err.noWorkspace":
     "The terminal tab of this pane is in no workspace of the window, so there is no Workspace context to read.",
   "contextCli.err.read": "The Workspace context could not be read: {error}",
+  "workspaceContext.err.direction":
+    "A URL, a path or a title cannot have a character that changes the direction of the text",
+  "contextCli.err.noWorkspaceAdd":
+    "The terminal tab of this pane is in no workspace of the window, so there is no Workspace context to add to.",
+  "contextCli.err.machine":
+    "The name of the machine of this pane cannot be shown, so the folder was not added.",
+  "contextCli.err.denied":
+    "kisui-terminal did not allow it, so nothing was added to the Workspace context",
+  "contextAsk.label": "Adding to the Workspace context",
+  "contextAsk.title": "Add to the Workspace context?",
+  "contextAsk.lead":
+    'A command in a pane of the terminal tab "{tab}" on {machine} (kisui workspace context add) is trying to add the item below to the Workspace context of the workspace "{workspace}". Coding agents may read it later as material for the work. If you did not ask for it, do not allow it.',
+  "contextAsk.field.machine": "Machine that asks",
+  "contextAsk.field.tab": "Terminal tab that asks",
+  "contextAsk.field.workspace": "Workspace",
+  "contextAsk.field.title": "Title",
+  "contextAsk.field.url": "URL",
+  "contextAsk.field.pathMachine": "Machine of the folder",
+  "contextAsk.field.path": "Folder",
+  "contextAsk.noTitle": "(none)",
+  "contextAsk.waiting": "{count} more request(s) are waiting after this one.",
+  "contextAsk.allow": "Add",
   "paneCli.err.noPane":
     'No pane has the id or the name "{pane}" among the panes this pane may reach (kisui pane list prints them)',
   "paneCli.err.ambiguous":

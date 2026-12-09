@@ -6,6 +6,7 @@
 import { createSignal } from "solid-js";
 
 import { createBookmarks } from "./browser/bookmarksStore.ts";
+import { askContextAdd } from "./workspace-context/addPrompt.ts";
 import { createContextCommands } from "./workspace-context/contextCommands.ts";
 import {
   createWorkspaceContext,
@@ -499,7 +500,8 @@ export function createFeatures(deps: {
    * Browser tab・Database tab を出している間は、裏に Terminal tab が残っていても undefined（決め方は commands/tabWindow.ts の currentTabKind。コマンドの側と同じ）。
    */
   const shownTerminalTab = ():
-    { gid: string; target: string; ws: WorkspaceId } | undefined => {
+    | { gid: string; target: string; ws: WorkspaceId }
+    | undefined => {
     const g = workspaces.currentGws();
     const f = workspaces.focus();
     const kind = currentTabKind({
@@ -664,6 +666,15 @@ export function createFeatures(deps: {
       sessions,
       gws: workspaces.gws,
       itemsOf: (gid) => workspaceContext.itemsOf(gid),
+      addTo: (gid, item) => workspaceContext.addTo(gid, item),
+      ask: askContextAdd,
+      machineLabel: (target) => sessions.labelOf(target),
+      // 頼んだ Machine の Terminal tab から探す（手元の PC の Pane も、リモートの Machine の Pane も頼める）
+      tabName: (c) =>
+        tabEntries(workspaces.gws(), workspaces.rows()).find(
+          (e) =>
+            e.ref.kind === "term" && e.target === c.from && e.ref.ws === c.tab,
+        )?.name,
     }),
     createBrowserCommands({
       sessions,
