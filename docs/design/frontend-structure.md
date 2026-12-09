@@ -47,7 +47,7 @@ app/src/
       tab-window/           # 今出しているタブの種類ごとの Dialog（リーダーの a）。種類の出し分けと、ターミナルのタブの Dialog（#457）・DB のタブの Dialog（#458）・ブラウザのタブの Dialog（#459）
       db/                   # DB の接続を選ぶ Dialog、DB のパスワードを聞く Dialog（#347）
       clipboard/            # メインウィンドウの中の履歴の Dialog・読み取りの許可の確認
-      workspace-context/    # Workspace context の Dialog（リーダーの r。#607）
+      workspace-context/    # Workspace context の Dialog（リーダーの r。#607）と、kisui workspace context add を許すかを聞く Dialog
       file-transfer/
       mascot/
       notifications/        # 右下の知らせ、トースト、新しい版の知らせ
@@ -76,7 +76,7 @@ app/src/
     file-tree/
     changes/
     clipboard/              # クリップボードの読み取りの許可、履歴、CLI の `kisui clipboard history` の受け持ち（`historyCommand.ts`）
-    workspace-context/      # Workspace context（#607）：ワークスペースごとの URL・パス・メモ（#612）の項目と決まり、足す・消す・開く・コピー、メモを書く・プレビューする、Dialog のキー
+    workspace-context/      # Workspace context（#607）：ワークスペースごとの URL・パス・メモ（#612）の項目と決まり、足す・消す・開く・コピー、メモを書く・プレビューする、Dialog のキー、kisui workspace context（読む・人に聞いて足す）
     file-transfer/
     mascot/                 # キャラクター、CLI の `kisui mascot` の受け持ち（`mascotCommands.ts`）
     updates/

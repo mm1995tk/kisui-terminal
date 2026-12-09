@@ -904,6 +904,30 @@ export const ja: Record<Key, string> = {
   "contextCli.err.noWorkspace":
     "この Pane の Terminal tab が、Window のどの Workspace にも入っていないので、読める Workspace context がありません。",
   "contextCli.err.read": "Workspace context を読めませんでした：{error}",
+  "workspaceContext.err.direction":
+    "URL・パス・題に、文字の向きを変える字は書けません",
+  "contextCli.err.noWorkspaceAdd":
+    "この Pane の Terminal tab は、Window のどのワークスペースにも入っていないので、足す先の Workspace context がありません。",
+  "contextCli.err.machine":
+    "この Pane の Machine の名前を出せないので、フォルダを足しませんでした。",
+  "contextCli.err.denied":
+    "kisui-terminal で許されなかったので、Workspace context に何も足しませんでした",
+  "contextAsk.label": "Workspace context に足す",
+  "contextAsk.title": "Add to the Workspace context?",
+  "contextAsk.lead":
+    "{machine} の Terminal tab「{tab}」の Pane の中のコマンド（kisui workspace context add）が、ワークスペース「{workspace}」の Workspace context に、下のものを足そうとしています。足したものは、あとでコーディングエージェントが作業の資料として読むことがあります。頼んだ覚えがなければ許さないでください。",
+  "contextAsk.field.machine": "頼んだ Machine",
+  "contextAsk.field.tab": "頼んだ Terminal tab",
+  "contextAsk.field.workspace": "ワークスペース",
+  "contextAsk.field.title": "題",
+  "contextAsk.field.url": "URL",
+  "contextAsk.field.pathMachine": "フォルダのある Machine",
+  "contextAsk.field.path": "フォルダ",
+  "contextAsk.noTitle": "（無し）",
+  "contextAsk.unshown":
+    "（制御文字か文字の向きを変える字を含むので出せません）",
+  "contextAsk.waiting": "このあとに、ほかの頼みが {count} 件待っています。",
+  "contextAsk.allow": "Add",
   "paneCli.err.noPane":
     "「{pane}」という id か名前の Pane が、この Pane の届く Pane の中にありません（kisui pane list に出ます）",
   "paneCli.err.ambiguous":

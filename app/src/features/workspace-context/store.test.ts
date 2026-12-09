@@ -246,6 +246,20 @@ describe("Workspace context の持ち物", () => {
     fail = true;
     await assert.rejects(ctx.itemsOf(GID), /disk/);
   });
+
+  it("addTo（`kisui workspace context add`）は、Dialog を開いていなくても足し、もう登録してあるものは題も書き換えない", async () => {
+    const fake = slowOs([{ ...A, title: "前の題" }]);
+    const ctx = start(fake.os);
+    assert.deepEqual(await ctx.addTo(GID, B), { status: "added" });
+    assert.deepEqual(await ctx.addTo(GID, { ...A, title: "新しい題" }), {
+      status: "had",
+      item: { ...A, title: "前の題" },
+    });
+    assert.deepEqual(fake.saved[GID], [{ ...A, title: "前の題" }, B]);
+    // 別のワークスペースにも足せる
+    assert.deepEqual(await ctx.addTo("g9999999999", C), { status: "added" });
+    assert.deepEqual(fake.saved["g9999999999"], [C]);
+  });
 });
 
 describe("今見ているものを、入力せずに足す（リーダーの R。#610）", () => {

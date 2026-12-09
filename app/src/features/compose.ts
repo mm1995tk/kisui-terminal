@@ -6,6 +6,7 @@
 import { createSignal } from "solid-js";
 
 import { createBookmarks } from "./browser/bookmarksStore.ts";
+import { askContextAdd } from "./workspace-context/addPrompt.ts";
 import { createContextCommands } from "./workspace-context/contextCommands.ts";
 import {
   createWorkspaceContext,
@@ -639,6 +640,11 @@ export function createFeatures(deps: {
     focusTerminal,
     ui: deps.commandUi,
   });
+  /** Machine target の Terminal tab（そのマシンの serve のワークスペース ws）の、Sidebar の名前（見つからなければ undefined） */
+  const termTabName = (target: string, ws: string): string | undefined =>
+    tabEntries(workspaces.gws(), workspaces.rows()).find(
+      (e) => e.ref.kind === "term" && e.target === target && e.ref.ws === ws,
+    )?.name;
   // Window に頼む、Pane の中のコマンド（`kisui tab` など。#511）。CLI を足すときは、受け持ちの表をここに足す
   const windowRun = createWindowRun([
     createTabCommands({
@@ -664,6 +670,11 @@ export function createFeatures(deps: {
       sessions,
       gws: workspaces.gws,
       itemsOf: (gid) => workspaceContext.itemsOf(gid),
+      addTo: (gid, item) => workspaceContext.addTo(gid, item),
+      ask: askContextAdd,
+      machineLabel: (target) => sessions.labelOf(target),
+      // 頼んだ Machine の Terminal tab から探す（手元の PC の Pane も、リモートの Machine の Pane も頼める）
+      tabName: (c) => termTabName(c.from, c.tab),
     }),
     createBrowserCommands({
       sessions,
@@ -716,11 +727,7 @@ export function createFeatures(deps: {
       list: ports.clipboardHistory,
       ask: askClipboardHistory,
       // 頼むのは手元の PC の Pane だけ（remote を書かない）なので、手元の PC の Terminal tab から探す
-      tabName: (c) =>
-        tabEntries(workspaces.gws(), workspaces.rows()).find(
-          (e) =>
-            e.ref.kind === "term" && e.target === LOCAL && e.ref.ws === c.tab,
-        )?.name,
+      tabName: (c) => termTabName(LOCAL, c.tab),
     }),
     createProxyCommands({
       proxy,

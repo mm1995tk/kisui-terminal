@@ -2,6 +2,9 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -108,6 +111,110 @@ func TestWorkspaceContextUsage(t *testing.T) {
 	for _, args := range [][]string{{"review"}, {"--workspace", "review"}, {"--workspace=review"}, {"--bogus"}} {
 		if code := runWorkspaceContext(args); code != 2 {
 			t.Errorf("%v: exit code %d, want 2", args, code)
+		}
+	}
+}
+
+// "kisui workspace context add" takes one URL or path and --title; it takes
+// no workspace and no machine.
+func TestWorkspaceContextAddUsage(t *testing.T) {
+	for _, args := range [][]string{{}, {" "}, {"a", "b"}, {"--machine", "dev", "/tmp"}, {"--workspace", "w", "/tmp"}, {"--title"}, {"--title", "", "/tmp"}, {"--title", "a", "--title", "b", "/tmp"}} {
+		if code := runWorkspaceContextAdd(args); code != 2 {
+			t.Errorf("%q: exit code %d, want 2", args, code)
+		}
+	}
+}
+
+// An argument with :// is sent as a URL as it is (the window checks it). Any
+// other is a folder of this machine: a relative path is made absolute, and a
+// file or a path that is not there is refused before the window is asked.
+func TestContextAddRequest(t *testing.T) {
+	home := t.TempDir()
+	cwd := t.TempDir()
+	realCwd, err := filepath.EvalSymlinks(cwd)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(cwd, "sub"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(home, "src"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(cwd, "file"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		arg  string
+		want contextAddArgs
+	}{
+		{"https://example.com/a?x=1", contextAddArgs{Kind: "url", Value: "https://example.com/a?x=1", Title: "t"}},
+		// not checked here: the window refuses it with the reason
+		{"ftp://example.com/", contextAddArgs{Kind: "url", Value: "ftp://example.com/", Title: "t"}},
+		{"sub", contextAddArgs{Kind: "path", Value: filepath.Join(cwd, "sub"), Title: "t"}},
+		{".", contextAddArgs{Kind: "path", Value: realCwd, Title: "t"}},
+		{"sub/..", contextAddArgs{Kind: "path", Value: realCwd, Title: "t"}},
+		{cwd + "/sub/", contextAddArgs{Kind: "path", Value: filepath.Join(cwd, "sub"), Title: "t"}},
+		{"~", contextAddArgs{Kind: "path", Value: "~", Title: "t"}},
+		{"~/src", contextAddArgs{Kind: "path", Value: "~/src", Title: "t"}},
+	} {
+		got, err := contextAddRequest(tc.arg, "t", cwd, home)
+		if err != nil || got != tc.want {
+			t.Errorf("%q: %+v %v, want %+v", tc.arg, got, err, tc.want)
+		}
+	}
+	// ".." after a link is the parent of the folder the link points at, not
+	// the folder before the link
+	target := filepath.Join(t.TempDir(), "project")
+	if err := os.MkdirAll(filepath.Join(filepath.Dir(target), "notes"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(target, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, filepath.Join(cwd, "link")); err != nil {
+		t.Fatal(err)
+	}
+	wantNotes, err := filepath.EvalSymlinks(filepath.Join(filepath.Dir(target), "notes"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, arg := range []string{"link/../notes", cwd + "/link/../notes"} {
+		got, err := contextAddRequest(arg, "", cwd, home)
+		if err != nil || got.Value != wantNotes {
+			t.Errorf("%q: %+v %v, want %s", arg, got, err, wantNotes)
+		}
+	}
+	// a link without "." or ".." is kept as the user wrote it
+	if got, err := contextAddRequest("link", "", cwd, home); err != nil || got.Value != filepath.Join(cwd, "link") {
+		t.Errorf("link: %+v %v", got, err)
+	}
+
+	for _, arg := range []string{"file", "missing", "~/missing", filepath.Join(cwd, "file")} {
+		if got, err := contextAddRequest(arg, "", cwd, home); err == nil {
+			t.Errorf("%q must be refused: %+v", arg, got)
+		}
+	}
+}
+
+// The line says whether it was added, in which workspace, and all of the item.
+func TestContextAddText(t *testing.T) {
+	added := contextAddText(contextAddOutput{Status: "added", Workspace: contextWorkspace{ID: "gabc", Name: "review"}, Item: contextInfo{Kind: "path", Machine: "dev", Path: "/srv/app", Title: "app"}})
+	if added != fmt.Sprintf(i18n.T("workspace.context.add.added"), "review", "dev: /srv/app (app)") {
+		t.Errorf("added: %q", added)
+	}
+	had := contextAddText(contextAddOutput{Status: "had", Workspace: contextWorkspace{ID: "gabc"}, Item: contextInfo{Kind: "url", URL: "https://example.com/"}})
+	if had != fmt.Sprintf(i18n.T("workspace.context.add.had"), "gabc", "https://example.com/") {
+		t.Errorf("had: %q", had)
+	}
+	// a control character from the answer is not printed
+	// a character that must not be printed is not printed, as in "kisui workspace context"
+	for _, out := range []contextAddOutput{
+		{Status: "added", Workspace: contextWorkspace{Name: "w\x1b[2J"}, Item: contextInfo{Kind: "url", URL: "https://example.com/\x07"}},
+		{Status: "added", Workspace: contextWorkspace{Name: "w\u202e", ID: "g\u2066"}, Item: contextInfo{Kind: "path", Machine: "dev\u202e", Path: "/srv/\u2066a", Title: "moc.live\u202e"}},
+	} {
+		if s := contextAddText(out); unsafeContextText(s) {
+			t.Errorf("unsafe: %q", s)
 		}
 	}
 }

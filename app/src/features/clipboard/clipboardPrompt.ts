@@ -1,4 +1,4 @@
-import { createSignal } from "solid-js";
+import { createAskQueue, type Asking } from "../askQueue.ts";
 
 /**
  * 許可を求める読み取り。read は今のクリップボードを読む頼み（OSC 5522）で、mimes は頼まれた MIME の種類（そのまま見せる）。
@@ -13,12 +13,12 @@ export type ReadAsk =
     };
 
 /** 許可を待っている読み取りの頼み。resolve で、許す（true）か断る（false）かを答える。 */
-export type ReadPrompt = ReadAsk & { resolve: (allowed: boolean) => void };
+export type ReadPrompt = Asking<ReadAsk>;
 
-const [queue, setQueue] = createSignal<ReadPrompt[]>([]);
+const queue = createAskQueue<ReadAsk>();
 
 /** いま画面に出す頼み（先頭 1 つ。残りは順に出す）。 */
-export const currentReadPrompt = () => queue()[0];
+export const currentReadPrompt = queue.current;
 
 /**
  * 読み取りの許可をユーザーに求める。そのたびに聞き、覚えない
@@ -29,7 +29,7 @@ export function askClipboardRead(mimes: string[]): {
   allowed: Promise<boolean>;
   cancel: () => void;
 } {
-  return ask({ kind: "read", mimes });
+  return queue.ask({ kind: "read", mimes });
 }
 
 /**
@@ -39,23 +39,5 @@ export function askClipboardHistory(tab: string): {
   allowed: Promise<boolean>;
   cancel: () => void;
 } {
-  return ask({ kind: "history", tab });
-}
-
-function ask(what: ReadAsk): {
-  allowed: Promise<boolean>;
-  cancel: () => void;
-} {
-  let entry!: ReadPrompt;
-  const allowed = new Promise<boolean>((resolve) => {
-    entry = {
-      ...what,
-      resolve: (ok) => {
-        setQueue((q) => q.filter((e) => e !== entry));
-        resolve(ok);
-      },
-    };
-  });
-  setQueue((q) => [...q, entry]);
-  return { allowed, cancel: () => entry.resolve(false) };
+  return queue.ask({ kind: "history", tab });
 }

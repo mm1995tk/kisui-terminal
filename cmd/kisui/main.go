@@ -79,7 +79,9 @@ var commands = []command{
 		{name: "close", args: "[--force] <workspace>", help: "help.workspace.close", run: runWorkspaceClose},
 		{name: "move", args: "<workspace> --up|--down", help: "help.workspace.move", run: runWorkspaceMove},
 		{name: "show", args: "<workspace>", help: "help.workspace.show", run: runWorkspaceShow},
-		{name: "context", args: "[--json]", help: "help.workspace.context", run: runWorkspaceContext},
+		{name: "context", args: "[--json]", help: "help.workspace.context", run: runWorkspaceContext, sub: []command{
+			{name: "add", args: "[--title <title>] <url|path>", help: "help.workspace.context.add", run: runWorkspaceContextAdd},
+		}},
 	}},
 	{name: "browser", sub: []command{
 		{name: "new", args: "[--private] [<url>]", help: "help.browser.new", run: runBrowserNew},
