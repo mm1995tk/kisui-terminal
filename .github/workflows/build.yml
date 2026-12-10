@@ -111,10 +111,11 @@ jobs:
       - name: npm ci
         run: npm ci
 
-      # kisui を作る Go。macOS の runner には Go が入っていないので、go.mod の版をここで入れる
+      # kisui を作る Go。macOS の runner には Go が入っていないので、ここで入れる。
+      # go.mod の go の行は最低の版なので、配るものはセキュリティの修正を含む版を名指しで作る（remote の GOTOOLCHAIN と揃える）
       - uses: actions/setup-go@v7.1.0
         with:
-          go-version-file: go.mod
+          go-version: 1.27.5
           cache: false
 
       # 同梱する shj は shijimi-editor の Release のもの
@@ -230,10 +231,11 @@ jobs:
         env:
           SHJ_VERSION: ${{ inputs.shj_version }}
         run: packaging/fetch-shj.sh "$SHJ_VERSION" "$RUNNER_TEMP/shj"
-      # Go は runner のもの（go.mod の版は GOTOOLCHAIN=auto で取る）
+      # Go は GOTOOLCHAIN で名指しした版を取って使う（bundle の setup-go と揃える）
       - name: kisui を作り、shj と並べる
         env:
           VERSION: ${{ inputs.version }}
+          GOTOOLCHAIN: go1.27.5
         run: packaging/build-remote.sh "$VERSION" "$RUNNER_TEMP/shj" "$RUNNER_TEMP/remote"
       - uses: actions/upload-artifact@v7.0.2
         with:
