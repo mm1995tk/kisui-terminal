@@ -298,10 +298,26 @@ describe("workspace.context：出すもの", () => {
       "\u{e0001}",
       "\u{e0041}",
       "\u{e007f}",
+      // 既定で表示しない字
+      "\u034f",
+      "\u3164",
+      "\ufe00",
+      "\u{e0100}",
+      "\u{e0000}",
+      // 絵文字に要る字も、見える字の直後でなければ出さない
+      "\u200d\u200d",
+      "\ufe0f\ufe0f",
     ])
       assert.equal(hasUnsafeChar(`a${c}b`), true, JSON.stringify(c));
-    // ゼロ幅の接合子（U+200D）は、絵文字をつなぐのに使うので出せる
-    for (const s of ["", "abc", "日本語 の題", "\u00a0", "👩\u200d💻"])
+    // 絵文字に要る字（U+200D・U+FE0F）は、見える字の直後なら出せる
+    for (const s of [
+      "",
+      "abc",
+      "日本語 の題",
+      "\u00a0",
+      "👩\u200d💻",
+      "❤\ufe0f",
+    ])
       assert.equal(hasUnsafeChar(s), false, JSON.stringify(s));
   });
 

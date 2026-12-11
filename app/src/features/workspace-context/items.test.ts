@@ -144,6 +144,22 @@ describe("見えない字と、文字の向きを変える字", () => {
       "\u{e0001}",
       "\u{e0041}",
       "\u{e007f}",
+      // 既定で表示しない字（異体字セレクタ・結合書記素結合子・モンゴル文字の自由字形選択子・ハングルのフィラー・
+      // タグ文字の面の未割り当ての字）
+      "\ufe00",
+      "\ufe0d",
+      "\u{e0100}",
+      "\u{e01ef}",
+      "\u034f",
+      "\u180b",
+      "\u180f",
+      "\u115f",
+      "\u1160",
+      "\u3164",
+      "\uffa0",
+      "\u{e0000}",
+      "\u{e0080}",
+      "\u{e0fff}",
     ]) {
       assert.notEqual(urlProblem(`https://example.com/${c}`), undefined);
       assert.notEqual(urlProblem(`https://example.com/#a${c}`), undefined);
@@ -152,8 +168,27 @@ describe("見えない字と、文字の向きを変える字", () => {
     }
   });
 
-  it("ゼロ幅の接合子（U+200D）は、絵文字をつなぐのに使うので題に書ける", () => {
-    assert.equal(titleProblem("👩\u200d💻 の資料"), undefined);
+  it("絵文字に要る字（U+FE0E・U+FE0F・U+200D）は、見える字の直後に 1 つだけ書ける", () => {
+    for (const ok of [
+      "👩\u200d💻 の資料",
+      "❤\ufe0f",
+      "☎\ufe0e",
+      "1\ufe0f\u20e3",
+      // U+FE0F のあとの U+200D（その前は見える字）
+      "👨\u200d❤\ufe0f\u200d👨",
+    ])
+      assert.equal(titleProblem(ok), undefined, JSON.stringify(ok));
+    for (const bad of [
+      "\u200da",
+      "\ufe0fa",
+      "a\u200d\u200d",
+      "a\ufe0f\ufe0f",
+      "a\u200d\ufe0f",
+      "a\ufe0f\u200d\u200d",
+      "\ufe0f\u200da",
+      "a\u200b\u200d",
+    ])
+      assert.notEqual(titleProblem(bad), undefined, JSON.stringify(bad));
   });
 });
 

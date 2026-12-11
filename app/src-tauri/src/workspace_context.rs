@@ -99,42 +99,70 @@ fn path(app: &AppHandle) -> Result<PathBuf, String> {
         .map_err(|e| e.to_string())
 }
 
-/// 制御文字か、見えない字・文字の向きを変える字を含むか（画面の items.ts の hasHidden と、
-/// cmd/kisui/workspace_context.go の unsafeContextText と同じ範囲）。
+/// 制御文字か、見えない字を含むか（見えない字の決まりは has_hidden）。
 fn has_unsafe_char(s: &str) -> bool {
-    s.chars().any(|c| c.is_control() || is_hidden(c))
+    s.chars().any(char::is_control) || has_hidden(s)
 }
 
-/// 見えない字か、文字の向きを変える字か：Unicode の書式の字（Cf。ゼロ幅の字・タグ文字・向きの印・
-/// U+202A〜U+202E・U+2066〜U+2069 など）と、行・段落の区切り（Zl・Zp）。Rust の標準には字の種類の表が無いので、
-/// Unicode 16 の Cf を書き並べる。ゼロ幅の接合子（U+200D）は、絵文字をつなぐのに使うので許す。
-/// 見えない字は、確認の欄に出ない文を、あとで Workspace context を読むエージェントに渡せるので、覚えない。
+/// 見えない字か：Unicode の書式の字（Cf。ゼロ幅の字・タグ文字・向きの印・U+202A〜U+202E・U+2066〜U+2069 など）、
+/// 行・段落の区切り（Zl・Zp）、既定で表示しない字（Default_Ignorable_Code_Point。異体字セレクタ・ハングルのフィラーなど）。
+/// Rust の標準には字の種類の表が無いので、Unicode 17 の範囲を書き並べる（画面の正規表現と、Go の unicode の表と同じ範囲）。
 fn is_hidden(c: char) -> bool {
     matches!(
         c as u32,
         0x00AD
+            | 0x034F
             | 0x0600..=0x0605
             | 0x061C
             | 0x06DD
             | 0x070F
             | 0x0890..=0x0891
             | 0x08E2
-            | 0x180E
-            | 0x200B..=0x200C
-            | 0x200E..=0x200F
+            | 0x115F..=0x1160
+            | 0x17B4..=0x17B5
+            | 0x180B..=0x180F
+            | 0x200B..=0x200F
             | 0x2028..=0x202E
-            | 0x2060..=0x2064
-            | 0x2066..=0x206F
+            | 0x2060..=0x206F
+            | 0x3164
+            | 0xFE00..=0xFE0F
             | 0xFEFF
-            | 0xFFF9..=0xFFFB
+            | 0xFFA0
+            | 0xFFF0..=0xFFFB
             | 0x110BD
             | 0x110CD
             | 0x13430..=0x1343F
             | 0x1BCA0..=0x1BCA3
             | 0x1D173..=0x1D17A
-            | 0xE0001
-            | 0xE0020..=0xE007F
+            | 0xE0000..=0xE0FFF
     )
+}
+
+/// 絵文字か文字かの出し方を選ぶ字（U+FE0E・U+FE0F）か。
+fn is_emoji_selector(c: char) -> bool {
+    c == '\u{fe0e}' || c == '\u{fe0f}'
+}
+
+/// 見えない字を含むか（画面の items.ts の hasHidden と、cmd/kisui/workspace_context.go の hiddenContextText と同じ決まり）。
+/// 見えない字は、確認の欄に出ない文を、あとで Workspace context を読むエージェントに渡せるので、覚えない。
+/// ただし絵文字に要る 2 つは、見える字の直後に 1 つだけ書ける：U+FE0E・U+FE0F と、ゼロ幅の接合子（U+200D。
+/// 見える字のあとの U+FE0E・U+FE0F のあとにも書ける）。
+fn has_hidden(s: &str) -> bool {
+    let cs: Vec<char> = s.chars().collect();
+    let visible = |i: usize| !is_hidden(cs[i]);
+    cs.iter().enumerate().any(|(i, &c)| {
+        if !is_hidden(c) {
+            return false;
+        }
+        if is_emoji_selector(c) {
+            return !(i >= 1 && visible(i - 1));
+        }
+        if c == '\u{200d}' {
+            return !((i >= 1 && visible(i - 1))
+                || (i >= 2 && is_emoji_selector(cs[i - 1]) && visible(i - 2)));
+        }
+        true
+    })
 }
 
 /// Window のワークスペースの id の形か（`g` と英数字 10 字。画面の `newGwsId` が振る形）。
@@ -180,6 +208,21 @@ fn valid(item: &Item) -> bool {
         }
         Item::Memo { id, title } => title_ok(title) && valid_memo_id(id),
     }
+}
+
+/// 読んだ項目のうち、覚えておいてよいもの。題だけが確かめに通らなければ、項目は捨てずに題を空にする
+/// （題を断る字が増えたとき、前の版で覚えた項目と、メモのファイルを失わないため。画面の `itemFromSeen` が、
+/// 通らない題を付けないのと同じ扱い）。
+fn loadable(mut item: Item) -> Option<Item> {
+    if valid(&item) {
+        return Some(item);
+    }
+    match &mut item {
+        Item::Url { title, .. } | Item::Path { title, .. } | Item::Memo { title, .. } => {
+            title.clear()
+        }
+    }
+    valid(&item).then_some(item)
 }
 
 /// メモの id の形か（`m` と、16 進の小文字・数字 16 字。画面の `newMemoId` が振る形）。
@@ -306,7 +349,7 @@ pub fn load(path: &Path) -> Result<Stored, String> {
         let items: Vec<Item> = raw
             .into_iter()
             .filter_map(|v| serde_json::from_value::<Item>(v).ok())
-            .filter(valid)
+            .filter_map(loadable)
             .take(MAX_ITEMS)
             .collect();
         if !items.is_empty() {
@@ -720,6 +763,14 @@ mod tests {
             '\u{e0001}',
             '\u{e0041}',
             '\u{e007f}',
+            '\u{034f}',
+            '\u{180f}',
+            '\u{3164}',
+            '\u{ffa0}',
+            '\u{fe00}',
+            '\u{e0100}',
+            '\u{e0000}',
+            '\u{e0fff}',
         ] {
             assert!(
                 !valid(&url("https://example.com/", &format!("a{c}b"))),
@@ -734,6 +785,44 @@ mod tests {
         }
         // ゼロ幅の接合子（U+200D）は、絵文字をつなぐのに使うので題に書ける
         assert!(valid(&url("https://example.com/", "👩\u{200d}💻")));
+    }
+
+    #[test]
+    fn characters_emoji_need_are_valid_only_right_after_a_visible_one() {
+        for t in [
+            "👩\u{200d}💻",
+            "❤\u{fe0f}",
+            "☎\u{fe0e}",
+            "1\u{fe0f}\u{20e3}",
+            "👨\u{200d}❤\u{fe0f}\u{200d}👨",
+        ] {
+            assert!(valid(&url("https://example.com/", t)), "{t:?}");
+        }
+        for t in [
+            "\u{200d}a",
+            "\u{fe0f}a",
+            "a\u{200d}\u{200d}",
+            "a\u{fe0f}\u{fe0f}",
+            "a\u{200d}\u{fe0f}",
+            "a\u{fe0f}\u{200d}\u{200d}",
+            "\u{fe0f}\u{200d}a",
+            "a\u{200b}\u{200d}",
+        ] {
+            assert!(!valid(&url("https://example.com/", t)), "{t:?}");
+        }
+    }
+
+    #[test]
+    fn an_item_whose_title_only_is_not_valid_is_kept_without_the_title() {
+        assert_eq!(
+            loadable(url("https://example.com/", "a\u{200b}b")),
+            Some(url("https://example.com/", ""))
+        );
+        assert_eq!(
+            loadable(memo("m0123456789abcdef", "a\u{3164}")),
+            Some(memo("m0123456789abcdef", ""))
+        );
+        assert_eq!(loadable(url("https://example.com/\u{200b}", "a")), None);
     }
 
     #[test]

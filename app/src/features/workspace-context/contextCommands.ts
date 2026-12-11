@@ -280,20 +280,24 @@ export function createContextCommands(deps: {
         if (n >= MAX_ASKING_PER_MACHINE)
           throw new WindowCommandError(T("contextCli.err.busy"));
         asking.set(c.from, n + 1);
-        const q = deps.ask({
-          machine: safe(deps.machineLabel(c.from), c.from),
-          tab: safe(deps.tabName(c), c.tab),
-          workspace: safe(shownName, workspace.id),
-          item,
-        });
-        // serve が待つのをやめたら、聞くのをやめる（断りとして取り下げる）
-        const stop = () => q.cancel();
-        c.signal.addEventListener("abort", stop);
         let allowed: boolean;
         try {
-          allowed = await q.allowed;
+          const q = deps.ask({
+            machine: safe(deps.machineLabel(c.from), c.from),
+            tab: safe(deps.tabName(c), c.tab),
+            workspace: safe(shownName, workspace.id),
+            item,
+          });
+          // serve が待つのをやめたら、聞くのをやめる（断りとして取り下げる）
+          const stop = () => q.cancel();
+          c.signal.addEventListener("abort", stop);
+          try {
+            allowed = await q.allowed;
+          } finally {
+            c.signal.removeEventListener("abort", stop);
+          }
         } finally {
-          c.signal.removeEventListener("abort", stop);
+          // 答えが出たとき・取り下げたとき・聞く途中で投げたときのどれでも、数を戻す
           const left = (asking.get(c.from) ?? 1) - 1;
           if (left > 0) asking.set(c.from, left);
           else asking.delete(c.from);
