@@ -17,6 +17,9 @@ import (
 // to follow it (FollowCursor), and keeps the scroll inside the file. editW and
 // editH are the cells of its text.
 func (a *Core) FitCursor(t *Tab, editW, editH int) {
+	if dv := a.DiffFor(t); dv != nil {
+		dv.dropStaleSub(t.Buf.ScrollRow)
+	}
 	if a.Follow {
 		if dv := a.DiffFor(t); dv != nil {
 			if l := a.DiffLeft(t); l != nil {

@@ -1403,6 +1403,17 @@ func (dv *DiffView) build(t *Tab, split bool, notes map[int]string, gen int) {
 	ctx(len(lines) - ni)
 }
 
+// dropStaleSub forgets the rows below buffer line subRow that the view
+// started at (setTop) once the buffer's scroll is on another line: the ways
+// of scrolling that move the buffer's scroll alone (half a page, a held key)
+// leave sub as it was, and the view would start sub rows too low when the
+// scroll came back to subRow.
+func (dv *DiffView) dropStaleSub(scrollRow int) {
+	if scrollRow != dv.subRow {
+		dv.sub = 0
+	}
+}
+
 // Start is the display row at the top of the view for the buffer's scroll.
 func (dv *DiffView) Start(scrollRow int) int {
 	base := 0
@@ -1521,7 +1532,7 @@ func (a *Core) DiffBarClick(t *Tab, dv *DiffView, g DiffGeom, y int) {
 	if y < g.Top || y >= g.Top+g.H {
 		return
 	}
-	t.Buf.ScrollRow = min(dv.scrollFor(BarTarget(y-g.Top, g.H, len(dv.Rows))), a.maxScrollRow(t, g.H+1)) // g.H is the editor without its heading
+	dv.setTop(t.Buf, BarTarget(y-g.Top, g.H, len(dv.Rows)), g.H) // g.H is the editor without its heading; the top may lie in a deletion
 }
 
 // BarTarget is the first row to show when cell i of a bar h cells high, over

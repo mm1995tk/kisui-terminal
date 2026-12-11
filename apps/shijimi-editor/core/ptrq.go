@@ -33,6 +33,10 @@ func (a *Core) WheelEditor(wheel int) {
 				a.WheelPreview(wheel)
 				break
 			}
+			if dv := a.DiffFor(t); dv != nil && len(dv.NewIdx) > 0 {
+				dv.wheel(t.Buf, wheel, diffRows(a.EditRows()))
+				break
+			}
 			t.Buf.ScrollRow = Clamp(t.Buf.ScrollRow+wheel, 0, a.maxScrollRow(t, a.EditRows()))
 		}
 	}

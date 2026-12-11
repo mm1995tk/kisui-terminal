@@ -1,0 +1,122 @@
+package core
+
+import (
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// longDeletionDiff is diff mode (split or unified) on a.txt, whose working
+// tree deletes lines 20 to 59 of the 100 lines of HEAD: display rows 20 to 59
+// exist only on the base side. It returns the core after the first frame,
+// the tab and its diff view, and the rows of text the view shows.
+func longDeletionDiff(t *testing.T, split bool) (*Core, *Tab, *DiffView, int) {
+	t.Helper()
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git がありません")
+	}
+	dir := t.TempDir()
+	gitIn(t, dir, "init", "-q")
+	file := filepath.Join(dir, "a.txt")
+	var head, work []string
+	for i := range 100 {
+		l := fmt.Sprintf("line %d", i)
+		head = append(head, l)
+		if i < 20 || i >= 60 {
+			work = append(work, l)
+		}
+	}
+	if err := os.WriteFile(file, []byte(strings.Join(head, "\n")+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gitIn(t, dir, "add", ".")
+	gitIn(t, dir, "commit", "-q", "-m", "init")
+	if err := os.WriteFile(file, []byte(strings.Join(work, "\n")+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	a := newApp(dir, file)
+	resized(a, 100, 30)
+	a.Gd.On, a.Gd.Base, a.Gd.Split = true, BaseHead, split
+	a.ApplyChanges(LoadChanges(a.Gd.Gen, a.Root, BaseHead, nil).(ChangesLoadedMsg))
+	a.OpenFile(file)
+	resized(a, 100, 30) // the rows to edit again, now that the diff's heading takes one
+	tb := a.CurText()
+	dv := a.DiffFor(tb)
+	if dv == nil {
+		t.Fatal("no diff view")
+	}
+	h := diffRows(a.EditRows())
+	if h <= 0 || len(dv.Rows) < 100 {
+		t.Fatalf("split %v: %d rows to show, %d display rows", split, h, len(dv.Rows))
+	}
+	a.FitCursor(tb, 80, a.EditRows()) // the frame after opening the file
+	return a, tb, dv, h
+}
+
+// The wheel scrolls the diff view one display row at a time over a long
+// deletion too: the rows that exist only on the base side are not skipped in
+// one step, in either direction.
+func TestWheelDiffScrollsThroughDeletionRowByRow(t *testing.T) {
+	for _, split := range []bool{true, false} {
+		a, tb, dv, h := longDeletionDiff(t, split)
+		last := len(dv.Rows) - h
+		for want := 1; want <= last; want++ {
+			a.WheelEditor(1)
+			a.FitCursor(tb, 80, a.EditRows())
+			if got := dv.Start(tb.Buf.ScrollRow); got != want {
+				t.Fatalf("split %v: wheel down to row %d, the view starts at %d", split, want, got)
+			}
+		}
+		a.WheelEditor(1)
+		if got := dv.Start(tb.Buf.ScrollRow); got != last {
+			t.Errorf("split %v: wheel down past the end starts at %d, want %d", split, got, last)
+		}
+		for want := last - 1; want >= 0; want-- {
+			a.WheelEditor(-1)
+			a.FitCursor(tb, 80, a.EditRows())
+			if got := dv.Start(tb.Buf.ScrollRow); got != want {
+				t.Fatalf("split %v: wheel up to row %d, the view starts at %d", split, want, got)
+			}
+		}
+	}
+}
+
+// A click on the change bar where it stands for the deletion shows the rows
+// of the deletion, not the line after it.
+func TestDiffBarClickStopsInDeletion(t *testing.T) {
+	a, tb, dv, h := longDeletionDiff(t, true)
+	g := DiffGeom{Top: 2, H: h}
+	for y := g.Top; y < g.Top+g.H; y++ {
+		want := min(BarTarget(y-g.Top, g.H, len(dv.Rows)), len(dv.Rows)-h)
+		a.DiffBarClick(tb, dv, g, y)
+		a.FitCursor(tb, 80, a.EditRows())
+		if got := dv.Start(tb.Buf.ScrollRow); got != want {
+			t.Errorf("bar cell %d: the view starts at %d, want %d", y-g.Top, got, want)
+		}
+	}
+}
+
+// A scroll that moves the buffer's scroll alone (Ctrl+Alt+D, Ctrl+Alt+U) after
+// the wheel stopped inside the deletion does not keep the rows the wheel went
+// into it: back on the same line, the view starts at that line.
+func TestDiffScrollForgetsRowsInDeletion(t *testing.T) {
+	a, tb, dv, _ := longDeletionDiff(t, true)
+	a.WheelEditor(25) // row 25, six rows into the deletion below line 19
+	a.FitCursor(tb, 80, a.EditRows())
+	if got := dv.Start(tb.Buf.ScrollRow); got != 25 {
+		t.Fatalf("the wheel put the view at %d, want 25", got)
+	}
+	a.Update(ctrlAltD)
+	a.FitCursor(tb, 80, a.EditRows())
+	a.Update(ctrlAltU)
+	a.FitCursor(tb, 80, a.EditRows())
+	if tb.Buf.ScrollRow != 19 {
+		t.Fatalf("Ctrl+Alt+D and Ctrl+Alt+U did not come back to line 19 (%d)", tb.Buf.ScrollRow)
+	}
+	if got := dv.Start(tb.Buf.ScrollRow); got != 19 {
+		t.Errorf("back on line 19 the view starts at %d, want 19", got)
+	}
+}

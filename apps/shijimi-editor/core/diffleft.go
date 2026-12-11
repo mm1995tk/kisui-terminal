@@ -152,6 +152,19 @@ func (dv *DiffView) setTop(b *buffer.Buffer, top, h int) {
 	dv.subRow, dv.sub = i, top-base
 }
 
+// wheel scrolls the diff view of b, h rows high, by wheel display rows. It
+// counts the rows that exist only on the base side, as the right side has no
+// line there: moving the buffer's scroll by lines would skip a long deletion
+// in one step. A view already past the last top (maxScroll may stop a few rows
+// lower) does not scroll on, nor back up when scrolled down.
+func (dv *DiffView) wheel(b *buffer.Buffer, wheel, h int) {
+	cur := dv.Start(b.ScrollRow)
+	if wheel > 0 && cur >= len(dv.Rows)-max(1, h) {
+		return
+	}
+	dv.setTop(b, cur+wheel, h)
+}
+
 // ensureLeftVisible scrolls the view (the rows of the file's buffer and
 // the columns both sides share) so that the cursor of the left side l is on
 // screen, h rows high.
