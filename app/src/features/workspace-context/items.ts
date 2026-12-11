@@ -370,10 +370,10 @@ export function fromLoaded(v: unknown): Record<string, ContextItem[]> {
 export type ContextAction =
   "open" | "pane" | "external" | "window" | "edit" | "copy" | "remove";
 
-/** 開く操作（一覧の Enter・p・o・w・e）。 */
+/** 開く操作（一覧の Enter・p・o・w）。直す（e）は開く操作ではない。 */
 export type ContextOpen = Extract<
   ContextAction,
-  "open" | "pane" | "external" | "window" | "edit"
+  "open" | "pane" | "external" | "window"
 >;
 
 /** パスのマシンの、今の状態。 */

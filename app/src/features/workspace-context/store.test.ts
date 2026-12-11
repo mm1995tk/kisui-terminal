@@ -278,6 +278,36 @@ describe("Workspace context の持ち物", () => {
     assert.deepEqual(opened, [M.id, M.id, M.id]);
   });
 
+  it("editMemo は、ほかのメモを開く答えを待つ間は、書き始めたことにしない", async () => {
+    const M: ContextItem = {
+      kind: "memo",
+      id: "m0123456789abcdef",
+      title: "",
+    };
+    const N: ContextItem = { ...M, id: "mfedcba9876543210" };
+    let answer: ((v: unknown) => void) | undefined;
+    const asked: string[] = [];
+    const ctx = start({
+      load: async () => ({ [GID]: [M, N] }),
+      save: async () => {},
+      memo: (id, mode) => {
+        asked.push(`${id} ${mode}`);
+        return new Promise((r) => {
+          answer = r;
+        });
+      },
+    });
+    ctx.openDialog();
+    await settle();
+    const preview = ctx.openMemo(M, "preview");
+    await settle();
+    const why = await ctx.editMemo(N, "", () => true);
+    assert.equal(typeof why, "string");
+    assert.deepEqual(asked, [`${M.id} preview`]);
+    answer?.({ kind: "text", text: "x" });
+    assert.equal((await preview).kind, "text");
+  });
+
   it("itemsOf は、Dialog を開いていなくても、ファイルから読み直したそのワークスペースの項目を返す", async () => {
     const fake = slowOs([A]);
     const ctx = start(fake.os);
@@ -580,7 +610,7 @@ describe("Workspace context のメモの二度押し（#612）", () => {
     ctx.openDialog();
     await settle();
     const first = ctx.openMemo(memo, "preview");
-    assert.deepEqual(await ctx.openMemo(memo, "edit"), { kind: "done" });
+    assert.deepEqual(await ctx.openMemo(memo, "edit"), { kind: "busy" });
     answer?.();
     await first;
     assert.equal(asked, 1);
