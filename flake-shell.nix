@@ -1,13 +1,14 @@
 {
   pkgs,
   project-name,
+  go,
   ...
 }:
 let
   inherit (pkgs) lib stdenv;
   goEnv = pkgs.mkGoEnv {
     pwd = ./.;
-    go = pkgs.go_1_27;
+    inherit go;
   };
 in
 {
