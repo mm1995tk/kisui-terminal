@@ -258,11 +258,24 @@ describe("Workspace context の持ち物", () => {
     assert.equal(await ctx.editMemo(M, "手順 2", () => false), undefined);
     assert.deepEqual(saved[GID], [A, { ...M, title: "手順 2" }]);
     assert.deepEqual(opened, [M.id]);
+    // 書き始めるコマンドを殻に聞く間に入力欄を閉じたなら、答えを捨てる
+    let asked = false;
+    assert.equal(
+      await ctx.editMemo(M, "手順 2", () => {
+        // 覚え終えたときは出たまま、殻の答えが届いたときには閉じている
+        const r = !asked;
+        asked = true;
+        return r;
+      }),
+      undefined,
+    );
+    assert.deepEqual(opened, [M.id, M.id]);
+    assert.equal(ctx.dialog() !== null, true);
     // 入力欄を開いたときの題（てじゅん）に戻すと、今覚えている題（手順）と違うので、覚える
     await settle();
     assert.equal(await ctx.editMemo(M, "てじゅん"), undefined);
     assert.deepEqual(saved[GID], [A, M]);
-    assert.deepEqual(opened, [M.id, M.id]);
+    assert.deepEqual(opened, [M.id, M.id, M.id]);
   });
 
   it("itemsOf は、Dialog を開いていなくても、ファイルから読み直したそのワークスペースの項目を返す", async () => {

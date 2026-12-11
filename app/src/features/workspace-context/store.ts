@@ -380,6 +380,8 @@ export function createWorkspaceContext(deps: {
   async function openMemo(
     item: ContextItem,
     mode: "edit" | "preview",
+    /** 殻の答えが届いたときに、まだ開いてよいか（呼んだ入力欄が出たままか。メモの `e`）。開いてよくなければ答えを捨てる */
+    still: () => boolean = () => true,
   ): Promise<MemoShown> {
     const d = untrack(dialog);
     if (!d || item.kind !== "memo" || memoOpening) return { kind: "done" };
@@ -396,7 +398,7 @@ export function createWorkspaceContext(deps: {
     } finally {
       memoOpening = false;
     }
-    if (shown !== at) return { kind: "done" };
+    if (shown !== at || !still()) return { kind: "done" };
     const got = memoOpenFrom(r);
     if (!got)
       return {
@@ -501,7 +503,7 @@ export function createWorkspaceContext(deps: {
       // 覚える間に Dialog が閉じた（開き直した）なら、書き始めない（あとで開いた Dialog を閉じたり、
       // 前のワークスペースにタブを足したりしないため）
       if (shown !== at || !still()) return undefined;
-      const r = await openMemo(made.item, "edit");
+      const r = await openMemo(made.item, "edit", still);
       return r.kind === "error" ? r.error : undefined;
     },
     /** 出しているワークスペースから、項目を消して覚える。消せなければ、その理由を返す。 */
