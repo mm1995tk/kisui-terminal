@@ -47,6 +47,29 @@ import styles from "./WorkspaceContextDialog.module.css";
 
 const rowId = (i: number) => `workspace-context-row-${i}`;
 
+/** Dialog が出しているもの。一度に 1 つだけ出す（入力欄を 2 つ重ねたり、消す問いとメモの中身を同時に出したりしない） */
+type DialogView =
+  | { kind: "list" }
+  /** 消してよいかを聞いている */
+  | { kind: "confirming"; item: ContextItem }
+  /** 一覧の中に出しているメモの中身（#612） */
+  | { kind: "viewing"; shown: Extract<MemoShown, { kind: "text" }> }
+  | { kind: "adding" }
+  /** メモの題を打っている（#612） */
+  | { kind: "addingMemo" }
+  /** 直している項目（URL かパス。一覧の `e`） */
+  | { kind: "editing"; item: Extract<ContextItem, { kind: "url" | "path" }> }
+  /** 題を直しているメモ（メモの `e`。Enter で題を覚えて、$EDITOR で書き始める） */
+  | { kind: "editingMemo"; item: Extract<ContextItem, { kind: "memo" }> };
+
+/** 入力欄を出しているもの */
+const FORMS: ReadonlySet<DialogView["kind"]> = new Set([
+  "adding",
+  "addingMemo",
+  "editing",
+  "editingMemo",
+]);
+
 /** 行の右に出す、実際の URL・マシンとパス（題が無い行は、題の所に URL かパスが出ているので、重ねて出さない）。 */
 function targetText(
   item: ContextItem,
@@ -301,7 +324,8 @@ function MemoView(props: {
 /**
  * Workspace context の一覧の Dialog。items が undefined なら読み込み中、failed なら読めなかった。
  * 開く・コピー・足す・消すそのものは呼んだ側がする（onOpen・onCopy・onAdd・onRemove）。この Dialog は、できない操作を
- * 呼ばずに理由を出す（cannotDo）。Esc は、足す入力欄・消す問いを出していればそれをやめ、そうでなければ onCancel を呼ぶ。
+ * 呼ばずに理由を出す（cannotDo）。Esc は、入力欄・メモの中身・消す問いを出していればそれをやめ、そうでなければ onCancel を呼ぶ。
+ * 頼んだことの答えを待つ間は、キーで出しているものを変えず、Esc は onCancel を呼ぶ。
  */
 export function WorkspaceContextDialog(props: {
   /** ワークスペースの、画面に出す名前 */
@@ -331,80 +355,60 @@ export function WorkspaceContextDialog(props: {
   /** メモをプレビューする（#612）。中身を一覧の中に出すときは text が返る。書き始めるのは onEditMemo だけ */
   onPreviewMemo: (item: ContextItem) => Promise<MemoShown>;
   /** メモ item の題を title に直して（変えたときだけ覚える）、書き始める。できなければ理由を返す */
-  onEditMemo: (
-    item: ContextItem,
-    title: string,
-    still: () => boolean,
-  ) => Promise<string | undefined>;
+  onEditMemo: (item: ContextItem, title: string) => Promise<string | undefined>;
   /** 題 title のメモを足して、書き始める（#612）。できなければ理由を返す */
   onAddMemo: (title: string) => Promise<string | undefined>;
   onCancel: () => void;
 }): JSX.Element {
   const [sel, setSel] = createSignal(0);
-  const [adding, setAdding] = createSignal(false);
-  /** メモの題を打っている間（#612） */
-  const [addingMemo, setAddingMemo] = createSignal(false);
-  /** 一覧の中に出しているメモの中身（#612） */
-  const [viewing, setViewing] = createSignal<
-    Extract<MemoShown, { kind: "text" }> | undefined
-  >();
-  /** 直している項目（URL かパス。一覧の `e`） */
-  const [editing, setEditing] = createSignal<
-    Extract<ContextItem, { kind: "url" | "path" }> | undefined
-  >();
-  /** 題を直しているメモ（メモの `e`。Enter で題を覚えて、$EDITOR で書き始める） */
-  const [editingMemo, setEditingMemo] = createSignal<
-    Extract<ContextItem, { kind: "memo" }> | undefined
-  >();
+  /** 今出しているもの（一覧・消す問い・メモの中身・入力欄のどれか 1 つ） */
+  const [view, setView] = createSignal<DialogView>({ kind: "list" });
   /**
-   * 直す入力欄を出した回数。入力欄は覚え終えるのを待つ間にも Esc で閉じられるので、覚え終えたときに、その入力欄が
-   * まだ出ているか（あとから出した別の入力欄を閉じないか）を、出したときの回数と比べて見分ける
+   * 頼んだことの答えを待っているか（足す・直す・消す・メモを開く）。待つ間は、キーで出しているものを変えない
+   * （答えが届いたときに、出しているものが頼んだときのままになるように）。Esc は Dialog を閉じる（答えは呼んだ側が捨てる）。
    */
-  let forms = 0;
-  /** 直したものを覚えている・メモを開いている間か（その間は Esc で入力欄を閉じない） */
-  const [saving, setSaving] = createSignal(false);
-  /** f を待つ間、saving を立てる */
-  async function whileSaving<R>(f: () => Promise<R>): Promise<R> {
-    setSaving(true);
+  const [waiting, setWaiting] = createSignal(false);
+  /** f の答えを待つ間、waiting を立てる */
+  async function wait<R>(f: () => Promise<R>): Promise<R> {
+    setWaiting(true);
     try {
       return await f();
     } finally {
-      setSaving(false);
+      setWaiting(false);
     }
   }
   /** 入力欄を出しているか（足す・メモを足す・直す・メモを直す） */
-  const typing = () =>
-    adding() || addingMemo() || !!editing() || !!editingMemo();
-  /** 消してよいかを聞いている項目 */
-  const [removing, setRemoving] = createSignal<ContextItem | undefined>();
+  const typing = () => FORMS.has(view().kind);
   const [note, setNote] = createSignal<string | undefined>();
   /** 足す入力欄で、登録できなかった理由 */
   const [addError, setAddError] = createSignal<string | undefined>();
+  /** 出しているものを替える（入力欄の理由は消す） */
+  function show(v: DialogView) {
+    setAddError(undefined);
+    setView(v);
+  }
   let list: HTMLUListElement | undefined;
   const shown = () => props.items ?? [];
   const index = () => Math.max(0, Math.min(sel(), shown().length - 1));
   const selected = (): ContextItem | undefined => shown()[index()];
-  const mode = () =>
-    adding()
-      ? "adding"
-      : editing()
-        ? "editing"
-        : editingMemo()
-          ? "editingMemo"
-          : addingMemo()
-            ? "addingMemo"
-            : viewing()
-              ? "viewing"
-              : removing()
-                ? "confirming"
-                : "list";
+  /** 出しているものが v のときだけ、その中身を返す（Switch の Match に使う） */
+  const when = <K extends DialogView["kind"]>(kind: K) => {
+    const v = view();
+    return v.kind === kind ? (v as Extract<DialogView, { kind: K }>) : false;
+  };
 
   /** メモをプレビューする。中身が返れば一覧の中に出し、理由が返れば Key footer の上に出す。 */
   function preview(item: ContextItem) {
-    void props.onPreviewMemo(item).then((r) => {
-      if (r.kind === "text") setViewing(r);
+    void wait(() => props.onPreviewMemo(item)).then((r) => {
+      if (r.kind === "text") show({ kind: "viewing", shown: r });
       else if (r.kind === "error") setNote(r.error);
     });
+  }
+
+  /** 項目を選ぶ（足した・直した項目。見つからなければ選び直さない） */
+  function select(item: ContextItem) {
+    const at = shown().findIndex((x) => sameItem(x, item));
+    if (at >= 0) setSel(at);
   }
 
   createScrollSelected(index, (i) => list?.children[i]);
@@ -427,7 +431,7 @@ export function WorkspaceContextDialog(props: {
 
   /** 選んでいる項目に操作を行う。できなければ、理由を Key footer の上に出す。 */
   function act(action: ContextAction, item: ContextItem | undefined) {
-    if (!item) return;
+    if (!item || waiting()) return;
     const why = props.cannotDo(item, action);
     if (why) {
       setNote(why);
@@ -435,8 +439,11 @@ export function WorkspaceContextDialog(props: {
     }
     if (item.kind === "memo" && action === "open") preview(item);
     else if (action === "edit")
-      if (item.kind === "memo") setEditingMemo(item);
-      else setEditing(item);
+      show(
+        item.kind === "memo"
+          ? { kind: "editingMemo", item }
+          : { kind: "editing", item },
+      );
     else if (
       action === "open" ||
       action === "pane" ||
@@ -445,19 +452,19 @@ export function WorkspaceContextDialog(props: {
     )
       props.onOpen(item, action);
     else if (action === "copy") props.onCopy(item);
-    else setRemoving(item);
+    else show({ kind: "confirming", item });
   }
 
   function onKeyDown(e: KeyboardEvent) {
-    const asked = removing();
-    if (asked) {
+    const v = view();
+    if (v.kind === "confirming") {
       // 聞いている間は、y と n だけを受ける（Esc は Dialog が受けて、やめる）
       const k = contextConfirmKey(e);
       if (!k) return;
       e.preventDefault();
-      setRemoving(undefined);
+      show({ kind: "list" });
       if (k === "yes")
-        void props.onRemove(asked).then((why) => {
+        void wait(() => props.onRemove(v.item)).then((why) => {
           if (why) setNote(why);
         });
       return;
@@ -465,6 +472,8 @@ export function WorkspaceContextDialog(props: {
     const k = contextKey(e);
     if (!k) return;
     e.preventDefault();
+    // 答えを待つ間は、キーで何もしない（Esc だけが Dialog を閉じる）
+    if (waiting()) return;
     setNote(undefined);
     if (k.kind === "move") setSel(moveRow(index(), k.to, shown().length));
     else if (k.kind === "help") openKeyList("workspaceContext");
@@ -478,25 +487,18 @@ export function WorkspaceContextDialog(props: {
               : "workspaceContext.empty.loading",
           ),
         );
-      else if (k.kind === "add") setAdding(true);
-      else setAddingMemo(true);
+      else show({ kind: k.kind === "add" ? "adding" : "addingMemo" });
     } else act(k.action, selected());
   }
 
-  /** Esc：足す入力欄・メモの中身・消す問いを出していれば、それをやめて一覧に戻る。そうでなければ Dialog を閉じる。 */
+  /**
+   * Esc：答えを待っていれば、Dialog を閉じる（入力欄だけを閉じて別のものを出すと、届いた答えがそれを閉じたり、
+   * 取り違えたりするため。答えは呼んだ側が捨てる）。そうでなく、入力欄・メモの中身・消す問いを出していれば、
+   * それをやめて一覧に戻る。そうでなければ Dialog を閉じる。
+   */
   function cancel() {
-    // 直したものを覚える・メモを開く間は、入力欄を閉じない（閉じて別の入力欄を出すと、前の頼みの終わりが
-    // あとの入力欄を閉じたり、開くメモを取り違えたりするため）
-    if (saving()) return;
-    if (typing()) {
-      setAdding(false);
-      setAddingMemo(false);
-      setEditing(undefined);
-      setEditingMemo(undefined);
-      setAddError(undefined);
-    } else if (viewing()) setViewing(undefined);
-    else if (removing()) setRemoving(undefined);
-    else props.onCancel();
+    if (waiting() || view().kind === "list") props.onCancel();
+    else show({ kind: "list" });
   }
 
   const emptyText = () =>
@@ -521,8 +523,8 @@ export function WorkspaceContextDialog(props: {
         <KeyFooter
           note={
             <>
-              <Show when={removing()} keyed>
-                {(item) => (
+              <Show when={when("confirming")} keyed>
+                {({ item }) => (
                   <CardText role="alert">
                     {T(
                       // メモは、書いた中身のファイルも消えることを出す（#612）
@@ -540,7 +542,7 @@ export function WorkspaceContextDialog(props: {
             </>
           }
           rows={contextDialogFooter({
-            mode: mode(),
+            mode: view().kind,
             selected: selected(),
             cannotDo: props.cannotDo,
           })}
@@ -551,88 +553,77 @@ export function WorkspaceContextDialog(props: {
         <CardText>{T("workspaceContext.lead", { name: props.name })}</CardText>
       </CardBody>
       <Show
-        when={!typing() && !viewing()}
+        when={view().kind === "list" || view().kind === "confirming"}
         fallback={
           <Switch>
-            <Match when={addingMemo()}>
+            <Match when={when("addingMemo")}>
               <TitleForm
                 lead={T("workspaceContext.memo.lead")}
                 onAdd={async (title) => {
-                  const why = await props.onAddMemo(title);
-                  if (!why) setAddingMemo(false);
+                  const why = await wait(() => props.onAddMemo(title));
+                  if (!why) show({ kind: "list" });
                   return why;
                 }}
                 onError={setAddError}
               />
             </Match>
-            <Match when={viewing()} keyed>
+            <Match when={when("viewing")} keyed>
               {(v) => (
                 <MemoView
-                  shown={v}
+                  shown={v.shown}
                   onEdit={() => {
-                    setViewing(undefined);
-                    if (v.item.kind === "memo") setEditingMemo(v.item);
+                    const item = v.shown.item;
+                    show(
+                      item.kind === "memo"
+                        ? { kind: "editingMemo", item }
+                        : { kind: "list" },
+                    );
                   }}
                 />
               )}
             </Match>
-            <Match when={editingMemo()} keyed>
-              {(item) => {
-                const mine = ++forms;
-                return (
-                  <TitleForm
-                    lead={T("workspaceContext.editMemo.lead")}
-                    initial={item.title}
-                    onAdd={async (title) => {
-                      // 覚える間に Esc で閉じた（別の入力欄を出した）なら、書き始めない
-                      const open = () =>
-                        mine === forms && editingMemo() === item;
-                      const why = await whileSaving(() =>
-                        props.onEditMemo(item, title, open),
-                      );
-                      if (!why && open()) setEditingMemo(undefined);
-                      return why;
-                    }}
-                    onError={setAddError}
-                  />
-                );
-              }}
+            <Match when={when("editingMemo")} keyed>
+              {(v) => (
+                <TitleForm
+                  lead={T("workspaceContext.editMemo.lead")}
+                  initial={v.item.title}
+                  onAdd={async (title) => {
+                    const why = await wait(() =>
+                      props.onEditMemo(v.item, title),
+                    );
+                    if (!why) show({ kind: "list" });
+                    return why;
+                  }}
+                  onError={setAddError}
+                />
+              )}
             </Match>
-            <Match when={editing()} keyed>
-              {(item) => {
-                const mine = ++forms;
-                return (
-                  <AddForm
-                    machines={editMachines(item)}
-                    defaultMachine={props.defaultMachine}
-                    initial={item}
-                    onAdd={(next) =>
-                      whileSaving(() => props.onReplace(item, next))
-                    }
-                    onError={setAddError}
-                    onAdded={(next) => {
-                      // 覚える間に Esc で閉じて、別の入力欄を出していれば、それを閉じない
-                      if (mine !== forms) return;
-                      setEditing(undefined);
-                      // 直した項目を選ぶ（場所は変わらないが、念のため探す）
-                      const at = shown().findIndex((x) => sameItem(x, next));
-                      if (at >= 0) setSel(at);
-                    }}
-                  />
-                );
-              }}
+            <Match when={when("editing")} keyed>
+              {(v) => (
+                <AddForm
+                  machines={editMachines(v.item)}
+                  defaultMachine={props.defaultMachine}
+                  initial={v.item}
+                  onAdd={(next) => wait(() => props.onReplace(v.item, next))}
+                  onError={setAddError}
+                  onAdded={(next) => {
+                    show({ kind: "list" });
+                    // 直した項目を選ぶ（場所は変わらないが、念のため探す）
+                    select(next);
+                  }}
+                />
+              )}
             </Match>
-            <Match when={adding()}>
+            <Match when={when("adding")}>
               <AddForm
                 machines={props.machines}
                 defaultMachine={props.defaultMachine}
-                onAdd={props.onAdd}
+                onAdd={(item) => wait(() => props.onAdd(item))}
                 onError={setAddError}
                 onAdded={(item) => {
-                  setAdding(false);
+                  show({ kind: "list" });
                   // 足した（か、題を書き換えた）項目を選ぶ
-                  const at = shown().findIndex((x) => sameItem(x, item));
-                  if (at >= 0) setSel(at);
+                  select(item);
                 }}
               />
             </Match>
