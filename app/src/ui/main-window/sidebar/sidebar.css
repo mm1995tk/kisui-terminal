@@ -140,7 +140,9 @@
 .band-item[data-sections] > :not(.tab-rows):not(.panes) {
   flex: none;
 }
+/* 高さと上限は余白を含める（paneResize.ts が測る、画面に出ている高さと同じにする） */
 .band-item[data-sections] > .tab-rows {
+  box-sizing: border-box;
   flex: 0 1 auto;
   min-height: 0;
   max-height: calc(var(--tabs-h, 40) * 1%);
