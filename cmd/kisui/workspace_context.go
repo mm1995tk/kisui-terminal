@@ -64,13 +64,52 @@ type contextOutput struct {
 
 // unsafeContextText reports whether s has a character that must not be
 // printed: a control character (C0, DEL, U+0080 to U+009F), which can drive
-// the terminal of the reader, or a character that changes the direction of
-// the text (U+202A to U+202E, U+2066 to U+2069), which can show a URL or a
-// path in another order than it is.
+// the terminal of the reader, or a hidden character (see hiddenContextText).
 func unsafeContextText(s string) bool {
-	return strings.ContainsFunc(s, func(r rune) bool {
-		return unicode.IsControl(r) || (r >= 0x202A && r <= 0x202E) || (r >= 0x2066 && r <= 0x2069)
-	})
+	return strings.ContainsFunc(s, unicode.IsControl) || hiddenContextText(s)
+}
+
+// hiddenContext reports whether r is invisible: a format character of
+// Unicode (Cf, such as a zero width space, a tag character, or a character
+// that changes the direction of the text), a line or paragraph separator (Zl,
+// Zp), or a default ignorable code point (such as a variation selector or a
+// Hangul filler).
+func hiddenContext(r rune) bool {
+	return unicode.In(r, unicode.Cf, unicode.Zl, unicode.Zp, unicode.Other_Default_Ignorable_Code_Point, unicode.Variation_Selector)
+}
+
+func emojiSelector(r rune) bool { return r == 0xFE0E || r == 0xFE0F }
+
+// hiddenContextText reports whether s has a hidden character the person
+// would not see. An invisible character can carry text the person never saw
+// to the agent that reads it; a character that changes the direction of the
+// text can show a URL or a path in another order than it is. Two kinds that
+// emoji need are allowed once right after a visible character: the variation
+// selectors that choose emoji or text presentation (U+FE0E, U+FE0F), and the
+// zero width joiner (U+200D), which may also follow such a selector that
+// follows a visible character. The window has the same rule (hasHidden in
+// app/src/features/workspace-context/items.ts).
+func hiddenContextText(s string) bool {
+	rs := []rune(s)
+	visible := func(i int) bool { return i >= 0 && !hiddenContext(rs[i]) }
+	for i, r := range rs {
+		if !hiddenContext(r) {
+			continue
+		}
+		switch {
+		case emojiSelector(r):
+			if !visible(i - 1) {
+				return true
+			}
+		case r == 0x200D:
+			if !visible(i-1) && !(i >= 1 && emojiSelector(rs[i-1]) && visible(i-2)) {
+				return true
+			}
+		default:
+			return true
+		}
+	}
+	return false
 }
 
 // printableContext keeps the items that may be printed, and counts the others

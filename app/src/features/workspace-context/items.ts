@@ -119,18 +119,44 @@ const MAX_BYTES = 4096;
 export const MAX_TITLE = 250;
 
 const hasControl = (v: string): boolean => /\p{Cc}/u.test(v);
+/** 見えない字か（書式の字 Cf・行と段落の区切り Zl・Zp・既定で表示しない字 Default_Ignorable_Code_Point）。 */
+const isHiddenChar = (c: string): boolean =>
+  /[\p{Cf}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}]/u.test(c);
+/** 絵文字か文字かの出し方を選ぶ字（U+FE0E・U+FE0F）。 */
+const isEmojiSelector = (c: string | undefined): boolean =>
+  c === "\ufe0e" || c === "\ufe0f";
+
 /**
- * 文字の向きを変える字（U+202A〜U+202E・U+2066〜U+2069）を含むか（範囲は、ここだけに書く。contextCommands.ts も使う）。URL やパスを、実際と違う並びに見せられるので、登録しない
- * （`kisui workspace context add` の確認の欄に、人が見るものと違うものを入れさせないため。入力欄から足すときも同じ）。
+ * 見えない字か、文字の向きを変える字を含むか（決まりは、ここだけに書く。contextCommands.ts も使う。Go の
+ * cmd/kisui/workspace_context.go の unsafeContextText と、殻の workspace_context.rs の has_hidden も同じ決まり）。
+ * 見えない字は、書式の字（Unicode の Cf。ゼロ幅の字・タグ文字・向きの印・U+202A〜U+202E・U+2066〜U+2069 など）、
+ * 行・段落の区切り（Zl・Zp）、既定で表示しない字（Default_Ignorable_Code_Point。異体字セレクタ・ハングルのフィラーなど）。
+ * ただし絵文字に要る 2 つは、見える字の直後に 1 つだけ書ける：絵文字か文字かの出し方を選ぶ字（U+FE0E・U+FE0F）と、
+ * 絵文字をつなぐゼロ幅の接合子（U+200D。U+FE0F・U+FE0E のあとにも書ける。その前は見える字）。
+ * 見えない字は、確認の欄に出ない文を、あとで Workspace context を読むエージェントに渡せる。向きを変える字は、URL やパスを
+ * 実際と違う並びに見せられる。どちらも登録しない（`kisui workspace context add` の確認の欄に、人が見るものと違うものを入れさせないため。
+ * 入力欄から足すときも、今見ているページの題も同じ）。
  */
-export const hasDirection = (v: string): boolean =>
-  /[\u202a-\u202e\u2066-\u2069]/u.test(v);
+export function hasHidden(v: string): boolean {
+  const cs = [...v];
+  const visible = (i: number): boolean => i >= 0 && !isHiddenChar(cs[i]!);
+  return cs.some((c, i) => {
+    if (!isHiddenChar(c)) return false;
+    if (isEmojiSelector(c)) return !visible(i - 1);
+    if (c === "\u200d")
+      return !(
+        visible(i - 1) ||
+        (isEmojiSelector(cs[i - 1]) && visible(i - 2))
+      );
+    return true;
+  });
+}
 const bytes = (v: string): number => new TextEncoder().encode(v).length;
 
 /** 登録してよい URL か（http と https だけ。open_url.rs の parse_url と同じ決まり）。だめなら理由。v は前後の空白を除いたもの。 */
 export function urlProblem(v: string): string | undefined {
   if (hasControl(v)) return T("workspaceContext.err.control");
-  if (hasDirection(v)) return T("workspaceContext.err.direction");
+  if (hasHidden(v)) return T("workspaceContext.err.hidden");
   if (bytes(v) > MAX_BYTES) return T("workspaceContext.err.long");
   let u: URL;
   try {
@@ -148,7 +174,7 @@ export function urlProblem(v: string): string | undefined {
 /** 登録してよいパスか（絶対パスか、~・~/…。相対パスと ~user の形は断る）。だめなら理由。v は前後の空白を除いたもの。 */
 export function pathProblem(v: string): string | undefined {
   if (hasControl(v)) return T("workspaceContext.err.control");
-  if (hasDirection(v)) return T("workspaceContext.err.direction");
+  if (hasHidden(v)) return T("workspaceContext.err.hidden");
   if (bytes(v) > MAX_BYTES) return T("workspaceContext.err.long");
   if (v.startsWith("/") || v === "~" || v.startsWith("~/")) return undefined;
   return T("workspaceContext.err.path");
@@ -157,7 +183,7 @@ export function pathProblem(v: string): string | undefined {
 /** 付けてよい題か。だめなら理由。v は前後の空白を除いたもの。 */
 export function titleProblem(v: string): string | undefined {
   if (hasControl(v)) return T("workspaceContext.err.control");
-  if (hasDirection(v)) return T("workspaceContext.err.direction");
+  if (hasHidden(v)) return T("workspaceContext.err.hidden");
   if ([...v].length > MAX_TITLE)
     return T("workspaceContext.err.titleLong", { max: MAX_TITLE });
   return undefined;
@@ -205,10 +231,10 @@ export type Seen =
 /**
  * 今見ているものから、項目を作る。登録できなければ理由（登録しない）。
  * - シークレットのタブの URL は登録しない（閉じると消えるはずのものを、ファイルに残さない）。
- * - URL は、入力欄から足すときと同じ検査（http・https、制御文字、長さ、ユーザー名とパスワードが無い）。
- * - ページの題は、検査（制御文字・長さ）に通らなければ付けない（題は無くてもよく、通らない題は覚えない）。
+ * - URL は、入力欄から足すときと同じ検査（http・https、制御文字・見えない字、長さ、ユーザー名とパスワードが無い）。
+ * - ページの題は、検査（制御文字・見えない字・長さ）に通らなければ付けない（題は無くてもよく、通らない題は覚えない）。
  * - 作業ディレクトリは、絶対パスだけ（kisui serve は OS から読んだ絶対パスを答える。~ で始まる答えは、ホームに直すと別の
- *   フォルダになるので受けない）。パスの検査（制御文字・長さ）にも通す。題は付けない。
+ *   フォルダになるので受けない）。パスの検査（制御文字・見えない字・長さ）にも通す。題は付けない。
  */
 export function itemFromSeen(
   seen: Seen,

@@ -902,12 +902,14 @@ export const en = {
   "contextCli.err.noWorkspace":
     "The terminal tab of this pane is in no workspace of the window, so there is no Workspace context to read.",
   "contextCli.err.read": "The Workspace context could not be read: {error}",
-  "workspaceContext.err.direction":
-    "A URL, a path or a title cannot have a character that changes the direction of the text",
+  "workspaceContext.err.hidden":
+    "A URL, a path or a title cannot have an invisible character or a character that changes the direction of the text",
   "contextCli.err.noWorkspaceAdd":
     "The terminal tab of this pane is in no workspace of the window, so there is no Workspace context to add to.",
   "contextCli.err.machine":
     "The name of the machine of this pane cannot be shown, so the folder was not added.",
+  "contextCli.err.busy":
+    "The person is already being asked about other additions from this machine, so this was not added. Ask again after those are answered.",
   "contextCli.err.denied":
     "kisui-terminal did not allow it, so nothing was added to the Workspace context",
   "contextAsk.label": "Adding to the Workspace context",

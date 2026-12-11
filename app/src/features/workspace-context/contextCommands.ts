@@ -43,7 +43,7 @@ import type { AskContextAdd } from "./addPrompt.ts";
 import type { AddResult } from "./store.ts";
 import {
   addItem,
-  hasDirection,
+  hasHidden,
   pathProblem,
   sameItem,
   titleProblem,
@@ -86,12 +86,12 @@ export interface ContextOutput {
 export const MAX_OUTPUT_BYTES = 256 << 10;
 
 /**
- * 出してはいけない字：制御文字（C0・DEL・U+0080〜U+009F）と、文字の向きを変える文字（U+202A〜U+202E・U+2066〜U+2069）。
- * 制御文字は、読む側のターミナルを操作できる。向きを変える文字は、URL やパスを、実際と違う並びに見せられる。
+ * 出してはいけない字：制御文字（C0・DEL・U+0080〜U+009F）と、見えない字・文字の向きを変える字（範囲は items.ts の hasHidden）。
+ * 制御文字は、読む側のターミナルを操作できる。見えない字は、人が見ていない文を読む側に渡せる。向きを変える字は、URL やパスを、
+ * 実際と違う並びに見せられる。
  */
-/** 出してはいけない字を含むか（文字の向きを変える字の範囲は items.ts の hasDirection）。 */
 export const hasUnsafeChar = (v: string): boolean =>
-  /\p{Cc}/u.test(v) || hasDirection(v);
+  /\p{Cc}/u.test(v) || hasHidden(v);
 
 /**
  * 項目 1 つを、出す形にする。出せなければ undefined：登録の決まり（items.ts。http・https の URL、絶対パスか ~・~/…、長さ）に
@@ -168,7 +168,7 @@ export interface ContextAddOutput {
 /**
  * `workspace.context.add` の引数（kind・value・title）から、足す項目を作る。登録できなければ理由（人に聞く前に断る）。
  * 検査は、一覧の Dialog の入力欄から足すときと同じ（items.ts の urlProblem・pathProblem・titleProblem。http・https の URL、
- * 絶対パスか ~・~/…、制御文字、文字の向きを変える文字、長さ）。パスの Machine は、頼んだ Machine from に決める（引数では選ばせない）。
+ * 絶対パスか ~・~/…、制御文字、見えない字・文字の向きを変える字、長さ）。パスの Machine は、頼んだ Machine from に決める（引数では選ばせない）。
  */
 export function contextAddItem(
   args: Record<string, unknown>,
@@ -189,6 +189,12 @@ export function contextAddItem(
     ? { item: { kind, url: v, title: t } }
     : { item: { kind, machine: from, path: v, title: t } };
 }
+
+/**
+ * 1 つの Machine から、許すかを聞いて答えを待っている `workspace.context.add` の数の上限。超える頼みは、聞かずに断る
+ * （確認の Dialog は 1 つずつ順に出すので、1 つの Machine の Pane が頼みを並べ続けて、人の操作を止めないように）。
+ */
+export const MAX_ASKING_PER_MACHINE = 3;
 
 /** `kisui workspace context` の受け持ちの表を作る。 */
 export function createContextCommands(deps: {
@@ -212,6 +218,8 @@ export function createContextCommands(deps: {
       ? machineCliName(machines, t)
       : undefined;
   };
+  // Machine（ssh の行き先。手元の PC は LOCAL）ごとの、許すかを聞いて答えを待っている頼みの数
+  const asking = new Map<string, number>();
   /** 頼んだ組（Machine と Terminal tab）のワークスペースの項目を読む。無い・読めなければ断る */
   const workspaceOf = async (c: WindowCaller, none: string) => {
     // 引数は見ない（ワークスペースを引数で選ばせない）
@@ -267,20 +275,32 @@ export function createContextCommands(deps: {
             : hasUnsafeChar(id)
               ? T("contextAsk.unshown")
               : id;
-        const q = deps.ask({
-          machine: safe(deps.machineLabel(c.from), c.from),
-          tab: safe(deps.tabName(c), c.tab),
-          workspace: safe(shownName, workspace.id),
-          item,
-        });
-        // serve が待つのをやめたら、聞くのをやめる（断りとして取り下げる）
-        const stop = () => q.cancel();
-        c.signal.addEventListener("abort", stop);
+        // 同じ Machine の頼みを、もう上限まで聞いていれば、聞かずに断る
+        const n = asking.get(c.from) ?? 0;
+        if (n >= MAX_ASKING_PER_MACHINE)
+          throw new WindowCommandError(T("contextCli.err.busy"));
+        asking.set(c.from, n + 1);
         let allowed: boolean;
         try {
-          allowed = await q.allowed;
+          const q = deps.ask({
+            machine: safe(deps.machineLabel(c.from), c.from),
+            tab: safe(deps.tabName(c), c.tab),
+            workspace: safe(shownName, workspace.id),
+            item,
+          });
+          // serve が待つのをやめたら、聞くのをやめる（断りとして取り下げる）
+          const stop = () => q.cancel();
+          c.signal.addEventListener("abort", stop);
+          try {
+            allowed = await q.allowed;
+          } finally {
+            c.signal.removeEventListener("abort", stop);
+          }
         } finally {
-          c.signal.removeEventListener("abort", stop);
+          // 答えが出たとき・取り下げたとき・聞く途中で投げたときのどれでも、数を戻す
+          const left = (asking.get(c.from) ?? 1) - 1;
+          if (left > 0) asking.set(c.from, left);
+          else asking.delete(c.from);
         }
         if (!allowed) throw new WindowCommandError(T("contextCli.err.denied"));
         // 聞いている間にワークスペースが閉じられていたら、足さない（もう無いワークスペースの項目をファイルに残さない）
