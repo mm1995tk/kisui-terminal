@@ -391,7 +391,7 @@ export function WorkspaceContextDialog(props: {
   const shown = () => props.items ?? [];
   const index = () => Math.max(0, Math.min(sel(), shown().length - 1));
   const selected = (): ContextItem | undefined => shown()[index()];
-  /** 出しているものの種類が kind のときだけ、そのもの（DialogView）を返す。違えば false（Switch の Match に使う） */
+  /** 出しているものの種類が kind のときだけ、そのもの（DialogView）を返す。違えば false（Show・Match の when に使う） */
   const when = <K extends DialogView["kind"]>(kind: K) => {
     const v = view();
     return v.kind === kind ? (v as Extract<DialogView, { kind: K }>) : false;
