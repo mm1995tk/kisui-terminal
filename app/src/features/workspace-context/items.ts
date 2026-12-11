@@ -258,13 +258,16 @@ export function addItem(
 /**
  * 項目 old を next に置き換える（一覧の `e`。場所は変えない）。old がもう無ければ、置き換えずに理由を返す
  * （ほかの所で消したもの）。next が、old でないほかの項目と同じものを指すなら、置き換えずに理由を返す（同じものを 2 つ持たない）。
- * 数は変わらないので、上限は見ない。
+ * メモは、同じメモ（同じ id）にだけ置き換える。ほかのものと置き換えると、メモのファイルが一覧から辿れないまま残るため
+ * （ファイルを消すのは、一覧から消す `d` だけ）。数は変わらないので、上限は見ない。
  */
 export function replaceItem(
   list: readonly ContextItem[],
   old: ContextItem,
   next: ContextItem,
 ): { list: ContextItem[] } | { error: string } {
+  if ((old.kind === "memo" || next.kind === "memo") && !sameItem(old, next))
+    return { error: T("workspaceContext.err.memoKind") };
   const at = list.findIndex((x) => sameItem(x, old));
   if (at < 0) return { error: T("workspaceContext.err.goneItem") };
   if (list.some((x, i) => i !== at && sameItem(x, next)))

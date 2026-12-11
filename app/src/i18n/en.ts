@@ -1152,6 +1152,8 @@ export const en = {
     "Fix the title of the memo if you need to (empty removes it). Enter saves it and opens the memo with $EDITOR in a new terminal tab on this computer; Esc cancels.",
   "workspaceContext.err.goneItem": "That item is no longer in the list",
   "workspaceContext.err.dup": "The list already has the same item",
+  "workspaceContext.err.memoKind":
+    "A memo can only be replaced with the same memo (with a new title)",
   "workspaceContext.err.empty": "Type a URL or a path",
   "workspaceContext.err.control":
     "A URL, a path and a title cannot have control characters",

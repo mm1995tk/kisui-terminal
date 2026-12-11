@@ -1149,6 +1149,8 @@ export const ja: Record<Key, string> = {
     "要ればメモの題を直してください（空にすると題を外します）。Enter で覚えて、この PC の新しいターミナルのタブで $EDITOR でメモを開きます。Esc でやめます。",
   "workspaceContext.err.goneItem": "その項目は、もう一覧にありません",
   "workspaceContext.err.dup": "同じものが、もう一覧にあります",
+  "workspaceContext.err.memoKind":
+    "メモは、同じメモ（題を替えたもの）にだけ置き換えられます",
   "workspaceContext.err.empty": "URL かパスを入れてください",
   "workspaceContext.err.control": "URL・パス・題に、制御文字は書けません",
   "workspaceContext.err.long": "URL かパスが長すぎます",

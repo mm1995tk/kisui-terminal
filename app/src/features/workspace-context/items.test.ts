@@ -230,6 +230,20 @@ describe("項目を直す（一覧の e）", () => {
     assert.ok("error" in r);
   });
 
+  it("メモは、同じメモ（同じ id）にだけ置き換える", () => {
+    const m: ContextItem = {
+      kind: "memo",
+      id: "m0123456789abcdef",
+      title: "",
+    };
+    assert.ok("list" in replaceItem([a, m], m, { ...m, title: "x" }));
+    assert.ok("error" in replaceItem([a, m], m, url("https://z.example/")));
+    assert.ok("error" in replaceItem([a, m], a, m));
+    assert.ok(
+      "error" in replaceItem([a, m], m, { ...m, id: "mfedcba9876543210" }),
+    );
+  });
+
   it("上限まであっても直せる", () => {
     const full = Array.from({ length: MAX_ITEMS }, (_, i) =>
       url(`https://a.example/${i}`),
