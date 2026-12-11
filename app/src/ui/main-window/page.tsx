@@ -335,6 +335,7 @@ function MainWindow(props: {
       changesHeight={resize.sizes().changes}
       termLayout={termLayout()}
       tabsPct={resize.tabsPct()}
+      tabsFixed={resize.sizes().tabs !== undefined}
       litSidebar={resize.lit("sidebar")}
       litChanges={resize.lit("changes")}
       litTabs={resize.lit("tabs")}

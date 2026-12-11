@@ -59,7 +59,7 @@ export type PaneResize = ReturnType<typeof createPaneResize>;
 /** 境目の大きさとサイドバーの開閉の持ち物を作る。覚えておいた値で始め、ドラッグとリサイズモードのキーで動かし、変えるたびに覚える。 */
 export function createPaneResize(deps: {
   store: KeyValueStore | undefined;
-  /** タブの段の高さの上限の元の値（設定の [gui.sidebar] tabs-height。サイドバーの高さに対する %）。無ければ 40 */
+  /** タブの段の高さの元の上限（設定の [gui.sidebar] tabs-height。サイドバーの高さに対する %）。無ければ 40 */
   tabsHeight: number | undefined;
   els: WindowEls;
   focus: Accessor<WorkspaceFocus | null>;
@@ -198,7 +198,7 @@ export function createPaneResize(deps: {
         );
   }
 
-  /** タブの段の高さの上限の今の値（%）。決めていなければ設定の [gui.sidebar] tabs-height、それも無ければ 40。 */
+  /** タブの段の高さの今の値（%）。境目で決めていればその高さ、決めていなければ上限（設定の [gui.sidebar] tabs-height、それも無ければ 40）。 */
   const tabsPct = () => sizeOf(sizes(), "tabs", deps.tabsHeight);
 
   /** 画面に出ているタブの段の高さ（サイドバーの高さに対する %）と、ポインタ 1px あたりの %。段が出ていなければ undefined。 */
@@ -404,7 +404,7 @@ export function createPaneResize(deps: {
 
   /**
    * タブの段とファイルツリーの境目のドラッグ。下へ動かすとタブの段が高くなる。
-   * 動かし始めの高さは、画面に出ているタブの段の高さ（タブが少ないと、決めた上限より低い）。
+   * 動かし始めの高さは、画面に出ているタブの段の高さ（決めていなければ、タブが少ないと上限より低い）。動かした値は、タブの数に依らずタブの段の高さになる（#634）。
    */
   function dragTabs(e: PointerEvent) {
     if (e.button !== 0) return;
