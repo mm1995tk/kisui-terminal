@@ -476,10 +476,12 @@ export function createWorkspaceContext(deps: {
     /**
      * メモ item の題を title に直して（変えたときだけ覚える）、そのまま $EDITOR で書き始める（メモの `e`）。
      * 直せなければ、その理由を返す。直したが書き始められなければ、その理由を返す（題は直したまま）。
+     * still は、題を覚え終えたときに、まだ書き始めてよいか（題の入力欄が出たままか）。覚える間に入力欄を閉じたなら、書き始めない。
      */
     async editMemo(
       item: ContextItem,
       title: string,
+      still: () => boolean = () => true,
     ): Promise<string | undefined> {
       if (item.kind !== "memo") return undefined;
       const made = retitled(item, title);
@@ -498,7 +500,7 @@ export function createWorkspaceContext(deps: {
       }
       // 覚える間に Dialog が閉じた（開き直した）なら、書き始めない（あとで開いた Dialog を閉じたり、
       // 前のワークスペースにタブを足したりしないため）
-      if (shown !== at) return undefined;
+      if (shown !== at || !still()) return undefined;
       const r = await openMemo(made.item, "edit");
       return r.kind === "error" ? r.error : undefined;
     },

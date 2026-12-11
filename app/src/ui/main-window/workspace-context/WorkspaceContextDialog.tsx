@@ -331,7 +331,11 @@ export function WorkspaceContextDialog(props: {
   /** メモを書く・プレビューする（#612）。中身を一覧の中に出すときは text が返る */
   onMemo: (item: ContextItem, mode: "edit" | "preview") => Promise<MemoShown>;
   /** メモ item の題を title に直して（変えたときだけ覚える）、書き始める。できなければ理由を返す */
-  onEditMemo: (item: ContextItem, title: string) => Promise<string | undefined>;
+  onEditMemo: (
+    item: ContextItem,
+    title: string,
+    still: () => boolean,
+  ) => Promise<string | undefined>;
   /** 題 title のメモを足して、書き始める（#612）。できなければ理由を返す */
   onAddMemo: (title: string) => Promise<string | undefined>;
   onCancel: () => void;
@@ -566,8 +570,11 @@ export function WorkspaceContextDialog(props: {
                     lead={T("workspaceContext.editMemo.lead")}
                     initial={item.title}
                     onAdd={async (title) => {
-                      const why = await props.onEditMemo(item, title);
-                      if (!why && mine === forms) setEditingMemo(undefined);
+                      // 覚える間に Esc で閉じた（別の入力欄を出した）なら、書き始めない
+                      const open = () =>
+                        mine === forms && editingMemo() === item;
+                      const why = await props.onEditMemo(item, title, open);
+                      if (!why && open()) setEditingMemo(undefined);
                       return why;
                     }}
                     onError={setAddError}

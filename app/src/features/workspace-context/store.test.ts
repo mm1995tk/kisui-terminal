@@ -254,6 +254,10 @@ describe("Workspace context の持ち物", () => {
     assert.deepEqual(saved[GID], [A, { ...M, title: "手順" }]);
     assert.deepEqual(opened, [M.id]);
 
+    // 覚える間に題の入力欄を閉じたなら、題は覚えるが、書き始めない
+    assert.equal(await ctx.editMemo(M, "手順 2", () => false), undefined);
+    assert.deepEqual(saved[GID], [A, { ...M, title: "手順 2" }]);
+    assert.deepEqual(opened, [M.id]);
     // 入力欄を開いたときの題（てじゅん）に戻すと、今覚えている題（手順）と違うので、覚える
     await settle();
     assert.equal(await ctx.editMemo(M, "てじゅん"), undefined);
