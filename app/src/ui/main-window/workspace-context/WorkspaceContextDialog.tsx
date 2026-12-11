@@ -361,6 +361,17 @@ export function WorkspaceContextDialog(props: {
    * まだ出ているか（あとから出した別の入力欄を閉じないか）を、出したときの回数と比べて見分ける
    */
   let forms = 0;
+  /** 直したものを覚えている・メモを開いている間か（その間は Esc で入力欄を閉じない） */
+  const [saving, setSaving] = createSignal(false);
+  /** f を待つ間、saving を立てる */
+  async function whileSaving<R>(f: () => Promise<R>): Promise<R> {
+    setSaving(true);
+    try {
+      return await f();
+    } finally {
+      setSaving(false);
+    }
+  }
   /** 入力欄を出しているか（足す・メモを足す・直す・メモを直す） */
   const typing = () =>
     adding() || addingMemo() || !!editing() || !!editingMemo();
@@ -474,6 +485,9 @@ export function WorkspaceContextDialog(props: {
 
   /** Esc：足す入力欄・メモの中身・消す問いを出していれば、それをやめて一覧に戻る。そうでなければ Dialog を閉じる。 */
   function cancel() {
+    // 直したものを覚える・メモを開く間は、入力欄を閉じない（閉じて別の入力欄を出すと、前の頼みの終わりが
+    // あとの入力欄を閉じたり、開くメモを取り違えたりするため）
+    if (saving()) return;
     if (typing()) {
       setAdding(false);
       setAddingMemo(false);
@@ -573,7 +587,9 @@ export function WorkspaceContextDialog(props: {
                       // 覚える間に Esc で閉じた（別の入力欄を出した）なら、書き始めない
                       const open = () =>
                         mine === forms && editingMemo() === item;
-                      const why = await props.onEditMemo(item, title, open);
+                      const why = await whileSaving(() =>
+                        props.onEditMemo(item, title, open),
+                      );
                       if (!why && open()) setEditingMemo(undefined);
                       return why;
                     }}
@@ -590,7 +606,9 @@ export function WorkspaceContextDialog(props: {
                     machines={editMachines(item)}
                     defaultMachine={props.defaultMachine}
                     initial={item}
-                    onAdd={(next) => props.onReplace(item, next)}
+                    onAdd={(next) =>
+                      whileSaving(() => props.onReplace(item, next))
+                    }
                     onError={setAddError}
                     onAdded={(next) => {
                       // 覚える間に Esc で閉じて、別の入力欄を出していれば、それを閉じない
