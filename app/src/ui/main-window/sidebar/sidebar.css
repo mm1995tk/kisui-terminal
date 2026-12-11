@@ -149,7 +149,7 @@
 .app[data-tabs-fixed]
   .band-item[data-sections]:not([data-panes-hidden])
   > .tab-rows {
-  flex: none;
+  flex: 0 1 auto;
   height: calc(var(--tabs-h, 40) * 1%);
 }
 .band-item[data-sections][data-panes-hidden] > .tab-rows {
