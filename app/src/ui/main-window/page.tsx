@@ -521,6 +521,7 @@ function MainWindow(props: {
             onReplace={workspaceContext.replace}
             onMemo={workspaceContext.openMemo}
             onAddMemo={workspaceContext.addMemo}
+            onEditMemo={workspaceContext.editMemo}
             onCancel={workspaceContext.closeDialog}
           />
         )}

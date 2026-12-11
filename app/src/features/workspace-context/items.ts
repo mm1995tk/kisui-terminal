@@ -72,8 +72,7 @@ export function memoFromEntry(
  * （最初の語は絶対パス）、text は、一覧の中に出す中身。形の違うものは undefined。
  */
 export type MemoOpen =
-  | { kind: "run"; argv: string[] }
-  | { kind: "text"; text: string };
+  { kind: "run"; argv: string[] } | { kind: "text"; text: string };
 
 /** 殻の答えを MemoOpen として読む。 */
 export function memoOpenFrom(v: unknown): MemoOpen | undefined {
@@ -340,13 +339,7 @@ export function fromLoaded(v: unknown): Record<string, ContextItem[]> {
  * copy は URL かパスをコピーする、remove は消す。
  */
 export type ContextAction =
-  | "open"
-  | "pane"
-  | "external"
-  | "window"
-  | "edit"
-  | "copy"
-  | "remove";
+  "open" | "pane" | "external" | "window" | "edit" | "copy" | "remove";
 
 /** 開く操作（一覧の Enter・p・o・w・e）。 */
 export type ContextOpen = Extract<

@@ -75,6 +75,7 @@ const meta = {
       truncated: false,
     })),
     onAddMemo: fn(async () => undefined),
+    onEditMemo: fn(async () => undefined),
     onCancel: fn(),
   },
 } satisfies Meta<typeof WorkspaceContextDialog>;

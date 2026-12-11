@@ -22,7 +22,6 @@ import {
   kindOfEntry,
   MAX_MEMO_SHOWN,
   memoViewKey,
-  retitled,
   sameItem,
   type ContextAction,
   type ContextItem,
@@ -331,6 +330,8 @@ export function WorkspaceContextDialog(props: {
   ) => Promise<string | undefined>;
   /** メモを書く・プレビューする（#612）。中身を一覧の中に出すときは text が返る */
   onMemo: (item: ContextItem, mode: "edit" | "preview") => Promise<MemoShown>;
+  /** メモ item の題を title に直して（変えたときだけ覚える）、書き始める。できなければ理由を返す */
+  onEditMemo: (item: ContextItem, title: string) => Promise<string | undefined>;
   /** 題 title のメモを足して、書き始める（#612）。できなければ理由を返す */
   onAddMemo: (title: string) => Promise<string | undefined>;
   onCancel: () => void;
@@ -558,16 +559,9 @@ export function WorkspaceContextDialog(props: {
                   lead={T("workspaceContext.editMemo.lead")}
                   initial={item.title}
                   onAdd={async (title) => {
-                    const made = retitled(item, title);
-                    if ("error" in made) return made.error;
-                    // 題を変えたときだけ覚える（変えていなければ、ファイルに触らずに書き始める）
-                    if (made.item.title !== item.title) {
-                      const why = await props.onReplace(item, made.item);
-                      if (why) return why;
-                    }
-                    setEditingMemo(undefined);
-                    memo(made.item, "edit");
-                    return undefined;
+                    const why = await props.onEditMemo(item, title);
+                    if (!why) setEditingMemo(undefined);
+                    return why;
                   }}
                   onError={setAddError}
                 />

@@ -22,6 +22,7 @@ import {
   memoShownText,
   removeItem,
   replaceItem,
+  retitled,
   sameItem,
   type ContextAction,
   type ContextItem,
@@ -340,6 +341,29 @@ export function createWorkspaceContext(deps: {
     }
   }
 
+  /**
+   * 出しているワークスペースの項目 old を next に置き換えて覚える（一覧の `e`。場所は変えない）。
+   * 置き換えられなければ、その理由を返す（old がもう無い・next がほかの項目と同じものを指す・覚えられない）。
+   * 直すのは一覧の Dialog からだけ（人が自分で打ったもの）。`kisui workspace context add` には直す頼みを作らない。
+   */
+  async function replace(
+    old: ContextItem,
+    next: ContextItem,
+  ): Promise<string | undefined> {
+    const d = untrack(dialog);
+    if (!d || !untrack(all)) return undefined;
+    try {
+      return await inTurn(async () => {
+        const r = replaceItem((untrack(all) ?? {})[d.id] ?? [], old, next);
+        if ("error" in r) return r.error;
+        await change(d.id, r.list);
+        return undefined;
+      });
+    } catch (e) {
+      return T("workspaceContext.err.save", { error: text(e) });
+    }
+  }
+
   /** メモを開くのに、殻の答えを待っているか */
   let memoOpening = false;
 
@@ -448,27 +472,28 @@ export function createWorkspaceContext(deps: {
       return r.kind === "error" ? r.error : undefined;
     },
     openMemo,
+    replace,
     /**
-     * 出しているワークスペースの項目 old を next に置き換えて覚える（一覧の `e`。場所は変えない）。
-     * 置き換えられなければ、その理由を返す（old がもう無い・next がほかの項目と同じものを指す・覚えられない）。
-     * 直すのは一覧の Dialog からだけ（人が自分で打ったもの）。`kisui workspace context add` には直す頼みを作らない。
+     * メモ item の題を title に直して（変えたときだけ覚える）、そのまま $EDITOR で書き始める（メモの `e`）。
+     * 直せなければ、その理由を返す。直したが書き始められなければ、その理由を返す（題は直したまま）。
      */
-    async replace(
-      old: ContextItem,
-      next: ContextItem,
+    async editMemo(
+      item: ContextItem,
+      title: string,
     ): Promise<string | undefined> {
-      const d = untrack(dialog);
-      if (!d || !untrack(all)) return undefined;
-      try {
-        return await inTurn(async () => {
-          const r = replaceItem((untrack(all) ?? {})[d.id] ?? [], old, next);
-          if ("error" in r) return r.error;
-          await change(d.id, r.list);
-          return undefined;
-        });
-      } catch (e) {
-        return T("workspaceContext.err.save", { error: text(e) });
+      if (item.kind !== "memo") return undefined;
+      const made = retitled(item, title);
+      if ("error" in made) return made.error;
+      const at = shown;
+      if (made.item.title !== item.title) {
+        const why = await replace(item, made.item);
+        if (why) return why;
       }
+      // 覚える間に Dialog が閉じた（開き直した）なら、書き始めない（あとで開いた Dialog を閉じたり、
+      // 前のワークスペースにタブを足したりしないため）
+      if (shown !== at) return undefined;
+      const r = await openMemo(made.item, "edit");
+      return r.kind === "error" ? r.error : undefined;
     },
     /** 出しているワークスペースから、項目を消して覚える。消せなければ、その理由を返す。 */
     async remove(item: ContextItem): Promise<string | undefined> {
