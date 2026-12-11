@@ -117,6 +117,7 @@
 
 /* 3 段（#284）。一覧は縦に積む入れ物にして、帯を高さいっぱいに伸ばす。ヘッダーは固定の高さ、ファイルツリーの段が残りを使う。
    タブの段の高さの上限は、帯の高さに対する % で、--tabs-h（ui/main-window/layout.tsx が入れる）が決める。タブが少なければ中身の高さまで縮める（余りはファイルツリーの段へ）。
+   境目で高さを決めたら（main.app の data-tabs-fixed）、--tabs-h を高さそのものにし、タブが少なくてもその高さを保って下を空ける（#634）。
    ブラウザのタブを出している間（data-panes-hidden。#268）は、ファイルツリーと CHANGES を見えなくし、タブの段に上限を付けない */
 .sidebar[data-sections] {
   display: flex;
@@ -139,11 +140,18 @@
 .band-item[data-sections] > :not(.tab-rows):not(.panes) {
   flex: none;
 }
+/* 高さと上限は余白を含める（paneResize.ts が測る、画面に出ている高さと同じにする） */
 .band-item[data-sections] > .tab-rows {
+  box-sizing: border-box;
   flex: 0 1 auto;
   min-height: 0;
   max-height: calc(var(--tabs-h, 40) * 1%);
   overflow-y: auto;
+}
+.app[data-tabs-fixed]
+  .band-item[data-sections]:not([data-panes-hidden])
+  > .tab-rows {
+  height: calc(var(--tabs-h, 40) * 1%);
 }
 .band-item[data-sections][data-panes-hidden] > .tab-rows {
   flex: 1 1 auto;
