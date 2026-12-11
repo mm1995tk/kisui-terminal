@@ -485,8 +485,15 @@ export function createWorkspaceContext(deps: {
       const made = retitled(item, title);
       if ("error" in made) return made.error;
       const at = shown;
-      if (made.item.title !== item.title) {
-        const why = await replace(item, made.item);
+      // 比べるのは、今覚えているメモの題（題を覚えたあとに書き始められず、もう一度 Enter を押したとき、
+      // 入力欄を開いたときの題と比べると、元の題に戻した題を覚えずに書き始めてしまう）
+      const d = untrack(dialog);
+      const now =
+        (d ? (untrack(all) ?? {})[d.id] : undefined)?.find((x) =>
+          sameItem(x, item),
+        ) ?? item;
+      if (made.item.title !== now.title) {
+        const why = await replace(now, made.item);
         if (why) return why;
       }
       // 覚える間に Dialog が閉じた（開き直した）なら、書き始めない（あとで開いた Dialog を閉じたり、
