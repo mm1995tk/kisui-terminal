@@ -120,17 +120,22 @@ export const MAX_TITLE = 250;
 
 const hasControl = (v: string): boolean => /\p{Cc}/u.test(v);
 /**
- * 文字の向きを変える字（U+202A〜U+202E・U+2066〜U+2069）を含むか（範囲は、ここだけに書く。contextCommands.ts も使う）。URL やパスを、実際と違う並びに見せられるので、登録しない
- * （`kisui workspace context add` の確認の欄に、人が見るものと違うものを入れさせないため。入力欄から足すときも同じ）。
+ * 見えない字か、文字の向きを変える字を含むか（範囲は、ここだけに書く。contextCommands.ts も使う。Go の
+ * cmd/kisui/workspace_context.go の unsafeContextText と、殻の workspace_context.rs の is_hidden も同じ範囲）。
+ * 書式の字（Unicode の Cf。ゼロ幅の字・タグ文字・向きの印・U+202A〜U+202E・U+2066〜U+2069 など）と、行・段落の区切り（Zl・Zp）。
+ * ただしゼロ幅の接合子（U+200D）は、絵文字をつなぐのに使うので、題でもどこでも許す。
+ * 見えない字は、確認の欄に出ない文を、あとで Workspace context を読むエージェントに渡せる。向きを変える字は、URL やパスを
+ * 実際と違う並びに見せられる。どちらも登録しない（`kisui workspace context add` の確認の欄に、人が見るものと違うものを入れさせないため。
+ * 入力欄から足すときも、今見ているページの題も同じ）。
  */
-export const hasDirection = (v: string): boolean =>
-  /[\u202a-\u202e\u2066-\u2069]/u.test(v);
+export const hasHidden = (v: string): boolean =>
+  /(?!\u200d)[\p{Cf}\p{Zl}\p{Zp}]/u.test(v);
 const bytes = (v: string): number => new TextEncoder().encode(v).length;
 
 /** 登録してよい URL か（http と https だけ。open_url.rs の parse_url と同じ決まり）。だめなら理由。v は前後の空白を除いたもの。 */
 export function urlProblem(v: string): string | undefined {
   if (hasControl(v)) return T("workspaceContext.err.control");
-  if (hasDirection(v)) return T("workspaceContext.err.direction");
+  if (hasHidden(v)) return T("workspaceContext.err.hidden");
   if (bytes(v) > MAX_BYTES) return T("workspaceContext.err.long");
   let u: URL;
   try {
@@ -148,7 +153,7 @@ export function urlProblem(v: string): string | undefined {
 /** 登録してよいパスか（絶対パスか、~・~/…。相対パスと ~user の形は断る）。だめなら理由。v は前後の空白を除いたもの。 */
 export function pathProblem(v: string): string | undefined {
   if (hasControl(v)) return T("workspaceContext.err.control");
-  if (hasDirection(v)) return T("workspaceContext.err.direction");
+  if (hasHidden(v)) return T("workspaceContext.err.hidden");
   if (bytes(v) > MAX_BYTES) return T("workspaceContext.err.long");
   if (v.startsWith("/") || v === "~" || v.startsWith("~/")) return undefined;
   return T("workspaceContext.err.path");
@@ -157,7 +162,7 @@ export function pathProblem(v: string): string | undefined {
 /** 付けてよい題か。だめなら理由。v は前後の空白を除いたもの。 */
 export function titleProblem(v: string): string | undefined {
   if (hasControl(v)) return T("workspaceContext.err.control");
-  if (hasDirection(v)) return T("workspaceContext.err.direction");
+  if (hasHidden(v)) return T("workspaceContext.err.hidden");
   if ([...v].length > MAX_TITLE)
     return T("workspaceContext.err.titleLong", { max: MAX_TITLE });
   return undefined;

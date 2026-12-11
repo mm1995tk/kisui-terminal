@@ -8,6 +8,7 @@ import {
   WindowCommandError,
   type WindowCaller,
 } from "../commands/windowRun.ts";
+import { T } from "../../i18n/index.ts";
 import type { Machine } from "../sessions/machines.ts";
 import { LOCAL } from "../sessions/shell.ts";
 import type { GwsState } from "../workspaces/model.ts";
@@ -18,6 +19,7 @@ import {
   contextInfos,
   createContextCommands,
   hasUnsafeChar,
+  MAX_ASKING_PER_MACHINE,
   type ContextAddOutput,
   type ContextOutput,
 } from "./contextCommands.ts";
@@ -281,9 +283,25 @@ describe("workspace.context：出すもの", () => {
       "\u202e",
       "\u2066",
       "\u2069",
+      // 見えない字（書式の字 Cf・行と段落の区切り Zl・Zp）
+      "\u00ad",
+      "\u061c",
+      "\u200b",
+      "\u200c",
+      "\u200e",
+      "\u200f",
+      "\u2028",
+      "\u2029",
+      "\u2060",
+      "\u206a",
+      "\ufeff",
+      "\u{e0001}",
+      "\u{e0041}",
+      "\u{e007f}",
     ])
       assert.equal(hasUnsafeChar(`a${c}b`), true, JSON.stringify(c));
-    for (const s of ["", "abc", "日本語 の題", " ", " ", "⁪"])
+    // ゼロ幅の接合子（U+200D）は、絵文字をつなぐのに使うので出せる
+    for (const s of ["", "abc", "日本語 の題", "\u00a0", "👩\u200d💻"])
       assert.equal(hasUnsafeChar(s), false, JSON.stringify(s));
   });
 
@@ -651,6 +669,60 @@ describe("workspace.context.add：人に聞く", () => {
     await assert.rejects(p, WindowCommandError);
     assert.equal(cancelled.length, 1);
     assert.deepEqual(addedTo, []);
+  });
+
+  it("同じ Machine から聞いている頼みが上限に達していれば、聞かずに断る。答えが出れば、また聞く", async () => {
+    const { add, asked, cancelled } = setup();
+    const aborts: AbortController[] = [];
+    const pending: Promise<ContextAddOutput>[] = [];
+    for (let i = 0; i < MAX_ASKING_PER_MACHINE; i++) {
+      const abort = new AbortController();
+      aborts.push(abort);
+      const p = add(
+        "dev-vm",
+        "wdev2",
+        { kind: "url", value: `https://example.com/${i}` },
+        abort.signal,
+      );
+      p.catch(() => {});
+      pending.push(p);
+    }
+    await new Promise((r) => setTimeout(r, 0));
+    assert.equal(asked.length, MAX_ASKING_PER_MACHINE);
+    // 上限を超える頼みは、聞かずに断る
+    await assert.rejects(
+      add("dev-vm", "wdev2", { kind: "url", value: "https://example.com/x" }),
+      (e: unknown) =>
+        e instanceof WindowCommandError &&
+        e.message === T("contextCli.err.busy"),
+    );
+    assert.equal(asked.length, MAX_ASKING_PER_MACHINE);
+    // ほかの Machine の頼みは、数に入れない
+    const other = new AbortController();
+    const q = add(
+      LOCAL,
+      "wlocal",
+      { kind: "url", value: "https://example.com/local" },
+      other.signal,
+    );
+    q.catch(() => {});
+    await new Promise((r) => setTimeout(r, 0));
+    assert.equal(asked.length, MAX_ASKING_PER_MACHINE + 1);
+    // 1 つ答えが出れば（ここでは取り下げ）、また 1 つ聞ける
+    aborts[0]!.abort();
+    await assert.rejects(pending[0]!, WindowCommandError);
+    assert.equal(cancelled.length, 1);
+    const again = add(
+      "dev-vm",
+      "wdev2",
+      { kind: "url", value: "https://example.com/y" },
+      new AbortController().signal,
+    );
+    again.catch(() => {});
+    await new Promise((r) => setTimeout(r, 0));
+    assert.equal(asked.length, MAX_ASKING_PER_MACHINE + 2);
+    for (const a of aborts) a.abort();
+    other.abort();
   });
 
   it("読んでいる間に serve が待つのをやめていたら、聞かずに断る", async () => {

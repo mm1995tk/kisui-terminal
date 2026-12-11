@@ -99,8 +99,42 @@ fn path(app: &AppHandle) -> Result<PathBuf, String> {
         .map_err(|e| e.to_string())
 }
 
-fn has_control(s: &str) -> bool {
-    s.chars().any(|c| c.is_control())
+/// 制御文字か、見えない字・文字の向きを変える字を含むか（画面の items.ts の hasHidden と、
+/// cmd/kisui/workspace_context.go の unsafeContextText と同じ範囲）。
+fn has_unsafe_char(s: &str) -> bool {
+    s.chars().any(|c| c.is_control() || is_hidden(c))
+}
+
+/// 見えない字か、文字の向きを変える字か：Unicode の書式の字（Cf。ゼロ幅の字・タグ文字・向きの印・
+/// U+202A〜U+202E・U+2066〜U+2069 など）と、行・段落の区切り（Zl・Zp）。Rust の標準には字の種類の表が無いので、
+/// Unicode 16 の Cf を書き並べる。ゼロ幅の接合子（U+200D）は、絵文字をつなぐのに使うので許す。
+/// 見えない字は、確認の欄に出ない文を、あとで Workspace context を読むエージェントに渡せるので、覚えない。
+fn is_hidden(c: char) -> bool {
+    matches!(
+        c as u32,
+        0x00AD
+            | 0x0600..=0x0605
+            | 0x061C
+            | 0x06DD
+            | 0x070F
+            | 0x0890..=0x0891
+            | 0x08E2
+            | 0x180E
+            | 0x200B..=0x200C
+            | 0x200E..=0x200F
+            | 0x2028..=0x202E
+            | 0x2060..=0x2064
+            | 0x2066..=0x206F
+            | 0xFEFF
+            | 0xFFF9..=0xFFFB
+            | 0x110BD
+            | 0x110CD
+            | 0x13430..=0x1343F
+            | 0x1BCA0..=0x1BCA3
+            | 0x1D173..=0x1D17A
+            | 0xE0001
+            | 0xE0020..=0xE007F
+    )
 }
 
 /// Window のワークスペースの id の形か（`g` と英数字 10 字。画面の `newGwsId` が振る形）。
@@ -117,17 +151,21 @@ fn valid_workspace(id: &str) -> bool {
 fn valid_path(p: &str) -> bool {
     !p.is_empty()
         && p.len() <= MAX_PATH
-        && !has_control(p)
+        && !has_unsafe_char(p)
         && (p.starts_with('/') || p == "~" || p.starts_with("~/"))
 }
 
 /// 覚えてよい項目か。
 fn valid(item: &Item) -> bool {
-    let title_ok = |t: &str| t.len() <= MAX_TITLE && !has_control(t);
+    let title_ok = |t: &str| t.len() <= MAX_TITLE && !has_unsafe_char(t);
     match item {
         Item::Url { url, title } => {
             // parse_url は前後の空白を落として確かめるので、空白の付いたものは先に断る（覚えたものと開くものを同じにする）
-            title_ok(title) && url.len() <= MAX_URL && url.trim() == url && parse_url(url).is_ok()
+            title_ok(title)
+                && url.len() <= MAX_URL
+                && url.trim() == url
+                && !has_unsafe_char(url)
+                && parse_url(url).is_ok()
         }
         Item::Path {
             machine,
@@ -137,7 +175,7 @@ fn valid(item: &Item) -> bool {
             title_ok(title)
                 && !machine.is_empty()
                 && machine.len() <= MAX_MACHINE
-                && !has_control(machine)
+                && !has_unsafe_char(machine)
                 && valid_path(path)
         }
         Item::Memo { id, title } => title_ok(title) && valid_memo_id(id),
@@ -659,6 +697,43 @@ mod tests {
         assert!(!valid(&dir("a\nb", "/srv", "")));
         assert!(!valid(&dir(&"m".repeat(MAX_MACHINE + 1), "/srv", "")));
         assert!(!valid(&dir("@local", "/srv", "a\tb")));
+    }
+
+    #[test]
+    fn invisible_characters_are_not_valid() {
+        for c in [
+            '\u{00ad}',
+            '\u{061c}',
+            '\u{200b}',
+            '\u{200c}',
+            '\u{200e}',
+            '\u{200f}',
+            '\u{2028}',
+            '\u{2029}',
+            '\u{202a}',
+            '\u{202e}',
+            '\u{2060}',
+            '\u{2066}',
+            '\u{2069}',
+            '\u{206a}',
+            '\u{feff}',
+            '\u{e0001}',
+            '\u{e0041}',
+            '\u{e007f}',
+        ] {
+            assert!(
+                !valid(&url("https://example.com/", &format!("a{c}b"))),
+                "{c:?}"
+            );
+            assert!(
+                !valid(&url(&format!("https://example.com/#a{c}"), "")),
+                "{c:?}"
+            );
+            assert!(!valid(&dir("dev", &format!("/srv/{c}a"), "")), "{c:?}");
+            assert!(!valid(&dir(&format!("dev{c}"), "/srv", "")), "{c:?}");
+        }
+        // ゼロ幅の接合子（U+200D）は、絵文字をつなぐのに使うので題に書ける
+        assert!(valid(&url("https://example.com/", "👩\u{200d}💻")));
     }
 
     #[test]

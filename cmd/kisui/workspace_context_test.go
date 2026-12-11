@@ -12,12 +12,15 @@ import (
 )
 
 func TestUnsafeContextText(t *testing.T) {
-	for _, c := range []string{"\x00", "\x07", "\t", "\n", "\x1b", "\x7f", "\u0080", "\u009b", "\u009f", "\u202a", "\u202e", "\u2066", "\u2069"} {
+	for _, c := range []string{"\x00", "\x07", "\t", "\n", "\x1b", "\x7f", "\u0080", "\u009b", "\u009f", "\u202a", "\u202e", "\u2066", "\u2069",
+		// invisible characters (format characters Cf, line and paragraph separators Zl and Zp)
+		"\u00ad", "\u061c", "\u200b", "\u200c", "\u200e", "\u200f", "\u2028", "\u2029", "\u2060", "\u206a", "\ufeff", "\U000e0001", "\U000e0041", "\U000e007f"} {
 		if !unsafeContextText("a" + c + "b") {
 			t.Errorf("%q must not be printed", c)
 		}
 	}
-	for _, s := range []string{"", "abc", "日本語 の題", " ", "⁪"} {
+	// The zero width joiner (U+200D) joins emoji, so it may be printed.
+	for _, s := range []string{"", "abc", "日本語 の題", "\u00a0", "👩\u200d💻"} {
 		if unsafeContextText(s) {
 			t.Errorf("%q may be printed", s)
 		}

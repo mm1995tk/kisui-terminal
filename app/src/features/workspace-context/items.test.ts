@@ -120,15 +120,40 @@ describe("題", () => {
   });
 });
 
-describe("文字の向きを変える字", () => {
+describe("見えない字と、文字の向きを変える字", () => {
   it("URL・パス・題のどれにも書けない（入力欄からも、`kisui workspace context add` からも）", () => {
-    for (const c of ["\u202a", "\u202e", "\u2066", "\u2069"]) {
+    for (const c of [
+      // 文字の向きを変える字
+      "\u202a",
+      "\u202e",
+      "\u2066",
+      "\u2069",
+      // 向きの印
+      "\u200e",
+      "\u200f",
+      "\u061c",
+      // ゼロ幅の字
+      "\u200b",
+      "\u200c",
+      "\u2060",
+      "\ufeff",
+      // 行と段落の区切り
+      "\u2028",
+      "\u2029",
+      // タグ文字（見えない英字を並べられる）
+      "\u{e0001}",
+      "\u{e0041}",
+      "\u{e007f}",
+    ]) {
       assert.notEqual(urlProblem(`https://example.com/${c}`), undefined);
+      assert.notEqual(urlProblem(`https://example.com/#a${c}`), undefined);
       assert.notEqual(pathProblem(`/srv/${c}a`), undefined);
       assert.notEqual(titleProblem(`moc.live${c}`), undefined);
     }
-    // 向きを変えない字（U+2060 WORD JOINER など）は書ける
-    assert.equal(titleProblem("a\u2060b"), undefined);
+  });
+
+  it("ゼロ幅の接合子（U+200D）は、絵文字をつなぐのに使うので題に書ける", () => {
+    assert.equal(titleProblem("👩\u200d💻 の資料"), undefined);
   });
 });
 

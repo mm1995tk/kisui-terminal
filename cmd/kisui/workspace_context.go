@@ -64,12 +64,17 @@ type contextOutput struct {
 
 // unsafeContextText reports whether s has a character that must not be
 // printed: a control character (C0, DEL, U+0080 to U+009F), which can drive
-// the terminal of the reader, or a character that changes the direction of
-// the text (U+202A to U+202E, U+2066 to U+2069), which can show a URL or a
-// path in another order than it is.
+// the terminal of the reader; an invisible character (a format character of
+// Unicode, Cf, such as a zero width space or a tag character, and the line
+// and paragraph separators, Zl and Zp), which can carry text the person never
+// saw to the agent that reads it; or a character that changes the direction
+// of the text (U+202A to U+202E, U+2066 to U+2069, also Cf), which can show a
+// URL or a path in another order than it is. The zero width joiner (U+200D)
+// joins emoji, so it is allowed. The window checks the same characters
+// (hasHidden in app/src/features/workspace-context/items.ts).
 func unsafeContextText(s string) bool {
 	return strings.ContainsFunc(s, func(r rune) bool {
-		return unicode.IsControl(r) || (r >= 0x202A && r <= 0x202E) || (r >= 0x2066 && r <= 0x2069)
+		return unicode.IsControl(r) || (r != 0x200D && unicode.In(r, unicode.Cf, unicode.Zl, unicode.Zp))
 	})
 }
 
