@@ -121,7 +121,13 @@ export const EditMemo: Story = {
  * 待つ間は `e`・`a`・`m` を押しても入力欄を出さない（届いた答えが、あとから出した入力欄を消さないように）。Esc は Dialog を閉じる。
  */
 export const PreviewPending: Story = {
-  args: { onPreviewMemo: fn(() => new Promise<never>(() => {})) },
+  args: {
+    // 答えが届かない
+    onPreviewMemo: fn(async (item) => {
+      await new Promise(() => {});
+      return { kind: "text" as const, item, text: "", truncated: false };
+    }),
+  },
   play: async () => {
     await userEvent.keyboard("Gk{Enter}eam");
   },
