@@ -352,6 +352,11 @@ export function WorkspaceContextDialog(props: {
   const [editingMemo, setEditingMemo] = createSignal<
     Extract<ContextItem, { kind: "memo" }> | undefined
   >();
+  /**
+   * 直す入力欄を出した回数。入力欄は覚え終えるのを待つ間にも Esc で閉じられるので、覚え終えたときに、その入力欄が
+   * まだ出ているか（あとから出した別の入力欄を閉じないか）を、出したときの回数と比べて見分ける
+   */
+  let forms = 0;
   /** 入力欄を出しているか（足す・メモを足す・直す・メモを直す） */
   const typing = () =>
     adding() || addingMemo() || !!editing() || !!editingMemo();
@@ -554,35 +559,43 @@ export function WorkspaceContextDialog(props: {
               )}
             </Match>
             <Match when={editingMemo()} keyed>
-              {(item) => (
-                <TitleForm
-                  lead={T("workspaceContext.editMemo.lead")}
-                  initial={item.title}
-                  onAdd={async (title) => {
-                    const why = await props.onEditMemo(item, title);
-                    if (!why) setEditingMemo(undefined);
-                    return why;
-                  }}
-                  onError={setAddError}
-                />
-              )}
+              {(item) => {
+                const mine = ++forms;
+                return (
+                  <TitleForm
+                    lead={T("workspaceContext.editMemo.lead")}
+                    initial={item.title}
+                    onAdd={async (title) => {
+                      const why = await props.onEditMemo(item, title);
+                      if (!why && mine === forms) setEditingMemo(undefined);
+                      return why;
+                    }}
+                    onError={setAddError}
+                  />
+                );
+              }}
             </Match>
             <Match when={editing()} keyed>
-              {(item) => (
-                <AddForm
-                  machines={editMachines(item)}
-                  defaultMachine={props.defaultMachine}
-                  initial={item}
-                  onAdd={(next) => props.onReplace(item, next)}
-                  onError={setAddError}
-                  onAdded={(next) => {
-                    setEditing(undefined);
-                    // 直した項目を選ぶ（場所は変わらないが、念のため探す）
-                    const at = shown().findIndex((x) => sameItem(x, next));
-                    if (at >= 0) setSel(at);
-                  }}
-                />
-              )}
+              {(item) => {
+                const mine = ++forms;
+                return (
+                  <AddForm
+                    machines={editMachines(item)}
+                    defaultMachine={props.defaultMachine}
+                    initial={item}
+                    onAdd={(next) => props.onReplace(item, next)}
+                    onError={setAddError}
+                    onAdded={(next) => {
+                      // 覚える間に Esc で閉じて、別の入力欄を出していれば、それを閉じない
+                      if (mine !== forms) return;
+                      setEditing(undefined);
+                      // 直した項目を選ぶ（場所は変わらないが、念のため探す）
+                      const at = shown().findIndex((x) => sameItem(x, next));
+                      if (at >= 0) setSel(at);
+                    }}
+                  />
+                );
+              }}
             </Match>
             <Match when={adding()}>
               <AddForm
