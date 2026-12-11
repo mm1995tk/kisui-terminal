@@ -1,7 +1,8 @@
 // Workspace context の一覧の Dialog（リーダーの `r`。#607）。今のワークスペースに登録した URL と、フォルダへのパスを並べる。
 // j k / ↓ ↑ で選び、Enter で開く（URL はそのワークスペースの新しい Browser tab、パスはそのマシンの新しい Terminal tab）、
 // p でパスを今出している Terminal tab のペインを分けて開く（そのタブのマシンのパスだけ。#610）、o で URL を OS のブラウザで開く、y で URL かパスをコピーする、a で足す、d で消す（y / n で確かめる）。
-// メモ（#612）は、Enter でプレビューし、e で $EDITOR で書き、m で足す（題を打つと、そのまま書き始める）。プレビューのコマンドが無く、
+// e で直す（URL とパスは、足すのと同じ入力欄に今のものを入れて出す。場所は変えない）。
+// メモ（#612）は、Enter でプレビューし、e で題を直してから $EDITOR で書き、m で足す（題を打つと、そのまま書き始める）。プレビューのコマンドが無く、
 // $EDITOR が shj でもなければ、中身を Markdown として描かずに文字のまま一覧の中に出し、設定でプレビューのコマンドを指定できることも出す
 // （中身は文字として出す。HTML として読ませない。制御文字を落とし、長さを切るのは memoShownText）。
 // 行には、題だけでなく、実際の URL・マシンとパスを出す（開く前に、何が開くかが見える）。
@@ -21,6 +22,7 @@ import {
   kindOfEntry,
   MAX_MEMO_SHOWN,
   memoViewKey,
+  retitled,
   sameItem,
   type ContextAction,
   type ContextItem,
@@ -99,10 +101,15 @@ function ContextRow(props: {
   );
 }
 
-/** 足す入力欄（URL かパス・題・パスのときのマシン）。Enter で登録し、Esc でやめる（Esc は Dialog が受ける）。 */
+/**
+ * 足す・直す入力欄（URL かパス・題・パスのときのマシン）。Enter で登録し、Esc でやめる（Esc は Dialog が受ける）。
+ * initial があれば直す（一覧の `e`）：初めに、その URL かパス・題・マシンを入れておく。
+ */
 function AddForm(props: {
   machines: readonly ContextMachineChoice[];
   defaultMachine: string;
+  /** 直す項目（URL かパス）。足すときは undefined */
+  initial?: Extract<ContextItem, { kind: "url" | "path" }>;
   /** 登録する。登録できなければ理由を返す */
   onAdd: (item: ContextItem) => Promise<string | undefined>;
   /** 登録できた */
@@ -110,12 +117,16 @@ function AddForm(props: {
   /** 登録できなかった理由を出す・消す（出すのは Dialog の status の段。中身がスクロールしても見えたままにする） */
   onError: (why: string | undefined) => void;
 }): JSX.Element {
-  const [entry, setEntry] = createSignal("");
-  const [title, setTitle] = createSignal("");
-  // 初めに選んでおくのは、そのワークスペースのマシン（一覧に無ければ先頭）
+  const init = props.initial;
+  const [entry, setEntry] = createSignal(
+    init ? (init.kind === "url" ? init.url : init.path) : "",
+  );
+  const [title, setTitle] = createSignal(init?.title ?? "");
+  // 初めに選んでおくのは、直すパスのマシンか、そのワークスペースのマシン（一覧に無ければ先頭）
+  const first = init?.kind === "path" ? init.machine : props.defaultMachine;
   const [machine, setMachine] = createSignal(
-    props.machines.some((m) => m.target === props.defaultMachine)
-      ? props.defaultMachine
+    props.machines.some((m) => m.target === first)
+      ? first
       : props.machines[0]?.target,
   );
   const setError = (why: string | undefined) => props.onError(why);
@@ -146,7 +157,9 @@ function AddForm(props: {
 
   return (
     <CardBody onKeyDown={onKeyDown}>
-      <CardText>{T("workspaceContext.add.lead")}</CardText>
+      <CardText>
+        {T(init ? "workspaceContext.edit.lead" : "workspaceContext.add.lead")}
+      </CardText>
       <Field>
         {T("workspaceContext.add.entry")}
         <Input
@@ -196,13 +209,21 @@ function AddForm(props: {
   );
 }
 
-/** メモを足す入力欄（題だけ。#612）。Enter で登録して書き始め、Esc でやめる（Esc は Dialog が受ける）。 */
-function MemoForm(props: {
-  /** 登録して書き始める。できなければ理由を返す */
+/**
+ * 題だけの入力欄。メモを足す（#612。Enter で登録して書き始める）のと、メモを直す（メモの `e`。initial に今の題を入れておき、
+ * Enter で題を覚えて書き始める）のに使う。
+ * Esc でやめる（Esc は Dialog が受ける）。
+ */
+function TitleForm(props: {
+  /** 入力欄の上に出す案内 */
+  lead: string;
+  /** 初めに入れておく題 */
+  initial?: string;
+  /** 決める。できなければ理由を返す */
   onAdd: (title: string) => Promise<string | undefined>;
   onError: (why: string | undefined) => void;
 }): JSX.Element {
-  const [title, setTitle] = createSignal("");
+  const [title, setTitle] = createSignal(props.initial ?? "");
   const [busy, setBusy] = createSignal(false);
 
   async function submit() {
@@ -223,7 +244,7 @@ function MemoForm(props: {
 
   return (
     <CardBody onKeyDown={onKeyDown}>
-      <CardText>{T("workspaceContext.memo.lead")}</CardText>
+      <CardText>{props.lead}</CardText>
       <Field>
         {T("workspaceContext.add.title")}
         <Input
@@ -303,6 +324,11 @@ export function WorkspaceContextDialog(props: {
   onAdd: (item: ContextItem) => Promise<string | undefined>;
   /** 消す。消せなければ理由を返す */
   onRemove: (item: ContextItem) => Promise<string | undefined>;
+  /** 項目 old を next に置き換える（直す）。置き換えられなければ理由を返す */
+  onReplace: (
+    old: ContextItem,
+    next: ContextItem,
+  ) => Promise<string | undefined>;
   /** メモを書く・プレビューする（#612）。中身を一覧の中に出すときは text が返る */
   onMemo: (item: ContextItem, mode: "edit" | "preview") => Promise<MemoShown>;
   /** 題 title のメモを足して、書き始める（#612）。できなければ理由を返す */
@@ -317,6 +343,17 @@ export function WorkspaceContextDialog(props: {
   const [viewing, setViewing] = createSignal<
     Extract<MemoShown, { kind: "text" }> | undefined
   >();
+  /** 直している項目（URL かパス。一覧の `e`） */
+  const [editing, setEditing] = createSignal<
+    Extract<ContextItem, { kind: "url" | "path" }> | undefined
+  >();
+  /** 題を直しているメモ（メモの `e`。Enter で題を覚えて、$EDITOR で書き始める） */
+  const [editingMemo, setEditingMemo] = createSignal<
+    Extract<ContextItem, { kind: "memo" }> | undefined
+  >();
+  /** 入力欄を出しているか（足す・メモを足す・直す・メモを直す） */
+  const typing = () =>
+    adding() || addingMemo() || !!editing() || !!editingMemo();
   /** 消してよいかを聞いている項目 */
   const [removing, setRemoving] = createSignal<ContextItem | undefined>();
   const [note, setNote] = createSignal<string | undefined>();
@@ -329,13 +366,17 @@ export function WorkspaceContextDialog(props: {
   const mode = () =>
     adding()
       ? "adding"
-      : addingMemo()
-        ? "addingMemo"
-        : viewing()
-          ? "viewing"
-          : removing()
-            ? "confirming"
-            : "list";
+      : editing()
+        ? "editing"
+        : editingMemo()
+          ? "editingMemo"
+          : addingMemo()
+            ? "addingMemo"
+            : viewing()
+              ? "viewing"
+              : removing()
+                ? "confirming"
+                : "list";
 
   /** メモを書く・プレビューする。中身が返れば一覧の中に出し、理由が返れば Key footer の上に出す。 */
   function memo(item: ContextItem, how: "edit" | "preview") {
@@ -347,6 +388,22 @@ export function WorkspaceContextDialog(props: {
 
   createScrollSelected(index, (i) => list?.children[i]);
 
+  /**
+   * 直す入力欄で選べるマシン。直すパスのマシンが今の一覧に無ければ、それも（無いことを添えて）選べるようにする
+   * （題だけを直すのに、マシンを先頭のものに替えてしまわないため）。
+   */
+  const editMachines = (item: ContextItem): readonly ContextMachineChoice[] =>
+    item.kind !== "path" ||
+    props.machines.some((m) => m.target === item.machine)
+      ? props.machines
+      : [
+          ...props.machines,
+          {
+            target: item.machine,
+            label: T("workspaceContext.machineGone", { machine: item.machine }),
+          },
+        ];
+
   /** 選んでいる項目に操作を行う。できなければ、理由を Key footer の上に出す。 */
   function act(action: ContextAction, item: ContextItem | undefined) {
     if (!item) return;
@@ -355,14 +412,15 @@ export function WorkspaceContextDialog(props: {
       setNote(why);
       return;
     }
-    if (item.kind === "memo" && (action === "open" || action === "edit"))
-      memo(item, action === "edit" ? "edit" : "preview");
+    if (item.kind === "memo" && action === "open") memo(item, "preview");
+    else if (action === "edit")
+      if (item.kind === "memo") setEditingMemo(item);
+      else setEditing(item);
     else if (
       action === "open" ||
       action === "pane" ||
       action === "external" ||
-      action === "window" ||
-      action === "edit"
+      action === "window"
     )
       props.onOpen(item, action);
     else if (action === "copy") props.onCopy(item);
@@ -406,9 +464,11 @@ export function WorkspaceContextDialog(props: {
 
   /** Esc：足す入力欄・メモの中身・消す問いを出していれば、それをやめて一覧に戻る。そうでなければ Dialog を閉じる。 */
   function cancel() {
-    if (adding() || addingMemo()) {
+    if (typing()) {
       setAdding(false);
       setAddingMemo(false);
+      setEditing(undefined);
+      setEditingMemo(undefined);
       setAddError(undefined);
     } else if (viewing()) setViewing(undefined);
     else if (removing()) setRemoving(undefined);
@@ -429,7 +489,7 @@ export function WorkspaceContextDialog(props: {
       onCancel={cancel}
       header={<CardTitle>{T("workspaceContext.title")}</CardTitle>}
       status={
-        <Show when={(adding() || addingMemo()) && addError()}>
+        <Show when={typing() && addError()}>
           {(why) => <CardError role="alert">{why()}</CardError>}
         </Show>
       }
@@ -467,11 +527,12 @@ export function WorkspaceContextDialog(props: {
         <CardText>{T("workspaceContext.lead", { name: props.name })}</CardText>
       </CardBody>
       <Show
-        when={!adding() && !addingMemo() && !viewing()}
+        when={!typing() && !viewing()}
         fallback={
           <Switch>
             <Match when={addingMemo()}>
-              <MemoForm
+              <TitleForm
+                lead={T("workspaceContext.memo.lead")}
                 onAdd={async (title) => {
                   const why = await props.onAddMemo(title);
                   if (!why) setAddingMemo(false);
@@ -482,7 +543,51 @@ export function WorkspaceContextDialog(props: {
             </Match>
             <Match when={viewing()} keyed>
               {(v) => (
-                <MemoView shown={v} onEdit={() => memo(v.item, "edit")} />
+                <MemoView
+                  shown={v}
+                  onEdit={() => {
+                    setViewing(undefined);
+                    if (v.item.kind === "memo") setEditingMemo(v.item);
+                  }}
+                />
+              )}
+            </Match>
+            <Match when={editingMemo()} keyed>
+              {(item) => (
+                <TitleForm
+                  lead={T("workspaceContext.editMemo.lead")}
+                  initial={item.title}
+                  onAdd={async (title) => {
+                    const made = retitled(item, title);
+                    if ("error" in made) return made.error;
+                    // 題を変えたときだけ覚える（変えていなければ、ファイルに触らずに書き始める）
+                    if (made.item.title !== item.title) {
+                      const why = await props.onReplace(item, made.item);
+                      if (why) return why;
+                    }
+                    setEditingMemo(undefined);
+                    memo(made.item, "edit");
+                    return undefined;
+                  }}
+                  onError={setAddError}
+                />
+              )}
+            </Match>
+            <Match when={editing()} keyed>
+              {(item) => (
+                <AddForm
+                  machines={editMachines(item)}
+                  defaultMachine={props.defaultMachine}
+                  initial={item}
+                  onAdd={(next) => props.onReplace(item, next)}
+                  onError={setAddError}
+                  onAdded={(next) => {
+                    setEditing(undefined);
+                    // 直した項目を選ぶ（場所は変わらないが、念のため探す）
+                    const at = shown().findIndex((x) => sameItem(x, next));
+                    if (at >= 0) setSel(at);
+                  }}
+                />
               )}
             </Match>
             <Match when={adding()}>

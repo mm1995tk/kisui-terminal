@@ -198,6 +198,19 @@ describe("Workspace context の持ち物", () => {
     assert.deepEqual(ctx.items(), [A, C]);
   });
 
+  it("replace は、同じ場所で置き換えて覚える。ほかの項目と同じものになるなら、覚えずに理由を返す", async () => {
+    const fake = slowOs([A, B, C]);
+    const ctx = start(fake.os);
+    ctx.openDialog();
+    await settle();
+    const B2 = { ...url("https://b2.example/"), title: "B2" };
+    assert.equal(await ctx.replace(B, B2), undefined);
+    assert.deepEqual(fake.saved[GID], [A, B2, C]);
+    assert.deepEqual(ctx.items(), [A, B2, C]);
+    assert.notEqual(await ctx.replace(A, C), undefined);
+    assert.deepEqual(fake.saved[GID], [A, B2, C]);
+  });
+
   it("itemsOf は、Dialog を開いていなくても、ファイルから読み直したそのワークスペースの項目を返す", async () => {
     const fake = slowOs([A]);
     const ctx = start(fake.os);

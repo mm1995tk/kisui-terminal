@@ -1090,7 +1090,7 @@ export const ja: Record<Key, string> = {
   "place.workspaceContext.window":
     "Open the URL in a new browser tab and show it in a Detached Window (only while the built-in browser is on)",
   "place.workspaceContext.edit":
-    "Edit the memo with $EDITOR in a new terminal tab on this computer",
+    "Edit: a URL or a folder in the entry fields (the URL or path, the title, the machine); for a memo, its title, then the memo with $EDITOR in a new terminal tab on this computer",
   "place.workspaceContext.copy": "Copy the URL or the path",
   "place.workspaceContext.add": "Add a URL or a folder",
   "place.workspaceContext.addMemo":
@@ -1132,6 +1132,8 @@ export const ja: Record<Key, string> = {
   "workspaceContext.foot.adding": "項目を入力中",
   "workspaceContext.foot.confirming": "項目を消すかの確認中",
   "workspaceContext.foot.addingMemo": "メモを入力中",
+  "workspaceContext.foot.editing": "項目を直す入力中",
+  "workspaceContext.foot.editingMemo": "メモを直す入力中",
   "workspaceContext.foot.viewing": "メモの中身",
   "workspaceContext.add.lead":
     "URL（http:// か https://）か、フォルダのパス（絶対パスか、~/ で始まるパス）を入れてください。Enter で登録し、Esc でやめます。",
@@ -1141,6 +1143,12 @@ export const ja: Record<Key, string> = {
   "workspaceContext.add.title": "題（省けます）",
   "workspaceContext.add.titlePlaceholder": "一覧に出す名前",
   "workspaceContext.add.machine": "フォルダのあるマシン",
+  "workspaceContext.edit.lead":
+    "URL かパス・題・マシンを直してください。Enter で一覧の同じ場所に覚え、Esc でやめます。",
+  "workspaceContext.editMemo.lead":
+    "要ればメモの題を直してください（空にすると題を外します）。Enter で覚えて、この PC の新しいターミナルのタブで $EDITOR でメモを開きます。Esc でやめます。",
+  "workspaceContext.err.goneItem": "その項目は、もう一覧にありません",
+  "workspaceContext.err.dup": "同じものが、もう一覧にあります",
   "workspaceContext.err.empty": "URL かパスを入れてください",
   "workspaceContext.err.control": "URL・パス・題に、制御文字は書けません",
   "workspaceContext.err.long": "URL かパスが長すぎます",
@@ -1166,7 +1174,6 @@ export const ja: Record<Key, string> = {
     "メモを開けませんでした：Window の殻の答えを読めませんでした",
   "workspaceContext.cant.memo":
     "メモは、プレビュー（Enter）・書く（e）・消す（d）だけができます",
-  "workspaceContext.cant.editNotMemo": "書けるのはメモだけです",
   "workspaceContext.cant.paneUrl":
     "URL はペインでは開けません。Enter で、ブラウザのタブに開けます。",
   "workspaceContext.cant.paneNoTab":

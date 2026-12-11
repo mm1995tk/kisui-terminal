@@ -1,7 +1,8 @@
 // Workspace context の一覧の Dialog（WorkspaceContextDialog.tsx。#607）を、アプリと同じ部品・CSS・字・翻訳で出す。
 // 行には、題と、実際の URL・マシンとパスを出す。Key footer は、選んでいる項目に今できる操作だけ。
+// 直す（`e`）入力欄を出したところも出す（メモは題の入力欄）。
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
-import { fn } from "storybook/test";
+import { fn, userEvent } from "storybook/test";
 
 import {
   cannotDo,
@@ -65,6 +66,7 @@ const meta = {
     onCopy: fn(),
     onAdd: fn(async () => undefined),
     onRemove: fn(async () => undefined),
+    onReplace: fn(async () => undefined),
     // メモは、プレビューのコマンドが無いときのように、中身を一覧の中に出す
     onMemo: fn(async (item) => ({
       kind: "text" as const,
@@ -91,3 +93,24 @@ export const Empty: Story = { args: { items: [] } };
 
 /** 読めなかった。 */
 export const Failed: Story = { args: { items: undefined, failed: true } };
+
+/** URL を直す（`e`）。足すのと同じ入力欄に、今の URL と題を入れて出す。Enter で一覧の同じ場所に覚える。 */
+export const EditUrl: Story = {
+  play: async () => {
+    await userEvent.keyboard("e");
+  },
+};
+
+/** パスを直す（`e`）。マシンも、そのパスのマシンを選んだ状態で出す。 */
+export const EditPath: Story = {
+  play: async () => {
+    await userEvent.keyboard("jje");
+  },
+};
+
+/** メモを直す（`e`）。題の入力欄に今の題を入れて出し、Enter で題を覚えて $EDITOR で書き始める。 */
+export const EditMemo: Story = {
+  play: async () => {
+    await userEvent.keyboard("Gke");
+  },
+};

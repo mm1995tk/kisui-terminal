@@ -63,9 +63,9 @@ const footer = (
 ) => contextDialogFooter({ mode: "list", selected, cannotDo: cannot });
 
 describe("contextDialogFooter（Workspace context の一覧の Key footer の今効く操作。#607）", () => {
-  it("URL には Enter o w y d を、一覧の行に a を出す", () => {
+  it("URL には Enter o w e y d を、一覧の行に a を出す", () => {
     assert.deepEqual(shown(footer(url)), [
-      ["Selected item", ["Enter", "o", "w", "y", "d"]],
+      ["Selected item", ["Enter", "o", "w", "e", "y", "d"]],
       ["List", ["a", "m"]],
     ]);
   });
@@ -73,14 +73,14 @@ describe("contextDialogFooter（Workspace context の一覧の Key footer の今
   it("パスには o（OS のブラウザで開く）を出さない。今出している Terminal tab と同じマシンのパスには p（ペインで開く）を出す", () => {
     assert.deepEqual(shown(footer(dir("dev")))[0], [
       "Selected item",
-      ["Enter", "p", "y", "d"],
+      ["Enter", "p", "e", "y", "d"],
     ]);
   });
 
   it("違うマシンのパスには、p（ペインで開く）を出さない（#610）。Enter（新しいタブ）は出す", () => {
     assert.deepEqual(shown(footer(dir("other")))[0], [
       "Selected item",
-      ["Enter", "y", "d"],
+      ["Enter", "e", "y", "d"],
     ]);
   });
 
@@ -89,19 +89,22 @@ describe("contextDialogFooter（Workspace context の一覧の Key footer の今
       cannotDo(item, action, (t) => machines[t], undefined);
     assert.deepEqual(shown(footer(dir("dev"), noTab))[0], [
       "Selected item",
-      ["Enter", "y", "d"],
+      ["Enter", "e", "y", "d"],
     ]);
     const onNoPane = (item: ContextItem, action: Action) =>
       cannotDo(item, action, (t) => machines[t], "noPane");
     assert.deepEqual(shown(footer(dir("noPane"), onNoPane))[0], [
       "Selected item",
-      ["Enter", "y", "d"],
+      ["Enter", "e", "y", "d"],
     ]);
   });
 
-  it("古い kisui serve のマシン・一覧に無いマシンのパスには、開く操作（Enter）を出さない", () => {
+  it("古い kisui serve のマシン・一覧に無いマシンのパスには、開く操作（Enter）を出さない。直す（e）は出す", () => {
     for (const m of ["old", "gone"])
-      assert.deepEqual(shown(footer(dir(m)))[0], ["Selected item", ["y", "d"]]);
+      assert.deepEqual(shown(footer(dir(m)))[0], [
+        "Selected item",
+        ["e", "y", "d"],
+      ]);
   });
 
   it("項目が無ければ、選んでいる項目の行は見出しだけ。a と m は出す", () => {
@@ -127,8 +130,14 @@ describe("contextDialogFooter（Workspace context の一覧の Key footer の今
     );
   });
 
-  it("足す入力欄に打っている間・消すかを聞いている間は、見出しだけ", () => {
-    for (const mode of ["adding", "addingMemo", "confirming"] as const) {
+  it("足す・直す入力欄に打っている間・消すかを聞いている間は、見出しだけ", () => {
+    for (const mode of [
+      "adding",
+      "editing",
+      "editingMemo",
+      "addingMemo",
+      "confirming",
+    ] as const) {
       const rows = contextDialogFooter({ mode, selected: url, cannotDo: can });
       assert.equal(rows.length, 1);
       assert.deepEqual(rows[0]!.items, []);
@@ -143,7 +152,7 @@ describe("contextDialogFooter（Workspace context の一覧の Key footer の今
   });
 
   it("`?` の一覧の表の操作は、どの Dialog でも同じキーを除き、どれも Key footer に出る", () => {
-    // URL に効く操作と、パスに効く操作と、メモに効く操作を合わせたもの（o・w は URL だけ、p はパスだけ、e はメモだけ）
+    // URL に効く操作と、パスに効く操作と、メモに効く操作を合わせたもの（o・w は URL だけ、p はパスだけ）
     const rows = [...footer(url), ...footer(dir("dev")), ...footer(memo)];
     const out = new Set(rows.flatMap((r) => r.items.map((i) => i.label)));
     const inFooter = new Set(

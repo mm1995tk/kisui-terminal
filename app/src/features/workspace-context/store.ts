@@ -1,4 +1,4 @@
-// Workspace context（#607）の持ち物。ワークスペースごとの項目（URL とパス）を読み、足す・消す・開く・コピーと、
+// Workspace context（#607）の持ち物。ワークスペースごとの項目（URL とパス）を読み、足す・直す・消す・開く・コピーと、
 // 一覧の Dialog（リーダーの `r`）の開け閉め、今見ているものを入力せずに足す操作（リーダーの `R`。#610）を受け持つ。
 // Pane の中のコマンドから足す（`kisui workspace context add`。人が毎回許したものだけ。contextCommands.ts）ときも、ここの addTo で足す。項目の決まりは items.ts。
 // 覚えるのは殻（Window のある PC のデータのフォルダ）。画面にも Tauri にも触らない：殻への頼みは WorkspaceContextOs で受け取る。
@@ -21,6 +21,7 @@ import {
   memoOpenFrom,
   memoShownText,
   removeItem,
+  replaceItem,
   sameItem,
   type ContextAction,
   type ContextItem,
@@ -447,6 +448,28 @@ export function createWorkspaceContext(deps: {
       return r.kind === "error" ? r.error : undefined;
     },
     openMemo,
+    /**
+     * 出しているワークスペースの項目 old を next に置き換えて覚える（一覧の `e`。場所は変えない）。
+     * 置き換えられなければ、その理由を返す（old がもう無い・next がほかの項目と同じものを指す・覚えられない）。
+     * 直すのは一覧の Dialog からだけ（人が自分で打ったもの）。`kisui workspace context add` には直す頼みを作らない。
+     */
+    async replace(
+      old: ContextItem,
+      next: ContextItem,
+    ): Promise<string | undefined> {
+      const d = untrack(dialog);
+      if (!d || !untrack(all)) return undefined;
+      try {
+        return await inTurn(async () => {
+          const r = replaceItem((untrack(all) ?? {})[d.id] ?? [], old, next);
+          if ("error" in r) return r.error;
+          await change(d.id, r.list);
+          return undefined;
+        });
+      } catch (e) {
+        return T("workspaceContext.err.save", { error: text(e) });
+      }
+    },
     /** 出しているワークスペースから、項目を消して覚える。消せなければ、その理由を返す。 */
     async remove(item: ContextItem): Promise<string | undefined> {
       const d = untrack(dialog);
