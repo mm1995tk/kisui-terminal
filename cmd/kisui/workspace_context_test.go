@@ -230,12 +230,12 @@ func TestContextAddText(t *testing.T) {
 // character (U+200D also after U+FE0E or U+FE0F that follows one), as in the
 // window (hasHidden in app/src/features/workspace-context/items.ts).
 func TestHiddenContextTextEmoji(t *testing.T) {
-	for _, s := range []string{"👩‍💻", "❤️", "☎︎", "1️⃣", "👨‍❤️‍👨"} {
+	for _, s := range []string{"👩\u200d💻", "❤\ufe0f", "☎\ufe0e", "1\ufe0f\u20e3", "👨\u200d❤\ufe0f\u200d👨"} {
 		if hiddenContextText(s) {
 			t.Errorf("%q may be printed", s)
 		}
 	}
-	for _, s := range []string{"‍a", "️a", "a‍‍", "a️️", "a‍️", "a️‍‍", "️‍a", "a​‍"} {
+	for _, s := range []string{"\u200da", "\ufe0fa", "a\u200d\u200d", "a\ufe0f\ufe0f", "a\u200d\ufe0f", "a\ufe0f\u200d\u200d", "\ufe0f\u200da", "a\u200b\u200d"} {
 		if !hiddenContextText(s) {
 			t.Errorf("%q must not be printed", s)
 		}
