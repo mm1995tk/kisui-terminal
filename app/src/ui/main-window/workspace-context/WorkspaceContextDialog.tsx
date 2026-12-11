@@ -328,8 +328,8 @@ export function WorkspaceContextDialog(props: {
     old: ContextItem,
     next: ContextItem,
   ) => Promise<string | undefined>;
-  /** メモを書く・プレビューする（#612）。中身を一覧の中に出すときは text が返る */
-  onMemo: (item: ContextItem, mode: "edit" | "preview") => Promise<MemoShown>;
+  /** メモをプレビューする（#612）。中身を一覧の中に出すときは text が返る。書き始めるのは onEditMemo だけ */
+  onPreviewMemo: (item: ContextItem) => Promise<MemoShown>;
   /** メモ item の題を title に直して（変えたときだけ覚える）、書き始める。できなければ理由を返す */
   onEditMemo: (
     item: ContextItem,
@@ -399,9 +399,9 @@ export function WorkspaceContextDialog(props: {
                 ? "confirming"
                 : "list";
 
-  /** メモを書く・プレビューする。中身が返れば一覧の中に出し、理由が返れば Key footer の上に出す。 */
-  function memo(item: ContextItem, how: "edit" | "preview") {
-    void props.onMemo(item, how).then((r) => {
+  /** メモをプレビューする。中身が返れば一覧の中に出し、理由が返れば Key footer の上に出す。 */
+  function preview(item: ContextItem) {
+    void props.onPreviewMemo(item).then((r) => {
       if (r.kind === "text") setViewing(r);
       else if (r.kind === "error") setNote(r.error);
     });
@@ -433,7 +433,7 @@ export function WorkspaceContextDialog(props: {
       setNote(why);
       return;
     }
-    if (item.kind === "memo" && action === "open") memo(item, "preview");
+    if (item.kind === "memo" && action === "open") preview(item);
     else if (action === "edit")
       if (item.kind === "memo") setEditingMemo(item);
       else setEditing(item);

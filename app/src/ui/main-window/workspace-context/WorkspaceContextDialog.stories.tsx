@@ -68,7 +68,7 @@ const meta = {
     onRemove: fn(async () => undefined),
     onReplace: fn(async () => undefined),
     // メモは、プレビューのコマンドが無いときのように、中身を一覧の中に出す
-    onMemo: fn(async (item) => ({
+    onPreviewMemo: fn(async (item) => ({
       kind: "text" as const,
       item,
       text: "# Release steps\n\n1. Run the nightly first.\n2. <b>Not HTML</b> is shown as text.\n",
