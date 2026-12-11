@@ -904,12 +904,14 @@ export const ja: Record<Key, string> = {
   "contextCli.err.noWorkspace":
     "この Pane の Terminal tab が、Window のどの Workspace にも入っていないので、読める Workspace context がありません。",
   "contextCli.err.read": "Workspace context を読めませんでした：{error}",
-  "workspaceContext.err.direction":
-    "URL・パス・題に、文字の向きを変える字は書けません",
+  "workspaceContext.err.hidden":
+    "URL・パス・題に、見えない字や文字の向きを変える字は書けません",
   "contextCli.err.noWorkspaceAdd":
     "この Pane の Terminal tab は、Window のどのワークスペースにも入っていないので、足す先の Workspace context がありません。",
   "contextCli.err.machine":
     "この Pane の Machine の名前を出せないので、フォルダを足しませんでした。",
+  "contextCli.err.busy":
+    "この Machine から足す頼みを、もう人に聞いているところなので、足しませんでした。聞いている分に答えが出てから、もう一度頼んでください。",
   "contextCli.err.denied":
     "kisui-terminal で許されなかったので、Workspace context に何も足しませんでした",
   "contextAsk.label": "Workspace context に足す",

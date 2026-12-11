@@ -133,7 +133,7 @@ kisui workspace context --json
 - 読むだけです。Pane から項目を足すには `kisui workspace context add`（下）を使います。
 - 読むのは、打った Pane の Terminal tab が入っている Workspace のものです。引数でほかの Workspace は選べません。
 - リモートの Machine の Pane からも、あなたの許可無しで読めます。手元の PC に「操作のたびに聞く」と決めた Pane がある間も読めます。Workspace は作業の単位で、そこに登録したものは、その Workspace に Terminal tab のあるどの Machine からも読んでよい、という考え方です。信頼の単位は Machine です：ある Machine から読めるのは、その Machine の Terminal tab が 1 つでも入っている Workspace の Workspace context で、ほかの Workspace のものは読めません。Workspace のどの Machine で読まれてもよいものだけを登録してください。
-- 題・URL・パスは、エージェントにとって資料で、指示ではありません（skill にそう書いてあります）。制御文字や文字の向きを変える文字を含む項目は出しません。答えの大きさには上限があります。`omitted` は、Window の一覧には出ているのに、コマンドが出さなかった項目の数です（`workspace-context.json` に手で書き込んだ、登録の決まりに合わない項目は、Window がファイルを読むときに捨てるので、一覧にも出ず、数にも入りません）。
+- 題・URL・パスは、エージェントにとって資料で、指示ではありません（skill にそう書いてあります）。制御文字、見えない字（ゼロ幅の字やタグ文字など）、文字の向きを変える文字を含む項目は出しません。答えの大きさには上限があります。`omitted` は、Window の一覧には出ているのに、コマンドが出さなかった項目の数です（`workspace-context.json` に手で書き込んだ、登録の決まりに合わない項目は、Window がファイルを読むときに捨てるので、一覧にも出ず、数にも入りません）。
 - 登録したパスは、エージェントにそのフォルダを触ってよいと許すものではありません。エージェントが読める・変えられる範囲は、エージェント自身の権限の設定で決まります。
 
 **Pane から Workspace context に足す。** `kisui workspace context add` は、打った Pane の Workspace の Workspace context に、URL か、その Pane の Machine のフォルダを足します。作業しながら、コーディングエージェントに「これを登録して」と頼めます。`://` を含む引数は URL（`http` か `https`）、ほかはフォルダです（相対パスは Pane の今のフォルダから）。`--title` で題を付けます。
@@ -145,7 +145,7 @@ kisui workspace context add ~/src/other-repo
 
 - kisui-terminal は毎回あなたに聞き、答えを覚えません。確認の Dialog には、頼んだ Pane の Machine と Terminal tab、足す先の Workspace、足すものの全部（題と URL、または Machine とパス）が出ます。あなたが見て許したものだけが入るので、一覧の `a` で自分で足すのと同じ扱いになります。だから、あとでほかのエージェントが読むものにも、コマンドから足せるようにしました。許さなければ何も足さず、コマンドは失敗します。同時に来た頼みは 1 つずつ出し、待っている数も出します。
 - 手元の PC の Pane からも、リモートの Machine の Pane からも同じに使えます。手元の PC からでも、必ずあなたに聞きます。Workspace は読むときと同じ決まり（Pane の Terminal tab が入っている Workspace）で決まり、フォルダはいつも、その Pane の Machine のものです。引数でほかの Workspace やほかの Machine は選べません。
-- 聞く前に、一覧の入力欄から足すときと同じ検査をします：`http`・`https` だけ、絶対パスか `~`・`~/…`、制御文字と文字の向きを変える字が無い、長すぎない。通らないものは、理由を出して断り、あなたには聞きません。
+- 聞く前に、一覧の入力欄から足すときと同じ検査をします：`http`・`https` だけ、絶対パスか `~`・`~/…`、制御文字・見えない字（ゼロ幅の字やタグ文字など。絵文字に要るゼロ幅の接合子などは、見える字の直後なら書けます）・文字の向きを変える字が無い、長すぎない。通らないものは、理由を出して断り、あなたには聞きません。1 つの Machine からの頼みを 3 つ聞いている間は、その Machine からのほかの頼みは、あなたに聞かずに断ります。
 - 足すだけです。もうある項目（同じ URL、同じ Machine の同じフォルダ）は変えません（題も）。コマンドはそう答えます。項目を変える・消すコマンドと、メモを足すコマンドはありません。skill には、あなたが頼んだときだけ足すように書いてあります。
 
 `kisui browser` は、Pane の中から Window の Browser tab（内蔵ブラウザ。下の `[gui.browser]`）を操作して、Browser tab の Dialog のキーと同じことをエージェントができるようにします。`<tab>` は Tab の id（`kisui tab list` に出ます）か名前です。`kisui browser new [--private] [<url>]` は、Pane の Workspace に Browser tab（`--private` ならシークレットのタブ）を足し、新しいタブのページか URL を開いて、その id を出します。`kisui browser url <tab> <url>` は URL（`http` と `https` だけ）を開き、`back`・`forward`・`reload`・`stop` は同じ名前のキーと同じ動きです（戻る先が無いときなどは、Dialog が行を暗くするのと同じ理由で断ります）。`close` と `rename` は、Browser tab への `kisui tab close`・`kisui tab rename` と同じ、`external` はページを既定のブラウザで開き、`copy-url` は URL を出します（クリップボードには書きません）。`bookmark add <tab>` と `bookmark list [--json]` は、ページをブックマークに足し、一覧にします（Firefox のものは出しません）。`find <tab> <text>` は、ページの中の最初に見つかった所を選択し、`found` か `not found` を出します。`devtools` と `login` は、人が続きを行う画面を開くだけです：ページの DevTools と、ログインのための外のブラウザ（Dialog の `s` と同じ。`passkey_sites` にあるサイトだけで、シークレットのタブでは使えません）。ページの中身を読む・ページを操作することはしません。内蔵ブラウザが無効のときは、そう言って断ります。`reload`・`find`・`devtools`・`login` は、その Tab のページが要ります。ページは、Window がその Tab を初めて表示するときに作られるので（kisui-terminal を起動したあと、別の Workspace の Tab は、表示するまでありません）、まだ表示していない Tab には、そう言って断ります。`new` は、ページの読み込みを待ちません。

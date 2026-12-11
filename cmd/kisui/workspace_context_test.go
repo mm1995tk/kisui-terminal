@@ -12,12 +12,19 @@ import (
 )
 
 func TestUnsafeContextText(t *testing.T) {
-	for _, c := range []string{"\x00", "\x07", "\t", "\n", "\x1b", "\x7f", "\u0080", "\u009b", "\u009f", "\u202a", "\u202e", "\u2066", "\u2069"} {
+	for _, c := range []string{"\x00", "\x07", "\t", "\n", "\x1b", "\x7f", "\u0080", "\u009b", "\u009f", "\u202a", "\u202e", "\u2066", "\u2069",
+		// invisible characters (format characters Cf, line and paragraph separators Zl and Zp)
+		"\u00ad", "\u061c", "\u200b", "\u200c", "\u200e", "\u200f", "\u2028", "\u2029", "\u2060", "\u206a", "\ufeff", "\U000e0001", "\U000e0041", "\U000e007f",
+		// default ignorable code points
+		"\u034f", "\u3164", "\ufe00", "\U000e0100", "\U000e0000",
+		// the characters emoji need, but not right after a visible character
+		"\u200d\u200d", "\ufe0f\ufe0f"} {
 		if !unsafeContextText("a" + c + "b") {
 			t.Errorf("%q must not be printed", c)
 		}
 	}
-	for _, s := range []string{"", "abc", "日本語 の題", " ", "⁪"} {
+	// The characters emoji need may be printed right after a visible character.
+	for _, s := range []string{"", "abc", "日本語 の題", "\u00a0", "👩\u200d💻", "❤\ufe0f", "👨\u200d❤\ufe0f\u200d👨"} {
 		if unsafeContextText(s) {
 			t.Errorf("%q may be printed", s)
 		}
@@ -215,6 +222,22 @@ func TestContextAddText(t *testing.T) {
 	} {
 		if s := contextAddText(out); unsafeContextText(s) {
 			t.Errorf("unsafe: %q", s)
+		}
+	}
+}
+
+// The characters emoji need are allowed only once right after a visible
+// character (U+200D also after U+FE0E or U+FE0F that follows one), as in the
+// window (hasHidden in app/src/features/workspace-context/items.ts).
+func TestHiddenContextTextEmoji(t *testing.T) {
+	for _, s := range []string{"👩\u200d💻", "❤\ufe0f", "☎\ufe0e", "1\ufe0f\u20e3", "👨\u200d❤\ufe0f\u200d👨"} {
+		if hiddenContextText(s) {
+			t.Errorf("%q may be printed", s)
+		}
+	}
+	for _, s := range []string{"\u200da", "\ufe0fa", "a\u200d\u200d", "a\ufe0f\ufe0f", "a\u200d\ufe0f", "a\ufe0f\u200d\u200d", "\ufe0f\u200da", "a\u200b\u200d"} {
+		if !hiddenContextText(s) {
+			t.Errorf("%q must not be printed", s)
 		}
 	}
 }
