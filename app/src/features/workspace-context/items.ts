@@ -281,6 +281,36 @@ export function addItem(
   return { list: [...list, item] };
 }
 
+/**
+ * 項目 old を next に置き換える（一覧の `e`。場所は変えない）。old がもう無ければ、置き換えずに理由を返す
+ * （ほかの所で消したもの）。next が、old でないほかの項目と同じものを指すなら、置き換えずに理由を返す（同じものを 2 つ持たない）。
+ * メモは、同じメモ（同じ id）にだけ置き換える。ほかのものと置き換えると、メモのファイルが一覧から辿れないまま残るため
+ * （ファイルを消すのは、一覧から消す `d` だけ）。数は変わらないので、上限は見ない。
+ */
+export function replaceItem(
+  list: readonly ContextItem[],
+  old: ContextItem,
+  next: ContextItem,
+): { list: ContextItem[] } | { error: string } {
+  if ((old.kind === "memo" || next.kind === "memo") && !sameItem(old, next))
+    return { error: T("workspaceContext.err.memoKind") };
+  const at = list.findIndex((x) => sameItem(x, old));
+  if (at < 0) return { error: T("workspaceContext.err.goneItem") };
+  if (list.some((x, i) => i !== at && sameItem(x, next)))
+    return { error: T("workspaceContext.err.dup") };
+  return { list: list.map((x, i) => (i === at ? next : x)) };
+}
+
+/** 項目 item の題を title に替えたもの（メモの `e` で題を直す）。題が使えなければ理由。 */
+export function retitled(
+  item: ContextItem,
+  title: string,
+): { item: ContextItem } | { error: string } {
+  const t = title.trim();
+  const bad = titleProblem(t);
+  return bad ? { error: bad } : { item: { ...item, title: t } };
+}
+
 /** item と同じものを消す。 */
 export function removeItem(
   list: readonly ContextItem[],
@@ -332,17 +362,18 @@ export function fromLoaded(v: unknown): Record<string, ContextItem[]> {
 
 /**
  * 選んでいる項目への操作。open は開く（URL は新しい Browser tab、パスは新しい Terminal tab、メモはプレビュー。#612）、
- * pane はパスを今のタブのペインで開く（#610）、external は URL を OS のブラウザで開く、edit はメモを $EDITOR で書く（#612）、
+ * pane はパスを今のタブのペインで開く（#610）、external は URL を OS のブラウザで開く、edit は直す（メモは $EDITOR で中身を書く。#612。
+ * まず題の入力欄で題を直す。URL とパスは、URL かパス・題・マシンを入力欄で直す）、
  * window は URL を新しい Browser tab で開き、それを Detached Window に出す（#617）、
  * copy は URL かパスをコピーする、remove は消す。
  */
 export type ContextAction =
   "open" | "pane" | "external" | "window" | "edit" | "copy" | "remove";
 
-/** 開く操作（一覧の Enter・p・o・w・e）。 */
+/** 開く操作（一覧の Enter・p・o・w）。直す（e）は開く操作ではない。 */
 export type ContextOpen = Extract<
   ContextAction,
-  "open" | "pane" | "external" | "window" | "edit"
+  "open" | "pane" | "external" | "window"
 >;
 
 /** パスのマシンの、今の状態。 */
@@ -366,8 +397,9 @@ export interface ContextMachine {
  * - 今のタブのペインで開く（pane。#610）のは、パスだけ。shownTerminal は、そのワークスペースで今出している Terminal tab のマシン
  *   （Terminal tab を出していなければ undefined）。パスのマシンが、そのタブのマシンと同じで（1 つのタブに 1 つのマシン、という決まり）、
  *   つながっていて、その kisui serve が古くない（term.create の dir を受ける）ときだけ。
- * - メモ（#612）は、プレビューする（open）・書く（edit）・消すだけ。ファイルは Window のある PC にあり、手元のマシンのペインで開く
- *   （つながっていない・古い kisui serve のときは、ペインを作るときに理由を伝える）。書く（edit）のはメモだけ。
+ * - 直す（edit）・消すのは、どの種類でも、いつでもできる（入力欄で直すだけで、マシンには触らない）。
+ * - メモ（#612）は、ほかに、プレビューする（open）だけ。ファイルは Window のある PC にあり、手元のマシンのペインで開く
+ *   （つながっていない・古い kisui serve のときは、ペインを作るときに理由を伝える）。
  */
 export function cannotDo(
   item: ContextItem,
@@ -375,12 +407,9 @@ export function cannotDo(
   machineOf: (target: string) => ContextMachine | undefined,
   shownTerminal?: string,
 ): string | null {
-  if (action === "remove") return null;
+  if (action === "remove" || action === "edit") return null;
   if (item.kind === "memo")
-    return action === "open" || action === "edit"
-      ? null
-      : T("workspaceContext.cant.memo");
-  if (action === "edit") return T("workspaceContext.cant.editNotMemo");
+    return action === "open" ? null : T("workspaceContext.cant.memo");
   if (action === "copy") return null;
   if (item.kind === "url")
     return action === "pane" ? T("workspaceContext.cant.paneUrl") : null;
@@ -421,7 +450,7 @@ export type ContextKey =
 /**
  * 一覧の Dialog の中のキー（一覧にキーがある間。入力欄が無いので、字をそのまま使える。Esc は ModalCard が閉じるのに使う）。
  * j k / ↓ ↑・Ctrl+J / Ctrl+K で選ぶ行を動かし、g G / Home End で先頭・最後へ。Enter で開き、p でパスを今のタブのペインで開き（#610）、
- * o で OS のブラウザで開き、e でメモを書き（#612）、y でコピーし、a で足し、m でメモを足し（#612）、d で消し、? でキーの一覧。
+ * o で OS のブラウザで開き、e で直し（メモは題を直してから中身を書く。#612）、y でコピーし、a で足し、m でメモを足し（#612）、d で消し、? でキーの一覧。
  * Alt・Cmd・Ctrl を重ねたものは受けない。Enter は、修飾キーを何も重ねないときだけ受ける。変換を確定する Enter は受けない。
  */
 export function contextKey(e: KeyLike): ContextKey | null {
@@ -488,7 +517,7 @@ export function memoViewKey(e: KeyLike): "edit" | null {
   return e.key === "e" ? "edit" : null;
 }
 
-/** 足す入力欄の中のキー。修飾キーの無い Enter（変換の確定ではないもの）で登録する。ほかは入力欄に任せる。 */
+/** 足す・直す入力欄の中のキー。修飾キーの無い Enter（変換の確定ではないもの）で登録する。ほかは入力欄に任せる。 */
 export function contextEntryKey(e: KeyLike): "submit" | null {
   if (isComposingKey(e)) return null;
   return e.key === "Enter" &&

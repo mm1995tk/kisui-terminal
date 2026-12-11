@@ -24,6 +24,8 @@ import {
   newMemoId,
   pathProblem,
   removeItem,
+  replaceItem,
+  retitled,
   titleProblem,
   urlProblem,
   type ContextItem,
@@ -260,6 +262,68 @@ describe("足す・消す", () => {
     assert.deepEqual(removeItem([a, b], dir("other", "/srv")), [a, b]);
     assert.equal(itemText(a), "https://a.example/");
     assert.equal(itemText(b), "/srv");
+  });
+});
+
+describe("項目を直す（一覧の e）", () => {
+  const a = url("https://a.example/", "A");
+  const b = dir("dev", "/srv");
+  const c = url("https://c.example/");
+
+  it("同じ場所で置き換える（数は変わらない）", () => {
+    assert.deepEqual(replaceItem([a, b, c], b, dir("dev", "/srv2", "S")), {
+      list: [a, dir("dev", "/srv2", "S"), c],
+    });
+    // 題だけを替える（同じものを指す）
+    assert.deepEqual(replaceItem([a, b], a, url("https://a.example/", "B")), {
+      list: [url("https://a.example/", "B"), b],
+    });
+  });
+
+  it("ほかの項目と同じものになるなら、置き換えない", () => {
+    const r = replaceItem([a, b, c], a, url("https://c.example/", "x"));
+    assert.ok("error" in r);
+  });
+
+  it("直す項目がもう無ければ、置き換えない（足しもしない）", () => {
+    const r = replaceItem([b], a, url("https://z.example/"));
+    assert.ok("error" in r);
+  });
+
+  it("メモは、同じメモ（同じ id）にだけ置き換える", () => {
+    const m: ContextItem = {
+      kind: "memo",
+      id: "m0123456789abcdef",
+      title: "",
+    };
+    assert.ok("list" in replaceItem([a, m], m, { ...m, title: "x" }));
+    assert.ok("error" in replaceItem([a, m], m, url("https://z.example/")));
+    assert.ok("error" in replaceItem([a, m], a, m));
+    assert.ok(
+      "error" in replaceItem([a, m], m, { ...m, id: "mfedcba9876543210" }),
+    );
+  });
+
+  it("上限まであっても直せる", () => {
+    const full = Array.from({ length: MAX_ITEMS }, (_, i) =>
+      url(`https://a.example/${i}`),
+    );
+    const r = replaceItem(full, full[3]!, url("https://b.example/"));
+    assert.ok("list" in r && r.list.length === MAX_ITEMS);
+  });
+
+  it("メモの題を直す（e）のは、足すときと同じ検査に通す。どの種類も、題のほかは変えない", () => {
+    const memo: ContextItem = {
+      kind: "memo",
+      id: "m0123456789abcdef",
+      title: "てじゅん",
+    };
+    assert.deepEqual(retitled(memo, "  手順 "), {
+      item: { ...memo, title: "手順" },
+    });
+    assert.deepEqual(retitled(b, ""), { item: b });
+    for (const bad of ["a\u0007b", "a\u202eb", "x".repeat(MAX_TITLE + 1)])
+      assert.ok("error" in retitled(a, bad), JSON.stringify(bad));
   });
 });
 
@@ -510,14 +574,23 @@ describe("メモ（#612）", () => {
     );
   });
 
-  it("メモはプレビュー（Enter）・書く（e）・消す（d）だけ。書くのはメモだけ", () => {
+  it("メモはプレビュー（Enter）・直す（e）・消す（d）だけ。直す（e）はどの種類にも効く", () => {
     assert.equal(cannotDo(memo, "open", none), null);
     assert.equal(cannotDo(memo, "edit", none), null);
     assert.equal(cannotDo(memo, "remove", none), null);
     for (const a of ["pane", "external", "copy"] as const)
       assert.notEqual(cannotDo(memo, a, none), null, a);
-    assert.notEqual(cannotDo(url("https://a.example/"), "edit", none), null);
-    assert.equal(cannotDo(url("https://a.example/"), "copy", none), null);
+    for (const a of ["edit", "copy"] as const)
+      assert.equal(cannotDo(url("https://a.example/"), a, none), null, a);
+    // マシンが一覧に無いパスも、直せる（開けないものを、直してから開けるように）
+    assert.equal(
+      cannotDo(
+        { kind: "path", machine: "gone", path: "/srv", title: "" },
+        "edit",
+        none,
+      ),
+      null,
+    );
   });
 
   it("一覧の e は書く、m はメモを足す。中身を出している間は e だけ", () => {
@@ -525,6 +598,7 @@ describe("メモ（#612）", () => {
       kind: "action",
       action: "edit",
     });
+    assert.equal(contextKey(key("r")), null);
     assert.deepEqual(contextKey(key("m")), { kind: "addMemo" });
     assert.equal(contextKey(key("m", { ctrlKey: true })), null);
     assert.equal(memoViewKey(key("e")), "edit");

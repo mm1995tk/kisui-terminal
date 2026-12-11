@@ -1,4 +1,4 @@
-// Workspace context（#607）の持ち物。ワークスペースごとの項目（URL とパス）を読み、足す・消す・開く・コピーと、
+// Workspace context（#607）の持ち物。ワークスペースごとの項目（URL とパス）を読み、足す・直す・消す・開く・コピーと、
 // 一覧の Dialog（リーダーの `r`）の開け閉め、今見ているものを入力せずに足す操作（リーダーの `R`。#610）を受け持つ。
 // Pane の中のコマンドから足す（`kisui workspace context add`。人が毎回許したものだけ。contextCommands.ts）ときも、ここの addTo で足す。項目の決まりは items.ts。
 // 覚えるのは殻（Window のある PC のデータのフォルダ）。画面にも Tauri にも触らない：殻への頼みは WorkspaceContextOs で受け取る。
@@ -21,6 +21,8 @@ import {
   memoOpenFrom,
   memoShownText,
   removeItem,
+  replaceItem,
+  retitled,
   sameItem,
   type ContextAction,
   type ContextItem,
@@ -43,11 +45,15 @@ export interface WorkspaceContextOs {
   memo(id: string, mode: "edit" | "preview"): Promise<unknown>;
 }
 
-/** メモを開いた結果（#612）。text は一覧の中に出す中身（整えたもの）、error は開けなかった理由、done はペインで開いた（か、開き始めた）。 */
+/**
+ * メモを開いた結果（#612）。text は一覧の中に出す中身（整えたもの）、error は開けなかった理由、done はペインで開いた（か、開き始めた。
+ * 答えを待つ間に Dialog が閉じたなどで、答えを捨てたときも）、busy は、ほかのメモを開く答えを待っているので何もしなかった。
+ */
 export type MemoShown =
   | { kind: "text"; item: ContextItem; text: string; truncated: boolean }
   | { kind: "error"; error: string }
-  | { kind: "done" };
+  | { kind: "done" }
+  | { kind: "busy" };
 
 /** 一覧の Dialog で、パスのマシンに選べるもの。 */
 export interface ContextMachineChoice {
@@ -339,6 +345,40 @@ export function createWorkspaceContext(deps: {
     }
   }
 
+  /**
+   * 出しているワークスペースの項目 old を next に置き換えて覚える（一覧の `e`。場所は変えない）。
+   * 置き換えられなければ、その理由を返す（old がもう無い・next がほかの項目と同じものを指す・覚えられない）。
+   * 直すのは一覧の Dialog からだけ（人が自分で打ったもの）。`kisui workspace context add` には直す頼みを作らない。
+   */
+  async function replace(
+    old: ContextItem,
+    next: ContextItem,
+  ): Promise<string | undefined> {
+    const d = untrack(dialog);
+    if (!d || !untrack(all)) return undefined;
+    try {
+      return await inTurn(async () => {
+        const r = replaceItem((untrack(all) ?? {})[d.id] ?? [], old, next);
+        if ("error" in r) return r.error;
+        await change(d.id, r.list);
+        return undefined;
+      });
+    } catch (e) {
+      return T("workspaceContext.err.save", { error: text(e) });
+    }
+  }
+
+  /**
+   * メモを書き始めた結果から、足す・直す入力欄に返す理由（書き始めたなら undefined）。ほかのメモを開く答えを待っていて
+   * 何もしなかった（busy）ときも理由を返す（書き始めていないのに、入力欄を閉じないため）。
+   */
+  const memoStarted = (r: MemoShown): string | undefined =>
+    r.kind === "error"
+      ? r.error
+      : r.kind === "busy"
+        ? T("workspaceContext.err.memoBusy")
+        : undefined;
+
   /** メモを開くのに、殻の答えを待っているか */
   let memoOpening = false;
 
@@ -355,9 +395,12 @@ export function createWorkspaceContext(deps: {
   async function openMemo(
     item: ContextItem,
     mode: "edit" | "preview",
+    /** 殻の答えが届いたときに、まだ開いてよいか（呼んだ入力欄が出たままか。メモの `e`）。開いてよくなければ答えを捨てる */
+    still: () => boolean = () => true,
   ): Promise<MemoShown> {
     const d = untrack(dialog);
-    if (!d || item.kind !== "memo" || memoOpening) return { kind: "done" };
+    if (!d || item.kind !== "memo") return { kind: "done" };
+    if (memoOpening) return { kind: "busy" };
     memoOpening = true;
     const at = shown;
     let r: unknown;
@@ -371,7 +414,7 @@ export function createWorkspaceContext(deps: {
     } finally {
       memoOpening = false;
     }
-    if (shown !== at) return { kind: "done" };
+    if (shown !== at || !still()) return { kind: "done" };
     const got = memoOpenFrom(r);
     if (!got)
       return {
@@ -443,10 +486,42 @@ export function createWorkspaceContext(deps: {
       if (why) return why;
       // 覚える間に Dialog が閉じた（開き直した）なら、書き始めない（あとで開いたワークスペースで開かないため。メモは一覧に残る）
       if (shown !== at) return undefined;
+      // ほかのメモを開く答えを待っていた（busy）ときは、足したメモは一覧に残るので、入力欄は閉じる（もう一度 Enter で足し直させない）
       const r = await openMemo(made.item, "edit");
       return r.kind === "error" ? r.error : undefined;
     },
     openMemo,
+    replace,
+    /**
+     * メモ item の題を title に直して（変えたときだけ覚える）、そのまま $EDITOR で書き始める（メモの `e`）。
+     * 直せなければ、その理由を返す。直したが書き始められなければ、その理由を返す（題は直したまま）。
+     * still は、題を覚え終えたときに、まだ書き始めてよいか（題の入力欄が出たままか）。覚える間に入力欄を閉じたなら、書き始めない。
+     */
+    async editMemo(
+      item: ContextItem,
+      title: string,
+      still: () => boolean = () => true,
+    ): Promise<string | undefined> {
+      if (item.kind !== "memo") return undefined;
+      const made = retitled(item, title);
+      if ("error" in made) return made.error;
+      const at = shown;
+      // 比べるのは、今覚えているメモの題（題を覚えたあとに書き始められず、もう一度 Enter を押したとき、
+      // 入力欄を開いたときの題と比べると、元の題に戻した題を覚えずに書き始めてしまう）
+      const d = untrack(dialog);
+      const now =
+        (d ? (untrack(all) ?? {})[d.id] : undefined)?.find((x) =>
+          sameItem(x, item),
+        ) ?? item;
+      if (made.item.title !== now.title) {
+        const why = await replace(now, made.item);
+        if (why) return why;
+      }
+      // 覚える間に Dialog が閉じた（開き直した）なら、書き始めない（あとで開いた Dialog を閉じたり、
+      // 前のワークスペースにタブを足したりしないため）
+      if (shown !== at || !still()) return undefined;
+      return memoStarted(await openMemo(made.item, "edit", still));
+    },
     /** 出しているワークスペースから、項目を消して覚える。消せなければ、その理由を返す。 */
     async remove(item: ContextItem): Promise<string | undefined> {
       const d = untrack(dialog);
@@ -464,14 +539,14 @@ export function createWorkspaceContext(deps: {
      * 選んだ項目を開く（一覧の Enter）。URL は、そのワークスペースの新しい Browser tab（内蔵ブラウザが無効なら OS のブラウザ）、
      * パスは、そのマシンの、そのフォルダで始める新しい Terminal tab。how が external（一覧の o）なら、URL を OS のブラウザで開く。
      * how が pane（一覧の p。#610）なら、パスを、今出している Terminal tab のペインを分けて開く（そのタブのマシンのパスだけ）。
-     * メモは、how が edit なら書き、そうでなければプレビューする（openMemo。中身を一覧の中に出すときは、一覧が openMemo を呼ぶ）。
+     * メモはプレビューする（openMemo。中身を一覧の中に出すときは、一覧が openMemo を呼ぶ。書くのは editMemo）。
      * できないとき（cannotDo）は何もしない（理由は、一覧が出す）。
      */
     open(item: ContextItem, how: ContextOpen = "open") {
       const d = untrack(dialog);
       if (!d || blocked(item, how, untrack(paneMachine))) return;
       if (item.kind === "memo") {
-        void openMemo(item, how === "edit" ? "edit" : "preview").then((r) => {
+        void openMemo(item, "preview").then((r) => {
           if (r.kind === "error")
             setFocusError({ title: T("err.memo.open"), error: r.error });
         });

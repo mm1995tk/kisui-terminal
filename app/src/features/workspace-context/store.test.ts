@@ -198,6 +198,116 @@ describe("Workspace context の持ち物", () => {
     assert.deepEqual(ctx.items(), [A, C]);
   });
 
+  it("replace は、同じ場所で置き換えて覚える。ほかの項目と同じものになるなら、覚えずに理由を返す", async () => {
+    const fake = slowOs([A, B, C]);
+    const ctx = start(fake.os);
+    ctx.openDialog();
+    await settle();
+    const B2 = { ...url("https://b2.example/"), title: "B2" };
+    assert.equal(await ctx.replace(B, B2), undefined);
+    assert.deepEqual(fake.saved[GID], [A, B2, C]);
+    assert.deepEqual(ctx.items(), [A, B2, C]);
+    assert.notEqual(await ctx.replace(A, C), undefined);
+    assert.deepEqual(fake.saved[GID], [A, B2, C]);
+  });
+
+  it("editMemo は、題を変えたときだけ覚え、覚える間に Dialog が閉じたら書き始めない", async () => {
+    const M: ContextItem = {
+      kind: "memo",
+      id: "m0123456789abcdef",
+      title: "てじゅん",
+    };
+    const saved: Record<string, ContextItem[]> = { [GID]: [A, M] };
+    let saves = 0;
+    let gate: (() => void) | undefined;
+    const opened: string[] = [];
+    const ctx = start({
+      load: async () => structuredClone(saved),
+      save: async (gid, items) => {
+        saves++;
+        if (gate === undefined)
+          await new Promise<void>((r) => {
+            gate = r;
+          });
+        saved[gid] = [...items];
+      },
+      memo: async (id) => {
+        opened.push(id);
+        return { kind: "run", argv: ["/bin/vi"] };
+      },
+    });
+    ctx.openDialog();
+    await settle();
+    // 題を変えなければ、覚えずに書き始める
+    assert.equal(await ctx.editMemo(M, " てじゅん "), undefined);
+    assert.equal(saves, 0);
+    assert.deepEqual(opened, [M.id]);
+    // 覚える間に Dialog を閉じて開き直すと、題は覚えるが、書き始めない
+    ctx.openDialog();
+    await settle();
+    const p = ctx.editMemo(M, "手順");
+    await settle();
+    ctx.closeDialog();
+    ctx.openDialog();
+    gate?.();
+    assert.equal(await p, undefined);
+    assert.deepEqual(saved[GID], [A, { ...M, title: "手順" }]);
+    assert.deepEqual(opened, [M.id]);
+
+    // 覚える間に題の入力欄を閉じたなら、題は覚えるが、書き始めない
+    assert.equal(await ctx.editMemo(M, "手順 2", () => false), undefined);
+    assert.deepEqual(saved[GID], [A, { ...M, title: "手順 2" }]);
+    assert.deepEqual(opened, [M.id]);
+    // 書き始めるコマンドを殻に聞く間に入力欄を閉じたなら、答えを捨てる
+    let asked = false;
+    assert.equal(
+      await ctx.editMemo(M, "手順 2", () => {
+        // 覚え終えたときは出たまま、殻の答えが届いたときには閉じている
+        const r = !asked;
+        asked = true;
+        return r;
+      }),
+      undefined,
+    );
+    assert.deepEqual(opened, [M.id, M.id]);
+    assert.equal(ctx.dialog() !== null, true);
+    // 入力欄を開いたときの題（てじゅん）に戻すと、今覚えている題（手順）と違うので、覚える
+    await settle();
+    assert.equal(await ctx.editMemo(M, "てじゅん"), undefined);
+    assert.deepEqual(saved[GID], [A, M]);
+    assert.deepEqual(opened, [M.id, M.id, M.id]);
+  });
+
+  it("editMemo は、ほかのメモを開く答えを待つ間は、書き始めたことにしない", async () => {
+    const M: ContextItem = {
+      kind: "memo",
+      id: "m0123456789abcdef",
+      title: "",
+    };
+    const N: ContextItem = { ...M, id: "mfedcba9876543210" };
+    let answer: ((v: unknown) => void) | undefined;
+    const asked: string[] = [];
+    const ctx = start({
+      load: async () => ({ [GID]: [M, N] }),
+      save: async () => {},
+      memo: (id, mode) => {
+        asked.push(`${id} ${mode}`);
+        return new Promise((r) => {
+          answer = r;
+        });
+      },
+    });
+    ctx.openDialog();
+    await settle();
+    const preview = ctx.openMemo(M, "preview");
+    await settle();
+    const why = await ctx.editMemo(N, "", () => true);
+    assert.equal(typeof why, "string");
+    assert.deepEqual(asked, [`${M.id} preview`]);
+    answer?.({ kind: "text", text: "x" });
+    assert.equal((await preview).kind, "text");
+  });
+
   it("itemsOf は、Dialog を開いていなくても、ファイルから読み直したそのワークスペースの項目を返す", async () => {
     const fake = slowOs([A]);
     const ctx = start(fake.os);
@@ -500,7 +610,7 @@ describe("Workspace context のメモの二度押し（#612）", () => {
     ctx.openDialog();
     await settle();
     const first = ctx.openMemo(memo, "preview");
-    assert.deepEqual(await ctx.openMemo(memo, "edit"), { kind: "done" });
+    assert.deepEqual(await ctx.openMemo(memo, "edit"), { kind: "busy" });
     answer?.();
     await first;
     assert.equal(asked, 1);

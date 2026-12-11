@@ -32,18 +32,29 @@ const SELECTED: readonly [ContextAction, string, Parameters<typeof T>[0]][] = [
 
 /**
  * Dialog の Key footer。
- * - mode：list は一覧にキーがある間、adding は足す入力欄に打っている間、addingMemo はメモの題を打っている間（#612）、
+ * - mode：list は一覧にキーがある間、adding は足す入力欄に打っている間、editing は直す入力欄に、editingMemo はメモの題を直す入力欄に打っている間、addingMemo はメモの題を打っている間（#612）、
  *   confirming は消してよいかを聞いている間（キーは入力欄・問いが受けるので、見出しだけ）、viewing はメモの中身を出している間（#612）
  * - selected：選んでいる項目（無ければ undefined。「選んでいる項目」の行は見出しだけ）
  * - cannotDo：選んでいる項目に、その操作が今できないなら理由（できるなら null）
  */
 export function contextDialogFooter(s: {
-  mode: "list" | "adding" | "addingMemo" | "confirming" | "viewing";
+  mode:
+    | "list"
+    | "adding"
+    | "editing"
+    | "editingMemo"
+    | "addingMemo"
+    | "confirming"
+    | "viewing";
   selected: ContextItem | undefined;
   cannotDo: (item: ContextItem, action: ContextAction) => string | null;
 }): FooterRow[] {
   if (s.mode === "adding")
     return [{ title: T("workspaceContext.foot.adding"), items: [] }];
+  if (s.mode === "editing")
+    return [{ title: T("workspaceContext.foot.editing"), items: [] }];
+  if (s.mode === "editingMemo")
+    return [{ title: T("workspaceContext.foot.editingMemo"), items: [] }];
   if (s.mode === "confirming")
     return [{ title: T("workspaceContext.foot.confirming"), items: [] }];
   if (s.mode === "addingMemo")

@@ -230,7 +230,7 @@ const buildPlaceKeys = (): Record<Place, PlaceKeys> => ({
       row("o", T("place.workspaceContext.external")),
       // URL を、新しい Browser tab で開いて、Detached Window に出す（#617。内蔵ブラウザが無効なときは出さない）
       row("w", T("place.workspaceContext.window")),
-      // メモを $EDITOR で書く（#612。メモだけ）
+      // 直す（URL とパスは入力欄で。メモは題を直してから $EDITOR で中身を書く。#612）
       row("e", T("place.workspaceContext.edit")),
       row("y", T("place.workspaceContext.copy")),
       row("a", T("place.workspaceContext.add")),

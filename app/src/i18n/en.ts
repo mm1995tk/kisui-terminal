@@ -1094,7 +1094,7 @@ export const en = {
   "place.workspaceContext.window":
     "Open the URL in a new browser tab and show it in a Detached Window (only while the built-in browser is on)",
   "place.workspaceContext.edit":
-    "Edit the memo with $EDITOR in a new terminal tab on this computer",
+    "Edit: a URL or a folder in the entry fields (the URL or path, the title, the machine); for a memo, its title, then the memo with $EDITOR in a new terminal tab on this computer",
   "place.workspaceContext.copy": "Copy the URL or the path",
   "place.workspaceContext.add": "Add a URL or a folder",
   "place.workspaceContext.addMemo":
@@ -1137,6 +1137,8 @@ export const en = {
   "workspaceContext.foot.adding": "Adding an item",
   "workspaceContext.foot.confirming": "Deleting an item",
   "workspaceContext.foot.addingMemo": "Adding a memo",
+  "workspaceContext.foot.editing": "Editing an item",
+  "workspaceContext.foot.editingMemo": "Editing a memo",
   "workspaceContext.foot.viewing": "Text of the memo",
   "workspaceContext.add.lead":
     "Type a URL (http:// or https://) or the path of a folder (an absolute path, or one that starts with ~/). Enter adds it, Esc cancels.",
@@ -1146,6 +1148,16 @@ export const en = {
   "workspaceContext.add.title": "Title (optional)",
   "workspaceContext.add.titlePlaceholder": "The name shown in the list",
   "workspaceContext.add.machine": "Machine of the folder",
+  "workspaceContext.edit.lead":
+    "Fix the URL or path, the title, and the machine. Enter saves it in the same place in the list, Esc cancels.",
+  "workspaceContext.editMemo.lead":
+    "Fix the title of the memo if you need to (empty removes it). Enter saves it and opens the memo with $EDITOR in a new terminal tab on this computer; Esc cancels.",
+  "workspaceContext.err.goneItem": "That item is no longer in the list",
+  "workspaceContext.err.dup": "The list already has the same item",
+  "workspaceContext.err.memoBusy":
+    "Another memo is being opened. Press Enter again in a moment.",
+  "workspaceContext.err.memoKind":
+    "A memo can only be replaced with the same memo (with a new title)",
   "workspaceContext.err.empty": "Type a URL or a path",
   "workspaceContext.err.control":
     "A URL, a path and a title cannot have control characters",
@@ -1172,7 +1184,6 @@ export const en = {
     "Could not open the memo: the answer from the window was not understood",
   "workspaceContext.cant.memo":
     "A memo can only be previewed (Enter), edited (e) or deleted (d)",
-  "workspaceContext.cant.editNotMemo": "Only a memo can be edited",
   "workspaceContext.cant.paneUrl":
     "A URL cannot be opened in a pane. Press Enter to open it in a browser tab.",
   "workspaceContext.cant.paneNoTab":
