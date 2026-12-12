@@ -1,6 +1,6 @@
 # kisui-terminal（GUI）のパッケージ。Tauri の殻（Rust）と、Solid の Web 画面（npm）を 1 つにする。
 #   web … buildNpmPackage で vite build した dist
-#   殻  … buildRustPackage。dist を app/dist に置いてから cargo build する
+#   殻  … buildRustPackage。dist を ui/gui/dist に置いてから cargo build する
 #          （tauri が generate_context! で dist を実行ファイルに埋め込む）
 # package.json と Cargo.toml（workspace）はリポジトリの根にあるので、src は根から殻と画面に要るものだけを取る
 #
@@ -31,16 +31,16 @@ let
       ../../vite.config.ts
       # tsconfig.json の include にあり、tsc --noEmit が Storybook の設定の型も検査する（アプリの成果物には入らない）
       ../../.storybook
-      ../../app/index.html
-      ../../app/src
+      ../../ui/gui/index.html
+      ../../ui/gui/src
       # npm test が拡張機能の JavaScript の型も検査する（tsc -p extension）
       ../../extension
       # startupBackground.test.ts が窓の背景色を読む
-      ../../app/src-tauri/tauri.conf.json
+      ../../ui/gui/src-tauri/tauri.conf.json
       # infrastructure/tauri/favicon.test.ts が、殻がページで動かす favicon のスクリプトの候補の順を確かめる（#237）
-      ../../app/src-tauri/src/browser_favicon.js
+      ../../ui/gui/src-tauri/src/browser_favicon.js
       # infrastructure/tauri/arrowTofu.test.ts が、ページに入れるキーのスクリプトの、豆腐を止める処理を確かめる（#285）
-      ../../app/src-tauri/src/browser_keys.js
+      ../../ui/gui/src-tauri/src/browser_keys.js
       # features/terminal/media.test.ts が、ペインに出すファイルの種類の表（FILE_MIME）が kisui の表（fileKinds）と同じことを確かめる
       ../../core/server/filekind.go
     ];
@@ -50,7 +50,7 @@ let
     fileset = fs.unions [
       ../../Cargo.toml
       ../../Cargo.lock
-      ../../app/src-tauri
+      ../../ui/gui/src-tauri
       # workspace の member。殻の build には使わないが、cargo は member の Cargo.toml を読む
       ../../emulator
     ];
@@ -59,7 +59,7 @@ let
   bin = "kisui-terminal" + lib.optionalString nightly "-nightly";
   tauriConfig =
     lib.optionalAttrs nightly (
-      builtins.fromJSON (builtins.readFile ../../app/src-tauri/tauri.nightly.conf.json)
+      builtins.fromJSON (builtins.readFile ../../ui/gui/src-tauri/tauri.nightly.conf.json)
     )
     // {
       inherit version;
@@ -75,7 +75,7 @@ let
     npmFlags = [ "--ignore-scripts" ];
     installPhase = ''
       runHook preInstall
-      cp -r app/dist $out
+      cp -r ui/gui/dist $out
       runHook postInstall
     '';
   };
@@ -85,8 +85,8 @@ pkgs.rustPlatform.buildRustPackage {
   inherit version;
   src = shellSrc;
   cargoLock.lockFile = ../../Cargo.lock;
-  # workspace の根で cargo を回し、殻（app/src-tauri）だけを作ってテストする
-  buildAndTestSubdir = "app/src-tauri";
+  # workspace の根で cargo を回し、殻（ui/gui/src-tauri）だけを作ってテストする
+  buildAndTestSubdir = "ui/gui/src-tauri";
 
   # release の画面は埋め込んだ Web を使う（cargo tauri build が自動で付ける feature）
   buildFeatures = [ "custom-protocol" ];
@@ -94,8 +94,8 @@ pkgs.rustPlatform.buildRustPackage {
   env.TAURI_CONFIG = builtins.toJSON tauriConfig;
 
   postPatch = ''
-    mkdir -p app/dist
-    cp -r ${web}/. app/dist/
+    mkdir -p ui/gui/dist
+    cp -r ${web}/. ui/gui/dist/
   '';
 
   nativeBuildInputs = [

@@ -228,7 +228,7 @@ func TestContextAddText(t *testing.T) {
 
 // The characters emoji need are allowed only once right after a visible
 // character (U+200D also after U+FE0E or U+FE0F that follows one), as in the
-// window (hasHidden in app/src/features/workspace-context/items.ts).
+// window (hasHidden in ui/gui/src/features/workspace-context/items.ts).
 func TestHiddenContextTextEmoji(t *testing.T) {
 	for _, s := range []string{"👩\u200d💻", "❤\ufe0f", "☎\ufe0e", "1\ufe0f\u20e3", "👨\u200d❤\ufe0f\u200d👨"} {
 		if hiddenContextText(s) {

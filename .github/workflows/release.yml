@@ -4,7 +4,7 @@ name: リリース
 #
 #   gh workflow run release.yml --ref main [-f ref=<コミット>]
 #
-# - 版は app/src-tauri/Cargo.toml の version。版を上げるには、その version（と Cargo.lock の同じ行）を直す
+# - 版は ui/gui/src-tauri/Cargo.toml の version。版を上げるには、その version（と Cargo.lock の同じ行）を直す
 #   PR をマージしてから、このワークフローを起動する。このワークフローは版を書き換えない。
 # - タグは v<版>。GitHub の「Latest」の印が付く（自動更新が releases/latest/download/latest.json を見る）。
 # - 同梱する shj は、そのコミットの flake.lock が指す shijimi-editor の版（nix eval --raw .#shj.version）。
@@ -61,15 +61,15 @@ jobs:
             exit 1
           fi
           # 後のジョブは、main のワークフローのまま、このコミットのファイルでビルドする。無ければ止める
-          for f in packaging/fetch-shj.sh packaging/build-kisui.sh packaging/build-remote.sh package-lock.json app/src-tauri/tauri.conf.json; do
+          for f in packaging/fetch-shj.sh packaging/build-kisui.sh packaging/build-remote.sh package-lock.json ui/gui/src-tauri/tauri.conf.json; do
             if ! git cat-file -e "$sha:$f" 2>/dev/null; then
               echo "::error::$sha に $f がありません。このワークフローではリリースできない古いコミットです"
               exit 1
             fi
           done
-          version=$(git show "$sha:app/src-tauri/Cargo.toml" | sed -n 's/^version = "\([0-9]*\.[0-9]*\.[0-9]*\)"$/\1/p' | head -1)
+          version=$(git show "$sha:ui/gui/src-tauri/Cargo.toml" | sed -n 's/^version = "\([0-9]*\.[0-9]*\.[0-9]*\)"$/\1/p' | head -1)
           if [ -z "$version" ]; then
-            echo "::error::app/src-tauri/Cargo.toml から X.Y.Z 形式の version を読めませんでした"
+            echo "::error::ui/gui/src-tauri/Cargo.toml から X.Y.Z 形式の version を読めませんでした"
             exit 1
           fi
           # 同梱する shj の版は、そのコミットの flake.lock が指す shijimi-editor のもの
@@ -81,7 +81,7 @@ jobs:
           # 同じ版を別のコミットで出し直さない（同じコミットの再実行は、アセットを上げ直すだけなので許す）
           tag="v$version"
           if remote=$(git ls-remote --tags origin "refs/tags/$tag^{}" "refs/tags/$tag" | tail -1 | cut -f1) && [ -n "$remote" ] && [ "$remote" != "$sha" ]; then
-            echo "::error::タグ $tag はもう別のコミット（$remote）にあります。app/src-tauri/Cargo.toml の version を上げてください"
+            echo "::error::タグ $tag はもう別のコミット（$remote）にあります。ui/gui/src-tauri/Cargo.toml の version を上げてください"
             exit 1
           fi
           {

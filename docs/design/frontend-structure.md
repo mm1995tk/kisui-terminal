@@ -1,9 +1,9 @@
-# Window の画面のコードの配置（`app/src/`）
+# Window の画面のコードの配置（`ui/gui/src/`）
 
-kisui-terminal の Dialog（`app/`）の画面（Solid + TypeScript）を、どこに何を置くかと、どちら向きに依存してよいかの決まり。#313 で決めた（親は #312）。
+kisui-terminal の Dialog（`ui/gui/`）の画面（Solid + TypeScript）を、どこに何を置くかと、どちら向きに依存してよいかの決まり。#313 で決めた（親は #312）。
 
 - 仕組みは Solid + TypeScript + Vite のまま。DDD の 4 層は持ち込まない。
-- Rust（`app/src-tauri/`）と、Go の `kisui`・shijimi-editor との取り決め（`docs/protocol.md`）は、この配置の外にある。
+- Rust（`ui/gui/src-tauri/`）と、Go の `kisui`・shijimi-editor との取り決め（`docs/protocol.md`）は、この配置の外にある。
 - ファイルを足す・移すときは、この文書の決まりに合わせる。決まりの一部は、テストが見張る（下の「テストが見張ること」）。
 
 ## 3 つの置き場
@@ -19,7 +19,7 @@ kisui-terminal の Dialog（`app/`）の画面（Solid + TypeScript）を、ど�
 ## 配置
 
 ```text
-app/src/
+ui/gui/src/
   index.tsx                 # 起動と、外への頼みの本物（infrastructure/）の組み立て
   ui/
     ports.ts                # 画面が外に頼むことの束（Ports）と、それを部品に配る文脈
@@ -86,7 +86,7 @@ app/src/
     keyValueStore.ts        # 小さな記録の読み書きの受け口（機能をまたいで使う）
     problem.ts              # 「できなかったこと」の知らせの形（機能をまたいで使う）
   infrastructure/
-    tauri/                  # TypeScript から Rust（app/src-tauri/）を呼ぶ受け口
+    tauri/                  # TypeScript から Rust（ui/gui/src-tauri/）を呼ぶ受け口
     rpc/                    # kisui serve との JSON-RPC（取り決めの型・エラーコード・クライアント）
     storage/                # webview の localStorage
   i18n/
@@ -190,10 +190,10 @@ CSS は部品ごとのファイルに分けてあり、ビルドすると、部�
 
 | テスト                                            | 見張ること                                                                                   |
 | ------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `app/src/architecture.test.ts`                    | 依存の向き（`features/` は画面と外の実装に依存しない、Tauri の API は `infrastructure/tauri/` だけ、本物を組み立てるのは `index.tsx` だけ、Detached Window の画面は webview の記録に触らない、Detached Window を作る口を `features/` に置かない、など） |
-| `app/src/ui/main-window/cssOrder.test.ts`         | メインウィンドウの CSS の並び                                                                |
-| `app/src/features/compose.test.ts`                | 機能の持ち物のつなぎ。偽の殻（kisui serve の代わり）につないで、接続 → フォーカス、作る・閉じる → 移る、タブ → ブラウザのページ、shj の頼み → 画面、の流れが通ること |
-| `app/src/features/commands/ime.test.ts`           | `app/src/` のどのファイルも、かな漢字変換のキーを `isComposingKey` で見分ける                |
-| `app/src/ui/windowShow.test.ts`                   | Dialog の `<Show>` が `keyed`（閉じる操作が機能の持ち物にあるものも見る）                         |
+| `ui/gui/src/architecture.test.ts`                    | 依存の向き（`features/` は画面と外の実装に依存しない、Tauri の API は `infrastructure/tauri/` だけ、本物を組み立てるのは `index.tsx` だけ、Detached Window の画面は webview の記録に触らない、Detached Window を作る口を `features/` に置かない、など） |
+| `ui/gui/src/ui/main-window/cssOrder.test.ts`         | メインウィンドウの CSS の並び                                                                |
+| `ui/gui/src/features/compose.test.ts`                | 機能の持ち物のつなぎ。偽の殻（kisui serve の代わり）につないで、接続 → フォーカス、作る・閉じる → 移る、タブ → ブラウザのページ、shj の頼み → 画面、の流れが通ること |
+| `ui/gui/src/features/commands/ime.test.ts`           | `ui/gui/src/` のどのファイルも、かな漢字変換のキーを `isComposingKey` で見分ける                |
+| `ui/gui/src/ui/windowShow.test.ts`                   | Dialog の `<Show>` が `keyed`（閉じる操作が機能の持ち物にあるものも見る）                         |
 
-ソースを読むテスト（`architecture`・`ime`・`windowShow`）は、どれも `app/src/` の全部を読む。ファイルを移しても、見る範囲から外れない。
+ソースを読むテスト（`architecture`・`ime`・`windowShow`）は、どれも `ui/gui/src/` の全部を読む。ファイルを移しても、見る範囲から外れない。

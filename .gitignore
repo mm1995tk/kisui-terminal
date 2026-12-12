@@ -2,8 +2,8 @@ result
 .direnv
 /node_modules
 /target
-/app/dist
-/app/src-tauri/gen
-/app/src-tauri/binaries
+/ui/gui/dist
+/ui/gui/src-tauri/gen
+/ui/gui/src-tauri/binaries
 /extension/dist
 /storybook-static

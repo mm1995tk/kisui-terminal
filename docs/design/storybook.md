@@ -1,11 +1,11 @@
 # Storybook（Window の画面の部品を 1 つずつ見る）
 
-Window の画面（`app/src/`）の Solid の部品を、Tauri も kisui serve も無しに、ふつうのブラウザで 1 つずつ出す。#314 で入れた（親は #312）。
+Window の画面（`ui/gui/src/`）の Solid の部品を、Tauri も kisui serve も無しに、ふつうのブラウザで 1 つずつ出す。#314 で入れた（親は #312）。
 見本だけの作り直しは作らない。アプリと同じ部品・CSS・字・翻訳の表を読み、外への頼み（Tauri の殻・kisui serve・記録）と見本のデータだけを差し替える。
 
 ## 動かす
 
-リポジトリの根で、Nix の devShell から動かす（`app/` に `cd` しない）。
+リポジトリの根で、Nix の devShell から動かす（`ui/gui/` に `cd` しない）。
 
 ```sh
 npm ci                     # 最初と、package-lock.json が変わったとき
@@ -17,13 +17,13 @@ npm run build-storybook    # 静的なビルド（storybook-static/。git には
 `vite.config.ts` の `server`・`root`・`build` は Storybook が自分の値に置き換えるので、`tauri dev` の固定ポート（1420）は使わず、`tauri dev` と同時に動かせる。
 
 上の道具の「Language」（地球のアイコン）で、英語と日本語を切り替える。切り替えると story を作り直し、文を引き直す
-（アプリでは、言語は起動のときに 1 度だけ決まる。`app/src/i18n/`）。
+（アプリでは、言語は起動のときに 1 度だけ決まる。`ui/gui/src/i18n/`）。
 
 ## 設定の置き場
 
 | ファイル                 | 持つもの                                                                                                          |
 | ------------------------ | ----------------------------------------------------------------------------------------------------------------- |
-| `.storybook/main.ts`     | 使う連携（`storybook-solidjs-vite`）、stories の場所（`app/src/**/*.stories.tsx`）、送信をやめる設定              |
+| `.storybook/main.ts`     | 使う連携（`storybook-solidjs-vite`）、stories の場所（`ui/gui/src/**/*.stories.tsx`）、送信をやめる設定              |
 | `.storybook/preview.tsx` | アプリと同じ色（`ui/styles/theme.css`・`ui/styles/tokens.css`）と字（`ui/styles/fonts.ts`）を読む。言語の切り替え |
 | `.storybook/preview.css` | story を出す枠の地と字（メインウィンドウの `layout.css` の `body` と同じく、`tokens.css` の役割で決める）         |
 
@@ -33,7 +33,7 @@ Vite の設定は、根の `vite.config.ts` をそのまま読む（Solid の変
 ## stories を足す
 
 - stories は、出す部品の隣に `部品の名前.stories.tsx` で置く（[frontend-structure.md](frontend-structure.md) の「部品をどこに置くか」）。
-- `title` は `app/src/ui/` からの置き場に合わせる（例：`components/InlineInput`、`modules/clipboard-history/HistoryPanel`、`main-window/workspaces/CloseWorkspaceCard`）。
+- `title` は `ui/gui/src/ui/` からの置き場に合わせる（例：`components/InlineInput`、`modules/clipboard-history/HistoryPanel`、`main-window/workspaces/CloseWorkspaceCard`）。
 - 書き方は CSF 3（`Meta`・`StoryObj` は `storybook-solidjs-vite` から）。押した・閉じたなどの呼び出しは `storybook/test` の `fn()` で受け、Actions に出す。
 - 画面の文は、ほかのコードと同じく表のキーで引く（`T("…")`）。言語を切り替えたあとに引き直すよう、`T` は `args` に直に書かず、`render` の中で呼ぶ（`InlineInput.stories.tsx` の `WithError`）。
 - 見本のデータを複数の stories で使うときは、stories の隣に普通のファイルで置く（例：`ui/modules/clipboard-history/historyFixtures.ts`）。`*.stories.tsx` から名前付きで書き出したものは、Storybook が story として読んでしまう。
@@ -71,7 +71,7 @@ Vite の設定は、根の `vite.config.ts` をそのまま読む（Solid の変
   `ClipboardUtilityPage` の `os` に、何もしない `onShown` と `fn()` の `dismiss`・`copy`。
 - 読み込み中・失敗は、答えない Promise・失敗する Promise を渡して出す（`HistoryPanel` の `Loading`・`Failed`）。
 - 文脈（`usePorts()`）で受け取る奥の部品は、`ui/ports.ts` の `PortsContext.Provider` で、偽の `Ports` を渡して包む。テストと同じく、要る頼みだけを持つ偽物でよい。
-- stories からも `infrastructure/tauri/`・`infrastructure/storage/` は読まない（`app/src/architecture.test.ts` が、`ui/` から読むと落ちる）。
+- stories からも `infrastructure/tauri/`・`infrastructure/storage/` は読まない（`ui/gui/src/architecture.test.ts` が、`ui/` から読むと落ちる）。
 
 ## 使っている版と、確かめたこと
 

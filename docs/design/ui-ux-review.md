@@ -1,9 +1,9 @@
 # UI/UX の点検と共通ルール（Window の画面）
 
-kisui-terminal の Dialog（`app/src/`）の表示と操作を、画面をまたいで点検した結果と、そこから決めた共通ルール。#306 で作った。
+kisui-terminal の Dialog（`ui/gui/src/`）の表示と操作を、画面をまたいで点検した結果と、そこから決めた共通ルール。#306 で作った。
 
 - 値と部品の決まりは [design-system.md](design-system.md)、キーの割り当ては [`../key-design.md`](../key-design.md) と [`../keys.md`](../keys.md)、コードの置き場は [frontend-structure.md](frontend-structure.md)。この文書は、それらをまたぐ「同じ役割のものを、同じ意味・見た目・手順にする」ための決まりと、まだそろっていない所の一覧を持つ。
-- 点検の基準は main の `6b79d1a`（2026-11-19）。パスは `app/src/` からの相対。
+- 点検の基準は main の `6b79d1a`（2026-11-19）。パスは `ui/gui/src/` からの相対。
 - 画面を足す・直すときは、4 章の共通ルールに合わせる。合わせられない理由があれば、3 章の「意図した差」に足す。
 
 ## 1. 確かめ方と、確かめていない範囲

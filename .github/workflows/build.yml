@@ -139,7 +139,7 @@ jobs:
         run: |
           base='{}'
           if [ "$CHANNEL" = nightly ]; then
-            base=$(cat app/src-tauri/tauri.nightly.conf.json)
+            base=$(cat ui/gui/src-tauri/tauri.nightly.conf.json)
           fi
           printf '%s' "$base" | jq --arg v "$VERSION" '. * {version: $v, bundle: {externalBin: ["binaries/kisui", "binaries/shj"]}}' > "$RUNNER_TEMP/tauri.json"
           cat "$RUNNER_TEMP/tauri.json"
@@ -157,8 +157,8 @@ jobs:
         env:
           # 鍵にパスワードは付けていない（秘密鍵は 1Password にしか置かないので、足しても守りは強くならない）
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
-          # 殻（app/src-tauri）と画面（根の package.json）の場所を直に渡す
-          TAURI_APP_PATH: app/src-tauri
+          # 殻（ui/gui/src-tauri）と画面（根の package.json）の場所を直に渡す
+          TAURI_APP_PATH: ui/gui/src-tauri
           TAURI_FRONTEND_PATH: .
           TARGET: ${{ matrix.target }}
         run: |
@@ -197,11 +197,11 @@ jobs:
             cp "$(one "$bundle/appimage/*.AppImage")" "$out/$name-$PLATFORM.AppImage"
             cp "$(one "$bundle/appimage/*.AppImage.sig")" "$out/$name-$PLATFORM.AppImage.sig"
           else
-            # WebView の ATS の例外（app/src-tauri/Info.plist。#409）が .app に入ったかを確かめる。
+            # WebView の ATS の例外（ui/gui/src-tauri/Info.plist。#409）が .app に入ったかを確かめる。
             # Tauri の版を上げて Info.plist の重ね方が変わったら、ここで気付く
             app="$(one "$bundle/macos/*.app")"
             if ! /usr/libexec/PlistBuddy -c 'Print :NSAppTransportSecurity:NSAllowsArbitraryLoadsInWebContent' "$app/Contents/Info.plist" | grep -qx true; then
-              echo "::error::$app の Info.plist に NSAllowsArbitraryLoadsInWebContent がありません（app/src-tauri/Info.plist が重なっていない）"
+              echo "::error::$app の Info.plist に NSAllowsArbitraryLoadsInWebContent がありません（ui/gui/src-tauri/Info.plist が重なっていない）"
               exit 1
             fi
             cp "$(one "$bundle/dmg/*.dmg")" "$out/$name-$PLATFORM.dmg"

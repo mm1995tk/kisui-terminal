@@ -13,7 +13,7 @@ import (
 )
 
 // 行き先につながらなかった（証明書が正しくない・名前が引けない・つながらないなど）ときに、プロキシが返す 502 に付ける
-// ヘッダー。内蔵ブラウザのタブ（kisui-terminal の殻。app/src-tauri/src/browser_load.rs）は、これを見て、ページの代わりに
+// ヘッダー。内蔵ブラウザのタブ（kisui-terminal の殻。ui/gui/src-tauri/src/browser_load.rs）は、これを見て、ページの代わりに
 // 「開けなかった」画面を出す（#432）。値は、殻と画面の理由の分類と同じ名前（failureReason）。
 //
 // 行き先が同じ名前のヘッダーを返しても、クライアントには渡さない（stripFailureHeaders）。ページが「開けなかった」画面を
@@ -27,7 +27,7 @@ const (
 const maxFailureDetail = 300
 
 // failureReason は、行き先との 1 往復の失敗から、理由の分類を選ぶ。名前は、内蔵ブラウザの殻の理由
-// （app/src-tauri/src/browser_load.rs の Reason）と同じ。
+// （ui/gui/src-tauri/src/browser_load.rs の Reason）と同じ。
 func failureReason(err error) string {
 	var (
 		invalid  x509.CertificateInvalidError

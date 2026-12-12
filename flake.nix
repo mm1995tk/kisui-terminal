@@ -66,7 +66,7 @@
               pkgs.go_1_27;
 
           # 版は Tauri の殻の Cargo.toml にある。上げるにはそこを直す（docs/releasing.md）
-          version = (builtins.fromTOML (builtins.readFile ./app/src-tauri/Cargo.toml)).package.version;
+          version = (builtins.fromTOML (builtins.readFile ./ui/gui/src-tauri/Cargo.toml)).package.version;
 
           # dirtyShortRev ends in "-dirty" when built from uncommitted changes
           commit = self.shortRev or self.dirtyShortRev or "";
@@ -121,7 +121,7 @@
               fileset = pkgsX86.lib.fileset.unions [
                 ./Cargo.toml
                 ./Cargo.lock
-                ./app/src-tauri
+                ./ui/gui/src-tauri
                 ./emulator
               ];
             };

@@ -32,7 +32,7 @@ The bytes of a wasm depend on the machine that built it (OS and CPU), so it is a
 
 ## Updating the Public Suffix List
 
-The Tauri shell embeds a copy of the [Public Suffix List](https://publicsuffix.org/list/) (maintained by Mozilla, MPL-2.0) in `app/src-tauri/assets/public_suffix_list.dat`, and reads it with its own code (`app/src-tauri/src/public_suffix.rs`) to refuse names such as `.com` or `.github.io` in `[gui.browser] passkey_sites`. The license is next to it (`public_suffix_list-LICENSE.txt`), and the `// VERSION:` line at the top of the list says which version is bundled.
+The Tauri shell embeds a copy of the [Public Suffix List](https://publicsuffix.org/list/) (maintained by Mozilla, MPL-2.0) in `ui/gui/src-tauri/assets/public_suffix_list.dat`, and reads it with its own code (`ui/gui/src-tauri/src/public_suffix.rs`) to refuse names such as `.com` or `.github.io` in `[gui.browser] passkey_sites`. The license is next to it (`public_suffix_list-LICENSE.txt`), and the `// VERSION:` line at the top of the list says which version is bundled.
 
 The daily `update-flake.yml` workflow refreshes it together with `flake.lock`. To refresh it by hand:
 
@@ -41,7 +41,7 @@ scripts/update-public-suffix-list.sh   # downloads the list from publicsuffix.or
 cargo test                             # the tests of public_suffix.rs and config.rs must still pass
 ```
 
-Then commit `app/src-tauri/assets/public_suffix_list.dat`.
+Then commit `ui/gui/src-tauri/assets/public_suffix_list.dat`.
 
 ## Pull requests
 
