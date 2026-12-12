@@ -254,7 +254,7 @@
             # コミットした core/internal/emulator/emulator.wasm が emulator/ のソースから作ったものと同じ
             # （作る場所が x86_64-linux だけなので、検査もそこでだけ回す）
             emulator-wasm = pkgs.runCommand "check-emulator-wasm" { } ''
-              if ! cmp ${emulatorWasm}/emulator.wasm ${./internal/emulator/emulator.wasm}; then
+              if ! cmp ${emulatorWasm}/emulator.wasm ${./core/internal/emulator/emulator.wasm}; then
                 echo "core/internal/emulator/emulator.wasm が emulator/ のソースと食い違っています。scripts/build-emulator.sh でコミットし直してください" >&2
                 exit 1
               fi
