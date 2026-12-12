@@ -321,3 +321,5 @@ Releases are described in [docs/releasing.md](docs/releasing.md).
 ## License
 
 MIT
+
+The file tree icons are from [vscode-icons](https://github.com/vscode-icons/vscode-icons) and are licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) (see `app/src/assets/vscode-icons-LICENSE.txt`).

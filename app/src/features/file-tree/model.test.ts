@@ -64,9 +64,9 @@ describe("rows", () => {
         ["README.md", 0, false, false],
       ],
     );
-    assert.equal(r[0].icon.kind, "folder-open");
-    assert.equal(r[1].icon.kind, "folder");
-    assert.equal(r[2].icon.kind, "go");
+    assert.equal(r[0].icon.name, "default-folder-opened");
+    assert.equal(r[1].icon.name, "default-folder");
+    assert.equal(r[2].icon.name, "file-type-go");
   });
 
   it("開いたがまだ取っていないフォルダは loading", () => {
@@ -215,15 +215,27 @@ describe("git の印", () => {
 });
 
 describe("iconFor", () => {
-  it("TUI と同じく、名前が拡張子より先", () => {
-    assert.equal(iconFor("go.mod", false, false).kind, "go");
-    assert.equal(iconFor("flake.lock", false, false).kind, "nix");
-    assert.equal(iconFor("Cargo.lock", false, false).kind, "lock");
-    assert.equal(iconFor("App.TSX", false, false).kind, "ts");
-    assert.equal(iconFor(".gitignore", false, false).kind, "git");
-    assert.equal(iconFor("LICENSE", false, false).kind, "license");
-    assert.equal(iconFor("noext", false, false).kind, "default");
-    assert.equal(iconFor("src", true, true).kind, "folder-open");
+  it("名前が拡張子より先。大文字と小文字は区別しない", () => {
+    assert.equal(iconFor("go.mod", false, false).name, "file-type-go-package");
+    assert.equal(iconFor("server.go", false, false).name, "file-type-go");
+    assert.equal(iconFor("flake.lock", false, false).name, "file-type-nix");
+    assert.equal(iconFor("Cargo.lock", false, false).name, "file-type-cargo");
+    assert.equal(iconFor("App.TSX", false, false).name, "file-type-reactts");
+    assert.equal(iconFor(".gitignore", false, false).name, "file-type-git");
+    assert.equal(iconFor("LICENSE", false, false).name, "file-type-license");
+    assert.equal(iconFor("README.md", false, false).name, "file-type-readme");
+    assert.equal(iconFor("notes.md", false, false).name, "file-type-markdown");
+  });
+  it("対応表に無いファイルは素のファイル", () => {
+    assert.equal(iconFor("noext", false, false).name, "default-file");
+    assert.equal(iconFor("a.unknown", false, false).name, "default-file");
+  });
+  it("フォルダは名前で絵が変わり、開くと -opened", () => {
+    assert.equal(iconFor("src", true, false).name, "folder-type-src");
+    assert.equal(iconFor("src", true, true).name, "folder-type-src-opened");
+    assert.equal(iconFor(".github", true, false).name, "folder-type-github");
+    assert.equal(iconFor("misc", true, false).name, "default-folder");
+    assert.equal(iconFor("misc", true, true).name, "default-folder-opened");
   });
 });
 
