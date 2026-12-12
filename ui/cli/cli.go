@@ -146,6 +146,8 @@ var commands = []command{
 	}},
 }
 
+// Main runs the kisui command that os.Args names and exits with its status.
+// "-v" and "--version" print the version and return.
 func Main() {
 	if len(os.Args) >= 2 && (os.Args[1] == "-v" || os.Args[1] == "--version") {
 		fmt.Println("kisui " + buildinfo.Label())
