@@ -2,12 +2,17 @@
 // 絵は vscode-icons（https://github.com/vscode-icons/vscode-icons）のもの。@iconify-json/vscode-icons 1.2.105 から抜き出し、id に前置きを付けた。
 // アイコンの絵のライセンスは CC BY-SA 4.0（https://creativecommons.org/licenses/by-sa/4.0/）。app/src/assets/vscode-icons-LICENSE.txt を見ること。
 
+/** vscode-icons の絵 1 つ。<svg> の viewBox と中身を持つ。 */
 export interface VscodeIcon {
   viewBox: string;
   /** <svg> の中身 */
   body: string;
 }
 
+/**
+ * ファイルツリーの絵。キーは app/src/features/file-tree/icons.ts の iconFor が返す絵の名前で、
+ * allIconNames() の絵だけを持つ（vscodeIcons.test.ts が確かめる）。
+ */
 export const VSCODE_ICONS: Record<string, VscodeIcon> = {
   "default-file": {
     viewBox: "0 0 32 32",
