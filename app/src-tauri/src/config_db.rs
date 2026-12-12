@@ -1,7 +1,7 @@
 //! Window から DB の接続（`[[db.connections]]`）を足す・直す・消す（#486。Tauri のコマンド `config_db_connections`・`config_db_connection_edit`）。
 //!
 //! 書くのは手元の `config.local.toml` だけ（config_list.rs の共通の処理）。手元の `kisui serve` は、DB の要求のたびに設定を読み直す
-//! （kisui の `config/db.go` の `LoadDB`）ので、書いたら止めずに次の一覧から効く。リモートのマシンの接続は、そのマシンの設定ファイルに書く
+//! （kisui の `core/internal/config/db.go` の `LoadDB`）ので、書いたら止めずに次の一覧から効く。リモートのマシンの接続は、そのマシンの設定ファイルに書く
 //! （Window の殻が書けるのは、Window の動く PC のファイルだけ）。
 //!
 //! - **Window で入れられる項目**：[`FORM_KEYS`]（名前・種類・ホスト・ポート・ユーザー・データベース・読み取り専用・TLS・TLS の認証局）。
@@ -13,7 +13,7 @@
 //!   （項目ごとの重ね方。#483）。それは `config.toml` の接続を Window から変えることなので、断る（[`EditError::Fixed`]）。
 //!   ただし、手で書いてある上書き（`config.local.toml` の、`config.toml` と同じ名前の項目）は `config.local.toml` の項目なので、Window で直す・消すことができる
 //!   （断らない。[`DbEntry::overrides`] で印を付け、画面は消す確かめで「`config.toml` の接続に戻る」と言う）。
-//! - **確かめ**：[`check_entry`] は kisui の `config/db.go` の `dbConnection`（変種の無い項目）と同じ間違いを、同じキーとコード（`config.err.*`）で返す。
+//! - **確かめ**：[`check_entry`] は kisui の `core/internal/config/db.go` の `dbConnection`（変種の無い項目）と同じ間違いを、同じキーとコード（`config.err.*`）で返す。
 //!   同じ結果になることは、両方のテストが同じ例（`config_db_cases.json`）で確かめる。ほかに Window だけの確かめが 3 つある：変種・権限のキー
 //!   （`gui.db.fileonly`。Window では確かめられない）、`host` に URL・`@`・接続の文字列を書くこと（`gui.db.hosturl`）、ほかの欄に URL を書くこと
 //!   （`gui.db.url`）。後の 2 つは、`user:password@host` のように資格情報を書いてしまうのを防ぐ。間違いは書かずに返し、画面が自分の言葉で出す。
@@ -43,7 +43,7 @@ pub const FORM_KEYS: [&str; 9] = [
 /// kisui が知っているが、Window では入れないキー（設定ファイルに書く）。
 const FILE_ONLY_KEYS: [&str; 3] = ["variants", "human-permission", "agent-permission"];
 
-/// kisui（`config/db.go` の `dbKeys`）が知っているキー。間違いの文に並べる順。
+/// kisui（`core/internal/config/db.go` の `dbKeys`）が知っているキー。間違いの文に並べる順。
 const DB_KEYS: [&str; 12] = [
     "name",
     "kind",
@@ -460,7 +460,7 @@ fn home_or_abs(s: &str) -> bool {
     s == "~" || s.starts_with("~/") || s.starts_with('/')
 }
 
-/// `[[db.connections]]` の項目 1 つ（変種の無いもの）の間違い。kisui の `config/db.go` の `dbConnection` と同じキー・コード・値を、
+/// `[[db.connections]]` の項目 1 つ（変種の無いもの）の間違い。kisui の `core/internal/config/db.go` の `dbConnection` と同じキー・コード・値を、
 /// 同じ順で返す（権限は無いものとして読む。変種と権限のキーは、kisui の確かめにそのまま任せず [`check_all`] が Window の理由にする）。
 pub fn check_entry(e: &toml::Table) -> Vec<Problem> {
     let mut d = Reader {
@@ -594,7 +594,7 @@ mod tests {
         }
     }
 
-    /// kisui（config/db_window_test.go）と同じ例で、同じ間違いになる。
+    /// kisui（core/internal/config/db_window_test.go）と同じ例で、同じ間違いになる。
     #[test]
     fn same_problems_as_kisui() {
         #[derive(Deserialize)]

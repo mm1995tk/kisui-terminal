@@ -82,7 +82,7 @@
           shjNightly = shijimi-editor-nightly.packages.${system}.shj-nightly;
 
           # kisui（GUI のサーバー。kisui serve / kisui attach）。安定版と nightly 版は同じプログラムで、
-          # channel だけが違う（設定とソケットの置き場を shj と shj-nightly に合わせる。internal/buildinfo）
+          # channel だけが違う（設定とソケットの置き場を shj と shj-nightly に合わせる。core/internal/buildinfo）
           mkKisui =
             {
               channel ? "",
@@ -94,12 +94,12 @@
               pwd = ./.;
               src = ./.;
               modules = ./gomod2nix.toml;
-              subPackages = [ "cmd/kisui" ];
+              subPackages = [ "core/cmd/kisui" ];
               CGO_ENABLED = 0;
               ldflags = [
-                "-X github.com/mm1995tk/kisui-terminal/internal/buildinfo.Version=${version}"
-                "-X github.com/mm1995tk/kisui-terminal/internal/buildinfo.Commit=${commit}"
-                "-X github.com/mm1995tk/kisui-terminal/internal/buildinfo.Channel=${channel}"
+                "-X github.com/mm1995tk/kisui-terminal/core/internal/buildinfo.Version=${version}"
+                "-X github.com/mm1995tk/kisui-terminal/core/internal/buildinfo.Commit=${commit}"
+                "-X github.com/mm1995tk/kisui-terminal/core/internal/buildinfo.Channel=${channel}"
               ];
               meta = {
                 description = "kisui, the server of kisui-terminal";
@@ -107,7 +107,7 @@
                 mainProgram = "kisui";
               };
             };
-          # kisui serve が欄ごとに動かす coneko-term の wasm（emulator/ の Rust）。Go は internal/emulator/emulator.wasm
+          # kisui serve が欄ごとに動かす coneko-term の wasm（emulator/ の Rust）。Go は core/internal/emulator/emulator.wasm
           # にコミットしたものを埋め込むので、Rust が無くても kisui は作れる。ソースを変えたら
           # scripts/build-emulator.sh でコミットし直す（食い違うと checks.emulator-wasm が落ちる）。
           # wasm のバイト列は作ったホスト（OS と CPU）で変わるので、作る場所は x86_64-linux に決めている。
@@ -199,7 +199,7 @@
           };
 
           # GUI を開発用に起動する（tauri dev）。リポジトリのどこからでも nix run .#dev で動く。
-          # devShell の中なら、根で go build -o target/dev/kisui ./cmd/kisui と npm run tauri dev と同じ
+          # devShell の中なら、根で go build -o target/dev/kisui ./core/cmd/kisui と npm run tauri dev と同じ
           apps.dev = flake-utils.lib.mkApp {
             drv = pkgs.writeShellApplication {
               name = "dev";
@@ -216,7 +216,7 @@
                   fi
                   # GUI をつなぐ kisui（同梱の代わり）。GUI は SHIJIMI_KISUI を先に見る（locate.rs）。
                   # 欄の中の shj は PATH のもの
-                  go build -o target/dev/kisui ./cmd/kisui
+                  go build -o target/dev/kisui ./core/cmd/kisui
                   export SHIJIMI_KISUI="$PWD/target/dev/kisui"
                   exec npm run tauri dev -- "$@"
                 ' dev "$@"
@@ -251,11 +251,11 @@
             });
           }
           // pkgs.lib.optionalAttrs (system == "x86_64-linux") {
-            # コミットした internal/emulator/emulator.wasm が emulator/ のソースから作ったものと同じ
+            # コミットした core/internal/emulator/emulator.wasm が emulator/ のソースから作ったものと同じ
             # （作る場所が x86_64-linux だけなので、検査もそこでだけ回す）
             emulator-wasm = pkgs.runCommand "check-emulator-wasm" { } ''
-              if ! cmp ${emulatorWasm}/emulator.wasm ${./internal/emulator/emulator.wasm}; then
-                echo "internal/emulator/emulator.wasm が emulator/ のソースと食い違っています。scripts/build-emulator.sh でコミットし直してください" >&2
+              if ! cmp ${emulatorWasm}/emulator.wasm ${./core/internal/emulator/emulator.wasm}; then
+                echo "core/internal/emulator/emulator.wasm が emulator/ のソースと食い違っています。scripts/build-emulator.sh でコミットし直してください" >&2
                 exit 1
               fi
               touch $out
@@ -267,7 +267,7 @@
             go-test = kisuiDrv.overrideAttrs (_: {
               pname = "kisui-go-test";
               # bashInteractive は readline 付きの bash（シェルの包みの幅のテストが使う）。zsh は包みの PTY のテストが使う
-              # postgresql と mysql84 は、DB に接続するテスト（internal/db/dbtest）が手元に立てるサーバー
+              # postgresql と mysql84 は、DB に接続するテスト（core/internal/db/dbtest）が手元に立てるサーバー
               nativeCheckInputs = [
                 pkgs.git
                 pkgs.bashInteractive

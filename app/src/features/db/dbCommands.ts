@@ -51,7 +51,7 @@ import {
 import type { DbTabs } from "./controller.ts";
 import type { ExportFormat } from "./export.ts";
 
-/** `kisui db history --json` の 1 つ（internal/db の履歴と同じ形）。 */
+/** `kisui db history --json` の 1 つ（core/internal/db の履歴と同じ形）。 */
 export interface HistoryInfo {
   sql: string;
   at: string;

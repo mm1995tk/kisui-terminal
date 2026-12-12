@@ -147,7 +147,7 @@ export function rowEditNote(s: RowEditState): string | undefined {
   }
 }
 
-/** 殻が返す、項目の間違い 1 つ（kisui の config/db.go と同じキーとコード。Dialog だけの確かめは gui.db.*）。 */
+/** 殻が返す、項目の間違い 1 つ（kisui の core/internal/config/db.go と同じキーとコード。Dialog だけの確かめは gui.db.*）。 */
 interface DbProblem {
   key: string;
   code: string;

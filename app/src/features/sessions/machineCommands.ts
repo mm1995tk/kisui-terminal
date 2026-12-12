@@ -22,7 +22,7 @@ import { machineCliName, machineTarget, type Machine } from "./machines.ts";
 import { LOCAL } from "./shell.ts";
 import type { TermDefaults } from "./termDefaults.ts";
 
-/** `kisui machine list --json` の 1 つ（cmd/kisui/machine.go の machineInfo と同じ形）。 */
+/** `kisui machine list --json` の 1 つ（core/cmd/kisui/machine.go の machineInfo と同じ形）。 */
 export interface MachineInfo {
   /** CLI での名前（付けた名前、無ければ ssh の行き先。手元の PC は local） */
   name: string;
@@ -38,7 +38,7 @@ export interface MachineInfo {
   fixed?: true;
 }
 
-/** `kisui machine terminal` の答え（cmd/kisui/machine.go の terminalInfo と同じ形）。書いていない項目は無い。 */
+/** `kisui machine terminal` の答え（core/cmd/kisui/machine.go の terminalInfo と同じ形）。書いていない項目は無い。 */
 export interface TerminalInfo {
   startDir?: string;
   shell?: string;

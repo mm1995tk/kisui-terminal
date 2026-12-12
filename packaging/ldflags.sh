@@ -18,7 +18,7 @@ ldflags() {
   if [ -n "$(git -C "$root" status --porcelain)" ]; then
     commit="$commit-dirty"
   fi
-  printf '%s' "-s -w -X github.com/mm1995tk/kisui-terminal/internal/buildinfo.Version=$base_version -X github.com/mm1995tk/kisui-terminal/internal/buildinfo.Commit=$commit -X github.com/mm1995tk/kisui-terminal/internal/buildinfo.Channel=$channel"
+  printf '%s' "-s -w -X github.com/mm1995tk/kisui-terminal/core/internal/buildinfo.Version=$base_version -X github.com/mm1995tk/kisui-terminal/core/internal/buildinfo.Commit=$commit -X github.com/mm1995tk/kisui-terminal/core/internal/buildinfo.Channel=$channel"
 }
 
 # shj_tag SHJ_VERSION: the tag of the Release of shijimi-editor that has the shj of that

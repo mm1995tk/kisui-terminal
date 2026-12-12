@@ -163,9 +163,9 @@ describe("fileMime", () => {
     assert.equal(fileMime("", "/a/b.pdf", "application/pdf"), undefined);
   });
 
-  it("拡張子の表は server/filekind.go の fileKinds と同じ", () => {
+  it("拡張子の表は core/internal/server/filekind.go の fileKinds と同じ", () => {
     const go = readFileSync(
-      new URL("../../../../server/filekind.go", import.meta.url),
+      new URL("../../../../core/internal/server/filekind.go", import.meta.url),
       "utf8",
     );
     const start = go.indexOf("var fileKinds");

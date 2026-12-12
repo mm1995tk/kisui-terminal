@@ -1,6 +1,6 @@
 // 画面の文の表（en.ts・ja.ts）を引く。言語は起動時に 1 度だけ、手元の設定ファイルの `ui-language`（"en" か "ja"）で決める
 // （index.tsx が Tauri の `ui_language` を読んで setLang を呼ぶ）。無い・分からない値は英語。
-// 文は、コードに日本語や英語を直に書かず、必ずこの表のキーで引く（internal/i18n の Go 側と同じ考え方）。
+// 文は、コードに日本語や英語を直に書かず、必ずこの表のキーで引く（core/internal/i18n の Go 側と同じ考え方）。
 
 import { en, type Key } from "./en.ts";
 import { ja } from "./ja.ts";

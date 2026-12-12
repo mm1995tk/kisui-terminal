@@ -305,7 +305,7 @@ npm ci                 # Web 画面（最初と、package-lock.json が変わっ
 go test ./...          # kisui
 npm test               # Web 画面
 cargo test             # Tauri の殻
-go build -o target/dev/kisui ./cmd/kisui   # Window が起動する kisui（SHIJIMI_KISUI）
+go build -o target/dev/kisui ./core/cmd/kisui   # Window が起動する kisui（SHIJIMI_KISUI）
 SHIJIMI_KISUI=$PWD/target/dev/kisui npm run tauri dev   # 動かす（devShell の外では nix run .#dev）
 npm run storybook      # 部品を 1 つずつブラウザで見る。Tauri は要らない（docs/design/storybook.md）
 nix fmt                # 全部を整形する
@@ -314,7 +314,7 @@ nix flake check        # CI が回す検査を全部（整形・go test・ビル
 
 `tauri dev` では、ペインの中のターミナルは PATH の `shj` を使います。配るアプリは自分の `shj` を同梱します（`packaging/`）。
 
-置き場：`app/` が Window（`src/` に Solid + TypeScript。中は `ui/`・`features/`・`infrastructure/` に分けています：[docs/design/frontend-structure.md](docs/design/frontend-structure.md)。`src-tauri/` に Tauri の殻）、`cmd/kisui` と `server/`・`attach/`・`rpc/`・`config/` が `kisui`（Go）、`internal/` は kisui が持つ `shj` との取り決め（`ctl`）・PTY（`term`）・ビルドの情報（`buildinfo`）・メッセージ（`i18n`）です。`docs/design/` は設計の経緯です。
+置き場：`app/` が Window（`src/` に Solid + TypeScript。中は `ui/`・`features/`・`infrastructure/` に分けています：[docs/design/frontend-structure.md](docs/design/frontend-structure.md)。`src-tauri/` に Tauri の殻）、`core/` が `kisui`（Go）です（入口は `core/cmd/kisui`。部品は `core/internal/` にあり、`server/`・`attach/`・`relay/`・`proxy/`・`rpc/`・`config/` と、kisui が持つ `shj` との取り決め（`ctl`）・PTY（`term`）・ビルドの情報（`buildinfo`）・メッセージ（`i18n`））。`emulator/` は coneko-term を `kisui serve` が動かす wasm に包む Rust です。`docs/design/` は設計の経緯です。
 
 リリースの流れは [docs/releasing.md](docs/releasing.md) にあります。
 

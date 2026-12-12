@@ -2,7 +2,7 @@
 // 画面にも Solid にも Tauri にも依存しない（node --test で確かめられる）。
 //
 // なぜ Window が覚えるか：kisui serve は、Window で打って覚えたパスワードを、その Window の接続が切れたとき・別の Window が持ち主になったときに
-// 全部忘れる（server/db.go）。Window が覚えていれば、つなぎ直したあとに db.remember で渡し直せるので、人が打ち直さなくても、
+// 全部忘れる（core/internal/server/db.go）。Window が覚えていれば、つなぎ直したあとに db.remember で渡し直せるので、人が打ち直さなくても、
 // Dialog の要求も、コーディングエージェントの kisui db のコマンドも続けられる。
 //
 // 覚えたパスワードは、接続の名前だけでなく、打ったときの行き先（種類・ホスト・ポート・ユーザー）と一緒に持つ。渡し直すときは
@@ -20,7 +20,7 @@ import {
 export const DB_REMEMBER_CAPABILITY = "db-remember";
 
 /**
- * 覚えたパスワードが誰のものか：マシンと、kisui serve が覚えたパスワードを見分ける組（internal/db の identity）。
+ * 覚えたパスワードが誰のものか：マシンと、kisui serve が覚えたパスワードを見分ける組（core/internal/db の identity）。
  * どれか 1 つでも違えば、別のもの。
  */
 export interface PasswordOwner {

@@ -1,7 +1,7 @@
 // DB のタブの結果のページ送り（#373）の、画面にも Solid にも依存しない部分（node --test で確かめられる）。
 // kisui serve は SQL の 1 つごとにログインし直すので、続きを読むカーソルは残らない。ページを切り替えるたびに、
 // 結果を出した SQL を、db.query の offset を付けてもう一度送る。kisui serve がその SQL を
-// `SELECT * FROM (SQL) AS q LIMIT 1001 OFFSET n` と包んで実行する（internal/db の wrap.go）。
+// `SELECT * FROM (SQL) AS q LIMIT 1001 OFFSET n` と包んで実行する（core/internal/db の wrap.go）。
 // 包めるか（SELECT か。MySQL では列の名前が重ならないか）は kisui serve が決め、結果の wrappable で返す。
 
 import type { DbQueryResult } from "../../infrastructure/rpc/protocol.ts";
