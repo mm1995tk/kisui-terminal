@@ -84,7 +84,7 @@ CLOSE の理由は、次のどれかで始まり、後ろに `: 詳しいこと`
 
 ## 流量の制御
 
-接続ごと・向きごとに、ACK を待たずに送ってよい量（256 KiB）で制御する。`kisui serve` の `term.ack`（`server/term.go`）と同じ考え方。
+接続ごと・向きごとに、ACK を待たずに送ってよい量（256 KiB）で制御する。`kisui serve` の `term.ack`（`core/internal/server/term.go`）と同じ考え方。
 
 - 送る側は、相手が ACK していないバイト数が 256 KiB を超えないように DATA を送る。
 - 受ける側は、DATA を自分の先（relay なら TCP、Dialog ならブラウザの接続）に書き終えたら、そのバイト数を ACK で返す。

@@ -1,11 +1,11 @@
 //! 手元の設定ファイルの `[[gui.machines]]` と `[gui.browser]`。
 //!
 //! 読むのは設定のフォルダの `config.toml` と `config.local.toml` の 2 つ。`config.toml` が土台で、
-//! `config.local.toml` を上に重ねる（kisui の `config/config.go` と同じファイルを同じ順で読む）。
+//! `config.local.toml` を上に重ねる（kisui の `core/internal/config/config.go` と同じファイルを同じ順で読む）。
 //! `[[gui.machines]]` の一覧は、項目（マシン）ごとに重ねる。ssh の行き先（`ssh`）が同じ項目が両方にあれば、`config.local.toml` の項目が
 //! `config.toml` の項目に丸ごと代わる（項目の中のキーごとには重ねない。`config.toml` にだけ書いた `name` は引き継がない）。
 //! 片方にしかない項目は、どちらも残る。並びは `config.toml` の順で、そのあとに `config.local.toml` にだけある項目が続く。
-//! Window が `config.local.toml` に 1 件足しても、`config.toml` の一覧が隠れないようにするため（kisui の `config/db.go` の `[[db.connections]]` も、
+//! Window が `config.local.toml` に 1 件足しても、`config.toml` の一覧が隠れないようにするため（kisui の `core/internal/config/db.go` の `[[db.connections]]` も、
 //! 名前（`name`）ごとに同じように重ねる）。
 //! `config.local.toml` の空の一覧（`[gui] machines = []`）は、何も足さず、何も消さない。`config.toml` の項目を `config.local.toml` から消す書き方は無い。
 //! 重ねたあとの一覧で名前が重なったら、間違いにする（`config.local.toml` の行を指す）。どちらのファイルも無くてよい。
@@ -31,7 +31,7 @@
 //! （app/src/features/sessions/machines.ts の `paneRelayAllowed`・`unknownAllowPaneTo`）。項目は丸ごと代わるので、`config.toml` にだけ書いた
 //! `allow_pane_to` は、`config.local.toml` に同じ ssh の行き先の項目があれば引き継がない（`name` と同じ）。Window はこのキーを書かない。
 //! Window は、新しいターミナルを作るたびに設定を読み直し、そのマシンの `kisui serve` に渡す（app/src/features/sessions/termDefaults.ts）。
-//! `[server]` を確かめるのは kisui（`config/config.go`。間違いがあれば `kisui serve` が起動せず、理由を出す）なので、ここでは
+//! `[server]` を確かめるのは kisui（`core/internal/config/config.go`。間違いがあれば `kisui serve` が起動せず、理由を出す）なので、ここでは
 //! 文字列でない値・形の違う値を、書いていないのと同じに扱う（間違いにしない）。
 //! GUI が読むのはこの節と `[gui] mascot`（リーダーの案内を運ぶキャラクターの名前。mascot.rs）、`[server]` の上の 2 つだけ。ほかの節と `[server]` のほかの項目は kisui が読む。
 //! 知らない項目は間違いにしない（新しい版用に書いた項目があっても起動する）。読み飛ばす。
@@ -339,7 +339,7 @@ fn overlay(dir: &Path, files: [Result<Parsed, String>; 2]) -> Result<GuiConfig, 
                 if let Some(w) = p.memo_preview {
                     out.memo_preview = Some(w);
                 }
-                // `[server]` はキーごとに重ねる（kisui の config/config.go と同じ）
+                // `[server]` はキーごとに重ねる（kisui の core/internal/config/config.go と同じ）
                 let t = p.local_terminal;
                 if t.start_dir.is_some() {
                     out.local_terminal.start_dir = t.start_dir;
@@ -443,7 +443,7 @@ fn parse_at(path: &Path, text: &str) -> Result<Parsed, String> {
     })
 }
 
-/// 画面の言葉（`ui-language`。`"en"` か `"ja"`）。kisui（`config/config.go`）と同じ項目で、同じ 2 つのファイルから読む。
+/// 画面の言葉（`ui-language`。`"en"` か `"ja"`）。kisui（`core/internal/config/config.go`）と同じ項目で、同じ 2 つのファイルから読む。
 /// `config.local.toml` に書いてあれば、そちらが勝つ。書いていない・`"en"` と `"ja"` のどちらでもない値は、英語にする。
 /// 読めないファイルや文字列でない値は、書いていないのと同じに扱う（マシンの一覧の間違いとは分ける。間違いは kisui が知らせる）。
 pub fn ui_language(dir: &Path) -> &'static str {

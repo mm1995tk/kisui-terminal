@@ -22,7 +22,7 @@ export type MediaFetch = (
   params: Pick<MediaRead["params"], "offset">,
 ) => Promise<MediaRead["result"]>;
 
-/** server/filekind.go の fileKinds の maxSize と同じ値にする（片方だけ変えない）。 */
+/** core/internal/server/filekind.go の fileKinds の maxSize と同じ値にする（片方だけ変えない）。 */
 /** 取って開くファイルの大きさの上限（バイト）。種類（ExtraPane.kind）ごと。種類を足すときはここにも足す。 */
 export const MAX_BYTES: Record<string, number> = {
   video: 512 * 1024 * 1024,
@@ -54,7 +54,7 @@ export function tooLarge(kind: string, size: number): boolean {
 
 /**
  * ペインの種類（ExtraPane.kind）ごとの、拡張子（小文字。点つき）から Blob の type への表。
- * server/filekind.go の fileKinds の mime と同じにする（media.test.ts が、違えば落ちる）。
+ * core/internal/server/filekind.go の fileKinds の mime と同じにする（media.test.ts が、違えば落ちる）。
  */
 export const FILE_MIME: ReadonlyMap<
   string,

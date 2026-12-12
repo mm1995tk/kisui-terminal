@@ -53,7 +53,7 @@ import type { BrowserTab } from "./tabs.ts";
 import type { BrowserTabs } from "./tabsStore.ts";
 import { loginRefusal, whyNot, type BrowserOp } from "./window.ts";
 
-/** `kisui browser bookmark list --json` の 1 つ（cmd/kisui/browser.go の bookmarkInfo と同じ形）。 */
+/** `kisui browser bookmark list --json` の 1 つ（core/cmd/kisui/browser.go の bookmarkInfo と同じ形）。 */
 export interface BookmarkInfo {
   url: string;
   title: string;
@@ -67,7 +67,7 @@ const NEEDS_VIEW: ReadonlySet<BrowserOp> = new Set<BrowserOp>([
   "login",
 ]);
 
-/** 開いてよい URL の長さの上限（バイト。server/media.go の maxOpenURL と同じ）。 */
+/** 開いてよい URL の長さの上限（バイト。core/internal/server/media.go の maxOpenURL と同じ）。 */
 const MAX_URL = 4096;
 
 /**

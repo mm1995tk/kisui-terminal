@@ -4,7 +4,7 @@
 //   「下に分ける（dir: "down"。a が上、b が下）」。木は kisui serve が持ち、Workspace.layout で届く。
 //   欄の数に上限は無い。分けられるかは serve が決める（分けた後の欄が最小の大きさを下回るなら断る）。
 // - 木と実際の欄が食い違うとき（serve が古い・欄が閉じたばかり）は、reconcileLayout で欄に合わせる。
-//   serve（server/layout.go）と同じ規則：無くなった欄は外して隣が埋め、木に無い欄は最後の欄を
+//   serve（core/internal/server/layout.go）と同じ規則：無くなった欄は外して隣が埋め、木に無い欄は最後の欄を
 //   交互の向き（右・下・右…）に分けて足す。
 // - リーダーの h j k l で隣の欄へ移る。隣は、描かれる位置（layoutRects）で決める。
 //
@@ -165,10 +165,10 @@ export function neighbor(
 
 // ---- 欄どうしの Pane border（#18）----
 //
-// Pane border は、割合を持つ節（server/layout.go の layoutNode）。B 側の左上の葉の欄 id で指す（serve と同じ。
+// Pane border は、割合を持つ節（core/internal/server/layout.go の layoutNode）。B 側の左上の葉の欄 id で指す（serve と同じ。
 // 木のどの葉も、ちょうど 1 つの節の「B 側の左上」になるので一意で、ほかの欄を分けても変わらない）。
 
-/** 欄を分けるときの、分けた後の欄の最小の大きさ（端末の列と行）。server/layout.go の minSplitCols・minSplitRows と同じ。 */
+/** 欄を分けるときの、分けた後の欄の最小の大きさ（端末の列と行）。core/internal/server/layout.go の minSplitCols・minSplitRows と同じ。 */
 const MIN_COLS = 20;
 const MIN_ROWS = 5;
 /** 欄の大きさが分からないときの、割合の下限と上限（serve の fallbackRatioMin・fallbackRatioMax と同じ）。 */

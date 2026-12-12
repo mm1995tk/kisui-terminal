@@ -128,7 +128,7 @@ const isEmojiSelector = (c: string | undefined): boolean =>
 
 /**
  * 見えない字か、文字の向きを変える字を含むか（決まりは、ここだけに書く。contextCommands.ts も使う。Go の
- * cmd/kisui/workspace_context.go の unsafeContextText と、殻の workspace_context.rs の has_hidden も同じ決まり）。
+ * core/cmd/kisui/workspace_context.go の unsafeContextText と、殻の workspace_context.rs の has_hidden も同じ決まり）。
  * 見えない字は、書式の字（Unicode の Cf。ゼロ幅の字・タグ文字・向きの印・U+202A〜U+202E・U+2066〜U+2069 など）、
  * 行・段落の区切り（Zl・Zp）、既定で表示しない字（Default_Ignorable_Code_Point。異体字セレクタ・ハングルのフィラーなど）。
  * ただし絵文字に要る 2 つは、見える字の直後に 1 つだけ書ける：絵文字か文字かの出し方を選ぶ字（U+FE0E・U+FE0F）と、

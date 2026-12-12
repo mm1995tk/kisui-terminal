@@ -1,6 +1,6 @@
 //! `config.local.toml` の一覧（`[[gui.machines]]`・`[[db.connections]]`）の項目を、Window から 1 件ずつ足す・変える・消す。
 //!
-//! 一覧は、読むときに項目ごとに重なる（マシンは ssh の行き先、DB の接続は名前。config.rs と kisui の `config/db.go`）。
+//! 一覧は、読むときに項目ごとに重なる（マシンは ssh の行き先、DB の接続は名前。config.rs と kisui の `core/internal/config/db.go`）。
 //! そこで Window は、自分が持つ項目だけを `config.local.toml` に書けばよく、`config.toml`（home-manager が読み取り専用で置くことがある）は
 //! 読むだけで、書かない。ここは、その「1 件を書く」処理を、一覧の種類によらない形で持つ。
 //!
@@ -14,7 +14,7 @@
 //!   書いてある形のまま書く。一覧が無ければ `[[gui.machines]]` の形で作る。
 //!   項目を消すと、見出しのすぐ上に続けて書いたコメントは項目と一緒に消える。空の行で離したコメントは残す。
 //! - **書く前の確かめ**：書き換えたあとの中身を `check` に渡し、Err なら書かない。マシンは [`edit_machines`] が、Window の読み込み（config.rs）と
-//!   同じ確かめを通す（間違いのある設定を書くと、次の起動で Window が出ないため）。DB の接続の中身を確かめるのは kisui（`config/db.go`）なので、
+//!   同じ確かめを通す（間違いのある設定を書くと、次の起動で Window が出ないため）。DB の接続の中身を確かめるのは kisui（`core/internal/config/db.go`）なので、
 //!   Window から DB の接続を書く側（config_db.rs）が、同じ結果になる確かめを `check` に渡す。
 //!
 //! 呼ぶのは、Window でマシンを足す・名前を変える・外す・ターミナルの始め方（`start_dir`・`shell`。#485）を変える処理（[`edit_machine`]。Tauri のコマンド `config_machine_edit`）と、

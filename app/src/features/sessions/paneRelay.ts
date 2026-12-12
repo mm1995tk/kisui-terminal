@@ -57,7 +57,7 @@ export interface LocalGate {
 
 /**
  * マシン from のペイン pane を、相手の serve に名乗る名前。serve は、この名前のペインが作ったペインと、その先にだけ届かせる
- * （server/panereach.go）。どの serve のペインかは、Window が from の接続から決める（頼みの通知に書いてあっても使わない）。
+ * （core/internal/server/panereach.go）。どの serve のペインかは、Window が from の接続から決める（頼みの通知に書いてあっても使わない）。
  * serverId は serve が自分で言う値なので、ssh 先の serve は、ほかのマシンの serverId を言える。だから、ssh 先のマシン from の
  * serverId が、つないでいるほかのマシンのものと同じなら、名乗らない（ほかのマシンのペインになりすませないように、どこにも
  * 届かせない）。手元の PC の serve は信頼するので、いつも名乗る。from がつながっていない・pane が無い（古い serve）ときも名乗らない。
