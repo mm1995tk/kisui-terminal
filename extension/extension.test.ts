@@ -1075,7 +1075,10 @@ test("page.js は、ほかの拡張機能がこちらの包みを呼び戻して
 });
 
 test("Firefox の id は kisui-terminal の受け口が許すものと同じ", () => {
-  const rs = readFileSync(join(dir, "../ui/gui/src-tauri/src/passkey.rs"), "utf8");
+  const rs = readFileSync(
+    join(dir, "../ui/gui/src-tauri/src/passkey.rs"),
+    "utf8",
+  );
   const id = rs.match(/FIREFOX_EXTENSION_ID: &str = "([^"]+)"/)![1];
   assert.equal(base.browser_specific_settings.gecko.id, id);
 });
