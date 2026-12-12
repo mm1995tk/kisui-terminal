@@ -111,12 +111,16 @@ const ALLOWED_ATTRIBUTES = new Set(
 
 /** 絵は TreeIconView で innerHTML に入るので、動くものや外を指すものを含む絵は断る。当たれば理由を返す */
 function unsafe(body: string): string | undefined {
-  for (const m of body.matchAll(/<\s*([a-z][\w:-]*)/gi))
+  const elements = [...body.matchAll(/<\s*([a-z][\w:-]*)/gi)];
+  for (const m of elements)
     if (!ALLOWED_ELEMENTS.has(m[1].toLowerCase())) return `<${m[1]}>`;
   // 引用符の中の > でタグが終わったと見なさないよう、引用符の中は飛ばす
-  for (const tag of body.matchAll(
-    /<\s*[a-z][\w:-]*((?:"[^"]*"|'[^']*'|[^"'>])*)>/gi,
-  ))
+  const tags = [
+    ...body.matchAll(/<\s*[a-z][\w:-]*((?:"[^"]*"|'[^']*'|[^"'>])*)>/gi),
+  ];
+  // 引用符が閉じないタグは上で拾えず、属性を見られないので、要素の数と合わなければ断る
+  if (tags.length !== elements.length) return "閉じない引用符";
+  for (const tag of tags)
     for (const a of tag[1].matchAll(/([^\s/"'=<>]+)\s*=/g))
       if (!ALLOWED_ATTRIBUTES.has(a[1].toLowerCase())) return `${a[1]}= の属性`;
   // 値の中の CSS のエスケープ（u\72l( で url( になる）と image-set() も、外を指せるので断る
