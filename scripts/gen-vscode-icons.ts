@@ -113,11 +113,16 @@ const ALLOWED_ATTRIBUTES = new Set(
 function unsafe(body: string): string | undefined {
   for (const m of body.matchAll(/<\s*([a-z][\w:-]*)/gi))
     if (!ALLOWED_ELEMENTS.has(m[1].toLowerCase())) return `<${m[1]}>`;
-  for (const tag of body.matchAll(/<\s*[a-z][\w:-]*([^>]*)>/gi))
+  // 引用符の中の > でタグが終わったと見なさないよう、引用符の中は飛ばす
+  for (const tag of body.matchAll(
+    /<\s*[a-z][\w:-]*((?:"[^"]*"|'[^']*'|[^"'>])*)>/gi,
+  ))
     for (const a of tag[1].matchAll(/([^\s/"'=<>]+)\s*=/g))
       if (!ALLOWED_ATTRIBUTES.has(a[1].toLowerCase())) return `${a[1]}= の属性`;
   // 値の中の CSS のエスケープ（u\72l( で url( になる）と image-set() も、外を指せるので断る
   if (body.includes("\\")) return "\\";
+  // innerHTML は値の中の文字参照（&#117; で u）を戻してから CSS に渡すので、& も断る
+  if (body.includes("&")) return "&";
   if (/image-set/i.test(body)) return "image-set";
   // 属性の前の区切りは空白のほか、/ や引用符でもよい（HTML の構文）
   if (/[\s/"']on[a-z]+\s*=/i.test(body)) return "on… の属性";
