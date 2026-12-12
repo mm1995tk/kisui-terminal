@@ -5,7 +5,7 @@ package server
 //
 // 作り：
 //   - 強めてよいかは設定が決める：権限（[db.permissions.<名前>]）の elevate-to（強めた間に使う権限）と
-//     elevate-max（一度に強められる時間の上限）。2 つを書いていない権限は強められない（config/dbperm.go）。
+//     elevate-max（一度に強められる時間の上限）。2 つを書いていない権限は強められない（core/internal/config/dbperm.go）。
 //   - 強めた状態（どの接続の変種の、誰の権限を、いつまで）は、ここ（dbManager.elevations）のメモリだけに持つ。
 //     ファイルにも、kisui serve の引き継ぎにも渡さない：kisui serve が止まる・引き継がれると、元の権限に戻る。
 //   - 権限の判定は今までどおり 1 か所（dbManager.access → config.DBConnection.Access）。強めている間は、その前に

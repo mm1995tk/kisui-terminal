@@ -376,17 +376,17 @@ type dbQueryParams struct {
 	dbLogin
 	SQL     string `json:"sql"`
 	MaxRows int    `json:"maxRows"`
-	// Offset は、前に実行した結果の続きのページ（#373）。0 より大きければ、SQL を包んで（internal/db の wrap.go）、
+	// Offset は、前に実行した結果の続きのページ（#373）。0 より大きければ、SQL を包んで（core/internal/db の wrap.go）、
 	// その行数の後から読む。
 	Offset int `json:"offset"`
 	// OrderBy は、結果の列の位置（1 が最初の列）での並べ替え（#377）。0 か省けば並べ替えない。Desc は降順。
-	// SQL を包んで ORDER BY を付ける（internal/db の wrap.go）ので、全部の行が並び、offset のページもその順になる。
+	// SQL を包んで ORDER BY を付ける（core/internal/db の wrap.go）ので、全部の行が並び、offset のページもその順になる。
 	OrderBy int  `json:"orderBy"`
 	Desc    bool `json:"desc"`
 	// Rerun は、前に実行した SQL を読み直すだけの実行（ページ・並べ替え・並べ替えをやめる）。履歴に残さない。
 	Rerun bool `json:"rerun"`
 	// Schema は、スキーマを書かない名前を先に探すスキーマ（#378。DB のタブで選んだもの）。省くか "" なら、DB の既定のまま。
-	// ログインは 1 つの文ごとなので、実行のたびに設定する（internal/db の QueryOptions.Schema）。
+	// ログインは 1 つの文ごとなので、実行のたびに設定する（core/internal/db の QueryOptions.Schema）。
 	Schema string `json:"schema"`
 }
 

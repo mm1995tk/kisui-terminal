@@ -594,7 +594,7 @@ mod tests {
         }
     }
 
-    /// kisui（config/db_window_test.go）と同じ例で、同じ間違いになる。
+    /// kisui（core/internal/config/db_window_test.go）と同じ例で、同じ間違いになる。
     #[test]
     fn same_problems_as_kisui() {
         #[derive(Deserialize)]

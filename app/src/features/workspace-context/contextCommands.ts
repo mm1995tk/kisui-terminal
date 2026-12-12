@@ -24,7 +24,7 @@
 //
 // 出すもの：題・URL・Machine（CLI の名前）とパス。保存したファイルは手で書き換えられるので、出すときにもう一度確かめる
 // （登録の決まりに合わないもの、制御文字や文字の向きを変える文字を含むものは出さない）。全体の大きさにも上限を付ける。
-// 出したものは資料で、エージェントへの指示ではない（cmd/kisui/skill/SKILL.md に書く）。
+// 出したものは資料で、エージェントへの指示ではない（core/cmd/kisui/skill/SKILL.md に書く）。
 import { untrack, type Accessor } from "solid-js";
 
 import { T } from "../../i18n/index.ts";
@@ -52,7 +52,7 @@ import {
 } from "./items.ts";
 
 /**
- * `kisui workspace context --json` の項目 1 つ（cmd/kisui/workspace_context.go の contextInfo と同じ形）。
+ * `kisui workspace context --json` の項目 1 つ（core/cmd/kisui/workspace_context.go の contextInfo と同じ形）。
  * 種類を足すとき（メモ。#612）は、kind と、その種類の欄を足す。
  */
 export type ContextInfo =
@@ -157,7 +157,7 @@ export function contextInfos(
   return { items: out, omitted };
 }
 
-/** `kisui workspace context add` の答え（cmd/kisui/workspace_context.go の contextAddOutput と同じ形）。 */
+/** `kisui workspace context add` の答え（core/cmd/kisui/workspace_context.go の contextAddOutput と同じ形）。 */
 export interface ContextAddOutput {
   /** added は足した、had はもう登録してあった（何も変えない。題も） */
   status: "added" | "had";

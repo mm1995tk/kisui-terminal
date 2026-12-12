@@ -38,7 +38,7 @@ import {
 import type { Row } from "../rows.ts";
 import type { Tabs } from "./controller.ts";
 
-/** `kisui tab list --json` の 1 つ（cmd/kisui/tab.go の tabInfo と同じ形）。 */
+/** `kisui tab list --json` の 1 つ（core/cmd/kisui/tab.go の tabInfo と同じ形）。 */
 export interface TabInfo {
   id: string;
   name: string;

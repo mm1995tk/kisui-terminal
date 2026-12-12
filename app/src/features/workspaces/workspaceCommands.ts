@@ -37,7 +37,7 @@ import type { Row } from "./rows.ts";
 import type { Tabs } from "./tabs/controller.ts";
 import type { Workspaces } from "./controller.ts";
 
-/** `kisui workspace list --json` の 1 つ（cmd/kisui/workspace.go の workspaceInfo と同じ形）。 */
+/** `kisui workspace list --json` の 1 つ（core/cmd/kisui/workspace.go の workspaceInfo と同じ形）。 */
 export interface WorkspaceInfo {
   id: string;
   name: string;

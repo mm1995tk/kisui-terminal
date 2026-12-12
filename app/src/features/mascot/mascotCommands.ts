@@ -11,7 +11,7 @@ import {
 } from "../commands/windowRun.ts";
 import type { MascotStore } from "./mascotStore.ts";
 
-/** `kisui mascot list --json` の答え（cmd/kisui/global.go の mascotList と同じ形）。 */
+/** `kisui mascot list --json` の答え（core/cmd/kisui/global.go の mascotList と同じ形）。 */
 export interface MascotListInfo {
   /** 今選んでいるキャラクターの名前。選んでいなければ null */
   current: string | null;

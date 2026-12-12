@@ -26,7 +26,7 @@ import {
 } from "../workspaces/tabs/tabCommands.ts";
 import type { Proxy, ProxyFail, ProxySubject } from "./controller.ts";
 
-/** `kisui proxy` の答え（cmd/kisui/proxywin.go の proxyState と同じ形）。 */
+/** `kisui proxy` の答え（core/cmd/kisui/proxywin.go の proxyState と同じ形）。 */
 export interface ProxyStateInfo {
   /** 指した Tab の id */
   id: string;

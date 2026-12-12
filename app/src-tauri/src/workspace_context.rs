@@ -143,7 +143,7 @@ fn is_emoji_selector(c: char) -> bool {
     c == '\u{fe0e}' || c == '\u{fe0f}'
 }
 
-/// 見えない字を含むか（画面の items.ts の hasHidden と、cmd/kisui/workspace_context.go の hiddenContextText と同じ決まり）。
+/// 見えない字を含むか（画面の items.ts の hasHidden と、core/cmd/kisui/workspace_context.go の hiddenContextText と同じ決まり）。
 /// 見えない字は、確認の欄に出ない文を、あとで Workspace context を読むエージェントに渡せるので、覚えない。
 /// ただし絵文字に要る 2 つは、見える字の直後に 1 つだけ書ける：U+FE0E・U+FE0F と、ゼロ幅の接合子（U+200D。
 /// 見える字のあとの U+FE0E・U+FE0F のあとにも書ける）。

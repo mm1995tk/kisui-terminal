@@ -221,7 +221,7 @@ fn remote_script(version: &str, tool: &str, expected: &str) -> String {
             "set -eu; ",
             "d=\"$HOME/{dir}\"; ",
             "mkdir -p \"$d\"; ",
-            // umask 002 のホストでもグループとほかの人が書けないようにする（kisui serve の版によらないフォルダ `current` の確かめ。server/current.go）。
+            // umask 002 のホストでもグループとほかの人が書けないようにする（kisui serve の版によらないフォルダ `current` の確かめ。core/internal/server/current.go）。
             // 直せなくても入れる処理は続ける（そのときは serve が版によらないフォルダを使わず、版ごとのフォルダを渡す）
             "chmod go-w \"$d\" \"${{d%/*}}\" 2>/dev/null || true; ",
             "t=\"$d/.{tool}.$$\"; ",

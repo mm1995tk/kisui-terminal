@@ -82,7 +82,7 @@
           shjNightly = shijimi-editor-nightly.packages.${system}.shj-nightly;
 
           # kisui（GUI のサーバー。kisui serve / kisui attach）。安定版と nightly 版は同じプログラムで、
-          # channel だけが違う（設定とソケットの置き場を shj と shj-nightly に合わせる。internal/buildinfo）
+          # channel だけが違う（設定とソケットの置き場を shj と shj-nightly に合わせる。core/internal/buildinfo）
           mkKisui =
             {
               channel ? "",
@@ -267,7 +267,7 @@
             go-test = kisuiDrv.overrideAttrs (_: {
               pname = "kisui-go-test";
               # bashInteractive は readline 付きの bash（シェルの包みの幅のテストが使う）。zsh は包みの PTY のテストが使う
-              # postgresql と mysql84 は、DB に接続するテスト（internal/db/dbtest）が手元に立てるサーバー
+              # postgresql と mysql84 は、DB に接続するテスト（core/internal/db/dbtest）が手元に立てるサーバー
               nativeCheckInputs = [
                 pkgs.git
                 pkgs.bashInteractive

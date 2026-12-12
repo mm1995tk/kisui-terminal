@@ -1097,7 +1097,7 @@ export interface GwsTab {
 
 /**
  * ペイン 1 つを、マシンをまたいで見分ける名前（serve の paneOrigin）。ペインの中のコマンドが届くペインの範囲を、serve が
- * これで決める（頼んだペインが作ったペインと、その先。server/panereach.go）。
+ * これで決める（頼んだペインが作ったペインと、その先。core/internal/server/panereach.go）。
  */
 export interface PaneOrigin {
   /** そのペインの serve の serverId。無ければ、受け取った serve 自身 */

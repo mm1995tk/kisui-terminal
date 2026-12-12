@@ -39,10 +39,10 @@ const EVENT_LOAD_FAILED: &str = "browser-load-failed";
 const EVENT_LOAD_CLEARED: &str = "browser-load-cleared";
 
 /// 通信を記録するプロキシ（`kisui serve` の proxy.*。Go の proxy パッケージ。#409）が、行き先につながらなかったときの
-/// 502 に付ける、理由のヘッダー（proxy/failure.go の FailureHeader）。値は Reason の名前（kebab-case）。
+/// 502 に付ける、理由のヘッダー（core/internal/proxy/failure.go の FailureHeader）。値は Reason の名前（kebab-case）。
 #[cfg_attr(not(any(target_os = "linux", target_os = "macos")), allow(dead_code))]
 pub const PROXY_FAILURE_HEADER: &str = "X-Kisui-Proxy-Error";
-/// 同じ 502 に付ける、詳しい文のヘッダー（proxy/failure.go の FailureDetailHeader）。値は Go のエラーの文で、
+/// 同じ 502 に付ける、詳しい文のヘッダー（core/internal/proxy/failure.go の FailureDetailHeader）。値は Go のエラーの文で、
 /// 表示できる ASCII だけ・長さは core/internal/proxy/failure.go の maxFailureDetail（300 バイト）まで。画面に出す説明に使う。
 #[cfg_attr(not(any(target_os = "linux", target_os = "macos")), allow(dead_code))]
 pub const PROXY_FAILURE_DETAIL_HEADER: &str = "X-Kisui-Proxy-Error-Detail";
@@ -52,7 +52,7 @@ pub const PROXY_FAILURE_DETAIL_HEADER: &str = "X-Kisui-Proxy-Error-Detail";
 const MAX_DETAIL: usize = 300;
 
 /// 失敗の理由の分類。画面は、これで言葉を選ぶ（app/src/features/browser/loadError.ts と同じ名前）。
-/// プロキシ（proxy/failure.go の failureReason）も、同じ名前を使う。
+/// プロキシ（core/internal/proxy/failure.go の failureReason）も、同じ名前を使う。
 #[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
 pub enum Reason {

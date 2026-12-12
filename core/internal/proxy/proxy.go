@@ -2,7 +2,7 @@
 //
 // HTTP のプロキシとして待ち受ける。HTTPS（CONNECT）は、自前の認証局（CA）で行き先の証明書をその場で作って
 // 間に入り、要求と応答を読む。行き先の証明書は、このプロキシが OS の認証局で確かめる（正しくなければ 502 を返す）。
-// `kisui serve` が、通すと決めたタブごとに 1 つ動かし（server/proxy.go）、`kisui proxy` が単独で動かす。
+// `kisui serve` が、通すと決めたタブごとに 1 つ動かし（core/internal/server/proxy.go）、`kisui proxy` が単独で動かす。
 // 行き先へは、直接つなぐ（このプロセスの HTTPS_PROXY などは見ない。自分自身に戻る輪を作らないため）。
 package proxy
 
