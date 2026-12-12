@@ -35,12 +35,29 @@ function prefixIds(body: string, prefix: string): string {
   return out;
 }
 
+/** 絵は TreeIconView で innerHTML に入るので、動くものや外を指すものを含む絵は断る。当たれば理由を返す */
+function unsafe(body: string): string | undefined {
+  if (/<script/i.test(body)) return "<script>";
+  if (/<foreignObject/i.test(body)) return "<foreignObject>";
+  if (/\son[a-z]+\s*=/i.test(body)) return "on… の属性";
+  if (/javascript:/i.test(body)) return "javascript:";
+  for (const m of body.matchAll(/href\s*=\s*"([^"]*)"/gi))
+    if (!m[1].startsWith("#")) return `href="${m[1]}"`;
+  return undefined;
+}
+
 const missing: string[] = [];
+const rejected: string[] = [];
 const lines: string[] = [];
 for (const name of allIconNames()) {
   const icon = set.icons[name];
   if (!icon) {
     missing.push(name);
+    continue;
+  }
+  const bad = unsafe(icon.body);
+  if (bad !== undefined) {
+    rejected.push(`${name}（${bad}）`);
     continue;
   }
   const w = icon.width ?? set.width ?? 16;
@@ -52,6 +69,10 @@ for (const name of allIconNames()) {
 }
 if (missing.length > 0) {
   console.error(`gen-vscode-icons: icons.json にない絵: ${missing.join(", ")}`);
+  process.exit(1);
+}
+if (rejected.length > 0) {
+  console.error(`gen-vscode-icons: 危ないものを含む絵: ${rejected.join(", ")}`);
   process.exit(1);
 }
 
