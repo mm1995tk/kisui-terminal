@@ -59,10 +59,66 @@ const ALLOWED_ELEMENTS = new Set(
   ].map((e) => e.toLowerCase()),
 );
 
+/** 絵に使ってよい属性。style のように CSS を書ける属性は入れない（CSS の関数やエスケープで外を指せるので） */
+const ALLOWED_ATTRIBUTES = new Set(
+  [
+    "class",
+    "clip-path",
+    "clip-rule",
+    "color-interpolation-filters",
+    "cx",
+    "cy",
+    "d",
+    "fill",
+    "fill-opacity",
+    "fill-rule",
+    "filter",
+    "fx",
+    "fy",
+    "gradientTransform",
+    "gradientUnits",
+    "height",
+    "href",
+    "id",
+    "mask",
+    "offset",
+    "opacity",
+    "points",
+    "r",
+    "rx",
+    "ry",
+    "stdDeviation",
+    "stop-color",
+    "stop-opacity",
+    "stroke",
+    "stroke-dasharray",
+    "stroke-linecap",
+    "stroke-linejoin",
+    "stroke-miterlimit",
+    "stroke-opacity",
+    "stroke-width",
+    "transform",
+    "viewBox",
+    "width",
+    "x",
+    "x1",
+    "x2",
+    "y",
+    "y1",
+    "y2",
+  ].map((a) => a.toLowerCase()),
+);
+
 /** 絵は TreeIconView で innerHTML に入るので、動くものや外を指すものを含む絵は断る。当たれば理由を返す */
 function unsafe(body: string): string | undefined {
   for (const m of body.matchAll(/<\s*([a-z][\w:-]*)/gi))
     if (!ALLOWED_ELEMENTS.has(m[1].toLowerCase())) return `<${m[1]}>`;
+  for (const tag of body.matchAll(/<\s*[a-z][\w:-]*([^>]*)>/gi))
+    for (const a of tag[1].matchAll(/([^\s/"'=<>]+)\s*=/g))
+      if (!ALLOWED_ATTRIBUTES.has(a[1].toLowerCase())) return `${a[1]}= の属性`;
+  // 値の中の CSS のエスケープ（u\72l( で url( になる）と image-set() も、外を指せるので断る
+  if (body.includes("\\")) return "\\";
+  if (/image-set/i.test(body)) return "image-set";
   // 属性の前の区切りは空白のほか、/ や引用符でもよい（HTML の構文）
   if (/[\s/"']on[a-z]+\s*=/i.test(body)) return "on… の属性";
   if (/javascript:/i.test(body)) return "javascript:";
