@@ -4,10 +4,11 @@
 // 開いたフォルダの行は、中身をスクロールしている間だけ上に固定する（D3）。そのために行を親子の要素に組む。
 // 行にフォーカスがあるときは shj のファイルツリーと同じキーで動かせる（#13。割り当ては keys.ts）。
 import { T } from "../../../../i18n/index.ts";
-import { Index, Match, onCleanup, Show, Switch, type JSX } from "solid-js";
+import { Index, onCleanup, Show, type JSX } from "solid-js";
 
 import { openKeyList } from "../../commands/KeyListDialog.tsx";
 import { InlineInput } from "../../../components/InlineInput.tsx";
+import { VSCODE_ICONS } from "./vscodeIcons.gen.ts";
 import {
   iconFor,
   type TreeIcon,
@@ -399,61 +400,18 @@ function Guides(props: { depth: number }): JSX.Element {
   );
 }
 
-/** ファイルとフォルダのアイコン。形はモックの SVG。 */
+/** ファイルとフォルダのアイコン。絵は vscode-icons（vscodeIcons.gen.ts）。表に無い名前なら素のファイルの絵。 */
 export function TreeIconView(props: { icon: TreeIcon }): JSX.Element {
+  const icon = () =>
+    VSCODE_ICONS[props.icon.name] ?? VSCODE_ICONS["default-file"];
   return (
     <svg
       class="tree-icon"
       width="16"
       height="16"
-      viewBox="0 0 16 16"
+      viewBox={icon()?.viewBox}
       aria-hidden="true"
-    >
-      <Switch
-        fallback={
-          <>
-            <path
-              d="M3 1.5h6.5l3.5 3.5v9.5h-10z"
-              fill="none"
-              stroke={props.icon.color}
-              stroke-width="1.2"
-            />
-            <Show
-              when={props.icon.label}
-              fallback={
-                <path
-                  d="M5.5 8h5M5.5 10.5h5"
-                  stroke={props.icon.color}
-                  stroke-width="1.2"
-                />
-              }
-            >
-              <text
-                x="8"
-                y="12"
-                text-anchor="middle"
-                font-size={(props.icon.label?.length ?? 0) > 2 ? "4.2" : "5.5"}
-                font-weight="700"
-                fill={props.icon.color}
-                font-family="sans-serif"
-              >
-                {props.icon.label}
-              </text>
-            </Show>
-          </>
-        }
-      >
-        <Match when={props.icon.kind === "folder"}>
-          <path d="M1.5 3h4.5l1.5 1.5h7v8.5h-13z" fill={props.icon.color} />
-        </Match>
-        <Match when={props.icon.kind === "folder-open"}>
-          <path
-            d="M1.5 3h4.5l1.5 1.5h6v2h-9.5l-2.5 6.5z"
-            fill={props.icon.color}
-          />
-          <path d="M4 7h11l-2.5 6h-11z" fill="#9dbbd8" />
-        </Match>
-      </Switch>
-    </svg>
+      innerHTML={icon()?.body ?? ""}
+    />
   );
 }

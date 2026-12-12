@@ -321,3 +321,5 @@ nix flake check        # CI が回す検査を全部（整形・go test・ビル
 ## ライセンス
 
 MIT
+
+ファイルツリーのアイコンは [vscode-icons](https://github.com/vscode-icons/vscode-icons) のもので、ライセンスは [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) です（`app/src/assets/vscode-icons-LICENSE.txt`）。
