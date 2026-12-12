@@ -82,7 +82,7 @@
           shjNightly = shijimi-editor-nightly.packages.${system}.shj-nightly;
 
           # kisui（GUI のサーバー。kisui serve / kisui attach）。安定版と nightly 版は同じプログラムで、
-          # channel だけが違う（設定とソケットの置き場を shj と shj-nightly に合わせる。core/internal/buildinfo）
+          # channel だけが違う（設定とソケットの置き場を shj と shj-nightly に合わせる。core/buildinfo）
           mkKisui =
             {
               channel ? "",
@@ -94,12 +94,12 @@
               pwd = ./.;
               src = ./.;
               modules = ./gomod2nix.toml;
-              subPackages = [ "core/cmd/kisui" ];
+              subPackages = [ "cmd/kisui" ];
               CGO_ENABLED = 0;
               ldflags = [
-                "-X github.com/mm1995tk/kisui-terminal/core/internal/buildinfo.Version=${version}"
-                "-X github.com/mm1995tk/kisui-terminal/core/internal/buildinfo.Commit=${commit}"
-                "-X github.com/mm1995tk/kisui-terminal/core/internal/buildinfo.Channel=${channel}"
+                "-X github.com/mm1995tk/kisui-terminal/core/buildinfo.Version=${version}"
+                "-X github.com/mm1995tk/kisui-terminal/core/buildinfo.Commit=${commit}"
+                "-X github.com/mm1995tk/kisui-terminal/core/buildinfo.Channel=${channel}"
               ];
               meta = {
                 description = "kisui, the server of kisui-terminal";
@@ -199,7 +199,7 @@
           };
 
           # GUI を開発用に起動する（tauri dev）。リポジトリのどこからでも nix run .#dev で動く。
-          # devShell の中なら、根で go build -o target/dev/kisui ./core/cmd/kisui と npm run tauri dev と同じ
+          # devShell の中なら、根で go build -o target/dev/kisui ./cmd/kisui と npm run tauri dev と同じ
           apps.dev = flake-utils.lib.mkApp {
             drv = pkgs.writeShellApplication {
               name = "dev";
@@ -216,7 +216,7 @@
                   fi
                   # GUI をつなぐ kisui（同梱の代わり）。GUI は SHIJIMI_KISUI を先に見る（locate.rs）。
                   # 欄の中の shj は PATH のもの
-                  go build -o target/dev/kisui ./core/cmd/kisui
+                  go build -o target/dev/kisui ./cmd/kisui
                   export SHIJIMI_KISUI="$PWD/target/dev/kisui"
                   exec npm run tauri dev -- "$@"
                 ' dev "$@"
@@ -267,7 +267,7 @@
             go-test = kisuiDrv.overrideAttrs (_: {
               pname = "kisui-go-test";
               # bashInteractive は readline 付きの bash（シェルの包みの幅のテストが使う）。zsh は包みの PTY のテストが使う
-              # postgresql と mysql84 は、DB に接続するテスト（core/internal/db/dbtest）が手元に立てるサーバー
+              # postgresql と mysql84 は、DB に接続するテスト（core/db/dbtest）が手元に立てるサーバー
               nativeCheckInputs = [
                 pkgs.git
                 pkgs.bashInteractive
