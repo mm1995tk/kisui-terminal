@@ -1,8 +1,8 @@
 # デザインシステムの基礎（Window の画面）
 
-kisui-terminal の Dialog（`app/src/`）の、共通の色・余白・字・状態と、共通の部品の使い方の決まり。#315 で作った（親は #312）。
+kisui-terminal の Dialog（`ui/gui/src/`）の、共通の色・余白・字・状態と、共通の部品の使い方の決まり。#315 で作った（親は #312）。
 
-- 基準は実装。値は `app/src/ui/styles/tokens.css`、部品は `app/src/ui/components/` にあり、アプリと Storybook（[storybook.md](storybook.md)）は同じものを読む。見本だけの部品は作らない。
+- 基準は実装。値は `ui/gui/src/ui/styles/tokens.css`、部品は `ui/gui/src/ui/components/` にあり、アプリと Storybook（[storybook.md](storybook.md)）は同じものを読む。見本だけの部品は作らない。
 - この文書は、実装に書けないこと（何に使うか・使わないか・意味）を持つ。値そのものは書き写さない（`tokens.css` と Storybook の `styles/Tokens` を見る）。
 - 画面全体の点検の結果と、画面をまたぐ共通ルールは [ui-ux-review.md](ui-ux-review.md)（#306）。まだ決まっていないことは、下の「#306 との対応」に「未確定」と書き、今の見た目と手順のまま残す（案は ui-ux-review.md の 5 章）。
 
@@ -210,7 +210,7 @@ Dialog と知らせの下のボタンは `Button` を使う（`button` に CSS �
 
 | テスト                              | 見張ること                                                                                                     |
 | ----------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `app/src/ui/styles/tokens.test.ts`  | `tokens.css` のどの値にも説明と見出しがあり、名前が重ならず、読む名前がある。`card.css`・`button.css` が色を直に書かず、パレットを直に読まず、無い名前を読まない |
-| `app/src/ui/components/cardHeight.test.ts` | Dialog の高さの決め方（上の「Dialog の枠」の「高さ」）。中身の段の `flex-basis` が `auto` で、Dialog の高さを書き替える CSS が Workspace switcher のほかに無い。`status` の段が動かず、できなかった理由（`CardError`）を `status` に渡している |
-| `app/src/ui/main-window/cssOrder.test.ts` | メインウィンドウの CSS の並び（`button.css` を足した）                                                  |
-| `app/src/features/commands/placeKeys.test.ts`・`app/src/ui/main-window/workspaces/switcherKey.test.ts`・`app/src/ui/main-window/tab-window/dbWindowKey.test.ts`・`app/src/features/db/connectionForm.test.ts` | 共通フッタの中身（`switcherFooter`・`dbWindowFooter`・`dbPickerFooter`。前の決まりの Dialog は `basicHints`）。Key footer に出す項目と `?` の一覧の表のキーを、その状態の Dialog のキーの判定が受けること。表の操作が、どこかの状態で Key footer に出ること |
+| `ui/gui/src/ui/styles/tokens.test.ts`  | `tokens.css` のどの値にも説明と見出しがあり、名前が重ならず、読む名前がある。`card.css`・`button.css` が色を直に書かず、パレットを直に読まず、無い名前を読まない |
+| `ui/gui/src/ui/components/cardHeight.test.ts` | Dialog の高さの決め方（上の「Dialog の枠」の「高さ」）。中身の段の `flex-basis` が `auto` で、Dialog の高さを書き替える CSS が Workspace switcher のほかに無い。`status` の段が動かず、できなかった理由（`CardError`）を `status` に渡している |
+| `ui/gui/src/ui/main-window/cssOrder.test.ts` | メインウィンドウの CSS の並び（`button.css` を足した）                                                  |
+| `ui/gui/src/features/commands/placeKeys.test.ts`・`ui/gui/src/ui/main-window/workspaces/switcherKey.test.ts`・`ui/gui/src/ui/main-window/tab-window/dbWindowKey.test.ts`・`ui/gui/src/features/db/connectionForm.test.ts` | 共通フッタの中身（`switcherFooter`・`dbWindowFooter`・`dbPickerFooter`。前の決まりの Dialog は `basicHints`）。Key footer に出す項目と `?` の一覧の表のキーを、その状態の Dialog のキーの判定が受けること。表の操作が、どこかの状態で Key footer に出ること |

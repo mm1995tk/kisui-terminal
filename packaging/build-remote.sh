@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds the kisui that the GUI installs on a remote machine over ssh
-# (app/src-tauri/src/install.rs), puts it with the shj it ships with into OUT_DIR, and
+# (ui/gui/src-tauri/src/install.rs), puts it with the shj it ships with into OUT_DIR, and
 # writes a SHA256SUMS of them. They are attached to the GUI's Release.
 #
 #   packaging/build-remote.sh VERSION SHJ_DIR OUT_DIR

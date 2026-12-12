@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# 同梱した公開サフィックスの一覧（app/src-tauri/assets/public_suffix_list.dat）を、publicsuffix.org の最新のものに置き換える。
-# 殻（app/src-tauri/src/public_suffix.rs）がこれを埋め込み、`[gui.browser] passkey_sites` の `.com` のような項目を断るのに使う。
+# 同梱した公開サフィックスの一覧（ui/gui/src-tauri/assets/public_suffix_list.dat）を、publicsuffix.org の最新のものに置き換える。
+# 殻（ui/gui/src-tauri/src/public_suffix.rs）がこれを埋め込み、`[gui.browser] passkey_sites` の `.com` のような項目を断るのに使う。
 # 一覧は publicsuffix.org の URL からだけ取る（一覧の先頭のコメントがそう頼んでいる）。
 # 置き換えたら cargo test を通してからコミットする（CONTRIBUTING.md の「Updating the Public Suffix List」）。
 # 毎日の .github/workflows/update-flake.yml もこれを動かす。
@@ -8,7 +8,7 @@ set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
 url=https://publicsuffix.org/list/public_suffix_list.dat
-dest=app/src-tauri/assets/public_suffix_list.dat
+dest=ui/gui/src-tauri/assets/public_suffix_list.dat
 
 tmp=$(mktemp)
 trap 'rm -f "$tmp"' EXIT

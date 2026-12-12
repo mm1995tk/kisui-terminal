@@ -297,7 +297,7 @@ Workspace switcher と DB のタブの Dialog の下には、今できる操作�
 
 ## 開発
 
-Nix の devShell（Go・gopls・gomod2nix・git・Node.js・Rust。Linux では WebView のライブラリも）を使います。direnv があれば `.envrc` で自動で入ります。コマンドはどれもリポジトリの根で動かします。`go.mod`（サーバーの `kisui`）、`package.json`（Web 画面。ソースは `app/`）、`Cargo.toml`（Tauri の殻 `app/src-tauri` を member に持つ workspace）はどれも根にあります。
+Nix の devShell（Go・gopls・gomod2nix・git・Node.js・Rust。Linux では WebView のライブラリも）を使います。direnv があれば `.envrc` で自動で入ります。コマンドはどれもリポジトリの根で動かします。`go.mod`（サーバーの `kisui`）、`package.json`（Web 画面。ソースは `ui/gui/`）、`Cargo.toml`（Tauri の殻 `ui/gui/src-tauri` を member に持つ workspace）はどれも根にあります。
 
 ```sh
 nix develop
@@ -314,7 +314,7 @@ nix flake check        # CI が回す検査を全部（整形・go test・ビル
 
 `tauri dev` では、ペインの中のターミナルは PATH の `shj` を使います。配るアプリは自分の `shj` を同梱します（`packaging/`）。
 
-置き場：`app/` が Window（`src/` に Solid + TypeScript。中は `ui/`・`features/`・`infrastructure/` に分けています：[docs/design/frontend-structure.md](docs/design/frontend-structure.md)。`src-tauri/` に Tauri の殻）、`cmd/kisui`・`ui/cli`・`core/` が `kisui`（Go）です（`cmd/kisui` は `main` だけ、`ui/cli` はサブコマンド、`core/` はそれが動かす処理。`core/` には `server/`・`attach/`・`relay/`・`proxy/`・`config/` と、kisui が持つ `shj` との取り決め（`ctl/`）・ビルドの情報（`buildinfo/`）・メッセージ（`i18n/`）があり、`core/` の中でだけ使う部品（PTY の `term` など）は `core/internal/` にあります）。`emulator/` は coneko-term を `kisui serve` が動かす wasm に包む Rust です。`docs/design/` は設計の経緯です。
+置き場：`ui/gui/` が Window（`src/` に Solid + TypeScript。中は `ui/`・`features/`・`infrastructure/` に分けています：[docs/design/frontend-structure.md](docs/design/frontend-structure.md)。`src-tauri/` に Tauri の殻）、`cmd/kisui`・`ui/cli`・`core/` が `kisui`（Go）です（`cmd/kisui` は `main` だけ、`ui/cli` はサブコマンド、`core/` はそれが動かす処理。`core/` には `server/`・`attach/`・`relay/`・`proxy/`・`config/` と、kisui が持つ `shj` との取り決め（`ctl/`）・ビルドの情報（`buildinfo/`）・メッセージ（`i18n/`）があり、`core/` の中でだけ使う部品（PTY の `term` など）は `core/internal/` にあります）。`emulator/` は coneko-term を `kisui serve` が動かす wasm に包む Rust です。`docs/design/` は設計の経緯です。
 
 リリースの流れは [docs/releasing.md](docs/releasing.md) にあります。
 
@@ -322,4 +322,4 @@ nix flake check        # CI が回す検査を全部（整形・go test・ビル
 
 MIT
 
-ファイルツリーのアイコンは [vscode-icons](https://github.com/vscode-icons/vscode-icons) のもので、ライセンスは [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) です（`app/src/assets/vscode-icons-LICENSE.txt`）。
+ファイルツリーのアイコンは [vscode-icons](https://github.com/vscode-icons/vscode-icons) のもので、ライセンスは [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) です（`ui/gui/src/assets/vscode-icons-LICENSE.txt`）。

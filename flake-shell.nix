@@ -25,7 +25,7 @@ in
       pkgs.mysql84
       # Web 画面（package.json はリポジトリの根）
       pkgs.nodejs_26
-      # 殻（app/src-tauri。Cargo.toml の workspace はリポジトリの根）
+      # 殻（ui/gui/src-tauri。Cargo.toml の workspace はリポジトリの根）
       pkgs.cargo
       pkgs.rustc
       # emulator（wasm）のリンク

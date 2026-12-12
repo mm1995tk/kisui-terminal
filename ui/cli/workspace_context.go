@@ -21,7 +21,7 @@ import (
 // and allowed gets in (as when they add it with the keys); there is no command
 // that changes or removes an item. The window picks the workspace from the
 // machine that asked and the terminal tab of the pane; no argument chooses one
-// (app/src/features/workspace-context/contextCommands.ts has the rule).
+// (ui/gui/src/features/workspace-context/contextCommands.ts has the rule).
 
 // contextInfo is one item of the answer to "workspace.context". "kisui
 // workspace context --json" prints these as they are, so the names of the
@@ -88,7 +88,7 @@ func emojiSelector(r rune) bool { return r == 0xFE0E || r == 0xFE0F }
 // selectors that choose emoji or text presentation (U+FE0E, U+FE0F), and the
 // zero width joiner (U+200D), which may also follow such a selector that
 // follows a visible character. The window has the same rule (hasHidden in
-// app/src/features/workspace-context/items.ts).
+// ui/gui/src/features/workspace-context/items.ts).
 func hiddenContextText(s string) bool {
 	rs := []rune(s)
 	visible := func(i int) bool { return i >= 0 && !hiddenContext(rs[i]) }

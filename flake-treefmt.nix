@@ -7,7 +7,7 @@ _: {
     enable = true;
     edition = "2021";
   };
-  # app/ の Web 画面（Solid + TypeScript）と、根に置いたその設定。Markdown などには触れない
+  # ui/gui/ の Web 画面（Solid + TypeScript）と、根に置いたその設定。Markdown などには触れない
   programs.prettier = {
     enable = true;
     includes = [
@@ -16,10 +16,10 @@ _: {
       "vite.config.ts"
       ".storybook/*.ts"
       ".storybook/*.tsx"
-      "app/**/*.ts"
-      "app/**/*.tsx"
-      "app/**/*.html"
-      "app/**/*.json"
+      "ui/gui/**/*.ts"
+      "ui/gui/**/*.tsx"
+      "ui/gui/**/*.html"
+      "ui/gui/**/*.json"
       # 外のブラウザの拡張機能
       "extension/*.js"
       "extension/*.mjs"
@@ -33,7 +33,7 @@ _: {
   settings.global.excludes = [
     "gomod2nix.toml"
     "package-lock.json"
-    "app/src-tauri/icons/*"
-    "app/src-tauri/gen/*"
+    "ui/gui/src-tauri/icons/*"
+    "ui/gui/src-tauri/gen/*"
   ];
 }

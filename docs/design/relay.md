@@ -111,7 +111,7 @@ DATA の中身は、relay からは 32 KiB ずつ送る。Dialog からは 64 Ki
 
 ## Dialog の側（#127）
 
-Dialog の Rust の側（`app/src-tauri/src/relay.rs` と `open_url.rs`）の動き。
+Dialog の Rust の側（`ui/gui/src-tauri/src/relay.rs` と `open_url.rs`）の動き。
 
 - **張る時機**：リモートのマシンの localhost 系の URL を初めて開くとき（`open_url_external`）。ssh の起こし方は `kisui attach` と同じ（`connection.rs` の `ssh_command`・askpass・キャッシュの kisui）に、`-o ServerAliveInterval=30 -o ServerAliveCountMax=3` を足したもので、`ssh -T … <マシン> -- sh -c '… exec "$c" relay …'`。目印を待つのは 90 秒まで（ssh の質問に答える時間を含む）。目印が来なければ、ssh の標準エラー出力の最後か、kisui が入っていない（終了コード 97）ことを、URL を開けなかった理由として返す。
 - **使い回し**：`kisui relay` はマシンごとに 1 本。手元の待ち受け（`127.0.0.1` の空きポート）は、マシンと URL のポートの組ごとに 1 つ。どちらも使い回す。待ち受けは全部で 32 個までで、それを超えるポートは開かずに理由を返す（アプリを起動し直すと空く）。URL の host（ループバックか未指定のアドレス・`localhost`・`*.localhost`。`browser-and-proxy.md` の「リモートのマシンの `localhost`」）は、どれも OPEN の host `localhost` にする（前の `ssh -L …:localhost:<ポート>` と同じ）。開く URL は `127.0.0.1:<手元のポート>` に書き換える。待ち受けを Dialog が自分で持つので、空きポートを調べてから ssh に渡すあいだに他に取られる心配が無い。

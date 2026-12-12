@@ -123,7 +123,7 @@ const dbNameMax = 100
 // configuration directory.
 //
 // The lists of the two files are merged entry by entry, by name, as
-// [[gui.machines]] is by ssh destination (app/src-tauri/src/config.rs): an
+// [[gui.machines]] is by ssh destination (ui/gui/src-tauri/src/config.rs): an
 // entry of config.local.toml takes the place of the entry of config.toml
 // with the same name, and an entry that only one file has stays. The order
 // is the one of config.toml, then the entries only config.local.toml has.
