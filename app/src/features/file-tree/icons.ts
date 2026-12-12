@@ -303,6 +303,14 @@ const folderByName: Record<string, string> = {
   packaging: "package",
 };
 
+/** 表が自分で持つキーだけを引く（"constructor" などの Object.prototype の名前を拾わないように）。 */
+function lookup(
+  table: Record<string, string>,
+  key: string,
+): string | undefined {
+  return Object.hasOwn(table, key) ? table[key] : undefined;
+}
+
 /** 拡張子（Go の filepath.Ext と同じく、最後の「.」より後ろ。無ければ ""）。 */
 function ext(name: string): string {
   const i = name.lastIndexOf(".");
@@ -317,11 +325,11 @@ export function iconFor(
 ): TreeIcon {
   const n = name.toLowerCase();
   if (dir) {
-    const t = folderByName[n];
+    const t = lookup(folderByName, n);
     const base = t === undefined ? FOLDER : `folder-type-${t}`;
     return { name: expanded ? `${base}-opened` : base };
   }
-  const t = fileByName[n] ?? fileByExt[ext(n)];
+  const t = lookup(fileByName, n) ?? lookup(fileByExt, ext(n));
   return { name: t === undefined ? FILE : `file-type-${t}` };
 }
 

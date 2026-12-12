@@ -226,6 +226,15 @@ describe("iconFor", () => {
     assert.equal(iconFor("README.md", false, false).name, "file-type-readme");
     assert.equal(iconFor("notes.md", false, false).name, "file-type-markdown");
   });
+  it("Object.prototype の名前は対応表に無いものとして扱う", () => {
+    assert.equal(iconFor("constructor", true, false).name, "default-folder");
+    assert.equal(
+      iconFor("__proto__", true, true).name,
+      "default-folder-opened",
+    );
+    assert.equal(iconFor("constructor", false, false).name, "default-file");
+    assert.equal(iconFor("a.tostring", false, false).name, "default-file");
+  });
   it("対応表に無いファイルは素のファイル", () => {
     assert.equal(iconFor("noext", false, false).name, "default-file");
     assert.equal(iconFor("a.unknown", false, false).name, "default-file");
