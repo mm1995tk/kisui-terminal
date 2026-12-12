@@ -35,14 +35,42 @@ function prefixIds(body: string, prefix: string): string {
   return out;
 }
 
+/** 絵に使ってよい要素。これ以外（<script>・<foreignObject>・<img> など）を含む絵は断る */
+const ALLOWED_ELEMENTS = new Set(
+  [
+    "circle",
+    "clipPath",
+    "defs",
+    "ellipse",
+    "feGaussianBlur",
+    "filter",
+    "g",
+    "line",
+    "linearGradient",
+    "mask",
+    "path",
+    "polygon",
+    "polyline",
+    "radialGradient",
+    "rect",
+    "stop",
+    "symbol",
+    "use",
+  ].map((e) => e.toLowerCase()),
+);
+
 /** 絵は TreeIconView で innerHTML に入るので、動くものや外を指すものを含む絵は断る。当たれば理由を返す */
 function unsafe(body: string): string | undefined {
-  if (/<script/i.test(body)) return "<script>";
-  if (/<foreignObject/i.test(body)) return "<foreignObject>";
-  if (/\son[a-z]+\s*=/i.test(body)) return "on… の属性";
+  for (const m of body.matchAll(/<\s*([a-z][\w:-]*)/gi))
+    if (!ALLOWED_ELEMENTS.has(m[1].toLowerCase())) return `<${m[1]}>`;
+  // 属性の前の区切りは空白のほか、/ や引用符でもよい（HTML の構文）
+  if (/[\s/"']on[a-z]+\s*=/i.test(body)) return "on… の属性";
   if (/javascript:/i.test(body)) return "javascript:";
-  for (const m of body.matchAll(/href\s*=\s*"([^"]*)"/gi))
-    if (!m[1].startsWith("#")) return `href="${m[1]}"`;
+  // 引用符の種類を問わず、href と url() は絵の中（#…）だけを指す
+  for (const m of body.matchAll(/href\s*=\s*(["']?)([^"'\s>]*)/gi))
+    if (!m[2].startsWith("#")) return `href=${m[2]}`;
+  for (const m of body.matchAll(/url\(\s*(["']?)([^"')\s]*)/gi))
+    if (!m[2].startsWith("#")) return `url(${m[2]})`;
   return undefined;
 }
 
