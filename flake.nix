@@ -49,6 +49,22 @@
 
           treefmtEval = treefmt-nix.lib.evalModule pkgs ./flake-treefmt.nix;
 
+          # kisui のビルド・テスト・devShell で使う Go。
+          # Go 1.27.5 は標準ライブラリのセキュリティ修正（net/http・net/http/httputil・encoding/json・mime/multipart）を含む。
+          # nixpkgs の go_1_27 がまだ 1.27.4 なので、それより古いあいだだけ 1.27.5 に差し替える。
+          # nixpkgs が 1.27.5 以上になれば go_1_27 をそのまま使う。そうなったら、この差し替えは消してよい。
+          go =
+            if pkgs.lib.versionOlder pkgs.go_1_27.version "1.27.5" then
+              pkgs.go_1_27.overrideAttrs (_: {
+                version = "1.27.5";
+                src = pkgs.fetchurl {
+                  url = "https://go.dev/dl/go1.27.5.src.tar.gz";
+                  hash = "sha256-cri6xmlmaxpycG8HA7q/iTbzFhg6/UzcR5rbKlmzR3k=";
+                };
+              })
+            else
+              pkgs.go_1_27;
+
           # 版は Tauri の殻の Cargo.toml にある。上げるにはそこを直す（docs/releasing.md）
           version = (builtins.fromTOML (builtins.readFile ./app/src-tauri/Cargo.toml)).package.version;
 
@@ -72,7 +88,7 @@
               channel ? "",
             }:
             pkgs.buildGoApplication {
-              go = pkgs.go_1_27;
+              inherit go;
               pname = "kisui" + pkgs.lib.optionalString (channel != "") "-${channel}";
               version = if channel == "" then version else nightlyVersion;
               pwd = ./.;
@@ -173,7 +189,7 @@
             drv = pkgs.writeShellApplication {
               name = "tidy";
               runtimeInputs = [
-                pkgs.go_1_27
+                go
                 pkgs.gomod2nix
                 pkgs.gopls
                 pkgs.git
@@ -208,7 +224,7 @@
             };
           };
 
-          devShells = import ./flake-shell.nix { inherit pkgs project-name; };
+          devShells = import ./flake-shell.nix { inherit pkgs project-name go; };
           formatter = treefmtEval.config.build.wrapper;
 
           # nix flake check で回す検査。CI（check.yml）も同じものを回す
