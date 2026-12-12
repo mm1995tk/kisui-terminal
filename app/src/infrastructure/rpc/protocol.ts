@@ -189,7 +189,7 @@ export interface TreeEntry {
 }
 
 // ---- DB（MySQL / PostgreSQL） ----
-// capabilities に "db" がある kisui serve だけが受ける。Go の側は server/db.go と internal/db。
+// capabilities に "db" がある kisui serve だけが受ける。Go の側は core/internal/server/db.go と core/internal/db。
 
 /**
  * db.connections が返す接続の 1 つ：kisui serve が動くマシンの設定の [[db.connections]]。パスワードは入らない。

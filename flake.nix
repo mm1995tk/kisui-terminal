@@ -94,12 +94,12 @@
               pwd = ./.;
               src = ./.;
               modules = ./gomod2nix.toml;
-              subPackages = [ "cmd/kisui" ];
+              subPackages = [ "core/cmd/kisui" ];
               CGO_ENABLED = 0;
               ldflags = [
-                "-X github.com/mm1995tk/kisui-terminal/internal/buildinfo.Version=${version}"
-                "-X github.com/mm1995tk/kisui-terminal/internal/buildinfo.Commit=${commit}"
-                "-X github.com/mm1995tk/kisui-terminal/internal/buildinfo.Channel=${channel}"
+                "-X github.com/mm1995tk/kisui-terminal/core/internal/buildinfo.Version=${version}"
+                "-X github.com/mm1995tk/kisui-terminal/core/internal/buildinfo.Commit=${commit}"
+                "-X github.com/mm1995tk/kisui-terminal/core/internal/buildinfo.Channel=${channel}"
               ];
               meta = {
                 description = "kisui, the server of kisui-terminal";
@@ -107,7 +107,7 @@
                 mainProgram = "kisui";
               };
             };
-          # kisui serve が欄ごとに動かす coneko-term の wasm（emulator/ の Rust）。Go は internal/emulator/emulator.wasm
+          # kisui serve が欄ごとに動かす coneko-term の wasm（emulator/ の Rust）。Go は core/internal/emulator/emulator.wasm
           # にコミットしたものを埋め込むので、Rust が無くても kisui は作れる。ソースを変えたら
           # scripts/build-emulator.sh でコミットし直す（食い違うと checks.emulator-wasm が落ちる）。
           # wasm のバイト列は作ったホスト（OS と CPU）で変わるので、作る場所は x86_64-linux に決めている。
@@ -199,7 +199,7 @@
           };
 
           # GUI を開発用に起動する（tauri dev）。リポジトリのどこからでも nix run .#dev で動く。
-          # devShell の中なら、根で go build -o target/dev/kisui ./cmd/kisui と npm run tauri dev と同じ
+          # devShell の中なら、根で go build -o target/dev/kisui ./core/cmd/kisui と npm run tauri dev と同じ
           apps.dev = flake-utils.lib.mkApp {
             drv = pkgs.writeShellApplication {
               name = "dev";
@@ -216,7 +216,7 @@
                   fi
                   # GUI をつなぐ kisui（同梱の代わり）。GUI は SHIJIMI_KISUI を先に見る（locate.rs）。
                   # 欄の中の shj は PATH のもの
-                  go build -o target/dev/kisui ./cmd/kisui
+                  go build -o target/dev/kisui ./core/cmd/kisui
                   export SHIJIMI_KISUI="$PWD/target/dev/kisui"
                   exec npm run tauri dev -- "$@"
                 ' dev "$@"
@@ -251,11 +251,11 @@
             });
           }
           // pkgs.lib.optionalAttrs (system == "x86_64-linux") {
-            # コミットした internal/emulator/emulator.wasm が emulator/ のソースから作ったものと同じ
+            # コミットした core/internal/emulator/emulator.wasm が emulator/ のソースから作ったものと同じ
             # （作る場所が x86_64-linux だけなので、検査もそこでだけ回す）
             emulator-wasm = pkgs.runCommand "check-emulator-wasm" { } ''
               if ! cmp ${emulatorWasm}/emulator.wasm ${./internal/emulator/emulator.wasm}; then
-                echo "internal/emulator/emulator.wasm が emulator/ のソースと食い違っています。scripts/build-emulator.sh でコミットし直してください" >&2
+                echo "core/internal/emulator/emulator.wasm が emulator/ のソースと食い違っています。scripts/build-emulator.sh でコミットし直してください" >&2
                 exit 1
               fi
               touch $out

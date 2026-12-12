@@ -27,7 +27,7 @@ mkdir -p "$out"
 
 build() { # <GOOS> <GOARCH> <target triple>
   (cd "$root" && GOOS="$1" GOARCH="$2" CGO_ENABLED=0 \
-    go build -trimpath -ldflags "$kisui_ldflags" -o "$out/kisui-$3" ./cmd/kisui)
+    go build -trimpath -ldflags "$kisui_ldflags" -o "$out/kisui-$3" ./core/cmd/kisui)
 }
 shj() { # <os> <cpu> <target triple>
   local name
