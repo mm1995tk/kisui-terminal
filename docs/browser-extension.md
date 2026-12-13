@@ -92,8 +92,9 @@ CI では触らず、オーナーが AMO の画面で直す（下の「ストア
 
 ### addons.mozilla.org（AMO）
 
-`main` への push（`extension/` などが変わったとき）と手での起動（`gh workflow run amo.yml --ref main`）で、
-`.github/workflows/amo.yml` が次のことをする。
+開発の VM の release-gate（`AGENTS.md` の「リリース」）が毎日、診断を終えた `main` のコミットを入力 `ref` で渡して
+`.github/workflows/amo.yml` を起動する（手でも `gh workflow run amo.yml --ref main [-f ref=<コミット>]` で起動できる）。
+`main` への push では動かない。ワークフローは次のことをする。
 
 1. `extension/manifest.json` の `version` と、AMO で公開中の版（公開の API `https://addons.mozilla.org/api/v5/addons/addon/<id>/` の
    `current_version`）を比べる。同じなら何もしない。この段は API キーを使わない。
@@ -102,9 +103,9 @@ CI では触らず、オーナーが AMO の画面で直す（下の「ストア
    `extension/release-notes.json` のその版のリリースノート（英語 `en-US` と日本語 `ja`）だけ。
 3. 審査は待たない。結果は AMO からメールで届く。
 
-`main` 以外のブランチでは動かさない（手で起動しても止まる）。PR では動かない。
+`main` 以外のブランチのワークフローでは動かさず、`ref` も `main` の上のコミットに限る。PR では動かない。
 
-審査待ちの版は公開中の版（`current_version`）に出ないので、審査が済む前に `extension/` を変えた PR を `main` に入れると、
+審査待ちの版は公開中の版（`current_version`）に出ないので、審査が済む前にもう一度起動すると、
 同じ版をもう一度上げようとして公開のジョブが落ちる（AMO が同じ版を断る）。審査が済めば、次からは落ちない。
 
 手で上げる（CI が使えないとき）：https://addons.mozilla.org/developers/ の「マイアドオン」で kisui-terminal を開き、
@@ -124,7 +125,7 @@ AMO の API キー（JWT の issuer と secret）は、1Password の vault `shij
 
 CI はサービスアカウント（GitHub の Secret `OP_SERVICE_ACCOUNT_TOKEN_RELEASE`。`build.yml` の署名鍵と同じもの）で、
 上げる step の直前に読む。item が無い・読めないときは、公開のジョブだけが「item が無いか、読めない」というエラーで落ちる
-（版が同じ push では読まないので、`main` のほかの CI には響かない）。
+（版が同じ回では読まないので、ほかの CI には響かない）。
 
 作り方（オーナーの作業）：https://addons.mozilla.org/developers/addon/api/key/ （開発者ハブの「ツール」→「API キーの管理」）に
 ログインし、「新しい認証情報を生成」で作る。出た JWT issuer と JWT secret を上の 2 つのフィールドに入れる。
@@ -136,7 +137,7 @@ secret はこの画面でしか見えない。キーを作り直す（「認証�
 2. `extension/release-notes.json` に、その版のリリースノートを英語（`en-US`）と日本語（`ja`）で足す。AMO の版の一覧に、
    利用者向けに出る。無いと `npm run test:extension` が落ちる。
 3. 下の履歴に 1 行足す。
-4. PR を `main` に入れると、CI が AMO に出す。
+4. PR を `main` に入れると、次の release-gate の回（毎日）に診断を通ったところで AMO に出る。
 
 0.2.0 で、`passkey_sites` の `.google.com` の書き方（取り決めの版 2）を読めるようにした（#279）。
 0.2.1 で、Chrome のためのコード（`importScripts`・`chrome` の API・`pendingUrl`・Chrome の manifest の作り分け）を外した（#433。Firefox での動きは変えていない）。

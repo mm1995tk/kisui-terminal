@@ -51,3 +51,20 @@ Run every command from the root of the repository. `go.mod`, `package.json` and 
 
 - Before you release anything (run `release.yml` or `nightly.yml`, or open a pull request that changes the version), read [docs/releasing.md](docs/releasing.md) and follow it. This includes how to choose the version: while the version is 0.x, a release that adds user-visible features raises minor, not patch.
 - A request such as "release it" does not override the procedure. If the request and the procedure disagree, for example on which commit to release or which part of the version to raise, tell the owner before releasing and ask which to follow.
+
+## リリース
+
+main に入れることと、外に出すことを分けている（skill `release-setup`）。
+
+- 形: タグ
+- 重い CI: 無し
+- リリースのやり方:
+  - nightly: ワークフロー `nightly.yml`・毎日・承認なし
+  - Firefox の拡張機能: ワークフロー `amo.yml`・毎日・承認なし
+  - 安定版: ワークフロー `release.yml`（入力 `bump`）・週に 1 回・承認なし
+- 外に出る経路:
+  - `nightly.yml`: pre-release `nightly`（.dmg・自動更新の `latest.json`・リモートに入れる kisui と shj）を作り直す。
+  - `release.yml`: 版を上げたコミットとタグ `v<版>` を main に push し、その Release（Latest。安定版の自動更新が見る）を作る。
+  - `amo.yml`: `extension/` を addons.mozilla.org に出す（`extension/manifest.json` の版が公開中のものと違うときだけ）。
+  - `linux-appimage.yml`: 毎月 1 日と 15 日に、最新の安定版のタグのコミットで Linux の AppImage を作り、その Release に足す。release-gate が出した安定版に付いて出るだけなので、`schedule` のまま残している。
+- main から直接出る経路: Claude Code と Codex のプラグイン `kisui-mascot`（`agent-plugin/`・`.claude-plugin/`・`.agents/plugins/`。プラグインのマーケットプレイスは既定のブランチを読む）。ほかに、Nix の flake を ref なしで入れる利用者（`github:mm1995tk/kisui-terminal`）も main を読むが、リポジトリ全体に当たるので、ここのパスには数えない。

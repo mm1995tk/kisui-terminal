@@ -3,10 +3,11 @@ name: Firefox の拡張機能を AMO に出す
 # extension/（パスキーのログインを内蔵ブラウザに戻す Firefox の拡張機能）を addons.mozilla.org（AMO）に出す。
 # 手順と前提は docs/browser-extension.md の「addons.mozilla.org（AMO）」。
 #
-# - きっかけ：main への push（extension/ か packaging/nix/extension.nix かこのファイルが変わったとき）と、手での起動
-#   （gh workflow run amo.yml --ref main）。どちらも、extension/manifest.json の version が AMO で公開中の版と
-#   違うときだけ出す。同じなら何もしない。main 以外のブランチでは動かさない（レビューを通っていないコードを出さないため）。
-#   PR では動かない（pull_request のきっかけを持たない）。
+# - きっかけ：workflow_dispatch だけ。ふだんは開発の VM の release-gate（AGENTS.md の「リリース」）が、診断を終えた
+#   main のコミットを入力 ref で渡して毎日起動する（gh workflow run amo.yml -f ref=<コミット>。ref が空なら main の最新）。
+#   main への push では出さない（診断の前のコードを利用者の手元に届けないため）。
+#   extension/manifest.json の version が AMO で公開中の版と違うときだけ出す。同じなら何もしない。
+#   main 以外のブランチのワークフローでは動かさず、ref も main の上のコミットに限る（レビューを通っていないコードを出さないため）。
 # - 2 つのジョブに分ける。check は秘密を持たず、AMO の公開の API（認証の要らないもの）で今の版を聞く。
 #   publish は版が違うときだけ動き、API キーを 1Password から読む。版が同じ push では API キーに触れないので、
 #   キーがまだ無い間も main の CI は落ちない。
@@ -21,13 +22,12 @@ name: Firefox の拡張機能を AMO に出す
 # OP_SERVICE_ACCOUNT_TOKEN_RELEASE）で、上げる step の直前に読む。値はその step の環境変数にだけ渡す。
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - extension/**
-      - packaging/nix/extension.nix
-      - .github/workflows/amo.yml
   workflow_dispatch:
+    inputs:
+      ref:
+        description: "出すコミット（main の上のもの）。空なら main の最新"
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -42,6 +42,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
+      sha: ${{ steps.ref.outputs.sha }}
       publish: ${{ steps.ver.outputs.publish }}
       version: ${{ steps.ver.outputs.version }}
     steps:
@@ -52,7 +53,24 @@ jobs:
           exit 1
       - uses: actions/checkout@v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
+      - name: 出すコミットを決める
+        id: ref
+        env:
+          REF: ${{ inputs.ref }}
+        run: |
+          if ! sha=$(git rev-parse --verify --quiet "${REF:-HEAD}^{commit}"); then
+            echo "::error::コミット $REF が見つかりません"
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$sha" origin/main; then
+            echo "::error::$sha は main の上のコミットではありません"
+            exit 1
+          fi
+          git checkout --quiet --detach "$sha"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "$sha から出す"
       - name: manifest の版と AMO で公開中の版を比べる
         id: ver
         run: |
@@ -84,6 +102,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
         with:
+          ref: ${{ needs.check.outputs.sha }}
           persist-credentials: false
       - uses: cachix/install-nix-action@v31.11.5
       - name: 拡張機能を作る

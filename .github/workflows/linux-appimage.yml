@@ -13,7 +13,7 @@ name: 安定版に Linux の AppImage を足す
 on:
   workflow_dispatch:
   schedule:
-    # cron では「2 週間ごと」を書けないので、毎月 1 日と 15 日にする。17:00 UTC（日本時間 2:00）。nightly（16:00 UTC）のあと
+    # cron では「2 週間ごと」を書けないので、毎月 1 日と 15 日にする。17:00 UTC（日本時間 2:00）
     - cron: "0 17 1,15 * *"
 
 permissions:
