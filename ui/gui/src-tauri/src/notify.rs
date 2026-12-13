@@ -8,6 +8,10 @@
 //! - Linux: 押されたは、通知サーバーが `default` アクションに対応するときだけ来る。閉じられたはどのサーバーでも来る。
 //! - Windows: 押されたも閉じられたも来る。インストール済みのアプリ（AppUserModelID あり）でないと押されたが戻らないことがある。
 //! - macOS: NSUserNotification（Apple は非推奨）。押されたは来るが、閉じられたは取れない（期限切れと区別できない）。
+//!
+//! 音: `notify-rust` は音を指定しないと、macOS と Windows では鳴らさない。なので鳴らすときは音を必ず指定する。
+//! 設定（`[gui.notification] sound`）に名前があればそれを、無ければ OS ごとの既定の音を渡す。
+//! Linux は freedesktop の音の名前を渡す（鳴らすかは通知サーバー次第）。
 
 use notify_rust::{Notification, NotificationResponse};
 use serde::Serialize;
@@ -32,6 +36,7 @@ struct Response {
 
 /// 通知を出し、押された・閉じられたを待って `notify-response` で返す。
 /// `key` は画面が欄との対応を引くための番号。`focus` が真のときだけ、押されたら Window を前に出す（kitty の `a=focus`）。
+/// `silent` が真なら音を鳴らさない（kitty の `s=silent`）。偽なら設定の音（書いていなければ OS の既定の音）を鳴らす。
 /// 出せなかったときはエラー。ただし macOS は通知を出すのが待つ側（`wait_for_response`）なので、出せなかったことはログに出るだけでエラーにならない。
 #[tauri::command]
 pub fn notify_show(
@@ -41,6 +46,7 @@ pub fn notify_show(
     title: String,
     body: Option<String>,
     focus: bool,
+    silent: bool,
 ) -> Result<(), String> {
     crate::caller::from_main(&webview)?;
     let mut n = Notification::new();
@@ -49,6 +55,9 @@ pub fn notify_show(
         n.body(body);
     }
     n.auto_icon();
+    let configured =
+        crate::config::default_dir().and_then(|d| crate::config::notification_sound(&d));
+    sound(&mut n, silent, configured.as_deref());
     // Linux の通知サーバーに、押されたときの既定の動きを持たせる（これが無いと押されたが来ない）
     #[cfg(all(unix, not(target_os = "macos")))]
     n.action("default", "default");
@@ -88,11 +97,60 @@ pub fn notify_show(
     Ok(())
 }
 
+/// 音を付ける。`configured` は設定の音の名前（None は書いていない、空の文字列は鳴らさない）。
+/// 鳴らさないときは、Linux だけ通知サーバーに鳴らさないよう頼む（macOS と Windows は指定しなければ鳴らない）。
+fn sound(n: &mut Notification, silent: bool, configured: Option<&str>) {
+    match sound_name(silent, configured) {
+        Some(name) => {
+            n.sound_name(name);
+        }
+        None => {
+            #[cfg(all(unix, not(target_os = "macos")))]
+            n.hint(notify_rust::Hint::SuppressSound(true));
+        }
+    }
+}
+
+/// OS に渡す音の名前。None は鳴らさない。
+fn sound_name(silent: bool, configured: Option<&str>) -> Option<&str> {
+    if silent {
+        return None;
+    }
+    match configured {
+        Some("") => None,
+        Some(name) => Some(name),
+        None => Some(DEFAULT_SOUND),
+    }
+}
+
+/// OS の既定の音の名前。
+#[cfg(target_os = "macos")]
+const DEFAULT_SOUND: &str = "NSUserNotificationDefaultSoundName";
+#[cfg(windows)]
+const DEFAULT_SOUND: &str = "Default";
+#[cfg(all(unix, not(target_os = "macos")))]
+const DEFAULT_SOUND: &str = "message-new-instant";
+
 /// Window を前に出す（最小化を戻し、フォーカスを移す）。
 fn front(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.unminimize();
         let _ = w.show();
         let _ = w.set_focus();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sound_name_follows_silent_and_config() {
+        assert_eq!(sound_name(false, None), Some(DEFAULT_SOUND));
+        assert_eq!(sound_name(false, Some("Glass")), Some("Glass"));
+        assert_eq!(sound_name(false, Some("")), None);
+        // s=silent は設定より勝つ
+        assert_eq!(sound_name(true, Some("Glass")), None);
+        assert_eq!(sound_name(true, None), None);
     }
 }

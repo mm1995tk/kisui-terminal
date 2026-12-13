@@ -36,16 +36,26 @@ describe("shouldNotify", () => {
 });
 
 describe("toOsNotification", () => {
-  const n = (title: string, body: string) =>
-    ({ title, body }) as TerminalNotification;
+  const n = (title: string, body: string, sound?: string) =>
+    ({ title, body, sound }) as TerminalNotification;
   it("題名と本文を渡す", () => {
-    assert.deepEqual(toOsNotification(n("a", "b")), { title: "a", body: "b" });
+    assert.deepEqual(toOsNotification(n("a", "b")), {
+      title: "a",
+      body: "b",
+      silent: false,
+    });
   });
   it("本文だけなら題名にする", () => {
     assert.deepEqual(toOsNotification(n("", "Hello")), {
       title: "Hello",
       body: undefined,
+      silent: false,
     });
+  });
+  it("s=silent のときだけ音を鳴らさない", () => {
+    assert.equal(toOsNotification(n("a", "", "silent")).silent, true);
+    assert.equal(toOsNotification(n("a", "", "system")).silent, false);
+    assert.equal(toOsNotification(n("a", "", "error")).silent, false);
   });
 });
 
@@ -64,5 +74,9 @@ describe("notificationSupportFor", () => {
     const s = notificationSupportFor("Mozilla/5.0 (Macintosh; Intel Mac OS X)");
     assert.deepEqual(s.actions, ["focus", "report"]);
     assert.equal(s.closeReport, false);
+  });
+  it("音は既定と鳴らさないだけに対応する", () => {
+    const s = notificationSupportFor("Mozilla/5.0 (Macintosh; Intel Mac OS X)");
+    assert.deepEqual(s.sounds, ["system", "silent"]);
   });
 });

@@ -34,7 +34,13 @@ export const showOsNotification: ShowOsNotification = async (
   const key = ++seq;
   pending.set(key, onResponse);
   try {
-    await invoke("notify_show", { key, title: n.title, body: n.body, focus });
+    await invoke("notify_show", {
+      key,
+      title: n.title,
+      body: n.body,
+      focus,
+      silent: n.silent,
+    });
   } catch (e) {
     pending.delete(key);
     throw e;
