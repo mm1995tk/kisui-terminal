@@ -411,6 +411,7 @@ function fakeBrowser(
     loadFirefoxBookmarks: async () => ({}),
     saveBookmarks: async () => {},
     closeTabView: async (tab) => void calls.push(`close ${tab}`),
+    discardTabView: async (tab) => void calls.push(`discard ${tab}`),
     loadTabs: async () => stored,
     saveTabs: async () => {},
     onTabPage: off,

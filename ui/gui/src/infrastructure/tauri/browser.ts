@@ -39,6 +39,7 @@ export const tauriBrowser: BrowserOs = {
   loadFirefoxBookmarks: () => invoke("browser_firefox_bookmarks_load"),
   saveBookmarks: (bookmarks) => invoke("browser_bookmarks_save", { bookmarks }),
   closeTabView: (tab) => invoke("browser_close", { tab }),
+  discardTabView: (tab) => invoke("browser_discard", { tab }),
   loadTabs: () => invoke("browser_tabs_load"),
   saveTabs: (data) => invoke("browser_tabs_save", { data }),
   onTabPage: (h) =>
