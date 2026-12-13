@@ -1,4 +1,4 @@
-import { createSignal } from "solid-js";
+import { createAskQueue, type Asked, type Asking } from "../askQueue.ts";
 
 /** 許可を求める転送の中身（画面に見せるもの）。 */
 export type TransferInfo =
@@ -30,35 +30,21 @@ export interface ReadItem {
   size: number | undefined;
 }
 
-/** 許可を待っている転送。 */
-export interface TransferPrompt {
-  info: TransferInfo;
-  resolve: (allowed: boolean) => void;
-}
+/** 許可を待っている転送。resolve で、許す（true）か断る（false）かを答える（許す答えは、出してから少したつまで効かない。askQueue.ts）。 */
+export type TransferPrompt = Asking<{ info: TransferInfo }>;
 
-const [queue, setQueue] = createSignal<TransferPrompt[]>([]);
+const queue = createAskQueue<{ info: TransferInfo }>();
 
 /** いま画面に出す頼み（先頭 1 つ。残りは順に出す）。 */
-export const currentTransferPrompt = () => queue()[0];
+export const currentTransferPrompt = queue.current;
+
+/** いま画面に出している頼みを、許せるようになったか（許すボタンを押せるか）。 */
+export const canAllowTransfer = queue.canAllow;
 
 /**
  * 転送の許可をユーザーに求める。そのたびに聞き、覚えない（手元のファイルを読み書きするため）。
  * 返す cancel は、プログラムが取り消したときなど、答えが要らなくなったときに断りとして取り下げる。
  */
-export function askTransfer(info: TransferInfo): {
-  allowed: Promise<boolean>;
-  cancel: () => void;
-} {
-  let entry!: TransferPrompt;
-  const allowed = new Promise<boolean>((resolve) => {
-    entry = {
-      info,
-      resolve: (ok) => {
-        setQueue((q) => q.filter((e) => e !== entry));
-        resolve(ok);
-      },
-    };
-  });
-  setQueue((q) => [...q, entry]);
-  return { allowed, cancel: () => entry.resolve(false) };
+export function askTransfer(info: TransferInfo): Asked {
+  return queue.ask({ info });
 }

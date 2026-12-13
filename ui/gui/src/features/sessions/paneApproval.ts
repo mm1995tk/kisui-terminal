@@ -4,7 +4,10 @@
 // - ペインを作る頼み（open）は、そのたびに聞く。人は、作ったペインへのその後の操作を「聞かない」か「毎回聞く」かを選ぶ。
 // - 「毎回聞く」と決めたペインと、そのペインから作られたペインへの send・keys・read・close（op）は、そのたびに聞く。
 // 頼みの中身（コマンド・送る字）は、ssh 先が決めた字。どのマシンの頼みか（from）は、Dialog が接続から決めた名前で、別に出す。
+// 頼みが画面に出てから少しの間は、許す答えを受け付けない（allowDelay.ts）。
 import { createSignal } from "solid-js";
+
+import { createAllowDelay } from "../allowDelay.ts";
 
 /** ペインを作る頼みへの答え：許す（以後聞かない）・許す（毎回聞く）・断る。 */
 export type OpenDecision = "allow" | "allow-ask" | "deny";
@@ -41,9 +44,21 @@ export type PaneApproval = {
 );
 
 const [queue, setQueue] = createSignal<PaneApproval[]>([]);
+// 頼みが画面に出てから少しの間は、許す答えを受け付けない（allowDelay.ts）
+const delay = createAllowDelay<PaneApproval>();
+const update = (f: (q: PaneApproval[]) => PaneApproval[]) => {
+  setQueue(f);
+  delay.shown(queue()[0]);
+};
 
 /** いま画面に出す頼み（先頭 1 つ。残りは順に出す）。 */
 export const currentPaneApproval = () => queue()[0];
+
+/** いま画面に出している頼みを、許せるようになったか（許すボタンを押せるか）。 */
+export const canAllowPaneApproval = (): boolean => {
+  const head = queue()[0];
+  return head !== undefined && delay.canAllow(head);
+};
 
 type OpenAsk = Omit<Extract<PaneApproval, { kind: "open" }>, "resolve">;
 type OpAsk = Omit<Extract<PaneApproval, { kind: "op" }>, "resolve">;
@@ -54,11 +69,13 @@ export function askPaneOpen(ask: OpenAsk): Promise<OpenDecision> {
     const entry: PaneApproval = {
       ...ask,
       resolve: (d: OpenDecision) => {
-        setQueue((q) => q.filter((e) => e !== entry));
+        // 出したばかり（または出していない）頼みを許す答えは受け付けない
+        if (d !== "deny" && !delay.canAllow(entry)) return;
+        update((q) => q.filter((e) => e !== entry));
         resolve(d);
       },
     };
-    setQueue((q) => [...q, entry]);
+    update((q) => [...q, entry]);
   });
 }
 
@@ -68,11 +85,12 @@ export function askPaneOp(ask: OpAsk): Promise<boolean> {
     const entry: PaneApproval = {
       ...ask,
       resolve: (ok: boolean) => {
-        setQueue((q) => q.filter((e) => e !== entry));
+        if (ok && !delay.canAllow(entry)) return;
+        update((q) => q.filter((e) => e !== entry));
         resolve(ok);
       },
     };
-    setQueue((q) => [...q, entry]);
+    update((q) => [...q, entry]);
   });
 }
 

@@ -20,6 +20,9 @@ const queue = createAskQueue<ReadAsk>();
 /** いま画面に出す頼み（先頭 1 つ。残りは順に出す）。 */
 export const currentReadPrompt = queue.current;
 
+/** いま画面に出している頼みを、許せるようになったか（許すボタンを押せるか）。 */
+export const canAllowReadPrompt = queue.canAllow;
+
 /**
  * 読み取りの許可をユーザーに求める。そのたびに聞き、覚えない
  * （ssh 先のプログラムが手元のクリップボードを読めてしまうため）。

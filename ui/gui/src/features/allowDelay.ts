@@ -1,0 +1,36 @@
+// 許すかを聞く Dialog の、許すボタンを効かせるまでの間。頼みが画面に出てから（出す頼みが替わってから）ALLOW_DELAY_MS の間は、
+// 許す答えを受け付けない。人が前の頼みを見て押しかけていたクリックやキーが、替わったばかりの別の頼みを許してしまわないように。
+// 断る答え（Deny・Esc・取り下げ）はいつでも受け付ける。
+// 使うのは askQueue.ts（クリップボードの読み取り・Workspace context に足す頼み）、file-transfer/transferPrompt.ts と
+// sessions/paneApproval.ts。画面にも Tauri にも触らない。
+import { createSignal } from "solid-js";
+
+/** 頼みが出てから、許す答えを受け付けるまでの間（ミリ秒）。押しかけていた手が止まるには足り、ふつうに読んで押す人は待たされない長さ。 */
+export const ALLOW_DELAY_MS = 500;
+
+/**
+ * 出している頼みが、許す答えを受け付けるようになったかを覚える。
+ * 列は、先頭（画面に出す頼み）が変わりうる所で shown を呼ぶ。先頭が替わっていなければ何もしない。
+ */
+export function createAllowDelay<T extends object>(delayMs = ALLOW_DELAY_MS) {
+  // 許す答えを受け付けるようになった頼み（出してから delayMs たった先頭）
+  const [ready, setReady] = createSignal<T | undefined>(undefined);
+  let head: T | undefined;
+  return {
+    /** 画面に出す頼みが head になった（無ければ undefined）。 */
+    shown(next: T | undefined): void {
+      if (next === head) return;
+      head = next;
+      setReady(undefined);
+      if (next === undefined) return;
+      // テストで node:test の mock.timers が効くように、呼ぶときに setTimeout を引く
+      setTimeout(() => {
+        if (head === next) setReady(() => next);
+      }, delayMs);
+    },
+    /** 頼み what を、いま許してよいか（画面に出していて、出してから delayMs たったか）。 */
+    canAllow(what: T): boolean {
+      return what === head && ready() === what;
+    },
+  };
+}

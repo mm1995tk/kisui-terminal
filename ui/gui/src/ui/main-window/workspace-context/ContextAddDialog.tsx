@@ -15,6 +15,7 @@ import {
   CardActions,
 } from "../../components/Card.tsx";
 import {
+  canAllowContextAdd,
   currentContextAdd,
   waitingContextAdds,
   type ContextAddAsk,
@@ -77,7 +78,11 @@ export function ContextAddDialog(): JSX.Element {
               <Button onClick={() => ask.resolve(false)}>
                 {T("transfer.deny")}
               </Button>
-              <Button variant="primary" onClick={() => ask.resolve(true)}>
+              <Button
+                variant="primary"
+                disabled={!canAllowContextAdd()}
+                onClick={() => ask.resolve(true)}
+              >
                 {T("contextAsk.allow")}
               </Button>
             </CardActions>

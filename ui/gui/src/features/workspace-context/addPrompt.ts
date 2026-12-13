@@ -31,5 +31,7 @@ const prompts = createContextAddPrompts();
 export const askContextAdd: AskContextAdd = (a) => prompts.ask(a);
 /** いま画面に出す頼み。 */
 export const currentContextAdd = prompts.current;
+/** いま画面に出している頼みを、許せるようになったか（許すボタンを押せるか）。 */
+export const canAllowContextAdd = prompts.canAllow;
 /** 今出している頼みの後ろで待っている数。 */
 export const waitingContextAdds = prompts.waiting;
