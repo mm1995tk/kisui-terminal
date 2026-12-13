@@ -56,7 +56,13 @@ import {
  * 種類を足すとき（メモ。#612）は、kind と、その種類の欄を足す。
  */
 export type ContextInfo =
-  | { kind: "url"; title: string; url: string }
+  | {
+      kind: "url";
+      title: string;
+      /** 題がページから取ったもの（利用者が付けた題ではない）なら "page"（items.ts の ContextItem の titleFrom） */
+      titleFrom?: "page";
+      url: string;
+    }
   | {
       kind: "path";
       title: string;
@@ -108,7 +114,14 @@ export function contextInfo(
   if (item.kind === "url") {
     if (urlProblem(item.url) !== undefined || hasUnsafeChar(item.url))
       return undefined;
-    return { kind: "url", title: item.title, url: item.url };
+    return {
+      kind: "url",
+      title: item.title,
+      ...(item.titleFrom === "page" && item.title !== ""
+        ? { titleFrom: "page" as const }
+        : {}),
+      url: item.url,
+    };
   }
   // メモ（#612）は、まだ出さない（中身を出す形は別に決める。出さなかった数として omitted に数える）
   if (item.kind === "memo") return undefined;

@@ -352,6 +352,31 @@ describe("workspace.context：出すもの", () => {
       assert.equal(contextInfo(item, name), undefined, JSON.stringify(item));
   });
 
+  it("ページから取った題には、その印を付けて出す（利用者が付けた題には付けない）", () => {
+    assert.deepEqual(
+      contextInfo(
+        {
+          kind: "url",
+          url: "https://a.example/",
+          title: "A",
+          titleFrom: "page",
+        },
+        name,
+      ),
+      {
+        kind: "url",
+        title: "A",
+        titleFrom: "page",
+        url: "https://a.example/",
+      },
+    );
+    assert.deepEqual(contextInfo(url("https://a.example/", "A"), name), {
+      kind: "url",
+      title: "A",
+      url: "https://a.example/",
+    });
+  });
+
   it("メモ（#612）は、まだ出さず、出さなかった数に数える", () => {
     const out = contextInfos(
       [

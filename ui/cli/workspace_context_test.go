@@ -103,6 +103,41 @@ func TestPrintableContext(t *testing.T) {
 	}
 }
 
+// A title taken from the web page is marked in the JSON and in the table, so
+// that it is not read as one the user gave.
+func TestContextTitleFromPage(t *testing.T) {
+	page := contextInfo{Kind: "url", Title: "Docs", TitleFrom: "page", URL: "https://example.com/"}
+	mine := contextInfo{Kind: "url", Title: "Mine", URL: "https://example.org/"}
+	out := printableContext(contextOutput{Items: []contextInfo{
+		page,
+		mine,
+		{Kind: "url", Title: "x", TitleFrom: "user", URL: "https://a.example/"},
+		{Kind: "url", TitleFrom: "page", URL: "https://b.example/"},
+		{Kind: "path", Title: "x", TitleFrom: "page", Machine: "dev", Path: "/srv"},
+	}})
+	if len(out.Items) != 2 || out.Items[0] != page || out.Items[1] != mine || out.Omitted != 3 {
+		t.Fatalf("only a \"page\" mark on a title of a URL is kept: %+v", out)
+	}
+	var js, table strings.Builder
+	if err := writeWorkspaceContextJSON(&js, out); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(js.String(), `"titleFrom": "page"`) || strings.Count(js.String(), "titleFrom") != 1 {
+		t.Errorf("the JSON marks only the title from the page: %s", js.String())
+	}
+	if err := writeWorkspaceContext(&table, out); err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(strings.TrimRight(table.String(), "\n"), "\n")
+	if len(lines) != 3 || !strings.Contains(lines[1], i18n.T("workspace.context.fromPage")+" Docs") || strings.Contains(lines[2], i18n.T("workspace.context.fromPage")) {
+		t.Errorf("the table marks only the title from the page:\n%s", table.String())
+	}
+	had := contextAddText(contextAddOutput{Status: "had", Workspace: contextWorkspace{Name: "w"}, Item: page})
+	if had != fmt.Sprintf(i18n.T("workspace.context.add.had"), "w", "https://example.com/ ("+i18n.T("workspace.context.fromPage")+" Docs)") {
+		t.Errorf("had: %q", had)
+	}
+}
+
 func TestWorkspaceContextJSONEmpty(t *testing.T) {
 	var b strings.Builder
 	if err := writeWorkspaceContextJSON(&b, contextOutput{}); err != nil {

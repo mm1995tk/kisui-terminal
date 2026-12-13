@@ -1955,7 +1955,12 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     f.commands.runCommand({ id: "workspaceContext.addCurrent" });
     await settle();
     assert.deepEqual(context[gid], [
-      { kind: "url", url: "https://example.com/docs", title: "Docs" },
+      {
+        kind: "url",
+        url: "https://example.com/docs",
+        title: "Docs",
+        titleFrom: "page",
+      },
     ]);
     assert.ok(
       ui.includes(

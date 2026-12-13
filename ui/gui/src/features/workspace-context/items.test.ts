@@ -13,6 +13,7 @@ import {
   itemFromEntry,
   itemFromSeen,
   itemText,
+  keepTitleFrom,
   kindOfEntry,
   MAX_ITEMS,
   MAX_MEMO_SHOWN,
@@ -483,10 +484,93 @@ describe("今見ているものから作る項目（入力せずに登録する�
   const pane = (machine: string, cwd: string) =>
     ({ kind: "pane", machine, cwd }) as const;
 
-  it("ページの URL と題を、そのまま項目にする", () => {
+  it("ページの URL と題を、そのまま項目にし、題にはページから取った印を付ける", () => {
     assert.deepEqual(itemFromSeen(page("https://example.com/a?b=1", "Docs")), {
-      item: url("https://example.com/a?b=1", "Docs"),
+      item: {
+        kind: "url",
+        url: "https://example.com/a?b=1",
+        title: "Docs",
+        titleFrom: "page",
+      },
     });
+    // 題の無いページには、印を付けない
+    assert.deepEqual(itemFromSeen(page("https://example.com/", "  ")), {
+      item: url("https://example.com/"),
+    });
+  });
+
+  it("ページから取った題の印は、題を変えずに直すと残り、題を変えると外れる", () => {
+    const seen: ContextItem = {
+      kind: "url",
+      url: "https://example.com/",
+      title: "Docs",
+      titleFrom: "page",
+    };
+    // 一覧の e（URL かパス・題を入力欄で直す）
+    assert.deepEqual(
+      keepTitleFrom(seen, url("https://example.com/b", "Docs")),
+      { ...seen, url: "https://example.com/b" },
+    );
+    assert.deepEqual(
+      keepTitleFrom(seen, url("https://example.com/", "Mine")),
+      url("https://example.com/", "Mine"),
+    );
+    assert.deepEqual(
+      keepTitleFrom(seen, url("https://example.com/")),
+      url("https://example.com/"),
+    );
+    // 印の無い項目は、そのまま
+    assert.deepEqual(
+      keepTitleFrom(
+        url("https://a.example/", "A"),
+        url("https://a.example/", "A"),
+      ),
+      url("https://a.example/", "A"),
+    );
+    // 題だけを直す
+    assert.deepEqual(retitled(seen, " Docs "), { item: seen });
+    assert.deepEqual(retitled(seen, "Mine"), {
+      item: url("https://example.com/", "Mine"),
+    });
+  });
+
+  it('殻が読んだ項目の、ページから取った題の印を受ける（題のある "page" だけ。ほかの印の付いた題は捨てる）', () => {
+    assert.deepEqual(
+      fromLoaded({
+        g0123456789: [
+          {
+            kind: "url",
+            url: "https://a.example/",
+            title: "A",
+            titleFrom: "page",
+          },
+          {
+            kind: "url",
+            url: "https://b.example/",
+            title: "B",
+            titleFrom: "x",
+          },
+          {
+            kind: "url",
+            url: "https://c.example/",
+            title: "",
+            titleFrom: "page",
+          },
+        ],
+      }),
+      {
+        g0123456789: [
+          {
+            kind: "url",
+            url: "https://a.example/",
+            title: "A",
+            titleFrom: "page",
+          },
+          url("https://b.example/"),
+          url("https://c.example/"),
+        ],
+      },
+    );
   });
 
   it("ページの URL は、入力欄から足すときと同じ検査に通す（http・https だけ、制御文字・長さ・ユーザー名とパスワード）", () => {

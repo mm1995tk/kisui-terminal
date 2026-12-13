@@ -19,6 +19,7 @@ import {
   contextKey,
   itemFromEntry,
   itemText,
+  keepTitleFrom,
   kindOfEntry,
   MAX_MEMO_SHOWN,
   memoViewKey,
@@ -162,11 +163,13 @@ function AddForm(props: {
       setError(made.error);
       return;
     }
+    // 直すときは、題を変えていなければ、ページから取った題の印を残す
+    const item = init ? keepTitleFrom(init, made.item) : made.item;
     setBusy(true);
-    const why = await props.onAdd(made.item);
+    const why = await props.onAdd(item);
     setBusy(false);
     if (why) setError(why);
-    else props.onAdded(made.item);
+    else props.onAdded(item);
   }
 
   function onKeyDown(e: KeyboardEvent) {
