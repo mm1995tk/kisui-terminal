@@ -222,7 +222,10 @@ export function BrowserArea(props: {
       : (b ?? placeOf(rectOf(area), props.zoom()));
     try {
       const url = await props.resolve(tab, tab.url);
-      if (disposed || views.get(tab.id) !== v) return;
+      if (disposed || views.get(tab.id) !== v) {
+        if (reopen) closeIfRemoved(tab.id);
+        return;
+      }
       for (let tries = 1; ; tries++) {
         try {
           await openTab(
@@ -239,11 +242,17 @@ export function BrowserArea(props: {
           // 作り直すとき、殻が前の webview を壊し終えるまで少しかかる。その間は「もう開いている」と断られるので、待って試し直す
           if (!reopen || tries >= REOPEN_TRIES) throw e;
           await new Promise((r) => setTimeout(r, REOPEN_WAIT_MS));
-          if (disposed || views.get(tab.id) !== v) return;
+          if (disposed || views.get(tab.id) !== v) {
+            closeIfRemoved(tab.id);
+            return;
+          }
         }
       }
     } catch (e) {
-      if (views.get(tab.id) !== v) return;
+      if (views.get(tab.id) !== v) {
+        if (reopen) closeIfRemoved(tab.id);
+        return;
+      }
       v.state = "failed";
       refreshStatus();
       props.onFailed(tab.id);
@@ -299,8 +308,21 @@ export function BrowserArea(props: {
     views.set(tab.id, closing);
     refreshStatus();
     await discardTabView(tab.id).catch(() => {});
-    if (disposed || views.get(tab.id) !== closing) return;
+    if (disposed || views.get(tab.id) !== closing) {
+      closeIfRemoved(tab.id);
+      return;
+    }
     await create(tab, b, true);
+  }
+
+  /**
+   * 作り直しを途中でやめたとき、タブがもう無ければ（作り直している間に閉じられた）、残っている Detached Window ごと閉じる。
+   * 作り直しは Window を残してページだけを壊す（#614）ので、閉じたタブの webview を壊す下の effect は、作っている途中のタブには
+   * 何もせず、Window が中身の無いまま残る。別の作り直しに置き換わっただけ（タブはある）なら、何もしない
+   */
+  function closeIfRemoved(id: string) {
+    if (untrack(() => props.tabs.some((t) => t.id === id))) return;
+    void closeTabView(id).catch(() => {});
   }
 
   // 閉じたタブの webview を壊す。殻がもう作ってあるタブ（ページが開いた新しい Window。#204）は、作らずにそのまま使う
