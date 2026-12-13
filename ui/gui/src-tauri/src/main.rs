@@ -425,6 +425,7 @@ fn main() {
             browser::browser_nav,
             browser::browser_stop,
             browser::browser_close,
+            browser::browser_discard,
             browser::browser_detach,
             browser::browser_attach,
             browser::detached_browser_bounds,

@@ -245,6 +245,8 @@ mod tests {
             // タブを Detached Window へ移す・Main Window へ戻す（#608）
             "browser_detach",
             "browser_attach",
+            // ページだけ壊す（Detached Window のタブのページを、その Window の中に作り直すため。#614）
+            "browser_discard",
             // Terminal tab を移す・戻す、Detached Window の画面に出力を渡す（#609）
             "term_detach",
             "term_attach",

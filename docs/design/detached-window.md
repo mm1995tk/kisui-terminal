@@ -129,6 +129,7 @@ Browser tab のページ（子の webview。`browser.rs`）を、Main Window か
   - タブの状態（URL・題・読み込み中か・戻る先と進む先・favicon・読み込みの失敗・ページの Esc・ページが開いた新しい Window・ページが自分を閉じた）とダウンロードは、Main Window の画面にだけ送る。状態の持ち主が Main Window の画面だから（サイドバーのタブの行の題、覚えるタブの URL は、タブが Detached Window にある間も変わり続ける）。Detached Window の画面に URL バーなどを足すときは、上の「中継の形」のとおり、Main Window の画面から殻を通して渡す。
 - **ページが開く新しい Window**（`target=_blank`・`window.open`）は、開いた元が Detached Window にあっても、今までどおり Main Window のワークスペースのタブにする。
 - **Detached Window を閉じると、タブも閉じる。** Window が閉じると、そこに置いたページも壊れる。殻は、タブについて覚えていることを忘れ、Main Window の画面に `browser-closed`（ページが自分を閉じたときと同じ知らせ）を送り、画面がタブを閉じる。Main Window でそのタブを閉じたとき（`browser_close`）は、殻がページを壊し、Detached Window も閉じる。
+- **ページだけを作り直す**（通信を記録するプロキシが替わったとき。ページは、プロキシを作るときにしか決められない。#614）：「タブを閉じる」（`browser_close`）とは分け、`browser_discard`（Main Window の画面だけ。引数はタブの id）でページだけを壊す。Window は閉じず、タブも持たせたまま残る。そのあと Main Window の画面が `browser_open` を呼ぶと、殻は、そのタブを持っている Detached Window の中に、隠したページを作り、`detached-window-browser-held` を送る。置き場所と大きさは、移したときと同じく、Detached Window の画面が測って `detached_browser_bounds` で決める（`browser_open` に渡された場所は使わない）。読み込み直しになるのは Main Window のタブと同じ。
 - パスキーのログイン（外のブラウザから戻ったとき。`passkey.rs`）で前に出すのは、そのタブを今持っている Window。
 
 まだ無いもの：Detached Window の中の URL バー・ページ内検索の欄・読み込みの失敗の表示・リーダーの案内。macOS で、Detached Window の画面の上に浮かべるもの（`browser_layer` に当たるもの。浮かべるものがまだ無い）。

@@ -110,6 +110,12 @@ export interface BrowserOs {
   saveBookmarks(bookmarks: readonly Bookmark[]): Promise<void>;
   /** タブを閉じる（子の webview を壊す）。 */
   closeTabView(tab: string): Promise<void>;
+  /**
+   * タブのページ（子の webview）だけを壊す（#614）。`closeTabView` と違い、タブが Detached Window にあっても、その Window は
+   * 閉じず、タブも持たせたまま残す。ページを作り直すとき（通すプロキシが替わった）に使う。作り直すのは `openTab`
+   * （タブが Detached Window にあれば、殻は、その Window の中に隠したページを作り、置き場所はその Window の画面が決める）。
+   */
+  discardTabView(tab: string): Promise<void>;
   /** 覚えていたタブ。 */
   loadTabs(): Promise<StoredTabs>;
   /** 開いているタブを覚える。 */

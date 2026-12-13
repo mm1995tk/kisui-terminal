@@ -107,6 +107,7 @@ export function BrowserArea(props: {
 }): JSX.Element {
   const {
     closeTabView,
+    discardTabView,
     enableOverlay,
     focusTab,
     layerTab,
@@ -214,8 +215,11 @@ export function BrowserArea(props: {
     const v: View = { state: "opening", url: tab.url, shown: null, proxy };
     views.set(tab.id, v);
     refreshStatus();
-    // 隠すときも、いったん場所の四角で作る（次の見回りで隠す）
-    const at = b ?? placeOf(rectOf(area), props.zoom());
+    // 隠すときも、いったん場所の四角で作る（次の見回りで隠す）。Detached Window にあるタブは、殻がその Window の中に隠して作り、
+    // 置くのはその Window の画面なので、場所は仮のもの（隅の小さな四角）でよい
+    const at = tab.detached
+      ? placeOf({ x: 0, y: 0, w: 1, h: 1 }, props.zoom())
+      : (b ?? placeOf(rectOf(area), props.zoom()));
     try {
       const url = await props.resolve(tab, tab.url);
       if (disposed || views.get(tab.id) !== v) return;
@@ -257,14 +261,20 @@ export function BrowserArea(props: {
     props.onOpened(tab.id);
     // 作り直した webview は前に来る。層を決め直させる
     layer = null;
-    v.shown = at;
+    // 作っている間にタブが Detached Window に移った（戻った）なら、殻が置いた先と画面の思い込みが違うことがあるが、
+    // 移すとき・戻すときの知らせ（browser-detached）と見回りが、置き直す
+    const heldElsewhere = untrack(
+      () => !!props.tabs.find((t) => t.id === tab.id)?.detached,
+    );
+    v.shown = heldElsewhere ? null : at;
     // 覚えていた表示の大きさ（#205）。作っている間に変えたものも、ここで当てる
     const zoom = untrack(() => props.tabs.find((t) => t.id === tab.id)?.zoom);
     if (zoom !== undefined && zoom !== 1)
       void zoomTab(tab.id, zoom).catch(() => {});
     // 作っている間に出すタブが替わった（t j で先へ進んだ・グリッドに戻った）なら、隠す。
     // 子の webview は見える状態で作られ、見回り（tick）は今出しているタブしか見ないので、ここで隠さないとグリッドを覆ったまま残る
-    if (untrack(() => props.shown?.id) !== tab.id) hide(tab.id, v);
+    if (!heldElsewhere && untrack(() => props.shown?.id) !== tab.id)
+      hide(tab.id, v);
     refreshStatus();
     // 作っている間に、タブのプロキシ（#409）が替わった（通すのをやめた・kisui serve が止まった）。下の作り直しの
     // createEffect は、作っている途中のタブを飛ばすので、ここで作り直す
@@ -275,6 +285,8 @@ export function BrowserArea(props: {
   /**
    * タブのプロキシ（#409）が替わった（通し始めた・やめた）。webview を壊して、新しいプロキシで作り直す（ページを読み直す）。
    * プロキシは webview を作るときにしか決められない。
+   * 壊すのはページだけで、タブは閉じない。Detached Window にあるタブは、その Window を残したまま、中にページを作り直す
+   * （#614。置き場所と大きさは、その Window の画面が測る）。
    */
   async function recreate(tab: BrowserTab, b: Placement | null) {
     // 壊している間、見回り（tick）が触らないよう、先に「開いている途中」にする（create が自分の View に置き換える）
@@ -286,7 +298,7 @@ export function BrowserArea(props: {
     };
     views.set(tab.id, closing);
     refreshStatus();
-    await closeTabView(tab.id).catch(() => {});
+    await discardTabView(tab.id).catch(() => {});
     if (disposed || views.get(tab.id) !== closing) return;
     await create(tab, b, true);
   }

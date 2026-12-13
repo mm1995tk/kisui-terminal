@@ -53,6 +53,8 @@
 //!   状態の持ち主である Main Window の画面にだけ送る（`tell_main`）。
 //! - ページが開く新しい Window は、開いた元が Detached Window にあっても、Main Window のワークスペースのタブにする。
 //! - Detached Window が閉じたら、そこにあったタブも閉じる（`on_holder_destroyed`）。
+//! - 通すプロキシが替わってページを作り直すとき（#614）は、`browser_close`（Window も閉じる）ではなく `browser_discard`（ページだけ壊す）
+//!   で壊し、`browser_open` で同じ Detached Window の中に作る（隠して作り、画面が置く）。
 
 use std::collections::HashMap;
 use std::fs;
@@ -1192,9 +1194,11 @@ pub async fn browser_open(
         ),
         None => (first, None),
     };
+    // タブが Detached Window にあれば（そこで通すプロキシが替わって、ページを作り直す。#614）、ページはその Window の中に作る
+    let holder = detached_holder(&app, &tab);
     let win = app
-        .get_window(MAIN)
-        .ok_or_else(|| "no main window".to_string())?;
+        .get_window(holder.as_deref().unwrap_or(MAIN))
+        .ok_or_else(|| "no window to hold the page".to_string())?;
     if app.get_webview(&label(&tab)).is_some() {
         return Err("the tab is already open".into());
     }
@@ -1212,10 +1216,16 @@ pub async fn browser_open(
         add_world_scripts(&v, world_scripts);
         Ok::<_, String>(v)
     })??;
-    // 作るときの場所は wry の数え方で仮に置かれるので、すぐに置き直す（macOS。browser_frame.rs）。置き直せなくても、
-    // タブは作れているので続ける（画面は、場所が変わったら browser_bounds で置き直す）
-    if let Err(e) = crate::browser_frame::place(&app, &v, &tab, MAIN, at) {
-        eprintln!("kisui-terminal: cannot place the page: {e}");
+    if holder.is_none() {
+        // 作るときの場所は wry の数え方で仮に置かれるので、すぐに置き直す（macOS。browser_frame.rs）。置き直せなくても、
+        // タブは作れているので続ける（画面は、場所が変わったら browser_bounds で置き直す）
+        if let Err(e) = crate::browser_frame::place(&app, &v, &tab, MAIN, at) {
+            eprintln!("kisui-terminal: cannot place the page: {e}");
+        }
+    } else {
+        // Detached Window の中では、`browser_detach` と同じく隠しておき、その Window の画面が場所を測って置いたときに見せる
+        // （`detached_browser_bounds`）。渡された場所（Main Window の画面が測ったもの）は使わない
+        let _ = v.hide();
     }
     tabs.set(
         &tab,
@@ -1232,6 +1242,10 @@ pub async fn browser_open(
     #[cfg(target_os = "linux")]
     if let Some(url) = load_later {
         crate::browser_capture::trust_and_load(&v, url)?;
+    }
+    if let Some(l) = holder {
+        // 画面がもう動いているので、置かせる（`browser_detach` と同じ知らせ）
+        let _ = app.emit_to(l.as_str(), EVENT_DETACHED_HELD, ());
     }
     Ok(())
 }
@@ -1455,8 +1469,20 @@ fn forget_tab(app: &AppHandle, tabs: &Tabs, tab: &str) {
     crate::browser_frame::forget(app, tab);
 }
 
+/// タブのページ（子の webview）を壊し、殻が覚えていることを忘れる。無ければ何もしない。タブを持っている Window は閉じない。
+fn destroy_page(app: &AppHandle, tabs: &Tabs, tab: &str) {
+    // 壊す前に持ち主を調べる（壊したあとのキーは、そのタブを持っていた Window の画面に戻す）
+    let screen = screen_of(app, tab);
+    forget_tab(app, tabs, tab);
+    if let Some(v) = app.get_webview(&label(tab)) {
+        let _ = v.close();
+        focus_screen(app, &screen);
+    }
+}
+
 /// タブを閉じる（子の webview を壊す）。無ければ何もしない。
 /// Detached Window にあるタブなら、その Window も閉じる（タブを 1 つ表示する Window なので、空のまま残さない）。
+/// ページだけを作り直すとき（通すプロキシが替わった）は、これではなく `browser_discard` を使う。
 #[tauri::command]
 pub fn browser_close(
     app: AppHandle,
@@ -1469,16 +1495,31 @@ pub fn browser_close(
         return Err("invalid tab id".into());
     }
     let holder = detached_holder(&app, &tab);
-    forget_tab(&app, &tabs, &tab);
-    if let Some(v) = app.get_webview(&label(&tab)) {
-        let _ = v.close();
-        focus_screen(&app, MAIN);
-    }
+    destroy_page(&app, &tabs, &tab);
     if let Some(l) = holder {
         // 先にタブを手放させるので、Window が閉じても「タブを持ったまま閉じた」にはならない（`on_holder_destroyed` は動かない）
         crate::detached_window::release_and_close(&app, &l);
+        focus_screen(&app, MAIN);
         tell_main(&app, EVENT_DETACHED, DetachedEvent { tab, label: None });
     }
+    Ok(())
+}
+
+/// タブのページ（子の webview）だけを壊す（#614）。タブを閉じる（`browser_close`）のとは違い、Detached Window にあるタブでも
+/// その Window は閉じず、タブも持たせたまま残す。画面は、このあと `browser_open` で同じ Window の中にページを作り直す
+/// （通すプロキシは、ページを作るときにしか決められない）。無ければ何もしない。
+#[tauri::command]
+pub fn browser_discard(
+    app: AppHandle,
+    webview: Webview,
+    tabs: State<Tabs>,
+    tab: String,
+) -> Result<(), String> {
+    from_main(&webview)?;
+    if !valid_tab(&tab) {
+        return Err("invalid tab id".into());
+    }
+    destroy_page(&app, &tabs, &tab);
     Ok(())
 }
 
