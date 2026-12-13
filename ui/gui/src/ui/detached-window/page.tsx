@@ -181,6 +181,20 @@ export function DetachedWindowPage(props: {
           // 重ねている間（macOS）は、リーダーを出たときに back がキーを戻す
           setPageControl({ refocus: () => canFloat() || toPage() });
           page.place(true);
+          // リーダーを開いている間にページが作り直された（プロキシが替わった。#614）なら、キーは画面に残し、
+          // macOS では前に来た新しいページの上に、画面を出し直す
+          if (keys.leader() !== null) {
+            if (canFloat()) {
+              void os
+                .layerPage(true)
+                .then((ok) => {
+                  if (ok) document.documentElement.dataset.pageOverlay = "";
+                  else setCanFloat(false);
+                })
+                .catch(() => {});
+            }
+            return;
+          }
           toPage();
         }),
         // ページで、リーダーか Shortcut が押された。殻は、キーをこの画面に移してから知らせる。リーダーの処理に渡す。
