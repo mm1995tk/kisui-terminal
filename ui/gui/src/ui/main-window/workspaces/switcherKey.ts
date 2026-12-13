@@ -14,7 +14,7 @@ import { NEW_TAB_KIND_KEYS, type NewTabChoice } from "./newTabKey.ts";
 
 /** Dialog の中のキーが表す動き。 */
 export type SwitcherKey =
-  /** キーが効く列の中で、選ぶ行を動かす（端では止まる） */
+  /** キーが効く列の中で、選ぶ行を動かす（端では反対の端へ回る） */
   | { kind: "move"; to: "next" | "prev" }
   /** キーが効く列を移る（左がワークスペース、右がそのタブ） */
   | { kind: "col"; to: "ws" | "tab" }
@@ -83,7 +83,7 @@ export function switcherKey(e: KeyLike): SwitcherKey | null {
 
 /** タブをつかんでいる間のキーが表す動き。 */
 export type HoldKey =
-  /** ワークスペースの列なら移す先のワークスペースを、タブの列ならつかんだタブの入る位置を、1 つ動かす（端では止まる） */
+  /** ワークスペースの列なら移す先のワークスペースを（端では反対の端へ回る）、タブの列ならつかんだタブの入る位置を（端では止まる）、1 つ動かす */
   | { kind: "move"; to: "next" | "prev" }
   /** キーが効く列を移る（入る位置は変えない） */
   | { kind: "col"; to: "ws" | "tab" }

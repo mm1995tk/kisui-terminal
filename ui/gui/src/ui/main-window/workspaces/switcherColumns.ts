@@ -46,7 +46,7 @@ export function createSwitcherColumns(
     toTabs: () => {
       if (tabs().length > 0) setCol("tab");
     },
-    /** タブの列で、選ぶタブを動かす（端では止まる） */
+    /** タブの列で、選ぶタブを動かす（端では反対の端へ回る） */
     moveTab: (to: "next" | "prev") =>
       setTabSel(tabs()[moveRow(tabIndex(), to, tabs().length)]?.key),
     /** タブを選んで、タブの列へ移る */

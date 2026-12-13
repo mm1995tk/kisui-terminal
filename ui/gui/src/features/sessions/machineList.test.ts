@@ -147,12 +147,22 @@ describe("machineKey", () => {
 });
 
 describe("moveRow・keepRow", () => {
-  it("端で止まる", () => {
-    assert.equal(moveRow(0, "prev", 3), 0);
-    assert.equal(moveRow(2, "next", 3), 2);
+  it("次・前は 1 つずつ動き、端では反対の端へ回る", () => {
+    assert.equal(moveRow(0, "next", 3), 1);
+    assert.equal(moveRow(1, "prev", 3), 0);
+    assert.equal(moveRow(0, "prev", 3), 2);
+    assert.equal(moveRow(2, "next", 3), 0);
+    assert.equal(moveRow(0, "next", 1), 0);
+    assert.equal(moveRow(0, "prev", 1), 0);
     assert.equal(moveRow(1, "first", 3), 0);
     assert.equal(moveRow(1, "last", 3), 2);
     assert.equal(moveRow(0, "next", 0), 0);
+  });
+
+  it("並びの外の位置からは、並びの中に収めてから動かす", () => {
+    assert.equal(moveRow(5, "prev", 3), 1);
+    assert.equal(moveRow(5, "next", 3), 0);
+    assert.equal(moveRow(-1, "next", 3), 1);
   });
 
   it("消えた行は、元の位置（端なら 1 つ前）に選び直す", () => {
