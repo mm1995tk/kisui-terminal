@@ -137,16 +137,20 @@ export function machineKey(e: KeyLike): MachineKey | null {
   return null;
 }
 
-/** 選ぶ行を動かす。端では止まる（行が無ければ 0）。 */
+/**
+ * 選ぶ行を動かす。次・前は、端では反対の端へ回る（最後の行の次は先頭、先頭の前は最後の行）。
+ * 行が無ければ 0。i が並びの外（行が減った直後など）なら、まず並びの中に収めてから動かす。
+ */
 export function moveRow(
   i: number,
   to: "next" | "prev" | "first" | "last",
   n: number,
 ): number {
   if (n <= 0) return 0;
-  const j =
-    to === "next" ? i + 1 : to === "prev" ? i - 1 : to === "first" ? 0 : n - 1;
-  return Math.min(n - 1, Math.max(0, j));
+  if (to === "first") return 0;
+  if (to === "last") return n - 1;
+  const at = Math.min(n - 1, Math.max(0, i));
+  return (at + (to === "next" ? 1 : -1) + n) % n;
 }
 
 /** 行を選び直す。同じマシンが残っていればそれ、消えていれば元の位置（端なら 1 つ前）。 */
