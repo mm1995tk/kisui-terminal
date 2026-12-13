@@ -1,11 +1,11 @@
 # リリースの流れ
 
-kisui-terminal は shijimi-editor（shj）とは別の版・別のタイミングでリリースします。shijimi-editor の「毎日のリリース判定」は kisui-terminal を扱いません。リリースは人が起動します。
+kisui-terminal は shijimi-editor（shj）とは別の版・別のタイミングでリリースします。shijimi-editor の「毎日のリリース判定」は kisui-terminal を扱いません。リリースは、開発の VM の release-gate（`AGENTS.md` の「リリース」）が、診断を終えた main のコミットを入力 `ref` で渡して起動します。安定版は週に 1 回、nightly 版と Firefox の拡張機能は毎日です。人が起動してもかまいません。
 
 ## 版
 
 - 版は `ui/gui/src-tauri/Cargo.toml` の `version` です。0.x の間は、利用者から見える機能が増えたか破壊的な変更があれば minor、それ以外は patch を上げます。
-- 版を上げる手順：`Cargo.toml` の `version`（と、`Cargo.lock` の同じ行）を直す PR をマージします。そのあと、Actions の「リリース」（`release.yml`）を main で起動します（`gh workflow run release.yml --ref main`。`ref` を空にすると main の最新）。このワークフローは版を書き換えません。同じ版のタグがもう別のコミットにあれば止まります。
+- 版を上げる手順：`Cargo.toml` の `version`（と、`Cargo.lock` の同じ行）を直す PR をマージします。そのあと、Actions の「リリース」（`release.yml`）を main で起動します（`gh workflow run release.yml --ref main`。`ref` を空にすると main の最新）。このワークフローは版を書き換えません。同じ版のタグがもう別のコミットにあれば止まります。release-gate が週に 1 回起動したときも同じで、前の安定版から版を上げる PR が入っていなければ、その週の安定版は出ません。
 - Release のタグは `v<版>` で、GitHub の「Latest」の印が付きます。
 
 ## 同梱する shj
@@ -27,9 +27,9 @@ macOS（Apple シリコン、aarch64-apple-darwin）の Apple の署名の無い
 
 ## nightly 版
 
-- `nightly.yml` が毎日 16:00 UTC（日本時間 1:00。shijimi-editor の nightly の 1 時間後）に main で動き、pre-release `nightly`（毎回作り直します）に、`kisui-terminal-nightly` の `.dmg`（macOS の Apple シリコンだけ。nightly の AppImage は作りません）・`latest.json`、`kisui-nightly-<os>-<cpu>` と `shj-nightly-<os>-<cpu>`、`SHA256SUMS` を置きます。
+- release-gate が毎日、診断を終えた main のコミットを入力 `ref` で渡して `nightly.yml` を起動し（`ref` が空なら main の最新）、pre-release `nightly`（毎回作り直します）に、`kisui-terminal-nightly` の `.dmg`（macOS の Apple シリコンだけ。nightly の AppImage は作りません）・`latest.json`、`kisui-nightly-<os>-<cpu>` と `shj-nightly-<os>-<cpu>`、`SHA256SUMS` を置きます。
 - 版は `<Cargo.toml の version>-nightly.<yyyymmdd>.g<sha>` です（sha の前の `g` は、sha が数字だけで 0 から始まっても semver になるようにするため）。同梱する shj は、その時点の shijimi-editor の pre-release `nightly` の shj です。
-- 前の nightly から main にコミットが無く、shijimi-editor の nightly も進んでいなければ何もしません（`gh workflow run nightly.yml -f force=true` で作り直せます）。
+- 前の nightly から出すコミットが変わらず、shijimi-editor の nightly も進んでいなければ何もしません（`gh workflow run nightly.yml -f force=true` で作り直せます）。
 - nightly 版の自動更新の確認先は `https://github.com/mm1995tk/kisui-terminal/releases/download/nightly/latest.json` です（`ui/gui/src-tauri/tauri.nightly.conf.json`）。
 
 ## shijimi-editor のリポジトリにあった頃の版からの移行

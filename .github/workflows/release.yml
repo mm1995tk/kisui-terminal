@@ -1,6 +1,7 @@
 name: リリース
 
-# kisui-terminal のリリース。人が起動する（shijimi-editor の「毎日のリリース判定」は kisui-terminal を扱わない）。
+# kisui-terminal のリリース。開発の VM の release-gate（AGENTS.md の「リリース」）が週に 1 回、診断を終えたコミットを
+# 入力 ref で渡して起動する。人が起動してもよい（shijimi-editor の「毎日のリリース判定」は kisui-terminal を扱わない）。
 #
 #   gh workflow run release.yml --ref main [-f ref=<コミット>]
 #
