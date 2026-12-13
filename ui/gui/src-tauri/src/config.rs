@@ -33,7 +33,7 @@
 //! Window は、新しいターミナルを作るたびに設定を読み直し、そのマシンの `kisui serve` に渡す（ui/gui/src/features/sessions/termDefaults.ts）。
 //! `[server]` を確かめるのは kisui（`core/config/config.go`。間違いがあれば `kisui serve` が起動せず、理由を出す）なので、ここでは
 //! 文字列でない値・形の違う値を、書いていないのと同じに扱う（間違いにしない）。
-//! GUI が読むのはこの節と `[gui] mascot`（リーダーの案内を運ぶキャラクターの名前。mascot.rs）、`[server]` の上の 2 つだけ。ほかの節と `[server]` のほかの項目は kisui が読む。
+//! GUI が読むのはこの節と `[gui] mascot`（リーダーの案内を運ぶキャラクターの名前。mascot.rs）、`[gui.notification] sound`（通知の音。notify.rs）、`[server]` の上の 2 つだけ。ほかの節と `[server]` のほかの項目は kisui が読む。
 //! 知らない項目は間違いにしない（新しい版用に書いた項目があっても起動する）。読み飛ばす。
 //! 間違い（TOML の書き方・型の違い・使えない ssh の行き先・重なり）は、
 //! 「ファイル:行: 理由」の 1 行の文字列にして返す（2 つのファイルにあれば改行でつなぐ）。画面側はそれを出して、ほかは何もしない（起動しない）。
@@ -493,6 +493,31 @@ pub fn mascot_name(dir: &Path) -> Option<String> {
         }
     }
     name.filter(|n| !n.is_empty())
+}
+
+/// `[gui.notification] sound`（通知で鳴らす音の名前）。`config.local.toml` に書いてあれば、そちらが勝つ。
+/// 書いていなければ None（OS の既定の音）。空の文字列は鳴らさない。名前は OS にそのまま渡す（macOS は
+/// `/System/Library/Sounds` と `~/Library/Sounds` の音の名前）。読めないファイルや文字列でない値は、書いていないのと同じに扱う。
+/// 通知を出すたびに読むので、書き換えは次の通知から効く。
+pub fn notification_sound(dir: &Path) -> Option<String> {
+    let mut sound = None;
+    for file in FILES {
+        let Ok(text) = fs::read_to_string(dir.join(file)) else {
+            continue;
+        };
+        let Ok(table) = text.parse::<toml::Table>() else {
+            continue;
+        };
+        if let Some(s) = table
+            .get("gui")
+            .and_then(|g| g.get("notification"))
+            .and_then(|n| n.get("sound"))
+            .and_then(|v| v.as_str())
+        {
+            sound = Some(s.to_string());
+        }
+    }
+    sound
 }
 
 /// 選んだキャラクターの名前を、`config.local.toml` の `[gui] mascot` に書く（`config.toml` には書かない。home-manager が置く
@@ -1265,6 +1290,46 @@ mod tests {
             lines[1].starts_with(&format!("{}:1: ", d.join("config.local.toml").display())),
             "{e}"
         );
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    // [gui.notification] sound は config.local.toml が勝つ。空の文字列は鳴らさない（Some("")）
+    #[test]
+    fn notification_sound_local_wins() {
+        let d = temp_dir("notification-sound");
+        assert_eq!(notification_sound(&d), None);
+        fs::write(
+            d.join("config.toml"),
+            "[gui.notification]\nsound = \"Glass\"\n",
+        )
+        .unwrap();
+        assert_eq!(notification_sound(&d).as_deref(), Some("Glass"));
+        fs::write(
+            d.join("config.local.toml"),
+            "[gui.notification]\nsound = \"Ping\"\n",
+        )
+        .unwrap();
+        assert_eq!(notification_sound(&d).as_deref(), Some("Ping"));
+        // 文字列でない値は、書いていないのと同じ（config.toml の値を使う）
+        fs::write(
+            d.join("config.local.toml"),
+            "[gui.notification]\nsound = 5\n",
+        )
+        .unwrap();
+        assert_eq!(notification_sound(&d).as_deref(), Some("Glass"));
+        fs::write(
+            d.join("config.local.toml"),
+            "[gui.notification]\nsound = \"\"\n",
+        )
+        .unwrap();
+        assert_eq!(notification_sound(&d).as_deref(), Some(""));
+        // マシンの一覧の読み取りは、この節を読み飛ばす
+        fs::write(
+            d.join("config.toml"),
+            "[gui.notification]\nsound = \"Glass\"\n[[gui.machines]]\nssh = \"a\"\n",
+        )
+        .unwrap();
+        assert!(load_gui(&d).is_ok());
         let _ = fs::remove_dir_all(&d);
     }
 
