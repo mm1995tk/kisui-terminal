@@ -5,7 +5,8 @@ kisui-terminal は shijimi-editor（shj）とは別の版・別のタイミン�
 ## 版
 
 - 版は `ui/gui/src-tauri/Cargo.toml` の `version` です。0.x の間は、利用者から見える機能が増えたか破壊的な変更があれば minor、それ以外は patch を上げます。
-- 版を上げる手順：`Cargo.toml` の `version`（と、`Cargo.lock` の同じ行）を直す PR をマージします。そのあと、Actions の「リリース」（`release.yml`）を main で起動します（`gh workflow run release.yml --ref main`。`ref` を空にすると main の最新）。このワークフローは版を書き換えません。同じ版のタグがもう別のコミットにあれば止まります。release-gate が週に 1 回起動したときも同じで、前の安定版から版を上げる PR が入っていなければ、その週の安定版は出ません。
+- 版は PR では上げません。Actions の「リリース」（`release.yml`）が、入力 `bump`（`patch`・`minor`・`major`）の桁を上げます（`gh workflow run release.yml --ref main -f bump=<桁> [-f ref=<コミット>]`。`ref` を空にすると main の最新）。`ref` のコミットの `Cargo.toml` の `version` と `Cargo.lock` の kisui-terminal の行を書き換えたコミットを作ってタグ `v<版>` を打ち、そのコミットを main に取り込んで（`ref` が main の先頭なら早送り、main が進んでいればマージのコミット）、main とタグを一緒に push します。上げた版のタグがもうあれば止まります。
+- ワークフロー全体を再実行すると、版をもう 1 つ上げます。ビルドが落ちたときは、落ちたジョブだけを再実行します。
 - Release のタグは `v<版>` で、GitHub の「Latest」の印が付きます。
 
 ## 同梱する shj
