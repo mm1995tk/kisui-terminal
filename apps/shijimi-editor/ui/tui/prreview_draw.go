@@ -44,13 +44,13 @@ func (a *App) cardBox(l layout) (rows []string, x, y int) {
 		return nil, 0, 0
 	}
 	rows = a.drawCard(ov)
-	cx, cy := l.rightX+2, l.editY+1
+	cx, cy := l.rightX+2, l.editY
 	if c.At != nil {
 		cx, cy = c.At.X, c.At.Y
 	} else if t := a.CurText(); t != nil && t.Buf.Path != "" && a.RepoPath(t.Buf.Path) == c.Path {
 		cx, cy = a.cursorScreen(t, l)
 		if t.Buf.Cur.Row+1 != c.Thread.Line {
-			cx, cy = l.rightX+2, l.editY+1
+			cx, cy = l.rightX+2, l.editY
 		}
 	}
 	x, y = popupPos(l, a.w, max(cx-4, l.rightX), cy, rows)

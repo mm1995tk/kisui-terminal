@@ -330,3 +330,17 @@ func TestResizeBorderLit(t *testing.T) {
 	}
 	a.resizing = core.ResizeNone
 }
+
+// The border between the two sides of a diff is dragged from the first row of
+// the diff; the row above it is the header, where a press switches the split.
+func TestDiffSplitBorderHit(t *testing.T) {
+	a, _ := gitDiffApp(t)
+	l := a.layout()
+	x := l.rightX + a.dvGeom(l).LeftW
+	if got := a.resizeHit(l, x, l.editY); got != core.ResizeDiff {
+		t.Fatalf("first row of the diff: %v, want ResizeDiff", got)
+	}
+	if got := a.resizeHit(l, x, l.top); got == core.ResizeDiff {
+		t.Fatal("the header row drags the border")
+	}
+}

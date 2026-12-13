@@ -1532,7 +1532,7 @@ func (a *Core) DiffBarClick(t *Tab, dv *DiffView, g DiffGeom, y int) {
 	if y < g.Top || y >= g.Top+g.H {
 		return
 	}
-	dv.setTop(t.Buf, BarTarget(y-g.Top, g.H, len(dv.Rows)), g.H) // g.H is the editor without its heading; the top may lie in a deletion
+	dv.setTop(t.Buf, BarTarget(y-g.Top, g.H, len(dv.Rows)), g.H) // g.H is the rows of the diff; the top may lie in a deletion
 }
 
 // BarTarget is the first row to show when cell i of a bar h cells high, over
@@ -1595,7 +1595,7 @@ func (a *Core) BuildDiffPanes(t *Tab, dv *DiffView, g DiffGeom, o PaneOpts) []sc
 
 	right := textPaneHead(t, g.RightW, g.H, o)
 	right.Kind = screen.KindDiff
-	right.Title = screen.Title{Text: a.Rel(b.Path), Copy: b.Path != "", ReadOnly: b.ReadOnly}
+	right.Title = screen.Title{Text: a.Rel(b.Path), Dirty: t.dirty(), Copy: b.Path != "", ReadOnly: b.ReadOnly}
 	if f := a.DiffFile(t); f != nil {
 		right.Title.Added, right.Title.Deleted = f.Added, f.Deleted
 	}

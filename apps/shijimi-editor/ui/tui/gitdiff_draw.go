@@ -15,7 +15,7 @@ import (
 
 func (a *App) dvGeom(l layout) core.DiffGeom {
 	w := max(0, l.rightW-1) // the last column is the change bar
-	g := core.DiffGeom{Top: l.editY + 1, H: max(0, l.editH-1), RightX: l.rightX, RightW: w, BarX: l.rightX + w}
+	g := core.DiffGeom{Top: l.editY, H: max(0, l.editH), RightX: l.rightX, RightW: w, BarX: l.rightX + w}
 	if a.SplitShown() {
 		g.LeftW = a.diffLeftWidth(w)
 		g.RightX = l.rightX + g.LeftW + 1
@@ -51,18 +51,17 @@ func (a *App) posScreen(t *core.Tab, l layout, p core.Pos) (x, y int) {
 	return x, y
 }
 
-// renderDiffText draws the diff view of t in the area l gives the file: the
-// header, then the Panes (BuildDiffPanes) with the change bar.
-func (a *App) renderDiffText(t *core.Tab, dv *core.DiffView, l layout, focused bool) []string {
+// renderDiffText draws the diff view of t in the area l gives the file: its
+// header, which takes the place of the title row (the title row would only
+// repeat the file name), and the Panes (BuildDiffPanes) with the change bar.
+func (a *App) renderDiffText(t *core.Tab, dv *core.DiffView, l layout, focused bool) (header string, body []string) {
 	g := a.dvGeom(l)
 	opts := a.EditorOpts(t, focused)
 	opts.GutterMark = a.CommentMark(t)
 	panes := a.BuildDiffPanes(t, dv, g, opts.PaneOpts)
-
-	hint := diffHint(dv)
-	out := make([]string, 0, l.editH)
-	out = append(out, drawDiffHeader(panes[len(panes)-1].Title, hint, l.rightW, panes[len(panes)-1].Dim))
-	return append(out, drawDiff(panes, g, opts, a.DiffLeft(t) != nil, a.separator(l, core.ResizeDiff))...)
+	cur := panes[len(panes)-1]
+	header = drawDiffHeader(cur.Title, diffHint(dv), l.rightW, cur.Dim)
+	return header, drawDiff(panes, g, opts, a.DiffLeft(t) != nil, a.separator(l, core.ResizeDiff))
 }
 
 // diffMouseToCursor moves the cursor to the buffer line under (x, y) in a
@@ -301,6 +300,9 @@ func diffHint(dv *core.DiffView) string {
 // added and deleted, the review note and the hint, w cells wide.
 func drawDiffHeader(title screen.Title, hint string, w int, dim bool) string {
 	name := " " + core.Visible(title.Text)
+	if title.Dirty {
+		name += " ●"
+	}
 	stats := fmt.Sprintf("  +%d", title.Added)
 	dels := fmt.Sprintf(" -%d", title.Deleted)
 	tag := ""

@@ -67,14 +67,14 @@ func TestOnePaneHidesSplitHintAndIgnoresHeaderClick(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	dv := openNewFile(t, a)
 	head := func() string {
-		return ansi.Strip(a.renderDiffText(a.CurText(), a.DiffFor(a.CurText()), a.layout(), false)[0])
+		return ansi.Strip(diffHeader(a, a.layout()))
 	}
 	if strings.Contains(head(), "分割 ⇄ 統合") {
 		t.Errorf("one pane shows the split hint: %q", head())
 	}
 	split := a.Gd.Split
 	l := a.layout()
-	a.HandleMouse(a.locate(l.rightX+2, l.editY, core.Mouse{Action: core.MousePress, Button: core.MouseLeft}))
+	a.HandleMouse(a.locate(l.rightX+2, l.top, core.Mouse{Action: core.MousePress, Button: core.MouseLeft}))
 	if a.Gd.Split != split || !dv.Single {
 		t.Error("clicking the header of a one-pane file switched split")
 	}
@@ -366,7 +366,7 @@ func TestAddedLineKeepsGreenUnderCursor(t *testing.T) {
 	}
 	// row 3 of the new file is the added line "x"
 	tb.Buf.SetCursor(3, 0, false)
-	lines := a.renderDiffText(tb, dv, a.layout(), true)
+	_, lines := a.renderDiffText(tb, dv, a.layout(), true)
 	rgb := hexRGB(cAddBg)
 	want := fmt.Sprintf("48;2;%d;%d;%d", rgb[0], rgb[1], rgb[2])
 	var line string
@@ -612,4 +612,11 @@ func TestCompareBarNamesBothSides(t *testing.T) {
 			t.Errorf("PR <- HEAD: view lacks %q\n%s", s, view)
 		}
 	}
+}
+
+// diffHeader is the header of the diff of the current tab, drawn in the place
+// of the title row.
+func diffHeader(a *App, l layout) string {
+	h, _ := a.renderDiffText(a.CurText(), a.DiffFor(a.CurText()), l, false)
+	return h
 }

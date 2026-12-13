@@ -64,18 +64,18 @@ func TestTitleCopyButtonAbsentAndNarrow(t *testing.T) {
 	}
 }
 
-// In the diff mode the header has the button too, and a press outside it still
-// switches the split.
+// In the diff mode the header, in the place of the title row, has the button,
+// and a press outside it switches the split.
 func TestDiffHeaderCopyButton(t *testing.T) {
 	label := i18n.T("title.copy")
 	a, _ := gitDiffApp(t)
 	l := a.layout()
-	head := ansi.Strip(a.renderDiffText(a.CurText(), a.DiffFor(a.CurText()), l, false)[0])
+	head := ansi.Strip(diffHeader(a, l))
 	if !strings.Contains(head, label) {
 		t.Fatalf("header %q", head)
 	}
 	split := a.Gd.Split
-	pressAt(a, l.rightX+2, l.editY)
+	pressAt(a, l.rightX+2, l.top) // the header is in the place of the title row
 	if a.Gd.Split == split {
 		t.Fatal("a press outside the button must switch the split")
 	}
@@ -88,19 +88,14 @@ func TestDiffHeaderCopyButton(t *testing.T) {
 		}
 		return ansi.StringWidth(head[:i])
 	}
-	pressAt(a, l.rightX+col(label)+1, l.editY) // on the button
+	pressAt(a, l.rightX+col(label)+1, l.top) // on the button
 	if a.Clipboard == "" || a.Gd.Split != split {
 		t.Fatalf("clipboard %q split %v", a.Clipboard, a.Gd.Split)
 	}
 	a.Clipboard = ""
-	pressAt(a, l.rightX+col(strings.TrimSpace(diffHint(a.DiffFor(a.CurText()))))+1, l.editY) // on the hint
+	pressAt(a, l.rightX+col(strings.TrimSpace(diffHint(a.DiffFor(a.CurText()))))+1, l.top) // on the hint
 	if a.Gd.Split == split || a.Clipboard != "" {
 		t.Fatal("a press on the hint must switch the split only")
-	}
-	a.Clipboard = ""
-	pressAt(a, l.rightX+l.rightW-2, l.top) // the pane's title row
-	if a.Clipboard == "" {
-		t.Fatal("title row button")
 	}
 }
 
@@ -116,5 +111,22 @@ func TestDiffHeaderNarrowKeepsWidth(t *testing.T) {
 		if got := ansi.StringWidth(drawDiffHeader(title, hint, w, false)); got != w {
 			t.Fatalf("w=%d: header is %d wide", w, got)
 		}
+	}
+}
+
+// The diff view has no title row above its header, so the header marks an
+// unsaved file as the title row does.
+func TestDiffHeaderMarksUnsaved(t *testing.T) {
+	a, _ := gitDiffApp(t)
+	l := a.layout()
+	if head := ansi.Strip(diffHeader(a, l)); strings.Contains(head, "●") {
+		t.Fatalf("saved file marked: %q", head)
+	}
+	a.CurText().Buf.Dirty = true
+	if head := ansi.Strip(diffHeader(a, l)); !strings.Contains(head, "a.txt ●") {
+		t.Fatalf("unsaved file not marked: %q", head)
+	}
+	if rows := a.renderPane(a.CurText(), l, true, true); len(rows) != l.editH+1 {
+		t.Fatalf("pane has %d rows, want %d", len(rows), l.editH+1)
 	}
 }

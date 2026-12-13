@@ -76,9 +76,6 @@ func (a *App) previewW(t *core.Tab, l layout) int {
 }
 
 func (a *App) renderText(t *core.Tab, l layout, focused bool) []string {
-	if dv := a.DiffOf(t); dv != nil {
-		return a.renderDiffText(t, dv, l, focused)
-	}
 	if t.Preview == core.PreviewFull {
 		return a.previewLines(t, a.previewAreaW(t, l), l.editH)
 	}
@@ -429,7 +426,14 @@ func (a *App) popupAnchor(t *core.Tab, l layout) (x, y int) {
 // focused pane has the bar), and the body.
 func (a *App) renderPane(t *core.Tab, l layout, current, focused bool) []string {
 	rows := make([]string, 0, l.editH+2)
-	rows = append(rows, a.renderTitle(t, l.rightW, current))
+	var body []string
+	if dv := a.DiffOf(t); dv != nil { // the header of the diff takes the place of the title row
+		var header string
+		header, body = a.renderDiffText(t, dv, l, focused)
+		rows = append(rows, header)
+	} else {
+		rows = append(rows, a.renderTitle(t, l.rightW, current))
+	}
 	if a.FindShown() {
 		if current {
 			rows = append(rows, a.renderFind(l.rightW))
@@ -438,6 +442,8 @@ func (a *App) renderPane(t *core.Tab, l layout, current, focused bool) []string 
 		}
 	}
 	switch {
+	case body != nil:
+		rows = append(rows, body...)
 	case t == nil:
 		rows = append(rows, renderWelcome(l.rightW, l.editH)...)
 	case t.Kind == core.TabImage:

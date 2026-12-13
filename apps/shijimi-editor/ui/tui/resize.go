@@ -233,7 +233,7 @@ func (a *App) resizeHit(l layout, x, y int) core.ResizeTarget {
 	t := a.CurText()
 	switch a.editorBorder(t) {
 	case core.ResizeDiff:
-		if y > l.editY && y < l.editY+l.editH && x == l.rightX+a.dvGeom(l).LeftW {
+		if y >= l.editY && y < l.editY+l.editH && x == l.rightX+a.dvGeom(l).LeftW {
 			return core.ResizeDiff
 		}
 	case core.ResizePreview:
