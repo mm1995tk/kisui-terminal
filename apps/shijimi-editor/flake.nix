@@ -41,18 +41,22 @@
           # Go 1.27.5 は標準ライブラリのセキュリティ修正（net/http・net/http/httputil・encoding/json・mime/multipart）を含む。
           # nixpkgs の go_1_27 がまだ 1.27.4 なので、それより古いあいだだけ 1.27.5 に差し替える。
           # nixpkgs が 1.27.5 以上になれば go_1_27 をそのまま使う。そうなったら、この差し替えは消してよい。
+          # 版は goVersion に置き、`version = "X.Y.Z";` の行を書かない。その形の行は shj の version だけにする（下を見よ）。
+          goVersion = "1.27.5";
           go =
-            if pkgs.lib.versionOlder pkgs.go_1_27.version "1.27.5" then
+            if pkgs.lib.versionOlder pkgs.go_1_27.version goVersion then
               pkgs.go_1_27.overrideAttrs (_: {
-                version = "1.27.5";
+                version = goVersion;
                 src = pkgs.fetchurl {
-                  url = "https://go.dev/dl/go1.27.5.src.tar.gz";
+                  url = "https://go.dev/dl/go${goVersion}.src.tar.gz";
                   hash = "sha256-cri6xmlmaxpycG8HA7q/iTbzFhg6/UzcR5rbKlmzR3k=";
                 };
               })
             else
               pkgs.go_1_27;
 
+          # shj の版。.github/workflows/nightly.yml と release.yml は、この行を sed で読み書きする。
+          # flake.nix の中で `version = "X.Y.Z";` の形の行は、この 1 行だけにしておく（2 行あると両方とも止まる）。
           version = "0.13.0";
 
           # dirtyShortRev ends in "-dirty" when built from uncommitted changes
