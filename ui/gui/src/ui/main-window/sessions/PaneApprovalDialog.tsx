@@ -10,6 +10,7 @@ import { T } from "../../../i18n/index.ts";
 import { For, Match, Show, Switch, type JSX } from "solid-js";
 
 import {
+  canAllowPaneApproval,
   currentPaneApproval,
   type PaneApproval,
 } from "../../../features/sessions/paneApproval.ts";
@@ -124,6 +125,7 @@ export function PaneApprovalDialog(props: {
                   when={ask.kind === "open" ? ask : undefined}
                   fallback={
                     <Button
+                      disabled={!canAllowPaneApproval()}
                       onClick={() => ask.kind === "op" && ask.resolve(true)}
                     >
                       {T("paneApproval.allow")}
@@ -140,7 +142,10 @@ export function PaneApprovalDialog(props: {
                       }
                     >
                       {([d, label]) => (
-                        <Button onClick={() => open().resolve(d)}>
+                        <Button
+                          disabled={!canAllowPaneApproval()}
+                          onClick={() => open().resolve(d)}
+                        >
                           {T(label)}
                         </Button>
                       )}

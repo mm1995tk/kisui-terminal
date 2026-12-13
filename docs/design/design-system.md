@@ -148,7 +148,7 @@ Dialog と知らせの下のボタンは `Button` を使う（`button` に CSS �
   - `label`：Dialog の名前（読み上げ）。見出しと同じ文にする。
   - `onCancel`：Esc（かな漢字変換の Esc は除く）と、`closeOnOutside` のときの外のクリックで呼ぶ。Dialog は自分では閉じない。閉じるのは、呼んだ側が出すのをやめたとき。
   - `width`：省くと 560px。キーの一覧・マシンの一覧は 640px、Workspace switcher は 880px。狭い画面では左右 16px をあけて縮む。
-  - `focusSelf`：ユーザーの操作と関係なく開く Dialog（確認・ssh の質問・許可）。フォーカスを中のボタンではなく Dialog そのものに置き、打っていた Enter がボタンを押さないようにする。
+  - `focusSelf`：ユーザーの操作と関係なく開く Dialog（確認・ssh の質問・許可）。フォーカスを中のボタンではなく Dialog そのものに置き、打っていた Enter がボタンを押さないようにする。許すかを聞く Dialog は、さらに、出てから少しの間は許すボタンを押せなくする（`features/allowDelay.ts`）。
   - `closeOnOutside`：打ちかけの入力を失わない Dialog だけ、外のクリックで閉じる。
   - `header`・`footer`・`status`：上と下に固定する段（下の「段」）。JSX をそのまま渡す。
 - **段**：`header`（見出し。ふつうは `CardTitle`）・中身（`children`）・`status`（できなかった理由と今の状態の文。省ける）・`footer`（ふつうは `CardActions`。キーの案内も置ける）。見出し・`status`・`footer` は動かず、Dialog の高さに収まらないときは中身だけがスクロールする。できなかった理由（`CardError`）と状態の文（`role="status"` の `CardText`）は、中身の一番下に置かず `status` に渡す（中身がスクロールしても見えたままにする。#524）。段の境目には、カードの縁と同じ色（`--color-border`）の 1px の線を、いつも引く。`footer` は省ける。`header` を省けるのは、中身が自分で見出しを描く Dialog（履歴の一覧 `HistoryPanel`）だけ。

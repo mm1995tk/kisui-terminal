@@ -13,7 +13,10 @@ import {
   CardActions,
 } from "../../components/Card.tsx";
 import { formatBytes } from "../../../features/file-transfer/transfer.ts";
-import { currentTransferPrompt } from "../../../features/file-transfer/transferPrompt.ts";
+import {
+  canAllowTransfer,
+  currentTransferPrompt,
+} from "../../../features/file-transfer/transferPrompt.ts";
 import { readRows } from "./transferRows.ts";
 
 /** 頼みが無ければ何も出さない。Esc と「許さない」は断り。 */
@@ -39,7 +42,11 @@ export function TransferDialog(): JSX.Element {
               <Button onClick={() => ask.resolve(false)}>
                 {T("transfer.deny")}
               </Button>
-              <Button variant="primary" onClick={() => ask.resolve(true)}>
+              <Button
+                variant="primary"
+                disabled={!canAllowTransfer()}
+                onClick={() => ask.resolve(true)}
+              >
                 {T("transfer.allow")}
               </Button>
             </CardActions>

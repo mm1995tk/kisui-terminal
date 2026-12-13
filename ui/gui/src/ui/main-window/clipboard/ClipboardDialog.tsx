@@ -14,6 +14,7 @@ import {
 } from "../../components/Card.tsx";
 import { describeMimes } from "../../../features/clipboard/clipboard.ts";
 import {
+  canAllowReadPrompt,
   currentReadPrompt,
   type ReadAsk,
 } from "../../../features/clipboard/clipboardPrompt.ts";
@@ -58,7 +59,11 @@ export function ClipboardDialog(): JSX.Element {
               <Button onClick={() => ask.resolve(false)}>
                 {T("transfer.deny")}
               </Button>
-              <Button variant="primary" onClick={() => ask.resolve(true)}>
+              <Button
+                variant="primary"
+                disabled={!canAllowReadPrompt()}
+                onClick={() => ask.resolve(true)}
+              >
                 {T("clipboardAsk.allow")}
               </Button>
             </CardActions>
