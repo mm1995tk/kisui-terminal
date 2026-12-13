@@ -70,7 +70,7 @@ let
     inherit version;
     src = webSrc;
     # package-lock.json を変えたら、ここを lib.fakeHash にして nix build .#kisui-terminal を回し、出た値に直す
-    npmDepsHash = lib.fakeHash;
+    npmDepsHash = "sha256-ufyQALjuOigO3z5WgpXhO2bQmCmLMUYBr8g0nQiImkk=";
     # tauri の CLI は殻のビルドには使わない（cargo を直接回す）。バイナリの取得を避ける
     npmFlags = [ "--ignore-scripts" ];
     installPhase = ''
