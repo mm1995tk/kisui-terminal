@@ -1,12 +1,14 @@
 name: nightly 版を配る
 
-# main の最新を nightly 版として毎日配る（#252, #254）。
+# main のコミットを nightly 版として配る（#252, #254）。
+# 定時では動かさない。毎日、release-gate（AGENTS.md の「リリース」）が診断を終えたコミットを入力 ref に渡して起動する。
+# ref が空なら main の最新を配る。
 #
 # - npm：packaging/npm/pack.sh で作った tarball を publish する。shijimi-editor-<os>-<cpu>（安定版と共有）は dist-tag `nightly` で、
 #   `latest` には触らない。nightly 専用の shijimi-editor-nightly は `latest` だけを今回の版に合わせる（#260）。dist-tag `nightly` は使わない。
 # - GitHub：`nightly` という名前の pre-release を 1 つ持ち、毎回その assets（shj-nightly-<os>-<cpu>）と
 #   本文（版・コミット・日付）を差し替える。
-# - 前の nightly から main にコミットが無ければ何もしない（workflow_dispatch の force で作り直せる）。
+# - 前の nightly と同じコミットなら何もしない（workflow_dispatch の force で作り直せる）。
 #
 # 版は X.Y.Z-nightly.<yyyymmdd>.<sha>。X.Y.Z は flake.nix の version で、flake.nix は書き換えない。
 # vX.Y.Z のタグは打たない（pre-release が持つタグ `nightly` だけを、そのコミットに付け直す）。
@@ -19,9 +21,10 @@ on:
         description: "前の nightly からコミットが無くても作り直す"
         type: boolean
         default: false
-  schedule:
-    # 15:00 UTC（日本時間 0:00）。update-flake.yml（21:00 UTC）と「毎日のリリース判定」（19:23 UTC）に重ねない
-    - cron: "0 15 * * *"
+      ref:
+        description: "配るコミット（main の上のもの）。空なら main の最新"
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -35,6 +38,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.ver.outputs.version }}
+      sha: ${{ steps.target.outputs.sha }}
       skip: ${{ steps.ver.outputs.skip }}
     steps:
       - name: main 以外では実行しない
@@ -45,13 +49,32 @@ jobs:
 
       - uses: actions/checkout@v7.0.1
         with:
+          # 入力 ref のコミットが main の上にあるかを確かめるため、履歴を全部取る
+          fetch-depth: 0
           persist-credentials: false
+
+      - name: 配るコミットに移る
+        id: target
+        env:
+          REF: ${{ inputs.ref }}
+        run: |
+          if ! target=$(git rev-parse --verify --quiet "${REF:-HEAD}^{commit}"); then
+            echo "::error::コミット $REF が見つかりません"
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$target" origin/main; then
+            echo "::error::$target は main の上のコミットではありません"
+            exit 1
+          fi
+          git switch -q --detach "$target"
+          echo "sha=$target" >> "$GITHUB_OUTPUT"
 
       - name: 版を決める
         id: ver
         env:
           GH_TOKEN: ${{ github.token }}
           FORCE: ${{ inputs.force }}
+          SHA: ${{ steps.target.outputs.sha }}
         run: |
           base=$(sed -n 's/^ *version = "\([0-9]*\.[0-9]*\.[0-9]*\)";$/\1/p' flake.nix)
           if [ "$(printf '%s\n' "$base" | wc -l)" != 1 ] || [ -z "$base" ]; then
@@ -68,8 +91,8 @@ jobs:
           # pre-release が無い（最初の実行・手で消した）ときは作る
           prev=$(gh release view nightly --repo "$GITHUB_REPOSITORY" --json body -q .body 2>/dev/null \
             | sed -n 's/^Commit: \([0-9a-f]\{40\}\)$/\1/p' || true)
-          if [ "$prev" = "$GITHUB_SHA" ] && [ "$FORCE" != "true" ]; then
-            echo "前の nightly（$prev）から main にコミットが無いので何もしない"
+          if [ "$prev" = "$SHA" ] && [ "$FORCE" != "true" ]; then
+            echo "前の nightly（$prev）と同じコミットなので何もしない"
             echo "skip=true" >> "$GITHUB_OUTPUT"
           else
             echo "nightly $version を作る（前の nightly: ${prev:-なし}）"
@@ -84,6 +107,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
         with:
+          ref: ${{ needs.check.outputs.sha }}
           persist-credentials: false
       # go と node は devShell のもの（手元と同じ）
       - uses: cachix/install-nix-action@v32.1.0
@@ -162,6 +186,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.check.outputs.version }}
+          SHA: ${{ needs.check.outputs.sha }}
         run: |
           cd "$RUNNER_TEMP"
           mkdir assets
@@ -177,10 +202,10 @@ jobs:
           # check ジョブは本文の「Commit: <sha>」の行で前の nightly を見分け、kisui-terminal の nightly.yml は
           # 「- Version: `…`」の行で同梱する shj の版を読むので、形を変えない
           {
-            echo "main の最新を nightly 版として毎日ビルドしたものです。安定版は [Releases](https://github.com/$GITHUB_REPOSITORY/releases/latest) を見てください。"
+            echo "main のコミットを nightly 版として毎日ビルドしたものです。安定版は [Releases](https://github.com/$GITHUB_REPOSITORY/releases/latest) を見てください。"
             echo
             echo "- Version: \`$VERSION\`"
-            echo "- Commit: https://github.com/$GITHUB_REPOSITORY/commit/$GITHUB_SHA"
+            echo "- Commit: https://github.com/$GITHUB_REPOSITORY/commit/$SHA"
             echo "- Date: $date (UTC)"
             echo
             echo '```sh'
@@ -188,14 +213,14 @@ jobs:
             echo "npx shijimi-editor-nightly"
             echo '```'
             echo
-            echo "Commit: $GITHUB_SHA"
+            echo "Commit: $SHA"
           } > notes.md
           if gh release view nightly --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release delete nightly --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
           fi
           gh release create nightly assets/* \
             --repo "$GITHUB_REPOSITORY" \
-            --target "$GITHUB_SHA" \
+            --target "$SHA" \
             --prerelease \
             --title "nightly ($VERSION)" \
             --notes-file notes.md

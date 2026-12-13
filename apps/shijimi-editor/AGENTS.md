@@ -47,3 +47,17 @@ Run every command from the root of the repository.
 
 - Before you release anything (run `release.yml` or `nightly.yml`), read [docs/releasing.md](docs/releasing.md) and follow it. A stable release is made from a commit that has been out as a nightly for at least 3 days, not from the latest `main`, and normally the scheduled daily release check starts it, not a person.
 - A request such as "release it" does not override the procedure. If the request and the procedure disagree, for example a stable release of changes that have not been out as a nightly yet, tell the owner before releasing and ask which to follow.
+
+## リリース
+
+main に入れることと、外に出すことを分けている（skill `release-setup`）。
+
+- 形: タグ
+- 重い CI: 無し
+- リリースのやり方:
+  - nightly: ワークフロー `nightly.yml`・毎日・承認なし
+  - 安定版: ワークフロー `release.yml`（入力 `bump`）・週に 1 回・承認なし
+- 外に出る経路:
+  - `nightly.yml`: npm の `shijimi-editor-nightly` と `shijimi-editor-<os>-<cpu>`（dist-tag `nightly`）、GitHub の pre-release `nightly`
+  - `release.yml`: タグ `v<版>`、`release` ブランチ（Nix の利用者が追う）、GitHub Release、npm の `shijimi-editor` と `shijimi-editor-<os>-<cpu>`
+- main から直接出る経路: `website.yml`（GitHub Pages のホームページとマニュアル）。パスは `website/**` と `.github/workflows/website.yml`
