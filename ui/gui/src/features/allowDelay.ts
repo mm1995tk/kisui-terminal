@@ -28,9 +28,13 @@ export function createAllowDelay<T extends object>(delayMs = ALLOW_DELAY_MS) {
         if (head === next) setReady(() => next);
       }, delayMs);
     },
-    /** 頼み what を、いま許してよいか（画面に出していて、出してから delayMs たったか）。 */
+    /**
+     * 頼み what を、いま許してよいか（画面に出していて、出してから delayMs たったか）。
+     * ready をいつも読む（先に head で決めて読まずに返すと、画面が ready を購読せず、たっても描き直されない）。
+     */
     canAllow(what: T): boolean {
-      return what === head && ready() === what;
+      const r = ready();
+      return r === what && what === head;
     },
   };
 }
