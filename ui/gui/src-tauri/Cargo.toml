@@ -110,7 +110,7 @@ x11rb = "=0.13.2"
 # 版は Cargo.lock にすでにある（wry が使っている）ものに合わせる
 # favicon（favicon.rs。#237）は、ページの外の世界でスクリプトを動かして答えを受ける（call_async_javascript_function。WebKitGTK 2.40 から）
 webkit2gtk = { version = "=2.0.2", features = ["v2_40"] }
-javascriptcore-rs = "=1.1.2"
+javascriptcore-rs = "=2.1.0"
 
 [features]
 # release の画面は埋め込んだ Web を使う（これが無いと devUrl を見に行く）。cargo tauri build は自動で付ける
