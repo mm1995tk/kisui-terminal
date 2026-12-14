@@ -9,6 +9,7 @@ import {
 } from "../../../features/commands/placeKeys.ts";
 import {
   cannotDo,
+  contextConfirmKey,
   contextKey,
   type ContextItem,
   type ContextMachine,
@@ -130,13 +131,24 @@ describe("contextDialogFooter（Workspace context の一覧の Key footer の今
     );
   });
 
-  it("足す・直す入力欄に打っている間・消すかを聞いている間は、見出しだけ", () => {
+  it("消すかを聞いている間は y と n だけで、どちらも問いの判定（contextConfirmKey）が受ける", () => {
+    const rows = contextDialogFooter({
+      mode: "confirming",
+      selected: memo,
+      cannotDo: can,
+    });
+    assert.deepEqual(shown(rows), [["Deleting an item", ["y", "n"]]]);
+    for (const i of rows[0]!.items)
+      for (const p of i.probes)
+        assert.notEqual(contextConfirmKey(key(p)), null, `${i.label}: ${p}`);
+  });
+
+  it("足す・直す入力欄に打っている間は、見出しだけ", () => {
     for (const mode of [
       "adding",
       "editing",
       "editingMemo",
       "addingMemo",
-      "confirming",
     ] as const) {
       const rows = contextDialogFooter({ mode, selected: url, cannotDo: can });
       assert.equal(rows.length, 1);
