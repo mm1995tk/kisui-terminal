@@ -167,6 +167,8 @@ export function createWorkspaces(deps: {
   let focusSeq = 0;
   /** workspace.focus の返事を待っている（ワークスペースを移している途中） */
   let switching = false;
+  /** 移している途中の行き先（switching の間だけ。マシンのワークスペースの key。termKey） */
+  let switchingTo: string | undefined;
   // workspace.step で続けて移っている間か（リーダーを閉じるまで）。この間はファイルツリーと CHANGES を出さず、
   // 1 つ移るごとにサイドバーが伸び縮みしないようにする（#140）
   const [walking, setWalking] = createSignal(false);
@@ -206,6 +208,7 @@ export function createWorkspaces(deps: {
     const seq = ++focusSeq; // 続けて押したら、最後に押したものだけを使う
     setFocusError(null);
     switching = true;
+    switchingTo = termKey(target, id);
     try {
       await s.focusWorkspace(id);
       if (seq !== focusSeq) return;
@@ -796,6 +799,8 @@ export function createWorkspaces(deps: {
     focus,
     /** workspace.focus の返事を待っている（ワークスペースを移している途中）か */
     isSwitching: () => switching,
+    /** ワークスペースを移している途中なら、その行き先のターミナルのタブの key（termKey。途中でなければ undefined） */
+    switchingTo: () => (switching ? switchingTo : undefined),
     /** workspace.step で続けて移っている間か（リーダーを閉じるまで） */
     walking,
     /** リーダーを閉じた。続けて移る間は出さずにいたファイルツリーを、行き先のワークスペースの分だけ出す */

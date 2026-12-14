@@ -87,6 +87,8 @@ function fakeShell(
       refuseDir?: "form" | "missing";
       /** closeOnExit のコマンドがすぐ終わる（返事より先に、できた知らせと消えた知らせを送る） */
       exitAtOnce?: boolean;
+      /** closeOnExit のコマンドが、作った返事のあと、そのタブへのフォーカスの返事より先に終わる */
+      exitOnFocus?: boolean;
     }
   >,
 ) {
@@ -98,6 +100,8 @@ function fakeShell(
   const serves = new Map<string, Serve>();
   const connOf = new Map<string, string>(); // 接続の id -> target
   let seq = 0;
+  /** closeOnExit で作ったワークスペース */
+  const closing = new Set<string>();
   const workspace = (id: string): Workspace => ({
     id,
     folder: null,
@@ -210,6 +214,7 @@ function fakeShell(
           s.workspaces = [...s.workspaces, w];
           // 本物と同じく、一覧の知らせは返事と前後しうる。ここでは知らせを先に送る
           s.notify("workspace.changed", { added: [w] });
+          if (msg.params.closeOnExit) closing.add(w.id);
           if (initial[target]?.exitAtOnce && msg.params.closeOnExit) {
             s.workspaces = s.workspaces.filter((x) => x.id !== w.id);
             s.notify("workspace.changed", { removed: [w.id] });
@@ -243,6 +248,14 @@ function fakeShell(
           break;
         }
         case "workspace.focus":
+          if (
+            initial[target]?.exitOnFocus &&
+            closing.has(msg.params.id) &&
+            s.workspaces.some((w) => w.id === msg.params.id)
+          ) {
+            s.workspaces = s.workspaces.filter((w) => w.id !== msg.params.id);
+            s.notify("workspace.changed", { removed: [msg.params.id] });
+          }
           if (!s.workspaces.some((w) => w.id === msg.params.id)) {
             fail(`no such workspace: ${msg.params.id}`);
             break;
@@ -791,6 +804,33 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
       termsOf(f.workspaces.gws().list[0]!).map((t) => t.ws),
       ["a"],
     );
+    assert.deepEqual(f.workspaces.focus(), { target: LOCAL, id: "a" });
+    assert.equal(f.focusError(), null);
+  });
+
+  it("closeOnExit のコマンドが、足したタブへのフォーカスの返事より先に終わっても、書く前のタブへ戻る", async () => {
+    const { f, serve } = start({
+      serves: {
+        [LOCAL]: {
+          ids: ["a"],
+          focus: "a",
+          capabilities: [
+            "workspace.create.command",
+            "workspace.create.closeOnExit",
+          ],
+          exitOnFocus: true,
+        },
+      },
+    });
+    await settle();
+    const gid = f.workspaces.currentGws()!.id;
+    await f.tabs.addWorkspaceTab(gid, "terminal");
+    await settle();
+    f.tabs.selectTab(gid, termKey(LOCAL, "a"));
+    await settle();
+    await f.tabs.newCommandTabAt(gid, LOCAL, ["/bin/vi"], true);
+    await settle();
+    assert.equal(serve(LOCAL).workspaces.length, 2);
     assert.deepEqual(f.workspaces.focus(), { target: LOCAL, id: "a" });
     assert.equal(f.focusError(), null);
   });

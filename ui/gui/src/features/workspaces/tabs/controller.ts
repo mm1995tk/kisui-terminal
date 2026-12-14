@@ -518,7 +518,7 @@ export function createTabs(deps: {
           // 閉じる前に、ほかのタブに移っていたら、そのまま（ユーザーが選んだものを替えない）
           if (!was || !g || shownKeyOf(was) !== key) continue;
           const back = g.tabs.find((x) => refKey(x) === r.back);
-          if (back) returnTo(g.id, back);
+          if (back) returnTo(g.id, back, key);
         }
       },
       { defer: true },
@@ -533,11 +533,13 @@ export function createTabs(deps: {
   }
   /**
    * 閉じたコマンドのタブの前に出していたタブ ref へ戻る。今いるワークスペースなら、そのタブを出してキーを向ける（activateTab）。
-   * ほかのワークスペースなら、移らずに、そのワークスペースで出すものだけ戻す。ワークスペースを移している途中なら、何もしない。
+   * ほかのワークスペースなら、移らずに、そのワークスペースで出すものだけ戻す。閉じたタブ closed のほかへ移している途中なら、何もしない。
    */
-  function returnTo(gid: string, ref: TabRef) {
-    // ユーザーが選んだ移動の返事を待っている間は、戻らない（ここで移ると、その移動が捨てられる）
-    if (deps.workspaces.isSwitching()) return;
+  function returnTo(gid: string, ref: TabRef, closed: string) {
+    // ユーザーが選んだ移動の返事を待っている間は、戻らない（ここで移ると、その移動が捨てられる）。
+    // 閉じたタブそのものへ移る途中（タブを足した直後のフォーカスの返事待ち）なら、その移動は捨ててよいので戻る
+    const to = deps.workspaces.switchingTo();
+    if (to !== undefined && to !== closed) return;
     if (untrack(currentGws)?.id === gid) {
       activateTab(gid, ref);
       return;
@@ -571,6 +573,9 @@ export function createTabs(deps: {
       target,
       "err.tab.add",
       (id) => {
+        // 戻る先は、タブを入れるときに覚える（入れたあと、フォーカスの返事を待つ間にコマンドが終わっても戻れるように）
+        if (back !== undefined)
+          returnOnClose.set(termKey(target, id), { gid, back });
         setGws((x) => addTerm(x, gid, target, id));
         setTabs((t) => showTab(t, gid, null));
       },
@@ -581,12 +586,7 @@ export function createTabs(deps: {
       "argv" in start ? start.argv : undefined,
       "argv" in start ? start.closeOnExit : undefined,
     );
-    if (id === undefined) return undefined;
-    const key = termKey(target, id);
-    // もう閉じていたら（コマンドがすぐ終わった）、戻らない
-    if (back !== undefined && gwsOfTab(untrack(gws), key)?.id === gid)
-      returnOnClose.set(key, { gid, back });
-    return key;
+    return id === undefined ? undefined : termKey(target, id);
   }
 
   /**
