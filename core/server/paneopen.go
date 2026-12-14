@@ -24,6 +24,11 @@ import (
 // 受けられる印。古い serve は知らずに無視してシェルを始めるので、GUI はこれを見てから送る。
 const CapCreateCommand = "workspace.create.command"
 
+// CapCreateCloseOnExit は session.hello の capabilities に入れる、workspace.create の closeOnExit（argv のコマンドが終わったら
+// ペインを閉じる。Workspace context のメモを書くエディタ）を受けられる印。古い serve は知らずに無視してペインを残すだけなので、
+// GUI は印が無ければ送らない（送っても害は無い）。
+const CapCreateCloseOnExit = "workspace.create.closeOnExit"
+
 // paneOpenResult は GUI の pane.opened の中身。
 type paneOpenResult struct {
 	// TermID は作ったタブの最初のターミナル（作れたとき）

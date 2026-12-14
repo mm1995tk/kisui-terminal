@@ -34,7 +34,7 @@ registerHooks({
 const { createRoot } = await import("solid-js");
 const { createFeatures } = await import("./compose.ts");
 const { LOCAL } = await import("./sessions/shell.ts");
-const { termsOf } = await import("./workspaces/model.ts");
+const { termKey, termsOf } = await import("./workspaces/model.ts");
 
 /** 待っている処理（返事・知らせ・effect）が済むまで待つ。 */
 async function settle(): Promise<void> {
@@ -85,6 +85,10 @@ function fakeShell(
       cwd?: string;
       /** term.create の dir を断る理由（data.why。無ければ足す） */
       refuseDir?: "form" | "missing";
+      /** closeOnExit のコマンドがすぐ終わる（返事より先に、できた知らせと消えた知らせを送る） */
+      exitAtOnce?: boolean;
+      /** closeOnExit のコマンドが、作った返事のあと、そのタブへのフォーカスの返事より先に終わる */
+      exitOnFocus?: boolean;
     }
   >,
 ) {
@@ -96,6 +100,8 @@ function fakeShell(
   const serves = new Map<string, Serve>();
   const connOf = new Map<string, string>(); // 接続の id -> target
   let seq = 0;
+  /** closeOnExit で作ったワークスペース */
+  const closing = new Set<string>();
   const workspace = (id: string): Workspace => ({
     id,
     folder: null,
@@ -208,6 +214,11 @@ function fakeShell(
           s.workspaces = [...s.workspaces, w];
           // 本物と同じく、一覧の知らせは返事と前後しうる。ここでは知らせを先に送る
           s.notify("workspace.changed", { added: [w] });
+          if (msg.params.closeOnExit) closing.add(w.id);
+          if (initial[target]?.exitAtOnce && msg.params.closeOnExit) {
+            s.workspaces = s.workspaces.filter((x) => x.id !== w.id);
+            s.notify("workspace.changed", { removed: [w.id] });
+          }
           reply({ id: w.id });
           break;
         }
@@ -237,6 +248,14 @@ function fakeShell(
           break;
         }
         case "workspace.focus":
+          if (
+            initial[target]?.exitOnFocus &&
+            closing.has(msg.params.id) &&
+            s.workspaces.some((w) => w.id === msg.params.id)
+          ) {
+            s.workspaces = s.workspaces.filter((w) => w.id !== msg.params.id);
+            s.notify("workspace.changed", { removed: [msg.params.id] });
+          }
           if (!s.workspaces.some((w) => w.id === msg.params.id)) {
             fail(`no such workspace: ${msg.params.id}`);
             break;
@@ -711,6 +730,156 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
       termsOf(f.workspaces.gws().list[0]!).map((t) => t.ws),
       ["a"],
     );
+  });
+
+  it("Workspace context のメモを書くエディタのタブは、終われば閉じ（closeOnExit）、書く前に出していたタブへ戻る", async () => {
+    const { f, serve } = start({
+      serves: {
+        [LOCAL]: {
+          ids: ["a"],
+          focus: "a",
+          capabilities: [
+            "workspace.create.command",
+            "workspace.create.closeOnExit",
+          ],
+        },
+      },
+    });
+    await settle();
+    const gid = f.workspaces.currentGws()!.id;
+    await f.tabs.addWorkspaceTab(gid, "terminal");
+    await settle();
+    const b = serve(LOCAL).workspaces[1]!.id;
+    // 書く前に出していたのは、並びで最初のタブ a（閉じたタブの隣の b ではない）
+    f.tabs.selectTab(gid, termKey(LOCAL, "a"));
+    await settle();
+    assert.deepEqual(f.workspaces.focus(), { target: LOCAL, id: "a" });
+    /** エディタのタブを開き、エディタが終わったことにする（serve がタブを閉じる） */
+    const edit = async (beforeExit?: () => Promise<void>) => {
+      const key = await f.tabs.newCommandTabAt(gid, LOCAL, ["/bin/vi"], true);
+      await settle();
+      assert.ok(key);
+      const id = serve(LOCAL).workspaces.at(-1)!.id;
+      assert.deepEqual(f.workspaces.focus(), { target: LOCAL, id });
+      assert.equal(serve(LOCAL).created.at(-1)?.closeOnExit, true);
+      await beforeExit?.();
+      const s = serve(LOCAL);
+      s.workspaces = s.workspaces.filter((w) => w.id !== id);
+      s.notify("workspace.changed", { removed: [id] });
+      await settle();
+    };
+    await edit();
+    assert.deepEqual(f.workspaces.focus(), { target: LOCAL, id: "a" });
+
+    // 書いている間にほかのタブへ移っていたら、そのタブのまま
+    await edit(async () => {
+      f.tabs.selectTab(gid, termKey(LOCAL, b));
+      await settle();
+    });
+    assert.deepEqual(f.workspaces.focus(), { target: LOCAL, id: b });
+  });
+
+  it("closeOnExit のコマンドが返事より先に終わって閉じていたら、タブを入れない（無いタブを残さない）", async () => {
+    const { f } = start({
+      serves: {
+        [LOCAL]: {
+          ids: ["a"],
+          focus: "a",
+          capabilities: [
+            "workspace.create.command",
+            "workspace.create.closeOnExit",
+          ],
+          exitAtOnce: true,
+        },
+      },
+    });
+    await settle();
+    const gid = f.workspaces.currentGws()!.id;
+    assert.equal(
+      await f.tabs.newCommandTabAt(gid, LOCAL, ["/bin/true"], true),
+      undefined,
+    );
+    await settle();
+    assert.deepEqual(
+      termsOf(f.workspaces.gws().list[0]!).map((t) => t.ws),
+      ["a"],
+    );
+    assert.deepEqual(f.workspaces.focus(), { target: LOCAL, id: "a" });
+    assert.equal(f.focusError(), null);
+  });
+
+  it("closeOnExit のコマンドが、足したタブへのフォーカスの返事より先に終わっても、書く前のタブへ戻る", async () => {
+    const { f, serve } = start({
+      serves: {
+        [LOCAL]: {
+          ids: ["a"],
+          focus: "a",
+          capabilities: [
+            "workspace.create.command",
+            "workspace.create.closeOnExit",
+          ],
+          exitOnFocus: true,
+        },
+      },
+    });
+    await settle();
+    const gid = f.workspaces.currentGws()!.id;
+    await f.tabs.addWorkspaceTab(gid, "terminal");
+    await settle();
+    f.tabs.selectTab(gid, termKey(LOCAL, "a"));
+    await settle();
+    await f.tabs.newCommandTabAt(gid, LOCAL, ["/bin/vi"], true);
+    await settle();
+    assert.equal(serve(LOCAL).workspaces.length, 2);
+    assert.deepEqual(f.workspaces.focus(), { target: LOCAL, id: "a" });
+    assert.equal(f.focusError(), null);
+  });
+
+  it("closeOnExit のコマンドが、フォーカスの返事より先に終わって、ブラウザのタブへ戻るときも、閉じたタブへの移動の失敗を知らせない", async () => {
+    const { f } = start({
+      serves: {
+        [LOCAL]: {
+          ids: ["a"],
+          focus: "a",
+          capabilities: [
+            "workspace.create.command",
+            "workspace.create.closeOnExit",
+          ],
+          exitOnFocus: true,
+        },
+      },
+      browser: true,
+    });
+    await settle();
+    const gid = f.workspaces.currentGws()!.id;
+    f.commands.runCommand({ id: "browser.new" });
+    await settle();
+    const page = f.pages.shownBrowserTab();
+    assert.ok(page);
+    await f.tabs.newCommandTabAt(gid, LOCAL, ["/bin/vi"], true);
+    await settle();
+    assert.equal(f.pages.shownBrowserTab()?.id, page.id);
+    assert.equal(f.focusError(), null);
+  });
+
+  it("closeOnExit を知らない kisui serve には送らない（エディタのタブは今までどおり残る）", async () => {
+    const { f, serve } = start({
+      serves: {
+        [LOCAL]: {
+          ids: ["a"],
+          focus: "a",
+          capabilities: ["workspace.create.command"],
+        },
+      },
+    });
+    await settle();
+    const gid = f.workspaces.currentGws()!.id;
+    await f.tabs.newCommandTabAt(gid, LOCAL, ["/bin/vi"], true);
+    await settle();
+    assert.deepEqual(serve(LOCAL).created.at(-1), {
+      argv: ["/bin/vi"],
+      name: "",
+    });
   });
 
   it("内蔵ブラウザ：タブを足すとそのページが出て、閉じるとターミナルに戻る", async () => {

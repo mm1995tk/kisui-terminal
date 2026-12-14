@@ -2,7 +2,7 @@
 // ターミナルのタブは、マシンの kisui serve のワークスペース 1 つ。ブラウザのタブのページの中身は features/browser/、DB のタブの中身は features/db/ が持つ。
 // 画面にも Tauri にも触らない。
 import { T } from "../../../i18n/index.ts";
-import { batch, createSignal, untrack } from "solid-js";
+import { batch, createEffect, createSignal, on, untrack } from "solid-js";
 
 import { ErrorCode, RpcError } from "../../../infrastructure/rpc/message.ts";
 import type { WorkspaceId } from "../../../infrastructure/rpc/protocol.ts";
@@ -486,21 +486,77 @@ export function createTabs(deps: {
   /**
    * ワークスペース gid に、マシン target のターミナルのタブを足し、シェルの代わりに argv（最初の語は絶対パス）を動かして出す
    * （Workspace context のメモを書く・プレビューする。#612）。コマンドが終わっても、ペインは出力と一緒に残る（kisui pane open と同じ）。
+   * closeOnExit（メモを書くエディタ）なら、コマンドが終わればタブを閉じ、閉じたときにそのタブを出していれば、タブを足す前に
+   * gid で出していたタブへ戻る（returnOnClose）。閉じる印を受けない古い kisui serve では、今までどおり残る。
    * つながっていないマシン・古い kisui serve のマシンでは、理由を伝えて作らない。作ったタブの key を返す（作れなければ undefined）。
    */
   function newCommandTabAt(
     gid: string,
     target: string,
     argv: string[],
+    closeOnExit = false,
   ): Promise<string | undefined> {
-    return newTabWith(gid, target, { argv });
+    return newTabWith(gid, target, { argv, closeOnExit });
+  }
+
+  /**
+   * 終われば閉じるコマンドのタブ（メモを書くエディタ）の key → タブを足したワークスペースと、足す前にそこで出していたタブの key。
+   * タブが閉じたら外し、閉じたときにそのタブを出していれば、前のタブへ戻る（下の createEffect）。
+   */
+  const returnOnClose = new Map<string, { gid: string; back: string }>();
+  createEffect(
+    on(
+      gws,
+      (now, before) => {
+        if (!before || returnOnClose.size === 0) return;
+        for (const [key, r] of [...returnOnClose]) {
+          // ほかのワークスペースへ移したタブも、まだあるうちは待つ
+          if (gwsOfTab(now, key)) continue;
+          returnOnClose.delete(key);
+          const was = before.list.find((x) => x.id === r.gid);
+          const g = now.list.find((x) => x.id === r.gid);
+          // 閉じる前に、ほかのタブに移っていたら、そのまま（ユーザーが選んだものを替えない）
+          if (!was || !g || shownKeyOf(was) !== key) continue;
+          const back = g.tabs.find((x) => refKey(x) === r.back);
+          if (back) returnTo(g.id, back, key);
+        }
+      },
+      { defer: true },
+    ),
+  );
+  /** ワークスペース g が出しているタブの key（model.ts の shownTabKey）。 */
+  function shownKeyOf(g: Gws): string | undefined {
+    const t = untrack(tabs);
+    return shownTabKey(g, t.views[g.id], (id) =>
+      t.tabs.some((x) => x.id === id),
+    );
+  }
+  /**
+   * 閉じたコマンドのタブの前に出していたタブ ref へ戻る。今いるワークスペースなら、そのタブを出してキーを向ける（activateTab）。
+   * ほかのワークスペースなら、移らずに、そのワークスペースで出すものだけ戻す。閉じたタブ closed のほかへ移している途中なら、何もしない。
+   */
+  function returnTo(gid: string, ref: TabRef, closed: string) {
+    // ユーザーが選んだ移動の返事を待っている間は、戻らない（ここで移ると、その移動が捨てられる）。
+    // 閉じたタブそのものへ移る途中（タブを足した直後のフォーカスの返事待ち）なら、その移動は捨ててよいので戻る
+    const to = deps.workspaces.switchingTo();
+    if (to !== undefined && to !== closed) return;
+    // 閉じたタブへの移動は、返事を捨てる（ページのタブへ戻るときは新しく移らないので、閉じたタブへの失敗が知らされてしまう）
+    if (to === closed) deps.workspaces.cancelSwitch();
+    if (untrack(currentGws)?.id === gid) {
+      activateTab(gid, ref);
+      return;
+    }
+    if (ref.kind === "term") {
+      setGws((x) => setActiveTerm(x, ref.target, ref.ws));
+      setTabs((s) => showTab(s, gid, null));
+    } else setTabs((s) => showView(s, gid, ref.id));
   }
 
   /** newTerminalTabAt・newCommandTabAt の共通の部分。 */
   async function newTabWith(
     gid: string,
     target: string,
-    start: { dir: string } | { argv: string[] },
+    start: { dir: string } | { argv: string[]; closeOnExit: boolean },
   ): Promise<string | undefined> {
     const s = sessions()[target];
     if (!s || states()[target]?.kind !== "connected") {
@@ -510,10 +566,18 @@ export function createTabs(deps: {
       );
       return undefined;
     }
+    const home = untrack(gws).list.find((x) => x.id === gid);
+    const back =
+      "argv" in start && start.closeOnExit && home
+        ? shownKeyOf(home)
+        : undefined;
     const id = await createMachineWorkspace(
       target,
       "err.tab.add",
       (id) => {
+        // 戻る先は、タブを入れるときに覚える（入れたあと、フォーカスの返事を待つ間にコマンドが終わっても戻れるように）
+        if (back !== undefined)
+          returnOnClose.set(termKey(target, id), { gid, back });
         setGws((x) => addTerm(x, gid, target, id));
         setTabs((t) => showTab(t, gid, null));
       },
@@ -522,6 +586,7 @@ export function createTabs(deps: {
       undefined,
       "dir" in start ? start.dir : undefined,
       "argv" in start ? start.argv : undefined,
+      "argv" in start ? start.closeOnExit : undefined,
     );
     return id === undefined ? undefined : termKey(target, id);
   }

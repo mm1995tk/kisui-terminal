@@ -36,6 +36,7 @@ import {
 } from "../../infrastructure/rpc/protocol.ts";
 import type { InstallPlan, ShellApi } from "./shell.ts";
 import {
+  CLOSE_ON_EXIT_CAPABILITY,
   createParams,
   shellParam,
   PANE_CWD_CAPABILITY,
@@ -262,6 +263,11 @@ export class Session {
   }
   private rev = 0;
   private _workspaces: HelloResult["workspaces"] = [];
+  /**
+   * workspace.changed で消えたと知ったワークスペースの id（新しいものを後ろに、64 個まで）。workspace.create の返事より先に、
+   * 作ったワークスペースが消えた知らせまで届くことがある（終われば閉じるコマンドがすぐ終わった）ので、作った側が wasRemoved で確かめる
+   */
+  private removedIds: WorkspaceId[] = [];
   /** shj がフォーカスしているワークスペース（workspace.list と workspace.focus で知る） */
   private _focus: WorkspaceId | null = null;
   /** この接続で、workspace.list の答えから shj のフォーカスを知ったか（kisui serve が起動時に戻したワークスペースには、フォーカスが無い） */
@@ -385,6 +391,11 @@ export class Session {
       env?: string[];
       name: string;
       ancestry?: PaneOrigin[];
+      /**
+       * argv のコマンドが終わったら、ペイン（最後のペインならタブ）を閉じる（Workspace context のメモを書くエディタ）。
+       * 無ければ kisui pane open と同じに、終わっても出力と一緒に残る。受けない古い serve には送らない（残るだけ）
+       */
+      closeOnExit?: boolean;
     },
     from?: WorkspaceId,
   ): Promise<{ id: WorkspaceId; termId: TermId }> {
@@ -394,6 +405,10 @@ export class Session {
     // 古い kisui serve は argv・name を知らずにシェルを始めるので、送らずに断る
     if (cmd && !hasCapability(conn.hello, "workspace.create.command"))
       throw new Error(T("err.session.tooOld", { machine: this.target }));
+    const close =
+      cmd?.closeOnExit && hasCapability(conn.hello, CLOSE_ON_EXIT_CAPABILITY)
+        ? { closeOnExit: true }
+        : {};
     // 渡すものが無いときは、待たずにそのまま送る
     const defaults = this.defaultsFor(conn);
     if (!defaults) {
@@ -408,6 +423,7 @@ export class Session {
         ...(cmd.env?.length ? { env: cmd.env } : {}),
         name: cmd.name,
         ...(cmd.ancestry?.length ? { ancestry: cmd.ancestry } : {}),
+        ...close,
       });
     }
     const start = createParams(await defaults);
@@ -420,8 +436,14 @@ export class Session {
         ...(cmd?.env?.length ? { env: cmd.env } : {}),
         ...(cmd ? { name: cmd.name } : {}),
         ...(cmd?.ancestry?.length ? { ancestry: cmd.ancestry } : {}),
+        ...close,
       }),
     );
+  }
+
+  /** この接続で、ワークスペース id が消えたと知ったか（workspace.changed の removed。最近の 64 個まで）。 */
+  wasRemoved(id: WorkspaceId): boolean {
+    return this.removedIds.includes(id);
   }
 
   /**
@@ -933,6 +955,8 @@ export class Session {
       }),
       conn.client.on("workspace.changed", (c) => {
         this._workspaces = applyWorkspaceChange(this._workspaces, c);
+        if (c.removed?.length)
+          this.removedIds = [...this.removedIds, ...c.removed].slice(-64);
         this.emitWorkspaces();
         if (this._focus !== null && c.removed?.includes(this._focus))
           this.setFocus(null);

@@ -600,6 +600,11 @@ export interface Requests {
       argv?: string[];
       env?: string[];
       name?: string;
+      /**
+       * true なら、argv のコマンドが終わったら、シェルと同じにペインを閉じる（最後のペインならタブも。Workspace context のメモを書くエディタ）。
+       * 無ければ `kisui pane open` と同じに、終わっても出力と一緒に残る。capabilities に "workspace.create.closeOnExit" がある serve だけが受ける
+       */
+      closeOnExit?: boolean;
       /** `kisui pane open` で作るタブのペインに持たせる系譜（pane.open・pane.relay で serve が渡したもの。そのまま返す） */
       ancestry?: PaneOrigin[];
     };

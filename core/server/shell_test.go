@@ -587,3 +587,18 @@ func TestTermCreateDir(t *testing.T) {
 		t.Errorf("no such workspace: %v", err)
 	}
 }
+
+// session.hello の capabilities に、workspace.create の closeOnExit を受けられる印がある。
+func TestHelloHasCreateCloseOnExit(t *testing.T) {
+	_, sock := start(t)
+	c := dial(t, sock)
+	var r struct {
+		Capabilities []string `json:"capabilities"`
+	}
+	if err := c.Call(context.Background(), "session.hello", hello(Protocol.Major), &r); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(r.Capabilities, CapCreateCloseOnExit) {
+		t.Errorf("capabilities: %v", r.Capabilities)
+	}
+}

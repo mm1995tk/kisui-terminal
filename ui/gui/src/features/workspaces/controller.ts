@@ -167,6 +167,8 @@ export function createWorkspaces(deps: {
   let focusSeq = 0;
   /** workspace.focus の返事を待っている（ワークスペースを移している途中） */
   let switching = false;
+  /** 移している途中の行き先（switching の間だけ。マシンのワークスペースの key。termKey） */
+  let switchingTo: string | undefined;
   // workspace.step で続けて移っている間か（リーダーを閉じるまで）。この間はファイルツリーと CHANGES を出さず、
   // 1 つ移るごとにサイドバーが伸び縮みしないようにする（#140）
   const [walking, setWalking] = createSignal(false);
@@ -206,6 +208,7 @@ export function createWorkspaces(deps: {
     const seq = ++focusSeq; // 続けて押したら、最後に押したものだけを使う
     setFocusError(null);
     switching = true;
+    switchingTo = termKey(target, id);
     try {
       await s.focusWorkspace(id);
       if (seq !== focusSeq) return;
@@ -259,7 +262,7 @@ export function createWorkspaces(deps: {
   /**
    * マシンにワークスペース（ターミナルのタブ）を 1 つ作り、place で GUI の記録に入れ、フォーカスして、ターミナルにキーを向ける。
    * 記録には、マシンの一覧の知らせより先に入れてよい（二重には入らない）。作れなければ errKey の題で理由を伝える。
-   * ワークスペースを作る（リーダーの w の Dialog の n）・ターミナルのタブを足す（「+」・t n）の共通の部分。from（今のタブ）があれば、そのフォーカスしているペインの cwd でシェルを始める（from を知らない古い kisui serve は、dir のフォルダで始める）。name があれば、その名前にする。onlyDir（Workspace context のパス。#607）があれば、dir と from を使わず、そのフォルダでだけ始める（フォルダでなければ、ほかのフォルダでは始めずに理由を伝える）。argv（Workspace context のメモを書く・プレビューするコマンド。#612）があれば、シェルの代わりにそれを動かす（dir と from は使わない。古い kisui serve は断る）。作ったワークスペースの id を返す（作れなければ undefined）。
+   * ワークスペースを作る（リーダーの w の Dialog の n）・ターミナルのタブを足す（「+」・t n）の共通の部分。from（今のタブ）があれば、そのフォーカスしているペインの cwd でシェルを始める（from を知らない古い kisui serve は、dir のフォルダで始める）。name があれば、その名前にする。onlyDir（Workspace context のパス。#607）があれば、dir と from を使わず、そのフォルダでだけ始める（フォルダでなければ、ほかのフォルダでは始めずに理由を伝える）。argv（Workspace context のメモを書く・プレビューするコマンド。#612）があれば、シェルの代わりにそれを動かす（dir と from は使わない。古い kisui serve は断る）。closeOnExit なら、そのコマンドが終わればタブを閉じる（メモを書くエディタ。無ければ出力と一緒に残る）。作ったワークスペースの id を返す（作れなければ undefined）。
    */
   async function createMachineWorkspace(
     target: string,
@@ -270,13 +273,14 @@ export function createWorkspaces(deps: {
     from?: WorkspaceId,
     onlyDir?: string,
     argv?: string[],
+    closeOnExit?: boolean,
   ): Promise<WorkspaceId | undefined> {
     const s = sessions()[target];
     if (!s) return undefined;
     setFocusError(null);
     try {
       const { id } = argv
-        ? await s.createWorkspace(undefined, { argv, name: "" })
+        ? await s.createWorkspace(undefined, { argv, name: "", closeOnExit })
         : onlyDir === undefined
           ? await s.createWorkspace(dir, undefined, from)
           : await s.createWorkspaceAt(onlyDir);
@@ -291,6 +295,9 @@ export function createWorkspaces(deps: {
           });
         }
       }
+      // 終われば閉じるコマンドがすぐ終わると、返事より先に、できた知らせと消えた知らせが届く。もう無いタブは入れない
+      // （入れると、一覧に載らないので守る印が外れず、無いタブが残り続ける）
+      if (s.wasRemoved(id)) return undefined;
       // 一覧の知らせが返事より先に届いていれば、整理はもう済んでいて印を外す機会が来ない。守る必要もないので印を付けない
       if (!untrack(workspaces)[target]?.some((w) => w.id === id))
         justCreated.add(termKey(target, id));
@@ -792,6 +799,19 @@ export function createWorkspaces(deps: {
     focus,
     /** workspace.focus の返事を待っている（ワークスペースを移している途中）か */
     isSwitching: () => switching,
+    /** ワークスペースを移している途中なら、その行き先のターミナルのタブの key（termKey。途中でなければ undefined） */
+    switchingTo: () => (switching ? switchingTo : undefined),
+    /**
+     * 移している途中の移動をやめる（返事は捨て、失敗も知らせない）。行き先のタブが閉じたとき（メモを書くエディタがすぐ終わった）に使う。
+     * shj のフォーカスが GUI のフォーカスと違えば、送り直す
+     */
+    cancelSwitch: () => {
+      if (!switching) return;
+      focusSeq++;
+      switching = false;
+      switchingTo = undefined;
+      resyncShjFocus();
+    },
     /** workspace.step で続けて移っている間か（リーダーを閉じるまで） */
     walking,
     /** リーダーを閉じた。続けて移る間は出さずにいたファイルツリーを、行き先のワークスペースの分だけ出す */

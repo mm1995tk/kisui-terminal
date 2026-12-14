@@ -30,6 +30,12 @@ export const TERM_DEFAULTS_CAPABILITY = "workspace.create.shell";
 /** workspace.create の requireDir（dir のフォルダでだけ始め、使えなければ断る。Workspace context のパスを開く。#607）を受けられる kisui serve の印。 */
 export const REQUIRE_DIR_CAPABILITY = "workspace.create.requireDir";
 
+/**
+ * workspace.create の closeOnExit（argv のコマンドが終わったらペインを閉じる。Workspace context のメモを書くエディタ）を受ける
+ * kisui serve の印。無い（古い）serve は知らずにペインを残すだけなので、送らない。
+ */
+export const CLOSE_ON_EXIT_CAPABILITY = "workspace.create.closeOnExit";
+
 /** term.create の dir（そのフォルダでだけ始めるペインを足し、使えなければ断る。Workspace context のパスを今のタブのペインで開く。#610）を受けられる kisui serve の印。 */
 export const TERM_DIR_CAPABILITY = "term.create.dir";
 
