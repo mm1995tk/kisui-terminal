@@ -4,9 +4,16 @@
 #   nix            … flake.lock の input のうち、nixpkgs と shijimi-editor（同梱する shj）以外。その 3 つは
 #                    update-flake.yml が毎日上げる（nixpkgs は Hydra が通した channel を追うので待たなくてよく、
 #                    shj は shijimi-editor のリリースをそのまま同梱するため）
+#   cargo          … Cargo.lock（workspace の根）。ui/gui/src-tauri/Cargo.toml の =x.y.z の固定を書き換えて上げる
+#   npm            … package-lock.json
 #
 # cooldown: 出てから 7 日たった版だけを取る。乗っ取られた版は、数日のうちに見つかって取り下げられることが多い。
-# どちらも 1 本の PR にまとめる。
+# github-actions と nix は 1 本の PR にまとめる。cargo と npm は、メジャーでない更新（minor・patch）を 1 本にまとめ、
+# メジャーは 1 つずつ出す。
+#
+# cargo と npm の ignore は、PR の CI で確かめられない依存。版の更新から外し、手で上げる（AGENTS.md の
+# 「Dependencies」）。ignore は Dependabot のセキュリティ更新も止めるので、これらの既知の欠陥は
+# audit.yml（cargo audit・npm audit。毎日回る）で見張る。
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -32,3 +39,50 @@ updates:
     groups:
       inputs:
         patterns: ["*"]
+
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    ignore:
+      # macOS でしか使わない crate（Cargo.toml の [target.'cfg(target_os = "macos")'.dependencies]）。PR の CI は
+      # macOS でコンパイルしない（check.yml）。どれも wry・arboard などが使う版に合わせた固定で、0.3 → 0.4 のような
+      # 上げでは同じ crate が 2 つ並び、macOS のビルドだけが落ちる。気付くのがマージの後の nightly.yml になる
+      - dependency-name: objc2
+      - dependency-name: objc2-app-kit
+      - dependency-name: objc2-foundation
+      - dependency-name: objc2-web-kit
+      - dependency-name: block2
+      - dependency-name: security-framework
+      - dependency-name: core-foundation
+      - dependency-name: tokio
+      # npm のパッケージと版をそろえている crate（相方は npm の ignore）。cargo と npm は別の PR になり、片方だけが
+      # 上がりうる。tauri の CLI（build.yml の tauri build）は、crate と npm の版の major か minor が食い違うと
+      # 止まる（Found version mismatched Tauri packages）。PR の CI は cargo を直接回すので気付かない
+      - dependency-name: tauri
+      - dependency-name: tauri-build
+      - dependency-name: tauri-plugin-clipboard-manager
+      # オーナー自身の crate。npm の coneko-term と版をそろえて、手で上げる
+      - dependency-name: coneko-term
+    groups:
+      cargo:
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    ignore:
+      # cargo の tauri・tauri-build・tauri-plugin-clipboard-manager と版をそろえているもの（理由は cargo の ignore）
+      - dependency-name: "@tauri-apps/api"
+      - dependency-name: "@tauri-apps/cli"
+      - dependency-name: "@tauri-apps/plugin-clipboard-manager"
+      # オーナー自身のパッケージ。cargo の coneko-term と版をそろえて、手で上げる
+      - dependency-name: coneko-term
+    groups:
+      npm:
+        update-types: [minor, patch]

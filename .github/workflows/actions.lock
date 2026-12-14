@@ -7,6 +7,10 @@ workflows:
         - '1password/load-secrets-action@5.0.1'
         - 'actions/checkout@v7.0.1'
         - 'cachix/install-nix-action@v31.11.5'
+    '.github/workflows/audit.yml':
+        - 'actions/checkout@v7.0.1'
+        - 'cachix/install-nix-action@v31.11.5'
+        - 'nix-community/cache-nix-action@v7.0.2'
     '.github/workflows/build.yml':
         - '1password/load-secrets-action@5.0.1'
         - 'actions/checkout@v7.0.1'

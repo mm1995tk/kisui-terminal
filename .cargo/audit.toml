@@ -1,0 +1,7 @@
+# cargo audit（.github/workflows/audit.yml）の設定。
+# 既知の欠陥（vulnerability）があれば落ちる。unmaintained・unsound・yanked の警告は出すだけで落とさない。
+#
+# どうしても上げられない欠陥だけを ignore に足す。足すときは、1 つごとに上げられない理由と、見直す日を書く。
+#   例: "RUSTSEC-0000-0000", # <crate> を使う <依存> が上がるまで上げられない。2027-01-31 に見直す
+[advisories]
+ignore = []
