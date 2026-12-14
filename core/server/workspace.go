@@ -460,7 +460,8 @@ func buildWorkspaces(states []*wsState, terms []*terminal, home string) map[stri
 // サイドバーが相手にする shj（Shj）、その元のペインのシェルの cwd から求めたフォルダ（Folder・Kind・Name・Display・Branch・Sha）を入れる。
 // 元のペインは、フォーカスしているペイン（focusSource）。そこに shj が無ければ、ツリーの shj（treeShj）の動いているペイン（#578）。
 // フォルダも shj も、同じ 1 つのターミナルのペインから求める（サイドバーの File tree の根と、開く相手の shj がずれないように）。
-// cwd が分からなければ、フォルダは未定のまま。
+// その shj が開いたフォルダを名乗っていれば（paneShj.Root）、シェルの cwd の代わりにそれから求める（`shj coneko-term` のように
+// 引数でフォルダを渡したとき、shj が開いたフォルダと File tree の根を合わせる）。cwd が分からなければ、フォルダは未定のまま。
 func fillFolder(x *wsInfo, st *wsState, home string) {
 	if slices.Contains(layoutPanes(x.Layout), st.focus) {
 		x.Focused = st.focus
@@ -475,6 +476,9 @@ func fillFolder(x *wsInfo, st *wsState, home string) {
 		}
 	}
 	cwd := x.cwds[src]
+	if x.Shj != nil && x.Shj.Root != "" {
+		cwd = x.Shj.Root
+	}
 	root, kind, ok := findRoot(normalizePath(cwd), home)
 	if cwd == "" || !ok {
 		return

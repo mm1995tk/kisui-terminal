@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mm1995tk/kisui-terminal/core/ctl"
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
 )
 
@@ -427,4 +428,41 @@ func TestPaneCwd(t *testing.T) {
 	if rpcCode(err) != rpc.CodeNotFound {
 		t.Errorf("pane.cwd while the cwd cannot be read: %v", err)
 	}
+}
+
+// シェルの cwd の外のフォルダを開いた shj（`shj coneko-term` のように引数でフォルダを渡したもの）が名乗ると、フォルダ（File tree の根）は
+// shj が開いたフォルダになる。shj が終われば、シェルの cwd に戻る。Root を送らない古い shj では cwd のまま。
+func TestFolderFollowsShjRoot(t *testing.T) {
+	needCwd(t)
+	t.Setenv("HOME", normalizePath(t.TempDir()))
+	parent := normalizePath(t.TempDir())
+	repo, _ := project(t)
+	srv, sock := startFast(t)
+	c, _ := termClient(t, sock)
+	id, first := createWS(t, c)
+	cd(t, c, first, parent)
+	waitCwd(t, srv, first, parent)
+	waitFor(t, "folder of the shell", func() bool { return folderOfWS(t, c, id) == parent })
+
+	r, old := announceShj(t, sock, ctl.PrimaryHello{TermID: first, Socket: "/run/old.sock", PID: 10})
+	if !r.OK {
+		t.Fatalf("reply: %+v", r)
+	}
+	if f := folderOfWS(t, c, id); f != parent {
+		t.Errorf("a shj without root changed the folder: %s", f)
+	}
+	old.Close()
+	waitFor(t, "old shj gone", func() bool { return primaryShjOf(t, c, id) == nil })
+
+	r, conn := announceShj(t, sock, ctl.PrimaryHello{TermID: first, Socket: "/run/a.sock", PID: 11, Root: repo})
+	if !r.OK {
+		t.Fatalf("reply: %+v", r)
+	}
+	x := listWS(t, c).find(id)
+	if x.Folder == nil || *x.Folder != repo || x.Kind == nil || *x.Kind != "git" {
+		t.Fatalf("folder with the shj: %v kind %v", x.Folder, x.Kind)
+	}
+
+	conn.Close()
+	waitFor(t, "folder back to the shell", func() bool { return folderOfWS(t, c, id) == parent })
 }

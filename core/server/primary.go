@@ -46,11 +46,14 @@ type paneShj struct {
 	// 入れ替えるだけで中身は書き換えない（recompute が写しを渡すため）。
 	Diff *ctl.PrimaryDiff `json:"diff,omitempty"`
 	// Git は shj が知らせた git status（ファイルツリーの印。gitFromShj）。Window には送らない。入れ替えるだけで中身は書き換えない
-	Git     *ctl.PrimaryGit `json:"-"`
-	wsID    string          // 名乗ったときのワークスペース（ワークスペースが先に消えても分かる）
-	askedAt time.Time       // サイドバーから最後に頼んだ（shj.open・shj.diff・shj.changesKey）時刻。w.mu で守る（faces）
-	panes   []string        // この shj が作った欄（ターミナルの id）。w.mu で守る。shj が終わると閉じる
-	extras  []extraPane     // この shj が開かせた、ターミナルでない欄（動画）。w.mu で守る。shj が終わると消える
+	Git *ctl.PrimaryGit `json:"-"`
+	// Root は shj が開いたフォルダ（ctl.PrimaryHello.Root。絶対パス）。サイドバーのフォルダはシェルの cwd でなくこれから求める
+	// （ペインで `shj coneko-term` と打てば、File tree の根も coneko-term になる）。古い shj は送らないので空
+	Root    string      `json:"-"`
+	wsID    string      // 名乗ったときのワークスペース（ワークスペースが先に消えても分かる）
+	askedAt time.Time   // サイドバーから最後に頼んだ（shj.open・shj.diff・shj.changesKey）時刻。w.mu で守る（faces）
+	panes   []string    // この shj が作った欄（ターミナルの id）。w.mu で守る。shj が終わると閉じる
+	extras  []extraPane // この shj が開かせた、ターミナルでない欄（動画）。w.mu で守る。shj が終わると消える
 }
 
 type primaryServer struct {
@@ -365,7 +368,7 @@ func (w *wsManager) claimShj(h ctl.PrimaryHello) (*paneShj, error) {
 	t.mu.Lock()
 	wsID := t.wsID
 	t.mu.Unlock()
-	claim := &paneShj{Pane: h.TermID, Socket: h.Socket, PID: h.PID, wsID: wsID}
+	claim := &paneShj{Pane: h.TermID, Socket: h.Socket, PID: h.PID, Root: shjRoot(h.Root), wsID: wsID}
 	w.mu.Lock()
 	st := w.reg[wsID]
 	if st == nil {
@@ -380,6 +383,15 @@ func (w *wsManager) claimShj(h ctl.PrimaryHello) (*paneShj, error) {
 	w.mu.Unlock()
 	w.recompute()
 	return claim, nil
+}
+
+// shjRoot は shj が名乗ったフォルダ（ctl.PrimaryHello.Root）を、シェルの cwd と同じ形（実パス）にする。
+// 絶対パスでなければ使わない（空）。
+func shjRoot(root string) string {
+	if root == "" || !filepath.IsAbs(root) {
+		return ""
+	}
+	return normalizePath(root)
 }
 
 // releaseShj は claim の shj が終わったことを覚え、その shj が開いた欄を閉じる。もう忘れていれば、欄を閉じるだけ。
