@@ -47,6 +47,8 @@ const MAX_URL: usize = 4096;
 const MAX_PATH: usize = 4096;
 const MAX_MACHINE: usize = 1024;
 const MAX_TITLE: usize = 1024;
+/// URL の題の出どころの印（titleFrom）が、ページから取った題であること。
+const TITLE_FROM_PAGE: &str = "page";
 
 /// 項目 1 つ。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -57,6 +59,11 @@ pub enum Item {
         url: String,
         #[serde(default)]
         title: String,
+        /// 題の出どころ。`page`（TITLE_FROM_PAGE）は、今見ているページを登録したとき（リーダーの `R`）にページから取った題
+        /// （ページが決めた文で、利用者が付けた題ではない）。無ければ、利用者が付けた題（この印を足す前に覚えた題は、
+        /// ページの題のこともある）。題が空のときは付けない
+        #[serde(default, rename = "titleFrom", skip_serializing_if = "Option::is_none")]
+        title_from: Option<String>,
     },
     /// フォルダへのパス。machine は、そのパスがあるマシン（`@local` か ssh の行き先）。
     /// path は絶対パスか、`~`・`~/…`（開くときに、そのマシンの `kisui serve` がホームに直す）
@@ -187,9 +194,19 @@ fn valid_path(p: &str) -> bool {
 fn valid(item: &Item) -> bool {
     let title_ok = |t: &str| t.len() <= MAX_TITLE && !has_unsafe_char(t);
     match item {
-        Item::Url { url, title } => {
+        Item::Url {
+            url,
+            title,
+            title_from,
+        } => {
+            // 題の出どころの印は `page` だけで、題があるときだけ付く
+            let from_ok = match title_from.as_deref() {
+                None => true,
+                Some(f) => f == TITLE_FROM_PAGE && !title.is_empty(),
+            };
             // parse_url は前後の空白を落として確かめるので、空白の付いたものは先に断る（覚えたものと開くものを同じにする）
             title_ok(title)
+                && from_ok
                 && url.len() <= MAX_URL
                 && url.trim() == url
                 && !has_unsafe_char(url)
@@ -218,9 +235,15 @@ fn loadable(mut item: Item) -> Option<Item> {
         return Some(item);
     }
     match &mut item {
-        Item::Url { title, .. } | Item::Path { title, .. } | Item::Memo { title, .. } => {
-            title.clear()
+        Item::Url {
+            title, title_from, ..
+        } => {
+            // 出どころの印が決まりに合わない題は、出どころが分からないので、印と一緒に捨てる
+            // （利用者が付けた題として出さないため）
+            title.clear();
+            *title_from = None;
         }
+        Item::Path { title, .. } | Item::Memo { title, .. } => title.clear(),
     }
     valid(&item).then_some(item)
 }
@@ -650,6 +673,7 @@ mod tests {
         Item::Url {
             url: url.into(),
             title: title.into(),
+            title_from: None,
         }
     }
 
@@ -823,6 +847,43 @@ mod tests {
             Some(memo("m0123456789abcdef", ""))
         );
         assert_eq!(loadable(url("https://example.com/\u{200b}", "a")), None);
+    }
+
+    fn page_titled(url: &str, title: &str, from: Option<&str>) -> Item {
+        Item::Url {
+            url: url.into(),
+            title: title.into(),
+            title_from: from.map(Into::into),
+        }
+    }
+
+    #[test]
+    fn the_mark_of_a_title_from_the_page_is_kept_and_written() {
+        let item: Item = serde_json::from_str(
+            r#"{"kind":"url","url":"https://a.example/","title":"A","titleFrom":"page"}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            item,
+            page_titled("https://a.example/", "A", Some(TITLE_FROM_PAGE))
+        );
+        assert_eq!(loadable(item.clone()), Some(item.clone()));
+        let written = serde_json::to_value(&item).unwrap();
+        assert_eq!(written["titleFrom"], "page");
+        // 印の無い題は、印を書かない
+        let plain = serde_json::to_value(url("https://a.example/", "A")).unwrap();
+        assert!(plain.get("titleFrom").is_none());
+    }
+
+    #[test]
+    fn a_title_with_a_wrong_mark_is_dropped_with_the_mark() {
+        // 知らない印・題の無い印は、出どころが分からないので、題ごと捨てる（項目は残す）
+        for bad in [
+            page_titled("https://a.example/", "A", Some("user")),
+            page_titled("https://a.example/", "", Some(TITLE_FROM_PAGE)),
+        ] {
+            assert_eq!(loadable(bad), Some(url("https://a.example/", "")));
+        }
     }
 
     #[test]

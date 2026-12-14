@@ -29,8 +29,14 @@ import (
 type contextInfo struct {
 	// Kind is "url" or "path".
 	Kind string `json:"kind"`
-	// Title is the title the user gave, or "".
+	// Title is the title, or "". It is the title the user gave, unless
+	// TitleFrom says where else it came from.
 	Title string `json:"title"`
+	// TitleFrom is "page" when the title of a "url" is the title of the web
+	// page, taken when the user registered the page they were looking at:
+	// text the page chose, not the user. It is left out for a title the
+	// user gave, and for no title.
+	TitleFrom string `json:"titleFrom,omitempty"`
 	// URL is the http or https URL of a "url".
 	URL string `json:"url,omitempty"`
 	// Machine is the machine the folder of a "path" is on, by the name
@@ -42,6 +48,19 @@ type contextInfo struct {
 	Unlisted bool `json:"unlisted,omitempty"`
 	// Path is the folder of a "path": an absolute path, or "~" or "~/...".
 	Path string `json:"path,omitempty"`
+}
+
+// titleFromPage is the TitleFrom of a title taken from the web page.
+const titleFromPage = "page"
+
+// shownContextTitle is the title as the table and the line of "add" print
+// it: a title taken from the web page is marked, so that a reader does not
+// take it for one the user gave.
+func shownContextTitle(it contextInfo) string {
+	if it.Title != "" && it.TitleFrom == titleFromPage {
+		return i18n.T("workspace.context.fromPage") + " " + it.Title
+	}
+	return it.Title
 }
 
 // contextWorkspace is the workspace the items belong to.
@@ -127,9 +146,10 @@ func printableContext(out contextOutput) contextOutput {
 		ok := !unsafeContextText(it.Title) && !unsafeContextText(it.URL) && !unsafeContextText(it.Machine) && !unsafeContextText(it.Path)
 		switch it.Kind {
 		case "url":
-			ok = ok && it.URL != "" && it.Machine == "" && it.Path == "" && !it.Unlisted
+			ok = ok && it.URL != "" && it.Machine == "" && it.Path == "" && !it.Unlisted &&
+				(it.TitleFrom == "" || it.TitleFrom == titleFromPage && it.Title != "")
 		case "path":
-			ok = ok && it.Path != "" && it.Machine != "" && it.URL == ""
+			ok = ok && it.Path != "" && it.Machine != "" && it.URL == "" && it.TitleFrom == ""
 		default:
 			ok = false
 		}
@@ -203,7 +223,7 @@ func writeWorkspaceContext(w io.Writer, out contextOutput) error {
 		if it.Unlisted {
 			machine += " " + i18n.T("workspace.context.unlisted")
 		}
-		rows = append(rows, []string{tableCell(it.Kind), tableCell(it.Title), tableCell(machine), tableCell(where)})
+		rows = append(rows, []string{tableCell(it.Kind), tableCell(shownContextTitle(it)), tableCell(machine), tableCell(where)})
 	}
 	_, err := io.WriteString(w, alignColumns(rows))
 	return err
@@ -342,7 +362,7 @@ func contextAddText(out contextAddOutput) string {
 		what = clean(it.Machine) + ": " + clean(it.Path)
 	}
 	if t := clean(it.Title); t != "" {
-		what += " (" + t + ")"
+		what += " (" + shownContextTitle(contextInfo{Title: t, TitleFrom: it.TitleFrom}) + ")"
 	}
 	ws := clean(out.Workspace.Name)
 	if ws == "" {

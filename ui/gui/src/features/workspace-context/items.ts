@@ -25,6 +25,11 @@ export type ContextItem =
       url: string;
       /** 題（付けていなければ空） */
       title: string;
+      /**
+       * 題の出どころ。`page` は、今見ているページを登録したとき（itemFromSeen）にページから取った題（ページが決めた文で、
+       * 利用者が付けた題ではない）。無ければ、利用者が付けた題。題が空のときは付けない（殻も確かめる。workspace_context.rs）
+       */
+      titleFrom?: "page";
     }
   | {
       kind: "path";
@@ -233,6 +238,7 @@ export type Seen =
  * - シークレットのタブの URL は登録しない（閉じると消えるはずのものを、ファイルに残さない）。
  * - URL は、入力欄から足すときと同じ検査（http・https、制御文字・見えない字、長さ、ユーザー名とパスワードが無い）。
  * - ページの題は、検査（制御文字・見えない字・長さ）に通らなければ付けない（題は無くてもよく、通らない題は覚えない）。
+ *   付けるときは、ページから取った題の印（titleFrom: "page"）を付ける。
  * - 作業ディレクトリは、絶対パスだけ（kisui serve は OS から読んだ絶対パスを答える。~ で始まる答えは、ホームに直すと別の
  *   フォルダになるので受けない）。パスの検査（制御文字・見えない字・長さ）にも通す。題は付けない。
  */
@@ -246,8 +252,13 @@ export function itemFromSeen(
     const bad = urlProblem(url);
     if (bad) return { error: bad };
     const t = seen.title.trim();
+    const title = titleProblem(t) ? "" : t;
+    // ページの題は利用者が付けたものではないので、出どころの印を付ける（読む側が見分けられるように）
     return {
-      item: { kind: "url", url, title: titleProblem(t) ? "" : t },
+      item:
+        title === ""
+          ? { kind: "url", url, title }
+          : { kind: "url", url, title, titleFrom: "page" },
     };
   }
   const path = seen.cwd;
@@ -257,6 +268,26 @@ export function itemFromSeen(
   if (bad) return { error: bad };
   if (!seen.machine) return { error: T("workspaceContext.err.noMachine") };
   return { item: { kind: "path", machine: seen.machine, path, title: "" } };
+}
+
+/**
+ * 一覧の `e` で直した項目 next に、直す前の項目 old の、題の出どころの印を引き継ぐ。ページから取った題（titleFrom: "page"）を、
+ * 題を変えずに直したとき（URL だけを直したときなど）は、題はページの題のままなので印を残す。題を変えたら、利用者が付けた題なので
+ * 印を付けない。
+ */
+export function keepTitleFrom(
+  old: ContextItem,
+  next: ContextItem,
+): ContextItem {
+  if (
+    old.kind === "url" &&
+    old.titleFrom === "page" &&
+    next.kind === "url" &&
+    next.title !== "" &&
+    next.title === old.title
+  )
+    return { ...next, titleFrom: "page" };
+  return next;
 }
 
 /** 同じものを指す項目か（同じ URL、同じマシンの同じパス、または同じ id のメモ。題は見ない）。 */
@@ -308,7 +339,14 @@ export function retitled(
 ): { item: ContextItem } | { error: string } {
   const t = title.trim();
   const bad = titleProblem(t);
-  return bad ? { error: bad } : { item: { ...item, title: t } };
+  if (bad) return { error: bad };
+  if (item.kind === "url") {
+    // 題を替えたら、利用者が付けた題なので、ページから取った題の印を外す（変えなければ残す）
+    return {
+      item: keepTitleFrom(item, { kind: "url", url: item.url, title: t }),
+    };
+  }
+  return { item: { ...item, title: t } };
 }
 
 /** item と同じものを消す。 */
@@ -332,7 +370,15 @@ function itemFromLoaded(v: unknown): ContextItem | undefined {
   if (typeof v !== "object" || v === null) return undefined;
   const { kind, url, machine, path, title, id } = v as Record<string, unknown>;
   const t = typeof title === "string" ? title : "";
-  if (kind === "url" && typeof url === "string") return { kind, url, title: t };
+  if (kind === "url" && typeof url === "string") {
+    const { titleFrom } = v as Record<string, unknown>;
+    if (titleFrom === undefined) return { kind, url, title: t };
+    // 印は、題があるときの "page" だけを受ける。ほかの印の付いた題は、出どころが分からないので捨てる
+    // （殻の workspace_context.rs の loadable と同じ決まり）
+    return titleFrom === "page" && t !== ""
+      ? { kind, url, title: t, titleFrom }
+      : { kind, url, title: "" };
+  }
   if (kind === "memo" && typeof id === "string" && isMemoId(id))
     return { kind, id, title: t };
   if (

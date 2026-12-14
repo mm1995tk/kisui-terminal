@@ -373,7 +373,12 @@ describe("今見ているものを、入力せずに足す（リーダーの R�
     await ctx.addCurrent();
     assert.deepEqual(fake.saved[GID], [
       A,
-      { kind: "url", url: "https://docs.example/x", title: "Docs" },
+      {
+        kind: "url",
+        url: "https://docs.example/x",
+        title: "Docs",
+        titleFrom: "page",
+      },
     ]);
     assert.deepEqual(said, [
       "toast Added to the Workspace context: https://docs.example/x",
