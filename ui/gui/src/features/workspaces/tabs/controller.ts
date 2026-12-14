@@ -540,6 +540,8 @@ export function createTabs(deps: {
     // 閉じたタブそのものへ移る途中（タブを足した直後のフォーカスの返事待ち）なら、その移動は捨ててよいので戻る
     const to = deps.workspaces.switchingTo();
     if (to !== undefined && to !== closed) return;
+    // 閉じたタブへの移動は、返事を捨てる（ページのタブへ戻るときは新しく移らないので、閉じたタブへの失敗が知らされてしまう）
+    if (to === closed) deps.workspaces.cancelSwitch();
     if (untrack(currentGws)?.id === gid) {
       activateTab(gid, ref);
       return;

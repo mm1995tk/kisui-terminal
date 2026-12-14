@@ -801,6 +801,17 @@ export function createWorkspaces(deps: {
     isSwitching: () => switching,
     /** ワークスペースを移している途中なら、その行き先のターミナルのタブの key（termKey。途中でなければ undefined） */
     switchingTo: () => (switching ? switchingTo : undefined),
+    /**
+     * 移している途中の移動をやめる（返事は捨て、失敗も知らせない）。行き先のタブが閉じたとき（メモを書くエディタがすぐ終わった）に使う。
+     * shj のフォーカスが GUI のフォーカスと違えば、送り直す
+     */
+    cancelSwitch: () => {
+      if (!switching) return;
+      focusSeq++;
+      switching = false;
+      switchingTo = undefined;
+      resyncShjFocus();
+    },
     /** workspace.step で続けて移っている間か（リーダーを閉じるまで） */
     walking,
     /** リーダーを閉じた。続けて移る間は出さずにいたファイルツリーを、行き先のワークスペースの分だけ出す */

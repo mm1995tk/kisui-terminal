@@ -835,6 +835,33 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     assert.equal(f.focusError(), null);
   });
 
+  it("closeOnExit のコマンドが、フォーカスの返事より先に終わって、ブラウザのタブへ戻るときも、閉じたタブへの移動の失敗を知らせない", async () => {
+    const { f } = start({
+      serves: {
+        [LOCAL]: {
+          ids: ["a"],
+          focus: "a",
+          capabilities: [
+            "workspace.create.command",
+            "workspace.create.closeOnExit",
+          ],
+          exitOnFocus: true,
+        },
+      },
+      browser: true,
+    });
+    await settle();
+    const gid = f.workspaces.currentGws()!.id;
+    f.commands.runCommand({ id: "browser.new" });
+    await settle();
+    const page = f.pages.shownBrowserTab();
+    assert.ok(page);
+    await f.tabs.newCommandTabAt(gid, LOCAL, ["/bin/vi"], true);
+    await settle();
+    assert.equal(f.pages.shownBrowserTab()?.id, page.id);
+    assert.equal(f.focusError(), null);
+  });
+
   it("closeOnExit を知らない kisui serve には送らない（エディタのタブは今までどおり残る）", async () => {
     const { f, serve } = start({
       serves: {
