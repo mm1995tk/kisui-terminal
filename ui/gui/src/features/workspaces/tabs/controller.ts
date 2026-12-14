@@ -533,9 +533,11 @@ export function createTabs(deps: {
   }
   /**
    * 閉じたコマンドのタブの前に出していたタブ ref へ戻る。今いるワークスペースなら、そのタブを出してキーを向ける（activateTab）。
-   * ほかのワークスペースなら、移らずに、そのワークスペースで出すものだけ戻す。
+   * ほかのワークスペースなら、移らずに、そのワークスペースで出すものだけ戻す。ワークスペースを移している途中なら、何もしない。
    */
   function returnTo(gid: string, ref: TabRef) {
+    // ユーザーが選んだ移動の返事を待っている間は、戻らない（ここで移ると、その移動が捨てられる）
+    if (deps.workspaces.isSwitching()) return;
     if (untrack(currentGws)?.id === gid) {
       activateTab(gid, ref);
       return;

@@ -85,6 +85,8 @@ function fakeShell(
       cwd?: string;
       /** term.create の dir を断る理由（data.why。無ければ足す） */
       refuseDir?: "form" | "missing";
+      /** closeOnExit のコマンドがすぐ終わる（返事より先に、できた知らせと消えた知らせを送る） */
+      exitAtOnce?: boolean;
     }
   >,
 ) {
@@ -208,6 +210,10 @@ function fakeShell(
           s.workspaces = [...s.workspaces, w];
           // 本物と同じく、一覧の知らせは返事と前後しうる。ここでは知らせを先に送る
           s.notify("workspace.changed", { added: [w] });
+          if (initial[target]?.exitAtOnce && msg.params.closeOnExit) {
+            s.workspaces = s.workspaces.filter((x) => x.id !== w.id);
+            s.notify("workspace.changed", { removed: [w.id] });
+          }
           reply({ id: w.id });
           break;
         }
@@ -758,6 +764,35 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
       await settle();
     });
     assert.deepEqual(f.workspaces.focus(), { target: LOCAL, id: b });
+  });
+
+  it("closeOnExit のコマンドが返事より先に終わって閉じていたら、タブを入れない（無いタブを残さない）", async () => {
+    const { f } = start({
+      serves: {
+        [LOCAL]: {
+          ids: ["a"],
+          focus: "a",
+          capabilities: [
+            "workspace.create.command",
+            "workspace.create.closeOnExit",
+          ],
+          exitAtOnce: true,
+        },
+      },
+    });
+    await settle();
+    const gid = f.workspaces.currentGws()!.id;
+    assert.equal(
+      await f.tabs.newCommandTabAt(gid, LOCAL, ["/bin/true"], true),
+      undefined,
+    );
+    await settle();
+    assert.deepEqual(
+      termsOf(f.workspaces.gws().list[0]!).map((t) => t.ws),
+      ["a"],
+    );
+    assert.deepEqual(f.workspaces.focus(), { target: LOCAL, id: "a" });
+    assert.equal(f.focusError(), null);
   });
 
   it("closeOnExit を知らない kisui serve には送らない（エディタのタブは今までどおり残る）", async () => {

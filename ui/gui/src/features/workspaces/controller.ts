@@ -292,6 +292,9 @@ export function createWorkspaces(deps: {
           });
         }
       }
+      // 終われば閉じるコマンドがすぐ終わると、返事より先に、できた知らせと消えた知らせが届く。もう無いタブは入れない
+      // （入れると、一覧に載らないので守る印が外れず、無いタブが残り続ける）
+      if (s.wasRemoved(id)) return undefined;
       // 一覧の知らせが返事より先に届いていれば、整理はもう済んでいて印を外す機会が来ない。守る必要もないので印を付けない
       if (!untrack(workspaces)[target]?.some((w) => w.id === id))
         justCreated.add(termKey(target, id));

@@ -263,6 +263,11 @@ export class Session {
   }
   private rev = 0;
   private _workspaces: HelloResult["workspaces"] = [];
+  /**
+   * workspace.changed で消えたと知ったワークスペースの id（新しいものを後ろに、64 個まで）。workspace.create の返事より先に、
+   * 作ったワークスペースが消えた知らせまで届くことがある（終われば閉じるコマンドがすぐ終わった）ので、作った側が wasRemoved で確かめる
+   */
+  private removedIds: WorkspaceId[] = [];
   /** shj がフォーカスしているワークスペース（workspace.list と workspace.focus で知る） */
   private _focus: WorkspaceId | null = null;
   /** この接続で、workspace.list の答えから shj のフォーカスを知ったか（kisui serve が起動時に戻したワークスペースには、フォーカスが無い） */
@@ -434,6 +439,11 @@ export class Session {
         ...close,
       }),
     );
+  }
+
+  /** この接続で、ワークスペース id が消えたと知ったか（workspace.changed の removed。最近の 64 個まで）。 */
+  wasRemoved(id: WorkspaceId): boolean {
+    return this.removedIds.includes(id);
   }
 
   /**
@@ -945,6 +955,8 @@ export class Session {
       }),
       conn.client.on("workspace.changed", (c) => {
         this._workspaces = applyWorkspaceChange(this._workspaces, c);
+        if (c.removed?.length)
+          this.removedIds = [...this.removedIds, ...c.removed].slice(-64);
         this.emitWorkspaces();
         if (this._focus !== null && c.removed?.includes(this._focus))
           this.setFocus(null);
