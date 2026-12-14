@@ -146,3 +146,13 @@ export const ConfirmRemoveMemo: Story = {
     await userEvent.keyboard("Gkd");
   },
 };
+
+/** 消すかを聞いている間に別の行を押しても、選び直さない（赤い行と問いは、y で消える項目の行に出したまま）。 */
+export const ConfirmRemoveClickOther: Story = {
+  play: async ({ canvasElement }) => {
+    await userEvent.keyboard("d");
+    const rows =
+      canvasElement.ownerDocument.querySelectorAll('[role="option"]');
+    await userEvent.click(rows[2]!);
+  },
+};

@@ -10,7 +10,15 @@
 // Key footer に出す今効く操作は contextFooter.ts。開く・覚えるのは呼んだ側（features/workspace-context/store.ts）。
 import { createScrollSelected } from "../../components/scrollSelected.ts";
 import { T } from "../../../i18n/index.ts";
-import { createSignal, For, Match, Show, Switch, type JSX } from "solid-js";
+import {
+  createEffect,
+  createSignal,
+  For,
+  Match,
+  Show,
+  Switch,
+  type JSX,
+} from "solid-js";
 
 import { moveRow } from "../../../features/sessions/machineList.ts";
 import {
@@ -527,6 +535,12 @@ export function WorkspaceContextDialog(props: {
     const v = view();
     return v.kind === "confirming" ? v.item : undefined;
   };
+
+  // 聞いている間に、消す項目が一覧から無くなった（ほかから消された）ら、問いをやめて一覧に戻る
+  createEffect(() => {
+    const r = removingItem();
+    if (r && !shown().some((x) => sameItem(x, r))) show({ kind: "list" });
+  });
 
   const emptyText = () =>
     props.failed
