@@ -234,9 +234,10 @@ func needsTrust(root string) bool {
 	return len(filters) > 0 || other || hasRepoHooks(root)
 }
 
-// restriction is how the git of a folder in restricted mode runs: the filters
+// restriction is how the git of a folder that is not trusted runs: the filters
 // of the repository, the hooks and the checking of signatures are turned off
-// (env), and the drivers of diffs are not used. Git that changes the repository or talks to a remote is not run.
+// (env), and the drivers of diffs are not used. Git that changes the
+// repository or talks to a remote is not run.
 type restriction struct {
 	root string
 	// top is the top folder of the repository root is in (empty when it is
@@ -253,11 +254,14 @@ const (
 	// restrictOff: git runs as the repository's config says (a trusted folder).
 	restrictOff restrictMode = iota
 	// restrictGuard: a folder that is not trusted, in which nothing was found
-	// to ask about. The git the editor reads with runs as in restricted mode,
-	// so that what was missed does not run either; the git the user asks for
-	// (pull, stash, the checkout of a PR) runs as usual.
+	// to ask about. Its git runs as in restricted mode, so that what was
+	// missed does not run either: the git that reads runs with the
+	// restriction, and no other git (the fetch of a pull request, pull, stash,
+	// the checkout of a PR) runs until the folder is trusted. Unlike restricted
+	// mode, the project's settings are read.
 	restrictGuard
-	// restrictFull: restricted mode. Only the git that reads runs.
+	// restrictFull: restricted mode. Only the git that reads runs, and the
+	// project's settings are not read.
 	restrictFull
 )
 
@@ -353,38 +357,28 @@ func restrictionOf(dir string) (restriction, bool) {
 	return restriction{}, false
 }
 
-// errRestricted is the error of git that restricted mode does not run.
+// errRestricted is the error of git that a folder that is not trusted does
+// not run.
 var errRestricted = msg.Err("trust.git.restricted")
 
 // restrictedArgs is how a command (git or gh) with args runs in a folder that
-// is restricted (full: in restricted mode): the arguments to use, whether it
+// is not trusted, in restricted mode or not: the arguments to use, whether it
 // runs with the restriction's environment, and an error when it is not run.
-// The git that reads runs with the restriction; in restricted mode no other
-// git runs, so a new use of git in the editor is refused until it is added
+// Only the git that reads runs, with the restriction; any other git (fetch,
+// pull, stash, ...) and the checkout of a pull request wait until the folder
+// is trusted, so a new use of git in the editor is refused until it is added
 // here.
-func restrictedArgs(name string, args []string, full bool) ([]string, bool, error) {
+func restrictedArgs(name string, args []string) ([]string, bool, error) {
 	switch name {
 	case "gh":
 		if len(args) >= 2 && args[0] == "pr" && args[1] == "checkout" {
-			// the git the user asks for: as usual unless in restricted mode
-			if full {
-				return nil, false, errRestricted
-			}
-			return args, false, nil
+			return nil, false, errRestricted
 		}
 		// gh runs git too: the environment reaches it
 		return args, true, nil
 	case "git":
 		if len(args) > 0 {
 			switch args[0] {
-			case "fetch":
-				// the fetch of a pull request, which the editor makes by
-				// itself: not in restricted mode; otherwise without the hooks
-				// and the transport that runs a command
-				if full {
-					return nil, false, errRestricted
-				}
-				return append([]string{"-c", "core.hooksPath=" + os.DevNull, "-c", "protocol.ext.allow=never", "fetch"}, args[1:]...), false, nil
 			// --ignore-submodules: the settings of a submodule are not the
 			// folder's, and submodule.<name>.ignore is stronger than
 			// diff.ignoreSubmodules, so it is given as an argument
@@ -396,9 +390,7 @@ func restrictedArgs(name string, args []string, full bool) ([]string, bool, erro
 				return args, true, nil
 			}
 		}
-		if full {
-			return nil, false, errRestricted
-		}
+		return nil, false, errRestricted
 	}
 	return args, false, nil
 }
@@ -411,10 +403,50 @@ func (a *Core) configOptions() config.Options {
 	return o
 }
 
-// TrustAsk is the question, when a folder that is not trusted opens, whether
-// to trust it. Sel is the row picked: one of the trustChoices.
+// TrustAsk is the question whether to trust the folder: when a folder that is
+// not trusted opens, on :trust, and before a pull request is fetched in such a
+// folder. Sel is the row picked: one of the trustChoices.
 type TrustAsk struct {
-	Sel int
+	Sel    int
+	reason trustReason
+	// then and declined go on with what waited for the answer (opening a pull
+	// request), when the folder is trusted and when it is not. They run only
+	// while prSeq is still the lookup of pull requests the answer is for.
+	then, declined func() []Effect
+	prSeq          int
+}
+
+// trustReason is why the question was asked: it says what the question
+// explains and what Don't trust does.
+type trustReason int
+
+const (
+	// trustOnOpen: the folder opened (or gained project settings) with
+	// something to restrict. Don't trust keeps restricted mode.
+	trustOnOpen trustReason = iota
+	// trustOnCommand: :trust. Don't trust puts the folder in restricted mode.
+	trustOnCommand
+	// trustOnPR: a pull request is to be fetched. Don't trust leaves the
+	// folder as it is and opens the pull request without fetching it.
+	trustOnPR
+)
+
+// askTrust opens the question for reason. A question already open stays as it
+// is (with its reason and what waits for it): one question at a time.
+func (a *Core) askTrust(reason trustReason) {
+	if a.TrustAsk == nil {
+		a.TrustAsk = &TrustAsk{reason: reason}
+	}
+}
+
+// askTrustForPR asks whether to trust the folder before a pull request is
+// fetched: then goes on when it is trusted, declined when it is not. A
+// question already open keeps its reason and takes these as what waits for it,
+// in place of an older pull request's.
+func (a *Core) askTrustForPR(then, declined func() []Effect) {
+	a.askTrust(trustOnPR)
+	q := a.TrustAsk
+	q.then, q.declined, q.prSeq = then, declined, a.Gd.PrSeq
 }
 
 // The rows of the question, in order.
@@ -443,18 +475,33 @@ func (a *Core) handleTrustKey(key string) []Effect {
 }
 
 // answerTrust closes the question with choice. Trusting reads the folder's
-// settings and lets its git run as configured from then on.
+// settings and lets its git run as configured from then on. What waited for
+// the answer goes on after it.
 func (a *Core) answerTrust(choice int) []Effect {
+	q := a.TrustAsk
 	a.TrustAsk = nil
-	if choice == trustNot {
-		if a.Restricted {
+	// what waited is for the lookup of pull requests that asked: a later one
+	// (or closing diff mode) leaves it behind
+	waiting := func(f func() []Effect) []Effect {
+		if f == nil || q.prSeq != a.Gd.PrSeq {
 			return nil
 		}
-		// asked by :trust in a folder that opened without asking: it goes into
-		// restricted mode, as the question says
-		a.Restricted = true
-		restrict(a.Root, restrictFull)
-		return a.ExecCommand("config-reload")
+		return f()
+	}
+	if choice == trustNot {
+		var effects []Effect
+		if q.reason != trustOnPR && !a.Restricted {
+			// asked by :trust in a folder that opened without asking: it goes
+			// into restricted mode, as the question says
+			a.Restricted = true
+			restrict(a.Root, restrictFull)
+			effects = a.ExecCommand("config-reload")
+		}
+		if q.declined != nil {
+			// not asked again for a pull request while this editor runs
+			a.prFetchDeclined = true
+		}
+		return Batch(effects, waiting(q.declined))
 	}
 	dir := a.Root
 	if choice == trustParent {
@@ -466,6 +513,7 @@ func (a *Core) answerTrust(choice int) []Effect {
 		failed = msg.Err("trust.err.save", err)
 	}
 	a.Restricted = false
+	a.prFetchDeclined = false
 	restrict(a.Root, restrictOff)
 	a.Msg, a.MsgErr = msg.Msg{}, false
 	effects := a.ExecCommand("config-reload")
@@ -484,6 +532,13 @@ func (a *Core) answerTrust(choice int) []Effect {
 		a.Msg, a.MsgErr = reloadMsg, true
 	default:
 		a.Info("trust.trusted", dir)
+	}
+	if q.then != nil {
+		return Batch(effects, waiting(q.then))
+	}
+	if a.PrShown() && a.Gd.Rv.Sync.NotFetched {
+		// the pull request shown was opened without fetching it: fetch it now
+		effects = append(effects, a.loadReview()...)
 	}
 	return effects
 }
@@ -509,8 +564,6 @@ func (a *Core) TrustOverlay() screen.Overlay {
 			line(msg.T("trust.uses"), false),
 			line(msg.T("trust.uses.project"), false),
 			line(msg.T("trust.uses.git"), false),
-			line(msg.T("trust.restricted"), false),
-			line(msg.T("trust.always"), true),
 		},
 		Items: []screen.Item{
 			{Label: msg.T("trust.choice.this")},
@@ -519,6 +572,12 @@ func (a *Core) TrustOverlay() screen.Overlay {
 		},
 		Hint: msg.T("trust.hint"),
 	}
+	if q := a.TrustAsk; q != nil && q.reason == trustOnPR {
+		ov.Lines = append(ov.Lines, line(msg.T("trust.pr.fetch"), false), line(msg.T("trust.pr.declined"), false))
+	} else {
+		ov.Lines = append(ov.Lines, line(msg.T("trust.restricted"), false))
+	}
+	ov.Lines = append(ov.Lines, line(msg.T("trust.always"), true))
 	if a.TrustAsk != nil {
 		ov.Active = a.TrustAsk.Sel
 	}
@@ -550,7 +609,7 @@ func (a *Core) restrictIfNeeded() {
 	a.Restricted = true
 	restrict(a.Root, restrictFull)
 	if !a.single {
-		a.TrustAsk = &TrustAsk{}
+		a.askTrust(trustOnOpen)
 	}
 }
 
@@ -564,5 +623,12 @@ func (a *Core) trustCommand() {
 		a.Info("trust.already", a.Root)
 		return
 	}
-	a.TrustAsk = &TrustAsk{}
+	a.askTrust(trustOnCommand)
+}
+
+// gitRestricted reports whether the git of the folder runs restricted (the
+// folder is not trusted): then only the git that reads runs.
+func (a *Core) gitRestricted() bool {
+	_, ok := restrictionOf(a.Root)
+	return ok
 }

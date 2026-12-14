@@ -63,17 +63,21 @@ type prReviewMsg struct {
 }
 
 // loadReview fetches the pull request's head commit, compares it with HEAD
-// and reads its comments and viewed files.
+// and reads its comments and viewed files. In a folder that is not trusted it
+// fetches nothing and says so: the comparison uses what the repository has.
 func (a *Core) loadReview() []Effect {
 	pr := a.Gd.Pr
 	if pr == nil {
 		return nil
 	}
 	a.Gd.Rv.seq++
-	root, seq := a.Root, a.Gd.Rv.seq
+	root, seq, fetch := a.Root, a.Gd.Rv.seq, !a.gitRestricted()
 	return async(func() Event {
-		fetchPR(root, pr)
+		if fetch {
+			fetchPR(root, pr)
+		}
 		m := prReviewMsg{seq: seq, num: pr.Number, sync: SyncWith(root, pr.HeadRefOid)}
+		m.sync.NotFetched = !fetch
 		if pr.ID != "" {
 			m.data, m.err = loadReview(root, pr)
 		}

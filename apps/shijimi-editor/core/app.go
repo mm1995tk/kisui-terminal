@@ -78,8 +78,12 @@ type Core struct {
 	Confirm        *YesNo    // a y/n question on the status line
 	Restricted     bool      // the folder is not trusted: restricted mode (trust.go)
 	TrustAsk       *TrustAsk // the question whether to trust the folder (trust.go)
-	Card           *PrCard   // a review thread shown like a hover
-	Composer       *composer // the editor for a review comment
+	// prFetchDeclined: the user did not trust the folder when a pull request
+	// was to be fetched; while this editor runs, pull requests open without
+	// fetching and without asking again (trust.go)
+	prFetchDeclined bool
+	Card            *PrCard   // a review thread shown like a hover
+	Composer        *composer // the editor for a review comment
 
 	// pane sizes picked by the user (0 = automatic), see resize.go
 
@@ -224,7 +228,7 @@ func newCore(sh *Shared, p Port, dir, file string) (*Core, error) {
 		a.Focus = FocusEditor
 	}
 	if restricted {
-		a.TrustAsk = &TrustAsk{}
+		a.askTrust(trustOnOpen)
 	}
 	a.warnConfig()
 	a.loadKeymap()

@@ -1,0 +1,243 @@
+package core
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// settle carries out effs as the front end would: each Run is called and its
+// event handed to the core, until nothing is left to run.
+func settle(a *App, effs []Effect) {
+	for len(effs) > 0 {
+		e := effs[0]
+		effs = effs[1:]
+		if r, ok := e.(Run); ok {
+			if ev := r.Run(); ev != nil {
+				effs = append(effs, a.Update(ev)...)
+			}
+		}
+	}
+}
+
+// prOrigin makes a clone of a repository whose pull request #7 (only as
+// refs/pull/7/head on the remote) is one commit ahead of main. The clone is
+// on the branch feature, at main. withHead also puts the pull request's head
+// in the clone (as origin/feature), as if it had been fetched before.
+func prOrigin(t *testing.T, withHead bool) (root string, pr *PrInfo) {
+	t.Helper()
+	untrusted(t)
+	src := t.TempDir()
+	gitIn(t, src, "init", "-q", "-b", "main")
+	os.WriteFile(filepath.Join(src, "a.txt"), []byte("a\n"), 0o644)
+	gitIn(t, src, "add", ".")
+	gitIn(t, src, "commit", "-q", "-m", "base")
+	gitIn(t, src, "checkout", "-q", "-b", "feature")
+	os.WriteFile(filepath.Join(src, "a.txt"), []byte("b\n"), 0o644)
+	gitIn(t, src, "commit", "-q", "-am", "change")
+	head := gitOut(t, src, "rev-parse", "HEAD")
+	origin := filepath.Join(t.TempDir(), "origin.git")
+	gitIn(t, src, "init", "-q", "-b", "main", "--bare", origin)
+	gitIn(t, src, "push", "-q", origin, "main", "feature:refs/pull/7/head")
+	if withHead {
+		gitIn(t, src, "push", "-q", origin, "feature")
+	}
+	parent := t.TempDir()
+	gitIn(t, parent, "clone", "-q", "file://"+origin, "c")
+	root = filepath.Join(parent, "c")
+	gitIn(t, root, "checkout", "-q", "-b", "feature")
+	return root, &PrInfo{Number: 7, State: "OPEN", BaseRefName: "main", HeadRefName: "feature", HeadRefOid: head}
+}
+
+// hasCommit reports whether the repository at root has commit oid.
+func hasCommit(root, oid string) bool {
+	_, err := run(root, nil, "git", "cat-file", "-e", oid+"^{commit}")
+	return err == nil
+}
+
+// prFound hands the core the pull request found, as the lookup would.
+func prFound(a *App, pr *PrInfo, refresh bool) []Effect {
+	a.Gd.PrSeq++
+	return a.HandlePRFound(PrFoundMsg{Seq: a.Gd.PrSeq, Num: pr.Number, Refresh: refresh, Right: RightWork, Pr: pr})
+}
+
+// In a folder that is not trusted, opening a pull request asks first and
+// fetches nothing until it is answered. Not trusted, it opens without
+// fetching, says it cannot compare, and does not ask again.
+func TestUntrustedPRAsksAndDeclines(t *testing.T) {
+	root, pr := prOrigin(t, false)
+	a := newApp(root, "")
+	defer a.Close()
+	if a.TrustAsk != nil || a.Restricted {
+		t.Fatal("setup: the folder asked when it opened")
+	}
+	if cmd := prFound(a, pr, false); cmd != nil || a.TrustAsk == nil || a.TrustAsk.reason != trustOnPR {
+		t.Fatalf("not asked: cmd = %v", cmd)
+	}
+	if a.PrShown() || hasCommit(root, pr.HeadRefOid) {
+		t.Fatal("opened or fetched before the answer")
+	}
+	var lines []string
+	for _, l := range a.TrustOverlay().Lines {
+		for _, s := range l.Spans {
+			lines = append(lines, s.Text)
+		}
+	}
+	if all := strings.Join(lines, "\n"); !strings.Contains(all, "trust.pr.fetch") || strings.Contains(all, "trust.restricted") {
+		t.Fatalf("the question does not explain the fetch:\n%s", all)
+	}
+	settle(a, a.handleTrustKey("esc"))
+	if !a.PrShown() || hasCommit(root, pr.HeadRefOid) {
+		t.Fatalf("shown = %v, fetched = %v", a.PrShown(), hasCommit(root, pr.HeadRefOid))
+	}
+	if a.Restricted {
+		t.Fatal("Don't trust put the folder in restricted mode")
+	}
+	if got := tt(a.Gd.Rv.Sync.text()); got != "gh.notfetched.nohead()" {
+		t.Fatalf("status = %q", got)
+	}
+	// r: not asked again, still not fetched
+	settle(a, prFound(a, pr, true))
+	if a.TrustAsk != nil || hasCommit(root, pr.HeadRefOid) || !a.Gd.Rv.Sync.NotFetched {
+		t.Fatalf("asked = %v, fetched = %v", a.TrustAsk != nil, hasCommit(root, pr.HeadRefOid))
+	}
+	// :trust then fetches the pull request shown
+	a.ExecCommand("trust")
+	settle(a, a.handleTrustKey("enter"))
+	if !hasCommit(root, pr.HeadRefOid) || a.Gd.Rv.Sync.NotFetched || !a.Gd.Rv.Sync.Known {
+		t.Fatalf("not fetched after :trust: sync = %+v", a.Gd.Rv.Sync)
+	}
+}
+
+// Trusting the folder when the pull request opens fetches it and compares.
+func TestUntrustedPRTrustFetches(t *testing.T) {
+	root, pr := prOrigin(t, false)
+	a := newApp(root, "")
+	defer a.Close()
+	prFound(a, pr, false)
+	settle(a, a.handleTrustKey("enter"))
+	if !a.PrShown() || !hasCommit(root, pr.HeadRefOid) {
+		t.Fatal("not fetched after Trust")
+	}
+	if s := a.Gd.Rv.Sync; !s.Known || s.NotFetched || tt(s.text()) != "gh.prupdated()" {
+		t.Fatalf("sync = %+v", s)
+	}
+	if prFound(a, pr, true); a.TrustAsk != nil {
+		t.Fatal("asked in a trusted folder")
+	}
+}
+
+// With the head already in the repository, not fetching still says the
+// comparison may be old, before the note that the pull request moved on; r
+// then reads the pull request again without pulling.
+func TestUntrustedPRWithHeadDoesNotPull(t *testing.T) {
+	root, pr := prOrigin(t, true)
+	gitIn(t, root, "branch", "-q", "--set-upstream-to=origin/feature")
+	a := newApp(root, "")
+	defer a.Close()
+	prFound(a, pr, false)
+	settle(a, a.handleTrustKey("esc"))
+	s := a.Gd.Rv.Sync
+	if !s.Known || s.Behind != 1 || tt(s.text()) != "gh.notfetched.stale()" {
+		t.Fatalf("sync = %+v, text = %s", s, tt(s.text()))
+	}
+	before := gitOut(t, root, "rev-parse", "HEAD")
+	cmd := a.ReloadPR()
+	if cmd == nil || tt(a.Msg) != "gd.findingpr()" {
+		t.Fatalf("r: msg = %s", tt(a.Msg))
+	}
+	if gitOut(t, root, "rev-parse", "HEAD") != before {
+		t.Fatal("r pulled")
+	}
+	// the lookup answers: the review is read again, without asking
+	if settle(a, a.HandlePRFound(PrFoundMsg{Seq: a.Gd.PrSeq, Num: 7, Refresh: true, Right: RightWork, Pr: pr})); a.TrustAsk != nil || !a.PrShown() {
+		t.Fatal("r asked or closed the pull request")
+	}
+	if gitOut(t, root, "rev-parse", "HEAD") != before {
+		t.Fatal("r pulled")
+	}
+}
+
+// Not trusted, a pull request of another branch is not checked out, and the
+// changes are not stashed.
+func TestUntrustedPROfAnotherBranchIsNotCheckedOut(t *testing.T) {
+	root, pr := prOrigin(t, false)
+	gitIn(t, root, "checkout", "-q", "main")
+	os.WriteFile(filepath.Join(root, "a.txt"), []byte("dirty\n"), 0o644)
+	a := newApp(root, "")
+	defer a.Close()
+	prFound(a, pr, false)
+	if a.TrustAsk == nil {
+		t.Fatal("not asked")
+	}
+	settle(a, a.handleTrustKey("esc"))
+	if a.Confirm != nil || !a.MsgErr || tt(a.Msg) != "gd.untrustedswitch(7)" {
+		t.Fatalf("confirm = %v, msg = %s", a.Confirm != nil, tt(a.Msg))
+	}
+	if a.Branch != "main" || gitOut(t, root, "stash", "list") != "" {
+		t.Fatal("checked out or stashed")
+	}
+	// even asked directly
+	if settle(a, a.CheckoutPR(pr, true, RightWork)); gitOut(t, root, "stash", "list") != "" {
+		t.Fatal("stashed")
+	}
+}
+
+// A folder in restricted mode asks too, and keeps restricted mode when it is
+// not trusted for the pull request.
+func TestRestrictedPRAsks(t *testing.T) {
+	root, pr := prOrigin(t, false)
+	os.MkdirAll(filepath.Join(root, ".shijimi-editor"), 0o755)
+	os.WriteFile(filepath.Join(root, ".shijimi-editor", "config.toml"), []byte("[editor]\n"), 0o644)
+	a := newApp(root, "")
+	defer a.Close()
+	a.handleTrustKey("esc") // the question when it opened
+	if !a.Restricted || a.TrustAsk != nil {
+		t.Fatal("setup: not in restricted mode")
+	}
+	prFound(a, pr, false)
+	if a.TrustAsk == nil || a.TrustAsk.reason != trustOnPR {
+		t.Fatal("not asked")
+	}
+	settle(a, a.handleTrustKey("esc"))
+	if !a.Restricted || !a.PrShown() || hasCommit(root, pr.HeadRefOid) {
+		t.Fatalf("restricted = %v, shown = %v", a.Restricted, a.PrShown())
+	}
+}
+
+// What waits for the answer is dropped when another lookup came meanwhile.
+func TestTrustAnswerDropsAStalePR(t *testing.T) {
+	root, pr := prOrigin(t, false)
+	a := newApp(root, "")
+	defer a.Close()
+	prFound(a, pr, false)
+	a.Gd.PrSeq++ // diff mode closed, or another lookup started
+	if settle(a, a.handleTrustKey("enter")); a.PrShown() || hasCommit(root, pr.HeadRefOid) {
+		t.Fatal("the stale pull request was opened")
+	}
+	if !isTrusted(a.build().Config, root) {
+		t.Fatal("not trusted")
+	}
+}
+
+// A question for another reason that comes while the pull request's is open
+// does not drop the pull request.
+func TestTrustQuestionKeepsThePR(t *testing.T) {
+	root, pr := prOrigin(t, false)
+	a := newApp(root, "")
+	defer a.Close()
+	prFound(a, pr, false)
+	// project settings made meanwhile: restricted mode, asked again
+	os.MkdirAll(filepath.Join(root, ".shijimi-editor"), 0o755)
+	os.WriteFile(filepath.Join(root, ".shijimi-editor", "config.toml"), []byte("[editor]\n"), 0o644)
+	a.ExecCommand("config-reload")
+	a.ExecCommand("trust")
+	if q := a.TrustAsk; !a.Restricted || q == nil || q.reason != trustOnPR || q.then == nil {
+		t.Fatal("the question lost the pull request")
+	}
+	settle(a, a.handleTrustKey("enter"))
+	if a.Restricted || !a.PrShown() || !hasCommit(root, pr.HeadRefOid) {
+		t.Fatal("the pull request was not opened after Trust")
+	}
+}

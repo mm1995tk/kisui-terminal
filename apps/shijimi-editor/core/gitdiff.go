@@ -765,7 +765,7 @@ func (a *Core) HandlePRFound(m PrFoundMsg) []Effect {
 	}
 	a.Msg = msg.Msg{}
 	pr := m.Pr
-	proceed := func() []Effect {
+	open := func() []Effect {
 		if !m.Refresh && pr.HeadRefName != a.Branch {
 			return a.switchToPR(pr, m.Right)
 		}
@@ -775,6 +775,16 @@ func (a *Core) HandlePRFound(m PrFoundMsg) []Effect {
 			return Batch(a.ReloadChanges(), a.loadReview())
 		}
 		return a.openPR(pr, m.Right)
+	}
+	// opening it fetches the pull request (or checks out its branch), and git
+	// fetch runs as the folder's .git/config says: a folder that is not
+	// trusted is asked about first. Not trusted, it opens without fetching.
+	proceed := func() []Effect {
+		if !a.gitRestricted() || a.prFetchDeclined {
+			return open()
+		}
+		a.askTrustForPR(open, open)
+		return nil
 	}
 	if rv := a.Gd.Rv; len(rv.Pending) > 0 && rv.num != pr.Number {
 		a.Confirm = &YesNo{
@@ -796,6 +806,10 @@ func (a *Core) openPR(pr *PrInfo, right string) []Effect {
 // switchToPR checks out the branch of pr with `gh pr checkout`, first asking
 // to stash uncommitted changes, then opens it.
 func (a *Core) switchToPR(pr *PrInfo, right string) []Effect {
+	if a.gitRestricted() {
+		a.Fail(msg.Err("gd.untrustedswitch", pr.Number))
+		return nil
+	}
 	if n := a.dirtyCount(); n > 0 {
 		a.Fail(msg.Err("gd.saveswitch", n, pr.Number))
 		return nil
@@ -827,6 +841,11 @@ type PrCheckedOutMsg struct {
 // CheckoutPR checks out the branch of pr, stashing the changes first when stash
 // is set, to open it with right as the right side.
 func (a *Core) CheckoutPR(pr *PrInfo, stash bool, right string) []Effect {
+	if a.gitRestricted() {
+		// neither the stash nor the checkout would run
+		a.Fail(msg.Err("gd.untrustedswitch", pr.Number))
+		return nil
+	}
 	a.Info("gd.checkout", pr.Number)
 	a.Gd.PrSeq++
 	root, seq := a.Root, a.Gd.PrSeq
@@ -898,10 +917,11 @@ type prPulledMsg struct {
 }
 
 // ReloadPR handles r with a pull request shown: it pulls first when only
-// the pull request has moved on.
+// the pull request has moved on. In a folder that is not trusted it does not
+// pull (git pull runs as the repository's config says).
 func (a *Core) ReloadPR() []Effect {
 	s := a.Gd.Rv.Sync
-	if !(s.Known && s.Behind > 0 && s.Ahead == 0) {
+	if !(s.Known && s.Behind > 0 && s.Ahead == 0) || a.gitRestricted() {
 		return a.refreshPR() // also refreshes the title, state and comments
 	}
 	a.InfoText(msg.T("gd.pulling"))

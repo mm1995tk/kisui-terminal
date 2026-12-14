@@ -491,8 +491,8 @@ func TestRestrictedGitFetchesNothing(t *testing.T) {
 }
 
 // A folder that is not trusted and opened without asking still reads with the
-// restriction, so what was not found does not run; the git the user asks for
-// runs as usual.
+// restriction, so what was not found does not run; no other git runs until it
+// is trusted.
 func TestUntrustedFolderIsGuarded(t *testing.T) {
 	untrusted(t)
 	if _, err := exec.LookPath("git"); err != nil {
@@ -530,8 +530,10 @@ func TestUntrustedFolderIsGuarded(t *testing.T) {
 	if _, err := os.Stat(marker); err == nil {
 		t.Fatal("the hook ran in a folder that is not trusted")
 	}
-	if _, err := run(root, nil, "git", "stash", "list"); err != nil {
-		t.Fatalf("the git the user asks for is refused: %v", err)
+	for _, c := range [][]string{{"git", "stash", "list"}, {"git", "pull", "--ff-only"}, {"git", "fetch", "origin"}, {"gh", "pr", "checkout", "1"}} {
+		if _, err := run(root, nil, c[0], c[1:]...); !errors.Is(err, errRestricted) {
+			t.Fatalf("%v: err = %v", c, err)
+		}
 	}
 }
 
@@ -721,9 +723,9 @@ func TestRemoteCommandsAndHooksNeedTrust(t *testing.T) {
 	}
 }
 
-// In a folder that is not trusted and did not ask, the fetch the editor makes
-// by itself runs no hook; in restricted mode it does not run.
-func TestGuardedFetchRunsNoHook(t *testing.T) {
+// In a folder that is not trusted, asked or not, git fetch does not run, so
+// the repository's hook does not run with it; in a trusted folder it runs.
+func TestUntrustedFolderDoesNotFetch(t *testing.T) {
 	untrusted(t)
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git not found")
@@ -750,17 +752,17 @@ func TestGuardedFetchRunsNoHook(t *testing.T) {
 	marker := filepath.Join(t.TempDir(), "ran")
 	hook := filepath.Join(root, ".git", "hooks", "reference-transaction")
 	os.WriteFile(hook, []byte("#!/bin/sh\ntouch '"+marker+"'\n"), 0o755)
-	restrict(root, restrictGuard)
-	defer restrict(root, restrictOff)
-	if _, err := run(root, nil, "git", "fetch", "--quiet", "origin", "refs/heads/main:refs/remotes/origin/y"); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := os.Stat(marker); err == nil {
-		t.Fatal("a hook ran on the fetch")
-	}
-	restrict(root, restrictFull)
-	if _, err := run(root, nil, "git", "fetch", "--quiet", "origin"); !errors.Is(err, errRestricted) {
-		t.Fatalf("restricted: err = %v", err)
+	for _, mode := range []restrictMode{restrictGuard, restrictFull} {
+		restrict(root, mode)
+		if _, err := run(root, nil, "git", "fetch", "--quiet", "origin", "refs/heads/main:refs/remotes/origin/y"); !errors.Is(err, errRestricted) {
+			t.Fatalf("mode %d: err = %v", mode, err)
+		}
+		if _, err := os.Stat(marker); err == nil {
+			t.Fatalf("mode %d: the repository's hook ran", mode)
+		}
+		if _, err := run(root, nil, "git", "rev-parse", "--verify", "-q", "refs/remotes/origin/y"); err == nil {
+			t.Fatalf("mode %d: fetched", mode)
+		}
 	}
 	restrict(root, restrictOff)
 	if _, err := run(root, nil, "git", "fetch", "--quiet", "origin", "refs/heads/main:refs/remotes/origin/x"); err != nil {

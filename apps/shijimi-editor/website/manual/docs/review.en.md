@@ -153,6 +153,11 @@ When the local `HEAD` differs from the latest commit of the PR, the status line 
 
 To compare, it runs `git fetch` for the latest commit of the PR and the base branch.
 
+In a folder that is not trusted ([Trusting a folder](config.md#trusting-a-folder), also one that opened without asking), `git fetch` runs as the folder's `.git/config` says, so before the PR opens it asks whether you trust the folder.
+
+- **Trust**: the folder is trusted, and the PR is fetched and compared as usual.
+- **Don't trust**: nothing is fetched, and it compares with what the repository has. The status line says the PR was not fetched ("cannot compare" when the latest commit of the PR is not in the repository, "compares with the local base, which may be old" when it is), before the notes about divergence above. It does not switch to the branch of a PR of another branch (nor stash), and `r` reloads without pulling. Until you quit shijimi-editor, opening a PR again does not ask. When you trust the folder with `:trust`, the PR shown is fetched and compared again.
+
 ## Review
 
 When the base is a pull request base, `Space v` opens the review menu.

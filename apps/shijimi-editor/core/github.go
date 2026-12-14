@@ -70,7 +70,7 @@ func command(dir, name string, args ...string) (*exec.Cmd, error) {
 	withEnv := false
 	if restricted {
 		var err error
-		if args, withEnv, err = restrictedArgs(name, args, r.full); err != nil {
+		if args, withEnv, err = restrictedArgs(name, args); err != nil {
 			return nil, err
 		}
 	}
@@ -202,11 +202,21 @@ type PrSync struct {
 	Known  bool // the head commit is available locally
 	Ahead  int  // local commits not in the pull request
 	Behind int  // pull request commits not in HEAD
+	// NotFetched: the pull request was not fetched (the folder is not
+	// trusted), so the comparison uses what the repository had: the base may
+	// be old, and the head may be missing (Known false)
+	NotFetched bool
 }
 
-// text is the status line note for the state, or "" when they agree.
+// text is the status line note for the state, or "" when they agree. Not
+// fetching comes first: the list of changes itself may differ from the pull
+// request's, and r does not pull until the folder is trusted.
 func (s PrSync) text() msg.Msg {
 	switch {
+	case s.NotFetched && !s.Known:
+		return msg.T("gh.notfetched.nohead")
+	case s.NotFetched:
+		return msg.T("gh.notfetched.stale")
 	case !s.Known:
 		return msg.Msg{}
 	case s.Ahead > 0 && s.Behind > 0:
@@ -221,7 +231,9 @@ func (s PrSync) text() msg.Msg {
 
 // fetchPR brings the pull request's head commit and its base branch into the
 // local repository, so they can be compared with HEAD. Failures are ignored:
-// the comparison then reports what it can.
+// the comparison then reports what it can. It runs only in a trusted folder
+// (restrictedArgs refuses it otherwise): git fetch runs as the repository's
+// config says.
 func fetchPR(root string, pr *PrInfo) {
 	run(root, nil, "git", "fetch", "--quiet", "origin", fmt.Sprintf("refs/pull/%d/head", pr.Number), "refs/heads/"+pr.BaseRefName)
 }
