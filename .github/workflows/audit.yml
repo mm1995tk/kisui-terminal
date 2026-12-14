@@ -1,0 +1,54 @@
+name: 依存の既知の欠陥
+
+# Rust（Cargo.lock）と npm（package-lock.json）の依存に、既知の欠陥が無いことを確かめる。
+#   cargo … cargo audit（RustSec のデータベース）。欠陥（vulnerability）で落ち、unmaintained・unsound・yanked の
+#           警告は出すだけ。上げられない欠陥は .cargo/audit.toml の ignore に、理由と見直す日を付けて書く
+#   npm   … npm audit。devDependencies も含める（vite の開発サーバーなどは開発者の手元で動くため）
+#
+# PR と main への push に加えて、毎日回す。欠陥の情報は、こちらがコードを変えなくても増えるため。
+# Dependabot の版の更新から外している依存（.github/dependabot.yml の ignore）も、ここで見張る。
+# nix flake check に入れないのは、Nix の sandbox はネットワークに出られず、データベースが毎日変わるため。
+#
+# 道具は devShell のもの（手元でも nix develop --command cargo audit / npm audit で同じものが回る）。
+# Nix store のキャッシュは check.yml と同じ形（保存は main の push だけ）。
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 21 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: audit-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+jobs:
+  # cargo と npm を 1 つの job にまとめる。どちらも同じ devShell を使うので、Nix store のキャッシュを 1 つで済ませる
+  # （キャッシュの上限 10 GB を check.yml と分け合うため）。npm audit は cargo audit が落ちても回す
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@v31.11.5
+      - uses: nix-community/cache-nix-action@v7.0.2
+        with:
+          primary-key: nix-audit-${{ runner.os }}-${{ hashFiles('flake.lock', '**/*.nix', 'gomod2nix.toml') }}
+          restore-prefixes-first-match: nix-audit-${{ runner.os }}-
+          save: ${{ github.event_name == 'push' }}
+          purge: ${{ github.event_name == 'push' }}
+          purge-prefixes: nix-audit-${{ runner.os }}-
+          purge-created: 0
+          purge-primary-key: never
+      - name: cargo audit
+        run: nix develop --command cargo audit
+      - name: npm audit
+        if: ${{ !cancelled() }}
+        run: nix develop --command npm audit
