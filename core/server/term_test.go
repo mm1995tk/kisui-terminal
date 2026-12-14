@@ -416,6 +416,37 @@ func TestTermSplitTree(t *testing.T) {
 	}
 }
 
+// workspace.create の closeOnExit（Workspace context のメモを書くエディタ）なら、argv のコマンドが終わると、シェルと同じに
+// ペインを閉じ、最後のペインならワークスペースも閉じる。
+func TestTermCloseOnExitCommand(t *testing.T) {
+	_, sock := start(t)
+	c, nt := termClient(t, sock)
+	ctx := context.Background()
+	var created struct {
+		ID     string `json:"id"`
+		TermID string `json:"termId"`
+	}
+	argv := []string{"/bin/sh", "-c", "printf edited"}
+	if err := c.Call(ctx, "workspace.create", map[string]any{"argv": argv, "name": "", "closeOnExit": true}, &created); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "removed", func() bool {
+		for _, raw := range nt.all("workspace.changed") {
+			var m struct{ Removed []string }
+			if json.Unmarshal(*raw, &m); slices.Contains(m.Removed, created.ID) {
+				return true
+			}
+		}
+		return false
+	})
+	if listWS(t, c).find(created.ID) != nil {
+		t.Error("the workspace of the ended command is still there")
+	}
+	if err := c.Call(ctx, "term.restart", map[string]any{"termId": created.TermID}, nil); !isCode(err, rpc.CodeNotFound) {
+		t.Errorf("restart after the tab closed: %v", err)
+	}
+}
+
 // kisui pane open のコマンド（workspace.create の argv）が終わっても、ワークスペースは閉じず、ペインは出力と一緒に残る
 // （ペインごとの印 keepOnExit）。term.restart で新しいシェルが始まり、termId はそのまま。始めたシェルが終わると、
 // 今度はワークスペースが閉じる。動いているプロセスには term.restart を送れない。

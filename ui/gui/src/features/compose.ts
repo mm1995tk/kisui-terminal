@@ -563,7 +563,8 @@ export function createFeatures(deps: {
     },
     openDir: (gid, target, path) => tabs.newTerminalTabAt(gid, target, path),
     // メモ（#612）は Window のある PC のファイルなので、いつも手元のマシンのペインで書く・プレビューする
-    runLocal: (gid, argv) => tabs.newCommandTabAt(gid, LOCAL, argv),
+    runLocal: (gid, argv, closeOnExit) =>
+      tabs.newCommandTabAt(gid, LOCAL, argv, closeOnExit),
     shownTerminal: () => {
       const t = shownTerminalTab();
       return t ? { gid: t.gid, machine: t.target } : undefined;

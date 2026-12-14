@@ -36,6 +36,7 @@ import {
 } from "../../infrastructure/rpc/protocol.ts";
 import type { InstallPlan, ShellApi } from "./shell.ts";
 import {
+  CLOSE_ON_EXIT_CAPABILITY,
   createParams,
   shellParam,
   PANE_CWD_CAPABILITY,
@@ -385,6 +386,11 @@ export class Session {
       env?: string[];
       name: string;
       ancestry?: PaneOrigin[];
+      /**
+       * argv のコマンドが終わったら、ペイン（最後のペインならタブ）を閉じる（Workspace context のメモを書くエディタ）。
+       * 無ければ kisui pane open と同じに、終わっても出力と一緒に残る。受けない古い serve には送らない（残るだけ）
+       */
+      closeOnExit?: boolean;
     },
     from?: WorkspaceId,
   ): Promise<{ id: WorkspaceId; termId: TermId }> {
@@ -394,6 +400,10 @@ export class Session {
     // 古い kisui serve は argv・name を知らずにシェルを始めるので、送らずに断る
     if (cmd && !hasCapability(conn.hello, "workspace.create.command"))
       throw new Error(T("err.session.tooOld", { machine: this.target }));
+    const close =
+      cmd?.closeOnExit && hasCapability(conn.hello, CLOSE_ON_EXIT_CAPABILITY)
+        ? { closeOnExit: true }
+        : {};
     // 渡すものが無いときは、待たずにそのまま送る
     const defaults = this.defaultsFor(conn);
     if (!defaults) {
@@ -408,6 +418,7 @@ export class Session {
         ...(cmd.env?.length ? { env: cmd.env } : {}),
         name: cmd.name,
         ...(cmd.ancestry?.length ? { ancestry: cmd.ancestry } : {}),
+        ...close,
       });
     }
     const start = createParams(await defaults);
@@ -420,6 +431,7 @@ export class Session {
         ...(cmd?.env?.length ? { env: cmd.env } : {}),
         ...(cmd ? { name: cmd.name } : {}),
         ...(cmd?.ancestry?.length ? { ancestry: cmd.ancestry } : {}),
+        ...close,
       }),
     );
   }

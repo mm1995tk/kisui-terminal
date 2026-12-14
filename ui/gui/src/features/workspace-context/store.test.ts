@@ -71,7 +71,7 @@ function start(
   more: {
     looking?: () => Looking | undefined;
     said?: string[];
-    ran?: [string, string[]][];
+    ran?: [string, string[], boolean][];
     /** 別の Window で開く（#617）：できるか、開いた URL、知らせた問題 */
     /** problems は、右下の知らせ（開けなかった理由・殻が覚えたファイルを片付けたこと） */
     window?: { can: boolean; opened: string[]; problems?: string[] };
@@ -96,7 +96,8 @@ function start(
     openDir: async () => {},
     shownTerminal: () => undefined,
     openDirInPane: async () => {},
-    runLocal: async (gid, argv) => void more.ran?.push([gid, argv]),
+    runLocal: async (gid, argv, closeOnExit) =>
+      void more.ran?.push([gid, argv, closeOnExit]),
     looking: more.looking ?? (() => undefined),
     showToast: (text) => void more.said?.push(`toast ${text}`),
     copyToClipboard: async () => {},
@@ -687,7 +688,7 @@ describe("Workspace context のメモ（#612）", () => {
       asked.push([id, mode]);
       return { kind: "run", argv: ["/bin/sh", "-c", 'vi "$@"', "sh", "/m.md"] };
     };
-    const ran: [string, string[]][] = [];
+    const ran: [string, string[], boolean][] = [];
     const ctx = start(fake.os, { ran });
     ctx.openDialog();
     await settle();
@@ -697,7 +698,10 @@ describe("Workspace context のメモ（#612）", () => {
     assert.match(memo.kind === "memo" ? memo.id : "", /^m[0-9a-f]{16}$/);
     assert.equal(memo.title, "手順");
     assert.deepEqual(asked, [[memo.kind === "memo" ? memo.id : "", "edit"]]);
-    assert.deepEqual(ran, [[GID, ["/bin/sh", "-c", 'vi "$@"', "sh", "/m.md"]]]);
+    // 書くエディタのタブは、閉じたら消えて元のタブへ戻る
+    assert.deepEqual(ran, [
+      [GID, ["/bin/sh", "-c", 'vi "$@"', "sh", "/m.md"], true],
+    ]);
     assert.equal(ctx.dialog(), null);
   });
 
@@ -714,7 +718,7 @@ describe("Workspace context のメモ（#612）", () => {
       asked++;
       return { kind: "run", argv: ["/bin/sh"] };
     };
-    const ran: [string, string[]][] = [];
+    const ran: [string, string[], boolean][] = [];
     const ctx = start(fake.os, { ran });
     ctx.openDialog();
     await settle();
@@ -742,7 +746,7 @@ describe("Workspace context のメモ（#612）", () => {
       kind: "text",
       text: "# a\r\n\u001b[31mb<script>‮\n",
     });
-    const ran: [string, string[]][] = [];
+    const ran: [string, string[], boolean][] = [];
     const ctx = start(fake.os, { ran });
     ctx.openDialog();
     await settle();
@@ -763,7 +767,7 @@ describe("Workspace context のメモ（#612）", () => {
       title: "",
     };
     const fake = slowOs([memo]);
-    const ran: [string, string[]][] = [];
+    const ran: [string, string[], boolean][] = [];
     const ctx = start(fake.os, { ran });
     ctx.openDialog();
     await settle();
@@ -803,7 +807,7 @@ describe("Workspace context のメモの二度押し（#612）", () => {
         answer = () => resolve({ kind: "run", argv: ["/bin/sh"] });
       });
     };
-    const ran: [string, string[]][] = [];
+    const ran: [string, string[], boolean][] = [];
     const ctx = start(fake.os, { ran });
     ctx.openDialog();
     await settle();
@@ -812,7 +816,8 @@ describe("Workspace context のメモの二度押し（#612）", () => {
     answer?.();
     await first;
     assert.equal(asked, 1);
-    assert.deepEqual(ran, [[GID, ["/bin/sh"]]]);
+    // プレビューのタブは、出力を読めるように残す
+    assert.deepEqual(ran, [[GID, ["/bin/sh"], false]]);
   });
 
   it("殻の答えを待つ間に Dialog を閉じて開き直したら、答えは捨てる", async () => {
@@ -827,7 +832,7 @@ describe("Workspace context のメモの二度押し（#612）", () => {
       new Promise((resolve) => {
         answer = () => resolve({ kind: "run", argv: ["/bin/sh"] });
       });
-    const ran: [string, string[]][] = [];
+    const ran: [string, string[], boolean][] = [];
     const ctx = start(fake.os, { ran });
     ctx.openDialog();
     await settle();

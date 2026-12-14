@@ -3,7 +3,7 @@
 // Pane の中のコマンドから足す（`kisui workspace context add`。人が毎回許したものだけ。contextCommands.ts）ときも、ここの addTo で足す。項目の決まりは items.ts。
 // 覚えるのは殻（Window のある PC のデータのフォルダ）。画面にも Tauri にも触らない：殻への頼みは WorkspaceContextOs で受け取る。
 // メモ（#612）を足す・書く・プレビューするのもここ。書く・プレビューするコマンド（argv）は殻が作り、ここは手元のマシンの新しい
-// Terminal tab で動かす（runLocal）。プレビューのコマンドが無く、$EDITOR が shj でもなければ、殻が答えた中身を一覧の中に出す。
+// Terminal tab で動かす（runLocal）。書くエディタのタブは、閉じたら消えて元のタブへ戻る。プレビューのコマンドが無く、$EDITOR が shj でもなければ、殻が答えた中身を一覧の中に出す。
 //
 // ワークスペースを閉じても、その Workspace context は消さない（閉じる操作で、確認なしに登録したものを失わないため。
 // 閉じたワークスペースの分はファイルに残るが、一覧には出ない）。
@@ -140,9 +140,14 @@ export function createWorkspaceContext(deps: {
   openDirInPane: (target: string, path: string) => Promise<void>;
   /**
    * ワークスペース gid に、手元のマシンの新しい Terminal tab を足し、シェルの代わりに argv を動かして出す（メモを書く・プレビューする。#612）。
+   * closeOnExit（メモを書くエディタ）なら、終わればタブを閉じて、足す前に出していたタブへ戻る（プレビューは出力を読めるように残す）。
    * 作れなければ、作る側が理由を伝える
    */
-  runLocal: (gid: string, argv: string[]) => Promise<unknown>;
+  runLocal: (
+    gid: string,
+    argv: string[],
+    closeOnExit: boolean,
+  ) => Promise<unknown>;
   /** 今見ているもの（リーダーの `R` で登録するもの。#610）。無ければ undefined */
   looking: () => Looking | undefined;
   /** 短い知らせを出す（登録したものを見せる） */
@@ -507,7 +512,8 @@ export function createWorkspaceContext(deps: {
       return { kind: "text", item, ...memoShownText(got.text) };
     closeDialog();
     // 作れなかった理由は、タブを作る側が伝える
-    void deps.runLocal(d.id, got.argv);
+    // 書き終えたら（エディタを閉じたら）元の画面へ戻る。プレビューは、出力だけ出して終わるコマンドもあるので残す
+    void deps.runLocal(d.id, got.argv, mode === "edit");
     return { kind: "done" };
   }
 
