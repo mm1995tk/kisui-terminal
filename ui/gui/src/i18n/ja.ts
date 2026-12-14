@@ -1114,9 +1114,10 @@ export const ja: Record<Key, string> = {
     "まだ何も登録していません。a で URL かフォルダを、m でメモを足せます。",
   "workspaceContext.empty.loading": "読み込んでいます…",
   "workspaceContext.empty.failed": "Workspace context を読めませんでした",
-  "workspaceContext.confirmRemove": "{name} を消しますか。y：消す、n：やめる",
-  "workspaceContext.confirmRemoveMemo":
-    "メモ {name} を消しますか。書いた中身のファイルも消えます。y：消す、n：やめる",
+  "workspaceContext.confirmRemove": "消しますか？",
+  "workspaceContext.confirmRemoveLabel":
+    "{name} を消しますか。y：消す、n：やめる",
+  "workspaceContext.confirmRemoveMemo": "書いた中身のファイルも消えます。",
   "workspaceContext.keys.open": "open",
   "workspaceContext.keys.pane": "open in pane",
   "workspaceContext.keys.external": "open in OS browser",
@@ -1126,6 +1127,8 @@ export const ja: Record<Key, string> = {
   "workspaceContext.keys.remove": "delete",
   "workspaceContext.keys.add": "add",
   "workspaceContext.keys.addMemo": "add memo",
+  "workspaceContext.keys.confirmYes": "delete",
+  "workspaceContext.keys.confirmNo": "cancel",
   "workspaceContext.foot.selected": "選んでいる項目",
   "workspaceContext.foot.list": "一覧",
   "workspaceContext.foot.adding": "項目を入力中",

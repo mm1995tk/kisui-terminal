@@ -10,7 +10,15 @@
 // Key footer に出す今効く操作は contextFooter.ts。開く・覚えるのは呼んだ側（features/workspace-context/store.ts）。
 import { createScrollSelected } from "../../components/scrollSelected.ts";
 import { T } from "../../../i18n/index.ts";
-import { createSignal, For, Match, Show, Switch, type JSX } from "solid-js";
+import {
+  createEffect,
+  createSignal,
+  For,
+  Match,
+  Show,
+  Switch,
+  type JSX,
+} from "solid-js";
 
 import { moveRow } from "../../../features/sessions/machineList.ts";
 import {
@@ -43,6 +51,7 @@ import {
 } from "../../components/Card.tsx";
 import { Field, Input } from "../../components/Field.tsx";
 import { KeyFooter } from "../../components/KeyFooter.tsx";
+import { Kbd } from "../../components/KeyHints.tsx";
 import { openKeyList } from "../commands/KeyListDialog.tsx";
 import { contextDialogFooter } from "./contextFooter.ts";
 import styles from "./WorkspaceContextDialog.module.css";
@@ -87,11 +96,15 @@ function targetText(
   return item.title ? `${label}: ${item.path}` : label;
 }
 
-/** 一覧の 1 行（種類の札・題（無ければ URL かパス）・実際の URL か、マシンとパス）。 */
+/**
+ * 一覧の 1 行（種類の札・題（無ければ URL かパス）・実際の URL か、マシンとパス）。
+ * 消すかを聞いている間（removing）は、行を赤くし、右に問いとキーの y・n を出す（何を消すかを、その行の上で見せる）。
+ */
 function ContextRow(props: {
   item: ContextItem;
   id: string;
   selected: boolean;
+  removing: boolean;
   machineOf: (target: string) => ContextMachine | undefined;
   onPick: () => void;
   onOpen: () => void;
@@ -104,6 +117,7 @@ function ContextRow(props: {
       class={`card-row ${styles.row}`}
       role="option"
       aria-selected={props.selected ? "true" : "false"}
+      data-removing={props.removing ? "" : undefined}
       title={[it().title, itemText(it())].filter(Boolean).join("\n")}
       onClick={props.onPick}
       onDblClick={props.onOpen}
@@ -120,6 +134,17 @@ function ContextRow(props: {
       <span class="card-row-name">{it().title || itemText(it())}</span>
       <Show when={target()}>
         <span class={`card-row-state ${styles.target}`}>{target()}</span>
+      </Show>
+      <Show when={props.removing}>
+        <span
+          class={styles.ask}
+          role="alert"
+          aria-label={T("workspaceContext.confirmRemoveLabel", {
+            name: it().title || itemText(it()),
+          })}
+        >
+          {T("workspaceContext.confirmRemove")} <Kbd>y</Kbd> <Kbd>n</Kbd>
+        </span>
       </Show>
     </li>
   );
@@ -505,6 +530,18 @@ export function WorkspaceContextDialog(props: {
     else show({ kind: "list" });
   }
 
+  /** 消すかを聞いている項目（聞いていなければ undefined） */
+  const removingItem = (): ContextItem | undefined => {
+    const v = view();
+    return v.kind === "confirming" ? v.item : undefined;
+  };
+
+  // 聞いている間に、消す項目が一覧から無くなった（ほかから消された）ら、問いをやめて一覧に戻る
+  createEffect(() => {
+    const r = removingItem();
+    if (r && !shown().some((x) => sameItem(x, r))) show({ kind: "list" });
+  });
+
   const emptyText = () =>
     props.failed
       ? T("workspaceContext.empty.failed")
@@ -527,18 +564,11 @@ export function WorkspaceContextDialog(props: {
         <KeyFooter
           note={
             <>
-              <Show when={when("confirming")} keyed>
-                {({ item }) => (
-                  <CardText role="alert">
-                    {T(
-                      // メモは、書いた中身のファイルも消えることを出す（#612）
-                      item.kind === "memo"
-                        ? "workspaceContext.confirmRemoveMemo"
-                        : "workspaceContext.confirmRemove",
-                      { name: item.title || itemText(item) },
-                    )}
-                  </CardText>
-                )}
+              <Show when={removingItem()?.kind === "memo"}>
+                {/* メモは、書いた中身のファイルも消えることを出す（#612）。問いとキーは、消す行の右と Key footer に出す */}
+                <CardText role="alert" class={styles.askNote}>
+                  {T("workspaceContext.confirmRemoveMemo")}
+                </CardText>
               </Show>
               <Show when={note()}>
                 {(n) => <CardText role="alert">{n()}</CardText>}
@@ -655,12 +685,21 @@ export function WorkspaceContextDialog(props: {
                 item={item}
                 id={rowId(i())}
                 selected={index() === i()}
+                removing={(() => {
+                  // 選んでいる行の番号ではなく、消す項目そのもので決める（y で消えるのは d のときに覚えた項目）
+                  const r = removingItem();
+                  return r !== undefined && sameItem(r, item);
+                })()}
                 machineOf={props.machineOf}
                 onPick={() => {
+                  // 聞いている間は、選んでいる行を替えない（問いは消す項目の行に出したまま）
+                  if (view().kind === "confirming") return;
                   setSel(i());
                   setNote(undefined);
                 }}
-                onOpen={() => act("open", item)}
+                onOpen={() => {
+                  if (view().kind !== "confirming") act("open", item);
+                }}
               />
             )}
           </For>

@@ -132,3 +132,27 @@ export const PreviewPending: Story = {
     await userEvent.keyboard("Gk{Enter}eam");
   },
 };
+
+/** 消す（`d`）。消す行を赤くし、行の右に問いとキー（y・n）を、Key footer に y delete・n cancel を出す。 */
+export const ConfirmRemove: Story = {
+  play: async () => {
+    await userEvent.keyboard("d");
+  },
+};
+
+/** メモを消す（`d`）。書いた中身のファイルも消えることを、Key footer の上に出す。 */
+export const ConfirmRemoveMemo: Story = {
+  play: async () => {
+    await userEvent.keyboard("Gkd");
+  },
+};
+
+/** 消すかを聞いている間に別の行を押しても、選び直さない（赤い行と問いは、y で消える項目の行に出したまま）。 */
+export const ConfirmRemoveClickOther: Story = {
+  play: async ({ canvasElement }) => {
+    await userEvent.keyboard("d");
+    const rows =
+      canvasElement.ownerDocument.querySelectorAll('[role="option"]');
+    await userEvent.click(rows[2]!);
+  },
+};
