@@ -655,10 +655,9 @@ func (a *Core) cardReply() []Effect {
 	t := a.Card.Thread
 	return a.Compose(msg.T("rv.replylabel").Add(threadWhere(t)), "", nil, func(body string) []Effect {
 		a.InfoText(msg.T("rv.replying"))
-		root, id := a.Root, t.ID
-		num := a.Gd.Pr.Number
+		root, pr, id := a.Root, a.Gd.Pr, t.ID
 		return async(func() Event {
-			return reviewSentMsg{num: num, done: msg.T("rv.replied"), err: replyThread(root, id, body)}
+			return reviewSentMsg{num: pr.Number, done: msg.T("rv.replied"), err: replyThread(root, pr, id, body)}
 		})
 	})
 }
@@ -685,8 +684,10 @@ func (a *Core) cardResolve() []Effect {
 	if !resolve {
 		done = msg.T("rv.reopened")
 	}
-	num := a.Gd.Pr.Number
-	return async(func() Event { return reviewSentMsg{num: num, done: done, err: resolveThread(root, id, resolve)} })
+	pr := a.Gd.Pr
+	return async(func() Event {
+		return reviewSentMsg{num: pr.Number, done: done, err: resolveThread(root, pr, id, resolve)}
+	})
 }
 
 // gotoThread opens the thread's file with the cursor on its line.

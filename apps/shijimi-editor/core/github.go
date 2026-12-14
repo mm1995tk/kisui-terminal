@@ -13,42 +13,10 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
-// External commands (git, gh) and the GitHub pull request data they return.
+// External commands (git, gh), and GitHub as the host of pull requests.
 
-// PrInfo is a pull request as `gh pr view --json prFields` reports it.
-type PrInfo struct {
-	ID          string `json:"id"`
-	Number      int    `json:"number"`
-	Title       string `json:"title"`
-	URL         string `json:"url"`
-	HeadRefOid  string `json:"headRefOid"`
-	HeadRefName string `json:"headRefName"`
-	BaseRefName string `json:"baseRefName"`
-	State       string `json:"state"`
-	IsDraft     bool   `json:"isDraft"`
-	Author      struct {
-		Login string `json:"login"`
-	} `json:"author"`
-}
-
+// prFields are the fields of a pull request that fill a PrInfo.
 const prFields = "id,number,title,url,headRefOid,headRefName,baseRefName,state,isDraft,author"
-
-type prSummary struct {
-	ID          string `json:"id"`
-	Number      int    `json:"number"`
-	Title       string `json:"title"`
-	HeadRefName string `json:"headRefName"`
-	IsDraft     bool   `json:"isDraft"`
-	Author      struct {
-		Login string `json:"login"`
-	} `json:"author"`
-}
-
-type prListMsg struct {
-	prs   []prSummary
-	right string // the right side to open the pull request picked with
-	err   error
-}
 
 // gitSafeConfig goes before the arguments of every git the editor runs. Many of
 // them run without the user typing git (the status of the file tree, the diff,
@@ -108,95 +76,6 @@ func run(dir string, stdin []byte, name string, args ...string) ([]byte, error) 
 	return out, nil
 }
 
-func listPRs(root, right string) []Effect {
-	return async(func() Event {
-		out, err := run(root, nil, "gh", "pr", "list", "--limit", "100", "--json", "number,title,headRefName,isDraft,author")
-		if err != nil {
-			return prListMsg{err: err}
-		}
-		var prs []prSummary
-		err = json.Unmarshal(out, &prs)
-		return prListMsg{prs: prs, right: right, err: err}
-	})
-}
-
-// viewPR returns pull request num, or the current branch's when num is 0.
-func viewPR(root string, num int) (*PrInfo, error) {
-	args := []string{"pr", "view"}
-	if num > 0 {
-		args = append(args, fmt.Sprint(num))
-	}
-	out, err := run(root, nil, "gh", append(args, "--json", prFields)...)
-	if err != nil {
-		return nil, err
-	}
-	var pr PrInfo
-	if err := json.Unmarshal(out, &pr); err != nil {
-		return nil, err
-	}
-	if !usablePR(&pr) {
-		return nil, msg.Err("gd.badpr")
-	}
-	return &pr, nil
-}
-
-// usablePR reports whether pr's base branch and head commit can be passed to
-// git as they are: the branch does not start with "-" (git would read it as
-// an option) and the head is a commit id.
-func usablePR(pr *PrInfo) bool {
-	if !branchName(pr.BaseRefName) {
-		return false
-	}
-	if n := len(pr.HeadRefOid); n != 40 && n != 64 {
-		return false
-	}
-	for _, c := range pr.HeadRefOid {
-		if !strings.ContainsRune("0123456789abcdef", c) {
-			return false
-		}
-	}
-	return true
-}
-
-// branchName reports whether name can be the name of a branch, by the rules
-// of git check-ref-format, and does not start with "-" or "+" (so that git
-// does not read it as an option or a forced refspec). The base branch of a
-// pull request comes from GitHub and is passed to git, so a name git would
-// read as something else is not used.
-func branchName(name string) bool {
-	if name == "" || name == "@" || strings.HasPrefix(name, "-") || strings.HasPrefix(name, "+") {
-		return false
-	}
-	if strings.Contains(name, "..") || strings.Contains(name, "@{") || strings.Contains(name, "//") {
-		return false
-	}
-	if strings.HasPrefix(name, "/") || strings.HasSuffix(name, "/") || strings.HasSuffix(name, ".") {
-		return false
-	}
-	for part := range strings.SplitSeq(name, "/") {
-		if strings.HasPrefix(part, ".") || strings.HasSuffix(part, ".lock") {
-			return false
-		}
-	}
-	for _, c := range name {
-		if c < 0x20 || c == 0x7f || strings.ContainsRune(" ~^:?*[\\", c) {
-			return false
-		}
-	}
-	return true
-}
-
-// branchPRs returns the open pull requests whose head is branch.
-func branchPRs(root, branch string) ([]prSummary, error) {
-	out, err := run(root, nil, "gh", "pr", "list", "--head", branch, "--json", "number,title,headRefName,isDraft,author")
-	if err != nil {
-		return nil, err
-	}
-	var prs []prSummary
-	err = json.Unmarshal(out, &prs)
-	return prs, err
-}
-
 // PrSync is how the local HEAD stands against the pull request's head commit.
 type PrSync struct {
 	Known  bool // the head commit is available locally
@@ -229,15 +108,6 @@ func (s PrSync) text() msg.Msg {
 	return msg.Msg{}
 }
 
-// fetchPR brings the pull request's head commit and its base branch into the
-// local repository, so they can be compared with HEAD. Failures are ignored:
-// the comparison then reports what it can. It runs only in a trusted folder
-// (restrictedArgs refuses it otherwise): git fetch runs as the repository's
-// config says.
-func fetchPR(root string, pr *PrInfo) {
-	run(root, nil, "git", "fetch", "--quiet", "origin", fmt.Sprintf("refs/pull/%d/head", pr.Number), "refs/heads/"+pr.BaseRefName)
-}
-
 // SyncWith compares HEAD with the pull request's head commit oid.
 func SyncWith(root, oid string) PrSync {
 	if _, err := run(root, nil, "git", "cat-file", "-e", oid+"^{commit}"); err != nil {
@@ -253,6 +123,61 @@ func SyncWith(root, oid string) PrSync {
 	}
 	s.Known = true
 	return s
+}
+
+// githubHost is GitHub as the host of the pull requests of the repository
+// root is in: gh for the pull requests themselves, and its GraphQL API
+// (through gh) for their reviews. The ID of a PrInfo and of a PrThread is the
+// node id of the GraphQL API.
+type githubHost struct{ root string }
+
+// prListFields are the fields of a pull request that fill a prSummary.
+const prListFields = "number,title,headRefName,isDraft,author"
+
+func (h githubHost) listPRs() ([]prSummary, error) {
+	out, err := run(h.root, nil, "gh", "pr", "list", "--limit", "100", "--json", prListFields)
+	if err != nil {
+		return nil, err
+	}
+	var prs []prSummary
+	err = json.Unmarshal(out, &prs)
+	return prs, err
+}
+
+func (h githubHost) branchPRs(branch string) ([]prSummary, error) {
+	out, err := run(h.root, nil, "gh", "pr", "list", "--head", branch, "--json", prListFields)
+	if err != nil {
+		return nil, err
+	}
+	var prs []prSummary
+	err = json.Unmarshal(out, &prs)
+	return prs, err
+}
+
+func (h githubHost) viewPR(num int) (*PrInfo, error) {
+	args := []string{"pr", "view"}
+	if num > 0 {
+		args = append(args, fmt.Sprint(num))
+	}
+	out, err := run(h.root, nil, "gh", append(args, "--json", prFields)...)
+	if err != nil {
+		return nil, err
+	}
+	var pr PrInfo
+	if err := json.Unmarshal(out, &pr); err != nil {
+		return nil, err
+	}
+	return &pr, nil
+}
+
+func (h githubHost) checkoutPR(pr *PrInfo) error {
+	_, err := run(h.root, nil, "gh", "pr", "checkout", fmt.Sprint(pr.Number))
+	return err
+}
+
+// fetchPR fetches the ref GitHub keeps the head of every pull request at.
+func (h githubHost) fetchPR(pr *PrInfo) {
+	run(h.root, nil, "git", "fetch", "--quiet", "origin", fmt.Sprintf("refs/pull/%d/head", pr.Number), "refs/heads/"+pr.BaseRefName)
 }
 
 // ghRun runs gh for gql; tests replace it.
@@ -281,49 +206,6 @@ func gql(root, query string, vars map[string]any, out any) error {
 		return nil
 	}
 	return json.Unmarshal(resp.Data, out)
-}
-
-// PrComment is one comment of a review thread.
-type PrComment struct {
-	Author  string
-	Body    string
-	Created time.Time
-}
-
-// PrThread is a review thread: comments on a line, a range of lines, or a
-// whole file. Line numbers are 1-based and count in the pull request's head
-// commit (Side RIGHT) or its base (LEFT).
-type PrThread struct {
-	ID        string
-	Path      string
-	Line      int // last line; 0 for a file comment or an outdated thread
-	StartLine int // first line of a range, 0 for a single line
-	Side      string
-	File      bool // the subject is the whole file
-	Resolved  bool
-	Outdated  bool
-	Pending   bool // written here and not sent yet
-	Comments  []PrComment
-}
-
-// first returns the first line of the thread's range.
-func (t *PrThread) first() int {
-	if t.StartLine > 0 {
-		return t.StartLine
-	}
-	return t.Line
-}
-
-// onLine reports whether the thread is shown at line (1-based) of the
-// current side of a file.
-func (t *PrThread) onLine(line int) bool {
-	return !t.File && !t.Outdated && t.Side == "RIGHT" && t.Line == line
-}
-
-// prReviewData is what GitHub knows about the review of a pull request.
-type prReviewData struct {
-	threads []*PrThread
-	viewed  map[string]bool
 }
 
 const threadsQuery = `query($id: ID!, $after: String) {
@@ -365,9 +247,8 @@ func pageVars(id, cursor string) map[string]any {
 	return v
 }
 
-// loadReview reads the review threads and viewed files of pull request pr,
-// every page of them.
-func loadReview(root string, pr *PrInfo) (prReviewData, error) {
+// loadReview reads every page of the threads and of the files.
+func (h githubHost) loadReview(pr *PrInfo) (prReviewData, error) {
 	d := prReviewData{viewed: map[string]bool{}}
 	for cursor := ""; ; {
 		var resp struct {
@@ -396,7 +277,7 @@ func loadReview(root string, pr *PrInfo) (prReviewData, error) {
 				} `json:"reviewThreads"`
 			} `json:"node"`
 		}
-		if err := gql(root, threadsQuery, pageVars(pr.ID, cursor), &resp); err != nil {
+		if err := gql(h.root, threadsQuery, pageVars(pr.ID, cursor), &resp); err != nil {
 			return d, err
 		}
 		rt := resp.Node.ReviewThreads
@@ -438,7 +319,7 @@ func loadReview(root string, pr *PrInfo) (prReviewData, error) {
 				} `json:"files"`
 			} `json:"node"`
 		}
-		if err := gql(root, filesQuery, pageVars(pr.ID, cursor), &resp); err != nil {
+		if err := gql(h.root, filesQuery, pageVars(pr.ID, cursor), &resp); err != nil {
 			return d, err
 		}
 		fs := resp.Node.Files
@@ -455,37 +336,33 @@ func loadReview(root string, pr *PrInfo) (prReviewData, error) {
 	return d, nil
 }
 
-// replyThread adds a reply to review thread id.
-func replyThread(root, id, body string) error {
-	return gql(root, `mutation($id: ID!, $body: String!) {
+func (h githubHost) replyThread(_ *PrInfo, id, body string) error {
+	return gql(h.root, `mutation($id: ID!, $body: String!) {
   addPullRequestReviewThreadReply(input: {pullRequestReviewThreadId: $id, body: $body}) { comment { id } }
 }`, map[string]any{"id": id, "body": body}, nil)
 }
 
-// resolveThread resolves review thread id, or reopens it when resolve is false.
-func resolveThread(root, id string, resolve bool) error {
+func (h githubHost) resolveThread(_ *PrInfo, id string, resolve bool) error {
 	m := "resolveReviewThread"
 	if !resolve {
 		m = "unresolveReviewThread"
 	}
-	return gql(root, `mutation($id: ID!) { `+m+`(input: {threadId: $id}) { thread { id } } }`, map[string]any{"id": id}, nil)
+	return gql(h.root, `mutation($id: ID!) { `+m+`(input: {threadId: $id}) { thread { id } } }`, map[string]any{"id": id}, nil)
 }
 
-// setViewed marks path of pull request pr as viewed, or not viewed.
-func setViewed(root string, pr *PrInfo, path string, viewed bool) error {
+func (h githubHost) setViewed(pr *PrInfo, path string, viewed bool) error {
 	m := "markFileAsViewed"
 	if !viewed {
 		m = "unmarkFileAsViewed"
 	}
-	return gql(root, `mutation($id: ID!, $path: String!) { `+m+`(input: {pullRequestId: $id, path: $path}) { clientMutationId } }`,
+	return gql(h.root, `mutation($id: ID!, $path: String!) { `+m+`(input: {pullRequestId: $id, path: $path}) { clientMutationId } }`,
 		map[string]any{"id": pr.ID, "path": path}, nil)
 }
 
-// submitReview sends a review of pr with the pending threads. event is
-// APPROVE, REQUEST_CHANGES or COMMENT. The review is created as a draft,
-// filled, then submitted; on any failure the draft is deleted, so nothing
-// half-sent stays on GitHub.
-func submitReview(root string, pr *PrInfo, event, body string, threads []*PrThread) error {
+// submitReview creates the review as a draft, fills it, then submits it; on
+// any failure the draft is deleted, so nothing half-sent stays on GitHub.
+// event is GitHub's PullRequestReviewEvent as it is.
+func (h githubHost) submitReview(pr *PrInfo, event, body string, threads []*PrThread) error {
 	// GitHub allows one draft review per person; one left over (from the web,
 	// or a send that could not clean up) would make every send fail
 	var drafts struct {
@@ -497,7 +374,7 @@ func submitReview(root string, pr *PrInfo, event, body string, threads []*PrThre
 			} `json:"reviews"`
 		} `json:"node"`
 	}
-	if err := gql(root, `query($id: ID!) { node(id: $id) { ... on PullRequest { reviews(states: PENDING, first: 20) { nodes { viewerDidAuthor } } } } }`,
+	if err := gql(h.root, `query($id: ID!) { node(id: $id) { ... on PullRequest { reviews(states: PENDING, first: 20) { nodes { viewerDidAuthor } } } } }`,
 		map[string]any{"id": pr.ID}, &drafts); err != nil {
 		return err
 	}
@@ -513,7 +390,7 @@ func submitReview(root string, pr *PrInfo, event, body string, threads []*PrThre
 			} `json:"pullRequestReview"`
 		} `json:"addPullRequestReview"`
 	}
-	err := gql(root, `mutation($pr: ID!, $oid: GitObjectID!) {
+	err := gql(h.root, `mutation($pr: ID!, $oid: GitObjectID!) {
   addPullRequestReview(input: {pullRequestId: $pr, commitOID: $oid}) { pullRequestReview { id } }
 }`, map[string]any{"pr": pr.ID, "oid": pr.HeadRefOid}, &created)
 	if err != nil {
@@ -521,7 +398,7 @@ func submitReview(root string, pr *PrInfo, event, body string, threads []*PrThre
 	}
 	id := created.AddPullRequestReview.PullRequestReview.ID
 	fail := func(err error) error {
-		gql(root, `mutation($id: ID!) { deletePullRequestReview(input: {pullRequestReviewId: $id}) { clientMutationId } }`, map[string]any{"id": id}, nil)
+		gql(h.root, `mutation($id: ID!) { deletePullRequestReview(input: {pullRequestReviewId: $id}) { clientMutationId } }`, map[string]any{"id": id}, nil)
 		return err
 	}
 	for _, t := range threads {
@@ -541,7 +418,7 @@ func submitReview(root string, pr *PrInfo, event, body string, threads []*PrThre
 			}
 		}
 		q := `mutation(` + decl + `) { addPullRequestReviewThread(input: {` + args + `}) { thread { id } } }`
-		if err := gql(root, q, vars, nil); err != nil {
+		if err := gql(h.root, q, vars, nil); err != nil {
 			return fail(fmt.Errorf("%s: %w", t.Path, err))
 		}
 	}
@@ -551,7 +428,7 @@ func submitReview(root string, pr *PrInfo, event, body string, threads []*PrThre
 		vars["body"] = body
 		q = `mutation($id: ID!, $event: PullRequestReviewEvent!, $body: String) { submitPullRequestReview(input: {pullRequestReviewId: $id, event: $event, body: $body}) { pullRequestReview { id } } }`
 	}
-	if err := gql(root, q, vars, nil); err != nil {
+	if err := gql(h.root, q, vars, nil); err != nil {
 		return fail(err)
 	}
 	return nil

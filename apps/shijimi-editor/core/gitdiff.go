@@ -861,7 +861,7 @@ func (a *Core) CheckoutPR(pr *PrInfo, stash bool, right string) []Effect {
 				return PrCheckedOutMsg{seq: seq, pr: pr, right: right, Err: err}
 			}
 		}
-		_, err := run(root, nil, "gh", "pr", "checkout", fmt.Sprint(pr.Number))
+		err := checkoutPR(root, pr)
 		if err != nil && stash {
 			// put the changes back where they were, if still there
 			popped := false
