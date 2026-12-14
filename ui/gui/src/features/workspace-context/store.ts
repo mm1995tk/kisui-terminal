@@ -584,9 +584,11 @@ export function createWorkspaceContext(deps: {
     ): Promise<string | undefined> {
       if (item.kind !== "memo") return undefined;
       // 比べる前に、題を殻に直してもらう（空白をそろえただけの題を、変えた題として覚え直さない）
+      const at = shown;
       const made = await fix(retitled(item, title).item);
       if ("error" in made) return made.error;
-      const at = shown;
+      // 殻の答えを待つ間に Dialog が閉じた（開き直した）なら、覚えも書き始めもしない（あとで開いた Dialog のものとして扱わないため）
+      if (shown !== at) return undefined;
       // 比べるのは、今覚えているメモの題（題を覚えたあとに書き始められず、もう一度 Enter を押したとき、
       // 入力欄を開いたときの題と比べると、元の題に戻した題を覚えずに書き始めてしまう）
       const d = untrack(dialog);

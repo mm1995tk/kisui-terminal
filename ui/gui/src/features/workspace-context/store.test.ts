@@ -281,6 +281,56 @@ describe("Workspace context の持ち物", () => {
     assert.deepEqual(opened, [M.id, M.id]);
   });
 
+  it("editMemo は、殻が題を直す答えを待つ間に Dialog が閉じたら、覚えも書き始めもしない", async () => {
+    const M: ContextItem = {
+      kind: "memo",
+      id: "m0123456789abcdef",
+      title: "てじゅん",
+    };
+    const saved: Record<string, ContextItem[]> = { [GID]: [A, M] };
+    let saves = 0;
+    let gate: (() => void) | undefined;
+    const opened: string[] = [];
+    const ctx = start({
+      load: async () => ({ workspaces: structuredClone(saved) }),
+      fix: async (item) => {
+        await new Promise<void>((r) => {
+          gate = r;
+        });
+        return fakeFix(item);
+      },
+      save: async (gid, items) => {
+        saves++;
+        saved[gid] = [...items];
+      },
+      memo: async (id) => {
+        opened.push(id);
+        return { kind: "run", argv: ["/bin/vi"] };
+      },
+    });
+    ctx.openDialog();
+    await settle();
+    // 題を変えていなくても、待つ間に開き直した Dialog を閉じて書き始めない
+    const p = ctx.editMemo(M, "てじゅん");
+    await settle();
+    ctx.closeDialog();
+    ctx.openDialog();
+    gate?.();
+    assert.equal(await p, undefined);
+    assert.deepEqual(opened, []);
+    assert.ok(ctx.dialog());
+    // 題を変えていても、覚えない
+    await settle();
+    const q = ctx.editMemo(M, "手順");
+    await settle();
+    ctx.closeDialog();
+    ctx.openDialog();
+    gate?.();
+    assert.equal(await q, undefined);
+    assert.equal(saves, 0);
+    assert.deepEqual(opened, []);
+  });
+
   it("editMemo は、ほかのメモを開く答えを待つ間は、書き始めたことにしない", async () => {
     const M: ContextItem = {
       kind: "memo",
