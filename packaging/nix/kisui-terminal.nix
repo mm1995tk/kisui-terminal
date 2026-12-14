@@ -69,10 +69,21 @@ let
     pname = "kisui-terminal-web";
     inherit version;
     src = webSrc;
-    # package-lock.json を変えたら、ここを lib.fakeHash にして nix build .#kisui-terminal を回し、出た値に直す
-    npmDepsHash = "sha256-ufyQALjuOigO3z5WgpXhO2bQmCmLMUYBr8g0nQiImkk=";
+    # 依存は package-lock.json から直接取る（各パッケージの resolved と integrity を使う）。ハッシュを書き直す生成物が
+    # 無いので、package-lock.json だけを変える PR（Dependabot など）もそのまま作れる
+    npmDeps = pkgs.importNpmLock {
+      package = lib.importJSON ../../package.json;
+      packageLock = lib.importJSON ../../package-lock.json;
+    };
+    npmConfigHook = pkgs.importNpmLock.npmConfigHook;
     # tauri の CLI は殻のビルドには使わない（cargo を直接回す）。バイナリの取得を避ける
-    npmFlags = [ "--ignore-scripts" ];
+    # --legacy-peer-deps：importNpmLock の hook は npm ci でなく npm install を回し、依存を file: の tgz に書き換えた
+    # package.json から peer の依存を解き直す。file: の依存は版が分からず、peer の版の条件（typescript@<7 など）で
+    # 止まるので、解き直さずに package-lock.json のとおりに入れる
+    npmFlags = [
+      "--ignore-scripts"
+      "--legacy-peer-deps"
+    ];
     installPhase = ''
       runHook preInstall
       cp -r ui/gui/dist $out
