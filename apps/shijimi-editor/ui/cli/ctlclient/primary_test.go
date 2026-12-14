@@ -47,7 +47,7 @@ func TestAnnouncePrimary(t *testing.T) {
 	}()
 
 	t.Setenv(ctl.EnvGUIPrimary, "t7")
-	end, primary, _, _, _ := AnnouncePrimary("", filepath.Join(dir, "1.sock"))
+	end, primary, _, _, _ := AnnouncePrimary("", filepath.Join(dir, "1.sock"), "/work/coneko-term")
 	if !primary {
 		t.Error("an accepted announcement is a primary")
 	}
@@ -56,7 +56,7 @@ func TestAnnouncePrimary(t *testing.T) {
 	}
 	select {
 	case h := <-got:
-		if h.TermID != "t7" || h.Socket != filepath.Join(dir, "1.sock") || h.PID != os.Getpid() {
+		if h.TermID != "t7" || h.Socket != filepath.Join(dir, "1.sock") || h.PID != os.Getpid() || h.Root != "/work/coneko-term" {
 			t.Errorf("hello: %+v", h)
 		}
 	case <-time.After(5 * time.Second):
@@ -74,7 +74,7 @@ func TestAnnouncePrimary(t *testing.T) {
 func TestAnnouncePrimaryWithoutEnv(t *testing.T) {
 	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
 	t.Setenv(ctl.EnvGUIPrimary, "")
-	end, primary, report, _, _ := AnnouncePrimary("", "/x.sock")
+	end, primary, report, _, _ := AnnouncePrimary("", "/x.sock", "/work")
 	report(ctl.PrimaryFile{File: "/ignored"})
 	end()
 	if primary {
@@ -143,7 +143,7 @@ func TestAnnouncePrimaryVersionRefused(t *testing.T) {
 		json.NewEncoder(c).Encode(ctl.PrimaryReply{Error: "x", Code: ctl.ReplyCodeVersion, Min: 3, Max: 4})
 	}()
 	t.Setenv(ctl.EnvGUIPrimary, "t7")
-	_, primary, _, _, err := AnnouncePrimary("", filepath.Join(dir, "1.sock"))
+	_, primary, _, _, err := AnnouncePrimary("", filepath.Join(dir, "1.sock"), "/work/coneko-term")
 	if primary {
 		t.Error("a refused announcement is not a primary")
 	}
@@ -228,7 +228,7 @@ func TestAnnouncePrimaryChangesAndDiff(t *testing.T) {
 		lines <- pf
 	}()
 	t.Setenv(ctl.EnvGUIPrimary, "t8")
-	end, primary, report, pane, _ := AnnouncePrimary("", filepath.Join(dir, "1.sock"))
+	end, primary, report, pane, _ := AnnouncePrimary("", filepath.Join(dir, "1.sock"), "/work/coneko-term")
 	defer end()
 	if !primary || pane == nil || !pane.Changes {
 		t.Fatalf("primary=%v pane=%+v", primary, pane)

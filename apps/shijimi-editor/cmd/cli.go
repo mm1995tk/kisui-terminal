@@ -79,9 +79,12 @@ func Main() {
 	// The IDE integration is best-effort too: Claude Code started in the terminal
 	// panel finds this server through the environment and the lock file.
 	closeIDE := func() {}
+	// The folder this shj opened, told to kisui-terminal so that its file tree
+	// shows this folder and not the shell's working directory ("shj coneko-term").
+	root, _ := filepath.Abs(dir)
 	// Single-file mode starts neither the IDE integration nor the control socket.
-	if abs, err := filepath.Abs(dir); err == nil && !single {
-		if srv, err := core.StartIDE(abs, core.IDEHandler(func(m any) { p.Send(m) })); err == nil {
+	if root != "" && !single {
+		if srv, err := core.StartIDE(root, core.IDEHandler(func(m any) { p.Send(m) })); err == nil {
 			closeIDE = srv.Close
 			app.SetIDE(srv)
 			core.SetIDEEnv(srv.Port())
@@ -103,7 +106,7 @@ func Main() {
 			os.Unsetenv(ctl.EnvGUIWorkspace)
 			// In the primary terminal of a GUI workspace, kisui serve is told.
 			// The GUI shows the file tree then, so this shj leaves its own out.
-			endPrimary, primary, reportFile, pane, perr := ctlclient.AnnouncePrimary(cli.Suffix(), path)
+			endPrimary, primary, reportFile, pane, perr := ctlclient.AnnouncePrimary(cli.Suffix(), path, root)
 			app.SetTreeHidden(primary)
 			// A shj that kisui-terminal refuses for its version works like one in a pane that is not the primary.
 			if ve, ok := errors.AsType[*ctlclient.VersionError](perr); ok {

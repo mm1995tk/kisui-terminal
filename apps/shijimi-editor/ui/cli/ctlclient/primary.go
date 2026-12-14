@@ -14,7 +14,8 @@ import (
 )
 
 // AnnouncePrimary tells "kisui serve" that this shj, whose control socket is
-// ownSocket, runs in the primary terminal of a GUI workspace. It does nothing
+// ownSocket and which opened the folder root (an absolute path; the GUI shows
+// the file tree of that folder, not of the shell's working directory), runs in the primary terminal of a GUI workspace. It does nothing
 // unless ctl.EnvGUIPrimary is set, and it removes the variable either way so
 // that a shj started from this one (or from a terminal panel of it) is never
 // taken for the primary. It is best effort: the editor works the same when the
@@ -26,7 +27,7 @@ import (
 // report tells the server the state of this shj (ctl.PrimaryFile: the file it shows and its diff mode); it does
 // nothing when primary is false. It does not wait for the server. pane is how
 // to use the GUI's panes; it is nil when primary is false.
-func AnnouncePrimary(suffix, ownSocket string) (end func(), primary bool, report func(ctl.PrimaryFile), pane *Pane, err error) {
+func AnnouncePrimary(suffix, ownSocket, root string) (end func(), primary bool, report func(ctl.PrimaryFile), pane *Pane, err error) {
 	termID := os.Getenv(ctl.EnvGUIPrimary)
 	if termID == "" {
 		return func() {}, false, func(ctl.PrimaryFile) {}, nil, nil
@@ -36,7 +37,7 @@ func AnnouncePrimary(suffix, ownSocket string) (end func(), primary bool, report
 	if err != nil {
 		return func() {}, false, func(ctl.PrimaryFile) {}, nil, nil
 	}
-	return announce(path, ctl.PrimaryHello{TermID: termID, Socket: ownSocket, PID: os.Getpid(), Protocol: ctl.PrimaryProtocol})
+	return announce(path, ctl.PrimaryHello{TermID: termID, Socket: ownSocket, PID: os.Getpid(), Protocol: ctl.PrimaryProtocol, Root: root})
 }
 
 func announce(path string, h ctl.PrimaryHello) (func(), bool, func(ctl.PrimaryFile), *Pane, error) {

@@ -195,12 +195,16 @@ const ReplyCodeVersion = "version"
 // PrimaryHello is the one line (newline-delimited JSON) a shj sends on the
 // primary socket. TermID is the value of EnvGUIPrimary, Socket is the shj's
 // own control socket and PID its process id. Protocol is the version of the
-// protocol the shj speaks (PrimaryProtocol); absent means 0.
+// protocol the shj speaks (PrimaryProtocol); absent means 0. Root is the
+// absolute path of the folder the shj opened (its argument, or the directory
+// it started in); a shj from before it existed sends none, and then the
+// server takes the folder from the shell's working directory.
 type PrimaryHello struct {
 	TermID   string `json:"termId"`
 	Socket   string `json:"socket"`
 	PID      int    `json:"pid"`
 	Protocol int    `json:"protocol,omitempty"`
+	Root     string `json:"root,omitempty"`
 }
 
 // PrimaryFile is a line the shj sends on the primary socket after the reply
