@@ -12,34 +12,70 @@ import (
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
 )
 
-// titleCopyMin is the width the path keeps at least before the copy button is
+// titleCopyMin is the width the path keeps at least before the copy icon is
 // dropped from a narrow pane.
 const titleCopyMin = 8
 
-// titleCopyWidth is the width of the copy button at the right end of a title
-// row of width w, or 0 when the title has none or the pane is too narrow.
-func titleCopyWidth(title *screen.Title, w int) int {
+// The copy icon at the start of a title row (Nerd Font): two squares, and the
+// same with a check in the front one for a moment after the path is copied.
+const (
+	glyphTitleCopy   = "\U000F0137" // nf-md-checkbox_multiple_blank_outline
+	glyphTitleCopied = "\U000F0139" // nf-md-checkbox_multiple_marked_outline
+)
+
+// titleCopyLabel is the copy icon of title: a Nerd Font glyph when icons is
+// on (the file-icons setting), otherwise a word. It is "" when the title has
+// no icon.
+func titleCopyLabel(title *screen.Title, icons bool) string {
 	if title == nil || !title.Copy {
+		return ""
+	}
+	switch {
+	case icons && title.Copied:
+		return " " + glyphTitleCopied
+	case icons:
+		return " " + glyphTitleCopy
+	case title.Copied:
+		return i18n.T("title.copied")
+	}
+	return i18n.T("title.copy")
+}
+
+// titleCopyWidth is the width of the copy icon at the start of a title row of
+// width w, or 0 when the title has none or the pane is too narrow. The width
+// stays the same when the icon shows a copy, so the path does not move.
+func titleCopyWidth(title *screen.Title, w int, icons bool) int {
+	if titleCopyLabel(title, icons) == "" {
 		return 0
 	}
 	bw := ansi.StringWidth(i18n.T("title.copy"))
+	if icons {
+		bw = ansi.StringWidth(" " + glyphTitleCopy)
+	} else {
+		bw = max(bw, ansi.StringWidth(i18n.T("title.copied")))
+	}
 	if w < bw+titleCopyMin {
 		return 0
 	}
 	return bw
 }
 
-// copyButton is the copy button when bw (from titleCopyWidth) is not 0.
-func copyButton(bw int) string {
+// copyButton is the copy icon of title, bw (from titleCopyWidth) wide, or ""
+// when bw is 0.
+func copyButton(title *screen.Title, bw int, icons bool) string {
 	if bw == 0 {
 		return ""
 	}
-	return stTabBar.Render(i18n.T("title.copy"))
+	fg := core.CurTheme.Dim
+	if title.Copied {
+		fg = cAddSign
+	}
+	return bgfg(cTabBarBg, fg).Render(core.Fit(titleCopyLabel(title, icons), bw))
 }
 
 // drawTitle draws title as a row of width w. current is whether the pane is
 // the one with the focus.
-func drawTitle(title *screen.Title, w int, current bool) string {
+func drawTitle(title *screen.Title, w int, current, icons bool) string {
 	if title == nil {
 		return stTabBar.Render(strings.Repeat(" ", w))
 	}
@@ -51,12 +87,12 @@ func drawTitle(title *screen.Title, w int, current bool) string {
 	if !current {
 		st = stTabInactive // the pane without the focus
 	}
-	bw := titleCopyWidth(title, w)
-	s := fitStyled(st.Render(" "+core.Visible(title.Text)+mark+" "), w-bw, stTabBar) // the path is cut first
-	if n := ansi.StringWidth(s); n < w-bw {
-		s += stTabBar.Render(strings.Repeat(" ", w-bw-n))
+	bw := titleCopyWidth(title, w, icons)
+	s := copyButton(title, bw, icons) + fitStyled(st.Render(" "+core.Visible(title.Text)+mark+" "), w-bw, stTabBar) // the path is cut first
+	if n := ansi.StringWidth(s); n < w {
+		s += stTabBar.Render(strings.Repeat(" ", w-n))
 	}
-	return s + copyButton(bw)
+	return s
 }
 
 // drawStatus draws s as a row of width w, with the confirmation ov (if any)

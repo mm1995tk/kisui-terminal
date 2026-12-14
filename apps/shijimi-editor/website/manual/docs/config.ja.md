@@ -118,7 +118,7 @@ ui-language = "en"        # 画面の文字の言語。"en"（既定）または
 
 [editor]
 line-number = "relative"  # 行番号の表示
-file-icons = true         # ファイルツリーの Nerd Font アイコン。false で ▸/▾ 表示
+file-icons = true         # ファイルツリーとタイトルの行のコピーの Nerd Font アイコン。false で ▸/▾ と copy の文字
 mermaid-command = "mmdc -q -i {in} -o {out} -b transparent -s 2"  # 空で無効
 watch-files = true        # 他のプロセスによるファイル変更を反映する
 mouse-hover = true        # 単語にマウスを乗せるとホバーを表示する
@@ -153,7 +153,7 @@ args = []
 | `theme` | テーマ | このページの「テーマ」 |
 | `ui-language` | 画面の文字（ステータス行・コマンドパレット・提案パネル・エラー・`shj --help`）の言語。`en`（英語、既定）または `ja`（日本語）。`LANG` などの環境変数からは選びません。ほかの値は無視して英語になります。`:config-reload` で切り替わります。操作の名前（Space メニュー・`?` の一覧・コマンドパレット・キーの案内・窓の見出し）は、日本語でも英語のままです | — |
 | `editor.line-number` | 行番号の表示。`absolute` または `relative`。`\` で反対の方式を出せる | — |
-| `editor.file-icons` | ファイルツリーのアイコン | [ファイルと検索](files.md) |
+| `editor.file-icons` | ファイルツリーとタイトルの行のアイコン | [ファイルと検索](files.md) |
 | `editor.mermaid-command` | mermaid を PNG にするコマンド | [プレビュー](preview.md) |
 | `editor.watch-files` | 外部での変更を反映するか | [ファイルと検索](files.md) |
 | `editor.indent-guides.render` | インデントガイドを描くか（既定 true） | — |

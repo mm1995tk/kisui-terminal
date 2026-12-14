@@ -239,8 +239,7 @@ func (a *App) HandleMouse(msg core.Mouse) []core.Effect {
 	double := msg.Clicks >= 2
 
 	if msg.Region == core.RegionEditor && a.copyButtonHit(l, msg) {
-		a.CopyActivePath()
-		return nil
+		return a.CopyActivePath()
 	}
 
 	switch {
@@ -451,8 +450,8 @@ func (a *App) searchMouse(msg core.Mouse) []core.Effect {
 	return nil
 }
 
-// copyButtonHit reports whether msg is a press on the copy button at the right
-// end of the title row of the current pane, or of the header of a diff.
+// copyButtonHit reports whether msg is a press on the copy icon at the start
+// of the title row of the current pane, or of the header of a diff.
 func (a *App) copyButtonHit(l layout, msg core.Mouse) bool {
 	t := a.Cur()
 	if t == nil {
@@ -462,11 +461,11 @@ func (a *App) copyButtonHit(l layout, msg core.Mouse) bool {
 		return false
 	}
 	w := l.rightW
-	if a.diffHeaderShown() { // the header of a diff: the hint is drawn before the button
+	if a.diffHeaderShown() { // the header of a diff: the hint takes its width first
 		w -= diffHintWidth(diffHint(a.DiffFor(t)))
 	}
-	bw := titleCopyWidth(a.TitleOf(t), w) // the same width as drawDiffHeader
-	return bw > 0 && msg.Col >= l.rightW-bw && msg.Col < l.rightW
+	bw := titleCopyWidth(a.TitleOf(t), w, a.Cfg.Editor.FileIcons) // the same width as drawDiffHeader
+	return bw > 0 && msg.Col >= 0 && msg.Col < bw
 }
 
 // diffHeaderShown reports whether the current pane shows the header of a diff

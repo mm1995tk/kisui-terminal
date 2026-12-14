@@ -1,4 +1,4 @@
- EXPLORER: 001          │ a.txt                                    copy │
+ EXPLORER: 001          │ 󰄷 a.txt                                       │
     a.txt              │  1 package main                               │
                         │  2                                            │
                         │  3 import "fmt"                               │

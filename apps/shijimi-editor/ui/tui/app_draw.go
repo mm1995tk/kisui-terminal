@@ -15,7 +15,7 @@ import (
 // renderTitle is the line above the editor: the path of the file being
 // edited (● when it is unsaved). Open files are listed with "Space b b".
 func (a *App) renderTitle(t *core.Tab, w int, focused bool) string {
-	return drawTitle(a.TitleOf(t), w, focused)
+	return drawTitle(a.TitleOf(t), w, focused, a.Cfg.Editor.FileIcons)
 }
 
 // findInputCells is the width of the find bar between its label and hint.

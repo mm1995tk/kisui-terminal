@@ -247,6 +247,9 @@ func (a *Core) HandleEvent(ev Event) []Effect {
 	case PointFade:
 		a.pointFaded(ev)
 		return nil
+	case TitleCopiedFade:
+		a.titleCopiedFaded(ev)
+		return nil
 	case MarksSaved:
 		a.marksSaved(ev)
 		return nil

@@ -65,7 +65,8 @@ type Editor struct {
 
 	// LineNumber is "absolute" (default) or "relative".
 	LineNumber string
-	// FileIcons shows Nerd Font icons in the file tree. Default true.
+	// FileIcons shows Nerd Font icons in the file tree and the copy icon of the
+	// title row (a word without it). Default true.
 	FileIcons bool
 	// MouseHover shows the LSP hover when the pointer rests on a word in the
 	// editor. Default true.

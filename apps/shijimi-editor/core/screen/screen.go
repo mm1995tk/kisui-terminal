@@ -94,8 +94,9 @@ type Title struct {
 	Text     string `json:"text"` // ファイル名など
 	Dirty    bool   `json:"dirty,omitempty"`
 	ReadOnly bool   `json:"readOnly,omitempty"`
-	Peer     string `json:"peer,omitempty"` // 差分の相手など
-	Copy     bool   `json:"copy,omitempty"` // 相対パスをコピーするボタンを右の端に出す（ファイルのパスがあるとき）
+	Peer     string `json:"peer,omitempty"`   // 差分の相手など
+	Copy     bool   `json:"copy,omitempty"`   // 相対パスをコピーするアイコンをパスの先頭に出す（ファイルのパスがあるとき）
+	Copied   bool   `json:"copied,omitempty"` // パスをコピーした直後で、アイコンがコピーできたことを示す
 
 	// 差分の Pane（変更後の側）のタイトル。
 	Added    int     `json:"added,omitempty"`    // 足した行の数

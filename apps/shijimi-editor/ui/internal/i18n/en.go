@@ -148,6 +148,7 @@ var en = map[string]string{
 	"gd.readonlytag":            "  HEAD · read-only",
 	"space.diffcycle":           "Switch what is compared",
 	"title.copy":                " copy ",
+	"title.copied":              " copied ",
 	"app.pendingcomments":       "%d unsent comments   ",
 	"app.quitunsaved":           "There are %d unsaved files. Press Ctrl+Q (or :q!) again to discard them and quit",
 	"app.renamed":               "Renamed: %s",

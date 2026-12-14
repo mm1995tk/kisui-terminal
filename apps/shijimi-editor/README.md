@@ -133,7 +133,7 @@ Supported keys: `command`, `args`, `config` and `environment` of `[language-serv
 ```toml
 [editor]
 line-number = "relative"  # how line numbers are shown
-file-icons = true         # Nerd Font icons in the file tree; false shows ▸/▾
+file-icons = true         # Nerd Font icons in the file tree and the copy icon of the title row; false shows ▸/▾ and "copy"
 mermaid-command = "mmdc -q -i {in} -o {out} -b transparent -s 2"  # external command that turns mermaid into a PNG; empty disables it
 watch-files = true        # detect and reflect file changes by other processes (such as AI agents). A file with unsaved edits waits for :reload
 mouse-hover = true        # show the LSP hover when the pointer rests on a word in the editor for 0.5 seconds. false disables it (and stops receiving motion-only mouse events)

@@ -1,4 +1,4 @@
- EXPLORER: 001      │ a.txt                                                                    copy
+ EXPLORER: 001      │ 󰄷 a.txt
     a.txt
                      テーマ > l
                       light

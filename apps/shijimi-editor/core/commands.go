@@ -26,7 +26,7 @@ func defaultCommands() []Command {
 		{msg.T("cmd.saveall"), msg.S("Space b S / :wa"), func(a *Core) []Effect { return a.saveAll() }},
 		{msg.T("cmd.newfile"), msg.S("Space b n"), func(a *Core) []Effect { return a.newFile() }},
 		{msg.T("cmd.openfile"), msg.S("Space f"), func(a *Core) []Effect { return a.Pal.Show(a.Root, "") }},
-		{msg.T("cmd.copyrel"), msg.T("cmd.copyrel.key"), func(a *Core) []Effect { a.CopyActivePath(); return nil }},
+		{msg.T("cmd.copyrel"), msg.T("cmd.copyrel.key"), func(a *Core) []Effect { return a.CopyActivePath() }},
 		{msg.T("cmd.copyabs"), msg.T("cmd.copyabs.key"), func(a *Core) []Effect { a.copyPath(a.activePath(), true); return nil }},
 		{msg.T("cmd.reload"), msg.S("Space b r / :reload"), func(a *Core) []Effect { return a.ExecCommand("reload") }},
 		{msg.T("cmd.closetab"), msg.S("Space b d / :bc"), func(a *Core) []Effect { return a.CloseTab(false) }},
@@ -255,7 +255,7 @@ func (a *Core) ExecCommand(line string) []Effect {
 	case "symbol-all", "sym-all":
 		return a.workspaceSymbols()
 	case "copy-rel":
-		a.CopyActivePath()
+		return a.CopyActivePath()
 	case "copy-abs":
 		a.copyPath(a.activePath(), true)
 	case "reload", "rl":

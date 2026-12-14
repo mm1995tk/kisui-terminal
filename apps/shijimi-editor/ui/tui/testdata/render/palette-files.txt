@@ -1,4 +1,4 @@
- EXPLORER: 001      │ a.txt                                                                    copy
+ EXPLORER: 001      │ 󰄷 a.txt
     a.txt
                      > ファイル名で検索  ( > コマンド   : 行番号 )
                       a.txt

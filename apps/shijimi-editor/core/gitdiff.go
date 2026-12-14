@@ -1615,7 +1615,7 @@ func (a *Core) BuildDiffPanes(t *Tab, dv *DiffView, g DiffGeom, o PaneOpts) []sc
 
 	right := textPaneHead(t, g.RightW, g.H, o)
 	right.Kind = screen.KindDiff
-	right.Title = screen.Title{Text: a.Rel(b.Path), Dirty: t.dirty(), Copy: b.Path != "", ReadOnly: b.ReadOnly}
+	right.Title = screen.Title{Text: a.Rel(b.Path), Dirty: t.dirty(), Copy: b.Path != "", Copied: a.justCopied(b.Path), ReadOnly: b.ReadOnly}
 	if f := a.DiffFile(t); f != nil {
 		right.Title.Added, right.Title.Deleted = f.Added, f.Deleted
 	}

@@ -93,6 +93,7 @@ var operationNameKeys = []string{
 	"hover.hintcopy",
 	"hover.copybtn",
 	"title.copy",
+	"title.copied",
 	"gd.splittoggle",
 	"resize.hint",
 	"rv.applysuggestion",

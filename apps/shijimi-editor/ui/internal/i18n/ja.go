@@ -148,6 +148,7 @@ var ja = map[string]string{
 	"gd.readonlytag":            "  HEAD・読み取り専用",
 	"space.diffcycle":           "Switch what is compared",
 	"title.copy":                " copy ",
+	"title.copied":              " copied ",
 	"app.pendingcomments":       "未送信コメント %d 件   ",
 	"app.quitunsaved":           "未保存のファイルが %d 個あります。もう一度 Ctrl+Q（または :q!）で破棄して終了します",
 	"app.renamed":               "名前を変更しました: %s",

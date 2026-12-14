@@ -93,7 +93,7 @@ func TestControlCharsInChangesAreDrawnVisibly(t *testing.T) {
 	if strings.Contains(list, "\x1b[8mhidden") || !strings.Contains(list, "␛[8mhidden") {
 		t.Errorf("CHANGES = %q", list)
 	}
-	header := drawDiffHeader(screen.Title{Text: name}, "", 60, false)
+	header := drawDiffHeader(screen.Title{Text: name}, "", 60, false, true)
 	if strings.Contains(header, "\x1b[8mhidden") || !strings.Contains(header, "␛[8mhidden") {
 		t.Errorf("diff header = %q", header)
 	}

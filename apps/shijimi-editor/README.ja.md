@@ -131,7 +131,7 @@ indent = { tab-width = 4, unit = "\t" }
 ```toml
 [editor]
 line-number = "relative"  # 行番号の表示
-file-icons = true         # ファイルツリーの Nerd Font アイコン。false で ▸/▾ 表示
+file-icons = true         # ファイルツリーとタイトルの行のコピーの Nerd Font アイコン。false で ▸/▾ と copy の文字
 mermaid-command = "mmdc -q -i {in} -o {out} -b transparent -s 2"  # mermaid を PNG にする外部コマンド。空で無効
 watch-files = true        # 他のプロセス（AI エージェントなど）によるファイル変更を検知して反映。未保存の編集があるファイルは :reload を待つ
 mouse-hover = true        # エディタ上の単語にマウスを 0.5 秒乗せると LSP のホバーを表示。false で無効（動きだけのマウスイベントも受け取らなくなる）
