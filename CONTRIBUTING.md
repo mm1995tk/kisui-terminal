@@ -30,6 +30,21 @@ The bytes of a wasm depend on the machine that built it (OS and CPU), so it is a
 - On x86_64-linux: `scripts/build-emulator.sh`.
 - On macOS (or aarch64-linux): run the same script with an x86_64-linux Nix builder (for example the `nix-darwin` linux-builder with Rosetta), or let CI build it. Push the change, open the `emulator-wasm` artifact of the failed `check` run (the job uploads it on purpose), copy `emulator.wasm` over `core/internal/emulator/emulator.wasm`, and commit it. Never take the file out of build logs.
 
+## Rebuilding the table of characters of the Workspace context
+
+A value of the Workspace context (a URL, a path, a title, and the names shown with them) is made only of the characters in one table, and kisui, the Tauri shell and the window all judge with it. The rule is in `core/contextrule` (`contextrule.go`); the table is `core/contextrule/allowed.json`, and the window and the shell hold generated copies (`ui/gui/src/features/workspace-context/allowedChars.ts`, `ui/gui/src-tauri/src/context_rule_table.rs`). `core/contextrule/cases.json` is a list of values with the answer all three must give. Tests fail when a copy differs from the table, when the table differs from what the generator writes, or when one of the three answers a case differently.
+
+```sh
+scripts/build-contextrule.sh   # runs the generator (core/contextrule/gen) and nix fmt
+```
+
+Run it and commit the result:
+
+- after changing `core/contextrule/blank.tsv` or the generator;
+- after raising Go, when `go test ./core/contextrule/...` says the table changed. The table is built from the Unicode data of Go's `unicode` package, so its Unicode version follows the Go toolchain (`unicode` in `allowed.json` says which).
+
+The table is the characters of the general categories L, M, N, P and S, without the ones Unicode says are not shown by default (`Default_Ignorable_Code_Point`) and without the ones listed by hand in `core/contextrule/blank.tsv`: characters that are in those categories but draw as nothing. That list was chosen by reading the names of the characters, so when the Unicode version goes up, look at the new characters again: `go run ./core/contextrule/gen -candidates <UnicodeData.txt>` prints the allowed characters whose name suggests a blank (`FILLER`, `BLANK`, `EMPTY` and the like) with a copy of `UnicodeData.txt` of that version. Add a row to `blank.tsv` with the reason, and a case to `cases.json`.
+
 ## Updating the Public Suffix List
 
 The Tauri shell embeds a copy of the [Public Suffix List](https://publicsuffix.org/list/) (maintained by Mozilla, MPL-2.0) in `ui/gui/src-tauri/assets/public_suffix_list.dat`, and reads it with its own code (`ui/gui/src-tauri/src/public_suffix.rs`) to refuse names such as `.com` or `.github.io` in `[gui.browser] passkey_sites`. The license is next to it (`public_suffix_list-LICENSE.txt`), and the `// VERSION:` line at the top of the list says which version is bundled.

@@ -7,8 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"unicode"
 
+	"github.com/mm1995tk/kisui-terminal/core/contextrule"
 	"github.com/mm1995tk/kisui-terminal/core/i18n"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
 )
@@ -81,75 +81,30 @@ type contextOutput struct {
 	Omitted int `json:"omitted"`
 }
 
-// unsafeContextText reports whether s has a character that must not be
-// printed: a control character (C0, DEL, U+0080 to U+009F), which can drive
-// the terminal of the reader, or a hidden character (see hiddenContextText).
-func unsafeContextText(s string) bool {
-	return strings.ContainsFunc(s, unicode.IsControl) || hiddenContextText(s)
-}
-
-// hiddenContext reports whether r is invisible: a format character of
-// Unicode (Cf, such as a zero width space, a tag character, or a character
-// that changes the direction of the text), a line or paragraph separator (Zl,
-// Zp), or a default ignorable code point (such as a variation selector or a
-// Hangul filler).
-func hiddenContext(r rune) bool {
-	return unicode.In(r, unicode.Cf, unicode.Zl, unicode.Zp, unicode.Other_Default_Ignorable_Code_Point, unicode.Variation_Selector)
-}
-
-func emojiSelector(r rune) bool { return r == 0xFE0E || r == 0xFE0F }
-
-// hiddenContextText reports whether s has a hidden character the person
-// would not see. An invisible character can carry text the person never saw
-// to the agent that reads it; a character that changes the direction of the
-// text can show a URL or a path in another order than it is. Two kinds that
-// emoji need are allowed once right after a visible character: the variation
-// selectors that choose emoji or text presentation (U+FE0E, U+FE0F), and the
-// zero width joiner (U+200D), which may also follow such a selector that
-// follows a visible character. The window has the same rule (hasHidden in
-// ui/gui/src/features/workspace-context/items.ts).
-func hiddenContextText(s string) bool {
-	rs := []rune(s)
-	visible := func(i int) bool { return i >= 0 && !hiddenContext(rs[i]) }
-	for i, r := range rs {
-		if !hiddenContext(r) {
-			continue
-		}
-		switch {
-		case emojiSelector(r):
-			if !visible(i - 1) {
-				return true
-			}
-		case r == 0x200D:
-			if !visible(i-1) && !(i >= 1 && emojiSelector(rs[i-1]) && visible(i-2)) {
-				return true
-			}
-		default:
-			return true
-		}
-	}
-	return false
-}
-
-// printableContext keeps the items that may be printed, and counts the others
-// in Omitted. The window checked them already; this checks again where they
-// are printed, because the answer came through "kisui serve" of this machine.
+// printableContext keeps the items that have the form of the Workspace
+// context (core/contextrule: allowed characters only, single spaces, an http
+// or https URL without a user name, an absolute or "~" path), and counts the
+// others in Omitted. The window checked them already; this checks again where
+// they are printed, because the answer came through "kisui serve" of this
+// machine. A name of the workspace that does not have the form of a name is
+// not printed.
 func printableContext(out contextOutput) contextOutput {
-	if unsafeContextText(out.Workspace.ID) {
+	if !contextrule.ValidName(out.Workspace.ID) {
 		out.Workspace.ID = ""
 	}
-	if unsafeContextText(out.Workspace.Name) {
+	if !contextrule.ValidName(out.Workspace.Name) {
 		out.Workspace.Name = ""
 	}
 	kept := []contextInfo{}
 	for _, it := range out.Items {
-		ok := !unsafeContextText(it.Title) && !unsafeContextText(it.URL) && !unsafeContextText(it.Machine) && !unsafeContextText(it.Path)
+		ok := contextrule.ValidTitle(it.Title)
 		switch it.Kind {
 		case "url":
-			ok = ok && it.URL != "" && it.Machine == "" && it.Path == "" && !it.Unlisted &&
+			ok = ok && contextrule.ValidURL(it.URL) && it.Machine == "" && it.Path == "" && !it.Unlisted &&
 				(it.TitleFrom == "" || it.TitleFrom == titleFromPage && it.Title != "")
 		case "path":
-			ok = ok && it.Path != "" && it.Machine != "" && it.URL == "" && it.TitleFrom == ""
+			ok = ok && contextrule.ValidPath(it.Path) && it.Machine != "" && contextrule.ValidName(it.Machine) &&
+				it.URL == "" && it.TitleFrom == ""
 		default:
 			ok = false
 		}
@@ -348,25 +303,25 @@ func contextAddText(out contextAddOutput) string {
 		key = "workspace.context.add.had"
 	}
 	// the answer came through "kisui serve", so check it again as
-	// "kisui workspace context" does: a part with a character that must not
-	// be printed is left out
-	clean := func(s string) string {
-		if unsafeContextText(s) {
+	// "kisui workspace context" does: a part that does not have the form
+	// of the Workspace context is left out
+	clean := func(s string, valid func(string) bool) string {
+		if !valid(s) {
 			return ""
 		}
 		return s
 	}
 	it := out.Item
-	what := clean(it.URL)
+	what := clean(it.URL, contextrule.ValidURL)
 	if it.Kind == "path" {
-		what = clean(it.Machine) + ": " + clean(it.Path)
+		what = clean(it.Machine, contextrule.ValidName) + ": " + clean(it.Path, contextrule.ValidPath)
 	}
-	if t := clean(it.Title); t != "" {
+	if t := clean(it.Title, contextrule.ValidTitle); t != "" {
 		what += " (" + shownContextTitle(contextInfo{Title: t, TitleFrom: it.TitleFrom}) + ")"
 	}
-	ws := clean(out.Workspace.Name)
+	ws := clean(out.Workspace.Name, contextrule.ValidName)
 	if ws == "" {
-		ws = clean(out.Workspace.ID)
+		ws = clean(out.Workspace.ID, contextrule.ValidName)
 	}
 	return fmt.Sprintf(i18n.T(key), tableCell(ws), tableCell(what))
 }

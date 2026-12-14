@@ -43,6 +43,10 @@ let
       ../../ui/gui/src-tauri/src/browser_keys.js
       # features/terminal/media.test.ts が、ペインに出すファイルの種類の表（FILE_MIME）が kisui の表（fileKinds）と同じことを確かめる
       ../../core/server/filekind.go
+      # features/workspace-context の allowedChars.test.ts と items.test.ts が、許す字の表の写しがもとの表と同じことと、
+      # 正しい形の判定が kisui・殻と同じ答えになることを確かめる
+      ../../core/contextrule/allowed.json
+      ../../core/contextrule/cases.json
     ];
   };
   shellSrc = fs.toSource {
@@ -53,6 +57,9 @@ let
       ../../ui/gui/src-tauri
       # workspace の member。殻の build には使わないが、cargo は member の Cargo.toml を読む
       ../../emulator
+      # context_rule.rs のテストが、許す字の表の写しがもとの表と同じことと、正しい形の判定が kisui・画面と同じ答えになることを確かめる
+      ../../core/contextrule/allowed.json
+      ../../core/contextrule/cases.json
     ];
   };
   nightly = channel == "nightly";

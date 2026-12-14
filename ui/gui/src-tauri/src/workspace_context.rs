@@ -3,9 +3,18 @@
 //! フォルダは 0700、ファイルは 0600）。
 //! 並び・足す・消すは画面（`ui/gui/src/features/workspace-context/`）が決め、ここは確かめて読む・書くだけ。
 //!
-//! ファイルは手で書き換えられるので、読むときにも確かめる：ワークスペースの id の形、ワークスペースと項目の数の上限、
-//! 項目 1 つずつ（URL は `parse_url` に通るもの、パスは絶対パスか `~`・`~/…`、どれも制御文字が無く長すぎない）。
-//! 確かめに通らない項目は捨てる（ファイルそのものが読めない・JSON でない・版が違うときは、空にせずに断る。`load`）。パスが今もフォルダかは、ここでは確かめない（開くときに、そのマシンの `kisui serve` が確かめる）。
+//! 覚える値（URL・パス・題・Machine の名前）は、どれも「正しい形」の文字列（決まりは `context_rule.rs`。URL は読んで書き戻した
+//! 形、パスと題は許す字と 1 つずつの空白だけ）。画面が人に見せる値・覚える値・`kisui workspace context` が出す値を、同じ文字列にする。
+//! 値を正しい形に直すのは、ここだけ（`fix`。画面は `workspace_context_fix` で直してもらった値を見せて、それを覚える）。
+//! 覚えるとき（`replace`）は直さず、正しい形でないものが 1 つでもあれば、何も書かずに断る。
+//!
+//! ファイルは手で書き換えられ、前の版が今の決まりに合わない値を書いていることもあるので、読むときに片付ける（`tidy`）：
+//! 直せるもの（URL・題の空白）は直し、題だけが合わない項目は題を外し、ほかの合わない項目・読めない項目・id の形が違う
+//! ワークスペースの分・数の上限を超えた分は外す。外したものは、元の値のまま、同じフォルダの控え（`workspace-context-dropped.json`）
+//! に書いてから、片付けた一覧を書く（`settle`。読む命令 `load_settled` と `replace` の両方が、同じロックの中で通る）。
+//! 控えが書けなければ、覚えたファイルには触らない（`replace` は何も書かずに断る）。
+//! ファイルそのものが読めない・JSON でない・版が違うときは、空にせずに断る（`read`）。パスが今もフォルダかは、ここでは確かめない
+//! （開くときに、そのマシンの `kisui serve` が確かめる）。
 //!
 //! メモ（#612）は Markdown のファイルで、同じデータのフォルダの `workspace-context-memos/<id>.md` に置く（フォルダは 0700、ファイルは 0600）。
 //! 項目はメモを id（`m` と 16 進の 16 字）で指し、パスを持たない（ファイルの場所は id から決まる）。保存ファイルを手で書き換えても、
@@ -21,12 +30,13 @@ use std::fs;
 use std::io::{ErrorKind, Read};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, Webview};
 
 use crate::caller::from_main;
-use crate::open_url::parse_url;
+use crate::context_rule::{fix_title, fix_url, name_problem, path_problem, Problem};
 
 /// 覚えるファイル（データのフォルダの中）。
 const FILE: &str = "workspace-context.json";
@@ -42,11 +52,10 @@ const READABLE_VERSIONS: [u32; 2] = [1, 2];
 const MAX_WORKSPACES: usize = 2000;
 /// ワークスペース 1 つの項目の数の上限。
 pub const MAX_ITEMS: usize = 200;
-/// URL・パス・マシン・題の長さの上限（バイト）。
-const MAX_URL: usize = 4096;
-const MAX_PATH: usize = 4096;
-const MAX_MACHINE: usize = 1024;
-const MAX_TITLE: usize = 1024;
+/// 読むときに外したものの控え（覚えるファイルと同じフォルダの中）。
+const DROPPED_FILE: &str = "workspace-context-dropped.json";
+/// 控えの形式の版。
+const DROPPED_VERSION: u32 = 1;
 /// URL の題の出どころの印（titleFrom）が、ページから取った題であること。
 const TITLE_FROM_PAGE: &str = "page";
 
@@ -106,72 +115,6 @@ fn path(app: &AppHandle) -> Result<PathBuf, String> {
         .map_err(|e| e.to_string())
 }
 
-/// 制御文字か、見えない字を含むか（見えない字の決まりは has_hidden）。
-fn has_unsafe_char(s: &str) -> bool {
-    s.chars().any(char::is_control) || has_hidden(s)
-}
-
-/// 見えない字か：Unicode の書式の字（Cf。ゼロ幅の字・タグ文字・向きの印・U+202A〜U+202E・U+2066〜U+2069 など）、
-/// 行・段落の区切り（Zl・Zp）、既定で表示しない字（Default_Ignorable_Code_Point。異体字セレクタ・ハングルのフィラーなど）。
-/// Rust の標準には字の種類の表が無いので、Unicode 17 の範囲を書き並べる（画面の正規表現と、Go の unicode の表と同じ範囲）。
-fn is_hidden(c: char) -> bool {
-    matches!(
-        c as u32,
-        0x00AD
-            | 0x034F
-            | 0x0600..=0x0605
-            | 0x061C
-            | 0x06DD
-            | 0x070F
-            | 0x0890..=0x0891
-            | 0x08E2
-            | 0x115F..=0x1160
-            | 0x17B4..=0x17B5
-            | 0x180B..=0x180F
-            | 0x200B..=0x200F
-            | 0x2028..=0x202E
-            | 0x2060..=0x206F
-            | 0x3164
-            | 0xFE00..=0xFE0F
-            | 0xFEFF
-            | 0xFFA0
-            | 0xFFF0..=0xFFFB
-            | 0x110BD
-            | 0x110CD
-            | 0x13430..=0x1343F
-            | 0x1BCA0..=0x1BCA3
-            | 0x1D173..=0x1D17A
-            | 0xE0000..=0xE0FFF
-    )
-}
-
-/// 絵文字か文字かの出し方を選ぶ字（U+FE0E・U+FE0F）か。
-fn is_emoji_selector(c: char) -> bool {
-    c == '\u{fe0e}' || c == '\u{fe0f}'
-}
-
-/// 見えない字を含むか（画面の items.ts の hasHidden と、ui/cli/workspace_context.go の hiddenContextText と同じ決まり）。
-/// 見えない字は、確認の欄に出ない文を、あとで Workspace context を読むエージェントに渡せるので、覚えない。
-/// ただし絵文字に要る 2 つは、見える字の直後に 1 つだけ書ける：U+FE0E・U+FE0F と、ゼロ幅の接合子（U+200D。
-/// 見える字のあとの U+FE0E・U+FE0F のあとにも書ける）。
-fn has_hidden(s: &str) -> bool {
-    let cs: Vec<char> = s.chars().collect();
-    let visible = |i: usize| !is_hidden(cs[i]);
-    cs.iter().enumerate().any(|(i, &c)| {
-        if !is_hidden(c) {
-            return false;
-        }
-        if is_emoji_selector(c) {
-            return !(i >= 1 && visible(i - 1));
-        }
-        if c == '\u{200d}' {
-            return !((i >= 1 && visible(i - 1))
-                || (i >= 2 && is_emoji_selector(cs[i - 1]) && visible(i - 2)));
-        }
-        true
-    })
-}
-
 /// Window のワークスペースの id の形か（`g` と英数字 10 字。画面の `newGwsId` が振る形）。
 fn valid_workspace(id: &str) -> bool {
     let b = id.as_bytes();
@@ -182,70 +125,227 @@ fn valid_workspace(id: &str) -> bool {
             .all(|c| c.is_ascii_digit() || c.is_ascii_lowercase())
 }
 
-/// 覚えてよいパスの形か（絶対パスか、`~`・`~/…`。`~user` の形と相対パスは断る）。
-fn valid_path(p: &str) -> bool {
-    !p.is_empty()
-        && p.len() <= MAX_PATH
-        && !has_unsafe_char(p)
-        && (p.starts_with('/') || p == "~" || p.starts_with("~/"))
+/// 項目の、正しい形でない所。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Field {
+    Url,
+    Path,
+    Machine,
+    Title,
+    /// 題の出どころの印
+    TitleFrom,
+    /// メモの id
+    Id,
 }
 
-/// 覚えてよい項目か。
-fn valid(item: &Item) -> bool {
-    let title_ok = |t: &str| t.len() <= MAX_TITLE && !has_unsafe_char(t);
+/// 項目が正しい形にならない理由（どこが・なぜ）。
+pub type Wrong = (Field, Problem);
+
+/// 項目を正しい形に直す（決まりは `context_rule.rs`）。直すのは URL（読んで書き戻した形にする）と題（空白をそろえる）だけ。
+/// パス・Machine・メモの id は直さず、正しい形でなければ理由を返す（1 字でも変えると、別のものを指すため）。
+/// 題の出どころの印は `page` だけで、題があるときだけ付く（直した題が空なら外す）。
+pub fn fix(item: Item) -> Result<Item, Wrong> {
+    let title_of = |t: &str| fix_title(t).map_err(|p| (Field::Title, p));
     match item {
         Item::Url {
             url,
             title,
             title_from,
         } => {
-            // 題の出どころの印は `page` だけで、題があるときだけ付く
-            let from_ok = match title_from.as_deref() {
-                None => true,
-                Some(f) => f == TITLE_FROM_PAGE && !title.is_empty(),
-            };
-            // parse_url は前後の空白を落として確かめるので、空白の付いたものは先に断る（覚えたものと開くものを同じにする）
-            title_ok(title)
-                && from_ok
-                && url.len() <= MAX_URL
-                && url.trim() == url
-                && !has_unsafe_char(url)
-                && parse_url(url).is_ok()
+            let url = fix_url(&url).map_err(|p| (Field::Url, p))?;
+            let title = title_of(&title)?;
+            if title_from.as_deref().is_some_and(|f| f != TITLE_FROM_PAGE) {
+                return Err((Field::TitleFrom, Problem::Form));
+            }
+            let title_from = title_from.filter(|_| !title.is_empty());
+            Ok(Item::Url {
+                url,
+                title,
+                title_from,
+            })
         }
         Item::Path {
             machine,
             path,
             title,
         } => {
-            title_ok(title)
-                && !machine.is_empty()
-                && machine.len() <= MAX_MACHINE
-                && !has_unsafe_char(machine)
-                && valid_path(path)
+            if machine.is_empty() {
+                return Err((Field::Machine, Problem::Form));
+            }
+            if let Some(p) = name_problem(&machine) {
+                return Err((Field::Machine, p));
+            }
+            if let Some(p) = path_problem(&path) {
+                return Err((Field::Path, p));
+            }
+            let title = title_of(&title)?;
+            Ok(Item::Path {
+                machine,
+                path,
+                title,
+            })
         }
-        Item::Memo { id, title } => title_ok(title) && valid_memo_id(id),
+        Item::Memo { id, title } => {
+            if !valid_memo_id(&id) {
+                return Err((Field::Id, Problem::Form));
+            }
+            let title = title_of(&title)?;
+            Ok(Item::Memo { id, title })
+        }
     }
 }
 
-/// 読んだ項目のうち、覚えておいてよいもの。題だけが確かめに通らなければ、項目は捨てずに題を空にする
-/// （題を断る字が増えたとき、前の版で覚えた項目と、メモのファイルを失わないため。画面の `itemFromSeen` が、
-/// 通らない題を付けないのと同じ扱い）。
-fn loadable(mut item: Item) -> Option<Item> {
-    if valid(&item) {
-        return Some(item);
+/// 覚えてよい項目か（正しい形＝直しても変わらない）。
+fn valid(item: &Item) -> bool {
+    fix(item.clone()).is_ok_and(|f| f == *item)
+}
+
+/// 同じものを指す項目か（同じ URL、同じマシンの同じパス、同じ id のメモ。題は見ない。画面の items.ts の sameItem と同じ）。
+fn same_item(a: &Item, b: &Item) -> bool {
+    match (a, b) {
+        (Item::Url { url: x, .. }, Item::Url { url: y, .. }) => x == y,
+        (
+            Item::Path {
+                machine: m,
+                path: x,
+                ..
+            },
+            Item::Path {
+                machine: n,
+                path: y,
+                ..
+            },
+        ) => m == n && x == y,
+        (Item::Memo { id: x, .. }, Item::Memo { id: y, .. }) => x == y,
+        _ => false,
     }
+}
+
+/// 項目の題（と、その出どころの印）を外す。
+fn untitled(mut item: Item) -> Item {
     match &mut item {
         Item::Url {
             title, title_from, ..
         } => {
-            // 出どころの印が決まりに合わない題は、出どころが分からないので、印と一緒に捨てる
-            // （利用者が付けた題として出さないため）
             title.clear();
             *title_from = None;
         }
         Item::Path { title, .. } | Item::Memo { title, .. } => title.clear(),
     }
-    valid(&item).then_some(item)
+    item
+}
+
+/// 読むときに外したもの 1 つ（控えに書く）。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Dropped {
+    /// ファイルに書いてあったワークスペースの id
+    workspace: String,
+    /// 外した理由：`title`（題だけを外し、項目は残した）・`invalid`（正しい形に直せない）・`shape`（項目として読めない）・
+    /// `duplicate`（同じものがもうある）・`limit`（数の上限を超えた）・`workspace`（ワークスペースの id の形が違う）
+    reason: String,
+    /// ファイルに書いてあった項目（元の値のまま）
+    item: serde_json::Value,
+}
+
+/// ファイルを読んで片付けたもの。
+#[derive(Debug, Default, PartialEq)]
+pub struct Tidied {
+    /// 片付けたあとの一覧（どの項目も正しい形）
+    pub stored: Stored,
+    /// 直した項目の数（URL を書き戻した形にした・題の空白をそろえた）
+    pub fixed: usize,
+    /// 外したもの（題だけを外したものも）。控えに書く
+    pub dropped: Vec<Dropped>,
+}
+
+impl Tidied {
+    /// 項目ごと外した数。
+    fn removed(&self) -> usize {
+        self.dropped.iter().filter(|d| d.reason != "title").count()
+    }
+
+    /// 題だけを外した数。
+    fn untitled(&self) -> usize {
+        self.dropped.len() - self.removed()
+    }
+
+    /// ファイルが、片付けたあとの一覧と違うか（書き直しが要るか）。
+    fn changed(&self) -> bool {
+        self.fixed > 0 || !self.dropped.is_empty()
+    }
+}
+
+/// 読んだファイルの中身を片付ける（何も書かない）。
+/// - 直せる項目（URL・題の空白）は直す。直した結果、同じワークスペースの前の項目と同じものになったら、後ろを外す。
+/// - 題（か、その出どころの印）だけが合わない項目は、題を外して残す（前の版で覚えた項目と、メモのファイルを失わないため）。
+/// - ほかの合わない項目・項目として読めないもの・id の形が違うワークスペースの分・数の上限を超えた分は外す。
+fn tidy(f: LoadedFile) -> Tidied {
+    let mut out = Tidied::default();
+    for (id, raw) in f.workspaces {
+        let whole = if !valid_workspace(&id) {
+            Some("workspace")
+        } else if out.stored.len() >= MAX_WORKSPACES {
+            Some("limit")
+        } else {
+            None
+        };
+        let mut items: Vec<Item> = Vec::new();
+        for v in raw {
+            let mut drop = |reason: &str, item: serde_json::Value| {
+                out.dropped.push(Dropped {
+                    workspace: id.clone(),
+                    reason: reason.into(),
+                    item,
+                })
+            };
+            if let Some(reason) = whole {
+                drop(reason, v);
+                continue;
+            }
+            let Ok(item) = serde_json::from_value::<Item>(v.clone()) else {
+                drop("shape", v);
+                continue;
+            };
+            // (残す項目, 値を直したか)
+            let (kept, fixed) = match fix(item.clone()) {
+                Ok(f) => {
+                    let fixed = f != item;
+                    (f, fixed)
+                }
+                Err((Field::Title | Field::TitleFrom, _)) => {
+                    let bare = untitled(item);
+                    match fix(bare.clone()) {
+                        Ok(f) => {
+                            drop("title", v.clone());
+                            let fixed = f != bare;
+                            (f, fixed)
+                        }
+                        Err(_) => {
+                            drop("invalid", v);
+                            continue;
+                        }
+                    }
+                }
+                Err(_) => {
+                    drop("invalid", v);
+                    continue;
+                }
+            };
+            if items.iter().any(|x| same_item(x, &kept)) {
+                drop("duplicate", v);
+            } else if items.len() >= MAX_ITEMS {
+                drop("limit", v);
+            } else {
+                out.fixed += usize::from(fixed);
+                items.push(kept);
+            }
+        }
+        if !items.is_empty() {
+            out.stored.insert(id, items);
+        }
+    }
+    out
 }
 
 /// メモの id の形か（`m` と、16 進の小文字・数字 16 字。画面の `newMemoId` が振る形）。
@@ -341,15 +441,14 @@ fn remove_memo(dir: &Path, id: &str) {
     }
 }
 
-/// 覚えた Workspace context を読む。ファイルが無いときだけ空。
+/// 覚えたファイルを読んで片付ける（何も書かない）。ファイルが無いときだけ空。
 /// 読めない・JSON でない・版が違うときは、空にせずに断る（`replace` は、読んだものに 1 つのワークスペースの分を入れて
 /// 全部を書き直すので、空として扱うと、次に覚えたときに、ほかのワークスペースの分が全部消える。
 /// 新しい版が書いたファイルを、古い版が消すことにもなる）。
-/// id の形が違うワークスペースと、確かめに通らない項目は捨てる。項目が残らないワークスペースも出さない。
-pub fn load(path: &Path) -> Result<Stored, String> {
+pub fn read(path: &Path) -> Result<Tidied, String> {
     let text = match fs::read(path) {
         Ok(b) => b,
-        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(Stored::new()),
+        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(Tidied::default()),
         Err(e) => return Err(format!("cannot read {}: {e}", path.display())),
     };
     let f = serde_json::from_slice::<LoadedFile>(&text)
@@ -361,25 +460,7 @@ pub fn load(path: &Path) -> Result<Stored, String> {
             f.version
         ));
     }
-    let mut out = Stored::new();
-    for (id, raw) in f.workspaces {
-        if out.len() >= MAX_WORKSPACES {
-            break;
-        }
-        if !valid_workspace(&id) {
-            continue;
-        }
-        let items: Vec<Item> = raw
-            .into_iter()
-            .filter_map(|v| serde_json::from_value::<Item>(v).ok())
-            .filter_map(loadable)
-            .take(MAX_ITEMS)
-            .collect();
-        if !items.is_empty() {
-            out.insert(id, items);
-        }
-    }
-    Ok(out)
+    Ok(tidy(f))
 }
 
 /// 覚える（自分だけが読めるファイル。書きかけを残さないよう、別の名前に書いてから置き換える）。
@@ -392,12 +473,139 @@ fn save(path: &Path, all: &Stored) -> std::io::Result<()> {
     crate::browser::write_private(path, &body)
 }
 
+/// 控えのファイル（覚えるファイル `path` と同じフォルダの中）。
+fn dropped_path(path: &Path) -> PathBuf {
+    path.parent().unwrap_or(Path::new(".")).join(DROPPED_FILE)
+}
+
+/// 控えに書くもの 1 つ（外した時刻を付ける）。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+struct DroppedEntry {
+    /// 外した時刻（1970 年からの秒）
+    at: u64,
+    #[serde(flatten)]
+    dropped: Dropped,
+}
+
+#[derive(Serialize, Deserialize)]
+struct DroppedFile {
+    version: u32,
+    dropped: Vec<DroppedEntry>,
+}
+
+/// 外したものを、元の値のまま控えに足す（自分だけが読めるファイル）。同じもの（同じワークスペース・理由・値）がもう控えに
+/// あれば足さない（控えは書けたのに一覧が書けないことが続いても、読むたびに控えが伸びないように）。
+/// 今の控えが読めない・形が違うときは、上書きせずに断る。
+fn keep_dropped(file: &Path, dropped: &[Dropped], now: u64) -> Result<(), String> {
+    let mut all = match fs::read(file) {
+        Ok(b) => match serde_json::from_slice::<DroppedFile>(&b) {
+            Ok(f) if f.version == DROPPED_VERSION => f.dropped,
+            Ok(f) => {
+                return Err(format!(
+                    "{} has format version {}",
+                    file.display(),
+                    f.version
+                ))
+            }
+            Err(e) => return Err(format!("{} is not valid: {e}", file.display())),
+        },
+        Err(e) if e.kind() == ErrorKind::NotFound => Vec::new(),
+        Err(e) => return Err(format!("cannot read {}: {e}", file.display())),
+    };
+    let before = all.len();
+    for d in dropped {
+        if !all.iter().any(|x| x.dropped == *d) {
+            all.push(DroppedEntry {
+                at: now,
+                dropped: d.clone(),
+            });
+        }
+    }
+    if all.len() == before {
+        return Ok(());
+    }
+    let body = serde_json::to_vec_pretty(&DroppedFile {
+        version: DROPPED_VERSION,
+        dropped: all,
+    })
+    .map_err(|e| e.to_string())?;
+    crate::browser::write_private(file, &body)
+        .map_err(|e| format!("cannot write {}: {e}", file.display()))
+}
+
+fn now() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
+}
+
+/// 片付けで外したもの（`t.dropped`）を控えに書く。`WRITING` を取った中で呼ぶ。書けなければ理由
+/// （覚えたファイルには、控えが書けたあとでだけ触る）。
+fn settle(path: &Path, t: &Tidied) -> Result<(), String> {
+    if t.dropped.is_empty() {
+        return Ok(());
+    }
+    keep_dropped(&dropped_path(path), &t.dropped, now())
+}
+
+/// 読む命令の答え。
+#[derive(Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Loaded {
+    /// 片付けたあとの一覧（ワークスペースの id → 項目）
+    pub workspaces: Stored,
+    #[serde(flatten)]
+    pub tidy: TidyReport,
+    /// 片付けたものを、まだファイルに書けていない（控えか一覧が書けなかった）。この間、`replace` は断る
+    pub pending: bool,
+}
+
+/// 片付けの数（読む命令と、覚える命令が答える。画面は、外したものがあれば利用者に知らせる）。
+#[derive(Debug, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TidyReport {
+    /// 直した項目の数
+    pub fixed: usize,
+    /// 項目ごと外した数
+    pub dropped: usize,
+    /// 題だけを外した数
+    pub untitled: usize,
+    /// 外したものを書いた控えのファイル（外したものがあるときだけ）
+    pub dropped_file: Option<String>,
+}
+
+fn report(path: &Path, t: &Tidied) -> TidyReport {
+    TidyReport {
+        fixed: t.fixed,
+        dropped: t.removed(),
+        untitled: t.untitled(),
+        dropped_file: (!t.dropped.is_empty()).then(|| dropped_path(path).display().to_string()),
+    }
+}
+
+/// 覚えた Workspace context を読み、片付けが要れば、外したものを控えに書いてから、片付けた一覧をファイルに書く。
+/// 片付けるものが無ければ、何も書かない（ふだんはこの道）。控えか一覧が書けなければ、覚えたファイルは元のまま残し、
+/// 片付けた一覧（メモリの上だけ）と、書けていない印（pending）を答える（次に読むとき・覚えるときに、やり直す）。
+pub fn load_settled(path: &Path) -> Result<Loaded, String> {
+    let _writing = WRITING.lock().unwrap_or_else(|e| e.into_inner());
+    let t = read(path)?;
+    let pending = t.changed() && (settle(path, &t).is_err() || save(path, &t.stored).is_err());
+    Ok(Loaded {
+        tidy: report(path, &t),
+        workspaces: t.stored,
+        pending,
+    })
+}
+
 /// ワークスペース workspace の項目を items に置き換えて覚える（空なら、そのワークスペースの分を消す）。
-/// ほかのワークスペースの分は、ファイルから読み直したものを残す。確かめに通らなければ、何も書かずに断る。
-/// 今のファイルを読めないとき（`load` が断るとき）も、何も書かずに断る（ファイルは元のまま残る）。
+/// ほかのワークスペースの分は、ファイルから読み直して片付けたものを残す。items に正しい形でないものがあれば、
+/// 何も書かずに断る（ここでは直さない）。今のファイルを読めないとき（`read` が断るとき）も、何も書かずに断る。
+/// 読んだファイルに片付けるものがあれば、外したものを先に控えに書く。控えが書けなければ、何も書かずに断る
+/// （外したものを、控えの無いまま失わないため）。
 /// メモ（#612）：新しく指されたメモは、覚える前に空のファイルを作る（作れなければ、何も書かずに断る）。覚えたあとで、
-/// このワークスペースから外れ、ほかのどのワークスペースからも指されなくなったメモのファイルを消す。
-pub fn replace(path: &Path, workspace: &str, items: Vec<Item>) -> Result<(), String> {
+/// このワークスペースから外れ、ほかのどのワークスペースからも指されなくなったメモのファイルを消す
+/// （片付けで外した項目のメモのファイルは消さない）。
+pub fn replace(path: &Path, workspace: &str, items: Vec<Item>) -> Result<TidyReport, String> {
     if !valid_workspace(workspace) {
         return Err("invalid workspace".into());
     }
@@ -408,7 +616,12 @@ pub fn replace(path: &Path, workspace: &str, items: Vec<Item>) -> Result<(), Str
         return Err("invalid item".into());
     }
     let _writing = WRITING.lock().unwrap_or_else(|e| e.into_inner());
-    let mut all = load(path)?;
+    let t = read(path)?;
+    settle(path, &t).map_err(|e| {
+        format!("some saved items do not follow the rules and must be set aside first, but that failed: {e}")
+    })?;
+    let told = report(path, &t);
+    let mut all = t.stored;
     let before = memo_ids(&all);
     let dir = memo_dir(path);
     for i in &items {
@@ -418,7 +631,7 @@ pub fn replace(path: &Path, workspace: &str, items: Vec<Item>) -> Result<(), Str
             }
         }
     }
-    let dropped: Vec<String> = all
+    let left: Vec<String> = all
         .get(workspace)
         .map(|old| {
             old.iter()
@@ -442,10 +655,10 @@ pub fn replace(path: &Path, workspace: &str, items: Vec<Item>) -> Result<(), Str
     }
     save(path, &all).map_err(|e| e.to_string())?;
     let after = memo_ids(&all);
-    for id in dropped.iter().filter(|id| !after.contains(*id)) {
+    for id in left.iter().filter(|id| !after.contains(*id)) {
         remove_memo(&dir, id);
     }
-    Ok(())
+    Ok(told)
 }
 
 /// メモを開くときに、ペインで動かすもの（#612）。
@@ -595,7 +808,7 @@ fn open_memo_for(
     if !valid_memo_id(id) {
         return Err("invalid memo id".into());
     }
-    if !memo_ids(&load(path)?).contains(id) {
+    if !memo_ids(&read(path)?.stored).contains(id) {
         return Err("the memo is not in the Workspace context".into());
     }
     let dir = memo_dir(path);
@@ -619,23 +832,43 @@ fn open_memo_for(
     }
 }
 
-/// 覚えた Workspace context（ワークスペースの id → 項目）。
-#[tauri::command]
-pub fn workspace_context_load(app: AppHandle, webview: Webview) -> Result<Stored, String> {
+/// 覚えた Workspace context（片付けたあとの一覧と、片付けの数）。片付けが要るときはファイルに書くので、
+/// メインのスレッドを止めない形にする。
+#[tauri::command(async)]
+pub fn workspace_context_load(app: AppHandle, webview: Webview) -> Result<Loaded, String> {
     from_main(&webview)?;
-    load(&path(&app)?)
+    load_settled(&path(&app)?)
 }
 
 /// ワークスペース 1 つの Workspace context を覚える（そのワークスペースの分を丸ごと置き換える）。
+/// 答えは、覚える前に読んだファイルの片付けの数。
 #[tauri::command(async)]
 pub fn workspace_context_save(
     app: AppHandle,
     webview: Webview,
     workspace: String,
     items: Vec<Item>,
-) -> Result<(), String> {
+) -> Result<TidyReport, String> {
     from_main(&webview)?;
     replace(&path(&app)?, &workspace, items)
+}
+
+/// `workspace_context_fix` の答え：直した項目か、直せない所と理由。
+#[derive(Debug, PartialEq, Serialize)]
+#[serde(untagged)]
+pub enum Fixed {
+    Item { item: Item },
+    Wrong { field: Field, problem: Problem },
+}
+
+/// 項目を正しい形に直す（何も覚えない）。画面は、足す・直す項目をこれに通し、答えた値を人に見せて、それを覚える。
+#[tauri::command]
+pub fn workspace_context_fix(webview: Webview, item: Item) -> Result<Fixed, String> {
+    from_main(&webview)?;
+    Ok(match fix(item) {
+        Ok(item) => Fixed::Item { item },
+        Err((field, problem)) => Fixed::Wrong { field, problem },
+    })
 }
 
 /// Workspace context のメモ id を書く・プレビューするのに、手元のマシンのペインで動かすもの（#612）。
@@ -717,136 +950,298 @@ mod tests {
     }
 
     #[test]
-    fn only_safe_items_are_valid() {
+    fn only_items_in_the_right_form_are_valid() {
+        // 字と空白の決まりの細かい所は、3 か所で同じ表（core/contextrule/cases.json）で確かめる（context_rule.rs）
         assert!(valid(&url("https://a.example/", "A")));
         assert!(valid(&url("http://localhost:3000/x?y=1", "")));
-        // http と https だけ
+        // http と https だけ。ユーザー名とパスワード入り・制御文字入り・前後の空白・長すぎるもの
         for bad in [
             "javascript:alert(1)",
             "file:///etc/passwd",
             "ftp://a.example/",
             "a.example",
             "",
+            "https://user:pw@a.example/",
+            "https://user@a.example/",
+            "https://a.example/\n",
+            "https://a.example/\u{7}x",
+            " https://a.example/",
         ] {
             assert!(!valid(&url(bad, "")), "{bad}");
         }
-        // ユーザー名とパスワード入り・制御文字入り・前後の空白・長すぎるもの
-        assert!(!valid(&url("https://user:pw@a.example/", "")));
-        assert!(!valid(&url("https://user@a.example/", "")));
-        assert!(!valid(&url("https://a.example/\n", "")));
-        assert!(!valid(&url("https://a.example/\u{7}x", "")));
-        assert!(!valid(&url(" https://a.example/", "")));
         assert!(!valid(&url(
-            &format!("https://a.example/{}", "x".repeat(MAX_URL)),
+            &format!("https://a.example/{}", "x".repeat(4096)),
             ""
         )));
+        // 読んで書き戻すと変わる URL は、覚えない（覚えたものと開くものを同じにする）
+        for bad in [
+            "https://a.example",
+            "https://A.example/",
+            "https://a.example/a b",
+            "https://a.example/x/../y",
+        ] {
+            assert!(!valid(&url(bad, "")), "{bad}");
+        }
         // 題
-        assert!(!valid(&url("https://a.example/", "a\nb")));
-        assert!(!valid(&url(
-            "https://a.example/",
-            &"x".repeat(MAX_TITLE + 1)
-        )));
+        for bad in ["a\nb", " a", "a ", "a  b", "a\u{3000}b", "a\u{200b}b"] {
+            assert!(!valid(&url("https://a.example/", bad)), "{bad:?}");
+        }
+        assert!(!valid(&url("https://a.example/", &"x".repeat(251))));
 
         assert!(valid(&dir("@local", "/", "")));
         assert!(valid(&dir("dev.example", "~", "")));
         assert!(valid(&dir("dev.example", "~/a b/c", "t")));
-        // 相対パス・~user・空・制御文字入り・長すぎるもの
-        for bad in ["", "work", "./work", "../x", "~root", "~root/x", "/a\nb"] {
+        // 相対パス・~user・空・制御文字入り・続く空白・末尾の空白・長すぎるもの
+        for bad in [
+            "", "work", "./work", "../x", "~root", "~root/x", "/a\nb", "/a  b", "/a ",
+        ] {
             assert!(!valid(&dir("@local", bad, "")), "{bad:?}");
         }
         assert!(!valid(&dir(
             "@local",
-            &format!("/{}", "x".repeat(MAX_PATH)),
+            &format!("/{}", "x".repeat(4096)),
             ""
         )));
         // マシン
         assert!(!valid(&dir("", "/srv", "")));
         assert!(!valid(&dir("a\nb", "/srv", "")));
-        assert!(!valid(&dir(&"m".repeat(MAX_MACHINE + 1), "/srv", "")));
+        assert!(!valid(&dir("dev ", "/srv", "")));
+        assert!(!valid(&dir(&"m".repeat(1025), "/srv", "")));
         assert!(!valid(&dir("@local", "/srv", "a\tb")));
     }
 
     #[test]
-    fn invisible_characters_are_not_valid() {
-        for c in [
-            '\u{00ad}',
-            '\u{061c}',
-            '\u{200b}',
-            '\u{200c}',
-            '\u{200e}',
-            '\u{200f}',
-            '\u{2028}',
-            '\u{2029}',
-            '\u{202a}',
-            '\u{202e}',
-            '\u{2060}',
-            '\u{2066}',
-            '\u{2069}',
-            '\u{206a}',
-            '\u{feff}',
-            '\u{e0001}',
-            '\u{e0041}',
-            '\u{e007f}',
-            '\u{034f}',
-            '\u{180f}',
-            '\u{3164}',
-            '\u{ffa0}',
-            '\u{fe00}',
-            '\u{e0100}',
-            '\u{e0000}',
-            '\u{e0fff}',
+    fn an_item_is_fixed_into_the_right_form() {
+        // URL は読んで書き戻した形に、題は空白をそろえる
+        assert_eq!(
+            fix(url(" https://A.example/a b ", "  Design\u{3000}notes\n")),
+            Ok(url("https://a.example/a%20b", "Design notes"))
+        );
+        assert_eq!(
+            fix(url("https://a.example", "")),
+            Ok(url("https://a.example/", ""))
+        );
+        // 直した題が空なら、出どころの印を外す
+        assert_eq!(
+            fix(page_titled(
+                "https://a.example/",
+                " \t",
+                Some(TITLE_FROM_PAGE)
+            )),
+            Ok(url("https://a.example/", ""))
+        );
+        assert_eq!(
+            fix(page_titled("https://a.example/", "A", Some("user"))),
+            Err((Field::TitleFrom, Problem::Form))
+        );
+        // 見えない字は削らない（直せない）
+        assert_eq!(
+            fix(url("https://a.example/", "a\u{200b}b")),
+            Err((Field::Title, Problem::Chars))
+        );
+        assert_eq!(
+            fix(url("https://user@a.example/", "")),
+            Err((Field::Url, Problem::Userinfo))
+        );
+        // パスと Machine は直さない
+        assert_eq!(
+            fix(dir("dev", "/srv/a  b", "")),
+            Err((Field::Path, Problem::Spaces))
+        );
+        assert_eq!(
+            fix(dir("dev", " /srv", "")),
+            Err((Field::Path, Problem::Path))
+        );
+        assert_eq!(
+            fix(dir("dev\u{202e}", "/srv", "")),
+            Err((Field::Machine, Problem::Chars))
+        );
+        assert_eq!(
+            fix(dir("", "/srv", "")),
+            Err((Field::Machine, Problem::Form))
+        );
+        assert_eq!(
+            fix(dir("dev", "/srv/my data", " t ")),
+            Ok(dir("dev", "/srv/my data", "t"))
+        );
+        assert_eq!(
+            fix(memo("m0123456789abcdef", "a  b")),
+            Ok(memo("m0123456789abcdef", "a b"))
+        );
+        assert_eq!(fix(memo("m1", "")), Err((Field::Id, Problem::Form)));
+        // 直したものは覚えられる
+        for item in [
+            url(" https://A.example/a b ", " x  y "),
+            dir("dev", "~/a b", "\u{3000}t"),
         ] {
-            assert!(
-                !valid(&url("https://example.com/", &format!("a{c}b"))),
-                "{c:?}"
-            );
-            assert!(
-                !valid(&url(&format!("https://example.com/#a{c}"), "")),
-                "{c:?}"
-            );
-            assert!(!valid(&dir("dev", &format!("/srv/{c}a"), "")), "{c:?}");
-            assert!(!valid(&dir(&format!("dev{c}"), "/srv", "")), "{c:?}");
+            assert!(valid(&fix(item).unwrap()));
         }
-        // ゼロ幅の接合子（U+200D）は、絵文字をつなぐのに使うので題に書ける
-        assert!(valid(&url("https://example.com/", "👩\u{200d}💻")));
+    }
+
+    /// 読んで片付けた一覧（何も書かない）。
+    fn load(p: &Path) -> Result<Stored, String> {
+        read(p).map(|t| t.stored)
+    }
+
+    fn write_file(p: &Path, workspaces: &str) {
+        fs::create_dir_all(p.parent().unwrap()).unwrap();
+        fs::write(p, format!(r#"{{"version":2,"workspaces":{workspaces}}}"#)).unwrap();
+    }
+
+    fn dropped_of(p: &Path) -> Vec<(String, String, serde_json::Value)> {
+        let f: DroppedFile = serde_json::from_slice(&fs::read(dropped_path(p)).unwrap()).unwrap();
+        assert_eq!(f.version, DROPPED_VERSION);
+        f.dropped
+            .into_iter()
+            .map(|e| (e.dropped.workspace, e.dropped.reason, e.dropped.item))
+            .collect()
     }
 
     #[test]
-    fn characters_emoji_need_are_valid_only_right_after_a_visible_one() {
-        for t in [
-            "👩\u{200d}💻",
-            "❤\u{fe0f}",
-            "☎\u{fe0e}",
-            "1\u{fe0f}\u{20e3}",
-            "👨\u{200d}❤\u{fe0f}\u{200d}👨",
-        ] {
-            assert!(valid(&url("https://example.com/", t)), "{t:?}");
+    fn a_saved_file_is_tidied_when_read() {
+        let d = temp_dir("tidy");
+        let p = d.join(FILE);
+        write_file(
+            &p,
+            r#"{"g0123456789":[
+              {"kind":"url","url":"https://a.example","title":" A  b "},
+              {"kind":"url","url":"https://a.example/","title":"second"},
+              {"kind":"url","url":"https://b.example/","title":"x\u200by","titleFrom":"page"},
+              {"kind":"path","machine":"dev","path":"/srv/a  b","title":"t"},
+              {"kind":"memo","id":"m0123456789abcdef","title":"a\u2800"},
+              {"kind":"url","url":"https://c.example/","title":"ok"}
+            ]}"#,
+        );
+        let before = fs::read(&p).unwrap();
+        // 読むだけ（read）では、何も書かない
+        let t = read(&p).unwrap();
+        assert_eq!(fs::read(&p).unwrap(), before);
+        assert!(!dropped_path(&p).exists());
+        let want = vec![
+            url("https://a.example/", "A b"),
+            url("https://b.example/", ""),
+            memo("m0123456789abcdef", ""),
+            url("https://c.example/", "ok"),
+        ];
+        assert_eq!(t.stored.get(WS), Some(&want));
+        assert_eq!((t.fixed, t.removed(), t.untitled()), (1, 2, 2));
+
+        // 読む命令は、外したものを元の値のまま控えに書いてから、片付けた一覧を書く
+        let got = load_settled(&p).unwrap();
+        assert_eq!(got.workspaces.get(WS), Some(&want));
+        assert!(!got.pending);
+        assert_eq!(
+            (got.tidy.fixed, got.tidy.dropped, got.tidy.untitled),
+            (1, 2, 2)
+        );
+        assert_eq!(
+            got.tidy.dropped_file,
+            Some(dropped_path(&p).display().to_string())
+        );
+        let kept = dropped_of(&p);
+        assert_eq!(
+            kept.iter()
+                .map(|(w, r, i)| (w.as_str(), r.as_str(), i["title"].as_str().unwrap()))
+                .collect::<Vec<_>>(),
+            vec![
+                (WS, "duplicate", "second"),
+                (WS, "title", "x\u{200b}y"),
+                (WS, "invalid", "t"),
+                (WS, "title", "a\u{2800}"),
+            ]
+        );
+        assert_eq!(kept[2].2["path"], "/srv/a  b");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = fs::metadata(dropped_path(&p)).unwrap().permissions().mode();
+            assert_eq!(mode & 0o777, 0o600);
         }
-        for t in [
-            "\u{200d}a",
-            "\u{fe0f}a",
-            "a\u{200d}\u{200d}",
-            "a\u{fe0f}\u{fe0f}",
-            "a\u{200d}\u{fe0f}",
-            "a\u{fe0f}\u{200d}\u{200d}",
-            "\u{fe0f}\u{200d}a",
-            "a\u{200b}\u{200d}",
-        ] {
-            assert!(!valid(&url("https://example.com/", t)), "{t:?}");
-        }
+        // もう片付いているので、次に読んでも何も書かず、数は 0
+        let after = fs::read(&p).unwrap();
+        let again = load_settled(&p).unwrap();
+        assert_eq!(again.workspaces.get(WS), Some(&want));
+        assert_eq!(again.tidy, TidyReport::default());
+        assert!(!again.pending);
+        assert_eq!(fs::read(&p).unwrap(), after);
+        assert_eq!(dropped_of(&p).len(), 4);
+        let _ = fs::remove_dir_all(&d);
     }
 
     #[test]
-    fn an_item_whose_title_only_is_not_valid_is_kept_without_the_title() {
+    fn nothing_is_lost_while_the_dropped_items_cannot_be_kept() {
+        let d = temp_dir("pending");
+        let p = d.join(FILE);
+        let body = r#"{"g0123456789":[
+              {"kind":"url","url":"https://a.example/","title":"A"},
+              {"kind":"path","machine":"dev","path":"/srv/a  b"}
+            ],"gabcdefghij":[{"kind":"url","url":"https://b.example/a b"}]}"#;
+        write_file(&p, body);
+        let before = fs::read(&p).unwrap();
+        // 控えが読めない（形が違う）ので、足せない
+        fs::write(dropped_path(&p), "not json").unwrap();
+        let got = load_settled(&p).unwrap();
+        assert!(got.pending);
+        assert_eq!(got.tidy.dropped, 1);
+        // 片付けた一覧は答えるが、ファイルは元のまま
         assert_eq!(
-            loadable(url("https://example.com/", "a\u{200b}b")),
-            Some(url("https://example.com/", ""))
+            got.workspaces.get(WS),
+            Some(&vec![url("https://a.example/", "A")])
         );
         assert_eq!(
-            loadable(memo("m0123456789abcdef", "a\u{3164}")),
-            Some(memo("m0123456789abcdef", ""))
+            got.workspaces.get(WS2),
+            Some(&vec![url("https://b.example/a%20b", "")])
         );
-        assert_eq!(loadable(url("https://example.com/\u{200b}", "a")), None);
+        assert_eq!(fs::read(&p).unwrap(), before);
+        // 覚える命令は、何も書かずに断る（ほかのワークスペースの合わない項目を、控えの無いまま捨てない）
+        assert!(replace(&p, WS2, vec![url("https://c.example/", "")]).is_err());
+        assert!(replace(&p, WS, Vec::new()).is_err());
+        assert_eq!(fs::read(&p).unwrap(), before);
+        assert_eq!(fs::read(dropped_path(&p)).unwrap(), b"not json");
+        // 控えが書けるようになれば、覚える命令も、控えに書いてから書き直す
+        fs::remove_file(dropped_path(&p)).unwrap();
+        let told = replace(&p, WS2, vec![url("https://c.example/", "")]).unwrap();
+        assert_eq!((told.fixed, told.dropped, told.untitled), (1, 1, 0));
+        assert_eq!(dropped_of(&p).len(), 1);
+        assert_eq!(dropped_of(&p)[0].2["path"], "/srv/a  b");
+        let all = load(&p).unwrap();
+        assert_eq!(all.get(WS), Some(&vec![url("https://a.example/", "A")]));
+        assert_eq!(all.get(WS2), Some(&vec![url("https://c.example/", "")]));
+        assert_eq!(load_settled(&p).unwrap().tidy, TidyReport::default());
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn the_same_dropped_item_is_kept_once() {
+        let d = temp_dir("dropped-once");
+        let f = d.join(DROPPED_FILE);
+        let one = Dropped {
+            workspace: WS.into(),
+            reason: "invalid".into(),
+            item: serde_json::json!({"kind":"path","machine":"dev","path":"work"}),
+        };
+        let two = Dropped {
+            reason: "shape".into(),
+            ..one.clone()
+        };
+        keep_dropped(&f, &[one.clone()], 10).unwrap();
+        keep_dropped(&f, &[one.clone(), two.clone()], 20).unwrap();
+        keep_dropped(&f, &[two.clone()], 30).unwrap();
+        let got: DroppedFile = serde_json::from_slice(&fs::read(&f).unwrap()).unwrap();
+        assert_eq!(
+            got.dropped,
+            vec![
+                DroppedEntry {
+                    at: 10,
+                    dropped: one
+                },
+                DroppedEntry {
+                    at: 20,
+                    dropped: two
+                }
+            ]
+        );
+        let _ = fs::remove_dir_all(&d);
     }
 
     fn page_titled(url: &str, title: &str, from: Option<&str>) -> Item {
@@ -867,7 +1262,7 @@ mod tests {
             item,
             page_titled("https://a.example/", "A", Some(TITLE_FROM_PAGE))
         );
-        assert_eq!(loadable(item.clone()), Some(item.clone()));
+        assert_eq!(fix(item.clone()), Ok(item.clone()));
         let written = serde_json::to_value(&item).unwrap();
         assert_eq!(written["titleFrom"], "page");
         // 印の無い題は、印を書かない
@@ -877,13 +1272,25 @@ mod tests {
 
     #[test]
     fn a_title_with_a_wrong_mark_is_dropped_with_the_mark() {
-        // 知らない印・題の無い印は、出どころが分からないので、題ごと捨てる（項目は残す）
-        for bad in [
-            page_titled("https://a.example/", "A", Some("user")),
-            page_titled("https://a.example/", "", Some(TITLE_FROM_PAGE)),
-        ] {
-            assert_eq!(loadable(bad), Some(url("https://a.example/", "")));
-        }
+        // 知らない印は、出どころが分からないので、題ごと外す（項目は残す。外した題は控えに書く）
+        let d = temp_dir("mark");
+        let p = d.join(FILE);
+        write_file(
+            &p,
+            r#"{"g0123456789":[{"kind":"url","url":"https://a.example/","title":"A","titleFrom":"user"}]}"#,
+        );
+        let t = read(&p).unwrap();
+        assert_eq!(t.stored.get(WS), Some(&vec![url("https://a.example/", "")]));
+        assert_eq!((t.removed(), t.untitled()), (0, 1));
+        // 題の無い印は、印だけを外す（直す）
+        write_file(
+            &p,
+            r#"{"g0123456789":[{"kind":"url","url":"https://a.example/","titleFrom":"page"}]}"#,
+        );
+        let t = read(&p).unwrap();
+        assert_eq!(t.stored.get(WS), Some(&vec![url("https://a.example/", "")]));
+        assert_eq!((t.fixed, t.dropped.len()), (1, 0));
+        let _ = fs::remove_dir_all(&d);
     }
 
     #[test]
@@ -927,7 +1334,8 @@ mod tests {
             }}"#,
         )
         .unwrap();
-        let got = load(&p).unwrap();
+        let t = read(&p).unwrap();
+        let got = &t.stored;
         assert_eq!(got.len(), 1);
         assert_eq!(
             got.get(WS),
@@ -936,7 +1344,27 @@ mod tests {
                 dir("dev", "~/work", "")
             ])
         );
-        // 項目の数の上限を超えた分は捨てる
+        // 外したものは、理由を付けて控えに書くものになる（黙って捨てない）
+        let reasons: Vec<(&str, &str)> = t
+            .dropped
+            .iter()
+            .map(|d| (d.workspace.as_str(), d.reason.as_str()))
+            .collect();
+        assert_eq!(
+            reasons,
+            vec![
+                (WS, "invalid"),
+                (WS, "invalid"),
+                (WS, "invalid"),
+                (WS, "invalid"),
+                (WS, "shape"),
+                (WS, "shape"),
+                (WS, "shape"),
+                ("gabcdefghij", "invalid"),
+                ("not-an-id", "workspace"),
+            ]
+        );
+        // 項目の数の上限を超えた分は外す
         let many: Vec<String> = (0..MAX_ITEMS + 5)
             .map(|i| format!(r#"{{"kind":"url","url":"https://a.example/{i}"}}"#))
             .collect();
@@ -948,7 +1376,10 @@ mod tests {
             ),
         )
         .unwrap();
-        assert_eq!(load(&p).unwrap().get(WS).map(Vec::len), Some(MAX_ITEMS));
+        let t = read(&p).unwrap();
+        assert_eq!(t.stored.get(WS).map(Vec::len), Some(MAX_ITEMS));
+        assert_eq!(t.dropped.len(), 5);
+        assert!(t.dropped.iter().all(|d| d.reason == "limit"));
         let _ = fs::remove_dir_all(&d);
     }
 
@@ -1004,6 +1435,7 @@ mod tests {
         }
         assert!(valid(&memo(MEMO, "手順")));
         assert!(!valid(&memo(MEMO, "a\nb")));
+        assert!(!valid(&memo(MEMO, "a  b")));
     }
 
     #[test]

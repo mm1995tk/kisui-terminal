@@ -23,7 +23,9 @@
 //   - 足すパスの Machine は、頼んだ Machine に決める（引数では選ばせない。リーダーの `R` と同じく、付け間違いと偽装を防ぐ）。
 //
 // 出すもの：題・URL・Machine（CLI の名前）とパス。保存したファイルは手で書き換えられるので、出すときにもう一度確かめる
-// （登録の決まりに合わないもの、制御文字や文字の向きを変える文字を含むものは出さない）。全体の大きさにも上限を付ける。
+// （正しい形でないものは出さない。決まりは items.ts。許す字と 1 つずつの空白だけ、など）。全体の大きさにも上限を付ける。
+// 足すものは、殻に正しい形に直してもらってから（store.ts の fix）、もう登録してあるかを比べ、人に見せ、それを覚える
+// （人が見る値・覚える値・あとで出す値を、同じ文字列にする）。
 // 出したものは資料で、エージェントへの指示ではない（ui/cli/skill/SKILL.md に書く）。
 import { untrack, type Accessor } from "solid-js";
 
@@ -43,7 +45,7 @@ import type { AskContextAdd } from "./addPrompt.ts";
 import type { AddResult } from "./store.ts";
 import {
   addItem,
-  hasHidden,
+  isShownName,
   pathProblem,
   sameItem,
   titleProblem,
@@ -92,16 +94,8 @@ export interface ContextOutput {
 export const MAX_OUTPUT_BYTES = 256 << 10;
 
 /**
- * 出してはいけない字：制御文字（C0・DEL・U+0080〜U+009F）と、見えない字・文字の向きを変える字（範囲は items.ts の hasHidden）。
- * 制御文字は、読む側のターミナルを操作できる。見えない字は、人が見ていない文を読む側に渡せる。向きを変える字は、URL やパスを、
- * 実際と違う並びに見せられる。
- */
-export const hasUnsafeChar = (v: string): boolean =>
-  /\p{Cc}/u.test(v) || hasHidden(v);
-
-/**
- * 項目 1 つを、出す形にする。出せなければ undefined：登録の決まり（items.ts。http・https の URL、絶対パスか ~・~/…、長さ）に
- * 合わないもの、題・URL・パス・Machine の名前に、出してはいけない字を含むもの。
+ * 項目 1 つを、出す形にする。出せなければ undefined：題・URL・パス・Machine の名前が正しい形（items.ts。http・https の URL、
+ * 絶対パスか ~・~/…、許す字と 1 つずつの空白だけ、長さ）でないもの。
  * machineName は、Machine（ssh の行き先）の CLI での名前（今の Machine の一覧に無ければ undefined）。一覧に無い Machine のパスは、
  * ssh の行き先を machine に入れ、unlisted の印を付けて出す（その値を `--machine` に使えないことが、読む側に分かるように）。
  */
@@ -109,11 +103,9 @@ export function contextInfo(
   item: ContextItem,
   machineName: (target: string) => string | undefined,
 ): ContextInfo | undefined {
-  if (titleProblem(item.title) !== undefined || hasUnsafeChar(item.title))
-    return undefined;
+  if (titleProblem(item.title) !== undefined) return undefined;
   if (item.kind === "url") {
-    if (urlProblem(item.url) !== undefined || hasUnsafeChar(item.url))
-      return undefined;
+    if (urlProblem(item.url) !== undefined) return undefined;
     return {
       kind: "url",
       title: item.title,
@@ -129,9 +121,8 @@ export function contextInfo(
   const machine = listed ?? item.machine;
   if (
     pathProblem(item.path) !== undefined ||
-    hasUnsafeChar(item.path) ||
     machine === "" ||
-    hasUnsafeChar(machine)
+    !isShownName(machine)
   )
     return undefined;
   return {
@@ -179,9 +170,9 @@ export interface ContextAddOutput {
 }
 
 /**
- * `workspace.context.add` の引数（kind・value・title）から、足す項目を作る。登録できなければ理由（人に聞く前に断る）。
- * 検査は、一覧の Dialog の入力欄から足すときと同じ（items.ts の urlProblem・pathProblem・titleProblem。http・https の URL、
- * 絶対パスか ~・~/…、制御文字、見えない字・文字の向きを変える字、長さ）。パスの Machine は、頼んだ Machine from に決める（引数では選ばせない）。
+ * `workspace.context.add` の引数（kind・value・title）から、足す項目を作る（値は引数のまま）。正しい形かを確かめ、直すのは殻
+ * （store.ts の fix。一覧の Dialog の入力欄から足すときと同じ：URL は読んで書き戻した形に、題は空白をそろえる。パスは直さず、
+ * 正しい形でなければ断る）。パスの Machine は、頼んだ Machine from に決める（引数では選ばせない）。
  */
 export function contextAddItem(
   args: Record<string, unknown>,
@@ -189,18 +180,15 @@ export function contextAddItem(
 ): { item: ContextItem } | { error: string } {
   const kind = argString(args, "kind");
   const raw = argString(args, "value");
-  const t = (argOptionalString(args, "title") ?? "").trim();
+  const title = argOptionalString(args, "title") ?? "";
   if (kind !== "url" && kind !== "path")
     throw new WindowCommandError(T("windowRun.err.arg", { name: "kind" }));
   if (raw.trim() === "") return { error: T("workspaceContext.err.empty") };
-  // パスは、そのまま使う（コマンドが確かめたフォルダの名前の、前後の空白も名前のうち。削ると別のフォルダになる）
-  const v = kind === "url" ? raw.trim() : raw;
-  const bad =
-    (kind === "url" ? urlProblem(v) : pathProblem(v)) ?? titleProblem(t);
-  if (bad) return { error: bad };
+  // パスは、そのまま使う（コマンドが確かめたフォルダの名前の、前後の空白も名前のうち。削ると別のフォルダになる。
+  // 空白で終わるパスは、殻が正しい形でないとして断る）
   return kind === "url"
-    ? { item: { kind, url: v, title: t } }
-    : { item: { kind, machine: from, path: v, title: t } };
+    ? { item: { kind, url: raw, title } }
+    : { item: { kind, machine: from, path: raw, title } };
 }
 
 /**
@@ -217,6 +205,10 @@ export function createContextCommands(deps: {
   itemsOf: (gid: string) => Promise<readonly ContextItem[]>;
   /** ワークスペース gid に項目を足して覚える（store.ts の addTo）。もう登録してあれば had と登録してある項目。覚えられなければ投げる */
   addTo: (gid: string, item: ContextItem) => Promise<AddResult>;
+  /** 項目を、殻に正しい形に直してもらう（store.ts の fix）。直せなければ理由 */
+  fix: (
+    item: ContextItem,
+  ) => Promise<{ item: ContextItem } | { error: string }>;
   /** 足してよいかを、毎回人に聞く（本物は addPrompt.ts の askContextAdd） */
   ask: AskContextAdd;
   /** 頼んだ Machine（ssh の行き先。手元の PC は LOCAL）の、画面に出す名前 */
@@ -248,7 +240,7 @@ export function createContextCommands(deps: {
     const name = displayName(g);
     return {
       list,
-      workspace: { id: g.id, name: hasUnsafeChar(name) ? "" : name },
+      workspace: { id: g.id, name: isShownName(name) ? name : "" },
       shownName: name,
     };
   };
@@ -257,8 +249,10 @@ export function createContextCommands(deps: {
       // 手元の PC の Pane も、リモートの Machine の Pane も、毎回人に聞く（上の「届く範囲」）
       remote: true,
       run: async (args, c): Promise<ContextAddOutput> => {
-        // 検査に通らなければ、人に聞く前に断る
-        const made = contextAddItem(args, c.from);
+        // 正しい形に直せなければ、人に聞く前に断る。この先は、直した値だけを使う（比べる・見せる・覚える）
+        const raw = contextAddItem(args, c.from);
+        if ("error" in raw) throw new WindowCommandError(raw.error);
+        const made = await deps.fix(raw.item);
         if ("error" in made) throw new WindowCommandError(made.error);
         const { list, workspace, shownName } = await workspaceOf(
           c,
@@ -280,14 +274,14 @@ export function createContextCommands(deps: {
         if (c.signal.aborted)
           throw new WindowCommandError(T("contextCli.err.denied"));
         // どの Machine の、どの Tab の Pane が頼んだかと、足すものを全部見せる。名前は頼む側の Pane から変えられるので
-        // （kisui tab rename など）、出してはいけない字を含む名前は出さず、id を出す（足すものは、もう確かめてある）
+        // （kisui tab rename など）、出してよい形でない名前は出さず、id を出す（足すものは、もう直してある）
         // id も、頼んだ serve が言う値（c.tab）なので確かめ、当たれば決まった文を出す
         const safe = (name: string | undefined, id: string) =>
-          name !== undefined && !hasUnsafeChar(name)
+          name !== undefined && isShownName(name)
             ? name
-            : hasUnsafeChar(id)
-              ? T("contextAsk.unshown")
-              : id;
+            : isShownName(id)
+              ? id
+              : T("contextAsk.unshown");
         // 同じ Machine の頼みを、もう上限まで聞いていれば、聞かずに断る
         const n = asking.get(c.from) ?? 0;
         if (n >= MAX_ASKING_PER_MACHINE)

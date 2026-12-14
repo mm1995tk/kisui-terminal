@@ -1,9 +1,16 @@
 // Workspace context（#607）の項目と、その決まり。ワークスペースごとに覚える、作業に使う URL と、ほかのフォルダへのパス。
 // 殻がデータのフォルダの `workspace-context.json` に覚える（src-tauri/src/workspace_context.rs。形は ContextItem と同じ）。
 // 並びは足した順（新しいものが下）。同じ URL・同じマシンの同じパスは 1 つだけ持つ。
-// 登録してよい形（http と https の URL、絶対パスか ~・~/…、制御文字が無い、長すぎない）は、ここと殻の両方で確かめる
-// （殻は、覚えるときと読むときに確かめ、URL は開くときにも確かめる。保存したファイルは手で書き換えられるため）。
-// 文字の向きを変える字が無いことは、ここだけで確かめる（足すときと開くとき。`kisui workspace context` も出すときに確かめる）。
+// 覚える値（URL・パス・題・Machine の名前）は、どれも「正しい形」の文字列で、人に見せる値・覚える値・`kisui workspace context` が
+// 出す値は同じ文字列にする。正しい形は、断る字を並べるのではなく、許す字を決める：Unicode の文字・結合記号・数字・句読点・記号の
+// うち描かれる字（範囲は allowedChars.ts。もとは core/contextrule/allowed.json）と、ただ 1 つの空白 U+0020（2 つ続かず、
+// 先頭と末尾に無い）。URL は ASCII の見える字だけで、http:// か https:// で始まり、ユーザー名とパスワードが無い。
+// 同じ決まりを 3 か所に書いている（kisui の core/contextrule・殻の src-tauri/src/context_rule.rs・ここ）。3 か所とも、同じ表
+// （core/contextrule/cases.json）でテストする。
+// 値を正しい形に直す（URL を読んで書き戻した形にする・題の空白をそろえる）のは殻だけ（store.ts の fix。ここは直さない）。
+// 入力欄に打ったもの・今見ているもの・`kisui workspace context add` の引数は、殻に直してもらってから、人に見せて覚える。
+// ここの判定（urlProblem・pathProblem・titleProblem・nameProblem）は、殻が直した値と、覚えたファイルから読んだ値が、
+// 正しい形かをもう一度確かめるのに使う（開くとき・`kisui workspace context` が出すとき・確認の欄に名前を出すとき）。
 // パスが今もフォルダかは、開くときに、そのマシンの kisui serve が確かめる（session.ts の createWorkspaceAt。今のタブのペインで
 // 開くときは term.create の dir。#610）。
 // 今見ているもの（Browser tab のページ・今のペインの作業ディレクトリ）を、入力せずに登録するときの検査（itemFromSeen。#610）もここ。
@@ -14,6 +21,7 @@
 // DOM も Tauri も使わない（node --test で確かめられる）。
 
 import { T } from "../../i18n/index.ts";
+import { ALLOWED, LIMITS } from "./allowedChars.ts";
 import type { KeyLike } from "../commands/guiKeys.ts";
 import { isComposingKey } from "../commands/ime.ts";
 import { listStep } from "../commands/placeKeys.ts";
@@ -62,14 +70,14 @@ export function newMemoId(
   return `m${[...b].map((x) => x.toString(16).padStart(2, "0")).join("")}`;
 }
 
-/** メモを足す入力欄に打った題から、メモの項目を作る（id は新しく振る）。題が使えなければ理由。 */
+/**
+ * メモを足す入力欄に打った題から、メモの項目を作る（id は新しく振る）。題は打ったままで、正しい形に直すのは殻（store.ts の fix）。
+ */
 export function memoFromEntry(
   title: string,
   id: string = newMemoId(),
-): { item: ContextItem } | { error: string } {
-  const t = title.trim();
-  const bad = titleProblem(t);
-  return bad ? { error: bad } : { item: { kind: "memo", id, title: t } };
+): { item: ContextItem } {
+  return { item: { kind: "memo", id, title } };
 }
 
 /**
@@ -118,80 +126,172 @@ export function memoShownText(raw: string): {
 
 /** ワークスペース 1 つの項目の数の上限（workspace_context.rs の MAX_ITEMS と同じ）。 */
 export const MAX_ITEMS = 200;
-/** URL とパスの長さの上限（バイト。workspace_context.rs と同じ）。 */
-const MAX_BYTES = 4096;
-/** 題の長さの上限（字。workspace_context.rs の上限はバイトで 1024 なので、どの字でも収まる数にする）。 */
-export const MAX_TITLE = 250;
+/** 題の長さの上限（コードポイントの数。3 か所で同じ数え方）。 */
+export const MAX_TITLE = LIMITS.titleChars;
 
-const hasControl = (v: string): boolean => /\p{Cc}/u.test(v);
-/** 見えない字か（書式の字 Cf・行と段落の区切り Zl・Zp・既定で表示しない字 Default_Ignorable_Code_Point）。 */
-const isHiddenChar = (c: string): boolean =>
-  /[\p{Cf}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}]/u.test(c);
+const bytes = (v: string): number => new TextEncoder().encode(v).length;
+
+/** 許す字か（allowedChars.ts の範囲にあるか。U+0020 は入らない）。 */
+function isAllowed(c: string | undefined): boolean {
+  if (c === undefined) return false;
+  const cp = c.codePointAt(0)!;
+  // ALLOWED は、始まりと終わりを交互に並べたもの。cp 以上の終わりを持つ最初の範囲を探す
+  let lo = 0;
+  let hi = ALLOWED.length / 2;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (ALLOWED[mid * 2 + 1]! < cp) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo < ALLOWED.length / 2 && ALLOWED[lo * 2]! <= cp;
+}
+
 /** 絵文字か文字かの出し方を選ぶ字（U+FE0E・U+FE0F）。 */
 const isEmojiSelector = (c: string | undefined): boolean =>
   c === "\ufe0e" || c === "\ufe0f";
 
 /**
- * 見えない字か、文字の向きを変える字を含むか（決まりは、ここだけに書く。contextCommands.ts も使う。Go の
- * ui/cli/workspace_context.go の unsafeContextText と、殻の workspace_context.rs の has_hidden も同じ決まり）。
- * 見えない字は、書式の字（Unicode の Cf。ゼロ幅の字・タグ文字・向きの印・U+202A〜U+202E・U+2066〜U+2069 など）、
- * 行・段落の区切り（Zl・Zp）、既定で表示しない字（Default_Ignorable_Code_Point。異体字セレクタ・ハングルのフィラーなど）。
- * ただし絵文字に要る 2 つは、見える字の直後に 1 つだけ書ける：絵文字か文字かの出し方を選ぶ字（U+FE0E・U+FE0F）と、
- * 絵文字をつなぐゼロ幅の接合子（U+200D。U+FE0F・U+FE0E のあとにも書ける。その前は見える字）。
- * 見えない字は、確認の欄に出ない文を、あとで Workspace context を読むエージェントに渡せる。向きを変える字は、URL やパスを
- * 実際と違う並びに見せられる。どちらも登録しない（`kisui workspace context add` の確認の欄に、人が見るものと違うものを入れさせないため。
- * 入力欄から足すときも、今見ているページの題も同じ）。
+ * 許す字と、その間の 1 つずつの U+0020 だけでできているか（先頭と末尾に空白は無い）。だめなら、chars（許す字でない字がある）か
+ * spaces（空白が続いている・先頭か末尾にある）。
+ * 絵文字に要る 3 つの字は、どの範囲にも無いが、決まった場所にだけ書ける：出し方を選ぶ字（U+FE0E・U+FE0F）は許す字の直後、
+ * ゼロ幅の接合子（U+200D）は、許す字の直後か、そういう出し方を選ぶ字の直後。
  */
-export function hasHidden(v: string): boolean {
+function textProblem(v: string): "chars" | "spaces" | undefined {
   const cs = [...v];
-  const visible = (i: number): boolean => i >= 0 && !isHiddenChar(cs[i]!);
-  return cs.some((c, i) => {
-    if (!isHiddenChar(c)) return false;
-    if (isEmojiSelector(c)) return !visible(i - 1);
-    if (c === "\u200d")
-      return !(
-        visible(i - 1) ||
-        (isEmojiSelector(cs[i - 1]) && visible(i - 2))
-      );
-    return true;
-  });
-}
-const bytes = (v: string): number => new TextEncoder().encode(v).length;
-
-/** 登録してよい URL か（http と https だけ。open_url.rs の parse_url と同じ決まり）。だめなら理由。v は前後の空白を除いたもの。 */
-export function urlProblem(v: string): string | undefined {
-  if (hasControl(v)) return T("workspaceContext.err.control");
-  if (hasHidden(v)) return T("workspaceContext.err.hidden");
-  if (bytes(v) > MAX_BYTES) return T("workspaceContext.err.long");
-  let u: URL;
-  try {
-    u = new URL(v);
-  } catch {
-    return T("workspaceContext.err.url");
+  let spaces = false;
+  for (const [i, c] of cs.entries()) {
+    if (c === " ") {
+      spaces ||= i === 0 || i === cs.length - 1 || cs[i - 1] === " ";
+    } else if (isEmojiSelector(c)) {
+      if (!isAllowed(cs[i - 1])) return "chars";
+    } else if (c === "\u200d") {
+      if (
+        !isAllowed(cs[i - 1]) &&
+        !(isEmojiSelector(cs[i - 1]) && isAllowed(cs[i - 2]))
+      )
+        return "chars";
+    } else if (!isAllowed(c)) return "chars";
   }
-  if ((u.protocol !== "http:" && u.protocol !== "https:") || !u.hostname)
-    return T("workspaceContext.err.url");
-  if (u.username !== "" || u.password !== "")
-    return T("workspaceContext.err.userinfo");
-  return undefined;
+  return spaces ? "spaces" : undefined;
 }
 
-/** 登録してよいパスか（絶対パスか、~・~/…。相対パスと ~user の形は断る）。だめなら理由。v は前後の空白を除いたもの。 */
-export function pathProblem(v: string): string | undefined {
-  if (hasControl(v)) return T("workspaceContext.err.control");
-  if (hasHidden(v)) return T("workspaceContext.err.hidden");
-  if (bytes(v) > MAX_BYTES) return T("workspaceContext.err.long");
-  if (v.startsWith("/") || v === "~" || v.startsWith("~/")) return undefined;
-  return T("workspaceContext.err.path");
+/**
+ * 値が正しい形でない理由（殻の context_rule.rs の Problem と同じ名前。殻が直せなかったときも、これで答える）。
+ */
+export type Problem =
+  | "url"
+  | "userinfo"
+  | "path"
+  | "chars"
+  | "spaces"
+  | "long"
+  | "titleLong"
+  | "form";
+
+/** 理由を、人に出す文にする。 */
+export function problemText(p: Problem): string {
+  switch (p) {
+    case "url":
+      return T("workspaceContext.err.url");
+    case "userinfo":
+      return T("workspaceContext.err.userinfo");
+    case "path":
+      return T("workspaceContext.err.path");
+    case "chars":
+      return T("workspaceContext.err.chars");
+    case "spaces":
+      return T("workspaceContext.err.spaces");
+    case "long":
+      return T("workspaceContext.err.long");
+    case "titleLong":
+      return T("workspaceContext.err.titleLong", { max: MAX_TITLE });
+    case "form":
+      return T("workspaceContext.err.form");
+  }
 }
 
-/** 付けてよい題か。だめなら理由。v は前後の空白を除いたもの。 */
-export function titleProblem(v: string): string | undefined {
-  if (hasControl(v)) return T("workspaceContext.err.control");
-  if (hasHidden(v)) return T("workspaceContext.err.hidden");
-  if ([...v].length > MAX_TITLE)
-    return T("workspaceContext.err.titleLong", { max: MAX_TITLE });
-  return undefined;
+const PROBLEMS: readonly string[] = [
+  "url",
+  "userinfo",
+  "path",
+  "chars",
+  "spaces",
+  "long",
+  "titleLong",
+  "form",
+] satisfies Problem[];
+
+function urlShape(v: string): Problem | undefined {
+  if (bytes(v) > LIMITS.urlBytes) return "long";
+  if (!/^[\x21-\x7e]*$/.test(v)) return "chars";
+  const host = /^https?:\/\/([^/?#\\]*)/.exec(v)?.[1];
+  if (host === undefined || host === "") return "url";
+  return host.includes("@") ? "userinfo" : undefined;
+}
+
+function pathShape(v: string): Problem | undefined {
+  if (!(v.startsWith("/") || v === "~" || v.startsWith("~/"))) return "path";
+  return textProblem(v) ?? (bytes(v) > LIMITS.pathBytes ? "long" : undefined);
+}
+
+function titleShape(v: string): Problem | undefined {
+  return (
+    textProblem(v) ?? ([...v].length > MAX_TITLE ? "titleLong" : undefined)
+  );
+}
+
+const told = (p: Problem | undefined): string | undefined =>
+  p === undefined ? undefined : problemText(p);
+
+/**
+ * URL が、字の決まりに合わなければ理由：ASCII の見える字（U+0021〜U+007E）だけ、小文字の http:// か https:// で始まり、
+ * ホストの部分（次の `/`・`?`・`#`・`\` まで）が空でなく、`@` が無い（ユーザー名とパスワードが無い）。
+ * 読んで書き戻した形（href）と同じかは、殻だけが確かめる（覚えるとき。ここは、字の決まりだけ）。
+ */
+export const urlProblem = (v: string): string | undefined => told(urlShape(v));
+
+/**
+ * パスが正しい形でなければ理由：絶対パスか ~・~/…（相対パスと ~user の形は断る）で、許す字と 1 つずつの空白だけ、末尾に空白は無い。
+ */
+export const pathProblem = (v: string): string | undefined =>
+  told(pathShape(v));
+
+/** 題が正しい形でなければ理由（空の題は正しい形）。 */
+export const titleProblem = (v: string): string | undefined =>
+  told(titleShape(v));
+
+/**
+ * 名前（Machine・Terminal tab・ワークスペース）が、出してよい形か（題と同じ字と空白の決まり。空の名前も形は正しい）。
+ */
+export const isShownName = (v: string): boolean =>
+  textProblem(v) === undefined && bytes(v) <= LIMITS.nameBytes;
+
+/**
+ * 殻が項目を直した答え（workspace_context.rs の Fixed）を読む。直した項目か、直せなかった理由（人に出す文）。
+ * 形の違う答えは、理由にする。直した項目は、ここの判定にもう一度通す（殻と画面の決まりが食い違ったら、覚えない側に倒す）。
+ */
+export function fixedFrom(
+  v: unknown,
+): { item: ContextItem } | { error: string } {
+  if (typeof v === "object" && v !== null) {
+    const { item, problem } = v as Record<string, unknown>;
+    if (typeof problem === "string" && PROBLEMS.includes(problem))
+      return { error: problemText(problem as Problem) };
+    const got = itemFromLoaded(item);
+    if (got) {
+      const bad =
+        (got.kind === "url"
+          ? urlProblem(got.url)
+          : got.kind === "path"
+            ? (pathProblem(got.path) ??
+              (got.machine !== "" && isShownName(got.machine)
+                ? undefined
+                : problemText("form")))
+            : undefined) ?? titleProblem(got.title);
+      return bad === undefined ? { item: got } : { error: bad };
+    }
+  }
+  return { error: T("workspaceContext.err.fixAnswer") };
 }
 
 /** 入力欄に打ったものが、URL か、パスか（`/` か `~` で始まればパス。ほかは URL として確かめる）。 */
@@ -203,6 +303,8 @@ export function kindOfEntry(text: string): "url" | "path" {
 /**
  * 一覧の Dialog の入力欄に打ったもの（URL かパス・題・パスのマシン）から、項目を作る。登録できなければ理由。
  * machine は、パスのときだけ使う（選んでいなければ undefined）。
+ * URL かパスは、前後の空白を削る（人が打ったものなので）。題は打ったまま。正しい形かを確かめ、直すのは殻（store.ts の fix。
+ * URL は読んで書き戻した形に、題は空白をそろえる。パスは直さず、正しい形でなければ断る）。
  */
 export function itemFromEntry(
   text: string,
@@ -210,17 +312,10 @@ export function itemFromEntry(
   machine: string | undefined,
 ): { item: ContextItem } | { error: string } {
   const v = text.trim();
-  const t = title.trim();
   if (v === "") return { error: T("workspaceContext.err.empty") };
-  const badTitle = titleProblem(t);
-  if (kindOfEntry(v) === "url") {
-    const bad = urlProblem(v) ?? badTitle;
-    return bad ? { error: bad } : { item: { kind: "url", url: v, title: t } };
-  }
-  const bad = pathProblem(v) ?? badTitle;
-  if (bad) return { error: bad };
+  if (kindOfEntry(v) === "url") return { item: { kind: "url", url: v, title } };
   if (!machine) return { error: T("workspaceContext.err.noMachine") };
-  return { item: { kind: "path", machine, path: v, title: t } };
+  return { item: { kind: "path", machine, path: v, title } };
 }
 
 /**
@@ -234,13 +329,13 @@ export type Seen =
   | { kind: "pane"; machine: string; cwd: string };
 
 /**
- * 今見ているものから、項目を作る。登録できなければ理由（登録しない）。
+ * 今見ているものから、項目を作る。登録できなければ理由（登録しない）。値は見たままで、正しい形かを確かめ、直すのは殻
+ * （store.ts の fixSeen。URL は読んで書き戻した形に、ページの題は空白をそろえる）。
  * - シークレットのタブの URL は登録しない（閉じると消えるはずのものを、ファイルに残さない）。
- * - URL は、入力欄から足すときと同じ検査（http・https、制御文字・見えない字、長さ、ユーザー名とパスワードが無い）。
- * - ページの題は、検査（制御文字・見えない字・長さ）に通らなければ付けない（題は無くてもよく、通らない題は覚えない）。
- *   付けるときは、ページから取った題の印（titleFrom: "page"）を付ける。
+ * - ページの題には、ページから取った題の印（titleFrom: "page"）を付ける。正しい形に直せない題は、殻に直してもらうときに外す
+ *   （題は無くてもよく、直せない題は覚えない）。
  * - 作業ディレクトリは、絶対パスだけ（kisui serve は OS から読んだ絶対パスを答える。~ で始まる答えは、ホームに直すと別の
- *   フォルダになるので受けない）。パスの検査（制御文字・見えない字・長さ）にも通す。題は付けない。
+ *   フォルダになるので受けない）。題は付けない。
  */
 export function itemFromSeen(
   seen: Seen,
@@ -249,25 +344,24 @@ export function itemFromSeen(
     if (seen.incognito) return { error: T("workspaceContext.err.private") };
     const url = seen.url.trim();
     if (url === "") return { error: T("workspaceContext.err.noPage") };
-    const bad = urlProblem(url);
-    if (bad) return { error: bad };
-    const t = seen.title.trim();
-    const title = titleProblem(t) ? "" : t;
     // ページの題は利用者が付けたものではないので、出どころの印を付ける（読む側が見分けられるように）
     return {
       item:
-        title === ""
-          ? { kind: "url", url, title }
-          : { kind: "url", url, title, titleFrom: "page" },
+        seen.title.trim() === ""
+          ? { kind: "url", url, title: "" }
+          : { kind: "url", url, title: seen.title, titleFrom: "page" },
     };
   }
   const path = seen.cwd;
-  const bad =
-    pathProblem(path) ??
-    (path.startsWith("/") ? undefined : T("workspaceContext.err.path"));
-  if (bad) return { error: bad };
+  if (!path.startsWith("/")) return { error: T("workspaceContext.err.path") };
   if (!seen.machine) return { error: T("workspaceContext.err.noMachine") };
   return { item: { kind: "path", machine: seen.machine, path, title: "" } };
+}
+
+/** 項目の題（と、その出どころの印）を外したもの。 */
+export function untitled(item: ContextItem): ContextItem {
+  if (item.kind === "url") return { kind: "url", url: item.url, title: "" };
+  return { ...item, title: "" };
 }
 
 /**
@@ -332,21 +426,18 @@ export function replaceItem(
   return { list: list.map((x, i) => (i === at ? next : x)) };
 }
 
-/** 項目 item の題を title に替えたもの（メモの `e` で題を直す）。題が使えなければ理由。 */
+/** 項目 item の題を title に替えたもの（メモの `e` で題を直す）。題は打ったままで、正しい形に直すのは殻（store.ts の fix）。 */
 export function retitled(
   item: ContextItem,
   title: string,
-): { item: ContextItem } | { error: string } {
-  const t = title.trim();
-  const bad = titleProblem(t);
-  if (bad) return { error: bad };
+): { item: ContextItem } {
   if (item.kind === "url") {
     // 題を替えたら、利用者が付けた題なので、ページから取った題の印を外す（変えなければ残す）
     return {
-      item: keepTitleFrom(item, { kind: "url", url: item.url, title: t }),
+      item: keepTitleFrom(item, { kind: "url", url: item.url, title }),
     };
   }
-  return { item: { ...item, title: t } };
+  return { item: { ...item, title } };
 }
 
 /** item と同じものを消す。 */
@@ -374,7 +465,7 @@ function itemFromLoaded(v: unknown): ContextItem | undefined {
     const { titleFrom } = v as Record<string, unknown>;
     if (titleFrom === undefined) return { kind, url, title: t };
     // 印は、題があるときの "page" だけを受ける。ほかの印の付いた題は、出どころが分からないので捨てる
-    // （殻の workspace_context.rs の loadable と同じ決まり）
+    // （殻の workspace_context.rs の fix と同じ決まり）
     return titleFrom === "page" && t !== ""
       ? { kind, url, title: t, titleFrom }
       : { kind, url, title: "" };
@@ -391,7 +482,7 @@ function itemFromLoaded(v: unknown): ContextItem | undefined {
 }
 
 /** 殻が読んだもの（ワークスペースの id → 項目）。形の違うもの・同じものの 2 つ目は捨てる。 */
-export function fromLoaded(v: unknown): Record<string, ContextItem[]> {
+function workspacesFrom(v: unknown): Record<string, ContextItem[]> {
   const out: Record<string, ContextItem[]> = {};
   if (typeof v !== "object" || v === null || Array.isArray(v)) return out;
   for (const [id, raw] of Object.entries(v as Record<string, unknown>)) {
@@ -404,6 +495,57 @@ export function fromLoaded(v: unknown): Record<string, ContextItem[]> {
     if (items.length > 0) out[id] = items.slice(0, MAX_ITEMS);
   }
   return out;
+}
+
+/**
+ * 殻が、覚えたファイルを読むとき・覚えるときに片付けた数（workspace_context.rs の TidyReport）。覚えたファイルに、今の決まりに
+ * 合わない値があったとき（前の版が覚えたもの・手で書き換えたもの）に、殻が直し、直せないものは外して控えのファイルに書く。
+ */
+export interface TidyReport {
+  /** 直した項目の数（URL を読んで書き戻した形にした・題の空白をそろえた） */
+  fixed: number;
+  /** 項目ごと外した数 */
+  dropped: number;
+  /** 題だけを外した数（項目は残した） */
+  untitled: number;
+  /** 外したものを、元の値のまま書いた控えのファイル（外したものが無ければ undefined） */
+  droppedFile: string | undefined;
+}
+
+/** 殻の答えから、片付けた数を読む（形の違うものは 0）。 */
+export function tidyFrom(v: unknown): TidyReport {
+  const o = (typeof v === "object" && v !== null ? v : {}) as Record<
+    string,
+    unknown
+  >;
+  const n = (x: unknown): number =>
+    typeof x === "number" && Number.isSafeInteger(x) && x > 0 ? x : 0;
+  return {
+    fixed: n(o.fixed),
+    dropped: n(o.dropped),
+    untitled: n(o.untitled),
+    droppedFile: typeof o.droppedFile === "string" ? o.droppedFile : undefined,
+  };
+}
+
+/**
+ * 殻が読んだもの（workspace_context.rs の Loaded）：片付けたあとの一覧（ワークスペースの id → 項目）、片付けた数、
+ * 片付けたものをまだファイルに書けていないか（pending。この間、殻は覚える頼みを断る）。
+ */
+export function fromLoaded(v: unknown): {
+  workspaces: Record<string, ContextItem[]>;
+  tidy: TidyReport;
+  pending: boolean;
+} {
+  const o = (typeof v === "object" && v !== null ? v : {}) as Record<
+    string,
+    unknown
+  >;
+  return {
+    workspaces: workspacesFrom(o.workspaces),
+    tidy: tidyFrom(v),
+    pending: o.pending === true,
+  };
 }
 
 /**

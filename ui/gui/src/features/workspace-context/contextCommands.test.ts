@@ -18,12 +18,11 @@ import {
   contextInfo,
   contextInfos,
   createContextCommands,
-  hasUnsafeChar,
   MAX_ASKING_PER_MACHINE,
   type ContextAddOutput,
   type ContextOutput,
 } from "./contextCommands.ts";
-import type { ContextItem } from "./items.ts";
+import { isShownName, type ContextItem } from "./items.ts";
 import type { AddResult } from "./store.ts";
 
 // shared に手元の PC と dev の Terminal tab、localonly に手元の PC の Terminal tab だけ、devonly に dev の Terminal tab だけ、
@@ -93,6 +92,8 @@ function setup(
     added?: AddResult | Error;
     /** 読んで返す項目（既定は saved） */
     items?: Record<string, ContextItem[]>;
+    /** 殻が項目を直した答え（既定は、そのまま） */
+    fix?: (item: ContextItem) => { item: ContextItem } | { error: string };
   } = {},
 ) {
   const read: string[] = [];
@@ -107,6 +108,7 @@ function setup(
       if (opts.fail) throw new Error("disk");
       return (opts.items ?? saved)[gid] ?? [];
     },
+    fix: async (item) => opts.fix?.(item) ?? { item },
     addTo: async (gid, item) => {
       addedTo.push({ gid, item });
       const r = opts.added ?? { status: "added" };
@@ -265,60 +267,6 @@ describe("workspace.context：出すもの", () => {
     machine,
     path: p,
     title,
-  });
-
-  it("制御文字と、文字の向きを変える文字を見分ける", () => {
-    for (const c of [
-      "\u0000",
-      "\u0007",
-      "\t",
-      "\n",
-      "\r",
-      "\u001b",
-      "\u007f",
-      "\u0080",
-      "\u009b",
-      "\u009f",
-      "\u202a",
-      "\u202e",
-      "\u2066",
-      "\u2069",
-      // 見えない字（書式の字 Cf・行と段落の区切り Zl・Zp）
-      "\u00ad",
-      "\u061c",
-      "\u200b",
-      "\u200c",
-      "\u200e",
-      "\u200f",
-      "\u2028",
-      "\u2029",
-      "\u2060",
-      "\u206a",
-      "\ufeff",
-      "\u{e0001}",
-      "\u{e0041}",
-      "\u{e007f}",
-      // 既定で表示しない字
-      "\u034f",
-      "\u3164",
-      "\ufe00",
-      "\u{e0100}",
-      "\u{e0000}",
-      // 絵文字に要る字も、見える字の直後でなければ出さない
-      "\u200d\u200d",
-      "\ufe0f\ufe0f",
-    ])
-      assert.equal(hasUnsafeChar(`a${c}b`), true, JSON.stringify(c));
-    // 絵文字に要る字（U+200D・U+FE0F）は、見える字の直後なら出せる
-    for (const s of [
-      "",
-      "abc",
-      "日本語 の題",
-      "\u00a0",
-      "👩\u200d💻",
-      "❤\ufe0f",
-    ])
-      assert.equal(hasUnsafeChar(s), false, JSON.stringify(s));
   });
 
   it("題・URL・パス・Machine の名前に、出してはいけない字を含む項目は出さない", () => {
@@ -505,17 +453,18 @@ describe("workspace.context.add：検査", () => {
         "dev-vm",
       ),
       {
+        // 題は頼まれたまま（正しい形に直すのは殻）
         item: {
           kind: "path",
           machine: "dev-vm",
           path: "/srv/app",
-          title: "app",
+          title: " app ",
         },
       },
     );
   });
 
-  it("パスの前後の空白は削らない（名前のうち。削ると別のフォルダになる）。URL の前後の空白は削る", () => {
+  it("値は頼まれたまま（前後の空白も削らない。正しい形かを確かめ、直すのは殻）", () => {
     assert.deepEqual(
       contextAddItem({ kind: "path", value: "/tmp/project " }, LOCAL),
       {
@@ -527,14 +476,45 @@ describe("workspace.context.add：検査", () => {
         },
       },
     );
-    // 空白で始まるものは絶対パスではないので断る
-    assert.ok(
-      "error" in contextAddItem({ kind: "path", value: " /tmp/p" }, LOCAL),
-    );
     assert.deepEqual(
       contextAddItem({ kind: "url", value: " https://example.com/ " }, LOCAL),
-      { item: { kind: "url", url: "https://example.com/", title: "" } },
+      { item: { kind: "url", url: " https://example.com/ ", title: "" } },
     );
+    assert.ok("error" in contextAddItem({ kind: "url", value: "  " }, LOCAL));
+  });
+
+  it("殻が直せないものは、人に聞かずに断る", async () => {
+    const { add, asked, addedTo } = setup({
+      answer: true,
+      fix: () => ({ error: "not in the right form" }),
+    });
+    await rejectsWith(
+      add(LOCAL, "wlocal", { kind: "url", value: "https://example.com/new" }),
+      /not in the right form/,
+    );
+    assert.equal(asked.length, 0);
+    assert.deepEqual(addedTo, []);
+  });
+
+  it("人に見せるのも、覚えるのも、殻が直した項目", async () => {
+    const fixed: ContextItem = {
+      kind: "url",
+      url: "https://example.com/new",
+      title: "a b",
+    };
+    const { add, asked, addedTo } = setup({
+      answer: true,
+      fix: () => ({ item: fixed }),
+    });
+    const out = await add(LOCAL, "wlocal", {
+      kind: "url",
+      value: "https://EXAMPLE.com/new",
+      title: " a  b ",
+    });
+    const shown = { kind: "url", title: "a b", url: "https://example.com/new" };
+    assert.deepEqual(asked[0]?.item, shown);
+    assert.deepEqual(addedTo, [{ gid: SHARED, item: fixed }]);
+    assert.deepEqual(out.item, shown);
   });
 });
 
@@ -598,6 +578,7 @@ describe("workspace.context.add：人に聞く", () => {
       sessions: { machines: () => machines },
       gws: () => odd,
       itemsOf: async () => [],
+      fix: async (item) => ({ item }),
       addTo: async () => ({ status: "added" }),
       ask: (a) => {
         asked.push(a);
@@ -639,6 +620,7 @@ describe("workspace.context.add：人に聞く", () => {
         ],
       }),
       itemsOf: async () => [],
+      fix: async (item) => ({ item }),
       addTo: async () => ({ status: "added" }),
       ask: (a) => {
         asked.push(a);
@@ -660,7 +642,7 @@ describe("workspace.context.add：人に聞く", () => {
       WindowCommandError,
     );
     assert.equal(asked.length, 1);
-    assert.equal(hasUnsafeChar(asked[0]!.tab), false);
+    assert.ok(isShownName(asked[0]!.tab));
     assert.notEqual(asked[0]!.tab, bad);
   });
 
@@ -790,6 +772,7 @@ describe("workspace.context.add：人に聞く", () => {
       sessions: { machines: () => machines },
       gws: () => now,
       itemsOf: async () => [],
+      fix: async (item) => ({ item }),
       addTo: async (gid) => {
         added.push(gid);
         return { status: "added" };
@@ -921,7 +904,12 @@ describe("ソースに、文字の向きを変える文字そのものを書か�
       "addPrompt.test.ts",
     ]) {
       const text = await readFile(new URL(f, import.meta.url), "utf8");
-      assert.equal(hasUnsafeChar(text.replaceAll("\n", "")), false, f);
+      // 制御文字（改行のほか）・書式の字（文字の向きを変える字・ゼロ幅の字）・行と段落の区切り
+      assert.doesNotMatch(
+        text.replaceAll("\n", ""),
+        /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u,
+        f,
+      );
     }
   });
 });

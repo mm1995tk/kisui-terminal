@@ -671,6 +671,7 @@ export function createFeatures(deps: {
       gws: workspaces.gws,
       itemsOf: (gid) => workspaceContext.itemsOf(gid),
       addTo: (gid, item) => workspaceContext.addTo(gid, item),
+      fix: (item) => workspaceContext.fix(item),
       ask: askContextAdd,
       machineLabel: (target) => sessions.labelOf(target),
       // 頼んだ Machine の Terminal tab から探す（手元の PC の Pane も、リモートの Machine の Pane も頼める）

@@ -14,6 +14,7 @@ import type { ReportProblem } from "../problem.ts";
 import {
   addItem,
   cannotDo,
+  fixedFrom,
   fromLoaded,
   itemFromSeen,
   itemText,
@@ -24,20 +25,34 @@ import {
   replaceItem,
   retitled,
   sameItem,
+  tidyFrom,
+  untitled,
   type ContextAction,
   type ContextItem,
   type ContextMachine,
   type ContextOpen,
   type Seen,
+  type TidyReport,
   urlProblem,
 } from "./items.ts";
 
 /** 殻に頼むこと（本物は infrastructure/tauri/workspaceContext.ts）。 */
 export interface WorkspaceContextOs {
-  /** 覚えた Workspace context（ワークスペースの id → 項目）。形は fromLoaded が確かめる */
+  /**
+   * 覚えた Workspace context（片付けたあとの一覧と、片付けた数。workspace_context.rs の Loaded）。形は fromLoaded が確かめる。
+   * 覚えたファイルに、今の決まりに合わない値があれば、殻が直し、直せないものは外して控えのファイルに書く
+   */
   load(): Promise<unknown>;
-  /** ワークスペース workspace の項目を丸ごと置き換えて覚える（空なら、そのワークスペースの分を消す）。登録できないものがあれば断る */
-  save(workspace: string, items: readonly ContextItem[]): Promise<void>;
+  /**
+   * ワークスペース workspace の項目を丸ごと置き換えて覚える（空なら、そのワークスペースの分を消す）。正しい形でないものがあれば断る
+   * （殻は、ここでは直さない）。答えは、覚える前に読んだファイルを片付けた数（形は tidyFrom が確かめる）
+   */
+  save(workspace: string, items: readonly ContextItem[]): Promise<unknown>;
+  /**
+   * 項目を正しい形に直す（URL を読んで書き戻した形にする・題の空白をそろえる。何も覚えない）。答えは、直した項目か、
+   * 直せない理由（workspace_context.rs の Fixed。形は fixedFrom が確かめる）
+   */
+  fix(item: ContextItem): Promise<unknown>;
   /**
    * メモ id を書く（edit）・プレビューする（preview）のに、手元のマシンのペインで動かすもの（#612）。形は memoOpenFrom が確かめる。
    * id が覚えたものに無い・ファイルが確かめに通らなければ断る
@@ -77,6 +92,9 @@ interface AddHad {
   status: "had";
   item: ContextItem;
 }
+
+/** 足した・直した結果（add・replace）。item は覚えた項目（殻が直したあとの値）、error は覚えられなかった理由。 */
+export type Saved = { item: ContextItem } | { error: string };
 
 /** createWorkspaceContext が返す持ち物。 */
 export type WorkspaceContext = ReturnType<typeof createWorkspaceContext>;
@@ -167,6 +185,31 @@ export function createWorkspaceContext(deps: {
   /** 書き換えた回数（change のたびに進む）。読んでいる間に書き換えたかを、read が見分ける */
   let edits = 0;
 
+  /** 片付けがまだファイルに書けていないことを、もう知らせたか（読むたびに知らせない） */
+  let toldPending = false;
+
+  /**
+   * 殻が覚えたファイルを片付けて、外したもの（項目ごと・題だけ）があれば、利用者に右下の知らせで伝える（外した数と、元の値を書いた控えのファイル）。
+   * 外した値そのものは出さない（出してはいけない字を含むことがあるため）。直しただけ（何も外していない）なら知らせない。
+   * 片付けは、殻がファイルに書けたら 1 回で済む（次に読むときは、数が 0）。書けていない間（pending）は、読むたびに同じ数が
+   * 返るので、1 回だけ知らせる。
+   */
+  function tell(t: TidyReport, pending: boolean) {
+    if (t.dropped + t.untitled === 0) return;
+    if (pending && toldPending) return;
+    toldPending = pending;
+    const counts = { dropped: t.dropped, untitled: t.untitled };
+    setFocusError({
+      title: T("workspaceContext.tidied.title"),
+      error: pending
+        ? T("workspaceContext.tidied.pending", counts)
+        : T("workspaceContext.tidied.done", {
+            ...counts,
+            file: t.droppedFile ?? "",
+          }),
+    });
+  }
+
   /**
    * 覚えているものを読む（一覧を開くたび。読めなければ前のまま）。
    * 読んでいる間に書き換えていたら（足した・消した）、読んだものは書き換える前のものなので捨て、今の一覧を返す
@@ -177,11 +220,12 @@ export function createWorkspaceContext(deps: {
     return os.load().then(
       (v) => {
         setFailed(false);
+        const loaded = fromLoaded(v);
+        tell(loaded.tidy, loaded.pending);
         const now = untrack(all);
         if (at !== edits && now) return now;
-        const loaded = fromLoaded(v);
-        setAll(loaded);
-        return loaded;
+        setAll(loaded.workspaces);
+        return loaded.workspaces;
       },
       (e: unknown) => {
         console.warn("workspace context:", e);
@@ -189,6 +233,33 @@ export function createWorkspaceContext(deps: {
         throw e;
       },
     );
+  }
+
+  /**
+   * 項目を、殻に正しい形に直してもらう（URL は読んで書き戻した形に、題は空白をそろえる。パスは直さない）。直せなければ理由。
+   * 足す・直す項目は、どれもここを通してから、人に見せて覚える（見せる値と覚える値を、同じ文字列にする）。
+   */
+  async function fix(
+    item: ContextItem,
+  ): Promise<{ item: ContextItem } | { error: string }> {
+    try {
+      return fixedFrom(await os.fix(item));
+    } catch (e) {
+      return { error: T("workspaceContext.err.fix", { error: text(e) }) };
+    }
+  }
+
+  /**
+   * 今見ているものから作った項目を直す。ページから取った題が直せなければ、題を外して登録する（題は無くてもよく、ページが決めた
+   * 文なので、直せない題は覚えない）。URL かパスが直せなければ理由。
+   */
+  async function fixSeen(
+    item: ContextItem,
+  ): Promise<{ item: ContextItem } | { error: string }> {
+    const made = await fix(item);
+    if (!("error" in made) || item.title === "") return made;
+    const bare = await fix(untitled(item));
+    return "error" in bare ? made : bare;
   }
 
   /** 前の書き換え（足す・消す）が済むのを待つ列 */
@@ -217,9 +288,11 @@ export function createWorkspaceContext(deps: {
     else delete now[gid];
     setAll(now);
     try {
-      await os.save(gid, next);
+      const told = tidyFrom(await os.save(gid, next));
       // 覚えている間に読み直しが届いていても、覚えたものを出す
       setAll(now);
+      // 覚える前に殻が片付けたもの（読んだときに書けなかった分）があれば、知らせる
+      tell(told, false);
     } catch (e) {
       setAll(prev);
       throw e;
@@ -256,7 +329,7 @@ export function createWorkspaceContext(deps: {
    * ワークスペース gid に、項目を足して覚える（一番下に）。もう登録してあれば、書き換えずに had と、登録してある項目を返す
    * （題も上書きしない。答える側が、覚えていない題を見せないように）。
    * 上限を超えるなら、足さずに理由。読めていなければ、先に読んでから足す（読めない・覚えられなければ投げる）。
-   * リーダーの `R`（addCurrent）と `kisui workspace context add`（contextCommands.ts）が使う。
+   * リーダーの `R`（addCurrent）と `kisui workspace context add`（contextCommands.ts）が使う。item は、殻に直してもらったもの（fix）。
    */
   function addTo(gid: string, item: ContextItem): Promise<AddResult> {
     return inTurn(async (): Promise<AddResult> => {
@@ -301,7 +374,12 @@ export function createWorkspaceContext(deps: {
         return;
       }
     }
-    const made = itemFromSeen(seen);
+    const raw = itemFromSeen(seen);
+    if ("error" in raw) {
+      deps.cannot(title, raw.error);
+      return;
+    }
+    const made = await fixSeen(raw.item);
     if ("error" in made) {
       deps.cannot(title, made.error);
       return;
@@ -326,45 +404,51 @@ export function createWorkspaceContext(deps: {
   }
 
   /**
-   * 出しているワークスペースに、項目を足して覚える。足せなければ、その理由を返す（足せたら undefined）。
+   * 出しているワークスペースに、項目を足して覚える（殻に直してもらった値を覚える）。足せなければ、その理由を返す。
+   * 足せたら、覚えた項目を返す。
    * 読めていなければ、先に読んでから足す（覚えていたものを消さないため。読めなければ足さない）。
    */
-  async function add(item: ContextItem): Promise<string | undefined> {
+  async function add(item: ContextItem): Promise<Saved | undefined> {
     const d = untrack(dialog);
     if (!d) return undefined;
+    const made = await fix(item);
+    if ("error" in made) return made;
     try {
       return await inTurn(async () => {
         const loaded = untrack(all) ?? (await read());
-        const next = addItem(loaded[d.id] ?? [], item);
-        if ("error" in next) return next.error;
+        const next = addItem(loaded[d.id] ?? [], made.item);
+        if ("error" in next) return next;
         await change(d.id, next.list);
-        return undefined;
+        return made;
       });
     } catch (e) {
-      return T("workspaceContext.err.save", { error: text(e) });
+      return { error: T("workspaceContext.err.save", { error: text(e) }) };
     }
   }
 
   /**
-   * 出しているワークスペースの項目 old を next に置き換えて覚える（一覧の `e`。場所は変えない）。
+   * 出しているワークスペースの項目 old を next に置き換えて覚える（一覧の `e`。場所は変えない。殻に直してもらった値を覚える）。
    * 置き換えられなければ、その理由を返す（old がもう無い・next がほかの項目と同じものを指す・覚えられない）。
+   * 置き換えたら、覚えた項目を返す。
    * 直すのは一覧の Dialog からだけ（人が自分で打ったもの）。`kisui workspace context add` には直す頼みを作らない。
    */
   async function replace(
     old: ContextItem,
     next: ContextItem,
-  ): Promise<string | undefined> {
+  ): Promise<Saved | undefined> {
     const d = untrack(dialog);
     if (!d || !untrack(all)) return undefined;
+    const made = await fix(next);
+    if ("error" in made) return made;
     try {
       return await inTurn(async () => {
-        const r = replaceItem((untrack(all) ?? {})[d.id] ?? [], old, next);
-        if ("error" in r) return r.error;
+        const r = replaceItem((untrack(all) ?? {})[d.id] ?? [], old, made.item);
+        if ("error" in r) return r;
         await change(d.id, r.list);
-        return undefined;
+        return made;
       });
     } catch (e) {
-      return T("workspaceContext.err.save", { error: text(e) });
+      return { error: T("workspaceContext.err.save", { error: text(e) }) };
     }
   }
 
@@ -465,6 +549,7 @@ export function createWorkspaceContext(deps: {
     closeDialog,
     add,
     addTo,
+    fix,
     /**
      * ワークスペース gid の項目を、覚えているファイルから読み直して返す（`kisui workspace context`。contextCommands.ts）。
      * 書き換え（足す・消す）の途中なら、済むのを待ってから読む。読めなければ断る（前に読んだものでは答えない）。
@@ -477,11 +562,10 @@ export function createWorkspaceContext(deps: {
      * 足せなければ、その理由を返す。足せたが書き始められなければ、その理由を返す（メモは一覧に残る）。
      */
     async addMemo(title: string): Promise<string | undefined> {
-      const made = memoFromEntry(title);
-      if ("error" in made) return made.error;
       const at = shown;
-      const why = await add(made.item);
-      if (why) return why;
+      const made = await add(memoFromEntry(title).item);
+      if (!made) return undefined;
+      if ("error" in made) return made.error;
       // 覚える間に Dialog が閉じた（開き直した）なら、書き始めない（あとで開いたワークスペースで開かないため。メモは一覧に残る）
       if (shown !== at) return undefined;
       // ほかのメモを開く答えを待っていた（busy）ときは、足したメモは一覧に残るので、入力欄は閉じる（もう一度 Enter で足し直させない）
@@ -499,9 +583,12 @@ export function createWorkspaceContext(deps: {
       title: string,
     ): Promise<string | undefined> {
       if (item.kind !== "memo") return undefined;
-      const made = retitled(item, title);
-      if ("error" in made) return made.error;
+      // 比べる前に、題を殻に直してもらう（空白をそろえただけの題を、変えた題として覚え直さない）
       const at = shown;
+      const made = await fix(retitled(item, title).item);
+      if ("error" in made) return made.error;
+      // 殻の答えを待つ間に Dialog が閉じた（開き直した）なら、覚えも書き始めもしない（あとで開いた Dialog のものとして扱わないため）
+      if (shown !== at) return undefined;
       // 比べるのは、今覚えているメモの題（題を覚えたあとに書き始められず、もう一度 Enter を押したとき、
       // 入力欄を開いたときの題と比べると、元の題に戻した題を覚えずに書き始めてしまう）
       const d = untrack(dialog);
@@ -511,7 +598,7 @@ export function createWorkspaceContext(deps: {
         ) ?? item;
       if (made.item.title !== now.title) {
         const why = await replace(now, made.item);
-        if (why) return why;
+        if (why && "error" in why) return why.error;
       }
       // 覚える間に Dialog が閉じた（開き直した）なら、書き始めない（あとで開いた Dialog を閉じたり、
       // 前のワークスペースにタブを足したりしないため）
