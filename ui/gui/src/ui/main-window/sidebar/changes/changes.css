@@ -103,6 +103,13 @@
   stroke: var(--gh-text-dim);
   stroke-width: 1.6;
 }
+/* ファイルの行は名前のあとを空け、◆n・+n・-n・印を右端に寄せる（数が縦にそろう） */
+.changes-row[data-kind="file"] .changes-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: none;
+  margin-right: auto;
+}
 .changes-dircount {
   flex: none;
   font-size: 11px;
@@ -136,7 +143,6 @@
 .changes-mark {
   flex: none;
   width: 14px;
-  margin-left: auto;
   text-align: center;
 }
 

@@ -5,7 +5,7 @@ import { Show, type JSX } from "solid-js";
 import type { ChangeEntry } from "../../../../features/changes/model.ts";
 
 /**
- * CHANGES の木の 1 行：フォルダ（開閉の矢印・名前・中のファイルの数）か、変更のあるファイル（名前・PR モードだけ viewed のチェックボックス・Mark があればその数 ◆n・+n・-n・印 M/A/D/R/B）。
+ * CHANGES の木の 1 行：フォルダ（開閉の矢印・名前・中のファイルの数）か、変更のあるファイル（PR モードだけ viewed のチェックボックス・名前・右に寄せて Mark があればその数 ◆n・+n・-n・印 M/A/D/R/B）。
  * aria-selected は shj が今差分を出しているファイルの行。data-holds は、閉じたフォルダの中にそのファイルがあるフォルダの行
  * （space E でキーを向ける先。changesRow が探す）。
  * onPress は行をクリックしたとき、onKeyDown は行にフォーカスがあるときのキー（割り当ては ChangesView が keys.ts で決める）。
@@ -50,6 +50,18 @@ export function ChangeTreeRow(props: {
           <path d={en().expanded ? "M4 6l4 4 4-4" : "M6 4l4 4-4 4"} />
         </svg>
       </Show>
+      {/* PR モードの viewed のチェックボックスは、ファイル名の前に置く */}
+      <Show when={r()?.viewed !== undefined}>
+        <span
+          class="changes-viewed"
+          role="checkbox"
+          aria-checked={r()?.viewed ? "true" : "false"}
+          aria-readonly="true"
+          aria-label={T("changes.viewed")}
+        >
+          {r()?.viewed ? "[x]" : "[ ]"}
+        </span>
+      </Show>
       <span class="changes-name">{en().name}</span>
       <Show when={en().kind === "dir"}>
         <span class="changes-dircount">{en().count}</span>
@@ -57,17 +69,6 @@ export function ChangeTreeRow(props: {
       <Show when={r()}>
         {(row) => (
           <>
-            <Show when={row().viewed !== undefined}>
-              <span
-                class="changes-viewed"
-                role="checkbox"
-                aria-checked={row().viewed ? "true" : "false"}
-                aria-readonly="true"
-                aria-label={T("changes.viewed")}
-              >
-                {row().viewed ? "[x]" : "[ ]"}
-              </span>
-            </Show>
             <Show when={row().marks > 0}>
               <span
                 class="changes-agent-marks"
