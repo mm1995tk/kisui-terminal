@@ -30,8 +30,8 @@ func gitCommand(args ...string) *exec.Cmd {
 	return exec.Command("git", append(append([]string{}, gitSafeConfig...), args...)...)
 }
 
-// command is the command name (git, gh, or another) with args to run in dir. In
-// a folder that is not trusted, git and gh run with its restriction (see
+// command is the command name (git, gh, glab, or another) with args to run in dir. In
+// a folder that is not trusted, git, gh and glab run with its restriction (see
 // restrictedArgs), or not at all (the error).
 func command(dir, name string, args ...string) (*exec.Cmd, error) {
 	r, restricted := restrictionOf(dir)

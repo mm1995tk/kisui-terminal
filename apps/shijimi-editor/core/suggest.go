@@ -337,7 +337,8 @@ func (a *Core) runSuggestion() []Effect {
 		return a.RunAgent(s.Kind, s.key, s.title, func() msg.Msg { return conflictPrompt(files) })
 	case sgCreatePR:
 		branch, base := a.Sg.repo.branch, a.Sg.repo.base
-		return a.RunAgent(s.Kind, s.key, s.title, func() msg.Msg { return createPRPrompt(branch, base) })
+		gitlab := prHostKindOf(a.Root) == hostGitLab
+		return a.RunAgent(s.Kind, s.key, s.title, func() msg.Msg { return createPRPrompt(branch, base, gitlab) })
 	case SgLSPErrors:
 		text := a.errorsText()
 		return a.RunAgent(s.Kind, s.key, s.title, func() msg.Msg { return lspPrompt(text) })
@@ -402,7 +403,12 @@ func conflictPrompt(files []string) msg.Msg {
 	return msg.Cat(parts...)
 }
 
-func createPRPrompt(branch, base string) msg.Msg {
+// createPRPrompt asks for a pull request of branch; on GitLab (gitlab) for a
+// merge request, made with glab.
+func createPRPrompt(branch, base string, gitlab bool) msg.Msg {
+	if gitlab {
+		return msg.T("sg.prompt.createmr", branch, base)
+	}
 	return msg.T("sg.prompt.createpr", branch, base)
 }
 

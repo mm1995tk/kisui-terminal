@@ -1,15 +1,20 @@
 package core
 
 import (
+	"maps"
+	"net/url"
+	"slices"
 	"strings"
+	"sync"
 	"time"
 
+	"github.com/mm1995tk/shijimi-editor/core/config"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
 // Pull requests and their reviews, as the editor sees them on any host. The
-// host (GitHub; see github.go) is behind prHost, and the rest of the editor
-// reaches it only through the functions of this file.
+// host (GitHub, see github.go; GitLab, see gitlab.go) is behind prHost, and
+// the rest of the editor reaches it only through the functions of this file.
 
 // prHost is the place the pull requests of one repository are kept, and what
 // the editor asks of it. A prHost is for one folder (prHostOf): its commands
@@ -43,14 +48,130 @@ type prHost interface {
 	// setViewed marks path of pr as viewed, or not viewed.
 	setViewed(pr *PrInfo, path string, viewed bool) error
 	// submitReview sends a review of pr with the pending threads. Nothing
-	// half-sent stays on the host when it fails.
+	// half-sent stays on the host when it fails. A review that went out
+	// whole, but not as event asked, gives a reviewSentBut.
 	submitReview(pr *PrInfo, event, body string, threads []*PrThread) error
 }
 
-// prHostOf is the host of the pull requests of the repository root is in.
-// GitHub is the only one.
+// reviewSentBut is the error of a review that was sent whole, but not as it
+// was asked for (GitLab can take the comments of a request for changes and
+// not the request). The review is on the host and is not to be sent again:
+// Msg is what to tell the user in place of the usual words.
+type reviewSentBut struct{ msg.Msg }
+
+func (e *reviewSentBut) Error() string { return e.Msg.String() }
+
+// prHostOf is the host of the pull requests of the repository root is in:
+// the kind of server its remote is on (prHostKindOf), GitHub when that is
+// not clear.
 func prHostOf(root string) prHost {
+	switch prHostKindOf(root) {
+	case hostGitLab:
+		return gitlabHost{root: root}
+	}
 	return githubHost{root: root}
+}
+
+// The kinds of server pull requests are kept on (config.PRHostKinds).
+const (
+	hostGitHub = "github"
+	hostGitLab = "gitlab"
+)
+
+// knownPRHosts are the hosts whose kind is known by their name.
+var knownPRHosts = map[string]string{
+	"github.com": hostGitHub,
+	"gitlab.com": hostGitLab,
+}
+
+// prSettings is what the user's settings and the build say about pull
+// requests: the kind of the hosts the user named ([pr.hosts]) and the folder
+// the editor keeps its own notes of pull requests in. They are the same for
+// every folder (the setting is read only from the user's own directory), so
+// they are kept here and not handed to every call of prHostOf.
+var prSettings struct {
+	sync.Mutex
+	hosts    map[string]string
+	stateDir string
+}
+
+// usePRSettings takes the settings of pull requests from cfg and o. It is
+// called whenever the settings are read.
+func usePRSettings(cfg *config.Config, o config.Options) {
+	dir, ok := stateDir(o)
+	if !ok {
+		dir = ""
+	}
+	prSettings.Lock()
+	defer prSettings.Unlock()
+	prSettings.hosts, prSettings.stateDir = maps.Clone(cfg.PR.Hosts), dir
+}
+
+// prHostKindOf is the kind of server the remote origin of the repository in
+// root is on. It is GitHub unless the host of the URL says otherwise, so a
+// URL the editor cannot read, a host it does not know (GitHub Enterprise, the
+// alias of an SSH host) and a folder without the remote stay with GitHub.
+func prHostKindOf(root string) string {
+	prSettings.Lock()
+	hosts := prSettings.hosts
+	prSettings.Unlock()
+	return prHostKind(remoteHost(originURL(root)), hosts)
+}
+
+// prHostKind is the kind of the server at host, with named the hosts the
+// user named: what the user says first, then the hosts known by name. Any
+// other is GitHub. A name that only looks like GitLab (gitlab.example.com) is
+// not taken as one: the URL is the repository's, not the user's, and the
+// kind chooses the command that is run there with the user's token.
+func prHostKind(host string, named map[string]string) string {
+	if host == "" {
+		return hostGitHub
+	}
+	if k, ok := named[host]; ok && slices.Contains(config.PRHostKinds, k) {
+		return k
+	}
+	if k, ok := knownPRHosts[host]; ok {
+		return k
+	}
+	return hostGitHub
+}
+
+// originURL is the URL of the remote origin of the repository in root, as
+// git would use it (with url.<base>.insteadOf applied), or "". `git remote
+// get-url` only reads the config: it runs none of the repository's commands
+// and talks to no remote, so it runs in a folder that is not trusted too.
+func originURL(root string) string {
+	cmd := gitCommand("remote", "get-url", "origin")
+	cmd.Dir = root
+	out, err := cmd.Output()
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(out))
+}
+
+// remoteHost is the host of the URL of a remote, in lower case and without
+// the port, or "" when the URL has none (a path) or cannot be read.
+func remoteHost(remote string) string {
+	host := ""
+	if strings.Contains(remote, "://") {
+		u, err := url.Parse(remote)
+		if err != nil || u.Scheme == "file" {
+			return ""
+		}
+		host = u.Hostname()
+	} else if at, _, ok := strings.Cut(remote, ":"); ok && !strings.ContainsAny(at, `/\`) {
+		// the scp form, user@host:path. A path with a colon after a slash is
+		// a path, as git reads it.
+		host = at[strings.LastIndex(at, "@")+1:]
+	}
+	host = strings.ToLower(strings.TrimSuffix(strings.TrimPrefix(host, "["), "]"))
+	for _, c := range host {
+		if !(c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || strings.ContainsRune(".-_:", c)) {
+			return ""
+		}
+	}
+	return host
 }
 
 // PrInfo is a pull request.
@@ -69,6 +190,9 @@ type PrInfo struct {
 	Author      struct {
 		Login string `json:"login"`
 	} `json:"author"`
+	// Host is the kind of server the pull request is on when it is not
+	// GitHub (hostGitLab), for the words that differ by host. Empty is GitHub.
+	Host string `json:"-"`
 }
 
 // prSummary is a pull request as a list of them shows it.

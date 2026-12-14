@@ -42,7 +42,14 @@ npm install -g shijimi-editor-nightly   # shj-nightly と shijimi-nightly を入
 npx shijimi-editor-nightly              # 入れずにその場で起動
 ```
 
-プルリクエストの base と比べるには [gh](https://cli.github.com/) と `gh auth login` が必要です。
+プルリクエストの base と比べるには [gh](https://cli.github.com/) と `gh auth login` が必要です。GitLab のマージリクエストでは、代わりに [glab](https://gitlab.com/gitlab-org/cli) と `glab auth login` が必要です。`origin` が `gitlab.com` のリポジトリは GitLab として扱います。自分で建てた GitLab は、ホスト名を `~/.config/shijimi-editor/config.toml` に書きます。
+
+```toml
+[pr.hosts]
+"git.example.com" = "gitlab"
+```
+
+それ以外のホストは GitHub として扱います。GitLab での違いは[マニュアル](https://mm1995tk.github.io/shijimi-editor/manual/ja/review/#gitlab-のマージリクエスト)にあります。
 
 ### kisui-terminal
 
@@ -71,7 +78,7 @@ shj --preview notes.md   # Markdown のファイルをプレビュー付きで�
 
 同じフォルダでは、`config.local.toml` が `config.toml` より、`languages.local.toml` が `languages.toml` より優先されます。`.local` のファイルは、自分の手元だけで変えるものを書く場所です。home-manager が書き出す `config.toml` は読み取り専用で、プロジェクトの `.shijimi-editor/config.toml` は git で共有するためです。プロジェクトでは `.shijimi-editor/*.local.toml` を `.gitignore` に入れてください。
 
-エディタが動かすコマンド（言語サーバーの `command`・`args`・`environment`、`formatter`、`editor.mermaid-command`）と `[agent]`・`[keys]` は、自分の `~/.config/shijimi-editor/` からだけ読みます。プロジェクトの `.shijimi-editor/` に書くと間違いです。
+エディタが動かすコマンド（言語サーバーの `command`・`args`・`environment`、`formatter`、`editor.mermaid-command`）と `[agent]`・`[keys]`・`[pr]` は、自分の `~/.config/shijimi-editor/` からだけ読みます。プロジェクトの `.shijimi-editor/` に書くと間違いです。
 
 `~/.config` は、`$XDG_CONFIG_HOME` があればその場所です。macOS も含めて、OS を問わずこの場所から読みます（`~/Library/Application Support` からは読みません）。
 
@@ -276,7 +283,7 @@ PR の base は `git merge-base <PR の base> HEAD` です。開いたキーで�
 | キー | 最初の組み合わせ |
 | --- | --- |
 | `Space g h` / `:gitdiff` | `HEAD` ← 作業ツリー |
-| `Space g p` / `:pr [番号]` | PR の base ← 作業ツリー。今のブランチの PR を開く。違うブランチの PR は `gh pr checkout` してから開く（`gh` が必要） |
+| `Space g p` / `:pr [番号]` | PR の base ← 作業ツリー。今のブランチの PR を開く。違うブランチの PR は `gh pr checkout` してから開く（`gh` が必要。GitLab では `glab mr checkout` と `glab`） |
 
 - 今のブランチにプルリクエストが無いときは、`HEAD` ← 作業ツリーだけです。`Space g x` はそう伝えて、切り替えません。
 - `:gitdiff head`・`:gitdiff pr`・`:gitdiff pr-head` で、組み合わせ（`HEAD` ← 作業ツリー、PR の base ← 作業ツリー、PR の base ← `HEAD`）を直接開けます。

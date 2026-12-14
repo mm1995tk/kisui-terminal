@@ -15,7 +15,7 @@ How you open it decides the first pair.
 | Key | First pair | Requires |
 | --- | --- | --- |
 | `Space g h`, `:gitdiff` | `HEAD` ← working tree | `git` |
-| `Space g p`, `:pr`, `:pr <number>` | PR base ← working tree | `git`, `gh` (after `gh auth login`) |
+| `Space g p`, `:pr`, `:pr <number>` | PR base ← working tree | `git`, `gh` (after `gh auth login`). On GitLab, `glab` (after `glab auth login`; see [GitLab merge requests](#gitlab-merge-requests)) |
 
 - `Space g x` (`x` in CHANGES, `:gitdiff cycle`) switches to the next pair in the order of the table above.
 - When the current branch has no pull request, only `HEAD` ← working tree is available. `Space g x` says "This branch has no pull request" and stays.
@@ -131,7 +131,7 @@ The pull request opened with `Space g p` is chosen as follows:
 
 ### A pull request on a different branch
 
-If you choose a pull request that differs from the current branch, shijimi runs `gh pr checkout <number>` and then opens it.
+If you choose a pull request that differs from the current branch, shijimi runs `gh pr checkout <number>` (on GitLab, `glab mr checkout <number>`) and then opens it.
 
 - If there are uncommitted changes, the status line asks "Stash the uncommitted changes and switch? (y/n)".
     - `y`: runs `git stash push -u -m "shijimi: changes before switching to PR #<number>"`, then checks out.
@@ -246,6 +246,54 @@ The body of a comment, reply or review is written in an input box. Below the inp
 - When sending fails, the partially built review on GitHub is deleted and the unsent comments are kept.
 - If your own draft review (pending) remains on GitHub, shijimi does not send. Submit or discard it on GitHub's PR page.
 - For comments on the left (base) side of a file and for outdated comments, `Enter` only opens the file and does not move the cursor.
+
+## GitLab merge requests
+
+When the repository is on GitLab, merge requests take the place of pull requests, on the same screen and with the same keys. [glab](https://gitlab.com/gitlab-org/cli) is used in place of GitHub's `gh`.
+
+### Setup
+
+- Install `glab` and run `glab auth login`. For a GitLab server of your own, run `glab auth login --hostname <host>`. The token needs the `api` scope.
+- `glab` holds the token. shijimi-editor does not read it, and you do not write it in the settings.
+
+### Which repositories are on GitLab
+
+The host name in the URL of the remote `origin` decides.
+
+| Host of `origin` | Treated as |
+| --- | --- |
+| `gitlab.com` | GitLab |
+| A host you gave `"gitlab"` in `[pr.hosts]` | GitLab |
+| Anything else (`github.com`, GitHub Enterprise, an SSH alias, no `origin`, and so on) | GitHub (`gh`, as before) |
+
+For a GitLab server of your own, and for a URL that uses an SSH alias (a `Host` of `~/.ssh/config`), write the host name in your own `config.toml`. It cannot be written in a project's `.shijimi-editor/`.
+
+```toml
+# ~/.config/shijimi-editor/config.toml
+[pr.hosts]
+"git.example.com" = "gitlab"   # the host name as it is in the URL of origin (without the port)
+"gitlab-work" = "gitlab"       # an SSH alias
+```
+
+- A host name that looks like GitLab, such as `gitlab.example.com`, is still treated as GitHub unless you write it here. The URL is chosen by the repository, and it alone must not decide which command runs with your token.
+- The value is `"gitlab"` or `"github"`.
+
+### Differences from GitHub
+
+| Feature | On GitLab |
+| --- | --- |
+| Fetching the latest commit of the PR | `git fetch origin refs/merge-requests/<number>/head` |
+| Showing comments | Only the threads on a line, a range or a file of the diff are shown. Comments on the merge request as a whole are not (nor are they on GitHub) |
+| viewed (`Space v v`) | GitLab's API does not have it, so it is kept on this computer (`~/.local/state/shijimi-editor/pr-viewed/`). It is separate from "Viewed" on GitLab's page, and no other person or computer sees it. When a later commit changes the content of the file, the mark goes away |
+| Sending a review | The comments are made as draft notes and published together. The body of the review becomes one comment on the merge request |
+| `Space v A` (approve) | Publishes the drafts and approves the merge request. If you have approved it already, the approval stays as it is |
+| `Space v R` (request changes) | Publishes the drafts and sets your review state to "requested changes". It needs GitLab 19.2 or later. On an older GitLab nothing is sent and the status line says so (send it as a comment with `Space v S`). When GitLab does not take the request for changes (you are not a reviewer of the merge request, or may not request changes on it), only the comments are published: after sending, shijimi-editor reads your reviewer state on GitLab, and the status line says so when it is not "requested changes" |
+| A failed send | The drafts that were made are deleted, and the approval is taken back if one was made. The unsent comments stay |
+| Drafts not yet published | If you have draft comments left on GitLab, nothing is sent (they would be published along with the review). Publish or discard them on GitLab's page |
+| A push after loading | If the merge request has new commits since it was loaded, nothing is sent. Reload with `r`, then send |
+| "Create a PR" in the suggestions panel | The agent is asked to create it with `glab mr create` |
+
+A folder that is not trusted is handled as with GitHub: `glab mr checkout` does not run, and the git that `glab` runs is restricted too.
 
 ## CHANGES keys
 

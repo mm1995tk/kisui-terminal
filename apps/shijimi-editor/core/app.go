@@ -195,6 +195,7 @@ func newCore(sh *Shared, p Port, dir, file string) (*Core, error) {
 		restrict(abs, restrictOff)
 		return nil, err
 	}
+	usePRSettings(cfg, o)
 	a := &Core{
 		Root:       abs,
 		Restricted: restricted,
@@ -256,6 +257,7 @@ func NewSingle(p Port, file string, b Build) (*Core, error) {
 		restrict(dir, restrictOff)
 		return nil, err
 	}
+	usePRSettings(cfg, o)
 	a := &Core{
 		Root:       dir,
 		Restricted: restricted,

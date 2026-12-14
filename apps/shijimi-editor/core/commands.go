@@ -323,6 +323,7 @@ func (a *Core) ExecCommand(line string) []Effect {
 			return nil
 		}
 		a.Cfg = cfg
+		usePRSettings(cfg, a.build().Config)
 		a.port.ConfigRead(a.Cfg)
 		a.Commands = defaultCommands()
 		a.FindInput.Placeholder = msg.T("app.find")

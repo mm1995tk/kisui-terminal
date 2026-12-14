@@ -104,12 +104,26 @@ type Keys struct {
 	Select map[string]string
 }
 
+// PR is how the editor reaches pull requests ([pr]). Like Agent, it is read
+// only from the user's own config directory: it chooses the command the
+// editor runs for a server (gh, glab).
+type PR struct {
+	// Hosts says what kind of server a host of a remote URL is, for the hosts
+	// whose kind the name does not tell: the host as the URL has it (lower
+	// case, without the port) to one of PRHostKinds.
+	Hosts map[string]string
+}
+
+// PRHostKinds are the kinds of server a host can be in [pr.hosts].
+var PRHostKinds = []string{"github", "gitlab"}
+
 // Config is the merged configuration.
 type Config struct {
 	Editor    Editor
 	Keys      Keys
 	Search    Search
 	Agent     Agent
+	PR        PR
 	Languages map[string]*Language
 	Servers   map[string]*Server
 	Sources   []string // files that were loaded, for display
@@ -213,6 +227,25 @@ func (c *Config) mergeConfigRaw(raw map[string]any, user bool) {
 	if user {
 		c.mergeAgentRaw(raw)
 		c.mergeKeysRaw(raw)
+		c.mergePRRaw(raw)
+	}
+}
+
+func (c *Config) mergePRRaw(raw map[string]any) {
+	pr, _ := raw["pr"].(map[string]any)
+	hosts, ok := pr["hosts"].(map[string]any)
+	if !ok {
+		return
+	}
+	for k, v := range hosts {
+		s, ok := v.(string)
+		if !ok {
+			continue
+		}
+		if c.PR.Hosts == nil {
+			c.PR.Hosts = map[string]string{}
+		}
+		c.PR.Hosts[strings.ToLower(strings.TrimSpace(k))] = s
 	}
 }
 

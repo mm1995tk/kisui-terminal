@@ -1,6 +1,7 @@
 package core
 
 import (
+	"errors"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -271,7 +272,12 @@ func (a *Core) commentLines() []Effect {
 		}
 	}
 	if dv := a.DiffFor(t); dv == nil || !dv.InHunk(first) || !dv.InHunk(last) {
-		a.Fail(msg.Err("rv.outofdiff"))
+		if a.Gd.Pr.Host != "" {
+			// not GitHub: the limit is the editor's own
+			a.Fail(msg.Err("rv.outofdiff.near"))
+		} else {
+			a.Fail(msg.Err("rv.outofdiff"))
+		}
 		return nil
 	}
 	var orig []string
@@ -402,9 +408,13 @@ func (a *Core) handleViewed(m viewedMsg) {
 		a.Gd.Rv.Viewed = map[string]bool{}
 	}
 	a.Gd.Rv.Viewed[m.path] = m.viewed
-	if m.viewed {
+	switch {
+	case m.viewed && a.Gd.Pr.Host == hostGitLab:
+		// the mark is the editor's own there
+		a.Info("rv.viewedon.local", m.path)
+	case m.viewed:
 		a.Info("rv.viewedon", m.path)
-	} else {
+	default:
 		a.Info("rv.viewedoff", m.path)
 	}
 }
@@ -437,13 +447,22 @@ func (a *Core) startSubmit(event string) []Effect {
 		}
 		a.InfoText(msg.T("rv.submitting"))
 		root, pr, threads := a.Root, a.Gd.Pr, append([]*PrThread(nil), a.Gd.Rv.Pending...)
-		return async(func() Event {
-			err := submitReview(root, pr, event, body, threads)
-			return reviewSentMsg{num: pr.Number, done: msg.T("rv.submitted", eventNames()[event]), sent: threads, err: err}
-		})
+		return async(func() Event { return sendReview(root, pr, event, body, threads) })
 	})
 	a.Composer.empty = true
 	return cmd
+}
+
+// sendReview sends the review and gives the message of its end. A review
+// that went out, but not as event asked (reviewSentBut), is a sent one: the
+// host's words are shown in place of the usual ones.
+func sendReview(root string, pr *PrInfo, event, body string, threads []*PrThread) reviewSentMsg {
+	m := reviewSentMsg{num: pr.Number, done: msg.T("rv.submitted", eventNames()[event]), sent: threads}
+	m.err = submitReview(root, pr, event, body, threads)
+	if but, ok := errors.AsType[*reviewSentBut](m.err); ok {
+		m.done, m.err = but.Msg, nil
+	}
+	return m
 }
 
 func (a *Core) handleReviewSent(m reviewSentMsg) []Effect {

@@ -15,7 +15,7 @@
 | キー | 最初の組み合わせ | 必要なもの |
 | --- | --- | --- |
 | `Space g h`、`:gitdiff` | `HEAD` ← 作業ツリー | `git` |
-| `Space g p`、`:pr`、`:pr <番号>` | PR の base ← 作業ツリー | `git`、`gh`（`gh auth login` 済み） |
+| `Space g p`、`:pr`、`:pr <番号>` | PR の base ← 作業ツリー | `git`、`gh`（`gh auth login` 済み）。GitLab では `glab`（`glab auth login` 済み。[GitLab のマージリクエスト](#gitlab-のマージリクエスト)） |
 
 - `Space g x`（CHANGES では `x`、`:gitdiff cycle`）で、上の表の順に次の組み合わせへ切り替わります。
 - 今のブランチにプルリクエストが無いときは、`HEAD` ← 作業ツリーだけです。`Space g x` は「このブランチにはプルリクエストが無い」と伝えて、切り替えません。
@@ -131,7 +131,7 @@ base ブランチをマージしても、差分には自分の変更だけが出
 
 ### 違うブランチのプルリクエスト
 
-今のブランチと違うプルリクエストを選ぶと、`gh pr checkout <番号>` を実行してから開きます。
+今のブランチと違うプルリクエストを選ぶと、`gh pr checkout <番号>`（GitLab では `glab mr checkout <番号>`）を実行してから開きます。
 
 - 未コミットの変更があると、ステータス行で「未コミットの変更を stash して切り替えますか？ (y/n)」と聞きます。
     - `y`：`git stash push -u -m "shijimi: PR #<番号> に切り替える前の変更"` を実行してから、チェックアウトします。
@@ -246,6 +246,54 @@ GitHub は、差分の周り（変更された行と、その前後 3 行）に�
 - 送信に失敗したときは、GitHub に途中まで作ったレビューを消し、未送信のコメントを残します。
 - GitHub に自分の下書きのレビュー（pending）が残っていると、送信しません。GitHub の PR 画面で送信するか破棄してください。
 - ファイルの左側（base 側）の行へのコメントと、古くなったコメントでは、`Enter` はファイルを開くだけで、カーソルは動かしません。
+
+## GitLab のマージリクエスト
+
+リポジトリが GitLab にあるときは、プルリクエストの代わりにマージリクエストを同じ画面・同じキーで扱います。GitHub の `gh` の代わりに [glab](https://gitlab.com/gitlab-org/cli) を使います。
+
+### 準備
+
+- `glab` を入れて、`glab auth login` を済ませます。自分で建てた GitLab では `glab auth login --hostname <ホスト名>` です。トークンには `api` のスコープが要ります。
+- トークンは `glab` が持ちます。shijimi-editor はトークンを読まず、設定にも書きません。
+
+### どのリポジトリが GitLab か
+
+リモート `origin` の URL のホスト名で決めます。
+
+| `origin` のホスト | 扱い |
+| --- | --- |
+| `gitlab.com` | GitLab |
+| `[pr.hosts]` に `"gitlab"` と書いたホスト | GitLab |
+| それ以外（`github.com`、GitHub Enterprise、SSH の別名、`origin` が無い、など） | GitHub（今までどおり `gh`） |
+
+自分で建てた GitLab と、SSH の別名（`~/.ssh/config` の `Host`）の URL は、ユーザー自身の `config.toml` にホスト名を書きます。プロジェクトの `.shijimi-editor/` には書けません。
+
+```toml
+# ~/.config/shijimi-editor/config.toml
+[pr.hosts]
+"git.example.com" = "gitlab"   # origin の URL に出てくるホスト名（ポートは書かない）
+"gitlab-work" = "gitlab"       # SSH の別名
+```
+
+- ホスト名が `gitlab.example.com` のように GitLab らしくても、書いていなければ GitHub として扱います。URL はリポジトリが決めるもので、どのコマンドをあなたのトークンで動かすかを、それだけで決めないためです。
+- 値は `"gitlab"` か `"github"` です。
+
+### GitHub との違い
+
+| 機能 | GitLab での動き |
+| --- | --- |
+| PR の最新コミットの取得 | `git fetch origin refs/merge-requests/<番号>/head` |
+| コメントの表示 | 差分の行・範囲・ファイルに付いたスレッドだけを出します。マージリクエスト全体へのコメントは出しません（GitHub でも出しません） |
+| viewed（`Space v v`） | GitLab の API に無いので、この端末に保存します（`~/.local/state/shijimi-editor/pr-viewed/`）。GitLab の画面の「Viewed」とは別で、ほかの人や端末には伝わりません。viewed にした後のコミットでファイルの中身が変わると、viewed は外れます |
+| レビューの送信 | コメントを下書き（draft note）として作り、まとめて公開します。レビューの本文は、マージリクエストへの 1 件のコメントになります |
+| `Space v A`（承認） | 下書きを公開し、マージリクエストを承認（approve）します。すでに承認済みなら、承認はそのままです |
+| `Space v R`（変更を要求） | 下書きを公開し、あなたのレビューの状態を「変更を要求」にします。GitLab 19.2 以降が必要です。それより古い GitLab では送らずに、ステータス行にそう出します（`Space v S` でコメントとして送ってください）。GitLab が変更の要求を受け付けなかったとき（マージリクエストのレビュアーでない・変更を要求できない）は、コメントだけが公開されます。送った後に GitLab のレビュアーの状態を確かめ、「変更を要求」になっていなければ、ステータス行にそう出します |
+| 送信の失敗 | 作った下書きを消し、承認していたら取り消します。未送信のコメントは残ります |
+| 公開していない下書き | GitLab に自分の下書きのコメントが残っていると、送信しません（一緒に公開されてしまうためです）。GitLab の画面で公開するか破棄してください |
+| 読み込んだ後の push | 読み込んだ後にマージリクエストにコミットが増えていると、送信しません。`r` で読み直してから送ってください |
+| 提案パネルの「PR を作成」 | エージェントには `glab mr create` で作るよう頼みます |
+
+信頼していないフォルダでの扱いは GitHub と同じです。`glab mr checkout` は動かさず、`glab` が動かす git にも制限がかかります。
 
 ## CHANGES のキー操作
 

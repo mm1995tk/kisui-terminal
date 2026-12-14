@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -169,6 +170,11 @@ var configSchema = map[string]field{
 		"insert": {kind: kStringMap},
 		"select": {kind: kStringMap},
 	}},
+	// which command the editor runs for the pull requests of a server (gh,
+	// glab): a project must not choose it
+	"pr": {kind: kTable, userOnly: true, sub: map[string]field{
+		"hosts": {kind: kStringMap, check: checkPRHost},
+	}},
 }
 
 // languagesSchema is every setting of languages.toml and languages.local.toml.
@@ -211,6 +217,14 @@ var languagesSchema = map[string]field{
 func checkOnSwitch(v any) (string, []any) {
 	if s, _ := v.(string); s != "save" && s != "discard" {
 		return "config.err.oneof", []any{"save, discard"}
+	}
+	return "", nil
+}
+
+// checkPRHost checks one value of [pr.hosts]: the kind of a server.
+func checkPRHost(v any) (string, []any) {
+	if s, _ := v.(string); !slices.Contains(PRHostKinds, s) {
+		return "config.err.oneof", []any{strings.Join(PRHostKinds, ", ")}
 	}
 	return "", nil
 }
@@ -326,6 +340,13 @@ func (v *validator) value(x any, f field, path []string) {
 		for _, k := range sortedKeys(m) {
 			if _, ok := m[k].(string); !ok {
 				v.add(extend(path, k), "config.err.type", typeKey("config.type.string"), describe(m[k]))
+				continue
+			}
+			// the check of a table of strings is for each of its values
+			if f.check != nil {
+				if code, args := f.check(m[k]); code != "" {
+					v.add(extend(path, k), code, args...)
+				}
 			}
 		}
 		return

@@ -596,3 +596,51 @@ func TestLineNumberOption(t *testing.T) {
 		t.Fatalf("line-number = %q", got)
 	}
 }
+
+// [pr.hosts] names the kind of the server at a host. It is read from the
+// user's own directory only (it chooses the command the editor runs for the
+// pull requests of the host), and a kind this version does not know is a
+// mistake.
+func TestPRHosts(t *testing.T) {
+	root := t.TempDir()
+	user := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", user)
+	t.Setenv("HOME", t.TempDir())
+	if c := load(root); c.PR.Hosts != nil {
+		t.Fatalf("hosts without the setting = %v", c.PR.Hosts)
+	}
+	dir := filepath.Join(user, "shijimi-editor")
+	os.MkdirAll(dir, 0o755)
+	os.WriteFile(filepath.Join(dir, "config.toml"), []byte("[pr.hosts]\n\"Git.Example.com\" = \"gitlab\"\n\"ghe.example.com\" = \"github\"\n"), 0o644)
+	os.WriteFile(filepath.Join(dir, "config.local.toml"), []byte("[pr.hosts]\n\"gitlab-work\" = \"gitlab\"\n"), 0o644)
+	c := load(root)
+	if len(c.PR.Hosts) != 3 || c.PR.Hosts["git.example.com"] != "gitlab" || c.PR.Hosts["ghe.example.com"] != "github" || c.PR.Hosts["gitlab-work"] != "gitlab" {
+		t.Errorf("hosts = %v", c.PR.Hosts)
+	}
+
+	for text, code := range map[string]string{
+		"[pr.hosts]\n\"git.example.com\" = \"bitbucket\"\n": "config.err.oneof",
+		"[pr.hosts]\n\"git.example.com\" = 1\n":             "config.err.type",
+		"[pr]\nhosts = \"gitlab\"\n":                        "config.err.type",
+	} {
+		os.WriteFile(filepath.Join(dir, "config.local.toml"), []byte(text), 0o644)
+		_, err := Load(root, Options{})
+		var cerr *Error
+		if !errors.As(err, &cerr) || len(cerr.Problems) != 1 || cerr.Problems[0].code != code {
+			t.Errorf("%q: err = %v", text, err)
+		}
+	}
+	os.Remove(filepath.Join(dir, "config.local.toml"))
+
+	// a project does not name hosts
+	os.MkdirAll(filepath.Join(root, ".shijimi-editor"), 0o755)
+	os.WriteFile(filepath.Join(root, ".shijimi-editor", "config.toml"), []byte("[pr.hosts]\n\"github.com\" = \"gitlab\"\n"), 0o644)
+	c, err := Load(root, Options{})
+	var cerr *Error
+	if !errors.As(err, &cerr) || len(cerr.Problems) != 1 || cerr.Problems[0].code != "config.err.useronly" || cerr.Problems[0].Key != "pr" {
+		t.Errorf("in a project: err = %v", err)
+	}
+	if _, ok := c.PR.Hosts["github.com"]; ok || len(c.PR.Hosts) != 2 {
+		t.Errorf("hosts with a project's = %v", c.PR.Hosts)
+	}
+}

@@ -1,0 +1,691 @@
+package core
+
+import (
+	"crypto/sha1"
+	"encoding/json"
+	"fmt"
+	"net/url"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/mm1995tk/shijimi-editor/core/msg"
+)
+
+// GitLab as the host of pull requests: its merge requests.
+
+// gitlabHost is GitLab (gitlab.com, or a server of one's own) as the host of
+// the pull requests of the repository root is in. Everything goes through
+// glab: `glab api` for the REST API and `glab mr checkout` for the checkout.
+// glab finds the server and the project from the remotes of the folder and
+// holds the token, so the editor reads no token and sends none.
+//
+// The ID of a PrInfo is the numeric id of the project the merge request is
+// in, and its Number the iid of the merge request. The ID of a PrThread is
+// the id of the discussion.
+//
+// What GitLab does not have as GitHub does:
+//   - the viewed mark of a file is not in its API: the editor keeps it
+//     (viewedStore).
+//   - a review is not one object. The comments are made as draft notes and
+//     published together; an approval is a call of its own; a request for
+//     changes is the state of the reviewer, set when the drafts are published.
+type gitlabHost struct{ root string }
+
+// glabRun runs glab; tests replace it.
+var glabRun = run
+
+// api calls the REST API of GitLab through glab: endpoint is the path after
+// /api/v4/ with its query. body, when not nil, is sent as JSON; the answer is
+// decoded into out, when not nil.
+func (h gitlabHost) api(method, endpoint string, body, out any) error {
+	args := []string{"api", "--method", method, endpoint}
+	var stdin []byte
+	if body != nil {
+		stdin, _ = json.Marshal(body)
+		args = append(args, "--header", "Content-Type: application/json", "--input", "-")
+	}
+	data, err := glabRun(h.root, stdin, "glab", args...)
+	if err != nil {
+		if m := glMessage(data); m != "" {
+			return fmt.Errorf("GitLab: %s", m)
+		}
+		return err
+	}
+	if out == nil {
+		return nil
+	}
+	return json.Unmarshal(data, out)
+}
+
+// glMessage is what GitLab says in the body of a failed request (its
+// "message" or "error"), or "" when the body has none.
+func glMessage(body []byte) string {
+	var resp map[string]json.RawMessage
+	if json.Unmarshal(body, &resp) != nil {
+		return ""
+	}
+	for _, k := range []string{"message", "error"} {
+		raw, ok := resp[k]
+		if !ok {
+			continue
+		}
+		var s string
+		if json.Unmarshal(raw, &s) == nil {
+			return FirstLine(s)
+		}
+		// not a string: the reasons by field, as they are
+		return string(raw)
+	}
+	return ""
+}
+
+// glPageSize is how many items a page of a list of GitLab has (its most).
+const glPageSize = 100
+
+// glPages reads every page of the list at endpoint (which has no query) and
+// calls each with the items of a page.
+func glPages[T any](h gitlabHost, endpoint string, each func([]T)) error {
+	for page := 1; ; page++ {
+		var items []T
+		if err := h.api("GET", fmt.Sprintf("%s?per_page=%d&page=%d", endpoint, glPageSize, page), nil, &items); err != nil {
+			return err
+		}
+		each(items)
+		if len(items) < glPageSize {
+			return nil
+		}
+	}
+}
+
+// glProject is the project of the folder in an endpoint: glab puts the path
+// of the project there.
+const glProject = "projects/:fullpath"
+
+// glMR is a merge request as the API of GitLab gives it.
+type glMR struct {
+	IID          int    `json:"iid"`
+	ProjectID    int64  `json:"project_id"`
+	Title        string `json:"title"`
+	WebURL       string `json:"web_url"`
+	SHA          string `json:"sha"`
+	SourceBranch string `json:"source_branch"`
+	TargetBranch string `json:"target_branch"`
+	State        string `json:"state"`
+	Draft        bool   `json:"draft"`
+	// work_in_progress is the name draft had before GitLab 14
+	WorkInProgress bool `json:"work_in_progress"`
+	Author         struct {
+		Username string `json:"username"`
+	} `json:"author"`
+	DiffRefs *glDiffRefs `json:"diff_refs"`
+}
+
+// glDiffRefs are the commits the diff of a merge request is between.
+type glDiffRefs struct {
+	BaseSha  string `json:"base_sha"`
+	StartSha string `json:"start_sha"`
+	HeadSha  string `json:"head_sha"`
+}
+
+func (m glMR) summary() prSummary {
+	s := prSummary{Number: m.IID, Title: m.Title, HeadRefName: m.SourceBranch, IsDraft: m.Draft || m.WorkInProgress}
+	s.Author.Login = m.Author.Username
+	return s
+}
+
+func (m glMR) head() string {
+	if m.SHA == "" && m.DiffRefs != nil {
+		return m.DiffRefs.HeadSha
+	}
+	return m.SHA
+}
+
+func (h gitlabHost) openMRs(query string) ([]prSummary, error) {
+	var mrs []glMR
+	if err := h.api("GET", glProject+"/merge_requests?state=opened&per_page=100"+query, nil, &mrs); err != nil {
+		return nil, err
+	}
+	prs := make([]prSummary, 0, len(mrs))
+	for _, m := range mrs {
+		prs = append(prs, m.summary())
+	}
+	return prs, nil
+}
+
+func (h gitlabHost) listPRs() ([]prSummary, error) { return h.openMRs("") }
+
+func (h gitlabHost) branchPRs(branch string) ([]prSummary, error) {
+	// escaped, the name has no ":" for glab to read as a placeholder
+	return h.openMRs("&source_branch=" + url.QueryEscape(branch))
+}
+
+func (h gitlabHost) viewPR(num int) (*PrInfo, error) {
+	if num <= 0 {
+		out, err := run(h.root, nil, "git", "rev-parse", "--abbrev-ref", "HEAD")
+		if err != nil {
+			return nil, err
+		}
+		prs, err := h.branchPRs(strings.TrimSpace(string(out)))
+		if err != nil {
+			return nil, err
+		}
+		if len(prs) == 0 {
+			return nil, msg.Err("gl.nomr")
+		}
+		num = prs[0].Number
+	}
+	var m glMR
+	if err := h.api("GET", fmt.Sprintf("%s/merge_requests/%d", glProject, num), nil, &m); err != nil {
+		return nil, err
+	}
+	pr := &PrInfo{Number: m.IID, Title: m.Title, URL: m.WebURL, HeadRefOid: m.head(), HeadRefName: m.SourceBranch, BaseRefName: m.TargetBranch, IsDraft: m.Draft || m.WorkInProgress, Host: hostGitLab}
+	if m.ProjectID > 0 {
+		pr.ID = strconv.FormatInt(m.ProjectID, 10)
+	}
+	switch m.State {
+	case "merged":
+		pr.State = "MERGED"
+	case "closed":
+		pr.State = "CLOSED"
+	default: // opened, and locked (being merged)
+		pr.State = "OPEN"
+	}
+	pr.Author.Login = m.Author.Username
+	if !usablePR(pr) {
+		return nil, msg.Err("gl.badpr")
+	}
+	return pr, nil
+}
+
+func (h gitlabHost) checkoutPR(pr *PrInfo) error {
+	_, err := run(h.root, nil, "glab", "mr", "checkout", fmt.Sprint(pr.Number))
+	return err
+}
+
+// fetchPR fetches the ref GitLab keeps the head of every merge request at.
+func (h gitlabHost) fetchPR(pr *PrInfo) {
+	run(h.root, nil, "git", "fetch", "--quiet", "origin", fmt.Sprintf("refs/merge-requests/%d/head", pr.Number), "refs/heads/"+pr.BaseRefName)
+}
+
+// mrPath is the endpoint of the merge request pr. Its parts go into the path
+// glab is given, so they are numbers and nothing else.
+func (h gitlabHost) mrPath(pr *PrInfo) (string, error) {
+	if id, err := strconv.ParseInt(pr.ID, 10, 64); err != nil || id <= 0 || pr.Number <= 0 {
+		return "", msg.Err("gl.badpr")
+	}
+	return fmt.Sprintf("projects/%s/merge_requests/%d", pr.ID, pr.Number), nil
+}
+
+// discussionPath is the endpoint of discussion id of pr. The id of a
+// discussion is hexadecimal; any other is not put into the path.
+func (h gitlabHost) discussionPath(pr *PrInfo, id string) (string, error) {
+	mr, err := h.mrPath(pr)
+	if err != nil {
+		return "", err
+	}
+	if id == "" || strings.Trim(id, "0123456789abcdef") != "" {
+		return "", msg.Err("gl.badpr")
+	}
+	return mr + "/discussions/" + id, nil
+}
+
+// glPosition is where on the diff a note of GitLab is.
+type glPosition struct {
+	HeadSha      string `json:"head_sha"`
+	OldPath      string `json:"old_path"`
+	NewPath      string `json:"new_path"`
+	PositionType string `json:"position_type"`
+	OldLine      *int   `json:"old_line"`
+	NewLine      *int   `json:"new_line"`
+	LineRange    *struct {
+		Start *glRangeEnd `json:"start"`
+	} `json:"line_range"`
+}
+
+type glRangeEnd struct {
+	OldLine *int `json:"old_line"`
+	NewLine *int `json:"new_line"`
+}
+
+type glDiscussion struct {
+	ID    string `json:"id"`
+	Notes []struct {
+		Body      string    `json:"body"`
+		System    bool      `json:"system"`
+		CreatedAt time.Time `json:"created_at"`
+		Author    struct {
+			Username string `json:"username"`
+		} `json:"author"`
+		Resolvable bool        `json:"resolvable"`
+		Resolved   bool        `json:"resolved"`
+		Position   *glPosition `json:"position"`
+	} `json:"notes"`
+}
+
+// thread is the discussion as a review thread, or nil when it is not on the
+// diff (a comment on the merge request as a whole, or what GitLab itself
+// wrote), as the review threads of GitHub do not have those either. head is
+// the head commit of the merge request: a note on another commit is outdated.
+func (d glDiscussion) thread(head string) *PrThread {
+	var pos *glPosition
+	t := &PrThread{ID: d.ID, Side: "RIGHT"}
+	resolvable, open := false, false
+	for _, n := range d.Notes {
+		if n.System {
+			continue
+		}
+		if len(t.Comments) == 0 {
+			pos = n.Position
+		}
+		if n.Resolvable {
+			resolvable = true
+			open = open || !n.Resolved
+		}
+		who := n.Author.Username
+		if who == "" {
+			who = "ghost"
+		}
+		t.Comments = append(t.Comments, PrComment{Author: who, Body: n.Body, Created: n.CreatedAt})
+	}
+	if pos == nil {
+		return nil
+	}
+	t.Resolved = resolvable && !open
+	t.Path = pos.NewPath
+	switch {
+	case pos.PositionType == "file" || pos.PositionType == "image":
+		t.File = true
+	case pos.HeadSha != head:
+		t.Outdated = true
+	case pos.NewLine != nil:
+		t.Line = *pos.NewLine
+		if r := pos.LineRange; r != nil && r.Start != nil && r.Start.NewLine != nil && *r.Start.NewLine < t.Line {
+			t.StartLine = *r.Start.NewLine
+		}
+	case pos.OldLine != nil:
+		// a line the merge request removes. The path stays the new one, as
+		// on GitHub: a thread is found by the path of its file in the diff
+		t.Side, t.Line = "LEFT", *pos.OldLine
+		if r := pos.LineRange; r != nil && r.Start != nil && r.Start.NewLine == nil && r.Start.OldLine != nil && *r.Start.OldLine < t.Line {
+			t.StartLine = *r.Start.OldLine
+		}
+	default:
+		t.Outdated = true
+	}
+	if t.Path == "" {
+		t.Path = pos.OldPath
+	}
+	return t
+}
+
+// loadReview reads every page of the discussions, and the viewed marks the
+// editor keeps.
+func (h gitlabHost) loadReview(pr *PrInfo) (prReviewData, error) {
+	d := prReviewData{viewed: map[string]bool{}}
+	mr, err := h.mrPath(pr)
+	if err != nil {
+		return d, err
+	}
+	err = glPages(h, mr+"/discussions", func(ds []glDiscussion) {
+		for _, disc := range ds {
+			if t := disc.thread(pr.HeadRefOid); t != nil {
+				d.threads = append(d.threads, t)
+			}
+		}
+	})
+	if err != nil {
+		return d, err
+	}
+	d.viewed = viewedStoreOf(pr).load(h.root, pr)
+	return d, nil
+}
+
+func (h gitlabHost) replyThread(pr *PrInfo, id, body string) error {
+	disc, err := h.discussionPath(pr, id)
+	if err != nil {
+		return err
+	}
+	return h.api("POST", disc+"/notes", map[string]any{"body": body}, nil)
+}
+
+func (h gitlabHost) resolveThread(pr *PrInfo, id string, resolve bool) error {
+	disc, err := h.discussionPath(pr, id)
+	if err != nil {
+		return err
+	}
+	return h.api("PUT", disc, map[string]any{"resolved": resolve}, nil)
+}
+
+// setViewed keeps the mark in the editor's own notes: GitLab has no API for
+// it.
+func (h gitlabHost) setViewed(pr *PrInfo, path string, viewed bool) error {
+	return viewedStoreOf(pr).set(h.root, pr, path, viewed)
+}
+
+// glRequestChanges is the first version of GitLab whose API sets the state
+// of the reviewer when the drafts are published (reviewer_state of
+// bulk_publish). An older one ignores it without a word.
+var glRequestChanges = [2]int{19, 2}
+
+// canRequestChanges reports whether the GitLab of the folder is new enough to
+// take a request for changes, and its version. A version that cannot be read
+// is taken as new enough: GitLab then decides.
+func (h gitlabHost) canRequestChanges() (bool, string) {
+	var v struct {
+		Version string `json:"version"`
+	}
+	if err := h.api("GET", "version", nil, &v); err != nil {
+		return true, ""
+	}
+	var major, minor int
+	if n, _ := fmt.Sscanf(v.Version, "%d.%d", &major, &minor); n != 2 {
+		return true, v.Version
+	}
+	return major > glRequestChanges[0] || major == glRequestChanges[0] && minor >= glRequestChanges[1], v.Version
+}
+
+// glFileDiff is the diff of one file of a merge request.
+type glFileDiff struct {
+	OldPath   string `json:"old_path"`
+	NewPath   string `json:"new_path"`
+	Diff      string `json:"diff"`
+	Collapsed bool   `json:"collapsed"`
+	TooLarge  bool   `json:"too_large"`
+}
+
+// submitReview makes the comments as draft notes (the body of the review is
+// one without a place), approves when event is APPROVE, and publishes the
+// drafts together, with the state of the reviewer when event is
+// REQUEST_CHANGES. On any failure the drafts it made are deleted and its
+// approval is taken back, so nothing half-sent stays on GitLab. When the
+// review went out but GitLab did not make it a request for changes, the
+// error is a reviewSentBut.
+func (h gitlabHost) submitReview(pr *PrInfo, event, body string, threads []*PrThread) error {
+	mr, err := h.mrPath(pr)
+	if err != nil {
+		return err
+	}
+	refs, err := h.sendable(mr, pr, event)
+	if err != nil {
+		return err
+	}
+	var drafts []int64
+	approved := false
+	fail := func(err error) error {
+		if approved {
+			h.api("POST", mr+"/unapprove", nil, nil)
+		}
+		for _, id := range drafts {
+			h.api("DELETE", fmt.Sprintf("%s/draft_notes/%d", mr, id), nil, nil)
+		}
+		return err
+	}
+	if drafts, err = h.makeDrafts(mr, refs, body, threads); err != nil {
+		return fail(err)
+	}
+	if event == "APPROVE" {
+		if approved, err = h.approve(mr, pr); err != nil {
+			return fail(err)
+		}
+	}
+	var publish any
+	if event == "REQUEST_CHANGES" {
+		publish = map[string]any{"reviewer_state": "requested_changes"}
+	}
+	if len(drafts) == 0 && publish == nil {
+		return nil // an approval without a word
+	}
+	if err := h.api("POST", mr+"/draft_notes/bulk_publish", publish, nil); err != nil {
+		return fail(err)
+	}
+	// GitLab answers the same when it does not take the request for changes
+	// (it then sets "reviewed", or nothing): the comments are out all the
+	// same, so this is said, not undone
+	if event == "REQUEST_CHANGES" && !h.requestedChanges(mr) {
+		return &reviewSentBut{msg.T("gl.notrequested", pr.URL)}
+	}
+	return nil
+}
+
+// requestedChanges reports whether GitLab now has the user as a reviewer who
+// requested changes on the merge request at mr. What cannot be read is taken
+// as not: the user is then told to look.
+func (h gitlabHost) requestedChanges(mr string) bool {
+	var me struct {
+		ID int64 `json:"id"`
+	}
+	if err := h.api("GET", "user", nil, &me); err != nil || me.ID == 0 {
+		return false
+	}
+	type reviewer struct {
+		User struct {
+			ID int64 `json:"id"`
+		} `json:"user"`
+		State string `json:"state"`
+	}
+	requested := false
+	err := glPages(h, mr+"/reviewers", func(rs []reviewer) {
+		for _, r := range rs {
+			requested = requested || r.User.ID == me.ID && r.State == "requested_changes"
+		}
+	})
+	return err == nil && requested
+}
+
+// sendable reports whether a review of pr (the merge request at mr) can be
+// sent now, and gives the commits its diff is between on GitLab, which the
+// places of the comments count in.
+func (h gitlabHost) sendable(mr string, pr *PrInfo, event string) (glDiffRefs, error) {
+	if event == "REQUEST_CHANGES" {
+		if ok, version := h.canRequestChanges(); !ok {
+			return glDiffRefs{}, msg.Err("gl.norequest", version)
+		}
+	}
+	// publishing publishes every draft of the user on the merge request: one
+	// left over (from the web, or a send that could not clean up) would go
+	// out with this review
+	var left []json.RawMessage
+	if err := h.api("GET", mr+"/draft_notes?per_page=1", nil, &left); err != nil {
+		return glDiffRefs{}, err
+	}
+	if len(left) > 0 {
+		return glDiffRefs{}, msg.Err("gl.pendingdraft", pr.URL)
+	}
+	// the merge request moved on since it was read: the lines may not agree
+	var now glMR
+	if err := h.api("GET", mr, nil, &now); err != nil {
+		return glDiffRefs{}, err
+	}
+	refs := now.DiffRefs
+	if refs == nil || now.head() != pr.HeadRefOid || refs.HeadSha != pr.HeadRefOid {
+		return glDiffRefs{}, msg.Err("gl.moved")
+	}
+	return *refs, nil
+}
+
+// makeDrafts makes a draft note for each of threads, at its place on the
+// diff between refs, and one without a place for body when there is one. It
+// returns the ids of the drafts it made, also when it fails, so that the
+// caller can delete them.
+func (h gitlabHost) makeDrafts(mr string, refs glDiffRefs, body string, threads []*PrThread) ([]int64, error) {
+	var drafts []int64
+	draft := func(note map[string]any) error {
+		var made struct {
+			ID int64 `json:"id"`
+		}
+		if err := h.api("POST", mr+"/draft_notes", note, &made); err != nil {
+			return err
+		}
+		drafts = append(drafts, made.ID)
+		return nil
+	}
+	var diffs map[string]glFileDiff
+	for _, t := range threads {
+		if diffs == nil {
+			diffs = map[string]glFileDiff{}
+			err := glPages(h, mr+"/diffs", func(fs []glFileDiff) {
+				for _, f := range fs {
+					diffs[f.NewPath] = f
+				}
+			})
+			if err != nil {
+				return drafts, err
+			}
+		}
+		pos, err := h.position(refs, diffs, t)
+		if err == nil {
+			err = draft(map[string]any{"note": t.Comments[0].Body, "position": pos})
+		}
+		if err != nil {
+			return drafts, fmt.Errorf("%s: %w", t.Path, err)
+		}
+	}
+	if body != "" {
+		if err := draft(map[string]any{"note": body}); err != nil {
+			return drafts, err
+		}
+	}
+	return drafts, nil
+}
+
+// approve approves pr (the merge request at mr) and reports whether it did:
+// one who has approved stays so, as approving twice is an error.
+func (h gitlabHost) approve(mr string, pr *PrInfo) (bool, error) {
+	var state struct {
+		UserHasApproved bool `json:"user_has_approved"`
+	}
+	if err := h.api("GET", mr+"/approvals", nil, &state); err != nil {
+		return false, err
+	}
+	if state.UserHasApproved {
+		return false, nil
+	}
+	// with the commit: a merge request that moved on is not approved
+	if err := h.api("POST", mr+"/approve", map[string]any{"sha": pr.HeadRefOid}, nil); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+// position is the place of the pending thread t on the diff of the merge
+// request, as GitLab takes it: the commits of refs, the two paths of the
+// file, and the line. GitLab names a line by both of its numbers, the old
+// and the new: an added line has only the new one, an unchanged line needs
+// both, so the old number is read from the diff GitLab itself gives (diffs,
+// by new path).
+func (h gitlabHost) position(refs glDiffRefs, diffs map[string]glFileDiff, t *PrThread) (map[string]any, error) {
+	f, ok := diffs[t.Path]
+	if !ok {
+		return nil, msg.Err("gl.notindiff")
+	}
+	pos := map[string]any{
+		"base_sha": refs.BaseSha, "start_sha": refs.StartSha, "head_sha": refs.HeadSha,
+		"old_path": f.OldPath, "new_path": f.NewPath,
+	}
+	if t.File {
+		pos["position_type"] = "file"
+		return pos, nil
+	}
+	pos["position_type"] = "text"
+	text := f.Diff
+	if text == "" && (f.Collapsed || f.TooLarge) {
+		// GitLab left the diff of a large file out: git makes the same one
+		out, err := run(h.root, nil, "git", "diff", "--no-color", "-U3", refs.BaseSha, refs.HeadSha, "--", f.NewPath)
+		if err != nil {
+			return nil, err
+		}
+		text = string(out)
+	}
+	end := glLineOf(text, t.Line)
+	pos["new_line"] = t.Line
+	if !end.added {
+		pos["old_line"] = end.old
+	}
+	if t.StartLine > 0 && t.StartLine < t.Line {
+		start := glLineOf(text, t.StartLine)
+		pos["line_range"] = map[string]any{"start": start.rangeEnd(f.NewPath), "end": end.rangeEnd(f.NewPath)}
+	}
+	return pos, nil
+}
+
+// glLine is a line of the new side of a diff, as GitLab names it.
+type glLine struct {
+	new int
+	// old is the number of the line on the old side when it is unchanged.
+	// For an added line it is where the old side stands there, which the
+	// line code of GitLab has.
+	old   int
+	added bool
+}
+
+// rangeEnd is the line as one end of a range of lines of file path: its
+// line code is <SHA-1 of the path>_<old>_<new>.
+func (l glLine) rangeEnd(path string) map[string]any {
+	end := map[string]any{
+		"line_code": fmt.Sprintf("%x_%d_%d", sha1.Sum([]byte(path)), l.old, l.new),
+		"new_line":  l.new,
+	}
+	if l.added {
+		end["type"] = "new"
+	} else {
+		end["old_line"] = l.old
+	}
+	return end
+}
+
+// glLineOf finds line (1-based, of the new side) in the unified diff of one
+// file. A line outside the hunks is unchanged: its old number follows from
+// the hunks before it. The numbers of a hunk start as its header says, as
+// GitLab counts them (a new file starts at old line 0).
+func glLineOf(text string, line int) glLine {
+	oldNo, newNo := 1, 1 // the next line of each side
+	in := false          // past the first hunk header: before it are the headers of the file
+	for l := range strings.SplitSeq(text, "\n") {
+		if strings.HasPrefix(l, "@@") {
+			o, n, ok := hunkStart(l)
+			if !ok {
+				continue
+			}
+			if line < n {
+				break // between the hunks
+			}
+			oldNo, newNo, in = o, n, true
+			continue
+		}
+		if !in || l == "" {
+			continue
+		}
+		switch l[0] {
+		case '+':
+			if newNo == line {
+				return glLine{new: line, old: oldNo, added: true}
+			}
+			newNo++
+		case '-':
+			oldNo++
+		case '\\': // "\ No newline at end of file"
+		default:
+			if newNo == line {
+				return glLine{new: line, old: oldNo}
+			}
+			oldNo++
+			newNo++
+		}
+	}
+	return glLine{new: line, old: oldNo + line - newNo}
+}
+
+// hunkStart reads the first line of each side from a hunk header,
+// "@@ -old[,count] +new[,count] @@".
+func hunkStart(header string) (oldNo, newNo int, ok bool) {
+	fields := strings.Fields(header)
+	if len(fields) < 3 || !strings.HasPrefix(fields[1], "-") || !strings.HasPrefix(fields[2], "+") {
+		return 0, 0, false
+	}
+	o, _, _ := strings.Cut(fields[1][1:], ",")
+	n, _, _ := strings.Cut(fields[2][1:], ",")
+	oldNo, err1 := strconv.Atoi(o)
+	newNo, err2 := strconv.Atoi(n)
+	return oldNo, newNo, err1 == nil && err2 == nil
+}
