@@ -69,7 +69,7 @@ export const WithMarks: Story = {
   ),
 };
 
-/** PR との差分。viewed のチェックボックスと Mark の数が並ぶ */
+/** PR との差分。viewed のチェックボックスはファイル名の前、Mark の数と増減は右端に寄る */
 export const WithMarksPR: Story = {
   render: () => (
     <Frame
