@@ -902,8 +902,6 @@ export const en = {
   "contextCli.err.noWorkspace":
     "The terminal tab of this pane is in no workspace of the window, so there is no Workspace context to read.",
   "contextCli.err.read": "The Workspace context could not be read: {error}",
-  "workspaceContext.err.hidden":
-    "A URL, a path or a title cannot have an invisible character or a character that changes the direction of the text",
   "contextCli.err.noWorkspaceAdd":
     "The terminal tab of this pane is in no workspace of the window, so there is no Workspace context to add to.",
   "contextCli.err.machine":
@@ -925,7 +923,7 @@ export const en = {
   "contextAsk.field.path": "Folder",
   "contextAsk.noTitle": "(none)",
   "contextAsk.unshown":
-    "(cannot be shown: it has a control character or a character that changes the direction of the text)",
+    "(cannot be shown: it has a character that is not allowed, or spaces in a row)",
   "contextAsk.waiting": "{count} more request(s) are waiting after this one.",
   "contextAsk.allow": "Add",
   "paneCli.err.noPane":
@@ -1159,8 +1157,19 @@ export const en = {
   "workspaceContext.err.memoKind":
     "A memo can only be replaced with the same memo (with a new title)",
   "workspaceContext.err.empty": "Type a URL or a path",
-  "workspaceContext.err.control":
-    "A URL, a path and a title cannot have control characters",
+  "workspaceContext.err.chars":
+    "A URL, a path and a title can only have letters, numbers, punctuation and symbols that are drawn, and ordinary spaces: no control character, invisible character, character that changes the direction of the text, or other kind of space",
+  "workspaceContext.err.spaces":
+    "A path and a title cannot have two spaces in a row, and a path cannot end with a space",
+  "workspaceContext.err.form": "This item cannot be registered",
+  "workspaceContext.err.fix": "Could not check the item: {error}",
+  "workspaceContext.err.fixAnswer":
+    "Could not check the item: the answer from the window was not understood",
+  "workspaceContext.tidied.title": "Workspace context was tidied",
+  "workspaceContext.tidied.done":
+    "Some saved items did not follow the rules of the Workspace context: {dropped} item(s) were removed, and {untitled} title(s) were removed from items that stay. They are kept as they were in {file}",
+  "workspaceContext.tidied.pending":
+    "Some saved items do not follow the rules of the Workspace context ({dropped} item(s) to remove, {untitled} title(s) to remove), but they could not be set aside in a file, so the saved file was left as it is. Until that works, the Workspace context cannot be changed",
   "workspaceContext.err.long": "The URL or the path is too long",
   "workspaceContext.err.url":
     "Type a URL that starts with http:// or https://, or a path that starts with / or ~/",

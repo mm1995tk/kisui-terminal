@@ -458,11 +458,13 @@ function fakeBrowser(
 function fakeContext() {
   const saved: Record<string, ContextItem[]> = {};
   const os: WorkspaceContextOs = {
-    load: async () => structuredClone(saved),
+    load: async () => ({ workspaces: structuredClone(saved) }),
     save: async (workspace, items) => {
       if (items.length > 0) saved[workspace] = [...items];
       else delete saved[workspace];
     },
+    // 殻が項目を直すこと（ここでは、そのまま返す）
+    fix: async (item) => ({ item }),
     memo: async () => ({ kind: "text", text: "" }),
   };
   return { os, saved };
@@ -1732,8 +1734,8 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
       path: "~/work",
       title: "",
     } as const;
-    assert.equal(await f.workspaceContext.add(url), undefined);
-    assert.equal(await f.workspaceContext.add(dir), undefined);
+    assert.deepEqual(await f.workspaceContext.add(url), { item: url });
+    assert.deepEqual(await f.workspaceContext.add(dir), { item: dir });
     assert.deepEqual(f.workspaceContext.items(), [url, dir]);
     assert.deepEqual(context[gid], [url, dir]);
     assert.equal(await f.workspaceContext.remove(url), undefined);

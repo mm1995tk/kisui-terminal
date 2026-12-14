@@ -22,6 +22,21 @@ const A = url("https://a.example/");
 const B = url("https://b.example/");
 const C = url("https://c.example/");
 
+/**
+ * 殻が項目を直すことの偽物：題の前後の空白を削って間の空白を 1 つにし、http・https でない URL と、制御文字のある題・パスは断る
+ * （本物の決まりは、殻の context_rule.rs）。
+ */
+const fakeFix = async (item: ContextItem): Promise<unknown> => {
+  const control = /[\u0000-\u001f]/;
+  const title = item.title.trim().replace(/ +/g, " ");
+  if (control.test(title)) return { field: "title", problem: "chars" };
+  if (item.kind === "url" && !/^https?:\/\//.test(item.url))
+    return { field: "url", problem: "url" };
+  if (item.kind === "path" && control.test(item.path))
+    return { field: "path", problem: "chars" };
+  return { item: { ...item, title } };
+};
+
 /** 覚える先の偽物。load は、呼んだときの中身を、release を呼ぶまで返さない（遅い読み取り）。 */
 function slowOs(initial: ContextItem[]) {
   const saved: Record<string, ContextItem[]> = { [GID]: initial };
@@ -30,13 +45,15 @@ function slowOs(initial: ContextItem[]) {
   const os: WorkspaceContextOs = {
     load: () => {
       const snapshot = structuredClone(saved);
-      if (!slow) return Promise.resolve(snapshot);
-      return new Promise((resolve) => waiting.push(() => resolve(snapshot)));
+      const loaded = { workspaces: snapshot };
+      if (!slow) return Promise.resolve(loaded);
+      return new Promise((resolve) => waiting.push(() => resolve(loaded)));
     },
     save: async (workspace, items) => {
       if (items.length > 0) saved[workspace] = [...items];
       else delete saved[workspace];
     },
+    fix: fakeFix,
     memo: async () => ({ kind: "text", text: "" }),
   };
   return {
@@ -56,6 +73,7 @@ function start(
     said?: string[];
     ran?: [string, string[]][];
     /** 別の Window で開く（#617）：できるか、開いた URL、知らせた問題 */
+    /** problems は、右下の知らせ（開けなかった理由・殻が覚えたファイルを片付けたこと） */
     window?: { can: boolean; opened: string[]; problems?: string[] };
   } = {},
 ) {
@@ -152,7 +170,7 @@ describe("Workspace context の持ち物", () => {
     assert.deepEqual(ctx.items(), [B]);
 
     // 続けて足しても、消した A は覚え直されない
-    assert.equal(await ctx.add(C), undefined);
+    assert.deepEqual(await ctx.add(C), { item: C });
     assert.deepEqual(fake.saved[GID], [B, C]);
   });
 
@@ -174,7 +192,8 @@ describe("Workspace context の持ち物", () => {
     let failFirst: (() => void) | undefined;
     let calls = 0;
     const ctx = start({
-      load: async () => structuredClone(saved),
+      load: async () => ({ workspaces: structuredClone(saved) }),
+      fix: fakeFix,
       memo: async () => ({ kind: "text", text: "" }),
       save: (workspace, items) => {
         if (calls++ === 0)
@@ -204,10 +223,10 @@ describe("Workspace context の持ち物", () => {
     ctx.openDialog();
     await settle();
     const B2 = { ...url("https://b2.example/"), title: "B2" };
-    assert.equal(await ctx.replace(B, B2), undefined);
+    assert.deepEqual(await ctx.replace(B, B2), { item: B2 });
     assert.deepEqual(fake.saved[GID], [A, B2, C]);
     assert.deepEqual(ctx.items(), [A, B2, C]);
-    assert.notEqual(await ctx.replace(A, C), undefined);
+    assert.ok("error" in ((await ctx.replace(A, C)) ?? {}));
     assert.deepEqual(fake.saved[GID], [A, B2, C]);
   });
 
@@ -222,7 +241,8 @@ describe("Workspace context の持ち物", () => {
     let gate: (() => void) | undefined;
     const opened: string[] = [];
     const ctx = start({
-      load: async () => structuredClone(saved),
+      load: async () => ({ workspaces: structuredClone(saved) }),
+      fix: fakeFix,
       save: async (gid, items) => {
         saves++;
         if (gate === undefined)
@@ -271,7 +291,8 @@ describe("Workspace context の持ち物", () => {
     let answer: ((v: unknown) => void) | undefined;
     const asked: string[] = [];
     const ctx = start({
-      load: async () => ({ [GID]: [M, N] }),
+      load: async () => ({ workspaces: { [GID]: [M, N] } }),
+      fix: fakeFix,
       save: async () => {},
       memo: (id, mode) => {
         asked.push(`${id} ${mode}`);
@@ -305,13 +326,14 @@ describe("Workspace context の持ち物", () => {
     const saved: Record<string, ContextItem[]> = { [GID]: [A, B] };
     let finish: (() => void) | undefined;
     const ctx = start({
-      load: async () => structuredClone(saved),
+      load: async () => ({ workspaces: structuredClone(saved) }),
+      fix: fakeFix,
       memo: async () => ({ kind: "text", text: "" }),
       save: (workspace, items) =>
         new Promise((resolve) => {
           finish = () => {
             saved[workspace] = [...items];
-            resolve();
+            resolve(undefined);
           };
         }),
     });
@@ -330,8 +352,9 @@ describe("Workspace context の持ち物", () => {
     const ctx = start({
       load: async () => {
         if (fail) throw new Error("disk");
-        return { [GID]: [A] };
+        return { workspaces: { [GID]: [A] } };
       },
+      fix: fakeFix,
       save: async () => {},
       memo: async () => ({ kind: "text", text: "" }),
     });
@@ -352,6 +375,143 @@ describe("Workspace context の持ち物", () => {
     // 別のワークスペースにも足せる
     assert.deepEqual(await ctx.addTo("g9999999999", C), { status: "added" });
     assert.deepEqual(fake.saved["g9999999999"], [C]);
+  });
+});
+
+describe("足す・直す項目は、殻に正しい形に直してもらってから覚える", () => {
+  it("add と replace は、直した項目を覚え、それを返す", async () => {
+    const fake = slowOs([A]);
+    const ctx = start(fake.os);
+    ctx.openDialog();
+    await settle();
+    const fixed = { ...B, title: "a b" };
+    assert.deepEqual(await ctx.add({ ...B, title: "  a  b " }), {
+      item: fixed,
+    });
+    assert.deepEqual(fake.saved[GID], [A, fixed]);
+    const again = { ...B, title: "c" };
+    assert.deepEqual(await ctx.replace(fixed, { ...B, title: " c " }), {
+      item: again,
+    });
+    assert.deepEqual(fake.saved[GID], [A, again]);
+  });
+
+  it("直せないもの・殻が答えられないとき・形の違う答えは、覚えずに理由を返す", async () => {
+    const fake = slowOs([A]);
+    const ctx = start(fake.os);
+    ctx.openDialog();
+    await settle();
+    const bad = await ctx.add(url("javascript:alert(1)"));
+    assert.ok(bad && "error" in bad);
+    const control = await ctx.replace(A, { ...A, title: "a\u0007b" });
+    assert.ok(control && "error" in control);
+    fake.os.fix = async () => {
+      throw new Error("no shell");
+    };
+    const down = await ctx.add(B);
+    assert.ok(down && "error" in down);
+    assert.match(down.error, /no shell/);
+    for (const answer of [null, {}, { item: { kind: "x" } }, { item: 1 }]) {
+      fake.os.fix = async () => answer;
+      const odd = await ctx.add(B);
+      assert.ok(odd && "error" in odd, JSON.stringify(answer));
+    }
+    // 殻が直したと答えたものが、ここの決まりに合わなければ、覚えない
+    fake.os.fix = async () => ({ item: url("https://b.example/a b") });
+    const disagree = await ctx.add(B);
+    assert.ok(disagree && "error" in disagree);
+    assert.deepEqual(fake.saved[GID], [A]);
+  });
+
+  it("今見ているページの題が直せなければ、題を外して足す", async () => {
+    const fake = slowOs([]);
+    const said: string[] = [];
+    await start(fake.os, {
+      looking: () => ({
+        kind: "page",
+        url: "https://docs.example/x",
+        title: "a\u0007b",
+        incognito: false,
+      }),
+      said,
+    }).addCurrent();
+    assert.deepEqual(fake.saved[GID], [url("https://docs.example/x")]);
+    assert.equal(said.length, 1);
+    assert.match(said[0]!, /^toast /);
+  });
+});
+
+describe("殻が覚えたファイルを片付けたことを知らせる", () => {
+  const tidied = (pending: boolean, more: object = {}) => ({
+    workspaces: { [GID]: [A] },
+    fixed: 1,
+    dropped: 2,
+    untitled: 1,
+    pending,
+    ...more,
+  });
+  const osOf = (load: () => unknown, save: () => unknown = () => undefined) =>
+    ({
+      load: async () => load(),
+      save: async () => save(),
+      fix: fakeFix,
+      memo: async () => ({ kind: "text", text: "" }),
+    }) satisfies WorkspaceContextOs;
+
+  it("外したものがあれば、数と控えのファイルを知らせる。直しただけなら知らせない", async () => {
+    let answer: unknown = { workspaces: { [GID]: [A] }, fixed: 3 };
+    const window = { can: true, opened: [], problems: [] as string[] };
+    const ctx = start(
+      osOf(() => answer),
+      { window },
+    );
+    ctx.openDialog();
+    await settle();
+    assert.deepEqual(window.problems, []);
+    answer = tidied(false, { droppedFile: "/cfg/dropped.json" });
+    ctx.closeDialog();
+    ctx.openDialog();
+    await settle();
+    assert.equal(window.problems.length, 1);
+    assert.match(window.problems[0]!, /2/);
+    assert.match(window.problems[0]!, /\/cfg\/dropped\.json/);
+    assert.deepEqual(ctx.items(), [A]);
+  });
+
+  it("片付けたものをまだ書けていない間は、読むたびには知らせない（1 回だけ）", async () => {
+    let answer: unknown = tidied(true);
+    const window = { can: true, opened: [], problems: [] as string[] };
+    const ctx = start(
+      osOf(() => answer),
+      { window },
+    );
+    for (let i = 0; i < 3; i++) {
+      ctx.openDialog();
+      await settle();
+      ctx.closeDialog();
+    }
+    assert.equal(window.problems.length, 1);
+    // 書けたら、控えのファイルと一緒に知らせる
+    answer = tidied(false, { droppedFile: "/cfg/dropped.json" });
+    ctx.openDialog();
+    await settle();
+    assert.equal(window.problems.length, 2);
+    assert.notEqual(window.problems[0], window.problems[1]);
+  });
+
+  it("覚えるときに殻が片付けたものも知らせる", async () => {
+    const window = { can: true, opened: [], problems: [] as string[] };
+    const ctx = start(
+      osOf(
+        () => ({ workspaces: { [GID]: [A] } }),
+        () => ({ fixed: 0, dropped: 1, untitled: 0, droppedFile: "/d.json" }),
+      ),
+      { window },
+    );
+    ctx.openDialog();
+    await settle();
+    assert.deepEqual(await ctx.add(B), { item: B });
+    assert.equal(window.problems.length, 1);
   });
 });
 

@@ -1,5 +1,6 @@
 // Workspace context（#607）の項目の決まりと、一覧の Dialog のキーの判定。
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 
 import type { KeyLike } from "../commands/guiKeys.ts";
@@ -9,7 +10,9 @@ import {
   contextConfirmKey,
   contextEntryKey,
   contextKey,
+  fixedFrom,
   fromLoaded,
+  isShownName,
   itemFromEntry,
   itemFromSeen,
   itemText,
@@ -27,7 +30,9 @@ import {
   removeItem,
   replaceItem,
   retitled,
+  tidyFrom,
   titleProblem,
+  untitled,
   urlProblem,
   type ContextItem,
   type ContextMachine,
@@ -53,145 +58,159 @@ const dir = (machine: string, path: string, title = ""): ContextItem => ({
   path,
   title,
 });
+/** 殻が読んだ一覧（ワークスペースの id → 項目）から、画面が受けるもの */
+const workspacesOf = (workspaces: unknown) =>
+  fromLoaded({ workspaces }).workspaces;
 
-describe("登録してよい URL（http と https だけ）", () => {
-  it("http と https の URL は登録できる", () => {
-    for (const u of [
-      "https://example.com/",
-      "http://localhost:3000/a?b=1#c",
-      "https://例え.テスト/パス",
-    ])
-      assert.equal(urlProblem(u), undefined, u);
+// 3 か所（kisui・殻・ここ）で同じ答えを出す表（core/contextrule/cases.json）
+const CASES = (
+  JSON.parse(
+    readFileSync(
+      new URL("../../../../../core/contextrule/cases.json", import.meta.url),
+      "utf8",
+    ),
+  ) as {
+    cases: { kind: string; note: string; in: string; ok: boolean }[];
+  }
+).cases;
+
+describe("正しい形の決まり（kisui・殻と同じ表で確かめる）", () => {
+  it("URL・パス・題・名前のどれも、表のとおりに答える", () => {
+    assert.ok(CASES.length > 100);
+    for (const c of CASES) {
+      const ok =
+        c.kind === "url"
+          ? urlProblem(c.in) === undefined
+          : c.kind === "path"
+            ? pathProblem(c.in) === undefined
+            : c.kind === "title"
+              ? titleProblem(c.in) === undefined
+              : c.kind === "name"
+                ? isShownName(c.in)
+                : assert.fail(`kind ${c.kind}`);
+      assert.equal(ok, c.ok, `${c.kind}: ${c.note}: ${JSON.stringify(c.in)}`);
+    }
   });
 
-  it("http・https 以外と、URL でないものは断る", () => {
+  it("URL は、ASCII の見える字だけで、小文字の http:// か https:// で始まる", () => {
+    for (const u of ["https://example.com/", "http://localhost:3000/a?b=1#c"])
+      assert.equal(urlProblem(u), undefined, u);
     for (const u of [
       "javascript:alert(1)",
       "file:///etc/passwd",
-      "ftp://example.com/",
-      "data:text/html,x",
       "example.com",
       "https://",
+      "HTTPS://example.com/",
+      "https://user:pw@example.com/",
+      "https://例え.テスト/",
+      "https://example.com/a b",
+      "https://example.com/\n",
+      `https://example.com/${"x".repeat(4096)}`,
       "",
     ])
       assert.notEqual(urlProblem(u), undefined, u);
   });
 
-  it("制御文字入り・ユーザー名とパスワード入り・長すぎるものは断る", () => {
-    assert.notEqual(urlProblem("https://example.com/\n"), undefined);
-    assert.notEqual(urlProblem("https://example.com/\u0007x"), undefined);
-    assert.notEqual(urlProblem("https://user:pw@example.com/"), undefined);
-    assert.notEqual(urlProblem("https://user@example.com/"), undefined);
-    assert.equal(
-      urlProblem(`https://example.com/${"x".repeat(4096 - 20)}`),
-      undefined,
-    );
-    assert.notEqual(
-      urlProblem(`https://example.com/${"x".repeat(4096)}`),
-      undefined,
-    );
-  });
-});
-
-describe("登録してよいパス（絶対パスか、~・~/…）", () => {
-  it("絶対パスと、~・~/… は登録できる", () => {
+  it("パスは、絶対パスか ~・~/… で、許す字と 1 つずつの空白だけ", () => {
     for (const p of ["/", "/srv/data", "~", "~/work/a b", "/日本語/パス"])
       assert.equal(pathProblem(p), undefined, p);
-  });
-
-  it("相対パス・~user の形・制御文字入り・長すぎるものは断る", () => {
     for (const p of [
       "work",
       "./work",
-      "../work",
       "~root",
       "~root/work",
       "/a\nb",
+      "/a  b",
+      "/a ",
+      "/a\u200bb",
       `/${"x".repeat(4096)}`,
     ])
-      assert.notEqual(pathProblem(p), undefined, p);
-  });
-});
-
-describe("題", () => {
-  it("制御文字入りと、長すぎるものは断る", () => {
-    assert.equal(titleProblem(""), undefined);
-    assert.equal(titleProblem("設計の資料"), undefined);
-    assert.equal(titleProblem("あ".repeat(MAX_TITLE)), undefined);
-    assert.notEqual(titleProblem("あ".repeat(MAX_TITLE + 1)), undefined);
-    assert.notEqual(titleProblem("a\tb"), undefined);
-  });
-});
-
-describe("見えない字と、文字の向きを変える字", () => {
-  it("URL・パス・題のどれにも書けない（入力欄からも、`kisui workspace context add` からも）", () => {
-    for (const c of [
-      // 文字の向きを変える字
-      "\u202a",
-      "\u202e",
-      "\u2066",
-      "\u2069",
-      // 向きの印
-      "\u200e",
-      "\u200f",
-      "\u061c",
-      // ゼロ幅の字
-      "\u200b",
-      "\u200c",
-      "\u2060",
-      "\ufeff",
-      // 行と段落の区切り
-      "\u2028",
-      "\u2029",
-      // タグ文字（見えない英字を並べられる）
-      "\u{e0001}",
-      "\u{e0041}",
-      "\u{e007f}",
-      // 既定で表示しない字（異体字セレクタ・結合書記素結合子・モンゴル文字の自由字形選択子・ハングルのフィラー・
-      // タグ文字の面の未割り当ての字）
-      "\ufe00",
-      "\ufe0d",
-      "\u{e0100}",
-      "\u{e01ef}",
-      "\u034f",
-      "\u180b",
-      "\u180f",
-      "\u115f",
-      "\u1160",
-      "\u3164",
-      "\uffa0",
-      "\u{e0000}",
-      "\u{e0080}",
-      "\u{e0fff}",
-    ]) {
-      assert.notEqual(urlProblem(`https://example.com/${c}`), undefined);
-      assert.notEqual(urlProblem(`https://example.com/#a${c}`), undefined);
-      assert.notEqual(pathProblem(`/srv/${c}a`), undefined);
-      assert.notEqual(titleProblem(`moc.live${c}`), undefined);
-    }
+      assert.notEqual(pathProblem(p), undefined, JSON.stringify(p));
   });
 
-  it("絵文字に要る字（U+FE0E・U+FE0F・U+200D）は、見える字の直後に 1 つだけ書ける", () => {
-    for (const ok of [
+  it("題は、許す字と 1 つずつの空白だけで、長さに上限がある（空の題は正しい形）", () => {
+    for (const t of [
+      "",
+      "設計の資料",
+      "a b",
       "👩\u200d💻 の資料",
       "❤\ufe0f",
-      "☎\ufe0e",
-      "1\ufe0f\u20e3",
-      // U+FE0F のあとの U+200D（その前は見える字）
-      "👨\u200d❤\ufe0f\u200d👨",
+      "あ".repeat(MAX_TITLE),
     ])
-      assert.equal(titleProblem(ok), undefined, JSON.stringify(ok));
-    for (const bad of [
-      "\u200da",
+      assert.equal(titleProblem(t), undefined, JSON.stringify(t));
+    for (const t of [
+      "あ".repeat(MAX_TITLE + 1),
+      "a\tb",
+      " a",
+      "a ",
+      "a  b",
+      "a\u3000b",
+      "a\u202eb",
+      "a\u200bb",
       "\ufe0fa",
-      "a\u200d\u200d",
-      "a\ufe0f\ufe0f",
-      "a\u200d\ufe0f",
-      "a\ufe0f\u200d\u200d",
-      "\ufe0f\u200da",
-      "a\u200b\u200d",
+      "a\u3164b",
+      "a\u2800b",
     ])
-      assert.notEqual(titleProblem(bad), undefined, JSON.stringify(bad));
+      assert.notEqual(titleProblem(t), undefined, JSON.stringify(t));
+  });
+
+  it("名前（Machine・Terminal tab・ワークスペース）は、題と同じ字と空白の決まり", () => {
+    for (const n of ["", "dev", "my box", "開発機"])
+      assert.ok(isShownName(n), JSON.stringify(n));
+    for (const n of ["a\u202eb", "a\nb", " a", "a\u200b", "x".repeat(1025)])
+      assert.ok(!isShownName(n), JSON.stringify(n));
+  });
+});
+
+describe("殻が項目を直した答えを読む", () => {
+  it("直した項目は、ここの判定にも通ったものだけを受ける", () => {
+    const a = url("https://a.example/", "A");
+    assert.deepEqual(fixedFrom({ item: a }), { item: a });
+    assert.deepEqual(fixedFrom({ item: dir("dev", "/srv", "S") }), {
+      item: dir("dev", "/srv", "S"),
+    });
+    for (const bad of [
+      url("https://a.example/a b"),
+      url("https://a.example/", "a  b"),
+      dir("dev", "srv"),
+      dir("", "/srv"),
+      dir("a\u202eb", "/srv"),
+    ])
+      assert.ok("error" in fixedFrom({ item: bad }), JSON.stringify(bad));
+  });
+
+  it("直せなかった理由と、形の違う答えは、理由にする", () => {
+    for (const v of [
+      { field: "url", problem: "userinfo" },
+      { field: "title", problem: "chars" },
+      { field: "x", problem: "y" },
+      { item: { kind: "x" } },
+      {},
+      null,
+      "x",
+    ]) {
+      const r = fixedFrom(v);
+      assert.ok("error" in r && r.error !== "", JSON.stringify(v));
+    }
+    const a = fixedFrom({ field: "url", problem: "userinfo" });
+    const b = fixedFrom({ field: "url", problem: "chars" });
+    assert.ok("error" in a && "error" in b && a.error !== b.error);
+  });
+});
+
+describe("殻が片付けた数を読む", () => {
+  it("数と、控えのファイルの場所を読む。形の違うものは 0", () => {
+    assert.deepEqual(
+      tidyFrom({ fixed: 1, dropped: 2, untitled: 3, droppedFile: "/d.json" }),
+      { fixed: 1, dropped: 2, untitled: 3, droppedFile: "/d.json" },
+    );
+    for (const v of [undefined, null, "x", { fixed: -1, dropped: "2" }])
+      assert.deepEqual(tidyFrom(v), {
+        fixed: 0,
+        dropped: 0,
+        untitled: 0,
+        droppedFile: undefined,
+      });
   });
 });
 
@@ -204,22 +223,23 @@ describe("入力欄に打ったものから項目を作る", () => {
     assert.equal(kindOfEntry("work"), "url");
   });
 
-  it("前後の空白を除いて、URL の項目・パスの項目にする", () => {
+  it("URL かパスの前後の空白を除いて、項目にする。題は打ったまま（正しい形に直すのは殻）", () => {
     assert.deepEqual(itemFromEntry(" https://example.com/ ", " Docs ", "m"), {
-      item: url("https://example.com/", "Docs"),
+      item: url("https://example.com/", " Docs "),
     });
     assert.deepEqual(itemFromEntry("~/work", "", "dev"), {
       item: dir("dev", "~/work"),
     });
+    // 正しい形かは、ここでは確かめない（殻が確かめ、直せなければ断る）
+    assert.deepEqual(itemFromEntry("javascript:alert(1)", "a\nb", "m"), {
+      item: url("javascript:alert(1)", "a\nb"),
+    });
   });
 
-  it("登録できないものは、理由を返す", () => {
+  it("空のもの・マシンの無いパスは、理由を返す", () => {
     for (const [text, title, machine] of [
       ["", "", "m"],
-      ["javascript:alert(1)", "", "m"],
-      ["work/relative", "", "m"],
-      ["~root/x", "", "m"],
-      ["https://example.com/", "a\nb", "m"],
+      ["  ", "", "m"],
       // パスはマシンが要る
       ["/srv", "", undefined],
     ] as const)
@@ -313,25 +333,26 @@ describe("項目を直す（一覧の e）", () => {
     assert.ok("list" in r && r.list.length === MAX_ITEMS);
   });
 
-  it("メモの題を直す（e）のは、足すときと同じ検査に通す。どの種類も、題のほかは変えない", () => {
+  it("題を直す（e）。題は打ったまま（正しい形に直すのは殻）。どの種類も、題のほかは変えない", () => {
     const memo: ContextItem = {
       kind: "memo",
       id: "m0123456789abcdef",
       title: "てじゅん",
     };
     assert.deepEqual(retitled(memo, "  手順 "), {
-      item: { ...memo, title: "手順" },
+      item: { ...memo, title: "  手順 " },
     });
     assert.deepEqual(retitled(b, ""), { item: b });
-    for (const bad of ["a\u0007b", "a\u202eb", "x".repeat(MAX_TITLE + 1)])
-      assert.ok("error" in retitled(a, bad), JSON.stringify(bad));
+    assert.deepEqual(retitled(a, "B"), { item: { ...a, title: "B" } });
   });
 });
 
 describe("殻が読んだものの形を確かめる", () => {
+  const none = { fixed: 0, dropped: 0, untitled: 0, droppedFile: undefined };
+
   it("形の違うもの・同じものの 2 つ目は捨てる", () => {
     assert.deepEqual(
-      fromLoaded({
+      workspacesOf({
         g0123456789: [
           { kind: "url", url: "https://a.example/", title: "A" },
           { kind: "url", url: "https://a.example/", title: "again" },
@@ -349,8 +370,33 @@ describe("殻が読んだものの形を確かめる", () => {
         g0123456789: [url("https://a.example/", "A"), dir("dev", "~/work")],
       },
     );
-    for (const v of [undefined, null, "x", 1, []])
-      assert.deepEqual(fromLoaded(v), {});
+    for (const v of [undefined, null, "x", 1, []]) {
+      assert.deepEqual(workspacesOf(v), {});
+      assert.deepEqual(fromLoaded(v), {
+        workspaces: {},
+        tidy: none,
+        pending: false,
+      });
+    }
+  });
+
+  it("片付けた数と、片付けたものをまだ書けていないかを読む", () => {
+    assert.deepEqual(
+      fromLoaded({
+        workspaces: { g0123456789: [url("https://a.example/")] },
+        fixed: 1,
+        dropped: 2,
+        untitled: 3,
+        droppedFile: "/d.json",
+        pending: true,
+      }),
+      {
+        workspaces: { g0123456789: [url("https://a.example/")] },
+        tidy: { fixed: 1, dropped: 2, untitled: 3, droppedFile: "/d.json" },
+        pending: true,
+      },
+    );
+    assert.equal(fromLoaded({ workspaces: {}, pending: "yes" }).pending, false);
   });
 });
 
@@ -528,7 +574,7 @@ describe("今見ているものから作る項目（入力せずに登録する�
       url("https://a.example/", "A"),
     );
     // 題だけを直す
-    assert.deepEqual(retitled(seen, " Docs "), { item: seen });
+    assert.deepEqual(retitled(seen, "Docs"), { item: seen });
     assert.deepEqual(retitled(seen, "Mine"), {
       item: url("https://example.com/", "Mine"),
     });
@@ -536,7 +582,7 @@ describe("今見ているものから作る項目（入力せずに登録する�
 
   it('殻が読んだ項目の、ページから取った題の印を受ける（題のある "page" だけ。ほかの印の付いた題は捨てる）', () => {
     assert.deepEqual(
-      fromLoaded({
+      workspacesOf({
         g0123456789: [
           {
             kind: "url",
@@ -573,17 +619,15 @@ describe("今見ているものから作る項目（入力せずに登録する�
     );
   });
 
-  it("ページの URL は、入力欄から足すときと同じ検査に通す（http・https だけ、制御文字・長さ・ユーザー名とパスワード）", () => {
-    for (const u of [
-      "about:blank",
-      "file:///etc/passwd",
-      "javascript:alert(1)",
-      "data:text/html,x",
-      "https://user:pw@example.com/",
-      "https://example.com/\u0000",
-      `https://example.com/${"a".repeat(5000)}`,
-    ])
-      assert.ok("error" in itemFromSeen(page(u, "t")), u);
+  it("ページの URL と題は見たまま（正しい形かを確かめ、直すのは殻）", () => {
+    assert.deepEqual(itemFromSeen(page("about:blank", "a\u0007b")), {
+      item: {
+        kind: "url",
+        url: "about:blank",
+        title: "a\u0007b",
+        titleFrom: "page",
+      },
+    });
   });
 
   it("まだページを開いていないタブ（URL が空）・シークレットのタブは登録しない", () => {
@@ -591,11 +635,17 @@ describe("今見ているものから作る項目（入力せずに登録する�
     assert.ok("error" in itemFromSeen(page("https://example.com/", "t", true)));
   });
 
-  it("検査に通らない題（制御文字・長すぎる）は付けない（URL は登録する）", () => {
-    for (const t of ["a\u0007b", "x".repeat(MAX_TITLE + 1)])
-      assert.deepEqual(itemFromSeen(page("https://example.com/", t)), {
-        item: url("https://example.com/"),
-      });
+  it("題を外したものは、題の出どころの印も無い", () => {
+    assert.deepEqual(
+      untitled({
+        kind: "url",
+        url: "https://example.com/",
+        title: "Docs",
+        titleFrom: "page",
+      }),
+      url("https://example.com/"),
+    );
+    assert.deepEqual(untitled(dir("dev", "/srv", "S")), dir("dev", "/srv"));
   });
 
   it("ペインの作業ディレクトリは、マシンと一緒に、題なしで項目にする", () => {
@@ -604,15 +654,8 @@ describe("今見ているものから作る項目（入力せずに登録する�
     });
   });
 
-  it("作業ディレクトリは絶対パスだけ（~ で始まる答え・相対パス・制御文字・長すぎるものは登録しない）", () => {
-    for (const p of [
-      "",
-      "srv/app",
-      "~",
-      "~/work",
-      "/srv/\napp",
-      `/${"a".repeat(5000)}`,
-    ])
+  it("作業ディレクトリは絶対パスだけ（~ で始まる答え・相対パスは登録しない）", () => {
+    for (const p of ["", "srv/app", "~", "~/work"])
       assert.ok("error" in itemFromSeen(pane("dev", p)), JSON.stringify(p));
   });
 
@@ -635,17 +678,19 @@ describe("メモ（#612）", () => {
     assert.notEqual(newMemoId(), newMemoId());
   });
 
-  it("題から作る。題が使えなければ理由", () => {
-    assert.deepEqual(memoFromEntry("  手順 ", ID), { item: memo });
+  it("題から作る。題は打ったまま（正しい形に直すのは殻）", () => {
+    assert.deepEqual(memoFromEntry("手順", ID), { item: memo });
+    assert.deepEqual(memoFromEntry("  手順 ", ID), {
+      item: { ...memo, title: "  手順 " },
+    });
     assert.deepEqual(memoFromEntry("", ID), {
       item: { kind: "memo", id: ID, title: "" },
     });
-    assert.ok("error" in memoFromEntry("a\nb", ID));
   });
 
   it("殻が読んだもののうち、id の形が違うメモは捨てる。同じ id は 1 つ", () => {
     assert.deepEqual(
-      fromLoaded({
+      workspacesOf({
         g0123456789: [
           { kind: "memo", id: ID, title: "手順" },
           { kind: "memo", id: ID, title: "2 つ目" },
@@ -696,10 +741,13 @@ describe("メモ（#612）", () => {
   });
 
   it("中身は、改行とタブのほかの制御文字と、文字の向きを変える字を落とし、長さを切る", () => {
-    assert.deepEqual(memoShownText("a\r\nb\rc\td\u0000e\u001b[1mf‮g⁦h"), {
-      text: "a\nb\nc\tde[1mfgh",
-      truncated: false,
-    });
+    assert.deepEqual(
+      memoShownText("a\r\nb\rc\td\u0000e\u001b[1mf\u202eg\u2066h"),
+      {
+        text: "a\nb\nc\tde[1mfgh",
+        truncated: false,
+      },
+    );
     const long = memoShownText("あ".repeat(MAX_MEMO_SHOWN + 5));
     assert.equal(long.truncated, true);
     assert.equal([...long.text].length, MAX_MEMO_SHOWN);

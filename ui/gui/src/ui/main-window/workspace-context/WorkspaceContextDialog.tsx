@@ -32,6 +32,7 @@ import {
 import type {
   ContextMachineChoice,
   MemoShown,
+  Saved,
 } from "../../../features/workspace-context/store.ts";
 import {
   ModalCard,
@@ -133,9 +134,9 @@ function AddForm(props: {
   defaultMachine: string;
   /** 直す項目（URL かパス）。足すときは undefined */
   initial?: Extract<ContextItem, { kind: "url" | "path" }>;
-  /** 登録する。登録できなければ理由を返す */
-  onAdd: (item: ContextItem) => Promise<string | undefined>;
-  /** 登録できた */
+  /** 登録する。登録できなければ理由を、登録できたら覚えた項目（殻が正しい形に直したあとの値）を返す */
+  onAdd: (item: ContextItem) => Promise<Saved | undefined>;
+  /** 登録できた（item は覚えた項目） */
   onAdded: (item: ContextItem) => void;
   /** 登録できなかった理由を出す・消す（出すのは Dialog の status の段。中身がスクロールしても見えたままにする） */
   onError: (why: string | undefined) => void;
@@ -166,10 +167,10 @@ function AddForm(props: {
     // 直すときは、題を変えていなければ、ページから取った題の印を残す
     const item = init ? keepTitleFrom(init, made.item) : made.item;
     setBusy(true);
-    const why = await props.onAdd(item);
+    const done = await props.onAdd(item);
     setBusy(false);
-    if (why) setError(why);
-    else props.onAdded(item);
+    if (done && "error" in done) setError(done.error);
+    else props.onAdded(done?.item ?? item);
   }
 
   function onKeyDown(e: KeyboardEvent) {
@@ -346,15 +347,15 @@ export function WorkspaceContextDialog(props: {
   /** 開く（how が external なら、URL を OS のブラウザで。pane なら、パスを今のタブのペインで） */
   onOpen: (item: ContextItem, how: ContextOpen) => void;
   onCopy: (item: ContextItem) => void;
-  /** 足す。足せなければ理由を返す */
-  onAdd: (item: ContextItem) => Promise<string | undefined>;
+  /** 足す。足せなければ理由を、足せたら覚えた項目を返す */
+  onAdd: (item: ContextItem) => Promise<Saved | undefined>;
   /** 消す。消せなければ理由を返す */
   onRemove: (item: ContextItem) => Promise<string | undefined>;
-  /** 項目 old を next に置き換える（直す）。置き換えられなければ理由を返す */
+  /** 項目 old を next に置き換える（直す）。置き換えられなければ理由を、置き換えたら覚えた項目を返す */
   onReplace: (
     old: ContextItem,
     next: ContextItem,
-  ) => Promise<string | undefined>;
+  ) => Promise<Saved | undefined>;
   /** メモをプレビューする（#612）。中身を一覧の中に出すときは text が返る。書き始めるのは onEditMemo だけ */
   onPreviewMemo: (item: ContextItem) => Promise<MemoShown>;
   /** メモ item の題を title に直して（変えたときだけ覚える）、書き始める。できなければ理由を返す */

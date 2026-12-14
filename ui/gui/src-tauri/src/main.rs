@@ -18,6 +18,8 @@ mod config_db;
 mod config_list;
 mod config_terminal;
 mod connection;
+mod context_rule;
+mod context_rule_table;
 mod cookie_check;
 mod detached_db;
 mod detached_place;
@@ -442,6 +444,7 @@ fn main() {
             bookmarks::browser_firefox_bookmarks_load,
             workspace_context::workspace_context_load,
             workspace_context::workspace_context_save,
+            workspace_context::workspace_context_fix,
             workspace_context::workspace_context_memo,
             download::download_open,
             download::download_reveal,

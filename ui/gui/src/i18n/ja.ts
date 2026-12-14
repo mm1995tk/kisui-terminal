@@ -904,8 +904,6 @@ export const ja: Record<Key, string> = {
   "contextCli.err.noWorkspace":
     "この Pane の Terminal tab が、Window のどの Workspace にも入っていないので、読める Workspace context がありません。",
   "contextCli.err.read": "Workspace context を読めませんでした：{error}",
-  "workspaceContext.err.hidden":
-    "URL・パス・題に、見えない字や文字の向きを変える字は書けません",
   "contextCli.err.noWorkspaceAdd":
     "この Pane の Terminal tab は、Window のどのワークスペースにも入っていないので、足す先の Workspace context がありません。",
   "contextCli.err.machine":
@@ -926,8 +924,7 @@ export const ja: Record<Key, string> = {
   "contextAsk.field.pathMachine": "フォルダのある Machine",
   "contextAsk.field.path": "フォルダ",
   "contextAsk.noTitle": "（無し）",
-  "contextAsk.unshown":
-    "（制御文字か文字の向きを変える字を含むので出せません）",
+  "contextAsk.unshown": "（許す字でない字か、続く空白を含むので出せません）",
   "contextAsk.waiting": "このあとに、ほかの頼みが {count} 件待っています。",
   "contextAsk.allow": "Add",
   "paneCli.err.noPane":
@@ -1156,7 +1153,19 @@ export const ja: Record<Key, string> = {
   "workspaceContext.err.memoKind":
     "メモは、同じメモ（題を替えたもの）にだけ置き換えられます",
   "workspaceContext.err.empty": "URL かパスを入れてください",
-  "workspaceContext.err.control": "URL・パス・題に、制御文字は書けません",
+  "workspaceContext.err.chars":
+    "URL・パス・題に書けるのは、描かれる文字・数字・句読点・記号と、ふつうの空白だけです（制御文字・見えない字・文字の向きを変える字・ほかの種類の空白は書けません）",
+  "workspaceContext.err.spaces":
+    "パスと題に、続く空白は書けません。パスの末尾の空白も書けません",
+  "workspaceContext.err.form": "この項目は登録できません",
+  "workspaceContext.err.fix": "項目を確かめられませんでした：{error}",
+  "workspaceContext.err.fixAnswer":
+    "項目を確かめられませんでした：Window の殻の答えを読めませんでした",
+  "workspaceContext.tidied.title": "Workspace context を片付けました",
+  "workspaceContext.tidied.done":
+    "覚えていた項目に、Workspace context の決まりに合わないものがありました。{dropped} 件を外し、{untitled} 件は題だけを外しました。元の値は {file} に残してあります",
+  "workspaceContext.tidied.pending":
+    "覚えている項目に、Workspace context の決まりに合わないものがあります（外すもの {dropped} 件、題を外すもの {untitled} 件）。元の値を控えのファイルに書けなかったので、覚えたファイルはそのままです。書けるようになるまで、Workspace context は変えられません",
   "workspaceContext.err.long": "URL かパスが長すぎます",
   "workspaceContext.err.url":
     "http:// か https:// で始まる URL か、/ か ~/ で始まるパスを入れてください",

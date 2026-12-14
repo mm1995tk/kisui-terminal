@@ -1,0 +1,25 @@
+# Characters that are left out of the allowed characters of the Workspace context although their general category is
+# a letter, a mark, a number, punctuation or a symbol: they are drawn as nothing, or may be, depending on the font.
+# One line is: the code point (hex), the name in Unicode, why it is here. Lines that start with # are not read.
+# The generator (core/contextrule/gen) reads this file; CONTRIBUTING.md says how the list was chosen and how to
+# rebuild the tables. Unicode has no property for "drawn as nothing", so this list is written by hand and may miss
+# a character.
+2800	BRAILLE PATTERN BLANK	a braille cell with no dots: drawn as a blank
+303F	IDEOGRAPHIC HALF FILL SPACE	stands for a half-width space; some fonts draw nothing
+A8F9	DEVANAGARI GAP FILLER	fills a gap in a line; the name says FILLER
+FFFC	OBJECT REPLACEMENT CHARACTER	a placeholder for an embedded object; often drawn as nothing
+10AF6	MANICHAEAN PUNCTUATION LINE FILLER	fills the rest of a line; the name says FILLER
+1144E	NEWA GAP FILLER	fills a gap in a line; the name says FILLER
+11945	DIVES AKURU GAP FILLER	fills a gap in a line; the name says FILLER
+11C44	BHAIKSUKI GAP FILLER-1	fills a gap in a line; the name says FILLER
+11C45	BHAIKSUKI GAP FILLER-2	fills a gap in a line; the name says FILLER
+11F48	KAWI PUNCTUATION SPACE FILLER	fills a space; the name says FILLER
+13441	EGYPTIAN HIEROGLYPH FULL BLANK	a blank area of a full quadrat
+13442	EGYPTIAN HIEROGLYPH HALF BLANK	a blank area of half a quadrat
+16FE4	KHITAN SMALL SCRIPT FILLER	a filler with no shape of its own
+1D159	MUSICAL SYMBOL NULL NOTEHEAD	a notehead that is not drawn
+#
+# Found by the same search of the names (FILLER, BLANK, NULL, EMPTY, INVISIBLE, REPLACEMENT) but kept as allowed,
+# because each is a picture that is drawn:
+#   06EA 06EB ARABIC EMPTY CENTRE LOW/HIGH STOP, 2205 29B0-29B4 EMPTY SET and its variants, 2400 SYMBOL FOR NULL,
+#   2422 BLANK SYMBOL, FFFD REPLACEMENT CHARACTER, 1F5C5-1F5C7 1F5CB-1F5CD EMPTY NOTE / DOCUMENT / PAGE, 1FAB9 EMPTY NEST

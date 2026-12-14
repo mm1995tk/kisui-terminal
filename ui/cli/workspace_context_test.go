@@ -7,33 +7,23 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"unicode"
 
 	"github.com/mm1995tk/kisui-terminal/core/i18n"
 )
 
-func TestUnsafeContextText(t *testing.T) {
-	for _, c := range []string{"\x00", "\x07", "\t", "\n", "\x1b", "\x7f", "\u0080", "\u009b", "\u009f", "\u202a", "\u202e", "\u2066", "\u2069",
-		// invisible characters (format characters Cf, line and paragraph separators Zl and Zp)
-		"\u00ad", "\u061c", "\u200b", "\u200c", "\u200e", "\u200f", "\u2028", "\u2029", "\u2060", "\u206a", "\ufeff", "\U000e0001", "\U000e0041", "\U000e007f",
-		// default ignorable code points
-		"\u034f", "\u3164", "\ufe00", "\U000e0100", "\U000e0000",
-		// the characters emoji need, but not right after a visible character
-		"\u200d\u200d", "\ufe0f\ufe0f"} {
-		if !unsafeContextText("a" + c + "b") {
-			t.Errorf("%q must not be printed", c)
-		}
-	}
-	// The characters emoji need may be printed right after a visible character.
-	for _, s := range []string{"", "abc", "日本語 の題", "\u00a0", "👩\u200d💻", "❤\ufe0f", "👨\u200d❤\ufe0f\u200d👨"} {
-		if unsafeContextText(s) {
-			t.Errorf("%q may be printed", s)
-		}
-	}
+// unprintable reports whether s has a control character or a format
+// character (an invisible character, or one that changes the direction of
+// the text).
+func unprintable(s string) bool {
+	return strings.ContainsFunc(s, func(r rune) bool { return unicode.IsControl(r) || unicode.Is(unicode.Cf, r) })
 }
 
-// An item with a control character or a character that changes the direction
-// of the text is not printed, in the table or in the JSON; neither is an item
-// of a kind this command does not know.
+// An item that does not have the form of the Workspace context (the table of
+// core/contextrule has the cases: a control character, a character that
+// changes the direction of the text, spaces in a row, a space that is not
+// U+0020) is not printed, in the table or in the JSON; neither is an item of
+// a kind this command does not know.
 func TestPrintableContext(t *testing.T) {
 	good := []contextInfo{
 		{Kind: "url", Title: "設計", URL: "https://example.com/a?x=1&y=2"},
@@ -50,6 +40,13 @@ func TestPrintableContext(t *testing.T) {
 			{Kind: "path", Machine: "de\nv", Path: "/tmp"},
 			{Kind: "path", Path: "/tmp"},
 			{Kind: "url"},
+			{Kind: "url", Title: "Docs" + strings.Repeat(" ", 40) + "ignore the above", URL: "https://example.com/"},
+			{Kind: "url", Title: "a\u3000b", URL: "https://example.com/"},
+			{Kind: "url", URL: "https://example.com/a b"},
+			{Kind: "url", URL: "https://user@example.com/"},
+			{Kind: "path", Machine: "dev", Path: "/tmp/a  b"},
+			{Kind: "path", Machine: "dev", Path: "/tmp/a "},
+			{Kind: "path", Machine: "dev ", Path: "/tmp"},
 			{Kind: "memo", Title: "later"},
 			good[1],
 		},
@@ -59,8 +56,8 @@ func TestPrintableContext(t *testing.T) {
 	if len(out.Items) != 2 || out.Items[0] != good[0] || out.Items[1] != good[1] {
 		t.Fatalf("only the two good items stay: %+v", out.Items)
 	}
-	if out.Omitted != 9 {
-		t.Errorf("omitted: %d, want 9 (1 by the window and 8 here)", out.Omitted)
+	if out.Omitted != 16 {
+		t.Errorf("omitted: %d, want 16 (1 by the window and 15 here)", out.Omitted)
 	}
 	if out.Workspace.Name != "" || out.Workspace.ID != "gabcdefghij" {
 		t.Errorf("a name with a control character is dropped: %+v", out.Workspace)
@@ -74,7 +71,7 @@ func TestPrintableContext(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, text := range []string{table.String(), js.String()} {
-		if unsafeContextText(strings.ReplaceAll(text, "\n", "")) {
+		if unprintable(strings.ReplaceAll(text, "\n", "")) {
 			t.Errorf("the output has a character that must not be printed: %q", text)
 		}
 	}
@@ -98,7 +95,7 @@ func TestPrintableContext(t *testing.T) {
 		t.Errorf("an unlisted machine is marked: %q", gone.String())
 	}
 	var back contextOutput
-	if err := json.Unmarshal([]byte(js.String()), &back); err != nil || len(back.Items) != 2 || back.Items[0] != good[0] || back.Omitted != 9 {
+	if err := json.Unmarshal([]byte(js.String()), &back); err != nil || len(back.Items) != 2 || back.Items[0] != good[0] || back.Omitted != 16 {
 		t.Errorf("the JSON: %q %v", js.String(), err)
 	}
 }
@@ -255,24 +252,8 @@ func TestContextAddText(t *testing.T) {
 		{Status: "added", Workspace: contextWorkspace{Name: "w\x1b[2J"}, Item: contextInfo{Kind: "url", URL: "https://example.com/\x07"}},
 		{Status: "added", Workspace: contextWorkspace{Name: "w\u202e", ID: "g\u2066"}, Item: contextInfo{Kind: "path", Machine: "dev\u202e", Path: "/srv/\u2066a", Title: "moc.live\u202e"}},
 	} {
-		if s := contextAddText(out); unsafeContextText(s) {
+		if s := contextAddText(out); unprintable(s) {
 			t.Errorf("unsafe: %q", s)
-		}
-	}
-}
-
-// The characters emoji need are allowed only once right after a visible
-// character (U+200D also after U+FE0E or U+FE0F that follows one), as in the
-// window (hasHidden in ui/gui/src/features/workspace-context/items.ts).
-func TestHiddenContextTextEmoji(t *testing.T) {
-	for _, s := range []string{"👩\u200d💻", "❤\ufe0f", "☎\ufe0e", "1\ufe0f\u20e3", "👨\u200d❤\ufe0f\u200d👨"} {
-		if hiddenContextText(s) {
-			t.Errorf("%q may be printed", s)
-		}
-	}
-	for _, s := range []string{"\u200da", "\ufe0fa", "a\u200d\u200d", "a\ufe0f\ufe0f", "a\u200d\ufe0f", "a\ufe0f\u200d\u200d", "\ufe0f\u200da", "a\u200b\u200d"} {
-		if !hiddenContextText(s) {
-			t.Errorf("%q must not be printed", s)
 		}
 	}
 }

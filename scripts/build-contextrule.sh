@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Workspace context の値に許す字の表を作り直す（決まりは core/contextrule）。
+# core/contextrule/blank.tsv を変えたときと、Go を上げて Unicode の版が変わったときに動かし、変わったファイルをコミットする。
+# 動かし方は、devShell の中で scripts/build-contextrule.sh。
+#
+# 作るもの:
+#   core/contextrule/allowed.json                                もとの表（kisui が埋め込む）
+#   ui/gui/src/features/workspace-context/allowedChars.ts        画面の写し
+#   ui/gui/src-tauri/src/context_rule_table.rs                   殻の写し
+# 写しがもとの表と同じことは、それぞれのテストが確かめる。
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+export CGO_ENABLED=0
+
+go run ./core/contextrule/gen
+nix fmt
