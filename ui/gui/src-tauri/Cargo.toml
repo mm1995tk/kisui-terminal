@@ -104,7 +104,7 @@ tokio = { version = "=1.53.3", features = ["sync"] }
 [target.'cfg(target_os = "linux")'.dependencies]
 arboard = { version = "=3.7.0", default-features = false }
 wl-clipboard-rs = "=0.9.5"
-x11rb = "=0.13.2"
+x11rb = "=0.14.0"
 # 内蔵ブラウザ（browser.rs・download.rs）。ページの window.close() と、ダウンロードを WebKitGTK から直接受ける
 # （wry はどちらも殻に知らせない。wry のダウンロードの受け口は、Cookie を共有するタブの数だけ重なる）。
 # 版は Cargo.lock にすでにある（wry が使っている）ものに合わせる
