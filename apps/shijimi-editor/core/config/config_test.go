@@ -644,3 +644,17 @@ func TestPRHosts(t *testing.T) {
 		t.Errorf("hosts with a project's = %v", c.PR.Hosts)
 	}
 }
+
+// [pr.hosts] takes the kinds of Forgejo and Gitea too.
+func TestPRHostsForgejo(t *testing.T) {
+	user := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", user)
+	t.Setenv("HOME", t.TempDir())
+	dir := filepath.Join(user, "shijimi-editor")
+	os.MkdirAll(dir, 0o755)
+	os.WriteFile(filepath.Join(dir, "config.toml"), []byte("[pr.hosts]\n\"Code.Example.com\" = \"forgejo\"\n\"git.example.org\" = \"gitea\"\n\"gl.example.com\" = \"gitlab\"\n"), 0o644)
+	c := load(t.TempDir())
+	if len(c.PR.Hosts) != 3 || c.PR.Hosts["code.example.com"] != "forgejo" || c.PR.Hosts["git.example.org"] != "gitea" || c.PR.Hosts["gl.example.com"] != "gitlab" {
+		t.Errorf("hosts = %v", c.PR.Hosts)
+	}
+}

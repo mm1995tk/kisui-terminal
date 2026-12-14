@@ -13,7 +13,8 @@ import (
 )
 
 // Pull requests and their reviews, as the editor sees them on any host. The
-// host (GitHub, see github.go; GitLab, see gitlab.go) is behind prHost, and
+// host (GitHub, see github.go; GitLab, see gitlab.go; Forgejo and Gitea, see
+// forgejo.go) is behind prHost, and
 // the rest of the editor reaches it only through the functions of this file.
 
 // prHost is the place the pull requests of one repository are kept, and what
@@ -68,6 +69,8 @@ func prHostOf(root string) prHost {
 	switch prHostKindOf(root) {
 	case hostGitLab:
 		return gitlabHost{root: root}
+	case hostForgejo, hostGitea:
+		return forgejoHost{root: root}
 	}
 	return githubHost{root: root}
 }
@@ -76,12 +79,18 @@ func prHostOf(root string) prHost {
 const (
 	hostGitHub = "github"
 	hostGitLab = "gitlab"
+	// Forgejo and Gitea are one host to the editor (forgejoHost): the two
+	// names are for the user's settings.
+	hostForgejo = "forgejo"
+	hostGitea   = "gitea"
 )
 
 // knownPRHosts are the hosts whose kind is known by their name.
 var knownPRHosts = map[string]string{
-	"github.com": hostGitHub,
-	"gitlab.com": hostGitLab,
+	"github.com":   hostGitHub,
+	"gitlab.com":   hostGitLab,
+	"codeberg.org": hostForgejo,
+	"gitea.com":    hostGitea,
 }
 
 // prSettings is what the user's settings and the build say about pull
@@ -120,9 +129,10 @@ func prHostKindOf(root string) string {
 
 // prHostKind is the kind of the server at host, with named the hosts the
 // user named: what the user says first, then the hosts known by name. Any
-// other is GitHub. A name that only looks like GitLab (gitlab.example.com) is
-// not taken as one: the URL is the repository's, not the user's, and the
-// kind chooses the command that is run there with the user's token.
+// other is GitHub. A name that only looks like GitLab (gitlab.example.com) or
+// Forgejo (forgejo.example.com) is not taken as one: the URL is the
+// repository's, not the user's, and the kind chooses the command that is run
+// there with the user's token.
 func prHostKind(host string, named map[string]string) string {
 	if host == "" {
 		return hostGitHub
@@ -191,7 +201,8 @@ type PrInfo struct {
 		Login string `json:"login"`
 	} `json:"author"`
 	// Host is the kind of server the pull request is on when it is not
-	// GitHub (hostGitLab), for the words that differ by host. Empty is GitHub.
+	// GitHub (hostGitLab, or hostForgejo for Forgejo and Gitea), for the words
+	// and the limits that differ by host. Empty is GitHub.
 	Host string `json:"-"`
 }
 

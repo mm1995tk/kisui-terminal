@@ -29,7 +29,7 @@ shijimi 本体だけで編集はできます。次の機能は、別のコマン
 
 | 機能 | 必要なコマンド |
 | --- | --- |
-| 差分モードでプルリクエストの base と比べる | GitHub: [gh](https://cli.github.com/)。`gh auth login` を済ませておく。GitLab: [glab](https://gitlab.com/gitlab-org/cli)。`glab auth login` を済ませておく |
+| 差分モードでプルリクエストの base と比べる | GitHub: [gh](https://cli.github.com/)。`gh auth login` を済ませておく。GitLab: [glab](https://gitlab.com/gitlab-org/cli)。`glab auth login` を済ませておく。Forgejo と Gitea: [tea](https://gitea.com/gitea/tea) 0.13 以降。`tea login add` を済ませておく |
 | ファイルツリーの Git の状態、差分モード | `git` |
 | LSP | 各言語のサーバー（`gopls`、`rust-analyzer` など） |
 | mermaid の図 | [mermaid-cli](https://github.com/mermaid-js/mermaid-cli)（`mmdc`） |

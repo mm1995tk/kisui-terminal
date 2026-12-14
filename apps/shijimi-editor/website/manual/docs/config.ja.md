@@ -51,7 +51,7 @@
 
 - プロジェクトの `.shijimi-editor/` を読みません（`:config-reload` でも）。
 - エディタが動かす git（ファイルの一覧・状態・差分モード）は、リポジトリの config のコマンドを使わず、フックも動かしません。
-- リポジトリを変える git や、リモートとやりとりする git（checkout・switch・stash・pull・fetch・`gh pr checkout`・`glab mr checkout` など）は動かしません。
+- リポジトリを変える git や、リモートとやりとりする git（checkout・switch・stash・pull・fetch・`gh pr checkout`・`glab mr checkout` など）は動かしません。`tea` は、API へのリクエスト（`tea api`）だけを動かします。
 
 編集・保存・検索・ターミナルは、そのまま使えます。VS Code の制限モードと違い、自分の設定の言語サーバーと formatter は動きます。これらはプロジェクトのコード（ビルドスクリプトや、JavaScript で書いた設定ファイル）を動かすことがあります。自分の git の設定（`~/.gitconfig`）にあるものは、聞く理由になりません。制限するものが無いフォルダは聞かずに開き（信頼するまでは、エディタが動かす git は制限モードと同じように読むだけで、リポジトリを変える git やリモートとやりとりする git は動かさず、あとからできたプロジェクトの設定は、読む前に聞きます。PR のレビューを開くときは、PR を fetch する前に信頼するかを聞きます。`:trust` で信頼するかを聞けます）、シングルファイルモード（`shj main.go`）は、信頼していないフォルダなら聞かずに制限モードで開きます。
 
@@ -149,6 +149,7 @@ args = []
 # ~/.config/shijimi-editor/config.toml だけで有効
 [pr.hosts]
 "git.example.com" = "gitlab"  # 自分で建てた GitLab のホスト名
+"code.example.com" = "forgejo"  # 自分で建てた Forgejo のホスト名（Gitea は "gitea"）
 ```
 
 ## 項目
@@ -169,7 +170,7 @@ args = []
 | `search.exclude` / `search.include` | 全体検索の除外 / 包含 | [ファイルと検索](files.md) |
 | `[keys.normal]` `[keys.insert]` `[keys.select]` | Helix モードのキーの差し替え（`~/.config/shijimi-editor/` だけ） | [編集（Helix モード）](editing-helix.md#キーの差し替え) |
 | `agent.command` / `agent.args` / `agent.environment` | 提案パネルが使う ACP エージェント | [AI エージェント連携](agent.md) |
-| `[pr.hosts]` | プルリクエストのホストの種類。`origin` の URL のホスト名に `"gitlab"` か `"github"` を書く（`~/.config/shijimi-editor/` だけ）。書いていないホストは、`gitlab.com` だけが GitLab で、ほかは GitHub | [差分モード](review.md#gitlab-のマージリクエスト) |
+| `[pr.hosts]` | プルリクエストのホストの種類。`origin` の URL のホスト名に `"gitlab"`・`"forgejo"`・`"gitea"`・`"github"` のどれかを書く（`~/.config/shijimi-editor/` だけ）。書いていないホストは、`gitlab.com` が GitLab、`codeberg.org` が Forgejo、`gitea.com` が Gitea で、ほかは GitHub | [差分モード](review.md#gitlab-のマージリクエスト)（[Forgejo と Gitea](review.md#forgejo-と-gitea-のプルリクエスト)） |
 
 ## テーマ
 

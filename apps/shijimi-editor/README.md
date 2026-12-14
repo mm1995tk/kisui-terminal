@@ -51,7 +51,14 @@ To compare with the base of a pull request you need [gh](https://cli.github.com/
 "git.example.com" = "gitlab"
 ```
 
-Every other host is taken as GitHub. The differences on GitLab are in the [manual](https://mm1995tk.github.io/shijimi-editor/manual/review/#gitlab-merge-requests).
+For a pull request on Forgejo or Gitea you need [tea](https://gitea.com/gitea/tea) 0.13 or later and `tea login add`. A repository whose `origin` is on `codeberg.org` or `gitea.com` is taken as Forgejo or Gitea; for a server of your own, write its host name the same way, with `"forgejo"` or `"gitea"`:
+
+```toml
+[pr.hosts]
+"code.example.com" = "forgejo"
+```
+
+Every other host is taken as GitHub. The differences on GitLab and on Forgejo are in the manual ([GitLab](https://mm1995tk.github.io/shijimi-editor/manual/review/#gitlab-merge-requests), [Forgejo and Gitea](https://mm1995tk.github.io/shijimi-editor/manual/review/#forgejo-and-gitea-pull-requests)).
 
 ### kisui-terminal
 
@@ -285,7 +292,7 @@ The PR base is `git merge-base <PR base> HEAD`. The key you open diff mode with 
 | Key | First pair |
 | --- | --- |
 | `Space g h` / `:gitdiff` | `HEAD` ← working tree |
-| `Space g p` / `:pr [number]` | PR base ← working tree. Opens the PR of the current branch. For a PR on another branch, run `gh pr checkout` first (needs `gh`; on GitLab, `glab mr checkout` and `glab`) |
+| `Space g p` / `:pr [number]` | PR base ← working tree. Opens the PR of the current branch. For a PR on another branch, run `gh pr checkout` first (needs `gh`; on GitLab, `glab mr checkout` and `glab`; on Forgejo and Gitea shijimi-editor checks it out with git) |
 
 - When the current branch has no pull request, only `HEAD` ← working tree is available: `Space g x` says so and stays.
 - `:gitdiff head`, `:gitdiff pr` and `:gitdiff pr-head` open a pair directly (`HEAD` ← working tree, PR base ← working tree, PR base ← `HEAD`).

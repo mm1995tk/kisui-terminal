@@ -51,7 +51,7 @@ In Restricted Mode, the status line says `Restricted Mode`, and:
 
 - the project's `.shijimi-editor/` is not read (also by `:config-reload`);
 - the git the editor runs (the file list, the status, diff mode) uses none of the commands of the repository's config, and runs none of its hooks;
-- git that changes the repository or talks to a remote (checkout, switch, stash, pull, fetch, `gh pr checkout`, `glab mr checkout`, and so on) does not run.
+- git that changes the repository or talks to a remote (checkout, switch, stash, pull, fetch, `gh pr checkout`, `glab mr checkout`, and so on) does not run. Of `tea`, only the requests to the API (`tea api`) run.
 
 Editing, saving, searching and the terminal work as usual. Unlike Restricted Mode of VS Code, the language servers and formatters of your own settings still run, and they may run code of the project (a build script, a configuration file written in JavaScript). What your own git config (`~/.gitconfig`) names is not a reason to ask. A folder with nothing to restrict opens without asking (until you trust it, the git the editor runs in it only reads, as in Restricted Mode, git that changes the repository or talks to a remote does not run, and project settings made later ask before they are read; opening the review of a pull request asks whether to trust the folder before the pull request is fetched, and `:trust` asks whether to trust the folder), and single-file mode (`shj main.go`) opens an untrusted folder in Restricted Mode without asking.
 
@@ -149,6 +149,7 @@ args = []
 # Effective only in ~/.config/shijimi-editor/config.toml
 [pr.hosts]
 "git.example.com" = "gitlab"  # the host name of a GitLab server of your own
+"code.example.com" = "forgejo"  # of a Forgejo server of your own ("gitea" for Gitea)
 ```
 
 ## Options
@@ -169,7 +170,7 @@ args = []
 | `search.exclude` / `search.include` | Exclude / include for project-wide search | [Files and search](files.md) |
 | `[keys.normal]` `[keys.insert]` `[keys.select]` | Remap keys in Helix mode (only in `~/.config/shijimi-editor/`) | [Editing (Helix mode)](editing-helix.md#remapping-keys) |
 | `agent.command` / `agent.args` / `agent.environment` | The ACP agent used by the suggestions panel | [AI agent integration](agent.md) |
-| `[pr.hosts]` | The kind of server a host of pull requests is: `"gitlab"` or `"github"` for a host name of the URL of `origin` (`~/.config/shijimi-editor/` only). Of the hosts not written here, only `gitlab.com` is GitLab, and the others are GitHub | [Diff mode](review.md#gitlab-merge-requests) |
+| `[pr.hosts]` | The kind of server a host of pull requests is: `"gitlab"`, `"forgejo"`, `"gitea"` or `"github"` for a host name of the URL of `origin` (`~/.config/shijimi-editor/` only). Of the hosts not written here, `gitlab.com` is GitLab, `codeberg.org` is Forgejo and `gitea.com` is Gitea, and the others are GitHub | [Diff mode](review.md#gitlab-merge-requests) ([Forgejo and Gitea](review.md#forgejo-and-gitea-pull-requests)) |
 
 ## Themes
 

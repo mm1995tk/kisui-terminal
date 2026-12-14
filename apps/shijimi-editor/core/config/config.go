@@ -106,7 +106,7 @@ type Keys struct {
 
 // PR is how the editor reaches pull requests ([pr]). Like Agent, it is read
 // only from the user's own config directory: it chooses the command the
-// editor runs for a server (gh, glab).
+// editor runs for a server (gh, glab, tea).
 type PR struct {
 	// Hosts says what kind of server a host of a remote URL is, for the hosts
 	// whose kind the name does not tell: the host as the URL has it (lower
@@ -114,8 +114,9 @@ type PR struct {
 	Hosts map[string]string
 }
 
-// PRHostKinds are the kinds of server a host can be in [pr.hosts].
-var PRHostKinds = []string{"github", "gitlab"}
+// PRHostKinds are the kinds of server a host can be in [pr.hosts]. Forgejo
+// and Gitea are reached the same way; either name does for either.
+var PRHostKinds = []string{"github", "gitlab", "forgejo", "gitea"}
 
 // Config is the merged configuration.
 type Config struct {

@@ -361,7 +361,7 @@ func restrictionOf(dir string) (restriction, bool) {
 // not run.
 var errRestricted = msg.Err("trust.git.restricted")
 
-// restrictedArgs is how a command (git, gh or glab) with args runs in a folder that
+// restrictedArgs is how a command (git, gh, glab or tea) with args runs in a folder that
 // is not trusted, in restricted mode or not: the arguments to use, whether it
 // runs with the restriction's environment, and an error when it is not run.
 // Only the git that reads runs, with the restriction; any other git (fetch,
@@ -380,6 +380,14 @@ func restrictedArgs(name string, args []string) ([]string, bool, error) {
 		// as gh: the checkout of a merge request waits, and the git glab
 		// runs has the environment
 		if len(args) >= 2 && args[0] == "mr" && args[1] == "checkout" {
+			return nil, false, errRestricted
+		}
+		return args, true, nil
+	case "tea":
+		// only the requests to the API: every other tea (the checkout of a
+		// pull request, a clone, ...) waits. The git tea runs to read the
+		// remotes has the environment
+		if len(args) == 0 || args[0] != "api" {
 			return nil, false, errRestricted
 		}
 		return args, true, nil

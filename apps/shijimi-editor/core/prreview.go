@@ -280,6 +280,10 @@ func (a *Core) commentLines() []Effect {
 		}
 		return nil
 	}
+	if a.Gd.Pr.Host == hostForgejo && last > first {
+		a.Fail(msg.Err("fj.norange"))
+		return nil
+	}
 	var orig []string
 	for r := first; r <= last; r++ {
 		orig = append(orig, string(b.Lines[r]))
@@ -304,6 +308,10 @@ func (a *Core) commentFile() []Effect {
 	p, t := a.reviewTarget()
 	if err := a.checkCommentable(p, t); err != nil {
 		a.Fail(err)
+		return nil
+	}
+	if a.Gd.Pr != nil && a.Gd.Pr.Host == hostForgejo {
+		a.Fail(msg.Err("fj.nofile"))
 		return nil
 	}
 	return a.Compose(msg.T("rv.filecommentlabel").Add(p), "", nil, func(body string) []Effect {
@@ -412,6 +420,8 @@ func (a *Core) handleViewed(m viewedMsg) {
 	case m.viewed && a.Gd.Pr.Host == hostGitLab:
 		// the mark is the editor's own there
 		a.Info("rv.viewedon.local", m.path)
+	case m.viewed && a.Gd.Pr.Host == hostForgejo:
+		a.Info("rv.viewedon.local.fj", m.path)
 	case m.viewed:
 		a.Info("rv.viewedon", m.path)
 	default:

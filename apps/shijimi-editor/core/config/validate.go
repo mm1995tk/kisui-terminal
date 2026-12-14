@@ -171,7 +171,7 @@ var configSchema = map[string]field{
 		"select": {kind: kStringMap},
 	}},
 	// which command the editor runs for the pull requests of a server (gh,
-	// glab): a project must not choose it
+	// glab, tea): a project must not choose it
 	"pr": {kind: kTable, userOnly: true, sub: map[string]field{
 		"hosts": {kind: kStringMap, check: checkPRHost},
 	}},

@@ -49,7 +49,14 @@ npx shijimi-editor-nightly              # 入れずにその場で起動
 "git.example.com" = "gitlab"
 ```
 
-それ以外のホストは GitHub として扱います。GitLab での違いは[マニュアル](https://mm1995tk.github.io/shijimi-editor/manual/ja/review/#gitlab-のマージリクエスト)にあります。
+Forgejo と Gitea のプルリクエストでは、[tea](https://gitea.com/gitea/tea) 0.13 以降と `tea login add` が必要です。`origin` が `codeberg.org` か `gitea.com` のリポジトリは Forgejo・Gitea として扱います。自分で建てたサーバーは、同じようにホスト名を `"forgejo"` か `"gitea"` で書きます。
+
+```toml
+[pr.hosts]
+"code.example.com" = "forgejo"
+```
+
+それ以外のホストは GitHub として扱います。GitLab と Forgejo での違いはマニュアルにあります（[GitLab](https://mm1995tk.github.io/shijimi-editor/manual/ja/review/#gitlab-のマージリクエスト)、[Forgejo と Gitea](https://mm1995tk.github.io/shijimi-editor/manual/ja/review/#forgejo-と-gitea-のプルリクエスト)）。
 
 ### kisui-terminal
 
@@ -283,7 +290,7 @@ PR の base は `git merge-base <PR の base> HEAD` です。開いたキーで�
 | キー | 最初の組み合わせ |
 | --- | --- |
 | `Space g h` / `:gitdiff` | `HEAD` ← 作業ツリー |
-| `Space g p` / `:pr [番号]` | PR の base ← 作業ツリー。今のブランチの PR を開く。違うブランチの PR は `gh pr checkout` してから開く（`gh` が必要。GitLab では `glab mr checkout` と `glab`） |
+| `Space g p` / `:pr [番号]` | PR の base ← 作業ツリー。今のブランチの PR を開く。違うブランチの PR は `gh pr checkout` してから開く（`gh` が必要。GitLab では `glab mr checkout` と `glab`。Forgejo と Gitea では shijimi-editor が git で checkout する） |
 
 - 今のブランチにプルリクエストが無いときは、`HEAD` ← 作業ツリーだけです。`Space g x` はそう伝えて、切り替えません。
 - `:gitdiff head`・`:gitdiff pr`・`:gitdiff pr-head` で、組み合わせ（`HEAD` ← 作業ツリー、PR の base ← 作業ツリー、PR の base ← `HEAD`）を直接開けます。

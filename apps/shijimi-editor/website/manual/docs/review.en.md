@@ -15,7 +15,7 @@ How you open it decides the first pair.
 | Key | First pair | Requires |
 | --- | --- | --- |
 | `Space g h`, `:gitdiff` | `HEAD` ← working tree | `git` |
-| `Space g p`, `:pr`, `:pr <number>` | PR base ← working tree | `git`, `gh` (after `gh auth login`). On GitLab, `glab` (after `glab auth login`; see [GitLab merge requests](#gitlab-merge-requests)) |
+| `Space g p`, `:pr`, `:pr <number>` | PR base ← working tree | `git`, `gh` (after `gh auth login`). On GitLab, `glab` (after `glab auth login`; see [GitLab merge requests](#gitlab-merge-requests)). On Forgejo and Gitea, `tea` (after `tea login add`; see [Forgejo and Gitea pull requests](#forgejo-and-gitea-pull-requests)) |
 
 - `Space g x` (`x` in CHANGES, `:gitdiff cycle`) switches to the next pair in the order of the table above.
 - When the current branch has no pull request, only `HEAD` ← working tree is available. `Space g x` says "This branch has no pull request" and stays.
@@ -131,7 +131,7 @@ The pull request opened with `Space g p` is chosen as follows:
 
 ### A pull request on a different branch
 
-If you choose a pull request that differs from the current branch, shijimi runs `gh pr checkout <number>` (on GitLab, `glab mr checkout <number>`) and then opens it.
+If you choose a pull request that differs from the current branch, shijimi runs `gh pr checkout <number>` (on GitLab, `glab mr checkout <number>`; on Forgejo and Gitea it checks the branch out with git, see [Forgejo and Gitea pull requests](#forgejo-and-gitea-pull-requests)) and then opens it.
 
 - If there are uncommitted changes, the status line asks "Stash the uncommitted changes and switch? (y/n)".
     - `y`: runs `git stash push -u -m "shijimi: changes before switching to PR #<number>"`, then checks out.
@@ -264,6 +264,7 @@ The host name in the URL of the remote `origin` decides.
 | --- | --- |
 | `gitlab.com` | GitLab |
 | A host you gave `"gitlab"` in `[pr.hosts]` | GitLab |
+| `codeberg.org`, `gitea.com`, and a host you gave `"forgejo"` or `"gitea"` in `[pr.hosts]` | Forgejo or Gitea ([Forgejo and Gitea pull requests](#forgejo-and-gitea-pull-requests)) |
 | Anything else (`github.com`, GitHub Enterprise, an SSH alias, no `origin`, and so on) | GitHub (`gh`, as before) |
 
 For a GitLab server of your own, and for a URL that uses an SSH alias (a `Host` of `~/.ssh/config`), write the host name in your own `config.toml`. It cannot be written in a project's `.shijimi-editor/`.
@@ -276,7 +277,7 @@ For a GitLab server of your own, and for a URL that uses an SSH alias (a `Host` 
 ```
 
 - A host name that looks like GitLab, such as `gitlab.example.com`, is still treated as GitHub unless you write it here. The URL is chosen by the repository, and it alone must not decide which command runs with your token.
-- The value is `"gitlab"` or `"github"`.
+- The value is `"gitlab"`, `"forgejo"`, `"gitea"` or `"github"`.
 
 ### Differences from GitHub
 
@@ -294,6 +295,57 @@ For a GitLab server of your own, and for a URL that uses an SSH alias (a `Host` 
 | "Create a PR" in the suggestions panel | The agent is asked to create it with `glab mr create` |
 
 A folder that is not trusted is handled as with GitHub: `glab mr checkout` does not run, and the git that `glab` runs is restricted too.
+
+## Forgejo and Gitea pull requests
+
+When the repository is on Forgejo (Codeberg, or a server of your own) or on Gitea, its pull requests are handled on the same screen and with the same keys. [tea](https://gitea.com/gitea/tea) is used in place of GitHub's `gh`.
+
+### Setup
+
+- Install `tea` 0.13 or later and add a login for the server: `tea login add` (for Codeberg, the URL is `https://codeberg.org`). The token needs read and write access to `repository`, and read access to `user`.
+- `tea` holds the token. shijimi-editor does not read it, and you do not write it in the settings.
+- `tea` finds the login by the URL of the remote `origin`. When it has no login for that server, the request reaches no repository (every request names the repository of `origin`), and the status line shows the error, or says to add a login.
+
+### Which repositories are on Forgejo or Gitea
+
+The host name in the URL of the remote `origin` decides, as with GitLab.
+
+| Host of `origin` | Treated as |
+| --- | --- |
+| `codeberg.org`, `gitea.com` | Forgejo or Gitea |
+| A host you gave `"forgejo"` or `"gitea"` in `[pr.hosts]` | Forgejo or Gitea |
+
+For a server of your own, and for a URL that uses an SSH alias, write the host name in your own `config.toml`. It cannot be written in a project's `.shijimi-editor/`.
+
+```toml
+# ~/.config/shijimi-editor/config.toml
+[pr.hosts]
+"code.example.com" = "forgejo"   # the host name as it is in the URL of origin (without the port)
+"git.example.org" = "gitea"
+```
+
+- A host name that looks like Forgejo, such as `forgejo.example.com`, is still treated as GitHub unless you write it here, for the same reason as with GitLab.
+- `"forgejo"` and `"gitea"` are handled the same way: either does for either server.
+
+### Differences from GitHub
+
+| Feature | On Forgejo and Gitea |
+| --- | --- |
+| Fetching the latest commit of the PR | `git fetch origin refs/pull/<number>/head`, as on GitHub |
+| A pull request on a different branch | shijimi-editor checks it out with git, not with `tea pr checkout` (which leaves no local branch of the pull request's name). A pull request from the repository itself becomes its branch, following `origin`. One from a fork becomes a local branch of the name of its head that pulls from `refs/pull/<number>/head`; you cannot push to the fork from it. If a local branch of that name already exists and is not this pull request's, nothing is switched and the status line says so |
+| Threads | The API has comments, not threads. As on the web page, the comments on the same line of the same file are one thread |
+| Outdated comments | A comment written at an older commit is shown on its line only while that line has not changed since (found with `git blame`, as the server does). Otherwise, and in a folder that is not trusted (where `git blame` does not run), it is listed as outdated |
+| Comments on a range of lines, or on a whole file | Not made: `Space v c` with lines selected and `Space v C` say so. A comment goes on one line. Of the comments an agent proposes, a range becomes a comment on its last line, and one on a whole file is left out |
+| viewed (`Space v v`) | The API does not have it, so it is kept on this computer (`~/.local/state/shijimi-editor/pr-viewed/`). It is separate from "Viewed" on the web page, and no other person or computer sees it. When a later commit changes the content of the file, the mark goes away |
+| Replying (`r` on a card) | Needs Forgejo 7.0 or later, or Gitea 1.27 or later. On an older server the status line says so |
+| Resolving (`x` on a card) | Forgejo's API cannot resolve a comment: the status line says so, with the URL of the pull request. On Gitea it needs 1.26 or later |
+| Sending a review | One request with every comment. `Space v R` (request changes) needs a body. You cannot approve, or request changes on, your own pull request (the server refuses) |
+| A review not yet sent | If you have a pending review left on the server (started on the web page), nothing is sent (its comments would go out along with this review). Send or discard it on the web page |
+| A failed send | If the request left a pending review behind, it is deleted. The unsent comments stay |
+| A push after loading | If the pull request has new commits since it was loaded, nothing is sent. Reload with `r`, then send |
+| "Create a PR" in the suggestions panel | The agent is asked to create it with `tea pr create` |
+
+In a folder that is not trusted, only the requests to the API (`tea api`) run, with the same restriction on the git that `tea` runs. The checkout and the fetch do not run.
 
 ## CHANGES keys
 

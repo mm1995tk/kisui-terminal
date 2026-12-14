@@ -15,7 +15,7 @@
 | キー | 最初の組み合わせ | 必要なもの |
 | --- | --- | --- |
 | `Space g h`、`:gitdiff` | `HEAD` ← 作業ツリー | `git` |
-| `Space g p`、`:pr`、`:pr <番号>` | PR の base ← 作業ツリー | `git`、`gh`（`gh auth login` 済み）。GitLab では `glab`（`glab auth login` 済み。[GitLab のマージリクエスト](#gitlab-のマージリクエスト)） |
+| `Space g p`、`:pr`、`:pr <番号>` | PR の base ← 作業ツリー | `git`、`gh`（`gh auth login` 済み）。GitLab では `glab`（`glab auth login` 済み。[GitLab のマージリクエスト](#gitlab-のマージリクエスト)）。Forgejo と Gitea では `tea`（`tea login add` 済み。[Forgejo と Gitea のプルリクエスト](#forgejo-と-gitea-のプルリクエスト)） |
 
 - `Space g x`（CHANGES では `x`、`:gitdiff cycle`）で、上の表の順に次の組み合わせへ切り替わります。
 - 今のブランチにプルリクエストが無いときは、`HEAD` ← 作業ツリーだけです。`Space g x` は「このブランチにはプルリクエストが無い」と伝えて、切り替えません。
@@ -131,7 +131,7 @@ base ブランチをマージしても、差分には自分の変更だけが出
 
 ### 違うブランチのプルリクエスト
 
-今のブランチと違うプルリクエストを選ぶと、`gh pr checkout <番号>`（GitLab では `glab mr checkout <番号>`）を実行してから開きます。
+今のブランチと違うプルリクエストを選ぶと、`gh pr checkout <番号>`（GitLab では `glab mr checkout <番号>`。Forgejo と Gitea では git でブランチを checkout します。[Forgejo と Gitea のプルリクエスト](#forgejo-と-gitea-のプルリクエスト)）を実行してから開きます。
 
 - 未コミットの変更があると、ステータス行で「未コミットの変更を stash して切り替えますか？ (y/n)」と聞きます。
     - `y`：`git stash push -u -m "shijimi: PR #<番号> に切り替える前の変更"` を実行してから、チェックアウトします。
@@ -264,6 +264,7 @@ GitHub は、差分の周り（変更された行と、その前後 3 行）に�
 | --- | --- |
 | `gitlab.com` | GitLab |
 | `[pr.hosts]` に `"gitlab"` と書いたホスト | GitLab |
+| `codeberg.org`、`gitea.com`、`[pr.hosts]` に `"forgejo"` か `"gitea"` と書いたホスト | Forgejo・Gitea（[Forgejo と Gitea のプルリクエスト](#forgejo-と-gitea-のプルリクエスト)） |
 | それ以外（`github.com`、GitHub Enterprise、SSH の別名、`origin` が無い、など） | GitHub（今までどおり `gh`） |
 
 自分で建てた GitLab と、SSH の別名（`~/.ssh/config` の `Host`）の URL は、ユーザー自身の `config.toml` にホスト名を書きます。プロジェクトの `.shijimi-editor/` には書けません。
@@ -276,7 +277,7 @@ GitHub は、差分の周り（変更された行と、その前後 3 行）に�
 ```
 
 - ホスト名が `gitlab.example.com` のように GitLab らしくても、書いていなければ GitHub として扱います。URL はリポジトリが決めるもので、どのコマンドをあなたのトークンで動かすかを、それだけで決めないためです。
-- 値は `"gitlab"` か `"github"` です。
+- 値は `"gitlab"`・`"forgejo"`・`"gitea"`・`"github"` のどれかです。
 
 ### GitHub との違い
 
@@ -294,6 +295,57 @@ GitHub は、差分の周り（変更された行と、その前後 3 行）に�
 | 提案パネルの「PR を作成」 | エージェントには `glab mr create` で作るよう頼みます |
 
 信頼していないフォルダでの扱いは GitHub と同じです。`glab mr checkout` は動かさず、`glab` が動かす git にも制限がかかります。
+
+## Forgejo と Gitea のプルリクエスト
+
+リポジトリが Forgejo（Codeberg、または自分で建てたサーバー）か Gitea にあるときも、プルリクエストを同じ画面・同じキーで扱います。GitHub の `gh` の代わりに [tea](https://gitea.com/gitea/tea) を使います。
+
+### 準備
+
+- `tea` 0.13 以降を入れて、サーバーのログインを足します: `tea login add`（Codeberg の URL は `https://codeberg.org`）。トークンには、`repository` の読み書きと、`user` の読み取りが要ります。
+- トークンは `tea` が持ちます。shijimi-editor はトークンを読まず、設定にも書きません。
+- `tea` は、リモート `origin` の URL からログインを選びます。そのサーバーのログインが無いときは、リクエストはどのリポジトリにも届かず（どのリクエストも `origin` のリポジトリを名指しします）、ステータス行にエラーか、ログインを足すようにとの文が出ます。
+
+### どのリポジトリが Forgejo・Gitea か
+
+GitLab と同じく、リモート `origin` の URL のホスト名で決めます。
+
+| `origin` のホスト | 扱い |
+| --- | --- |
+| `codeberg.org`、`gitea.com` | Forgejo・Gitea |
+| `[pr.hosts]` に `"forgejo"` か `"gitea"` と書いたホスト | Forgejo・Gitea |
+
+自分で建てたサーバーと、SSH の別名の URL は、ユーザー自身の `config.toml` にホスト名を書きます。プロジェクトの `.shijimi-editor/` には書けません。
+
+```toml
+# ~/.config/shijimi-editor/config.toml
+[pr.hosts]
+"code.example.com" = "forgejo"   # origin の URL に出てくるホスト名（ポートは書かない）
+"git.example.org" = "gitea"
+```
+
+- ホスト名が `forgejo.example.com` のように Forgejo らしくても、書いていなければ GitHub として扱います。理由は GitLab と同じです。
+- `"forgejo"` と `"gitea"` の扱いは同じです。どちらのサーバーにどちらを書いても動きます。
+
+### GitHub との違い
+
+| 機能 | Forgejo と Gitea での動き |
+| --- | --- |
+| PR の最新コミットの取得 | GitHub と同じ `git fetch origin refs/pull/<番号>/head` |
+| 違うブランチのプルリクエスト | `tea pr checkout` ではなく、shijimi-editor が git で checkout します（`tea pr checkout` は、プルリクエストの名前のブランチを手元に作らないためです）。同じリポジトリからのプルリクエストは、`origin` を追うそのブランチになります。フォークからのプルリクエストは、head と同じ名前の手元のブランチになり、`refs/pull/<番号>/head` から pull します。そこからフォークへは push できません。同じ名前で、このプルリクエストのものではないブランチが手元にあるときは、切り替えずに、ステータス行にそう出します |
+| スレッド | API にあるのはコメントで、スレッドはありません。Web の画面と同じく、同じファイルの同じ行のコメントを 1 つのスレッドとして扱います |
+| 古くなったコメント | 古いコミットで書かれたコメントは、その行がそれから変わっていない間だけ、行に出します（サーバーと同じく `git blame` で調べます）。変わっていたときと、信頼していないフォルダ（`git blame` を動かしません）では、古くなったコメントとして一覧に出します |
+| 行の範囲・ファイル全体へのコメント | 作りません。行を選んだ `Space v c` と `Space v C` は、そう伝えます。コメントは 1 行に付きます。エージェントのコメント案のうち、範囲は最後の行へのコメントになり、ファイル全体へのものは置きません |
+| viewed（`Space v v`） | API に無いので、この端末に保存します（`~/.local/state/shijimi-editor/pr-viewed/`）。Web の画面の「Viewed」とは別で、ほかの人や端末には伝わりません。viewed にした後のコミットでファイルの中身が変わると、viewed は外れます |
+| 返信（カードの `r`） | Forgejo 7.0 以降か Gitea 1.27 以降が必要です。それより古いサーバーでは、ステータス行にそう出します |
+| 解決（カードの `x`） | Forgejo の API ではコメントを解決にできません。プルリクエストの URL と一緒に、ステータス行にそう出します。Gitea では 1.26 以降が必要です |
+| レビューの送信 | コメントを全部入れた 1 回のリクエストで送ります。`Space v R`（変更を要求）には本文が要ります。自分のプルリクエストは、承認も変更の要求もできません（サーバーが断ります） |
+| 送っていないレビュー | サーバーに自分の pending のレビュー（Web の画面で書きかけたもの）が残っていると、送信しません（そのコメントが一緒に送られてしまうためです）。Web の画面で送るか破棄してください |
+| 送信の失敗 | リクエストが pending のレビューを残していたら、消します。未送信のコメントは残ります |
+| 読み込んだ後の push | 読み込んだ後にプルリクエストにコミットが増えていると、送信しません。`r` で読み直してから送ってください |
+| 提案パネルの「PR を作成」 | エージェントには `tea pr create` で作るよう頼みます |
+
+信頼していないフォルダでは、API へのリクエスト（`tea api`）だけを動かし、`tea` が動かす git にも同じ制限がかかります。checkout と fetch は動かしません。
 
 ## CHANGES のキー操作
 

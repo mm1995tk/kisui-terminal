@@ -62,7 +62,7 @@ func TestPRHostKind(t *testing.T) {
 		"git.corp.example":        hostGitHub, // GitHub Enterprise, or anything
 		"work":                    hostGitHub, // the alias of an SSH host
 		"127.0.0.1":               hostGitHub,
-		"codeberg.org":            hostGitHub,
+		"codeberg.org":            hostForgejo,
 		"gitlab.com.evil.example": hostGitHub, // a name that looks like GitLab is not enough
 		"gitlab.example.org":      hostGitHub,
 		"mygitlab.example.com":    hostGitHub,
