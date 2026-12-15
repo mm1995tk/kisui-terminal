@@ -149,15 +149,16 @@ fn create(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         // 閉じる（macOS の Cmd+W など）は、隠すだけにする（次に出し直す）
         WindowEvent::CloseRequested { api, .. } => {
             api.prevent_close();
-            hide(&app);
+            hide(&app, Return::ToFrontApp);
         }
         WindowEvent::Focused(true) => {
             app.state::<Popup>().focused();
         }
         // ほかのアプリに移った。隠す
         WindowEvent::Focused(false) => {
+            // 移った先（kisui-terminal のメイン Window を押したときも）をそのまま前に置く
             if app.state::<Popup>().was_focused() {
-                hide(&app);
+                hide(&app, Return::Stay);
             }
         }
         _ => {}
@@ -165,14 +166,23 @@ fn create(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     Ok(w)
 }
 
+/// Window を隠したあと、どこへ戻るか。
+#[derive(Clone, Copy)]
+enum Return {
+    /// 出す前に前にいたアプリへ戻す（選んだ・Esc・閉じる）。
+    ToFrontApp,
+    /// ほかの Window に移ったので、そこに置いたままにする（フォーカスが外れた）。
+    Stay,
+}
+
 /// Window を隠す。前に使っていたアプリへは、隠すだけで戻る（理由は `platform` の各 mod を参照）。
-fn hide(app: &AppHandle) {
+fn hide(app: &AppHandle, to: Return) {
     app.state::<Popup>().closed();
     let Some(w) = app.get_webview_window(LABEL) else {
         return;
     };
     let _ = app.run_on_main_thread(move || {
-        platform::restore_front_app();
+        platform::restore_front_app(matches!(to, Return::ToFrontApp));
         let _ = w.hide();
     });
 }
@@ -243,7 +253,7 @@ pub fn clipboard_popup_copy(
 #[tauri::command]
 pub fn clipboard_popup_dismiss(webview: Webview, app: AppHandle) -> Result<(), String> {
     from_popup(&webview)?;
-    hide(&app);
+    hide(&app, Return::ToFrontApp);
     Ok(())
 }
 
@@ -369,14 +379,15 @@ mod platform {
         FRONT_APP.with(|f| *f.borrow_mut() = front);
     }
 
-    /// Window を隠す前に呼ぶ。Window を出している間に kisui-terminal が前に出ていたら、出す前に前にいたアプリを前に戻す
-    /// （そのまま隠すと、AppKit が kisui-terminal のメイン Window を前に出す）。ほかのアプリを押して隠すときは、そのアプリが
-    /// もう前にいるので何もしない。メインスレッドで呼ぶ。
-    pub fn restore_front_app() {
+    /// Window を隠す前に呼ぶ。`restore` が真で、Window を出している間に kisui-terminal が前に出ていたら、出す前に前にいた
+    /// アプリを前に戻す（そのまま隠すと、AppKit が kisui-terminal のメイン Window を前に出す）。フォーカスが外れて隠すとき
+    /// （ほかのアプリや kisui-terminal のほかの Window を押した）は `restore` を偽にし、移った先をそのままにする。
+    /// メインスレッドで呼ぶ。
+    pub fn restore_front_app(restore: bool) {
         let Some(front) = FRONT_APP.with(|f| f.borrow_mut().take()) else {
             return;
         };
-        if !app_is_active() {
+        if !restore || !app_is_active() {
             return;
         }
         // SAFETY: `-[NSRunningApplication activateWithOptions:]`（NSApplicationActivationOptions は NSUInteger）の型どおりに呼ぶ。
@@ -404,7 +415,7 @@ mod platform {
 
     pub fn remember_front_app() {}
 
-    pub fn restore_front_app() {}
+    pub fn restore_front_app(_restore: bool) {}
 
     pub fn focus(w: &WebviewWindow) {
         let _ = w.set_focus();
