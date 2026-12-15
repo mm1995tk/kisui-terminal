@@ -60,7 +60,9 @@
 .tree-row[aria-selected="true"] {
   background: var(--tree-current);
 }
-.tree-row:focus-visible {
+/* キーのある行に枠を出す。:focus-visible にしない：shj の Space e は row.focus() で移すだけなので、
+   マウスで何かを押した後だと WebKit が focus-visible にせず、キーの行き先が見えなくなる */
+.tree-row:focus {
   outline: 1px solid var(--machine-color, #8fb4ff);
   outline-offset: -1px;
 }

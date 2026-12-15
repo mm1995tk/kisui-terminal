@@ -32,7 +32,9 @@
   font-family: var(--font-ui);
   font-size: var(--text-body);
 }
-.tree:focus-visible {
+/* キーのある一覧に枠を出す。:focus-visible にしない：リーダーからの移動は focus() で移すだけなので、
+   マウスで何かを押した後だと WebKit が focus-visible にせず、キーの行き先が見えなくなる */
+.tree:focus {
   outline: var(--state-focus-ring-width) solid var(--state-focus-ring);
   outline-offset: calc(-1 * var(--state-focus-ring-width));
 }
@@ -58,7 +60,7 @@
 .row[aria-selected="true"] {
   background: var(--state-selected-bg);
 }
-.tree:focus-visible .row[aria-selected="true"] {
+.tree:focus .row[aria-selected="true"] {
   outline: 1px solid var(--state-selected-outline);
   outline-offset: -1px;
 }
