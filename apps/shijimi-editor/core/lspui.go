@@ -26,6 +26,11 @@ type lspManager struct {
 	failed  map[string]bool
 	events  chan lsp.Event
 	Diags   map[string]map[string][]lsp.Diagnostic // path -> server -> diags
+
+	tsgo tsgoState // the command of tsgo (tsgo.go)
+	env  tsgoEnv
+	// start starts a server; the tests replace it.
+	start func(s *config.Server, root string, events chan<- lsp.Event) (*lsp.Client, error)
 }
 
 func newLSPManager(cfg *config.Config, root string) *lspManager {
@@ -35,11 +40,14 @@ func newLSPManager(cfg *config.Config, root string) *lspManager {
 		failed:  map[string]bool{},
 		events:  make(chan lsp.Event, 256),
 		Diags:   map[string]map[string][]lsp.Diagnostic{},
+		env:     defaultTSGoEnv(),
+		start:   lsp.Start,
 	}
 }
 
 // clientsFor returns running clients for a tab, starting them if needed.
-// Errors (e.g. server binary missing) are returned once per server.
+// Errors (e.g. server binary missing) are returned once per server. A slot
+// still waiting for tsgo to resolve has no client.
 func (m *lspManager) clientsFor(t *Tab) ([]*lsp.Client, []error) {
 	if t.Kind != TabText || t.Lang == nil || t.Buf.Path == "" {
 		return nil, nil
@@ -47,31 +55,49 @@ func (m *lspManager) clientsFor(t *Tab) ([]*lsp.Client, []error) {
 	var out []*lsp.Client
 	var errs []error
 	root := t.Lang.FindRoot(t.Buf.Path, m.root)
-	for _, name := range t.Lang.Servers {
-		key := name + "\x00" + root
-		if c, ok := m.clients[key]; ok {
-			out = append(out, c)
+	for _, s := range t.servers {
+		if s.wait != slotReady {
 			continue
 		}
-		if m.failed[key] {
-			continue
-		}
-		s := m.cfg.Servers[name]
-		if s == nil {
-			m.failed[key] = true
-			errs = append(errs, msg.Err("lspui.noconfig", name))
-			continue
-		}
-		c, err := lsp.Start(s, root, m.events)
+		c, err := m.clientFor(s.name, root)
 		if err != nil {
-			m.failed[key] = true
 			errs = append(errs, err)
-			continue
 		}
-		m.clients[key] = c
-		out = append(out, c)
+		if c != nil {
+			out = append(out, c)
+		}
 	}
 	return out, errs
+}
+
+// clientFor returns the running server name for root, starting it if needed.
+// The error is returned only the first time it fails; after that it is nil,
+// as is the client.
+func (m *lspManager) clientFor(name, root string) (*lsp.Client, error) {
+	key := name + "\x00" + root
+	if c, ok := m.clients[key]; ok {
+		return c, nil
+	}
+	if m.failed[key] {
+		return nil, nil
+	}
+	s := m.cfg.Servers[name]
+	if s == nil {
+		m.failed[key] = true
+		return nil, msg.Err("lspui.noconfig", name)
+	}
+	if name == tsgoServer && !s.CommandChosen && m.tsgo.path != "" {
+		found := *s
+		found.Command = m.tsgo.path
+		s = &found
+	}
+	c, err := m.start(s, root, m.events)
+	if err != nil {
+		m.failed[key] = true
+		return nil, err
+	}
+	m.clients[key] = c
+	return c, nil
 }
 
 // client returns the first client for t that supports capability.
@@ -108,6 +134,7 @@ func (m *lspManager) restart() {
 	m.clients = map[string]*lsp.Client{}
 	m.failed = map[string]bool{}
 	m.Diags = map[string]map[string][]lsp.Diagnostic{}
+	m.forgetTSGo()
 }
 
 // ---- app integration ----
@@ -142,6 +169,7 @@ func (a *Core) attachLSP(t *Tab) {
 	if t.Lang.IndentUnit != "" {
 		t.Buf.SetIndentUnit(t.Lang.IndentUnit)
 	}
+	t.servers = a.Lsp.serversFor(t.Lang)
 	cs, errs := a.Lsp.clientsFor(t)
 	for _, err := range errs {
 		a.Fail(err)
@@ -162,16 +190,21 @@ func (a *Core) detachLSP(t *Tab) {
 // SyncLSP sends didChange for buffers edited since the last sync.
 func (a *Core) SyncLSP() {
 	for _, t := range a.Tabs {
-		if t.Kind != TabText || t.Lang == nil || t.Buf.Version == t.lspVersion {
-			continue
-		}
-		cs, _ := a.Lsp.clientsFor(t)
-		text := t.Buf.Text()
-		for _, c := range cs {
-			c.DidChange(t.Buf.Path, text, t.Buf.Version+1)
-		}
-		t.lspVersion = t.Buf.Version
+		a.syncTab(t)
 	}
+}
+
+// syncTab sends didChange for t if it was edited since the last sync.
+func (a *Core) syncTab(t *Tab) {
+	if t.Kind != TabText || t.Lang == nil || t.Buf.Version == t.lspVersion {
+		return
+	}
+	cs, _ := a.Lsp.clientsFor(t)
+	text := t.Buf.Text()
+	for _, c := range cs {
+		c.DidChange(t.Buf.Path, text, t.Buf.Version+1)
+	}
+	t.lspVersion = t.Buf.Version
 }
 
 // HoverMsg is the language server's hover text.
@@ -731,8 +764,12 @@ func (a *Core) lspStatus() string {
 		return ""
 	}
 	var names []string
-	for _, n := range t.Lang.Servers {
-		root := t.Lang.FindRoot(t.Buf.Path, a.Root)
+	root := t.Lang.FindRoot(t.Buf.Path, a.Root)
+	for _, s := range t.servers {
+		n := s.name
+		if s.wait != slotReady {
+			continue // not shown until it is chosen
+		}
 		if c, ok := a.Lsp.clients[n+"\x00"+root]; ok {
 			select {
 			case <-c.Ready():

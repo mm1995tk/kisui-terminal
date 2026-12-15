@@ -140,6 +140,20 @@ indent = { tab-width = 4, unit = "\t" }
 
 対応しているキー：`[language-server.*]` の `command` `args` `config` `environment`、`[[language]]` の `name` `language-id` `file-types` `roots` `language-servers` `indent.unit`。
 
+### TypeScript 7（tsgo）
+
+TypeScript・JavaScript（TSX・JSX を含む）は、Go 版の TypeScript 7 が入っていれば、設定なしでそれを使います。組み込みのサーバー `tsgo` が、次のうち最初に見つかったものを `--lsp --stdio` で起動します。
+
+1. PATH にある `tsgo`
+2. PATH にある `tsc` のうち、`tsc --version` が 7 以上のもの（Nix は TypeScript 7 を `tsc` という名前で入れます）。旧版の `tsc` は言語サーバーとして起動しません。
+
+どちらも無ければ、従来どおり `typescript-language-server --stdio` を使います。`tsc --version` は、TypeScript・JavaScript のファイルを初めて開いたときに 1 回だけ実行し、入力を止めません。
+
+- 効く設定は `[language-server.tsgo]` のもの（`args`・`environment`・`config`）です。自分の設定フォルダでそこに `command` を書くと、そのコマンドをそのまま使います。
+- `typescript-language-server` のままにするには、その言語に `language-servers = ["typescript-language-server"]` と書きます。`[language-server.typescript-language-server]` に何か書いた場合（自分の設定フォルダでも、プロジェクトの `.shijimi-editor/` でも）も、その `config` が効かなくならないように、従来サーバーのままにします。
+- Go 版を明示するには `language-servers = ["tsgo"]` と書きます。版が 7 以上の `tsc` も使います。
+- Go 版を入れた後や、これらの設定を変えた後は、`:lsp-restart` で開いているファイルにも効きます（`:config-reload` では、その後に開いたファイルにだけ効きます）。
+
 ### エディタの設定（`config.toml`）
 
 ```toml

@@ -55,7 +55,7 @@
 | --- | --- |
 | Go | `gopls` |
 | Rust | `rust-analyzer` |
-| TypeScript / JavaScript（JSX・TSX を含む） | `typescript-language-server` |
+| TypeScript / JavaScript（JSX・TSX を含む） | Go 版の TypeScript 7（`tsgo`）があればそれ、無ければ `typescript-language-server`（[下](#typescript-7-tsgo)） |
 | Python | `pylsp` |
 | C / C++ | `clangd` |
 | Nix | `nil` |
@@ -70,6 +70,30 @@
 組み込みの `gopls` には `config = { semanticTokens = true }` が入っていて、semantic tokens は初期値で有効です。止めるときは、設定に `[language-server.gopls.config]` を書いて `semanticTokens = false` にします。
 
 `config` は組み込みの設定とキー単位でマージされ、書いた値が優先されます。入れ子の表は再帰的にマージし、配列は置き換えます。たとえば `config = { gofumpt = true }` だけを書いても、`semanticTokens = true` は残ります。
+
+### TypeScript 7（tsgo） {#typescript-7-tsgo}
+
+TypeScript・JavaScript（TSX・JSX を含む）は、Go 版の TypeScript 7 が入っていれば、設定なしでそれを使います。組み込みのサーバーは `tsgo` で、`args = ["--lsp", "--stdio"]` です。起動するコマンドは、次のうち最初に見つかったものです。
+
+1. PATH にある `tsgo`。この名前は Go 版だけが使うので、版は確かめません。
+2. PATH にある `tsc` のうち、`tsc --version` が `Version 7` 以上のもの。Nix などは TypeScript 7 を `tsc` という名前で入れます。旧版（6 まで。Node.js 版）の `tsc` は言語サーバーとして起動しません。
+
+どちらも無ければ、従来どおり `typescript-language-server --stdio` を使います。それも入っていないときのエラーも、今までと同じです。
+
+- **探すとき**: そのセッションで TypeScript・JavaScript のファイルを初めて開いたとき。他のファイルを開くときや、エディタの起動時には、何も増えません。`tsc --version` は裏で実行するので、入力と描画は止まりません。期限は 2 秒で、それまでに答えない `tsc` は Go 版ではないとみなします。答えが出るまで、そのファイルは TypeScript のサーバーに開かれていません（ホバーなどは、サーバーの起動中と同じく「対応していない」になります）。ステータス行にも、そのサーバーは出ません。答えは `:lsp-restart` まで覚えておきます。
+- **効く設定**: 自動で選んだときも `language-servers = ["tsgo"]` と書いたときも、起動するコマンドがどちらでも、`[language-server.tsgo]` のもの（`args`・`environment`・`config`）です。`[language-server.typescript-language-server]` の `config` は渡りません。
+- **自分のコマンド**: 自分の `~/.config/shijimi-editor/languages.toml` の `[language-server.tsgo]` に `command` を書くと、`tsgo` や `tsc` を探さず、そのコマンドをそのまま使います。見つからなければエラーで、`typescript-language-server` には切り替えません。
+- **`typescript-language-server` のままにする**: その言語（`typescript`・`tsx`・`javascript`・`jsx`）に `language-servers = ["typescript-language-server"]` と書きます。`[language-server.typescript-language-server]` に何か書いた場合も（`config` だけでも、自分の設定フォルダでもプロジェクトの `.shijimi-editor/`（`languages.local.toml` も）でも）、従来サーバーのままにします。その `config` は `tsgo` には渡らないからです。
+- **Go 版を明示する**: `language-servers = ["tsgo"]` と書きます。`tsgo` が無くても、版が 7 以上の `tsc` があればそれを使います。どちらも無ければエラーです。
+
+```toml
+# ~/.config/shijimi-editor/languages.toml
+[[language]]
+name = "typescript"
+language-servers = ["typescript-language-server"]   # .ts は Node.js 版のサーバーのままにする
+```
+
+開いているファイルが使うサーバーは、開いたときに決まります。Go 版を入れた後や、`language-servers`・`[language-server.tsgo]`・`[language-server.typescript-language-server]` を変えた後は、`:lsp-restart` で開いているファイルにも選び直します。`:config-reload` では、その後に開いたファイルにだけ効きます。
 
 ## semantic tokens による色付け
 

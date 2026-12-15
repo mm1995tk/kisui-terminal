@@ -1060,6 +1060,8 @@ func (a *Core) handleInput(in Input) []Effect {
 
 func (a *Core) handleLSPEvent(e lsp.Event) []Effect {
 	switch {
+	case e.Resolved != nil:
+		a.tsgoResolved(*e.Resolved)
 	case e.Err != nil:
 		a.Fail(e.Err)
 	case e.Message != "":

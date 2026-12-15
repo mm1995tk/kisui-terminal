@@ -55,7 +55,7 @@ The settings for the following language servers are built in. If the server is o
 | --- | --- |
 | Go | `gopls` |
 | Rust | `rust-analyzer` |
-| TypeScript / JavaScript (including JSX and TSX) | `typescript-language-server` |
+| TypeScript / JavaScript (including JSX and TSX) | `tsgo` (TypeScript 7) when installed, otherwise `typescript-language-server` ([below](#typescript-7-tsgo)) |
 | Python | `pylsp` |
 | C / C++ | `clangd` |
 | Nix | `nil` |
@@ -70,6 +70,30 @@ The settings for the following language servers are built in. If the server is o
 Built-in `gopls` has `config = { semanticTokens = true }`, so semantic tokens are on by default. To turn them off, write `[language-server.gopls.config]` with `semanticTokens = false` in your settings.
 
 `config` is merged key by key with the built-in one, and your values win. Nested tables are merged recursively; arrays are replaced. For example, `config = { gofumpt = true }` keeps `semanticTokens = true`.
+
+### TypeScript 7 (tsgo) {#typescript-7-tsgo}
+
+TypeScript and JavaScript (TSX and JSX too) use TypeScript 7, the Go port, without any settings when it is installed. Its built-in server is `tsgo`, with `args = ["--lsp", "--stdio"]`. Its command is the first of these that is found:
+
+1. `tsgo` on your PATH. Only the Go port uses this name, so its version is not checked.
+2. `tsc` on your PATH whose `tsc --version` is `Version 7` or later. Nix, for one, installs TypeScript 7 as `tsc`. An older `tsc` (version 6 and before, the Node.js one) is never started as a language server.
+
+When neither is found, `typescript-language-server --stdio` is used as before, and so is its error when it is not installed either.
+
+- **When it is looked for**: when a TypeScript or JavaScript file is opened for the first time in the session. Opening other files and starting the editor run nothing more. `tsc --version` runs in the background, so typing and drawing go on; it is given 2 seconds, and a `tsc` that does not answer in time is taken as not the Go port. Until it answers, the file is not open on the TypeScript server (hover and the like say that the server does not support them, as while a server is starting), and the status line shows no server for it. The answer is kept until `:lsp-restart`.
+- **The settings that apply**: those of `[language-server.tsgo]` (`args`, `environment`, `config`), whether the server was chosen by itself or by `language-servers = ["tsgo"]`, and whichever command it runs. The `config` of `[language-server.typescript-language-server]` does not reach it.
+- **A command of your own**: with `command` in `[language-server.tsgo]` in your own `~/.config/shijimi-editor/languages.toml`, that command is used as it is, without looking for `tsgo` or `tsc`. When it is not found, it is an error; `typescript-language-server` is not used in its place.
+- **Keeping `typescript-language-server`**: write `language-servers = ["typescript-language-server"]` for the language (`typescript`, `tsx`, `javascript`, `jsx`). Writing anything in `[language-server.typescript-language-server]`, even only `config`, in your own folder or in the project's `.shijimi-editor/` (`languages.local.toml` too), also keeps it: that `config` would not reach `tsgo`.
+- **Naming the Go port**: write `language-servers = ["tsgo"]`. It uses a `tsc` of version 7 or later too, when there is no `tsgo`. When neither is found, it is an error.
+
+```toml
+# ~/.config/shijimi-editor/languages.toml
+[[language]]
+name = "typescript"
+language-servers = ["typescript-language-server"]   # keep the Node.js server for .ts
+```
+
+Which server an open file uses is chosen when it is opened. After installing the Go port, or after changing `language-servers`, `[language-server.tsgo]` or `[language-server.typescript-language-server]`, run `:lsp-restart` to choose again for the open files. `:config-reload` applies the change only to files opened afterwards.
 
 ## Colors from semantic tokens
 

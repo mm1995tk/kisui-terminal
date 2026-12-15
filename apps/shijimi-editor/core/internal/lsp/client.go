@@ -105,6 +105,18 @@ type Event struct {
 	// Document is set when the server asks the editor to show a file or web
 	// page (window/showDocument).
 	Document string
+	// Resolved is set when the editor has finished looking for the command of
+	// a server (core/tsgo.go); no server sent it.
+	Resolved *Resolved
+}
+
+// Resolved is the command found for a server whose command is looked for
+// off the main loop. Path is "" when none was found. Gen is the manager's
+// generation when the search started; an answer of an older one is dropped.
+type Resolved struct {
+	Server string
+	Gen    int
+	Path   string
 }
 
 type response struct {
@@ -164,11 +176,8 @@ func Start(s *config.Server, root string, events chan<- Event) (*Client, error) 
 	if err := cmd.Start(); err != nil {
 		return nil, err
 	}
-	c := &Client{
-		Name: s.Name, Root: root, server: s, cmd: cmd, stdin: stdin,
-		wait: map[int]chan response{}, events: events,
-		ready: make(chan struct{}), dead: make(chan struct{}),
-	}
+	c := newClient(s, root, stdin, events)
+	c.cmd = cmd
 	go c.readLoop(bufio.NewReader(stdout))
 	go func() {
 		cmd.Wait()
@@ -176,6 +185,27 @@ func Start(s *config.Server, root string, events chan<- Event) (*Client, error) 
 	}()
 	go c.initialize()
 	return c, nil
+}
+
+// Connect is Start for a server the client did not start: it reads the
+// server's messages from r and writes to w (the tests' servers). The server
+// is dead once r ends.
+func Connect(s *config.Server, root string, r io.Reader, w io.WriteCloser, events chan<- Event) *Client {
+	c := newClient(s, root, w, events)
+	go func() {
+		c.readLoop(bufio.NewReader(r))
+		close(c.dead)
+	}()
+	go c.initialize()
+	return c
+}
+
+func newClient(s *config.Server, root string, w io.WriteCloser, events chan<- Event) *Client {
+	return &Client{
+		Name: s.Name, Root: root, server: s, stdin: w,
+		wait: map[int]chan response{}, events: events,
+		ready: make(chan struct{}), dead: make(chan struct{}),
+	}
 }
 
 func (c *Client) initialize() {
@@ -327,7 +357,11 @@ func (c *Client) Stop() {
 	select {
 	case <-c.dead:
 	case <-time.After(time.Second):
-		c.cmd.Process.Kill()
+		if c.cmd != nil {
+			c.cmd.Process.Kill()
+		} else {
+			c.stdin.Close()
+		}
 	}
 }
 

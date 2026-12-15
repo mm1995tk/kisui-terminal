@@ -27,6 +27,11 @@ type Tab struct {
 	AutoVer    int  // buffer version an auto-save timer was last scheduled for
 	conflict   bool // changed on disk while holding unsaved edits (already reported)
 
+	// servers are the language servers the tab is open on, chosen when it was
+	// opened (attachLSP) from Lang.Servers and kept until :lsp-restart, so
+	// that :config-reload does not move an open tab to another server.
+	servers []serverSlot
+
 	// a transient tab (VS Code: preview) gives way to the next one until kept
 	Transient    bool
 	transientVer int // buffer version when opened; an edit keeps the tab

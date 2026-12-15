@@ -658,3 +658,54 @@ func TestPRHostsForgejo(t *testing.T) {
 		t.Errorf("hosts = %v", c.PR.Hosts)
 	}
 }
+
+// The marks that say a languages.toml other than the built-in one chose a
+// language's servers or wrote a server's table (core/tsgo.go reads them).
+func TestChosenMarks(t *testing.T) {
+	root := t.TempDir()
+	xdg := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", xdg)
+	t.Setenv("HOME", t.TempDir())
+	c := load(root)
+	if s := c.Servers["tsgo"]; s == nil || s.Command != "tsgo" || !slices.Equal(s.Args, []string{"--lsp", "--stdio"}) || s.Customized || s.CommandChosen {
+		t.Fatalf("built-in tsgo = %+v", s)
+	}
+	if s := c.Servers["typescript-language-server"]; s.Customized || s.CommandChosen {
+		t.Fatalf("built-in typescript-language-server = %+v", s)
+	}
+	for _, name := range []string{"typescript", "tsx", "javascript", "jsx"} {
+		if l := c.Languages[name]; l.ServersChosen || !slices.Equal(l.Servers, []string{"typescript-language-server"}) {
+			t.Fatalf("built-in %s = %+v", name, l)
+		}
+	}
+
+	home := filepath.Join(xdg, "shijimi-editor")
+	project := filepath.Join(root, ".shijimi-editor")
+	os.MkdirAll(home, 0o755)
+	os.MkdirAll(project, 0o755)
+	os.WriteFile(filepath.Join(home, "languages.toml"), []byte("[language-server.tsgo]\ncommand = \"my-tsgo\"\n\n[[language]]\nname = \"tsx\"\nlanguage-servers = [\"tsgo\"]\n"), 0o644)
+	os.WriteFile(filepath.Join(project, "languages.toml"), []byte("[[language]]\nname = \"jsx\"\nlanguage-servers = [\"typescript-language-server\"]\n"), 0o644)
+	os.WriteFile(filepath.Join(project, "languages.local.toml"), []byte("[language-server.typescript-language-server]\nconfig = { a = 1 }\n"), 0o644)
+	c = load(root)
+	if s := c.Servers["tsgo"]; s.Command != "my-tsgo" || !s.CommandChosen || !s.Customized {
+		t.Fatalf("tsgo = %+v", s)
+	}
+	if s := c.Servers["typescript-language-server"]; !s.Customized || s.CommandChosen {
+		t.Fatalf("typescript-language-server = %+v", s)
+	}
+	for name, want := range map[string]bool{"typescript": false, "tsx": true, "javascript": false, "jsx": true} {
+		if l := c.Languages[name]; l.ServersChosen != want {
+			t.Errorf("%s chosen = %v", name, l.ServersChosen)
+		}
+	}
+
+	// A project's command is a mistake (Load refuses the file), but a table it
+	// wrote is still marked when merged.
+	c = load(t.TempDir())
+	c.mergeLanguagesRaw(map[string]any{"language-server": map[string]any{
+		"typescript-language-server": map[string]any{"command": "x"},
+	}}, "/p/.shijimi-editor/languages.toml", false)
+	if s := c.Servers["typescript-language-server"]; s.Command != "typescript-language-server" || !s.Customized || s.CommandChosen {
+		t.Fatalf("project command = %+v", s)
+	}
+}

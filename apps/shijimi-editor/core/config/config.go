@@ -25,6 +25,15 @@ type Server struct {
 	Args    []string
 	Env     map[string]string
 	Config  any // sent as initializationOptions and workspace/configuration
+	// Customized is whether a languages.toml other than the built-in one (the
+	// user's directory or the project's .shijimi-editor/, a .local.toml too)
+	// has the server's table, whatever it sets there; a key the project may not
+	// set counts too. A TypeScript language whose server is customized does not
+	// switch to tsgo by itself (core/tsgo.go).
+	Customized bool
+	// CommandChosen is whether the user's own directory set the command. The
+	// command of tsgo is then used as it is, not looked for (core/tsgo.go).
+	CommandChosen bool
 }
 
 // Language describes one language and the servers used for it.
@@ -35,7 +44,11 @@ type Language struct {
 	Globs      []string
 	Roots      []string
 	Servers    []string
-	IndentUnit string
+	// ServersChosen is whether a languages.toml other than the built-in one
+	// set language-servers. Only the built-in choice of servers switches to
+	// tsgo by itself (core/tsgo.go).
+	ServersChosen bool
+	IndentUnit    string
 	// Formatter, when set, is what :fmt runs instead of the language server.
 	Formatter *Formatter
 }
@@ -468,9 +481,11 @@ func mergeConfig(base, over any) any {
 
 // mergeLanguagesRaw applies a decoded languages.toml. mayChooseCommands is
 // whether it may choose what runs (a server's command, args and environment, and
-// a formatter): the built-in one and the user's own directory may.
+// a formatter): the built-in one and the user's own directory may. source is
+// the file's path, "" for the built-in one.
 func (c *Config) mergeLanguagesRaw(raw map[string]any, source string, mayChooseCommands bool) {
-	if source != "" {
+	builtin := source == ""
+	if !builtin {
 		c.Sources = append(c.Sources, source)
 	}
 	if servers, ok := raw["language-server"].(map[string]any); ok {
@@ -481,8 +496,12 @@ func (c *Config) mergeLanguagesRaw(raw map[string]any, source string, mayChooseC
 				s = &Server{Name: name}
 				c.Servers[name] = s
 			}
+			if !builtin {
+				s.Customized = true
+			}
 			if cmd, ok := m["command"].(string); ok && mayChooseCommands {
 				s.Command = cmd
+				s.CommandChosen = !builtin
 			}
 			if args, ok := m["args"]; ok && mayChooseCommands {
 				s.Args = strings_(args)
@@ -533,6 +552,7 @@ func (c *Config) mergeLanguagesRaw(raw map[string]any, source string, mayChooseC
 		}
 		if v, ok := m["language-servers"].([]any); ok {
 			l.Servers = nil
+			l.ServersChosen = !builtin
 			for _, s := range v {
 				switch s := s.(type) {
 				case string:
@@ -643,6 +663,12 @@ command = "rust-analyzer"
 [language-server.typescript-language-server]
 command = "typescript-language-server"
 args = ["--stdio"]
+
+# TypeScript 7 (the Go port). Its command is looked for (core/tsgo.go): tsgo,
+# then a tsc of version 7 or later.
+[language-server.tsgo]
+command = "tsgo"
+args = ["--lsp", "--stdio"]
 
 [language-server.pylsp]
 command = "pylsp"
