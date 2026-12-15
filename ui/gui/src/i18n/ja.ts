@@ -12,7 +12,6 @@ export const ja: Record<Key, string> = {
   "leader.ws.prev": "Go to the workspace above",
   "leader.ws.moveDown": "Move this workspace down by one",
   "leader.ws.moveUp": "Move this workspace up by one",
-  "leader.pane.last": "Go to the previous pane",
   "leader.ws.last": "Go to the previous workspace",
   "leader.ws.nth": "Go to number {n} from the top",
   "leader.ws.new": "New workspace",

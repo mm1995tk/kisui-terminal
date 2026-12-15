@@ -78,9 +78,6 @@ export class TermGroup {
   private extraCurrent?: string;
   /** こちらから extra.close を送った欄。shj の一覧から消えるまで、並べ直さない */
   private readonly closingExtras = new Set<string>();
-  /** 最後に見た active の欄の id と、その前にキーを向けていた欄の id（focusPrevious で戻る先） */
-  private seen?: string;
-  private previousId?: string;
   /**
    * serve に知らせた（か、serve が覚えていると分かっている）、キーを向けているペインの id（pane.focus。#550）。
    * serve は、File tree の根などのフォルダを、このペインのシェルの cwd から求める
@@ -116,7 +113,6 @@ export class TermGroup {
       else if (this.extraList.some((x) => x.id === layout.focused))
         this.extraCurrent = layout.focused;
     }
-    this.seen = this.activeId;
     this.told = layout.focused;
     this.tellFocus();
   }
@@ -140,29 +136,10 @@ export class TermGroup {
       });
   }
 
-  /** 並びか active が変わったことを知らせる。active が変わっていれば、前の欄を覚える（リーダー Tab で戻る先）。 */
+  /** 並びか active が変わったことを知らせる。 */
   private changed(): void {
-    const id = this.activeId;
-    if (id !== this.seen) {
-      if (this.seen !== undefined) this.previousId = this.seen;
-      this.seen = id;
-    }
     this.tellFocus();
     this.onChange();
-  }
-
-  /** 直前にキーを向けていた欄に戻る（リーダー Tab）。その欄がもう無ければ何もせず false。 */
-  focusPrevious(): boolean {
-    const to = this.previousId;
-    if (to === undefined || to === this.activeId) return false;
-    const l = this.links.find((x) => x.id === to);
-    if (l) {
-      this.current = l;
-      this.extraCurrent = undefined;
-    } else if (this.extraList.some((x) => x.id === to)) this.extraCurrent = to;
-    else return false;
-    this.changed();
-    return true;
   }
 
   /** 並べるターミナル（並べる順。serve が作った順）。変えるたびに新しい配列にする。 */
