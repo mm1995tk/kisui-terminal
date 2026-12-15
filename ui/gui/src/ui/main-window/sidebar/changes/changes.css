@@ -84,7 +84,9 @@
 .changes-row[aria-selected="true"] {
   background: var(--gh-bg-selected);
 }
-.changes-row:focus-visible {
+/* キーのある行に枠を出す。:focus-visible にしない：shj の Space g c は row.focus() で移すだけなので、
+   マウスで何かを押した後だと WebKit が focus-visible にせず、キーの行き先が見えなくなる */
+.changes-row:focus {
   outline: 1px solid var(--machine-color, #8fb4ff);
   outline-offset: -1px;
 }
