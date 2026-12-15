@@ -76,6 +76,23 @@
   /* 失敗：できなかった・壊す操作（意味だけを先に決めた。まだ使う部品は無い） */
   --state-danger: var(--gh-red);
 
+  /* == コードの色付け（DB のタブの SQL の入力欄。#682） == */
+
+  /* 予約語（SELECT・FROM など）と、TRUE・FALSE・NULL */
+  --syntax-keyword: var(--gh-syntax-keyword);
+  /* 文字列（'...'） */
+  --syntax-string: var(--gh-syntax-string);
+  /* 数 */
+  --syntax-number: var(--gh-syntax-number);
+  /* コメント（-- から行末までと、囲んだもの） */
+  --syntax-comment: var(--gh-syntax-comment);
+  /* 型の名前（int・text など） */
+  --syntax-type: var(--gh-syntax-type);
+  /* 補完の候補の、打った字と合った部分（青い太字） */
+  --syntax-match: var(--gh-accent-text);
+  /* エディタで選んだ範囲の地 */
+  --syntax-selection: var(--gh-bg-selected);
+
   /* == 接続の状態（状態の丸。フォーカス・選択・マシンの色とは別の意味） == */
 
   /* 接続中 */

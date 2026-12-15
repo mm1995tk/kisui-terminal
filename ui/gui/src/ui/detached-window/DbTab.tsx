@@ -108,6 +108,7 @@ export function DbTab(props: {
             onCloseResult={(tab) => db.op({ kind: "closeResult", tab })}
             onKeepResult={(tab) => db.op({ kind: "keepResult", tab })}
             elevated={head().elevated}
+            completion={{ dialect: head().dialect ?? "postgres" }}
             structure={db.structure()}
             onView={(view) => db.op({ kind: "view", view })}
             focusRef={(f) => (focusInput = f)}

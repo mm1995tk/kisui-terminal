@@ -119,6 +119,10 @@ const OPERATION_NAME_KEYS: readonly Key[] = [
   "db.view.nextPage",
   "db.view.data",
   "db.view.structure",
+  // SQL の入力欄の補完の候補の種類（#682。SQL の語なので、日本語の画面でも英語のまま）
+  "db.complete.kind.table",
+  "db.complete.kind.column",
+  "db.complete.kind.keyword",
   "db.tree.reload",
   "db.propose.yes",
   "db.elevate.do",

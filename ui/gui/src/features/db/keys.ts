@@ -37,6 +37,35 @@ export function dbEditorKey(e: KeyLike, mac: boolean): DbEditorAction | null {
   return null;
 }
 
+/**
+ * SQL の入力欄の補完（#682）の候補の一覧で行うこと。next・prev：選ぶ候補を動かす、accept：選んでいる候補に決める、
+ * close：一覧だけを閉じる。
+ */
+export type DbCompletionAction = "next" | "prev" | "accept" | "close";
+
+/**
+ * Completion list が出ているときに、SQL の入力欄で押したキー e の動き（無ければ null。入力欄にそのまま渡す）。
+ * - ↓ ↑：選ぶ候補を動かす
+ * - Tab：選んでいる候補に決める（Enter は決めない。いつもの改行）
+ * - Esc：一覧だけを閉じる（実行している SQL は取り消さない）
+ * 修飾キーを重ねたものと、かな漢字変換のキーは受けない。
+ */
+export function dbCompletionKey(e: KeyLike): DbCompletionAction | null {
+  if (isComposingKey(e)) return null;
+  if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return null;
+  switch (e.key) {
+    case "ArrowDown":
+      return "next";
+    case "ArrowUp":
+      return "prev";
+    case "Tab":
+      return "accept";
+    case "Escape":
+      return "close";
+  }
+  return null;
+}
+
 /** 結果の表のキーで行うこと。copy：選んだセルをコピーする、sort：選んだセルの列で並べ替える（昇順 → 降順 → なし）。 */
 export type DbResultAction = "copy" | "sort";
 
