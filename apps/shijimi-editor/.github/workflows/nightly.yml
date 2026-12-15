@@ -2,7 +2,7 @@ name: nightly 版を配る
 
 # main のコミットを nightly 版として配る（#252, #254）。
 # 定時では動かさない。毎日、release-gate（AGENTS.md の「リリース」）が診断を終えたコミットを入力 ref に渡して起動する。
-# ref が空なら main の最新を配る。
+# ref は diagnosed ブランチの上のもの（診断を終えたもの）に限る。
 #
 # - npm：packaging/npm/pack.sh で作った tarball を publish する。shijimi-editor-<os>-<cpu>（安定版と共有）は dist-tag `nightly` で、
 #   `latest` には触らない。nightly 専用の shijimi-editor-nightly は `latest` だけを今回の版に合わせる（#260）。dist-tag `nightly` は使わない。
@@ -22,9 +22,9 @@ on:
         type: boolean
         default: false
       ref:
-        description: "配るコミット（main の上のもの）。空なら main の最新"
+        description: "配るコミット（main と diagnosed ブランチの上のもの。診断を終えたコミットだけを出せる）"
         type: string
-        default: ""
+        required: true
 
 permissions:
   contents: read
@@ -58,12 +58,21 @@ jobs:
         env:
           REF: ${{ inputs.ref }}
         run: |
-          if ! target=$(git rev-parse --verify --quiet "${REF:-HEAD}^{commit}"); then
+          if [ -z "$REF" ]; then
+            echo "::error::入力 ref に出すコミットを渡してください。診断（release-gate）を終えたコミットだけを出せます。急ぐときは release-gate の朝を回してください"
+            exit 1
+          fi
+          if ! target=$(git rev-parse --verify --quiet "$REF^{commit}"); then
             echo "::error::コミット $REF が見つかりません"
             exit 1
           fi
           if ! git merge-base --is-ancestor "$target" origin/main; then
             echo "::error::$target は main の上のコミットではありません"
+            exit 1
+          fi
+          # 脆弱性診断（skill release-gate）を終えたコミットだけを出す。diagnosed は release-gate だけが進める
+          if ! git merge-base --is-ancestor "$target" origin/diagnosed; then
+            echo "::error::$target はまだ脆弱性診断を終えていません（diagnosed ブランチに含まれていない）。release-gate の朝を回してください"
             exit 1
           fi
           git switch -q --detach "$target"

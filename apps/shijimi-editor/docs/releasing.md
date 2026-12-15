@@ -51,7 +51,7 @@
 
 ## release.yml がすること
 
-1. 入力 `ref` のコミット（空なら main の最新）が、main の上にあり、前のリリースより後のコミットであることを確かめます。後のジョブがビルドに使うファイル（`packaging/npm/pack.sh`）がそのコミットに無ければ、タグを打つ前に止めます。
+1. 入力 `ref` のコミット（必須）が、main と `diagnosed` ブランチ（脆弱性診断を終えた位置）の上にあり、前のリリースより後のコミットであることを確かめます。後のジョブがビルドに使うファイル（`packaging/npm/pack.sh`）がそのコミットに無ければ、タグを打つ前に止めます。
 2. そのコミットの `flake.nix` の `version` を上げてコミットし、タグ `vX.Y.Z` を打ちます。
 3. そのコミットを main にマージします（`ref` が main の最新なら早送り）。main・タグ・`release` ブランチを一緒に push します。main にマージするのは、main の `version` を上げ、次のリリースで `release` ブランチを早送りで進められるようにするためです。
 4. GitHub Release を作ります（リリースノートは前のリリースのタグからの自動生成）。
@@ -70,9 +70,9 @@ kisui-terminal（GUI）はここでは作りません。kisui-terminal は別の
 
 ### nightly.yml がすること
 
-`.github/workflows/nightly.yml` は、`workflow_dispatch` で main で動きます。定時の `schedule` は持ちません。毎日、release-gate（`AGENTS.md` の「リリース」）が、診断を終えたコミットを入力 `ref` に渡して起動します（`gh workflow run nightly.yml -f ref=<コミット>`）。`ref` が空なら main の最新を配ります。
+`.github/workflows/nightly.yml` は、`workflow_dispatch` で main で動きます。定時の `schedule` は持ちません。毎日、release-gate（`AGENTS.md` の「リリース」）が、診断を終えたコミットを入力 `ref` に渡して起動します（`gh workflow run nightly.yml -f ref=<コミット>`）。`ref` は必須です。
 
-1. 入力 `ref` のコミットが main の上にあることを確かめ、そのコミットに移ります。版 `X.Y.Z-nightly.<yyyymmdd>.<sha>` を決めます。`X.Y.Z` は `flake.nix` の `version`、日付はコミットの日付（UTC）、`<sha>` は短い形です。`flake.nix` は書き換えず、`vX.Y.Z` のタグも打ちません。
+1. 入力 `ref` のコミットが main と `diagnosed` ブランチ（release-gate が脆弱性診断を終えた位置）の上にあることを確かめ（無ければ止まります）、そのコミットに移ります。版 `X.Y.Z-nightly.<yyyymmdd>.<sha>` を決めます。`X.Y.Z` は `flake.nix` の `version`、日付はコミットの日付（UTC）、`<sha>` は短い形です。`flake.nix` は書き換えず、`vX.Y.Z` のタグも打ちません。
 2. pre-release `nightly` の本文の `Commit: <sha>` を読み、配るコミットが前の nightly と同じなら、何もせずに成功します（`workflow_dispatch` の `force` を `true` にすると、進んでいなくても作り直します）。
 3. `packaging/npm/pack.sh` で OS と CPU ごとの `shj-nightly` をビルドし、npm に publish します。`shijimi-editor-<os>-<cpu>` は安定版と共有なので `--tag nightly` で publish し、`latest` は動かしません。`shijimi-editor-nightly` は nightly 専用なので `--tag latest` で publish し、`npm install -g shijimi-editor-nightly` が毎回の nightly の版を入れるようにします。dist-tag `nightly` は `shijimi-editor-nightly` では使いません（`npm dist-tag add` は Trusted Publishing では認証できないため。過去に付いた古い `nightly` タグは `npm dist-tag rm shijimi-editor-nightly nightly` で手で消します）。認証は `release.yml` と同じ Trusted Publishing（OIDC）で、npm 側で `nightly.yml` を `shijimi-editor-nightly` と `shijimi-editor-<os>-<cpu>` の Trusted Publisher に登録しておく必要があります（`release.yml` の登録とは別です）。
 4. pre-release `nightly` を作り直します（タグ `nightly` をそのコミットに付け直し、`shj-nightly-<os>-<cpu>` を assets に置き、本文に版・コミット・日付を書きます）。
@@ -81,5 +81,5 @@ kisui-terminal（GUI）はここでは作りません。kisui-terminal は別の
 
 - 自動のリリースを止めるには、リポジトリオーナーが claude.ai の Claude Code のスケジュールした作業から「shijimi-editor 毎日のリリース判定」を無効にします。
 - 桁の決め方を変えるときは、そのスケジュールした作業のプロンプトを書き換え、この文書も直します。
-- 手でリリースするときは、Actions の「リリース」を main で起動し、桁を選びます。`ref` を空にすると main の最新を出します。
+- 手でリリースするときは、Actions の「リリース」を main で起動し、桁と `ref` を選びます。`ref` は `diagnosed` ブランチの上のコミットに限ります。診断の前のコミットを急いで出したいときは、release-gate の朝を回します（診断してから出ます）。
 - nightly を止めるには、Actions の「nightly 版を配る」（`nightly.yml`）を無効にします（`gh workflow disable nightly.yml`）。npm の `nightly` の dist-tag と pre-release は残るので、消すなら `npm dist-tag rm` と `gh release delete nightly --cleanup-tag` で消します。

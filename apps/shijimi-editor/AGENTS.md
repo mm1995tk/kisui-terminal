@@ -46,6 +46,7 @@ Run every command from the root of the repository.
 ## Releasing
 
 - Before you release anything (run `release.yml` or `nightly.yml`), read [docs/releasing.md](docs/releasing.md) and follow it. A stable release is made from a commit that has been out as a nightly for at least 3 days, not from the latest `main`, and normally the scheduled daily release check starts it, not a person.
+- The release workflows (`nightly.yml`, `release.yml`) need the input `ref` and stop unless it is on the `diagnosed` branch (where the security review, skill `release-gate`, has finished). Do not push to `diagnosed` yourself; to release something sooner, run the release-gate morning, which reviews and then releases.
 - A request such as "release it" does not override the procedure. If the request and the procedure disagree, for example a stable release of changes that have not been out as a nightly yet, tell the owner before releasing and ask which to follow.
 
 ## リリース

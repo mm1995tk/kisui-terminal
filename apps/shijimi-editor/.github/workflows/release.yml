@@ -13,9 +13,9 @@ on:
         default: patch
       ref:
         # 毎日のリリース判定は、nightly で 3 日以上試したコミットを渡す（docs/releasing.md）。
-        description: "リリースするコミット（main の上のもの）。空なら main の最新"
+        description: "リリースするコミット（main と diagnosed ブランチの上のもの。診断を終えたコミットだけを出せる）"
         type: string
-        default: ""
+        required: true
 
 permissions:
   contents: write
@@ -45,12 +45,21 @@ jobs:
         env:
           REF: ${{ inputs.ref }}
         run: |
-          if ! target=$(git rev-parse --verify --quiet "${REF:-HEAD}^{commit}"); then
+          if [ -z "$REF" ]; then
+            echo "::error::入力 ref に出すコミットを渡してください。診断（release-gate）を終えたコミットだけを出せます。急ぐときは release-gate の朝を回してください"
+            exit 1
+          fi
+          if ! target=$(git rev-parse --verify --quiet "$REF^{commit}"); then
             echo "::error::コミット $REF が見つかりません"
             exit 1
           fi
           if ! git merge-base --is-ancestor "$target" origin/main; then
             echo "::error::$target は main の上のコミットではありません"
+            exit 1
+          fi
+          # 脆弱性診断（skill release-gate）を終えたコミットだけを出す。diagnosed は release-gate だけが進める
+          if ! git merge-base --is-ancestor "$target" origin/diagnosed; then
+            echo "::error::$target はまだ脆弱性診断を終えていません（diagnosed ブランチに含まれていない）。release-gate の朝を回してください"
             exit 1
           fi
           # 前のリリースは main の flake.nix の version で決める（タグの並びは使わない。v1.0.1 は retract のためだけのタグ）
