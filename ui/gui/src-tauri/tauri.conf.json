@@ -25,7 +25,7 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["appimage", "app", "dmg"],
+    "targets": ["app", "dmg"],
     "createUpdaterArtifacts": true,
     "macOS": { "signingIdentity": "-", "entitlements": "Entitlements.plist" },
     "icon": [
