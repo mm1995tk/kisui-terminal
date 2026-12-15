@@ -234,6 +234,16 @@ func gitOut(t *testing.T, dir string, args ...string) string {
 // compares with the pull request's base.
 func prApp(t *testing.T) (*App, string) {
 	t.Helper()
+	return prAppWith(t, func(lines []string) []string {
+		lines[9] = "changed"
+		return lines
+	})
+}
+
+// prAppWith is prApp with the pull request's a.txt made by edit from the
+// base's 20 lines (linea … linet).
+func prAppWith(t *testing.T, edit func(lines []string) []string) (*App, string) {
+	t.Helper()
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git がありません")
 	}
@@ -248,7 +258,7 @@ func prApp(t *testing.T) (*App, string) {
 	gitIn(t, dir, "add", ".")
 	gitIn(t, dir, "commit", "-q", "-m", "base")
 	gitIn(t, dir, "checkout", "-q", "-b", "feature")
-	lines[9] = "changed"
+	lines = edit(lines)
 	os.WriteFile(file, []byte(strings.Join(lines, "\n")+"\n"), 0o644)
 	os.WriteFile(filepath.Join(dir, "b.txt"), []byte("b1\nb2\n"), 0o644)
 	gitIn(t, dir, "add", ".")

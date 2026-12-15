@@ -12,6 +12,7 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/diff"
 	"github.com/mm1995tk/shijimi-editor/core/internal/lsp"
+	"github.com/mm1995tk/shijimi-editor/core/internal/prline"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
@@ -500,7 +501,7 @@ func (a *Core) placeReview(run *agentRun) []Effect {
 			skipped++
 			continue
 		}
-		th := &PrThread{Path: p, Side: "RIGHT", Pending: true}
+		th := &PrThread{Path: p, Lines: prline.None(prline.Head), Pending: true}
 		body := c.Body
 		switch {
 		case c.Line <= 0:
@@ -509,10 +510,11 @@ func (a *Core) placeReview(run *agentRun) []Effect {
 			th.File = true
 			body = a.text(msg.T("sg.linebold", c.Line, body))
 		default:
-			th.Line = c.Line
-			// a range that cannot be sent is a comment on its last line
+			// the agent names lines of the head commit. A range that
+			// cannot be sent is a comment on its last line
+			th.Lines = prline.Line(prline.Head, c.Line)
 			if c.StartLine > 0 && c.StartLine < c.Line && inDiff(f, c.StartLine) && !oneLine {
-				th.StartLine = c.StartLine
+				th.Lines = prline.Lines(prline.Head, c.StartLine, c.Line)
 			}
 		}
 		if th.File && oneLine {

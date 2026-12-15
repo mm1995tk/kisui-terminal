@@ -132,10 +132,10 @@ func (ld lineDrawer) draw(pl screen.Line) string {
 	// mark of an agent, because clicking the cell opens the thread.
 	if pl.Point {
 		sb.WriteString(bgfg(lineBg, cPoint).Render("▌"))
+	} else if mark != "" { // before the - of a deleted line, which its background shows too
+		sb.WriteString(bgfg(lineBg, mark).Render("●"))
 	} else if isDeletedLine(pl) {
 		sb.WriteString(bgfg(lineBg, cDelSign).Render("-"))
-	} else if mark != "" {
-		sb.WriteString(bgfg(lineBg, mark).Render("●"))
 	} else if pl.HasMark(screen.MarkNote) {
 		sb.WriteString(bgfg(lineBg, cMark).Render("◆"))
 	} else if diagMark != "" {

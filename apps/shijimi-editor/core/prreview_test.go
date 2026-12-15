@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/prline"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
@@ -31,6 +32,16 @@ func gitOut(t *testing.T, dir string, args ...string) string {
 // compares with the pull request's base.
 func prApp(t *testing.T) (*App, string) {
 	t.Helper()
+	return prAppWith(t, func(lines []string) []string {
+		lines[9] = "changed"
+		return lines
+	})
+}
+
+// prAppWith is prApp with the pull request's a.txt made by edit from the
+// base's 20 lines (linea … linet).
+func prAppWith(t *testing.T, edit func(lines []string) []string) (*App, string) {
+	t.Helper()
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git がありません")
 	}
@@ -45,7 +56,7 @@ func prApp(t *testing.T) (*App, string) {
 	gitIn(t, dir, "add", ".")
 	gitIn(t, dir, "commit", "-q", "-m", "base")
 	gitIn(t, dir, "checkout", "-q", "-b", "feature")
-	lines[9] = "changed"
+	lines = edit(lines)
 	os.WriteFile(file, []byte(strings.Join(lines, "\n")+"\n"), 0o644)
 	os.WriteFile(filepath.Join(dir, "b.txt"), []byte("b1\nb2\n"), 0o644)
 	gitIn(t, dir, "add", ".")
@@ -110,31 +121,31 @@ func TestInHunk(t *testing.T) {
 	a, _ := prApp(t)
 	dv := a.DiffFor(a.CurText())
 	for row, want := range map[int]bool{5: false, 6: true, 9: true, 12: true, 13: false} {
-		if got := dv.InHunk(row); got != want {
+		if got := inHunk(dv, row); got != want {
 			t.Errorf("row %d: %v", row, got)
 		}
 	}
 }
 
 func TestSuggestion(t *testing.T) {
-	th := &PrThread{Line: 3, StartLine: 2, Side: "RIGHT", Comments: []PrComment{
+	th := &PrThread{Lines: prline.Lines(prline.Head, 2, 3), Comments: []PrComment{
 		{Body: "前\n```suggestion\nold\n```"},
 		{Body: "直しました\n```suggestion\nnew1\nnew2\n```\n後"},
 	}}
 	if got := suggestion(th); strings.Join(got, "|") != "new1|new2" {
 		t.Errorf("got %q", got)
 	}
-	if got := suggestion(&PrThread{Line: 1, Side: "RIGHT", Comments: []PrComment{{Body: "```suggestion\n```"}}}); got == nil || len(got) != 0 {
+	if got := suggestion(&PrThread{Lines: prline.Line(prline.Head, 1), Comments: []PrComment{{Body: "```suggestion\n```"}}}); got == nil || len(got) != 0 {
 		t.Errorf("empty suggestion: %q", got)
 	}
-	if suggestion(&PrThread{Line: 1, Side: "RIGHT", Comments: []PrComment{{Body: "```go\nx\n```"}}}) != nil {
+	if suggestion(&PrThread{Lines: prline.Line(prline.Head, 1), Comments: []PrComment{{Body: "```go\nx\n```"}}}) != nil {
 		t.Error("a go block is not a suggestion")
 	}
 }
 
 func TestCardKeys(t *testing.T) {
 	a, _ := prApp(t)
-	th := &PrThread{ID: "T", Path: "a.txt", Line: 10, Side: "RIGHT", Comments: []PrComment{{Author: "r", Body: "x"}}}
+	th := &PrThread{ID: "T", Path: "a.txt", Lines: prline.Line(prline.Head, 10), Comments: []PrComment{{Author: "r", Body: "x"}}}
 	a.Gd.Rv.Threads = []*PrThread{th}
 	a.Card = &PrCard{Thread: th, Path: "a.txt"}
 	a.CurText().Buf.Cur = buffer.Pos{}
@@ -226,10 +237,10 @@ func TestLateAnswersForAnotherPRAreDropped(t *testing.T) {
 	}
 	// review loads: an older one or one for another PR is dropped; the open
 	// card follows its thread into the new data
-	old := &PrThread{ID: "T", Path: "a.txt", Line: 10, Side: "RIGHT", Comments: []PrComment{{Body: "old"}}}
+	old := &PrThread{ID: "T", Path: "a.txt", Lines: prline.Line(prline.Head, 10), Comments: []PrComment{{Body: "old"}}}
 	a.Card = &PrCard{Thread: old, Path: "a.txt"}
 	a.Gd.Rv.seq = 5
-	fresh := &PrThread{ID: "T", Path: "a.txt", Line: 10, Side: "RIGHT", Comments: []PrComment{{Body: "old"}, {Body: "reply"}}}
+	fresh := &PrThread{ID: "T", Path: "a.txt", Lines: prline.Line(prline.Head, 10), Comments: []PrComment{{Body: "old"}, {Body: "reply"}}}
 	a.handlePRReview(prReviewMsg{seq: 4, num: 7, data: prReviewData{threads: []*PrThread{fresh}}})
 	a.handlePRReview(prReviewMsg{seq: 5, num: 8, data: prReviewData{threads: []*PrThread{fresh}}})
 	if len(a.Gd.Rv.Threads) != 0 {
@@ -253,7 +264,7 @@ func TestInHunkAroundDeletion(t *testing.T) {
 	b.Insert("1\n2\n3\n4\n6\n7\n8\n9\n10")
 	dv.build(NewTab(b), false, nil, 0)
 	for row, want := range map[int]bool{0: false, 1: true, 3: true, 6: true, 7: false} {
-		if got := dv.InHunk(row); got != want {
+		if got := inHunk(dv, row); got != want {
 			t.Errorf("row %d: %v", row, got)
 		}
 	}
@@ -261,7 +272,7 @@ func TestInHunkAroundDeletion(t *testing.T) {
 
 func TestApplyEmptySuggestionDeletesLines(t *testing.T) {
 	a, file := prApp(t)
-	th := &PrThread{ID: "T", Path: "a.txt", Line: 11, StartLine: 10, Side: "RIGHT", Comments: []PrComment{{Body: "```suggestion\n```"}}}
+	th := &PrThread{ID: "T", Path: "a.txt", Lines: prline.Lines(prline.Head, 10, 11), Comments: []PrComment{{Body: "```suggestion\n```"}}}
 	a.Gd.Rv.Threads = []*PrThread{th}
 	a.Card = &PrCard{Thread: th, Path: "a.txt"}
 	a.HandleKey(textKey("s"))
@@ -275,7 +286,7 @@ func TestApplyEmptySuggestionDeletesLines(t *testing.T) {
 	a.Gd.Pr.HeadRefOid = gitOut(t, a.Root, "rev-parse", "HEAD")
 	a.ApplyChanges(LoadChanges(a.Gd.Gen, a.Root, BasePR, a.Gd.Pr).(ChangesLoadedMsg))
 	n := len(a.CurText().Buf.Lines) // the empty line after the last newline counts
-	th2 := &PrThread{ID: "U", Path: "a.txt", Line: n - 1, Side: "RIGHT", Comments: []PrComment{{Body: "```suggestion\n```"}}}
+	th2 := &PrThread{ID: "U", Path: "a.txt", Lines: prline.Line(prline.Head, n-1), Comments: []PrComment{{Body: "```suggestion\n```"}}}
 	a.Card = &PrCard{Thread: th2, Path: "a.txt"}
 	a.HandleKey(textKey("s"))
 	data, _ = os.ReadFile(file)
@@ -286,7 +297,7 @@ func TestApplyEmptySuggestionDeletesLines(t *testing.T) {
 
 func TestEnterOnBaseSideThreadDoesNotMove(t *testing.T) {
 	a, _ := prApp(t)
-	th := &PrThread{ID: "T", Path: "a.txt", Line: 15, Side: "LEFT", Comments: []PrComment{{Body: "x"}}}
+	th := &PrThread{ID: "T", Path: "a.txt", Lines: prline.Line(prline.Base, 15), Comments: []PrComment{{Body: "x"}}}
 	a.Card = &PrCard{Thread: th, Path: "a.txt"}
 	a.CurText().Buf.Cur = buffer.Pos{Row: 2}
 	a.HandleKey(Key{Code: KeyEnter})
@@ -313,7 +324,7 @@ func stubGH(t *testing.T, f func(req map[string]any) string) *[]string {
 func TestSubmitReviewBuildsAndCleansUp(t *testing.T) {
 	pr := &PrInfo{ID: "PR", Number: 1, HeadRefOid: "abc", URL: "https://example/pr/1"}
 	threads := []*PrThread{
-		{Path: "a.go", Line: 5, StartLine: 3, Side: "RIGHT", Comments: []PrComment{{Body: "range"}}},
+		{Path: "a.go", Lines: prline.Lines(prline.Head, 3, 5), Comments: []PrComment{{Body: "range"}}},
 		{Path: "b.go", File: true, Comments: []PrComment{{Body: "file"}}},
 	}
 	q := stubGH(t, func(req map[string]any) string {
@@ -414,7 +425,7 @@ func TestSSHDetection(t *testing.T) {
 
 func TestCardOverlay(t *testing.T) {
 	a, _ := prApp(t)
-	th := &PrThread{ID: "T", Path: "a.txt", Line: 11, Side: "RIGHT", Comments: []PrComment{
+	th := &PrThread{ID: "T", Path: "a.txt", Lines: prline.Line(prline.Head, 11), Comments: []PrComment{
 		{Author: "r", Body: "one\n\ntwo\n\nthree\n\nfour"},
 		{Author: "me", Body: "reply"},
 	}}

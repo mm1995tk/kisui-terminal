@@ -252,7 +252,7 @@ func TestAIReviewBecomesUnsentComments(t *testing.T) {
 	if len(got) != 3 {
 		t.Fatalf("pending = %d, log = %q", len(got), logText(a))
 	}
-	if th := got[0]; th.Path != "a.txt" || th.Line != 11 || th.StartLine != 10 || th.File || th.Comments[0].Author != "AI" {
+	if th := got[0]; th.Path != "a.txt" || th.Lines != core.PrLineRange(core.PrHead, 10, 11) || th.File || th.Comments[0].Author != "AI" {
 		t.Errorf("range = %+v", th)
 	}
 	if th := got[1]; !th.File || !strings.HasPrefix(th.Comments[0].Body, "**1 行目**") {

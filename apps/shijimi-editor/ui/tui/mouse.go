@@ -272,6 +272,10 @@ func (a *App) HandleMouse(msg core.Mouse) []core.Effect {
 					if msg.Col >= g.LeftW { // the line between the sides
 						return nil
 					}
+					if th := a.markerAt(l, x, y); th != nil {
+						a.ShowCard(th, t.Buf.Path, x, y, false)
+						return nil
+					}
 					// the base side: the cursor moves there and selects, and it cannot change
 					if !a.SetDiffSide(true) {
 						return nil

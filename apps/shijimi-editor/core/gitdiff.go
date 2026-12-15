@@ -1626,7 +1626,7 @@ func (a *Core) BuildDiffPanes(t *Tab, dv *DiffView, g DiffGeom, o PaneOpts) []sc
 	if two {
 		right.Diff.Side = screen.SideNew
 		left = screen.Pane{
-			ID: b.Path + ":base", Kind: screen.KindDiff,
+			ID: basePaneID(b.Path), Kind: screen.KindDiff,
 			Title:    screen.Title{Text: dv.path, ReadOnly: true},
 			Viewport: screen.Viewport{Rows: g.H, Cols: max(0, g.LeftW-GutterWidthFor(len(dv.old))), Left: b.ScrollCol, Total: len(dv.old)},
 			Diff:     info(screen.SideOld),

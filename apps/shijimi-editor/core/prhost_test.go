@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/mm1995tk/shijimi-editor/core/internal/prline"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
@@ -181,8 +182,8 @@ func TestGitHubReviewRequests(t *testing.T) {
 		`{"query":"query($id: ID!, $after: String) {\n  node(id: $id) {\n    ... on PullRequest {\n      files(first: 100, after: $after) {\n        pageInfo { hasNextPage endCursor }\n        nodes { path viewerViewedState }\n      }\n    }\n  }\n}","variables":{"id":"PR"}}`,
 	)
 	threads := []*PrThread{
-		{Path: "a.go", Line: 5, StartLine: 3, Side: "RIGHT", Comments: []PrComment{{Body: "range"}}},
-		{Path: "a.go", Line: 9, Side: "RIGHT", Comments: []PrComment{{Body: "line"}}},
+		{Path: "a.go", Lines: prline.Lines(prline.Head, 3, 5), Comments: []PrComment{{Body: "range"}}},
+		{Path: "a.go", Lines: prline.Line(prline.Head, 9), Comments: []PrComment{{Body: "line"}}},
 		{Path: "b.go", File: true, Comments: []PrComment{{Body: "file"}}},
 	}
 	if err := submitReview("", pr, "REQUEST_CHANGES", "body", threads); err != nil {

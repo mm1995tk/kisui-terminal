@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/prline"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
@@ -496,7 +497,8 @@ func TestForgejoLoadReview(t *testing.T) {
 		for _, c := range th.Comments {
 			who = append(who, c.Author+"="+c.Body)
 		}
-		got = append(got, fmt.Sprintf("%s %s %s %d-%d file=%v resolved=%v outdated=%v %s", th.ID, th.Path, th.Side, th.StartLine, th.Line, th.File, th.Resolved, th.Outdated, strings.Join(who, ",")))
+		side, start, line := sideLines(th)
+		got = append(got, fmt.Sprintf("%s %s %s %d-%d file=%v resolved=%v outdated=%v %s", th.ID, th.Path, side, start, line, th.File, th.Resolved, th.Outdated, strings.Join(who, ",")))
 	}
 	want := []string{
 		// not resolved: the first comment of the thread (61) is not
@@ -520,7 +522,7 @@ func TestForgejoLoadReview(t *testing.T) {
 		return fjList(`[{"id":7,"state":"COMMENT","commit_id":"` + head + `","comments_count":1}]`)
 	})
 	d, err = loadReview(root, pr)
-	if err != nil || len(d.threads) != 1 || !d.threads[0].Resolved || d.threads[0].StartLine != 2 || d.threads[0].Line != 3 {
+	if err != nil || len(d.threads) != 1 || !d.threads[0].Resolved || d.threads[0].Lines != prline.Lines(prline.Head, 2, 3) {
 		t.Errorf("a resolved range: %+v, %v", d.threads, err)
 	}
 
@@ -634,7 +636,8 @@ func TestForgejoThreadLines(t *testing.T) {
 		}
 		var got []string
 		for _, th := range d.threads {
-			got = append(got, fmt.Sprintf("%s %s %d-%d outdated=%v", th.ID, th.Side, th.StartLine, th.Line, th.Outdated))
+			side, start, line := sideLines(th)
+			got = append(got, fmt.Sprintf("%s %s %d-%d outdated=%v", th.ID, side, start, line, th.Outdated))
 		}
 		if strings.Join(got, "\n") != strings.Join(want, "\n") {
 			t.Errorf("%s:\n%s\nwant:\n%s", name, strings.Join(got, "\n"), strings.Join(want, "\n"))
@@ -706,7 +709,8 @@ func TestForgejoBaseLineAfterTheBaseMoved(t *testing.T) {
 	}
 	var got []string
 	for _, th := range d.threads {
-		got = append(got, fmt.Sprintf("%s %s %d-%d outdated=%v", th.ID, th.Side, th.StartLine, th.Line, th.Outdated))
+		side, start, line := sideLines(th)
+		got = append(got, fmt.Sprintf("%s %s %d-%d outdated=%v", th.ID, side, start, line, th.Outdated))
 	}
 	want := []string{
 		"11:1:-3:a.txt LEFT 0-0 outdated=true",
@@ -746,8 +750,8 @@ func TestForgejoReviewCommitIsNoOption(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, th := range d.threads {
-			if !th.Outdated || th.Line != 0 {
-				t.Errorf("review at %q: thread %s is on line %d, outdated=%v; want on no line", commit, th.ID, th.Line, th.Outdated)
+			if !th.Outdated || th.Lines.HasLine() {
+				t.Errorf("review at %q: thread %s is on %+v, outdated=%v; want on no line", commit, th.ID, th.Lines, th.Outdated)
 			}
 		}
 		if len(d.threads) != 2 {
@@ -924,8 +928,10 @@ func TestForgejoSubmitReview(t *testing.T) {
 	pr := &PrInfo{ID: "7", Number: 7, HeadRefOid: fjHeadSha, URL: "https://codeberg.org/o/r/pulls/7", Host: hostForgejo}
 	h := forgejoHost{root: t.TempDir()}
 	threads := []*PrThread{
-		{Path: "a.go", Line: 3, Side: "RIGHT", Pending: true, Comments: []PrComment{{Body: "one"}}},
-		{Path: "dir/b c.go", Line: 10, StartLine: 10, Side: "RIGHT", Pending: true, Comments: []PrComment{{Body: "two\n<x>"}}},
+		{Path: "a.go", Lines: prline.Line(prline.Head, 3), Pending: true, Comments: []PrComment{{Body: "one"}}},
+		{Path: "dir/b c.go", Lines: prline.Lines(prline.Head, 10, 10), Pending: true, Comments: []PrComment{{Body: "two\n<x>"}}},
+		// a line of the base goes as old_position
+		{Path: "a.go", Lines: prline.Line(prline.Base, 4), Pending: true, Comments: []PrComment{{Body: "base"}}},
 	}
 	head, reviews, post := fjHeadSha, `[]`, teaAnswer{body: `{"id":5,"state":"COMMENT"}`}
 	afterPost := ""
@@ -959,7 +965,7 @@ func TestForgejoSubmitReview(t *testing.T) {
 		t.Fatal(err)
 	}
 	checkTea(t, "comment", calls, getPull, getReviews,
-		`POST `+fjPulls+`/7/reviews <<< {"comments":[{"body":"one","new_position":3,"path":"a.go"},{"body":"two\n\u003cx\u003e","new_position":10,"path":"dir/b c.go"}],"commit_id":"`+fjHeadSha+`","event":"COMMENT"}`)
+		`POST `+fjPulls+`/7/reviews <<< {"comments":[{"body":"one","new_position":3,"path":"a.go"},{"body":"two\n\u003cx\u003e","new_position":10,"path":"dir/b c.go"},{"body":"base","old_position":4,"path":"a.go"}],"commit_id":"`+fjHeadSha+`","event":"COMMENT"}`)
 
 	// the events, as Forgejo names them, and the body of the review
 	for event, want := range map[string]string{"APPROVE": "APPROVED", "REQUEST_CHANGES": "REQUEST_CHANGES", "COMMENT": "COMMENT"} {
@@ -983,7 +989,7 @@ func TestForgejoSubmitReview(t *testing.T) {
 	if err := h.submitReview(pr, "COMMENT", "", []*PrThread{{Path: "a.go", File: true, Comments: []PrComment{{Body: "x"}}}}); err == nil || msg.Of(err).Key != "fj.nofile.pending" {
 		t.Errorf("a comment on a file: err = %v", err)
 	}
-	if err := h.submitReview(pr, "COMMENT", "", []*PrThread{threads[0], {Path: "a.go", StartLine: 2, Line: 4, Comments: []PrComment{{Body: "x"}}}}); err == nil || msg.Of(err).Key != "fj.norange.pending" {
+	if err := h.submitReview(pr, "COMMENT", "", []*PrThread{threads[0], {Path: "a.go", Lines: prline.Lines(prline.Head, 2, 4), Comments: []PrComment{{Body: "x"}}}}); err == nil || msg.Of(err).Key != "fj.norange.pending" {
 		t.Errorf("a comment on a range: err = %v", err)
 	}
 	if len(*calls) != 0 {
@@ -1239,7 +1245,8 @@ func TestForgejoLimitsInTheEditor(t *testing.T) {
 		a.placeReview(run)
 		var got []string
 		for _, th := range a.Gd.Rv.Pending {
-			got = append(got, fmt.Sprintf("%d-%d file=%v", th.StartLine, th.Line, th.File))
+			_, start, line := sideLines(th)
+			got = append(got, fmt.Sprintf("%d-%d file=%v", start, line, th.File))
 		}
 		want := "9-10 file=false,0-0 file=true,0-0 file=true"
 		if forgejo {

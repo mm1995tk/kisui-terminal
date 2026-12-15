@@ -51,7 +51,7 @@ func TestGutterWidthDrawAndClick(t *testing.T) {
 func TestGutterWidthDiffOldLine(t *testing.T) {
 	p := screen.Pane{Viewport: screen.Viewport{Total: 120}}
 	pl := screen.Line{No: 6, Spans: []screen.Span{{Text: "abc"}}}
-	got := ansi.Strip(drawOldLine(p, pl, 20))
+	got := ansi.Strip(drawOldLine(p, pl, 20, nil))
 	if want := "   7 abc"; strings.TrimRight(got, " ") != want {
 		t.Errorf("drawn = %q, want %q", got, want)
 	}

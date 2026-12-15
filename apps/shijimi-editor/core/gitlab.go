@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mm1995tk/shijimi-editor/core/internal/prline"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
@@ -269,7 +270,7 @@ type glDiscussion struct {
 // the head commit of the merge request: a note on another commit is outdated.
 func (d glDiscussion) thread(head string) *PrThread {
 	var pos *glPosition
-	t := &PrThread{ID: d.ID, Side: "RIGHT"}
+	t := &PrThread{ID: d.ID, Lines: prline.None(prline.Head)}
 	resolvable, open := false, false
 	for _, n := range d.Notes {
 		if n.System {
@@ -299,17 +300,19 @@ func (d glDiscussion) thread(head string) *PrThread {
 	case pos.HeadSha != head:
 		t.Outdated = true
 	case pos.NewLine != nil:
-		t.Line = *pos.NewLine
-		if r := pos.LineRange; r != nil && r.Start != nil && r.Start.NewLine != nil && *r.Start.NewLine < t.Line {
-			t.StartLine = *r.Start.NewLine
+		start := 0
+		if r := pos.LineRange; r != nil && r.Start != nil && r.Start.NewLine != nil {
+			start = *r.Start.NewLine
 		}
+		t.Lines = prline.Lines(prline.Head, start, *pos.NewLine)
 	case pos.OldLine != nil:
 		// a line the merge request removes. The path stays the new one, as
 		// on GitHub: a thread is found by the path of its file in the diff
-		t.Side, t.Line = "LEFT", *pos.OldLine
-		if r := pos.LineRange; r != nil && r.Start != nil && r.Start.NewLine == nil && r.Start.OldLine != nil && *r.Start.OldLine < t.Line {
-			t.StartLine = *r.Start.OldLine
+		start := 0
+		if r := pos.LineRange; r != nil && r.Start != nil && r.Start.NewLine == nil && r.Start.OldLine != nil {
+			start = *r.Start.OldLine
 		}
+		t.Lines = prline.Lines(prline.Base, start, *pos.OldLine)
 	default:
 		t.Outdated = true
 	}
@@ -571,9 +574,11 @@ func (h gitlabHost) approve(mr string, pr *PrInfo) (bool, error) {
 // position is the place of the pending thread t on the diff of the merge
 // request, as GitLab takes it: the commits of refs, the two paths of the
 // file, and the line. GitLab names a line by both of its numbers, the old
-// and the new: an added line has only the new one, an unchanged line needs
-// both, so the old number is read from the diff GitLab itself gives (diffs,
-// by new path).
+// and the new: an added line has only the new one, a removed line only the
+// old one, and an unchanged line needs both, so the number of the other side
+// is read from the diff GitLab itself gives (diffs, by new path). A thread on
+// an unchanged line of the base so goes to the same place as one on that
+// line of the head.
 func (h gitlabHost) position(refs glDiffRefs, diffs map[string]glFileDiff, t *PrThread) (map[string]any, error) {
 	f, ok := diffs[t.Path]
 	if !ok {
@@ -597,26 +602,34 @@ func (h gitlabHost) position(refs glDiffRefs, diffs map[string]glFileDiff, t *Pr
 		}
 		text = string(out)
 	}
-	end := glLineOf(text, t.Line)
-	pos["new_line"] = t.Line
+	side := t.Lines.Side()
+	first, last, ok := t.Lines.On(side)
+	if !ok {
+		return nil, msg.Err("gl.notindiff")
+	}
+	end := glLineOf(text, side, last)
+	if !end.removed {
+		pos["new_line"] = end.new
+	}
 	if !end.added {
 		pos["old_line"] = end.old
 	}
-	if t.StartLine > 0 && t.StartLine < t.Line {
-		start := glLineOf(text, t.StartLine)
+	if !t.Lines.Single() {
+		start := glLineOf(text, side, first)
 		pos["line_range"] = map[string]any{"start": start.rangeEnd(f.NewPath), "end": end.rangeEnd(f.NewPath)}
 	}
 	return pos, nil
 }
 
-// glLine is a line of the new side of a diff, as GitLab names it.
+// glLine is a line of a diff, as GitLab names it: by its number on both
+// sides.
 type glLine struct {
-	new int
-	// old is the number of the line on the old side when it is unchanged.
-	// For an added line it is where the old side stands there, which the
-	// line code of GitLab has.
-	old   int
-	added bool
+	// new and old are the numbers of the line on the new and the old side.
+	// An added line has no old number and a removed line no new one: there
+	// it is where that side stands at the line, which the line code of
+	// GitLab has.
+	new, old       int
+	added, removed bool
 }
 
 // rangeEnd is the line as one end of a range of lines of file path: its
@@ -626,19 +639,25 @@ func (l glLine) rangeEnd(path string) map[string]any {
 		"line_code": fmt.Sprintf("%x_%d_%d", sha1.Sum([]byte(path)), l.old, l.new),
 		"new_line":  l.new,
 	}
-	if l.added {
+	switch {
+	case l.added:
 		end["type"] = "new"
-	} else {
+	case l.removed:
+		end["type"] = "old"
+		end["old_line"] = l.old
+		delete(end, "new_line")
+	default:
 		end["old_line"] = l.old
 	}
 	return end
 }
 
-// glLineOf finds line (1-based, of the new side) in the unified diff of one
-// file. A line outside the hunks is unchanged: its old number follows from
-// the hunks before it. The numbers of a hunk start as its header says, as
+// glLineOf finds line (1-based) of side in the unified diff of one file. A
+// line outside the hunks is unchanged: its number on the other side follows
+// from the hunks before it. The numbers of a hunk start as its header says, as
 // GitLab counts them (a new file starts at old line 0).
-func glLineOf(text string, line int) glLine {
+func glLineOf(text string, side prline.Side, line int) glLine {
+	base := side == prline.Base
 	oldNo, newNo := 1, 1 // the next line of each side
 	in := false          // past the first hunk header: before it are the headers of the file
 	for l := range strings.SplitSeq(text, "\n") {
@@ -647,7 +666,7 @@ func glLineOf(text string, line int) glLine {
 			if !ok {
 				continue
 			}
-			if line < n {
+			if (base && line < o) || (!base && line < n) {
 				break // between the hunks
 			}
 			oldNo, newNo, in = o, n, true
@@ -658,20 +677,26 @@ func glLineOf(text string, line int) glLine {
 		}
 		switch l[0] {
 		case '+':
-			if newNo == line {
+			if !base && newNo == line {
 				return glLine{new: line, old: oldNo, added: true}
 			}
 			newNo++
 		case '-':
+			if base && oldNo == line {
+				return glLine{new: newNo, old: line, removed: true}
+			}
 			oldNo++
 		case '\\': // "\ No newline at end of file"
 		default:
-			if newNo == line {
-				return glLine{new: line, old: oldNo}
+			if (base && oldNo == line) || (!base && newNo == line) {
+				return glLine{new: newNo, old: oldNo}
 			}
 			oldNo++
 			newNo++
 		}
+	}
+	if base {
+		return glLine{new: newNo + line - oldNo, old: line}
 	}
 	return glLine{new: line, old: oldNo + line - newNo}
 }

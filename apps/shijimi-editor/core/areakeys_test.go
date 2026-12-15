@@ -3,6 +3,8 @@ package core
 import (
 	"slices"
 	"testing"
+
+	"github.com/mm1995tk/shijimi-editor/core/internal/prline"
 )
 
 // Every table of a place is a list of leaves with a label; a key appears
@@ -168,7 +170,7 @@ func TestProposalKeyHelp(t *testing.T) {
 // comment, resolve or reopen a thread on GitHub.
 func TestCardKeyHelp(t *testing.T) {
 	a, _ := prApp(t)
-	th := &PrThread{ID: "T", Path: "a.txt", Line: 10, Side: "RIGHT", Comments: []PrComment{{Author: "r", Body: "x"}}}
+	th := &PrThread{ID: "T", Path: "a.txt", Lines: prline.Line(prline.Head, 10), Comments: []PrComment{{Author: "r", Body: "x"}}}
 	a.Gd.Rv.Threads = []*PrThread{th}
 	a.Card = &PrCard{Thread: th, Path: "a.txt"}
 	checkHelp(t, a, AreaCard)

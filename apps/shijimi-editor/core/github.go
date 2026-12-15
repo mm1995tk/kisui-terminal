@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/diff"
+	"github.com/mm1995tk/shijimi-editor/core/internal/prline"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
@@ -282,14 +283,10 @@ func (h githubHost) loadReview(pr *PrInfo) (prReviewData, error) {
 		}
 		rt := resp.Node.ReviewThreads
 		for _, n := range rt.Nodes {
-			t := &PrThread{ID: n.ID, Path: n.Path, Side: n.DiffSide, Resolved: n.IsResolved, Outdated: n.IsOutdated, File: n.SubjectType == "FILE"}
-			if n.Line != nil {
-				t.Line = *n.Line
-			} else if !t.File {
+			t := &PrThread{ID: n.ID, Path: n.Path, Resolved: n.IsResolved, Outdated: n.IsOutdated, File: n.SubjectType == "FILE"}
+			t.Lines = ghLines(n.DiffSide, n.StartLine, n.Line)
+			if n.Line == nil && !t.File {
 				t.Outdated = true
-			}
-			if n.StartLine != nil && *n.StartLine != t.Line {
-				t.StartLine = *n.StartLine
 			}
 			for _, c := range n.Comments.Nodes {
 				who := "ghost"
@@ -408,12 +405,17 @@ func (h githubHost) submitReview(pr *PrInfo, event, body string, threads []*PrTh
 		if t.File {
 			args += ", subjectType: FILE"
 		} else {
-			vars["line"] = t.Line
-			args += ", line: $line, side: RIGHT"
+			side := ghSide(t.Lines.Side())
+			first, last, ok := t.Lines.On(t.Lines.Side())
+			if !ok {
+				return fail(fmt.Errorf("%s: %w", t.Path, msg.Err("rv.nolinefile")))
+			}
+			vars["line"] = last
+			args += ", line: $line, side: " + side
 			decl += ", $line: Int!"
-			if t.StartLine > 0 {
-				vars["start"] = t.StartLine
-				args += ", startLine: $start, startSide: RIGHT"
+			if !t.Lines.Single() {
+				vars["start"] = first
+				args += ", startLine: $start, startSide: " + side
 				decl += ", $start: Int!"
 			}
 		}
@@ -432,6 +434,32 @@ func (h githubHost) submitReview(pr *PrInfo, event, body string, threads []*PrTh
 		return fail(err)
 	}
 	return nil
+}
+
+// ghSide is side as GitHub names it (DiffSide): LEFT is the base, RIGHT the
+// head commit.
+func ghSide(side prline.Side) string {
+	if side == prline.Base {
+		return "LEFT"
+	}
+	return "RIGHT"
+}
+
+// ghLines is the place of a thread as GitHub gives it: the side (diffSide)
+// and its lines, of which line is nil for a file comment or an outdated
+// thread, and start is nil for a single line.
+func ghLines(diffSide string, start, line *int) prline.Range {
+	side := prline.Head
+	if diffSide == "LEFT" {
+		side = prline.Base
+	}
+	switch {
+	case line == nil:
+		return prline.None(side)
+	case start == nil || *start == *line:
+		return prline.Line(side, *line)
+	}
+	return prline.Lines(side, *start, *line)
 }
 
 // untrackedFile returns the diff of an untracked file: every line added.

@@ -48,9 +48,9 @@ func (a *App) cardBox(l layout) (rows []string, x, y int) {
 	if c.At != nil {
 		cx, cy = c.At.X, c.At.Y
 	} else if t := a.CurText(); t != nil && t.Buf.Path != "" && a.RepoPath(t.Buf.Path) == c.Path {
-		cx, cy = a.cursorScreen(t, l)
-		if t.Buf.Cur.Row+1 != c.Thread.Line {
-			cx, cy = l.rightX+2, l.editY
+		// under the cursor when it is on the thread's line, on its side of the diff
+		if a.CursorOnThread(t, c.Thread) {
+			cx, cy = a.cursorScreen(t, l)
 		}
 	}
 	x, y = popupPos(l, a.w, max(cx-4, l.rightX), cy, rows)
@@ -110,18 +110,11 @@ func (a *App) markerAt(l layout, x, y int) *core.PrThread {
 		return nil
 	}
 	g := a.dvGeom(l)
-	if x != g.RightX || y < g.Top || y >= g.Top+g.H {
+	left := g.LeftW > 0 && x == l.rightX // the first cell of the base's pane
+	if (!left && x != g.RightX) || y < g.Top || y >= g.Top+g.H {
 		return nil
 	}
-	idx := dv.Start(t.Buf.ScrollRow) + y - g.Top
-	if idx >= len(dv.Rows) || dv.Rows[idx].New < 0 {
-		return nil
-	}
-	p := a.RepoPath(t.Buf.Path)
-	if a.IsStale(p) {
-		return nil
-	}
-	if ts := a.LineThreads(p, dv.Rows[idx].New+1); len(ts) > 0 {
+	if ts := a.RowThreads(t, dv.Start(t.Buf.ScrollRow)+y-g.Top, left); len(ts) > 0 {
 		return ts[0]
 	}
 	return nil

@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mm1995tk/shijimi-editor/core/internal/prline"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
@@ -593,26 +594,25 @@ func (h forgejoHost) threads(pr *PrInfo, comments []fjComment) []*PrThread {
 // line changed since, or git cannot tell) is outdated, so a comment is not
 // shown on a line it may not be about.
 func (h forgejoHost) thread(pr *PrInfo, first fjComment) *PrThread {
-	t := &PrThread{ID: fjThreadID(first), Path: first.Path, Side: "RIGHT", Resolved: first.Resolver != nil}
+	t := &PrThread{ID: fjThreadID(first), Path: first.Path, Lines: prline.None(prline.Head), Resolved: first.Resolver != nil}
 	line, extra := first.line(), max(first.ExtraLines, 0)
-	found := true
+	side, found := prline.Head, true
 	switch {
 	case line == 0:
 		// no line: the web page makes none of these, the API may
 		t.File = true
 		return t
 	case line < 0:
-		line, t.Side, found = h.baseLine(pr, first)
+		line, side, found = h.baseLine(pr, first)
 	case first.reviewCommit != pr.HeadRefOid:
 		var where lineFound
 		line, where = h.followLines(first.reviewCommit, pr.HeadRefOid, first.Path, line, extra)
 		found = where == lineSame
 	}
-	if t.Outdated = !found; found {
-		t.Line = line + extra
-		if first.ExtraLines > 0 {
-			t.StartLine = line
-		}
+	t.Outdated, t.Lines = !found, prline.None(side)
+	if found {
+		// the comment is on the last of its lines
+		t.Lines = prline.Lines(side, line, line+extra)
 	}
 	return t
 }
@@ -631,7 +631,7 @@ func (h forgejoHost) thread(pr *PrInfo, first fjComment) *PrThread {
 // since, or the pull request was moved to another base branch. So the place
 // that is found is used only when its line is the one the comment was
 // written on (sameLine).
-func (h forgejoHost) baseLine(pr *PrInfo, c fjComment) (line int, side string, found bool) {
+func (h forgejoHost) baseLine(pr *PrInfo, c fjComment) (line int, side prline.Side, found bool) {
 	line = -c.line()
 	extra := max(c.ExtraLines, 0)
 	at, head := c.reviewCommit, pr.HeadRefOid
@@ -653,21 +653,21 @@ func (h forgejoHost) baseLine(pr *PrInfo, c fjComment) (line int, side string, f
 			n, where = h.followLines(at, head, c.Path, n, extra)
 		}
 		if where != lineSame {
-			return line, "LEFT", false
+			return line, prline.Base, false
 		}
 	}
 	switch where {
 	case lineSame:
 		if h.sameLine(c, head, n+extra, at == head) {
-			return n, "RIGHT", true
+			return n, prline.Head, true
 		}
-		return line, "LEFT", false
+		return line, prline.Base, false
 	case lineGone:
-		return line, "LEFT", h.sameLine(c, base, line+extra, at == head)
+		return line, prline.Base, h.sameLine(c, base, line+extra, at == head)
 	}
 	// git cannot tell: as the server has it, while the head is the one the
 	// comment was written at
-	return line, "LEFT", at == head
+	return line, prline.Base, at == head
 }
 
 // sameLine reports whether line number line of the file of comment c in
@@ -887,10 +887,19 @@ func (h forgejoHost) submitReview(pr *PrInfo, event, body string, threads []*PrT
 		switch {
 		case t.File:
 			return msg.Err("fj.nofile.pending", t.Path)
-		case t.StartLine > 0 && t.StartLine != t.Line:
-			return msg.Err("fj.norange.pending", t.Path, t.StartLine, t.Line)
+		case !t.Lines.Single():
+			first, last, _ := t.Lines.On(t.Lines.Side())
+			return msg.Err("fj.norange.pending", t.Path, first, last)
 		}
-		comments = append(comments, map[string]any{"path": t.Path, "body": t.Comments[0].Body, "new_position": t.Line})
+		// the server takes the line of the base as old_position and the
+		// line of the head as new_position (CreatePullReviewComment)
+		c := map[string]any{"path": t.Path, "body": t.Comments[0].Body}
+		if line, _, ok := t.Lines.On(prline.Base); ok {
+			c["old_position"] = line
+		} else if line, _, ok := t.Lines.On(prline.Head); ok {
+			c["new_position"] = line
+		}
+		comments = append(comments, c)
 	}
 	// the pull request moved on since it was read: the lines may not agree
 	var now fjPull

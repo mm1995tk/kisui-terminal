@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/shijimi-editor/core/config"
+	"github.com/mm1995tk/shijimi-editor/core/internal/prline"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
@@ -478,7 +479,8 @@ func TestGitLabLoadReview(t *testing.T) {
 		"api --method GET projects/42/merge_requests/7/discussions?per_page=100&page=2")
 	var got []string
 	for _, th := range d.threads {
-		s := fmt.Sprintf("%s %s:%d-%d %s file=%v resolved=%v outdated=%v", th.ID, th.Path, th.StartLine, th.Line, th.Side, th.File, th.Resolved, th.Outdated)
+		side, start, line := sideLines(th)
+		s := fmt.Sprintf("%s %s:%d-%d %s file=%v resolved=%v outdated=%v", th.ID, th.Path, start, line, side, th.File, th.Resolved, th.Outdated)
 		for _, c := range th.Comments {
 			s += " [" + c.Author + ": " + c.Body + "]"
 		}
@@ -564,27 +566,27 @@ func TestGlLineOf(t *testing.T) {
 		13: {new: 13, old: 13, added: true},
 		20: {new: 20, old: 19}, // past the diff
 	} {
-		if got := glLineOf(text, line); got != want {
+		if got := glLineOf(text, prline.Head, line); got != want {
 			t.Errorf("line %d = %+v, want %+v", line, got, want)
 		}
 	}
 	// a new file: GitLab counts its old side from 0
-	if got := glLineOf("@@ -0,0 +1,2 @@\n+x\n+y\n", 2); got != (glLine{new: 2, old: 0, added: true}) {
+	if got := glLineOf("@@ -0,0 +1,2 @@\n+x\n+y\n", prline.Head, 2); got != (glLine{new: 2, old: 0, added: true}) {
 		t.Errorf("new file: %+v", got)
 	}
 	// no diff (a file only renamed): every line is unchanged
-	if got := glLineOf("", 4); got != (glLine{new: 4, old: 4}) {
+	if got := glLineOf("", prline.Head, 4); got != (glLine{new: 4, old: 4}) {
 		t.Errorf("no diff: %+v", got)
 	}
 	// the output of git: the headers of the file are not lines
 	git := "diff --git a/a.go b/a.go\nindex 1..2 100644\n--- a/a.go\n+++ b/a.go\n@@ -3,3 +3,4 @@ func x() {\n c\n+N\n d\n e\n"
-	if got := glLineOf(git, 4); got != (glLine{new: 4, old: 4, added: true}) {
+	if got := glLineOf(git, prline.Head, 4); got != (glLine{new: 4, old: 4, added: true}) {
 		t.Errorf("git diff, added: %+v", got)
 	}
-	if got := glLineOf(git, 5); got != (glLine{new: 5, old: 4}) {
+	if got := glLineOf(git, prline.Head, 5); got != (glLine{new: 5, old: 4}) {
 		t.Errorf("git diff, unchanged: %+v", got)
 	}
-	if got := glLineOf(git, 2); got != (glLine{new: 2, old: 2}) {
+	if got := glLineOf(git, prline.Head, 2); got != (glLine{new: 2, old: 2}) {
 		t.Errorf("git diff, before the hunk: %+v", got)
 	}
 }
@@ -663,10 +665,10 @@ func TestGitLabSubmitReview(t *testing.T) {
 	h := gitlabHost{root: t.TempDir()}
 	pr := &PrInfo{ID: "42", Number: 7, HeadRefOid: glHead, URL: "https://gitlab.com/g/r/-/merge_requests/7", Host: hostGitLab}
 	threads := []*PrThread{
-		{Path: "a.go", Line: 3, StartLine: 2, Side: "RIGHT", Comments: []PrComment{{Body: "range"}}},
-		{Path: "a.go", Line: 2, Side: "RIGHT", Comments: []PrComment{{Body: "added"}}},
-		{Path: "a.go", Line: 9, Side: "RIGHT", Comments: []PrComment{{Body: "unchanged"}}},
-		{Path: "b.go", Line: 5, Side: "RIGHT", Comments: []PrComment{{Body: "renamed"}}},
+		{Path: "a.go", Lines: prline.Lines(prline.Head, 2, 3), Comments: []PrComment{{Body: "range"}}},
+		{Path: "a.go", Lines: prline.Line(prline.Head, 2), Comments: []PrComment{{Body: "added"}}},
+		{Path: "a.go", Lines: prline.Line(prline.Head, 9), Comments: []PrComment{{Body: "unchanged"}}},
+		{Path: "b.go", Lines: prline.Line(prline.Head, 5), Comments: []PrComment{{Body: "renamed"}}},
 		{Path: "b.go", File: true, Comments: []PrComment{{Body: "file"}}},
 	}
 	// the SHA-1 of "a.go" (printf a.go | sha1sum) starts the line codes
@@ -724,8 +726,8 @@ func TestGitLabSubmitReviewFailures(t *testing.T) {
 	const mr = "projects/42/merge_requests/7"
 	pr := &PrInfo{ID: "42", Number: 7, HeadRefOid: glHead, URL: "https://gitlab.com/g/r/-/merge_requests/7", Host: hostGitLab}
 	threads := []*PrThread{
-		{Path: "a.go", Line: 2, Side: "RIGHT", Comments: []PrComment{{Body: "one"}}},
-		{Path: "a.go", Line: 3, Side: "RIGHT", Comments: []PrComment{{Body: "two"}}},
+		{Path: "a.go", Lines: prline.Line(prline.Head, 2), Comments: []PrComment{{Body: "one"}}},
+		{Path: "a.go", Lines: prline.Line(prline.Head, 3), Comments: []PrComment{{Body: "two"}}},
 	}
 	h := gitlabHost{root: t.TempDir()}
 	// tail returns the runs after the first n, as "METHOD endpoint"
@@ -800,7 +802,7 @@ func TestGitLabSubmitReviewFailures(t *testing.T) {
 	// a file that is not in the diff
 	r = newGlReview()
 	calls = fakeGlab(t, r.answer)
-	err = h.submitReview(pr, "COMMENT", "", append(threads[:1:1], &PrThread{Path: "zzz.go", Line: 1, Comments: []PrComment{{Body: "x"}}}))
+	err = h.submitReview(pr, "COMMENT", "", append(threads[:1:1], &PrThread{Path: "zzz.go", Lines: prline.Line(prline.Head, 1), Comments: []PrComment{{Body: "x"}}}))
 	if err == nil || !strings.HasPrefix(err.Error(), "zzz.go: ") {
 		t.Errorf("not in the diff: err = %v", err)
 	}
@@ -854,7 +856,7 @@ func TestGitLabSubmitReviewFailures(t *testing.T) {
 func TestGitLabRequestNotTaken(t *testing.T) {
 	root := repoWithOrigin(t, "https://gitlab.com/g/r.git")
 	pr := &PrInfo{ID: "42", Number: 7, HeadRefOid: glHead, URL: "https://gitlab.com/g/r/-/merge_requests/7", Host: hostGitLab}
-	threads := []*PrThread{{Path: "a.go", Line: 2, Side: "RIGHT", Comments: []PrComment{{Body: "one"}}}}
+	threads := []*PrThread{{Path: "a.go", Lines: prline.Line(prline.Head, 2), Comments: []PrComment{{Body: "one"}}}}
 	for _, c := range []struct{ what, reviewers, failOn string }{
 		{"lowered to reviewed", `[{"user":{"id":5},"state":"reviewed"}]`, ""},
 		{"not a reviewer", `[{"user":{"id":4},"state":"requested_changes"}]`, ""},
@@ -917,17 +919,17 @@ func TestGitLabPositionOfLargeFile(t *testing.T) {
 	h := gitlabHost{root: root}
 	refs := glDiffRefs{BaseSha: base, StartSha: base, HeadSha: head}
 	diffs := map[string]glFileDiff{"big.txt": {OldPath: "big.txt", NewPath: "big.txt", TooLarge: true}}
-	pos, err := h.position(refs, diffs, &PrThread{Path: "big.txt", Line: 1})
+	pos, err := h.position(refs, diffs, &PrThread{Path: "big.txt", Lines: prline.Line(prline.Head, 1)})
 	if err != nil || pos["new_line"] != 1 || pos["old_line"] != nil {
 		t.Errorf("the added line: %v, %v", pos, err)
 	}
-	pos, err = h.position(refs, diffs, &PrThread{Path: "big.txt", Line: 3})
+	pos, err = h.position(refs, diffs, &PrThread{Path: "big.txt", Lines: prline.Line(prline.Head, 3)})
 	if err != nil || pos["new_line"] != 3 || pos["old_line"] != 2 {
 		t.Errorf("an unchanged line: %v, %v", pos, err)
 	}
 	// without the commits there is no diff to read the line from
 	refs.BaseSha = strings.Repeat("0", 40)
-	if _, err := h.position(refs, diffs, &PrThread{Path: "big.txt", Line: 3}); err == nil {
+	if _, err := h.position(refs, diffs, &PrThread{Path: "big.txt", Lines: prline.Line(prline.Head, 3)}); err == nil {
 		t.Error("a diff of a commit that is not there gave a place")
 	}
 }

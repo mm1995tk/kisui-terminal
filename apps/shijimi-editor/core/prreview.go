@@ -9,6 +9,7 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/diff"
+	"github.com/mm1995tk/shijimi-editor/core/internal/prline"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
@@ -142,11 +143,12 @@ func (rv *prReview) threadsIn(p string) []*PrThread {
 	return out
 }
 
-// LineThreads returns the threads shown at line (1-based) of file p.
-func (rv *prReview) LineThreads(p string, line int) []*PrThread {
+// MarkedAt returns the threads of file p whose mark is shown at one of
+// lines, each a line of one side of the diff.
+func (rv *prReview) MarkedAt(p string, lines ...prline.Range) []*PrThread {
 	var out []*PrThread
 	for _, t := range rv.threadsIn(p) {
-		if t.onLine(line) {
+		if slices.ContainsFunc(lines, t.markAt) {
 			out = append(out, t)
 		}
 	}
@@ -172,32 +174,6 @@ func (rv *prReview) viewedCount(files []*diff.File) int {
 		}
 	}
 	return n
-}
-
-// CommentMark returns the marker color for line row (0-based) of t, or "".
-func (a *Core) CommentMark(t *Tab) func(row int) string {
-	if !a.PrShown() || t.Buf.Path == "" {
-		return nil
-	}
-	p := a.RepoPath(t.Buf.Path)
-	if a.IsStale(p) {
-		return nil // the marks would land on the wrong lines
-	}
-	rows := map[int]bool{}
-	for _, th := range a.Gd.Rv.threadsIn(p) {
-		if th.onLine(th.Line) {
-			rows[th.Line-1] = true
-		}
-	}
-	if len(rows) == 0 {
-		return nil
-	}
-	return func(row int) string {
-		if rows[row] {
-			return CurTheme.Renamed
-		}
-		return ""
-	}
 }
 
 // ---- the Space v menu (its rows are in spaceTree) ----
@@ -252,7 +228,9 @@ func (a *Core) checkCommentable(p string, t *Tab) error {
 	return nil
 }
 
-// commentLines starts a comment on the cursor line or the selected lines.
+// commentLines starts a comment on the cursor line or the selected lines,
+// of the side of the diff the cursor is on: with the cursor on the left side
+// the comment goes on lines of the base.
 func (a *Core) commentLines() []Effect {
 	p, t := a.reviewTarget()
 	if a.Focus == FocusChanges || t == nil {
@@ -263,15 +241,8 @@ func (a *Core) commentLines() []Effect {
 		a.Fail(err)
 		return nil
 	}
-	b := t.Buf
-	first, last := b.Cur.Row, b.Cur.Row
-	if s, e, ok := b.Selection(); ok {
-		first, last = s.Row, e.Row
-		if e.Col == 0 && e.Row > s.Row {
-			last-- // a whole-line selection ends at the start of the next line
-		}
-	}
-	if dv := a.DiffFor(t); dv == nil || !dv.InHunk(first) || !dv.InHunk(last) {
+	at := a.cursorLines(t)
+	if dv := a.DiffFor(t); dv == nil || !dv.InHunk(at) {
 		if a.Gd.Pr.Host != "" {
 			// not GitHub: the limit is the editor's own
 			a.Fail(msg.Err("rv.outofdiff.near"))
@@ -280,27 +251,32 @@ func (a *Core) commentLines() []Effect {
 		}
 		return nil
 	}
-	if a.Gd.Pr.Host == hostForgejo && last > first {
+	if a.Gd.Pr.Host == hostForgejo && !at.Single() {
 		a.Fail(msg.Err("fj.norange"))
 		return nil
 	}
-	var orig []string
-	for r := first; r <= last; r++ {
-		orig = append(orig, string(b.Lines[r]))
-	}
-	where := msg.T("rv.lineof", p, last+1)
-	if last > first {
-		where = msg.T("rv.rangeof", p, first+1, last+1)
-	}
-	return a.Compose(msg.T("rv.commentlabel").Add(where), "", orig, func(body string) []Effect {
-		th := &PrThread{Path: p, Line: last + 1, Side: "RIGHT", Pending: true, Comments: []PrComment{{Author: a.text(msg.T("rv.you")), Body: body, Created: time.Now()}}}
-		if last > first {
-			th.StartLine = first + 1
-		}
+	th := &PrThread{Path: p, Lines: at, Pending: true}
+	return a.Compose(msg.T("rv.commentlabel").Add(linesOf(p, at)), "", a.suggestFrom(p, th), func(body string) []Effect {
+		th.Comments = []PrComment{{Author: a.text(msg.T("rv.you")), Body: body, Created: time.Now()}}
 		a.Gd.Rv.Pending = append(a.Gd.Rv.Pending, th)
 		a.InfoText(msg.T("rv.commentadded"))
 		return nil
 	})
+}
+
+// linesOf names lines at of file p for the label of a comment: "a.go, line
+// 3", and "a.go (Left), line 3" for lines of the base.
+func linesOf(p string, at prline.Range) msg.Msg {
+	side := at.Side()
+	file := msg.S(p)
+	if side == prline.Base {
+		file = msg.Cat(p, " (", msg.T("rv.left"), ")")
+	}
+	first, last, _ := at.On(side)
+	if at.Single() {
+		return msg.T("rv.lineof", file, last)
+	}
+	return msg.T("rv.rangeof", file, first, last)
 }
 
 // commentFile starts a comment on the whole current file.
@@ -315,15 +291,16 @@ func (a *Core) commentFile() []Effect {
 		return nil
 	}
 	return a.Compose(msg.T("rv.filecommentlabel").Add(p), "", nil, func(body string) []Effect {
-		a.Gd.Rv.Pending = append(a.Gd.Rv.Pending, &PrThread{Path: p, Side: "RIGHT", File: true, Pending: true,
+		a.Gd.Rv.Pending = append(a.Gd.Rv.Pending, &PrThread{Path: p, Lines: prline.None(prline.Head), File: true, Pending: true,
 			Comments: []PrComment{{Author: a.text(msg.T("rv.you")), Body: body, Created: time.Now()}}})
 		a.InfoText(msg.T("rv.filecommentadded"))
 		return nil
 	})
 }
 
-// openThread opens the thread on the cursor line as a card, or lets the user
-// pick one of the file's threads.
+// openThread opens the thread on the cursor line as a card (a thread whose
+// mark is on the row of the cursor, in the pane the cursor is in), or lets
+// the user pick one of the file's threads.
 func (a *Core) openThread() []Effect {
 	p, t := a.reviewTarget()
 	if p == "" {
@@ -331,7 +308,7 @@ func (a *Core) openThread() []Effect {
 		return nil
 	}
 	if t != nil && a.Focus != FocusChanges && !a.IsStale(p) {
-		if ts := a.Gd.Rv.LineThreads(p, t.Buf.Cur.Row+1); len(ts) == 1 {
+		if ts := a.Gd.Rv.MarkedAt(p, a.cursorRowLines(t)...); len(ts) == 1 {
 			a.Card = &PrCard{Thread: ts[0], Path: p}
 			return nil
 		}
@@ -358,18 +335,19 @@ func (a *Core) openThread() []Effect {
 // threadWhere names what a thread is about: "右 99 行目", "ファイル", ….
 func threadWhere(t *PrThread) msg.Msg {
 	side := msg.T("rv.right")
-	if t.Side == "LEFT" {
+	if t.Lines.Side() == prline.Base {
 		side = msg.T("rv.left")
 	}
+	first, last, _ := t.Lines.On(t.Lines.Side())
 	switch {
 	case t.File:
 		return msg.T("sym.file")
 	case t.Outdated:
 		return msg.T("rv.outdated")
-	case t.StartLine > 0:
-		return msg.T("rv.range", side, t.StartLine, t.Line)
+	case !t.Lines.Single():
+		return msg.T("rv.range", side, first, last)
 	}
-	return msg.T("rv.line", side, t.Line)
+	return msg.T("rv.line", side, last)
 }
 
 func threadState(t *PrThread) msg.Msg {
@@ -505,26 +483,41 @@ func (a *Core) handleReviewSent(m reviewSentMsg) []Effect {
 
 // ---- which lines take comments ----
 
-// InHunk reports whether buffer line row lies in a hunk of the diff GitHub
-// shows: a changed line, or one of the 3 lines of context around a change.
-func (dv *DiffView) InHunk(row int) bool {
+// InHunk reports whether the lines at (its first and its last) lie in a hunk
+// of the diff GitHub shows: a changed line, or one of the 3 lines of context
+// around a change. A hunk holds lines of both sides: the deleted lines and
+// the context of the base, the added lines and the context of the head.
+func (dv *DiffView) InHunk(at prline.Range) bool {
+	side := at.Side()
+	first, last, ok := at.On(side)
+	return ok && dv.rowInHunk(side, first-1) && dv.rowInHunk(side, last-1)
+}
+
+// rowInHunk is InHunk for line row (0-based) of side.
+func (dv *DiffView) rowInHunk(side prline.Side, row int) bool {
 	if dv.Single {
-		return row >= 0 && row < len(dv.NewIdx) // the whole file is one added hunk
+		// the whole file is one added hunk, and the base has no line
+		return side == prline.Head && row >= 0 && row < len(dv.NewIdx)
 	}
-	next := 0 // buffer line the rows so far end before
+	next := 0 // line of side the rows so far end before
 	for _, r := range dv.Rows {
-		if r.New >= 0 {
-			next = r.New + 1
+		n := r.New
+		if side == prline.Base {
+			n = r.old
+		}
+		if n >= 0 {
+			next = n + 1
 		}
 		if !r.changed {
 			continue
 		}
-		if r.New >= 0 {
-			if row >= r.New-3 && row <= r.New+3 {
+		if n >= 0 {
+			if row >= n-3 && row <= n+3 {
 				return true
 			}
 		} else if row >= next-3 && row <= next+2 {
-			// a deleted line sits between buffer lines next-1 and next
+			// a line of the other side alone (for the head, a deleted
+			// line) sits between lines next-1 and next
 			return true
 		}
 	}
@@ -606,11 +599,8 @@ func (a *Core) CardOverlay(c *PrCard, w, maxH int) screen.Overlay {
 		View: &screen.Viewport{Top: top, Rows: h, Cols: w, Total: len(doc.Lines)},
 		Hint: a.cardHint(c),
 	}
-	if t := a.CurText(); t != nil && t.Buf.Path != "" && a.RepoPath(t.Buf.Path) == c.Path {
-		ov.Pane = t.Path()
-		if c.Thread.Line > 0 {
-			ov.At = &screen.Pos{Line: c.Thread.Line - 1}
-		}
+	if t := a.fileTab(a.CurText()); t != nil && t.Buf.Path != "" && a.RepoPath(t.Buf.Path) == c.Path {
+		ov.Pane, ov.At = a.markPlace(t, c.Thread)
 	}
 	for i, l := range doc.Lines[top:end] {
 		l.No = top + i
@@ -673,7 +663,7 @@ func (a *Core) handleCardKey(in Key) ([]Effect, bool) {
 func (a *Core) cardEdit() []Effect {
 	c := a.Card
 	t := c.Thread
-	return a.Compose(msg.T("rv.editlabel").Add(threadWhere(t)), t.Comments[0].Body, a.threadLines(c), func(body string) []Effect {
+	return a.Compose(msg.T("rv.editlabel").Add(threadWhere(t)), t.Comments[0].Body, a.suggestFrom(c.Path, t), func(body string) []Effect {
 		t.Comments[0].Body = body
 		return nil
 	})
@@ -726,26 +716,34 @@ func (a *Core) gotoThread(c *PrCard) []Effect {
 		return nil
 	}
 	// base side and outdated lines count in another version of the file
-	if t := a.CurText(); t != nil && c.Thread.onLine(c.Thread.Line) {
-		t.Buf.Anchor = nil
-		t.Buf.Cur = t.Buf.ClampPos(buffer.Pos{Row: c.Thread.Line - 1})
-		a.Follow = true
+	if t := a.CurText(); t != nil && !c.Thread.File && !c.Thread.Outdated {
+		if _, last, ok := c.Thread.Lines.On(prline.Head); ok {
+			t.Buf.Anchor = nil
+			t.Buf.Cur = t.Buf.ClampPos(buffer.Pos{Row: last - 1})
+			a.Follow = true
+		}
 	}
 	return a.SetFocus(FocusEditor)
 }
 
-// threadLines returns the lines a thread is on, from the open buffer.
-func (a *Core) threadLines(c *PrCard) []string {
-	t := c.Thread
-	if t.File || t.Line <= 0 {
+// suggestFrom returns the lines of file p that a suggestion in a comment of
+// thread t starts from (Ctrl+S in the comment editor), from what is shown for
+// the open buffer (HEAD's lines while the right side is HEAD, which the
+// working tree may differ from): the lines t is on. nil is none: a suggestion
+// replaces lines of the head commit, so a thread on the base, on a file or on
+// no line takes none.
+func (a *Core) suggestFrom(p string, t *PrThread) []string {
+	first, last, ok := t.Lines.On(prline.Head)
+	if t.File || !ok {
 		return nil
 	}
-	abs := filepath.Join(a.GitTopDir(), c.Path)
+	abs := filepath.Join(a.GitTopDir(), p)
 	for _, tb := range a.Tabs {
-		if tb.Path() == abs && tb.Kind == TabText {
+		if tb.Path() == abs && tb.Kind == TabText && tb.leftOf == nil {
+			lines := a.shownTab(tb).Buf.Lines
 			var out []string
-			for r := t.first() - 1; r < t.Line && r < len(tb.Buf.Lines); r++ {
-				out = append(out, string(tb.Buf.Lines[r]))
+			for r := first - 1; r < last && r < len(lines); r++ {
+				out = append(out, string(lines[r]))
 			}
 			return out
 		}
@@ -756,7 +754,8 @@ func (a *Core) threadLines(c *PrCard) []string {
 // suggestion returns the lines of the last ```suggestion block in the
 // thread, or nil.
 func suggestion(t *PrThread) []string {
-	if t.File || t.Outdated || t.Side != "RIGHT" || t.Line <= 0 {
+	// a suggestion replaces lines of the head commit
+	if _, _, ok := t.Lines.On(prline.Head); t.File || t.Outdated || !ok {
 		return nil
 	}
 	for _, v := range slices.Backward(t.Comments) {
@@ -802,8 +801,9 @@ func (a *Core) applySuggestion(c *PrCard) []Effect {
 		a.Fail(msg.Err("rv.suggunsaved"))
 		return nil
 	}
-	first, last := c.Thread.first()-1, c.Thread.Line-1
-	if first < 0 || last >= len(b.Lines) {
+	first, last, ok := c.Thread.Lines.On(prline.Head)
+	first, last = first-1, last-1
+	if !ok || first < 0 || last >= len(b.Lines) {
 		a.Fail(msg.Err("rv.nolinefile"))
 		return nil
 	}

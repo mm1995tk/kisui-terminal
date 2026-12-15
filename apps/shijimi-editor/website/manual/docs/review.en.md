@@ -165,9 +165,9 @@ The right side is an editor, so review operations are gathered in this menu to a
 
 | Key | Action |
 | --- | --- |
-| `Space v c` | Comment on the cursor line or the selected range |
+| `Space v c` | Comment on the cursor line or the selected range. With the cursor on the left side, the comment goes on lines of the left side (the base) |
 | `Space v C` | Comment on the whole current file |
-| `Space v t` | Open the thread on the cursor line as a card. If there is none on the line, choose from the file's comment list |
+| `Space v t` | Open the thread on the cursor line as a card (a thread on the line of the side the cursor is on). If there is none on the line, choose from the file's comment list |
 | `Space v v` | Mark as viewed / unmark |
 | `Space v A` | Approve and submit |
 | `Space v R` | Request changes and submit |
@@ -200,7 +200,7 @@ GitHub accepts comments only around the diff (the changed lines and 3 lines befo
 
 | Place | Display |
 | --- | --- |
-| Left of the line number | `●` on lines with comments |
+| Left of the line number | `●` on lines with comments. The left side (the base) and the right side number their lines separately, so in Split a comment on a line of the left side is shown on the left, and one on a line of the right side on the right. In Unified, a deleted line shows the comments on that line of the left side, an added line those on that line of the right side, and an unchanged line both |
 | File name row above the diff | "● 2 file comments" if there are comments on the whole file |
 | CHANGES row | `✓` (viewed), `●N` (number of comments) |
 | CHANGES heading | `viewed 2/5` (`✓2/5` when narrow) |

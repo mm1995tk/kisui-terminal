@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/mm1995tk/shijimi-editor/core/config"
+	"github.com/mm1995tk/shijimi-editor/core/internal/prline"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
@@ -322,33 +323,25 @@ type PrComment struct {
 }
 
 // PrThread is a review thread: comments on a line, a range of lines, or a
-// whole file. Line numbers are 1-based and count in the pull request's head
-// commit (Side RIGHT) or its base (LEFT).
+// whole file. Lines says which lines, and of which side of the diff: the
+// pull request's head commit or its base, which number their lines apart.
+// The host files read and write it through prline too, so a line number is
+// never used without its side.
 type PrThread struct {
-	ID        string // the host's own id of the thread
-	Path      string
-	Line      int // last line; 0 for a file comment or an outdated thread
-	StartLine int // first line of a range, 0 for a single line
-	Side      string
-	File      bool // the subject is the whole file
-	Resolved  bool
-	Outdated  bool
-	Pending   bool // written here and not sent yet
-	Comments  []PrComment
+	ID       string // the host's own id of the thread
+	Path     string
+	Lines    prline.Range // no line for a file comment or an outdated thread
+	File     bool         // the subject is the whole file
+	Resolved bool
+	Outdated bool
+	Pending  bool // written here and not sent yet
+	Comments []PrComment
 }
 
-// first returns the first line of the thread's range.
-func (t *PrThread) first() int {
-	if t.StartLine > 0 {
-		return t.StartLine
-	}
-	return t.Line
-}
-
-// onLine reports whether the thread is shown at line (1-based) of the
-// current side of a file.
-func (t *PrThread) onLine(line int) bool {
-	return !t.File && !t.Outdated && t.Side == "RIGHT" && t.Line == line
+// markAt reports whether the mark of the thread is shown at l, one line of
+// one side of the diff: the last line of the thread's lines.
+func (t *PrThread) markAt(l prline.Range) bool {
+	return !t.File && !t.Outdated && t.Lines.HasLine() && t.Lines.End() == l
 }
 
 // prReviewData is what the host knows about the review of a pull request.

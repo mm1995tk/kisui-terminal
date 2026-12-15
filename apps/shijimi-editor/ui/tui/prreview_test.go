@@ -21,8 +21,8 @@ func TestStaleFileShowsMarks(t *testing.T) {
 	a.Update(tea.WindowSizeMsg{Width: 220, Height: 40})
 	a.sideWPref = 40
 	a.Gd.Rv.Threads = []*core.PrThread{
-		{ID: "T1", Path: "a.txt", Line: 10, Side: "RIGHT", Comments: []core.PrComment{{Author: "rev", Body: "hmm"}}},
-		{ID: "T2", Path: "a.txt", Side: "RIGHT", File: true, Comments: []core.PrComment{{Author: "rev", Body: "file"}}},
+		{ID: "T1", Path: "a.txt", Lines: core.PrLineRange(core.PrHead, 0, 10), Comments: []core.PrComment{{Author: "rev", Body: "hmm"}}},
+		{ID: "T2", Path: "a.txt", File: true, Comments: []core.PrComment{{Author: "rev", Body: "file"}}},
 	}
 	a.Gd.Rv.Viewed = map[string]bool{"b.txt": true}
 	view := ansi.Strip(a.render())
@@ -31,7 +31,8 @@ func TestStaleFileShowsMarks(t *testing.T) {
 			t.Errorf("clean: view lacks %q", s)
 		}
 	}
-	if mark := a.CommentMark(a.CurText()); mark == nil || mark(9) == "" || mark(8) != "" {
+	dv := a.DiffFor(a.CurText())
+	if mark := a.CommentMark(a.CurText()); mark == nil || mark(dv.NewIdx[9], false) == "" || mark(dv.NewIdx[8], false) != "" {
 		t.Error("no marker on line 10")
 	}
 	orig, _ := os.ReadFile(file)
@@ -75,7 +76,7 @@ func TestCommentOnLines(t *testing.T) {
 		t.Fatal("comment not added")
 	}
 	th := a.Gd.Rv.Pending[0]
-	if th.Path != "a.txt" || th.StartLine != 9 || th.Line != 11 || th.Side != "RIGHT" || th.Comments[0].Body != "見てください" {
+	if th.Path != "a.txt" || th.Lines != core.PrLineRange(core.PrHead, 9, 11) || th.Comments[0].Body != "見てください" {
 		t.Errorf("thread = %+v", th)
 	}
 	if st := ansi.Strip(a.renderStatus()); !strings.Contains(st, "未送信コメント 1 件") {
@@ -131,7 +132,7 @@ func TestSpaceVMenu(t *testing.T) {
 
 func TestApplySuggestion(t *testing.T) {
 	a, file := prApp(t)
-	th := &core.PrThread{ID: "T", Path: "a.txt", Line: 11, StartLine: 10, Side: "RIGHT", Comments: []core.PrComment{{Author: "r", Body: "```suggestion\nfixed\n```"}}}
+	th := &core.PrThread{ID: "T", Path: "a.txt", Lines: core.PrLineRange(core.PrHead, 10, 11), Comments: []core.PrComment{{Author: "r", Body: "```suggestion\nfixed\n```"}}}
 	a.Gd.Rv.Threads = []*core.PrThread{th}
 	a.Card = &core.PrCard{Thread: th, Path: "a.txt"}
 	if !strings.Contains(ansi.Strip(a.render()), "s apply suggestion") {
@@ -156,7 +157,7 @@ func TestApplySuggestion(t *testing.T) {
 
 func TestMarkerClickOpensCard(t *testing.T) {
 	a, _ := prApp(t)
-	th := &core.PrThread{ID: "T", Path: "a.txt", Line: 10, Side: "RIGHT", Comments: []core.PrComment{{Author: "r", Body: "x"}}}
+	th := &core.PrThread{ID: "T", Path: "a.txt", Lines: core.PrLineRange(core.PrHead, 0, 10), Comments: []core.PrComment{{Author: "r", Body: "x"}}}
 	a.Gd.Rv.Threads = []*core.PrThread{th}
 	a.render()
 	l := a.layout()
@@ -285,7 +286,7 @@ func markerCell(a *App, row int) (x, y int) {
 func TestPointerCardTakesNoKeys(t *testing.T) {
 	a, _ := prApp(t)
 	a.Cfg.Editor.MouseHover = true
-	th := &core.PrThread{ID: "T", Path: "a.txt", Line: 10, Side: "RIGHT", Comments: []core.PrComment{{Author: "r", Body: "x"}}}
+	th := &core.PrThread{ID: "T", Path: "a.txt", Lines: core.PrLineRange(core.PrHead, 0, 10), Comments: []core.PrComment{{Author: "r", Body: "x"}}}
 	a.Gd.Rv.Threads = []*core.PrThread{th}
 	x, y := markerCell(a, 9)
 	a.HandleMouse(a.locate(x, y, core.Mouse{Action: core.MouseMotion, Button: core.MouseNone}))
@@ -317,7 +318,7 @@ func TestPointerCardTakesNoKeys(t *testing.T) {
 func TestPendingCommentsSurviveHeadBase(t *testing.T) {
 	a, _ := prApp(t)
 	pr := a.Gd.Pr
-	a.Gd.Rv.Pending = []*core.PrThread{{Path: "a.txt", Line: 10, Side: "RIGHT", Pending: true, Comments: []core.PrComment{{Body: "x"}}}}
+	a.Gd.Rv.Pending = []*core.PrThread{{Path: "a.txt", Lines: core.PrLineRange(core.PrHead, 0, 10), Pending: true, Comments: []core.PrComment{{Body: "x"}}}}
 	a.OpenDiff(core.BaseHead)
 	a.HandlePRFound(core.PrFoundMsg{Seq: a.Gd.PrSeq, Num: 7, Pr: pr})
 	if len(a.Gd.Rv.Pending) != 1 {
@@ -351,7 +352,7 @@ func TestCommentOnNewFileInOnePane(t *testing.T) {
 	if dv == nil || !dv.Single {
 		t.Fatalf("new file against a PR is not one pane: %+v", dv)
 	}
-	if !dv.InHunk(0) || !dv.InHunk(1) || dv.InHunk(len(dv.NewIdx)) {
+	if in := func(row int) bool { return dv.InHunk(core.PrLineRange(core.PrHead, 0, row+1)) }; !in(0) || !in(1) || in(len(dv.NewIdx)) {
 		t.Error("inHunk of a one-pane file")
 	}
 	tb.Buf.Anchor, tb.Buf.Cur = nil, core.Pos{Row: 1}
@@ -364,10 +365,10 @@ func TestCommentOnNewFileInOnePane(t *testing.T) {
 	if len(a.Gd.Rv.Pending) != 1 {
 		t.Fatal("comment not added")
 	}
-	if th := a.Gd.Rv.Pending[0]; th.Path != "b.txt" || th.Line != 2 || th.Side != "RIGHT" {
+	if th := a.Gd.Rv.Pending[0]; th.Path != "b.txt" || th.Lines != core.PrLineRange(core.PrHead, 0, 2) {
 		t.Errorf("thread = %+v", th)
 	}
-	if got := a.Gd.Rv.LineThreads("b.txt", 2); len(got) != 1 {
+	if got := a.Gd.Rv.MarkedAt("b.txt", core.PrLineRange(core.PrHead, 0, 2)); len(got) != 1 {
 		t.Errorf("thread not found on line 2: %v", got)
 	}
 }

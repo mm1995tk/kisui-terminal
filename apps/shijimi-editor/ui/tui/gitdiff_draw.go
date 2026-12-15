@@ -57,11 +57,10 @@ func (a *App) posScreen(t *core.Tab, l layout, p core.Pos) (x, y int) {
 func (a *App) renderDiffText(t *core.Tab, dv *core.DiffView, l layout, focused bool) (header string, body []string) {
 	g := a.dvGeom(l)
 	opts := a.EditorOpts(t, focused)
-	opts.GutterMark = a.CommentMark(t)
 	panes := a.BuildDiffPanes(t, dv, g, opts.PaneOpts)
 	cur := panes[len(panes)-1]
 	header = drawDiffHeader(cur.Title, diffHint(dv), l.rightW, cur.Dim, a.Cfg.Editor.FileIcons)
-	return header, drawDiff(panes, g, opts, a.DiffLeft(t) != nil, a.separator(l, core.ResizeDiff))
+	return header, drawDiff(panes, g, opts, a.CommentMark(t), a.DiffLeft(t) != nil, a.separator(l, core.ResizeDiff))
 }
 
 // diffMouseToCursor moves the cursor to the buffer line under (x, y) in a
@@ -331,12 +330,21 @@ func drawDiffHeader(title screen.Title, hint string, w int, dim, icons bool) str
 
 // drawDiff draws the rows of the Panes of a diff (the last one is the current
 // side and has the change bar) as g.H lines, with sep between two panes.
-func drawDiff(panes []screen.Pane, g core.DiffGeom, o core.EditorOpts, leftFocus bool, sep string) []string {
+// mark gives the color of the ● of a display row of the diff in the pane of
+// the base (left) or the other one, "" for none (core.CommentMark; nil is no
+// marks): the two sides number their lines apart, so a mark is asked for by
+// the row and the pane, not by a line number.
+func drawDiff(panes []screen.Pane, g core.DiffGeom, o core.EditorOpts, mark func(idx int, left bool) string, leftFocus bool, sep string) []string {
 	cur := panes[len(panes)-1]
 	two := len(panes) == 2
 	bar := changeBar(cur.Diff, g.H, cur.Dim)
 	ro, lo := o, o // the cursor is on one side only
 	ro.Focused, lo.Focused = o.Focused && !leftFocus, o.Focused && leftFocus
+	idx := 0 // the display row being drawn
+	if mark != nil {
+		ro.GutterMark = func(int) string { return mark(idx, false) }
+		lo.GutterMark = func(int) string { return mark(idx, true) }
+	}
 	ld := newLineDrawer(cur, g.RightW, ro)
 	var lld lineDrawer
 	if two {
@@ -354,16 +362,17 @@ func drawDiff(panes []screen.Pane, g core.DiffGeom, o core.EditorOpts, leftFocus
 			continue
 		}
 		pl := cur.Lines[i]
+		idx = cur.Diff.Top + i
 		var line string
 		if pl.Blank || isDeletedLine(pl) { // the deleted lines of a unified diff
-			line = drawOldLine(cur, pl, g.RightW)
+			line = drawOldLine(cur, pl, g.RightW, ro.GutterMark)
 		} else {
 			line = ld.draw(pl)
 		}
 		if two {
 			ol := panes[0].Lines[i]
 			if ol.Blank {
-				line = drawOldLine(panes[0], ol, g.LeftW) + sep + line
+				line = drawOldLine(panes[0], ol, g.LeftW, nil) + sep + line
 			} else {
 				line = lld.draw(ol) + sep + line
 			}
@@ -374,8 +383,9 @@ func drawDiff(panes []screen.Pane, g core.DiffGeom, o core.EditorOpts, leftFocus
 }
 
 // drawOldLine draws pl, a line of the base (or the space where the base has
-// none), w cells wide.
-func drawOldLine(p screen.Pane, pl screen.Line, w int) string {
+// none), w cells wide. mark gives the color of the ● of the line (a review
+// thread on it), which takes the place of the sign; nil is no marks.
+func drawOldLine(p screen.Pane, pl screen.Line, w int, mark func(row int) string) string {
 	if pl.Blank {
 		return bgfg(cSideBg, cLineNo).Render(core.Fit("", w))
 	}
@@ -394,6 +404,9 @@ func drawOldLine(p screen.Pane, pl screen.Line, w int) string {
 		for i, sp := range pl.Spans {
 			spans[i] = screen.Span{Text: sp.Text, Style: screen.StyleDim}
 		}
+	}
+	if mark != nil && mark(pl.No) != "" {
+		sc, sign = mark(pl.No), "●"
 	}
 	gutter := bgfg(bg, sc).Render(sign) + bgfg(bg, cLineNo).Render(fmt.Sprintf("%*d ", gw-2, pl.No+1))
 	return gutter + drawSpans(spans, bg, words, wordBg, w-gw, p.Viewport.Left)
