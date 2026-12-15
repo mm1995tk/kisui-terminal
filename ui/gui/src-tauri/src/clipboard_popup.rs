@@ -9,6 +9,10 @@
 //! - macOS では、Window を NSPanel（NonactivatingPanel）にする（#196）。アプリを前に出さずにキーの Window になれるので、
 //!   全画面のアプリの Space から離れずにその上に出て（collectionBehavior の FullScreenAuxiliary と、高い window level）、
 //!   メイン Window も前に出ない。前のアプリは前にいたまま（こちらはアプリを前に出していない）なので、隠すだけで戻る。
+//!   ただし、Window を押すと kisui-terminal が前に出ることがあった（Window を作ってから NonactivatingPanel にしても、
+//!   押したときにアプリを前に出さない印が Window Server に伝わらない）。そのまま隠すと、AppKit が kisui-terminal の
+//!   メイン Window を前に出す。そこで、印を `_setPreventsActivation:` で付け直し、それでも前に出ていたときは、
+//!   隠す前に、出す前に前にいたアプリを前に戻す。
 //!   Linux も Window を隠すだけ（ウィンドウマネージャーが前の Window にフォーカスを戻す）。
 //! - Window からフォーカスが外れたら（ほかのアプリを押したなど）、隠す。
 //! - 全体のキーを取れなくても、kisui-terminal はそのまま動く。ウィンドウマネージャーが先に取っているときは標準エラーに
@@ -109,6 +113,7 @@ fn show(app: &AppHandle) {
     let visible = w.is_visible().unwrap_or(false);
     if !visible {
         app.state::<Popup>().opened();
+        platform::remember_front_app();
         place(&w);
         let _ = w.emit_to(LABEL, EVENT_SHOWN, ());
         let _ = w.show();
@@ -167,6 +172,7 @@ fn hide(app: &AppHandle) {
         return;
     };
     let _ = app.run_on_main_thread(move || {
+        platform::restore_front_app();
         let _ = w.hide();
     });
 }
@@ -251,10 +257,12 @@ pub fn close(app: &AppHandle) {
 /// macOS：Window を NSPanel（NonactivatingPanel）にして、アプリを前に出さずにキーの Window にする。
 #[cfg(target_os = "macos")]
 mod platform {
+    use std::cell::RefCell;
     use std::sync::OnceLock;
 
+    use objc2::rc::Retained;
     use objc2::runtime::{AnyClass, AnyObject, Bool, ClassBuilder, Sel};
-    use objc2::{ffi, sel, ClassType};
+    use objc2::{ffi, msg_send, sel, ClassType};
     use objc2_app_kit::{
         NSPanel, NSStatusWindowLevel, NSWindow, NSWindowCollectionBehavior, NSWindowStyleMask,
     };
@@ -311,7 +319,69 @@ mod platform {
                     | NSWindowCollectionBehavior::FullScreenAuxiliary,
             );
             panel.setLevel(NSStatusWindowLevel);
+            // 作ったあとで NonactivatingPanel にしても、Window Server の「押してもアプリを前に出さない」印は付かない
+            // （Window を押すと kisui-terminal が前に出て、隠したときにメイン Window が前に出る）。印を付け直す。
+            // 公開されていないメソッドなので、無い macOS では何もしない（隠すときの `restore_front_app` が戻す）
+            let sel = sel!(_setPreventsActivation:);
+            let responds: Bool = msg_send![win, respondsToSelector: sel];
+            if responds.as_bool() {
+                let _: () = msg_send![win, _setPreventsActivation: Bool::YES];
+            }
         }
+    }
+
+    thread_local! {
+        /// Window を出す前に前にいたアプリ（kisui-terminal 自身なら None）。メインスレッドだけで使う。
+        static FRONT_APP: RefCell<Option<Retained<AnyObject>>> = const { RefCell::new(None) };
+    }
+
+    /// 前にいるアプリ（NSRunningApplication）。
+    fn front_app() -> Option<Retained<AnyObject>> {
+        let ws_class = AnyClass::get(c"NSWorkspace")?;
+        // SAFETY: `+[NSWorkspace sharedWorkspace]` と `-[NSWorkspace frontmostApplication]` の型どおりに呼ぶ
+        unsafe {
+            let ws: Retained<AnyObject> = msg_send![ws_class, sharedWorkspace];
+            msg_send![&*ws, frontmostApplication]
+        }
+    }
+
+    /// kisui-terminal が前にいるか（`-[NSApplication isActive]`）。
+    fn app_is_active() -> bool {
+        let Some(class) = AnyClass::get(c"NSApplication") else {
+            return false;
+        };
+        // SAFETY: `+[NSApplication sharedApplication]` と `-[NSApplication isActive]` の型どおりに呼ぶ。メインスレッドで使う
+        unsafe {
+            let app: Retained<AnyObject> = msg_send![class, sharedApplication];
+            let active: Bool = msg_send![&*app, isActive];
+            active.as_bool()
+        }
+    }
+
+    /// Window を出す前に、前にいるアプリを覚える。kisui-terminal 自身が前にいたときは覚えない（隠すとメイン Window に戻るのが正しい）。
+    /// メインスレッドで呼ぶ。
+    pub fn remember_front_app() {
+        let front = front_app().filter(|a| {
+            // SAFETY: `-[NSRunningApplication processIdentifier]`（pid_t）の型どおりに呼ぶ
+            let pid: i32 = unsafe { msg_send![&**a, processIdentifier] };
+            u32::try_from(pid).ok() != Some(std::process::id())
+        });
+        FRONT_APP.with(|f| *f.borrow_mut() = front);
+    }
+
+    /// Window を隠す前に呼ぶ。Window を出している間に kisui-terminal が前に出ていたら、出す前に前にいたアプリを前に戻す
+    /// （そのまま隠すと、AppKit が kisui-terminal のメイン Window を前に出す）。ほかのアプリを押して隠すときは、そのアプリが
+    /// もう前にいるので何もしない。メインスレッドで呼ぶ。
+    pub fn restore_front_app() {
+        let Some(front) = FRONT_APP.with(|f| f.borrow_mut().take()) else {
+            return;
+        };
+        if !app_is_active() {
+            return;
+        }
+        // SAFETY: `-[NSRunningApplication activateWithOptions:]`（NSApplicationActivationOptions は NSUInteger）の型どおりに呼ぶ。
+        // 前にいるアプリ（kisui-terminal）からほかのアプリを前に出すので、macOS 14 からの協調的な切り替えでも通る
+        let _: Bool = unsafe { msg_send![&*front, activateWithOptions: 0usize] };
     }
 
     /// Window をキーの Window にする。アプリは前に出さない（前に出すと、全画面のアプリの Space から Window のある Space へ
@@ -331,6 +401,10 @@ mod platform {
     use tauri::WebviewWindow;
 
     pub fn make_panel(_w: &WebviewWindow) {}
+
+    pub fn remember_front_app() {}
+
+    pub fn restore_front_app() {}
 
     pub fn focus(w: &WebviewWindow) {
         let _ = w.set_focus();
