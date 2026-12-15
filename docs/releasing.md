@@ -20,7 +20,7 @@ kisui-terminal は shijimi-editor（shj）とは別の版・別のタイミン�
 
 macOS（Apple シリコン、aarch64-apple-darwin）の Apple の署名の無い（ad-hoc 署名だけの）`.dmg`、`.app.tar.gz` とその `.sig`、リモートに入れる `kisui-<os>-<cpu>` と `shj-<os>-<cpu>`（Linux の x64・arm64 と macOS の arm64）、`SHA256SUMS`、`latest.json`。ビルドと Release への upload は `build.yml`（`release.yml` と `nightly.yml` から呼ぶ）です。ssh 先への kisui と shj の取得（`ui/gui/src-tauri/src/install.rs`）は、この Release から取ります。macOS の Intel（x86_64）はサポートしないので、アプリもリモート用の `kisui-darwin-x64`・`shj-darwin-x64` も作りません。
 
-- Linux の AppImage（x86_64 と aarch64）は、ふだんのリリースでは作りません。`linux-appimage.yml` が毎月 1 日と 15 日（17:00 UTC）に、最新の安定版（Latest の Release）と同じタグ・同じコミットで作って、その Release に足し、`latest.json` に `linux-x86_64` と `linux-aarch64` を足します。もう足してあれば何もしません。すぐ足すには `gh workflow run linux-appimage.yml --ref main` で起動します。足すまでの間、Linux の AppImage の自動更新は新しい版を見つけません。
+- Linux のアプリ（AppImage）は作りません。kisui-terminal は macOS だけをサポートします。v0.2.0 までは `linux-appimage.yml` が AppImage を足していましたが、やめました。Linux の Nix のビルドは CI のテスト（`nix flake check`）のために残しています。
 
 - 自動更新の確認先（Tauri の updater の `endpoints`）は `https://github.com/mm1995tk/kisui-terminal/releases/latest/download/latest.json` です。このリポジトリの Release は kisui-terminal のものだけなので、`releases/latest` で足ります（pre-release の nightly は Latest になりません）。
 - 署名鍵と 1Password のサービスアカウントは `build.yml` の冒頭に書いてあります。Secret `OP_SERVICE_ACCOUNT_TOKEN_RELEASE` がこのリポジトリに要ります。
