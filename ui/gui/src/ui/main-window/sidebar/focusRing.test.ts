@@ -11,7 +11,7 @@ const files = [
   ["db-tree/DbTree.module.css", ".tree:focus {"],
 ] as const;
 
-describe("サイドバーの一覧のフォーカスの枠", () => {
+describe("サイドバーの一覧で、キーのある行の枠", () => {
   for (const [file, rule] of files) {
     it(`${file} は :focus で枠を描き、:focus-visible を使わない`, () => {
       const css = readFileSync(new URL(`./${file}`, import.meta.url), "utf8");
