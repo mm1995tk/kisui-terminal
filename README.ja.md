@@ -8,12 +8,11 @@ shijimi-editor とは別のアプリで、版もリリースも別です。組�
 
 ## 入れ方
 
-Linux（x86_64 と aarch64）と、Apple シリコン（arm64）の macOS で動きます。Intel の macOS には、アプリとしても ssh 先としても対応しません。版は [Releases](https://github.com/mm1995tk/kisui-terminal/releases) にあります。AppImage と `.dmg` は自動で更新されます。
+アプリは Apple シリコン（arm64）の macOS だけで動きます。ssh 先は Linux（x86_64 と aarch64）と Apple シリコンの macOS です。Intel の macOS には、アプリとしても ssh 先としても対応しません。版は [Releases](https://github.com/mm1995tk/kisui-terminal/releases) にあります。`.dmg` は自動で更新されます。Linux の AppImage はもう出しません（最後は v0.2.0 です）。入れてある AppImage は、これから先は更新されません。
 
-- **AppImage**：`chmod +x kisui-terminal-linux-*.AppImage` してから起動します。AppImage は 2 週間に 1 回、最新の版に足すので、新しい版にはしばらく `.dmg` だけのことがあります。
 - **`.dmg`**：Apple の署名が無いので、macOS は初回に開くのを断ります。`kisui-terminal.app` をアプリケーションに入れて 1 度開き（「確認できません」と出たら閉じます）、**システム設定 → プライバシーとセキュリティ** で `kisui-terminal` についての表示の横にある **このまま開く** を押します。次からは普通に開けます。代わりに `xattr -dr com.apple.quarantine /Applications/kisui-terminal.app` を 1 度だけ実行してもかまいません。アプリは ad-hoc 署名だけなので、更新するたびに、プライバシーとセキュリティで入れた許可（**アプリ管理** など）を入れ直す必要があります。
 
-main の nightly 版は `kisui-terminal-nightly` で、[`nightly` の pre-release](https://github.com/mm1995tk/kisui-terminal/releases/tag/nightly) に置いています（`.dmg` だけです。Linux で nightly 版を使うなら Nix で入れます）。名前と identifier が違うので、普通の版と並べて入れられます。
+main の nightly 版は `kisui-terminal-nightly` で、[`nightly` の pre-release](https://github.com/mm1995tk/kisui-terminal/releases/tag/nightly) に置いています（`.dmg` です）。名前と identifier が違うので、普通の版と並べて入れられます。
 
 Nix では、パッケージ `kisui-terminal`（nightly 版は `kisui-terminal-nightly`。同じ名前で入ります）か、home-manager で flake の `homeManagerModules.default` を import して `programs.kisui-terminal.enable = true;` で入れます。Nix で入れた版に自動更新はありません。`nix flake update` で進めます。アプリは別の方法で入れ（macOS の .dmg など）、設定だけを home-manager で置くときは、`programs.kisui-terminal.package = null;` と書きます（パッケージを入れません）。設定を置くフォルダは `programs.kisui-terminal.channel` で選びます（`"stable"` なら `~/.config/kisui-terminal/`、`"nightly"` なら `~/.config/kisui-terminal-nightly/`。書かなければ、パッケージがあるときはパッケージの名前で、`package = null` のときは `"stable"` で決まります。パッケージと食い違う `channel` は、評価の時点でエラーになります）。例: `programs.kisui-terminal = { enable = true; package = null; channel = "nightly"; settings = { /* ... */ }; };`
 
