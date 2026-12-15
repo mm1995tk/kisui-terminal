@@ -172,7 +172,7 @@ describe("tableRefs（文の中のテーブルの参照）", () => {
       ],
     );
     assert.deepEqual(tableRefs('update "Users" set a = 1'), [
-      { table: "Users" },
+      { table: '"Users"' },
     ]);
   });
 });
@@ -246,5 +246,49 @@ describe("sqlCompletion の、引用符と文の区切り", () => {
     assert.equal(at("select E'it\\'s sel|"), null);
     // MySQL では $ は囲みではない
     assert.ok(at("select $$ sel|", { dialect: "mysql" }));
+  });
+});
+
+describe("sqlCompletion の、大文字と小文字の違う名前（PostgreSQL）", () => {
+  const twin: DbCatalog = {
+    schemas: [
+      {
+        name: "public",
+        tables: [
+          {
+            name: "users",
+            kind: "table",
+            columns: [{ name: "id", type: "int4" }],
+          },
+          {
+            name: "Users",
+            kind: "table",
+            columns: [{ name: "Nick", type: "text" }],
+          },
+        ],
+      },
+    ],
+    defaultSchema: "public",
+    truncated: false,
+  };
+  const src: SqlCompletionSource = {
+    dialect: "postgres",
+    catalog: twin,
+    defaultSchema: "public",
+  };
+  const cols = (text: string) => {
+    const pos = text.indexOf("|");
+    const sql = text.slice(0, pos) + text.slice(pos + 1);
+    return sqlCompletion(sql, pos, src)?.options.map((o) => o.label);
+  };
+
+  it('引用符で囲んだ "Users" は字のとおり、囲まない Users は小文字の users を指す', () => {
+    assert.deepEqual(cols('select u.| from "Users" u'), ["Nick"]);
+    assert.deepEqual(cols("select u.| from Users u"), ["id"]);
+    assert.deepEqual(cols('select "Users".|'), ["Nick"]);
+  });
+
+  it("引用符で囲んだ別名は、字のとおりに比べる", () => {
+    assert.equal(cols('select "U".| from users u'), undefined);
   });
 });

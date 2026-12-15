@@ -255,10 +255,42 @@ function unquote(name: string): string {
   return name;
 }
 
-/** 名前どうしが同じか（引用符の無い名前は、大文字と小文字を区別しない）。 */
+/** 名前どうしが同じか（大文字と小文字を区別しない）。 */
 const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
-/** 文の中のテーブルの参照（FROM・JOIN・UPDATE・INTO の後ろ）。alias は、別名を付けていれば、その名前。 */
+/** 書いた名前 written（引用符があれば付けたまま）が、引用符で囲んだものか。 */
+const isQuoted = (written: string) => /^["`]/.test(written);
+
+/**
+ * 一覧 items から、書いた名前 written（引用符があれば付けたまま）が指すものを探す。
+ * - 引用符で囲んだ名前は、字のとおり（大文字と小文字を区別する）
+ * - 囲まない名前は、PostgreSQL では小文字にしたもの、MySQL では字のとおりを先に探し、無ければ大文字と小文字を区別せずに探す
+ */
+function byName<T extends { name: string }>(
+  items: readonly T[],
+  written: string,
+  mysql: boolean,
+): T | undefined {
+  const name = unquote(written);
+  if (isQuoted(written)) return items.find((x) => x.name === name);
+  const exact = mysql ? name : name.toLowerCase();
+  return (
+    items.find((x) => x.name === exact) ??
+    items.find((x) => sameName(x.name, name))
+  );
+}
+
+/** 書いた名前どうし（別名と修飾）が同じものを指すか。どちらかが引用符で囲んであれば、字のとおりに比べる。 */
+function sameWritten(a: string, b: string): boolean {
+  return isQuoted(a) || isQuoted(b)
+    ? unquote(a) === unquote(b)
+    : sameName(a, b);
+}
+
+/**
+ * 文の中のテーブルの参照（FROM・JOIN・UPDATE・INTO の後ろ）。alias は、別名を付けていれば、その名前。
+ * 名前は書いたとおり（引用符で囲んであれば、引用符も付けたまま。PostgreSQL では、囲んだかで探し方が変わる）。
+ */
 interface TableRef {
   schema?: string;
   table: string;
@@ -285,8 +317,8 @@ export function tableRefs(sql: string): TableRef[] {
       if (NOT_ALIAS.has(first!.toLowerCase()) && !first!.startsWith('"')) break;
       const ref: TableRef =
         second !== undefined
-          ? { schema: unquote(first!), table: unquote(second) }
-          : { table: unquote(first!) };
+          ? { schema: first!, table: second }
+          : { table: first! };
       let used = all!;
       if (third !== undefined) {
         if (NOT_ALIAS.has(third.toLowerCase()) && !/^["`]/.test(third)) {
@@ -294,7 +326,7 @@ export function tableRefs(sql: string): TableRef[] {
           used = all!
             .slice(0, all!.length - third.length)
             .replace(/\s+as\s*$/i, "");
-        } else ref.alias = unquote(third);
+        } else ref.alias = third;
       }
       out.push(ref);
       rest = rest.slice(used.length);
@@ -357,18 +389,17 @@ function findTable(
   name: string,
   schema?: string,
 ): CatalogTable | undefined {
+  const mysql = src.dialect === "mysql";
   const schemas = src.catalog?.schemas ?? [];
-  const look = (s: string) =>
-    schemas
-      .find((x) => sameName(x.name, s))
-      ?.tables.find((t) => sameName(t.name, name));
-  if (schema !== undefined) return look(schema);
+  if (schema !== undefined)
+    return byName(byName(schemas, schema, mysql)?.tables ?? [], name, mysql);
   if (src.defaultSchema) {
-    const t = look(src.defaultSchema);
+    const mine = schemas.find((s) => s.name === src.defaultSchema);
+    const t = byName(mine?.tables ?? [], name, mysql);
     if (t) return t;
   }
   for (const s of schemas) {
-    const t = s.tables.find((x) => sameName(x.name, name));
+    const t = byName(s.tables, name, mysql);
     if (t) return t;
   }
   return undefined;
@@ -425,11 +456,11 @@ export function sqlCompletion(
       sql.slice(0, from),
     );
   if (dot) {
-    const qual = unquote(dot[1]!);
+    const qual = dot[1]!;
     const refs = tableRefs(statementAt(sql, from, mysql));
     const ref =
-      refs.find((r) => r.alias !== undefined && sameName(r.alias, qual)) ??
-      refs.find((r) => r.alias === undefined && sameName(r.table, qual));
+      refs.find((r) => r.alias !== undefined && sameWritten(r.alias, qual)) ??
+      refs.find((r) => r.alias === undefined && sameWritten(r.table, qual));
     const table = ref
       ? findTable(src, ref.table, ref.schema)
       : findTable(src, qual);
@@ -440,7 +471,7 @@ export function sqlCompletion(
           options.push(nameOption(c.name, "column", mysql));
     if (!table) {
       // 修飾がテーブルでなければ、スキーマの名前として見る（FROM audit. と打ちかけのときも）
-      const schema = src.catalog?.schemas.find((s) => sameName(s.name, qual));
+      const schema = byName(src.catalog?.schemas ?? [], qual, mysql);
       for (const t of schema?.tables ?? [])
         if (startsWith(t.name, typed))
           options.push(nameOption(t.name, "table", mysql));
