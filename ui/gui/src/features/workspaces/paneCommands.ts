@@ -1,12 +1,12 @@
 // `kisui pane focus|swap|zoom|resize`（#513）：Pane の中のコマンドが Window に頼む、Pane のフォーカス・入れ替え・フォーカスしている Pane だけの表示・大きさ。
-// commands/windowRun.ts の受け持ちの表を作る。行うことは、キー操作の Command（pane.focus・pane.last・pane.swap・pane.zoom・pane.resize）と
+// commands/windowRun.ts の受け持ちの表を作る。行うことは、キー操作の Command（pane.focus・pane.swap・pane.zoom・pane.resize）と
 // 同じで、違いは、相手の Pane を引数（id か名前）で指すことと、向きではなく Pane を指すこと。画面にも Tauri にも触らない。
 //
 // 届く範囲：`kisui pane send` などと同じ。Pane を指すときは、頼んだ Pane の serve に Pane の一覧（list）を、`--machine` と同じ中継
 // （sessions/paneRelay.ts）で聞く。一覧は、中継が Machine の決まり（`allow_pane_to`・手元の PC への許可）で、serve が `[server] pane_reach` で
 // 絞る。だから、届かない Pane は、無い Pane と同じ文で断る。
 //
-// キーの行き先：pane.focus と pane.last は、人のキーをその Pane へ向ける。リモートの Machine の Pane からは、Window の前の人が
+// キーの行き先：pane.focus は、人のキーをその Pane へ向ける。リモートの Machine の Pane からは、Window の前の人が
 // 時間を決めて許している間（paneGrant.ts）か、キーが今その Machine の Terminal tab に向いていて、行き先の Pane もその Machine の
 // Terminal tab にあるときだけ通す（`kisui workspace show` と同じ。tabs/tabCommands.ts の keysOnMachine）。swap・resize・zoom は、キーを動かさない
 // （zoom は、その Terminal tab でキーを向けている Pane だけを出すので、キーの行き先は変わらない）。
@@ -202,19 +202,6 @@ export function createPaneCommands(deps: {
         const g = groupOf(p);
         show(p, p.id, g);
         return { id: p.id };
-      },
-    },
-
-    "pane.last": {
-      remote: true,
-      run: (_args, c) => {
-        const p = { target: c.from, ws: c.tab, name: c.pane };
-        needKeysOn(c, c.from);
-        const g = groupOf(p);
-        needShown({ ...p, id: c.pane });
-        const moved = g.focusPrevious();
-        if (moved) show({ ...p, id: c.pane }, undefined, g);
-        return { moved };
       },
     },
 
