@@ -1,7 +1,7 @@
 name: nightly 版を配る
 
 # main のコミットを nightly 版として毎日配る。起動するのは開発の VM の release-gate（AGENTS.md の「リリース」）で、
-# 診断を終えたコミットを入力 ref で渡す。ref が空なら main の最新。pre-release nightly に、kisui-terminal-nightly の .dmg（macOS の Apple シリコン
+# 診断を終えたコミットを入力 ref で渡す。ref は diagnosed ブランチの上のものに限る（診断の前のものは出さない）。pre-release nightly に、kisui-terminal-nightly の .dmg（macOS の Apple シリコン
 # だけ。Linux の AppImage と macOS の Intel は作らない）、自動更新の latest.json、リモートに入れる kisui-nightly-<os>-<cpu> と shj-nightly-<os>-<cpu>、SHA256SUMS を置く（build.yml）。
 #
 # - 版は <Cargo.toml の version>-nightly.<yyyymmdd>.g<sha>。sha の前の g は、sha が数字だけで 0 から始まるとき
@@ -16,9 +16,9 @@ on:
   workflow_dispatch:
     inputs:
       ref:
-        description: "nightly にするコミット（main の上のもの）。空なら main の最新"
+        description: "nightly にするコミット（main と diagnosed ブランチの上のもの。診断を終えたコミットだけを出せる）"
         type: string
-        default: ""
+        required: true
       force:
         description: "前の nightly から何も進んでいなくても作り直す"
         type: boolean
@@ -58,12 +58,21 @@ jobs:
           REF: ${{ inputs.ref }}
           FORCE: ${{ inputs.force }}
         run: |
-          if ! sha=$(git rev-parse --verify --quiet "${REF:-HEAD}^{commit}"); then
+          if [ -z "$REF" ]; then
+            echo "::error::入力 ref に出すコミットを渡してください。診断（release-gate）を終えたコミットだけを出せます。急ぐときは release-gate の朝を回してください"
+            exit 1
+          fi
+          if ! sha=$(git rev-parse --verify --quiet "$REF^{commit}"); then
             echo "::error::コミット $REF が見つかりません"
             exit 1
           fi
           if ! git merge-base --is-ancestor "$sha" origin/main; then
             echo "::error::$sha は main の上のコミットではありません"
+            exit 1
+          fi
+          # 脆弱性診断（skill release-gate）を終えたコミットだけを出す。diagnosed は release-gate だけが進める
+          if ! git merge-base --is-ancestor "$sha" origin/diagnosed; then
+            echo "::error::$sha はまだ脆弱性診断を終えていません（diagnosed ブランチに含まれていない）。release-gate の朝を回してください"
             exit 1
           fi
           echo "sha=$sha" >> "$GITHUB_OUTPUT"

@@ -3,7 +3,9 @@ name: リリース
 # kisui-terminal のリリース。開発の VM の release-gate（AGENTS.md の「リリース」）が週に 1 回、診断を終えたコミットを
 # 入力 ref で渡して起動する。人が起動してもよい（shijimi-editor の「毎日のリリース判定」は kisui-terminal を扱わない）。
 #
-#   gh workflow run release.yml --ref main -f bump=<patch|minor|major> [-f ref=<コミット>]
+#   gh workflow run release.yml --ref main -f bump=<patch|minor|major> -f ref=<コミット>
+#
+# - ref は diagnosed ブランチの上のもの（診断を終えたもの）に限る。
 #
 # - 版は ui/gui/src-tauri/Cargo.toml の version。ref のコミットの版から入力 bump の桁を上げ、Cargo.toml と
 #   Cargo.lock の kisui-terminal の行を書き換えたコミット（v<版>）を作り、タグ v<版> を打つ。
@@ -28,9 +30,9 @@ on:
           - major
         default: patch
       ref:
-        description: "リリースするコミット（main の上のもの）。空なら main の最新"
+        description: "リリースするコミット（main と diagnosed ブランチの上のもの。診断を終えたコミットだけを出せる）"
         type: string
-        default: ""
+        required: true
 
 permissions:
   contents: read
@@ -66,12 +68,21 @@ jobs:
         env:
           REF: ${{ inputs.ref }}
         run: |
-          if ! sha=$(git rev-parse --verify --quiet "${REF:-HEAD}^{commit}"); then
+          if [ -z "$REF" ]; then
+            echo "::error::入力 ref に出すコミットを渡してください。診断（release-gate）を終えたコミットだけを出せます。急ぐときは release-gate の朝を回してください"
+            exit 1
+          fi
+          if ! sha=$(git rev-parse --verify --quiet "$REF^{commit}"); then
             echo "::error::コミット $REF が見つかりません"
             exit 1
           fi
           if ! git merge-base --is-ancestor "$sha" origin/main; then
             echo "::error::$sha は main の上のコミットではありません"
+            exit 1
+          fi
+          # 脆弱性診断（skill release-gate）を終えたコミットだけを出す。diagnosed は release-gate だけが進める
+          if ! git merge-base --is-ancestor "$sha" origin/diagnosed; then
+            echo "::error::$sha はまだ脆弱性診断を終えていません（diagnosed ブランチに含まれていない）。release-gate の朝を回してください"
             exit 1
           fi
           # 後のジョブは、main のワークフローのまま、このコミットのファイルでビルドする。無ければ止める
