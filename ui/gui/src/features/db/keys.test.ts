@@ -246,7 +246,7 @@ describe("dbResultTabKey（文ごとの結果のタブを切り替えるキー�
   });
 });
 
-describe("dbCompletionKey（SQL の入力欄の補完の候補の一覧のキー。#682）", () => {
+describe("dbCompletionKey（SQL の入力欄の Completion list のキー。#682）", () => {
   it("↓ ↑ で選び、Tab で決め、Esc で閉じる", () => {
     assert.equal(dbCompletionKey(ev("ArrowDown")), "next");
     assert.equal(dbCompletionKey(ev("ArrowUp")), "prev");

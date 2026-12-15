@@ -3,7 +3,7 @@
 // - 補完：打つと、カーソルの下に候補の一覧が自動で出る。候補を決めるのは features/db/sqlCompletion.ts。
 //   Tab で決める・↑ ↓ で選ぶ・Esc で一覧だけを閉じる（features/db/keys.ts の dbCompletionKey）。Enter はいつも改行。
 //   一覧の下に、効くキー（Tab select・Esc close）を出す。
-// - 実行のキー（Cmd+Enter など）は、呼ぶ側の onKeyDown が受ける（補完の一覧のキーの後）。
+// - 実行のキー（Cmd+Enter など）は、呼ぶ側の onKeyDown が受ける（Completion list のキーの後）。
 // 枠・背景・等幅の字・高さ（縦に大きさを変えられる）は、元の textarea と同じ（DbTabView.module.css の .sql）。
 import {
   autocompletion,
@@ -145,7 +145,7 @@ export function SqlEditor(props: {
   source: SqlCompletionSource;
   ariaLabel: string;
   placeholder: string;
-  /** 補完の一覧のキーの後に、入力欄で押したキーを受ける（実行のキーなど） */
+  /** Completion list のキーの後に、入力欄で押したキーを受ける（実行のキーなど） */
   onKeyDown: (e: KeyboardEvent) => void;
   /** エディタを受け取る（消えるときは undefined） */
   ref: (view: EditorView | undefined) => void;
@@ -181,7 +181,7 @@ export function SqlEditor(props: {
         feet.delete(el);
       }
   }
-  /** 補完の一覧の下に、効くキーを出す（一覧が出るたびに足す）。 */
+  /** Completion list の下に、効くキーを出す（一覧が出るたびに足す）。 */
   function addFoot(tooltip: Element) {
     if (tooltip.querySelector(".sql-complete-foot")) return;
     const foot = document.createElement("div");
@@ -228,7 +228,7 @@ export function SqlEditor(props: {
             interactionDelay: 0,
             closeOnBlur: true,
           }),
-          // 補完の一覧のキー → 呼ぶ側のキー（実行など）→ Enter の改行 → ほかの編集のキー
+          // Completion list のキー → 呼ぶ側のキー（実行など）→ Enter の改行 → ほかの編集のキー
           Prec.highest(
             EditorView.domEventHandlers({
               keydown(e, v) {
@@ -308,7 +308,7 @@ export function SqlEditor(props: {
   return <div ref={host} class={props.class} />;
 }
 
-/** 補完の一覧を開く（Storybook の見本が、一覧の出ている姿を見せるのに使う）。 */
+/** Completion list を開く（Storybook の見本が、一覧の出ている姿を見せるのに使う）。 */
 export function openCompletion(view: EditorView): void {
   view.focus();
   startCompletion(view);

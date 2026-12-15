@@ -195,7 +195,7 @@ export const Statements: Story = {
 };
 
 /**
- * 入力欄の SQL のカーソルを end（無ければ末尾）に置いて、補完の候補の一覧を開く（#682）。
+ * 入力欄の SQL のカーソルを end（無ければ末尾）に置いて、Completion list を開く（#682）。
  * アプリでは打つと自動で開く。見本では打たずに、開いた姿を見せる。
  */
 async function openList(canvas: HTMLElement, end?: number) {
@@ -208,11 +208,11 @@ async function openList(canvas: HTMLElement, end?: number) {
   openCompletion(view);
   await new Promise((r) => setTimeout(r, 100));
   if (!canvas.ownerDocument.querySelector(".cm-tooltip-autocomplete"))
-    throw new Error("補完の候補の一覧が出ていない");
+    throw new Error("Completion list が出ていない");
 }
 
 /**
- * 補完の候補の一覧（#682）。打った字で始まる予約語・テーブル名・列名を、カーソルの下に出す。候補の右は種類、打った部分は青い太字。
+ * Completion list（#682）。打った字で始まる予約語・テーブル名・列名を、カーソルの下に出す。候補の右は種類、打った部分は青い太字。
  * 一覧の下に効くキー（Tab select・Esc close）。↑ ↓ で選び、Tab で決める（Enter は改行）。
  */
 export const Completion: Story = {

@@ -50,7 +50,7 @@
 }
 
 /* SQL の入力欄（SqlEditor.tsx。CodeMirror のエディタを包む。#682）。高さはつまみで変えられる（結果の表が残りを使う）。
-   字の色付けと補完の一覧の見た目は SqlEditor.tsx の theme */
+   字の色付けと Completion list の見た目は SqlEditor.tsx の theme */
 .sql {
   flex: none;
   height: 160px;

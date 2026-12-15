@@ -44,7 +44,7 @@ export function dbEditorKey(e: KeyLike, mac: boolean): DbEditorAction | null {
 export type DbCompletionAction = "next" | "prev" | "accept" | "close";
 
 /**
- * 補完の候補の一覧が出ているときに、SQL の入力欄で押したキー e の動き（無ければ null。入力欄にそのまま渡す）。
+ * Completion list が出ているときに、SQL の入力欄で押したキー e の動き（無ければ null。入力欄にそのまま渡す）。
  * - ↓ ↑：選ぶ候補を動かす
  * - Tab：選んでいる候補に決める（Enter は決めない。いつもの改行）
  * - Esc：一覧だけを閉じる（実行している SQL は取り消さない）
