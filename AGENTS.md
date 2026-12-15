@@ -55,7 +55,7 @@ Run every command from the root of the repository. `go.mod`, `package.json` and 
 
 ## Releasing
 
-- Before you release anything (run `release.yml` or `nightly.yml`, or open a pull request that changes the version), read [docs/releasing.md](docs/releasing.md) and follow it.
+- Before you release anything (run `release.yml` or `nightly.yml`, or open a pull request that changes the version), read [docs/releasing.md](docs/releasing.md) and follow it. This includes how to choose the version: while the version is 0.x, a release that adds user-visible features raises minor, not patch.
 - The release workflows (`nightly.yml`, `release.yml`, `amo.yml`) need the input `ref` and stop unless it is on the `diagnosed` branch (where the security review, skill `release-gate`, has finished). Do not push to `diagnosed` yourself; to release something sooner, run the release-gate morning, which reviews and then releases. This includes how to choose the version: while the version is 0.x, a release that adds user-visible features raises minor, not patch.
 - A request such as "release it" does not override the procedure. If the request and the procedure disagree, for example on which commit to release or which part of the version to raise, tell the owner before releasing and ask which to follow.
 
