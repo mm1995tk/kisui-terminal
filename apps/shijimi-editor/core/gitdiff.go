@@ -634,7 +634,7 @@ func (a *Core) openSides(s Sides, quiet bool) []Effect {
 	if s.Left != BasePR {
 		return a.ShowDiff(BaseHead, nil)
 	}
-	if g := a.Gd; g.On && g.Base == BasePR && g.Pr != nil {
+	if g := &a.Gd; g.On && g.Base == BasePR && g.Pr != nil {
 		return a.showSides(BasePR, s.Right, g.Pr) // the review stays loaded
 	}
 	return a.branchPR(s.Right, quiet)
@@ -758,7 +758,7 @@ func (a *Core) HandlePRFound(m PrFoundMsg) []Effect {
 	}
 	if m.err != nil {
 		a.Fail(m.err)
-		if g := a.Gd; m.Refresh && g.On && g.Base == BasePR && g.Pr != nil && g.Pr.Number == m.Num {
+		if g := &a.Gd; m.Refresh && g.On && g.Base == BasePR && g.Pr != nil && g.Pr.Number == m.Num {
 			return a.ReloadChanges() // r: the list still updates without gh
 		}
 		return nil
@@ -769,7 +769,7 @@ func (a *Core) HandlePRFound(m PrFoundMsg) []Effect {
 		if !m.Refresh && pr.HeadRefName != a.Branch {
 			return a.switchToPR(pr, m.Right)
 		}
-		if g := a.Gd; m.Refresh && g.On && g.Base == BasePR && g.Pr != nil && g.Pr.Number == pr.Number {
+		if g := &a.Gd; m.Refresh && g.On && g.Base == BasePR && g.Pr != nil && g.Pr.Number == pr.Number {
 			// r on the pull request already shown: keep the list on screen
 			g.Pr = pr
 			return Batch(a.ReloadChanges(), a.loadReview())
