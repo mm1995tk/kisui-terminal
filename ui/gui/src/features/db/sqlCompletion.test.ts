@@ -176,3 +176,75 @@ describe("tableRefs（文の中のテーブルの参照）", () => {
     ]);
   });
 });
+
+describe("sqlCompletion の、引用符と文の区切り", () => {
+  const quoted: DbCatalog = {
+    schemas: [
+      {
+        name: "public",
+        tables: [
+          {
+            name: "UserAccounts",
+            kind: "table",
+            columns: [
+              { name: "order", type: "int4" },
+              { name: "id", type: "int4" },
+            ],
+          },
+        ],
+      },
+    ],
+    defaultSchema: "public",
+    truncated: false,
+  };
+  const at2 = (text: string, dialect: "postgres" | "mysql" = "postgres") => {
+    const pos = text.indexOf("|");
+    const sql = text.slice(0, pos) + text.slice(pos + 1);
+    return sqlCompletion(sql, pos, {
+      dialect,
+      catalog: quoted,
+      defaultSchema: "public",
+    });
+  };
+
+  it('引用符で囲まないと使えない名前は、囲んで入れる（PostgreSQL は "…"、MySQL は `…`）', () => {
+    assert.deepEqual(at2("select * from UserAcc|")!.options[0], {
+      label: "UserAccounts",
+      kind: "table",
+      apply: '"UserAccounts"',
+    });
+    assert.deepEqual(at2("select * from UserAcc|", "mysql")!.options[0], {
+      label: "UserAccounts",
+      kind: "table",
+    });
+    assert.deepEqual(at2('select u.ord| from "UserAccounts" u')!.options[0], {
+      label: "order",
+      kind: "column",
+      apply: '"order"',
+    });
+    assert.deepEqual(
+      at2('select u.ord| from "UserAccounts" u', "mysql")!.options[0],
+      { label: "order", kind: "column", apply: "`order`" },
+    );
+  });
+
+  it("別名は、カーソルのある文の中だけで探す", () => {
+    assert.deepEqual(
+      at("select o.id from orders o; select o.| from users o")!.options,
+      ["id:column", "name:column", "email:column"],
+    );
+    assert.deepEqual(
+      at("select o.| from orders o; select o.id from users o")!.options,
+      ["id:column", "user_id:column", "ordered_at:column"],
+    );
+  });
+
+  it("PostgreSQL の $$ … $$ と E'…' の中では出さない", () => {
+    assert.equal(at("select $$some text sel|"), null);
+    assert.equal(at("select $fn$ x sel|"), null);
+    assert.ok(at("select $$a$$, sel|"));
+    assert.equal(at("select E'it\\'s sel|"), null);
+    // MySQL では $ は囲みではない
+    assert.ok(at("select $$ sel|", { dialect: "mysql" }));
+  });
+});

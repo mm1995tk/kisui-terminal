@@ -168,6 +168,8 @@ export function SqlEditor(props: {
       options: r.options.map((o): Completion => ({
         label: o.label,
         detail: kindText(o.kind),
+        // 引用符で囲まないと使えない名前は、囲んで入れる
+        ...(o.apply !== undefined ? { apply: o.apply } : {}),
       })),
     };
   }

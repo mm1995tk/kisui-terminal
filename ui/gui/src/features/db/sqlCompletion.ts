@@ -5,14 +5,17 @@
 // 材料は、サイドバーの木が読むスキーマの一覧（db.schema の答え。treeController.ts の catalogOf）。読んでいなければ予約語だけを出す。
 
 import type { DbCatalog } from "../../infrastructure/rpc/protocol.ts";
+import { splitStatements } from "./statements.ts";
 
 /** 補完の候補の種類。候補の右に、この語を薄い字で出す（操作の名前と同じく、日本語の画面でも英語のまま）。 */
 export type SqlCompletionKind = "table" | "column" | "keyword";
 
-/** 補完の候補 1 つ。label は、決めたときに入れる字。 */
+/** 補完の候補 1 つ。label は一覧に出す名前。 */
 export interface SqlCompletionOption {
   label: string;
   kind: SqlCompletionKind;
+  /** 決めたときに入れる字が label と違えば、その字（引用符で囲まないと使えない名前。PostgreSQL は "…"、MySQL は `…`） */
+  apply?: string;
 }
 
 /** 補完の答え。from からカーソルまでの字（打った部分）を、選んだ候補の label に置き換える。 */
@@ -156,6 +159,13 @@ export function sqlKeywords(d: SqlDialectKind): readonly string[] {
 }
 
 /** 別名の後ろに来ても別名ではない語（FROM t WHERE … の WHERE を、t の別名と取らないため）。 */
+/** 列・テーブルの名前に使うと引用符で囲む語（予約語。関数の名前は除く）。 */
+const RESERVED = new Set(
+  COMMON_KEYWORDS.filter(
+    (k) => !["COUNT", "SUM", "AVG", "MIN", "MAX", "COALESCE"].includes(k),
+  ).map((k) => k.toLowerCase()),
+);
+
 const NOT_ALIAS = new Set(
   [
     ...COMMON_KEYWORDS,
@@ -190,12 +200,29 @@ function insideLiteral(sql: string, pos: number, mysql: boolean): boolean {
       i = end + 2;
       continue;
     }
+    // PostgreSQL の $ … $・$タグ$ … $タグ$
+    const tag =
+      !mysql && c === "$" && !IDENT_PART.test(sql[i - 1] ?? "")
+        ? /^\$(?:[\p{L}_][\p{L}\p{N}_]*)?\$/u.exec(sql.slice(i, i + 200))?.[0]
+        : undefined;
+    if (tag !== undefined) {
+      const end = sql.indexOf(tag, i + tag.length);
+      if (end === -1 || end + tag.length > pos) return true;
+      i = end + tag.length;
+      continue;
+    }
     if (c === "'" || c === '"' || c === "`") {
+      // PostgreSQL の E'…' の中では、\ が次の字を打ち消す
+      const escaped =
+        mysql ||
+        (c === "'" &&
+          /[eE]/.test(sql[i - 1] ?? "") &&
+          !IDENT_PART.test(sql[i - 2] ?? ""));
       let j = i + 1;
       for (;;) {
         if (j >= sql.length) return true;
         const d = sql[j]!;
-        if (mysql && d === "\\" && c !== "`") {
+        if (escaped && d === "\\" && c !== "`") {
           j += 2;
           continue;
         }
@@ -279,6 +306,49 @@ export function tableRefs(sql: string): TableRef[] {
   return out;
 }
 
+/** 引用符で囲まなくても、そのまま書ける名前か（PostgreSQL は小文字にされるので、大文字を含む名前は囲む）。予約語も囲む。 */
+function bareName(name: string, mysql: boolean): boolean {
+  const plain = mysql
+    ? /^[\p{L}_$][\p{L}\p{N}_$]*$/u
+    : /^[\p{Ll}_][\p{Ll}\p{N}_$]*$/u;
+  return plain.test(name) && !RESERVED.has(name.toLowerCase());
+}
+
+/** 名前 name を、SQL に書ける形にする（要るときだけ引用符で囲む）。 */
+export function quoteName(name: string, mysql: boolean): string {
+  if (bareName(name, mysql)) return name;
+  const q = mysql ? "`" : '"';
+  return q + name.split(q).join(q + q) + q;
+}
+
+/** テーブル・列の候補。 */
+function nameOption(
+  name: string,
+  kind: "table" | "column",
+  mysql: boolean,
+): SqlCompletionOption {
+  const q = quoteName(name, mysql);
+  return q === name ? { label: name, kind } : { label: name, kind, apply: q };
+}
+
+/**
+ * sql のうち、pos のある文（`;` で区切った 1 つ）の範囲。別名とテーブルの参照は、この中だけで探す
+ * （別の文で同じ別名を使っていても取り違えない）。
+ */
+function statementAt(sql: string, pos: number, mysql: boolean): string {
+  let start = 0;
+  let end = sql.length;
+  for (const s of splitStatements(sql, { mysql })) {
+    const closed = sql[s.end - 1] === ";";
+    if (closed && s.end <= pos) start = s.end;
+    else {
+      if (closed) end = s.end - 1;
+      break;
+    }
+  }
+  return sql.slice(start, end);
+}
+
 type CatalogTable = DbCatalog["schemas"][number]["tables"][number];
 
 /** 一覧から、スキーマ schema（無ければ既定のスキーマ、それも無ければ全部）のテーブル name を探す。 */
@@ -356,7 +426,7 @@ export function sqlCompletion(
     );
   if (dot) {
     const qual = unquote(dot[1]!);
-    const refs = tableRefs(sql);
+    const refs = tableRefs(statementAt(sql, from, mysql));
     const ref =
       refs.find((r) => r.alias !== undefined && sameName(r.alias, qual)) ??
       refs.find((r) => r.alias === undefined && sameName(r.table, qual));
@@ -367,13 +437,13 @@ export function sqlCompletion(
     if (table)
       for (const c of table.columns)
         if (startsWith(c.name, typed))
-          options.push({ label: c.name, kind: "column" });
+          options.push(nameOption(c.name, "column", mysql));
     if (!table) {
       // 修飾がテーブルでなければ、スキーマの名前として見る（FROM audit. と打ちかけのときも）
       const schema = src.catalog?.schemas.find((s) => sameName(s.name, qual));
       for (const t of schema?.tables ?? [])
         if (startsWith(t.name, typed))
-          options.push({ label: t.name, kind: "table" });
+          options.push(nameOption(t.name, "table", mysql));
     }
     const out = uniq(options);
     return out.length > 0 ? { from, options: out } : null;
@@ -382,15 +452,15 @@ export function sqlCompletion(
   if (typed === "" && !explicit) return null;
   const options: SqlCompletionOption[] = [];
   // 文が参照しているテーブルの列
-  for (const r of tableRefs(sql)) {
+  for (const r of tableRefs(statementAt(sql, from, mysql))) {
     const t = findTable(src, r.table, r.schema);
     for (const c of t?.columns ?? [])
       if (startsWith(c.name, typed))
-        options.push({ label: c.name, kind: "column" });
+        options.push(nameOption(c.name, "column", mysql));
   }
   for (const t of bareTables(src))
     if (startsWith(t.name, typed))
-      options.push({ label: t.name, kind: "table" });
+      options.push(nameOption(t.name, "table", mysql));
   const lower = typed !== "" && typed === typed.toLowerCase();
   for (const k of sqlKeywords(src.dialect))
     if (startsWith(k, typed))
