@@ -104,7 +104,7 @@ jobs:
         with:
           ref: ${{ needs.check.outputs.sha }}
           persist-credentials: false
-      - uses: cachix/install-nix-action@v31.11.5
+      - uses: cachix/install-nix-action@v32.1.0
       - name: 拡張機能を作る
         env:
           VERSION: ${{ needs.check.outputs.version }}
@@ -131,7 +131,7 @@ jobs:
       # API キーはこの step の出力にだけ置き（export-env: false）、次の step の環境変数にだけ渡す
       - name: AMO の API キーを 1Password から読む
         id: op
-        uses: 1password/load-secrets-action@5.0.1
+        uses: 1password/load-secrets-action@v5.0.2
         with:
           export-env: false
         env:
