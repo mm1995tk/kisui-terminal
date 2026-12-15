@@ -17,6 +17,10 @@ export interface ChoiceFieldOption {
   description?: string;
 }
 
+/**
+ * 選択肢を横に並べた欄。欄にキーがあるとき、選択肢の字か h・l で選び（pickKey）、Enter で onEnter を呼ぶ。
+ * 選択肢の数が決まっていて少ないものだけに使う（数が変わる・多くなりうるものは <select> のまま）。
+ */
 export function ChoiceField(props: {
   /** 欄の名前（枠の上に出す） */
   label: string;
