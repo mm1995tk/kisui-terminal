@@ -249,13 +249,17 @@ func viewPR(root string, num int) (*PrInfo, error) {
 // git as they are: the branch does not start with "-" (git would read it as
 // an option) and the head is a commit id.
 func usablePR(pr *PrInfo) bool {
-	if !branchName(pr.BaseRefName) {
+	return branchName(pr.BaseRefName) && commitID(pr.HeadRefOid)
+}
+
+// commitID reports whether id is the full id of a commit (40 or 64
+// hexadecimal digits). A commit that comes from a host is passed to git only
+// when it is one, so that git does not read it as an option.
+func commitID(id string) bool {
+	if n := len(id); n != 40 && n != 64 {
 		return false
 	}
-	if n := len(pr.HeadRefOid); n != 40 && n != 64 {
-		return false
-	}
-	for _, c := range pr.HeadRefOid {
+	for _, c := range id {
 		if !strings.ContainsRune("0123456789abcdef", c) {
 			return false
 		}
