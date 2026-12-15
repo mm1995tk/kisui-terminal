@@ -12,14 +12,14 @@ const KINDS: ChoiceFieldOption[] = [
   { value: "postgres", key: "p", label: "PostgreSQL" },
   { value: "mysql", key: "m", label: "MySQL" },
 ];
-const TLS: ChoiceFieldOption[] = (
-  ["prefer", "disable", "require", "verify"] as const
-).map((m) => ({
-  value: m,
-  key: m[0]!,
-  label: m,
-  description: T(`dbConn.tls.${m}`),
-}));
+// 説明は言語を選んだあとに作る（読み込み時に T() を呼ぶと、Storybook の言語を替えても古いまま）。
+const tlsOptions = (): ChoiceFieldOption[] =>
+  (["prefer", "disable", "require", "verify"] as const).map((m) => ({
+    value: m,
+    key: m[0]!,
+    label: m,
+    description: T(`dbConn.tls.${m}`),
+  }));
 
 function ChoiceExample(props: {
   tls?: boolean;
@@ -27,6 +27,7 @@ function ChoiceExample(props: {
   disabled?: boolean;
 }) {
   const [value, setValue] = createSignal(props.initial);
+  const options = props.tls ? tlsOptions() : KINDS;
   return (
     <ModalCard
       label={T("dbConn.title.edit")}
@@ -36,12 +37,9 @@ function ChoiceExample(props: {
       <CardBody>
         <ChoiceField
           label={props.tls ? T("dbConn.field.tls") : T("dbConn.field.kind")}
-          options={props.tls ? TLS : KINDS}
+          options={options}
           value={value()}
-          pickKey={(e) =>
-            (props.tls ? TLS : KINDS).find((o) => o.key === e.key)?.value ??
-            null
-          }
+          pickKey={(e) => options.find((o) => o.key === e.key)?.value ?? null}
           onChange={setValue}
           onEnter={fn()}
           disabled={props.disabled}
