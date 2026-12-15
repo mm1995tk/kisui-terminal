@@ -263,6 +263,13 @@ The window asks for a password when none of these has one, and when the database
 2. `~/.pgpass`: the line of that user. `~/.my.cnf`: the `password` of `[client]` only when `[client]` also has `user` with the agent's user (a password with no `user` beside it is taken as yours).
 3. Nowhere else: the `kisui db` commands do not ask for a password, and the window asks only for yours. Without one in the keychain or in the file, the agent's commands fail and say that a password is needed.
 
+## Writing SQL
+
+- **Colors.** The SQL box colors keywords, strings, numbers, comments and type names. It reads the SQL the way the kind of the connection does (PostgreSQL or MySQL).
+- **Completion.** As you type, a completion list opens under the cursor with the keywords, table names and column names that start with what you typed (a name that only contains it is not listed). Each candidate shows its kind (`table`, `column`, `keyword`) on the right. After an alias or a table name and a dot (`o.`), it lists only the columns of that table; after a schema name and a dot, the tables of that schema. Table names are those of the default schema (the one the schema tree shows). Columns are those of the tables the statement names after `FROM`, `JOIN`, `UPDATE` or `INTO`. Nothing is listed inside a string or a comment.
+- **Keys of the completion list.** `↓` `↑` choose a candidate, `Tab` takes it, and `Esc` closes the list only (it does not cancel a running statement). `Enter` always starts a new line, even while the list is open. When the list is not open, `Tab` and `Esc` work as before.
+- The names come from the list the schema tree of the sidebar reads (`db.schema`), which the window asks for when it shows the Database tab. Until it arrives, or when it fails, only keywords are listed. In a Detached Window only keywords are listed.
+
 ## What a statement does
 
 - One request runs one statement. Several statements separated by `;` in one request are refused by the database, so the window sends them one by one (below).

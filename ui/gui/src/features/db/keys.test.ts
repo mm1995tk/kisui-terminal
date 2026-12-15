@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import {
+  dbCompletionKey,
   dbEditorKey,
   dbHistoryKey,
   dbResultKey,
@@ -242,5 +243,25 @@ describe("dbResultTabKey（文ごとの結果のタブを切り替えるキー�
     assert.equal(dbResultTabKey(ev("ArrowLeft", { altKey: true }), true), 0);
     assert.equal(dbResultTabKey(ev("s"), true), 0);
     assert.equal(dbResultTabKey(ev("]", { isComposing: true }), true), 0);
+  });
+});
+
+describe("dbCompletionKey（SQL の入力欄の補完の候補の一覧のキー。#682）", () => {
+  it("↓ ↑ で選び、Tab で決め、Esc で閉じる", () => {
+    assert.equal(dbCompletionKey(ev("ArrowDown")), "next");
+    assert.equal(dbCompletionKey(ev("ArrowUp")), "prev");
+    assert.equal(dbCompletionKey(ev("Tab")), "accept");
+    assert.equal(dbCompletionKey(ev("Escape")), "close");
+  });
+
+  it("Enter では決めない（改行のまま）", () => {
+    assert.equal(dbCompletionKey(ev("Enter")), null);
+  });
+
+  it("修飾キーを重ねたものと、かな漢字変換のキーは受けない", () => {
+    assert.equal(dbCompletionKey(ev("Tab", { shiftKey: true })), null);
+    assert.equal(dbCompletionKey(ev("Escape", { metaKey: true })), null);
+    assert.equal(dbCompletionKey(ev("Escape", { isComposing: true })), null);
+    assert.equal(dbCompletionKey(ev("Tab", { keyCode: 229 })), null);
   });
 });

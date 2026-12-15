@@ -251,6 +251,13 @@ export function ContentArea(props: {
                 onCloseResult={(tab) => void db.closeResult(id, tab)}
                 onKeepResult={(tab) => db.keepResult(id, tab)}
                 elevated={db.elevatedOf(id)}
+                completion={{
+                  dialect: db.catalogOf(id).kind ?? "postgres",
+                  catalog: db.catalogOf(id).catalog,
+                  defaultSchema:
+                    db.defaultSchemaOf(id) ??
+                    db.catalogOf(id).catalog?.defaultSchema,
+                }}
                 structure={db.structureOf(id)}
                 onView={(view) => void db.showView(id, view)}
                 focusRef={(f) => props.focusUi.setDbFocus(f)}

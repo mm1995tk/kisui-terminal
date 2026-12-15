@@ -64,6 +64,8 @@ export interface DbHead {
   machine: string;
   /** この接続で今強めている権限の字（#383） */
   elevated: readonly string[];
+  /** 接続の種類（SQL の入力欄の色付けと補完の予約語に使う。#682）。サイドバーの木がまだスキーマを読んでいなければ無い */
+  dialect?: "postgres" | "mysql" | undefined;
 }
 
 /** Main Window の画面から、Detached Window の画面へ。client は、宛先の画面の client（hello で名乗ったもの）。 */
@@ -230,6 +232,7 @@ export class DetachedDbClient {
           connection: m.connection,
           machine: m.machine,
           elevated: m.elevated,
+          ...(m.dialect !== undefined ? { dialect: m.dialect } : {}),
         };
         for (const h of [...this.headHandlers]) h(head);
         return;

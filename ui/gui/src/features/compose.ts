@@ -397,6 +397,7 @@ export function createFeatures(deps: {
             connection: ref ? dbRefLabel(ref) : "",
             machine: ref ? sessions.labelOf(ref.target) : "",
             elevated: db.elevatedOf(id),
+            dialect: db.catalogOf(id).kind,
           };
         },
         run: (id) => db.runOf(id),

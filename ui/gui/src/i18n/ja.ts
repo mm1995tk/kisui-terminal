@@ -1431,6 +1431,11 @@ export const ja: Record<Key, string> = {
   "db.view.switch": "結果の場所に出すもの",
   "db.view.data": "Data",
   "db.view.structure": "Structure",
+  "db.complete.keys.select": "select",
+  "db.complete.keys.close": "close",
+  "db.complete.kind.table": "table",
+  "db.complete.kind.column": "column",
+  "db.complete.kind.keyword": "keyword",
   "db.structure.label": "{table} の構造",
   "db.structure.loading": "構造を読んでいます…",
   "db.structure.oldServe":

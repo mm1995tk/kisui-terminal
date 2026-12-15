@@ -76,6 +76,7 @@ Dialog と知らせの下のボタンは `Button` を使う（`button` に CSS �
 | `--color-`      | 地（`bg`・`surface`・`field`）、字（`text`・`text-strong`・`text-muted`・`text-dim`）、縁、主の操作（`accent`）、幕 |
 | `--shadow-`     | 後ろを触れたまま重ねるものの影                                                                                      |
 | `--state-`      | 状態（下の「状態」）                                                                                                |
+| `--syntax-`     | コードの色付け（DB のタブの SQL の入力欄の予約語・文字列・数・コメント・型の名前、補完の候補の打った字と合った部分） |
 | `--connection-` | 接続の状態（状態の丸）                                                                                              |
 
 - Dialog の地（`--color-bg`）の上の本文は `--color-text`、カード（`--color-surface`）の中の字は `--color-text-strong`。

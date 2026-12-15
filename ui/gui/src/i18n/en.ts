@@ -1437,6 +1437,11 @@ export const en = {
   "db.view.switch": "What the result area shows",
   "db.view.data": "Data",
   "db.view.structure": "Structure",
+  "db.complete.keys.select": "select",
+  "db.complete.keys.close": "close",
+  "db.complete.kind.table": "table",
+  "db.complete.kind.column": "column",
+  "db.complete.kind.keyword": "keyword",
   "db.structure.label": "Structure of {table}",
   "db.structure.loading": "Loading the structure…",
   "db.structure.oldServe":
