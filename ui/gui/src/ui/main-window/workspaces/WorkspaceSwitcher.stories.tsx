@@ -216,24 +216,42 @@ const MANY_NAMES = [
   "auth-service",
 ];
 
-const MANY_ROWS: Row[] = MANY_NAMES.map((name, i) => {
-  const m = i % 3 === 2 ? MACHINES.devbox : MACHINES.local;
-  const tabs: TabItem[] = Array.from({ length: 4 + (i % 9) }, (_, j) =>
-    j % 4 === 3
-      ? page(`b${i}-${j}`, `Page ${j}`, `https://example.com/${name}/${j}`)
-      : term(
-          `t${i}-${j}`,
-          j === 0 ? "zsh" : `shell ${j}`,
-          `~/workspaces/${name}`,
-          m,
-        ),
-  );
-  return row(`g${i}`, name, m, tabs, { focused: i === 0 });
-});
+function manyRows(focusedIndex: number): Row[] {
+  return MANY_NAMES.map((name, i) => {
+    const m = i % 3 === 2 ? MACHINES.devbox : MACHINES.local;
+    const tabs: TabItem[] = Array.from({ length: 4 + (i % 9) }, (_, j) =>
+      j % 4 === 3
+        ? page(`b${i}-${j}`, `Page ${j}`, `https://example.com/${name}/${j}`)
+        : term(
+            `t${i}-${j}`,
+            j === 0 ? "zsh" : `shell ${j}`,
+            `~/workspaces/${name}`,
+            m,
+          ),
+    );
+    return row(`g${i}`, name, m, tabs, { focused: i === focusedIndex });
+  });
+}
+
+const MANY_ROWS = manyRows(0);
 
 /** ワークスペースもタブも多いとき。Dialog の大きさは変わらず、左の一覧と右のタブの一覧がそれぞれスクロールし、「ワークスペースを作る」は左側の列の下端に残る。h / l で列を移り、j / k でその列の行を選ぶ。 */
 export const Many: Story = {
   args: { rows: MANY_ROWS },
+};
+
+/** 一覧の下の方のワークスペースが今いるワークスペースのときに、リーダーの n で開いたとき（#679）。開いた直後に一覧がその行までスクロールするが、作るタブの種類のメニューは開いたまま。 */
+export const NewTabOnLowerWorkspace: Story = {
+  args: {
+    rows: manyRows(MANY_NAMES.length - 1),
+    initialCol: "tab",
+    initialNewTab: true,
+  },
+  play: async ({ canvasElement }) => {
+    await new Promise((r) => setTimeout(r, 300));
+    const menu = canvasElement.ownerDocument.querySelector('[role="menu"]');
+    if (!menu) throw new Error("作るタブの種類のメニューが閉じている");
+  },
 };
 
 /** タブの列で、今いるタブとは別のタブにカーソルを移したとき（#547）。カーソルのタブは青い塗り。今いるタブと、それを持つワークスペースの行は、緑の帯だけ。 */
