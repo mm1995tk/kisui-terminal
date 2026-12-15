@@ -2,6 +2,7 @@
 // 足す・直すは入力欄（名前・種類・ホスト・ポート・ユーザー・データベース・TLS・認証局・読み取り専用）。パスワードの欄は無い（つなぐときに聞く）。
 // 空の欄は書かない（kisui の既定になる）。「Save」「Remove」で呼んだ側が config.local.toml に書き、書けたら Dialog を閉じる。
 // 書けなければ理由（kisui の確かめと同じキーと理由）を出して、直して保存し直せるようにする。決まりは features/db/connectionForm.ts。
+import { choiceKeyValue } from "../../../features/commands/choiceKeys.ts";
 import { isComposingKey } from "../../../features/commands/ime.ts";
 import { T } from "../../../i18n/index.ts";
 import { createSignal, For, Show, type JSX } from "solid-js";
@@ -17,6 +18,7 @@ import {
   CardTitle,
   ModalCard,
 } from "../../components/Card.tsx";
+import { ChoiceField } from "../../components/ChoiceField.tsx";
 import { Field, Input } from "../../components/Field.tsx";
 
 const TLS_MODES = ["prefer", "disable", "require", "verify"] as const;
@@ -26,6 +28,21 @@ const TLS_LABEL = {
   require: "dbConn.tls.require",
   verify: "dbConn.tls.verify",
 } as const;
+
+/** Kind の選択肢（値は config.local.toml の kind。名前は製品名なので翻訳しない） */
+const KINDS = [
+  { value: "postgres", key: "p", label: "PostgreSQL" },
+  { value: "mysql", key: "m", label: "MySQL" },
+];
+
+/** TLS の選択肢（枠の中は値そのまま。選んでいる間、枠の下に出す文は表から引く） */
+const tlsOptions = () =>
+  TLS_MODES.map((m) => ({
+    value: m,
+    key: m[0]!,
+    label: m,
+    description: T(TLS_LABEL[m]),
+  }));
 
 /** 入力欄 1 つの名前（i18n のキーの末尾と、DbConnectionFields のキー）。 */
 type TextKey = "name" | "host" | "port" | "user" | "database" | "tlsCa";
@@ -61,7 +78,7 @@ export function DbConnectionEditor(props: {
   }
   function onKeyDown(e: KeyboardEvent) {
     if (isComposingKey(e)) return;
-    if (e.key === "Enter" && !(e.target instanceof HTMLSelectElement)) {
+    if (e.key === "Enter") {
       e.preventDefault();
       submit();
     }
@@ -130,35 +147,28 @@ export function DbConnectionEditor(props: {
         >
           <CardText>{T("dbConn.lead")}</CardText>
           {text("name", undefined, true)}
-          <Field>
-            {T("dbConn.field.kind")}
-            <select
-              class="card-input"
-              value={fields().kind}
-              disabled={props.form.busy}
-              onChange={(e) => set("kind", e.currentTarget.value)}
-            >
-              <option value="postgres">PostgreSQL</option>
-              <option value="mysql">MySQL</option>
-            </select>
-          </Field>
+          <ChoiceField
+            label={T("dbConn.field.kind")}
+            options={KINDS}
+            value={fields().kind}
+            pickKey={(e, cur) => choiceKeyValue(e, KINDS, cur)}
+            disabled={props.form.busy}
+            onChange={(v) => set("kind", v)}
+            onEnter={submit}
+          />
           {text("host", T("dbConn.placeholder.host"))}
           {text("port", T("dbConn.placeholder.port"))}
           {text("user")}
           {text("database", T("dbConn.placeholder.database"))}
-          <Field>
-            {T("dbConn.field.tls")}
-            <select
-              class="card-input"
-              value={fields().tls}
-              disabled={props.form.busy}
-              onChange={(e) => set("tls", e.currentTarget.value)}
-            >
-              <For each={TLS_MODES}>
-                {(m) => <option value={m}>{T(TLS_LABEL[m])}</option>}
-              </For>
-            </select>
-          </Field>
+          <ChoiceField
+            label={T("dbConn.field.tls")}
+            options={tlsOptions()}
+            value={fields().tls}
+            pickKey={(e, cur) => choiceKeyValue(e, tlsOptions(), cur)}
+            disabled={props.form.busy}
+            onChange={(v) => set("tls", v)}
+            onEnter={submit}
+          />
           <Show when={fields().tls === "verify" || fields().tlsCa !== ""}>
             {text("tlsCa", T("dbConn.placeholder.tlsCa"))}
           </Show>
