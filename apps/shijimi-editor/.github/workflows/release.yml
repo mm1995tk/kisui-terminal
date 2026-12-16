@@ -169,7 +169,7 @@ jobs:
       # npm の Trusted Publishing（OIDC）に使う。トークンは Secrets に置かない
       id-token: write
     steps:
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@v7.2.0
         with:
           # OIDC での認証には npm 11.5.1 以降が要る。Node.js 26.15.0 に付いてくる npm はそれより新しい
           node-version: 26.15.0
