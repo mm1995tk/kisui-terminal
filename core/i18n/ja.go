@@ -3,6 +3,7 @@ package i18n
 var ja = map[string]string{
 	"kisui.usage":                     "usage: %s <コマンド>",
 	"help.serve":                      "GUI が話しかけるサーバーを動かす（GUI が始める）",
+	"help.web":                        "ブラウザに Window を配る（ブラウザ版の試作）",
 	"help.attach":                     "GUI を kisui serve につなぐ（GUI が動かす）",
 	"help.relay":                      "GUI の接続を、標準入出力の上でこのマシンの localhost のポートへ中継する（GUI が ssh 越しに動かす）",
 	"help.open":                       "画像をこのペインに、動画・PDF・Web のページを別のペインに出す（kisui-terminal のペインの中で）",
@@ -215,6 +216,8 @@ var ja = map[string]string{
 	"serve.usage":                     "usage: kisui serve",
 	"serve.running":                   "kisui serve はすでに動いています（%s）",
 	"serve.failed":                    "kisui serve はメッセージを出さずに終了しました。ログファイルを見てください。",
+	"web.usage":                       "usage: kisui web --host <name[:port]> --assets <dir> [--listen <addr>] [--cert <file> --key <file>]",
+	"web.login":                       "ブラウザでこのリンクを 1 回開くとログインできます:",
 	"attach.usage":                    "usage: kisui attach",
 	"socketdir.symlink":               "ソケットの置き場 %s を使いません: ディレクトリではなくシンボリックリンクです。消してからやり直してください（ディレクトリは kisui が作ります）。",
 	"socketdir.notdir":                "ソケットの置き場 %s を使いません: ディレクトリではありません。消してからやり直してください（ディレクトリは kisui が作ります）。",

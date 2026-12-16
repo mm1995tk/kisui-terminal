@@ -36,6 +36,7 @@ type command struct {
 var commands = []command{
 	{name: "serve", help: "help.serve", run: runServe},
 	{name: "attach", help: "help.attach", run: runAttach},
+	{name: "web", args: "--host <name[:port]> --assets <dir> [--listen <addr>] [--cert <file> --key <file>]", help: "help.web", run: runWeb},
 	{name: "relay", help: "help.relay", run: runRelay},
 	{name: "proxy", args: "[--listen <addr>] [-v]", help: "help.proxy", run: runProxy, sub: []command{
 		{name: "panel", args: "<tab>", help: "help.proxy.panel", run: runProxyPanel},

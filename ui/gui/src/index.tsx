@@ -42,6 +42,11 @@ import { tauriShell } from "./infrastructure/tauri/shell.ts";
 import { tauriTransferOs } from "./infrastructure/tauri/transfer.ts";
 import { tauriUpdates } from "./infrastructure/tauri/updates.ts";
 import { uiLanguage, windowLabel } from "./infrastructure/tauri/window.ts";
+import {
+  inBrowser,
+  webShell,
+  webUiLanguage,
+} from "./infrastructure/web/shell.ts";
 import type { Ports } from "./ui/ports.ts";
 import { watchTextInputs } from "./ui/components/textInputDefaults.ts";
 
@@ -63,8 +68,10 @@ const root = document.getElementById("root")!;
 
 // 画面の言葉は、手元の設定ファイルの `ui-language`（`en` か `ja`。無い・分からない値は英語）。
 // 文は表から引くので、文を使う部品（画面の page.tsx など）は、言葉を決めたあとに読み込む。読めなければ英語のまま
+// ブラウザ版（kisui web。試作）は、殻の代わりにページを配った kisui web と話す
+const browser = inBrowser();
 try {
-  setLang(await uiLanguage());
+  setLang(await (browser ? webUiLanguage() : uiLanguage()));
 } catch (e) {
   console.error("could not read ui-language", e);
 }
@@ -72,7 +79,7 @@ try {
 document.documentElement.lang = lang();
 
 // この画面が、どの Window の画面か（Window のラベルで見分ける）
-const label = windowLabel();
+const label = browser ? undefined : windowLabel();
 if (label !== undefined && isDetachedWindowLabel(label)) {
   // Detached Window（detached_window.rs。#606）：Main Window から移したタブを 1 つ表示する。出せるのは、内蔵ブラウザの
   // タブのページ（#608）と、Terminal tab（#609）と、Database tab（#611）。ワークスペースとタブの状態と `kisui serve` への接続は Main Window の画面が
@@ -116,7 +123,8 @@ if (label !== undefined && isDetachedWindowLabel(label)) {
 } else {
   // メインウィンドウが外に頼むことの本物
   const ports: Ports = {
-    shell: tauriShell,
+    // ブラウザ版の試作では、つなぐことだけを kisui web が受け持つ。ほかの殻の仕事（クリップボード・通知など）はまだ無く、呼ぶと失敗する
+    shell: browser ? webShell() : tauriShell,
     termRelay: tauriTermRelay,
     dbRelay: tauriDbRelay,
     detach: tauriDetach,

@@ -3,6 +3,7 @@ package i18n
 var en = map[string]string{
 	"kisui.usage":                     "usage: %s <command>",
 	"help.serve":                      "Run the server the GUI talks to (the GUI starts it)",
+	"help.web":                        "Serve the window to a browser (a trial of the browser version)",
 	"help.attach":                     "Connect the GUI to kisui serve (the GUI runs it)",
 	"help.relay":                      "Relay the GUI's connections to the localhost ports of this machine over stdin/stdout (the GUI runs it through ssh)",
 	"help.open":                       "Show an image in this pane, or a video, a PDF or a web page in another pane (in a pane of kisui-terminal)",
@@ -215,6 +216,8 @@ var en = map[string]string{
 	"serve.usage":                     "usage: kisui serve",
 	"serve.running":                   "kisui serve is already running (%s)",
 	"serve.failed":                    "kisui serve exited without a message. See its log file.",
+	"web.usage":                       "usage: kisui web --host <name[:port]> --assets <dir> [--listen <addr>] [--cert <file> --key <file>]",
+	"web.login":                       "Open this link once in the browser to log in:",
 	"attach.usage":                    "usage: kisui attach",
 	"socketdir.symlink":               "kisui does not use %s, where its sockets go: it is a symbolic link, not a directory. Remove it and try again (kisui makes the directory itself).",
 	"socketdir.notdir":                "kisui does not use %s, where its sockets go: it is not a directory. Remove it and try again (kisui makes the directory itself).",
