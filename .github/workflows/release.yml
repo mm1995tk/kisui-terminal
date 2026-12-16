@@ -62,7 +62,7 @@ jobs:
           # main に早送りかマージで取り込めるよう、履歴を全部取る
           fetch-depth: 0
 
-      - uses: cachix/install-nix-action@v31.11.5
+      - uses: cachix/install-nix-action@v32.1.0
 
       - name: リリースするコミットに移る
         env:
