@@ -430,8 +430,39 @@ func TestGitDiffCommandComparesWithHead(t *testing.T) {
 		t.Errorf(":gitdiff on kept base %s", a.Gd.Base)
 	}
 	a.gitDiffCommand("")
+	if !a.Gd.On || a.Gd.Base != BaseHead {
+		t.Error(":gitdiff with HEAD shown closed it instead of reloading")
+	}
+	a.gitDiffCommand("off")
 	if a.Gd.On {
-		t.Error(":gitdiff with HEAD shown did not close")
+		t.Error(":gitdiff off did not close")
+	}
+}
+
+// Space g h and Space g p do not close diff mode: the key of the pair shown
+// reloads it, and Space g q closes it whichever pair is shown.
+func TestDiffKeysReloadAndSpaceGQCloses(t *testing.T) {
+	a, _ := gitDiffApp(t)
+	a.OpenDiff(BaseHead)
+	gen := a.Gd.Gen
+	if cmd := a.OpenDiff(BaseHead); cmd == nil || !a.Gd.On || a.Gd.Gen == gen {
+		t.Errorf("Space g h with HEAD shown: cmd=%v on=%v gen %d→%d", cmd, a.Gd.On, gen, a.Gd.Gen)
+	}
+	a.ShowDiff(BasePR, &PrInfo{Number: 3, BaseRefName: "main"})
+	a.OpenDiff(BasePR)
+	if !a.Gd.On || a.Gd.Base != BasePR {
+		t.Errorf("Space g p with the PR base shown: on=%v base=%s", a.Gd.On, a.Gd.Base)
+	}
+	for _, base := range []string{BaseHead, BasePR} {
+		if base == BaseHead {
+			a.ShowDiff(BaseHead, nil)
+		} else {
+			a.ShowDiff(BasePR, &PrInfo{Number: 3, BaseRefName: "main"})
+		}
+		a.SpaceMode("g", "q")
+		if a.Gd.On {
+			t.Errorf("Space g q with %s shown did not close", base)
+		}
 	}
 }
 

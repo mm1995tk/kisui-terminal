@@ -142,10 +142,14 @@ func TestSpaceGCFocusesChanges(t *testing.T) {
 
 func TestOpenDiffSwitchesAndCloses(t *testing.T) {
 	a, _ := gitDiffApp(t)
-	// Space g h with HEAD shown closes the mode
+	// Space g h with HEAD shown reloads it; Space g q closes the mode
 	a.OpenDiff(core.BaseHead)
+	if !a.Gd.On || a.Gd.Base != core.BaseHead {
+		t.Fatal("Space g h with HEAD shown did not keep it")
+	}
+	a.SpaceMode("g", "q")
 	if a.Gd.On {
-		t.Fatal("Space g h did not close")
+		t.Fatal("Space g q did not close")
 	}
 	a.OpenDiff(core.BaseHead)
 	if !a.Gd.On || a.Gd.Base != core.BaseHead {
@@ -162,20 +166,25 @@ func TestOpenDiffSwitchesAndCloses(t *testing.T) {
 		t.Fatalf("base=%s pr=%v", a.Gd.Base, a.Gd.Pr)
 	}
 	view := ansi.Strip(a.render())
-	for _, s := range []string{"PR #12", "差分モードを 1 つにする", "OPEN", "@someone", "比較 main（PR の base）← 作業ツリー", "Space g h:compare with HEAD  Space g p:close"} {
+	for _, s := range []string{"PR #12", "差分モードを 1 つにする", "OPEN", "@someone", "比較 main（PR の base）← 作業ツリー", "Space g q:close  Space g h:compare with HEAD", "Space g q:close "} {
 		if !strings.Contains(view, s) {
 			t.Errorf("view lacks %q", s)
 		}
 	}
-	// Space g h switches back to HEAD, Space g p with the PR shown closes
+	// Space g h switches back to HEAD; Space g p with the PR shown keeps it,
+	// and Space g q closes
 	a.OpenDiff(core.BaseHead)
 	if !a.Gd.On || a.Gd.Base != core.BaseHead || a.Gd.Pr != nil {
 		t.Errorf("Space g h did not switch to HEAD: on=%v base=%s", a.Gd.On, a.Gd.Base)
 	}
 	a.HandlePRFound(core.PrFoundMsg{Seq: a.Gd.PrSeq, Pr: pr})
 	a.OpenDiff(core.BasePR)
+	if !a.Gd.On || a.Gd.Base != core.BasePR {
+		t.Errorf("Space g p with the PR shown: on=%v base=%s", a.Gd.On, a.Gd.Base)
+	}
+	a.SpaceMode("g", "q")
 	if a.Gd.On {
-		t.Error("Space g did not close")
+		t.Error("Space g q with the PR shown did not close")
 	}
 }
 
@@ -185,7 +194,7 @@ func TestDiffModeLayout(t *testing.T) {
 	if len(rows) != a.h {
 		t.Fatalf("%d rows for height %d", len(rows), a.h)
 	}
-	if !strings.Contains(rows[0], "DIFF") || !strings.Contains(rows[a.h-2], "Space g h:close") {
+	if !strings.Contains(rows[0], "DIFF") || !strings.Contains(rows[a.h-2], "Space g q:close") || !strings.HasSuffix(rows[0], "Space g q:close ") {
 		t.Errorf("header %q / help %q", rows[0], rows[a.h-2])
 	}
 	l := a.layout()

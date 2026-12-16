@@ -299,7 +299,7 @@ mermaid の図は [mermaid-cli](https://github.com/mermaid-js/mermaid-cli)（`mm
 | PR の base ← `HEAD` | レビューする人が今見ている PR の差分（push 済みのとき） |
 | `HEAD` ← 作業ツリー | まだ commit していない変更（未追跡ファイルを含む） |
 
-PR の base は `git merge-base <PR の base> HEAD` です。開いたキーで最初の組み合わせが決まり、`Space g x`（CHANGES では `x`、`:gitdiff cycle`）で表の順に次の組み合わせへ切り替わります。開いたキーをもう一度押すと閉じ、もう一方のキーを押すとその組み合わせに切り替わります。
+PR の base は `git merge-base <PR の base> HEAD` です。開いたキーで最初の組み合わせが決まり、`Space g x`（CHANGES では `x`、`:gitdiff cycle`）で表の順に次の組み合わせへ切り替わります。開いたキーをもう一度押すと読み直し、もう一方のキーを押すとその組み合わせに切り替わります。どの組み合わせでも、`Space g q`（`:gitdiff off`）で差分モードを閉じます。
 
 | キー | 最初の組み合わせ |
 | --- | --- |

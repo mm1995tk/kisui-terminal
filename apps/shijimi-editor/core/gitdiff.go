@@ -583,14 +583,14 @@ func (g *gitDiff) keepSelVisible(h int) {
 
 // OpenDiff handles Space g h (base HEAD) and Space g p (base PR): it opens diff
 // mode, HEAD <- working tree or the pull request's base <- working tree. It
-// closes the mode when its left side already is base, and otherwise switches
-// to that pair.
+// reloads the list when the left side already is base (Space g q closes the
+// mode), and otherwise switches to that pair.
 func (a *Core) OpenDiff(base string) []Effect {
 	if a.single {
 		return nil
 	}
 	if a.Gd.On && a.Gd.Base == base {
-		return a.closeDiff()
+		return a.ReloadChanges()
 	}
 	if base == BasePR {
 		return a.branchPR(RightWork, false)

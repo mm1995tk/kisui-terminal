@@ -143,6 +143,7 @@ func buildSpaceTree() []keyNode {
 			{key: "l", label: "space.marks.list", cmd: "mark_picker", when: notSingle, run: (*Core).markPicker},
 		}},
 		{key: "g", label: "space.diff", title: "space.diff.title", when: inFull | notSingle, rows: []keyNode{
+			{key: "q", label: "space.diffclose", ex: "gd off", when: inFull | diffMode, run: (*Core).closeDiff},
 			{key: "p", label: "space.diffpr", cmd: "toggle_diff_pr", when: inFull, run: func(a *Core) []Effect { return a.OpenDiff(BasePR) }},
 			{key: "h", label: "space.diffhead", ex: "gd", when: inFull, run: func(a *Core) []Effect { return a.OpenDiff(BaseHead) }},
 			{key: "x", label: "space.diffcycle", ex: "gd cycle", when: inFull | diffMode, run: (*Core).CycleSides},

@@ -301,7 +301,7 @@ Diff mode compares two sides: the left (before) is `HEAD` or the base of the pul
 | PR base ← `HEAD` | The pull request as a reviewer sees it now (when everything is pushed) |
 | `HEAD` ← working tree | The changes not committed yet (includes untracked files) |
 
-The PR base is `git merge-base <PR base> HEAD`. The key you open diff mode with decides the first pair, and `Space g x` (`x` in CHANGES, `:gitdiff cycle`) switches to the next pair in the order of the table. Pressing the key you opened it with closes it, and pressing the other key switches to its pair.
+The PR base is `git merge-base <PR base> HEAD`. The key you open diff mode with decides the first pair, and `Space g x` (`x` in CHANGES, `:gitdiff cycle`) switches to the next pair in the order of the table. Pressing the key you opened it with again reloads it, pressing the other key switches to its pair, and `Space g q` (`:gitdiff off`) closes diff mode whichever pair it shows.
 
 | Key | First pair |
 | --- | --- |

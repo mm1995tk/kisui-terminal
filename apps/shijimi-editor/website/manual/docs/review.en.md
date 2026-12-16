@@ -360,7 +360,8 @@ In a folder that is not trusted, only the requests to the API (`tea api`) run, w
 | `s` | Toggle split / unified |
 | `r` | Refresh the list (for a pull request, it may pull as in the table above) |
 | `x` | Switch what is compared (same as `Space g x`) |
-| `Space g h` / `Space g p` | Switch the comparison base, or close |
+| `Space g h` / `Space g p` | Switch the comparison base (the one shown now: reload) |
+| `Space g q` | Close diff mode |
 | `Space v` | Review menu |
 | `Tab` | To the file tree |
 | `Esc` | To the editor |

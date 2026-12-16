@@ -457,6 +457,11 @@ func drawCompareBar(branch string, pr *core.PrInfo, right string, w int) string 
 		sb.WriteString(text.Render(" ← "))
 	}
 	sb.WriteString(rightSide)
+	// how to close it, at the right end when it fits
+	hint := dim.Render(i18n.T("gd.bar.closekey")) + strong.Render(i18n.T("gd.bar.closeop")) + text.Render(" ")
+	if pad := w - ansi.StringWidth(sb.String()) - ansi.StringWidth(hint); pad > 0 {
+		return sb.String() + text.Render(strings.Repeat(" ", pad)) + hint
+	}
 	return fitStyled(sb.String(), w, text)
 }
 

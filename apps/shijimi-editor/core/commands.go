@@ -75,6 +75,7 @@ func defaultCommands() []Command {
 		{msg.T("cmd.lsprestart"), msg.S("Space l R / :lsp-restart"), func(a *Core) []Effect { return a.ExecCommand("lsp-restart") }},
 		{msg.T("cmd.diffhead"), msg.S("Space g h / :gitdiff head"), func(a *Core) []Effect { return a.OpenDiff(BaseHead) }},
 		{msg.T("cmd.diffpr"), msg.S("Space g p / :gitdiff pr"), func(a *Core) []Effect { return a.OpenDiff(BasePR) }},
+		{msg.T("cmd.diffclose"), msg.S("Space g q / :gitdiff off"), func(a *Core) []Effect { return a.gitDiffCommand("off") }},
 		{msg.T("cmd.diffprpick"), msg.T("cmd.diffprpick.key"), func(a *Core) []Effect { return a.prPicker() }},
 		{msg.T("cmd.diffcycle"), msg.S("Space g x / :gitdiff cycle"), func(a *Core) []Effect { return a.CycleSides() }},
 		{msg.T("cmd.diffprhead"), msg.S(":gitdiff pr-head"), func(a *Core) []Effect { return a.gitDiffCommand("pr-head") }},

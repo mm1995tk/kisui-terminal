@@ -279,7 +279,7 @@ Space メニューの操作とホバー:
 | `new_file` | `Space b n` | 名前を聞いてファイルを作る（`:new` は名前を引数で渡す） |
 | `send_to_agent` | `Space a` | 現在の文脈をエージェントへ送る |
 | `focus_file_tree` | `Space e` | ファイルツリーへ移動（GUI にも頼む。`:tree` はしない） |
-| `toggle_diff_pr` | `Space g p` | 比較元が PR の base の差分モードを開く。開いていれば閉じる（`:gd pr` は開くだけ） |
+| `toggle_diff_pr` | `Space g p` | 比較元が PR の base の差分モードを開く。開いていれば読み直す（閉じるのは `Space g q`） |
 | `focus_changes` | `Space g c` | CHANGES へ移動 |
 | `review_comment` / `review_file_comment` / `review_thread` | `Space v c` / `Space v C` / `Space v t` | 行へのコメント / ファイルへのコメント / スレッドを開く |
 | `review_toggle_viewed` | `Space v v` | |
