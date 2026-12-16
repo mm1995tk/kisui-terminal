@@ -100,7 +100,7 @@ core-foundation = "=0.10.1"
 tokio = { version = "=1.53.3", features = ["sync"] }
 
 # クリップボードの履歴（clipboard_history.rs）。Linux は文字を arboard で読み、「秘密」の印を wl-clipboard-rs（Wayland）か
-# x11rb（X11）で確かめる。版は Cargo.lock にすでにある（tauri-plugin-clipboard-manager が使っている）ものに合わせる
+# x11rb（X11）で確かめる。x11rb は 0.14 に上げてある（tauri-plugin-clipboard-manager が引く arboard は 0.13 のまま。Cargo.lock に 2 つの版が入る）
 [target.'cfg(target_os = "linux")'.dependencies]
 arboard = { version = "=3.7.0", default-features = false }
 wl-clipboard-rs = "=0.9.5"
