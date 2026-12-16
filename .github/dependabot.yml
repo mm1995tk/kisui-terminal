@@ -64,7 +64,7 @@ updates:
       - dependency-name: tauri
       - dependency-name: tauri-build
       - dependency-name: tauri-plugin-clipboard-manager
-      # オーナー自身の crate。npm の coneko-term と版をそろえて、手で上げる
+      # オーナー自身の crate。update-flake.yml が npm の coneko-term とそろえて毎日上げる
       - dependency-name: coneko-term
     groups:
       cargo:
@@ -81,7 +81,7 @@ updates:
       - dependency-name: "@tauri-apps/api"
       - dependency-name: "@tauri-apps/cli"
       - dependency-name: "@tauri-apps/plugin-clipboard-manager"
-      # オーナー自身のパッケージ。cargo の coneko-term と版をそろえて、手で上げる
+      # オーナー自身のパッケージ。update-flake.yml が cargo の coneko-term とそろえて毎日上げる
       - dependency-name: coneko-term
     groups:
       npm:

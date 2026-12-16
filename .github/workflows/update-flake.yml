@@ -3,7 +3,14 @@ name: flake.lock を更新する
 # 依存を前に進める。日次だけで、push では走らせない。
 #
 # 上げるのは nixpkgs と、同梱する shj（入力 shijimi-editor は release ブランチの最新のリリース、
-# shijimi-editor-nightly はタグ nightly の最新）。ほかの input は Dependabot が 7 日待ってから上げる（.github/dependabot.yml）。
+# shijimi-editor-nightly はタグ nightly の最新）と、coneko-term（npm と emulator/ の crate。scripts/update-coneko-term.sh）。
+# ほかの input と依存は Dependabot が 7 日待ってから上げる（.github/dependabot.yml）。shj と coneko-term はオーナー自身の
+# ものなので待たない。
+#
+# 土曜の朝は、開発の VM の release-gate も、kisui-terminal の安定版を出す前にこれを動かす（workflow_dispatch）。
+# shijimi-editor と coneko-term の安定版が出たあとで動かすので、その週の版が kisui-terminal の安定版に入る
+# （platform の dotfiles/features/dev-vm-timers.nix の after と intake）。動かさないと、6:00 のこの実行は前の週の版を取り、
+# 新しい版が入るのは次の週の安定版になる。
 # 更新後に整形も行う。nixpkgs が動くと treefmt / nixfmt の出力が変わりうるため。
 # emulator.wasm も作り直す。nixpkgs が動くと rustc が変わり、wasm のバイト列も変わるため
 # （作り直さないと checks.emulator-wasm が落ちる）。ランナーは x86_64-linux なので、決まりどおりの場所で作れる。
@@ -34,6 +41,14 @@ jobs:
 
       - name: flake.lock の nixpkgs と shijimi-editor を更新する
         run: nix flake update nixpkgs shijimi-editor shijimi-editor-nightly
+
+      # npm と crates.io の両方に出た最新の版にする。読めない日は警告を出して今の版のまま進む。
+      - name: coneko-term を上げる
+        run: |
+          if ! nix develop --command scripts/update-coneko-term.sh; then
+            echo "::warning::coneko-term を上げられませんでした。今の版のまま進みます"
+            git checkout -- package.json package-lock.json emulator/Cargo.toml Cargo.lock
+          fi
 
       - name: 公開サフィックスの一覧を取り直す
         run: |
@@ -66,9 +81,19 @@ jobs:
             echo "no changes"
             exit 0
           fi
-          msg="Update flake.lock"
-          if ! git diff --cached --quiet -- ui/gui/src-tauri/assets/public_suffix_list.dat; then
-            msg="Update flake.lock and the Public Suffix List"
-          fi
+          parts=()
+          git diff --cached --quiet -- flake.lock || parts+=("flake.lock")
+          git diff --cached --quiet -- emulator/Cargo.toml || parts+=("coneko-term")
+          git diff --cached --quiet -- ui/gui/src-tauri/assets/public_suffix_list.dat || parts+=("the Public Suffix List")
+          msg="Update"
+          for i in "${!parts[@]}"; do
+            if [ "$i" -eq 0 ]; then
+              msg="$msg ${parts[$i]}"
+            elif [ "$i" -eq $((${#parts[@]} - 1)) ]; then
+              msg="$msg and ${parts[$i]}"
+            else
+              msg="$msg, ${parts[$i]}"
+            fi
+          done
           git commit -m "$msg"
           git push
