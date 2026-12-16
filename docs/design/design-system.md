@@ -11,17 +11,18 @@ kisui-terminal の Dialog（`ui/gui/src/`）の、共通の色・余白・字・
 最初のセットは「Dialog（カード）とボタン」。真ん中に出す Dialog と右下の知らせは 18 のファイルで使われ、いちばん広く共有されている。
 そのうち、意味の決まりが #306 の未確定に触れないものだけを、部品として決めた。
 
-| 入れたもの             | 実装                                                        | Storybook                                                     |
-| ---------------------- | ----------------------------------------------------------- | ------------------------------------------------------------- |
-| 共通の値               | `ui/styles/tokens.css`（読み取りは `tokens.ts`）            | `styles/Tokens`（色・状態・余白・字・角）                     |
-| 状態の決まり           | `tokens.css` の `--state-*`・`--connection-*`、この文書     | `styles/Tokens/States`、`components/Button` の各状態           |
-| ボタン                 | `ui/components/Button.tsx`・`button.css`                    | `components/Button`                                           |
-| Dialog の枠と中の部分       | `ui/components/Card.tsx` の `ModalCard`・`CardBody`・`CardTitle`・`CardText`・`CardError`・`CardActions`、`card.css` | `components/ModalCard`                    |
-| 入力欄（形だけ）       | `ui/components/Field.tsx` の `Field`・`Input`               | `components/Field`                                            |
-| その場の入力欄         | `ui/components/InlineInput.tsx`・`inline-input.css`         | `components/InlineInput`                                      |
-| キー操作のヒント       | `ui/components/KeyHints.tsx` の `KeyHints`・`Kbd`、`key-hints.css` | `main-window/sessions/MachineDialog` など、ヒントのある Dialog |
-| Dialog の Key footer（共通フッタ） | `ui/components/KeyFooter.tsx` の `KeyFooter`（#306）          | 同上                                                          |
-| 組み合わせた Dialog         | 下の「組み合わせの例」の Dialog                                  | `main-window/…`                                               |
+| 入れたもの                               | 実装                                                                                                                 | Storybook                                                      |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| 共通の値                                 | `ui/styles/tokens.css`（読み取りは `tokens.ts`）                                                                     | `styles/Tokens`（色・状態・余白・字・角）                      |
+| 状態の決まり                             | `tokens.css` の `--state-*`・`--connection-*`、この文書                                                              | `styles/Tokens/States`、`components/Button` の各状態           |
+| ボタン                                   | `ui/components/Button.tsx`・`button.css`                                                                             | `components/Button`                                            |
+| Dialog の枠と中の部分                    | `ui/components/Card.tsx` の `ModalCard`・`CardBody`・`CardTitle`・`CardText`・`CardError`・`CardActions`、`card.css` | `components/ModalCard`                                         |
+| 入力欄（形だけ）                         | `ui/components/Field.tsx` の `Field`・`Input`                                                                        | `components/Field`                                             |
+| 選択肢の欄（数が決まっていて少ないもの） | `ui/components/ChoiceField.tsx`（キーの決まりは `features/commands/choiceKeys.ts`）、`card.css`                      | `components/ChoiceField`                                       |
+| その場の入力欄                           | `ui/components/InlineInput.tsx`・`inline-input.css`                                                                  | `components/InlineInput`                                       |
+| キー操作のヒント                         | `ui/components/KeyHints.tsx` の `KeyHints`・`Kbd`、`key-hints.css`                                                   | `main-window/sessions/MachineDialog` など、ヒントのある Dialog |
+| Dialog の Key footer（共通フッタ）       | `ui/components/KeyFooter.tsx` の `KeyFooter`（#306）                                                                 | 同上                                                           |
+| 組み合わせた Dialog                      | 下の「組み合わせの例」の Dialog                                                                                      | `main-window/…`                                                |
 
 Dialog と知らせの下のボタンは `Button` を使う（`button` に CSS のクラスを付けて直に書かない）。Dialog の中の見出し・本文・ボタンの並び・入力欄も、`Card.tsx` と `Field.tsx` の部品を使う。
 
@@ -33,33 +34,34 @@ Dialog と知らせの下のボタンは `Button` を使う（`button` に CSS �
 
 後に回したもの（順は決めていない。サイドバーとワークスペースの Issue（#303・#311・#307・#308）で使う所から進める）：
 
-| 部品                                       | 今の実装                                | 後に回した理由                                                 |
-| ------------------------------------------ | --------------------------------------- | -------------------------------------------------------------- |
-| 入力の失敗の伝え方                         | `Field`・`Input` と `CardError`           | #306 の「入力に失敗したときの説明」が未確定。部品は形だけで、見た目は今のまま |
-| エラーの文の色                             | `CardError`                             | 色（警告の黄か失敗の赤か）が未確定                             |
-| Dialog の一覧の行                               | `.card-row`・`.card-rows`               | 選択とフォーカスの見せ方が未確定                               |
-| 状態の丸                                   | `.state-dot`                            | サイドバーの見出しと合わせて決める                             |
-| チェックボックス・小さいアイコンのボタン   | `.card-check`                       | 使う所が 1〜2 か所。増えたときに部品にする                     |
-| 右下の知らせ                               | `Notices.tsx`（`.card-notice`）         | 知らせは Esc で閉じる Dialog ではない。閉じる操作の形は未確定       |
-| サイドバーの帯・タブの行・境目             | `sidebar/`                              | 境目の見た目は #303 で決めた（`PaneBorder.stories.tsx`）。帯・タブの行は #311 |
+| 部品                                     | 今の実装                        | 後に回した理由                                                                |
+| ---------------------------------------- | ------------------------------- | ----------------------------------------------------------------------------- |
+| 入力の失敗の伝え方                       | `Field`・`Input` と `CardError` | #306 の「入力に失敗したときの説明」が未確定。部品は形だけで、見た目は今のまま |
+| エラーの文の色                           | `CardError`                     | 色（警告の黄か失敗の赤か）が未確定                                            |
+| Dialog の一覧の行                        | `.card-row`・`.card-rows`       | 選択とフォーカスの見せ方が未確定                                              |
+| 状態の丸                                 | `.state-dot`                    | サイドバーの見出しと合わせて決める                                            |
+| チェックボックス・小さいアイコンのボタン | `.card-check`                   | 使う所が 1〜2 か所。増えたときに部品にする                                    |
+| 右下の知らせ                             | `Notices.tsx`（`.card-notice`） | 知らせは Esc で閉じる Dialog ではない。閉じる操作の形は未確定                 |
+| サイドバーの帯・タブの行・境目           | `sidebar/`                      | 境目の見た目は #303 で決めた（`PaneBorder.stories.tsx`）。帯・タブの行は #311 |
 
 `tokens.css` の外の CSS（サイドバー・ツリー・ブラウザなど）は、まだパレット（`--gh-*`）を直に読む。その部品を直すときに、役割の名前に移す。
 
 ## 置き場
 
-| ファイル                                | 持つもの                                                                               |
-| --------------------------------------- | -------------------------------------------------------------------------------------- |
-| `ui/styles/theme.css`                   | パレット（生の色。GitHub Dark）。`--gh-*`                                              |
-| `ui/styles/tokens.css`                  | 役割の名前（色・状態・接続の状態・余白・字・角）。各値のすぐ上のコメントが説明          |
-| `ui/styles/tokens.ts`                   | `tokens.css` の読み取り（Storybook とテストが使う）                                    |
-| `ui/styles/Tokens.stories.tsx`          | `tokens.css` の名前・値・説明を並べる                                                  |
-| `ui/styles/tokens.test.ts`              | 下の「テストが見張ること」                                                             |
-| `ui/components/Button.tsx`・`button.css` | ボタン                                                                                |
-| `ui/components/Card.tsx`・`card.css`    | Dialog の枠（`ModalCard`）と、カードの中の部分（`CardBody`・`CardTitle`・`CardText`・`CardError`・`CardActions`） |
-| `ui/components/Field.tsx`               | 入力欄（`Field` がラベル、`Input` が 1 行の入力）                                       |
-| `ui/components/InlineInput.tsx`・`inline-input.css` | その場の入力欄（一覧の行の名前を、その行の中で変える）                         |
-| `ui/components/KeyHints.tsx`・`key-hints.css` | キー操作のヒント（`KeyHints`）と、キー 1 つ（`Kbd`）                            |
-| `ui/components/KeyFooter.tsx`           | Dialog の Key footer（共通フッタ）の中身（知らせ・今効く操作の行）                 |
+| ファイル                                            | 持つもの                                                                                                                |
+| --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `ui/styles/theme.css`                               | パレット（生の色。GitHub Dark）。`--gh-*`                                                                               |
+| `ui/styles/tokens.css`                              | 役割の名前（色・状態・接続の状態・余白・字・角）。各値のすぐ上のコメントが説明                                          |
+| `ui/styles/tokens.ts`                               | `tokens.css` の読み取り（Storybook とテストが使う）                                                                     |
+| `ui/styles/Tokens.stories.tsx`                      | `tokens.css` の名前・値・説明を並べる                                                                                   |
+| `ui/styles/tokens.test.ts`                          | 下の「テストが見張ること」                                                                                              |
+| `ui/components/Button.tsx`・`button.css`            | ボタン                                                                                                                  |
+| `ui/components/Card.tsx`・`card.css`                | Dialog の枠（`ModalCard`）と、カードの中の部分（`CardBody`・`CardTitle`・`CardText`・`CardError`・`CardActions`）       |
+| `ui/components/Field.tsx`                           | 入力欄（`Field` がラベル、`Input` が 1 行の入力）                                                                       |
+| `ui/components/ChoiceField.tsx`                     | 選択肢の欄（選択肢を横に並べ、各選択肢のキーを `Kbd` で出す。選択肢の数が変わる・多くなりうるものは `<select>` のまま） |
+| `ui/components/InlineInput.tsx`・`inline-input.css` | その場の入力欄（一覧の行の名前を、その行の中で変える）                                                                  |
+| `ui/components/KeyHints.tsx`・`key-hints.css`       | キー操作のヒント（`KeyHints`）と、キー 1 つ（`Kbd`）                                                                    |
+| `ui/components/KeyFooter.tsx`                       | Dialog の Key footer（共通フッタ）の中身（知らせ・今効く操作の行）                                                      |
 
 `theme.css` と `tokens.css` は、起動のとき `index.tsx` が読む（Storybook では `.storybook/preview.tsx`）。
 
@@ -69,12 +71,13 @@ Dialog と知らせの下のボタンは `Button` を使う（`button` に CSS �
 
 ### 色
 
-| 名前の頭        | 何に使うか                                                                                          |
-| --------------- | --------------------------------------------------------------------------------------------------- |
+| 名前の頭        | 何に使うか                                                                                                          |
+| --------------- | ------------------------------------------------------------------------------------------------------------------- |
 | `--color-`      | 地（`bg`・`surface`・`field`）、字（`text`・`text-strong`・`text-muted`・`text-dim`）、縁、主の操作（`accent`）、幕 |
-| `--shadow-`     | 後ろを触れたまま重ねるものの影                                                                      |
-| `--state-`      | 状態（下の「状態」）                                                                                |
-| `--connection-` | 接続の状態（状態の丸）                                                                              |
+| `--shadow-`     | 後ろを触れたまま重ねるものの影                                                                                      |
+| `--state-`      | 状態（下の「状態」）                                                                                                |
+| `--syntax-`     | コードの色付け（DB のタブの SQL の入力欄の予約語・文字列・数・コメント・型の名前、補完の候補の打った字と合った部分） |
+| `--connection-` | 接続の状態（状態の丸）                                                                                              |
 
 - Dialog の地（`--color-bg`）の上の本文は `--color-text`、カード（`--color-surface`）の中の字は `--color-text-strong`。
 - 補いの字（ラベル・説明・状態の文）は `--color-text-muted`。さらに退かせるもの（未接続）だけ `--color-text-dim`。
@@ -98,27 +101,27 @@ Dialog と知らせの下のボタンは `Button` を使う（`button` に CSS �
 
 状態は意味で決める。部品は、必要な状態だけを持つ（すべての状態を、どの部品にも足さない）。
 
-| 状態     | 意味                                               | 今の見せ方（値）                                                                 | 持つ部品（最初のセット）           |
-| -------- | -------------------------------------------------- | -------------------------------------------------------------------------------- | ---------------------------------- |
-| 通常     | 押せる・読める                                     | —                                                                                | ボタン                             |
-| hover    | 押せるものの上にポインタがある                     | 地を `--state-hover-bg` に（主ボタンは `--color-accent-hover`）。押せないときは変えない | ボタン                             |
-| フォーカス | キーの行き先                                     | キーボードで移ったときだけ（`:focus-visible`）枠 `--state-focus-ring`（太さ・間も `--state-focus-ring-*`）。入力欄は内側 1px の枠 | ボタン、Dialog の枠（focusSelf の Dialog そのものは枠を出さない） |
-| 選択     | 一覧の中で、操作の対象として選んでいる             | Dialog の一覧の行：地 `--state-selected-bg`、枠 `--state-selected-outline`、太字        | （後に回した Dialog の一覧の行）         |
-| 無効     | 今は押せない                                       | 濃さ `--state-disabled-opacity`、ポインタは矢印                                  | ボタン                             |
-| 処理中   | 押したことを処理している。終わるまで押せない       | 無効と同じ見た目に、`aria-busy`。字を「…しています」に変えるのは呼ぶ側           | ボタン（`busy`）                   |
-| 空       | 見せるものが無い                                   | 一覧の代わりに `.card-empty` の文                                                | （後に回した Dialog の一覧）             |
-| 成功     | 済んだ・できた                                     | `--state-success`                                                                | —                                  |
-| 警告     | 続けられるが気をつける                             | `--state-warning`                                                                | —                                  |
-| 失敗     | できなかった。壊す操作                             | `--state-danger`。ただし Dialog のエラーの文（`.card-error`）は今は警告の色（未確定）   | —                                  |
+| 状態       | 意味                                         | 今の見せ方（値）                                                                                                                  | 持つ部品（最初のセット）                                          |
+| ---------- | -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| 通常       | 押せる・読める                               | —                                                                                                                                 | ボタン                                                            |
+| hover      | 押せるものの上にポインタがある               | 地を `--state-hover-bg` に（主ボタンは `--color-accent-hover`）。押せないときは変えない                                           | ボタン                                                            |
+| フォーカス | キーの行き先                                 | キーボードで移ったときだけ（`:focus-visible`）枠 `--state-focus-ring`（太さ・間も `--state-focus-ring-*`）。入力欄は内側 1px の枠 | ボタン、Dialog の枠（focusSelf の Dialog そのものは枠を出さない） |
+| 選択       | 一覧の中で、操作の対象として選んでいる       | Dialog の一覧の行：地 `--state-selected-bg`、枠 `--state-selected-outline`、太字                                                  | （後に回した Dialog の一覧の行）                                  |
+| 無効       | 今は押せない                                 | 濃さ `--state-disabled-opacity`、ポインタは矢印                                                                                   | ボタン                                                            |
+| 処理中     | 押したことを処理している。終わるまで押せない | 無効と同じ見た目に、`aria-busy`。字を「…しています」に変えるのは呼ぶ側                                                            | ボタン（`busy`）                                                  |
+| 空         | 見せるものが無い                             | 一覧の代わりに `.card-empty` の文                                                                                                 | （後に回した Dialog の一覧）                                      |
+| 成功       | 済んだ・できた                               | `--state-success`                                                                                                                 | —                                                                 |
+| 警告       | 続けられるが気をつける                       | `--state-warning`                                                                                                                 | —                                                                 |
+| 失敗       | できなかった。壊す操作                       | `--state-danger`。ただし Dialog のエラーの文（`.card-error`）は今は警告の色（未確定）                                             | —                                                                 |
 
 同じ見た目に寄せてはいけない、別の意味のもの：
 
-| 意味       | 表すもの                         | 値                                                 |
-| ---------- | -------------------------------- | -------------------------------------------------- |
-| 所属マシン | どのマシンのワークスペース・タブか | `--machine-color`（マシンごと）                    |
-| 接続の状態 | マシンにつながっているか         | `--connection-up`・`--connection-pending`・`--connection-down`（状態の丸） |
-| フォーカス | キーの行き先                     | `--state-focus-ring`                               |
-| 選択       | 操作の対象として選んでいる行     | `--state-selected-*`                               |
+| 意味       | 表すもの                           | 値                                                                         |
+| ---------- | ---------------------------------- | -------------------------------------------------------------------------- |
+| 所属マシン | どのマシンのワークスペース・タブか | `--machine-color`（マシンごと）                                            |
+| 接続の状態 | マシンにつながっているか           | `--connection-up`・`--connection-pending`・`--connection-down`（状態の丸） |
+| フォーカス | キーの行き先                       | `--state-focus-ring`                                                       |
+| 選択       | 操作の対象として選んでいる行       | `--state-selected-*`                                                       |
 
 新しく作る所では、この 4 つを別の値で表す。今のサイドバー・ツリー・CHANGES には、フォーカスを接続の色やマシンの色で表す所がある（#306 の「フォーカス・選択・状態の意味」）。どれに寄せるかは未確定なので、変えていない。
 
@@ -183,34 +186,34 @@ Dialog と知らせの下のボタンは `Button` を使う（`button` に CSS �
 
 どれもアプリの Window そのもの（見本だけの作り直しではない）。Storybook では、外への頼みだけを偽物にして出す。
 
-| Dialog                                                   | 組み合わせ                                                         | Storybook                                       |
-| ---------------------------------------------------- | ------------------------------------------------------------------ | ----------------------------------------------- |
-| ワークスペースを閉じる確認（`main-window/workspaces/CloseWorkspaceCard.tsx`） | `focusSelf` の Dialog・見出しと本文・やめると主ボタン | `main-window/workspaces/CloseWorkspaceCard`     |
-| kisui を入れるかの確認（`main-window/sessions/InstallCard.tsx`） | `focusSelf` の Dialog・本文・前に失敗した理由・ボタン         | `main-window/sessions/InstallCard`              |
-| ファイルの転送を許すかの確認（`main-window/file-transfer/TransferDialog.tsx`） | `focusSelf` の Dialog・本文・許すと読まれるものの一覧（`.transfer-list`。項目を省かず、多いときは一覧の中だけがスクロールする。Tab で一覧にフォーカスを移すと、ブラウザのふつうのキーで動く）・許さないと主ボタン | `main-window/file-transfer/TransferDialog` |
-| 新しい版の知らせ（`main-window/notifications/UpdateBar.tsx`） | 右下の知らせ・本文・失敗の理由・処理中の主ボタン          | `main-window/notifications/UpdateBar`           |
+| Dialog                                                                         | 組み合わせ                                                                                                                                                                                                        | Storybook                                   |
+| ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| ワークスペースを閉じる確認（`main-window/workspaces/CloseWorkspaceCard.tsx`）  | `focusSelf` の Dialog・見出しと本文・やめると主ボタン                                                                                                                                                             | `main-window/workspaces/CloseWorkspaceCard` |
+| kisui を入れるかの確認（`main-window/sessions/InstallCard.tsx`）               | `focusSelf` の Dialog・本文・前に失敗した理由・ボタン                                                                                                                                                             | `main-window/sessions/InstallCard`          |
+| ファイルの転送を許すかの確認（`main-window/file-transfer/TransferDialog.tsx`） | `focusSelf` の Dialog・本文・許すと読まれるものの一覧（`.transfer-list`。項目を省かず、多いときは一覧の中だけがスクロールする。Tab で一覧にフォーカスを移すと、ブラウザのふつうのキーで動く）・許さないと主ボタン | `main-window/file-transfer/TransferDialog`  |
+| 新しい版の知らせ（`main-window/notifications/UpdateBar.tsx`）                  | 右下の知らせ・本文・失敗の理由・処理中の主ボタン                                                                                                                                                                  | `main-window/notifications/UpdateBar`       |
 
 ## #306 との対応
 
 #306（画面全体の点検と統一の方針）の項目と、ここでの扱い。#306 の本文は変えていない。点検の結果と、未確定の項目の案は [ui-ux-review.md](ui-ux-review.md)。
 
-| #306 の項目                              | #306 での状態 | ここでの扱い                                                                                                    |
-| ---------------------------------------- | ------------- | --------------------------------------------------------------------------------------------------------------- |
-| 基本操作は共通フッタ、詳しくは `?`       | 合意済み      | #306 で実装した。#487 で、今効く操作を全部共通フッタに出す決まりに変えた（上の「共通フッタ」）。`KeyFooter` にボタンの並びは置かない（閉じるだけのボタンは置かない）                      |
-| 同じ入力エラーの色（黄と赤）             | 未確定        | 警告（`--state-warning`）と失敗（`--state-danger`）を別の名前にした。名前のエラーは、どこでも警告の色にそろった。`.card-error` と内蔵ブラウザの入力欄は今のまま（ui-ux-review.md の案 B） |
-| 同じワークスペースを閉じる手順           | 未合意        | 変えていない。`CloseWorkspaceCard` は今の手順のまま、組み合わせの例として出すだけ                                |
-| フォーカス・選択・状態の意味             | 未確定        | 4 つの意味（所属マシン・接続の状態・フォーカス・選択）を分けると決め、値の名前を分けた。サイドバー・ツリー・CHANGES の見え方は変えていない |
-| Pane border のつかみ方と反応                     | 未確定        | 扱わない（#303）                                                                                               |
-| 入力に失敗したときの説明                 | 未確定        | 扱わない。入力欄は後に回した                                                                                    |
-| 同じ行操作・利用不能操作の伝え方         | 未確定        | ボタンの「無効」と「処理中」の見せ方だけ決めた（今の Dialog のボタンと同じ）。隠すか、理由を出すかの決まりは未確定（サイドバーは隠す） |
-| 同じ名前変更操作のキー                   | 未合意        | 変えていない。`Button` はキーを足さない                                                                         |
-| ヒントと詳細ヘルプ                       | 合意済み（フッタと `?`） | ヒントの見た目を `KeyHints` に、Dialog の Key footer を `KeyFooter` にそろえた。文のまま残るヒントは ui-ux-review.md の案 G |
+| #306 の項目                        | #306 での状態            | ここでの扱い                                                                                                                                                                              |
+| ---------------------------------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 基本操作は共通フッタ、詳しくは `?` | 合意済み                 | #306 で実装した。#487 で、今効く操作を全部共通フッタに出す決まりに変えた（上の「共通フッタ」）。`KeyFooter` にボタンの並びは置かない（閉じるだけのボタンは置かない）                      |
+| 同じ入力エラーの色（黄と赤）       | 未確定                   | 警告（`--state-warning`）と失敗（`--state-danger`）を別の名前にした。名前のエラーは、どこでも警告の色にそろった。`.card-error` と内蔵ブラウザの入力欄は今のまま（ui-ux-review.md の案 B） |
+| 同じワークスペースを閉じる手順     | 未合意                   | 変えていない。`CloseWorkspaceCard` は今の手順のまま、組み合わせの例として出すだけ                                                                                                         |
+| フォーカス・選択・状態の意味       | 未確定                   | 4 つの意味（所属マシン・接続の状態・フォーカス・選択）を分けると決め、値の名前を分けた。サイドバー・ツリー・CHANGES の見え方は変えていない                                                |
+| Pane border のつかみ方と反応       | 未確定                   | 扱わない（#303）                                                                                                                                                                          |
+| 入力に失敗したときの説明           | 未確定                   | 扱わない。入力欄は後に回した                                                                                                                                                              |
+| 同じ行操作・利用不能操作の伝え方   | 未確定                   | ボタンの「無効」と「処理中」の見せ方だけ決めた（今の Dialog のボタンと同じ）。隠すか、理由を出すかの決まりは未確定（サイドバーは隠す）                                                    |
+| 同じ名前変更操作のキー             | 未合意                   | 変えていない。`Button` はキーを足さない                                                                                                                                                   |
+| ヒントと詳細ヘルプ                 | 合意済み（フッタと `?`） | ヒントの見た目を `KeyHints` に、Dialog の Key footer を `KeyFooter` にそろえた。文のまま残るヒントは ui-ux-review.md の案 G                                                               |
 
 ## テストが見張ること
 
-| テスト                              | 見張ること                                                                                                     |
-| ----------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `ui/gui/src/ui/styles/tokens.test.ts`  | `tokens.css` のどの値にも説明と見出しがあり、名前が重ならず、読む名前がある。`card.css`・`button.css` が色を直に書かず、パレットを直に読まず、無い名前を読まない |
-| `ui/gui/src/ui/components/cardHeight.test.ts` | Dialog の高さの決め方（上の「Dialog の枠」の「高さ」）。中身の段の `flex-basis` が `auto` で、Dialog の高さを書き替える CSS が Workspace switcher のほかに無い。`status` の段が動かず、できなかった理由（`CardError`）を `status` に渡している |
-| `ui/gui/src/ui/main-window/cssOrder.test.ts` | メインウィンドウの CSS の並び（`button.css` を足した）                                                  |
+| テスト                                                                                                                                                                                                                    | 見張ること                                                                                                                                                                                                                                                  |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ui/gui/src/ui/styles/tokens.test.ts`                                                                                                                                                                                     | `tokens.css` のどの値にも説明と見出しがあり、名前が重ならず、読む名前がある。`card.css`・`button.css` が色を直に書かず、パレットを直に読まず、無い名前を読まない                                                                                            |
+| `ui/gui/src/ui/components/cardHeight.test.ts`                                                                                                                                                                             | Dialog の高さの決め方（上の「Dialog の枠」の「高さ」）。中身の段の `flex-basis` が `auto` で、Dialog の高さを書き替える CSS が Workspace switcher のほかに無い。`status` の段が動かず、できなかった理由（`CardError`）を `status` に渡している              |
+| `ui/gui/src/ui/main-window/cssOrder.test.ts`                                                                                                                                                                              | メインウィンドウの CSS の並び（`button.css` を足した）                                                                                                                                                                                                      |
 | `ui/gui/src/features/commands/placeKeys.test.ts`・`ui/gui/src/ui/main-window/workspaces/switcherKey.test.ts`・`ui/gui/src/ui/main-window/tab-window/dbWindowKey.test.ts`・`ui/gui/src/features/db/connectionForm.test.ts` | 共通フッタの中身（`switcherFooter`・`dbWindowFooter`・`dbPickerFooter`。前の決まりの Dialog は `basicHints`）。Key footer に出す項目と `?` の一覧の表のキーを、その状態の Dialog のキーの判定が受けること。表の操作が、どこかの状態で Key footer に出ること |

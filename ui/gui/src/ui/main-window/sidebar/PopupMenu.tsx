@@ -6,10 +6,10 @@ import { popupMenuKey } from "./popupMenuKey.ts";
 
 /**
  * 右クリックのメニュー（マシンの見出し・Workspace band）。開いたら最初の項目にキーを向ける。
- * 項目を選ぶ・メニューの外を押す・Esc・スクロール・Dialog が見えなくなる、のどれかで閉じる。
+ * 項目を選ぶ・メニューの外を押す・Esc・スクロール（anchor があるときを除く）・Dialog が見えなくなる、のどれかで閉じる。
  * note があれば、項目の下に理由などを出す。
  * 項目に key（字）があれば、右端に Kbd で出し、メニューが開いている間はその字でも決められる（大文字と小文字は別）。
- * anchor を渡すと、その要素のすぐ下に、右端をそろえて出す（x・y は使わない。Workspace switcher の「+」）。anchor を押しても閉じない（押したほうが、開け閉めを決める）。
+ * anchor を渡すと、その要素のすぐ下に、右端をそろえて出す（x・y は使わない。Workspace switcher の「+」）。anchor を押しても閉じない（押したほうが、開け閉めを決める）。anchor があるときは、スクロールしても閉じず、anchor のすぐ下に置き直す。
  * Dialog の中に出すときは、呼んだ側が Dialog の中に置く（document.body に足すと、showModal した Dialog の下に隠れる）。
  */
 export function PopupMenu(props: {
@@ -64,7 +64,6 @@ export function PopupMenu(props: {
     window.addEventListener("keydown", key, true);
     window.addEventListener("blur", close);
     window.addEventListener("resize", close);
-    window.addEventListener("scroll", close, true);
     // 画面の端ではみ出す分だけ、左・上にずらす（anchor があれば、その下に右端をそろえる）
     const place = () => {
       const r = el.getBoundingClientRect();
@@ -75,6 +74,10 @@ export function PopupMenu(props: {
       el.style.top = `${Math.max(0, Math.min(y, window.innerHeight - r.height))}px`;
     };
     place();
+    // スクロールしたら閉じる。ただし anchor があるときは閉じず、anchor の動きに合わせて置き直す
+    // （開いた直後に、Workspace switcher の一覧が選んだ行を見せるためにスクロールする。それで閉じると、メニューがすぐ消える）
+    const scrolled = () => (props.anchor ? place() : close());
+    window.addEventListener("scroll", scrolled, true);
     // Dialog を開く（showModal）のと同じ描画で出すときは、Dialog の中の並びが決まってから置き直す
     const frame = props.anchor ? requestAnimationFrame(place) : undefined;
     el.querySelector<HTMLElement>("[role=menuitem]:not(:disabled)")?.focus();
@@ -85,7 +88,7 @@ export function PopupMenu(props: {
       window.removeEventListener("keydown", key, true);
       window.removeEventListener("blur", close);
       window.removeEventListener("resize", close);
-      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("scroll", scrolled, true);
     });
   });
   const choose = (run: () => void) => () => {

@@ -104,7 +104,6 @@ function setup(
     down?: string[];
     zoomed?: boolean;
     onePane?: boolean;
-    previous?: boolean;
     rows?: Row[];
   } = {},
 ) {
@@ -114,10 +113,6 @@ function setup(
     activatePane: (id: string) => {
       calls.push(["activatePane", id]);
       return id !== "gone";
-    },
-    focusPrevious: () => {
-      calls.push(["focusPrevious"]);
-      return opts.previous !== false;
     },
     swap: (dir: string, pane: string) => {
       calls.push(["swap", dir, pane]);
@@ -204,7 +199,6 @@ describe("kisui pane focus・swap・zoom・resize の受け持ち", () => {
     const { table } = setup();
     assert.deepEqual(Object.keys(table).sort(), [
       "pane.focus",
-      "pane.last",
       "pane.resize",
       "pane.swap",
       "pane.zoom",
@@ -337,38 +331,6 @@ describe("kisui pane focus", () => {
     } finally {
       panesOf[LOCAL].pop();
     }
-  });
-});
-
-describe("kisui pane focus --last", () => {
-  it("頼んだ Pane の Tab で、1 つ前の Pane に戻り、その Tab を表示する", async () => {
-    const { run, calls } = setup();
-    assert.deepEqual(await run("pane.last", {}), { moved: true });
-    assert.deepEqual(calls, [
-      ["focusPrevious"],
-      ["show", "gaaaaaaaaaa", "term"],
-    ]);
-  });
-
-  it("1 つ前の Pane が無ければ、何も動かさない", async () => {
-    const { run, calls } = setup({ previous: false });
-    assert.deepEqual(await run("pane.last", {}), { moved: false });
-    assert.deepEqual(calls, [["focusPrevious"]]);
-  });
-
-  it("隠している間は断る", async () => {
-    const { run } = setup({ zoomed: true });
-    const e = await refusal(() => run("pane.last", {}));
-    assert.ok(e.message.includes("kisui pane zoom"));
-  });
-
-  it("許していないリモートの Machine の Pane は、キーがその Machine の Terminal tab に向いているときだけ", async () => {
-    const off = setup();
-    await refusal(() => off.run("pane.last", {}, "dev-vm", "wdev"));
-    const on = setup({ rows: rowsOn(termKey("dev-vm", "wdev")) });
-    assert.deepEqual(await on.run("pane.last", {}, "dev-vm", "wdev"), {
-      moved: true,
-    });
   });
 });
 

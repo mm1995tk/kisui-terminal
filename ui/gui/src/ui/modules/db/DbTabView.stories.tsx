@@ -16,7 +16,12 @@ import {
   type DbRun,
   type RunInto,
 } from "../../../features/db/results.ts";
-import type { DbQueryResult } from "../../../infrastructure/rpc/protocol.ts";
+import type {
+  DbCatalog,
+  DbQueryResult,
+} from "../../../infrastructure/rpc/protocol.ts";
+import { EditorView } from "@codemirror/view";
+import { openCompletion } from "./SqlEditor.tsx";
 import { DbTabView } from "./DbTabView.tsx";
 
 /** 文 sql の見本の結果（n は何番目に実行したか）。 */
@@ -38,8 +43,46 @@ function sampleResult(sql: string, n: number): DbQueryResult {
   };
 }
 
+/** 補完（#682）の見本のスキーマの一覧（サイドバーの木が読む db.schema の答えと同じ形）。 */
+const CATALOG: DbCatalog = {
+  schemas: [
+    {
+      name: "public",
+      tables: [
+        {
+          name: "orders",
+          kind: "table",
+          columns: [
+            { name: "id", type: "int4" },
+            { name: "user_id", type: "int4" },
+            { name: "total", type: "numeric(10,2)" },
+            { name: "ordered_at", type: "timestamptz" },
+          ],
+        },
+        {
+          name: "users",
+          kind: "table",
+          columns: [
+            { name: "id", type: "int4" },
+            { name: "name", type: "text" },
+            { name: "email", type: "text" },
+            { name: "created_at", type: "timestamptz" },
+          ],
+        },
+      ],
+    },
+  ],
+  defaultSchema: "public",
+  truncated: false,
+};
+
 /** 文を `;` で分けて実行する見本の DB のタブ。`fail` を含む文は失敗し、後の文は実行しない。 */
-function Demo(props: { sql: string; first?: readonly string[] }): JSX.Element {
+function Demo(props: {
+  sql: string;
+  first?: readonly string[];
+  /** 補完の材料のスキーマの一覧を渡すか（#682） */
+  schema?: boolean;
+}): JSX.Element {
   const [sql, setSql] = createSignal(props.sql);
   const [run, setRun] = createSignal<DbRun>(EMPTY_RUN);
   let count = 0;
@@ -105,6 +148,11 @@ function Demo(props: { sql: string; first?: readonly string[] }): JSX.Element {
         }
         onCloseResult={(tab) => setRun((r) => closeTab(r, tab))}
         onKeepResult={(tab) => setRun((r) => keepTab(r, tab))}
+        completion={
+          props.schema
+            ? { dialect: "postgres", catalog: CATALOG, defaultSchema: "public" }
+            : { dialect: "postgres" }
+        }
         structure={undefined}
         onView={fn()}
       />
@@ -143,5 +191,59 @@ export const Statements: Story = {
   args: {
     sql: "select 1;\nselect 2;\nselect 3",
     first: ["select * from users", "select * from orders"],
+  },
+};
+
+/**
+ * 入力欄の SQL のカーソルを end（無ければ末尾）に置いて、Completion list を開く（#682）。
+ * アプリでは打つと自動で開く。見本では打たずに、開いた姿を見せる。
+ */
+async function openList(canvas: HTMLElement, end?: number) {
+  await new Promise((r) => setTimeout(r, 100));
+  const content = canvas.querySelector(".cm-content");
+  const view = content && EditorView.findFromDOM(content as HTMLElement);
+  if (!view) throw new Error("SQL の入力欄が無い");
+  const pos = end ?? view.state.doc.length;
+  view.dispatch({ selection: { anchor: pos } });
+  openCompletion(view);
+  await new Promise((r) => setTimeout(r, 100));
+  if (!canvas.ownerDocument.querySelector(".cm-tooltip-autocomplete"))
+    throw new Error("Completion list が出ていない");
+}
+
+/**
+ * Completion list（#682）。打った字で始まる予約語・テーブル名・列名を、カーソルの下に出す。候補の右は種類、打った部分は青い太字。
+ * 一覧の下に効くキー（Tab select・Esc close）。↑ ↓ で選び、Tab で決める（Enter は改行）。
+ */
+export const Completion: Story = {
+  args: { sql: "select * from orders where o", schema: true },
+  play: async ({ canvasElement }) => openList(canvasElement),
+};
+
+/** 別名の後ろ（`o.`）では、そのテーブル（orders）の列だけを出す。 */
+export const CompletionAfterAlias: Story = {
+  args: {
+    sql: "select o.\nfrom orders o\njoin users u on u.id = o.user_id",
+    schema: true,
+  },
+  play: async ({ canvasElement }) => openList(canvasElement, 9),
+};
+
+/** 色付け（#682）：予約語・文字列・数・コメント・型の名前。 */
+export const Highlight: Story = {
+  args: {
+    sql: [
+      "-- 先月の注文の多い利用者",
+      "select u.name, count(*) as n, sum(o.total)::numeric(10, 2) as total",
+      "from orders o",
+      "join users u on u.id = o.user_id",
+      "where o.ordered_at >= now() - interval '1 month'",
+      "  and u.email like '%@example.com' /* 社内の人 */",
+      "  and u.deleted_at is null and true",
+      "group by u.name",
+      "order by n desc",
+      "limit 20",
+    ].join("\n"),
+    schema: true,
   },
 };

@@ -36,34 +36,18 @@ func paneDirOf(f flags) (dir string, ok bool) {
 // steps of 2% are the whole width of the split).
 const maxResizeSteps = 50
 
-// runPaneFocus is "kisui pane focus [--machine <machine>] <name|id>" and
-// "kisui pane focus --last": the window shows the tab of the pane and turns the
-// keys to the pane; with --last, it turns them to the pane that had them before
-// in the tab of the pane that asks (the key "Go to the previous pane").
+// runPaneFocus is "kisui pane focus [--machine <machine>] <name|id>": the
+// window shows the tab of the pane and turns the keys to the pane.
 func runPaneFocus(args []string) int {
 	usage := i18n.T("pane.focus.usage")
 	if isHelp(args) {
 		fmt.Println(usage)
 		return 0
 	}
-	f, ok := parseFlags(args, []string{"--machine"}, []string{"--last"})
-	_, hasMachine := f.value["--machine"]
-	last := f.on["--last"]
-	if !ok || (last && (hasMachine || len(f.rest) != 0)) || (!last && (len(f.rest) != 1 || f.rest[0] == "")) {
+	f, ok := parseFlags(args, []string{"--machine"}, nil)
+	if !ok || len(f.rest) != 1 || f.rest[0] == "" {
 		fmt.Fprintln(os.Stderr, usage)
 		return 2
-	}
-	if last {
-		var out struct {
-			Moved bool `json:"moved"`
-		}
-		if code := windowRun("pane focus", "pane.last", nil, &out); code != 0 {
-			return code
-		}
-		if !out.Moved { // the key does nothing either
-			fmt.Fprintln(os.Stderr, i18n.T("pane.focus.nolast"))
-		}
-		return 0
 	}
 	return windowRun("pane focus", "pane.focus", paneArgs(f, nil), nil)
 }

@@ -4,7 +4,8 @@ name: Firefox の拡張機能を AMO に出す
 # 手順と前提は docs/browser-extension.md の「addons.mozilla.org（AMO）」。
 #
 # - きっかけ：workflow_dispatch だけ。ふだんは開発の VM の release-gate（AGENTS.md の「リリース」）が、診断を終えた
-#   main のコミットを入力 ref で渡して毎日起動する（gh workflow run amo.yml -f ref=<コミット>。ref が空なら main の最新）。
+#   main のコミットを入力 ref で渡して毎日起動する（gh workflow run amo.yml -f ref=<コミット>）。
+#   ref は diagnosed ブランチの上のもの（診断を終えたもの）に限る。
 #   main への push では出さない（診断の前のコードを利用者の手元に届けないため）。
 #   extension/manifest.json の version が AMO で公開中の版と違うときだけ出す。同じなら何もしない。
 #   main 以外のブランチのワークフローでは動かさず、ref も main の上のコミットに限る（レビューを通っていないコードを出さないため）。
@@ -25,9 +26,9 @@ on:
   workflow_dispatch:
     inputs:
       ref:
-        description: "出すコミット（main の上のもの）。空なら main の最新"
+        description: "出すコミット（main と diagnosed ブランチの上のもの。診断を終えたコミットだけを出せる）"
         type: string
-        default: ""
+        required: true
 
 permissions:
   contents: read
@@ -60,12 +61,21 @@ jobs:
         env:
           REF: ${{ inputs.ref }}
         run: |
-          if ! sha=$(git rev-parse --verify --quiet "${REF:-HEAD}^{commit}"); then
+          if [ -z "$REF" ]; then
+            echo "::error::入力 ref に出すコミットを渡してください。診断（release-gate）を終えたコミットだけを出せます。急ぐときは release-gate の朝を回してください"
+            exit 1
+          fi
+          if ! sha=$(git rev-parse --verify --quiet "$REF^{commit}"); then
             echo "::error::コミット $REF が見つかりません"
             exit 1
           fi
           if ! git merge-base --is-ancestor "$sha" origin/main; then
             echo "::error::$sha は main の上のコミットではありません"
+            exit 1
+          fi
+          # 脆弱性診断（skill release-gate）を終えたコミットだけを出す。diagnosed は release-gate だけが進める
+          if ! git merge-base --is-ancestor "$sha" origin/diagnosed; then
+            echo "::error::$sha はまだ脆弱性診断を終えていません（diagnosed ブランチに含まれていない）。release-gate の朝を回してください"
             exit 1
           fi
           git checkout --quiet --detach "$sha"

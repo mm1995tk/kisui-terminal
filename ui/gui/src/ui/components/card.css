@@ -194,6 +194,48 @@
   outline: 1px solid var(--state-focus-ring);
   outline-offset: -1px;
 }
+/* 選択肢を横に並べた欄（ChoiceField.tsx）。枠はキーがあるとき（:focus-visible でなく :focus。クリックでも渡る）青い縁 */
+.card-choice {
+  display: flex;
+  align-self: flex-start;
+  max-width: 100%;
+  flex-wrap: wrap;
+  gap: var(--space-6);
+  padding: var(--space-4);
+  border: 1px solid var(--card-field-border);
+  border-radius: var(--radius-8);
+  background: var(--card-field-bg);
+  color: var(--card-text);
+  font-size: var(--text-input);
+}
+.card-choice:focus {
+  outline: 1px solid var(--state-focus-ring);
+  outline-offset: -1px;
+}
+.card-choice-option {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-8);
+  padding: var(--space-6) var(--space-12);
+  border: 1px solid transparent;
+  border-radius: var(--radius-8);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.card-choice-option[aria-checked="true"] {
+  border-color: var(--state-selected-outline);
+  background: var(--state-selected-bg);
+}
+.card-choice-option:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.card-choice-description {
+  color: var(--card-muted);
+  font-size: var(--text-caption);
+}
 .card-check {
   display: flex;
   align-items: center;

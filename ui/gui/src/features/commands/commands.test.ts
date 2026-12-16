@@ -144,7 +144,6 @@ describe("コマンドの表", () => {
   it("キーの定義の、docs/key-design.md の表のとおりの並び（#51 のキーはまだ無い。#93 は場所のキーで、ここには足さない）", () => {
     const rows = helpRows(MAC).map((r) => r.path.join(" "));
     assert.deepEqual(rows, [
-      "Tab",
       "w",
       "t",
       "n",
@@ -234,7 +233,7 @@ describe("コマンドの表", () => {
     }
   });
 
-  it("ペインの操作のグループ（旧 p）は木に無い（#457。ターミナルのタブの Dialog がする）。直前のペインへ戻る Tab は 1 段目に残る（h j k l は #597 で外した）", () => {
+  it("ペインの操作のグループ（旧 p）は木に無い（#457。ターミナルのタブの Dialog がする）。h j k l も木に無い（#597 で外した）", () => {
     assert.equal(childrenAt(["p"]), undefined);
     for (const mac of [MAC, LINUX]) {
       const r = press(mac, [LEADER_KEY(mac), key("p"), key("x")]);
@@ -257,9 +256,8 @@ describe("コマンドの表", () => {
       "pane.resize",
     ])
       assert.equal(inTree.has(id as Command["id"]), false, id);
-    // 隣のペインへ移る h j k l は木に無い（#597）。直前のペインへ戻る Tab だけが残る
+    // 隣のペインへ移る h j k l は木に無い（#597）
     assert.equal(inTree.has("pane.focus"), false);
-    assert.ok(inTree.has("pane.last"));
   });
 
   it("木の外の操作のうち Shortcut があるものは、`?` の一覧の最後に、見出しの行を付けて並ぶ", () => {
@@ -325,9 +323,12 @@ describe("リーダー", () => {
     });
 
     it(`${os}：続けて押せる葉は、行ってもリーダーを出ない`, () => {
-      const r = press(mac, [L, key("Tab"), key("Tab")]);
-      assert.deepEqual(r.runs, [{ id: "pane.last" }, { id: "pane.last" }]);
-      assert.deepEqual(r.state.leader, []);
+      const r = press(mac, [L, key("v"), key("-"), key("-")]);
+      assert.deepEqual(r.runs, [
+        { id: "scale", arg: "out" },
+        { id: "scale", arg: "out" },
+      ]);
+      assert.deepEqual(r.state.leader, ["v"]);
       // 続けて押せない葉は出る
       assert.equal(press(mac, [L, key("y")]).state.leader, null);
     });
@@ -770,10 +771,10 @@ describe("リーダーの案内（menuRows）", () => {
       assert.equal(ids(LEADER).includes(id), false, id);
   });
 
-  it("リーダーの 1 段目に h j k l は無い（#597）。Tab が先頭に残る", () => {
+  it("リーダーの 1 段目に h j k l は無い（#597）。Tab も無い", () => {
     const rows = (path: string[]) =>
       menuRows(path, LINUX).map((r) => [r.keys, r.label]);
-    assert.deepEqual(rows([]).slice(0, 1), [["Tab", T("leader.pane.last")]]);
+    assert.ok(!rows([]).some((r) => r[0] === "Tab"));
     for (const k of ["h", "j", "k", "l"])
       assert.equal(press(LINUX, [LEADER_KEY(LINUX), key(k)]).runs.length, 0, k);
     // 旧 p のグループ（分ける・入れ替える向き）は無い（#457）
@@ -794,9 +795,7 @@ describe("リーダーの案内（menuRows）", () => {
         .map((r) => [...p, r.keys].join(" "));
       for (const m of menu) assert.ok(paths.includes(m), m);
     }
-    assert.deepEqual(press(LINUX, [LEADER_KEY(LINUX), key("Tab")]).runs, [
-      { id: "pane.last" },
-    ]);
+    assert.equal(press(LINUX, [LEADER_KEY(LINUX), key("Tab")]).runs.length, 0);
   });
 
   it("t は、Workspace switcher を、右のタブの列にキーを置いて開く葉（#454）。後に押したキーは、リーダーでは受けない", () => {

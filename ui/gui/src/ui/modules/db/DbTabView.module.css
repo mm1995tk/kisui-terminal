@@ -49,14 +49,15 @@
   white-space: nowrap;
 }
 
-/* SQL の入力欄。高さはつまみで変えられる（結果の表が残りを使う） */
+/* SQL の入力欄（SqlEditor.tsx。CodeMirror のエディタを包む。#682）。高さはつまみで変えられる（結果の表が残りを使う）。
+   字の色付けと Completion list の見た目は SqlEditor.tsx の theme */
 .sql {
   flex: none;
   height: 160px;
   min-height: 64px;
   max-height: 70%;
   resize: vertical;
-  padding: var(--space-8);
+  overflow: hidden;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-6);
   background: var(--color-field);
@@ -66,7 +67,7 @@
   line-height: var(--leading-text);
   tab-size: 4;
 }
-.sql:focus-visible {
+.sql:focus-within {
   outline: var(--state-focus-ring-width) solid var(--state-focus-ring);
   outline-offset: var(--state-focus-ring-offset);
 }

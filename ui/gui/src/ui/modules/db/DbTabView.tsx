@@ -59,7 +59,10 @@ import {
   type CellPos,
   type CellRange,
 } from "../../../features/db/selection.ts";
+import type { SqlCompletionSource } from "../../../features/db/sqlCompletion.ts";
 import { Button } from "../../components/Button.tsx";
+import type { EditorView } from "@codemirror/view";
+import { SqlEditor } from "./SqlEditor.tsx";
 import styles from "./DbTabView.module.css";
 
 /** DB のタブの画面。 */
@@ -102,19 +105,26 @@ export function DbTabView(props: {
   onView: (view: DbResultView) => void;
   /** この接続で今強めている権限の字（#383。「誰の権限を、何に、残りどれだけ」。強めていなければ空か、渡さない） */
   elevated?: readonly string[];
+  /**
+   * SQL の入力欄の補完（#682）の材料：方言と、サイドバーの木が読んだスキーマの一覧。渡さなければ PostgreSQL の予約語だけを出す
+   */
+  completion?: SqlCompletionSource;
   /** SQL の入力欄にキーを向ける関数を受け取る（消えるときは undefined） */
   focusRef?: (f: (() => void) | undefined) => void;
 }): JSX.Element {
-  let input!: HTMLTextAreaElement;
+  /** SQL の入力欄（CodeMirror のエディタ。#682） */
+  let editor: EditorView | undefined;
   /** 結果の場所（結果のタブの列・切り替え・表） */
   let data!: HTMLDivElement;
-  props.focusRef?.(() => input.focus());
+  props.focusRef?.(() => editor?.focus());
   onCleanup(() => props.focusRef?.(undefined));
   const runKey = () => (props.mac ? "Cmd+Enter" : "Ctrl+Enter");
 
   /** 入力欄で選んでいる部分か、選んでいなければカーソルのある文を実行する（#375）。結果は into の先に出す（#404） */
   function runSelected(into: RunInto = "active") {
-    props.onRun(input.value, input.selectionStart, input.selectionEnd, into);
+    if (!editor) return;
+    const sel = editor.state.selection.main;
+    props.onRun(editor.state.doc.toString(), sel.from, sel.to, into);
   }
 
   function onKeyDown(e: KeyboardEvent) {
@@ -165,7 +175,7 @@ export function DbTabView(props: {
           const fromGone = !mark.from?.isConnected;
           const move = lost ? fromGone : mark.kind === "tab" && a === mark.from;
           if (!move) return;
-          if (!data.isConnected || !focusSelectedTab(data)) input.focus();
+          if (!data.isConnected || !focusSelectedTab(data)) editor?.focus();
         });
       },
       { defer: true },
@@ -207,16 +217,14 @@ export function DbTabView(props: {
             <Button onClick={props.onCancel}>{T("db.view.cancel")}</Button>
           </Show>
         </div>
-        <textarea
-          ref={input}
+        <SqlEditor
+          ref={(v) => (editor = v)}
           class={styles.sql}
           value={props.sql}
-          spellcheck={false}
-          autocapitalize="off"
-          autocomplete="off"
-          aria-label={T("db.view.sql")}
+          source={props.completion ?? { dialect: "postgres" }}
+          ariaLabel={T("db.view.sql")}
           placeholder={T("db.view.placeholder", { key: runKey() })}
-          onInput={(e) => props.onSql(e.currentTarget.value)}
+          onInput={props.onSql}
           onKeyDown={onKeyDown}
         />
         <div

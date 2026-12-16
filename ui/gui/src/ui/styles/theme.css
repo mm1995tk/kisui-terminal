@@ -25,6 +25,12 @@
   --gh-red: #f85149;
   --gh-red-soft: #ff7b72;
   --gh-purple: #bc8cff; /* Mark（エージェントが shj mark で行に付ける「後で見て」の印）。shj の GithubDark の Mark と同じ */
+  /* コードの色付け（GitHub Dark の構文の色。DB のタブの SQL の入力欄。#682） */
+  --gh-syntax-keyword: #ff7b72;
+  --gh-syntax-string: #a5d6ff;
+  --gh-syntax-number: #79c0ff;
+  --gh-syntax-comment: #8b949e;
+  --gh-syntax-type: #ffa657;
   /* ファイルエクスプローラのインデントの縦線。Pane border より明るくして見えるようにする */
   --gh-indent-guide: #484f58;
   /* 等幅の字。ターミナルと同じ並び（monoFont.ts の MONO_FONT_FAMILY。monoFont.test.ts が同じか確かめる）。

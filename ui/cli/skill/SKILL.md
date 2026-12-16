@@ -130,15 +130,12 @@ Close a pane of this machine, pointed at by its name or id. What runs in it ends
 kisui pane close worker
 ```
 
-### kisui pane focus [--machine <machine>] <name|id>|--last
+### kisui pane focus [--machine <machine>] <name|id>
 
 Show the tab of a pane and turn the keys of the window to that pane (pointed at by its name or id, among the panes you can reach). It takes the focus of the user, so use it only when the user asks to see that pane. Without `--machine` it is a pane of this machine. It is the key `Go to the pane ...`, but you point at the pane instead of a direction.
 
-`kisui pane focus --last` turns the keys back to the pane that had them before, in the tab of the pane you run in (the key `Go to the previous pane`), and shows that tab. It takes no pane and no `--machine`, and prints a note, and exits with 0, when the tab has no previous pane.
-
 ```sh
 kisui pane focus reviewer
-kisui pane focus --last
 ```
 
 ### kisui pane swap [--machine <machine>] <name|id> --right|--down|--left|--up

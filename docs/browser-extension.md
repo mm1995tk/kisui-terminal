@@ -93,7 +93,7 @@ CI では触らず、オーナーが AMO の画面で直す（下の「ストア
 ### addons.mozilla.org（AMO）
 
 開発の VM の release-gate（`AGENTS.md` の「リリース」）が毎日、診断を終えた `main` のコミットを入力 `ref` で渡して
-`.github/workflows/amo.yml` を起動する（手でも `gh workflow run amo.yml --ref main [-f ref=<コミット>]` で起動できる）。
+`.github/workflows/amo.yml` を起動する（手でも `gh workflow run amo.yml --ref main -f ref=<コミット>` で起動できる）。
 `main` への push では動かない。ワークフローは次のことをする。
 
 1. `extension/manifest.json` の `version` と、AMO で公開中の版（公開の API `https://addons.mozilla.org/api/v5/addons/addon/<id>/` の
@@ -103,7 +103,7 @@ CI では触らず、オーナーが AMO の画面で直す（下の「ストア
    `extension/release-notes.json` のその版のリリースノート（英語 `en-US` と日本語 `ja`）だけ。
 3. 審査は待たない。結果は AMO からメールで届く。
 
-`main` 以外のブランチのワークフローでは動かさず、`ref` も `main` の上のコミットに限る。PR では動かない。
+`main` 以外のブランチのワークフローでは動かさず、`ref` も `main` と `diagnosed`（診断を終えた位置）の上のコミットに限る。PR では動かない。
 
 審査待ちの版は公開中の版（`current_version`）に出ないので、審査が済む前にもう一度起動すると、
 同じ版をもう一度上げようとして公開のジョブが落ちる（AMO が同じ版を断る）。審査が済めば、次からは落ちない。

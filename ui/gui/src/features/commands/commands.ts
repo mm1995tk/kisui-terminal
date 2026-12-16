@@ -19,7 +19,6 @@ import {
 /** コマンドの名前。動きは run.ts の runCommand が持つ。 */
 export type CommandId =
   | "pane.focus"
-  | "pane.last"
   | "pane.split"
   | "pane.swap"
   | "pane.close"
@@ -352,14 +351,6 @@ const SHORTCUT_ONLY_BROWSER: Leaf[] = [
  * 文は i18n の表から引く（言語は起動時に決まるので、この木は言語を選んだあとに読み込む）。
  */
 export const LEADER: Node[] = [
-  leaf(
-    "Tab",
-    T("leader.pane.last"),
-    { id: "pane.last" },
-    {
-      repeat: true,
-    },
-  ),
   // Workspace switcher を開く。ワークスペースの操作（移る・作る・名前を変える・閉じる・並べ替える）は、この Dialog の中のキーでする（#296）
   leaf(
     "w",
