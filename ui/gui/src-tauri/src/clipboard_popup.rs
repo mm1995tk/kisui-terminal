@@ -100,7 +100,16 @@ pub fn start(app: &AppHandle) {
 
 /// Window を出す（無ければ作る）。メインスレッドで呼ぶ。
 fn show(app: &AppHandle) {
-    let w = match app.get_webview_window(LABEL) {
+    let existing = app.get_webview_window(LABEL);
+    // 前にいるアプリは、Window を作る前に覚える（初めて出すときは、Window を作ると kisui-terminal が前に出ることがあり、
+    // 作った後では kisui-terminal 自身を覚えてしまう）
+    let opening = existing
+        .as_ref()
+        .is_none_or(|w| !w.is_visible().unwrap_or(false));
+    if opening {
+        platform::remember_front_app();
+    }
+    let w = match existing {
         Some(w) => w,
         None => match create(app) {
             Ok(w) => w,
@@ -110,10 +119,8 @@ fn show(app: &AppHandle) {
             }
         },
     };
-    let visible = w.is_visible().unwrap_or(false);
-    if !visible {
+    if opening {
         app.state::<Popup>().opened();
-        platform::remember_front_app();
         place(&w);
         let _ = w.emit_to(LABEL, EVENT_SHOWN, ());
         let _ = w.show();
@@ -137,7 +144,8 @@ fn create(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         // 内蔵ブラウザのために tauri の feature `devtools` を入れている（#205）。kisui-terminal の画面では、release では使わせない
         .devtools(cfg!(debug_assertions))
         .visible(false)
-        .focused(true)
+        // 作るときにはフォーカスを取らない（取るとアプリが前に出る）。キーの Window にするのは `show` の `platform::focus`
+        .focused(false)
         .build()?;
     // macOS：画面の大きさを、tauri ではなく AppKit で Window に合わせる。カーソルのある画面に出すので、倍率の違う画面へ
     // 移ることがあり、tauri の当て直しでは大きさがずれる（main.rs の fill_window）
