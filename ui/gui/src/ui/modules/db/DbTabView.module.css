@@ -49,14 +49,14 @@
   white-space: nowrap;
 }
 
-/* SQL の入力欄（SqlEditor.tsx。CodeMirror のエディタを包む。#682）。高さはつまみで変えられる（結果の表が残りを使う）。
+/* SQL の入力欄（SqlEditor.tsx。CodeMirror のエディタを包む。#682）。高さは下の境目のつまみ（.sqlResizer）で変えられる
+   （結果の表が残りを使う）。
    字の色付けと Completion list の見た目は SqlEditor.tsx の theme */
 .sql {
   flex: none;
   height: 160px;
   min-height: 64px;
   max-height: 70%;
-  resize: vertical;
   overflow: hidden;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-6);
@@ -67,6 +67,29 @@
   line-height: var(--leading-text);
   tab-size: 4;
 }
+/* SQL の入力欄と結果の場所の境目のつまみ（DbTabView.tsx の SqlResizer）。上下の隙間（.query の gap）の上に重ね、
+   隙間の幅は変えない。乗せる・ドラッグしている間だけ、真ん中に線を出す（Pane border のつまみと同じ色） */
+.sqlResizer {
+  flex: none;
+  position: relative;
+  height: var(--space-8);
+  margin-block: calc(-1 * var(--space-8));
+  cursor: row-resize;
+  touch-action: none;
+}
+.sqlResizer::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: calc(50% - 1px);
+  height: 2px;
+  border-radius: 1px;
+}
+.sqlResizer:hover::after,
+.sqlResizer[data-dragging]::after {
+  background: var(--machine-color, var(--gh-accent-text));
+}
+
 .sql:focus-within {
   outline: var(--state-focus-ring-width) solid var(--state-focus-ring);
   outline-offset: var(--state-focus-ring-offset);

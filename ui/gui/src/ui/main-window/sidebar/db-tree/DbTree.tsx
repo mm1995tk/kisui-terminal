@@ -28,7 +28,7 @@ import {
   type TreeRow,
   type TreeStep,
 } from "../../../../features/db/tree.ts";
-import { Kbd } from "../../../components/KeyHints.tsx";
+import { Kbd, KeyHints } from "../../../components/KeyHints.tsx";
 import { DbSchemaPicker, schemaOptionLabel } from "./DbSchemaPicker.tsx";
 import styles from "./DbTree.module.css";
 
@@ -319,6 +319,17 @@ export function DbTree(props: DbTreeProps): JSX.Element {
           </>
         )}
       </Show>
+      {/* 木にキーがある間だけ出す（CSS）。次に押せるキー、特に入力欄へ戻る Esc を、覚えていなくても見えるように */}
+      <div class={styles.keys}>
+        <KeyHints
+          items={[
+            { keys: ["Enter"], label: T("db.tree.keys.enter") },
+            { keys: ["/"], label: T("db.tree.keys.filter") },
+            { keys: ["s"], label: T("db.tree.keys.schema") },
+            { keys: ["Esc"], label: T("db.tree.keys.back") },
+          ]}
+        />
+      </div>
     </div>
   );
 }

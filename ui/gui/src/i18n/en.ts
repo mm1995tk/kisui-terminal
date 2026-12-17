@@ -1291,6 +1291,10 @@ export const en = {
     "Choose the default schema of the connection (the list opens in place: type to filter, ↓ ↑ choose, Enter makes it the default, Esc closes)",
   "place.dbTree.back": "Back to the SQL input",
   "db.tree.label": "Schemas and tables",
+  "db.tree.keys.enter": "open",
+  "db.tree.keys.filter": "filter",
+  "db.tree.keys.schema": "schema",
+  "db.tree.keys.back": "back to SQL",
   "db.tree.filter.placeholder": "Filter tables",
   "db.tree.filter.label": "Filter the tables by name",
   "db.tree.noMatch": "No tables match",
@@ -1418,6 +1422,7 @@ export const en = {
     "Could not copy. Move the tab back to the Main Window to copy.",
   "db.view.label": "Database tab: {connection}",
   "db.view.sql": "SQL",
+  "db.view.sqlResize": "Drag to change the height of the SQL input",
   "db.view.placeholder":
     "Type SQL and press {key} to run the selection, or the statement at the cursor",
   "db.view.run": "Run",
