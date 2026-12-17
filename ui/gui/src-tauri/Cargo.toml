@@ -19,7 +19,7 @@ tauri = { version = "=2.12.4", features = [
   "devtools",
 ] }
 # 版は Cargo.lock にすでにある（tauri が使っている）ものに合わせる
-serde = { version = "=1.0.229", features = ["derive"] }
+serde = { version = "=1.0.230", features = ["derive"] }
 serde_json = "=1.0.157"
 # 設定ファイルの [[gui.machines]]（config.rs）。版は Cargo.lock にすでにある（tauri が使っている）ものに合わせる
 toml = "=1.1.8"
@@ -30,7 +30,7 @@ sha2 = "=0.11.3"
 # 自動更新（C8）。AppImage と .dmg の版だけが feature `updater` で入れる。Nix で作る版は入れない（更新は nix flake update で行う）
 tauri-plugin-updater = { version = "=2.14.1", optional = true }
 # OS の通知（notify.rs。ターミナルの OSC 99）。押された・閉じられたを取るため、公式の通知プラグインでなく直接使う。版は Cargo.lock にすでにあるものに合わせる
-notify-rust = "=4.18.2"
+notify-rust = "=4.19.0"
 # OS のクリップボード（ターミナルの OSC 5522）。版は npm の @tauri-apps/plugin-clipboard-manager に合わせる
 tauri-plugin-clipboard-manager = "=2.5.0"
 # ファイル転送（transfer.rs）の openat・O_NOFOLLOW。版は Cargo.lock にすでにある（tauri などが使っている）ものに合わせる
