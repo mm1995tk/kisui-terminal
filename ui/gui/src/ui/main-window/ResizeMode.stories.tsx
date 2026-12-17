@@ -1,5 +1,5 @@
 // 見本（案を決めるためのもの）：リサイズモードに入ったことが見て分かるか。ペインが 1 つのとき、h j k l で何も動かず、入ったかどうかも分からなかった。
-// 窓を押して（クリックしてフォーカスを渡して）から h j k l・Tab・=・Esc を押すと、境目が動く。
+// 画面を押して（クリックしてフォーカスを渡して）から h j k l・Tab・=・Esc を押すと、境目が動く。
 import { createSignal, For, Show, type JSX } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 
@@ -276,10 +276,10 @@ export const A_Bar: Story = {
   ),
 };
 
-/** 案 B：案 A に、窓の縁をマシンの色で囲む */
+/** 案 B：案 A に、Window の縁をマシンの色で囲む */
 export const B_BarAndFrame: Story = {
   render: () => (
-    <Mock variant="frame" panes={1} title="案 B：案 A＋窓の縁を囲む" />
+    <Mock variant="frame" panes={1} title="案 B：案 A＋Window の縁を囲む" />
   ),
 };
 
@@ -300,7 +300,7 @@ export const All: Story = {
     >
       <Mock variant="now" panes={1} title="今" />
       <Mock variant="bar" panes={1} title="案 A：帯＋サイドバーを選んでおく" />
-      <Mock variant="frame" panes={1} title="案 B：案 A＋窓の縁を囲む" />
+      <Mock variant="frame" panes={1} title="案 B：案 A＋Window の縁を囲む" />
       <Mock variant="bar" panes={2} title="案 A（ペインが 2 つ）" />
     </div>
   ),
