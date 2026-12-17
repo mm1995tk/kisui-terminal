@@ -32,8 +32,8 @@
     "@tauri-apps/cli": "2.12.3",
     "@types/chrome": "0.3.10",
     "@types/node": "26.6.11",
-    "storybook": "10.6.7",
-    "storybook-solidjs-vite": "10.7.4",
+    "storybook": "11.0.3",
+    "storybook-solidjs-vite": "11.0.1",
     "typescript": "7.0.2",
     "vite": "8.4.2",
     "vite-plugin-solid": "2.11.17"
