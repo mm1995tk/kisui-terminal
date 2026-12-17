@@ -553,7 +553,7 @@ function MainWindow(props: {
       <CopiedToast overPage={!!pages.shownBrowserTab()} />
       <ScaleToast overPage={!!pages.shownBrowserTab()} />
       <Show when={resize.resizeBarState()}>
-        {(s) => <ResizeBar state={s()} />}
+        {(s) => <ResizeBar state={s()} overPage={!!pages.shownBrowserTab()} />}
       </Show>
       <LeaderMenu mascot={mascot} />
       <KeyListDialog />

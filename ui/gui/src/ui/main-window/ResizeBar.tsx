@@ -5,11 +5,21 @@ import type { JSX } from "solid-js";
 import { KeyHints } from "../components/KeyHints.tsx";
 import { resizeBarContent, type ResizeBarState } from "./resizeBar.ts";
 
-/** Resize bar。 */
-export function ResizeBar(props: { state: ResizeBarState }): JSX.Element {
+/**
+ * Resize bar。overPage のときは、内蔵ブラウザのページ（子の webview）の上に重なる印（data-overlay）を付ける
+ * （付けないとページの下に隠れる。CopiedToast と同じ）。
+ */
+export function ResizeBar(props: {
+  state: ResizeBarState;
+  overPage?: boolean;
+}): JSX.Element {
   const c = () => resizeBarContent(props.state);
   return (
-    <div class="resize-bar" role="status">
+    <div
+      class="resize-bar"
+      role="status"
+      data-overlay={props.overPage ? "" : undefined}
+    >
       <div class="resize-bar-head">
         <strong>{c().title}</strong>
         <span class="resize-bar-what">{c().what}</span>
