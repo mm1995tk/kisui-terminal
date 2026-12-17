@@ -17,6 +17,7 @@ import {
   startFocusStep,
 } from "./sidebar/file-tree/explorerFocus.ts";
 import { startTerminalFocus } from "../modules/terminal/startTerminalFocus.ts";
+import { refocusAfterGone, type KeyPlace } from "./goneTabFocus.ts";
 
 /** createFocus が返す、キーの行き先を移す操作。 */
 export type FocusUi = ReturnType<typeof createFocus>;
@@ -231,6 +232,26 @@ export function createFocus(deps: {
       }),
     );
   }
+
+  // 今のターミナルのタブがマシンの側で閉じられた（シェルで exit・Ctrl+D）ら、閉じたあとに出るタブにキーを向ける
+  // （消えた欄が持っていたキーが body に落ちたままにしない。goneTabFocus.ts）
+  createEffect(
+    on(
+      focus,
+      (next, prev) => {
+        const keyPlace = (): KeyPlace => {
+          const a = document.activeElement;
+          if (document.querySelector("dialog[open]")) return "other";
+          if (!a || a === document.body) return "body";
+          return els.main?.contains(a) ? "main" : "other";
+        };
+        const alive = (f: WorkspaceFocus) =>
+          !!untrack(workspaces)[f.target]?.some((w) => w.id === f.id);
+        if (refocusAfterGone(prev, next, alive, keyPlace())) focusTerminal();
+      },
+      { defer: true },
+    ),
+  );
 
   // 起動した直後、最初にワークスペースに入ったときの 1 回だけ、そのワークスペースのターミナルにキーを向ける（#596）。
   // ターミナルが開く（term.open）まで 1 フレームごとに試し、利用者が先に押した・打ったら、あとから横取りしない
