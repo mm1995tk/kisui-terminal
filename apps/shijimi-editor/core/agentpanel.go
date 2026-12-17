@@ -212,8 +212,9 @@ func (a *Core) renderLog(w int) []logRow {
 			cuts := map[int]cut{} // row of the markdown -> the cut above it
 			exact := map[int][2]int{}
 			doc := RenderMarkdown(text, max(1, w-1), MdOpts{
-				Wrapped: func(row int, space bool, indent int) { cuts[row] = cut{space, indent} },
-				Exact:   func(row, from, to int) { exact[row] = [2]int{from, to} },
+				Wrapped:     func(row int, space bool, indent int) { cuts[row] = cut{space, indent} },
+				Exact:       func(row, from, to int) { exact[row] = [2]int{from, to} },
+				DetailsName: a.text(msg.T("preview.details.name")),
 			})
 			for i, l := range doc.Lines {
 				c, cont := cuts[i]

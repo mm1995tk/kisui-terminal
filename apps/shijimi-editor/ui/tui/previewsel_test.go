@@ -83,3 +83,69 @@ func TestPreviewSelectionGoneWhenEdited(t *testing.T) {
 		t.Fatal("the selection should be gone once the text changed")
 	}
 }
+
+func TestPreviewClickTogglesDetails(t *testing.T) {
+	a, l := previewSelApp(t, "<details>\n<summary>Title</summary>\n\nsecret\n</details>\n\nafter\n", true)
+	px, py := a.previewOrigin(a.CurText(), l)
+	if strings.Contains(ansi.Strip(a.renderFrameText()), "secret") {
+		t.Fatal("details should start closed")
+	}
+	click := func() {
+		a.HandleMouse(a.locate(px+2, py, core.Mouse{Action: core.MousePress, Button: core.MouseLeft}))
+		a.HandleMouse(a.locate(px+2, py, core.Mouse{Action: core.MouseRelease, Button: core.MouseLeft}))
+		a.render()
+	}
+	click()
+	if !strings.Contains(ansi.Strip(a.renderFrameText()), "│ secret") {
+		t.Fatalf("a click on the summary should open it:\n%s", ansi.Strip(a.renderFrameText()))
+	}
+	if a.Clipboard != "" {
+		t.Fatalf("a click on the summary should copy nothing, got %q", a.Clipboard)
+	}
+	click()
+	if strings.Contains(ansi.Strip(a.renderFrameText()), "secret") {
+		t.Fatal("a second click should close it")
+	}
+}
+
+func TestClosingPreviewForgetsOpenedDetails(t *testing.T) {
+	a, l := previewSelApp(t, "<details>\n<summary>Title</summary>\n\nsecret\n</details>\n", true)
+	px, py := a.previewOrigin(a.CurText(), l)
+	a.HandleMouse(a.locate(px+2, py, core.Mouse{Action: core.MousePress, Button: core.MouseLeft}))
+	a.HandleMouse(a.locate(px+2, py, core.Mouse{Action: core.MouseRelease, Button: core.MouseLeft}))
+	a.render()
+	if !strings.Contains(ansi.Strip(a.renderFrameText()), "│ secret") {
+		t.Fatal("the click should open it")
+	}
+	a.TogglePreview() // closed
+	a.TogglePreview()
+	a.TogglePreview() // full again
+	a.render()
+	if strings.Contains(ansi.Strip(a.renderFrameText()), "│ secret") {
+		t.Fatal("reopening the preview should show it closed again")
+	}
+}
+
+func TestPreviewDragOnSummaryCopies(t *testing.T) {
+	a, l := previewSelApp(t, "<details>\n<summary>Title text</summary>\n\nsecret\n</details>\n", true)
+	px, py := a.previewOrigin(a.CurText(), l)
+	drag(a, px+2, py, px+6, py)
+	if a.Clipboard != "Title" {
+		t.Fatalf("clipboard = %q", a.Clipboard)
+	}
+	a.render()
+	if strings.Contains(ansi.Strip(a.renderFrameText()), "secret") {
+		t.Fatal("a drag should not open the details")
+	}
+}
+
+func TestPreviewClickBelowTextLeavesDetails(t *testing.T) {
+	a, l := previewSelApp(t, "<details>\n<summary>Title</summary>\n\nsecret\n</details>\n", true)
+	px, py := a.previewOrigin(a.CurText(), l)
+	a.HandleMouse(a.locate(px+2, py+5, core.Mouse{Action: core.MousePress, Button: core.MouseLeft}))
+	a.HandleMouse(a.locate(px+2, py+5, core.Mouse{Action: core.MouseRelease, Button: core.MouseLeft}))
+	a.render()
+	if strings.Contains(ansi.Strip(a.renderFrameText()), "secret") {
+		t.Fatal("a click below the text should not open the details")
+	}
+}

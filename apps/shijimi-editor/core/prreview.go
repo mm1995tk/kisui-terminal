@@ -552,7 +552,7 @@ func (a *Core) cardDoc(c *PrCard, w int) MdDoc {
 			head = append(head, screen.Span{Text: " · " + a.text(threadWhere(t)) + a.text(threadState(t)), Style: screen.StyleDim})
 		}
 		doc.Lines = append(doc.Lines, MdRow(mdGraphemes(head).prefix(w).spans()...))
-		body := RenderMarkdown(cm.Body, w, MdOpts{Mermaid: a.MermaidLines})
+		body := RenderMarkdown(cm.Body, w, MdOpts{Mermaid: a.MermaidLines, DetailsName: a.text(msg.T("preview.details.name"))})
 		for _, im := range body.Images {
 			im.Row += len(doc.Lines)
 			doc.Images = append(doc.Images, im)
@@ -910,7 +910,7 @@ func (a *Core) ComposerOverlay(iw, previewRows int) screen.Overlay {
 	if strings.TrimSpace(ov.Compose.Text) == "" {
 		return ov
 	}
-	doc := RenderMarkdown(ov.Compose.Text, iw, MdOpts{Mermaid: a.MermaidLines})
+	doc := RenderMarkdown(ov.Compose.Text, iw, MdOpts{Mermaid: a.MermaidLines, DetailsName: a.text(msg.T("preview.details.name"))})
 	n := min(len(doc.Lines), previewRows-1)
 	for i, l := range doc.Lines[:n] {
 		l.No = i

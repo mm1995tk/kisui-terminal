@@ -138,6 +138,9 @@ func (a *Core) TogglePreview() []Effect {
 		return nil
 	}
 	t.Preview = (t.Preview + 1) % (PreviewFull + 1)
+	if t.Preview == PreviewOff {
+		t.detailsOpen, t.prevCache = nil, nil // a <details> opened in the preview is closed again
+	}
 	t.scanned = false
 	// the editor width changed: follow the cursor again from the left edge,
 	// or a column scrolled to in the narrower view stays scrolled when it widens
@@ -412,7 +415,22 @@ func (a *Core) previewFresh(t *Tab, w int) bool {
 
 // renderPreview renders the Markdown of t at width w.
 func (a *Core) renderPreview(t *Tab, w int) MdDoc {
-	return RenderMarkdown(t.Buf.Text(), w, MdOpts{Mermaid: a.MermaidLines, image: a.mdImageLines(t.Buf.Path), FrontMatter: true})
+	return RenderMarkdown(t.Buf.Text(), w, MdOpts{
+		Mermaid: a.MermaidLines, image: a.mdImageLines(t.Buf.Path), FrontMatter: true,
+		DetailsOpen: func(id int, def bool) bool {
+			if open, ok := t.detailsOpen[id]; ok {
+				return open
+			}
+			return def
+		},
+		DetailsName: a.text(msg.T("preview.details.name")),
+		DetailsHint: func(open bool) string {
+			if open {
+				return a.text(msg.T("preview.details.close"))
+			}
+			return a.text(msg.T("preview.details.open"))
+		},
+	})
 }
 
 // FitPreview makes the cache of t's preview (prevCache) the document rendered
@@ -478,6 +496,52 @@ func (a *Core) BuildPreviewPane(t *Tab, w, h int) screen.Pane {
 		}
 	}
 	return p
+}
+
+// PreviewDetailsAt returns the ID of the <details> whose summary is on row of
+// t's preview, w columns wide.
+func (a *Core) PreviewDetailsAt(t *Tab, w, row int) (int, bool) {
+	for _, d := range a.previewDoc(t, w).Details {
+		if d.Row == row {
+			return d.ID, true
+		}
+	}
+	return 0, false
+}
+
+// ToggleDetails opens the <details> id of t's preview when it is closed, and
+// closes it when it is open.
+func (a *Core) ToggleDetails(t *Tab, id int) {
+	open := false
+	if defs := previewDetailsDefaults(t.Buf.Text()); id < len(defs) {
+		open = defs[id]
+	}
+	if v, ok := t.detailsOpen[id]; ok {
+		open = v
+	}
+	if t.detailsOpen == nil {
+		t.detailsOpen = map[int]bool{}
+	}
+	t.detailsOpen[id] = !open
+	a.PrevSel = PreviewSel{}
+	a.PreviewGen++ // the preview is made again
+}
+
+// previewDetailsDefaults is how each <details> of the document is written,
+// by its ID: open (<details open>) or closed.
+func previewDetailsDefaults(src string) []bool {
+	var out []bool
+	var walk func([]MdBlock)
+	walk = func(bs []MdBlock) {
+		for _, b := range bs {
+			if b.Kind == MdDetails {
+				out = append(out, b.Open)
+			}
+			walk(b.Inner)
+		}
+	}
+	walk(ParseMarkdown(src, true))
+	return out
 }
 
 // PreviewBarClick scrolls t's Markdown preview, w text columns by h rows,

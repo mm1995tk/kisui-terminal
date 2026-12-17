@@ -14,6 +14,12 @@ var (
 	// mdTagRe is an HTML tag at the start of the text: <b>, </b>, <br/>, <a href="…">
 	// (an attribute value in quotes may hold < and >)
 	mdTagRe = regexp.MustCompile(`^</?[A-Za-z][A-Za-z0-9-]*(?:\s+[^\s"'<>=/]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'<>=` + "`" + `]+))?)*\s*/?>`)
+	// mdDetailsRe is the start of a <details>: its attributes and what follows
+	mdDetailsRe     = regexp.MustCompile(`(?i)^<details(\s[^>]*)?>(.*)$`)
+	mdDetailsOpenRe = regexp.MustCompile(`(?i)<details[\s>]`)
+	mdDetailsEndRe  = regexp.MustCompile(`(?i)</details\s*>`)
+	mdSummaryRe     = regexp.MustCompile(`(?is)<summary(?:\s[^>]*)?>(.*?)</summary\s*>`)
+	mdAttrValueRe   = regexp.MustCompile(`=\s*(?:"[^"]*"|'[^']*')`) // a quoted attribute value
 	// mdBrRe is a line break written in HTML
 	mdBrRe = regexp.MustCompile(`(?i)^<br\s*/?>$`)
 )
@@ -109,6 +115,107 @@ func dropComments(lines []string) []string {
 	return out
 }
 
+// parseDetails reads a <details> that starts on line i, whose tag has the
+// attributes attrs and is followed by rest on its line. It returns the block,
+// the last line it took: the one with its </details> (nested ones are
+// counted), or the last line of the document when there is none, and what
+// follows the </details> on that line. Tags inside code blocks and code spans
+// are text, not tags. The summary is the text of its own <summary> (not of a
+// nested <details> or of code); the rest is parsed as Markdown.
+func parseDetails(lines []string, i int, attrs, rest string) (MdBlock, int, string) {
+	depth, fence, after := 1, "", ""
+	quotes := 0 // the quotes the code block is in
+	body := []string{}
+	masked := []string{}                      // body with the code blanked out, at the same length
+	take := func(s string, first bool) bool { // adds s up to the </details> that closes; reports whether it closed
+		if !first {
+			d, inner := unquote(s)
+			if fence != "" && d < quotes {
+				fence = "" // the quote ended, and the code block in it with it
+			}
+			switch {
+			case fence != "":
+				if c := mdFenceRe.FindStringSubmatch(inner); c != nil && strings.HasPrefix(c[1], fence[:1]) && len(c[1]) >= len(fence) && strings.TrimSpace(inner[len(c[0]):]) == "" {
+					fence = ""
+				}
+				body, masked = append(body, s), append(masked, strings.Repeat(" ", len(s)))
+				return false
+			case mdFenceRe.MatchString(inner):
+				fence, quotes = mdFenceRe.FindStringSubmatch(inner)[1], d
+				body, masked = append(body, s), append(masked, strings.Repeat(" ", len(s)))
+				return false
+			}
+		}
+		code := maskCode(s)
+		ends := mdDetailsEndRe.FindAllStringIndex(code, -1)
+		opens := mdDetailsOpenRe.FindAllStringIndex(code, -1)
+		for _, loc := range ends {
+			for len(opens) > 0 && opens[0][0] < loc[0] {
+				depth++
+				opens = opens[1:]
+			}
+			depth--
+			if depth == 0 {
+				body, masked = append(body, s[:loc[0]]), append(masked, code[:loc[0]])
+				after = s[loc[1]:]
+				return true
+			}
+		}
+		depth += len(opens)
+		body, masked = append(body, s), append(masked, code)
+		return false
+	}
+	closed := take(rest, true)
+	for !closed && i+1 < len(lines) {
+		i++
+		closed = take(lines[i], false)
+	}
+	text, mask := strings.Join(body, "\n"), strings.Join(masked, "\n")
+	summary := ""
+	own := mask // only up to a nested <details>, whose summary is its own
+	if loc := mdDetailsOpenRe.FindStringIndex(mask); loc != nil {
+		own = mask[:loc[0]]
+	}
+	if loc := mdSummaryRe.FindStringSubmatchIndex(own); loc != nil {
+		summary = strings.Join(strings.Fields(text[loc[2]:loc[3]]), " ")
+		text = text[:loc[0]] + text[loc[1]:]
+	}
+	open := false
+	for f := range strings.FieldsSeq(strings.ToLower(mdAttrValueRe.ReplaceAllString(attrs, ""))) {
+		open = open || f == "open" || strings.HasPrefix(f, "open=")
+	}
+	return MdBlock{Kind: MdDetails, Text: summary, Inner: ParseMarkdown(text, false), Open: open}, i, after
+}
+
+// maskCode is s with the code spans (`…`) blanked out, at the same length, so
+// the tags in them are not found.
+func maskCode(s string) string {
+	b := []byte(s)
+	for i := 0; i < len(b); {
+		if b[i] != '`' {
+			i++
+			continue
+		}
+		n := 0
+		for i+n < len(b) && b[i+n] == '`' {
+			n++
+		}
+		tick := strings.Repeat("`", n)
+		end := strings.Index(string(b[i+n:]), tick)
+		if end < 0 {
+			i += n
+			continue
+		}
+		for j := i; j < i+n+end+n; j++ {
+			if b[j] != '\n' {
+				b[j] = ' '
+			}
+		}
+		i += n + end + n
+	}
+	return string(b)
+}
+
 // unquote is line without the ">" marks of the quotes it is in, and how
 // many there were.
 func unquote(line string) (int, string) {
@@ -194,6 +301,7 @@ const (
 	MdQuote                    // Inner, the blocks of the quoted text
 	MdTableBlock               // Rows and Aligns
 	MdList                     // Prefix (indent, marker, checkbox) and Text
+	MdDetails                  // Text (the summary), Inner and Open: a <details> of HTML
 )
 
 // MdBlock is one block of a Markdown document, before it has a width. Text and
@@ -212,6 +320,7 @@ type MdBlock struct {
 	Rows     [][]string
 	Aligns   []string
 	Inner    []MdBlock
+	Open     bool // an MdDetails written <details open>
 }
 
 // ParseMarkdown splits src into blocks. frontMatter shows a leading block
@@ -253,6 +362,19 @@ func ParseMarkdown(src string, frontMatter bool) []MdBlock {
 				code = append(code, lines[i])
 			}
 			out = append(out, MdBlock{Kind: MdFence, Code: code, Lang: lang})
+			continue
+		}
+
+		if m := mdDetailsRe.FindStringSubmatch(strings.TrimSpace(line)); m != nil {
+			flushPara()
+			var b MdBlock
+			var after string
+			b, i, after = parseDetails(lines, i, m[1], m[2])
+			out = append(out, b)
+			if strings.TrimSpace(after) != "" { // more on the line of the </details>
+				lines[i] = after
+				i--
+			}
 			continue
 		}
 

@@ -16,7 +16,9 @@ HTML is handled a little, close to how GitHub shows it; it is not drawn as HTML.
 - Comments (`<!-- … -->`) are not shown, including ones over several lines.
 - `<br>` breaks the line (in a table cell or a heading it is a space).
 - Other tags (`<div>`, `<kbd>`, `<b>` and so on) are not shown; the text between them is. A line of tags alone is like an empty line.
+- A `<details>` starts closed: only one row, `▸` and the text of its `<summary>`, is shown. Click that row to open it (`▾`), and click again to close it. Dragging over the row copies its text without opening or closing it. A `<details open>` starts open. The preview remembers what you opened until you close it.
 - Code blocks and inline code are shown as written.
+
 The preview follows your edits and scrolls to match the cursor position.
 Run it again to show only the preview at full width. A third time closes it.
 At full width, scroll with `j` / `k` or the mouse wheel.

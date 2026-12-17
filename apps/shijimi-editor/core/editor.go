@@ -59,6 +59,9 @@ type Tab struct {
 	// along, the wheel moves it alone.
 	PrevTop int
 	prevCur buffer.Pos
+	// the <details> of the preview opened or closed with a click, by their ID
+	// (MdDetailsRow); the others are as written
+	detailsOpen map[int]bool
 
 	// mermaid fences and image sources found at scanVer (scanned reports
 	// whether that is valid)

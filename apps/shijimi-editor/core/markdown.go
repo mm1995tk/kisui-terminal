@@ -177,7 +177,15 @@ type MdDoc struct {
 	Images []screen.PreviewImage
 	// Copy says, for each of Lines, what of it copying takes (PreviewSel).
 	Copy []MdCopy
+	// Details are the rows of the summaries of the <details>, which a click
+	// opens and closes.
+	Details []MdDetailsRow
 }
+
+// MdDetailsRow is a row of the summary of a <details>. ID is its place
+// among the <details> of the document, counted from 0 in the order they are
+// written (nested ones too).
+type MdDetailsRow struct{ Row, ID int }
 
 // MdCopy is what copying takes of one row of a rendered document: its text,
 // as a browser copies a rendered page. Decoration (bullets, quote bars,
@@ -186,7 +194,8 @@ type MdDoc struct {
 type MdCopy struct {
 	Skip bool // the row has no text to copy (a rule, a border, an image)
 	// From is the first column of the text: the columns before it are the
-	// decoration of a list item or a quote.
+	// decoration of a list item or a quote. To, when set, is the column after
+	// the last (the hint after the summary of a <details> is left out).
 	From int
 	// Exact: the columns [From, To) are copied as they are, spaces included
 	// (a row of a code block).
@@ -236,6 +245,18 @@ type MdOpts struct {
 	// frontMatter shows a leading block fenced by "---" lines as YAML
 	// metadata instead of rules around a paragraph.
 	FrontMatter bool
+	// DetailsOpen says whether the <details> ID is shown open; def is how it
+	// was written (<details open>). Without it every <details> is open: a
+	// place that cannot open one (the agent panel) shows what is in it.
+	DetailsOpen func(id int, def bool) bool
+	// DetailsHint is the hint after a summary, which says a click opens
+	// (open false) or closes it; none without it.
+	DetailsHint func(open bool) string
+	// DetailsName is the summary of a <details> that has none, such as
+	// "Details" (a browser shows a word of its language)
+	DetailsName string
+	seq         *int // the next ID of a <details>, shared with the inner blocks
+
 }
 
 // PlainSpan is text in the editor colors.
@@ -285,6 +306,10 @@ func RenderMarkdown(src string, w int, o MdOpts) MdDoc {
 
 // formatMarkdown lays the blocks of a document out for a pane w columns wide.
 func formatMarkdown(blocks []MdBlock, w int, o MdOpts) MdDoc {
+	if o.seq == nil {
+		o.seq = new(int)
+	}
+	var details []MdDetailsRow
 	var out []screen.Line
 	var images []screen.PreviewImage
 	var cp []MdCopy          // what copying takes of each row of out
@@ -359,6 +384,33 @@ func formatMarkdown(blocks []MdBlock, w int, o MdOpts) MdDoc {
 		cp = append(cp, MdCopy{Skip: true})
 	}
 
+	// nested lays out blocks inside another, each row after bar (two columns).
+	nested := func(bar screen.Span, inner []MdBlock) {
+		qo, base := o, len(out)
+		qo.FrontMatter = false
+		if o.Wrapped != nil {
+			qo.Wrapped = func(row int, space bool, indent int) { o.Wrapped(base+row, space, indent+2) }
+		}
+		if o.Exact != nil {
+			qo.Exact = func(row, from, to int) { o.Exact(base+row, from+2, to+2) }
+		}
+		doc := formatMarkdown(inner, max(1, w-2), qo)
+		for i, l := range doc.Lines {
+			l.Spans = append([]screen.Span{bar}, l.Spans...)
+			out = append(out, l)
+			cp = append(cp, doc.Copy[i].shift(2))
+		}
+		for _, im := range doc.Images {
+			im.Row += base
+			im.Col += 2
+			images = append(images, im)
+		}
+		for _, d := range doc.Details {
+			d.Row += base
+			details = append(details, d)
+		}
+	}
+
 	codeBlock := func(code []string, lang string) {
 		rows, pieces, widths := mdCodeRows(code, lang, w)
 		base := len(out)
@@ -418,25 +470,40 @@ func formatMarkdown(blocks []MdBlock, w int, o MdOpts) MdDoc {
 			gap()
 
 		case MdQuote:
-			bar := screen.Span{Text: "▎ ", Style: screen.StyleMdQuote}
-			qo, base := o, len(out)
-			qo.FrontMatter = false
-			if o.Wrapped != nil {
-				qo.Wrapped = func(row int, space bool, indent int) { o.Wrapped(base+row, space, indent+2) }
+			nested(screen.Span{Text: "▎ ", Style: screen.StyleMdQuote}, b.Inner)
+			gap()
+
+		case MdDetails:
+			id := *o.seq
+			*o.seq++
+			open := true
+			if o.DetailsOpen != nil {
+				open = o.DetailsOpen(id, b.Open)
 			}
-			if o.Exact != nil {
-				qo.Exact = func(row, from, to int) { o.Exact(base+row, from+2, to+2) }
+			mark := "▸ "
+			if open {
+				mark = "▾ "
 			}
-			inner := formatMarkdown(b.Inner, max(1, w-2), qo)
-			for i, l := range inner.Lines {
-				l.Spans = append([]screen.Span{bar}, l.Spans...)
-				out = append(out, l)
-				cp = append(cp, inner.Copy[i].shift(2))
+			summary := b.Text
+			if strings.TrimSpace(summary) == "" {
+				summary = o.DetailsName
 			}
-			for _, im := range inner.Images {
-				im.Row += base
-				im.Col += 2
-				images = append(images, im)
+			row := len(out)
+			emit(screen.Span{Text: mark, Style: screen.StyleMdListMark}, inlineText(summary, screen.Span{Style: screen.StyleMdH3, Bold: true}))
+			if o.DetailsHint != nil {
+				last := len(out) - 1
+				cp[last].To = mdLineWidth(out[last]) // the hint is not copied
+				if hint := "  " + o.DetailsHint(open); mdLineWidth(out[last])+ansi.StringWidth(hint) <= w {
+					out[last].Spans = append(out[last].Spans, screen.Span{Text: hint, Style: screen.StyleLineNo})
+				}
+			}
+			for r := row; r < len(out); r++ { // every row of a long summary
+				details = append(details, MdDetailsRow{Row: r, ID: id})
+			}
+			if open {
+				nested(screen.Span{Text: "│ ", Style: screen.StyleMdListMark}, b.Inner)
+			} else {
+				skipDetails(b.Inner, o.seq) // the ones inside keep their IDs
 			}
 			gap()
 
@@ -458,7 +525,27 @@ func formatMarkdown(blocks []MdBlock, w int, o MdOpts) MdDoc {
 		cp = cp[:len(cp)-1]
 		gapAt = -1
 	}
-	return MdDoc{Lines: out, Images: images, Copy: cp}
+	return MdDoc{Lines: out, Images: images, Copy: cp, Details: details}
+}
+
+// skipDetails counts the <details> in blocks that are not shown, so the ones
+// after them keep their IDs.
+func skipDetails(blocks []MdBlock, seq *int) {
+	for _, b := range blocks {
+		if b.Kind == MdDetails {
+			*seq++
+		}
+		skipDetails(b.Inner, seq)
+	}
+}
+
+// mdLineWidth is the width of a row of the preview.
+func mdLineWidth(l screen.Line) int {
+	n := 0
+	for _, sp := range l.Spans {
+		n += ansi.StringWidth(Visible(sp.Text))
+	}
+	return n
 }
 
 // shift moves the columns of c right by n (the quote bar before them).
