@@ -32,6 +32,9 @@ in
       pkgs.lld
       # 依存の既知の欠陥の検査（cargo audit。CI の audit.yml も devShell から使う）
       pkgs.cargo-audit
+      # LSP のヒントの自動修正を当てる（scripts/autofix.sh。CI の autofix.yml も devShell から使う）
+      pkgs.clippy
+      pkgs.deadnix
     ]
     # Linux で殻をビルドし tauri dev で動かすための WebView 周りのライブラリ（nix build .#kisui-terminal と同じもの）
     ++ lib.optionals stdenv.hostPlatform.isLinux [
