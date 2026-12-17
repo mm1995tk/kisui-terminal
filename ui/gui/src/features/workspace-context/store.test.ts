@@ -254,7 +254,7 @@ describe("Workspace context の持ち物", () => {
       },
       memo: async (id) => {
         opened.push(id);
-        return { kind: "run", argv: ["/bin/vi"] };
+        return { kind: "run", argv: ["/bin/vi"], closeOnExit: true };
       },
     });
     ctx.openDialog();
@@ -306,7 +306,7 @@ describe("Workspace context の持ち物", () => {
       },
       memo: async (id) => {
         opened.push(id);
-        return { kind: "run", argv: ["/bin/vi"] };
+        return { kind: "run", argv: ["/bin/vi"], closeOnExit: true };
       },
     });
     ctx.openDialog();
@@ -686,7 +686,11 @@ describe("Workspace context のメモ（#612）", () => {
     const asked: [string, string][] = [];
     fake.os.memo = async (id, mode) => {
       asked.push([id, mode]);
-      return { kind: "run", argv: ["/bin/sh", "-c", 'vi "$@"', "sh", "/m.md"] };
+      return {
+        kind: "run",
+        argv: ["/bin/sh", "-c", 'vi "$@"', "sh", "/m.md"],
+        closeOnExit: true,
+      };
     };
     const ran: [string, string[], boolean][] = [];
     const ctx = start(fake.os, { ran });
@@ -716,7 +720,7 @@ describe("Workspace context のメモ（#612）", () => {
     let asked = 0;
     fake.os.memo = async () => {
       asked++;
-      return { kind: "run", argv: ["/bin/sh"] };
+      return { kind: "run", argv: ["/bin/sh"], closeOnExit: true };
     };
     const ran: [string, string[], boolean][] = [];
     const ctx = start(fake.os, { ran });
@@ -804,7 +808,8 @@ describe("Workspace context のメモの二度押し（#612）", () => {
     fake.os.memo = () => {
       asked++;
       return new Promise((resolve) => {
-        answer = () => resolve({ kind: "run", argv: ["/bin/sh"] });
+        answer = () =>
+          resolve({ kind: "run", argv: ["/bin/sh"], closeOnExit: false });
       });
     };
     const ran: [string, string[], boolean][] = [];
@@ -820,6 +825,26 @@ describe("Workspace context のメモの二度押し（#612）", () => {
     assert.deepEqual(ran, [[GID, ["/bin/sh"], false]]);
   });
 
+  it("殻が closeOnExit を付けたプレビュー（shj --preview）は、閉じたら元のタブへ戻る", async () => {
+    const memo: ContextItem = {
+      kind: "memo",
+      id: "m0123456789abcdef",
+      title: "",
+    };
+    const fake = slowOs([memo]);
+    fake.os.memo = async () => ({
+      kind: "run",
+      argv: ["/bin/sh", "-c", "shj --preview"],
+      closeOnExit: true,
+    });
+    const ran: [string, string[], boolean][] = [];
+    const ctx = start(fake.os, { ran });
+    ctx.openDialog();
+    await settle();
+    assert.deepEqual(await ctx.openMemo(memo, "preview"), { kind: "done" });
+    assert.deepEqual(ran, [[GID, ["/bin/sh", "-c", "shj --preview"], true]]);
+  });
+
   it("殻の答えを待つ間に Dialog を閉じて開き直したら、答えは捨てる", async () => {
     const memo: ContextItem = {
       kind: "memo",
@@ -830,7 +855,8 @@ describe("Workspace context のメモの二度押し（#612）", () => {
     let answer: (() => void) | undefined;
     fake.os.memo = () =>
       new Promise((resolve) => {
-        answer = () => resolve({ kind: "run", argv: ["/bin/sh"] });
+        answer = () =>
+          resolve({ kind: "run", argv: ["/bin/sh"], closeOnExit: false });
       });
     const ran: [string, string[], boolean][] = [];
     const ctx = start(fake.os, { ran });

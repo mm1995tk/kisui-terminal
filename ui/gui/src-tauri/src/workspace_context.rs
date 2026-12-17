@@ -665,8 +665,14 @@ pub fn replace(path: &Path, workspace: &str, items: Vec<Item>) -> Result<TidyRep
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "lowercase")]
 pub enum MemoOpen {
-    /// 手元のマシンの新しい Terminal tab で、この argv を動かす（最初の語は絶対パス）
-    Run { argv: Vec<String> },
+    /// 手元のマシンの新しい Terminal tab で、この argv を動かす（最初の語は絶対パス）。
+    /// close_on_exit なら、終わればタブを閉じて、足す前に出していたタブへ戻る（エディタ：`$EDITOR` と `shj --preview`）。
+    /// でなければ、出力を読めるように、終わってもタブを残す（`[gui.context] preview` のコマンド。出力だけ出して終わるものもある）
+    Run {
+        argv: Vec<String>,
+        #[serde(rename = "closeOnExit")]
+        close_on_exit: bool,
+    },
     /// プレビューのコマンドが無く、`$EDITOR` が shj でもない：中身の文字（画面が、描かずにそのまま出す）
     Text { text: String },
 }
@@ -747,15 +753,18 @@ fn memo_command(
     match (mode, preview) {
         (MemoMode::Preview, Some(words)) => Ok(MemoOpen::Run {
             argv: preview_argv(words, file),
+            close_on_exit: false,
         }),
         (MemoMode::Edit, _) => Ok(MemoOpen::Run {
             argv: edit_argv(&editor()?, file),
+            close_on_exit: true,
         }),
         (MemoMode::Preview, None) => {
             let e = editor()?;
             Ok(if editor_is_shj(&e) {
                 MemoOpen::Run {
                     argv: shj_preview_argv(&e, file),
+                    close_on_exit: true,
                 }
             } else {
                 MemoOpen::Text {
@@ -1531,7 +1540,8 @@ mod tests {
                     "sh".into(),
                     "glow".into(),
                     file.into()
-                ]
+                ],
+                close_on_exit: false,
             })
         );
         // 指定が無く、$EDITOR が shj でなければ、中身の文字
@@ -1548,7 +1558,8 @@ mod tests {
                 "/nix/store/x/bin/shj".into()
             )),
             Ok(MemoOpen::Run {
-                argv: shj_preview_argv("/nix/store/x/bin/shj", file)
+                argv: shj_preview_argv("/nix/store/x/bin/shj", file),
+                close_on_exit: true,
             })
         );
         assert_eq!(
@@ -1556,11 +1567,25 @@ mod tests {
                 "nvim".into()
             )),
             Ok(MemoOpen::Run {
-                argv: edit_argv("nvim", file)
+                argv: edit_argv("nvim", file),
+                close_on_exit: true,
             })
         );
         assert!(open_memo_for(&p, MEMO2, MemoMode::Edit, None, || Ok("nvim".into())).is_err());
         let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_run_answer_tells_the_window_whether_to_close_the_tab() {
+        // 画面（items.ts の memoOpenFrom）が読む形
+        assert_eq!(
+            serde_json::to_value(MemoOpen::Run {
+                argv: vec!["/bin/sh".into()],
+                close_on_exit: true,
+            })
+            .unwrap(),
+            serde_json::json!({"kind": "run", "argv": ["/bin/sh"], "closeOnExit": true})
+        );
     }
 
     #[test]

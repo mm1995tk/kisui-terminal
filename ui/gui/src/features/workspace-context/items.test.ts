@@ -753,17 +753,23 @@ describe("メモ（#612）", () => {
     assert.equal([...long.text].length, MAX_MEMO_SHOWN);
   });
 
-  it("殻の答えは、run（最初の語が絶対パス）か text だけ", () => {
+  it("殻の答えは、run（最初の語が絶対パスで、closeOnExit がある）か text だけ", () => {
     assert.deepEqual(memoOpenFrom({ kind: "text", text: "x" }), {
       kind: "text",
       text: "x",
     });
-    assert.deepEqual(memoOpenFrom({ kind: "run", argv: ["/bin/sh", "-c"] }), {
-      kind: "run",
-      argv: ["/bin/sh", "-c"],
-    });
+    assert.deepEqual(
+      memoOpenFrom({ kind: "run", argv: ["/bin/sh", "-c"], closeOnExit: true }),
+      { kind: "run", argv: ["/bin/sh", "-c"], closeOnExit: true },
+    );
+    assert.deepEqual(
+      memoOpenFrom({ kind: "run", argv: ["/bin/sh"], closeOnExit: false }),
+      { kind: "run", argv: ["/bin/sh"], closeOnExit: false },
+    );
     for (const bad of [
-      { kind: "run", argv: ["sh"] },
+      { kind: "run", argv: ["/bin/sh"] },
+      { kind: "run", argv: ["/bin/sh"], closeOnExit: "yes" },
+      { kind: "run", argv: ["sh"], closeOnExit: true },
       { kind: "run", argv: [] },
       { kind: "run", argv: "/bin/sh" },
       { kind: "text" },
