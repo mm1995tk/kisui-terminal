@@ -8,7 +8,7 @@
 // キー：Tab / Shift+Tab で動かす Pane border を替え、←→（h l）か↑↓（k j）で動かす。縦の Pane border は左右、横の Pane border は上下だけ効く。
 
 import { TERM_PADDING_X, TERM_SCROLLBAR_WIDTH } from "../styles/monoFont.ts";
-import { widthForPanes, type Direction } from "../../features/terminal/grid.ts";
+import { widthForPanes } from "../../features/terminal/grid.ts";
 import type { PaneLayout } from "../../infrastructure/rpc/protocol.ts";
 import type { KeyValueStore } from "../../features/keyValueStore.ts";
 

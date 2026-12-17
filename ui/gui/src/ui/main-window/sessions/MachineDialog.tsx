@@ -6,15 +6,7 @@
 // キーの決まりは machineList.ts と docs/key-design.md。
 import { createScrollSelected } from "../../components/scrollSelected.ts";
 import { T } from "../../../i18n/index.ts";
-import {
-  createEffect,
-  createMemo,
-  createSignal,
-  For,
-  Show,
-  type Accessor,
-  type JSX,
-} from "solid-js";
+import { createEffect, createSignal, For, Show, type JSX } from "solid-js";
 
 import { openKeyList } from "../commands/KeyListDialog.tsx";
 import { KeyFooter } from "../../components/KeyFooter.tsx";
@@ -22,9 +14,7 @@ import { ModalCard, CardTitle, CardText } from "../../components/Card.tsx";
 import { machineDialogFooter } from "./machineFooter.ts";
 import {
   canDo,
-  keepRow,
   machineKey,
-  moveRow,
   type MachineAction,
   type MachineRow,
 } from "../../../features/sessions/machineList.ts";

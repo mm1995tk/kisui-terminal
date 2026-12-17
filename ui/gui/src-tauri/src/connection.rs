@@ -263,7 +263,7 @@ impl Connections {
         if self.map.lock().unwrap().contains_key(&id) {
             return Err("connection id already in use".into());
         }
-        let mut cmd = build_command(target, &ask, &id)?;
+        let mut cmd = build_command(target, ask, &id)?;
         let mut child = cmd
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())

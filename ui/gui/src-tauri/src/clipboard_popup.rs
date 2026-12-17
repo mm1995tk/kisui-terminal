@@ -163,11 +163,9 @@ fn create(app: &AppHandle) -> tauri::Result<WebviewWindow> {
             app.state::<Popup>().focused();
         }
         // ほかのアプリに移った。隠す
-        WindowEvent::Focused(false) => {
-            // 移った先（kisui-terminal のメイン Window を押したときも）をそのまま前に置く
-            if app.state::<Popup>().was_focused() {
-                hide(&app, Return::Stay);
-            }
+        // 移った先（kisui-terminal のメイン Window を押したときも）をそのまま前に置く
+        WindowEvent::Focused(false) if app.state::<Popup>().was_focused() => {
+            hide(&app, Return::Stay);
         }
         _ => {}
     });
