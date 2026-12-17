@@ -7,6 +7,7 @@ import { KeyHints, type KeyHint } from "../components/KeyHints.tsx";
 import "./layout.css";
 
 type Variant = "now" | "bar" | "frame";
+type Sel = "sidebar" | "split";
 
 const TABS = ["coneko-term", "~/workspaces"];
 
@@ -48,11 +49,8 @@ function Mock(props: {
     if (e.key === "Tab") {
       const list = borders() as readonly string[];
       const cur = sel() === "focus" ? -1 : list.indexOf(sel());
-      setSel(
-        list[(cur + (e.shiftKey ? -1 : 1) + list.length) % list.length] as
-          | "sidebar"
-          | "split",
-      );
+      const n = (cur + (e.shiftKey ? -1 : 1) + list.length) % list.length;
+      setSel(list[n] as Sel);
       return;
     }
     if (e.key === "=") {
