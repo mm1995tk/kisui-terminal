@@ -332,8 +332,8 @@ func (a *Core) mdImageLines(mdPath string) func(alt, src string, w int) *MdMedia
 		if path == "" {
 			return nil
 		}
-		label := func() []screen.Line {
-			return []screen.Line{MdRow(fitSpans(inlineSpans("🖼 "+alt, screen.Span{Style: screen.StyleMdImage}), w)...)}
+		label := func() ([]screen.Line, []MdCopy) {
+			return []screen.Line{MdRow(fitSpans(inlineSpans("🖼 "+alt, screen.Span{Style: screen.StyleMdImage}), w)...)}, nil
 		}
 		return jobLines(a.text, a.MdImages[path], BlobFile+path, w, msg.T("preview.loadingimage"), src+": ", label)
 	}
@@ -366,13 +366,17 @@ func (a *Core) PreviewImage(blob string) *ImageView {
 // they are empty rows the image fills, named by blob. Until then, or when it
 // failed, they are above (the source, or the image's alt text) with a line
 // that says it is loading or what went wrong.
-func jobLines(tr func(msg.Msg) string, job *previewJob, blob string, w int, loading msg.Msg, errPrefix string, above func() []screen.Line) *MdMedia {
+func jobLines(tr func(msg.Msg) string, job *previewJob, blob string, w int, loading msg.Msg, errPrefix string, above func() ([]screen.Line, []MdCopy)) *MdMedia {
 	note := func(text msg.Msg, err bool) *MdMedia {
 		st := screen.StyleLineNo
 		if err {
 			st = screen.StyleError
 		}
-		return &MdMedia{Lines: append(above(), MdRow(screen.Span{Text: Fit(" "+tr(text), w), Style: st}))}
+		lines, cp := above()
+		if cp != nil {
+			cp = append(cp, MdCopy{})
+		}
+		return &MdMedia{Lines: append(lines, MdRow(screen.Span{Text: Fit(" "+tr(text), w), Style: st})), Copy: cp}
 	}
 	switch {
 	case job == nil || !job.done:
@@ -393,7 +397,9 @@ func ShellQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''
 
 // MermaidLines makes the rows of one diagram (or its placeholder) for the preview.
 func (a *Core) MermaidLines(code string, w int) *MdMedia {
-	source := func() []screen.Line { return mdCodeBlock(strings.Split(code, "\n"), "mermaid", w) }
+	source := func() ([]screen.Line, []MdCopy) {
+		return mdCodeBlockCopy(strings.Split(code, "\n"), "mermaid", w)
+	}
 	key := a.MermaidKey(code)
 	return jobLines(a.text, a.Mermaid[key], blobMermaid+key, w, msg.T("preview.rendering"), "mermaid: ", source)
 }

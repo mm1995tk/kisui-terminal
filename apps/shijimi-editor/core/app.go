@@ -134,7 +134,9 @@ type Core struct {
 
 	// suggestion panel and ACP agent (see suggest.go, agent.go)
 	Ag *agentState
-	Sg suggestState
+	// PrevSel is the text of the Markdown preview picked with the mouse.
+	PrevSel PreviewSel
+	Sg      suggestState
 
 	Clipboard    string
 	Msg          msg.Msg
@@ -1032,6 +1034,7 @@ func (a *Core) handleInput(in Input) []Effect {
 	switch msg := in.(type) {
 	case Key:
 		a.Ag.Sel = AgentSel{}
+		a.PrevSel = PreviewSel{}
 		if a.Hold.Buf != nil && !a.Hold.continues(msg) {
 			a.stopHoldScroll() // another key ends the scroll
 		}

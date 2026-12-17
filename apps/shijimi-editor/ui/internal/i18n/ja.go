@@ -496,6 +496,7 @@ var ja = map[string]string{
 	"preview.needmd":            "Markdown ファイル（.md）を開いてください",
 	"preview.nomermaid":         "mermaid-command が未設定のため図を描画できません",
 	"preview.rendering":         "⏳ mermaid を描画中…",
+	"preview.selcopied":         "プレビューから %d 文字をコピーしました",
 	"preview.loadingimage":      "⏳ 画像を読み込み中…",
 	"resize.hint":               "Resize: ←→↑↓ borders of the focused pane / < > preview / = defaults / Esc to finish",
 	"rv.applysuggestion":        "  s apply suggestion",

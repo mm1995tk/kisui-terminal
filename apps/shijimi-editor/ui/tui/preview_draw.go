@@ -16,7 +16,23 @@ func (a *App) previewLines(t *core.Tab, w, h int) []string {
 	if w <= 0 || h <= 0 {
 		return make([]string, max(0, h))
 	}
-	return a.drawPreview(a.BuildPreviewPane(t, w-1, h), w, h)
+	p := a.BuildPreviewPane(t, w-1, h)
+	out := a.drawPreview(p, w, h)
+	for i, l := range p.Lines {
+		if i >= len(out) || a.previewImageRow(p, l.No) {
+			continue
+		}
+		if s0, s1 := a.PreviewSelCols(t, w-1, l.No, l); s0 < s1 {
+			// the selection is drawn reversed, as in the agent panel
+			out[i] = core.MarkRow(ansi.Cut(out[i], 0, w-1), w-1, s0, s1) + ansi.Cut(out[i], w-1, w)
+		}
+	}
+	return out
+}
+
+// previewImageRow reports whether row of the document is drawn by an image.
+func (a *App) previewImageRow(p screen.Pane, row int) bool {
+	return slices.ContainsFunc(p.Preview.Images, func(im screen.PreviewImage) bool { return row >= im.Row && row < im.Row+im.Rows })
 }
 
 // drawPreview draws the Pane of a Markdown preview as h lines of w cells.

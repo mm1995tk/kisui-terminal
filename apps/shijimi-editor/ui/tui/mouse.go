@@ -99,6 +99,11 @@ func (a *App) HandleMouse(msg core.Mouse) []core.Effect {
 			return cmd
 		}
 	}
+	if a.PreviewDragging() {
+		if a.previewDrag(l, msg) {
+			return nil
+		}
+	}
 	if a.hsel.dragging {
 		x, y := a.screenCell(l, msg)
 		if a.hoverSelect(l, msg, x, y) {
@@ -290,8 +295,13 @@ func (a *App) HandleMouse(msg core.Mouse) []core.Effect {
 			} else if t.Preview != core.PreviewOff && msg.Col >= a.editAreaW(t, l) {
 				if msg.Col == l.rightW-1 && a.previewAreaW(t, l) > 0 {
 					a.PreviewBarClick(t, a.previewW(t, l), l.editH, msg.Row-(l.editY-l.top))
+					return nil
 				}
-				return nil // the preview text is read-only
+				// the preview text is read-only; a drag selects and copies it
+				if px, py := a.previewOrigin(t, l); x >= px {
+					a.PreviewSelStart(t, a.previewW(t, l), core.AgentPos{Row: t.PrevTop + y - py, Col: x - px})
+				}
+				return nil
 			} else if ew := a.editW(t, l); ew > 0 && msg.Col == ew { // the scroll bar
 				a.TextBarClick(t, l.editH, msg.Row-(l.editY-l.top))
 				return nil
@@ -521,4 +531,47 @@ func (a *App) hoverSelect(l layout, msg core.Mouse, x, y int) (handled bool) {
 		return true
 	}
 	return false
+}
+
+// previewOrigin is the screen cell of the first column of the text of t's
+// Markdown preview, in its first row.
+func (a *App) previewOrigin(t *core.Tab, l layout) (x, y int) {
+	x = l.rightX
+	if t.Preview != core.PreviewFull {
+		x += a.editAreaW(t, l) + 1 // the editor and the line between
+	}
+	return x, l.editY
+}
+
+// previewDrag follows a drag that began on the text of the Markdown preview,
+// wherever the pointer goes; past the top or the bottom of the preview it
+// scrolls. It reports false when the event is not part of it.
+func (a *App) previewDrag(l layout, msg core.Mouse) bool {
+	switch {
+	case msg.Action == core.MousePress && (msg.Button == core.MouseWheelUp || msg.Button == core.MouseWheelDown):
+		return false // scrolling keeps the selection
+	case msg.Action == core.MousePress:
+		a.PrevSel.Dragging = false // the release was lost
+		return false
+	}
+	t := a.CurText()
+	if t == nil || t.Preview == core.PreviewOff || a.DiffFile(t) != nil {
+		a.PrevSel = core.PreviewSel{}
+		return true
+	}
+	x, y := a.screenCell(l, msg)
+	px, py := a.previewOrigin(t, l)
+	w := a.previewW(t, l)
+	rows := a.BuildPreviewPane(t, w, l.editH).Viewport.Rows
+	row := y - py
+	switch {
+	case row < 0:
+		t.PrevTop = max(0, t.PrevTop-1)
+		row = 0
+	case row >= rows:
+		t.PrevTop++ // BuildPreviewPane keeps it inside the document
+		row = rows - 1
+	}
+	a.PreviewSelMove(t, w, core.AgentPos{Row: t.PrevTop + row, Col: x - px}, msg.Action == core.MouseRelease)
+	return true
 }

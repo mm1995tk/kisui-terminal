@@ -496,6 +496,7 @@ var en = map[string]string{
 	"preview.needmd":            "Open a Markdown file (.md)",
 	"preview.nomermaid":         "Cannot render the diagram because mermaid-command is not set",
 	"preview.rendering":         "⏳ Rendering mermaid…",
+	"preview.selcopied":         "Copied %d characters from the preview",
 	"preview.loadingimage":      "⏳ Loading the image…",
 	"resize.hint":               "Resize: ←→↑↓ borders of the focused pane / < > preview / = defaults / Esc to finish",
 	"rv.applysuggestion":        "  s apply suggestion",

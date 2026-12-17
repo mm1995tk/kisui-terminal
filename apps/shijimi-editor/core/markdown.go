@@ -137,6 +137,31 @@ func inlineText(s string, base screen.Span) mdText {
 type MdDoc struct {
 	Lines  []screen.Line
 	Images []screen.PreviewImage
+	// Copy says, for each of Lines, what of it copying takes (PreviewSel).
+	Copy []MdCopy
+}
+
+// MdCopy is what copying takes of one row of a rendered document: its text,
+// as a browser copies a rendered page. Decoration (bullets, quote bars,
+// rules, the borders of tables and code blocks) and images are left out, and
+// the rows of a paragraph cut by the width join up again.
+type MdCopy struct {
+	Skip bool // the row has no text to copy (a rule, a border, an image)
+	// From is the first column of the text: the columns before it are the
+	// decoration of a list item or a quote.
+	From int
+	// Exact: the columns [From, To) are copied as they are, spaces included
+	// (a row of a code block).
+	Exact bool
+	To    int
+	Cont  bool // the row continues the one above, cut by the width
+	Space bool // (with Cont) the cut fell on a space, which copying puts back
+	// Cells are the columns [from, to) of each cell of a row of a table,
+	// which copying separates with tabs. Cont marks the rows of a table row
+	// whose cells were wrapped onto more rows; then CellSpace says, for each
+	// cell, that the cut above fell on a space.
+	Cells     [][2]int
+	CellSpace []bool
 }
 
 // MdMedia is what MdOpts.mermaid and MdOpts.image return. Image is nil when
@@ -145,6 +170,9 @@ type MdDoc struct {
 type MdMedia struct {
 	Lines []screen.Line
 	Image *screen.ImageRef
+	// Copy, when set, says what copying takes of each of Lines (the source
+	// of a diagram not drawn is code); otherwise a row is copied as text.
+	Copy []MdCopy
 
 	// Tight says the last row of the image is left empty (a small image is
 	// centered in its rows), so it counts as the empty line after the block.
@@ -221,6 +249,12 @@ func RenderMarkdown(src string, w int, o MdOpts) MdDoc {
 func formatMarkdown(blocks []MdBlock, w int, o MdOpts) MdDoc {
 	var out []screen.Line
 	var images []screen.PreviewImage
+	var cp []MdCopy          // what copying takes of each row of out
+	fill := func(c MdCopy) { // c for each row added to out since the last call
+		for len(cp) < len(out) {
+			cp = append(cp, c)
+		}
+	}
 	gapAt := -1 // the index in out of the empty line that separates blocks
 	emit := func(prefix screen.Span, text mdText) {
 		pw := ansi.StringWidth(prefix.Text)
@@ -238,11 +272,17 @@ func formatMarkdown(blocks []MdBlock, w int, o MdOpts) MdDoc {
 				spans = append(spans, p)
 			}
 			out = append(out, MdRow(append(spans, l.text.spans()...)...))
+			c := MdCopy{From: pw}
+			if i > 0 {
+				c.Cont, c.Space = true, lines[i-1].space
+			}
+			cp = append(cp, c)
 		}
 	}
 	gap := func() {
 		if len(out) > 0 && gapAt != len(out)-1 {
 			out = append(out, MdRow())
+			cp = append(cp, MdCopy{})
 			gapAt = len(out) - 1
 		}
 	}
@@ -251,25 +291,34 @@ func formatMarkdown(blocks []MdBlock, w int, o MdOpts) MdDoc {
 			images = append(images, screen.PreviewImage{Row: len(out), Rows: len(m.Lines), Image: *m.Image})
 		}
 		out = append(out, m.Lines...)
+		if m.Copy != nil && len(m.Copy) == len(m.Lines) {
+			cp = append(cp, m.Copy...)
+		}
+		// the rows of an image have no text; a diagram or an image not
+		// drawn yet shows its source or alt text and a note, which are
+		fill(MdCopy{Skip: m.Image != nil})
 		if m.Tight {
 			gapAt = len(out) - 1
 		}
 	}
 	rule := func() {
 		out = append(out, MdRow(screen.Span{Text: strings.Repeat("─", w), Style: screen.StyleBorder}))
+		cp = append(cp, MdCopy{Skip: true})
 	}
 
 	codeBlock := func(code []string, lang string) {
-		rows, pieces := mdCodeRows(code, lang, w)
+		rows, pieces, widths := mdCodeRows(code, lang, w)
+		base := len(out)
 		for row, p := range pieces {
 			if p.cont && o.Wrapped != nil {
-				o.Wrapped(len(out)+row, false, 1)
+				o.Wrapped(base+row, false, 1)
 			}
 			if o.Exact != nil {
-				o.Exact(len(out)+row, 1, 1+p.width)
+				o.Exact(base+row, 1, 1+p.width)
 			}
 		}
 		out = append(out, rows...)
+		cp = append(cp, codeCopy(rows, pieces, widths)...)
 	}
 
 	for _, b := range blocks {
@@ -326,9 +375,10 @@ func formatMarkdown(blocks []MdBlock, w int, o MdOpts) MdDoc {
 				qo.Exact = func(row, from, to int) { o.Exact(base+row, from+2, to+2) }
 			}
 			inner := formatMarkdown(b.Inner, max(1, w-2), qo)
-			for _, l := range inner.Lines {
+			for i, l := range inner.Lines {
 				l.Spans = append([]screen.Span{bar}, l.Spans...)
 				out = append(out, l)
+				cp = append(cp, inner.Copy[i].shift(2))
 			}
 			for _, im := range inner.Images {
 				im.Row += base
@@ -338,7 +388,9 @@ func formatMarkdown(blocks []MdBlock, w int, o MdOpts) MdDoc {
 			gap()
 
 		case MdTableBlock:
-			out = append(out, mdTable(b.Rows, b.Aligns, w)...)
+			rows, copies := mdTable(b.Rows, b.Aligns, w)
+			out = append(out, rows...)
+			cp = append(cp, copies...)
 			gap()
 
 		case MdList:
@@ -350,9 +402,26 @@ func formatMarkdown(blocks []MdBlock, w int, o MdOpts) MdDoc {
 	}
 	for len(out) > 0 && gapAt == len(out)-1 {
 		out = out[:len(out)-1]
+		cp = cp[:len(cp)-1]
 		gapAt = -1
 	}
-	return MdDoc{Lines: out, Images: images}
+	return MdDoc{Lines: out, Images: images, Copy: cp}
+}
+
+// shift moves the columns of c right by n (the quote bar before them).
+func (c MdCopy) shift(n int) MdCopy {
+	c.From += n
+	if c.To > 0 {
+		c.To += n
+	}
+	if c.Cells != nil {
+		cells := make([][2]int, len(c.Cells))
+		for i, x := range c.Cells {
+			cells[i] = [2]int{x[0] + n, x[1] + n}
+		}
+		c.Cells = cells
+	}
+	return c
 }
 
 // soleImage reports whether a paragraph is one image and nothing else, and
@@ -369,8 +438,27 @@ func soleImage(text string) (alt, src string, ok bool) {
 }
 
 func mdCodeBlock(code []string, lang string, w int) []screen.Line {
-	rows, _ := mdCodeRows(code, lang, w)
+	rows, _, _ := mdCodeRows(code, lang, w)
 	return rows
+}
+
+// mdCodeBlockCopy is mdCodeBlock with what copying takes of each row.
+func mdCodeBlockCopy(code []string, lang string, w int) ([]screen.Line, []MdCopy) {
+	rows, pieces, widths := mdCodeRows(code, lang, w)
+	return rows, codeCopy(rows, pieces, widths)
+}
+
+// codeCopy says how the rows of a code block are copied: the code as it is,
+// and nothing of the rows above and below it.
+func codeCopy(rows []screen.Line, pieces map[int]codePiece, widths map[int]int) []MdCopy {
+	cp := make([]MdCopy, len(rows))
+	for row := range rows {
+		cp[row] = MdCopy{Skip: true}
+		if pw, ok := widths[row]; ok {
+			cp[row] = MdCopy{Exact: true, From: 1, To: 1 + pw, Cont: pieces[row].cont}
+		}
+	}
+	return cp
 }
 
 // codePiece is one row of a code line cut by the width of its block.
@@ -380,8 +468,9 @@ type codePiece struct {
 }
 
 // mdCodeRows makes a code block, wrapping lines longer than the block.
-// pieces holds the rows of the lines that were cut.
-func mdCodeRows(code []string, lang string, w int) (rows []screen.Line, pieces map[int]codePiece) {
+// pieces holds the rows of the lines that were cut, and widths the columns
+// of text of every row that holds code.
+func mdCodeRows(code []string, lang string, w int) (rows []screen.Line, pieces map[int]codePiece, widths map[int]int) {
 	var lex chroma.Lexer
 	if lang != "" {
 		lex = lexers.Get(lang)
@@ -401,6 +490,7 @@ func mdCodeRows(code []string, lang string, w int) (rows []screen.Line, pieces m
 		out = append(out, blank)
 	}
 	pieces = map[int]codePiece{}
+	widths = map[int]int{}
 	tw := w - 2
 	for _, l := range code {
 		if tw <= 0 {
@@ -418,6 +508,7 @@ func mdCodeRows(code []string, lang string, w int) (rows []screen.Line, pieces m
 			if len(lines) > 1 {
 				pieces[len(out)] = codePiece{cont: i > 0, width: pw}
 			}
+			widths[len(out)] = pw
 			for j := range spans {
 				spans[j].Bg = bg
 			}
@@ -429,10 +520,11 @@ func mdCodeRows(code []string, lang string, w int) (rows []screen.Line, pieces m
 		}
 	}
 	out = append(out, blank)
-	return out, pieces
+	return out, pieces, widths
 }
 
-func mdTable(rows [][]string, aligns []string, w int) []screen.Line {
+// mdTable makes a table, and what copying takes of each of its rows.
+func mdTable(rows [][]string, aligns []string, w int) ([]screen.Line, []MdCopy) {
 	cols := 0
 	for _, r := range rows {
 		cols = max(cols, len(r))
@@ -474,7 +566,9 @@ func mdTable(rows [][]string, aligns []string, w int) []screen.Line {
 		return MdRow(fitSpans([]screen.Span{border(l + strings.Join(parts, m) + r)}, w)...)
 	}
 	var out []screen.Line
+	var cp []MdCopy
 	out = append(out, rule("┌", "┬", "┐"))
+	cp = append(cp, MdCopy{Skip: true})
 	for ri := range rows {
 		// wrap each cell to its column; the row is as tall as its tallest cell
 		wrapped := make([][]mdWrappedLine, cols)
@@ -485,6 +579,8 @@ func mdTable(rows [][]string, aligns []string, w int) []screen.Line {
 		}
 		for li := 0; li < height; li++ {
 			spans := []screen.Span{border("│")}
+			x := 1 // the column the next span starts at
+			c := MdCopy{Cont: li > 0, Cells: make([][2]int, cols), CellSpace: make([]bool, cols)}
 			for ci := 0; ci < cols; ci++ {
 				var cs mdText
 				if li < len(wrapped[ci]) {
@@ -506,15 +602,24 @@ func mdTable(rows [][]string, aligns []string, w int) []screen.Line {
 				spans = append(spans, PlainSpan(" "+strings.Repeat(" ", left)))
 				spans = append(spans, cs.spans()...)
 				spans = append(spans, PlainSpan(strings.Repeat(" ", padN-left)+" "), border("│"))
+				// the cell with its padding, so an empty column is selectable too
+				c.Cells[ci] = [2]int{x, x + widths[ci] + 2}
+				if li > 0 && li < len(wrapped[ci]) {
+					c.CellSpace[ci] = wrapped[ci][li-1].space
+				}
+				x += widths[ci] + 3
 			}
 			out = append(out, MdRow(fitSpans(spans, w)...))
+			cp = append(cp, c)
 		}
 		if ri == 0 {
 			out = append(out, rule("├", "┼", "┤"))
+			cp = append(cp, MdCopy{Skip: true})
 		}
 	}
 	out = append(out, rule("└", "┴", "┘"))
-	return out
+	cp = append(cp, MdCopy{Skip: true})
+	return out, cp
 }
 
 func sum(v []int) int {

@@ -19,6 +19,19 @@ The scroll bar at the right edge shows the visible part of the document in both 
 
 Both preview layouts leave two empty rows below the text, including at the end of the document. On very short screens, this margin shrinks to keep at least one text row visible. The scroll bar covers only the text area.
 
+### Copying text
+
+Drag with the left mouse button over the preview to select its text. When you release the button, the selected text goes to the clipboard and the status bar says "Copied N characters from the preview".
+
+The text is what a browser copies from Markdown rendered on GitHub.
+
+- List bullets, quote bars, the borders of tables and code blocks, and rules are left out.
+- The cells of a table are separated by tabs.
+- Lines wrapped at the width of the preview join up again. The lines of a code block are copied as they are, spaces included.
+- Moving the pointer above or below the preview while dragging scrolls it.
+- A click without a drag copies nothing. Pressing a key clears the selection.
+- To copy the Markdown source, close the preview and copy from the editor.
+
 ## mermaid
 
 mermaid code blocks are shown as diagrams.
