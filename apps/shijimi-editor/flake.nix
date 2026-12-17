@@ -148,6 +148,8 @@
                 pkgs.deadnix
                 pkgs.git
                 pkgs.coreutils
+                # スクリプトは Bash 4 以上を使う（mapfile）。macOS の /bin/bash は 3.2 なので、env bash がこれを見つけるように置く
+                pkgs.bash
               ];
               text = "exec ${./scripts/autofix.sh}";
             };
