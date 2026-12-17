@@ -3,6 +3,7 @@
 import { createSignal, For, Show, type JSX } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 
+import { isComposingKey } from "../../features/commands/ime.ts";
 import { KeyHints, type KeyHint } from "../components/KeyHints.tsx";
 import "./layout.css";
 
@@ -32,6 +33,7 @@ function Mock(props: {
       : (["sidebar", "split"] as const);
 
   function key(e: KeyboardEvent) {
+    if (isComposingKey(e)) return;
     if (!on()) {
       if (e.key === "r") {
         setOn(true);
