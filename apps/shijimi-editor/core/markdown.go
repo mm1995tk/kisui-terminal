@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/alecthomas/chroma/v2"
 	"github.com/alecthomas/chroma/v2/lexers"
@@ -42,16 +43,17 @@ func inlineSpans(s string, base screen.Span) []screen.Span {
 		st.Text = text
 		out = append(out, st)
 	}
-	rs := []rune(s)
-	for i := 0; i < len(rs); {
-		rest := string(rs[i:])
+	// i is a byte offset into s, so rest is not a copy
+	for i := 0; i < len(s); {
+		rest := s[i:]
 		switch {
-		case rs[i] == '\\' && i+1 < len(rs):
-			literal.WriteRune(rs[i+1])
-			i += 2
-		case rs[i] == '`':
+		case s[i] == '\\' && i+1 < len(s):
+			r, size := utf8.DecodeRuneInString(s[i+1:])
+			literal.WriteRune(r)
+			i += 1 + size
+		case s[i] == '`':
 			n := 1
-			for i+n < len(rs) && rs[i+n] == '`' {
+			for i+n < len(s) && s[i+n] == '`' {
 				n++
 			}
 			fence := strings.Repeat("`", n)
@@ -59,7 +61,7 @@ func inlineSpans(s string, base screen.Span) []screen.Span {
 				st := base
 				st.Style, st.Bg = screen.StyleMdCode, screen.StyleMdCodeBg
 				add(strings.TrimSpace(rest[n:n+end]), st)
-				i += len([]rune(rest[:n+end+n]))
+				i += n + end + n
 				continue
 			}
 			literal.WriteString(fence)
@@ -70,7 +72,7 @@ func inlineSpans(s string, base screen.Span) []screen.Span {
 				st.Bold = true
 				flush()
 				out = append(out, inlineSpans(rest[2:2+end], st)...)
-				i += len([]rune(rest[:2+end+2]))
+				i += 2 + end + 2
 				continue
 			}
 			literal.WriteString(rest[:2])
@@ -81,35 +83,35 @@ func inlineSpans(s string, base screen.Span) []screen.Span {
 				st.Strike = true
 				flush()
 				out = append(out, inlineSpans(rest[2:2+end], st)...)
-				i += len([]rune(rest[:2+end+2]))
+				i += 2 + end + 2
 				continue
 			}
 			add("~~", base)
 			i += 2
-		case (rs[i] == '*' || rs[i] == '_') && i+1 < len(rs) && rs[i+1] != ' ' && (i == 0 || rs[i] == '*' || rs[i-1] == ' '):
-			mark := string(rs[i])
+		case (s[i] == '*' || s[i] == '_') && i+1 < len(s) && s[i+1] != ' ' && (i == 0 || s[i] == '*' || s[i-1] == ' '):
+			mark := s[i : i+1]
 			if end := strings.Index(rest[1:], mark); end > 0 {
 				st := base
 				st.Italic = true
 				flush()
 				out = append(out, inlineSpans(rest[1:1+end], st)...)
-				i += len([]rune(rest[:1+end+1]))
+				i += 1 + end + 1
 				continue
 			}
 			literal.WriteString(mark)
 			i++
-		case rs[i] == '[':
+		case s[i] == '[':
 			if m := mdLinkRe.FindStringSubmatch(rest); m != nil {
 				st := base
 				st.Style, st.Underline = screen.StyleMdLink, true
 				flush()
 				out = append(out, inlineSpans(m[1], st)...)
-				i += len([]rune(m[0]))
+				i += len(m[0])
 				continue
 			}
 			literal.WriteString("[")
 			i++
-		case rs[i] == '<' && mdTagRe.MatchString(rest):
+		case s[i] == '<' && mdTagRe.MatchString(rest):
 			// an HTML tag is left out, the text around it kept; a <br> is a
 			// span of "\n", which inlineRows breaks the row at and
 			// inlineFlat makes a space
@@ -117,20 +119,21 @@ func inlineSpans(s string, base screen.Span) []screen.Span {
 			if mdBrRe.MatchString(m) {
 				add("\n", base)
 			}
-			i += len([]rune(m))
-		case rs[i] == '!' && strings.HasPrefix(rest, "!["):
+			i += len(m)
+		case s[i] == '!' && strings.HasPrefix(rest, "!["):
 			if m := mdLinkRe.FindStringSubmatch(rest[1:]); m != nil {
 				st := base
 				st.Style = screen.StyleMdImage
 				add("🖼 "+m[1], st)
-				i += 1 + len([]rune(m[0]))
+				i += 1 + len(m[0])
 				continue
 			}
 			literal.WriteString("!")
 			i++
 		default:
-			literal.WriteRune(rs[i])
-			i++
+			r, size := utf8.DecodeRuneInString(rest)
+			literal.WriteRune(r)
+			i += size
 		}
 	}
 	flush()

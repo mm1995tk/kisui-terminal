@@ -14,12 +14,15 @@ var (
 	// mdTagRe is an HTML tag at the start of the text: <b>, </b>, <br/>, <a href="…">
 	// (an attribute value in quotes may hold < and >)
 	mdTagRe = regexp.MustCompile(`^</?[A-Za-z][A-Za-z0-9-]*(?:\s+[^\s"'<>=/]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'<>=` + "`" + `]+))?)*\s*/?>`)
-	// mdDetailsRe is the start of a <details>: its attributes and what follows
-	mdDetailsRe     = regexp.MustCompile(`(?i)^<details(\s[^>]*)?>(.*)$`)
+	// mdDetailsRe is the start of a <details>, with its attributes
+	mdDetailsRe     = regexp.MustCompile(`(?i)^<details(\s[^>]*)?>`)
 	mdDetailsOpenRe = regexp.MustCompile(`(?i)<details[\s>]`)
-	mdDetailsEndRe  = regexp.MustCompile(`(?i)</details\s*>`)
-	mdSummaryRe     = regexp.MustCompile(`(?is)<summary(?:\s[^>]*)?>(.*?)</summary\s*>`)
-	mdAttrValueRe   = regexp.MustCompile(`=\s*(?:"[^"]*"|'[^']*')`) // a quoted attribute value
+	// mdDetailsOpenAtRe and mdDetailsEndAtRe are a <details> and a
+	// </details> at the start of the text
+	mdDetailsOpenAtRe = regexp.MustCompile(`(?i)^<details[\s>]`)
+	mdDetailsEndAtRe  = regexp.MustCompile(`(?i)^</details\s*>`)
+	mdSummaryRe       = regexp.MustCompile(`(?is)<summary(?:\s[^>]*)?>(.*?)</summary\s*>`)
+	mdAttrValueRe     = regexp.MustCompile(`=\s*(?:"[^"]*"|'[^']*')`) // a quoted attribute value
 	// mdBrRe is a line break written in HTML
 	mdBrRe = regexp.MustCompile(`(?i)^<br\s*/?>$`)
 )
@@ -122,7 +125,7 @@ func dropComments(lines []string) []string {
 // follows the </details> on that line. Tags inside code blocks and code spans
 // are text, not tags. The summary is the text of its own <summary> (not of a
 // nested <details> or of code); the rest is parsed as Markdown.
-func parseDetails(lines []string, i int, attrs, rest string) (MdBlock, int, string) {
+func parseDetails(lines []string, i int, attrs, rest string, level int) (MdBlock, int, string) {
 	depth, fence, after := 1, "", ""
 	quotes := 0 // the quotes the code block is in
 	body := []string{}
@@ -146,23 +149,13 @@ func parseDetails(lines []string, i int, attrs, rest string) (MdBlock, int, stri
 				return false
 			}
 		}
-		code := maskCode(s)
-		ends := mdDetailsEndRe.FindAllStringIndex(code, -1)
-		opens := mdDetailsOpenRe.FindAllStringIndex(code, -1)
-		for _, loc := range ends {
-			for len(opens) > 0 && opens[0][0] < loc[0] {
-				depth++
-				opens = opens[1:]
-			}
-			depth--
-			if depth == 0 {
-				body, masked = append(body, s[:loc[0]]), append(masked, code[:loc[0]])
-				after = s[loc[1]:]
-				return true
-			}
+		var from, to int
+		if from, to, depth = detailsEnd(s, depth); from >= 0 {
+			body, masked = append(body, s[:from]), append(masked, maskCode(s[:from]))
+			after = s[to:]
+			return true
 		}
-		depth += len(opens)
-		body, masked = append(body, s), append(masked, code)
+		body, masked = append(body, s), append(masked, maskCode(s))
 		return false
 	}
 	closed := take(rest, true)
@@ -184,7 +177,46 @@ func parseDetails(lines []string, i int, attrs, rest string) (MdBlock, int, stri
 	for f := range strings.FieldsSeq(strings.ToLower(mdAttrValueRe.ReplaceAllString(attrs, ""))) {
 		open = open || f == "open" || strings.HasPrefix(f, "open=")
 	}
-	return MdBlock{Kind: MdDetails, Text: summary, Inner: ParseMarkdown(text, false), Open: open}, i, after
+	return MdBlock{Kind: MdDetails, Text: summary, Inner: parseMarkdown(text, false, level+1), Open: open}, i, after
+}
+
+// detailsEnd finds, in a line s read inside depth <details>, the </details>
+// that closes the outermost one: the bytes [from, to) it takes. It reads s
+// from the start and stops there, so the text after it is left for the next
+// block. When s does not close it, from is -1 and left is the depth at the
+// end of s. Tags inside code spans are text, as in maskCode.
+func detailsEnd(s string, depth int) (from, to, left int) {
+	for i := 0; i < len(s); {
+		j := strings.IndexAny(s[i:], "`<")
+		if j < 0 {
+			break
+		}
+		i += j
+		if s[i] == '`' {
+			n := 0
+			for i+n < len(s) && s[i+n] == '`' {
+				n++
+			}
+			if end := strings.Index(s[i+n:], s[i:i+n]); end >= 0 {
+				i += n + end + n
+			} else {
+				i += n
+			}
+			continue
+		}
+		if loc := mdDetailsEndAtRe.FindStringIndex(s[i:]); loc != nil {
+			if depth--; depth == 0 {
+				return i, i + loc[1], 0
+			}
+			i += loc[1]
+			continue
+		}
+		if mdDetailsOpenAtRe.MatchString(s[i:]) {
+			depth++
+		}
+		i++
+	}
+	return -1, -1, depth
 }
 
 // maskCode is s with the code spans (`…`) blanked out, at the same length, so
@@ -326,6 +358,18 @@ type MdBlock struct {
 // ParseMarkdown splits src into blocks. frontMatter shows a leading block
 // fenced by "---" lines as YAML instead of rules around a paragraph.
 func ParseMarkdown(src string, frontMatter bool) []MdBlock {
+	return parseMarkdown(src, frontMatter, 0)
+}
+
+// mdMaxNesting is how deep quotes and <details> nest. Inside that many, a
+// quote or a <details> is not a block of its own any more: its lines are read
+// as text at the same level. Every level reads and lays out its text again,
+// so the limit keeps the work in proportion to the size of the text.
+const mdMaxNesting = 8
+
+// parseMarkdown is ParseMarkdown for text inside level quotes and <details>.
+func parseMarkdown(src string, frontMatter bool, level int) []MdBlock {
+	nest := level < mdMaxNesting
 	var out []MdBlock
 	lines := strings.Split(strings.ReplaceAll(src, "\r\n", "\n"), "\n")
 	start := 0
@@ -365,11 +409,16 @@ func ParseMarkdown(src string, frontMatter bool) []MdBlock {
 			continue
 		}
 
-		if m := mdDetailsRe.FindStringSubmatch(strings.TrimSpace(line)); m != nil {
+		if m := mdDetailsRe.FindStringSubmatchIndex(strings.TrimSpace(line)); m != nil && nest {
 			flushPara()
+			t := strings.TrimSpace(line)
+			attrs := ""
+			if m[2] >= 0 {
+				attrs = t[m[2]:m[3]]
+			}
 			var b MdBlock
 			var after string
-			b, i, after = parseDetails(lines, i, m[1], m[2])
+			b, i, after = parseDetails(lines, i, attrs, t[m[1]:], level)
 			out = append(out, b)
 			if strings.TrimSpace(after) != "" { // more on the line of the </details>
 				lines[i] = after
@@ -395,14 +444,14 @@ func ParseMarkdown(src string, frontMatter bool) []MdBlock {
 			continue
 		}
 
-		if strings.HasPrefix(strings.TrimSpace(line), ">") {
+		if strings.HasPrefix(strings.TrimSpace(line), ">") && nest {
 			flushPara()
 			var q []string
 			for ; i < len(lines) && strings.HasPrefix(strings.TrimSpace(lines[i]), ">"); i++ {
 				q = append(q, strings.TrimPrefix(strings.TrimPrefix(strings.TrimSpace(lines[i]), ">"), " "))
 			}
 			i--
-			out = append(out, MdBlock{Kind: MdQuote, Inner: ParseMarkdown(strings.Join(q, "\n"), false)})
+			out = append(out, MdBlock{Kind: MdQuote, Inner: parseMarkdown(strings.Join(q, "\n"), false, level+1)})
 			continue
 		}
 
