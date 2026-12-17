@@ -116,6 +116,10 @@ export function DbTabView(props: {
   let editor: EditorView | undefined;
   /** 結果の場所（結果のタブの列・切り替え・表） */
   let data!: HTMLDivElement;
+  /** 結果の場所の上の、SQL の入力欄を含む列 */
+  let query!: HTMLDivElement;
+  /** SQL の入力欄の高さ（px。つまみで変えるまでは undefined で、CSS の高さ） */
+  const [sqlHeight, setSqlHeight] = createSignal<number | undefined>();
   props.focusRef?.(() => editor?.focus());
   onCleanup(() => props.focusRef?.(undefined));
   const runKey = () => (props.mac ? "Cmd+Enter" : "Ctrl+Enter");
@@ -189,7 +193,7 @@ export function DbTabView(props: {
       aria-label={T("db.view.label", { connection: props.connection })}
       data-place="db"
     >
-      <div class={styles.query}>
+      <div ref={query} class={styles.query}>
         <div class={styles.head}>
           <span class={styles.title}>
             {T("dbTab.tip", {
@@ -220,12 +224,18 @@ export function DbTabView(props: {
         <SqlEditor
           ref={(v) => (editor = v)}
           class={styles.sql}
+          height={sqlHeight()}
           value={props.sql}
           source={props.completion ?? { dialect: "postgres" }}
           ariaLabel={T("db.view.sql")}
           placeholder={T("db.view.placeholder", { key: runKey() })}
           onInput={props.onSql}
           onKeyDown={onKeyDown}
+        />
+        <SqlResizer
+          sql={() => editor?.dom.parentElement ?? undefined}
+          query={() => query}
+          onHeight={setSqlHeight}
         />
         <div
           ref={data}
@@ -905,5 +915,60 @@ function Cell(props: {
     >
       {text() ?? "NULL"}
     </td>
+  );
+}
+
+/** SQL の入力欄の最も低い高さ（px。CSS の .sql の min-height と同じ） */
+const SQL_MIN_HEIGHT = 64;
+/** SQL の入力欄の最も高い高さの、列（.query）の高さに対する割合（CSS の .sql の max-height と同じ） */
+const SQL_MAX_RATIO = 0.7;
+
+/**
+ * SQL の入力欄と結果の場所の境目のつまみ。上下にドラッグして入力欄の高さを変える（結果の場所が残りを使う）。
+ * CSS の resize の角のつまみは、中の CodeMirror のエディタ（#682）に覆われて macOS の WebKit ではつかめないので、自分で持つ。
+ */
+function SqlResizer(props: {
+  sql: () => HTMLElement | undefined;
+  query: () => HTMLElement;
+  onHeight: (px: number) => void;
+}): JSX.Element {
+  const [dragging, setDragging] = createSignal(false);
+  let startY = 0;
+  let startHeight = 0;
+  function down(e: PointerEvent) {
+    const sql = props.sql();
+    if (e.button !== 0 || !sql) return;
+    e.preventDefault();
+    startY = e.clientY;
+    startHeight = sql.getBoundingClientRect().height;
+    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+    setDragging(true);
+  }
+  function move(e: PointerEvent) {
+    if (!dragging()) return;
+    const max = Math.max(
+      SQL_MIN_HEIGHT,
+      props.query().clientHeight * SQL_MAX_RATIO,
+    );
+    const h = startHeight + (e.clientY - startY);
+    props.onHeight(Math.round(Math.min(max, Math.max(SQL_MIN_HEIGHT, h))));
+  }
+  function up(e: PointerEvent) {
+    if (!dragging()) return;
+    setDragging(false);
+    (e.currentTarget as HTMLElement).releasePointerCapture?.(e.pointerId);
+  }
+  return (
+    <div
+      class={styles.sqlResizer}
+      role="separator"
+      aria-orientation="horizontal"
+      aria-label={T("db.view.sqlResize")}
+      data-dragging={dragging() ? "" : undefined}
+      onPointerDown={down}
+      onPointerMove={move}
+      onPointerUp={up}
+      onPointerCancel={up}
+    />
   );
 }

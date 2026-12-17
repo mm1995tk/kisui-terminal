@@ -60,6 +60,19 @@
 .row[aria-selected="true"] {
   background: var(--state-selected-bg);
 }
+/* 木の下の、木で押せるキー（DbTree.tsx）。木にキーがある間だけ出す */
+.keys {
+  display: none;
+  flex: none;
+  padding-top: var(--space-8);
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+}
+.tree:focus .keys {
+  display: block;
+}
+
 .tree:focus .row[aria-selected="true"] {
   outline: 1px solid var(--state-selected-outline);
   outline-offset: -1px;

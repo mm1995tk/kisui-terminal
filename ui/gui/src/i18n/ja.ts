@@ -1288,6 +1288,10 @@ export const ja: Record<Key, string> = {
     "Choose the default schema of the connection (the list opens in place: type to filter, ↓ ↑ choose, Enter makes it the default, Esc closes)",
   "place.dbTree.back": "Back to the SQL input",
   "db.tree.label": "スキーマ・テーブル",
+  "db.tree.keys.enter": "open",
+  "db.tree.keys.filter": "filter",
+  "db.tree.keys.schema": "schema",
+  "db.tree.keys.back": "back to SQL",
   "db.tree.filter.placeholder": "テーブルを絞り込む",
   "db.tree.filter.label": "テーブル名で絞り込む",
   "db.tree.noMatch": "合うテーブルがありません",
@@ -1412,6 +1416,7 @@ export const ja: Record<Key, string> = {
     "コピーできませんでした。タブを Main Window に戻すとコピーできます。",
   "db.view.label": "DB のタブ：{connection}",
   "db.view.sql": "SQL",
+  "db.view.sqlResize": "ドラッグで SQL の入力欄の高さを変える",
   "db.view.placeholder":
     "SQL を打ち、{key} で選んだ部分（無ければカーソルのある文）を実行します",
   "db.view.run": "Run",
