@@ -67,11 +67,6 @@ func (a *App) drawMdDoc(doc core.MdDoc, w int) []string {
 	return a.drawMdRows(doc.Lines, 0, doc.Images, w)
 }
 
-// markdownLines renders src as lines of w cells.
-func (a *App) markdownLines(src string, w int, o core.MdOpts) []string {
-	return a.drawMdDoc(core.RenderMarkdown(src, w, o), w)
-}
-
 // drawMdRows draws lines, which are the rows of a document from row top, as
 // lines of w cells. The rows of images are drawn from the images in the
 // terminal; images are the ones that may be in view.

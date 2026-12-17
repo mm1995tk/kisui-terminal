@@ -580,11 +580,6 @@ func soleImage(text string) (alt, src string, ok bool) {
 	return m[1], m[2], true
 }
 
-func mdCodeBlock(code []string, lang string, w int) []screen.Line {
-	rows, _, _ := mdCodeRows(code, lang, w)
-	return rows
-}
-
 // mdCodeBlockCopy is mdCodeBlock with what copying takes of each row.
 func mdCodeBlockCopy(code []string, lang string, w int) ([]screen.Line, []MdCopy) {
 	rows, pieces, widths := mdCodeRows(code, lang, w)

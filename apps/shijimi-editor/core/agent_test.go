@@ -50,15 +50,6 @@ func TestMain(m *testing.M) {
 	os.Exit(code)
 }
 
-func logText(a *App) string {
-	var sb strings.Builder
-	for _, e := range a.Ag.Log {
-		sb.WriteString(a.text(e.Text))
-		sb.WriteByte('\n')
-	}
-	return sb.String()
-}
-
 func TestAgentNeedsACommand(t *testing.T) {
 	a := newTestApp(t, "x\n")
 	a.Cfg.Agent = config.Agent{}

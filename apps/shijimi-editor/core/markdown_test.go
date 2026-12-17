@@ -1,9 +1,6 @@
 package core
 
 import (
-	"image"
-	"image/png"
-	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -57,16 +54,6 @@ func TestMDImagePath(t *testing.T) {
 			t.Errorf("%q: got %q want %q", src, got, want)
 		}
 	}
-}
-
-func writePNG(t *testing.T, path string, w, h int) {
-	t.Helper()
-	f, err := os.Create(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	png.Encode(f, image.NewRGBA(image.Rect(0, 0, w, h)))
-	f.Close()
 }
 
 func TestMdWrapGraphemeWidth(t *testing.T) {

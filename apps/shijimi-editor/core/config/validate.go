@@ -25,6 +25,8 @@ type Problem struct {
 	Warning bool
 }
 
+var _ error = *new(Problem)
+
 // typeKey is the i18n key of a type's name. It stays a key in Problem.args and
 // becomes a Msg in Reason, like the reason itself, so that a message is in one
 // language: the one the UI selects after Load has read the settings.

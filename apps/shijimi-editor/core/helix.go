@@ -2,7 +2,6 @@ package core
 
 import (
 	"regexp"
-	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -482,13 +481,6 @@ func (a *Core) BufferPicker() []Effect {
 		a.showInPane(i)
 		return a.SetFocus(FocusEditor)
 	})
-}
-
-func atoiOr(s string, def int) int {
-	if n, err := strconv.Atoi(s); err == nil {
-		return n
-	}
-	return def
 }
 
 // selectMatches turns the selections into one cursor per match of the

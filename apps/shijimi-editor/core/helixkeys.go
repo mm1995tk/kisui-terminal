@@ -44,16 +44,6 @@ var helixCommands = map[string]helixCmd{}
 // Key.String reports it) to command name.
 var helixDefaultKeys = map[string]string{}
 
-// helixCommandNames returns the command names, sorted.
-func helixCommandNames() []string {
-	names := make([]string, 0, len(helixCommands))
-	for n := range helixCommands {
-		names = append(names, n)
-	}
-	sort.Strings(names)
-	return names
-}
-
 func init() {
 	// def registers a command and the keys it has by default.
 	def := func(name string, multi bool, run func(a *Core, c *helixCtx) []Effect, keys ...string) {

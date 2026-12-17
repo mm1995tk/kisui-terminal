@@ -1,10 +1,7 @@
 package core
 
-import ()
-
 var (
 	ctrlD = Key{Code: 'd', Mod: ModCtrl}
-	ctrlU = Key{Code: 'u', Mod: ModCtrl}
 )
 
 var (

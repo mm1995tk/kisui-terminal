@@ -26,8 +26,6 @@ const (
 	FocusAgent   // the suggestion panel on the right
 )
 
-type span struct{ x0, x1 int }
-
 // Core is the state that decides what is shown: the files, the cursor, the
 // keys' state, the language servers. The terminal front end (ui/tui.App)
 // keeps what only a terminal has: which regions are
@@ -296,11 +294,6 @@ func NewSingle(p Port, file string, b Build) (*Core, error) {
 	a.warnConfig()
 	a.loadKeymap()
 	return a, nil
-}
-
-// typing reports whether the editor accepts typed text right now (Helix insert mode).
-func (a *Core) typing() bool {
-	return a.Focus == FocusEditor && a.CurText() != nil && a.Mode == ModeInsert
 }
 
 // singleBlocked reports whether key opens something single-file mode does not
@@ -1751,9 +1744,6 @@ func (a *Core) InfoText(s msg.Msg) {
 // text is m in the UI's language. The core uses it only where it has to lay out
 // or match words (see Port.Text).
 func (a *Core) text(m msg.Msg) string { return a.port.Text(m) }
-
-// errText is the text of err in the UI's language.
-func (a *Core) errText(err error) string { return a.port.Text(msg.Of(err)) }
 
 // MovePaths follows a rename of old to v on disk: the open text and image
 // tabs on old, or on a file under old, move to the new path.

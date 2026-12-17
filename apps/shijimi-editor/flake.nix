@@ -137,6 +137,22 @@
             };
           };
 
+          # LSP のヒントの自動修正を当てる（scripts/autofix.sh）。毎日 main で .github/workflows/autofix.yml が動かす。
+          # gopls は PATH の go（ここでは shj と同じ Go）で go.mod を読むので、go を先に置く。
+          apps.autofix = flake-utils.lib.mkApp {
+            drv = pkgs.writeShellApplication {
+              name = "autofix";
+              runtimeInputs = [
+                go
+                pkgs.gopls
+                pkgs.deadnix
+                pkgs.git
+                pkgs.coreutils
+              ];
+              text = "exec ${./scripts/autofix.sh}";
+            };
+          };
+
           devShells = import ./flake-shell.nix { inherit pkgs project-name go; };
           formatter = treefmtEval.config.build.wrapper;
 

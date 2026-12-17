@@ -14,16 +14,6 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
 
-func newGoApp(t *testing.T, src string) (*App, *Tab) {
-	t.Helper()
-	dir := t.TempDir()
-	p := filepath.Join(dir, "a.go")
-	os.WriteFile(p, []byte(src), 0o644)
-	a := newApp(dir, p)
-	resized(a, 100, 30)
-	return a, a.CurText()
-}
-
 // Until an edit is lexed, unchanged lines keep their colors and edited ones
 // have none, even when lines were inserted above.
 func TestAlignColors(t *testing.T) {

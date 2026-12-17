@@ -24,7 +24,7 @@ func testServer(t *testing.T, h Handler) *Server {
 	return s
 }
 
-func dial(t *testing.T, s *Server, hdr http.Header) (*websocket.Conn, *http.Response, error) {
+func dial(_ *testing.T, s *Server, hdr http.Header) (*websocket.Conn, *http.Response, error) {
 	d := websocket.Dialer{Subprotocols: []string{"mcp"}}
 	return d.Dial(fmt.Sprintf("ws://127.0.0.1:%d", s.Port()), hdr)
 }
