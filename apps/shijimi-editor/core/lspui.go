@@ -856,18 +856,26 @@ func (a *Core) showHover(in HoverMsg) {
 		return // the popup would be anchored to the hidden buffer
 	}
 	if m := in.Mouse; m != nil {
-		if m.Seq != a.HoverSeq || m.Tab != a.Cur() || strings.TrimSpace(in.Text) == "" {
+		if m.Seq != a.HoverSeq || m.Tab != a.Cur() {
 			return
 		}
-		a.HoverText, a.HoverScroll = in.Text, 0
+		diags := a.hoverDiagsAt(m.Tab, m.pos)
+		if strings.TrimSpace(in.Text) == "" && len(diags) == 0 {
+			return
+		}
+		a.openHover(in.Text, diags)
 		a.HoverAt, a.HoverWord = &m.pos, m.word
 		return
 	}
-	if strings.TrimSpace(in.Text) == "" {
+	t := a.CurText()
+	var diags []HoverDiag
+	if t != nil {
+		diags = a.hoverDiagsAt(t, t.Buf.Cur)
+	}
+	if strings.TrimSpace(in.Text) == "" && len(diags) == 0 {
 		a.InfoText(msg.T("app.nohover"))
 	} else {
-		a.HoverText = in.Text
-		a.HoverScroll = 0
+		a.openHover(in.Text, diags)
 		a.HoverAt = nil
 	}
 }

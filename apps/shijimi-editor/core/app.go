@@ -111,6 +111,7 @@ type Core struct {
 	snip        *snippetSession
 	HoverText   string
 	HoverScroll int
+	hov         hoverState  // the popup's diagnostics, current section and zoom (hoversec.go)
 	HoverAt     *buffer.Pos // the character a mouse-triggered popup hangs from (a place in the file, not on the screen); nil = at the cursor
 	HoverWord   WordSpan    // word the pointer's pending or open hover belongs to
 	HoverCell   ScreenPt    // last cell the pointer rested on without a button
@@ -1195,8 +1196,14 @@ func (a *Core) HandleKey(in Key) []Effect {
 			a.ScrollHover(d)
 			return nil
 		}
-		if key == "y" {
-			a.CopyHover()
+		switch key {
+		case "y":
+			return a.CopyHover()
+		case "tab":
+			a.NextHoverSection()
+			return nil
+		case "z":
+			a.ToggleHoverZoom()
 			return nil
 		}
 		a.HoverText = ""
@@ -1719,12 +1726,6 @@ func (a *Core) EditorOpts(t *Tab, focused bool) EditorOpts {
 
 // FindLabel is the label of the find bar.
 func FindLabel() msg.Msg { return msg.T("app.findlabel") }
-
-// CopyHover copies the hover markdown source to the clipboard.
-func (a *Core) CopyHover() {
-	a.CopyText(a.HoverText)
-	a.InfoText(msg.T("app.hovercopied"))
-}
 
 // hoverScrollKey maps a key to a hover scroll amount (0 = not a scroll key).
 func hoverScrollKey(key string) int {

@@ -43,6 +43,9 @@ func TestPreviewDragSelectCopies(t *testing.T) {
 		if want := "world\n\nitem one"; a.Clipboard != want {
 			t.Fatalf("full %v: clipboard = %q, want %q", full, a.Clipboard, want)
 		}
+		if !a.toast.on {
+			t.Fatalf("full %v: no Copied notice", full)
+		}
 		if !strings.Contains(tr(a.Msg), "15") || !a.PrevSel.On {
 			t.Fatalf("msg = %q sel = %+v", tr(a.Msg), a.PrevSel)
 		}

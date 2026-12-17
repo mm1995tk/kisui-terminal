@@ -7,11 +7,12 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core"
+	"github.com/mm1995tk/shijimi-editor/core/msg"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
 
 // renderCells draws cells on bg, padded with spaces to w cells. The columns
-// [s0, s1) are drawn reversed, as selected.
+// [s0, s1) are drawn reversed, as selected. A cell of a link is underlined.
 func renderCells(cs []core.HoverCell, bg string, w, s0, s1 int) string {
 	var sb strings.Builder
 	width := 0
@@ -20,7 +21,7 @@ func renderCells(cs []core.HoverCell, bg string, w, s0, s1 int) string {
 		j := i
 		var run strings.Builder
 		sel := ins[i]
-		for j < len(cs) && cs[j].St == cs[i].St {
+		for j < len(cs) && cs[j].St == cs[i].St && cs[j].Link == cs[i].Link {
 			cw := ansi.StringWidth(string(cs[j].R))
 			if ins[j] != sel {
 				break
@@ -33,7 +34,7 @@ func renderCells(cs []core.HoverCell, bg string, w, s0, s1 int) string {
 		if fg == "" {
 			fg = cHoverFg
 		}
-		st := bgfg(bg, fg).Bold(cs[i].St == screen.StyleHoverHead)
+		st := bgfg(bg, fg).Bold(cs[i].St == screen.StyleHoverHead).Underline(cs[i].Link != "")
 		if sel {
 			st = st.Reverse(true)
 		}
@@ -46,10 +47,97 @@ func renderCells(cs []core.HoverCell, bg string, w, s0, s1 int) string {
 	return sb.String()
 }
 
-// drawHover draws a hover Overlay as a box of cells: border, padding, code
-// bands and a scroll indicator on the bottom border. cols, when not nil, says
-// for a line (its No) the columns of its text that are selected.
-func drawHover(ov screen.Overlay, cols func(no int) (s0, s1 int)) []string {
+// hoverIconWidth is the width of the copy icon at the right end of a heading
+// of the hover popup: the same icon as the path's in a title row (a Nerd Font
+// glyph, or a word without file icons). It does not change when the icon
+// shows a copy, so the heading does not move.
+func hoverIconWidth(icons bool) int {
+	if icons {
+		return ansi.StringWidth(glyphTitleCopy)
+	}
+	return max(ansi.StringWidth(strings.TrimSpace(tr(msg.T("title.copy")))), ansi.StringWidth(strings.TrimSpace(tr(msg.T("title.copied")))))
+}
+
+func hoverIcon(copied, icons bool) string {
+	switch {
+	case icons && copied:
+		return glyphTitleCopied
+	case icons:
+		return glyphTitleCopy
+	case copied:
+		return strings.TrimSpace(tr(msg.T("title.copied")))
+	}
+	return strings.TrimSpace(tr(msg.T("title.copy")))
+}
+
+// drawHoverHead draws the heading of a section, w cells wide: a filled mark
+// and a bright title for the current section, a hollow mark and a dim title
+// for the others, the severity of a diagnostic, and the copy icon at the right
+// end.
+func drawHoverHead(h *screen.HoverHead, w int, icons bool) string {
+	dim := core.CurTheme.Dim
+	mark, markFg, titleFg := "○ ", dim, dim
+	if h.Focus {
+		mark, markFg, titleFg = "● ", cHoverBorder, cHoverFg
+	}
+	iw := hoverIconWidth(icons)
+	left := bgfg(cHoverBg, markFg).Render(mark) + bgfg(cHoverBg, titleFg).Bold(h.Focus).Render(tr(h.Title))
+	lw := ansi.StringWidth(mark) + ansi.StringWidth(tr(h.Title))
+	if sev := tr(h.Severity); sev != "" {
+		left += bgfg(cHoverBg, cHoverFg).Render("  ") + bgfg(cHoverBg, core.StyleColor(h.SevStyle)).Render(sev)
+		lw += 2 + ansi.StringWidth(sev)
+	}
+	if lw > w-iw-1 { // too narrow: the title gives way to the icon
+		left, lw = ansi.Truncate(left, max(w-iw-1, 0), ""), max(w-iw-1, 0)
+	}
+	iconFg := dim
+	if h.Copied {
+		iconFg = cAddSign
+	} else if h.Focus {
+		iconFg = cHoverFg
+	}
+	icon := core.Fit(hoverIcon(h.Copied, icons), iw)
+	return left + bgfg(cHoverBg, cHoverFg).Render(strings.Repeat(" ", max(w-lw-iw, 0))) + bgfg(cHoverBg, iconFg).Render(icon)
+}
+
+// drawHoverKeys draws the line of keys at the bottom of the popup, w cells
+// wide: each "name: key" with the name dim, and where the view is among the
+// lines at the right end when it scrolls.
+func drawHoverKeys(hint string, ind string, w int) string {
+	dim := core.CurTheme.Dim
+	if iw := ansi.StringWidth(ind); iw > 0 && iw+1 < w {
+		hint = ansi.Truncate(hint, w-iw-1, "")
+	} else {
+		ind = ""
+		hint = ansi.Truncate(hint, w, "")
+	}
+	var sb strings.Builder
+	used := 0
+	for i, part := range strings.Split(hint, "  ") {
+		if i > 0 {
+			sb.WriteString(bgfg(cHoverBg, cHoverFg).Render("  "))
+			used += 2
+		}
+		name, key, ok := strings.Cut(part, ": ")
+		if !ok {
+			sb.WriteString(bgfg(cHoverBg, dim).Render(part))
+		} else {
+			sb.WriteString(bgfg(cHoverBg, dim).Render(name + ": "))
+			sb.WriteString(bgfg(cHoverBg, cHoverFg).Render(key))
+		}
+		used += ansi.StringWidth(part)
+	}
+	sb.WriteString(bgfg(cHoverBg, cHoverFg).Render(strings.Repeat(" ", max(w-used-ansi.StringWidth(ind), 0))))
+	sb.WriteString(bgfg(cHoverBg, dim).Render(ind))
+	return sb.String()
+}
+
+// drawHover draws a hover Overlay as a box of cells: the border, the sections
+// (a heading, the lines, and a rule between two), and the keys under a rule
+// at the bottom. cols, when not nil, says for a line (its No) the columns of
+// its text that are selected. icons says whether the copy icon is a glyph.
+// Every row is as wide as the box, so the right border is straight.
+func drawHover(ov screen.Overlay, cols func(no int) (s0, s1 int), icons bool) []string {
 	vw := screen.Viewport{Cols: 1}
 	if ov.View != nil {
 		vw = *ov.View
@@ -58,58 +146,44 @@ func drawHover(ov screen.Overlay, cols func(no int) (s0, s1 int)) []string {
 	end := vw.Top + len(ov.Lines)
 	bd := bgfg(cHoverBg, cHoverBorder)
 	iw := width + 2
-	out := make([]string, 0, len(ov.Lines)+2)
-	copyLabel := tr(ov.CopyLabel)
-	top := strings.Repeat("─", iw)
-	if n := ansi.StringWidth(copyLabel); n+2 <= iw {
-		top = strings.Repeat("─", iw-n-1) + copyLabel + "─"
-	}
-	out = append(out, bd.Render("╭"+top+"╮"))
+	pad := bgfg(cHoverBg, cHoverFg).Render(" ")
+	side := func(inner string) string { return bd.Render("│") + pad + inner + pad + bd.Render("│") }
+	rule := bd.Render("├" + strings.Repeat("─", iw) + "┤")
+	out := make([]string, 0, len(ov.Lines)+4)
+	out = append(out, bd.Render("╭"+strings.Repeat("─", iw)+"╮"))
 	for _, l := range ov.Lines {
-		bg := cHoverBg
-		if l.Band != "" {
-			bg = core.StyleColor(l.Band)
+		switch {
+		case l.Rule:
+			out = append(out, rule)
+			continue
+		case l.Head != nil:
+			out = append(out, side(drawHoverHead(l.Head, width, icons)))
+			continue
 		}
-		pad := bgfg(bg, cHoverFg).Render(" ")
 		var cells []core.HoverCell
-		if l.Rule {
-			cells = make([]core.HoverCell, width)
-			for i := range cells {
-				cells[i] = core.HoverCell{R: '─', St: screen.StyleHoverRule}
-			}
-		}
 		for _, sp := range l.Spans {
 			for _, r := range sp.Text {
-				cells = append(cells, core.HoverCell{R: r, St: sp.Style})
+				cells = append(cells, core.HoverCell{R: r, St: sp.Style, Link: sp.Link})
 			}
 		}
 		s0, s1 := 0, 0
-		if cols != nil && !l.Rule {
+		if cols != nil && l.No >= 0 {
 			s0, s1 = cols(l.No)
 		}
-		out = append(out, bd.Render("│")+pad+renderCells(cells, bg, width, s0, s1)+pad+bd.Render("│"))
+		out = append(out, side(renderCells(cells, cHoverBg, width, s0, s1)))
 	}
 	ind := ""
-	hint := core.Visible(tr(ov.Hint))
 	if vw.Total > vw.Rows {
-		ind = fmt.Sprintf(" %d/%d ", end, vw.Total)
+		ind = fmt.Sprintf("%d/%d", end, vw.Total)
 		if vw.Top > 0 {
-			ind = "↑" + ind
+			ind = "↑ " + ind
 		}
 		if end < vw.Total {
-			ind += "↓"
+			ind += " ↓"
 		}
 	}
-	bottom := strings.Repeat("─", iw)
-	switch hn, in := ansi.StringWidth(hint), ansi.StringWidth(ind); {
-	case in > 0 && hn+in+3 <= iw:
-		bottom = "─" + hint + strings.Repeat("─", iw-hn-in-2) + ind + "─"
-	case in == 0 && hn+2 <= iw:
-		bottom = "─" + hint + strings.Repeat("─", iw-hn-1)
-	case in > 0 && in < iw:
-		bottom = strings.Repeat("─", iw-in-1) + ind + "─"
-	}
-	out = append(out, bd.Render("╰"+bottom+"╯"))
+	out = append(out, rule, side(drawHoverKeys(core.Visible(tr(ov.Hint)), ind, width)))
+	out = append(out, bd.Render("╰"+strings.Repeat("─", iw)+"╯"))
 	return out
 }
 

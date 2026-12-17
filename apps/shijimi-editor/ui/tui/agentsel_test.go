@@ -32,6 +32,9 @@ func TestAgentDragSelectCopies(t *testing.T) {
 	if want := "world\n日本"; a.Clipboard != want {
 		t.Fatalf("clipboard = %q, want %q", a.Clipboard, want)
 	}
+	if !a.toast.on {
+		t.Fatal("no Copied notice")
+	}
 	if !strings.Contains(tr(a.Msg), "8 文字") || !a.Ag.Sel.On {
 		t.Fatalf("msg = %q sel = %+v", a.Msg, a.Ag.Sel)
 	}

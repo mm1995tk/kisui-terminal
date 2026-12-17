@@ -36,14 +36,35 @@ shijimi uses language servers (LSP) to provide the following features.
 - When you type a name, shijimi queries the language server and builds the list. The query is sent after you stop typing.
 - Choosing one opens the file and jumps to the line of the definition.
 
+## The hover popup
+
+The hover popup (from `K` or the mouse) is split into sections.
+
+- **Diagnostic**: the diagnostics at that position (errors, warnings and so on). Their severity is shown in color next to the heading. Where the diagnostic comes from (for example `compiler(UnusedVar)`) is a link when it has a page that explains it.
+- **Signature**: the signature of the type or function (code).
+- **Doc**: the documentation. URLs and Markdown links open in the browser when clicked.
+
+A line separates the sections. The `●` left of a heading marks the current section; the others have `○`. The popup also opens where there is no hover information but there is a diagnostic.
+
+While the popup is open, these keys work (the bottom row of the popup lists them too). Any other key closes it.
+
+| Key | Action |
+| --- | --- |
+| `Tab` | Go to the next section, from the last one back to the first. The kind of section you chose is remembered, and the next popup starts there |
+| `y` | Copy the current section only (a diagnostic's message, the signature's code, or the doc's text) |
+| `Ctrl+D` / `Ctrl+U` | Scroll |
+| `z` | Show the popup large in the middle of the editor (about two thirds of it). Press again to go back |
+
+Clicking the copy icon at the right end of a heading also copies that section. Clicking a heading makes its section the current one.
+
 ## Hover with the mouse
 
 If you rest the mouse on a word in the editor for 0.5 seconds, the hover for that position appears. The cursor does not move.
 
 - The popup appears at the mouse position. It stays open while the mouse is over the popup, and you can scroll it with the wheel.
 - It closes when the mouse leaves the word (moving to another character of the same word does not close it) and the popup, when you click outside the popup, or when you press a key.
-- Press the left button inside the popup and drag to select its text; when you release, the selected text is copied to the clipboard (as in the terminal panel). The popup stays open, and the drag stops at the edge of the popup. `y` and `[Copy]` still copy the whole Markdown source.
-- It opens only while the editor has focus. The popup does not take keys; pressing a key closes it.
+- Press the left button inside the popup and drag to select its text; when you release, the selected text is copied to the clipboard (as in the terminal panel). The popup stays open, and the drag stops at the edge of the popup. Headings and the lines between sections are not copied.
+- It opens only while the editor has focus. Any key other than [the popup's keys](#the-hover-popup) closes it.
 - Nothing is shown when the language server is not running, when there is no hover information, or on errors.
 - You can turn it off with `mouse-hover = false` under `[editor]` ([Configuration files](config.md)). When turned off, mouse movement events without a button press are not received either.
 

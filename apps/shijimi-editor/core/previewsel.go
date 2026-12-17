@@ -95,6 +95,7 @@ func (a *Core) PreviewSelMove(t *Tab, w int, p AgentPos, release bool) {
 	if txt := previewSelText(a.previewDoc(s.tab, s.w), s.A, s.B, s.w); txt != "" {
 		a.CopyText(txt)
 		a.Info("preview.selcopied", utf8.RuneCountInString(txt))
+		a.port.SelectionCopied()
 	}
 }
 

@@ -25,7 +25,8 @@ type App struct {
 	term        *terminal
 	hsel        hoverSel // the mouse selection in the hover popup
 	hview       hoverViewCache
-	mux         muxPane // the multiplexer pane that replaces term inside a multiplexer
+	toast       copiedToast // the "Copied" notice (toast.go)
+	mux         muxPane     // the multiplexer pane that replaces term inside a multiplexer
 	showSide    bool
 	showTerm    bool
 	sideWPref   int

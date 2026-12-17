@@ -50,6 +50,30 @@ type Diagnostic struct {
 	// diagnostic back to the server unchanged.
 	Code json.RawMessage `json:"code,omitempty"`
 	Data json.RawMessage `json:"data,omitempty"`
+	// CodeDescription links to a page that explains Code.
+	CodeDescription *CodeDescription `json:"codeDescription,omitempty"`
+}
+
+// CodeDescription is where a diagnostic's code is explained.
+type CodeDescription struct {
+	Href string `json:"href"`
+}
+
+// CodeString is the diagnostic's code as text: a string or a number. It is
+// "" when there is none.
+func (d Diagnostic) CodeString() string {
+	if len(d.Code) == 0 {
+		return ""
+	}
+	var s string
+	if json.Unmarshal(d.Code, &s) == nil {
+		return s
+	}
+	var n json.Number
+	if json.Unmarshal(d.Code, &n) == nil {
+		return n.String()
+	}
+	return ""
 }
 
 // TextEdit is an LSP text edit.

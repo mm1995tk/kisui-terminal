@@ -11,78 +11,136 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
 
+// Every row of the box is as wide as the box, whatever is scrolled into view,
+// with or without the copy icons as glyphs: the right border stays straight.
 func TestHoverBoxShapeAndScroll(t *testing.T) {
-	v := core.NewHoverView(goplsHover, 34, 6)
+	v := core.NewHoverView(goplsHover, nil, 38, 8, false)
 	if v.MaxScroll() == 0 {
 		t.Fatal("expected scrollable content")
 	}
-	for _, s := range []int{0, 2, 99} {
-		box := drawHover(v.Overlay(s), nil)
-		if len(box) != v.Height+2 {
-			t.Fatalf("scroll %d: %d rows", s, len(box))
-		}
-		w := ansi.StringWidth(box[0])
-		for _, row := range box {
-			if ansi.StringWidth(row) != w {
-				t.Fatalf("scroll %d: ragged box", s)
+	for _, icons := range []bool{false, true} {
+		for _, s := range []int{0, 2, 99} {
+			for _, copied := range []int{-1, 0, 1} {
+				box := drawHover(v.Overlay(s, 0, copied), nil, icons)
+				if len(box) != v.Height+4 {
+					t.Fatalf("scroll %d: %d rows", s, len(box))
+				}
+				w := ansi.StringWidth(box[0])
+				for i, row := range box {
+					if ansi.StringWidth(row) != w {
+						t.Fatalf("icons %v scroll %d copied %d: row %d is %d wide, want %d\n%s", icons, s, copied, i, ansi.StringWidth(row), w, ansi.Strip(strings.Join(box, "\n")))
+					}
+				}
 			}
 		}
 	}
-	if !strings.Contains(ansi.Strip(drawHover(v.Overlay(0), nil)[v.Height+1]), "↓") {
-		t.Fatal("missing scroll indicator")
+	box := drawHover(v.Overlay(0, 0, -1), nil, false)
+	if keys := ansi.Strip(box[len(box)-2]); !strings.Contains(keys, "next: tab") || !strings.Contains(keys, "↓") {
+		t.Fatalf("keys row: %q", keys)
 	}
 }
 
-func TestHoverBorderShowsCopyButtonAndHint(t *testing.T) {
-	v := core.NewHoverView(goplsHover, 60, 5)
-	box := drawHover(v.Overlay(0), nil)
-	if top := ansi.Strip(box[0]); !strings.Contains(top, tr(core.HoverCopyLabel())+"─╮") {
-		t.Fatalf("top border: %q", top)
+// The borders carry no text: the headings and the keys are rows inside the box.
+func TestHoverLayoutHeadingsRulesAndKeys(t *testing.T) {
+	v := core.NewHoverView(goplsHover, []core.HoverDiag{{Severity: 1, Message: "boom"}}, 80, 30, false)
+	box := drawHover(v.Overlay(0, 1, -1), nil, false)
+	var plain []string
+	for _, r := range box {
+		plain = append(plain, ansi.Strip(r))
 	}
-	bottom := ansi.Strip(box[len(box)-1])
-	if !strings.Contains(bottom, "y copy") || !strings.Contains(bottom, "↓") {
-		t.Fatalf("bottom border: %q", bottom)
+	top, bottom := plain[0], plain[len(plain)-1]
+	if strings.Trim(top, "╭─╮") != "" || strings.Trim(bottom, "╰─╯") != "" {
+		t.Fatalf("text on a border:\n%s", strings.Join(plain, "\n"))
 	}
-	short := drawHover(core.NewHoverView("short text that fits", 60, 5).Overlay(0), nil)
-	if b := ansi.Strip(short[len(short)-1]); !strings.Contains(b, "y copy") || strings.Contains(b, "scroll") {
-		t.Fatalf("unscrollable bottom border: %q", b)
+	var heads []string
+	rules := 0
+	for _, r := range plain[1 : len(plain)-1] {
+		if strings.HasPrefix(r, "├") {
+			rules++
+		}
+		if strings.Contains(r, "●") || strings.Contains(r, "○") {
+			heads = append(heads, r)
+		}
+	}
+	if len(heads) != 3 || rules != 3 { // 3 sections: 2 rules between them and 1 above the keys
+		t.Fatalf("heads %d rules %d:\n%s", len(heads), rules, strings.Join(plain, "\n"))
+	}
+	if !strings.Contains(heads[0], "○ Diagnostic") || !strings.Contains(heads[0], "error") || !strings.Contains(heads[1], "● Signature") || !strings.Contains(heads[2], "○ Doc") {
+		t.Fatalf("heads:\n%s", strings.Join(heads, "\n"))
+	}
+	if !strings.Contains(plain[len(plain)-2], "next: tab  copy: y") {
+		t.Fatalf("keys: %q", plain[len(plain)-2])
 	}
 }
 
-func TestHoverCopyKeyAndButton(t *testing.T) {
+// Tab moves the focus over the sections, y copies the current one only, and
+// z zooms the popup to about two thirds of the editor.
+func TestHoverKeysTabCopyZoom(t *testing.T) {
 	a := newTestApp(t, "x\n")
 	a.HoverText = goplsHover
 	keys(a, "y")
-	if a.Clipboard != goplsHover || a.HoverText == "" || a.Msg.IsZero() || a.MsgErr {
-		t.Fatalf("key: clipboard=%q hover=%v msg=%q", a.Clipboard, a.HoverText != "", a.Msg)
+	if a.Clipboard != "func Println(a ...any) (n int, err error)" || a.HoverText == "" || a.HoverCopied() != 0 {
+		t.Fatalf("y: clipboard=%q hover=%v copied=%d", a.Clipboard, a.HoverText != "", a.HoverCopied())
+	}
+	a.Update(core.Key{Code: KeyTab})
+	if a.HoverFocus() != 1 || a.HoverText == "" {
+		t.Fatalf("tab: focus %d", a.HoverFocus())
+	}
+	keys(a, "y")
+	if !strings.HasPrefix(a.Clipboard, "Println formats") || strings.Contains(a.Clipboard, "func Println") {
+		t.Fatalf("doc copy: %q", a.Clipboard)
+	}
+	a.Update(core.Key{Code: KeyTab})
+	if a.HoverFocus() != 0 {
+		t.Fatalf("tab wraps: focus %d", a.HoverFocus())
 	}
 
-	a.Clipboard = ""
 	l := a.layout()
-	bx, by, ok := a.hoverPos(l)
-	if !ok {
-		t.Fatal("no hover position")
+	small := a.hoverView(l)
+	keys(a, "z")
+	if !a.HoverZoomed() || a.HoverText == "" {
+		t.Fatal("z did not zoom")
 	}
-	v := a.hoverView(l)
-	n := ansi.StringWidth(tr(core.HoverCopyLabel()))
-	col := v.Width + 2 - n/2
-	if !v.CopyHit(col, 0, n) {
-		t.Fatalf("copyHit(%d,0) = false", col)
+	big := a.hoverView(l)
+	if big.Width < small.Width || big.Width != max(l.rightW*2/3, min(80, l.rightW-2), 20)-4 || big.Height != max(l.editH*2/3, 8)-4 {
+		t.Fatalf("zoom: %dx%d -> %dx%d", small.Width, small.Height, big.Width, big.Height)
 	}
-	a.HandleMouse(a.locate(bx+col, by, core.Mouse{Action: core.MousePress, Button: core.MouseLeft}))
-	if a.Clipboard != goplsHover || a.HoverText == "" {
-		t.Fatalf("button: clipboard=%q hover=%v", a.Clipboard, a.HoverText != "")
+	if box := a.hoverBox(l); len(box) != big.Height+4 {
+		t.Fatalf("zoomed box keeps its size: %d rows, want %d", len(box), big.Height+4)
 	}
-	a.HandleMouse(a.locate(bx+col, by, core.Mouse{Action: core.MouseRelease, Button: core.MouseLeft}))
-	if a.HoverText == "" {
-		t.Fatal("release on the button closed the hover")
+	keys(a, "z")
+	if a.HoverZoomed() {
+		t.Fatal("z again did not zoom out")
 	}
+	keys(a, "j")
+	if a.HoverText != "" {
+		t.Fatal("another key closes the hover")
+	}
+}
 
-	a.Clipboard = ""
-	a.HandleMouse(a.locate(bx+v.Width+10, by+v.Height+5, core.Mouse{Action: core.MousePress, Button: core.MouseLeft})) // outside the box (a press inside selects its text)
-	if a.Clipboard != "" || a.HoverText != "" {
-		t.Fatalf("click outside: clipboard=%q hover=%v", a.Clipboard, a.HoverText != "")
+// A link in the popup is underlined and has its URL where it is drawn.
+func TestHoverLinkAt(t *testing.T) {
+	v := core.NewHoverView(goplsHover, nil, 80, 30, false)
+	ov := v.Overlay(0, 0, -1)
+	for i, l := range ov.Lines {
+		x := 0
+		for _, sp := range l.Spans {
+			if sp.Link != "" {
+				if !sp.Underline || sp.Text != "details" {
+					t.Fatalf("link span %+v", sp)
+				}
+				if got := v.LinkAt(2+x, i+1, 0); got != "https://pkg.go.dev/fmt" {
+					t.Fatalf("LinkAt = %q", got)
+				}
+				if got := v.LinkAt(1+x, i+1, 0); got != "" {
+					t.Fatalf("LinkAt before the link = %q", got)
+				}
+				return
+			}
+			x += ansi.StringWidth(sp.Text)
+		}
 	}
+	t.Fatal("no link")
 }
 
 func TestHoverOverlay(t *testing.T) {
@@ -98,11 +156,11 @@ func TestHoverOverlay(t *testing.T) {
 	if ov.Kind != screen.OverlayHover || ov.Pane != a.CurText().Path() || ov.At == nil || *ov.At != (screen.Pos{Line: 1, Col: 3}) {
 		t.Fatalf("overlay = %+v", ov)
 	}
-	if ov.View == nil || ov.View.Total <= len(ov.Lines) || len(ov.Lines) != ov.View.Rows || tr(ov.Hint) != tr(core.HoverHint()) {
+	if ov.View == nil || ov.View.Total <= len(ov.Lines) || len(ov.Lines) != ov.View.Rows || tr(ov.Hint) != tr(core.HoverKeys()) {
 		t.Fatalf("view = %+v, %d lines, hint %q", ov.View, len(ov.Lines), ov.Hint)
 	}
-	if ov.Lines[0].Band != screen.StyleHoverCodeBg || !ov.Lines[1].Rule || ov.Lines[2].Band != "" {
-		t.Fatalf("lines = %+v", ov.Lines[:3])
+	if ov.Lines[0].Head == nil || !ov.Lines[0].Head.Focus || ov.Lines[1].Spans[0].Text == "" || !ov.Lines[2].Rule || ov.Lines[3].Head == nil || ov.Lines[3].Head.Focus {
+		t.Fatalf("lines = %+v", ov.Lines[:4])
 	}
 	a.HoverAt = nil
 	if at := a.hoverOverlay(l).At; at == nil || *at != core.ToScreenPos(a.CurText().Buf.Cur) {

@@ -52,8 +52,8 @@ func TestHoverWrapNarrowWideRunes(t *testing.T) {
 }
 
 func TestHoverRuleDoesNotWidenBox(t *testing.T) {
-	v := NewHoverView("```go\nvar x int\n```\n\n---\n\nshort", 80, 10)
-	if v.Width != len("var x int") {
+	v := NewHoverView("```go\nvar x int\n```\n\n---\n\nshort", nil, 80, 10, false)
+	if v.Width != hoverMinWidth {
 		t.Fatalf("width=%d", v.Width)
 	}
 }
@@ -71,11 +71,11 @@ func TestHoverPlaintextFallback(t *testing.T) {
 }
 
 func TestHoverSelTextKeepsCombiningMark(t *testing.T) {
-	v := NewHoverView("xéy\n", 40, 6)
-	if got := v.SelText(HoverPt{Row: 0, Col: 0}, HoverPt{Row: 0, Col: 1}); got != "xé" {
+	v := NewHoverView("xéy\n", nil, 40, 6, false)
+	if got := v.SelText(HoverPt{Row: 1, Col: 0}, HoverPt{Row: 1, Col: 1}); got != "xé" {
 		t.Fatalf("got %q", got)
 	}
-	if got := v.SelText(HoverPt{Row: 0, Col: 2}, HoverPt{Row: 0, Col: 2}); got != "y" {
+	if got := v.SelText(HoverPt{Row: 1, Col: 2}, HoverPt{Row: 1, Col: 2}); got != "y" {
 		t.Fatalf("got %q", got)
 	}
 }
@@ -83,9 +83,10 @@ func TestHoverSelTextKeepsCombiningMark(t *testing.T) {
 // A control character in a hover is a visible stand-in of width 1 from the
 // start, so the box is sized and selected by the cells it draws.
 func TestHoverControlCharsTakeACell(t *testing.T) {
-	v := NewHoverView("a\x07b", 40, 10)
-	if v.Width != 3 {
-		t.Fatalf("width = %d, want 3", v.Width)
+	long := strings.Repeat("x", hoverMinWidth)
+	v := NewHoverView("a\x07b"+long, nil, 60, 10, false)
+	if v.Width != 3+hoverMinWidth {
+		t.Fatalf("width = %d, want %d", v.Width, 3+hoverMinWidth)
 	}
 }
 

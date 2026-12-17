@@ -241,7 +241,7 @@ An image written alone on a line, `![alt](path)`, is shown as an image in the sa
 | `]m` `[m` | Next / previous mark of an agent (`shj mark`), on into the next file |
 | `ga` | Go back and forth between the last file and this one |
 | `/` `?` `n` `N` `*` | Search |
-| `K` | Hover. While it is shown, scroll with `Ctrl+D` / `Ctrl+U` (`PgDn` / `PgUp`, wheel); copy the Markdown source with `y` or by clicking `[Copy]` at the top right of the frame |
+| `K` | Hover, in sections (diagnostics, signature, doc). While it is shown, `Tab` goes to the next section, `y` (or a heading's copy icon) copies the current one, `Ctrl+D` / `Ctrl+U` (`PgDn` / `PgUp`, wheel) scroll, and `z` shows it large |
 | `Ctrl+C` | Toggle a line comment |
 | `:` | Commands (table below) |
 

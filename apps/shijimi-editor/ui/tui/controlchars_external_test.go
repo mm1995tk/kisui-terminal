@@ -29,7 +29,7 @@ func TestControlCharsFromOtherProgramsAreDrawnVisibly(t *testing.T) {
 	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 
 	cases := map[string][]string{
-		"hover":         drawHover(withHint(core.NewHoverView(bad, 40, 10).Overlay(0), bad), nil),
+		"hover":         drawHover(withHint(core.NewHoverView(bad, nil, 40, 10, false).Overlay(0, 0, -1), bad), nil, false),
 		"signature":     drawSignature(ov, 80),
 		"point bubble":  drawPointBubble(ov, 40),
 		"completion":    drawCompletion(screen.Overlay{Items: []screen.Item{item}}),

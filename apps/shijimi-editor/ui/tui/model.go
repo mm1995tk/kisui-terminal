@@ -58,6 +58,9 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		a.pushSizes()
 	}
+	if a.toastEvent(msg) {
+		return a, a.effectCmd()
+	}
 	a.pushLayout()
 	var effs []core.Effect
 	switch msg.(type) {

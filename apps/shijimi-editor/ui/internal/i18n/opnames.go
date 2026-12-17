@@ -39,6 +39,7 @@ var operationNamePrefixes = []string{
 	"search.opt.",   // the toggles of the search window
 	"trust.choice.", // the answers to the question whether to trust the folder
 	"point.",        // the heading and the key hints of the bubble of a pointing (shj point)
+	"hover.",        // the hover popup: the headings of its sections, the severities and the keys
 	"tour.",         // the heading and the key hints of the bubble of a tour (shj tour), and its mark on the status line
 }
 
@@ -92,9 +93,6 @@ var operationNameKeys = []string{
 	"panel.suggestions",
 	"panel.permkeys",
 	// key hints and buttons
-	"hover.hint",
-	"hover.hintcopy",
-	"hover.copybtn",
 	"title.copy",
 	"title.copied",
 	"gd.splittoggle",

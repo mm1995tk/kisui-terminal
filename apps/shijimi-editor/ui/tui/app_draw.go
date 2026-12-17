@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"slices"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -195,11 +196,11 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 		var box []string
 		if a.Completing() {
 			box = drawCompletion(a.CompletionOverlay(max(3, l.editH/2)))
-		} else {
-			box = a.hoverBox(l)
+			x, y := popupPos(l, a.w, cx, cy, box)
+			rows = core.Overlay(rows, box, x, y)
+		} else if x, y, ok := a.hoverPos(l); ok {
+			rows = core.Overlay(rows, a.hoverBox(l), x, y)
 		}
-		x, y := popupPos(l, a.w, cx, cy, box)
-		rows = core.Overlay(rows, box, x, y)
 	}
 
 	if st := a.SignatureTab(); st != nil {
@@ -247,6 +248,11 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 		rows = core.Overlay(rows, box, (a.w-tw)/2, max(0, min(3, len(rows)-len(box))))
 	}
 
+	if a.toast.on && len(rows) >= 3 { // above the status line, in the middle
+		box := drawCopiedToast()
+		rows = core.Overlay(rows, box, max(0, (a.w-ansi.StringWidth(box[1]))/2), len(rows)-len(box))
+	}
+
 	if a.CommandLineOpen() {
 		rows = append(rows, drawCmdline(*a.CmdlineState(), viewField(a.CmdField(), inputStyleOn(cEditorBg)), a.ScreenW()))
 	} else {
@@ -277,6 +283,14 @@ func (a *App) hoverPos(l layout) (x, y int, ok bool) {
 	if t == nil || a.FullPreview(t) {
 		return 0, 0, false
 	}
+	if a.HoverZoomed() { // the zoomed popup stands in the middle of the editor
+		box := a.hoverBox(l)
+		bw := 0
+		for _, r := range box {
+			bw = max(bw, ansi.StringWidth(r))
+		}
+		return l.rightX + max(0, (l.rightW-bw)/2), l.editY + max(0, (l.editH-len(box))/2), true
+	}
 	cx, cy := a.popupAnchor(t, l)
 	x, y = popupPos(l, a.w, cx, cy, a.hoverBox(l))
 	return x, y, true
@@ -285,6 +299,10 @@ func (a *App) hoverPos(l layout) (x, y int, ok bool) {
 // hoverView lays out the current hover text for layout l. The box height is
 // capped to the larger free side of the cursor so it never overflows.
 func (a *App) hoverView(l layout) core.HoverView {
+	normalW := min(80, l.rightW-2)
+	if a.HoverZoomed() { // about two thirds of the editor whatever the text is, and never narrower than the popup was
+		return a.hview.get(a.HoverContent(), a.HoverDiagnostics(), max(l.rightW*2/3, normalW, 20), max(l.editH*2/3, 8), true)
+	}
 	h := l.editH * 2 / 3
 	if t := a.CurText(); t != nil {
 		_, cy := a.popupAnchor(t, l)
@@ -292,7 +310,7 @@ func (a *App) hoverView(l layout) core.HoverView {
 		above := cy - l.editY
 		h = min(h, max(below, above))
 	}
-	return a.hview.get(a.HoverContent(), min(80, l.rightW-2), max(h, 3))
+	return a.hview.get(a.HoverContent(), a.HoverDiagnostics(), normalW, max(h, 6), false)
 }
 
 // hoverViewCache keeps the last laid-out hover popup. Laying out is slow for
@@ -302,15 +320,17 @@ func (a *App) hoverView(l layout) core.HoverView {
 // come from the theme, so a new theme lays it out again.
 type hoverViewCache struct {
 	text       string
+	diags      []core.HoverDiag
 	boxW, boxH int
+	fill       bool
 	gen        int // core.ThemeGen it was laid out with
 	v          core.HoverView
 	ok         bool
 }
 
-func (c *hoverViewCache) get(text string, boxW, boxH int) core.HoverView {
-	if !c.ok || c.text != text || c.boxW != boxW || c.boxH != boxH || c.gen != core.ThemeGen {
-		*c = hoverViewCache{text: text, boxW: boxW, boxH: boxH, gen: core.ThemeGen, v: core.NewHoverView(text, boxW, boxH), ok: true}
+func (c *hoverViewCache) get(text string, diags []core.HoverDiag, boxW, boxH int, fill bool) core.HoverView {
+	if !c.ok || c.text != text || !slices.Equal(c.diags, diags) || c.boxW != boxW || c.boxH != boxH || c.fill != fill || c.gen != core.ThemeGen {
+		*c = hoverViewCache{text: text, diags: diags, boxW: boxW, boxH: boxH, fill: fill, gen: core.ThemeGen, v: core.NewHoverView(text, diags, boxW, boxH, fill), ok: true}
 	}
 	return c.v
 }
@@ -319,7 +339,7 @@ func (c *hoverViewCache) get(text string, boxW, boxH int) core.HoverView {
 // character it describes: the pointer's for a hover it triggered, the cursor's
 // otherwise. Drawing it as cells is drawHover's work.
 func (a *App) hoverOverlay(l layout) screen.Overlay {
-	ov := a.hoverView(l).Overlay(a.HoverTop())
+	ov := a.hoverView(l).Overlay(a.HoverTop(), a.HoverFocus(), a.HoverCopied())
 	if t := a.CurText(); t != nil {
 		ov.Pane = t.Path()
 		at := core.ToScreenPos(a.PopupAnchorPos(t))
@@ -330,7 +350,7 @@ func (a *App) hoverOverlay(l layout) screen.Overlay {
 
 // hoverBox is the hover popup as a box of cells.
 func (a *App) hoverBox(l layout) []string {
-	return drawHover(a.hoverOverlay(l), a.hoverSelCols(a.hoverView(l)))
+	return drawHover(a.hoverOverlay(l), a.hoverSelCols(a.hoverView(l)), a.Cfg.Editor.FileIcons)
 }
 
 // fit brings the state that depends on the window size and on what is open
@@ -355,7 +375,13 @@ func (a *App) fit() {
 	}
 	l := a.layout()
 	if a.Hovering() {
-		a.SetHoverTop(core.Clamp(a.HoverTop(), 0, a.hoverView(l).MaxScroll())) // ScrollHover does not know the popup's size
+		v := a.hoverView(l)
+		if a.TakeHoverFollow() { // Tab moved to a section: bring its heading into view
+			if r := v.SectionRow(a.HoverFocus()); r < a.HoverTop() || r >= a.HoverTop()+v.Height {
+				a.SetHoverTop(r)
+			}
+		}
+		a.SetHoverTop(core.Clamp(a.HoverTop(), 0, v.MaxScroll())) // ScrollHover does not know the popup's size
 	}
 	// The panes: a tab's diff view and Markdown preview are made here, and
 	// the scroll of a pane that is not being edited follows its cursor in the

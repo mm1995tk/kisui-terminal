@@ -70,6 +70,10 @@ type Port interface {
 	// :config-reload. The UI takes its own settings from cfg, such as the UI
 	// language, and applies them.
 	ConfigRead(cfg *config.Config)
+	// SelectionCopied says text selected with the mouse (in the hover popup, a
+	// Markdown preview, the suggestion panel or the terminal panel) was copied,
+	// so that the UI shows a notice the person sees.
+	SelectionCopied()
 }
 
 // nopPort is the Port of a core whose UI has not set one: it does nothing.
@@ -96,6 +100,7 @@ func (nopPort) ImageClosed(uint32)        {}
 func (nopPort) SetPalette(*Theme)         {}
 func (nopPort) Text(m msg.Msg) string     { return m.String() }
 func (nopPort) ConfigRead(*config.Config) {}
+func (nopPort) SelectionCopied()          {}
 
 // portOrNop is p, or a Port that does nothing when p is nil.
 func portOrNop(p Port) Port {

@@ -250,6 +250,9 @@ func (a *Core) HandleEvent(ev Event) []Effect {
 	case TitleCopiedFade:
 		a.titleCopiedFaded(ev)
 		return nil
+	case HoverCopiedFade:
+		a.hoverCopiedFaded(ev)
+		return nil
 	case MarksSaved:
 		a.marksSaved(ev)
 		return nil

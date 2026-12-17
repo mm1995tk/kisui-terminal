@@ -35,6 +35,7 @@ func (a *App) termMouse(l layout, msg core.Mouse) (cmd []core.Effect, ok bool) {
 			if s := t.endSelect(); s != "" {
 				a.CopyText(s)
 				a.Info("app.termcopied", utf8.RuneCountInString(s))
+				a.SelectionCopied()
 			}
 		default:
 			t.sel.dragging = false // the release was lost
@@ -148,12 +149,22 @@ func (a *App) HandleMouse(msg core.Mouse) []core.Effect {
 		return nil
 	}
 	if a.Hovering() && msg.Button == core.MouseLeft {
-		// The button copies on press; the matching release must not close the hover.
-		if bx, by, ok := a.hoverPos(l); ok && a.hoverView(l).CopyHit(x-bx, y-by, ansi.StringWidth(tr(core.HoverCopyLabel()))) {
-			if msg.Action == core.MousePress {
-				a.CopyHover()
+		// A heading takes the press: its copy icon copies the section, the
+		// rest of it makes the section the current one. The matching release
+		// must not close the hover.
+		if bx, by, ok := a.hoverPos(l); ok && !a.hsel.dragging {
+			v := a.hoverView(l)
+			if sec, ok := v.HeadAt(y-by, a.HoverTop()); ok && x-bx >= 0 && x-bx < v.Width+4 {
+				if msg.Action != core.MousePress {
+					return nil
+				}
+				// the icon: the last cells of the text, where drawHoverHead puts it
+				if c := x - bx - 2; c >= v.Width-hoverIconWidth(a.Cfg.Editor.FileIcons) && c < v.Width {
+					return a.CopyHoverSection(sec)
+				}
+				a.FocusHoverSection(sec)
+				return nil
 			}
-			return nil
 		}
 		if a.hoverSelect(l, msg, x, y) {
 			return nil // selecting its text; the popup stays
@@ -518,6 +529,9 @@ func (a *App) hoverSelect(l layout, msg core.Mouse, x, y int) (handled bool) {
 			if s := v.SelText(a.hsel.a, a.hsel.b); a.hsel.on && s != "" { // empty when only the blank right of a short line was dragged: the clipboard stays
 				a.CopyText(s)
 				a.Info("app.hoverselcopied", utf8.RuneCountInString(s))
+				a.SelectionCopied()
+			} else if url := v.LinkAt(x-bx, y-by, a.HoverTop()); !a.hsel.on && url != "" { // a click on a link opens it
+				a.OpenHoverLink(url)
 			}
 		}
 		return true

@@ -18,6 +18,7 @@ type testFront struct {
 	side, term, agent bool
 	resize            bool
 	clip              string
+	selCopied         int
 	urls              []string
 	exited            bool
 	termKeys          []Key
@@ -61,6 +62,7 @@ func (f *testFront) ResetPanes()               {}
 func (f *testFront) SetPalette(t *Theme)       { ActivateTheme(t) }
 func (f *testFront) Text(m msg.Msg) string     { return m.String() }
 func (f *testFront) ConfigRead(*config.Config) {}
+func (f *testFront) SelectionCopied()          { f.selCopied++ }
 
 // sideW is the sidebar's width and rightW the editor area's.
 func (f *testFront) sideW() int {

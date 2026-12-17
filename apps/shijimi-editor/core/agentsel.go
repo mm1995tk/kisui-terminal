@@ -208,6 +208,7 @@ func (a *Core) AgentDrag(msg Mouse) ([]Effect, bool) {
 		if txt := s.Text(a.Ag.View.Rows, a.Ag.View.W); txt != "" {
 			a.CopyText(txt)
 			a.Info("agentsel.copied", utf8.RuneCountInString(txt))
+			a.port.SelectionCopied()
 		}
 	}
 	return nil, true

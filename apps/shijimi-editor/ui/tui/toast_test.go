@@ -1,0 +1,83 @@
+package tui
+
+import (
+	"errors"
+	"strings"
+	"testing"
+
+	"github.com/charmbracelet/x/ansi"
+
+	"github.com/mm1995tk/shijimi-editor/core"
+	"github.com/mm1995tk/shijimi-editor/core/ctl"
+	"github.com/mm1995tk/shijimi-editor/core/msg"
+)
+
+func selectInHover(t *testing.T, a *App) {
+	t.Helper()
+	bx, by := openPointerHover(t, a, "alpha beta\ngamma delta\n")
+	hoverMouse(a, core.MousePress, bx+2, by+2)
+	hoverMouse(a, core.MouseMotion, bx+2+4, by+2)
+	hoverMouse(a, core.MouseRelease, bx+2+4, by+2)
+	if a.Clipboard != "alpha" {
+		t.Fatalf("clipboard = %q", a.Clipboard)
+	}
+}
+
+// A copy of text selected with the mouse shows "Copied" over the bottom middle
+// of the screen, above the status line, for a moment.
+func TestSelectionCopyShowsToast(t *testing.T) {
+	a := newTestApp(t, "hello world\nsecond\n")
+	selectInHover(t, a)
+	if !a.toast.on {
+		t.Fatal("no notice")
+	}
+	rows := strings.Split(a.render(), "\n")
+	mid := ansi.Strip(rows[len(rows)-3])
+	label := "│ " + tr(msg.T("toast.copied")) + " │"
+	if i := strings.Index(mid, label); i < 0 || absInt(ansi.StringWidth(mid[:i])+ansi.StringWidth(label)/2-a.w/2) > 1 {
+		t.Fatalf("notice row: %q", mid)
+	}
+	a.toastEvent(copiedToastFade{a.toast.seq - 1}) // the fade of an older copy
+	if !a.toast.on {
+		t.Fatal("an older fade took the notice away")
+	}
+	a.toastEvent(copiedToastFade{a.toast.seq})
+	if rows := strings.Split(a.render(), "\n"); a.toast.on || strings.Contains(ansi.Strip(rows[len(rows)-3]), label) {
+		t.Fatal("the notice did not go away")
+	}
+}
+
+// In the primary terminal of a GUI workspace the GUI shows its own notice; when
+// the GUI does not know the request, this one shows it.
+func TestSelectionCopyAsksTheGUI(t *testing.T) {
+	a := newTestApp(t, "hello world\nsecond\n")
+	var ops []string
+	fail := false
+	a.SetGUIPane(func(r ctl.PaneRequest) (ctl.PaneReply, error) {
+		ops = append(ops, r.Op)
+		if fail {
+			return ctl.PaneReply{}, errors.New("unknown op")
+		}
+		return ctl.PaneReply{OK: true}, nil
+	})
+	selectInHover(t, a)
+	runLater(a)
+	if len(ops) != 1 || ops[0] != "copied" || a.toast.on {
+		t.Fatalf("ops %v, own notice %v", ops, a.toast.on)
+	}
+	fail = true
+	a.Clipboard = ""
+	a.HoverText = ""
+	selectInHover(t, a)
+	runLater(a)
+	if !a.toast.on {
+		t.Fatal("an older GUI: no notice")
+	}
+}
+
+func absInt(x int) int {
+	if x < 0 {
+		return -x
+	}
+	return x
+}

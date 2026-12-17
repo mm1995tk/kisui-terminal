@@ -14,13 +14,13 @@ import (
 // hoverLines converts hover markdown into wrapped lines at most w cells wide.
 func hoverLines(text string, w int) []hoverLine { return wrapHover(parseHover(text), w) }
 
-// wrapHover wraps each logical line to w cells. A rule is left as it is: it is
-// drawn at the popup width.
+// wrapHover wraps each logical line to w cells. A rule and a heading are left
+// as they are: the UI draws them at the popup width.
 func wrapHover(lines []hoverLine, w int) []hoverLine {
 	w = max(w, 1)
 	var out []hoverLine
 	for _, l := range lines {
-		if l.rule {
+		if l.rule || l.head > 0 {
 			out = append(out, l)
 			continue
 		}
@@ -58,82 +58,170 @@ func cellsWidth(cs []HoverCell) int {
 	return w
 }
 
-// HoverCopyLabel is the click target drawn on the top border's right end.
-func HoverCopyLabel() msg.Msg { return msg.T("hover.copybtn") }
+// HoverKeys is the line of keys at the bottom of the hover popup.
+func HoverKeys() msg.Msg { return msg.T("hover.keys") }
 
-// HoverHint is the hint under the hover popup.
-func HoverHint() msg.Msg         { return msg.T("hover.hint") }
-func hoverHintCopyOnly() msg.Msg { return msg.T("hover.hintcopy") }
-
-// CopyHit reports whether the cell (col, row), relative to the box's top-left
-// corner, is on the [Copy] button.
-func (v HoverView) CopyHit(col, row, labelW int) bool {
-	iw := v.Width + 2
-	n := labelW
-	if row != 0 || n+2 > iw {
-		return false
+// hoverTitle is the heading of a section of kind k.
+func hoverTitle(k HoverKind) msg.Msg {
+	switch k {
+	case HoverDiagnostic:
+		return msg.T("hover.sec.diagnostic")
+	case HoverSignature:
+		return msg.T("hover.sec.signature")
 	}
-	start := iw - n // box column of the label's first cell (column 0 is the corner)
-	return col >= start && col < start+n
+	return msg.T("hover.sec.doc")
 }
 
-// HoverView is a laid-out hover popup.
+func hoverSeverity(sev int) msg.Msg {
+	switch sevRank(sev) {
+	case 2:
+		return msg.T("hover.sev.warning")
+	case 3:
+		return msg.T("hover.sev.info")
+	case 4:
+		return msg.T("hover.sev.hint")
+	}
+	return msg.T("hover.sev.error")
+}
+
+// hoverMinWidth is the narrowest text of a popup, so that a heading (the
+// mark, the longest title, a severity and the copy icon) fits.
+const hoverMinWidth = 30
+
+// HoverView is a laid-out hover popup: its sections, each a heading and its
+// lines, with a rule between two. The keys at the bottom stay out of the
+// lines: they do not scroll.
 type HoverView struct {
 	lines  []hoverLine
-	Width  int // content width
-	Height int // visible rows
+	secs   []hoverSection
+	secRow []int // the line of each section's heading
+	fill   bool  // the popup keeps its whole size (zoomed)
+	Width  int   // content width
+	Height int   // visible rows of lines
 }
 
 // MaxScroll is the largest valid scroll offset.
 func (v HoverView) MaxScroll() int { return max(0, len(v.lines)-v.Height) }
 
-// NewHoverView lays text out inside a box of at most boxW x boxH cells
-// (borders and padding included).
-func NewHoverView(text string, boxW, boxH int) HoverView {
+// Sections is how many sections the popup has.
+func (v HoverView) Sections() int { return len(v.secs) }
+
+// SectionRow is the line of section i's heading.
+func (v HoverView) SectionRow(i int) int {
+	if i < 0 || i >= len(v.secRow) {
+		return 0
+	}
+	return v.secRow[i]
+}
+
+// NewHoverView lays text and diags out inside a box of at most boxW x boxH
+// cells (borders, padding and the keys included). With fill the box is that
+// size whatever the text is (the zoomed popup).
+func NewHoverView(text string, diags []HoverDiag, boxW, boxH int, fill bool) HoverView {
 	cw := max(boxW-4, 1)
-	lines := hoverLines(text, cw)
-	w := 0
-	for _, l := range lines {
+	v := HoverView{secs: hoverSections(text, diags, true), fill: fill}
+	for i, s := range v.secs {
+		if i > 0 {
+			v.lines = append(v.lines, hoverLine{rule: true})
+		}
+		v.secRow = append(v.secRow, len(v.lines))
+		v.lines = append(v.lines, hoverLine{head: i + 1})
+		v.lines = append(v.lines, wrapHover(s.lines, cw)...)
+	}
+	w := min(hoverMinWidth, cw)
+	for _, l := range v.lines {
 		w = max(w, cellsWidth(l.cells))
 	}
-	return HoverView{lines: lines, Width: max(w, 1), Height: max(boxH-2, 1)}
+	if fill {
+		w = cw
+	}
+	v.Width, v.Height = max(w, 1), max(boxH-4, 1) // the borders, the rule above the keys and the keys
+	return v
 }
 
 // Overlay is the popup as a screen.Overlay: the rows in view when scrolled by
 // scroll (the rest stays in core), with View telling where they are among all
-// of them. The caller says which pane it hangs on and from where.
-func (v HoverView) Overlay(scroll int) screen.Overlay {
+// of them. focus is the current section, copied the one just copied (-1:
+// none). The caller says which pane it hangs on and from where.
+func (v HoverView) Overlay(scroll, focus, copied int) screen.Overlay {
 	scroll = Clamp(scroll, 0, v.MaxScroll())
 	end := min(scroll+v.Height, len(v.lines))
 	ov := screen.Overlay{
-		Kind:      screen.OverlayHover,
-		View:      &screen.Viewport{Top: scroll, Rows: v.Height, Cols: v.Width, Total: len(v.lines)},
-		Hint:      hoverHintCopyOnly(),
-		CopyLabel: HoverCopyLabel(),
-	}
-	if v.MaxScroll() > 0 {
-		ov.Hint = HoverHint()
+		Kind: screen.OverlayHover,
+		View: &screen.Viewport{Top: scroll, Rows: v.Height, Cols: v.Width, Total: len(v.lines)},
+		Hint: HoverKeys(),
 	}
 	for i, l := range v.lines[scroll:end] {
 		sl := screen.Line{No: scroll + i, Rule: l.rule}
-		if l.code {
-			sl.Band = screen.StyleHoverCodeBg
+		if l.head > 0 {
+			sec := l.head - 1
+			s := v.secs[sec]
+			h := &screen.HoverHead{Title: hoverTitle(s.kind), Focus: sec == focus, Copied: sec == copied}
+			if s.kind == HoverDiagnostic {
+				h.Severity, h.SevStyle = hoverSeverity(s.sev), DiagStyle(screen.Severity(sevRank(s.sev)))
+			}
+			sl.Head = h
 		}
 		for j := 0; j < len(l.cells); {
 			k := j
-			for k < len(l.cells) && l.cells[k].St == l.cells[j].St {
+			for k < len(l.cells) && l.cells[k].St == l.cells[j].St && l.cells[k].Link == l.cells[j].Link {
 				k++
 			}
 			runes := make([]rune, 0, k-j)
 			for _, c := range l.cells[j:k] {
 				runes = append(runes, c.R)
 			}
-			sl.Spans = append(sl.Spans, screen.Span{Text: string(runes), Style: l.cells[j].St})
+			sp := screen.Span{Text: string(runes), Style: l.cells[j].St, Link: l.cells[j].Link}
+			sp.Underline = sp.Link != ""
+			sl.Spans = append(sl.Spans, sp)
 			j = k
 		}
 		ov.Lines = append(ov.Lines, sl)
 	}
+	for v.fill && len(ov.Lines) < v.Height { // the zoomed popup keeps its size
+		ov.Lines = append(ov.Lines, screen.Line{No: -1})
+	}
 	return ov
+}
+
+// lineAt is the line under the box row row when the view is scrolled by
+// scroll, or -1 when the row is not on a line.
+func (v HoverView) lineAt(row, scroll int) int {
+	scroll = Clamp(scroll, 0, v.MaxScroll())
+	if row < 1 || row > v.Height {
+		return -1
+	}
+	if n := scroll + row - 1; n < len(v.lines) {
+		return n
+	}
+	return -1
+}
+
+// HeadAt is the section whose heading is on box row row (0 is the top
+// border) when the view is scrolled by scroll.
+func (v HoverView) HeadAt(row, scroll int) (sec int, ok bool) {
+	n := v.lineAt(row, scroll)
+	if n < 0 || v.lines[n].head == 0 {
+		return 0, false
+	}
+	return v.lines[n].head - 1, true
+}
+
+// LinkAt is the URL of the link under the box cell (col, row), or "".
+func (v HoverView) LinkAt(col, row, scroll int) string {
+	n := v.lineAt(row, scroll)
+	if n < 0 {
+		return ""
+	}
+	x := 0
+	for _, c := range v.lines[n].cells {
+		w := cellWidth(c)
+		if col-2 >= x && col-2 < x+w {
+			return c.Link
+		}
+		x += w
+	}
+	return ""
 }
 
 // HoverPt is a cell of the text in a hover popup: Row counts the laid-out
@@ -175,7 +263,8 @@ func (v HoverView) SelCols(row int, a, b HoverPt) (s0, s1 int) {
 }
 
 // SelText is the text the selection from a to b (either order) covers, one
-// line of the popup per line; a rule gives an empty line.
+// line of the popup per line. The headings and the rules between the sections
+// are not text: they are left out.
 func (v HoverView) SelText(a, b HoverPt) string {
 	if b.less(a) {
 		a, b = b, a
@@ -183,8 +272,7 @@ func (v HoverView) SelText(a, b HoverPt) string {
 	var out []string
 	for row := a.Row; row <= b.Row && row < len(v.lines); row++ {
 		l := v.lines[row]
-		if l.rule {
-			out = append(out, "")
+		if l.rule || l.head > 0 {
 			continue
 		}
 		s0, s1 := v.SelCols(row, a, b)

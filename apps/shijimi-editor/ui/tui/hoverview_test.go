@@ -10,18 +10,19 @@ import (
 // event: a long hover made the editor lag.
 func TestHoverViewCacheLaysOutOnce(t *testing.T) {
 	var c hoverViewCache
-	a := c.get("one", 40, 10)
-	if b := c.get("one", 40, 10); b.Width != a.Width || c.text != "one" {
+	const long = "a text longer than the narrowest popup is wide"
+	a := c.get("one", nil, 40, 10, false)
+	if b := c.get("one", nil, 40, 10, false); b.Width != a.Width || c.text != "one" {
 		t.Fatalf("cached view changed")
 	}
-	if v := c.get("a longer text", 40, 10); v.Width == a.Width {
+	if v := c.get(long, nil, 40, 10, false); v.Width == a.Width {
 		t.Errorf("a new text was not laid out again: width %d", v.Width)
 	}
-	if v := c.get("a longer text", 40, 5); v.Height != 3 {
+	if v := c.get(long, nil, 40, 6, false); v.Height != 2 {
 		t.Errorf("a new size was not laid out again: height %d", v.Height)
 	}
 	core.ThemeGen++
-	if c.get("a longer text", 40, 5); c.gen != core.ThemeGen {
+	if c.get(long, nil, 40, 6, false); c.gen != core.ThemeGen {
 		t.Errorf("a new theme did not lay it out again")
 	}
 }

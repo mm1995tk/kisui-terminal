@@ -151,6 +151,16 @@ type Line struct {
 	Rule   bool         `json:"rule,omitempty"`   // 水平線（ホバー）。幅いっぱいに引く。Spans は空
 	Point  bool         `json:"point,omitempty"`  // 指差し（shj point）の行。地を StylePointBg にし（差分の色より先）、行番号の左に StylePoint の帯を出す
 	Note   string       `json:"note,omitempty"`   // 後で見ての印（shj mark）の一言をはさむ行。No は印のある行で、Spans は空。地を StyleMarkBg、文字を StyleMark にして行の幅いっぱいに描き、行番号は出さない
+	Head   *HoverHead   `json:"head,omitempty"`   // ホバーのセクションの見出しの行。Spans は空
+}
+
+// HoverHead はホバーのセクションの見出し。左に印（今のセクションは塗った丸、ほかは白丸）と見出し、右端にコピーの印を描く。
+type HoverHead struct {
+	Title    msg.Msg `json:"title"`
+	Severity msg.Msg `json:"severity,omitzero"` // 診断の重さ。見出しの横に SevStyle の色で出す
+	SevStyle Style   `json:"sevStyle,omitempty"`
+	Focus    bool    `json:"focus,omitempty"`  // 今のセクション（y がコピーする）
+	Copied   bool    `json:"copied,omitempty"` // コピーした。コピーの印をコピーした印に変える
 }
 
 // Cols は行の中の rune の範囲 [Start, End)。
@@ -168,6 +178,7 @@ type Span struct {
 	Italic    bool   `json:"italic,omitempty"`
 	Underline bool   `json:"underline,omitempty"`
 	Strike    bool   `json:"strike,omitempty"`
+	Link      string `json:"link,omitempty"` // リンク（ホバー）。クリックで開く URL
 }
 
 // Mark は行番号の横の印。
