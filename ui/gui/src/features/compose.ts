@@ -148,6 +148,8 @@ export interface FeatureUi {
   focusExplorer(target: string, id: WorkspaceId): void;
   /** サイドバーの CHANGES にキーを向ける */
   focusChanges(target: string, id: WorkspaceId): void;
+  /** shj がマウスで選んだ文をコピーした：「コピーしました」を出す（ペインの shj の頼み。#703） */
+  showCopied(target: string, id: WorkspaceId): void;
   /** OS のクリップボードに入れ、書けたときだけ「コピーしました」を出す */
   copyToClipboard(text: string): Promise<void>;
   /** 変えた大きさを少しの間見せる */
@@ -219,6 +221,7 @@ export function createFeatures(deps: {
             requestStartFocus: (t, id) => ui.requestStartFocus(t, id),
             focusExplorer: (t, id) => ui.focusExplorer(t, id),
             focusChanges: (t, id) => ui.focusChanges(t, id),
+            showCopied: (t, id) => ui.showCopied(t, id),
             openUrlFor: pages.openUrlFor,
             checkNow: updates.checkNow,
             openTab: (t, rq) => openTab(t, rq),

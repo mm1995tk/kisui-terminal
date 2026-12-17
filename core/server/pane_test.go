@@ -105,6 +105,13 @@ func TestPrimaryShjPanes(t *testing.T) {
 		ms := nt.all("changes.focus")
 		return len(ms) == 1 && strings.Contains(string(*ms[0]), `"workspaceId":"`+id+`"`)
 	})
+	if r := paneDo(t, sock, rq("copied")); !r.OK {
+		t.Fatalf("copied: %+v", r)
+	}
+	waitFor(t, "toast.copied", func() bool {
+		ms := nt.all("toast.copied")
+		return len(ms) == 1 && strings.Contains(string(*ms[0]), `"workspaceId":"`+id+`"`)
+	})
 	show := rq("show")
 	show.ID = pane
 	if r := paneDo(t, sock, show); !r.OK {

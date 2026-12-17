@@ -826,7 +826,7 @@ describe("shj の欄（#553）", () => {
     await s.close();
   });
 
-  it("CHANGES へのフォーカスの頼みを渡す（changes.focus）。workspaceId が無ければ捨てる", async () => {
+  it("CHANGES へのフォーカスの頼み（changes.focus）と「コピーしました」の頼み（toast.copied）を渡す。workspaceId が無ければ捨てる", async () => {
     const f = fakeShell({ serverIds: ["A"] });
     const s = new Session(f.api, "h", fast);
     const got: unknown[] = [];
@@ -840,8 +840,17 @@ describe("shj の欄（#553）", () => {
       params: { workspaceId: "w1" },
     });
     f.emit(id, { jsonrpc: "2.0", method: "changes.focus", params: {} });
+    f.emit(id, {
+      jsonrpc: "2.0",
+      method: "toast.copied",
+      params: { workspaceId: "w1" },
+    });
+    f.emit(id, { jsonrpc: "2.0", method: "toast.copied", params: {} });
     await settle();
-    assert.deepEqual(got, [{ kind: "changes", workspaceId: "w1" }]);
+    assert.deepEqual(got, [
+      { kind: "changes", workspaceId: "w1" },
+      { kind: "copied", workspaceId: "w1" },
+    ]);
     await s.close();
   });
 
