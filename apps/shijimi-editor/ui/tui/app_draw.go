@@ -292,7 +292,27 @@ func (a *App) hoverView(l layout) core.HoverView {
 		above := cy - l.editY
 		h = min(h, max(below, above))
 	}
-	return core.NewHoverView(a.HoverContent(), min(80, l.rightW-2), max(h, 3))
+	return a.hview.get(a.HoverContent(), min(80, l.rightW-2), max(h, 3))
+}
+
+// hoverViewCache keeps the last laid-out hover popup. Laying out is slow for
+// a long hover (gopls sends hundreds of lines for a large struct, each one
+// highlighted and wrapped), and a frame and every mouse event lay the popup
+// out several times, so a long hover made the editor lag. The code's styles
+// come from the theme, so a new theme lays it out again.
+type hoverViewCache struct {
+	text       string
+	boxW, boxH int
+	gen        int // core.ThemeGen it was laid out with
+	v          core.HoverView
+	ok         bool
+}
+
+func (c *hoverViewCache) get(text string, boxW, boxH int) core.HoverView {
+	if !c.ok || c.text != text || c.boxW != boxW || c.boxH != boxH || c.gen != core.ThemeGen {
+		*c = hoverViewCache{text: text, boxW: boxW, boxH: boxH, gen: core.ThemeGen, v: core.NewHoverView(text, boxW, boxH), ok: true}
+	}
+	return c.v
 }
 
 // hoverOverlay is the open hover popup as a screen.Overlay, hanging from the

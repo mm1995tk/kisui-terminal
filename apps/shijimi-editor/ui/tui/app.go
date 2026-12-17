@@ -24,7 +24,8 @@ type App struct {
 	w, h        int
 	term        *terminal
 	hsel        hoverSel // the mouse selection in the hover popup
-	mux         muxPane  // the multiplexer pane that replaces term inside a multiplexer
+	hview       hoverViewCache
+	mux         muxPane // the multiplexer pane that replaces term inside a multiplexer
 	showSide    bool
 	showTerm    bool
 	sideWPref   int
