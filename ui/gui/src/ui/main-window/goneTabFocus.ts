@@ -5,13 +5,17 @@
 // 消えたターミナルの欄が持っていたキーが body に落ちたままになる。
 import type { WorkspaceFocus } from "../../features/workspaces/rows.ts";
 
-/** 今のキーの行き先。body（誰も持っていない）・main（右の欄。消えるターミナルの欄も含む）・それ以外（Dialog・サイドバーなど）。 */
-export type KeyPlace = "body" | "main" | "other";
+/**
+ * 今のキーの行き先。terminal は、ターミナルの欄（消えていく欄も含む）か、ターミナルの欄から body に落ちたもの。
+ * other は、それ以外（Dialog・サイドバー・URL 欄・内蔵ブラウザのページ・SQL の入力欄など）。
+ */
+export type KeyPlace = "terminal" | "other";
 
 /**
  * GUI のフォーカス（今のターミナルのタブ）が prev から next に変わったときに、キーを向け直すか。
- * 向け直すのは、prev のタブがマシンにもう無く（閉じられた）、キーが消えた欄か body にあるときだけ。
- * prev がまだあれば、ユーザーが移った（移る操作が向ける）。キーがほか（Dialog・ファイルツリー）にあれば、横取りしない。
+ * 向け直すのは、prev のタブがマシンにもう無く（閉じられた）、キーがターミナルの欄にあった（terminal）ときだけ。
+ * prev がまだあれば、ユーザーが移った（移る操作が向ける）。キーがほか（Dialog・ファイルツリー・ブラウザのタブを出しているときの
+ * URL 欄やページ）にあれば、横取りしない（ブラウザのタブを出している間に、裏の最後に使ったターミナルが終わったときなど）。
  */
 export function refocusAfterGone(
   prev: WorkspaceFocus | null | undefined,
@@ -22,5 +26,5 @@ export function refocusAfterGone(
   if (!prev) return false;
   if (next && next.target === prev.target && next.id === prev.id) return false;
   if (stillThere(prev)) return false;
-  return key !== "other";
+  return key === "terminal";
 }

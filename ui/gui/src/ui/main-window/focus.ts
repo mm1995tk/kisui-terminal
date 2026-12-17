@@ -234,16 +234,31 @@ export function createFocus(deps: {
   }
 
   // 今のターミナルのタブがマシンの側で閉じられた（シェルで exit・Ctrl+D）ら、閉じたあとに出るタブにキーを向ける
-  // （消えた欄が持っていたキーが body に落ちたままにしない。goneTabFocus.ts）
+  // （消えた欄が持っていたキーが body に落ちたままにしない。goneTabFocus.ts）。
+  // キーが最後に入ったのがターミナルの欄か（欄が消えても focusin は来ないので、body に落ちてもこれが残る）。
+  // 内蔵ブラウザのページ（子の webview）に移ると、この画面の window に blur が来る
+  let keyInTerminal = false;
+  const onFocusIn = (e: FocusEvent) => {
+    keyInTerminal =
+      e.target instanceof Element && !!e.target.closest(".terminal");
+  };
+  const onBlur = () => (keyInTerminal = false);
+  document.addEventListener("focusin", onFocusIn);
+  window.addEventListener("blur", onBlur);
+  onCleanup(() => {
+    document.removeEventListener("focusin", onFocusIn);
+    window.removeEventListener("blur", onBlur);
+  });
   createEffect(
     on(
       focus,
       (next, prev) => {
         const keyPlace = (): KeyPlace => {
-          const a = document.activeElement;
           if (document.querySelector("dialog[open]")) return "other";
-          if (!a || a === document.body) return "body";
-          return els.main?.contains(a) ? "main" : "other";
+          const a = document.activeElement;
+          if (!a || a === document.body)
+            return keyInTerminal ? "terminal" : "other";
+          return a.closest(".terminal") ? "terminal" : "other";
         };
         const alive = (f: WorkspaceFocus) =>
           !!untrack(workspaces)[f.target]?.some((w) => w.id === f.id);
