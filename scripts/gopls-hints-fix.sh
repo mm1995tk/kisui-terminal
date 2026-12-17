@@ -79,6 +79,11 @@ files() {
 # 1 つ当てると、新しいヒントが出ることがある（消した関数だけが使っていた関数が、使われなくなるなど）。
 # 何も変わらなくなるまで繰り返す。コンパイルが通らずに戻したファイルは、次からは見ない
 rejected=()
+# git stash create で取った状態に、index ごと戻す（空なら HEAD に戻す）
+restore() {
+	git reset -q --hard
+	[ -z "$1" ] || git stash apply -q --index "$1"
+}
 round() {
 	local start snapshot f
 	local -a todo=()
@@ -92,8 +97,7 @@ round() {
 	compiles && return 0
 
 	# まとめては通らない。当てる前に戻し、ファイルごとに当てて、通るものだけを残す
-	git checkout -- .
-	[ -z "$start" ] || git stash apply -q "$start"
+	restore "$start"
 	for f in "${todo[@]}"; do
 		snapshot=$(git stash create)
 		fix_file "$f" || true
@@ -101,8 +105,7 @@ round() {
 		if ! compiles; then
 			echo "::warning file=$f::gopls-hints-fix: 当てると Linux か macOS でコンパイルが通らないので、戻しました"
 			rejected+=("$f")
-			git checkout -- .
-			[ -z "$snapshot" ] || git stash apply -q "$snapshot"
+			restore "$snapshot"
 		fi
 	done
 }
