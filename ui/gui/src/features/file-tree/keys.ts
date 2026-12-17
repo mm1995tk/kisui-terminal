@@ -20,7 +20,9 @@ export type TreeKeyAction =
   /** 右クリックのメニューを、この行で開く（. か Menu キー） */
   | { kind: "contextmenu" }
   /** この場所のキーの一覧を出す（?） */
-  | { kind: "help" };
+  | { kind: "help" }
+  /** ファイルツリーと CHANGES の境目を動かすリサイズモードに入る（S。kisui の操作。#706） */
+  | { kind: "resize" };
 
 /** 押したキー（KeyboardEvent のうち使うところ）。 */
 export interface TreeKey extends ComposingKeyLike {
@@ -38,6 +40,7 @@ export interface TreeKey extends ComposingKeyLike {
  * - a（n）で新しいファイル、A（N）で新しいフォルダ、r で名前の変更、d（Delete）で削除（確認を出す）。
  * - y で相対パス、Y で絶対パス、c で名前をコピー。m で「ここへ移動」（フォルダの行だけ）。
  * - . か Menu キーで、右クリックのメニューをこの行で開く。? でこの場所のキーの一覧。
+ * - S で、ファイルツリーと CHANGES の境目を動かすリサイズモードに入る（kisui の操作。#706）。
  *
  * Ctrl・Cmd・Alt を押しながらのキーは使わない（Window 全体のショートカットに残す）。
  */
@@ -98,6 +101,8 @@ export function treeKey(
       return { kind: "contextmenu" };
     case "?":
       return { kind: "help" };
+    case "S":
+      return { kind: "resize" };
   }
   const a = rowAction(row, e.key);
   return a ? { kind: "row", action: a } : null;

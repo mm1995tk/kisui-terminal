@@ -63,6 +63,7 @@ export function Panes(props: Handlers & { row: Row }): JSX.Element {
               edit={props.treeEditOf?.(props.row.target, b().id)}
               onEditSubmit={(v) => props.onTreeEditSubmit?.(v)}
               onEditCancel={(byKey) => props.onTreeEditCancel?.(byKey)}
+              onResizeMode={props.onTreeResize}
             />
           )}
         </Show>
@@ -81,6 +82,7 @@ export function Panes(props: Handlers & { row: Row }): JSX.Element {
             onLeave={() => props.onChangesLeave?.(props.row.target, b().id)}
             onResizeStart={props.onChangesResize}
             onResizeReset={props.onChangesResizeReset}
+            onResizeMode={props.onTreeResize}
           />
         )}
       </Show>

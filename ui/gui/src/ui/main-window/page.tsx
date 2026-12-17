@@ -17,6 +17,7 @@ import {
   type JSX,
 } from "solid-js";
 
+import { T } from "../../i18n/index.ts";
 import { OsClipboard } from "../../features/clipboard/osClipboard.ts";
 import {
   setBrowserEnabled,
@@ -65,6 +66,7 @@ import { Notices } from "./notifications/Notices.tsx";
 import { createNotices } from "./notifications/notices.ts";
 import { UpdateBar } from "./notifications/UpdateBar.tsx";
 import { createPaneResize } from "./paneResize.ts";
+import { ResizeBar } from "./ResizeBar.tsx";
 import { sizeOf } from "./panes.ts";
 import { ConfigError } from "./sessions/ConfigError.tsx";
 import { DbDialogs } from "./db/DbDialogs.tsx";
@@ -232,8 +234,22 @@ function MainWindow(props: {
       focusProxyPanel: () => focusUi.focusProxyPanel(),
     },
     commandUi: {
-      toggleResizeMode: () => resize.setResizeMode(!resize.resizeMode()),
+      // Cmd+R / Ctrl+Shift+R：今のタブのペインどうしの境目を動かすリサイズモードに入る・出る。境目が無ければ入らずに伝える（#706）
+      toggleResizeMode: () => {
+        if (resize.resizeMode()) resize.exitResize();
+        else if (!resize.enterResize("panes"))
+          showToast(T("termWindow.note.resize"));
+      },
       toggleSidebar: () => resize.toggleSidebar(),
+      // リーダーの B：サイドバーの幅とタブの段の境目を動かすリサイズモードに入る・出る（閉じていれば開いてから。#706）
+      toggleSidebarResize: () => {
+        if (resize.resizeScope() === "sidebar") {
+          resize.exitResize();
+          return;
+        }
+        if (!resize.sidebarOpen()) resize.changeSidebarOpen(true);
+        resize.enterResize("sidebar");
+      },
       openMachines: () => setMachinesOpen(true),
       openWorkspaceSwitcher: (start) => setWsSwitcher(start),
       openTabWindow: (kind) => setTabWindow(kind),
@@ -405,6 +421,10 @@ function MainWindow(props: {
           onTabsResizeReset={() => resize.resetSize("tabs")}
           onChangesResize={resize.dragChanges}
           onChangesResizeReset={() => resize.resetSize("changes")}
+          onTreeResize={() => {
+            if (!resize.enterResize("tree"))
+              showToast(T("resizeBar.noChanges"));
+          }}
           onTreeAction={fileTree.treeAction}
           treeEditOf={fileTree.treeEditOf}
           onTreeEditSubmit={(v) => void fileTree.submitTreeEdit(v)}
@@ -472,7 +492,7 @@ function MainWindow(props: {
         }}
         terminals={terminals}
         accent={sessions.colors()[terminals.termTarget() ?? ""]}
-        onResizeMode={() => resize.setResizeMode(true)}
+        onResizeMode={() => resize.enterResize("panes")}
         db={db}
         labelOf={sessions.labelOf}
         connected={(t) => sessions.states()[t]?.kind === "connected"}
@@ -532,6 +552,9 @@ function MainWindow(props: {
       <TransferDialog />
       <CopiedToast overPage={!!pages.shownBrowserTab()} />
       <ScaleToast overPage={!!pages.shownBrowserTab()} />
+      <Show when={resize.resizeBarState()}>
+        {(s) => <ResizeBar state={s()} />}
+      </Show>
       <LeaderMenu mascot={mascot} />
       <KeyListDialog />
       <Notices notices={notices()}>

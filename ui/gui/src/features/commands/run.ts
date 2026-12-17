@@ -43,6 +43,8 @@ export interface CommandUi {
   toggleResizeMode(): void;
   /** サイドバーを開ける・閉じる（リーダーの b） */
   toggleSidebar(): void;
+  /** サイドバーの幅とタブの段の境目を動かすリサイズモードに入る・出る（リーダーの B。#706） */
+  toggleSidebarResize(): void;
   /** マシンのダイアログ（リーダーの m）を出す */
   openMachines(): void;
   /** Workspace switcher を出す（リーダーの w は ws、t は tab、n は newTab） */
@@ -549,6 +551,9 @@ export function createCommandRunner(deps: {
         break;
       case "sidebar.toggle":
         ui.toggleSidebar();
+        break;
+      case "sidebar.resize":
+        ui.toggleSidebarResize();
         break;
       case "clipboard.history":
         ui.openClipboardHistory();

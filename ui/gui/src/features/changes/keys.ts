@@ -25,7 +25,9 @@ export type ChangesAction =
   /** 一覧を出て端末へ戻る（Esc・q） */
   | { kind: "leave" }
   /** この場所のキーの一覧を出す（?） */
-  | { kind: "help" };
+  | { kind: "help" }
+  /** ファイルツリーと CHANGES の境目を動かすリサイズモードに入る（S。kisui の操作。shj には渡さない。#706） */
+  | { kind: "resize" };
 
 /** 押したキー（KeyboardEvent のうち使うところ）。 */
 export interface ChangesKey extends ComposingKeyLike {
@@ -45,6 +47,7 @@ export interface ChangesKey extends ComposingKeyLike {
  * - s は split / unified、r・R は読み直す、x は比べるものを切り替える（どれも shj が行う。x は shijimi-editor#654）。Space は Space メニュー、: はコマンド行（どれも shj に渡し、続きのキーは端末から shj に届く）。
  * - Tab でエクスプローラへ、Esc・q・Ctrl+E で端末（エディタ）へ戻る。
  * - ? でこの場所のキーの一覧（kisui の案内。shj には渡さない）。
+ * - S で、ファイルツリーと CHANGES の境目を動かすリサイズモードに入る（kisui の操作。shj には渡さない。#706）。
  */
 export function changesKey(
   entry: Pick<ChangeEntry, "kind" | "expanded">,
@@ -95,6 +98,8 @@ export function changesKey(
       return { kind: "leave" };
     case "?":
       return { kind: "help" };
+    case "S":
+      return { kind: "resize" };
   }
   return null;
 }

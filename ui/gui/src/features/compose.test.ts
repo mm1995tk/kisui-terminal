@@ -534,6 +534,7 @@ function start(opts: {
   const commandUi: CommandUi = {
     toggleResizeMode: () => void ui.push("toggleResizeMode"),
     toggleSidebar: () => void ui.push("toggleSidebar"),
+    toggleSidebarResize: () => void ui.push("toggleSidebarResize"),
     openMachines: () => void ui.push("openMachines"),
     openWorkspaceSwitcher: (start) =>
       void ui.push(`openWorkspaceSwitcher ${start}`),
@@ -1481,6 +1482,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     f.commands.runCommand({ id: "workspace.switch", arg: "tab" });
     f.commands.runCommand({ id: "workspace.switch", arg: "newTab" });
     f.commands.runCommand({ id: "sidebar.toggle" });
+    f.commands.runCommand({ id: "sidebar.resize" });
     f.commands.runCommand({ id: "pane.resize" });
     f.commands.runCommand({ id: "help.keys" });
     assert.deepEqual(ui, [
@@ -1489,6 +1491,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
       "openWorkspaceSwitcher tab",
       "openWorkspaceSwitcher newTab",
       "toggleSidebar",
+      "toggleSidebarResize",
       "toggleResizeMode",
       "openKeyList",
     ]);

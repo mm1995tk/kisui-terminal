@@ -16,6 +16,8 @@ export interface ChangesHandlers {
   onExplorer?: () => void;
   /** 端末に戻る（Esc・q） */
   onLeave?: () => void;
+  /** ファイルツリーと CHANGES の境目を動かすリサイズモードに入る（S。#706） */
+  onResizeMode?: () => void;
 }
 
 /** 操作が使うもの。 */
@@ -64,6 +66,10 @@ export function runChangesAction(
       return true;
     case "help":
       openKeyList("changes");
+      return true;
+    case "resize":
+      if (!ctx.onResizeMode) return false;
+      ctx.onResizeMode();
       return true;
   }
 }

@@ -25,6 +25,7 @@ export type CommandId =
   | "pane.zoom"
   | "pane.resize"
   | "sidebar.toggle"
+  | "sidebar.resize"
   | "workspace.nth"
   | "workspace.step"
   | "workspace.last"
@@ -393,6 +394,8 @@ export const LEADER: Node[] = [
     id: "workspaceContext.addCurrent",
   }),
   leaf("b", T("leader.sidebar"), { id: "sidebar.toggle" }),
+  // サイドバーの幅（h l）と、タブの段とその下の欄の境目（j k）を動かすリサイズモード（#706）。b の Shift
+  leaf("B", T("leader.sidebar.resize"), { id: "sidebar.resize" }),
   leaf(
     "y",
     T("leader.clipboard"),
