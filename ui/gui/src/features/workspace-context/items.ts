@@ -82,24 +82,27 @@ export function memoFromEntry(
 
 /**
  * メモを開くのに殻が答えたもの（workspace_context.rs の MemoOpen）。run は、手元のマシンの新しい Terminal tab で動かす argv
- * （最初の語は絶対パス）、text は、一覧の中に出す中身。形の違うものは undefined。
+ * （最初の語は絶対パス）と、終わればタブを閉じて元のタブへ戻るか（closeOnExit。エディタ：`$EDITOR` と `shj --preview`。
+ * `[gui.context] preview` のコマンドは、出力を読めるように残すので false）。text は、一覧の中に出す中身。形の違うものは undefined。
  */
 export type MemoOpen =
-  { kind: "run"; argv: string[] } | { kind: "text"; text: string };
+  | { kind: "run"; argv: string[]; closeOnExit: boolean }
+  | { kind: "text"; text: string };
 
 /** 殻の答えを MemoOpen として読む。 */
 export function memoOpenFrom(v: unknown): MemoOpen | undefined {
   if (typeof v !== "object" || v === null) return undefined;
-  const { kind, argv, text } = v as Record<string, unknown>;
+  const { kind, argv, text, closeOnExit } = v as Record<string, unknown>;
   if (kind === "text" && typeof text === "string") return { kind, text };
   if (
     kind === "run" &&
     Array.isArray(argv) &&
     argv.length > 0 &&
     argv.every((x) => typeof x === "string") &&
-    (argv[0] as string).startsWith("/")
+    (argv[0] as string).startsWith("/") &&
+    typeof closeOnExit === "boolean"
   )
-    return { kind, argv: argv as string[] };
+    return { kind, argv: argv as string[], closeOnExit };
   return undefined;
 }
 
