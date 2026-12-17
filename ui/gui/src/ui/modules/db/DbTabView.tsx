@@ -925,7 +925,7 @@ const SQL_MAX_RATIO = 0.7;
 
 /**
  * SQL の入力欄と結果の場所の境目のつまみ。上下にドラッグして入力欄の高さを変える（結果の場所が残りを使う）。
- * CSS の resize の角のつまみは、中の CodeMirror のエディタ（#682）に覆われて macOS の WebKit ではつかめないので、自分で持つ。
+ * CSS の resize の角のつまみは、中の CodeMirror のエディタ（#682）に覆われ、Mac の画面（WebKit）ではつかめなかったので、自分で持つ。
  */
 function SqlResizer(props: {
   sql: () => HTMLElement | undefined;
