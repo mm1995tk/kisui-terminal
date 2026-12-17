@@ -150,3 +150,34 @@ a {
   background: var(--gh-bg);
   outline: none;
 }
+
+/* Resize bar（ResizeBar.tsx。#706）。リサイズモードの間、右の欄の下の真ん中に出す。
+   サイドバーを閉じている間は、Window の真ん中 */
+.resize-bar {
+  position: absolute;
+  bottom: var(--space-12);
+  left: calc(var(--sidebar-w-eff) + (100% - var(--sidebar-w-eff)) / 2);
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: max-content;
+  padding: var(--space-8) var(--space-12);
+  border: 1px solid var(--machine-color, var(--gh-accent-text));
+  border-radius: var(--radius-8);
+  background: var(--color-surface);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 40%);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.app[data-sidebar="closed"] .resize-bar {
+  left: 50%;
+}
+.resize-bar-head {
+  color: var(--gh-text);
+  font-size: var(--text-caption);
+}
+.resize-bar-what {
+  margin-left: var(--space-8);
+  color: var(--color-text-dim);
+}

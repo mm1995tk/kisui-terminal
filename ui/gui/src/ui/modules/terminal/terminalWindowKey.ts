@@ -117,6 +117,8 @@ export interface TerminalWindowState {
   swappable: boolean;
   /** フォーカスしているペインだけを出す・全部を戻すことができるか */
   canZoom: boolean;
+  /** リサイズモードで動かせる境目があるか（見えているペインが 2 つ以上。#706） */
+  canResize: boolean;
   /** このタブが Detached Window にあるか（Detached Window の Dialog。`d` の名前が、戻す操作になる） */
   detached: boolean;
 }
@@ -165,7 +167,7 @@ export function terminalWindowFooter(s: TerminalWindowState): FooterRow[] {
       title: T("termWindow.foot.tab"),
       items: [
         ...on(live && s.canZoom, item("z", "termWindow.keys.zoom")),
-        ...on(live, item("r", "termWindow.keys.resize")),
+        ...on(live && s.canResize, item("r", "termWindow.keys.resize")),
         ...on(
           live,
           item(

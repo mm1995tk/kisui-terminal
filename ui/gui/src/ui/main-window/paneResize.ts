@@ -1,5 +1,6 @@
 // メインウィンドウの境目の大きさと、サイドバーの開閉（表示用の状態）。値の決まりは panes.ts にあり、ここは画面の要素を読んで動かす。
-// - サイドバーの幅・タブの段とファイルツリーの境目・ファイルツリーと CHANGES の境目を、ドラッグとリサイズモード（Cmd+R / Ctrl+Shift+R）で動かす。
+// - サイドバーの幅・タブの段とファイルツリーの境目・ファイルツリーと CHANGES の境目・ペインどうしの境目を、ドラッグとリサイズモードで動かす。
+//   リサイズモードは動かす境目の組で 3 つに分ける（ResizeScope。#706）。
 // - サイドバーを開ける・閉じる（リーダーの b）。
 // - ファイルツリーのスクロールの位置を、ワークスペースごとに覚えて戻す（覚えるのは features/file-tree/）。
 // 変えた値は覚えておき、GUI を起動し直しても残す。
@@ -29,13 +30,13 @@ import type {
   WorkspaceId,
 } from "../../infrastructure/rpc/protocol.ts";
 import type { WindowEls } from "./els.ts";
+import type { ResizeBarState } from "./resizeBar.ts";
 import { termCellWidth } from "./termCell.ts";
 import {
   applyMove,
   changesMax,
   directionOf,
   nextBorder,
-  CHANGES_BORDER,
   KEY_STEP,
   LIMITS,
   loadSidebarOpen,
@@ -46,12 +47,14 @@ import {
   sidebarMax,
   SPLIT_KEY_STEP,
   sizeOf,
-  TABS_BORDER,
   withoutSize,
   withSize,
   type Border,
   type PaneSizes,
 } from "./panes.ts";
+
+/** リサイズモードで動かす境目の組（#706）。panes は今のタブのペインどうし、sidebar はサイドバーの幅とタブの段の境目、tree はファイルツリーと CHANGES の境目。 */
+export type ResizeScope = "panes" | "sidebar" | "tree";
 
 /** createPaneResize が返す持ち物。 */
 export type PaneResize = ReturnType<typeof createPaneResize>;
@@ -131,13 +134,18 @@ export function createPaneResize(deps: {
       if (el) el.scrollTop = top;
     });
   }
-  // リサイズモード（Cmd+R / Ctrl+Shift+R・パレットの「リサイズ」）か。Pane border を動かすキーは GUI が受ける
-  const [resizeMode, setResizeMode] = createSignal(false);
+  // リサイズモード（#706）。どの境目を動かすかで 3 つに分ける。null は入っていない。
+  // - panes：今のタブのペインどうしの境目（Terminal tab の Dialog の r・Cmd+R / Ctrl+Shift+R）。サイドバーには触らない
+  // - sidebar：サイドバーの幅（h l）と、タブの段とその下の欄の境目（j k）（リーダーの B）
+  // - tree：ファイルツリーと CHANGES の境目（j k）（ファイルツリー・CHANGES のエリアキー S）
+  // 入っている間、キーは GUI が受け、下に Resize bar を出す
+  const [resizeScope, setResizeScope] = createSignal<ResizeScope | null>(null);
+  const resizeMode = () => resizeScope() !== null;
   // リサイズモードで動かす Pane border（光らせる）。ドラッグ中の Pane border も光る
   const [dragging, setDragging] = createSignal<Border | null>(null);
-  // リサイズモードで動かしている境目：サイドバー（null）か、欄どうしの境目（grid.ts の key）。Tab で選んだときだけ使う
+  // panes で、Tab で選んだペインどうしの境目（grid.ts の key）
   const [resizeSel, setResizeSel] = createSignal<string | null>(null);
-  // Tab で境目を選ぶまでの間（入るたびにここから始める）は、h・j・k・l がフォーカスしているペインの、その向きの境目を動かす（`kisui pane resize` と同じ）
+  // panes で、Tab で境目を選ぶまでの間（入るたびにここから始める）は、h・j・k・l がフォーカスしているペインの、その向きの境目を動かす（`kisui pane resize` と同じ）
   const [byFocus, setByFocus] = createSignal(true);
   // byFocus の間、最後に動かした境目（grid.ts の key）。光らせる
   const [focusBar, setFocusBar] = createSignal<string | undefined>();
@@ -149,33 +157,50 @@ export function createPaneResize(deps: {
       setFocusBar(undefined);
     }),
   );
-  // リサイズモードで選んでいる境目が無くなったら（欄を閉じた）サイドバーに戻す
+  /**
+   * リサイズモードに入る。動かせる境目が無ければ入らずに false（panes はペインどうしの境目が無いとき、
+   * sidebar はサイドバーを閉じているとき、tree は CHANGES が出ていないとき）。
+   */
+  function enterResize(scope: ResizeScope): boolean {
+    const can =
+      scope === "panes"
+        ? termBars().length > 0
+        : scope === "sidebar"
+          ? sidebarOpen()
+          : changesShown();
+    if (!can) return false;
+    setResizeScope(null);
+    setResizeScope(scope);
+    return true;
+  }
+  /** リサイズモードを出る。 */
+  const exitResize = () => setResizeScope(null);
+  /** Resize bar に出す、リサイズモードの今の状態（入っていなければ undefined）。 */
+  const resizeBarState = (): ResizeBarState | undefined => {
+    const scope = resizeScope();
+    if (scope === null) return undefined;
+    return {
+      scope,
+      canPick: termBars().length > 1,
+      picked: !byFocus() && litSplit() !== undefined,
+      tabsShown: tabsShown(),
+    };
+  };
+  // panes で光らせる、ペインどうしの境目（選んでいる境目が無くなったら、何も光らせない）
   const litSplit = () => {
+    if (resizeScope() !== "panes") return undefined;
     const k = byFocus() ? focusBar() : resizeSel();
-    return resizeMode() &&
-      k !== null &&
-      k !== undefined &&
-      termBars().some((b) => b.key === k)
+    return k !== null && k !== undefined && termBars().some((b) => b.key === k)
       ? k
       : undefined;
   };
-  // ファイルツリーと CHANGES の境目をリサイズモードで選んでいるか（CHANGES が出ていないときは選べない）
-  const litChanges = () =>
-    resizeMode() && resizeSel() === CHANGES_BORDER && changesShown();
-  // タブの段とファイルツリーの境目をリサイズモードで選んでいるか（3 段に分けているときだけ選べる）
-  const litTabs = () =>
-    resizeMode() && resizeSel() === TABS_BORDER && tabsShown();
   const lit = (b: Border) =>
     dragging() === b ||
-    (b === "changes"
-      ? litChanges()
+    (b === "sidebar"
+      ? resizeScope() === "sidebar"
       : b === "tabs"
-        ? litTabs()
-        : resizeMode() &&
-          !byFocus() &&
-          litSplit() === undefined &&
-          !litChanges() &&
-          !litTabs());
+        ? resizeScope() === "sidebar" && tabsShown()
+        : resizeScope() === "tree" && changesShown());
   // ツリーを出し直したら、そのワークスペースで覚えている位置に戻す（出していない間は、スクロールの位置が合わない）
   createEffect(
     on(walking, (w, prev) => {
@@ -276,70 +301,57 @@ export function createPaneResize(deps: {
   /** リサイズモードで key（TUI と同じ名前。panes.ts）を押した。 */
   function resizeKey(key: string) {
     const a = resizeAction(key);
+    const scope = resizeScope();
+    if (a.kind === "exit" || scope === null) {
+      exitResize();
+      return;
+    }
+    if (scope === "sidebar") {
+      if (a.kind === "nudge" && a.axis === "x")
+        changeSizes(
+          applyMove(sizes(), "sidebar", a.sign * KEY_STEP.sidebar, maxOf()),
+        );
+      else if (a.kind === "nudge") nudgeTabs(a.axis, a.sign);
+      else if (a.kind === "reset")
+        changeSizes(withoutSize(withoutSize(sizes(), "sidebar"), "tabs"));
+      return;
+    }
+    if (scope === "tree") {
+      if (a.kind === "nudge") nudgeChanges(a.axis, a.sign);
+      else if (a.kind === "reset") changeSizes(withoutSize(sizes(), "changes"));
+      return;
+    }
     switch (a.kind) {
       case "nudge": {
         if (byFocus()) {
           nudgeFocused(a.axis, a.sign);
           break;
         }
-        if (litTabs()) {
-          nudgeTabs(a.axis, a.sign);
-          break;
-        }
-        if (litChanges()) {
-          nudgeChanges(a.axis, a.sign);
-          break;
-        }
         const k = litSplit();
-        if (k === undefined) {
-          if (a.axis === "x")
-            changeSizes(
-              applyMove(sizes(), "sidebar", a.sign * KEY_STEP.sidebar, maxOf()),
-            );
-          break;
-        }
         // 縦の Pane border（右に分けた欄の間）は左右、横の Pane border は上下だけ動かす
         const bar = termBars().find((b) => b.key === k);
-        if (bar && (bar.dir === "right") === (a.axis === "x"))
+        if (
+          k !== undefined &&
+          bar &&
+          (bar.dir === "right") === (a.axis === "x")
+        )
           termGroup()?.setBorder(k, bar.ratio + a.sign * SPLIT_KEY_STEP);
         break;
       }
       case "select": {
-        // サイドバーの幅、タブの段とファイルツリーの境目（3 段に分けているとき）、ファイルツリーと CHANGES の境目（CHANGES が出ているとき）、ペインどうしの境目（木の順）の順に回す
-        const order: (string | null)[] = [
-          null,
-          ...(tabsShown() ? [TABS_BORDER] : []),
-          ...(changesShown() ? [CHANGES_BORDER] : []),
-          ...termBars().map((b) => b.key),
-        ];
-        const cur = litTabs()
-          ? TABS_BORDER
-          : litChanges()
-            ? CHANGES_BORDER
-            : (litSplit() ?? null);
-        setResizeSel(nextBorder(order, cur, a.step, byFocus()));
+        // ペインどうしの境目を、木の順に回す
+        const order = termBars().map((b) => b.key);
+        if (order.length === 0) break;
+        setResizeSel(nextBorder(order, litSplit() ?? null, a.step, byFocus()));
         setByFocus(false);
         break;
       }
       case "reset": {
         // Tab で選ぶまでは、どの境目も選んでいないので何もしない
-        if (byFocus()) break;
-        if (litTabs()) {
-          changeSizes(withoutSize(sizes(), "tabs"));
-          break;
-        }
-        if (litChanges()) {
-          changeSizes(withoutSize(sizes(), "changes"));
-          break;
-        }
         const k = litSplit();
-        if (k === undefined) changeSizes(withoutSize(sizes(), "sidebar"));
-        else termGroup()?.setBorder(k, 0.5);
+        if (!byFocus() && k !== undefined) termGroup()?.setBorder(k, 0.5);
         break;
       }
-      case "exit":
-        setResizeMode(false);
-        break;
     }
   }
 
@@ -471,9 +483,13 @@ export function createPaneResize(deps: {
     changeSidebarOpen,
     toggleSidebar,
     restoreScrollTo,
-    /** リサイズモード（Cmd+R / Ctrl+Shift+R）か */
+    /** リサイズモードか（どの境目を動かしているかは resizeScope） */
     resizeMode,
-    setResizeMode,
+    /** リサイズモードで動かしている境目の組（入っていなければ null） */
+    resizeScope,
+    enterResize,
+    exitResize,
+    resizeBarState,
     /** Pane border b を光らせるか（リサイズモードで選んでいる・ドラッグしている） */
     lit,
     /** リサイズモードで選んでいる、ペインどうしの Pane border（無ければ undefined） */

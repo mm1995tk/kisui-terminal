@@ -55,6 +55,8 @@ interface RowHandlers {
   onEditSubmit?: (value: string) => void;
   /** 入力欄で Esc を押した（byKey）・フォーカスが外れた */
   onEditCancel?: (byKey: boolean) => void;
+  /** S を押した（ファイルツリーと CHANGES の境目を動かすリサイズモードに入る。#706）。省くとそのキーは使わない */
+  onResizeMode?: () => void;
 }
 
 /** ツリーに出すその場の入力欄。path は、新規なら入れるフォルダ（ルートは ""）、名前の変更なら変えるもの */
@@ -135,6 +137,11 @@ function rowKeyDown(
     openKeyList("tree");
     return true;
   }
+  if (a.kind === "resize") {
+    if (!handlers.onResizeMode) return false;
+    handlers.onResizeMode();
+    return true;
+  }
   if (a.kind === "contextmenu") {
     // 右クリックのメニューを、選んでいる行の左下に開く
     if (!handlers.onMenu) return false;
@@ -179,6 +186,9 @@ export function TreeView(
     },
     get onAction() {
       return props.onAction;
+    },
+    get onResizeMode() {
+      return props.onResizeMode;
     },
     get edit() {
       return props.edit;
