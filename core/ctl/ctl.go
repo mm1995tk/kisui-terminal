@@ -329,7 +329,9 @@ type PrimaryReply struct {
 // takes them without a tree) and "changes" (the same for the CHANGES list in
 // the sidebar, which kisui shows when PrimaryReply.Changes is true: Space E
 // and the "Diff: Go to the changes list" command; an older kisui answers
-// "unknown op" the same way).
+// "unknown op" the same way) and "copied" (text selected with the mouse in shj
+// was copied: the GUI shows its "Copied" notice, as for a copy in the GUI. An
+// older kisui answers "unknown op"; shj then shows its own).
 //
 // "open" adds a pane that is not a terminal: Kind says which. "video", "image"
 // and "pdf": Path is the absolute path of the file it shows. "browser": URL is the http or https

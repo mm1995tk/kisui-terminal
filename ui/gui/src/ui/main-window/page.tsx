@@ -226,6 +226,7 @@ function MainWindow(props: {
       requestStartFocus: (target, id) => focusUi.requestStartFocus(target, id),
       focusExplorer: (target, id) => focusUi.focusExplorer(target, id),
       focusChanges: (target, id) => focusUi.focusChanges(target, id),
+      showCopied: () => copiedNotice.show(), // serve は、フォーカスしているペインの shj の頼みだけを送る
       copyToClipboard,
       showScale,
       showToast,

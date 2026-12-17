@@ -26,6 +26,8 @@ export interface PaneEventTargets {
   focusExplorer(target: string, id: WorkspaceId): void;
   /** shj の Space g c・cmd.diffchanges：サイドバーの CHANGES にキーを向ける */
   focusChanges(target: string, id: WorkspaceId): void;
+  /** shj がマウスで選んだ文をコピーした：「コピーしました」を出す */
+  showCopied(target: string, id: WorkspaceId): void;
   /** URL を開く（`kisui open`・shj の URL を開く要求） */
   openUrlFor(target: string, url: string, ws?: WorkspaceId): void;
   /** 新しい版を調べ直す（`kisui update`） */
@@ -78,6 +80,7 @@ export function routePaneEvent(
     if (ev.start) to.requestStartFocus(target, ev.workspaceId);
     else to.focusExplorer(target, ev.workspaceId);
   } else if (ev.kind === "changes") to.focusChanges(target, ev.workspaceId);
+  else if (ev.kind === "copied") to.showCopied(target, ev.workspaceId);
   else if (ev.kind === "open-url")
     to.openUrlFor(target, ev.url, ev.workspaceId);
   else if (ev.kind === "update-check")

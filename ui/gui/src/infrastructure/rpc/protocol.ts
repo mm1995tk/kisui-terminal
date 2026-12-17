@@ -1000,6 +1000,8 @@ export interface Notifications {
   "explorer.focus": { workspaceId: WorkspaceId; start?: boolean };
   /** フォーカスしているペインの shj が、サイドバーの CHANGES にキーを向けるよう頼んだ（Space g c・cmd.diffchanges）。Esc・q で端末に戻る */
   "changes.focus": { workspaceId: WorkspaceId };
+  /** フォーカスしているペインの shj が、マウスで選んだ文をコピーした（`ctl.PaneRequest` の `op: "copied"`。#703）。GUI の「コピーしました」を出す */
+  "toast.copied": { workspaceId: WorkspaceId };
   notify: { level: string; text: string };
   "term.output": { termId: TermId; seq: number; data: string };
   /** `code` は、`kisui serve` が引き継いだシェル（その子でない）では分からないので無い。 */

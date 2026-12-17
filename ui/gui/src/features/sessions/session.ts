@@ -206,6 +206,8 @@ export type PaneEvent =
   | { kind: "open-url"; workspaceId: WorkspaceId; url: string }
   | { kind: "explorer"; workspaceId: WorkspaceId; start?: boolean }
   | { kind: "changes"; workspaceId: WorkspaceId }
+  /** shj がマウスで選んだ文をコピーした（toast.copied。#703） */
+  | { kind: "copied"; workspaceId: WorkspaceId }
   /** `kisui update`（#94）。新しい版を調べ直して答える（reportUpdate）。欄の知らせではないが、serve からの欄の中のコマンドの知らせなので同じ道で渡す */
   | { kind: "update-check"; id: string }
   /** `kisui pane open`（#343）。ワークスペースにターミナルのタブを足して答える（reportPaneOpened）。同じく欄の中のコマンドの知らせ */
@@ -1066,6 +1068,12 @@ export class Session {
         if (typeof n?.workspaceId !== "string") return;
         for (const h of [...this.paneHandlers])
           h({ kind: "changes", workspaceId: n.workspaceId });
+      }),
+      conn.client.on("toast.copied", (n) => {
+        if (gen !== this.generation || this.conn !== conn) return;
+        if (typeof n?.workspaceId !== "string") return;
+        for (const h of [...this.paneHandlers])
+          h({ kind: "copied", workspaceId: n.workspaceId });
       }),
       conn.client.on("proxy.flow", (n) => {
         if (gen !== this.generation || this.conn !== conn) return;

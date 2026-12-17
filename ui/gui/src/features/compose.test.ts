@@ -526,6 +526,7 @@ function start(opts: {
     requestStartFocus: (t, id) => void ui.push(`requestStartFocus ${t} ${id}`),
     focusExplorer: (t, id) => void ui.push(`focusExplorer ${t} ${id}`),
     focusChanges: (t, id) => void ui.push(`focusChanges ${t} ${id}`),
+    showCopied: (t, id) => void ui.push(`showCopied ${t} ${id}`),
     copyToClipboard: async (text) => void ui.push(`copy ${text}`),
     showScale: (v) => void ui.push(`showScale ${v}`),
     showToast: (text) => void ui.push(`toast ${text}`),
@@ -1213,17 +1214,19 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     serve(LOCAL).notify("explorer.focus", { workspaceId: "a" });
     serve(LOCAL).notify("explorer.focus", { workspaceId: "a", start: true });
     serve(LOCAL).notify("changes.focus", { workspaceId: "a" });
+    serve(LOCAL).notify("toast.copied", { workspaceId: "a" });
     serve(LOCAL).notify("browser.open", {
       workspaceId: "a",
       url: "https://example.com/x",
     });
     await settle();
     assert.deepEqual(
-      ui.filter((u) => /Explorer|StartFocus|Changes/.test(u)),
+      ui.filter((u) => /Explorer|StartFocus|Changes|Copied/.test(u)),
       [
         `focusExplorer ${LOCAL} a`,
         `requestStartFocus ${LOCAL} a`,
         `focusChanges ${LOCAL} a`,
+        `showCopied ${LOCAL} a`,
       ],
     );
     // 内蔵ブラウザを使っているので、そのワークスペースの新しいタブで開く
