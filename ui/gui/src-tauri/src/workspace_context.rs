@@ -1233,9 +1233,9 @@ mod tests {
             reason: "shape".into(),
             ..one.clone()
         };
-        keep_dropped(&f, &[one.clone()], 10).unwrap();
+        keep_dropped(&f, std::slice::from_ref(&one), 10).unwrap();
         keep_dropped(&f, &[one.clone(), two.clone()], 20).unwrap();
-        keep_dropped(&f, &[two.clone()], 30).unwrap();
+        keep_dropped(&f, std::slice::from_ref(&two), 30).unwrap();
         let got: DroppedFile = serde_json::from_slice(&fs::read(&f).unwrap()).unwrap();
         assert_eq!(
             got.dropped,

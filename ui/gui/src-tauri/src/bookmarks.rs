@@ -810,7 +810,7 @@ mod tests {
         assert!(!wal.exists());
         let header = fs::read(&places).unwrap();
         assert_eq!((header[18], header[19]), (2, 2));
-        let closed = load_firefox(&[d.clone()]);
+        let closed = load_firefox(std::slice::from_ref(&d));
         assert_eq!(closed.problem, None);
         assert_eq!(closed.roots, loaded.roots);
         assert!(!wal.exists() && !profile.join("places.sqlite-shm").exists());
@@ -820,7 +820,7 @@ mod tests {
         fs::remove_file(&wal).ok();
         fs::remove_file(profile.join("places.sqlite-shm")).ok();
         fs::write(&places, "this is not a database").unwrap();
-        let broken = load_firefox(&[d.clone()]);
+        let broken = load_firefox(std::slice::from_ref(&d));
         assert!(broken.roots.is_empty());
         let problem = broken.problem.unwrap();
         assert_eq!(problem.path, places.display().to_string());

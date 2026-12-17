@@ -341,7 +341,7 @@ mod tests {
     fn finds_cookies_not_stored() {
         let want = sent("a", "github.com");
         let other = read_back(&sent("a", "example.com"));
-        let m = check(&[want.clone()], &[other]);
+        let m = check(std::slice::from_ref(&want), &[other]);
         assert_eq!(m[0].problems, vec!["not stored"]);
         // 前のログインの同じ名前の Cookie（値が違う）だけが残っていれば、入っていない
         let mut stale = read_back(&want);
