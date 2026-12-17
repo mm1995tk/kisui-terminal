@@ -90,3 +90,14 @@ func (text mdText) spans() []screen.Span {
 	}
 	return spans
 }
+
+// trim drops the spaces at both ends.
+func (text mdText) trim() mdText {
+	for len(text) > 0 && text[0].text == " " {
+		text = text[1:]
+	}
+	for len(text) > 0 && text[len(text)-1].text == " " {
+		text = text[:len(text)-1]
+	}
+	return text
+}

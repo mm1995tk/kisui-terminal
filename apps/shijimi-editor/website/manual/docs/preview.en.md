@@ -11,6 +11,12 @@ In a `.md` file, run one of the following to open a preview to the right of the 
 Headings, lists, code and tables are formatted.
 Metadata enclosed by `---` at the top of the file (front matter) is shown as a YAML code block.
 Long lines in code blocks wrap at the width of the preview.
+HTML is handled a little, close to how GitHub shows it; it is not drawn as HTML.
+
+- Comments (`<!-- … -->`) are not shown, including ones over several lines.
+- `<br>` breaks the line (in a table cell or a heading it is a space).
+- Other tags (`<div>`, `<kbd>`, `<b>` and so on) are not shown; the text between them is. A line of tags alone is like an empty line.
+- Code blocks and inline code are shown as written.
 The preview follows your edits and scrolls to match the cursor position.
 Run it again to show only the preview at full width. A third time closes it.
 At full width, scroll with `j` / `k` or the mouse wheel.

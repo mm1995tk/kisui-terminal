@@ -109,6 +109,15 @@ func inlineSpans(s string, base screen.Span) []screen.Span {
 			}
 			literal.WriteString("[")
 			i++
+		case rs[i] == '<' && mdTagRe.MatchString(rest):
+			// an HTML tag is left out, the text around it kept; a <br> is a
+			// span of "\n", which inlineRows breaks the row at and
+			// inlineFlat makes a space
+			m := mdTagRe.FindString(rest)
+			if mdBrRe.MatchString(m) {
+				add("\n", base)
+			}
+			i += len([]rune(m))
 		case rs[i] == '!' && strings.HasPrefix(rest, "!["):
 			if m := mdLinkRe.FindStringSubmatch(rest[1:]); m != nil {
 				st := base
@@ -128,8 +137,37 @@ func inlineSpans(s string, base screen.Span) []screen.Span {
 	return out
 }
 
+// inlineFlat is inlineSpans with a <br> as a space: for a heading, a cell of
+// a table and the alt text of an image.
+func inlineFlat(s string, base screen.Span) []screen.Span {
+	spans := inlineSpans(s, base)
+	for i := range spans {
+		if spans[i].Text == "\n" {
+			spans[i].Text = " "
+		}
+	}
+	return spans
+}
+
 func inlineText(s string, base screen.Span) mdText {
-	return mdGraphemes(inlineSpans(s, base))
+	return mdGraphemes(inlineFlat(s, base))
+}
+
+// inlineRows is the inline text of a paragraph or a list item, cut where a
+// <br> breaks it. The styles go on across a break: **a<br>b** is bold on
+// both rows.
+func inlineRows(s string) []mdText {
+	var rows []mdText
+	var cur []screen.Span
+	for _, sp := range inlineSpans(s, screen.Span{}) {
+		if sp.Text == "\n" {
+			rows = append(rows, mdGraphemes(cur))
+			cur = nil
+			continue
+		}
+		cur = append(cur, sp)
+	}
+	return append(rows, mdGraphemes(cur))
 }
 
 // MdDoc is a Markdown document rendered at one width: the lines (what the
@@ -279,6 +317,21 @@ func formatMarkdown(blocks []MdBlock, w int, o MdOpts) MdDoc {
 			cp = append(cp, c)
 		}
 	}
+	// emitBr is emit for a paragraph or a list item, whose <br>s start new
+	// rows under its text.
+	emitBr := func(prefix screen.Span, text string) {
+		pw := ansi.StringWidth(prefix.Text)
+		rows := inlineRows(text)
+		for len(rows) > 1 && rows[len(rows)-1].trim().width() == 0 {
+			rows = rows[:len(rows)-1] // a <br> at the end breaks nothing
+		}
+		for i, row := range rows {
+			if i > 0 {
+				prefix = PlainSpan(strings.Repeat(" ", pw))
+			}
+			emit(prefix, row.trim())
+		}
+	}
 	gap := func() {
 		if len(out) > 0 && gapAt != len(out)-1 {
 			out = append(out, MdRow())
@@ -334,7 +387,7 @@ func formatMarkdown(blocks []MdBlock, w int, o MdOpts) MdDoc {
 					continue
 				}
 			}
-			emit(screen.Span{}, inlineText(b.Text, screen.Span{}))
+			emitBr(screen.Span{}, b.Text)
 			gap()
 
 		case MdFence:
@@ -394,7 +447,7 @@ func formatMarkdown(blocks []MdBlock, w int, o MdOpts) MdDoc {
 			gap()
 
 		case MdList:
-			emit(screen.Span{Text: b.Prefix, Style: screen.StyleMdListMark}, inlineText(b.Text, screen.Span{}))
+			emitBr(screen.Span{Text: b.Prefix, Style: screen.StyleMdListMark}, b.Text)
 			if b.GapAfter {
 				gap()
 			}
