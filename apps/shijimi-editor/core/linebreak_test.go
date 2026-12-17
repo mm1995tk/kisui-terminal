@@ -34,6 +34,10 @@ func TestWrapUnits(t *testing.T) {
 		// a word wider than the row is cut at the width
 		{"see abcdefghij", 4, true, "see|abcd|efgh|ij"},
 		{"あ", 1, true, "あ"},
+		// an option is not split after its dashes; a hyphen inside a word may break
+		{"a subcommand, --help or", 15, true, "a subcommand,|--help or"},
+		{"begin with \"-\". An", 13, true, "begin with|\"-\". An"},
+		{"one well-known", 9, true, "one well-|known"},
 		// code is cut at the width and keeps its spaces
 		{"a b c d", 3, false, "a b| c |d"},
 	} {

@@ -3,6 +3,7 @@ package core
 import (
 	"regexp"
 	"strings"
+	"unicode"
 
 	"github.com/alecthomas/chroma/v2"
 	"github.com/alecthomas/chroma/v2/lexers"
@@ -33,20 +34,45 @@ func textCells(l string) [][]HoverCell {
 	}
 	l = mdLink.ReplaceAllString(l, "$1")
 	var cs []HoverCell
-	inCode := false
+	inCode, escaped := false, false
 	for _, r := range l {
+		if !inCode && !escaped && r == '\\' {
+			escaped = true
+			continue
+		}
+		wasEscaped := escaped
+		if escaped {
+			escaped = false
+			if !isMdPunct(r) { // not an escape: the backslash is text
+				cs = append(cs, textCell('\\', head))
+			}
+		}
 		switch {
-		case r == '`':
+		case r == '`' && !wasEscaped:
 			inCode = !inCode
 		case inCode:
 			cs = append(cs, HoverCell{R: VisibleRune(r), St: screen.StyleHoverInline})
-		case head:
-			cs = append(cs, HoverCell{R: VisibleRune(r), St: screen.StyleHoverHead})
 		default:
-			cs = append(cs, HoverCell{R: VisibleRune(r)})
+			cs = append(cs, textCell(r, head))
 		}
 	}
+	if escaped { // a backslash at the end of the line
+		cs = append(cs, textCell('\\', head))
+	}
 	return [][]HoverCell{cs}
+}
+
+func textCell(r rune, head bool) HoverCell {
+	if head {
+		return HoverCell{R: VisibleRune(r), St: screen.StyleHoverHead}
+	}
+	return HoverCell{R: VisibleRune(r)}
+}
+
+// isMdPunct reports whether a backslash before r is a Markdown escape: in
+// CommonMark any ASCII punctuation may be escaped (gopls writes os.Args\[1:]).
+func isMdPunct(r rune) bool {
+	return r < 0x80 && unicode.IsPunct(r) || strings.ContainsRune("$+<=>^`|~", r)
 }
 
 // codeCells syntax-highlights a fenced block, one cell slice per line.

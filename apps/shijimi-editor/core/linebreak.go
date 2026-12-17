@@ -1,6 +1,9 @@
 package core
 
 import (
+	"strings"
+	"unicode"
+
 	"github.com/rivo/uniseg"
 )
 
@@ -112,10 +115,31 @@ func lineSegments(texts []string) [][2]int {
 			unit++
 		}
 		if unit > from {
-			segs = append(segs, [2]int{from, unit})
+			if n := len(segs); n > 0 && leadingDashes(texts[segs[n-1][0]:segs[n-1][1]]) {
+				segs[n-1][1] = unit
+			} else {
+				segs = append(segs, [2]int{from, unit})
+			}
 		}
 	}
 	return segs
+}
+
+// leadingDashes reports whether a segment is only the dashes (and quotes or
+// brackets) that begin a word, as in --help or "-": UAX #14 lets the row break
+// after a hyphen, which is right inside a word (well-known) but splits an
+// option or a lone dash from what it belongs to.
+func leadingDashes(units []string) bool {
+	s := strings.Join(units, "")
+	if !strings.HasSuffix(s, "-") {
+		return false
+	}
+	for _, r := range s {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) || unicode.IsSpace(r) {
+			return false
+		}
+	}
+	return true
 }
 
 // graphemeUnits splits s into its graphemes and their widths, the units of

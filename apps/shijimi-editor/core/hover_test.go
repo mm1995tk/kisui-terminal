@@ -153,3 +153,19 @@ func TestHoverCollapsesBlankLines(t *testing.T) {
 		t.Fatalf("blank lines in code changed: %d", len(code))
 	}
 }
+
+// A Markdown escape shows the character without its backslash; a backslash
+// that escapes nothing, or one in inline code, stays.
+func TestHoverDropsMarkdownEscapes(t *testing.T) {
+	for in, want := range map[string]string{
+		`args is os.Args\[1:].`: `args is os.Args[1:].`,
+		`a \*b\* \_c\_`:         `a *b* _c_`,
+		`C:\path and \x`:        `C:\path and \x`,
+		"`a\\[b` and \\`c":      `a\[b and ` + "`c",
+		`ends with \`:           `ends with \`,
+	} {
+		if got := strings.TrimSuffix(plain(parseHover(in)), "\n"); got != want {
+			t.Errorf("%q = %q, want %q", in, got, want)
+		}
+	}
+}
