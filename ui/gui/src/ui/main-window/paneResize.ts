@@ -29,6 +29,7 @@ import type {
   PaneLayout,
   WorkspaceId,
 } from "../../infrastructure/rpc/protocol.ts";
+import { cssHeight, effectiveZoom } from "./cssZoom.ts";
 import type { WindowEls } from "./els.ts";
 import type { ResizeBarState } from "./resizeBar.ts";
 import { termCellWidth } from "./termCell.ts";
@@ -245,11 +246,12 @@ export function createPaneResize(deps: {
     return withSize(s, "tabs", t ? t.pct : tabsPct(), maxOf("tabs"));
   }
 
-  /** 画面に出ている CHANGES の一覧の高さ（行が 0 のときは、代わりに出す文の高さ）。CHANGES が無ければ undefined。 */
+  /** 画面に出ている CHANGES の一覧の高さ（行が 0 のときは、代わりに出す文の高さ。サイドバーの zoom を外した CSS ピクセル）。CHANGES が無ければ undefined。 */
   function shownChangesHeight(): number | undefined {
-    return els.app
-      ?.querySelector<HTMLElement>(".changes-list, .changes-empty")
-      ?.getBoundingClientRect().height;
+    const el = els.app?.querySelector<HTMLElement>(
+      ".changes-list, .changes-empty",
+    );
+    return el ? cssHeight(el) : undefined;
   }
 
   /** sizes の changes を、画面に出ている一覧の高さにしたもの（出ていなければそのまま）。 */
@@ -402,12 +404,14 @@ export function createPaneResize(deps: {
   function dragChanges(e: PointerEvent, height: number) {
     if (e.button !== 0) return;
     const startY = e.clientY;
+    // ポインタの動きは画面の値なので、サイドバーの zoom を外して CSS の高さに足す
+    const zoom = effectiveZoom(e.currentTarget as HTMLElement);
     trackPointer("changes", e, (ev) => {
       changeSizes(
         withSize(
           sizes(),
           "changes",
-          height + (startY - ev.clientY),
+          height + (startY - ev.clientY) / zoom,
           maxOf("changes"),
         ),
       );
