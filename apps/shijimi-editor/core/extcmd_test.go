@@ -140,6 +140,33 @@ func TestRestrictedGlab(t *testing.T) {
 		}
 	}
 	restrict(root, restrictOff)
+
+	// A GitLab of one's own as origin: the project is read from the folder
+	// the server is installed under, which glab's settings give. That read
+	// is a run of glab too, so it must not happen either (glabSubfolder is
+	// the real one, which runs the fake glab on PATH).
+	prSettingsFor(t, map[string]string{"git.example.com": "gitlab"}, t.TempDir())
+	own := repoWithOrigin(t, "https://git.example.com/gitlab/g/r.git")
+	os.WriteFile(filepath.Join(own, "a"), nil, 0o644)
+	glGit(t, own, "add", ".")
+	glGit(t, own, "commit", "-qm", "init")
+	glGit(t, own, "checkout", "-qb", "feature")
+	for _, mode := range []restrictMode{restrictFull, restrictGuard} {
+		restrict(own, mode)
+		if _, err := prHostOf(own).listPRs(); !errors.Is(err, errRestricted) {
+			t.Errorf("own GitLab, mode %d: list: err = %v", mode, err)
+		}
+		if _, err := branchPRs(own, "feature"); !errors.Is(err, errRestricted) {
+			t.Errorf("own GitLab, mode %d: the branch's: err = %v", mode, err)
+		}
+		if _, err := loadReview(own, pr); !errors.Is(err, errRestricted) {
+			t.Errorf("own GitLab, mode %d: review: err = %v", mode, err)
+		}
+		if err := checkoutPR(own, pr); !errors.Is(err, errRestricted) {
+			t.Errorf("own GitLab, mode %d: checkout: err = %v", mode, err)
+		}
+	}
+	restrict(own, restrictOff)
 	if b, _ := os.ReadFile(log); ran != 0 || len(b) != 0 {
 		t.Errorf("glab ran %d times through the API and as %q in a folder that is not trusted", ran, b)
 	}
