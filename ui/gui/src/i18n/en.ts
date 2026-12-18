@@ -357,7 +357,6 @@ export const en = {
   "sidebar.addTab": "Add a tab",
   "sidebar.addTabTo": "Add a tab to {title}",
   "sidebar.addTerminal": "Terminal",
-  "sidebar.addTerminalPick": "Terminal (choose a machine)",
   "sidebar.addBrowser": "Browser",
   "sidebar.renameTab": "Rename tab",
   "sidebar.renameTabLabel": "Rename the tab {title}",

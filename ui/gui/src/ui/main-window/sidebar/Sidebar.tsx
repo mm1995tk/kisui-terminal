@@ -12,7 +12,7 @@
 // 呼ぶ側（ui/main-window/page.tsx）が renaming を渡すと、ヘッダーの名前がその場で入力欄になる（Enter で onRenameSubmit、Esc・フォーカスが外れたら onRenameCancel）。
 // 帯はヘッダー（名前と切り替え・「+」・鉛筆・✕）とコンテンツ（タブの行。ターミナルのタブも内蔵ブラウザ（#202）のタブも、開いた順に 1 つの並びで）に分ける（#234）。
 // タブの行を押すと onTab、行の ✕ で onTabClose、鉛筆で onTabRename。タブを出していれば、その行を光らせる。
-// ヘッダーの「+」は小さなメニューを出し、選んだものを onAddTab に渡す（ターミナル・ターミナル（マシンを選ぶ）・ブラウザ）。
+// ヘッダーの「+」は小さなメニューを出し、選んだものを onAddTab に渡す（ターミナル（マシンを選ぶ）・ブラウザ・DB）。
 // フォーカスしているペインで shj が動いているとき（ファイルツリーを出すとき）は、ヘッダーの下を「タブ」「ファイルツリー」「CHANGES」の 3 段に分け、段ごとにその中だけでスクロールする（#284）。
 // タブの段の高さには上限（設定の [gui.sidebar] tabs-height）があり、タブが少なければ中身の高さまで縮める。境目のドラッグかリサイズモードで動かしたら、その値をタブの段の高さにする（#634）。動いていなければ、段に分けず、タブがサイドバーの高さを全部使う。
 // タブを足した・出しているタブが替わったら、その行が見える所までタブの段をスクロールする。
@@ -198,10 +198,12 @@ export function Sidebar(
             x={m.x}
             y={m.y}
             label={T("sidebar.addTab")}
-            items={newTabMenuItems(
-              !!props.browser,
-              (what) => props.onAddTab?.(m.gws, what),
-              true,
+            items={newTabMenuItems(!!props.browser, (what) =>
+              // ターミナルは、どのマシンに作るかを選ぶ Dialog を出す
+              props.onAddTab?.(
+                m.gws,
+                what === "terminal" ? "terminal.pick" : what,
+              ),
             )}
             onClose={() => setAddMenu(null)}
           />

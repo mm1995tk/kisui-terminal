@@ -137,7 +137,7 @@ describe("Dialog の Key footer（共通フッタ）の今効く操作（#487）
         // 種類の字は、メニュー（PopupMenu）が受ける。実際にメニューの項目が持つ字（newTabMenuItems）を、popupMenuKey に通す
         return popupMenuKey(
           k,
-          newTabMenuItems(s.kinds.includes("browser"), () => {}, false).map(
+          newTabMenuItems(s.kinds.includes("browser"), () => {}).map(
             (i) => i.key,
           ),
         );

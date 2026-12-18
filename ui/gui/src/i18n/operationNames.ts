@@ -109,7 +109,6 @@ const OPERATION_NAME_KEYS: readonly Key[] = [
   "sidebar.closeTab",
   "sidebar.addTab",
   "sidebar.addTerminal",
-  "sidebar.addTerminalPick",
   "sidebar.addBrowser",
   "sidebar.renameTab",
   "emptyWorkspace.addTerminal",
