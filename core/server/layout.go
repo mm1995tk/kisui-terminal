@@ -589,8 +589,12 @@ func fitLayout(n *layoutNode, cols, rows float64) (*layoutNode, error) {
 	}
 	lo := float64(layoutMinExtent(n.A, horiz)) / size
 	hi := 1 - float64(layoutMinExtent(n.B, horiz))/size
-	if lo > hi {
+	// ちょうど収まるときは、引き算の誤差で hi が lo をわずかに下回ることがあるので、fitEpsilon（セル）分は許して揃える
+	if lo > hi+fitEpsilon/size {
 		return nil, fmt.Errorf("%w: the tab is too small to rotate", errTooSmall)
+	}
+	if lo > hi {
+		lo, hi = (lo+hi)/2, (lo+hi)/2
 	}
 	ratio := n.Ratio
 	if ratio < lo || ratio > hi {

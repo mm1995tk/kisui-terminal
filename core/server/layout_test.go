@@ -327,6 +327,13 @@ func TestFitLayout(t *testing.T) {
 	if _, err := fitLayout(layoutRotate(three, rotateCCW), 200, 15); err != nil {
 		t.Errorf("narrow interval: %v", err)
 	}
+	// ちょうど収まるときは、範囲の上下が引き算の誤差で逆になっても通す（25 行を 5 つに分ける）
+	five := &layoutNode{Dir: dirRight, Ratio: 0.2, A: leaf("a"), B: &layoutNode{Dir: dirRight, Ratio: 0.5,
+		A: &layoutNode{Dir: dirRight, Ratio: 0.5, A: leaf("b"), B: leaf("c")},
+		B: &layoutNode{Dir: dirRight, Ratio: 0.5, A: leaf("d"), B: leaf("e")}}}
+	if _, err := fitLayout(layoutRotate(five, rotateCW), 200, 25); err != nil {
+		t.Errorf("five: %v", err)
+	}
 	// 収まる割合は変えない
 	even := &layoutNode{Dir: dirRight, Ratio: 0.3, A: leaf("a"), B: leaf("b")}
 	if m, err := fitLayout(layoutRotate(even, rotateCW), 200, 30); err != nil || m.Ratio != 0.3 {
