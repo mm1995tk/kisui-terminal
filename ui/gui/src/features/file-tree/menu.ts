@@ -60,6 +60,14 @@ export function parentPath(rel: string): string {
   return i < 0 ? "" : rel.slice(0, i);
 }
 
+/** rel の上のフォルダを、外側から順に並べる（"a/b/c.txt" なら ["a", "a/b"]）。 */
+export function ancestorDirs(rel: string): string[] {
+  const dirs: string[] = [];
+  for (let dir = parentPath(rel); dir !== ""; dir = parentPath(dir))
+    dirs.unshift(dir);
+  return dirs;
+}
+
 /** 新しいものの名前を入れる欄の初期値：フォルダの中を指す "dir/"（ルートなら ""）。 */
 export function newEntryDefault(dir: string): string {
   return dir === "" ? "" : `${dir}/`;

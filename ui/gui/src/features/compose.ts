@@ -219,7 +219,10 @@ export function createFeatures(deps: {
             paneShow: terminals.paneShow,
             paneShowExtra: terminals.paneShowExtra,
             requestStartFocus: (t, id) => ui.requestStartFocus(t, id),
-            focusExplorer: (t, id) => ui.focusExplorer(t, id),
+            focusExplorer: (t, id) => {
+              fileTree.revealCurrent(t, id);
+              ui.focusExplorer(t, id);
+            },
             focusChanges: (t, id) => ui.focusChanges(t, id),
             showCopied: (t, id) => ui.showCopied(t, id),
             openUrlFor: pages.openUrlFor,
@@ -504,7 +507,8 @@ export function createFeatures(deps: {
    * Browser tab・Database tab を出している間は、裏に Terminal tab が残っていても undefined（決め方は commands/tabWindow.ts の currentTabKind。コマンドの側と同じ）。
    */
   const shownTerminalTab = ():
-    { gid: string; target: string; ws: WorkspaceId } | undefined => {
+    | { gid: string; target: string; ws: WorkspaceId }
+    | undefined => {
     const g = workspaces.currentGws();
     const f = workspaces.focus();
     const kind = currentTabKind({
