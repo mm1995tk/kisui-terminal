@@ -31,6 +31,8 @@ export interface MachineRow {
   retry?: "now" | "again";
   /** 手元の PC のペインの操作を、時間を決めて許している間の、残りの時間の字（paneGrant.ts。許していなければ無い） */
   grant?: string;
+  /** ssh 先のプログラムに、このコンピュータのマイクをいつも許しているか（#717。features/mic/mic.ts） */
+  micAlways?: boolean;
 }
 
 const healthText = (h: Health): string => T(`health.${h}`);
@@ -44,6 +46,7 @@ export function machineRows(
   statusOf: (target: string) => MachineStatus,
   hasSession: (target: string) => boolean,
   grantOf: (target: string) => string | undefined = () => undefined,
+  micAlways: (target: string) => boolean = () => false,
 ): MachineRow[] {
   return groups.map((g) => {
     const st = statusOf(g.target);
@@ -60,6 +63,7 @@ export function machineRows(
       hasSession: hasSession(g.target),
       retry: st.retry,
       ...(grantOf(g.target) !== undefined ? { grant: grantOf(g.target) } : {}),
+      ...(micAlways(g.target) ? { micAlways: true } : {}),
     };
   });
 }
@@ -70,6 +74,7 @@ export function machineRows(
  * terminal は、選んだマシンの新しいターミナルが始まるフォルダとシェルを変える Dialog を出す（t。#485。termDefaults.ts）。
  * grant は、選んだマシンのペインに、手元の PC のペインの操作を、時間を決めて許す Dialog を出す（p。paneGrant.ts）。
  * grantEnd は、その許可を時間の前に終える（P）。DB の権限の引き上げ（DB のタブの Dialog の p と P）と同じキー。
+ * micForget は、そのマシンにマイクをいつも許したのを取り消す（m。#717。次からまた聞く）。
  */
 export type MachineAction =
   | "add"
@@ -80,7 +85,8 @@ export type MachineAction =
   | "newTab"
   | "terminal"
   | "grant"
-  | "grantEnd";
+  | "grantEnd"
+  | "micForget";
 
 /** ダイアログの中のキーが表す動き。 */
 export type MachineKey =
@@ -131,6 +137,8 @@ export function machineKey(e: KeyLike): MachineKey | null {
       return { kind: "action", action: "grant" };
     case "P":
       return { kind: "action", action: "grantEnd" };
+    case "m":
+      return { kind: "action", action: "micForget" };
     case "?":
       return { kind: "help" };
   }
@@ -205,6 +213,10 @@ export function canDo(
     case "grantEnd":
       if (row.grant === undefined)
         return T("machine.cant.grantEnd.none", { label: row.label });
+      return null;
+    case "micForget":
+      if (!row.micAlways)
+        return T("machine.cant.micForget.none", { label: row.label });
       return null;
     case "disconnect":
       if (!row.removable)

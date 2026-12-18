@@ -390,6 +390,29 @@ export const ja: Record<Key, string> = {
   "transfer.read.list": "送るファイルの一覧",
   "transfer.read.total": "ファイル {files} 件、合計 {size}",
   "transfer.deny": "Do not allow",
+  "mic.label": "Microphone",
+  "mic.title": "Use the microphone?",
+  "mic.ask":
+    "マシン {machine} のタブ「{tab}」で動いているプログラム{program}が、このコンピュータのマイクで録音しようとしています。",
+  "mic.program": "（{name}）",
+  "mic.send":
+    "許すと、録音している間だけマイクの音を {machine} に送ります。録っている間は、タブに MIC の印が出ます。",
+  "mic.alwaysNote":
+    "「Always allow on {machine}」を選ぶと、次からは {machine} では聞きません。Machine Dialog で取り消せます。",
+  "mic.deny": "Do not allow",
+  "mic.once": "Allow once",
+  "mic.always": "Always allow on {machine}",
+  "mic.err.unavailable": "この Window はマイクで録れません",
+  "mic.err.declined": "ユーザーがマイクを許しませんでした",
+  "mic.err.open": "マイクを開けませんでした: {reason}",
+  "sidebar.mic": "MIC",
+  "sidebar.mic.tip":
+    "このタブのプログラムが、このコンピュータのマイクで録音しています",
+  "machineDialog.keys.micForget": "forget mic",
+  "machineDialog.micAlways": "マイク：いつも許可",
+  "place.machines.micForget":
+    "Ask again before the machine uses the microphone of this computer",
+  "machine.cant.micForget.none": "{label} には、マイクをいつも許していません。",
   "transfer.allow": "Allow",
   "keys.label": "Key list",
   "keys.lead":

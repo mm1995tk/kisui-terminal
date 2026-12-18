@@ -32,6 +32,8 @@ export function SessionDialogs(props: {
   hasWorkspace: () => boolean;
   /** マシンのダイアログの Enter：マシン target を設定したターミナルのタブ作成を、Workspace switcher で始める（マシンのダイアログを閉じるのも呼んだ側） */
   onNewTab: (target: string) => void;
+  /** マシンのダイアログの m：マシン target にマイクをいつも許したのを取り消す（#717） */
+  onMicForget: (target: string) => void;
 }): JSX.Element {
   // 部品は作り直さないので、持ち物は 1 回だけ取り出す
   const {
@@ -112,6 +114,9 @@ export function SessionDialogs(props: {
                 break;
               case "grantEnd":
                 endPaneGrant(row.target);
+                break;
+              case "micForget":
+                props.onMicForget(row.target);
                 break;
             }
           }}

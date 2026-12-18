@@ -94,6 +94,12 @@ function TabLines(props: { t: TabItem }): JSX.Element {
             {T("sidebar.detached")}
           </span>
         </Show>
+        <Show when={t().mic}>
+          <span class="tab-mic" title={T("sidebar.mic.tip")}>
+            <span class="tab-mic-dot" />
+            {T("sidebar.mic")}
+          </span>
+        </Show>
         <Show when={t().proxied}>
           <span class="tab-proxied" title={T("sidebar.proxied.tip")}>
             {T("sidebar.proxied")}

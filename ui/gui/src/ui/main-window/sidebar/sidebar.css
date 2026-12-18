@@ -698,6 +698,32 @@ div.band-main {
   font-size: 9px;
   line-height: 13px;
 }
+/* ssh 先のプログラムが、このコンピュータのマイクで録っているタブの印（#717）。録っている間だけ出す。題の前に置く赤い札 */
+.tab-mic {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: var(--state-danger);
+  color: #fff;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 13px;
+}
+.tab-mic-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 3px;
+  background: #fff;
+  animation: tab-mic-blink 1.2s ease-in-out infinite;
+}
+@keyframes tab-mic-blink {
+  50% {
+    opacity: 0.3;
+  }
+}
 /* プロキシ（#409）に通しているタブの印。パネルを閉じていても、通している間は出す。題の前に置く小さな札 */
 .tab-proxied {
   flex: none;

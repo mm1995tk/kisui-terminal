@@ -1,0 +1,19 @@
+#!/bin/sh
+# kisui-terminal が書き出した arecord。Window の動くコンピュータのマイクで録る（kisui arecord。#717）。
+# Claude Code の /voice が、マイクの無い ssh 先でも録音できるように。
+# このコンピュータに音のデバイスがあり、本物の arecord もあれば、本物に任せる。
+self_dir=$(dirname "$0")
+if [ -r /proc/asound/cards ] && ! grep -q 'no soundcards' /proc/asound/cards 2>/dev/null && [ -s /proc/asound/cards ]; then
+	IFS=:
+	for d in $PATH; do
+		[ "$d" = "$self_dir" ] && continue
+		if [ -x "$d/arecord" ] && [ ! "$d/arecord" -ef "$0" ]; then
+			unset IFS
+			exec "$d/arecord" "$@"
+		fi
+	done
+	unset IFS
+fi
+# KISUI_EXE が指す kisui が無くなっていたら（更新で入れ替わったなど）、PATH の kisui を呼ぶ。
+[ -x "${KISUI_EXE:-}" ] && exec "$KISUI_EXE" arecord "$@"
+exec kisui arecord "$@"

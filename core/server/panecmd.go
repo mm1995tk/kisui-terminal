@@ -88,6 +88,10 @@ func (s *Server) paneCmdConn(c net.Conn, line []byte) {
 		replyPaneCmd(c, panecmd.Reply{Error: err.Error()})
 		return
 	}
+	if rq.Cmd == "mic" && !rq.Probe && rq.Machine == "" { // 録るあいだ音を書き続ける（mic.go）
+		s.micConn(c, rq)
+		return
+	}
 	s.opMu.RLock() // 引き継ぎ（handover.go）の間は待つ
 	if s.isHandedOver() {
 		s.opMu.RUnlock()
@@ -201,6 +205,8 @@ func (s *Server) paneCmd(rq panecmd.Request) (panecmd.Reply, error) {
 		return panecmd.Reply{ID: id}, err
 	case "update":
 		return s.updateStart()
+	case "mic": // Probe（Probe でないものは paneCmdConn が micConn に渡す）
+		return s.micProbe()
 	case "window":
 		return s.windowRunStart(t, wsID, rq)
 	case "title":

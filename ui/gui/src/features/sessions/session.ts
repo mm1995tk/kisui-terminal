@@ -18,6 +18,7 @@ import {
   type AttachInfo,
   type HelloResult,
   type Notifications,
+  type GuiNotifications,
   type DbProposeReport,
   type DbProposeRequest,
   type PaneOpenReport,
@@ -223,7 +224,34 @@ export type PaneEvent =
   /** `kisui db propose`（#382）。DB のタブの入力欄に SQL を書いて答える（reportDbProposed）。同じくペインの中のコマンドの知らせ */
   | ({ kind: "db-propose" } & DbProposeRequest)
   /** db.propose の取り下げ（serve が答えを待つのをやめた）。人に聞いている途中なら、聞くのをやめる */
-  | { kind: "db-propose-cancel"; id: string };
+  | { kind: "db-propose-cancel"; id: string }
+  /** `kisui arecord`（#717）。マイクで録って送る（micLink で答える）。同じくペインの中のコマンドの知らせ */
+  | ({ kind: "mic-start" } & MicStart)
+  /** serve が mic-start の録音 id をやめた（`kisui arecord` が止まった）。マイクを閉じる */
+  | { kind: "mic-stop"; id: string };
+
+/** `kisui arecord` の頼み（mic.start）。 */
+export interface MicStart {
+  id: string;
+  /** 録りたいプログラムのいるターミナル */
+  pane: TermId;
+  /** そのターミナルの Terminal tab（マシンのワークスペース） */
+  workspaceId: WorkspaceId;
+  /** 録りたいプログラムの名前（ターミナルの中のプログラムが決める。信じてよい名前ではない）。分からなければ "" */
+  program: string;
+}
+
+/** 1 つの録音の、serve への口。頼みを受けた接続に結び付いていて、つなぎ直したら alive が false になる。 */
+export interface MicLink {
+  /** 録り始めた（error 無し）か、断った・録れなかった（理由） */
+  started(error?: string): void;
+  /** 録った音（16kHz・16 bit・モノラルの raw の base64） */
+  send(data: string): void;
+  /** 録るのをやめた */
+  stopped(): void;
+  /** 頼みを受けた接続がまだ生きているか */
+  alive(): boolean;
+}
 
 /** 1, 2, 4, 8, 16, 30 秒…（最後の値を繰り返す）。10 回で待ちは合わせて 151 秒ほど（ssh の接続待ちは別）。 */
 export const DEFAULT_DELAYS = [1000, 2000, 4000, 8000, 16000, 30000];
@@ -643,6 +671,25 @@ export class Session {
     this.conn?.client.notify("pane.relayed", { id, reply });
   }
 
+  /** `kisui arecord` の録音 id の、今の接続への口（MicLink）。 */
+  micLink(id: string): MicLink {
+    const conn = this.conn;
+    const alive = () => conn !== undefined && this.conn === conn;
+    const notify = <M extends "mic.started" | "mic.data" | "mic.stopped">(
+      method: M,
+      params: GuiNotifications[M],
+    ) => {
+      if (alive()) conn?.client.notify(method, params);
+    };
+    return {
+      started: (error) =>
+        notify("mic.started", error === undefined ? { id } : { id, error }),
+      send: (data) => notify("mic.data", { id, data }),
+      stopped: () => notify("mic.stopped", { id }),
+      alive,
+    };
+  }
+
   /** window.run への答え（window.ran）を今の接続で送る。つながっていなければ何もしない（serve は時間切れで断る）。 */
   reportWindowRan(id: string, report: WindowRunReport): void {
     this.conn?.client.notify("window.ran", { ...report, id });
@@ -1012,6 +1059,30 @@ export class Session {
               ? { kind: "explorer", workspaceId: n.workspaceId, start: true }
               : { kind: "explorer", workspaceId: n.workspaceId },
           );
+      }),
+      conn.client.on("mic.start", (n) => {
+        if (gen !== this.generation || this.conn !== conn) return;
+        if (
+          typeof n?.id !== "string" ||
+          typeof n.pane !== "string" ||
+          typeof n.workspaceId !== "string"
+        )
+          return;
+        const program = typeof n.program === "string" ? n.program : "";
+        for (const h of [...this.paneHandlers])
+          h({
+            kind: "mic-start",
+            id: n.id,
+            pane: n.pane,
+            workspaceId: n.workspaceId,
+            program,
+          });
+      }),
+      conn.client.on("mic.stop", (n) => {
+        if (gen !== this.generation || this.conn !== conn) return;
+        if (typeof n?.id !== "string") return;
+        for (const h of [...this.paneHandlers])
+          h({ kind: "mic-stop", id: n.id });
       }),
       conn.client.on("update.check", (n) => {
         if (gen !== this.generation || this.conn !== conn) return;

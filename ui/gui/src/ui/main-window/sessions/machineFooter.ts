@@ -30,6 +30,7 @@ const SELECTED: readonly [
   ["terminal", "t", "machineDialog.keys.terminal"],
   ["grant", "p", "machineDialog.keys.grant"],
   ["grantEnd", "P", "machineDialog.keys.grantEnd"],
+  ["micForget", "m", "machineDialog.keys.micForget"],
 ];
 
 /**

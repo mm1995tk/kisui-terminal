@@ -46,6 +46,7 @@ var commands = []command{
 	{name: "open", args: "<file|url>", help: "help.open", run: runOpen},
 	{name: "update", help: "help.update", run: runUpdate},
 	{name: "notify", args: "<text>", help: "help.notify", run: runNotify},
+	{name: "arecord", args: "[-f S16_LE -r 16000 -c 1 -t raw] [-|<file>]", help: "help.arecord", run: runArecord},
 	{name: "clipboard", sub: []command{
 		{name: "copy", help: "help.clipboard.copy", run: runClipboardCopy},
 		{name: "paste", help: "help.clipboard.paste", run: runClipboardPaste},

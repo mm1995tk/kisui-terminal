@@ -58,6 +58,7 @@ import { LeaderMenu } from "./commands/LeaderMenu.tsx";
 import { BookmarkDialog } from "./content/browser/BookmarkDialog.tsx";
 import type { WindowEls } from "./els.ts";
 import { TransferDialog } from "./file-transfer/TransferDialog.tsx";
+import { MicDialog } from "./mic/MicDialog.tsx";
 import { createFocus } from "./focus.ts";
 import { createGuiKeys } from "./keys.ts";
 import { MascotDialog } from "./mascot/MascotDialog.tsx";
@@ -209,6 +210,7 @@ function MainWindow(props: {
     tabs,
     scale,
     proxy,
+    mic,
     commands,
   } = createFeatures({
     ports,
@@ -467,6 +469,7 @@ function MainWindow(props: {
         machinesOpen={machinesOpen()}
         onCloseMachines={() => setMachinesOpen(false)}
         hasWorkspace={() => !!workspaces.currentGws()}
+        onMicForget={(target) => mic.forget(target)}
         onNewTab={(target) => {
           // 先にマシンのダイアログを閉じる（閉じたときにフォーカスを戻す先が、Workspace switcher を閉じたときの戻り先になる）
           setMachinesOpen(false);
@@ -551,6 +554,7 @@ function MainWindow(props: {
       <ContextAddDialog />
       <ClipboardHistoryDialog />
       <TransferDialog />
+      <MicDialog />
       <CopiedToast overPage={!!pages.shownBrowserTab()} />
       <ScaleToast overPage={!!pages.shownBrowserTab()} />
       <Show when={resize.resizeBarState()}>

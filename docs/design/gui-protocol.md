@@ -738,6 +738,17 @@ Dialog が選んだタブの HTTP・HTTPS の通信を、`kisui serve` が動か
 - **認証局**：マシンごとに 1 つ。初めて `proxy.start` を受けたときに作り、`kisui serve` の状態のフォルダに置く：`proxy-ca-key.pem`（秘密鍵と証明書。0600。ほかの人に読める権限なら使わない）・`proxy-ca.pem`（証明書だけ）・`proxy-ca-bundle.pem`（OS の認証局の束に足したもの。束を丸ごと置き換える変数に渡す）。OS には入れない。`kisui proxy` も同じものを使う。
 - **ペインに渡す環境変数**：`HTTPS_PROXY`・`HTTP_PROXY`・`https_proxy`・`http_proxy`（`http://127.0.0.1:<ポート>`）、`SSL_CERT_FILE`・`NIX_SSL_CERT_FILE`・`CURL_CA_BUNDLE`・`REQUESTS_CA_BUNDLE`・`GIT_SSL_CAINFO`・`AWS_CA_BUNDLE`・`CARGO_HTTP_CAINFO`（束）、`NODE_EXTRA_CA_CERTS`・`DENO_CERT`（証明書だけ）。`term.create` の `env` に同じ名前があれば、そちらが勝つ。
 
+### マイク（`kisui arecord`。#717）
+
+ssh 先（マイクの無いマシン）のターミナルの中のプログラムが、Window の動くコンピュータのマイクで録音できるようにする。Claude Code の `/voice` が、Linux では PATH の `arecord`（alsa-utils）の標準出力から音を読むのを使う。
+
+- serve は、ターミナルのシェルの PATH に `arecord`（`core/server/shellinit/bin/arecord`。`pbcopy`・`pbpaste` と同じフォルダ）を置く。中身は `kisui arecord`。そのコンピュータに音のデバイスがあり（`/proc/asound/cards`）、本物の `arecord` も PATH にあれば、本物に任せる。
+- `kisui arecord` は、Claude Code の呼び方だけに応える：`--version`（版の行を出して終了コード 0）、`-f S16_LE -r 16000 -c 1 -t raw /dev/null`（試し：マイクを頼める Window がつながっていれば 0、いなければ理由を標準エラーに書いて 1。何も録らない）、`-f S16_LE -r 16000 -c 1 -t raw -q -`（録音：16kHz・16 bit・モノラルの raw を標準出力に書き続け、SIGTERM か `-d` の秒数で止まる）。ほかの形式は断る。
+- `kisui arecord` は serve-primary.rpc に panecmd の `{cmd: "mic", probe?, program}` を送る（`program` は、`kisui arecord` を起動したプログラムの名前。Linux の `/proc/<親>/comm`。Window が聞くときに出す。ターミナルの中のプログラムが決める値なので、信じてよい名前ではない）。probe でなければ、serve は Window に `mic.start {id, pane, workspaceId, program}`（`workspaceId` はそのターミナルの Terminal tab）を通知し、Window の `mic.started {id, error?}` を待つ（ユーザーが Dialog に答えるのを待つので 2 分）。`error` があれば、その理由（code `declined`）を返事にする。無ければ OK の返事の 1 行を書き、そのあとは Window の `mic.data {id, data}`（16kHz・16 bit・モノラルの raw を base64 にしたもの）の中身を、同じ接続にそのまま書き続ける。
+- 終わり方：`kisui arecord` が止まって接続が切れたら、serve は Window に `mic.stop {id}` を通知する（Window はマイクを閉じる）。Window が `mic.stopped {id}` を送ったとき（マイクが使えなくなった）と、音が 5 秒届かないとき（Window が切れた）は、serve が接続を閉じる。
+- Window は session.hello の `capabilities` に `mic` を入れる。入れていない Window（古い版）には頼まず、`kisui arecord` は「古い」と断る（試しも 1 で終わる）。
+- 許すか：Window は Machine ごとに、ユーザーに聞く（`Use the microphone?` の Dialog。`Do not allow`・`Allow once`・`Always allow on <Machine>`）。`Always allow` は Machine ごとに覚え、Machine Dialog で取り消せる。録っている間、そのターミナルのタブに `MIC` の印を出す。
+
 ### ssh 越しに kisui を起動する
 
 GUI はシステムの `ssh` を子プロセスとして起動する（`~/.ssh/config` と ssh-agent をそのまま使うため）。ssh がパスワードや 2 段階認証を求めるときは `SSH_ASKPASS` で GUI の Dialog に出す。質問の文はつなぎ先のサーバーが決められるので、Dialog は、どのマシンへの接続の質問か（サイドバーに出る名前と、名前を付けていれば ssh の行き先。マシンの色の丸を添える）を見出しの段に出し、質問の文は「ssh が出した文」と断った枠の中に出す。行き先は、GUI が ssh を起こすときに環境変数 `SHIJIMI_ASKPASS_TARGET` で askpass に渡した値で、行き先の無い質問は Dialog に出さずに断る（`askpass.rs`）。

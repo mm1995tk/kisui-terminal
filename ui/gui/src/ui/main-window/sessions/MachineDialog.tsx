@@ -89,6 +89,11 @@ function MachineRowItem(props: {
           </span>
         )}
       </Show>
+      <Show when={r().micAlways}>
+        <span class="card-row-state machine-row-grant">
+          {T("machineDialog.micAlways")}
+        </span>
+      </Show>
       <span class="card-row-state machine-row-count">
         {T("machineDialog.terminalTabs", { n: r().terminalTabs })}
       </span>

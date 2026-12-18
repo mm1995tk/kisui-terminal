@@ -11,7 +11,12 @@ import type {
   WindowRunRequest,
   WorkspaceId,
 } from "../../infrastructure/rpc/protocol.ts";
-import type { PaneEvent, Session } from "../sessions/session.ts";
+import type {
+  MicLink,
+  MicStart,
+  PaneEvent,
+  Session,
+} from "../sessions/session.ts";
 import type { UpdateOutcome } from "../updates/store.ts";
 
 /** 頼みごとの行き先。 */
@@ -55,6 +60,10 @@ export interface PaneEventTargets {
   windowRun(from: string, rq: WindowRunRequest): Promise<WindowRunReport>;
   /** Machine from の serve が、window.run の頼み id を取り下げた */
   windowRunCancel(from: string, id: string): void;
+  /** マシン target の `kisui arecord` が、マイクで録りたい（#717）。聞いて、許せば録って link で送る */
+  micStart(target: string, ev: MicStart, link: MicLink): void;
+  /** マシン target の `kisui arecord` の録音 id が止まった。マイクを閉じる */
+  micStop(target: string, id: string): void;
   /** shj が端末のコマンドの欄を隠した。その shj のペイン（termId）だけを出す */
   paneHide(target: string, id: WorkspaceId, termId?: string): void;
 }
@@ -71,6 +80,7 @@ export function routePaneEvent(
     | "reportPaneRelayed"
     | "reportDbProposed"
     | "reportWindowRan"
+    | "micLink"
   >,
 ): void {
   if (ev.kind === "show") to.paneShow(target, ev.workspaceId, ev.termId);
@@ -102,5 +112,7 @@ export function routePaneEvent(
   else if (ev.kind === "window-run")
     void to.windowRun(target, ev).then((r) => s.reportWindowRan(ev.id, r));
   else if (ev.kind === "window-run-cancel") to.windowRunCancel(target, ev.id);
+  else if (ev.kind === "mic-start") to.micStart(target, ev, s.micLink(ev.id));
+  else if (ev.kind === "mic-stop") to.micStop(target, ev.id);
   else to.paneHide(target, ev.workspaceId, ev.termId);
 }
