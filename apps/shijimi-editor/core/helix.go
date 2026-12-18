@@ -127,6 +127,10 @@ func (a *Core) HandleHelixKey(in Key) []Effect {
 	}
 
 	if key == string(lineFlipKey) {
+		// \ only switches how the line numbers are counted: the view stays where
+		// it is, also with the cursor out of it (scrolled away with the wheel).
+		// A key the user bound to \ is handled above and follows the cursor.
+		a.Follow = false
 		a.flipLineNumbers()
 		return nil
 	}

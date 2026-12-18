@@ -115,6 +115,24 @@ func TestRepeatLastInsertRemap(t *testing.T) {
 	}
 }
 
+// \ switches the line numbers without pulling the view back to the cursor,
+// but a key the user bound to \ follows the cursor as its command does.
+func TestBackslashFollowsOnlyWhenBound(t *testing.T) {
+	a := newTestApp(t, "x\ny\n")
+	a.Follow = true
+	keys(a, "\\")
+	if a.Follow || !a.LineFlip {
+		t.Fatalf("\\ flipping: follow=%v flip=%v", a.Follow, a.LineFlip)
+	}
+	a.Cfg.Keys = config.Keys{Normal: map[string]string{"\\": "move_visual_line_down"}}
+	a.loadKeymap()
+	a.Follow = false
+	keys(a, "\\")
+	if !a.Follow || a.CurText().Buf.Cur.Row != 1 {
+		t.Fatalf("\\ bound to a movement: follow=%v row=%d", a.Follow, a.CurText().Buf.Cur.Row)
+	}
+}
+
 // Every leaf of the Space tree can be bound in [keys.*]: it has a command name,
 // or a ":" command that does the same.
 func TestSpaceLeavesHaveCommandNames(t *testing.T) {

@@ -62,3 +62,23 @@ func TestLineFlipTogglesWithoutKeyReleases(t *testing.T) {
 		t.Fatal("second \\ did not switch back")
 	}
 }
+
+// \ only switches how the line numbers are counted: with the cursor scrolled
+// out of the view, the view stays where it is.
+func TestLineFlipKeepsView(t *testing.T) {
+	a := newTestApp(t, strings.Repeat("x\n", 200))
+	b := a.CurText().Buf
+	a.render()
+	b.ScrollRow = 100 // as the wheel leaves it: the cursor (row 0) is out of view
+	a.render()
+	a.Update(backslash)
+	a.render()
+	if b.ScrollRow != 100 {
+		t.Fatalf("scroll %d after \\, want 100", b.ScrollRow)
+	}
+	a.Update(backslash)
+	a.render()
+	if b.ScrollRow != 100 {
+		t.Fatalf("scroll %d after the second \\, want 100", b.ScrollRow)
+	}
+}
