@@ -251,6 +251,8 @@ export interface MicLink {
   stopped(): void;
   /** 頼みを受けた接続がまだ生きているか */
   alive(): boolean;
+  /** 頼みを受けた接続が切れたら h を呼ぶ（もう切れていれば、すぐ呼ぶ）。返す関数で外す */
+  onGone(h: () => void): () => void;
 }
 
 /** 1, 2, 4, 8, 16, 30 秒…（最後の値を繰り返す）。10 回で待ちは合わせて 151 秒ほど（ssh の接続待ちは別）。 */
@@ -687,6 +689,13 @@ export class Session {
       send: (data) => notify("mic.data", { id, data }),
       stopped: () => notify("mic.stopped", { id }),
       alive,
+      onGone: (h) => {
+        if (!alive() || conn === undefined) {
+          h();
+          return () => {};
+        }
+        return conn.client.onClose(() => h());
+      },
     };
   }
 

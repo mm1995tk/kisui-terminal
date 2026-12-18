@@ -34,6 +34,8 @@ interface Recording {
   target: string;
   ws: WorkspaceId;
   close?: () => void;
+  /** 接続が切れたのを見るのをやめる */
+  offGone?: () => void;
   ended: boolean;
 }
 
@@ -88,6 +90,7 @@ export function createMic(deps: {
     const r = recs().get(k);
     if (!r) return;
     r.ended = true;
+    r.offGone?.();
     r.close?.();
     setRecs((m) => {
       const n = new Map(m);
@@ -108,6 +111,11 @@ export function createMic(deps: {
     }
     const rec: Recording = { target, ws: ev.workspaceId, ended: false };
     setRecs((m) => new Map(m).set(k, rec));
+    // 頼みを受けた接続が切れたら（ssh が落ちた・マシンを切った）、聞いている途中でも録っている途中でもやめる。
+    // 切れた serve からは mic.stop が来ないので、ここで見る
+    const offGone = link.onGone(() => end(target, ev.id));
+    rec.offGone = offGone;
+    if (rec.ended) return;
     let answer: MicAnswer = "once";
     if (!always().includes(target)) {
       const asked = ask({

@@ -156,10 +156,27 @@ func runArecord(args []string) int {
 	// closing the connection: "kisui serve" then tells the window to close the microphone.
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, syscall.SIGTERM, syscall.SIGINT, syscall.SIGHUP)
-	rc, _, err := pane.Stream(panecmd.Request{Cmd: "mic", Program: parentProgram()}, arecordAnswerWait)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "arecord: "+paneError(err, "arecord.failed"))
+	// While the window asks the person, a signal still stops this command: returning
+	// exits the process, which closes the connection, and "kisui serve" then takes the question back.
+	type streamed struct {
+		rc  io.ReadCloser
+		err error
+	}
+	opened := make(chan streamed, 1)
+	go func() {
+		rc, _, err := pane.Stream(panecmd.Request{Cmd: "mic", Program: parentProgram()}, arecordAnswerWait)
+		opened <- streamed{rc, err}
+	}()
+	var rc io.ReadCloser
+	select {
+	case <-sig:
 		return 1
+	case s := <-opened:
+		if s.err != nil {
+			fmt.Fprintln(os.Stderr, "arecord: "+paneError(s.err, "arecord.failed"))
+			return 1
+		}
+		rc = s.rc
 	}
 	defer rc.Close()
 	done := make(chan error, 1)

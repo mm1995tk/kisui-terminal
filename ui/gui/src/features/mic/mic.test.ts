@@ -19,13 +19,25 @@ function memStore(): KeyValueStore {
 function fakeLink() {
   const log: string[] = [];
   let alive = true;
+  const gone = new Set<() => void>();
   const link: MicLink = {
     started: (e) => log.push(e === undefined ? "started" : `error:${e}`),
     send: (d) => log.push(`data:${d}`),
     stopped: () => log.push("stopped"),
     alive: () => alive,
+    onGone: (h) => {
+      gone.add(h);
+      return () => gone.delete(h);
+    },
   };
-  return { link, log, kill: () => (alive = false) };
+  return {
+    link,
+    log,
+    kill: () => {
+      alive = false;
+      for (const h of [...gone]) h();
+    },
+  };
 }
 
 function fakeCapture() {
@@ -165,13 +177,38 @@ describe("ssh 先の kisui arecord にマイクの音を渡す", () => {
     assert.deepEqual(l.log, []);
   });
 
-  it("接続が切れたら、音を送らずにマイクを閉じる", async () => {
+  it("聞いている間に接続が切れたら、聞くのをやめる（切れた serve からは mic.stop が来ない）", async () => {
+    const cap = fakeCapture();
+    let cancelled = 0;
+    let answer!: (a: MicAnswer) => void;
+    const mic = createMic({
+      capture: cap.capture,
+      store: undefined,
+      labelOf: (t) => t,
+      tabTitle: () => "",
+      ask: () => ({
+        answer: new Promise<MicAnswer>((r) => (answer = r)),
+        cancel: () => {
+          cancelled++;
+          answer("deny");
+        },
+      }),
+    });
+    const l = fakeLink();
+    mic.start("dev", ev("a1"), l.link);
+    await flush();
+    l.kill();
+    await flush();
+    assert.equal(cancelled, 1);
+    assert.equal(cap.st.opened, 0);
+  });
+
+  it("接続が切れたら、マイクを閉じる", async () => {
     const { mic, cap } = make(["once"]);
     const l = fakeLink();
     mic.start("dev", ev("a1"), l.link);
     await flush();
     l.kill();
-    cap.st.chunk!(new Uint8Array([1]));
     assert.equal(cap.st.closed, 1);
     assert.equal(mic.recording("dev", "w1"), false);
   });

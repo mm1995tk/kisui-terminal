@@ -3,7 +3,8 @@
 # Claude Code の /voice が、マイクの無い ssh 先でも録音できるように。
 # このコンピュータに音のデバイスがあり、本物の arecord もあれば、本物に任せる。
 self_dir=$(dirname "$0")
-if [ -r /proc/asound/cards ] && ! grep -q 'no soundcards' /proc/asound/cards 2>/dev/null && [ -s /proc/asound/cards ]; then
+# /proc/asound/cards は読むときに作られるので大きさは 0 に見える。中身（番号で始まる、カードの行）で見る。
+if grep -q '^ *[0-9]' /proc/asound/cards 2>/dev/null; then
 	IFS=:
 	for d in $PATH; do
 		[ "$d" = "$self_dir" ] && continue
