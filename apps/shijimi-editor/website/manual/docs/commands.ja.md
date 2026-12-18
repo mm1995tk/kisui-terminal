@@ -54,14 +54,6 @@
 | `:gitdiff [on\|off\|head\|pr\|pr-head\|cycle\|split\|unified]` (`:gd` `:review`) | 差分モード（`HEAD` ← 作業ツリー）の切替。`head`（`on`）・`pr`・`pr-head` は `HEAD` ← 作業ツリー、PR の base ← 作業ツリー、PR の base ← `HEAD` を開く。`cycle` は比べるものの切り替え（`Space g x`）。`split` / `unified` は分割 / 統合の切替 |
 | `:pr [番号]` | 差分モードでプルリクエストの base と比べる。番号を省略すると一覧から選ぶ |
 
-## エージェント
-
-| コマンド | 動作 |
-| --- | --- |
-| `:agent` | 提案パネルへ移る / 閉じる |
-| `:agent cancel` | エージェントの作業を中止する |
-| `:agent stop` | エージェントを止める |
-
 ## 設定
 
 | コマンド | 動作 |

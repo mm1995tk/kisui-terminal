@@ -116,7 +116,6 @@ Press `Space`, then one of the following keys. A key runs its action at once, ex
 | `Space t` | Toggle the terminal |
 | `Space m` | Toggle the Markdown preview (side by side → full width → closed) |
 | `Space a` | Send the current context to the agent |
-| `Space i` | Move to / close the suggestions panel |
 | `Space y` / `Space p` / `Space P` | Copy to / paste from the system clipboard (after / before) |
 | `Space l` | Group: LSP (below) |
 | `Space k` | Group: marks of agents (below) |

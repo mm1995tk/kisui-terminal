@@ -40,7 +40,7 @@ func menuKeys(a *App) []string {
 func TestSpaceTreeFirstLevel(t *testing.T) {
 	a, _, _ := spaceApp(t)
 	keys(a, "space")
-	want := []string{"f", "b", "/", "e", "t", "m", "a", "i", "y", "p", "P", "l", "k", "g", "w", "o", "q", "?"}
+	want := []string{"f", "b", "/", "e", "t", "m", "a", "y", "p", "P", "l", "k", "g", "w", "o", "q", "?"}
 	if got := menuKeys(a); !slices.Equal(got, want) {
 		t.Errorf("first level = %v, want %v (v shows only while reviewing a PR)", got, want)
 	}
@@ -48,7 +48,7 @@ func TestSpaceTreeFirstLevel(t *testing.T) {
 	for _, n := range spaceTree {
 		all = append(all, n.key)
 	}
-	if want := []string{"f", "b", "/", "e", "t", "m", "a", "i", "y", "p", "P", "l", "k", "g", "v", "w", "o", "q", "?"}; !slices.Equal(all, want) {
+	if want := []string{"f", "b", "/", "e", "t", "m", "a", "y", "p", "P", "l", "k", "g", "v", "w", "o", "q", "?"}; !slices.Equal(all, want) {
 		t.Errorf("table first level = %v, want %v", all, want)
 	}
 }

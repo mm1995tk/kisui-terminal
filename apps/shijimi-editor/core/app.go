@@ -23,7 +23,6 @@ const (
 	FocusExplorer
 	FocusTerminal
 	FocusChanges // the CHANGES list in diff mode
-	FocusAgent   // the suggestion panel on the right
 )
 
 // Core is the state that decides what is shown: the files, the cursor, the
@@ -61,7 +60,6 @@ type Core struct {
 	Explorer       *Explorer
 	treeTicks      int     // watch ticks since the tree was last reloaded
 	shared         *Shared // what the process has one of (open files, the build)
-	ownShared      bool    // the core made shared itself (New), so Close closes it
 	Pal            *Palette
 	wsSyms         []lsp.Symbol // rows of the project symbol picker
 	wsClient       *lsp.Client  // server the project symbol picker asks
@@ -131,11 +129,8 @@ type Core struct {
 	propShown *ProposalView // the first of them as drawn (PropView)
 	selTrack  SelectionTracker
 
-	// suggestion panel and ACP agent (see suggest.go, agent.go)
-	Ag *agentState
 	// PrevSel is the text of the Markdown preview picked with the mouse.
 	PrevSel PreviewSel
-	Sg      suggestState
 
 	Clipboard    string
 	Msg          msg.Msg
@@ -177,7 +172,6 @@ func New(p Port, dir, file string, b Build) (*Core, error) {
 	if err != nil {
 		return nil, err
 	}
-	a.ownShared = true
 	return a, nil
 }
 
@@ -208,7 +202,6 @@ func newCore(sh *Shared, p Port, dir, file string) (*Core, error) {
 		Search:     newSearchPanel(cfg.Search),
 		Focus:      FocusExplorer,
 		Gd:         gitDiff{Split: true},
-		Ag:         newAgentState(),
 		port:       portOrNop(p),
 	}
 	a.Pal.tr = a.text
@@ -239,7 +232,7 @@ func newCore(sh *Shared, p Port, dir, file string) (*Core, error) {
 }
 
 // NewSingle creates the core in single-file mode: only file is edited, with no
-// file tree, language server, terminal, diff mode or agent panel, and the app
+// file tree, language server, terminal or diff mode, and the app
 // ends when the file is closed. A file that does not exist opens as an empty
 // buffer, which creates the file when saved. It is meant for $EDITOR.
 func NewSingle(p Port, file string, b Build) (*Core, error) {
@@ -266,12 +259,10 @@ func NewSingle(p Port, file string, b Build) (*Core, error) {
 		Lsp:        newLSPManager(cfg, dir),
 		Explorer:   &Explorer{root: &Node{Name: filepath.Base(dir), Path: dir, isDir: true, expanded: true, depth: -1}}, // not loaded: no tree is shown
 		shared:     NewShared(b),
-		ownShared:  true,
 		Pal:        newPalette(),
 		Search:     newSearchPanel(cfg.Search),
 		Focus:      FocusEditor,
 		Gd:         gitDiff{Split: true},
-		Ag:         newAgentState(),
 		single:     true,
 		port:       portOrNop(p),
 	}
@@ -305,7 +296,7 @@ func singleBlocked(key string) bool { return key == "ctrl+`" }
 func singleBlockedCommand(name string) bool {
 	switch name {
 	case "o", "open", "e", "edit", "n", "new", "vsplit", "vs", "split", "sp", "only", "on", "sh", "run", "!", "gitdiff", "gd", "review",
-		"pr", "grep", "rg", "replace", "rep", "agent", "tree", "explorer", "lsp-restart":
+		"pr", "grep", "rg", "replace", "rep", "tree", "explorer", "lsp-restart":
 		return true
 	}
 	return false
@@ -319,12 +310,6 @@ func (a *Core) Close() {
 		}
 	}
 	a.Lsp.stopAll()
-	if a.Ag.Client != nil {
-		a.stopAgent()
-	}
-	if a.ownShared && a.shared != nil {
-		a.shared.Close()
-	}
 	restrict(a.Root, restrictOff)
 }
 
@@ -1027,7 +1012,6 @@ func (a *Core) handle(msg any) []Effect {
 func (a *Core) handleInput(in Input) []Effect {
 	switch msg := in.(type) {
 	case Key:
-		a.Ag.Sel = AgentSel{}
 		a.PrevSel = PreviewSel{}
 		if a.Hold.Buf != nil && !a.Hold.continues(msg) {
 			a.stopHoldScroll() // another key ends the scroll
@@ -1246,8 +1230,6 @@ func (a *Core) HandleKey(in Key) []Effect {
 		return a.HandleExplorerKey(in)
 	case FocusChanges:
 		return a.handleChangesKey(in)
-	case FocusAgent:
-		return a.handleAgentKey(in)
 	}
 	t := a.Cur()
 	if t == nil {

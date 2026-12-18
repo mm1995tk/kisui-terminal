@@ -8,7 +8,6 @@ The screen has the same layout as VS Code.
 | Top | Title line (the path of the open file, and ● when unsaved) | — |
 | Center | The contents of the open file: editor, preview, browser, and so on | — |
 | Bottom | Terminal panel | ``Ctrl+` `` |
-| Right | Suggestions panel ([AI agent integration](agent.md)) | `Space i` |
 | Very bottom | Status bar | — |
 
 While in [diff mode](review.md), a header is added at the top and a help line above the status bar.
@@ -18,7 +17,6 @@ While in [diff mode](review.md), a header is added at the top and a help line ab
 - `Space e`: move to the file tree.
 - `Space g c`: in diff mode, move to CHANGES.
 - `Esc` in the file tree: go back to the editor.
-- `Space i`: move to the suggestions panel. Press it again to close.
 - Clicking with the mouse also moves focus there.
 
 ## Status bar
@@ -28,9 +26,8 @@ On the left, from the left, it shows:
 1. The mode (when the editor has focus in Helix mode): `NOR` (normal), `INS` (insert), `SEL` (select). Keys you have pressed partway, such as `Space`, are shown too.
 2. Only during a tour, where you are in it, on yellow (in the form `TOUR 2/5`; see [Tours](agent.md#tours))
 3. The Git branch name (in the form `⎇ main`)
-4. When focus is not on the editor, the name of that place ("File tree", "Terminal", "Suggestions"; English in the Japanese screen too)
+4. When focus is not on the editor, the name of that place ("File tree", "Terminal"; English in the Japanese screen too)
 5. The number of diagnostics (`● errors  ▲ warnings`)
-6. When the suggestions panel is not shown, the number of suggestions (`Suggestions N (Space i)`)
 
 On the right, it shows:
 
@@ -55,9 +52,8 @@ The focused pane decides which border the arrow keys move. The borders they move
 | Focused pane | `←` / `→` | `↑` / `↓` |
 | --- | --- | --- |
 | Explorer / CHANGES | Right edge of the sidebar | In diff mode, the boundary between the explorer and CHANGES. Otherwise the top of the terminal |
-| Editor | In a split diff, the `│` between left and right. Otherwise the border with the preview or the suggestions panel. If there is neither, the right edge of the sidebar | Top of the terminal |
+| Editor | In a split diff, the `│` between left and right. Otherwise the border with the preview. If there is none, the right edge of the sidebar | Top of the terminal |
 | Terminal | Right edge of the sidebar | Top of the terminal |
-| Suggestions panel | Left edge of the suggestions panel | Top of the terminal |
 
 You can also change them by dragging the border with the mouse.
 In diff mode, dragging the boundary between the explorer and CHANGES (the CHANGES heading row) changes the height ratio of the top and bottom. Neither becomes smaller than 3 rows. `=` resets it to 7:3. The ratio is kept when you change the height of the terminal.

@@ -8,7 +8,6 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/config"
 	"github.com/mm1995tk/shijimi-editor/core/ctl"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
-	"github.com/mm1995tk/shijimi-editor/ui/internal/term"
 	tuicfg "github.com/mm1995tk/shijimi-editor/ui/tui/config"
 )
 
@@ -45,12 +44,7 @@ type muxBackend interface {
 	// send writes text to the pane: a command line that is run (Enter
 	// included), or pasted text that is left for the person to confirm.
 	send(id, text string, enter bool) error
-	// tail returns the last n lines of the pane's screen.
-	tail(id string, n int) []string
 	close(id string)
-	// shellEnv is the environment that makes shell sh report its exit codes
-	// through "exe command-end <code>"; nil when the shell is not supported.
-	shellEnv(sh, exe string) []string
 }
 
 // muxPane is the pane of the multiplexer that stands in for the terminal panel.
@@ -208,17 +202,13 @@ func (a *App) muxError(err error) error {
 }
 
 // muxPaneEnv is the environment the pane's shell starts with: the IDE
-// integration and the control socket of this editor (as set up in cli.Main),
-// and the shell integration that reports exit codes through shj.
+// integration and the control socket of this editor (as set up in cli.Main).
 func (a *App) muxPaneEnv() []string {
 	var env []string
 	for _, k := range append([]string{ctl.EnvSocket}, core.IDEEnvKeys()...) {
 		if v := os.Getenv(k); v != "" {
 			env = append(env, k+"="+v)
 		}
-	}
-	if exe, err := os.Executable(); err == nil {
-		env = append(env, a.mux.b.shellEnv(term.DefaultShell(), exe)...)
 	}
 	return env
 }
@@ -291,23 +281,5 @@ func (a *App) muxClose() {
 func (a *App) muxResult(err error) {
 	if err != nil {
 		a.Fail(a.muxError(err))
-	}
-}
-
-// CommandEnded handles the exit code that the shell in the multiplexer pane
-// reports with "shj command-end <code>" (see muxShellIntegration). It
-// plays the part of ScanTerminals for the built-in terminal.
-func (a *App) CommandEnded(code int) {
-	switch code {
-	case 0:
-		a.ClearFailure(core.MuxFailTab)
-	case 130:
-		// Ctrl+C: the user stopped it on purpose.
-	default:
-		var tail []string
-		if a.mux.b != nil && a.mux.id != "" {
-			tail = a.mux.b.tail(a.mux.id, core.FailTail)
-		}
-		a.AddFailureTab(core.MuxFailTab, 1, code, "", tail)
 	}
 }

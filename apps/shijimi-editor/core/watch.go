@@ -28,13 +28,12 @@ func (a *Core) handleWatch() []Effect {
 		return []Effect{WatchTimer()}
 	}
 	reload := a.checkDiskChanges()
-	sg := a.suggestTick()
 	a.treeTicks++
 	if reload || a.treeTicks >= treeRefreshTicks {
 		a.treeTicks = 0
 		a.Explorer.Refresh()
 	}
-	effs := append([]Effect{WatchTimer()}, sg...)
+	effs := []Effect{WatchTimer()}
 	if a.Gd.On {
 		a.Gd.ticks++
 		if reload || a.Gd.ticks%gitDiffRefreshTicks == 0 {

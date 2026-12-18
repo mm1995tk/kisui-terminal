@@ -163,50 +163,15 @@ func (RunLSP) isEffect()     {}
 func (WaitLSP) isEffect()    {}
 func (RunSearch) isEffect()  {}
 
-// The agent's side (P7c). Its goroutines put these on agentState.ch, in the
-// order they happened, and WaitAgent delivers them one at a time. Each one
-// carries the generation of the client it came from (agentState.gen), so that
-// a late one from a client that was dropped is ignored.
-func (agentReadyMsg) isEvent()      {}
-func (agentUpdateMsg) isEvent()     {}
-func (agentFileMsg) isEvent()       {}
-func (agentPermMsg) isEvent()       {}
-func (agentPermCancelMsg) isEvent() {}
-func (agentTurnMsg) isEvent()       {}
-func (agentExitMsg) isEvent()       {}
-
-// WaitAgent asks for the next Event the agent's side produced to be delivered.
-// It is asked again after each one (agentState.armed keeps it to one at a time).
-type WaitAgent struct{ From <-chan Event }
-
-// RunAgent asks for Run to be called off the main loop: starting the agent
-// process and its session, or sending a prompt and waiting for the turn to
-// end. Its results reach the core as Events through the channel WaitAgent reads.
-type RunAgent struct{ Run func() }
-
-func (WaitAgent) isEffect() {}
-func (RunAgent) isEffect()  {}
-
-// RepoProbed carries what the suggestion panel's background look at the
-// repository found (branch, conflicts, pull requests).
-type RepoProbed struct{ probe repoProbe }
-
-// RunProbe asks for Run to be called off the main loop and its Event to be
-// delivered.
-type RunProbe struct{ Run func() Event }
-
 // Run asks for Run to be called off the main loop and its Event (nil for none)
-// to be delivered. It is the general form of RunProbe and RunSearch, for the work
+// to be delivered. It is the general form of RunSearch, for the work
 // behind the diff and review screens, the formatters and the preview.
 type Run struct{ Run func() Event }
 
 func (Run) isEffect() {}
 
-func (RepoProbed) isEvent() {}
-
 // async is a Run of fn.
 func async(fn func() Event) []Effect { return []Effect{Run{fn}} }
-func (RunProbe) isEffect()           {}
 
 // Batch joins Effect lists into one. It is the counterpart of tea.Batch for
 // code that returns Effects.
@@ -256,9 +221,6 @@ func (a *Core) HandleEvent(ev Event) []Effect {
 	case MarksSaved:
 		a.marksSaved(ev)
 		return nil
-	case RepoProbed:
-		a.handleRepoProbed(ev)
-		return nil
 	case SearchDone:
 		a.searchDone(ev)
 		return nil
@@ -307,9 +269,6 @@ func (a *Core) HandleEvent(ev Event) []Effect {
 	case LspEventMsg:
 		// Ask for the next one first, so none waits while this is handled.
 		return append([]Effect{WaitLSP{a.LspEvents()}}, a.handleLSPEvent(lsp.Event(ev))...)
-	}
-	if effs, ok := a.handleAgentEvent(ev); ok {
-		return effs
 	}
 	if effs, ok := a.handleLSPReply(ev); ok {
 		return effs

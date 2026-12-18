@@ -51,11 +51,6 @@ multiplexer = "auto"
 multiplexer = true
 herdr = true
 
-[agent]
-command = "claude-agent-acp"
-args = []
-environment = { A = "1" }
-
 [server]
 idle_stop_days = 7
 

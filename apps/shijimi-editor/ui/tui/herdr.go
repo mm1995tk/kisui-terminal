@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"os/exec"
 	"strings"
@@ -119,14 +118,4 @@ func (h *herdrBackend) send(id, text string, enter bool) error {
 	return err
 }
 
-func (h *herdrBackend) tail(id string, n int) []string {
-	out, err := h.do("pane", "read", id, "--source", "recent", "--lines", fmt.Sprint(n))
-	if err != nil {
-		return nil
-	}
-	return strings.Split(strings.TrimRight(string(out), "\n"), "\n")
-}
-
 func (h *herdrBackend) close(id string) { _, _ = h.do("pane", "close", id) }
-
-func (*herdrBackend) shellEnv(sh, exe string) []string { return muxShellIntegration(sh, exe) }

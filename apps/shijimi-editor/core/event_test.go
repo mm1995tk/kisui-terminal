@@ -60,21 +60,3 @@ func TestStaleSignatureReplyIsDropped(t *testing.T) {
 		t.Fatal("current reply was dropped")
 	}
 }
-
-// An agent Event is handled and the next one is asked for in the same answer;
-// one from a client that was dropped (older gen) changes nothing.
-func TestAgentEventAsksForTheNext(t *testing.T) {
-	a := newTestApp(t, "one\n")
-	a.Ag.gen = 2
-	a.Ag.armed = true
-	effs := a.HandleEvent(agentUpdateMsg{gen: 1})
-	if len(a.Ag.Log) != 0 {
-		t.Fatalf("stale update was logged: %+v", a.Ag.Log)
-	}
-	if len(effs) != 1 {
-		t.Fatalf("want one WaitAgent, got %#v", effs)
-	}
-	if w, ok := effs[0].(WaitAgent); !ok || w.From != a.Ag.ch {
-		t.Fatalf("want WaitAgent on the agent channel, got %#v", effs[0])
-	}
-}

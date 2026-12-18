@@ -141,12 +141,3 @@ func leadingDashes(units []string) bool {
 	}
 	return true
 }
-
-// graphemeUnits splits s into its graphemes and their widths, the units of
-// wrapUnits.
-func graphemeUnits(s string) (texts []string, widths []int) {
-	for ch, width := range displayGraphemes(s) {
-		texts, widths = append(texts, ch), append(widths, width)
-	}
-	return texts, widths
-}

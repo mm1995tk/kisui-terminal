@@ -193,18 +193,6 @@ func (c *cmuxBackend) send(id, text string, enter bool) error {
 	return nil
 }
 
-func (c *cmuxBackend) tail(id string, n int) []string {
-	out, err := c.do("read-screen", "--surface", id, "--lines", "50")
-	if err != nil {
-		return nil
-	}
-	lines := strings.Split(strings.TrimRight(string(out), " \t\n"), "\n")
-	if len(lines) > n {
-		lines = lines[len(lines)-n:]
-	}
-	return lines
-}
-
 func (c *cmuxBackend) close(id string) {
 	args := []string{"close-surface", "--surface", id, "--force"}
 	if c.workspace != "" {
@@ -213,4 +201,5 @@ func (c *cmuxBackend) close(id string) {
 	_, _ = c.do(args...)
 }
 
-func (*cmuxBackend) shellEnv(sh, exe string) []string { return muxShellIntegration(sh, exe) }
+// shQuote quotes s as one word of a POSIX shell.
+func shQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }

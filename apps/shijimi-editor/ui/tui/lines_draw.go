@@ -127,9 +127,6 @@ func drawStatus(s screen.Status, ov *screen.Overlay, w int) string {
 	if s.Errors+s.Warnings > 0 {
 		leftParts = append(leftParts, fmt.Sprintf("● %d  ▲ %d", s.Errors, s.Warnings))
 	}
-	if !s.Suggestions.IsZero() {
-		leftParts = append(leftParts, tr(s.Suggestions))
-	}
 	left := " " + strings.Join(leftParts, "  ")
 	right := ""
 	if !s.Position.IsZero() {

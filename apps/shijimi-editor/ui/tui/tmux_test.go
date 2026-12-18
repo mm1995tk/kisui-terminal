@@ -199,35 +199,12 @@ func TestTmuxOffKeepsBuiltinTerminal(t *testing.T) {
 	a.term.closeAll()
 }
 
-func TestTmuxCommandEnd(t *testing.T) {
-	a, _ := tmuxApp(t)
-	a.mux.id = "%2"
-	a.resolveMux()
-	a.CommandEnded(1)
-	if len(a.Sg.Fails) != 1 || a.Sg.Fails[0].Code != 1 {
-		t.Fatalf("fails: %+v", a.Sg.Fails)
-	}
-	if out := a.Sg.Fails[0].Output; len(out) == 0 || out[len(out)-1] != "make: *** error" {
-		t.Fatalf("output must lose the padding: %q", out)
-	}
-	a.CommandEnded(0)
-	if len(a.Sg.Fails) != 0 {
-		t.Fatalf("success must clear: %+v", a.Sg.Fails)
-	}
-}
-
 func TestTmuxAutoFollowsParents(t *testing.T) {
 	a, _ := tmuxApp(t)
 	tuicfg.Of(a.Cfg).Terminal.Multiplexer = "auto"
 	a.mux.parents = fakeChain("shj", "zsh", "tmux: server", "systemd")
 	if !a.muxOn() || a.mux.b.name() != "tmux" {
 		t.Fatalf("tmux parent not used: %v", a.mux.b)
-	}
-}
-
-func TestTmuxShellEnv(t *testing.T) {
-	if env := (&tmuxBackend{}).shellEnv("/bin/bash", "/bin/shj"); len(env) != 1 || !strings.HasPrefix(env[0], "PROMPT_COMMAND=") {
-		t.Fatalf("bash: %v", env)
 	}
 }
 

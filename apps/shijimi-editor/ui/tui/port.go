@@ -73,9 +73,6 @@ func (a *App) ShowTerm(on bool) {
 	a.pushLayout()
 }
 
-// ShowAgent turns the suggestion panel on or off.
-func (a *App) ShowAgent(on bool) { a.showAgent = on; a.pushLayout() }
-
 // DragBorder starts a drag of the border r with the pointer.
 func (a *App) DragBorder(r core.ResizeTarget) { a.resizing = r }
 
@@ -86,8 +83,7 @@ func (a *App) pushLayout() {
 		return
 	}
 	a.Core.SetLayout(core.Layout{
-		SideShown: a.showSide, TermShown: a.showTerm, AgentOpen: a.showAgent,
-		AgentWidthPref: a.agentWPref, ExplorerShare: a.explorerPct,
+		SideShown: a.showSide, TermShown: a.showTerm, ExplorerShare: a.explorerPct,
 		ResizeMode: a.resizeMode, TermInPane: a.muxOn(),
 	})
 }

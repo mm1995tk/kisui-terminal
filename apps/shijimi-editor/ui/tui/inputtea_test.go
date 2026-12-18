@@ -47,7 +47,6 @@ func TestMouseFromTea(t *testing.T) {
 func TestHitTestRegions(t *testing.T) {
 	a := newTestApp(t, "hello\n")
 	a.showTerm = true
-	a.showAgent = true
 	a.pushLayout()
 	l := a.layout()
 	for _, c := range []struct {
@@ -60,8 +59,6 @@ func TestHitTestRegions(t *testing.T) {
 		{"editor title", l.rightX + 1, l.top, core.RegionEditor, 0, 1},
 		{"editor text", l.rightX + 5, l.editY + 1, core.RegionEditor, l.editY - l.top + 1, 5},
 		{"terminal body", l.fullX + 3, l.panelY + 2, core.RegionTerminal, 0, 3},
-		{"agent body", l.agentX + 4, l.top + 2, core.RegionAgent, 2, 4},
-		{"agent border", l.agentX - 1, l.top + 2, core.RegionAgent, 2, -1},
 		{"separator", l.sideW, l.top + 1, core.RegionNone, 0, 0},
 		{"status line", 3, l.statusY, core.RegionNone, 0, 0},
 	} {

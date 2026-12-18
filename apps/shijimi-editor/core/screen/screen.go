@@ -225,12 +225,11 @@ type Status struct {
 	Style   Style   `json:"style"`             // モードの色（StyleModeNormal など）
 	Tour    msg.Msg `json:"tour,omitzero"`     // ツアー（shj tour）の今の所（"TOUR 2/5"）。モードの右に StylePoint の地で出す。空ならツアーは無い
 
-	Pane        msg.Msg `json:"pane,omitzero"`        // キーを受けているエディタ以外の領域の名前
-	Restricted  msg.Msg `json:"restricted,omitzero"`  // 信頼していないフォルダを制限モードで開いているときの印
-	Branch      string  `json:"branch,omitempty"`     // git のブランチ
-	Errors      int     `json:"errors,omitempty"`     // 診断の数
-	Warnings    int     `json:"warnings,omitempty"`   // 診断の数
-	Suggestions msg.Msg `json:"suggestions,omitzero"` // エージェントの提案の数（提案の欄が見えていないときだけ）
+	Pane       msg.Msg `json:"pane,omitzero"`       // キーを受けているエディタ以外の領域の名前
+	Restricted msg.Msg `json:"restricted,omitzero"` // 信頼していないフォルダを制限モードで開いているときの印
+	Branch     string  `json:"branch,omitempty"`    // git のブランチ
+	Errors     int     `json:"errors,omitempty"`    // 診断の数
+	Warnings   int     `json:"warnings,omitempty"`  // 診断の数
 
 	Msg    msg.Msg `json:"msg,omitzero"`     // メッセージ（保存の結果、同期の状況など）
 	MsgErr bool    `json:"msgErr,omitempty"` // Msg がエラー

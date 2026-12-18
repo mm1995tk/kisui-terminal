@@ -1236,27 +1236,5 @@ func TestForgejoLimitsInTheEditor(t *testing.T) {
 		if want := map[bool]string{true: "rv.viewedon.local.fj", false: "rv.viewedon"}[forgejo]; a.Msg.Key != want {
 			t.Errorf("host %q: viewed says %s, want %s", host, a.Msg.Key, want)
 		}
-		// the comments an agent proposes: a range becomes its last line, and
-		// one on a whole file is left out
-		a.Ag = &agentState{}
-		run := &agentRun{pr: 7}
-		run.text.WriteString(`[{"path":"a.txt","line":10,"start_line":9,"body":"range"},{"path":"a.txt","line":0,"body":"whole"},{"path":"a.txt","line":1,"body":"far"}]`)
-		a.Gd.Rv.Pending = nil
-		a.placeReview(run)
-		var got []string
-		for _, th := range a.Gd.Rv.Pending {
-			_, start, line := sideLines(th)
-			got = append(got, fmt.Sprintf("%d-%d file=%v", start, line, th.File))
-		}
-		want := "9-10 file=false,0-0 file=true,0-0 file=true"
-		if forgejo {
-			want = "0-10 file=false"
-		}
-		if strings.Join(got, ",") != want {
-			t.Errorf("host %q: proposed comments = %v, want %s", host, got, want)
-		}
-		if said := strings.Contains(tt(a.Msg), "sg.skippedwhole(2)"); said != forgejo {
-			t.Errorf("host %q: after placing: %s", host, tt(a.Msg))
-		}
 	}
 }

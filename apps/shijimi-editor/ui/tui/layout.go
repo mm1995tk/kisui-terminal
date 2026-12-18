@@ -16,7 +16,6 @@ type layout struct {
 	fullX, fullW   int // the editor area, which the terminal under it also spans
 	split          bool
 	otherX, otherW int // the other editor pane while split
-	agentX, agentW int // the suggestion panel; agentW is 0 when it is not shown
 	editY, editH   int
 	panelY, panelH int
 	statusY        int
@@ -34,11 +33,6 @@ func (a *App) layout() layout {
 		l.rightX = l.sideW + 1
 	}
 	l.rightW = max(0, a.w-l.rightX)
-	if a.AgentShown(l.sideW) {
-		l.agentW = a.AgentWidth()
-		l.agentX = a.w - l.agentW
-		l.rightW = max(0, l.agentX-1-l.rightX)
-	}
 	l.fullX, l.fullW = l.rightX, l.rightW
 	if a.SplitWanted() && l.fullW >= core.MinSplitW {
 		l.split = true
@@ -68,11 +62,10 @@ func (a *App) sizes() core.Sizes {
 	l := a.layout()
 	s := core.Sizes{
 		ScreenW: a.w, ScreenH: a.h,
-		EditRows:         l.editH,
-		EditorCols:       l.fullW,
-		TextCols:         l.rightW,
-		DiffBaseCols:     a.dvGeom(l).LeftW,
-		SuggestionsShown: l.agentW > 0,
+		EditRows:     l.editH,
+		EditorCols:   l.fullW,
+		TextCols:     l.rightW,
+		DiffBaseCols: a.dvGeom(l).LeftW,
 	}
 	if t := a.Cur(); t != nil {
 		s.TextCols = a.editW(t, l)

@@ -1011,12 +1011,6 @@ func TestGitLabViewed(t *testing.T) {
 
 // With a merge request shown, the words that name GitHub are not used.
 func TestGitLabWords(t *testing.T) {
-	if got := tt(createPRPrompt("b", "main", true)); !strings.Contains(got, "sg.prompt.createmr") {
-		t.Errorf("the prompt on GitLab: %s", got)
-	}
-	if got := tt(createPRPrompt("b", "main", false)); !strings.Contains(got, "sg.prompt.createpr") {
-		t.Errorf("the prompt on GitHub: %s", got)
-	}
 	a, _ := gitDiffApp(t)
 	a.Gd.On, a.Gd.Base = true, BasePR
 	for host, want := range map[string]string{hostGitLab: "rv.viewedon.local", "": "rv.viewedon"} {

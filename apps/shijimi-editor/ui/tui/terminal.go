@@ -21,14 +21,13 @@ import (
 // termTab is the shell running on its own PTY (ui/internal/term), drawn through
 // a VT emulator.
 type termTab struct {
-	id      int
-	vt      *vt.Term
-	sess    *term.Session
-	cols    int
-	rows    int
-	title   string
-	snap    vt.Snapshot // reused by every render
-	scanned int         // line number the failure scan reads from (vt.LinesSince)
+	id    int
+	vt    *vt.Term
+	sess  *term.Session
+	cols  int
+	rows  int
+	title string
+	snap  vt.Snapshot // reused by every render
 }
 
 // terminal is the bottom panel: one PTY-backed login shell. When it exits,
@@ -96,9 +95,8 @@ func (t *terminal) wait() tea.Cmd {
 // start runs a login shell in the current directory on a fresh PTY.
 func (t *terminal) start() (tea.Cmd, error) {
 	sh := term.DefaultShell()
-	args, env := core.ShellIntegration(sh)
 	cols, rows := max(1, t.w), max(1, t.h)
-	sess, err := term.Start(term.Options{Shell: sh, Args: args, Dir: t.cwd, Env: env, Cols: cols, Rows: rows})
+	sess, err := term.Start(term.Options{Shell: sh, Args: []string{"-l"}, Dir: t.cwd, Cols: cols, Rows: rows}) // a login shell, which reads the person's profile
 	if err != nil {
 		return nil, err
 	}
@@ -627,13 +625,6 @@ func (t *termTab) close() {
 	}
 }
 
-// newLines returns the lines printed since the last call.
-func (t *termTab) newLines() []string {
-	lines, next := t.vt.LinesSince(t.scanned)
-	t.scanned = next
-	return lines
-}
-
 // termOutputMsg says the terminal panel's shell printed something and
 // termDoneMsg that it ended, with Err when it failed. A shell that cannot be
 // started is an error from start, not a message. The pump of the PTY sends
@@ -644,31 +635,4 @@ type termOutputMsg struct{ ID int }
 type termDoneMsg struct {
 	ID  int
 	Err error
-}
-
-// scanTerm tells the core of the failed commands the shell shows: the exit
-// codes it reports (OSC 133;D, see core.ShellIntegration) and the FAIL lines
-// of test runners. A shell that ended takes its failures with it.
-func (a *App) scanTerm() {
-	var alive []int
-	if t := a.term.sh; t != nil {
-		alive = append(alive, t.id)
-		for _, code := range t.vt.TakeCommandEnds() {
-			switch code {
-			case 0:
-				a.ClearFailure(t.id)
-			case 130:
-				// Ctrl+C: the user stopped it on purpose.
-			default:
-				a.AddFailureTab(t.id, 1, code, "", t.vt.Tail(core.FailTail))
-			}
-		}
-		for _, l := range t.newLines() {
-			if core.IsFailLine(l) {
-				a.AddFailureTab(t.id, 1, -1, strings.TrimSpace(l), t.vt.Tail(core.FailTail))
-				break
-			}
-		}
-	}
-	a.KeepFailuresOf(alive...)
 }

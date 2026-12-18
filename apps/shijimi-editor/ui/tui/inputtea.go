@@ -179,7 +179,7 @@ func (a *App) locate(x, y int, m core.Mouse) core.Mouse {
 // pointerHeld reports whether something is being dragged, for the terminals
 // that report a drag as motion with no button.
 func (a *App) pointerHeld() bool {
-	return a.resizing != core.ResizeNone || a.IsDragging() || a.term.sel.dragging || a.hsel.dragging || a.term.grab || a.AgentDragging() || a.PreviewDragging()
+	return a.resizing != core.ResizeNone || a.IsDragging() || a.term.sel.dragging || a.hsel.dragging || a.term.grab || a.PreviewDragging()
 }
 
 // regionOrigin is the screen cell that is row 0, column 0 of a region.
@@ -187,8 +187,6 @@ func (a *App) regionOrigin(l layout, r core.Region) (x, y int) {
 	switch r {
 	case core.RegionExplorer:
 		return 0, l.top
-	case core.RegionAgent:
-		return l.agentX, l.top
 	case core.RegionTerminal:
 		return l.fullX, l.panelY + 2
 	case core.RegionOther:
@@ -206,8 +204,6 @@ func (a *App) hitTest(l layout, x, y int) (core.Region, int, int) {
 		return core.RegionNone, y, x
 	case a.SideVisible() && x < l.sideW:
 		return core.RegionExplorer, y - l.top, x
-	case l.agentW > 0 && x >= l.agentX-1: // the border column belongs to the panel (it is dragged to resize)
-		return core.RegionAgent, y - l.top, x - l.agentX
 	case a.showTerm && y >= l.panelY:
 		return core.RegionTerminal, y - l.panelY - 2, x - l.fullX // row 0 is the first body line, under the frame and title
 	case l.inOtherPane(x, y):

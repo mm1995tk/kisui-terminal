@@ -63,7 +63,6 @@ When shijimi runs in a terminal multiplexer, `[experimental]` `multiplexer` is `
 - To end the pane, type `exit` in its shell or use the multiplexer's key (herdr: `Ctrl+B x`; tmux: its prefix then `x`; zellij: `Ctrl+P` then `x`; cmux: close the surface with its own key). After that, the next ``Ctrl+` `` creates a new pane. When shijimi quits, it closes the pane it created.
 - To go back to shijimi from the pane, use the multiplexer's key (herdr: `Ctrl+B` `k` by default; tmux: its prefix then an arrow key, or `select-pane -U`; zellij: `Alt+Up` by default; cmux: its keys for moving between panes). shijimi's own keys (`Ctrl+Q` and ``Ctrl+` ``) do not work in the pane.
 - The screen, the scrolling, the copying with the mouse and OSC 52 in the pane are the multiplexer's. The message "Copied N characters from the terminal" does not appear.
-- The shell of the pane reports the exit code of each command with `shj command-end <code>`, so the suggestion to investigate a failed command still appears. This works for zsh and bash. For bash, the hook is set through `PROMPT_COMMAND`, so it does not work when a startup file replaces `PROMPT_COMMAND`.
 - When a command of the multiplexer fails, the error is shown in the status bar.
 
 ### In kisui-terminal

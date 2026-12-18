@@ -162,11 +162,6 @@ var configSchema = map[string]field{
 			}),
 		}),
 	}),
-	"agent": {kind: kTable, userOnly: true, sub: map[string]field{
-		"command":     fString,
-		"args":        fStrings,
-		"environment": {kind: kStringMap},
-	}},
 	"keys": {kind: kTable, userOnly: true, sub: map[string]field{
 		"normal": {kind: kStringMap},
 		"insert": {kind: kStringMap},

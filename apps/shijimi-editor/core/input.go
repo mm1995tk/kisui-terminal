@@ -78,7 +78,6 @@ const (
 	RegionOther                  // the other editor pane while split
 	RegionExplorer               // the file tree, and the changes list under it
 	RegionTerminal
-	RegionAgent
 )
 
 // Mouse is a pointer event.

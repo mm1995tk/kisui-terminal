@@ -36,13 +36,12 @@ func (a *App) View() tea.View {
 }
 
 // Init is bubbletea's first call: the effects that start the app (the watch
-// timer; unless in single-file mode, waiting on the language servers and
-// probing the repository).
+// timer; unless in single-file mode, waiting on the language servers).
 func (a *App) Init() tea.Cmd {
 	if a.SingleFile() {
 		return a.effectCmd(core.WatchTimer())
 	}
-	return a.effectCmd(append([]core.Effect{core.WaitLSP{From: a.LspEvents()}, core.WatchTimer()}, a.ProbeRepo()...)...)
+	return a.effectCmd(core.WaitLSP{From: a.LspEvents()}, core.WatchTimer())
 }
 
 var _ tea.Model = (*App)(nil)
@@ -75,9 +74,6 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		default:
 			effs = a.Core.Update(in)
 		}
-	}
-	if _, ok := msg.(core.WatchTick); ok {
-		a.scanTerm()
 	}
 	a.pushLayout()
 	a.pushSizes()

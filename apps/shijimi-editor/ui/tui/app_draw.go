@@ -148,12 +148,7 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 			side = append(side, drawChanges(a.ChangesOf(l.bodyH-a.ExplorerH()), l.sideW, l.bodyH-a.ExplorerH(), a.FocusIn(core.FocusChanges), a.borderLit(l, core.ResizeExplorer))...)
 		}
 	}
-	var agent []string
-	if l.agentW > 0 {
-		focused := a.FocusIn(core.FocusAgent)
-		agent = drawAgent(a.AgentPanelOf(l.agentW, l.bodyH, focused), l.agentW, l.bodyH, focused)
-	}
-	sideSep, agentSep := a.separator(l, core.ResizeSide), a.separator(l, core.ResizeAgent)
+	sideSep := a.separator(l, core.ResizeSide)
 	for i := range rows {
 		var sb strings.Builder
 		if a.SideVisible() {
@@ -162,17 +157,6 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 		}
 		if i < len(right) {
 			sb.WriteString(right[i])
-		}
-		if agent != nil {
-			if i < len(right) {
-				if rw := ansi.StringWidth(right[i]); rw < l.fullW {
-					sb.WriteString(stEmpty.Render(strings.Repeat(" ", l.fullW-rw)))
-				}
-			} else {
-				sb.WriteString(stEmpty.Render(strings.Repeat(" ", l.fullW)))
-			}
-			sb.WriteString(agentSep)
-			sb.WriteString(agent[i])
 		}
 		rows[i] = sb.String()
 	}
@@ -412,7 +396,6 @@ func (a *App) fit() {
 	if a.SideVisible() {
 		a.FitSide(l.bodyH)
 	}
-	a.fitAgent(l)
 	a.FitProposals()
 	a.fitCard(l)
 	a.fitComposer(l)
@@ -452,14 +435,6 @@ func (a *App) fitPaneImages(l layout) {
 			}
 		}
 	}
-}
-
-// fitAgent fits the suggestion panel's state to the area it is drawn in.
-func (a *App) fitAgent(l layout) {
-	if l.agentW <= 0 {
-		return
-	}
-	a.FitAgentPanel(l.agentW, l.bodyH)
 }
 
 // popupAnchor is the cell a popup hangs from: the pointer for a hover it

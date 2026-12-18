@@ -130,28 +130,6 @@ func TestChangesKeyHelp(t *testing.T) {
 	}
 }
 
-func TestSuggestionPanelKeyHelp(t *testing.T) {
-	a := newTestApp(t, "x\n")
-	a.SetAgent(true)
-	a.SetFocus(FocusAgent)
-	checkHelp(t, a, AreaSuggest)
-	if ks := helpKeys(a); ks != nil {
-		t.Fatal("the list stayed open")
-	}
-	// with no permission request and no suggestion, y / n / Enter / x are not listed
-	keys(a, "?")
-	for _, k := range []string{"y", "n", "enter", "x"} {
-		if slices.Contains(helpKeys(a), k) {
-			t.Errorf("%s is listed with nothing to act on", k)
-		}
-	}
-	a.Ag.Perms = []*permAsk{{}}
-	if ks := helpKeys(a); !slices.Contains(ks, "y") || !slices.Contains(ks, "n") {
-		t.Errorf("y / n are not listed with a permission request: %v", ks)
-	}
-	a.Ag.Perms = nil
-}
-
 func TestProposalKeyHelp(t *testing.T) {
 	a := newTestApp(t, "x\n")
 	reply := make(chan IDEReply, 1)

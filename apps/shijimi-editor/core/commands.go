@@ -59,9 +59,6 @@ func defaultCommands() []Command {
 		{msg.T("cmd.togglecomment"), msg.S("Ctrl+C / Ctrl+/"), func(a *Core) []Effect { a.toggleComment(); return nil }},
 		{msg.T("cmd.grep"), msg.S("Space /"), func(a *Core) []Effect { return a.OpenSearch(FQuery) }},
 		{msg.T("cmd.sendcontext"), msg.S("Space a"), func(a *Core) []Effect { return a.SendContext() }},
-		{msg.T("cmd.agentpanel"), msg.S("Space i / :agent"), func(a *Core) []Effect { return a.toggleAgentPanel() }},
-		{msg.T("cmd.agentcancel"), msg.S(":agent cancel"), func(a *Core) []Effect { a.cancelAgent(); return nil }},
-		{msg.T("cmd.agentstop"), msg.S(":agent stop"), func(a *Core) []Effect { return a.agentCommand("stop") }},
 		{msg.T("cmd.signature"), msg.S("Space l p / :signature"), func(a *Core) []Effect { return a.signatureHelp(true) }},
 		{msg.T("cmd.hover"), msg.S("K"), func(a *Core) []Effect { return a.hover() }},
 		{msg.T("cmd.definition"), msg.S("gd / F12"), func(a *Core) []Effect { return a.gotoDefinition() }},
@@ -296,8 +293,6 @@ func (a *Core) ExecCommand(line string) []Effect {
 		return a.prPicker()
 	case "grep", "rg":
 		return a.OpenSearchArgs(arg, false)
-	case "agent":
-		return a.agentCommand(arg)
 	case "replace", "rep":
 		return a.OpenSearchArgs(arg, true)
 	case "lsp-restart":

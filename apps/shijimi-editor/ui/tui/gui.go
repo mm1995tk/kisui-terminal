@@ -65,17 +65,7 @@ func (g *guiBackend) send(id, text string, enter bool) error {
 	return err
 }
 
-func (g *guiBackend) tail(id string, n int) []string {
-	r, err := g.do(ctl.PaneRequest{Op: "tail", ID: id, N: n})
-	if err != nil {
-		return nil
-	}
-	return r.Lines
-}
-
 func (g *guiBackend) close(id string) { _, _ = g.do(ctl.PaneRequest{Op: "close", ID: id}) }
-
-func (*guiBackend) shellEnv(sh, exe string) []string { return muxShellIntegration(sh, exe) }
 
 func (g *guiBackend) openMedia(kind, path string) error {
 	_, err := g.do(ctl.PaneRequest{Op: "open", Kind: kind, Path: path})

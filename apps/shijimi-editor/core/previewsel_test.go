@@ -7,7 +7,7 @@ import (
 
 // selectAll is the text of the whole document, as copying it reads.
 func selectAll(doc MdDoc, w int) string {
-	return previewSelText(doc, AgentPos{}, AgentPos{Row: len(doc.Lines) - 1, Col: w - 1}, w)
+	return previewSelText(doc, TextPos{}, TextPos{Row: len(doc.Lines) - 1, Col: w - 1}, w)
 }
 
 func TestPreviewSelTextLikeABrowser(t *testing.T) {
@@ -29,12 +29,12 @@ func TestPreviewSelTextLikeABrowser(t *testing.T) {
 func TestPreviewSelTextPartial(t *testing.T) {
 	doc := RenderMarkdown("hello world\n\n- abc def", 40, MdOpts{})
 	// from "world" to "ab" of the list item (row 2, after the bullet "• ")
-	got := previewSelText(doc, AgentPos{Row: 0, Col: 6}, AgentPos{Row: 2, Col: 3}, 40)
+	got := previewSelText(doc, TextPos{Row: 0, Col: 6}, TextPos{Row: 2, Col: 3}, 40)
 	if want := "world\n\nab"; got != want {
 		t.Fatalf("copied %q, want %q", got, want)
 	}
 	// dragged backwards, the same
-	if back := previewSelText(doc, AgentPos{Row: 2, Col: 3}, AgentPos{Row: 0, Col: 6}, 40); back != got {
+	if back := previewSelText(doc, TextPos{Row: 2, Col: 3}, TextPos{Row: 0, Col: 6}, 40); back != got {
 		t.Fatalf("backwards %q", back)
 	}
 }
@@ -69,7 +69,7 @@ func TestPreviewSelTextTableCells(t *testing.T) {
 	// only the first cell of the row "key": no tab after it
 	row := 3 // the border, the header, the rule under it
 	key := doc.Copy[row].Cells[0]
-	got := previewSelText(doc, AgentPos{Row: row, Col: key[0]}, AgentPos{Row: row, Col: key[1] - 1}, w)
+	got := previewSelText(doc, TextPos{Row: row, Col: key[0]}, TextPos{Row: row, Col: key[1] - 1}, w)
 	if got != "key" {
 		t.Fatalf("one cell copied %q", got)
 	}
@@ -89,7 +89,7 @@ func TestPreviewSelTextEmptyColumnAndWrappedStart(t *testing.T) {
 	}
 	doc = RenderMarkdown("one two three four", 10, MdOpts{})
 	// from the blank right of "one two" into the row below
-	if got := previewSelText(doc, AgentPos{Row: 0, Col: 8}, AgentPos{Row: 1, Col: 4}, 10); got != "three" {
+	if got := previewSelText(doc, TextPos{Row: 0, Col: 8}, TextPos{Row: 1, Col: 4}, 10); got != "three" {
 		t.Fatalf("copied %q", got)
 	}
 }

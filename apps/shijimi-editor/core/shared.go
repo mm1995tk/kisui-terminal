@@ -21,12 +21,6 @@ func NewShared(b Build) *Shared {
 	return &Shared{Buffers: buffer.NewPool(), Build: b}
 }
 
-// Close stops what the process holds for all its cores: the
-// shell integration files.
-func (s *Shared) Close() {
-	RemoveShellIntegration()
-}
-
 // build is the build the UI said it runs in. A core made without Shared has
 // none.
 func (a *Core) build() Build {

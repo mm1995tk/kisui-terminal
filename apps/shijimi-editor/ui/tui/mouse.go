@@ -100,11 +100,6 @@ func (a *App) HandleMouse(msg core.Mouse) []core.Effect {
 			a.capture = core.RegionEditor
 		}
 	}
-	if a.AgentDragging() {
-		if cmd, ok := a.AgentDrag(msg); ok {
-			return cmd
-		}
-	}
 	if a.PreviewDragging() {
 		if a.previewDrag(l, msg) {
 			return nil
@@ -114,11 +109,6 @@ func (a *App) HandleMouse(msg core.Mouse) []core.Effect {
 		x, y := a.screenCell(l, msg)
 		if a.hoverSelect(l, msg, x, y) {
 			return nil
-		}
-	}
-	if a.resizing == core.ResizeNone && !a.IsDragging() && !a.term.sel.dragging {
-		if cmd, ok := a.AgentMouse(msg); ok {
-			return cmd
 		}
 	}
 	// Some terminals report a drag as motion with no button; while a border
@@ -316,7 +306,7 @@ func (a *App) HandleMouse(msg core.Mouse) []core.Effect {
 				// the preview text is read-only; a drag selects and copies it
 				if px, py := a.previewOrigin(t, l); x >= px {
 					// a click with no drag on the summary of a <details> opens or closes it
-					a.PreviewSelStart(t, a.previewW(t, l), core.AgentPos{Row: t.PrevTop + y - py, Col: x - px})
+					a.PreviewSelStart(t, a.previewW(t, l), core.TextPos{Row: t.PrevTop + y - py, Col: x - px})
 				}
 				return nil
 			} else if ew := a.editW(t, l); ew > 0 && msg.Col == ew { // the scroll bar
@@ -592,6 +582,6 @@ func (a *App) previewDrag(l layout, msg core.Mouse) bool {
 		t.PrevTop++ // BuildPreviewPane keeps it inside the document
 		row = rows - 1
 	}
-	a.PreviewSelMove(t, w, core.AgentPos{Row: t.PrevTop + row, Col: x - px}, msg.Action == core.MouseRelease)
+	a.PreviewSelMove(t, w, core.TextPos{Row: t.PrevTop + row, Col: x - px}, msg.Action == core.MouseRelease)
 	return true
 }

@@ -3,13 +3,9 @@ package cmd
 import (
 	"os"
 	"testing"
-
-	"github.com/mm1995tk/shijimi-editor/core/acptest"
 )
 
 func TestMain(m *testing.M) {
-	// A core may start the agent as a child of the test binary.
-	acptest.Main()
 	// Keep the developer's own config out of the cores.
 	dir, err := os.MkdirTemp("", "shijimi-cli-test")
 	if err != nil {

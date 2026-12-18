@@ -21,7 +21,7 @@ import (
 // buffer or an image of the preview changes, it is nothing.
 type PreviewSel struct {
 	On, Dragging bool
-	A, B         AgentPos
+	A, B         TextPos
 
 	tab      *Tab
 	w        int
@@ -51,14 +51,14 @@ func (a *Core) previewDoc(t *Tab, w int) MdDoc {
 }
 
 // clampPreviewPos keeps p on the rows and columns of t's preview at width w.
-func (a *Core) clampPreviewPos(t *Tab, w int, p AgentPos) AgentPos {
+func (a *Core) clampPreviewPos(t *Tab, w int, p TextPos) TextPos {
 	n := len(a.previewDoc(t, w).Lines)
-	return AgentPos{Row: Clamp(p.Row, 0, max(0, n-1)), Col: Clamp(p.Col, 0, max(0, w-1))}
+	return TextPos{Row: Clamp(p.Row, 0, max(0, n-1)), Col: Clamp(p.Col, 0, max(0, w-1))}
 }
 
 // PreviewSelStart starts a selection at cell p of t's preview, w columns of
 // text wide.
-func (a *Core) PreviewSelStart(t *Tab, w int, p AgentPos) {
+func (a *Core) PreviewSelStart(t *Tab, w int, p TextPos) {
 	id, onSummary := a.PreviewDetailsAt(t, w, p.Row) // before the clamp: a press below the text is on no summary
 	p = a.clampPreviewPos(t, w, p)
 	a.PrevSel = PreviewSel{Dragging: true, A: p, B: p, tab: t, w: w, ver: t.Buf.Version, gen: a.PreviewGen}
@@ -71,7 +71,7 @@ func (a *Core) PreviewSelStart(t *Tab, w int, p AgentPos) {
 // t's preview, w columns of text wide. The release copies the text it covers.
 // When the preview is no longer the one the drag began in (another tab, a
 // resize, an edit), the selection ends.
-func (a *Core) PreviewSelMove(t *Tab, w int, p AgentPos, release bool) {
+func (a *Core) PreviewSelMove(t *Tab, w int, p TextPos, release bool) {
 	s := &a.PrevSel
 	if !s.Dragging {
 		return
@@ -106,7 +106,7 @@ func (a *Core) PreviewSelCols(t *Tab, w int, row int, l screen.Line) (int, int) 
 	if !s.On || !a.previewSelLive(t, w) {
 		return 0, 0
 	}
-	return AgentSel{On: true, A: s.A, B: s.B}.rowCols(row, linePlain(l), w)
+	return TextSel{On: true, A: s.A, B: s.B}.rowCols(row, linePlain(l), w)
 }
 
 // linePlain is the text of a row of the preview as it is drawn.
@@ -120,7 +120,7 @@ func linePlain(l screen.Line) string {
 
 // previewSelText is the text from cell a to cell b of doc, both included, as
 // MdCopy says each row is copied.
-func previewSelText(doc MdDoc, a, b AgentPos, w int) string {
+func previewSelText(doc MdDoc, a, b TextPos, w int) string {
 	if b.less(a) {
 		a, b = b, a
 	}

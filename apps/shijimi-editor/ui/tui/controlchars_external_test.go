@@ -37,10 +37,6 @@ func TestControlCharsFromOtherProgramsAreDrawnVisibly(t *testing.T) {
 		"trust":         drawTrust(screen.Overlay{Title: msg.S(bad), Hint: msg.S(bad), Lines: []screen.Line{line}}, 60, 10),
 		"review card":   a.drawCard(card),
 		"comment title": a.drawComposer(screen.Overlay{Title: msg.S(bad), Hint: msg.S(bad), View: &screen.Viewport{Cols: 30}, Compose: &screen.Compose{}}, nil),
-		"agent panel": drawAgent(core.AgentPanel{
-			Count: 1, Items: []core.AgentOffer{{Title: bad, Detail: bad}}, Started: true, Name: bad,
-			Perms: [][]string{{bad}}, Hint: bad,
-		}, 60, 12, false),
 		"compare bar":   {drawCompareBar(bad, pr, core.RightWork, 300)},
 		"changes error": drawChanges(core.ChangesList{Err: msg.S(bad)}, 60, 2, false, false),
 		"diagnostic": drawTextPane(screen.Pane{Kind: screen.KindText, Viewport: screen.Viewport{Rows: 1, Cols: 60},

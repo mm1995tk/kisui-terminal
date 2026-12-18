@@ -152,38 +152,6 @@ func TestHerdrOffKeepsBuiltinTerminal(t *testing.T) {
 	a.term.closeAll()
 }
 
-func TestHerdrCommandEnd(t *testing.T) {
-	a, _ := herdrApp(t)
-	a.mux.id = "w1-p2"
-	a.resolveMux() // CommandEnded needs the backend that a created pane would have
-	a.CommandEnded(1)
-	if len(a.Sg.Fails) != 1 || a.Sg.Fails[0].Code != 1 || len(a.Sg.Fails[0].Output) == 0 {
-		t.Fatalf("fails: %+v", a.Sg.Fails)
-	}
-	a.scanTerm()
-	if len(a.Sg.Fails) != 1 {
-		t.Fatal("scanTerminals dropped the herdr failure")
-	}
-	a.CommandEnded(130)
-	a.CommandEnded(0)
-	if len(a.Sg.Fails) != 0 {
-		t.Fatalf("success must clear: %+v", a.Sg.Fails)
-	}
-}
-
-func TestHerdrShellIntegration(t *testing.T) {
-	z := muxZshEnv("/opt/it's/shj")
-	if strings.Contains(z, "print -n") || !strings.Contains(z, `'/opt/it'\''s/shj' command-end $s`) {
-		t.Fatalf("zsh hook:\n%s", z)
-	}
-	if env := muxShellIntegration("/bin/bash", "/bin/shj"); len(env) != 1 || !strings.HasPrefix(env[0], "PROMPT_COMMAND=") || !strings.Contains(env[0], "'/bin/shj' command-end") {
-		t.Fatalf("bash: %v", env)
-	}
-	if env := muxShellIntegration("/bin/fish", "/bin/shj"); env != nil {
-		t.Fatalf("fish: %v", env)
-	}
-}
-
 func TestMuxNoneKeepsBuiltinTerminal(t *testing.T) {
 	a, f := herdrApp(t)
 	tuicfg.Of(a.Cfg).Terminal.Multiplexer = "none"

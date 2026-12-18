@@ -15,7 +15,7 @@ func TestSizesFollowMessages(t *testing.T) {
 		t.Helper()
 		l := a.layout()
 		if a.Core.ScreenW() != a.w || a.Core.ScreenH() != a.h || a.Core.EditRows() != l.editH ||
-			a.Core.EditorCols() != l.fullW || a.Core.SuggestionsShown() != (l.agentW > 0) {
+			a.Core.EditorCols() != l.fullW {
 			t.Fatalf("%s: core has %+v, layout %+v (screen %dx%d)", when, a.Core.Sizes(), l, a.w, a.h)
 		}
 	}

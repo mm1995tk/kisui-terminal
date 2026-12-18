@@ -293,9 +293,8 @@ For a GitLab server of your own, and for a URL that uses an SSH alias (a `Host` 
 | A failed send | The drafts that were made are deleted, and the approval is taken back if one was made. The unsent comments stay |
 | Drafts not yet published | If you have draft comments left on GitLab, nothing is sent (they would be published along with the review). Publish or discard them on GitLab's page |
 | A push after loading | If the merge request has new commits since it was loaded, nothing is sent. Reload with `r`, then send |
-| "Create a PR" in the suggestions panel | The agent is asked to create it with `glab mr create` |
 
-`glab` does not run in a folder that is not trusted, until you trust it (`:trust`): the merge requests are not shown there, also in the suggestions panel. A folder whose repository has settings of `glab` (`.git/glab-cli/config.yml`) asks whether you trust it when it opens. shijimi-editor gives `glab api` and `glab mr checkout` the host and the project of `origin` (`--hostname`, `--repo`), so another remote of the repository does not choose them.
+`glab` does not run in a folder that is not trusted, until you trust it (`:trust`): the merge requests are not shown there. A folder whose repository has settings of `glab` (`.git/glab-cli/config.yml`) asks whether you trust it when it opens. shijimi-editor gives `glab api` and `glab mr checkout` the host and the project of `origin` (`--hostname`, `--repo`), so another remote of the repository does not choose them.
 
 ## Forgejo and Gitea pull requests
 
@@ -345,7 +344,6 @@ For a server of your own, and for a URL that uses an SSH alias, write the host n
 | A review not yet sent | If you have a pending review left on the server (started on the web page), nothing is sent (its comments would go out along with this review). Send or discard it on the web page |
 | A failed send | If the request left a pending review behind, it is deleted. The unsent comments stay |
 | A push after loading | If the pull request has new commits since it was loaded, nothing is sent. Reload with `r`, then send |
-| "Create a PR" in the suggestions panel | The agent is asked to create it with `tea pr create` |
 
 In a folder that is not trusted, only the requests to the API (`tea api`) run, with the same restriction on the git that `tea` runs. The checkout and the fetch do not run.
 

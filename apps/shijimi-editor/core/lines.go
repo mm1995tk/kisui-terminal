@@ -63,8 +63,6 @@ func (a *Core) StatusOf() screen.Status {
 		s.Pane = msg.T("app.pane.changes")
 	case FocusTerminal:
 		s.Pane = msg.T("app.pane.terminal")
-	case FocusAgent:
-		s.Pane = msg.T("app.pane.suggest")
 	}
 	if t := a.CurText(); t != nil {
 		for _, d := range a.Lsp.diagnostics(t.Buf.Path) {
@@ -73,11 +71,6 @@ func (a *Core) StatusOf() screen.Status {
 			} else if d.Severity == 2 {
 				s.Warnings++
 			}
-		}
-	}
-	if !a.SuggestionsShown() {
-		if n := len(a.Suggestions()); n > 0 {
-			s.Suggestions = msg.T("app.suggestions", n)
 		}
 	}
 	if t := a.sideTab(); t != nil && t.Kind == TabText {

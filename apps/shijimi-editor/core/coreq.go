@@ -84,10 +84,6 @@ func (a *Core) IsDragging() bool { return a.dragging }
 // SetDragging starts or ends a drag in the editor or the file tree.
 func (a *Core) SetDragging(on bool) { a.dragging = on }
 
-// AgentDragging reports whether the pointer is selecting text in the
-// suggestion panel's log.
-func (a *Core) AgentDragging() bool { return a.Ag.Sel.Dragging }
-
 // FindField is the input of the find bar.
 func (a *Core) FindField() *InputField { return &a.FindInput }
 

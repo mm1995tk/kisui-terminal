@@ -23,7 +23,7 @@ func (a *App) previewLines(t *core.Tab, w, h int) []string {
 			continue
 		}
 		if s0, s1 := a.PreviewSelCols(t, w-1, l.No, l); s0 < s1 {
-			// the selection is drawn reversed, as in the agent panel
+			// the selection is drawn reversed, as in the terminal panel
 			out[i] = core.MarkRow(ansi.Cut(out[i], 0, w-1), w-1, s0, s1) + ansi.Cut(out[i], w-1, w)
 		}
 	}

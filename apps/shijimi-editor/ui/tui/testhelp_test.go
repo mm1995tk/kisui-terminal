@@ -15,16 +15,11 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/acptest"
 	"github.com/mm1995tk/shijimi-editor/core/config"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
 )
 
-// TestMain hands the process to the scripted agent first: fakeAgent runs this
-// test binary as the agent, and without this the child would run every test
-// again (and start more children).
 func TestMain(m *testing.M) {
-	acptest.Main()
 	// The assertions read the Japanese strings, so the tests run with
 	// ui-language = "ja" in an otherwise empty config directory (which also
 	// keeps the developer's own config out of the tests).
@@ -60,26 +55,6 @@ func TestMain(m *testing.M) {
 	code := m.Run()
 	os.RemoveAll(cfgDir)
 	os.Exit(code)
-}
-
-func logText(a *App) string {
-	var sb strings.Builder
-	for _, e := range a.Ag.Log {
-		sb.WriteString(tr(e.Text))
-		sb.WriteByte('\n')
-	}
-	return sb.String()
-}
-
-// fakeAgent points the app at the scripted agent in acptest.
-func fakeAgent(t *testing.T, a *App) {
-	t.Helper()
-	exe, err := os.Executable()
-	if err != nil {
-		t.Fatal(err)
-	}
-	a.Cfg.Agent = config.Agent{Command: exe, Env: map[string]string{acptest.Env: "1"}}
-	t.Cleanup(a.Close)
 }
 
 func gitIn(t *testing.T, dir string, args ...string) {

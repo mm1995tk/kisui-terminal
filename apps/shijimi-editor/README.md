@@ -19,7 +19,6 @@ The UI is in English by default. To switch it to Japanese, set `ui-language = "j
 - **Image preview** (PNG / JPEG / GIF / BMP / WebP / TIFF)
 - **Markdown preview** (`Space m` / `:preview`): renders headings, lists, code and tables, and shows them beside the buffer you are editing. Press it again to show only the preview at full width. Mermaid code blocks are shown as diagrams, and an image written alone on a line is shown as an image (see below)
 - **Send the current context to an agent** (`Space a` / command palette): formats the selection (or the cursor line) as `path:line-line`, the text, and the diagnostics on those lines, and after you check it in a preview, pastes it into the terminal panel (it does not press Enter)
-- **Suggestions panel and ACP** (`Space i`): lists suggestions such as "Resolve the conflicts?", "Create a PR?" and "Investigate the cause of the failure?" in the right panel, based on the state of git, LSP and the terminal. When you pick one, it asks an agent over ACP (Agent Client Protocol), shows the progress and the reply in the panel, and shows changes in diff mode. Comments proposed by an AI review are placed as unsent comments
 - **Claude Code IDE integration**: Claude Code running in the terminal panel can get the selection, the open files and the diagnostics, and you approve its changes as a diff (Claude Code writes the file after you approve; see "Agent integration" below)
 - A title line with the open file, syntax highlighting, Quick Open, project-wide search, a terminal panel, mouse support
 
@@ -75,7 +74,7 @@ shj --preview notes.md   # open a Markdown file with the preview shown
 
 `shijimi` works the same as `shj` (installing with Nix gives you both).
 
-Given a file, shj starts in single-file mode. It does not start the file tree, LSP, terminal, diff mode or agent, and exits when you close it with `:q` or `:wq` (see [Installation and startup](website/manual/docs/install.en.md) in the manual). `--preview` shows the Markdown preview beside the file as it opens (a file that is not Markdown opens as usual). A file name that begins with `-` goes after `--` (`shj -- -x.md`); an unknown option is an error.
+Given a file, shj starts in single-file mode. It does not start the file tree, LSP, terminal or diff mode, and exits when you close it with `:q` or `:wq` (see [Installation and startup](website/manual/docs/install.en.md) in the manual). `--preview` shows the Markdown preview beside the file as it opens (a file that is not Markdown opens as usual). A file name that begins with `-` goes after `--` (`shj -- -x.md`); an unknown option is an error.
 
 ## Settings
 
@@ -87,13 +86,13 @@ Files are read in the following order, and later ones win (`languages.toml` uses
 
 In each folder, `config.local.toml` wins over `config.toml`, and `languages.local.toml` over `languages.toml`. The `.local` files are for what you change on your own machine only: the `config.toml` that home-manager writes is read-only, and a project's `.shijimi-editor/config.toml` is shared through git. In a project, add `.shijimi-editor/*.local.toml` to `.gitignore`.
 
-The commands the editor runs (`command`, `args` and `environment` of a language server, `formatter`, `editor.mermaid-command`) and `[agent]` / `[keys]` / `[pr]` are read only from your own `~/.config/shijimi-editor/`; in a project's `.shijimi-editor/` they are a mistake.
+The commands the editor runs (`command`, `args` and `environment` of a language server, `formatter`, `editor.mermaid-command`) and `[keys]` / `[pr]` are read only from your own `~/.config/shijimi-editor/`; in a project's `.shijimi-editor/` they are a mistake.
 
 `~/.config` means `$XDG_CONFIG_HOME` when it is set. It is read from there on every OS, macOS included (not from `~/Library/Application Support`).
 
 ### UI language
 
-The language of the UI text (status line, command palette, suggestions panel, error messages, `shj --help`) is English by default. Set `ui-language` in `config.toml` to switch it.
+The language of the UI text (status line, command palette, error messages, `shj --help`) is English by default. Set `ui-language` in `config.toml` to switch it.
 
 ```toml
 ui-language = "ja"   # "en" (default) or "ja"
@@ -112,16 +111,6 @@ Switch with `theme` in `config.toml`, or with `:theme <name>` while running (wit
 
 ```toml
 theme = "github_light"
-```
-
-### Agent (suggestions panel)
-
-Write the command of the ACP agent that runs the suggestions in `~/.config/shijimi-editor/config.toml` (it is not read from a project's settings).
-
-```toml
-[agent]
-command = "claude-agent-acp"
-args = []
 ```
 
 ### Example LSP settings (`~/.config/shijimi-editor/languages.toml`)
@@ -258,7 +247,6 @@ When you press `Space`, a popup at the bottom right of the editor area lists the
 | `Space t` | Toggle the terminal |
 | `Space m` | Toggle the Markdown preview (side by side → full width → closed) |
 | `Space a` | Send the current context to the agent |
-| `Space i` | Go to / close the suggestions panel |
 | `Space y` `Space p` `Space P` | Copy to / paste from the system clipboard (after / before) |
 | `Space l` | LSP: `r` rename, `.` code actions (apply a diagnostic hint), `s` / `S` symbol list (in the file / in the whole project), `d` diagnostics list, `f` format, `p` signature help, `R` restart the language server |
 | `Space k` | Marks of agents (`shj mark`): `n` / `p` next / previous mark (the same as `]m` / `[m`), `d` remove the mark of the cursor's line (done), `D` remove all the marks of the file, `l` list of marks |
@@ -420,7 +408,7 @@ When `SHIJIMI_SOCKET` is not set (for example in a shell command bound to a key 
 
 - `shj mark add <path> <line> <text>` / `shj mark list` / `shj mark clear [path]`: leave a "look at this later" mark on a line, list the marks (one `path:line: text` a line), or remove all of them or those of one file. A line with a mark has a purple `◆` left of its line number and its text on a row of its own under it; CHANGES shows how many marks each file has (`◆2`). `]m` / `[m` go through the marks, `Space k d` removes the one on the cursor's line and `Space k l` lists them. A mark stays until you remove it, also after shijimi-editor is closed: the marks are kept per folder in your state directory (`~/.local/state/shijimi-editor/marks/`), not in the repository, and are never sent to GitHub. A mark remembers the number and the text of its line, and moves to the nearest line with the same text when the file changes. Lines count from 1; a file that does not exist, a line outside the file, an image, a video or a PDF, or no text is an error (exit code 1)
 
-When the first argument is `diff` / `exec` / `command-end` / `point` / `tour` / `mark` / `skill`, it is treated as a subcommand. Write a file with the same name as `./diff`.
+When the first argument is `diff` / `exec` / `point` / `tour` / `mark` / `skill`, it is treated as a subcommand. Write a file with the same name as `./diff`.
 
 `shj skill install [destination]` writes a skill (`SKILL.md`) that describes how to use this command. Without a destination it writes to `~/.claude/skills/shijimi/`.
 
@@ -436,7 +424,7 @@ The rest of this section describes [herdr](https://herdr.dev) (`HERDR_ENV=1`); t
 
 - The first time, a pane is created right below shijimi's pane (`herdr pane split`) in the workspace root, with `SHIJIMI_SOCKET` and the IDE integration variables, and gets focus. The next time, the same pane is shown again; when it has ended, a new one is created. Pressing the key again hides it (zooms shijimi's pane), and `shj exec ":sh hide"` in the pane does the same. The key moves focus to the pane when it is shown; to come back, use herdr's key (`Ctrl+B` `k` by default).
 - `:sh <command>` runs the command in the pane. `Space a` pastes the context into the pane without Enter (`at_mentioned` is unchanged while the IDE integration is connected).
-- The shell of the pane (zsh, bash) reports each exit code with `shj command-end <code>`, so the suggestion to investigate a failed command appears as before. The pane ends with `exit` or herdr's `Ctrl+B x`, and shijimi closes the pane it created when it quits.
+- The pane ends with `exit` or herdr's `Ctrl+B x`, and shijimi closes the pane it created when it quits.
 - The screen, scrolling, copying with the mouse and OSC 52 of the pane are herdr's, and shijimi's own keys (`Ctrl+Q`, ``Ctrl+` ``) do not work in it.
 
 tmux 3.1 or later (`TMUX` set) works the same way. The pane is created with `tmux split-window -v -l 30%` below shijimi's pane (the one in `TMUX_PANE`), with the variables passed by `-e`; it is hidden and shown again by zooming shijimi's pane (`resize-pane -Z`), text is sent with `send-keys`, and the pane is closed with `kill-pane` when shijimi quits. To go back from the pane, use tmux's own keys (prefix, then an arrow key). shijimi does not set up tmux keys.

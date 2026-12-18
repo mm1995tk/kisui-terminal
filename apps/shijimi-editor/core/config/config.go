@@ -97,19 +97,10 @@ type Search struct {
 	Include []string
 }
 
-// Agent is the ACP agent (Agent Client Protocol) the suggestion panel runs.
-// It is read only from the user's own config directory, never from a
-// project: a cloned repository must not choose a program to run.
-type Agent struct {
-	Command string
-	Args    []string
-	Env     map[string]string
-}
-
 // Keys holds the key bindings of config.toml's [keys.normal], [keys.insert]
 // and [keys.select]: Helix-style key names mapped to a command name
-// ("move_char_left") or a ":" command (":write"). Like Agent, it is read only
-// from the user's own config directory: a ":sh ..." binding in a cloned
+// ("move_char_left") or a ":" command (":write"). It is read only from the
+// user's own config directory, never from a project: a ":sh ..." binding in a cloned
 // repository's config would run a program the user never chose.
 type Keys struct {
 	Normal map[string]string
@@ -117,7 +108,7 @@ type Keys struct {
 	Select map[string]string
 }
 
-// PR is how the editor reaches pull requests ([pr]). Like Agent, it is read
+// PR is how the editor reaches pull requests ([pr]). Like Keys, it is read
 // only from the user's own config directory: it chooses the command the
 // editor runs for a server (gh, glab, tea).
 type PR struct {
@@ -136,7 +127,6 @@ type Config struct {
 	Editor    Editor
 	Keys      Keys
 	Search    Search
-	Agent     Agent
 	PR        PR
 	Languages map[string]*Language
 	Servers   map[string]*Server
@@ -239,7 +229,6 @@ func (c *Config) mergeConfigRaw(raw map[string]any, user bool) {
 		v.Merge(raw, user)
 	}
 	if user {
-		c.mergeAgentRaw(raw)
 		c.mergeKeysRaw(raw)
 		c.mergePRRaw(raw)
 	}
@@ -362,27 +351,6 @@ func (c *Config) mergeKeysRaw(raw map[string]any) {
 				*dst = map[string]string{}
 			}
 			(*dst)[k] = strings.TrimSpace(s)
-		}
-	}
-}
-
-func (c *Config) mergeAgentRaw(raw map[string]any) {
-	ag, ok := raw["agent"].(map[string]any)
-	if !ok {
-		return
-	}
-	if v, ok := ag["command"].(string); ok {
-		c.Agent.Command = v
-	}
-	if v, ok := ag["args"]; ok {
-		c.Agent.Args = stringList(v)
-	}
-	if env, ok := ag["environment"].(map[string]any); ok {
-		c.Agent.Env = map[string]string{}
-		for k, v := range env {
-			if s, ok := v.(string); ok {
-				c.Agent.Env[k] = s
-			}
 		}
 	}
 }

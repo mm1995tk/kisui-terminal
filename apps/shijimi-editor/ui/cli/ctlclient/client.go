@@ -22,7 +22,7 @@ import (
 
 // Subcommands are matched before file paths; write "./diff" to open a file
 // with the same name.
-var Subcommands = []string{"diff", "exec", "command-end", "point", "tour", "mark", "skill"}
+var Subcommands = []string{"diff", "exec", "point", "tour", "mark", "skill"}
 
 // IsSubcommand reports whether arg selects a subcommand.
 func IsSubcommand(arg string) bool {
@@ -169,12 +169,6 @@ func Run(args []string, stdout, stderr func(string)) int {
 			return 2
 		}
 		req = ctl.Request{Cmd: "exec", Line: strings.Join(args[1:], " ")}
-	case "command-end":
-		if len(args) != 2 {
-			stderr(i18n.T("ctl.usage.commandend"))
-			return 2
-		}
-		req = ctl.Request{Cmd: "command-end", Line: args[1]}
 	case "point":
 		if len(args) < 3 {
 			stderr(i18n.T("ctl.usage.point"))

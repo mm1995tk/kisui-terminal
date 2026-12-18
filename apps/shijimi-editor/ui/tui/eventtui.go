@@ -41,20 +41,6 @@ func (a *App) effectCmd(effs ...core.Effect) tea.Cmd {
 				}
 				return nil
 			})
-		case core.WaitAgent:
-			from := e.From
-			cmds = append(cmds, func() tea.Msg { return <-from })
-		case core.RunAgent:
-			run := e.Run
-			cmds = append(cmds, func() tea.Msg { run(); return nil })
-		case core.RunProbe:
-			run := e.Run
-			cmds = append(cmds, func() tea.Msg {
-				if ev := run(); ev != nil {
-					return ev
-				}
-				return nil
-			})
 		case core.ReplyCtl:
 			e.To <- e.Resp
 		case core.ReplyIDE:
@@ -74,11 +60,9 @@ func (a *App) effectCmd(effs ...core.Effect) tea.Cmd {
 	return tea.Batch(cmds...)
 }
 
-// handleTermEvent is the shell of the terminal panel printing or ending. It
-// reads what the shell printed for the core (scanTerm).
+// handleTermEvent is the shell of the terminal panel printing or ending.
 func (a *App) handleTermEvent(ev tea.Msg) {
 	a.later = append(a.later, a.term.update(ev))
-	defer a.scanTerm()
 	// A program in the terminal panel (Claude Code, tmux, …) copies with
 	// OSC 52; pass the text on to the clipboard. Any program there can do
 	// this unasked, so every copy is shown.

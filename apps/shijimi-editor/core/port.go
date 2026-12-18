@@ -18,11 +18,10 @@ type Port interface {
 	OpenURL(url string)
 	// Exit says the program may end.
 	Exit()
-	// ShowSide, ShowTerm and ShowAgent open or close the sidebar, the terminal
-	// panel and the suggestion panel. The UI answers with a Layout.
+	// ShowSide and ShowTerm open or close the sidebar and the terminal panel.
+	// The UI answers with a Layout.
 	ShowSide(on bool)
 	ShowTerm(on bool)
-	ShowAgent(on bool)
 	// DragBorder starts a drag of the border r with the pointer.
 	DragBorder(r ResizeTarget)
 	// StartResize starts moving the borders with the keys; ResizeKey takes the
@@ -49,11 +48,6 @@ type Port interface {
 	// TermClose ends the shell of the terminal panel, and the pane a UI made for
 	// it.
 	TermClose()
-	// CommandEnded says the shell in the multiplexer pane reported the exit
-	// code of a command that ended ("shj command-end <code>"). What a UI sees
-	// in its own terminal it tells the core with AddFailureTab, ClearFailure
-	// and KeepFailuresOf.
-	CommandEnded(code int)
 	// SetPalette makes t the colors the UI draws with (the user picked a theme,
 	// or the config names one). The core keeps which theme is chosen.
 	SetPalette(t *Theme)
@@ -71,7 +65,7 @@ type Port interface {
 	// language, and applies them.
 	ConfigRead(cfg *config.Config)
 	// SelectionCopied says text selected with the mouse (in the hover popup, a
-	// Markdown preview, the suggestion panel or the terminal panel) was copied,
+	// Markdown preview or the terminal panel) was copied,
 	// so that the UI shows a notice the person sees.
 	SelectionCopied()
 }
@@ -84,7 +78,6 @@ func (nopPort) OpenURL(string)            {}
 func (nopPort) Exit()                     {}
 func (nopPort) ShowSide(bool)             {}
 func (nopPort) ShowTerm(bool)             {}
-func (nopPort) ShowAgent(bool)            {}
 func (nopPort) DragBorder(ResizeTarget)   {}
 func (nopPort) StartResize()              {}
 func (nopPort) ResizeKey(string)          {}
@@ -95,7 +88,6 @@ func (nopPort) TermKey(Key)               {}
 func (nopPort) TermRun(string)            {}
 func (nopPort) TermPaste(string)          {}
 func (nopPort) TermClose()                {}
-func (nopPort) CommandEnded(int)          {}
 func (nopPort) ImageClosed(uint32)        {}
 func (nopPort) SetPalette(*Theme)         {}
 func (nopPort) Text(m msg.Msg) string     { return m.String() }

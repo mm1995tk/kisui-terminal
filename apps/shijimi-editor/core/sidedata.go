@@ -4,11 +4,10 @@ import (
 	"path/filepath"
 
 	"github.com/mm1995tk/shijimi-editor/core/msg"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
 
 // sidedata.go is the data the TUI draws its three panels from (the tree, the
-// list of changes, the agent panel; docs/design/gui-protocol.md). They are not
+// list of changes; docs/design/gui-protocol.md). They are not
 // part of the Screen: the TUI makes its own rows of them. The GUI draws the
 // tree and the changes from the tree API and git instead. Reading changes
 // nothing.
@@ -86,58 +85,4 @@ func (a *Core) ChangesOf(h int) ChangesList {
 		l.Rows = append(l.Rows, r)
 	}
 	return l
-}
-
-// AgentPanel is what the agent panel shows, w columns wide and h rows high.
-type AgentPanel struct {
-	Count   int          // suggestions in all
-	Items   []AgentOffer // the suggestions in view
-	Started bool         // the agent runs or its client is up
-	Working bool         // the agent is working on a request
-	Name    string       // the agent's name; empty before it tells
-	HasLog  bool         // the log has entries (kept after the agent stopped)
-	Perms   [][]string   // the permission requests, each wrapped to the panel
-	Log     []AgentLogRow
-	Hint    string // the line at the foot, only while the panel has the keys
-}
-
-// AgentOffer is a suggestion.
-type AgentOffer struct {
-	Title, Detail string
-	Selected      bool
-}
-
-// AgentLogRow is a row of the log in view with the part of it that is selected
-// (columns [SelFrom, SelTo); none when SelFrom >= SelTo).
-type AgentLogRow struct {
-	Line           screen.Line
-	SelFrom, SelTo int
-}
-
-// AgentPanelOf is the panel's content as FitAgentPanel left it.
-func (a *Core) AgentPanelOf(w, h int, focused bool) AgentPanel {
-	lay := a.agentLayout(w, h, focused)
-	s := a.Ag
-	p := AgentPanel{
-		Count:   len(lay.list),
-		Started: s.Run != nil || s.Client != nil,
-		Working: s.Run != nil,
-		Name:    s.name,
-		HasLog:  len(s.Log) > 0,
-		Hint:    lay.hint,
-	}
-	for _, r := range lay.rows {
-		if r < 0 {
-			continue
-		}
-		p.Items = append(p.Items, AgentOffer{Title: a.text(lay.list[r].title), Detail: a.text(lay.list[r].Detail), Selected: r == lay.sel})
-	}
-	p.Perms = lay.perms
-	v := s.View
-	for i := v.Start; i < v.Start+v.n && i < len(v.Rows); i++ {
-		r := AgentLogRow{Line: v.Rows[i].line}
-		r.SelFrom, r.SelTo = s.Sel.rowCols(i, v.Rows[i].Plain, w)
-		p.Log = append(p.Log, r)
-	}
-	return p
 }

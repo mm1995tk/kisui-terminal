@@ -129,8 +129,6 @@ func TestSourceUsesTablesOnly(t *testing.T) {
 		// not use them.
 		isTable := strings.HasSuffix(slash, "ui/internal/i18n/ja.go") || strings.HasSuffix(slash, "ui/internal/i18n/en.go") ||
 			strings.HasSuffix(slash, "ui/internal/i18n/opnames.go")
-		// The fake agent used by tests answers in Japanese on purpose.
-		isFake := strings.Contains(slash, "core/acptest/")
 		ast.Inspect(f, func(n ast.Node) bool {
 			switch n := n.(type) {
 			case *ast.CallExpr:
@@ -159,7 +157,7 @@ func TestSourceUsesTablesOnly(t *testing.T) {
 					t.Errorf("%s: unknown i18n key %q", fset.Position(n.Pos()), key)
 				}
 			case *ast.BasicLit:
-				if n.Kind != token.STRING || isTable || isFake {
+				if n.Kind != token.STRING || isTable {
 					return true
 				}
 				if s, err := strconv.Unquote(n.Value); err == nil {

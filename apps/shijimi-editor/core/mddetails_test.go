@@ -85,7 +85,7 @@ func TestDetailsHintIsNotCopied(t *testing.T) {
 		DetailsOpen: func(int, bool) bool { return false },
 		DetailsHint: hint,
 	})
-	got := previewSelText(doc, AgentPos{Row: 0, Col: 0}, AgentPos{Row: 0, Col: 59}, 60)
+	got := previewSelText(doc, TextPos{Row: 0, Col: 0}, TextPos{Row: 0, Col: 59}, 60)
 	if got != "Title" {
 		t.Fatalf("copied %q", got)
 	}

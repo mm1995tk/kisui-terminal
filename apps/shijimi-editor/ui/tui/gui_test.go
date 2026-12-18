@@ -167,18 +167,13 @@ func TestGUIPaneExperimentalOff(t *testing.T) {
 	}
 }
 
-func TestGUIPaneErrorsAndTail(t *testing.T) {
+func TestGUIPaneErrors(t *testing.T) {
 	g := &guiBackend{do: func(ctl.PaneRequest) (ctl.PaneReply, error) { return ctl.PaneReply{}, fmt.Errorf("boom") }}
 	if _, err := g.split("/", nil); err == nil {
 		t.Fatal("split error")
 	}
-	if g.alive("t1") || g.tail("t1", 3) != nil {
-		t.Fatal("errors mean not alive and no lines")
-	}
-	f := &fakeGUI{}
-	g = &guiBackend{do: f.do}
-	if l := g.tail("t1", 3); len(l) != 1 {
-		t.Fatalf("tail: %v", l)
+	if g.alive("t1") {
+		t.Fatal("errors mean not alive")
 	}
 }
 

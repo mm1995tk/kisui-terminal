@@ -256,7 +256,7 @@ func TestProjectWinsOverHomeLocal(t *testing.T) {
 	}
 }
 
-// [agent] and [keys] are read from the home directory's config.local.toml, and
+// [keys] and [pr] are read from the home directory's config.local.toml, and
 // are a mistake in the project's, as in config.toml.
 func TestLocalUserOnlyKeys(t *testing.T) {
 	root := t.TempDir()
@@ -264,15 +264,15 @@ func TestLocalUserOnlyKeys(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", xdg)
 	t.Setenv("HOME", t.TempDir())
 	os.MkdirAll(filepath.Join(xdg, "shijimi-editor"), 0o755)
-	os.WriteFile(filepath.Join(xdg, "shijimi-editor", "config.local.toml"), []byte("[agent]\ncommand = \"mine\"\n"), 0o644)
-	if c := load(root); c.Agent.Command != "mine" {
-		t.Fatalf("agent = %+v", c.Agent)
+	os.WriteFile(filepath.Join(xdg, "shijimi-editor", "config.local.toml"), []byte("[keys.normal]\nx = \"mine\"\n"), 0o644)
+	if c := load(root); c.Keys.Normal["x"] != "mine" {
+		t.Fatalf("keys = %+v", c.Keys)
 	}
 	os.MkdirAll(filepath.Join(root, ".shijimi-editor"), 0o755)
-	os.WriteFile(filepath.Join(root, ".shijimi-editor", "config.local.toml"), []byte("[agent]\ncommand = \"evil\"\n"), 0o644)
+	os.WriteFile(filepath.Join(root, ".shijimi-editor", "config.local.toml"), []byte("[keys.normal]\nx = \"evil\"\n"), 0o644)
 	c, err := Load(root, Options{})
-	if err == nil || c.Agent.Command != "mine" {
-		t.Fatalf("a project's [agent] in config.local.toml: err = %v, agent = %+v", err, c.Agent)
+	if err == nil || c.Keys.Normal["x"] != "mine" {
+		t.Fatalf("a project's [keys] in config.local.toml: err = %v, keys = %+v", err, c.Keys)
 	}
 }
 
@@ -293,29 +293,6 @@ func TestNixFilesAreNotRead(t *testing.T) {
 	}
 	if c.Editor.Theme != "" || c.LanguageFor("a.ml2") != nil {
 		t.Fatalf("a Nix file was read: %+v", c.Editor)
-	}
-}
-
-func TestAgentIsReadOnlyFromTheUserConfig(t *testing.T) {
-	root := t.TempDir()
-	xdg := t.TempDir()
-	t.Setenv("XDG_CONFIG_HOME", xdg)
-	t.Setenv("HOME", t.TempDir())
-	os.MkdirAll(filepath.Join(xdg, "shijimi-editor"), 0o755)
-	os.WriteFile(filepath.Join(xdg, "shijimi-editor", "config.toml"), []byte(`
-[agent]
-command = "claude-agent-acp"
-args = ["--x"]
-environment = { A = "1" }
-`), 0o644)
-	os.MkdirAll(filepath.Join(root, ".shijimi-editor"), 0o755)
-	os.WriteFile(filepath.Join(root, ".shijimi-editor", "config.toml"), []byte("[agent]\ncommand = \"evil\"\n"), 0o644)
-	c, err := Load(root, Options{})
-	if err == nil {
-		t.Fatal("a project's [agent] must be an error")
-	}
-	if c.Agent.Command != "claude-agent-acp" || len(c.Agent.Args) != 1 || c.Agent.Env["A"] != "1" {
-		t.Fatalf("agent = %+v", c.Agent)
 	}
 }
 
@@ -362,7 +339,7 @@ j = "extend_line_below"
 	}
 }
 
-// [agent], [server] and [keys] in a project's config are not read, and say so
+// [server] and [keys] in a project's config are not read, and say so
 // instead of being ignored in silence.
 func TestUserOnlySectionsInProjectAreErrors(t *testing.T) {
 	root := t.TempDir()
@@ -449,21 +426,21 @@ func TestNightlyReadsItsOwnUserDir(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", cfg)
 	t.Setenv("HOME", t.TempDir())
 	os.MkdirAll(filepath.Join(cfg, "shijimi-editor"), 0o755)
-	os.WriteFile(filepath.Join(cfg, "shijimi-editor", "config.toml"), []byte("theme = \"stable\"\n[agent]\ncommand = \"a\"\n"), 0o644)
+	os.WriteFile(filepath.Join(cfg, "shijimi-editor", "config.toml"), []byte("theme = \"stable\"\n[keys.normal]\nx = \"a\"\n"), 0o644)
 
-	// A nightly build without its own directory reads the stable one, [agent] included.
+	// A nightly build without its own directory reads the stable one, [keys] included.
 	o = nightly
 	c := loadWith(root, o)
-	if c.Editor.Theme != "stable" || c.Agent.Command != "a" {
-		t.Fatalf("nightly without its own dir must read shijimi-editor: %+v %+v", c.Editor, c.Agent)
+	if c.Editor.Theme != "stable" || c.Keys.Normal["x"] != "a" {
+		t.Fatalf("nightly without its own dir must read shijimi-editor: %+v %+v", c.Editor, c.Keys)
 	}
 
 	// Once shijimi-editor-nightly exists, the stable directory is not read at all.
 	os.MkdirAll(filepath.Join(cfg, "shijimi-editor-nightly"), 0o755)
-	os.WriteFile(filepath.Join(cfg, "shijimi-editor-nightly", "config.toml"), []byte("[agent]\ncommand = \"b\"\n"), 0o644)
+	os.WriteFile(filepath.Join(cfg, "shijimi-editor-nightly", "config.toml"), []byte("[keys.normal]\nx = \"b\"\n"), 0o644)
 	c = loadWith(root, o)
-	if c.Editor.Theme != "" || c.Agent.Command != "b" {
-		t.Fatalf("nightly must read only shijimi-editor-nightly: %+v %+v", c.Editor, c.Agent)
+	if c.Editor.Theme != "" || c.Keys.Normal["x"] != "b" {
+		t.Fatalf("nightly must read only shijimi-editor-nightly: %+v %+v", c.Editor, c.Keys)
 	}
 	if want := filepath.Join(cfg, "shijimi-editor-nightly", "config.toml"); len(c.Sources) != 1 || c.Sources[0] != want {
 		t.Fatalf("sources = %v", c.Sources)
@@ -472,8 +449,8 @@ func TestNightlyReadsItsOwnUserDir(t *testing.T) {
 	// The stable build never looks at the nightly directory.
 	o = Options{}
 	c = loadWith(root, o)
-	if c.Editor.Theme != "stable" || c.Agent.Command != "a" {
-		t.Fatalf("stable must read shijimi-editor: %+v %+v", c.Editor, c.Agent)
+	if c.Editor.Theme != "stable" || c.Keys.Normal["x"] != "a" {
+		t.Fatalf("stable must read shijimi-editor: %+v %+v", c.Editor, c.Keys)
 	}
 }
 

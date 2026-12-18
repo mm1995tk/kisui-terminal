@@ -17,7 +17,6 @@
 - **画像のプレビュー**（PNG / JPEG / GIF / BMP / WebP / TIFF）
 - **Markdown のプレビュー**（`Space m` / `:preview`）：見出し・リスト・コード・表を整形し、編集中のバッファの右に並べて表示します。もう一度押すとプレビューだけを全幅で表示します。mermaid のコードブロックは図として、1 行に画像だけを書いた `![説明](パス)` は画像として表示します（下記）
 - **現在の文脈をエージェントへ送る**（`Space a` / コマンドパレット）：選択範囲（なければカーソル行）を `パス:行-行`・本文・該当行の診断に整形し、プレビューで確認してからターミナルパネルへ貼り付けます（Enter は押しません）
-- **提案パネルと ACP**（`Space i`）：git・LSP・ターミナルの状態から「衝突を解消しますか」「PR を作りますか」「失敗の原因を調べますか」などの提案を右のパネルに並べます。選ぶと ACP（Agent Client Protocol）でエージェントに頼み、進み具合と返事をパネルに、変更を差分モードに出します。AI レビューのコメント案は未送信コメントとして置きます
 - **Claude Code の IDE 連携**：ターミナルパネルの Claude Code から、選択範囲・開いているファイル・診断を取得し、変更を差分で承認できます（承認後に Claude Code が書き込みます。下記「エージェント連携」）
 - 開いているファイルを出すタイトル行、シンタックスハイライト、Quick Open、プロジェクト全体の検索、ターミナルパネル、マウス操作
 
@@ -73,7 +72,7 @@ shj --preview notes.md   # Markdown のファイルをプレビュー付きで�
 
 `shj` の代わりに `shijimi` と打っても同じです（Nix で入れたときは両方入ります）。
 
-ファイルを渡すと単体編集モードになります。ファイルツリー・LSP・ターミナル・差分モード・エージェントを起動せず、`:q` `:wq` で閉じると終了します（詳しくは[インストールと起動](website/manual/docs/install.ja.md)）。`--preview` を付けると、開いた直後に Markdown のプレビューを横に出します（Markdown 以外のファイルは普通に開きます）。`-` で始まるファイル名は `--` の後ろに書きます（`shj -- -x.md`）。知らないオプションはエラーです。
+ファイルを渡すと単体編集モードになります。ファイルツリー・LSP・ターミナル・差分モードを起動せず、`:q` `:wq` で閉じると終了します（詳しくは[インストールと起動](website/manual/docs/install.ja.md)）。`--preview` を付けると、開いた直後に Markdown のプレビューを横に出します（Markdown 以外のファイルは普通に開きます）。`-` で始まるファイル名は `--` の後ろに書きます（`shj -- -x.md`）。知らないオプションはエラーです。
 
 ## 設定
 
@@ -85,13 +84,13 @@ shj --preview notes.md   # Markdown のファイルをプレビュー付きで�
 
 同じフォルダでは、`config.local.toml` が `config.toml` より、`languages.local.toml` が `languages.toml` より優先されます。`.local` のファイルは、自分の手元だけで変えるものを書く場所です。home-manager が書き出す `config.toml` は読み取り専用で、プロジェクトの `.shijimi-editor/config.toml` は git で共有するためです。プロジェクトでは `.shijimi-editor/*.local.toml` を `.gitignore` に入れてください。
 
-エディタが動かすコマンド（言語サーバーの `command`・`args`・`environment`、`formatter`、`editor.mermaid-command`）と `[agent]`・`[keys]`・`[pr]` は、自分の `~/.config/shijimi-editor/` からだけ読みます。プロジェクトの `.shijimi-editor/` に書くと間違いです。
+エディタが動かすコマンド（言語サーバーの `command`・`args`・`environment`、`formatter`、`editor.mermaid-command`）と `[keys]`・`[pr]` は、自分の `~/.config/shijimi-editor/` からだけ読みます。プロジェクトの `.shijimi-editor/` に書くと間違いです。
 
 `~/.config` は、`$XDG_CONFIG_HOME` があればその場所です。macOS も含めて、OS を問わずこの場所から読みます（`~/Library/Application Support` からは読みません）。
 
 ### 画面の言語
 
-画面の文字（ステータス行・コマンドパレット・提案パネル・エラーメッセージ・`shj --help`）の言語は、既定が英語です。`config.toml` の `ui-language` で切り替えます。
+画面の文字（ステータス行・コマンドパレット・エラーメッセージ・`shj --help`）の言語は、既定が英語です。`config.toml` の `ui-language` で切り替えます。
 
 ```toml
 ui-language = "ja"   # "en"（既定）または "ja"
@@ -110,16 +109,6 @@ ui-language = "ja"   # "en"（既定）または "ja"
 
 ```toml
 theme = "github_light"
-```
-
-### エージェント（提案パネル）
-
-提案を実行する ACP エージェントのコマンドを、`~/.config/shijimi-editor/config.toml` に書きます（プロジェクトの設定からは読みません）。
-
-```toml
-[agent]
-command = "claude-agent-acp"
-args = []
 ```
 
 ### LSP の設定例（`~/.config/shijimi-editor/languages.toml`）
@@ -256,7 +245,6 @@ mermaid の図は [mermaid-cli](https://github.com/mermaid-js/mermaid-cli)（`mm
 | `Space t` | ターミナルの表示切替 |
 | `Space m` | Markdown プレビューの切替（並べて表示 → 全幅 → 閉じる） |
 | `Space a` | 現在の文脈をエージェントへ送る |
-| `Space i` | 提案パネルへ移る / 閉じる |
 | `Space y` `Space p` `Space P` | システムのクリップボードへコピー / 貼り付け（後ろ / 前） |
 | `Space l` | LSP: `r` 名前の変更、`.` コードアクション（診断のヒントを適用する）、`s` / `S` シンボル一覧（ファイル内 / プロジェクト全体）、`d` 診断の一覧、`f` 整形、`p` 引数の案内、`R` 言語サーバーを再起動 |
 | `Space k` | エージェントの印（`shj mark`）: `n` / `p` 次 / 前の印（`]m` / `[m` と同じ）、`d` カーソルの行の印を消す（見た）、`D` ファイルの印を全部消す、`l` 印の一覧 |
@@ -418,7 +406,7 @@ shijimi のターミナルパネルで `claude` を起動すると、環境変�
 
 - `shj mark add <path> <行> <一言>` / `shj mark list` / `shj mark clear [path]`: 行に「後で見て」の印を残す・印を一覧する（`path:行: 一言` で 1 行ずつ）・全部か 1 ファイルの印を消す。印のある行は、行番号の左に紫の `◆` が出て、行のすぐ下に一言の行が 1 行はさまる。CHANGES にはファイルごとの印の数（`◆2`）が出る。`]m` / `[m` で印をたどり、`Space k d` でカーソルの行の印を消し、`Space k l` で一覧を出す。印は人が消すまで残り、shijimi-editor を閉じても残る。印はフォルダごとに利用者の状態のディレクトリ（`~/.local/state/shijimi-editor/marks/`）に保存し、リポジトリには書かず、GitHub にも送らない。印は行の番号と本文を覚え、ファイルが変わったら近くの同じ本文の行へ移る。行は 1 から数える。ファイルが無い・行がファイルの外・画像・動画・PDF・一言が無いときはエラー（終了コード 1）
 
-第 1 引数が `diff` / `exec` / `command-end` / `point` / `tour` / `mark` / `skill` のときはサブコマンドとして扱います。同名のファイルは `./diff` のように書きます。
+第 1 引数が `diff` / `exec` / `point` / `tour` / `mark` / `skill` のときはサブコマンドとして扱います。同名のファイルは `./diff` のように書きます。
 
 `shj skill install [書き出し先]` は、このコマンドの使い方を書いたスキル（`SKILL.md`）を書き出します。書き出し先を省略すると `~/.claude/skills/shijimi/` に書きます。
 
@@ -434,7 +422,7 @@ shijimi のターミナルパネルで `claude` を起動すると、環境変�
 
 - 初回は、shijimi のペインの真下（`herdr pane split`）にワークスペースの root でペインを作り、`SHIJIMI_SOCKET` と IDE 連携の環境変数を渡して、焦点を移します。2 回目以降は同じペインを再表示し、終わっていたら新しく作ります。もう一度キーを押すと隠れ（shijimi のペインをズーム）、ペインの中で `shj exec ":sh hide"` を実行しても隠れます。ペインが出ているときは、そのキーで焦点も移ります。戻るには herdr のキー（既定は `Ctrl+B` `k`）を使います。
 - `:sh <コマンド>` はペインでコマンドを実行します。`Space a` はペインに文脈を Enter 無しで貼ります（IDE 連携がつながっているときの `at_mentioned` は今のままです）。
-- ペインのシェル（zsh、bash）は、終了コードを `shj command-end <終了コード>` で知らせるので、失敗したコマンドを調べる提案は今までどおり出ます。ペインは `exit` か herdr の `Ctrl+B x` で終わり、shijimi は終了時に自分が作ったペインを閉じます。
+- ペインは `exit` か herdr の `Ctrl+B x` で終わり、shijimi は終了時に自分が作ったペインを閉じます。
 - ペインの画面・スクロール・マウスでのコピー・OSC 52 は herdr のもので、shijimi 自身のキー（`Ctrl+Q`・``Ctrl+` ``）はペインの中では効きません。
 
 tmux 3.1 以降（`TMUX` あり）でも同じように動きます。ペインは shijimi のペイン（`TMUX_PANE`）の下に `tmux split-window -v -l 30%` で作り、環境変数は `-e` で渡します。隠す・出すは shijimi のペインのズーム（`resize-pane -Z`）で、文字は `send-keys` で送り、shijimi の終了時に `kill-pane` で閉じます。ペインから戻るには tmux 自身のキー（プレフィックスのあと矢印キー）を使います。shijimi は tmux のキーを設定しません。

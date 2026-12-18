@@ -77,7 +77,7 @@ func (a *App) resizePreviewBy(deltaPct int) {
 
 // ResetPanes puts the borders back where they start.
 func (a *App) ResetPanes() {
-	a.sideWPref, a.panelHPref, a.previewPct, a.agentWPref, a.diffLeftPct, a.explorerPct = 0, 0, 0, 0, 0, 0
+	a.sideWPref, a.panelHPref, a.previewPct, a.diffLeftPct, a.explorerPct = 0, 0, 0, 0, 0
 	a.pushLayout()
 	a.FollowCursor()
 }
@@ -120,13 +120,6 @@ func (a *App) keyBorder(l layout, across bool) core.ResizeTarget {
 		if b := a.editorBorder(a.CurText()); b != core.ResizeNone {
 			return b
 		}
-		if l.agentW > 0 {
-			return core.ResizeAgent
-		}
-	case a.FocusIs(core.FocusAgent):
-		if l.agentW > 0 {
-			return core.ResizeAgent
-		}
 	}
 	return core.ResizeSide
 }
@@ -168,12 +161,6 @@ func (a *App) moveBorder(l layout, target core.ResizeTarget, d int) {
 		a.ResizeSide(d)
 	case core.ResizeTerm:
 		a.ResizeTerm(-d)
-	case core.ResizeAgent:
-		a.agentWPref = a.AgentWidth() - d
-		a.pushLayout()
-		a.agentWPref = a.AgentWidth()
-		a.pushLayout()
-		a.FollowCursor()
 	case core.ResizeDiff:
 		if avail := l.rightW - 2; avail > 0 {
 			a.diffLeftPct = core.Clamp(pctToward(a.dvGeom(l).LeftW+d, avail, d), 1, 99)
@@ -253,11 +240,6 @@ func (a *App) dragResize(l layout, x, y int) {
 	case core.ResizeTerm:
 		a.panelHPref = l.statusY - y
 		a.panelHPref = a.panelHeight()
-	case core.ResizeAgent:
-		a.agentWPref = a.w - x - 1
-		a.pushLayout()
-		a.agentWPref = a.AgentWidth()
-		a.pushLayout()
 	case core.ResizeExplorer:
 		if body := a.BodyH(); body > 0 {
 			a.explorerPct = core.Clamp(((y-l.top)*100+body-1)/body, 1, 99)

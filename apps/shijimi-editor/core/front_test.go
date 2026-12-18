@@ -13,22 +13,22 @@ import (
 // under it), with no terminal behind it. What draws it in the program is
 // ui/tui.App; its layout is tested there.
 type testFront struct {
-	c                 *Core
-	w, h              int
-	side, term, agent bool
-	resize            bool
-	clip              string
-	selCopied         int
-	urls              []string
-	exited            bool
-	termKeys          []Key
-	termRuns          []string
-	termPasted        []string
-	termFocused       bool
-	termClosed        bool
-	termToggled       int
-	inPane            bool   // the terminal is a pane outside the UI (Layout.TermInPane)
-	termShows         string // what ShowTerm was last told while inPane
+	c           *Core
+	w, h        int
+	side, term  bool
+	resize      bool
+	clip        string
+	selCopied   int
+	urls        []string
+	exited      bool
+	termKeys    []Key
+	termRuns    []string
+	termPasted  []string
+	termFocused bool
+	termClosed  bool
+	termToggled int
+	inPane      bool   // the terminal is a pane outside the UI (Layout.TermInPane)
+	termShows   string // what ShowTerm was last told while inPane
 }
 
 // testFront is also the Port, recording what the core asks of the UI.
@@ -45,7 +45,6 @@ func (f *testFront) ShowTerm(on bool) {
 	f.term = on
 	f.push()
 }
-func (f *testFront) ShowAgent(on bool)       { f.agent = on; f.push() }
 func (f *testFront) DragBorder(ResizeTarget) {}
 
 func (f *testFront) TermFocus(on bool)         { f.termFocused = on }
@@ -54,7 +53,6 @@ func (f *testFront) TermToggle()               { f.termToggled++ }
 func (f *testFront) TermRun(line string)       { f.termRuns = append(f.termRuns, line) }
 func (f *testFront) TermPaste(s string)        { f.termPasted = append(f.termPasted, s) }
 func (f *testFront) TermClose()                { f.termClosed = true }
-func (f *testFront) CommandEnded(int)          {}
 func (f *testFront) ImageClosed(uint32)        {}
 func (f *testFront) StartResize()              { f.resize = true; f.push() }
 func (f *testFront) ResizeKey(string)          {}
@@ -89,7 +87,7 @@ func (f *testFront) push() {
 	if f.c == nil {
 		return
 	}
-	f.c.SetLayout(Layout{SideShown: f.side, TermShown: f.term, AgentOpen: f.agent, ResizeMode: f.resize, TermInPane: f.inPane})
+	f.c.SetLayout(Layout{SideShown: f.side, TermShown: f.term, ResizeMode: f.resize, TermInPane: f.inPane})
 	if f.w > 0 {
 		f.c.SetSizes(f.sizes())
 	}

@@ -32,13 +32,13 @@ func TestSingleOpensOnlyThatFile(t *testing.T) {
 	if len(a.Tabs) != 1 || a.Tabs[0].Path() != p {
 		t.Fatalf("tabs = %d", len(a.Tabs))
 	}
-	if a.showSide || a.showAgent || a.Focus != core.FocusEditor || a.GitTop != "" {
-		t.Fatalf("side=%v agent=%v focus=%v", a.showSide, a.showAgent, a.Focus)
+	if a.showSide || a.Focus != core.FocusEditor || a.GitTop != "" {
+		t.Fatalf("side=%v focus=%v", a.showSide, a.Focus)
 	}
 	if a.Tabs[0].Lang != nil {
 		t.Fatal("language server attached")
 	}
-	if l := a.layout(); l.sideW != 0 || l.agentW != 0 {
+	if l := a.layout(); l.sideW != 0 {
 		t.Fatalf("layout = %+v", l)
 	}
 	a.render()
@@ -53,7 +53,7 @@ func TestSingleBlocksOtherViews(t *testing.T) {
 		a.Mode = mode
 		for _, k := range keys {
 			a.HandleKey(k)
-			if a.Pal.Open || a.showSide || a.showTerm || a.Gd.On || a.showAgent || len(a.Tabs) != 1 || a.Focus != core.FocusEditor {
+			if a.Pal.Open || a.showSide || a.showTerm || a.Gd.On || len(a.Tabs) != 1 || a.Focus != core.FocusEditor {
 				t.Fatalf("mode=%v %s opened something", mode, k)
 			}
 		}
@@ -62,9 +62,9 @@ func TestSingleBlocksOtherViews(t *testing.T) {
 		}
 	}
 	a, _ := newSingleApp(t, "a.txt", "hello\n")
-	for _, c := range []string{"tree", "sh", "gd", "grep x", "agent", "e other.txt", "new"} {
+	for _, c := range []string{"tree", "sh", "gd", "grep x", "e other.txt", "new"} {
 		a.ExecCommand(c)
-		if a.Pal.Open || a.showSide || a.showTerm || a.Gd.On || a.showAgent || a.Search.Open || len(a.Tabs) != 1 {
+		if a.Pal.Open || a.showSide || a.showTerm || a.Gd.On || a.Search.Open || len(a.Tabs) != 1 {
 			t.Fatalf(":%s opened something", c)
 		}
 	}

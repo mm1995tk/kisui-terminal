@@ -52,13 +52,6 @@ func (a *Core) handleCtl(m CtlRequest) []Effect {
 		cmd = a.SetFocus(FocusEditor)
 	case "exec":
 		resp, cmd = a.ctlExec(m.Req.Line)
-	case "command-end":
-		if code, err := strconv.Atoi(strings.TrimSpace(m.Req.Line)); err != nil {
-			resp = CtlResponse{Error: msg.T("ctl.usage.commandend")}
-		} else {
-			a.port.CommandEnded(code)
-			resp = CtlResponse{OK: true}
-		}
 	case "changes-key":
 		resp, cmd = a.ctlChangesKey(m.Req.Line)
 	case "point":

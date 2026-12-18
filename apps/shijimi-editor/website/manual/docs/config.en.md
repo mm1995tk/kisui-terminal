@@ -16,7 +16,6 @@ They are loaded in the following order. Later ones take precedence.
 - Write everything else in `config.toml` (this page).
 - Run `:config-reload` while running to reload them.
 - If a file has a mistake, shijimi-editor does not start. Keys it does not know are only a warning ([If a file has a mistake](#if-a-file-has-a-mistake)).
-- `[agent]` is read only from the user's own `config.toml` and `config.local.toml` (in `~/.config/shijimi-editor/`, or the nightly build's directory below) ([AI agent integration](agent.md)).
 - The commands the editor runs are also read only from the user's own folder: `command`, `args` and `environment` of a `[language-server.*]`, `formatter` of a `[[language]]` ([LSP](lsp.md)), and `editor.mermaid-command` ([Preview](preview.md)). A project can still choose which language servers a language uses (`language-servers`) and set a server's `config`.
 - `[pr.hosts]` (the kind of server a host of pull requests is, which chooses the command that runs) is also read only from the user's own folder ([Diff mode](review.md#gitlab-merge-requests)).
 - `config.nix` and `languages.nix` are not read. Write the settings in TOML (with home-manager, in `settings` and `languages`; [Nix and home-manager](nix.md)).
@@ -34,10 +33,10 @@ They are loaded in the following order. Later ones take precedence.
 
 Each file is laid over what was read before it, in the same way for a `.local` file and for the next folder:
 
-- A table (`[editor]`, `[search]`, `[keys.normal]`, ...) is merged key by key: a key you do not write keeps its value. `environment` (of `[agent]` and of a language server) is the exception: it is replaced as a whole.
+- A table (`[editor]`, `[search]`, `[keys.normal]`, ...) is merged key by key: a key you do not write keeps its value. `environment` of a language server is the exception: it is replaced as a whole.
 - Any other value, an array included (`search.exclude`, `args`, `file-types`, ...), is replaced as a whole.
 - In `languages.toml`, a `[language-server.<name>]` and a `[[language]]` with the same `name` are merged key by key; a server's `config` is merged table by table.
-- What is read only from the user's own folder (`[agent]`, `[keys]`, and the commands above) is also read from `~/.config/shijimi-editor/config.local.toml`, and is a mistake in the project's `.shijimi-editor/config.local.toml`.
+- What is read only from the user's own folder (`[keys]`, `[pr]`, and the commands above) is also read from `~/.config/shijimi-editor/config.local.toml`, and is a mistake in the project's `.shijimi-editor/config.local.toml`.
 
 ## Trusting a folder
 
@@ -52,7 +51,7 @@ In Restricted Mode, the status line says `Restricted Mode`, and:
 - the project's `.shijimi-editor/` is not read (also by `:config-reload`);
 - the git the editor runs (the file list, the status, diff mode) uses none of the commands of the repository's config, and runs none of its hooks;
 - git that changes the repository or talks to a remote (checkout, switch, stash, pull, fetch, and so on) does not run.
-- Of the other commands the editor runs, only what a fixed list allows runs: of `gh`, the list and the lookup of pull requests and the requests for their reviews (not `gh pr checkout`); of `tea`, the requests to the API of the server of `origin` (`tea api --remote origin`). `glab` does not run at all until you trust the folder, so the merge requests of GitLab are not shown, also in the suggestions panel. A command not on the list does not run.
+- Of the other commands the editor runs, only what a fixed list allows runs: of `gh`, the list and the lookup of pull requests and the requests for their reviews (not `gh pr checkout`); of `tea`, the requests to the API of the server of `origin` (`tea api --remote origin`). `glab` does not run at all until you trust the folder, so the merge requests of GitLab are not shown. A command not on the list does not run.
 
 Editing, saving, searching and the terminal work as usual. Unlike Restricted Mode of VS Code, the language servers and formatters of your own settings still run, and they may run code of the project (a build script, a configuration file written in JavaScript). What your own git config (`~/.gitconfig`) names is not a reason to ask. A folder with nothing to restrict opens without asking (until you trust it, the git the editor runs in it only reads, as in Restricted Mode, git that changes the repository or talks to a remote does not run, and project settings made later ask before they are read; opening the review of a pull request asks whether to trust the folder before the pull request is fetched, and `:trust` asks whether to trust the folder), and single-file mode (`shj main.go`) opens an untrusted folder in Restricted Mode without asking.
 
@@ -71,7 +70,7 @@ These are mistakes:
 
 - TOML syntax errors.
 - Values of the wrong type, such as a string where a number goes, and values that are not allowed (`ui-language`, `[terminal]` `multiplexer`, `timeout` of 0 or less). A setting that has a fixed list of values also stops on a value that a newer version added, because this version cannot use it: the message says "is not valid, or this version of shijimi-editor cannot use it".
-- `[agent]`, `[keys]` and `[pr]` in a project's `.shijimi-editor/config.toml` or `config.local.toml`, and the commands the editor runs (`command`, `args` and `environment` of a language server, `formatter`, `editor.mermaid-command`) in any file of a project's `.shijimi-editor/`, because they are read only from the user's own directory.
+- `[keys]` and `[pr]` in a project's `.shijimi-editor/config.toml` or `config.local.toml`, and the commands the editor runs (`command`, `args` and `environment` of a language server, `formatter`, `editor.mermaid-command`) in any file of a project's `.shijimi-editor/`, because they are read only from the user's own directory.
 
 Older versions ignored these mistakes in silence. After an update, a file that used to start the editor may stop it; fix what the message points at.
 
@@ -143,11 +142,6 @@ multiplexer = "auto"      # "auto" / "herdr" / "tmux" / "zellij" / "cmux" / "gui
 
 
 # Effective only in ~/.config/shijimi-editor/config.toml
-[agent]
-command = "claude-agent-acp"
-args = []
-
-# Effective only in ~/.config/shijimi-editor/config.toml
 [pr.hosts]
 "git.example.com" = "gitlab"  # the host name of a GitLab server of your own
 "code.example.com" = "forgejo"  # of a Forgejo server of your own ("gitea" for Gitea)
@@ -158,7 +152,7 @@ args = []
 | Option | Description | Details |
 | --- | --- | --- |
 | `theme` | Theme | "Themes" on this page |
-| `ui-language` | Language of the UI text (status line, command palette, suggestions panel, errors, `shj --help`). `en` (English, default) or `ja` (Japanese). It is not chosen from environment variables such as `LANG`. Other values are ignored and English is used. `:config-reload` switches it. Names of operations (the Space menu, the `?` lists, the command palette, key hints, the headings of windows) stay in English in Japanese too | — |
+| `ui-language` | Language of the UI text (status line, command palette, errors, `shj --help`). `en` (English, default) or `ja` (Japanese). It is not chosen from environment variables such as `LANG`. Other values are ignored and English is used. `:config-reload` switches it. Names of operations (the Space menu, the `?` lists, the command palette, key hints, the headings of windows) stay in English in Japanese too | — |
 | `editor.line-number` | How line numbers are shown. `absolute` or `relative`. `\` shows the other way | — |
 | `editor.file-icons` | Icons in the file tree and the title row | [Files and search](files.md) |
 | `editor.mermaid-command` | Command that converts mermaid to PNG | [Preview](preview.md) |
@@ -170,7 +164,6 @@ args = []
 | `formatter` in `[[language]]` | The formatter command that `:fmt` runs (languages.toml) | [LSP](lsp.md) |
 | `search.exclude` / `search.include` | Exclude / include for project-wide search | [Files and search](files.md) |
 | `[keys.normal]` `[keys.insert]` `[keys.select]` | Remap keys in Helix mode (only in `~/.config/shijimi-editor/`) | [Editing (Helix mode)](editing-helix.md#remapping-keys) |
-| `agent.command` / `agent.args` / `agent.environment` | The ACP agent used by the suggestions panel | [AI agent integration](agent.md) |
 | `[pr.hosts]` | The kind of server a host of pull requests is: `"gitlab"`, `"forgejo"`, `"gitea"` or `"github"` for a host name of the URL of `origin` (`~/.config/shijimi-editor/` only). Of the hosts not written here, `gitlab.com` is GitLab, `codeberg.org` is Forgejo and `gitea.com` is Gitea, and the others are GitHub | [Diff mode](review.md#gitlab-merge-requests) ([Forgejo and Gitea](review.md#forgejo-and-gitea-pull-requests)) |
 
 ## Themes

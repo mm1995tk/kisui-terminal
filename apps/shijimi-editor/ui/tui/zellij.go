@@ -203,21 +203,6 @@ func (z *zellijBackend) send(id, text string, enter bool) error {
 	return err
 }
 
-func (z *zellijBackend) tail(id string, n int) []string {
-	out, err := z.do(append([]string{"dump-screen"}, paneArg(id)...)...)
-	if err != nil {
-		return nil
-	}
-	// The screen is padded with empty lines below the cursor.
-	lines := strings.Split(strings.TrimRight(string(out), " \t\n"), "\n")
-	if len(lines) > n {
-		lines = lines[len(lines)-n:]
-	}
-	return lines
-}
-
 func (z *zellijBackend) close(id string) {
 	_, _ = z.do(append([]string{"close-pane"}, paneArg(id)...)...)
 }
-
-func (*zellijBackend) shellEnv(sh, exe string) []string { return muxShellIntegration(sh, exe) }

@@ -126,9 +126,6 @@ func TestRestrictedGlab(t *testing.T) {
 		if _, err := branchPRs(root, "feature"); !errors.Is(err, errRestricted) {
 			t.Errorf("mode %d: the branch's: err = %v", mode, err)
 		}
-		if p := probeRepoState(root, repoProbe{}, true); p.prKnown {
-			t.Errorf("mode %d: the suggestions know the merge requests: %+v", mode, p)
-		}
 		if _, err := viewPR(root, 0); !errors.Is(err, errRestricted) {
 			t.Errorf("mode %d: view: err = %v", mode, err)
 		}

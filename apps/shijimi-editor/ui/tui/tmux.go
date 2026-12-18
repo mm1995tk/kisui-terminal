@@ -6,7 +6,6 @@ import (
 	"errors"
 	"os"
 	"os/exec"
-	"strconv"
 	"strings"
 	"time"
 
@@ -165,19 +164,4 @@ func (t *tmuxBackend) send(id, text string, enter bool) error {
 	return err
 }
 
-func (t *tmuxBackend) tail(id string, n int) []string {
-	out, err := t.do("capture-pane", "-p", "-J", "-t", id, "-S", "-"+strconv.Itoa(n))
-	if err != nil {
-		return nil
-	}
-	// The screen is padded with empty lines below the cursor.
-	lines := strings.Split(strings.TrimRight(string(out), " \t\n"), "\n")
-	if len(lines) > n {
-		lines = lines[len(lines)-n:]
-	}
-	return lines
-}
-
 func (t *tmuxBackend) close(id string) { _, _ = t.do("kill-pane", "-t", id) }
-
-func (*tmuxBackend) shellEnv(sh, exe string) []string { return muxShellIntegration(sh, exe) }

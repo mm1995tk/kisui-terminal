@@ -36,15 +36,13 @@ type App struct {
 	explorerPct int // file tree share of the diff mode sidebar; 0 = 7/10
 	resizeMode  bool
 	resizing    core.ResizeTarget // border being dragged with the mouse
-	showAgent   bool
-	agentWPref  int         // panel width picked by the user (0 = automatic)
-	capture     core.Region // the region a held pointer button is captured by (see locate)
-	lastClick   click       // the previous left press (see clicks in inputtea.go)
-	dragButton  bool        // the terminal has said which button a drag holds (see locate)
-	wheelAxis   wheelLock   // the axis the current wheel gesture is locked to (see wheellock.go)
-	askReleases bool        // key releases were asked for in the last View
-	quitting    bool        // tea.Quit was returned (see exit)
-	later       []tea.Cmd   // work the core asked for through the Port, started by the next effectCmd
+	capture     core.Region       // the region a held pointer button is captured by (see locate)
+	lastClick   click             // the previous left press (see clicks in inputtea.go)
+	dragButton  bool              // the terminal has said which button a drag holds (see locate)
+	wheelAxis   wheelLock         // the axis the current wheel gesture is locked to (see wheellock.go)
+	askReleases bool              // key releases were asked for in the last View
+	quitting    bool              // tea.Quit was returned (see exit)
+	later       []tea.Cmd         // work the core asked for through the Port, started by the next effectCmd
 
 	fileReport   func(ctl.PrimaryFile) // SetFileReporter
 	reportedFile ctl.PrimaryFile       // what fileReport was last called with
@@ -66,7 +64,7 @@ func New(dir, file string, b core.Build) (*App, error) {
 }
 
 // NewSingle creates the app in single-file mode: only file is edited, with no
-// file tree, language server, terminal, diff mode or agent panel, and the app
+// file tree, language server, terminal or diff mode, and the app
 // ends when the file is closed. A file that does not exist opens as an empty
 // buffer, which creates the file when saved. It is meant for $EDITOR.
 func NewSingle(file string, b core.Build) (*App, error) {
@@ -86,5 +84,4 @@ func NewSingle(file string, b core.Build) (*App, error) {
 func (a *App) Close() {
 	a.Core.Close()
 	a.muxClose()
-	removeMuxShellIntegration()
 }

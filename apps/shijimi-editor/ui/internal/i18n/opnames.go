@@ -34,7 +34,6 @@ var operationNamePrefixes = []string{
 	"areakey.",      // the `?` lists of the places
 	"cmd.",          // the command palette: the names and the keys beside them
 	"gd.bar.",       // the key hints of diff mode
-	"panel.hint.",   // the key hints of the suggestions panel
 	"rv.hint.",      // the key hints of a review card and of its input
 	"search.opt.",   // the toggles of the search window
 	"trust.choice.", // the answers to the question whether to trust the folder
@@ -88,10 +87,6 @@ var operationNameKeys = []string{
 	// the headings of windows that carry their key hints
 	"ctx.title",
 	"idep.title",
-	// the suggestions panel
-	"panel.agent",
-	"panel.suggestions",
-	"panel.permkeys",
 	// key hints and buttons
 	"title.copy",
 	"title.copied",

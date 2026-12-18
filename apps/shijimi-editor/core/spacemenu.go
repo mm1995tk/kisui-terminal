@@ -124,7 +124,6 @@ func buildSpaceTree() []keyNode {
 		{key: "t", label: "app.pane.terminal", ex: "sh", when: inFull | notSingle, run: (*Core).ToggleTerm},
 		{key: "m", label: "space.preview", ex: "preview", when: inFull, run: (*Core).TogglePreview},
 		{key: "a", label: "space.sendagent", cmd: "send_to_agent", when: inFull | notSingle, run: (*Core).SendContext},
-		{key: "i", label: "app.pane.suggest", ex: "agent", when: inFull | notSingle, run: (*Core).toggleAgentPanel},
 		{key: "y", label: "space.copy", cmd: "yank_to_clipboard", when: inFull | textTab, run: (*Core).copySystem},
 		{key: "p", label: "space.pasteafter", cmd: "paste_clipboard_after", when: textTab, run: func(a *Core) []Effect { return a.pasteSystem(true) }},
 		{key: "P", label: "space.pastebefore", cmd: "paste_clipboard_before", when: textTab, run: func(a *Core) []Effect { return a.pasteSystem(false) }},

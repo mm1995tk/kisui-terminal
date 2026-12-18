@@ -17,9 +17,6 @@ type Sizes struct {
 	TextCols int
 	// DiffBaseCols is the width of the base side of a split diff.
 	DiffBaseCols int
-	// SuggestionsShown is whether the suggestion panel is open, in which case
-	// the status line leaves the suggestion count to it.
-	SuggestionsShown bool
 }
 
 func (Sizes) input() {}
@@ -50,9 +47,6 @@ func (a *Core) DiffBaseCols() int { return a.sizes.DiffBaseCols }
 
 // EditorCols is the width of the editor area, which a split divides.
 func (a *Core) EditorCols() int { return a.sizes.EditorCols }
-
-// SuggestionsShown reports whether the suggestion panel is open.
-func (a *Core) SuggestionsShown() bool { return a.sizes.SuggestionsShown }
 
 // Sizes is the sizes the core last was given.
 func (a *Core) Sizes() Sizes { return a.sizes }

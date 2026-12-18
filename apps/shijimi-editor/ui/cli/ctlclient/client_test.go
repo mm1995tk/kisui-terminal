@@ -14,7 +14,7 @@ import (
 )
 
 func TestIsSubcommand(t *testing.T) {
-	for _, s := range []string{"diff", "exec", "command-end", "point", "tour", "skill"} {
+	for _, s := range []string{"diff", "exec", "point", "tour", "skill"} {
 		if !IsSubcommand(s) {
 			t.Errorf("%s should be a subcommand", s)
 		}

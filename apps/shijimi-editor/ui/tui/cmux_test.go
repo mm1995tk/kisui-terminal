@@ -195,24 +195,6 @@ func TestCmuxOnlyOnMacInCmux(t *testing.T) {
 	}
 }
 
-func TestCmuxCommandEnd(t *testing.T) {
-	cmuxEnv(t)
-	a, _ := cmuxApp(t)
-	a.mux.id = "S2"
-	a.resolveMux()
-	a.CommandEnded(1)
-	if len(a.Sg.Fails) != 1 || a.Sg.Fails[0].Code != 1 {
-		t.Fatalf("fails: %+v", a.Sg.Fails)
-	}
-	if out := a.Sg.Fails[0].Output; len(out) == 0 || out[len(out)-1] != "make: *** error" {
-		t.Fatalf("output: %q", out)
-	}
-	a.CommandEnded(0)
-	if len(a.Sg.Fails) != 0 {
-		t.Fatalf("success must clear: %+v", a.Sg.Fails)
-	}
-}
-
 func TestCmuxAutoFollowsParents(t *testing.T) {
 	cmuxEnv(t)
 	a, _ := cmuxApp(t)

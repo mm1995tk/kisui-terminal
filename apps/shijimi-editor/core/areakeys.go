@@ -8,8 +8,8 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
-// The keys of a place (the file tree, CHANGES, a review card, the suggestion
-// panel, an agent's proposed change, the search window) work only while that
+// The keys of a place (the file tree, CHANGES, a review card, an agent's
+// proposed change, the search window) work only while that
 // place has them. Each place has one table of keyNode, the same rows as the
 // Space tree: the keys it accepts and its `?` list both come from that table,
 // so a row added here is listed and works, and a key that is not here is not
@@ -23,7 +23,6 @@ const (
 	AreaTree          // the file tree
 	AreaChanges       // CHANGES in diff mode
 	AreaCard          // a review card
-	AreaSuggest       // the suggestion panel
 	AreaProposal      // a change an agent proposes
 	AreaSearch        // the search window (no `?` list: it shows its keys at its foot)
 	AreaTour          // a tour (shj tour), while the editor has the keys in Normal mode
@@ -31,7 +30,7 @@ const (
 
 // Areas is every place with its own keys.
 func Areas() []Area {
-	return []Area{AreaTree, AreaChanges, AreaCard, AreaSuggest, AreaProposal, AreaSearch, AreaTour}
+	return []Area{AreaTree, AreaChanges, AreaCard, AreaProposal, AreaSearch, AreaTour}
 }
 
 // areaTable is the table of a place: the heading of its `?` list and its rows.
@@ -63,7 +62,6 @@ func buildAreaTables() map[Area]areaTable {
 		AreaTree:     treeTable(),
 		AreaChanges:  changesTable(),
 		AreaCard:     cardTable(),
-		AreaSuggest:  suggestTable(),
 		AreaProposal: proposalTable(),
 		AreaSearch:   searchTable(),
 		AreaTour:     tourTable(),
@@ -150,32 +148,6 @@ func cardTable() areaTable {
 		{key: "s", label: "areakey.card.apply", ok: func(a *Core) bool { return !pending(a) && suggestion(a.Card.Thread) != nil }, run: func(a *Core) []Effect { return a.applySuggestion(a.Card) }},
 		{key: "esc", also: []string{"q"}, label: "areakey.card.close", run: func(a *Core) []Effect { a.Card = nil; return nil }},
 		helpRow(AreaCard),
-	}}
-}
-
-// suggestTable is the table of the suggestion panel.
-func suggestTable() areaTable {
-	hasSuggestions := func(a *Core) bool { return len(a.Suggestions()) > 0 }
-	hasPerms := func(a *Core) bool { return len(a.Ag.Perms) > 0 }
-	return areaTable{title: "areakey.suggest.title", rows: []keyNode{
-		{key: "j", also: []string{"down"}, label: "areakey.suggest.next", ok: hasSuggestions, run: func(a *Core) []Effect {
-			a.Sg.Sel = Clamp(a.Sg.Sel+1, 0, max(0, len(a.Suggestions())-1))
-			return nil
-		}},
-		{key: "k", also: []string{"up"}, label: "areakey.suggest.prev", ok: hasSuggestions, run: func(a *Core) []Effect {
-			a.Sg.Sel = Clamp(a.Sg.Sel-1, 0, max(0, len(a.Suggestions())-1))
-			return nil
-		}},
-		{key: "enter", label: "areakey.suggest.run", ok: hasSuggestions, run: (*Core).runSuggestion},
-		{key: "x", label: "areakey.suggest.dismiss", ok: hasSuggestions, run: func(a *Core) []Effect { a.dismissSuggestion(); return nil }},
-		{key: "y", label: "areakey.suggest.allow", ok: hasPerms, run: func(a *Core) []Effect { a.AnswerPermission(true); return nil }},
-		{key: "n", label: "areakey.suggest.deny", ok: hasPerms, run: func(a *Core) []Effect { a.AnswerPermission(false); return nil }},
-		{key: "c", label: "areakey.suggest.cancel", run: func(a *Core) []Effect { a.cancelAgent(); return nil }},
-		{key: "ctrl+u", also: []string{"pgup"}, label: "areakey.suggest.older", run: func(a *Core) []Effect { a.Ag.Scroll += 10; return nil }},
-		{key: "ctrl+d", also: []string{"pgdown"}, label: "areakey.suggest.newer", run: func(a *Core) []Effect { a.Ag.Scroll = max(0, a.Ag.Scroll-10); return nil }},
-		{key: "G", also: []string{"end"}, label: "areakey.suggest.latest", run: func(a *Core) []Effect { a.Ag.Scroll = 0; return nil }},
-		{key: "esc", also: []string{"tab"}, label: "areakey.toeditor", run: (*Core).leaveAgentPanel},
-		spaceRow, cmdlineRow, helpRow(AreaSuggest),
 	}}
 }
 
@@ -291,8 +263,6 @@ func (a *Core) activeArea() Area {
 		return AreaTree
 	case FocusChanges:
 		return AreaChanges
-	case FocusAgent:
-		return AreaSuggest
 	}
 	if a.tourHasKeys() {
 		return AreaTour

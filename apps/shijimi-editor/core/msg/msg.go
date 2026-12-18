@@ -1,5 +1,5 @@
 // Package msg carries a user-visible message as data: an i18n key and the
-// values to fill into it. The core and its parts (buffer, lsp, acp, proxy)
+// values to fill into it. The core and its parts (buffer, lsp, proxy)
 // build Msg values and never translate them; a UI turns one into text with
 // i18n.Text, in the language it has selected. This is the same idea as sending
 // a theme colour by name.

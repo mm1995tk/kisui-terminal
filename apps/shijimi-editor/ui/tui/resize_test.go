@@ -272,28 +272,13 @@ func TestResizeKeysEditorBorders(t *testing.T) {
 		t.Fatalf("side %d -> %d", side, got)
 	}
 
-	// the suggestions panel: its left edge
-	a.showAgent = true
-	a.pushLayout()
-	agent := a.layout().agentW
-	if agent == 0 {
-		t.Fatal("panel not shown")
-	}
-	press(a, "h")
-	if got := a.layout().agentW; got != agent+resizeStep {
-		t.Fatalf("panel %d -> %d", agent, got)
-	}
-
-	// the Markdown preview comes before the panel
+	// the Markdown preview: its left edge
 	a.CurText().Preview = core.PreviewSplit
 	l := a.layout()
 	edit := a.editW(a.CurText(), l)
 	press(a, "l")
 	if got := a.editW(a.CurText(), a.layout()); got <= edit {
 		t.Fatalf("editor %d -> %d", edit, got)
-	}
-	if got := a.layout().agentW; got != agent+resizeStep {
-		t.Fatalf("panel moved: %d", got)
 	}
 }
 
@@ -311,8 +296,8 @@ func TestResizeBorderLit(t *testing.T) {
 
 	a.StartResize()
 	l := a.layout()
-	if !a.borderLit(l, core.ResizeSide) || !a.borderLit(l, core.ResizeTerm) || a.borderLit(l, core.ResizeAgent) {
-		t.Fatalf("lit: side %v term %v agent %v", a.borderLit(l, core.ResizeSide), a.borderLit(l, core.ResizeTerm), a.borderLit(l, core.ResizeAgent))
+	if !a.borderLit(l, core.ResizeSide) || !a.borderLit(l, core.ResizeTerm) {
+		t.Fatalf("lit: side %v term %v", a.borderLit(l, core.ResizeSide), a.borderLit(l, core.ResizeTerm))
 	}
 	if f := frame(); !strings.Contains(f, sideLit) || !strings.Contains(f, termLit) {
 		t.Fatal("the borders being moved are not lit")

@@ -6,9 +6,9 @@ import "testing"
 // makes the scroll follow the cursor again.
 func TestSizesInput(t *testing.T) {
 	a := newApp(t.TempDir(), "")
-	a.Update(Sizes{ScreenW: 80, ScreenH: 24, EditRows: 20, EditorCols: 60, TextCols: 58, DiffBaseCols: 29, SuggestionsShown: true})
+	a.Update(Sizes{ScreenW: 80, ScreenH: 24, EditRows: 20, EditorCols: 60, TextCols: 58, DiffBaseCols: 29})
 	if a.ScreenW() != 80 || a.ScreenH() != 24 || a.EditRows() != 20 || a.EditorCols() != 60 ||
-		a.TextCols() != 58 || a.DiffBaseCols() != 29 || !a.SuggestionsShown() {
+		a.TextCols() != 58 || a.DiffBaseCols() != 29 {
 		t.Fatalf("sizes not taken: %+v", a.sizes)
 	}
 	a.Follow = false
