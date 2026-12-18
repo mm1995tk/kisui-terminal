@@ -64,6 +64,10 @@ updates:
       - dependency-name: tauri
       - dependency-name: tauri-build
       - dependency-name: tauri-plugin-clipboard-manager
+      # Linux 側の favicon（favicon.rs）が使う crate。webkit2gtk（=2.0.2）と wry が 1.x を使うので、それに合わせた固定。
+      # 2.x に上げると同じ crate が 2 つ並び、webkit2gtk が返す値の型と合わなくなって compile できない（#657）。
+      # tauri・wry の更新で webkit2gtk が上がるときに、webkit2gtk と一緒に手で上げる
+      - dependency-name: javascriptcore-rs
       # オーナー自身の crate。update-flake.yml が npm の coneko-term とそろえて毎日上げる
       - dependency-name: coneko-term
     groups:
