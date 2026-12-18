@@ -100,6 +100,10 @@ export function createWorkspaces(deps: {
   revealSidebar: () => void;
   /** ターミナルのタブ（マシンのワークスペース）を、プロキシ（#409）に通しているか（タブの行に札を出す） */
   proxiedTerm: (target: string, ws: WorkspaceId) => boolean;
+  /** ターミナルのタブで、ssh 先のプログラムがマイクで録っているか（#717。タブの行に札を出す）。渡さなければ、録っていない */
+  micTerm?: (target: string, ws: WorkspaceId) => boolean;
+  /** マシンに、マイクをいつも許しているか（#717。マシンのダイアログに出す）。渡さなければ、許していない */
+  micAlways?: (target: string) => boolean;
   /** タブを、Detached Window に出しているか（#614。タブの行に印を出す）。渡さなければ、出していない */
   detached?: (ref: TabRef) => boolean;
 }) {
@@ -483,6 +487,7 @@ export function createWorkspaces(deps: {
       colorOf: (t) => colors()[t] ?? MACHINE_COLORS[0],
       healthOf: (t) => health(states()[t]),
       proxiedTerm: deps.proxiedTerm,
+      micTerm: deps.micTerm,
       detached: deps.detached,
     }),
   );
@@ -706,6 +711,7 @@ export function createWorkspaces(deps: {
         granted[t] !== undefined && granted[t] > now
           ? grantRemainingText(granted[t], now)
           : undefined,
+      (t) => deps.micAlways?.(t) ?? false,
     );
   };
 

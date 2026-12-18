@@ -37,8 +37,9 @@ export interface HelloParams {
 /**
  * Window が session.hello の capabilities で知らせる印。
  * "window.run"：window.run（Window に頼む、Pane の中のコマンド。`kisui tab` など）を受けて、window.ran で答えられる。
+ * "mic"：mic.start（`kisui arecord`。#717）を受けて、mic.started・mic.data・mic.stopped で答えられる。
  */
-export const WINDOW_CAPABILITIES: readonly string[] = ["window.run"];
+export const WINDOW_CAPABILITIES: readonly string[] = ["window.run", "mic"];
 
 export interface HelloResult {
   protocol: ProtocolVersion;
@@ -961,6 +962,19 @@ export interface Notifications {
   /** `kisui update`（#94）。手元のアプリが新しい版を調べ直し、update.result で答える */
   "update.check": { id: string };
   /**
+   * `kisui arecord`（#717）。ターミナル pane（Terminal tab は workspaceId）のプログラム program が、Window の動く
+   * コンピュータのマイクで録りたい。Window は許すかを決めて mic.started で答え、許したら mic.data で音を送り続ける。
+   * program はターミナルの中のプログラムが決める名前（信じてよい名前ではない）
+   */
+  "mic.start": {
+    id: string;
+    pane: TermId;
+    workspaceId: WorkspaceId;
+    program?: string;
+  };
+  /** mic.start の録音をやめる（`kisui arecord` が止まった）。マイクを閉じる */
+  "mic.stop": { id: string };
+  /**
    * `kisui pane open`（#343）。GUI のワークスペース workspace（--new なら、その名前で新しく作る）の最後に、
    * このマシンのターミナルのタブを足し（workspace.create の argv・env・name）、pane.opened で答える。フォーカスは移さない
    */
@@ -1047,6 +1061,12 @@ export interface GuiNotifications {
   "term.ack": { termId: TermId; seq: number };
   /** update.check への答え（`kisui update` に渡る。serve の panecmd.UpdateResult） */
   "update.result": { id: string } & UpdateReport;
+  /** mic.start への答え。録り始めたら error 無し、断った・録れなければ理由 */
+  "mic.started": { id: string; error?: string };
+  /** 録った音（16kHz・16 bit・モノラルの raw、リトルエンディアンを base64 にしたもの） */
+  "mic.data": { id: string; data: string };
+  /** 録るのをやめた（マイクが使えなくなった・ユーザーが止めた） */
+  "mic.stopped": { id: string };
   /** pane.open への答え（`kisui pane open` に渡る）。作れたら termId、作れなければ error（そのまま kisui pane open が出す） */
   "pane.opened": { id: string } & PaneOpenReport;
   /** pane.relay への答え（`kisui pane … --machine` に渡る。serve の panecmd.Reply の形） */

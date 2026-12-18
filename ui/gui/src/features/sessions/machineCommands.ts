@@ -96,7 +96,10 @@ export function createMachineCommands(deps: {
   /** Dialog と同じ決まりで、行 row に action ができるかを確かめる。できなければ断る。 */
   function check(
     row: MachineRow,
-    action: Exclude<MachineAction, "add" | "newTab" | "grant" | "grantEnd">,
+    action: Exclude<
+      MachineAction,
+      "add" | "newTab" | "grant" | "grantEnd" | "micForget"
+    >,
   ): void {
     // hasWorkspace は newTab だけが見る
     const why = canDo(row, action, true);

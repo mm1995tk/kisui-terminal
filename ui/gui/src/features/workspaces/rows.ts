@@ -327,6 +327,8 @@ export interface TabItem {
   incognito: boolean;
   /** プロキシ（#409）に通しているタブか（通していれば true。題の前に札を出す） */
   proxied?: boolean;
+  /** ターミナルのタブで、ssh 先のプログラムが Window のマイクで録っているか（#717。録っている間 true。題の前に赤い札を出す） */
+  mic?: boolean;
   /** ブラウザのタブのページの favicon（#237。PNG の data: URL）。無ければ地球のアイコン */
   favicon?: string;
   /** ターミナルのタブ・DB のタブのマシン（札に出す。ブラウザのタブは undefined） */
@@ -376,6 +378,8 @@ export interface RowContext {
   healthOf: (target: string) => Health;
   /** ターミナルのタブ（マシンのワークスペース）を、プロキシ（#409）に通しているか。省くと、通していない */
   proxiedTerm?: (target: string, ws: WorkspaceId) => boolean;
+  /** ターミナルのタブで、マイクで録っているか（#717）。省くと、録っていない */
+  micTerm?: (target: string, ws: WorkspaceId) => boolean;
   /** タブを、Detached Window に出しているか（#614）。省くと、出していない */
   detached?: (ref: TabRef) => boolean;
 }
@@ -512,6 +516,7 @@ function termItem(r: TermRef, ctx: RowContext): TabItem {
     tip: tw?.folder ?? "",
     incognito: false,
     ...(ctx.proxiedTerm?.(r.target, r.ws) ? { proxied: true } : {}),
+    ...(ctx.micTerm?.(r.target, r.ws) ? { mic: true } : {}),
     machine: {
       name: ctx.labelOf(r.target),
       color: ctx.colorOf(r.target),

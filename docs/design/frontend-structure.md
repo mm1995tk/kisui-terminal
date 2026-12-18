@@ -132,6 +132,7 @@ index.tsx ──▶ ui ──▶ features ◀── infrastructure
 | Detached Window に置いた Terminal tab の中継 | `features/terminal/detachedRelay.ts` の `TermRelayOs`（Main Window の画面）・`DetachedTermOs`（Detached Window の画面） | `infrastructure/tauri/detachedTerm.ts` |
 | OS のクリップボード              | `features/clipboard/clipboardBridge.ts` の `ClipboardOs` | `infrastructure/tauri/clipboard.ts`    |
 | クリップボードの履歴・履歴の Dialog   | `features/clipboard/history.ts` の `ListClipboardHistory`・`ClipboardPopupOs` | `infrastructure/tauri/clipboardHistory.ts` |
+| マイク（ssh 先の `kisui arecord` に音を渡す。#717） | `features/mic/mic.ts` の `MicCapture` | `infrastructure/audio/microphone.ts` |
 | Workspace context の読み書き      | `features/workspace-context/store.ts` の `WorkspaceContextOs` | `infrastructure/tauri/workspaceContext.ts` |
 | ターミナルのファイル転送         | `features/file-transfer/transfer.ts` の `TransferOs`    | `infrastructure/tauri/transfer.ts`     |
 | OS の通知                        | `features/terminal/notify.ts` の `ShowOsNotification`   | `infrastructure/tauri/notify.ts`       |

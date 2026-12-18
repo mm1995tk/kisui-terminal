@@ -78,6 +78,8 @@ import {
   type DetachOs,
 } from "./workspaces/detach.ts";
 import { routePaneEvent } from "./workspaces/paneEvents.ts";
+import { band } from "./workspaces/rows.ts";
+import { createMic, type MicCapture } from "./mic/mic.ts";
 import {
   createRestoreDetached,
   type RestoreDetachedOs,
@@ -118,6 +120,8 @@ export interface FeaturePorts {
   dbConfig: DbConfigFiles;
   /** クリップボードの履歴（Dialog と `kisui clipboard history`。#517） */
   clipboardHistory: ListClipboardHistory;
+  /** マイク（ssh 先の `kisui arecord` に音を渡す。#717）。使えない環境では undefined */
+  mic?: MicCapture;
   /** Detached Window に置いた Terminal tab の中継（#609）。Tauri の無い所（テスト・Storybook）では渡さない（中継しない） */
   termRelay?: TermRelayOs;
   /** Detached Window に置いた Database tab の中継（#611）。Tauri の無い所（テスト・Storybook）では渡さない（中継しない） */
@@ -234,6 +238,8 @@ export function createFeatures(deps: {
             dbProposeCancel: (t, id) => db.cancelPropose(t, id),
             windowRun: (from, rq) => windowRun.run(from, rq),
             windowRunCancel: (from, id) => windowRun.cancel(from, id),
+            micStart: (t, ev, link) => mic.start(t, ev, link),
+            micStop: (t, id) => mic.stop(t, id),
             paneHide: terminals.paneHide,
           },
           target,
@@ -264,6 +270,16 @@ export function createFeatures(deps: {
       },
     });
   const browserTabs = createBrowserTabs({ os: ports.browser });
+  // ssh 先の `kisui arecord`（Claude Code の /voice）に、このコンピュータのマイクの音を渡す（#717）
+  const mic = createMic({
+    capture: ports.mic,
+    store,
+    labelOf: (t) => sessions.labelOf(t),
+    tabTitle: (t, ws) => {
+      const w = sessions.workspaces()[t]?.find((x) => x.id === ws);
+      return w ? band(w, false).title : "";
+    },
+  });
   const workspaces = createWorkspaces({
     store,
     browser,
@@ -276,6 +292,8 @@ export function createFeatures(deps: {
     revealSidebar: () => ui.revealSidebar(),
     proxiedTerm: (target, ws) =>
       proxyMade()?.isProxiedTerm(target, ws) ?? false,
+    micTerm: (target, ws) => mic.recording(target, ws),
+    micAlways: (target) => mic.alwaysAllowed(target),
     detached: (ref) => detachMade()?.isDetached(ref) ?? false,
   });
   const db = createDbTabs({
@@ -767,6 +785,7 @@ export function createFeatures(deps: {
     scale,
     proxy,
     detach,
+    mic,
     commands,
   };
 }

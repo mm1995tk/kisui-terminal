@@ -108,6 +108,7 @@ var shellInitFiles = map[string]string{
 	"shellinit/bash/bashrc":  "bash/bashrc",
 	"shellinit/bin/pbcopy":   "bin/pbcopy",
 	"shellinit/bin/pbpaste":  "bin/pbpaste",
+	"shellinit/bin/arecord":  "bin/arecord",
 }
 
 // fileMode は、書き出すファイル dst の許可。bin の下は実行ファイル。

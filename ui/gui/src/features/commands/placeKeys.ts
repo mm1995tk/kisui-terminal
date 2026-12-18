@@ -181,6 +181,7 @@ const buildPlaceKeys = (): Record<Place, PlaceKeys> => ({
       row("t", T("place.machines.terminal"), ["t"]),
       row("p", T("place.machines.grant"), ["p"]),
       row("P", T("place.machines.grantEnd"), ["P"]),
+      row("m", T("place.machines.micForget"), ["m"]),
       row("Esc", T("place.row.close"), []),
       row("?", T("place.row.keyList"), ["?"]),
     ],

@@ -387,6 +387,30 @@ export const en = {
   "transfer.read.list": "Files to send",
   "transfer.read.total": "{files} files, {size} in total",
   "transfer.deny": "Do not allow",
+  "mic.label": "Microphone",
+  "mic.title": "Use the microphone?",
+  "mic.ask":
+    'A program{program} in the tab "{tab}" of the machine {machine} wants to record with the microphone of this computer.',
+  "mic.program": " ({name})",
+  "mic.send":
+    "If you allow it, the sound of the microphone goes to {machine} only while it records. While it records, the tab shows MIC.",
+  "mic.alwaysNote":
+    'With "Always allow on {machine}", you are not asked again on {machine}. Undo it in the Machine Dialog.',
+  "mic.deny": "Do not allow",
+  "mic.once": "Allow once",
+  "mic.always": "Always allow on {machine}",
+  "mic.err.unavailable": "this window cannot record from a microphone",
+  "mic.err.declined": "the user did not allow the microphone",
+  "mic.err.open": "the microphone could not be opened: {reason}",
+  "sidebar.mic": "MIC",
+  "sidebar.mic.tip":
+    "A program in this tab is recording from this computer's microphone",
+  "machineDialog.keys.micForget": "forget mic",
+  "machineDialog.micAlways": "Microphone: always allowed",
+  "place.machines.micForget":
+    "Ask again before the machine uses the microphone of this computer",
+  "machine.cant.micForget.none":
+    "There is no microphone allowed always for {label}.",
   "transfer.allow": "Allow",
   "keys.label": "Key list",
   "keys.lead":

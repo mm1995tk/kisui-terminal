@@ -36,6 +36,7 @@ const remote: MachineRow = {
   hasSession: true,
   retry: "now",
   grant: "30m",
+  micAlways: true,
 };
 
 const shown = (rows: FooterRow[]) =>
@@ -44,7 +45,7 @@ const shown = (rows: FooterRow[]) =>
 describe("machineDialogFooter（マシンのダイアログの Key footer の今効く操作。#489）", () => {
   afterEach(() => setLang("en"));
 
-  it("全部効くマシンでは、選んでいるマシンの行に Enter n d x r t p P を、マシンの一覧の行に a を出す", () => {
+  it("全部効くマシンでは、選んでいるマシンの行に Enter n d x r t p P m を、マシンの一覧の行に a を出す", () => {
     assert.deepEqual(
       shown(
         machineDialogFooter({
@@ -54,14 +55,18 @@ describe("machineDialogFooter（マシンのダイアログの Key footer の今
         }),
       ),
       [
-        ["Selected machine", ["Enter", "n", "d", "x", "r", "t", "p", "P"]],
+        ["Selected machine", ["Enter", "n", "d", "x", "r", "t", "p", "P", "m"]],
         ["Machine list", ["a"]],
       ],
     );
   });
 
-  it("許していないマシンには P（途中で終える）を出さない。手元の PC には p も出さない", () => {
-    const notGranted: MachineRow = { ...remote, grant: undefined };
+  it("許していないマシンには P（途中で終える）も m（マイクを許したのを取り消す）も出さない。手元の PC には p も出さない", () => {
+    const notGranted: MachineRow = {
+      ...remote,
+      grant: undefined,
+      micAlways: undefined,
+    };
     assert.deepEqual(
       shown(
         machineDialogFooter({
@@ -84,7 +89,7 @@ describe("machineDialogFooter（マシンのダイアログの Key footer の今
           hasWorkspace: true,
         }),
       )[0],
-      ["Selected machine", ["Enter", "x", "r", "p", "P"]],
+      ["Selected machine", ["Enter", "x", "r", "p", "P", "m"]],
     );
     const down: MachineRow = { ...remote, health: "down", hasSession: false };
     assert.deepEqual(
@@ -95,13 +100,14 @@ describe("machineDialogFooter（マシンのダイアログの Key footer の今
           hasWorkspace: false,
         }),
       )[0],
-      ["Selected machine", ["n", "d", "r", "t", "p", "P"]],
+      ["Selected machine", ["n", "d", "r", "t", "p", "P", "m"]],
     );
     const local: MachineRow = {
       ...remote,
       removable: false,
       retry: undefined,
       grant: undefined,
+      micAlways: undefined,
     };
     assert.deepEqual(
       shown(

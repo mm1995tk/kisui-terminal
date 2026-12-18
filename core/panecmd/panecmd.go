@@ -12,8 +12,10 @@
 package panecmd
 
 import (
+	"bufio"
 	"encoding/json"
 	"errors"
+	"io"
 	"io/fs"
 	"net"
 	"os"
@@ -159,6 +161,9 @@ type Request struct {
 	Command string          `json:"command,omitempty"`
 	Args    json.RawMessage `json:"args,omitempty"`
 	Long    bool            `json:"long,omitempty"`
+	// Probe and Program are for "mic".
+	Probe   bool   `json:"probe,omitempty"`
+	Program string `json:"program,omitempty"`
 }
 
 // Reply answers a Request. ID is the pane that "open" (a file), "split" or "open-tab" made, or
@@ -358,6 +363,61 @@ func (p Pane) DoWithin(rq Request, wait time.Duration) (Reply, error) {
 		return r, ErrNotInPane
 	}
 	return r, errors.New(r.Error)
+}
+
+// Stream sends rq like Do, and after an OK Reply leaves the connection
+// open: the rest of what "kisui serve" writes on it is read from the returned
+// ReadCloser ("mic": the sound of the microphone). wait limits the time to
+// the Reply. Closing the ReadCloser ends the request.
+func (p Pane) Stream(rq Request, wait time.Duration) (io.ReadCloser, Reply, error) {
+	rq.Pane, rq.Token = p.ID, p.Token
+	if err := ctl.CheckSocketDir(filepath.Dir(p.Socket)); err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil, Reply{}, noServerError{err}
+		}
+		return nil, Reply{}, err
+	}
+	c, err := net.DialTimeout("unix", p.Socket, Timeout)
+	if err != nil {
+		return nil, Reply{}, noServerError{err}
+	}
+	fail := func(r Reply, err error) (io.ReadCloser, Reply, error) {
+		c.Close()
+		return nil, r, err
+	}
+	if wait > 0 {
+		_ = c.SetDeadline(time.Now().Add(wait))
+	}
+	b, err := json.Marshal(rq)
+	if err != nil {
+		return fail(Reply{}, err)
+	}
+	if _, err := c.Write(append(b, '\n')); err != nil {
+		return fail(Reply{}, err)
+	}
+	br := bufio.NewReader(c)
+	line, err := br.ReadBytes('\n')
+	if err != nil {
+		return fail(Reply{}, err)
+	}
+	var r Reply
+	if err := json.Unmarshal(line, &r); err != nil {
+		return fail(Reply{}, err)
+	}
+	switch {
+	case r.OK:
+	case r.Code == CodeNotInPane:
+		return fail(r, ErrNotInPane)
+	default:
+		return fail(r, errors.New(r.Error))
+	}
+	_ = c.SetDeadline(time.Time{})
+	return streamConn{Reader: br, Closer: c}, r, nil
+}
+
+type streamConn struct {
+	io.Reader
+	io.Closer
 }
 
 // HasScheme reports whether target is written as a URL ("<scheme>://..."), not

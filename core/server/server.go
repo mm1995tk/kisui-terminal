@@ -108,6 +108,7 @@ type Server struct {
 	relays     windowWaits[paneRelayResult]      // kisui pane の --machine が GUI の答えを待っている（panerelay.go）
 	proposes   windowWaits[dbProposeResult]      // kisui db propose が GUI の答えを待っている（dbcmd.go）
 	windowRuns windowWaits[windowRunResult]      // Window に頼むコマンド（kisui tab など）が Window の答えを待っている（windowrun.go）
+	mics       micTable                          // kisui arecord が Window のマイクの音を待っている（mic.go）
 	db         *dbManager                        // db.* の要求が使うもの（db.go）
 	proxy      *proxyManager                     // proxy.* の要求が使うもの（proxy.go）
 
@@ -411,6 +412,12 @@ func (ss *session) handle(ctx context.Context, req *rpc.Message) (any, error) {
 			ss.dbProposedNotify(req.Params)
 		case "window.ran":
 			ss.windowRanNotify(req.Params)
+		case "mic.started":
+			ss.micStartedNotify(req.Params)
+		case "mic.data":
+			ss.micDataNotify(req.Params)
+		case "mic.stopped":
+			ss.micStoppedNotify(req.Params)
 		}
 		return nil, nil // 知らない通知は無視する
 	}
