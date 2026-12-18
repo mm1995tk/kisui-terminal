@@ -322,6 +322,11 @@ func TestFitLayout(t *testing.T) {
 	if m, err := fitLayout(layoutRotate(edge, rotateCW), 200, 25); err != nil || m.Ratio != 0.8 {
 		t.Errorf("edge: %+v %v", m, err)
 	}
+	// 収まる範囲が 0.1% の細かさより狭いときも、丸めずに寄せて通す（15 行を 3 つに分けるには、ちょうど 1/3 が要る）
+	three := &layoutNode{Dir: dirRight, Ratio: 0.333, A: leaf("a"), B: &layoutNode{Dir: dirRight, Ratio: 0.5, A: leaf("b"), B: leaf("c")}}
+	if _, err := fitLayout(layoutRotate(three, rotateCCW), 200, 15); err != nil {
+		t.Errorf("narrow interval: %v", err)
+	}
 	// 収まる割合は変えない
 	even := &layoutNode{Dir: dirRight, Ratio: 0.3, A: leaf("a"), B: leaf("b")}
 	if m, err := fitLayout(layoutRotate(even, rotateCW), 200, 30); err != nil || m.Ratio != 0.3 {

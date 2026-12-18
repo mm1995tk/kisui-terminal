@@ -595,6 +595,10 @@ func fitLayout(n *layoutNode, cols, rows float64) (*layoutNode, error) {
 	ratio := n.Ratio
 	if ratio < lo || ratio > hi {
 		ratio = clampRatio(ratio, lo, hi)
+		// 範囲が 0.1% より狭く、丸めると外へ出るときは、丸めずに範囲の端を使う
+		if ratio < lo || ratio > hi {
+			ratio = min(max(n.Ratio, lo), hi)
+		}
 	}
 	ac, ar, bc, br := cols, rows*ratio, cols, rows*(1-ratio)
 	if horiz {
