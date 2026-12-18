@@ -10,9 +10,12 @@ import (
 
 // KeyItem is one row of a list of keys (the guide of the Space tree, the `?`
 // list of a place, the foot of the search window): the key and the key of its
-// translated label.
+// translated label. Group is set on a group of the Space tree: its key waits
+// for another key instead of running something, and the guide shows it apart
+// from the leaves, as the leader guide of kisui-terminal does.
 type KeyItem struct {
 	Key, Label string
+	Group      bool
 }
 
 // when holds the states a row of the Space tree is usable in. A row with no
@@ -305,7 +308,7 @@ func (a *Core) SpaceMenu() (title msg.Msg, items []KeyItem, ok bool) {
 	}
 	for i := range rows {
 		if a.usable(&rows[i]) {
-			items = append(items, KeyItem{Key: rows[i].key, Label: rows[i].label})
+			items = append(items, KeyItem{Key: rows[i].key, Label: rows[i].label, Group: rows[i].rows != nil})
 		}
 	}
 	return title, items, true
@@ -357,7 +360,7 @@ func (a *Core) pasteSystem(after bool) []Effect {
 func MenuOverlay(title msg.Msg, items []KeyItem) screen.Overlay {
 	ov := screen.Overlay{Kind: screen.OverlayMenu, Title: title}
 	for _, it := range items {
-		ov.Items = append(ov.Items, screen.Item{Label: msg.T(it.Label), Detail: msg.S(KeyName(it.Key))})
+		ov.Items = append(ov.Items, screen.Item{Label: msg.T(it.Label), Detail: msg.S(KeyName(it.Key)), Group: it.Group})
 	}
 	return ov
 }

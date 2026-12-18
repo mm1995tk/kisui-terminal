@@ -58,7 +58,7 @@ func drawMenu(ov screen.Overlay, maxW, maxH int) []string {
 		keyW = max(keyW, ansi.StringWidth(tr(it.Detail)))
 	}
 	for _, it := range items {
-		cellW = max(cellW, keyW+1+ansi.StringWidth(tr(it.Label)))
+		cellW = max(cellW, keyW+1+ansi.StringWidth(menuLabel(it)))
 	}
 	cols := 2
 	if len(items) < 6 || maxW < 60 || 2*cellW+4 > maxW {
@@ -93,12 +93,17 @@ func drawMenu(ov screen.Overlay, maxW, maxH int) []string {
 				used += 2
 			}
 			it := items[i]
-			key, label := tr(it.Detail), tr(it.Label)
+			key, label := tr(it.Detail), menuLabel(it)
 			if cols > 1 {
 				label = ansi.Truncate(label, max(0, cellW-keyW-1), "")
 			}
 			sb.WriteString(stPaletteHi.Render(key))
-			sb.WriteString(stPalette.Render(strings.Repeat(" ", keyW-ansi.StringWidth(key)+1) + label))
+			sb.WriteString(stPalette.Render(strings.Repeat(" ", keyW-ansi.StringWidth(key)+1)))
+			if it.Group {
+				sb.WriteString(stPaletteDim.Render(label))
+			} else {
+				sb.WriteString(stPalette.Render(label))
+			}
 			used += keyW + 1 + ansi.StringWidth(label)
 			if pad := cellW - keyW - 1 - ansi.StringWidth(label); pad > 0 && c < cols-1 {
 				sb.WriteString(stPalette.Render(strings.Repeat(" ", pad)))
@@ -113,4 +118,18 @@ func drawMenu(ov screen.Overlay, maxW, maxH int) []string {
 		box = append(box, line+stPalette.Render(strings.Repeat(" ", max(0, w-used))))
 	}
 	return box
+}
+
+// groupMark follows the label of a group in a menu: the key opens another
+// level instead of running something (the leader guide of kisui-terminal
+// shows its groups the same way, dimmed and with " ›").
+const groupMark = " ›"
+
+// menuLabel is the text of an item's label in a menu, with groupMark after a
+// group's.
+func menuLabel(it screen.Item) string {
+	if it.Group {
+		return tr(it.Label) + groupMark
+	}
+	return tr(it.Label)
 }

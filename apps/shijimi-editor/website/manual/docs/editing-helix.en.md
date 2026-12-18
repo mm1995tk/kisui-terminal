@@ -105,7 +105,7 @@ The number of cursors is shown at the right of the status bar.
 
 ## Space menu
 
-Press `Space`, then one of the following keys. A key runs its action at once, except a group key, which opens the next list, and you press one of its keys (for example `Space b s` saves). The menu shows only the keys that work now (for example, the keys that edit text are hidden while the Markdown preview fills the editor).
+Press `Space`, then one of the following keys. A key runs its action at once, except a group key, which opens the next list, and you press one of its keys (for example `Space b s` saves). In the menu, a group key has its name dimmed and followed by `›`. The menu shows only the keys that work now (for example, the keys that edit text are hidden while the Markdown preview fills the editor).
 
 | Key | Action |
 | --- | --- |

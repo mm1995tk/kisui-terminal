@@ -296,6 +296,7 @@ type Item struct {
 	Detail  msg.Msg `json:"detail,omitzero"`
 	Kind    msg.Msg `json:"kind,omitzero"`
 	Matched []int   `json:"matched,omitempty"` // Label の中で検索に合った文字の位置（rune、小さい順）
+	Group   bool    `json:"group,omitempty"`   // メニューの行が、次のキーを待つグループ（Space の木の入れ子）であること
 }
 
 // Field は Overlay の 1 行の入力欄（パレット）。

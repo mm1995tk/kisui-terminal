@@ -69,3 +69,28 @@ func TestKeyHelpFitsALowScreen(t *testing.T) {
 	}
 	i18n.SetLang(i18n.Japanese) // the language of the other tests
 }
+
+// The guide tells a group (its key opens another level) from a leaf (its key
+// runs something): a group's label ends with " ›", as in kisui-terminal.
+func TestMenuMarksGroups(t *testing.T) {
+	a := newTestApp(t, "x\n")
+	a.Pending = " "
+	title, items, _ := a.SpaceMenu()
+	box := ansi.Strip(strings.Join(drawMenu(core.MenuOverlay(title, items), 120, 40), "\n"))
+	for _, it := range items {
+		label := i18n.T(it.Label)
+		marked := strings.Contains(box, label+groupMark)
+		if it.Group != marked {
+			t.Errorf("%s (%q): group=%v, marked=%v", it.Key, label, it.Group, marked)
+		}
+	}
+	var groups int
+	for _, it := range items {
+		if it.Group {
+			groups++
+		}
+	}
+	if groups == 0 || groups == len(items) {
+		t.Fatalf("groups %d of %d: the first level has both", groups, len(items))
+	}
+}
