@@ -7,6 +7,7 @@ import { createMemo, createSignal, Index, Show, type JSX } from "solid-js";
 
 import { runChangesAction, type ChangesHandlers } from "./actions.ts";
 import { ChangeTreeRow } from "./ChangeTreeRow.tsx";
+import { cssHeight } from "../../cssZoom.ts";
 import { changesKey } from "../../../../features/changes/keys.ts";
 import {
   changeTree,
@@ -49,6 +50,11 @@ export function ChangesView(
       return next;
     });
 
+  /** 今の一覧（行が 0 のときは代わりに出す文）の高さ。サイドバーの zoom を外した CSS ピクセル。 */
+  const shownHeight = () => {
+    const el = props.rows.length > 0 ? list : empty;
+    return el ? cssHeight(el) : 0;
+  };
   const ctx = {
     get onSelect() {
       return props.onSelect;
@@ -79,13 +85,7 @@ export function ChangesView(
             class="changes-resizer"
             data-border="changes"
             aria-hidden="true"
-            onPointerDown={(e) =>
-              start()(
-                e,
-                (props.rows.length > 0 ? list : empty)?.getBoundingClientRect()
-                  .height ?? 0,
-              )
-            }
+            onPointerDown={(e) => start()(e, shownHeight())}
             onDblClick={() => props.onResizeReset?.()}
           />
         )}
