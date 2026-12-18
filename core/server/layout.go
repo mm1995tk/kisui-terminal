@@ -566,6 +566,9 @@ func (w *wsManager) rotateLayout(wsID, dir string) error {
 	return nil
 }
 
+// fitEpsilon は fitLayout が大きさを比べるときの誤差の許し（端末のセル）。
+const fitEpsilon = 1e-6
+
 // fitLayout は、cols 列 × rows 行（端末のセル）に置いた n のどのペインも最小の大きさ（minSplitCols 列・minSplitRows 行）を
 // 下回らないよう、上の節から順に割合を収まる範囲に寄せた木（寄せる要の無い節はそのまま）。どう寄せても収まらなければ errTooSmall。
 func fitLayout(n *layoutNode, cols, rows float64) (*layoutNode, error) {
@@ -573,7 +576,8 @@ func fitLayout(n *layoutNode, cols, rows float64) (*layoutNode, error) {
 		return n, nil
 	}
 	if n.isLeaf() {
-		if cols < minSplitCols || rows < minSplitRows {
+		// 割合を掛けた大きさは浮動小数の誤差でわずかに欠けることがあるので、ちょうど最小の大きさなら通す
+		if cols+fitEpsilon < minSplitCols || rows+fitEpsilon < minSplitRows {
 			return nil, fmt.Errorf("%w: the tab is too small to rotate: a pane would be %.0f columns × %.0f rows (at least %d × %d)", errTooSmall, cols, rows, minSplitCols, minSplitRows)
 		}
 		return n, nil

@@ -317,6 +317,11 @@ func TestFitLayout(t *testing.T) {
 	if m.Dir != dirDown || m.Ratio < 5.0/30 || m.Ratio > 0.2 {
 		t.Errorf("thin: %+v", m)
 	}
+	// ちょうど最小の大きさになるときは通す（25 × (1 − 0.8) は浮動小数で 5 をわずかに下回る）
+	edge := &layoutNode{Dir: dirRight, Ratio: 0.8, A: leaf("a"), B: leaf("b")}
+	if m, err := fitLayout(layoutRotate(edge, rotateCW), 200, 25); err != nil || m.Ratio != 0.8 {
+		t.Errorf("edge: %+v %v", m, err)
+	}
 	// 収まる割合は変えない
 	even := &layoutNode{Dir: dirRight, Ratio: 0.3, A: leaf("a"), B: leaf("b")}
 	if m, err := fitLayout(layoutRotate(even, rotateCW), 200, 30); err != nil || m.Ratio != 0.3 {
