@@ -58,6 +58,8 @@ export const ja: Record<Key, string> = {
   "leader.pane.swap.down": "Swap with the pane below",
   "leader.pane.swap.up": "Swap with the pane above",
   "leader.pane.swap.right": "Swap with the pane on the right",
+  "leader.pane.rotate.cw": "Rotate the panes clockwise",
+  "leader.pane.rotate.ccw": "Rotate the panes counterclockwise",
   "leader.pane.close": "Close pane",
   "leader.pane.zoom": "Show only the focused pane / restore",
   "leader.pane.resize": "Resize mode",
@@ -615,6 +617,7 @@ export const ja: Record<Key, string> = {
   "termWindow.hidden": "隠している",
   "termWindow.keys.split": "split",
   "termWindow.keys.swap": "swap",
+  "termWindow.keys.rotate": "rotate",
   "termWindow.keys.close": "close",
   "termWindow.keys.zoom": "zoom",
   "termWindow.keys.resize": "resize",
@@ -645,6 +648,8 @@ export const ja: Record<Key, string> = {
   "resizeBar.noChanges": "CHANGES が出ていないので、動かせる境目がありません。",
   "termWindow.note.resize":
     "このタブのペインは 1 つだけなので、動かせる境目がありません。",
+  "termWindow.note.rotate":
+    "このタブのペインは 1 つだけなので、回しても変わりません。",
   "termWindow.note.zoom":
     "このタブのペインは 1 つだけなので、隠すペインがありません。",
   "place.termWindow.title": "Terminal tab dialog",
@@ -655,6 +660,8 @@ export const ja: Record<Key, string> = {
   "place.termWindow.split":
     "Split the selected pane (then h j k l for the direction)",
   "place.termWindow.swap": "Swap the selected pane with its neighbor",
+  "place.termWindow.rotate":
+    "Rotate the layout of this tab by 90° (o clockwise, O counterclockwise)",
   "place.termWindow.close": "Close the selected pane",
   "place.termWindow.zoom": "Show only the focused pane / restore",
   "place.termWindow.detach":

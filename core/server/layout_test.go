@@ -260,6 +260,97 @@ func TestLayoutSwap(t *testing.T) {
 	}
 }
 
+// 回すと、節の向きが替わり、時計回りは「下に分ける」節の、反時計回りは「右に分ける」節の A と B が入れ替わる。
+// 左に a、右に b（上）と c（下）の配置は、時計回りで上が a・下が c と b、反時計回りで上が b と c・下が a になる。
+func TestLayoutRotate(t *testing.T) {
+	n := &layoutNode{Dir: dirRight, Ratio: 0.3, A: leaf("a"), B: &layoutNode{Dir: dirDown, Ratio: 0.6, A: leaf("b"), B: leaf("c")}}
+	cw := layoutRotate(n, rotateCW)
+	want := &layoutNode{Dir: dirDown, Ratio: 0.3, A: leaf("a"), B: &layoutNode{Dir: dirRight, Ratio: 0.4, A: leaf("c"), B: leaf("b")}}
+	if !layoutEqual(cw, want) {
+		t.Errorf("cw: %+v", cw)
+	}
+	ccw := layoutRotate(n, rotateCCW)
+	want = &layoutNode{Dir: dirDown, Ratio: 0.7, A: &layoutNode{Dir: dirRight, Ratio: 0.6, A: leaf("b"), B: leaf("c")}, B: leaf("a")}
+	if !layoutEqual(ccw, want) {
+		t.Errorf("ccw: %+v", ccw)
+	}
+	if !validLayout(cw) || !validLayout(ccw) {
+		t.Error("validLayout")
+	}
+	// 逆に回すと戻り、同じ向きに 4 回回しても戻る
+	if back := layoutRotate(cw, rotateCCW); !layoutEqual(back, n) {
+		t.Errorf("cw then ccw: %+v", back)
+	}
+	for _, dir := range []string{rotateCW, rotateCCW} {
+		m := n
+		for range 4 {
+			m = layoutRotate(m, dir)
+		}
+		if !layoutEqual(m, n) {
+			t.Errorf("%s x4: %+v", dir, m)
+		}
+	}
+	// 葉だけの木はそのまま
+	if l := leaf("a"); layoutRotate(l, rotateCW) != l {
+		t.Error("a leaf changed")
+	}
+}
+
+// 回した配置が、今の大きさにペインの最小の大きさで収まらなければ断る。
+func TestFitsLayout(t *testing.T) {
+	// 横に 4 つ（80 列 × 8 行）。縦に 4 つ並べるには 20 行要る
+	n := &layoutNode{Dir: dirRight, Ratio: 0.5,
+		A: &layoutNode{Dir: dirRight, Ratio: 0.5, A: leaf("a"), B: leaf("b")},
+		B: &layoutNode{Dir: dirRight, Ratio: 0.5, A: leaf("c"), B: leaf("d")}}
+	size := func(rows int) func(string) (int, int, bool) {
+		return func(string) (int, int, bool) { return 20, rows, true }
+	}
+	if err := fitsLayout(n, layoutRotate(n, rotateCW), size(8)); !errors.Is(err, errTooSmall) {
+		t.Errorf("too short: %v", err)
+	}
+	if err := fitsLayout(n, layoutRotate(n, rotateCW), size(20)); err != nil {
+		t.Errorf("fits: %v", err)
+	}
+	unknown := func(string) (int, int, bool) { return 0, 0, false }
+	if err := fitsLayout(n, layoutRotate(n, rotateCW), unknown); err != nil {
+		t.Errorf("unknown size: %v", err)
+	}
+}
+
+// layout.rotate は serve の木を回す。木は workspace.list に出る。
+func TestLayoutRotateRPC(t *testing.T) {
+	t.Setenv("HOME", normalizePath(t.TempDir()))
+	_, sock := startFast(t)
+	c, _ := termClient(t, sock)
+	ctx := context.Background()
+	wsID, first := createWS(t, c)
+	id := createTerm(t, c, map[string]any{"workspaceId": wsID, "split": map[string]any{"target": first, "dir": "right"}})
+	if err := c.Call(ctx, "layout.rotate", map[string]any{"workspaceId": wsID, "dir": "cw"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if l := listWS(t, c).Workspaces[0].Layout; l.Dir != "down" || l.A.Pane != first || l.B.Pane != id {
+		t.Fatalf("cw: %+v", l)
+	}
+	if err := c.Call(ctx, "layout.rotate", map[string]any{"workspaceId": wsID, "dir": "cw"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if l := listWS(t, c).Workspaces[0].Layout; l.Dir != "right" || l.A.Pane != id || l.B.Pane != first {
+		t.Fatalf("cw x2: %+v", l)
+	}
+	if err := c.Call(ctx, "layout.rotate", map[string]any{"workspaceId": "nope", "dir": "cw"}, nil); !isCode(err, rpc.CodeNotFound) {
+		t.Errorf("no workspace: %v", err)
+	}
+	for name, p := range map[string]map[string]any{
+		"bad dir": {"workspaceId": wsID, "dir": "up"},
+		"no dir":  {"workspaceId": wsID},
+		"no ws":   {"dir": "cw"},
+	} {
+		if err := c.Call(ctx, "layout.rotate", p, nil); !isCode(err, rpc.CodeInvalidParams) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
 // layout.swap は serve の木で 2 つの欄の場所を替える。木は workspace.list に出る。
 func TestLayoutSwapRPC(t *testing.T) {
 	t.Setenv("HOME", normalizePath(t.TempDir()))

@@ -31,6 +31,7 @@ var (
 	errNoPane      = errors.New("no such pane")
 	errBadDir      = errors.New("invalid split direction")
 	errBadSwap     = errors.New("cannot swap a pane with itself")
+	errBadRotate   = errors.New("invalid rotate direction")
 )
 
 const (
@@ -170,6 +171,30 @@ func layoutSwap(n *layoutNode, x, y string) (*layoutNode, error) {
 		return &layoutNode{Dir: n.Dir, Ratio: n.Ratio, A: rec(n.A), B: rec(n.B)}
 	}
 	return rec(n), nil
+}
+
+// 回す向き（layout.rotate）。
+const (
+	rotateCW  = "cw"
+	rotateCCW = "ccw"
+)
+
+// layoutRotate は木を 90° 回した木（cw は時計回り、ccw は反時計回り）。どの節も向きを替え（右に分ける ⇔ 下に分ける）、
+// 時計回りは「下に分ける」節（上が右へ、下が左へ行く）、反時計回りは「右に分ける」節（左が下へ、右が上へ行く）の A と B を
+// 入れ替えて、割合を 1 − 割合（0.1% の細かさに丸める）にする（割合は A の大きさなので、同じペインが同じ大きさで残る）。葉は変えない。4 回回すと元に戻る。
+func layoutRotate(n *layoutNode, dir string) *layoutNode {
+	if n == nil || n.isLeaf() {
+		return n
+	}
+	a, b := layoutRotate(n.A, dir), layoutRotate(n.B, dir)
+	next := dirRight
+	if n.Dir == dirRight {
+		next = dirDown
+	}
+	if (dir == rotateCW) == (n.Dir == dirDown) {
+		return &layoutNode{Dir: next, Ratio: math.Round((1-n.Ratio)*ratioStep) / ratioStep, A: b, B: a}
+	}
+	return &layoutNode{Dir: next, Ratio: n.Ratio, A: a, B: b}
 }
 
 // layoutPrune は live に無い葉と重なった葉を外す。節の片方が無くなれば、もう片方がその場所を埋める。全部無くなれば nil。
@@ -499,5 +524,54 @@ func (w *wsManager) swapPanes(wsID, pane, other string) error {
 	st.layout = next
 	w.mu.Unlock()
 	w.recomputeLocked()
+	return nil
+}
+
+// rotateLayout は layout.rotate：wsID のワークスペースの配置全体を 90° 回す（dir は rotateCW か rotateCCW）。
+// 回した配置が、今のタブの大きさ（端末のセル）にペインの最小の大きさ（minSplitCols 列・minSplitRows 行）で収まらなければ
+// errTooSmall で断る（このとき木は変えない）。タブの大きさが分からない（ターミナルでない欄がある）ときは断らない。
+func (w *wsManager) rotateLayout(wsID, dir string) error {
+	if dir != rotateCW && dir != rotateCCW {
+		return fmt.Errorf("%w: %q", errBadRotate, dir)
+	}
+	w.recomputeMu.Lock()
+	defer w.recomputeMu.Unlock()
+	w.mu.Lock()
+	st := w.reg[wsID]
+	var cur *layoutNode
+	if st != nil {
+		cur = st.layout
+	}
+	w.mu.Unlock()
+	if st == nil {
+		return fmt.Errorf("%w: %s", errNoWorkspace, wsID)
+	}
+	next := layoutRotate(cur, dir)
+	if err := fitsLayout(cur, next, w.paneSize); err != nil {
+		return err
+	}
+	w.mu.Lock()
+	if st := w.reg[wsID]; st != nil && st.layout == cur {
+		st.layout = next
+	}
+	w.mu.Unlock()
+	w.recomputeLocked()
+	return nil
+}
+
+// fitsLayout は、cur の配置が占める大きさ（端末のセル）に、next の配置がペインの最小の大きさで収まるか。
+// 大きさが分からなければ収まるものとする。
+func fitsLayout(cur, next *layoutNode, size func(id string) (cols, rows int, ok bool)) error {
+	cols, okC := layoutExtent(cur, true, size)
+	rows, okR := layoutExtent(cur, false, size)
+	if !okC || !okR {
+		return nil
+	}
+	if need := layoutMinExtent(next, true); need > cols {
+		return fmt.Errorf("%w: the tab is too narrow to rotate: %d columns are needed (%d)", errTooSmall, need, cols)
+	}
+	if need := layoutMinExtent(next, false); need > rows {
+		return fmt.Errorf("%w: the tab is too short to rotate: %d rows are needed (%d)", errTooSmall, need, rows)
+	}
 	return nil
 }
