@@ -53,8 +53,7 @@ func helpRow(ar Area) keyNode {
 
 // The rows that are the same in several places.
 var (
-	spaceRow   = keyNode{key: "space", label: "areakey.space", run: func(a *Core) []Effect { a.Pending = " "; return nil }}
-	cmdlineRow = keyNode{key: ":", label: "areakey.cmdline", run: func(a *Core) []Effect { return a.openCmdline(":") }}
+	spaceRow = keyNode{key: "space", label: "areakey.space", run: func(a *Core) []Effect { a.Pending = " "; return nil }}
 )
 
 func buildAreaTables() map[Area]areaTable {
@@ -96,7 +95,7 @@ func treeTable() areaTable {
 			}
 			return nil
 		}},
-		spaceRow, cmdlineRow, helpRow(AreaTree),
+		spaceRow, helpRow(AreaTree),
 	}}
 }
 
@@ -125,7 +124,7 @@ func changesTable() areaTable {
 			}
 			return a.SetFocus(FocusExplorer)
 		}},
-		spaceRow, cmdlineRow, helpRow(AreaChanges),
+		spaceRow, helpRow(AreaChanges),
 	}}
 }
 

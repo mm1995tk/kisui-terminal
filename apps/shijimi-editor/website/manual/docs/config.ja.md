@@ -14,7 +14,7 @@
 
 - `languages.toml` には言語サーバーを書きます（[LSP](lsp.md)）。
 - `config.toml` にはそれ以外を書きます（このページ）。
-- 実行中に `:config-reload` を実行すると、読み直します。
+- 実行中に `Space o r` を押すと、読み直します。
 - 間違いのあるファイルがあると、shijimi-editor は起動しません。知らない項目は警告だけです（[ファイルに間違いがあるとき](#ファイルに間違いがあるとき)）。
 - エディタが動かすコマンドも、ユーザー自身のフォルダからだけ読みます。`[language-server.*]` の `command`・`args`・`environment`、`[[language]]` の `formatter`（[LSP](lsp.md)）、`editor.mermaid-command`（[プレビュー](preview.md)）です。言語が使う言語サーバーを選ぶこと（`language-servers`）と、言語サーバーの `config` は、プロジェクトでも書けます。
 - `[pr.hosts]`（プルリクエストのホストの種類。どのコマンドを動かすかを選ぶ）も、ユーザー自身のフォルダからだけ読みます（[差分モード](review.md#gitlab-のマージリクエスト)）。
@@ -48,7 +48,7 @@
 
 制限モードでは、ステータス行に `制限モード` と出て、次のようになります。
 
-- プロジェクトの `.shijimi-editor/` を読みません（`:config-reload` でも）。
+- プロジェクトの `.shijimi-editor/` を読みません（`Space o r` でも）。
 - エディタが動かす git（ファイルの一覧・状態・差分モード）は、リポジトリの config のコマンドを使わず、フックも動かしません。
 - リポジトリを変える git や、リモートとやりとりする git（checkout・switch・stash・pull・fetch など）は動かしません。
 - エディタが動かすほかのコマンドは、決まった一覧が許すものだけを動かします。`gh` は、プルリクエストの一覧と取得、そのレビューのためのリクエストだけです（`gh pr checkout` は動かしません）。`tea` は、`origin` のサーバーの API へのリクエスト（`tea api --remote origin`）だけです。`glab` は、信頼するまで一切動かしません。そのため、GitLab のマージリクエストは出ません。一覧に無いコマンドは動かしません。
@@ -74,7 +74,7 @@
 
 以前のバージョンは、これらの間違いを黙って無視していました。更新したあと、今まで起動できたファイルで起動しなくなることがあります。出たメッセージの場所を直してください。
 
-起動中の `:config-reload` で間違いが見つかっても、エディタは止まりません。今の設定のまま、最初の間違いをステータス行に出します。
+起動中の `Space o r` で間違いが見つかっても、エディタは止まりません。今の設定のまま、最初の間違いをステータス行に出します。
 
 ## 知らない項目は無視します
 
@@ -82,7 +82,7 @@
 
 `keymap` はかつての設定項目です（`"vscode"` で VS Code 風の操作にできました）。VS Code 風の操作は廃止したので、`config.toml` に `keymap` が残っていても、この警告を出して今までどおり起動します。
 
-- `shj` は、起動したときと `:config-reload` のあとに、無視した最初の項目（ファイルの場所と行つき）をステータス行に出します。
+- `shj` は、起動したときと `Space o r` のあとに、無視した最初の項目（ファイルの場所と行つき）をステータス行に出します。
 - kisui-terminal の設定（`[server]`・`[gui]`。`[[gui.machines]]` など）は、これらのファイルからは読みません。kisui-terminal は自分の設定ファイル `~/.config/kisui-terminal/config.toml`（nightly 版は `~/.config/kisui-terminal-nightly/config.toml`）を持っています。そちらへ移してください（kisui-terminal の README）。ここに残っているこれらの項目は、ほかの項目と同じく無視し、`shj` は最初の 1 つをステータス行に出します。
 
 ```
@@ -152,7 +152,7 @@ multiplexer = "auto"      # "auto" / "herdr" / "tmux" / "zellij" / "cmux" / "gui
 | 項目 | 説明 | 詳しいページ |
 | --- | --- | --- |
 | `theme` | テーマ | このページの「テーマ」 |
-| `ui-language` | 画面の文字（ステータス行・コマンドパレット・エラー・`shj --help`）の言語。`en`（英語、既定）または `ja`（日本語）。`LANG` などの環境変数からは選びません。ほかの値は無視して英語になります。`:config-reload` で切り替わります。操作の名前（Space メニュー・`?` の一覧・コマンドパレット・キーの案内・窓の見出し）は、日本語でも英語のままです | — |
+| `ui-language` | 画面の文字（ステータス行・コマンドパレット・エラー・`shj --help`）の言語。`en`（英語、既定）または `ja`（日本語）。`LANG` などの環境変数からは選びません。ほかの値は無視して英語になります。`Space o r` で切り替わります。操作の名前（Space メニュー・`?` の一覧・コマンドパレット・キーの案内・窓の見出し）は、日本語でも英語のままです | — |
 | `editor.line-number` | 行番号の表示。`absolute` または `relative`。`\` で反対の方式を出せる | — |
 | `editor.file-icons` | ファイルツリーとタイトルの行のアイコン | [ファイルと検索](files.md) |
 | `editor.mermaid-command` | mermaid を PNG にするコマンド | [プレビュー](preview.md) |
@@ -161,7 +161,7 @@ multiplexer = "auto"      # "auto" / "herdr" / "tmux" / "zellij" / "cmux" / "gui
 | `editor.mouse-hover` | マウスを乗せたときにホバーを表示するか | [LSP](lsp.md) |
 | `editor.auto-save.after-delay` | 自動保存 | [ファイルと検索](files.md) |
 | `editor.auto-save.on-switch` | 今は使いません。ワークスペースが別のフォルダへ切り替わるときに `kisui serve` が開いているファイルをどうするかを決めるものでしたが、`kisui serve` はファイルを編集しなくなりました。書いてあるファイルが読めなくならないよう、`save` か `discard` は受け付けます。自動保存を切っても必須ではありません | — |
-| `[[language]]` の `formatter` | `:fmt` で動かす整形コマンド（languages.toml） | [LSP](lsp.md) |
+| `[[language]]` の `formatter` | `Space l f` で動かす整形コマンド（languages.toml） | [LSP](lsp.md) |
 | `search.exclude` / `search.include` | 全体検索の除外 / 包含 | [ファイルと検索](files.md) |
 | `[keys.normal]` `[keys.insert]` `[keys.select]` | Helix モードのキーの差し替え（`~/.config/shijimi-editor/` だけ） | [編集（Helix モード）](editing-helix.md#キーの差し替え) |
 | `[pr.hosts]` | プルリクエストのホストの種類。`origin` の URL のホスト名に `"gitlab"`・`"forgejo"`・`"gitea"`・`"github"` のどれかを書く（`~/.config/shijimi-editor/` だけ）。書いていないホストは、`gitlab.com` が GitLab、`codeberg.org` が Forgejo、`gitea.com` が Gitea で、ほかは GitHub | [差分モード](review.md#gitlab-のマージリクエスト)（[Forgejo と Gitea](review.md#forgejo-と-gitea-のプルリクエスト)） |
@@ -181,7 +181,7 @@ Helix のテーマ名も使えます。`github_dark*` は `github-dark` に、`g
 切り替える方法は次の 3 つです。
 
 - `config.toml` に `theme = "<名前>"` と書く。
-- 実行中に `:theme <名前>` を入力する。名前を省略すると一覧が出ます。
+- 実行中に `Space o t` を押し、一覧から選ぶ。
 - コマンドパレットの「Settings: Switch theme」を選ぶ。
 
 ## キーの差し替え

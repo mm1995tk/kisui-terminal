@@ -176,7 +176,7 @@ func TestRenderGolden(t *testing.T) {
 
 	t.Run("cmdline", func(t *testing.T) {
 		a := goldenApp(t)
-		keys(a, ":", "w", "r", "i")
+		keys(a, "/", "w", "r", "i")
 		if !a.CmdOpen {
 			t.Fatal("the command line is not open")
 		}
@@ -241,8 +241,8 @@ func TestLineStates(t *testing.T) {
 	if a.CmdlineState() != nil || a.FindState() != nil {
 		t.Error("lines are not open")
 	}
-	keys(a, ":", "w", "q")
-	if c := a.CmdlineState(); c == nil || tr(c.Prefix) != ":" || c.Text != "wq" || c.Cursor != 2 {
+	keys(a, "/", "w", "q")
+	if c := a.CmdlineState(); c == nil || tr(c.Prefix) != "/" || c.Text != "wq" || c.Cursor != 2 {
 		t.Errorf("cmdline = %+v", c)
 	}
 }

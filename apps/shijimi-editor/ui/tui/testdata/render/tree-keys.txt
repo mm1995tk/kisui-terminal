@@ -15,16 +15,16 @@
                     │
                     │
                     │
+                    │
                     │    File tree keys
-                    │    j      Down                           r      Rename
-                    │    k      Up                             d      Delete
-                    │    Ctrl+D Half a screen down             y      Copy the relative path
-                    │    Ctrl+U Half a screen up               Y      Copy the absolute path
-                    │    g      First row                      R      Refresh the tree
-                    │    G      Last row                       Tab    CHANGES, or the editor
-                    │    Enter  Open (folder: open or close)   Esc    Back to the editor
-                    │    l      Preview (folder: expand)       Space  Space menu
-                    │    h      Collapse, or go to the parent  :      Command line
+                    │    j      Down                           A      New folder
+                    │    k      Up                             r      Rename
+                    │    Ctrl+D Half a screen down             d      Delete
+                    │    Ctrl+U Half a screen up               y      Copy the relative path
+                    │    g      First row                      Y      Copy the absolute path
+                    │    G      Last row                       R      Refresh the tree
+                    │    Enter  Open (folder: open or close)   Tab    CHANGES, or the editor
+                    │    l      Preview (folder: expand)       Esc    Back to the editor
+                    │    h      Collapse, or go to the parent  Space  Space menu
                     │    a      New file                       ?      Show or close this list
-                    │    A      New folder
  File tree                                                             1:1   タブ   plaintext   dev

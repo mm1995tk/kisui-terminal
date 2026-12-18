@@ -6,17 +6,16 @@
 | --- | --- |
 | `Space f` | Quick Open. Type part of a file name and pick it |
 | `Space b b` | Pick from the list of open buffers |
-| `:o <path>` | Open a file by path |
-| `Space b n` / `:n <path>` | New file (asks for a name; `:n` needs a path) |
+| `Space b n` | New file (asks for a name) |
 | `Enter` in the file tree | Open the selected file |
 
 ## Saving
 
 | Method | Action |
 | --- | --- |
-| `Ctrl+S` / `:w` | Save |
-| `:w <path>` | Save to another path |
-| `:wa` | Save all |
+| `Ctrl+S` | Save |
+| `Space b a` | Save to another path |
+| `Space b S` | Save all |
 
 **Auto save** is enabled by default. It saves when editing pauses for 1 second. Unnamed files are not saved. You can turn it off with `[editor.auto-save.after-delay] enable = false` (see [Configuration](config.md)).
 
@@ -86,8 +85,6 @@ Any of the following opens the same floating window.
 
 - `Space /` (Helix mode)
 - "Search: Search / replace in the project" in the command palette
-- `:grep`
-- `:replace`
 
 The window is laid out as follows.
 
@@ -124,7 +121,7 @@ The bottom row of the window shows the keys you can use now (the keys that act o
 In the "Include" and "Exclude" fields, write comma-separated globs (for example: `*.lock,dist/**`).
 The initial values come from the `[search]` setting.
 
-With `:grep` and `:replace`, you can also give them as arguments. `-x` can also be written as `--exclude=`, and `-i` as `--include=`.
+With the commands `:grep` and `:replace` (in `[keys.*]` or `shj exec`), you can also give them as arguments. `-x` can also be written as `--exclude=`, and `-i` as `--include=`.
 
 ```text
 :grep -x '*.lock,dist/**' -i '*.go' foo
@@ -132,7 +129,7 @@ With `:grep` and `:replace`, you can also give them as arguments. `-x` can also 
 ```
 
 - With arguments, the window opens with the values already in the fields.
-- If you type just `:grep` / `:replace`, it opens with the previous conditions.
+- `:grep` / `:replace` with no arguments opens it with the previous conditions.
 
 Put settings that should always apply in `[search]`.
 
@@ -154,5 +151,5 @@ Type text in the replace field and press `Alt+Enter` to run.
 
 When another process, such as an AI agent, changes a file, shijimi reloads it automatically.
 
-- Files with unsaved edits are not reloaded. Run `:reload` to reload them.
+- Files with unsaved edits are not reloaded. Press `Space b r` to reload them.
 - To turn this off, set `watch-files = false` under `[editor]` ([Configuration files](config.md)).

@@ -188,8 +188,6 @@ func (a *Core) helixNormalKey(b *buffer.Buffer, key string, ext bool, count int,
 			a.Pending = ""
 		}
 		return nil
-	case ":":
-		return a.openCmdline(":")
 	}
 	return nil
 }

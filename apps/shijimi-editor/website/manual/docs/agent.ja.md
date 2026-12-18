@@ -153,7 +153,7 @@ shj mark clear [パス]      # 全部、または 1 ファイルの印を消す
 
 ## herdr・tmux・zellij・cmux の中で
 
-herdr の中（`HERDR_ENV=1`）・tmux の中（`TMUX` あり）・zellij の中（`ZELLIJ` あり）・macOS の cmux の中（`CMUX_SURFACE_ID` あり）のどれかで shijimi を動かしていて、`[experimental]` の `multiplexer` が `true` のとき、``Ctrl+` ``・`Space t`・`:sh`・`Space a` はターミナルパネルの代わりにそのマルチプレクサのペインを使います（[ターミナル](terminal.md#ターミナルマルチプレクサの中で)）。
+herdr の中（`HERDR_ENV=1`）・tmux の中（`TMUX` あり）・zellij の中（`ZELLIJ` あり）・macOS の cmux の中（`CMUX_SURFACE_ID` あり）のどれかで shijimi を動かしていて、`[experimental]` の `multiplexer` が `true` のとき、``Ctrl+` ``・`Space t`・`Space a` はターミナルパネルの代わりにそのマルチプレクサのペインを使います（[ターミナル](terminal.md#ターミナルマルチプレクサの中で)）。
 ペインにも同じ環境変数が入るので、そこで起動した `claude` は IDE 連携につながります。`Space a` はペインに文脈を貼り（Enter は送りません）、接続中の `at_mentioned` は今までどおりです。
 
 ## スキルを書き出す

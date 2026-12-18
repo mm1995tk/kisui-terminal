@@ -32,7 +32,7 @@ Run every command from the root of the repository.
 
 - **Key operations** (the policy; code that does not yet follow it is brought in line by separate issues):
   1. **Operations go in the Space tree.** Give an operation a key under `Space` (the Space of Helix-mode Normal mode). Put only the operations used most often on the first level and the rest under groups, so the first level stays short and its guide stays readable. An operation that points at a place on the screen (dragging a border, clicking) may be mouse-only.
-  2. **`:` commands may stay.** An operation that has a `:` command also gets a key in the Space tree.
+  2. **People do not type commands.** `:` opens no command line. The commands (`ExecCommand`) stay for `[keys.*]` in `config.toml` and for `shj exec`, and an operation that has a command also gets a key in the Space tree.
   3. **Keep the default shortcuts (keys that skip `Space`) few.** The defaults are only `Ctrl+S` (save), `Ctrl+Q` (quit) and ``Ctrl+` `` (show or hide the terminal; it is needed to leave the terminal panel). Users add shortcuts for the operations they use often in `[keys.*]` of `config.toml`.
   4. **One shortcut per operation.** Do not give the same operation two shortcuts under different names. (A Space-tree key plus one shortcut is fine.)
   5. **Keep the hands on the home position.** Directions and stepping are `h` `j` `k` `l`. Choosing a row of a list is `Ctrl+J` / `Ctrl+K` (`Down` / `Up` stay too). Do not add new Emacs-style keys (`Ctrl+N` / `Ctrl+P`).

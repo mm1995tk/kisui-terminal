@@ -7,31 +7,31 @@ shijimi uses language servers (LSP) to provide the following features.
 | Diagnostics | `]d` / `[d` to move, `Space l d` for a list |
 | Completion | Automatic. `Ctrl+X` / `Ctrl+Space` for manual |
 | Hover | `K` |
-| Signature help (parameter display) | Automatic. `Space l p` / `:signature` for manual |
+| Signature help (parameter display) | Automatic. `Space l p` for manual |
 | Go to definition | `gd` |
 | References | `gr` |
 | Rename | `Space l r` |
-| Code actions (quick fixes and refactorings) | `Space l .` / `:action` |
-| Symbol list (in the file) | `Space l s` / `:symbol` |
-| Symbol search (whole project) | `Space l S` / `:symbol-all` |
-| Format | `Space l f` / `:fmt` |
+| Code actions (quick fixes and refactorings) | `Space l .` |
+| Symbol list (in the file) | `Space l s` |
+| Symbol search (whole project) | `Space l S` |
+| Format | `Space l f` |
 
 ## Code actions
 
-`Space l .` (or `:action`) lists the code actions available at the cursor. Choosing one applies it.
+`Space l .` lists the code actions available at the cursor. Choosing one applies it.
 
 - The fix for a diagnostic hint (for example, gopls's "Loop can be simplified using slices.Contains") appears in this list.
 - When there is a selection, the code actions for the selected range are shown. When there is no selection and the cursor is outside a diagnostic's range, the diagnostics on the cursor's line are used.
-- Changes are not saved. Review them, then save with `:w`.
+- Changes are not saved. Review them, then save with `Ctrl+S`.
 
 ## Symbol list
 
-`Space l s` (or `:symbol`) lists the functions, types, variables and so on in the open file. Choosing one jumps to its line.
+`Space l s` lists the functions, types, variables and so on in the open file. Choosing one jumps to its line.
 
 - The list shows the kind (function, type, variable, and so on) and the line number. Nested symbols also show the names of their enclosing symbols.
 - You can filter by typing.
 
-`Space l S` (or `:symbol-all`) searches the whole project for symbols by name.
+`Space l S` searches the whole project for symbols by name.
 
 - When you type a name, shijimi queries the language server and builds the list. The query is sent after you stop typing.
 - Choosing one opens the file and jumps to the line of the definition.
@@ -101,7 +101,7 @@ TypeScript and JavaScript (TSX and JSX too) use TypeScript 7, the Go port, witho
 
 When neither is found, `typescript-language-server --stdio` is used as before, and so is its error when it is not installed either.
 
-- **When it is looked for**: when a TypeScript or JavaScript file is opened for the first time in the session. Opening other files and starting the editor run nothing more. `tsc --version` runs in the background, so typing and drawing go on; it is given 2 seconds, and a `tsc` that does not answer in time is taken as not the Go port. Until it answers, the file is not open on the TypeScript server (hover and the like say that the server does not support them, as while a server is starting), and the status line shows no server for it. The answer is kept until `:lsp-restart`.
+- **When it is looked for**: when a TypeScript or JavaScript file is opened for the first time in the session. Opening other files and starting the editor run nothing more. `tsc --version` runs in the background, so typing and drawing go on; it is given 2 seconds, and a `tsc` that does not answer in time is taken as not the Go port. Until it answers, the file is not open on the TypeScript server (hover and the like say that the server does not support them, as while a server is starting), and the status line shows no server for it. The answer is kept until `Space l R`.
 - **The settings that apply**: those of `[language-server.tsgo]` (`args`, `environment`, `config`), whether the server was chosen by itself or by `language-servers = ["tsgo"]`, and whichever command it runs. The `config` of `[language-server.typescript-language-server]` does not reach it.
 - **A command of your own**: with `command` in `[language-server.tsgo]` in your own `~/.config/shijimi-editor/languages.toml`, that command is used as it is, without looking for `tsgo` or `tsc`. When it is not found, it is an error; `typescript-language-server` is not used in its place.
 - **Keeping `typescript-language-server`**: write `language-servers = ["typescript-language-server"]` for the language (`typescript`, `tsx`, `javascript`, `jsx`). Writing anything in `[language-server.typescript-language-server]`, even only `config`, in your own folder or in the project's `.shijimi-editor/` (`languages.local.toml` too), also keeps it: that `config` would not reach `tsgo`.
@@ -114,7 +114,7 @@ name = "typescript"
 language-servers = ["typescript-language-server"]   # keep the Node.js server for .ts
 ```
 
-Which server an open file uses is chosen when it is opened. After installing the Go port, or after changing `language-servers`, `[language-server.tsgo]` or `[language-server.typescript-language-server]`, run `:lsp-restart` to choose again for the open files. `:config-reload` applies the change only to files opened afterwards.
+Which server an open file uses is chosen when it is opened. After installing the Go port, or after changing `language-servers`, `[language-server.tsgo]` or `[language-server.typescript-language-server]`, press `Space l R` to choose again for the open files. `Space o r` applies the change only to files opened afterwards.
 
 ## Colors from semantic tokens
 
@@ -167,7 +167,7 @@ language-servers = ["gopls"]
 
 ## Formatting with a formatter
 
-`:fmt` normally asks the language server to format.
+`Space l f` normally asks the language server to format.
 If you want to use a formatting tool that does not run as a language server (oxfmt, nixfmt, and so on), or you have two or more language servers and want to choose which one formats, write `formatter` in `[[language]]`.
 For languages that have a `formatter`, it takes priority over the language server.
 
@@ -186,19 +186,19 @@ formatter = { command = "nixfmt" }
 - The buffer content (including unsaved content) is passed on standard input, and standard output becomes the new content.
 - Only the changed lines are replaced, so the cursor and scroll position do not move. Formatting can be undone with a single undo (`u` / `Ctrl+Z`).
 - If the command exits with a non-zero status, is not found, or does not finish in 10 seconds, the buffer is left unchanged. The first line of standard error is shown in the status line.
-- There is no format on save, because auto save would move the text you are typing every time. Format with `:fmt`.
+- There is no format on save, because auto save would move the text you are typing every time. Format with `Space l f`.
 
 ## Restarting
 
 | Command | Action |
 | --- | --- |
-| `:lsp-restart` | Restart the language server |
-| `:config-reload` | Reload the configuration files |
+| `Space l R` | Restart the language server |
+| `Space o r` | Reload the configuration files |
 
 ## Signature help (parameter display)
 
 When you type the `(` of a function or the `,` between arguments, the function's parameter list appears one line above the cursor. The current parameter is bold.
 
 - It disappears with `)` or `Esc`. It also disappears when the cursor moves to another line.
-- To show it manually, use `:signature` (it works outside insert mode too). `Ctrl+Shift+Space` cannot be used because terminals send it as the same signal as `Ctrl+Space`.
+- To show it manually, use `Space l p` (it works outside insert mode too). `Ctrl+Shift+Space` cannot be used because terminals send it as the same signal as `Ctrl+Space`.
 - The characters that trigger it automatically are the `triggerCharacters` reported by the language server. If it reports none, they are `(` and `,`.

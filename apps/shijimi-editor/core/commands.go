@@ -21,17 +21,17 @@ type Command struct {
 
 func defaultCommands() []Command {
 	return []Command{
-		{msg.T("cmd.save"), msg.S("Ctrl+S / Space b s / :w"), func(a *Core) []Effect { return a.save() }},
+		{msg.T("cmd.save"), msg.S("Ctrl+S / Space b s"), func(a *Core) []Effect { return a.save() }},
 		{msg.T("cmd.saveas"), msg.S(""), func(a *Core) []Effect { return a.saveAs() }},
-		{msg.T("cmd.saveall"), msg.S("Space b S / :wa"), func(a *Core) []Effect { return a.saveAll() }},
+		{msg.T("cmd.saveall"), msg.S("Space b S"), func(a *Core) []Effect { return a.saveAll() }},
 		{msg.T("cmd.newfile"), msg.S("Space b n"), func(a *Core) []Effect { return a.newFile() }},
 		{msg.T("cmd.openfile"), msg.S("Space f"), func(a *Core) []Effect { return a.Pal.Show(a.Root, "") }},
 		{msg.T("cmd.copyrel"), msg.T("cmd.copyrel.key"), func(a *Core) []Effect { return a.CopyActivePath() }},
 		{msg.T("cmd.copyabs"), msg.T("cmd.copyabs.key"), func(a *Core) []Effect { a.copyPath(a.activePath(), true); return nil }},
-		{msg.T("cmd.reload"), msg.S("Space b r / :reload"), func(a *Core) []Effect { return a.ExecCommand("reload") }},
-		{msg.T("cmd.closetab"), msg.S("Space b d / :bc"), func(a *Core) []Effect { return a.CloseTab(false) }},
-		{msg.T("cmd.closeall"), msg.S("Space b D / :bca"), func(a *Core) []Effect { return a.CloseTabs(nil, false) }},
-		{msg.T("cmd.closeothers"), msg.S("Space b o / :bco"), func(a *Core) []Effect {
+		{msg.T("cmd.reload"), msg.S("Space b r"), func(a *Core) []Effect { return a.ExecCommand("reload") }},
+		{msg.T("cmd.closetab"), msg.S("Space b d"), func(a *Core) []Effect { return a.CloseTab(false) }},
+		{msg.T("cmd.closeall"), msg.S("Space b D"), func(a *Core) []Effect { return a.CloseTabs(nil, false) }},
+		{msg.T("cmd.closeothers"), msg.S("Space b o"), func(a *Core) []Effect {
 			if a.curTab() == nil {
 				return nil
 			}
@@ -40,18 +40,18 @@ func defaultCommands() []Command {
 		{msg.T("cmd.buffers"), msg.S("Space b b"), func(a *Core) []Effect { return a.BufferPicker() }},
 		{msg.T("cmd.sidebar"), msg.S("Space w b"), func(a *Core) []Effect { a.ToggleSide(); return nil }},
 		{msg.T("cmd.focustree"), msg.S("Space e"), func(a *Core) []Effect { a.SetSide(true); return a.SetFocus(FocusExplorer) }},
-		{msg.T("cmd.preview"), msg.S("Space m / :preview"), func(a *Core) []Effect { return a.TogglePreview() }},
+		{msg.T("cmd.preview"), msg.S("Space m"), func(a *Core) []Effect { return a.TogglePreview() }},
 		{msg.T("cmd.terminal"), msg.S("Ctrl+`"), func(a *Core) []Effect { return a.ToggleTerm() }},
 		{msg.T("cmd.resize"), msg.S("Space w r"), func(a *Core) []Effect { return a.StartResize() }},
 		{msg.T("cmd.resetsizes"), msg.T("cmd.resetsizes.key"), func(a *Core) []Effect { a.ResetPanes(); return nil }},
 		{msg.T("cmd.lastfile"), msg.S("ga"), func(a *Core) []Effect { a.SwitchLast(); return nil }},
-		{msg.T("cmd.split"), msg.S("Space w v / :vsplit"), func(a *Core) []Effect { return a.SplitOpen() }},
+		{msg.T("cmd.split"), msg.S("Space w v"), func(a *Core) []Effect { return a.SplitOpen() }},
 		{msg.T("cmd.splitfocus"), msg.S("Space w h l w"), func(a *Core) []Effect { return a.focusOtherPane() }},
-		{msg.T("cmd.splitclose"), msg.S("Space w q o / :only"), func(a *Core) []Effect { a.closeSplit(true); return nil }},
+		{msg.T("cmd.splitclose"), msg.S("Space w q o"), func(a *Core) []Effect { a.closeSplit(true); return nil }},
 		{msg.T("cmd.find"), msg.S("Ctrl+F / /"), func(a *Core) []Effect {
 			return a.openCmdline("/")
 		}},
-		{msg.T("cmd.goto"), msg.T("cmd.goto.key"), func(a *Core) []Effect { return a.openCmdline(":") }},
+		{msg.T("cmd.goto"), msg.T("cmd.goto.key"), func(a *Core) []Effect { return a.openCmdline("#") }},
 		{msg.T("cmd.back"), msg.S("Ctrl+O / Alt+←"), func(a *Core) []Effect { return a.jumpMove(-1) }},
 		{msg.T("cmd.forward"), msg.S("Ctrl+I / Alt+→"), func(a *Core) []Effect { return a.jumpMove(1) }},
 		{msg.T("cmd.undo"), msg.S("u / Ctrl+Z"), func(a *Core) []Effect { a.withBuf(func(b *buffer.Buffer) { b.Undo() }); return nil }},
@@ -59,24 +59,24 @@ func defaultCommands() []Command {
 		{msg.T("cmd.togglecomment"), msg.S("Ctrl+C / Ctrl+/"), func(a *Core) []Effect { a.toggleComment(); return nil }},
 		{msg.T("cmd.grep"), msg.S("Space /"), func(a *Core) []Effect { return a.OpenSearch(FQuery) }},
 		{msg.T("cmd.sendcontext"), msg.S("Space a"), func(a *Core) []Effect { return a.SendContext() }},
-		{msg.T("cmd.signature"), msg.S("Space l p / :signature"), func(a *Core) []Effect { return a.signatureHelp(true) }},
+		{msg.T("cmd.signature"), msg.S("Space l p"), func(a *Core) []Effect { return a.signatureHelp(true) }},
 		{msg.T("cmd.hover"), msg.S("K"), func(a *Core) []Effect { return a.hover() }},
 		{msg.T("cmd.definition"), msg.S("gd / F12"), func(a *Core) []Effect { return a.gotoDefinition() }},
 		{msg.T("cmd.references"), msg.S("gr / Shift+F12"), func(a *Core) []Effect { return a.references() }},
 		{msg.T("cmd.rename"), msg.S("Space l r / F2"), func(a *Core) []Effect { return a.rename() }},
-		{msg.T("cmd.codeaction"), msg.S("Space l . / :action"), func(a *Core) []Effect { return a.codeAction() }},
-		{msg.T("cmd.symbols"), msg.S("Space l s / :symbol"), func(a *Core) []Effect { return a.documentSymbols() }},
-		{msg.T("cmd.wsymbols"), msg.S("Space l S / :symbol-all"), func(a *Core) []Effect { return a.workspaceSymbols() }},
-		{msg.T("cmd.format"), msg.S("Space l f / :fmt"), func(a *Core) []Effect { return a.Format(false) }},
+		{msg.T("cmd.codeaction"), msg.S("Space l ."), func(a *Core) []Effect { return a.codeAction() }},
+		{msg.T("cmd.symbols"), msg.S("Space l s"), func(a *Core) []Effect { return a.documentSymbols() }},
+		{msg.T("cmd.wsymbols"), msg.S("Space l S"), func(a *Core) []Effect { return a.workspaceSymbols() }},
+		{msg.T("cmd.format"), msg.S("Space l f"), func(a *Core) []Effect { return a.Format(false) }},
 		{msg.T("cmd.diagnostics"), msg.S("Space l d"), func(a *Core) []Effect { return a.diagnosticPicker() }},
-		{msg.T("cmd.lsprestart"), msg.S("Space l R / :lsp-restart"), func(a *Core) []Effect { return a.ExecCommand("lsp-restart") }},
-		{msg.T("cmd.diffhead"), msg.S("Space g h / :gitdiff head"), func(a *Core) []Effect { return a.OpenDiff(BaseHead) }},
-		{msg.T("cmd.diffpr"), msg.S("Space g p / :gitdiff pr"), func(a *Core) []Effect { return a.OpenDiff(BasePR) }},
-		{msg.T("cmd.diffclose"), msg.S("Space g q / :gitdiff off"), func(a *Core) []Effect { return a.gitDiffCommand("off") }},
+		{msg.T("cmd.lsprestart"), msg.S("Space l R"), func(a *Core) []Effect { return a.ExecCommand("lsp-restart") }},
+		{msg.T("cmd.diffhead"), msg.S("Space g h"), func(a *Core) []Effect { return a.OpenDiff(BaseHead) }},
+		{msg.T("cmd.diffpr"), msg.S("Space g p"), func(a *Core) []Effect { return a.OpenDiff(BasePR) }},
+		{msg.T("cmd.diffclose"), msg.S("Space g q"), func(a *Core) []Effect { return a.gitDiffCommand("off") }},
 		{msg.T("cmd.diffprpick"), msg.T("cmd.diffprpick.key"), func(a *Core) []Effect { return a.prPicker() }},
-		{msg.T("cmd.diffcycle"), msg.S("Space g x / :gitdiff cycle"), func(a *Core) []Effect { return a.CycleSides() }},
-		{msg.T("cmd.diffprhead"), msg.S(":gitdiff pr-head"), func(a *Core) []Effect { return a.gitDiffCommand("pr-head") }},
-		{msg.T("cmd.diffsplit"), msg.S(":gitdiff split|unified"), func(a *Core) []Effect { a.ToggleSplit(); return nil }},
+		{msg.T("cmd.diffcycle"), msg.S("Space g x"), func(a *Core) []Effect { return a.CycleSides() }},
+		{msg.T("cmd.diffprhead"), msg.S(""), func(a *Core) []Effect { return a.gitDiffCommand("pr-head") }},
+		{msg.T("cmd.diffsplit"), msg.S(""), func(a *Core) []Effect { a.ToggleSplit(); return nil }},
 		{msg.T("cmd.diffchanges"), msg.S("Space g c"), func(a *Core) []Effect { return a.focusChangesList() }},
 		{msg.T("cmd.rvcomment"), msg.S("Space v c"), func(a *Core) []Effect { return a.ReviewCommand("c") }},
 		{msg.T("cmd.rvfilecomment"), msg.S("Space v C"), func(a *Core) []Effect { return a.ReviewCommand("C") }},
@@ -93,8 +93,8 @@ func defaultCommands() []Command {
 		{msg.T("cmd.treerename"), msg.S("r"), func(a *Core) []Effect { return a.renameFile() }},
 		{msg.T("cmd.treedelete"), msg.S("d"), func(a *Core) []Effect { return a.deleteFile() }},
 		{msg.T("cmd.theme"), msg.T("cmd.theme.key"), func(a *Core) []Effect { return a.themePicker() }},
-		{msg.T("cmd.reloadconfig"), msg.S("Space o r / :config-reload"), func(a *Core) []Effect { return a.ExecCommand("config-reload") }},
-		{msg.T("cmd.quit"), msg.S("Ctrl+Q / Space q q / :q"), func(a *Core) []Effect { return a.Quit() }},
+		{msg.T("cmd.reloadconfig"), msg.S("Space o r"), func(a *Core) []Effect { return a.ExecCommand("config-reload") }},
+		{msg.T("cmd.quit"), msg.S("Ctrl+Q / Space q q"), func(a *Core) []Effect { return a.Quit() }},
 	}
 }
 
@@ -112,6 +112,30 @@ func (a *Core) openCmdline(kind string) []Effect {
 	return nil
 }
 
+// gotoLineInput goes to the line number typed in the line that Go to line
+// opens, and moves the focus to the editor (Go to line may be chosen while
+// the file tree has it). Anything but a number does nothing.
+func (a *Core) gotoLineInput(v string) []Effect {
+	n, err := strconv.Atoi(strings.TrimSpace(v))
+	t := a.CurText()
+	if err != nil || n < 1 || t == nil {
+		return nil
+	}
+	a.pushJump()
+	t.Buf.GotoLine(n)
+	a.Follow = true
+	return a.SetFocus(FocusEditor)
+}
+
+// cmdPrefix is what the command line shows before the text: the key that
+// opened it ("/", "?", "s"), or the name of Go to line.
+func (a *Core) cmdPrefix() msg.Msg {
+	if a.cmdKind == "#" {
+		return msg.T("cmdline.goto")
+	}
+	return msg.S(a.cmdKind)
+}
+
 func (a *Core) closeCmdline() {
 	a.CmdOpen = false
 	a.cmdInput.Blur()
@@ -126,8 +150,8 @@ func (a *Core) handleCmdlineKey(msg Key) []Effect {
 		v := a.cmdInput.Value()
 		kind := a.cmdKind
 		a.closeCmdline()
-		if kind == ":" {
-			return a.ExecCommand(strings.TrimSpace(v))
+		if kind == "#" {
+			return a.gotoLineInput(v)
 		}
 		if kind == "s" {
 			a.selectMatches(v)

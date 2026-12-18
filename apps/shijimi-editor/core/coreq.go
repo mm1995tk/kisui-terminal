@@ -45,12 +45,12 @@ func (a *Core) ClearMsg() { a.Msg = msg.Msg{} }
 // CloseCompletion closes the completion popup.
 func (a *Core) CloseCompletion() { a.Comp = nil }
 
-// CmdlineCaretCols is how far into the command line (the ":" or "/" and the
-// text before the cursor) the cursor is, in cells.
+// CmdlineCaretCols is how far into the command line (its prefix and the text
+// before the cursor) the cursor is, in cells.
 func (a *Core) CmdlineCaretCols() int {
 	v := []rune(a.cmdInput.Value())
 	pos := Clamp(a.cmdInput.Position(), 0, len(v))
-	return ansi.StringWidth(a.cmdKind) + ansi.StringWidth(string(v[:pos]))
+	return ansi.StringWidth(a.text(a.cmdPrefix())) + ansi.StringWidth(string(v[:pos]))
 }
 
 // PaletteCaretCols is how far into the palette's box (its label, then the

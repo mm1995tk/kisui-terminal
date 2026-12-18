@@ -218,6 +218,10 @@ func TestSpaceTreeInSingleFileMode(t *testing.T) {
 	if a.SpaceMode("e"); a.Focus == FocusExplorer {
 		t.Error("Space e ran in single-file mode")
 	}
+	// Save as works here too: the command palette, which also has it, does not
+	if a.SpaceMode("b", "a"); !a.PaletteOpen() {
+		t.Error("Space b a did not ask for a path in single-file mode")
+	}
 }
 
 // Space e puts the tree's cursor on the file being edited, also after it was

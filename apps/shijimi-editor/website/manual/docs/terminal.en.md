@@ -8,7 +8,6 @@ There is a terminal panel at the bottom of the screen.
 | --- | --- |
 | ``Ctrl+` `` | Toggle the panel |
 | `Space t` | Toggle the panel |
-| `:sh <command>` | Open the terminal and run the command |
 
 ## What runs inside
 
@@ -53,8 +52,8 @@ When shijimi runs in a terminal multiplexer, `[experimental]` `multiplexer` is `
 
 | Method | Action |
 | --- | --- |
-| ``Ctrl+` `` / `Space t` / `:sh` | The first time, create a pane right below shijimi's pane and move focus there. After that, hide the pane, or show it again (and move focus there) |
-| `:sh <command>` | Show the pane and run the command in it |
+| ``Ctrl+` `` / `Space t` | The first time, create a pane right below shijimi's pane and move focus there. After that, hide the pane, or show it again (and move focus there) |
+| `:sh <command>` (in `[keys.*]` or `shj exec`) | Show the pane and run the command in it |
 | `Space a` | Paste the context into the pane (Enter is not sent) |
 | `shj exec ":sh hide"` | Hide the pane. Run it in the pane; bind it to a key of the multiplexer |
 
@@ -78,14 +77,14 @@ In the editor that runs in a terminal pane of a kisui-terminal workspace (in any
 
 ### Videos, images and PDFs in kisui-terminal
 
-A terminal cannot play a video, but kisui-terminal can. In the editor that runs in a terminal pane of a kisui-terminal workspace, opening a video file (pressing it in kisui-terminal's file tree, `:open <file>`, the command palette and so on) does not read it as text. kisui-terminal opens a video pane beside the terminals and plays it there. This works for a file on another machine too: the video travels over the same ssh connection as kisui-terminal.
+A terminal cannot play a video, but kisui-terminal can. In the editor that runs in a terminal pane of a kisui-terminal workspace, opening a video file (pressing it in kisui-terminal's file tree, `Space f`, the command palette and so on) does not read it as text. kisui-terminal opens a video pane beside the terminals and plays it there. This works for a file on another machine too: the video travels over the same ssh connection as kisui-terminal.
 
 - The extensions are `.mp4`, `.m4v`, `.mov`, `.webm`, `.ogv` and `.mkv`. Which of them play depends on the codecs of kisui-terminal's web view; a video that cannot be played says so in the pane.
 - The pane is one of the terminals' cells (up to 6 cells in a workspace, the terminals and the panes included). It is not a tab. A workspace has one video pane: opening another video replaces it. Opening a video moves the keys to the pane.
 - The video is fetched in full before it plays, so a video of more than 512 MiB is not opened (the pane says so).
 - Keys, while the keys are in the pane: Space or `k` plays and pauses, `←` and `→` seek 5 seconds, `j` and `l` 10 seconds, `m` mutes. kisui-terminal's own keys (`Ctrl+Shift+arrows`, `Ctrl+Shift+M`, `Cmd+W` on a Mac) work as in the terminals.
 - Close the pane with the × in its title, or with `Cmd+W` on a Mac. It also closes when the editor quits.
-- Images and PDFs take the same road and open in a pane too (every way of opening a file does, as with a video: the file tree, `:open`, the command palette and so on). The image extensions are `.png`, `.jpg`, `.jpeg`, `.gif`, `.bmp`, `.webp` and `.avif`; the PDF extension is `.pdf`. A workspace has one pane of each kind: opening another file of the same kind replaces it. The size limits and the keys inside a pane are kisui-terminal's business. When a pane cannot be opened (a file over the limit, for example), the status line says why. `.tif` and `.tiff` images are still shown inside the editor.
+- Images and PDFs take the same road and open in a pane too (every way of opening a file does, as with a video: the file tree, `Space f`, the command palette and so on). The image extensions are `.png`, `.jpg`, `.jpeg`, `.gif`, `.bmp`, `.webp` and `.avif`; the PDF extension is `.pdf`. A workspace has one pane of each kind: opening another file of the same kind replaces it. The size limits and the keys inside a pane are kisui-terminal's business. When a pane cannot be opened (a file over the limit, for example), the status line says why. `.tif` and `.tiff` images are still shown inside the editor.
 - The editor outside kisui-terminal uses no panes: images are shown inside the editor as before, and a PDF is opened like any other file.
 
 ## Environment variables

@@ -5,7 +5,6 @@
 In a `.md` file, run one of the following to open a preview to the right of the buffer.
 
 - `Space m` (Helix mode)
-- `:preview`
 - The command palette
 
 Headings, lists, code and tables are formatted.

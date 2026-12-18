@@ -14,12 +14,12 @@ How you open it decides the first pair.
 
 | Key | First pair | Requires |
 | --- | --- | --- |
-| `Space g h`, `:gitdiff` | `HEAD` ← working tree | `git` |
-| `Space g p`, `:pr`, `:pr <number>` | PR base ← working tree | `git`, `gh` (after `gh auth login`). On GitLab, `glab` (after `glab auth login`; see [GitLab merge requests](#gitlab-merge-requests)). On Forgejo and Gitea, `tea` (after `tea login add`; see [Forgejo and Gitea pull requests](#forgejo-and-gitea-pull-requests)) |
+| `Space g h` | `HEAD` ← working tree | `git` |
+| `Space g p` | PR base ← working tree | `git`, `gh` (after `gh auth login`). On GitLab, `glab` (after `glab auth login`; see [GitLab merge requests](#gitlab-merge-requests)). On Forgejo and Gitea, `tea` (after `tea login add`; see [Forgejo and Gitea pull requests](#forgejo-and-gitea-pull-requests)) |
 
-- `Space g x` (`x` in CHANGES, `:gitdiff cycle`) switches to the next pair in the order of the table above.
+- `Space g x` (`x` in CHANGES) switches to the next pair in the order of the table above.
 - When the current branch has no pull request, only `HEAD` ← working tree is available. `Space g x` says "This branch has no pull request" and stays.
-- `:gitdiff head`, `:gitdiff pr` and `:gitdiff pr-head` open a pair directly (`HEAD` ← working tree, PR base ← working tree, PR base ← `HEAD`). When it is already open, they reload the list.
+- The commands `:gitdiff head`, `:gitdiff pr` and `:gitdiff pr-head` (in `[keys.*]` or `shj exec`; PR base ← `HEAD` is also in the command palette) open a pair directly (`HEAD` ← working tree, PR base ← working tree, PR base ← `HEAD`). When it is already open, they reload the list.
 - Pressing the key you opened it with (the key of the pair with the same left side) while diff mode is open closes it. Pressing the other key switches to its first pair.
 - When the right side is the working tree, you can edit and save the right side (the working tree file) in place.
 - When the right side is `HEAD`, it shows the file as `HEAD` has it and cannot be edited. The file name row says `HEAD · read-only`, and typing shows "cannot be edited" in the status line. You can still move, select, search and copy.
@@ -72,7 +72,7 @@ In Helix mode, `Space g c` moves to CHANGES. From the file tree, `Tab` also move
 Switch with any of these:
 
 - `s` in CHANGES
-- `:gitdiff split`, `:gitdiff unified`
+- The command palette ("Diff: Toggle split / unified view")
 - Click the file name row above the diff (for a new file opened in a single editor there is nothing to switch to, so `[split ⇄ unified]` at the right of the row is not shown and clicking does nothing)
 
 You can edit in Unified too. Deleted lines are interleaved as read-only lines.
@@ -127,7 +127,7 @@ The pull request opened with `Space g p` is chosen as follows:
 - If the current branch has exactly one pull request, it opens that one without showing a list.
 - If it has several, you choose from a list of only those pull requests.
 - If it has none, you choose from the repository's pull request list.
-- `:pr <number>` opens the pull request with that number. `:pr` alone lets you choose from the repository's list.
+- "Diff: Pick a PR from the list and compare" in the command palette lets you choose from the repository's list. The command `:pr <number>` (in `[keys.*]` or `shj exec`) opens the pull request with that number.
 
 ### A pull request on a different branch
 
@@ -156,7 +156,7 @@ To compare, it runs `git fetch` for the latest commit of the PR and the base bra
 In a folder that is not trusted ([Trusting a folder](config.md#trusting-a-folder), also one that opened without asking), `git fetch` runs as the folder's `.git/config` says, so before the PR opens it asks whether you trust the folder.
 
 - **Trust**: the folder is trusted, and the PR is fetched and compared as usual.
-- **Don't trust**: nothing is fetched, and it compares with what the repository has. The status line says the PR was not fetched ("cannot compare" when the latest commit of the PR is not in the repository, "compares with the local base, which may be old" when it is), before the notes about divergence above. It does not switch to the branch of a PR of another branch (nor stash), and `r` reloads without pulling. Until you quit shijimi-editor, opening a PR again does not ask. When you trust the folder with `:trust`, the PR shown is fetched and compared again.
+- **Don't trust**: nothing is fetched, and it compares with what the repository has. The status line says the PR was not fetched ("cannot compare" when the latest commit of the PR is not in the repository, "compares with the local base, which may be old" when it is), before the notes about divergence above. It does not switch to the branch of a PR of another branch (nor stash), and `r` reloads without pulling. Until you quit shijimi-editor, opening a PR again does not ask. When you trust the folder with `Space o f`, the PR shown is fetched and compared again.
 
 ## Review
 
@@ -294,7 +294,7 @@ For a GitLab server of your own, and for a URL that uses an SSH alias (a `Host` 
 | Drafts not yet published | If you have draft comments left on GitLab, nothing is sent (they would be published along with the review). Publish or discard them on GitLab's page |
 | A push after loading | If the merge request has new commits since it was loaded, nothing is sent. Reload with `r`, then send |
 
-`glab` does not run in a folder that is not trusted, until you trust it (`:trust`): the merge requests are not shown there. A folder whose repository has settings of `glab` (`.git/glab-cli/config.yml`) asks whether you trust it when it opens. shijimi-editor gives `glab api` and `glab mr checkout` the host and the project of `origin` (`--hostname`, `--repo`), so another remote of the repository does not choose them.
+`glab` does not run in a folder that is not trusted, until you trust it (`Space o f`): the merge requests are not shown there. A folder whose repository has settings of `glab` (`.git/glab-cli/config.yml`) asks whether you trust it when it opens. shijimi-editor gives `glab api` and `glab mr checkout` the host and the project of `origin` (`--hostname`, `--repo`), so another remote of the repository does not choose them.
 
 ## Forgejo and Gitea pull requests
 

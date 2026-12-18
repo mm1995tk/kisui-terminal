@@ -13,9 +13,9 @@
 - **ファイルツリー**（Git の変更状態を M / U / A で表示）
 - **LSP**：診断・補完・ホバー・シグネチャヘルプ・定義へ移動・参照・名前の変更・コードアクション・シンボル一覧・整形
 - **LSP の設定**は Helix と互換がある `languages.toml` で書きます（`.shijimi-editor/languages.toml` か `~/.config/shijimi-editor/languages.toml`）。Helix から移る人は、`languages.toml` を `~/.config/shijimi-editor/` にコピーしてください
-- **差分モード**（`Space g h` で作業ツリーを `HEAD` と、`Space g p` / `:pr` でプルリクエストの base と比べる。`Space g x` で、PR の base ← 作業ツリー・PR の base ← `HEAD`・`HEAD` ← 作業ツリーのあいだで比べるものを切り替える）：エディター全体を差分モードに切り替えます。変更ファイルをツリー（CHANGES）で出し、変更のあるファイルは**ファイル全体**を左右分割（または統合）の diff で開きます。右側が作業ツリーのときは、右側を編集できます。右端のバーで変更の位置がわかり、行の中で変わった部分を強調します（下記）
+- **差分モード**（`Space g h` で作業ツリーを `HEAD` と、`Space g p` でプルリクエストの base と比べる。`Space g x` で、PR の base ← 作業ツリー・PR の base ← `HEAD`・`HEAD` ← 作業ツリーのあいだで比べるものを切り替える）：エディター全体を差分モードに切り替えます。変更ファイルをツリー（CHANGES）で出し、変更のあるファイルは**ファイル全体**を左右分割（または統合）の diff で開きます。右側が作業ツリーのときは、右側を編集できます。右端のバーで変更の位置がわかり、行の中で変わった部分を強調します（下記）
 - **画像のプレビュー**（PNG / JPEG / GIF / BMP / WebP / TIFF）
-- **Markdown のプレビュー**（`Space m` / `:preview`）：見出し・リスト・コード・表を整形し、編集中のバッファの右に並べて表示します。もう一度押すとプレビューだけを全幅で表示します。mermaid のコードブロックは図として、1 行に画像だけを書いた `![説明](パス)` は画像として表示します（下記）
+- **Markdown のプレビュー**（`Space m`）：見出し・リスト・コード・表を整形し、編集中のバッファの右に並べて表示します。もう一度押すとプレビューだけを全幅で表示します。mermaid のコードブロックは図として、1 行に画像だけを書いた `![説明](パス)` は画像として表示します（下記）
 - **現在の文脈をエージェントへ送る**（`Space a` / コマンドパレット）：選択範囲（なければカーソル行）を `パス:行-行`・本文・該当行の診断に整形し、プレビューで確認してからターミナルパネルへ貼り付けます（Enter は押しません）
 - **Claude Code の IDE 連携**：ターミナルパネルの Claude Code から、選択範囲・開いているファイル・診断を取得し、変更を差分で承認できます（承認後に Claude Code が書き込みます。下記「エージェント連携」）
 - 開いているファイルを出すタイトル行、シンタックスハイライト、Quick Open、プロジェクト全体の検索、ターミナルパネル、マウス操作
@@ -72,7 +72,7 @@ shj --preview notes.md   # Markdown のファイルをプレビュー付きで�
 
 `shj` の代わりに `shijimi` と打っても同じです（Nix で入れたときは両方入ります）。
 
-ファイルを渡すと単体編集モードになります。ファイルツリー・LSP・ターミナル・差分モードを起動せず、`:q` `:wq` で閉じると終了します（詳しくは[インストールと起動](website/manual/docs/install.ja.md)）。`--preview` を付けると、開いた直後に Markdown のプレビューを横に出します（Markdown 以外のファイルは普通に開きます）。`-` で始まるファイル名は `--` の後ろに書きます（`shj -- -x.md`）。知らないオプションはエラーです。
+ファイルを渡すと単体編集モードになります。ファイルツリー・LSP・ターミナル・差分モードを起動せず、`Ctrl+Q` か `Space q q` で閉じると終了します（詳しくは[インストールと起動](website/manual/docs/install.ja.md)）。`--preview` を付けると、開いた直後に Markdown のプレビューを横に出します（Markdown 以外のファイルは普通に開きます）。`-` で始まるファイル名は `--` の後ろに書きます（`shj -- -x.md`）。知らないオプションはエラーです。
 
 ## 設定
 
@@ -96,13 +96,13 @@ shj --preview notes.md   # Markdown のファイルをプレビュー付きで�
 ui-language = "ja"   # "en"（既定）または "ja"
 ```
 
-`LANG` などの環境変数からは選びません。`en` と `ja` 以外の値は無視します。`:config-reload` で再起動なしに反映します。
+`LANG` などの環境変数からは選びません。`en` と `ja` 以外の値は無視します。`Space o r` で再起動なしに反映します。
 
 操作の名前は、日本語にしても英語のままです（Space メニュー・`?` の一覧・コマンドパレット・キーの案内（`Enter:open`・`Esc cancel` など）・窓の見出し）。あなたとコーディングエージェントが、同じ言葉で操作を指せるようにするためです。日本語になるのは文（ヒント・知らせ・エラー・確認・説明）だけです。
 
 ### テーマ
 
-`config.toml` の `theme` か、実行中の `:theme <名前>`（名前を省略すると一覧）で切り替えます。コマンドパレットの「Settings: Switch theme」からも選べます。
+`config.toml` の `theme` か、実行中の `Space o t` で切り替えます。コマンドパレットの「Settings: Switch theme」からも選べます。
 
 - 組み込み: `github-dark`（既定）、`dark-plus`、`light-plus`
 - Helix の `github_dark*` は `github-dark`、`github_light*` と `light` は `light-plus` に対応付けます
@@ -141,7 +141,7 @@ TypeScript・JavaScript（TSX・JSX を含む）は、Go 版の TypeScript 7 が
 - 効く設定は `[language-server.tsgo]` のもの（`args`・`environment`・`config`）です。自分の設定フォルダでそこに `command` を書くと、そのコマンドをそのまま使います。
 - `typescript-language-server` のままにするには、その言語に `language-servers = ["typescript-language-server"]` と書きます。`[language-server.typescript-language-server]` に何か書いた場合（自分の設定フォルダでも、プロジェクトの `.shijimi-editor/` でも）も、その `config` が効かなくならないように、従来サーバーのままにします。
 - Go 版を明示するには `language-servers = ["tsgo"]` と書きます。版が 7 以上の `tsc` も使います。
-- Go 版を入れた後や、これらの設定を変えた後は、`:lsp-restart` で開いているファイルにも効きます（`:config-reload` では、その後に開いたファイルにだけ効きます）。
+- Go 版を入れた後や、これらの設定を変えた後は、`Space l R` で開いているファイルにも効きます（`Space o r` では、その後に開いたファイルにだけ効きます）。
 
 ### エディタの設定（`config.toml`）
 
@@ -194,7 +194,7 @@ xdg.configFile."herdr/config.toml".source = toml.generate "herdr-config.toml" {
 
 ### Markdown プレビューと mermaid
 
-`.md` ファイルで `Space m`（または `:preview`、コマンドパレット）を押すと、バッファの右にプレビューが開きます。編集に追従し、カーソル位置に合わせてスクロールします。もう一度押すとプレビューだけを全幅で表示し、3 回目で閉じます。全幅のときは `j` / `k` やマウスホイールでスクロールします。
+`.md` ファイルで `Space m`（またはコマンドパレット）を押すと、バッファの右にプレビューが開きます。編集に追従し、カーソル位置に合わせてスクロールします。もう一度押すとプレビューだけを全幅で表示し、3 回目で閉じます。全幅のときは `j` / `k` やマウスホイールでスクロールします。
 
 mermaid の図は [mermaid-cli](https://github.com/mermaid-js/mermaid-cli)（`mmdc`）で PNG にして表示します。`mmdc` が PATH に無い場合、または描画に失敗した場合は、図の代わりにソースとエラーを表示します。`mermaid-command` で別のコマンドに差し替えられます（`{in}` が入力、`{out}` が出力 PNG）。描画結果は `~/.cache/shijimi/mermaid` に保存します。
 
@@ -230,7 +230,6 @@ mermaid の図は [mermaid-cli](https://github.com/mermaid-js/mermaid-cli)（`mm
 | `/` `?` `n` `N` `*` | 検索 |
 | `K` | ホバー。診断・シグネチャ・説明のセクションに分かれる。表示中は `Tab` で次のセクション、`y`（または見出しのコピーのアイコン）で今のセクションをコピー、`Ctrl+D` / `Ctrl+U`（`PgDn` / `PgUp`・ホイール）でスクロール、`z` で大きく表示 |
 | `Ctrl+C` | 行コメントの切替 |
-| `:` | コマンド（下の表） |
 
 ### Space メニュー
 
@@ -261,6 +260,8 @@ mermaid の図は [mermaid-cli](https://github.com/mermaid-js/mermaid-cli)（`mm
 
 ### `:` コマンド
 
+エディタの中では打ちません（`:` を押しても何も開きません）。エディタの操作は Space メニューとコマンドパレットから行います。`config.toml` の `[keys.*]` でキーに割り当てる値と、`shj exec` で使います。
+
 `:w` `:w <パス>` `:wa` `:q` `:q!` `:wq` `:wqa` `:o <パス>` `:n <パス>` `:bc` `:bc!` `:fmt` `:reload` `:<行番号>` `:sh <コマンド>` `:grep [-x 除外glob] [-i 含めるglob] <文字列>` `:replace [-x 除外glob] [-i 含めるglob] <文字列> => <置換後>` `:pr [番号]` `:gitdiff [on|off|head|pr|pr-head|cycle|split|unified]` `:preview` `:lsp-restart` `:config-reload`
 
 ### 全体
@@ -287,21 +288,21 @@ mermaid の図は [mermaid-cli](https://github.com/mermaid-js/mermaid-cli)（`mm
 | PR の base ← `HEAD` | レビューする人が今見ている PR の差分（push 済みのとき） |
 | `HEAD` ← 作業ツリー | まだ commit していない変更（未追跡ファイルを含む） |
 
-PR の base は `git merge-base <PR の base> HEAD` です。開いたキーで最初の組み合わせが決まり、`Space g x`（CHANGES では `x`、`:gitdiff cycle`）で表の順に次の組み合わせへ切り替わります。開いたキーをもう一度押すと読み直し、もう一方のキーを押すとその組み合わせに切り替わります。どの組み合わせでも、`Space g q`（`:gitdiff off`）で差分モードを閉じます。
+PR の base は `git merge-base <PR の base> HEAD` です。開いたキーで最初の組み合わせが決まり、`Space g x`（CHANGES では `x`）で表の順に次の組み合わせへ切り替わります。開いたキーをもう一度押すと読み直し、もう一方のキーを押すとその組み合わせに切り替わります。どの組み合わせでも、`Space g q`（`:gitdiff off`）で差分モードを閉じます。
 
 | キー | 最初の組み合わせ |
 | --- | --- |
-| `Space g h` / `:gitdiff` | `HEAD` ← 作業ツリー |
-| `Space g p` / `:pr [番号]` | PR の base ← 作業ツリー。今のブランチの PR を開く。違うブランチの PR は `gh pr checkout` してから開く（`gh` が必要。GitLab では `glab mr checkout` と `glab`。Forgejo と Gitea では shijimi-editor が git で checkout する） |
+| `Space g h` | `HEAD` ← 作業ツリー |
+| `Space g p` | PR の base ← 作業ツリー。今のブランチの PR を開く。違うブランチの PR は `gh pr checkout` してから開く（`gh` が必要。GitLab では `glab mr checkout` と `glab`。Forgejo と Gitea では shijimi-editor が git で checkout する） |
 
 - 今のブランチにプルリクエストが無いときは、`HEAD` ← 作業ツリーだけです。`Space g x` はそう伝えて、切り替えません。
-- `:gitdiff head`・`:gitdiff pr`・`:gitdiff pr-head` で、組み合わせ（`HEAD` ← 作業ツリー、PR の base ← 作業ツリー、PR の base ← `HEAD`）を直接開けます。
+- コマンドの `:gitdiff head`・`:gitdiff pr`・`:gitdiff pr-head`（`[keys.*]` や `shj exec` で使う）で、組み合わせ（`HEAD` ← 作業ツリー、PR の base ← 作業ツリー、PR の base ← `HEAD`）を直接開けます。
 - 画面は上から、ヘッダー（`main（PR の base）← HEAD` のような、比べている 2 つ）、サイドバーと差分、ヘルプ行（今使えるキー）、ステータス行の順です。
 - サイドバーが上下 7:3 に分かれ、下の 3 に **CHANGES**（変更ファイルのツリー）が出ます。子が 1 つだけのフォルダは `internal/config` のようにまとめます。`Tab` でファイルツリーと行き来します。
 - 変更のないファイルは通常のエディターで開きます。変更のあるファイルは、ファイル全体を **Split**（左に左側、右に右側）で開きます。新規ファイル（未追跡を含む）は、エディター 1 枚で開きます。行に色は付けず、右端のバーは全体が緑になり、上のファイル名の行の `+N` / `-N` は残ります。
 - 右側が作業ツリーのときは、右側を通常どおり編集・保存できます。編集すると diff がすぐに更新されます。右側が `HEAD` のときは、`HEAD` の中身を出し、編集できません（ファイル名の行に `HEAD・読み取り専用` と出ます）。移動・選択・検索・コピーはできます。
 - 左側（変更前）にもカーソルを移せます。`Space w h` かクリックで左側に移り、右側と同じキーとマウスで選び、コピー（`y`）できます。編集はできません。`Space w l` かクリックで右側に戻り、`Space w w` で切り替わります。左側があるのは Split のときだけで、新規ファイルにはありません
-- **Unified** にも切り替えられます（`s`、`:gitdiff unified` / `split`、ファイル名の行のクリック）。
+- **Unified** にも切り替えられます（`s`、コマンドパレット、ファイル名の行のクリック）。
 - 差分の右端のバーに、変更の位置を色で出します（緑：追加、赤：削除、青：書き換え）。今表示している範囲は明るくなり、クリックするとその位置へスクロールします。
 - 行の一部だけが変わった行は、変わった部分を濃い色で強調します。
 - プルリクエストの base と比べているときは、`Space v` でレビューできます（行・範囲・ファイルへのコメント、返信、解決、suggestion の適用、viewed、承認などの送信、`Space v y` / `Space v o` での PR の URL のコピーと外部ブラウザで開く操作）。コメントは、右側の中身が PR の最新コミットと同じファイルにだけ書けます。詳しくはマニュアルの「差分モード」を参照してください。
@@ -339,7 +340,7 @@ push の前に `scripts/tidy.sh` を実行してください（devShell の外�
 
 ### 全文検索・置換
 
-`Space /`、コマンドパレットの「Search: Search / replace in the project」、`:grep`、`:replace` はどれも同じフローティング窓（画面の上下左右 1 桁を残してほぼ全画面）を開きます。上部に条件（Search・Replace・Include・Exclude の 4 欄を枠線付きの箱で 2 列に並べ、選択中の欄は枠線の色が変わります。その下にトグル）、左下に一致した行（Matched）、右下に選択行の前後（View）を出します。条件を変えると短い待ち時間のあと自動で検索し直します。置換欄に文字があると、View に `-` / `+` の差分も出ます。
+`Space /`、コマンドパレットの「Search: Search / replace in the project」、コマンドの `:grep`・`:replace` はどれも同じフローティング窓（画面の上下左右 1 桁を残してほぼ全画面）を開きます。上部に条件（Search・Replace・Include・Exclude の 4 欄を枠線付きの箱で 2 列に並べ、選択中の欄は枠線の色が変わります。その下にトグル）、左下に一致した行（Matched）、右下に選択行の前後（View）を出します。条件を変えると短い待ち時間のあと自動で検索し直します。置換欄に文字があると、View に `-` / `+` の差分も出ます。
 
 | キー | 動作 |
 | --- | --- |
@@ -356,7 +357,7 @@ push の前に `scripts/tidy.sh` を実行してください（devShell の外�
 - 正規表現が有効なときは、置換欄で `$1` などのキャプチャを使えます。無効なときの `$` はそのままの文字です。
 - 検索結果が 5000 件を超えたときは、条件を絞るまで全置換できません。
 - 検索対象は Git の管理下（未追跡で ignore されていないものを含む）のテキストファイルです。Git の外ではビルド用ディレクトリを除いて探します。開いているバッファの未保存の内容も検索します。
-- `:grep -x '*.lock,dist/**' -i '*.go' foo` と `:replace foo => bar` の引数は、各欄に入れた状態で窓を開きます。`:grep` / `:replace` だけを打つと前回の条件のまま開きます。
+- `:grep -x '*.lock,dist/**' -i '*.go' foo` と `:replace foo => bar` の引数は、各欄に入れた状態で窓を開きます。引数の無い `:grep` / `:replace` は前回の条件のまま開きます。
 
 ### 全文検索の除外・包含
 

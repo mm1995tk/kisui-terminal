@@ -1,6 +1,6 @@
 # :Command reference
 
-Press `:` in normal mode to enter a command.
+These commands are not typed in the editor: `:` opens nothing, and you operate the editor from the Space menu and the command palette. Use them as the value of a key in `[keys.*]` of `config.toml` (see [Editing (Helix mode)](editing-helix.md)) and with `shj exec`.
 
 ## Files and buffers
 

@@ -127,12 +127,13 @@ func (a *Core) ConfirmOverlay() *screen.Overlay {
 	return &ov
 }
 
-// CmdlineState is the ":" / "/" line when it is open.
+// CmdlineState is the line of a find ("/", "?"), a select ("s") or Go to
+// line when it is open.
 func (a *Core) CmdlineState() *screen.Cmdline {
 	if !a.CmdOpen {
 		return nil
 	}
-	return &screen.Cmdline{Prefix: msg.S(a.cmdKind), Text: a.cmdInput.Value(), Cursor: a.cmdInput.Position()}
+	return &screen.Cmdline{Prefix: a.cmdPrefix(), Text: a.cmdInput.Value(), Cursor: a.cmdInput.Position()}
 }
 
 // FindState is the find bar when it is open.

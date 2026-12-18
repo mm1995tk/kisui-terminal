@@ -91,15 +91,25 @@ func TestHelixWordChangeAndInsert(t *testing.T) {
 func TestCmdline(t *testing.T) {
 	a := newTestApp(t, "a\nb\nc\n")
 	b := a.CurText().Buf
-	keys(a, ":", "3", "enter")
+	keys(a, ":")
+	if a.CmdOpen {
+		t.Fatal(": opened the command line")
+	}
+	a.Focus = FocusExplorer
+	a.openCmdline("#") // Go to line, from the palette, chosen while the tree has the focus
+	keys(a, "3", "enter")
 	if b.Cur.Row != 2 {
-		t.Fatalf(":3 -> row %d", b.Cur.Row)
+		t.Fatalf("Go to line 3 -> row %d", b.Cur.Row)
+	}
+	if a.Focus != FocusEditor {
+		t.Errorf("Go to line left the focus on %v", a.Focus)
 	}
 	keys(a, "/", "b", "enter")
 	if b.Cur.Row != 1 {
 		t.Fatalf("/b -> %+v", b.Cur)
 	}
-	keys(a, "i", "X", "esc", ":", "w", "enter")
+	keys(a, "i", "X", "esc")
+	a.ExecCommand("w")
 	data, _ := os.ReadFile(b.Path)
 	if string(data) != "a\nXb\nc\n" {
 		t.Fatalf("saved %q", data)

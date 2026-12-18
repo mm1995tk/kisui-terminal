@@ -6,17 +6,16 @@
 | --- | --- |
 | `Space f` | Quick Open。ファイル名の一部を入力して選ぶ |
 | `Space b b` | 開いているバッファの一覧から選ぶ |
-| `:o <パス>` | パスを指定して開く |
-| `Space b n` / `:n <パス>` | 新しいファイル（名前を聞く。`:n` はパスが必要） |
+| `Space b n` | 新しいファイル（名前を聞く） |
 | ファイルツリーで `Enter` | 選んだファイルを開く |
 
 ## 保存
 
 | 方法 | 動作 |
 | --- | --- |
-| `Ctrl+S` / `:w` | 保存 |
-| `:w <パス>` | 別のパスに保存 |
-| `:wa` | すべて保存 |
+| `Ctrl+S` | 保存 |
+| `Space b a` | 別のパスに保存 |
+| `Space b S` | すべて保存 |
 
 **自動保存**が既定で有効です。編集が 1 秒止まると保存します。名前のないファイルは対象外です。切るには `[editor.auto-save.after-delay] enable = false` と書きます（[設定](config.md)）。
 
@@ -86,8 +85,6 @@ kisui-terminal の中で、ファイルツリーを kisui-terminal が出して�
 
 - `Space /`（Helix モード）
 - コマンドパレットの「Search: Search / replace in the project」
-- `:grep`
-- `:replace`
 
 窓の構成は次のとおりです。
 
@@ -124,7 +121,7 @@ kisui-terminal の中で、ファイルツリーを kisui-terminal が出して�
 「Include」「Exclude」の欄には、カンマ区切りの glob を書きます（例：`*.lock,dist/**`）。
 初期値は `[search]` 設定の値です。
 
-`:grep` と `:replace` では、引数でも指定できます。`-x` は `--exclude=`、`-i` は `--include=` とも書けます。
+コマンドの `:grep` と `:replace`（`[keys.*]` や `shj exec` で使う）では、引数でも指定できます。`-x` は `--exclude=`、`-i` は `--include=` とも書けます。
 
 ```text
 :grep -x '*.lock,dist/**' -i '*.go' foo
@@ -132,7 +129,7 @@ kisui-terminal の中で、ファイルツリーを kisui-terminal が出して�
 ```
 
 - 引数を付けると、その内容を各欄に入れた状態で窓が開きます。
-- `:grep` / `:replace` だけを入力すると、前回の条件のまま開きます。
+- 引数の無い `:grep` / `:replace` は、前回の条件のまま開きます。
 
 常に効かせたい指定は `[search]` に書きます。
 
@@ -154,5 +151,5 @@ include = []
 
 AI エージェントなど、別のプロセスがファイルを変えると、shijimi は自動で読み直します。
 
-- 未保存の編集があるファイルは読み直しません。`:reload` を実行すると読み直します。
+- 未保存の編集があるファイルは読み直しません。`Space b r` を押すと読み直します。
 - 無効にするには `[editor]` の `watch-files = false` を設定します（[設定ファイル](config.md)）。

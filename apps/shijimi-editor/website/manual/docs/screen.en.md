@@ -84,7 +84,7 @@ You can split the editor into two panes side by side, to read two files together
 | `Space w h` / `Space w l` / `Space w w` | Move the focus to the left pane / the right pane / the other pane (also: click or scroll in a pane). In diff mode they move the cursor to the left / right side of the diff |
 | `Space w q` / `Space w o` | Close the split. `q` keeps the other pane's file and `o` keeps the focused pane's file. The closed file stays in the list of open files |
 
-`:vsplit` (`:vs`) and `:only` do the same from the command line, and the command palette has them too.
+The command palette has them too.
 
 - `Space b b`, `ga` and `Ctrl+O` / `Ctrl+I` act on the focused pane. Each pane keeps its own last file for `ga`. The other pane is not touched; a file the other pane shows is swapped into this pane.
 - The same file is never in both panes. Opening a file that the other pane shows (from the file tree, for example) moves the focus to that pane.

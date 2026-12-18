@@ -111,6 +111,7 @@ func buildSpaceTree() []keyNode {
 			{key: "b", label: "space.buffers", cmd: "buffer_picker", when: inFull | notSingle, run: (*Core).BufferPicker},
 			{key: "s", label: "space.save", ex: "w", when: inFull, run: (*Core).save},
 			{key: "S", label: "space.saveall", ex: "wa", when: inFull, run: (*Core).saveAll},
+			{key: "a", label: "space.saveas", cmd: "save_as", when: inFull, run: (*Core).saveAs},
 			{key: "n", label: "space.newfile", cmd: "new_file", when: inFull | notSingle, run: (*Core).newFile},
 			{key: "d", label: "space.close", ex: "bc", when: inFull},
 			{key: "o", label: "space.closeothers", ex: "bco", when: inFull},

@@ -19,7 +19,7 @@ func TestCaretFollowsTyping(t *testing.T) {
 		t.Errorf("editor caret = (%d,%d,%v), want (%d,%d)", x, y, ok, want, wantY)
 	}
 
-	keys(a, ":", "wq")
+	keys(a, "/", "wq")
 	if x, y, ok := a.caretPos(l); !ok || x != 3 || y != a.h-1 {
 		t.Errorf("cmdline caret = (%d,%d,%v), want (3,%d)", x, y, ok, a.h-1)
 	}

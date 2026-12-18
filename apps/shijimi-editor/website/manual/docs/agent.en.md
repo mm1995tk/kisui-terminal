@@ -153,7 +153,7 @@ shj mark clear [path]      # remove all the marks, or those of one file
 
 ## Inside herdr, tmux, zellij and cmux
 
-When shijimi runs in herdr (`HERDR_ENV=1`), tmux (`TMUX` set), zellij (`ZELLIJ` set) or cmux on macOS (`CMUX_SURFACE_ID` set) and `[experimental]` `multiplexer` is `true`, ``Ctrl+` ``, `Space t`, `:sh`, `Space a` use a pane of the multiplexer instead of the terminal panel ([Terminal](terminal.md#inside-a-terminal-multiplexer)).
+When shijimi runs in herdr (`HERDR_ENV=1`), tmux (`TMUX` set), zellij (`ZELLIJ` set) or cmux on macOS (`CMUX_SURFACE_ID` set) and `[experimental]` `multiplexer` is `true`, ``Ctrl+` ``, `Space t` and `Space a` use a pane of the multiplexer instead of the terminal panel ([Terminal](terminal.md#inside-a-terminal-multiplexer)).
 The pane gets the same environment variables, so `claude` started there connects to the IDE integration, and `Space a` pastes the context into the pane without sending Enter (while connected, `at_mentioned` is sent as before).
 
 ## Installing the skill

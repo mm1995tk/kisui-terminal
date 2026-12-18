@@ -15,9 +15,9 @@ The UI is in English by default. To switch it to Japanese, set `ui-language = "j
 - **File tree** (shows Git status as M / U / A)
 - **LSP**: diagnostics, completion, hover, signature help, go to definition, references, rename, code actions, symbol list, formatting
 - **LSP configuration** is written in a `languages.toml` that is compatible with Helix's (`.shijimi-editor/languages.toml` or `~/.config/shijimi-editor/languages.toml`). If you are coming from Helix, copy your `languages.toml` to `~/.config/shijimi-editor/`
-- **Diff mode** (`Space g h` compares the working tree with `HEAD`; `Space g p` / `:pr` compares it with the base of a pull request; `Space g x` switches what is compared, among PR base ← working tree, PR base ← `HEAD` and `HEAD` ← working tree): switches the whole editor to diff mode. Changed files are listed in a tree (CHANGES), and a changed file opens as the **whole file** in a split (or unified) diff. The right side is editable when it is the working tree. The bar on the right edge shows where the changes are, and the parts that changed inside a line are highlighted (see below)
+- **Diff mode** (`Space g h` compares the working tree with `HEAD`; `Space g p` compares it with the base of a pull request; `Space g x` switches what is compared, among PR base ← working tree, PR base ← `HEAD` and `HEAD` ← working tree): switches the whole editor to diff mode. Changed files are listed in a tree (CHANGES), and a changed file opens as the **whole file** in a split (or unified) diff. The right side is editable when it is the working tree. The bar on the right edge shows where the changes are, and the parts that changed inside a line are highlighted (see below)
 - **Image preview** (PNG / JPEG / GIF / BMP / WebP / TIFF)
-- **Markdown preview** (`Space m` / `:preview`): renders headings, lists, code and tables, and shows them beside the buffer you are editing. Press it again to show only the preview at full width. Mermaid code blocks are shown as diagrams, and an image written alone on a line is shown as an image (see below)
+- **Markdown preview** (`Space m`): renders headings, lists, code and tables, and shows them beside the buffer you are editing. Press it again to show only the preview at full width. Mermaid code blocks are shown as diagrams, and an image written alone on a line is shown as an image (see below)
 - **Send the current context to an agent** (`Space a` / command palette): formats the selection (or the cursor line) as `path:line-line`, the text, and the diagnostics on those lines, and after you check it in a preview, pastes it into the terminal panel (it does not press Enter)
 - **Claude Code IDE integration**: Claude Code running in the terminal panel can get the selection, the open files and the diagnostics, and you approve its changes as a diff (Claude Code writes the file after you approve; see "Agent integration" below)
 - A title line with the open file, syntax highlighting, Quick Open, project-wide search, a terminal panel, mouse support
@@ -74,7 +74,7 @@ shj --preview notes.md   # open a Markdown file with the preview shown
 
 `shijimi` works the same as `shj` (installing with Nix gives you both).
 
-Given a file, shj starts in single-file mode. It does not start the file tree, LSP, terminal or diff mode, and exits when you close it with `:q` or `:wq` (see [Installation and startup](website/manual/docs/install.en.md) in the manual). `--preview` shows the Markdown preview beside the file as it opens (a file that is not Markdown opens as usual). A file name that begins with `-` goes after `--` (`shj -- -x.md`); an unknown option is an error.
+Given a file, shj starts in single-file mode. It does not start the file tree, LSP, terminal or diff mode, and exits when you close it with `Ctrl+Q` or `Space q q` (see [Installation and startup](website/manual/docs/install.en.md) in the manual). `--preview` shows the Markdown preview beside the file as it opens (a file that is not Markdown opens as usual). A file name that begins with `-` goes after `--` (`shj -- -x.md`); an unknown option is an error.
 
 ## Settings
 
@@ -98,13 +98,13 @@ The language of the UI text (status line, command palette, error messages, `shj 
 ui-language = "ja"   # "en" (default) or "ja"
 ```
 
-shijimi does not choose the language from `LANG` or other environment variables. Any value other than `en` and `ja` is ignored. `:config-reload` applies a change without restarting.
+shijimi does not choose the language from `LANG` or other environment variables. Any value other than `en` and `ja` is ignored. `Space o r` applies a change without restarting.
 
 Names of operations stay in English in Japanese too: the Space menu, the `?` lists, the command palette, the key hints (`Enter:open`, `Esc cancel`, …) and the headings of windows. This way you and a coding agent point at an operation with the same word. Only sentences (hints, notices, errors, confirmations, descriptions) are in Japanese.
 
 ### Theme
 
-Switch with `theme` in `config.toml`, or with `:theme <name>` while running (without a name it lists the themes). You can also choose it from the command palette ("Settings: Switch theme").
+Switch with `theme` in `config.toml`, or with `Space o t` while running. You can also choose it from the command palette ("Settings: Switch theme").
 
 - Built in: `github-dark` (default), `dark-plus`, `light-plus`
 - Helix's `github_dark*` maps to `github-dark`, and `github_light*` and `light` map to `light-plus`
@@ -143,7 +143,7 @@ When neither is found, `typescript-language-server --stdio` is used as before. `
 - The settings that apply are those of `[language-server.tsgo]` (`args`, `environment`, `config`). With `command` there in your own folder, that command is used as it is.
 - To keep `typescript-language-server`, write `language-servers = ["typescript-language-server"]` for the language. Writing anything in `[language-server.typescript-language-server]` (in your own folder or the project's `.shijimi-editor/`) also keeps it, so that its `config` is not dropped.
 - To name the Go port, write `language-servers = ["tsgo"]`. It uses a `tsc` of version 7 too.
-- After installing the Go port or changing these settings, run `:lsp-restart` to apply it to the open files (`:config-reload` applies it only to files opened afterwards).
+- After installing the Go port or changing these settings, press `Space l R` to apply it to the open files (`Space o r` applies it only to files opened afterwards).
 
 ### Editor settings (`config.toml`)
 
@@ -196,7 +196,7 @@ xdg.configFile."herdr/config.toml".source = toml.generate "herdr-config.toml" {
 
 ### Markdown preview and mermaid
 
-In a `.md` file, `Space m` (or `:preview`, or the command palette) opens a preview to the right of the buffer. It follows your edits and scrolls with the cursor. Press it again to show only the preview at full width, and a third time to close it. At full width, scroll with `j` / `k` or the mouse wheel.
+In a `.md` file, `Space m` (or the command palette) opens a preview to the right of the buffer. It follows your edits and scrolls with the cursor. Press it again to show only the preview at full width, and a third time to close it. At full width, scroll with `j` / `k` or the mouse wheel.
 
 Mermaid diagrams are turned into PNGs with [mermaid-cli](https://github.com/mermaid-js/mermaid-cli) (`mmdc`) and shown. If `mmdc` is not on the PATH, or rendering fails, the source and the error are shown instead of the diagram. `mermaid-command` replaces it with another command (`{in}` is the input, `{out}` the output PNG). Rendered images are kept in `~/.cache/shijimi/mermaid`.
 
@@ -232,7 +232,6 @@ An image written alone on a line, `![alt](path)`, is shown as an image in the sa
 | `/` `?` `n` `N` `*` | Search |
 | `K` | Hover, in sections (diagnostics, signature, doc). While it is shown, `Tab` goes to the next section, `y` (or a heading's copy icon) copies the current one, `Ctrl+D` / `Ctrl+U` (`PgDn` / `PgUp`, wheel) scroll, and `z` shows it large |
 | `Ctrl+C` | Toggle a line comment |
-| `:` | Commands (table below) |
 
 ### Space menu
 
@@ -263,6 +262,8 @@ When you press `Space`, a popup at the bottom right of the editor area lists the
 
 ### `:` commands
 
+These are not typed in the editor: `:` opens nothing, and you operate the editor from the Space menu and the command palette. Use them as the value of a key in `[keys.*]` of `config.toml` and with `shj exec`.
+
 `:w` `:w <path>` `:wa` `:q` `:q!` `:wq` `:wqa` `:o <path>` `:n <path>` `:bc` `:bc!` `:fmt` `:reload` `:<line number>` `:sh <command>` `:grep [-x exclude-glob] [-i include-glob] <text>` `:replace [-x exclude-glob] [-i include-glob] <text> => <replacement>` `:pr [number]` `:gitdiff [on|off|head|pr|pr-head|cycle|split|unified]` `:preview` `:lsp-restart` `:config-reload`
 
 ### Global
@@ -289,21 +290,21 @@ Diff mode compares two sides: the left (before) is `HEAD` or the base of the pul
 | PR base ← `HEAD` | The pull request as a reviewer sees it now (when everything is pushed) |
 | `HEAD` ← working tree | The changes not committed yet (includes untracked files) |
 
-The PR base is `git merge-base <PR base> HEAD`. The key you open diff mode with decides the first pair, and `Space g x` (`x` in CHANGES, `:gitdiff cycle`) switches to the next pair in the order of the table. Pressing the key you opened it with again reloads it, pressing the other key switches to its pair, and `Space g q` (`:gitdiff off`) closes diff mode whichever pair it shows.
+The PR base is `git merge-base <PR base> HEAD`. The key you open diff mode with decides the first pair, and `Space g x` (`x` in CHANGES) switches to the next pair in the order of the table. Pressing the key you opened it with again reloads it, pressing the other key switches to its pair, and `Space g q` closes diff mode whichever pair it shows.
 
 | Key | First pair |
 | --- | --- |
-| `Space g h` / `:gitdiff` | `HEAD` ← working tree |
-| `Space g p` / `:pr [number]` | PR base ← working tree. Opens the PR of the current branch. For a PR on another branch, run `gh pr checkout` first (needs `gh`; on GitLab, `glab mr checkout` and `glab`; on Forgejo and Gitea shijimi-editor checks it out with git) |
+| `Space g h` | `HEAD` ← working tree |
+| `Space g p` | PR base ← working tree. Opens the PR of the current branch. For a PR on another branch, run `gh pr checkout` first (needs `gh`; on GitLab, `glab mr checkout` and `glab`; on Forgejo and Gitea shijimi-editor checks it out with git) |
 
 - When the current branch has no pull request, only `HEAD` ← working tree is available: `Space g x` says so and stays.
-- `:gitdiff head`, `:gitdiff pr` and `:gitdiff pr-head` open a pair directly (`HEAD` ← working tree, PR base ← working tree, PR base ← `HEAD`).
+- The commands `:gitdiff head`, `:gitdiff pr` and `:gitdiff pr-head` (in `[keys.*]` or `shj exec`) open a pair directly (`HEAD` ← working tree, PR base ← working tree, PR base ← `HEAD`).
 - From the top, the screen is the header (the two sides compared, such as `main (PR base) ← HEAD`), the sidebar and the diff, the help line (the keys you can use now), and the status line.
 - The sidebar is split 7:3 vertically, and **CHANGES** (a tree of the changed files) appears in the lower 3. A folder with a single child is collapsed like `internal/config`. `Tab` moves between it and the file tree.
 - A file without changes opens in the normal editor. A changed file opens as the whole file in **Split** (the left side on the left, the right side on the right). A new file (including an untracked one) opens in a single editor. Lines are not colored, the bar on the right edge turns all green, and the `+N` / `-N` in the file name row at the top remain.
 - When the right side is the working tree, it can be edited and saved as usual. The diff updates right away when you edit. When the right side is `HEAD`, it shows the file as `HEAD` has it and cannot be edited (the file name row says `HEAD · read-only`); you can still move, select, search and copy.
 - The left side (before the change) can hold the cursor too: move to it with `Space w h` or a click, select with the same keys and the mouse as on the right, and copy (`y`). It cannot be edited. `Space w l` or a click goes back to the right side, and `Space w w` switches. The left side exists in Split only, and not for a new file
-- You can also switch to **Unified** (`s`, `:gitdiff unified` / `split`, or a click on the file name row).
+- You can also switch to **Unified** (`s`, the command palette, or a click on the file name row).
 - The bar on the right edge of the diff shows where the changes are by color (green: added, red: deleted, blue: modified). The range now shown is brighter, and clicking scrolls to that position.
 - In a line where only a part changed, the changed part is highlighted in a darker color.
 - While comparing with the base of a pull request, you can review with `Space v` (comments on lines, ranges and files, replies, resolving, applying suggestions, viewed, submitting an approval and so on, and copying or opening the PR URL with `Space v y` / `Space v o`). You can comment only on files whose right side is the same as the PR's latest commit. See "Diff mode" in the manual for details.
@@ -341,7 +342,7 @@ User-visible strings live in one table per language, [`ui/internal/i18n/en.go`](
 
 ### Search in files
 
-`Space /`, "Search: Search / replace in the project" in the command palette, `:grep` and `:replace` all open the same floating window (almost the full screen, leaving one column or row on each side). At the top are the conditions (four fields, Search, Replace, Include and Exclude, in bordered boxes in two columns, where the border color of the selected field changes; the toggles are below them), the matched lines (Matched) are at the lower left, and the lines around the selected one (View) at the lower right. When you change a condition, it searches again automatically after a short wait. When the Replace field has text, View also shows the `-` / `+` diff.
+`Space /`, "Search: Search / replace in the project" in the command palette, and the commands `:grep` and `:replace` all open the same floating window (almost the full screen, leaving one column or row on each side). At the top are the conditions (four fields, Search, Replace, Include and Exclude, in bordered boxes in two columns, where the border color of the selected field changes; the toggles are below them), the matched lines (Matched) are at the lower left, and the lines around the selected one (View) at the lower right. When you change a condition, it searches again automatically after a short wait. When the Replace field has text, View also shows the `-` / `+` diff.
 
 | Key | Action |
 | --- | --- |
@@ -358,7 +359,7 @@ User-visible strings live in one table per language, [`ui/internal/i18n/en.go`](
 - When regex is on, you can use captures such as `$1` in the Replace field. When it is off, `$` is just a character.
 - When there are more than 5000 results, Replace All is unavailable until you narrow the conditions.
 - The search covers text files under Git (including untracked files that are not ignored). Outside Git it searches everything except build directories. It also searches the unsaved content of open buffers.
-- The arguments of `:grep -x '*.lock,dist/**' -i '*.go' foo` and `:replace foo => bar` open the window with those values in the fields. Typing just `:grep` / `:replace` opens it with the previous conditions.
+- The arguments of `:grep -x '*.lock,dist/**' -i '*.go' foo` and `:replace foo => bar` open the window with those values in the fields. `:grep` / `:replace` with no arguments opens it with the previous conditions.
 
 ### Excluding and including files in search
 

@@ -14,7 +14,7 @@ They are loaded in the following order. Later ones take precedence.
 
 - Write language servers in `languages.toml` ([LSP](lsp.md)).
 - Write everything else in `config.toml` (this page).
-- Run `:config-reload` while running to reload them.
+- Press `Space o r` while running to reload them.
 - If a file has a mistake, shijimi-editor does not start. Keys it does not know are only a warning ([If a file has a mistake](#if-a-file-has-a-mistake)).
 - The commands the editor runs are also read only from the user's own folder: `command`, `args` and `environment` of a `[language-server.*]`, `formatter` of a `[[language]]` ([LSP](lsp.md)), and `editor.mermaid-command` ([Preview](preview.md)). A project can still choose which language servers a language uses (`language-servers`) and set a server's `config`.
 - `[pr.hosts]` (the kind of server a host of pull requests is, which chooses the command that runs) is also read only from the user's own folder ([Diff mode](review.md#gitlab-merge-requests)).
@@ -48,12 +48,12 @@ Some of what a folder holds is used just by opening it: the project's settings i
 
 In Restricted Mode, the status line says `Restricted Mode`, and:
 
-- the project's `.shijimi-editor/` is not read (also by `:config-reload`);
+- the project's `.shijimi-editor/` is not read (also by `Space o r`);
 - the git the editor runs (the file list, the status, diff mode) uses none of the commands of the repository's config, and runs none of its hooks;
 - git that changes the repository or talks to a remote (checkout, switch, stash, pull, fetch, and so on) does not run.
 - Of the other commands the editor runs, only what a fixed list allows runs: of `gh`, the list and the lookup of pull requests and the requests for their reviews (not `gh pr checkout`); of `tea`, the requests to the API of the server of `origin` (`tea api --remote origin`). `glab` does not run at all until you trust the folder, so the merge requests of GitLab are not shown. A command not on the list does not run.
 
-Editing, saving, searching and the terminal work as usual. Unlike Restricted Mode of VS Code, the language servers and formatters of your own settings still run, and they may run code of the project (a build script, a configuration file written in JavaScript). What your own git config (`~/.gitconfig`) names is not a reason to ask. A folder with nothing to restrict opens without asking (until you trust it, the git the editor runs in it only reads, as in Restricted Mode, git that changes the repository or talks to a remote does not run, and project settings made later ask before they are read; opening the review of a pull request asks whether to trust the folder before the pull request is fetched, and `:trust` asks whether to trust the folder), and single-file mode (`shj main.go`) opens an untrusted folder in Restricted Mode without asking.
+Editing, saving, searching and the terminal work as usual. Unlike Restricted Mode of VS Code, the language servers and formatters of your own settings still run, and they may run code of the project (a build script, a configuration file written in JavaScript). What your own git config (`~/.gitconfig`) names is not a reason to ask. A folder with nothing to restrict opens without asking (until you trust it, the git the editor runs in it only reads, as in Restricted Mode, git that changes the repository or talks to a remote does not run, and project settings made later ask before they are read; opening the review of a pull request asks whether to trust the folder before the pull request is fetched, and `Space o f` asks whether to trust the folder), and single-file mode (`shj main.go`) opens an untrusted folder in Restricted Mode without asking.
 
 The trusted folders are listed one per line in `~/.local/state/shijimi-editor/trusted-folders` (under `$XDG_STATE_HOME` when it is set; `shijimi-editor-nightly` for the nightly build). Delete a line to stop trusting that folder.
 
@@ -74,7 +74,7 @@ These are mistakes:
 
 Older versions ignored these mistakes in silence. After an update, a file that used to start the editor may stop it; fix what the message points at.
 
-While it is running, `:config-reload` with a mistake in a file does not stop the editor. It keeps the current settings and shows the first mistake in the status line.
+While it is running, `Space o r` with a mistake in a file does not stop the editor. It keeps the current settings and shows the first mistake in the status line.
 
 ## Unknown keys are ignored
 
@@ -82,7 +82,7 @@ A key that this version does not read is not a mistake. shijimi-editor ignores i
 
 `keymap` was a setting once (`"vscode"` chose VS Code-style editing). That style is gone, and a `config.toml` that still has `keymap` starts as usual with this warning.
 
-- `shj` shows the first ignored key (with the file and line) in the status line when it starts, and after `:config-reload`.
+- `shj` shows the first ignored key (with the file and line) in the status line when it starts, and after `Space o r`.
 - kisui-terminal's settings (`[server]`, `[gui]`, such as `[[gui.machines]]`) are not read from these files. kisui-terminal has its own file, `~/.config/kisui-terminal/config.toml` (`~/.config/kisui-terminal-nightly/config.toml` for the nightly build); move them there (see its README). Keys of those tables left in a file here are ignored like any other key, and `shj` shows the first one in the status line.
 
 ```
@@ -152,7 +152,7 @@ multiplexer = "auto"      # "auto" / "herdr" / "tmux" / "zellij" / "cmux" / "gui
 | Option | Description | Details |
 | --- | --- | --- |
 | `theme` | Theme | "Themes" on this page |
-| `ui-language` | Language of the UI text (status line, command palette, errors, `shj --help`). `en` (English, default) or `ja` (Japanese). It is not chosen from environment variables such as `LANG`. Other values are ignored and English is used. `:config-reload` switches it. Names of operations (the Space menu, the `?` lists, the command palette, key hints, the headings of windows) stay in English in Japanese too | — |
+| `ui-language` | Language of the UI text (status line, command palette, errors, `shj --help`). `en` (English, default) or `ja` (Japanese). It is not chosen from environment variables such as `LANG`. Other values are ignored and English is used. `Space o r` switches it. Names of operations (the Space menu, the `?` lists, the command palette, key hints, the headings of windows) stay in English in Japanese too | — |
 | `editor.line-number` | How line numbers are shown. `absolute` or `relative`. `\` shows the other way | — |
 | `editor.file-icons` | Icons in the file tree and the title row | [Files and search](files.md) |
 | `editor.mermaid-command` | Command that converts mermaid to PNG | [Preview](preview.md) |
@@ -161,7 +161,7 @@ multiplexer = "auto"      # "auto" / "herdr" / "tmux" / "zellij" / "cmux" / "gui
 | `editor.mouse-hover` | Whether to show hover when the mouse rests on a word | [LSP](lsp.md) |
 | `editor.auto-save.after-delay` | Auto save | [Files and search](files.md) |
 | `editor.auto-save.on-switch` | No longer used. It was what `kisui serve` did with a workspace's open files when the workspace switched folders, and `kisui serve` no longer edits files. It is still accepted (`save` or `discard`) so that a file that has it keeps loading, and it is not required when auto save is off | — |
-| `formatter` in `[[language]]` | The formatter command that `:fmt` runs (languages.toml) | [LSP](lsp.md) |
+| `formatter` in `[[language]]` | The formatter command that `Space l f` runs (languages.toml) | [LSP](lsp.md) |
 | `search.exclude` / `search.include` | Exclude / include for project-wide search | [Files and search](files.md) |
 | `[keys.normal]` `[keys.insert]` `[keys.select]` | Remap keys in Helix mode (only in `~/.config/shijimi-editor/`) | [Editing (Helix mode)](editing-helix.md#remapping-keys) |
 | `[pr.hosts]` | The kind of server a host of pull requests is: `"gitlab"`, `"forgejo"`, `"gitea"` or `"github"` for a host name of the URL of `origin` (`~/.config/shijimi-editor/` only). Of the hosts not written here, `gitlab.com` is GitLab, `codeberg.org` is Forgejo and `gitea.com` is Gitea, and the others are GitHub | [Diff mode](review.md#gitlab-merge-requests) ([Forgejo and Gitea](review.md#forgejo-and-gitea-pull-requests)) |
@@ -181,7 +181,7 @@ Helix theme names also work. `github_dark*` maps to `github-dark`, and `github_l
 There are three ways to switch.
 
 - Write `theme = "<name>"` in `config.toml`.
-- Type `:theme <name>` while running. Without a name, a list is shown.
+- Press `Space o t` while running and choose from the list.
 - Choose "Settings: Switch theme" in the command palette.
 
 ## Remapping keys

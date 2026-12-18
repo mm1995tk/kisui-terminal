@@ -1248,9 +1248,6 @@ func (a *Core) HandleKey(in Key) []Effect {
 			a.SetSide(true)
 			return a.SetFocus(FocusExplorer)
 		}
-		if key == ":" {
-			return a.openCmdline(":")
-		}
 		return nil
 	}
 	switch t.Kind {
@@ -1261,8 +1258,6 @@ func (a *Core) HandleKey(in Key) []Effect {
 		switch key {
 		case "q", "esc":
 			return a.CloseTab(true)
-		case ":":
-			return a.openCmdline(":")
 		case "space":
 			a.Pending = " "
 		}
