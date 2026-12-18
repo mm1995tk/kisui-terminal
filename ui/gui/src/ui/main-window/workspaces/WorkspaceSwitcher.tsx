@@ -677,13 +677,7 @@ export function WorkspaceSwitcher(props: {
             <PopupMenu
               anchor={anchor}
               label={T("switcher.newTab")}
-              items={newTabMenuItems(
-                props.browser,
-                (what) => {
-                  if (what !== "terminal.pick") newTab.pick(what);
-                },
-                false,
-              )}
+              items={newTabMenuItems(props.browser, newTab.pick)}
               onClose={newTab.cancel}
             />
           )}

@@ -360,7 +360,6 @@ export const ja: Record<Key, string> = {
   "sidebar.addTab": "Add a tab",
   "sidebar.addTabTo": "{title} にタブを足す",
   "sidebar.addTerminal": "Terminal",
-  "sidebar.addTerminalPick": "Terminal (choose a machine)",
   "sidebar.addBrowser": "Browser",
   "sidebar.renameTab": "Rename tab",
   "sidebar.renameTabLabel": "{title} のタブの名前を変える",

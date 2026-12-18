@@ -90,8 +90,8 @@ describe("作るタブの種類のメニュー（#456・#576）", () => {
     assert.equal(new Set(keys).size, keys.length);
   });
 
-  it("Workspace switcher のメニュー：上から Terminal・Browser・Private browser・Database に、t・b・B・d", () => {
-    const items = newTabMenuItems(true, run, false);
+  it("メニュー：上から Terminal・Browser・Private browser・Database に、t・b・B・d。Terminal は 1 つだけ", () => {
+    const items = newTabMenuItems(true, run);
     assert.deepEqual(
       items.map((i) => [i.label, i.key]),
       [
@@ -105,40 +105,14 @@ describe("作るタブの種類のメニュー（#456・#576）", () => {
 
   it("内蔵ブラウザが無効なら、Terminal と Database だけ", () => {
     assert.deepEqual(
-      newTabMenuItems(false, run, true).map((i) => i.key),
-      ["t", "T", "d"],
-    );
-    assert.deepEqual(
-      newTabMenuItems(false, run, false).map((i) => i.key),
+      newTabMenuItems(false, run).map((i) => i.key),
       ["t", "d"],
     );
   });
 
-  it("サイドバーのメニューは、Terminal の下に Terminal (choose a machine)（T）を足す。字はどれも重ならない", () => {
-    const items = newTabMenuItems(true, run, true);
-    assert.deepEqual(
-      items.map((i) => [i.label, i.key]),
-      [
-        ["Terminal", "t"],
-        ["Terminal (choose a machine)", "T"],
-        ["Browser", "b"],
-        ["Private browser", "B"],
-        ["Database", "d"],
-      ],
-    );
-    const keys = items.map((i) => i.key);
-    assert.equal(new Set(keys).size, keys.length);
-  });
-
   it("項目を決めると、その種類で run を呼ぶ", () => {
     const got: string[] = [];
-    for (const i of newTabMenuItems(true, (w) => got.push(w), true)) i.run();
-    assert.deepEqual(got, [
-      "terminal",
-      "terminal.pick",
-      "browser",
-      "incognito",
-      "db",
-    ]);
+    for (const i of newTabMenuItems(true, (w) => got.push(w))) i.run();
+    assert.deepEqual(got, ["terminal", "browser", "incognito", "db"]);
   });
 });

@@ -99,32 +99,16 @@ export interface NewTabMenuItem {
 
 /**
  * 作るタブの種類のメニューの項目（上から。Workspace switcher の「+」・n と、サイドバーの Workspace band の「+」で同じ中身）。
- * 内蔵ブラウザが無効なら、ブラウザとシークレットは出さない。pickMachine は、サイドバーだけにある「Terminal (choose a machine)」（字は T。
- * ターミナルの t の大文字で、b の大文字 B がシークレットのブラウザなのと同じ組み方）。Workspace switcher は、名前の欄でマシンを選ぶので出さない。
+ * 内蔵ブラウザが無効なら、ブラウザとシークレットは出さない。ターミナルは 1 つだけで、どのマシンに作るかは決めた後に選ぶ
+ * （Workspace switcher は名前の欄で、サイドバーはマシンを選ぶ Dialog で）。
  */
 export function newTabMenuItems(
   browser: boolean,
-  run: (what: NewTabChoice | "terminal.pick") => void,
-  pickMachine: boolean,
+  run: (what: NewTabChoice) => void,
 ): NewTabMenuItem[] {
-  const item = (what: NewTabChoice): NewTabMenuItem => ({
+  return newTabKinds(browser).map((what) => ({
     label: kindLabel(what),
     key: NEW_TAB_KIND_KEYS[what],
     run: () => run(what),
-  });
-  return newTabKinds(browser).flatMap((what) =>
-    what === "terminal" && pickMachine
-      ? [
-          item(what),
-          {
-            label: T("sidebar.addTerminalPick"),
-            key: NEW_TAB_PICK_KEY,
-            run: () => run("terminal.pick"),
-          },
-        ]
-      : [item(what)],
-  );
+  }));
 }
-
-/** サイドバーの「Terminal (choose a machine)」の字 */
-export const NEW_TAB_PICK_KEY = "T";
