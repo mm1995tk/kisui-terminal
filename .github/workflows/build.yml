@@ -76,9 +76,7 @@ jobs:
 
       - uses: actions/setup-node@v7.2.0
         with:
-          node-version: 24
-          # runner に入っている古い 24.x ではなく、セキュリティの修正が入った最新の 24.x を使う
-          check-latest: true
+          node-version: 26.15.1
           cache: npm
           cache-dependency-path: package-lock.json
 
