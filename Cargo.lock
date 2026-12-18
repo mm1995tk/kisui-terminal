@@ -402,9 +402,9 @@ dependencies = [
 
 [[package]]
 name = "coneko-term"
-version = "0.2.4"
+version = "0.2.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0db0bc44dfef016e15d053c48d04dfd959b4bfbffc030c89a9afba505c9e9f74"
+checksum = "72f4c37e6839b6b9214c75709a8cbd73083595854b086e61e5f9e42157b2997e"
 dependencies = [
  "unicode-width",
 ]
