@@ -355,7 +355,6 @@ const buildPlaceKeys = (): Record<Place, PlaceKeys> => ({
       row("Enter", T("place.termWindow.focus")),
       row("s", T("place.termWindow.split")),
       row("H J K L", T("place.termWindow.swap"), ["H", "J", "K", "L"]),
-      row("o O", T("place.termWindow.rotate"), ["o", "O"]),
       row("x", T("place.termWindow.close")),
       row("z", T("place.termWindow.zoom")),
       row("r", T("place.termWindow.resize")),

@@ -49,8 +49,6 @@ const terminals = (zoomed: boolean, canZoom = true) => ({
     neighbor(layoutRects(source.layout), id, dir),
   splitPane: fn(async () => undefined),
   swapPane: fn(() => true),
-  rotatePanes: fn(() => true),
-  canRotate: () => true,
   closePane: fn(() => true),
   setZoom: fn(() => true),
   canZoom: () => canZoom,

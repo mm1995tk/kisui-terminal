@@ -47,17 +47,6 @@ describe("ターミナルのタブの Dialog のキー", () => {
     assert.equal(terminalWindowKey(key("ArrowLeft", { shiftKey: true })), null);
   });
 
-  it("o は配置を時計回りに、O は反時計回りに回す（#708）", () => {
-    assert.deepEqual(terminalWindowKey(key("o")), {
-      kind: "rotate",
-      dir: "cw",
-    });
-    assert.deepEqual(terminalWindowKey(key("O", { shiftKey: true })), {
-      kind: "rotate",
-      dir: "ccw",
-    });
-  });
-
   it("Enter はフォーカスを移して閉じ、s は分け、x は閉じ、z は隠し、r はリサイズモード、? は一覧", () => {
     assert.deepEqual(terminalWindowKey(key("Enter")), { kind: "focus" });
     assert.deepEqual(terminalWindowKey(key("s")), { kind: "split" });
@@ -124,7 +113,6 @@ describe("terminalWindowFooter（Dialog の Key footer の今効く操作。#488
     splitting: false,
     empty: false,
     swappable: true,
-    canRotate: true,
     canZoom: true,
     canResize: true,
     detached: false,
@@ -135,7 +123,7 @@ describe("terminalWindowFooter（Dialog の Key footer の今効く操作。#488
   it("全部効くときは、選んでいるペインの行と、このターミナルのタブの行に、全部の操作を出す", () => {
     assert.deepEqual(shown(terminalWindowFooter(all)), [
       ["Selected pane", ["s", "H J K L", "x"]],
-      ["This terminal tab", ["o O", "z", "r", "d"]],
+      ["This terminal tab", ["z", "r", "d"]],
     ]);
   });
 
@@ -154,7 +142,6 @@ describe("terminalWindowFooter（Dialog の Key footer の今効く操作。#488
         terminalWindowFooter({
           ...all,
           swappable: false,
-          canRotate: false,
           canZoom: false,
         }),
       ),
@@ -165,20 +152,12 @@ describe("terminalWindowFooter（Dialog の Key footer の今効く操作。#488
     );
   });
 
-  it("ペインが 1 つで回せなければ o O を出さない（#708）", () => {
-    assert.deepEqual(
-      shown(terminalWindowFooter({ ...all, canRotate: false }))[1],
-      ["This terminal tab", ["z", "r", "d"]],
-    );
-  });
-
   it("動かせる境目が無ければ（ペインが 1 つ）r を出さない（#706）", () => {
     assert.deepEqual(
       shown(
         terminalWindowFooter({
           ...all,
           swappable: false,
-          canRotate: false,
           canZoom: false,
           canResize: false,
         }),

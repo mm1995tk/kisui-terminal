@@ -21,7 +21,6 @@ export type CommandId =
   | "pane.focus"
   | "pane.split"
   | "pane.swap"
-  | "pane.rotate"
   | "pane.close"
   | "pane.zoom"
   | "pane.resize"
@@ -226,10 +225,6 @@ const SHORTCUT_ONLY: Leaf[] = [
   leaf("", T("leader.pane.split.up"), { id: "pane.split", arg: "up" }),
   ...(["left", "down", "up", "right"] as const).map((dir) =>
     leaf("", T(`leader.pane.swap.${dir}`), { id: "pane.swap", arg: dir }),
-  ),
-  // 配置全体を 90° 回す（#708）。Dialog の o O。続けて回したい人が、自分で Shortcut を足す
-  ...(["cw", "ccw"] as const).map((dir) =>
-    leaf("", T(`leader.pane.rotate.${dir}`), { id: "pane.rotate", arg: dir }),
   ),
   leaf(
     "",

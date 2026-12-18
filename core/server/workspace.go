@@ -670,7 +670,7 @@ func busyError(reason string) *rpc.Error {
 // workspaceRequest は workspace.* のうち返事のあるもの。
 func (ss *session) workspaceRequest(req *rpc.Message) (res any, err error, handled bool) {
 	switch req.Method {
-	case "workspace.list", "workspace.create", "workspace.close", "workspace.focus", "workspace.rename", "layout.resize", "layout.swap", "layout.rotate", "pane.focus", "pane.cwd":
+	case "workspace.list", "workspace.create", "workspace.close", "workspace.focus", "workspace.rename", "layout.resize", "layout.swap", "pane.focus", "pane.cwd":
 	default:
 		return nil, nil, false
 	}
@@ -721,9 +721,6 @@ func (ss *session) workspaceRequest(req *rpc.Message) (res any, err error, handl
 		return res, err, true
 	case "layout.swap":
 		res, err := ss.layoutSwapRequest(req)
-		return res, err, true
-	case "layout.rotate":
-		res, err := ss.layoutRotateRequest(req)
 		return res, err, true
 	case "pane.focus":
 		res, err := ss.paneFocusRequest(req)
@@ -808,27 +805,6 @@ func (ss *session) layoutResize(req *rpc.Message) (any, error) {
 	case err == nil:
 		return map[string]any{"ratio": r}, nil
 	case errors.Is(err, errNoWorkspace), errors.Is(err, errNoBorder):
-		return nil, rpc.Errorf(rpc.CodeNotFound, "%v", err)
-	case errors.Is(err, errTooSmall):
-		return nil, rpc.Errorf(rpc.CodeBusy, "%v", err)
-	}
-	return nil, rpc.Errorf(rpc.CodeInvalidParams, "%v", err)
-}
-
-// layoutRotateRequest は layout.rotate（タブのペインの配置全体を 90° 回す。#708）。
-func (ss *session) layoutRotateRequest(req *rpc.Message) (any, error) {
-	var rp struct {
-		WorkspaceID string `json:"workspaceId"`
-		Dir         string `json:"dir"`
-	}
-	if err := json.Unmarshal(req.Params, &rp); err != nil || rp.WorkspaceID == "" {
-		return nil, rpc.Errorf(rpc.CodeInvalidParams, "workspaceId and dir are required")
-	}
-	err := ss.srv.ws.rotateLayout(rp.WorkspaceID, rp.Dir)
-	switch {
-	case err == nil:
-		return struct{}{}, nil
-	case errors.Is(err, errNoWorkspace):
 		return nil, rpc.Errorf(rpc.CodeNotFound, "%v", err)
 	case errors.Is(err, errTooSmall):
 		return nil, rpc.Errorf(rpc.CodeBusy, "%v", err)

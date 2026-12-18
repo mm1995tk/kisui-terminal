@@ -16,7 +16,6 @@
 import type {
   ExtraPane,
   PaneLayout,
-  RotateDir,
   SplitDir,
   TermId,
   Workspace,
@@ -431,27 +430,6 @@ export class TermGroup {
       })
       .catch((e) =>
         this.onError(`layout.swap: ${e instanceof Error ? e.message : e}`),
-      );
-    return true;
-  }
-
-  /** 配置全体を 90° 回せるか（欄が 2 つ以上。1 つなら回しても変わらない）。 */
-  get canRotate(): boolean {
-    const l = this.layout;
-    return !!l && !("pane" in l);
-  }
-
-  /**
-   * 配置全体を 90° 回す（ターミナルのタブの Dialog の o O、設定の Shortcut の pane.rotate。#708）。欄が 1 つなら何もせず false。
-   * serve に layout.rotate を送る。木は serve が持つので、画面は workspace.changed で替わる。フォーカスは今の欄のまま。
-   * 回した配置がタブに収まらないなど、serve が断ったときは onError（右下の Notice）で伝える。
-   */
-  rotate(dir: RotateDir): boolean {
-    if (!this.canRotate) return false;
-    this.port
-      .request("layout.rotate", { workspaceId: this.wsId, dir })
-      .catch((e) =>
-        this.onError(`layout.rotate: ${e instanceof Error ? e.message : e}`),
       );
     return true;
   }

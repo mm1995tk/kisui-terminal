@@ -3,7 +3,7 @@
 // Dialog を出す・キーを向けるなど画面の側ですることは CommandUi で受け取る。
 import { T } from "../../i18n/index.ts";
 
-import type { RotateDir, SplitDir } from "../../infrastructure/rpc/protocol.ts";
+import type { SplitDir } from "../../infrastructure/rpc/protocol.ts";
 import type { Bookmarks } from "../browser/bookmarksStore.ts";
 import type { Downloads } from "../browser/downloads.ts";
 import type { BrowserOs } from "../browser/os.ts";
@@ -357,10 +357,6 @@ export function createCommandRunner(deps: {
       case "pane.swap":
         // 隠している間は、隣の欄が見えないので入れ替えない。フォーカスは今の欄についていく
         if (!zoomed()) termGroup()?.swap(c.arg as Direction);
-        break;
-      case "pane.rotate":
-        // 隠している間は、配置が見えないので回さない。フォーカスは今の欄のまま
-        if (!zoomed()) termGroup()?.rotate(c.arg as RotateDir);
         break;
       case "pane.split":
         newTerminal(c.arg as SplitDir);

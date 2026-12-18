@@ -56,8 +56,6 @@ export const en = {
   "leader.pane.swap.down": "Swap with the pane below",
   "leader.pane.swap.up": "Swap with the pane above",
   "leader.pane.swap.right": "Swap with the pane on the right",
-  "leader.pane.rotate.cw": "Rotate the panes clockwise",
-  "leader.pane.rotate.ccw": "Rotate the panes counterclockwise",
   "leader.pane.close": "Close pane",
   "leader.pane.zoom": "Show only the focused pane / restore",
   "leader.pane.resize": "Resize mode",
@@ -616,7 +614,6 @@ export const en = {
   "termWindow.hidden": "hidden",
   "termWindow.keys.split": "split",
   "termWindow.keys.swap": "swap",
-  "termWindow.keys.rotate": "rotate",
   "termWindow.keys.close": "close",
   "termWindow.keys.zoom": "zoom",
   "termWindow.keys.resize": "resize",
@@ -647,8 +644,6 @@ export const en = {
   "resizeBar.noChanges": "CHANGES is not shown, so there is no border to move.",
   "termWindow.note.resize":
     "This tab has only one pane, so there is no border to move.",
-  "termWindow.note.rotate":
-    "This tab has only one pane, so there is nothing to rotate.",
   "termWindow.note.zoom":
     "This tab has only one pane, so there is no pane to hide.",
   "place.termWindow.title": "Terminal tab dialog",
@@ -659,8 +654,6 @@ export const en = {
   "place.termWindow.split":
     "Split the selected pane (then h j k l for the direction)",
   "place.termWindow.swap": "Swap the selected pane with its neighbor",
-  "place.termWindow.rotate":
-    "Rotate the layout of this tab by 90° (o clockwise, O counterclockwise)",
   "place.termWindow.close": "Close the selected pane",
   "place.termWindow.zoom": "Show only the focused pane / restore",
   "place.termWindow.detach":
