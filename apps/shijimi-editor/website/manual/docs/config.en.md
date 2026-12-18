@@ -41,7 +41,7 @@ Each file is laid over what was read before it, in the same way for a `.local` f
 
 ## Trusting a folder
 
-Some of what a folder holds is used just by opening it: the project's settings in `.shijimi-editor/`, and the commands that the repository's own `.git/config` names for the git the editor runs by itself (filters, drivers of diffs such as `textconv`, hooks, the fetching of the file contents a partial clone lacks, and the commands that talking to a remote runs, such as `core.sshCommand` and credential helpers). Whoever made the folder wrote them, not necessarily you. So, like Workspace Trust of VS Code, a folder that has any of them asks whether you trust it when it opens.
+Some of what a folder holds is used just by opening it: the project's settings in `.shijimi-editor/`, and the commands that the repository's own `.git/config` names for the git the editor runs by itself (filters, drivers of diffs such as `textconv`, hooks, the fetching of the file contents a partial clone lacks, and the commands that talking to a remote runs, such as `core.sshCommand` and credential helpers), and the settings that a command the editor runs for pull requests reads from the folder (`.git/glab-cli/config.yml` of `glab`). Whoever made the folder wrote them, not necessarily you. So, like Workspace Trust of VS Code, a folder that has any of them asks whether you trust it when it opens.
 
 - **Trust**: the folder opens as usual. Trusting a folder trusts the folders under it too.
 - **Trust parent folder**: trusts the folder above it, so every project in it (for example `~/src`) opens without asking.
@@ -51,7 +51,8 @@ In Restricted Mode, the status line says `Restricted Mode`, and:
 
 - the project's `.shijimi-editor/` is not read (also by `:config-reload`);
 - the git the editor runs (the file list, the status, diff mode) uses none of the commands of the repository's config, and runs none of its hooks;
-- git that changes the repository or talks to a remote (checkout, switch, stash, pull, fetch, `gh pr checkout`, `glab mr checkout`, and so on) does not run. Of `tea`, only the requests to the API (`tea api`) run.
+- git that changes the repository or talks to a remote (checkout, switch, stash, pull, fetch, and so on) does not run.
+- Of the other commands the editor runs, only what a fixed list allows runs: of `gh`, the list and the lookup of pull requests and the requests for their reviews (not `gh pr checkout`); of `tea`, the requests to the API of the server of `origin` (`tea api --remote origin`). `glab` does not run at all until you trust the folder, so the merge requests of GitLab are not shown, also in the suggestions panel. A command not on the list does not run.
 
 Editing, saving, searching and the terminal work as usual. Unlike Restricted Mode of VS Code, the language servers and formatters of your own settings still run, and they may run code of the project (a build script, a configuration file written in JavaScript). What your own git config (`~/.gitconfig`) names is not a reason to ask. A folder with nothing to restrict opens without asking (until you trust it, the git the editor runs in it only reads, as in Restricted Mode, git that changes the repository or talks to a remote does not run, and project settings made later ask before they are read; opening the review of a pull request asks whether to trust the folder before the pull request is fetched, and `:trust` asks whether to trust the folder), and single-file mode (`shj main.go`) opens an untrusted folder in Restricted Mode without asking.
 

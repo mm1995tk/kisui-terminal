@@ -225,13 +225,10 @@ func hasRepoHooks(root string) bool {
 }
 
 // needsTrust reports whether root has anything restricted mode leaves out, so
-// that opening it asks whether to trust it.
+// that opening it asks whether to trust it: the project's settings, and the
+// settings in the folder of the commands the editor runs (extCommands).
 func needsTrust(root string) bool {
-	if hasProjectConfig(root) {
-		return true
-	}
-	filters, other := repoGitCommands(root)
-	return len(filters) > 0 || other || hasRepoHooks(root)
+	return hasProjectConfig(root) || commandsNeedTrust(root)
 }
 
 // restriction is how the git of a folder that is not trusted runs: the filters
@@ -357,58 +354,9 @@ func restrictionOf(dir string) (restriction, bool) {
 	return restriction{}, false
 }
 
-// errRestricted is the error of git that a folder that is not trusted does
-// not run.
-var errRestricted = msg.Err("trust.git.restricted")
-
-// restrictedArgs is how a command (git, gh, glab or tea) with args runs in a folder that
-// is not trusted, in restricted mode or not: the arguments to use, whether it
-// runs with the restriction's environment, and an error when it is not run.
-// Only the git that reads runs, with the restriction; any other git (fetch,
-// pull, stash, ...) and the checkout of a pull request wait until the folder
-// is trusted, so a new use of git in the editor is refused until it is added
-// here.
-func restrictedArgs(name string, args []string) ([]string, bool, error) {
-	switch name {
-	case "gh":
-		if len(args) >= 2 && args[0] == "pr" && args[1] == "checkout" {
-			return nil, false, errRestricted
-		}
-		// gh runs git too: the environment reaches it
-		return args, true, nil
-	case "glab":
-		// as gh: the checkout of a merge request waits, and the git glab
-		// runs has the environment
-		if len(args) >= 2 && args[0] == "mr" && args[1] == "checkout" {
-			return nil, false, errRestricted
-		}
-		return args, true, nil
-	case "tea":
-		// only the requests to the API: every other tea (the checkout of a
-		// pull request, a clone, ...) waits. The git tea runs to read the
-		// remotes has the environment
-		if len(args) == 0 || args[0] != "api" {
-			return nil, false, errRestricted
-		}
-		return args, true, nil
-	case "git":
-		if len(args) > 0 {
-			switch args[0] {
-			// --ignore-submodules: the settings of a submodule are not the
-			// folder's, and submodule.<name>.ignore is stronger than
-			// diff.ignoreSubmodules, so it is given as an argument
-			case "diff", "show", "log":
-				return append([]string{args[0], "--no-ext-diff", "--no-textconv", "--ignore-submodules=all"}, args[1:]...), true, nil
-			case "status":
-				return append([]string{"status", "--ignore-submodules=all"}, args[1:]...), true, nil
-			case "ls-files", "grep", "rev-parse", "rev-list", "merge-base", "symbolic-ref", "cat-file":
-				return args, true, nil
-			}
-		}
-		return nil, false, errRestricted
-	}
-	return args, false, nil
-}
+// errRestricted is the error of a command that a folder that is not trusted
+// does not run (restrictedArgs).
+var errRestricted = msg.Err("trust.cmd.restricted")
 
 // configOptions are the options the settings of the folder are read with: in
 // restricted mode, without the project's.
@@ -579,6 +527,7 @@ func (a *Core) TrustOverlay() screen.Overlay {
 			line(msg.T("trust.uses"), false),
 			line(msg.T("trust.uses.project"), false),
 			line(msg.T("trust.uses.git"), false),
+			line(msg.T("trust.uses.commands"), false),
 		},
 		Items: []screen.Item{
 			{Label: msg.T("trust.choice.this")},

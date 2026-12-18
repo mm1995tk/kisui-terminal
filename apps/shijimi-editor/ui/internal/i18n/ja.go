@@ -358,6 +358,7 @@ var ja = map[string]string{
 	"gl.badpr":                  "glab から受け取ったマージリクエストの target のブランチか head のコミットが使えない形です",
 	"gl.moved":                  "読み込んだ後に GitLab のマージリクエストが変わりました。r で読み直してから、もう一度送ってください",
 	"gl.nomr":                   "今のブランチには開いているマージリクエストがありません",
+	"gl.noproject":              "リモート origin の URL から GitLab のプロジェクトを読めません",
 	"gl.norequest":              "この GitLab（%s）は API から変更の要求を受け付けません（GitLab 19.2 以降が必要です）。コメントとして送ってください",
 	"gl.notrequested":           "コメントは送りましたが、GitLab ではあなたのレビューが「変更を要求」になっていません（このマージリクエストのレビュアーでないか、変更を要求できない場合があります）。%s で確かめてください",
 	"gl.notindiff":              "このファイルはマージリクエストの差分にありません",
@@ -765,6 +766,7 @@ var ja = map[string]string{
 	"trust.uses":                "信頼すると、このフォルダにある次の設定を使います。",
 	"trust.uses.project":        "  ・.shijimi-editor/ の設定（言語サーバー・formatter など）",
 	"trust.uses.git":            "  ・.git/config のうち、git の状態と差分で動くもの（filter、足りないファイルの中身の取得など）",
+	"trust.uses.commands":       "  ・プルリクエストに使うコマンドの、フォルダにある設定（glab の .git/glab-cli/）",
 	"trust.restricted":          "信頼しないと、それらを使わずに開きます（制限モード）。",
 	"trust.pr.fetch":            "PR と比べるには、PR の head と base のブランチを git fetch で取ってきます。fetch はこのフォルダの .git/config のまま動きます。",
 	"trust.pr.declined":         "信頼しないと、取ってこずに開きます（PR と正しく比べられないことがあります）。",
@@ -777,5 +779,5 @@ var ja = map[string]string{
 	"trust.already":             "%s は信頼しています",
 	"trust.trusted":             "%s を信頼しました",
 	"trust.err.save":            "信頼したフォルダを保存できませんでした: %v",
-	"trust.git.restricted":      "このフォルダは信頼していないので、この git の操作は動かしません（:trust で信頼できます）",
+	"trust.cmd.restricted":      "このフォルダは信頼していないので、このコマンドは動かしません（:trust で信頼できます）",
 }

@@ -42,7 +42,7 @@ npm install -g shijimi-editor-nightly   # shj-nightly と shijimi-nightly を入
 npx shijimi-editor-nightly              # 入れずにその場で起動
 ```
 
-プルリクエストの base と比べるには [gh](https://cli.github.com/) と `gh auth login` が必要です。GitLab のマージリクエストでは、代わりに [glab](https://gitlab.com/gitlab-org/cli) と `glab auth login` が必要です。`origin` が `gitlab.com` のリポジトリは GitLab として扱います。自分で建てた GitLab は、ホスト名を `~/.config/shijimi-editor/config.toml` に書きます。
+プルリクエストの base と比べるには [gh](https://cli.github.com/) と `gh auth login` が必要です。GitLab のマージリクエストでは、代わりに [glab](https://gitlab.com/gitlab-org/cli) 1.139.0 以降と `glab auth login` が必要です。`origin` が `gitlab.com` のリポジトリは GitLab として扱います。自分で建てた GitLab は、ホスト名を `~/.config/shijimi-editor/config.toml` に書きます。
 
 ```toml
 [pr.hosts]

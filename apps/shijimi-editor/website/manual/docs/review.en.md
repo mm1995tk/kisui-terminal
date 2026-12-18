@@ -253,7 +253,7 @@ When the repository is on GitLab, merge requests take the place of pull requests
 
 ### Setup
 
-- Install `glab` and run `glab auth login`. For a GitLab server of your own, run `glab auth login --hostname <host>`. The token needs the `api` scope.
+- Install `glab` 1.139.0 or later and run `glab auth login`. For a GitLab server of your own, run `glab auth login --hostname <host>`. The token needs the `api` scope.
 - `glab` holds the token. shijimi-editor does not read it, and you do not write it in the settings.
 
 ### Which repositories are on GitLab
@@ -294,7 +294,7 @@ For a GitLab server of your own, and for a URL that uses an SSH alias (a `Host` 
 | A push after loading | If the merge request has new commits since it was loaded, nothing is sent. Reload with `r`, then send |
 | "Create a PR" in the suggestions panel | The agent is asked to create it with `glab mr create` |
 
-A folder that is not trusted is handled as with GitHub: `glab mr checkout` does not run, and the git that `glab` runs is restricted too.
+`glab` does not run in a folder that is not trusted, until you trust it (`:trust`): the merge requests are not shown there, also in the suggestions panel. A folder whose repository has settings of `glab` (`.git/glab-cli/config.yml`) asks whether you trust it when it opens. shijimi-editor gives `glab api` and `glab mr checkout` the host and the project of `origin` (`--hostname`, `--repo`), so another remote of the repository does not choose them.
 
 ## Forgejo and Gitea pull requests
 

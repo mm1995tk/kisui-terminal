@@ -253,7 +253,7 @@ GitHub は、差分の周り（変更された行と、その前後 3 行）に�
 
 ### 準備
 
-- `glab` を入れて、`glab auth login` を済ませます。自分で建てた GitLab では `glab auth login --hostname <ホスト名>` です。トークンには `api` のスコープが要ります。
+- `glab` 1.139.0 以降を入れて、`glab auth login` を済ませます。自分で建てた GitLab では `glab auth login --hostname <ホスト名>` です。トークンには `api` のスコープが要ります。
 - トークンは `glab` が持ちます。shijimi-editor はトークンを読まず、設定にも書きません。
 
 ### どのリポジトリが GitLab か
@@ -294,7 +294,7 @@ GitHub は、差分の周り（変更された行と、その前後 3 行）に�
 | 読み込んだ後の push | 読み込んだ後にマージリクエストにコミットが増えていると、送信しません。`r` で読み直してから送ってください |
 | 提案パネルの「PR を作成」 | エージェントには `glab mr create` で作るよう頼みます |
 
-信頼していないフォルダでの扱いは GitHub と同じです。`glab mr checkout` は動かさず、`glab` が動かす git にも制限がかかります。
+信頼していないフォルダでは、信頼する（`:trust`）まで `glab` を動かしません。そのフォルダでは、マージリクエストは提案パネルにも出ません。リポジトリに `glab` の設定（`.git/glab-cli/config.yml`）があるフォルダは、開いたときに信頼するかを聞きます。shijimi-editor は `glab api` と `glab mr checkout` に `origin` のホストとプロジェクトを渡す（`--hostname`・`--repo`）ので、リポジトリのほかのリモートがそれを決めることはありません。
 
 ## Forgejo と Gitea のプルリクエスト
 

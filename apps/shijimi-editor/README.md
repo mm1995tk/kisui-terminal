@@ -44,7 +44,7 @@ npm install -g shijimi-editor-nightly   # installs shj-nightly and shijimi-night
 npx shijimi-editor-nightly              # run it without installing
 ```
 
-To compare with the base of a pull request you need [gh](https://cli.github.com/) and `gh auth login`. For a merge request on GitLab you need [glab](https://gitlab.com/gitlab-org/cli) and `glab auth login` instead. A repository whose `origin` is on `gitlab.com` is taken as GitLab; for a GitLab server of your own, write its host name in `~/.config/shijimi-editor/config.toml`:
+To compare with the base of a pull request you need [gh](https://cli.github.com/) and `gh auth login`. For a merge request on GitLab you need [glab](https://gitlab.com/gitlab-org/cli) 1.139.0 or later and `glab auth login` instead. A repository whose `origin` is on `gitlab.com` is taken as GitLab; for a GitLab server of your own, write its host name in `~/.config/shijimi-editor/config.toml`:
 
 ```toml
 [pr.hosts]

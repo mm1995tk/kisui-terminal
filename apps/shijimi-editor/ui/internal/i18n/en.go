@@ -358,6 +358,7 @@ var en = map[string]string{
 	"gl.badpr":                  "The merge request from glab has a target branch or head commit that cannot be used",
 	"gl.moved":                  "The merge request changed on GitLab after it was read. Press r to reload it, then send again",
 	"gl.nomr":                   "The current branch has no open merge request",
+	"gl.noproject":              "The project on GitLab cannot be read from the URL of the remote origin",
 	"gl.norequest":              "This GitLab (%s) cannot take a request for changes through its API: that needs GitLab 19.2 or later. Send the review as a comment instead",
 	"gl.notrequested":           "Sent the comments, but GitLab does not show your review as a request for changes (you may not be a reviewer of the merge request, or not allowed to request changes on it). Look at %s",
 	"gl.notindiff":              "the file is not in the diff of the merge request",
@@ -765,6 +766,7 @@ var en = map[string]string{
 	"trust.uses":                "If you trust it, these settings in the folder are used:",
 	"trust.uses.project":        "  ・the settings in .shijimi-editor/ (language servers, formatters, and so on)",
 	"trust.uses.git":            "  ・the parts of .git/config that run with git's status and diffs (filters, fetching missing file contents, and so on)",
+	"trust.uses.commands":       "  ・the settings in the folder of the commands used for pull requests (.git/glab-cli/ of glab)",
 	"trust.restricted":          "If you don't, the folder opens without them (Restricted Mode).",
 	"trust.pr.fetch":            "To compare with the PR, its head and base branch are fetched with git fetch, which runs as this folder's .git/config says.",
 	"trust.pr.declined":         "If you don't, the PR opens without fetching it (it may not compare correctly with the PR).",
@@ -777,5 +779,5 @@ var en = map[string]string{
 	"trust.already":             "%s is trusted",
 	"trust.trusted":             "Trusted %s",
 	"trust.err.save":            "Could not save the trusted folder: %v",
-	"trust.git.restricted":      "The folder is not trusted, so this git command does not run (:trust to trust it)",
+	"trust.cmd.restricted":      "The folder is not trusted, so this command does not run (:trust to trust it)",
 }

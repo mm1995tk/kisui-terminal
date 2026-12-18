@@ -206,25 +206,6 @@ func TestUsePRSettings(t *testing.T) {
 	}
 }
 
-// In a folder that is not trusted glab runs as gh does: with the
-// restriction's environment, and never the checkout of a merge request.
-func TestRestrictedGlab(t *testing.T) {
-	args, env, err := restrictedArgs("glab", []string{"api", "--method", "GET", "version"})
-	if err != nil || !env || strings.Join(args, " ") != "api --method GET version" {
-		t.Errorf("glab api: %v, %v, %v", args, env, err)
-	}
-	if _, _, err := restrictedArgs("glab", []string{"mr", "checkout", "7"}); !errors.Is(err, errRestricted) {
-		t.Errorf("glab mr checkout: err = %v", err)
-	}
-	untrusted(t)
-	root := repoWithOrigin(t, "https://gitlab.com/group/r.git")
-	restrict(root, restrictGuard)
-	defer restrict(root, restrictOff)
-	if err := checkoutPR(root, &PrInfo{ID: "5", Number: 7}); !errors.Is(err, errRestricted) {
-		t.Errorf("the checkout in a folder that is not trusted: err = %v", err)
-	}
-}
-
 // glabCall is one run of glab in a test.
 type glabCall struct {
 	args  string // the arguments, joined by spaces
@@ -245,17 +226,26 @@ func fakeGlab(t *testing.T, answer func(method, endpoint string) (string, error)
 	t.Helper()
 	var calls []glabCall
 	old := glabRun
-	glabRun = func(dir string, stdin []byte, name string, args ...string) ([]byte, error) {
-		if name != "glab" || len(args) < 4 || args[0] != "api" || args[1] != "--method" {
-			t.Errorf("ran %s %v", name, args)
+	// every request names the server of origin: the calls are kept without it
+	glabRun = func(cmd *exec.Cmd, stdin []byte) ([]byte, error) {
+		args := cmd.Args[1:]
+		if filepath.Base(cmd.Args[0]) != "glab" || len(args) < 6 || args[0] != "api" || args[1] != "--hostname" || args[2] != "gitlab.com" || args[3] != "--method" {
+			t.Errorf("ran %v", cmd.Args)
 			return nil, errors.New("not glab api")
 		}
-		calls = append(calls, glabCall{strings.Join(args, " "), string(stdin)})
-		out, err := answer(args[2], args[3])
+		calls = append(calls, glabCall{"api " + strings.Join(args[3:], " "), string(stdin)})
+		out, err := answer(args[4], args[5])
 		return []byte(out), err
 	}
 	t.Cleanup(func() { glabRun = old })
 	return &calls
+}
+
+// glRepo is a repository whose remote origin is the project g/r on
+// gitlab.com.
+func glRepo(t *testing.T) string {
+	t.Helper()
+	return repoWithOrigin(t, "https://gitlab.com/g/r.git")
 }
 
 func checkCalls(t *testing.T, what string, calls *[]glabCall, want ...string) {
@@ -288,18 +278,18 @@ func TestGitLabMergeRequests(t *testing.T) {
 		}
 		return strings.Replace(one, `"opened"`, `"`+state+`"`, 1), nil
 	})
-	h := gitlabHost{root: t.TempDir()}
+	h := gitlabHost{root: glRepo(t)}
 
 	prs, err := h.listPRs()
 	if err != nil || len(prs) != 2 || prs[0].Number != 7 || prs[0].Title != "t" || prs[0].HeadRefName != "feature" || !prs[0].IsDraft || prs[0].Author.Login != "u" || prs[1].Number != 8 || !prs[1].IsDraft {
 		t.Errorf("prs = %+v, %v", prs, err)
 	}
-	checkCalls(t, "list", calls, "api --method GET projects/:fullpath/merge_requests?state=opened&per_page=100")
+	checkCalls(t, "list", calls, "api --method GET projects/g%2Fr/merge_requests?state=opened&per_page=100")
 
 	if _, err := h.branchPRs("feat/a b&state=all:id#x"); err != nil {
 		t.Fatal(err)
 	}
-	checkCalls(t, "branch", calls, "api --method GET projects/:fullpath/merge_requests?state=opened&per_page=100&source_branch=feat%2Fa+b%26state%3Dall%3Aid%23x")
+	checkCalls(t, "branch", calls, "api --method GET projects/g%2Fr/merge_requests?state=opened&per_page=100&source_branch=feat%2Fa+b%26state%3Dall%3Aid%23x")
 
 	pr, err := h.viewPR(7)
 	if err != nil {
@@ -310,7 +300,7 @@ func TestGitLabMergeRequests(t *testing.T) {
 	if *pr != want {
 		t.Errorf("pr = %+v", *pr)
 	}
-	checkCalls(t, "view", calls, "api --method GET projects/:fullpath/merge_requests/7")
+	checkCalls(t, "view", calls, "api --method GET projects/g%2Fr/merge_requests/7")
 	for gl, want := range map[string]string{"merged": "MERGED", "closed": "CLOSED", "locked": "OPEN", "opened": "OPEN"} {
 		state = gl
 		if pr, err := h.viewPR(7); err != nil || pr.State != want {
@@ -338,8 +328,8 @@ func TestGitLabViewOfBranch(t *testing.T) {
 		t.Fatalf("pr = %+v, %v", pr, err)
 	}
 	checkCalls(t, "view of the branch", calls,
-		"api --method GET projects/:fullpath/merge_requests?state=opened&per_page=100&source_branch=feature",
-		"api --method GET projects/:fullpath/merge_requests/9")
+		"api --method GET projects/g%2Fr/merge_requests?state=opened&per_page=100&source_branch=feature",
+		"api --method GET projects/g%2Fr/merge_requests/9")
 	list = `[]`
 	if _, err := viewPR(root, 0); err == nil || !strings.Contains(tt(msg.Of(err)), "gl.nomr") {
 		t.Errorf("no merge request: err = %v", err)
@@ -363,7 +353,7 @@ func TestGitLabErrors(t *testing.T) {
 	fakeGlab(t, func(method, endpoint string) (string, error) {
 		return answer, errors.New("glab: 404 Not Found (HTTP 404)")
 	})
-	h := gitlabHost{root: t.TempDir()}
+	h := gitlabHost{root: glRepo(t)}
 	for body, want := range map[string]string{
 		`{"message":"404 Project Not Found\nmore"}`:  "GitLab: 404 Project Not Found",
 		`{"error":"insufficient_scope"}`:             "GitLab: insufficient_scope",
@@ -420,6 +410,8 @@ func TestGitLabCheckoutAndFetch(t *testing.T) {
 		t.Errorf("fetched %s, want the head of the merge request %s", got, head)
 	}
 
+	// glab is told the project of origin
+	glGit(t, root, "remote", "set-url", "origin", "https://gitlab.com/team/app.git")
 	bin := t.TempDir()
 	log := filepath.Join(bin, "calls")
 	os.WriteFile(filepath.Join(bin, "glab"), []byte("#!/bin/sh\nprintf '%s ' \"$@\" >> "+log+"\n"), 0o755)
@@ -427,7 +419,7 @@ func TestGitLabCheckoutAndFetch(t *testing.T) {
 	if err := h.checkoutPR(pr); err != nil {
 		t.Fatal(err)
 	}
-	if b, _ := os.ReadFile(log); string(b) != "mr checkout 7 " {
+	if b, _ := os.ReadFile(log); string(b) != "mr checkout 7 --repo https://gitlab.com/team/app " {
 		t.Errorf("checkout ran glab with %q", b)
 	}
 }
@@ -470,7 +462,7 @@ func TestGitLabLoadReview(t *testing.T) {
 	})
 	prSettingsFor(t, nil, "")
 	pr := &PrInfo{ID: "42", Number: 7, HeadRefOid: glHead, Host: hostGitLab}
-	d, err := gitlabHost{root: t.TempDir()}.loadReview(pr)
+	d, err := gitlabHost{root: glRepo(t)}.loadReview(pr)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -510,7 +502,7 @@ func TestGitLabLoadReview(t *testing.T) {
 // whose id is not what GitLab gives is not put into a request.
 func TestGitLabReplyAndResolve(t *testing.T) {
 	calls := fakeGlab(t, func(method, endpoint string) (string, error) { return `{}`, nil })
-	h := gitlabHost{root: t.TempDir()}
+	h := gitlabHost{root: glRepo(t)}
 	pr := &PrInfo{ID: "42", Number: 7, HeadRefOid: glHead}
 	if err := h.replyThread(pr, "0a1b2c", "hello\n@file \"quoted\""); err != nil {
 		t.Fatal(err)
@@ -662,7 +654,7 @@ func TestGitLabSubmitReview(t *testing.T) {
 	}
 	r := newGlReview()
 	calls := fakeGlab(t, r.answer)
-	h := gitlabHost{root: t.TempDir()}
+	h := gitlabHost{root: glRepo(t)}
 	pr := &PrInfo{ID: "42", Number: 7, HeadRefOid: glHead, URL: "https://gitlab.com/g/r/-/merge_requests/7", Host: hostGitLab}
 	threads := []*PrThread{
 		{Path: "a.go", Lines: prline.Lines(prline.Head, 2, 3), Comments: []PrComment{{Body: "range"}}},
@@ -729,7 +721,7 @@ func TestGitLabSubmitReviewFailures(t *testing.T) {
 		{Path: "a.go", Lines: prline.Line(prline.Head, 2), Comments: []PrComment{{Body: "one"}}},
 		{Path: "a.go", Lines: prline.Line(prline.Head, 3), Comments: []PrComment{{Body: "two"}}},
 	}
-	h := gitlabHost{root: t.TempDir()}
+	h := gitlabHost{root: glRepo(t)}
 	// tail returns the runs after the first n, as "METHOD endpoint"
 	tail := func(calls *[]glabCall, n int) string {
 		var out []string

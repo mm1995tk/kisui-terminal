@@ -29,7 +29,7 @@ shijimi alone is enough for editing. The following features need other commands.
 
 | Feature | Required command |
 | --- | --- |
-| Comparing with the base of a pull request in diff mode | GitHub: [gh](https://cli.github.com/). Run `gh auth login` first. GitLab: [glab](https://gitlab.com/gitlab-org/cli). Run `glab auth login` first. Forgejo and Gitea: [tea](https://gitea.com/gitea/tea) 0.13 or later. Run `tea login add` first |
+| Comparing with the base of a pull request in diff mode | GitHub: [gh](https://cli.github.com/). Run `gh auth login` first. GitLab: [glab](https://gitlab.com/gitlab-org/cli) 1.139.0 or later. Run `glab auth login` first. Forgejo and Gitea: [tea](https://gitea.com/gitea/tea) 0.13 or later. Run `tea login add` first |
 | Git status in the file tree, diff mode | `git` |
 | LSP | A language server for each language (`gopls`, `rust-analyzer`, and so on) |
 | mermaid diagrams | [mermaid-cli](https://github.com/mermaid-js/mermaid-cli) (`mmdc`) |
