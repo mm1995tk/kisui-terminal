@@ -252,7 +252,6 @@ describe("コマンドの表", () => {
     for (const id of [
       "pane.split",
       "pane.swap",
-      "pane.rotate",
       "pane.close",
       "pane.zoom",
       "pane.resize",

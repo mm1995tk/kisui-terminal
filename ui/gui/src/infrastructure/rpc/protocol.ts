@@ -115,9 +115,6 @@ export type TreeDir = "right" | "down";
 /** 欄を分ける向き。左と上は木に出ない（子の順番を逆にして、新しい欄を a にする）ので、木の節の向きは TreeDir。 */
 export type SplitDir = TreeDir | "left" | "up";
 
-/** 配置全体を 90° 回す向き：時計回り（cw）か反時計回り（ccw）。layout.rotate（#708） */
-export type RotateDir = "cw" | "ccw";
-
 /** 欄の配置：葉が欄（pane は terms・extras の id）、節が分割。ratio は a の割合（0〜1） */
 export type PaneLayout =
   | { pane: string }
@@ -473,11 +470,6 @@ export interface Requests {
   /** 2 つの欄の場所を入れ替える（pane と other は Workspace.layout の葉）。どちらかが無ければ not_found、同じ欄なら invalid_params */
   "layout.swap": {
     params: { workspaceId: WorkspaceId; pane: string; other: string };
-    result: Record<string, never>;
-  };
-  /** 配置全体を 90° 回す（#708）。回した配置がタブの大きさに収まらなければ busy、ワークスペースが無ければ not_found */
-  "layout.rotate": {
-    params: { workspaceId: WorkspaceId; dir: RotateDir };
     result: Record<string, never>;
   };
 
