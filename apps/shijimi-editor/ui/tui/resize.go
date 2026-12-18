@@ -108,7 +108,7 @@ func (a *App) editorBorder(t *core.Tab) core.ResizeTarget {
 
 // keyBorder is the border the arrow keys move in resize mode: the one beside
 // the focused pane, a vertical border for ← → and a horizontal one for ↑ ↓.
-func (a *App) keyBorder(l layout, across bool) core.ResizeTarget {
+func (a *App) keyBorder(_ layout, across bool) core.ResizeTarget {
 	if !across {
 		if (a.FocusIs(core.FocusExplorer) || a.FocusIs(core.FocusChanges)) && a.SideVisible() && a.DiffMode() && !a.TreeHidden() {
 			return core.ResizeExplorer
