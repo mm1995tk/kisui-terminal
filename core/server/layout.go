@@ -528,8 +528,9 @@ func (w *wsManager) swapPanes(wsID, pane, other string) error {
 }
 
 // rotateLayout は layout.rotate：wsID のワークスペースの配置全体を 90° 回す（dir は rotateCW か rotateCCW）。
-// 回した配置が、今のタブの大きさ（端末のセル）にペインの最小の大きさ（minSplitCols 列・minSplitRows 行）で収まらなければ
-// errTooSmall で断る（このとき木は変えない）。タブの大きさが分からない（ターミナルでない欄がある）ときは断らない。
+// 回したあとの割合で、どれかのペインが最小の大きさ（minSplitCols 列・minSplitRows 行）を下回るなら、その節の割合を
+// 収まる範囲に寄せる（fitLayout）。寄せても収まらなければ errTooSmall で断る（このとき木は変えない）。
+// タブの大きさが分からない（ターミナルでない欄がある）ときは、割合をそのまま使う。
 func (w *wsManager) rotateLayout(wsID, dir string) error {
 	if dir != rotateCW && dir != rotateCCW {
 		return fmt.Errorf("%w: %q", errBadRotate, dir)
@@ -547,8 +548,14 @@ func (w *wsManager) rotateLayout(wsID, dir string) error {
 		return fmt.Errorf("%w: %s", errNoWorkspace, wsID)
 	}
 	next := layoutRotate(cur, dir)
-	if err := fitsLayout(cur, next, w.paneSize); err != nil {
-		return err
+	cols, okC := layoutExtent(cur, true, w.paneSize)
+	rows, okR := layoutExtent(cur, false, w.paneSize)
+	if okC && okR {
+		fitted, err := fitLayout(next, float64(cols), float64(rows))
+		if err != nil {
+			return err
+		}
+		next = fitted
 	}
 	w.mu.Lock()
 	if st := w.reg[wsID]; st != nil && st.layout == cur {
@@ -559,19 +566,46 @@ func (w *wsManager) rotateLayout(wsID, dir string) error {
 	return nil
 }
 
-// fitsLayout は、cur の配置が占める大きさ（端末のセル）に、next の配置がペインの最小の大きさで収まるか。
-// 大きさが分からなければ収まるものとする。
-func fitsLayout(cur, next *layoutNode, size func(id string) (cols, rows int, ok bool)) error {
-	cols, okC := layoutExtent(cur, true, size)
-	rows, okR := layoutExtent(cur, false, size)
-	if !okC || !okR {
-		return nil
+// fitLayout は、cols 列 × rows 行（端末のセル）に置いた n のどのペインも最小の大きさ（minSplitCols 列・minSplitRows 行）を
+// 下回らないよう、上の節から順に割合を収まる範囲に寄せた木（寄せる要の無い節はそのまま）。どう寄せても収まらなければ errTooSmall。
+func fitLayout(n *layoutNode, cols, rows float64) (*layoutNode, error) {
+	if n == nil {
+		return n, nil
 	}
-	if need := layoutMinExtent(next, true); need > cols {
-		return fmt.Errorf("%w: the tab is too narrow to rotate: %d columns are needed (%d)", errTooSmall, need, cols)
+	if n.isLeaf() {
+		if cols < minSplitCols || rows < minSplitRows {
+			return nil, fmt.Errorf("%w: the tab is too small to rotate: a pane would be %.0f columns × %.0f rows (at least %d × %d)", errTooSmall, cols, rows, minSplitCols, minSplitRows)
+		}
+		return n, nil
 	}
-	if need := layoutMinExtent(next, false); need > rows {
-		return fmt.Errorf("%w: the tab is too short to rotate: %d rows are needed (%d)", errTooSmall, need, rows)
+	horiz := n.Dir == dirRight
+	size := rows
+	if horiz {
+		size = cols
 	}
-	return nil
+	lo := float64(layoutMinExtent(n.A, horiz)) / size
+	hi := 1 - float64(layoutMinExtent(n.B, horiz))/size
+	if lo > hi {
+		return nil, fmt.Errorf("%w: the tab is too small to rotate", errTooSmall)
+	}
+	ratio := n.Ratio
+	if ratio < lo || ratio > hi {
+		ratio = clampRatio(ratio, lo, hi)
+	}
+	ac, ar, bc, br := cols, rows*ratio, cols, rows*(1-ratio)
+	if horiz {
+		ac, ar, bc, br = cols*ratio, rows, cols*(1-ratio), rows
+	}
+	a, err := fitLayout(n.A, ac, ar)
+	if err != nil {
+		return nil, err
+	}
+	b, err := fitLayout(n.B, bc, br)
+	if err != nil {
+		return nil, err
+	}
+	if a == n.A && b == n.B && ratio == n.Ratio {
+		return n, nil
+	}
+	return &layoutNode{Dir: n.Dir, Ratio: ratio, A: a, B: b}, nil
 }

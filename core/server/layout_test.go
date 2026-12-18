@@ -296,24 +296,31 @@ func TestLayoutRotate(t *testing.T) {
 	}
 }
 
-// 回した配置が、今の大きさにペインの最小の大きさで収まらなければ断る。
-func TestFitsLayout(t *testing.T) {
-	// 横に 4 つ（80 列 × 8 行）。縦に 4 つ並べるには 20 行要る
-	n := &layoutNode{Dir: dirRight, Ratio: 0.5,
+// 回した配置で小さすぎるペインができるなら、割合を寄せる。寄せても収まらなければ断る。
+func TestFitLayout(t *testing.T) {
+	// 横に 4 つ（80 列 × 8 行）を縦に回すと、4 つ並べるには 20 行要る
+	four := &layoutNode{Dir: dirRight, Ratio: 0.5,
 		A: &layoutNode{Dir: dirRight, Ratio: 0.5, A: leaf("a"), B: leaf("b")},
 		B: &layoutNode{Dir: dirRight, Ratio: 0.5, A: leaf("c"), B: leaf("d")}}
-	size := func(rows int) func(string) (int, int, bool) {
-		return func(string) (int, int, bool) { return 20, rows, true }
-	}
-	if err := fitsLayout(n, layoutRotate(n, rotateCW), size(8)); !errors.Is(err, errTooSmall) {
+	if _, err := fitLayout(layoutRotate(four, rotateCW), 80, 8); !errors.Is(err, errTooSmall) {
 		t.Errorf("too short: %v", err)
 	}
-	if err := fitsLayout(n, layoutRotate(n, rotateCW), size(20)); err != nil {
-		t.Errorf("fits: %v", err)
+	if m, err := fitLayout(layoutRotate(four, rotateCW), 80, 20); err != nil || !layoutEqual(m, layoutRotate(four, rotateCW)) {
+		t.Errorf("fits: %+v %v", m, err)
 	}
-	unknown := func(string) (int, int, bool) { return 0, 0, false }
-	if err := fitsLayout(n, layoutRotate(n, rotateCW), unknown); err != nil {
-		t.Errorf("unknown size: %v", err)
+	// 200 列 × 30 行を 0.1 で左右に分けた配置を回すと、上のペインは 3 行になるので、5 行まで寄せる
+	thin := &layoutNode{Dir: dirRight, Ratio: 0.1, A: leaf("a"), B: leaf("b")}
+	m, err := fitLayout(layoutRotate(thin, rotateCW), 200, 30)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.Dir != dirDown || m.Ratio < 5.0/30 || m.Ratio > 0.2 {
+		t.Errorf("thin: %+v", m)
+	}
+	// 収まる割合は変えない
+	even := &layoutNode{Dir: dirRight, Ratio: 0.3, A: leaf("a"), B: leaf("b")}
+	if m, err := fitLayout(layoutRotate(even, rotateCW), 200, 30); err != nil || m.Ratio != 0.3 {
+		t.Errorf("even: %+v %v", m, err)
 	}
 }
 
