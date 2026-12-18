@@ -13,6 +13,7 @@ import type {
 import type { WindowEls } from "./els.ts";
 import { changesRow } from "./sidebar/changes/changesFocus.ts";
 import {
+  currentFileRow,
   explorerRow,
   startFocusStep,
 } from "./sidebar/file-tree/explorerFocus.ts";
@@ -71,6 +72,47 @@ export function createFocus(deps: {
     const f = untrack(focus);
     if (!f || f.target !== target || f.id !== id) return;
     focusInSidebar(() => explorerRow(els.nav));
+    // shj が出しているファイルの上のフォルダを開いたばかりなら、その行はまだ届いていない。
+    // 届いて描かれたら、そこへ向け直す
+    if (!currentFileRow(els.nav)) waitCurrentRow(target, id);
+  }
+  /**
+   * Space e のあと、shj が出しているファイルの行が描かれるのを少しのあいだ待つ。
+   * キーを打った・押した・時間が過ぎたら捨てる（利用者が動かしたキーを取り上げない）。
+   */
+  let currentWait: { target: string; id: WorkspaceId; off: () => void } | null =
+    null;
+  function cancelCurrentWait() {
+    currentWait?.off();
+    currentWait = null;
+  }
+  function waitCurrentRow(target: string, id: WorkspaceId) {
+    cancelCurrentWait();
+    const stopInput = watchUserInput(() => cancelCurrentWait());
+    const timer = window.setTimeout(() => cancelCurrentWait(), 3000);
+    currentWait = {
+      target,
+      id,
+      off: () => {
+        stopInput();
+        window.clearTimeout(timer);
+      },
+    };
+  }
+  function retryCurrentRow() {
+    const w = currentWait;
+    if (!w) return;
+    const f = untrack(focus);
+    if (!f || f.target !== w.target || f.id !== w.id)
+      return cancelCurrentWait();
+    queueMicrotask(() => {
+      if (currentWait !== w) return;
+      const row = currentFileRow(els.nav);
+      if (!row) return;
+      cancelCurrentWait();
+      row.focus();
+      row.scrollIntoView({ block: "nearest" });
+    });
   }
   /**
    * サイドバーの中の行（ツリー・CHANGES）にキーを向ける。閉じているサイドバーは、先に開く（隠れたままでは、キーの行き先が見えない）。
@@ -145,8 +187,10 @@ export function createFocus(deps: {
     workspaces();
     focus();
     untrack(retryStartFocus);
+    untrack(retryCurrentRow);
   });
   onCleanup(cancelStartFocus);
+  onCleanup(cancelCurrentWait);
   /** shj の Space g c・cmd.diffchanges：フォーカスしているワークスペースなら、サイドバーの CHANGES にキーを向ける。 */
   function focusChanges(target: string, id: WorkspaceId) {
     const f = untrack(focus);

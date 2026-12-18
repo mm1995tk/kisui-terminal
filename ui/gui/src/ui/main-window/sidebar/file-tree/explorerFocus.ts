@@ -20,13 +20,19 @@ export function isLeaveExplorerKey(e: KeyLike): boolean {
   );
 }
 
+/** shj が出しているファイルの行。描かれていなければ null。 */
+export function currentFileRow(
+  root: ParentNode | undefined,
+): HTMLElement | null {
+  return (
+    root?.querySelector<HTMLElement>('.tree-row[aria-selected="true"]') ?? null
+  );
+}
+
 /** キーを向ける行：shj が出しているファイルの行、無ければ最初の行。 */
 export function explorerRow(root: ParentNode | undefined): HTMLElement | null {
   if (!root) return null;
-  return (
-    root.querySelector<HTMLElement>('.tree-row[aria-selected="true"]') ??
-    root.querySelector<HTMLElement>(".tree-row")
-  );
+  return currentFileRow(root) ?? root.querySelector<HTMLElement>(".tree-row");
 }
 
 /**

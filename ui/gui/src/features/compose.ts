@@ -219,7 +219,10 @@ export function createFeatures(deps: {
             paneShow: terminals.paneShow,
             paneShowExtra: terminals.paneShowExtra,
             requestStartFocus: (t, id) => ui.requestStartFocus(t, id),
-            focusExplorer: (t, id) => ui.focusExplorer(t, id),
+            focusExplorer: (t, id) => {
+              fileTree.revealCurrent(t, id);
+              ui.focusExplorer(t, id);
+            },
             focusChanges: (t, id) => ui.focusChanges(t, id),
             showCopied: (t, id) => ui.showCopied(t, id),
             openUrlFor: pages.openUrlFor,

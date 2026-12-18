@@ -23,6 +23,7 @@ import type { WorkspaceFocus } from "../workspaces/rows.ts";
 import {
   absolutePath,
   newEntryPath,
+  ancestorDirs,
   parentPath,
   renamedPath,
   type TreeMenuAction,
@@ -289,6 +290,18 @@ export function createFileTree(deps: {
     return relativeIn(w?.primaryShj?.file, rootOf(target, id));
   }
 
+  /**
+   * shj の Space e：shj が出しているファイルの行が見えるように、その上のフォルダを開く。
+   * ツリーはその行を選んでいる（aria-selected）ので、キーはそこへ向く。
+   */
+  function revealCurrent(target: string, id: WorkspaceId) {
+    const file = currentOf(target, id);
+    const t = trees.get(target);
+    if (!file || !t) return;
+    for (const dir of ancestorDirs(file))
+      if (!t.get(id)?.expanded[dir]) t.toggle(id, dir);
+  }
+
   return {
     /** ツリーの中身が変わった（描き直す） */
     changed: () => setTreeVersion((v) => v + 1),
@@ -318,6 +331,7 @@ export function createFileTree(deps: {
     },
     submitTreeDelete,
     currentOf,
+    revealCurrent,
     /** フォーカスしているワークスペースのツリーで覚えているスクロールの位置（覚えていなければ undefined） */
     scrollTop() {
       const f = untrack(focus);

@@ -7,6 +7,7 @@ import {
   newEntryDefault,
   newEntryPath,
   parentPath,
+  ancestorDirs,
   renamedPath,
   shouldRestoreFocus,
 } from "./menu.ts";
@@ -40,6 +41,10 @@ describe("パス", () => {
     assert.equal(absolutePath("/w/p", "a/b"), "/w/p/a/b");
     assert.equal(absolutePath("/w/p/", "a"), "/w/p/a");
     assert.equal(absolutePath("/w/p", ""), "/w/p");
+  });
+  it("ancestorDirs（Space e で開くフォルダ。外側から）", () => {
+    assert.deepEqual(ancestorDirs("a/b/c.txt"), ["a", "a/b"]);
+    assert.deepEqual(ancestorDirs("c.txt"), []);
   });
   it("parentPath", () => {
     assert.equal(parentPath("a/b/c"), "a/b");
