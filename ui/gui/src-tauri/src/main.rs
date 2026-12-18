@@ -31,6 +31,7 @@ mod favicon;
 mod install;
 mod locate;
 mod mascot;
+mod media_permission;
 mod menu;
 mod notify;
 mod open_url;
@@ -321,6 +322,8 @@ fn main() {
             let path = req.uri().path().to_string();
             std::thread::spawn(move || responder.respond(mascot::respond(&webview, &path)));
         })
+        // マイク・カメラを使おうとした WebView への答え（media_permission.rs）。決めないと wry は黙って許す
+        .on_permission_request(|webview, kind| media_permission::decide(webview.label(), &kind))
         .on_menu_event(|app, event| {
             if event.id() == menu::CLOSE_ID {
                 menu::on_close(app);
