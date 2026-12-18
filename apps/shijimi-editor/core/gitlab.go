@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"os"
 	"os/exec"
 	"regexp"
 	"strconv"
@@ -41,40 +42,129 @@ type gitlabHost struct{ root string }
 // glabRun runs glab, made by command; tests replace it.
 var glabRun = func(cmd *exec.Cmd, stdin []byte) ([]byte, error) { return output(cmd, stdin, "glab") }
 
-// glTarget is the server and the project of the remote origin of the folder:
-// the host of its URL (an alias of an SSH host as ssh reads it; with the port
-// of an http(s) URL, as glab names such a server) and the path of the
-// project (group/sub/name).
-func (h gitlabHost) glTarget() (host, project string, err error) {
+// glServer is the server and the project of the remote origin of the
+// folder, as glab is told them.
+type glServer struct {
+	// host is the host of the URL (an alias of an SSH host as ssh reads it;
+	// with the port of an http(s) URL, as glab names such a server).
+	host string
+	// path is the path in the URL (group/sub/name), with the folder GitLab
+	// is installed under when it is in one (an http(s) URL has it before the
+	// project; the URL of ssh does not).
+	path string
+	ssh  bool
+}
+
+// glTarget is the server and the project of the remote origin of the folder.
+func (h gitlabHost) glTarget() (glServer, error) {
 	remote := originURL(h.root)
-	host, project = remoteHost(remote), remoteProject(remote)
-	if host == "" || project == "" {
-		return "", "", msg.Err("gl.noproject")
+	s := glServer{host: remoteHost(remote), path: remoteProject(remote), ssh: sshRemote(remote)}
+	if s.host == "" || s.path == "" {
+		return glServer{}, msg.Err("gl.noproject")
 	}
-	if sshRemote(remote) {
-		if _, known := knownPRHosts[host]; !known {
+	if s.ssh {
+		if _, known := knownPRHosts[s.host]; !known {
 			// a host the user named, which may be the alias of an SSH host
-			host = sshHostName(host)
+			s.host = sshHostName(s.host)
 		}
 		// the port of ssh is not the port of the API
 	} else if u, err := url.Parse(remote); err == nil && u.Port() != "" {
 		// glab keeps the login of a server with a port under host:port, and
 		// sends the requests to that port
-		if strings.Contains(host, ":") {
-			host = "[" + host + "]"
+		if strings.Contains(s.host, ":") {
+			s.host = "[" + s.host + "]"
 		}
-		host += ":" + u.Port()
+		s.host += ":" + u.Port()
 	}
-	return host, project, nil
+	return s, nil
+}
+
+// subfolder is the folder the GitLab of the server is installed under
+// (gitlab for https://example.com/gitlab/), as the user's settings of glab
+// say, or "". gitlab.com is installed under none.
+func (s glServer) subfolder() string {
+	if _, known := knownPRHosts[s.host]; known {
+		return ""
+	}
+	sub := strings.Trim(glabSubfolder(s.host), "/")
+	if sub == "" {
+		return ""
+	}
+	for p := range strings.SplitSeq(sub, "/") {
+		if p == "." || p == ".." || !glProjectPart.MatchString(p) {
+			return "" // not a path that is in a URL of the server
+		}
+	}
+	return sub
+}
+
+// project is the path of the project on the server (group/sub/name): the
+// path of the URL, without the folder GitLab is installed under.
+func (s glServer) project() (string, error) {
+	if s.ssh {
+		return s.path, nil
+	}
+	return s.projectUnder(s.subfolder())
+}
+
+// projectUnder is project for a GitLab installed under the folder sub.
+func (s glServer) projectUnder(sub string) (string, error) {
+	rest, ok := strings.CutPrefix(s.path, sub+"/")
+	if s.ssh || sub == "" || !ok {
+		return s.path, nil
+	}
+	if !strings.Contains(rest, "/") {
+		return "", msg.Err("gl.noproject")
+	}
+	return rest, nil
+}
+
+// repoURL is the project as --repo of glab takes it: its URL on the server,
+// with the folder GitLab is installed under, which glab takes off by its own
+// setting as it does from the URL of a remote.
+func (s glServer) repoURL() (string, error) {
+	sub := s.subfolder()
+	project, err := s.projectUnder(sub)
+	if err != nil {
+		return "", err
+	}
+	if sub != "" {
+		project = sub + "/" + project
+	}
+	return "https://" + s.host + "/" + project, nil
+}
+
+// glabSubfolder is the folder the GitLab at host is installed under, from
+// the user's settings of glab (subfolder, or the path of api_host as glab
+// read it before it had subfolder), or "". glab runs outside the folder, so
+// that the settings of the repository (.git/glab-cli) do not say it; tests
+// replace it.
+var glabSubfolder = func(host string) string {
+	get := func(key string) string {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		cmd := exec.CommandContext(ctx, "glab", "config", "get", "--host="+host, key)
+		cmd.Dir = os.TempDir()
+		out, err := cmd.Output()
+		if err != nil {
+			return ""
+		}
+		return strings.TrimSpace(string(out))
+	}
+	if sub := get("subfolder"); sub != "" {
+		return sub
+	}
+	_, sub, _ := strings.Cut(get("api_host"), "/")
+	return sub
 }
 
 // glNamed is glTarget for glab run with args. In a folder that is not
 // trusted, what the table refuses is refused before anything (ssh -G) runs
 // for it.
-func (h gitlabHost) glNamed(args ...string) (host, project string, err error) {
+func (h gitlabHost) glNamed(args ...string) (glServer, error) {
 	if _, restricted := restrictionOf(h.root); restricted {
 		if _, _, err := restrictedArgs("glab", args); err != nil {
-			return "", "", err
+			return glServer{}, err
 		}
 	}
 	return h.glTarget()
@@ -152,15 +242,19 @@ var sshHostName = func(host string) string {
 // /api/v4/ with its query. body, when not nil, is sent as JSON; the answer is
 // decoded into out, when not nil.
 func (h gitlabHost) api(method, endpoint string, body, out any) error {
-	host, project, err := h.glNamed("api")
+	server, err := h.glNamed("api")
 	if err != nil {
 		return err
 	}
 	if rest, ok := strings.CutPrefix(endpoint, glProject); ok {
+		project, err := server.project()
+		if err != nil {
+			return err
+		}
 		// the path of the project as one part of the endpoint
 		endpoint = "projects/" + strings.ReplaceAll(project, "/", "%2F") + rest
 	}
-	args := []string{"api", "--hostname", host, "--method", method, endpoint}
+	args := []string{"api", "--hostname", server.host, "--method", method, endpoint}
 	var stdin []byte
 	if body != nil {
 		stdin, _ = json.Marshal(body)
@@ -224,7 +318,7 @@ func glPages[T any](h gitlabHost, endpoint string, each func([]T)) error {
 }
 
 // glProject is the project of the folder at the start of an endpoint: api
-// puts the path of the project of the remote origin there (glTarget).
+// puts the path of the project of the remote origin there (glServer.project).
 const glProject = "projects/{project}"
 
 // glMR is a merge request as the API of GitLab gives it.
@@ -324,13 +418,17 @@ func (h gitlabHost) viewPR(num int) (*PrInfo, error) {
 }
 
 func (h gitlabHost) checkoutPR(pr *PrInfo) error {
-	host, project, err := h.glNamed("mr", "checkout")
+	server, err := h.glNamed("mr", "checkout")
+	if err != nil {
+		return err
+	}
+	repo, err := server.repoURL()
 	if err != nil {
 		return err
 	}
 	// --repo: the merge request of origin, which the list showed, and not one
 	// of the remote glab would choose (upstream before origin)
-	cmd, err := command(h.root, "glab", "mr", "checkout", fmt.Sprint(pr.Number), "--repo", "https://"+host+"/"+project)
+	cmd, err := command(h.root, "glab", "mr", "checkout", fmt.Sprint(pr.Number), "--repo", repo)
 	if err != nil {
 		return err
 	}

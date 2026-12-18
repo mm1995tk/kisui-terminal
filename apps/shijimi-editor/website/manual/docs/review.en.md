@@ -255,6 +255,7 @@ When the repository is on GitLab, merge requests take the place of pull requests
 
 - Install `glab` 1.139.0 or later and run `glab auth login`. For a GitLab server of your own, run `glab auth login --hostname <host>`. The token needs the `api` scope.
 - `glab` holds the token. shijimi-editor does not read it, and you do not write it in the settings.
+- For a GitLab installed under a folder of its server (`https://example.com/gitlab/`), set the folder in your own settings of `glab`: `glab config set --global --host example.com subfolder gitlab`. shijimi-editor reads it from there (`glab config get`, run outside the repository), not from the settings of the repository (`.git/glab-cli/config.yml`).
 
 ### Which repositories are on GitLab
 

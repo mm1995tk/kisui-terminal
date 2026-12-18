@@ -5,6 +5,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -214,6 +216,7 @@ func TestGlabNamesOrigin(t *testing.T) {
 		return host
 	}
 	t.Cleanup(func() { sshHostName = oldSSH })
+	fakeSubfolders(t, nil)
 
 	type glCase struct{ origin, upstream, want string }
 	cases := []glCase{
@@ -261,6 +264,113 @@ func TestGlabNamesOrigin(t *testing.T) {
 		got = nil
 		if _, err := branchPRs(repoWithOrigin(t, origin), "feature"); err == nil || len(got) != 0 {
 			t.Errorf("origin %s: err = %v, runs %v", origin, err, got)
+		}
+	}
+}
+
+// fakeSubfolders replaces the user's settings of glab: the folder the GitLab
+// of each host is installed under. It returns the hosts asked.
+func fakeSubfolders(t *testing.T, subs map[string]string) *[]string {
+	t.Helper()
+	var asked []string
+	old := glabSubfolder
+	glabSubfolder = func(host string) string {
+		asked = append(asked, host)
+		return subs[host]
+	}
+	t.Cleanup(func() { glabSubfolder = old })
+	return &asked
+}
+
+// A GitLab installed under a folder of its server: the project sent to the
+// API is the path after that folder, and --repo of the checkout has the
+// folder, which glab takes off itself.
+func TestGlabSubfolder(t *testing.T) {
+	prSettingsFor(t, map[string]string{"git.example.com": "gitlab", "gl.example.com": "gitlab"}, t.TempDir())
+	var got []string
+	old := glabRun
+	glabRun = func(cmd *exec.Cmd, stdin []byte) ([]byte, error) {
+		got = append(got, strings.Join(cmd.Args[1:], " "))
+		return []byte(`[]`), nil
+	}
+	t.Cleanup(func() { glabRun = old })
+	oldSSH := sshHostName
+	sshHostName = func(host string) string { return host }
+	t.Cleanup(func() { sshHostName = oldSSH })
+	asked := fakeSubfolders(t, map[string]string{
+		"git.example.com":      "gitlab",
+		"git.example.com:8443": "/apps/gitlab/",
+		"gitlab.com":           "gitlab",
+		"gl.example.com":       "../x",
+	})
+
+	for _, c := range []struct{ origin, api, repo string }{
+		{"https://git.example.com/gitlab/team/app.git", "projects/team%2Fapp/", "https://git.example.com/gitlab/team/app"},
+		{"https://git.example.com/gitlab/gitlab/app.git", "projects/gitlab%2Fapp/", "https://git.example.com/gitlab/gitlab/app"},
+		{"https://git.example.com:8443/apps/gitlab/g/sub/app", "projects/g%2Fsub%2Fapp/", "https://git.example.com:8443/apps/gitlab/g/sub/app"},
+		// the URL of ssh has no folder before the project
+		{"git@git.example.com:gitlab/app.git", "projects/gitlab%2Fapp/", "https://git.example.com/gitlab/gitlab/app"},
+		// a path that does not start with the folder is the project as it is
+		{"https://git.example.com/team/app.git", "projects/team%2Fapp/", "https://git.example.com/gitlab/team/app"},
+		// gitlab.com is installed under no folder
+		{"https://gitlab.com/gitlab/team/app.git", "projects/gitlab%2Fteam%2Fapp/", "https://gitlab.com/gitlab/team/app"},
+		// a folder that cannot be in a URL is not taken
+		{"https://gl.example.com/team/app.git", "projects/team%2Fapp/", "https://gl.example.com/team/app"},
+	} {
+		root := repoWithOrigin(t, c.origin)
+		got = nil
+		if _, err := branchPRs(root, "feature"); err != nil {
+			t.Fatalf("%s: %v", c.origin, err)
+		}
+		if len(got) != 1 || !strings.Contains(got[0], " "+c.api) {
+			t.Errorf("origin %s: glab api ran with %v, want the endpoint %s", c.origin, got, c.api)
+		}
+		got = nil
+		if err := checkoutPR(root, &PrInfo{ID: "42", Number: 7, Host: hostGitLab}); err != nil {
+			t.Fatalf("%s: %v", c.origin, err)
+		}
+		if want := "mr checkout 7 --repo " + c.repo; len(got) != 1 || got[0] != want {
+			t.Errorf("origin %s: glab ran with %v, want %s", c.origin, got, want)
+		}
+	}
+	if slices.Contains(*asked, "gitlab.com") {
+		t.Errorf("the settings of glab were read for gitlab.com: %v", *asked)
+	}
+
+	// only the folder is before the project: the editor cannot read one
+	got = nil
+	if _, err := branchPRs(repoWithOrigin(t, "https://git.example.com/gitlab/app.git"), "feature"); err == nil || len(got) != 0 {
+		t.Errorf("err = %v, runs %v", err, got)
+	}
+}
+
+// The folder GitLab is installed under is read from the user's settings of
+// glab, with glab run outside the folder: the settings of the repository do
+// not say it.
+func TestGlabSubfolderFromSettings(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the stand-in glab is a shell script")
+	}
+	bin := t.TempDir()
+	log := filepath.Join(bin, "calls")
+	os.WriteFile(filepath.Join(bin, "glab"), []byte(`#!/bin/sh
+echo "$PWD $*" >> `+log+`
+case "$*" in
+"config get --host=sub.example.com subfolder") echo gitlab ;;
+"config get --host=old.example.com api_host") echo old.example.com/apps/gitlab ;;
+"config get --host=none.example.com api_host") echo none.example.com ;;
+esac
+`), 0o755)
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	for host, want := range map[string]string{"sub.example.com": "gitlab", "old.example.com": "apps/gitlab", "none.example.com": ""} {
+		if got := glabSubfolder(host); got != want {
+			t.Errorf("%s: %q, want %q", host, got, want)
+		}
+	}
+	b, _ := os.ReadFile(log)
+	for line := range strings.SplitSeq(strings.TrimSpace(string(b)), "\n") {
+		if dir, _, _ := strings.Cut(line, " "); filepath.Clean(dir) != filepath.Clean(os.TempDir()) {
+			t.Errorf("glab ran in %s, not outside the folder", dir)
 		}
 	}
 }

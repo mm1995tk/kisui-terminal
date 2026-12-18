@@ -255,6 +255,7 @@ GitHub は、差分の周り（変更された行と、その前後 3 行）に�
 
 - `glab` 1.139.0 以降を入れて、`glab auth login` を済ませます。自分で建てた GitLab では `glab auth login --hostname <ホスト名>` です。トークンには `api` のスコープが要ります。
 - トークンは `glab` が持ちます。shijimi-editor はトークンを読まず、設定にも書きません。
+- サーバーのフォルダの下に入れた GitLab（`https://example.com/gitlab/`）では、そのフォルダを自分の `glab` の設定に書きます: `glab config set --global --host example.com subfolder gitlab`。shijimi-editor はそこから読み（リポジトリの外で `glab config get` を実行します）、リポジトリの設定（`.git/glab-cli/config.yml`）からは読みません。
 
 ### どのリポジトリが GitLab か
 
