@@ -219,3 +219,30 @@ func TestSpaceTreeInSingleFileMode(t *testing.T) {
 		t.Error("Space e ran in single-file mode")
 	}
 }
+
+// Space e puts the tree's cursor on the file being edited, also after it was
+// moved elsewhere in the tree.
+func TestSpaceTreeFocusSelectsTheCurrentFile(t *testing.T) {
+	dir := t.TempDir()
+	sub := filepath.Join(dir, "sub")
+	if err := os.MkdirAll(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range []string{filepath.Join(dir, "a.txt"), filepath.Join(sub, "b.txt")} {
+		if err := os.WriteFile(f, []byte("x\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a, _ := newTestCore(t, dir, filepath.Join(sub, "b.txt"), 100, 30)
+	a.Explorer.Reveal(filepath.Join(dir, "a.txt")) // the tree's cursor went elsewhere
+	if n := a.Explorer.selected(); n == nil || n.Name != "a.txt" {
+		t.Fatalf("setup: tree on %+v", n)
+	}
+	a.SpaceMode("e")
+	if a.Focus != FocusExplorer {
+		t.Fatalf("focus = %v, want the tree", a.Focus)
+	}
+	if n := a.Explorer.selected(); n == nil || n.Path != filepath.Join(sub, "b.txt") {
+		t.Errorf("tree on %+v, want b.txt", n)
+	}
+}

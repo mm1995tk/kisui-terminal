@@ -112,7 +112,7 @@ Press `Space`, then one of the following keys. A key runs its action at once, ex
 | `Space f` | Open a file (Quick Open) |
 | `Space b` | Group: buffers and files (below) |
 | `Space /` | Search / replace in the whole project (floating window. [Files and search](files.md)) |
-| `Space e` | Move to the file tree |
+| `Space e` | Move to the file tree, on the file being edited |
 | `Space t` | Toggle the terminal |
 | `Space m` | Toggle the Markdown preview (side by side → full width → closed) |
 | `Space a` | Send the current context to the agent |

@@ -323,6 +323,10 @@ func (a *Core) spaceTreeFocus() []Effect {
 		return nil
 	}
 	a.SetSide(true)
+	// The tree opens on the file being edited, also after its cursor went elsewhere.
+	if t := a.Cur(); t != nil && t.Path() != "" {
+		a.reveal(t.Path())
+	}
 	return a.SetFocus(FocusExplorer)
 }
 

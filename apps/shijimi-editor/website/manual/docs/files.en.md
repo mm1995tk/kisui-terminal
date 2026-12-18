@@ -22,7 +22,7 @@
 
 ## File tree
 
-`Space w b` toggles it. `Space e` moves focus.
+`Space w b` toggles it. `Space e` moves focus to it, with its cursor on the file being edited.
 
 A `shj` run in a pane of a kisui-terminal (`kisui serve`) workspace does not show the file tree. The tree is in the sidebar of kisui-terminal, so the editor uses the whole width, and `Space e` moves focus to that tree (`:tree` moves focus to CHANGES in [diff mode](review.md) and to the editor otherwise). The left side shows only the CHANGES list, and only in diff mode (`Space w b` toggles it). The sidebar of kisui-terminal shows the tree of the `shj` in the pane that has the focus. When that `shj` ends, the tree goes away and only the machine and the workspace remain.
 
