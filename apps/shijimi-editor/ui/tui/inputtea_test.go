@@ -195,3 +195,42 @@ func TestDoubleClickBelowTheLastWordsSelectsNothing(t *testing.T) {
 		t.Errorf("selected %q", got)
 	}
 }
+
+// A terminal that says which button a drag holds (as kisui-terminal does)
+// reports motion with no button once the button is up. If the release of a
+// double click went missing, that motion ends the drag: the pointer does not
+// go on selecting with no button held.
+func TestMotionWithNoButtonEndsALostDrag(t *testing.T) {
+	a := newTestApp(t, "foo.bar baz\nsecond line here\nthird\n")
+	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+	l := a.layout()
+	x, y := l.rightX+core.GutterWidth(a.CurText().Buf)+5, l.editY // on "bar"
+	a.Update(tea.MouseClickMsg{X: x, Y: y, Button: tea.MouseLeft})
+	a.Update(tea.MouseReleaseMsg{X: x, Y: y, Button: tea.MouseLeft})
+	a.Update(tea.MouseClickMsg{X: x, Y: y, Button: tea.MouseLeft})
+	a.Update(tea.MouseMotionMsg{X: x, Y: y, Button: tea.MouseLeft}) // held, not moved
+	want := a.CurText().Buf.SelectedText()
+	// the release is lost
+	a.Update(tea.MouseMotionMsg{X: x + 3, Y: y + 1})
+	if a.IsDragging() {
+		t.Fatal("motion with no button did not end the drag")
+	}
+	if got := a.CurText().Buf.SelectedText(); got != want {
+		t.Errorf("selected %q after the button was up, want %q", got, want)
+	}
+}
+
+// A terminal that never says which button a drag holds reports a drag as
+// motion with no button; there, that motion still drags.
+func TestMotionWithNoButtonDragsWhereTheTerminalNeverSaysTheButton(t *testing.T) {
+	a := newTestApp(t, "foo.bar baz\nsecond line here\nthird\n")
+	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+	l := a.layout()
+	x, y := l.rightX+core.GutterWidth(a.CurText().Buf), l.editY
+	a.Update(tea.MouseClickMsg{X: x, Y: y, Button: tea.MouseLeft})
+	a.Update(tea.MouseMotionMsg{X: x + 2, Y: y})
+	a.Update(tea.MouseReleaseMsg{X: x + 2, Y: y, Button: tea.MouseLeft})
+	if got := a.CurText().Buf.SelectedText(); got != "foo" {
+		t.Errorf("selected %q, want %q", got, "foo")
+	}
+}

@@ -148,6 +148,17 @@ func (a *App) mouseFromTea(msg tea.MouseMsg) core.Mouse {
 func (a *App) locate(x, y int, m core.Mouse) core.Mouse {
 	l := a.layout()
 	button := m.Button.IsButton()
+	if m.Action == core.MouseMotion {
+		switch {
+		case button:
+			a.dragButton = true
+		case a.dragButton && a.IsDragging():
+			// This terminal says which button a drag holds, so motion with none
+			// means the button is up: the release did not reach the editor.
+			// Without this, the pointer would go on selecting with no button held.
+			a.SetDragging(false)
+		}
+	}
 	switch {
 	case m.Action == core.MousePress && button:
 		// capture starts

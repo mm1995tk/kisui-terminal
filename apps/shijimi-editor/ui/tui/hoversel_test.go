@@ -138,3 +138,20 @@ func TestHoverSelectionGoneWhenPopupClosesAndReopens(t *testing.T) {
 		t.Fatal("the old selection came back with the reopened popup")
 	}
 }
+
+// A popup the pointer opened while the button was held takes the release when
+// the pointer is on its heading; the drag in the editor still ends there.
+func TestReleaseOnAPopupEndsTheEditorDrag(t *testing.T) {
+	a := newTestApp(t, "hello world\nsecond\nthird\nfourth\nfifth\nsixth\n")
+	l := a.layout()
+	gw := core.GutterWidth(a.CurText().Buf)
+	hoverMouse(a, core.MousePress, l.rightX+gw+1, l.editY+5) // in the text, below where the popup opens
+	if !a.IsDragging() {
+		t.Fatal("the press did not start a drag")
+	}
+	bx, by := openPointerHover(t, a, "alpha beta\n")
+	hoverMouse(a, core.MouseRelease, bx+2, by+1) // on the heading
+	if a.IsDragging() {
+		t.Error("the release on the popup left the editor dragging")
+	}
+}
