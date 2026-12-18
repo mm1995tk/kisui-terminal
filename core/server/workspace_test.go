@@ -402,12 +402,6 @@ func TestWorkspaceClosesWhileNoClient(t *testing.T) {
 	}
 }
 
-func (t *terminal) aliveNow() bool {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	return t.alive
-}
-
 func TestTildePath(t *testing.T) {
 	for _, c := range []struct{ p, home, want string }{
 		{"/home/me/workspaces/x", "/home/me", "~/workspaces/x"},

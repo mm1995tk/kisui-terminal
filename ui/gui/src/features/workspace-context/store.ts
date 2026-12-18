@@ -140,7 +140,8 @@ export function createWorkspaceContext(deps: {
   openDirInPane: (target: string, path: string) => Promise<void>;
   /**
    * ワークスペース gid に、手元のマシンの新しい Terminal tab を足し、シェルの代わりに argv を動かして出す（メモを書く・プレビューする。#612）。
-   * closeOnExit（メモを書くエディタ）なら、終わればタブを閉じて、足す前に出していたタブへ戻る（プレビューは出力を読めるように残す）。
+   * closeOnExit（メモを書く・プレビューするエディタ）なら、終わればタブを閉じて、足す前に出していたタブへ戻る
+   * （`[gui.context] preview` のコマンドは出力を読めるように残す）。
    * 作れなければ、作る側が理由を伝える
    */
   runLocal: (
@@ -512,8 +513,9 @@ export function createWorkspaceContext(deps: {
       return { kind: "text", item, ...memoShownText(got.text) };
     closeDialog();
     // 作れなかった理由は、タブを作る側が伝える
-    // 書き終えたら（エディタを閉じたら）元の画面へ戻る。プレビューは、出力だけ出して終わるコマンドもあるので残す
-    void deps.runLocal(d.id, got.argv, mode === "edit");
+    // エディタ（書く $EDITOR と、プレビューの shj --preview）は、閉じたら元の画面へ戻る。[gui.context] preview のコマンドは、
+    // 出力だけ出して終わるものもあるので残す（どちらかは殻が決める）
+    void deps.runLocal(d.id, got.argv, got.closeOnExit);
     return { kind: "done" };
   }
 

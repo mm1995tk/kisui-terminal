@@ -62,6 +62,9 @@ export function ChangesView(
     get onLeave() {
       return props.onLeave;
     },
+    get onResizeMode() {
+      return props.onResizeMode;
+    },
     entries,
     rowEls: () =>
       list ? [...list.querySelectorAll<HTMLElement>(".changes-row")] : [],

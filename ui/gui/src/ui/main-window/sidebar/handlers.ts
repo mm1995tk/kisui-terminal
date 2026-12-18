@@ -89,6 +89,8 @@ export interface Handlers {
   onChangesResize?: (e: PointerEvent, height: number) => void;
   /** 境目をダブルクリックした（高さを元に戻す） */
   onChangesResizeReset?: () => void;
+  /** ファイルツリーか CHANGES で S を押した（ファイルツリーと CHANGES の境目を動かすリサイズモードに入る。#706） */
+  onTreeResize?: () => void;
   /** ツリーの中のその場の入力欄（新しいファイル・フォルダ・名前の変更）。無ければ undefined */
   treeEditOf?: (target: string, id: WorkspaceId) => TreeEditView | undefined;
   /** ツリーの入力欄で Enter を押した（値はルートからの相対パス） */
@@ -201,6 +203,9 @@ export function handlers(
     },
     get onChangesResizeReset() {
       return props.onChangesResizeReset;
+    },
+    get onTreeResize() {
+      return props.onTreeResize;
     },
     get onTreeAction() {
       return props.onTreeAction;

@@ -86,6 +86,9 @@ export function TerminalWindow(props: {
   const [note, setNote] = createSignal<string>();
   let acted = false;
 
+  // リサイズモードで動かせる境目があるか（見えているペインが 2 つ以上。隠している間は境目が無い。#706）
+  const canResize = () => cells().filter((c) => !c.hidden).length > 1;
+
   /** Key footer に出す、今効く操作（terminalWindowKey.ts の terminalWindowFooter） */
   const footer = createMemo(() => {
     const id = selected();
@@ -99,6 +102,7 @@ export function TerminalWindow(props: {
           (d) => props.terminals.paneNeighbor(id, d) !== undefined,
         ),
       canZoom: props.terminals.canZoom(),
+      canResize: canResize(),
       detached: !!props.detached,
     });
   });
@@ -159,7 +163,8 @@ export function TerminalWindow(props: {
         } else setNote(T("termWindow.note.zoom"));
         break;
       case "resize":
-        props.onResize();
+        if (canResize()) props.onResize();
+        else setNote(T("termWindow.note.resize"));
         break;
       case "detach":
         props.onCancel(acted);

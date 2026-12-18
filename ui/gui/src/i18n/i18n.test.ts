@@ -1,6 +1,6 @@
 import { afterEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { DEFAULT_LANG, lang, setLang, T, tableOf } from "./index.ts";
+import { DEFAULT_LANG, lang, setLang, tableOf } from "./index.ts";
 import { isOperationNameKey } from "./operationNames.ts";
 
 afterEach(() => setLang(undefined));

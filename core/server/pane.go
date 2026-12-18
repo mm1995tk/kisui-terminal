@@ -104,6 +104,9 @@ func (w *wsManager) pane(rq ctl.PaneRequest) (ctl.PaneReply, error) {
 	case "changes": // サイドバーの CHANGES にキーを向けさせる。explorer と同じく通知するだけ
 		w.notifyFacing(claim, "changes.focus", map[string]any{"workspaceId": wsID})
 		return ctl.PaneReply{}, nil
+	case "copied": // shj の中でマウスで選んだ文をコピーした。GUI の「コピーしました」を出させる（#703）
+		w.notifyFacing(claim, "toast.copied", map[string]any{"workspaceId": wsID})
+		return ctl.PaneReply{}, nil
 	case "show", "send", "tail", "alive", "close":
 	default:
 		return ctl.PaneReply{}, fmt.Errorf("unknown op: %q", rq.Op)

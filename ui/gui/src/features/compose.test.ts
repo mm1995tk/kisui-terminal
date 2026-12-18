@@ -526,6 +526,7 @@ function start(opts: {
     requestStartFocus: (t, id) => void ui.push(`requestStartFocus ${t} ${id}`),
     focusExplorer: (t, id) => void ui.push(`focusExplorer ${t} ${id}`),
     focusChanges: (t, id) => void ui.push(`focusChanges ${t} ${id}`),
+    showCopied: (t, id) => void ui.push(`showCopied ${t} ${id}`),
     copyToClipboard: async (text) => void ui.push(`copy ${text}`),
     showScale: (v) => void ui.push(`showScale ${v}`),
     showToast: (text) => void ui.push(`toast ${text}`),
@@ -534,6 +535,7 @@ function start(opts: {
   const commandUi: CommandUi = {
     toggleResizeMode: () => void ui.push("toggleResizeMode"),
     toggleSidebar: () => void ui.push("toggleSidebar"),
+    toggleSidebarResize: () => void ui.push("toggleSidebarResize"),
     openMachines: () => void ui.push("openMachines"),
     openWorkspaceSwitcher: (start) =>
       void ui.push(`openWorkspaceSwitcher ${start}`),
@@ -1213,17 +1215,19 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     serve(LOCAL).notify("explorer.focus", { workspaceId: "a" });
     serve(LOCAL).notify("explorer.focus", { workspaceId: "a", start: true });
     serve(LOCAL).notify("changes.focus", { workspaceId: "a" });
+    serve(LOCAL).notify("toast.copied", { workspaceId: "a" });
     serve(LOCAL).notify("browser.open", {
       workspaceId: "a",
       url: "https://example.com/x",
     });
     await settle();
     assert.deepEqual(
-      ui.filter((u) => /Explorer|StartFocus|Changes/.test(u)),
+      ui.filter((u) => /Explorer|StartFocus|Changes|Copied/.test(u)),
       [
         `focusExplorer ${LOCAL} a`,
         `requestStartFocus ${LOCAL} a`,
         `focusChanges ${LOCAL} a`,
+        `showCopied ${LOCAL} a`,
       ],
     );
     // 内蔵ブラウザを使っているので、そのワークスペースの新しいタブで開く
@@ -1481,6 +1485,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     f.commands.runCommand({ id: "workspace.switch", arg: "tab" });
     f.commands.runCommand({ id: "workspace.switch", arg: "newTab" });
     f.commands.runCommand({ id: "sidebar.toggle" });
+    f.commands.runCommand({ id: "sidebar.resize" });
     f.commands.runCommand({ id: "pane.resize" });
     f.commands.runCommand({ id: "help.keys" });
     assert.deepEqual(ui, [
@@ -1489,6 +1494,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
       "openWorkspaceSwitcher tab",
       "openWorkspaceSwitcher newTab",
       "toggleSidebar",
+      "toggleSidebarResize",
       "toggleResizeMode",
       "openKeyList",
     ]);

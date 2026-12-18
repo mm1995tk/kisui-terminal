@@ -114,6 +114,7 @@ describe("terminalWindowFooter（Dialog の Key footer の今効く操作。#488
     empty: false,
     swappable: true,
     canZoom: true,
+    canResize: true,
     detached: false,
   };
   const shown = (rows: FooterRow[]) =>
@@ -147,6 +148,23 @@ describe("terminalWindowFooter（Dialog の Key footer の今効く操作。#488
       [
         ["Selected pane", ["s", "x"]],
         ["This terminal tab", ["r", "d"]],
+      ],
+    );
+  });
+
+  it("動かせる境目が無ければ（ペインが 1 つ）r を出さない（#706）", () => {
+    assert.deepEqual(
+      shown(
+        terminalWindowFooter({
+          ...all,
+          swappable: false,
+          canZoom: false,
+          canResize: false,
+        }),
+      ),
+      [
+        ["Selected pane", ["s", "x"]],
+        ["This terminal tab", ["d"]],
       ],
     );
   });

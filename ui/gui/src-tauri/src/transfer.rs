@@ -545,7 +545,7 @@ fn meta_entry(
             (meta.mtime() as i128 * 1_000_000_000 + meta.mtime_nsec() as i128).to_string()
         }),
         permissions: Some(meta.mode() & 0o7777),
-        size: ft.is_file().then(|| meta.len()),
+        size: ft.is_file().then_some(meta.len()),
         parent,
         data,
     }

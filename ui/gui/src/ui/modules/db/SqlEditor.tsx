@@ -139,6 +139,8 @@ function kindText(kind: "table" | "column" | "keyword"): string {
 /** SQL の入力欄。 */
 export function SqlEditor(props: {
   class: string;
+  /** 包む要素の高さ（px。つまみで変えたもの。渡さなければ CSS の高さ） */
+  height?: number;
   value: string;
   onInput: (sql: string) => void;
   /** 補完の材料（方言・スキーマの一覧・既定のスキーマ） */
@@ -307,7 +309,15 @@ export function SqlEditor(props: {
     });
   });
 
-  return <div ref={host} class={props.class} />;
+  return (
+    <div
+      ref={host}
+      class={props.class}
+      style={
+        props.height === undefined ? undefined : { height: `${props.height}px` }
+      }
+    />
+  );
 }
 
 /** Completion list を開く（Storybook の見本が、一覧の出ている姿を見せるのに使う）。 */
