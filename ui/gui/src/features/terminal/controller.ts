@@ -7,6 +7,7 @@ import { createEffect, createSignal, untrack, type Accessor } from "solid-js";
 
 import type {
   ExtraPane,
+  RotateDir,
   SplitDir,
   Workspace,
   WorkspaceId,
@@ -206,6 +207,13 @@ export function createTerminals(deps: {
   const swapPane = (id: string, dir: Direction): boolean =>
     termGroup()?.swap(dir, id) ?? false;
 
+  /** 今のターミナルのタブの配置全体を 90° 回す（#708）。欄が 1 つなら false。 */
+  const rotatePanes = (dir: RotateDir): boolean =>
+    termGroup()?.rotate(dir) ?? false;
+
+  /** 今のターミナルのタブの配置を回せるか（欄が 2 つ以上）。 */
+  const canRotate = (): boolean => termGroup()?.canRotate ?? false;
+
   /** 欄 id を閉じる（どの欄も閉じられる。最後のターミナルなら、タブごと閉じる）。その欄が無ければ false。 */
   const closePane = (id: string): boolean =>
     termGroup()?.closePane(id) ?? false;
@@ -256,6 +264,8 @@ export function createTerminals(deps: {
     panes,
     paneNeighbor,
     swapPane,
+    rotatePanes,
+    canRotate,
     closePane,
     focusPane,
     canZoom,

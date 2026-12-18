@@ -31,6 +31,7 @@ var (
 	errNoPane      = errors.New("no such pane")
 	errBadDir      = errors.New("invalid split direction")
 	errBadSwap     = errors.New("cannot swap a pane with itself")
+	errBadRotate   = errors.New("invalid rotate direction")
 )
 
 const (
@@ -170,6 +171,30 @@ func layoutSwap(n *layoutNode, x, y string) (*layoutNode, error) {
 		return &layoutNode{Dir: n.Dir, Ratio: n.Ratio, A: rec(n.A), B: rec(n.B)}
 	}
 	return rec(n), nil
+}
+
+// 回す向き（layout.rotate）。
+const (
+	rotateCW  = "cw"
+	rotateCCW = "ccw"
+)
+
+// layoutRotate は木を 90° 回した木（cw は時計回り、ccw は反時計回り）。どの節も向きを替え（右に分ける ⇔ 下に分ける）、
+// 時計回りは「下に分ける」節（上が右へ、下が左へ行く）、反時計回りは「右に分ける」節（左が下へ、右が上へ行く）の A と B を
+// 入れ替えて、割合を 1 − 割合（0.1% の細かさに丸める）にする（割合は A の大きさなので、同じペインが同じ大きさで残る）。葉は変えない。4 回回すと元に戻る。
+func layoutRotate(n *layoutNode, dir string) *layoutNode {
+	if n == nil || n.isLeaf() {
+		return n
+	}
+	a, b := layoutRotate(n.A, dir), layoutRotate(n.B, dir)
+	next := dirRight
+	if n.Dir == dirRight {
+		next = dirDown
+	}
+	if (dir == rotateCW) == (n.Dir == dirDown) {
+		return &layoutNode{Dir: next, Ratio: math.Round((1-n.Ratio)*ratioStep) / ratioStep, A: b, B: a}
+	}
+	return &layoutNode{Dir: next, Ratio: n.Ratio, A: a, B: b}
 }
 
 // layoutPrune は live に無い葉と重なった葉を外す。節の片方が無くなれば、もう片方がその場所を埋める。全部無くなれば nil。
@@ -500,4 +525,99 @@ func (w *wsManager) swapPanes(wsID, pane, other string) error {
 	w.mu.Unlock()
 	w.recomputeLocked()
 	return nil
+}
+
+// rotateLayout は layout.rotate：wsID のワークスペースの配置全体を 90° 回す（dir は rotateCW か rotateCCW）。
+// 回したあとの割合で、どれかのペインが最小の大きさ（minSplitCols 列・minSplitRows 行）を下回るなら、その節の割合を
+// 収まる範囲に寄せる（fitLayout）。寄せても収まらなければ errTooSmall で断る（このとき木は変えない）。
+// タブの大きさが分からない（ターミナルでない欄がある）ときは、割合をそのまま使う。
+func (w *wsManager) rotateLayout(wsID, dir string) error {
+	if dir != rotateCW && dir != rotateCCW {
+		return fmt.Errorf("%w: %q", errBadRotate, dir)
+	}
+	w.recomputeMu.Lock()
+	defer w.recomputeMu.Unlock()
+	w.mu.Lock()
+	st := w.reg[wsID]
+	var cur *layoutNode
+	if st != nil {
+		cur = st.layout
+	}
+	w.mu.Unlock()
+	if st == nil {
+		return fmt.Errorf("%w: %s", errNoWorkspace, wsID)
+	}
+	next := layoutRotate(cur, dir)
+	cols, okC := layoutExtent(cur, true, w.paneSize)
+	rows, okR := layoutExtent(cur, false, w.paneSize)
+	if okC && okR {
+		fitted, err := fitLayout(next, float64(cols), float64(rows))
+		if err != nil {
+			return err
+		}
+		next = fitted
+	}
+	w.mu.Lock()
+	if st := w.reg[wsID]; st != nil && st.layout == cur {
+		st.layout = next
+	}
+	w.mu.Unlock()
+	w.recomputeLocked()
+	return nil
+}
+
+// fitEpsilon は fitLayout が大きさを比べるときの誤差の許し（端末のセル）。
+const fitEpsilon = 1e-6
+
+// fitLayout は、cols 列 × rows 行（端末のセル）に置いた n のどのペインも最小の大きさ（minSplitCols 列・minSplitRows 行）を
+// 下回らないよう、上の節から順に割合を収まる範囲に寄せた木（寄せる要の無い節はそのまま）。どう寄せても収まらなければ errTooSmall。
+func fitLayout(n *layoutNode, cols, rows float64) (*layoutNode, error) {
+	if n == nil {
+		return n, nil
+	}
+	if n.isLeaf() {
+		// 割合を掛けた大きさは浮動小数の誤差でわずかに欠けることがあるので、ちょうど最小の大きさなら通す
+		if cols+fitEpsilon < minSplitCols || rows+fitEpsilon < minSplitRows {
+			return nil, fmt.Errorf("%w: the tab is too small to rotate: a pane would be %.0f columns × %.0f rows (at least %d × %d)", errTooSmall, cols, rows, minSplitCols, minSplitRows)
+		}
+		return n, nil
+	}
+	horiz := n.Dir == dirRight
+	size := rows
+	if horiz {
+		size = cols
+	}
+	lo := float64(layoutMinExtent(n.A, horiz)) / size
+	hi := 1 - float64(layoutMinExtent(n.B, horiz))/size
+	// ちょうど収まるときは、引き算の誤差で hi が lo をわずかに下回ることがあるので、fitEpsilon（セル）分は許して揃える
+	if lo > hi+fitEpsilon/size {
+		return nil, fmt.Errorf("%w: the tab is too small to rotate", errTooSmall)
+	}
+	if lo > hi {
+		lo, hi = (lo+hi)/2, (lo+hi)/2
+	}
+	ratio := n.Ratio
+	if ratio < lo || ratio > hi {
+		ratio = clampRatio(ratio, lo, hi)
+		// 範囲が 0.1% より狭く、丸めると外へ出るときは、丸めずに範囲の端を使う
+		if ratio < lo || ratio > hi {
+			ratio = min(max(n.Ratio, lo), hi)
+		}
+	}
+	ac, ar, bc, br := cols, rows*ratio, cols, rows*(1-ratio)
+	if horiz {
+		ac, ar, bc, br = cols*ratio, rows, cols*(1-ratio), rows
+	}
+	a, err := fitLayout(n.A, ac, ar)
+	if err != nil {
+		return nil, err
+	}
+	b, err := fitLayout(n.B, bc, br)
+	if err != nil {
+		return nil, err
+	}
+	if a == n.A && b == n.B && ratio == n.Ratio {
+		return n, nil
+	}
+	return &layoutNode{Dir: n.Dir, Ratio: ratio, A: a, B: b}, nil
 }

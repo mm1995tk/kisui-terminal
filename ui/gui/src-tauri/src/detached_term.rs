@@ -62,6 +62,7 @@ const METHODS: &[(&str, &[&str])] = &[
     ("pane.focus", &["workspaceId", "pane"]),
     ("layout.resize", &["workspaceId", "pane", "ratio"]),
     ("layout.swap", &["workspaceId", "pane", "other"]),
+    ("layout.rotate", &["workspaceId", "dir"]),
     ("extra.close", &["workspaceId", "id"]),
     ("media.read", &["workspaceId", "id", "offset", "length"]),
 ];
@@ -178,6 +179,14 @@ fn check_request(panes: &Panes, method: &str, params: &Value) -> Result<(), Stri
             workspace()?;
             pane(params, "pane")?;
             pane(params, "other")
+        }
+        // 回すのはそのタブの配置全体（#708）。向きは cw か ccw
+        "layout.rotate" => {
+            workspace()?;
+            match str_of(params, "dir")? {
+                "cw" | "ccw" => Ok(()),
+                _ => Err(format!("{method}: invalid dir")),
+            }
         }
         "extra.close" | "media.read" => {
             workspace()?;
@@ -581,6 +590,14 @@ mod tests {
                 "layout.swap",
                 json!({ "workspaceId": "ws1", "pane": "t1", "other": "t2" }),
             ),
+            request(
+                "layout.rotate",
+                json!({ "workspaceId": "ws1", "dir": "cw" }),
+            ),
+            request(
+                "layout.rotate",
+                json!({ "workspaceId": "ws1", "dir": "ccw" }),
+            ),
             request("extra.close", json!({ "workspaceId": "ws1", "id": "x1" })),
             request(
                 "media.read",
@@ -652,6 +669,15 @@ mod tests {
                 "layout.swap",
                 json!({ "workspaceId": "ws2", "pane": "t1", "other": "t2" }),
             ),
+            request(
+                "layout.rotate",
+                json!({ "workspaceId": "ws2", "dir": "cw" }),
+            ),
+            request(
+                "layout.rotate",
+                json!({ "workspaceId": "ws1", "dir": "up" }),
+            ),
+            request("layout.rotate", json!({ "workspaceId": "ws1" })),
             request("extra.close", json!({ "workspaceId": "ws1", "id": "t1" })),
             request("media.read", json!({ "workspaceId": "ws2", "id": "x1" })),
             request("media.read", json!({ "workspaceId": "ws1", "id": "other" })),

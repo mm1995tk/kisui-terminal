@@ -406,6 +406,28 @@ describe("TermGroup", () => {
     assert.equal(g.active?.id, "t1");
   });
 
+  it("配置全体を回す：layout.rotate を送る。フォーカスは今の欄のまま。欄が 1 つなら何も送らない（#708）", () => {
+    const f = fakePort();
+    const g = new TermGroup(f.port, layout(["t2"]), () => {});
+    assert.equal(g.canRotate, true);
+    assert.equal(g.rotate("cw"), true);
+    assert.deepEqual(f.calls.at(-1), {
+      method: "layout.rotate",
+      params: { workspaceId: "w1", dir: "cw" },
+    });
+    assert.equal(g.rotate("ccw"), true);
+    assert.deepEqual(f.calls.at(-1), {
+      method: "layout.rotate",
+      params: { workspaceId: "w1", dir: "ccw" },
+    });
+    assert.equal(g.active?.id, "t1");
+    const one = fakePort();
+    const single = new TermGroup(one.port, layout([]), () => {});
+    assert.equal(single.canRotate, false);
+    assert.equal(single.rotate("cw"), false);
+    assert.equal(one.calls.length, 0);
+  });
+
   it("隣と場所を入れ替える：隣の id を決めて layout.swap を送る。フォーカスは今の欄のまま。隣が無ければ何も送らない", () => {
     const f = fakePort();
     const g = new TermGroup(f.port, layout(["t2"]), () => {});

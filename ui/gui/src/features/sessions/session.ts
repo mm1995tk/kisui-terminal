@@ -140,6 +140,7 @@ export type TermMethod =
   | "extra.close"
   | "layout.resize"
   | "layout.swap"
+  | "layout.rotate"
   | "pane.focus";
 /** Session.request で送れる要求（動画の欄の中身。#555）。 */
 export type BlobMethod = "media.read";

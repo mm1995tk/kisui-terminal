@@ -4,7 +4,7 @@
 // 画面にも Tauri にも触らない。
 import { createSignal } from "solid-js";
 
-import type { SplitDir } from "../../infrastructure/rpc/protocol.ts";
+import type { RotateDir, SplitDir } from "../../infrastructure/rpc/protocol.ts";
 import { borderToward, SPLIT_KEY_STEP, type Direction } from "./grid.ts";
 import type { TermGroup } from "./group.ts";
 import { paneCells } from "./paneMap.ts";
@@ -51,6 +51,9 @@ export function createDetachedPanes(deps: {
     group()?.neighborOf(dir, id)?.to;
   const swapPane = (id: string, dir: Direction): boolean =>
     group()?.swap(dir, id) ?? false;
+  const rotatePanes = (dir: RotateDir): boolean =>
+    group()?.rotate(dir) ?? false;
+  const canRotate = (): boolean => group()?.canRotate ?? false;
   const closePane = (id: string): boolean => group()?.closePane(id) ?? false;
   async function splitPane(
     dir: SplitDir,
@@ -154,6 +157,8 @@ export function createDetachedPanes(deps: {
     panes,
     paneNeighbor,
     swapPane,
+    rotatePanes,
+    canRotate,
     closePane,
     splitPane,
     focusPane,

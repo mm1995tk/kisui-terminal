@@ -8,6 +8,7 @@ import {
   type FooterRow,
 } from "../../../features/commands/placeKeys.ts";
 import type { Direction } from "../../../features/terminal/grid.ts";
+import type { RotateDir } from "../../../infrastructure/rpc/protocol.ts";
 import { T } from "../../../i18n/index.ts";
 
 /** Dialog の中のキーが表す動き。どれも、地図で選んでいるペインに行う。 */
@@ -20,6 +21,8 @@ export type TerminalWindowKey =
   | { kind: "split" }
   /** 選んでいるペインを、その向きの隣と入れ替える */
   | { kind: "swap"; dir: Direction }
+  /** このタブのペインの配置全体を 90° 回す（o は時計回り、O は反時計回り。#708） */
+  | { kind: "rotate"; dir: RotateDir }
   /** 選んでいるペインを閉じる */
   | { kind: "close" }
   /** フォーカスしているペインだけを出す・全部を戻す */
@@ -78,6 +81,10 @@ export function terminalWindowKey(e: KeyLike): TerminalWindowKey | null {
       return { kind: "close" };
     case "z":
       return { kind: "zoom" };
+    case "o":
+      return { kind: "rotate", dir: "cw" };
+    case "O":
+      return { kind: "rotate", dir: "ccw" };
     case "r":
       return { kind: "resize" };
     case "d":
@@ -115,6 +122,8 @@ export interface TerminalWindowState {
   empty: boolean;
   /** 選んでいるペインに、入れ替えられる隣があるか */
   swappable: boolean;
+  /** ペインの配置を回せるか（ペインが 2 つ以上） */
+  canRotate: boolean;
   /** フォーカスしているペインだけを出す・全部を戻すことができるか */
   canZoom: boolean;
   /** リサイズモードで動かせる境目があるか（見えているペインが 2 つ以上。#706） */
@@ -166,6 +175,7 @@ export function terminalWindowFooter(s: TerminalWindowState): FooterRow[] {
     {
       title: T("termWindow.foot.tab"),
       items: [
+        ...on(live && s.canRotate, item("o O", "termWindow.keys.rotate")),
         ...on(live && s.canZoom, item("z", "termWindow.keys.zoom")),
         ...on(live && s.canResize, item("r", "termWindow.keys.resize")),
         ...on(
