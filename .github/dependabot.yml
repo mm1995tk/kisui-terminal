@@ -83,6 +83,11 @@ updates:
       - dependency-name: "@tauri-apps/plugin-clipboard-manager"
       # オーナー自身のパッケージ。update-flake.yml が cargo の coneko-term とそろえて毎日上げる
       - dependency-name: coneko-term
+      # solid-js 2 は、対応する vite-plugin-solid が prerelease（3.0.0-next）だけで、移行は ui/gui/src/ の広い範囲の
+      # 書き換え（batch・onMount・createEffect の分割など）になる。Issue を立てて進める。vite-plugin-solid の
+      # 安定版 3 が出たら外す（2027-03 に見直す）。1.x の既知の欠陥は audit.yml が見張る
+      - dependency-name: solid-js
+        update-types: ["version-update:semver-major"]
     groups:
       npm:
         update-types: [minor, patch]
