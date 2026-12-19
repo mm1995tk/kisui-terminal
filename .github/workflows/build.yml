@@ -182,16 +182,22 @@ jobs:
             echo "::error::$app の Info.plist に NSAllowsArbitraryLoadsInWebContent がありません（ui/gui/src-tauri/Info.plist が重なっていない）"
             exit 1
           fi
-          # ターミナルの中のプログラム（Claude Code の /voice など）がマイクを使うための、許可を聞く文と entitlement
-          if ! /usr/libexec/PlistBuddy -c 'Print :NSMicrophoneUsageDescription' "$app/Contents/Info.plist" >/dev/null; then
-            echo "::error::$app の Info.plist に NSMicrophoneUsageDescription がありません（ui/gui/src-tauri/Info.plist が重なっていない）"
-            exit 1
+          # ターミナルの中のプログラム（Claude Code の /voice など）がマイクを使うための、許可を聞く文と entitlement（#716）。
+          # このワークフローは main のもので、組み立てるのは入力 ref のコード。#716 より前の ref を出すとき（release-gate が
+          # 手前の安全な commit を選んだとき）は、その ref の Info.plist に鍵が無いので確かめない
+          if grep -q NSMicrophoneUsageDescription ui/gui/src-tauri/Info.plist; then
+            if ! /usr/libexec/PlistBuddy -c 'Print :NSMicrophoneUsageDescription' "$app/Contents/Info.plist" >/dev/null; then
+              echo "::error::$app の Info.plist に NSMicrophoneUsageDescription がありません（ui/gui/src-tauri/Info.plist が重なっていない）"
+              exit 1
+            fi
           fi
-          # 出力を変数に受けてから探す（grep -q が先に閉じると、pipefail で codesign の SIGPIPE が失敗になる）
-          entitlements="$(codesign -d --entitlements - "$app" 2>/dev/null)"
-          if ! grep -q 'com.apple.security.device.audio-input' <<<"$entitlements"; then
-            echo "::error::$app の署名に com.apple.security.device.audio-input の entitlement がありません（ui/gui/src-tauri/Entitlements.plist）"
-            exit 1
+          if grep -q com.apple.security.device.audio-input ui/gui/src-tauri/Entitlements.plist; then
+            # 出力を変数に受けてから探す（grep -q が先に閉じると、pipefail で codesign の SIGPIPE が失敗になる）
+            entitlements="$(codesign -d --entitlements - "$app" 2>/dev/null)"
+            if ! grep -q 'com.apple.security.device.audio-input' <<<"$entitlements"; then
+              echo "::error::$app の署名に com.apple.security.device.audio-input の entitlement がありません（ui/gui/src-tauri/Entitlements.plist）"
+              exit 1
+            fi
           fi
           cp "$(one "$bundle/dmg/*.dmg")" "$out/$name-$PLATFORM.dmg"
           cp "$(one "$bundle/macos/*.app.tar.gz")" "$out/$name-$PLATFORM.app.tar.gz"
