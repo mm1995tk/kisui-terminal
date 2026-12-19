@@ -7,7 +7,7 @@ import (
 	"unicode/utf8"
 )
 
-func keys(a *App, ks ...string) {
+func keys(a *Core, ks ...string) {
 	for _, k := range ks {
 		var m Key
 		switch k {
@@ -39,18 +39,18 @@ func altKey(s string) Key {
 	return Key{Code: r, Mod: ModAlt}
 }
 
-func newTestApp(t *testing.T, content string) *App {
+func newCoreWithText(t *testing.T, content string) *Core {
 	t.Helper()
 	dir := t.TempDir()
 	p := filepath.Join(dir, "a.txt")
 	os.WriteFile(p, []byte(content), 0o644)
-	a := newApp(dir, p)
+	a := newCoreAt(dir, p)
 	resized(a, 100, 30)
 	return a
 }
 
 func TestHelixLineOps(t *testing.T) {
-	a := newTestApp(t, "one\ntwo\nthree\n")
+	a := newCoreWithText(t, "one\ntwo\nthree\n")
 	b := a.CurText().Buf
 	keys(a, "2", "g")
 	if b.Cur.Row != 1 {
@@ -71,7 +71,7 @@ func TestHelixLineOps(t *testing.T) {
 }
 
 func TestHelixWordChangeAndInsert(t *testing.T) {
-	a := newTestApp(t, "foo bar\n")
+	a := newCoreWithText(t, "foo bar\n")
 	b := a.CurText().Buf
 	keys(a, "w")
 	if got := b.SelectedText(); got != "foo " {
@@ -89,7 +89,7 @@ func TestHelixWordChangeAndInsert(t *testing.T) {
 }
 
 func TestCmdline(t *testing.T) {
-	a := newTestApp(t, "a\nb\nc\n")
+	a := newCoreWithText(t, "a\nb\nc\n")
 	b := a.CurText().Buf
 	keys(a, ":")
 	if a.CmdOpen {
@@ -117,7 +117,7 @@ func TestCmdline(t *testing.T) {
 }
 
 func TestGroupedRunes(t *testing.T) {
-	a := newTestApp(t, "a\nb\nc\n")
+	a := newCoreWithText(t, "a\nb\nc\n")
 	b := a.CurText().Buf
 	a.Update(textKey("3gx"))
 	if b.SelectedText() != "c\n" {
@@ -126,7 +126,7 @@ func TestGroupedRunes(t *testing.T) {
 }
 
 func TestHelixMultiCursor(t *testing.T) {
-	a := newTestApp(t, "one\ntwo\nthree\n")
+	a := newCoreWithText(t, "one\ntwo\nthree\n")
 	b := a.CurText().Buf
 	keys(a, "C", "C")
 	if len(b.Extra()) != 2 {
@@ -155,7 +155,7 @@ func TestHelixMultiCursor(t *testing.T) {
 }
 
 func TestHelixSelectRegex(t *testing.T) {
-	a := newTestApp(t, "a1 b2\nc3\n")
+	a := newCoreWithText(t, "a1 b2\nc3\n")
 	b := a.CurText().Buf
 	keys(a, "%", "s")
 	for _, r := range `\d` {
@@ -168,7 +168,7 @@ func TestHelixSelectRegex(t *testing.T) {
 }
 
 func TestAutoCloseBracketHelixInsert(t *testing.T) {
-	a := newTestApp(t, "")
+	a := newCoreWithText(t, "")
 	b := a.CurText().Buf
 	keys(a, "i", "{")
 	if got := b.Text(); got != "{}" || b.Cur.Col != 1 {
@@ -181,7 +181,7 @@ func TestAutoCloseBracketHelixInsert(t *testing.T) {
 }
 
 func TestAutoCloseBracketInsertMode(t *testing.T) {
-	a := newTestApp(t, "")
+	a := newCoreWithText(t, "")
 	a.Mode = ModeInsert
 	b := a.CurText().Buf
 	keys(a, "(", ")")
@@ -191,7 +191,7 @@ func TestAutoCloseBracketInsertMode(t *testing.T) {
 }
 
 func TestHelixMatchTextObjects(t *testing.T) {
-	a := newTestApp(t, "foo (bar baz) \"q r\"\n")
+	a := newCoreWithText(t, "foo (bar baz) \"q r\"\n")
 	b := a.CurText().Buf
 	b.SetCursor(0, 6, false)
 	keys(a, "m", "i", "(")
@@ -231,7 +231,7 @@ func TestHelixMatchTextObjects(t *testing.T) {
 }
 
 func TestHelixMatchTextObjectMultiCursor(t *testing.T) {
-	a := newTestApp(t, "ab cd\nef gh\n")
+	a := newCoreWithText(t, "ab cd\nef gh\n")
 	b := a.CurText().Buf
 	b.SetCursor(0, 0, false)
 	b.CopySelection(1)

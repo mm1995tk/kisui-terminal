@@ -54,7 +54,7 @@ func TestLexColorsGoComment(t *testing.T) {
 // goCommentDiffApp is diff mode, split, on a.go whose base and buffer each
 // have an indented "//x" comment that is not a directive, with the
 // highlighter of its tab up to date.
-func goCommentDiffApp(t *testing.T) (*App, *Tab) {
+func goCommentDiffApp(t *testing.T) (*Core, *Tab) {
 	t.Helper()
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git がありません")
@@ -66,7 +66,7 @@ func goCommentDiffApp(t *testing.T) (*App, *Tab) {
 	gitIn(t, dir, "add", ".")
 	gitIn(t, dir, "commit", "-q", "-m", "init")
 	os.WriteFile(file, []byte("package a\n\nfunc f() {\n\t//foo\n\ty := 2\n}\n"), 0o644)
-	a := newApp(dir, file)
+	a := newCoreAt(dir, file)
 	resized(a, 100, 30)
 	a.Gd.On, a.Gd.Base, a.Gd.Split = true, BaseHead, true
 	a.ApplyChanges(LoadChanges(a.Gd.Gen, a.Root, BaseHead, nil).(ChangesLoadedMsg))

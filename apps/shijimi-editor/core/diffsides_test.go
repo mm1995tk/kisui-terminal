@@ -12,7 +12,7 @@ import (
 // sidesApp is prApp with work not committed yet: a.txt has its first line
 // changed in the working tree (HEAD still has "linea") and u.txt is a file git
 // does not track. The diff mode is the pull request's base <- working tree.
-func sidesApp(t *testing.T) (*App, string) {
+func sidesApp(t *testing.T) (*Core, string) {
 	t.Helper()
 	a, file := prApp(t)
 	orig, _ := os.ReadFile(file)
@@ -27,14 +27,14 @@ func sidesApp(t *testing.T) (*App, string) {
 
 // loadSides reads the list of the sides diff mode has now, as the answer of
 // ReloadChanges would, and ends the round (which gives the tabs their HEAD view).
-func loadSides(a *App) {
+func loadSides(a *Core) {
 	a.Apply(func() []Effect {
 		a.ApplyChanges(LoadSides(a.Gd.Gen, a.Root, a.Gd.Base, a.Gd.Right, a.Gd.Pr).(ChangesLoadedMsg))
 		return nil
 	})
 }
 
-func changedPaths(a *App) string {
+func changedPaths(a *Core) string {
 	var got []string
 	for _, f := range a.Gd.Files {
 		got = append(got, f.Path())

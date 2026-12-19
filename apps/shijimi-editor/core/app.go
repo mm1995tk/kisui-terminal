@@ -81,8 +81,6 @@ type Core struct {
 	Card            *PrCard   // a review thread shown like a hover
 	Composer        *composer // the editor for a review comment
 
-	// pane sizes picked by the user (0 = automatic), see resize.go
-
 	// Helix modal state
 	Mode           EditMode
 	Pending        string
@@ -90,7 +88,7 @@ type Core struct {
 	lastSearch     string
 	searchBackward bool
 
-	// bottom command line (":" commands and "/" search)
+	// bottom command line ("/" search, "#" go to line, "s" select)
 	CmdOpen  bool
 	cmdKind  string
 	cmdInput InputField

@@ -15,16 +15,16 @@ func TestFormatContext(t *testing.T) {
 		{Range: lsp.Range{Start: lsp.Position{Line: 1}, End: lsp.Position{Line: 1, Character: 3}}, Severity: 1, Message: "bad\nmore", Source: "gopls"},
 		{Range: lsp.Range{Start: lsp.Position{Line: 9}, End: lsp.Position{Line: 9}}, Severity: 2, Message: "far"},
 	}
-	got := newTestApp(t, "x\n").formatContext("a.go", 1, 2, "x := 1\ny", diags)
+	got := newCoreWithText(t, "x\n").formatContext("a.go", 1, 2, "x := 1\ny", diags)
 	want := "a.go:2-3\n```\nx := 1\ny\n```\na.go:2: [diag.error()] bad (gopls)\n"
 	if got != want {
 		t.Errorf("got %q want %q", got, want)
 	}
-	if got := newTestApp(t, "x\n").formatContext("a.go", 4, 4, "", nil); got != "a.go:5\n" {
+	if got := newCoreWithText(t, "x\n").formatContext("a.go", 4, 4, "", nil); got != "a.go:5\n" {
 		t.Errorf("cursor only: %q", got)
 	}
 	long := strings.Repeat("l\n", 300)
-	if got := newTestApp(t, "x\n").formatContext("a.go", 0, 299, long, nil); !strings.Contains(got, "ctx.elided(101)") {
+	if got := newCoreWithText(t, "x\n").formatContext("a.go", 0, 299, long, nil); !strings.Contains(got, "ctx.elided(101)") {
 		t.Errorf("not truncated: %q", got[len(got)-60:])
 	}
 }
@@ -33,7 +33,7 @@ func TestSendContextLineSelection(t *testing.T) {
 	dir := t.TempDir()
 	f := filepath.Join(dir, "a.txt")
 	os.WriteFile(f, []byte("one\ntwo\nthree\n"), 0o644)
-	a := newApp(dir, f)
+	a := newCoreAt(dir, f)
 	b := a.CurText().Buf
 	b.SelectRange(buffer.Pos{Row: 0, Col: 0}, buffer.Pos{Row: 2, Col: 0})
 	a.SendContext()
@@ -43,7 +43,7 @@ func TestSendContextLineSelection(t *testing.T) {
 }
 
 func TestSendReviewCommentsRelativeToRoot(t *testing.T) {
-	a := newApp(t.TempDir(), "")
+	a := newCoreAt(t.TempDir(), "")
 	a.GitTop = a.Root
 	a.Root = filepath.Join(a.GitTop, "sub")
 	if got := a.ReviewToRoot("sub/pkg/x.go"); got != "pkg/x.go" {

@@ -9,7 +9,7 @@ import (
 
 // settle carries out effs as the front end would: each Run is called and its
 // event handed to the core, until nothing is left to run.
-func settle(a *App, effs []Effect) {
+func settle(a *Core, effs []Effect) {
 	for len(effs) > 0 {
 		e := effs[0]
 		effs = effs[1:]
@@ -57,7 +57,7 @@ func hasCommit(root, oid string) bool {
 }
 
 // prFound hands the core the pull request found, as the lookup would.
-func prFound(a *App, pr *PrInfo, refresh bool) []Effect {
+func prFound(a *Core, pr *PrInfo, refresh bool) []Effect {
 	a.Gd.PrSeq++
 	return a.HandlePRFound(PrFoundMsg{Seq: a.Gd.PrSeq, Num: pr.Number, Refresh: refresh, Right: RightWork, Pr: pr})
 }
@@ -67,7 +67,7 @@ func prFound(a *App, pr *PrInfo, refresh bool) []Effect {
 // fetching, says it cannot compare, and does not ask again.
 func TestUntrustedPRAsksAndDeclines(t *testing.T) {
 	root, pr := prOrigin(t, false)
-	a := newApp(root, "")
+	a := newCoreAt(root, "")
 	defer a.Close()
 	if a.TrustAsk != nil || a.Restricted {
 		t.Fatal("setup: the folder asked when it opened")
@@ -113,7 +113,7 @@ func TestUntrustedPRAsksAndDeclines(t *testing.T) {
 // Trusting the folder when the pull request opens fetches it and compares.
 func TestUntrustedPRTrustFetches(t *testing.T) {
 	root, pr := prOrigin(t, false)
-	a := newApp(root, "")
+	a := newCoreAt(root, "")
 	defer a.Close()
 	prFound(a, pr, false)
 	settle(a, a.handleTrustKey("enter"))
@@ -134,7 +134,7 @@ func TestUntrustedPRTrustFetches(t *testing.T) {
 func TestUntrustedPRWithHeadDoesNotPull(t *testing.T) {
 	root, pr := prOrigin(t, true)
 	gitIn(t, root, "branch", "-q", "--set-upstream-to=origin/feature")
-	a := newApp(root, "")
+	a := newCoreAt(root, "")
 	defer a.Close()
 	prFound(a, pr, false)
 	settle(a, a.handleTrustKey("esc"))
@@ -165,7 +165,7 @@ func TestUntrustedPROfAnotherBranchIsNotCheckedOut(t *testing.T) {
 	root, pr := prOrigin(t, false)
 	gitIn(t, root, "checkout", "-q", "main")
 	os.WriteFile(filepath.Join(root, "a.txt"), []byte("dirty\n"), 0o644)
-	a := newApp(root, "")
+	a := newCoreAt(root, "")
 	defer a.Close()
 	prFound(a, pr, false)
 	if a.TrustAsk == nil {
@@ -190,7 +190,7 @@ func TestRestrictedPRAsks(t *testing.T) {
 	root, pr := prOrigin(t, false)
 	os.MkdirAll(filepath.Join(root, ".shijimi-editor"), 0o755)
 	os.WriteFile(filepath.Join(root, ".shijimi-editor", "config.toml"), []byte("[editor]\n"), 0o644)
-	a := newApp(root, "")
+	a := newCoreAt(root, "")
 	defer a.Close()
 	a.handleTrustKey("esc") // the question when it opened
 	if !a.Restricted || a.TrustAsk != nil {
@@ -209,7 +209,7 @@ func TestRestrictedPRAsks(t *testing.T) {
 // What waits for the answer is dropped when another lookup came meanwhile.
 func TestTrustAnswerDropsAStalePR(t *testing.T) {
 	root, pr := prOrigin(t, false)
-	a := newApp(root, "")
+	a := newCoreAt(root, "")
 	defer a.Close()
 	prFound(a, pr, false)
 	a.Gd.PrSeq++ // diff mode closed, or another lookup started
@@ -225,7 +225,7 @@ func TestTrustAnswerDropsAStalePR(t *testing.T) {
 // does not drop the pull request.
 func TestTrustQuestionKeepsThePR(t *testing.T) {
 	root, pr := prOrigin(t, false)
-	a := newApp(root, "")
+	a := newCoreAt(root, "")
 	defer a.Close()
 	prFound(a, pr, false)
 	// project settings made meanwhile: restricted mode, asked again

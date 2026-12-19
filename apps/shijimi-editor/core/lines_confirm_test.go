@@ -8,7 +8,7 @@ import (
 )
 
 func TestConfirmOverlay(t *testing.T) {
-	a := newTestApp(t, "x\n")
+	a := newCoreWithText(t, "x\n")
 	if a.ConfirmOverlay() != nil {
 		t.Fatal("no confirmation asked")
 	}

@@ -52,7 +52,7 @@ func TestConfigReloadKeepsSettingsOnMistake(t *testing.T) {
 	os.MkdirAll(filepath.Join(dir, ".shijimi-editor"), 0o755)
 	file := filepath.Join(dir, ".shijimi-editor", "config.toml")
 	os.WriteFile(file, []byte("[editor]\nline-number = \"relative\"\n"), 0o644)
-	a := newApp(dir, "")
+	a := newCoreAt(dir, "")
 	if a.Cfg.Editor.LineNumber != "relative" {
 		t.Fatal("setup")
 	}
@@ -76,7 +76,7 @@ func TestUnknownKeyWarnsAndStarts(t *testing.T) {
 	os.MkdirAll(filepath.Join(dir, ".shijimi-editor"), 0o755)
 	file := filepath.Join(dir, ".shijimi-editor", "config.toml")
 	os.WriteFile(file, []byte("theme = \"github-dark\"\nfuture-key = 1\n"), 0o644)
-	a := newApp(dir, "")
+	a := newCoreAt(dir, "")
 	if len(a.Cfg.Warnings) != 1 || !strings.Contains(a.Msg.String(), "config.warn.ignored") || !a.MsgErr {
 		t.Fatalf("warnings = %+v, msg = %q", a.Cfg.Warnings, a.Msg.String())
 	}

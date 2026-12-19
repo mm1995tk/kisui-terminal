@@ -3,7 +3,7 @@ package core
 import "testing"
 
 func TestTypingWithoutLanguageServerIsSilent(t *testing.T) {
-	a := newTestApp(t, "")
+	a := newCoreWithText(t, "")
 	a.Focus = FocusEditor
 	keys(a, "i", "a", "b", "c")
 	if got := a.CurText().Buf.Text(); got != "abc" {

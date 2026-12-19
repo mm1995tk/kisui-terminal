@@ -40,7 +40,7 @@ func TestHoverDocLinks(t *testing.T) {
 }
 
 func TestHoverRemembersSectionKind(t *testing.T) {
-	a := newTestApp(t, "x\n")
+	a := newCoreWithText(t, "x\n")
 	a.openHover(secHover, nil)
 	if a.HoverFocus() != 0 {
 		t.Fatalf("starts on %d", a.HoverFocus())
@@ -62,7 +62,7 @@ func TestHoverRemembersSectionKind(t *testing.T) {
 }
 
 func TestHoverDiagnosticsOnly(t *testing.T) {
-	a := newTestApp(t, "x\n")
+	a := newCoreWithText(t, "x\n")
 	a.openHover("", []HoverDiag{{Severity: 1, Message: "boom"}})
 	if a.HoverText == "" {
 		t.Fatal("a hover with only a diagnostic did not open")

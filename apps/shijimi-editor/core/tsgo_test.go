@@ -262,7 +262,7 @@ func tsgoProject(t *testing.T, f *fakeLSP, home, project string) (*Core, string)
 	for _, name := range []string{"a.ts", "b.tsx", "c.ts", "d.go"} {
 		os.WriteFile(filepath.Join(dir, name), []byte("let x = 1\n"), 0o644)
 	}
-	a := newApp(dir, "")
+	a := newCoreAt(dir, "")
 	if a == nil {
 		t.Fatal("no core")
 	}

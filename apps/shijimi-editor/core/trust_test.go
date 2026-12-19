@@ -59,7 +59,7 @@ func TestTrustCoversTheFolderAndItsSubfolders(t *testing.T) {
 func TestUntrustedFolderOpensRestrictedAndAsks(t *testing.T) {
 	untrusted(t)
 	dir := projectWithConfig(t)
-	a := newApp(dir, "")
+	a := newCoreAt(dir, "")
 	if !a.Restricted || a.TrustAsk == nil {
 		t.Fatalf("restricted = %v, asked = %v", a.Restricted, a.TrustAsk != nil)
 	}
@@ -83,7 +83,7 @@ func TestUntrustedFolderOpensRestrictedAndAsks(t *testing.T) {
 	if !isTrusted(a.build().Config, dir) {
 		t.Fatal("the answer was not kept")
 	}
-	if b := newApp(dir, ""); b.Restricted || b.TrustAsk != nil {
+	if b := newCoreAt(dir, ""); b.Restricted || b.TrustAsk != nil {
 		t.Fatal("a trusted folder asks again")
 	}
 }
@@ -91,7 +91,7 @@ func TestUntrustedFolderOpensRestrictedAndAsks(t *testing.T) {
 func TestDontTrustKeepsRestrictedModeAndAsksNextTime(t *testing.T) {
 	untrusted(t)
 	dir := projectWithConfig(t)
-	a := newApp(dir, "")
+	a := newCoreAt(dir, "")
 	keys(a, "esc")
 	if !a.Restricted || a.TrustAsk != nil {
 		t.Fatalf("restricted = %v, asked = %v", a.Restricted, a.TrustAsk != nil)
@@ -101,7 +101,7 @@ func TestDontTrustKeepsRestrictedModeAndAsksNextTime(t *testing.T) {
 	if a.Cfg.Editor.LineNumber != "absolute" {
 		t.Fatal("config-reload read the project settings")
 	}
-	if b := newApp(dir, ""); b.TrustAsk == nil {
+	if b := newCoreAt(dir, ""); b.TrustAsk == nil {
 		t.Fatal("not asked the next time")
 	}
 }
@@ -112,7 +112,7 @@ func TestTrustParentFolder(t *testing.T) {
 	dir := filepath.Join(parent, "p")
 	os.MkdirAll(filepath.Join(dir, ".shijimi-editor"), 0o755)
 	os.WriteFile(filepath.Join(dir, ".shijimi-editor", "config.toml"), []byte("[editor]\nline-number = \"relative\"\n"), 0o644)
-	a := newApp(dir, "")
+	a := newCoreAt(dir, "")
 	keys(a, "j", "enter")
 	if a.Restricted || !isTrusted(a.build().Config, filepath.Join(parent, "other")) {
 		t.Fatal("the parent folder is not trusted")
@@ -122,7 +122,7 @@ func TestTrustParentFolder(t *testing.T) {
 // A folder with nothing to restrict opens as it is, without asking.
 func TestFolderWithNothingToRestrictDoesNotAsk(t *testing.T) {
 	untrusted(t)
-	a := newApp(t.TempDir(), "")
+	a := newCoreAt(t.TempDir(), "")
 	if a.Restricted || a.TrustAsk != nil {
 		t.Fatal("asked for a folder with nothing to restrict")
 	}
@@ -302,7 +302,7 @@ func TestUserGitConfigNeedsNoTrust(t *testing.T) {
 func TestTrustOverlay(t *testing.T) {
 	untrusted(t)
 	dir := projectWithConfig(t)
-	a := newApp(dir, "")
+	a := newCoreAt(dir, "")
 	ov := a.TrustOverlay()
 	if len(ov.Items) != trustChoices || ov.Active != trustThis {
 		t.Fatalf("items = %d, active = %d", len(ov.Items), ov.Active)
@@ -411,14 +411,14 @@ func TestTrustShowsTheMistakeAndSetsTheSearch(t *testing.T) {
 	untrusted(t)
 	dir := projectWithConfig(t)
 	os.WriteFile(filepath.Join(dir, ".shijimi-editor", "config.toml"), []byte("[search]\nexclude = [\"vendor/**\"]\n"), 0o644)
-	a := newApp(dir, "")
+	a := newCoreAt(dir, "")
 	keys(a, "enter")
 	if got := a.Search.In[FExclude].Value(); got != "vendor/**" {
 		t.Fatalf("exclude = %q", got)
 	}
 	bad := projectWithConfig(t)
 	os.WriteFile(filepath.Join(bad, ".shijimi-editor", "config.toml"), []byte("[editor\n"), 0o644)
-	b := newApp(bad, "")
+	b := newCoreAt(bad, "")
 	keys(b, "enter")
 	if !b.MsgErr || !strings.Contains(b.text(b.Msg), "config.toml") {
 		t.Fatalf("msg = %q, err = %v", b.text(b.Msg), b.MsgErr)
@@ -513,7 +513,7 @@ func TestUntrustedFolderIsGuarded(t *testing.T) {
 	os.WriteFile(filepath.Join(root, "a.txt"), []byte("a\n"), 0o644)
 	git("add", ".")
 	git("commit", "-qm", "init")
-	a := newApp(root, "")
+	a := newCoreAt(root, "")
 	defer a.Close()
 	if a.Restricted || a.TrustAsk != nil {
 		t.Fatal("asked for a folder with nothing to restrict")
@@ -542,7 +542,7 @@ func TestUntrustedFolderIsGuarded(t *testing.T) {
 func TestConfigReloadAsksForNewProjectSettings(t *testing.T) {
 	untrusted(t)
 	dir := t.TempDir()
-	a := newApp(dir, "")
+	a := newCoreAt(dir, "")
 	defer a.Close()
 	os.MkdirAll(filepath.Join(dir, ".shijimi-editor"), 0o755)
 	os.WriteFile(filepath.Join(dir, ".shijimi-editor", "config.toml"), []byte("[editor]\nline-number = \"relative\"\n"), 0o644)
@@ -560,7 +560,7 @@ func TestConfigReloadAsksForNewProjectSettings(t *testing.T) {
 func TestTrustCommandAsks(t *testing.T) {
 	untrusted(t)
 	dir := t.TempDir()
-	a := newApp(dir, "")
+	a := newCoreAt(dir, "")
 	defer a.Close()
 	a.ExecCommand("trust")
 	if a.TrustAsk == nil {
@@ -589,7 +589,7 @@ func TestPasteWhileAskedDoesNothing(t *testing.T) {
 	untrusted(t)
 	dir := projectWithConfig(t)
 	os.WriteFile(filepath.Join(dir, "a.txt"), []byte("a\n"), 0o644)
-	a := newApp(dir, filepath.Join(dir, "a.txt"))
+	a := newCoreAt(dir, filepath.Join(dir, "a.txt"))
 	defer a.Close()
 	if a.TrustAsk == nil {
 		t.Fatal("not asked")

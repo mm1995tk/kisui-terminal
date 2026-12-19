@@ -5,9 +5,9 @@ import (
 )
 
 // splitApp is an app with a.txt open on the left and b.txt on the right.
-func splitApp(t *testing.T) (*App, []string) {
+func splitApp(t *testing.T) (*Core, []string) {
 	t.Helper()
-	a := newTestApp(t, "one\n")
+	a := newCoreWithText(t, "one\n")
 	ps := writeFiles(t, a.Root, "b.txt", "c.txt")
 	a.Update(Key{Code: KeyEscape})
 	a.OpenFile(ps[0])

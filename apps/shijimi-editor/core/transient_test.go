@@ -21,7 +21,7 @@ func writeFiles(t *testing.T, dir string, names ...string) []string {
 
 // The next transient tab takes the place of the previous one.
 func TestTransientTabReplacesPrevious(t *testing.T) {
-	a := newTestApp(t, "one\n")
+	a := newCoreWithText(t, "one\n")
 	ps := writeFiles(t, a.Root, "b.txt", "c.txt")
 	if !a.openTransient(ps[0]) || !a.openTransient(ps[1]) {
 		t.Fatal("openTransient failed")
@@ -36,7 +36,7 @@ func TestTransientTabReplacesPrevious(t *testing.T) {
 
 // A replaced transient tab keeps its place among the tabs.
 func TestTransientTabKeepsPosition(t *testing.T) {
-	a := newTestApp(t, "one\n")
+	a := newCoreWithText(t, "one\n")
 	ps := writeFiles(t, a.Root, "b.txt", "c.txt", "d.txt")
 	a.openTransient(ps[0])
 	a.OpenFile(ps[1])
@@ -47,7 +47,7 @@ func TestTransientTabKeepsPosition(t *testing.T) {
 }
 
 func TestTransientTabKeptByEditOrOpen(t *testing.T) {
-	a := newTestApp(t, "one\n")
+	a := newCoreWithText(t, "one\n")
 	ps := writeFiles(t, a.Root, "b.txt", "c.txt", "d.txt")
 
 	a.openTransient(ps[0])
@@ -76,7 +76,7 @@ func TestTransientTabKeptByEditOrOpen(t *testing.T) {
 }
 
 func TestExplorerKeysTransient(t *testing.T) {
-	a := newTestApp(t, "one\n")
+	a := newCoreWithText(t, "one\n")
 	ps := writeFiles(t, a.Root, "b.txt")
 	a.Explorer.Refresh()
 	a.Explorer.Reveal(ps[0])
@@ -92,7 +92,7 @@ func TestExplorerKeysTransient(t *testing.T) {
 }
 
 func TestTransientTabKeptOnDiskChange(t *testing.T) {
-	a := newTestApp(t, "one\n")
+	a := newCoreWithText(t, "one\n")
 	ps := writeFiles(t, a.Root, "b.txt")
 
 	a.openTransient(ps[0])
@@ -111,7 +111,7 @@ func TestTransientTabKeptOnDiskChange(t *testing.T) {
 }
 
 func TestCloseAllAndOthers(t *testing.T) {
-	a := newTestApp(t, "one\n")
+	a := newCoreWithText(t, "one\n")
 	ps := writeFiles(t, a.Root, "b.txt", "c.txt")
 	a.OpenFile(ps[0])
 	a.OpenFile(ps[1])

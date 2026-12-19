@@ -17,7 +17,7 @@ func touchLater(t *testing.T, path, content string) {
 }
 
 func TestWatchReloadsCleanBuffer(t *testing.T) {
-	a := newTestApp(t, "one\n")
+	a := newCoreWithText(t, "one\n")
 	tb := a.CurText()
 	touchLater(t, tb.Buf.Path, "agent\n")
 	a.Update(WatchTick{})
@@ -30,7 +30,7 @@ func TestWatchReloadsCleanBuffer(t *testing.T) {
 }
 
 func TestWatchKeepsUnsavedEdits(t *testing.T) {
-	a := newTestApp(t, "one\n")
+	a := newCoreWithText(t, "one\n")
 	tb := a.CurText()
 	keys(a, "i", "x")
 	touchLater(t, tb.Buf.Path, "agent\n")
@@ -55,7 +55,7 @@ func TestWatchKeepsUnsavedEdits(t *testing.T) {
 }
 
 func TestWatchDisabled(t *testing.T) {
-	a := newTestApp(t, "one\n")
+	a := newCoreWithText(t, "one\n")
 	a.Cfg.Editor.WatchFiles = false
 	tb := a.CurText()
 	touchLater(t, tb.Buf.Path, "agent\n")
@@ -66,7 +66,7 @@ func TestWatchDisabled(t *testing.T) {
 }
 
 func TestWatchIgnoresDeletedFile(t *testing.T) {
-	a := newTestApp(t, "one\n")
+	a := newCoreWithText(t, "one\n")
 	tb := a.CurText()
 	os.Remove(tb.Buf.Path)
 	a.Update(WatchTick{})
@@ -78,7 +78,7 @@ func TestWatchIgnoresDeletedFile(t *testing.T) {
 func TestWatchRefreshesTreeAfterExternalChange(t *testing.T) {
 	t.Setenv("GIT_CONFIG_GLOBAL", "/dev/null")
 	t.Setenv("GIT_CONFIG_SYSTEM", "/dev/null")
-	a := newTestApp(t, "one\n")
+	a := newCoreWithText(t, "one\n")
 	dir := a.Explorer.root.Path
 	// b.txt is not open in a tab, so only the periodic refresh can notice it.
 	path := filepath.Join(dir, "b.txt")

@@ -8,7 +8,7 @@ import (
 )
 
 func TestSignatureOverlay(t *testing.T) {
-	a := newTestApp(t, "f(a, b)\n")
+	a := newCoreWithText(t, "f(a, b)\n")
 	a.CurText().Buf.Cur.Col = 2
 	s := &SignaturePopup{tab: a.CurText(), row: 0, Help: &lsp.SignatureHelp{Label: "f(a int, b string)", ParamStart: 9, ParamEnd: 17}}
 	ov := s.Overlay()

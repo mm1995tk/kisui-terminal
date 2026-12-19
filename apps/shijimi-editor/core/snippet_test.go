@@ -28,8 +28,8 @@ func TestParseSnippet(t *testing.T) {
 	}
 }
 
-func snipSetup(t *testing.T, content string) (*App, *buffer.Buffer) {
-	a := newTestApp(t, content)
+func snipSetup(t *testing.T, content string) (*Core, *buffer.Buffer) {
+	a := newCoreWithText(t, content)
 	a.Focus = FocusEditor
 	a.Mode = ModeInsert
 	b := a.CurText().Buf
@@ -37,7 +37,7 @@ func snipSetup(t *testing.T, content string) (*App, *buffer.Buffer) {
 	return a, b
 }
 
-func pressKey(a *App, k rune, mod ...Mod) {
+func pressKey(a *Core, k rune, mod ...Mod) {
 	m := Key{Code: k}
 	for _, x := range mod {
 		m.Mod |= x

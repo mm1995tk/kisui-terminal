@@ -40,7 +40,7 @@ func TestAreaTablesAreWellFormed(t *testing.T) {
 }
 
 // helpKeys is the keys of the `?` list open now, or nil when none is.
-func helpKeys(a *App) []string {
+func helpKeys(a *Core) []string {
 	_, items, ok := a.KeyHelp()
 	if !ok {
 		return nil
@@ -56,7 +56,7 @@ func helpKeys(a *App) []string {
 // the list shows exactly the usable rows of its table, that every key it
 // shows picks a row of the table, that ? and Esc close it and leave the place
 // as it was, and that another key closes it and does its work.
-func checkHelp(t *testing.T, a *App, ar Area) {
+func checkHelp(t *testing.T, a *Core, ar Area) {
 	t.Helper()
 	if got := a.activeArea(); got != ar {
 		t.Fatalf("active area = %d, want %d", got, ar)
@@ -99,7 +99,7 @@ func checkHelp(t *testing.T, a *App, ar Area) {
 }
 
 func TestFileTreeKeyHelp(t *testing.T) {
-	a := newTestApp(t, "x\n")
+	a := newCoreWithText(t, "x\n")
 	a.SetSide(true)
 	a.SetFocus(FocusExplorer)
 	checkHelp(t, a, AreaTree)
@@ -131,7 +131,7 @@ func TestChangesKeyHelp(t *testing.T) {
 }
 
 func TestProposalKeyHelp(t *testing.T) {
-	a := newTestApp(t, "x\n")
+	a := newCoreWithText(t, "x\n")
 	reply := make(chan IDEReply, 1)
 	a.props.Add(NewProposal("t", "a.txt", "a.txt", "x\n", "y\n", reply))
 	checkHelp(t, a, AreaProposal)
@@ -186,7 +186,7 @@ func TestCardKeyHelp(t *testing.T) {
 // The list belongs to the place that opened it: it is gone once the focus
 // moves elsewhere, and does not come back.
 func TestKeyHelpFollowsTheFocus(t *testing.T) {
-	a := newTestApp(t, "x\n")
+	a := newCoreWithText(t, "x\n")
 	a.SetSide(true)
 	a.SetFocus(FocusExplorer)
 	keys(a, "?")
@@ -205,7 +205,7 @@ func TestKeyHelpFollowsTheFocus(t *testing.T) {
 
 // The editor (Normal mode) has no `?` list: ? searches backwards there.
 func TestEditorHasNoKeyHelp(t *testing.T) {
-	a := newTestApp(t, "x\n")
+	a := newCoreWithText(t, "x\n")
 	a.SetFocus(FocusEditor)
 	keys(a, "?")
 	if helpKeys(a) != nil || a.keyHelp != AreaNone {
@@ -216,7 +216,7 @@ func TestEditorHasNoKeyHelp(t *testing.T) {
 // The foot of the search window lists the keys usable now: those that act on
 // the selected line only when there is one.
 func TestSearchKeysFollowTheHits(t *testing.T) {
-	a := newTestApp(t, "needle\n")
+	a := newCoreWithText(t, "needle\n")
 	a.OpenSearch(FQuery)
 	ks := func() []string {
 		var out []string

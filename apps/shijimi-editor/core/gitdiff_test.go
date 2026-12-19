@@ -24,7 +24,7 @@ func gitIn(t *testing.T, dir string, args ...string) {
 
 // gitDiffApp makes a repository with a committed file a.txt (a..e) whose
 // working copy has "b" removed and "x" added after "d", plus an untracked file.
-func gitDiffApp(t *testing.T) (*App, string) {
+func gitDiffApp(t *testing.T) (*Core, string) {
 	t.Helper()
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git がありません")
@@ -37,7 +37,7 @@ func gitDiffApp(t *testing.T) (*App, string) {
 	gitIn(t, dir, "commit", "-q", "-m", "init")
 	os.WriteFile(file, []byte("a\nc\nd\nx\ne\n"), 0o644)
 	os.WriteFile(filepath.Join(dir, "new.txt"), []byte("n1\nn2\n"), 0o644)
-	a := newApp(dir, file)
+	a := newCoreAt(dir, file)
 	resized(a, 100, 30)
 	a.Gd.On = true
 	a.Gd.Base = BaseHead
@@ -97,7 +97,7 @@ func TestDiffViewFollowsEdits(t *testing.T) {
 	}
 }
 
-func openNewFile(t *testing.T, a *App) *DiffView {
+func openNewFile(t *testing.T, a *Core) *DiffView {
 	t.Helper()
 	for i, f := range a.Gd.Files {
 		if f.Path() == "new.txt" {
@@ -192,7 +192,7 @@ func TestFullPreviewDoesNotBlockEditingInGitDiff(t *testing.T) {
 	gitIn(t, dir, "add", ".")
 	gitIn(t, dir, "commit", "-q", "-m", "init")
 	os.WriteFile(file, []byte("a\nc\n"), 0o644)
-	a := newApp(dir, file)
+	a := newCoreAt(dir, file)
 	resized(a, 100, 30)
 	a.Gd.On = true
 	a.Gd.Base = BaseHead

@@ -9,7 +9,7 @@ import (
 // driftApp is prApp (branch feature, the pull request's head is HEAD) with the
 // branch pushed to a remote of its own, so that it has an upstream. The diff
 // mode is the pull request's base <- working tree.
-func driftApp(t *testing.T) (*App, string) {
+func driftApp(t *testing.T) (*Core, string) {
 	t.Helper()
 	a, file := prApp(t)
 	remote := filepath.Join(t.TempDir(), "remote.git")
@@ -21,14 +21,14 @@ func driftApp(t *testing.T) (*App, string) {
 }
 
 // commitMore makes a commit in the repository of a.
-func commitMore(t *testing.T, a *App, name string) {
+func commitMore(t *testing.T, a *Core, name string) {
 	t.Helper()
 	os.WriteFile(filepath.Join(a.Root, name), []byte(name+"\n"), 0o644)
 	gitIn(t, a.Root, "add", name)
 	gitIn(t, a.Root, "commit", "-q", "-m", name)
 }
 
-func driftNote(a *App) (left, right bool, note string) {
+func driftNote(a *Core) (left, right bool, note string) {
 	l, r, m := a.DriftSides()
 	return l, r, tt(m)
 }

@@ -126,12 +126,9 @@ func newTestCore(t testing.TB, dir, file string, w, h int) (*Core, *testFront) {
 	return c, f
 }
 
-// App is the name the tests use for Core.
-type App = Core
-
-// newApp is a Core rooted at dir, as New makes it, on a screen of no size
+// newCoreAt is a Core rooted at dir, as New makes it, on a screen of no size
 // until a test sets one (resized).
-func newApp(dir, file string) *Core {
+func newCoreAt(dir, file string) *Core {
 	f := &testFront{side: true}
 	c, _ := New(f, dir, file, testBuild())
 	f.c = c

@@ -21,7 +21,7 @@ import (
 // copy has lines deleted and changed near the end (the first change is there),
 // so that the diff view has more rows than the file has lines. With diff set
 // it is in the diff mode; otherwise the same file is shown plain.
-func scrollLimitApp(t *testing.T, diff bool) (*App, *Tab) {
+func scrollLimitApp(t *testing.T, diff bool) (*Core, *Tab) {
 	t.Helper()
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git がありません")
@@ -62,7 +62,7 @@ func scrollLimitApp(t *testing.T, diff bool) (*App, *Tab) {
 
 // lastRowOnBottom reports whether the scroll s of tb is the first at which
 // the last row of the view is on screen, which is the lowest the view may go.
-func lastRowOnBottom(a *App, tb *Tab, s int) (ok bool, detail string) {
+func lastRowOnBottom(a *Core, tb *Tab, s int) (ok bool, detail string) {
 	rows, h, start := len(tb.Buf.Lines), a.EditRows(), func(s int) int { return s }
 	if dv := a.DiffFor(tb); dv != nil {
 		rows, h, start = len(dv.Rows), diffRows(a.EditRows()), dv.Start
@@ -77,43 +77,43 @@ func lastRowOnBottom(a *App, tb *Tab, s int) (ok bool, detail string) {
 var scrollRoutes = []struct {
 	name string
 	only string // "", "plain" or "diff"
-	run  func(t *testing.T, a *App, tb *Tab)
+	run  func(t *testing.T, a *Core, tb *Tab)
 }{
-	{"wheel", "", func(t *testing.T, a *App, tb *Tab) { a.WheelEditor(10000) }},
-	{"cursor", "", func(t *testing.T, a *App, tb *Tab) {
+	{"wheel", "", func(t *testing.T, a *Core, tb *Tab) { a.WheelEditor(10000) }},
+	{"cursor", "", func(t *testing.T, a *Core, tb *Tab) {
 		tb.Buf.SetCursor(len(tb.Buf.Lines)-1, 0, false)
 		a.Follow = true
 		a.FitCursor(tb, a.TextCols(), a.EditRows())
 	}},
-	{"half page", "", func(t *testing.T, a *App, tb *Tab) {
+	{"half page", "", func(t *testing.T, a *Core, tb *Tab) {
 		for range 40 {
 			a.Update(ctrlD)
 		}
 	}},
-	{"half page, view only", "", func(t *testing.T, a *App, tb *Tab) {
+	{"half page, view only", "", func(t *testing.T, a *Core, tb *Tab) {
 		for range 40 {
 			a.Update(ctrlAltD)
 		}
 	}},
-	{"held half page", "", func(t *testing.T, a *App, tb *Tab) {
+	{"held half page", "", func(t *testing.T, a *Core, tb *Tab) {
 		a.Update(ReleasesReported{On: true})
 		a.Update(ctrlD)
 		for range 1000 {
 			a.Update(HoldScrollTick{Seq: a.HoldSeq})
 		}
 	}},
-	{"held half page, view only", "", func(t *testing.T, a *App, tb *Tab) {
+	{"held half page, view only", "", func(t *testing.T, a *Core, tb *Tab) {
 		a.Update(ReleasesReported{On: true})
 		a.Update(ctrlAltD)
 		for range 1000 {
 			a.Update(HoldScrollTick{Seq: a.HoldSeq})
 		}
 	}},
-	{"open a change", "diff", func(t *testing.T, a *App, tb *Tab) {
+	{"open a change", "diff", func(t *testing.T, a *Core, tb *Tab) {
 		a.showFirstChange(tb)
 		a.FitCursor(tb, a.TextCols(), a.EditRows())
 	}},
-	{"scroll bar", "", func(t *testing.T, a *App, tb *Tab) {
+	{"scroll bar", "", func(t *testing.T, a *Core, tb *Tab) {
 		if dv := a.DiffFor(tb); dv != nil {
 			g := DiffGeom{Top: 2, H: diffRows(a.EditRows())}
 			a.DiffBarClick(tb, dv, g, g.Top+g.H-1)

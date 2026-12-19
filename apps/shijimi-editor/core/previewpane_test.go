@@ -11,7 +11,7 @@ import (
 func TestPreviewPaneMarginAndScrollLimits(t *testing.T) {
 	for _, src := range []string{"", "short", strings.Repeat("paragraph\n\n", 12)} {
 		t.Run(fmt.Sprintf("source_rows_%d", strings.Count(src, "\n")+1), func(t *testing.T) {
-			a := newTestApp(t, src)
+			a := newCoreWithText(t, src)
 			tb := a.CurText()
 			tb.Preview = PreviewSplit
 			tb.Buf.Cur.Row = 0
@@ -58,7 +58,7 @@ func TestPreviewPaneMarginAndScrollLimits(t *testing.T) {
 }
 
 func TestPreviewOneRowViewportCanReadEveryRow(t *testing.T) {
-	a := newTestApp(t, "```\none\ntwo\nthree\n```\n")
+	a := newCoreWithText(t, "```\none\ntwo\nthree\n```\n")
 	tb := a.CurText()
 	tb.Preview = PreviewFull
 	tb.Buf.Cur.Row = 0

@@ -18,7 +18,7 @@ import (
 // prSidesApp is prApp with two lines added after line 4 of a.txt, so that the
 // lines after them have another number on each side: base line 10 (linej) is
 // changed, and is head line 12.
-func prSidesApp(t *testing.T, split bool) (*App, *Tab, *DiffView) {
+func prSidesApp(t *testing.T, split bool) (*Core, *Tab, *DiffView) {
 	t.Helper()
 	a, _ := prAppWith(t, func(lines []string) []string {
 		lines[9] = "changed"

@@ -5,7 +5,7 @@ import (
 )
 
 func TestSearchPanelDebounce(t *testing.T) {
-	a := newTestApp(t, "needle\n")
+	a := newCoreWithText(t, "needle\n")
 	a.OpenSearch(FQuery)
 	keys := func(s string) {
 		for _, r := range s {

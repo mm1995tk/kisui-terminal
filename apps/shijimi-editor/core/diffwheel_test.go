@@ -37,7 +37,7 @@ func longDeletionDiff(t *testing.T, split bool) (*Core, *Tab, *DiffView, int) {
 	if err := os.WriteFile(file, []byte(strings.Join(work, "\n")+"\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	a := newApp(dir, file)
+	a := newCoreAt(dir, file)
 	resized(a, 100, 30)
 	a.Gd.On, a.Gd.Base, a.Gd.Split = true, BaseHead, split
 	a.ApplyChanges(LoadChanges(a.Gd.Gen, a.Root, BaseHead, nil).(ChangesLoadedMsg))

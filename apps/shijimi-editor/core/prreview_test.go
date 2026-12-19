@@ -30,7 +30,7 @@ func gitOut(t *testing.T, dir string, args ...string) string {
 // request #7 against "main": a.txt (lines 1..20) has line 10 changed and
 // b.txt is added. The working tree equals the head commit, and diff mode
 // compares with the pull request's base.
-func prApp(t *testing.T) (*App, string) {
+func prApp(t *testing.T) (*Core, string) {
 	t.Helper()
 	return prAppWith(t, func(lines []string) []string {
 		lines[9] = "changed"
@@ -40,7 +40,7 @@ func prApp(t *testing.T) (*App, string) {
 
 // prAppWith is prApp with the pull request's a.txt made by edit from the
 // base's 20 lines (linea … linet).
-func prAppWith(t *testing.T, edit func(lines []string) []string) (*App, string) {
+func prAppWith(t *testing.T, edit func(lines []string) []string) (*Core, string) {
 	t.Helper()
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git がありません")
@@ -61,7 +61,7 @@ func prAppWith(t *testing.T, edit func(lines []string) []string) (*App, string) 
 	os.WriteFile(filepath.Join(dir, "b.txt"), []byte("b1\nb2\n"), 0o644)
 	gitIn(t, dir, "add", ".")
 	gitIn(t, dir, "commit", "-q", "-m", "change")
-	a := newApp(dir, file)
+	a := newCoreAt(dir, file)
 	resized(a, 120, 40)
 	pr := &PrInfo{ID: "PR_1", Number: 7, Title: "t", State: "OPEN", BaseRefName: "main", HeadRefName: "feature", HeadRefOid: gitOut(t, dir, "rev-parse", "HEAD")}
 	a.ShowDiff(BasePR, pr)

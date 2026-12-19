@@ -7,7 +7,7 @@ import (
 
 // The core hands a copy and a URL to its Port; it does not touch this machine.
 func TestPortGetsClipboardAndURL(t *testing.T) {
-	a := newTestApp(t, "x\n")
+	a := newCoreWithText(t, "x\n")
 	f := a.port.(*testFront)
 	old := OpenExternal
 	OpenExternal = func(u string) error { t.Fatalf("opened %q in the core", u); return nil }
@@ -27,7 +27,7 @@ func TestPortGetsClipboardAndURL(t *testing.T) {
 
 // How opening went comes back as an event.
 func TestOpenURLResult(t *testing.T) {
-	a := newTestApp(t, "x\n")
+	a := newCoreWithText(t, "x\n")
 	a.Update(OpenURLResult{URL: "https://a.example"})
 	if a.MsgErr || a.Msg.IsZero() {
 		t.Fatalf("opened: msg %q err %v", a.Msg, a.MsgErr)
@@ -44,7 +44,7 @@ func TestOpenURLResult(t *testing.T) {
 
 // Quit goes to the Port, with no Effect.
 func TestExitGoesToPort(t *testing.T) {
-	a := newTestApp(t, "x\n")
+	a := newCoreWithText(t, "x\n")
 	f := a.port.(*testFront)
 	if effs := a.Quit(); len(effs) != 0 || !f.exited {
 		t.Fatalf("effects %#v exited %v", effs, f.exited)
@@ -68,7 +68,7 @@ func runOf(t *testing.T, effs []Effect) Event {
 func TestOpenPRURLCopiesOnFail(t *testing.T) {
 	const url = "https://github.com/o/r/pull/7"
 	for name, err := range map[string]error{"remote": ErrRemoteSession, "other": errors.New("boom")} {
-		a := newTestApp(t, "x\n")
+		a := newCoreWithText(t, "x\n")
 		f := a.port.(*testFront)
 		a.Gd.Pr = &PrInfo{URL: url}
 		a.openPRURL()
@@ -80,7 +80,7 @@ func TestOpenPRURLCopiesOnFail(t *testing.T) {
 			t.Fatalf("%s: clip %q err %v msg %q", name, a.Clipboard, a.MsgErr, a.Msg)
 		}
 	}
-	a := newTestApp(t, "x\n")
+	a := newCoreWithText(t, "x\n")
 	a.Gd.Pr = &PrInfo{URL: url}
 	a.openPRURL()
 	a.openURL(url)
@@ -92,7 +92,7 @@ func TestOpenPRURLCopiesOnFail(t *testing.T) {
 
 // The terminal panel is the UI's: the core only says what it wants of it.
 func TestTerminalGoesToPort(t *testing.T) {
-	a := newTestApp(t, "x\n")
+	a := newCoreWithText(t, "x\n")
 	f := a.port.(*testFront)
 	a.SetFocus(FocusTerminal)
 	if !f.termFocused {
@@ -115,7 +115,7 @@ func TestTerminalGoesToPort(t *testing.T) {
 // A UI whose terminal is a pane outside it (Layout.TermInPane) shows, hides and
 // feeds it itself: the core keeps neither the panel nor the terminal focus.
 func TestTerminalInPane(t *testing.T) {
-	a := newTestApp(t, "x\n")
+	a := newCoreWithText(t, "x\n")
 	f := a.port.(*testFront)
 	f.inPane = true
 	f.push()
@@ -142,7 +142,7 @@ func TestTerminalInPane(t *testing.T) {
 // A URL that is not exactly one http or https URL is not handed to the opener.
 func TestOpenURLRejectsBadURL(t *testing.T) {
 	for _, bad := range []string{"ftp://x", "foo https://x", "--version https://x", "https://x https://y"} {
-		a := newTestApp(t, "x\n")
+		a := newCoreWithText(t, "x\n")
 		f := a.port.(*testFront)
 		a.openURL(bad)
 		if len(f.urls) != 0 || !a.MsgErr {

@@ -8,7 +8,7 @@ import (
 
 // ga goes back and forth between the last two files.
 func TestSwitchLastFile(t *testing.T) {
-	a := newTestApp(t, "one\n")
+	a := newCoreWithText(t, "one\n")
 	ps := writeFiles(t, a.Root, "b.txt", "c.txt")
 	a.TrackLast()
 	for _, p := range ps {
@@ -29,7 +29,7 @@ func TestSwitchLastFile(t *testing.T) {
 
 // The old tab-switching keys do nothing now.
 func TestOldTabKeysGone(t *testing.T) {
-	a := newTestApp(t, "one\n")
+	a := newCoreWithText(t, "one\n")
 	a.OpenFile(writeFiles(t, a.Root, "b.txt")[0])
 	for _, k := range []Key{
 		{Code: KeyPgUp, Mod: ModCtrl},
@@ -46,7 +46,7 @@ func TestOldTabKeysGone(t *testing.T) {
 // Space b d on a file with unsaved changes asks first; the same keys again
 // discard and close. Another operation in between ends the question.
 func TestSpaceCloseConfirmsUnsaved(t *testing.T) {
-	a := newTestApp(t, "one\n")
+	a := newCoreWithText(t, "one\n")
 	a.OpenFile(writeFiles(t, a.Root, "b.txt")[0])
 	a.CurText().Buf.Dirty = true
 	n := len(a.Tabs)
@@ -70,7 +70,7 @@ func TestSpaceCloseConfirmsUnsaved(t *testing.T) {
 // A key the user bound to :bc (C-w, for example) asks and then confirms in the
 // same way, and another key in between ends the question.
 func TestBoundCloseKeyConfirmsUnsaved(t *testing.T) {
-	a := newTestApp(t, "one\n")
+	a := newCoreWithText(t, "one\n")
 	a.Cfg.Keys = config.Keys{Normal: map[string]string{"C-w": ":bc"}}
 	a.loadKeymap()
 	a.OpenFile(writeFiles(t, a.Root, "b.txt")[0])

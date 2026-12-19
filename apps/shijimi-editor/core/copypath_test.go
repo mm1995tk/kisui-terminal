@@ -6,7 +6,7 @@ import (
 )
 
 func TestCopyPathActiveTab(t *testing.T) {
-	a := newTestApp(t, "x\n")
+	a := newCoreWithText(t, "x\n")
 	a.copyPath(a.activePath(), false)
 	if a.Clipboard != "a.txt" || a.MsgErr {
 		t.Fatalf("relative: clipboard=%q msg=%q", a.Clipboard, a.Msg)
@@ -21,7 +21,7 @@ func TestCopyPathActiveTab(t *testing.T) {
 }
 
 func TestCopyPathNoFile(t *testing.T) {
-	a := newTestApp(t, "x\n")
+	a := newCoreWithText(t, "x\n")
 	a.copyPath("", false)
 	if !a.MsgErr {
 		t.Fatalf("expected error message, got %q", a.Msg)
@@ -29,7 +29,7 @@ func TestCopyPathNoFile(t *testing.T) {
 }
 
 func TestCopyPathExplorerKeys(t *testing.T) {
-	a := newTestApp(t, "x\n")
+	a := newCoreWithText(t, "x\n")
 	a.Explorer.Reveal(filepath.Join(a.Root, "a.txt"))
 	a.Focus = FocusExplorer
 	keys(a, "y")
@@ -43,7 +43,7 @@ func TestCopyPathExplorerKeys(t *testing.T) {
 }
 
 func TestCopyPathColonCommands(t *testing.T) {
-	a := newTestApp(t, "x\n")
+	a := newCoreWithText(t, "x\n")
 	a.ExecCommand("copy-rel")
 	if a.Clipboard != "a.txt" {
 		t.Fatalf(":copy-rel -> %q", a.Clipboard)

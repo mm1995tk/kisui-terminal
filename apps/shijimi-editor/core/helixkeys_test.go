@@ -25,7 +25,7 @@ func TestNormalizeHelixKey(t *testing.T) {
 }
 
 func TestHelixKeysRemap(t *testing.T) {
-	a := newTestApp(t, "one two\nthree\n")
+	a := newCoreWithText(t, "one two\nthree\n")
 	a.Cfg.Keys = config.Keys{
 		Normal: map[string]string{"h": "move_char_right", "C-x": "no_op", "q": "bogus", "Z": ":write"},
 		Insert: map[string]string{"A-j": "normal_mode"},
@@ -55,7 +55,7 @@ func TestHelixKeysRemap(t *testing.T) {
 }
 
 func TestHelixSelectKeysInheritNormal(t *testing.T) {
-	a := newTestApp(t, "one\ntwo\nthree\n")
+	a := newCoreWithText(t, "one\ntwo\nthree\n")
 	a.Cfg.Keys = config.Keys{
 		Normal: map[string]string{"j": "move_char_right"},
 		Select: map[string]string{"j": "extend_line_below"},
@@ -81,7 +81,7 @@ func TestHelixCommandsAllBound(t *testing.T) {
 }
 
 func TestRepeatLastInsert(t *testing.T) {
-	a := newTestApp(t, "one\ntwo\nthree\n")
+	a := newCoreWithText(t, "one\ntwo\nthree\n")
 	b := a.CurText().Buf
 	keys(a, ".") // nothing recorded yet
 	if a.Mode != ModeNormal || string(b.Lines[0]) != "one" || len(b.Lines) != 4 {
@@ -95,7 +95,7 @@ func TestRepeatLastInsert(t *testing.T) {
 }
 
 func TestRepeatLastInsertChange(t *testing.T) {
-	a := newTestApp(t, "ab\ncd\n")
+	a := newCoreWithText(t, "ab\ncd\n")
 	b := a.CurText().Buf
 	keys(a, "c", "b", "a", "r", "esc")
 	keys(a, "j", "g", "h", ".")
@@ -105,7 +105,7 @@ func TestRepeatLastInsertChange(t *testing.T) {
 }
 
 func TestRepeatLastInsertRemap(t *testing.T) {
-	a := newTestApp(t, "x\n")
+	a := newCoreWithText(t, "x\n")
 	a.Cfg.Keys = config.Keys{Normal: map[string]string{"q": "repeat_last_insert"}}
 	a.loadKeymap()
 	b := a.CurText().Buf
@@ -118,7 +118,7 @@ func TestRepeatLastInsertRemap(t *testing.T) {
 // \ switches the line numbers without pulling the view back to the cursor,
 // but a key the user bound to \ follows the cursor as its command does.
 func TestBackslashFollowsOnlyWhenBound(t *testing.T) {
-	a := newTestApp(t, "x\ny\n")
+	a := newCoreWithText(t, "x\ny\n")
 	a.Follow = true
 	keys(a, "\\")
 	if a.Follow || !a.LineFlip {
@@ -160,7 +160,7 @@ func TestSpaceLeavesHaveCommandNames(t *testing.T) {
 // A key bound to a name of a Space leaf does what the leaf does, and honours
 // the conditions of the leaf.
 func TestBindSpaceLeafCommand(t *testing.T) {
-	a := newTestApp(t, "one\ntwo\n")
+	a := newCoreWithText(t, "one\ntwo\n")
 	a.Cfg.Keys = config.Keys{Normal: map[string]string{"A-f": "file_picker", "A-r": "rename_symbol", "A-k": "hover"}}
 	a.loadKeymap()
 	if a.MsgErr {
@@ -181,7 +181,7 @@ func TestHoverIsACommand(t *testing.T) {
 // While the Markdown preview fills the editor area, a key bound to a leaf that
 // works there (inFull) runs, and one bound to a leaf that does not is refused.
 func TestBoundSpaceLeafInFullPreview(t *testing.T) {
-	a := newTestApp(t, "one\ntwo\n")
+	a := newCoreWithText(t, "one\ntwo\n")
 	a.Cfg.Keys = config.Keys{Normal: map[string]string{"A-f": "file_picker", "A-r": "rename_symbol"}}
 	a.loadKeymap()
 	a.CurText().Preview = PreviewFull
@@ -197,7 +197,7 @@ func TestBoundSpaceLeafInFullPreview(t *testing.T) {
 
 // A bound leaf command does nothing where the leaf is not usable.
 func TestBoundSpaceLeafHonoursConditions(t *testing.T) {
-	a := newTestApp(t, "one\ntwo\n")
+	a := newCoreWithText(t, "one\ntwo\n")
 	a.Cfg.Keys = config.Keys{Normal: map[string]string{"A-c": "focus_changes", "A-k": "hover"}}
 	a.loadKeymap()
 	before := a.Focus

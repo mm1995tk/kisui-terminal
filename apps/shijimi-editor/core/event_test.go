@@ -8,7 +8,7 @@ import (
 
 // The core answers an Event with Effects and never touches bubbletea.
 func TestWatchTickEffects(t *testing.T) {
-	a := newTestApp(t, "one\n")
+	a := newCoreWithText(t, "one\n")
 	effs := a.HandleEvent(WatchTick{})
 	var timer *StartTimer
 	for _, e := range effs {
@@ -25,7 +25,7 @@ func TestWatchTickEffects(t *testing.T) {
 }
 
 func TestStaleHoldScrollTickIsDropped(t *testing.T) {
-	a := newTestApp(t, "one\n")
+	a := newCoreWithText(t, "one\n")
 	if effs := a.HandleEvent(HoldScrollTick{Seq: a.HoldSeq + 1}); len(effs) != 0 {
 		t.Fatalf("stale tick produced %#v", effs)
 	}
@@ -34,7 +34,7 @@ func TestStaleHoldScrollTickIsDropped(t *testing.T) {
 // A server's own event is handled and the next one is asked for in the same
 // answer, so none is missed while the core works.
 func TestLSPServerEventAsksForTheNext(t *testing.T) {
-	a := newTestApp(t, "one\n")
+	a := newCoreWithText(t, "one\n")
 	effs := a.HandleEvent(LspEventMsg(lsp.Event{Server: "gopls", Message: "ready"}))
 	var waits int
 	for _, e := range effs {
@@ -49,7 +49,7 @@ func TestLSPServerEventAsksForTheNext(t *testing.T) {
 
 // A signature reply that is not for the latest request is dropped.
 func TestStaleSignatureReplyIsDropped(t *testing.T) {
-	a := newTestApp(t, "one\n")
+	a := newCoreWithText(t, "one\n")
 	a.sigSeq = 5
 	a.HandleEvent(signatureMsg{tab: a.CurText(), seq: 4, manual: true, help: &lsp.SignatureHelp{Label: "f()"}})
 	if a.sig != nil {

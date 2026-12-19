@@ -20,7 +20,7 @@ import (
 
 // ideCall runs a tool and returns the first text block; pending replies are
 // returned through the channel.
-func ideCallRaw(a *App, tool string, args any) (chan IDEReply, IDEReply, bool) {
+func ideCallRaw(a *Core, tool string, args any) (chan IDEReply, IDEReply, bool) {
 	b, _ := json.Marshal(args)
 	ch := make(chan IDEReply, 1)
 	for _, e := range a.handleIDE(IDECall{Tool: tool, Args: b, Reply: ch}) {
@@ -36,7 +36,7 @@ func ideCallRaw(a *App, tool string, args any) (chan IDEReply, IDEReply, bool) {
 	}
 }
 
-func ideJSON(t *testing.T, a *App, tool string, args any) map[string]any {
+func ideJSON(t *testing.T, a *Core, tool string, args any) map[string]any {
 	t.Helper()
 	_, r, done := ideCallRaw(a, tool, args)
 	if !done || r.Err != nil {
@@ -49,11 +49,11 @@ func ideJSON(t *testing.T, a *App, tool string, args any) map[string]any {
 	return m
 }
 
-func ideApp(t *testing.T) (*App, string) {
+func ideApp(t *testing.T) (*Core, string) {
 	dir := t.TempDir()
 	f := filepath.Join(dir, "a.txt")
 	os.WriteFile(f, []byte("one\ntwo\nthree\n"), 0o644)
-	return newApp(dir, ""), f
+	return newCoreAt(dir, ""), f
 }
 
 func TestIDEOpenFileAndSelection(t *testing.T) {
@@ -221,7 +221,7 @@ func TestCompletionGoesWhenOpenFileMovesTheCursor(t *testing.T) {
 	}
 	f := filepath.Join(dir, "a.txt")
 	os.WriteFile(f, []byte(src.String()), 0o644)
-	a := newApp(dir, f)
+	a := newCoreAt(dir, f)
 	a.Focus = FocusEditor
 	tb := a.CurText()
 	tb.Buf.SetCursor(1, 4, false)

@@ -8,7 +8,7 @@ import (
 )
 
 func TestAutoSave(t *testing.T) {
-	a := newTestApp(t, "one\n")
+	a := newCoreWithText(t, "one\n")
 	keys(a, "i", "x")
 	tb := a.CurText()
 	ver := tb.Buf.Version
@@ -25,7 +25,7 @@ func TestAutoSave(t *testing.T) {
 }
 
 func TestAutoSaveSkipsUnnamed(t *testing.T) {
-	a := newTestApp(t, "one\n")
+	a := newCoreWithText(t, "one\n")
 	a.addTab(NewTab(buffer.New()))
 	keys(a, "i", "x")
 	tb := a.CurText()
@@ -36,7 +36,7 @@ func TestAutoSaveSkipsUnnamed(t *testing.T) {
 }
 
 func TestNewRequiresName(t *testing.T) {
-	a := newTestApp(t, "one\n")
+	a := newCoreWithText(t, "one\n")
 	n := len(a.Tabs)
 	a.ExecCommand("new")
 	if len(a.Tabs) != n || !a.MsgErr {

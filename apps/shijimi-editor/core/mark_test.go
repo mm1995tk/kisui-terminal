@@ -15,7 +15,7 @@ import (
 
 // markCall sends "mark" and returns the reply; the writes of the marks file it
 // asked for are carried out.
-func markCall(t *testing.T, a *App, op, path, line, text string) ctl.Response {
+func markCall(t *testing.T, a *Core, op, path, line, text string) ctl.Response {
 	t.Helper()
 	ch := make(chan CtlResponse, 1)
 	effs := a.Update(CtlRequest{Req: ctl.Request{Cmd: "mark", Op: op, Path: path, Line: line, Text: text}, Reply: ch})
@@ -29,7 +29,7 @@ func markCall(t *testing.T, a *App, op, path, line, text string) ctl.Response {
 }
 
 // runMarkWrites carries out the writes of the marks file among effs.
-func runMarkWrites(t *testing.T, a *App, effs []Effect) {
+func runMarkWrites(t *testing.T, a *Core, effs []Effect) {
 	t.Helper()
 	for _, e := range effs {
 		if r, ok := e.(Run); ok {
@@ -671,7 +671,7 @@ func TestMarksAreNotInSingleFileMode(t *testing.T) {
 }
 
 // keptLine is the line (1-based) of the first mark in the marks file of a.
-func keptLine(t *testing.T, a *App) int {
+func keptLine(t *testing.T, a *Core) int {
 	t.Helper()
 	file, _ := marksFile(a.build().Config, a.Root)
 	data, err := os.ReadFile(file)
@@ -690,12 +690,12 @@ func keptLine(t *testing.T, a *App) int {
 func TestMarksMovedAreKeptByEverySave(t *testing.T) {
 	for _, c := range []struct {
 		name string
-		save func(a *App) []Effect
+		save func(a *Core) []Effect
 	}{
-		{"wa", func(a *App) []Effect { return a.ExecCommand("wa") }},
-		{"wq", func(a *App) []Effect { a.ExecCommand("wq"); return nil }},
-		{"x", func(a *App) []Effect { a.ExecCommand("x"); return nil }},
-		{"wqa", func(a *App) []Effect { a.ExecCommand("wqa"); return nil }},
+		{"wa", func(a *Core) []Effect { return a.ExecCommand("wa") }},
+		{"wq", func(a *Core) []Effect { a.ExecCommand("wq"); return nil }},
+		{"x", func(a *Core) []Effect { a.ExecCommand("x"); return nil }},
+		{"wqa", func(a *Core) []Effect { a.ExecCommand("wqa"); return nil }},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			a, fa, _ := tourApp(t)

@@ -27,7 +27,7 @@ func TestReloadPRTakesTheNewHead(t *testing.T) {
 	root := filepath.Join(parent, "c")
 	gitIn(t, root, "checkout", "-q", "feature") // follows origin/feature
 
-	a := newApp(root, "")
+	a := newCoreAt(root, "")
 	defer a.Close()
 	pr := &PrInfo{Number: 7, State: "OPEN", BaseRefName: "main", HeadRefName: "feature", HeadRefOid: first}
 	settle(a, prFound(a, pr, false))

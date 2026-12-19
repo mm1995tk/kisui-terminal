@@ -9,7 +9,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/diff"
 )
 
-func ctlCall(a *App, r ctl.Request) ctl.Response {
+func ctlCall(a *Core, r ctl.Request) ctl.Response {
 	ch := make(chan CtlResponse, 1)
 	for _, e := range a.handleCtl(CtlRequest{Req: r, Reply: ch}) {
 		if rc, ok := e.(ReplyCtl); ok {
@@ -23,7 +23,7 @@ func TestCtlDiffTurnsOnGitDiffMode(t *testing.T) {
 	dir := t.TempDir()
 	f := filepath.Join(dir, "a.txt")
 	os.WriteFile(f, []byte("1\n"), 0o644)
-	a := newApp(dir, "")
+	a := newCoreAt(dir, "")
 	if r := ctlCall(a, ctl.Request{Cmd: "diff", Path: f}); !r.OK {
 		t.Fatalf("diff: %+v", r)
 	}
@@ -36,7 +36,7 @@ func TestCtlExec(t *testing.T) {
 	dir := t.TempDir()
 	f := filepath.Join(dir, "a.md")
 	os.WriteFile(f, []byte("# a\n"), 0o644)
-	a := newApp(dir, f)
+	a := newCoreAt(dir, f)
 
 	r := ctlCall(a, ctl.Request{Cmd: "exec", Line: "nosuch"})
 	if r.OK || r.Error != "ex.unknowncmd(nosuch)" {
@@ -84,7 +84,7 @@ func TestCtlOpenOpensTheFileAndFocusesTheEditor(t *testing.T) {
 	dir := t.TempDir()
 	f := filepath.Join(dir, "b.txt")
 	os.WriteFile(f, []byte("1\n"), 0o644)
-	a := newApp(dir, "")
+	a := newCoreAt(dir, "")
 	a.Focus = FocusExplorer
 	if r := ctlCall(a, ctl.Request{Cmd: "open", Path: f}); !r.OK {
 		t.Fatalf("open: %+v", r)
@@ -98,7 +98,7 @@ func TestCtlOpenOpensTheFileAndFocusesTheEditor(t *testing.T) {
 }
 
 func TestCtlChangesKeyActsOnlyWhenTheGUIShowsTheList(t *testing.T) {
-	a := newApp(t.TempDir(), "")
+	a := newCoreAt(t.TempDir(), "")
 	if r := ctlCall(a, ctl.Request{Cmd: "changes-key", Line: "s"}); r.OK {
 		t.Error("refused outside diff mode")
 	}
@@ -138,7 +138,7 @@ func TestCtlChangesKeyActsOnlyWhenTheGUIShowsTheList(t *testing.T) {
 }
 
 func TestSpaceGCAsksTheGUIChanges(t *testing.T) {
-	a := newApp(t.TempDir(), "")
+	a := newCoreAt(t.TempDir(), "")
 	calls := 0
 	a.SetGUIChanges(func() error { calls++; return nil })
 	a.Gd.On, a.Gd.Base = true, BaseHead
@@ -157,7 +157,7 @@ func TestSpaceGCAsksTheGUIChanges(t *testing.T) {
 }
 
 func TestChangesOfThePRGoToTheGUIOnlyWhenItAnswersChangesPR(t *testing.T) {
-	a := newApp(t.TempDir(), "")
+	a := newCoreAt(t.TempDir(), "")
 	a.Gd.On, a.Gd.Base = true, BasePR
 	a.SetChangesInGUI(true)
 	if !a.ChangesListShown() || a.ChangesListInGUI() {
@@ -189,7 +189,7 @@ func TestChangesOfThePRGoToTheGUIOnlyWhenItAnswersChangesPR(t *testing.T) {
 func TestCtlDiffKeepsThePRMode(t *testing.T) {
 	dir := t.TempDir()
 	os.WriteFile(filepath.Join(dir, "a.txt"), []byte("1\n"), 0o644)
-	a := newApp(dir, "")
+	a := newCoreAt(dir, "")
 	a.SetChangesInGUI(true)
 	a.SetChangesPRInGUI(true)
 	a.Gd.On, a.Gd.Base = true, BasePR

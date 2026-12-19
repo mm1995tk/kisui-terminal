@@ -26,7 +26,7 @@ func TestParseLineRange(t *testing.T) {
 }
 
 // pointCall sends "point" and returns the reply with the Effects of the request.
-func pointCall(a *App, path, lines, text string) (ctl.Response, []Effect) {
+func pointCall(a *Core, path, lines, text string) (ctl.Response, []Effect) {
 	ch := make(chan CtlResponse, 1)
 	effs := a.Update(CtlRequest{Req: ctl.Request{Cmd: "point", Path: path, Line: lines, Text: text}, Reply: ch})
 	for _, e := range effs {

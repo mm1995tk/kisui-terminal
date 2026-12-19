@@ -34,7 +34,7 @@ func TestLineDiffEdit(t *testing.T) {
 }
 
 func TestFormatterCommand(t *testing.T) {
-	a := newTestApp(t, "one\ntwo\nthree\n")
+	a := newCoreWithText(t, "one\ntwo\nthree\n")
 	tb := a.CurText()
 	b := tb.Buf
 	// upper-cases stdin, and echoes the buffer name on the first line
@@ -57,7 +57,7 @@ func TestFormatterCommand(t *testing.T) {
 }
 
 func TestFormatterFailureKeepsBuffer(t *testing.T) {
-	a := newTestApp(t, "one\n")
+	a := newCoreWithText(t, "one\n")
 	tb := a.CurText()
 	for _, f := range []*config.Formatter{
 		{Command: "sh", Args: []string{"-c", "echo boom >&2; echo garbage; exit 3"}},

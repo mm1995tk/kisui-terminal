@@ -15,7 +15,7 @@ import (
 func TestListRowKeysAreCtrlJK(t *testing.T) {
 	ctrlJ, ctrlK := Key{Code: 'j', Mod: ModCtrl}, Key{Code: 'k', Mod: ModCtrl}
 	ctrlN, ctrlP := Key{Code: 'n', Mod: ModCtrl}, Key{Code: 'p', Mod: ModCtrl}
-	a := newApp(t.TempDir(), "")
+	a := newCoreAt(t.TempDir(), "")
 	a.Pal.Pick(msg.Msg{}, []PaletteItem{{Label: msg.Msg{}}, {Label: msg.Msg{}}, {Label: msg.Msg{}}}, nil)
 	a.Pal.filter(a.Commands)
 	for _, c := range []struct {
@@ -47,7 +47,7 @@ func TestListRowKeysAreCtrlJK(t *testing.T) {
 // A text prompt (Palette.Ask) has no list, so Ctrl+K stays the input's
 // "delete to the end of the line".
 func TestPromptKeepsCtrlKEditing(t *testing.T) {
-	a := newApp(t.TempDir(), "")
+	a := newCoreAt(t.TempDir(), "")
 	a.Pal.Ask(msg.S("name"), "foo bar", func(string) []Effect { return nil })
 	a.Pal.Input.SetCursor(3)
 	a.handlePaletteKey(Key{Code: 'k', Mod: ModCtrl})

@@ -6,11 +6,11 @@ import (
 	"testing"
 )
 
-func ctrlO(a *App) { a.Update(Key{Code: 'o', Mod: ModCtrl}) }
-func ctrlI(a *App) { a.Update(Key{Code: KeyTab}) }
+func ctrlO(a *Core) { a.Update(Key{Code: 'o', Mod: ModCtrl}) }
+func ctrlI(a *Core) { a.Update(Key{Code: KeyTab}) }
 
 func TestJumpListBackForward(t *testing.T) {
-	a := newTestApp(t, "1\n2\n3\n4\n5\n")
+	a := newCoreWithText(t, "1\n2\n3\n4\n5\n")
 	b := a.CurText().Buf
 	keys(a, "3", "g") // row 2
 	keys(a, "g", "e") // last line
@@ -38,7 +38,7 @@ func TestJumpListBackForward(t *testing.T) {
 }
 
 func TestJumpListSkipsDuplicatesAndCaps(t *testing.T) {
-	a := newTestApp(t, "1\n2\n3\n")
+	a := newCoreWithText(t, "1\n2\n3\n")
 	keys(a, "g", "g", "g", "g")
 	if len(a.jumps) != 1 {
 		t.Fatalf("same position pushed twice: %d entries", len(a.jumps))
@@ -54,7 +54,7 @@ func TestJumpListSkipsDuplicatesAndCaps(t *testing.T) {
 }
 
 func TestJumpListReopensAndSkipsMissing(t *testing.T) {
-	a := newTestApp(t, "1\n2\n3\n")
+	a := newCoreWithText(t, "1\n2\n3\n")
 	dir := filepath.Dir(a.CurText().Buf.Path)
 	gone := filepath.Join(dir, "gone.txt")
 	other := filepath.Join(dir, "other.txt")
@@ -86,7 +86,7 @@ func TestJumpListReopensAndSkipsMissing(t *testing.T) {
 }
 
 func TestJumpListNewJumpDropsForward(t *testing.T) {
-	a := newTestApp(t, "1\n2\n3\n4\n")
+	a := newCoreWithText(t, "1\n2\n3\n4\n")
 	b := a.CurText().Buf
 	keys(a, "3", "g")
 	ctrlO(a)
