@@ -8,6 +8,7 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core/config"
 	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/prhost"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
@@ -343,7 +344,7 @@ func (a *Core) ExecCommand(line string) []Effect {
 			return nil
 		}
 		a.Cfg = cfg
-		usePRSettings(cfg, a.build().Config)
+		prhost.UseSettings(cfg, a.build().Config)
 		a.port.ConfigRead(a.Cfg)
 		a.Commands = defaultCommands()
 		a.FindInput.Placeholder = msg.T("app.find")

@@ -3,10 +3,10 @@ package core
 import (
 	"fmt"
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/prhost"
 	"github.com/mm1995tk/shijimi-editor/core/internal/prline"
 )
 
@@ -98,9 +98,9 @@ func TestInHunkOfTheBase(t *testing.T) {
 // the same number.
 func TestCardOverlayOfBaseThread(t *testing.T) {
 	a, tb, _ := prSidesApp(t, true)
-	del := &PrThread{ID: "L10", Path: "a.txt", Lines: prline.Line(prline.Base, 10), Comments: []PrComment{{Body: "x"}}}
-	same := &PrThread{ID: "L7", Path: "a.txt", Lines: prline.Lines(prline.Base, 6, 7), Comments: []PrComment{{Body: "x"}}}
-	at := func(th *PrThread) string {
+	del := &prhost.Thread{ID: "L10", Path: "a.txt", Lines: prline.Line(prline.Base, 10), Comments: []prhost.Comment{{Body: "x"}}}
+	same := &prhost.Thread{ID: "L7", Path: "a.txt", Lines: prline.Lines(prline.Base, 6, 7), Comments: []prhost.Comment{{Body: "x"}}}
+	at := func(th *prhost.Thread) string {
 		ov := a.CardOverlay(&PrCard{Thread: th, Path: "a.txt"}, 40, 4)
 		if ov.At == nil {
 			return ov.Pane + " -"
@@ -133,126 +133,14 @@ func TestCardOverlayOfBaseThread(t *testing.T) {
 // thread on line 10 of the base does not take line 10 of the file.
 func TestSuggestFromOnlyTheHead(t *testing.T) {
 	a, _, _ := prSidesApp(t, true)
-	if got := a.suggestFrom("a.txt", &PrThread{Path: "a.txt", Lines: prline.Lines(prline.Head, 9, 10)}); !slices.Equal(got, []string{"lineg", "lineh"}) {
+	if got := a.suggestFrom("a.txt", &prhost.Thread{Path: "a.txt", Lines: prline.Lines(prline.Head, 9, 10)}); !slices.Equal(got, []string{"lineg", "lineh"}) {
 		t.Errorf("head lines 9-10: %q", got)
 	}
-	if got := a.suggestFrom("a.txt", &PrThread{Path: "a.txt", Lines: prline.Lines(prline.Base, 9, 10)}); got != nil {
+	if got := a.suggestFrom("a.txt", &prhost.Thread{Path: "a.txt", Lines: prline.Lines(prline.Base, 9, 10)}); got != nil {
 		t.Errorf("base lines 9-10 gave the lines %q of the file", got)
 	}
-	if suggestion(&PrThread{Lines: prline.Line(prline.Base, 1), Comments: []PrComment{{Body: "```suggestion\nx\n```"}}}) != nil {
+	if suggestion(&prhost.Thread{Lines: prline.Line(prline.Base, 1), Comments: []prhost.Comment{{Body: "```suggestion\nx\n```"}}}) != nil {
 		t.Error("a suggestion on a line of the base can be applied")
-	}
-}
-
-// The place of a thread as GitHub gives it.
-func TestGhLines(t *testing.T) {
-	n := func(i int) *int { return &i }
-	for _, c := range []struct {
-		side        string
-		start, line *int
-		want        prline.Range
-	}{
-		{"RIGHT", nil, n(7), prline.Line(prline.Head, 7)},
-		{"LEFT", nil, n(7), prline.Line(prline.Base, 7)},
-		{"LEFT", n(5), n(7), prline.Lines(prline.Base, 5, 7)},
-		{"RIGHT", n(7), n(7), prline.Line(prline.Head, 7)},
-		{"LEFT", nil, nil, prline.None(prline.Base)},
-	} {
-		if got := ghLines(c.side, c.start, c.line); got != c.want {
-			t.Errorf("ghLines(%s) = %+v, want %+v", c.side, got, c.want)
-		}
-	}
-}
-
-// A comment on lines of the base goes to GitHub with side LEFT.
-func TestGitHubSubmitBaseSide(t *testing.T) {
-	pr := &PrInfo{ID: "PR", Number: 1, HeadRefOid: "abc", URL: "https://example/pr/1"}
-	threads := []*PrThread{
-		{Path: "a.go", Lines: prline.Line(prline.Base, 9), Comments: []PrComment{{Body: "line"}}},
-		{Path: "a.go", Lines: prline.Lines(prline.Base, 3, 5), Comments: []PrComment{{Body: "range"}}},
-		{Path: "a.go", Lines: prline.Line(prline.Head, 9), Comments: []PrComment{{Body: "head"}}},
-	}
-	var sent []string
-	stubGH(t, func(req map[string]any) string {
-		s := req["query"].(string)
-		switch {
-		case strings.Contains(s, "reviews(states: PENDING"):
-			return `{"data":{"node":{"reviews":{"nodes":[]}}}}`
-		case strings.Contains(s, "addPullRequestReview("):
-			return `{"data":{"addPullRequestReview":{"pullRequestReview":{"id":"R1"}}}}`
-		case strings.Contains(s, "addPullRequestReviewThread"):
-			v := req["variables"].(map[string]any)
-			sent = append(sent, fmt.Sprintf("%s line=%v start=%v", s[strings.Index(s, "line: $line"):strings.Index(s, "})")], v["line"], v["start"]))
-		}
-		return `{"data":{}}`
-	})
-	if err := submitReview("", pr, "COMMENT", "", threads); err != nil {
-		t.Fatal(err)
-	}
-	want := []string{
-		"line: $line, side: LEFT line=9 start=<nil>",
-		"line: $line, side: LEFT, startLine: $start, startSide: LEFT line=5 start=3",
-		"line: $line, side: RIGHT line=9 start=<nil>",
-	}
-	if !slices.Equal(sent, want) {
-		t.Errorf("sent:\n%s\nwant:\n%s", strings.Join(sent, "\n"), strings.Join(want, "\n"))
-	}
-}
-
-// Where a line of the base is in a diff, as GitLab names lines.
-func TestGlLineOfBase(t *testing.T) {
-	// old: 1 a, 2 b, 3 c, 4 d, 5 e, 6 f, 7 g, 8 h, 9 i, 10 j, 11 k, 12 l
-	// new: a, B1, B2 (for b), c, d, e, f, g, h, i (j removed), k, l, M
-	text := "@@ -1,4 +1,5 @@\n a\n-b\n+B1\n+B2\n c\n d\n@@ -7,6 +8,6 @@\n g\n h\n i\n-j\n k\n l\n+M\n\\ No newline at end of file\n"
-	for line, want := range map[int]glLine{
-		1:  {new: 1, old: 1},
-		2:  {new: 2, old: 2, removed: true}, // the new side stands before B1 there
-		3:  {new: 4, old: 3},
-		5:  {new: 6, old: 5}, // between the hunks
-		9:  {new: 10, old: 9},
-		10: {new: 11, old: 10, removed: true},
-		11: {new: 11, old: 11},
-		20: {new: 21, old: 20}, // past the diff
-	} {
-		if got := glLineOf(text, prline.Base, line); got != want {
-			t.Errorf("base line %d = %+v, want %+v", line, got, want)
-		}
-	}
-	if got := glLineOf("", prline.Base, 4); got != (glLine{new: 4, old: 4}) {
-		t.Errorf("no diff: %+v", got)
-	}
-}
-
-// The place GitLab is given for a thread on the base: a removed line by its
-// old number alone, an unchanged line by both, as from the head.
-func TestGitLabPositionOfBaseLines(t *testing.T) {
-	h := gitlabHost{root: t.TempDir()}
-	refs := glDiffRefs{BaseSha: "BASE", StartSha: "START", HeadSha: "HEAD"}
-	text := "@@ -1,4 +1,5 @@\n a\n-b\n+B1\n+B2\n c\n d\n@@ -7,6 +8,6 @@\n g\n h\n i\n-j\n k\n l\n+M\n"
-	diffs := map[string]glFileDiff{"a.go": {OldPath: "a.go", NewPath: "a.go", Diff: text}}
-	place := func(l prline.Range) string {
-		pos, err := h.position(refs, diffs, &PrThread{Path: "a.go", Lines: l})
-		if err != nil {
-			t.Fatal(err)
-		}
-		return fmt.Sprintf("new=%v old=%v range=%v", pos["new_line"], pos["old_line"], pos["line_range"])
-	}
-	const sha = "1bf4fdcca6c69b16320601b75601e06a8a68d102" // the SHA-1 of "a.go"
-	if got, want := place(prline.Line(prline.Base, 10)), "new=<nil> old=10 range=<nil>"; got != want {
-		t.Errorf("a removed line: %s, want %s", got, want)
-	}
-	if got, want := place(prline.Line(prline.Base, 3)), "new=4 old=3 range=<nil>"; got != want {
-		t.Errorf("an unchanged line: %s, want %s", got, want)
-	}
-	if got, same := place(prline.Line(prline.Base, 3)), place(prline.Line(prline.Head, 4)); got != same {
-		t.Errorf("an unchanged line is another place from the base (%s) than from the head (%s)", got, same)
-	}
-	want := "new=<nil> old=10 range=map[end:map[line_code:" + sha + "_10_11 old_line:10 type:old] start:map[line_code:" + sha + "_9_10 new_line:10 old_line:9]]"
-	if got := place(prline.Lines(prline.Base, 9, 10)); got != want {
-		t.Errorf("lines 9-10 of the base:\n%s\nwant\n%s", got, want)
-	}
-	if _, err := h.position(refs, diffs, &PrThread{Path: "a.go"}); err == nil {
-		t.Error("a thread on no line was given a place")
 	}
 }
 
@@ -281,7 +169,7 @@ func TestSuggestFromTheShownHead(t *testing.T) {
 		t.Errorf("a new comment on line 10 of HEAD starts from %q", got)
 	}
 	// editing a comment of a card goes the same way
-	if got := a.suggestFrom("a.txt", &PrThread{Path: "a.txt", Lines: prline.Lines(prline.Head, 10, 11)}); !slices.Equal(got, []string{"changed", "linek"}) {
+	if got := a.suggestFrom("a.txt", &prhost.Thread{Path: "a.txt", Lines: prline.Lines(prline.Head, 10, 11)}); !slices.Equal(got, []string{"changed", "linek"}) {
 		t.Errorf("a thread on lines 10-11 of HEAD starts from %q", got)
 	}
 }

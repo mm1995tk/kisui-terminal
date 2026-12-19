@@ -85,3 +85,30 @@ func TestUIsDoNotImportInternal(t *testing.T) {
 		}
 	}
 }
+
+// core/coretest hands tests what they need of core/internal, so only tests
+// import it: no package's own files, under core, ui or cmd. The test-only
+// fakes under core/internal (glabfake) are the same.
+func TestOnlyTestsImportTestHelpers(t *testing.T) {
+	helpers := []string{
+		"github.com/mm1995tk/shijimi-editor/core/coretest",
+		"github.com/mm1995tk/shijimi-editor/core/internal/prhost/glabfake",
+	}
+	out, err := exec.Command("go", "list", "-f", `{{.ImportPath}} {{join .Imports " "}}`, "../...").Output()
+	if err != nil {
+		t.Fatalf("go list: %v", err)
+	}
+	for line := range strings.SplitSeq(string(out), "\n") {
+		f := strings.Fields(line)
+		if len(f) == 0 {
+			continue
+		}
+		for _, imp := range f[1:] {
+			for _, h := range helpers {
+				if imp == h {
+					t.Errorf("%s imports %s outside its tests", f[0], imp)
+				}
+			}
+		}
+	}
+}

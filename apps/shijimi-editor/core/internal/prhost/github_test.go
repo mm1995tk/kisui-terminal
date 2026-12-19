@@ -1,4 +1,4 @@
-package core
+package prhost
 
 import (
 	"strings"
@@ -10,11 +10,11 @@ import (
 func TestUsablePR(t *testing.T) {
 	oid := strings.Repeat("a", 40)
 	for _, base := range []string{"main", "release/1.2", "feature/x-y_z", "v1.0"} {
-		if !usablePR(&PrInfo{BaseRefName: base, HeadRefOid: oid}) {
+		if !usablePR(&Info{BaseRefName: base, HeadRefOid: oid}) {
 			t.Errorf("a pull request onto %q is refused", base)
 		}
 	}
-	for _, bad := range []*PrInfo{
+	for _, bad := range []*Info{
 		{BaseRefName: "--upload-pack=x", HeadRefOid: oid},
 		{BaseRefName: "", HeadRefOid: oid},
 		{BaseRefName: "+refs/heads/main:refs/heads/keep", HeadRefOid: oid},

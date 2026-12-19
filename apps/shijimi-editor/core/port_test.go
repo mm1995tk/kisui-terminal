@@ -3,6 +3,8 @@ package core
 import (
 	"errors"
 	"testing"
+
+	"github.com/mm1995tk/shijimi-editor/core/internal/prhost"
 )
 
 // The core hands a copy and a URL to its Port; it does not touch this machine.
@@ -70,7 +72,7 @@ func TestOpenPRURLCopiesOnFail(t *testing.T) {
 	for name, err := range map[string]error{"remote": ErrRemoteSession, "other": errors.New("boom")} {
 		a := newCoreWithText(t, "x\n")
 		f := a.port.(*testFront)
-		a.Gd.Pr = &PrInfo{URL: url}
+		a.Gd.Pr = &prhost.Info{URL: url}
 		a.openPRURL()
 		if len(f.urls) != 1 || f.urls[0] != url {
 			t.Fatalf("%s: urls %v", name, f.urls)
@@ -81,7 +83,7 @@ func TestOpenPRURLCopiesOnFail(t *testing.T) {
 		}
 	}
 	a := newCoreWithText(t, "x\n")
-	a.Gd.Pr = &PrInfo{URL: url}
+	a.Gd.Pr = &prhost.Info{URL: url}
 	a.openPRURL()
 	a.openURL(url)
 	a.Update(OpenURLResult{URL: url, Err: errors.New("boom")})

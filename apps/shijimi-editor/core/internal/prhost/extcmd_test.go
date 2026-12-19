@@ -1,4 +1,4 @@
-package core
+package prhost
 
 import (
 	"errors"
@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/mm1995tk/shijimi-editor/core/internal/prhost/glabfake"
 	"github.com/mm1995tk/shijimi-editor/core/internal/trust"
 )
 
@@ -22,7 +23,7 @@ func TestExtCommandsTable(t *testing.T) {
 		}
 	}
 	untrusted(t)
-	root := repoWithOrigin(t, "https://github.com/o/r.git")
+	root := glabfake.Repo(t, "https://github.com/o/r.git")
 	marker := filepath.Join(t.TempDir(), "ran")
 	for _, mode := range []trust.Mode{trust.Full, trust.Guard} {
 		trust.Restrict(root, mode)
@@ -111,22 +112,22 @@ func TestRestrictedGlab(t *testing.T) {
 	glGit(t, root, "add", ".")
 	glGit(t, root, "commit", "-qm", "init")
 	glGit(t, root, "checkout", "-qb", "feature")
-	pr := &PrInfo{ID: "42", Number: 7, HeadRefOid: glHead, BaseRefName: "main", Host: hostGitLab}
+	pr := &Info{ID: "42", Number: 7, HeadRefOid: glabfake.Head, BaseRefName: "main", Host: GitLab}
 	for _, mode := range []trust.Mode{trust.Full, trust.Guard} {
 		trust.Restrict(root, mode)
 		if _, err := prHostOf(root).listPRs(); !errors.Is(err, trust.ErrRestricted) {
 			t.Errorf("mode %d: list: err = %v", mode, err)
 		}
-		if _, err := branchPRs(root, "feature"); !errors.Is(err, trust.ErrRestricted) {
+		if _, err := OfBranch(root, "feature"); !errors.Is(err, trust.ErrRestricted) {
 			t.Errorf("mode %d: the branch's: err = %v", mode, err)
 		}
-		if _, err := viewPR(root, 0); !errors.Is(err, trust.ErrRestricted) {
+		if _, err := View(root, 0); !errors.Is(err, trust.ErrRestricted) {
 			t.Errorf("mode %d: view: err = %v", mode, err)
 		}
-		if _, err := loadReview(root, pr); !errors.Is(err, trust.ErrRestricted) {
+		if _, err := LoadReview(root, pr); !errors.Is(err, trust.ErrRestricted) {
 			t.Errorf("mode %d: review: err = %v", mode, err)
 		}
-		if err := checkoutPR(root, pr); !errors.Is(err, trust.ErrRestricted) {
+		if err := Checkout(root, pr); !errors.Is(err, trust.ErrRestricted) {
 			t.Errorf("mode %d: checkout: err = %v", mode, err)
 		}
 	}
@@ -137,7 +138,7 @@ func TestRestrictedGlab(t *testing.T) {
 	// is a run of glab too, so it must not happen either (glabSubfolder is
 	// the real one, which runs the fake glab on PATH).
 	prSettingsFor(t, map[string]string{"git.example.com": "gitlab"}, t.TempDir())
-	own := repoWithOrigin(t, "https://git.example.com/gitlab/g/r.git")
+	own := glabfake.Repo(t, "https://git.example.com/gitlab/g/r.git")
 	os.WriteFile(filepath.Join(own, "a"), nil, 0o644)
 	glGit(t, own, "add", ".")
 	glGit(t, own, "commit", "-qm", "init")
@@ -147,13 +148,13 @@ func TestRestrictedGlab(t *testing.T) {
 		if _, err := prHostOf(own).listPRs(); !errors.Is(err, trust.ErrRestricted) {
 			t.Errorf("own GitLab, mode %d: list: err = %v", mode, err)
 		}
-		if _, err := branchPRs(own, "feature"); !errors.Is(err, trust.ErrRestricted) {
+		if _, err := OfBranch(own, "feature"); !errors.Is(err, trust.ErrRestricted) {
 			t.Errorf("own GitLab, mode %d: the branch's: err = %v", mode, err)
 		}
-		if _, err := loadReview(own, pr); !errors.Is(err, trust.ErrRestricted) {
+		if _, err := LoadReview(own, pr); !errors.Is(err, trust.ErrRestricted) {
 			t.Errorf("own GitLab, mode %d: review: err = %v", mode, err)
 		}
-		if err := checkoutPR(own, pr); !errors.Is(err, trust.ErrRestricted) {
+		if err := Checkout(own, pr); !errors.Is(err, trust.ErrRestricted) {
 			t.Errorf("own GitLab, mode %d: checkout: err = %v", mode, err)
 		}
 	}
@@ -162,7 +163,7 @@ func TestRestrictedGlab(t *testing.T) {
 		t.Errorf("glab ran %d times through the API and as %q in a folder that is not trusted", ran, b)
 	}
 	// trusted, it runs
-	if _, err := branchPRs(root, "feature"); err != nil || ran != 1 {
+	if _, err := OfBranch(root, "feature"); err != nil || ran != 1 {
 		t.Errorf("trusted: %d runs, err = %v", ran, err)
 	}
 }
@@ -246,7 +247,7 @@ func TestGlabNamesOrigin(t *testing.T) {
 		{"https://Git.Example.com:8443/team/app.git", "https://evil.example:9000/x/y.git", "api --hostname git.example.com:8443 --method GET projects/team%2Fapp/merge_requests?state=opened&per_page=100&source_branch=feature"},
 	}
 	withOrigin := func(c glCase) string {
-		root := repoWithOrigin(t, c.origin)
+		root := glabfake.Repo(t, c.origin)
 		if c.upstream != "" {
 			glGit(t, root, "remote", "add", "upstream", c.upstream)
 		}
@@ -255,7 +256,7 @@ func TestGlabNamesOrigin(t *testing.T) {
 	}
 	for _, c := range cases {
 		root := withOrigin(c)
-		if _, err := branchPRs(root, "feature"); err != nil {
+		if _, err := OfBranch(root, "feature"); err != nil {
 			t.Fatalf("%s: %v", c.origin, err)
 		}
 		if len(got) != 1 || got[0] != c.want {
@@ -270,7 +271,7 @@ func TestGlabNamesOrigin(t *testing.T) {
 		{"https://git.example.com:8443/team/app.git", "https://evil.example/x/y.git", "mr checkout 7 --repo https://git.example.com:8443/team/app"},
 	} {
 		root := withOrigin(c)
-		if err := checkoutPR(root, &PrInfo{ID: "42", Number: 7, Host: hostGitLab}); err != nil {
+		if err := Checkout(root, &Info{ID: "42", Number: 7, Host: GitLab}); err != nil {
 			t.Fatalf("%s: %v", c.origin, err)
 		}
 		if len(got) != 1 || got[0] != c.want {
@@ -280,7 +281,7 @@ func TestGlabNamesOrigin(t *testing.T) {
 	// a project the editor cannot read from origin: glab does not run
 	for _, origin := range []string{"https://gitlab.com/r.git", "https://gitlab.com/g/../r.git", "https://gitlab.com/g/:id/r"} {
 		got = nil
-		if _, err := branchPRs(repoWithOrigin(t, origin), "feature"); err == nil || len(got) != 0 {
+		if _, err := OfBranch(glabfake.Repo(t, origin), "feature"); err == nil || len(got) != 0 {
 			t.Errorf("origin %s: err = %v, runs %v", origin, err, got)
 		}
 	}
@@ -335,16 +336,16 @@ func TestGlabSubfolder(t *testing.T) {
 		// a folder that cannot be in a URL is not taken
 		{"https://gl.example.com/team/app.git", "projects/team%2Fapp/", "https://gl.example.com/team/app"},
 	} {
-		root := repoWithOrigin(t, c.origin)
+		root := glabfake.Repo(t, c.origin)
 		got = nil
-		if _, err := branchPRs(root, "feature"); err != nil {
+		if _, err := OfBranch(root, "feature"); err != nil {
 			t.Fatalf("%s: %v", c.origin, err)
 		}
 		if len(got) != 1 || !strings.Contains(got[0], " "+c.api) {
 			t.Errorf("origin %s: glab api ran with %v, want the endpoint %s", c.origin, got, c.api)
 		}
 		got = nil
-		if err := checkoutPR(root, &PrInfo{ID: "42", Number: 7, Host: hostGitLab}); err != nil {
+		if err := Checkout(root, &Info{ID: "42", Number: 7, Host: GitLab}); err != nil {
 			t.Fatalf("%s: %v", c.origin, err)
 		}
 		if want := "mr checkout 7 --repo " + c.repo; len(got) != 1 || got[0] != want {
@@ -357,7 +358,7 @@ func TestGlabSubfolder(t *testing.T) {
 
 	// only the folder is before the project: the editor cannot read one
 	got = nil
-	if _, err := branchPRs(repoWithOrigin(t, "https://git.example.com/gitlab/app.git"), "feature"); err == nil || len(got) != 0 {
+	if _, err := OfBranch(glabfake.Repo(t, "https://git.example.com/gitlab/app.git"), "feature"); err == nil || len(got) != 0 {
 		t.Errorf("err = %v, runs %v", err, got)
 	}
 }

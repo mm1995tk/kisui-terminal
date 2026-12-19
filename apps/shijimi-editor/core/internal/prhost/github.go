@@ -1,27 +1,22 @@
-package core
+package prhost
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
-	"os"
-	"strings"
 	"time"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/diff"
 	"github.com/mm1995tk/shijimi-editor/core/internal/prline"
-	"github.com/mm1995tk/shijimi-editor/core/internal/regular"
 	"github.com/mm1995tk/shijimi-editor/core/internal/trust"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
 // External commands (git, gh), and GitHub as the host of pull requests.
 
-// prFields are the fields of a pull request that fill a PrInfo.
+// prFields are the fields of a pull request that fill a Info.
 const prFields = "id,number,title,url,headRefOid,headRefName,baseRefName,state,isDraft,author"
 
-// PrSync is how the local HEAD stands against the pull request's head commit.
-type PrSync struct {
+// Sync is how the local HEAD stands against the pull request's head commit.
+type Sync struct {
 	Known  bool // the head commit is available locally
 	Ahead  int  // local commits not in the pull request
 	Behind int  // pull request commits not in HEAD
@@ -31,10 +26,10 @@ type PrSync struct {
 	NotFetched bool
 }
 
-// text is the status line note for the state, or "" when they agree. Not
+// Text is the status line note for the state, or "" when they agree. Not
 // fetching comes first: the list of changes itself may differ from the pull
 // request's, and r does not pull until the folder is trusted.
-func (s PrSync) text() msg.Msg {
+func (s Sync) Text() msg.Msg {
 	switch {
 	case s.NotFetched && !s.Known:
 		return msg.T("gh.notfetched.nohead")
@@ -53,17 +48,17 @@ func (s PrSync) text() msg.Msg {
 }
 
 // SyncWith compares HEAD with the pull request's head commit oid.
-func SyncWith(root, oid string) PrSync {
+func SyncWith(root, oid string) Sync {
 	if _, err := trust.Run(root, nil, "git", "cat-file", "-e", oid+"^{commit}"); err != nil {
-		return PrSync{}
+		return Sync{}
 	}
 	out, err := trust.Run(root, nil, "git", "rev-list", "--left-right", "--count", "HEAD..."+oid)
 	if err != nil {
-		return PrSync{}
+		return Sync{}
 	}
-	var s PrSync
+	var s Sync
 	if _, err := fmt.Sscan(string(out), &s.Ahead, &s.Behind); err != nil {
-		return PrSync{}
+		return Sync{}
 	}
 	s.Known = true
 	return s
@@ -71,34 +66,34 @@ func SyncWith(root, oid string) PrSync {
 
 // githubHost is GitHub as the host of the pull requests of the repository
 // root is in: gh for the pull requests themselves, and its GraphQL API
-// (through gh) for their reviews. The ID of a PrInfo and of a PrThread is the
+// (through gh) for their reviews. The ID of a Info and of a Thread is the
 // node id of the GraphQL API.
 type githubHost struct{ root string }
 
-// prListFields are the fields of a pull request that fill a prSummary.
+// prListFields are the fields of a pull request that fill a Summary.
 const prListFields = "number,title,headRefName,isDraft,author"
 
-func (h githubHost) listPRs() ([]prSummary, error) {
+func (h githubHost) listPRs() ([]Summary, error) {
 	out, err := trust.Run(h.root, nil, "gh", "pr", "list", "--limit", "100", "--json", prListFields)
 	if err != nil {
 		return nil, err
 	}
-	var prs []prSummary
+	var prs []Summary
 	err = json.Unmarshal(out, &prs)
 	return prs, err
 }
 
-func (h githubHost) branchPRs(branch string) ([]prSummary, error) {
+func (h githubHost) branchPRs(branch string) ([]Summary, error) {
 	out, err := trust.Run(h.root, nil, "gh", "pr", "list", "--head", branch, "--json", prListFields)
 	if err != nil {
 		return nil, err
 	}
-	var prs []prSummary
+	var prs []Summary
 	err = json.Unmarshal(out, &prs)
 	return prs, err
 }
 
-func (h githubHost) viewPR(num int) (*PrInfo, error) {
+func (h githubHost) viewPR(num int) (*Info, error) {
 	args := []string{"pr", "view"}
 	if num > 0 {
 		args = append(args, fmt.Sprint(num))
@@ -107,20 +102,20 @@ func (h githubHost) viewPR(num int) (*PrInfo, error) {
 	if err != nil {
 		return nil, err
 	}
-	var pr PrInfo
+	var pr Info
 	if err := json.Unmarshal(out, &pr); err != nil {
 		return nil, err
 	}
 	return &pr, nil
 }
 
-func (h githubHost) checkoutPR(pr *PrInfo) error {
+func (h githubHost) checkoutPR(pr *Info) error {
 	_, err := trust.Run(h.root, nil, "gh", "pr", "checkout", fmt.Sprint(pr.Number))
 	return err
 }
 
 // fetchPR fetches the ref GitHub keeps the head of every pull request at.
-func (h githubHost) fetchPR(pr *PrInfo) {
+func (h githubHost) fetchPR(pr *Info) {
 	trust.Run(h.root, nil, "git", "fetch", "--quiet", "origin", fmt.Sprintf("refs/pull/%d/head", pr.Number), "refs/heads/"+pr.BaseRefName)
 }
 
@@ -192,8 +187,8 @@ func pageVars(id, cursor string) map[string]any {
 }
 
 // loadReview reads every page of the threads and of the files.
-func (h githubHost) loadReview(pr *PrInfo) (prReviewData, error) {
-	d := prReviewData{viewed: map[string]bool{}}
+func (h githubHost) loadReview(pr *Info) (Review, error) {
+	d := Review{Viewed: map[string]bool{}}
 	for cursor := ""; ; {
 		var resp struct {
 			Node struct {
@@ -226,7 +221,7 @@ func (h githubHost) loadReview(pr *PrInfo) (prReviewData, error) {
 		}
 		rt := resp.Node.ReviewThreads
 		for _, n := range rt.Nodes {
-			t := &PrThread{ID: n.ID, Path: n.Path, Resolved: n.IsResolved, Outdated: n.IsOutdated, File: n.SubjectType == "FILE"}
+			t := &Thread{ID: n.ID, Path: n.Path, Resolved: n.IsResolved, Outdated: n.IsOutdated, File: n.SubjectType == "FILE"}
 			t.Lines = ghLines(n.DiffSide, n.StartLine, n.Line)
 			if n.Line == nil && !t.File {
 				t.Outdated = true
@@ -236,10 +231,10 @@ func (h githubHost) loadReview(pr *PrInfo) (prReviewData, error) {
 				if c.Author != nil {
 					who = c.Author.Login
 				}
-				t.Comments = append(t.Comments, PrComment{Author: who, Body: c.Body, Created: c.CreatedAt})
+				t.Comments = append(t.Comments, Comment{Author: who, Body: c.Body, Created: c.CreatedAt})
 			}
 			if len(t.Comments) > 0 {
-				d.threads = append(d.threads, t)
+				d.Threads = append(d.Threads, t)
 			}
 		}
 		if !rt.PageInfo.HasNextPage {
@@ -265,7 +260,7 @@ func (h githubHost) loadReview(pr *PrInfo) (prReviewData, error) {
 		fs := resp.Node.Files
 		for _, f := range fs.Nodes {
 			if f.Viewed == "VIEWED" {
-				d.viewed[f.Path] = true
+				d.Viewed[f.Path] = true
 			}
 		}
 		if !fs.PageInfo.HasNextPage {
@@ -276,13 +271,13 @@ func (h githubHost) loadReview(pr *PrInfo) (prReviewData, error) {
 	return d, nil
 }
 
-func (h githubHost) replyThread(_ *PrInfo, id, body string) error {
+func (h githubHost) replyThread(_ *Info, id, body string) error {
 	return gql(h.root, `mutation($id: ID!, $body: String!) {
   addPullRequestReviewThreadReply(input: {pullRequestReviewThreadId: $id, body: $body}) { comment { id } }
 }`, map[string]any{"id": id, "body": body}, nil)
 }
 
-func (h githubHost) resolveThread(_ *PrInfo, id string, resolve bool) error {
+func (h githubHost) resolveThread(_ *Info, id string, resolve bool) error {
 	m := "resolveReviewThread"
 	if !resolve {
 		m = "unresolveReviewThread"
@@ -290,7 +285,7 @@ func (h githubHost) resolveThread(_ *PrInfo, id string, resolve bool) error {
 	return gql(h.root, `mutation($id: ID!) { `+m+`(input: {threadId: $id}) { thread { id } } }`, map[string]any{"id": id}, nil)
 }
 
-func (h githubHost) setViewed(pr *PrInfo, path string, viewed bool) error {
+func (h githubHost) setViewed(pr *Info, path string, viewed bool) error {
 	m := "markFileAsViewed"
 	if !viewed {
 		m = "unmarkFileAsViewed"
@@ -302,7 +297,7 @@ func (h githubHost) setViewed(pr *PrInfo, path string, viewed bool) error {
 // submitReview creates the review as a draft, fills it, then submits it; on
 // any failure the draft is deleted, so nothing half-sent stays on GitHub.
 // event is GitHub's PullRequestReviewEvent as it is.
-func (h githubHost) submitReview(pr *PrInfo, event, body string, threads []*PrThread) error {
+func (h githubHost) submitReview(pr *Info, event, body string, threads []*Thread) error {
 	// GitHub allows one draft review per person; one left over (from the web,
 	// or a send that could not clean up) would make every send fail
 	var drafts struct {
@@ -403,51 +398,4 @@ func ghLines(diffSide string, start, line *int) prline.Range {
 		return prline.Line(side, *line)
 	}
 	return prline.Lines(side, *start, *line)
-}
-
-// untrackedFile returns the diff of an untracked file: every line added.
-func untrackedFile(abs, rel string) *diff.File {
-	f := &diff.File{NewPath: rel, Status: "added"}
-	// a symlink is not followed: git keeps the path it points to as its content
-	st, err := os.Lstat(abs)
-	if err != nil || st.IsDir() {
-		return nil
-	}
-	var data []byte
-	switch {
-	case st.Mode()&os.ModeSymlink != 0:
-		target, err := os.Readlink(abs)
-		if err != nil {
-			return nil
-		}
-		data = []byte(target)
-	case !st.Mode().IsRegular():
-		return nil
-	default:
-		const limit = 1 << 20
-		if st.Size() > limit {
-			f.Status = "binary"
-			return f
-		}
-		b, ok := regular.Read(abs, limit)
-		if !ok {
-			// it grew past the limit, or is no longer a regular file
-			f.Status = "binary"
-			return f
-		}
-		data = b
-	}
-	if bytes.IndexByte(data, 0) >= 0 {
-		f.Status = "binary"
-		return f
-	}
-	text := strings.TrimSuffix(string(data), "\n")
-	lines := strings.Split(text, "\n")
-	h := diff.Hunk{Header: fmt.Sprintf("@@ -0,0 +1,%d @@", len(lines))}
-	for i, l := range lines {
-		h.Lines = append(h.Lines, diff.Line{Kind: diff.Add, Text: l, NewNo: i + 1})
-	}
-	f.Hunks = []diff.Hunk{h}
-	f.Added = len(lines)
-	return f
 }

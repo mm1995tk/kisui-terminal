@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/mm1995tk/shijimi-editor/core/internal/prhost"
 	"github.com/mm1995tk/shijimi-editor/core/internal/trust"
 )
 
@@ -27,7 +28,7 @@ func settle(a *Core, effs []Effect) {
 // refs/pull/7/head on the remote) is one commit ahead of main. The clone is
 // on the branch feature, at main. withHead also puts the pull request's head
 // in the clone (as origin/feature), as if it had been fetched before.
-func prOrigin(t *testing.T, withHead bool) (root string, pr *PrInfo) {
+func prOrigin(t *testing.T, withHead bool) (root string, pr *prhost.Info) {
 	t.Helper()
 	untrusted(t)
 	src := t.TempDir()
@@ -49,7 +50,7 @@ func prOrigin(t *testing.T, withHead bool) (root string, pr *PrInfo) {
 	gitIn(t, parent, "clone", "-q", "file://"+origin, "c")
 	root = filepath.Join(parent, "c")
 	gitIn(t, root, "checkout", "-q", "-b", "feature")
-	return root, &PrInfo{Number: 7, State: "OPEN", BaseRefName: "main", HeadRefName: "feature", HeadRefOid: head}
+	return root, &prhost.Info{Number: 7, State: "OPEN", BaseRefName: "main", HeadRefName: "feature", HeadRefOid: head}
 }
 
 // hasCommit reports whether the repository at root has commit oid.
@@ -59,7 +60,7 @@ func hasCommit(root, oid string) bool {
 }
 
 // prFound hands the core the pull request found, as the lookup would.
-func prFound(a *Core, pr *PrInfo, refresh bool) []Effect {
+func prFound(a *Core, pr *prhost.Info, refresh bool) []Effect {
 	a.Gd.PrSeq++
 	return a.HandlePRFound(PrFoundMsg{Seq: a.Gd.PrSeq, Num: pr.Number, Refresh: refresh, Right: RightWork, Pr: pr})
 }
@@ -96,7 +97,7 @@ func TestUntrustedPRAsksAndDeclines(t *testing.T) {
 	if a.Restricted {
 		t.Fatal("Don't trust put the folder in restricted mode")
 	}
-	if got := tt(a.Gd.Rv.Sync.text()); got != "gh.notfetched.nohead()" {
+	if got := tt(a.Gd.Rv.Sync.Text()); got != "gh.notfetched.nohead()" {
 		t.Fatalf("status = %q", got)
 	}
 	// r: not asked again, still not fetched
@@ -122,7 +123,7 @@ func TestUntrustedPRTrustFetches(t *testing.T) {
 	if !a.PrShown() || !hasCommit(root, pr.HeadRefOid) {
 		t.Fatal("not fetched after Trust")
 	}
-	if s := a.Gd.Rv.Sync; !s.Known || s.NotFetched || tt(s.text()) != "gh.prupdated()" {
+	if s := a.Gd.Rv.Sync; !s.Known || s.NotFetched || tt(s.Text()) != "gh.prupdated()" {
 		t.Fatalf("sync = %+v", s)
 	}
 	if prFound(a, pr, true); a.TrustAsk != nil {
@@ -141,8 +142,8 @@ func TestUntrustedPRWithHeadDoesNotPull(t *testing.T) {
 	prFound(a, pr, false)
 	settle(a, a.handleTrustKey("esc"))
 	s := a.Gd.Rv.Sync
-	if !s.Known || s.Behind != 1 || tt(s.text()) != "gh.notfetched.stale()" {
-		t.Fatalf("sync = %+v, text = %s", s, tt(s.text()))
+	if !s.Known || s.Behind != 1 || tt(s.Text()) != "gh.notfetched.stale()" {
+		t.Fatalf("sync = %+v, text = %s", s, tt(s.Text()))
 	}
 	before := gitOut(t, root, "rev-parse", "HEAD")
 	cmd := a.ReloadPR()

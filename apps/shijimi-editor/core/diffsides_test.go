@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/shijimi-editor/core/ctl"
+	"github.com/mm1995tk/shijimi-editor/core/internal/prhost"
 )
 
 // sidesApp is prApp with work not committed yet: a.txt has its first line
@@ -88,8 +89,8 @@ func TestCycleSides(t *testing.T) {
 	if cmd := a.CycleSides(); cmd == nil || a.Sides() != (Sides{BaseHead, RightWork}) {
 		t.Fatalf("Space g x from HEAD: cmd=%v sides=%v", cmd, a.Sides())
 	}
-	a.handleBranchPRs(branchPRsMsg{seq: a.Gd.PrSeq, prs: []prSummary{{Number: 7}}, quiet: true})
-	pr := &PrInfo{ID: "PR_1", Number: 7, State: "OPEN", BaseRefName: "main", HeadRefName: "feature", HeadRefOid: gitOut(t, a.Root, "rev-parse", "HEAD")}
+	a.handleBranchPRs(branchPRsMsg{seq: a.Gd.PrSeq, prs: []prhost.Summary{{Number: 7}}, quiet: true})
+	pr := &prhost.Info{ID: "PR_1", Number: 7, State: "OPEN", BaseRefName: "main", HeadRefName: "feature", HeadRefOid: gitOut(t, a.Root, "rev-parse", "HEAD")}
 	a.HandlePRFound(PrFoundMsg{Seq: a.Gd.PrSeq, Num: 7, Pr: pr})
 	if a.Sides() != (Sides{BasePR, RightWork}) || a.Gd.Pr != pr {
 		t.Errorf("after the lookup: sides=%v pr=%v", a.Sides(), a.Gd.Pr)
@@ -196,7 +197,7 @@ func TestPRFoundOpensWithItsRightSide(t *testing.T) {
 	gitIn(t, a.Root, "checkout", "-q", "-b", "feature")
 	a.refreshBranch()
 	a.gitDiffCommand("pr-head")
-	pr := &PrInfo{Number: 7, BaseRefName: "HEAD", HeadRefName: "feature"}
+	pr := &prhost.Info{Number: 7, BaseRefName: "HEAD", HeadRefName: "feature"}
 	a.HandlePRFound(PrFoundMsg{Seq: a.Gd.PrSeq, Num: 7, Right: RightHead, Pr: pr})
 	if a.Sides() != (Sides{BasePR, RightHead}) {
 		t.Errorf("sides = %v", a.Sides())

@@ -1,6 +1,9 @@
 package core
 
-import "github.com/mm1995tk/shijimi-editor/core/internal/buffer"
+import (
+	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/prhost"
+)
 
 // ptrq.go is what the pointer does to the state, once mouse.go has found out
 // where it is: the wheel and the clicks in the side bar and in the editor, the
@@ -116,12 +119,12 @@ func (a *Core) CloseCard() { a.Card = nil }
 
 // ShowCard opens the review thread th of the file path as a card anchored at
 // the screen cell (x, y); byPointer says the pointer's hover opened it.
-func (a *Core) ShowCard(th *PrThread, path string, x, y int, byPointer bool) {
+func (a *Core) ShowCard(th *prhost.Thread, path string, x, y int, byPointer bool) {
 	a.Card = &PrCard{Thread: th, Path: a.RepoPath(path), ByPointer: byPointer, At: &ScreenPt{x, y}}
 }
 
 // CardOnThread reports whether the open card is on the thread th.
-func (a *Core) CardOnThread(th *PrThread) bool { return a.Card != nil && a.Card.Thread == th }
+func (a *Core) CardOnThread(th *prhost.Thread) bool { return a.Card != nil && a.Card.Thread == th }
 
 // PointerCard reports whether the open card was opened by the pointer's hover.
 func (a *Core) PointerCard() bool { return a.Card != nil && a.Card.ByPointer }

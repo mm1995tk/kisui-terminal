@@ -12,6 +12,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/ide"
 	"github.com/mm1995tk/shijimi-editor/core/internal/lsp"
+	"github.com/mm1995tk/shijimi-editor/core/internal/prhost"
 	"github.com/mm1995tk/shijimi-editor/core/internal/trust"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
@@ -242,7 +243,7 @@ func build(sh *Shared, p Port, root string, single bool) (*Core, error) {
 		trust.Restrict(root, trust.Off)
 		return nil, err
 	}
-	usePRSettings(cfg, o)
+	prhost.UseSettings(cfg, o)
 	explorer, focus, commands := startView(root, single)
 	explorer.Icons = cfg.Editor.FileIcons
 	findInput := NewInputField(0)

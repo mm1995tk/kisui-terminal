@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/mm1995tk/shijimi-editor/core/internal/prhost"
 )
 
 // A push to the pull request shown is seen by r: the pull request read again
@@ -29,7 +31,7 @@ func TestReloadPRTakesTheNewHead(t *testing.T) {
 
 	a := newCoreAt(root, "")
 	defer a.Close()
-	pr := &PrInfo{Number: 7, State: "OPEN", BaseRefName: "main", HeadRefName: "feature", HeadRefOid: first}
+	pr := &prhost.Info{Number: 7, State: "OPEN", BaseRefName: "main", HeadRefName: "feature", HeadRefOid: first}
 	settle(a, prFound(a, pr, false))
 	if s := a.Gd.Rv.Sync; !a.PrShown() || !s.Known || s.Behind != 0 || s.Ahead != 0 {
 		t.Fatalf("opened: shown=%v sync=%+v", a.PrShown(), s)
@@ -51,8 +53,8 @@ func TestReloadPRTakesTheNewHead(t *testing.T) {
 	if got := a.Gd.Pr.HeadRefOid; got != second {
 		t.Fatalf("the pull request shown still has the old head %s, want %s", got, second)
 	}
-	if s := a.Gd.Rv.Sync; !s.Known || s.Behind != 1 || s.Ahead != 0 || tt(s.text()) != "gh.prupdated()" {
-		t.Fatalf("after the push: sync = %+v, text = %s", s, tt(s.text()))
+	if s := a.Gd.Rv.Sync; !s.Known || s.Behind != 1 || s.Ahead != 0 || tt(s.Text()) != "gh.prupdated()" {
+		t.Fatalf("after the push: sync = %+v, text = %s", s, tt(s.Text()))
 	}
 
 	// r again pulls

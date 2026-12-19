@@ -11,6 +11,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core"
+	"github.com/mm1995tk/shijimi-editor/core/coretest"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
@@ -207,13 +208,13 @@ func TestSyncWith(t *testing.T) {
 	a, _ := prApp(t)
 	head := gitOut(t, a.core.Root, "rev-parse", "HEAD")
 	base := gitOut(t, a.core.Root, "rev-parse", "main")
-	if s := core.SyncWith(a.core.Root, head); !s.Known || s.Ahead != 0 || s.Behind != 0 {
+	if s := coretest.SyncWith(a.core.Root, head); !s.Known || s.Ahead != 0 || s.Behind != 0 {
 		t.Errorf("same: %+v", s)
 	}
-	if s := core.SyncWith(a.core.Root, base); s.Ahead != 1 || s.Behind != 0 {
+	if s := coretest.SyncWith(a.core.Root, base); s.Ahead != 1 || s.Behind != 0 {
 		t.Errorf("local ahead: %+v", s)
 	}
-	a.core.Gd.Rv.Sync = core.SyncWith(a.core.Root, base)
+	a.core.Gd.Rv.Sync = coretest.SyncWith(a.core.Root, base)
 	if !strings.Contains(ansi.Strip(a.renderStatus()), "push していないコミットが 1 個あります") {
 		t.Error("status lacks the note")
 	}

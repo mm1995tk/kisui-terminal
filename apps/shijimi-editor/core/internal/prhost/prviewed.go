@@ -1,4 +1,4 @@
-package core
+package prhost
 
 import (
 	"crypto/sha256"
@@ -39,7 +39,7 @@ type viewedFile struct {
 
 // viewedStoreOf is the store of pr, named by its URL (which has the server,
 // the project and the number).
-func viewedStoreOf(pr *PrInfo) viewedStore {
+func viewedStoreOf(pr *Info) viewedStore {
 	prSettings.Lock()
 	dir := prSettings.stateDir
 	prSettings.Unlock()
@@ -64,7 +64,7 @@ func (s viewedStore) read() viewedFile {
 }
 
 // markOf is what path is in the head commit of pr now.
-func markOf(root string, pr *PrInfo, path string) viewedMark {
+func markOf(root string, pr *Info, path string) viewedMark {
 	m := viewedMark{Head: pr.HeadRefOid}
 	// --end-of-options: the path is not read as an option
 	if out, err := trust.Run(root, nil, "git", "rev-parse", "--verify", "--quiet", "--end-of-options", pr.HeadRefOid+":"+path); err == nil {
@@ -74,7 +74,7 @@ func markOf(root string, pr *PrInfo, path string) viewedMark {
 }
 
 // load returns the files of pr whose mark still holds.
-func (s viewedStore) load(root string, pr *PrInfo) map[string]bool {
+func (s viewedStore) load(root string, pr *Info) map[string]bool {
 	viewed := map[string]bool{}
 	for path, was := range s.read().Files {
 		if was.Head == pr.HeadRefOid {
@@ -87,7 +87,7 @@ func (s viewedStore) load(root string, pr *PrInfo) map[string]bool {
 }
 
 // set marks path of pr as viewed, or takes the mark away.
-func (s viewedStore) set(root string, pr *PrInfo, path string, viewed bool) error {
+func (s viewedStore) set(root string, pr *Info, path string, viewed bool) error {
 	if s.file == "" {
 		return msg.Err("rv.viewed.nostate")
 	}

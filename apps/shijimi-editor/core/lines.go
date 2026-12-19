@@ -105,8 +105,8 @@ func (a *Core) StatusOf() screen.Status {
 		// the confirmation is an Overlay, drawn over the status line
 	case !a.Msg.IsZero():
 		s.Msg, s.MsgErr = a.Msg, a.MsgErr
-	case a.PrShown() && !a.Gd.Rv.Sync.text().IsZero():
-		s.Msg = a.Gd.Rv.Sync.text()
+	case a.PrShown() && !a.Gd.Rv.Sync.Text().IsZero():
+		s.Msg = a.Gd.Rv.Sync.Text()
 	case !a.DiffMode():
 		s.Msg = a.MarkHint() // the keys of the marks; diff mode has them in its row of keys (DiffHelp)
 	}

@@ -3,6 +3,7 @@ package core
 import (
 	"slices"
 
+	"github.com/mm1995tk/shijimi-editor/core/internal/prhost"
 	"github.com/mm1995tk/shijimi-editor/core/internal/prline"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
@@ -102,7 +103,7 @@ func (a *Core) cursorRowLines(t *Tab) []prline.Range {
 
 // RowThreads are the review threads whose mark is on display row idx of the
 // diff of t, in the pane of the base (left) or the pane of the file.
-func (a *Core) RowThreads(t *Tab, idx int, left bool) []*PrThread {
+func (a *Core) RowThreads(t *Tab, idx int, left bool) []*prhost.Thread {
 	dv := a.DiffOf(t)
 	if dv == nil || !a.PrShown() {
 		return nil
@@ -128,7 +129,7 @@ func (a *Core) CommentMark(t *Tab) func(idx int, left bool) string {
 	}
 	marked := map[prline.Range]bool{}
 	for _, th := range a.Gd.Rv.threadsIn(p) {
-		if th.markAt(th.Lines.End()) {
+		if th.MarkAt(th.Lines.End()) {
 			marked[th.Lines.End()] = true
 		}
 	}
@@ -147,11 +148,11 @@ func (a *Core) CommentMark(t *Tab) func(idx int, left bool) string {
 
 // CursorOnThread reports whether the cursor of the diff of t is on the row,
 // and in the pane, that shows the mark of th.
-func (a *Core) CursorOnThread(t *Tab, th *PrThread) bool {
+func (a *Core) CursorOnThread(t *Tab, th *prhost.Thread) bool {
 	if t = a.fileTab(t); t == nil {
 		return false
 	}
-	return slices.ContainsFunc(a.cursorRowLines(t), th.markAt)
+	return slices.ContainsFunc(a.cursorRowLines(t), th.MarkAt)
 }
 
 // markPlace is where the mark of thread th is in the panes of t, the tab of
@@ -160,7 +161,7 @@ func (a *Core) CursorOnThread(t *Tab, th *PrThread) bool {
 // one pane it is at the line of the file that shows the same line (an
 // unchanged one); a deleted line is no line of that pane's buffer, and has no
 // place (at is nil).
-func (a *Core) markPlace(t *Tab, th *PrThread) (pane string, at *screen.Pos) {
+func (a *Core) markPlace(t *Tab, th *prhost.Thread) (pane string, at *screen.Pos) {
 	pane = t.Path()
 	if th.File || th.Outdated {
 		return pane, nil

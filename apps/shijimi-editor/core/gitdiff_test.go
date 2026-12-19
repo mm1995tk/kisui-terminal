@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/diff"
+	"github.com/mm1995tk/shijimi-editor/core/internal/prhost"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
 
@@ -274,17 +275,17 @@ func TestBranchPRsPicksThePR(t *testing.T) {
 	}
 	// one: it is looked up at once, without a list
 	seq := a.Gd.PrSeq
-	if cmd := a.handleBranchPRs(branchPRsMsg{seq: seq, prs: []prSummary{{Number: 4}}}); cmd == nil || a.Pal.Open || a.Gd.PrSeq == seq {
+	if cmd := a.handleBranchPRs(branchPRsMsg{seq: seq, prs: []prhost.Summary{{Number: 4}}}); cmd == nil || a.Pal.Open || a.Gd.PrSeq == seq {
 		t.Errorf("one PR: cmd=%v pal=%v", cmd, a.Pal.Open)
 	}
 	// several: a list of just those
-	a.handleBranchPRs(branchPRsMsg{seq: a.Gd.PrSeq, prs: []prSummary{{Number: 4}, {Number: 5}}})
+	a.handleBranchPRs(branchPRsMsg{seq: a.Gd.PrSeq, prs: []prhost.Summary{{Number: 4}, {Number: 5}}})
 	if !a.Pal.Open || len(a.Pal.pickAll) != 2 {
 		t.Errorf("two PRs: open=%v items=%d", a.Pal.Open, len(a.Pal.pickAll))
 	}
 	a.Pal.Close()
 	// an answer for an older lookup is dropped
-	if cmd := a.handleBranchPRs(branchPRsMsg{seq: a.Gd.PrSeq - 1, prs: []prSummary{{Number: 4}}}); cmd != nil {
+	if cmd := a.handleBranchPRs(branchPRsMsg{seq: a.Gd.PrSeq - 1, prs: []prhost.Summary{{Number: 4}}}); cmd != nil {
 		t.Error("stale answer used")
 	}
 }
@@ -411,7 +412,7 @@ func TestStalePRLookupIsDropped(t *testing.T) {
 	}
 	seq := a.Gd.PrSeq
 	a.closeDiff() // Space g h before gh answers
-	a.HandlePRFound(PrFoundMsg{Seq: seq, Pr: &PrInfo{Number: 3, BaseRefName: "main"}})
+	a.HandlePRFound(PrFoundMsg{Seq: seq, Pr: &prhost.Info{Number: 3, BaseRefName: "main"}})
 	if a.Gd.On || a.Gd.Base == BasePR {
 		t.Errorf("a lookup answered after closing reopened the mode: on=%v base=%s", a.Gd.On, a.Gd.Base)
 	}
@@ -419,12 +420,12 @@ func TestStalePRLookupIsDropped(t *testing.T) {
 
 func TestGitDiffCommandComparesWithHead(t *testing.T) {
 	a, _ := gitDiffApp(t)
-	a.ShowDiff(BasePR, &PrInfo{Number: 3, BaseRefName: "main"})
+	a.ShowDiff(BasePR, &prhost.Info{Number: 3, BaseRefName: "main"})
 	a.gitDiffCommand("")
 	if !a.Gd.On || a.Gd.Base != BaseHead {
 		t.Errorf(":gitdiff with the PR base shown: on=%v base=%s", a.Gd.On, a.Gd.Base)
 	}
-	a.ShowDiff(BasePR, &PrInfo{Number: 3, BaseRefName: "main"})
+	a.ShowDiff(BasePR, &prhost.Info{Number: 3, BaseRefName: "main"})
 	a.gitDiffCommand("on")
 	if a.Gd.Base != BaseHead {
 		t.Errorf(":gitdiff on kept base %s", a.Gd.Base)
@@ -448,7 +449,7 @@ func TestDiffKeysReloadAndSpaceGQCloses(t *testing.T) {
 	if cmd := a.OpenDiff(BaseHead); cmd == nil || !a.Gd.On || a.Gd.Gen == gen {
 		t.Errorf("Space g h with HEAD shown: cmd=%v on=%v gen %d→%d", cmd, a.Gd.On, gen, a.Gd.Gen)
 	}
-	a.ShowDiff(BasePR, &PrInfo{Number: 3, BaseRefName: "main"})
+	a.ShowDiff(BasePR, &prhost.Info{Number: 3, BaseRefName: "main"})
 	a.OpenDiff(BasePR)
 	if !a.Gd.On || a.Gd.Base != BasePR {
 		t.Errorf("Space g p with the PR base shown: on=%v base=%s", a.Gd.On, a.Gd.Base)
@@ -457,7 +458,7 @@ func TestDiffKeysReloadAndSpaceGQCloses(t *testing.T) {
 		if base == BaseHead {
 			a.ShowDiff(BaseHead, nil)
 		} else {
-			a.ShowDiff(BasePR, &PrInfo{Number: 3, BaseRefName: "main"})
+			a.ShowDiff(BasePR, &prhost.Info{Number: 3, BaseRefName: "main"})
 		}
 		a.SpaceMode("g", "q")
 		if a.Gd.On {
@@ -468,7 +469,7 @@ func TestDiffKeysReloadAndSpaceGQCloses(t *testing.T) {
 
 func TestReloadWithoutGhStillUpdatesList(t *testing.T) {
 	a, _ := gitDiffApp(t)
-	a.ShowDiff(BasePR, &PrInfo{Number: 3, BaseRefName: "main"})
+	a.ShowDiff(BasePR, &prhost.Info{Number: 3, BaseRefName: "main"})
 	a.SetFocus(FocusChanges)
 	a.handleChangesKey(textKey("r"))
 	gen := a.Gd.Gen

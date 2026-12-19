@@ -1,4 +1,8 @@
-package core
+// Package prhost reads and writes pull requests and their reviews on the
+// server the repository is on: GitHub (github.go), GitLab (gitlab.go), and
+// Forgejo and Gitea (forgejo.go). It runs their commands (gh, glab, tea)
+// through trust, so a folder that is not trusted is restricted.
+package prhost
 
 import (
 	"maps"
@@ -14,10 +18,8 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
-// Pull requests and their reviews, as the editor sees them on any host. The
-// host (GitHub, see github.go; GitLab, see gitlab.go; Forgejo and Gitea, see
-// forgejo.go) is behind prHost, and
-// the rest of the editor reaches it only through the functions of this file.
+// The host is behind prHost, and the rest of the editor reaches it only
+// through the exported functions of this file.
 
 // prHost is the place the pull requests of one repository are kept, and what
 // the editor asks of it. A prHost is for one folder (prHostOf): its commands
@@ -25,53 +27,53 @@ import (
 // loop (in an async effect).
 //
 // The values that cross it mean the same on every host: the State of a
-// PrInfo is OPEN, CLOSED or MERGED, the Side of a PrThread is RIGHT (the
+// Info is OPEN, CLOSED or MERGED, the Side of a Thread is RIGHT (the
 // pull request's head commit) or LEFT (its base), and the event of a review
 // is APPROVE, REQUEST_CHANGES or COMMENT. The ID of a pull request and of a
 // thread is the host's own, and only its host reads what is in it.
 type prHost interface {
 	// listPRs returns the open pull requests of the repository.
-	listPRs() ([]prSummary, error)
+	listPRs() ([]Summary, error)
 	// branchPRs returns the open pull requests whose head is branch.
-	branchPRs(branch string) ([]prSummary, error)
+	branchPRs(branch string) ([]Summary, error)
 	// viewPR returns pull request num, or the current branch's when num is 0.
-	viewPR(num int) (*PrInfo, error)
+	viewPR(num int) (*Info, error)
 	// checkoutPR switches the folder to the branch of pr.
-	checkoutPR(pr *PrInfo) error
+	checkoutPR(pr *Info) error
 	// fetchPR brings the head commit of pr and its base branch into the
 	// local repository. Failures are ignored.
-	fetchPR(pr *PrInfo)
+	fetchPR(pr *Info)
 	// loadReview reads the review threads and the viewed files of pr.
-	loadReview(pr *PrInfo) (prReviewData, error)
+	loadReview(pr *Info) (Review, error)
 	// replyThread adds a reply to review thread id of pr.
-	replyThread(pr *PrInfo, id, body string) error
+	replyThread(pr *Info, id, body string) error
 	// resolveThread resolves review thread id of pr, or reopens it when
 	// resolve is false.
-	resolveThread(pr *PrInfo, id string, resolve bool) error
+	resolveThread(pr *Info, id string, resolve bool) error
 	// setViewed marks path of pr as viewed, or not viewed.
-	setViewed(pr *PrInfo, path string, viewed bool) error
+	setViewed(pr *Info, path string, viewed bool) error
 	// submitReview sends a review of pr with the pending threads. Nothing
 	// half-sent stays on the host when it fails. A review that went out
-	// whole, but not as event asked, gives a reviewSentBut.
-	submitReview(pr *PrInfo, event, body string, threads []*PrThread) error
+	// whole, but not as event asked, gives a SentBut.
+	submitReview(pr *Info, event, body string, threads []*Thread) error
 }
 
-// reviewSentBut is the error of a review that was sent whole, but not as it
+// SentBut is the error of a review that was sent whole, but not as it
 // was asked for (GitLab can take the comments of a request for changes and
 // not the request). The review is on the host and is not to be sent again:
 // Msg is what to tell the user in place of the usual words.
-type reviewSentBut struct{ msg.Msg }
+type SentBut struct{ msg.Msg }
 
-func (e *reviewSentBut) Error() string { return e.Msg.String() }
+func (e *SentBut) Error() string { return e.Msg.String() }
 
 // prHostOf is the host of the pull requests of the repository root is in:
 // the kind of server its remote is on (prHostKindOf), GitHub when that is
 // not clear.
 func prHostOf(root string) prHost {
 	switch prHostKindOf(root) {
-	case hostGitLab:
+	case GitLab:
 		return gitlabHost{root: root}
-	case hostForgejo, hostGitea:
+	case Forgejo, hostGitea:
 		return forgejoHost{root: root}
 	}
 	return githubHost{root: root}
@@ -80,18 +82,18 @@ func prHostOf(root string) prHost {
 // The kinds of server pull requests are kept on (config.PRHostKinds).
 const (
 	hostGitHub = "github"
-	hostGitLab = "gitlab"
+	GitLab     = "gitlab"
 	// Forgejo and Gitea are one host to the editor (forgejoHost): the two
 	// names are for the user's settings.
-	hostForgejo = "forgejo"
-	hostGitea   = "gitea"
+	Forgejo   = "forgejo"
+	hostGitea = "gitea"
 )
 
 // knownPRHosts are the hosts whose kind is known by their name.
 var knownPRHosts = map[string]string{
 	"github.com":   hostGitHub,
-	"gitlab.com":   hostGitLab,
-	"codeberg.org": hostForgejo,
+	"gitlab.com":   GitLab,
+	"codeberg.org": Forgejo,
 	"gitea.com":    hostGitea,
 }
 
@@ -106,9 +108,9 @@ var prSettings struct {
 	stateDir string
 }
 
-// usePRSettings takes the settings of pull requests from cfg and o. It is
+// UseSettings takes the settings of pull requests from cfg and o. It is
 // called whenever the settings are read.
-func usePRSettings(cfg *config.Config, o config.Options) {
+func UseSettings(cfg *config.Config, o config.Options) {
 	dir, ok := trust.StateDir(o)
 	if !ok {
 		dir = ""
@@ -186,8 +188,8 @@ func remoteHost(remote string) string {
 	return host
 }
 
-// PrInfo is a pull request.
-type PrInfo struct {
+// Info is a pull request.
+type Info struct {
 	// ID is the host's own id of the pull request, which the review is read
 	// and written by. Empty, the pull request has no review to read.
 	ID          string `json:"id"`
@@ -203,13 +205,13 @@ type PrInfo struct {
 		Login string `json:"login"`
 	} `json:"author"`
 	// Host is the kind of server the pull request is on when it is not
-	// GitHub (hostGitLab, or hostForgejo for Forgejo and Gitea), for the words
+	// GitHub (GitLab, or Forgejo for Forgejo and Gitea), for the words
 	// and the limits that differ by host. Empty is GitHub.
 	Host string `json:"-"`
 }
 
-// prSummary is a pull request as a list of them shows it.
-type prSummary struct {
+// Summary is a pull request as a list of them shows it.
+type Summary struct {
 	ID          string `json:"id"`
 	Number      int    `json:"number"`
 	Title       string `json:"title"`
@@ -220,23 +222,10 @@ type prSummary struct {
 	} `json:"author"`
 }
 
-type prListMsg struct {
-	prs   []prSummary
-	right string // the right side to open the pull request picked with
-	err   error
-}
-
-func listPRs(root, right string) []Effect {
-	return async(func() Event {
-		prs, err := prHostOf(root).listPRs()
-		return prListMsg{prs: prs, right: right, err: err}
-	})
-}
-
-// viewPR returns pull request num, or the current branch's when num is 0.
+// View returns pull request num, or the current branch's when num is 0.
 // One whose base branch or head commit git would misread is an error, on
 // every host.
-func viewPR(root string, num int) (*PrInfo, error) {
+func View(root string, num int) (*Info, error) {
 	pr, err := prHostOf(root).viewPR(num)
 	if err != nil {
 		return nil, err
@@ -250,7 +239,7 @@ func viewPR(root string, num int) (*PrInfo, error) {
 // usablePR reports whether pr's base branch and head commit can be passed to
 // git as they are: the branch does not start with "-" (git would read it as
 // an option) and the head is a commit id.
-func usablePR(pr *PrInfo) bool {
+func usablePR(pr *Info) bool {
 	return branchName(pr.BaseRefName) && commitID(pr.HeadRefOid)
 }
 
@@ -297,38 +286,38 @@ func branchName(name string) bool {
 	return true
 }
 
-// branchPRs returns the open pull requests whose head is branch.
-func branchPRs(root, branch string) ([]prSummary, error) {
+// OfBranch returns the open pull requests whose head is branch.
+func OfBranch(root, branch string) ([]Summary, error) {
 	return prHostOf(root).branchPRs(branch)
 }
 
-// checkoutPR switches the folder to the branch of pr.
-func checkoutPR(root string, pr *PrInfo) error {
+// Checkout switches the folder to the branch of pr.
+func Checkout(root string, pr *Info) error {
 	return prHostOf(root).checkoutPR(pr)
 }
 
-// fetchPR brings the pull request's head commit and its base branch into the
+// Fetch brings the pull request's head commit and its base branch into the
 // local repository, so they can be compared with HEAD. Failures are ignored:
 // the comparison then reports what it can. It runs only in a trusted folder
 // (trust.RestrictedArgs refuses it otherwise): git fetch runs as the repository's
 // config says.
-func fetchPR(root string, pr *PrInfo) {
+func Fetch(root string, pr *Info) {
 	prHostOf(root).fetchPR(pr)
 }
 
-// PrComment is one comment of a review thread.
-type PrComment struct {
+// Comment is one comment of a review thread.
+type Comment struct {
 	Author  string
 	Body    string
 	Created time.Time
 }
 
-// PrThread is a review thread: comments on a line, a range of lines, or a
+// Thread is a review thread: comments on a line, a range of lines, or a
 // whole file. Lines says which lines, and of which side of the diff: the
 // pull request's head commit or its base, which number their lines apart.
 // The host files read and write it through prline too, so a line number is
 // never used without its side.
-type PrThread struct {
+type Thread struct {
 	ID       string // the host's own id of the thread
 	Path     string
 	Lines    prline.Range // no line for a file comment or an outdated thread
@@ -336,46 +325,57 @@ type PrThread struct {
 	Resolved bool
 	Outdated bool
 	Pending  bool // written here and not sent yet
-	Comments []PrComment
+	Comments []Comment
 }
 
-// markAt reports whether the mark of the thread is shown at l, one line of
+// MarkAt reports whether the mark of the thread is shown at l, one line of
 // one side of the diff: the last line of the thread's lines.
-func (t *PrThread) markAt(l prline.Range) bool {
+func (t *Thread) MarkAt(l prline.Range) bool {
 	return !t.File && !t.Outdated && t.Lines.HasLine() && t.Lines.End() == l
 }
 
-// prReviewData is what the host knows about the review of a pull request.
-type prReviewData struct {
-	threads []*PrThread
-	viewed  map[string]bool
+// Review is what the host knows about the review of a pull request.
+type Review struct {
+	Threads []*Thread
+	Viewed  map[string]bool
 }
 
-// loadReview reads the review threads and viewed files of pull request pr,
+// LoadReview reads the review threads and viewed files of pull request pr,
 // every page of them.
-func loadReview(root string, pr *PrInfo) (prReviewData, error) {
+func LoadReview(root string, pr *Info) (Review, error) {
 	return prHostOf(root).loadReview(pr)
 }
 
-// replyThread adds a reply to review thread id of pr.
-func replyThread(root string, pr *PrInfo, id, body string) error {
+// Reply adds a reply to review thread id of pr.
+func Reply(root string, pr *Info, id, body string) error {
 	return prHostOf(root).replyThread(pr, id, body)
 }
 
-// resolveThread resolves review thread id of pr, or reopens it when resolve
+// Resolve resolves review thread id of pr, or reopens it when resolve
 // is false.
-func resolveThread(root string, pr *PrInfo, id string, resolve bool) error {
+func Resolve(root string, pr *Info, id string, resolve bool) error {
 	return prHostOf(root).resolveThread(pr, id, resolve)
 }
 
-// setViewed marks path of pull request pr as viewed, or not viewed.
-func setViewed(root string, pr *PrInfo, path string, viewed bool) error {
+// SetViewed marks path of pull request pr as viewed, or not viewed.
+func SetViewed(root string, pr *Info, path string, viewed bool) error {
 	return prHostOf(root).setViewed(pr, path, viewed)
 }
 
-// submitReview sends a review of pr with the pending threads. event is
+// Submit sends a review of pr with the pending threads. event is
 // APPROVE, REQUEST_CHANGES or COMMENT. Nothing half-sent stays on the host
 // when it fails.
-func submitReview(root string, pr *PrInfo, event, body string, threads []*PrThread) error {
+func Submit(root string, pr *Info, event, body string, threads []*Thread) error {
 	return prHostOf(root).submitReview(pr, event, body, threads)
+}
+
+// List lists the open pull requests of the repository root is in.
+func List(root string) ([]Summary, error) {
+	return prHostOf(root).listPRs()
+}
+
+// firstLine is the first line of s.
+func firstLine(s string) string {
+	before, _, _ := strings.Cut(s, "\n")
+	return before
 }

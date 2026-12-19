@@ -1,7 +1,9 @@
 package core
 
 import (
+	"bytes"
 	"fmt"
+	"os"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -12,6 +14,8 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/diff"
+	"github.com/mm1995tk/shijimi-editor/core/internal/prhost"
+	"github.com/mm1995tk/shijimi-editor/core/internal/regular"
 	"github.com/mm1995tk/shijimi-editor/core/internal/trust"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
@@ -57,11 +61,11 @@ var sideCycle = []Sides{
 // gitDiff is the state of diff mode.
 type gitDiff struct {
 	On      bool
-	Base    string  // the left side: BaseHead or BasePR
-	Right   string  // the right side: RightWork (also when empty) or RightHead
-	head    string  // the commit HEAD was when the list was read (RightHead shows it)
-	rev     string  // revision of the left side
-	Pr      *PrInfo // the pull request whose base is compared with (BasePR)
+	Base    string       // the left side: BaseHead or BasePR
+	Right   string       // the right side: RightWork (also when empty) or RightHead
+	head    string       // the commit HEAD was when the list was read (RightHead shows it)
+	rev     string       // revision of the left side
+	Pr      *prhost.Info // the pull request whose base is compared with (BasePR)
 	Split   bool
 	Left    bool         // the cursor is on the left side (see diffleft.go)
 	Files   []*diff.File // in the order of the CHANGES tree
@@ -90,9 +94,9 @@ type gitDiff struct {
 // the pull request's head commit. Nothing is fetched; it is the remote as
 // this repository last saw it.
 type HeadDrift struct {
-	Ref  string // the remote, as the band names it ("origin/feature", "PR #7")
-	PR   bool   // Ref is a pull request's head, which only checking out its branch brings HEAD to
-	Sync PrSync // Known is false without a remote (no upstream): not drifted
+	Ref  string      // the remote, as the band names it ("origin/feature", "PR #7")
+	PR   bool        // Ref is a pull request's head, which only checking out its branch brings HEAD to
+	Sync prhost.Sync // Known is false without a remote (no upstream): not drifted
 }
 
 // Drifted reports whether HEAD and the remote are on different commits (HEAD
@@ -119,11 +123,11 @@ func (d HeadDrift) text() msg.Msg {
 // is that too while the pull request's branch is the one checked out (so a
 // push shows at once), and otherwise the pull request's head commit. A branch
 // without an upstream has no remote to differ from.
-func headDriftOf(root string, pr *PrInfo) HeadDrift {
+func headDriftOf(root string, pr *prhost.Info) HeadDrift {
 	if pr != nil {
 		cur, _ := trust.Run(root, nil, "git", "rev-parse", "--abbrev-ref", "HEAD")
 		if strings.TrimSpace(string(cur)) != pr.HeadRefName {
-			return HeadDrift{Ref: fmt.Sprintf("PR #%d", pr.Number), PR: true, Sync: SyncWith(root, pr.HeadRefOid)}
+			return HeadDrift{Ref: fmt.Sprintf("PR #%d", pr.Number), PR: true, Sync: prhost.SyncWith(root, pr.HeadRefOid)}
 		}
 	}
 	out, err := trust.Run(root, nil, "git", "rev-parse", "--abbrev-ref", "@{upstream}")
@@ -131,7 +135,7 @@ func headDriftOf(root string, pr *PrInfo) HeadDrift {
 		return HeadDrift{}
 	}
 	ref := strings.TrimSpace(string(out))
-	return HeadDrift{Ref: ref, Sync: SyncWith(root, ref)}
+	return HeadDrift{Ref: ref, Sync: prhost.SyncWith(root, ref)}
 }
 
 // DriftSides tells which sides of diff mode are HEAD while HEAD has drifted
@@ -165,7 +169,7 @@ type ChangesLoadedMsg struct {
 	right    string
 	head     string
 	rev      string
-	pr       *PrInfo
+	pr       *prhost.Info
 	files    []*diff.File
 	stale    map[string]bool
 	staleAll bool
@@ -183,14 +187,14 @@ type PrFoundMsg struct {
 	Num     int
 	Refresh bool
 	Right   string
-	Pr      *PrInfo
+	Pr      *prhost.Info
 	err     error
 }
 
 // branchPRsMsg reports the open pull requests of the current branch.
 type branchPRsMsg struct {
 	seq   int
-	prs   []prSummary
+	prs   []prhost.Summary
 	err   error
 	right string // the right side to open the pull request with
 	quiet bool   // the branch having none is only told
@@ -250,7 +254,7 @@ func (a *Core) ReloadChanges() []Effect {
 
 // LoadChanges lists the files of the working tree changed against base (or
 // the pull request pr), for the diff mode of generation gen.
-func LoadChanges(gen int, root, base string, pr *PrInfo) Event {
+func LoadChanges(gen int, root, base string, pr *prhost.Info) Event {
 	return LoadSides(gen, root, base, RightWork, pr)
 }
 
@@ -258,7 +262,7 @@ func LoadChanges(gen int, root, base string, pr *PrInfo) Event {
 // request pr) to right (the working tree, or HEAD), for the diff mode of
 // generation gen. Files git does not track are changes of the working tree
 // only.
-func LoadSides(gen int, root, base, right string, pr *PrInfo) Event {
+func LoadSides(gen int, root, base, right string, pr *prhost.Info) Event {
 	m := ChangesLoadedMsg{gen: gen, base: base, right: right}
 	m.rev = emptyTree
 	if out, err := trust.Run(root, nil, "git", "rev-parse", "--verify", "-q", "HEAD"); err == nil {
@@ -660,13 +664,13 @@ func (a *Core) ToggleGitDiff() []Effect {
 
 // ShowDiff opens the diff mode of the working tree against base (or the pull
 // request pr).
-func (a *Core) ShowDiff(base string, pr *PrInfo) []Effect {
+func (a *Core) ShowDiff(base string, pr *prhost.Info) []Effect {
 	return a.showSides(base, RightWork, pr)
 }
 
 // showSides opens the diff mode of right (RightWork or RightHead) against
 // base (or the pull request pr).
-func (a *Core) showSides(base, right string, pr *PrInfo) []Effect {
+func (a *Core) showSides(base, right string, pr *prhost.Info) []Effect {
 	a.Gd.PrSeq++
 	a.Gd.On = true
 	a.Card = nil
@@ -709,7 +713,7 @@ func (a *Core) branchPR(right string, quiet bool) []Effect {
 	a.Gd.PrSeq++
 	root, seq, branch := a.Root, a.Gd.PrSeq, a.Branch
 	return async(func() Event {
-		prs, err := branchPRs(root, branch)
+		prs, err := prhost.OfBranch(root, branch)
 		return branchPRsMsg{seq: seq, prs: prs, err: err, right: right, quiet: quiet}
 	})
 }
@@ -747,7 +751,7 @@ func (a *Core) lookupPR(num int, refresh bool, right string) []Effect {
 	a.Gd.PrSeq++
 	root, seq := a.Root, a.Gd.PrSeq
 	return async(func() Event {
-		pr, err := viewPR(root, num)
+		pr, err := prhost.View(root, num)
 		return PrFoundMsg{Seq: seq, Num: num, Refresh: refresh, Right: right, Pr: pr, err: err}
 	})
 }
@@ -800,13 +804,13 @@ func (a *Core) HandlePRFound(m PrFoundMsg) []Effect {
 
 // openPR compares right (RightWork or RightHead) with the base of pr, whose
 // branch is checked out, and loads its review.
-func (a *Core) openPR(pr *PrInfo, right string) []Effect {
+func (a *Core) openPR(pr *prhost.Info, right string) []Effect {
 	return Batch(a.showSides(BasePR, normRight(right), pr), a.loadReview())
 }
 
 // switchToPR checks out the branch of pr with `gh pr checkout`, first asking
 // to stash uncommitted changes, then opens it.
-func (a *Core) switchToPR(pr *PrInfo, right string) []Effect {
+func (a *Core) switchToPR(pr *prhost.Info, right string) []Effect {
 	if a.gitRestricted() {
 		a.Fail(msg.Err("gd.untrustedswitch", pr.Number))
 		return nil
@@ -834,14 +838,14 @@ func (a *Core) switchToPR(pr *PrInfo, right string) []Effect {
 // PrCheckedOutMsg reports the end of switching to a pull request's branch.
 type PrCheckedOutMsg struct {
 	seq   int
-	pr    *PrInfo
+	pr    *prhost.Info
 	right string
 	Err   error
 }
 
 // CheckoutPR checks out the branch of pr, stashing the changes first when stash
 // is set, to open it with right as the right side.
-func (a *Core) CheckoutPR(pr *PrInfo, stash bool, right string) []Effect {
+func (a *Core) CheckoutPR(pr *prhost.Info, stash bool, right string) []Effect {
 	if a.gitRestricted() {
 		// neither the stash nor the checkout would run
 		a.Fail(msg.Err("gd.untrustedswitch", pr.Number))
@@ -862,7 +866,7 @@ func (a *Core) CheckoutPR(pr *PrInfo, stash bool, right string) []Effect {
 				return PrCheckedOutMsg{seq: seq, pr: pr, right: right, Err: err}
 			}
 		}
-		err := checkoutPR(root, pr)
+		err := prhost.Checkout(root, pr)
 		if err != nil && stash {
 			// put the changes back where they were, if still there
 			popped := false
@@ -1123,7 +1127,7 @@ func (a *Core) FitChanges(body int) {
 // CompareBase is the branch checked out, the pull request whose base is the
 // left side of diff mode (nil when the left side is HEAD) and the right side
 // (RightWork or RightHead).
-func (a *Core) CompareBase() (branch string, pr *PrInfo, right string) {
+func (a *Core) CompareBase() (branch string, pr *prhost.Info, right string) {
 	if a.Gd.Base == BasePR {
 		pr = a.Gd.Pr
 	}
@@ -1761,4 +1765,64 @@ func (a *Core) focusChangesList() []Effect {
 	}
 	a.SetSide(true)
 	return a.SetFocus(FocusChanges)
+}
+
+type prListMsg struct {
+	prs   []prhost.Summary
+	right string // the right side to open the pull request picked with
+	err   error
+}
+
+func listPRs(root, right string) []Effect {
+	return async(func() Event {
+		prs, err := prhost.List(root)
+		return prListMsg{prs: prs, right: right, err: err}
+	})
+}
+
+// untrackedFile returns the diff of an untracked file: every line added.
+func untrackedFile(abs, rel string) *diff.File {
+	f := &diff.File{NewPath: rel, Status: "added"}
+	// a symlink is not followed: git keeps the path it points to as its content
+	st, err := os.Lstat(abs)
+	if err != nil || st.IsDir() {
+		return nil
+	}
+	var data []byte
+	switch {
+	case st.Mode()&os.ModeSymlink != 0:
+		target, err := os.Readlink(abs)
+		if err != nil {
+			return nil
+		}
+		data = []byte(target)
+	case !st.Mode().IsRegular():
+		return nil
+	default:
+		const limit = 1 << 20
+		if st.Size() > limit {
+			f.Status = "binary"
+			return f
+		}
+		b, ok := regular.Read(abs, limit)
+		if !ok {
+			// it grew past the limit, or is no longer a regular file
+			f.Status = "binary"
+			return f
+		}
+		data = b
+	}
+	if bytes.IndexByte(data, 0) >= 0 {
+		f.Status = "binary"
+		return f
+	}
+	text := strings.TrimSuffix(string(data), "\n")
+	lines := strings.Split(text, "\n")
+	h := diff.Hunk{Header: fmt.Sprintf("@@ -0,0 +1,%d @@", len(lines))}
+	for i, l := range lines {
+		h.Lines = append(h.Lines, diff.Line{Kind: diff.Add, Text: l, NewNo: i + 1})
+	}
+	f.Hunks = []diff.Hunk{h}
+	f.Added = len(lines)
+	return f
 }

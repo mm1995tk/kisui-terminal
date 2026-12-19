@@ -9,6 +9,7 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/diff"
+	"github.com/mm1995tk/shijimi-editor/core/internal/prhost"
 	"github.com/mm1995tk/shijimi-editor/core/internal/prline"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
@@ -25,11 +26,11 @@ import (
 
 // prReview is the review state of the pull request shown.
 type prReview struct {
-	num     int         // the pull request this state belongs to
-	Threads []*PrThread // from GitHub
-	Pending []*PrThread // written here, sent with the review
+	num     int              // the pull request this state belongs to
+	Threads []*prhost.Thread // from GitHub
+	Pending []*prhost.Thread // written here, sent with the review
 	Viewed  map[string]bool
-	Sync    PrSync
+	Sync    prhost.Sync
 	seq     int // bumped on every load; older answers are dropped
 }
 
@@ -59,8 +60,8 @@ func (a *Core) handleConfirmKey(key string) []Effect {
 type prReviewMsg struct {
 	seq  int
 	num  int
-	sync PrSync
-	data prReviewData
+	sync prhost.Sync
+	data prhost.Review
 	err  error
 }
 
@@ -76,12 +77,12 @@ func (a *Core) loadReview() []Effect {
 	root, seq, fetch := a.Root, a.Gd.Rv.seq, !a.gitRestricted()
 	return async(func() Event {
 		if fetch {
-			fetchPR(root, pr)
+			prhost.Fetch(root, pr)
 		}
-		m := prReviewMsg{seq: seq, num: pr.Number, sync: SyncWith(root, pr.HeadRefOid)}
+		m := prReviewMsg{seq: seq, num: pr.Number, sync: prhost.SyncWith(root, pr.HeadRefOid)}
 		m.sync.NotFetched = !fetch
 		if pr.ID != "" {
-			m.data, m.err = loadReview(root, pr)
+			m.data, m.err = prhost.LoadReview(root, pr)
 		}
 		return m
 	})
@@ -96,7 +97,7 @@ func (a *Core) handlePRReview(m prReviewMsg) []Effect {
 	if m.err != nil {
 		a.Fail(m.err)
 	} else {
-		rv.Threads, rv.Viewed = m.data.threads, m.data.viewed
+		rv.Threads, rv.Viewed = m.data.Threads, m.data.Viewed
 		if c := a.Card; c != nil && !c.Thread.Pending {
 			a.Card = nil
 			for _, t := range rv.Threads {
@@ -131,9 +132,9 @@ func (a *Core) IsStale(p string) bool {
 }
 
 // threadsIn returns the threads of file p, sent ones first.
-func (rv *prReview) threadsIn(p string) []*PrThread {
-	var out []*PrThread
-	for _, ts := range [][]*PrThread{rv.Threads, rv.Pending} {
+func (rv *prReview) threadsIn(p string) []*prhost.Thread {
+	var out []*prhost.Thread
+	for _, ts := range [][]*prhost.Thread{rv.Threads, rv.Pending} {
 		for _, t := range ts {
 			if t.Path == p {
 				out = append(out, t)
@@ -145,10 +146,10 @@ func (rv *prReview) threadsIn(p string) []*PrThread {
 
 // MarkedAt returns the threads of file p whose mark is shown at one of
 // lines, each a line of one side of the diff.
-func (rv *prReview) MarkedAt(p string, lines ...prline.Range) []*PrThread {
-	var out []*PrThread
+func (rv *prReview) MarkedAt(p string, lines ...prline.Range) []*prhost.Thread {
+	var out []*prhost.Thread
 	for _, t := range rv.threadsIn(p) {
-		if slices.ContainsFunc(lines, t.markAt) {
+		if slices.ContainsFunc(lines, t.MarkAt) {
 			out = append(out, t)
 		}
 	}
@@ -156,8 +157,8 @@ func (rv *prReview) MarkedAt(p string, lines ...prline.Range) []*PrThread {
 }
 
 // fileThreads returns the comments on file p as a whole.
-func (rv *prReview) fileThreads(p string) []*PrThread {
-	var out []*PrThread
+func (rv *prReview) fileThreads(p string) []*prhost.Thread {
+	var out []*prhost.Thread
 	for _, t := range rv.threadsIn(p) {
 		if t.File {
 			out = append(out, t)
@@ -251,13 +252,13 @@ func (a *Core) commentLines() []Effect {
 		}
 		return nil
 	}
-	if a.Gd.Pr.Host == hostForgejo && !at.Single() {
+	if a.Gd.Pr.Host == prhost.Forgejo && !at.Single() {
 		a.Fail(msg.Err("fj.norange"))
 		return nil
 	}
-	th := &PrThread{Path: p, Lines: at, Pending: true}
+	th := &prhost.Thread{Path: p, Lines: at, Pending: true}
 	return a.Compose(msg.T("rv.commentlabel").Add(linesOf(p, at)), "", a.suggestFrom(p, th), func(body string) []Effect {
-		th.Comments = []PrComment{{Author: a.text(msg.T("rv.you")), Body: body, Created: time.Now()}}
+		th.Comments = []prhost.Comment{{Author: a.text(msg.T("rv.you")), Body: body, Created: time.Now()}}
 		a.Gd.Rv.Pending = append(a.Gd.Rv.Pending, th)
 		a.InfoText(msg.T("rv.commentadded"))
 		return nil
@@ -286,13 +287,13 @@ func (a *Core) commentFile() []Effect {
 		a.Fail(err)
 		return nil
 	}
-	if a.Gd.Pr != nil && a.Gd.Pr.Host == hostForgejo {
+	if a.Gd.Pr != nil && a.Gd.Pr.Host == prhost.Forgejo {
 		a.Fail(msg.Err("fj.nofile"))
 		return nil
 	}
 	return a.Compose(msg.T("rv.filecommentlabel").Add(p), "", nil, func(body string) []Effect {
-		a.Gd.Rv.Pending = append(a.Gd.Rv.Pending, &PrThread{Path: p, Lines: prline.None(prline.Head), File: true, Pending: true,
-			Comments: []PrComment{{Author: a.text(msg.T("rv.you")), Body: body, Created: time.Now()}}})
+		a.Gd.Rv.Pending = append(a.Gd.Rv.Pending, &prhost.Thread{Path: p, Lines: prline.None(prline.Head), File: true, Pending: true,
+			Comments: []prhost.Comment{{Author: a.text(msg.T("rv.you")), Body: body, Created: time.Now()}}})
 		a.InfoText(msg.T("rv.filecommentadded"))
 		return nil
 	})
@@ -333,7 +334,7 @@ func (a *Core) openThread() []Effect {
 }
 
 // threadWhere names what a thread is about: "右 99 行目", "ファイル", ….
-func threadWhere(t *PrThread) msg.Msg {
+func threadWhere(t *prhost.Thread) msg.Msg {
 	side := msg.T("rv.right")
 	if t.Lines.Side() == prline.Base {
 		side = msg.T("rv.left")
@@ -350,7 +351,7 @@ func threadWhere(t *PrThread) msg.Msg {
 	return msg.T("rv.line", side, last)
 }
 
-func threadState(t *PrThread) msg.Msg {
+func threadState(t *prhost.Thread) msg.Msg {
 	switch {
 	case t.Pending:
 		return msg.T("rv.unsent")
@@ -379,7 +380,9 @@ func (a *Core) toggleViewed() []Effect {
 	}
 	v := !a.Gd.Rv.Viewed[p]
 	root, pr := a.Root, a.Gd.Pr
-	return async(func() Event { return viewedMsg{num: pr.Number, path: p, viewed: v, err: setViewed(root, pr, p, v)} })
+	return async(func() Event {
+		return viewedMsg{num: pr.Number, path: p, viewed: v, err: prhost.SetViewed(root, pr, p, v)}
+	})
 }
 
 func (a *Core) handleViewed(m viewedMsg) {
@@ -395,10 +398,10 @@ func (a *Core) handleViewed(m viewedMsg) {
 	}
 	a.Gd.Rv.Viewed[m.path] = m.viewed
 	switch {
-	case m.viewed && a.Gd.Pr.Host == hostGitLab:
+	case m.viewed && a.Gd.Pr.Host == prhost.GitLab:
 		// the mark is the editor's own there
 		a.Info("rv.viewedon.local", m.path)
-	case m.viewed && a.Gd.Pr.Host == hostForgejo:
+	case m.viewed && a.Gd.Pr.Host == prhost.Forgejo:
 		a.Info("rv.viewedon.local.fj", m.path)
 	case m.viewed:
 		a.Info("rv.viewedon", m.path)
@@ -414,7 +417,7 @@ func (a *Core) handleViewed(m viewedMsg) {
 type reviewSentMsg struct {
 	num  int     // the pull request it was sent to
 	done msg.Msg // message on success
-	sent []*PrThread
+	sent []*prhost.Thread
 	err  error
 }
 
@@ -434,7 +437,7 @@ func (a *Core) startSubmit(event string) []Effect {
 			return nil
 		}
 		a.InfoText(msg.T("rv.submitting"))
-		root, pr, threads := a.Root, a.Gd.Pr, append([]*PrThread(nil), a.Gd.Rv.Pending...)
+		root, pr, threads := a.Root, a.Gd.Pr, append([]*prhost.Thread(nil), a.Gd.Rv.Pending...)
 		return async(func() Event { return sendReview(root, pr, event, body, threads) })
 	})
 	a.Composer.empty = true
@@ -444,10 +447,10 @@ func (a *Core) startSubmit(event string) []Effect {
 // sendReview sends the review and gives the message of its end. A review
 // that went out, but not as event asked (reviewSentBut), is a sent one: the
 // host's words are shown in place of the usual ones.
-func sendReview(root string, pr *PrInfo, event, body string, threads []*PrThread) reviewSentMsg {
+func sendReview(root string, pr *prhost.Info, event, body string, threads []*prhost.Thread) reviewSentMsg {
 	m := reviewSentMsg{num: pr.Number, done: msg.T("rv.submitted", eventNames()[event]), sent: threads}
-	m.err = submitReview(root, pr, event, body, threads)
-	if but, ok := errors.AsType[*reviewSentBut](m.err); ok {
+	m.err = prhost.Submit(root, pr, event, body, threads)
+	if but, ok := errors.AsType[*prhost.SentBut](m.err); ok {
 		m.done, m.err = but.Msg, nil
 	}
 	return m
@@ -459,7 +462,7 @@ func (a *Core) handleReviewSent(m reviewSentMsg) []Effect {
 		return nil
 	}
 	if m.num == a.Gd.Rv.num && len(m.sent) > 0 {
-		var keep []*PrThread
+		var keep []*prhost.Thread
 		for _, t := range a.Gd.Rv.Pending {
 			sent := false
 			for _, s := range m.sent {
@@ -528,7 +531,7 @@ func (dv *DiffView) rowInHunk(side prline.Side, row int) bool {
 
 // PrCard is a thread shown like a hover popup. It takes the keys while open.
 type PrCard struct {
-	Thread    *PrThread
+	Thread    *prhost.Thread
 	Path      string
 	scroll    int
 	ByPointer bool      // opened by resting the pointer: it takes no keys, like a hover
@@ -676,7 +679,7 @@ func (a *Core) cardReply() []Effect {
 		a.InfoText(msg.T("rv.replying"))
 		root, pr, id := a.Root, a.Gd.Pr, t.ID
 		return async(func() Event {
-			return reviewSentMsg{num: pr.Number, done: msg.T("rv.replied"), err: replyThread(root, pr, id, body)}
+			return reviewSentMsg{num: pr.Number, done: msg.T("rv.replied"), err: prhost.Reply(root, pr, id, body)}
 		})
 	})
 }
@@ -705,7 +708,7 @@ func (a *Core) cardResolve() []Effect {
 	}
 	pr := a.Gd.Pr
 	return async(func() Event {
-		return reviewSentMsg{num: pr.Number, done: done, err: resolveThread(root, pr, id, resolve)}
+		return reviewSentMsg{num: pr.Number, done: done, err: prhost.Resolve(root, pr, id, resolve)}
 	})
 }
 
@@ -732,7 +735,7 @@ func (a *Core) gotoThread(c *PrCard) []Effect {
 // working tree may differ from): the lines t is on. nil is none: a suggestion
 // replaces lines of the head commit, so a thread on the base, on a file or on
 // no line takes none.
-func (a *Core) suggestFrom(p string, t *PrThread) []string {
+func (a *Core) suggestFrom(p string, t *prhost.Thread) []string {
 	first, last, ok := t.Lines.On(prline.Head)
 	if t.File || !ok {
 		return nil
@@ -753,7 +756,7 @@ func (a *Core) suggestFrom(p string, t *PrThread) []string {
 
 // suggestion returns the lines of the last ```suggestion block in the
 // thread, or nil.
-func suggestion(t *PrThread) []string {
+func suggestion(t *prhost.Thread) []string {
 	// a suggestion replaces lines of the head commit
 	if _, _, ok := t.Lines.On(prline.Head); t.File || t.Outdated || !ok {
 		return nil

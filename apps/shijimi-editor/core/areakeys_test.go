@@ -4,6 +4,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/mm1995tk/shijimi-editor/core/internal/prhost"
 	"github.com/mm1995tk/shijimi-editor/core/internal/prline"
 )
 
@@ -148,8 +149,8 @@ func TestProposalKeyHelp(t *testing.T) {
 // comment, resolve or reopen a thread on GitHub.
 func TestCardKeyHelp(t *testing.T) {
 	a, _ := prApp(t)
-	th := &PrThread{ID: "T", Path: "a.txt", Lines: prline.Line(prline.Head, 10), Comments: []PrComment{{Author: "r", Body: "x"}}}
-	a.Gd.Rv.Threads = []*PrThread{th}
+	th := &prhost.Thread{ID: "T", Path: "a.txt", Lines: prline.Line(prline.Head, 10), Comments: []prhost.Comment{{Author: "r", Body: "x"}}}
+	a.Gd.Rv.Threads = []*prhost.Thread{th}
 	a.Card = &PrCard{Thread: th, Path: "a.txt"}
 	checkHelp(t, a, AreaCard)
 	if a.Card == nil {

@@ -1,4 +1,4 @@
-package core
+package prhost
 
 import (
 	"encoding/json"
@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/prhost/glabfake"
 	"github.com/mm1995tk/shijimi-editor/core/internal/prline"
 	"github.com/mm1995tk/shijimi-editor/core/internal/trust"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
@@ -24,22 +24,22 @@ func TestForgejoHostKind(t *testing.T) {
 	for host, want := range map[string]string{
 		"codeberg.org":          hostGitHub, // the user says otherwise
 		"gitea.com":             hostGitea,
-		"git.example.com":       hostForgejo,
+		"git.example.com":       Forgejo,
 		"code.example.com":      hostGitea,
-		"fj-work":               hostForgejo, // an alias, named by the user
-		"forgejo.example.com":   hostGitHub,  // a name that looks like Forgejo is not enough
+		"fj-work":               Forgejo,    // an alias, named by the user
+		"forgejo.example.com":   hostGitHub, // a name that looks like Forgejo is not enough
 		"gitea.example.com":     hostGitHub,
 		"codeberg.org.evil.com": hostGitHub,
 		"codeberg.page":         hostGitHub,
 		"github.com":            hostGitHub,
-		"gitlab.com":            hostGitLab,
+		"gitlab.com":            GitLab,
 		"":                      hostGitHub,
 	} {
 		if got := prHostKind(host, named); got != want {
 			t.Errorf("prHostKind(%q) = %q, want %q", host, got, want)
 		}
 	}
-	if got := prHostKind("codeberg.org", nil); got != hostForgejo {
+	if got := prHostKind("codeberg.org", nil); got != Forgejo {
 		t.Errorf("codeberg.org = %q", got)
 	}
 }
@@ -53,9 +53,9 @@ func TestForgejoHostOfFolder(t *testing.T) {
 		case githubHost:
 			return hostGitHub
 		case gitlabHost:
-			return hostGitLab
+			return GitLab
 		case forgejoHost:
-			return hostForgejo
+			return Forgejo
 		}
 		return "?"
 	}
@@ -69,35 +69,35 @@ func TestForgejoHostOfFolder(t *testing.T) {
 		"git@github.example-corp.com:team/app.git": hostGitHub,
 		"work:o/r.git":                          hostGitHub,
 		"/srv/git/r.git":                        hostGitHub,
-		"https://gitlab.com/group/r.git":        hostGitLab,
-		"https://gl.example.com/group/r.git":    hostGitLab,
-		"https://codeberg.org/o/r.git":          hostForgejo,
-		"git@codeberg.org:o/r.git":              hostForgejo,
-		"ssh://git@codeberg.org/o/r.git":        hostForgejo,
-		"https://gitea.com/o/r.git":             hostForgejo,
-		"ssh://git@git.example.com:2222/o/r":    hostForgejo,
-		"https://code.example.com/o/r.git":      hostForgejo,
+		"https://gitlab.com/group/r.git":        GitLab,
+		"https://gl.example.com/group/r.git":    GitLab,
+		"https://codeberg.org/o/r.git":          Forgejo,
+		"git@codeberg.org:o/r.git":              Forgejo,
+		"ssh://git@codeberg.org/o/r.git":        Forgejo,
+		"https://gitea.com/o/r.git":             Forgejo,
+		"ssh://git@git.example.com:2222/o/r":    Forgejo,
+		"https://code.example.com/o/r.git":      Forgejo,
 		"https://forgejo.example.com/o/r.git":   hostGitHub, // nobody named it
 		"https://example.com/codeberg.org/o/r":  hostGitHub,
 		"https://codeberg.org.example.com/o/r":  hostGitHub,
-		"https://user@Codeberg.org:443/o/r.git": hostForgejo,
+		"https://user@Codeberg.org:443/o/r.git": Forgejo,
 	} {
-		if got := kind(repoWithOrigin(t, url)); got != want {
+		if got := kind(glabfake.Repo(t, url)); got != want {
 			t.Errorf("origin %q is on %s, want %s", url, got, want)
 		}
 	}
 	// only origin counts
-	root := repoWithOrigin(t, "https://github.com/o/r.git")
+	root := glabfake.Repo(t, "https://github.com/o/r.git")
 	glGit(t, root, "remote", "add", "upstream", "https://codeberg.org/o/r.git")
 	if got := kind(root); got != hostGitHub {
 		t.Errorf("another remote on Codeberg made the folder %s", got)
 	}
 	// a folder that is not trusted is read the same way
 	untrusted(t)
-	root = repoWithOrigin(t, "https://codeberg.org/o/r.git")
+	root = glabfake.Repo(t, "https://codeberg.org/o/r.git")
 	trust.Restrict(root, trust.Full)
 	defer trust.Restrict(root, trust.Off)
-	if got := kind(root); got != hostForgejo {
+	if got := kind(root); got != Forgejo {
 		t.Errorf("a folder that is not trusted is on %s", got)
 	}
 }
@@ -116,13 +116,13 @@ func TestRestrictedTea(t *testing.T) {
 		}
 	}
 	untrusted(t)
-	root := repoWithOrigin(t, "https://codeberg.org/o/r.git")
+	root := glabfake.Repo(t, "https://codeberg.org/o/r.git")
 	trust.Restrict(root, trust.Guard)
 	defer trust.Restrict(root, trust.Off)
 	calls := fakeTea(t, func(method, endpoint, _ string) teaAnswer {
 		return teaAnswer{body: fjPullJSON(7, "feature", fjHeadSha, 1, 1)}
 	})
-	if err := checkoutPR(root, &PrInfo{ID: "7", Number: 7}); !errors.Is(err, trust.ErrRestricted) {
+	if err := Checkout(root, &Info{ID: "7", Number: 7}); !errors.Is(err, trust.ErrRestricted) {
 		t.Errorf("the checkout in a folder that is not trusted: err = %v", err)
 	}
 	checkTea(t, "restricted checkout", calls, "GET repos/{owner}/{repo}/pulls/7")
@@ -240,7 +240,7 @@ func TestForgejoPullRequests(t *testing.T) {
 		}
 		return teaAnswer{body: one}
 	})
-	root := repoWithOrigin(t, "https://codeberg.org/o/r.git")
+	root := glabfake.Repo(t, "https://codeberg.org/o/r.git")
 	h := forgejoHost{root: root}
 
 	prs, err := h.listPRs()
@@ -262,7 +262,7 @@ func TestForgejoPullRequests(t *testing.T) {
 	}
 	checkTea(t, "branch name", calls, "GET "+fjPulls+"?state=open&head=feat%2Fa+b%26state%3Dall%7Bowner%7D%23x&limit=50&page=1")
 
-	want := PrInfo{ID: "7", Number: 7, Title: "t", URL: "https://codeberg.org/o/r/pulls/7", HeadRefOid: fjHeadSha, HeadRefName: "feature", BaseRefName: "main", State: "OPEN", IsDraft: true, Host: hostForgejo}
+	want := Info{ID: "7", Number: 7, Title: "t", URL: "https://codeberg.org/o/r/pulls/7", HeadRefOid: fjHeadSha, HeadRefName: "feature", BaseRefName: "main", State: "OPEN", IsDraft: true, Host: Forgejo}
 	want.Author.Login = "u"
 	pr, err := h.viewPR(7)
 	if err != nil || *pr != want {
@@ -305,7 +305,7 @@ func TestForgejoPullRequests(t *testing.T) {
 	}
 	// through the functions the rest of the editor calls, by the remote
 	fakeTea(t, func(string, string, string) teaAnswer { return teaAnswer{body: one} })
-	if pr, err := viewPR(root, 7); err != nil || pr.Host != hostForgejo {
+	if pr, err := View(root, 7); err != nil || pr.Host != Forgejo {
 		t.Errorf("viewPR in a folder on Codeberg = %+v, %v", pr, err)
 	}
 }
@@ -427,7 +427,7 @@ func TestForgejoErrors(t *testing.T) {
 // the two commits.
 func fjRepoWithHistory(t *testing.T) (root, first, head string) {
 	t.Helper()
-	root = repoWithOrigin(t, "https://codeberg.org/o/r.git")
+	root = glabfake.Repo(t, "https://codeberg.org/o/r.git")
 	os.WriteFile(filepath.Join(root, "a.txt"), []byte("one\ntwo\nthree\n"), 0o644)
 	glGit(t, root, "add", ".")
 	glGit(t, root, "commit", "-qm", "one")
@@ -482,8 +482,8 @@ func TestForgejoLoadReview(t *testing.T) {
 		}
 		return a
 	})
-	pr := &PrInfo{ID: "7", Number: 7, HeadRefOid: head, URL: "https://codeberg.org/o/r/pulls/7", Host: hostForgejo}
-	d, err := loadReview(root, pr)
+	pr := &Info{ID: "7", Number: 7, HeadRefOid: head, URL: "https://codeberg.org/o/r/pulls/7", Host: Forgejo}
+	d, err := LoadReview(root, pr)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -493,7 +493,7 @@ func TestForgejoLoadReview(t *testing.T) {
 		"GET "+fjPulls+"/7/reviews/4/comments",
 		"GET "+fjPulls+"/7/reviews/6/comments")
 	var got []string
-	for _, th := range d.threads {
+	for _, th := range d.Threads {
 		var who []string
 		for _, c := range th.Comments {
 			who = append(who, c.Author+"="+c.Body)
@@ -522,17 +522,17 @@ func TestForgejoLoadReview(t *testing.T) {
 		}
 		return fjList(`[{"id":7,"state":"COMMENT","commit_id":"` + head + `","comments_count":1}]`)
 	})
-	d, err = loadReview(root, pr)
-	if err != nil || len(d.threads) != 1 || !d.threads[0].Resolved || d.threads[0].Lines != prline.Lines(prline.Head, 2, 3) {
-		t.Errorf("a resolved range: %+v, %v", d.threads, err)
+	d, err = LoadReview(root, pr)
+	if err != nil || len(d.Threads) != 1 || !d.Threads[0].Resolved || d.Threads[0].Lines != prline.Lines(prline.Head, 2, 3) {
+		t.Errorf("a resolved range: %+v, %v", d.Threads, err)
 	}
 
 	// a failure of a request is the failure of the load
 	fakeTea(t, func(string, string, string) teaAnswer { return teaAnswer{status: 500, body: `{"message":"boom"}`} })
-	if _, err := loadReview(root, pr); err == nil || err.Error() != "Forgejo: boom" {
+	if _, err := LoadReview(root, pr); err == nil || err.Error() != "Forgejo: boom" {
 		t.Errorf("err = %v", err)
 	}
-	if _, err := loadReview(root, &PrInfo{ID: "x", Number: 0, Host: hostForgejo}); err == nil || msg.Of(err).Key != "fj.badpr" {
+	if _, err := LoadReview(root, &Info{ID: "x", Number: 0, Host: Forgejo}); err == nil || msg.Of(err).Key != "fj.badpr" {
 		t.Errorf("a pull request without a number: err = %v", err)
 	}
 }
@@ -543,7 +543,7 @@ func TestForgejoLoadReview(t *testing.T) {
 // changes five.
 func fjRepoWithPull(t *testing.T) (root, base, first, head string) {
 	t.Helper()
-	root = repoWithOrigin(t, "https://codeberg.org/o/r.git")
+	root = glabfake.Repo(t, "https://codeberg.org/o/r.git")
 	commit := func(text string) string {
 		os.WriteFile(filepath.Join(root, "a.txt"), []byte(text), 0o644)
 		glGit(t, root, "add", ".")
@@ -611,7 +611,7 @@ func TestForgejoThreadLines(t *testing.T) {
 		}
 		return a
 	})
-	pr := &PrInfo{ID: "7", Number: 7, HeadRefOid: head, BaseRefName: "main", URL: "https://codeberg.org/o/r/pulls/7", Host: hostForgejo}
+	pr := &Info{ID: "7", Number: 7, HeadRefOid: head, BaseRefName: "main", URL: "https://codeberg.org/o/r/pulls/7", Host: Forgejo}
 	want := []string{
 		"11:1:2:a.txt RIGHT 0-3 outdated=false",
 		"12:1:3:a.txt RIGHT 0-4 outdated=false",
@@ -631,12 +631,12 @@ func TestForgejoThreadLines(t *testing.T) {
 	}
 	check := func(name string, want []string) {
 		t.Helper()
-		d, err := loadReview(root, pr)
+		d, err := LoadReview(root, pr)
 		if err != nil {
 			t.Fatal(err)
 		}
 		var got []string
-		for _, th := range d.threads {
+		for _, th := range d.Threads {
 			side, start, line := sideLines(th)
 			got = append(got, fmt.Sprintf("%s %s %d-%d outdated=%v", th.ID, side, start, line, th.Outdated))
 		}
@@ -703,13 +703,13 @@ func TestForgejoBaseLineAfterTheBaseMoved(t *testing.T) {
 		}
 		return teaAnswer{status: 404}
 	})
-	pr := &PrInfo{ID: "7", Number: 7, HeadRefOid: head, BaseRefName: "main", URL: "https://codeberg.org/o/r/pulls/7", Host: hostForgejo}
-	d, err := loadReview(root, pr)
+	pr := &Info{ID: "7", Number: 7, HeadRefOid: head, BaseRefName: "main", URL: "https://codeberg.org/o/r/pulls/7", Host: Forgejo}
+	d, err := LoadReview(root, pr)
 	if err != nil {
 		t.Fatal(err)
 	}
 	var got []string
-	for _, th := range d.threads {
+	for _, th := range d.Threads {
 		side, start, line := sideLines(th)
 		got = append(got, fmt.Sprintf("%s %s %d-%d outdated=%v", th.ID, side, start, line, th.Outdated))
 	}
@@ -745,18 +745,18 @@ func TestForgejoReviewCommitIsNoOption(t *testing.T) {
 			}
 			return teaAnswer{status: 404}
 		})
-		pr := &PrInfo{ID: "7", Number: 7, HeadRefOid: head, BaseRefName: "main", URL: "https://codeberg.org/o/r/pulls/7", Host: hostForgejo}
-		d, err := loadReview(root, pr)
+		pr := &Info{ID: "7", Number: 7, HeadRefOid: head, BaseRefName: "main", URL: "https://codeberg.org/o/r/pulls/7", Host: Forgejo}
+		d, err := LoadReview(root, pr)
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, th := range d.threads {
+		for _, th := range d.Threads {
 			if !th.Outdated || th.Lines.HasLine() {
 				t.Errorf("review at %q: thread %s is on %+v, outdated=%v; want on no line", commit, th.ID, th.Lines, th.Outdated)
 			}
 		}
-		if len(d.threads) != 2 {
-			t.Errorf("review at %q: %d threads, want 2", commit, len(d.threads))
+		if len(d.Threads) != 2 {
+			t.Errorf("review at %q: %d threads, want 2", commit, len(d.Threads))
 		}
 		if _, err := os.Stat(out); err == nil {
 			t.Fatalf("review at %q: git wrote %s", commit, out)
@@ -769,7 +769,7 @@ func TestForgejoReviewCommitIsNoOption(t *testing.T) {
 // before each commit, with its number.
 func fjRepoWithCommits(t *testing.T, before func(root string, i int), texts ...string) (root string, commits []string) {
 	t.Helper()
-	root = repoWithOrigin(t, "https://codeberg.org/o/r.git")
+	root = glabfake.Repo(t, "https://codeberg.org/o/r.git")
 	for i, text := range texts {
 		os.WriteFile(filepath.Join(root, "a.txt"), []byte(text), 0o644)
 		if before != nil {
@@ -847,7 +847,7 @@ func TestFollowInDiff(t *testing.T) {
 // A reply goes to the request Gitea has, and where that is missing, as a
 // comment on the review of the thread (Forgejo). Resolving is Gitea's only.
 func TestForgejoReplyAndResolve(t *testing.T) {
-	pr := &PrInfo{ID: "7", Number: 7, HeadRefOid: fjHeadSha, URL: "https://codeberg.org/o/r/pulls/7", Host: hostForgejo}
+	pr := &Info{ID: "7", Number: 7, HeadRefOid: fjHeadSha, URL: "https://codeberg.org/o/r/pulls/7", Host: Forgejo}
 	h := forgejoHost{root: t.TempDir()}
 	missing := map[string]int{}
 	calls := fakeTea(t, func(method, endpoint, _ string) teaAnswer {
@@ -926,13 +926,13 @@ func TestForgejoReplyAndResolve(t *testing.T) {
 // not move and that no review of the user waits unsent. What a failed
 // request left is deleted.
 func TestForgejoSubmitReview(t *testing.T) {
-	pr := &PrInfo{ID: "7", Number: 7, HeadRefOid: fjHeadSha, URL: "https://codeberg.org/o/r/pulls/7", Host: hostForgejo}
+	pr := &Info{ID: "7", Number: 7, HeadRefOid: fjHeadSha, URL: "https://codeberg.org/o/r/pulls/7", Host: Forgejo}
 	h := forgejoHost{root: t.TempDir()}
-	threads := []*PrThread{
-		{Path: "a.go", Lines: prline.Line(prline.Head, 3), Pending: true, Comments: []PrComment{{Body: "one"}}},
-		{Path: "dir/b c.go", Lines: prline.Lines(prline.Head, 10, 10), Pending: true, Comments: []PrComment{{Body: "two\n<x>"}}},
+	threads := []*Thread{
+		{Path: "a.go", Lines: prline.Line(prline.Head, 3), Pending: true, Comments: []Comment{{Body: "one"}}},
+		{Path: "dir/b c.go", Lines: prline.Lines(prline.Head, 10, 10), Pending: true, Comments: []Comment{{Body: "two\n<x>"}}},
 		// a line of the base goes as old_position
-		{Path: "a.go", Lines: prline.Line(prline.Base, 4), Pending: true, Comments: []PrComment{{Body: "base"}}},
+		{Path: "a.go", Lines: prline.Line(prline.Base, 4), Pending: true, Comments: []Comment{{Body: "base"}}},
 	}
 	head, reviews, post := fjHeadSha, `[]`, teaAnswer{body: `{"id":5,"state":"COMMENT"}`}
 	afterPost := ""
@@ -981,16 +981,16 @@ func TestForgejoSubmitReview(t *testing.T) {
 	// the server made it something else: sent, and said
 	post = teaAnswer{body: `{"id":5,"state":"COMMENT"}`}
 	err := h.submitReview(pr, "REQUEST_CHANGES", "b", nil)
-	if but, ok := errors.AsType[*reviewSentBut](err); !ok || but.Key != "fj.sentas" {
+	if but, ok := errors.AsType[*SentBut](err); !ok || but.Key != "fj.sentas" {
 		t.Errorf("a review sent as another: err = %v", err)
 	}
 	*calls = nil
 
 	// what Forgejo does not have is refused before anything is asked
-	if err := h.submitReview(pr, "COMMENT", "", []*PrThread{{Path: "a.go", File: true, Comments: []PrComment{{Body: "x"}}}}); err == nil || msg.Of(err).Key != "fj.nofile.pending" {
+	if err := h.submitReview(pr, "COMMENT", "", []*Thread{{Path: "a.go", File: true, Comments: []Comment{{Body: "x"}}}}); err == nil || msg.Of(err).Key != "fj.nofile.pending" {
 		t.Errorf("a comment on a file: err = %v", err)
 	}
-	if err := h.submitReview(pr, "COMMENT", "", []*PrThread{threads[0], {Path: "a.go", Lines: prline.Lines(prline.Head, 2, 4), Comments: []PrComment{{Body: "x"}}}}); err == nil || msg.Of(err).Key != "fj.norange.pending" {
+	if err := h.submitReview(pr, "COMMENT", "", []*Thread{threads[0], {Path: "a.go", Lines: prline.Lines(prline.Head, 2, 4), Comments: []Comment{{Body: "x"}}}}); err == nil || msg.Of(err).Key != "fj.norange.pending" {
 		t.Errorf("a comment on a range: err = %v", err)
 	}
 	if len(*calls) != 0 {
@@ -1078,7 +1078,7 @@ func TestForgejoSubmitReview(t *testing.T) {
 func fjOrigin(t *testing.T) (root, work string) {
 	t.Helper()
 	bare := filepath.Join(t.TempDir(), "origin.git")
-	work = repoWithOrigin(t, bare)
+	work = glabfake.Repo(t, bare)
 	glGit(t, work, "init", "-q", "--bare", bare)
 	glGit(t, work, "checkout", "-q", "-b", "main")
 	os.WriteFile(filepath.Join(work, "a.txt"), []byte("a\n"), 0o644)
@@ -1115,7 +1115,7 @@ func TestForgejoCheckout(t *testing.T) {
 	})
 	h := forgejoHost{root: root}
 	branch := func() string { return glGit(t, root, "rev-parse", "--abbrev-ref", "HEAD") }
-	checkout := func(n int) error { return h.checkoutPR(&PrInfo{ID: fmt.Sprint(n), Number: n}) }
+	checkout := func(n int) error { return h.checkoutPR(&Info{ID: fmt.Sprint(n), Number: n}) }
 
 	// the branch of the repository, followed
 	if err := checkout(7); err != nil {
@@ -1177,7 +1177,7 @@ func TestForgejoCheckout(t *testing.T) {
 	glGit(t, work, "commit", "-q", "--allow-empty", "-m", "again")
 	glGit(t, work, "push", "-q", "origin", "fork:refs/pull/8/head")
 	now := glGit(t, work, "rev-parse", "fork")
-	h.fetchPR(&PrInfo{Number: 8, BaseRefName: "main"})
+	h.fetchPR(&Info{Number: 8, BaseRefName: "main"})
 	if got := glGit(t, root, "cat-file", "-t", now); got != "commit" {
 		t.Errorf("the head of the pull request after the fetch: %s", got)
 	}
@@ -1188,54 +1188,17 @@ func TestForgejoViewed(t *testing.T) {
 	prSettingsFor(t, nil, t.TempDir())
 	fakeTea(t, func(string, string, string) teaAnswer { return fjList(`[]`) })
 	root, _, head := fjRepoWithHistory(t)
-	pr := &PrInfo{ID: "7", Number: 7, HeadRefOid: head, URL: "https://codeberg.org/o/r/pulls/7", Host: hostForgejo}
-	if err := setViewed(root, pr, "a.txt", true); err != nil {
+	pr := &Info{ID: "7", Number: 7, HeadRefOid: head, URL: "https://codeberg.org/o/r/pulls/7", Host: Forgejo}
+	if err := SetViewed(root, pr, "a.txt", true); err != nil {
 		t.Fatal(err)
 	}
-	if d, err := loadReview(root, pr); err != nil || !d.viewed["a.txt"] {
-		t.Errorf("viewed = %v, %v", d.viewed, err)
+	if d, err := LoadReview(root, pr); err != nil || !d.Viewed["a.txt"] {
+		t.Errorf("viewed = %v, %v", d.Viewed, err)
 	}
-	if err := setViewed(root, pr, "a.txt", false); err != nil {
+	if err := SetViewed(root, pr, "a.txt", false); err != nil {
 		t.Fatal(err)
 	}
-	if d, err := loadReview(root, pr); err != nil || d.viewed["a.txt"] {
-		t.Errorf("viewed after the mark was taken away = %v, %v", d.viewed, err)
-	}
-}
-
-// With a pull request of Forgejo shown, what Forgejo does not have is said
-// when the comment is started, and the words do not name GitHub or GitLab.
-// On GitHub the same keys work as before.
-func TestForgejoLimitsInTheEditor(t *testing.T) {
-	for _, host := range []string{"", hostForgejo} {
-		a, _ := prApp(t)
-		a.Gd.Pr.Host = host
-		forgejo := host == hostForgejo
-		// a line
-		a.CurText().Buf.Cur = buffer.Pos{Row: 9}
-		a.ReviewKey("c")
-		if a.Composer == nil {
-			t.Fatalf("host %q: no comment on a line (%s)", host, tt(a.Msg))
-		}
-		a.Composer = nil
-		// a range of lines
-		a.CurText().Buf.Anchor = &buffer.Pos{Row: 8}
-		a.CurText().Buf.Cur = buffer.Pos{Row: 9, Col: 1}
-		a.ReviewKey("c")
-		if refused := a.Composer == nil && a.Msg.Key == "fj.norange"; refused != forgejo {
-			t.Errorf("host %q: a comment on a range: composer=%v msg=%s", host, a.Composer != nil, tt(a.Msg))
-		}
-		a.Composer, a.CurText().Buf.Anchor = nil, nil
-		// a whole file
-		a.ReviewKey("C")
-		if refused := a.Composer == nil && a.Msg.Key == "fj.nofile"; refused != forgejo {
-			t.Errorf("host %q: a comment on a file: composer=%v msg=%s", host, a.Composer != nil, tt(a.Msg))
-		}
-		a.Composer = nil
-		// the mark is said to be kept here
-		a.handleViewed(viewedMsg{num: 7, path: "a.txt", viewed: true})
-		if want := map[bool]string{true: "rv.viewedon.local.fj", false: "rv.viewedon"}[forgejo]; a.Msg.Key != want {
-			t.Errorf("host %q: viewed says %s, want %s", host, a.Msg.Key, want)
-		}
+	if d, err := LoadReview(root, pr); err != nil || d.Viewed["a.txt"] {
+		t.Errorf("viewed after the mark was taken away = %v, %v", d.Viewed, err)
 	}
 }
