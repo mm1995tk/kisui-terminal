@@ -285,6 +285,8 @@ fn show_main_window(app: &tauri::AppHandle) {
     if let Some(w) = app.get_window(caller::MAIN) {
         if !w.is_visible().unwrap_or(false) {
             let _ = w.show();
+            // macOS：クリップボードの履歴の Window を、隠したまま作っておく（#693。clipboard_popup.rs の `prepare`）
+            clipboard_popup::prepare(app);
         }
     }
 }
@@ -489,6 +491,18 @@ fn main() {
                 } else {
                     // Detached Window が閉じたら、忘れて Main Window の画面に知らせる
                     detached_window::on_destroyed(app, label);
+                }
+            }
+            // macOS：起動時に kisui-terminal が前にいなくて、クリップボードの履歴の Window を作っておけなかったときは、
+            // メイン Window にフォーカスが来た（kisui-terminal が前に出た）ときに作る（#693。clipboard_popup.rs の `prepare`）
+            if let RunEvent::WindowEvent {
+                label,
+                event: WindowEvent::Focused(true),
+                ..
+            } = &event
+            {
+                if label == caller::MAIN {
+                    clipboard_popup::prepare(app);
                 }
             }
             // Terminal tab を持つ Detached Window を利用者が閉じようとしたら、閉じるのを止めて、Main Window の画面に

@@ -5,7 +5,11 @@
 //! ここからは貼る操作を送らない（macOS のアクセシビリティの許可を要らないようにするため）。Esc は何もせずに隠す。
 //!
 //! - Window はメイン Window とは別の Window（ラベル `LABEL`）。中身はメイン Window と同じ画面（index.html）で、画面側は Window のラベルを見て
-//!   履歴だけを出す（ui/gui/src/ui/utilities/clipboard/page.tsx）。初めて開くときに作り、閉じても隠すだけで、次はそれを出し直す。
+//!   履歴だけを出す（ui/gui/src/ui/utilities/clipboard/page.tsx）。閉じても隠すだけで、次はそれを出し直す。
+//! - macOS では、Window を起動時に隠したまま作っておき（`prepare`）、全体のキーでは出すだけにする（#693）。wry は webview を
+//!   作るたびに、条件なしにアプリを前に出す（`NSApplication::activate`）。全体のキーで初めて出すときに作ると、その時
+//!   kisui-terminal が前に出て、出している間メイン Window がほかのアプリの上に出る。起動時なら kisui-terminal はもともと前にいる。
+//!   先に作れなかったとき（その時 kisui-terminal が前にいなかった、作るのに失敗した）は、従来どおり初めて出すときに作る。
 //! - macOS では、Window を NSPanel（NonactivatingPanel）にする（#196）。アプリを前に出さずにキーの Window になれるので、
 //!   全画面のアプリの Space から離れずにその上に出て（collectionBehavior の FullScreenAuxiliary と、高い window level）、
 //!   メイン Window も前に出ない。前のアプリは前にいたまま（こちらはアプリを前に出していない）なので、隠すだけで戻る。
@@ -48,6 +52,8 @@ pub struct Popup {
 struct Inner {
     /// 出してから、Window にフォーカスが来たか（来る前のフォーカスの外れでは隠さない）
     focused: bool,
+    /// 全体のキーを取れたか（取れなければ Window は出ないので、先に作らない）
+    armed: bool,
 }
 
 impl Popup {
@@ -74,6 +80,16 @@ impl Popup {
     fn closed(&self) {
         self.lock().focused = false;
     }
+
+    /// 全体のキーを取れた。
+    fn arm(&self) {
+        self.lock().armed = true;
+    }
+
+    /// 全体のキーを取れたか。
+    fn armed(&self) -> bool {
+        self.lock().armed
+    }
 }
 
 /// 全体のキー：Option+Space（macOS）・Alt+Space（Linux）。どちらも ALT の修飾。
@@ -93,12 +109,40 @@ pub fn start(app: &AppHandle) {
                 let _ = app.run_on_main_thread(move || show(&a));
             }
         });
-    if let Err(e) = res {
-        eprintln!("kisui-terminal: cannot register the global key for the clipboard history: {e}");
+    match res {
+        Ok(()) => app.state::<Popup>().arm(),
+        Err(e) => eprintln!(
+            "kisui-terminal: cannot register the global key for the clipboard history: {e}"
+        ),
     }
 }
 
+/// macOS：Window を、隠したまま先に作っておく（#693。理由はこのファイルの先頭）。メイン Window を見せたときと、メイン Window に
+/// フォーカスが来たときに呼ぶ（main.rs）。何度呼んでもよい（作ってあれば何もしない）。
+///
+/// 作るのは、kisui-terminal が前にいるときだけ。wry は作るときにアプリを前に出すので、ほかのアプリを使っているときに作ると、
+/// そのアプリの上に kisui-terminal が出てしまう（起動の途中でほかのアプリに移ったときなど）。そのときは、次にメイン Window に
+/// フォーカスが来たときに作る。メイン Window を見せた後に、メインスレッドの次の番で作るので、メイン Window を出すのは遅れない。
+pub fn prepare(app: &AppHandle) {
+    if !platform::PREPARE || app.get_webview_window(LABEL).is_some() {
+        return;
+    }
+    let a = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        let armed = a.try_state::<Popup>().is_some_and(|p| p.armed());
+        if !armed || a.get_webview_window(LABEL).is_some() || !platform::app_is_active() {
+            return;
+        }
+        if let Err(e) = create(&a) {
+            eprintln!("kisui-terminal: cannot prepare the clipboard history window: {e}");
+        }
+    });
+}
+
 /// Window を出す（無ければ作る）。メインスレッドで呼ぶ。
+///
+/// macOS では、ふつうは `prepare` が作ってある。無いのは、先に作れなかったときと、Window が壊されたとき（メイン Window が
+/// 閉じたときだけ。閉じる操作は隠すだけにしている）。そのときはここで作る（作る時に kisui-terminal が前に出る。#693）。
 fn show(app: &AppHandle) {
     let existing = app.get_webview_window(LABEL);
     // 前にいるアプリは、Window を作る前に覚える（初めて出すときは、Window を作ると kisui-terminal が前に出ることがあり、
@@ -361,8 +405,11 @@ mod platform {
         }
     }
 
-    /// kisui-terminal が前にいるか（`-[NSApplication isActive]`）。
-    fn app_is_active() -> bool {
+    /// Window を起動時に隠したまま作っておく（`prepare`。#693）。
+    pub const PREPARE: bool = true;
+
+    /// kisui-terminal が前にいるか（`-[NSApplication isActive]`）。メインスレッドで呼ぶ。
+    pub fn app_is_active() -> bool {
         let Some(class) = AnyClass::get(c"NSApplication") else {
             return false;
         };
@@ -416,6 +463,13 @@ mod platform {
 #[cfg(not(target_os = "macos"))]
 mod platform {
     use tauri::WebviewWindow;
+
+    /// 先に作らない。webview を作ってもアプリは前に出ないので、初めて出すときに作れば足りる（常駐の webview を持たない）。
+    pub const PREPARE: bool = false;
+
+    pub fn app_is_active() -> bool {
+        true
+    }
 
     pub fn make_panel(_w: &WebviewWindow) {}
 
