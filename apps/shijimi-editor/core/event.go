@@ -8,6 +8,7 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core/ctl"
 	"github.com/mm1995tk/shijimi-editor/core/input"
+	"github.com/mm1995tk/shijimi-editor/core/internal/ide"
 	"github.com/mm1995tk/shijimi-editor/core/internal/lsp"
 	"github.com/mm1995tk/shijimi-editor/core/internal/search"
 )
@@ -151,11 +152,11 @@ type ReplyCtl struct {
 type IDECall struct {
 	Tool  string
 	Args  json.RawMessage
-	Reply chan<- IDEReply
+	Reply chan<- ide.Reply
 }
 
 // IDECancel withdraws a pending IDECall whose client went away.
-type IDECancel struct{ Reply chan<- IDEReply }
+type IDECancel struct{ Reply chan<- ide.Reply }
 
 func (IDECall) isEvent()   {}
 func (IDECancel) isEvent() {}
@@ -163,8 +164,8 @@ func (IDECancel) isEvent() {}
 // ReplyIDE hands the answer to an IDECall back to the IDE connection. The
 // channel is buffered, so carrying it out never blocks.
 type ReplyIDE struct {
-	To    chan<- IDEReply
-	Reply IDEReply
+	To    chan<- ide.Reply
+	Reply ide.Reply
 }
 
 // SearchTick fires searchDebounce after the last key typed into the search

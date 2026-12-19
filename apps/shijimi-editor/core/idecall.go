@@ -39,12 +39,12 @@ func (a *Core) ideFile(s string) string {
 
 // currentSelection describes the active text tab's selection; ok is false
 // when no named file is open.
-func (a *Core) currentSelection() (Selection, bool) {
+func (a *Core) currentSelection() (ide.Selection, bool) {
 	t := a.CurText()
 	if t == nil {
-		return Selection{}, false
+		return ide.Selection{}, false
 	}
-	return SelectionOf(t.Buf)
+	return ide.SelectionOf(t.Buf)
 }
 
 // NotifySelection pushes selection_changed when the cursor or selection of
@@ -107,12 +107,12 @@ func (a *Core) handleIDE(m IDECall) []Effect {
 }
 
 // ideCall runs a tool. pending is true when the reply is deferred.
-func (a *Core) ideCall(m IDECall) (res IDEReply, cmd []Effect, pending bool) {
-	ok := func(v any) (IDEReply, []Effect, bool) {
-		return IDEReply{Content: []ide.Content{ide.JSON(v)}}, nil, false
+func (a *Core) ideCall(m IDECall) (res ide.Reply, cmd []Effect, pending bool) {
+	ok := func(v any) (ide.Reply, []Effect, bool) {
+		return ide.Reply{Content: []ide.Content{ide.JSON(v)}}, nil, false
 	}
-	fail := func(key string, args ...any) (IDEReply, []Effect, bool) {
-		return IDEReply{Err: errors.New(a.text(msg.T(key, args...)))}, nil, false
+	fail := func(key string, args ...any) (ide.Reply, []Effect, bool) {
+		return ide.Reply{Err: errors.New(a.text(msg.T(key, args...)))}, nil, false
 	}
 	var args struct {
 		URI       string `json:"uri"`
@@ -151,14 +151,14 @@ func (a *Core) ideCall(m IDECall) (res IDEReply, cmd []Effect, pending bool) {
 				lang = t.Lang.ID()
 			}
 			tabs = append(tabs, map[string]any{
-				"uri": FileURL(t.Buf.Path), "isActive": i == a.Active, "label": filepath.Base(t.Buf.Path),
+				"uri": ide.FileURL(t.Buf.Path), "isActive": i == a.Active, "label": filepath.Base(t.Buf.Path),
 				"languageId": lang, "isDirty": t.dirty(),
 			})
 		}
 		return ok(map[string]any{"tabs": tabs})
 	case "getWorkspaceFolders":
 		return ok(map[string]any{"success": true, "rootPath": a.Root, "folders": []map[string]any{
-			{"name": filepath.Base(a.Root), "uri": FileURL(a.Root), "path": a.Root},
+			{"name": filepath.Base(a.Root), "uri": ide.FileURL(a.Root), "path": a.Root},
 		}})
 	case "getDiagnostics":
 		var paths []string
@@ -177,13 +177,13 @@ func (a *Core) ideCall(m IDECall) (res IDEReply, cmd []Effect, pending bool) {
 				ds = append(ds, map[string]any{
 					"message": d.Message, "severity": lspSeverity[sevRank(d.Severity)], "source": d.Source,
 					"range": map[string]any{
-						"start": IDEPos{Line: d.Range.Start.Line, Character: d.Range.Start.Character},
-						"end":   IDEPos{Line: d.Range.End.Line, Character: d.Range.End.Character},
+						"start": ide.Pos{Line: d.Range.Start.Line, Character: d.Range.Start.Character},
+						"end":   ide.Pos{Line: d.Range.End.Line, Character: d.Range.End.Character},
 					},
 				})
 			}
 			if len(ds) > 0 || args.URI != "" {
-				out = append(out, map[string]any{"uri": FileURL(p), "diagnostics": ds})
+				out = append(out, map[string]any{"uri": ide.FileURL(p), "diagnostics": ds})
 			}
 		}
 		return ok(out)
@@ -200,9 +200,9 @@ func (a *Core) ideCall(m IDECall) (res IDEReply, cmd []Effect, pending bool) {
 		}
 		a.Follow = true
 		if t := a.CurText(); t != nil && args.StartText != "" {
-			SelectText(t.Buf, args.StartText, args.EndText)
+			ide.SelectText(t.Buf, args.StartText, args.EndText)
 		}
-		return IDEReply{Content: []ide.Content{ide.Text("Opened file: " + p)}}, nil, false
+		return ide.Reply{Content: []ide.Content{ide.Text("Opened file: " + p)}}, nil, false
 	case "checkDocumentDirty":
 		p := a.ideAbs(args.FilePath)
 		t := a.tabFor(p)
@@ -222,29 +222,29 @@ func (a *Core) ideCall(m IDECall) (res IDEReply, cmd []Effect, pending bool) {
 				return fail("ide.cantsave", a.Msg)
 			}
 		}
-		return IDEReply{Content: []ide.Content{ide.JSON(map[string]any{"success": true, "filePath": p, "saved": true})}}, cmd, false
+		return ide.Reply{Content: []ide.Content{ide.JSON(map[string]any{"success": true, "filePath": p, "saved": true})}}, cmd, false
 	case "openDiff":
 		if args.NewPath == "" || args.OldPath == "" {
 			return fail("ide.needpaths")
 		}
 		oldPath, newPath := a.ideAbs(args.OldPath), a.ideAbs(args.NewPath)
 		old, _ := regular.ReadFile(oldPath)
-		a.props.Add(NewProposal(args.TabName, oldPath, newPath, string(old), args.NewText, m.Reply))
-		return IDEReply{}, nil, true
+		a.props.Add(ide.NewProposal(args.TabName, oldPath, newPath, string(old), args.NewText, m.Reply))
+		return ide.Reply{}, nil, true
 	case "closeAllDiffTabs":
 		n := a.props.Len()
 		for _, p := range a.props.All() {
 			a.closeProposal(p)
 		}
-		return IDEReply{Content: []ide.Content{ide.Text(fmt.Sprintf("CLOSED_%d_DIFF_TABS", n))}}, nil, false
+		return ide.Reply{Content: []ide.Content{ide.Text(fmt.Sprintf("CLOSED_%d_DIFF_TABS", n))}}, nil, false
 	case "close_tab":
 		if named := a.props.Named(args.TabName); len(named) > 0 {
 			a.closeProposal(named[0])
-			return IDEReply{Content: []ide.Content{ide.Text("TAB_CLOSED")}}, nil, false
+			return ide.Reply{Content: []ide.Content{ide.Text("TAB_CLOSED")}}, nil, false
 		}
 		// Claude Code calls close_tab to clean up after a decision, when the
 		// diff is already gone.
-		return IDEReply{Content: []ide.Content{ide.Text("TAB_CLOSED")}}, nil, false
+		return ide.Reply{Content: []ide.Content{ide.Text("TAB_CLOSED")}}, nil, false
 	}
 	return fail("ide.unknowntool", m.Tool)
 }
@@ -256,7 +256,7 @@ func (a *Core) ideCall(m IDECall) (res IDEReply, cmd []Effect, pending bool) {
 // decides. IDE integration does not depend on the UI, so it lives here.
 func IDEHandler(send func(msg any)) ide.Handler {
 	return func(ctx context.Context, tool string, args json.RawMessage) ([]ide.Content, error) {
-		reply := make(chan IDEReply, 1)
+		reply := make(chan ide.Reply, 1)
 		send(IDECall{Tool: tool, Args: args, Reply: reply})
 		select {
 		case r := <-reply:

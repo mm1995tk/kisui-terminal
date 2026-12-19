@@ -21,9 +21,9 @@ import (
 
 // ideCall runs a tool and returns the first text block; pending replies are
 // returned through the channel.
-func ideCallRaw(a *Core, tool string, args any) (chan IDEReply, IDEReply, bool) {
+func ideCallRaw(a *Core, tool string, args any) (chan ide.Reply, ide.Reply, bool) {
 	b, _ := json.Marshal(args)
-	ch := make(chan IDEReply, 1)
+	ch := make(chan ide.Reply, 1)
 	for _, e := range a.handleIDE(IDECall{Tool: tool, Args: b, Reply: ch}) {
 		if r, ok := e.(ReplyIDE); ok {
 			r.To <- r.Reply
@@ -33,7 +33,7 @@ func ideCallRaw(a *Core, tool string, args any) (chan IDEReply, IDEReply, bool) 
 	case r := <-ch:
 		return ch, r, true
 	default:
-		return ch, IDEReply{}, false
+		return ch, ide.Reply{}, false
 	}
 }
 
@@ -170,7 +170,7 @@ func TestIDECloseAndCancel(t *testing.T) {
 func TestIDENotifications(t *testing.T) {
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	a, f := ideApp(t)
-	srv, err := ide.Start(a.Root, IDETools(), func(context.Context, string, json.RawMessage) ([]ide.Content, error) { return nil, nil })
+	srv, err := ide.Start(a.Root, ide.Tools(), func(context.Context, string, json.RawMessage) ([]ide.Content, error) { return nil, nil })
 	if err != nil {
 		t.Fatal(err)
 	}

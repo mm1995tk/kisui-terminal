@@ -4,6 +4,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/mm1995tk/shijimi-editor/core/internal/ide"
 	"github.com/mm1995tk/shijimi-editor/core/internal/prhost"
 	"github.com/mm1995tk/shijimi-editor/core/internal/prline"
 	"github.com/mm1995tk/shijimi-editor/core/internal/search"
@@ -134,8 +135,8 @@ func TestChangesKeyHelp(t *testing.T) {
 
 func TestProposalKeyHelp(t *testing.T) {
 	a := newCoreWithText(t, "x\n")
-	reply := make(chan IDEReply, 1)
-	a.props.Add(NewProposal("t", "a.txt", "a.txt", "x\n", "y\n", reply))
+	reply := make(chan ide.Reply, 1)
+	a.props.Add(ide.NewProposal("t", "a.txt", "a.txt", "x\n", "y\n", reply))
 	checkHelp(t, a, AreaProposal)
 	if a.props.Len() != 1 || len(reply) != 0 {
 		t.Fatal("Esc closing the list rejected the change")

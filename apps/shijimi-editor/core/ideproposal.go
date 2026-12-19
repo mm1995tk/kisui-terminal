@@ -1,11 +1,14 @@
 package core
 
-import "github.com/mm1995tk/shijimi-editor/core/input"
+import (
+	"github.com/mm1995tk/shijimi-editor/core/input"
+	"github.com/mm1995tk/shijimi-editor/core/internal/ide"
+)
 
 // ProposalView is what the TUI draws of a Proposal: the one the user is asked
 // about, and how far its diff is scrolled.
 type ProposalView struct {
-	*Proposal
+	*ide.Proposal
 	Scroll int
 }
 
@@ -25,7 +28,7 @@ func (a *Core) PropView() *ProposalView {
 
 // resolveProposal answers the agent and drops the proposal. The editor never
 // writes the file: that is left to Claude Code after FILE_SAVED.
-func (a *Core) resolveProposal(p *Proposal, accept bool) {
+func (a *Core) resolveProposal(p *ide.Proposal, accept bool) {
 	if accept {
 		a.Info("idep.accepted", a.Rel(p.NewPath))
 		a.treeTicks = treeRefreshTicks - 2 // the client writes the file after this reply
@@ -39,13 +42,13 @@ func (a *Core) resolveProposal(p *Proposal, accept bool) {
 // closeAllDiffTabs), typically after the decision was made on the Claude Code
 // side. The pending request is still answered, but the editor rejected
 // nothing, so the status bar must not say so.
-func (a *Core) closeProposal(p *Proposal) {
+func (a *Core) closeProposal(p *ide.Proposal) {
 	a.Info("idep.decided", a.Rel(p.NewPath))
 	a.props.Close(p)
 }
 
 // cancelProposal drops the proposal whose client disconnected.
-func (a *Core) cancelProposal(reply chan<- IDEReply) { a.props.Cancel(reply) }
+func (a *Core) cancelProposal(reply chan<- ide.Reply) { a.props.Cancel(reply) }
 
 // handleProposalKey drives the first pending proposal with the table of
 // AreaProposal: Enter accepts, Esc rejects.

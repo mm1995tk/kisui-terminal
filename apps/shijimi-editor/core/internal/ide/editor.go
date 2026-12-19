@@ -1,4 +1,4 @@
-package core
+package ide
 
 import (
 	"fmt"
@@ -8,15 +8,14 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/diff"
-	"github.com/mm1995tk/shijimi-editor/core/internal/ide"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
 // The part of the Claude Code connection that is the editor's content: the
 // tools offered, the selection reported, and the changes waiting for the
-// user's decision. The server (ide.Server, core/internal/ide) is not here: cmd
-// makes one for the whole program and hands it to the front end, which
-// delivers its calls as IDECall Events. See docs/design/gui-protocol.md.
+// user's decision. The server (Server, ide.go) does not depend on it: cmd
+// makes one server for the whole program and hands it to the front end, which
+// delivers its calls to core as IDECall Events. See docs/design/gui-protocol.md.
 
 func obj(props map[string]any, required ...string) map[string]any {
 	m := map[string]any{"type": "object", "properties": props}
@@ -28,9 +27,9 @@ func obj(props map[string]any, required ...string) map[string]any {
 
 func str(desc string) map[string]any { return map[string]any{"type": "string", "description": desc} }
 
-// IDETools lists the tools offered to Claude Code.
-func IDETools() []ide.Tool {
-	return []ide.Tool{
+// Tools lists the tools offered to Claude Code.
+func Tools() []Tool {
+	return []Tool{
 		{Name: "getCurrentSelection", Description: "Get the text selection (or cursor position) in the active editor.", InputSchema: obj(map[string]any{})},
 		{Name: "getLatestSelection", Description: "Get the most recent text selection, even if the editor is not focused.", InputSchema: obj(map[string]any{})},
 		{Name: "getOpenEditors", Description: "List the files open in the editor.", InputSchema: obj(map[string]any{})},
@@ -62,33 +61,33 @@ func IDETools() []ide.Tool {
 	}
 }
 
-// IDEReply is the result of an IDE tool call.
-type IDEReply struct {
-	Content []ide.Content
+// Reply is the result of an IDE tool call.
+type Reply struct {
+	Content []Content
 	Err     error
 }
 
-// IDEPos is a position in a file, as the IDE protocol numbers it. IDEPos,
-// IDERange and Selection together are the editor state reported by
+// Pos is a position in a file, as the IDE protocol numbers it. Pos,
+// Range and Selection together are the editor state reported by
 // getCurrentSelection and the selection_changed notification.
-type IDEPos struct {
+type Pos struct {
 	Line      int `json:"line"`
 	Character int `json:"character"`
 }
 
-// IDERange is a span of text; IsEmpty when it is only a cursor.
-type IDERange struct {
-	Start   IDEPos `json:"start"`
-	End     IDEPos `json:"end"`
-	IsEmpty bool   `json:"isEmpty"`
+// Range is a span of text; IsEmpty when it is only a cursor.
+type Range struct {
+	Start   Pos  `json:"start"`
+	End     Pos  `json:"end"`
+	IsEmpty bool `json:"isEmpty"`
 }
 
 // Selection is the selection of a file.
 type Selection struct {
-	Text      string   `json:"text"`
-	FilePath  string   `json:"filePath"`
-	FileURL   string   `json:"fileUrl"`
-	Selection IDERange `json:"selection"`
+	Text      string `json:"text"`
+	FilePath  string `json:"filePath"`
+	FileURL   string `json:"fileUrl"`
+	Selection Range  `json:"selection"`
 }
 
 // FileURL is the file:// URI of an absolute path.
@@ -107,9 +106,9 @@ func SelectionOf(b *buffer.Buffer) (Selection, bool) {
 	sel := Selection{
 		FilePath: b.Path,
 		FileURL:  FileURL(b.Path),
-		Selection: IDERange{
-			Start:   IDEPos{s.Row, s.Col},
-			End:     IDEPos{e.Row, e.Col},
+		Selection: Range{
+			Start:   Pos{s.Row, s.Col},
+			End:     Pos{e.Row, e.Col},
 			IsEmpty: !ok,
 		},
 	}
@@ -195,12 +194,12 @@ type Proposal struct {
 	OldPath, NewPath string
 	NewText          string
 	Lines            []PropLine
-	reply            chan<- IDEReply
+	reply            chan<- Reply
 }
 
 // NewProposal makes the proposal of newText for newPath, whose old contents are
 // oldText. reply gets the answer when the user decides.
-func NewProposal(name, oldPath, newPath, oldText, newText string, reply chan<- IDEReply) *Proposal {
+func NewProposal(name, oldPath, newPath, oldText, newText string, reply chan<- Reply) *Proposal {
 	return &Proposal{
 		Name: name, OldPath: oldPath, NewPath: newPath, NewText: newText,
 		Lines: UnifiedDiff(oldText, newText), reply: reply,
@@ -276,9 +275,9 @@ func (q *Proposals) Add(p *Proposal) { q.list = append(q.list, p) }
 // the file: that is left to Claude Code after FILE_SAVED.
 func (q *Proposals) Resolve(p *Proposal, accept bool) {
 	if accept {
-		p.reply <- IDEReply{Content: []ide.Content{ide.Text("FILE_SAVED"), ide.Text(p.NewText)}}
+		p.reply <- Reply{Content: []Content{Text("FILE_SAVED"), Text(p.NewText)}}
 	} else {
-		p.reply <- IDEReply{Content: []ide.Content{ide.Text("DIFF_REJECTED"), ide.Text(p.Name)}}
+		p.reply <- Reply{Content: []Content{Text("DIFF_REJECTED"), Text(p.Name)}}
 	}
 	q.drop(p)
 }
@@ -287,7 +286,7 @@ func (q *Proposals) Resolve(p *Proposal, accept bool) {
 // typically after the decision was made on the Claude Code side. The pending
 // request is still answered, but the editor rejected nothing.
 func (q *Proposals) Close(p *Proposal) {
-	p.reply <- IDEReply{Content: []ide.Content{ide.Text("DIFF_REJECTED"), ide.Text(p.Name)}}
+	p.reply <- Reply{Content: []Content{Text("DIFF_REJECTED"), Text(p.Name)}}
 	q.drop(p)
 }
 
@@ -306,7 +305,7 @@ func (q *Proposals) Named(name string) []*Proposal {
 func (q *Proposals) All() []*Proposal { return slices.Clone(q.list) }
 
 // Cancel drops the proposal whose client disconnected.
-func (q *Proposals) Cancel(reply chan<- IDEReply) {
+func (q *Proposals) Cancel(reply chan<- Reply) {
 	q.list = slices.DeleteFunc(q.list, func(p *Proposal) bool { return p.reply == reply })
 }
 

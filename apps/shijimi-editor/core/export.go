@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"strconv"
 
+	"os"
+
 	"github.com/mm1995tk/shijimi-editor/core/ctl"
 	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/ctlserver"
@@ -13,7 +15,6 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/lsp"
 	"github.com/mm1995tk/shijimi-editor/core/internal/prline"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
-	"os"
 )
 
 // What the UIs and cmd may use of the parts under core/internal. A UI never
@@ -95,9 +96,9 @@ func IDEEnvKeys() []string {
 }
 
 // StartIDE starts the IDE server for the workspace folder root with the tools
-// of IDETools, answering through h.
+// of ide.Tools, answering through h.
 func StartIDE(root string, h func(ctx context.Context, tool string, args json.RawMessage) ([]IDEContent, error)) (*IDEServer, error) {
-	return ide.Start(root, IDETools(), h)
+	return ide.Start(root, ide.Tools(), h)
 }
 
 // SetIDEEnv makes a Claude Code started from this process connect to the IDE

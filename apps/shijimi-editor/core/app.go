@@ -128,9 +128,9 @@ type Core struct {
 
 	// Claude Code IDE integration (see ide.go)
 	ide       *ide.Server
-	props     Proposals     // agent changes waiting for the user's decision
+	props     ide.Proposals // agent changes waiting for the user's decision
 	propShown *ProposalView // the first of them as drawn (PropView)
-	selTrack  SelectionTracker
+	selTrack  ide.SelectionTracker
 
 	// PrevSel is the text of the Markdown preview picked with the mouse.
 	PrevSel PreviewSel

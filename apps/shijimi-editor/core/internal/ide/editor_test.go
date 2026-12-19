@@ -1,10 +1,11 @@
-package core
+package ide
 
 import (
 	"strings"
 	"testing"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
 func TestUnifiedDiff(t *testing.T) {
@@ -53,7 +54,7 @@ func TestSelectText(t *testing.T) {
 
 func TestSelectionTracker(t *testing.T) {
 	var tr SelectionTracker
-	a := Selection{FilePath: "/x", Selection: IDERange{Start: IDEPos{1, 0}, End: IDEPos{1, 0}, IsEmpty: true}}
+	a := Selection{FilePath: "/x", Selection: Range{Start: Pos{1, 0}, End: Pos{1, 0}, IsEmpty: true}}
 	if !tr.Observe(a) {
 		t.Error("the first selection is pushed")
 	}
@@ -69,7 +70,7 @@ func TestSelectionTracker(t *testing.T) {
 
 func TestProposalsResolveCloseCancel(t *testing.T) {
 	var q Proposals
-	r1, r2, r3 := make(chan IDEReply, 1), make(chan IDEReply, 1), make(chan IDEReply, 1)
+	r1, r2, r3 := make(chan Reply, 1), make(chan Reply, 1), make(chan Reply, 1)
 	p1 := NewProposal("one", "/a", "/a", "x\n", "y\n", r1)
 	p2 := NewProposal("two", "/b", "/b", "x\n", "y\n", r2)
 	p3 := NewProposal("three", "/c", "/c", "x\n", "y\n", r3)
@@ -92,3 +93,6 @@ func TestProposalsResolveCloseCancel(t *testing.T) {
 		t.Errorf("left %d", q.Len())
 	}
 }
+
+// tt is the plain text of m.
+func tt(m msg.Msg) string { return m.String() }
