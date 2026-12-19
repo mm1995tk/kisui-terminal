@@ -144,6 +144,7 @@ function rowKeyDown(
   }
   if (a.kind === "contextmenu") {
     // 右クリックのメニューを、選んでいる行の左下に開く
+    // zoom-outside: 画面の位置は、.sidebar の外に出るメニューにそのまま渡す（メニューが画面の値で置く）
     if (!handlers.onMenu) return false;
     const r = e.currentTarget.getBoundingClientRect();
     handlers.onMenu(row, r.left + 24, r.bottom);

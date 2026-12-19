@@ -235,6 +235,7 @@ function placeSlotMarker(
   const view = scroller.getBoundingClientRect();
   const t = Math.max(top, view.top);
   const b = Math.min(top + rect.height, view.bottom);
+  // zoom-outside: 枠は document.body の直下（makeSlotMarker）で、.sidebar の zoom の外なので、画面の値のまま書く
   marker.style.display = b > t ? "" : "none";
   marker.style.left = `${rect.left}px`;
   marker.style.width = `${rect.width}px`;

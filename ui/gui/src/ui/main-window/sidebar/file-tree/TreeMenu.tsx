@@ -48,6 +48,7 @@ export function TreeMenu(props: {
     window.addEventListener("resize", close);
     window.addEventListener("scroll", close, true);
     // 画面の端ではみ出す分だけ、左・上にずらす
+    // zoom-outside: メニュー（.machine-menu）は .sidebar の外にあるので、画面の値のまま left・top に書く
     const r = el.getBoundingClientRect();
     el.style.left = `${Math.max(0, Math.min(props.x, window.innerWidth - r.width))}px`;
     el.style.top = `${Math.max(0, Math.min(props.y, window.innerHeight - r.height))}px`;
@@ -72,6 +73,7 @@ export function TreeMenu(props: {
       data-overlay=""
       aria-label={props.label}
       ref={el}
+      // zoom-outside: .sidebar の外にあるので、クリックした画面の位置のまま置く
       style={{ left: `${props.x}px`, top: `${props.y}px` }}
     >
       <For each={props.items}>
