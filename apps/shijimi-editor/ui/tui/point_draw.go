@@ -46,18 +46,18 @@ func drawPointBubble(ov screen.Overlay, w int) []string {
 // false when there is none to draw: no bubble, another file, or the lines
 // scrolled out of view.
 func (a *App) pointBox(l layout) (box []string, x, y int, ok bool) {
-	t := a.CurText()
-	if t == nil || a.FullPreview(t) {
+	t := a.core.CurText()
+	if t == nil || a.core.FullPreview(t) {
 		return nil, 0, 0, false
 	}
-	start, end, ok := a.PointBubble(t)
+	start, end, ok := a.core.PointBubble(t)
 	if !ok {
 		return nil, 0, 0, false
 	}
 	b := t.Buf
 	x, w, top, h := l.rightX, a.editW(t, l), l.editY, l.editH
-	ys, ye := top+a.TextRowOf(t, start), top+a.TextRowOf(t, end)
-	if dv := a.DiffOf(t); dv != nil {
+	ys, ye := top+a.core.TextRowOf(t, start), top+a.core.TextRowOf(t, end)
+	if dv := a.core.DiffOf(t); dv != nil {
 		if len(dv.NewIdx) == 0 {
 			return nil, 0, 0, false
 		}
@@ -67,14 +67,14 @@ func (a *App) pointBox(l layout) (box []string, x, y int, ok bool) {
 		row := func(line int) int { return top + dv.NewIdx[min(line, len(dv.NewIdx)-1)] - first }
 		ys, ye = row(start), row(end)
 	}
-	if a.HasNoteRow(t, end) {
+	if a.core.HasNoteRow(t, end) {
 		ye++ // under the note row of the last line, which it would hide
 	}
 	if w < 8 || h < 3 || ye < top || ys >= top+h {
 		return nil, 0, 0, false
 	}
 	below, above := top+h-(ye+1), ys-top
-	box = drawPointBubble(a.PointOverlay(w, max(below, above, 3)-2), w)
+	box = drawPointBubble(a.core.PointOverlay(w, max(below, above, 3)-2), w)
 	y = ye + 1
 	if y+len(box) > top+h && ys-len(box) >= top {
 		y = ys - len(box)

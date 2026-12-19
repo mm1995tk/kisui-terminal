@@ -84,21 +84,21 @@ func gitDiffApp(t *testing.T) (*App, string) {
 	os.WriteFile(filepath.Join(dir, "new.txt"), []byte("n1\nn2\n"), 0o644)
 	a := mustNew(dir, file)
 	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
-	a.Gd.On = true
-	a.Gd.Base = core.BaseHead
-	a.ApplyChanges(core.LoadChanges(a.Gd.Gen, a.Root, core.BaseHead, nil).(core.ChangesLoadedMsg))
+	a.core.Gd.On = true
+	a.core.Gd.Base = core.BaseHead
+	a.core.ApplyChanges(core.LoadChanges(a.core.Gd.Gen, a.core.Root, core.BaseHead, nil).(core.ChangesLoadedMsg))
 	return a, file
 }
 
 func openNewFile(t *testing.T, a *App) *core.DiffView {
 	t.Helper()
-	for i, f := range a.Gd.Files {
+	for i, f := range a.core.Gd.Files {
 		if f.Path() == "new.txt" {
-			a.Gd.Sel = i
+			a.core.Gd.Sel = i
 		}
 	}
-	a.OpenChange(a.Gd.File())
-	dv := a.DiffFor(a.CurText())
+	a.core.OpenChange(a.core.Gd.File())
+	dv := a.core.DiffFor(a.core.CurText())
 	if dv == nil {
 		t.Fatal("no diff view")
 	}
@@ -164,7 +164,7 @@ func newGoApp(t *testing.T, src string) (*App, *core.Tab) {
 	os.WriteFile(p, []byte(src), 0o644)
 	a := mustNew(dir, p)
 	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
-	return a, a.CurText()
+	return a, a.core.CurText()
 }
 
 const goplsHover = "```go\nfunc Println(a ...any) (n int, err error)\n```\n\n---\n\nPrintln formats using the default formats for its operands and writes to standard output. See `fmt` for [details](https://pkg.go.dev/fmt).\n"
@@ -241,9 +241,9 @@ func prAppWith(t *testing.T, edit func(lines []string) []string) (*App, string) 
 	a := mustNew(dir, file)
 	a.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
 	pr := &core.PrInfo{ID: "PR_1", Number: 7, Title: "t", State: "OPEN", BaseRefName: "main", HeadRefName: "feature", HeadRefOid: gitOut(t, dir, "rev-parse", "HEAD")}
-	a.ShowDiff(core.BasePR, pr)
-	a.ApplyChanges(core.LoadChanges(a.Gd.Gen, a.Root, core.BasePR, pr).(core.ChangesLoadedMsg))
-	a.Focus = core.FocusEditor
+	a.core.ShowDiff(core.BasePR, pr)
+	a.core.ApplyChanges(core.LoadChanges(a.core.Gd.Gen, a.core.Root, core.BasePR, pr).(core.ChangesLoadedMsg))
+	a.core.Focus = core.FocusEditor
 	return a, file
 }
 
@@ -263,12 +263,12 @@ func writeFiles(t *testing.T, dir string, names ...string) []string {
 func splitApp(t *testing.T) (*App, []string) {
 	t.Helper()
 	a := newTestApp(t, "one\n")
-	ps := writeFiles(t, a.Root, "b.txt", "c.txt")
+	ps := writeFiles(t, a.core.Root, "b.txt", "c.txt")
 	a.Update(core.Key{Code: KeyEscape})
-	a.OpenFile(ps[0])
-	a.TrackLast()
-	a.OpenFile(a.Tabs[0].Path())
-	a.TrackLast()
+	a.core.OpenFile(ps[0])
+	a.core.TrackLast()
+	a.core.OpenFile(a.core.Tabs[0].Path())
+	a.core.TrackLast()
 	keys(a, "space", "w", "v")
 	return a, ps
 }
@@ -276,7 +276,7 @@ func splitApp(t *testing.T) (*App, []string) {
 // appOf is an App around c, for a Core made by hand: c is drawn by the App it
 // returns.
 func appOf(c *core.Core) *App {
-	a := &App{Core: c}
+	a := &App{core: c}
 	c.SetPort(a)
 	return a
 }

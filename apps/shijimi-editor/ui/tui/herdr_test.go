@@ -50,7 +50,7 @@ func herdrApp(t *testing.T) (*App, *fakeHerdr) {
 	t.Helper()
 	t.Setenv("HERDR_ENV", "1")
 	a := newTestApp(t, "hello")
-	tuicfg.Of(a.Cfg).Experimental.Multiplexer = true
+	tuicfg.Of(a.core.Cfg).Experimental.Multiplexer = true
 	f := &fakeHerdr{}
 	a.mux.newBackend = func(kind string) muxBackend {
 		if kind == "herdr" {
@@ -58,19 +58,19 @@ func herdrApp(t *testing.T) (*App, *fakeHerdr) {
 		}
 		return nil
 	}
-	tuicfg.Of(a.Cfg).Terminal.Multiplexer = "herdr"
+	tuicfg.Of(a.core.Cfg).Terminal.Multiplexer = "herdr"
 	return a, f
 }
 
 func TestHerdrToggle(t *testing.T) {
 	a, f := herdrApp(t)
 	ctrlBacktick := core.Key{Code: '`', Mod: core.ModCtrl}
-	a.Focus = core.FocusEditor
+	a.core.Focus = core.FocusEditor
 	a.Update(ctrlBacktick)
 	if a.showTerm || a.term.cur() != nil {
 		t.Fatal("the built-in terminal must stay closed")
 	}
-	if !f.has("pane split --current --direction down --ratio 0.3 --cwd "+a.Root+" --focus") || a.mux.id != "w1-p2" || !a.mux.visible {
+	if !f.has("pane split --current --direction down --ratio 0.3 --cwd "+a.core.Root+" --focus") || a.mux.id != "w1-p2" || !a.mux.visible {
 		t.Fatalf("not created: %v id=%q", f.calls, a.mux.id)
 	}
 	a.Update(ctrlBacktick)
@@ -104,7 +104,7 @@ func TestHerdrToggle(t *testing.T) {
 		t.Fatalf("ended pane: split %d times, want 2", n)
 	}
 	// Quitting closes the pane.
-	a.Quit()
+	a.core.Quit()
 	if !f.has("pane close w1-p2") {
 		t.Fatalf("pane not closed: %v", f.calls)
 	}
@@ -113,39 +113,39 @@ func TestHerdrToggle(t *testing.T) {
 func TestHerdrCommands(t *testing.T) {
 	a, f := herdrApp(t)
 	a.pushLayout() // the layout says the terminal is a pane
-	a.ExecCommand("sh make test")
+	a.core.ExecCommand("sh make test")
 	if !f.has("pane run w1-p2 make test") {
 		t.Fatalf("calls: %v", f.calls)
 	}
-	a.ExecCommand("sh hide")
+	a.core.ExecCommand("sh hide")
 	if !f.has("pane zoom --current --on") {
 		t.Fatalf("calls: %v", f.calls)
 	}
-	a.Ctx = &core.CtxPreview{Text: "ctx"}
-	a.HandleContextKey(core.Key{Code: KeyEnter})
+	a.core.Ctx = &core.CtxPreview{Text: "ctx"}
+	a.core.HandleContextKey(core.Key{Code: KeyEnter})
 	if !f.has("pane send-text w1-p2 ctx") || f.has("pane run w1-p2 ctx") {
 		t.Fatalf("context must be pasted without Enter: %v", f.calls)
 	}
 	f.fail = "pane zoom"
-	a.Msg = msg.Msg{}
-	a.ExecCommand("sh hide")
-	if !a.MsgErr || !strings.Contains(tr(a.Msg), "boom") {
-		t.Fatalf("error not shown: %q", a.Msg)
+	a.core.Msg = msg.Msg{}
+	a.core.ExecCommand("sh hide")
+	if !a.core.MsgErr || !strings.Contains(tr(a.core.Msg), "boom") {
+		t.Fatalf("error not shown: %q", a.core.Msg)
 	}
 }
 
 func TestHerdrOffKeepsBuiltinTerminal(t *testing.T) {
 	a, f := herdrApp(t)
-	tuicfg.Of(a.Cfg).Experimental.Multiplexer = false
+	tuicfg.Of(a.core.Cfg).Experimental.Multiplexer = false
 	if a.muxOn() {
 		t.Fatal("herdr must be off when the setting is off")
 	}
-	tuicfg.Of(a.Cfg).Experimental.Multiplexer = true
+	tuicfg.Of(a.core.Cfg).Experimental.Multiplexer = true
 	t.Setenv("HERDR_ENV", "")
 	if a.muxOn() {
 		t.Fatal("herdr must be off outside herdr")
 	}
-	a.ToggleTerm()
+	a.core.ToggleTerm()
 	if !a.showTerm || len(f.calls) != 0 {
 		t.Fatalf("built-in terminal expected: showTerm=%v calls=%v", a.showTerm, f.calls)
 	}
@@ -154,11 +154,11 @@ func TestHerdrOffKeepsBuiltinTerminal(t *testing.T) {
 
 func TestMuxNoneKeepsBuiltinTerminal(t *testing.T) {
 	a, f := herdrApp(t)
-	tuicfg.Of(a.Cfg).Terminal.Multiplexer = "none"
+	tuicfg.Of(a.core.Cfg).Terminal.Multiplexer = "none"
 	if a.muxOn() {
 		t.Fatal("none must use the built-in terminal even inside herdr")
 	}
-	a.ToggleTerm()
+	a.core.ToggleTerm()
 	if !a.showTerm || len(f.calls) != 0 {
 		t.Fatalf("built-in terminal expected: showTerm=%v calls=%v", a.showTerm, f.calls)
 	}
@@ -167,7 +167,7 @@ func TestMuxNoneKeepsBuiltinTerminal(t *testing.T) {
 
 func TestMuxAutoFollowsParents(t *testing.T) {
 	a, _ := herdrApp(t)
-	tuicfg.Of(a.Cfg).Terminal.Multiplexer = "auto"
+	tuicfg.Of(a.core.Cfg).Terminal.Multiplexer = "auto"
 	a.mux.parents = fakeChain("shj", "zsh", "herdr", "systemd")
 	if !a.muxOn() || a.mux.b.name() != "herdr" {
 		t.Fatalf("herdr parent not used: %v", a.mux.b)
@@ -178,7 +178,7 @@ func TestMuxAutoInnerWins(t *testing.T) {
 	// herdr -> tmux -> zsh -> shj: tmux is inner (here it is not usable: TMUX is unset), so herdr must not be used.
 	t.Setenv("TMUX", "")
 	a, f := herdrApp(t)
-	tuicfg.Of(a.Cfg).Terminal.Multiplexer = "auto"
+	tuicfg.Of(a.core.Cfg).Terminal.Multiplexer = "auto"
 	a.mux.parents = fakeChain("shj", "zsh", "tmux: server", "herdr", "systemd")
 	if a.muxOn() || len(f.calls) != 0 {
 		t.Fatal("the inner tmux must win over herdr")
@@ -187,7 +187,7 @@ func TestMuxAutoInnerWins(t *testing.T) {
 
 func TestMuxAutoNoMultiplexer(t *testing.T) {
 	a, _ := herdrApp(t)
-	tuicfg.Of(a.Cfg).Terminal.Multiplexer = "auto"
+	tuicfg.Of(a.core.Cfg).Terminal.Multiplexer = "auto"
 	a.mux.parents = fakeChain("shj", "zsh", "alacritty", "init")
 	if a.muxOn() {
 		t.Fatal("no multiplexer among the parents")
@@ -196,9 +196,9 @@ func TestMuxAutoNoMultiplexer(t *testing.T) {
 
 func TestMuxUnsupportedFallsBack(t *testing.T) {
 	a, _ := herdrApp(t)
-	tuicfg.Of(a.Cfg).Terminal.Multiplexer = "tmux"
-	if a.muxOn() || !strings.Contains(tr(a.Msg), "tmux") {
-		t.Fatalf("expected the built-in terminal and a message: %q", a.Msg)
+	tuicfg.Of(a.core.Cfg).Terminal.Multiplexer = "tmux"
+	if a.muxOn() || !strings.Contains(tr(a.core.Msg), "tmux") {
+		t.Fatalf("expected the built-in terminal and a message: %q", a.core.Msg)
 	}
 }
 
@@ -236,8 +236,8 @@ func TestMuxKindOf(t *testing.T) {
 func TestMuxHerdrWithoutEnv(t *testing.T) {
 	a, _ := herdrApp(t)
 	t.Setenv("HERDR_ENV", "")
-	if a.muxOn() || strings.Contains(tr(a.Msg), "not supported") || !strings.Contains(tr(a.Msg), "herdr") {
-		t.Fatalf("expected the unavailable message: %q", a.Msg)
+	if a.muxOn() || strings.Contains(tr(a.core.Msg), "not supported") || !strings.Contains(tr(a.core.Msg), "herdr") {
+		t.Fatalf("expected the unavailable message: %q", a.core.Msg)
 	}
 }
 
@@ -249,8 +249,8 @@ func TestMuxConfigReload(t *testing.T) {
 	a.mux.id, a.mux.visible = "w1-p2", true
 	// :config-reload puts a new configuration in place
 	cfg := &config.Config{}
-	cfg.SetValue(tuicfg.Name, &tuicfg.Settings{Terminal: tuicfg.Terminal{Multiplexer: "none"}, Experimental: tuicfg.Of(a.Cfg).Experimental})
-	a.Cfg = cfg
+	cfg.SetValue(tuicfg.Name, &tuicfg.Settings{Terminal: tuicfg.Terminal{Multiplexer: "none"}, Experimental: tuicfg.Of(a.core.Cfg).Experimental})
+	a.core.Cfg = cfg
 	if a.muxOn() {
 		t.Fatal("none must take effect after a reload")
 	}

@@ -19,7 +19,7 @@ func resizeApp(t *testing.T) *App {
 }
 
 func press(a *App, key string) {
-	a.HandleKey(textKey(key))
+	a.core.HandleKey(textKey(key))
 }
 
 func TestResizeKeys(t *testing.T) {
@@ -28,22 +28,22 @@ func TestResizeKeys(t *testing.T) {
 	side, panel := a.layout().sideW, a.layout().panelH
 
 	a.StartResize()
-	a.HandleKey(core.Key{Code: KeyRight})
-	a.HandleKey(core.Key{Code: KeyUp})
+	a.core.HandleKey(core.Key{Code: KeyRight})
+	a.core.HandleKey(core.Key{Code: KeyUp})
 	l := a.layout()
 	if l.sideW != side+resizeStep || l.panelH != panel+resizeStep {
 		t.Fatalf("side %d->%d panel %d->%d", side, l.sideW, panel, l.panelH)
 	}
 
 	// keys do not leak to the editor while resizing, and Esc leaves the mode
-	a.HandleKey(core.Key{Code: KeyEsc})
+	a.core.HandleKey(core.Key{Code: KeyEsc})
 	if a.resizeMode {
 		t.Fatal("still in resize mode")
 	}
 
 	// the size is kept across close and reopen
-	a.ToggleSide()
-	a.ToggleSide()
+	a.core.ToggleSide()
+	a.core.ToggleSide()
 	if a.layout().sideW != side+resizeStep {
 		t.Fatalf("size lost: %d", a.layout().sideW)
 	}
@@ -60,15 +60,15 @@ func TestResizeClamp(t *testing.T) {
 	a.showTerm = true
 	a.StartResize()
 	for range 200 {
-		a.HandleKey(core.Key{Code: KeyLeft})
-		a.HandleKey(core.Key{Code: KeyDown})
+		a.core.HandleKey(core.Key{Code: KeyLeft})
+		a.core.HandleKey(core.Key{Code: KeyDown})
 	}
 	if l := a.layout(); l.sideW != minSideW || l.panelH != 6 {
 		t.Fatalf("min: %d %d", l.sideW, l.panelH)
 	}
 	for range 200 {
-		a.HandleKey(core.Key{Code: KeyRight})
-		a.HandleKey(core.Key{Code: KeyUp})
+		a.core.HandleKey(core.Key{Code: KeyRight})
+		a.core.HandleKey(core.Key{Code: KeyUp})
 	}
 	l := a.layout()
 	if l.sideW > a.w/2 || l.panelH > a.h-8 {
@@ -129,10 +129,10 @@ func TestResizeMouseDrag(t *testing.T) {
 func TestResizeWithCompletionOpen(t *testing.T) {
 	a := resizeApp(t)
 	a.showTerm = true
-	a.Comp = &core.CompletionPopup{}
+	a.core.Comp = &core.CompletionPopup{}
 	panel := a.layout().panelH
 	a.StartResize()
-	a.HandleKey(core.Key{Code: KeyUp})
+	a.core.HandleKey(core.Key{Code: KeyUp})
 	if a.layout().panelH != panel+resizeStep {
 		t.Fatalf("panel %d->%d", panel, a.layout().panelH)
 	}
@@ -180,17 +180,17 @@ func TestDiffSplitResize(t *testing.T) {
 
 func TestResizeKeysFollowFocus(t *testing.T) {
 	a, _ := gitDiffApp(t)
-	a.Gd.Split = true
+	a.core.Gd.Split = true
 	a.showTerm = true
-	if a.render(); !a.SplitShown() || a.DiffFile(a.CurText()) == nil {
+	if a.render(); !a.core.SplitShown() || a.core.DiffFile(a.core.CurText()) == nil {
 		t.Skip("split is not shown")
 	}
 	l := a.layout()
 	w := a.dvGeom(l).RightW + a.dvGeom(l).LeftW + 1
-	side, panel, left, tree := l.sideW, l.panelH, a.diffLeftWidth(w), a.ExplorerH()
+	side, panel, left, tree := l.sideW, l.panelH, a.diffLeftWidth(w), a.core.ExplorerH()
 
 	// the editor: ← → move the │ of the split diff, ↑ ↓ the terminal
-	a.Focus = core.FocusEditor
+	a.core.Focus = core.FocusEditor
 	a.StartResize()
 	press(a, "l")
 	press(a, "k")
@@ -207,22 +207,22 @@ func TestResizeKeysFollowFocus(t *testing.T) {
 	}
 
 	// CHANGES: ← → move the sidebar edge, ↑ ↓ the border above CHANGES
-	a.Focus = core.FocusChanges
+	a.core.Focus = core.FocusChanges
 	press(a, "right")
 	press(a, "up")
 	if got := a.layout().sideW; got != side+resizeStep {
 		t.Fatalf("side %d -> %d", side, got)
 	}
-	if got := a.ExplorerH(); got != tree-resizeStep {
+	if got := a.core.ExplorerH(); got != tree-resizeStep {
 		t.Fatalf("tree %d -> %d", tree, got)
 	}
 	press(a, "down")
-	if got := a.ExplorerH(); got != tree {
+	if got := a.core.ExplorerH(); got != tree {
 		t.Fatalf("tree back %d -> %d", tree, got)
 	}
 
 	// the terminal: ← → move the sidebar edge
-	a.Focus = core.FocusTerminal
+	a.core.Focus = core.FocusTerminal
 	press(a, "left")
 	if got := a.layout().sideW; got != side {
 		t.Fatalf("side back %d -> %d", side, got)
@@ -232,12 +232,12 @@ func TestResizeKeysFollowFocus(t *testing.T) {
 // On a wide screen one percent is more than a key step; the border still moves.
 func TestResizeKeysWideScreen(t *testing.T) {
 	a, _ := gitDiffApp(t)
-	a.Gd.Split = true
+	a.core.Gd.Split = true
 	a.Update(tea.WindowSizeMsg{Width: 300, Height: 300})
-	if a.render(); !a.SplitShown() || a.DiffFile(a.CurText()) == nil {
+	if a.render(); !a.core.SplitShown() || a.core.DiffFile(a.core.CurText()) == nil {
 		t.Skip("split is not shown")
 	}
-	a.Focus = core.FocusEditor
+	a.core.Focus = core.FocusEditor
 	a.StartResize()
 	for _, k := range []string{"l", "h"} {
 		before := a.dvGeom(a.layout()).LeftW
@@ -246,11 +246,11 @@ func TestResizeKeysWideScreen(t *testing.T) {
 			t.Fatalf("%s: diff left stays %d", k, got)
 		}
 	}
-	a.Focus = core.FocusChanges
+	a.core.Focus = core.FocusChanges
 	for _, k := range []string{"j", "k"} {
-		before := a.ExplorerH()
+		before := a.core.ExplorerH()
 		press(a, k)
-		if got := a.ExplorerH(); got == before {
+		if got := a.core.ExplorerH(); got == before {
 			t.Fatalf("%s: tree stays %d", k, got)
 		}
 	}
@@ -262,7 +262,7 @@ func TestResizeKeysEditorBorders(t *testing.T) {
 	os.WriteFile(file, []byte("# a\n"), 0o644)
 	a := mustNew(dir, file)
 	a.Update(tea.WindowSizeMsg{Width: 200, Height: 40})
-	a.Focus = core.FocusEditor
+	a.core.Focus = core.FocusEditor
 	a.StartResize()
 
 	// nothing on the right: the sidebar edge
@@ -273,11 +273,11 @@ func TestResizeKeysEditorBorders(t *testing.T) {
 	}
 
 	// the Markdown preview: its left edge
-	a.CurText().Preview = core.PreviewSplit
+	a.core.CurText().Preview = core.PreviewSplit
 	l := a.layout()
-	edit := a.editW(a.CurText(), l)
+	edit := a.editW(a.core.CurText(), l)
 	press(a, "l")
-	if got := a.editW(a.CurText(), a.layout()); got <= edit {
+	if got := a.editW(a.core.CurText(), a.layout()); got <= edit {
 		t.Fatalf("editor %d -> %d", edit, got)
 	}
 }

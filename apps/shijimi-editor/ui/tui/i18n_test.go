@@ -71,7 +71,7 @@ func TestMenusShowOperationNames(t *testing.T) {
 			t.Errorf("%s is a label of the Space tree or of a `?` list, but not a name of an operation in ui/internal/i18n/opnames.go", l)
 		}
 	}
-	for _, c := range a.Commands {
+	for _, c := range a.core.Commands {
 		for _, m := range []msg.Msg{c.Name, c.Key} {
 			if m.Key != "" && !i18n.IsOperationName(m.Key) {
 				t.Errorf("%s is shown in the command palette, but not a name of an operation in ui/internal/i18n/opnames.go", m.Key)
@@ -97,13 +97,13 @@ func TestConfigReloadSwitchesLanguage(t *testing.T) {
 	}
 	write("ui-language = \"ja\"\n")
 	a := mustNew(dir, "")
-	last := func() string { return tr(a.Commands[len(a.Commands)-1].Name) }
-	if last() != "Quit" || tr(a.FindInput.Placeholder) != "Search" || i18n.T("app.toosmall") != "ウィンドウが小さすぎます" {
-		t.Fatalf("ja: %q %q %q", last(), tr(a.FindInput.Placeholder), i18n.T("app.toosmall"))
+	last := func() string { return tr(a.core.Commands[len(a.core.Commands)-1].Name) }
+	if last() != "Quit" || tr(a.core.FindInput.Placeholder) != "Search" || i18n.T("app.toosmall") != "ウィンドウが小さすぎます" {
+		t.Fatalf("ja: %q %q %q", last(), tr(a.core.FindInput.Placeholder), i18n.T("app.toosmall"))
 	}
 	write("ui-language = \"en\"\n")
-	a.ExecCommand("config-reload")
-	if last() != "Quit" || tr(a.FindInput.Placeholder) != "Search" || i18n.T("app.toosmall") != "The window is too small" {
-		t.Fatalf("en after reload: %q %q %q", last(), tr(a.FindInput.Placeholder), i18n.T("app.toosmall"))
+	a.core.ExecCommand("config-reload")
+	if last() != "Quit" || tr(a.core.FindInput.Placeholder) != "Search" || i18n.T("app.toosmall") != "The window is too small" {
+		t.Fatalf("en after reload: %q %q %q", last(), tr(a.core.FindInput.Placeholder), i18n.T("app.toosmall"))
 	}
 }

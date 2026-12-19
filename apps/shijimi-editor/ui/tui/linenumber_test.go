@@ -11,7 +11,7 @@ import (
 // firstLineNumber is the number in the gutter of the first line: 1 when
 // absolute, the cursor row when relative.
 func firstLineNumber(a *App) string {
-	rows := renderEditor(a.CurText(), 40, 5, a.EditorOpts(a.CurText(), true))
+	rows := renderEditor(a.core.CurText(), 40, 5, a.core.EditorOpts(a.core.CurText(), true))
 	return strings.Fields(ansi.Strip(rows[0]))[0]
 }
 
@@ -26,25 +26,25 @@ func TestLineFlipWhileHeld(t *testing.T) {
 	repeat := backslash
 	repeat.Repeat = true
 	a.Update(repeat) // a repeat keeps it flipped
-	if got := firstLineNumber(a); got != "4" || !a.LineFlip {
-		t.Fatalf("held: %q flip=%v, want relative", got, a.LineFlip)
+	if got := firstLineNumber(a); got != "4" || !a.core.LineFlip {
+		t.Fatalf("held: %q flip=%v, want relative", got, a.core.LineFlip)
 	}
 	a.Update(tea.KeyReleaseMsg{Code: '\\'})
-	if a.LineFlip {
+	if a.core.LineFlip {
 		t.Fatal("still flipped after the release")
 	}
 
 	// another key ends it, as its release may never come
 	a.Update(backslash)
 	keys(a, "j")
-	if a.LineFlip {
+	if a.core.LineFlip {
 		t.Fatal("still flipped after another key")
 	}
 }
 
 func TestLineFlipTogglesWithoutKeyReleases(t *testing.T) {
 	a := newTestApp(t, strings.Repeat("x\n", 20))
-	a.Cfg.Editor.LineNumber = "relative"
+	a.core.Cfg.Editor.LineNumber = "relative"
 	keys(a, "5", "g")
 	if got := firstLineNumber(a); got != "4" {
 		t.Fatalf("relative: %q, want 4", got)
@@ -54,11 +54,11 @@ func TestLineFlipTogglesWithoutKeyReleases(t *testing.T) {
 		t.Fatalf("after \\: %q, want 1", got)
 	}
 	keys(a, "j", "k")
-	if !a.LineFlip {
+	if !a.core.LineFlip {
 		t.Fatal("other keys ended the switch")
 	}
 	a.Update(backslash)
-	if a.LineFlip {
+	if a.core.LineFlip {
 		t.Fatal("second \\ did not switch back")
 	}
 }
@@ -67,7 +67,7 @@ func TestLineFlipTogglesWithoutKeyReleases(t *testing.T) {
 // out of the view, the view stays where it is.
 func TestLineFlipKeepsView(t *testing.T) {
 	a := newTestApp(t, strings.Repeat("x\n", 200))
-	b := a.CurText().Buf
+	b := a.core.CurText().Buf
 	a.render()
 	b.ScrollRow = 100 // as the wheel leaves it: the cursor (row 0) is out of view
 	a.render()

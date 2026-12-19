@@ -75,15 +75,15 @@ func TestIndentGuidesOnDiffBase(t *testing.T) {
 	os.WriteFile(file, []byte("func f() {\n    a()\n}\n"), 0o644)
 	a := mustNew(dir, file)
 	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
-	a.Gd.On = true
-	a.Gd.Base = core.BaseHead
-	a.ApplyChanges(core.LoadChanges(a.Gd.Gen, a.Root, core.BaseHead, nil).(core.ChangesLoadedMsg))
-	tb := a.CurText()
-	o := a.EditorOpts(tb, true).PaneOpts
+	a.core.Gd.On = true
+	a.core.Gd.Base = core.BaseHead
+	a.core.ApplyChanges(core.LoadChanges(a.core.Gd.Gen, a.core.Root, core.BaseHead, nil).(core.ChangesLoadedMsg))
+	tb := a.core.CurText()
+	o := a.core.EditorOpts(tb, true).PaneOpts
 	o.IndentGuides = true
 
-	a.Gd.Split = true
-	panes := a.BuildDiffPanes(tb, a.DiffFor(tb), a.dvGeom(a.layout()), o)
+	a.core.Gd.Split = true
+	panes := a.core.BuildDiffPanes(tb, a.core.DiffFor(tb), a.dvGeom(a.layout()), o)
 	if len(panes) != 2 {
 		t.Fatalf("split diff has %d panes", len(panes))
 	}
@@ -101,15 +101,15 @@ func TestIndentGuidesOnDiffBase(t *testing.T) {
 		t.Errorf("left row 0 guides = %v, want none", got)
 	}
 
-	a.Gd.Split = false
-	panes = a.BuildDiffPanes(tb, a.DiffFor(tb), a.dvGeom(a.layout()), o)
+	a.core.Gd.Split = false
+	panes = a.core.BuildDiffPanes(tb, a.core.DiffFor(tb), a.dvGeom(a.layout()), o)
 	if got := panes[0].Lines[2].Guides; !slices.Equal(got, want) { // the deleted "    b()"
 		t.Errorf("unified deleted line guides = %v, want %v", got, want)
 	}
 
 	o.IndentGuides = false
-	a.Gd.Split = true
-	panes = a.BuildDiffPanes(tb, a.DiffFor(tb), a.dvGeom(a.layout()), o)
+	a.core.Gd.Split = true
+	panes = a.core.BuildDiffPanes(tb, a.core.DiffFor(tb), a.dvGeom(a.layout()), o)
 	if got := panes[0].Lines[1].Guides; len(got) != 0 {
 		t.Errorf("guides while disabled: %v", got)
 	}
@@ -140,12 +140,12 @@ func TestIndentGuideColorOnColoredLines(t *testing.T) {
 
 	// the added line of a diff draws its guide in that color
 	a, _ := gitDiffApp(t)
-	tb := a.CurText()
+	tb := a.core.CurText()
 	tb.Buf.Lines[3] = []rune("    x") // the added line, indented
-	dv := a.DiffFor(tb)
-	o := a.EditorOpts(tb, false)
+	dv := a.core.DiffFor(tb)
+	o := a.core.EditorOpts(tb, false)
 	o.IndentGuides = true
-	panes := a.BuildDiffPanes(tb, dv, a.dvGeom(a.layout()), o.PaneOpts)
+	panes := a.core.BuildDiffPanes(tb, dv, a.dvGeom(a.layout()), o.PaneOpts)
 	p := panes[len(panes)-1]
 	var added screen.Line
 	for _, ln := range p.Lines {

@@ -36,7 +36,7 @@ func goldenFrame(a *App) string {
 		rows[i] = strings.TrimRight(r, " ")
 	}
 	s := strings.Join(rows, "\n") + "\n"
-	return strings.ReplaceAll(s, a.Root, "<root>")
+	return strings.ReplaceAll(s, a.core.Root, "<root>")
 }
 
 func checkGolden(t *testing.T, name string, a *App) {
@@ -86,10 +86,10 @@ func TestRenderGolden(t *testing.T) {
 
 	t.Run("split", func(t *testing.T) {
 		a := goldenApp(t)
-		a.SplitOpen()
+		a.core.SplitOpen()
 		keys(a, "esc") // close the file picker the split opens
 		a.Update(tea.WindowSizeMsg{Width: 120, Height: 30})
-		if !a.Split {
+		if !a.core.Split {
 			t.Fatal("the window is not split")
 		}
 		checkGolden(t, "split", a)
@@ -98,7 +98,7 @@ func TestRenderGolden(t *testing.T) {
 	t.Run("completion", func(t *testing.T) {
 		a := goldenApp(t)
 		keys(a, "G", "o", "f", "m")
-		cur := a.CurText()
+		cur := a.core.CurText()
 		// completing from the start of the word "fm" just typed
 		start := core.Pos{Row: cur.Buf.Cur.Row, Col: cur.Buf.Cur.Col - len("fm")}
 		a.Update(core.CompletionMsg{Tab: cur, Start: start, Items: []core.CompletionItem{
@@ -106,7 +106,7 @@ func TestRenderGolden(t *testing.T) {
 			{Label: "fmt.Println", Detail: "func(a ...any)", Kind: 3},
 			{Label: "fmt.Sprintf", Detail: "func(format string, a ...any) string", Kind: 3},
 		}})
-		if a.Comp == nil {
+		if a.core.Comp == nil {
 			t.Fatal("no completion popup")
 		}
 		checkGolden(t, "completion", a)
@@ -115,61 +115,61 @@ func TestRenderGolden(t *testing.T) {
 	t.Run("hover", func(t *testing.T) {
 		a := goldenApp(t)
 		keys(a, "j", "j", "j", "j", "j", "w", "l")
-		a.HoverText = goplsHover
+		a.core.HoverText = goplsHover
 		checkGolden(t, "hover", a)
 	})
 
 	t.Run("confirm", func(t *testing.T) {
 		a := goldenApp(t)
-		a.Confirm = &core.YesNo{Prompt: msg.S("a.txt を閉じますか？ (y/n)")}
+		a.core.Confirm = &core.YesNo{Prompt: msg.S("a.txt を閉じますか？ (y/n)")}
 		checkGolden(t, "confirm", a)
 	})
 
 	t.Run("palette-commands", func(t *testing.T) {
 		a := goldenApp(t)
-		a.Commands = []core.Command{{Name: msg.S("Save"), Key: msg.S("Ctrl+S")}, {Name: msg.S("Save As"), Key: msg.S("Ctrl+Shift+S")}, {Name: msg.S("Quit"), Key: msg.S("Ctrl+Q")}}
-		a.Pal.Show(a.Root, ">")
+		a.core.Commands = []core.Command{{Name: msg.S("Save"), Key: msg.S("Ctrl+S")}, {Name: msg.S("Save As"), Key: msg.S("Ctrl+Shift+S")}, {Name: msg.S("Quit"), Key: msg.S("Ctrl+Q")}}
+		a.core.Pal.Show(a.core.Root, ">")
 		keys(a, "s", "a")
 		checkGolden(t, "palette-commands", a)
 	})
 
 	t.Run("tree-keys", func(t *testing.T) {
 		a := goldenApp(t)
-		a.SetFocus(core.FocusExplorer)
+		a.core.SetFocus(core.FocusExplorer)
 		keys(a, "?")
 		checkGolden(t, "tree-keys", a)
 	})
 
 	t.Run("palette-files", func(t *testing.T) {
 		a := goldenApp(t)
-		a.Pal.Show(a.Root, "")
+		a.core.Pal.Show(a.core.Root, "")
 		checkGolden(t, "palette-files", a)
 	})
 
 	t.Run("palette-prompt", func(t *testing.T) {
 		a := goldenApp(t)
-		a.Pal.Ask(msg.S("名前"), "abc", func(string) []core.Effect { return nil })
+		a.core.Pal.Ask(msg.S("名前"), "abc", func(string) []core.Effect { return nil })
 		checkGolden(t, "palette-prompt", a)
 	})
 
 	t.Run("palette-pick", func(t *testing.T) {
 		a := goldenApp(t)
-		a.Pal.Pick(msg.S("テーマ"), []core.PaletteItem{{Label: msg.S("dark"), Detail: msg.S("ダーク")}, {Label: msg.S("light")}, {Label: msg.S("solar")}}, func(int) []core.Effect { return nil })
+		a.core.Pal.Pick(msg.S("テーマ"), []core.PaletteItem{{Label: msg.S("dark"), Detail: msg.S("ダーク")}, {Label: msg.S("light")}, {Label: msg.S("solar")}}, func(int) []core.Effect { return nil })
 		keys(a, "l")
 		checkGolden(t, "palette-pick", a)
 	})
 
 	t.Run("palette-nomatch", func(t *testing.T) {
 		a := goldenApp(t)
-		a.Pal.Show(a.Root, "zzzzqqq")
+		a.core.Pal.Show(a.core.Root, "zzzzqqq")
 		checkGolden(t, "palette-nomatch", a)
 	})
 
 	t.Run("search", func(t *testing.T) {
 		a := goldenApp(t)
-		drive(a, cmdOf(a, a.OpenSearchArgs("fmt", false)))
-		if !a.Search.Open || len(a.Search.Res.Hits) == 0 {
-			t.Fatalf("search not showing hits: open=%v", a.Search.Open)
+		drive(a, cmdOf(a, a.core.OpenSearchArgs("fmt", false)))
+		if !a.core.Search.Open || len(a.core.Search.Res.Hits) == 0 {
+			t.Fatalf("search not showing hits: open=%v", a.core.Search.Open)
 		}
 		checkGolden(t, "search", a)
 	})
@@ -177,7 +177,7 @@ func TestRenderGolden(t *testing.T) {
 	t.Run("cmdline", func(t *testing.T) {
 		a := goldenApp(t)
 		keys(a, "/", "w", "r", "i")
-		if !a.CmdOpen {
+		if !a.core.CmdOpen {
 			t.Fatal("the command line is not open")
 		}
 		checkGolden(t, "cmdline", a)
@@ -185,9 +185,9 @@ func TestRenderGolden(t *testing.T) {
 
 	t.Run("find", func(t *testing.T) {
 		a := goldenApp(t)
-		drive(a, a.effectCmd(a.OpenFind()...))
+		drive(a, a.effectCmd(a.core.OpenFind()...))
 		keys(a, "f", "m", "t")
-		if !a.FindOpen {
+		if !a.core.FindOpen {
 			t.Fatal("the find bar is not open")
 		}
 		checkGolden(t, "find", a)
@@ -196,7 +196,7 @@ func TestRenderGolden(t *testing.T) {
 	t.Run("status", func(t *testing.T) {
 		a := goldenApp(t)
 		keys(a, "i", "x", "esc", "v", "l")
-		a.Msg = msg.S("保存しました")
+		a.core.Msg = msg.S("保存しました")
 		checkGolden(t, "status", a)
 	})
 
@@ -206,7 +206,7 @@ func TestRenderGolden(t *testing.T) {
 		t.Setenv("GIT_CONFIG_KEY_0", "init.defaultBranch")
 		t.Setenv("GIT_CONFIG_VALUE_0", "main")
 		a, _ := gitDiffApp(t)
-		a.Gd.Split = true
+		a.core.Gd.Split = true
 		checkGolden(t, "diff", a)
 	})
 }
@@ -226,23 +226,23 @@ func (a *App) renderFrameText() string {
 func TestLineStates(t *testing.T) {
 	a := goldenApp(t)
 	keys(a, "i", "x", "esc")
-	a.Msg, a.MsgErr = msg.S("失敗"), true
+	a.core.Msg, a.core.MsgErr = msg.S("失敗"), true
 
-	if ti := a.TitleOf(a.Cur()); ti == nil || ti.Text != "a.txt" || !ti.Dirty {
+	if ti := a.core.TitleOf(a.core.Cur()); ti == nil || ti.Text != "a.txt" || !ti.Dirty {
 		t.Errorf("title = %+v", ti)
 	}
-	if p := core.BuildTextPane(a.Cur(), 40, 3, a.EditorOpts(a.Cur(), true).PaneOpts); p.Title.Text != "a.txt" || !p.Title.Dirty {
+	if p := core.BuildTextPane(a.core.Cur(), 40, 3, a.core.EditorOpts(a.core.Cur(), true).PaneOpts); p.Title.Text != "a.txt" || !p.Title.Dirty {
 		t.Errorf("pane title = %+v", p.Title)
 	}
-	s := a.StatusOf()
+	s := a.core.StatusOf()
 	if s.Mode != "NOR" || tr(s.Msg) != "失敗" || !s.MsgErr || tr(s.Position) != "1:2" {
 		t.Errorf("status = %+v", s)
 	}
-	if a.CmdlineState() != nil || a.FindState() != nil {
+	if a.core.CmdlineState() != nil || a.core.FindState() != nil {
 		t.Error("lines are not open")
 	}
 	keys(a, "/", "w", "q")
-	if c := a.CmdlineState(); c == nil || tr(c.Prefix) != "/" || c.Text != "wq" || c.Cursor != 2 {
+	if c := a.core.CmdlineState(); c == nil || tr(c.Prefix) != "/" || c.Text != "wq" || c.Cursor != 2 {
 		t.Errorf("cmdline = %+v", c)
 	}
 }

@@ -78,7 +78,7 @@ func tmuxApp(t *testing.T) (*App, *fakeTmux) {
 	t.Helper()
 	t.Setenv("TMUX", "/tmp/tmux-1000/default,1,0")
 	a := newTestApp(t, "hello")
-	tuicfg.Of(a.Cfg).Experimental.Multiplexer = true
+	tuicfg.Of(a.core.Cfg).Experimental.Multiplexer = true
 	f := &fakeTmux{}
 	a.mux.newBackend = func(kind string) muxBackend {
 		if kind == "tmux" {
@@ -86,19 +86,19 @@ func tmuxApp(t *testing.T) (*App, *fakeTmux) {
 		}
 		return nil
 	}
-	tuicfg.Of(a.Cfg).Terminal.Multiplexer = "tmux"
+	tuicfg.Of(a.core.Cfg).Terminal.Multiplexer = "tmux"
 	return a, f
 }
 
 func TestTmuxToggle(t *testing.T) {
 	a, f := tmuxApp(t)
 	ctrlBacktick := core.Key{Code: '`', Mod: core.ModCtrl}
-	a.Focus = core.FocusEditor
+	a.core.Focus = core.FocusEditor
 	a.Update(ctrlBacktick)
 	if a.showTerm || a.term.cur() != nil {
 		t.Fatal("the built-in terminal must stay closed")
 	}
-	if !f.has("split-window -v -l 30% -c "+a.Root+" -P -F #{pane_id}") || a.mux.id != "%2" || !a.mux.visible {
+	if !f.has("split-window -v -l 30% -c "+a.core.Root+" -P -F #{pane_id}") || a.mux.id != "%2" || !a.mux.visible {
 		t.Fatalf("not created: %v id=%q", f.calls, a.mux.id)
 	}
 	var split string
@@ -128,7 +128,7 @@ func TestTmuxToggle(t *testing.T) {
 		t.Fatalf("ended pane: split %d times, want 2", n)
 	}
 	// Quitting closes the pane.
-	a.Quit()
+	a.core.Quit()
 	if !f.has("kill-pane -t %2") {
 		t.Fatalf("pane not closed: %v", f.calls)
 	}
@@ -145,25 +145,25 @@ func TestTmuxHideWhenAlreadyZoomed(t *testing.T) {
 func TestTmuxCommands(t *testing.T) {
 	a, f := tmuxApp(t)
 	a.pushLayout() // the layout says the terminal is a pane
-	a.ExecCommand("sh make test")
+	a.core.ExecCommand("sh make test")
 	if !f.has("send-keys -t %2 -l -- make test") || !f.has("send-keys -t %2 Enter") {
 		t.Fatalf("calls: %v", f.calls)
 	}
-	a.ExecCommand("sh hide")
+	a.core.ExecCommand("sh hide")
 	if !f.zoomed {
 		t.Fatalf("calls: %v", f.calls)
 	}
 	f.calls = nil
-	a.Ctx = &core.CtxPreview{Text: "ctx"}
-	a.HandleContextKey(core.Key{Code: KeyEnter})
+	a.core.Ctx = &core.CtxPreview{Text: "ctx"}
+	a.core.HandleContextKey(core.Key{Code: KeyEnter})
 	if !f.has("set-buffer -b shijimi -- ctx") || !f.has("paste-buffer -d -p -b shijimi -t %2") || f.has("send-keys") {
 		t.Fatalf("context must be pasted without Enter: %v", f.calls)
 	}
 	f.fail = "resize-pane"
-	a.Msg = msg.Msg{}
-	a.ExecCommand("sh hide")
-	if !a.MsgErr || !strings.Contains(tr(a.Msg), "boom") {
-		t.Fatalf("error not shown: %q", a.Msg)
+	a.core.Msg = msg.Msg{}
+	a.core.ExecCommand("sh hide")
+	if !a.core.MsgErr || !strings.Contains(tr(a.core.Msg), "boom") {
+		t.Fatalf("error not shown: %q", a.core.Msg)
 	}
 }
 
@@ -181,18 +181,18 @@ func TestTmuxSplitEnv(t *testing.T) {
 
 func TestTmuxOffKeepsBuiltinTerminal(t *testing.T) {
 	a, f := tmuxApp(t)
-	tuicfg.Of(a.Cfg).Experimental.Multiplexer = false
+	tuicfg.Of(a.core.Cfg).Experimental.Multiplexer = false
 	if a.muxOn() {
 		t.Fatal("tmux must be off when the setting is off")
 	}
 	a.resolveMux()
 	t.Setenv("TMUX", "")
-	tuicfg.Of(a.Cfg).Experimental.Multiplexer = true
+	tuicfg.Of(a.core.Cfg).Experimental.Multiplexer = true
 	a.resolveMux()
 	if a.muxOn() {
 		t.Fatal("tmux must be off outside tmux")
 	}
-	a.ToggleTerm()
+	a.core.ToggleTerm()
 	if !a.showTerm || len(f.calls) != 0 {
 		t.Fatalf("built-in terminal expected: showTerm=%v calls=%v", a.showTerm, f.calls)
 	}
@@ -201,7 +201,7 @@ func TestTmuxOffKeepsBuiltinTerminal(t *testing.T) {
 
 func TestTmuxAutoFollowsParents(t *testing.T) {
 	a, _ := tmuxApp(t)
-	tuicfg.Of(a.Cfg).Terminal.Multiplexer = "auto"
+	tuicfg.Of(a.core.Cfg).Terminal.Multiplexer = "auto"
 	a.mux.parents = fakeChain("shj", "zsh", "tmux: server", "systemd")
 	if !a.muxOn() || a.mux.b.name() != "tmux" {
 		t.Fatalf("tmux parent not used: %v", a.mux.b)

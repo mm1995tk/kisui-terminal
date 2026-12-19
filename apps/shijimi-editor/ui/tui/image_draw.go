@@ -25,15 +25,15 @@ func sendImage(v *core.ImageView, w, h int) {
 // (drawMdRows) to the terminal.
 func (a *App) sendMdImages(images []screen.PreviewImage, w int) {
 	for _, im := range images {
-		sendImage(a.PreviewImage(im.Image.Blob), max(0, w-im.Col), im.Rows)
+		sendImage(a.core.PreviewImage(im.Image.Blob), max(0, w-im.Col), im.Rows)
 	}
 }
 
 // sendImagePane sends the image of the image tab t, drawn in w x h cells
 // (imageLines), to the terminal.
 func (a *App) sendImagePane(t *core.Tab, w, h int) {
-	if p := a.BuildImagePane(t, w, h); p.Image != nil {
-		sendImage(a.BlobImage(p.Image.Blob), w, h-1)
+	if p := a.core.BuildImagePane(t, w, h); p.Image != nil {
+		sendImage(a.core.BlobImage(p.Image.Blob), w, h-1)
 	}
 }
 
@@ -97,10 +97,10 @@ func drawImagePane(p screen.Pane, iv *core.ImageView, w, h int) []string {
 
 // imageLines draws the image tab t in an area w x h.
 func (a *App) imageLines(t *core.Tab, w, h int) []string {
-	p := a.BuildImagePane(t, w, h)
+	p := a.core.BuildImagePane(t, w, h)
 	var iv *core.ImageView
 	if p.Image != nil {
-		iv = a.BlobImage(p.Image.Blob)
+		iv = a.core.BlobImage(p.Image.Blob)
 	}
 	return drawImagePane(p, iv, w, h)
 }

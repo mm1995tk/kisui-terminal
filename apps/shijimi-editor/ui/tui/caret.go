@@ -39,16 +39,16 @@ func (a *App) caretCursor(l layout) *tea.Cursor {
 // full-screen preview, the terminal panel without a cursor).
 func (a *App) restPos(l layout) (x, y int, ok bool) {
 	switch {
-	case a.FocusIs(core.FocusExplorer) && a.SideVisible() && !a.TreeHidden():
-		for i, r := range explorerRows(a.Explorer, a.ExplorerH(), "") {
+	case a.core.FocusIs(core.FocusExplorer) && a.core.SideVisible() && !a.core.TreeHidden():
+		for i, r := range explorerRows(a.core.Explorer, a.core.ExplorerH(), "") {
 			if r.selected {
 				// The first row of the sidebar is its title.
 				return sideRowX(r.depth, l), l.top + 1 + i, true
 			}
 		}
-	case a.FocusIs(core.FocusChanges) && a.SideVisible() && a.ChangesListShown():
-		off := a.ExplorerH()
-		for i, r := range a.ChangesOf(l.bodyH - off).Rows {
+	case a.core.FocusIs(core.FocusChanges) && a.core.SideVisible() && a.core.ChangesListShown():
+		off := a.core.ExplorerH()
+		for i, r := range a.core.ChangesOf(l.bodyH - off).Rows {
 			if r.Selected {
 				return sideRowX(r.Depth, l), l.top + off + 1 + i, true
 			}
@@ -65,19 +65,19 @@ func (a *App) restPos(l layout) (x, y int, ok bool) {
 // caretPos is the screen cell where typed text goes, if any.
 func (a *App) caretPos(l layout) (x, y int, ok bool) {
 	switch {
-	case a.Composing():
+	case a.core.Composing():
 		return a.composerCaret(l)
-	case a.CmdlineOpen():
-		x = a.CmdlineCaretCols()
+	case a.core.CmdlineOpen():
+		x = a.core.CmdlineCaretCols()
 		return min(x, a.w-1), a.h - 1, true
-	case a.SearchOpen():
-		return a.SearchCaret()
-	case a.PaletteOpen():
-		pw := a.PaletteWidth()
-		return (a.w-pw)/2 + a.PaletteCaretCols(), 2, true
-	case a.FindShown():
-		return l.rightX + a.FindCaretCols(), l.editY - 1, true
-	case a.FocusIs(core.FocusTerminal) && a.showTerm:
+	case a.core.SearchOpen():
+		return a.core.SearchCaret()
+	case a.core.PaletteOpen():
+		pw := a.core.PaletteWidth()
+		return (a.w-pw)/2 + a.core.PaletteCaretCols(), 2, true
+	case a.core.FindShown():
+		return l.rightX + a.core.FindCaretCols(), l.editY - 1, true
+	case a.core.FocusIs(core.FocusTerminal) && a.showTerm:
 		tab := a.term.cur()
 		if tab == nil {
 			return 0, 0, false
@@ -89,9 +89,9 @@ func (a *App) caretPos(l layout) (x, y int, ok bool) {
 		// The panel's first two rows are its border and tab bar.
 		x, y = l.fullX+sn.CursorX, l.panelY+2+sn.CursorY
 		return x, y, x < a.w && y < l.statusY
-	case a.FocusIs(core.FocusEditor):
-		t := a.CurText()
-		if t == nil || a.FullPreview(t) {
+	case a.core.FocusIs(core.FocusEditor):
+		t := a.core.CurText()
+		if t == nil || a.core.FullPreview(t) {
 			return 0, 0, false
 		}
 		x, y = a.cursorScreen(t, l)

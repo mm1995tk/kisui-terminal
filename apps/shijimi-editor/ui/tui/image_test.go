@@ -20,11 +20,11 @@ func TestImageViewSendsOncePerSize(t *testing.T) {
 	takeGraphics()
 	v := &core.ImageView{Path: "a.png", Img: image.NewRGBA(image.Rect(0, 0, 400, 400)), Format: "png", Id: 7}
 	a := appOf(&core.Core{Tabs: []*core.Tab{{Kind: core.TabImage, Img: v}}})
-	lines := a.imageLines(a.Tabs[0], 30, 12)
+	lines := a.imageLines(a.core.Tabs[0], 30, 12)
 	if g := takeGraphics(); g != "" {
 		t.Errorf("drawing sent the image")
 	}
-	a.sendImagePane(a.Tabs[0], 30, 12)
+	a.sendImagePane(a.core.Tabs[0], 30, 12)
 	if len(lines) != 12 {
 		t.Fatalf("got %d lines", len(lines))
 	}
@@ -38,8 +38,8 @@ func TestImageViewSendsOncePerSize(t *testing.T) {
 		t.Errorf("transmit not queued: %q", g[:min(len(g), 60)])
 	}
 	core.ThemeGen++ // rebuild the lines without changing the size
-	a.sendImagePane(a.Tabs[0], 30, 12)
-	a.imageLines(a.Tabs[0], 30, 12)
+	a.sendImagePane(a.core.Tabs[0], 30, 12)
+	a.imageLines(a.core.Tabs[0], 30, 12)
 	if g := takeGraphics(); g != "" {
 		t.Errorf("same size sent again")
 	}
@@ -67,7 +67,7 @@ func TestBuildImagePane(t *testing.T) {
 	core.CellW, core.CellH = 10, 20
 	v := &core.ImageView{Path: "/x/a.png", Img: image.NewRGBA(image.Rect(0, 0, 400, 300)), Format: "png", Size: 2048, Id: 9}
 	a := appOf(&core.Core{Tabs: []*core.Tab{{Kind: core.TabImage, Img: v}}})
-	p := a.BuildImagePane(a.Tabs[0], 30, 12)
+	p := a.core.BuildImagePane(a.core.Tabs[0], 30, 12)
 	want := screen.ImageRef{Blob: core.BlobFile + "/x/a.png", Width: 400, Height: 300, Format: "png", Size: 2048}
 	if p.Kind != screen.KindImage || p.Title.Text != "a.png" || p.Image == nil || *p.Image != want || tr(p.Caption) != "PNG  400×300  2.0 KB" {
 		t.Fatalf("pane = %+v", p)
@@ -75,7 +75,7 @@ func TestBuildImagePane(t *testing.T) {
 	if p.Viewport.Cols != 30 || p.Viewport.Rows != 12 {
 		t.Fatalf("viewport = %+v", p.Viewport)
 	}
-	if a.BlobImage(p.Image.Blob) != v {
+	if a.core.BlobImage(p.Image.Blob) != v {
 		t.Fatal("the Blob does not name the image")
 	}
 	if _, err := json.Marshal(p); err != nil {
@@ -84,8 +84,8 @@ func TestBuildImagePane(t *testing.T) {
 
 	// unreadable: no Image, the reason is the caption, and the area is blank
 	bad := &core.ImageView{Path: "/x/b.png", Err: errors.New("boom")}
-	a.Tabs = append(a.Tabs, &core.Tab{Kind: core.TabImage, Img: bad})
-	p = a.BuildImagePane(a.Tabs[1], 30, 4)
+	a.core.Tabs = append(a.core.Tabs, &core.Tab{Kind: core.TabImage, Img: bad})
+	p = a.core.BuildImagePane(a.core.Tabs[1], 30, 4)
 	if p.Image != nil || !strings.Contains(tr(p.Caption), "boom") {
 		t.Fatalf("pane = %+v", p)
 	}

@@ -13,9 +13,9 @@ import (
 
 func renderProposalBox(p *core.ProposalView, a *App, w, maxH int) []string {
 	body := max(1, maxH-3)
-	title := fmt.Sprintf(i18n.T("idep.title"), core.Visible(a.Rel(p.NewPath)))
-	if a.ProposalCount() > 1 {
-		title += fmt.Sprintf(i18n.T("idep.waiting"), a.ProposalCount()-1)
+	title := fmt.Sprintf(i18n.T("idep.title"), core.Visible(a.core.Rel(p.NewPath)))
+	if a.core.ProposalCount() > 1 {
+		title += fmt.Sprintf(i18n.T("idep.waiting"), a.core.ProposalCount()-1)
 	}
 	out := []string{stPaletteBox.Render(core.Fit(title, w))}
 	for _, l := range p.Lines[p.Scroll:min(len(p.Lines), p.Scroll+body)] {
@@ -42,7 +42,7 @@ func renderProposalBox(p *core.ProposalView, a *App, w, maxH int) []string {
 
 func (a *App) renderProposal(rows []string) []string {
 	w := core.ProposalWidth(a.w)
-	box := renderProposalBox(a.PropView(), a, w, a.ProposalH())
+	box := renderProposalBox(a.core.PropView(), a, w, a.core.ProposalH())
 	if ansi.StringWidth(box[0]) > w {
 		box[0] = ansi.Truncate(box[0], w, "")
 	}

@@ -26,17 +26,17 @@ func (a *App) reportFile() {
 		return
 	}
 	pf := ctl.PrimaryFile{}
-	if t := a.Cur(); t != nil {
+	if t := a.core.Cur(); t != nil {
 		pf.File = t.Path()
 	}
-	d, loading := a.ChangesReport()
+	d, loading := a.core.ChangesReport()
 	if loading {
 		return
 	}
 	pf.Diff = d
-	pf.Restricted = a.Restricted
-	if a.Explorer != nil {
-		pf.Git = a.Explorer.GitReport()
+	pf.Restricted = a.core.Restricted
+	if a.core.Explorer != nil {
+		pf.Git = a.core.Explorer.GitReport()
 	}
 	if a.reported && reflect.DeepEqual(pf, a.reportedFile) {
 		return

@@ -199,7 +199,7 @@ type hoverSel struct {
 }
 
 // hoverSelLive reports whether the selection is of the text the popup shows now.
-func (a *App) hoverSelLive() bool { return a.hsel.text != "" && a.hsel.text == a.HoverContent() }
+func (a *App) hoverSelLive() bool { return a.hsel.text != "" && a.hsel.text == a.core.HoverContent() }
 
 // hoverSelCols is what hoverBox draws as selected: nil when nothing is.
 func (a *App) hoverSelCols(v core.HoverView) func(int) (int, int) {

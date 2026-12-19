@@ -57,7 +57,7 @@ func cmuxApp(t *testing.T) (*App, *fakeCmux) {
 	t.Helper()
 	t.Setenv("SHELL", "/bin/zsh")
 	a := newTestApp(t, "hello")
-	tuicfg.Of(a.Cfg).Experimental.Multiplexer = true
+	tuicfg.Of(a.core.Cfg).Experimental.Multiplexer = true
 	f := &fakeCmux{}
 	a.mux.newBackend = func(kind string) muxBackend {
 		if kind == "cmux" {
@@ -65,7 +65,7 @@ func cmuxApp(t *testing.T) (*App, *fakeCmux) {
 		}
 		return nil
 	}
-	tuicfg.Of(a.Cfg).Terminal.Multiplexer = "cmux"
+	tuicfg.Of(a.core.Cfg).Terminal.Multiplexer = "cmux"
 	return a, f
 }
 
@@ -83,12 +83,12 @@ func TestCmuxToggle(t *testing.T) {
 	cmuxEnv(t)
 	a, f := cmuxApp(t)
 	ctrlBacktick := core.Key{Code: '`', Mod: core.ModCtrl}
-	a.Focus = core.FocusEditor
+	a.core.Focus = core.FocusEditor
 	a.Update(ctrlBacktick)
 	if a.showTerm || a.term.cur() != nil {
 		t.Fatal("the built-in terminal must stay closed")
 	}
-	if !f.has("--json --id-format uuids new-split down --focus true --surface S1 --command cd '"+a.Root+"' && exec env ") ||
+	if !f.has("--json --id-format uuids new-split down --focus true --surface S1 --command cd '"+a.core.Root+"' && exec env ") ||
 		a.mux.id != "S2" || !a.mux.visible {
 		t.Fatalf("not created: %v id=%q", f.calls, a.mux.id)
 	}
@@ -109,7 +109,7 @@ func TestCmuxToggle(t *testing.T) {
 	if n := f.count(" new-split "); n != 2 {
 		t.Fatalf("closed pane: created %d times, want 2", n)
 	}
-	a.Quit()
+	a.core.Quit()
 	if !f.has("close-surface --surface S2 --force --workspace W1") {
 		t.Fatalf("pane not closed: %v", f.calls)
 	}
@@ -118,21 +118,21 @@ func TestCmuxToggle(t *testing.T) {
 func TestCmuxCommands(t *testing.T) {
 	cmuxEnv(t)
 	a, f := cmuxApp(t)
-	a.ExecCommand("sh make test")
+	a.core.ExecCommand("sh make test")
 	if !f.has("paste --surface S2 -- make test") || !f.has("send-key --surface S2 enter") {
 		t.Fatalf("calls: %v", f.calls)
 	}
 	f.calls = nil
-	a.Ctx = &core.CtxPreview{Text: "ctx"}
-	a.HandleContextKey(core.Key{Code: KeyEnter})
+	a.core.Ctx = &core.CtxPreview{Text: "ctx"}
+	a.core.HandleContextKey(core.Key{Code: KeyEnter})
 	if !f.has("paste --surface S2 --force -- ctx") || f.has("send-key") {
 		t.Fatalf("context must be pasted without Enter: %v", f.calls)
 	}
 	f.fail = "focus-panel"
-	a.Msg = msg.Msg{}
-	a.ExecCommand("sh hide")
-	if !a.MsgErr || !strings.Contains(tr(a.Msg), "boom") {
-		t.Fatalf("error not shown: %q", a.Msg)
+	a.core.Msg = msg.Msg{}
+	a.core.ExecCommand("sh hide")
+	if !a.core.MsgErr || !strings.Contains(tr(a.core.Msg), "boom") {
+		t.Fatalf("error not shown: %q", a.core.Msg)
 	}
 }
 
@@ -186,7 +186,7 @@ func TestCmuxOnlyOnMacInCmux(t *testing.T) {
 	if !a.muxOn() {
 		t.Fatal("cmux must be used on macOS inside cmux")
 	}
-	tuicfg.Of(a.Cfg).Experimental.Multiplexer = false
+	tuicfg.Of(a.core.Cfg).Experimental.Multiplexer = false
 	if a.muxOn() {
 		t.Fatal("cmux must be off when the setting is off")
 	}
@@ -198,7 +198,7 @@ func TestCmuxOnlyOnMacInCmux(t *testing.T) {
 func TestCmuxAutoFollowsParents(t *testing.T) {
 	cmuxEnv(t)
 	a, _ := cmuxApp(t)
-	tuicfg.Of(a.Cfg).Terminal.Multiplexer = "auto"
+	tuicfg.Of(a.core.Cfg).Terminal.Multiplexer = "auto"
 	a.mux.parents = fakeChain("shj", "zsh", "cmux", "launchd")
 	if !a.muxOn() || a.mux.b.name() != "cmux" {
 		t.Fatalf("cmux parent not used: %v", a.mux.b)

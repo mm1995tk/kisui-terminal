@@ -152,11 +152,11 @@ func (a *App) locate(x, y int, m core.Mouse) core.Mouse {
 		switch {
 		case button:
 			a.dragButton = true
-		case a.dragButton && a.IsDragging():
+		case a.dragButton && a.core.IsDragging():
 			// This terminal says which button a drag holds, so motion with none
 			// means the button is up: the release did not reach the editor.
 			// Without this, the pointer would go on selecting with no button held.
-			a.SetDragging(false)
+			a.core.SetDragging(false)
 		}
 	}
 	switch {
@@ -179,7 +179,7 @@ func (a *App) locate(x, y int, m core.Mouse) core.Mouse {
 // pointerHeld reports whether something is being dragged, for the terminals
 // that report a drag as motion with no button.
 func (a *App) pointerHeld() bool {
-	return a.resizing != core.ResizeNone || a.IsDragging() || a.term.sel.dragging || a.hsel.dragging || a.term.grab || a.PreviewDragging()
+	return a.resizing != core.ResizeNone || a.core.IsDragging() || a.term.sel.dragging || a.hsel.dragging || a.term.grab || a.core.PreviewDragging()
 }
 
 // regionOrigin is the screen cell that is row 0, column 0 of a region.
@@ -204,7 +204,7 @@ func (a *App) hitTest(l layout, x, y int) (core.Region, int, int) {
 	switch {
 	case y < l.top || y >= l.top+l.bodyH:
 		return core.RegionNone, y, x
-	case a.SideVisible() && x < l.sideW:
+	case a.core.SideVisible() && x < l.sideW:
 		return core.RegionExplorer, y - l.top, x
 	case a.showTerm && y >= l.panelY:
 		return core.RegionTerminal, y - l.panelY - 2, x - l.fullX // row 0 is the first body line, under the frame and title

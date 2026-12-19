@@ -30,14 +30,14 @@ func TestPaneWideAndCombining(t *testing.T) {
 func TestMouseClickOnWideLine(t *testing.T) {
 	a := newTestApp(t, "a世éb\n")
 	l := a.layout()
-	gw := core.GutterWidth(a.CurText().Buf)
+	gw := core.GutterWidth(a.core.CurText().Buf)
 	// 世 occupies the text cells 1 and 2; a click on the cell after it puts the cursor after it
 	a.mouseToCursor(l, l.editY-l.top, gw+3, false)
-	if got := a.CurText().Buf.Cur; got != (core.Pos{Row: 0, Col: 2}) {
+	if got := a.core.CurText().Buf.Cur; got != (core.Pos{Row: 0, Col: 2}) {
 		t.Errorf("cursor = %+v, want col 2", got)
 	}
 	a.mouseToCursor(l, l.editY-l.top, gw+1, false)
-	if got := a.CurText().Buf.Cur; got != (core.Pos{Row: 0, Col: 1}) {
+	if got := a.core.CurText().Buf.Cur; got != (core.Pos{Row: 0, Col: 1}) {
 		t.Errorf("cursor = %+v, want col 1", got)
 	}
 }
@@ -45,7 +45,7 @@ func TestMouseClickOnWideLine(t *testing.T) {
 func TestMouseDragIncludesCharUnderPointer(t *testing.T) {
 	a := newTestApp(t, "abcdef\nxy世zw\n")
 	l := a.layout()
-	b := a.CurText().Buf
+	b := a.core.CurText().Buf
 	gw := core.GutterWidth(b)
 	row := l.editY - l.top
 	click := func(r, c int) { a.mouseToCursor(l, row+r, gw+c, false) }

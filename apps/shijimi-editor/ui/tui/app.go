@@ -17,7 +17,7 @@ import (
 // regions are shown, the pane sizes the user dragged to, the terminal under
 // the editor); the Core is drawn by it and calls it as its Port.
 type App struct {
-	*core.Core
+	core *core.Core // the editor; App draws it and is its Port
 
 	caret       *caret.Writer     // the terminal output; nil in tests
 	cellSize    func() (w, h int) // terminal cell size in pixels; nil in tests
@@ -58,7 +58,7 @@ func New(dir, file string, b core.Build) (*App, error) {
 	if err != nil {
 		return nil, err
 	}
-	a.Core = c
+	a.core = c
 	a.pushLayout()
 	return a, nil
 }
@@ -74,7 +74,7 @@ func NewSingle(file string, b core.Build) (*App, error) {
 	if err != nil {
 		return nil, err
 	}
-	a.Core = c
+	a.core = c
 	a.pushLayout()
 	return a, nil
 }
@@ -82,6 +82,6 @@ func NewSingle(file string, b core.Build) (*App, error) {
 // Close stops language servers and removes what the program left in the
 // terminal's way; call after the program exits.
 func (a *App) Close() {
-	a.Core.Close()
+	a.core.Close()
 	a.muxClose()
 }

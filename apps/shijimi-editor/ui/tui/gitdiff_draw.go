@@ -16,7 +16,7 @@ import (
 func (a *App) dvGeom(l layout) core.DiffGeom {
 	w := max(0, l.rightW-1) // the last column is the change bar
 	g := core.DiffGeom{Top: l.editY, H: max(0, l.editH), RightX: l.rightX, RightW: w, BarX: l.rightX + w}
-	if a.SplitShown() {
+	if a.core.SplitShown() {
 		g.LeftW = a.diffLeftWidth(w)
 		g.RightX = l.rightX + g.LeftW + 1
 		g.RightW = w - g.LeftW - 1
@@ -26,8 +26,8 @@ func (a *App) dvGeom(l layout) core.DiffGeom {
 
 // cursorScreen returns the screen position of the cursor cell.
 func (a *App) cursorScreen(t *core.Tab, l layout) (x, y int) {
-	if lt := a.DiffLeft(t); lt != nil {
-		if dv := a.DiffOf(t); dv != nil && len(dv.OldIdx) > 0 {
+	if lt := a.core.DiffLeft(t); lt != nil {
+		if dv := a.core.DiffOf(t); dv != nil && len(dv.OldIdx) > 0 {
 			g := a.dvGeom(l)
 			lb := lt.Buf
 			x = l.rightX + core.GutterWidthFor(len(dv.OldIdx)) + core.VisualCol(lb.Lines[lb.Cur.Row], lb.Cur.Col) - t.Buf.ScrollCol
@@ -42,8 +42,8 @@ func (a *App) cursorScreen(t *core.Tab, l layout) (x, y int) {
 func (a *App) posScreen(t *core.Tab, l layout, p core.Pos) (x, y int) {
 	b := t.Buf
 	x = l.rightX + core.GutterWidth(b) + core.VisualCol(b.Lines[p.Row], p.Col) - b.ScrollCol
-	y = l.editY + a.TextRowOf(t, p.Row)
-	if dv := a.DiffOf(t); dv != nil {
+	y = l.editY + a.core.TextRowOf(t, p.Row)
+	if dv := a.core.DiffOf(t); dv != nil {
 		g := a.dvGeom(l)
 		x += g.RightX - l.rightX
 		y = g.Top + dv.NewIdx[min(b.Cur.Row, len(dv.NewIdx)-1)] - dv.Start(b.ScrollRow)
@@ -56,17 +56,17 @@ func (a *App) posScreen(t *core.Tab, l layout, p core.Pos) (x, y int) {
 // repeat the file name), and the Panes (BuildDiffPanes) with the change bar.
 func (a *App) renderDiffText(t *core.Tab, dv *core.DiffView, l layout, focused bool) (header string, body []string) {
 	g := a.dvGeom(l)
-	opts := a.EditorOpts(t, focused)
-	panes := a.BuildDiffPanes(t, dv, g, opts.PaneOpts)
+	opts := a.core.EditorOpts(t, focused)
+	panes := a.core.BuildDiffPanes(t, dv, g, opts.PaneOpts)
 	cur := panes[len(panes)-1]
-	header = drawDiffHeader(cur.Title, diffHint(dv), l.rightW, cur.Dim, a.Cfg.Editor.FileIcons)
-	return header, drawDiff(panes, g, opts, a.CommentMark(t), a.DiffLeft(t) != nil, a.separator(l, core.ResizeDiff))
+	header = drawDiffHeader(cur.Title, diffHint(dv), l.rightW, cur.Dim, a.core.Cfg.Editor.FileIcons)
+	return header, drawDiff(panes, g, opts, a.core.CommentMark(t), a.core.DiffLeft(t) != nil, a.separator(l, core.ResizeDiff))
 }
 
 // diffMouseToCursor moves the cursor to the buffer line under (x, y) in a
 // diff view. Rows that exist only on the base side snap to the next line.
 func (a *App) diffMouseToCursor(t *core.Tab, dv *core.DiffView, l layout, row, col int, extend bool) bool {
-	if lt := a.DiffLeft(t); lt != nil {
+	if lt := a.core.DiffLeft(t); lt != nil {
 		return a.leftMouseToCursor(t, lt, dv, l, row, col, extend)
 	}
 	g := a.dvGeom(l)
@@ -101,7 +101,7 @@ func (a *App) diffMouseToCursor(t *core.Tab, dv *core.DiffView, l layout, row, c
 	} else {
 		b.StartDrag(newRow, vis)
 	}
-	a.FollowCursor()
+	a.core.FollowCursor()
 	return onText
 }
 
@@ -130,7 +130,7 @@ func (a *App) leftMouseToCursor(t, lt *core.Tab, dv *core.DiffView, l layout, ro
 	} else {
 		b.StartDrag(oldRow, vis)
 	}
-	a.FollowCursor()
+	a.core.FollowCursor()
 	return onText
 }
 

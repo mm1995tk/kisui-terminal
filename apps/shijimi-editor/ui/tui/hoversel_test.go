@@ -20,12 +20,12 @@ func hoverMouse(a *App, act core.MouseAction, x, y int) {
 func openPointerHover(t *testing.T, a *App, text string) (bx, by int) {
 	t.Helper()
 	l := a.layout()
-	gw := core.GutterWidth(a.CurText().Buf)
+	gw := core.GutterWidth(a.core.CurText().Buf)
 	x, y := l.rightX+gw+2, l.editY
 	move(a, x, y)
-	a.HoverText, a.HoverScroll = text, 0
-	a.HoverAt = &core.Pos{Row: 0, Col: x - l.rightX - gw}
-	a.HoverWord = core.WordSpan{Row: 0, Start: 0, End: 5}
+	a.core.HoverText, a.core.HoverScroll = text, 0
+	a.core.HoverAt = &core.Pos{Row: 0, Col: x - l.rightX - gw}
+	a.core.HoverWord = core.WordSpan{Row: 0, Start: 0, End: 5}
 	bx, by, ok := a.hoverPos(l)
 	if !ok {
 		t.Fatal("no hover position")
@@ -36,14 +36,14 @@ func openPointerHover(t *testing.T, a *App, text string) (bx, by int) {
 func TestHoverMouseSelectCopiesSelectedText(t *testing.T) {
 	a := newTestApp(t, "hello world\nsecond\n")
 	bx, by := openPointerHover(t, a, "alpha beta\ngamma delta\n")
-	a.Clipboard = "keep"
+	a.core.Clipboard = "keep"
 	// Content starts 2 cells right of the box's corner; the first row is the heading of the section.
 	hoverMouse(a, core.MousePress, bx+2+6, by+2) // on "b" of beta
-	if !a.Hovering() {
+	if !a.core.Hovering() {
 		t.Fatal("a press in the popup closed it")
 	}
 	hoverMouse(a, core.MouseMotion, bx+2+4, by+3) // col 4 of line 2: "gamma"
-	if !a.Hovering() {
+	if !a.core.Hovering() {
 		t.Fatal("dragging closed the popup")
 	}
 	box := a.hoverBox(a.layout())
@@ -51,10 +51,10 @@ func TestHoverMouseSelectCopiesSelectedText(t *testing.T) {
 		t.Fatalf("selection is not drawn reversed: %q", box[1])
 	}
 	hoverMouse(a, core.MouseRelease, bx+2+4, by+3)
-	if want := "beta\ngamma"; a.Clipboard != want {
-		t.Fatalf("clipboard = %q, want %q", a.Clipboard, want)
+	if want := "beta\ngamma"; a.core.Clipboard != want {
+		t.Fatalf("clipboard = %q, want %q", a.core.Clipboard, want)
 	}
-	if !a.Hovering() {
+	if !a.core.Hovering() {
 		t.Fatal("the release closed the popup")
 	}
 }
@@ -64,23 +64,23 @@ func TestHoverMouseSelectStopsAtBoxEdge(t *testing.T) {
 	bx, by := openPointerHover(t, a, "alpha beta\ngamma delta\n")
 	hoverMouse(a, core.MousePress, bx+2+6, by+2)
 	hoverMouse(a, core.MouseMotion, bx+80, by+20) // far outside: stays selecting, clamped
-	if !a.Hovering() {
+	if !a.core.Hovering() {
 		t.Fatal("the popup closed while dragging out of it")
 	}
 	hoverMouse(a, core.MouseRelease, bx+80, by+20)
-	if want := "beta\ngamma delta"; a.Clipboard != want {
-		t.Fatalf("clipboard = %q, want %q", a.Clipboard, want)
+	if want := "beta\ngamma delta"; a.core.Clipboard != want {
+		t.Fatalf("clipboard = %q, want %q", a.core.Clipboard, want)
 	}
 }
 
 func TestHoverMouseClickWithoutDragDoesNothing(t *testing.T) {
 	a := newTestApp(t, "hello world\nsecond\n")
 	bx, by := openPointerHover(t, a, "alpha beta\n")
-	a.Clipboard = "keep"
+	a.core.Clipboard = "keep"
 	hoverMouse(a, core.MousePress, bx+2+1, by+2)
 	hoverMouse(a, core.MouseRelease, bx+2+1, by+2)
-	if !a.Hovering() || a.Clipboard != "keep" {
-		t.Fatalf("hovering=%v clipboard=%q", a.Hovering(), a.Clipboard)
+	if !a.core.Hovering() || a.core.Clipboard != "keep" {
+		t.Fatalf("hovering=%v clipboard=%q", a.core.Hovering(), a.core.Clipboard)
 	}
 }
 
@@ -92,12 +92,12 @@ func TestHoverMousePressOutsideClosesAndCopyIconKeepsWorking(t *testing.T) {
 	cx := bx + ansi.StringWidth(box[0]) - 3 // the copy icon at the right end of the heading
 	hoverMouse(a, core.MousePress, cx, by+1)
 	hoverMouse(a, core.MouseRelease, cx, by+1)
-	if a.Clipboard != "alpha beta" || !a.Hovering() {
-		t.Fatalf("copy icon: clipboard=%q hovering=%v ", a.Clipboard, a.Hovering())
+	if a.core.Clipboard != "alpha beta" || !a.core.Hovering() {
+		t.Fatalf("copy icon: clipboard=%q hovering=%v ", a.core.Clipboard, a.core.Hovering())
 	}
 	hoverMouse(a, core.MousePress, l.rightX+40, l.editY+15)
 	hoverMouse(a, core.MouseRelease, l.rightX+40, l.editY+15)
-	if a.Hovering() {
+	if a.core.Hovering() {
 		t.Fatal("a click outside the popup should close it")
 	}
 }
@@ -116,12 +116,12 @@ func TestHoverViewSelText(t *testing.T) {
 func TestHoverMouseSelectBlankSpaceKeepsClipboard(t *testing.T) {
 	a := newTestApp(t, "hello world\nsecond\n")
 	bx, by := openPointerHover(t, a, "alpha beta gamma\nx\n")
-	a.Clipboard = "keep"
+	a.core.Clipboard = "keep"
 	hoverMouse(a, core.MousePress, bx+2+5, by+3) // right of the short line "x"
 	hoverMouse(a, core.MouseMotion, bx+2+9, by+3)
 	hoverMouse(a, core.MouseRelease, bx+2+9, by+3)
-	if a.Clipboard != "keep" || !a.Hovering() {
-		t.Fatalf("clipboard = %q hovering=%v", a.Clipboard, a.Hovering())
+	if a.core.Clipboard != "keep" || !a.core.Hovering() {
+		t.Fatalf("clipboard = %q hovering=%v", a.core.Clipboard, a.core.Hovering())
 	}
 }
 
@@ -131,9 +131,9 @@ func TestHoverSelectionGoneWhenPopupClosesAndReopens(t *testing.T) {
 	hoverMouse(a, core.MousePress, bx+2, by+2)
 	hoverMouse(a, core.MouseMotion, bx+2+3, by+2)
 	hoverMouse(a, core.MouseRelease, bx+2+3, by+2)
-	a.CloseHover()
+	a.core.CloseHover()
 	a.fit()
-	a.HoverText = "alpha beta\n"
+	a.core.HoverText = "alpha beta\n"
 	if strings.Contains(strings.Join(a.hoverBox(a.layout()), "\n"), "\x1b[7;") {
 		t.Fatal("the old selection came back with the reopened popup")
 	}
@@ -144,14 +144,14 @@ func TestHoverSelectionGoneWhenPopupClosesAndReopens(t *testing.T) {
 func TestReleaseOnAPopupEndsTheEditorDrag(t *testing.T) {
 	a := newTestApp(t, "hello world\nsecond\nthird\nfourth\nfifth\nsixth\n")
 	l := a.layout()
-	gw := core.GutterWidth(a.CurText().Buf)
+	gw := core.GutterWidth(a.core.CurText().Buf)
 	hoverMouse(a, core.MousePress, l.rightX+gw+1, l.editY+5) // in the text, below where the popup opens
-	if !a.IsDragging() {
+	if !a.core.IsDragging() {
 		t.Fatal("the press did not start a drag")
 	}
 	bx, by := openPointerHover(t, a, "alpha beta\n")
 	hoverMouse(a, core.MouseRelease, bx+2, by+1) // on the heading
-	if a.IsDragging() {
+	if a.core.IsDragging() {
 		t.Error("the release on the popup left the editor dragging")
 	}
 }

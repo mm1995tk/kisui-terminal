@@ -23,25 +23,25 @@ func TestTerminalOSC52Copies(t *testing.T) {
 	tab := addTermTab(a)
 	tab.vt.Write([]byte("\x1b]52;c;5pel5pys6Kqe\x07"))
 	a.Update(termOutputMsg{ID: tab.id})
-	if a.Clipboard != "日本語" {
-		t.Fatalf("clipboard = %q, want 日本語", a.Clipboard)
+	if a.core.Clipboard != "日本語" {
+		t.Fatalf("clipboard = %q, want 日本語", a.core.Clipboard)
 	}
 	if a.toast.on {
 		t.Fatal("a copy by a program (OSC 52) is not a selection: no Copied notice")
 	}
-	if a.MsgErr || !strings.Contains(tr(a.Msg), "3 文字") {
-		t.Fatalf("msg = %q (err=%v), want a notice with 3 文字", a.Msg, a.MsgErr)
+	if a.core.MsgErr || !strings.Contains(tr(a.core.Msg), "3 文字") {
+		t.Fatalf("msg = %q (err=%v), want a notice with 3 文字", a.core.Msg, a.core.MsgErr)
 	}
 }
 
 func TestTerminalOSC52TooLarge(t *testing.T) {
 	a := newTestApp(t, "x\n")
-	a.Clipboard = "keep"
+	a.core.Clipboard = "keep"
 	tab := addTermTab(a)
 	tab.vt.Write([]byte("\x1b]52;c;" + strings.Repeat("A", 3<<20) + "\x07"))
 	a.Update(termOutputMsg{ID: tab.id})
-	if a.Clipboard != "keep" || !a.MsgErr {
-		t.Fatalf("clipboard = %q msg = %q (err=%v); want unchanged and an error", a.Clipboard, a.Msg, a.MsgErr)
+	if a.core.Clipboard != "keep" || !a.core.MsgErr {
+		t.Fatalf("clipboard = %q msg = %q (err=%v); want unchanged and an error", a.core.Clipboard, a.core.Msg, a.core.MsgErr)
 	}
 }
 
@@ -57,14 +57,14 @@ func TestTerminalDragSelectCopies(t *testing.T) {
 	a.HandleMouse(a.locate(x0+6, y0, core.Mouse{Action: core.MousePress, Button: core.MouseLeft}))
 	a.HandleMouse(a.locate(x0+3, y0+1, core.Mouse{Action: core.MouseMotion, Button: core.MouseLeft}))
 	a.HandleMouse(a.locate(x0+3, y0+1, core.Mouse{Action: core.MouseRelease, Button: core.MouseLeft}))
-	if want := "world\n日本"; a.Clipboard != want {
-		t.Fatalf("clipboard = %q, want %q", a.Clipboard, want)
+	if want := "world\n日本"; a.core.Clipboard != want {
+		t.Fatalf("clipboard = %q, want %q", a.core.Clipboard, want)
 	}
 	if !a.toast.on {
 		t.Fatal("no Copied notice")
 	}
-	if a.Focus != core.FocusTerminal || !strings.Contains(tr(a.Msg), "8 文字") {
-		t.Fatalf("focus = %v msg = %q", a.Focus, a.Msg)
+	if a.core.Focus != core.FocusTerminal || !strings.Contains(tr(a.core.Msg), "8 文字") {
+		t.Fatalf("focus = %v msg = %q", a.core.Focus, a.core.Msg)
 	}
 	if !a.term.sel.on {
 		t.Fatal("selection should stay drawn after the release")
@@ -81,12 +81,12 @@ func TestTerminalClickDoesNotCopy(t *testing.T) {
 	tab := addTermTab(a)
 	a.View()
 	tab.vt.Write([]byte("hello"))
-	a.Clipboard = "keep"
+	a.core.Clipboard = "keep"
 	l := a.layout()
 	a.HandleMouse(a.locate(l.rightX+1, l.panelY+2, core.Mouse{Action: core.MousePress, Button: core.MouseLeft}))
 	a.HandleMouse(a.locate(l.rightX+1, l.panelY+2, core.Mouse{Action: core.MouseRelease, Button: core.MouseLeft}))
-	if a.Clipboard != "keep" || a.term.sel.on {
-		t.Fatalf("clipboard = %q sel = %+v; a click should not copy", a.Clipboard, a.term.sel)
+	if a.core.Clipboard != "keep" || a.term.sel.on {
+		t.Fatalf("clipboard = %q sel = %+v; a click should not copy", a.core.Clipboard, a.term.sel)
 	}
 }
 
@@ -102,8 +102,8 @@ func TestTerminalShiftDragSelectsInMouseProgram(t *testing.T) {
 	a.HandleMouse(a.locate(l.rightX, y, core.Mouse{Action: core.MousePress, Button: core.MouseLeft, Shift: true}))
 	a.HandleMouse(a.locate(l.rightX+2, y, core.Mouse{Action: core.MouseMotion, Button: core.MouseLeft, Shift: true}))
 	a.HandleMouse(a.locate(l.rightX+2, y, core.Mouse{Action: core.MouseRelease, Button: core.MouseLeft, Shift: true}))
-	if a.Clipboard != "abc" || a.term.grab {
-		t.Fatalf("clipboard = %q grab = %v, want abc copied without the program", a.Clipboard, a.term.grab)
+	if a.core.Clipboard != "abc" || a.term.grab {
+		t.Fatalf("clipboard = %q grab = %v, want abc copied without the program", a.core.Clipboard, a.term.grab)
 	}
 }
 

@@ -124,12 +124,12 @@ func isMuxFallback(key string) bool {
 // closed.
 func (a *App) resolveMux() {
 	m := &a.mux
-	m.resolved, m.cfg = true, a.Settings()
+	m.resolved, m.cfg = true, a.core.Settings()
 	old := m.b
 	m.b = nil
-	want := tuicfg.Of(a.Settings()).Terminal.Multiplexer
+	want := tuicfg.Of(a.core.Settings()).Terminal.Multiplexer
 	if m.gui != nil && want == "none" {
-		a.Info("mux.guioff.none")
+		a.core.Info("mux.guioff.none")
 	}
 	if m.gui != nil && want != "none" {
 		// In the primary of a GUI workspace the GUI is the multiplexer whatever
@@ -148,15 +148,15 @@ func (a *App) resolveMux() {
 		switch b := m.makeBackend(kind); {
 		case b == nil && kind == "gui":
 			if explicit {
-				a.Info(keyMuxUnavailable, i18n.T("mux.guiname"))
+				a.core.Info(keyMuxUnavailable, i18n.T("mux.guiname"))
 			}
 		case b == nil:
 			if explicit {
-				a.Info(keyMuxUnsupported, want)
+				a.core.Info(keyMuxUnsupported, want)
 			}
 		case !muxUsable(kind):
 			if explicit {
-				a.Info(keyMuxUnavailable, want)
+				a.core.Info(keyMuxUnavailable, want)
 			}
 		default:
 			m.b = b
@@ -176,18 +176,18 @@ func (a *App) resolveMux() {
 // of one that is no longer used; the layout (pushLayout) asks it after every
 // message.
 func (a *App) muxOn() bool {
-	if a.SingleFile() {
+	if a.core.SingleFile() {
 		return false
 	}
-	if !tuicfg.Of(a.Settings()).Experimental.Multiplexer {
+	if !tuicfg.Of(a.core.Settings()).Experimental.Multiplexer {
 		if a.mux.gui != nil && !a.mux.offTold {
 			a.mux.offTold = true // once, not after every message
-			a.Info("mux.guioff.experimental")
+			a.core.Info("mux.guioff.experimental")
 		}
 		return false
 	}
 	a.mux.offTold = false
-	if !a.mux.resolved || a.mux.cfg != a.Settings() {
+	if !a.mux.resolved || a.mux.cfg != a.core.Settings() {
 		a.resolveMux()
 	}
 	return a.mux.b != nil
@@ -216,7 +216,7 @@ func (a *App) muxPaneEnv() []string {
 // muxCreate splits a new pane off the editor's pane and focuses it.
 func (a *App) muxCreate() error {
 	m := &a.mux
-	id, err := m.b.split(a.RootDir(), a.muxPaneEnv())
+	id, err := m.b.split(a.core.RootDir(), a.muxPaneEnv())
 	if err != nil {
 		return err
 	}
@@ -280,6 +280,6 @@ func (a *App) muxClose() {
 // muxResult reports err from a multiplexer call on the status line.
 func (a *App) muxResult(err error) {
 	if err != nil {
-		a.Fail(a.muxError(err))
+		a.core.Fail(a.muxError(err))
 	}
 }

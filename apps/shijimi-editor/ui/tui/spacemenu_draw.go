@@ -13,7 +13,7 @@ import (
 // renderSpaceMenu draws the guide of the Space tree over the bottom-right
 // corner of the editor area while a level of it is waiting for a key.
 func (a *App) renderSpaceMenu(rows []string, l layout) []string {
-	title, items, ok := a.SpaceMenu()
+	title, items, ok := a.core.SpaceMenu()
 	if !ok {
 		return rows
 	}
@@ -23,7 +23,7 @@ func (a *App) renderSpaceMenu(rows []string, l layout) []string {
 // renderKeyHelp draws the `?` list of the place that has the keys over the
 // same corner as the guide of the Space tree.
 func (a *App) renderKeyHelp(rows []string, l layout) []string {
-	title, items, ok := a.KeyHelp()
+	title, items, ok := a.core.KeyHelp()
 	if !ok {
 		return rows
 	}

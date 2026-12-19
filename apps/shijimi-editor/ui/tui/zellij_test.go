@@ -63,7 +63,7 @@ func zellijApp(t *testing.T) (*App, *fakeZellij) {
 	t.Setenv("ZELLIJ", "0")
 	t.Setenv("SHELL", "/bin/zsh")
 	a := newTestApp(t, "hello")
-	tuicfg.Of(a.Cfg).Experimental.Multiplexer = true
+	tuicfg.Of(a.core.Cfg).Experimental.Multiplexer = true
 	f := &fakeZellij{}
 	a.mux.newBackend = func(kind string) muxBackend {
 		if kind == "zellij" {
@@ -71,19 +71,19 @@ func zellijApp(t *testing.T) (*App, *fakeZellij) {
 		}
 		return nil
 	}
-	tuicfg.Of(a.Cfg).Terminal.Multiplexer = "zellij"
+	tuicfg.Of(a.core.Cfg).Terminal.Multiplexer = "zellij"
 	return a, f
 }
 
 func TestZellijToggle(t *testing.T) {
 	a, f := zellijApp(t)
 	ctrlBacktick := core.Key{Code: '`', Mod: core.ModCtrl}
-	a.Focus = core.FocusEditor
+	a.core.Focus = core.FocusEditor
 	a.Update(ctrlBacktick)
 	if a.showTerm || a.term.cur() != nil {
 		t.Fatal("the built-in terminal must stay closed")
 	}
-	if !f.has("new-pane --direction down --close-on-exit --near-current-pane --cwd "+a.Root+" -- env ") ||
+	if !f.has("new-pane --direction down --close-on-exit --near-current-pane --cwd "+a.core.Root+" -- env ") ||
 		!f.has("focus-pane-id terminal_2") || a.mux.id != "terminal_2" || !a.mux.visible {
 		t.Fatalf("not created: %v id=%q", f.calls, a.mux.id)
 	}
@@ -105,7 +105,7 @@ func TestZellijToggle(t *testing.T) {
 		t.Fatalf("ended pane: created %d times, want 2", n)
 	}
 	// Quitting closes the pane.
-	a.Quit()
+	a.core.Quit()
 	if !f.has("close-pane --pane-id terminal_2") {
 		t.Fatalf("pane not closed: %v", f.calls)
 	}
@@ -122,25 +122,25 @@ func TestZellijHideWhenAlreadyFullscreen(t *testing.T) {
 func TestZellijCommands(t *testing.T) {
 	a, f := zellijApp(t)
 	a.pushLayout() // the layout says the terminal is a pane
-	a.ExecCommand("sh make test")
+	a.core.ExecCommand("sh make test")
 	if !f.has("write-chars --pane-id terminal_2 -- make test") || !f.has("write --pane-id terminal_2 13") {
 		t.Fatalf("calls: %v", f.calls)
 	}
-	a.ExecCommand("sh hide")
+	a.core.ExecCommand("sh hide")
 	if !f.fullscreen {
 		t.Fatalf("calls: %v", f.calls)
 	}
 	f.calls = nil
-	a.Ctx = &core.CtxPreview{Text: "ctx"}
-	a.HandleContextKey(core.Key{Code: KeyEnter})
+	a.core.Ctx = &core.CtxPreview{Text: "ctx"}
+	a.core.HandleContextKey(core.Key{Code: KeyEnter})
 	if !f.has("paste --pane-id terminal_2 -- ctx") || f.has("write") {
 		t.Fatalf("context must be pasted without Enter: %v", f.calls)
 	}
 	f.fail = "toggle-fullscreen"
-	a.Msg = msg.Msg{}
-	a.ExecCommand("sh hide")
-	if !a.MsgErr || !strings.Contains(tr(a.Msg), "boom") {
-		t.Fatalf("error not shown: %q", a.Msg)
+	a.core.Msg = msg.Msg{}
+	a.core.ExecCommand("sh hide")
+	if !a.core.MsgErr || !strings.Contains(tr(a.core.Msg), "boom") {
+		t.Fatalf("error not shown: %q", a.core.Msg)
 	}
 }
 
@@ -173,19 +173,19 @@ func TestZellijBadReply(t *testing.T) {
 
 func TestZellijOffKeepsBuiltinTerminal(t *testing.T) {
 	a, f := zellijApp(t)
-	tuicfg.Of(a.Cfg).Experimental.Multiplexer = false
+	tuicfg.Of(a.core.Cfg).Experimental.Multiplexer = false
 	if a.muxOn() {
 		t.Fatal("zellij must be off when the setting is off")
 	}
 	a.resolveMux()
 	t.Setenv("ZELLIJ", "")
-	tuicfg.Of(a.Cfg).Experimental.Multiplexer = true
+	tuicfg.Of(a.core.Cfg).Experimental.Multiplexer = true
 	a.resolveMux()
 	if a.muxOn() {
 		t.Fatal("zellij must be off outside zellij")
 	}
 	t.Setenv("SHELL", "/bin/sh") // a shell that fails to start closes the panel at once
-	a.ToggleTerm()
+	a.core.ToggleTerm()
 	if !a.showTerm || len(f.calls) != 0 {
 		t.Fatalf("built-in terminal expected: showTerm=%v calls=%v", a.showTerm, f.calls)
 	}
@@ -194,7 +194,7 @@ func TestZellijOffKeepsBuiltinTerminal(t *testing.T) {
 
 func TestZellijAutoFollowsParents(t *testing.T) {
 	a, _ := zellijApp(t)
-	tuicfg.Of(a.Cfg).Terminal.Multiplexer = "auto"
+	tuicfg.Of(a.core.Cfg).Terminal.Multiplexer = "auto"
 	a.mux.parents = fakeChain("shj", "zsh", "zellij", "systemd")
 	if !a.muxOn() || a.mux.b.name() != "zellij" {
 		t.Fatalf("zellij parent not used: %v", a.mux.b)

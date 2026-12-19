@@ -16,13 +16,13 @@ func (a *App) previewLines(t *core.Tab, w, h int) []string {
 	if w <= 0 || h <= 0 {
 		return make([]string, max(0, h))
 	}
-	p := a.BuildPreviewPane(t, w-1, h)
+	p := a.core.BuildPreviewPane(t, w-1, h)
 	out := a.drawPreview(p, w, h)
 	for i, l := range p.Lines {
 		if i >= len(out) || a.previewImageRow(p, l.No) {
 			continue
 		}
-		if s0, s1 := a.PreviewSelCols(t, w-1, l.No, l); s0 < s1 {
+		if s0, s1 := a.core.PreviewSelCols(t, w-1, l.No, l); s0 < s1 {
 			// the selection is drawn reversed, as in the terminal panel
 			out[i] = core.MarkRow(ansi.Cut(out[i], 0, w-1), w-1, s0, s1) + ansi.Cut(out[i], w-1, w)
 		}
@@ -83,7 +83,7 @@ func (a *App) drawMdRows(lines []screen.Line, top int, images []screen.PreviewIm
 		im := images[idx]
 		if rows[idx] == nil {
 			iw := max(0, w-im.Col)
-			if iv := a.PreviewImage(im.Image.Blob); iv != nil {
+			if iv := a.core.PreviewImage(im.Image.Blob); iv != nil {
 				rows[idx] = imageBody(iv, iw, im.Rows)
 			} else { // gone: drawn again when the preview is made again
 				blank := stEmpty.Render(strings.Repeat(" ", iw))

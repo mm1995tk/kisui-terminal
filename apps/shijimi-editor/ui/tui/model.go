@@ -23,7 +23,7 @@ func (a *App) View() tea.View {
 	}
 	v.AltScreen = true
 	v.MouseMode = tea.MouseModeCellMotion
-	if a.MouseHover() {
+	if a.core.MouseHover() {
 		// A resting pointer is only noticed if motion without a button is reported.
 		v.MouseMode = tea.MouseModeAllMotion
 	}
@@ -38,10 +38,10 @@ func (a *App) View() tea.View {
 // Init is bubbletea's first call: the effects that start the app (the watch
 // timer; unless in single-file mode, waiting on the language servers).
 func (a *App) Init() tea.Cmd {
-	if a.SingleFile() {
+	if a.core.SingleFile() {
 		return a.effectCmd(core.WatchTimer())
 	}
-	return a.effectCmd(core.WaitLSP{From: a.LspEvents()}, core.WatchTimer())
+	return a.effectCmd(core.WaitLSP{From: a.core.LspEvents()}, core.WatchTimer())
 }
 
 var _ tea.Model = (*App)(nil)
@@ -51,7 +51,7 @@ var _ tea.Model = (*App)(nil)
 func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if ws, ok := msg.(tea.WindowSizeMsg); ok {
 		a.w, a.h = ws.Width, ws.Height
-		a.Core.SetSizes(core.Sizes{ScreenW: a.w, ScreenH: a.h}) // layout() reads the width from the core
+		a.core.SetSizes(core.Sizes{ScreenW: a.w, ScreenH: a.h}) // layout() reads the width from the core
 		if a.cellSize != nil {
 			core.UpdateCellSize(a.cellSize())
 		}
@@ -64,15 +64,15 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	var effs []core.Effect
 	switch msg.(type) {
 	case termOutputMsg, termDoneMsg:
-		effs = a.Core.Apply(func() []core.Effect { a.handleTermEvent(msg); return nil })
+		effs = a.core.Apply(func() []core.Effect { a.handleTermEvent(msg); return nil })
 	default:
 		switch in := a.fromTea(msg).(type) {
 		case core.Mouse:
 			// The TUI works out where the pointer is (popups, borders, the terminal)
 			// before the editor gets what is left (App.HandleMouse).
-			effs = a.Core.Apply(func() []core.Effect { return a.HandleMouse(in) })
+			effs = a.core.Apply(func() []core.Effect { return a.HandleMouse(in) })
 		default:
-			effs = a.Core.Update(in)
+			effs = a.core.Update(in)
 		}
 	}
 	a.pushLayout()

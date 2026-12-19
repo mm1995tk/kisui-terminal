@@ -60,35 +60,35 @@ func (a *App) diffLeftWidth(w int) int {
 func (a *App) ResizeSide(delta int) {
 	a.sideWPref = a.sideWidth() + delta
 	a.sideWPref = a.sideWidth()
-	a.FollowCursor()
+	a.core.FollowCursor()
 }
 
 // ResizeTerm moves the terminal panel's border by delta rows.
 func (a *App) ResizeTerm(delta int) {
 	a.panelHPref = a.panelHeight() + delta
 	a.panelHPref = a.panelHeight()
-	a.FollowCursor()
+	a.core.FollowCursor()
 }
 
 func (a *App) resizePreviewBy(deltaPct int) {
 	a.previewPct = core.Clamp(a.previewPercent()+deltaPct, 10, 90)
-	a.FollowCursor()
+	a.core.FollowCursor()
 }
 
 // ResetPanes puts the borders back where they start.
 func (a *App) ResetPanes() {
 	a.sideWPref, a.panelHPref, a.previewPct, a.diffLeftPct, a.explorerPct = 0, 0, 0, 0, 0
 	a.pushLayout()
-	a.FollowCursor()
+	a.core.FollowCursor()
 }
 
 // StartResize starts moving the borders with the keys.
 func (a *App) StartResize() {
-	a.CloseCompletion()
-	a.CloseHover()
+	a.core.CloseCompletion()
+	a.core.CloseHover()
 	a.resizeMode = true
 	a.pushLayout()
-	a.Info("resize.hint")
+	a.core.Info("resize.hint")
 }
 
 // editorBorder is the border inside the editor area of t: the │ of a split
@@ -96,8 +96,8 @@ func (a *App) StartResize() {
 func (a *App) editorBorder(t *core.Tab) core.ResizeTarget {
 	switch {
 	case t == nil:
-	case a.DiffFile(t) != nil:
-		if a.SplitShown() {
+	case a.core.DiffFile(t) != nil:
+		if a.core.SplitShown() {
 			return core.ResizeDiff
 		}
 	case t.Preview == core.PreviewSplit:
@@ -110,14 +110,14 @@ func (a *App) editorBorder(t *core.Tab) core.ResizeTarget {
 // the focused pane, a vertical border for ← → and a horizontal one for ↑ ↓.
 func (a *App) keyBorder(_ layout, across bool) core.ResizeTarget {
 	if !across {
-		if (a.FocusIs(core.FocusExplorer) || a.FocusIs(core.FocusChanges)) && a.SideVisible() && a.DiffMode() && !a.TreeHidden() {
+		if (a.core.FocusIs(core.FocusExplorer) || a.core.FocusIs(core.FocusChanges)) && a.core.SideVisible() && a.core.DiffMode() && !a.core.TreeHidden() {
 			return core.ResizeExplorer
 		}
 		return core.ResizeTerm
 	}
 	switch {
-	case a.FocusIs(core.FocusEditor):
-		if b := a.editorBorder(a.CurText()); b != core.ResizeNone {
+	case a.core.FocusIs(core.FocusEditor):
+		if b := a.editorBorder(a.core.CurText()); b != core.ResizeNone {
 			return b
 		}
 	}
@@ -164,16 +164,16 @@ func (a *App) moveBorder(l layout, target core.ResizeTarget, d int) {
 	case core.ResizeDiff:
 		if avail := l.rightW - 2; avail > 0 {
 			a.diffLeftPct = core.Clamp(pctToward(a.dvGeom(l).LeftW+d, avail, d), 1, 99)
-			a.FollowCursor()
+			a.core.FollowCursor()
 		}
 	case core.ResizePreview:
 		if avail := l.rightW - 1; avail > 0 {
-			a.previewPct = core.Clamp(pctToward(a.editAreaW(a.CurText(), l)+d, avail, d), 10, 90)
-			a.FollowCursor()
+			a.previewPct = core.Clamp(pctToward(a.editAreaW(a.core.CurText(), l)+d, avail, d), 10, 90)
+			a.core.FollowCursor()
 		}
 	case core.ResizeExplorer:
-		if body := a.BodyH(); body > 0 {
-			a.explorerPct = core.Clamp(pctToward(a.ExplorerH()+d, body, d), 1, 99)
+		if body := a.core.BodyH(); body > 0 {
+			a.explorerPct = core.Clamp(pctToward(a.core.ExplorerH()+d, body, d), 1, 99)
 			a.pushLayout()
 		}
 	case core.ResizeNone:
@@ -203,23 +203,23 @@ func (a *App) ResizeKey(key string) {
 		a.ResetPanes()
 	case "esc", "enter", "q", "alt+r":
 		a.resizeMode = false
-		a.ClearMsg()
+		a.core.ClearMsg()
 		return
 	}
-	a.Info("resize.hint")
+	a.core.Info("resize.hint")
 }
 
 // resizeHit returns the border under (x, y), if any.
 func (a *App) resizeHit(l layout, x, y int) core.ResizeTarget {
 	switch {
-	case a.SideVisible() && x == l.sideW && y >= l.top && y < l.top+l.bodyH:
+	case a.core.SideVisible() && x == l.sideW && y >= l.top && y < l.top+l.bodyH:
 		return core.ResizeSide
 	case a.showTerm && y == l.panelY && x >= l.fullX:
 		return core.ResizeTerm
-	case a.SideVisible() && a.DiffMode() && !a.TreeHidden() && x < l.sideW && y == l.top+a.ExplorerH():
+	case a.core.SideVisible() && a.core.DiffMode() && !a.core.TreeHidden() && x < l.sideW && y == l.top+a.core.ExplorerH():
 		return core.ResizeExplorer
 	}
-	t := a.CurText()
+	t := a.core.CurText()
 	switch a.editorBorder(t) {
 	case core.ResizeDiff:
 		if y >= l.editY && y < l.editY+l.editH && x == l.rightX+a.dvGeom(l).LeftW {
@@ -245,7 +245,7 @@ func (a *App) dragResize(l layout, x, y int) {
 		a.panelHPref = l.statusY - y
 		a.panelHPref = a.panelHeight()
 	case core.ResizeExplorer:
-		if body := a.BodyH(); body > 0 {
+		if body := a.core.BodyH(); body > 0 {
 			a.explorerPct = core.Clamp(((y-l.top)*100+body-1)/body, 1, 99)
 			a.pushLayout()
 		}
@@ -260,5 +260,5 @@ func (a *App) dragResize(l layout, x, y int) {
 	case core.ResizeNone:
 		// nothing to resize
 	}
-	a.FollowCursor()
+	a.core.FollowCursor()
 }

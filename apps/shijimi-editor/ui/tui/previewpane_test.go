@@ -20,14 +20,14 @@ func previewApp(t *testing.T, dir, src string) *App {
 	b.Insert(src)
 	b.Path = filepath.Join(dir, "x.md")
 	a := appOf(&core.Core{Cfg: &config.Config{}, Tabs: []*core.Tab{core.NewTab(b)}})
-	a.Tabs[0].Buf.Cur.Row = 0
-	a.Tabs[0].Preview = core.PreviewSplit
+	a.core.Tabs[0].Buf.Cur.Row = 0
+	a.core.Tabs[0].Preview = core.PreviewSplit
 	return a
 }
 
 func TestBuildPreviewPane(t *testing.T) {
 	a := previewApp(t, t.TempDir(), "# 見出し\n\n段落に **太字** と `code`。\n\n- 項目\n\n```go\nfunc main() {}\n```\n")
-	p := a.BuildPreviewPane(a.Tabs[0], 30, 7)
+	p := a.core.BuildPreviewPane(a.core.Tabs[0], 30, 7)
 	if p.Kind != screen.KindPreview || p.Viewport.Cols != 30 || p.Viewport.Rows != 5 || len(p.Lines) != 5 {
 		t.Fatalf("pane = %+v", p)
 	}
@@ -62,9 +62,9 @@ func TestBuildPreviewPane(t *testing.T) {
 	}
 
 	// the lines are the visible ones: the cursor at the end scrolls the pane
-	tb := a.Tabs[0]
+	tb := a.core.Tabs[0]
 	tb.Buf.Cur.Row = len(tb.Buf.Lines) - 1
-	p = a.BuildPreviewPane(tb, 30, 7)
+	p = a.core.BuildPreviewPane(tb, 30, 7)
 	if p.Preview.Top != p.Preview.Rows-5 || p.Lines[0].No != p.Preview.Top || len(p.Lines) != 5 {
 		t.Fatalf("scrolled pane: top %d rows %d first %d", p.Preview.Top, p.Preview.Rows, p.Lines[0].No)
 	}
@@ -72,11 +72,11 @@ func TestBuildPreviewPane(t *testing.T) {
 
 func TestPreviewPaneRendersAgainWhenWidthChanges(t *testing.T) {
 	a := previewApp(t, t.TempDir(), strings.Repeat("あ", 30)+"\n")
-	tb := a.Tabs[0]
-	a.FitPreview(tb, 20)
-	narrow := a.BuildPreviewPane(tb, 20, 10)
-	a.FitPreview(tb, 80)
-	wide := a.BuildPreviewPane(tb, 80, 10)
+	tb := a.core.Tabs[0]
+	a.core.FitPreview(tb, 20)
+	narrow := a.core.BuildPreviewPane(tb, 20, 10)
+	a.core.FitPreview(tb, 80)
+	wide := a.core.BuildPreviewPane(tb, 80, 10)
 	if len(narrow.Lines) <= len(wide.Lines) || tb.PrevW != 80 {
 		t.Fatalf("lines %d (20 wide) %d (80 wide), cached for %d", len(narrow.Lines), len(wide.Lines), tb.PrevW)
 	}
@@ -91,7 +91,7 @@ func TestDrawingLeavesPreviewCache(t *testing.T) {
 	}
 	a := mustNew(dir, p)
 	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
-	tb := a.CurText()
+	tb := a.core.CurText()
 	tb.Preview = core.PreviewSplit
 	before := a.renderFrameText()
 	if tb.PrevW != 0 {
@@ -115,17 +115,17 @@ func TestPreviewPaneImages(t *testing.T) {
 	writePNG(t, filepath.Join(dir, "a.png"), 40, 400)
 	a := previewApp(t, dir, "![図](a.png)\n\n> ![引用](a.png)\n\n![無い](missing.png)\n")
 	load := func() {
-		a.SyncPreview()
-		for path, job := range a.MdImages {
-			a.HandleMDImageDone(core.MdImageDoneMsg{Path: path, Stamp: job.Stamp, Img: core.NewImageView(path)})
+		a.core.SyncPreview()
+		for path, job := range a.core.MdImages {
+			a.core.HandleMDImageDone(core.MdImageDoneMsg{Path: path, Stamp: job.Stamp, Img: core.NewImageView(path)})
 		}
 	}
-	p := a.BuildPreviewPane(a.Tabs[0], 30, 100)
+	p := a.core.BuildPreviewPane(a.core.Tabs[0], 30, 100)
 	if len(p.Preview.Images) != 0 {
 		t.Fatalf("an image that is not loaded is text: %+v", p.Preview.Images)
 	}
 	load()
-	p = a.BuildPreviewPane(a.Tabs[0], 30, 100)
+	p = a.core.BuildPreviewPane(a.core.Tabs[0], 30, 100)
 	ims := p.Preview.Images
 	if len(ims) != 2 {
 		t.Fatalf("images = %+v", ims)
@@ -147,12 +147,12 @@ func TestPreviewPaneImages(t *testing.T) {
 	if p.Lines[ims[1].Row].Spans[0].Style != screen.StyleMdQuote {
 		t.Fatalf("quote bar missing: %+v", p.Lines[ims[1].Row])
 	}
-	if a.PreviewImage(want.Blob) == nil {
+	if a.core.PreviewImage(want.Blob) == nil {
 		t.Fatal("the Blob does not name the image")
 	}
 
 	// only the images in view are in the pane
-	p = a.BuildPreviewPane(a.Tabs[0], 30, 2)
+	p = a.core.BuildPreviewPane(a.core.Tabs[0], 30, 2)
 	if len(p.Preview.Images) != 1 || p.Preview.Images[0].Row != 0 {
 		t.Fatalf("images in view = %+v", p.Preview.Images)
 	}
@@ -160,7 +160,7 @@ func TestPreviewPaneImages(t *testing.T) {
 
 func TestPreviewMermaidFallback(t *testing.T) {
 	a := previewApp(t, t.TempDir(), "```mermaid\nA-->B\n```\n")
-	m := a.MermaidLines("A-->B", 30)
+	m := a.core.MermaidLines("A-->B", 30)
 	if m.Image != nil || len(m.Lines) == 0 {
 		t.Fatalf("a diagram not drawn yet shows its source: %+v", m)
 	}
@@ -168,39 +168,39 @@ func TestPreviewMermaidFallback(t *testing.T) {
 
 func TestWheelScrollsPreviewNotCursor(t *testing.T) {
 	a := previewApp(t, t.TempDir(), strings.Repeat("段落\n\n", 30))
-	tb := a.Tabs[0]
-	if p := a.BuildPreviewPane(tb, 30, 5); p.Preview.Top != 0 {
+	tb := a.core.Tabs[0]
+	if p := a.core.BuildPreviewPane(tb, 30, 5); p.Preview.Top != 0 {
 		t.Fatalf("top = %d", p.Preview.Top)
 	}
-	a.WheelPreview(3)
-	a.WheelPreview(3)
-	p := a.BuildPreviewPane(tb, 30, 5)
+	a.core.WheelPreview(3)
+	a.core.WheelPreview(3)
+	p := a.core.BuildPreviewPane(tb, 30, 5)
 	if p.Preview.Top != 6 || tb.Buf.Cur.Row != 0 {
 		t.Fatalf("top %d cursor %d", p.Preview.Top, tb.Buf.Cur.Row)
 	}
-	a.WheelPreview(-100)
-	if p = a.BuildPreviewPane(tb, 30, 5); p.Preview.Top != 0 {
+	a.core.WheelPreview(-100)
+	if p = a.core.BuildPreviewPane(tb, 30, 5); p.Preview.Top != 0 {
 		t.Fatalf("top = %d", p.Preview.Top)
 	}
-	a.WheelPreview(1000)
-	a.BuildPreviewPane(tb, 30, 5)
-	a.WheelPreview(-3)
-	p = a.BuildPreviewPane(tb, 30, 5)
+	a.core.WheelPreview(1000)
+	a.core.BuildPreviewPane(tb, 30, 5)
+	a.core.WheelPreview(-3)
+	p = a.core.BuildPreviewPane(tb, 30, 5)
 	if p.Preview.Top != p.Preview.Rows-3-3 {
 		t.Fatalf("scrolling back from the end: top %d of %d", p.Preview.Top, p.Preview.Rows)
 	}
 	tb.Buf.Cur.Row = 20 // the cursor moved: the preview follows it
-	if p = a.BuildPreviewPane(tb, 30, 5); p.Preview.Top <= 0 {
+	if p = a.core.BuildPreviewPane(tb, 30, 5); p.Preview.Top <= 0 {
 		t.Fatalf("top = %d", p.Preview.Top)
 	}
 }
 
 func TestWheelOverSplitPreview(t *testing.T) {
 	a := newTestApp(t, strings.Repeat("段落\n\n", 60))
-	tb := a.CurText()
+	tb := a.core.CurText()
 	tb.Preview = core.PreviewSplit
 	l := a.layout()
-	a.BuildPreviewPane(tb, 30, 5) // PrevTop starts at its place
+	a.core.BuildPreviewPane(tb, 30, 5) // PrevTop starts at its place
 	wheel := func(x int) {
 		a.HandleMouse(a.locate(x, l.editY+2, core.Mouse{Action: core.MousePress, Button: core.MouseWheelDown}))
 	}
@@ -218,34 +218,34 @@ func TestWheelOverSplitPreview(t *testing.T) {
 func TestPreviewFollowsDocumentEndWithinOneSourceLine(t *testing.T) {
 	a := newTestApp(t, strings.Repeat("x", 153))
 	a.ShowSide(false)
-	a.SetFocus(core.FocusEditor)
-	a.Mode = core.ModeInsert
-	tb := a.CurText()
+	a.core.SetFocus(core.FocusEditor)
+	a.core.Mode = core.ModeInsert
+	tb := a.core.CurText()
 	tb.Buf.Path = filepath.Join(t.TempDir(), "a.md")
 	tb.Preview = core.PreviewSplit
 	a.Update(tea.WindowSizeMsg{Width: 78, Height: 8})
 	a.fit()
 	l := a.layout()
 	pw := a.previewW(tb, l)
-	p := a.BuildPreviewPane(tb, pw, l.editH)
+	p := a.core.BuildPreviewPane(tb, pw, l.editH)
 	if pw != 38 || l.editH != 6 || p.Viewport.Total != 5 || p.Viewport.Rows != 4 || p.Viewport.Top != 0 {
 		t.Fatalf("fixture: width %d, height %d, viewport %+v", pw, l.editH, p.Viewport)
 	}
 	a.Update(core.Key{Code: core.KeyEnd, Mod: core.ModCtrl})
-	p = a.BuildPreviewPane(tb, pw, l.editH)
+	p = a.core.BuildPreviewPane(tb, pw, l.editH)
 	if tb.Buf.Cur.Row != 0 || tb.Buf.Cur.Col != 153 || p.Viewport.Top != 1 || p.Lines[len(p.Lines)-1].No != 4 {
 		t.Fatalf("document end: cursor %+v, viewport %+v", tb.Buf.Cur, p.Viewport)
 	}
 	a.HandleMouse(a.locate(l.rightX+l.rightW-1, l.editY, core.Mouse{Action: core.MousePress, Button: core.MouseWheelUp}))
 	for range 3 {
-		if p = a.BuildPreviewPane(tb, pw, l.editH); p.Viewport.Top != 0 {
+		if p = a.core.BuildPreviewPane(tb, pw, l.editH); p.Viewport.Top != 0 {
 			t.Fatalf("stationary cursor replaced wheel position: %+v", p.Viewport)
 		}
 	}
 	a.Update(core.Key{Code: core.KeyHome, Mod: core.ModCtrl})
-	a.BuildPreviewPane(tb, pw, l.editH)
+	a.core.BuildPreviewPane(tb, pw, l.editH)
 	a.Update(core.Key{Code: core.KeyEnd, Mod: core.ModCtrl})
-	if p = a.BuildPreviewPane(tb, pw, l.editH); p.Viewport.Top != 1 {
+	if p = a.core.BuildPreviewPane(tb, pw, l.editH); p.Viewport.Top != 1 {
 		t.Fatalf("document end after moving again: %+v", p.Viewport)
 	}
 }

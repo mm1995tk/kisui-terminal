@@ -14,7 +14,7 @@ func TestCaretFollowsTyping(t *testing.T) {
 	l := a.layout()
 
 	keys(a, "l", "l")
-	want, wantY := a.cursorScreen(a.CurText(), l)
+	want, wantY := a.cursorScreen(a.core.CurText(), l)
 	if x, y, ok := a.caretPos(l); !ok || x != want || y != wantY {
 		t.Errorf("editor caret = (%d,%d,%v), want (%d,%d)", x, y, ok, want, wantY)
 	}
@@ -25,7 +25,7 @@ func TestCaretFollowsTyping(t *testing.T) {
 	}
 	keys(a, "esc")
 
-	a.Focus = core.FocusExplorer
+	a.core.Focus = core.FocusExplorer
 	if _, _, ok := a.caretPos(l); ok {
 		t.Error("explorer focused: want no caret")
 	}
@@ -35,11 +35,11 @@ func TestCaretFollowsTyping(t *testing.T) {
 // wide characters as two cells.
 func TestCaretInSearchFields(t *testing.T) {
 	a := newTestApp(t, "x\n")
-	a.OpenSearch(core.FQuery)
+	a.core.OpenSearch(core.FQuery)
 	for f, text := range [core.NumFields]string{"日本語", "置換後", "含める", "除外す"} {
-		a.Search.FocusField(f)
-		a.Search.In[f].SetValue(text)
-		a.Search.In[f].CursorEnd()
+		a.core.Search.FocusField(f)
+		a.core.Search.In[f].SetValue(text)
+		a.core.Search.In[f].CursorEnd()
 		rows := strings.Split(a.render(), "\n")
 		x, y, ok := a.caretPos(a.layout())
 		if !ok || y >= len(rows) {
@@ -76,15 +76,15 @@ func TestCaretInPaletteAndFind(t *testing.T) {
 		}
 	}
 
-	a.Pal.Show(a.Root, "")
-	a.Pal.Input.SetValue("日本語")
-	a.Pal.Input.CursorEnd()
+	a.core.Pal.Show(a.core.Root, "")
+	a.core.Pal.Input.SetValue("日本語")
+	a.core.Pal.Input.CursorEnd()
 	check("palette", "日本語")
-	a.Pal.Open = false
+	a.core.Pal.Open = false
 
-	a.OpenFind()
-	a.FindInput.SetValue("日本語")
-	a.FindInput.CursorEnd()
+	a.core.OpenFind()
+	a.core.FindInput.SetValue("日本語")
+	a.core.FindInput.CursorEnd()
 	check("find", "日本語")
 }
 
@@ -124,8 +124,8 @@ func TestRestPos(t *testing.T) {
 	l := a.layout()
 
 	// The first screen: no file open.
-	a.CloseTab(true)
-	a.Focus = core.FocusEditor
+	a.core.CloseTab(true)
+	a.core.Focus = core.FocusEditor
 	if _, _, ok := a.caretPos(l); ok {
 		t.Fatal("no file: want no caret")
 	}
@@ -138,13 +138,13 @@ func TestRestPos(t *testing.T) {
 	}
 
 	// The tree: the selected row.
-	a.Focus = core.FocusExplorer
-	a.Explorer.Sel = min(1, len(a.Explorer.Flat)-1)
+	a.core.Focus = core.FocusExplorer
+	a.core.Explorer.Sel = min(1, len(a.core.Explorer.Flat)-1)
 	x, y, ok = a.restPos(l)
 	if !ok {
 		t.Fatal("explorer: no rest position")
 	}
-	if want := l.top + 1 + a.Explorer.Sel - a.Explorer.Scroll; y != want {
+	if want := l.top + 1 + a.core.Explorer.Sel - a.core.Explorer.Scroll; y != want {
 		t.Errorf("explorer: rest y = %d, want %d", y, want)
 	}
 	if x >= l.sideW {
@@ -156,8 +156,8 @@ func TestRestPos(t *testing.T) {
 func TestRestPosInChanges(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	l := a.layout()
-	a.SetFocus(core.FocusChanges)
-	rows := a.ChangesOf(l.bodyH - a.ExplorerH()).Rows
+	a.core.SetFocus(core.FocusChanges)
+	rows := a.core.ChangesOf(l.bodyH - a.core.ExplorerH()).Rows
 	sel := -1
 	for i, r := range rows {
 		if r.Selected {
@@ -168,7 +168,7 @@ func TestRestPosInChanges(t *testing.T) {
 		t.Skip("no selected row in the list")
 	}
 	x, y, ok := a.restPos(l)
-	if !ok || y != l.top+a.ExplorerH()+1+sel || x != sideRowX(rows[sel].Depth, l) {
+	if !ok || y != l.top+a.core.ExplorerH()+1+sel || x != sideRowX(rows[sel].Depth, l) {
 		t.Errorf("changes: rest = (%d,%d,%v), want row %d", x, y, ok, sel)
 	}
 }

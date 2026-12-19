@@ -33,7 +33,7 @@ func TestPointDrawsTheBandAndTheBubbleUnderTheLines(t *testing.T) {
 		fmt.Fprintf(&src, "line %d\n", i)
 	}
 	a := newTestApp(t, src.String())
-	point(t, a, a.CurText().Buf.Path, "50-52", "context に s.timeout を付けて Store に渡します")
+	point(t, a, a.core.CurText().Buf.Path, "50-52", "context に s.timeout を付けて Store に渡します")
 	rows := frameRows(a)
 	last := -1
 	for i, r := range rows {
@@ -59,7 +59,7 @@ func TestPointDrawsTheBandAndTheBubbleUnderTheLines(t *testing.T) {
 
 func TestPointDrawsOnTheChangedSideOfADiff(t *testing.T) {
 	a, file := gitDiffApp(t)
-	a.Gd.Split = true
+	a.core.Gd.Split = true
 	point(t, a, file, "4", "x を足した")
 	rows := frameRows(a)
 	at := -1
@@ -80,7 +80,7 @@ func TestPointDrawsOnTheChangedSideOfADiff(t *testing.T) {
 
 func TestPointBubbleSendsNoControlSequence(t *testing.T) {
 	a := newTestApp(t, "a\nb\nc\n")
-	point(t, a, a.CurText().Buf.Path, "2", "hello \x1bP$qm\x1b\\ world")
+	point(t, a, a.core.CurText().Buf.Path, "2", "hello \x1bP$qm\x1b\\ world")
 	if frame := a.render(); strings.Contains(frame, "\x1bP") {
 		t.Errorf("the DCS of the text reached the frame: %q", frame)
 	}
@@ -92,8 +92,8 @@ func TestTourDrawsItsBubbleAndTheStatusLine(t *testing.T) {
 		fmt.Fprintf(&src, "line %d\n", i)
 	}
 	a := newTestApp(t, src.String())
-	a.Focus = core.FocusEditor
-	path := a.CurText().Buf.Path
+	a.core.Focus = core.FocusEditor
+	path := a.core.CurText().Buf.Path
 	ch := make(chan core.CtlResponse, 1)
 	a.Update(core.CtlRequest{Req: ctl.Request{Cmd: "tour", Stops: []ctl.TourStop{
 		{Path: path, Line: "10", Text: "first \x1bP$qm\x1b\\ stop"},
@@ -142,8 +142,8 @@ func TestTourStopWithoutTextDrawsTheHeadingAndKeys(t *testing.T) {
 		fmt.Fprintf(&src, "line %d\n", i)
 	}
 	a := newTestApp(t, src.String())
-	a.Focus = core.FocusEditor
-	path := a.CurText().Buf.Path
+	a.core.Focus = core.FocusEditor
+	path := a.core.CurText().Buf.Path
 	ch := make(chan core.CtlResponse, 1)
 	a.Update(core.CtlRequest{Req: ctl.Request{Cmd: "tour", Stops: []ctl.TourStop{{Path: path, Line: "5"}, {Path: path, Line: "9"}}}, Reply: ch})
 	if r := <-ch; !r.OK {

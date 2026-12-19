@@ -29,7 +29,7 @@ func TestMarkDrawsTheDiamondAndTheNoteRow(t *testing.T) {
 		fmt.Fprintf(&src, "line %d\n", i)
 	}
 	a := newTestApp(t, src.String())
-	mark(t, a, a.CurText().Buf.Path, "3", "List が遅いときの挙動を確認したい")
+	mark(t, a, a.core.CurText().Buf.Path, "3", "List が遅いときの挙動を確認したい")
 	rows := frameRows(a)
 	at := -1
 	for i, r := range rows {
@@ -53,7 +53,7 @@ func TestMarkDrawsTheDiamondAndTheNoteRow(t *testing.T) {
 	}
 
 	// the cursor on the line shows the keys of the marks at the foot
-	a.CurText().Buf.SetCursor(2, 0, false)
+	a.core.CurText().Buf.SetCursor(2, 0, false)
 	if s := strings.Join(frameRows(a), "\n"); !strings.Contains(s, "]m:next mark") {
 		t.Errorf("no hint:\n%s", s)
 	}
@@ -72,7 +72,7 @@ func TestPointBubbleUnderTheNoteRow(t *testing.T) {
 		fmt.Fprintf(&src, "line %d\n", i)
 	}
 	a := newTestApp(t, src.String())
-	path := a.CurText().Buf.Path
+	path := a.core.CurText().Buf.Path
 	mark(t, a, path, "10", "the note")
 	point(t, a, path, "10", "the bubble")
 	rows := frameRows(a)

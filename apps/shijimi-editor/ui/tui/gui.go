@@ -29,8 +29,8 @@ func (*guiBackend) name() string { return "gui" }
 func (a *App) SetGUIPane(do func(ctl.PaneRequest) (ctl.PaneReply, error)) {
 	a.mux.gui = &guiBackend{do: do}
 	a.mux.resolved = false
-	if isMuxFallback(a.Msg.Key) {
-		a.Msg = msg.Msg{}
+	if isMuxFallback(a.core.Msg.Key) {
+		a.core.Msg = msg.Msg{}
 	}
 }
 

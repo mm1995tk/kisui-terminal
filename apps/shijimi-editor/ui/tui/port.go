@@ -79,10 +79,10 @@ func (a *App) DragBorder(r core.ResizeTarget) { a.resizing = r }
 // pushLayout hands the core the regions shown and the shares dragged to now
 // (core.Layout). It runs whenever one changes, and after every message.
 func (a *App) pushLayout() {
-	if a.Core == nil {
+	if a.core == nil {
 		return
 	}
-	a.Core.SetLayout(core.Layout{
+	a.core.SetLayout(core.Layout{
 		SideShown: a.showSide, TermShown: a.showTerm, ExplorerShare: a.explorerPct,
 		ResizeMode: a.resizeMode, TermInPane: a.muxOn(),
 	})

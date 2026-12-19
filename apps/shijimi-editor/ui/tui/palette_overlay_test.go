@@ -10,11 +10,11 @@ import (
 
 func TestPaletteOverlay(t *testing.T) {
 	a := goldenApp(t)
-	a.Commands = []core.Command{{Name: msg.S("Save"), Key: msg.S("Ctrl+S")}, {Name: msg.S("Quit"), Key: msg.S("Ctrl+Q")}}
-	a.Pal.Show(a.Root, ">")
+	a.core.Commands = []core.Command{{Name: msg.S("Save"), Key: msg.S("Ctrl+S")}, {Name: msg.S("Quit"), Key: msg.S("Ctrl+Q")}}
+	a.core.Pal.Show(a.core.Root, ">")
 	keys(a, "q", "t")
 	a.fit()
-	ov := a.Pal.Overlay()
+	ov := a.core.Pal.Overlay()
 	if ov.Kind != screen.OverlayPalette || ov.At != nil || ov.Field == nil {
 		t.Fatalf("overlay = %+v", ov)
 	}
@@ -28,8 +28,8 @@ func TestPaletteOverlay(t *testing.T) {
 		t.Errorf("matched = %v, want [0 3]", got)
 	}
 
-	a.Pal.Ask(msg.S("名前"), "x", func(string) []core.Effect { return nil })
-	ov = a.Pal.Overlay()
+	a.core.Pal.Ask(msg.S("名前"), "x", func(string) []core.Effect { return nil })
+	ov = a.core.Pal.Overlay()
 	if tr(ov.Title) != "名前" || ov.Field.Prefix != ":" || !ov.Hint.IsZero() || len(ov.Items) != 0 {
 		t.Errorf("prompt overlay = %+v", ov)
 	}
@@ -41,10 +41,10 @@ func TestPaletteOverlayScrolls(t *testing.T) {
 	for i := range items {
 		items[i] = core.PaletteItem{Label: msg.S(string(rune('a' + i%26)))}
 	}
-	a.Pal.Pick(msg.S("t"), items, func(int) []core.Effect { return nil })
+	a.core.Pal.Pick(msg.S("t"), items, func(int) []core.Effect { return nil })
 	a.fit()
-	a.Pal.Sel = 20
-	ov := a.Pal.Overlay()
+	a.core.Pal.Sel = 20
+	ov := a.core.Pal.Overlay()
 	if len(ov.Items) != core.MaxPaletteItems || ov.Active != core.MaxPaletteItems-1 {
 		t.Errorf("items=%d active=%d", len(ov.Items), ov.Active)
 	}

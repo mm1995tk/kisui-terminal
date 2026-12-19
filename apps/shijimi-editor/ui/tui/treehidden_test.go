@@ -21,7 +21,7 @@ func TestTreeHiddenUsesFullWidth(t *testing.T) {
 	if !strings.Contains(ansi.Strip(a.render()), "EXPLORER") || a.layout().sideW == 0 {
 		t.Fatal("the tree is shown by default")
 	}
-	a.SetTreeHidden(true)
+	a.core.SetTreeHidden(true)
 	if l := a.layout(); l.sideW != 0 || l.rightX != 0 || l.rightW != a.w {
 		t.Errorf("layout %+v", l)
 	}
@@ -31,13 +31,13 @@ func TestTreeHiddenUsesFullWidth(t *testing.T) {
 	// Nothing brings the tree back.
 	a.Update(core.Key{Code: 'b', Mod: core.ModCtrl})
 	a.Update(core.Key{Code: 'e', Mod: core.ModCtrl})
-	a.ExecCommand("tree")
-	a.SpaceMode("e")
-	if a.Focus != core.FocusEditor || a.layout().sideW != 0 {
-		t.Errorf("focus=%v side=%d", a.Focus, a.layout().sideW)
+	a.core.ExecCommand("tree")
+	a.core.SpaceMode("e")
+	if a.core.Focus != core.FocusEditor || a.layout().sideW != 0 {
+		t.Errorf("focus=%v side=%d", a.core.Focus, a.layout().sideW)
 	}
 	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
-	a.SetTreeHidden(false)
+	a.core.SetTreeHidden(false)
 	if a.layout().sideW == 0 {
 		t.Error("the tree must come back")
 	}
@@ -45,24 +45,24 @@ func TestTreeHiddenUsesFullWidth(t *testing.T) {
 
 func TestTreeHiddenKeepsChangesInDiffMode(t *testing.T) {
 	a, _ := gitDiffApp(t)
-	a.SetTreeHidden(true)
+	a.core.SetTreeHidden(true)
 	l := a.layout()
-	if l.sideW == 0 || a.ExplorerH() != 0 {
-		t.Fatalf("layout %+v explorerH %d", l, a.ExplorerH())
+	if l.sideW == 0 || a.core.ExplorerH() != 0 {
+		t.Fatalf("layout %+v explorerH %d", l, a.core.ExplorerH())
 	}
 	view := ansi.Strip(a.render())
 	if strings.Contains(view, "EXPLORER") || !strings.Contains(view, "new.txt") {
 		t.Errorf("view:\n%s", view)
 	}
-	a.SetFocus(core.FocusEditor)
-	a.SpaceMode("e")
-	if a.Focus != core.FocusChanges {
-		t.Errorf("Space e: focus=%v", a.Focus)
+	a.core.SetFocus(core.FocusEditor)
+	a.core.SpaceMode("e")
+	if a.core.Focus != core.FocusChanges {
+		t.Errorf("Space e: focus=%v", a.core.Focus)
 	}
 	// Closing diff mode takes the sidebar away and the keys to the editor.
-	a.ToggleGitDiff()
-	if a.Focus == core.FocusChanges || a.Focus == core.FocusExplorer || a.layout().sideW != 0 {
-		t.Errorf("after diff: focus=%v side=%d", a.Focus, a.layout().sideW)
+	a.core.ToggleGitDiff()
+	if a.core.Focus == core.FocusChanges || a.core.Focus == core.FocusExplorer || a.layout().sideW != 0 {
+		t.Errorf("after diff: focus=%v side=%d", a.core.Focus, a.layout().sideW)
 	}
 }
 
@@ -70,10 +70,10 @@ func TestTreeHiddenKeepsChangesInDiffMode(t *testing.T) {
 func TestTreeHiddenNoTabSpaceLeader(t *testing.T) {
 	a := mustNew(t.TempDir(), "")
 	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
-	a.SetTreeHidden(true)
+	a.core.SetTreeHidden(true)
 	a.Update(core.Key{Code: core.KeySpace, Text: " "})
 	a.Update(textKey("f"))
-	if !a.Pal.Open {
+	if !a.core.Pal.Open {
 		t.Error("Space f must open the file palette")
 	}
 }
@@ -85,13 +85,13 @@ func TestFileReporter(t *testing.T) {
 	a.SetFileReporter(func(f ctl.PrimaryFile) { got = append(got, f.File) })
 	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
-	first := a.Cur().Path()
+	first := a.core.Cur().Path()
 	if len(got) != 1 || got[0] != first || first == "" {
 		t.Fatalf("at the start: %q", got)
 	}
 	other := filepath.Join(filepath.Dir(first), "b.txt")
 	os.WriteFile(other, []byte("x\n"), 0o644)
-	a.OpenFile(other)
+	a.core.OpenFile(other)
 	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 	if len(got) != 2 || got[1] != other {
 		t.Errorf("after open: %q", got)
@@ -102,24 +102,24 @@ func TestFileReporter(t *testing.T) {
 // explorer. Without the GUI answering, the keys go where they went before.
 func TestSpaceEAsksGUIExplorer(t *testing.T) {
 	a := newTestApp(t, "hello\n")
-	a.SetTreeHidden(true)
+	a.core.SetTreeHidden(true)
 	calls := 0
-	a.SetGUIExplorer(func() error { calls++; return nil })
-	a.SpaceMode("e")
-	if calls != 1 || a.Focus != core.FocusEditor {
-		t.Errorf("calls=%d focus=%v", calls, a.Focus)
+	a.core.SetGUIExplorer(func() error { calls++; return nil })
+	a.core.SpaceMode("e")
+	if calls != 1 || a.core.Focus != core.FocusEditor {
+		t.Errorf("calls=%d focus=%v", calls, a.core.Focus)
 	}
-	a.SetGUIExplorer(func() error { calls++; return errors.New("unknown op") })
-	a.SpaceMode("e")
-	if calls != 2 || a.Focus != core.FocusEditor {
-		t.Errorf("refused: calls=%d focus=%v", calls, a.Focus)
+	a.core.SetGUIExplorer(func() error { calls++; return errors.New("unknown op") })
+	a.core.SpaceMode("e")
+	if calls != 2 || a.core.Focus != core.FocusEditor {
+		t.Errorf("refused: calls=%d focus=%v", calls, a.core.Focus)
 	}
 	// A shj with its own tree (not in a GUI, or not the primary) never asks.
 	b := newTestApp(t, "hello\n")
-	b.SetGUIExplorer(func() error { calls++; return nil })
-	b.SpaceMode("e")
-	if calls != 2 || b.Focus != core.FocusExplorer {
-		t.Errorf("own tree: calls=%d focus=%v", calls, b.Focus)
+	b.core.SetGUIExplorer(func() error { calls++; return nil })
+	b.core.SpaceMode("e")
+	if calls != 2 || b.core.Focus != core.FocusExplorer {
+		t.Errorf("own tree: calls=%d focus=%v", calls, b.core.Focus)
 	}
 }
 
@@ -127,15 +127,15 @@ func TestSpaceEAsksGUIExplorer(t *testing.T) {
 // mode starts and an empty state when it ends; the shj draws no list.
 func TestFileReporterDiff(t *testing.T) {
 	a := newTestApp(t, "hello\n")
-	a.SetTreeHidden(true)
-	a.SetChangesInGUI(true)
+	a.core.SetTreeHidden(true)
+	a.core.SetChangesInGUI(true)
 	var got []ctl.PrimaryFile
 	a.SetFileReporter(func(f ctl.PrimaryFile) { got = append(got, f) })
 	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 	if len(got) != 1 || got[0].Diff != nil {
 		t.Fatalf("at the start: %+v", got)
 	}
-	a.Gd.On, a.Gd.Base = true, core.BaseHead
+	a.core.Gd.On, a.core.Gd.Base = true, core.BaseHead
 	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 	if len(got) != 2 || got[1].Diff == nil || got[1].File != got[0].File {
 		t.Fatalf("diff mode: %+v", got)
@@ -143,7 +143,7 @@ func TestFileReporterDiff(t *testing.T) {
 	if strings.Contains(ansi.Strip(a.render()), "CHANGES") || a.layout().sideW != 0 {
 		t.Errorf("the shj must draw no list; sideW=%d", a.layout().sideW)
 	}
-	a.Gd.On = false
+	a.core.Gd.On = false
 	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 	if len(got) != 3 || got[2].Diff != nil {
 		t.Fatalf("diff mode off: %+v", got)

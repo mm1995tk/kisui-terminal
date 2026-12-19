@@ -15,8 +15,8 @@ import (
 
 func TestMenuOverlay(t *testing.T) {
 	a := newTestApp(t, "x\n")
-	a.Pending = " "
-	title, items, ok := a.SpaceMenu()
+	a.core.Pending = " "
+	title, items, ok := a.core.SpaceMenu()
 	if !ok {
 		t.Fatal("no guide after Space")
 	}
@@ -43,10 +43,10 @@ func TestKeyHelpFitsALowScreen(t *testing.T) {
 		a := newTestApp(t, "x\n")
 		i18n.SetLang(lang)
 		a.Update(tea.WindowSizeMsg{Width: 80, Height: 20})
-		a.SetSide(true)
-		a.SetFocus(core.FocusExplorer)
+		a.core.SetSide(true)
+		a.core.SetFocus(core.FocusExplorer)
 		keys(a, "?")
-		title, items, ok := a.KeyHelp()
+		title, items, ok := a.core.KeyHelp()
 		if !ok {
 			t.Fatal("? did not open the list")
 		}
@@ -74,8 +74,8 @@ func TestKeyHelpFitsALowScreen(t *testing.T) {
 // runs something): a group's label ends with " ›", as in kisui-terminal.
 func TestMenuMarksGroups(t *testing.T) {
 	a := newTestApp(t, "x\n")
-	a.Pending = " "
-	title, items, _ := a.SpaceMenu()
+	a.core.Pending = " "
+	title, items, _ := a.core.SpaceMenu()
 	box := ansi.Strip(strings.Join(drawMenu(core.MenuOverlay(title, items), 120, 40), "\n"))
 	for _, it := range items {
 		label := i18n.T(it.Label)

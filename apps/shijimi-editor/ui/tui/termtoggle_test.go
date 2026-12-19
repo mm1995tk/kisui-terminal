@@ -11,29 +11,29 @@ func TestTerminalToggleKeys(t *testing.T) {
 	ctrlJ := core.Key{Code: 'j', Mod: core.ModCtrl}
 
 	a := newTestApp(t, "hello")
-	a.Focus = core.FocusEditor
-	a.Mode = core.ModeNormal
+	a.core.Focus = core.FocusEditor
+	a.core.Mode = core.ModeNormal
 	a.Update(ctrlBacktick)
-	if !a.showTerm || a.Focus != core.FocusTerminal {
-		t.Fatalf("ctrl+` from editor: showTerm=%v focus=%v, want terminal", a.showTerm, a.Focus)
+	if !a.showTerm || a.core.Focus != core.FocusTerminal {
+		t.Fatalf("ctrl+` from editor: showTerm=%v focus=%v, want terminal", a.showTerm, a.core.Focus)
 	}
 
 	// Shift+Enter arrives as ctrl+j from terminals that send LF; it belongs
 	// to the shell.
 	a.Update(ctrlJ)
-	if !a.showTerm || a.Focus != core.FocusTerminal {
-		t.Fatalf("ctrl+j in terminal: showTerm=%v focus=%v, want terminal kept", a.showTerm, a.Focus)
+	if !a.showTerm || a.core.Focus != core.FocusTerminal {
+		t.Fatalf("ctrl+j in terminal: showTerm=%v focus=%v, want terminal kept", a.showTerm, a.core.Focus)
 	}
 
 	a.Update(ctrlBacktick)
-	if a.showTerm || a.Focus == core.FocusTerminal {
-		t.Fatalf("ctrl+` in terminal: showTerm=%v focus=%v, want closed", a.showTerm, a.Focus)
+	if a.showTerm || a.core.Focus == core.FocusTerminal {
+		t.Fatalf("ctrl+` in terminal: showTerm=%v focus=%v, want closed", a.showTerm, a.core.Focus)
 	}
 
 	a.Update(ctrlJ)
 	// Ctrl+J from the editor is not a shortcut any more (Space t toggles it).
-	if a.showTerm || a.Focus == core.FocusTerminal {
-		t.Fatalf("ctrl+j from editor: showTerm=%v focus=%v, want nothing", a.showTerm, a.Focus)
+	if a.showTerm || a.core.Focus == core.FocusTerminal {
+		t.Fatalf("ctrl+j from editor: showTerm=%v focus=%v, want nothing", a.showTerm, a.core.Focus)
 	}
 }
 
@@ -47,10 +47,10 @@ func TestRemovedShortcutsDoNothing(t *testing.T) {
 		{Code: 'a', Mod: core.ModAlt}, {Code: 'i', Mod: core.ModAlt}, {Code: 'r', Mod: core.ModAlt}}
 	for _, k := range removed {
 		a := newTestApp(t, "hello")
-		a.Focus = core.FocusEditor
-		a.Mode = core.ModeNormal
+		a.core.Focus = core.FocusEditor
+		a.core.Mode = core.ModeNormal
 		a.Update(k)
-		if a.Pal.Open || a.showTerm || a.Gd.On || a.Split || len(a.Tabs) != 1 || a.Focus != core.FocusEditor || a.resizeMode {
+		if a.core.Pal.Open || a.showTerm || a.core.Gd.On || a.core.Split || len(a.core.Tabs) != 1 || a.core.Focus != core.FocusEditor || a.resizeMode {
 			t.Fatalf("%s did something", k)
 		}
 	}
