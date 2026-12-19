@@ -3,8 +3,25 @@
 // files may import it (a test in core checks it).
 package coretest
 
-import "github.com/mm1995tk/shijimi-editor/core/internal/prhost"
+import (
+	"github.com/mm1995tk/shijimi-editor/core"
+	"github.com/mm1995tk/shijimi-editor/core/internal/markdown"
+	"github.com/mm1995tk/shijimi-editor/core/internal/prhost"
+	"github.com/mm1995tk/shijimi-editor/core/screen"
+)
 
 // SyncWith is how the local HEAD of root stands against commit oid
 // (prhost.SyncWith).
 func SyncWith(root, oid string) prhost.Sync { return prhost.SyncWith(root, oid) }
+
+// RenderMarkdown lays src out for a pane w columns wide, with code colored as
+// the editor colors it (markdown.Render).
+func RenderMarkdown(src string, w int, o core.MdOpts) core.MdDoc {
+	return markdown.Render(src, w, o, core.LexSpans)
+}
+
+// MdRow is one row of the Markdown preview made of spans (markdown.Row).
+func MdRow(spans ...screen.Span) screen.Line { return markdown.Row(spans...) }
+
+// PlainSpan is text in the plain style (markdown.PlainSpan).
+func PlainSpan(text string) screen.Span { return markdown.PlainSpan(text) }

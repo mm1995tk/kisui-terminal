@@ -9,6 +9,7 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/diff"
+	"github.com/mm1995tk/shijimi-editor/core/internal/markdown"
 	"github.com/mm1995tk/shijimi-editor/core/internal/prhost"
 	"github.com/mm1995tk/shijimi-editor/core/internal/prline"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
@@ -540,12 +541,12 @@ type PrCard struct {
 
 // cardDoc lays the thread out as markdown at width w (content only): for
 // each comment a header line, then its body, with a rule between comments.
-func (a *Core) cardDoc(c *PrCard, w int) MdDoc {
+func (a *Core) cardDoc(c *PrCard, w int) markdown.Doc {
 	t := c.Thread
-	var doc MdDoc
+	var doc markdown.Doc
 	for i, cm := range t.Comments {
 		if i > 0 {
-			doc.Lines = append(doc.Lines, MdRow(screen.Span{Text: strings.Repeat("─", w), Style: screen.StyleDim}))
+			doc.Lines = append(doc.Lines, markdown.Row(screen.Span{Text: strings.Repeat("─", w), Style: screen.StyleDim}))
 		}
 		head := []screen.Span{
 			{Text: "@" + cm.Author, Style: screen.StyleStrong, Bold: true},
@@ -554,8 +555,8 @@ func (a *Core) cardDoc(c *PrCard, w int) MdDoc {
 		if i == 0 {
 			head = append(head, screen.Span{Text: " · " + a.text(threadWhere(t)) + a.text(threadState(t)), Style: screen.StyleDim})
 		}
-		doc.Lines = append(doc.Lines, MdRow(mdGraphemes(head).prefix(w).spans()...))
-		body := RenderMarkdown(cm.Body, w, MdOpts{Mermaid: a.MermaidLines, DetailsName: a.text(msg.T("preview.details.name"))})
+		doc.Lines = append(doc.Lines, markdown.Row(markdown.Graphemes(head).Prefix(w).Spans()...))
+		body := markdown.Render(cm.Body, w, markdown.Opts{Mermaid: a.MermaidLines, DetailsName: a.text(msg.T("preview.details.name"))}, LexSpans)
 		for _, im := range body.Images {
 			im.Row += len(doc.Lines)
 			doc.Images = append(doc.Images, im)
@@ -913,7 +914,7 @@ func (a *Core) ComposerOverlay(iw, previewRows int) screen.Overlay {
 	if strings.TrimSpace(ov.Compose.Text) == "" {
 		return ov
 	}
-	doc := RenderMarkdown(ov.Compose.Text, iw, MdOpts{Mermaid: a.MermaidLines, DetailsName: a.text(msg.T("preview.details.name"))})
+	doc := markdown.Render(ov.Compose.Text, iw, markdown.Opts{Mermaid: a.MermaidLines, DetailsName: a.text(msg.T("preview.details.name"))}, LexSpans)
 	n := min(len(doc.Lines), previewRows-1)
 	for i, l := range doc.Lines[:n] {
 		l.No = i

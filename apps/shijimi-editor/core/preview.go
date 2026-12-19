@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/mm1995tk/shijimi-editor/core/cells"
+	"github.com/mm1995tk/shijimi-editor/core/internal/markdown"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
@@ -73,16 +74,16 @@ func MermaidBlocks(text string) []string {
 // previewSources returns the mermaid fences and the sources of the images
 // shown on their own line, as the preview finds them.
 func previewSources(text string) (blocks, images []string) {
-	RenderMarkdown(text, 80, MdOpts{
-		Mermaid: func(code string, _ int) *MdMedia {
+	markdown.Render(text, 80, markdown.Opts{
+		Mermaid: func(code string, _ int) *markdown.Media {
 			blocks = append(blocks, code)
 			return nil
 		},
-		image: func(_, src string, _ int) *MdMedia {
+		Image: func(_, src string, _ int) *markdown.Media {
 			images = append(images, src)
 			return nil
 		},
-	})
+	}, LexSpans)
 	return blocks, images
 }
 
@@ -134,7 +135,7 @@ const (
 // TogglePreview cycles off → beside the buffer → full width → off.
 func (a *Core) TogglePreview() []Effect {
 	t := a.CurText()
-	if t == nil || !isMarkdown(t.Buf.Path) {
+	if t == nil || !markdown.IsMarkdown(t.Buf.Path) {
 		a.Fail(msg.Err("preview.needmd"))
 		return nil
 	}
@@ -158,7 +159,7 @@ func (a *Core) TogglePreview() []Effect {
 // file that is not Markdown stays as it is, with no message.
 func (a *Core) ShowPreview() {
 	t := a.CurText()
-	if t == nil || !isMarkdown(t.Buf.Path) || t.Preview != PreviewOff {
+	if t == nil || !markdown.IsMarkdown(t.Buf.Path) || t.Preview != PreviewOff {
 		return
 	}
 	a.TogglePreview()
@@ -330,14 +331,14 @@ func (a *Core) HandleMDImageDone(m MdImageDoneMsg) {
 // mdImageLines makes the rows of an image that has a line of its own in the
 // preview of the Markdown file mdPath, the same way as a mermaid diagram.
 // Images that are not local files are left to be shown as text.
-func (a *Core) mdImageLines(mdPath string) func(alt, src string, w int) *MdMedia {
-	return func(alt, src string, w int) *MdMedia {
+func (a *Core) mdImageLines(mdPath string) func(alt, src string, w int) *markdown.Media {
+	return func(alt, src string, w int) *markdown.Media {
 		path := mdImagePath(mdPath, src)
 		if path == "" {
 			return nil
 		}
-		label := func() ([]screen.Line, []MdCopy) {
-			return []screen.Line{MdRow(fitSpans(inlineFlat("🖼 "+alt, screen.Span{Style: screen.StyleMdImage}), w)...)}, nil
+		label := func() ([]screen.Line, []markdown.Copy) {
+			return []screen.Line{markdown.Row(markdown.FitSpans(markdown.InlineFlat("🖼 "+alt, screen.Span{Style: screen.StyleMdImage}), w)...)}, nil
 		}
 		return jobLines(a.text, a.MdImages[path], BlobFile+path, w, msg.T("preview.loadingimage"), src+": ", label)
 	}
@@ -370,17 +371,17 @@ func (a *Core) PreviewImage(blob string) *ImageView {
 // they are empty rows the image fills, named by blob. Until then, or when it
 // failed, they are above (the source, or the image's alt text) with a line
 // that says it is loading or what went wrong.
-func jobLines(tr func(msg.Msg) string, job *previewJob, blob string, w int, loading msg.Msg, errPrefix string, above func() ([]screen.Line, []MdCopy)) *MdMedia {
-	note := func(text msg.Msg, err bool) *MdMedia {
+func jobLines(tr func(msg.Msg) string, job *previewJob, blob string, w int, loading msg.Msg, errPrefix string, above func() ([]screen.Line, []markdown.Copy)) *markdown.Media {
+	note := func(text msg.Msg, err bool) *markdown.Media {
 		st := screen.StyleLineNo
 		if err {
 			st = screen.StyleError
 		}
 		lines, cp := above()
 		if cp != nil {
-			cp = append(cp, MdCopy{})
+			cp = append(cp, markdown.Copy{})
 		}
-		return &MdMedia{Lines: append(lines, MdRow(screen.Span{Text: cells.Fit(" "+tr(text), w), Style: st})), Copy: cp}
+		return &markdown.Media{Lines: append(lines, markdown.Row(screen.Span{Text: cells.Fit(" "+tr(text), w), Style: st})), Copy: cp}
 	}
 	switch {
 	case job == nil || !job.done:
@@ -391,18 +392,18 @@ func jobLines(tr func(msg.Msg) string, job *previewJob, blob string, w int, load
 	b := job.Img.Img.Bounds()
 	rows := make([]screen.Line, Clamp(job.Img.RowsFor(w), 3, 28))
 	for i := range rows {
-		rows[i] = MdRow()
+		rows[i] = markdown.Row()
 	}
-	return &MdMedia{Lines: rows, Tight: job.Img.RowsFor(w) < 3, Image: &screen.ImageRef{Blob: blob, Width: b.Dx(), Height: b.Dy()}}
+	return &markdown.Media{Lines: rows, Tight: job.Img.RowsFor(w) < 3, Image: &screen.ImageRef{Blob: blob, Width: b.Dx(), Height: b.Dy()}}
 }
 
 // ShellQuote is s quoted for sh.
 func ShellQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
 
 // MermaidLines makes the rows of one diagram (or its placeholder) for the preview.
-func (a *Core) MermaidLines(code string, w int) *MdMedia {
-	source := func() ([]screen.Line, []MdCopy) {
-		return mdCodeBlockCopy(strings.Split(code, "\n"), "mermaid", w)
+func (a *Core) MermaidLines(code string, w int) *markdown.Media {
+	source := func() ([]screen.Line, []markdown.Copy) {
+		return markdown.CodeBlockCopy(strings.Split(code, "\n"), "mermaid", w, LexSpans)
 	}
 	key := a.MermaidKey(code)
 	return jobLines(a.text, a.Mermaid[key], blobMermaid+key, w, msg.T("preview.rendering"), "mermaid: ", source)
@@ -415,9 +416,9 @@ func (a *Core) previewFresh(t *Tab, w int) bool {
 }
 
 // renderPreview renders the Markdown of t at width w.
-func (a *Core) renderPreview(t *Tab, w int) MdDoc {
-	return RenderMarkdown(t.Buf.Text(), w, MdOpts{
-		Mermaid: a.MermaidLines, image: a.mdImageLines(t.Buf.Path), FrontMatter: true,
+func (a *Core) renderPreview(t *Tab, w int) markdown.Doc {
+	return markdown.Render(t.Buf.Text(), w, markdown.Opts{
+		Mermaid: a.MermaidLines, Image: a.mdImageLines(t.Buf.Path), FrontMatter: true,
 		DetailsOpen: func(id int, def bool) bool {
 			if open, ok := t.detailsOpen[id]; ok {
 				return open
@@ -431,7 +432,7 @@ func (a *Core) renderPreview(t *Tab, w int) MdDoc {
 			}
 			return a.text(msg.T("preview.details.open"))
 		},
-	})
+	}, LexSpans)
 }
 
 // FitPreview makes the cache of t's preview (prevCache) the document rendered
@@ -455,7 +456,7 @@ func (a *Core) FitPreview(t *Tab, w int) {
 // empty, shrinking that margin when needed to keep at least one text row.
 // Viewport.Rows is the text height, shared by scrolling and the scroll bar.
 func (a *Core) BuildPreviewPane(t *Tab, w, h int) screen.Pane {
-	var doc MdDoc
+	var doc markdown.Doc
 	if a.previewFresh(t, w) {
 		doc = *t.prevCache
 	} else {
@@ -532,16 +533,16 @@ func (a *Core) ToggleDetails(t *Tab, id int) {
 // by its ID: open (<details open>) or closed.
 func previewDetailsDefaults(src string) []bool {
 	var out []bool
-	var walk func([]MdBlock)
-	walk = func(bs []MdBlock) {
+	var walk func([]markdown.Block)
+	walk = func(bs []markdown.Block) {
 		for _, b := range bs {
-			if b.Kind == MdDetails {
+			if b.Kind == markdown.Details {
 				out = append(out, b.Open)
 			}
 			walk(b.Inner)
 		}
 	}
-	walk(ParseMarkdown(src, true))
+	walk(markdown.Parse(src, true))
 	return out
 }
 

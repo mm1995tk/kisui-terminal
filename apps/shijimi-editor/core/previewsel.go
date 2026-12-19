@@ -5,6 +5,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/mm1995tk/shijimi-editor/core/cells"
+	"github.com/mm1995tk/shijimi-editor/core/internal/markdown"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
 
@@ -44,7 +45,7 @@ func (a *Core) previewSelLive(t *Tab, w int) bool {
 }
 
 // previewDoc is the document of t's preview at width w.
-func (a *Core) previewDoc(t *Tab, w int) MdDoc {
+func (a *Core) previewDoc(t *Tab, w int) markdown.Doc {
 	if a.previewFresh(t, w) {
 		return *t.prevCache
 	}
@@ -121,7 +122,7 @@ func linePlain(l screen.Line) string {
 
 // previewSelText is the text from cell a to cell b of doc, both included, as
 // MdCopy says each row is copied.
-func previewSelText(doc MdDoc, a, b TextPos, w int) string {
+func previewSelText(doc markdown.Doc, a, b TextPos, w int) string {
 	if b.less(a) {
 		a, b = b, a
 	}

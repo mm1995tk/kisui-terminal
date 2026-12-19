@@ -1,4 +1,4 @@
-package core
+package markdown
 
 import (
 	"regexp"
@@ -125,7 +125,7 @@ func dropComments(lines []string) []string {
 // follows the </details> on that line. Tags inside code blocks and code spans
 // are text, not tags. The summary is the text of its own <summary> (not of a
 // nested <details> or of code); the rest is parsed as Markdown.
-func parseDetails(lines []string, i int, attrs, rest string, level int) (MdBlock, int, string) {
+func parseDetails(lines []string, i int, attrs, rest string, level int) (Block, int, string) {
 	depth, fence, after := 1, "", ""
 	quotes := 0 // the quotes the code block is in
 	body := []string{}
@@ -177,7 +177,7 @@ func parseDetails(lines []string, i int, attrs, rest string, level int) (MdBlock
 	for f := range strings.FieldsSeq(strings.ToLower(mdAttrValueRe.ReplaceAllString(attrs, ""))) {
 		open = open || f == "open" || strings.HasPrefix(f, "open=")
 	}
-	return MdBlock{Kind: MdDetails, Text: summary, Inner: parseMarkdown(text, false, level+1), Open: open}, i, after
+	return Block{Kind: Details, Text: summary, Inner: parseMarkdown(text, false, level+1), Open: open}, i, after
 }
 
 // detailsEnd finds, in a line s read inside depth <details>, the </details>
@@ -321,28 +321,28 @@ func isRule(line string) bool {
 	return s[0] == '-' || s[0] == '*' || s[0] == '_'
 }
 
-// MdKind says what an MdBlock is.
-type MdKind int
+// Kind says what an Block is.
+type Kind int
 
 const (
-	MdGap        MdKind = iota // a blank line between blocks
-	MdPara                     // Text, the lines of a paragraph joined by spaces
-	MdFence                    // Code and Lang, a fenced block (or YAML front matter)
-	MdRule                     // a thematic break
-	MdHeading                  // Level and Text
-	MdQuote                    // Inner, the blocks of the quoted text
-	MdTableBlock               // Rows and Aligns
-	MdList                     // Prefix (indent, marker, checkbox) and Text
-	MdDetails                  // Text (the summary), Inner and Open: a <details> of HTML
+	Gap     Kind = iota // a blank line between blocks
+	Para                // Text, the lines of a paragraph joined by spaces
+	Fence               // Code and Lang, a fenced block (or YAML front matter)
+	Rule                // a thematic break
+	Heading             // Level and Text
+	Quote               // Inner, the blocks of the quoted text
+	Table               // Rows and Aligns
+	List                // Prefix (indent, marker, checkbox) and Text
+	Details             // Text (the summary), Inner and Open: a <details> of HTML
 )
 
-// MdBlock is one block of a Markdown document, before it has a width. Text and
+// Block is one block of a Markdown document, before it has a width. Text and
 // code are as written; how they wrap, where a table's columns are and how wide
-// a rule is belong to the TUI (formatMarkdown). A block other than MdGap is
-// followed by a gap when it is formatted, except an MdList, which says so with
-// GapAfter, and an MdHeading, which is preceded by one too.
-type MdBlock struct {
-	Kind     MdKind
+// a rule is belong to the TUI (formatMarkdown). A block other than Gap is
+// followed by a gap when it is formatted, except an List, which says so with
+// GapAfter, and an Heading, which is preceded by one too.
+type Block struct {
+	Kind     Kind
 	Text     string
 	Lang     string
 	Code     []string
@@ -351,13 +351,13 @@ type MdBlock struct {
 	GapAfter bool
 	Rows     [][]string
 	Aligns   []string
-	Inner    []MdBlock
-	Open     bool // an MdDetails written <details open>
+	Inner    []Block
+	Open     bool // an Details written <details open>
 }
 
-// ParseMarkdown splits src into blocks. frontMatter shows a leading block
+// Parse splits src into blocks. frontMatter shows a leading block
 // fenced by "---" lines as YAML instead of rules around a paragraph.
-func ParseMarkdown(src string, frontMatter bool) []MdBlock {
+func Parse(src string, frontMatter bool) []Block {
 	return parseMarkdown(src, frontMatter, 0)
 }
 
@@ -367,16 +367,16 @@ func ParseMarkdown(src string, frontMatter bool) []MdBlock {
 // so the limit keeps the work in proportion to the size of the text.
 const mdMaxNesting = 8
 
-// parseMarkdown is ParseMarkdown for text inside level quotes and <details>.
-func parseMarkdown(src string, frontMatter bool, level int) []MdBlock {
+// parseMarkdown is Parse for text inside level quotes and <details>.
+func parseMarkdown(src string, frontMatter bool, level int) []Block {
 	nest := level < mdMaxNesting
-	var out []MdBlock
+	var out []Block
 	lines := strings.Split(strings.ReplaceAll(src, "\r\n", "\n"), "\n")
 	start := 0
 	if frontMatter && len(lines) > 0 && strings.TrimRight(lines[0], " \t") == "---" {
 		for j := 1; j < len(lines); j++ {
 			if t := strings.TrimRight(lines[j], " \t"); t == "---" || t == "..." {
-				out = append(out, MdBlock{Kind: MdFence, Code: lines[1:j], Lang: "yaml"})
+				out = append(out, Block{Kind: Fence, Code: lines[1:j], Lang: "yaml"})
 				start = j + 1
 				break
 			}
@@ -387,7 +387,7 @@ func parseMarkdown(src string, frontMatter bool, level int) []MdBlock {
 		if len(para) == 0 {
 			return
 		}
-		out = append(out, MdBlock{Kind: MdPara, Text: strings.Join(para, " ")})
+		out = append(out, Block{Kind: Para, Text: strings.Join(para, " ")})
 		para = nil
 	}
 
@@ -405,7 +405,7 @@ func parseMarkdown(src string, frontMatter bool, level int) []MdBlock {
 				}
 				code = append(code, lines[i])
 			}
-			out = append(out, MdBlock{Kind: MdFence, Code: code, Lang: lang})
+			out = append(out, Block{Kind: Fence, Code: code, Lang: lang})
 			continue
 		}
 
@@ -416,7 +416,7 @@ func parseMarkdown(src string, frontMatter bool, level int) []MdBlock {
 			if m[2] >= 0 {
 				attrs = t[m[2]:m[3]]
 			}
-			var b MdBlock
+			var b Block
 			var after string
 			b, i, after = parseDetails(lines, i, attrs, t[m[1]:], level)
 			out = append(out, b)
@@ -430,17 +430,17 @@ func parseMarkdown(src string, frontMatter bool, level int) []MdBlock {
 		switch {
 		case strings.TrimSpace(line) == "" || tagsOnly(line):
 			flushPara()
-			out = append(out, MdBlock{Kind: MdGap})
+			out = append(out, Block{Kind: Gap})
 			continue
 		case isRule(line):
 			flushPara()
-			out = append(out, MdBlock{Kind: MdRule})
+			out = append(out, Block{Kind: Rule})
 			continue
 		}
 
 		if m := mdHeadingRe.FindStringSubmatch(line); m != nil {
 			flushPara()
-			out = append(out, MdBlock{Kind: MdHeading, Level: len(m[1]), Text: m[2]})
+			out = append(out, Block{Kind: Heading, Level: len(m[1]), Text: m[2]})
 			continue
 		}
 
@@ -451,7 +451,7 @@ func parseMarkdown(src string, frontMatter bool, level int) []MdBlock {
 				q = append(q, strings.TrimPrefix(strings.TrimPrefix(strings.TrimSpace(lines[i]), ">"), " "))
 			}
 			i--
-			out = append(out, MdBlock{Kind: MdQuote, Inner: parseMarkdown(strings.Join(q, "\n"), false, level+1)})
+			out = append(out, Block{Kind: Quote, Inner: parseMarkdown(strings.Join(q, "\n"), false, level+1)})
 			continue
 		}
 
@@ -463,7 +463,7 @@ func parseMarkdown(src string, frontMatter bool, level int) []MdBlock {
 				rows = append(rows, splitRow(lines[i]))
 			}
 			i--
-			out = append(out, MdBlock{Kind: MdTableBlock, Rows: rows, Aligns: aligns})
+			out = append(out, Block{Kind: Table, Rows: rows, Aligns: aligns})
 			continue
 		}
 
@@ -484,7 +484,7 @@ func parseMarkdown(src string, frontMatter bool, level int) []MdBlock {
 				text = text[4:]
 				prefix += box
 			}
-			out = append(out, MdBlock{Kind: MdList, Prefix: prefix, Text: text, GapAfter: i+1 >= len(lines) || listItem(lines[i+1]) == nil})
+			out = append(out, Block{Kind: List, Prefix: prefix, Text: text, GapAfter: i+1 >= len(lines) || listItem(lines[i+1]) == nil})
 			continue
 		}
 

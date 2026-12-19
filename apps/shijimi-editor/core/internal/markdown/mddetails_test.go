@@ -1,4 +1,4 @@
-package core
+package markdown
 
 import (
 	"strings"
@@ -7,7 +7,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
-func detailsText(doc MdDoc) string {
+func detailsText(doc Doc) string {
 	var b strings.Builder
 	for _, l := range doc.Lines {
 		for _, sp := range l.Spans {
@@ -28,10 +28,10 @@ func hint(open bool) string {
 }
 
 func TestDetailsClosedByDefault(t *testing.T) {
-	doc := RenderMarkdown(detailsSrc, 60, MdOpts{
+	doc := Render(detailsSrc, 60, Opts{
 		DetailsOpen: func(id int, def bool) bool { return def },
 		DetailsHint: hint,
-	})
+	}, plainLex)
 	got := detailsText(doc)
 	for _, want := range []string{"before", "▸ More info  click: open", "▾ Shown  click: close", "│ visible", "after"} {
 		if !strings.Contains(got, want) {
@@ -47,16 +47,16 @@ func TestDetailsClosedByDefault(t *testing.T) {
 	if len(doc.Details) != 2 || doc.Details[0].ID != 0 || doc.Details[1].ID != 2 {
 		t.Fatalf("details = %+v", doc.Details)
 	}
-	if !strings.HasPrefix(detailsText(MdDoc{Lines: doc.Lines[doc.Details[1].Row:]}), "▾ Shown") {
+	if !strings.HasPrefix(detailsText(Doc{Lines: doc.Lines[doc.Details[1].Row:]}), "▾ Shown") {
 		t.Fatalf("row of Shown = %d in\n%s", doc.Details[1].Row, got)
 	}
 }
 
 func TestDetailsOpenedShowsNested(t *testing.T) {
-	doc := RenderMarkdown(detailsSrc, 60, MdOpts{
+	doc := Render(detailsSrc, 60, Opts{
 		DetailsOpen: func(id int, def bool) bool { return id == 0 || def },
 		DetailsHint: hint,
-	})
+	}, plainLex)
 	got := detailsText(doc)
 	for _, want := range []string{"▾ More info", "│ hidden text", "│ ▾ Inner", "│ │ deep", "▾ Shown"} {
 		if !strings.Contains(got, want) {
@@ -74,42 +74,31 @@ func TestDetailsOpenedShowsNested(t *testing.T) {
 
 func TestDetailsOpenWithoutChooser(t *testing.T) {
 	// the agent panel passes no DetailsOpen: everything is shown, with no hint
-	got := detailsText(RenderMarkdown(detailsSrc, 60, MdOpts{}))
+	got := detailsText(Render(detailsSrc, 60, Opts{}, plainLex))
 	if !strings.Contains(got, "▾ More info\n") || !strings.Contains(got, "│ hidden text") || strings.Contains(got, "click") {
 		t.Fatalf("got\n%s", got)
 	}
 }
 
-func TestDetailsHintIsNotCopied(t *testing.T) {
-	doc := RenderMarkdown("<details><summary>Title</summary>\nbody\n</details>\n", 60, MdOpts{
-		DetailsOpen: func(int, bool) bool { return false },
-		DetailsHint: hint,
-	})
-	got := previewSelText(doc, TextPos{Row: 0, Col: 0}, TextPos{Row: 0, Col: 59}, 60)
-	if got != "Title" {
-		t.Fatalf("copied %q", got)
-	}
-}
-
 func TestDetailsEmptySummary(t *testing.T) {
-	got := detailsText(RenderMarkdown("<details>\nbody\n</details>\n", 60, MdOpts{DetailsOpen: func(int, bool) bool { return false }, DetailsName: "Details"}))
+	got := detailsText(Render("<details>\nbody\n</details>\n", 60, Opts{DetailsOpen: func(int, bool) bool { return false }, DetailsName: "Details"}, plainLex))
 	if strings.TrimSpace(got) != "▸ Details" {
 		t.Fatalf("got %q", got)
 	}
 }
 
 func TestDetailsUnclosedTakesTheRest(t *testing.T) {
-	got := detailsText(RenderMarkdown("a\n\n<details><summary>S</summary>\nb\n\nc\n", 60, MdOpts{DetailsOpen: func(int, bool) bool { return false }}))
+	got := detailsText(Render("a\n\n<details><summary>S</summary>\nb\n\nc\n", 60, Opts{DetailsOpen: func(int, bool) bool { return false }}, plainLex))
 	if strings.Contains(got, "b") || strings.Contains(got, "c") || !strings.Contains(got, "▸ S") {
 		t.Fatalf("got\n%s", got)
 	}
 }
 
 // solid is blocks without the gaps.
-func solid(blocks []MdBlock) []MdBlock {
-	var out []MdBlock
+func solid(blocks []Block) []Block {
+	var out []Block
 	for _, b := range blocks {
-		if b.Kind != MdGap {
+		if b.Kind != Gap {
 			b.Inner = solid(b.Inner)
 			out = append(out, b)
 		}
@@ -118,7 +107,7 @@ func solid(blocks []MdBlock) []MdBlock {
 }
 
 func TestDetailsSummaryIsItsOwn(t *testing.T) {
-	b := solid(ParseMarkdown("<details>\n<details><summary>Inner</summary>\nx\n</details>\n</details>\n", false))
+	b := solid(Parse("<details>\n<details><summary>Inner</summary>\nx\n</details>\n</details>\n", false))
 	if len(b) != 1 || b[0].Text != "" || len(b[0].Inner) != 1 || b[0].Inner[0].Text != "Inner" {
 		t.Fatalf("blocks = %+v", b)
 	}
@@ -126,11 +115,11 @@ func TestDetailsSummaryIsItsOwn(t *testing.T) {
 
 func TestDetailsTagsInCodeAreText(t *testing.T) {
 	src := "<details><summary>S</summary>\n\n```html\n<details>\n</details>\n```\n\nuse `</details>` here\n</details>\n\nafter\n"
-	b := solid(ParseMarkdown(src, false))
-	if len(b) != 2 || b[0].Kind != MdDetails || b[len(b)-1].Text != "after" {
+	b := solid(Parse(src, false))
+	if len(b) != 2 || b[0].Kind != Details || b[len(b)-1].Text != "after" {
 		t.Fatalf("blocks = %+v", b)
 	}
-	got := detailsText(RenderMarkdown(src, 60, MdOpts{}))
+	got := detailsText(Render(src, 60, Opts{}, plainLex))
 	for _, want := range []string{"<details>", "</details>", "after"} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("missing %q in\n%s", want, got)
@@ -144,7 +133,7 @@ func TestDetailsOpenOnlyAsAttribute(t *testing.T) {
 		"<details class='a' open>\nx\n</details>\n":             true,
 		"<details open=\"\">\nx\n</details>\n":                  true,
 	} {
-		if b := solid(ParseMarkdown(src, false)); len(b) != 1 || b[0].Open != want {
+		if b := solid(Parse(src, false)); len(b) != 1 || b[0].Open != want {
 			t.Fatalf("%q: blocks = %+v", src, b)
 		}
 	}
@@ -155,30 +144,30 @@ func TestDetailsSummaryNotFromCode(t *testing.T) {
 		"<details>\n\n```html\n<summary>Example</summary>\n```\n</details>\n",
 		"<details>\nuse `<summary>Example</summary>` here\n</details>\n",
 	} {
-		b := solid(ParseMarkdown(src, false))
+		b := solid(Parse(src, false))
 		if len(b) != 1 || b[0].Text != "" {
 			t.Fatalf("%q: blocks = %+v", src, b)
 		}
-		if got := detailsText(RenderMarkdown(src, 60, MdOpts{})); !strings.Contains(got, "<summary>Example</summary>") {
+		if got := detailsText(Render(src, 60, Opts{}, plainLex)); !strings.Contains(got, "<summary>Example</summary>") {
 			t.Fatalf("%q: the example should stay in the body:\n%s", src, got)
 		}
 	}
 }
 
 func TestDetailsTextAfterTheEnd(t *testing.T) {
-	b := solid(ParseMarkdown("<details><summary>First</summary>one</details><details><summary>Second</summary>two</details>\n", false))
+	b := solid(Parse("<details><summary>First</summary>one</details><details><summary>Second</summary>two</details>\n", false))
 	if len(b) != 2 || b[0].Text != "First" || b[1].Text != "Second" {
 		t.Fatalf("blocks = %+v", b)
 	}
-	b = solid(ParseMarkdown("<details><summary>S</summary>x</details> tail\n", false))
-	if len(b) != 2 || b[1].Kind != MdPara || b[1].Text != "tail" {
+	b = solid(Parse("<details><summary>S</summary>x</details> tail\n", false))
+	if len(b) != 2 || b[1].Kind != Para || b[1].Text != "tail" {
 		t.Fatalf("blocks = %+v", b)
 	}
 }
 
 func TestDetailsQuotedFenceEndsWithTheQuote(t *testing.T) {
-	b := solid(ParseMarkdown("<details>\n<summary>S</summary>\n> ```go\n> example\n\n</details>\n\nafter\n", false))
-	if len(b) != 2 || b[0].Kind != MdDetails || b[1].Text != "after" {
+	b := solid(Parse("<details>\n<summary>S</summary>\n> ```go\n> example\n\n</details>\n\nafter\n", false))
+	if len(b) != 2 || b[0].Kind != Details || b[1].Text != "after" {
 		t.Fatalf("blocks = %+v", b)
 	}
 }

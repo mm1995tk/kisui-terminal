@@ -1,4 +1,4 @@
-package core
+package markdown
 
 import (
 	"strings"
@@ -7,9 +7,9 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
 
-// mdText holds the graphemes that the preview draws. A grapheme takes the
+// Text holds the graphemes that the preview draws. A grapheme takes the
 // style of its first byte, even when an inline marker or lexer token splits it.
-type mdText []mdGlyph
+type Text []mdGlyph
 
 type mdGlyph struct {
 	text  string
@@ -17,7 +17,7 @@ type mdGlyph struct {
 	style *screen.Span
 }
 
-func mdGraphemes(spans []screen.Span) mdText {
+func Graphemes(spans []screen.Span) Text {
 	var plain strings.Builder
 	ends := make([]int, len(spans))
 	for i, sp := range spans {
@@ -25,7 +25,7 @@ func mdGraphemes(spans []screen.Span) mdText {
 		plain.WriteString(cells.Visible(strings.ReplaceAll(sp.Text, "\t", "    ")))
 		ends[i] = plain.Len()
 	}
-	var glyphs mdText
+	var glyphs Text
 	style, start := 0, 0
 	for ch, width := range cells.Graphemes(plain.String()) {
 		for start >= ends[style] {
@@ -37,7 +37,7 @@ func mdGraphemes(spans []screen.Span) mdText {
 	return glyphs
 }
 
-func (text mdText) width() int {
+func (text Text) width() int {
 	var width int
 	for _, glyph := range text {
 		width += glyph.width
@@ -45,8 +45,8 @@ func (text mdText) width() int {
 	return width
 }
 
-// prefix keeps as many whole graphemes as fit in w columns.
-func (text mdText) prefix(w int) mdText {
+// Prefix keeps as many whole graphemes as fit in w columns.
+func (text Text) Prefix(w int) Text {
 	for i, glyph := range text {
 		w -= glyph.width
 		if w < 0 {
@@ -57,14 +57,14 @@ func (text mdText) prefix(w int) mdText {
 }
 
 type mdWrappedLine struct {
-	text  mdText
+	text  Text
 	space bool // a space separates this row from the next one when copied
 }
 
 // wrap wraps the text with cells.Wrap: prose (atSpaces) at the line breaks of
 // UAX #14, code at the width, where every space belongs to a row, including
 // each of the four spaces drawn for a tab.
-func (text mdText) wrap(w int, atSpaces bool) []mdWrappedLine {
+func (text Text) wrap(w int, atSpaces bool) []mdWrappedLine {
 	texts, widths := make([]string, len(text)), make([]int, len(text))
 	for i, glyph := range text {
 		texts[i], widths[i] = glyph.text, glyph.width
@@ -76,7 +76,7 @@ func (text mdText) wrap(w int, atSpaces bool) []mdWrappedLine {
 	return lines
 }
 
-func (text mdText) spans() []screen.Span {
+func (text Text) Spans() []screen.Span {
 	var spans []screen.Span
 	for len(text) > 0 {
 		style := text[0].style
@@ -93,7 +93,7 @@ func (text mdText) spans() []screen.Span {
 }
 
 // trim drops the spaces at both ends.
-func (text mdText) trim() mdText {
+func (text Text) trim() Text {
 	for len(text) > 0 && text[0].text == " " {
 		text = text[1:]
 	}

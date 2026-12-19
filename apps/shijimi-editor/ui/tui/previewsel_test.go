@@ -10,6 +10,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core"
+	"github.com/mm1995tk/shijimi-editor/core/coretest"
 )
 
 // previewSelApp opens a Markdown file with its preview beside it.
@@ -82,7 +83,7 @@ func TestPreviewSelectionGoneWhenEdited(t *testing.T) {
 	}
 	a.core.CurText().Buf.Insert("x")
 	t2 := a.core.CurText()
-	if s0, s1 := a.core.PreviewSelCols(t2, a.previewW(t2, l), 0, core.MdRow(core.PlainSpan("xhello world"))); s0 != s1 {
+	if s0, s1 := a.core.PreviewSelCols(t2, a.previewW(t2, l), 0, coretest.MdRow(coretest.PlainSpan("xhello world"))); s0 != s1 {
 		t.Fatal("the selection should be gone once the text changed")
 	}
 }

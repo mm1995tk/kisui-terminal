@@ -12,6 +12,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core"
+	"github.com/mm1995tk/shijimi-editor/core/coretest"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
 
@@ -199,7 +200,7 @@ func TestPreviewScrollBarGraphemeAtRightEdge(t *testing.T) {
 func TestPreviewScrollBarPadsTruncatedGrapheme(t *testing.T) {
 	a := previewApp(t, t.TempDir(), "")
 	p := screen.Pane{
-		Lines:    []screen.Line{core.MdRow(core.PlainSpan("x❤️"))},
+		Lines:    []screen.Line{coretest.MdRow(coretest.PlainSpan("x❤️"))},
 		Preview:  &screen.PreviewInfo{},
 		Viewport: screen.Viewport{Total: 1, Rows: 1},
 	}

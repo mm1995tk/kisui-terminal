@@ -13,6 +13,7 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/config"
+	"github.com/mm1995tk/shijimi-editor/core/coretest"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
 
@@ -303,7 +304,7 @@ func TestMarkdownImageReloadedWhenFileChanges(t *testing.T) {
 
 // testMd renders src as lines of w cells, with no images drawn.
 func testMd(src string, w int, o core.MdOpts) []string {
-	return (&App{}).drawMdDoc(core.RenderMarkdown(src, w, o), w)
+	return (&App{}).drawMdDoc(coretest.RenderMarkdown(src, w, o), w)
 }
 
 // testMedia draws the rows of m as lines of w cells.
@@ -320,7 +321,7 @@ func TestRenderMarkdownWidth(t *testing.T) {
 		called := false
 		lines := testMd(mdSample, w, core.MdOpts{Mermaid: func(code string, w int) *core.MdMedia {
 			called = strings.Contains(code, "A-->B")
-			return &core.MdMedia{Lines: []screen.Line{core.MdRow(core.PlainSpan(strings.Repeat("x", w)))}}
+			return &core.MdMedia{Lines: []screen.Line{coretest.MdRow(coretest.PlainSpan(strings.Repeat("x", w)))}}
 		}})
 		if !called {
 			t.Fatal("mermaid callback not called")

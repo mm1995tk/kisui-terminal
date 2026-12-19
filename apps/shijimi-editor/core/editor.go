@@ -7,6 +7,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/cells"
 	"github.com/mm1995tk/shijimi-editor/core/config"
 	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/markdown"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
 
@@ -51,7 +52,7 @@ type Tab struct {
 
 	// Markdown preview beside the buffer
 	Preview   PreviewMode
-	prevCache *MdDoc
+	prevCache *markdown.Doc
 	PrevW     int
 	prevVer   int
 	prevGen   int
