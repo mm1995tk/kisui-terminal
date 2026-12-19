@@ -7,6 +7,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/internal/markdown"
 	"github.com/mm1995tk/shijimi-editor/core/internal/prhost"
+	"github.com/mm1995tk/shijimi-editor/core/internal/widget"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
 
@@ -25,3 +26,7 @@ func MdRow(spans ...screen.Span) screen.Line { return markdown.Row(spans...) }
 
 // PlainSpan is text in the plain style (markdown.PlainSpan).
 func PlainSpan(text string) screen.Span { return markdown.PlainSpan(text) }
+
+// NewInputField is an empty one-line text field of at most limit runes (0 for
+// no limit) (widget.NewInputField).
+func NewInputField(limit int) core.InputField { return widget.NewInputField(limit) }

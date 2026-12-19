@@ -9,6 +9,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/config"
 	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/widget"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
@@ -46,7 +47,7 @@ type searchView struct {
 // lower right.
 type SearchPanel struct {
 	Open  bool
-	In    [NumFields]InputField
+	In    [NumFields]widget.InputField
 	Field int
 
 	CaseSens, Word, Regex, KeepCase bool
@@ -68,7 +69,7 @@ type SearchPanel struct {
 func newSearchPanel(def config.Search) *SearchPanel {
 	s := &SearchPanel{Skipped: map[string]bool{}}
 	for i := range s.In {
-		s.In[i] = NewInputField(4096)
+		s.In[i] = widget.NewInputField(4096)
 	}
 	s.In[FInclude].SetValue(strings.Join(def.Include, ","))
 	s.In[FExclude].SetValue(strings.Join(def.Exclude, ","))

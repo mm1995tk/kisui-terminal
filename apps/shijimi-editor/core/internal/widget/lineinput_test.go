@@ -1,7 +1,8 @@
-package core
+package widget
 
 import (
 	"testing"
+	"unicode/utf8"
 
 	"github.com/mm1995tk/shijimi-editor/core/input"
 )
@@ -50,4 +51,13 @@ func TestLineInputLimitAndBlur(t *testing.T) {
 	if l.Value() != "abc" {
 		t.Fatalf("blurred input changed the text: %q", l.Value())
 	}
+}
+
+// textKey is the key that types s.
+func textKey(s string) input.Key {
+	r, _ := utf8.DecodeRuneInString(s)
+	if utf8.RuneCountInString(s) > 1 {
+		r = input.KeyExtended
+	}
+	return input.Key{Code: r, Text: s}
 }

@@ -9,6 +9,7 @@ import (
 	"github.com/sahilm/fuzzy"
 
 	"github.com/mm1995tk/shijimi-editor/core/cells"
+	"github.com/mm1995tk/shijimi-editor/core/internal/widget"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
@@ -30,7 +31,7 @@ type PaletteItem struct {
 // (">" prefix), go-to-line (":" prefix) and free-text prompts.
 type Palette struct {
 	Open  bool
-	Input InputField
+	Input widget.InputField
 	Sel   int
 	items []PaletteItem
 	files []string
@@ -55,7 +56,7 @@ type Palette struct {
 }
 
 func newPalette() *Palette {
-	return &Palette{Input: NewInputField(4096), tr: msg.Msg.String}
+	return &Palette{Input: widget.NewInputField(4096), tr: msg.Msg.String}
 }
 
 func indexFiles(root string) []string {

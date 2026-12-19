@@ -1,4 +1,4 @@
-package core
+package widget
 
 import (
 	"github.com/mattn/go-runewidth"

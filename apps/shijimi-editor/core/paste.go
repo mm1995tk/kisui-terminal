@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/mm1995tk/shijimi-editor/core/input"
+	"github.com/mm1995tk/shijimi-editor/core/internal/widget"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
@@ -69,7 +70,7 @@ func Typed(msg input.Key) string {
 
 // lineInputUpdate passes a key or a paste to a one-line field. Ctrl+V pastes
 // from the clipboard (the field itself does not read it).
-func (a *Core) lineInputUpdate(l *InputField, in input.Event) {
+func (a *Core) lineInputUpdate(l *widget.InputField, in input.Event) {
 	if k, ok := in.(input.Key); ok && k.String() == "ctrl+v" {
 		if l.Focused() {
 			l.Insert(a.pasteText())

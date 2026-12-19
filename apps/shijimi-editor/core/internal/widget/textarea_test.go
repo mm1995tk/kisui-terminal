@@ -1,4 +1,4 @@
-package core
+package widget
 
 import (
 	"strings"

@@ -15,6 +15,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/lsp"
 	"github.com/mm1995tk/shijimi-editor/core/internal/prhost"
 	"github.com/mm1995tk/shijimi-editor/core/internal/trust"
+	"github.com/mm1995tk/shijimi-editor/core/internal/widget"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
@@ -94,12 +95,12 @@ type Core struct {
 	// bottom command line ("/" search, "#" go to line, "s" select)
 	CmdOpen  bool
 	cmdKind  string
-	cmdInput InputField
+	cmdInput widget.InputField
 	cmdFrom  buffer.Pos
 
 	// find bar (Ctrl+F in insert mode)
 	FindOpen   bool
-	FindInput  InputField
+	FindInput  widget.InputField
 	findOrigin buffer.Pos
 
 	Comp        *CompletionPopup
@@ -247,7 +248,7 @@ func build(sh *Shared, p Port, root string, single bool) (*Core, error) {
 	prhost.UseSettings(cfg, o)
 	explorer, focus, commands := startView(root, single)
 	explorer.Icons = cfg.Editor.FileIcons
-	findInput := NewInputField(0)
+	findInput := widget.NewInputField(0)
 	findInput.Placeholder = msg.T("app.find")
 	a := &Core{
 		Root:       root,
@@ -263,7 +264,7 @@ func build(sh *Shared, p Port, root string, single bool) (*Core, error) {
 		single:     single,
 		port:       portOrNop(p),
 		FindInput:  findInput,
-		cmdInput:   NewInputField(0),
+		cmdInput:   widget.NewInputField(0),
 		Commands:   commands,
 	}
 	a.Pal.tr = a.text

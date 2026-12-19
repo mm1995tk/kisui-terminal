@@ -7,6 +7,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core"
+	"github.com/mm1995tk/shijimi-editor/core/coretest"
 	"github.com/mm1995tk/shijimi-editor/core/input"
 )
 
@@ -103,7 +104,7 @@ func TestInputCaretScrolledRepeats(t *testing.T) {
 		{"日本語", 20, 0, 6},
 		{"", 10, 0, 0},
 	} {
-		ti := core.NewInputField(0)
+		ti := coretest.NewInputField(0)
 		ti.SetWidth(c.width)
 		ti.Focus()
 		for _, r := range c.value {

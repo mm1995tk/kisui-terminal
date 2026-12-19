@@ -1,4 +1,4 @@
-package core
+package widget
 
 import (
 	"slices"
@@ -336,8 +336,8 @@ func (t *TextArea) moveRows(d int) {
 
 // fix keeps the cursor in the text and in view.
 func (t *TextArea) fix() {
-	t.row = Clamp(t.row, 0, len(t.lines)-1)
-	t.col = Clamp(t.col, 0, len(t.lines[t.row]))
+	t.row = clamp(t.row, 0, len(t.lines)-1)
+	t.col = clamp(t.col, 0, len(t.lines[t.row]))
 	ss := t.segs()
 	i := t.cursorSeg(ss)
 	if i < t.top {
@@ -346,7 +346,7 @@ func (t *TextArea) fix() {
 	if i >= t.top+textAreaRows {
 		t.top = i - textAreaRows + 1
 	}
-	t.top = Clamp(t.top, 0, max(0, len(ss)-textAreaRows))
+	t.top = clamp(t.top, 0, max(0, len(ss)-textAreaRows))
 }
 
 // Rows is the text as it shows: textAreaRows wrapped rows from the first one
@@ -371,4 +371,15 @@ func (t *TextArea) CursorCell() (x, y int, ok bool) {
 		return 0, 0, false
 	}
 	return t.cellWidth(ss[i].line, ss[i].from, t.col), i - t.top, true
+}
+
+// clamp is v kept within [lo, hi].
+func clamp(v, lo, hi int) int {
+	if v < lo {
+		return lo
+	}
+	if v > hi {
+		return hi
+	}
+	return v
 }

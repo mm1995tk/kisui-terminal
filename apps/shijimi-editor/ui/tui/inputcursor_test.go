@@ -7,12 +7,13 @@ import (
 	"charm.land/lipgloss/v2"
 
 	"github.com/mm1995tk/shijimi-editor/core"
+	"github.com/mm1995tk/shijimi-editor/core/coretest"
 )
 
 // The caret cell is reversed, so the cursor colour must be the foreground of
 // the cursor style for it to show up as the cell background.
 func TestInputCursorVisible(t *testing.T) {
-	ti := core.NewInputField(0)
+	ti := coretest.NewInputField(0)
 	ti.Focus()
 	ti.SetCursor(0)
 

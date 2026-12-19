@@ -13,6 +13,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/markdown"
 	"github.com/mm1995tk/shijimi-editor/core/internal/prhost"
 	"github.com/mm1995tk/shijimi-editor/core/internal/prline"
+	"github.com/mm1995tk/shijimi-editor/core/internal/widget"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
@@ -840,7 +841,7 @@ func (a *Core) applySuggestion(c *PrCard) []Effect {
 // rendered preview under it.
 type composer struct {
 	Title    msg.Msg
-	Ta       *TextArea
+	Ta       *widget.TextArea
 	orig     []string // lines a suggestion starts from (Ctrl+S); nil = none
 	empty    bool     // an empty text may be sent
 	onSubmit func(string) []Effect
@@ -849,7 +850,7 @@ type composer struct {
 // Compose opens the comment editor. orig is what Ctrl+S puts in a
 // suggestion block.
 func (a *Core) Compose(title msg.Msg, initial string, orig []string, onSubmit func(string) []Effect) []Effect {
-	ta := NewTextArea(initial)
+	ta := widget.NewTextArea(initial)
 	a.Comp, a.HoverText = nil, ""
 	a.Composer = &composer{Title: title, Ta: ta, orig: orig, onSubmit: onSubmit}
 	return nil

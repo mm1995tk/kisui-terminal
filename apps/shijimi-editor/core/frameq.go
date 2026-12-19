@@ -1,6 +1,9 @@
 package core
 
-import "github.com/mm1995tk/shijimi-editor/core/screen"
+import (
+	"github.com/mm1995tk/shijimi-editor/core/internal/widget"
+	"github.com/mm1995tk/shijimi-editor/core/screen"
+)
 
 // frameq.go is what the drawing of a frame (ui/tui's renderFrame) asks
 // of Core: which region has the keys, what is open, the screens Core builds.
@@ -53,7 +56,7 @@ func (a *Core) PaletteOverlay() screen.Overlay { return a.Pal.Overlay() }
 
 // PaletteField is the palette's input line, which the drawing places the
 // cursor in.
-func (a *Core) PaletteField() *InputField { return &a.Pal.Input }
+func (a *Core) PaletteField() *widget.InputField { return &a.Pal.Input }
 
 // SearchOpen reports whether the project search is open.
 func (a *Core) SearchOpen() bool { return a.Search.Open }

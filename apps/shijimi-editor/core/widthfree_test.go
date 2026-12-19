@@ -10,7 +10,7 @@ import (
 // widthFree are the files in core that already work without the width
 // of terminal cells (docs/design/gui-protocol.md). Add a file here once its
 // widths have moved to the TUI.
-var widthFree = []string{"hoverparse.go", "lineinput.go"}
+var widthFree = []string{"hoverparse.go", "internal/widget/lineinput.go"}
 
 func TestWidthFreeFiles(t *testing.T) {
 	for _, name := range widthFree {

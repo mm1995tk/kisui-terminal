@@ -5,6 +5,7 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core/config"
 	"github.com/mm1995tk/shijimi-editor/core/internal/lsp"
+	"github.com/mm1995tk/shijimi-editor/core/internal/widget"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
@@ -72,7 +73,7 @@ func (a *Core) OpenCard() *PrCard { return a.Card }
 func (a *Core) OpenComposer() *composer { return a.Composer }
 
 // ComposerArea is the text area of the comment editor (a copy to draw).
-func (a *Core) ComposerArea() *TextArea { return a.Composer.Ta }
+func (a *Core) ComposerArea() *widget.TextArea { return a.Composer.Ta }
 
 // OtherPane is the side (0 = left) the pane that is not focused is on.
 func (a *Core) OtherPane() int { return 1 - a.Pane }
@@ -85,10 +86,10 @@ func (a *Core) IsDragging() bool { return a.dragging }
 func (a *Core) SetDragging(on bool) { a.dragging = on }
 
 // FindField is the input of the find bar.
-func (a *Core) FindField() *InputField { return &a.FindInput }
+func (a *Core) FindField() *widget.InputField { return &a.FindInput }
 
 // CmdField is the input of the command line.
-func (a *Core) CmdField() *InputField { return &a.cmdInput }
+func (a *Core) CmdField() *widget.InputField { return &a.cmdInput }
 
 // HoverContent is the text of the open hover popup.
 func (a *Core) HoverContent() string { return a.HoverText }
