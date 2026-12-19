@@ -37,7 +37,7 @@ func (a *App) termMouse(l layout, msg core.Mouse) (cmd []core.Effect, ok bool) {
 				a.Info("app.termcopied", utf8.RuneCountInString(s))
 				a.SelectionCopied()
 			}
-		default:
+		case core.MousePress:
 			t.sel.dragging = false // the release was lost
 			return nil, false
 		}
@@ -65,6 +65,8 @@ func (a *App) termMouse(l layout, msg core.Mouse) (cmd []core.Effect, ok bool) {
 		}
 	case core.MouseRelease:
 		t.grab = false
+	case core.MouseMotion:
+		// nothing to do
 	}
 	return nil, sent || grabbed
 }
@@ -127,6 +129,8 @@ func (a *App) HandleMouse(msg core.Mouse) []core.Effect {
 		wheel = -3
 	case core.MouseWheelDown:
 		wheel = 3
+	case core.MouseNone, core.MouseLeft, core.MouseMiddle, core.MouseRight, core.MouseWheelLeft, core.MouseWheelRight, core.MouseOther:
+		// not the vertical wheel
 	}
 	// Sideways: the horizontal wheel, or the vertical one with Shift held.
 	hwheel := 0
@@ -135,6 +139,8 @@ func (a *App) HandleMouse(msg core.Mouse) []core.Effect {
 		hwheel = -core.HscrollWheel
 	case core.MouseWheelRight:
 		hwheel = core.HscrollWheel
+	case core.MouseNone, core.MouseLeft, core.MouseMiddle, core.MouseRight, core.MouseWheelUp, core.MouseWheelDown, core.MouseOther:
+		// not the horizontal wheel
 	}
 	// A popup the pointer opened only owns the wheel while the pointer is on it.
 	if wheel != 0 && a.Hovering() && (!a.HoverByPointer() || a.inHoverBox(l, core.ScreenPt{X: x, Y: y})) {
@@ -215,6 +221,8 @@ func (a *App) HandleMouse(msg core.Mouse) []core.Effect {
 		case core.MouseRelease:
 			a.resizing = core.ResizeNone
 			return nil
+		case core.MousePress:
+			// handled after the switch
 		}
 		// A press means the release was lost (pointer left the window).
 		a.resizing = core.ResizeNone
@@ -243,6 +251,8 @@ func (a *App) HandleMouse(msg core.Mouse) []core.Effect {
 			a.mouseToCursor(l, msg.Row, msg.Col, true)
 		}
 		return nil
+	case core.MousePress:
+		// handled after the switch
 	}
 	if !left {
 		return nil
@@ -467,6 +477,8 @@ func (a *App) searchMouse(msg core.Mouse) []core.Effect {
 	case core.MouseLeft:
 		x, y := a.screenCell(a.layout(), msg)
 		a.SearchClick(x, y)
+	case core.MouseNone, core.MouseMiddle, core.MouseRight, core.MouseWheelLeft, core.MouseWheelRight, core.MouseOther:
+		// nothing to do
 	}
 	return nil
 }
@@ -503,7 +515,7 @@ func (a *App) hoverSelect(l layout, msg core.Mouse, x, y int) (handled bool) {
 	if a.hsel.dragging {
 		switch msg.Action {
 		case core.MouseMotion, core.MouseRelease:
-		default:
+		case core.MousePress:
 			a.hsel.dragging = false // the release was lost
 			return false
 		}

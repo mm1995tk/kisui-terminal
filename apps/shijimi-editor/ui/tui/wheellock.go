@@ -63,7 +63,7 @@ func (w *wheelLock) allow(msg core.Mouse, shiftSideways bool) bool {
 		horizontal = shiftSideways
 	case core.MouseWheelLeft, core.MouseWheelRight:
 		horizontal = true
-	default:
+	case core.MouseNone, core.MouseLeft, core.MouseMiddle, core.MouseRight, core.MouseOther:
 		return true
 	}
 	now := time.Now

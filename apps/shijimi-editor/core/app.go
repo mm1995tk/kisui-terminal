@@ -1035,6 +1035,9 @@ func (a *Core) handleInput(in Input) []Effect {
 		a.SetSizes(msg)
 	case Layout:
 		a.SetLayout(msg)
+	case Mouse:
+		// The front end handles the pointer itself (tui.App.HandleMouse) and calls
+		// the core's functions for what it hits; a Mouse does not come here.
 	}
 	return nil
 }
@@ -1230,6 +1233,8 @@ func (a *Core) HandleKey(in Key) []Effect {
 		return a.HandleExplorerKey(in)
 	case FocusChanges:
 		return a.handleChangesKey(in)
+	case FocusEditor, FocusTerminal:
+		// the editor's keys, after the switch
 	}
 	t := a.Cur()
 	if t == nil {
@@ -1262,6 +1267,8 @@ func (a *Core) HandleKey(in Key) []Effect {
 			a.Pending = " "
 		}
 		return nil
+	case TabText:
+		// the editor's keys, after the switch
 	}
 	if a.tourHasKeys() {
 		// n, p, q and ? are the tour's while it lasts (the editor's n and p come
@@ -1676,6 +1683,8 @@ func (a *Core) EditorOpts(t *Tab, focused bool) EditorOpts {
 		o.CursorColor = CurTheme.ModeInsert
 	case ModeSelect:
 		o.CursorColor = CurTheme.ModeSelect
+	case ModeNormal:
+		// the theme's cursor color
 	}
 	// Helix draws the cursor on the last selected character
 	o.cursorAt = a.cursorCell(t.Buf, t.Buf.Anchor, t.Buf.Cur)

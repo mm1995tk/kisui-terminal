@@ -1542,6 +1542,8 @@ func hunkMark(k hunkKind) screen.MarkKind {
 		return screen.MarkAdded
 	case hunkDel:
 		return screen.MarkDeleted
+	case hunkNone, hunkMod:
+		// handled after the switch
 	}
 	return screen.MarkModified
 }

@@ -13,8 +13,9 @@ Run these from the Nix devShell (`nix develop`, or `direnv allow`):
 
 ```sh
 go test ./...        # must pass
+golangci-lint run    # must report 0 issues (.golangci.yml)
 nix fmt              # must leave no changes (nixfmt / gofmt)
-nix flake check      # what CI runs: formatting and go test ./...
+nix flake check      # what CI runs: formatting, golangci-lint and go test ./...
 ```
 
 Run every command from the root of the repository.
@@ -26,6 +27,7 @@ Run every command from the root of the repository.
 - **UI strings**: code contains no UI text. Add a key to both `ui/internal/i18n/en.go` and `ui/internal/i18n/ja.go` and use `i18n.T("key")`. A test fails when the two tables differ.
   **Names of operations stay in English in the Japanese screen** (convention 8 below): the leaves and groups of the Space tree, the operations of the `?` lists, the entries of the command palette and the keys beside them, the key hints (`select`, `cancel`, `Enter:open`, and so on), buttons, and the headings of windows and guides, and the labels of their fields. Only sentences (hints, notices, errors, confirmations, descriptions) are Japanese. A key is a name of an operation if the word names the operation. Which keys are names of operations is decided in `ui/internal/i18n/opnames.go`: by the prefix of the key (`operationNamePrefixes`, for example `space.`, `areakey.`, `cmd.`) and by a list of the other keys (`operationNameKeys`). Give a new key of a kind that has a prefix that prefix (a sentence must not take it), and add any other name of an operation to `operationNameKeys`. For those keys write the same English text in `ja.go` as in `en.go`; `ui/internal/i18n/i18n_test.go` fails when they differ, and `ui/tui/i18n_test.go` fails when a label of the Space tree, of a `?` list or of the command palette is not in the table.
 - **Hints of the language servers**: `.github/workflows/autofix.yml` runs `scripts/autofix.sh` on `main` every day and commits what it fixes: it applies the quick fix of every hint gopls shows (unused code is deleted, simpler forms are written; `scripts/gopls-hints-fix.sh`, kept only where the code still compiles on Linux and macOS) and deletes the unused Nix bindings (deadnix). Pull requests do not wait for it. Run it yourself with `nix run .#autofix`, and prefer fixing the hints in your change over leaving them for the daily run.
+- **Exhaustive switches** (`.golangci.yml`): a `switch` on an enum (a type with `iota` or typed string constants) has a `case` for every value, and a type switch on a closed interface marked `//sumtype:decl` (`Event`, `Effect`, `Input`, `lspReply` in `core`) has a `case` for every type. `default` does not count. A value the code handles after the switch gets its own `case` with a comment (`// handled after the switch`), so that a new value makes the linters stop at every switch that has to decide what to do with it.
 - **Manual**: each page in `website/manual/docs/` exists as `name.en.md` and `name.ja.md`. When you change one, change the other in the same change. `website/manual/check-translations.sh origin/main` checks it, and CI runs it on pull requests.
 
 ## Conventions

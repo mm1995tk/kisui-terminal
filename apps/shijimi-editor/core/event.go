@@ -18,6 +18,8 @@ import (
 // The timers (P6), the language servers (P7a), the control socket (P7d) and
 // the IDE connection (P7e), the project search (P7b) and the agent (P7c) go
 // through this (docs/design/gui-protocol.md).
+//
+//sumtype:decl
 type Event interface{ isEvent() }
 
 // WatchTick fires every watchInterval: open files are compared with the disk,
@@ -73,7 +75,16 @@ func (HoverDwell) isEvent()     {}
 // an edit it wants applied, a document it wants shown.
 type LspEventMsg lsp.Event
 
-func (LspEventMsg) isEvent()           {}
+func (LspEventMsg) isEvent() {}
+
+// lspReply is an Event that a language server's reply becomes (handleLSPReply).
+//
+//sumtype:decl
+type lspReply interface {
+	Event
+	isLSPReply()
+}
+
 func (HoverMsg) isEvent()              {}
 func (locationsMsg) isEvent()          {}
 func (CompletionMsg) isEvent()         {}
@@ -88,7 +99,23 @@ func (formatMsg) isEvent()             {}
 func (lspErrMsg) isEvent()             {}
 func (SemanticMsg) isEvent()           {}
 
+func (HoverMsg) isLSPReply()              {}
+func (locationsMsg) isLSPReply()          {}
+func (CompletionMsg) isLSPReply()         {}
+func (signatureMsg) isLSPReply()          {}
+func (workspaceEditMsg) isLSPReply()      {}
+func (symbolsMsg) isLSPReply()            {}
+func (symbolQueryMsg) isLSPReply()        {}
+func (workspaceSymbolsMsg) isLSPReply()   {}
+func (codeActionsMsg) isLSPReply()        {}
+func (codeActionResolvedMsg) isLSPReply() {}
+func (formatMsg) isLSPReply()             {}
+func (lspErrMsg) isLSPReply()             {}
+func (SemanticMsg) isLSPReply()           {}
+
 // Effect is what the core asks its front end to do.
+//
+//sumtype:decl
 type Effect interface{ isEffect() }
 
 // StartTimer asks for Fire to be delivered as an Event after After. Timers are
@@ -269,9 +296,10 @@ func (a *Core) HandleEvent(ev Event) []Effect {
 	case LspEventMsg:
 		// Ask for the next one first, so none waits while this is handled.
 		return append([]Effect{WaitLSP{a.LspEvents()}}, a.handleLSPEvent(lsp.Event(ev))...)
-	}
-	if effs, ok := a.handleLSPReply(ev); ok {
-		return effs
+	case HoverMsg, locationsMsg, CompletionMsg, signatureMsg, workspaceEditMsg,
+		symbolsMsg, symbolQueryMsg, workspaceSymbolsMsg, codeActionsMsg,
+		codeActionResolvedMsg, formatMsg, lspErrMsg, SemanticMsg:
+		return a.handleLSPReply(ev.(lspReply))
 	}
 	return nil
 }

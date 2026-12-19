@@ -238,6 +238,8 @@ func DiagStyle(sev screen.Severity) screen.Style {
 		return screen.StyleDiagInfo
 	case screen.SeverityHint:
 		return screen.StyleDiagHint
+	case screen.SeverityError:
+		// handled after the switch
 	}
 	return screen.StyleDiagError
 }

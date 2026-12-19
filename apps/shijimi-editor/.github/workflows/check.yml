@@ -2,6 +2,7 @@ name: 検査
 
 # flake の checks（nix flake check）を Linux と macOS で回す。手元の nix flake check と同じもの:
 #   formatting   … nix fmt で差分が出ない
+#   lint         … golangci-lint run（.golangci.yml）
 #   go-test      … go test ./...（Linux だけ。macOS は devShell の中で go test ./... を回す）
 #
 # Nix store は GitHub Actions のキャッシュに残し、依存を毎回ビルドし直さないようにする。キーは依存を決める

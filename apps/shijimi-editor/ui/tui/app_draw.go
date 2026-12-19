@@ -53,6 +53,8 @@ func (a *App) editAreaW(t *core.Tab, l layout) int {
 		return a.editorWidth(l.rightW)
 	case core.PreviewFull:
 		return 0
+	case core.PreviewOff:
+		// handled after the switch
 	}
 	return l.rightW
 }

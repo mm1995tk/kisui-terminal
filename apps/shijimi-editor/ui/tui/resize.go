@@ -176,6 +176,8 @@ func (a *App) moveBorder(l layout, target core.ResizeTarget, d int) {
 			a.explorerPct = core.Clamp(pctToward(a.ExplorerH()+d, body, d), 1, 99)
 			a.pushLayout()
 		}
+	case core.ResizeNone:
+		// nothing to resize
 	}
 }
 
@@ -227,6 +229,8 @@ func (a *App) resizeHit(l layout, x, y int) core.ResizeTarget {
 		if y >= l.editY && y < l.editY+l.editH && x == l.rightX+a.editAreaW(t, l) {
 			return core.ResizePreview
 		}
+	case core.ResizeNone, core.ResizeSide, core.ResizeTerm, core.ResizeExplorer:
+		// not a border of the editor
 	}
 	return core.ResizeNone
 }
@@ -253,6 +257,8 @@ func (a *App) dragResize(l layout, x, y int) {
 		if avail := l.rightW - 1; avail > 0 {
 			a.previewPct = core.Clamp((x-l.rightX)*100/avail, 10, 90)
 		}
+	case core.ResizeNone:
+		// nothing to resize
 	}
 	a.FollowCursor()
 }

@@ -55,7 +55,7 @@ func encodeMouse(mode MouseMode, sgr bool, ev MouseEvent) []byte {
 		code = 2
 	case ButtonNone:
 		code = 3
-	default:
+	case WheelUp, WheelDown, WheelLeft, WheelRight:
 		code = 64 + int(ev.Button-WheelUp)
 	}
 	switch ev.Action {
@@ -68,6 +68,8 @@ func encodeMouse(mode MouseMode, sgr bool, ev MouseEvent) []byte {
 			return nil
 		}
 		code += 32
+	case MousePress:
+		// the code as it is
 	}
 	if ev.Shift {
 		code += 4

@@ -24,6 +24,8 @@ func (m EditMode) label() string {
 		return "INS"
 	case ModeSelect:
 		return "SEL"
+	case ModeNormal:
+		// handled after the switch
 	}
 	return "NOR"
 }

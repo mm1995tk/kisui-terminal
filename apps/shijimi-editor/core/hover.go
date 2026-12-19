@@ -68,6 +68,8 @@ func hoverTitle(k HoverKind) msg.Msg {
 		return msg.T("hover.sec.diagnostic")
 	case HoverSignature:
 		return msg.T("hover.sec.signature")
+	case HoverDoc:
+		// handled after the switch
 	}
 	return msg.T("hover.sec.doc")
 }

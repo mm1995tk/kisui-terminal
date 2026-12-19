@@ -103,6 +103,8 @@ func (l *lineInput) Update(in Input) {
 		l.key(in)
 	case Paste:
 		l.Insert(in.Content)
+	case Mouse, Sizes, Layout:
+		// a text field takes only typing
 	}
 }
 

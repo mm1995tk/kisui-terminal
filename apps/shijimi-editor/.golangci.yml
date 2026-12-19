@@ -1,0 +1,21 @@
+# golangci-lint の設定。nix flake check（checks.lint）と CI が回す。
+# 入れている linter は、作りの見直し（core の分割）の間も値の足し忘れを止めるためのものだけにしている。
+version: "2"
+
+run:
+  tests: true
+
+linters:
+  default: none
+  enable:
+    # enum（iota の定数）の switch が、全部の値を case に持つか。default があっても足りない値は止める。
+    - exhaustive
+    # //sumtype:decl を付けた閉じたインターフェース（Event・Effect・Input）の型 switch が、全部の型を case に持つか。
+    - gochecksumtype
+  settings:
+    exhaustive:
+      default-signifies-exhaustive: false
+      # 外のパッケージの enum は、値が増えても shj の動きに関係しないものだけ外す
+      ignore-types: ^reflect\.Kind$
+    gochecksumtype:
+      default-signifies-exhaustive: false

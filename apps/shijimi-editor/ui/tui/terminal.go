@@ -553,7 +553,7 @@ func (t *terminal) mouse(msg core.Mouse, x, y int) bool {
 		ev.Button = vt.WheelLeft
 	case core.MouseWheelRight:
 		ev.Button = vt.WheelRight
-	default:
+	case core.MouseOther:
 		return false
 	}
 	switch msg.Action {

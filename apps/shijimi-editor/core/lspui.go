@@ -796,23 +796,22 @@ func (a *Core) jumpTo(l lsp.Location) []Effect {
 	return a.SetFocus(FocusEditor)
 }
 
-// handleLSPReply takes the Events a language server's reply becomes. ok is
-// false for an Event that is not one of them.
-func (a *Core) handleLSPReply(ev Event) (effs []Effect, ok bool) {
+// handleLSPReply takes the Events a language server's reply becomes.
+func (a *Core) handleLSPReply(ev lspReply) []Effect {
 	switch in := ev.(type) {
 	case HoverMsg:
 		a.showHover(in)
 	case locationsMsg:
-		return a.showLocations(in), true
+		return a.showLocations(in)
 	case CompletionMsg:
 		t := a.CurText()
 		if t == nil || t != in.Tab || a.Mode != ModeInsert || len(in.Items) == 0 {
-			return nil, true
+			return nil
 		}
 		if leftCompletionWord(t.Buf, in.Start) {
 			// The cursor left the word the request was made at (shj point moved it,
 			// for one): the popup would replace from there to the cursor.
-			return nil, true
+			return nil
 		}
 		a.Comp = &CompletionPopup{Tab: t, start: in.Start, All: in.Items}
 		a.Comp.filter()
@@ -824,31 +823,29 @@ func (a *Core) handleLSPReply(ev Event) (effs []Effect, ok bool) {
 	case workspaceEditMsg:
 		a.applyWorkspaceEdit(in.edit)
 	case symbolsMsg:
-		return a.showSymbols(in), true
+		return a.showSymbols(in)
 	case symbolQueryMsg:
-		return a.runSymbolQuery(in), true
+		return a.runSymbolQuery(in)
 	case workspaceSymbolsMsg:
 		a.showWorkspaceSymbols(in)
 	case codeActionsMsg:
-		return a.showCodeActions(in), true
+		return a.showCodeActions(in)
 	case codeActionResolvedMsg:
-		return a.runCodeAction(in), true
+		return a.runCodeAction(in)
 	case formatMsg:
 		if len(in.edits) > 0 {
 			in.tab.Buf.ApplyEdits(toEdits(in.tab.Buf, in.edits))
 		}
 		if in.save {
-			return a.saveTab(in.tab), true
+			return a.saveTab(in.tab)
 		}
 		a.InfoText(msg.T("app.formatted"))
 	case lspErrMsg:
 		a.Fail(in.err)
 	case SemanticMsg:
 		in.h.Sem.Apply(in)
-	default:
-		return nil, false
 	}
-	return nil, true
+	return nil
 }
 
 func (a *Core) showHover(in HoverMsg) {

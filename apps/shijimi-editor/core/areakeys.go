@@ -262,6 +262,8 @@ func (a *Core) activeArea() Area {
 		return AreaTree
 	case FocusChanges:
 		return AreaChanges
+	case FocusEditor, FocusTerminal:
+		// decided after the switch
 	}
 	if a.tourHasKeys() {
 		return AreaTour

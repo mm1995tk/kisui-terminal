@@ -113,6 +113,8 @@ func (t *TextArea) Update(in Input) {
 		t.InsertString(in.Content)
 	case Key:
 		t.key(in)
+	case Mouse, Sizes, Layout:
+		// a text field takes only typing
 	}
 }
 

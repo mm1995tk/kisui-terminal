@@ -38,6 +38,8 @@ func (a *Core) WheelEditor(wheel int) {
 				break
 			}
 			t.Buf.ScrollRow = Clamp(t.Buf.ScrollRow+wheel, 0, a.maxScrollRow(t, a.EditRows()))
+		case TabImage:
+			// an image does not scroll
 		}
 	}
 }

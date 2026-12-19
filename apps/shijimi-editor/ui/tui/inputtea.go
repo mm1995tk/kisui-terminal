@@ -193,6 +193,8 @@ func (a *App) regionOrigin(l layout, r core.Region) (x, y int) {
 		return l.otherX, l.top
 	case core.RegionEditor:
 		return l.rightX, l.top
+	case core.RegionNone:
+		// handled after the switch
 	}
 	return 0, 0
 }

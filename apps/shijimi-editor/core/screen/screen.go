@@ -191,6 +191,7 @@ type Mark struct {
 type MarkKind string
 
 const (
+	MarkNone     MarkKind = "" // 印が無い
 	MarkAdded    MarkKind = "added"
 	MarkModified MarkKind = "modified"
 	MarkDeleted  MarkKind = "deleted"

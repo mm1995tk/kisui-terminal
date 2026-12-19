@@ -664,6 +664,8 @@ func (h forgejoHost) baseLine(pr *PrInfo, c fjComment) (line int, side prline.Si
 		return line, prline.Base, false
 	case lineGone:
 		return line, prline.Base, h.sameLine(c, base, line+extra, at == head)
+	case lineUnknown:
+		// handled after the switch
 	}
 	// git cannot tell: as the server has it, while the head is the one the
 	// comment was written at

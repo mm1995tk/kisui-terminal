@@ -4,6 +4,8 @@ package core
 // from. The TUI turns bubbletea messages into Inputs (see inputtea.go).
 // Everything that handles input takes an Input; only the adapter in inputtea.go
 // knows tea.
+//
+//sumtype:decl
 type Input interface{ input() }
 
 // Mod is a set of modifier keys.

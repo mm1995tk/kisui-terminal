@@ -271,7 +271,7 @@ func scrollBar(total, top, h int, hunks []screen.Hunk) []string {
 			out[i] = bgfg(bg, cDelSign).Render("▐")
 		case screen.MarkModified:
 			out[i] = bgfg(bg, cModSign).Render("▐")
-		default:
+		case screen.MarkNone, screen.MarkDiag, screen.MarkNote:
 			out[i] = bgfg(bg, cEditorFg).Render(" ")
 		}
 	}

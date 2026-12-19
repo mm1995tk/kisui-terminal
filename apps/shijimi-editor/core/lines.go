@@ -35,6 +35,8 @@ func modeStyleName(m EditMode) screen.Style {
 		return screen.StyleModeInsert
 	case ModeSelect:
 		return screen.StyleModeSelect
+	case ModeNormal:
+		// handled after the switch
 	}
 	return screen.StyleModeNormal
 }
@@ -63,6 +65,8 @@ func (a *Core) StatusOf() screen.Status {
 		s.Pane = msg.T("app.pane.changes")
 	case FocusTerminal:
 		s.Pane = msg.T("app.pane.terminal")
+	case FocusEditor:
+		// the editor names no pane
 	}
 	if t := a.CurText(); t != nil {
 		for _, d := range a.Lsp.diagnostics(t.Buf.Path) {

@@ -81,6 +81,8 @@ func (t *Tab) Title() string {
 	switch t.Kind {
 	case TabImage:
 		return Visible(t.Img.Name())
+	case TabText:
+		// handled after the switch
 	}
 	return Visible(t.Buf.Name())
 }

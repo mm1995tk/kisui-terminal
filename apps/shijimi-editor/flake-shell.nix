@@ -2,6 +2,7 @@
   pkgs,
   project-name,
   go,
+  golangci-lint,
   ...
 }:
 let
@@ -16,6 +17,7 @@ in
       goEnv
       pkgs.gomod2nix
       pkgs.gopls
+      golangci-lint
       pkgs.git
       # packaging/npm/pack.sh
       pkgs.nodejs_26

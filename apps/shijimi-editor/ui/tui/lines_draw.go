@@ -157,6 +157,8 @@ func drawStatus(s screen.Status, ov *screen.Overlay, w int) string {
 
 // modeStyleOf is the lipgloss style of the mode color st.
 func modeStyleOf(st screen.Style) lipgloss.Style {
+	// screen.Style lists every color of the screen; only the mode colors come here.
+	//exhaustive:ignore
 	switch st {
 	case screen.StyleModeInsert:
 		return modeStyles[core.ModeInsert]
