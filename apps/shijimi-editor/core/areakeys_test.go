@@ -6,6 +6,7 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/prhost"
 	"github.com/mm1995tk/shijimi-editor/core/internal/prline"
+	"github.com/mm1995tk/shijimi-editor/core/internal/search"
 )
 
 // Every table of a place is a list of leaves with a label; a key appears
@@ -229,7 +230,7 @@ func TestSearchKeysFollowTheHits(t *testing.T) {
 	if got := ks(); slices.Contains(got, "enter") || slices.Contains(got, "ctrl+x") || !slices.Contains(got, "esc") {
 		t.Errorf("no hits: %v", got)
 	}
-	a.Search.Res.Hits = []*SearchHit{{Path: "a.txt", Spans: [][2]int{{0, 1}}}}
+	a.Search.Res.Hits = []*search.Hit{{Path: "a.txt", Spans: [][2]int{{0, 1}}}}
 	if got := ks(); !slices.Contains(got, "enter") || !slices.Contains(got, "ctrl+x") {
 		t.Errorf("a hit: %v", got)
 	}

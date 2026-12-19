@@ -9,6 +9,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/ctl"
 	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/core/internal/lsp"
+	"github.com/mm1995tk/shijimi-editor/core/internal/search"
 )
 
 // Event is something that happened outside the input: a timer firing, later a
@@ -174,7 +175,7 @@ type SearchTick struct{ seq int64 }
 // newer search was started since (seq no longer matches).
 type SearchDone struct {
 	seq int64
-	res SearchResult
+	res search.Result
 }
 
 func (SearchTick) isEvent() {}

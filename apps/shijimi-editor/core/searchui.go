@@ -9,6 +9,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/config"
 	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/search"
 	"github.com/mm1995tk/shijimi-editor/core/internal/widget"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
@@ -54,7 +55,7 @@ type SearchPanel struct {
 
 	seq     atomic.Int64 // id of the latest requested search
 	Busy    bool
-	Res     SearchResult
+	Res     search.Result
 	Skipped map[string]bool // lines left out of the replacement, by path and row
 
 	Cursor, Scroll int
@@ -76,8 +77,8 @@ func newSearchPanel(def config.Search) *SearchPanel {
 	return s
 }
 
-func (s *SearchPanel) opts() SearchOpts {
-	return SearchOpts{
+func (s *SearchPanel) opts() search.Opts {
+	return search.Opts{
 		Query:    s.In[FQuery].Value(),
 		Repl:     s.In[FRepl].Value(),
 		Include:  splitGlobs(s.In[FInclude].Value()),
@@ -110,7 +111,7 @@ func (s *SearchPanel) close() {
 }
 
 // Cur is the selected hit, or nil.
-func (s *SearchPanel) Cur() *SearchHit {
+func (s *SearchPanel) Cur() *search.Hit {
 	if s.Cursor < 0 || s.Cursor >= len(s.Res.Hits) {
 		return nil
 	}
@@ -121,7 +122,7 @@ func (s *SearchPanel) move(d int) {
 	s.Cursor = Clamp(s.Cursor+d, 0, max(0, len(s.Res.Hits)-1))
 }
 
-func skipKey(h *SearchHit) string { return fmt.Sprintf("%s\x00%d", h.Path, h.Row) }
+func skipKey(h *search.Hit) string { return fmt.Sprintf("%s\x00%d", h.Path, h.Row) }
 
 func (s *SearchPanel) toggleSkip() {
 	if h := s.Cur(); h != nil {
@@ -176,7 +177,7 @@ func (a *Core) OpenSearchArgs(arg string, replace bool) []Effect {
 	s := a.Search
 	body, repl := arg, ""
 	if replace {
-		body, repl, _ = SplitReplaceArgs(arg)
+		body, repl, _ = search.SplitReplaceArgs(arg)
 	}
 	q, include, exclude := parseGrepArgs(body, a.Cfg.Search)
 	s.In[FQuery].SetValue(q)
@@ -234,7 +235,7 @@ func (a *Core) searchEffects(seq int64) []Effect {
 	o, root, open := s.opts(), a.Root, a.openBufferLines()
 	cancelled := func() bool { return s.seq.Load() != seq }
 	return []Effect{RunSearch{Run: func() Event {
-		return SearchDone{seq: seq, res: SearchProject(root, o, open, cancelled)}
+		return SearchDone{seq: seq, res: search.Project(root, o, open, cancelled)}
 	}}}
 }
 
@@ -323,14 +324,14 @@ func (a *Core) searchReplaceAll() []Effect {
 		return nil
 	}
 	if s.Res.Truncated {
-		a.Fail(msg.Err("search.toomany", MaxSearchHits))
+		a.Fail(msg.Err("search.toomany", search.MaxHits))
 		return nil
 	}
 	if n, _ := s.Counts(); n == 0 {
 		a.Fail(msg.Err("search.nothingtoreplace"))
 		return nil
 	}
-	var hits []*SearchHit
+	var hits []*search.Hit
 	for _, h := range s.Res.Hits {
 		if !h.Skip {
 			hits = append(hits, h)
@@ -360,7 +361,7 @@ func (a *Core) searchReplaceOne() []Effect {
 		delete(s.Skipped, skipKey(h))
 	}
 	idx, key := s.Cursor, skipKey(h)
-	if !a.replaceHits([]*SearchHit{h}) {
+	if !a.replaceHits([]*search.Hit{h}) {
 		return nil
 	}
 	s.restore, s.restoreAt, s.restoreKey = true, idx, key
@@ -369,9 +370,9 @@ func (a *Core) searchReplaceOne() []Effect {
 
 // replaceHits applies the replacement to hits, opening each affected file as
 // a buffer. It reports whether every file could be opened.
-func (a *Core) replaceHits(hits []*SearchHit) bool {
+func (a *Core) replaceHits(hits []*search.Hit) bool {
 	var paths []string
-	byPath := map[string][]*SearchHit{}
+	byPath := map[string][]*search.Hit{}
 	for _, h := range hits {
 		if _, ok := byPath[h.Path]; !ok {
 			paths = append(paths, h.Path)
@@ -389,7 +390,7 @@ func (a *Core) replaceHits(hits []*SearchHit) bool {
 		if t == nil || t.Kind != TabText {
 			continue
 		}
-		edits, n, st := HitEdits(byPath[p], t.Buf.Lines)
+		edits, n, st := search.HitEdits(byPath[p], t.Buf.Lines)
 		stale += st
 		if len(edits) > 0 {
 			t.Buf.ApplyEdits(edits)

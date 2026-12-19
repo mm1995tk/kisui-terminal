@@ -9,6 +9,7 @@ import (
 	"github.com/sahilm/fuzzy"
 
 	"github.com/mm1995tk/shijimi-editor/core/cells"
+	"github.com/mm1995tk/shijimi-editor/core/internal/paths"
 	"github.com/mm1995tk/shijimi-editor/core/internal/widget"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
@@ -66,7 +67,7 @@ func indexFiles(root string) []string {
 			return nil
 		}
 		if d.IsDir() {
-			if p != root && SkipDirs[d.Name()] {
+			if p != root && paths.SkipDirs[d.Name()] {
 				return filepath.SkipDir
 			}
 			return nil

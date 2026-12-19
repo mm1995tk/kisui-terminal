@@ -13,6 +13,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/ide"
 	"github.com/mm1995tk/shijimi-editor/core/internal/lsp"
+	"github.com/mm1995tk/shijimi-editor/core/internal/paths"
 	"github.com/mm1995tk/shijimi-editor/core/internal/prhost"
 	"github.com/mm1995tk/shijimi-editor/core/internal/trust"
 	"github.com/mm1995tk/shijimi-editor/core/internal/widget"
@@ -362,7 +363,7 @@ func (a *Core) SetFocus(f Focus) []Effect {
 }
 
 // Rel is p relative to the project root.
-func (a *Core) Rel(p string) string { return RelTo(a.Root, p) }
+func (a *Core) Rel(p string) string { return paths.RelTo(a.Root, p) }
 
 func (a *Core) addTab(t *Tab) {
 	a.Tabs = append(a.Tabs, t)

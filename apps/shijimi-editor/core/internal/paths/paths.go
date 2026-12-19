@@ -1,4 +1,6 @@
-package core
+// Package paths holds the small helpers for the paths of the folder that
+// several parts of the editor share.
+package paths
 
 import (
 	"path/filepath"

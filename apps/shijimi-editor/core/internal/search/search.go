@@ -1,4 +1,6 @@
-package core
+// Package search is the project-wide search and replace: it lists the files of
+// the folder, finds the lines that match and plans the replacement of each.
+package search
 
 import (
 	"bytes"
@@ -10,28 +12,29 @@ import (
 	"unicode/utf8"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/paths"
 	"github.com/mm1995tk/shijimi-editor/core/internal/regular"
 	"github.com/mm1995tk/shijimi-editor/core/internal/trust"
 )
 
 const (
-	// MaxSearchHits is where a search stops: SearchResult.Truncated is set and
+	// MaxHits is where a search stops: Result.Truncated is set and
 	// replacing is refused.
-	MaxSearchHits     = 5000
+	MaxHits           = 5000
 	maxSearchFileSize = 2 << 20
 )
 
-// SearchOpts are the conditions of one project-wide search.
-type SearchOpts struct {
+// Opts are the conditions of one project-wide search.
+type Opts struct {
 	Query, Repl      string
 	Include, Exclude []string
 	CaseSens, Word   bool
 	Regex, KeepCase  bool
 }
 
-// SearchHit is one matching line. All occurrences on the line are replaced
+// Hit is one matching line. All occurrences on the line are replaced
 // together; skip excludes the line from the replacement.
-type SearchHit struct {
+type Hit struct {
 	Path  string
 	Row   int
 	Line  string
@@ -41,16 +44,16 @@ type SearchHit struct {
 	Skip  bool
 }
 
-// SearchResult is what SearchProject found. Files is the number of files with a
-// hit; Truncated means the search stopped at MaxSearchHits.
-type SearchResult struct {
-	Hits      []*SearchHit
+// Result is what Project found. Files is the number of files with a
+// hit; Truncated means the search stopped at MaxHits.
+type Result struct {
+	Hits      []*Hit
 	Files     int
 	Truncated bool
 	Err       error
 }
 
-func (o SearchOpts) compile() (*regexp.Regexp, error) {
+func (o Opts) compile() (*regexp.Regexp, error) {
 	pat := o.Query
 	if !o.Regex {
 		pat = regexp.QuoteMeta(pat)
@@ -117,8 +120,8 @@ func wordBounded(line string, start, end int) bool {
 
 // planHit finds the occurrences in one line and computes their replacements;
 // ok is false when the line does not match.
-func planHit(re *regexp.Regexp, o SearchOpts, line string) (h *SearchHit, ok bool) {
-	h = &SearchHit{Line: line}
+func planHit(re *regexp.Regexp, o Opts, line string) (h *Hit, ok bool) {
+	h = &Hit{Line: line}
 	var sb strings.Builder
 	last := 0
 	for _, loc := range re.FindAllStringSubmatchIndex(line, -1) {
@@ -149,10 +152,10 @@ func planHit(re *regexp.Regexp, o SearchOpts, line string) (h *SearchHit, ok boo
 	return h, true
 }
 
-// projectFiles lists the files under root as slash-separated relative paths:
+// ProjectFiles lists the files under root as slash-separated relative paths:
 // tracked and untracked-but-not-ignored files in a git work tree, otherwise a
 // walk that skips the usual build directories.
-func projectFiles(root string) []string {
+func ProjectFiles(root string) []string {
 	if out, err := trust.Run(root, nil, "git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"); err == nil {
 		var files []string
 		for f := range strings.SplitSeq(string(out), "\x00") {
@@ -168,7 +171,7 @@ func projectFiles(root string) []string {
 			return nil
 		}
 		if d.IsDir() {
-			if p != root && SkipDirs[d.Name()] {
+			if p != root && paths.SkipDirs[d.Name()] {
 				return filepath.SkipDir
 			}
 			return nil
@@ -192,11 +195,11 @@ func readTextLines(p string) (lines []string, ok bool) {
 	return strings.Split(s, "\n"), true
 }
 
-// SearchProject scans the project. open maps absolute paths of open buffers to
+// Project scans the project. open maps absolute paths of open buffers to
 // their (possibly unsaved) lines, which take precedence over the disk.
 // cancelled is polled between files so a superseded search stops early.
-func SearchProject(root string, o SearchOpts, open map[string][]string, cancelled func() bool) SearchResult {
-	var res SearchResult
+func Project(root string, o Opts, open map[string][]string, cancelled func() bool) Result {
+	var res Result
 	if o.Query == "" {
 		return res
 	}
@@ -205,15 +208,15 @@ func SearchProject(root string, o SearchOpts, open map[string][]string, cancelle
 		res.Err = err
 		return res
 	}
-	paths := projectFiles(root)
-	seen := make(map[string]bool, len(paths))
-	for _, p := range paths {
+	files := ProjectFiles(root)
+	seen := make(map[string]bool, len(files))
+	for _, p := range files {
 		seen[filepath.Join(root, filepath.FromSlash(p))] = true
 	}
 	// unsaved buffers may be on disk only partially, or not at all
 	for p := range open {
 		if !seen[p] && inRoot(root, p) {
-			paths = append(paths, filepath.ToSlash(RelTo(root, p)))
+			files = append(files, filepath.ToSlash(paths.RelTo(root, p)))
 		}
 	}
 	inc, exc := globMatcher(o.Include), globMatcher(o.Exclude)
@@ -221,7 +224,7 @@ func SearchProject(root string, o SearchOpts, open map[string][]string, cancelle
 	if err != nil {
 		realRoot = root
 	}
-	for _, rel := range paths {
+	for _, rel := range files {
 		if cancelled() {
 			return res
 		}
@@ -244,7 +247,7 @@ func SearchProject(root string, o SearchOpts, open map[string][]string, cancelle
 			if !ok {
 				continue
 			}
-			if len(res.Hits) >= MaxSearchHits {
+			if len(res.Hits) >= MaxHits {
 				res.Truncated = true
 				return res
 			}
@@ -282,7 +285,7 @@ func inRoot(root, p string) bool {
 // HitEdits builds the buffer edits for hits (all in one file) against the
 // current buffer lines. Lines whose content no longer matches what was found
 // are counted in stale and left untouched.
-func HitEdits(hits []*SearchHit, cur [][]rune) (edits []buffer.Edit, replaced, stale int) {
+func HitEdits(hits []*Hit, cur [][]rune) (edits []buffer.Edit, replaced, stale int) {
 	for _, h := range hits {
 		if h.Skip {
 			continue

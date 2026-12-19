@@ -9,6 +9,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/ctl"
 	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/core/internal/prhost"
+	"github.com/mm1995tk/shijimi-editor/core/internal/search"
 )
 
 // sidesApp is prApp with work not committed yet: a.txt has its first line
@@ -179,8 +180,8 @@ func TestReplaceWhileHeadSideShown(t *testing.T) {
 	a.CycleSides()
 	loadSides(a)
 	h := a.Cur()
-	hit := &SearchHit{Path: file, Row: 0, Line: "local", Spans: [][2]int{{0, 5}}, Repls: []string{"LOCAL"}}
-	if !a.replaceHits([]*SearchHit{hit}) {
+	hit := &search.Hit{Path: file, Row: 0, Line: "local", Spans: [][2]int{{0, 5}}, Repls: []string{"LOCAL"}}
+	if !a.replaceHits([]*search.Hit{hit}) {
 		t.Fatal("replaceHits failed")
 	}
 	if got := string(a.curTab().Buf.Lines[0]); got != "LOCAL" {

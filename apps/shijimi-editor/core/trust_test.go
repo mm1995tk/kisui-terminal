@@ -11,6 +11,7 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core/config"
 	"github.com/mm1995tk/shijimi-editor/core/input"
+	"github.com/mm1995tk/shijimi-editor/core/internal/search"
 	"github.com/mm1995tk/shijimi-editor/core/internal/trust"
 )
 
@@ -197,7 +198,7 @@ func TestRestrictedGitRunsNoRepositoryCommand(t *testing.T) {
 			t.Fatalf("git %v: %v", args, err)
 		}
 	}
-	projectFiles(root)
+	search.ProjectFiles(root)
 	if _, err := os.Stat(marker); err == nil {
 		t.Fatal("a command in the repository's config ran")
 	}
