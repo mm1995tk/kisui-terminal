@@ -7,8 +7,12 @@
 //
 // 行の DOM は、ドラッグの途中でも作り直される（サイドバーの行は、ターミナルの題名や git の知らせで作り直される）。
 // そのため、行の要素を覚えず、動くたびに items() で引き直す。動かしている行も、そのたびに印を付け直す。
+//
+// 行はサイドバーの zoom の中にある（sidebar.css の .sidebar）。位置・移動量はここでは全部、画面の値（getBoundingClientRect・clientY）で数える。
+// zoom の中の CSS の値（transform）とやり取りする所（currentShift で読む・applyDrag と landThenSettle で書く）でだけ、cssZoom.ts で直す（#711）。
 
 import { isComposingKey } from "../../../features/commands/ime.ts";
+import { cssToScreen, effectiveZoom, screenToCss } from "../cssZoom.ts";
 
 /** 並びの 1 行（key は行を指すもの、mid は画面での縦の真ん中、span は真ん中を測った要素の高さ）。 */
 export interface DragItem {
@@ -176,16 +180,18 @@ export interface DragRow {
   ref: HTMLElement;
 }
 
-/** el にいま掛かっている縦の移動量（px）。transition の途中なら、途中の値。 */
-function currentShift(el: HTMLElement): number {
+/** el にいま掛かっている縦の移動量（画面の px）。transition の途中なら、途中の値。transform は zoom の中の CSS の値なので、zoom 倍する。 */
+function currentShift(el: HTMLElement, zoom: number): number {
   const t = getComputedStyle(el).transform;
-  return t && t !== "none" ? new DOMMatrixReadOnly(t).m42 : 0;
+  return t && t !== "none"
+    ? cssToScreen(new DOMMatrixReadOnly(t).m42, zoom)
+    : 0;
 }
 
 /** 行の、動く前の（transform を除いた）位置。transition の途中でも、いまの移動量を引けば元の位置が分かる。 */
-function measureRows(rows: readonly DragRow[]) {
+function measureRows(rows: readonly DragRow[], zoom: number) {
   return rows.map((r) => {
-    const shift = currentShift(r.el);
+    const shift = currentShift(r.el, zoom);
     const b = r.el.getBoundingClientRect();
     const m = r.ref.getBoundingClientRect();
     return {
@@ -243,6 +249,7 @@ function placeSlotMarker(
 function landThenSettle(
   self: HTMLElement | undefined,
   landing: number,
+  zoom: number,
   settle: () => void,
 ): void {
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -251,15 +258,16 @@ function landThenSettle(
     return;
   }
   self.setAttribute("data-dropping", "");
-  self.style.transform = `translateY(${landing}px)`;
+  self.style.transform = `translateY(${screenToCss(landing, zoom)}px)`;
   setTimeout(settle, DROP_MS + 20);
 }
 
 /** 手を離したとき、つかんだ行が落ちる先まで動くのにかける時間（ms）。CSS の transition（data-dropping）と合わせる。 */
 export const DROP_MS = 150;
 
-/** つかんだ行に selfShift、ほかの行に shifts の量の transform と印を掛ける。掛けた要素を返す。 */
+/** つかんだ行に selfShift、ほかの行に shifts の量（どちらも画面の px）の transform と印を掛ける。transform には zoom で割った CSS の値を入れる。掛けた要素を返す。 */
 function applyDrag(
+  zoom: number,
   measured: readonly { key: string; el: HTMLElement }[],
   self: string,
   selfShift: number,
@@ -269,11 +277,11 @@ function applyDrag(
     if (n.key === self) {
       n.el.setAttribute("data-dragging", "");
       n.el.removeAttribute("data-shift");
-      n.el.style.transform = `translateY(${selfShift}px)`;
+      n.el.style.transform = `translateY(${screenToCss(selfShift, zoom)}px)`;
     } else {
       n.el.removeAttribute("data-dragging");
       n.el.setAttribute("data-shift", "");
-      n.el.style.transform = `translateY(${shifts.get(n.key) ?? 0}px)`;
+      n.el.style.transform = `translateY(${screenToCss(shifts.get(n.key) ?? 0, zoom)}px)`;
     }
   }
   return measured.map((n) => n.el);
@@ -306,11 +314,13 @@ export function startDrag(e: PointerEvent, spec: DragSpec): void {
   let grabOffset: number | null = null; // つかんだ行の上端から、押した位置までの距離
   let marked: HTMLElement[] = [];
   let marker: HTMLElement | null = null;
+  let zoom = 1; // 行に掛かっている zoom（update のたびに測り直す）
   let landing = 0; // 落ちる先の上端と、つかんだ行の元の上端の差（手を離したときに、ここまで動かす）
 
   // 行を動かす。行は作り直されることがあるので、毎回いまの DOM から引き直して掛け直す
   const update = () => {
-    const measured = measureRows(spec.rows());
+    zoom = effectiveZoom(spec.scroller);
+    const measured = measureRows(spec.rows(), zoom);
     const self = measured.find((n) => n.key === spec.self);
     if (!self) return;
     grabOffset ??= startY - self.top;
@@ -322,7 +332,7 @@ export function startDrag(e: PointerEvent, spec: DragSpec): void {
     )!;
     before = dropBefore(measured, spec.self, pos.probe, pos.down);
     const shifts = layoutShifts(measured, spec.self, before);
-    const now = applyDrag(measured, spec.self, pos.shift, shifts);
+    const now = applyDrag(zoom, measured, spec.self, pos.shift, shifts);
     const top = dropTop(measured, spec.self, before, shifts);
     landing = top - self.top;
     marker ??= makeSlotMarker();
@@ -387,6 +397,7 @@ export function startDrag(e: PointerEvent, spec: DragSpec): void {
       landThenSettle(
         marked.find((el) => el.hasAttribute("data-dragging")),
         landing,
+        zoom,
         settle,
       );
     } else {
