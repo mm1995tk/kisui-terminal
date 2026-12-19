@@ -244,7 +244,7 @@ func commentPrefix(path string) string {
 func (a *Core) LexTabs() []Effect {
 	var cmds [][]Effect
 	for _, t := range a.Tabs {
-		if t.Kind == TabText {
+		if t.Kind() == TabText {
 			cmds = append(cmds, t.Hl.LexCmd(t.Buf))
 		}
 	}

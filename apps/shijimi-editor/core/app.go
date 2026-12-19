@@ -402,7 +402,7 @@ func singleBlockedCommand(name string) bool {
 // Close stops language servers; call after the program exits.
 func (a *Core) Close() {
 	for _, t := range a.Tabs {
-		if t.Kind == TabText {
+		if t.Kind() == TabText {
 			t.Buf.Release()
 		}
 	}
@@ -417,7 +417,7 @@ func (a *Core) Close() {
 // the tab itself).
 func (a *Core) Cur() *Tab {
 	t := a.Gd.shownTab(a.curTab())
-	if a.onLeft && t != nil && t.Dv != nil && t.Dv.Left != nil {
+	if a.onLeft && t.IsText() && t.Dv != nil && t.Dv.Left != nil {
 		return t.Dv.Left // a key acts on the left side of diff mode (diffleft.go)
 	}
 	return t
@@ -425,7 +425,7 @@ func (a *Core) Cur() *Tab {
 
 // CurText is the current tab when it holds text, or nil.
 func (a *Core) CurText() *Tab {
-	if t := a.Cur(); t != nil && t.Kind == TabText {
+	if t := a.Cur(); t != nil && t.Kind() == TabText {
 		return t
 	}
 	return nil
@@ -562,7 +562,7 @@ func (a *Core) openTransient(path string) bool {
 	}
 	t := a.Tabs[a.Active]
 	t.Transient = true
-	if t.Kind == TabText {
+	if t.Kind() == TabText {
 		t.transientVer = t.Buf.Version
 	}
 	if old >= 0 {
@@ -576,7 +576,7 @@ func (a *Core) openTransient(path string) bool {
 // KeepTransients turns transient tabs that have been edited into normal tabs.
 func (a *Core) KeepTransients() {
 	for _, t := range a.Tabs {
-		if t.Transient && t.Kind == TabText && t.Buf.Version != t.transientVer {
+		if t.Kind() == TabText && t.Transient && t.Buf.Version != t.transientVer {
 			t.Transient = false
 		}
 	}
@@ -868,13 +868,13 @@ func (a *Core) CloseTabs(keep *Tab, force bool) []Effect {
 // dropTab removes tab i and releases what it holds; the caller fixes active.
 func (a *Core) dropTab(i int) {
 	t := a.Tabs[i]
-	if t.Kind == TabText && t.Lang != nil {
+	if t.Kind() == TabText && t.Lang != nil {
 		a.detachLSP(t)
 	}
-	if t.Img != nil {
-		a.port.ImageClosed(t.Img.Id)
+	if t.Image() != nil {
+		a.port.ImageClosed(t.Image().Id)
 	}
-	if t.Kind == TabText {
+	if t.Kind() == TabText {
 		t.Buf.Release()
 	}
 	a.Tabs = append(a.Tabs[:i], a.Tabs[i+1:]...)
@@ -1391,7 +1391,7 @@ func (a *Core) HandleKey(in input.Key) []Effect {
 		}
 		return nil
 	}
-	switch t.Kind {
+	switch t.Kind() {
 	case TabImage:
 		if a.Helix.InSpaceTree() {
 			return a.spaceKey(key)
@@ -1878,13 +1878,13 @@ func (a *Core) text(m msg.Msg) string { return a.port.Text(m) }
 func (a *Core) MovePaths(old, v string) {
 	for _, t := range a.Tabs {
 		switch {
-		case t.Kind == TabText && t.Buf.Path == old:
+		case t.Kind() == TabText && t.Buf.Path == old:
 			t.Buf.SetPath(v)
 			t.Hl = NewHighlighter(v)
-		case t.Kind == TabText && strings.HasPrefix(t.Buf.Path, old+string(filepath.Separator)):
+		case t.Kind() == TabText && strings.HasPrefix(t.Buf.Path, old+string(filepath.Separator)):
 			t.Buf.SetPath(v + t.Buf.Path[len(old):])
-		case t.Kind == TabImage && t.Img.Path == old:
-			t.Img.Path = v
+		case t.Kind() == TabImage && t.Image().Path == old:
+			t.Image().Path = v
 		}
 	}
 }

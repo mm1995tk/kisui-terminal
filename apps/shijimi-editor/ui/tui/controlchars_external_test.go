@@ -142,8 +142,8 @@ func TestControlCharsFromOtherProgramsAreDrawnVisibly(t *testing.T) {
 			Images:    nil,
 			Compose:   nil,
 		}, 60, 10),
-		"review card": a.drawCard(card),
-		"comment title": a.drawComposer(screen.Overlay{
+		"review card": draw.Card(card, a.core.Previews.Image),
+		"comment title": draw.Composer(screen.Overlay{
 			Title:     msg.S(bad),
 			Hint:      msg.S(bad),
 			View:      &viewport2,
@@ -157,7 +157,7 @@ func TestControlCharsFromOtherProgramsAreDrawnVisibly(t *testing.T) {
 			Field:     nil,
 			CopyLabel: msg.Msg{Key: "", Args: nil},
 			Images:    nil,
-		}, nil),
+		}, nil, a.core.Previews.Image),
 		"compare bar": {draw.CompareBar(bad, pr, core.RightWork, 300)},
 		"changes error": draw.Changes(core.ChangesList{
 			Err:     msg.S(bad),

@@ -201,7 +201,7 @@ func TestPreviewScrollBarGraphemeAtRightEdge(t *testing.T) {
 				prefix := strings.Repeat("x", pw-1)
 				tb.Buf.Insert(prefix + emoji)
 				p := a.core.BuildPreviewPane(tb, pw, l.editH)
-				rows := a.drawPreview(p, pw+1, l.editH)
+				rows := draw.Preview(p, pw+1, l.editH, a.core.Previews.Image)
 				bar := previewTestBar(p, l.editH)
 				var text strings.Builder
 				for i, row := range rows {
@@ -256,7 +256,7 @@ func TestPreviewScrollBarPadsTruncatedGrapheme(t *testing.T) {
 		Diff:       nil,
 		Dim:        false,
 	}
-	rows := a.drawPreview(p, 3, 1)
+	rows := draw.Preview(p, 3, 1, a.core.Previews.Image)
 	bar := draw.ScrollBar(1, 0, 1, nil)[0]
 	if want := "x " + ansi.Strip(bar); ansi.Strip(rows[0]) != want {
 		t.Fatalf("clipped preview = %q, want %q", ansi.Strip(rows[0]), want)

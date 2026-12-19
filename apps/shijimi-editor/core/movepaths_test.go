@@ -19,7 +19,7 @@ func TestMovePathsFollowsRename(t *testing.T) {
 	a.MovePaths(sub, moved)
 	got := ""
 	for _, tb := range a.Tabs {
-		if tb.Kind == TabText && filepath.Base(tb.Buf.Path) == "in.txt" {
+		if tb.Kind() == TabText && filepath.Base(tb.Buf.Path) == "in.txt" {
 			got = tb.Buf.Path
 		}
 	}

@@ -41,7 +41,7 @@ type SemanticMsg struct {
 // is under way, or no server provides them. Edits made meanwhile are requested
 // once that one is applied.
 func (a *Core) semanticCmd(t *Tab) []Effect {
-	if t.Kind != TabText {
+	if t.Kind() != TabText {
 		return nil
 	}
 	h := t.Hl

@@ -38,7 +38,7 @@ func (a *Core) HoverDwell(msg HoverDwell) []Effect {
 		return nil
 	}
 	t := a.Cur()
-	if t == nil || t.Kind != TabText || t.Lang == nil {
+	if t == nil || t.Kind() != TabText || t.Lang == nil {
 		return nil
 	}
 	c := a.Lsp.client(t, "hoverProvider")

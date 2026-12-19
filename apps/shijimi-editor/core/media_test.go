@@ -69,7 +69,7 @@ func TestOpenFileMedia(t *testing.T) {
 	if !c.OpenFile(mp4) || len(c.Tabs) != n+1 {
 		t.Fatal("a UI without a video view opens the file as text")
 	}
-	if !c.OpenFile(filepath.Join(dir, "a.png")) || len(c.Tabs) != n+2 || c.Tabs[len(c.Tabs)-1].Kind != TabImage {
+	if !c.OpenFile(filepath.Join(dir, "a.png")) || len(c.Tabs) != n+2 || c.Tabs[len(c.Tabs)-1].Kind() != TabImage {
 		t.Fatal("a UI without an image view shows the image in a tab")
 	}
 }

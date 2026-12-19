@@ -10,6 +10,7 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/input"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/draw"
 )
 
 // The base and the head commit of a pull request number their lines apart,
@@ -229,7 +230,7 @@ func TestCardHangsOnItsSide(t *testing.T) {
 		t.Error("the cursor on right line 10 counts as on the thread of left line 10")
 	}
 	rows, _, _ := a.cardBox(l)
-	wx, wy := popupPos(l, a.w, l.rightX, l.editY, rows)
+	wx, wy := draw.PopupPos(l.editArea(), a.w, l.rightX, l.editY, rows)
 	if x, y := boxAt(); x != wx || y != wy {
 		t.Errorf("card of left line 10 with the cursor on right line 10 is at %d,%d; want the corner %d,%d", x, y, wx, wy)
 	}
@@ -247,7 +248,7 @@ func TestCardHangsOnItsSide(t *testing.T) {
 	}
 	cx, cy := a.cursorScreen(tb, l)
 	rows, _, _ = a.cardBox(l)
-	wx, wy = popupPos(l, a.w, max(cx-4, l.rightX), cy, rows)
+	wx, wy = draw.PopupPos(l.editArea(), a.w, max(cx-4, l.rightX), cy, rows)
 	if x, y := boxAt(); x != wx || y != wy || !a.core.CursorOnThread(tb, left10) {
 		t.Errorf("card of left line 10 with the cursor on it is at %d,%d; want under the cursor, %d,%d", x, y, wx, wy)
 	}

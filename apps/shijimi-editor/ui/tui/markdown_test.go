@@ -14,9 +14,9 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/config"
 	"github.com/mm1995tk/shijimi-editor/core/coretest"
-	"github.com/mm1995tk/shijimi-editor/core/ctl"
 	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/draw"
 )
 
 func TestMermaidRenderWithExternalCommand(t *testing.T) {
@@ -463,77 +463,9 @@ func TestMarkdownImageReloadedWhenFileChanges(t *testing.T) {
 
 // testMd renders src as lines of w cells, with no images drawn.
 func testMd(src string, w int, o core.MdOpts) []string {
-	app := App{
-		core:     nil,
-		caret:    nil,
-		cellSize: nil,
-		w:        0,
-		h:        0,
-		term:     nil,
-		hsel: hoverSel{
-			text:     "",
-			dragging: false,
-			on:       false,
-			a:        core.HoverPt{Row: 0, Col: 0},
-			b:        core.HoverPt{Row: 0, Col: 0},
-		},
-		hview: hoverViewCache{
-			text:  "",
-			diags: nil,
-			boxW:  0,
-			boxH:  0,
-			fill:  false,
-			gen:   0,
-			v:     core.HoverView{Width: 0, Height: 0},
-			ok:    false,
-		},
-		toast: copiedToast{seq: 0, on: false},
-		mux: muxPane{
-			b:          nil,
-			resolved:   false,
-			cfg:        nil,
-			id:         "",
-			visible:    false,
-			offTold:    false,
-			newBackend: nil,
-			parents:    nil,
-			gui:        nil,
-		},
-		areas: areaSizes{
-			showSide:    false,
-			showTerm:    false,
-			sideW:       0,
-			panelH:      0,
-			previewPct:  0,
-			diffLeftPct: 0,
-			explorerPct: 0,
-			resizeMode:  false,
-			resizing:    0,
-		},
-		ptr: pointerState{
-			capture:    0,
-			lastClick:  click{x: 0, y: 0, at: time.Time{}},
-			dragButton: false,
-			wheelAxis: wheelLock{
-				last:       time.Time{},
-				horizontal: false,
-				otherSince: time.Time{},
-				otherLast:  time.Time{},
-				otherCount: 0,
-				now:        nil,
-			},
-		},
-		askReleases: false,
-		quitting:    false,
-		later:       nil,
-		report: fileReport{to: nil, last: ctl.PrimaryFile{
-			File:       "",
-			Diff:       nil,
-			Restricted: false,
-			Git:        nil,
-		}, done: false},
-	}
-	return app.drawMdDoc(coretest.RenderMarkdown(src, w, o), w)
+	doc := coretest.RenderMarkdown(src, w, o)
+	noImage := func(string) *core.ImageView { return nil }
+	return draw.MdRows(doc.Lines, 0, doc.Images, w, noImage)
 }
 
 // testMedia draws the rows of m as lines of w cells.
@@ -553,7 +485,7 @@ func (a *App) testMedia(m *core.MdMedia, w int) []string {
 		Copy:    nil,
 		Details: nil,
 	}
-	return a.drawMdDoc(doc, w)
+	return draw.MdRows(doc.Lines, 0, doc.Images, w, a.core.Previews.Image)
 }
 
 func TestRenderMarkdownWidth(t *testing.T) {

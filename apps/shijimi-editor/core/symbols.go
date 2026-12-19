@@ -87,7 +87,7 @@ type symbolPicker struct {
 // server does the matching: the list is asked for again as the input changes.
 func (a *Core) workspaceSymbols() []Effect {
 	t := a.Cur()
-	if t == nil || t.Kind != TabText {
+	if t == nil || t.Kind() != TabText {
 		return nil
 	}
 	if t.Lang == nil {

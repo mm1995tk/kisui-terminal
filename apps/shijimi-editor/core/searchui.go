@@ -222,7 +222,7 @@ func (a *Core) OpenSearchArgs(arg string, replace bool) []Effect {
 func (a *Core) openBufferLines() map[string][]string {
 	open := map[string][]string{}
 	for _, t := range a.Tabs {
-		if t.Kind == TabText && t.Buf.Path != "" {
+		if t.Kind() == TabText && t.Buf.Path != "" {
 			lines := make([]string, len(t.Buf.Lines))
 			for i, l := range t.Buf.Lines {
 				lines[i] = string(l)
@@ -413,7 +413,7 @@ func (a *Core) replaceHits(hits []*search.Hit) bool {
 			continue
 		}
 		t := a.curTab() // the file, not the HEAD view diff mode may show in its place
-		if t == nil || t.Kind != TabText {
+		if t == nil || t.Kind() != TabText {
 			continue
 		}
 		edits, n, st := search.HitEdits(byPath[p], t.Buf.Lines)
@@ -536,7 +536,7 @@ func (a *Core) loadView(path string) {
 	}
 	*v = searchView{path: path, Lines: nil, Colors: nil}
 	for _, t := range a.Tabs {
-		if t.Kind == TabText && t.Buf.Path == path {
+		if t.Kind() == TabText && t.Buf.Path == path {
 			v.Lines, v.Colors = t.Buf.Lines, t.Hl.Colors(t.Buf)
 			return
 		}

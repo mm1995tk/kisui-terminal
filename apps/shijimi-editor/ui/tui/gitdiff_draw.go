@@ -6,22 +6,15 @@ import (
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/draw"
 )
 
+// dvGeom is where the parts of the diff view of the focused pane are in
+// layout l.
 func (a *App) dvGeom(l layout) core.DiffGeom {
-	w := max(0, l.rightW-1) // the last column is the change bar
-	leftW, rightX, rightW := 0, l.rightX, w
-	if a.core.SplitShown() {
-		leftW = a.diffLeftWidth(w)
-		rightX = l.rightX + leftW + 1
-		rightW = w - leftW - 1
+	split := a.core.SplitShown()
+	leftW := 0
+	if split {
+		leftW = a.diffLeftWidth(max(0, l.rightW-1))
 	}
-	return core.DiffGeom{
-		Top:    l.editY,
-		H:      max(0, l.editH),
-		RightX: rightX,
-		RightW: rightW,
-		BarX:   l.rightX + w,
-		LeftW:  leftW,
-	}
+	return draw.DiffGeomIn(l.editArea(), split, leftW)
 }
 
 // cursorScreen returns the screen position of the cursor cell.

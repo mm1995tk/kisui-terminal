@@ -1,11 +1,7 @@
 package tui
 
 import (
-	"github.com/charmbracelet/x/ansi"
-
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/cells"
-	"github.com/mm1995tk/shijimi-editor/core/msg"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/draw"
 )
 
@@ -16,7 +12,7 @@ func (a *App) renderSpaceMenu(rows []string, l layout) []string {
 	if !ok {
 		return rows
 	}
-	return a.renderMenu(rows, l, title, items)
+	return draw.MenuOver(rows, core.MenuOverlay(title, items), l.editArea())
 }
 
 // renderKeyHelp draws the `?` list of the place that has the keys over the
@@ -26,16 +22,5 @@ func (a *App) renderKeyHelp(rows []string, l layout) []string {
 	if !ok {
 		return rows
 	}
-	return a.renderMenu(rows, l, title, items)
-}
-
-// renderMenu draws a menu of key items titled title.
-func (a *App) renderMenu(rows []string, l layout, title msg.Msg, items []core.KeyItem) []string {
-	box := draw.Menu(core.MenuOverlay(title, items), l.rightW, l.editH)
-	if box == nil {
-		return rows
-	}
-	x := l.rightX + l.rightW - ansi.StringWidth(box[0])
-	y := l.editY + l.editH - len(box)
-	return cells.Overlay(rows, box, x, max(0, y))
+	return draw.MenuOver(rows, core.MenuOverlay(title, items), l.editArea())
 }

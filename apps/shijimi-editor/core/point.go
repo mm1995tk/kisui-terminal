@@ -183,7 +183,7 @@ func (a *Core) shownLines(path string) ([][]rune, error) {
 // openTab is the text tab of the file at path, or nil when it is not open.
 func (a *Core) openTab(path string) *Tab {
 	for _, t := range a.Tabs {
-		if t.Kind == TabText && sameFile(t.Path(), path) {
+		if t.Kind() == TabText && sameFile(t.Path(), path) {
 			return t
 		}
 	}
@@ -251,7 +251,7 @@ func (a *Core) scrollToPoint(t *Tab, start, end int, p Pointer) {
 
 // lit reports which lines of t are lit by the pointing.
 func (pg *Pointing) lit(t *Tab) (start, end int, ok bool) {
-	if t == nil || t.Kind != TabText {
+	if t == nil || t.Kind() != TabText {
 		return 0, 0, false
 	}
 	return pg.LitIn(t.Buf.Path)
@@ -260,7 +260,7 @@ func (pg *Pointing) lit(t *Tab) (start, end int, ok bool) {
 // Bubble reports whether t shows the bubble of the pointing, and under
 // which lines it hangs.
 func (pg *Pointing) Bubble(t *Tab) (start, end int, ok bool) {
-	if t == nil || t.Kind != TabText {
+	if t == nil || t.Kind() != TabText {
 		return 0, 0, false
 	}
 	return pg.BubbleIn(t.Buf.Path, len(t.Buf.Lines))

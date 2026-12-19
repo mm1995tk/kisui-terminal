@@ -14,6 +14,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/draw"
 )
 
 func TestImageViewSendsOncePerSize(t *testing.T) {
@@ -72,7 +73,7 @@ func TestImageViewFromData(t *testing.T) {
 	if v.Err != nil || v.Format != "png" || v.Name() != "page.png" {
 		t.Fatalf("view = %+v", v)
 	}
-	if got := len(drawImagePane(screen.Pane{
+	if got := len(draw.ImagePane(screen.Pane{
 		Caption: v.Info(),
 		ID:      "",
 		Title: screen.Title{
@@ -155,23 +156,12 @@ func TestBuildImagePane(t *testing.T) {
 		Cache:     nil,
 	}
 	bad := &imageView2
-	tab := core.Tab{
-		Kind:      core.TabImage,
-		Img:       bad,
-		Buf:       nil,
-		Hl:        nil,
-		Lang:      nil,
-		AutoVer:   0,
-		Transient: false,
-		Dv:        nil,
-		Md:        core.MdPreview{Mode: 0, W: 0, Top: 0},
-	}
-	a.core.Tabs = append(a.core.Tabs, &tab)
+	a.core.Tabs = append(a.core.Tabs, core.NewImageTab(bad))
 	p = a.core.BuildImagePane(a.core.Tabs[1], 30, 4)
 	if p.Image != nil || !strings.Contains(tr(p.Caption), "boom") {
 		t.Fatalf("pane = %+v", p)
 	}
-	lines := drawImagePane(p, nil, 30, 4)
+	lines := draw.ImagePane(p, nil, 30, 4)
 	if len(lines) != 4 {
 		t.Fatalf("got %d lines", len(lines))
 	}

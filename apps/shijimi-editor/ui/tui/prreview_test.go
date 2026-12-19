@@ -794,11 +794,11 @@ func TestComposerDrawsCaret(t *testing.T) {
 	st := draw.InputStyleOn(theme.CPaletteBg)
 	caret := func(s string) string { return st.Cursor.Inline(true).Render(s) }
 	// empty: on the placeholder's first character
-	if rows := composerRows(a.core.Composer.Ta); !strings.Contains(rows[0], caret(string([]rune(i18n.T("rv.markdownok"))[0]))) {
+	if rows := draw.ComposerRows(a.core.Composer.Ta); !strings.Contains(rows[0], caret(string([]rune(i18n.T("rv.markdownok"))[0]))) {
 		t.Errorf("no caret on the placeholder: %q", rows[0])
 	}
 	a.core.Composer.Ta.InsertString("日本語")
-	if rows := composerRows(a.core.Composer.Ta); !strings.Contains(rows[0], caret(" ")) || ansi.Strip(rows[0]) != "日本語 " {
+	if rows := draw.ComposerRows(a.core.Composer.Ta); !strings.Contains(rows[0], caret(" ")) || ansi.Strip(rows[0]) != "日本語 " {
 		t.Errorf("no caret after the text: %q", rows[0])
 	}
 	a.core.HandleComposerKey(input.Key{
@@ -809,7 +809,7 @@ func TestComposerDrawsCaret(t *testing.T) {
 		Mod:         0,
 		Repeat:      false,
 	})
-	if rows := composerRows(a.core.Composer.Ta); !strings.Contains(rows[0], caret("語")) {
+	if rows := draw.ComposerRows(a.core.Composer.Ta); !strings.Contains(rows[0], caret("語")) {
 		t.Errorf("no caret on 語: %q", rows[0])
 	}
 }

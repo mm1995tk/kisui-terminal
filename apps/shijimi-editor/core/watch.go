@@ -53,7 +53,7 @@ func (a *Core) checkDiskChanges() (reloaded bool) {
 	}
 	var reloadedTabs, conflicts []*Tab
 	for _, t := range a.Tabs {
-		if t.Kind != TabText {
+		if t.Kind() != TabText {
 			continue
 		}
 		if !t.Buf.DiskChanged() {

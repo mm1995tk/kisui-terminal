@@ -145,7 +145,7 @@ type statusCursorPart struct {
 // the text file shown; zero when none is.
 func (a *Core) statusCursor() statusCursorPart {
 	t := a.sideTab()
-	if t == nil || t.Kind != TabText {
+	if t == nil || t.Kind() != TabText {
 		return statusCursorPart{
 			Cursor:   screen.Pos{Line: 0, Col: 0},
 			Position: msg.Msg{Key: "", Args: nil},

@@ -43,6 +43,9 @@ func (a *App) editW(t *core.Tab, l layout) int {
 // editAreaW is the width of the editor with its scroll bar, narrower while the
 // Markdown preview is open and zero while the preview fills the area.
 func (a *App) editAreaW(t *core.Tab, l layout) int {
+	if !t.IsText() {
+		return l.rightW
+	}
 	if a.core.Gd.FileOf(t) != nil {
 		return a.dvGeom(l).RightW
 	}
@@ -180,7 +183,7 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 		var box []string
 		if a.core.Completing() {
 			box = draw.Completion(a.core.CompletionOverlay(max(3, l.editH/2)))
-			x, y := popupPos(l, a.w, cx, cy, box)
+			x, y := draw.PopupPos(l.editArea(), a.w, cx, cy, box)
 			rows = cells.Overlay(rows, box, x, y)
 		} else if x, y, ok := a.hoverPos(l); ok {
 			rows = cells.Overlay(rows, a.hoverBox(l), x, y)
@@ -190,7 +193,7 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 	if st := a.core.SignatureTab(); st != nil {
 		if cx, cy := a.cursorScreen(st, l); a.cursorShown(st, l, cx, cy) {
 			box := draw.Signature(a.core.Sig.Overlay(), max(10, a.w-l.rightX))
-			x, y := signaturePos(l, a.w, cx, cy, box)
+			x, y := draw.SignaturePos(l.editArea(), a.w, cx, cy, box)
 			rows = cells.Overlay(rows, box, x, y)
 		}
 	}
@@ -222,7 +225,9 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 		rows = draw.Context(rows, a.core.ContextPreview(), a.core.ScreenW(), a.core.ScreenH())
 	}
 	if a.core.IDE.ProposalsOpen() {
-		rows = a.renderProposal(rows)
+		p, w := a.core.IDE.PropView(), core.ProposalWidth(a.w)
+		box := draw.Proposal(p, a.core.Rel(p.NewPath), a.core.IDE.ProposalCount(), w, a.core.ProposalH())
+		rows = cells.Overlay(rows, box, (a.w-w)/2, 1)
 	}
 	rows = a.renderKeyHelp(rows, l)
 
@@ -245,22 +250,6 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 	return strings.Join(rows, "\n"), a.caretCursor(l)
 }
 
-// popupPos places box below the cursor cell (cx, cy), or above it when there
-// is no room below, clamped to the editor area of a screen w cells wide.
-func popupPos(l layout, w, cx, cy int, box []string) (x, y int) {
-	bw := 0
-	for _, s := range box {
-		bw = max(bw, ansi.StringWidth(s))
-	}
-	x = core.Clamp(cx, l.rightX, max(l.rightX, w-bw))
-	y = cy + 1
-	if y+len(box) > l.editY+l.editH && cy-len(box) >= l.editY {
-		y = cy - len(box)
-	}
-	y = max(l.editY, min(y, l.editY+l.editH-len(box)))
-	return x, y
-}
-
 // hoverPos is the screen position of the hover popup's top-left corner.
 func (a *App) hoverPos(l layout) (x, y int, ok bool) {
 	t := a.core.CurText()
@@ -268,15 +257,11 @@ func (a *App) hoverPos(l layout) (x, y int, ok bool) {
 		return 0, 0, false
 	}
 	if a.core.Hover.Zoomed() { // the zoomed popup stands in the middle of the editor
-		box := a.hoverBox(l)
-		bw := 0
-		for _, r := range box {
-			bw = max(bw, ansi.StringWidth(r))
-		}
-		return l.rightX + max(0, (l.rightW-bw)/2), l.editY + max(0, (l.editH-len(box))/2), true
+		x, y = draw.Centered(l.editArea(), a.hoverBox(l))
+		return x, y, true
 	}
 	cx, cy := a.popupAnchor(t, l)
-	x, y = popupPos(l, a.w, cx, cy, a.hoverBox(l))
+	x, y = draw.PopupPos(l.editArea(), a.w, cx, cy, a.hoverBox(l))
 	return x, y, true
 }
 
@@ -377,10 +362,10 @@ func (a *App) fit() {
 	// the scroll of a pane that is not being edited follows its cursor in the
 	// width it has now.
 	for _, p := range a.framePanes(l) {
-		if p.t == nil || p.t.Kind == core.TabImage {
+		if p.t == nil || p.t.Kind() == core.TabImage {
 			continue
 		}
-		if p.t.Kind == core.TabText {
+		if p.t.Kind() == core.TabText {
 			a.core.DiffFor(p.t)
 			if pw := a.previewW(p.t, p.l); pw > 0 {
 				a.core.FitPreview(p.t, pw)
@@ -433,9 +418,9 @@ func (a *App) fitPaneImages(l layout) {
 	for _, p := range a.framePanes(l) {
 		switch {
 		case p.t == nil:
-		case p.t.Kind == core.TabImage:
+		case p.t.Kind() == core.TabImage:
 			a.sendImagePane(p.t, p.l.rightW, p.l.editH)
-		case p.t.Kind == core.TabText:
+		case p.t.Kind() == core.TabText:
 			if pw := a.previewW(p.t, p.l); pw > 0 {
 				a.sendMdImages(a.core.BuildPreviewPane(p.t, pw, p.l.editH).Preview.Images, pw)
 			}
@@ -473,7 +458,7 @@ func (a *App) renderPane(t *core.Tab, l layout, current, focused bool) []string 
 		rows = append(rows, body...)
 	case t == nil:
 		rows = append(rows, draw.RenderWelcome(l.rightW, l.editH)...)
-	case t.Kind == core.TabImage:
+	case t.Kind() == core.TabImage:
 		rows = append(rows, a.imageLines(t, l.rightW, l.editH)...)
 	default:
 		rows = append(rows, a.renderText(t, l, focused)...)

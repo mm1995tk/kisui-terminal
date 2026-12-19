@@ -1,18 +1,10 @@
 package tui
 
 import (
-	"fmt"
-	"strings"
-
-	"github.com/charmbracelet/x/ansi"
-
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/cells"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
-	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/draw"
-	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/theme"
 )
 
 // cardOverlay is the open card as it shows in layout l; ok is false when the
@@ -61,7 +53,7 @@ func (a *App) cardBox(l layout) (rows []string, x, y int) {
 	if !ok {
 		return nil, 0, 0
 	}
-	rows = a.drawCard(ov)
+	rows = draw.Card(ov, a.core.Previews.Image)
 	cx, cy := l.rightX+2, l.editY
 	if c.At != nil {
 		cx, cy = c.At.X, c.At.Y
@@ -71,25 +63,15 @@ func (a *App) cardBox(l layout) (rows []string, x, y int) {
 			cx, cy = a.cursorScreen(t, l)
 		}
 	}
-	x, y = popupPos(l, a.w, max(cx-4, l.rightX), cy, rows)
+	x, y = draw.PopupPos(l.editArea(), a.w, max(cx-4, l.rightX), cy, rows)
 	return rows, x, y
-}
-
-// composerWidth is the width of the comment editor's box in layout l, and of
-// the text area inside it.
-func composerWidth(l layout) (w, iw int) {
-	w = min(96, l.rightW-2)
-	if w < 24 {
-		w = max(10, l.rightW)
-	}
-	return w, w - 4
 }
 
 // composerParts is the open comment editor as it shows in layout l: the box's
 // width, the text area as the widget draws it and the rest as an Overlay.
 func (a *App) composerParts(l layout) (w int, input []string, ov screen.Overlay) {
-	w, iw := composerWidth(l)
-	input = composerRows(a.core.OpenComposer().Ta)
+	w, iw := draw.ComposerWidth(l.rightW)
+	input = draw.ComposerRows(a.core.OpenComposer().Ta)
 	prevH := max(0, l.editH-(len(input)+2)-1)
 	return w, input, a.core.ComposerOverlay(iw, min(prevH, 12))
 }
@@ -100,7 +82,7 @@ func (a *App) fitComposer(l layout) {
 	if !a.core.Composing() {
 		return
 	}
-	_, iw := composerWidth(l)
+	_, iw := draw.ComposerWidth(l.rightW)
 	a.core.OpenComposer().Ta.SetWidth(iw)
 	if _, _, ov := a.composerParts(l); ov.Compose != nil && !ov.Compose.PreviewLabel.IsZero() {
 		a.sendMdImages(ov.Images, ov.View.Cols)
@@ -111,7 +93,7 @@ func (a *App) fitComposer(l layout) {
 // area's width was set by fitComposer.
 func (a *App) composerBox(l layout) (rows []string, x, y int) {
 	w, input, ov := a.composerParts(l)
-	rows = a.drawComposer(ov, input)
+	rows = draw.Composer(ov, input, a.core.Previews.Image)
 	x = l.rightX + max(0, (l.rightW-w)/2)
 	y = max(l.editY, l.editY+l.editH-len(rows))
 	return rows, x, y
@@ -148,80 +130,4 @@ func (a *App) composerCaret(l layout) (x, y int, ok bool) {
 	}
 	x, y = bx+2+cx, by+1+cy
 	return x, y, y < by+len(rows) && x < a.w
-}
-
-// drawCard draws a review card Overlay as a bordered box ov.View.Cols+4
-// cells wide: the content rows, the hint on the bottom border and, when the
-// card scrolls, where the rows are among all of them.
-func (a *App) drawCard(ov screen.Overlay) []string {
-	vw := *ov.View // CardOverlay always sets it
-	w := vw.Cols + 4
-	end := vw.Top + len(ov.Lines)
-	bd := theme.BgFg(theme.CEditorBg, theme.CHoverBorder)
-	iw := w - 2
-	out := []string{bd.Render("╭" + strings.Repeat("─", iw) + "╮")}
-	pad := theme.StEmpty.Render(" ")
-	for _, l := range a.drawMdRows(ov.Lines, vw.Top, ov.Images, vw.Cols) {
-		out = append(out, bd.Render("│")+pad+l+pad+bd.Render("│"))
-	}
-	ind := ""
-	if vw.Total > vw.Rows {
-		ind = fmt.Sprintf(" %d/%d ", end, vw.Total)
-	}
-	bottom := strings.Repeat("─", iw)
-	hint := cells.Visible(tr(ov.Hint))
-	if hw, in := ansi.StringWidth(hint), ansi.StringWidth(ind); hw+in+2 <= iw {
-		bottom = "─" + hint + strings.Repeat("─", iw-hw-in-1) + ind
-	}
-	return append(out, bd.Render("╰"+bottom+"╯"))
-}
-
-// drawComposer draws a comment editor Overlay as a bordered box ov.View.Cols+4
-// cells wide. input is the text field as the widget draws it (its scrolling
-// and cursor), which stays until the widget is replaced by our own type.
-func (a *App) drawComposer(ov screen.Overlay, input []string) []string {
-	iw := ov.View.Cols
-	w := iw + 4
-	bd := theme.BgFg(theme.CPaletteBg, theme.CHoverBorder)
-	in := theme.BgFg(theme.CPaletteBg, theme.CEditorFg)
-	line := func(s string) string {
-		return bd.Render("│") + in.Render(" ") + theme.FitStyled(s, iw, in) + in.Render(" ") + bd.Render("│")
-	}
-	title := " " + cells.Visible(tr(ov.Title)) + " "
-	top := "╭─" + ansi.Truncate(title, w-4, "…")
-	top += strings.Repeat("─", max(0, w-1-ansi.StringWidth(top))) + "╮"
-	rows := []string{bd.Render(top)}
-	for _, l := range input {
-		rows = append(rows, line(l))
-	}
-	rows = append(rows, bd.Render("├"+cells.Fit(cells.Visible(tr(ov.Hint)), w-2)+"┤"))
-	if label := tr(ov.Compose.PreviewLabel); label != "" {
-		prev := append([]string{theme.StPanelDim.Render(cells.Fit(label, iw))}, a.drawMdRows(ov.Lines, 0, ov.Images, iw)...)
-		for _, p := range prev {
-			rows = append(rows, bd.Render("│")+theme.StEmpty.Render(" ")+theme.FitStyled(p, iw, theme.StEmpty)+theme.StEmpty.Render(" ")+bd.Render("│"))
-		}
-	}
-	return append(rows, bd.Render("╰"+strings.Repeat("─", w-2)+"╯"))
-}
-
-// composerRows is the text of the comment editor's input as the box shows it:
-// the rows the core's text area gives, in the colours of the palette, with the
-// placeholder in the first row while there is no text, and the cursor drawn
-// reversed on its cell (the terminal's own cursor stays hidden).
-func composerRows(ta *core.TextArea) []string {
-	st := draw.InputStyleOn(theme.CPaletteBg)
-	rows := ta.Rows()
-	cx, cy, ok := ta.CursorCell()
-	for i := range rows {
-		base := st.Text
-		if i == 0 && ta.Value() == "" {
-			rows[i], base = i18n.T("rv.markdownok"), st.Placeholder
-		}
-		if ok && i == cy {
-			rows[i] = draw.WithCaret(rows[i], cx, base, st.Cursor)
-			continue
-		}
-		rows[i] = base.Render(rows[i])
-	}
-	return rows
 }

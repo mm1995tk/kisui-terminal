@@ -37,10 +37,5 @@ func (a *App) pointBox(l layout) (box []string, x, y int, ok bool) {
 	}
 	below, above := top+h-(ye+1), ys-top
 	box = draw.PointBubble(a.core.Point.Overlay(w, max(below, above, 3)-2), w)
-	y = ye + 1
-	if y+len(box) > top+h && ys-len(box) >= top {
-		y = ys - len(box)
-	}
-	y = max(top, min(y, top+h-len(box)))
-	return box, x, y, true
+	return box, x, draw.BelowOrAbove(top, h, ys, ye, len(box)), true
 }

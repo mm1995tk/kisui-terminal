@@ -57,7 +57,7 @@ func (a *Core) marksSaved(m MarksSaved) {
 // that has one (several marks on one line join their notes). nil when it has
 // none.
 func (a *Core) marksOn(t *Tab) map[int]string {
-	if t == nil || t.Kind != TabText || t.Buf.Path == "" || t.leftOf != nil { // the base of a diff has no marks
+	if t == nil || t.Kind() != TabText || t.Buf.Path == "" || t.leftOf != nil { // the base of a diff has no marks
 		return nil
 	}
 	return agent.NotesOn(a.markList().List(), t.Buf.Path, t.Buf.Lines)
@@ -89,7 +89,7 @@ func (a *Core) placedMarks() []agent.PlacedMark {
 // file is saved: a mark whose line moved keeps its new number, so that it
 // follows the next change from there.
 func (a *Core) settleMarks(t *Tab) []Effect {
-	if t == nil || t.Kind != TabText {
+	if t == nil || t.Kind() != TabText {
 		return nil
 	}
 	moved := agent.Moved(a.markList().List(), t.Buf.Path, t.Buf.Lines)

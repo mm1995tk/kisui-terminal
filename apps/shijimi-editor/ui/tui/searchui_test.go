@@ -134,7 +134,7 @@ func TestSearchPanelFlow(t *testing.T) {
 	}
 	var text string
 	for _, tb := range a.core.Tabs {
-		if tb.Kind == core.TabText && tb.Buf.Path == filepath.Join(a.core.Root, "a.txt") {
+		if tb.Kind() == core.TabText && tb.Buf.Path == filepath.Join(a.core.Root, "a.txt") {
 			text = tb.Buf.Text()
 			tb.Buf.Undo()
 			if tb.Buf.Text() != "foo one\nbar\nfoo two\n" && tb.Buf.Text() != "foo one\nbar\nfoo two" {

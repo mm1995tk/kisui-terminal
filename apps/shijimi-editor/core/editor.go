@@ -33,10 +33,23 @@ type headView struct {
 	rev string
 }
 
-// Tab is one item in the editor area: a text buffer or an image preview.
+// Tab is one item in the editor area: a text tab (a buffer) or an image tab.
+// NewTab and NewImageTab set exactly one of textPart and img, and a tab keeps
+// its kind, so a tab of one kind never holds the state of the other: a text
+// field (Buf, Md, ...) read on an image tab is a nil dereference, not a zero
+// value. Ask Kind (or IsText) before reading one on a tab that may be an image.
 type Tab struct {
-	Kind tabKind
+	*textPart            // what a text tab has; nil on an image tab
+	img       *ImageView // the image of an image tab; nil on a text tab
 
+	// a transient tab (VS Code: preview) gives way to the next one until
+	// kept. Both kinds can be one (an image previewed from the file tree).
+	Transient    bool
+	transientVer int // text: buffer version when opened; an edit keeps the tab
+}
+
+// textPart is what only a text tab has.
+type textPart struct {
 	Buf      *buffer.Buffer
 	Hl       *highlighter
 	Lang     *config.Language
@@ -45,72 +58,40 @@ type Tab struct {
 
 	lspOn tabLSP // the language servers the tab is open on
 
-	// a transient tab (VS Code: preview) gives way to the next one until kept
-	Transient    bool
-	transientVer int // buffer version when opened; an edit keeps the tab
+	tabDiff // how diff mode shows the tab
 
-	Img *ImageView
-	Dv  *DiffView // set while the tab is shown as a diff (diff mode)
+	Md MdPreview // the Markdown preview beside the buffer (preview.go)
+}
+
+// tabDiff is the state diff mode keeps on a text tab.
+type tabDiff struct {
+	Dv *DiffView // set while the tab is shown as a diff (diff mode)
 
 	head headView // the file as HEAD has it, while diff mode shows HEAD on the right (diffhead.go)
 
 	// set on the read-only tab that holds the base of the diff of the tab it
 	// names (DiffView.Left, diffleft.go)
 	leftOf *Tab
-
-	Md MdPreview // the Markdown preview beside the buffer (preview.go)
 }
 
 // NewImageTab is a tab that shows the image v.
 func NewImageTab(v *ImageView) *Tab {
-	tab2 := Tab{
-		Kind:         TabImage,
-		Img:          v,
-		Buf:          nil,
-		Hl:           nil,
-		Lang:         nil,
-		AutoVer:      0,
-		conflict:     false,
-		lspOn:        tabLSP{version: 0, servers: nil},
-		Transient:    false,
-		transientVer: 0,
-		Dv:           nil,
-		head:         headView{tab: nil, rev: ""},
-		leftOf:       nil,
-		Md: MdPreview{
-			Mode:        0,
-			cache:       nil,
-			W:           0,
-			ver:         0,
-			gen:         0,
-			Top:         0,
-			cur:         buffer.Pos{Row: 0, Col: 0},
-			detailsOpen: nil,
-			scanned:     false,
-			scanVer:     0,
-			scanBlocks:  nil,
-			scanImages:  nil,
-		},
-	}
+	tab2 := Tab{textPart: nil, img: v, Transient: false, transientVer: 0}
 	return &tab2
 }
 
 // NewTab is a text tab holding b.
 func NewTab(b *buffer.Buffer) *Tab {
-	tab2 := Tab{
-		Kind:         TabText,
-		Buf:          b,
-		Hl:           NewHighlighter(b.Path),
-		lspOn:        tabLSP{version: -1, servers: nil},
-		Lang:         nil,
-		AutoVer:      0,
-		conflict:     false,
-		Transient:    false,
-		transientVer: 0,
-		Img:          nil,
-		Dv:           nil,
-		head:         headView{tab: nil, rev: ""},
-		leftOf:       nil,
+	text := textPart{
+		Buf:      b,
+		Hl:       NewHighlighter(b.Path),
+		lspOn:    tabLSP{version: -1, servers: nil},
+		Lang:     nil,
+		AutoVer:  0,
+		conflict: false,
+		Dv:       nil,
+		head:     headView{tab: nil, rev: ""},
+		leftOf:   nil,
 		Md: MdPreview{
 			Mode:        0,
 			cache:       nil,
@@ -126,29 +107,44 @@ func NewTab(b *buffer.Buffer) *Tab {
 			scanImages:  nil,
 		},
 	}
+	tab2 := Tab{textPart: &text, img: nil, Transient: false, transientVer: 0}
 	return &tab2
 }
 
+// Kind is whether t is a text tab or an image tab.
+func (t *Tab) Kind() tabKind {
+	if t.textPart == nil {
+		return TabImage
+	}
+	return TabText
+}
+
+// IsText reports whether t is a text tab (false for nil).
+func (t *Tab) IsText() bool { return t != nil && t.textPart != nil }
+
+// Image is the image of an image tab, or nil on a text tab.
+func (t *Tab) Image() *ImageView { return t.img }
+
 // Title is the name the tab bar shows for t.
 func (t *Tab) Title() string {
-	switch t.Kind {
+	switch t.Kind() {
 	case TabImage:
-		return cells.Visible(t.Img.Name())
+		return cells.Visible(t.Image().Name())
 	case TabText:
 		// handled after the switch
 	}
 	return cells.Visible(t.Buf.Name())
 }
 
-func (t *Tab) dirty() bool { return t.Kind == TabText && t.Buf.Dirty }
+func (t *Tab) dirty() bool { return t.Kind() == TabText && t.Buf.Dirty }
 
 // Path is the file t shows, or "" when it has none.
 func (t *Tab) Path() string {
-	switch t.Kind {
+	switch t.Kind() {
 	case TabText:
 		return t.Buf.Path
 	case TabImage:
-		return t.Img.Path
+		return t.Image().Path
 	}
 	return ""
 }

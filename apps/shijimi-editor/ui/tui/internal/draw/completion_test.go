@@ -22,18 +22,7 @@ func TestCompletionOverlay(t *testing.T) {
 			InsertTextFormat: 0,
 		}
 	}
-	tab := core.Tab{
-		Buf:       core.NewBuffer(),
-		Kind:      0,
-		Hl:        nil,
-		Lang:      nil,
-		AutoVer:   0,
-		Transient: false,
-		Img:       nil,
-		Dv:        nil,
-		Md:        core.MdPreview{Mode: 0, W: 0, Top: 0},
-	}
-	tb := &tab
+	tb := core.NewTab(core.NewBuffer())
 	completionPopup := core.CompletionPopup{Tab: tb, All: items, Items: items, Sel: 12}
 	c := &completionPopup
 	ov := c.Overlay(20)

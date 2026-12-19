@@ -19,7 +19,7 @@ import (
 // fileTab is the tab of the file when t is the left side of its diff, and t
 // otherwise.
 func (t *Tab) fileTab() *Tab {
-	if t != nil && t.leftOf != nil {
+	if t.IsText() && t.leftOf != nil {
 		return t.leftOf
 	}
 	return t

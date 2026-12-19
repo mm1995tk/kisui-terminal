@@ -31,14 +31,14 @@ func (a *Core) curTab() *Tab {
 // shownTab is what is shown for t: its HEAD view while diff mode shows HEAD on
 // the right and t's file is one of the changes, t itself otherwise.
 func (g *gitDiff) shownTab(t *Tab) *Tab {
-	if t != nil && t.head.tab != nil && g.HeadShown() && t.head.rev == g.Head {
+	if t.IsText() && t.head.tab != nil && g.HeadShown() && t.head.rev == g.Head {
 		return t.head.tab
 	}
 	return t
 }
 
 // ReadOnlyShown reports whether t is shown read-only: the HEAD view of a file.
-func (t *Tab) ReadOnlyShown() bool { return t != nil && t.Kind == TabText && t.Buf.ReadOnly }
+func (t *Tab) ReadOnlyShown() bool { return t != nil && t.Kind() == TabText && t.Buf.ReadOnly }
 
 // syncHeads gives every open tab of a changed file its HEAD view while diff
 // mode shows HEAD on the right (made again when HEAD moved), and drops them
@@ -46,7 +46,7 @@ func (t *Tab) ReadOnlyShown() bool { return t != nil && t.Kind == TabText && t.B
 func (a *Core) syncHeads() {
 	on := a.Gd.HeadShown()
 	for _, t := range a.Tabs {
-		if t.Kind != TabText {
+		if t.Kind() != TabText {
 			continue
 		}
 		f := a.Gd.ByAbs[t.Buf.Path]
@@ -84,7 +84,7 @@ func (a *Core) headText(f *diff.File) string {
 func (a *Core) heads() []*Tab {
 	var out []*Tab
 	for _, t := range a.Tabs {
-		if t.head.tab != nil {
+		if t.IsText() && t.head.tab != nil {
 			out = append(out, t.head.tab)
 		}
 	}

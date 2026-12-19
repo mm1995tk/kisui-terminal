@@ -58,7 +58,7 @@ func (a *Core) fullPreviewKey(key string) bool {
 // HandleHelixKey implements Helix-style modal editing for text tabs.
 func (a *Core) HandleHelixKey(in input.Key) []Effect {
 	t := a.Cur()
-	if t == nil || t.Kind != TabText {
+	if t == nil || t.Kind() != TabText {
 		return nil
 	}
 	if a.FullPreview(t) {
@@ -449,7 +449,7 @@ func (a *Core) changeCase(b *buffer.Buffer, key string) {
 
 func (a *Core) searchNext(backward bool) {
 	t := a.Cur()
-	if t == nil || t.Kind != TabText || a.Helix.lastSearch == "" {
+	if t == nil || t.Kind() != TabText || a.Helix.lastSearch == "" {
 		return
 	}
 	if a.Helix.searchBackward {

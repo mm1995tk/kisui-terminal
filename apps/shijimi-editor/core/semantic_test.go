@@ -168,35 +168,7 @@ func TestSemanticOverlay(t *testing.T) {
 // An image tab has no highlighter; asking for semantic tokens must skip it.
 func TestSemanticTabsSkipsImageTab(t *testing.T) {
 	core := Core{
-		Tabs: []*Tab{{
-			Kind:         TabImage,
-			Img:          NewImageView("x.png"),
-			Buf:          nil,
-			Hl:           nil,
-			Lang:         nil,
-			AutoVer:      0,
-			conflict:     false,
-			lspOn:        tabLSP{version: 0, servers: nil},
-			Transient:    false,
-			transientVer: 0,
-			Dv:           nil,
-			head:         headView{tab: nil, rev: ""},
-			leftOf:       nil,
-			Md: MdPreview{
-				Mode:        0,
-				cache:       nil,
-				W:           0,
-				ver:         0,
-				gen:         0,
-				Top:         0,
-				cur:         buffer.Pos{Row: 0, Col: 0},
-				detailsOpen: nil,
-				scanned:     false,
-				scanVer:     0,
-				scanBlocks:  nil,
-				scanImages:  nil,
-			},
-		}},
+		Tabs: []*Tab{NewImageTab(NewImageView("x.png"))},
 		sizes: input.Sizes{
 			ScreenW:      0,
 			ScreenH:      0,

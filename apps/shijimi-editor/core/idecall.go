@@ -100,7 +100,7 @@ func (a *Core) mentionContext() bool {
 
 func (a *Core) tabFor(path string) *Tab {
 	for _, t := range a.Tabs {
-		if t.Kind == TabText && t.Buf.Path == path {
+		if t.Kind() == TabText && t.Buf.Path == path {
 			return t
 		}
 	}
@@ -158,7 +158,7 @@ func (a *Core) ideCall(m IDECall) (res ide.Reply, cmd []Effect, pending bool) {
 	case "getOpenEditors":
 		tabs := []map[string]any{}
 		for i, t := range a.Tabs {
-			if t.Kind != TabText || t.Buf.Path == "" {
+			if t.Kind() != TabText || t.Buf.Path == "" {
 				continue
 			}
 			lang := ""

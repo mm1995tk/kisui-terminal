@@ -255,7 +255,7 @@ func (a *App) HandleMouse(msg input.Mouse) []core.Effect {
 		if t == nil {
 			return nil
 		}
-		if t.Kind == core.TabText {
+		if t.Kind() == core.TabText {
 			if a.core.Gd.FileOf(t) != nil {
 				g := a.dvGeom(l)
 				if msg.Col >= g.BarX-l.rightX {

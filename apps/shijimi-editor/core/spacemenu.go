@@ -960,10 +960,10 @@ func (a *Core) usable(n *keyNode) bool {
 		return false
 	}
 	t := a.Cur()
-	if w&textTab != 0 && (t == nil || t.Kind != TabText) {
+	if w&textTab != 0 && (t == nil || t.Kind() != TabText) {
 		return false
 	}
-	if w&inFull == 0 && t != nil && t.Kind == TabText && a.FullPreview(t) {
+	if w&inFull == 0 && t != nil && t.Kind() == TabText && a.FullPreview(t) {
 		return false
 	}
 	if w&diffMode != 0 && !a.Gd.On {
@@ -1067,7 +1067,7 @@ func (a *Core) spaceTreeFocus() []Effect {
 // copySystem is Space y: copy the selection (or the character under the
 // cursor) to the system clipboard.
 func (a *Core) copySystem() []Effect {
-	if t := a.sideTab(); t != nil && t.Kind == TabText {
+	if t := a.sideTab(); t != nil && t.Kind() == TabText {
 		s, e := t.Buf.SelectionOrChar()
 		a.CopyText(t.Buf.TextRange(s, e))
 		a.Status.InfoText(msg.T("helix.copied"))
@@ -1082,7 +1082,7 @@ func (a *Core) pasteSystem(after bool) []Effect {
 		a.Status.Fail(msg.Err("gd.readonlyleft"))
 		return nil
 	}
-	if t := a.Cur(); t != nil && t.Kind == TabText {
+	if t := a.Cur(); t != nil && t.Kind() == TabText {
 		if s, ok := ReadSystemClipboard(); ok {
 			a.paste(t.Buf, s, after)
 		}

@@ -424,7 +424,7 @@ func (a *Core) refreshBranch() {
 	// the checkout rewrote files: reload the tabs without unsaved edits, even
 	// when watching files is off
 	for _, t := range a.Tabs {
-		if t.Kind == TabText && !t.dirty() && t.Buf.DiskChanged() {
+		if t.Kind() == TabText && !t.dirty() && t.Buf.DiskChanged() {
 			if err := t.reload(); err != nil {
 				a.Status.Fail(err)
 			}
@@ -666,7 +666,7 @@ func (a *Core) DiffHelp() msg.Msg {
 // FileOf returns the changed file shown by tab t in diff mode, or nil
 // when t is shown as a plain editor.
 func (g *gitDiff) FileOf(t *Tab) *diff.File {
-	if !g.On || t == nil || t.Kind != TabText || t.Buf.Path == "" || t.leftOf != nil {
+	if !g.On || t == nil || t.Kind() != TabText || t.Buf.Path == "" || t.leftOf != nil {
 		return nil
 	}
 	f := g.ByAbs[t.Buf.Path]

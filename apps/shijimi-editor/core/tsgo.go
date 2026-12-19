@@ -220,7 +220,7 @@ func (a *Core) tsgoResolved(r lsp.Resolved) {
 	st.running, st.cancel = false, nil
 	st.resolved, st.path = true, r.Path
 	for _, t := range a.Tabs {
-		if t.Kind != TabText || t.Lang == nil || !t.waitsForServer() {
+		if t.Kind() != TabText || t.Lang == nil || !t.waitsForServer() {
 			continue
 		}
 		// the servers it has are brought up to date first, so that its

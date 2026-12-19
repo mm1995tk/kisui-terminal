@@ -60,7 +60,7 @@ func newLSPManager(cfg *config.Config, root string) *lspManager {
 // Errors (e.g. server binary missing) are returned once per server. A slot
 // still waiting for tsgo to resolve has no client.
 func (m *lspManager) clientsFor(t *Tab) ([]*lsp.Client, []error) {
-	if t.Kind != TabText || t.Lang == nil || t.Buf.Path == "" {
+	if t.Kind() != TabText || t.Lang == nil || t.Buf.Path == "" {
 		return nil, nil
 	}
 	var out []*lsp.Client
@@ -170,7 +170,7 @@ func toEdits(b *buffer.Buffer, tes []lsp.TextEdit) []buffer.Edit {
 // attachLSP configures a newly opened text tab for its language and opens
 // it on the language servers.
 func (a *Core) attachLSP(t *Tab) {
-	if a.single || t.Kind != TabText || t.Buf.Path == "" {
+	if a.single || t.Kind() != TabText || t.Buf.Path == "" {
 		return
 	}
 	t.Lang = a.Cfg.LanguageFor(t.Buf.Path)
@@ -207,7 +207,7 @@ func (a *Core) SyncLSP() {
 
 // syncTab sends didChange for t if it was edited since the last sync.
 func (a *Core) syncTab(t *Tab) {
-	if t.Kind != TabText || t.Lang == nil || t.Buf.Version == t.lspOn.version {
+	if t.Kind() != TabText || t.Lang == nil || t.Buf.Version == t.lspOn.version {
 		return
 	}
 	cs, _ := a.Lsp.clientsFor(t)
@@ -250,7 +250,7 @@ func (a *Core) lspReq(run func(ctx context.Context) Event) []Effect {
 
 func (a *Core) lspRequest(capability string, f func(ctx context.Context, c *lsp.Client, t *Tab) Event) []Effect {
 	t := a.Cur()
-	if t == nil || t.Kind != TabText {
+	if t == nil || t.Kind() != TabText {
 		return nil
 	}
 	if t.Lang == nil {
@@ -331,7 +331,7 @@ func (a *Core) references() []Effect {
 
 func (a *Core) completion() []Effect {
 	t := a.Cur()
-	if t == nil || t.Kind != TabText {
+	if t == nil || t.Kind() != TabText {
 		return nil
 	}
 	start := wordStart(t.Buf)
@@ -348,7 +348,7 @@ func (a *Core) completion() []Effect {
 
 func (a *Core) rename() []Effect {
 	t := a.Cur()
-	if t == nil || t.Kind != TabText {
+	if t == nil || t.Kind() != TabText {
 		return nil
 	}
 	pos := t.Buf.Cur
@@ -376,7 +376,7 @@ func (a *Core) rename() []Effect {
 // saves it afterwards.
 func (a *Core) Format(save bool) []Effect {
 	t := a.Cur()
-	if t == nil || t.Kind != TabText {
+	if t == nil || t.Kind() != TabText {
 		return nil
 	}
 	if t.Lang != nil && t.Lang.Formatter != nil {
@@ -405,7 +405,7 @@ type codeActionResolvedMsg struct {
 // for the cursor position when nothing is selected.
 func (a *Core) codeAction() []Effect {
 	t := a.Cur()
-	if t == nil || t.Kind != TabText {
+	if t == nil || t.Kind() != TabText {
 		return nil
 	}
 	rng, diags := codeActionRange(t.Buf, a.Lsp.diagnostics(t.Buf.Path))
@@ -519,7 +519,7 @@ func (a *Core) applyWorkspaceEdit(we lsp.WorkspaceEdit) {
 			continue
 		}
 		t := a.curTab() // the file, not the HEAD view diff mode may show in its place
-		if t == nil || t.Kind != TabText {
+		if t == nil || t.Kind() != TabText {
 			continue
 		}
 		t.Buf.ApplyEdits(toEdits(t.Buf, edits))
@@ -554,7 +554,7 @@ func (a *Core) showLocations(m locationsMsg) []Effect {
 // lineAt returns line n of a file, from an open buffer when possible.
 func lineAt(a *Core, path string, n int) string {
 	for _, t := range a.Tabs {
-		if t.Kind == TabText && t.Buf.Path == path && n < len(t.Buf.Lines) {
+		if t.Kind() == TabText && t.Buf.Path == path && n < len(t.Buf.Lines) {
 			return string(t.Buf.Lines[n])
 		}
 	}
@@ -607,7 +607,7 @@ func (a *Core) diagnosticPicker() []Effect {
 // gotoDiagnostic jumps to the next (dir=1) or previous (dir=-1) diagnostic.
 func (a *Core) gotoDiagnostic(dir int) {
 	t := a.Cur()
-	if t == nil || t.Kind != TabText {
+	if t == nil || t.Kind() != TabText {
 		return
 	}
 	ds := a.Lsp.diagnostics(t.Buf.Path)
@@ -742,7 +742,7 @@ func (c *CompletionPopup) Overlay(maxH int) screen.Overlay {
 
 func (a *Core) lspStatus() string {
 	t := a.Cur()
-	if t == nil || t.Kind != TabText || t.Lang == nil {
+	if t == nil || t.Kind() != TabText || t.Lang == nil {
 		return ""
 	}
 	var names []string

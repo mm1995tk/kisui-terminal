@@ -296,7 +296,7 @@ func (a *Core) ExecCommand(line string) []Effect {
 	case "copy-abs":
 		a.copyPath(a.activePath(), true)
 	case "reload", "rl":
-		if t := a.curTab(); t != nil && t.Kind == TabText && t.Buf.Path != "" {
+		if t := a.curTab(); t != nil && t.Kind() == TabText && t.Buf.Path != "" {
 			if err := t.reload(); err != nil {
 				a.Status.Fail(err)
 			} else {
@@ -337,7 +337,7 @@ func (a *Core) ExecCommand(line string) []Effect {
 	case "lsp-restart":
 		a.Lsp.restart()
 		for _, t := range a.Tabs {
-			if t.Kind == TabText {
+			if t.Kind() == TabText {
 				a.attachLSP(t)
 			}
 		}

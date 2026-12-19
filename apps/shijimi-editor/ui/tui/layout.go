@@ -3,6 +3,7 @@ package tui
 import (
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/input"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/draw"
 )
 
 // layout.go is where the screen is laid out in terminal cells: how wide each
@@ -100,7 +101,7 @@ func (a *App) pushSizes() { a.core.SetSizes(a.sizes()) }
 // tab, where the sideways wheel scrolls it.
 func (a *App) inEditorText(l layout, msg input.Mouse) bool {
 	t := a.core.Cur()
-	if t == nil || t.Kind != core.TabText || a.core.FullPreview(t) || msg.Region != input.RegionEditor {
+	if t == nil || t.Kind() != core.TabText || a.core.FullPreview(t) || msg.Region != input.RegionEditor {
 		return false
 	}
 	top := l.editY - l.top
@@ -111,7 +112,7 @@ func (a *App) inEditorText(l layout, msg input.Mouse) bool {
 // the text of the current tab.
 func (a *App) overPreview(l layout, msg input.Mouse) bool {
 	t := a.core.Cur()
-	return t != nil && t.Kind == core.TabText && t.Md.Mode == core.PreviewSplit && a.core.Gd.FileOf(t) == nil &&
+	return t != nil && t.Kind() == core.TabText && t.Md.Mode == core.PreviewSplit && a.core.Gd.FileOf(t) == nil &&
 		msg.Col > a.editAreaW(t, l) && msg.Row >= l.editY-l.top && msg.Row < l.editY-l.top+l.editH
 }
 
@@ -128,6 +129,12 @@ func (a *App) cursorShown(t *core.Tab, l layout, x, y int) bool {
 		left, top, h = g.RightX, g.Top, g.H
 	}
 	return x >= left+core.GutterWidth(t.Buf) && x < left+w && x < a.w && y >= top && y < top+h
+}
+
+// editArea is the text area of the focused pane, which the popups over it
+// stay inside.
+func (l layout) editArea() draw.Area {
+	return draw.Area{X: l.rightX, Y: l.editY, W: l.rightW, H: l.editH}
 }
 
 // otherLayout is l for the pane that is not focused.

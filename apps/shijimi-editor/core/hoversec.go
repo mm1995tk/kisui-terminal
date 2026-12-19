@@ -39,7 +39,7 @@ func (a *Core) OpenHoverLink(url string) { a.openURL(url) }
 
 // hoverDiagsAt is the diagnostics of t that cover pos, for the popup.
 func (a *Core) hoverDiagsAt(t *Tab, pos buffer.Pos) []HoverDiag {
-	if t == nil || t.Buf == nil || pos.Row < 0 || pos.Row >= len(t.Buf.Lines) {
+	if !t.IsText() || pos.Row < 0 || pos.Row >= len(t.Buf.Lines) {
 		return nil
 	}
 	p := lspPos(t.Buf, pos)

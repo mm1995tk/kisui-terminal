@@ -48,7 +48,7 @@ func (s *Shared) buffers() *buffer.Pool {
 // another core that has the same file open may have edited since.
 func (a *Core) settleViews() {
 	for _, t := range a.Tabs {
-		if t.Kind == TabText {
+		if t.Kind() == TabText {
 			t.Buf.Settle()
 		}
 	}

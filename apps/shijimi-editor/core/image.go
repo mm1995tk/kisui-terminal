@@ -190,7 +190,7 @@ func (v *ImageView) RowsFor(w int) int {
 // high: what the image is (Caption, and Image when it could be read; the pixels
 // are what Image.Blob names). It changes nothing.
 func (a *Core) BuildImagePane(t *Tab, w, h int) screen.Pane {
-	v := t.Img
+	v := t.Image()
 	var img *screen.ImageRef
 	if v.Err == nil {
 		b := v.Img.Bounds()
@@ -239,8 +239,8 @@ func (a *Core) BlobImage(blob string) *ImageView {
 	}
 	if path, ok := strings.CutPrefix(blob, BlobFile); ok {
 		for _, t := range a.Tabs {
-			if t.Kind == TabImage && t.Img.Path == path {
-				return t.Img
+			if t.Kind() == TabImage && t.Image().Path == path {
+				return t.Image()
 			}
 		}
 	}

@@ -54,7 +54,7 @@ func (a *Core) pushJump() {
 // jumpable reports whether the file of l can still be shown.
 func (a *Core) jumpable(l jumpLoc) bool {
 	for _, t := range a.Tabs {
-		if t.Kind == TabText && t.Buf.Path == l.path {
+		if t.Kind() == TabText && t.Buf.Path == l.path {
 			return true
 		}
 	}

@@ -1,6 +1,9 @@
 package core
 
 import (
+	"bytes"
+	"image"
+	"image/png"
 	"os"
 	"path/filepath"
 	"testing"
@@ -144,5 +147,61 @@ func TestCloseAllAndOthers(t *testing.T) {
 	a.ExecCommand("bca")
 	if len(a.Tabs) != 0 {
 		t.Fatalf("bca: tabs=%d", len(a.Tabs))
+	}
+}
+
+// An image can be the transient tab too, and the next transient tab, an image
+// or a text, takes its place.
+func TestTransientImageTab(t *testing.T) {
+	a := newCoreWithText(t, "one\n")
+	img := image.NewRGBA(image.Rect(0, 0, 2, 2))
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, img); err != nil {
+		t.Fatal(err)
+	}
+	pic := filepath.Join(a.Root, "a.png")
+	if err := os.WriteFile(pic, buf.Bytes(), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	ps := writeFiles(t, a.Root, "b.txt")
+	if !a.openTransient(pic) {
+		t.Fatal("openTransient of the image failed")
+	}
+	if cur := a.Tabs[a.Active]; cur.Kind() != TabImage || !cur.Transient {
+		t.Fatalf("kind = %v transient = %v", cur.Kind(), cur.Transient)
+	}
+	a.KeepTransients()
+	if !a.Tabs[a.Active].Transient {
+		t.Fatal("an image tab was kept without being opened")
+	}
+	if !a.openTransient(ps[0]) {
+		t.Fatal("openTransient of the text failed")
+	}
+	if len(a.Tabs) != 2 || a.Tabs[a.Active].Path() != ps[0] || !a.Tabs[a.Active].Transient {
+		t.Fatalf("tabs = %d active = %d", len(a.Tabs), a.Active)
+	}
+}
+
+// Opening a previewed image explicitly keeps it, as it does a text tab.
+func TestTransientImageKeptByOpen(t *testing.T) {
+	a := newCoreWithText(t, "one\n")
+	img := image.NewRGBA(image.Rect(0, 0, 2, 2))
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, img); err != nil {
+		t.Fatal(err)
+	}
+	pic := filepath.Join(a.Root, "a.png")
+	if err := os.WriteFile(pic, buf.Bytes(), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	ps := writeFiles(t, a.Root, "b.txt")
+	if !a.openTransient(pic) || !a.OpenFile(pic) {
+		t.Fatal("opening the image failed")
+	}
+	if a.Tabs[a.Active].Transient {
+		t.Fatal("an image opened explicitly stayed transient")
+	}
+	if !a.openTransient(ps[0]) || len(a.Tabs) != 3 {
+		t.Fatalf("the kept image was replaced: %d tabs", len(a.Tabs))
 	}
 }

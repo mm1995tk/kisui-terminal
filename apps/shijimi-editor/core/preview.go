@@ -730,5 +730,5 @@ func (t *Tab) scan() {
 // diff mode the diff takes the whole area instead, so the buffer stays
 // visible and editable.
 func (a *Core) FullPreview(t *Tab) bool {
-	return t != nil && t.Md.Mode == PreviewFull && a.Gd.FileOf(t) == nil
+	return t.IsText() && t.Md.Mode == PreviewFull && a.Gd.FileOf(t) == nil
 }
