@@ -20,6 +20,7 @@
 // 選んでも帯・行の位置と高さが変わらないよう、鉛筆・✕・つかむ所は出ていないときも場所を空けておく（sidebar.css）。
 // 組み立ては model.ts、並び順は order.ts、色の決め方は colors.ts、見た目は sidebar.css。
 import { T } from "../../../i18n/index.ts";
+import { cssToScreen, effectiveZoom } from "../cssZoom.ts";
 import {
   createMemo,
   createSignal,
@@ -112,10 +113,13 @@ export function Sidebar(
         const top = el.getBoundingClientRect().top;
         // スクロールの入れ物：3 段のときはファイルツリーの段、そうでなければ一覧
         const box = el.closest<HTMLElement>(".tree-section") ?? nav;
+        // top（CSS の値）と clientTop は zoom の中の値なので、画面の値に直してから足す（#711）
         const at =
           box.getBoundingClientRect().top +
-          box.clientTop +
-          (parseFloat(getComputedStyle(el).top) || 0);
+          cssToScreen(
+            box.clientTop + (parseFloat(getComputedStyle(el).top) || 0),
+            effectiveZoom(el),
+          );
         const stuck =
           parent !== null &&
           Math.abs(top - at) < 0.5 &&

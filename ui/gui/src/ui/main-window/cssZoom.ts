@@ -26,3 +26,13 @@ export function effectiveZoom(el: Element): number {
 export function cssHeight(el: Element): number {
   return el.getBoundingClientRect().height / effectiveZoom(el);
 }
+
+/** 画面で測った長さ・位置（getBoundingClientRect・clientY など）を、zoom の中の CSS の値（translateY・top など）に直す。 */
+export function screenToCss(screenPx: number, zoom: number): number {
+  return screenPx / zoom;
+}
+
+/** zoom の中の CSS の値（getComputedStyle の top・transform など）を、画面の長さ・位置に直す。screenToCss の逆。 */
+export function cssToScreen(cssPx: number, zoom: number): number {
+  return cssPx * zoom;
+}
