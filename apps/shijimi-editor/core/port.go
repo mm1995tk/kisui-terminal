@@ -10,7 +10,19 @@ import (
 // Its methods mean the same in every UI and return nothing: the core goes on
 // when it has called one, and an answer that matters comes back later as an
 // Event (OpenURLResult).
+//
+// It is made of one interface per role, so that a part of the core can take
+// only the role it uses.
 type Port interface {
+	SystemPort
+	PanesPort
+	TerminalPort
+	DisplayPort
+}
+
+// SystemPort is what the UI does in the user's system: the clipboard, the
+// browser, the end of the program.
+type SystemPort interface {
 	// WriteClipboard puts text on the user's OS clipboard.
 	WriteClipboard(text string)
 	// OpenURL opens url in the user's browser. A UI that can tell whether it
@@ -18,6 +30,10 @@ type Port interface {
 	OpenURL(url string)
 	// Exit says the program may end.
 	Exit()
+}
+
+// PanesPort opens, closes and resizes the regions of the screen.
+type PanesPort interface {
 	// ShowSide and ShowTerm open or close the sidebar and the terminal panel.
 	// The UI answers with a Layout.
 	ShowSide(on bool)
@@ -30,6 +46,10 @@ type Port interface {
 	StartResize()
 	ResizeKey(key string)
 	ResetPanes()
+}
+
+// TerminalPort is the terminal panel and its shell.
+type TerminalPort interface {
 	// TermFocus gives the keys to the terminal panel (on) or takes them
 	// away. A UI that has a shell starts it when it has none; one that cannot
 	// start it shows why and closes the panel.
@@ -48,6 +68,11 @@ type Port interface {
 	// TermClose ends the shell of the terminal panel, and the pane a UI made for
 	// it.
 	TermClose()
+}
+
+// DisplayPort is how the UI shows things: the colors, the images, the
+// language, the notices.
+type DisplayPort interface {
 	// SetPalette makes t the colors the UI draws with (the user picked a theme,
 	// or the config names one). The core keeps which theme is chosen.
 	SetPalette(t *Theme)
