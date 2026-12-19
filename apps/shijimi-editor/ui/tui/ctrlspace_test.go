@@ -4,10 +4,11 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/shijimi-editor/core"
+	"github.com/mm1995tk/shijimi-editor/core/input"
 )
 
 func TestCtrlSpaceInEditor(t *testing.T) {
-	ctrlSpace := core.Key{Code: KeySpace, Mod: core.ModCtrl}
+	ctrlSpace := input.Key{Code: KeySpace, Mod: input.ModCtrl}
 
 	t.Run("helix insert keeps editor focus", func(t *testing.T) {
 		a := newTestApp(t, "hello")
@@ -34,7 +35,7 @@ func TestCtrlSpaceWithoutTextTabDoesNothing(t *testing.T) {
 	a := newTestApp(t, "hello")
 	a.core.Tabs = nil
 	a.core.Focus = core.FocusEditor
-	a.Update(core.Key{Code: KeySpace, Mod: core.ModCtrl})
+	a.Update(input.Key{Code: KeySpace, Mod: input.ModCtrl})
 	if a.showTerm || a.core.Focus != core.FocusEditor {
 		t.Fatalf("showTerm=%v focus=%v, want editor focus without terminal", a.showTerm, a.core.Focus)
 	}

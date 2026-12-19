@@ -10,6 +10,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core"
+	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
 )
 
@@ -108,11 +109,11 @@ func TestSearchPanelFlow(t *testing.T) {
 	}
 
 	// leave the first line out, then replace the rest
-	a.core.HandleSearchKey(core.Key{Code: 'x', Mod: core.ModCtrl})
+	a.core.HandleSearchKey(input.Key{Code: 'x', Mod: input.ModCtrl})
 	if !a.core.Search.Res.Hits[0].Skip {
 		t.Fatal("ctrl+x must exclude the line")
 	}
-	drive(a, cmdOf(a, a.core.HandleSearchKey(core.Key{Code: KeyEnter, Mod: core.ModAlt})))
+	drive(a, cmdOf(a, a.core.HandleSearchKey(input.Key{Code: KeyEnter, Mod: input.ModAlt})))
 	if a.core.Search.Open {
 		t.Fatal("panel must close after replacing")
 	}
@@ -140,7 +141,7 @@ func TestSearchPanelOpenHit(t *testing.T) {
 	if len(a.core.Search.Res.Hits) != 1 {
 		t.Fatalf("hits = %+v", a.core.Search.Res.Hits)
 	}
-	a.core.HandleSearchKey(core.Key{Code: KeyEnter})
+	a.core.HandleSearchKey(input.Key{Code: KeyEnter})
 	b := a.core.CurText().Buf
 	if a.core.Search.Open || b.Cur.Row != 2 || b.Cur.Col != 6 {
 		t.Fatalf("open=%v cur=%+v", a.core.Search.Open, b.Cur)
@@ -153,7 +154,7 @@ func TestSearchReplaceOne(t *testing.T) {
 	if len(a.core.Search.Res.Hits) != 3 {
 		t.Fatalf("hits = %d", len(a.core.Search.Res.Hits))
 	}
-	a.core.HandleSearchKey(core.Key{Code: KeyDown})
+	a.core.HandleSearchKey(input.Key{Code: KeyDown})
 	drive(a, cmdOf(a, a.core.HandleSearchKey(altKey(string('1')))))
 	if !a.core.Search.Open {
 		t.Fatal("panel must stay open")
@@ -172,7 +173,7 @@ func TestSearchReplaceOne(t *testing.T) {
 func TestSearchReplaceOneExcludedLine(t *testing.T) {
 	a := newTestApp(t, "foo one\nfoo two\n")
 	drive(a, cmdOf(a, a.core.OpenSearchArgs("foo => X", true)))
-	a.core.HandleSearchKey(core.Key{Code: 'x', Mod: core.ModCtrl})
+	a.core.HandleSearchKey(input.Key{Code: 'x', Mod: input.ModCtrl})
 	if !a.core.Search.Res.Hits[0].Skip {
 		t.Fatal("ctrl+x must exclude the line")
 	}

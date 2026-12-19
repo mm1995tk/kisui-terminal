@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/shijimi-editor/core"
+	"github.com/mm1995tk/shijimi-editor/core/input"
 )
 
 func TestSendContextPreview(t *testing.T) {
@@ -19,7 +20,7 @@ func TestSendContextPreview(t *testing.T) {
 	if a.core.SendContext(); a.core.Ctx == nil || !strings.HasPrefix(a.core.Ctx.Text, "a.txt:1\n") {
 		t.Fatalf("ctx = %+v", a.core.Ctx)
 	}
-	a.core.HandleKey(core.Key{Code: KeyEsc})
+	a.core.HandleKey(input.Key{Code: KeyEsc})
 	if a.core.Ctx != nil {
 		t.Errorf("esc did not close preview")
 	}

@@ -14,6 +14,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/config"
 	"github.com/mm1995tk/shijimi-editor/core/coretest"
+	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
 
@@ -166,7 +167,7 @@ func TestFullPreviewBlocksLeaderAndInsertPaste(t *testing.T) {
 	}
 
 	a.core.Mode = core.ModeInsert
-	a.core.HandlePaste(core.Paste{Content: "pasted"})
+	a.core.HandlePaste(input.Paste{Content: "pasted"})
 	if b.Version != ver {
 		t.Fatalf("paste in insert mode edited the hidden buffer: version %d, want %d", b.Version, ver)
 	}

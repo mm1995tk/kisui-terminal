@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/mm1995tk/shijimi-editor/core/config"
+	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
@@ -339,7 +340,7 @@ type insertRecord struct {
 // insertStep is a key typed in insert mode, or a completion that was accepted
 // (it replaces the back characters before the cursor with text).
 type insertStep struct {
-	key        Key
+	key        input.Key
 	completion bool
 	text       string
 	back       int
@@ -372,7 +373,7 @@ func (a *Core) repeatLastInsert(b *buffer.Buffer, ext bool) []Effect {
 		a.Follow = true
 	}
 	if a.Mode == ModeInsert {
-		cmds = append(cmds, a.handleInsertKey(Key{Code: KeyEscape}))
+		cmds = append(cmds, a.handleInsertKey(input.Key{Code: input.KeyEscape}))
 	}
 	return Batch(cmds...)
 }

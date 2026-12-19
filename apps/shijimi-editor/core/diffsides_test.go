@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/shijimi-editor/core/ctl"
+	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/core/internal/prhost"
 )
 
@@ -124,7 +125,7 @@ func TestHeadSideIsReadOnly(t *testing.T) {
 	if !a.MsgErr || !strings.Contains(tt(a.Msg), "gd.readonly") {
 		t.Errorf("msg = %q", tt(a.Msg))
 	}
-	a.Update(Key{Code: 's', Mod: ModCtrl})
+	a.Update(input.Key{Code: 's', Mod: input.ModCtrl})
 	if got, _ := os.ReadFile(file); !strings.HasPrefix(string(got), "local") {
 		t.Errorf("the file was written: %q", got)
 	}
@@ -141,7 +142,7 @@ func TestChangesReportRight(t *testing.T) {
 	a.SetTreeHidden(true)
 	a.SetChangesInGUI(true)
 	a.SetChangesPRInGUI(true)
-	a.SetLayout(Layout{SideShown: true})
+	a.SetLayout(input.Layout{SideShown: true})
 	if d, _ := a.ChangesReport(); d == nil || d.Base != ctl.BasePR || d.Right != "" {
 		t.Fatalf("PR <- work: %+v", d)
 	}

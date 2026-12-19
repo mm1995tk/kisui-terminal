@@ -4,6 +4,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/core/internal/prhost"
 )
 
@@ -135,7 +136,7 @@ func TestTerminalInPane(t *testing.T) {
 		t.Fatalf("hide: runs %v shows %q", f.termRuns, f.termShows)
 	}
 	a.Ctx = &CtxPreview{Text: "ctx"}
-	a.HandleContextKey(Key{Code: KeyEnter})
+	a.HandleContextKey(input.Key{Code: input.KeyEnter})
 	if len(f.termPasted) != 1 || f.termPasted[0] != "ctx" || f.term {
 		t.Fatalf("pasted %v panel %v", f.termPasted, f.term)
 	}

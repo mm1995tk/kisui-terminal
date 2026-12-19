@@ -4,30 +4,31 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
 )
 
 func TestTextAreaEdits(t *testing.T) {
 	ta := NewTextArea("あいう")
-	ta.Update(Key{Code: 'x', Text: "x"})
-	ta.Update(Key{Code: KeyLeft})
-	ta.Update(Key{Code: KeyBackspace})
+	ta.Update(input.Key{Code: 'x', Text: "x"})
+	ta.Update(input.Key{Code: input.KeyLeft})
+	ta.Update(input.Key{Code: input.KeyBackspace})
 	if ta.Value() != "あいx" {
 		t.Fatalf("got %q", ta.Value())
 	}
-	ta.Update(Paste{Content: "a\r\nb"})
+	ta.Update(input.Paste{Content: "a\r\nb"})
 	if ta.Value() != "あいa\nbx" {
 		t.Fatalf("got %q", ta.Value())
 	}
 	if ta.Line() != 1 || ta.Column() != 1 {
 		t.Fatalf("cursor %d,%d", ta.Line(), ta.Column())
 	}
-	ta.Update(Key{Code: 'u', Mod: ModCtrl})
+	ta.Update(input.Key{Code: 'u', Mod: input.ModCtrl})
 	if ta.Value() != "あいa\nx" {
 		t.Fatalf("got %q", ta.Value())
 	}
-	ta.Update(Key{Code: KeyBackspace})
-	ta.Update(Key{Code: KeyBackspace})
+	ta.Update(input.Key{Code: input.KeyBackspace})
+	ta.Update(input.Key{Code: input.KeyBackspace})
 	if ta.Value() != "あいx" {
 		t.Fatalf("got %q", ta.Value())
 	}
@@ -53,7 +54,7 @@ func TestTextAreaWrapsAndScrolls(t *testing.T) {
 
 func TestTextAreaTabsBecomeSpaces(t *testing.T) {
 	ta := NewTextArea("")
-	ta.Update(Paste{Content: "\tfoo()"})
+	ta.Update(input.Paste{Content: "\tfoo()"})
 	if got := ta.Rows()[0]; got != strings.Repeat(" ", buffer.TabWidth)+"foo()" {
 		t.Fatalf("row %q", got)
 	}

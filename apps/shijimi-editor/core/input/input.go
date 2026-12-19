@@ -1,12 +1,15 @@
-package core
+// Package input is what the user does and what the UI tells the core about
+// its screen, in a form that does not depend on where it came from: keys,
+// pastes, the mouse, and the sizes and layout of the panes. The UI makes
+// them and the core reads them.
+package input
 
-// Input is what the user does, in a form that does not depend on where it came
-// from. The TUI turns bubbletea messages into Inputs (see inputtea.go).
-// Everything that handles input takes an Input; only the adapter in inputtea.go
-// knows tea.
+// Event is one input. The TUI turns bubbletea messages into Events (see
+// ui/tui/inputtea.go). Everything that handles input takes an Event; only the
+// adapter in inputtea.go knows tea.
 //
 //sumtype:decl
-type Input interface{ input() }
+type Event interface{ input() }
 
 // Mod is a set of modifier keys.
 type Mod uint8

@@ -6,6 +6,7 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/config"
+	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 	uicfg "github.com/mm1995tk/shijimi-editor/ui/internal/config"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
@@ -74,7 +75,7 @@ func (a *App) ShowTerm(on bool) {
 }
 
 // DragBorder starts a drag of the border r with the pointer.
-func (a *App) DragBorder(r core.ResizeTarget) { a.resizing = r }
+func (a *App) DragBorder(r input.ResizeTarget) { a.resizing = r }
 
 // pushLayout hands the core the regions shown and the shares dragged to now
 // (core.Layout). It runs whenever one changes, and after every message.
@@ -82,7 +83,7 @@ func (a *App) pushLayout() {
 	if a.core == nil {
 		return
 	}
-	a.core.SetLayout(core.Layout{
+	a.core.SetLayout(input.Layout{
 		SideShown: a.showSide, TermShown: a.showTerm, ExplorerShare: a.explorerPct,
 		ResizeMode: a.resizeMode, TermInPane: a.muxOn(),
 	})
@@ -97,7 +98,7 @@ func (a *App) TermFocus(on bool) {
 }
 
 // TermKey sends k to the terminal panel's shell.
-func (a *App) TermKey(k core.Key) { a.term.key(k) }
+func (a *App) TermKey(k input.Key) { a.term.key(k) }
 
 // TermRun runs line in the terminal panel.
 func (a *App) TermRun(line string) {

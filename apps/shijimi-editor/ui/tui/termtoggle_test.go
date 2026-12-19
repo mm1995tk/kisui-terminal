@@ -4,11 +4,12 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/shijimi-editor/core"
+	"github.com/mm1995tk/shijimi-editor/core/input"
 )
 
 func TestTerminalToggleKeys(t *testing.T) {
-	ctrlBacktick := core.Key{Code: '`', Mod: core.ModCtrl}
-	ctrlJ := core.Key{Code: 'j', Mod: core.ModCtrl}
+	ctrlBacktick := input.Key{Code: '`', Mod: input.ModCtrl}
+	ctrlJ := input.Key{Code: 'j', Mod: input.ModCtrl}
 
 	a := newTestApp(t, "hello")
 	a.core.Focus = core.FocusEditor
@@ -41,10 +42,10 @@ func TestTerminalToggleKeys(t *testing.T) {
 // that used to open something do nothing now (the same operations are in the
 // Space tree).
 func TestRemovedShortcutsDoNothing(t *testing.T) {
-	ctrl := func(r rune) core.Key { return core.Key{Code: r, Mod: core.ModCtrl} }
-	removed := []core.Key{ctrl('p'), ctrl('b'), ctrl('e'), ctrl('j'), ctrl('g'), ctrl('n'), ctrl('w'),
-		ctrl('k'), ctrl('1'), ctrl('2'), ctrl('\\'), {Code: KeyTab, Mod: core.ModCtrl}, {Code: KeyF1},
-		{Code: 'a', Mod: core.ModAlt}, {Code: 'i', Mod: core.ModAlt}, {Code: 'r', Mod: core.ModAlt}}
+	ctrl := func(r rune) input.Key { return input.Key{Code: r, Mod: input.ModCtrl} }
+	removed := []input.Key{ctrl('p'), ctrl('b'), ctrl('e'), ctrl('j'), ctrl('g'), ctrl('n'), ctrl('w'),
+		ctrl('k'), ctrl('1'), ctrl('2'), ctrl('\\'), {Code: KeyTab, Mod: input.ModCtrl}, {Code: KeyF1},
+		{Code: 'a', Mod: input.ModAlt}, {Code: 'i', Mod: input.ModAlt}, {Code: 'r', Mod: input.ModAlt}}
 	for _, k := range removed {
 		a := newTestApp(t, "hello")
 		a.core.Focus = core.FocusEditor

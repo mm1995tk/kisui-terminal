@@ -4,10 +4,12 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/mm1995tk/shijimi-editor/core/input"
 )
 
-func ctrlO(a *Core) { a.Update(Key{Code: 'o', Mod: ModCtrl}) }
-func ctrlI(a *Core) { a.Update(Key{Code: KeyTab}) }
+func ctrlO(a *Core) { a.Update(input.Key{Code: 'o', Mod: input.ModCtrl}) }
+func ctrlI(a *Core) { a.Update(input.Key{Code: input.KeyTab}) }
 
 func TestJumpListBackForward(t *testing.T) {
 	a := newCoreWithText(t, "1\n2\n3\n4\n5\n")

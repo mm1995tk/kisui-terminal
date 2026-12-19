@@ -11,6 +11,7 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/config"
+	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
 
@@ -202,7 +203,7 @@ func TestWheelOverSplitPreview(t *testing.T) {
 	l := a.layout()
 	a.core.BuildPreviewPane(tb, 30, 5) // PrevTop starts at its place
 	wheel := func(x int) {
-		a.HandleMouse(a.locate(x, l.editY+2, core.Mouse{Action: core.MousePress, Button: core.MouseWheelDown}))
+		a.HandleMouse(a.locate(x, l.editY+2, input.Mouse{Action: input.MousePress, Button: input.MouseWheelDown}))
 	}
 	wheel(l.rightX + a.editW(tb, l) + 2)
 	if tb.PrevTop == 0 || tb.Buf.ScrollRow != 0 || tb.Buf.Cur.Row != 0 {
@@ -231,20 +232,20 @@ func TestPreviewFollowsDocumentEndWithinOneSourceLine(t *testing.T) {
 	if pw != 38 || l.editH != 6 || p.Viewport.Total != 5 || p.Viewport.Rows != 4 || p.Viewport.Top != 0 {
 		t.Fatalf("fixture: width %d, height %d, viewport %+v", pw, l.editH, p.Viewport)
 	}
-	a.Update(core.Key{Code: core.KeyEnd, Mod: core.ModCtrl})
+	a.Update(input.Key{Code: input.KeyEnd, Mod: input.ModCtrl})
 	p = a.core.BuildPreviewPane(tb, pw, l.editH)
 	if tb.Buf.Cur.Row != 0 || tb.Buf.Cur.Col != 153 || p.Viewport.Top != 1 || p.Lines[len(p.Lines)-1].No != 4 {
 		t.Fatalf("document end: cursor %+v, viewport %+v", tb.Buf.Cur, p.Viewport)
 	}
-	a.HandleMouse(a.locate(l.rightX+l.rightW-1, l.editY, core.Mouse{Action: core.MousePress, Button: core.MouseWheelUp}))
+	a.HandleMouse(a.locate(l.rightX+l.rightW-1, l.editY, input.Mouse{Action: input.MousePress, Button: input.MouseWheelUp}))
 	for range 3 {
 		if p = a.core.BuildPreviewPane(tb, pw, l.editH); p.Viewport.Top != 0 {
 			t.Fatalf("stationary cursor replaced wheel position: %+v", p.Viewport)
 		}
 	}
-	a.Update(core.Key{Code: core.KeyHome, Mod: core.ModCtrl})
+	a.Update(input.Key{Code: input.KeyHome, Mod: input.ModCtrl})
 	a.core.BuildPreviewPane(tb, pw, l.editH)
-	a.Update(core.Key{Code: core.KeyEnd, Mod: core.ModCtrl})
+	a.Update(input.Key{Code: input.KeyEnd, Mod: input.ModCtrl})
 	if p = a.core.BuildPreviewPane(tb, pw, l.editH); p.Viewport.Top != 1 {
 		t.Fatalf("document end after moving again: %+v", p.Viewport)
 	}

@@ -2,11 +2,13 @@ package tui
 
 import (
 	"fmt"
-	tuicfg "github.com/mm1995tk/shijimi-editor/ui/tui/config"
 	"strings"
 	"testing"
 
+	tuicfg "github.com/mm1995tk/shijimi-editor/ui/tui/config"
+
 	"github.com/mm1995tk/shijimi-editor/core"
+	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
@@ -82,7 +84,7 @@ func cmuxEnv(t *testing.T) {
 func TestCmuxToggle(t *testing.T) {
 	cmuxEnv(t)
 	a, f := cmuxApp(t)
-	ctrlBacktick := core.Key{Code: '`', Mod: core.ModCtrl}
+	ctrlBacktick := input.Key{Code: '`', Mod: input.ModCtrl}
 	a.core.Focus = core.FocusEditor
 	a.Update(ctrlBacktick)
 	if a.showTerm || a.term.cur() != nil {
@@ -124,7 +126,7 @@ func TestCmuxCommands(t *testing.T) {
 	}
 	f.calls = nil
 	a.core.Ctx = &core.CtxPreview{Text: "ctx"}
-	a.core.HandleContextKey(core.Key{Code: KeyEnter})
+	a.core.HandleContextKey(input.Key{Code: KeyEnter})
 	if !f.has("paste --surface S2 --force -- ctx") || f.has("send-key") {
 		t.Fatalf("context must be pasted without Enter: %v", f.calls)
 	}

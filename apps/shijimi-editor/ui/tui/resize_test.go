@@ -9,6 +9,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/mm1995tk/shijimi-editor/core"
+	"github.com/mm1995tk/shijimi-editor/core/input"
 )
 
 func resizeApp(t *testing.T) *App {
@@ -28,15 +29,15 @@ func TestResizeKeys(t *testing.T) {
 	side, panel := a.layout().sideW, a.layout().panelH
 
 	a.StartResize()
-	a.core.HandleKey(core.Key{Code: KeyRight})
-	a.core.HandleKey(core.Key{Code: KeyUp})
+	a.core.HandleKey(input.Key{Code: KeyRight})
+	a.core.HandleKey(input.Key{Code: KeyUp})
 	l := a.layout()
 	if l.sideW != side+resizeStep || l.panelH != panel+resizeStep {
 		t.Fatalf("side %d->%d panel %d->%d", side, l.sideW, panel, l.panelH)
 	}
 
 	// keys do not leak to the editor while resizing, and Esc leaves the mode
-	a.core.HandleKey(core.Key{Code: KeyEsc})
+	a.core.HandleKey(input.Key{Code: KeyEsc})
 	if a.resizeMode {
 		t.Fatal("still in resize mode")
 	}
@@ -60,15 +61,15 @@ func TestResizeClamp(t *testing.T) {
 	a.showTerm = true
 	a.StartResize()
 	for range 200 {
-		a.core.HandleKey(core.Key{Code: KeyLeft})
-		a.core.HandleKey(core.Key{Code: KeyDown})
+		a.core.HandleKey(input.Key{Code: KeyLeft})
+		a.core.HandleKey(input.Key{Code: KeyDown})
 	}
 	if l := a.layout(); l.sideW != minSideW || l.panelH != 6 {
 		t.Fatalf("min: %d %d", l.sideW, l.panelH)
 	}
 	for range 200 {
-		a.core.HandleKey(core.Key{Code: KeyRight})
-		a.core.HandleKey(core.Key{Code: KeyUp})
+		a.core.HandleKey(input.Key{Code: KeyRight})
+		a.core.HandleKey(input.Key{Code: KeyUp})
 	}
 	l := a.layout()
 	if l.sideW > a.w/2 || l.panelH > a.h-8 {
@@ -107,20 +108,20 @@ func TestResizeMouseDrag(t *testing.T) {
 	a := resizeApp(t)
 	a.showTerm = true
 	l := a.layout()
-	mouse := func(act core.MouseAction, x, y int) {
-		a.HandleMouse(a.locate(x, y, core.Mouse{Action: act, Button: core.MouseLeft}))
+	mouse := func(act input.MouseAction, x, y int) {
+		a.HandleMouse(a.locate(x, y, input.Mouse{Action: act, Button: input.MouseLeft}))
 	}
 
-	mouse(core.MousePress, l.sideW, 5)
-	mouse(core.MouseMotion, 40, 5)
-	mouse(core.MouseRelease, 40, 5)
-	if a.layout().sideW != 40 || a.resizing != core.ResizeNone {
+	mouse(input.MousePress, l.sideW, 5)
+	mouse(input.MouseMotion, 40, 5)
+	mouse(input.MouseRelease, 40, 5)
+	if a.layout().sideW != 40 || a.resizing != input.ResizeNone {
 		t.Fatalf("side drag: %d", a.layout().sideW)
 	}
 
-	mouse(core.MousePress, 60, l.panelY)
-	mouse(core.MouseMotion, 60, l.panelY-5)
-	mouse(core.MouseRelease, 60, l.panelY-5)
+	mouse(input.MousePress, 60, l.panelY)
+	mouse(input.MouseMotion, 60, l.panelY-5)
+	mouse(input.MouseRelease, 60, l.panelY-5)
 	if got := a.layout().panelH; got != l.panelH+5 {
 		t.Fatalf("panel drag: %d want %d", got, l.panelH+5)
 	}
@@ -132,7 +133,7 @@ func TestResizeWithCompletionOpen(t *testing.T) {
 	a.core.Comp = &core.CompletionPopup{}
 	panel := a.layout().panelH
 	a.StartResize()
-	a.core.HandleKey(core.Key{Code: KeyUp})
+	a.core.HandleKey(input.Key{Code: KeyUp})
 	if a.layout().panelH != panel+resizeStep {
 		t.Fatalf("panel %d->%d", panel, a.layout().panelH)
 	}
@@ -140,9 +141,9 @@ func TestResizeWithCompletionOpen(t *testing.T) {
 
 func TestResizeLostRelease(t *testing.T) {
 	a := resizeApp(t)
-	a.resizing = core.ResizeSide
-	a.HandleMouse(a.locate(60, 5, core.Mouse{Action: core.MousePress, Button: core.MouseLeft}))
-	if a.resizing != core.ResizeNone {
+	a.resizing = input.ResizeSide
+	a.HandleMouse(a.locate(60, 5, input.Mouse{Action: input.MousePress, Button: input.MouseLeft}))
+	if a.resizing != input.ResizeNone {
 		t.Fatal("stale drag state kept")
 	}
 }
@@ -155,7 +156,7 @@ func TestDiffSplitResize(t *testing.T) {
 		t.Fatalf("default %d", got)
 	}
 
-	a.resizing = core.ResizeDiff
+	a.resizing = input.ResizeDiff
 	a.dragResize(l, l.rightX+30, l.editY)
 	if got := a.diffLeftWidth(w); got < 29 || got > 30 {
 		t.Fatalf("drag to 30: %d", got)
@@ -170,7 +171,7 @@ func TestDiffSplitResize(t *testing.T) {
 		t.Fatalf("right min: left %d of %d", got, w)
 	}
 
-	a.resizing = core.ResizeNone
+	a.resizing = input.ResizeNone
 	a.StartResize()
 	press(a, "=")
 	if got := a.diffLeftWidth(w); got != (w-1)/2 {
@@ -296,8 +297,8 @@ func TestResizeBorderLit(t *testing.T) {
 
 	a.StartResize()
 	l := a.layout()
-	if !a.borderLit(l, core.ResizeSide) || !a.borderLit(l, core.ResizeTerm) {
-		t.Fatalf("lit: side %v term %v", a.borderLit(l, core.ResizeSide), a.borderLit(l, core.ResizeTerm))
+	if !a.borderLit(l, input.ResizeSide) || !a.borderLit(l, input.ResizeTerm) {
+		t.Fatalf("lit: side %v term %v", a.borderLit(l, input.ResizeSide), a.borderLit(l, input.ResizeTerm))
 	}
 	if f := frame(); !strings.Contains(f, sideLit) || !strings.Contains(f, termLit) {
 		t.Fatal("the borders being moved are not lit")
@@ -309,11 +310,11 @@ func TestResizeBorderLit(t *testing.T) {
 	}
 
 	// a border dragged with the mouse is lit too
-	a.resizing = core.ResizeSide
+	a.resizing = input.ResizeSide
 	if f := frame(); !strings.Contains(f, sideLit) {
 		t.Fatal("the dragged border is not lit")
 	}
-	a.resizing = core.ResizeNone
+	a.resizing = input.ResizeNone
 }
 
 // The border between the two sides of a diff is dragged from the first row of
@@ -322,10 +323,10 @@ func TestDiffSplitBorderHit(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	l := a.layout()
 	x := l.rightX + a.dvGeom(l).LeftW
-	if got := a.resizeHit(l, x, l.editY); got != core.ResizeDiff {
+	if got := a.resizeHit(l, x, l.editY); got != input.ResizeDiff {
 		t.Fatalf("first row of the diff: %v, want ResizeDiff", got)
 	}
-	if got := a.resizeHit(l, x, l.top); got == core.ResizeDiff {
+	if got := a.resizeHit(l, x, l.top); got == input.ResizeDiff {
 		t.Fatal("the header row drags the border")
 	}
 }

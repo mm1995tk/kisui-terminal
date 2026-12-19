@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/shijimi-editor/core/config"
+	"github.com/mm1995tk/shijimi-editor/core/input"
 )
 
 // ga goes back and forth between the last two files.
@@ -31,10 +32,10 @@ func TestSwitchLastFile(t *testing.T) {
 func TestOldTabKeysGone(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
 	a.OpenFile(writeFiles(t, a.Root, "b.txt")[0])
-	for _, k := range []Key{
-		{Code: KeyPgUp, Mod: ModCtrl},
-		{Code: KeyPgDown, Mod: ModCtrl},
-		{Code: '1', Mod: ModAlt},
+	for _, k := range []input.Key{
+		{Code: input.KeyPgUp, Mod: input.ModCtrl},
+		{Code: input.KeyPgDown, Mod: input.ModCtrl},
+		{Code: '1', Mod: input.ModAlt},
 	} {
 		a.HandleKey(k)
 		if a.Active != 1 {
@@ -76,7 +77,7 @@ func TestBoundCloseKeyConfirmsUnsaved(t *testing.T) {
 	a.OpenFile(writeFiles(t, a.Root, "b.txt")[0])
 	a.CurText().Buf.Dirty = true
 	n := len(a.Tabs)
-	ctrlW := Key{Code: 'w', Mod: ModCtrl}
+	ctrlW := input.Key{Code: 'w', Mod: input.ModCtrl}
 	a.HandleKey(ctrlW)
 	if len(a.Tabs) != n || !a.confirmClose {
 		t.Fatalf("first C-w: tabs=%d confirm=%v", len(a.Tabs), a.confirmClose)

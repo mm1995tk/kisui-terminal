@@ -12,6 +12,7 @@ import (
 	"github.com/alecthomas/chroma/v2"
 	"github.com/alecthomas/chroma/v2/lexers"
 
+	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/diff"
 	"github.com/mm1995tk/shijimi-editor/core/internal/prhost"
@@ -1067,7 +1068,7 @@ func (a *Core) showFirstChange(t *Tab) {
 	a.Follow = true
 }
 
-func (a *Core) handleChangesKey(msg Key) []Effect {
+func (a *Core) handleChangesKey(msg input.Key) []Effect {
 	key := msg.String()
 	if a.InSpaceTree() {
 		return a.spaceKey(key)

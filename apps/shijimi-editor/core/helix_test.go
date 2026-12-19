@@ -5,18 +5,20 @@ import (
 	"path/filepath"
 	"testing"
 	"unicode/utf8"
+
+	"github.com/mm1995tk/shijimi-editor/core/input"
 )
 
 func keys(a *Core, ks ...string) {
 	for _, k := range ks {
-		var m Key
+		var m input.Key
 		switch k {
 		case "esc":
-			m = Key{Code: KeyEscape}
+			m = input.Key{Code: input.KeyEscape}
 		case "enter":
-			m = Key{Code: KeyEnter}
+			m = input.Key{Code: input.KeyEnter}
 		case "space":
-			m = Key{Code: KeySpace, Text: " "}
+			m = input.Key{Code: input.KeySpace, Text: " "}
 		default:
 			m = textKey(k)
 		}
@@ -25,18 +27,18 @@ func keys(a *Core, ks ...string) {
 }
 
 // textKey is a key press that types s (several runes arrive as one message).
-func textKey(s string) Key {
+func textKey(s string) input.Key {
 	r, _ := utf8.DecodeRuneInString(s)
 	if utf8.RuneCountInString(s) > 1 {
-		r = KeyExtended
+		r = input.KeyExtended
 	}
-	return Key{Code: r, Text: s}
+	return input.Key{Code: r, Text: s}
 }
 
 // altKey is Alt held with the key that types s.
-func altKey(s string) Key {
+func altKey(s string) input.Key {
 	r, _ := utf8.DecodeRuneInString(s)
-	return Key{Code: r, Mod: ModAlt}
+	return input.Key{Code: r, Mod: input.ModAlt}
 }
 
 func newCoreWithText(t *testing.T, content string) *Core {
@@ -174,7 +176,7 @@ func TestAutoCloseBracketHelixInsert(t *testing.T) {
 	if got := b.Text(); got != "{}" || b.Cur.Col != 1 {
 		t.Fatalf("text = %q cur = %v", got, b.Cur)
 	}
-	a.Update(Key{Code: KeyBackspace})
+	a.Update(input.Key{Code: input.KeyBackspace})
 	if got := b.Text(); got != "" {
 		t.Fatalf("after backspace = %q", got)
 	}

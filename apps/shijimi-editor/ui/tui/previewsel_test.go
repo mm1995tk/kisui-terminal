@@ -9,8 +9,8 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/coretest"
+	"github.com/mm1995tk/shijimi-editor/core/input"
 )
 
 // previewSelApp opens a Markdown file with its preview beside it.
@@ -30,9 +30,9 @@ func previewSelApp(t *testing.T, src string, full bool) (*App, layout) {
 }
 
 func drag(a *App, x0, y0, x1, y1 int) {
-	a.HandleMouse(a.locate(x0, y0, core.Mouse{Action: core.MousePress, Button: core.MouseLeft}))
-	a.HandleMouse(a.locate(x1, y1, core.Mouse{Action: core.MouseMotion, Button: core.MouseLeft}))
-	a.HandleMouse(a.locate(x1, y1, core.Mouse{Action: core.MouseRelease, Button: core.MouseLeft}))
+	a.HandleMouse(a.locate(x0, y0, input.Mouse{Action: input.MousePress, Button: input.MouseLeft}))
+	a.HandleMouse(a.locate(x1, y1, input.Mouse{Action: input.MouseMotion, Button: input.MouseLeft}))
+	a.HandleMouse(a.locate(x1, y1, input.Mouse{Action: input.MouseRelease, Button: input.MouseLeft}))
 }
 
 func TestPreviewDragSelectCopies(t *testing.T) {
@@ -57,7 +57,7 @@ func TestPreviewDragSelectCopies(t *testing.T) {
 		if drawn == plain || ansi.Strip(drawn) != ansi.Strip(plain) {
 			t.Fatalf("full %v: selection should change only the style of the text", full)
 		}
-		a.Update(core.Key{Code: 'l', Text: "l"})
+		a.Update(input.Key{Code: 'l', Text: "l"})
 		if a.core.PrevSel.On {
 			t.Fatal("a key press should clear the selection")
 		}
@@ -95,8 +95,8 @@ func TestPreviewClickTogglesDetails(t *testing.T) {
 		t.Fatal("details should start closed")
 	}
 	click := func() {
-		a.HandleMouse(a.locate(px+2, py, core.Mouse{Action: core.MousePress, Button: core.MouseLeft}))
-		a.HandleMouse(a.locate(px+2, py, core.Mouse{Action: core.MouseRelease, Button: core.MouseLeft}))
+		a.HandleMouse(a.locate(px+2, py, input.Mouse{Action: input.MousePress, Button: input.MouseLeft}))
+		a.HandleMouse(a.locate(px+2, py, input.Mouse{Action: input.MouseRelease, Button: input.MouseLeft}))
 		a.render()
 	}
 	click()
@@ -115,8 +115,8 @@ func TestPreviewClickTogglesDetails(t *testing.T) {
 func TestClosingPreviewForgetsOpenedDetails(t *testing.T) {
 	a, l := previewSelApp(t, "<details>\n<summary>Title</summary>\n\nsecret\n</details>\n", true)
 	px, py := a.previewOrigin(a.core.CurText(), l)
-	a.HandleMouse(a.locate(px+2, py, core.Mouse{Action: core.MousePress, Button: core.MouseLeft}))
-	a.HandleMouse(a.locate(px+2, py, core.Mouse{Action: core.MouseRelease, Button: core.MouseLeft}))
+	a.HandleMouse(a.locate(px+2, py, input.Mouse{Action: input.MousePress, Button: input.MouseLeft}))
+	a.HandleMouse(a.locate(px+2, py, input.Mouse{Action: input.MouseRelease, Button: input.MouseLeft}))
 	a.render()
 	if !strings.Contains(ansi.Strip(a.renderFrameText()), "│ secret") {
 		t.Fatal("the click should open it")
@@ -146,8 +146,8 @@ func TestPreviewDragOnSummaryCopies(t *testing.T) {
 func TestPreviewClickBelowTextLeavesDetails(t *testing.T) {
 	a, l := previewSelApp(t, "<details>\n<summary>Title</summary>\n\nsecret\n</details>\n", true)
 	px, py := a.previewOrigin(a.core.CurText(), l)
-	a.HandleMouse(a.locate(px+2, py+5, core.Mouse{Action: core.MousePress, Button: core.MouseLeft}))
-	a.HandleMouse(a.locate(px+2, py+5, core.Mouse{Action: core.MouseRelease, Button: core.MouseLeft}))
+	a.HandleMouse(a.locate(px+2, py+5, input.Mouse{Action: input.MousePress, Button: input.MouseLeft}))
+	a.HandleMouse(a.locate(px+2, py+5, input.Mouse{Action: input.MouseRelease, Button: input.MouseLeft}))
 	a.render()
 	if strings.Contains(ansi.Strip(a.renderFrameText()), "secret") {
 		t.Fatal("a click below the text should not open the details")

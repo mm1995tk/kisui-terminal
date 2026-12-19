@@ -1,13 +1,17 @@
 package core
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/mm1995tk/shijimi-editor/core/input"
+)
 
 func TestLayoutInput(t *testing.T) {
 	a, f := newTestCore(t, t.TempDir(), "", 100, 30)
 	if !a.SideShown() {
 		t.Fatal("the test front starts with the sidebar, and the core was told")
 	}
-	a.Update(Layout{TermShown: true, ExplorerShare: 40, ResizeMode: true})
+	a.Update(input.Layout{TermShown: true, ExplorerShare: 40, ResizeMode: true})
 	if a.SideShown() || !a.TermShown() || a.ExplorerShare() != 40 || !a.InResizeMode() {
 		t.Fatalf("layout = %+v", a.layout)
 	}

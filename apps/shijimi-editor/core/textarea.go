@@ -5,6 +5,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
 )
 
@@ -107,20 +108,20 @@ func (t *TextArea) SetWidth(w int) {
 }
 
 // Update takes a Key or a Paste.
-func (t *TextArea) Update(in Input) {
+func (t *TextArea) Update(in input.Event) {
 	switch in := in.(type) {
-	case Paste:
+	case input.Paste:
 		t.InsertString(in.Content)
-	case Key:
+	case input.Key:
 		t.key(in)
-	case Mouse, Sizes, Layout:
+	case input.Mouse, input.Sizes, input.Layout:
 		// a text field takes only typing
 	}
 }
 
-func (t *TextArea) key(k Key) {
-	name := k.keystroke()
-	if k.Mod&(ModCtrl|ModAlt) == 0 && k.Text != "" {
+func (t *TextArea) key(k input.Key) {
+	name := k.Keystroke()
+	if k.Mod&(input.ModCtrl|input.ModAlt) == 0 && k.Text != "" {
 		t.InsertString(k.Text)
 		t.want = -1
 		return

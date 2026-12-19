@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/mm1995tk/shijimi-editor/core/input"
 )
 
 func writeFiles(t *testing.T, dir string, names ...string) []string {
@@ -53,7 +55,7 @@ func TestTransientTabKeptByEditOrOpen(t *testing.T) {
 	a.openTransient(ps[0])
 	a.Focus = FocusEditor
 	a.Mode = ModeInsert
-	a.Update(Key{Code: 'x', Text: "x"})
+	a.Update(input.Key{Code: 'x', Text: "x"})
 	if a.Tabs[1].Transient {
 		t.Fatal("an edit did not keep the tab")
 	}

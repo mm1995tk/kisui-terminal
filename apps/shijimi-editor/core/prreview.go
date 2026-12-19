@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/diff"
 	"github.com/mm1995tk/shijimi-editor/core/internal/markdown"
@@ -655,7 +656,7 @@ func (a *Core) cardHint(c *PrCard) msg.Msg {
 // handleCardKey handles a key while a card is open: a key of its table
 // (AreaCard), or another key, which closes the card and goes on to whatever
 // has the focus (handled is false).
-func (a *Core) handleCardKey(in Key) ([]Effect, bool) {
+func (a *Core) handleCardKey(in input.Key) ([]Effect, bool) {
 	if effs, handled := a.areaKey(AreaCard, in.String()); handled {
 		return effs, true
 	}
@@ -855,7 +856,7 @@ func (a *Core) Compose(title msg.Msg, initial string, orig []string, onSubmit fu
 }
 
 // HandleComposerKey handles a key press in the review comment editor.
-func (a *Core) HandleComposerKey(in Key) []Effect {
+func (a *Core) HandleComposerKey(in input.Key) []Effect {
 	c := a.Composer
 	switch in.String() {
 	case "esc":

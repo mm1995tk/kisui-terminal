@@ -8,6 +8,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core"
+	"github.com/mm1995tk/shijimi-editor/core/input"
 )
 
 // The base and the head commit of a pull request number their lines apart,
@@ -137,7 +138,7 @@ func TestMarkerClickPerSide(t *testing.T) {
 	dv := a.core.DiffFor(tb)
 	press := func(x, y int) {
 		a.core.Card = nil
-		a.HandleMouse(a.locate(x, y, core.Mouse{Action: core.MousePress, Button: core.MouseLeft}))
+		a.HandleMouse(a.locate(x, y, input.Mouse{Action: input.MousePress, Button: input.MouseLeft}))
 	}
 	rowY := func(idx []int, line int) int { return g.Top + idx[line-1] - dv.Start(tb.Buf.ScrollRow) }
 	for line, id := range map[int]string{10: "L10", 8: "L8"} {
@@ -237,12 +238,12 @@ func TestCommentFromLeftSide(t *testing.T) {
 	}
 	// a suggestion replaces lines of the file: none on the base, and not
 	// one made of line 10 of the file
-	a.core.HandleComposerKey(core.Key{Code: 's', Mod: core.ModCtrl})
+	a.core.HandleComposerKey(input.Key{Code: 's', Mod: input.ModCtrl})
 	if v := a.core.Composer.Ta.Value(); v != "" {
 		t.Errorf("suggestion block on a line of the base: %q", v)
 	}
 	a.core.Composer.Ta.SetValue("なぜ消しますか")
-	a.core.HandleComposerKey(core.Key{Code: KeyEnter, Mod: core.ModCtrl})
+	a.core.HandleComposerKey(input.Key{Code: KeyEnter, Mod: input.ModCtrl})
 	if a.core.Composer != nil || len(a.core.Gd.Rv.Pending) != 1 {
 		t.Fatal("comment not added")
 	}
@@ -277,7 +278,7 @@ func TestCommentFromLeftSide(t *testing.T) {
 		t.Fatalf("no editor for a range: %s", a.core.Msg)
 	}
 	a.core.Composer.Ta.SetValue("range")
-	a.core.HandleComposerKey(core.Key{Code: KeyEnter, Mod: core.ModCtrl})
+	a.core.HandleComposerKey(input.Key{Code: KeyEnter, Mod: input.ModCtrl})
 	if n := len(a.core.Gd.Rv.Pending); n != 2 || a.core.Gd.Rv.Pending[1].Lines != core.PrLineRange(core.PrBase, 9, 11) {
 		t.Errorf("pending = %d, last on %+v", n, a.core.Gd.Rv.Pending[n-1].Lines)
 	}

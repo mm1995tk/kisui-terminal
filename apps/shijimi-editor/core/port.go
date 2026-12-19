@@ -2,6 +2,7 @@ package core
 
 import (
 	"github.com/mm1995tk/shijimi-editor/core/config"
+	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
@@ -39,7 +40,7 @@ type PanesPort interface {
 	ShowSide(on bool)
 	ShowTerm(on bool)
 	// DragBorder starts a drag of the border r with the pointer.
-	DragBorder(r ResizeTarget)
+	DragBorder(r input.ResizeTarget)
 	// StartResize starts moving the borders with the keys; ResizeKey takes the
 	// keys while Layout.ResizeMode is on; ResetPanes puts the borders back.
 	// The UI answers with a Layout.
@@ -55,7 +56,7 @@ type TerminalPort interface {
 	// start it shows why and closes the panel.
 	TermFocus(on bool)
 	// TermKey sends a key press to the shell of the terminal panel.
-	TermKey(k Key)
+	TermKey(k input.Key)
 	// TermToggle shows the terminal and gives it the keys, or hides it when it
 	// is shown. The core calls it only for a UI whose terminal is a pane outside
 	// its own panels (Layout.TermInPane), which keeps that state itself; for the
@@ -98,26 +99,26 @@ type DisplayPort interface {
 // nopPort is the Port of a core whose UI has not set one: it does nothing.
 type nopPort struct{}
 
-func (nopPort) WriteClipboard(string)     {}
-func (nopPort) OpenURL(string)            {}
-func (nopPort) Exit()                     {}
-func (nopPort) ShowSide(bool)             {}
-func (nopPort) ShowTerm(bool)             {}
-func (nopPort) DragBorder(ResizeTarget)   {}
-func (nopPort) StartResize()              {}
-func (nopPort) ResizeKey(string)          {}
-func (nopPort) ResetPanes()               {}
-func (nopPort) TermFocus(bool)            {}
-func (nopPort) TermToggle()               {}
-func (nopPort) TermKey(Key)               {}
-func (nopPort) TermRun(string)            {}
-func (nopPort) TermPaste(string)          {}
-func (nopPort) TermClose()                {}
-func (nopPort) ImageClosed(uint32)        {}
-func (nopPort) SetPalette(*Theme)         {}
-func (nopPort) Text(m msg.Msg) string     { return m.String() }
-func (nopPort) ConfigRead(*config.Config) {}
-func (nopPort) SelectionCopied()          {}
+func (nopPort) WriteClipboard(string)         {}
+func (nopPort) OpenURL(string)                {}
+func (nopPort) Exit()                         {}
+func (nopPort) ShowSide(bool)                 {}
+func (nopPort) ShowTerm(bool)                 {}
+func (nopPort) DragBorder(input.ResizeTarget) {}
+func (nopPort) StartResize()                  {}
+func (nopPort) ResizeKey(string)              {}
+func (nopPort) ResetPanes()                   {}
+func (nopPort) TermFocus(bool)                {}
+func (nopPort) TermToggle()                   {}
+func (nopPort) TermKey(input.Key)             {}
+func (nopPort) TermRun(string)                {}
+func (nopPort) TermPaste(string)              {}
+func (nopPort) TermClose()                    {}
+func (nopPort) ImageClosed(uint32)            {}
+func (nopPort) SetPalette(*Theme)             {}
+func (nopPort) Text(m msg.Msg) string         { return m.String() }
+func (nopPort) ConfigRead(*config.Config)     {}
+func (nopPort) SelectionCopied()              {}
 
 // portOrNop is p, or a Port that does nothing when p is nil.
 func portOrNop(p Port) Port {

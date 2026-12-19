@@ -13,6 +13,7 @@ import (
 
 	"github.com/gorilla/websocket"
 
+	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/ide"
 	"github.com/mm1995tk/shijimi-editor/core/internal/lsp"
@@ -107,7 +108,7 @@ func TestIDEOpenDiffAccept(t *testing.T) {
 	if done || a.props.Len() != 1 {
 		t.Fatalf("done=%v props=%d", done, a.props.Len())
 	}
-	a.Update(Key{Code: KeyEnter})
+	a.Update(input.Key{Code: input.KeyEnter})
 	r := <-ch
 	if len(r.Content) != 2 || r.Content[0].Text != "FILE_SAVED" || r.Content[1].Text != "one\n2\nthree\n" {
 		t.Fatalf("reply = %+v", r)
@@ -124,7 +125,7 @@ func TestIDEOpenDiffRejectAndNewFile(t *testing.T) {
 	a, f := ideApp(t)
 	args := map[string]any{"old_file_path": f, "new_file_path": f, "new_file_contents": "zzz\n", "tab_name": "edit"}
 	ch, _, _ := ideCallRaw(a, "openDiff", args)
-	a.Update(Key{Code: KeyEscape})
+	a.Update(input.Key{Code: input.KeyEscape})
 	r := <-ch
 	if r.Content[0].Text != "DIFF_REJECTED" || r.Content[1].Text != "edit" {
 		t.Fatalf("reply = %+v", r)
@@ -238,7 +239,7 @@ func TestCompletionGoesWhenOpenFileMovesTheCursor(t *testing.T) {
 		t.Error("the popup of the old word is still drawn")
 	}
 	n := len(tb.Buf.Lines)
-	a.Update(Key{Code: KeyEnter})
+	a.Update(input.Key{Code: input.KeyEnter})
 	if len(tb.Buf.Lines) != n+1 || a.Comp != nil {
 		t.Errorf("lines %d -> %d (want a new line from Enter), comp=%v", n, len(tb.Buf.Lines), a.Comp)
 	}

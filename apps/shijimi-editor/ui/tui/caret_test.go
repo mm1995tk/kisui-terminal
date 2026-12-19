@@ -7,6 +7,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core"
+	"github.com/mm1995tk/shijimi-editor/core/input"
 )
 
 func TestCaretFollowsTyping(t *testing.T) {
@@ -109,7 +110,7 @@ func TestInputCaretScrolledRepeats(t *testing.T) {
 			ti.Update(textKey(string(r)))
 		}
 		for range c.left {
-			ti.Update(core.Key{Code: KeyLeft})
+			ti.Update(input.Key{Code: KeyLeft})
 		}
 		if got := ti.Caret(); got != c.want {
 			t.Errorf("%q width %d left %d: caret = %d, want %d", c.value, c.width, c.left, got, c.want)

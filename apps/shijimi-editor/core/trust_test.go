@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/mm1995tk/shijimi-editor/core/config"
+	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/core/internal/trust"
 )
 
@@ -564,7 +565,7 @@ func TestPasteWhileAskedDoesNothing(t *testing.T) {
 	a.TrustAsk = nil
 	keys(a, "i")
 	a.TrustAsk = q
-	a.HandlePaste(Paste{Content: "x"})
+	a.HandlePaste(input.Paste{Content: "x"})
 	if got := a.CurText().Buf.Text(); got != "a\n" {
 		t.Fatalf("buffer = %q", got)
 	}

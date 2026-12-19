@@ -3,12 +3,13 @@ package core
 import (
 	"strings"
 
+	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
 // HandlePaste sends a bracketed paste to whatever has the keyboard, the same
 // way HandleKey routes keys. Overlays that take no text ignore it.
-func (a *Core) HandlePaste(in Paste) []Effect {
+func (a *Core) HandlePaste(in input.Paste) []Effect {
 	if a.TrustAsk != nil {
 		// nothing happens until the question is answered (handleTrustKey)
 		return nil
@@ -59,8 +60,8 @@ func (a *Core) HandlePaste(in Paste) []Effect {
 
 // Typed returns the text a key press types, or "" for keys that type nothing
 // (named keys and Ctrl/Alt combinations).
-func Typed(msg Key) string {
-	if msg.Mod.Has(ModCtrl) || msg.Mod.Has(ModAlt) {
+func Typed(msg input.Key) string {
+	if msg.Mod.Has(input.ModCtrl) || msg.Mod.Has(input.ModAlt) {
 		return ""
 	}
 	return msg.Text
@@ -68,8 +69,8 @@ func Typed(msg Key) string {
 
 // lineInputUpdate passes a key or a paste to a one-line field. Ctrl+V pastes
 // from the clipboard (the field itself does not read it).
-func (a *Core) lineInputUpdate(l *InputField, in Input) {
-	if k, ok := in.(Key); ok && k.String() == "ctrl+v" {
+func (a *Core) lineInputUpdate(l *InputField, in input.Event) {
+	if k, ok := in.(input.Key); ok && k.String() == "ctrl+v" {
 		if l.Focused() {
 			l.Insert(a.pasteText())
 		}

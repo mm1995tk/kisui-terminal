@@ -6,12 +6,13 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/mm1995tk/shijimi-editor/core"
+	"github.com/mm1995tk/shijimi-editor/core/input"
 )
 
 // This file is the only place bubbletea's input types are read or built. fromTea
 // turns the messages Update gets (tea.KeyPressMsg, tea.PasteMsg, tea.MouseMsg,
 // tea.KeyReleaseMsg, tea.KeyboardEnhancementsMsg, tea.WindowSizeMsg) into Input
-// or the KeyReleased and ReleasesReported notices. It also turns an Input back into a tea.Msg for
+// or the KeyReleased and ReleasesReported notices. It also turns an input.Event back into a tea.Msg for
 // the bubbles widget that still takes one (the review composer's textarea; P10h
 // removes it).
 
@@ -50,18 +51,18 @@ const (
 )
 
 var modPairs = [...]struct {
-	in  core.Mod
+	in  input.Mod
 	tea tea.KeyMod
 }{
-	{core.ModShift, tea.ModShift},
-	{core.ModAlt, tea.ModAlt},
-	{core.ModCtrl, tea.ModCtrl},
-	{core.ModMeta, tea.ModMeta},
-	{core.ModHyper, tea.ModHyper},
-	{core.ModSuper, tea.ModSuper},
+	{input.ModShift, tea.ModShift},
+	{input.ModAlt, tea.ModAlt},
+	{input.ModCtrl, tea.ModCtrl},
+	{input.ModMeta, tea.ModMeta},
+	{input.ModHyper, tea.ModHyper},
+	{input.ModSuper, tea.ModSuper},
 }
 
-func modFromTea(m tea.KeyMod) (r core.Mod) {
+func modFromTea(m tea.KeyMod) (r input.Mod) {
 	for _, p := range modPairs {
 		if m.Contains(p.tea) {
 			r |= p.in
@@ -70,7 +71,7 @@ func modFromTea(m tea.KeyMod) (r core.Mod) {
 	return r
 }
 
-func modToTea(m core.Mod) (r tea.KeyMod) {
+func modToTea(m input.Mod) (r tea.KeyMod) {
 	for _, p := range modPairs {
 		if m.Has(p.in) {
 			r |= p.tea
@@ -79,14 +80,14 @@ func modToTea(m core.Mod) (r tea.KeyMod) {
 	return r
 }
 
-func keyFromTea(m tea.KeyPressMsg) core.Key {
-	return core.Key{
+func keyFromTea(m tea.KeyPressMsg) input.Key {
+	return input.Key{
 		Code: m.Code, ShiftedCode: m.ShiftedCode, BaseCode: m.BaseCode,
 		Text: m.Text, Mod: modFromTea(m.Mod), Repeat: m.IsRepeat,
 	}
 }
 
-func keyToTea(k core.Key) tea.KeyPressMsg {
+func keyToTea(k input.Key) tea.KeyPressMsg {
 	return tea.KeyPressMsg{
 		Code: k.Code, ShiftedCode: k.ShiftedCode, BaseCode: k.BaseCode,
 		Text: k.Text, Mod: modToTea(k.Mod), IsRepeat: k.Repeat,
@@ -96,29 +97,29 @@ func keyToTea(k core.Key) tea.KeyPressMsg {
 // keyReleaseFromTea is the key of a release message. Whether the terminal reports
 // releases reaches the core as the core.ReleasesReported Input; a release itself
 // is carried by core.KeyReleased.
-func keyReleaseFromTea(m tea.KeyReleaseMsg) core.Key {
+func keyReleaseFromTea(m tea.KeyReleaseMsg) input.Key {
 	return keyFromTea(tea.KeyPressMsg(m))
 }
 
-func pasteFromTea(m tea.PasteMsg) core.Paste { return core.Paste{Content: m.Content} }
+func pasteFromTea(m tea.PasteMsg) input.Paste { return input.Paste{Content: m.Content} }
 
-var buttonFromTea = map[tea.MouseButton]core.MouseButton{
-	tea.MouseNone:       core.MouseNone,
-	tea.MouseLeft:       core.MouseLeft,
-	tea.MouseMiddle:     core.MouseMiddle,
-	tea.MouseRight:      core.MouseRight,
-	tea.MouseWheelUp:    core.MouseWheelUp,
-	tea.MouseWheelDown:  core.MouseWheelDown,
-	tea.MouseWheelLeft:  core.MouseWheelLeft,
-	tea.MouseWheelRight: core.MouseWheelRight,
+var buttonFromTea = map[tea.MouseButton]input.MouseButton{
+	tea.MouseNone:       input.MouseNone,
+	tea.MouseLeft:       input.MouseLeft,
+	tea.MouseMiddle:     input.MouseMiddle,
+	tea.MouseRight:      input.MouseRight,
+	tea.MouseWheelUp:    input.MouseWheelUp,
+	tea.MouseWheelDown:  input.MouseWheelDown,
+	tea.MouseWheelLeft:  input.MouseWheelLeft,
+	tea.MouseWheelRight: input.MouseWheelRight,
 }
 
 // mouseFromTea builds the Mouse for a tea mouse message. The hit test (which
 // region the cell is in, and where inside it) is the TUI's, so it happens here.
-func (a *App) mouseFromTea(msg tea.MouseMsg) core.Mouse {
+func (a *App) mouseFromTea(msg tea.MouseMsg) input.Mouse {
 	m := msg.Mouse()
-	e := core.Mouse{
-		Button: core.MouseOther,
+	e := input.Mouse{
+		Button: input.MouseOther,
 		Shift:  m.Mod.Contains(tea.ModShift),
 		Alt:    m.Mod.Contains(tea.ModAlt),
 		Ctrl:   m.Mod.Contains(tea.ModCtrl),
@@ -128,11 +129,11 @@ func (a *App) mouseFromTea(msg tea.MouseMsg) core.Mouse {
 	}
 	switch msg.(type) {
 	case tea.MouseReleaseMsg:
-		e.Action = core.MouseRelease
+		e.Action = input.MouseRelease
 	case tea.MouseMotionMsg:
-		e.Action = core.MouseMotion
+		e.Action = input.MouseMotion
 	}
-	if e.Action == core.MousePress && e.Button == core.MouseLeft {
+	if e.Action == input.MousePress && e.Button == input.MouseLeft {
 		e.Clicks = a.clicks(m.X, m.Y)
 	}
 	return a.locate(m.X, m.Y, e)
@@ -145,10 +146,10 @@ func (a *App) mouseFromTea(msg tea.MouseMsg) core.Mouse {
 // in (as a browser does with setPointerCapture): the drag and the release keep
 // that Region, and Row and Col go on counting from its corner, so they may be
 // negative or past its edge. A GUI sends its events the same way.
-func (a *App) locate(x, y int, m core.Mouse) core.Mouse {
+func (a *App) locate(x, y int, m input.Mouse) input.Mouse {
 	l := a.layout()
 	button := m.Button.IsButton()
-	if m.Action == core.MouseMotion {
+	if m.Action == input.MouseMotion {
 		switch {
 		case button:
 			a.dragButton = true
@@ -160,15 +161,15 @@ func (a *App) locate(x, y int, m core.Mouse) core.Mouse {
 		}
 	}
 	switch {
-	case m.Action == core.MousePress && button:
+	case m.Action == input.MousePress && button:
 		// capture starts
 		m.Region, m.Row, m.Col = a.hitTest(l, x, y)
 		a.capture = m.Region
-	case m.Action != core.MousePress && a.capture != core.RegionNone && (m.Action == core.MouseRelease || m.Button != core.MouseNone || a.pointerHeld()):
+	case m.Action != input.MousePress && a.capture != input.RegionNone && (m.Action == input.MouseRelease || m.Button != input.MouseNone || a.pointerHeld()):
 		x0, y0 := a.regionOrigin(l, a.capture)
 		m.Region, m.Row, m.Col = a.capture, y-y0, x-x0
-		if m.Action == core.MouseRelease { // capture ends
-			a.capture = core.RegionNone
+		if m.Action == input.MouseRelease { // capture ends
+			a.capture = input.RegionNone
 		}
 	default:
 		m.Region, m.Row, m.Col = a.hitTest(l, x, y)
@@ -179,44 +180,44 @@ func (a *App) locate(x, y int, m core.Mouse) core.Mouse {
 // pointerHeld reports whether something is being dragged, for the terminals
 // that report a drag as motion with no button.
 func (a *App) pointerHeld() bool {
-	return a.resizing != core.ResizeNone || a.core.IsDragging() || a.term.sel.dragging || a.hsel.dragging || a.term.grab || a.core.PreviewDragging()
+	return a.resizing != input.ResizeNone || a.core.IsDragging() || a.term.sel.dragging || a.hsel.dragging || a.term.grab || a.core.PreviewDragging()
 }
 
 // regionOrigin is the screen cell that is row 0, column 0 of a region.
-func (a *App) regionOrigin(l layout, r core.Region) (x, y int) {
+func (a *App) regionOrigin(l layout, r input.Region) (x, y int) {
 	switch r {
-	case core.RegionExplorer:
+	case input.RegionExplorer:
 		return 0, l.top
-	case core.RegionTerminal:
+	case input.RegionTerminal:
 		return l.fullX, l.panelY + 2
-	case core.RegionOther:
+	case input.RegionOther:
 		return l.otherX, l.top
-	case core.RegionEditor:
+	case input.RegionEditor:
 		return l.rightX, l.top
-	case core.RegionNone:
+	case input.RegionNone:
 		// handled after the switch
 	}
 	return 0, 0
 }
 
 // hitTest says which part of the screen a cell is in, and where inside it.
-func (a *App) hitTest(l layout, x, y int) (core.Region, int, int) {
+func (a *App) hitTest(l layout, x, y int) (input.Region, int, int) {
 	switch {
 	case y < l.top || y >= l.top+l.bodyH:
-		return core.RegionNone, y, x
+		return input.RegionNone, y, x
 	case a.core.SideVisible() && x < l.sideW:
-		return core.RegionExplorer, y - l.top, x
+		return input.RegionExplorer, y - l.top, x
 	case a.showTerm && y >= l.panelY:
-		return core.RegionTerminal, y - l.panelY - 2, x - l.fullX // row 0 is the first body line, under the frame and title
+		return input.RegionTerminal, y - l.panelY - 2, x - l.fullX // row 0 is the first body line, under the frame and title
 	case l.inOtherPane(x, y):
-		return core.RegionOther, y - l.top, x - l.otherX
+		return input.RegionOther, y - l.top, x - l.otherX
 	case x >= l.rightX && x < l.rightX+l.rightW:
-		return core.RegionEditor, y - l.top, x - l.rightX // the title row is row 0
+		return input.RegionEditor, y - l.top, x - l.rightX // the title row is row 0
 	}
-	return core.RegionNone, y, x
+	return input.RegionNone, y, x
 }
 
-// fromTea is the one place Update's tea.Msg becomes an Input or an Event. What
+// fromTea is the one place Update's tea.Msg becomes an input.Event or a core.Event. What
 // is not a bubbletea input message (the Events and the terminal panel's own
 // messages) passes through as it is.
 func (a *App) fromTea(msg tea.Msg) any {
@@ -260,7 +261,7 @@ func (a *App) clicks(x, y int) int {
 
 // screenCell is the cell on the whole screen that a Mouse is over: the inverse
 // of locate. Popups and borders hang from screen cells, which only the TUI has.
-func (a *App) screenCell(l layout, m core.Mouse) (x, y int) {
+func (a *App) screenCell(l layout, m input.Mouse) (x, y int) {
 	x0, y0 := a.regionOrigin(l, m.Region)
 	return x0 + m.Col, y0 + m.Row
 }

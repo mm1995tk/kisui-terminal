@@ -12,6 +12,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core"
+	"github.com/mm1995tk/shijimi-editor/core/input"
 )
 
 func TestHScrollKeysAndBounds(t *testing.T) {
@@ -44,19 +45,19 @@ func TestHScrollWheelAndAltPgDn(t *testing.T) {
 	a := newTestApp(t, strings.Repeat("x", 300)+"\n")
 	b := a.core.CurText().Buf
 	l := a.layout()
-	a.HandleMouse(a.locate(l.rightX+10, l.editY+1, core.Mouse{Action: core.MousePress, Button: core.MouseWheelRight}))
+	a.HandleMouse(a.locate(l.rightX+10, l.editY+1, input.Mouse{Action: input.MousePress, Button: input.MouseWheelRight}))
 	if b.ScrollCol != core.HscrollWheel {
 		t.Fatalf("wheel right -> %d", b.ScrollCol)
 	}
-	a.HandleMouse(a.locate(l.rightX+10, l.editY+1, core.Mouse{Action: core.MousePress, Button: core.MouseWheelDown, Shift: true}))
+	a.HandleMouse(a.locate(l.rightX+10, l.editY+1, input.Mouse{Action: input.MousePress, Button: input.MouseWheelDown, Shift: true}))
 	if b.ScrollCol != 2*core.HscrollWheel {
 		t.Fatalf("shift+wheel down -> %d", b.ScrollCol)
 	}
-	a.HandleMouse(a.locate(l.rightX+10, l.editY+1, core.Mouse{Action: core.MousePress, Button: core.MouseWheelLeft}))
+	a.HandleMouse(a.locate(l.rightX+10, l.editY+1, input.Mouse{Action: input.MousePress, Button: input.MouseWheelLeft}))
 	if b.ScrollCol != core.HscrollWheel || b.ScrollRow != 0 {
 		t.Fatalf("wheel left -> col %d row %d", b.ScrollCol, b.ScrollRow)
 	}
-	a.Update(core.Key{Code: KeyPgDown, Mod: core.ModAlt})
+	a.Update(input.Key{Code: KeyPgDown, Mod: input.ModAlt})
 	if b.ScrollCol <= core.HscrollWheel {
 		t.Fatalf("alt+pgdn -> %d", b.ScrollCol)
 	}
@@ -84,7 +85,7 @@ func TestHScrollShiftWheelOutsideTextStaysVertical(t *testing.T) {
 	a := mustNew(dir, filepath.Join(dir, "f00.txt"))
 	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 	l := a.layout()
-	a.HandleMouse(a.locate(2, l.editY+2, core.Mouse{Action: core.MousePress, Button: core.MouseWheelDown, Shift: true}))
+	a.HandleMouse(a.locate(2, l.editY+2, input.Mouse{Action: input.MousePress, Button: input.MouseWheelDown, Shift: true}))
 	if a.core.Explorer.Scroll == 0 {
 		t.Fatalf("Shift+wheel over the explorer did not scroll it")
 	}

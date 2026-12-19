@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/mm1995tk/shijimi-editor/core/config"
+	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/prhost"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
@@ -142,7 +143,7 @@ func (a *Core) closeCmdline() {
 	a.cmdInput.Blur()
 }
 
-func (a *Core) handleCmdlineKey(msg Key) []Effect {
+func (a *Core) handleCmdlineKey(msg input.Key) []Effect {
 	switch msg.String() {
 	case "esc", "ctrl+c":
 		a.closeCmdline()
@@ -179,7 +180,7 @@ func (a *Core) handleCmdlineKey(msg Key) []Effect {
 }
 
 // cmdlineInput passes a key or a paste to the command line.
-func (a *Core) cmdlineInput(msg Input) []Effect {
+func (a *Core) cmdlineInput(msg input.Event) []Effect {
 	a.lineInputUpdate(&a.cmdInput, msg)
 	return nil
 }

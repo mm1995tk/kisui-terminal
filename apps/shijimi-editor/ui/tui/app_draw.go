@@ -10,6 +10,7 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/cells"
+	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
 )
@@ -98,7 +99,7 @@ func (a *App) renderText(t *core.Tab, l layout, focused bool) []string {
 		return edit
 	}
 	prev := a.previewLines(t, a.previewAreaW(t, l), l.editH)
-	sep := a.separator(l, core.ResizePreview)
+	sep := a.separator(l, input.ResizePreview)
 	for i := range edit {
 		edit[i] += sep + prev[i]
 	}
@@ -133,7 +134,7 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 	t := a.core.Cur()
 	if a.showTerm {
 		panel := a.term.render(l.fullW, l.panelH, a.core.FocusIn(core.FocusTerminal))
-		if len(panel) > 0 && a.borderLit(l, core.ResizeTerm) {
+		if len(panel) > 0 && a.borderLit(l, input.ResizeTerm) {
 			panel[0] = stPanelBordLit.Render(strings.Repeat("─", l.fullW))
 		}
 		right = append(right, panel...)
@@ -150,10 +151,10 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 			side = drawExplorer(a.core.Explorer, activePath, l.sideW, a.core.ExplorerH(), a.core.FocusIn(core.FocusExplorer))
 		}
 		if a.core.ChangesListShown() {
-			side = append(side, drawChanges(a.core.ChangesOf(l.bodyH-a.core.ExplorerH()), l.sideW, l.bodyH-a.core.ExplorerH(), a.core.FocusIn(core.FocusChanges), a.borderLit(l, core.ResizeExplorer))...)
+			side = append(side, drawChanges(a.core.ChangesOf(l.bodyH-a.core.ExplorerH()), l.sideW, l.bodyH-a.core.ExplorerH(), a.core.FocusIn(core.FocusChanges), a.borderLit(l, input.ResizeExplorer))...)
 		}
 	}
-	sideSep := a.separator(l, core.ResizeSide)
+	sideSep := a.separator(l, input.ResizeSide)
 	for i := range rows {
 		var sb strings.Builder
 		if a.core.SideVisible() {

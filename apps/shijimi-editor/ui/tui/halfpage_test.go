@@ -8,6 +8,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core"
+	"github.com/mm1995tk/shijimi-editor/core/input"
 )
 
 func TestHalfPageCentersCursorWithoutKeyReleases(t *testing.T) {
@@ -15,7 +16,7 @@ func TestHalfPageCentersCursorWithoutKeyReleases(t *testing.T) {
 	b := a.core.CurText().Buf
 	keys(a, "1", "0", "0", "g")
 	mid := a.layout().editH / 2
-	for _, k := range []core.Key{ctrlD, ctrlD, ctrlU} {
+	for _, k := range []input.Key{ctrlD, ctrlD, ctrlU} {
 		row := b.Cur.Row
 		a.Update(k)
 		a.render()

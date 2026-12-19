@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/prhost"
 	"github.com/mm1995tk/shijimi-editor/core/internal/prline"
@@ -149,7 +150,7 @@ func TestCardKeys(t *testing.T) {
 	a.Gd.Rv.Threads = []*prhost.Thread{th}
 	a.Card = &PrCard{Thread: th, Path: "a.txt"}
 	a.CurText().Buf.Cur = buffer.Pos{}
-	a.HandleKey(Key{Code: KeyEnter})
+	a.HandleKey(input.Key{Code: input.KeyEnter})
 	if a.Card != nil || a.CurText().Buf.Cur.Row != 9 {
 		t.Errorf("Enter: card=%v row=%d", a.Card != nil, a.CurText().Buf.Cur.Row)
 	}
@@ -158,11 +159,11 @@ func TestCardKeys(t *testing.T) {
 	if a.Composer == nil || !strings.HasPrefix(tt(a.Composer.Title), "rv.replylabel") {
 		t.Fatal("r did not open a reply")
 	}
-	a.HandleKey(Key{Code: KeyEsc})
+	a.HandleKey(input.Key{Code: input.KeyEsc})
 	if a.Composer != nil {
 		t.Error("Esc did not close the editor")
 	}
-	a.HandleKey(Key{Code: KeyEsc})
+	a.HandleKey(input.Key{Code: input.KeyEsc})
 	if a.Card != nil {
 		t.Error("Esc did not close the card")
 	}
@@ -211,11 +212,11 @@ func TestSubmitNeedsSomething(t *testing.T) {
 	if a.Composer == nil {
 		t.Fatal("no editor for the review body")
 	}
-	if cmd := a.HandleComposerKey(Key{Code: KeyEnter, Mod: ModCtrl}); cmd != nil || !a.MsgErr {
+	if cmd := a.HandleComposerKey(input.Key{Code: input.KeyEnter, Mod: input.ModCtrl}); cmd != nil || !a.MsgErr {
 		t.Error("empty comment-only review was sent")
 	}
 	a.ReviewKey("A")
-	if cmd := a.HandleComposerKey(Key{Code: KeyEnter, Mod: ModCtrl}); cmd == nil {
+	if cmd := a.HandleComposerKey(input.Key{Code: input.KeyEnter, Mod: input.ModCtrl}); cmd == nil {
 		t.Error("approval without a body was not sent")
 	}
 }
@@ -300,7 +301,7 @@ func TestEnterOnBaseSideThreadDoesNotMove(t *testing.T) {
 	th := &prhost.Thread{ID: "T", Path: "a.txt", Lines: prline.Line(prline.Base, 15), Comments: []prhost.Comment{{Body: "x"}}}
 	a.Card = &PrCard{Thread: th, Path: "a.txt"}
 	a.CurText().Buf.Cur = buffer.Pos{Row: 2}
-	a.HandleKey(Key{Code: KeyEnter})
+	a.HandleKey(input.Key{Code: input.KeyEnter})
 	if a.CurText().Buf.Cur.Row != 2 {
 		t.Errorf("moved to %d", a.CurText().Buf.Cur.Row)
 	}

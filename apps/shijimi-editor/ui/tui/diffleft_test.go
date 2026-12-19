@@ -8,6 +8,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core"
+	"github.com/mm1995tk/shijimi-editor/core/input"
 )
 
 // leftDiffApp is gitDiffApp with a.txt (HEAD "a b c d e", working tree
@@ -109,7 +110,7 @@ func TestLeftSideMouse(t *testing.T) {
 	// the display row of the base line "b" (index 1)
 	y := g.Top + dv.OldIdx[1] - dv.Start(a.core.CurText().Buf.ScrollRow)
 	press := func(x, y int) {
-		a.HandleMouse(a.locate(x, y, core.Mouse{Action: core.MousePress, Button: core.MouseLeft}))
+		a.HandleMouse(a.locate(x, y, input.Mouse{Action: input.MousePress, Button: input.MouseLeft}))
 	}
 	press(l.rightX+core.GutterWidthFor(len(dv.OldIdx)), y)
 	lt := a.core.DiffLeft(a.core.CurText())
@@ -120,8 +121,8 @@ func TestLeftSideMouse(t *testing.T) {
 		t.Errorf("the left cursor is on row %d, want 1", got)
 	}
 	// drag to the next line selects across the two
-	a.HandleMouse(a.locate(l.rightX+core.GutterWidthFor(len(dv.OldIdx))+1, y+1, core.Mouse{Action: core.MouseMotion, Button: core.MouseLeft}))
-	a.HandleMouse(a.locate(l.rightX+core.GutterWidthFor(len(dv.OldIdx))+1, y+1, core.Mouse{Action: core.MouseRelease, Button: core.MouseLeft}))
+	a.HandleMouse(a.locate(l.rightX+core.GutterWidthFor(len(dv.OldIdx))+1, y+1, input.Mouse{Action: input.MouseMotion, Button: input.MouseLeft}))
+	a.HandleMouse(a.locate(l.rightX+core.GutterWidthFor(len(dv.OldIdx))+1, y+1, input.Mouse{Action: input.MouseRelease, Button: input.MouseLeft}))
 	if got := lt.Buf.SelectedText(); got == "" {
 		t.Errorf("dragging on the left selected nothing (cursor %v)", lt.Buf.Cur)
 	}
@@ -198,8 +199,8 @@ func TestDoubleClickSelectsWordOnBothSides(t *testing.T) {
 	dv := a.core.DiffFor(a.core.CurText())
 	right := a.core.CurText()
 	press := func(x, y, clicks int) {
-		a.HandleMouse(a.locate(x, y, core.Mouse{Action: core.MousePress, Button: core.MouseLeft, Clicks: clicks}))
-		a.HandleMouse(a.locate(x, y, core.Mouse{Action: core.MouseRelease, Button: core.MouseLeft}))
+		a.HandleMouse(a.locate(x, y, input.Mouse{Action: input.MousePress, Button: input.MouseLeft, Clicks: clicks}))
+		a.HandleMouse(a.locate(x, y, input.Mouse{Action: input.MouseRelease, Button: input.MouseLeft}))
 	}
 	// the base line "b", which the working tree deleted
 	y := g.Top + dv.OldIdx[1] - dv.Start(right.Buf.ScrollRow)
@@ -243,8 +244,8 @@ func TestDoubleClickOnNoTextSelectsNothing(t *testing.T) {
 	row := func(i int) int { return g.Top + i - dv.Start(right.Buf.ScrollRow) }
 	double := func(x, y int) {
 		for _, c := range []int{1, 2} {
-			a.HandleMouse(a.locate(x, y, core.Mouse{Action: core.MousePress, Button: core.MouseLeft, Clicks: c}))
-			a.HandleMouse(a.locate(x, y, core.Mouse{Action: core.MouseRelease, Button: core.MouseLeft}))
+			a.HandleMouse(a.locate(x, y, input.Mouse{Action: input.MousePress, Button: input.MouseLeft, Clicks: c}))
+			a.HandleMouse(a.locate(x, y, input.Mouse{Action: input.MouseRelease, Button: input.MouseLeft}))
 		}
 	}
 	selected := func() string {

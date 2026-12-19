@@ -1,4 +1,4 @@
-package core
+package input
 
 import (
 	"strings"
@@ -320,12 +320,12 @@ func (k Key) String() string {
 	if len(k.Text) > 0 && k.Text != " " {
 		return k.Text
 	}
-	return k.keystroke()
+	return k.Keystroke()
 }
 
 // keystroke names the key by its code, with the modifiers in the order ctrl,
 // alt, shift, meta, hyper, super.
-func (k Key) keystroke() string {
+func (k Key) Keystroke() string {
 	var sb strings.Builder
 	for _, m := range [...]struct {
 		mod         Mod

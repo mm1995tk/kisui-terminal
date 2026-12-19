@@ -5,8 +5,7 @@ import (
 	"testing"
 
 	"github.com/charmbracelet/x/ansi"
-
-	"github.com/mm1995tk/shijimi-editor/core"
+	"github.com/mm1995tk/shijimi-editor/core/input"
 )
 
 func TestSplitShowsTwoFiles(t *testing.T) {
@@ -37,7 +36,7 @@ func TestSplitShowsTwoFiles(t *testing.T) {
 func TestSplitMouseFocusesPane(t *testing.T) {
 	a, ps := splitApp(t)
 	l := a.layout()
-	a.HandleMouse(a.locate(l.otherX+3, l.editY+1, core.Mouse{Action: core.MousePress, Button: core.MouseLeft}))
+	a.HandleMouse(a.locate(l.otherX+3, l.editY+1, input.Mouse{Action: input.MousePress, Button: input.MouseLeft}))
 	if a.core.Pane != 0 || a.core.Other.Path() != ps[0] {
 		t.Fatalf("pane=%d", a.core.Pane)
 	}
@@ -58,7 +57,7 @@ func TestSplitOffInDiffAndSingle(t *testing.T) {
 func TestSplitFocusMovesCommands(t *testing.T) {
 	a, ps := splitApp(t)
 	keys(a, "space", "w", "h")
-	a.Update(core.Key{Code: KeyEscape})
+	a.Update(input.Key{Code: KeyEscape})
 	if a.core.Pane != 0 || a.core.Cur().Path() != a.core.Tabs[0].Path() || a.core.Other.Path() != ps[0] {
 		t.Fatalf("pane=%d cur=%s", a.core.Pane, a.core.Cur().Path())
 	}
@@ -71,7 +70,7 @@ func TestSplitFocusMovesCommands(t *testing.T) {
 	a.core.BufferPicker()
 	a.core.Pal.OnPick(0)
 	a.core.Pal.Close()
-	a.Update(core.Key{Code: KeyEscape})
+	a.Update(input.Key{Code: KeyEscape})
 	if a.core.Cur().Path() != a.core.Tabs[0].Path() || a.core.Other.Path() != ps[0] {
 		t.Fatalf("cur=%s other=%s", a.core.Cur().Path(), a.core.Other.Path())
 	}
@@ -81,7 +80,7 @@ func TestSplitOpeningOtherPaneFileMovesFocus(t *testing.T) {
 	a, ps := splitApp(t)
 	left := a.core.Tabs[0].Path()
 	a.core.OpenFile(left)
-	a.Update(core.Key{Code: KeyEscape})
+	a.Update(input.Key{Code: KeyEscape})
 	if a.core.Pane != 0 || a.core.Cur().Path() != left || a.core.Other.Path() != ps[0] {
 		t.Fatalf("pane=%d cur=%s other=%s", a.core.Pane, a.core.Cur().Path(), a.core.Other.Path())
 	}
@@ -90,9 +89,9 @@ func TestSplitOpeningOtherPaneFileMovesFocus(t *testing.T) {
 func TestSplitSwitchLastActsOnFocusedPane(t *testing.T) {
 	a, ps := splitApp(t)
 	a.core.OpenFile(ps[1]) // right pane: b -> c
-	a.Update(core.Key{Code: KeyEscape})
+	a.Update(input.Key{Code: KeyEscape})
 	a.core.SwitchLast()
-	a.Update(core.Key{Code: KeyEscape})
+	a.Update(input.Key{Code: KeyEscape})
 	if a.core.Cur().Path() != ps[0] || a.core.Pane != 1 || a.core.Other.Path() != a.core.Tabs[0].Path() {
 		t.Fatalf("cur=%s pane=%d other=%s", a.core.Cur().Path(), a.core.Pane, a.core.Other.Path())
 	}

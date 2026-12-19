@@ -1,6 +1,6 @@
 package core
 
-import ()
+import "github.com/mm1995tk/shijimi-editor/core/input"
 
 // ProposalView is what the TUI draws of a Proposal: the one the user is asked
 // about, and how far its diff is scrolled.
@@ -49,7 +49,7 @@ func (a *Core) cancelProposal(reply chan<- IDEReply) { a.props.Cancel(reply) }
 
 // handleProposalKey drives the first pending proposal with the table of
 // AreaProposal: Enter accepts, Esc rejects.
-func (a *Core) handleProposalKey(msg Key) []Effect {
+func (a *Core) handleProposalKey(msg input.Key) []Effect {
 	effs, _ := a.areaKey(AreaProposal, msg.String())
 	return effs
 }

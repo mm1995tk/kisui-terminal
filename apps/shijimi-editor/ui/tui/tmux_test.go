@@ -2,11 +2,13 @@ package tui
 
 import (
 	"fmt"
-	tuicfg "github.com/mm1995tk/shijimi-editor/ui/tui/config"
 	"strings"
 	"testing"
 
+	tuicfg "github.com/mm1995tk/shijimi-editor/ui/tui/config"
+
 	"github.com/mm1995tk/shijimi-editor/core"
+	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
@@ -92,7 +94,7 @@ func tmuxApp(t *testing.T) (*App, *fakeTmux) {
 
 func TestTmuxToggle(t *testing.T) {
 	a, f := tmuxApp(t)
-	ctrlBacktick := core.Key{Code: '`', Mod: core.ModCtrl}
+	ctrlBacktick := input.Key{Code: '`', Mod: input.ModCtrl}
 	a.core.Focus = core.FocusEditor
 	a.Update(ctrlBacktick)
 	if a.showTerm || a.term.cur() != nil {
@@ -155,7 +157,7 @@ func TestTmuxCommands(t *testing.T) {
 	}
 	f.calls = nil
 	a.core.Ctx = &core.CtxPreview{Text: "ctx"}
-	a.core.HandleContextKey(core.Key{Code: KeyEnter})
+	a.core.HandleContextKey(input.Key{Code: KeyEnter})
 	if !f.has("set-buffer -b shijimi -- ctx") || !f.has("paste-buffer -d -p -b shijimi -t %2") || f.has("send-keys") {
 		t.Fatalf("context must be pasted without Enter: %v", f.calls)
 	}

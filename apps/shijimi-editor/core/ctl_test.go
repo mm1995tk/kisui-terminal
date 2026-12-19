@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/shijimi-editor/core/ctl"
+	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/core/internal/diff"
 )
 
@@ -117,14 +118,14 @@ func TestCtlChangesKeyActsOnlyWhenTheGUIShowsTheList(t *testing.T) {
 		t.Fatal("open")
 	}
 	before := a.CurText().Buf.Cur
-	a.HandleKey(Key{Code: 'w', Text: "w"})
+	a.HandleKey(input.Key{Code: 'w', Text: "w"})
 	if !a.changesSpace || a.Pending != "space w" {
 		t.Errorf("after w: changesSpace=%v pending=%q", a.changesSpace, a.Pending)
 	}
 	if !a.changesSpace {
 		t.Error("Space w waits for one more key")
 	}
-	a.HandleKey(Key{Code: 'l', Text: "l"})
+	a.HandleKey(input.Key{Code: 'l', Text: "l"})
 	if a.changesSpace || a.Pending != "" || a.CurText().Buf.Cur != before || a.CurText().dirty() {
 		t.Errorf("after l: changesSpace=%v pending=%q", a.changesSpace, a.Pending)
 	}

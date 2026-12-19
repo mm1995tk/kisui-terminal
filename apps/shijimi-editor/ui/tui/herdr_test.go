@@ -2,11 +2,13 @@ package tui
 
 import (
 	"fmt"
-	"github.com/mm1995tk/shijimi-editor/core/config"
-	tuicfg "github.com/mm1995tk/shijimi-editor/ui/tui/config"
 	"os"
 	"strings"
 	"testing"
+
+	"github.com/mm1995tk/shijimi-editor/core/config"
+	"github.com/mm1995tk/shijimi-editor/core/input"
+	tuicfg "github.com/mm1995tk/shijimi-editor/ui/tui/config"
 
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
@@ -64,7 +66,7 @@ func herdrApp(t *testing.T) (*App, *fakeHerdr) {
 
 func TestHerdrToggle(t *testing.T) {
 	a, f := herdrApp(t)
-	ctrlBacktick := core.Key{Code: '`', Mod: core.ModCtrl}
+	ctrlBacktick := input.Key{Code: '`', Mod: input.ModCtrl}
 	a.core.Focus = core.FocusEditor
 	a.Update(ctrlBacktick)
 	if a.showTerm || a.term.cur() != nil {
@@ -122,7 +124,7 @@ func TestHerdrCommands(t *testing.T) {
 		t.Fatalf("calls: %v", f.calls)
 	}
 	a.core.Ctx = &core.CtxPreview{Text: "ctx"}
-	a.core.HandleContextKey(core.Key{Code: KeyEnter})
+	a.core.HandleContextKey(input.Key{Code: KeyEnter})
 	if !f.has("pane send-text w1-p2 ctx") || f.has("pane run w1-p2 ctx") {
 		t.Fatalf("context must be pasted without Enter: %v", f.calls)
 	}

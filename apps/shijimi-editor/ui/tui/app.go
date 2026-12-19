@@ -9,6 +9,7 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/ctl"
+	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/caret"
 )
 
@@ -35,14 +36,14 @@ type App struct {
 	diffLeftPct int // base pane share of a split diff; 0 = half
 	explorerPct int // file tree share of the diff mode sidebar; 0 = 7/10
 	resizeMode  bool
-	resizing    core.ResizeTarget // border being dragged with the mouse
-	capture     core.Region       // the region a held pointer button is captured by (see locate)
-	lastClick   click             // the previous left press (see clicks in inputtea.go)
-	dragButton  bool              // the terminal has said which button a drag holds (see locate)
-	wheelAxis   wheelLock         // the axis the current wheel gesture is locked to (see wheellock.go)
-	askReleases bool              // key releases were asked for in the last View
-	quitting    bool              // tea.Quit was returned (see exit)
-	later       []tea.Cmd         // work the core asked for through the Port, started by the next effectCmd
+	resizing    input.ResizeTarget // border being dragged with the mouse
+	capture     input.Region       // the region a held pointer button is captured by (see locate)
+	lastClick   click              // the previous left press (see clicks in inputtea.go)
+	dragButton  bool               // the terminal has said which button a drag holds (see locate)
+	wheelAxis   wheelLock          // the axis the current wheel gesture is locked to (see wheellock.go)
+	askReleases bool               // key releases were asked for in the last View
+	quitting    bool               // tea.Quit was returned (see exit)
+	later       []tea.Cmd          // work the core asked for through the Port, started by the next effectCmd
 
 	fileReport   func(ctl.PrimaryFile) // SetFileReporter
 	reportedFile ctl.PrimaryFile       // what fileReport was last called with

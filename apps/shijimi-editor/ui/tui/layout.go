@@ -1,6 +1,9 @@
 package tui
 
-import "github.com/mm1995tk/shijimi-editor/core"
+import (
+	"github.com/mm1995tk/shijimi-editor/core"
+	"github.com/mm1995tk/shijimi-editor/core/input"
+)
 
 // layout.go is where the screen is laid out in terminal cells: how wide each
 // pane is and where it starts. It belongs to the TUI. The state that decides
@@ -58,9 +61,9 @@ func (a *App) layout() layout {
 
 // sizes is the screen and pane sizes the core reads (core.Sizes), worked out from
 // the layout now.
-func (a *App) sizes() core.Sizes {
+func (a *App) sizes() input.Sizes {
 	l := a.layout()
-	s := core.Sizes{
+	s := input.Sizes{
 		ScreenW: a.w, ScreenH: a.h,
 		EditRows:     l.editH,
 		EditorCols:   l.fullW,
@@ -79,9 +82,9 @@ func (a *App) pushSizes() { a.core.SetSizes(a.sizes()) }
 
 // inEditorText reports whether the pointer is over the text of the current text
 // tab, where the sideways wheel scrolls it.
-func (a *App) inEditorText(l layout, msg core.Mouse) bool {
+func (a *App) inEditorText(l layout, msg input.Mouse) bool {
 	t := a.core.Cur()
-	if t == nil || t.Kind != core.TabText || a.core.FullPreview(t) || msg.Region != core.RegionEditor {
+	if t == nil || t.Kind != core.TabText || a.core.FullPreview(t) || msg.Region != input.RegionEditor {
 		return false
 	}
 	top := l.editY - l.top
@@ -90,7 +93,7 @@ func (a *App) inEditorText(l layout, msg core.Mouse) bool {
 
 // overPreview reports whether the pointer is over the Markdown preview beside
 // the text of the current tab.
-func (a *App) overPreview(l layout, msg core.Mouse) bool {
+func (a *App) overPreview(l layout, msg input.Mouse) bool {
 	t := a.core.Cur()
 	return t != nil && t.Kind == core.TabText && t.Preview == core.PreviewSplit && a.core.DiffFile(t) == nil &&
 		msg.Col > a.editAreaW(t, l) && msg.Row >= l.editY-l.top && msg.Row < l.editY-l.top+l.editH

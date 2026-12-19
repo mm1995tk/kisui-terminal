@@ -1,7 +1,6 @@
 package tui
 
 import (
-	tea "charm.land/bubbletea/v2"
 	"errors"
 	"fmt"
 	"math"
@@ -10,9 +9,12 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	tea "charm.land/bubbletea/v2"
+
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core"
+	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/term"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/vt"
@@ -141,7 +143,7 @@ func (t *terminal) update(ev tea.Msg) tea.Cmd {
 }
 
 // key sends a key press to the shell.
-func (t *terminal) key(msg core.Key) {
+func (t *terminal) key(msg input.Key) {
 	t.sel = termSel{}
 	if tab := t.cur(); tab != nil {
 		tab.vt.ScrollToBottom()
@@ -383,10 +385,10 @@ func fitStyled(s string, w int, st interface{ Render(...string) string }) string
 }
 
 // termKeyBytes encodes a key press the way an xterm would send it.
-func termKeyBytes(msg core.Key, appCursor bool) []byte {
-	shift := msg.Mod.Has(core.ModShift)
-	alt := msg.Mod.Has(core.ModAlt)
-	ctrl := msg.Mod.Has(core.ModCtrl)
+func termKeyBytes(msg input.Key, appCursor bool) []byte {
+	shift := msg.Mod.Has(input.ModShift)
+	alt := msg.Mod.Has(input.ModAlt)
+	ctrl := msg.Mod.Has(input.ModCtrl)
 	esc := func(b []byte) []byte {
 		if alt {
 			return append([]byte{0x1b}, b...)
@@ -527,7 +529,7 @@ func (t *terminal) paste(text string) (tea.Cmd, error) {
 // mouse sends a mouse event at cell (x, y) of the terminal body to the
 // program. It reports whether anything was sent, which is false when the
 // program has not asked for mouse input.
-func (t *terminal) mouse(msg core.Mouse, x, y int) bool {
+func (t *terminal) mouse(msg input.Mouse, x, y int) bool {
 	tab := t.cur()
 	if tab == nil {
 		return false
@@ -537,31 +539,31 @@ func (t *terminal) mouse(msg core.Mouse, x, y int) bool {
 		Shift: msg.Shift, Alt: msg.Alt, Ctrl: msg.Ctrl,
 	}
 	switch msg.Button {
-	case core.MouseNone:
+	case input.MouseNone:
 		ev.Button = vt.ButtonNone
-	case core.MouseLeft:
+	case input.MouseLeft:
 		ev.Button = vt.ButtonLeft
-	case core.MouseMiddle:
+	case input.MouseMiddle:
 		ev.Button = vt.ButtonMiddle
-	case core.MouseRight:
+	case input.MouseRight:
 		ev.Button = vt.ButtonRight
-	case core.MouseWheelUp:
+	case input.MouseWheelUp:
 		ev.Button = vt.WheelUp
-	case core.MouseWheelDown:
+	case input.MouseWheelDown:
 		ev.Button = vt.WheelDown
-	case core.MouseWheelLeft:
+	case input.MouseWheelLeft:
 		ev.Button = vt.WheelLeft
-	case core.MouseWheelRight:
+	case input.MouseWheelRight:
 		ev.Button = vt.WheelRight
-	case core.MouseOther:
+	case input.MouseOther:
 		return false
 	}
 	switch msg.Action {
-	case core.MousePress:
+	case input.MousePress:
 		ev.Action = vt.MousePress
-	case core.MouseRelease:
+	case input.MouseRelease:
 		ev.Action = vt.MouseRelease
-	case core.MouseMotion:
+	case input.MouseMotion:
 		ev.Action = vt.MouseMotion
 	}
 	b := tab.vt.EncodeMouse(ev)
@@ -576,7 +578,7 @@ func (t *terminal) mouse(msg core.Mouse, x, y int) bool {
 // program that reads the mouse gets the event. Otherwise the alternate screen
 // (vim, less) gets arrow keys, and a shell's output scrolls through the
 // scrollback.
-func (t *terminal) wheel(msg core.Mouse, x, y, lines int) {
+func (t *terminal) wheel(msg input.Mouse, x, y, lines int) {
 	tab := t.cur()
 	if tab == nil {
 		return
@@ -591,7 +593,7 @@ func (t *terminal) wheel(msg core.Mouse, x, y, lines int) {
 			key = KeyUp
 		}
 		for range abs(lines) {
-			tab.write(termKeyBytes(core.Key{Code: key}, m.AppCursor))
+			tab.write(termKeyBytes(input.Key{Code: key}, m.AppCursor))
 		}
 		return
 	}

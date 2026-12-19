@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/shijimi-editor/core/ctl"
+	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/lsp"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
@@ -115,13 +116,13 @@ func TestPointOpensTheFileAndLightsTheLines(t *testing.T) {
 	}
 
 	// A key for the terminal leaves the bubble; Esc in the editor only closes it.
-	a.HandleKey(Key{Code: 'x', Text: "x"})
+	a.HandleKey(input.Key{Code: 'x', Text: "x"})
 	if a.Point == nil {
 		t.Fatal("a key for the terminal closed the bubble")
 	}
 	a.Focus = FocusEditor
 	a.Mode = ModeInsert
-	a.HandleKey(Key{Code: KeyEscape})
+	a.HandleKey(input.Key{Code: input.KeyEscape})
 	if a.Point != nil || a.Mode != ModeInsert {
 		t.Errorf("Esc: point=%v mode=%v", a.Point, a.Mode)
 	}
@@ -137,7 +138,7 @@ func TestPointKeyClosesTheBubbleAndGoesOn(t *testing.T) {
 	if r, _ := pointCall(a, f, "3", "x"); !r.OK {
 		t.Fatalf("point: %+v", r)
 	}
-	a.HandleKey(Key{Code: 'j', Text: "j"})
+	a.HandleKey(input.Key{Code: 'j', Text: "j"})
 	if a.Point == nil || a.Point.Bubble || a.CurText().Buf.Cur.Row != 3 {
 		t.Errorf("j: point=%+v row=%d", a.Point, a.CurText().Buf.Cur.Row)
 	}
@@ -342,7 +343,7 @@ func TestPointPutsTheCursorAsSetCursorDoes(t *testing.T) {
 	if r, _ := pointCall(a, f, "10", ""); !r.OK {
 		t.Fatalf("point: %+v", r)
 	}
-	a.HandleKey(Key{Code: 'j', Text: "j"})
+	a.HandleKey(input.Key{Code: 'j', Text: "j"})
 	if b.Cur.Row != 10 || b.Cur.Col != 0 {
 		t.Errorf("after j: %+v, want row 10 col 0", b.Cur)
 	}

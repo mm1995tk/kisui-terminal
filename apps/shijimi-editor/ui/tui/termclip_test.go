@@ -7,6 +7,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core"
+	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/vt"
 )
 
@@ -54,9 +55,9 @@ func TestTerminalDragSelectCopies(t *testing.T) {
 	a.View()
 	l := a.layout()
 	x0, y0 := l.rightX, l.panelY+2
-	a.HandleMouse(a.locate(x0+6, y0, core.Mouse{Action: core.MousePress, Button: core.MouseLeft}))
-	a.HandleMouse(a.locate(x0+3, y0+1, core.Mouse{Action: core.MouseMotion, Button: core.MouseLeft}))
-	a.HandleMouse(a.locate(x0+3, y0+1, core.Mouse{Action: core.MouseRelease, Button: core.MouseLeft}))
+	a.HandleMouse(a.locate(x0+6, y0, input.Mouse{Action: input.MousePress, Button: input.MouseLeft}))
+	a.HandleMouse(a.locate(x0+3, y0+1, input.Mouse{Action: input.MouseMotion, Button: input.MouseLeft}))
+	a.HandleMouse(a.locate(x0+3, y0+1, input.Mouse{Action: input.MouseRelease, Button: input.MouseLeft}))
 	if want := "world\n日本"; a.core.Clipboard != want {
 		t.Fatalf("clipboard = %q, want %q", a.core.Clipboard, want)
 	}
@@ -69,7 +70,7 @@ func TestTerminalDragSelectCopies(t *testing.T) {
 	if !a.term.sel.on {
 		t.Fatal("selection should stay drawn after the release")
 	}
-	a.Update(core.Key{Code: 'a', Text: "a"})
+	a.Update(input.Key{Code: 'a', Text: "a"})
 	if a.term.sel.on {
 		t.Fatal("a key press should clear the selection")
 	}
@@ -83,8 +84,8 @@ func TestTerminalClickDoesNotCopy(t *testing.T) {
 	tab.vt.Write([]byte("hello"))
 	a.core.Clipboard = "keep"
 	l := a.layout()
-	a.HandleMouse(a.locate(l.rightX+1, l.panelY+2, core.Mouse{Action: core.MousePress, Button: core.MouseLeft}))
-	a.HandleMouse(a.locate(l.rightX+1, l.panelY+2, core.Mouse{Action: core.MouseRelease, Button: core.MouseLeft}))
+	a.HandleMouse(a.locate(l.rightX+1, l.panelY+2, input.Mouse{Action: input.MousePress, Button: input.MouseLeft}))
+	a.HandleMouse(a.locate(l.rightX+1, l.panelY+2, input.Mouse{Action: input.MouseRelease, Button: input.MouseLeft}))
 	if a.core.Clipboard != "keep" || a.term.sel.on {
 		t.Fatalf("clipboard = %q sel = %+v; a click should not copy", a.core.Clipboard, a.term.sel)
 	}
@@ -99,9 +100,9 @@ func TestTerminalShiftDragSelectsInMouseProgram(t *testing.T) {
 	a.View()
 	l := a.layout()
 	y := l.panelY + 2
-	a.HandleMouse(a.locate(l.rightX, y, core.Mouse{Action: core.MousePress, Button: core.MouseLeft, Shift: true}))
-	a.HandleMouse(a.locate(l.rightX+2, y, core.Mouse{Action: core.MouseMotion, Button: core.MouseLeft, Shift: true}))
-	a.HandleMouse(a.locate(l.rightX+2, y, core.Mouse{Action: core.MouseRelease, Button: core.MouseLeft, Shift: true}))
+	a.HandleMouse(a.locate(l.rightX, y, input.Mouse{Action: input.MousePress, Button: input.MouseLeft, Shift: true}))
+	a.HandleMouse(a.locate(l.rightX+2, y, input.Mouse{Action: input.MouseMotion, Button: input.MouseLeft, Shift: true}))
+	a.HandleMouse(a.locate(l.rightX+2, y, input.Mouse{Action: input.MouseRelease, Button: input.MouseLeft, Shift: true}))
 	if a.core.Clipboard != "abc" || a.term.grab {
 		t.Fatalf("clipboard = %q grab = %v, want abc copied without the program", a.core.Clipboard, a.term.grab)
 	}

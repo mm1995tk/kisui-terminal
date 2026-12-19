@@ -8,25 +8,25 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/mm1995tk/shijimi-editor/core"
+	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/vt"
 )
 
 func TestTermKeyBytes(t *testing.T) {
 	cases := []struct {
-		msg  core.Key
+		msg  input.Key
 		app  bool
 		want string
 	}{
 		{textKey("a"), false, "a"},
 		{altKey("a"), false, "\x1ba"},
-		{core.Key{Code: KeyEnter}, false, "\r"},
-		{core.Key{Code: 'c', Mod: core.ModCtrl}, false, "\x03"},
-		{core.Key{Code: KeyBackspace}, false, "\x7f"},
-		{core.Key{Code: KeyUp}, false, "\x1b[A"},
-		{core.Key{Code: KeyUp}, true, "\x1bOA"},
-		{core.Key{Code: KeyRight, Mod: core.ModCtrl}, false, "\x1b[1;5C"},
-		{core.Key{Code: KeyDelete}, false, "\x1b[3~"},
+		{input.Key{Code: KeyEnter}, false, "\r"},
+		{input.Key{Code: 'c', Mod: input.ModCtrl}, false, "\x03"},
+		{input.Key{Code: KeyBackspace}, false, "\x7f"},
+		{input.Key{Code: KeyUp}, false, "\x1b[A"},
+		{input.Key{Code: KeyUp}, true, "\x1bOA"},
+		{input.Key{Code: KeyRight, Mod: input.ModCtrl}, false, "\x1b[1;5C"},
+		{input.Key{Code: KeyDelete}, false, "\x1b[3~"},
 	}
 	for _, c := range cases {
 		if got := string(termKeyBytes(c.msg, c.app)); got != c.want {
@@ -106,7 +106,7 @@ func TestTerminalScrollback(t *testing.T) {
 	if tab.vt.Scrollback() < 50 {
 		t.Fatalf("scrollback = %d", tab.vt.Scrollback())
 	}
-	tm.wheel(core.Mouse{Button: core.MouseWheelUp, Action: core.MousePress}, 0, 0, -3)
+	tm.wheel(input.Mouse{Button: input.MouseWheelUp, Action: input.MousePress}, 0, 0, -3)
 	tm.draw(40, 12, true)
 	if tab.snap.Offset != 3 {
 		t.Fatalf("offset = %d", tab.snap.Offset)
@@ -140,7 +140,7 @@ func TestTerminalHasOneShell(t *testing.T) {
 	tm := newTerminal(t.TempDir())
 	// F2 and Ctrl+PgUp/PgDn no longer manage tabs; with no PTY they are only written.
 	tm.sh = &termTab{id: 1, vt: vt.New(vt.Options{Cols: 20, Rows: 5})}
-	for _, k := range []core.Key{{Code: KeyF2}, {Code: KeyPgDown, Mod: core.ModCtrl}} {
+	for _, k := range []input.Key{{Code: KeyF2}, {Code: KeyPgDown, Mod: input.ModCtrl}} {
 		tm.key(k)
 	}
 	if tm.sh == nil || tm.sh.id != 1 || tm.nextID != 0 {

@@ -8,6 +8,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/mm1995tk/shijimi-editor/core"
+	"github.com/mm1995tk/shijimi-editor/core/input"
 )
 
 func TestScheduleAutoSave(t *testing.T) {
@@ -16,7 +17,7 @@ func TestScheduleAutoSave(t *testing.T) {
 	tb := a.core.CurText()
 
 	// no edit: nothing is scheduled
-	if _, cmd := a.Update(core.Key{Code: KeyEscape}); cmd != nil && tb.AutoVer != 0 {
+	if _, cmd := a.Update(input.Key{Code: KeyEscape}); cmd != nil && tb.AutoVer != 0 {
 		t.Fatal("scheduled without an edit")
 	}
 

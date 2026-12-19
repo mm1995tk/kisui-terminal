@@ -6,6 +6,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/mm1995tk/shijimi-editor/core/cells"
+	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
@@ -55,7 +56,7 @@ func (a *Core) fullPreviewKey(key string) bool {
 }
 
 // HandleHelixKey implements Helix-style modal editing for text tabs.
-func (a *Core) HandleHelixKey(in Key) []Effect {
+func (a *Core) HandleHelixKey(in input.Key) []Effect {
 	t := a.Cur()
 	if t == nil || t.Kind != TabText {
 		return nil
@@ -204,7 +205,7 @@ func (a *Core) enterInsert() []Effect {
 	return nil
 }
 
-func (a *Core) helixPending(p, key string, msg Key) []Effect {
+func (a *Core) helixPending(p, key string, msg input.Key) []Effect {
 	t := a.Cur()
 	b := t.Buf
 	ext := a.Mode == ModeSelect
@@ -298,7 +299,7 @@ func (a *Core) helixPending(p, key string, msg Key) []Effect {
 	return nil
 }
 
-func (a *Core) handleInsertKey(msg Key) []Effect {
+func (a *Core) handleInsertKey(msg input.Key) []Effect {
 	cmd := a.insertKey(msg)
 	if a.recIns != nil && !a.replaying {
 		if a.Mode == ModeInsert {
@@ -310,7 +311,7 @@ func (a *Core) handleInsertKey(msg Key) []Effect {
 	return cmd
 }
 
-func (a *Core) insertKey(msg Key) []Effect {
+func (a *Core) insertKey(msg input.Key) []Effect {
 	t := a.Cur()
 	b := t.Buf
 	if bd, ok := a.keymap.insert[msg.String()]; ok {

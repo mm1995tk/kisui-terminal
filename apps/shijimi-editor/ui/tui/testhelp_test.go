@@ -1,8 +1,6 @@
 package tui
 
 import (
-	uicfg "github.com/mm1995tk/shijimi-editor/ui/internal/config"
-	tuicfg "github.com/mm1995tk/shijimi-editor/ui/tui/config"
 	"image"
 	"image/png"
 	"os"
@@ -12,10 +10,14 @@ import (
 	"testing"
 	"unicode/utf8"
 
+	uicfg "github.com/mm1995tk/shijimi-editor/ui/internal/config"
+	tuicfg "github.com/mm1995tk/shijimi-editor/ui/tui/config"
+
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/config"
+	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
 )
 
@@ -106,25 +108,25 @@ func openNewFile(t *testing.T, a *App) *core.DiffView {
 }
 
 var (
-	ctrlD = core.Key{Code: 'd', Mod: core.ModCtrl}
-	ctrlU = core.Key{Code: 'u', Mod: core.ModCtrl}
+	ctrlD = input.Key{Code: 'd', Mod: input.ModCtrl}
+	ctrlU = input.Key{Code: 'u', Mod: input.ModCtrl}
 )
 
 var (
-	ctrlAltD = core.Key{Code: 'd', Mod: core.ModCtrl | core.ModAlt}
-	ctrlAltU = core.Key{Code: 'u', Mod: core.ModCtrl | core.ModAlt}
+	ctrlAltD = input.Key{Code: 'd', Mod: input.ModCtrl | input.ModAlt}
+	ctrlAltU = input.Key{Code: 'u', Mod: input.ModCtrl | input.ModAlt}
 )
 
 func keys(a *App, ks ...string) {
 	for _, k := range ks {
-		var m core.Key
+		var m input.Key
 		switch k {
 		case "esc":
-			m = core.Key{Code: KeyEscape}
+			m = input.Key{Code: KeyEscape}
 		case "enter":
-			m = core.Key{Code: KeyEnter}
+			m = input.Key{Code: KeyEnter}
 		case "space":
-			m = core.Key{Code: KeySpace, Text: " "}
+			m = input.Key{Code: KeySpace, Text: " "}
 		default:
 			m = textKey(k)
 		}
@@ -133,18 +135,18 @@ func keys(a *App, ks ...string) {
 }
 
 // textKey is a key press that types s (several runes arrive as one message).
-func textKey(s string) core.Key {
+func textKey(s string) input.Key {
 	r, _ := utf8.DecodeRuneInString(s)
 	if utf8.RuneCountInString(s) > 1 {
 		r = KeyExtended
 	}
-	return core.Key{Code: r, Text: s}
+	return input.Key{Code: r, Text: s}
 }
 
 // altKey is Alt held with the key that types s.
-func altKey(s string) core.Key {
+func altKey(s string) input.Key {
 	r, _ := utf8.DecodeRuneInString(s)
-	return core.Key{Code: r, Mod: core.ModAlt}
+	return input.Key{Code: r, Mod: input.ModAlt}
 }
 
 func newTestApp(t *testing.T, content string) *App {
@@ -169,7 +171,7 @@ func newGoApp(t *testing.T, src string) (*App, *core.Tab) {
 
 const goplsHover = "```go\nfunc Println(a ...any) (n int, err error)\n```\n\n---\n\nPrintln formats using the default formats for its operands and writes to standard output. See `fmt` for [details](https://pkg.go.dev/fmt).\n"
 
-var backslash = core.Key{Code: '\\', Text: "\\"}
+var backslash = input.Key{Code: '\\', Text: "\\"}
 
 const mdSample = "# 見出し\n\n段落に **太字** と `code` と [リンク](http://x)。\n\n- 項目1\n- 項目2\n  - 入れ子\n\n1. 一\n2. 二\n\n```go\nfunc main() {}\n```\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n```mermaid\ngraph TD; A-->B\n```\n"
 
@@ -264,7 +266,7 @@ func splitApp(t *testing.T) (*App, []string) {
 	t.Helper()
 	a := newTestApp(t, "one\n")
 	ps := writeFiles(t, a.core.Root, "b.txt", "c.txt")
-	a.Update(core.Key{Code: KeyEscape})
+	a.Update(input.Key{Code: KeyEscape})
 	a.core.OpenFile(ps[0])
 	a.core.TrackLast()
 	a.core.OpenFile(a.core.Tabs[0].Path())

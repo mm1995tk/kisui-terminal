@@ -4,6 +4,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
@@ -105,7 +106,7 @@ func (a *Core) FocusDiffSide(left bool) []Effect {
 }
 
 // keyOnLeft handles in with the cursor on the left side l of the diff of t.
-func (a *Core) keyOnLeft(t, l *Tab, in Key) []Effect {
+func (a *Core) keyOnLeft(t, l *Tab, in input.Key) []Effect {
 	dv := t.Dv
 	l.Buf.ScrollCol = t.Buf.ScrollCol
 	l.Buf.ScrollRow = dv.leftTop(t.Buf.ScrollRow)

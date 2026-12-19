@@ -8,11 +8,12 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core"
+	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
 )
 
 func pressAt(a *App, x, y int) []core.Effect {
-	return a.HandleMouse(a.locate(x, y, core.Mouse{Action: core.MousePress, Button: core.MouseLeft}))
+	return a.HandleMouse(a.locate(x, y, input.Mouse{Action: input.MousePress, Button: input.MouseLeft}))
 }
 
 // fadeOf is the timer that puts the copy icon back, from the effects of a copy.

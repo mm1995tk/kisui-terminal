@@ -1,9 +1,13 @@
 package core
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/mm1995tk/shijimi-editor/core/input"
+)
 
 func TestLineInputEditing(t *testing.T) {
-	type step = Input
+	type step = input.Event
 	for _, c := range []struct {
 		name  string
 		start string
@@ -12,14 +16,14 @@ func TestLineInputEditing(t *testing.T) {
 		pos   int
 	}{
 		{"type", "", []step{textKey("a"), textKey("日"), textKey("b")}, "a日b", 3},
-		{"backspace", "abc", []step{Key{Code: KeyBackspace}}, "ab", 2},
-		{"left delete", "abc", []step{Key{Code: KeyLeft}, Key{Code: KeyDelete}}, "ab", 2},
-		{"home type", "abc", []step{Key{Code: KeyHome}, textKey("x")}, "xabc", 1},
-		{"ctrl+w", "foo bar", []step{Key{Code: 'w', Mod: ModCtrl}}, "foo ", 4},
-		{"ctrl+u", "foo bar", []step{Key{Code: KeyLeft, Mod: ModCtrl}, Key{Code: 'u', Mod: ModCtrl}}, "bar", 0},
-		{"ctrl+k", "foo bar", []step{Key{Code: KeyHome}, Key{Code: KeyRight, Mod: ModCtrl}, Key{Code: 'k', Mod: ModCtrl}}, "foo", 3},
-		{"alt+d", "foo bar", []step{Key{Code: KeyHome}, Key{Code: 'd', Mod: ModAlt}}, " bar", 0},
-		{"paste", "ab", []step{Key{Code: KeyLeft}, Paste{Content: "x\ny\tz"}}, "ax y zb", 6},
+		{"backspace", "abc", []step{input.Key{Code: input.KeyBackspace}}, "ab", 2},
+		{"left delete", "abc", []step{input.Key{Code: input.KeyLeft}, input.Key{Code: input.KeyDelete}}, "ab", 2},
+		{"home type", "abc", []step{input.Key{Code: input.KeyHome}, textKey("x")}, "xabc", 1},
+		{"ctrl+w", "foo bar", []step{input.Key{Code: 'w', Mod: input.ModCtrl}}, "foo ", 4},
+		{"ctrl+u", "foo bar", []step{input.Key{Code: input.KeyLeft, Mod: input.ModCtrl}, input.Key{Code: 'u', Mod: input.ModCtrl}}, "bar", 0},
+		{"ctrl+k", "foo bar", []step{input.Key{Code: input.KeyHome}, input.Key{Code: input.KeyRight, Mod: input.ModCtrl}, input.Key{Code: 'k', Mod: input.ModCtrl}}, "foo", 3},
+		{"alt+d", "foo bar", []step{input.Key{Code: input.KeyHome}, input.Key{Code: 'd', Mod: input.ModAlt}}, " bar", 0},
+		{"paste", "ab", []step{input.Key{Code: input.KeyLeft}, input.Paste{Content: "x\ny\tz"}}, "ax y zb", 6},
 	} {
 		l := newLineInput(0)
 		l.Focus()
