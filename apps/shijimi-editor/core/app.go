@@ -166,52 +166,12 @@ type Core struct {
 // A mistake in a configuration file is an *config.Error and no core: shijimi
 // does not start with settings it cannot read as written.
 func New(p Port, dir, file string, b Build) (*Core, error) {
-	a, err := newCore(NewShared(b), p, dir, file)
-	if err != nil {
-		return nil, err
-	}
-	return a, nil
-}
-
-func newCore(sh *Shared, p Port, dir, file string) (*Core, error) {
 	abs, _ := filepath.Abs(dir)
-	untrusted := !isTrusted(sh.Build.Config, abs)
-	restricted := untrusted && needsTrust(abs)
-	// before the first git the editor runs in it
-	restrict(abs, restrictModeOf(untrusted, restricted))
-	o := sh.Build.Config
-	o.NoProject = restricted
-	cfg, err := config.Load(abs, o)
-	// also with a mistake: the settings that did read give the language of the report
-	p.ConfigRead(cfg)
+	a, err := build(NewShared(b), p, abs, false)
 	if err != nil {
-		restrict(abs, restrictOff)
 		return nil, err
 	}
-	usePRSettings(cfg, o)
-	a := &Core{
-		Root:       abs,
-		Restricted: restricted,
-		Cfg:        cfg,
-		Lsp:        newLSPManager(cfg, abs),
-		Explorer:   NewExplorer(abs),
-		shared:     sh,
-		Pal:        newPalette(),
-		Search:     newSearchPanel(cfg.Search),
-		Focus:      FocusExplorer,
-		Gd:         gitDiff{Split: true},
-		port:       portOrNop(p),
-	}
-	a.Pal.tr = a.text
 	a.markList() // the marks of agents kept for the folder (mark.go)
-	a.Explorer.Icons = cfg.Editor.FileIcons
-	if cfg.Editor.Theme != "" {
-		a.port.SetPalette(ThemeOrDefault(cfg.Editor.Theme))
-	}
-	a.FindInput = NewInputField(0)
-	a.FindInput.Placeholder = msg.T("app.find")
-	a.cmdInput = NewInputField(0)
-	a.Commands = defaultCommands()
 	if out, err := run(abs, nil, "git", "rev-parse", "--abbrev-ref", "HEAD"); err == nil {
 		a.Branch = strings.TrimSpace(string(out))
 	}
@@ -221,11 +181,10 @@ func newCore(sh *Shared, p Port, dir, file string) (*Core, error) {
 	if file != "" && a.OpenFile(file) {
 		a.Focus = FocusEditor
 	}
-	if restricted {
+	if a.Restricted {
 		a.askTrust(trustOnOpen)
 	}
-	a.warnConfig()
-	a.loadKeymap()
+	a.finishStart()
 	return a, nil
 }
 
@@ -235,44 +194,12 @@ func newCore(sh *Shared, p Port, dir, file string) (*Core, error) {
 // buffer, which creates the file when saved. It is meant for $EDITOR.
 func NewSingle(p Port, file string, b Build) (*Core, error) {
 	abs, _ := filepath.Abs(file)
-	dir := filepath.Dir(abs)
 	// Single-file mode does not ask (it is the $EDITOR of other programs): a
 	// folder that is not trusted opens in restricted mode.
-	untrusted := !isTrusted(b.Config, dir)
-	restricted := untrusted && needsTrust(dir)
-	restrict(dir, restrictModeOf(untrusted, restricted))
-	o := b.Config
-	o.NoProject = restricted
-	cfg, err := config.Load(dir, o)
-	p.ConfigRead(cfg)
+	a, err := build(NewShared(b), p, filepath.Dir(abs), true)
 	if err != nil {
-		restrict(dir, restrictOff)
 		return nil, err
 	}
-	usePRSettings(cfg, o)
-	a := &Core{
-		Root:       dir,
-		Restricted: restricted,
-		Cfg:        cfg,
-		Lsp:        newLSPManager(cfg, dir),
-		Explorer:   &Explorer{root: &Node{Name: filepath.Base(dir), Path: dir, isDir: true, expanded: true, depth: -1}}, // not loaded: no tree is shown
-		shared:     NewShared(b),
-		Pal:        newPalette(),
-		Search:     newSearchPanel(cfg.Search),
-		Focus:      FocusEditor,
-		Gd:         gitDiff{Split: true},
-		single:     true,
-		port:       portOrNop(p),
-	}
-	a.Pal.tr = a.text
-	if cfg.Editor.Theme != "" {
-		a.port.SetPalette(ThemeOrDefault(cfg.Editor.Theme))
-	}
-	a.FindInput = NewInputField(0)
-	a.FindInput.Placeholder = msg.T("app.find")
-	a.cmdInput = NewInputField(0)
-	// The command palette is not reachable in this mode; with no commands, it
-	// cannot open the views single-file mode leaves out even if it were.
 	if !a.OpenFile(abs) {
 		m := msg.T("app.cantopen")
 		if !a.Msg.IsZero() {
@@ -280,9 +207,74 @@ func NewSingle(p Port, file string, b Build) (*Core, error) {
 		}
 		return nil, msg.ErrOf(m)
 	}
+	a.finishStart()
+	return a, nil
+}
+
+// startView is the file tree, the focus and the commands the editor starts
+// with. Single-file mode reads no folder: its tree is not loaded (no tree is
+// shown, and a large repository does not slow down $EDITOR), the editor has
+// focus, and there are no commands (the command palette is not reachable in
+// this mode; with no commands, it cannot open the views single-file mode
+// leaves out even if it were).
+func startView(root string, single bool) (*Explorer, Focus, []Command) {
+	if single {
+		return &Explorer{root: &Node{Name: filepath.Base(root), Path: root, isDir: true, expanded: true, depth: -1}}, FocusEditor, nil
+	}
+	return NewExplorer(root), FocusExplorer, defaultCommands()
+}
+
+// build is what New and NewSingle share: the trust of the folder root, the
+// configuration, and the Core with every part it starts with. single is
+// single-file mode.
+func build(sh *Shared, p Port, root string, single bool) (*Core, error) {
+	untrusted := !isTrusted(sh.Build.Config, root)
+	restricted := untrusted && needsTrust(root)
+	// before the first git the editor runs in it
+	restrict(root, restrictModeOf(untrusted, restricted))
+	o := sh.Build.Config
+	o.NoProject = restricted
+	cfg, err := config.Load(root, o)
+	// also with a mistake: the settings that did read give the language of the report
+	p.ConfigRead(cfg)
+	if err != nil {
+		restrict(root, restrictOff)
+		return nil, err
+	}
+	usePRSettings(cfg, o)
+	explorer, focus, commands := startView(root, single)
+	explorer.Icons = cfg.Editor.FileIcons
+	findInput := NewInputField(0)
+	findInput.Placeholder = msg.T("app.find")
+	a := &Core{
+		Root:       root,
+		Restricted: restricted,
+		Cfg:        cfg,
+		Lsp:        newLSPManager(cfg, root),
+		Explorer:   explorer,
+		shared:     sh,
+		Pal:        newPalette(),
+		Search:     newSearchPanel(cfg.Search),
+		Focus:      focus,
+		Gd:         gitDiff{Split: true},
+		single:     single,
+		port:       portOrNop(p),
+		FindInput:  findInput,
+		cmdInput:   NewInputField(0),
+		Commands:   commands,
+	}
+	a.Pal.tr = a.text
+	if cfg.Editor.Theme != "" {
+		a.port.SetPalette(ThemeOrDefault(cfg.Editor.Theme))
+	}
+	return a, nil
+}
+
+// finishStart is the last of New and NewSingle, once the file is open: the
+// notices about the configuration and the keys it binds.
+func (a *Core) finishStart() {
 	a.warnConfig()
 	a.loadKeymap()
-	return a, nil
 }
 
 // singleBlocked reports whether key opens something single-file mode does not

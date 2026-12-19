@@ -53,14 +53,7 @@ type App struct {
 // configuration file is the error (a *config.Error), and there is no app.
 func New(dir, file string, b core.Build) (*App, error) {
 	abs, _ := filepath.Abs(dir)
-	a := &App{term: newTerminal(abs), showSide: true}
-	c, err := core.New(a, dir, file, b)
-	if err != nil {
-		return nil, err
-	}
-	a.core = c
-	a.pushLayout()
-	return a, nil
+	return start(abs, true, func(a *App) (*core.Core, error) { return core.New(a, dir, file, b) })
 }
 
 // NewSingle creates the app in single-file mode: only file is edited, with no
@@ -69,8 +62,14 @@ func New(dir, file string, b core.Build) (*App, error) {
 // buffer, which creates the file when saved. It is meant for $EDITOR.
 func NewSingle(file string, b core.Build) (*App, error) {
 	abs, _ := filepath.Abs(file)
-	a := &App{term: newTerminal(filepath.Dir(abs))}
-	c, err := core.NewSingle(a, file, b)
+	return start(filepath.Dir(abs), false, func(a *App) (*core.Core, error) { return core.NewSingle(a, file, b) })
+}
+
+// start is what New and NewSingle share: the App whose terminal starts in dir,
+// around the core newCore makes with the App as its Port.
+func start(dir string, showSide bool, newCore func(*App) (*core.Core, error)) (*App, error) {
+	a := &App{term: newTerminal(dir), showSide: showSide}
+	c, err := newCore(a)
 	if err != nil {
 		return nil, err
 	}
