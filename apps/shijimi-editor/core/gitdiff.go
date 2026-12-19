@@ -12,6 +12,7 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/diff"
+	"github.com/mm1995tk/shijimi-editor/core/internal/trust"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
@@ -120,12 +121,12 @@ func (d HeadDrift) text() msg.Msg {
 // without an upstream has no remote to differ from.
 func headDriftOf(root string, pr *PrInfo) HeadDrift {
 	if pr != nil {
-		cur, _ := run(root, nil, "git", "rev-parse", "--abbrev-ref", "HEAD")
+		cur, _ := trust.Run(root, nil, "git", "rev-parse", "--abbrev-ref", "HEAD")
 		if strings.TrimSpace(string(cur)) != pr.HeadRefName {
 			return HeadDrift{Ref: fmt.Sprintf("PR #%d", pr.Number), PR: true, Sync: SyncWith(root, pr.HeadRefOid)}
 		}
 	}
-	out, err := run(root, nil, "git", "rev-parse", "--abbrev-ref", "@{upstream}")
+	out, err := trust.Run(root, nil, "git", "rev-parse", "--abbrev-ref", "@{upstream}")
 	if err != nil {
 		return HeadDrift{}
 	}
@@ -204,7 +205,7 @@ type branchPRsMsg struct {
 // links. When it does not (a link into the middle of a repository), the
 // resolved top is returned.
 func gitTop(dir string) (string, error) {
-	out, err := run(dir, nil, "git", "rev-parse", "--show-toplevel")
+	out, err := trust.Run(dir, nil, "git", "rev-parse", "--show-toplevel")
 	if err != nil {
 		return "", err
 	}
@@ -260,7 +261,7 @@ func LoadChanges(gen int, root, base string, pr *PrInfo) Event {
 func LoadSides(gen int, root, base, right string, pr *PrInfo) Event {
 	m := ChangesLoadedMsg{gen: gen, base: base, right: right}
 	m.rev = emptyTree
-	if out, err := run(root, nil, "git", "rev-parse", "--verify", "-q", "HEAD"); err == nil {
+	if out, err := trust.Run(root, nil, "git", "rev-parse", "--verify", "-q", "HEAD"); err == nil {
 		m.rev = strings.TrimSpace(string(out))
 	}
 	m.head = m.rev
@@ -275,10 +276,10 @@ func LoadSides(gen int, root, base, right string, pr *PrInfo) Event {
 			return m
 		}
 		ref := "origin/" + pr.BaseRefName
-		if _, err := run(root, nil, "git", "rev-parse", "--verify", "-q", ref); err != nil {
+		if _, err := trust.Run(root, nil, "git", "rev-parse", "--verify", "-q", ref); err != nil {
 			ref = pr.BaseRefName
 		}
-		mb, err := run(root, nil, "git", "merge-base", ref, "HEAD")
+		mb, err := trust.Run(root, nil, "git", "merge-base", ref, "HEAD")
 		if err != nil {
 			m.err = err
 			return m
@@ -289,7 +290,7 @@ func LoadSides(gen int, root, base, right string, pr *PrInfo) Event {
 	if head {
 		args = append(args, m.head)
 	}
-	out, err := run(root, nil, "git", append(args, "--no-color", "--no-ext-diff", "-M")...)
+	out, err := trust.Run(root, nil, "git", append(args, "--no-color", "--no-ext-diff", "-M")...)
 	if err != nil {
 		m.err = err
 		return m
@@ -303,7 +304,7 @@ func LoadSides(gen int, root, base, right string, pr *PrInfo) Event {
 		if head {
 			args = append(args, m.head)
 		}
-		if names, err := run(root, nil, "git", args...); err == nil {
+		if names, err := trust.Run(root, nil, "git", args...); err == nil {
 			for p := range strings.SplitSeq(string(names), "\x00") {
 				if p != "" {
 					m.stale[p] = true
@@ -314,7 +315,7 @@ func LoadSides(gen int, root, base, right string, pr *PrInfo) Event {
 		}
 	}
 	if !head {
-		if untracked, err := run(root, nil, "git", "ls-files", "--others", "--exclude-standard", "--full-name", "-z", ":/"); err == nil {
+		if untracked, err := trust.Run(root, nil, "git", "ls-files", "--others", "--exclude-standard", "--full-name", "-z", ":/"); err == nil {
 			for p := range strings.SplitSeq(string(untracked), "\x00") {
 				if p == "" {
 					continue
@@ -814,7 +815,7 @@ func (a *Core) switchToPR(pr *PrInfo, right string) []Effect {
 		a.Fail(msg.Err("gd.saveswitch", n, pr.Number))
 		return nil
 	}
-	out, err := run(a.Root, nil, "git", "status", "--porcelain")
+	out, err := trust.Run(a.Root, nil, "git", "status", "--porcelain")
 	if err != nil {
 		a.Fail(err)
 		return nil
@@ -851,13 +852,13 @@ func (a *Core) CheckoutPR(pr *PrInfo, stash bool, right string) []Effect {
 	root, seq := a.Root, a.Gd.PrSeq
 	return async(func() Event {
 		head := func() string {
-			out, _ := run(root, nil, "git", "rev-parse", "HEAD")
+			out, _ := trust.Run(root, nil, "git", "rev-parse", "HEAD")
 			return string(out)
 		}
 		before := head()
 		if stash {
 			in := a.text(msg.T("gd.stashmsg", pr.Number))
-			if _, err := run(root, nil, "git", "stash", "push", "-u", "-m", in); err != nil {
+			if _, err := trust.Run(root, nil, "git", "stash", "push", "-u", "-m", in); err != nil {
 				return PrCheckedOutMsg{seq: seq, pr: pr, right: right, Err: err}
 			}
 		}
@@ -866,7 +867,7 @@ func (a *Core) CheckoutPR(pr *PrInfo, stash bool, right string) []Effect {
 			// put the changes back where they were, if still there
 			popped := false
 			if head() == before {
-				_, perr := run(root, nil, "git", "stash", "pop")
+				_, perr := trust.Run(root, nil, "git", "stash", "pop")
 				popped = perr == nil
 			}
 			if !popped {
@@ -894,7 +895,7 @@ func (a *Core) HandlePRCheckedOut(m PrCheckedOutMsg) []Effect {
 
 // refreshBranch rereads the branch name and what depends on the checkout.
 func (a *Core) refreshBranch() {
-	if out, err := run(a.Root, nil, "git", "rev-parse", "--abbrev-ref", "HEAD"); err == nil {
+	if out, err := trust.Run(a.Root, nil, "git", "rev-parse", "--abbrev-ref", "HEAD"); err == nil {
 		a.Branch = strings.TrimSpace(string(out))
 	}
 	// the checkout rewrote files: reload the tabs without unsaved edits, even
@@ -928,7 +929,7 @@ func (a *Core) ReloadPR() []Effect {
 	a.Gd.PrSeq++
 	root, seq := a.Root, a.Gd.PrSeq
 	return async(func() Event {
-		_, err := run(root, nil, "git", "pull", "--ff-only")
+		_, err := trust.Run(root, nil, "git", "pull", "--ff-only")
 		return prPulledMsg{seq: seq, err: err}
 	})
 }
@@ -1298,7 +1299,7 @@ func (a *Core) newDiffView(f *diff.File) *DiffView {
 		dv.path = f.Path()
 	}
 	if f.Status != "added" {
-		if out, err := run(a.GitTopDir(), nil, "git", "show", a.Gd.rev+":"+dv.path); err == nil {
+		if out, err := trust.Run(a.GitTopDir(), nil, "git", "show", a.Gd.rev+":"+dv.path); err == nil {
 			dv.old = splitText(string(out))
 		}
 	}

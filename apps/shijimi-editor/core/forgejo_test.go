@@ -12,6 +12,7 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/prline"
+	"github.com/mm1995tk/shijimi-editor/core/internal/trust"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
@@ -94,8 +95,8 @@ func TestForgejoHostOfFolder(t *testing.T) {
 	// a folder that is not trusted is read the same way
 	untrusted(t)
 	root = repoWithOrigin(t, "https://codeberg.org/o/r.git")
-	restrict(root, restrictFull)
-	defer restrict(root, restrictOff)
+	trust.Restrict(root, trust.Full)
+	defer trust.Restrict(root, trust.Off)
 	if got := kind(root); got != hostForgejo {
 		t.Errorf("a folder that is not trusted is on %s", got)
 	}
@@ -105,23 +106,23 @@ func TestForgejoHostOfFolder(t *testing.T) {
 // restriction's environment, and the checkout of a pull request (which is
 // git here) does not run.
 func TestRestrictedTea(t *testing.T) {
-	args, env, err := restrictedArgs("tea", []string{"api", "--remote", "origin", "--include", "--method", "GET", "version"})
+	args, env, err := trust.RestrictedArgs("tea", []string{"api", "--remote", "origin", "--include", "--method", "GET", "version"})
 	if err != nil || !env || strings.Join(args, " ") != "api --remote origin --include --method GET version" {
 		t.Errorf("tea api: %v, %v, %v", args, env, err)
 	}
 	for _, args := range [][]string{{"pr", "checkout", "7"}, {"pulls", "checkout", "7"}, {"clone", "o/r"}, {"login", "add"}, {}} {
-		if _, _, err := restrictedArgs("tea", args); !errors.Is(err, errRestricted) {
+		if _, _, err := trust.RestrictedArgs("tea", args); !errors.Is(err, trust.ErrRestricted) {
 			t.Errorf("tea %v: err = %v", args, err)
 		}
 	}
 	untrusted(t)
 	root := repoWithOrigin(t, "https://codeberg.org/o/r.git")
-	restrict(root, restrictGuard)
-	defer restrict(root, restrictOff)
+	trust.Restrict(root, trust.Guard)
+	defer trust.Restrict(root, trust.Off)
 	calls := fakeTea(t, func(method, endpoint, _ string) teaAnswer {
 		return teaAnswer{body: fjPullJSON(7, "feature", fjHeadSha, 1, 1)}
 	})
-	if err := checkoutPR(root, &PrInfo{ID: "7", Number: 7}); !errors.Is(err, errRestricted) {
+	if err := checkoutPR(root, &PrInfo{ID: "7", Number: 7}); !errors.Is(err, trust.ErrRestricted) {
 		t.Errorf("the checkout in a folder that is not trusted: err = %v", err)
 	}
 	checkTea(t, "restricted checkout", calls, "GET repos/{owner}/{repo}/pulls/7")
@@ -648,9 +649,9 @@ func TestForgejoThreadLines(t *testing.T) {
 	// in a folder that is not trusted the lines are followed too: git diff
 	// runs there (without the programs the settings of the folder name)
 	untrusted(t)
-	restrict(root, restrictGuard)
+	trust.Restrict(root, trust.Guard)
 	check("in a folder that is not trusted", want)
-	restrict(root, restrictOff)
+	trust.Restrict(root, trust.Off)
 
 	// the commit of an older review is not in the repository (the branch was
 	// pushed by force): its comments are on no line. Those of the head stay

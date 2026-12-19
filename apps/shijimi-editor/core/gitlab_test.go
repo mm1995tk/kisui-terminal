@@ -12,6 +12,7 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core/config"
 	"github.com/mm1995tk/shijimi-editor/core/internal/prline"
+	"github.com/mm1995tk/shijimi-editor/core/internal/trust"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
@@ -177,8 +178,8 @@ func TestPRHostOfFolder(t *testing.T) {
 	// a folder that is not trusted is read the same way
 	untrusted(t)
 	root = repoWithOrigin(t, "https://gitlab.com/group/r.git")
-	restrict(root, restrictFull)
-	defer restrict(root, restrictOff)
+	trust.Restrict(root, trust.Full)
+	defer trust.Restrict(root, trust.Off)
 	if !isGitLab(root) {
 		t.Error("a folder that is not trusted is not GitLab")
 	}

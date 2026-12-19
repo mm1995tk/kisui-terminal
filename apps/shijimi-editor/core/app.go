@@ -12,6 +12,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/ide"
 	"github.com/mm1995tk/shijimi-editor/core/internal/lsp"
+	"github.com/mm1995tk/shijimi-editor/core/internal/trust"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
@@ -172,7 +173,7 @@ func New(p Port, dir, file string, b Build) (*Core, error) {
 		return nil, err
 	}
 	a.markList() // the marks of agents kept for the folder (mark.go)
-	if out, err := run(abs, nil, "git", "rev-parse", "--abbrev-ref", "HEAD"); err == nil {
+	if out, err := trust.Run(abs, nil, "git", "rev-parse", "--abbrev-ref", "HEAD"); err == nil {
 		a.Branch = strings.TrimSpace(string(out))
 	}
 	if top, err := gitTop(abs); err == nil {
@@ -228,17 +229,17 @@ func startView(root string, single bool) (*Explorer, Focus, []Command) {
 // configuration, and the Core with every part it starts with. single is
 // single-file mode.
 func build(sh *Shared, p Port, root string, single bool) (*Core, error) {
-	untrusted := !isTrusted(sh.Build.Config, root)
-	restricted := untrusted && needsTrust(root)
+	untrusted := !trust.IsTrusted(sh.Build.Config, root)
+	restricted := untrusted && trust.Needed(root)
 	// before the first git the editor runs in it
-	restrict(root, restrictModeOf(untrusted, restricted))
+	trust.Restrict(root, trust.ModeOf(untrusted, restricted))
 	o := sh.Build.Config
 	o.NoProject = restricted
 	cfg, err := config.Load(root, o)
 	// also with a mistake: the settings that did read give the language of the report
 	p.ConfigRead(cfg)
 	if err != nil {
-		restrict(root, restrictOff)
+		trust.Restrict(root, trust.Off)
 		return nil, err
 	}
 	usePRSettings(cfg, o)
@@ -300,7 +301,7 @@ func (a *Core) Close() {
 		}
 	}
 	a.Lsp.stopAll()
-	restrict(a.Root, restrictOff)
+	trust.Restrict(a.Root, trust.Off)
 }
 
 // ---- helpers ----

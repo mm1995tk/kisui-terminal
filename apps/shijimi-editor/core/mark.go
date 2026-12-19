@@ -18,6 +18,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/config"
 	"github.com/mm1995tk/shijimi-editor/core/ctl"
 	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/trust"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
@@ -84,14 +85,14 @@ type MarksSaved struct {
 func (MarksSaved) isEvent() {}
 
 // marksFile is where the marks of the folder root are kept: a file named by
-// the folder under marks/ in the user's state directory (stateDir), next to
+// the folder under marks/ in the user's state directory (trust.StateDir), next to
 // the list of trusted folders.
 func marksFile(o config.Options, root string) (string, bool) {
-	dir, ok := stateDir(o)
+	dir, ok := trust.StateDir(o)
 	if !ok {
 		return "", false
 	}
-	sum := sha256.Sum256([]byte(canonical(root)))
+	sum := sha256.Sum256([]byte(trust.Canonical(root)))
 	return filepath.Join(dir, "marks", hex.EncodeToString(sum[:8])+".json"), true
 }
 

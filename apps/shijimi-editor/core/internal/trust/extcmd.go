@@ -1,4 +1,4 @@
-package core
+package trust
 
 import (
 	"os"
@@ -15,7 +15,7 @@ import (
 //   - dest: how the server it talks to is chosen;
 //   - folderConfig: which files in the folder it reads settings of its own
 //     from, so that a folder that has one asks whether to trust it
-//     (needsTrust).
+//     (Needed).
 //
 // A command the table does not have, and arguments its allow does not list,
 // do not run in a folder that is not trusted (restricted mode, and a folder
@@ -40,7 +40,7 @@ const (
 // extCommand is a row of the table.
 type extCommand struct {
 	// allow is how args run in a folder that is not trusted: the arguments
-	// to use, or errRestricted. nil: the command does not run there at all.
+	// to use, or ErrRestricted. nil: the command does not run there at all.
 	allow func(args []string) ([]string, error)
 	// env: it runs with the restriction's environment (it runs git, which
 	// the environment reaches).
@@ -82,7 +82,7 @@ var extCommands = map[string]extCommand{
 		// waits. The git tea runs to read the remotes has the environment.
 		allow: func(args []string) ([]string, error) {
 			if len(args) == 0 || args[0] != "api" {
-				return nil, errRestricted
+				return nil, ErrRestricted
 			}
 			return args, nil
 		},
@@ -123,7 +123,7 @@ var ghCommand = extCommand{
 				return args, nil
 			}
 		}
-		return nil, errRestricted
+		return nil, ErrRestricted
 	},
 	// gh runs git too
 	env:  true,
@@ -147,20 +147,20 @@ func allowGit(args []string) ([]string, error) {
 			return args, nil
 		}
 	}
-	return nil, errRestricted
+	return nil, ErrRestricted
 }
 
-// restrictedArgs is how the command name with args runs in a folder that is
+// RestrictedArgs is how the command name with args runs in a folder that is
 // not trusted, in restricted mode or not (extCommands): the arguments to use,
-// whether it runs with the restriction's environment, and errRestricted when
+// whether it runs with the restriction's environment, and ErrRestricted when
 // it does not run.
-func restrictedArgs(name string, args []string) ([]string, bool, error) {
+func RestrictedArgs(name string, args []string) ([]string, bool, error) {
 	c, ok := extCommands[name]
 	if !ok || c.allow == nil {
-		return nil, false, errRestricted
+		return nil, false, ErrRestricted
 	}
 	if c.dest == destNamed && !c.named(args) {
-		return nil, false, errRestricted
+		return nil, false, ErrRestricted
 	}
 	args, err := c.allow(args)
 	if err != nil {
@@ -197,7 +197,7 @@ func hasRepoGitCommands(root string) bool {
 // folder is not the top of the repository).
 func hasGlabConfig(root string) bool {
 	dirs := []string{filepath.Join(root, ".git")}
-	cmd := gitCommand("rev-parse", "--git-dir", "--git-common-dir")
+	cmd := GitCommand("rev-parse", "--git-dir", "--git-common-dir")
 	cmd.Dir = root
 	if out, err := cmd.Output(); err == nil {
 		for d := range strings.SplitSeq(strings.TrimSuffix(string(out), "\n"), "\n") {

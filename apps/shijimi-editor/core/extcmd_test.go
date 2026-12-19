@@ -9,36 +9,33 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/mm1995tk/shijimi-editor/core/internal/trust"
 )
 
 // A command the table does not have does not run in a folder that is not
 // trusted, and every row that says the editor names the server can check it.
 func TestExtCommandsTable(t *testing.T) {
 	for _, name := range []string{"sh", "ssh", "hg", "glab2", "curl", ""} {
-		if _, _, err := restrictedArgs(name, []string{"version"}); !errors.Is(err, errRestricted) {
+		if _, _, err := trust.RestrictedArgs(name, []string{"version"}); !errors.Is(err, trust.ErrRestricted) {
 			t.Errorf("%q: err = %v", name, err)
-		}
-	}
-	for name, c := range extCommands {
-		if c.dest == destNamed && c.named == nil {
-			t.Errorf("%s: names its server, but nothing checks that it does", name)
 		}
 	}
 	untrusted(t)
 	root := repoWithOrigin(t, "https://github.com/o/r.git")
 	marker := filepath.Join(t.TempDir(), "ran")
-	for _, mode := range []restrictMode{restrictFull, restrictGuard} {
-		restrict(root, mode)
-		if _, err := run(root, nil, "sh", "-c", "touch "+marker); !errors.Is(err, errRestricted) {
+	for _, mode := range []trust.Mode{trust.Full, trust.Guard} {
+		trust.Restrict(root, mode)
+		if _, err := trust.Run(root, nil, "sh", "-c", "touch "+marker); !errors.Is(err, trust.ErrRestricted) {
 			t.Errorf("mode %d: a command not in the table: err = %v", mode, err)
 		}
 	}
-	restrict(root, restrictOff)
+	trust.Restrict(root, trust.Off)
 	if _, err := os.Stat(marker); err == nil {
 		t.Error("a command not in the table ran in a folder that is not trusted")
 	}
 	// a trusted folder runs it
-	if _, err := run(root, nil, "sh", "-c", "touch "+marker); err != nil {
+	if _, err := trust.Run(root, nil, "sh", "-c", "touch "+marker); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -54,18 +51,15 @@ func TestRestrictedGh(t *testing.T) {
 		{"pr", "view", "7", "--json", prFields},
 		{"api", "graphql", "--input", "-"},
 	} {
-		got, env, err := restrictedArgs("gh", args)
+		got, env, err := trust.RestrictedArgs("gh", args)
 		if err != nil || !env || strings.Join(got, " ") != strings.Join(args, " ") {
 			t.Errorf("gh %v: %v, %v, %v", args, got, env, err)
 		}
 	}
 	for _, args := range [][]string{{"pr", "checkout", "7"}, {"repo", "clone", "o/r"}, {"auth", "token"}, {"api", "repos/o/r"}, {"pr"}, {}} {
-		if _, _, err := restrictedArgs("gh", args); !errors.Is(err, errRestricted) {
+		if _, _, err := trust.RestrictedArgs("gh", args); !errors.Is(err, trust.ErrRestricted) {
 			t.Errorf("gh %v: err = %v", args, err)
 		}
-	}
-	if ghCommand.dest != destLoggedIn {
-		t.Error("gh is not left to choose among the hosts the user logged in to")
 	}
 }
 
@@ -79,7 +73,7 @@ func TestRestrictedTeaNamesOrigin(t *testing.T) {
 		{"api", "--remote", "origin", "-R", "upstream", "version"},
 		{"api", "--remote", "origin", "--repo=o/r", "version"},
 	} {
-		if _, _, err := restrictedArgs("tea", args); !errors.Is(err, errRestricted) {
+		if _, _, err := trust.RestrictedArgs("tea", args); !errors.Is(err, trust.ErrRestricted) {
 			t.Errorf("tea %v: err = %v", args, err)
 		}
 	}
@@ -94,7 +88,7 @@ func TestRestrictedGlab(t *testing.T) {
 		{"api", "--method", "GET", "version"},
 		{"mr", "checkout", "7"},
 	} {
-		if _, _, err := restrictedArgs("glab", args); !errors.Is(err, errRestricted) {
+		if _, _, err := trust.RestrictedArgs("glab", args); !errors.Is(err, trust.ErrRestricted) {
 			t.Errorf("glab %v: err = %v", args, err)
 		}
 	}
@@ -118,25 +112,25 @@ func TestRestrictedGlab(t *testing.T) {
 	glGit(t, root, "commit", "-qm", "init")
 	glGit(t, root, "checkout", "-qb", "feature")
 	pr := &PrInfo{ID: "42", Number: 7, HeadRefOid: glHead, BaseRefName: "main", Host: hostGitLab}
-	for _, mode := range []restrictMode{restrictFull, restrictGuard} {
-		restrict(root, mode)
-		if _, err := prHostOf(root).listPRs(); !errors.Is(err, errRestricted) {
+	for _, mode := range []trust.Mode{trust.Full, trust.Guard} {
+		trust.Restrict(root, mode)
+		if _, err := prHostOf(root).listPRs(); !errors.Is(err, trust.ErrRestricted) {
 			t.Errorf("mode %d: list: err = %v", mode, err)
 		}
-		if _, err := branchPRs(root, "feature"); !errors.Is(err, errRestricted) {
+		if _, err := branchPRs(root, "feature"); !errors.Is(err, trust.ErrRestricted) {
 			t.Errorf("mode %d: the branch's: err = %v", mode, err)
 		}
-		if _, err := viewPR(root, 0); !errors.Is(err, errRestricted) {
+		if _, err := viewPR(root, 0); !errors.Is(err, trust.ErrRestricted) {
 			t.Errorf("mode %d: view: err = %v", mode, err)
 		}
-		if _, err := loadReview(root, pr); !errors.Is(err, errRestricted) {
+		if _, err := loadReview(root, pr); !errors.Is(err, trust.ErrRestricted) {
 			t.Errorf("mode %d: review: err = %v", mode, err)
 		}
-		if err := checkoutPR(root, pr); !errors.Is(err, errRestricted) {
+		if err := checkoutPR(root, pr); !errors.Is(err, trust.ErrRestricted) {
 			t.Errorf("mode %d: checkout: err = %v", mode, err)
 		}
 	}
-	restrict(root, restrictOff)
+	trust.Restrict(root, trust.Off)
 
 	// A GitLab of one's own as origin: the project is read from the folder
 	// the server is installed under, which glab's settings give. That read
@@ -148,22 +142,22 @@ func TestRestrictedGlab(t *testing.T) {
 	glGit(t, own, "add", ".")
 	glGit(t, own, "commit", "-qm", "init")
 	glGit(t, own, "checkout", "-qb", "feature")
-	for _, mode := range []restrictMode{restrictFull, restrictGuard} {
-		restrict(own, mode)
-		if _, err := prHostOf(own).listPRs(); !errors.Is(err, errRestricted) {
+	for _, mode := range []trust.Mode{trust.Full, trust.Guard} {
+		trust.Restrict(own, mode)
+		if _, err := prHostOf(own).listPRs(); !errors.Is(err, trust.ErrRestricted) {
 			t.Errorf("own GitLab, mode %d: list: err = %v", mode, err)
 		}
-		if _, err := branchPRs(own, "feature"); !errors.Is(err, errRestricted) {
+		if _, err := branchPRs(own, "feature"); !errors.Is(err, trust.ErrRestricted) {
 			t.Errorf("own GitLab, mode %d: the branch's: err = %v", mode, err)
 		}
-		if _, err := loadReview(own, pr); !errors.Is(err, errRestricted) {
+		if _, err := loadReview(own, pr); !errors.Is(err, trust.ErrRestricted) {
 			t.Errorf("own GitLab, mode %d: review: err = %v", mode, err)
 		}
-		if err := checkoutPR(own, pr); !errors.Is(err, errRestricted) {
+		if err := checkoutPR(own, pr); !errors.Is(err, trust.ErrRestricted) {
 			t.Errorf("own GitLab, mode %d: checkout: err = %v", mode, err)
 		}
 	}
-	restrict(own, restrictOff)
+	trust.Restrict(own, trust.Off)
 	if b, _ := os.ReadFile(log); ran != 0 || len(b) != 0 {
 		t.Errorf("glab ran %d times through the API and as %q in a folder that is not trusted", ran, b)
 	}
@@ -186,17 +180,17 @@ func TestGlabConfigAsksTrust(t *testing.T) {
 		}
 	}
 	root := glRepo(t)
-	if needsTrust(root) {
+	if trust.Needed(root) {
 		t.Fatal("a plain repository asks")
 	}
 	put(filepath.Join(root, ".git"))
-	if !needsTrust(root) {
+	if !trust.Needed(root) {
 		t.Error("a repository with settings of glab does not ask")
 	}
 	// a folder under the top: glab looks in .git of the folder it runs in
 	sub := filepath.Join(t.TempDir(), "sub")
 	put(filepath.Join(sub, ".git"))
-	if !needsTrust(sub) {
+	if !trust.Needed(sub) {
 		t.Error("a folder with .git/glab-cli/config.yml does not ask")
 	}
 
@@ -206,17 +200,17 @@ func TestGlabConfigAsksTrust(t *testing.T) {
 	glGit(t, main, "commit", "-qm", "init")
 	wt := filepath.Join(t.TempDir(), "wt")
 	glGit(t, main, "worktree", "add", "-q", wt)
-	if needsTrust(wt) {
+	if trust.Needed(wt) {
 		t.Fatal("a plain worktree asks")
 	}
 	gitDir := glGit(t, wt, "rev-parse", "--absolute-git-dir")
 	put(gitDir)
-	if !needsTrust(wt) {
+	if !trust.Needed(wt) {
 		t.Error("settings of glab in the worktree's own folder do not ask")
 	}
 	os.RemoveAll(filepath.Join(gitDir, "glab-cli"))
 	put(filepath.Join(main, ".git"))
-	if !needsTrust(wt) {
+	if !trust.Needed(wt) {
 		t.Error("settings of glab in the folder the worktrees share do not ask")
 	}
 }

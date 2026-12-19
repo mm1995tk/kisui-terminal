@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/mm1995tk/shijimi-editor/core/internal/trust"
 )
 
 // settle carries out effs as the front end would: each Run is called and its
@@ -52,7 +54,7 @@ func prOrigin(t *testing.T, withHead bool) (root string, pr *PrInfo) {
 
 // hasCommit reports whether the repository at root has commit oid.
 func hasCommit(root, oid string) bool {
-	_, err := run(root, nil, "git", "cat-file", "-e", oid+"^{commit}")
+	_, err := trust.Run(root, nil, "git", "cat-file", "-e", oid+"^{commit}")
 	return err == nil
 }
 
@@ -216,7 +218,7 @@ func TestTrustAnswerDropsAStalePR(t *testing.T) {
 	if settle(a, a.handleTrustKey("enter")); a.PrShown() || hasCommit(root, pr.HeadRefOid) {
 		t.Fatal("the stale pull request was opened")
 	}
-	if !isTrusted(a.build().Config, root) {
+	if !trust.IsTrusted(a.build().Config, root) {
 		t.Fatal("not trusted")
 	}
 }

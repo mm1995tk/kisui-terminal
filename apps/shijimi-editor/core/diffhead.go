@@ -3,6 +3,7 @@ package core
 import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/diff"
+	"github.com/mm1995tk/shijimi-editor/core/internal/trust"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
@@ -80,7 +81,7 @@ func hasHeadView(f *diff.File) bool {
 
 // headText is the file of f at the commit HEAD ("" when git cannot show it).
 func (a *Core) headText(f *diff.File) string {
-	if out, err := run(a.GitTopDir(), nil, "git", "show", a.Gd.head+":"+f.Path()); err == nil {
+	if out, err := trust.Run(a.GitTopDir(), nil, "git", "show", a.Gd.head+":"+f.Path()); err == nil {
 		return string(out)
 	}
 	return ""

@@ -5,6 +5,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"testing"
+
+	"github.com/mm1995tk/shijimi-editor/core/internal/trust"
 )
 
 // The git the editor runs does not run a command named in the repository's
@@ -30,7 +32,7 @@ func TestGitDoesNotRunRepositoryCommands(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "a.txt"), []byte("a"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := run(root, nil, "git", "status", "--porcelain"); err != nil {
+	if _, err := trust.Run(root, nil, "git", "status", "--porcelain"); err != nil {
 		t.Fatal(err)
 	}
 	if files := projectFiles(root); len(files) != 1 || files[0] != "a.txt" {

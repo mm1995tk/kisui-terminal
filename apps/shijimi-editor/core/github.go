@@ -5,12 +5,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"os/exec"
 	"strings"
 	"time"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/diff"
 	"github.com/mm1995tk/shijimi-editor/core/internal/prline"
+	"github.com/mm1995tk/shijimi-editor/core/internal/trust"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
@@ -18,70 +18,6 @@ import (
 
 // prFields are the fields of a pull request that fill a PrInfo.
 const prFields = "id,number,title,url,headRefOid,headRefName,baseRefName,state,isDraft,author"
-
-// gitSafeConfig goes before the arguments of every git the editor runs. Many of
-// them run without the user typing git (the status of the file tree, the diff,
-// the list of files), so a command named in the repository's config
-// (core.fsmonitor) is not run.
-var gitSafeConfig = []string{"-c", "core.fsmonitor=false"}
-
-// gitCommand is how the editor starts git: every git goes through it, so
-// gitSafeConfig is added in one place.
-func gitCommand(args ...string) *exec.Cmd {
-	return exec.Command("git", append(append([]string{}, gitSafeConfig...), args...)...)
-}
-
-// command is the command name with args to run in dir. In a folder that is not
-// trusted, a command runs only as the table of commands allows (extCommands,
-// restrictedArgs), with the restriction; any other does not run (the error).
-func command(dir, name string, args ...string) (*exec.Cmd, error) {
-	r, restricted := restrictionOf(dir)
-	withEnv := false
-	if restricted {
-		var err error
-		if args, withEnv, err = restrictedArgs(name, args); err != nil {
-			return nil, err
-		}
-	}
-	var cmd *exec.Cmd
-	if name == "git" {
-		cmd = gitCommand(args...)
-	} else {
-		cmd = exec.Command(name, args...)
-	}
-	cmd.Dir = dir
-	if withEnv {
-		cmd.Env = append(os.Environ(), r.env()...)
-	}
-	return cmd, nil
-}
-
-func run(dir string, stdin []byte, name string, args ...string) ([]byte, error) {
-	cmd, err := command(dir, name, args...)
-	if err != nil {
-		return nil, err
-	}
-	return output(cmd, stdin, name)
-}
-
-// output runs cmd (the command name) with stdin, and gives what it printed;
-// the error has the first line of what it wrote to its standard error.
-func output(cmd *exec.Cmd, stdin []byte, name string) ([]byte, error) {
-	if stdin != nil {
-		cmd.Stdin = bytes.NewReader(stdin)
-	}
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	out, err := cmd.Output()
-	if err != nil {
-		msg := strings.TrimSpace(stderr.String())
-		if msg == "" {
-			msg = err.Error()
-		}
-		return out, fmt.Errorf("%s: %s", name, FirstLine(msg))
-	}
-	return out, nil
-}
 
 // PrSync is how the local HEAD stands against the pull request's head commit.
 type PrSync struct {
@@ -117,10 +53,10 @@ func (s PrSync) text() msg.Msg {
 
 // SyncWith compares HEAD with the pull request's head commit oid.
 func SyncWith(root, oid string) PrSync {
-	if _, err := run(root, nil, "git", "cat-file", "-e", oid+"^{commit}"); err != nil {
+	if _, err := trust.Run(root, nil, "git", "cat-file", "-e", oid+"^{commit}"); err != nil {
 		return PrSync{}
 	}
-	out, err := run(root, nil, "git", "rev-list", "--left-right", "--count", "HEAD..."+oid)
+	out, err := trust.Run(root, nil, "git", "rev-list", "--left-right", "--count", "HEAD..."+oid)
 	if err != nil {
 		return PrSync{}
 	}
@@ -142,7 +78,7 @@ type githubHost struct{ root string }
 const prListFields = "number,title,headRefName,isDraft,author"
 
 func (h githubHost) listPRs() ([]prSummary, error) {
-	out, err := run(h.root, nil, "gh", "pr", "list", "--limit", "100", "--json", prListFields)
+	out, err := trust.Run(h.root, nil, "gh", "pr", "list", "--limit", "100", "--json", prListFields)
 	if err != nil {
 		return nil, err
 	}
@@ -152,7 +88,7 @@ func (h githubHost) listPRs() ([]prSummary, error) {
 }
 
 func (h githubHost) branchPRs(branch string) ([]prSummary, error) {
-	out, err := run(h.root, nil, "gh", "pr", "list", "--head", branch, "--json", prListFields)
+	out, err := trust.Run(h.root, nil, "gh", "pr", "list", "--head", branch, "--json", prListFields)
 	if err != nil {
 		return nil, err
 	}
@@ -166,7 +102,7 @@ func (h githubHost) viewPR(num int) (*PrInfo, error) {
 	if num > 0 {
 		args = append(args, fmt.Sprint(num))
 	}
-	out, err := run(h.root, nil, "gh", append(args, "--json", prFields)...)
+	out, err := trust.Run(h.root, nil, "gh", append(args, "--json", prFields)...)
 	if err != nil {
 		return nil, err
 	}
@@ -178,17 +114,17 @@ func (h githubHost) viewPR(num int) (*PrInfo, error) {
 }
 
 func (h githubHost) checkoutPR(pr *PrInfo) error {
-	_, err := run(h.root, nil, "gh", "pr", "checkout", fmt.Sprint(pr.Number))
+	_, err := trust.Run(h.root, nil, "gh", "pr", "checkout", fmt.Sprint(pr.Number))
 	return err
 }
 
 // fetchPR fetches the ref GitHub keeps the head of every pull request at.
 func (h githubHost) fetchPR(pr *PrInfo) {
-	run(h.root, nil, "git", "fetch", "--quiet", "origin", fmt.Sprintf("refs/pull/%d/head", pr.Number), "refs/heads/"+pr.BaseRefName)
+	trust.Run(h.root, nil, "git", "fetch", "--quiet", "origin", fmt.Sprintf("refs/pull/%d/head", pr.Number), "refs/heads/"+pr.BaseRefName)
 }
 
 // ghRun runs gh for gql; tests replace it.
-var ghRun = run
+var ghRun = trust.Run
 
 // gql runs a GraphQL query through gh and decodes the "data" member into out.
 func gql(root, query string, vars map[string]any, out any) error {
