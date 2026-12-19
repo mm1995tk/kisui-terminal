@@ -155,6 +155,7 @@ export function BandHeader(
             aria-label={T("sidebar.addTabTo", { title: b().title })}
             title={T("sidebar.addTab")}
             onClick={(e) => {
+              // zoom-outside: 画面の位置は、.sidebar の外に出るメニューにそのまま渡す
               const r = e.currentTarget.getBoundingClientRect();
               props.onAddMenu?.(props.row.gws, r.left, r.bottom);
             }}

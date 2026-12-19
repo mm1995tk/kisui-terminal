@@ -70,6 +70,7 @@ export function PopupMenu(props: {
       const a = props.anchor?.getBoundingClientRect();
       const x = a ? a.right - r.width : (props.x ?? 0);
       const y = a ? a.bottom + 4 : (props.y ?? 0);
+      // zoom-outside: メニュー（.machine-menu）は .sidebar の外にあるので、画面の値のまま left・top に書く
       el.style.left = `${Math.max(0, Math.min(x, window.innerWidth - r.width))}px`;
       el.style.top = `${Math.max(0, Math.min(y, window.innerHeight - r.height))}px`;
     };
@@ -102,6 +103,7 @@ export function PopupMenu(props: {
       data-overlay=""
       aria-label={props.label}
       ref={el}
+      // zoom-outside: .sidebar の外にあるので、クリックした画面の位置のまま置く
       style={{ left: `${props.x ?? 0}px`, top: `${props.y ?? 0}px` }}
     >
       <For each={props.items}>

@@ -193,8 +193,9 @@ CSS は部品ごとのファイルに分けてあり、ビルドすると、部�
 | ------------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | `ui/gui/src/architecture.test.ts`                    | 依存の向き（`features/` は画面と外の実装に依存しない、Tauri の API は `infrastructure/tauri/` だけ、本物を組み立てるのは `index.tsx` だけ、Detached Window の画面は webview の記録に触らない、Detached Window を作る口を `features/` に置かない、など） |
 | `ui/gui/src/ui/main-window/cssOrder.test.ts`         | メインウィンドウの CSS の並び                                                                |
+| `ui/gui/src/ui/main-window/sidebar/zoomGuard.test.ts` | サイドバーの `zoom: 0.84` の中で、画面の値（`getBoundingClientRect`・`clientX`/`clientY`）を、`cssZoom.ts` を通さずに `style` の位置・大きさ・`transform` に書かない（決まりは `ui/gui/src/ui/main-window/cssZoom.ts` の頭のコメント） |
 | `ui/gui/src/features/compose.test.ts`                | 機能の持ち物のつなぎ。偽の殻（kisui serve の代わり）につないで、接続 → フォーカス、作る・閉じる → 移る、タブ → ブラウザのページ、shj の頼み → 画面、の流れが通ること |
 | `ui/gui/src/features/commands/ime.test.ts`           | `ui/gui/src/` のどのファイルも、かな漢字変換のキーを `isComposingKey` で見分ける                |
 | `ui/gui/src/ui/windowShow.test.ts`                   | Dialog の `<Show>` が `keyed`（閉じる操作が機能の持ち物にあるものも見る）                         |
 
-ソースを読むテスト（`architecture`・`ime`・`windowShow`）は、どれも `ui/gui/src/` の全部を読む。ファイルを移しても、見る範囲から外れない。
+ソースを読むテスト（`architecture`・`ime`・`windowShow`）は、どれも `ui/gui/src/` の全部を読む（`zoomGuard` は `sidebar/` の下だけ）。ファイルを移しても、見る範囲から外れない。
