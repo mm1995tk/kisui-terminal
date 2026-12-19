@@ -10,6 +10,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/ctl"
 	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/gitdiff"
 	"github.com/mm1995tk/shijimi-editor/core/internal/ide"
 	"github.com/mm1995tk/shijimi-editor/core/internal/lsp"
 	"github.com/mm1995tk/shijimi-editor/core/internal/prhost"
@@ -327,12 +328,12 @@ func TestPointLinesWrap(t *testing.T) {
 		jumps:          jumpList{list: nil, idx: 0},
 		Active:         0,
 		Branch:         "",
-		Gd: gitDiff{
+		Gd: gitDiff{State: gitdiff.State{
 			On:       false,
 			Base:     "",
 			Right:    "",
-			head:     "",
-			rev:      "",
+			Head:     "",
+			Rev:      "",
 			Pr:       nil,
 			Split:    false,
 			Left:     false,
@@ -340,24 +341,24 @@ func TestPointLinesWrap(t *testing.T) {
 			Rows:     nil,
 			ByAbs:    nil,
 			Sel:      0,
-			selDir:   "",
-			closed:   nil,
-			scroll:   0,
+			SelDir:   "",
+			Closed:   nil,
+			Scroll:   0,
 			Loading:  false,
-			err:      msg.Msg{Key: "", Args: nil},
+			Err:      msg.Msg{Key: "", Args: nil},
 			Gen:      0,
-			ticks:    0,
+			Ticks:    0,
 			PrSeq:    0,
-			stale:    nil,
-			staleAll: false,
-			drift: HeadDrift{Ref: "", PR: false, Sync: prhost.Sync{
+			Stale:    nil,
+			StaleAll: false,
+			Drift: HeadDrift{Ref: "", PR: false, Sync: prhost.Sync{
 				Known:      false,
 				Ahead:      0,
 				Behind:     0,
 				NotFetched: false,
 			}},
-			Rv: prReview{
-				num:     0,
+			Rv: gitdiff.Review{
+				Num:     0,
 				Threads: nil,
 				Pending: nil,
 				Viewed:  nil,
@@ -367,9 +368,9 @@ func TestPointLinesWrap(t *testing.T) {
 					Behind:     0,
 					NotFetched: false,
 				},
-				seq: 0,
+				Seq: 0,
 			},
-		},
+		}},
 		onLeft:   false,
 		Confirm:  nil,
 		Trust:    trustState{Restricted: false, Ask: nil, prFetchDeclined: false},
@@ -527,7 +528,7 @@ func TestPointCountsTheLinesOfTheHeadSide(t *testing.T) {
 	a, file := sidesApp(t)
 	keys(a, "space", "g", "x") // the right side is HEAD
 	loadSides(a)
-	if !a.Gd.headShown() {
+	if !a.Gd.HeadShown() {
 		t.Fatal("HEAD is not shown on the right")
 	}
 	a.CloseTab(true)

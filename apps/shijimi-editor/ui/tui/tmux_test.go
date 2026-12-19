@@ -113,7 +113,7 @@ func TestTmuxToggle(t *testing.T) {
 	}
 	a.core.Focus = core.FocusEditor
 	a.Update(ctrlBacktick)
-	if a.areas.showTerm || a.term.cur() != nil {
+	if a.areas.showTerm || a.term.Running() {
 		t.Fatal("the built-in terminal must stay closed")
 	}
 	if !f.has("split-window -v -l 30% -c "+a.core.Root+" -P -F #{pane_id}") || a.mux.id != "%2" || !a.mux.visible {
@@ -238,7 +238,7 @@ func TestTmuxOffKeepsBuiltinTerminal(t *testing.T) {
 	if !a.areas.showTerm || len(f.calls) != 0 {
 		t.Fatalf("built-in terminal expected: showTerm=%v calls=%v", a.areas.showTerm, f.calls)
 	}
-	a.term.closeAll()
+	a.term.Close()
 }
 
 func TestTmuxAutoFollowsParents(t *testing.T) {

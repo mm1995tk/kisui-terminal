@@ -62,22 +62,21 @@ func (a *App) effectCmd(effs ...core.Effect) tea.Cmd {
 
 // handleTermEvent is the shell of the terminal panel printing or ending.
 func (a *App) handleTermEvent(ev tea.Msg) {
-	a.later = append(a.later, a.term.update(ev))
+	a.term.Update(ev)
+	a.later = append(a.later, a.termWait())
 	// A program in the terminal panel (Claude Code, tmux, …) copies with
 	// OSC 52; pass the text on to the clipboard. Any program there can do
 	// this unasked, so every copy is shown.
-	if tab := a.term.sh; tab != nil {
-		c, ok := tab.vt.TakeClipboard()
-		switch {
-		case !ok:
-		case c.TooLarge:
-			a.core.Status.Fail(msg.Err("app.termcopybig"))
-		default:
-			a.core.CopyText(c.Text)
-			a.core.Status.Info("app.termcopied", utf8.RuneCountInString(c.Text))
-		}
+	c, ok := a.term.TakeClipboard()
+	switch {
+	case !ok:
+	case c.TooLarge:
+		a.core.Status.Fail(msg.Err("app.termcopybig"))
+	default:
+		a.core.CopyText(c.Text)
+		a.core.Status.Info("app.termcopied", utf8.RuneCountInString(c.Text))
 	}
-	if a.term.sh == nil && a.areas.showTerm {
+	if !a.term.Running() && a.areas.showTerm {
 		a.hideTermPanel()
 		if a.core.FocusIs(core.FocusTerminal) {
 			a.core.SetFocus(core.FocusEditor)
@@ -88,7 +87,7 @@ func (a *App) handleTermEvent(ev tea.Msg) {
 // termFailed is no shell starting: say so and close the panel.
 func (a *App) termFailed(err error) {
 	a.core.Status.Fail(err)
-	if a.term.sh == nil && a.areas.showTerm {
+	if !a.term.Running() && a.areas.showTerm {
 		a.hideTermPanel()
 		if a.core.FocusIs(core.FocusTerminal) {
 			a.core.SetFocus(core.FocusEditor)
@@ -99,10 +98,20 @@ func (a *App) termFailed(err error) {
 // termStarted takes the result of a terminal call that may start a shell: the
 // wait for its output is started by the next effectCmd; a shell that cannot
 // start is shown as a failure.
-func (a *App) termStarted(cmd tea.Cmd, err error) {
+func (a *App) termStarted(err error) {
 	if err != nil {
 		a.termFailed(err)
 		return
 	}
-	a.later = append(a.later, cmd)
+	a.later = append(a.later, a.termWait())
+}
+
+// termWait is the command that waits for the next event of the terminal
+// panel's shell, or nil when a wait is already outstanding.
+func (a *App) termWait() tea.Cmd {
+	wait := a.term.Wait()
+	if wait == nil {
+		return nil
+	}
+	return func() tea.Msg { return wait() }
 }

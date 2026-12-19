@@ -127,7 +127,7 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 	}
 	t := a.core.Cur()
 	if a.areas.showTerm {
-		panel := a.term.render(l.fullW, l.panelH, a.core.FocusIn(core.FocusTerminal))
+		panel := a.term.Render(l.fullW, l.panelH, a.core.FocusIn(core.FocusTerminal))
 		if len(panel) > 0 && a.borderLit(l, input.ResizeTerm) {
 			panel[0] = theme.StPanelBordLit.Render(strings.Repeat("─", l.fullW))
 		}
@@ -189,7 +189,7 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 
 	if st := a.core.SignatureTab(); st != nil {
 		if cx, cy := a.cursorScreen(st, l); a.cursorShown(st, l, cx, cy) {
-			box := drawSignature(a.core.Sig.Overlay(), max(10, a.w-l.rightX))
+			box := draw.Signature(a.core.Sig.Overlay(), max(10, a.w-l.rightX))
 			x, y := signaturePos(l, a.w, cx, cy, box)
 			rows = cells.Overlay(rows, box, x, y)
 		}
@@ -233,7 +233,7 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 	}
 
 	if a.toast.on && len(rows) >= 3 { // above the status line, in the middle
-		box := drawCopiedToast()
+		box := draw.CopiedToast()
 		rows = cells.Overlay(rows, box, max(0, (a.w-ansi.StringWidth(box[1]))/2), len(rows)-len(box))
 	}
 
@@ -321,7 +321,7 @@ func (c *hoverViewCache) get(text string, diags []core.HoverDiag, boxW, boxH int
 
 // hoverOverlay is the open hover popup as a screen.Overlay, hanging from the
 // character it describes: the pointer's for a hover it triggered, the cursor's
-// otherwise. Drawing it as cells is drawHover's work.
+// otherwise. Drawing it as cells is draw.Hover's work.
 func (a *App) hoverOverlay(l layout) screen.Overlay {
 	ov := a.hoverView(l).Overlay(a.core.Hover.Scroll, a.core.Hover.Focus(), a.core.Hover.Copied())
 	if t := a.core.CurText(); t != nil {
@@ -334,7 +334,7 @@ func (a *App) hoverOverlay(l layout) screen.Overlay {
 
 // hoverBox is the hover popup as a box of cells.
 func (a *App) hoverBox(l layout) []string {
-	return drawHover(a.hoverOverlay(l), a.hoverSelCols(a.hoverView(l)), a.core.Cfg.Editor.FileIcons)
+	return draw.Hover(a.hoverOverlay(l), a.hoverSelCols(a.hoverView(l)), a.core.Cfg.Editor.FileIcons)
 }
 
 // fit brings the state that depends on the window size and on what is open
@@ -396,7 +396,7 @@ func (a *App) fit() {
 	a.core.FitPalette()
 	a.core.FitContext(a.h)
 	if a.areas.showTerm {
-		a.term.fit(l.fullW, l.panelH)
+		a.term.Fit(l.fullW, l.panelH)
 	}
 	a.core.FitFields(draw.FindInputCells(l.rightW), a.w)
 	if a.core.SideVisible() {

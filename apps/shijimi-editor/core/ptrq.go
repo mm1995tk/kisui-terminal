@@ -18,8 +18,8 @@ func (a *Core) WheelSide(row, bodyH, wheel int) {
 	if a.ChangesListShown() && row >= a.ExplorerH() {
 		g := &a.Gd
 		body := bodyH - a.ExplorerH() - 1
-		g.scroll = Clamp(g.scroll+wheel, 0, max(0, len(g.vis())-body))
-		g.keepSelVisible(body)
+		g.Scroll = Clamp(g.Scroll+wheel, 0, max(0, len(g.Vis())-body))
+		g.KeepSelVisible(body)
 	} else {
 		eh := a.ExplorerH()
 		e.Scroll = Clamp(e.Scroll+wheel, 0, max(0, len(e.Flat)-(eh-1)))
@@ -37,7 +37,7 @@ func (a *Core) WheelEditor(wheel int) {
 				break
 			}
 			if dv := a.DiffFor(t); dv != nil && len(dv.NewIdx) > 0 {
-				dv.wheel(t.Buf, wheel, diffRows(a.EditRows()))
+				dv.Wheel(t.Buf, wheel, diffRows(a.EditRows()))
 				break
 			}
 			t.Buf.ScrollRow = Clamp(t.Buf.ScrollRow+wheel, 0, a.maxScrollRow(t, a.EditRows()))
@@ -60,11 +60,11 @@ func (a *Core) WheelPreview(wheel int) {
 func (a *Core) ClickSide(sy int, double bool) []Effect {
 	if a.ChangesListShown() && sy >= a.ExplorerH() {
 		g := &a.Gd
-		if vis, i := g.vis(), sy-1-a.ExplorerH()+g.scroll; sy > a.ExplorerH() && i < len(vis) {
+		if vis, i := g.Vis(), sy-1-a.ExplorerH()+g.Scroll; sy > a.ExplorerH() && i < len(vis) {
 			r := vis[i]
-			g.selectRow(r)
-			if g.Rows[r].file < 0 {
-				g.setFolder(r, g.closed[g.Rows[r].path])
+			g.SelectRow(r)
+			if g.Rows[r].File < 0 {
+				g.SetFolder(r, g.Closed[g.Rows[r].Path])
 				return a.SetFocus(FocusChanges)
 			}
 			return a.OpenChange(g.Files[g.Sel])

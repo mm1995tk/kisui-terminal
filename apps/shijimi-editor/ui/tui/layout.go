@@ -27,7 +27,7 @@ type layout struct {
 func (a *App) layout() layout {
 	top := 0
 	if a.core.Gd.On {
-		top = 1 + a.core.DiffBandRows() // the compare bar, and the band under it while HEAD has drifted
+		top = 1 + a.core.Gd.BandRows() // the compare bar, and the band under it while HEAD has drifted
 	}
 	sideW, fullX := 0, 0
 	if a.core.SideVisible() {

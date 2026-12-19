@@ -262,7 +262,7 @@ func (a *Core) shownLines(path string) ([][]rune, error) {
 	if t := a.openTab(path); t != nil {
 		return a.Gd.shownTab(t).Buf.Lines, nil
 	}
-	if f := a.Gd.ByAbs[path]; a.Gd.headShown() && hasHeadView(f) {
+	if f := a.Gd.ByAbs[path]; a.Gd.HeadShown() && hasHeadView(f) {
 		return buffer.NewReadOnly(path, a.headText(f)).Lines, nil
 	}
 	b, err := buffer.Open(path)
@@ -329,8 +329,8 @@ func (a *Core) scrollToPoint(t *Tab, start, end int, p Pointer) {
 	top = min(top, s) // the first line stays in view
 	b := t.Buf
 	if dv != nil && len(dv.NewIdx) > 0 {
-		dv.sub = 0
-		b.ScrollRow = dv.scrollFor(top)
+		dv.Sub = 0
+		b.ScrollRow = dv.ScrollFor(top)
 	} else {
 		b.ScrollRow = 0
 		for b.ScrollRow < len(b.Lines)-1 && row(b.ScrollRow) < top {

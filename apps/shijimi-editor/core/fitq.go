@@ -18,15 +18,15 @@ import (
 // editH are the cells of its text.
 func (a *Core) FitCursor(t *Tab, editW, editH int) {
 	if dv := a.DiffFor(t); dv != nil {
-		dv.dropStaleSub(t.Buf.ScrollRow)
+		dv.DropStaleSub(t.Buf.ScrollRow)
 	}
 	if a.Follow {
 		if dv := a.DiffFor(t); dv != nil {
 			if l := a.DiffLeft(t); l != nil {
 				a.ensureLeftVisible(t, dv, l, diffRows(editH))
 			} else {
-				dv.sub = 0
-				a.ensureDiffVisible(t, dv, editW, diffRows(editH))
+				dv.Sub = 0
+				dv.ensureVisible(t.Buf, editW, diffRows(editH))
 			}
 		} else if !a.FullPreview(t) { // the hidden editor is 0 wide: following it would scroll to the cursor column
 			EnsureCursorVisible(t.Buf, editW, editH)
@@ -100,7 +100,7 @@ func diffRows(editH int) int { return max(0, editH) }
 // DiffView.maxScroll.
 func (a *Core) maxScrollRow(t *Tab, editH int) int {
 	if dv := a.DiffFor(t); dv != nil {
-		return dv.maxScroll(diffRows(editH))
+		return dv.MaxScroll(diffRows(editH))
 	}
 	return maxScrollNotes(len(t.Buf.Lines), editH, a.marksOn(t))
 }

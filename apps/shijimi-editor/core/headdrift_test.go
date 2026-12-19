@@ -37,14 +37,14 @@ func TestHeadDriftFollowsTheRemote(t *testing.T) {
 	a, _ := driftApp(t)
 	a.Gd.Right = RightHead
 	loadSides(a)
-	if l, r, n := driftNote(a); l || r || n != "" || a.DiffBandRows() != 0 {
+	if l, r, n := driftNote(a); l || r || n != "" || a.Gd.BandRows() != 0 {
 		t.Fatalf("in sync: %v %v %q", l, r, n)
 	}
 
 	// ahead (not pushed): the right side, HEAD, is gray and the band says why
 	commitMore(t, a, "c1.txt")
 	loadSides(a)
-	if l, r, n := driftNote(a); l || !r || n != "gd.drift.ahead(origin/feature, 1)" || a.DiffBandRows() != 1 {
+	if l, r, n := driftNote(a); l || !r || n != "gd.drift.ahead(origin/feature, 1)" || a.Gd.BandRows() != 1 {
 		t.Fatalf("ahead: %v %v %q", l, r, n)
 	}
 	body := a.BodyH()
@@ -77,7 +77,7 @@ func TestHeadDriftOnlyWhereHeadIsASide(t *testing.T) {
 	a, _ := driftApp(t)
 	commitMore(t, a, "c1.txt")
 	loadSides(a) // PR's base <- working tree
-	if l, r, n := driftNote(a); l || r || n != "" || a.DiffBandRows() != 0 {
+	if l, r, n := driftNote(a); l || r || n != "" || a.Gd.BandRows() != 0 {
 		t.Errorf("PR <- work: %v %v %q", l, r, n)
 	}
 

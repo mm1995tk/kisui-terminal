@@ -94,12 +94,12 @@ func (a *App) pushLayout() {
 // panel is never empty once it has the keys: a shell starts if it has none.
 func (a *App) TermFocus(on bool) {
 	if on && !a.muxOn() {
-		a.termStarted(a.term.focus())
+		a.termStarted(a.term.Focus())
 	}
 }
 
 // TermKey sends k to the terminal panel's shell.
-func (a *App) TermKey(k input.Key) { a.term.key(k) }
+func (a *App) TermKey(k input.Key) { a.term.Key(k) }
 
 // TermRun runs line in the terminal panel.
 func (a *App) TermRun(line string) {
@@ -107,7 +107,7 @@ func (a *App) TermRun(line string) {
 		a.muxSend(line, true)
 		return
 	}
-	a.termStarted(a.term.run(line))
+	a.termStarted(a.term.Run(line))
 }
 
 // TermPaste pastes s into the terminal panel.
@@ -116,7 +116,7 @@ func (a *App) TermPaste(s string) {
 		a.muxSend(s, false)
 		return
 	}
-	a.termStarted(a.term.paste(s))
+	a.termStarted(a.term.Paste(s))
 }
 
 // TermToggle is the toggle of Ctrl+`, Space t and :sh for the multiplexer pane
@@ -129,7 +129,7 @@ func (a *App) TermToggle() {
 
 // TermClose closes the shell of the terminal panel.
 func (a *App) TermClose() {
-	a.term.closeAll()
+	a.term.Close()
 	a.muxClose()
 }
 

@@ -1,4 +1,4 @@
-package core
+package gitdiff
 
 import (
 	"os"
@@ -43,7 +43,7 @@ func TestGitTopKeepsTheLinkOfTheOpenedPath(t *testing.T) {
 		filepath.Join(mid, "deep"):         realTop,
 		filepath.Join(repo, "sub"):         repo,
 	} {
-		got, err := gitTop(dir)
+		got, err := Top(dir)
 		if err != nil {
 			t.Fatalf("%s: %v", dir, err)
 		}
@@ -57,7 +57,7 @@ func TestGitTopOutsideARepository(t *testing.T) {
 	t.Setenv("GIT_CONFIG_GLOBAL", "/dev/null")
 	t.Setenv("GIT_CONFIG_SYSTEM", "/dev/null")
 	t.Setenv("GIT_CEILING_DIRECTORIES", filepath.Dir(t.TempDir()))
-	if _, err := gitTop(t.TempDir()); err == nil {
+	if _, err := Top(t.TempDir()); err == nil {
 		t.Fatal("expected an error outside a repository")
 	}
 }

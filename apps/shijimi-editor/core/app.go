@@ -11,6 +11,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/config"
 	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/gitdiff"
 	"github.com/mm1995tk/shijimi-editor/core/internal/ide"
 	"github.com/mm1995tk/shijimi-editor/core/internal/lsp"
 	"github.com/mm1995tk/shijimi-editor/core/internal/paths"
@@ -120,7 +121,7 @@ func New(p Port, dir, file string, b Build) (*Core, error) {
 	if out, err := trust.Run(abs, nil, "git", "rev-parse", "--abbrev-ref", "HEAD"); err == nil {
 		a.Branch = strings.TrimSpace(string(out))
 	}
-	if top, err := gitTop(abs); err == nil {
+	if top, err := gitdiff.Top(abs); err == nil {
 		a.GitTop = top
 	}
 	if file != "" && a.OpenFile(file) {
@@ -221,37 +222,37 @@ func build(sh *Shared, p Port, root string, single bool) (*Core, error) {
 		Pal:      newPalette(),
 		Search:   newSearchPanel(cfg.Search),
 		Focus:    focus,
-		Gd: gitDiff{
+		Gd: gitDiff{State: gitdiff.State{
 			Split:    true,
 			On:       false,
 			Base:     "",
 			Right:    "",
-			head:     "",
-			rev:      "",
+			Head:     "",
+			Rev:      "",
 			Pr:       nil,
 			Left:     false,
 			Files:    nil,
 			Rows:     nil,
 			ByAbs:    nil,
 			Sel:      0,
-			selDir:   "",
-			closed:   nil,
-			scroll:   0,
+			SelDir:   "",
+			Closed:   nil,
+			Scroll:   0,
 			Loading:  false,
-			err:      msg.Msg{Key: "", Args: nil},
+			Err:      msg.Msg{Key: "", Args: nil},
 			Gen:      0,
-			ticks:    0,
+			Ticks:    0,
 			PrSeq:    0,
-			stale:    nil,
-			staleAll: false,
-			drift: HeadDrift{Ref: "", PR: false, Sync: prhost.Sync{
+			Stale:    nil,
+			StaleAll: false,
+			Drift: HeadDrift{Ref: "", PR: false, Sync: prhost.Sync{
 				Known:      false,
 				Ahead:      0,
 				Behind:     0,
 				NotFetched: false,
 			}},
-			Rv: prReview{
-				num:     0,
+			Rv: gitdiff.Review{
+				Num:     0,
 				Threads: nil,
 				Pending: nil,
 				Viewed:  nil,
@@ -261,9 +262,9 @@ func build(sh *Shared, p Port, root string, single bool) (*Core, error) {
 					Behind:     0,
 					NotFetched: false,
 				},
-				seq: 0,
+				Seq: 0,
 			},
-		},
+		}},
 		single:   single,
 		port:     portOrNop(p),
 		Find:     FindBar{Open: false, Input: findInput, origin: buffer.Pos{Row: 0, Col: 0}},

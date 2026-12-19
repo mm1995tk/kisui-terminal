@@ -92,7 +92,7 @@ func TestGUIPaneToggle(t *testing.T) {
 	}
 	a.core.Focus = core.FocusEditor
 	a.Update(ctrlBacktick)
-	if a.areas.showTerm || a.term.cur() != nil || a.mux.b == nil || a.mux.b.Name() != "gui" {
+	if a.areas.showTerm || a.term.Running() || a.mux.b == nil || a.mux.b.Name() != "gui" {
 		t.Fatalf("the mux.GUI pane expected: %v", f.ops)
 	}
 	if f.count("split") != 1 || a.mux.id != "t9" || !a.mux.visible {

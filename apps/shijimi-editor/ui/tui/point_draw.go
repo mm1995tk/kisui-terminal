@@ -1,45 +1,6 @@
 package tui
 
-import (
-	"strings"
-
-	"github.com/charmbracelet/x/ansi"
-
-	"github.com/mm1995tk/shijimi-editor/core/cells"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
-	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/theme"
-)
-
-// drawPointBubble draws the bubble of a pointing (shj point, and the stops of
-// a tour) as a box w cells wide: the heading on the top border, the text with
-// a space on each side, and the keys on the bottom border at its right end.
-func drawPointBubble(ov screen.Overlay, w int) []string {
-	w = max(w, 4)
-	iw := w - 2 // between the corners
-	bd := theme.BgFg(theme.CEditorBg, theme.CPoint)
-	title := cells.Visible(tr(ov.Title))
-	top := strings.Repeat("─", iw)
-	if n := ansi.StringWidth(title); n+1 <= iw {
-		top = "─" + title + strings.Repeat("─", iw-n-1)
-	}
-	out := make([]string, 0, len(ov.Lines)+2)
-	out = append(out, bd.Bold(true).Render("╭"+top+"╮"))
-	text := theme.BgFg(theme.CEditorBg, theme.CEditorFg)
-	for _, l := range ov.Lines {
-		var sb strings.Builder
-		for _, sp := range l.Spans {
-			sb.WriteString(cells.Visible(sp.Text))
-		}
-		out = append(out, bd.Render("│")+text.Render(" "+cells.Fit(sb.String(), iw-2)+" ")+bd.Render("│"))
-	}
-	hint := cells.Visible(tr(ov.Hint))
-	bottom := strings.Repeat("─", iw)
-	if n := ansi.StringWidth(hint); n+1 <= iw {
-		bottom = strings.Repeat("─", iw-n-1) + hint + "─"
-	}
-	out = append(out, bd.Render("╰"+bottom+"╯"))
-	return out
-}
+import "github.com/mm1995tk/shijimi-editor/ui/tui/internal/draw"
 
 // pointBox is the bubble of the pointing where it is drawn: right under the
 // lines it points at in the focused pane, or above them when there is no room
@@ -75,7 +36,7 @@ func (a *App) pointBox(l layout) (box []string, x, y int, ok bool) {
 		return nil, 0, 0, false
 	}
 	below, above := top+h-(ye+1), ys-top
-	box = drawPointBubble(a.core.Point.Overlay(w, max(below, above, 3)-2), w)
+	box = draw.PointBubble(a.core.Point.Overlay(w, max(below, above, 3)-2), w)
 	y = ye + 1
 	if y+len(box) > top+h && ys-len(box) >= top {
 		y = ys - len(box)

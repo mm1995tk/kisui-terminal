@@ -10,6 +10,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/draw"
 )
 
 // Every row of the box is as wide as the box, whatever is scrolled into view,
@@ -22,7 +23,7 @@ func TestHoverBoxShapeAndScroll(t *testing.T) {
 	for _, icons := range []bool{false, true} {
 		for _, s := range []int{0, 2, 99} {
 			for _, copied := range []int{-1, 0, 1} {
-				box := drawHover(v.Overlay(s, 0, copied), nil, icons)
+				box := draw.Hover(v.Overlay(s, 0, copied), nil, icons)
 				if len(box) != v.Height+4 {
 					t.Fatalf("scroll %d: %d rows", s, len(box))
 				}
@@ -35,7 +36,7 @@ func TestHoverBoxShapeAndScroll(t *testing.T) {
 			}
 		}
 	}
-	box := drawHover(v.Overlay(0, 0, -1), nil, false)
+	box := draw.Hover(v.Overlay(0, 0, -1), nil, false)
 	if keys := ansi.Strip(box[len(box)-2]); !strings.Contains(keys, "next: tab") || !strings.Contains(keys, "↓") {
 		t.Fatalf("keys row: %q", keys)
 	}
@@ -49,7 +50,7 @@ func TestHoverLayoutHeadingsRulesAndKeys(t *testing.T) {
 		Label:    "",
 		Href:     "",
 	}}, 80, 30, false)
-	box := drawHover(v.Overlay(0, 1, -1), nil, false)
+	box := draw.Hover(v.Overlay(0, 1, -1), nil, false)
 	var plain []string
 	for _, r := range box {
 		plain = append(plain, ansi.Strip(r))

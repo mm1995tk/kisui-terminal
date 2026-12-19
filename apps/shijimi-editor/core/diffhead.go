@@ -31,16 +31,10 @@ func (a *Core) curTab() *Tab {
 // shownTab is what is shown for t: its HEAD view while diff mode shows HEAD on
 // the right and t's file is one of the changes, t itself otherwise.
 func (g *gitDiff) shownTab(t *Tab) *Tab {
-	if t != nil && t.head.tab != nil && g.headShown() && t.head.rev == g.head {
+	if t != nil && t.head.tab != nil && g.HeadShown() && t.head.rev == g.Head {
 		return t.head.tab
 	}
 	return t
-}
-
-// headShown reports whether diff mode shows HEAD on the right, with the list
-// of changes read for it.
-func (g *gitDiff) headShown() bool {
-	return g.On && g.RightSide() == RightHead && !g.Loading && g.head != ""
 }
 
 // ReadOnlyShown reports whether t is shown read-only: the HEAD view of a file.
@@ -50,7 +44,7 @@ func (t *Tab) ReadOnlyShown() bool { return t != nil && t.Kind == TabText && t.B
 // mode shows HEAD on the right (made again when HEAD moved), and drops them
 // otherwise. A new view starts where the tab is.
 func (a *Core) syncHeads() {
-	on := a.Gd.headShown()
+	on := a.Gd.HeadShown()
 	for _, t := range a.Tabs {
 		if t.Kind != TabText {
 			continue
@@ -60,14 +54,14 @@ func (a *Core) syncHeads() {
 			t.head.tab, t.head.rev = nil, ""
 			continue
 		}
-		if t.head.tab != nil && t.head.rev == a.Gd.head {
+		if t.head.tab != nil && t.head.rev == a.Gd.Head {
 			continue
 		}
 		h := NewTab(buffer.NewReadOnly(t.Buf.Path, a.headText(f)))
 		h.Buf.UseTabs = t.Buf.UseTabs
 		h.Buf.Cur = h.Buf.ClampPos(buffer.Pos{Row: t.Buf.Cur.Row, Col: 0})
 		h.Buf.ScrollRow = min(t.Buf.ScrollRow, max(0, len(h.Buf.Lines)-1))
-		t.head.tab, t.head.rev = h, a.Gd.head
+		t.head.tab, t.head.rev = h, a.Gd.Head
 		a.Follow = true
 	}
 }
@@ -80,7 +74,7 @@ func hasHeadView(f *diff.File) bool {
 
 // headText is the file of f at the commit HEAD ("" when git cannot show it).
 func (a *Core) headText(f *diff.File) string {
-	if out, err := trust.Run(a.GitTopDir(), nil, "git", "show", a.Gd.head+":"+f.Path()); err == nil {
+	if out, err := trust.Run(a.GitTopDir(), nil, "git", "show", a.Gd.Head+":"+f.Path()); err == nil {
 		return string(out)
 	}
 	return ""

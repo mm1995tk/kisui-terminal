@@ -123,7 +123,7 @@ var scrollRoutes = []struct {
 				RightW: 0,
 				BarX:   0,
 			}
-			a.DiffBarClick(tb, dv, g, g.Top+g.H-1)
+			dv.BarClick(tb.Buf, g, g.Top+g.H-1)
 			return
 		}
 		a.TextBarClick(tb, a.EditRows(), a.EditRows()-1)

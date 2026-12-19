@@ -192,3 +192,10 @@ func TestHalfPageStopsAtEndOfFile(t *testing.T) {
 		t.Fatalf("row %d, scrolling %v; want last row and stopped", b.Cur.Row, a.core.Hold.Buf != nil)
 	}
 }
+
+func abs(n int) int {
+	if n < 0 {
+		return -n
+	}
+	return n
+}

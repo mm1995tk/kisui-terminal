@@ -98,7 +98,7 @@ func TestDiffBarClickStopsInDeletion(t *testing.T) {
 	}
 	for y := g.Top; y < g.Top+g.H; y++ {
 		want := min(BarTarget(y-g.Top, g.H, len(dv.Rows)), len(dv.Rows)-h)
-		a.DiffBarClick(tb, dv, g, y)
+		dv.BarClick(tb.Buf, g, y)
 		a.FitCursor(tb, 80, a.EditRows())
 		if got := dv.Start(tb.Buf.ScrollRow); got != want {
 			t.Errorf("bar cell %d: the view starts at %d, want %d", y-g.Top, got, want)

@@ -98,7 +98,7 @@ func TestZellijToggle(t *testing.T) {
 	}
 	a.core.Focus = core.FocusEditor
 	a.Update(ctrlBacktick)
-	if a.areas.showTerm || a.term.cur() != nil {
+	if a.areas.showTerm || a.term.Running() {
 		t.Fatal("the built-in terminal must stay closed")
 	}
 	if !f.has("new-pane --direction down --close-on-exit --near-current-pane --cwd "+a.core.Root+" -- env ") ||
@@ -221,7 +221,7 @@ func TestZellijOffKeepsBuiltinTerminal(t *testing.T) {
 	if !a.areas.showTerm || len(f.calls) != 0 {
 		t.Fatalf("built-in terminal expected: showTerm=%v calls=%v", a.areas.showTerm, f.calls)
 	}
-	a.term.closeAll()
+	a.term.Close()
 }
 
 func TestZellijAutoFollowsParents(t *testing.T) {

@@ -12,6 +12,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/ctl"
 	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/caret"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/termpanel"
 )
 
 // App is the root Bubble Tea model: a core.Core and what draws it to a
@@ -24,7 +25,7 @@ type App struct {
 	caret       *caret.Writer     // the terminal output; nil in tests
 	cellSize    func() (w, h int) // terminal cell size in pixels; nil in tests
 	w, h        int
-	term        *terminal
+	term        *termpanel.Panel
 	hsel        hoverSel // the mouse selection in the hover popup
 	hview       hoverViewCache
 	toast       copiedToast  // the "Copied" notice (toast.go)
@@ -58,7 +59,7 @@ func NewSingle(file string, b core.Build) (*App, error) {
 // around the core newCore makes with the App as its Port.
 func start(dir string, showSide bool, newCore func(*App) (*core.Core, error)) (*App, error) {
 	app := App{
-		term:     newTerminal(dir),
+		term:     termpanel.New(dir),
 		areas:    areaSizes{showSide: showSide, showTerm: false, sideW: 0, panelH: 0, previewPct: 0, diffLeftPct: 0, explorerPct: 0, resizeMode: false, resizing: input.ResizeNone},
 		core:     nil,
 		caret:    nil,

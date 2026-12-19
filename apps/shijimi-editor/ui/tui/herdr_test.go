@@ -79,7 +79,7 @@ func TestHerdrToggle(t *testing.T) {
 	}
 	a.core.Focus = core.FocusEditor
 	a.Update(ctrlBacktick)
-	if a.areas.showTerm || a.term.cur() != nil {
+	if a.areas.showTerm || a.term.Running() {
 		t.Fatal("the built-in terminal must stay closed")
 	}
 	if !f.has("pane split --current --direction down --ratio 0.3 --cwd "+a.core.Root+" --focus") || a.mux.id != "w1-p2" || !a.mux.visible {
@@ -169,7 +169,7 @@ func TestHerdrOffKeepsBuiltinTerminal(t *testing.T) {
 	if !a.areas.showTerm || len(f.calls) != 0 {
 		t.Fatalf("built-in terminal expected: showTerm=%v calls=%v", a.areas.showTerm, f.calls)
 	}
-	a.term.closeAll()
+	a.term.Close()
 }
 
 func TestMuxNoneKeepsBuiltinTerminal(t *testing.T) {
@@ -182,7 +182,7 @@ func TestMuxNoneKeepsBuiltinTerminal(t *testing.T) {
 	if !a.areas.showTerm || len(f.calls) != 0 {
 		t.Fatalf("built-in terminal expected: showTerm=%v calls=%v", a.areas.showTerm, f.calls)
 	}
-	a.term.closeAll()
+	a.term.Close()
 }
 
 func TestMuxAutoFollowsParents(t *testing.T) {

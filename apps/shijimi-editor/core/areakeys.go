@@ -322,7 +322,7 @@ func changesTable() areaTable {
 			key:   "j",
 			also:  []string{"down"},
 			label: "areakey.down",
-			run:   func(a *Core) []Effect { a.Gd.move(1); return nil },
+			run:   func(a *Core) []Effect { a.Gd.Move(1); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -334,7 +334,7 @@ func changesTable() areaTable {
 			key:   "k",
 			also:  []string{"up"},
 			label: "areakey.up",
-			run:   func(a *Core) []Effect { a.Gd.move(-1); return nil },
+			run:   func(a *Core) []Effect { a.Gd.Move(-1); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -346,7 +346,7 @@ func changesTable() areaTable {
 			key:   "g",
 			also:  []string{"home"},
 			label: "areakey.top",
-			run:   func(a *Core) []Effect { a.Gd.move(-len(a.Gd.Rows)); return nil },
+			run:   func(a *Core) []Effect { a.Gd.Move(-len(a.Gd.Rows)); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -358,7 +358,7 @@ func changesTable() areaTable {
 			key:   "G",
 			also:  []string{"end"},
 			label: "areakey.bottom",
-			run:   func(a *Core) []Effect { a.Gd.move(len(a.Gd.Rows)); return nil },
+			run:   func(a *Core) []Effect { a.Gd.Move(len(a.Gd.Rows)); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -1080,8 +1080,8 @@ func (a *Core) treeNext() []Effect {
 // changesOpen is Enter in CHANGES: open the file, or open or close the folder.
 func (a *Core) changesOpen() []Effect {
 	g := &a.Gd
-	if g.selDir != "" {
-		g.setFolder(g.selRow(), g.closed[g.selDir])
+	if g.SelDir != "" {
+		g.SetFolder(g.SelRow(), g.Closed[g.SelDir])
 	} else if f := g.File(); f != nil {
 		return a.OpenChange(f)
 	}
@@ -1091,8 +1091,8 @@ func (a *Core) changesOpen() []Effect {
 // changesPeek is l in CHANGES: open the file, or expand the folder.
 func (a *Core) changesPeek() []Effect {
 	g := &a.Gd
-	if g.selDir != "" {
-		g.setFolder(g.selRow(), true)
+	if g.SelDir != "" {
+		g.SetFolder(g.SelRow(), true)
 	} else if f := g.File(); f != nil {
 		return a.OpenChange(f)
 	}
@@ -1104,11 +1104,11 @@ func (g *gitDiff) changesParent() []Effect {
 	if len(g.Rows) == 0 {
 		return nil
 	}
-	r := g.selRow()
-	if g.selDir != "" && !g.closed[g.selDir] {
-		g.setFolder(r, false)
-	} else if p := g.parentRow(r); p >= 0 {
-		g.selectRow(p)
+	r := g.SelRow()
+	if g.SelDir != "" && !g.Closed[g.SelDir] {
+		g.SetFolder(r, false)
+	} else if p := g.ParentRow(r); p >= 0 {
+		g.SelectRow(p)
 	}
 	return nil
 }

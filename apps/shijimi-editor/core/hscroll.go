@@ -21,10 +21,10 @@ func (a *Core) ScrollCols(t *Tab, d int) {
 		widest = max(widest, buffer.VisualCol(ln, len(ln)))
 	}
 	if dv := a.DiffFor(t); dv != nil { // the base side scrolls with it
-		if dv.split && !dv.Single { // the narrower base side decides where the end shows
-			textW = max(1, min(textW, a.DiffBaseCols()-GutterWidthFor(len(dv.old))))
+		if dv.Split && !dv.Single { // the narrower base side decides where the end shows
+			textW = max(1, min(textW, a.DiffBaseCols()-GutterWidthFor(len(dv.Old))))
 		}
-		for _, ln := range dv.old {
+		for _, ln := range dv.Old {
 			widest = max(widest, ansi.StringWidth(strings.ReplaceAll(ln, "\t", "    ")))
 		}
 	}

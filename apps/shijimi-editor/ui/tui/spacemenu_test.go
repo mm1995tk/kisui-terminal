@@ -11,6 +11,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/draw"
 )
 
 func TestMenuOverlay(t *testing.T) {
@@ -27,10 +28,10 @@ func TestMenuOverlay(t *testing.T) {
 	if got := ov.Items[0]; tr(got.Detail) != items[0].Key || tr(got.Label) != i18n.T(items[0].Label) {
 		t.Errorf("item = %+v", got)
 	}
-	if drawMenu(core.MenuOverlay(msg.S("t"), nil), 80, 30) != nil {
+	if draw.Menu(core.MenuOverlay(msg.S("t"), nil), 80, 30) != nil {
 		t.Error("empty menu should draw nothing")
 	}
-	if box := drawMenu(ov, 80, 30); len(box) < 2 {
+	if box := draw.Menu(ov, 80, 30); len(box) < 2 {
 		t.Errorf("box = %q", box)
 	}
 }
@@ -76,10 +77,10 @@ func TestMenuMarksGroups(t *testing.T) {
 	a := newTestApp(t, "x\n")
 	a.core.Helix.Pending = " "
 	title, items, _ := a.core.SpaceMenu()
-	box := ansi.Strip(strings.Join(drawMenu(core.MenuOverlay(title, items), 120, 40), "\n"))
+	box := ansi.Strip(strings.Join(draw.Menu(core.MenuOverlay(title, items), 120, 40), "\n"))
 	for _, it := range items {
 		label := i18n.T(it.Label)
-		marked := strings.Contains(box, label+groupMark)
+		marked := strings.Contains(box, label+draw.GroupMark)
 		if it.Group != marked {
 			t.Errorf("%s (%q): group=%v, marked=%v", it.Key, label, it.Group, marked)
 		}

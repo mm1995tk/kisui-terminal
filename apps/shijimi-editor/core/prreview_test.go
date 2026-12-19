@@ -89,8 +89,8 @@ func prAppWith(t *testing.T, edit func(lines []string) []string) (*Core, string)
 
 func TestStaleFilesFollowTheWorkingTree(t *testing.T) {
 	a, file := prApp(t)
-	if a.Gd.staleAll || len(a.Gd.stale) != 0 {
-		t.Fatalf("clean tree: staleAll=%v stale=%v", a.Gd.staleAll, a.Gd.stale)
+	if a.Gd.StaleAll || len(a.Gd.Stale) != 0 {
+		t.Fatalf("clean tree: staleAll=%v stale=%v", a.Gd.StaleAll, a.Gd.Stale)
 	}
 	// an edit saved to a.txt makes it stale; undoing it makes it clean again
 	orig, _ := os.ReadFile(file)
@@ -98,7 +98,7 @@ func TestStaleFilesFollowTheWorkingTree(t *testing.T) {
 	os.WriteFile(filepath.Join(a.Root, "new.txt"), []byte("n\n"), 0o644)
 	a.ApplyChanges(LoadChanges(a.Gd.Gen, a.Root, BasePR, a.Gd.Pr).(ChangesLoadedMsg))
 	if !a.Gd.IsStale("a.txt") || !a.Gd.IsStale("new.txt") || a.Gd.IsStale("b.txt") {
-		t.Errorf("after edit: %v", a.Gd.stale)
+		t.Errorf("after edit: %v", a.Gd.Stale)
 	}
 	os.WriteFile(file, orig, 0o644)
 	a.ApplyChanges(LoadChanges(a.Gd.Gen, a.Root, BasePR, a.Gd.Pr).(ChangesLoadedMsg))
@@ -109,7 +109,7 @@ func TestStaleFilesFollowTheWorkingTree(t *testing.T) {
 	pr := *a.Gd.Pr
 	pr.HeadRefOid = strings.Repeat("1", 40)
 	a.ApplyChanges(LoadChanges(a.Gd.Gen, a.Root, BasePR, &pr).(ChangesLoadedMsg))
-	if !a.Gd.staleAll || !a.Gd.IsStale("b.txt") {
+	if !a.Gd.StaleAll || !a.Gd.IsStale("b.txt") {
 		t.Error("missing head commit did not make files stale")
 	}
 }
@@ -117,7 +117,7 @@ func TestStaleFilesFollowTheWorkingTree(t *testing.T) {
 func TestCommentRefusedOnStaleOrUnsavedFile(t *testing.T) {
 	a, _ := prApp(t)
 	a.CurText().Buf.Cur = buffer.Pos{Row: 9, Col: 0}
-	a.Gd.stale = map[string]bool{"a.txt": true}
+	a.Gd.Stale = map[string]bool{"a.txt": true}
 	a.ReviewKey("c")
 	if a.Composer != nil || tt(a.Status.Msg) != "rv.localchanged()" {
 		t.Errorf("stale: composer=%v msg=%q", a.Composer != nil, tt(a.Status.Msg))
@@ -126,7 +126,7 @@ func TestCommentRefusedOnStaleOrUnsavedFile(t *testing.T) {
 	if a.Composer != nil {
 		t.Error("file comment on a stale file")
 	}
-	a.Gd.stale = nil
+	a.Gd.Stale = nil
 	a.CurText().Buf.Insert("x")
 	a.ReviewKey("c")
 	if a.Composer != nil || !a.Status.Err {
@@ -447,7 +447,7 @@ func TestLateAnswersForAnotherPRAreDropped(t *testing.T) {
 		At:        nil,
 	}
 	a.Card = &prCard
-	a.Gd.Rv.seq = 5
+	a.Gd.Rv.Seq = 5
 	thread3 := prhost.Thread{
 		ID:       "T",
 		Path:     "a.txt",
@@ -508,34 +508,28 @@ func TestInHunkAroundDeletion(t *testing.T) {
 	// lines 3 and 4 (0-based); 3 lines of context on each side make rows 1..6
 	// the hunk
 	diffView := DiffView{
-		rev:      "",
-		path:     "",
-		old:      nil,
-		lexer:    nil,
+		Rev:      "",
+		Path:     "",
+		Old:      nil,
+		Lexer:    nil,
 		Single:   false,
-		ver:      0,
-		split:    false,
-		marks:    0,
-		valid:    false,
+		Split:    false,
 		Rows:     nil,
 		NewIdx:   nil,
 		OldIdx:   nil,
 		Changed:  nil,
-		oldSpans: nil,
-		newSpans: nil,
-		inline:   nil,
+		OldSpans: nil,
+		NewSpans: nil,
 		Hunks:    nil,
-		Left:     nil,
-		sub:      0,
-		subRow:   0,
-	}
+		Sub:      0,
+		SubRow:   0, Left: nil}
 	dv := &diffView
 	for i := 1; i <= 10; i++ {
-		dv.old = append(dv.old, fmt.Sprint(i))
+		dv.Old = append(dv.Old, fmt.Sprint(i))
 	}
 	b := buffer.New()
 	b.Insert("1\n2\n3\n4\n6\n7\n8\n9\n10")
-	dv.build(NewTab(b), false, nil, 0)
+	dv.Build(b, false, nil, 0)
 	for row, want := range map[int]bool{0: false, 1: true, 3: true, 6: true, 7: false} {
 		if got := inHunk(dv, row); got != want {
 			t.Errorf("row %d: %v", row, got)
@@ -685,7 +679,7 @@ func TestCardOverlay(t *testing.T) {
 	if a.Card.scroll != ov.View.Top {
 		t.Errorf("FitCard clamped the scroll to %d, want %d", a.Card.scroll, ov.View.Top)
 	}
-	if tt(ov.Hint) != tt(a.cardHint(a.Card)) {
+	if tt(ov.Hint) != tt(a.Card.hint()) {
 		t.Errorf("hint = %q", ov.Hint)
 	}
 	if ov.Pane != a.CurText().Path() || ov.At == nil || ov.At.Line != 10 {

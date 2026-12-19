@@ -79,16 +79,12 @@ func (a *App) caretPos(l layout) (x, y int, ok bool) {
 	case a.core.Find.Open:
 		return l.rightX + a.core.FindCaretCols(), l.editY - 1, true
 	case a.core.FocusIs(core.FocusTerminal) && a.areas.showTerm:
-		tab := a.term.cur()
-		if tab == nil {
-			return 0, 0, false
-		}
-		sn := &tab.snap
-		if sn.Offset != 0 || sn.CursorY < 0 || sn.CursorY >= len(sn.Cells) {
+		cx, cy, ok := a.term.Cursor()
+		if !ok {
 			return 0, 0, false
 		}
 		// The panel's first two rows are its border and tab bar.
-		x, y = l.fullX+sn.CursorX, l.panelY+2+sn.CursorY
+		x, y = l.fullX+cx, l.panelY+2+cy
 		return x, y, x < a.w && y < l.statusY
 	case a.core.FocusIs(core.FocusEditor):
 		t := a.core.CurText()

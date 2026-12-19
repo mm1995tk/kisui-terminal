@@ -108,9 +108,9 @@ func TestControlCharsFromOtherProgramsAreDrawnVisibly(t *testing.T) {
 		PreviewLabel: msg.Msg{Key: "", Args: nil},
 	}
 	cases := map[string][]string{
-		"hover":        drawHover(withHint(core.NewHoverView(bad, nil, 40, 10, false).Overlay(0, 0, -1), bad), nil, false),
-		"signature":    drawSignature(ov, 80),
-		"point bubble": drawPointBubble(ov, 40),
+		"hover":        draw.Hover(withHint(core.NewHoverView(bad, nil, 40, 10, false).Overlay(0, 0, -1), bad), nil, false),
+		"signature":    draw.Signature(ov, 80),
+		"point bubble": draw.PointBubble(ov, 40),
 		"completion": draw.Completion(screen.Overlay{
 			Items:     []screen.Item{item},
 			Kind:      "",

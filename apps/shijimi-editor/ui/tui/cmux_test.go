@@ -97,7 +97,7 @@ func TestCmuxToggle(t *testing.T) {
 	}
 	a.core.Focus = core.FocusEditor
 	a.Update(ctrlBacktick)
-	if a.areas.showTerm || a.term.cur() != nil {
+	if a.areas.showTerm || a.term.Running() {
 		t.Fatal("the built-in terminal must stay closed")
 	}
 	if !f.has("--json --id-format uuids new-split down --focus true --surface S1 --command cd '"+a.core.Root+"' && exec env ") ||

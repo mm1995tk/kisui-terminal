@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/mm1995tk/shijimi-editor/core/ctl"
+	"github.com/mm1995tk/shijimi-editor/core/internal/gitdiff"
 	"github.com/mm1995tk/shijimi-editor/core/internal/trust"
 )
 
@@ -286,7 +287,7 @@ func (e *Explorer) loadGitStatus() {
 	e.ignored = map[string]bool{}
 	var report *ctl.PrimaryGit
 	defer func() { e.setReport(report) }()
-	topDir, err := gitTop(e.root.Path)
+	topDir, err := gitdiff.Top(e.root.Path)
 	if err != nil {
 		return
 	}

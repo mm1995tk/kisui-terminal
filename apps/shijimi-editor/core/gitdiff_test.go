@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/diff"
+	"github.com/mm1995tk/shijimi-editor/core/internal/gitdiff"
 	"github.com/mm1995tk/shijimi-editor/core/internal/prhost"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
@@ -66,55 +67,55 @@ func TestDiffViewRows(t *testing.T) {
 		t.Fatal("no diff view for a changed file")
 	}
 	// split: a | (b -> -) | c d | (- -> x) | e
-	want := []dispRow{{
-		old:     0,
+	want := []gitdiff.Row{{
+		Old:     0,
 		New:     0,
-		changed: false,
-		hunk:    hunkNone,
-		note:    false,
-		noteOf:  0,
+		Changed: false,
+		Hunk:    gitdiff.HunkNone,
+		Note:    false,
+		NoteOf:  0,
 	}, {
-		old:     1,
+		Old:     1,
 		New:     -1,
-		changed: true,
-		hunk:    hunkDel,
-		note:    false,
-		noteOf:  0,
+		Changed: true,
+		Hunk:    gitdiff.HunkDel,
+		Note:    false,
+		NoteOf:  0,
 	}, {
-		old:     2,
+		Old:     2,
 		New:     1,
-		changed: false,
-		hunk:    hunkNone,
-		note:    false,
-		noteOf:  0,
+		Changed: false,
+		Hunk:    gitdiff.HunkNone,
+		Note:    false,
+		NoteOf:  0,
 	}, {
-		old:     3,
+		Old:     3,
 		New:     2,
-		changed: false,
-		hunk:    hunkNone,
-		note:    false,
-		noteOf:  0,
+		Changed: false,
+		Hunk:    gitdiff.HunkNone,
+		Note:    false,
+		NoteOf:  0,
 	}, {
-		old:     -1,
+		Old:     -1,
 		New:     3,
-		changed: true,
-		hunk:    hunkAdd,
-		note:    false,
-		noteOf:  0,
+		Changed: true,
+		Hunk:    gitdiff.HunkAdd,
+		Note:    false,
+		NoteOf:  0,
 	}, {
-		old:     4,
+		Old:     4,
 		New:     4,
-		changed: false,
-		hunk:    hunkNone,
-		note:    false,
-		noteOf:  0,
+		Changed: false,
+		Hunk:    gitdiff.HunkNone,
+		Note:    false,
+		NoteOf:  0,
 	}, {
-		old:     5,
+		Old:     5,
 		New:     5,
-		changed: false,
-		hunk:    hunkNone,
-		note:    false,
-		noteOf:  0,
+		Changed: false,
+		Hunk:    gitdiff.HunkNone,
+		Note:    false,
+		NoteOf:  0,
 	}}
 	if len(dv.Rows) != len(want) {
 		t.Fatalf("split rows = %v", dv.Rows)
@@ -126,20 +127,20 @@ func TestDiffViewRows(t *testing.T) {
 	}
 	a.Gd.Split = false
 	dv = a.DiffFor(tb)
-	if len(dv.Rows) != 7 || dv.Rows[1] != (dispRow{
-		old:     1,
+	if len(dv.Rows) != 7 || dv.Rows[1] != (gitdiff.Row{
+		Old:     1,
 		New:     -1,
-		changed: true,
-		hunk:    hunkDel,
-		note:    false,
-		noteOf:  0,
-	}) || dv.Rows[4] != (dispRow{
-		old:     -1,
+		Changed: true,
+		Hunk:    gitdiff.HunkDel,
+		Note:    false,
+		NoteOf:  0,
+	}) || dv.Rows[4] != (gitdiff.Row{
+		Old:     -1,
 		New:     3,
-		changed: true,
-		hunk:    hunkAdd,
-		note:    false,
-		noteOf:  0,
+		Changed: true,
+		Hunk:    gitdiff.HunkAdd,
+		Note:    false,
+		NoteOf:  0,
 	}) {
 		t.Errorf("unified rows = %v", dv.Rows)
 	}
@@ -183,8 +184,8 @@ func TestSwitchingBaseRebuildsSingleView(t *testing.T) {
 		t.Fatal("not single against HEAD")
 	}
 	a.Gd.Base = BasePR
-	a.Gd.rev = "other"
-	if dv := a.DiffFor(a.CurText()); !dv.Single || dv.rev != "other" {
+	a.Gd.Rev = "other"
+	if dv := a.DiffFor(a.CurText()); !dv.Single || dv.Rev != "other" {
 		t.Errorf("view not rebuilt after switching to PR: %+v", dv)
 	}
 	a.Gd.Base = BaseHead
@@ -239,23 +240,22 @@ func TestGitDiffCommand(t *testing.T) {
 func TestPRBaseFallsBackToHead(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	m := ChangesLoadedMsg{
-		gen:      a.Gd.Gen,
-		base:     BasePR,
-		err:      errString("no pr"),
-		right:    "",
-		head:     "",
-		rev:      "",
-		pr:       nil,
-		files:    nil,
-		stale:    nil,
-		staleAll: false,
-		drift: HeadDrift{Ref: "", PR: false, Sync: prhost.Sync{
+		Gen:      a.Gd.Gen,
+		Base:     BasePR,
+		Err:      errString("no pr"),
+		Right:    "",
+		Head:     "",
+		Rev:      "",
+		Pr:       nil,
+		Files:    nil,
+		Stale:    nil,
+		StaleAll: false,
+		Drift: HeadDrift{Ref: "", PR: false, Sync: prhost.Sync{
 			Known:      false,
 			Ahead:      0,
 			Behind:     0,
 			NotFetched: false,
-		}},
-	}
+		}}}
 	a.Gd.Base = BasePR
 	a.ApplyChanges(m)
 	if a.Gd.Base != BaseHead || !a.Status.Err {
@@ -307,14 +307,14 @@ func TestChangeTreeJoinsSingleChildFolders(t *testing.T) {
 		}
 		files = append(files, &file2)
 	}
-	ordered, rows := changeTree(files)
+	ordered, rows := gitdiff.ChangeTree(files)
 	var got []string
 	for _, r := range rows {
-		s := strings.Repeat("  ", r.depth) + r.name
-		if r.file < 0 {
+		s := strings.Repeat("  ", r.Depth) + r.Name
+		if r.File < 0 {
 			s += "/"
-		} else if ordered[r.file].Path() == "" {
-			t.Errorf("row %q has no file", r.name)
+		} else if ordered[r.File].Path() == "" {
+			t.Errorf("row %q has no file", r.Name)
 		}
 		got = append(got, s)
 	}
@@ -341,8 +341,8 @@ func TestChangesWheelKeepsSelectionOnScreen(t *testing.T) {
 		On:       false,
 		Base:     "",
 		Right:    "",
-		head:     "",
-		rev:      "",
+		Head:     "",
+		Rev:      "",
 		Pr:       nil,
 		Split:    false,
 		Left:     false,
@@ -350,24 +350,24 @@ func TestChangesWheelKeepsSelectionOnScreen(t *testing.T) {
 		Rows:     nil,
 		ByAbs:    nil,
 		Sel:      0,
-		selDir:   "",
-		closed:   nil,
-		scroll:   0,
+		SelDir:   "",
+		Closed:   nil,
+		Scroll:   0,
 		Loading:  false,
-		err:      msg.Msg{Key: "", Args: nil},
+		Err:      msg.Msg{Key: "", Args: nil},
 		Gen:      0,
-		ticks:    0,
+		Ticks:    0,
 		PrSeq:    0,
-		stale:    nil,
-		staleAll: false,
-		drift: HeadDrift{Ref: "", PR: false, Sync: prhost.Sync{
+		Stale:    nil,
+		StaleAll: false,
+		Drift: HeadDrift{Ref: "", PR: false, Sync: prhost.Sync{
 			Known:      false,
 			Ahead:      0,
 			Behind:     0,
 			NotFetched: false,
 		}},
-		Rv: prReview{
-			num:     0,
+		Rv: gitdiff.Review{
+			Num:     0,
 			Threads: nil,
 			Pending: nil,
 			Viewed:  nil,
@@ -377,9 +377,8 @@ func TestChangesWheelKeepsSelectionOnScreen(t *testing.T) {
 				Behind:     0,
 				NotFetched: false,
 			},
-			seq: 0,
-		},
-	}
+			Seq: 0,
+		}}
 	g := &gitDiff2
 	var files []*diff.File
 	for i := range 10 {
@@ -393,16 +392,16 @@ func TestChangesWheelKeepsSelectionOnScreen(t *testing.T) {
 		}
 		files = append(files, &file)
 	}
-	g.Files, g.Rows = changeTree(files) // folder, file, folder, file, ...
-	g.scroll = 6
-	g.keepSelVisible(3)
-	if r := g.selRow(); r < 6 || r > 8 {
+	g.Files, g.Rows = gitdiff.ChangeTree(files) // folder, file, folder, file, ...
+	g.Scroll = 6
+	g.KeepSelVisible(3)
+	if r := g.SelRow(); r < 6 || r > 8 {
 		t.Errorf("scrolled down: row %d", r)
 	}
-	g.selectRow(g.rowOf(9))
-	g.scroll = 0
-	g.keepSelVisible(3)
-	if r := g.selRow(); r > 2 {
+	g.SelectRow(g.RowOf(9))
+	g.Scroll = 0
+	g.KeepSelVisible(3)
+	if r := g.SelRow(); r > 2 {
 		t.Errorf("scrolled up: row %d", r)
 	}
 }
@@ -524,92 +523,86 @@ func TestBarRange(t *testing.T) {
 }
 
 func TestChangeBarKinds(t *testing.T) {
-	diffView := DiffView{Rows: []dispRow{
+	diffView := DiffView{Rows: []gitdiff.Row{
 		{
-			hunk:    hunkNone,
-			old:     0,
+			Hunk:    gitdiff.HunkNone,
+			Old:     0,
 			New:     0,
-			changed: false,
-			note:    false,
-			noteOf:  0,
+			Changed: false,
+			Note:    false,
+			NoteOf:  0,
 		}, {
-			hunk:    hunkAdd,
-			old:     0,
+			Hunk:    gitdiff.HunkAdd,
+			Old:     0,
 			New:     0,
-			changed: false,
-			note:    false,
-			noteOf:  0,
+			Changed: false,
+			Note:    false,
+			NoteOf:  0,
 		}, {
-			hunk:    hunkNone,
-			old:     0,
+			Hunk:    gitdiff.HunkNone,
+			Old:     0,
 			New:     0,
-			changed: false,
-			note:    false,
-			noteOf:  0,
+			Changed: false,
+			Note:    false,
+			NoteOf:  0,
 		}, {
-			hunk:    hunkDel,
-			old:     0,
+			Hunk:    gitdiff.HunkDel,
+			Old:     0,
 			New:     0,
-			changed: false,
-			note:    false,
-			noteOf:  0,
+			Changed: false,
+			Note:    false,
+			NoteOf:  0,
 		},
 		{
-			hunk:    hunkMod,
-			old:     0,
+			Hunk:    gitdiff.HunkMod,
+			Old:     0,
 			New:     0,
-			changed: false,
-			note:    false,
-			noteOf:  0,
+			Changed: false,
+			Note:    false,
+			NoteOf:  0,
 		}, {
-			hunk:    hunkNone,
-			old:     0,
+			Hunk:    gitdiff.HunkNone,
+			Old:     0,
 			New:     0,
-			changed: false,
-			note:    false,
-			noteOf:  0,
+			Changed: false,
+			Note:    false,
+			NoteOf:  0,
 		}, {
-			hunk:    hunkAdd,
-			old:     0,
+			Hunk:    gitdiff.HunkAdd,
+			Old:     0,
 			New:     0,
-			changed: false,
-			note:    false,
-			noteOf:  0,
+			Changed: false,
+			Note:    false,
+			NoteOf:  0,
 		}, {
-			hunk:    hunkDel,
-			old:     0,
+			Hunk:    gitdiff.HunkDel,
+			Old:     0,
 			New:     0,
-			changed: false,
-			note:    false,
-			noteOf:  0,
+			Changed: false,
+			Note:    false,
+			NoteOf:  0,
 		},
 	},
-		rev:      "",
-		path:     "",
-		old:      nil,
-		lexer:    nil,
+		Rev:      "",
+		Path:     "",
+		Old:      nil,
+		Lexer:    nil,
 		Single:   false,
-		ver:      0,
-		split:    false,
-		marks:    0,
-		valid:    false,
+		Split:    false,
 		NewIdx:   nil,
 		OldIdx:   nil,
 		Changed:  nil,
-		oldSpans: nil,
-		newSpans: nil,
-		inline:   nil,
+		OldSpans: nil,
+		NewSpans: nil,
 		Hunks:    nil,
-		Left:     nil,
-		sub:      0,
-		subRow:   0,
-	}
+		Sub:      0,
+		SubRow:   0, Left: nil}
 	dv := &diffView
-	if got := BarKinds(len(dv.Rows), 8, hunksOf(dv.Rows)); got[1] != screen.MarkAdded || got[3] != screen.MarkDeleted || got[4] != screen.MarkModified || got[0] != "" {
+	if got := BarKinds(len(dv.Rows), 8, gitdiff.HunksOf(dv.Rows)); got[1] != screen.MarkAdded || got[3] != screen.MarkDeleted || got[4] != screen.MarkModified || got[0] != "" {
 		t.Errorf("1:1 = %v", got)
 	}
 	// 2 rows per cell: an add and a delete together count as a rewrite
-	if got := BarKinds(len(dv.Rows), 4, hunksOf(dv.Rows)); got[0] != screen.MarkAdded || got[1] != screen.MarkDeleted || got[2] != screen.MarkModified || got[3] != screen.MarkModified {
+	if got := BarKinds(len(dv.Rows), 4, gitdiff.HunksOf(dv.Rows)); got[0] != screen.MarkAdded || got[1] != screen.MarkDeleted || got[2] != screen.MarkModified || got[3] != screen.MarkModified {
 		t.Errorf("2:1 = %v", got)
 	}
 }
@@ -622,7 +615,7 @@ func TestDiffRowsHunkKinds(t *testing.T) {
 	tb.Buf.Lines[1] = []rune("B")
 	tb.Buf.Version++
 	dv := a.DiffFor(tb)
-	if dv.Rows[1].hunk != hunkMod || dv.NewIdx[4] < 0 || dv.Rows[dv.NewIdx[4]].hunk != hunkAdd {
+	if dv.Rows[1].Hunk != gitdiff.HunkMod || dv.NewIdx[4] < 0 || dv.Rows[dv.NewIdx[4]].Hunk != gitdiff.HunkAdd {
 		t.Errorf("rows = %v", dv.Rows)
 	}
 }
@@ -646,28 +639,28 @@ func TestInlineSpansFollowEdits(t *testing.T) {
 	a.Gd.ByAbs[file] = &file2
 	tb.Dv = nil
 	dv := a.DiffFor(tb)
-	if got := dv.newSpans[0]; len(got) != 1 || got[0] != (diff.Span{Start: 6, End: 10}) {
+	if got := dv.NewSpans[0]; len(got) != 1 || got[0] != (diff.Span{Start: 6, End: 10}) {
 		t.Errorf("new spans = %v", got)
 	}
-	if got := dv.oldSpans[0]; len(got) != 1 || got[0] != (diff.Span{Start: 6, End: 9}) {
+	if got := dv.OldSpans[0]; len(got) != 1 || got[0] != (diff.Span{Start: 6, End: 9}) {
 		t.Errorf("old spans = %v", got)
 	}
 	// an edit recomputes the spans
 	tb.Buf.Lines[0] = []rune("alpha betaX")
 	tb.Buf.Version++
 	dv = a.DiffFor(tb)
-	if got := dv.newSpans[0]; len(got) != 1 || got[0] != (diff.Span{Start: 10, End: 11}) {
+	if got := dv.NewSpans[0]; len(got) != 1 || got[0] != (diff.Span{Start: 10, End: 11}) {
 		t.Errorf("after edit: new spans = %v", got)
 	}
-	if _, ok := dv.oldSpans[0]; ok {
-		t.Errorf("after edit: old spans = %v (insertion only)", dv.oldSpans[0])
+	if _, ok := dv.OldSpans[0]; ok {
+		t.Errorf("after edit: old spans = %v (insertion only)", dv.OldSpans[0])
 	}
 	// an unrelated line is marked as a whole
 	tb.Buf.Lines[0] = []rune("zzzzzzzzzzzzzz")
 	tb.Buf.Version++
 	dv = a.DiffFor(tb)
-	if len(dv.newSpans) != 0 || len(dv.oldSpans) != 0 {
-		t.Errorf("unrelated: %v %v", dv.oldSpans, dv.newSpans)
+	if len(dv.NewSpans) != 0 || len(dv.OldSpans) != 0 {
+		t.Errorf("unrelated: %v %v", dv.OldSpans, dv.NewSpans)
 	}
 }
 
@@ -692,36 +685,30 @@ func TestInlineBudgetBoundsOneBuild(t *testing.T) {
 	}
 	a.Gd.ByAbs[file] = &file2
 	diffView := DiffView{
-		rev:      a.Gd.rev,
-		old:      oldLines,
-		path:     "",
-		lexer:    nil,
+		Rev:      a.Gd.Rev,
+		Old:      oldLines,
+		Path:     "",
+		Lexer:    nil,
 		Single:   false,
-		ver:      0,
-		split:    false,
-		marks:    0,
-		valid:    false,
+		Split:    false,
 		Rows:     nil,
 		NewIdx:   nil,
 		OldIdx:   nil,
 		Changed:  nil,
-		oldSpans: nil,
-		newSpans: nil,
-		inline:   nil,
+		OldSpans: nil,
+		NewSpans: nil,
 		Hunks:    nil,
-		Left:     nil,
-		sub:      0,
-		subRow:   0,
-	}
+		Sub:      0,
+		SubRow:   0, Left: nil}
 	tb.Dv = &diffView
 	dv := a.DiffFor(tb)
-	if n := len(dv.newSpans); n == 0 || n >= 5000 {
+	if n := len(dv.NewSpans); n == 0 || n >= 5000 {
 		t.Errorf("first build compared %d of 5000 pairs", n)
 	}
 	// later builds go on from the pairs already compared
 	tb.Buf.Version++
 	dv = a.DiffFor(tb)
-	if n := len(dv.newSpans); n <= 0 {
+	if n := len(dv.NewSpans); n <= 0 {
 		t.Errorf("second build: %d", n)
 	}
 }
@@ -909,8 +896,8 @@ func TestChangesFolderCollapse(t *testing.T) {
 		On:       false,
 		Base:     "",
 		Right:    "",
-		head:     "",
-		rev:      "",
+		Head:     "",
+		Rev:      "",
 		Pr:       nil,
 		Split:    false,
 		Left:     false,
@@ -918,24 +905,24 @@ func TestChangesFolderCollapse(t *testing.T) {
 		Rows:     nil,
 		ByAbs:    nil,
 		Sel:      0,
-		selDir:   "",
-		closed:   nil,
-		scroll:   0,
+		SelDir:   "",
+		Closed:   nil,
+		Scroll:   0,
 		Loading:  false,
-		err:      msg.Msg{Key: "", Args: nil},
+		Err:      msg.Msg{Key: "", Args: nil},
 		Gen:      0,
-		ticks:    0,
+		Ticks:    0,
 		PrSeq:    0,
-		stale:    nil,
-		staleAll: false,
-		drift: HeadDrift{Ref: "", PR: false, Sync: prhost.Sync{
+		Stale:    nil,
+		StaleAll: false,
+		Drift: HeadDrift{Ref: "", PR: false, Sync: prhost.Sync{
 			Known:      false,
 			Ahead:      0,
 			Behind:     0,
 			NotFetched: false,
 		}},
-		Rv: prReview{
-			num:     0,
+		Rv: gitdiff.Review{
+			Num:     0,
 			Threads: nil,
 			Pending: nil,
 			Viewed:  nil,
@@ -945,9 +932,8 @@ func TestChangesFolderCollapse(t *testing.T) {
 				Behind:     0,
 				NotFetched: false,
 			},
-			seq: 0,
-		},
-	}
+			Seq: 0,
+		}}
 	g := &gitDiff2
 	var files []*diff.File
 	for _, p := range []string{"a/x.go", "a/y.go", "b/z.go"} {
@@ -961,23 +947,23 @@ func TestChangesFolderCollapse(t *testing.T) {
 		}
 		files = append(files, &file)
 	}
-	g.Files, g.Rows = changeTree(files) // a, x, y, b, z
-	g.selectRow(g.rowOf(1))             // a/y.go
-	g.setFolder(g.folderRow("a"), false)
-	if g.selDir != "a" || len(g.vis()) != 3 {
-		t.Fatalf("selDir = %q, vis = %v", g.selDir, g.vis())
+	g.Files, g.Rows = gitdiff.ChangeTree(files) // a, x, y, b, z
+	g.SelectRow(g.RowOf(1))                     // a/y.go
+	g.SetFolder(g.FolderRow("a"), false)
+	if g.SelDir != "a" || len(g.Vis()) != 3 {
+		t.Fatalf("selDir = %q, vis = %v", g.SelDir, g.Vis())
 	}
-	g.move(1) // skips the files of the closed folder
-	if g.selDir != "b" {
-		t.Errorf("j from a: selDir = %q, sel = %d", g.selDir, g.Sel)
+	g.Move(1) // skips the files of the closed folder
+	if g.SelDir != "b" {
+		t.Errorf("j from a: selDir = %q, sel = %d", g.SelDir, g.Sel)
 	}
-	g.move(1)
-	if g.selDir != "" || g.File().Path() != "b/z.go" {
-		t.Errorf("j from b: selDir = %q", g.selDir)
+	g.Move(1)
+	if g.SelDir != "" || g.File().Path() != "b/z.go" {
+		t.Errorf("j from b: selDir = %q", g.SelDir)
 	}
-	g.setFolder(g.folderRow("a"), true)
-	if len(g.vis()) != 5 || g.selDir != "" {
-		t.Errorf("open: vis = %v, selDir = %q", g.vis(), g.selDir)
+	g.SetFolder(g.FolderRow("a"), true)
+	if len(g.Vis()) != 5 || g.SelDir != "" {
+		t.Errorf("open: vis = %v, selDir = %q", g.Vis(), g.SelDir)
 	}
 }
 
@@ -999,36 +985,35 @@ func TestChangesReloadKeepsFolderState(t *testing.T) {
 		}
 		g.Gen++
 		a.ApplyChanges(ChangesLoadedMsg{
-			gen:      g.Gen,
-			base:     g.Base,
-			rev:      g.rev,
-			files:    files,
-			right:    "",
-			head:     "",
-			pr:       nil,
-			stale:    nil,
-			staleAll: false,
-			drift: HeadDrift{Ref: "", PR: false, Sync: prhost.Sync{
+			Gen:      g.Gen,
+			Base:     g.Base,
+			Rev:      g.Rev,
+			Files:    files,
+			Right:    "",
+			Head:     "",
+			Pr:       nil,
+			Stale:    nil,
+			StaleAll: false,
+			Drift: HeadDrift{Ref: "", PR: false, Sync: prhost.Sync{
 				Known:      false,
 				Ahead:      0,
 				Behind:     0,
 				NotFetched: false,
 			}},
-			err: nil,
-		})
+			Err: nil})
 	}
 	load("a/x.go", "b/y.go", "c/z.go")
-	g.selectRow(g.rowOf(1)) // b/y.go
-	g.setFolder(g.folderRow("c"), false)
-	g.selectRow(g.folderRow("c"))
+	g.SelectRow(g.RowOf(1)) // b/y.go
+	g.SetFolder(g.FolderRow("c"), false)
+	g.SelectRow(g.FolderRow("c"))
 	load("a/x.go", "b/y.go", "c/z.go")
-	if g.selDir != "c" || !g.closed["c"] {
-		t.Errorf("after reload: selDir = %q, closed = %v", g.selDir, g.closed)
+	if g.SelDir != "c" || !g.Closed["c"] {
+		t.Errorf("after reload: selDir = %q, closed = %v", g.SelDir, g.Closed)
 	}
 	// the selected file goes away and the next one is in the closed folder
-	g.selectRow(g.rowOf(1))
+	g.SelectRow(g.RowOf(1))
 	load("a/x.go", "c/z.go")
-	if vis := g.vis(); visPos(vis, g.selRow()) < 0 || vis[visPos(vis, g.selRow())] != g.selRow() {
-		t.Errorf("selection hidden: row %d, vis %v", g.selRow(), vis)
+	if vis := g.Vis(); gitdiff.VisPos(vis, g.SelRow()) < 0 || vis[gitdiff.VisPos(vis, g.SelRow())] != g.SelRow() {
+		t.Errorf("selection hidden: row %d, vis %v", g.SelRow(), vis)
 	}
 }

@@ -1,15 +1,11 @@
 package tui
 
 import (
-	"strings"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core/ctl"
-	"github.com/mm1995tk/shijimi-editor/core/msg"
-	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/theme"
 )
 
 // copiedToastFor is how long the "Copied" notice stays.
@@ -81,16 +77,4 @@ func (a *App) toastEvent(m tea.Msg) bool {
 		return false
 	}
 	return true
-}
-
-// drawCopiedToast is the notice as a small box.
-func drawCopiedToast() []string {
-	text := " " + strings.TrimSpace(tr(msg.T("toast.copied"))) + " "
-	w := ansi.StringWidth(text)
-	bd := theme.BgFg(theme.CHoverBg, theme.CHoverBorder)
-	return []string{
-		bd.Render("╭" + strings.Repeat("─", w) + "╮"),
-		bd.Render("│") + theme.BgFg(theme.CHoverBg, theme.CHoverFg).Render(text) + bd.Render("│"),
-		bd.Render("╰" + strings.Repeat("─", w) + "╯"),
-	}
 }

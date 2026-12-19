@@ -5,6 +5,7 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/input"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/termpanel"
 )
 
 // model.go is the part of App that talks to bubbletea: what it draws and asks
@@ -71,7 +72,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	a.pushLayout()
 	var effs []core.Effect
 	switch msg.(type) {
-	case termOutputMsg, termDoneMsg:
+	case termpanel.OutputMsg, termpanel.DoneMsg:
 		effs = a.core.Apply(func() []core.Effect { a.handleTermEvent(msg); return nil })
 	default:
 		switch in := a.fromTea(msg).(type) {

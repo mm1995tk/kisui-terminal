@@ -35,8 +35,8 @@ func (a *Core) handleWatch() []Effect {
 	}
 	effs := []Effect{WatchTimer()}
 	if a.Gd.On {
-		a.Gd.ticks++
-		if reload || a.Gd.ticks%gitDiffRefreshTicks == 0 {
+		a.Gd.Ticks++
+		if reload || a.Gd.Ticks%gitDiffRefreshTicks == 0 {
 			effs = append(effs, a.ReloadChanges()...)
 		}
 	}

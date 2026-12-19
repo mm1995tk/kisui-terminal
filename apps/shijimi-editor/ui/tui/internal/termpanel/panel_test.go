@@ -1,10 +1,11 @@
-package tui
+package termpanel
 
 import (
 	"os"
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/charmbracelet/x/ansi"
 
@@ -21,7 +22,7 @@ func TestTermKeyBytes(t *testing.T) {
 		{msg: textKey("a"), app: false, want: "a"},
 		{msg: altKey("a"), app: false, want: "\x1ba"},
 		{msg: input.Key{
-			Code:        KeyEnter,
+			Code:        input.KeyEnter,
 			ShiftedCode: 0,
 			BaseCode:    0,
 			Text:        "",
@@ -37,7 +38,7 @@ func TestTermKeyBytes(t *testing.T) {
 			Repeat:      false,
 		}, app: false, want: "\x03"},
 		{msg: input.Key{
-			Code:        KeyBackspace,
+			Code:        input.KeyBackspace,
 			ShiftedCode: 0,
 			BaseCode:    0,
 			Text:        "",
@@ -45,7 +46,7 @@ func TestTermKeyBytes(t *testing.T) {
 			Repeat:      false,
 		}, app: false, want: "\x7f"},
 		{msg: input.Key{
-			Code:        KeyUp,
+			Code:        input.KeyUp,
 			ShiftedCode: 0,
 			BaseCode:    0,
 			Text:        "",
@@ -53,7 +54,7 @@ func TestTermKeyBytes(t *testing.T) {
 			Repeat:      false,
 		}, app: false, want: "\x1b[A"},
 		{msg: input.Key{
-			Code:        KeyUp,
+			Code:        input.KeyUp,
 			ShiftedCode: 0,
 			BaseCode:    0,
 			Text:        "",
@@ -61,7 +62,7 @@ func TestTermKeyBytes(t *testing.T) {
 			Repeat:      false,
 		}, app: true, want: "\x1bOA"},
 		{msg: input.Key{
-			Code:        KeyRight,
+			Code:        input.KeyRight,
 			Mod:         input.ModCtrl,
 			ShiftedCode: 0,
 			BaseCode:    0,
@@ -69,7 +70,7 @@ func TestTermKeyBytes(t *testing.T) {
 			Repeat:      false,
 		}, app: false, want: "\x1b[1;5C"},
 		{msg: input.Key{
-			Code:        KeyDelete,
+			Code:        input.KeyDelete,
 			ShiftedCode: 0,
 			BaseCode:    0,
 			Text:        "",
@@ -78,7 +79,7 @@ func TestTermKeyBytes(t *testing.T) {
 		}, app: false, want: "\x1b[3~"},
 	}
 	for _, c := range cases {
-		if got := string(termKeyBytes(c.msg, c.app)); got != c.want {
+		if got := string(keyBytes(c.msg, c.app)); got != c.want {
 			t.Errorf("%v: got %q want %q", c.msg, got, c.want)
 		}
 	}
@@ -93,10 +94,10 @@ func TestTerminalRunsLoginShell(t *testing.T) {
 	if err := writeFile(home+"/.profile", "export FROM_PROFILE=dotfile-ok\n"); err != nil {
 		t.Fatal(err)
 	}
-	tm := newTerminal(home)
-	tm.focus()
-	defer tm.closeAll()
-	tm.run("echo $FROM_PROFILE")
+	tm := New(home)
+	tm.Focus()
+	defer tm.Close()
+	tm.Run("echo $FROM_PROFILE")
 
 	deadline := time.After(5 * time.Second)
 	for {
@@ -140,10 +141,10 @@ func TestRenderVTRowKeepsWideCharsAligned(t *testing.T) {
 // Output from a real shell on a real PTY can be scrolled back through.
 func TestTerminalScrollback(t *testing.T) {
 	t.Setenv("SHELL", "/bin/sh")
-	tm := newTerminal(t.TempDir())
-	tm.focus()
-	defer tm.closeAll()
-	tm.run("seq 1 100; echo マーカー-$((1+1))")
+	tm := New(t.TempDir())
+	tm.Focus()
+	defer tm.Close()
+	tm.Run("seq 1 100; echo マーカー-$((1+1))")
 
 	deadline := time.After(5 * time.Second)
 	for {
@@ -160,7 +161,7 @@ func TestTerminalScrollback(t *testing.T) {
 	if tab.vt.Scrollback() < 50 {
 		t.Fatalf("scrollback = %d", tab.vt.Scrollback())
 	}
-	tm.wheel(input.Mouse{
+	tm.Wheel(input.Mouse{
 		Button: input.MouseWheelUp,
 		Action: input.MousePress,
 		Region: 0,
@@ -220,7 +221,7 @@ func TestRenderVTRowCursorOnDefaultCell(t *testing.T) {
 }
 
 func TestTerminalHasOneShell(t *testing.T) {
-	tm := newTerminal(t.TempDir())
+	tm := New(t.TempDir())
 	// F2 and Ctrl+PgUp/PgDn no longer manage tabs; with no PTY they are only written.
 	termTab2 := termTab{
 		id: 1,
@@ -234,57 +235,83 @@ func TestTerminalHasOneShell(t *testing.T) {
 		cols:  0,
 		rows:  0,
 		title: "",
-		snap: vt.Snapshot{
-			Cols:          0,
-			Rows:          0,
-			Cells:         nil,
-			CursorX:       0,
-			CursorY:       0,
-			CursorVisible: false,
-			Offset:        0,
-			Scrollback:    0,
-			Top:           0,
-			Title:         "",
-			Modes: vt.Modes{
-				AppCursor:   false,
-				AltScreen:   false,
-				Bracketed:   false,
-				FocusEvents: false,
-				Mouse:       0,
-				MouseSGR:    false,
-			},
-		},
+		snap:  emptySnapshot(),
 	}
 	tm.sh = &termTab2
 	for _, k := range []input.Key{{
-		Code:        KeyF2,
+		Code:        input.KeyF2,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
 		Mod:         0,
 		Repeat:      false,
 	}, {
-		Code:        KeyPgDown,
+		Code:        input.KeyPgDown,
 		Mod:         input.ModCtrl,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
 		Repeat:      false,
 	}} {
-		tm.key(k)
+		tm.Key(k)
 	}
 	if tm.sh == nil || tm.sh.id != 1 || tm.nextID != 0 {
 		t.Fatal("a key started another shell")
 	}
 	// when the shell exits the panel has none, until it is focused again
-	tm.update(termDoneMsg{ID: 1, Err: nil})
+	tm.Update(DoneMsg{ID: 1, Err: nil})
 	if tm.sh != nil {
 		t.Fatal("exited shell kept")
 	}
 }
 
-// draw is fit then render, as a frame does.
-func (t *terminal) draw(w, h int, focused bool) []string {
-	t.fit(w, h)
-	return t.render(w, h, focused)
+// draw is Fit then Render, as a frame does.
+func (t *Panel) draw(w, h int, focused bool) []string {
+	t.Fit(w, h)
+	return t.Render(w, h, focused)
+}
+
+// textKey is a key press that types s.
+func textKey(s string) input.Key {
+	r, _ := utf8.DecodeRuneInString(s)
+	return input.Key{
+		Code:        r,
+		Text:        s,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Mod:         0,
+		Repeat:      false,
+	}
+}
+
+// altKey is Alt held with the key that types s.
+func altKey(s string) input.Key {
+	r, _ := utf8.DecodeRuneInString(s)
+	return input.Key{
+		Code:        r,
+		Mod:         input.ModAlt,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Text:        "",
+		Repeat:      false,
+	}
+}
+
+func TestTerminalSelectionRendersReversed(t *testing.T) {
+	cells := make([]vt.Cell, 4)
+	for i, r := range "abcd" {
+		cells[i] = vt.Cell{
+			Rune:  r,
+			Width: 1,
+			Comb:  "",
+			FG:    0,
+			BG:    0,
+			Attr:  0,
+		}
+	}
+	plain := renderVTRowSel(cells, 4, -1, 0, 0)
+	sel := renderVTRowSel(cells, 4, -1, 1, 3)
+	if plain == sel || ansi.Strip(sel) != "abcd" {
+		t.Fatalf("plain = %q sel = %q", plain, sel)
+	}
 }

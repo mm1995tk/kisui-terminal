@@ -1,4 +1,4 @@
-package tui
+package termpanel
 
 import (
 	"strings"
@@ -7,7 +7,9 @@ import (
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/theme"
 )
 
-func (t *terminal) render(w, h int, focused bool) []string {
+// Render draws the panel w x h cells: its border, its tab bar and the shell
+// as Fit last saw it. focused shows the cursor.
+func (t *Panel) Render(w, h int, focused bool) []string {
 	out := make([]string, 0, h)
 	out = append(out, theme.StPanelBord.Render(strings.Repeat("─", w)))
 

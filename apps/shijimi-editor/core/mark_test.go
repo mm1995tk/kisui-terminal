@@ -547,7 +547,7 @@ func TestMarkRowsOfTheDiff(t *testing.T) {
 		t.Fatal("no diff view")
 	}
 	i := dv.NewIdx[3]
-	if r := dv.Rows[i+1]; !r.note || r.noteOf != 3 || r.hunk != dv.Rows[i].hunk {
+	if r := dv.Rows[i+1]; !r.Note || r.NoteOf != 3 || r.Hunk != dv.Rows[i].Hunk {
 		t.Fatalf("row under x = %+v", r)
 	}
 	panes := a.BuildDiffPanes(tb, dv, DiffGeom{
@@ -567,7 +567,7 @@ func TestMarkRowsOfTheDiff(t *testing.T) {
 	}
 	// a change of the marks makes the view again
 	markCall(t, a, "clear", "", "", "")
-	if dv := a.DiffFor(tb); len(dv.Rows) != i+3 || dv.Rows[i+1].note {
+	if dv := a.DiffFor(tb); len(dv.Rows) != i+3 || dv.Rows[i+1].Note {
 		t.Errorf("rows after clear = %+v", dv.Rows)
 	}
 }

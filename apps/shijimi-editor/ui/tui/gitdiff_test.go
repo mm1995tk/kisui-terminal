@@ -339,8 +339,8 @@ func TestBarClickOutsideTheBarRows(t *testing.T) {
 	dv := a.core.DiffFor(tb)
 	g := a.dvGeom(a.layout())
 	tb.Buf.ScrollRow = 2
-	a.core.DiffBarClick(tb, dv, g, g.Top-1)
-	a.core.DiffBarClick(tb, dv, g, g.Top+g.H)
+	dv.BarClick(tb.Buf, g, g.Top-1)
+	dv.BarClick(tb.Buf, g, g.Top+g.H)
 	if tb.Buf.ScrollRow != 2 {
 		t.Errorf("a click outside the bar scrolled to %d", tb.Buf.ScrollRow)
 	}

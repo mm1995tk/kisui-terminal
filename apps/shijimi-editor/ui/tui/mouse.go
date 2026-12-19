@@ -23,59 +23,21 @@ import (
 // (or with Shift held) a left drag selects text and copies it on release. ok
 // is false when the event is not for the terminal.
 func (a *App) termMouse(l layout, msg input.Mouse) (cmd []core.Effect, ok bool) {
-	t := a.term
 	if !a.areas.showTerm {
 		return nil, false
 	}
 	x, y := msg.Col, msg.Row
-	if t.sel.dragging {
-		switch msg.Action {
-		case input.MouseMotion:
-			t.dragTo(x, y)
-		case input.MouseRelease:
-			t.dragTo(x, y)
-			if s := t.endSelect(); s != "" {
-				a.core.CopyText(s)
-				a.core.Status.Info("app.termcopied", utf8.RuneCountInString(s))
-				a.SelectionCopied()
-			}
-		case input.MousePress:
-			t.sel.dragging = false // the release was lost
-			return nil, false
-		}
-		return nil, true
-	}
 	inBody := msg.Region == input.RegionTerminal && x >= 0 && x < l.fullW && y >= 0
-	grabbed := t.grab
-	if !grabbed && !inBody {
-		return nil, false
+	r := a.term.Pointer(msg, inBody)
+	if r.Copied != "" {
+		a.core.CopyText(r.Copied)
+		a.core.Status.Info("app.termcopied", utf8.RuneCountInString(r.Copied))
+		a.SelectionCopied()
 	}
-	sent := false
-	if grabbed || !msg.Shift {
-		sent = t.mouse(msg, x, y)
+	if r.Focus {
+		return a.core.SetFocus(core.FocusTerminal), true
 	}
-	switch msg.Action {
-	case input.MousePress:
-		if sent {
-			t.sel = termSel{
-				on:       false,
-				dragging: false,
-				a:        termPos{row: 0, col: 0},
-				b:        termPos{row: 0, col: 0},
-			}
-			t.grab = true
-			return a.core.SetFocus(core.FocusTerminal), true
-		}
-		if msg.Button == input.MouseLeft {
-			t.selectAt(x, y)
-			return a.core.SetFocus(core.FocusTerminal), true
-		}
-	case input.MouseRelease:
-		t.grab = false
-	case input.MouseMotion:
-		// nothing to do
-	}
-	return nil, sent || grabbed
+	return nil, r.Handled
 }
 
 // HandleMouse handles a pointer event.
@@ -122,7 +84,7 @@ func (a *App) HandleMouse(msg input.Mouse) []core.Effect {
 	}
 	// Some terminals report a drag as motion with no button; while a border
 	// or a selection is being dragged, motion is the drag whatever it says.
-	if msg.Action == input.MouseMotion && msg.Button == input.MouseNone && a.areas.resizing == input.ResizeNone && !a.core.IsDragging() && !a.term.sel.dragging && !a.hsel.dragging {
+	if msg.Action == input.MouseMotion && msg.Button == input.MouseNone && a.areas.resizing == input.ResizeNone && !a.core.IsDragging() && !a.term.Selecting() && !a.hsel.dragging {
 		return a.passiveMotion(l, msg)
 	}
 	shiftSideways := msg.Shift && a.inEditorText(l, msg) // Shift turns the vertical wheel sideways, over the text only
@@ -167,7 +129,7 @@ func (a *App) HandleMouse(msg input.Mouse) []core.Effect {
 					return nil
 				}
 				// the icon: the last cells of the text, where drawHoverHead puts it
-				if c := x - bx - 2; c >= v.Width-hoverIconWidth(a.core.Cfg.Editor.FileIcons) && c < v.Width {
+				if c := x - bx - 2; c >= v.Width-draw.HoverIconWidth(a.core.Cfg.Editor.FileIcons) && c < v.Width {
 					return a.core.CopyHoverSection(sec)
 				}
 				a.core.Hover.FocusSection(sec)
@@ -216,7 +178,7 @@ func (a *App) HandleMouse(msg input.Mouse) []core.Effect {
 		case msg.Region == input.RegionExplorer:
 			a.core.WheelSide(msg.Row, l.bodyH, wheel)
 		case msg.Region == input.RegionTerminal:
-			a.term.wheel(msg, msg.Col, msg.Row, wheel)
+			a.term.Wheel(msg, msg.Col, msg.Row, wheel)
 		case msg.Region == input.RegionEditor && (a.overPreview(l, msg) || a.core.FullPreview(a.core.CurText())):
 			p := a.core.BuildPreviewPane(a.core.CurText(), a.previewW(a.core.CurText(), l), l.editH)
 			a.core.WheelPreview(core.Clamp(wheel, -p.Viewport.Rows, p.Viewport.Rows))
@@ -280,7 +242,7 @@ func (a *App) HandleMouse(msg input.Mouse) []core.Effect {
 	case msg.Region == input.RegionNone:
 		return nil // the diff mode header and help lines
 	case msg.Region == input.RegionEditor && msg.Row == 0 && a.diffHeaderShown():
-		if f := a.core.Gd.FileOf(a.core.Cur()); !a.core.DiffSingle(f) { // the header of a diff, in the place of the title row
+		if f := a.core.Gd.FileOf(a.core.Cur()); !core.DiffSingle(f) { // the header of a diff, in the place of the title row
 			a.core.ToggleSplit()
 		}
 		return nil
@@ -298,7 +260,7 @@ func (a *App) HandleMouse(msg input.Mouse) []core.Effect {
 				g := a.dvGeom(l)
 				if msg.Col >= g.BarX-l.rightX {
 					if dv := a.core.DiffFor(t); dv != nil {
-						a.core.DiffBarClick(t, dv, g, y)
+						dv.BarClick(t.Buf, g, y)
 					}
 					return nil
 				}

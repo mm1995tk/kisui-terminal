@@ -1,4 +1,9 @@
-package tui
+// Package termpanel is the built-in terminal panel at the bottom of the
+// window: one login shell on its own PTY (ui/internal/term), drawn through the
+// VT emulator (ui/tui/vt). App gives it the keys, the mouse and the size, and
+// draws what Render returns; the panel does not know App and does not run the
+// program. The PTY's events reach App as OutputMsg and DoneMsg through Wait.
+package termpanel
 
 import (
 	"errors"
@@ -7,8 +12,6 @@ import (
 	"path/filepath"
 	"strings"
 	"unicode/utf8"
-
-	tea "charm.land/bubbletea/v2"
 
 	"github.com/charmbracelet/x/ansi"
 
@@ -32,15 +35,15 @@ type termTab struct {
 	snap  vt.Snapshot // reused by every render
 }
 
-// terminal is the bottom panel: one PTY-backed login shell. When it exits,
+// Panel is the bottom panel: one PTY-backed login shell. When it exits,
 // sh is nil until the panel is opened again. The PTY and the process belong
 // to ui/internal/term; this holds what the panel shows of it.
-type terminal struct {
+type Panel struct {
 	sh     *termTab
 	cwd    string
 	nextID int
-	ch     chan tea.Msg
-	armed  bool // a WaitTerm is outstanding
+	ch     chan any
+	armed  bool // a Wait is outstanding
 	w, h   int  // size of the body last rendered
 	grab   bool // a mouse press was sent to the program; its drag and release follow
 	sel    termSel
@@ -69,49 +72,83 @@ func (s termSel) ordered() (termPos, termPos) {
 	return s.a, s.b
 }
 
-func newTerminal(cwd string) *terminal {
-	terminal2 := terminal{
+func noSel() termSel {
+	return termSel{
+		on:       false,
+		dragging: false,
+		a:        termPos{row: 0, col: 0},
+		b:        termPos{row: 0, col: 0},
+	}
+}
+
+func emptySnapshot() vt.Snapshot {
+	return vt.Snapshot{
+		Cols:          0,
+		Rows:          0,
+		Cells:         nil,
+		CursorX:       0,
+		CursorY:       0,
+		CursorVisible: false,
+		Offset:        0,
+		Scrollback:    0,
+		Top:           0,
+		Title:         "",
+		Modes: vt.Modes{
+			AppCursor:   false,
+			AltScreen:   false,
+			Bracketed:   false,
+			FocusEvents: false,
+			Mouse:       0,
+			MouseSGR:    false,
+		},
+	}
+}
+
+// New is a panel with no shell yet; one starts in cwd when the panel is
+// focused (Focus), or a command is run or pasted in it.
+func New(cwd string) *Panel {
+	p := Panel{
 		cwd:    cwd,
-		ch:     make(chan tea.Msg, 64),
+		ch:     make(chan any, 64),
 		w:      80,
 		h:      24,
 		sh:     nil,
 		nextID: 0,
 		armed:  false,
 		grab:   false,
-		sel: termSel{
-			on:       false,
-			dragging: false,
-			a:        termPos{row: 0, col: 0},
-			b:        termPos{row: 0, col: 0},
-		},
+		sel:    noSel(),
 	}
-	return &terminal2
+	return &p
 }
 
-func (t *terminal) cur() *termTab { return t.sh }
+func (t *Panel) cur() *termTab { return t.sh }
 
-// focus makes sure a shell exists so the panel is never empty.
-func (t *terminal) focus() (tea.Cmd, error) {
+// Running reports whether the panel has a shell. It has none before the first
+// Focus and after the shell exits.
+func (t *Panel) Running() bool { return t.sh != nil }
+
+// Focus makes sure a shell exists so the panel is never empty.
+func (t *Panel) Focus() error {
 	if t.sh == nil {
 		return t.start()
 	}
-	return t.wait(), nil
+	return nil
 }
 
-// wait asks for the next PTY event to be delivered. Only one is ever
-// outstanding; handleTermEvent asks again after every event.
-func (t *terminal) wait() tea.Cmd {
+// Wait returns a function that blocks until the next PTY event (OutputMsg or
+// DoneMsg) and returns it, or nil when such a wait is already outstanding.
+// Only one is ever outstanding; App asks again after every event (Update).
+func (t *Panel) Wait() func() any {
 	if t.armed {
 		return nil
 	}
 	t.armed = true
 	from := t.ch
-	return func() tea.Msg { return <-from }
+	return func() any { return <-from }
 }
 
 // start runs a login shell in the current directory on a fresh PTY.
-func (t *terminal) start() (tea.Cmd, error) {
+func (t *Panel) start() error {
 	sh := term.DefaultShell()
 	cols, rows := max(1, t.w), max(1, t.h)
 	sess, err := term.Start(term.Options{
@@ -123,10 +160,10 @@ func (t *terminal) start() (tea.Cmd, error) {
 		Env:   nil,
 	}) // a login shell, which reads the person's profile
 	if err != nil {
-		return nil, err
+		return err
 	}
 	t.nextID++
-	termTab2 := termTab{
+	tab := termTab{
 		id: t.nextID, sess: sess, cols: cols, rows: rows,
 		vt: vt.New(vt.Options{
 			Cols:       cols,
@@ -135,104 +172,99 @@ func (t *terminal) start() (tea.Cmd, error) {
 			Scrollback: 0,
 		}),
 		title: "",
-		snap: vt.Snapshot{
-			Cols:          0,
-			Rows:          0,
-			Cells:         nil,
-			CursorX:       0,
-			CursorY:       0,
-			CursorVisible: false,
-			Offset:        0,
-			Scrollback:    0,
-			Top:           0,
-			Title:         "",
-			Modes: vt.Modes{
-				AppCursor:   false,
-				AltScreen:   false,
-				Bracketed:   false,
-				FocusEvents: false,
-				Mouse:       0,
-				MouseSGR:    false,
-			},
-		},
+		snap:  emptySnapshot(),
 	}
-	tab := &termTab2
-	t.sh = tab
-	go t.pump(tab)
-	return t.wait(), nil
+	t.sh = &tab
+	go t.pump(&tab)
+	return nil
+}
+
+// Attach sets v as the panel's shell, with no PTY behind it: what the shell
+// would be sent is dropped. Tests use it to drive the panel without a process;
+// it returns the id that OutputMsg and DoneMsg carry for it.
+func (t *Panel) Attach(v *vt.Term) int {
+	t.nextID++
+	tab := termTab{
+		id:    t.nextID,
+		vt:    v,
+		sess:  nil,
+		cols:  0,
+		rows:  0,
+		title: "",
+		snap:  emptySnapshot(),
+	}
+	t.sh = &tab
+	return tab.id
 }
 
 // pump copies PTY output into the emulator and wakes the UI.
-func (t *terminal) pump(tab *termTab) {
+func (t *Panel) pump(tab *termTab) {
 	err := tab.sess.Pump(func(b []byte) {
 		tab.vt.Write(b)
 		select {
-		case t.ch <- termOutputMsg{ID: tab.id}:
+		case t.ch <- OutputMsg{ID: tab.id}:
 		default: // a notification is already queued
 		}
 	})
-	t.ch <- termDoneMsg{ID: tab.id, Err: err}
+	t.ch <- DoneMsg{ID: tab.id, Err: err}
 }
 
-// update takes a PTY event off the channel; the caller asks for the next one.
-func (t *terminal) update(ev tea.Msg) tea.Cmd {
+// Update takes a PTY event that Wait returned; the caller asks for the next
+// one (Wait).
+func (t *Panel) Update(ev any) {
 	switch ev := ev.(type) {
-	case termOutputMsg:
+	case OutputMsg:
 		t.armed = false
-		return t.wait()
-	case termDoneMsg:
+	case DoneMsg:
 		t.armed = false
 		if t.sh != nil && t.sh.id == ev.ID {
 			t.sh.close()
 			t.sh = nil
-			t.sel = termSel{
-				on:       false,
-				dragging: false,
-				a:        termPos{row: 0, col: 0},
-				b:        termPos{row: 0, col: 0},
-			}
+			t.sel = noSel()
 		}
-		return t.wait()
 	}
-	return nil
 }
 
-// key sends a key press to the shell.
-func (t *terminal) key(msg input.Key) {
-	t.sel = termSel{
-		on:       false,
-		dragging: false,
-		a:        termPos{row: 0, col: 0},
-		b:        termPos{row: 0, col: 0},
+// TakeClipboard returns what a program in the shell copied with OSC 52 since
+// the last call, if anything.
+func (t *Panel) TakeClipboard() (vt.Clip, bool) {
+	if t.sh == nil {
+		var none vt.Clip
+		return none, false
 	}
+	return t.sh.vt.TakeClipboard()
+}
+
+// Key sends a key press to the shell.
+func (t *Panel) Key(msg input.Key) {
+	t.sel = noSel()
 	if tab := t.cur(); tab != nil {
 		tab.vt.ScrollToBottom()
-		tab.write(termKeyBytes(msg, tab.vt.Modes().AppCursor))
+		tab.write(keyBytes(msg, tab.vt.Modes().AppCursor))
 	}
 }
 
-// run types a command line into the shell, as if the user entered it.
-func (t *terminal) run(line string) (tea.Cmd, error) {
-	var cmd tea.Cmd
+// Run types a command line into the shell, as if the user entered it,
+// starting a shell when there is none.
+func (t *Panel) Run(line string) error {
 	if t.sh == nil {
-		var err error
-		if cmd, err = t.start(); err != nil {
-			return nil, err
+		if err := t.start(); err != nil {
+			return err
 		}
 	} else if t.sh.vt.Modes().AltScreen {
 		// A full-screen program owns the only terminal; typing into it would
 		// send the command to that program.
-		return nil, errors.New(i18n.T("term.busy"))
+		return errors.New(i18n.T("term.busy"))
 	}
 	if tab := t.cur(); tab != nil {
 		tab.vt.ScrollToBottom()
 		tab.write([]byte(line + "\r"))
 	}
-	return tea.Batch(cmd, t.wait()), nil
+	return nil
 }
 
-// closeAll ends the shell. Closing the PTY master hangs up the session.
-func (t *terminal) closeAll() {
+// Close ends the shell. Closing the PTY master hangs up the session.
+func (t *Panel) Close() {
 	if tab := t.sh; tab != nil {
 		tab.close()
 	}
@@ -246,10 +278,10 @@ func (t *termTab) label() string {
 	return filepath.Base(term.DefaultShell())
 }
 
-// fit brings the terminal up to date for a panel w x h cells: it remembers the
+// Fit brings the terminal up to date for a panel w x h cells: it remembers the
 // size (for a shell started later), resizes the shell to the body of the panel
-// and takes the snapshot that render draws.
-func (t *terminal) fit(w, h int) {
+// and takes the snapshot that Render draws.
+func (t *Panel) Fit(w, h int) {
 	body := h - 2
 	if body < 0 {
 		return
@@ -268,9 +300,24 @@ func (t *terminal) fit(w, h int) {
 	tab.title = tab.snap.Title
 }
 
+// Cursor is the shell's cursor in the body of the panel as Fit last saw it.
+// ok is false when there is no shell, the view is scrolled back, or the cursor
+// is off the body.
+func (t *Panel) Cursor() (x, y int, ok bool) {
+	tab := t.cur()
+	if tab == nil {
+		return 0, 0, false
+	}
+	sn := &tab.snap
+	if sn.Offset != 0 || sn.CursorY < 0 || sn.CursorY >= len(sn.Cells) {
+		return 0, 0, false
+	}
+	return sn.CursorX, sn.CursorY, true
+}
+
 // selCols returns the columns [s0, s1) of row (numbered as in
 // vt.Snapshot.Top) that are selected; s0 == s1 when none are.
-func (t *terminal) selCols(row int) (s0, s1 int) {
+func (t *Panel) selCols(row int) (s0, s1 int) {
 	if !t.sel.on {
 		return 0, 0
 	}
@@ -288,8 +335,18 @@ func (t *terminal) selCols(row int) (s0, s1 int) {
 	return s0, s1
 }
 
+// Selected reports whether text of the shell is selected (and drawn so).
+func (t *Panel) Selected() bool { return t.sel.on }
+
+// Selecting reports whether a drag that selects text is in progress.
+func (t *Panel) Selecting() bool { return t.sel.dragging }
+
+// Grabbed reports whether a mouse press went to the program, so that its drag
+// and release go there too.
+func (t *Panel) Grabbed() bool { return t.grab }
+
 // selectAt starts a selection at cell (x, y) of the body.
-func (t *terminal) selectAt(x, y int) {
+func (t *Panel) selectAt(x, y int) {
 	tab := t.cur()
 	if tab == nil {
 		return
@@ -305,7 +362,7 @@ func (t *terminal) selectAt(x, y int) {
 
 // dragTo moves the end of the selection to cell (x, y) of the body. Above or
 // below the body, the view scrolls one line.
-func (t *terminal) dragTo(x, y int) {
+func (t *Panel) dragTo(x, y int) {
 	tab := t.cur()
 	if tab == nil {
 		return
@@ -323,7 +380,7 @@ func (t *terminal) dragTo(x, y int) {
 
 // endSelect finishes the drag and returns the selected text, or "" when the
 // press did not move.
-func (t *terminal) endSelect() string {
+func (t *Panel) endSelect() string {
 	t.sel.dragging = false
 	tab := t.cur()
 	if tab == nil || !t.sel.on {
@@ -331,6 +388,61 @@ func (t *terminal) endSelect() string {
 	}
 	a, b := t.sel.ordered()
 	return tab.vt.Text(a.row, a.col, b.row, b.col+1)
+}
+
+// PointerResult is what Pointer did with a mouse event.
+type PointerResult struct {
+	Handled bool   // the event was the terminal's; nothing else takes it
+	Focus   bool   // the terminal should take the keys
+	Copied  string // text selected with the mouse, to copy; "" when none
+}
+
+// Pointer passes presses, drags and releases over the terminal body to a
+// program that asked for mouse input (vim, htop, tmux). Once a press went to
+// the program, its drag and release do too, wherever the pointer is. Otherwise
+// (or with Shift held) a left drag selects text, which is returned on release
+// to be copied. inBody is whether the pointer is over the body; (msg.Col,
+// msg.Row) is the cell of the body.
+func (t *Panel) Pointer(msg input.Mouse, inBody bool) PointerResult {
+	x, y := msg.Col, msg.Row
+	if t.sel.dragging {
+		switch msg.Action {
+		case input.MouseMotion:
+			t.dragTo(x, y)
+		case input.MouseRelease:
+			t.dragTo(x, y)
+			return PointerResult{Handled: true, Focus: false, Copied: t.endSelect()}
+		case input.MousePress:
+			t.sel.dragging = false // the release was lost
+			return PointerResult{Handled: false, Focus: false, Copied: ""}
+		}
+		return PointerResult{Handled: true, Focus: false, Copied: ""}
+	}
+	grabbed := t.grab
+	if !grabbed && !inBody {
+		return PointerResult{Handled: false, Focus: false, Copied: ""}
+	}
+	sent := false
+	if grabbed || !msg.Shift {
+		sent = t.mouse(msg, x, y)
+	}
+	switch msg.Action {
+	case input.MousePress:
+		if sent {
+			t.sel = noSel()
+			t.grab = true
+			return PointerResult{Handled: true, Focus: true, Copied: ""}
+		}
+		if msg.Button == input.MouseLeft {
+			t.selectAt(x, y)
+			return PointerResult{Handled: true, Focus: true, Copied: ""}
+		}
+	case input.MouseRelease:
+		t.grab = false
+	case input.MouseMotion:
+		// nothing to do
+	}
+	return PointerResult{Handled: sent || grabbed, Focus: false, Copied: ""}
 }
 
 // renderVTRow turns one emulator row into an SGR-styled string w cells wide.
@@ -435,8 +547,8 @@ func sgrColor(c vt.Color, fg, isFG bool) string {
 	return fmt.Sprintf("%d;2;%d;%d;%d", base, rgb[0], rgb[1], rgb[2])
 }
 
-// termKeyBytes encodes a key press the way an xterm would send it.
-func termKeyBytes(msg input.Key, appCursor bool) []byte {
+// keyBytes encodes a key press the way an xterm would send it.
+func keyBytes(msg input.Key, appCursor bool) []byte {
 	shift := msg.Mod.Has(input.ModShift)
 	alt := msg.Mod.Has(input.ModAlt)
 	ctrl := msg.Mod.Has(input.ModCtrl)
@@ -450,16 +562,16 @@ func termKeyBytes(msg input.Key, appCursor bool) []byte {
 		return []byte(s)
 	}
 	switch c := msg.Code; {
-	case c == KeySpace:
+	case c == input.KeySpace:
 		if ctrl {
 			return esc([]byte{0})
 		}
 		return esc([]byte{' '})
-	case c == KeyBackspace:
+	case c == input.KeyBackspace:
 		return esc([]byte{0x7f})
-	case c == KeyTab && shift:
+	case c == input.KeyTab && shift:
 		return []byte("\x1b[Z")
-	case c == KeyTab, c == KeyEnter, c == KeyEscape:
+	case c == input.KeyTab, c == input.KeyEnter, c == input.KeyEscape:
 		return esc([]byte{byte(c)})
 	case ctrl && c >= 'a' && c <= 'z':
 		return esc([]byte{byte(c - 'a' + 1)})
@@ -467,7 +579,7 @@ func termKeyBytes(msg input.Key, appCursor bool) []byte {
 		return esc([]byte{byte(c - '@')})
 	case ctrl && c == '?':
 		return esc([]byte{0x7f})
-	case !ctrl && c >= ' ' && c < KeyExtended && utf8.ValidRune(c): // alt+letter
+	case !ctrl && c >= ' ' && c < input.KeyExtended && utf8.ValidRune(c): // alt+letter
 		if shift && msg.ShiftedCode != 0 {
 			c = msg.ShiftedCode
 		}
@@ -509,62 +621,61 @@ func termKeyBytes(msg input.Key, appCursor bool) []byte {
 		return fmt.Appendf(nil, "\x1b[%d;%d~", n, mod)
 	}
 	switch msg.Code {
-	case KeyUp:
+	case input.KeyUp:
 		return csi('A')
-	case KeyDown:
+	case input.KeyDown:
 		return csi('B')
-	case KeyRight:
+	case input.KeyRight:
 		return csi('C')
-	case KeyLeft:
+	case input.KeyLeft:
 		return csi('D')
-	case KeyHome:
+	case input.KeyHome:
 		return csi('H')
-	case KeyEnd:
+	case input.KeyEnd:
 		return csi('F')
-	case KeyInsert:
+	case input.KeyInsert:
 		return tilde(2)
-	case KeyDelete:
+	case input.KeyDelete:
 		return tilde(3)
-	case KeyPgUp:
+	case input.KeyPgUp:
 		return tilde(5)
-	case KeyPgDown:
+	case input.KeyPgDown:
 		return tilde(6)
-	case KeyF1:
+	case input.KeyF1:
 		return ss3('P')
-	case KeyF2:
+	case input.KeyF2:
 		return ss3('Q')
-	case KeyF3:
+	case input.KeyF3:
 		return ss3('R')
-	case KeyF4:
+	case input.KeyF4:
 		return ss3('S')
-	case KeyF5:
+	case input.KeyF5:
 		return tilde(15)
-	case KeyF6:
+	case input.KeyF6:
 		return tilde(17)
-	case KeyF7:
+	case input.KeyF7:
 		return tilde(18)
-	case KeyF8:
+	case input.KeyF8:
 		return tilde(19)
-	case KeyF9:
+	case input.KeyF9:
 		return tilde(20)
-	case KeyF10:
+	case input.KeyF10:
 		return tilde(21)
-	case KeyF11:
+	case input.KeyF11:
 		return tilde(23)
-	case KeyF12:
+	case input.KeyF12:
 		return tilde(24)
 	}
 	return nil
 }
 
-// paste sends text to the shell without a trailing Enter. Programs that
-// enabled bracketed paste receive it wrapped, so it arrives as one paste.
-func (t *terminal) paste(text string) (tea.Cmd, error) {
-	var cmd tea.Cmd
+// Paste sends text to the shell without a trailing Enter, starting a shell
+// when there is none. Programs that enabled bracketed paste receive it
+// wrapped, so it arrives as one paste.
+func (t *Panel) Paste(text string) error {
 	if t.sh == nil {
-		var err error
-		if cmd, err = t.start(); err != nil {
-			return nil, err
+		if err := t.start(); err != nil {
+			return err
 		}
 	}
 	if tab := t.cur(); tab != nil {
@@ -574,7 +685,7 @@ func (t *terminal) paste(text string) (tea.Cmd, error) {
 		}
 		tab.write([]byte(text))
 	}
-	return tea.Batch(cmd, t.wait()), nil
+	return nil
 }
 
 // vtButtons is the button of the program's mouse event for each button of
@@ -601,7 +712,7 @@ var vtActions = map[input.MouseAction]vt.MouseAction{
 // mouse sends a mouse event at cell (x, y) of the terminal body to the
 // program. It reports whether anything was sent, which is false when the
 // program has not asked for mouse input.
-func (t *terminal) mouse(msg input.Mouse, x, y int) bool {
+func (t *Panel) mouse(msg input.Mouse, x, y int) bool {
 	tab := t.cur()
 	if tab == nil {
 		return false
@@ -623,11 +734,11 @@ func (t *terminal) mouse(msg input.Mouse, x, y int) bool {
 	return true
 }
 
-// wheel handles a wheel turn over the panel; lines is negative for up. A
+// Wheel handles a wheel turn over the panel; lines is negative for up. A
 // program that reads the mouse gets the event. Otherwise the alternate screen
 // (vim, less) gets arrow keys, and a shell's output scrolls through the
 // scrollback.
-func (t *terminal) wheel(msg input.Mouse, x, y, lines int) {
+func (t *Panel) Wheel(msg input.Mouse, x, y, lines int) {
 	tab := t.cur()
 	if tab == nil {
 		return
@@ -637,12 +748,12 @@ func (t *terminal) wheel(msg input.Mouse, x, y, lines int) {
 	}
 	m := tab.vt.Modes()
 	if m.AltScreen {
-		key := KeyDown
+		key := input.KeyDown
 		if lines < 0 {
-			key = KeyUp
+			key = input.KeyUp
 		}
 		for range abs(lines) {
-			tab.write(termKeyBytes(input.Key{
+			tab.write(keyBytes(input.Key{
 				Code:        key,
 				ShiftedCode: 0,
 				BaseCode:    0,
@@ -683,14 +794,14 @@ func (t *termTab) close() {
 	}
 }
 
-// termOutputMsg says the terminal panel's shell printed something and
-// termDoneMsg that it ended, with Err when it failed. A shell that cannot be
-// started is an error from start, not a message. The pump of the PTY sends
-// both; wait hands them to Update, which gives them to the terminal
-// (handleTermEvent). They are the TUI's own: the core does not know them.
-type termOutputMsg struct{ ID int }
+// OutputMsg says the panel's shell printed something and DoneMsg that it
+// ended, with Err when it failed. A shell that cannot be started is an error
+// from Focus, Run or Paste, not a message. The pump of the PTY sends both;
+// Wait hands them to App, which gives them back to the panel (Update).
+type OutputMsg struct{ ID int }
 
-type termDoneMsg struct {
+// DoneMsg says the panel's shell ended; see OutputMsg.
+type DoneMsg struct {
 	ID  int
 	Err error
 }

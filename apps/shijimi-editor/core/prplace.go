@@ -16,48 +16,9 @@ import (
 // cursor line, where a card hangs, writing a comment) asks here, and gets a
 // prline.Range: the side together with the line.
 
-// twoPanes reports whether the diff shows the base in a pane of its own, on
-// the left.
-func (dv *DiffView) twoPanes() bool { return dv.split && !dv.Single }
-
-// RowLines are the lines that display row idx of the diff shows in one of
-// its panes: the pane of the base (left; there is one only side by side), or
-// the pane of the file. Side by side, each pane shows the lines of its own
-// side. The one pane of a unified diff shows both: a deleted line is a line
-// of the base, an added line one of the head commit, and an unchanged line
-// is the same line of both, each with its own number. A new file has no
-// lines of the base.
-func (dv *DiffView) RowLines(idx int, left bool) []prline.Range {
-	if idx < 0 || idx >= len(dv.Rows) || dv.Rows[idx].note || (left && !dv.twoPanes()) {
-		return nil
-	}
-	r := dv.Rows[idx]
-	var out []prline.Range
-	if !left && r.New >= 0 {
-		out = append(out, prline.Line(prline.Head, r.New+1))
-	}
-	if (left || !dv.twoPanes()) && !dv.Single && r.old >= 0 {
-		out = append(out, prline.Line(prline.Base, r.old+1))
-	}
-	return out
-}
-
-// rowOf is the display row that shows l, one line of one side.
-func (dv *DiffView) rowOf(l prline.Range) (idx int, ok bool) {
-	idxs := dv.NewIdx
-	if l.Side() == prline.Base {
-		idxs = dv.OldIdx
-	}
-	_, last, ok := l.On(l.Side())
-	if !ok || last > len(idxs) {
-		return 0, false
-	}
-	return idxs[last-1], true
-}
-
 // fileTab is the tab of the file when t is the left side of its diff, and t
 // otherwise.
-func (a *Core) fileTab(t *Tab) *Tab {
+func (t *Tab) fileTab() *Tab {
 	if t != nil && t.leftOf != nil {
 		return t.leftOf
 	}
@@ -94,7 +55,7 @@ func (a *Core) cursorRowLines(t *Tab) []prline.Range {
 	if dv == nil {
 		return []prline.Range{at}
 	}
-	idx, ok := dv.rowOf(at)
+	idx, ok := dv.RowOf(at)
 	if !ok {
 		return nil
 	}
@@ -128,7 +89,7 @@ func (a *Core) CommentMark(t *Tab) func(idx int, left bool) string {
 		return nil // the marks would land on the wrong lines
 	}
 	marked := map[prline.Range]bool{}
-	for _, th := range a.Gd.Rv.threadsIn(p) {
+	for _, th := range a.Gd.Rv.ThreadsIn(p) {
 		if th.MarkAt(th.Lines.End()) {
 			marked[th.Lines.End()] = true
 		}
@@ -149,7 +110,7 @@ func (a *Core) CommentMark(t *Tab) func(idx int, left bool) string {
 // CursorOnThread reports whether the cursor of the diff of t is on the row,
 // and in the pane, that shows the mark of th.
 func (a *Core) CursorOnThread(t *Tab, th *prhost.Thread) bool {
-	if t = a.fileTab(t); t == nil {
+	if t = t.fileTab(); t == nil {
 		return false
 	}
 	return slices.ContainsFunc(a.cursorRowLines(t), th.MarkAt)
@@ -175,11 +136,11 @@ func (a *Core) markPlace(t *Tab, th *prhost.Thread) (pane string, at *screen.Pos
 	if !ok || dv == nil {
 		return pane, nil
 	}
-	if dv.twoPanes() {
+	if dv.TwoPanes() {
 		pos2 := screen.Pos{Line: last - 1, Col: 0}
 		return basePaneID(t.Buf.Path), &pos2
 	}
-	if idx, ok := dv.rowOf(th.Lines.End()); ok && dv.Rows[idx].New >= 0 {
+	if idx, ok := dv.RowOf(th.Lines.End()); ok && dv.Rows[idx].New >= 0 {
 		pos3 := screen.Pos{Line: dv.Rows[idx].New, Col: 0}
 		return pane, &pos3
 	}

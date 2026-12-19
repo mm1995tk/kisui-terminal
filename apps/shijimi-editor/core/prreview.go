@@ -9,7 +9,6 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
-	"github.com/mm1995tk/shijimi-editor/core/internal/diff"
 	"github.com/mm1995tk/shijimi-editor/core/internal/markdown"
 	"github.com/mm1995tk/shijimi-editor/core/internal/prhost"
 	"github.com/mm1995tk/shijimi-editor/core/internal/prline"
@@ -26,16 +25,6 @@ import (
 // GitHub numbers comment lines in the pull request's head commit. Instead of
 // mapping them onto edited files, a file takes comments only while its
 // working tree equals that commit: the numbers then agree.
-
-// prReview is the review state of the pull request shown.
-type prReview struct {
-	num     int              // the pull request this state belongs to
-	Threads []*prhost.Thread // from GitHub
-	Pending []*prhost.Thread // written here, sent with the review
-	Viewed  map[string]bool
-	Sync    prhost.Sync
-	seq     int // bumped on every load; older answers are dropped
-}
 
 // YesNo is a question answered with y or n on the status line.
 type YesNo struct {
@@ -76,8 +65,8 @@ func (a *Core) loadReview() []Effect {
 	if pr == nil {
 		return nil
 	}
-	a.Gd.Rv.seq++
-	root, seq, fetch := a.Root, a.Gd.Rv.seq, !a.gitRestricted()
+	a.Gd.Rv.Seq++
+	root, seq, fetch := a.Root, a.Gd.Rv.Seq, !a.gitRestricted()
 	return async(func() Event {
 		if fetch {
 			prhost.Fetch(root, pr)
@@ -100,7 +89,7 @@ func (a *Core) loadReview() []Effect {
 
 func (a *Core) handlePRReview(m prReviewMsg) []Effect {
 	rv := &a.Gd.Rv
-	if m.seq != rv.seq || !a.Gd.PrShown() || a.Gd.Pr.Number != m.num {
+	if m.seq != rv.Seq || !a.Gd.PrShown() || a.Gd.Pr.Number != m.num {
 		return nil
 	}
 	rv.Sync = m.sync
@@ -127,11 +116,6 @@ func (a *Core) handlePRReview(m prReviewMsg) []Effect {
 	return a.ReloadChanges() // the head commit may have just arrived
 }
 
-// PrShown reports whether diff mode compares with a pull request's base.
-func (g *gitDiff) PrShown() bool {
-	return g.On && g.Base == BasePR && g.Pr != nil
-}
-
 // ---- files ----
 
 // RepoPath is abs relative to the repository top, as GitHub names files.
@@ -140,58 +124,6 @@ func (a *Core) RepoPath(abs string) string {
 		return filepath.ToSlash(r)
 	}
 	return abs
-}
-
-// IsStale reports whether file p (from the repository top) differs from the
-// pull request's head commit, so its line numbers may not match GitHub's.
-func (g *gitDiff) IsStale(p string) bool {
-	return g.staleAll || g.stale[p]
-}
-
-// threadsIn returns the threads of file p, sent ones first.
-func (rv *prReview) threadsIn(p string) []*prhost.Thread {
-	var out []*prhost.Thread
-	for _, ts := range [][]*prhost.Thread{rv.Threads, rv.Pending} {
-		for _, t := range ts {
-			if t.Path == p {
-				out = append(out, t)
-			}
-		}
-	}
-	return out
-}
-
-// MarkedAt returns the threads of file p whose mark is shown at one of
-// lines, each a line of one side of the diff.
-func (rv *prReview) MarkedAt(p string, lines ...prline.Range) []*prhost.Thread {
-	var out []*prhost.Thread
-	for _, t := range rv.threadsIn(p) {
-		if slices.ContainsFunc(lines, t.MarkAt) {
-			out = append(out, t)
-		}
-	}
-	return out
-}
-
-// fileThreads returns the comments on file p as a whole.
-func (rv *prReview) fileThreads(p string) []*prhost.Thread {
-	var out []*prhost.Thread
-	for _, t := range rv.threadsIn(p) {
-		if t.File {
-			out = append(out, t)
-		}
-	}
-	return out
-}
-
-func (rv *prReview) viewedCount(files []*diff.File) int {
-	n := 0
-	for _, f := range files {
-		if rv.Viewed[f.Path()] {
-			n++
-		}
-	}
-	return n
 }
 
 // ---- the Space v menu (its rows are in spaceTree) ----
@@ -353,7 +285,7 @@ func (a *Core) openThread() []Effect {
 			return nil
 		}
 	}
-	all := a.Gd.Rv.threadsIn(p)
+	all := a.Gd.Rv.ThreadsIn(p)
 	if len(all) == 0 {
 		a.Status.InfoText(msg.T("rv.nocomments"))
 		return nil
@@ -524,7 +456,7 @@ func (a *Core) handleReviewSent(m reviewSentMsg) []Effect {
 		a.Status.Fail(m.err)
 		return nil
 	}
-	if m.num == a.Gd.Rv.num && len(m.sent) > 0 {
+	if m.num == a.Gd.Rv.Num && len(m.sent) > 0 {
 		var keep []*prhost.Thread
 		for _, t := range a.Gd.Rv.Pending {
 			sent := false
@@ -545,49 +477,6 @@ func (a *Core) handleReviewSent(m reviewSentMsg) []Effect {
 		return nil
 	}
 	return a.loadReview()
-}
-
-// ---- which lines take comments ----
-
-// InHunk reports whether the lines at (its first and its last) lie in a hunk
-// of the diff GitHub shows: a changed line, or one of the 3 lines of context
-// around a change. A hunk holds lines of both sides: the deleted lines and
-// the context of the base, the added lines and the context of the head.
-func (dv *DiffView) InHunk(at prline.Range) bool {
-	side := at.Side()
-	first, last, ok := at.On(side)
-	return ok && dv.rowInHunk(side, first-1) && dv.rowInHunk(side, last-1)
-}
-
-// rowInHunk is InHunk for line row (0-based) of side.
-func (dv *DiffView) rowInHunk(side prline.Side, row int) bool {
-	if dv.Single {
-		// the whole file is one added hunk, and the base has no line
-		return side == prline.Head && row >= 0 && row < len(dv.NewIdx)
-	}
-	next := 0 // line of side the rows so far end before
-	for _, r := range dv.Rows {
-		n := r.New
-		if side == prline.Base {
-			n = r.old
-		}
-		if n >= 0 {
-			next = n + 1
-		}
-		if !r.changed {
-			continue
-		}
-		if n >= 0 {
-			if row >= n-3 && row <= n+3 {
-				return true
-			}
-		} else if row >= next-3 && row <= next+2 {
-			// a line of the other side alone (for the head, a deleted
-			// line) sits between lines next-1 and next
-			return true
-		}
-	}
-	return false
 }
 
 // ---- the comment card ----
@@ -715,7 +604,7 @@ func (a *Core) CardOverlay(c *PrCard, w, maxH int) screen.Overlay {
 	}
 	var pane string
 	var at *screen.Pos
-	if t := a.fileTab(a.CurText()); t != nil && t.Buf.Path != "" && a.RepoPath(t.Buf.Path) == c.Path {
+	if t := a.CurText().fileTab(); t != nil && t.Buf.Path != "" && a.RepoPath(t.Buf.Path) == c.Path {
 		pane, at = a.markPlace(t, c.Thread)
 	}
 	var lines []screen.Line
@@ -732,7 +621,7 @@ func (a *Core) CardOverlay(c *PrCard, w, maxH int) screen.Overlay {
 	return screen.Overlay{
 		Kind:      screen.OverlayReviewCard,
 		View:      &viewport,
-		Hint:      a.cardHint(c),
+		Hint:      c.hint(),
 		Pane:      pane,
 		At:        at,
 		Title:     msg.Msg{Key: "", Args: nil},
@@ -763,8 +652,8 @@ func relTime(t time.Time) msg.Msg {
 	return msg.S(t.Local().Format("2006-01-02"))
 }
 
-// cardHint lists the card's keys.
-func (a *Core) cardHint(c *PrCard) msg.Msg {
+// hint lists the card's keys.
+func (c *PrCard) hint() msg.Msg {
 	t := c.Thread
 	if t.Pending {
 		return msg.T("rv.hint.own")
@@ -1136,12 +1025,12 @@ func (a *Core) reviewNote(t *Tab) msg.Msg {
 	p := a.RepoPath(t.Buf.Path)
 	if a.Gd.IsStale(p) {
 		s := msg.T("rv.localdiff")
-		if n := len(a.Gd.Rv.threadsIn(p)); n > 0 {
+		if n := len(a.Gd.Rv.ThreadsIn(p)); n > 0 {
 			s = s.Add(msg.T("rv.threadcount", n))
 		}
 		return s
 	}
-	if n := len(a.Gd.Rv.fileThreads(p)); n > 0 {
+	if n := len(a.Gd.Rv.FileThreads(p)); n > 0 {
 		return msg.T("rv.filethreadcount", n)
 	}
 	return msg.Msg{Key: "", Args: nil}
