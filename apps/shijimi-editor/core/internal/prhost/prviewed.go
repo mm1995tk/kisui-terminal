@@ -44,7 +44,7 @@ func viewedStoreOf(pr *Info) viewedStore {
 	dir := prSettings.stateDir
 	prSettings.Unlock()
 	if dir == "" || pr.URL == "" {
-		return viewedStore{}
+		return viewedStore{file: ""}
 	}
 	return viewedStore{file: filepath.Join(dir, "pr-viewed", fmt.Sprintf("%x.json", sha256.Sum256([]byte(pr.URL))))}
 }
@@ -57,7 +57,7 @@ func (s viewedStore) read() viewedFile {
 	if data, err := os.ReadFile(s.file); err == nil {
 		// a file that cannot be read as one is as no file
 		if json.Unmarshal(data, &f) != nil {
-			f = viewedFile{}
+			f = viewedFile{URL: "", Files: nil}
 		}
 	}
 	return f
@@ -65,7 +65,7 @@ func (s viewedStore) read() viewedFile {
 
 // markOf is what path is in the head commit of pr now.
 func markOf(root string, pr *Info, path string) viewedMark {
-	m := viewedMark{Head: pr.HeadRefOid}
+	m := viewedMark{Head: pr.HeadRefOid, Blob: ""}
 	// --end-of-options: the path is not read as an option
 	if out, err := trust.Run(root, nil, "git", "rev-parse", "--verify", "--quiet", "--end-of-options", pr.HeadRefOid+":"+path); err == nil {
 		m.Blob = strings.TrimSpace(string(out))

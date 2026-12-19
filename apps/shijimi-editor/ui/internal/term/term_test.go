@@ -8,7 +8,14 @@ import (
 )
 
 func TestSessionRunsShellAndReportsExit(t *testing.T) {
-	s, err := Start(Options{Shell: "/bin/sh", Args: []string{"-c", "echo $FOO-$TERM; exit 3"}, Env: []string{"FOO=bar"}, Cols: 80, Rows: 24})
+	s, err := Start(Options{
+		Shell: "/bin/sh",
+		Args:  []string{"-c", "echo $FOO-$TERM; exit 3"},
+		Env:   []string{"FOO=bar"},
+		Cols:  80,
+		Rows:  24,
+		Dir:   "",
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -25,7 +32,14 @@ func TestSessionRunsShellAndReportsExit(t *testing.T) {
 }
 
 func TestSessionWriteAndResize(t *testing.T) {
-	s, err := Start(Options{Shell: "/bin/sh", Args: []string{"-c", "read x; stty size; echo got-$x"}, Cols: 100, Rows: 30})
+	s, err := Start(Options{
+		Shell: "/bin/sh",
+		Args:  []string{"-c", "read x; stty size; echo got-$x"},
+		Cols:  100,
+		Rows:  30,
+		Dir:   "",
+		Env:   nil,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,7 +56,14 @@ func TestSessionWriteAndResize(t *testing.T) {
 }
 
 func TestStartFailsForMissingShell(t *testing.T) {
-	if _, err := Start(Options{Shell: "/no/such/shell"}); err == nil {
+	if _, err := Start(Options{
+		Shell: "/no/such/shell",
+		Args:  nil,
+		Dir:   "",
+		Env:   nil,
+		Cols:  0,
+		Rows:  0,
+	}); err == nil {
 		t.Error("want an error")
 	}
 }

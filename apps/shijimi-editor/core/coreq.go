@@ -41,7 +41,7 @@ func (a *Core) Settings() *config.Config { return a.Cfg }
 func (a *Core) RootDir() string { return a.Root }
 
 // ClearMsg clears the message on the status line.
-func (a *Core) ClearMsg() { a.Status.Msg = msg.Msg{} }
+func (a *Core) ClearMsg() { a.Status.Msg = msg.Msg{Key: "", Args: nil} }
 
 // CloseCompletion closes the completion popup.
 func (a *Core) CloseCompletion() { a.Comp = nil }

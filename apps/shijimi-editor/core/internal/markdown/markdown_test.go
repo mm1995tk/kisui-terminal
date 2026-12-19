@@ -15,14 +15,25 @@ func TestMdWrapGraphemeWidth(t *testing.T) {
 		width int
 		want  []string
 	}{
-		{"xxx❤️", 4, []string{"xxx", "❤️"}},
-		{"xxx👩‍💻", 4, []string{"xxx", "👩‍💻"}},
-		{"xxx🇯🇵", 4, []string{"xxx", "🇯🇵"}},
-		{"xxxé", 4, []string{"xxxé"}},
-		{"a ❤️x❤️", 4, []string{"a ❤️", "x❤️"}},
-		{"❤️", 1, []string{"❤️"}},
+		{text: "xxx❤️", width: 4, want: []string{"xxx", "❤️"}},
+		{text: "xxx👩‍💻", width: 4, want: []string{"xxx", "👩‍💻"}},
+		{text: "xxx🇯🇵", width: 4, want: []string{"xxx", "🇯🇵"}},
+		{text: "xxxé", width: 4, want: []string{"xxxé"}},
+		{text: "a ❤️x❤️", width: 4, want: []string{"a ❤️", "x❤️"}},
+		{text: "❤️", width: 1, want: []string{"❤️"}},
 	} {
-		lines := Render(tc.text, tc.width, Opts{}, plainLex).Lines
+		lines := Render(tc.text, tc.width, Opts{
+			Mermaid:     nil,
+			Image:       nil,
+			Wrapped:     nil,
+			Exact:       nil,
+			FrontMatter: false,
+			DetailsOpen: nil,
+			DetailsHint: nil,
+			DetailsName: "",
+			seq:         nil,
+			lex:         nil,
+		}, plainLex).Lines
 		if len(lines) != len(tc.want) {
 			t.Fatalf("%q at width %d: %d lines, want %d", tc.text, tc.width, len(lines), len(tc.want))
 		}
@@ -39,8 +50,37 @@ func TestMdWrapGraphemeWidth(t *testing.T) {
 }
 
 func TestMarkdownGraphemeAcrossStyles(t *testing.T) {
-	lines := Render("xx**❤**️z", 3, Opts{}, plainLex).Lines
-	want := []screen.Span{{Text: "❤️", Bold: true}, {Text: "z"}}
+	lines := Render("xx**❤**️z", 3, Opts{
+		Mermaid:     nil,
+		Image:       nil,
+		Wrapped:     nil,
+		Exact:       nil,
+		FrontMatter: false,
+		DetailsOpen: nil,
+		DetailsHint: nil,
+		DetailsName: "",
+		seq:         nil,
+		lex:         nil,
+	}, plainLex).Lines
+	want := []screen.Span{{
+		Text:      "❤️",
+		Bold:      true,
+		Style:     "",
+		Bg:        "",
+		Italic:    false,
+		Underline: false,
+		Strike:    false,
+		Link:      "",
+	}, {
+		Text:      "z",
+		Style:     "",
+		Bg:        "",
+		Bold:      false,
+		Italic:    false,
+		Underline: false,
+		Strike:    false,
+		Link:      "",
+	}}
 	if len(lines) != 2 || !slices.Equal(lines[1].Spans, want) {
 		t.Fatalf("wrapped styled grapheme: %+v", lines)
 	}
@@ -49,7 +89,16 @@ func TestMarkdownGraphemeAcrossStyles(t *testing.T) {
 // Markdown measures a control character as the stand-in it is drawn as, so
 // wrapping keeps all the text.
 func TestMarkdownMeasuresControlCharsAsDrawn(t *testing.T) {
-	text := Graphemes([]screen.Span{{Text: "ab\x07cd"}})
+	text := Graphemes([]screen.Span{{
+		Text:      "ab\x07cd",
+		Style:     "",
+		Bg:        "",
+		Bold:      false,
+		Italic:    false,
+		Underline: false,
+		Strike:    false,
+		Link:      "",
+	}})
 	if got := text.width(); got != 5 {
 		t.Errorf("width = %d, want 5", got)
 	}
@@ -67,7 +116,18 @@ func TestWrapIsSharedByPreviewAndAgentPanel(t *testing.T) {
 	text := "この関数は設定ファイルを読み込んで Config を返す。"
 	want := "この関数は設定ファイルを読み込んで|Config を返す。"
 	var rows []string
-	for _, l := range Render(text, 40, Opts{}, plainLex).Lines {
+	for _, l := range Render(text, 40, Opts{
+		Mermaid:     nil,
+		Image:       nil,
+		Wrapped:     nil,
+		Exact:       nil,
+		FrontMatter: false,
+		DetailsOpen: nil,
+		DetailsHint: nil,
+		DetailsName: "",
+		seq:         nil,
+		lex:         nil,
+	}, plainLex).Lines {
 		var sb strings.Builder
 		for _, sp := range l.Spans {
 			sb.WriteString(sp.Text)
@@ -80,4 +140,15 @@ func TestWrapIsSharedByPreviewAndAgentPanel(t *testing.T) {
 }
 
 // plainLex leaves code uncolored: one span of the plain text.
-func plainLex(text string, _ chroma.Lexer) []screen.Span { return []screen.Span{{Text: text}} }
+func plainLex(text string, _ chroma.Lexer) []screen.Span {
+	return []screen.Span{{
+		Text:      text,
+		Style:     "",
+		Bg:        "",
+		Bold:      false,
+		Italic:    false,
+		Underline: false,
+		Strike:    false,
+		Link:      "",
+	}}
+}

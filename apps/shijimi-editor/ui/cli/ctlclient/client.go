@@ -127,20 +127,20 @@ func alive(path string) bool {
 func Call(req ctl.Request) (ctl.Response, error) {
 	sock, err := FindSocket()
 	if err != nil {
-		return ctl.Response{}, err
+		return ctl.Response{OK: false, Error: "", Message: ""}, err
 	}
 	c, err := net.DialTimeout("unix", sock, 3*time.Second)
 	if err != nil {
-		return ctl.Response{}, fmt.Errorf(i18n.T("ctl.connect"), sock, err)
+		return ctl.Response{OK: false, Error: "", Message: ""}, fmt.Errorf(i18n.T("ctl.connect"), sock, err)
 	}
 	defer c.Close()
 	_ = c.SetDeadline(time.Now().Add(10 * time.Second))
 	if err := json.NewEncoder(c).Encode(req); err != nil {
-		return ctl.Response{}, err
+		return ctl.Response{OK: false, Error: "", Message: ""}, err
 	}
 	var resp ctl.Response
 	if err := json.NewDecoder(c).Decode(&resp); err != nil {
-		return ctl.Response{}, err
+		return ctl.Response{OK: false, Error: "", Message: ""}, err
 	}
 	return resp, nil
 }
@@ -154,7 +154,14 @@ func Run(args []string, stdout, stderr func(string)) int {
 			stderr("usage: shj diff [path]")
 			return 2
 		}
-		req = ctl.Request{Cmd: "diff"}
+		req = ctl.Request{
+			Cmd:   "diff",
+			Op:    "",
+			Path:  "",
+			Line:  "",
+			Text:  "",
+			Stops: nil,
+		}
 		if len(args) == 2 {
 			abs, err := filepath.Abs(args[1])
 			if err != nil {
@@ -168,7 +175,14 @@ func Run(args []string, stdout, stderr func(string)) int {
 			stderr(i18n.T("ctl.usage.exec"))
 			return 2
 		}
-		req = ctl.Request{Cmd: "exec", Line: strings.Join(args[1:], " ")}
+		req = ctl.Request{
+			Cmd:   "exec",
+			Line:  strings.Join(args[1:], " "),
+			Op:    "",
+			Path:  "",
+			Text:  "",
+			Stops: nil,
+		}
 	case "point":
 		if len(args) < 3 {
 			stderr(i18n.T("ctl.usage.point"))
@@ -179,7 +193,14 @@ func Run(args []string, stdout, stderr func(string)) int {
 			stderr(err.Error())
 			return 1
 		}
-		req = ctl.Request{Cmd: "point", Path: abs, Line: args[2], Text: strings.Join(args[3:], " ")}
+		req = ctl.Request{
+			Cmd:   "point",
+			Path:  abs,
+			Line:  args[2],
+			Text:  strings.Join(args[3:], " "),
+			Op:    "",
+			Stops: nil,
+		}
 	case "tour":
 		if len(args) != 2 {
 			stderr(i18n.T("ctl.usage.tour"))
@@ -190,7 +211,14 @@ func Run(args []string, stdout, stderr func(string)) int {
 			stderr(err.Error())
 			return 1
 		}
-		req = ctl.Request{Cmd: "tour", Stops: stops}
+		req = ctl.Request{
+			Cmd:   "tour",
+			Stops: stops,
+			Op:    "",
+			Path:  "",
+			Line:  "",
+			Text:  "",
+		}
 	case "mark":
 		r, ok, err := markRequest(args[1:])
 		if err != nil {

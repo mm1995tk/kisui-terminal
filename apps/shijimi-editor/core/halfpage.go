@@ -73,7 +73,7 @@ func (a *Core) holdScrollTick(seq int) []Effect {
 			a.stopHoldScroll()
 			return nil
 		}
-		return []Effect{StartTimer{After: holdScrollFrame, Fire: HoldScrollTick{seq}}}
+		return []Effect{StartTimer{After: holdScrollFrame, Fire: HoldScrollTick{Seq: seq}}}
 	}
 	row := h.Buf.Cur.Row
 	h.Buf.MoveLines(h.dir, h.ext)
@@ -83,10 +83,18 @@ func (a *Core) holdScrollTick(seq int) []Effect {
 	}
 	h.Buf.ScrollRow = Clamp(h.Buf.ScrollRow+h.dir, 0, a.maxScrollRowOf(h.Buf))
 	a.Follow = true
-	return []Effect{StartTimer{After: holdScrollFrame, Fire: HoldScrollTick{seq}}}
+	return []Effect{StartTimer{After: holdScrollFrame, Fire: HoldScrollTick{Seq: seq}}}
 }
 
-func (a *Core) stopHoldScroll() { a.Hold = holdScroll{} }
+func (a *Core) stopHoldScroll() {
+	a.Hold = holdScroll{
+		Buf:  nil,
+		dir:  0,
+		ext:  false,
+		code: 0,
+		Keep: false,
+	}
+}
 
 // holdScrollRelease stops the scroll when the held letter is let go. The
 // release of D or U ends it even if Ctrl was let go first.

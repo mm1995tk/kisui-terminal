@@ -52,7 +52,14 @@ var _ tea.Model = (*App)(nil)
 func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if ws, ok := msg.(tea.WindowSizeMsg); ok {
 		a.w, a.h = ws.Width, ws.Height
-		a.core.SetSizes(input.Sizes{ScreenW: a.w, ScreenH: a.h}) // layout() reads the width from the core
+		a.core.SetSizes(input.Sizes{
+			ScreenW:      a.w,
+			ScreenH:      a.h,
+			EditRows:     0,
+			EditorCols:   0,
+			TextCols:     0,
+			DiffBaseCols: 0,
+		}) // layout() reads the width from the core
 		if a.cellSize != nil {
 			core.UpdateCellSize(a.cellSize())
 		}

@@ -3,6 +3,7 @@ package prhost
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/prline"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
@@ -26,7 +27,21 @@ func ghRequests(t *testing.T, answer string) *[]string {
 // What is sent to GitHub for a reply, resolving, the viewed mark, reading the
 // review and sending one: the gh command and the whole request, to the letter.
 func TestGitHubReviewRequests(t *testing.T) {
-	pr := &Info{ID: "PR", Number: 1, HeadRefOid: "abc", URL: "https://example/pr/1"}
+	pr := &Info{
+		ID:          "PR",
+		Number:      1,
+		HeadRefOid:  "abc",
+		URL:         "https://example/pr/1",
+		Title:       "",
+		HeadRefName: "",
+		BaseRefName: "",
+		State:       "",
+		IsDraft:     false,
+		Author: struct {
+			Login string "json:\"login\""
+		}{Login: ""},
+		Host: "",
+	}
 	reqs := ghRequests(t, `{"data":{"addPullRequestReview":{"pullRequestReview":{"id":"R1"}}}}`)
 	check := func(what string, want ...string) {
 		t.Helper()
@@ -80,9 +95,36 @@ func TestGitHubReviewRequests(t *testing.T) {
 		`{"query":"query($id: ID!, $after: String) {\n  node(id: $id) {\n    ... on PullRequest {\n      files(first: 100, after: $after) {\n        pageInfo { hasNextPage endCursor }\n        nodes { path viewerViewedState }\n      }\n    }\n  }\n}","variables":{"id":"PR"}}`,
 	)
 	threads := []*Thread{
-		{Path: "a.go", Lines: prline.Lines(prline.Head, 3, 5), Comments: []Comment{{Body: "range"}}},
-		{Path: "a.go", Lines: prline.Line(prline.Head, 9), Comments: []Comment{{Body: "line"}}},
-		{Path: "b.go", File: true, Comments: []Comment{{Body: "file"}}},
+		{
+			Path:     "a.go",
+			Lines:    prline.Lines(prline.Head, 3, 5),
+			Comments: []Comment{{Body: "range", Author: "", Created: time.Time{}}},
+			ID:       "",
+			File:     false,
+			Resolved: false,
+			Outdated: false,
+			Pending:  false,
+		},
+		{
+			Path:     "a.go",
+			Lines:    prline.Line(prline.Head, 9),
+			Comments: []Comment{{Body: "line", Author: "", Created: time.Time{}}},
+			ID:       "",
+			File:     false,
+			Resolved: false,
+			Outdated: false,
+			Pending:  false,
+		},
+		{
+			Path:     "b.go",
+			File:     true,
+			Comments: []Comment{{Body: "file", Author: "", Created: time.Time{}}},
+			ID:       "",
+			Lines:    prline.Range{},
+			Resolved: false,
+			Outdated: false,
+			Pending:  false,
+		},
 	}
 	if err := Submit("", pr, "REQUEST_CHANGES", "body", threads); err != nil {
 		t.Fatal(err)
@@ -109,7 +151,21 @@ func TestGitHubReviewRequests(t *testing.T) {
 // send deletes the draft review it made.
 func TestGitHubReviewErrors(t *testing.T) {
 	reqs := ghRequests(t, `{"errors":[{"message":"Could not resolve to a node"},{"message":"second"}]}`)
-	if err := Reply("", &Info{ID: "PR"}, "T1", "hello"); err == nil || err.Error() != "GitHub: Could not resolve to a node" {
+	if err := Reply("", &Info{
+		ID:          "PR",
+		Number:      0,
+		Title:       "",
+		URL:         "",
+		HeadRefOid:  "",
+		HeadRefName: "",
+		BaseRefName: "",
+		State:       "",
+		IsDraft:     false,
+		Author: struct {
+			Login string "json:\"login\""
+		}{Login: ""},
+		Host: "",
+	}, "T1", "hello"); err == nil || err.Error() != "GitHub: Could not resolve to a node" {
 		t.Errorf("err = %v", err)
 	}
 	*reqs = nil
@@ -129,7 +185,21 @@ func TestGitHubReviewErrors(t *testing.T) {
 		}
 		return []byte(`{"data":{}}`), nil
 	}
-	err := Submit("", &Info{ID: "PR", HeadRefOid: "abc"}, "COMMENT", "body", nil)
+	err := Submit("", &Info{
+		ID:          "PR",
+		HeadRefOid:  "abc",
+		Number:      0,
+		Title:       "",
+		URL:         "",
+		HeadRefName: "",
+		BaseRefName: "",
+		State:       "",
+		IsDraft:     false,
+		Author: struct {
+			Login string "json:\"login\""
+		}{Login: ""},
+		Host: "",
+	}, "COMMENT", "body", nil)
 	if err == nil || err.Error() != "GitHub: no" {
 		t.Errorf("err = %v", err)
 	}

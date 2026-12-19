@@ -56,7 +56,12 @@ func (a *App) termMouse(l layout, msg input.Mouse) (cmd []core.Effect, ok bool) 
 	switch msg.Action {
 	case input.MousePress:
 		if sent {
-			t.sel = termSel{}
+			t.sel = termSel{
+				on:       false,
+				dragging: false,
+				a:        termPos{row: 0, col: 0},
+				b:        termPos{row: 0, col: 0},
+			}
 			t.grab = true
 			return a.core.SetFocus(core.FocusTerminal), true
 		}
@@ -173,7 +178,13 @@ func (a *App) HandleMouse(msg input.Mouse) []core.Effect {
 		}
 	}
 	if msg.Action == input.MousePress {
-		a.hsel = hoverSel{} // a press the popup does not take: whatever was selected is gone
+		a.hsel = hoverSel{
+			text:     "",
+			dragging: false,
+			on:       false,
+			a:        core.HoverPt{Row: 0, Col: 0},
+			b:        core.HoverPt{Row: 0, Col: 0},
+		} // a press the popup does not take: whatever was selected is gone
 	}
 	if a.core.OpenCard() != nil && msg.Action == input.MousePress {
 		if box, bx, by := a.cardBox(l); box != nil && x >= bx && y >= by && y < by+len(box) && x < bx+ansi.StringWidth(box[0]) {
@@ -423,21 +434,21 @@ func (a *App) passiveMotion(l layout, msg input.Mouse) []core.Effect {
 func (a *App) mouseBufPos(l layout, x, y int) (core.Pos, bool) {
 	t := a.core.CurText()
 	if t == nil || a.core.FullPreview(t) || a.core.DiffFor(t) != nil {
-		return core.Pos{}, false
+		return core.Pos{Row: 0, Col: 0}, false
 	}
 	b := t.Buf
 	gw := core.GutterWidth(b)
 	if y < l.editY || y >= l.editY+l.editH || x < l.rightX+gw || x >= l.rightX+a.editW(t, l) {
-		return core.Pos{}, false
+		return core.Pos{Row: 0, Col: 0}, false
 	}
 	row, note := a.core.TextLineAt(t, y-l.editY)
 	if note || row >= len(b.Lines) {
-		return core.Pos{}, false
+		return core.Pos{Row: 0, Col: 0}, false
 	}
 	line := b.Lines[row]
 	vis := x - l.rightX - gw + b.ScrollCol
 	if vis >= core.VisualCol(line, len(line)) {
-		return core.Pos{}, false
+		return core.Pos{Row: 0, Col: 0}, false
 	}
 	return core.Pos{Row: row, Col: core.ColFromVisual(line, vis)}, true
 }
@@ -446,7 +457,7 @@ func (a *App) mouseBufPos(l layout, x, y int) (core.Pos, bool) {
 func (a *App) mouseWord(l layout, pt core.ScreenPt) (core.Pos, core.WordSpan, bool) {
 	pos, ok := a.mouseBufPos(l, pt.X, pt.Y)
 	if !ok {
-		return pos, core.WordSpan{}, false
+		return pos, core.WordSpan{Row: 0, Start: 0, End: 0}, false
 	}
 	s, e := core.WordRange(a.core.CurText().Buf.Lines[pos.Row], pos.Col)
 	return pos, core.NewWordSpan(pos.Row, s, e), true
@@ -521,12 +532,24 @@ func (a *App) hoverSelect(l layout, msg input.Mouse, x, y int) (handled bool) {
 			return false
 		}
 		if !a.core.Hovering() || !a.hoverSelLive() {
-			a.hsel = hoverSel{}
+			a.hsel = hoverSel{
+				text:     "",
+				dragging: false,
+				on:       false,
+				a:        core.HoverPt{Row: 0, Col: 0},
+				b:        core.HoverPt{Row: 0, Col: 0},
+			}
 			return true
 		}
 		bx, by, ok := a.hoverPos(l)
 		if !ok {
-			a.hsel = hoverSel{}
+			a.hsel = hoverSel{
+				text:     "",
+				dragging: false,
+				on:       false,
+				a:        core.HoverPt{Row: 0, Col: 0},
+				b:        core.HoverPt{Row: 0, Col: 0},
+			}
 			return true
 		}
 		v := a.hoverView(l)
@@ -550,7 +573,13 @@ func (a *App) hoverSelect(l layout, msg input.Mouse, x, y int) (handled bool) {
 			return false
 		}
 		p := a.hoverView(l).PointAt(x-bx, y-by, a.core.HoverTop())
-		a.hsel = hoverSel{text: a.core.HoverContent(), dragging: true, a: p, b: p}
+		a.hsel = hoverSel{
+			text:     a.core.HoverContent(),
+			dragging: true,
+			a:        p,
+			b:        p,
+			on:       false,
+		}
 		return true
 	}
 	return false
@@ -579,7 +608,12 @@ func (a *App) previewDrag(l layout, msg input.Mouse) bool {
 	}
 	t := a.core.CurText()
 	if t == nil || t.Md.Mode == core.PreviewOff || a.core.DiffFile(t) != nil {
-		a.core.PrevSel = core.PreviewSel{}
+		a.core.PrevSel = core.PreviewSel{
+			On:       false,
+			Dragging: false,
+			A:        core.TextPos{Row: 0, Col: 0},
+			B:        core.TextPos{Row: 0, Col: 0},
+		}
 		return true
 	}
 	x, y := a.screenCell(l, msg)

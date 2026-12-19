@@ -54,7 +54,14 @@ func Parse(text string) []*File {
 	for l := range lines {
 		switch {
 		case strings.HasPrefix(l, "diff --git "):
-			f = &File{Status: "modified"}
+			f = &File{
+				Status:  "modified",
+				OldPath: "",
+				NewPath: "",
+				Hunks:   nil,
+				Added:   0,
+				Deleted: 0,
+			}
 			files = append(files, f)
 			h = nil
 			if a, b, ok := splitGitPaths(strings.TrimPrefix(l, "diff --git ")); ok {
@@ -86,17 +93,27 @@ func Parse(text string) []*File {
 		case strings.HasPrefix(l, "Binary files"):
 			f.Status = "binary"
 		case strings.HasPrefix(l, "@@"):
-			f.Hunks = append(f.Hunks, Hunk{Header: l})
+			f.Hunks = append(f.Hunks, Hunk{Header: l, Lines: nil})
 			h = &f.Hunks[len(f.Hunks)-1]
 			oldNo, newNo = parseHunkHeader(l)
 		case h != nil && len(l) > 0:
 			switch l[0] {
 			case '+':
-				h.Lines = append(h.Lines, Line{Kind: Add, Text: l[1:], NewNo: newNo})
+				h.Lines = append(h.Lines, Line{
+					Kind:  Add,
+					Text:  l[1:],
+					NewNo: newNo,
+					OldNo: 0,
+				})
 				newNo++
 				f.Added++
 			case '-':
-				h.Lines = append(h.Lines, Line{Kind: Del, Text: l[1:], OldNo: oldNo})
+				h.Lines = append(h.Lines, Line{
+					Kind:  Del,
+					Text:  l[1:],
+					OldNo: oldNo,
+					NewNo: 0,
+				})
 				oldNo++
 				f.Deleted++
 			case ' ':

@@ -14,6 +14,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/coretest"
 	"github.com/mm1995tk/shijimi-editor/core/input"
+	"github.com/mm1995tk/shijimi-editor/core/msg"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
 
@@ -61,8 +62,28 @@ func TestPreviewScrollBarByMouse(t *testing.T) {
 				}
 				mouse := func(x, y int, button input.MouseButton) {
 					t.Helper()
-					a.HandleMouse(a.locate(x, y, input.Mouse{Action: input.MousePress, Button: button}))
-					a.HandleMouse(a.locate(x, y, input.Mouse{Action: input.MouseRelease, Button: button}))
+					a.HandleMouse(a.locate(x, y, input.Mouse{
+						Action: input.MousePress,
+						Button: button,
+						Region: 0,
+						Row:    0,
+						Col:    0,
+						Shift:  false,
+						Alt:    false,
+						Ctrl:   false,
+						Clicks: 0,
+					}))
+					a.HandleMouse(a.locate(x, y, input.Mouse{
+						Action: input.MouseRelease,
+						Button: button,
+						Region: 0,
+						Row:    0,
+						Col:    0,
+						Shift:  false,
+						Alt:    false,
+						Ctrl:   false,
+						Clicks: 0,
+					}))
 				}
 				barX := l.rightX + l.rightW - 1
 				mouse(barX, l.editY, input.MouseLeft)
@@ -201,9 +222,36 @@ func TestPreviewScrollBarGraphemeAtRightEdge(t *testing.T) {
 func TestPreviewScrollBarPadsTruncatedGrapheme(t *testing.T) {
 	a := previewApp(t, t.TempDir(), "")
 	p := screen.Pane{
-		Lines:    []screen.Line{coretest.MdRow(coretest.PlainSpan("x❤️"))},
-		Preview:  &screen.PreviewInfo{},
-		Viewport: screen.Viewport{Total: 1, Rows: 1},
+		Lines:   []screen.Line{coretest.MdRow(coretest.PlainSpan("x❤️"))},
+		Preview: &screen.PreviewInfo{Top: 0, Rows: 0, Images: nil},
+		Viewport: screen.Viewport{
+			Total: 1,
+			Rows:  1,
+			Top:   0,
+			Cols:  0,
+			Left:  0,
+		},
+		ID: "",
+		Title: screen.Title{
+			Text:     "",
+			Dirty:    false,
+			ReadOnly: false,
+			Peer:     "",
+			Copy:     false,
+			Copied:   false,
+			Added:    0,
+			Deleted:  0,
+			Note:     msg.Msg{Key: "", Args: nil},
+			NoteWarn: false,
+		},
+		Kind:       "",
+		CurLine:    0,
+		Cursors:    nil,
+		Selections: nil,
+		Image:      nil,
+		Caption:    msg.Msg{Key: "", Args: nil},
+		Diff:       nil,
+		Dim:        false,
 	}
 	rows := a.drawPreview(p, 3, 1)
 	bar := scrollBar(1, 0, 1, nil)[0]
@@ -290,7 +338,17 @@ func TestPreviewWheelReadsEveryRowInShortViewport(t *testing.T) {
 							seen[line.No] = true
 						}
 						before := p.Viewport.Top
-						a.HandleMouse(a.locate(l.rightX+l.rightW-1, l.editY, input.Mouse{Action: input.MousePress, Button: button}))
+						a.HandleMouse(a.locate(l.rightX+l.rightW-1, l.editY, input.Mouse{
+							Action: input.MousePress,
+							Button: button,
+							Region: 0,
+							Row:    0,
+							Col:    0,
+							Shift:  false,
+							Alt:    false,
+							Ctrl:   false,
+							Clicks: 0,
+						}))
 						p = a.core.BuildPreviewPane(tb, pw, l.editH)
 						if delta := p.Viewport.Top - before; delta < -p.Viewport.Rows || delta > p.Viewport.Rows {
 							t.Fatalf("wheel %v moved %d rows with only %d visible", button, delta, p.Viewport.Rows)

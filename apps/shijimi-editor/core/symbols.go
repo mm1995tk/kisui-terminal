@@ -30,7 +30,7 @@ type workspaceSymbolsMsg struct {
 func (p *Palette) queryLater() []Effect {
 	p.liveSeq++
 	seq := p.liveSeq
-	return []Effect{StartTimer{After: symbolQueryDelay, Fire: symbolQueryMsg{seq}}}
+	return []Effect{StartTimer{After: symbolQueryDelay, Fire: symbolQueryMsg{seq: seq}}}
 }
 
 // documentSymbols lists the functions, types and variables of the current file.
@@ -38,9 +38,9 @@ func (a *Core) documentSymbols() []Effect {
 	return a.lspRequest("documentSymbolProvider", func(ctx context.Context, c *lsp.Client, t *Tab) Event {
 		syms, err := c.DocumentSymbols(ctx, t.Buf.Path)
 		if err != nil {
-			return lspErrMsg{err}
+			return lspErrMsg{err: err}
 		}
-		return symbolsMsg{t.Buf.Path, syms}
+		return symbolsMsg{path: t.Buf.Path, syms: syms}
 	})
 }
 
@@ -51,7 +51,12 @@ func (a *Core) showSymbols(m symbolsMsg) []Effect {
 	}
 	items := make([]PaletteItem, len(m.syms))
 	for i, s := range m.syms {
-		items[i] = PaletteItem{Label: msg.S(s.Name), Detail: symbolDetail(s, "")}
+		items[i] = PaletteItem{
+			Label:   msg.S(s.Name),
+			Detail:  symbolDetail(s, ""),
+			matched: nil,
+			index:   0,
+		}
 	}
 	return a.Pal.Pick(msg.T("symui.title"), items, func(i int) []Effect {
 		return a.jumpTo(lsp.Location{URI: m.syms[i].URI, Range: m.syms[i].Range})
@@ -117,9 +122,9 @@ func (a *Core) runSymbolQuery(m symbolQueryMsg) []Effect {
 	return a.lspReq(func(ctx context.Context) Event {
 		syms, err := c.WorkspaceSymbols(ctx, q)
 		if err != nil {
-			return lspErrMsg{err}
+			return lspErrMsg{err: err}
 		}
-		return workspaceSymbolsMsg{m.seq, syms}
+		return workspaceSymbolsMsg{seq: m.seq, syms: syms}
 	})
 }
 
@@ -131,7 +136,12 @@ func (a *Core) showWorkspaceSymbols(m workspaceSymbolsMsg) {
 	a.wsPick.rows = m.syms
 	items := make([]PaletteItem, len(m.syms))
 	for i, s := range m.syms {
-		items[i] = PaletteItem{Label: msg.S(s.Name), Detail: symbolDetail(s, a.Rel(lsp.Path(s.URI)))}
+		items[i] = PaletteItem{
+			Label:   msg.S(s.Name),
+			Detail:  symbolDetail(s, a.Rel(lsp.Path(s.URI))),
+			matched: nil,
+			index:   0,
+		}
 	}
 	p.setPickItems(items)
 }

@@ -61,6 +61,7 @@ var extCommands = map[string]extCommand{
 		env:          true,
 		dest:         destNone,
 		folderConfig: hasRepoGitCommands,
+		named:        nil,
 	},
 	"gh": ghCommand,
 	"glab": {
@@ -75,6 +76,7 @@ var extCommands = map[string]extCommand{
 			return flagValue(args, "--hostname") != "" || flagValue(args, "--repo") != ""
 		},
 		folderConfig: hasGlabConfig,
+		env:          false,
 	},
 	"tea": {
 		// only the requests to the API, to the server of the remote origin:
@@ -100,6 +102,7 @@ var extCommands = map[string]extCommand{
 					return false
 				})
 		},
+		folderConfig: nil,
 	},
 }
 
@@ -126,8 +129,10 @@ var ghCommand = extCommand{
 		return nil, ErrRestricted
 	},
 	// gh runs git too
-	env:  true,
-	dest: destLoggedIn,
+	env:          true,
+	dest:         destLoggedIn,
+	named:        nil,
+	folderConfig: nil,
 }
 
 // allowGit is how git runs in a folder that is not trusted: only the git that

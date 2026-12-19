@@ -342,7 +342,7 @@ func restrictionOf(dir string) (restriction, bool) {
 	restrictMu.Lock()
 	defer restrictMu.Unlock()
 	if len(restrictions) == 0 {
-		return restriction{}, false
+		return restriction{root: "", top: "", full: false}, false
 	}
 	dir = Canonical(dir)
 	for _, r := range restrictions {
@@ -350,7 +350,7 @@ func restrictionOf(dir string) (restriction, bool) {
 			return r, true
 		}
 	}
-	return restriction{}, false
+	return restriction{root: "", top: "", full: false}, false
 }
 
 // ErrRestricted is the error of a command that a folder that is not trusted

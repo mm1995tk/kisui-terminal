@@ -96,7 +96,7 @@ func (a *Core) HoverByPointer() bool { return a.Hover.At != nil }
 // the word is forgotten so that resting on it again asks anew.
 func (a *Core) staleMouseHover() {
 	a.Hover.Seq++
-	a.Hover.Word = WordSpan{}
+	a.Hover.Word = WordSpan{Row: 0, Start: 0, End: 0}
 }
 
 // CloseHover closes the hover popup.
@@ -106,7 +106,7 @@ func (a *Core) CloseHover() { a.Hover.Text, a.Hover.At = "", nil }
 // belonged to and the cell it rested on are forgotten, and an open popup closes.
 func (a *Core) PointerMoved() {
 	a.staleMouseHover()
-	a.Hover.Cell = ScreenPt{-1, -1}
+	a.Hover.Cell = ScreenPt{X: -1, Y: -1}
 	a.Hover.posOK = false
 	a.CloseHover()
 }
@@ -120,7 +120,13 @@ func (a *Core) CloseCard() { a.Card = nil }
 // ShowCard opens the review thread th of the file path as a card anchored at
 // the screen cell (x, y); byPointer says the pointer's hover opened it.
 func (a *Core) ShowCard(th *prhost.Thread, path string, x, y int, byPointer bool) {
-	a.Card = &PrCard{Thread: th, Path: a.RepoPath(path), ByPointer: byPointer, At: &ScreenPt{x, y}}
+	a.Card = &PrCard{
+		Thread:    th,
+		Path:      a.RepoPath(path),
+		ByPointer: byPointer,
+		At:        &ScreenPt{X: x, Y: y},
+		scroll:    0,
+	}
 }
 
 // CardOnThread reports whether the open card is on the thread th.
@@ -164,7 +170,7 @@ func (a *Core) PointerRests(pos buffer.Pos, word WordSpan, ok, inBox bool) []Eff
 	}
 	a.Hover.Word = word
 	seq := a.Hover.Seq
-	return []Effect{StartTimer{After: hoverDelay, Fire: HoverDwell{seq}}}
+	return []Effect{StartTimer{After: hoverDelay, Fire: HoverDwell{Seq: seq}}}
 }
 
 // ClosePalette closes the palette.
@@ -194,7 +200,7 @@ func (a *Core) HoverCellWord() (buffer.Pos, WordSpan, bool) {
 	t := a.CurText()
 	pos := a.Hover.pos
 	if t == nil || !a.Hover.posOK || pos.Row < 0 || pos.Row >= len(t.Buf.Lines) || pos.Col < 0 || pos.Col >= len(t.Buf.Lines[pos.Row]) {
-		return buffer.Pos{}, WordSpan{}, false
+		return buffer.Pos{Row: 0, Col: 0}, WordSpan{Row: 0, Start: 0, End: 0}, false
 	}
 	s, e := buffer.WordRange(t.Buf.Lines[pos.Row], pos.Col)
 	return pos, NewWordSpan(pos.Row, s, e), true

@@ -64,9 +64,23 @@ func (t *Term) print(r rune) {
 	if t.insert {
 		copy(line[t.x+w:], line[t.x:])
 	}
-	line[t.x] = Cell{Rune: r, Width: int8(w), FG: t.pen.fg, BG: t.pen.bg, Attr: t.pen.attr}
+	line[t.x] = Cell{
+		Rune:  r,
+		Width: int8(w),
+		FG:    t.pen.fg,
+		BG:    t.pen.bg,
+		Attr:  t.pen.attr,
+		Comb:  "",
+	}
 	for i := 1; i < w; i++ {
-		line[t.x+i] = Cell{Width: 0, FG: t.pen.fg, BG: t.pen.bg, Attr: t.pen.attr}
+		line[t.x+i] = Cell{
+			Width: 0,
+			FG:    t.pen.fg,
+			BG:    t.pen.bg,
+			Attr:  t.pen.attr,
+			Rune:  0,
+			Comb:  "",
+		}
 	}
 	sanitize(line)
 	t.lastRune = r
@@ -125,7 +139,14 @@ func (t *Term) combine(r rune) {
 	if line[x].Width == 1 && w == 2 && x+1 < t.cols {
 		pc := line[x]
 		line[x].Width = 2
-		line[x+1] = Cell{FG: pc.FG, BG: pc.BG, Attr: pc.Attr}
+		line[x+1] = Cell{
+			FG:    pc.FG,
+			BG:    pc.BG,
+			Attr:  pc.Attr,
+			Rune:  0,
+			Comb:  "",
+			Width: 0,
+		}
 		if !t.wrapNext && t.x == x+1 {
 			t.x++
 			if t.x >= t.cols {
@@ -251,7 +272,7 @@ func (t *Term) moveTo(y, x int) {
 }
 
 func (t *Term) saveCursor() {
-	t.saved = cursorState{t.x, t.y, t.pen, t.wrapNext, t.origin, t.gl, t.dec}
+	t.saved = cursorState{x: t.x, y: t.y, pen: t.pen, wrapNext: t.wrapNext, origin: t.origin, gl: t.gl, dec: t.dec}
 }
 
 func (t *Term) restoreCursor() {
@@ -282,8 +303,16 @@ func (t *Term) setAlt(on, save bool) {
 }
 
 func (t *Term) softReset() {
-	t.pen = pen{}
-	t.saved = cursorState{}
+	t.pen = pen{fg: 0, bg: 0, attr: 0}
+	t.saved = cursorState{
+		x:        0,
+		y:        0,
+		pen:      pen{fg: 0, bg: 0, attr: 0},
+		wrapNext: false,
+		origin:   false,
+		gl:       0,
+		dec:      [2]bool{},
+	}
 	t.dec, t.gl = [2]bool{}, 0
 	t.modes.AppCursor = false
 	t.autowrap, t.origin, t.insert, t.lnm, t.showCur = true, false, false, false, true
@@ -325,7 +354,14 @@ func (t *Term) esc(cmd ansi.Cmd) {
 		if cmd.Final() == '8' { // DECALN
 			for y := 0; y < t.rows; y++ {
 				for x := 0; x < t.cols; x++ {
-					t.grid()[y][x] = Cell{Rune: 'E', Width: 1}
+					t.grid()[y][x] = Cell{
+						Rune:  'E',
+						Width: 1,
+						Comb:  "",
+						FG:    0,
+						BG:    0,
+						Attr:  0,
+					}
 				}
 			}
 		}
@@ -347,7 +383,7 @@ func (t *Term) osc(cmd int, data []byte) {
 	case 52: // clipboard: 52;Pc;Pd, where Pd is base64 or "?" for a query
 		if len(data) >= maxOSCData {
 			// The parser dropped the rest; a cut-off copy would be wrong.
-			t.clip = &Clip{TooLarge: true}
+			t.clip = &Clip{TooLarge: true, Text: ""}
 			return
 		}
 		parts := strings.SplitN(string(data), ";", 3)
@@ -364,7 +400,7 @@ func (t *Term) osc(cmd int, data []byte) {
 		if err != nil || len(b) == 0 {
 			return
 		}
-		t.clip = &Clip{Text: string(b)}
+		t.clip = &Clip{Text: string(b), TooLarge: false}
 	}
 }
 
@@ -653,7 +689,7 @@ func (t *Term) setPrivateMode(mode int, on bool) {
 
 func (t *Term) sgr(p ansi.Params) {
 	if len(p) == 0 {
-		t.pen = pen{}
+		t.pen = pen{fg: 0, bg: 0, attr: 0}
 		return
 	}
 	for i := 0; i < len(p); i++ {
@@ -670,7 +706,7 @@ func (t *Term) sgr(p ansi.Params) {
 		}
 		switch {
 		case v == 0:
-			t.pen = pen{}
+			t.pen = pen{fg: 0, bg: 0, attr: 0}
 		case v == 1:
 			t.pen.attr |= AttrBold
 		case v == 2:

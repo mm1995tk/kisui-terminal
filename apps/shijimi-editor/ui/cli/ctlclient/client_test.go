@@ -28,7 +28,14 @@ func TestIsSubcommand(t *testing.T) {
 
 func TestCallWithoutSocket(t *testing.T) {
 	isolate(t)
-	if _, err := Call(ctl.Request{Cmd: "diff"}); err == nil {
+	if _, err := Call(ctl.Request{
+		Cmd:   "diff",
+		Op:    "",
+		Path:  "",
+		Line:  "",
+		Text:  "",
+		Stops: nil,
+	}); err == nil {
 		t.Fatal("expected error")
 	}
 }
@@ -61,9 +68,9 @@ func TestRunExec(t *testing.T) {
 	srv, err := core.ListenCtl(sock, func(r ctl.Request) ctl.Response {
 		got = r.Cmd + "|" + r.Line
 		if r.Line == ":bad" {
-			return ctl.Response{Error: "no"}
+			return ctl.Response{Error: "no", OK: false, Message: ""}
 		}
-		return ctl.Response{OK: true, Message: "done"}
+		return ctl.Response{OK: true, Message: "done", Error: ""}
 	}, i18n.Text)
 	if err != nil {
 		t.Fatal(err)
@@ -102,7 +109,7 @@ func isolate(t *testing.T) string {
 
 func listen(t *testing.T, path string) *core.CtlServer {
 	t.Helper()
-	srv, err := core.ListenCtl(path, func(ctl.Request) ctl.Response { return ctl.Response{OK: true} }, i18n.Text)
+	srv, err := core.ListenCtl(path, func(ctl.Request) ctl.Response { return ctl.Response{OK: true, Error: "", Message: ""} }, i18n.Text)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -251,7 +258,14 @@ func TestFindSocketGUIWorkspaceLink(t *testing.T) {
 	if got, err := FindSocket(); err != nil || got != link {
 		t.Fatalf("link: %q %v", got, err)
 	}
-	if resp, err := Call(ctl.Request{Cmd: "diff"}); err != nil || !resp.OK {
+	if resp, err := Call(ctl.Request{
+		Cmd:   "diff",
+		Op:    "",
+		Path:  "",
+		Line:  "",
+		Text:  "",
+		Stops: nil,
+	}); err != nil || !resp.OK {
 		t.Fatalf("call through the link: %+v %v", resp, err)
 	}
 
@@ -282,9 +296,9 @@ func TestRunPoint(t *testing.T) {
 	srv, err := core.ListenCtl(sock, func(r ctl.Request) ctl.Response {
 		got = r
 		if r.Line == "99" {
-			return ctl.Response{Error: "outside"}
+			return ctl.Response{Error: "outside", OK: false, Message: ""}
 		}
-		return ctl.Response{OK: true}
+		return ctl.Response{OK: true, Error: "", Message: ""}
 	}, i18n.Text)
 	if err != nil {
 		t.Fatal(err)
@@ -298,7 +312,14 @@ func TestRunPoint(t *testing.T) {
 		t.Fatalf("out=%v err=%v", out, errOut)
 	}
 	abs, _ := filepath.Abs("a.go")
-	if !reflect.DeepEqual(got, ctl.Request{Cmd: "point", Path: abs, Line: "3-5", Text: "the words"}) {
+	if !reflect.DeepEqual(got, ctl.Request{
+		Cmd:   "point",
+		Path:  abs,
+		Line:  "3-5",
+		Text:  "the words",
+		Op:    "",
+		Stops: nil,
+	}) {
 		t.Errorf("request = %+v", got)
 	}
 	if Run([]string{"point", "a.go", "4"}, o, e) != 0 || got.Text != "" {
@@ -318,7 +339,7 @@ func TestRunTour(t *testing.T) {
 	var got ctl.Request
 	srv, err := core.ListenCtl(sock, func(r ctl.Request) ctl.Response {
 		got = r
-		return ctl.Response{OK: true}
+		return ctl.Response{OK: true, Error: "", Message: ""}
 	}, i18n.Text)
 	if err != nil {
 		t.Fatal(err)
@@ -337,8 +358,13 @@ func TestRunTour(t *testing.T) {
 	abs, _ := filepath.Abs("a.go")
 	want := ctl.Request{Cmd: "tour", Stops: []ctl.TourStop{
 		{Path: abs, Line: "35-37", Text: "the words"},
-		{Path: "/abs/b.go", Line: "12"},
-	}}
+		{Path: "/abs/b.go", Line: "12", Text: ""},
+	},
+		Op:   "",
+		Path: "",
+		Line: "",
+		Text: "",
+	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("request = %+v", got)
 	}
@@ -352,7 +378,14 @@ func TestRunTour(t *testing.T) {
 
 	for _, bad := range []string{`{"path": "a.go"}`, `not json`, `[{"line": "3"}]`} {
 		os.WriteFile(f, []byte(bad), 0o644)
-		got = ctl.Request{}
+		got = ctl.Request{
+			Cmd:   "",
+			Op:    "",
+			Path:  "",
+			Line:  "",
+			Text:  "",
+			Stops: nil,
+		}
 		if Run([]string{"tour", f}, o, e) != 1 || got.Cmd != "" {
 			t.Errorf("%s: should fail before sending", bad)
 		}

@@ -11,7 +11,14 @@ func splitApp(t *testing.T) (*Core, []string) {
 	t.Helper()
 	a := newCoreWithText(t, "one\n")
 	ps := writeFiles(t, a.Root, "b.txt", "c.txt")
-	a.Update(input.Key{Code: input.KeyEscape})
+	a.Update(input.Key{
+		Code:        input.KeyEscape,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Text:        "",
+		Mod:         0,
+		Repeat:      false,
+	})
 	a.OpenFile(ps[0])
 	a.TrackLast()
 	a.OpenFile(a.Tabs[0].Path())
@@ -23,7 +30,14 @@ func splitApp(t *testing.T) (*Core, []string) {
 func TestSplitCloseFileCollapses(t *testing.T) {
 	a, ps := splitApp(t)
 	a.CloseTab(true)
-	a.Update(input.Key{Code: input.KeyEscape})
+	a.Update(input.Key{
+		Code:        input.KeyEscape,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Text:        "",
+		Mod:         0,
+		Repeat:      false,
+	})
 	if a.Panes.Split || a.Cur() == nil || a.Cur().Path() != a.Tabs[0].Path() || ps == nil {
 		t.Fatalf("split=%v cur=%v", a.Panes.Split, a.Cur())
 	}

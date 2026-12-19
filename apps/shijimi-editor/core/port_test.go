@@ -31,7 +31,7 @@ func TestPortGetsClipboardAndURL(t *testing.T) {
 // How opening went comes back as an event.
 func TestOpenURLResult(t *testing.T) {
 	a := newCoreWithText(t, "x\n")
-	a.Update(OpenURLResult{URL: "https://a.example"})
+	a.Update(OpenURLResult{URL: "https://a.example", Err: nil})
 	if a.Status.Err || a.Status.Msg.IsZero() {
 		t.Fatalf("opened: msg %q err %v", a.Status.Msg, a.Status.Err)
 	}
@@ -73,7 +73,21 @@ func TestOpenPRURLCopiesOnFail(t *testing.T) {
 	for name, err := range map[string]error{"remote": ErrRemoteSession, "other": errors.New("boom")} {
 		a := newCoreWithText(t, "x\n")
 		f := a.port.(*testFront)
-		a.Gd.Pr = &prhost.Info{URL: url}
+		a.Gd.Pr = &prhost.Info{
+			URL:         url,
+			ID:          "",
+			Number:      0,
+			Title:       "",
+			HeadRefOid:  "",
+			HeadRefName: "",
+			BaseRefName: "",
+			State:       "",
+			IsDraft:     false,
+			Author: struct {
+				Login string "json:\"login\""
+			}{Login: ""},
+			Host: "",
+		}
 		a.openPRURL()
 		if len(f.urls) != 1 || f.urls[0] != url {
 			t.Fatalf("%s: urls %v", name, f.urls)
@@ -84,7 +98,21 @@ func TestOpenPRURLCopiesOnFail(t *testing.T) {
 		}
 	}
 	a := newCoreWithText(t, "x\n")
-	a.Gd.Pr = &prhost.Info{URL: url}
+	a.Gd.Pr = &prhost.Info{
+		URL:         url,
+		ID:          "",
+		Number:      0,
+		Title:       "",
+		HeadRefOid:  "",
+		HeadRefName: "",
+		BaseRefName: "",
+		State:       "",
+		IsDraft:     false,
+		Author: struct {
+			Login string "json:\"login\""
+		}{Login: ""},
+		Host: "",
+	}
 	a.openPRURL()
 	a.openURL(url)
 	a.Update(OpenURLResult{URL: url, Err: errors.New("boom")})
@@ -135,8 +163,15 @@ func TestTerminalInPane(t *testing.T) {
 	if len(f.termRuns) != 1 || f.termShows != "hide" {
 		t.Fatalf("hide: runs %v shows %q", f.termRuns, f.termShows)
 	}
-	a.Ctx = &CtxPreview{Text: "ctx"}
-	a.HandleContextKey(input.Key{Code: input.KeyEnter})
+	a.Ctx = &CtxPreview{Text: "ctx", Scroll: 0}
+	a.HandleContextKey(input.Key{
+		Code:        input.KeyEnter,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Text:        "",
+		Mod:         0,
+		Repeat:      false,
+	})
 	if len(f.termPasted) != 1 || f.termPasted[0] != "ctx" || f.term {
 		t.Fatalf("pasted %v panel %v", f.termPasted, f.term)
 	}

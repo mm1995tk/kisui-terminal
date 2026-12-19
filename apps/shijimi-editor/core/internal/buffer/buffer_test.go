@@ -9,7 +9,7 @@ import (
 func fromText(s string) *Buffer {
 	b := New()
 	b.Insert(s)
-	b.Cur = Pos{}
+	b.Cur = Pos{Row: 0, Col: 0}
 	b.undo = nil
 	b.Dirty = false
 	return b
@@ -17,7 +17,7 @@ func fromText(s string) *Buffer {
 
 func TestInsertAndUndo(t *testing.T) {
 	b := fromText("hello\nworld")
-	b.Cur = Pos{0, 5}
+	b.Cur = Pos{Row: 0, Col: 5}
 	for _, r := range " there" {
 		b.Insert(string(r))
 	}
@@ -36,15 +36,15 @@ func TestInsertAndUndo(t *testing.T) {
 
 func TestMultilineInsertAndDeleteSelection(t *testing.T) {
 	b := fromText("abc")
-	b.Cur = Pos{0, 1}
+	b.Cur = Pos{Row: 0, Col: 1}
 	b.Insert("X\nY\nZ")
 	if got := b.Text(); got != "aX\nY\nZbc" {
 		t.Fatalf("text = %q", got)
 	}
-	if b.Cur != (Pos{2, 1}) {
+	if b.Cur != (Pos{Row: 2, Col: 1}) {
 		t.Fatalf("cursor = %+v", b.Cur)
 	}
-	b.SelectRange(Pos{0, 1}, Pos{2, 1})
+	b.SelectRange(Pos{Row: 0, Col: 1}, Pos{Row: 2, Col: 1})
 	if got := b.SelectedText(); got != "X\nY\nZ" {
 		t.Fatalf("selected = %q", got)
 	}
@@ -56,12 +56,12 @@ func TestMultilineInsertAndDeleteSelection(t *testing.T) {
 
 func TestBackspaceJoinsLines(t *testing.T) {
 	b := fromText("ab\ncd")
-	b.Cur = Pos{1, 0}
+	b.Cur = Pos{Row: 1, Col: 0}
 	b.Backspace()
-	if got := b.Text(); got != "abcd" || b.Cur != (Pos{0, 2}) {
+	if got := b.Text(); got != "abcd" || b.Cur != (Pos{Row: 0, Col: 2}) {
 		t.Fatalf("text = %q cur = %+v", got, b.Cur)
 	}
-	b.Cur = Pos{0, 4}
+	b.Cur = Pos{Row: 0, Col: 4}
 	b.Delete() // at end of buffer: no-op
 	if b.Text() != "abcd" {
 		t.Fatal("delete at end changed text")
@@ -81,13 +81,13 @@ func TestNewlineBetweenBrackets(t *testing.T) {
 	for _, pair := range []string{"{}", "()", "[]"} {
 		b := fromText("\tf " + pair)
 		b.UseTabs = true
-		b.Cur = Pos{0, 4}
+		b.Cur = Pos{Row: 0, Col: 4}
 		b.Newline()
 		want := "\tf " + pair[:1] + "\n\t\t\n\t" + pair[1:]
 		if got := b.Text(); got != want {
 			t.Fatalf("%s: text = %q, want %q", pair, got, want)
 		}
-		if b.Cur != (Pos{1, 2}) {
+		if b.Cur != (Pos{Row: 1, Col: 2}) {
 			t.Fatalf("%s: cur = %+v", pair, b.Cur)
 		}
 		if !b.Undo() || b.Text() != "\tf "+pair {
@@ -102,12 +102,12 @@ func TestNewlineMismatchedBracketsKeepsOldBehavior(t *testing.T) {
 		col  int
 		want string
 	}{
-		{"{)", 1, "{\n\t)"},
-		{"a:\x00", 2, "a:\n\t\x00"},
+		{text: "{)", col: 1, want: "{\n\t)"},
+		{text: "a:\x00", col: 2, want: "a:\n\t\x00"},
 	} {
 		b := fromText(c.text)
 		b.UseTabs = true
-		b.Cur = Pos{0, c.col}
+		b.Cur = Pos{Row: 0, Col: c.col}
 		b.Newline()
 		if got := b.Text(); got != c.want {
 			t.Fatalf("%q: text = %q, want %q", c.text, got, c.want)
@@ -124,14 +124,14 @@ func TestOpenLineIndentsInsideBrackets(t *testing.T) {
 		want  string
 		cur   Pos
 	}{
-		{"above closer", 3, false, "func f() {\n\tk(s{\n\t\tX: 1,\n\t\t\n\t})\n}", Pos{3, 2}},
-		{"below opener", 1, true, "func f() {\n\tk(s{\n\t\t\n\t\tX: 1,\n\t})\n}", Pos{2, 2}},
-		{"above plain", 2, false, "func f() {\n\tk(s{\n\t\t\n\t\tX: 1,\n\t})\n}", Pos{2, 2}},
-		{"below plain", 2, true, "func f() {\n\tk(s{\n\t\tX: 1,\n\t\t\n\t})\n}", Pos{3, 2}},
+		{name: "above closer", row: 3, below: false, want: "func f() {\n\tk(s{\n\t\tX: 1,\n\t\t\n\t})\n}", cur: Pos{Row: 3, Col: 2}},
+		{name: "below opener", row: 1, below: true, want: "func f() {\n\tk(s{\n\t\t\n\t\tX: 1,\n\t})\n}", cur: Pos{Row: 2, Col: 2}},
+		{name: "above plain", row: 2, below: false, want: "func f() {\n\tk(s{\n\t\t\n\t\tX: 1,\n\t})\n}", cur: Pos{Row: 2, Col: 2}},
+		{name: "below plain", row: 2, below: true, want: "func f() {\n\tk(s{\n\t\tX: 1,\n\t\t\n\t})\n}", cur: Pos{Row: 3, Col: 2}},
 	} {
 		b := fromText(src)
 		b.UseTabs = true
-		b.Cur = Pos{c.row, 1}
+		b.Cur = Pos{Row: c.row, Col: 1}
 		b.OpenLine(c.below)
 		if got := b.Text(); got != c.want || b.Cur != c.cur {
 			t.Errorf("%s: text = %q cur = %+v, want %q %+v", c.name, got, b.Cur, c.want, c.cur)
@@ -155,16 +155,16 @@ func TestToggleComment(t *testing.T) {
 
 func TestFindWraps(t *testing.T) {
 	b := fromText("foo\nbar foo\nbaz")
-	p, ok := b.Find("FOO", Pos{0, 1}, false)
-	if !ok || p != (Pos{1, 4}) {
+	p, ok := b.Find("FOO", Pos{Row: 0, Col: 1}, false)
+	if !ok || p != (Pos{Row: 1, Col: 4}) {
 		t.Fatalf("find = %+v %v", p, ok)
 	}
-	p, ok = b.Find("foo", Pos{2, 0}, false)
-	if !ok || p != (Pos{0, 0}) {
+	p, ok = b.Find("foo", Pos{Row: 2, Col: 0}, false)
+	if !ok || p != (Pos{Row: 0, Col: 0}) {
 		t.Fatalf("wrap = %+v %v", p, ok)
 	}
-	p, ok = b.Find("foo", Pos{1, 4}, true)
-	if !ok || p != (Pos{0, 0}) {
+	p, ok = b.Find("foo", Pos{Row: 1, Col: 4}, true)
+	if !ok || p != (Pos{Row: 0, Col: 0}) {
 		t.Fatalf("backward = %+v %v", p, ok)
 	}
 }
@@ -191,7 +191,7 @@ func TestSaveRoundTripCRLF(t *testing.T) {
 	if b.Text() != "a\nb\n" {
 		t.Fatalf("text = %q", b.Text())
 	}
-	b.Cur = Pos{1, 1}
+	b.Cur = Pos{Row: 1, Col: 1}
 	b.Insert("!")
 	if err := b.Save(); err != nil {
 		t.Fatal(err)
@@ -209,14 +209,14 @@ func TestSelectLineDeleteLastLine(t *testing.T) {
 		row  int
 		want string
 	}{
-		{"last line with text", "a\nb", 1, "a"},
-		{"trailing empty line", "a\nb\n", 2, "a\nb"},
-		{"middle line", "a\nb\nc", 1, "a\nc"},
-		{"only line", "a", 0, ""},
+		{name: "last line with text", text: "a\nb", row: 1, want: "a"},
+		{name: "trailing empty line", text: "a\nb\n", row: 2, want: "a\nb"},
+		{name: "middle line", text: "a\nb\nc", row: 1, want: "a\nc"},
+		{name: "only line", text: "a", row: 0, want: ""},
 	}
 	for _, c := range cases {
 		b := fromText(c.text)
-		b.Cur = Pos{c.row, 0}
+		b.Cur = Pos{Row: c.row, Col: 0}
 		b.SelectLine()
 		s, e, _ := b.LineDeleteRange()
 		b.DeleteRange(s, e)
@@ -228,7 +228,7 @@ func TestSelectLineDeleteLastLine(t *testing.T) {
 
 func TestSelectLineExtendToLastLine(t *testing.T) {
 	b := fromText("a\nb\nc")
-	b.Cur = Pos{1, 0}
+	b.Cur = Pos{Row: 1, Col: 0}
 	for range 3 { // third x keeps the selection
 		b.SelectLine()
 	}
@@ -241,9 +241,9 @@ func TestSelectLineExtendToLastLine(t *testing.T) {
 
 func TestSelectLastLineKeepsSelectionShape(t *testing.T) {
 	b := fromText("\ta\n\tb")
-	b.Cur = Pos{1, 0}
+	b.Cur = Pos{Row: 1, Col: 0}
 	b.SelectLine()
-	if s, e, _ := b.Selection(); s != (Pos{1, 0}) || e != (Pos{1, 2}) {
+	if s, e, _ := b.Selection(); s != (Pos{Row: 1, Col: 0}) || e != (Pos{Row: 1, Col: 2}) {
 		t.Fatalf("selection = %v-%v", s, e)
 	}
 	b.ToggleComment("//")
@@ -257,18 +257,18 @@ func TestSelectLastLineKeepsSelectionShape(t *testing.T) {
 
 func TestChangeLastLineKeepsCursorOnLine(t *testing.T) {
 	b := fromText("a\nb")
-	b.Cur = Pos{1, 0}
+	b.Cur = Pos{Row: 1, Col: 0}
 	b.SelectLine()
 	s, e := b.SelectionOrChar()
 	b.DeleteRange(s, e)
-	if b.Cur != (Pos{1, 0}) {
+	if b.Cur != (Pos{Row: 1, Col: 0}) {
 		t.Fatalf("cur = %v, want {1 0}", b.Cur)
 	}
 }
 
 func TestWordSelectionOnLastLineKeepsNewline(t *testing.T) {
 	b := fromText("a\n}")
-	b.Cur = Pos{1, 0}
+	b.Cur = Pos{Row: 1, Col: 0}
 	b.SelectWord(true, false)
 	s, e, widened := b.LineDeleteRange()
 	if widened {
@@ -282,7 +282,7 @@ func TestWordSelectionOnLastLineKeepsNewline(t *testing.T) {
 
 func TestLineDeleteRangeWidenedText(t *testing.T) {
 	b := fromText("a\nb")
-	b.Cur = Pos{1, 0}
+	b.Cur = Pos{Row: 1, Col: 0}
 	b.SelectLine()
 	s, e, widened := b.LineDeleteRange()
 	if !widened {
@@ -296,10 +296,10 @@ func TestLineDeleteRangeWidenedText(t *testing.T) {
 func TestStaleLineSelectionDoesNotWiden(t *testing.T) {
 	t.Run("cleared", func(t *testing.T) {
 		b := fromText("a\n}")
-		b.Cur = Pos{1, 0}
+		b.Cur = Pos{Row: 1, Col: 0}
 		b.SelectLine()
 		b.ClearSelection()
-		b.Cur = Pos{1, 0}
+		b.Cur = Pos{Row: 1, Col: 0}
 		b.SelectWord(true, false)
 		s, e, widened := b.LineDeleteRange()
 		if widened {
@@ -312,12 +312,12 @@ func TestStaleLineSelectionDoesNotWiden(t *testing.T) {
 	})
 	t.Run("undo", func(t *testing.T) {
 		b := fromText("a\n}")
-		b.Cur = Pos{1, 0}
+		b.Cur = Pos{Row: 1, Col: 0}
 		b.SelectLine()
 		s, e, _ := b.LineDeleteRange()
 		b.DeleteRange(s, e)
 		b.Undo()
-		b.Cur = Pos{1, 0}
+		b.Cur = Pos{Row: 1, Col: 0}
 		b.SelectWord(true, false)
 		if _, _, widened := b.LineDeleteRange(); widened {
 			t.Fatal("widened after undo")
@@ -327,7 +327,7 @@ func TestStaleLineSelectionDoesNotWiden(t *testing.T) {
 
 func TestWordRange(t *testing.T) {
 	line := []rune("foo_bar.baz(1)")
-	for _, c := range []struct{ col, s, e int }{{0, 0, 7}, {6, 0, 7}, {7, 7, 8}, {8, 8, 11}, {11, 11, 12}, {12, 12, 13}} {
+	for _, c := range []struct{ col, s, e int }{{col: 0, s: 0, e: 7}, {col: 6, s: 0, e: 7}, {col: 7, s: 7, e: 8}, {col: 8, s: 8, e: 11}, {col: 11, s: 11, e: 12}, {col: 12, s: 12, e: 13}} {
 		if s, e := WordRange(line, c.col); s != c.s || e != c.e {
 			t.Errorf("col %d: [%d,%d) want [%d,%d)", c.col, s, e, c.s, c.e)
 		}
@@ -338,11 +338,11 @@ func TestTypeRuneAutoClose(t *testing.T) {
 	for _, pair := range []string{"()", "{}", "[]"} {
 		b := fromText("")
 		b.TypeRune(rune(pair[0]))
-		if got := b.Text(); got != pair || b.Cur != (Pos{0, 1}) {
+		if got := b.Text(); got != pair || b.Cur != (Pos{Row: 0, Col: 1}) {
 			t.Fatalf("%q: text = %q cur = %v", pair, got, b.Cur)
 		}
 		b.TypeRune(rune(pair[1]))
-		if got := b.Text(); got != pair || b.Cur != (Pos{0, 2}) {
+		if got := b.Text(); got != pair || b.Cur != (Pos{Row: 0, Col: 2}) {
 			t.Fatalf("%q step over: text = %q cur = %v", pair, got, b.Cur)
 		}
 	}
@@ -350,7 +350,7 @@ func TestTypeRuneAutoClose(t *testing.T) {
 
 func TestTypeRuneCloserWithoutMatchInserts(t *testing.T) {
 	b := fromText("ab")
-	b.Cur = Pos{0, 1}
+	b.Cur = Pos{Row: 0, Col: 1}
 	b.TypeRune(')')
 	if got := b.Text(); got != "a)b" {
 		t.Fatalf("text = %q", got)
@@ -361,7 +361,7 @@ func TestBackspaceDeletesEmptyPair(t *testing.T) {
 	b := fromText("")
 	b.TypeRune('(')
 	b.Backspace()
-	if got := b.Text(); got != "" || b.Cur != (Pos{}) {
+	if got := b.Text(); got != "" || b.Cur != (Pos{Row: 0, Col: 0}) {
 		t.Fatalf("text = %q cur = %v", got, b.Cur)
 	}
 	b.TypeRune('(')
@@ -375,7 +375,7 @@ func TestBackspaceDeletesEmptyPair(t *testing.T) {
 
 func TestTypeRuneWrapsSelection(t *testing.T) {
 	b := fromText("foo bar")
-	b.SelectRange(Pos{0, 4}, Pos{0, 7})
+	b.SelectRange(Pos{Row: 0, Col: 4}, Pos{Row: 0, Col: 7})
 	b.TypeRune('[')
 	if got := b.Text(); got != "foo [bar]" {
 		t.Fatalf("text = %q", got)
@@ -391,7 +391,7 @@ func TestTypeRuneWrapsSelection(t *testing.T) {
 
 func TestBackspaceBeforeNULKeepsIt(t *testing.T) {
 	b := fromText("a\x00")
-	b.Cur = Pos{0, 1}
+	b.Cur = Pos{Row: 0, Col: 1}
 	b.Backspace()
 	if got := b.Text(); got != "\x00" {
 		t.Fatalf("text = %q", got)
@@ -402,10 +402,10 @@ func TestBackspaceBeforeNULKeepsIt(t *testing.T) {
 func TestApplyEditsInsertBeforeReplaceAtSameStart(t *testing.T) {
 	b := fromText("\tif strings.HasPrefix(trim, \"```\") {\n\t\tx := strings.TrimPrefix(trim, \"```\")")
 	b.ApplyEdits([]Edit{
-		{Start: Pos{0, 4}, End: Pos{0, 4}, Text: "after, ok := "},
-		{Start: Pos{0, 4}, End: Pos{0, 21}, Text: "strings.CutPrefix"},
-		{Start: Pos{0, 34}, End: Pos{0, 34}, Text: "; ok "},
-		{Start: Pos{1, 7}, End: Pos{1, 38}, Text: "after"},
+		{Start: Pos{Row: 0, Col: 4}, End: Pos{Row: 0, Col: 4}, Text: "after, ok := "},
+		{Start: Pos{Row: 0, Col: 4}, End: Pos{Row: 0, Col: 21}, Text: "strings.CutPrefix"},
+		{Start: Pos{Row: 0, Col: 34}, End: Pos{Row: 0, Col: 34}, Text: "; ok "},
+		{Start: Pos{Row: 1, Col: 7}, End: Pos{Row: 1, Col: 38}, Text: "after"},
 	})
 	want := "\tif after, ok := strings.CutPrefix(trim, \"```\"); ok  {\n\t\tx := after"
 	if got := b.Text(); got != want {
@@ -422,16 +422,16 @@ func TestSetCursorDrag(t *testing.T) {
 		want       string
 		wantCursor Pos
 	}{
-		{"forward", "abcdef", Pos{0, 1}, 0, 3, "bcd", Pos{0, 4}},
-		{"backward", "abcdef", Pos{0, 3}, 0, 1, "bcd", Pos{0, 1}},
-		{"same cell", "abcdef", Pos{0, 2}, 0, 2, "c", Pos{0, 3}},
-		{"past end", "abcdef", Pos{0, 4}, 0, 20, "ef", Pos{0, 6}},
-		{"down onto wide, left cell", "abcdef\nxy世zw", Pos{0, 1}, 1, 2, "bcdef\nxy世", Pos{1, 3}},
-		{"down onto wide, right cell", "abcdef\nxy世zw", Pos{0, 1}, 1, 3, "bcdef\nxy世", Pos{1, 3}},
-		{"backward onto wide", "ab\nxy世zw", Pos{1, 3}, 1, 3, "世z", Pos{1, 2}},
-		{"up onto wide", "xy世zw\nabc", Pos{1, 1}, 0, 3, "世zw\nab", Pos{0, 2}},
-		{"forward onto tab", "a\tb", Pos{0, 0}, 0, 3, "a\t", Pos{0, 2}},
-		{"backward from tab", "a\tb", Pos{0, 1}, 0, 0, "a\t", Pos{0, 0}},
+		{name: "forward", text: "abcdef", down: Pos{Row: 0, Col: 1}, row: 0, vis: 3, want: "bcd", wantCursor: Pos{Row: 0, Col: 4}},
+		{name: "backward", text: "abcdef", down: Pos{Row: 0, Col: 3}, row: 0, vis: 1, want: "bcd", wantCursor: Pos{Row: 0, Col: 1}},
+		{name: "same cell", text: "abcdef", down: Pos{Row: 0, Col: 2}, row: 0, vis: 2, want: "c", wantCursor: Pos{Row: 0, Col: 3}},
+		{name: "past end", text: "abcdef", down: Pos{Row: 0, Col: 4}, row: 0, vis: 20, want: "ef", wantCursor: Pos{Row: 0, Col: 6}},
+		{name: "down onto wide, left cell", text: "abcdef\nxy世zw", down: Pos{Row: 0, Col: 1}, row: 1, vis: 2, want: "bcdef\nxy世", wantCursor: Pos{Row: 1, Col: 3}},
+		{name: "down onto wide, right cell", text: "abcdef\nxy世zw", down: Pos{Row: 0, Col: 1}, row: 1, vis: 3, want: "bcdef\nxy世", wantCursor: Pos{Row: 1, Col: 3}},
+		{name: "backward onto wide", text: "ab\nxy世zw", down: Pos{Row: 1, Col: 3}, row: 1, vis: 3, want: "世z", wantCursor: Pos{Row: 1, Col: 2}},
+		{name: "up onto wide", text: "xy世zw\nabc", down: Pos{Row: 1, Col: 1}, row: 0, vis: 3, want: "世zw\nab", wantCursor: Pos{Row: 0, Col: 2}},
+		{name: "forward onto tab", text: "a\tb", down: Pos{Row: 0, Col: 0}, row: 0, vis: 3, want: "a\t", wantCursor: Pos{Row: 0, Col: 2}},
+		{name: "backward from tab", text: "a\tb", down: Pos{Row: 0, Col: 1}, row: 0, vis: 0, want: "a\t", wantCursor: Pos{Row: 0, Col: 0}},
 	}
 	for _, c := range cases {
 		b := fromText(c.text)
@@ -450,7 +450,7 @@ func TestSetCursorDrag(t *testing.T) {
 	for _, s := range []struct {
 		vis  int
 		want string
-	}{{5, "def"}, {1, "bcd"}, {3, "d"}, {4, "de"}} {
+	}{{vis: 5, want: "def"}, {vis: 1, want: "bcd"}, {vis: 3, want: "d"}, {vis: 4, want: "de"}} {
 		b.SetCursorDrag(0, s.vis)
 		if got := b.SelectedText(); got != s.want {
 			t.Errorf("drag to %d: %q, want %q", s.vis, got, s.want)
@@ -466,7 +466,7 @@ func TestSetCursorDragFromTab(t *testing.T) {
 		name string
 		vis  int // where the pointer goes
 		want string
-	}{{"left", 0, "a\t"}, {"right", 4, "\tb"}, {"same cell", 3, "\t"}} {
+	}{{name: "left", vis: 0, want: "a\t"}, {name: "right", vis: 4, want: "\tb"}, {name: "same cell", vis: 3, want: "\t"}} {
 		b := fromText("a\tb")
 		b.StartDrag(0, 3)
 		b.SetCursorDrag(0, c.vis)

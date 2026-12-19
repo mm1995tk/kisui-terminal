@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/prline"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
@@ -25,10 +26,42 @@ func stubGH(t *testing.T, f func(req map[string]any) string) *[]string {
 }
 
 func TestSubmitReviewBuildsAndCleansUp(t *testing.T) {
-	pr := &Info{ID: "PR", Number: 1, HeadRefOid: "abc", URL: "https://example/pr/1"}
+	pr := &Info{
+		ID:          "PR",
+		Number:      1,
+		HeadRefOid:  "abc",
+		URL:         "https://example/pr/1",
+		Title:       "",
+		HeadRefName: "",
+		BaseRefName: "",
+		State:       "",
+		IsDraft:     false,
+		Author: struct {
+			Login string "json:\"login\""
+		}{Login: ""},
+		Host: "",
+	}
 	threads := []*Thread{
-		{Path: "a.go", Lines: prline.Lines(prline.Head, 3, 5), Comments: []Comment{{Body: "range"}}},
-		{Path: "b.go", File: true, Comments: []Comment{{Body: "file"}}},
+		{
+			Path:     "a.go",
+			Lines:    prline.Lines(prline.Head, 3, 5),
+			Comments: []Comment{{Body: "range", Author: "", Created: time.Time{}}},
+			ID:       "",
+			File:     false,
+			Resolved: false,
+			Outdated: false,
+			Pending:  false,
+		},
+		{
+			Path:     "b.go",
+			File:     true,
+			Comments: []Comment{{Body: "file", Author: "", Created: time.Time{}}},
+			ID:       "",
+			Lines:    prline.Range{},
+			Resolved: false,
+			Outdated: false,
+			Pending:  false,
+		},
 	}
 	q := stubGH(t, func(req map[string]any) string {
 		s := req["query"].(string)
@@ -100,7 +133,21 @@ func TestLoadReviewReadsEveryPage(t *testing.T) {
 		}
 		return `{"data":{"node":{"files":{"pageInfo":{"hasNextPage":false},"nodes":[{"path":"b","viewerViewedState":"VIEWED"},{"path":"c","viewerViewedState":"UNVIEWED"}]}}}}`
 	})
-	d, err := LoadReview("", &Info{ID: "PR"})
+	d, err := LoadReview("", &Info{
+		ID:          "PR",
+		Number:      0,
+		Title:       "",
+		URL:         "",
+		HeadRefOid:  "",
+		HeadRefName: "",
+		BaseRefName: "",
+		State:       "",
+		IsDraft:     false,
+		Author: struct {
+			Login string "json:\"login\""
+		}{Login: ""},
+		Host: "",
+	})
 	if err != nil {
 		t.Fatal(err)
 	}

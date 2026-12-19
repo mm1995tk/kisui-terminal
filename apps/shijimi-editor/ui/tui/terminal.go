@@ -70,7 +70,22 @@ func (s termSel) ordered() (termPos, termPos) {
 }
 
 func newTerminal(cwd string) *terminal {
-	return &terminal{cwd: cwd, ch: make(chan tea.Msg, 64), w: 80, h: 24}
+	return &terminal{
+		cwd:    cwd,
+		ch:     make(chan tea.Msg, 64),
+		w:      80,
+		h:      24,
+		sh:     nil,
+		nextID: 0,
+		armed:  false,
+		grab:   false,
+		sel: termSel{
+			on:       false,
+			dragging: false,
+			a:        termPos{row: 0, col: 0},
+			b:        termPos{row: 0, col: 0},
+		},
+	}
 }
 
 func (t *terminal) cur() *termTab { return t.sh }
@@ -98,14 +113,47 @@ func (t *terminal) wait() tea.Cmd {
 func (t *terminal) start() (tea.Cmd, error) {
 	sh := term.DefaultShell()
 	cols, rows := max(1, t.w), max(1, t.h)
-	sess, err := term.Start(term.Options{Shell: sh, Args: []string{"-l"}, Dir: t.cwd, Cols: cols, Rows: rows}) // a login shell, which reads the person's profile
+	sess, err := term.Start(term.Options{
+		Shell: sh,
+		Args:  []string{"-l"},
+		Dir:   t.cwd,
+		Cols:  cols,
+		Rows:  rows,
+		Env:   nil,
+	}) // a login shell, which reads the person's profile
 	if err != nil {
 		return nil, err
 	}
 	t.nextID++
 	tab := &termTab{
 		id: t.nextID, sess: sess, cols: cols, rows: rows,
-		vt: vt.New(vt.Options{Cols: cols, Rows: rows, Reply: sess}),
+		vt: vt.New(vt.Options{
+			Cols:       cols,
+			Rows:       rows,
+			Reply:      sess,
+			Scrollback: 0,
+		}),
+		title: "",
+		snap: vt.Snapshot{
+			Cols:          0,
+			Rows:          0,
+			Cells:         nil,
+			CursorX:       0,
+			CursorY:       0,
+			CursorVisible: false,
+			Offset:        0,
+			Scrollback:    0,
+			Top:           0,
+			Title:         "",
+			Modes: vt.Modes{
+				AppCursor:   false,
+				AltScreen:   false,
+				Bracketed:   false,
+				FocusEvents: false,
+				Mouse:       0,
+				MouseSGR:    false,
+			},
+		},
 	}
 	t.sh = tab
 	go t.pump(tab)
@@ -135,7 +183,12 @@ func (t *terminal) update(ev tea.Msg) tea.Cmd {
 		if t.sh != nil && t.sh.id == ev.ID {
 			t.sh.close()
 			t.sh = nil
-			t.sel = termSel{}
+			t.sel = termSel{
+				on:       false,
+				dragging: false,
+				a:        termPos{row: 0, col: 0},
+				b:        termPos{row: 0, col: 0},
+			}
 		}
 		return t.wait()
 	}
@@ -144,7 +197,12 @@ func (t *terminal) update(ev tea.Msg) tea.Cmd {
 
 // key sends a key press to the shell.
 func (t *terminal) key(msg input.Key) {
-	t.sel = termSel{}
+	t.sel = termSel{
+		on:       false,
+		dragging: false,
+		a:        termPos{row: 0, col: 0},
+		b:        termPos{row: 0, col: 0},
+	}
 	if tab := t.cur(); tab != nil {
 		tab.vt.ScrollToBottom()
 		tab.write(termKeyBytes(msg, tab.vt.Modes().AppCursor))
@@ -234,8 +292,13 @@ func (t *terminal) selectAt(x, y int) {
 	if tab == nil {
 		return
 	}
-	p := termPos{tab.snap.Top + core.Clamp(y, 0, tab.rows-1), core.Clamp(x, 0, tab.cols-1)}
-	t.sel = termSel{dragging: true, a: p, b: p}
+	p := termPos{row: tab.snap.Top + core.Clamp(y, 0, tab.rows-1), col: core.Clamp(x, 0, tab.cols-1)}
+	t.sel = termSel{
+		dragging: true,
+		a:        p,
+		b:        p,
+		on:       false,
+	}
 }
 
 // dragTo moves the end of the selection to cell (x, y) of the body. Above or
@@ -252,7 +315,7 @@ func (t *terminal) dragTo(x, y int) {
 		tab.vt.ScrollView(-1)
 	}
 	tab.vt.Snapshot(&tab.snap)
-	t.sel.b = termPos{tab.snap.Top + core.Clamp(y, 0, tab.rows-1), core.Clamp(x, 0, tab.cols-1)}
+	t.sel.b = termPos{row: tab.snap.Top + core.Clamp(y, 0, tab.rows-1), col: core.Clamp(x, 0, tab.cols-1)}
 	t.sel.on = t.sel.a != t.sel.b
 }
 
@@ -294,7 +357,7 @@ func renderVTRowSel(cells []vt.Cell, w, cursorX, s0, s1 int) string {
 		// The cursor sits on the right half of a wide character: draw it on the whole.
 		onCursor := cursorX == x || (c.Width == 2 && cursorX == x+1)
 		inSel := x+int(c.Width) > s0 && x < s1
-		s := style{c.FG, c.BG, c.Attr, onCursor != inSel}
+		s := style{fg: c.FG, bg: c.BG, attr: c.Attr, cursor: onCursor != inSel}
 		if first || s != prev {
 			sb.WriteString(sgr(s.fg, s.bg, s.attr, s.cursor))
 			prev, first = s, false
@@ -537,6 +600,8 @@ func (t *terminal) mouse(msg input.Mouse, x, y int) bool {
 	ev := vt.MouseEvent{
 		X: min(max(x, 0), tab.cols-1), Y: min(max(y, 0), tab.rows-1),
 		Shift: msg.Shift, Alt: msg.Alt, Ctrl: msg.Ctrl,
+		Button: 0,
+		Action: 0,
 	}
 	switch msg.Button {
 	case input.MouseNone:
@@ -593,7 +658,14 @@ func (t *terminal) wheel(msg input.Mouse, x, y, lines int) {
 			key = KeyUp
 		}
 		for range abs(lines) {
-			tab.write(termKeyBytes(input.Key{Code: key}, m.AppCursor))
+			tab.write(termKeyBytes(input.Key{
+				Code:        key,
+				ShiftedCode: 0,
+				BaseCode:    0,
+				Text:        "",
+				Mod:         0,
+				Repeat:      false,
+			}, m.AppCursor))
 		}
 		return
 	}

@@ -1,6 +1,7 @@
 package core
 
 import (
+	"github.com/mm1995tk/shijimi-editor/core/config"
 	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
 )
 
@@ -25,7 +26,10 @@ func NewShared(b Build) *Shared {
 // none.
 func (a *Core) build() Build {
 	if a.shared == nil {
-		return Build{}
+		return Build{
+			Config:  config.Options{DirSuffix: "", Sections: nil, NoProject: false},
+			Version: "",
+		}
 	}
 	return a.shared.Build
 }

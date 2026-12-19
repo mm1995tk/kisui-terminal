@@ -12,14 +12,27 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core"
+	"github.com/mm1995tk/shijimi-editor/core/msg"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
 
 func TestImageViewSendsOncePerSize(t *testing.T) {
 	core.CellW, core.CellH = 10, 20
 	takeGraphics()
-	v := &core.ImageView{Path: "a.png", Img: image.NewRGBA(image.Rect(0, 0, 400, 400)), Format: "png", Id: 7}
-	a := appOf(&core.Core{Tabs: []*core.Tab{{Kind: core.TabImage, Img: v}}})
+	v := &core.ImageView{
+		Path:      "a.png",
+		Img:       image.NewRGBA(image.Rect(0, 0, 400, 400)),
+		Format:    "png",
+		Id:        7,
+		Size:      0,
+		Err:       nil,
+		CacheW:    0,
+		CacheH:    0,
+		CacheCell: [2]int{},
+		CacheGen:  0,
+		Cache:     nil,
+	}
+	a := appWithTabs(t, nil, core.NewImageTab(v))
 	lines := a.imageLines(a.core.Tabs[0], 30, 12)
 	if g := takeGraphics(); g != "" {
 		t.Errorf("drawing sent the image")
@@ -58,15 +71,58 @@ func TestImageViewFromData(t *testing.T) {
 	if v.Err != nil || v.Format != "png" || v.Name() != "page.png" {
 		t.Fatalf("view = %+v", v)
 	}
-	if got := len(drawImagePane(screen.Pane{Caption: v.Info()}, nil, 10, 5)); got != 5 {
+	if got := len(drawImagePane(screen.Pane{
+		Caption: v.Info(),
+		ID:      "",
+		Title: screen.Title{
+			Text:     "",
+			Dirty:    false,
+			ReadOnly: false,
+			Peer:     "",
+			Copy:     false,
+			Copied:   false,
+			Added:    0,
+			Deleted:  0,
+			Note:     msg.Msg{Key: "", Args: nil},
+			NoteWarn: false,
+		},
+		Kind: "",
+		Viewport: screen.Viewport{
+			Top:   0,
+			Rows:  0,
+			Cols:  0,
+			Left:  0,
+			Total: 0,
+		},
+		Lines:      nil,
+		CurLine:    0,
+		Cursors:    nil,
+		Selections: nil,
+		Image:      nil,
+		Diff:       nil,
+		Preview:    nil,
+		Dim:        false,
+	}, nil, 10, 5)); got != 5 {
 		t.Fatalf("render lines = %d", got)
 	}
 }
 
 func TestBuildImagePane(t *testing.T) {
 	core.CellW, core.CellH = 10, 20
-	v := &core.ImageView{Path: "/x/a.png", Img: image.NewRGBA(image.Rect(0, 0, 400, 300)), Format: "png", Size: 2048, Id: 9}
-	a := appOf(&core.Core{Tabs: []*core.Tab{{Kind: core.TabImage, Img: v}}})
+	v := &core.ImageView{
+		Path:      "/x/a.png",
+		Img:       image.NewRGBA(image.Rect(0, 0, 400, 300)),
+		Format:    "png",
+		Size:      2048,
+		Id:        9,
+		Err:       nil,
+		CacheW:    0,
+		CacheH:    0,
+		CacheCell: [2]int{},
+		CacheGen:  0,
+		Cache:     nil,
+	}
+	a := appWithTabs(t, nil, core.NewImageTab(v))
 	p := a.core.BuildImagePane(a.core.Tabs[0], 30, 12)
 	want := screen.ImageRef{Blob: core.BlobFile + "/x/a.png", Width: 400, Height: 300, Format: "png", Size: 2048}
 	if p.Kind != screen.KindImage || p.Title.Text != "a.png" || p.Image == nil || *p.Image != want || tr(p.Caption) != "PNG  400×300  2.0 KB" {
@@ -83,8 +139,30 @@ func TestBuildImagePane(t *testing.T) {
 	}
 
 	// unreadable: no Image, the reason is the caption, and the area is blank
-	bad := &core.ImageView{Path: "/x/b.png", Err: errors.New("boom")}
-	a.core.Tabs = append(a.core.Tabs, &core.Tab{Kind: core.TabImage, Img: bad})
+	bad := &core.ImageView{
+		Path:      "/x/b.png",
+		Err:       errors.New("boom"),
+		Img:       nil,
+		Format:    "",
+		Size:      0,
+		Id:        0,
+		CacheW:    0,
+		CacheH:    0,
+		CacheCell: [2]int{},
+		CacheGen:  0,
+		Cache:     nil,
+	}
+	a.core.Tabs = append(a.core.Tabs, &core.Tab{
+		Kind:      core.TabImage,
+		Img:       bad,
+		Buf:       nil,
+		Hl:        nil,
+		Lang:      nil,
+		AutoVer:   0,
+		Transient: false,
+		Dv:        nil,
+		Md:        core.MdPreview{Mode: 0, W: 0, Top: 0},
+	})
 	p = a.core.BuildImagePane(a.core.Tabs[1], 30, 4)
 	if p.Image != nil || !strings.Contains(tr(p.Caption), "boom") {
 		t.Fatalf("pane = %+v", p)

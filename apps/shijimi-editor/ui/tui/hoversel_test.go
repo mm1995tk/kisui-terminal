@@ -13,7 +13,17 @@ import (
 // press, drag and release send a left-button event at a screen cell.
 func hoverMouse(a *App, act input.MouseAction, x, y int) {
 	b := input.MouseLeft
-	a.HandleMouse(a.locate(x, y, input.Mouse{Action: act, Button: b}))
+	a.HandleMouse(a.locate(x, y, input.Mouse{
+		Action: act,
+		Button: b,
+		Region: 0,
+		Row:    0,
+		Col:    0,
+		Shift:  false,
+		Alt:    false,
+		Ctrl:   false,
+		Clicks: 0,
+	}))
 }
 
 // openPointerHover shows a hover popup that the pointer opened, and returns

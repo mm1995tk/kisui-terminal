@@ -98,11 +98,11 @@ func TestInputCaretScrolledRepeats(t *testing.T) {
 		width, left int
 		want        int
 	}{
-		{strings.Repeat("a", 20), 11, 1, 10},
-		{"ababab", 4, 2, 2},
-		{"あいうえおかきく", 6, 1, 4},
-		{"日本語", 20, 0, 6},
-		{"", 10, 0, 0},
+		{value: strings.Repeat("a", 20), width: 11, left: 1, want: 10},
+		{value: "ababab", width: 4, left: 2, want: 2},
+		{value: "あいうえおかきく", width: 6, left: 1, want: 4},
+		{value: "日本語", width: 20, left: 0, want: 6},
+		{value: "", width: 10, left: 0, want: 0},
 	} {
 		ti := coretest.NewInputField(0)
 		ti.SetWidth(c.width)
@@ -111,7 +111,14 @@ func TestInputCaretScrolledRepeats(t *testing.T) {
 			ti.Update(textKey(string(r)))
 		}
 		for range c.left {
-			ti.Update(input.Key{Code: KeyLeft})
+			ti.Update(input.Key{
+				Code:        KeyLeft,
+				ShiftedCode: 0,
+				BaseCode:    0,
+				Text:        "",
+				Mod:         0,
+				Repeat:      false,
+			})
 		}
 		if got := ti.Caret(); got != c.want {
 			t.Errorf("%q width %d left %d: caret = %d, want %d", c.value, c.width, c.left, got, c.want)

@@ -50,7 +50,21 @@ func prOrigin(t *testing.T, withHead bool) (root string, pr *prhost.Info) {
 	gitIn(t, parent, "clone", "-q", "file://"+origin, "c")
 	root = filepath.Join(parent, "c")
 	gitIn(t, root, "checkout", "-q", "-b", "feature")
-	return root, &prhost.Info{Number: 7, State: "OPEN", BaseRefName: "main", HeadRefName: "feature", HeadRefOid: head}
+	return root, &prhost.Info{
+		Number:      7,
+		State:       "OPEN",
+		BaseRefName: "main",
+		HeadRefName: "feature",
+		HeadRefOid:  head,
+		ID:          "",
+		Title:       "",
+		URL:         "",
+		IsDraft:     false,
+		Author: struct {
+			Login string "json:\"login\""
+		}{Login: ""},
+		Host: "",
+	}
 }
 
 // hasCommit reports whether the repository at root has commit oid.
@@ -62,7 +76,14 @@ func hasCommit(root, oid string) bool {
 // prFound hands the core the pull request found, as the lookup would.
 func prFound(a *Core, pr *prhost.Info, refresh bool) []Effect {
 	a.Gd.PrSeq++
-	return a.HandlePRFound(PrFoundMsg{Seq: a.Gd.PrSeq, Num: pr.Number, Refresh: refresh, Right: RightWork, Pr: pr})
+	return a.HandlePRFound(PrFoundMsg{
+		Seq:     a.Gd.PrSeq,
+		Num:     pr.Number,
+		Refresh: refresh,
+		Right:   RightWork,
+		Pr:      pr,
+		err:     nil,
+	})
 }
 
 // In a folder that is not trusted, opening a pull request asks first and
@@ -154,7 +175,14 @@ func TestUntrustedPRWithHeadDoesNotPull(t *testing.T) {
 		t.Fatal("r pulled")
 	}
 	// the lookup answers: the review is read again, without asking
-	if settle(a, a.HandlePRFound(PrFoundMsg{Seq: a.Gd.PrSeq, Num: 7, Refresh: true, Right: RightWork, Pr: pr})); a.Trust.Ask != nil || !a.PrShown() {
+	if settle(a, a.HandlePRFound(PrFoundMsg{
+		Seq:     a.Gd.PrSeq,
+		Num:     7,
+		Refresh: true,
+		Right:   RightWork,
+		Pr:      pr,
+		err:     nil,
+	})); a.Trust.Ask != nil || !a.PrShown() {
 		t.Fatal("r asked or closed the pull request")
 	}
 	if gitOut(t, root, "rev-parse", "HEAD") != before {

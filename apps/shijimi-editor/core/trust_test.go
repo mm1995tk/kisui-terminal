@@ -35,7 +35,7 @@ func projectWithConfig(t *testing.T) string {
 
 func TestTrustCoversTheFolderAndItsSubfolders(t *testing.T) {
 	untrusted(t)
-	o := config.Options{}
+	o := config.Options{DirSuffix: "", Sections: nil, NoProject: false}
 	dir := t.TempDir()
 	sub := filepath.Join(dir, "sub")
 	os.Mkdir(sub, 0o755)
@@ -52,7 +52,7 @@ func TestTrustCoversTheFolderAndItsSubfolders(t *testing.T) {
 		t.Fatal("a folder outside is trusted")
 	}
 	// a nightly build keeps a list of its own
-	if trust.IsTrusted(config.Options{DirSuffix: "-nightly"}, dir) {
+	if trust.IsTrusted(config.Options{DirSuffix: "-nightly", Sections: nil, NoProject: false}, dir) {
 		t.Fatal("the nightly build shares the list")
 	}
 }
@@ -309,17 +309,17 @@ func TestRestrictedGitRunsNoHook(t *testing.T) {
 		name  string
 		setup func(root, script string) [][]string
 	}{
-		{"hook", func(root, script string) [][]string {
+		{name: "hook", setup: func(root, script string) [][]string {
 			os.MkdirAll(filepath.Join(root, ".git", "hooks"), 0o755)
 			os.Link(script, filepath.Join(root, ".git", "hooks", "post-index-change"))
 			return nil
 		}},
-		{"worktree", func(root, script string) [][]string {
+		{name: "worktree", setup: func(root, script string) [][]string {
 			os.MkdirAll(filepath.Join(root, ".git", "hooks"), 0o755)
 			os.Link(script, filepath.Join(root, ".git", "hooks", "post-index-change"))
 			return nil
 		}},
-		{"hooksPath", func(root, script string) [][]string {
+		{name: "hooksPath", setup: func(root, script string) [][]string {
 			os.MkdirAll(filepath.Join(root, "h"), 0o755)
 			os.Link(script, filepath.Join(root, "h", "post-index-change"))
 			return [][]string{{"config", "core.hooksPath", "h"}}
@@ -396,7 +396,7 @@ func TestTrustShowsTheMistakeAndSetsTheSearch(t *testing.T) {
 // folder without the space.
 func TestTrustKeepsSpacesInThePath(t *testing.T) {
 	untrusted(t)
-	o := config.Options{}
+	o := config.Options{DirSuffix: "", Sections: nil, NoProject: false}
 	parent := t.TempDir()
 	dir := filepath.Join(parent, "p ")
 	os.Mkdir(dir, 0o755)

@@ -36,7 +36,17 @@ func TestSplitShowsTwoFiles(t *testing.T) {
 func TestSplitMouseFocusesPane(t *testing.T) {
 	a, ps := splitApp(t)
 	l := a.layout()
-	a.HandleMouse(a.locate(l.otherX+3, l.editY+1, input.Mouse{Action: input.MousePress, Button: input.MouseLeft}))
+	a.HandleMouse(a.locate(l.otherX+3, l.editY+1, input.Mouse{
+		Action: input.MousePress,
+		Button: input.MouseLeft,
+		Region: 0,
+		Row:    0,
+		Col:    0,
+		Shift:  false,
+		Alt:    false,
+		Ctrl:   false,
+		Clicks: 0,
+	}))
 	if a.core.Panes.Pane != 0 || a.core.Panes.Other.Path() != ps[0] {
 		t.Fatalf("pane=%d", a.core.Panes.Pane)
 	}
@@ -57,7 +67,14 @@ func TestSplitOffInDiffAndSingle(t *testing.T) {
 func TestSplitFocusMovesCommands(t *testing.T) {
 	a, ps := splitApp(t)
 	keys(a, "space", "w", "h")
-	a.Update(input.Key{Code: KeyEscape})
+	a.Update(input.Key{
+		Code:        KeyEscape,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Text:        "",
+		Mod:         0,
+		Repeat:      false,
+	})
 	if a.core.Panes.Pane != 0 || a.core.Cur().Path() != a.core.Tabs[0].Path() || a.core.Panes.Other.Path() != ps[0] {
 		t.Fatalf("pane=%d cur=%s", a.core.Panes.Pane, a.core.Cur().Path())
 	}
@@ -70,7 +87,14 @@ func TestSplitFocusMovesCommands(t *testing.T) {
 	a.core.BufferPicker()
 	a.core.Pal.OnPick(0)
 	a.core.Pal.Close()
-	a.Update(input.Key{Code: KeyEscape})
+	a.Update(input.Key{
+		Code:        KeyEscape,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Text:        "",
+		Mod:         0,
+		Repeat:      false,
+	})
 	if a.core.Cur().Path() != a.core.Tabs[0].Path() || a.core.Panes.Other.Path() != ps[0] {
 		t.Fatalf("cur=%s other=%s", a.core.Cur().Path(), a.core.Panes.Other.Path())
 	}
@@ -80,7 +104,14 @@ func TestSplitOpeningOtherPaneFileMovesFocus(t *testing.T) {
 	a, ps := splitApp(t)
 	left := a.core.Tabs[0].Path()
 	a.core.OpenFile(left)
-	a.Update(input.Key{Code: KeyEscape})
+	a.Update(input.Key{
+		Code:        KeyEscape,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Text:        "",
+		Mod:         0,
+		Repeat:      false,
+	})
 	if a.core.Panes.Pane != 0 || a.core.Cur().Path() != left || a.core.Panes.Other.Path() != ps[0] {
 		t.Fatalf("pane=%d cur=%s other=%s", a.core.Panes.Pane, a.core.Cur().Path(), a.core.Panes.Other.Path())
 	}
@@ -89,9 +120,23 @@ func TestSplitOpeningOtherPaneFileMovesFocus(t *testing.T) {
 func TestSplitSwitchLastActsOnFocusedPane(t *testing.T) {
 	a, ps := splitApp(t)
 	a.core.OpenFile(ps[1]) // right pane: b -> c
-	a.Update(input.Key{Code: KeyEscape})
+	a.Update(input.Key{
+		Code:        KeyEscape,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Text:        "",
+		Mod:         0,
+		Repeat:      false,
+	})
 	a.core.SwitchLast()
-	a.Update(input.Key{Code: KeyEscape})
+	a.Update(input.Key{
+		Code:        KeyEscape,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Text:        "",
+		Mod:         0,
+		Repeat:      false,
+	})
 	if a.core.Cur().Path() != ps[0] || a.core.Panes.Pane != 1 || a.core.Panes.Other.Path() != a.core.Tabs[0].Path() {
 		t.Fatalf("cur=%s pane=%d other=%s", a.core.Cur().Path(), a.core.Panes.Pane, a.core.Panes.Other.Path())
 	}

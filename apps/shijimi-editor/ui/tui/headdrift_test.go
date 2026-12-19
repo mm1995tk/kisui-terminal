@@ -81,7 +81,21 @@ func TestHeadDriftGraysTheHeadSide(t *testing.T) {
 func TestHeadDriftGraysTheRightWhenHeadIsOnTheRight(t *testing.T) {
 	a := driftDiffApp(t)
 	a.core.Gd.Base, a.core.Gd.Right = core.BasePR, core.RightHead
-	a.core.Gd.Pr = &core.PrInfo{Number: 7, BaseRefName: "main", HeadRefName: "elsewhere", HeadRefOid: gitOut(t, a.core.Root, "rev-parse", "HEAD~1")}
+	a.core.Gd.Pr = &core.PrInfo{
+		Number:      7,
+		BaseRefName: "main",
+		HeadRefName: "elsewhere",
+		HeadRefOid:  gitOut(t, a.core.Root, "rev-parse", "HEAD~1"),
+		ID:          "",
+		Title:       "",
+		URL:         "",
+		State:       "",
+		IsDraft:     false,
+		Author: struct {
+			Login string "json:\"login\""
+		}{Login: ""},
+		Host: "",
+	}
 	gitIn(t, a.core.Root, "branch", "-f", "main", "HEAD~1")
 	reloadSides(a)
 	a.core.Gd.Split = true

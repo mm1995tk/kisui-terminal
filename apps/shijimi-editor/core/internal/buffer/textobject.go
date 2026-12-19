@@ -28,7 +28,7 @@ func (b *Buffer) SelectTextObject(kind rune, around bool) bool {
 		return false
 	}
 	b.lineSel = nil
-	b.Anchor = &Pos{s.Row, s.Col}
+	b.Anchor = &Pos{Row: s.Row, Col: s.Col}
 	b.Cur = e
 	b.lastEdit = editOther
 	b.syncWant()
@@ -52,7 +52,7 @@ func (b *Buffer) wordObject(long, around bool) (Pos, Pos, bool) {
 	l := b.Lines[b.Cur.Row]
 	c := b.Cur.Col
 	if c >= len(l) {
-		return Pos{}, Pos{}, false
+		return Pos{Row: 0, Col: 0}, Pos{Row: 0, Col: 0}, false
 	}
 	cls := objectClass(l[c], long)
 	run := func(from int, class int) (int, int) {
@@ -78,7 +78,7 @@ func (b *Buffer) wordObject(long, around bool) (Pos, Pos, bool) {
 			s, _ = run(s-1, 0) // no trailing space: take the leading space
 		}
 	}
-	return Pos{b.Cur.Row, s}, Pos{b.Cur.Row, e}, true
+	return Pos{Row: b.Cur.Row, Col: s}, Pos{Row: b.Cur.Row, Col: e}, true
 }
 
 func (b *Buffer) blankRow(row int) bool {
@@ -115,7 +115,7 @@ func (b *Buffer) paragraphObject(around bool) (Pos, Pos, bool) {
 			}
 		}
 	}
-	return Pos{s, 0}, b.lineEndPos(e), true
+	return Pos{Row: s, Col: 0}, b.lineEndPos(e), true
 }
 
 func (b *Buffer) quoteObject(q rune, around bool) (Pos, Pos, bool) {
@@ -133,12 +133,12 @@ func (b *Buffer) quoteObject(q rune, around bool) (Pos, Pos, bool) {
 				if around {
 					s, e = open, i+1
 				}
-				return Pos{b.Cur.Row, s}, Pos{b.Cur.Row, e}, true
+				return Pos{Row: b.Cur.Row, Col: s}, Pos{Row: b.Cur.Row, Col: e}, true
 			}
 			open = -1
 		}
 	}
-	return Pos{}, Pos{}, false
+	return Pos{Row: 0, Col: 0}, Pos{Row: 0, Col: 0}, false
 }
 
 func bracketPair(k rune) (open, close rune, ok bool) {
@@ -202,7 +202,7 @@ func (b *Buffer) findOpenBracket(open, close rune) (Pos, bool) {
 			depth--
 		}
 	}
-	return Pos{}, false
+	return Pos{Row: 0, Col: 0}, false
 }
 
 // findCloseBracket returns the bracket closing the one at from.
@@ -219,28 +219,28 @@ func (b *Buffer) findCloseBracket(from Pos, open, close rune) (Pos, bool) {
 			depth--
 		}
 	}
-	return Pos{}, false
+	return Pos{Row: 0, Col: 0}, false
 }
 
 func (b *Buffer) bracketObject(k rune, around bool) (Pos, Pos, bool) {
 	open, close, ok := bracketPair(k)
 	if !ok {
-		return Pos{}, Pos{}, false
+		return Pos{Row: 0, Col: 0}, Pos{Row: 0, Col: 0}, false
 	}
 	s, ok := b.findOpenBracket(open, close)
 	if !ok {
-		return Pos{}, Pos{}, false
+		return Pos{Row: 0, Col: 0}, Pos{Row: 0, Col: 0}, false
 	}
 	e, ok := b.findCloseBracket(s, open, close)
 	if !ok || e.Less(b.Cur) { // the pair must contain the cursor
-		return Pos{}, Pos{}, false
+		return Pos{Row: 0, Col: 0}, Pos{Row: 0, Col: 0}, false
 	}
 	if around {
-		return s, Pos{e.Row, e.Col + 1}, true
+		return s, Pos{Row: e.Row, Col: e.Col + 1}, true
 	}
-	in := Pos{s.Row, s.Col + 1}
+	in := Pos{Row: s.Row, Col: s.Col + 1}
 	if in == e {
-		return Pos{}, Pos{}, false
+		return Pos{Row: 0, Col: 0}, Pos{Row: 0, Col: 0}, false
 	}
 	return in, e, true
 }

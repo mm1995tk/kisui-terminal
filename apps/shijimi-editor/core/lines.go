@@ -25,7 +25,18 @@ func (a *Core) TitleOf(t *Tab) *screen.Title {
 	if !a.single && t.Path() != "" {
 		name = a.Rel(t.Path())
 	}
-	return &screen.Title{Text: name, Dirty: t.dirty(), Copy: t.Path() != "", Copied: a.justCopied(t.Path())}
+	return &screen.Title{
+		Text:     name,
+		Dirty:    t.dirty(),
+		Copy:     t.Path() != "",
+		Copied:   a.justCopied(t.Path()),
+		ReadOnly: false,
+		Peer:     "",
+		Added:    0,
+		Deleted:  0,
+		Note:     msg.Msg{Key: "", Args: nil},
+		NoteWarn: false,
+	}
 }
 
 // modeStyleName is the name of the color of the mode m in the status line.
@@ -118,11 +129,37 @@ func (a *Core) StatusOf() screen.Status {
 // discard" (confirmQuit, confirmClose) has none, as the same key answers it.
 // It has no place in a pane. It changes nothing. Drawing it is drawStatus's work.
 func (a *Core) ConfirmOverlay() *screen.Overlay {
-	ov := screen.Overlay{Kind: screen.OverlayConfirm}
+	ov := screen.Overlay{
+		Kind:      screen.OverlayConfirm,
+		Pane:      "",
+		At:        nil,
+		Title:     msg.Msg{Key: "", Args: nil},
+		Lines:     nil,
+		Items:     nil,
+		Active:    0,
+		Field:     nil,
+		View:      nil,
+		Hint:      msg.Msg{Key: "", Args: nil},
+		CopyLabel: msg.Msg{Key: "", Args: nil},
+		Images:    nil,
+		Compose:   nil,
+	}
 	switch {
 	case a.Confirm != nil:
 		ov.Title = a.Confirm.Prompt
-		ov.Items = []screen.Item{{Label: msg.S("y")}, {Label: msg.S("n")}}
+		ov.Items = []screen.Item{{
+			Label:   msg.S("y"),
+			Detail:  msg.Msg{Key: "", Args: nil},
+			Kind:    msg.Msg{Key: "", Args: nil},
+			Matched: nil,
+			Group:   false,
+		}, {
+			Label:   msg.S("n"),
+			Detail:  msg.Msg{Key: "", Args: nil},
+			Kind:    msg.Msg{Key: "", Args: nil},
+			Matched: nil,
+			Group:   false,
+		}}
 	case (a.closing.quit || a.closing.tab) && !a.Status.Msg.IsZero():
 		ov.Title = a.Status.Msg
 	default:
@@ -137,7 +174,12 @@ func (a *Core) CmdlineState() *screen.Cmdline {
 	if !a.Cmd.Open {
 		return nil
 	}
-	return &screen.Cmdline{Prefix: a.cmdPrefix(), Text: a.Cmd.input.Value(), Cursor: a.Cmd.input.Position()}
+	return &screen.Cmdline{
+		Prefix: a.cmdPrefix(),
+		Text:   a.Cmd.input.Value(),
+		Cursor: a.Cmd.input.Position(),
+		Hint:   msg.Msg{Key: "", Args: nil},
+	}
 }
 
 // FindState is the find bar when it is open.

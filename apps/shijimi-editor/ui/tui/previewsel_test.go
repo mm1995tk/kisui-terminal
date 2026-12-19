@@ -30,9 +30,39 @@ func previewSelApp(t *testing.T, src string, full bool) (*App, layout) {
 }
 
 func drag(a *App, x0, y0, x1, y1 int) {
-	a.HandleMouse(a.locate(x0, y0, input.Mouse{Action: input.MousePress, Button: input.MouseLeft}))
-	a.HandleMouse(a.locate(x1, y1, input.Mouse{Action: input.MouseMotion, Button: input.MouseLeft}))
-	a.HandleMouse(a.locate(x1, y1, input.Mouse{Action: input.MouseRelease, Button: input.MouseLeft}))
+	a.HandleMouse(a.locate(x0, y0, input.Mouse{
+		Action: input.MousePress,
+		Button: input.MouseLeft,
+		Region: 0,
+		Row:    0,
+		Col:    0,
+		Shift:  false,
+		Alt:    false,
+		Ctrl:   false,
+		Clicks: 0,
+	}))
+	a.HandleMouse(a.locate(x1, y1, input.Mouse{
+		Action: input.MouseMotion,
+		Button: input.MouseLeft,
+		Region: 0,
+		Row:    0,
+		Col:    0,
+		Shift:  false,
+		Alt:    false,
+		Ctrl:   false,
+		Clicks: 0,
+	}))
+	a.HandleMouse(a.locate(x1, y1, input.Mouse{
+		Action: input.MouseRelease,
+		Button: input.MouseLeft,
+		Region: 0,
+		Row:    0,
+		Col:    0,
+		Shift:  false,
+		Alt:    false,
+		Ctrl:   false,
+		Clicks: 0,
+	}))
 }
 
 func TestPreviewDragSelectCopies(t *testing.T) {
@@ -57,7 +87,14 @@ func TestPreviewDragSelectCopies(t *testing.T) {
 		if drawn == plain || ansi.Strip(drawn) != ansi.Strip(plain) {
 			t.Fatalf("full %v: selection should change only the style of the text", full)
 		}
-		a.Update(input.Key{Code: 'l', Text: "l"})
+		a.Update(input.Key{
+			Code:        'l',
+			Text:        "l",
+			ShiftedCode: 0,
+			BaseCode:    0,
+			Mod:         0,
+			Repeat:      false,
+		})
 		if a.core.PrevSel.On {
 			t.Fatal("a key press should clear the selection")
 		}
@@ -95,8 +132,28 @@ func TestPreviewClickTogglesDetails(t *testing.T) {
 		t.Fatal("details should start closed")
 	}
 	click := func() {
-		a.HandleMouse(a.locate(px+2, py, input.Mouse{Action: input.MousePress, Button: input.MouseLeft}))
-		a.HandleMouse(a.locate(px+2, py, input.Mouse{Action: input.MouseRelease, Button: input.MouseLeft}))
+		a.HandleMouse(a.locate(px+2, py, input.Mouse{
+			Action: input.MousePress,
+			Button: input.MouseLeft,
+			Region: 0,
+			Row:    0,
+			Col:    0,
+			Shift:  false,
+			Alt:    false,
+			Ctrl:   false,
+			Clicks: 0,
+		}))
+		a.HandleMouse(a.locate(px+2, py, input.Mouse{
+			Action: input.MouseRelease,
+			Button: input.MouseLeft,
+			Region: 0,
+			Row:    0,
+			Col:    0,
+			Shift:  false,
+			Alt:    false,
+			Ctrl:   false,
+			Clicks: 0,
+		}))
 		a.render()
 	}
 	click()
@@ -115,8 +172,28 @@ func TestPreviewClickTogglesDetails(t *testing.T) {
 func TestClosingPreviewForgetsOpenedDetails(t *testing.T) {
 	a, l := previewSelApp(t, "<details>\n<summary>Title</summary>\n\nsecret\n</details>\n", true)
 	px, py := a.previewOrigin(a.core.CurText(), l)
-	a.HandleMouse(a.locate(px+2, py, input.Mouse{Action: input.MousePress, Button: input.MouseLeft}))
-	a.HandleMouse(a.locate(px+2, py, input.Mouse{Action: input.MouseRelease, Button: input.MouseLeft}))
+	a.HandleMouse(a.locate(px+2, py, input.Mouse{
+		Action: input.MousePress,
+		Button: input.MouseLeft,
+		Region: 0,
+		Row:    0,
+		Col:    0,
+		Shift:  false,
+		Alt:    false,
+		Ctrl:   false,
+		Clicks: 0,
+	}))
+	a.HandleMouse(a.locate(px+2, py, input.Mouse{
+		Action: input.MouseRelease,
+		Button: input.MouseLeft,
+		Region: 0,
+		Row:    0,
+		Col:    0,
+		Shift:  false,
+		Alt:    false,
+		Ctrl:   false,
+		Clicks: 0,
+	}))
 	a.render()
 	if !strings.Contains(ansi.Strip(a.renderFrameText()), "│ secret") {
 		t.Fatal("the click should open it")
@@ -146,8 +223,28 @@ func TestPreviewDragOnSummaryCopies(t *testing.T) {
 func TestPreviewClickBelowTextLeavesDetails(t *testing.T) {
 	a, l := previewSelApp(t, "<details>\n<summary>Title</summary>\n\nsecret\n</details>\n", true)
 	px, py := a.previewOrigin(a.core.CurText(), l)
-	a.HandleMouse(a.locate(px+2, py+5, input.Mouse{Action: input.MousePress, Button: input.MouseLeft}))
-	a.HandleMouse(a.locate(px+2, py+5, input.Mouse{Action: input.MouseRelease, Button: input.MouseLeft}))
+	a.HandleMouse(a.locate(px+2, py+5, input.Mouse{
+		Action: input.MousePress,
+		Button: input.MouseLeft,
+		Region: 0,
+		Row:    0,
+		Col:    0,
+		Shift:  false,
+		Alt:    false,
+		Ctrl:   false,
+		Clicks: 0,
+	}))
+	a.HandleMouse(a.locate(px+2, py+5, input.Mouse{
+		Action: input.MouseRelease,
+		Button: input.MouseLeft,
+		Region: 0,
+		Row:    0,
+		Col:    0,
+		Shift:  false,
+		Alt:    false,
+		Ctrl:   false,
+		Clicks: 0,
+	}))
 	a.render()
 	if strings.Contains(ansi.Strip(a.renderFrameText()), "secret") {
 		t.Fatal("a click below the text should not open the details")

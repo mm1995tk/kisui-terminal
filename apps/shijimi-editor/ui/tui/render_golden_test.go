@@ -102,9 +102,36 @@ func TestRenderGolden(t *testing.T) {
 		// completing from the start of the word "fm" just typed
 		start := core.Pos{Row: cur.Buf.Cur.Row, Col: cur.Buf.Cur.Col - len("fm")}
 		a.Update(core.CompletionMsg{Tab: cur, Start: start, Items: []core.CompletionItem{
-			{Label: "fmt", Detail: "package", Kind: 9},
-			{Label: "fmt.Println", Detail: "func(a ...any)", Kind: 3},
-			{Label: "fmt.Sprintf", Detail: "func(format string, a ...any) string", Kind: 3},
+			{
+				Label:            "fmt",
+				Detail:           "package",
+				Kind:             9,
+				InsertText:       "",
+				FilterText:       "",
+				SortText:         "",
+				TextEdit:         nil,
+				InsertTextFormat: 0,
+			},
+			{
+				Label:            "fmt.Println",
+				Detail:           "func(a ...any)",
+				Kind:             3,
+				InsertText:       "",
+				FilterText:       "",
+				SortText:         "",
+				TextEdit:         nil,
+				InsertTextFormat: 0,
+			},
+			{
+				Label:            "fmt.Sprintf",
+				Detail:           "func(format string, a ...any) string",
+				Kind:             3,
+				InsertText:       "",
+				FilterText:       "",
+				SortText:         "",
+				TextEdit:         nil,
+				InsertTextFormat: 0,
+			},
 		}})
 		if a.core.Comp == nil {
 			t.Fatal("no completion popup")
@@ -154,7 +181,7 @@ func TestRenderGolden(t *testing.T) {
 
 	t.Run("palette-pick", func(t *testing.T) {
 		a := goldenApp(t)
-		a.core.Pal.Pick(msg.S("テーマ"), []core.PaletteItem{{Label: msg.S("dark"), Detail: msg.S("ダーク")}, {Label: msg.S("light")}, {Label: msg.S("solar")}}, func(int) []core.Effect { return nil })
+		a.core.Pal.Pick(msg.S("テーマ"), []core.PaletteItem{{Label: msg.S("dark"), Detail: msg.S("ダーク")}, {Label: msg.S("light"), Detail: msg.Msg{Key: "", Args: nil}}, {Label: msg.S("solar"), Detail: msg.Msg{Key: "", Args: nil}}}, func(int) []core.Effect { return nil })
 		keys(a, "l")
 		checkGolden(t, "palette-pick", a)
 	})

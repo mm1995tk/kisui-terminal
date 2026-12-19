@@ -49,7 +49,29 @@ type HighlightMsg struct {
 // NewHighlighter is the syntax highlighter for the file at path, picked by its
 // name.
 func NewHighlighter(path string) *highlighter {
-	h := &highlighter{Version: -1, viewVersion: -1}
+	h := &highlighter{
+		Version:     -1,
+		viewVersion: -1,
+		Lexer:       nil,
+		Running:     false,
+		gen:         0,
+		lines:       nil,
+		colors:      nil,
+		view:        nil,
+		Sem: semanticState{
+			running:  false,
+			version:  0,
+			asked:    false,
+			lines:    nil,
+			roles:    nil,
+			stamp:    0,
+			cVersion: 0,
+			cStamp:   0,
+			cGen:     0,
+			cValid:   false,
+			merged:   nil,
+		},
+	}
 	if path != "" {
 		h.Lexer = lexers.Match(filepath.Base(path))
 	}
@@ -80,7 +102,13 @@ func (h *highlighter) LexCmd(b *buffer.Buffer) []Effect {
 	for i, l := range b.Lines {
 		lines[i] = string(l)
 	}
-	msg := HighlightMsg{H: h, Version: b.Version, Gen: ThemeGen, Lines: lines}
+	msg := HighlightMsg{
+		H:       h,
+		Version: b.Version,
+		Gen:     ThemeGen,
+		Lines:   lines,
+		Colors:  nil,
+	}
 	lexer, style := h.Lexer, ChromaStyle
 	return async(func() Event {
 		msg.Colors = LexColors(lexer, style, lines)

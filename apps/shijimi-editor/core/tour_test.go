@@ -13,7 +13,14 @@ import (
 // tourCall sends "tour" and returns the reply with the Effects of the request.
 func tourCall(a *Core, stops ...ctl.TourStop) (ctl.Response, []Effect) {
 	ch := make(chan CtlResponse, 1)
-	effs := a.Update(CtlRequest{Req: ctl.Request{Cmd: "tour", Stops: stops}, Reply: ch})
+	effs := a.Update(CtlRequest{Req: ctl.Request{
+		Cmd:   "tour",
+		Stops: stops,
+		Op:    "",
+		Path:  "",
+		Line:  "",
+		Text:  "",
+	}, Reply: ch})
 	for _, e := range effs {
 		if rc, ok := e.(ReplyCtl); ok {
 			rc.To <- rc.Resp
@@ -118,7 +125,7 @@ func TestTourStepsThroughItsStops(t *testing.T) {
 
 func TestTourKeysAreTheEditorsOnlyInNormalMode(t *testing.T) {
 	a, fa, _ := tourApp(t)
-	if r, _ := tourCall(a, ctl.TourStop{Path: fa, Line: "3"}, ctl.TourStop{Path: fa, Line: "5"}); !r.OK {
+	if r, _ := tourCall(a, ctl.TourStop{Path: fa, Line: "3", Text: ""}, ctl.TourStop{Path: fa, Line: "5", Text: ""}); !r.OK {
 		t.Fatalf("tour: %+v", r)
 	}
 	keys(a, "i", "n", "esc")
@@ -139,7 +146,7 @@ func TestTourKeysAreTheEditorsOnlyInNormalMode(t *testing.T) {
 
 func TestTourKeyHelp(t *testing.T) {
 	a, fa, _ := tourApp(t)
-	tourCall(a, ctl.TourStop{Path: fa, Line: "3"}, ctl.TourStop{Path: fa, Line: "5"}, ctl.TourStop{Path: fa, Line: "7"})
+	tourCall(a, ctl.TourStop{Path: fa, Line: "3", Text: ""}, ctl.TourStop{Path: fa, Line: "5", Text: ""}, ctl.TourStop{Path: fa, Line: "7", Text: ""})
 	checkHelp(t, a, AreaTour)
 	label := func(key string) string {
 		_, items, _ := a.KeyHelp()
@@ -172,7 +179,7 @@ func TestTourKeyHelp(t *testing.T) {
 // is an error that names it, and the tour that was running goes on.
 func TestTourRefusesAStopThatIsNotThere(t *testing.T) {
 	a, fa, fb := tourApp(t)
-	if r, _ := tourCall(a, ctl.TourStop{Path: fb, Line: "2"}, ctl.TourStop{Path: fb, Line: "4"}); !r.OK {
+	if r, _ := tourCall(a, ctl.TourStop{Path: fb, Line: "2", Text: ""}, ctl.TourStop{Path: fb, Line: "4", Text: ""}); !r.OK {
 		t.Fatalf("tour: %+v", r)
 	}
 	keys(a, "n")
@@ -180,11 +187,11 @@ func TestTourRefusesAStopThatIsNotThere(t *testing.T) {
 		stops []ctl.TourStop
 		want  string
 	}{
-		{nil, "ctl.tour.empty()"},
-		{[]ctl.TourStop{{Path: fa, Line: "1"}, {Path: fa, Line: "102"}}, "ctl.tour.stop(2)ctl.point.outside(102, a.txt, 101)"},
-		{[]ctl.TourStop{{Path: fa, Line: "x"}}, "ctl.tour.stop(1)ctl.point.badline(x)"},
-		{[]ctl.TourStop{{Path: fa, Line: "1"}, {Path: "a.txt", Line: "1"}}, "ctl.tour.stop(2)ctl.cantopen()a.txt"},
-		{[]ctl.TourStop{{Path: filepath.Join(filepath.Dir(fa), "nosuch"), Line: "1"}}, "ctl.tour.stop(1)ctl.point.nofile(nosuch)"},
+		{stops: nil, want: "ctl.tour.empty()"},
+		{stops: []ctl.TourStop{{Path: fa, Line: "1", Text: ""}, {Path: fa, Line: "102", Text: ""}}, want: "ctl.tour.stop(2)ctl.point.outside(102, a.txt, 101)"},
+		{stops: []ctl.TourStop{{Path: fa, Line: "x", Text: ""}}, want: "ctl.tour.stop(1)ctl.point.badline(x)"},
+		{stops: []ctl.TourStop{{Path: fa, Line: "1", Text: ""}, {Path: "a.txt", Line: "1", Text: ""}}, want: "ctl.tour.stop(2)ctl.cantopen()a.txt"},
+		{stops: []ctl.TourStop{{Path: filepath.Join(filepath.Dir(fa), "nosuch"), Line: "1", Text: ""}}, want: "ctl.tour.stop(1)ctl.point.nofile(nosuch)"},
 	} {
 		r, _ := tourCall(a, c.stops...)
 		if r.OK || r.Error != c.want {
@@ -210,7 +217,7 @@ func TestTourRefusesAStopThatIsNotThere(t *testing.T) {
 // not put out the pointing.
 func TestPointDuringATour(t *testing.T) {
 	a, fa, fb := tourApp(t)
-	tourCall(a, ctl.TourStop{Path: fa, Line: "3"}, ctl.TourStop{Path: fa, Line: "5"})
+	tourCall(a, ctl.TourStop{Path: fa, Line: "3", Text: ""}, ctl.TourStop{Path: fa, Line: "5", Text: ""})
 	if r, _ := pointCall(a, fb, "2", "look"); !r.OK {
 		t.Fatalf("point: %+v", r)
 	}
@@ -227,14 +234,14 @@ func TestPointDuringATour(t *testing.T) {
 // anything opens, and the tour that was running goes on.
 func TestTourRefusesAStopThatIsNotText(t *testing.T) {
 	a, fa, fb := tourApp(t)
-	if r, _ := tourCall(a, ctl.TourStop{Path: fb, Line: "2"}, ctl.TourStop{Path: fb, Line: "4"}); !r.OK {
+	if r, _ := tourCall(a, ctl.TourStop{Path: fb, Line: "2", Text: ""}, ctl.TourStop{Path: fb, Line: "4", Text: ""}); !r.OK {
 		t.Fatalf("tour: %+v", r)
 	}
 	dir := filepath.Dir(fa)
 	for _, name := range []string{"pic.png", "clip.mp4", "doc.pdf"} {
 		f := filepath.Join(dir, name)
 		os.WriteFile(f, []byte("1\n2\n3\n"), 0o644) // lines enough to count
-		r, _ := tourCall(a, ctl.TourStop{Path: fa, Line: "1"}, ctl.TourStop{Path: f, Line: "2"})
+		r, _ := tourCall(a, ctl.TourStop{Path: fa, Line: "1", Text: ""}, ctl.TourStop{Path: f, Line: "2", Text: ""})
 		if want := "ctl.tour.stop(2)ctl.cantopen()" + name; r.OK || r.Error != want {
 			t.Errorf("%s: %+v, want %q", name, r, want)
 		}
@@ -252,7 +259,7 @@ func TestTourRefusesAStopThatIsNotText(t *testing.T) {
 // bubble is where the person sees where the tour is and how to go on.
 func TestTourStopWithoutTextHasABareBubble(t *testing.T) {
 	a, fa, _ := tourApp(t)
-	if r, _ := tourCall(a, ctl.TourStop{Path: fa, Line: "50"}, ctl.TourStop{Path: fa, Line: "60", Text: "x"}); !r.OK {
+	if r, _ := tourCall(a, ctl.TourStop{Path: fa, Line: "50", Text: ""}, ctl.TourStop{Path: fa, Line: "60", Text: "x"}); !r.OK {
 		t.Fatalf("tour: %+v", r)
 	}
 	tb := a.CurText()

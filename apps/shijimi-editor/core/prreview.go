@@ -82,7 +82,13 @@ func (a *Core) loadReview() []Effect {
 		if fetch {
 			prhost.Fetch(root, pr)
 		}
-		m := prReviewMsg{seq: seq, num: pr.Number, sync: prhost.SyncWith(root, pr.HeadRefOid)}
+		m := prReviewMsg{
+			seq:  seq,
+			num:  pr.Number,
+			sync: prhost.SyncWith(root, pr.HeadRefOid),
+			data: prhost.Review{Threads: nil, Viewed: nil},
+			err:  nil,
+		}
 		m.sync.NotFetched = !fetch
 		if pr.ID != "" {
 			m.data, m.err = prhost.LoadReview(root, pr)
@@ -105,7 +111,13 @@ func (a *Core) handlePRReview(m prReviewMsg) []Effect {
 			a.Card = nil
 			for _, t := range rv.Threads {
 				if t.ID == c.Thread.ID {
-					a.Card = &PrCard{Thread: t, Path: c.Path}
+					a.Card = &PrCard{
+						Thread:    t,
+						Path:      c.Path,
+						scroll:    0,
+						ByPointer: false,
+						At:        nil,
+					}
 				}
 			}
 		}
@@ -259,7 +271,16 @@ func (a *Core) commentLines() []Effect {
 		a.Fail(msg.Err("fj.norange"))
 		return nil
 	}
-	th := &prhost.Thread{Path: p, Lines: at, Pending: true}
+	th := &prhost.Thread{
+		Path:     p,
+		Lines:    at,
+		Pending:  true,
+		ID:       "",
+		File:     false,
+		Resolved: false,
+		Outdated: false,
+		Comments: nil,
+	}
 	return a.Compose(msg.T("rv.commentlabel").Add(linesOf(p, at)), "", a.suggestFrom(p, th), func(body string) []Effect {
 		th.Comments = []prhost.Comment{{Author: a.text(msg.T("rv.you")), Body: body, Created: time.Now()}}
 		a.Gd.Rv.Pending = append(a.Gd.Rv.Pending, th)
@@ -296,7 +317,11 @@ func (a *Core) commentFile() []Effect {
 	}
 	return a.Compose(msg.T("rv.filecommentlabel").Add(p), "", nil, func(body string) []Effect {
 		a.Gd.Rv.Pending = append(a.Gd.Rv.Pending, &prhost.Thread{Path: p, Lines: prline.None(prline.Head), File: true, Pending: true,
-			Comments: []prhost.Comment{{Author: a.text(msg.T("rv.you")), Body: body, Created: time.Now()}}})
+			Comments: []prhost.Comment{{Author: a.text(msg.T("rv.you")), Body: body, Created: time.Now()}},
+			ID:       "",
+			Resolved: false,
+			Outdated: false,
+		})
 		a.InfoText(msg.T("rv.filecommentadded"))
 		return nil
 	})
@@ -313,7 +338,13 @@ func (a *Core) openThread() []Effect {
 	}
 	if t != nil && a.Focus != FocusChanges && !a.IsStale(p) {
 		if ts := a.Gd.Rv.MarkedAt(p, a.cursorRowLines(t)...); len(ts) == 1 {
-			a.Card = &PrCard{Thread: ts[0], Path: p}
+			a.Card = &PrCard{
+				Thread:    ts[0],
+				Path:      p,
+				scroll:    0,
+				ByPointer: false,
+				At:        nil,
+			}
 			return nil
 		}
 	}
@@ -323,15 +354,32 @@ func (a *Core) openThread() []Effect {
 		return nil
 	}
 	if len(all) == 1 {
-		a.Card = &PrCard{Thread: all[0], Path: p}
+		a.Card = &PrCard{
+			Thread:    all[0],
+			Path:      p,
+			scroll:    0,
+			ByPointer: false,
+			At:        nil,
+		}
 		return nil
 	}
 	items := make([]PaletteItem, len(all))
 	for i, th := range all {
-		items[i] = PaletteItem{Label: threadWhere(th).Add("  ", FirstLine(th.Comments[0].Body)), Detail: msg.Cat("@", th.Comments[0].Author, threadState(th))}
+		items[i] = PaletteItem{
+			Label:   threadWhere(th).Add("  ", FirstLine(th.Comments[0].Body)),
+			Detail:  msg.Cat("@", th.Comments[0].Author, threadState(th)),
+			matched: nil,
+			index:   0,
+		}
 	}
 	return a.Pal.Pick(msg.T("rv.commentlabel").Add(p), items, func(i int) []Effect {
-		a.Card = &PrCard{Thread: all[i], Path: p}
+		a.Card = &PrCard{
+			Thread:    all[i],
+			Path:      p,
+			scroll:    0,
+			ByPointer: false,
+			At:        nil,
+		}
 		return nil
 	})
 }
@@ -361,7 +409,7 @@ func threadState(t *prhost.Thread) msg.Msg {
 	case t.Resolved:
 		return msg.T("rv.resolvedtag")
 	}
-	return msg.Msg{}
+	return msg.Msg{Key: "", Args: nil}
 }
 
 // viewedMsg reports the end of marking a file viewed or not.
@@ -451,7 +499,12 @@ func (a *Core) startSubmit(event string) []Effect {
 // that went out, but not as event asked (reviewSentBut), is a sent one: the
 // host's words are shown in place of the usual ones.
 func sendReview(root string, pr *prhost.Info, event, body string, threads []*prhost.Thread) reviewSentMsg {
-	m := reviewSentMsg{num: pr.Number, done: msg.T("rv.submitted", eventNames()[event]), sent: threads}
+	m := reviewSentMsg{
+		num:  pr.Number,
+		done: msg.T("rv.submitted", eventNames()[event]),
+		sent: threads,
+		err:  nil,
+	}
 	m.err = prhost.Submit(root, pr, event, body, threads)
 	if but, ok := errors.AsType[*prhost.SentBut](m.err); ok {
 		m.done, m.err = but.Msg, nil
@@ -548,17 +601,62 @@ func (a *Core) cardDoc(c *PrCard, w int) markdown.Doc {
 	var doc markdown.Doc
 	for i, cm := range t.Comments {
 		if i > 0 {
-			doc.Lines = append(doc.Lines, markdown.Row(screen.Span{Text: strings.Repeat("─", w), Style: screen.StyleDim}))
+			doc.Lines = append(doc.Lines, markdown.Row(screen.Span{
+				Text:      strings.Repeat("─", w),
+				Style:     screen.StyleDim,
+				Bg:        "",
+				Bold:      false,
+				Italic:    false,
+				Underline: false,
+				Strike:    false,
+				Link:      "",
+			}))
 		}
 		head := []screen.Span{
-			{Text: "@" + cm.Author, Style: screen.StyleStrong, Bold: true},
-			{Text: "  " + a.text(relTime(cm.Created)), Style: screen.StyleDim},
+			{
+				Text:      "@" + cm.Author,
+				Style:     screen.StyleStrong,
+				Bold:      true,
+				Bg:        "",
+				Italic:    false,
+				Underline: false,
+				Strike:    false,
+				Link:      "",
+			},
+			{
+				Text:      "  " + a.text(relTime(cm.Created)),
+				Style:     screen.StyleDim,
+				Bg:        "",
+				Bold:      false,
+				Italic:    false,
+				Underline: false,
+				Strike:    false,
+				Link:      "",
+			},
 		}
 		if i == 0 {
-			head = append(head, screen.Span{Text: " · " + a.text(threadWhere(t)) + a.text(threadState(t)), Style: screen.StyleDim})
+			head = append(head, screen.Span{
+				Text:      " · " + a.text(threadWhere(t)) + a.text(threadState(t)),
+				Style:     screen.StyleDim,
+				Bg:        "",
+				Bold:      false,
+				Italic:    false,
+				Underline: false,
+				Strike:    false,
+				Link:      "",
+			})
 		}
 		doc.Lines = append(doc.Lines, markdown.Row(markdown.Graphemes(head).Prefix(w).Spans()...))
-		body := markdown.Render(cm.Body, w, markdown.Opts{Mermaid: a.MermaidLines, DetailsName: a.text(msg.T("preview.details.name"))}, LexSpans)
+		body := markdown.Render(cm.Body, w, markdown.Opts{
+			Mermaid:     a.MermaidLines,
+			DetailsName: a.text(msg.T("preview.details.name")),
+			Image:       nil,
+			Wrapped:     nil,
+			Exact:       nil,
+			FrontMatter: false,
+			DetailsOpen: nil,
+			DetailsHint: nil,
+		}, LexSpans)
 		for _, im := range body.Images {
 			im.Row += len(doc.Lines)
 			doc.Images = append(doc.Images, im)
@@ -602,8 +700,24 @@ func (a *Core) CardOverlay(c *PrCard, w, maxH int) screen.Overlay {
 	end := min(len(doc.Lines), top+h)
 	ov := screen.Overlay{
 		Kind: screen.OverlayReviewCard,
-		View: &screen.Viewport{Top: top, Rows: h, Cols: w, Total: len(doc.Lines)},
-		Hint: a.cardHint(c),
+		View: &screen.Viewport{
+			Top:   top,
+			Rows:  h,
+			Cols:  w,
+			Total: len(doc.Lines),
+			Left:  0,
+		},
+		Hint:      a.cardHint(c),
+		Pane:      "",
+		At:        nil,
+		Title:     msg.Msg{Key: "", Args: nil},
+		Lines:     nil,
+		Items:     nil,
+		Active:    0,
+		Field:     nil,
+		CopyLabel: msg.Msg{Key: "", Args: nil},
+		Images:    nil,
+		Compose:   nil,
 	}
 	if t := a.fileTab(a.CurText()); t != nil && t.Buf.Path != "" && a.RepoPath(t.Buf.Path) == c.Path {
 		ov.Pane, ov.At = a.markPlace(t, c.Thread)
@@ -624,7 +738,7 @@ func relTime(t time.Time) msg.Msg {
 	d := time.Since(t)
 	switch {
 	case t.IsZero():
-		return msg.Msg{}
+		return msg.Msg{Key: "", Args: nil}
 	case d < time.Minute:
 		return msg.T("rv.justnow")
 	case d < time.Hour:
@@ -682,7 +796,12 @@ func (a *Core) cardReply() []Effect {
 		a.InfoText(msg.T("rv.replying"))
 		root, pr, id := a.Root, a.Gd.Pr, t.ID
 		return async(func() Event {
-			return reviewSentMsg{num: pr.Number, done: msg.T("rv.replied"), err: prhost.Reply(root, pr, id, body)}
+			return reviewSentMsg{
+				num:  pr.Number,
+				done: msg.T("rv.replied"),
+				err:  prhost.Reply(root, pr, id, body),
+				sent: nil,
+			}
 		})
 	})
 }
@@ -711,7 +830,12 @@ func (a *Core) cardResolve() []Effect {
 	}
 	pr := a.Gd.Pr
 	return async(func() Event {
-		return reviewSentMsg{num: pr.Number, done: done, err: prhost.Resolve(root, pr, id, resolve)}
+		return reviewSentMsg{
+			num:  pr.Number,
+			done: done,
+			err:  prhost.Resolve(root, pr, id, resolve),
+			sent: nil,
+		}
 	})
 }
 
@@ -725,7 +849,7 @@ func (a *Core) gotoThread(c *PrCard) []Effect {
 	if t := a.CurText(); t != nil && !c.Thread.File && !c.Thread.Outdated {
 		if _, last, ok := c.Thread.Lines.On(prline.Head); ok {
 			t.Buf.Anchor = nil
-			t.Buf.Cur = t.Buf.ClampPos(buffer.Pos{Row: last - 1})
+			t.Buf.Cur = t.Buf.ClampPos(buffer.Pos{Row: last - 1, Col: 0})
 			a.Follow = true
 		}
 	}
@@ -813,19 +937,19 @@ func (a *Core) applySuggestion(c *PrCard) []Effect {
 		a.Fail(msg.Err("rv.nolinefile"))
 		return nil
 	}
-	start, end := buffer.Pos{Row: first}, buffer.Pos{Row: last, Col: len(b.Lines[last])}
+	start, end := buffer.Pos{Row: first, Col: 0}, buffer.Pos{Row: last, Col: len(b.Lines[last])}
 	text := strings.Join(lines, "\n")
 	if len(lines) == 0 {
 		// remove the lines with their line break
 		if last+1 < len(b.Lines) {
-			end = buffer.Pos{Row: last + 1}
+			end = buffer.Pos{Row: last + 1, Col: 0}
 		} else if first > 0 {
 			start = buffer.Pos{Row: first - 1, Col: len(b.Lines[first-1])}
 		}
 	}
 	b.ApplyEdits([]buffer.Edit{{Start: start, End: end, Text: text}})
 	b.Anchor = nil
-	b.Cur = b.ClampPos(buffer.Pos{Row: first})
+	b.Cur = b.ClampPos(buffer.Pos{Row: first, Col: 0})
 	a.Card = nil
 	a.Follow = true
 	cmd := a.saveTab(t)
@@ -852,7 +976,13 @@ type composer struct {
 func (a *Core) Compose(title msg.Msg, initial string, orig []string, onSubmit func(string) []Effect) []Effect {
 	ta := widget.NewTextArea(initial)
 	a.Comp, a.Hover.Text = nil, ""
-	a.Composer = &composer{Title: title, Ta: ta, orig: orig, onSubmit: onSubmit}
+	a.Composer = &composer{
+		Title:    title,
+		Ta:       ta,
+		orig:     orig,
+		onSubmit: onSubmit,
+		empty:    false,
+	}
 	return nil
 }
 
@@ -900,11 +1030,25 @@ func (a *Core) HandleComposerKey(in input.Key) []Effect {
 func (a *Core) ComposerOverlay(iw, previewRows int) screen.Overlay {
 	c := a.Composer
 	ov := screen.Overlay{
-		Kind:    screen.OverlayReviewCard,
-		Title:   c.Title,
-		Hint:    msg.T("rv.hint.input"),
-		View:    &screen.Viewport{Rows: max(0, previewRows), Cols: iw},
-		Compose: &screen.Compose{Text: c.Ta.Value(), Cursor: screen.Pos{Line: c.Ta.Line(), Col: c.Ta.Column()}},
+		Kind:  screen.OverlayReviewCard,
+		Title: c.Title,
+		Hint:  msg.T("rv.hint.input"),
+		View: &screen.Viewport{
+			Rows:  max(0, previewRows),
+			Cols:  iw,
+			Top:   0,
+			Left:  0,
+			Total: 0,
+		},
+		Compose:   &screen.Compose{Text: c.Ta.Value(), Cursor: screen.Pos{Line: c.Ta.Line(), Col: c.Ta.Column()}, PreviewLabel: msg.Msg{Key: "", Args: nil}},
+		Pane:      "",
+		At:        nil,
+		Lines:     nil,
+		Items:     nil,
+		Active:    0,
+		Field:     nil,
+		CopyLabel: msg.Msg{Key: "", Args: nil},
+		Images:    nil,
 	}
 	if c.orig != nil {
 		ov.Hint = msg.T("rv.hint.inputsugg")
@@ -916,7 +1060,16 @@ func (a *Core) ComposerOverlay(iw, previewRows int) screen.Overlay {
 	if strings.TrimSpace(ov.Compose.Text) == "" {
 		return ov
 	}
-	doc := markdown.Render(ov.Compose.Text, iw, markdown.Opts{Mermaid: a.MermaidLines, DetailsName: a.text(msg.T("preview.details.name"))}, LexSpans)
+	doc := markdown.Render(ov.Compose.Text, iw, markdown.Opts{
+		Mermaid:     a.MermaidLines,
+		DetailsName: a.text(msg.T("preview.details.name")),
+		Image:       nil,
+		Wrapped:     nil,
+		Exact:       nil,
+		FrontMatter: false,
+		DetailsOpen: nil,
+		DetailsHint: nil,
+	}, LexSpans)
 	n := min(len(doc.Lines), previewRows-1)
 	for i, l := range doc.Lines[:n] {
 		l.No = i
@@ -951,7 +1104,7 @@ func (a *Core) reviewMermaid() []string {
 // that have no line to sit on.
 func (a *Core) reviewNote(t *Tab) msg.Msg {
 	if !a.PrShown() {
-		return msg.Msg{}
+		return msg.Msg{Key: "", Args: nil}
 	}
 	p := a.RepoPath(t.Buf.Path)
 	if a.IsStale(p) {
@@ -964,5 +1117,5 @@ func (a *Core) reviewNote(t *Tab) msg.Msg {
 	if n := len(a.Gd.Rv.fileThreads(p)); n > 0 {
 		return msg.T("rv.filethreadcount", n)
 	}
-	return msg.Msg{}
+	return msg.Msg{Key: "", Args: nil}
 }

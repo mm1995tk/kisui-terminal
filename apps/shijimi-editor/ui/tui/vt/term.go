@@ -125,7 +125,55 @@ type Term struct {
 
 // New returns an empty terminal.
 func New(o Options) *Term {
-	t := &Term{reply: o.Reply, sbMax: o.Scrollback}
+	t := &Term{
+		reply:     o.Reply,
+		sbMax:     o.Scrollback,
+		mu:        sync.Mutex{},
+		parser:    nil,
+		out:       nil,
+		cols:      0,
+		rows:      0,
+		main:      nil,
+		alt:       nil,
+		altActive: false,
+		sb:        nil,
+		view:      0,
+		x:         0,
+		y:         0,
+		wrapNext:  false,
+		pen:       pen{fg: 0, bg: 0, attr: 0},
+		saved: cursorState{
+			x:        0,
+			y:        0,
+			pen:      pen{fg: 0, bg: 0, attr: 0},
+			wrapNext: false,
+			origin:   false,
+			gl:       0,
+			dec:      [2]bool{},
+		},
+		top:  0,
+		bot:  0,
+		tabs: nil,
+		dec:  [2]bool{},
+		gl:   0,
+		modes: Modes{
+			AppCursor:   false,
+			AltScreen:   false,
+			Bracketed:   false,
+			FocusEvents: false,
+			Mouse:       0,
+			MouseSGR:    false,
+		},
+		autowrap: false,
+		origin:   false,
+		insert:   false,
+		lnm:      false,
+		showCur:  false,
+		title:    "",
+		clip:     nil,
+		dropped:  0,
+		lastRune: 0,
+	}
 	switch {
 	case t.sbMax == 0:
 		t.sbMax = DefaultScrollback
@@ -165,10 +213,25 @@ func (t *Term) reset() {
 	}
 	t.altActive = false
 	t.x, t.y, t.wrapNext = 0, 0, false
-	t.pen = pen{}
-	t.saved = cursorState{}
+	t.pen = pen{fg: 0, bg: 0, attr: 0}
+	t.saved = cursorState{
+		x:        0,
+		y:        0,
+		pen:      pen{fg: 0, bg: 0, attr: 0},
+		wrapNext: false,
+		origin:   false,
+		gl:       0,
+		dec:      [2]bool{},
+	}
 	t.dec, t.gl = [2]bool{}, 0
-	t.modes = Modes{}
+	t.modes = Modes{
+		AppCursor:   false,
+		AltScreen:   false,
+		Bracketed:   false,
+		FocusEvents: false,
+		Mouse:       0,
+		MouseSGR:    false,
+	}
 	t.autowrap, t.origin, t.insert, t.lnm, t.showCur = true, false, false, false, true
 	t.top, t.bot = 0, t.rows-1
 	t.tabs = make([]bool, t.cols)
@@ -236,7 +299,7 @@ func (t *Term) TakeClipboard() (Clip, bool) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	if t.clip == nil {
-		return Clip{}, false
+		return Clip{Text: "", TooLarge: false}, false
 	}
 	c := *t.clip
 	t.clip = nil

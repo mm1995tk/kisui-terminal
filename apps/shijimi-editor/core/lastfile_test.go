@@ -33,9 +33,30 @@ func TestOldTabKeysGone(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
 	a.OpenFile(writeFiles(t, a.Root, "b.txt")[0])
 	for _, k := range []input.Key{
-		{Code: input.KeyPgUp, Mod: input.ModCtrl},
-		{Code: input.KeyPgDown, Mod: input.ModCtrl},
-		{Code: '1', Mod: input.ModAlt},
+		{
+			Code:        input.KeyPgUp,
+			Mod:         input.ModCtrl,
+			ShiftedCode: 0,
+			BaseCode:    0,
+			Text:        "",
+			Repeat:      false,
+		},
+		{
+			Code:        input.KeyPgDown,
+			Mod:         input.ModCtrl,
+			ShiftedCode: 0,
+			BaseCode:    0,
+			Text:        "",
+			Repeat:      false,
+		},
+		{
+			Code:        '1',
+			Mod:         input.ModAlt,
+			ShiftedCode: 0,
+			BaseCode:    0,
+			Text:        "",
+			Repeat:      false,
+		},
 	} {
 		a.HandleKey(k)
 		if a.Active != 1 {
@@ -72,12 +93,19 @@ func TestSpaceCloseConfirmsUnsaved(t *testing.T) {
 // same way, and another key in between ends the question.
 func TestBoundCloseKeyConfirmsUnsaved(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
-	a.Cfg.Keys = config.Keys{Normal: map[string]string{"C-w": ":bc"}}
+	a.Cfg.Keys = config.Keys{Normal: map[string]string{"C-w": ":bc"}, Insert: nil, Select: nil}
 	a.loadKeymap()
 	a.OpenFile(writeFiles(t, a.Root, "b.txt")[0])
 	a.CurText().Buf.Dirty = true
 	n := len(a.Tabs)
-	ctrlW := input.Key{Code: 'w', Mod: input.ModCtrl}
+	ctrlW := input.Key{
+		Code:        'w',
+		Mod:         input.ModCtrl,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Text:        "",
+		Repeat:      false,
+	}
 	a.HandleKey(ctrlW)
 	if len(a.Tabs) != n || !a.closing.tab {
 		t.Fatalf("first C-w: tabs=%d confirm=%v", len(a.Tabs), a.closing.tab)

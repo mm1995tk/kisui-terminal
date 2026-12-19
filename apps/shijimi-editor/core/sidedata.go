@@ -48,7 +48,17 @@ func (a *Core) ChangesOf(h int) ChangesList {
 	g := &a.Gd
 	pr := a.PrShown()
 	vis := g.vis()
-	l := ChangesList{Files: len(g.Files), PR: pr, Top: g.scroll, Total: len(vis), Loading: g.Loading, Err: g.err}
+	l := ChangesList{
+		Files:   len(g.Files),
+		PR:      pr,
+		Top:     g.scroll,
+		Total:   len(vis),
+		Loading: g.Loading,
+		Err:     g.err,
+		Viewed:  0,
+		Base:    "",
+		Rows:    nil,
+	}
 	if g.Base == BasePR && g.RightSide() == RightHead {
 		l.Base = "PR←HEAD"
 	} else if g.Base == BasePR {
@@ -65,7 +75,20 @@ func (a *Core) ChangesOf(h int) ChangesList {
 			break
 		}
 		row := g.Rows[vis[idx]]
-		r := ChangeRow{Depth: row.depth, Name: row.name}
+		r := ChangeRow{
+			Depth:    row.depth,
+			Name:     row.name,
+			Dir:      false,
+			Closed:   false,
+			Selected: false,
+			Status:   "",
+			Added:    0,
+			Deleted:  0,
+			Viewed:   false,
+			Stale:    false,
+			Threads:  0,
+			Marks:    0,
+		}
 		if row.file < 0 {
 			r.Dir, r.Closed = true, g.closed[row.path]
 			r.Selected = g.selDir == row.path

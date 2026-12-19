@@ -235,20 +235,29 @@ type fjBranch struct {
 
 func (p *fjPull) head() fjBranch {
 	if p.Head == nil {
-		return fjBranch{}
+		return fjBranch{Ref: "", Sha: "", RepoID: 0}
 	}
 	return *p.Head
 }
 
 func (p *fjPull) base() fjBranch {
 	if p.Base == nil {
-		return fjBranch{}
+		return fjBranch{Ref: "", Sha: "", RepoID: 0}
 	}
 	return *p.Base
 }
 
 func (p *fjPull) summary() Summary {
-	s := Summary{Number: p.Number, Title: p.Title, HeadRefName: p.head().Ref, IsDraft: p.Draft}
+	s := Summary{
+		Number:      p.Number,
+		Title:       p.Title,
+		HeadRefName: p.head().Ref,
+		IsDraft:     p.Draft,
+		ID:          "",
+		Author: struct {
+			Login string "json:\"login\""
+		}{Login: ""},
+	}
 	s.Author.Login = p.User.name()
 	return s
 }
@@ -256,7 +265,21 @@ func (p *fjPull) summary() Summary {
 // info is the pull request as the editor keeps it, or an error when its base
 // branch or head commit cannot be given to git.
 func (p *fjPull) info() (*Info, error) {
-	pr := &Info{Number: p.Number, Title: p.Title, URL: p.HTMLURL, HeadRefOid: p.head().Sha, HeadRefName: p.head().Ref, BaseRefName: p.base().Ref, IsDraft: p.Draft, Host: Forgejo}
+	pr := &Info{
+		Number:      p.Number,
+		Title:       p.Title,
+		URL:         p.HTMLURL,
+		HeadRefOid:  p.head().Sha,
+		HeadRefName: p.head().Ref,
+		BaseRefName: p.base().Ref,
+		IsDraft:     p.Draft,
+		Host:        Forgejo,
+		ID:          "",
+		State:       "",
+		Author: struct {
+			Login string "json:\"login\""
+		}{Login: ""},
+	}
 	if p.Number > 0 {
 		pr.ID = strconv.Itoa(p.Number)
 	}
@@ -518,7 +541,7 @@ func fjThreadOf(id string) (comment, review int64, line int, path string, err er
 // loadReview reads the reviews and the comments of each, makes threads of
 // the comments, and adds the viewed marks the editor keeps.
 func (h forgejoHost) loadReview(pr *Info) (Review, error) {
-	d := Review{Viewed: map[string]bool{}}
+	d := Review{Viewed: map[string]bool{}, Threads: nil}
 	path, err := h.pullPath(pr)
 	if err != nil {
 		return d, err
@@ -575,7 +598,7 @@ func (h forgejoHost) threads(pr *Info, comments []fjComment) []*Thread {
 	byKey := map[key]*Thread{}
 	var threads []*Thread
 	for _, c := range comments {
-		k := key{c.Path, c.CommitID, c.line()}
+		k := key{path: c.Path, commit: c.CommitID, line: c.line()}
 		t := byKey[k]
 		if t == nil {
 			t = h.thread(pr, c)
@@ -595,7 +618,16 @@ func (h forgejoHost) threads(pr *Info, comments []fjComment) []*Thread {
 // line changed since, or git cannot tell) is outdated, so a comment is not
 // shown on a line it may not be about.
 func (h forgejoHost) thread(pr *Info, first fjComment) *Thread {
-	t := &Thread{ID: fjThreadID(first), Path: first.Path, Lines: prline.None(prline.Head), Resolved: first.Resolver != nil}
+	t := &Thread{
+		ID:       fjThreadID(first),
+		Path:     first.Path,
+		Lines:    prline.None(prline.Head),
+		Resolved: first.Resolver != nil,
+		File:     false,
+		Outdated: false,
+		Pending:  false,
+		Comments: nil,
+	}
 	line, extra := first.line(), max(first.ExtraLines, 0)
 	side, found := prline.Head, true
 	switch {
@@ -936,7 +968,7 @@ func (h forgejoHost) submitReview(pr *Info, event, body string, threads []*Threa
 		return err
 	}
 	if sent.State != "" && sent.State != fjEvents[event] {
-		return &SentBut{msg.T("fj.sentas", sent.State, pr.URL)}
+		return &SentBut{Msg: msg.T("fj.sentas", sent.State, pr.URL)}
 	}
 	return nil
 }

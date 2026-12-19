@@ -19,10 +19,10 @@ func TestSplitReplaceArgs(t *testing.T) {
 		in, q, r string
 		ok       bool
 	}{
-		{"foo => bar", "foo", "bar", true},
-		{"-x *.lock foo bar => baz qux", "-x *.lock foo bar", "baz qux", true},
-		{"foo =>", "foo", "", true},
-		{"foo", "foo", "", false},
+		{in: "foo => bar", q: "foo", r: "bar", ok: true},
+		{in: "-x *.lock foo bar => baz qux", q: "-x *.lock foo bar", r: "baz qux", ok: true},
+		{in: "foo =>", q: "foo", r: "", ok: true},
+		{in: "foo", q: "foo", r: "", ok: false},
 	} {
 		q, r, ok := SplitReplaceArgs(c.in)
 		if q != c.q || r != c.r || ok != c.ok {
@@ -71,12 +71,39 @@ func noMatch(t *testing.T, o Opts, line string) {
 }
 
 func TestPlanHitAndApply(t *testing.T) {
-	h := mustPlan(t, Opts{Query: "foo", Repl: "X"}, "あ Foo foo.bar")
+	h := mustPlan(t, Opts{
+		Query:    "foo",
+		Repl:     "X",
+		Include:  nil,
+		Exclude:  nil,
+		CaseSens: false,
+		Word:     false,
+		Regex:    false,
+		KeepCase: false,
+	}, "あ Foo foo.bar")
 	if h.New != "あ X X.bar" || len(h.Spans) != 2 {
 		t.Fatalf("plan = %+v", h)
 	}
-	noMatch(t, Opts{Query: "Foo", CaseSens: true}, "foo")
-	noMatch(t, Opts{Query: "a.c"}, "abc")
+	noMatch(t, Opts{
+		Query:    "Foo",
+		CaseSens: true,
+		Repl:     "",
+		Include:  nil,
+		Exclude:  nil,
+		Word:     false,
+		Regex:    false,
+		KeepCase: false,
+	}, "foo")
+	noMatch(t, Opts{
+		Query:    "a.c",
+		Repl:     "",
+		Include:  nil,
+		Exclude:  nil,
+		CaseSens: false,
+		Word:     false,
+		Regex:    false,
+		KeepCase: false,
+	}, "abc")
 
 	b := buffer.New()
 	b.Insert("あ Foo foo.bar")
@@ -96,28 +123,109 @@ func TestPlanHitAndApply(t *testing.T) {
 }
 
 func TestSearchWordRegexKeepCase(t *testing.T) {
-	noMatch(t, Opts{Query: "foo", Word: true}, "foobar")
-	mustPlan(t, Opts{Query: "検索", Word: true}, "全文 検索 窓")
-	noMatch(t, Opts{Query: "検索", Word: true}, "全文検索")
-	noMatch(t, Opts{Query: "cafe", Word: true}, "cafeé")
-	mustPlan(t, Opts{Query: "foo", Word: true}, "a foo b")
+	noMatch(t, Opts{
+		Query:    "foo",
+		Word:     true,
+		Repl:     "",
+		Include:  nil,
+		Exclude:  nil,
+		CaseSens: false,
+		Regex:    false,
+		KeepCase: false,
+	}, "foobar")
+	mustPlan(t, Opts{
+		Query:    "検索",
+		Word:     true,
+		Repl:     "",
+		Include:  nil,
+		Exclude:  nil,
+		CaseSens: false,
+		Regex:    false,
+		KeepCase: false,
+	}, "全文 検索 窓")
+	noMatch(t, Opts{
+		Query:    "検索",
+		Word:     true,
+		Repl:     "",
+		Include:  nil,
+		Exclude:  nil,
+		CaseSens: false,
+		Regex:    false,
+		KeepCase: false,
+	}, "全文検索")
+	noMatch(t, Opts{
+		Query:    "cafe",
+		Word:     true,
+		Repl:     "",
+		Include:  nil,
+		Exclude:  nil,
+		CaseSens: false,
+		Regex:    false,
+		KeepCase: false,
+	}, "cafeé")
+	mustPlan(t, Opts{
+		Query:    "foo",
+		Word:     true,
+		Repl:     "",
+		Include:  nil,
+		Exclude:  nil,
+		CaseSens: false,
+		Regex:    false,
+		KeepCase: false,
+	}, "a foo b")
 
-	h := mustPlan(t, Opts{Query: `(\w+)@(\w+)`, Repl: "$2:$1", Regex: true}, "x a@b y")
+	h := mustPlan(t, Opts{
+		Query:    `(\w+)@(\w+)`,
+		Repl:     "$2:$1",
+		Regex:    true,
+		Include:  nil,
+		Exclude:  nil,
+		CaseSens: false,
+		Word:     false,
+		KeepCase: false,
+	}, "x a@b y")
 	if h.New != "x b:a y" {
 		t.Fatalf("capture = %q", h.New)
 	}
 	// `$1` is literal when the regex toggle is off
-	h = mustPlan(t, Opts{Query: "a", Repl: "$1"}, "a")
+	h = mustPlan(t, Opts{
+		Query:    "a",
+		Repl:     "$1",
+		Include:  nil,
+		Exclude:  nil,
+		CaseSens: false,
+		Word:     false,
+		Regex:    false,
+		KeepCase: false,
+	}, "a")
 	if h.New != "$1" {
 		t.Fatalf("literal = %q", h.New)
 	}
 
-	h = mustPlan(t, Opts{Query: "hello", Repl: "world", KeepCase: true}, "hello Hello HELLO hElLo")
+	h = mustPlan(t, Opts{
+		Query:    "hello",
+		Repl:     "world",
+		KeepCase: true,
+		Include:  nil,
+		Exclude:  nil,
+		CaseSens: false,
+		Word:     false,
+		Regex:    false,
+	}, "hello Hello HELLO hElLo")
 	if h.New != "world World WORLD world" {
 		t.Fatalf("keep case = %q", h.New)
 	}
 
-	if _, err := (Opts{Query: "(", Regex: true}).compile(); err == nil {
+	if _, err := (Opts{
+		Query:    "(",
+		Regex:    true,
+		Repl:     "",
+		Include:  nil,
+		Exclude:  nil,
+		CaseSens: false,
+		Word:     false,
+		KeepCase: false,
+	}).compile(); err == nil {
 		t.Fatal("invalid regex must fail")
 	}
 }
@@ -136,37 +244,82 @@ func TestRunSearch(t *testing.T) {
 	write("bin.dat", "Test\x00\x01")
 	cancel := func() bool { return false }
 
-	res := Project(dir, Opts{Query: "test", Exclude: []string{"gen/**", "*.lock"}}, nil, cancel)
+	res := Project(dir, Opts{
+		Query:    "test",
+		Exclude:  []string{"gen/**", "*.lock"},
+		Repl:     "",
+		Include:  nil,
+		CaseSens: false,
+		Word:     false,
+		Regex:    false,
+		KeepCase: false,
+	}, nil, cancel)
 	if res.Err != nil || res.Files != 2 || len(res.Hits) != 2 {
 		t.Fatalf("res = %+v", res)
 	}
-	res = Project(dir, Opts{Query: "test", Include: []string{"*.go"}}, nil, cancel)
+	res = Project(dir, Opts{
+		Query:    "test",
+		Include:  []string{"*.go"},
+		Repl:     "",
+		Exclude:  nil,
+		CaseSens: false,
+		Word:     false,
+		Regex:    false,
+		KeepCase: false,
+	}, nil, cancel)
 	if res.Files != 3 {
 		t.Fatalf("include files = %d", res.Files)
 	}
 	// unsaved buffer content wins over the disk
 	open := map[string][]string{filepath.Join(dir, "b.go"): {"nothing here"}}
-	res = Project(dir, Opts{Query: "TestB"}, open, cancel)
+	res = Project(dir, Opts{
+		Query:    "TestB",
+		Repl:     "",
+		Include:  nil,
+		Exclude:  nil,
+		CaseSens: false,
+		Word:     false,
+		Regex:    false,
+		KeepCase: false,
+	}, open, cancel)
 	if len(res.Hits) != 0 {
 		t.Fatalf("hits = %+v", res.Hits)
 	}
-	res = Project(dir, Opts{Query: "("}, nil, cancel)
+	res = Project(dir, Opts{
+		Query:    "(",
+		Repl:     "",
+		Include:  nil,
+		Exclude:  nil,
+		CaseSens: false,
+		Word:     false,
+		Regex:    false,
+		KeepCase: false,
+	}, nil, cancel)
 	if len(res.Hits) == 0 {
 		t.Fatal("literal parenthesis must match")
 	}
-	if res := Project(dir, Opts{Query: "("}, nil, func() bool { return true }); len(res.Hits) != 0 {
+	if res := Project(dir, Opts{
+		Query:    "(",
+		Repl:     "",
+		Include:  nil,
+		Exclude:  nil,
+		CaseSens: false,
+		Word:     false,
+		Regex:    false,
+		KeepCase: false,
+	}, nil, func() bool { return true }); len(res.Hits) != 0 {
 		t.Fatal("cancelled search must stop")
 	}
 }
 
 func TestPreserveCase(t *testing.T) {
 	for _, c := range []struct{ matched, repl, want string }{
-		{"foo", "bar", "bar"},
-		{"FOO", "bar", "BAR"},
-		{"Foo", "bar", "Bar"},
-		{"fOo", "bar", "bar"},
-		{"A", "bar", "Bar"},
-		{"123", "bar", "bar"},
+		{matched: "foo", repl: "bar", want: "bar"},
+		{matched: "FOO", repl: "bar", want: "BAR"},
+		{matched: "Foo", repl: "bar", want: "Bar"},
+		{matched: "fOo", repl: "bar", want: "bar"},
+		{matched: "A", repl: "bar", want: "Bar"},
+		{matched: "123", repl: "bar", want: "bar"},
 	} {
 		if got := preserveCase(c.matched, c.repl); got != c.want {
 			t.Errorf("preserveCase(%q, %q) = %q, want %q", c.matched, c.repl, got, c.want)
@@ -217,7 +370,16 @@ func TestSearchSkipsSymlinksOutOfTheFolder(t *testing.T) {
 	os.WriteFile(filepath.Join(root, "in.txt"), []byte("needle\n"), 0o644)
 	os.Symlink(filepath.Join(outside, "secret.txt"), filepath.Join(root, "out.txt"))
 	os.Symlink(filepath.Join(root, "in.txt"), filepath.Join(root, "alias.txt"))
-	res := Project(root, Opts{Query: "needle"}, nil, func() bool { return false })
+	res := Project(root, Opts{
+		Query:    "needle",
+		Repl:     "",
+		Include:  nil,
+		Exclude:  nil,
+		CaseSens: false,
+		Word:     false,
+		Regex:    false,
+		KeepCase: false,
+	}, nil, func() bool { return false })
 	var got []string
 	for _, h := range res.Hits {
 		got = append(got, filepath.Base(h.Path))
@@ -251,7 +413,16 @@ func TestSearchSkipsFoldersLinkedOutOfTheFolder(t *testing.T) {
 	if err := os.Symlink(outside, filepath.Join(root, "d")); err != nil {
 		t.Fatal(err)
 	}
-	res := Project(root, Opts{Query: "needle"}, nil, func() bool { return false })
+	res := Project(root, Opts{
+		Query:    "needle",
+		Repl:     "",
+		Include:  nil,
+		Exclude:  nil,
+		CaseSens: false,
+		Word:     false,
+		Regex:    false,
+		KeepCase: false,
+	}, nil, func() bool { return false })
 	var got []string
 	for _, h := range res.Hits {
 		got = append(got, h.Path)

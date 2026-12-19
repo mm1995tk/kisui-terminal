@@ -37,7 +37,7 @@ func Listen(path string, h ctl.Handler, text func(msg.Msg) string) (*Server, err
 		ln.Close()
 		return nil, err
 	}
-	s := &Server{Path: path, ln: ln}
+	s := &Server{Path: path, ln: ln, link: ""}
 	// The link is best-effort: shj still works through SHIJIMI_SOCKET.
 	if link := herdrLink(filepath.Dir(path)); link != "" {
 		if err := os.MkdirAll(filepath.Dir(link), 0o700); err == nil {
@@ -96,7 +96,7 @@ func (s *Server) serve(h ctl.Handler, text func(msg.Msg) string) {
 				err = json.Unmarshal(line, &req)
 			}
 			if err != nil {
-				resp = ctl.Response{Error: text(msg.T("ctl.badrequest").Add(err.Error()))}
+				resp = ctl.Response{Error: text(msg.T("ctl.badrequest").Add(err.Error())), OK: false, Message: ""}
 			} else {
 				resp = h(req)
 			}

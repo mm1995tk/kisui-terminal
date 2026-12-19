@@ -72,7 +72,16 @@ func (c Cell) Text() string {
 	return string(c.Rune) + c.Comb
 }
 
-func blank(bg Color) Cell { return Cell{Width: 1, BG: bg} }
+func blank(bg Color) Cell {
+	return Cell{
+		Width: 1,
+		BG:    bg,
+		Rune:  0,
+		Comb:  "",
+		FG:    0,
+		Attr:  0,
+	}
+}
 
 func blankLine(n int, bg Color) []Cell {
 	l := make([]Cell, n)

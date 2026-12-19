@@ -12,10 +12,10 @@ import (
 // [terminal] multiplexer. A name matches when the process name starts with it
 // ("tmux: server" is how Linux shows the tmux server).
 var muxProcessNames = []struct{ prefix, kind string }{
-	{"herdr", "herdr"},
-	{"tmux", "tmux"},
-	{"zellij", "zellij"},
-	{"cmux", "cmux"},
+	{prefix: "herdr", kind: "herdr"},
+	{prefix: "tmux", kind: "tmux"},
+	{prefix: "zellij", kind: "zellij"},
+	{prefix: "cmux", kind: "cmux"},
 }
 
 func muxKindOf(comm string) string {

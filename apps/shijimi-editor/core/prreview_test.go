@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
@@ -64,7 +65,21 @@ func prAppWith(t *testing.T, edit func(lines []string) []string) (*Core, string)
 	gitIn(t, dir, "commit", "-q", "-m", "change")
 	a := newCoreAt(dir, file)
 	resized(a, 120, 40)
-	pr := &prhost.Info{ID: "PR_1", Number: 7, Title: "t", State: "OPEN", BaseRefName: "main", HeadRefName: "feature", HeadRefOid: gitOut(t, dir, "rev-parse", "HEAD")}
+	pr := &prhost.Info{
+		ID:          "PR_1",
+		Number:      7,
+		Title:       "t",
+		State:       "OPEN",
+		BaseRefName: "main",
+		HeadRefName: "feature",
+		HeadRefOid:  gitOut(t, dir, "rev-parse", "HEAD"),
+		URL:         "",
+		IsDraft:     false,
+		Author: struct {
+			Login string "json:\"login\""
+		}{Login: ""},
+		Host: "",
+	}
 	a.ShowDiff(BasePR, pr)
 	a.ApplyChanges(LoadChanges(a.Gd.Gen, a.Root, BasePR, pr).(ChangesLoadedMsg))
 	a.Focus = FocusEditor
@@ -100,7 +115,7 @@ func TestStaleFilesFollowTheWorkingTree(t *testing.T) {
 
 func TestCommentRefusedOnStaleOrUnsavedFile(t *testing.T) {
 	a, _ := prApp(t)
-	a.CurText().Buf.Cur = buffer.Pos{Row: 9}
+	a.CurText().Buf.Cur = buffer.Pos{Row: 9, Col: 0}
 	a.Gd.stale = map[string]bool{"a.txt": true}
 	a.ReviewKey("c")
 	if a.Composer != nil || tt(a.Status.Msg) != "rv.localchanged()" {
@@ -130,45 +145,118 @@ func TestInHunk(t *testing.T) {
 
 func TestSuggestion(t *testing.T) {
 	th := &prhost.Thread{Lines: prline.Lines(prline.Head, 2, 3), Comments: []prhost.Comment{
-		{Body: "前\n```suggestion\nold\n```"},
-		{Body: "直しました\n```suggestion\nnew1\nnew2\n```\n後"},
-	}}
+		{Body: "前\n```suggestion\nold\n```", Author: "", Created: time.Time{}},
+		{Body: "直しました\n```suggestion\nnew1\nnew2\n```\n後", Author: "", Created: time.Time{}},
+	},
+		ID:       "",
+		Path:     "",
+		File:     false,
+		Resolved: false,
+		Outdated: false,
+		Pending:  false,
+	}
 	if got := suggestion(th); strings.Join(got, "|") != "new1|new2" {
 		t.Errorf("got %q", got)
 	}
-	if got := suggestion(&prhost.Thread{Lines: prline.Line(prline.Head, 1), Comments: []prhost.Comment{{Body: "```suggestion\n```"}}}); got == nil || len(got) != 0 {
+	if got := suggestion(&prhost.Thread{
+		Lines:    prline.Line(prline.Head, 1),
+		Comments: []prhost.Comment{{Body: "```suggestion\n```", Author: "", Created: time.Time{}}},
+		ID:       "",
+		Path:     "",
+		File:     false,
+		Resolved: false,
+		Outdated: false,
+		Pending:  false,
+	}); got == nil || len(got) != 0 {
 		t.Errorf("empty suggestion: %q", got)
 	}
-	if suggestion(&prhost.Thread{Lines: prline.Line(prline.Head, 1), Comments: []prhost.Comment{{Body: "```go\nx\n```"}}}) != nil {
+	if suggestion(&prhost.Thread{
+		Lines:    prline.Line(prline.Head, 1),
+		Comments: []prhost.Comment{{Body: "```go\nx\n```", Author: "", Created: time.Time{}}},
+		ID:       "",
+		Path:     "",
+		File:     false,
+		Resolved: false,
+		Outdated: false,
+		Pending:  false,
+	}) != nil {
 		t.Error("a go block is not a suggestion")
 	}
 }
 
 func TestCardKeys(t *testing.T) {
 	a, _ := prApp(t)
-	th := &prhost.Thread{ID: "T", Path: "a.txt", Lines: prline.Line(prline.Head, 10), Comments: []prhost.Comment{{Author: "r", Body: "x"}}}
+	th := &prhost.Thread{
+		ID:       "T",
+		Path:     "a.txt",
+		Lines:    prline.Line(prline.Head, 10),
+		Comments: []prhost.Comment{{Author: "r", Body: "x", Created: time.Time{}}},
+		File:     false,
+		Resolved: false,
+		Outdated: false,
+		Pending:  false,
+	}
 	a.Gd.Rv.Threads = []*prhost.Thread{th}
-	a.Card = &PrCard{Thread: th, Path: "a.txt"}
-	a.CurText().Buf.Cur = buffer.Pos{}
-	a.HandleKey(input.Key{Code: input.KeyEnter})
+	a.Card = &PrCard{
+		Thread:    th,
+		Path:      "a.txt",
+		scroll:    0,
+		ByPointer: false,
+		At:        nil,
+	}
+	a.CurText().Buf.Cur = buffer.Pos{Row: 0, Col: 0}
+	a.HandleKey(input.Key{
+		Code:        input.KeyEnter,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Text:        "",
+		Mod:         0,
+		Repeat:      false,
+	})
 	if a.Card != nil || a.CurText().Buf.Cur.Row != 9 {
 		t.Errorf("Enter: card=%v row=%d", a.Card != nil, a.CurText().Buf.Cur.Row)
 	}
-	a.Card = &PrCard{Thread: th, Path: "a.txt"}
+	a.Card = &PrCard{
+		Thread:    th,
+		Path:      "a.txt",
+		scroll:    0,
+		ByPointer: false,
+		At:        nil,
+	}
 	a.HandleKey(textKey("r"))
 	if a.Composer == nil || !strings.HasPrefix(tt(a.Composer.Title), "rv.replylabel") {
 		t.Fatal("r did not open a reply")
 	}
-	a.HandleKey(input.Key{Code: input.KeyEsc})
+	a.HandleKey(input.Key{
+		Code:        input.KeyEsc,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Text:        "",
+		Mod:         0,
+		Repeat:      false,
+	})
 	if a.Composer != nil {
 		t.Error("Esc did not close the editor")
 	}
-	a.HandleKey(input.Key{Code: input.KeyEsc})
+	a.HandleKey(input.Key{
+		Code:        input.KeyEsc,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Text:        "",
+		Mod:         0,
+		Repeat:      false,
+	})
 	if a.Card != nil {
 		t.Error("Esc did not close the card")
 	}
 	// another key closes the card and goes on to the editor
-	a.Card = &PrCard{Thread: th, Path: "a.txt"}
+	a.Card = &PrCard{
+		Thread:    th,
+		Path:      "a.txt",
+		scroll:    0,
+		ByPointer: false,
+		At:        nil,
+	}
 	a.HandleKey(textKey("l"))
 	if a.Card != nil || a.CurText().Buf.Cur.Col != 1 {
 		t.Errorf("l: card=%v col=%d", a.Card != nil, a.CurText().Buf.Cur.Col)
@@ -180,11 +268,36 @@ func TestSyncText(t *testing.T) {
 		s    prhost.Sync
 		want string
 	}{
-		{prhost.Sync{}, ""},
-		{prhost.Sync{Known: true}, ""},
-		{prhost.Sync{Known: true, Behind: 2}, "gh.prupdated()"},
-		{prhost.Sync{Known: true, Ahead: 3}, "gh.unpushed(3)"},
-		{prhost.Sync{Known: true, Ahead: 1, Behind: 1}, "gh.diverged()"},
+		{s: prhost.Sync{
+			Known:      false,
+			Ahead:      0,
+			Behind:     0,
+			NotFetched: false,
+		}, want: ""},
+		{s: prhost.Sync{
+			Known:      true,
+			Ahead:      0,
+			Behind:     0,
+			NotFetched: false,
+		}, want: ""},
+		{s: prhost.Sync{
+			Known:      true,
+			Behind:     2,
+			Ahead:      0,
+			NotFetched: false,
+		}, want: "gh.prupdated()"},
+		{s: prhost.Sync{
+			Known:      true,
+			Ahead:      3,
+			Behind:     0,
+			NotFetched: false,
+		}, want: "gh.unpushed(3)"},
+		{s: prhost.Sync{
+			Known:      true,
+			Ahead:      1,
+			Behind:     1,
+			NotFetched: false,
+		}, want: "gh.diverged()"},
 	} {
 		if got := tt(c.s.Text()); got != c.want {
 			t.Errorf("%+v: %q", c.s, got)
@@ -194,13 +307,41 @@ func TestSyncText(t *testing.T) {
 
 func TestReviewSentDropsSentComments(t *testing.T) {
 	a, _ := prApp(t)
-	t1, t2 := &prhost.Thread{Pending: true}, &prhost.Thread{Pending: true}
+	t1, t2 := &prhost.Thread{
+		Pending:  true,
+		ID:       "",
+		Path:     "",
+		Lines:    prline.Range{},
+		File:     false,
+		Resolved: false,
+		Outdated: false,
+		Comments: nil,
+	}, &prhost.Thread{
+		Pending:  true,
+		ID:       "",
+		Path:     "",
+		Lines:    prline.Range{},
+		File:     false,
+		Resolved: false,
+		Outdated: false,
+		Comments: nil,
+	}
 	a.Gd.Rv.Pending = []*prhost.Thread{t1, t2}
-	a.handleReviewSent(reviewSentMsg{num: 7, done: msg.S("ok"), sent: []*prhost.Thread{t1}})
+	a.handleReviewSent(reviewSentMsg{
+		num:  7,
+		done: msg.S("ok"),
+		sent: []*prhost.Thread{t1},
+		err:  nil,
+	})
 	if len(a.Gd.Rv.Pending) != 1 || a.Gd.Rv.Pending[0] != t2 {
 		t.Errorf("pending = %v", a.Gd.Rv.Pending)
 	}
-	a.handleReviewSent(reviewSentMsg{num: 7, err: errString("boom"), sent: []*prhost.Thread{t2}})
+	a.handleReviewSent(reviewSentMsg{
+		num:  7,
+		err:  errString("boom"),
+		sent: []*prhost.Thread{t2},
+		done: msg.Msg{Key: "", Args: nil},
+	})
 	if len(a.Gd.Rv.Pending) != 1 || !a.Status.Err {
 		t.Error("a failed send dropped comments")
 	}
@@ -212,42 +353,137 @@ func TestSubmitNeedsSomething(t *testing.T) {
 	if a.Composer == nil {
 		t.Fatal("no editor for the review body")
 	}
-	if cmd := a.HandleComposerKey(input.Key{Code: input.KeyEnter, Mod: input.ModCtrl}); cmd != nil || !a.Status.Err {
+	if cmd := a.HandleComposerKey(input.Key{
+		Code:        input.KeyEnter,
+		Mod:         input.ModCtrl,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Text:        "",
+		Repeat:      false,
+	}); cmd != nil || !a.Status.Err {
 		t.Error("empty comment-only review was sent")
 	}
 	a.ReviewKey("A")
-	if cmd := a.HandleComposerKey(input.Key{Code: input.KeyEnter, Mod: input.ModCtrl}); cmd == nil {
+	if cmd := a.HandleComposerKey(input.Key{
+		Code:        input.KeyEnter,
+		Mod:         input.ModCtrl,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Text:        "",
+		Repeat:      false,
+	}); cmd == nil {
 		t.Error("approval without a body was not sent")
 	}
 }
 
 func TestLateAnswersForAnotherPRAreDropped(t *testing.T) {
 	a, _ := prApp(t)
-	a.handleViewed(viewedMsg{num: 99, path: "a.txt", viewed: true})
+	a.handleViewed(viewedMsg{
+		num:    99,
+		path:   "a.txt",
+		viewed: true,
+		err:    nil,
+	})
 	if a.Gd.Rv.Viewed["a.txt"] {
 		t.Error("viewed answer of another PR applied")
 	}
-	a.handleViewed(viewedMsg{num: 7, path: "a.txt", viewed: true})
+	a.handleViewed(viewedMsg{
+		num:    7,
+		path:   "a.txt",
+		viewed: true,
+		err:    nil,
+	})
 	if !a.Gd.Rv.Viewed["a.txt"] {
 		t.Error("viewed answer not applied")
 	}
-	p := &prhost.Thread{Pending: true}
+	p := &prhost.Thread{
+		Pending:  true,
+		ID:       "",
+		Path:     "",
+		Lines:    prline.Range{},
+		File:     false,
+		Resolved: false,
+		Outdated: false,
+		Comments: nil,
+	}
 	a.Gd.Rv.Pending = []*prhost.Thread{p}
-	if cmd := a.handleReviewSent(reviewSentMsg{num: 99, sent: []*prhost.Thread{p}}); cmd != nil || len(a.Gd.Rv.Pending) != 1 {
+	if cmd := a.handleReviewSent(reviewSentMsg{
+		num:  99,
+		sent: []*prhost.Thread{p},
+		done: msg.Msg{Key: "", Args: nil},
+		err:  nil,
+	}); cmd != nil || len(a.Gd.Rv.Pending) != 1 {
 		t.Error("send answer of another PR applied")
 	}
 	// review loads: an older one or one for another PR is dropped; the open
 	// card follows its thread into the new data
-	old := &prhost.Thread{ID: "T", Path: "a.txt", Lines: prline.Line(prline.Head, 10), Comments: []prhost.Comment{{Body: "old"}}}
-	a.Card = &PrCard{Thread: old, Path: "a.txt"}
+	old := &prhost.Thread{
+		ID:       "T",
+		Path:     "a.txt",
+		Lines:    prline.Line(prline.Head, 10),
+		Comments: []prhost.Comment{{Body: "old", Author: "", Created: time.Time{}}},
+		File:     false,
+		Resolved: false,
+		Outdated: false,
+		Pending:  false,
+	}
+	a.Card = &PrCard{
+		Thread:    old,
+		Path:      "a.txt",
+		scroll:    0,
+		ByPointer: false,
+		At:        nil,
+	}
 	a.Gd.Rv.seq = 5
-	fresh := &prhost.Thread{ID: "T", Path: "a.txt", Lines: prline.Line(prline.Head, 10), Comments: []prhost.Comment{{Body: "old"}, {Body: "reply"}}}
-	a.handlePRReview(prReviewMsg{seq: 4, num: 7, data: prhost.Review{Threads: []*prhost.Thread{fresh}}})
-	a.handlePRReview(prReviewMsg{seq: 5, num: 8, data: prhost.Review{Threads: []*prhost.Thread{fresh}}})
+	fresh := &prhost.Thread{
+		ID:       "T",
+		Path:     "a.txt",
+		Lines:    prline.Line(prline.Head, 10),
+		Comments: []prhost.Comment{{Body: "old", Author: "", Created: time.Time{}}, {Body: "reply", Author: "", Created: time.Time{}}},
+		File:     false,
+		Resolved: false,
+		Outdated: false,
+		Pending:  false,
+	}
+	a.handlePRReview(prReviewMsg{
+		seq:  4,
+		num:  7,
+		data: prhost.Review{Threads: []*prhost.Thread{fresh}, Viewed: nil},
+		sync: prhost.Sync{
+			Known:      false,
+			Ahead:      0,
+			Behind:     0,
+			NotFetched: false,
+		},
+		err: nil,
+	})
+	a.handlePRReview(prReviewMsg{
+		seq:  5,
+		num:  8,
+		data: prhost.Review{Threads: []*prhost.Thread{fresh}, Viewed: nil},
+		sync: prhost.Sync{
+			Known:      false,
+			Ahead:      0,
+			Behind:     0,
+			NotFetched: false,
+		},
+		err: nil,
+	})
 	if len(a.Gd.Rv.Threads) != 0 {
 		t.Fatal("stale review load applied")
 	}
-	a.handlePRReview(prReviewMsg{seq: 5, num: 7, data: prhost.Review{Threads: []*prhost.Thread{fresh}}})
+	a.handlePRReview(prReviewMsg{
+		seq:  5,
+		num:  7,
+		data: prhost.Review{Threads: []*prhost.Thread{fresh}, Viewed: nil},
+		sync: prhost.Sync{
+			Known:      false,
+			Ahead:      0,
+			Behind:     0,
+			NotFetched: false,
+		},
+		err: nil,
+	})
 	if len(a.Gd.Rv.Threads) != 1 || a.Card == nil || a.Card.Thread != fresh {
 		t.Error("card not moved to the reloaded thread")
 	}
@@ -257,7 +493,28 @@ func TestInHunkAroundDeletion(t *testing.T) {
 	// base 1..10, buffer has line 5 deleted: the deletion sits between buffer
 	// lines 3 and 4 (0-based); 3 lines of context on each side make rows 1..6
 	// the hunk
-	dv := &DiffView{}
+	dv := &DiffView{
+		rev:      "",
+		path:     "",
+		old:      nil,
+		lexer:    nil,
+		Single:   false,
+		ver:      0,
+		split:    false,
+		marks:    0,
+		valid:    false,
+		Rows:     nil,
+		NewIdx:   nil,
+		OldIdx:   nil,
+		Changed:  nil,
+		oldSpans: nil,
+		newSpans: nil,
+		inline:   nil,
+		Hunks:    nil,
+		Left:     nil,
+		sub:      0,
+		subRow:   0,
+	}
 	for i := 1; i <= 10; i++ {
 		dv.old = append(dv.old, fmt.Sprint(i))
 	}
@@ -273,9 +530,24 @@ func TestInHunkAroundDeletion(t *testing.T) {
 
 func TestApplyEmptySuggestionDeletesLines(t *testing.T) {
 	a, file := prApp(t)
-	th := &prhost.Thread{ID: "T", Path: "a.txt", Lines: prline.Lines(prline.Head, 10, 11), Comments: []prhost.Comment{{Body: "```suggestion\n```"}}}
+	th := &prhost.Thread{
+		ID:       "T",
+		Path:     "a.txt",
+		Lines:    prline.Lines(prline.Head, 10, 11),
+		Comments: []prhost.Comment{{Body: "```suggestion\n```", Author: "", Created: time.Time{}}},
+		File:     false,
+		Resolved: false,
+		Outdated: false,
+		Pending:  false,
+	}
 	a.Gd.Rv.Threads = []*prhost.Thread{th}
-	a.Card = &PrCard{Thread: th, Path: "a.txt"}
+	a.Card = &PrCard{
+		Thread:    th,
+		Path:      "a.txt",
+		scroll:    0,
+		ByPointer: false,
+		At:        nil,
+	}
 	a.HandleKey(textKey("s"))
 	data, _ := os.ReadFile(file)
 	if !strings.Contains(string(data), "linei\nlinel\n") || strings.Contains(string(data), "changed") {
@@ -287,8 +559,23 @@ func TestApplyEmptySuggestionDeletesLines(t *testing.T) {
 	a.Gd.Pr.HeadRefOid = gitOut(t, a.Root, "rev-parse", "HEAD")
 	a.ApplyChanges(LoadChanges(a.Gd.Gen, a.Root, BasePR, a.Gd.Pr).(ChangesLoadedMsg))
 	n := len(a.CurText().Buf.Lines) // the empty line after the last newline counts
-	th2 := &prhost.Thread{ID: "U", Path: "a.txt", Lines: prline.Line(prline.Head, n-1), Comments: []prhost.Comment{{Body: "```suggestion\n```"}}}
-	a.Card = &PrCard{Thread: th2, Path: "a.txt"}
+	th2 := &prhost.Thread{
+		ID:       "U",
+		Path:     "a.txt",
+		Lines:    prline.Line(prline.Head, n-1),
+		Comments: []prhost.Comment{{Body: "```suggestion\n```", Author: "", Created: time.Time{}}},
+		File:     false,
+		Resolved: false,
+		Outdated: false,
+		Pending:  false,
+	}
+	a.Card = &PrCard{
+		Thread:    th2,
+		Path:      "a.txt",
+		scroll:    0,
+		ByPointer: false,
+		At:        nil,
+	}
 	a.HandleKey(textKey("s"))
 	data, _ = os.ReadFile(file)
 	if !strings.HasSuffix(string(data), "lines\n") {
@@ -298,10 +585,32 @@ func TestApplyEmptySuggestionDeletesLines(t *testing.T) {
 
 func TestEnterOnBaseSideThreadDoesNotMove(t *testing.T) {
 	a, _ := prApp(t)
-	th := &prhost.Thread{ID: "T", Path: "a.txt", Lines: prline.Line(prline.Base, 15), Comments: []prhost.Comment{{Body: "x"}}}
-	a.Card = &PrCard{Thread: th, Path: "a.txt"}
-	a.CurText().Buf.Cur = buffer.Pos{Row: 2}
-	a.HandleKey(input.Key{Code: input.KeyEnter})
+	th := &prhost.Thread{
+		ID:       "T",
+		Path:     "a.txt",
+		Lines:    prline.Line(prline.Base, 15),
+		Comments: []prhost.Comment{{Body: "x", Author: "", Created: time.Time{}}},
+		File:     false,
+		Resolved: false,
+		Outdated: false,
+		Pending:  false,
+	}
+	a.Card = &PrCard{
+		Thread:    th,
+		Path:      "a.txt",
+		scroll:    0,
+		ByPointer: false,
+		At:        nil,
+	}
+	a.CurText().Buf.Cur = buffer.Pos{Row: 2, Col: 0}
+	a.HandleKey(input.Key{
+		Code:        input.KeyEnter,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Text:        "",
+		Mod:         0,
+		Repeat:      false,
+	})
 	if a.CurText().Buf.Cur.Row != 2 {
 		t.Errorf("moved to %d", a.CurText().Buf.Cur.Row)
 	}
@@ -324,10 +633,21 @@ func TestSSHDetection(t *testing.T) {
 func TestCardOverlay(t *testing.T) {
 	a, _ := prApp(t)
 	th := &prhost.Thread{ID: "T", Path: "a.txt", Lines: prline.Line(prline.Head, 11), Comments: []prhost.Comment{
-		{Author: "r", Body: "one\n\ntwo\n\nthree\n\nfour"},
-		{Author: "me", Body: "reply"},
-	}}
-	a.Card = &PrCard{Thread: th, Path: "a.txt", scroll: 99}
+		{Author: "r", Body: "one\n\ntwo\n\nthree\n\nfour", Created: time.Time{}},
+		{Author: "me", Body: "reply", Created: time.Time{}},
+	},
+		File:     false,
+		Resolved: false,
+		Outdated: false,
+		Pending:  false,
+	}
+	a.Card = &PrCard{
+		Thread:    th,
+		Path:      "a.txt",
+		scroll:    99,
+		ByPointer: false,
+		At:        nil,
+	}
 	ov := a.CardOverlay(a.Card, 40, 4)
 	if ov.Kind != screen.OverlayReviewCard || ov.Compose != nil || ov.View == nil || ov.View.Rows != 4 || ov.View.Cols != 40 {
 		t.Fatalf("overlay = %+v", ov)

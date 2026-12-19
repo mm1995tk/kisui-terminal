@@ -56,12 +56,12 @@ func TestHitTestRegions(t *testing.T) {
 		region   input.Region
 		row, col int
 	}{
-		{"tree", 2, l.top + 3, input.RegionExplorer, 3, 2},
-		{"editor title", l.rightX + 1, l.top, input.RegionEditor, 0, 1},
-		{"editor text", l.rightX + 5, l.editY + 1, input.RegionEditor, l.editY - l.top + 1, 5},
-		{"terminal body", l.fullX + 3, l.panelY + 2, input.RegionTerminal, 0, 3},
-		{"separator", l.sideW, l.top + 1, input.RegionNone, 0, 0},
-		{"status line", 3, l.statusY, input.RegionNone, 0, 0},
+		{name: "tree", x: 2, y: l.top + 3, region: input.RegionExplorer, row: 3, col: 2},
+		{name: "editor title", x: l.rightX + 1, y: l.top, region: input.RegionEditor, row: 0, col: 1},
+		{name: "editor text", x: l.rightX + 5, y: l.editY + 1, region: input.RegionEditor, row: l.editY - l.top + 1, col: 5},
+		{name: "terminal body", x: l.fullX + 3, y: l.panelY + 2, region: input.RegionTerminal, row: 0, col: 3},
+		{name: "separator", x: l.sideW, y: l.top + 1, region: input.RegionNone, row: 0, col: 0},
+		{name: "status line", x: 3, y: l.statusY, region: input.RegionNone, row: 0, col: 0},
 	} {
 		r, row, col := a.hitTest(l, c.x, c.y)
 		if r != c.region || (r != input.RegionNone && (row != c.row || col != c.col)) {
@@ -75,19 +75,59 @@ func TestHitTestRegions(t *testing.T) {
 func TestMouseCaptureKeepsRegion(t *testing.T) {
 	a := newTestApp(t, "hello\n")
 	l := a.layout()
-	press := a.locate(l.rightX+2, l.editY, input.Mouse{Action: input.MousePress, Button: input.MouseLeft})
+	press := a.locate(l.rightX+2, l.editY, input.Mouse{
+		Action: input.MousePress,
+		Button: input.MouseLeft,
+		Region: 0,
+		Row:    0,
+		Col:    0,
+		Shift:  false,
+		Alt:    false,
+		Ctrl:   false,
+		Clicks: 0,
+	})
 	if press.Region != input.RegionEditor {
 		t.Fatalf("press: %+v", press)
 	}
-	drag := a.locate(1, l.top+5, input.Mouse{Action: input.MouseMotion, Button: input.MouseLeft})
+	drag := a.locate(1, l.top+5, input.Mouse{
+		Action: input.MouseMotion,
+		Button: input.MouseLeft,
+		Region: 0,
+		Row:    0,
+		Col:    0,
+		Shift:  false,
+		Alt:    false,
+		Ctrl:   false,
+		Clicks: 0,
+	})
 	if drag.Region != input.RegionEditor || drag.Col != 1-l.rightX {
 		t.Errorf("drag over the tree: %+v", drag)
 	}
-	rel := a.locate(1, l.top+5, input.Mouse{Action: input.MouseRelease, Button: input.MouseLeft})
+	rel := a.locate(1, l.top+5, input.Mouse{
+		Action: input.MouseRelease,
+		Button: input.MouseLeft,
+		Region: 0,
+		Row:    0,
+		Col:    0,
+		Shift:  false,
+		Alt:    false,
+		Ctrl:   false,
+		Clicks: 0,
+	})
 	if rel.Region != input.RegionEditor || a.ptr.capture != input.RegionNone {
 		t.Errorf("release: %+v, capture %v", rel, a.ptr.capture)
 	}
-	if m := a.locate(1, l.top+5, input.Mouse{Action: input.MouseMotion, Button: input.MouseNone}); m.Region != input.RegionExplorer {
+	if m := a.locate(1, l.top+5, input.Mouse{
+		Action: input.MouseMotion,
+		Button: input.MouseNone,
+		Region: 0,
+		Row:    0,
+		Col:    0,
+		Shift:  false,
+		Alt:    false,
+		Ctrl:   false,
+		Clicks: 0,
+	}); m.Region != input.RegionExplorer {
 		t.Errorf("motion with no button after the release: %+v", m)
 	}
 }
@@ -100,7 +140,17 @@ func TestHitTestOtherPane(t *testing.T) {
 		t.Errorf("other pane: %v (%d, %d)", r, row, col)
 	}
 	// A press there focuses the pane; the position inside it is kept.
-	a.Update(a.locate(l.otherX+3, l.editY+1, input.Mouse{Action: input.MousePress, Button: input.MouseLeft}))
+	a.Update(a.locate(l.otherX+3, l.editY+1, input.Mouse{
+		Action: input.MousePress,
+		Button: input.MouseLeft,
+		Region: 0,
+		Row:    0,
+		Col:    0,
+		Shift:  false,
+		Alt:    false,
+		Ctrl:   false,
+		Clicks: 0,
+	}))
 	if a.core.Panes.Pane == 1 || a.ptr.capture != input.RegionEditor {
 		t.Errorf("pane %d, capture %v", a.core.Panes.Pane, a.ptr.capture)
 	}
@@ -130,7 +180,17 @@ func TestScreenCellInvertsLocate(t *testing.T) {
 	l := a.layout()
 	for y := range a.h {
 		for x := range a.w {
-			m := a.locate(x, y, input.Mouse{Action: input.MouseMotion})
+			m := a.locate(x, y, input.Mouse{
+				Action: input.MouseMotion,
+				Region: 0,
+				Row:    0,
+				Col:    0,
+				Button: 0,
+				Shift:  false,
+				Alt:    false,
+				Ctrl:   false,
+				Clicks: 0,
+			})
 			if gx, gy := a.screenCell(l, m); gx != x || gy != y {
 				t.Fatalf("(%d,%d) -> %+v -> (%d,%d)", x, y, m, gx, gy)
 			}
@@ -165,8 +225,8 @@ func TestDoubleClickOutsideTextSelectsNothing(t *testing.T) {
 	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 	l := a.layout()
 	for _, c := range []struct{ x, y int }{
-		{l.rightX, l.editY}, // the gutter
-		{l.rightX + core.GutterWidth(a.core.CurText().Buf) + 1, l.editY + 5}, // below the last line
+		{x: l.rightX, y: l.editY}, // the gutter
+		{x: l.rightX + core.GutterWidth(a.core.CurText().Buf) + 1, y: l.editY + 5}, // below the last line
 	} {
 		for range 2 {
 			a.Update(tea.MouseClickMsg{X: c.x, Y: c.y, Button: tea.MouseLeft})

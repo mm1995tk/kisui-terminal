@@ -21,12 +21,25 @@ func TestChangesReportInGUI(t *testing.T) {
 	a, file := gitDiffApp(t)
 	a.SetTreeHidden(true)
 	a.SetChangesInGUI(true)
-	a.SetLayout(input.Layout{SideShown: true})
+	a.SetLayout(input.Layout{
+		SideShown:     true,
+		TermShown:     false,
+		ExplorerShare: 0,
+		ResizeMode:    false,
+		TermInPane:    false,
+	})
 	d, loading := a.ChangesReport()
 	if loading || d == nil || len(d.Files) != 2 {
 		t.Fatalf("report = %+v, %v", d, loading)
 	}
-	want := ctl.DiffFile{Path: file, Status: "modified", Added: 1, Deleted: 1}
+	want := ctl.DiffFile{
+		Path:    file,
+		Status:  "modified",
+		Added:   1,
+		Deleted: 1,
+		Viewed:  false,
+		Marks:   0,
+	}
 	if d.Files[0] != want {
 		t.Errorf("file 0 = %+v, want %+v", d.Files[0], want)
 	}
@@ -65,14 +78,28 @@ func TestCtlDiffOpensFileOfList(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	a.SetChangesInGUI(true)
 	other := filepath.Join(a.GitTopDir(), "new.txt")
-	if r := ctlCall(a, ctl.Request{Cmd: "diff", Path: other}); !r.OK {
+	if r := ctlCall(a, ctl.Request{
+		Cmd:   "diff",
+		Path:  other,
+		Op:    "",
+		Line:  "",
+		Text:  "",
+		Stops: nil,
+	}); !r.OK {
 		t.Fatalf("diff: %+v", r)
 	}
 	if a.CurText() == nil || a.CurText().Buf.Path != other || a.Focus != FocusEditor {
 		t.Errorf("cur = %v focus = %v", a.CurText(), a.Focus)
 	}
 	a.Gd.Files[0].Status = "deleted" // as if a.txt were gone
-	if r := ctlCall(a, ctl.Request{Cmd: "diff", Path: filepath.Join(a.GitTopDir(), "a.txt")}); !r.OK {
+	if r := ctlCall(a, ctl.Request{
+		Cmd:   "diff",
+		Path:  filepath.Join(a.GitTopDir(), "a.txt"),
+		Op:    "",
+		Line:  "",
+		Text:  "",
+		Stops: nil,
+	}); !r.OK {
 		t.Errorf("deleted: %+v", r)
 	}
 }

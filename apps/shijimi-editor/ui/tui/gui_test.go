@@ -23,13 +23,37 @@ func (f *fakeGUI) do(r ctl.PaneRequest) (ctl.PaneReply, error) {
 	f.ops = append(f.ops, r.Op+" "+r.ID)
 	switch r.Op {
 	case "split":
-		return ctl.PaneReply{OK: true, ID: "t9"}, nil
+		return ctl.PaneReply{
+			OK:    true,
+			ID:    "t9",
+			Error: "",
+			Alive: false,
+			Lines: nil,
+		}, nil
 	case "alive":
-		return ctl.PaneReply{OK: true, Alive: !f.dead}, nil
+		return ctl.PaneReply{
+			OK:    true,
+			Alive: !f.dead,
+			Error: "",
+			ID:    "",
+			Lines: nil,
+		}, nil
 	case "tail":
-		return ctl.PaneReply{OK: true, Lines: []string{"make: *** error"}}, nil
+		return ctl.PaneReply{
+			OK:    true,
+			Lines: []string{"make: *** error"},
+			Error: "",
+			ID:    "",
+			Alive: false,
+		}, nil
 	}
-	return ctl.PaneReply{OK: true}, nil
+	return ctl.PaneReply{
+		OK:    true,
+		Error: "",
+		ID:    "",
+		Alive: false,
+		Lines: nil,
+	}, nil
 }
 
 func (f *fakeGUI) count(op string) int {
@@ -47,7 +71,7 @@ func guiApp(t *testing.T, setting string) (*App, *fakeGUI) {
 	a := newTestApp(t, "hello")
 	tuicfg.Of(a.core.Cfg).Experimental.Multiplexer = true
 	tuicfg.Of(a.core.Cfg).Terminal.Multiplexer = setting
-	f := &fakeGUI{}
+	f := &fakeGUI{ops: nil, dead: false}
 	a.SetGUIPane(f.do)
 	return a, f
 }
@@ -56,7 +80,14 @@ func guiApp(t *testing.T, setting string) (*App, *fakeGUI) {
 func TestGUIPaneToggle(t *testing.T) {
 	a, f := guiApp(t, "auto")
 	a.mux.parents = fakeChain("shj", "zsh", "tmux: server", "systemd")
-	ctrlBacktick := input.Key{Code: '`', Mod: input.ModCtrl}
+	ctrlBacktick := input.Key{
+		Code:        '`',
+		Mod:         input.ModCtrl,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Text:        "",
+		Repeat:      false,
+	}
 	a.core.Focus = core.FocusEditor
 	a.Update(ctrlBacktick)
 	if a.areas.showTerm || a.term.cur() != nil || a.mux.b == nil || a.mux.b.name() != "gui" {
@@ -99,7 +130,7 @@ func TestGUIPaneAfterLayout(t *testing.T) {
 	if a.muxOn() {
 		t.Fatal("no multiplexer before the primary is announced")
 	}
-	f := &fakeGUI{}
+	f := &fakeGUI{ops: nil, dead: false}
 	a.SetGUIPane(f.do)
 	if !a.muxOn() || a.mux.b.name() != "gui" {
 		t.Fatal("the primary keeps the built-in terminal")
@@ -117,7 +148,7 @@ func TestGUIPaneAfterLayoutClearsReason(t *testing.T) {
 		if a.muxOn() || (a.core.Status.Msg.Key != "mux.unavailable" && a.core.Status.Msg.Key != "mux.unsupported") {
 			t.Fatalf("%s: expected a reason before the primary is announced: %v", s, a.core.Status.Msg)
 		}
-		a.SetGUIPane((&fakeGUI{}).do)
+		a.SetGUIPane((&fakeGUI{ops: nil, dead: false}).do)
 		if !a.muxOn() || a.mux.b.name() != "gui" || a.core.Status.Msg.Key != "" {
 			t.Fatalf("%s: the GUI with no stale reason expected: %v", s, a.core.Status.Msg)
 		}
@@ -162,14 +193,22 @@ func TestGUIPaneExperimentalOff(t *testing.T) {
 	if a.muxOn() || a.core.Status.Msg.Key != "mux.guioff.experimental" {
 		t.Fatalf("expected a reason: %v", a.core.Status.Msg)
 	}
-	a.core.Status.Msg = msg.Msg{}
+	a.core.Status.Msg = msg.Msg{Key: "", Args: nil}
 	if a.muxOn() || a.core.Status.Msg.Key != "" {
 		t.Fatal("told again")
 	}
 }
 
 func TestGUIPaneErrors(t *testing.T) {
-	g := &guiBackend{do: func(ctl.PaneRequest) (ctl.PaneReply, error) { return ctl.PaneReply{}, fmt.Errorf("boom") }}
+	g := &guiBackend{do: func(ctl.PaneRequest) (ctl.PaneReply, error) {
+		return ctl.PaneReply{
+			OK:    false,
+			Error: "",
+			ID:    "",
+			Alive: false,
+			Lines: nil,
+		}, fmt.Errorf("boom")
+	}}
 	if _, err := g.split("/", nil); err == nil {
 		t.Fatal("split error")
 	}
@@ -193,7 +232,13 @@ func TestGUIOpenMedia(t *testing.T) {
 	var fail error
 	a.SetGUIPane(func(r ctl.PaneRequest) (ctl.PaneReply, error) {
 		got = append(got, r)
-		return ctl.PaneReply{OK: fail == nil, ID: "x1"}, fail
+		return ctl.PaneReply{
+			OK:    fail == nil,
+			ID:    "x1",
+			Error: "",
+			Alive: false,
+			Lines: nil,
+		}, fail
 	})
 	n := len(a.core.Tabs)
 	if !a.core.OpenFile(mp4) || len(a.core.Tabs) != n {
@@ -232,7 +277,13 @@ func TestGUIOpenURL(t *testing.T) {
 	var fail error
 	a.SetGUIPane(func(r ctl.PaneRequest) (ctl.PaneReply, error) {
 		got = append(got, r)
-		return ctl.PaneReply{OK: fail == nil, ID: "x1"}, fail
+		return ctl.PaneReply{
+			OK:    fail == nil,
+			ID:    "x1",
+			Error: "",
+			Alive: false,
+			Lines: nil,
+		}, fail
 	})
 	old := core.OpenExternal
 	core.OpenExternal = func(string) error { t.Fatal("the opener must not run in the GUI"); return nil }

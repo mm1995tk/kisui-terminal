@@ -7,6 +7,7 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/lsp"
+	"github.com/mm1995tk/shijimi-editor/core/msg"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
 
@@ -55,7 +56,22 @@ func BuildTextPane(t *Tab, w, h int, o PaneOpts) screen.Pane {
 
 // noteLine is the note row of a mark (shj mark) on line row.
 func noteLine(row int, note string) screen.Line {
-	return screen.Line{No: row, Note: note}
+	return screen.Line{
+		No:     row,
+		Note:   note,
+		Spans:  nil,
+		Marks:  nil,
+		Diag:   nil,
+		Guides: nil,
+		Blank:  false,
+		Words:  nil,
+		Indent: 0,
+		Band:   "",
+		Dim:    false,
+		Rule:   false,
+		Point:  false,
+		Head:   nil,
+	}
 }
 
 // guideUnit is the step of the indent guides of b (1 when there are none).
@@ -74,14 +90,30 @@ func textPaneHead(t *Tab, w, h int, o PaneOpts) screen.Pane {
 		ID:   t.Path(),
 		Kind: screen.KindText,
 		Title: screen.Title{
-			Text:  t.Title(),
-			Dirty: t.dirty(),
+			Text:     t.Title(),
+			Dirty:    t.dirty(),
+			ReadOnly: false,
+			Peer:     "",
+			Copy:     false,
+			Copied:   false,
+			Added:    0,
+			Deleted:  0,
+			Note:     msg.Msg{Key: "", Args: nil},
+			NoteWarn: false,
 		},
 		Viewport: screen.Viewport{
 			Top: b.ScrollRow, Rows: h, Cols: max(0, w-GutterWidth(b)),
 			Left: b.ScrollCol, Total: len(b.Lines),
 		},
-		CurLine: b.Cur.Row,
+		CurLine:    b.Cur.Row,
+		Lines:      nil,
+		Cursors:    nil,
+		Selections: nil,
+		Image:      nil,
+		Caption:    msg.Msg{Key: "", Args: nil},
+		Diff:       nil,
+		Preview:    nil,
+		Dim:        false,
 	}
 	if o.title != nil {
 		p.Title = *o.title
@@ -132,7 +164,22 @@ func textLine(b *buffer.Buffer, colors [][]string, row int, o PaneOpts, unit int
 // when o asks for them. Every line of source in an editor pane is made by it:
 // a line of a tab, and either side of a diff.
 func sourceLine(n int, line func(int) []rune, lc []string, row int, o PaneOpts, unit int) screen.Line {
-	ln := screen.Line{No: row, Spans: spansOf(line(row), lc)}
+	ln := screen.Line{
+		No:     row,
+		Spans:  spansOf(line(row), lc),
+		Marks:  nil,
+		Diag:   nil,
+		Guides: nil,
+		Blank:  false,
+		Words:  nil,
+		Indent: 0,
+		Band:   "",
+		Dim:    false,
+		Rule:   false,
+		Point:  false,
+		Note:   "",
+		Head:   nil,
+	}
 	if o.IndentGuides {
 		ln.Indent = guideWidthOf(n, line, row)
 		ln.Guides = guideCols(ln.Indent, unit)
@@ -158,7 +205,16 @@ func spansOf(line []rune, lc []string) []screen.Span {
 		if i < len(line) && styleAt(lc, i) == styleAt(lc, start) {
 			continue
 		}
-		spans = append(spans, screen.Span{Text: string(line[start:i]), Style: styleAt(lc, start)})
+		spans = append(spans, screen.Span{
+			Text:      string(line[start:i]),
+			Style:     styleAt(lc, start),
+			Bg:        "",
+			Bold:      false,
+			Italic:    false,
+			Underline: false,
+			Strike:    false,
+			Link:      "",
+		})
 		start = i
 	}
 	return spans

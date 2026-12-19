@@ -8,10 +8,10 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/config"
 )
 
-var nightly = config.Options{DirSuffix: "-nightly", Sections: []config.Section{Section(true)}}
+var nightly = config.Options{DirSuffix: "-nightly", Sections: []config.Section{Section(true)}, NoProject: false}
 
 func opts(experimental bool) config.Options {
-	return config.Options{Sections: []config.Section{Section(experimental)}}
+	return config.Options{Sections: []config.Section{Section(experimental)}, DirSuffix: "", NoProject: false}
 }
 
 // load is config.Load for a configuration that must be valid.

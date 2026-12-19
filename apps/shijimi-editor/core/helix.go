@@ -303,7 +303,12 @@ func (a *Core) handleInsertKey(msg input.Key) []Effect {
 	cmd := a.insertKey(msg)
 	if a.Helix.dot.rec != nil && !a.Helix.dot.replaying {
 		if a.Helix.Mode == ModeInsert {
-			a.Helix.dot.rec.steps = append(a.Helix.dot.rec.steps, insertStep{key: msg})
+			a.Helix.dot.rec.steps = append(a.Helix.dot.rec.steps, insertStep{
+				key:        msg,
+				completion: false,
+				text:       "",
+				back:       0,
+			})
 		} else {
 			a.Helix.dot.last, a.Helix.dot.rec = a.Helix.dot.rec, nil // left insert mode: the record is complete
 		}
@@ -363,13 +368,13 @@ func (a *Core) paste(b *buffer.Buffer, text string, after bool) {
 				row = e.Row - 1
 			}
 			if row+1 < len(b.Lines) {
-				at = buffer.Pos{Row: row + 1}
+				at = buffer.Pos{Row: row + 1, Col: 0}
 			} else {
 				at = buffer.Pos{Row: row, Col: len(b.Lines[row])}
 				text = "\n" + body
 			}
 		} else {
-			at = buffer.Pos{Row: s.Row}
+			at = buffer.Pos{Row: s.Row, Col: 0}
 		}
 	} else if after {
 		at = e
@@ -399,7 +404,7 @@ func (a *Core) indentLines(b *buffer.Buffer, in bool) func() {
 		var edits []buffer.Edit
 		for r := s.Row; r <= e.Row; r++ {
 			if len(b.Lines[r]) > 0 {
-				edits = append(edits, buffer.Edit{Start: buffer.Pos{Row: r}, End: buffer.Pos{Row: r}, Text: unit})
+				edits = append(edits, buffer.Edit{Start: buffer.Pos{Row: r, Col: 0}, End: buffer.Pos{Row: r, Col: 0}, Text: unit})
 			}
 		}
 		anchor, cur := b.Anchor, b.Cur
@@ -480,7 +485,12 @@ func (a *Core) BufferPicker() []Effect {
 		if t.dirty() {
 			label += " ●"
 		}
-		items[i] = PaletteItem{Label: msg.S(label), Detail: msg.S(cells.Visible(a.Rel(t.Path())))}
+		items[i] = PaletteItem{
+			Label:   msg.S(label),
+			Detail:  msg.S(cells.Visible(a.Rel(t.Path()))),
+			matched: nil,
+			index:   0,
+		}
 	}
 	return a.Pal.Pick(msg.T("helix.buffers"), items, func(i int) []Effect {
 		a.pushJump()

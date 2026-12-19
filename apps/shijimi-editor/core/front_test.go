@@ -80,7 +80,14 @@ func (f *testFront) rightW() int {
 
 // sizes is what the UI would hand the core: the sizes of the plain layout.
 func (f *testFront) sizes() input.Sizes {
-	return input.Sizes{ScreenW: f.w, ScreenH: f.h, EditRows: f.editRows(), EditorCols: f.rightW(), TextCols: f.rightW()}
+	return input.Sizes{
+		ScreenW:      f.w,
+		ScreenH:      f.h,
+		EditRows:     f.editRows(),
+		EditorCols:   f.rightW(),
+		TextCols:     f.rightW(),
+		DiffBaseCols: 0,
+	}
 }
 
 // push hands the core the layout and, once there is a screen, the sizes now.
@@ -88,7 +95,13 @@ func (f *testFront) push() {
 	if f.c == nil {
 		return
 	}
-	f.c.SetLayout(input.Layout{SideShown: f.side, TermShown: f.term, ResizeMode: f.resize, TermInPane: f.inPane})
+	f.c.SetLayout(input.Layout{
+		SideShown:     f.side,
+		TermShown:     f.term,
+		ResizeMode:    f.resize,
+		TermInPane:    f.inPane,
+		ExplorerShare: 0,
+	})
 	if f.w > 0 {
 		f.c.SetSizes(f.sizes())
 	}
@@ -120,7 +133,26 @@ func (f *testFront) editRows() int {
 // newTestCore is a Core rooted at dir, drawn by a testFront of w x h cells.
 func newTestCore(t testing.TB, dir, file string, w, h int) (*Core, *testFront) {
 	t.Helper()
-	f := &testFront{w: w, h: h, side: true}
+	f := &testFront{
+		w:           w,
+		h:           h,
+		side:        true,
+		c:           nil,
+		term:        false,
+		resize:      false,
+		clip:        "",
+		selCopied:   0,
+		urls:        nil,
+		exited:      false,
+		termKeys:    nil,
+		termRuns:    nil,
+		termPasted:  nil,
+		termFocused: false,
+		termClosed:  false,
+		termToggled: 0,
+		inPane:      false,
+		termShows:   "",
+	}
 	c, _ := New(f, dir, file, testBuild())
 	f.c = c
 	f.push()
@@ -130,7 +162,26 @@ func newTestCore(t testing.TB, dir, file string, w, h int) (*Core, *testFront) {
 // newCoreAt is a Core rooted at dir, as New makes it, on a screen of no size
 // until a test sets one (resized).
 func newCoreAt(dir, file string) *Core {
-	f := &testFront{side: true}
+	f := &testFront{
+		side:        true,
+		c:           nil,
+		w:           0,
+		h:           0,
+		term:        false,
+		resize:      false,
+		clip:        "",
+		selCopied:   0,
+		urls:        nil,
+		exited:      false,
+		termKeys:    nil,
+		termRuns:    nil,
+		termPasted:  nil,
+		termFocused: false,
+		termClosed:  false,
+		termToggled: 0,
+		inPane:      false,
+		termShows:   "",
+	}
 	c, _ := New(f, dir, file, testBuild())
 	f.c = c
 	f.push()
@@ -139,7 +190,26 @@ func newCoreAt(dir, file string) *Core {
 
 // newSingleCore is NewSingle's Core.
 func newSingleCore(file string) (*Core, error) {
-	f := &testFront{}
+	f := &testFront{
+		c:           nil,
+		w:           0,
+		h:           0,
+		side:        false,
+		term:        false,
+		resize:      false,
+		clip:        "",
+		selCopied:   0,
+		urls:        nil,
+		exited:      false,
+		termKeys:    nil,
+		termRuns:    nil,
+		termPasted:  nil,
+		termFocused: false,
+		termClosed:  false,
+		termToggled: 0,
+		inPane:      false,
+		termShows:   "",
+	}
 	c, err := NewSingle(f, file, testBuild())
 	if c != nil {
 		f.c = c
@@ -149,7 +219,10 @@ func newSingleCore(file string) (*Core, error) {
 
 // testBuild is the Build of a UI that reads the settings the TUI and the GUI share.
 func testBuild() Build {
-	return Build{}
+	return Build{
+		Config:  config.Options{DirSuffix: "", Sections: nil, NoProject: false},
+		Version: "",
+	}
 }
 
 // tt is m as the test front end shows it (the key and values, not words in a

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/prhost"
@@ -38,14 +39,14 @@ func TestRowLines(t *testing.T) {
 		left  bool
 		lines []prline.Range
 	}{
-		{dv.NewIdx[8], false, []prline.Range{head(9)}}, // lineg: head line 9, base line 7
-		{dv.NewIdx[8], true, []prline.Range{base(7)}},
-		{dv.OldIdx[9], true, []prline.Range{base(10)}}, // linej, changed
-		{dv.OldIdx[9], false, []prline.Range{head(12)}},
-		{dv.NewIdx[4], false, []prline.Range{head(5)}}, // new1: the base has no line there
-		{dv.NewIdx[4], true, nil},
-		{-1, false, nil},
-		{len(dv.Rows), true, nil},
+		{row: dv.NewIdx[8], left: false, lines: []prline.Range{head(9)}}, // lineg: head line 9, base line 7
+		{row: dv.NewIdx[8], left: true, lines: []prline.Range{base(7)}},
+		{row: dv.OldIdx[9], left: true, lines: []prline.Range{base(10)}}, // linej, changed
+		{row: dv.OldIdx[9], left: false, lines: []prline.Range{head(12)}},
+		{row: dv.NewIdx[4], left: false, lines: []prline.Range{head(5)}}, // new1: the base has no line there
+		{row: dv.NewIdx[4], left: true, lines: nil},
+		{row: -1, left: false, lines: nil},
+		{row: len(dv.Rows), left: true, lines: nil},
 	} {
 		if got := dv.RowLines(c.row, c.left); !slices.Equal(got, c.lines) {
 			t.Errorf("side by side, row %d, left=%v: %v, want %v", c.row, c.left, got, c.lines)
@@ -59,10 +60,10 @@ func TestRowLines(t *testing.T) {
 		left  bool
 		lines []prline.Range
 	}{
-		{dv.OldIdx[9], false, []prline.Range{base(10)}},
-		{dv.NewIdx[11], false, []prline.Range{head(12)}},
-		{dv.NewIdx[8], false, []prline.Range{head(9), base(7)}},
-		{dv.NewIdx[8], true, nil}, // there is no pane of the base
+		{row: dv.OldIdx[9], left: false, lines: []prline.Range{base(10)}},
+		{row: dv.NewIdx[11], left: false, lines: []prline.Range{head(12)}},
+		{row: dv.NewIdx[8], left: false, lines: []prline.Range{head(9), base(7)}},
+		{row: dv.NewIdx[8], left: true, lines: nil}, // there is no pane of the base
 	} {
 		if got := dv.RowLines(c.row, c.left); !slices.Equal(got, c.lines) {
 			t.Errorf("unified, row %d, left=%v: %v, want %v", c.row, c.left, got, c.lines)
@@ -98,16 +99,55 @@ func TestInHunkOfTheBase(t *testing.T) {
 // the same number.
 func TestCardOverlayOfBaseThread(t *testing.T) {
 	a, tb, _ := prSidesApp(t, true)
-	del := &prhost.Thread{ID: "L10", Path: "a.txt", Lines: prline.Line(prline.Base, 10), Comments: []prhost.Comment{{Body: "x"}}}
-	same := &prhost.Thread{ID: "L7", Path: "a.txt", Lines: prline.Lines(prline.Base, 6, 7), Comments: []prhost.Comment{{Body: "x"}}}
+	del := &prhost.Thread{
+		ID:       "L10",
+		Path:     "a.txt",
+		Lines:    prline.Line(prline.Base, 10),
+		Comments: []prhost.Comment{{Body: "x", Author: "", Created: time.Time{}}},
+		File:     false,
+		Resolved: false,
+		Outdated: false,
+		Pending:  false,
+	}
+	same := &prhost.Thread{
+		ID:       "L7",
+		Path:     "a.txt",
+		Lines:    prline.Lines(prline.Base, 6, 7),
+		Comments: []prhost.Comment{{Body: "x", Author: "", Created: time.Time{}}},
+		File:     false,
+		Resolved: false,
+		Outdated: false,
+		Pending:  false,
+	}
 	at := func(th *prhost.Thread) string {
-		ov := a.CardOverlay(&PrCard{Thread: th, Path: "a.txt"}, 40, 4)
+		ov := a.CardOverlay(&PrCard{
+			Thread:    th,
+			Path:      "a.txt",
+			scroll:    0,
+			ByPointer: false,
+			At:        nil,
+		}, 40, 4)
 		if ov.At == nil {
 			return ov.Pane + " -"
 		}
 		return fmt.Sprintf("%s %d", ov.Pane, ov.At.Line)
 	}
-	file, base := tb.Path(), a.BuildDiffPanes(tb, a.DiffFor(tb), DiffGeom{H: 10, LeftW: 40, RightW: 40}, PaneOpts{})[0].ID
+	file, base := tb.Path(), a.BuildDiffPanes(tb, a.DiffFor(tb), DiffGeom{
+		H:      10,
+		LeftW:  40,
+		RightW: 40,
+		Top:    0,
+		RightX: 0,
+		BarX:   0,
+	}, PaneOpts{
+		cursorAt:     buffer.Pos{Row: 0, Col: 0},
+		extras:       nil,
+		IndentGuides: false,
+		title:        nil,
+		diags:        nil,
+		point:        nil,
+		marks:        nil,
+	})[0].ID
 	if base == file {
 		t.Fatalf("the pane of the base has the ID of the file's: %q", base)
 	}
@@ -133,13 +173,40 @@ func TestCardOverlayOfBaseThread(t *testing.T) {
 // thread on line 10 of the base does not take line 10 of the file.
 func TestSuggestFromOnlyTheHead(t *testing.T) {
 	a, _, _ := prSidesApp(t, true)
-	if got := a.suggestFrom("a.txt", &prhost.Thread{Path: "a.txt", Lines: prline.Lines(prline.Head, 9, 10)}); !slices.Equal(got, []string{"lineg", "lineh"}) {
+	if got := a.suggestFrom("a.txt", &prhost.Thread{
+		Path:     "a.txt",
+		Lines:    prline.Lines(prline.Head, 9, 10),
+		ID:       "",
+		File:     false,
+		Resolved: false,
+		Outdated: false,
+		Pending:  false,
+		Comments: nil,
+	}); !slices.Equal(got, []string{"lineg", "lineh"}) {
 		t.Errorf("head lines 9-10: %q", got)
 	}
-	if got := a.suggestFrom("a.txt", &prhost.Thread{Path: "a.txt", Lines: prline.Lines(prline.Base, 9, 10)}); got != nil {
+	if got := a.suggestFrom("a.txt", &prhost.Thread{
+		Path:     "a.txt",
+		Lines:    prline.Lines(prline.Base, 9, 10),
+		ID:       "",
+		File:     false,
+		Resolved: false,
+		Outdated: false,
+		Pending:  false,
+		Comments: nil,
+	}); got != nil {
 		t.Errorf("base lines 9-10 gave the lines %q of the file", got)
 	}
-	if suggestion(&prhost.Thread{Lines: prline.Line(prline.Base, 1), Comments: []prhost.Comment{{Body: "```suggestion\nx\n```"}}}) != nil {
+	if suggestion(&prhost.Thread{
+		Lines:    prline.Line(prline.Base, 1),
+		Comments: []prhost.Comment{{Body: "```suggestion\nx\n```", Author: "", Created: time.Time{}}},
+		ID:       "",
+		Path:     "",
+		File:     false,
+		Resolved: false,
+		Outdated: false,
+		Pending:  false,
+	}) != nil {
 		t.Error("a suggestion on a line of the base can be applied")
 	}
 }
@@ -150,7 +217,7 @@ func TestSuggestFromOnlyTheHead(t *testing.T) {
 func TestSuggestFromTheShownHead(t *testing.T) {
 	a, file := prApp(t)
 	b := a.CurText().Buf
-	b.InsertAt(buffer.Pos{}, "local1\nlocal2\n")
+	b.InsertAt(buffer.Pos{Row: 0, Col: 0}, "local1\nlocal2\n")
 	if err := b.Save(); err != nil {
 		t.Fatal(err)
 	}
@@ -160,7 +227,7 @@ func TestSuggestFromTheShownHead(t *testing.T) {
 	if !shown.ReadOnlyShown() || a.curTab().Path() != file {
 		t.Fatal("the HEAD view is not shown")
 	}
-	shown.Buf.Cur = buffer.Pos{Row: 9}
+	shown.Buf.Cur = buffer.Pos{Row: 9, Col: 0}
 	a.ReviewKey("c")
 	if a.Composer == nil {
 		t.Fatalf("no comment editor: %q", tt(a.Status.Msg))
@@ -169,7 +236,16 @@ func TestSuggestFromTheShownHead(t *testing.T) {
 		t.Errorf("a new comment on line 10 of HEAD starts from %q", got)
 	}
 	// editing a comment of a card goes the same way
-	if got := a.suggestFrom("a.txt", &prhost.Thread{Path: "a.txt", Lines: prline.Lines(prline.Head, 10, 11)}); !slices.Equal(got, []string{"changed", "linek"}) {
+	if got := a.suggestFrom("a.txt", &prhost.Thread{
+		Path:     "a.txt",
+		Lines:    prline.Lines(prline.Head, 10, 11),
+		ID:       "",
+		File:     false,
+		Resolved: false,
+		Outdated: false,
+		Pending:  false,
+		Comments: nil,
+	}); !slices.Equal(got, []string{"changed", "linek"}) {
 		t.Errorf("a thread on lines 10-11 of HEAD starts from %q", got)
 	}
 }

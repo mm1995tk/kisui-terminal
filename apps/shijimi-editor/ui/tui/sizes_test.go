@@ -30,7 +30,14 @@ func TestSizesFollowMessages(t *testing.T) {
 	if a.core.EditorCols() == cols {
 		t.Fatal("the editor area did not change width with the sidebar")
 	}
-	a.Update(input.Key{Code: '`', Mod: input.ModCtrl}) // the terminal panel
+	a.Update(input.Key{
+		Code:        '`',
+		Mod:         input.ModCtrl,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Text:        "",
+		Repeat:      false,
+	}) // the terminal panel
 	same("after the terminal toggled")
 	if a.core.EditRows() >= rows {
 		t.Fatalf("the terminal panel left %d rows of %d", a.core.EditRows(), rows)

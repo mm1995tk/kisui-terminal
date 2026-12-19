@@ -32,7 +32,7 @@ func setup(t *testing.T) (root, userDir string, write func(name, content string)
 
 func problems(t *testing.T, root string) []Problem {
 	t.Helper()
-	_, err := Load(root, Options{})
+	_, err := Load(root, Options{DirSuffix: "", Sections: nil, NoProject: false})
 	if err == nil {
 		t.Fatal("Load returned no error")
 	}
@@ -62,7 +62,7 @@ func TestUnknownKey(t *testing.T) {
 	root, _, write := setup(t)
 	path := write("config.toml", "theme = \"x\"\n\n[editor]\nwatch-files = true\nline-numbers = \"relative\"\n\n[editr]\na = 1\n")
 	// an unknown key is a warning: Load goes on, and the known keys are read
-	c, err := Load(root, Options{})
+	c, err := Load(root, Options{DirSuffix: "", Sections: nil, NoProject: false})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,7 +82,7 @@ func TestUnknownKey(t *testing.T) {
 func TestUnknownKeyBesideMistake(t *testing.T) {
 	root, _, write := setup(t)
 	write("config.toml", "theme = 1\nbogus = 2\n")
-	c, err := Load(root, Options{})
+	c, err := Load(root, Options{DirSuffix: "", Sections: nil, NoProject: false})
 	var ce *Error
 	if !errors.As(err, &ce) || len(ce.Problems) != 1 || ce.Problems[0].Key != "theme" {
 		t.Fatalf("err = %v", err)
@@ -110,9 +110,9 @@ exclude = ["a", 2]
 		line int
 		key  string
 	}{
-		{3, "editor.watch-files"},
-		{7, "editor.auto-save.after-delay.timeout"},
-		{10, "search.exclude[1]"},
+		{line: 3, key: "editor.watch-files"},
+		{line: 7, key: "editor.auto-save.after-delay.timeout"},
+		{line: 10, key: "search.exclude[1]"},
 	}
 	// problems come in the order of the schema walk: sorted by key within a table
 	got := map[string]int{}
@@ -136,7 +136,7 @@ func TestWrongValues(t *testing.T) {
 		"keys not string": "[keys.normal.g]\na = \"no_op\"\n",
 	} {
 		write("config.toml", c)
-		if _, err := Load(root, Options{}); err == nil {
+		if _, err := Load(root, Options{DirSuffix: "", Sections: nil, NoProject: false}); err == nil {
 			t.Errorf("%s: no error", name)
 		}
 	}
@@ -208,7 +208,7 @@ func TestProjectFileIsChecked(t *testing.T) {
 
 func TestValidConfigHasNoError(t *testing.T) {
 	root, _, _ := setup(t)
-	if _, err := Load(root, Options{}); err != nil {
+	if _, err := Load(root, Options{DirSuffix: "", Sections: nil, NoProject: false}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -218,7 +218,7 @@ func TestValidConfigHasNoError(t *testing.T) {
 func TestReasonIsAMsg(t *testing.T) {
 	root, _, write := setup(t)
 	write("config.toml", "[editor]\nwatch-files = \"yes\"\n")
-	_, err := Load(root, Options{})
+	_, err := Load(root, Options{DirSuffix: "", Sections: nil, NoProject: false})
 	ce, ok := err.(*Error)
 	if !ok || len(ce.Problems) != 1 {
 		t.Fatalf("err = %v", err)
@@ -233,7 +233,7 @@ func TestLanguageNameIsRequired(t *testing.T) {
 	root, _, write := setup(t)
 	for _, c := range []string{"[[language]]\nfile-types = [\"x\"]\n", "[[language]]\nname = \"\"\n"} {
 		write("languages.toml", c)
-		if _, err := Load(root, Options{}); err == nil {
+		if _, err := Load(root, Options{DirSuffix: "", Sections: nil, NoProject: false}); err == nil {
 			t.Errorf("no error for %q", c)
 		}
 	}
@@ -245,7 +245,7 @@ func TestLanguageNameIsRequired(t *testing.T) {
 func TestKisuiTerminalKeysAreUnknownKeys(t *testing.T) {
 	root, _, write := setup(t)
 	path := write("config.toml", "theme = \"x\"\n\n[server]\nidle_stop_days = 3\n\n[[gui.machines]]\nssh = \"dev\"\n")
-	c, err := Load(root, Options{})
+	c, err := Load(root, Options{DirSuffix: "", Sections: nil, NoProject: false})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -269,7 +269,7 @@ func TestKisuiTerminalKeysAreUnknownKeys(t *testing.T) {
 func TestRemovedKeymapIsAWarning(t *testing.T) {
 	root, _, write := setup(t)
 	path := write("config.toml", "keymap = \"vscode\"\n\n[editor]\nkeymap = \"vscode\"\nwatch-files = false\n")
-	c, err := Load(root, Options{})
+	c, err := Load(root, Options{DirSuffix: "", Sections: nil, NoProject: false})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -293,7 +293,7 @@ func TestRemovedKeymapIsAWarning(t *testing.T) {
 func TestRemovedBrowserTableIsAWarning(t *testing.T) {
 	root, _, write := setup(t)
 	write("config.toml", "[browser]\nlisten-host = \"0.0.0.0\"\n")
-	c, err := Load(root, Options{})
+	c, err := Load(root, Options{DirSuffix: "", Sections: nil, NoProject: false})
 	if err != nil {
 		t.Fatal(err)
 	}

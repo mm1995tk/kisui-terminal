@@ -62,7 +62,13 @@ const (
 // is (with its reason and what waits for it): one question at a time.
 func (a *Core) askTrust(reason trustReason) {
 	if a.Trust.Ask == nil {
-		a.Trust.Ask = &TrustAsk{reason: reason}
+		a.Trust.Ask = &TrustAsk{
+			reason:   reason,
+			Sel:      0,
+			then:     nil,
+			declined: nil,
+			prSeq:    0,
+		}
 	}
 }
 
@@ -142,7 +148,7 @@ func (a *Core) answerTrust(choice int) []Effect {
 	a.Trust.Restricted = false
 	a.Trust.prFetchDeclined = false
 	trust.Restrict(a.Root, trust.Off)
-	a.Status.Msg, a.Status.Err = msg.Msg{}, false
+	a.Status.Msg, a.Status.Err = msg.Msg{Key: "", Args: nil}, false
 	effects := a.ExecCommand("config-reload")
 	// the mistake in the project's settings, if any, stays on the status line
 	reloadMsg, reloadErr := a.Status.Msg, a.Status.Err
@@ -177,9 +183,48 @@ func (a *Core) answerTrust(choice int) []Effect {
 func (a *Core) TrustOverlay() screen.Overlay {
 	line := func(m msg.Msg, dim bool) screen.Line {
 		if m.IsZero() {
-			return screen.Line{}
+			return screen.Line{
+				No:     0,
+				Spans:  nil,
+				Marks:  nil,
+				Diag:   nil,
+				Guides: nil,
+				Blank:  false,
+				Words:  nil,
+				Indent: 0,
+				Band:   "",
+				Dim:    false,
+				Rule:   false,
+				Point:  false,
+				Note:   "",
+				Head:   nil,
+			}
 		}
-		return screen.Line{Spans: []screen.Span{{Text: a.text(m)}}, Dim: dim}
+		return screen.Line{
+			Spans: []screen.Span{{
+				Text:      a.text(m),
+				Style:     "",
+				Bg:        "",
+				Bold:      false,
+				Italic:    false,
+				Underline: false,
+				Strike:    false,
+				Link:      "",
+			}},
+			Dim:    dim,
+			No:     0,
+			Marks:  nil,
+			Diag:   nil,
+			Guides: nil,
+			Blank:  false,
+			Words:  nil,
+			Indent: 0,
+			Band:   "",
+			Rule:   false,
+			Point:  false,
+			Note:   "",
+			Head:   nil,
+		}
 	}
 	ov := screen.Overlay{
 		Kind:  screen.OverlayTrust,
@@ -187,18 +232,44 @@ func (a *Core) TrustOverlay() screen.Overlay {
 		Lines: []screen.Line{
 			// the path is drawn as it is, its control characters as signs
 			line(msg.S(cells.Visible(a.Root)), true),
-			line(msg.Msg{}, false),
+			line(msg.Msg{Key: "", Args: nil}, false),
 			line(msg.T("trust.uses"), false),
 			line(msg.T("trust.uses.project"), false),
 			line(msg.T("trust.uses.git"), false),
 			line(msg.T("trust.uses.commands"), false),
 		},
 		Items: []screen.Item{
-			{Label: msg.T("trust.choice.this")},
-			{Label: msg.T("trust.choice.parent", cells.Visible(filepath.Dir(a.Root)))},
-			{Label: msg.T("trust.choice.not")},
+			{
+				Label:   msg.T("trust.choice.this"),
+				Detail:  msg.Msg{Key: "", Args: nil},
+				Kind:    msg.Msg{Key: "", Args: nil},
+				Matched: nil,
+				Group:   false,
+			},
+			{
+				Label:   msg.T("trust.choice.parent", cells.Visible(filepath.Dir(a.Root))),
+				Detail:  msg.Msg{Key: "", Args: nil},
+				Kind:    msg.Msg{Key: "", Args: nil},
+				Matched: nil,
+				Group:   false,
+			},
+			{
+				Label:   msg.T("trust.choice.not"),
+				Detail:  msg.Msg{Key: "", Args: nil},
+				Kind:    msg.Msg{Key: "", Args: nil},
+				Matched: nil,
+				Group:   false,
+			},
 		},
-		Hint: msg.T("trust.hint"),
+		Hint:      msg.T("trust.hint"),
+		Pane:      "",
+		At:        nil,
+		Active:    0,
+		Field:     nil,
+		View:      nil,
+		CopyLabel: msg.Msg{Key: "", Args: nil},
+		Images:    nil,
+		Compose:   nil,
 	}
 	if q := a.Trust.Ask; q != nil && q.reason == trustOnPR {
 		ov.Lines = append(ov.Lines, line(msg.T("trust.pr.fetch"), false), line(msg.T("trust.pr.declined"), false))

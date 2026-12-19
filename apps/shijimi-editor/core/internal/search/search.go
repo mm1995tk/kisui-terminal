@@ -121,7 +121,15 @@ func wordBounded(line string, start, end int) bool {
 // planHit finds the occurrences in one line and computes their replacements;
 // ok is false when the line does not match.
 func planHit(re *regexp.Regexp, o Opts, line string) (h *Hit, ok bool) {
-	h = &Hit{Line: line}
+	h = &Hit{
+		Line:  line,
+		Path:  "",
+		Row:   0,
+		Spans: nil,
+		Repls: nil,
+		New:   "",
+		Skip:  false,
+	}
 	var sb strings.Builder
 	last := 0
 	for _, loc := range re.FindAllStringSubmatchIndex(line, -1) {

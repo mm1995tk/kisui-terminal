@@ -111,7 +111,24 @@ type Doc struct {
 
 // New returns an empty, unnamed buffer.
 func New() *Buffer {
-	d := &Doc{Lines: [][]rune{{}}}
+	d := &Doc{
+		Lines:      [][]rune{{}},
+		Path:       "",
+		Dirty:      false,
+		ReadOnly:   false,
+		Refused:    false,
+		Version:    0,
+		UseTabs:    false,
+		indentUnit: "",
+		crlf:       false,
+		stamp:      diskStamp{mod: time.Time{}, size: 0, exists: false},
+		undo:       nil,
+		redo:       nil,
+		lastEdit:   0,
+		views:      nil,
+		pool:       nil,
+		key:        "",
+	}
 	return d.NewView()
 }
 
@@ -119,7 +136,24 @@ func New() *Buffer {
 // name and its syntax) but not bound to the file: it is never saved or
 // reloaded.
 func NewReadOnly(path, text string) *Buffer {
-	d := &Doc{Path: path, Lines: splitLines([]rune(strings.ReplaceAll(text, "\r\n", "\n"))), ReadOnly: true}
+	d := &Doc{
+		Path:       path,
+		Lines:      splitLines([]rune(strings.ReplaceAll(text, "\r\n", "\n"))),
+		ReadOnly:   true,
+		Dirty:      false,
+		Refused:    false,
+		Version:    0,
+		UseTabs:    false,
+		indentUnit: "",
+		crlf:       false,
+		stamp:      diskStamp{mod: time.Time{}, size: 0, exists: false},
+		undo:       nil,
+		redo:       nil,
+		lastEdit:   0,
+		views:      nil,
+		pool:       nil,
+		key:        "",
+	}
 	return d.NewView()
 }
 
@@ -134,7 +168,23 @@ func (b *Buffer) refuse() bool {
 // NewView is a new view of d, with its cursor at the start and its own scroll
 // position.
 func (d *Doc) NewView() *Buffer {
-	b := &Buffer{Doc: d, seen: d.Version}
+	b := &Buffer{
+		Doc:        d,
+		seen:       d.Version,
+		Cur:        Pos{Row: 0, Col: 0},
+		Anchor:     nil,
+		lineSel:    nil,
+		drag:       nil,
+		ScrollRow:  0,
+		ScrollCol:  0,
+		wantVis:    0,
+		extra:      nil,
+		looping:    false,
+		batchBegun: false,
+		all:        nil,
+		active:     0,
+		marks:      nil,
+	}
 	d.views = append(d.views, b)
 	return b
 }
@@ -222,7 +272,7 @@ type diskStamp struct {
 func statStamp(path string) diskStamp {
 	st, err := os.Stat(path)
 	if err != nil {
-		return diskStamp{}
+		return diskStamp{mod: time.Time{}, size: 0, exists: false}
 	}
 	return diskStamp{mod: st.ModTime(), size: st.Size(), exists: true}
 }
@@ -416,7 +466,7 @@ func (b *Buffer) restore(s snapshot) {
 // Selection returns the ordered selection range and whether one exists.
 func (b *Buffer) Selection() (start, end Pos, ok bool) {
 	if b.Anchor == nil || *b.Anchor == b.Cur {
-		return Pos{}, Pos{}, false
+		return Pos{Row: 0, Col: 0}, Pos{Row: 0, Col: 0}, false
 	}
 	a, c := *b.Anchor, b.Cur
 	if c.Less(a) {
@@ -453,9 +503,9 @@ func (b *Buffer) textRange(s, e Pos) string {
 func (b *Buffer) SelectAll() {
 	b.lineSel = nil
 	b.extra = nil
-	b.Anchor = &Pos{}
+	b.Anchor = &Pos{Row: 0, Col: 0}
 	last := len(b.Lines) - 1
-	b.Cur = Pos{last, len(b.Lines[last])}
+	b.Cur = Pos{Row: last, Col: len(b.Lines[last])}
 }
 
 // ClearSelection drops the selection.
@@ -520,7 +570,7 @@ func (b *Buffer) TypeRune(r rune) {
 			b.begin(editOther)
 			b.deleteSelection()
 			b.insertRaw([]rune(string(r) + text + string(closer)))
-			from := Pos{s.Row, s.Col + 1}
+			from := Pos{Row: s.Row, Col: s.Col + 1}
 			to := b.Cur
 			to.Col--
 			b.Anchor, b.Cur = &from, to
@@ -586,7 +636,7 @@ func (b *Buffer) insertRaw(text []rune) {
 		lines = append(lines, repl...)
 		lines = append(lines, b.Lines[b.Cur.Row+1:]...)
 		b.Lines = lines
-		b.Cur = Pos{b.Cur.Row + n - 1, len(parts[n-1])}
+		b.Cur = Pos{Row: b.Cur.Row + n - 1, Col: len(parts[n-1])}
 	}
 	b.Anchor = nil
 	b.syncWant()
@@ -618,7 +668,7 @@ func (b *Buffer) Newline() {
 	if _, _, sel := b.Selection(); !sel && extra != "" && b.Cur.Col < len(line) {
 		if c, ok := bracketPairs[line[b.Cur.Col-1]]; ok && line[b.Cur.Col] == c {
 			b.Insert("\n" + string(indent) + extra + "\n" + string(indent))
-			b.Cur = Pos{b.Cur.Row - 1, len(indent) + len([]rune(extra))}
+			b.Cur = Pos{Row: b.Cur.Row - 1, Col: len(indent) + len([]rune(extra))}
 			b.syncWant()
 			return
 		}
@@ -662,8 +712,8 @@ func (b *Buffer) Indent() {
 		}
 		b.Lines[r] = concat(unit, b.Lines[r])
 	}
-	b.Anchor = &Pos{s.Row, 0}
-	b.Cur = Pos{e.Row, len(b.Lines[e.Row])}
+	b.Anchor = &Pos{Row: s.Row, Col: 0}
+	b.Cur = Pos{Row: e.Row, Col: len(b.Lines[e.Row])}
 }
 
 // Outdent removes one level of indentation from the current or selected lines.
@@ -714,7 +764,7 @@ func (b *Buffer) Backspace() {
 	if line := b.Lines[start.Row]; start.Col > 0 && start.Col < len(line) {
 		// empty bracket pair: remove both
 		if closer, ok := bracketPairs[line[start.Col-1]]; ok && line[start.Col] == closer {
-			b.deleteRange(Pos{start.Row, start.Col - 1}, Pos{start.Row, start.Col + 1})
+			b.deleteRange(Pos{Row: start.Row, Col: start.Col - 1}, Pos{Row: start.Row, Col: start.Col + 1})
 			return
 		}
 	}
@@ -741,7 +791,7 @@ func (b *Buffer) Delete() {
 	if end.Col < len(b.Lines[end.Row]) {
 		end.Col++
 	} else if end.Row < len(b.Lines)-1 {
-		end = Pos{end.Row + 1, 0}
+		end = Pos{Row: end.Row + 1, Col: 0}
 	} else {
 		return
 	}
@@ -908,7 +958,7 @@ func (b *Buffer) MoveCursor(m Move, extend bool) {
 		if b.Cur.Col < len(b.Lines[b.Cur.Row]) {
 			b.Cur.Col++
 		} else if b.Cur.Row < len(b.Lines)-1 {
-			b.Cur = Pos{b.Cur.Row + 1, 0}
+			b.Cur = Pos{Row: b.Cur.Row + 1, Col: 0}
 		}
 	case Up:
 		if b.Cur.Row == 0 {
@@ -941,10 +991,10 @@ func (b *Buffer) MoveCursor(m Move, extend bool) {
 	case WordRight:
 		b.wordRight()
 	case DocStart:
-		b.Cur = Pos{}
+		b.Cur = Pos{Row: 0, Col: 0}
 	case DocEnd:
 		last := len(b.Lines) - 1
-		b.Cur = Pos{last, len(b.Lines[last])}
+		b.Cur = Pos{Row: last, Col: len(b.Lines[last])}
 	}
 	b.syncWant()
 }
@@ -974,7 +1024,7 @@ func (b *Buffer) SetCursor(row, vis int, extend bool) {
 // starts on. The cursor goes where SetCursor puts it.
 func (b *Buffer) StartDrag(row, vis int) {
 	b.SetCursor(row, vis, false)
-	s := Pos{Row: b.Cur.Row}
+	s := Pos{Row: b.Cur.Row, Col: 0}
 	line := b.Lines[s.Row]
 	col, ok := charAtVisual(line, vis)
 	s.Col = col
@@ -1049,7 +1099,7 @@ func charAtVisual(line []rune, vis int) (col int, ok bool) {
 func (b *Buffer) GotoLine(n int) {
 	b.extra = nil
 	b.Anchor = nil
-	b.Cur = Pos{clampInt(n-1, 0, len(b.Lines)-1), 0}
+	b.Cur = Pos{Row: clampInt(n-1, 0, len(b.Lines)-1), Col: 0}
 	b.syncWant()
 }
 
@@ -1118,7 +1168,7 @@ func (b *Buffer) clamp() {
 func (b *Buffer) Find(query string, from Pos, backward bool) (Pos, bool) {
 	q := []rune(strings.ToLower(query))
 	if len(q) == 0 {
-		return Pos{}, false
+		return Pos{Row: 0, Col: 0}, false
 	}
 	n := len(b.Lines)
 	for i := 0; i <= n; i++ {
@@ -1132,18 +1182,18 @@ func (b *Buffer) Find(query string, from Pos, backward bool) (Pos, bool) {
 		if backward {
 			for _, col := range slices.Backward(cols) {
 				if i > 0 || col < from.Col {
-					return Pos{r, col}, true
+					return Pos{Row: r, Col: col}, true
 				}
 			}
 		} else {
 			for _, c := range cols {
 				if i > 0 || c >= from.Col {
-					return Pos{r, c}, true
+					return Pos{Row: r, Col: c}, true
 				}
 			}
 		}
 	}
-	return Pos{}, false
+	return Pos{Row: 0, Col: 0}, false
 }
 
 // MatchCols returns the start columns of case-insensitive matches of q
@@ -1331,7 +1381,7 @@ func (b *Buffer) WordEnd(extend bool) {
 	l := b.Lines[b.Cur.Row]
 	c := b.Cur.Col
 	if c >= len(l) && b.Cur.Row < len(b.Lines)-1 {
-		b.Cur = Pos{b.Cur.Row + 1, 0}
+		b.Cur = Pos{Row: b.Cur.Row + 1, Col: 0}
 		l, c = b.Lines[b.Cur.Row], 0
 	}
 	for c < len(l) && unicode.IsSpace(l[c]) {
@@ -1378,15 +1428,15 @@ func (b *Buffer) SelectLine() {
 	s, e, ok := b.Selection()
 	last := len(b.Lines) - 1
 	if ok && s.Col == 0 && e.Row > s.Row && e.Col == 0 {
-		b.Anchor = &Pos{s.Row, 0}
+		b.Anchor = &Pos{Row: s.Row, Col: 0}
 		b.Cur = b.lineEndPos(e.Row)
-	} else if ok && s.Col == 0 && e.Row > s.Row && e == (Pos{last, len(b.Lines[last])}) {
+	} else if ok && s.Col == 0 && e.Row > s.Row && e == (Pos{Row: last, Col: len(b.Lines[last])}) {
 		// already extended to the end of the last line
 	} else {
-		b.Anchor = &Pos{b.Cur.Row, 0}
+		b.Anchor = &Pos{Row: b.Cur.Row, Col: 0}
 		b.Cur = b.lineEndPos(b.Cur.Row)
 	}
-	b.lineSel = &lineSelection{*b.Anchor, b.Cur, b.Version}
+	b.lineSel = &lineSelection{anchor: *b.Anchor, cur: b.Cur, ver: b.Version}
 	b.lastEdit = editOther
 	b.syncWant()
 }
@@ -1395,9 +1445,9 @@ func (b *Buffer) SelectLine() {
 // for the last line).
 func (b *Buffer) lineEndPos(row int) Pos {
 	if row+1 < len(b.Lines) {
-		return Pos{row + 1, 0}
+		return Pos{Row: row + 1, Col: 0}
 	}
-	return Pos{row, len(b.Lines[row])}
+	return Pos{Row: row, Col: len(b.Lines[row])}
 }
 
 // LineDeleteRange returns the range "d" should delete. It is the selection,
@@ -1409,8 +1459,8 @@ func (b *Buffer) LineDeleteRange() (s, e Pos, widened bool) {
 	if b.Anchor != nil && b.lineSel != nil && b.lineSel.ver == b.Version && *b.Anchor == b.lineSel.anchor && b.Cur == b.lineSel.cur {
 		s, e = *b.Anchor, b.Cur
 		last := len(b.Lines) - 1
-		if s.Col == 0 && s.Row > 0 && s.Row <= last && e == (Pos{last, len(b.Lines[last])}) {
-			return Pos{s.Row - 1, len(b.Lines[s.Row-1])}, e, true
+		if s.Col == 0 && s.Row > 0 && s.Row <= last && e == (Pos{Row: last, Col: len(b.Lines[last])}) {
+			return Pos{Row: s.Row - 1, Col: len(b.Lines[s.Row-1])}, e, true
 		}
 	}
 	s, e = b.SelectionOrChar()
@@ -1428,7 +1478,7 @@ func (b *Buffer) SelectionOrChar() (Pos, Pos) {
 	if e.Col < len(b.Lines[e.Row]) {
 		e.Col++
 	} else if e.Row+1 < len(b.Lines) {
-		e = Pos{e.Row + 1, 0}
+		e = Pos{Row: e.Row + 1, Col: 0}
 	}
 	return s, e
 }
@@ -1479,12 +1529,12 @@ func (b *Buffer) OpenLine(below bool) {
 	}
 	b.Anchor = nil
 	if below {
-		b.Cur = Pos{row, len(b.Lines[row])}
+		b.Cur = Pos{Row: row, Col: len(b.Lines[row])}
 		b.InsertBlock("\n" + indent)
 	} else {
-		b.Cur = Pos{row, 0}
+		b.Cur = Pos{Row: row, Col: 0}
 		b.InsertBlock(indent + "\n")
-		b.Cur = Pos{row, len([]rune(indent))}
+		b.Cur = Pos{Row: row, Col: len([]rune(indent))}
 	}
 	b.syncWant()
 }

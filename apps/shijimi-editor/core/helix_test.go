@@ -14,11 +14,32 @@ func keys(a *Core, ks ...string) {
 		var m input.Key
 		switch k {
 		case "esc":
-			m = input.Key{Code: input.KeyEscape}
+			m = input.Key{
+				Code:        input.KeyEscape,
+				ShiftedCode: 0,
+				BaseCode:    0,
+				Text:        "",
+				Mod:         0,
+				Repeat:      false,
+			}
 		case "enter":
-			m = input.Key{Code: input.KeyEnter}
+			m = input.Key{
+				Code:        input.KeyEnter,
+				ShiftedCode: 0,
+				BaseCode:    0,
+				Text:        "",
+				Mod:         0,
+				Repeat:      false,
+			}
 		case "space":
-			m = input.Key{Code: input.KeySpace, Text: " "}
+			m = input.Key{
+				Code:        input.KeySpace,
+				Text:        " ",
+				ShiftedCode: 0,
+				BaseCode:    0,
+				Mod:         0,
+				Repeat:      false,
+			}
 		default:
 			m = textKey(k)
 		}
@@ -32,13 +53,27 @@ func textKey(s string) input.Key {
 	if utf8.RuneCountInString(s) > 1 {
 		r = input.KeyExtended
 	}
-	return input.Key{Code: r, Text: s}
+	return input.Key{
+		Code:        r,
+		Text:        s,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Mod:         0,
+		Repeat:      false,
+	}
 }
 
 // altKey is Alt held with the key that types s.
 func altKey(s string) input.Key {
 	r, _ := utf8.DecodeRuneInString(s)
-	return input.Key{Code: r, Mod: input.ModAlt}
+	return input.Key{
+		Code:        r,
+		Mod:         input.ModAlt,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Text:        "",
+		Repeat:      false,
+	}
 }
 
 func newCoreWithText(t *testing.T, content string) *Core {
@@ -176,7 +211,14 @@ func TestAutoCloseBracketHelixInsert(t *testing.T) {
 	if got := b.Text(); got != "{}" || b.Cur.Col != 1 {
 		t.Fatalf("text = %q cur = %v", got, b.Cur)
 	}
-	a.Update(input.Key{Code: input.KeyBackspace})
+	a.Update(input.Key{
+		Code:        input.KeyBackspace,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Text:        "",
+		Mod:         0,
+		Repeat:      false,
+	})
 	if got := b.Text(); got != "" {
 		t.Fatalf("after backspace = %q", got)
 	}

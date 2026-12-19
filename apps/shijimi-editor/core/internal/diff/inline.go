@@ -47,10 +47,10 @@ func Inline(old, cur string) (oldSpans, curSpans []Span, ok bool) {
 	}
 	for _, bl := range joined {
 		if bl.OldEnd > bl.OldStart {
-			oldSpans = append(oldSpans, Span{bl.OldStart, bl.OldEnd})
+			oldSpans = append(oldSpans, Span{Start: bl.OldStart, End: bl.OldEnd})
 		}
 		if bl.NewEnd > bl.NewStart {
-			curSpans = append(curSpans, Span{bl.NewStart, bl.NewEnd})
+			curSpans = append(curSpans, Span{Start: bl.NewStart, End: bl.NewEnd})
 		}
 	}
 	return oldSpans, curSpans, true

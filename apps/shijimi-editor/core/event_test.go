@@ -3,6 +3,7 @@ package core
 import (
 	"testing"
 
+	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/lsp"
 )
 
@@ -35,7 +36,16 @@ func TestStaleHoldScrollTickIsDropped(t *testing.T) {
 // answer, so none is missed while the core works.
 func TestLSPServerEventAsksForTheNext(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
-	effs := a.HandleEvent(LspEventMsg(lsp.Event{Server: "gopls", Message: "ready"}))
+	effs := a.HandleEvent(LspEventMsg(lsp.Event{
+		Server:      "gopls",
+		Message:     "ready",
+		URI:         "",
+		Diagnostics: nil,
+		Err:         nil,
+		Edit:        nil,
+		Document:    "",
+		Resolved:    nil,
+	}))
 	var waits int
 	for _, e := range effs {
 		if w, ok := e.(WaitLSP); ok && w.From == a.Lsp.events {
@@ -51,11 +61,23 @@ func TestLSPServerEventAsksForTheNext(t *testing.T) {
 func TestStaleSignatureReplyIsDropped(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
 	a.sig.seq = 5
-	a.HandleEvent(signatureMsg{tab: a.CurText(), seq: 4, manual: true, help: &lsp.SignatureHelp{Label: "f()"}})
+	a.HandleEvent(signatureMsg{
+		tab:    a.CurText(),
+		seq:    4,
+		manual: true,
+		help:   &lsp.SignatureHelp{Label: "f()", ParamStart: 0, ParamEnd: 0},
+		pos:    buffer.Pos{Row: 0, Col: 0},
+	})
 	if a.sig.popup != nil {
 		t.Fatal("stale reply opened the popup")
 	}
-	a.HandleEvent(signatureMsg{tab: a.CurText(), seq: 5, manual: true, help: &lsp.SignatureHelp{Label: "f()"}})
+	a.HandleEvent(signatureMsg{
+		tab:    a.CurText(),
+		seq:    5,
+		manual: true,
+		help:   &lsp.SignatureHelp{Label: "f()", ParamStart: 0, ParamEnd: 0},
+		pos:    buffer.Pos{Row: 0, Col: 0},
+	})
 	if a.sig.popup == nil {
 		t.Fatal("current reply was dropped")
 	}

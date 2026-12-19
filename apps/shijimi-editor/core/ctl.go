@@ -17,7 +17,7 @@ func (a *Core) handleCtl(m CtlRequest) []Effect {
 	var resp CtlResponse
 	switch m.Req.Cmd {
 	case "diff":
-		resp = CtlResponse{OK: true}
+		resp = CtlResponse{OK: true, Error: msg.Msg{Key: "", Args: nil}, Message: msg.Msg{Key: "", Args: nil}}
 		f := a.Gd.ByAbs[m.Req.Path]
 		if m.Req.Path != "" && a.ChangesListInGUI() && !a.Gd.Loading && f != nil {
 			// A file of the list (the GUI sidebar shows it): open it as the list does,
@@ -32,7 +32,7 @@ func (a *Core) handleCtl(m CtlRequest) []Effect {
 		cmd = a.diffWithHead()
 		if m.Req.Path != "" {
 			if !a.OpenFile(m.Req.Path) {
-				resp = CtlResponse{Error: msg.T("ctl.cantopen").Add(m.Req.Path)}
+				resp = CtlResponse{Error: msg.T("ctl.cantopen").Add(m.Req.Path), OK: false, Message: msg.Msg{Key: "", Args: nil}}
 				break
 			}
 			cmd = Batch(cmd, a.SetFocus(FocusEditor))
@@ -41,15 +41,15 @@ func (a *Core) handleCtl(m CtlRequest) []Effect {
 		// What the GUI file tree asks for when a file is pressed: open the file
 		// (an absolute path) and give the keys to the editor.
 		if !filepath.IsAbs(m.Req.Path) {
-			resp = CtlResponse{Error: msg.T("ctl.cantopen").Add(m.Req.Path)}
+			resp = CtlResponse{Error: msg.T("ctl.cantopen").Add(m.Req.Path), OK: false, Message: msg.Msg{Key: "", Args: nil}}
 			break
 		}
 		a.pushJump()
 		if !a.OpenFile(m.Req.Path) {
-			resp = CtlResponse{Error: msg.T("ctl.cantopen").Add(m.Req.Path)}
+			resp = CtlResponse{Error: msg.T("ctl.cantopen").Add(m.Req.Path), OK: false, Message: msg.Msg{Key: "", Args: nil}}
 			break
 		}
-		resp = CtlResponse{OK: true}
+		resp = CtlResponse{OK: true, Error: msg.Msg{Key: "", Args: nil}, Message: msg.Msg{Key: "", Args: nil}}
 		cmd = a.SetFocus(FocusEditor)
 	case "exec":
 		resp, cmd = a.ctlExec(m.Req.Line)
@@ -62,7 +62,7 @@ func (a *Core) handleCtl(m CtlRequest) []Effect {
 	case "mark":
 		resp, cmd = a.ctlMark(m.Req)
 	default:
-		resp = CtlResponse{Error: msg.T("ctl.unknowncmd").Add(m.Req.Cmd)}
+		resp = CtlResponse{Error: msg.T("ctl.unknowncmd").Add(m.Req.Cmd), OK: false, Message: msg.Msg{Key: "", Args: nil}}
 	}
 	return append([]Effect{ReplyCtl{To: m.Reply, Resp: resp}}, cmd...)
 }
@@ -75,20 +75,27 @@ func (a *Core) ctlChangesKey(line string) (CtlResponse, []Effect) {
 	var k input.Key
 	switch line {
 	case "s", "r", "R", "x", ":":
-		k = input.Key{Code: rune(line[0]), Text: line}
+		k = input.Key{
+			Code:        rune(line[0]),
+			Text:        line,
+			ShiftedCode: 0,
+			BaseCode:    0,
+			Mod:         0,
+			Repeat:      false,
+		}
 	case "space":
 	default:
-		return CtlResponse{Error: msg.T("ctl.unknowncmd").Add("changes-key " + line)}, nil
+		return CtlResponse{Error: msg.T("ctl.unknowncmd").Add("changes-key " + line), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
 	}
 	if !a.ChangesListInGUI() {
-		return CtlResponse{Error: msg.T("ctl.nochangeslist")}, nil
+		return CtlResponse{Error: msg.T("ctl.nochangeslist"), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
 	}
 	a.gui.changesSpace = false
 	if line == "space" {
 		a.gui.changesSpace = true
-		return CtlResponse{OK: true}, nil
+		return CtlResponse{OK: true, Error: msg.Msg{Key: "", Args: nil}, Message: msg.Msg{Key: "", Args: nil}}, nil
 	}
-	return CtlResponse{OK: true}, a.handleChangesKey(k)
+	return CtlResponse{OK: true, Error: msg.Msg{Key: "", Args: nil}, Message: msg.Msg{Key: "", Args: nil}}, a.handleChangesKey(k)
 }
 
 // ReviewToRoot turns a repository-relative review path into one relative to
@@ -134,35 +141,35 @@ func agentNeedsHuman(name, arg string) bool {
 func (a *Core) ctlExec(line string) (CtlResponse, []Effect) {
 	line = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(line), ":"))
 	if line == "" {
-		return CtlResponse{Error: msg.T("ctl.emptycmd")}, nil
+		return CtlResponse{Error: msg.T("ctl.emptycmd"), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
 	}
 	name, arg, _ := strings.Cut(line, " ")
 	arg = strings.TrimSpace(arg)
 	if agentForbidden[name] {
-		return CtlResponse{Error: msg.Cat(":", name, msg.T("ctl.noagent"))}, nil
+		return CtlResponse{Error: msg.Cat(":", name, msg.T("ctl.noagent")), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
 	}
 	switch name {
 	case "reload", "rl", "bc", "bclose", "buffer-close":
 		if t := a.curTab(); t != nil && t.dirty() {
-			return CtlResponse{Error: msg.Cat(msg.T("ctl.unsaved1"), name, msg.T("ctl.unsaved2"))}, nil
+			return CtlResponse{Error: msg.Cat(msg.T("ctl.unsaved1"), name, msg.T("ctl.unsaved2")), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
 		}
 	}
 	if agentNeedsHuman(name, arg) {
-		return CtlResponse{Error: msg.Cat(":", name, msg.T("ctl.needarg"))}, nil
+		return CtlResponse{Error: msg.Cat(":", name, msg.T("ctl.needarg")), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
 	}
-	a.Status.Msg, a.Status.Err = msg.Msg{}, false
+	a.Status.Msg, a.Status.Err = msg.Msg{Key: "", Args: nil}, false
 	cmd := a.ExecCommand(line)
 	// Only a key press clears this, so it must not carry over to a person.
 	a.closing.tab = false
 	if a.Pal.Open || a.Cmd.Open {
 		a.Pal.Close()
 		a.closeCmdline()
-		return CtlResponse{Error: msg.Cat(":", name, msg.T("ctl.needhuman"))}, cmd
+		return CtlResponse{Error: msg.Cat(":", name, msg.T("ctl.needhuman")), OK: false, Message: msg.Msg{Key: "", Args: nil}}, cmd
 	}
 	if a.Status.Err {
-		return CtlResponse{Error: a.Status.Msg}, cmd
+		return CtlResponse{Error: a.Status.Msg, OK: false, Message: msg.Msg{Key: "", Args: nil}}, cmd
 	}
-	return CtlResponse{OK: true, Message: a.Status.Msg}, cmd
+	return CtlResponse{OK: true, Message: a.Status.Msg, Error: msg.Msg{Key: "", Args: nil}}, cmd
 }
 
 // CtlResponse is the answer to a control-socket request. Its texts are

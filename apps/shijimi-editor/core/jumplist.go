@@ -28,9 +28,9 @@ type jumpLoc struct {
 func (a *Core) curLoc() (jumpLoc, bool) {
 	t := a.CurText()
 	if t == nil || t.Buf.Path == "" {
-		return jumpLoc{}, false
+		return jumpLoc{path: "", row: 0, col: 0}, false
 	}
-	return jumpLoc{t.Buf.Path, t.Buf.Cur.Row, t.Buf.Cur.Col}, true
+	return jumpLoc{path: t.Buf.Path, row: t.Buf.Cur.Row, col: t.Buf.Cur.Col}, true
 }
 
 // pushJump records the current position before a far jump. Going somewhere

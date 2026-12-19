@@ -11,6 +11,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/config"
 	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/ide"
 	"github.com/mm1995tk/shijimi-editor/core/internal/lsp"
 	"github.com/mm1995tk/shijimi-editor/core/internal/paths"
 	"github.com/mm1995tk/shijimi-editor/core/internal/prhost"
@@ -163,7 +164,25 @@ func NewSingle(p Port, file string, b Build) (*Core, error) {
 // leaves out even if it were).
 func startView(root string, single bool) (*Explorer, Focus, []Command) {
 	if single {
-		return &Explorer{root: &Node{Name: filepath.Base(root), Path: root, isDir: true, expanded: true, depth: -1}}, FocusEditor, nil
+		return &Explorer{
+			root: &Node{
+				Name:     filepath.Base(root),
+				Path:     root,
+				isDir:    true,
+				expanded: true,
+				depth:    -1,
+				loaded:   false,
+				parent:   nil,
+				children: nil,
+			},
+			Flat:    nil,
+			Sel:     0,
+			Scroll:  0,
+			Git:     nil,
+			ignored: nil,
+			Icons:   false,
+			report:  nil,
+		}, FocusEditor, nil
 	}
 	return NewExplorer(root), FocusExplorer, defaultCommands()
 }
@@ -200,12 +219,169 @@ func build(sh *Shared, p Port, root string, single bool) (*Core, error) {
 		Pal:      newPalette(),
 		Search:   newSearchPanel(cfg.Search),
 		Focus:    focus,
-		Gd:       gitDiff{Split: true},
+		Gd: gitDiff{
+			Split:    true,
+			On:       false,
+			Base:     "",
+			Right:    "",
+			head:     "",
+			rev:      "",
+			Pr:       nil,
+			Left:     false,
+			Files:    nil,
+			Rows:     nil,
+			ByAbs:    nil,
+			Sel:      0,
+			selDir:   "",
+			closed:   nil,
+			scroll:   0,
+			Loading:  false,
+			err:      msg.Msg{Key: "", Args: nil},
+			Gen:      0,
+			ticks:    0,
+			PrSeq:    0,
+			stale:    nil,
+			staleAll: false,
+			drift: HeadDrift{Ref: "", PR: false, Sync: prhost.Sync{
+				Known:      false,
+				Ahead:      0,
+				Behind:     0,
+				NotFetched: false,
+			}},
+			Rv: prReview{
+				num:     0,
+				Threads: nil,
+				Pending: nil,
+				Viewed:  nil,
+				Sync: prhost.Sync{
+					Known:      false,
+					Ahead:      0,
+					Behind:     0,
+					NotFetched: false,
+				},
+				seq: 0,
+			},
+		},
 		single:   single,
 		port:     portOrNop(p),
-		Find:     FindBar{Open: false, Input: findInput, origin: buffer.Pos{}},
-		Cmd:      CmdLine{Open: false, kind: "", input: widget.NewInputField(0), from: buffer.Pos{}},
+		Find:     FindBar{Open: false, Input: findInput, origin: buffer.Pos{Row: 0, Col: 0}},
+		Cmd:      CmdLine{Open: false, kind: "", input: widget.NewInputField(0), from: buffer.Pos{Row: 0, Col: 0}},
 		Commands: commands,
+		sizes: input.Sizes{
+			ScreenW:      0,
+			ScreenH:      0,
+			EditRows:     0,
+			EditorCols:   0,
+			TextCols:     0,
+			DiffBaseCols: 0,
+		},
+		layout: input.Layout{
+			SideShown:     false,
+			TermShown:     false,
+			ExplorerShare: 0,
+			ResizeMode:    false,
+			TermInPane:    false,
+		},
+		gui: guiFront{
+			treeHidden:    false,
+			changes:       false,
+			changesPR:     false,
+			focusExplorer: nil,
+			focusChanges:  nil,
+			changesSpace:  false,
+		},
+		keyHelp:        0,
+		GitTop:         "",
+		releases:       false,
+		copyOnOpenFail: "",
+		treeTicks:      0,
+		wsPick:         symbolPicker{rows: nil, client: nil},
+		Tabs:           nil,
+		jumps:          jumpList{list: nil, idx: 0},
+		Active:         0,
+		Branch:         "",
+		onLeft:         false,
+		Confirm:        nil,
+		Card:           nil,
+		Composer:       nil,
+		Helix: HelixState{
+			keymap:         helixKeymap{normal: nil, sel: nil, insert: nil},
+			Mode:           0,
+			Pending:        "",
+			count:          0,
+			lastSearch:     "",
+			searchBackward: false,
+			dot:            dotRepeat{last: nil, rec: nil, replaying: false},
+		},
+		Comp: nil,
+		sig:  sigHelp{popup: nil, seq: 0},
+		snip: nil,
+		Hover: HoverPopup{
+			Text:   "",
+			Scroll: 0,
+			sec: hoverState{
+				diags:     nil,
+				focus:     0,
+				pref:      0,
+				prefSet:   false,
+				copied:    0,
+				copiedSeq: 0,
+				zoom:      false,
+				follow:    false,
+			},
+			At:    nil,
+			Word:  WordSpan{Row: 0, Start: 0, End: 0},
+			Cell:  ScreenPt{X: 0, Y: 0},
+			pos:   buffer.Pos{Row: 0, Col: 0},
+			posOK: false,
+			Seq:   0,
+		},
+		Ctx:     nil,
+		point:   pointing{cur: nil, seq: 0},
+		copied:  titleCopied{path: "", seq: 0},
+		marks:   agentMarks{state: nil, gen: 0},
+		noteFit: noteFit{tab: nil, marks: 0, shown: false},
+		Tour:    nil,
+		ide: ideLink{
+			server: nil,
+			props:  ide.Proposals{},
+			shown:  nil,
+			sel:    ide.SelectionTracker{},
+		},
+		PrevSel: PreviewSel{
+			On:       false,
+			Dragging: false,
+			A:        TextPos{Row: 0, Col: 0},
+			B:        TextPos{Row: 0, Col: 0},
+			tab:      nil,
+			w:        0,
+			ver:      0,
+			gen:      0,
+			details:  0,
+		},
+		Clipboard: "",
+		Status:    StatusMsg{Msg: msg.Msg{Key: "", Args: nil}, Err: false},
+		closing:   closeAsk{quit: false, tab: false, asked: false},
+		Follow:    false,
+		dragging:  false,
+		Hold: holdScroll{
+			Buf:  nil,
+			dir:  0,
+			ext:  false,
+			code: 0,
+			Keep: false,
+		},
+		HoldSeq:  0,
+		LineFlip: false,
+		Panes: PaneSplit{
+			Split:     false,
+			Pane:      0,
+			Other:     nil,
+			Prev:      nil,
+			otherPrev: nil,
+		},
+		seenTab:  nil,
+		Previews: previewJobs{Mermaid: nil, Images: nil, Gen: 0},
 	}
 	a.Pal.tr = a.text
 	if cfg.Editor.Theme != "" {
@@ -356,7 +532,7 @@ func (a *Core) OpenFile(path string) bool {
 			}
 		}
 		if isImage(abs) {
-			a.addTab(&Tab{Kind: TabImage, Img: NewImageView(abs)})
+			a.addTab(NewImageTab(NewImageView(abs)))
 			a.reveal(abs)
 			return true
 		}
@@ -837,7 +1013,7 @@ func (a *Core) findNext(from buffer.Pos, backward bool) {
 		a.Status.Msg, a.Status.Err = msg.T("app.notfound").Add(q), true
 		return
 	}
-	a.Status.Msg = msg.Msg{}
+	a.Status.Msg = msg.Msg{Key: "", Args: nil}
 	t.Buf.SelectRange(p, buffer.Pos{Row: p.Row, Col: p.Col + len([]rune(q))})
 	a.Follow = true
 }
@@ -968,7 +1144,17 @@ func (a *Core) handle(msg any) []Effect {
 func (a *Core) handleInput(in input.Event) []Effect {
 	switch msg := in.(type) {
 	case input.Key:
-		a.PrevSel = PreviewSel{}
+		a.PrevSel = PreviewSel{
+			On:       false,
+			Dragging: false,
+			A:        TextPos{Row: 0, Col: 0},
+			B:        TextPos{Row: 0, Col: 0},
+			tab:      nil,
+			w:        0,
+			ver:      0,
+			gen:      0,
+			details:  0,
+		}
 		if a.Hold.Buf != nil && !a.Hold.continues(msg) {
 			a.stopHoldScroll() // another key ends the scroll
 		}
@@ -979,7 +1165,14 @@ func (a *Core) handleInput(in input.Event) []Effect {
 		if utf8.RuneCountInString(msg.Text) > 1 {
 			var cmds [][]Effect
 			for _, r := range msg.Text {
-				cmds = append(cmds, a.HandleKey(input.Key{Code: r, Text: string(r), Mod: msg.Mod}))
+				cmds = append(cmds, a.HandleKey(input.Key{
+					Code:        r,
+					Text:        string(r),
+					Mod:         msg.Mod,
+					ShiftedCode: 0,
+					BaseCode:    0,
+					Repeat:      false,
+				}))
 			}
 			return Batch(cmds...)
 		}
@@ -1043,7 +1236,7 @@ func (a *Core) HandleKey(in input.Key) []Effect {
 			a.closing.tab = false
 		}
 	}()
-	a.Status.Msg = msg.Msg{}
+	a.Status.Msg = msg.Msg{Key: "", Args: nil}
 	if a.sig.popup != nil && (key == "esc" || !a.sigVisible()) {
 		a.closeSignature()
 	}
@@ -1623,6 +1816,11 @@ func (a *Core) EditorOpts(t *Tab, focused bool) EditorOpts {
 		IndentGuides: a.Cfg.Editor.IndentGuides,
 		title:        a.TitleOf(t),
 		diags:        a.Lsp.diagnostics(t.Buf.Path),
+		extras:       nil,
+		point:        nil,
+		marks:        nil,
+		Query:        "",
+		GutterMark:   nil,
 	}
 	if s, e, ok := a.pointLit(t); ok {
 		o.point = &[2]int{s, e}

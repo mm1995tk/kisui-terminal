@@ -125,7 +125,14 @@ func TestGoCommentHasTheCommentColorEverywhere(t *testing.T) {
 	if dv == nil {
 		t.Fatal("no diff view")
 	}
-	panes := a.BuildDiffPanes(tb, dv, DiffGeom{Top: 1, H: 20, RightW: 40, LeftW: 40}, o)
+	panes := a.BuildDiffPanes(tb, dv, DiffGeom{
+		Top:    1,
+		H:      20,
+		RightW: 40,
+		LeftW:  40,
+		RightX: 0,
+		BarX:   0,
+	}, o)
 	if len(panes) != 2 {
 		t.Fatalf("panes = %d, want the two sides", len(panes))
 	}
@@ -144,7 +151,22 @@ func TestGoCommentHasTheCommentColorEverywhere(t *testing.T) {
 		t.Errorf("the comments are not on their sides: %v", found)
 	}
 
-	check("a code block of Markdown", screen.Line{Spans: LexSpans("\t//foo", chroma.Coalesce(lexers.Get("go")))}, "//foo")
+	check("a code block of Markdown", screen.Line{
+		Spans:  LexSpans("\t//foo", chroma.Coalesce(lexers.Get("go"))),
+		No:     0,
+		Marks:  nil,
+		Diag:   nil,
+		Guides: nil,
+		Blank:  false,
+		Words:  nil,
+		Indent: 0,
+		Band:   "",
+		Dim:    false,
+		Rule:   false,
+		Point:  false,
+		Note:   "",
+		Head:   nil,
+	}, "//foo")
 
 	var hover []string
 	for _, l := range parseHover("```go\ntype T struct {\n\tX int //foo\n}\n```") {
@@ -173,7 +195,14 @@ func TestIndentGuidesOnTheLeftSideOfADiff(t *testing.T) {
 	a, tb := goCommentDiffApp(t)
 	o := a.EditorOpts(tb, true).PaneOpts
 	o.IndentGuides = true
-	panes := a.BuildDiffPanes(tb, a.DiffFor(tb), DiffGeom{Top: 1, H: 20, RightW: 40, LeftW: 40}, o)
+	panes := a.BuildDiffPanes(tb, a.DiffFor(tb), DiffGeom{
+		Top:    1,
+		H:      20,
+		RightW: 40,
+		LeftW:  40,
+		RightX: 0,
+		BarX:   0,
+	}, o)
 	if len(panes) != 2 {
 		t.Fatalf("panes = %d, want the two sides", len(panes))
 	}
@@ -201,10 +230,10 @@ func TestGoDirectiveColorIsTheSameInLexSpansAndLexColors(t *testing.T) {
 		line string
 		want screen.Style
 	}{
-		{"//foo", com},
-		{"// foo", com},
-		{"//go:build linux", pre},
-		{"//nolint", pre},
+		{line: "//foo", want: com},
+		{line: "// foo", want: com},
+		{line: "//go:build linux", want: pre},
+		{line: "//nolint", want: pre},
 	}
 	for _, c := range cases {
 		spans := LexSpans(c.line, lex)

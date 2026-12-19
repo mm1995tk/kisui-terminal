@@ -33,7 +33,7 @@ func ideCallRaw(a *Core, tool string, args any) (chan ide.Reply, ide.Reply, bool
 	case r := <-ch:
 		return ch, r, true
 	default:
-		return ch, ide.Reply{}, false
+		return ch, ide.Reply{Content: nil, Err: nil}, false
 	}
 }
 
@@ -108,7 +108,14 @@ func TestIDEOpenDiffAccept(t *testing.T) {
 	if done || a.ide.props.Len() != 1 {
 		t.Fatalf("done=%v props=%d", done, a.ide.props.Len())
 	}
-	a.Update(input.Key{Code: input.KeyEnter})
+	a.Update(input.Key{
+		Code:        input.KeyEnter,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Text:        "",
+		Mod:         0,
+		Repeat:      false,
+	})
 	r := <-ch
 	if len(r.Content) != 2 || r.Content[0].Text != "FILE_SAVED" || r.Content[1].Text != "one\n2\nthree\n" {
 		t.Fatalf("reply = %+v", r)
@@ -125,7 +132,14 @@ func TestIDEOpenDiffRejectAndNewFile(t *testing.T) {
 	a, f := ideApp(t)
 	args := map[string]any{"old_file_path": f, "new_file_path": f, "new_file_contents": "zzz\n", "tab_name": "edit"}
 	ch, _, _ := ideCallRaw(a, "openDiff", args)
-	a.Update(input.Key{Code: input.KeyEscape})
+	a.Update(input.Key{
+		Code:        input.KeyEscape,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Text:        "",
+		Mod:         0,
+		Repeat:      false,
+	})
 	r := <-ch
 	if r.Content[0].Text != "DIFF_REJECTED" || r.Content[1].Text != "edit" {
 		t.Fatalf("reply = %+v", r)
@@ -227,7 +241,22 @@ func TestCompletionGoesWhenOpenFileMovesTheCursor(t *testing.T) {
 	tb := a.CurText()
 	tb.Buf.SetCursor(1, 4, false)
 	a.Helix.Mode = ModeInsert
-	a.Comp = &CompletionPopup{Tab: tb, start: buffer.Pos{Row: 1}, All: []lsp.CompletionItem{{Label: "lineword"}}}
+	a.Comp = &CompletionPopup{
+		Tab:   tb,
+		start: buffer.Pos{Row: 1, Col: 0},
+		All: []lsp.CompletionItem{{
+			Label:            "lineword",
+			Detail:           "",
+			Kind:             0,
+			InsertText:       "",
+			FilterText:       "",
+			SortText:         "",
+			TextEdit:         nil,
+			InsertTextFormat: 0,
+		}},
+		Items: nil,
+		Sel:   0,
+	}
 	a.Comp.filter()
 	if len(a.Comp.Items) == 0 {
 		t.Fatal("no items")
@@ -239,7 +268,14 @@ func TestCompletionGoesWhenOpenFileMovesTheCursor(t *testing.T) {
 		t.Error("the popup of the old word is still drawn")
 	}
 	n := len(tb.Buf.Lines)
-	a.Update(input.Key{Code: input.KeyEnter})
+	a.Update(input.Key{
+		Code:        input.KeyEnter,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Text:        "",
+		Mod:         0,
+		Repeat:      false,
+	})
 	if len(tb.Buf.Lines) != n+1 || a.Comp != nil {
 		t.Errorf("lines %d -> %d (want a new line from Enter), comp=%v", n, len(tb.Buf.Lines), a.Comp)
 	}

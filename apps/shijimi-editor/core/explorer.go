@@ -44,7 +44,25 @@ type Explorer struct {
 
 // NewExplorer is the file tree of root, with root expanded.
 func NewExplorer(root string) *Explorer {
-	e := &Explorer{root: &Node{Name: filepath.Base(root), Path: root, isDir: true, expanded: true, depth: -1}}
+	e := &Explorer{
+		root: &Node{
+			Name:     filepath.Base(root),
+			Path:     root,
+			isDir:    true,
+			expanded: true,
+			depth:    -1,
+			loaded:   false,
+			parent:   nil,
+			children: nil,
+		},
+		Flat:    nil,
+		Sel:     0,
+		Scroll:  0,
+		Git:     nil,
+		ignored: nil,
+		Icons:   false,
+		report:  nil,
+	}
 	e.load(e.root)
 	e.flatten()
 	e.loadGitStatus()
@@ -76,7 +94,16 @@ func (e *Explorer) load(n *Node) {
 		}
 		c := old[ent.Name()]
 		if c == nil || c.isDir != isDir {
-			c = &Node{Name: ent.Name(), Path: filepath.Join(n.Path, ent.Name()), isDir: isDir}
+			c = &Node{
+				Name:     ent.Name(),
+				Path:     filepath.Join(n.Path, ent.Name()),
+				isDir:    isDir,
+				expanded: false,
+				loaded:   false,
+				depth:    0,
+				parent:   nil,
+				children: nil,
+			}
 		}
 		c.depth = n.depth + 1
 		c.parent = n
@@ -269,7 +296,7 @@ func (e *Explorer) loadGitStatus() {
 			return
 		}
 	}
-	report = &ctl.PrimaryGit{Status: map[string]string{}}
+	report = &ctl.PrimaryGit{Status: map[string]string{}, Ignored: nil}
 	budget := maxGitBytes
 	parts := strings.Split(string(out), "\x00")
 	for i := 0; i < len(parts); i++ {

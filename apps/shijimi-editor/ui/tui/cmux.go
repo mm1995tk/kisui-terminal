@@ -47,6 +47,7 @@ func newCmuxBackend() *cmuxBackend {
 	return &cmuxBackend{
 		editorPane: os.Getenv(envCmuxSurface),
 		workspace:  os.Getenv(envCmuxWorkspace),
+		call:       nil,
 	}
 }
 

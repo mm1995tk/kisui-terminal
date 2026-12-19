@@ -30,16 +30,29 @@ func TestBuildTextPane(t *testing.T) {
 	diag := lsp.Diagnostic{
 		Range:    lsp.Range{Start: lsp.Position{Line: 1, Character: 4}, End: lsp.Position{Line: 2, Character: 0}},
 		Severity: 2, Message: "careful",
+		Source:          "",
+		Code:            nil,
+		Data:            nil,
+		CodeDescription: nil,
 	}
 	p := BuildTextPane(tb, 40, 3, PaneOpts{
 		cursorAt: b.Cur, IndentGuides: true, diags: []lsp.Diagnostic{diag},
 		extras: []extraCursor{{cursor: buffer.Pos{Row: 3, Col: 4}, sel: [2]buffer.Pos{{Row: 3, Col: 4}, {Row: 3, Col: 4}}}},
+		title:  nil,
+		point:  nil,
+		marks:  nil,
 	})
 
 	if p.Kind != screen.KindText || p.CurLine != 1 {
 		t.Errorf("kind %q curLine %d", p.Kind, p.CurLine)
 	}
-	if want := (screen.Viewport{Top: 1, Rows: 3, Cols: 40 - GutterWidth(b), Total: 4}); p.Viewport != want {
+	if want := (screen.Viewport{
+		Top:   1,
+		Rows:  3,
+		Cols:  40 - GutterWidth(b),
+		Total: 4,
+		Left:  0,
+	}); p.Viewport != want {
 		t.Errorf("viewport = %+v, want %+v", p.Viewport, want)
 	}
 	if len(p.Lines) != 3 || p.Lines[0].No != 1 || p.Lines[2].No != 3 {
@@ -83,12 +96,47 @@ func TestPaneSyntaxStyles(t *testing.T) {
 	tb.Hl.colors = [][]string{{kw, kw, "", str}}
 	tb.Hl.lines = []string{"if x"}
 	tb.Hl.Version = tb.Buf.Version
-	p := BuildTextPane(tb, 20, 1, PaneOpts{})
+	p := BuildTextPane(tb, 20, 1, PaneOpts{
+		cursorAt:     buffer.Pos{Row: 0, Col: 0},
+		extras:       nil,
+		IndentGuides: false,
+		title:        nil,
+		diags:        nil,
+		point:        nil,
+		marks:        nil,
+	})
 	got := p.Lines[0].Spans
 	want := []screen.Span{
-		{Text: "if", Style: screen.StyleSyntaxKeyword},
-		{Text: " "},
-		{Text: "x", Style: screen.StyleSyntaxString},
+		{
+			Text:      "if",
+			Style:     screen.StyleSyntaxKeyword,
+			Bg:        "",
+			Bold:      false,
+			Italic:    false,
+			Underline: false,
+			Strike:    false,
+			Link:      "",
+		},
+		{
+			Text:      " ",
+			Style:     "",
+			Bg:        "",
+			Bold:      false,
+			Italic:    false,
+			Underline: false,
+			Strike:    false,
+			Link:      "",
+		},
+		{
+			Text:      "x",
+			Style:     screen.StyleSyntaxString,
+			Bg:        "",
+			Bold:      false,
+			Italic:    false,
+			Underline: false,
+			Strike:    false,
+			Link:      "",
+		},
 	}
 	if len(got) != len(want) {
 		t.Fatalf("spans = %+v, want %+v", got, want)
@@ -108,14 +156,14 @@ func TestPaneSyntaxStyles(t *testing.T) {
 func TestMouseColumnToRune(t *testing.T) {
 	line := []rune("a世é\tb")
 	for _, c := range []struct{ vis, col int }{
-		{0, 0}, {1, 1}, // a | 世 starts at 1
-		{2, 1},         // 世 takes the cells 1 and 2; both put the cursor before it
-		{3, 2},         // the cell after it puts the cursor after it
-		{4, 3},         // e at 3, combining at 4
-		{5, 4},         // the tab starts at 5
-		{6, 4}, {7, 5}, // inside the tab (cells 5 to 7): the nearer edge
-		{8, 5},          // b
-		{99, len(line)}, // past the end
+		{vis: 0, col: 0}, {vis: 1, col: 1}, // a | 世 starts at 1
+		{vis: 2, col: 1},                   // 世 takes the cells 1 and 2; both put the cursor before it
+		{vis: 3, col: 2},                   // the cell after it puts the cursor after it
+		{vis: 4, col: 3},                   // e at 3, combining at 4
+		{vis: 5, col: 4},                   // the tab starts at 5
+		{vis: 6, col: 4}, {vis: 7, col: 5}, // inside the tab (cells 5 to 7): the nearer edge
+		{vis: 8, col: 5},          // b
+		{vis: 99, col: len(line)}, // past the end
 	} {
 		if got := buffer.ColFromVisual(line, c.vis); got != c.col {
 			t.Errorf("ColFromVisual(%d) = %d, want %d", c.vis, got, c.col)

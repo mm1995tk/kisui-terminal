@@ -68,12 +68,12 @@ language-servers = [{ name = "my-gopls", except-features = ["format"] }]
 // the project's file.
 func TestProjectCannotChooseCommands(t *testing.T) {
 	cases := []struct{ name, file, text, key string }{
-		{"server command", "languages.toml", "[language-server.gopls]\ncommand = \"other\"\n", "language-server.gopls.command"},
-		{"server args", "languages.toml", "[language-server.gopls]\nargs = [\"other\"]\n", "language-server.gopls.args"},
-		{"server environment", "languages.toml", "[language-server.gopls]\nenvironment = { OTHER = \"1\" }\n", "language-server.gopls.environment"},
-		{"new server", "languages.local.toml", "[language-server.other]\ncommand = \"other\"\n", "language-server.other.command"},
-		{"formatter", "languages.toml", "[[language]]\nname = \"go\"\nformatter = { command = \"other\" }\n", "language[0].formatter"},
-		{"mermaid", "config.local.toml", "[editor]\nmermaid-command = \"other {in} {out}\"\n", "editor.mermaid-command"},
+		{name: "server command", file: "languages.toml", text: "[language-server.gopls]\ncommand = \"other\"\n", key: "language-server.gopls.command"},
+		{name: "server args", file: "languages.toml", text: "[language-server.gopls]\nargs = [\"other\"]\n", key: "language-server.gopls.args"},
+		{name: "server environment", file: "languages.toml", text: "[language-server.gopls]\nenvironment = { OTHER = \"1\" }\n", key: "language-server.gopls.environment"},
+		{name: "new server", file: "languages.local.toml", text: "[language-server.other]\ncommand = \"other\"\n", key: "language-server.other.command"},
+		{name: "formatter", file: "languages.toml", text: "[[language]]\nname = \"go\"\nformatter = { command = \"other\" }\n", key: "language[0].formatter"},
+		{name: "mermaid", file: "config.local.toml", text: "[editor]\nmermaid-command = \"other {in} {out}\"\n", key: "editor.mermaid-command"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -83,7 +83,7 @@ func TestProjectCannotChooseCommands(t *testing.T) {
 			want := load(root)
 			os.MkdirAll(filepath.Join(root, ".shijimi-editor"), 0o755)
 			os.WriteFile(filepath.Join(root, ".shijimi-editor", tc.file), []byte(tc.text), 0o644)
-			c, err := Load(root, Options{})
+			c, err := Load(root, Options{DirSuffix: "", Sections: nil, NoProject: false})
 			var cerr *Error
 			if !errors.As(err, &cerr) || len(cerr.Problems) != 1 {
 				t.Fatalf("err = %v", err)
@@ -97,7 +97,15 @@ func TestProjectCannotChooseCommands(t *testing.T) {
 			for name, s := range c.Servers {
 				w := want.Servers[name]
 				if w == nil {
-					w = &Server{Name: name}
+					w = &Server{
+						Name:          name,
+						Command:       "",
+						Args:          nil,
+						Env:           nil,
+						Config:        nil,
+						Customized:    false,
+						CommandChosen: false,
+					}
 				}
 				if s.Command != w.Command || !slices.Equal(s.Args, w.Args) || !maps.Equal(s.Env, w.Env) {
 					t.Fatalf("server %s = %+v, want %+v", name, s, w)
@@ -181,16 +189,16 @@ func TestOnSwitchIsNotRequired(t *testing.T) {
 	os.MkdirAll(filepath.Join(root, ".shijimi-editor"), 0o755)
 	path := filepath.Join(root, ".shijimi-editor", "config.toml")
 	os.WriteFile(path, []byte("[editor.auto-save.after-delay]\nenable = false\n"), 0o644)
-	c, err := Load(root, Options{})
+	c, err := Load(root, Options{DirSuffix: "", Sections: nil, NoProject: false})
 	if err != nil || c.Editor.AutoSave {
 		t.Fatalf("auto-save off: auto-save = %v, err = %v", c.Editor.AutoSave, err)
 	}
 	os.WriteFile(path, []byte("[editor.auto-save]\non-switch = \"save\"\n[editor.auto-save.after-delay]\nenable = false\n"), 0o644)
-	if _, err := Load(root, Options{}); err != nil {
+	if _, err := Load(root, Options{DirSuffix: "", Sections: nil, NoProject: false}); err != nil {
 		t.Errorf("on-switch = save: %v", err)
 	}
 	os.WriteFile(path, []byte("[editor.auto-save]\non-switch = \"maybe\"\n"), 0o644)
-	if _, err := Load(root, Options{}); err == nil {
+	if _, err := Load(root, Options{DirSuffix: "", Sections: nil, NoProject: false}); err == nil {
 		t.Error("on-switch = maybe was accepted")
 	}
 }
@@ -270,7 +278,7 @@ func TestLocalUserOnlyKeys(t *testing.T) {
 	}
 	os.MkdirAll(filepath.Join(root, ".shijimi-editor"), 0o755)
 	os.WriteFile(filepath.Join(root, ".shijimi-editor", "config.local.toml"), []byte("[keys.normal]\nx = \"evil\"\n"), 0o644)
-	c, err := Load(root, Options{})
+	c, err := Load(root, Options{DirSuffix: "", Sections: nil, NoProject: false})
 	if err == nil || c.Keys.Normal["x"] != "mine" {
 		t.Fatalf("a project's [keys] in config.local.toml: err = %v, keys = %+v", err, c.Keys)
 	}
@@ -287,7 +295,7 @@ func TestNixFilesAreNotRead(t *testing.T) {
 		os.WriteFile(filepath.Join(d, "config.nix"), []byte(`{ theme = "x"; editor = ; }`), 0o644)
 		os.WriteFile(filepath.Join(d, "languages.nix"), []byte(`{ language = [ { name = "mylang"; file-types = [ "ml2" ]; } ]; }`), 0o644)
 	}
-	c, err := Load(root, Options{})
+	c, err := Load(root, Options{DirSuffix: "", Sections: nil, NoProject: false})
 	if err != nil || len(c.Warnings) != 0 || len(c.Sources) != 0 {
 		t.Fatalf("err = %v, warnings = %v, sources = %v", err, c.Warnings, c.Sources)
 	}
@@ -347,7 +355,7 @@ func TestUserOnlySectionsInProjectAreErrors(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	os.MkdirAll(filepath.Join(root, ".shijimi-editor"), 0o755)
 	os.WriteFile(filepath.Join(root, ".shijimi-editor", "config.toml"), []byte("[keys.normal]\nl = \":sh evil\"\n"), 0o644)
-	c, err := Load(root, Options{})
+	c, err := Load(root, Options{DirSuffix: "", Sections: nil, NoProject: false})
 	if err == nil {
 		t.Fatal("a project's [keys] must be an error")
 	}
@@ -383,8 +391,8 @@ func TestServerConfigMergesByKey(t *testing.T) {
 		name, toml string
 		want       map[string]any
 	}{
-		{"add key", `config = { gofumpt = true }`, map[string]any{"gofumpt": true, "semanticTokens": true}},
-		{"override", `config = { semanticTokens = false }`, map[string]any{"semanticTokens": false}},
+		{name: "add key", toml: `config = { gofumpt = true }`, want: map[string]any{"gofumpt": true, "semanticTokens": true}},
+		{name: "override", toml: `config = { semanticTokens = false }`, want: map[string]any{"semanticTokens": false}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -417,10 +425,10 @@ func TestMergeConfigNested(t *testing.T) {
 	}
 }
 
-var nightly = Options{DirSuffix: "-nightly"}
+var nightly = Options{DirSuffix: "-nightly", Sections: nil, NoProject: false}
 
 func TestNightlyReadsItsOwnUserDir(t *testing.T) {
-	o := Options{}
+	o := Options{DirSuffix: "", Sections: nil, NoProject: false}
 	root := t.TempDir()
 	cfg := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", cfg)
@@ -447,7 +455,7 @@ func TestNightlyReadsItsOwnUserDir(t *testing.T) {
 	}
 
 	// The stable build never looks at the nightly directory.
-	o = Options{}
+	o = Options{DirSuffix: "", Sections: nil, NoProject: false}
 	c = loadWith(root, o)
 	if c.Editor.Theme != "stable" || c.Keys.Normal["x"] != "a" {
 		t.Fatalf("stable must read shijimi-editor: %+v %+v", c.Editor, c.Keys)
@@ -455,7 +463,9 @@ func TestNightlyReadsItsOwnUserDir(t *testing.T) {
 }
 
 // load is Load for a configuration that must be valid, with no Options.
-func load(root string) *Config { return loadWith(root, Options{}) }
+func load(root string) *Config {
+	return loadWith(root, Options{DirSuffix: "", Sections: nil, NoProject: false})
+}
 
 func loadWith(root string, o Options) *Config {
 	c, err := Load(root, o)
@@ -492,9 +502,9 @@ func TestSections(t *testing.T) {
 			"colour": String,
 			"editor": Table(map[string]Field{"size": Int}),
 		},
-		New: func() Value { return &testValue{} },
+		New: func() Value { return &testValue{merged: nil} },
 	}
-	c, err := Load(root, Options{Sections: []Section{sec}})
+	c, err := Load(root, Options{Sections: []Section{sec}, DirSuffix: "", NoProject: false})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -508,7 +518,7 @@ func TestSections(t *testing.T) {
 		t.Fatal("a section that was not registered has a Value")
 	}
 	// Without the section, its keys are not read: a warning, not an error.
-	if c, err := Load(root, Options{}); err != nil || len(c.Warnings) == 0 {
+	if c, err := Load(root, Options{DirSuffix: "", Sections: nil, NoProject: false}); err != nil || len(c.Warnings) == 0 {
 		t.Fatalf("a key no one reads: err = %v", err)
 	}
 }
@@ -601,7 +611,7 @@ func TestPRHosts(t *testing.T) {
 		"[pr]\nhosts = \"gitlab\"\n":                        "config.err.type",
 	} {
 		os.WriteFile(filepath.Join(dir, "config.local.toml"), []byte(text), 0o644)
-		_, err := Load(root, Options{})
+		_, err := Load(root, Options{DirSuffix: "", Sections: nil, NoProject: false})
 		var cerr *Error
 		if !errors.As(err, &cerr) || len(cerr.Problems) != 1 || cerr.Problems[0].code != code {
 			t.Errorf("%q: err = %v", text, err)
@@ -612,7 +622,7 @@ func TestPRHosts(t *testing.T) {
 	// a project does not name hosts
 	os.MkdirAll(filepath.Join(root, ".shijimi-editor"), 0o755)
 	os.WriteFile(filepath.Join(root, ".shijimi-editor", "config.toml"), []byte("[pr.hosts]\n\"github.com\" = \"gitlab\"\n"), 0o644)
-	c, err := Load(root, Options{})
+	c, err := Load(root, Options{DirSuffix: "", Sections: nil, NoProject: false})
 	var cerr *Error
 	if !errors.As(err, &cerr) || len(cerr.Problems) != 1 || cerr.Problems[0].code != "config.err.useronly" || cerr.Problems[0].Key != "pr" {
 		t.Errorf("in a project: err = %v", err)

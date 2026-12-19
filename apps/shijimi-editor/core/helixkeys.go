@@ -48,7 +48,7 @@ var helixDefaultKeys = map[string]string{}
 func init() {
 	// def registers a command and the keys it has by default.
 	def := func(name string, multi bool, run func(a *Core, c *helixCtx) []Effect, keys ...string) {
-		helixCommands[name] = helixCmd{multi: multi, run: run}
+		helixCommands[name] = helixCmd{multi: multi, run: run, leaf: false}
 		for _, k := range keys {
 			helixDefaultKeys[k] = name
 		}
@@ -248,7 +248,7 @@ type helixKeymap struct {
 func buildHelixKeymap(k config.Keys) (km helixKeymap, warnings []msg.Msg) {
 	km.normal = map[string]binding{}
 	for key, name := range helixDefaultKeys {
-		km.normal[key] = binding{name: name}
+		km.normal[key] = binding{name: name, ex: ""}
 	}
 	overlay := func(dst map[string]binding, section string, src map[string]string) {
 		keys := make([]string, 0, len(src))
@@ -269,13 +269,13 @@ func buildHelixKeymap(k config.Keys) (km helixKeymap, warnings []msg.Msg) {
 					warnings = append(warnings, msg.T("keys.unknowncmd", section, key, val))
 					continue
 				}
-				dst[norm] = binding{ex: strings.TrimSpace(val[1:])}
+				dst[norm] = binding{ex: strings.TrimSpace(val[1:]), name: ""}
 			default:
 				if _, ok := helixCommands[val]; !ok {
 					warnings = append(warnings, msg.T("keys.unknowncmd", section, key, val))
 					continue
 				}
-				dst[norm] = binding{name: val}
+				dst[norm] = binding{name: val, ex: ""}
 			}
 		}
 	}
@@ -317,7 +317,12 @@ func (a *Core) runBinding(bd binding, b *buffer.Buffer, ext bool, count int, had
 		out = cmd.run(a, c)
 	}
 	if insertCommands[bd.name] && a.Helix.Mode == ModeInsert && !a.Helix.dot.replaying {
-		a.Helix.dot.rec = &insertRecord{bd: bd, count: count, hadCount: hadCount}
+		a.Helix.dot.rec = &insertRecord{
+			bd:       bd,
+			count:    count,
+			hadCount: hadCount,
+			steps:    nil,
+		}
 	}
 	return out
 }
@@ -393,7 +398,14 @@ func (a *Core) repeatLastInsert(b *buffer.Buffer, ext bool) []Effect {
 		a.Follow = true
 	}
 	if a.Helix.Mode == ModeInsert {
-		cmds = append(cmds, a.handleInsertKey(input.Key{Code: input.KeyEscape}))
+		cmds = append(cmds, a.handleInsertKey(input.Key{
+			Code:        input.KeyEscape,
+			ShiftedCode: 0,
+			BaseCode:    0,
+			Text:        "",
+			Mod:         0,
+			Repeat:      false,
+		}))
 	}
 	return Batch(cmds...)
 }

@@ -21,7 +21,7 @@ func (a *Core) PropView() *ProposalView {
 		return nil
 	}
 	if a.ide.shown == nil || a.ide.shown.Proposal != first {
-		a.ide.shown = &ProposalView{Proposal: first}
+		a.ide.shown = &ProposalView{Proposal: first, Scroll: 0}
 	}
 	return a.ide.shown
 }

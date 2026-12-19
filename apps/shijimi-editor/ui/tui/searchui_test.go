@@ -109,11 +109,25 @@ func TestSearchPanelFlow(t *testing.T) {
 	}
 
 	// leave the first line out, then replace the rest
-	a.core.HandleSearchKey(input.Key{Code: 'x', Mod: input.ModCtrl})
+	a.core.HandleSearchKey(input.Key{
+		Code:        'x',
+		Mod:         input.ModCtrl,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Text:        "",
+		Repeat:      false,
+	})
 	if !a.core.Search.Res.Hits[0].Skip {
 		t.Fatal("ctrl+x must exclude the line")
 	}
-	drive(a, cmdOf(a, a.core.HandleSearchKey(input.Key{Code: KeyEnter, Mod: input.ModAlt})))
+	drive(a, cmdOf(a, a.core.HandleSearchKey(input.Key{
+		Code:        KeyEnter,
+		Mod:         input.ModAlt,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Text:        "",
+		Repeat:      false,
+	})))
 	if a.core.Search.Open {
 		t.Fatal("panel must close after replacing")
 	}
@@ -141,7 +155,14 @@ func TestSearchPanelOpenHit(t *testing.T) {
 	if len(a.core.Search.Res.Hits) != 1 {
 		t.Fatalf("hits = %+v", a.core.Search.Res.Hits)
 	}
-	a.core.HandleSearchKey(input.Key{Code: KeyEnter})
+	a.core.HandleSearchKey(input.Key{
+		Code:        KeyEnter,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Text:        "",
+		Mod:         0,
+		Repeat:      false,
+	})
 	b := a.core.CurText().Buf
 	if a.core.Search.Open || b.Cur.Row != 2 || b.Cur.Col != 6 {
 		t.Fatalf("open=%v cur=%+v", a.core.Search.Open, b.Cur)
@@ -154,7 +175,14 @@ func TestSearchReplaceOne(t *testing.T) {
 	if len(a.core.Search.Res.Hits) != 3 {
 		t.Fatalf("hits = %d", len(a.core.Search.Res.Hits))
 	}
-	a.core.HandleSearchKey(input.Key{Code: KeyDown})
+	a.core.HandleSearchKey(input.Key{
+		Code:        KeyDown,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Text:        "",
+		Mod:         0,
+		Repeat:      false,
+	})
 	drive(a, cmdOf(a, a.core.HandleSearchKey(altKey(string('1')))))
 	if !a.core.Search.Open {
 		t.Fatal("panel must stay open")
@@ -173,7 +201,14 @@ func TestSearchReplaceOne(t *testing.T) {
 func TestSearchReplaceOneExcludedLine(t *testing.T) {
 	a := newTestApp(t, "foo one\nfoo two\n")
 	drive(a, cmdOf(a, a.core.OpenSearchArgs("foo => X", true)))
-	a.core.HandleSearchKey(input.Key{Code: 'x', Mod: input.ModCtrl})
+	a.core.HandleSearchKey(input.Key{
+		Code:        'x',
+		Mod:         input.ModCtrl,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Text:        "",
+		Repeat:      false,
+	})
 	if !a.core.Search.Res.Hits[0].Skip {
 		t.Fatal("ctrl+x must exclude the line")
 	}
@@ -201,7 +236,7 @@ func TestSearchReplaceOneStillMatching(t *testing.T) {
 // The foot of the search window lists the keys of its table and leaves out
 // the ones that do not fit, never cutting one in half.
 func TestSearchKeysLine(t *testing.T) {
-	items := []core.KeyItem{{Key: "enter", Label: "areakey.search.open"}, {Key: "tab", Label: "areakey.search.next"}, {Key: "alt+enter", Label: "areakey.search.replaceall"}}
+	items := []core.KeyItem{{Key: "enter", Label: "areakey.search.open", Group: false}, {Key: "tab", Label: "areakey.search.next", Group: false}, {Key: "alt+enter", Label: "areakey.search.replaceall", Group: false}}
 	full := ansi.Strip(searchKeysLine(items, 200))
 	for _, want := range []string{"Enter", "Tab", "Alt+Enter"} {
 		if !strings.Contains(full, want) {

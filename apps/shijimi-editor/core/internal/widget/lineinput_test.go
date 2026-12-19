@@ -16,15 +16,106 @@ func TestLineInputEditing(t *testing.T) {
 		want  string
 		pos   int
 	}{
-		{"type", "", []step{textKey("a"), textKey("日"), textKey("b")}, "a日b", 3},
-		{"backspace", "abc", []step{input.Key{Code: input.KeyBackspace}}, "ab", 2},
-		{"left delete", "abc", []step{input.Key{Code: input.KeyLeft}, input.Key{Code: input.KeyDelete}}, "ab", 2},
-		{"home type", "abc", []step{input.Key{Code: input.KeyHome}, textKey("x")}, "xabc", 1},
-		{"ctrl+w", "foo bar", []step{input.Key{Code: 'w', Mod: input.ModCtrl}}, "foo ", 4},
-		{"ctrl+u", "foo bar", []step{input.Key{Code: input.KeyLeft, Mod: input.ModCtrl}, input.Key{Code: 'u', Mod: input.ModCtrl}}, "bar", 0},
-		{"ctrl+k", "foo bar", []step{input.Key{Code: input.KeyHome}, input.Key{Code: input.KeyRight, Mod: input.ModCtrl}, input.Key{Code: 'k', Mod: input.ModCtrl}}, "foo", 3},
-		{"alt+d", "foo bar", []step{input.Key{Code: input.KeyHome}, input.Key{Code: 'd', Mod: input.ModAlt}}, " bar", 0},
-		{"paste", "ab", []step{input.Key{Code: input.KeyLeft}, input.Paste{Content: "x\ny\tz"}}, "ax y zb", 6},
+		{name: "type", start: "", keys: []step{textKey("a"), textKey("日"), textKey("b")}, want: "a日b", pos: 3},
+		{name: "backspace", start: "abc", keys: []step{input.Key{
+			Code:        input.KeyBackspace,
+			ShiftedCode: 0,
+			BaseCode:    0,
+			Text:        "",
+			Mod:         0,
+			Repeat:      false,
+		}}, want: "ab", pos: 2},
+		{name: "left delete", start: "abc", keys: []step{input.Key{
+			Code:        input.KeyLeft,
+			ShiftedCode: 0,
+			BaseCode:    0,
+			Text:        "",
+			Mod:         0,
+			Repeat:      false,
+		}, input.Key{
+			Code:        input.KeyDelete,
+			ShiftedCode: 0,
+			BaseCode:    0,
+			Text:        "",
+			Mod:         0,
+			Repeat:      false,
+		}}, want: "ab", pos: 2},
+		{name: "home type", start: "abc", keys: []step{input.Key{
+			Code:        input.KeyHome,
+			ShiftedCode: 0,
+			BaseCode:    0,
+			Text:        "",
+			Mod:         0,
+			Repeat:      false,
+		}, textKey("x")}, want: "xabc", pos: 1},
+		{name: "ctrl+w", start: "foo bar", keys: []step{input.Key{
+			Code:        'w',
+			Mod:         input.ModCtrl,
+			ShiftedCode: 0,
+			BaseCode:    0,
+			Text:        "",
+			Repeat:      false,
+		}}, want: "foo ", pos: 4},
+		{name: "ctrl+u", start: "foo bar", keys: []step{input.Key{
+			Code:        input.KeyLeft,
+			Mod:         input.ModCtrl,
+			ShiftedCode: 0,
+			BaseCode:    0,
+			Text:        "",
+			Repeat:      false,
+		}, input.Key{
+			Code:        'u',
+			Mod:         input.ModCtrl,
+			ShiftedCode: 0,
+			BaseCode:    0,
+			Text:        "",
+			Repeat:      false,
+		}}, want: "bar", pos: 0},
+		{name: "ctrl+k", start: "foo bar", keys: []step{input.Key{
+			Code:        input.KeyHome,
+			ShiftedCode: 0,
+			BaseCode:    0,
+			Text:        "",
+			Mod:         0,
+			Repeat:      false,
+		}, input.Key{
+			Code:        input.KeyRight,
+			Mod:         input.ModCtrl,
+			ShiftedCode: 0,
+			BaseCode:    0,
+			Text:        "",
+			Repeat:      false,
+		}, input.Key{
+			Code:        'k',
+			Mod:         input.ModCtrl,
+			ShiftedCode: 0,
+			BaseCode:    0,
+			Text:        "",
+			Repeat:      false,
+		}}, want: "foo", pos: 3},
+		{name: "alt+d", start: "foo bar", keys: []step{input.Key{
+			Code:        input.KeyHome,
+			ShiftedCode: 0,
+			BaseCode:    0,
+			Text:        "",
+			Mod:         0,
+			Repeat:      false,
+		}, input.Key{
+			Code:        'd',
+			Mod:         input.ModAlt,
+			ShiftedCode: 0,
+			BaseCode:    0,
+			Text:        "",
+			Repeat:      false,
+		}}, want: " bar", pos: 0},
+		{name: "paste", start: "ab", keys: []step{input.Key{
+			Code:        input.KeyLeft,
+			ShiftedCode: 0,
+			BaseCode:    0,
+			Text:        "",
+			Mod:         0,
+			Repeat:      false,
+		}, input.Paste{Content: "x\ny\tz"}}, want: "ax y zb", pos: 6},
 	} {
 		l := newLineInput(0)
 		l.Focus()
@@ -59,5 +150,12 @@ func textKey(s string) input.Key {
 	if utf8.RuneCountInString(s) > 1 {
 		r = input.KeyExtended
 	}
-	return input.Key{Code: r, Text: s}
+	return input.Key{
+		Code:        r,
+		Text:        s,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Mod:         0,
+		Repeat:      false,
+	}
 }

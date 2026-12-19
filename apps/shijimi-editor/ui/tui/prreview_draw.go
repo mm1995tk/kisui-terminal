@@ -8,6 +8,7 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/cells"
+	"github.com/mm1995tk/shijimi-editor/core/msg"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
 )
@@ -17,7 +18,21 @@ import (
 func (a *App) cardOverlay(l layout) (ov screen.Overlay, ok bool) {
 	cols, maxH, ok := core.CardSize(l.rightW, l.editH)
 	if !ok {
-		return screen.Overlay{}, false
+		return screen.Overlay{
+			Kind:      "",
+			Pane:      "",
+			At:        nil,
+			Title:     msg.Msg{Key: "", Args: nil},
+			Lines:     nil,
+			Items:     nil,
+			Active:    0,
+			Field:     nil,
+			View:      nil,
+			Hint:      msg.Msg{Key: "", Args: nil},
+			CopyLabel: msg.Msg{Key: "", Args: nil},
+			Images:    nil,
+			Compose:   nil,
+		}, false
 	}
 	return a.core.CardOverlay(a.core.OpenCard(), cols, maxH), true
 }

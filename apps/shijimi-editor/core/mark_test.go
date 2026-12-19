@@ -18,7 +18,14 @@ import (
 func markCall(t *testing.T, a *Core, op, path, line, text string) ctl.Response {
 	t.Helper()
 	ch := make(chan CtlResponse, 1)
-	effs := a.Update(CtlRequest{Req: ctl.Request{Cmd: "mark", Op: op, Path: path, Line: line, Text: text}, Reply: ch})
+	effs := a.Update(CtlRequest{Req: ctl.Request{
+		Cmd:   "mark",
+		Op:    op,
+		Path:  path,
+		Line:  line,
+		Text:  text,
+		Stops: nil,
+	}, Reply: ch})
 	runMarkWrites(t, a, effs)
 	for _, e := range effs {
 		if rc, ok := e.(ReplyCtl); ok {
@@ -83,12 +90,12 @@ func TestMarkAddListClear(t *testing.T) {
 func TestMarkRefusesWhatIsNotThere(t *testing.T) {
 	a, fa, _ := tourApp(t)
 	for _, c := range []struct{ path, line, text, why string }{
-		{fa, "102", "x", "outside"},
-		{fa, "0", "x", "line 0"},
-		{fa, "3-4", "x", "a range"},
-		{fa, "3", "  ", "no words"},
-		{filepath.Join(a.Root, "none.txt"), "1", "x", "no file"},
-		{"rel.txt", "1", "x", "relative"},
+		{path: fa, line: "102", text: "x", why: "outside"},
+		{path: fa, line: "0", text: "x", why: "line 0"},
+		{path: fa, line: "3-4", text: "x", why: "a range"},
+		{path: fa, line: "3", text: "  ", why: "no words"},
+		{path: filepath.Join(a.Root, "none.txt"), line: "1", text: "x", why: "no file"},
+		{path: "rel.txt", line: "1", text: "x", why: "relative"},
 	} {
 		if r := markCall(t, a, "add", c.path, c.line, c.text); r.OK || r.Error == "" {
 			t.Errorf("%s: %+v", c.why, r)
@@ -220,7 +227,14 @@ func TestMarkWriteThatFailedIsWrittenNext(t *testing.T) {
 	}
 	ch := make(chan CtlResponse, 1)
 	failed := false
-	for _, e := range a.Update(CtlRequest{Req: ctl.Request{Cmd: "mark", Op: "add", Path: fa, Line: "5", Text: "second"}, Reply: ch}) {
+	for _, e := range a.Update(CtlRequest{Req: ctl.Request{
+		Cmd:   "mark",
+		Op:    "add",
+		Path:  fa,
+		Line:  "5",
+		Text:  "second",
+		Stops: nil,
+	}, Reply: ch}) {
 		if r, ok := e.(Run); ok {
 			ev := r.Run()
 			if s, ok := ev.(MarksSaved); ok && s.Err != nil {
@@ -265,8 +279,22 @@ func TestMarkWriteEndsOutOfOrder(t *testing.T) {
 		t.Fatal("no write")
 		return nil
 	}
-	first := run(a.Update(CtlRequest{Req: ctl.Request{Cmd: "mark", Op: "add", Path: fa, Line: "3", Text: "x"}, Reply: ch}))
-	second := run(a.Update(CtlRequest{Req: ctl.Request{Cmd: "mark", Op: "add", Path: fa, Line: "5", Text: "y"}, Reply: ch}))
+	first := run(a.Update(CtlRequest{Req: ctl.Request{
+		Cmd:   "mark",
+		Op:    "add",
+		Path:  fa,
+		Line:  "3",
+		Text:  "x",
+		Stops: nil,
+	}, Reply: ch}))
+	second := run(a.Update(CtlRequest{Req: ctl.Request{
+		Cmd:   "mark",
+		Op:    "add",
+		Path:  fa,
+		Line:  "5",
+		Text:  "y",
+		Stops: nil,
+	}, Reply: ch}))
 	a.Update(second)
 	a.Update(first)
 	if n := len(a.markList().list); n != 2 {
@@ -279,8 +307,22 @@ func TestMarkWriteEndsOutOfOrder(t *testing.T) {
 func TestMarkWritesKeepTheirOrder(t *testing.T) {
 	a, fa, _ := tourApp(t)
 	ch := make(chan CtlResponse, 2)
-	add := a.Update(CtlRequest{Req: ctl.Request{Cmd: "mark", Op: "add", Path: fa, Line: "3", Text: "x"}, Reply: ch})
-	clear := a.Update(CtlRequest{Req: ctl.Request{Cmd: "mark", Op: "clear"}, Reply: ch})
+	add := a.Update(CtlRequest{Req: ctl.Request{
+		Cmd:   "mark",
+		Op:    "add",
+		Path:  fa,
+		Line:  "3",
+		Text:  "x",
+		Stops: nil,
+	}, Reply: ch})
+	clear := a.Update(CtlRequest{Req: ctl.Request{
+		Cmd:   "mark",
+		Op:    "clear",
+		Path:  "",
+		Line:  "",
+		Text:  "",
+		Stops: nil,
+	}, Reply: ch})
 	runMarkWrites(t, a, clear) // the later one runs first and writes both
 	runMarkWrites(t, a, add)
 	file, _ := marksFile(a.build().Config, a.Root)
@@ -297,7 +339,14 @@ func TestMarkAddKeepsItsLines(t *testing.T) {
 	markCall(t, a, "add", fa, "3", "three")
 	markCall(t, a, "add", fa, "4", "four")
 	ch := make(chan CtlResponse, 1)
-	effs := a.Update(CtlRequest{Req: ctl.Request{Cmd: "mark", Op: "add", Path: fa, Line: "3", Text: "new"}, Reply: ch})
+	effs := a.Update(CtlRequest{Req: ctl.Request{
+		Cmd:   "mark",
+		Op:    "add",
+		Path:  fa,
+		Line:  "3",
+		Text:  "new",
+		Stops: nil,
+	}, Reply: ch})
 	ls := a.CurText().Buf.Lines
 	ls[2], ls[3] = ls[3], ls[2] // the lines swap in place before the write
 	runMarkWrites(t, a, effs)
@@ -315,7 +364,17 @@ func TestMarkAddKeepsItsLines(t *testing.T) {
 // mark is made from refuses the mark.
 func TestNewMarkOnAFileThatGotShorter(t *testing.T) {
 	a, fa, _ := tourApp(t)
-	if _, m := a.newMark(Pointer{Path: fa, Start: 5}, [][]rune{[]rune("a"), []rune("b")}, "x"); m.Key != "ctl.point.outside" {
+	if _, m := a.newMark(Pointer{
+		Path:   fa,
+		Start:  5,
+		End:    0,
+		Text:   "",
+		Title:  msg.Msg{Key: "", Args: nil},
+		Hint:   msg.Msg{Key: "", Args: nil},
+		Lit:    false,
+		Bubble: false,
+		Bare:   false,
+	}, [][]rune{[]rune("a"), []rune("b")}, "x"); m.Key != "ctl.point.outside" {
 		t.Errorf("answer = %v", m)
 	}
 }
@@ -328,17 +387,23 @@ func TestPlaceMarkFollowsTheText(t *testing.T) {
 		}
 		return out
 	}
-	m := LineMark{Line: 2, Text: "c"}
+	m := LineMark{
+		Line: 2,
+		Text: "c",
+		ID:   "",
+		Path: "",
+		Note: "",
+	}
 	for _, c := range []struct {
 		lines [][]rune
 		want  int
 	}{
-		{lines("a", "b", "c", "d"), 2},           // still there
-		{lines("x", "a", "b", "c", "d"), 3},      // moved down
-		{lines("b", "c", "d"), 1},                // moved up
-		{lines("c", "a", "b", "z", "y", "c"), 0}, // the nearer of two
-		{lines("a", "b", "z", "d"), 2},           // gone: its own line
-		{lines("a"), 0},                          // gone and past the end
+		{lines: lines("a", "b", "c", "d"), want: 2},           // still there
+		{lines: lines("x", "a", "b", "c", "d"), want: 3},      // moved down
+		{lines: lines("b", "c", "d"), want: 1},                // moved up
+		{lines: lines("c", "a", "b", "z", "y", "c"), want: 0}, // the nearer of two
+		{lines: lines("a", "b", "z", "d"), want: 2},           // gone: its own line
+		{lines: lines("a"), want: 0},                          // gone and past the end
 	} {
 		if got := placeMark(m, c.lines); got != c.want {
 			t.Errorf("%q: %d, want %d", c.lines, got, c.want)
@@ -485,7 +550,14 @@ func TestMarkRowsOfTheDiff(t *testing.T) {
 	if r := dv.Rows[i+1]; !r.note || r.noteOf != 3 || r.hunk != dv.Rows[i].hunk {
 		t.Fatalf("row under x = %+v", r)
 	}
-	panes := a.BuildDiffPanes(tb, dv, DiffGeom{Top: 1, H: 20, RightW: 40, LeftW: 40}, a.EditorOpts(tb, true).PaneOpts)
+	panes := a.BuildDiffPanes(tb, dv, DiffGeom{
+		Top:    1,
+		H:      20,
+		RightW: 40,
+		LeftW:  40,
+		RightX: 0,
+		BarX:   0,
+	}, a.EditorOpts(tb, true).PaneOpts)
 	if len(panes) != 2 {
 		t.Fatalf("panes = %d", len(panes))
 	}
@@ -692,10 +764,10 @@ func TestMarksMovedAreKeptByEverySave(t *testing.T) {
 		name string
 		save func(a *Core) []Effect
 	}{
-		{"wa", func(a *Core) []Effect { return a.ExecCommand("wa") }},
-		{"wq", func(a *Core) []Effect { a.ExecCommand("wq"); return nil }},
-		{"x", func(a *Core) []Effect { a.ExecCommand("x"); return nil }},
-		{"wqa", func(a *Core) []Effect { a.ExecCommand("wqa"); return nil }},
+		{name: "wa", save: func(a *Core) []Effect { return a.ExecCommand("wa") }},
+		{name: "wq", save: func(a *Core) []Effect { a.ExecCommand("wq"); return nil }},
+		{name: "x", save: func(a *Core) []Effect { a.ExecCommand("x"); return nil }},
+		{name: "wqa", save: func(a *Core) []Effect { a.ExecCommand("wqa"); return nil }},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			a, fa, _ := tourApp(t)

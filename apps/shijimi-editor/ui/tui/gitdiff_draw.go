@@ -17,7 +17,14 @@ import (
 
 func (a *App) dvGeom(l layout) core.DiffGeom {
 	w := max(0, l.rightW-1) // the last column is the change bar
-	g := core.DiffGeom{Top: l.editY, H: max(0, l.editH), RightX: l.rightX, RightW: w, BarX: l.rightX + w}
+	g := core.DiffGeom{
+		Top:    l.editY,
+		H:      max(0, l.editH),
+		RightX: l.rightX,
+		RightW: w,
+		BarX:   l.rightX + w,
+		LeftW:  0,
+	}
 	if a.core.SplitShown() {
 		g.LeftW = a.diffLeftWidth(w)
 		g.RightX = l.rightX + g.LeftW + 1
@@ -404,7 +411,16 @@ func drawOldLine(p screen.Pane, pl screen.Line, w int, mark func(row int) string
 		sc, words, wordBg = core.CurTheme.Dim, nil, bg
 		spans = make([]screen.Span, len(pl.Spans))
 		for i, sp := range pl.Spans {
-			spans[i] = screen.Span{Text: sp.Text, Style: screen.StyleDim}
+			spans[i] = screen.Span{
+				Text:      sp.Text,
+				Style:     screen.StyleDim,
+				Bg:        "",
+				Bold:      false,
+				Italic:    false,
+				Underline: false,
+				Strike:    false,
+				Link:      "",
+			}
 		}
 	}
 	if mark != nil && mark(pl.No) != "" {
@@ -535,7 +551,12 @@ func drawSpans(spans []screen.Span, bg string, words []screen.Cols, wordBg strin
 			if used+cw > w {
 				return false
 			}
-			if k := (cellStyle{fg: fg, bg: cell}); k != runKey {
+			if k := (cellStyle{
+				fg:     fg,
+				bg:     cell,
+				cursor: "",
+				under:  "",
+			}); k != runKey {
 				flush()
 				runKey = k
 			}
@@ -555,7 +576,12 @@ func drawSpans(spans []screen.Span, bg string, words []screen.Cols, wordBg strin
 	}
 	flush()
 	if used < w {
-		sb.WriteString(styleFor(cellStyle{fg: cEditorFg, bg: bg}).Render(strings.Repeat(" ", w-used)))
+		sb.WriteString(styleFor(cellStyle{
+			fg:     cEditorFg,
+			bg:     bg,
+			cursor: "",
+			under:  "",
+		}).Render(strings.Repeat(" ", w-used)))
 	}
 	return sb.String()
 }

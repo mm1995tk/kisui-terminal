@@ -9,6 +9,7 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/ctl"
+	"github.com/mm1995tk/shijimi-editor/core/msg"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
 
@@ -17,7 +18,14 @@ import (
 func mark(t *testing.T, a *App, path, line, text string) {
 	t.Helper()
 	ch := make(chan core.CtlResponse, 1)
-	a.Update(core.CtlRequest{Req: ctl.Request{Cmd: "mark", Op: "add", Path: path, Line: line, Text: text}, Reply: ch})
+	a.Update(core.CtlRequest{Req: ctl.Request{
+		Cmd:   "mark",
+		Op:    "add",
+		Path:  path,
+		Line:  line,
+		Text:  text,
+		Stops: nil,
+	}, Reply: ch})
 	if r := <-ch; !r.OK {
 		t.Fatalf("mark %s %s: %+v", path, line, r)
 	}
@@ -90,9 +98,71 @@ func TestPointBubbleUnderTheNoteRow(t *testing.T) {
 // The ● of a thread of a pull request comes before the ◆ of a mark in the
 // cell left of the line number: clicking that cell opens the thread.
 func TestThreadMarkBeforeTheDiamond(t *testing.T) {
-	p := screen.Pane{Kind: screen.KindText, Viewport: screen.Viewport{Total: 10}, CurLine: -1}
-	ln := screen.Line{No: 2, Spans: []screen.Span{{Text: "x"}}, Marks: []screen.Mark{{Kind: screen.MarkNote, Style: screen.StyleMark}}}
-	o := core.EditorOpts{}
+	p := screen.Pane{
+		Kind: screen.KindText,
+		Viewport: screen.Viewport{
+			Total: 10,
+			Top:   0,
+			Rows:  0,
+			Cols:  0,
+			Left:  0,
+		},
+		CurLine: -1,
+		ID:      "",
+		Title: screen.Title{
+			Text:     "",
+			Dirty:    false,
+			ReadOnly: false,
+			Peer:     "",
+			Copy:     false,
+			Copied:   false,
+			Added:    0,
+			Deleted:  0,
+			Note:     msg.Msg{Key: "", Args: nil},
+			NoteWarn: false,
+		},
+		Lines:      nil,
+		Cursors:    nil,
+		Selections: nil,
+		Image:      nil,
+		Caption:    msg.Msg{Key: "", Args: nil},
+		Diff:       nil,
+		Preview:    nil,
+		Dim:        false,
+	}
+	ln := screen.Line{
+		No: 2,
+		Spans: []screen.Span{{
+			Text:      "x",
+			Style:     "",
+			Bg:        "",
+			Bold:      false,
+			Italic:    false,
+			Underline: false,
+			Strike:    false,
+			Link:      "",
+		}},
+		Marks:  []screen.Mark{{Kind: screen.MarkNote, Style: screen.StyleMark}},
+		Diag:   nil,
+		Guides: nil,
+		Blank:  false,
+		Words:  nil,
+		Indent: 0,
+		Band:   "",
+		Dim:    false,
+		Rule:   false,
+		Point:  false,
+		Note:   "",
+		Head:   nil,
+	}
+	o := core.EditorOpts{
+		IndentGuides: false,
+		Focused:      false,
+		Query:        "",
+		CursorColor:  "",
+		Relative:     false,
+		GutterMark:   nil,
+	}
 	if s := ansi.Strip(newLineDrawer(p, 20, o).draw(ln)); !strings.HasPrefix(s, "◆") {
 		t.Errorf("without a thread: %q", s)
 	}

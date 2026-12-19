@@ -46,7 +46,13 @@ func (a *Core) runFormatter(t *Tab, f *config.Formatter, save bool) []Effect {
 		cmd.Stdout, cmd.Stderr = &stdout, &stderr
 		cmd.WaitDelay = time.Second
 		err := cmd.Run()
-		res := FormatterDoneMsg{tab: t, in: in, save: save}
+		res := FormatterDoneMsg{
+			tab:  t,
+			in:   in,
+			save: save,
+			out:  "",
+			Err:  nil,
+		}
 		switch {
 		case errors.Is(ctx.Err(), context.DeadlineExceeded):
 			res.Err = msg.Err("fmt.timeout", cmdName, int(formatterTimeout.Seconds()))
@@ -106,17 +112,17 @@ func lineDiffEdit(b *buffer.Buffer, text string) (buffer.Edit, bool) {
 		s++
 	}
 	if p == len(old) && p == len(nw) {
-		return buffer.Edit{}, false
+		return buffer.Edit{Start: buffer.Pos{Row: 0, Col: 0}, End: buffer.Pos{Row: 0, Col: 0}, Text: ""}, false
 	}
 	repl := strings.Join(nw[p:len(nw)-s], "\n")
 	var start, end buffer.Pos
 	switch {
 	case p < len(old)-s: // some old lines are replaced
-		start = buffer.Pos{Row: p}
+		start = buffer.Pos{Row: p, Col: 0}
 		end = buffer.Pos{Row: len(old) - s - 1, Col: len(old[len(old)-s-1])}
 		if p == len(nw)-s { // pure deletion: take a line break along
 			if s > 0 {
-				end = buffer.Pos{Row: len(old) - s}
+				end = buffer.Pos{Row: len(old) - s, Col: 0}
 			} else {
 				start = buffer.Pos{Row: p - 1, Col: len(old[p-1])}
 			}

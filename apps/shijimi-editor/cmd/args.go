@@ -23,7 +23,12 @@ type startArgs struct {
 // file or with a directory. Arguments after the path are ignored, so that a
 // caller that passes more to $EDITOR still gets the file opened.
 func parseStartArgs(args []string) (startArgs, error) {
-	s := startArgs{dir: "."}
+	s := startArgs{
+		dir:     ".",
+		file:    "",
+		single:  false,
+		preview: false,
+	}
 	i := 0
 	for ; i < len(args); i++ {
 		a := args[i]

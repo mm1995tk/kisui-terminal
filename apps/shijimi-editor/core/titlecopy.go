@@ -30,7 +30,7 @@ func (a *Core) CopyActivePath() []Effect {
 	}
 	a.copied.seq++
 	a.copied.path = p
-	return []Effect{StartTimer{After: titleCopiedFor, Fire: TitleCopiedFade{a.copied.seq}}}
+	return []Effect{StartTimer{After: titleCopiedFor, Fire: TitleCopiedFade{seq: a.copied.seq}}}
 }
 
 func (a *Core) titleCopiedFaded(m TitleCopiedFade) {

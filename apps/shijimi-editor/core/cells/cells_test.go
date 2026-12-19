@@ -30,10 +30,10 @@ func TestOverlayWideCharAtEdge(t *testing.T) {
 		x    int
 		want string
 	}{
-		{"あいうえお", 3, "あ XX えお"}, // the left edge cuts い, the right edge is between う and え
-		{"あいうえお", 2, "あXXうえお"},
-		{"あいうえお", 1, " XX うえお"}, // both edges cut a character
-		{"ab", 3, "ab XX"},      // the line is shorter than x
+		{base: "あいうえお", x: 3, want: "あ XX えお"}, // the left edge cuts い, the right edge is between う and え
+		{base: "あいうえお", x: 2, want: "あXXうえお"},
+		{base: "あいうえお", x: 1, want: " XX うえお"}, // both edges cut a character
+		{base: "ab", x: 3, want: "ab XX"},      // the line is shorter than x
 	} {
 		got := Overlay([]string{c.base}, []string{"XX"}, c.x, 0)
 		if p := plain(got[0]); p != c.want {

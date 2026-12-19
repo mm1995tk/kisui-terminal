@@ -125,18 +125,18 @@ func (m *lspManager) serversFor(l *config.Language) []serverSlot {
 		case name == tsgoServer:
 			wait = slotTSGo
 		default:
-			out = append(out, serverSlot{name: name})
+			out = append(out, serverSlot{name: name, wait: 0})
 			continue
 		}
 		if tsgoChosen(m.cfg) {
-			out = append(out, serverSlot{name: tsgoServer})
+			out = append(out, serverSlot{name: tsgoServer, wait: 0})
 			continue
 		}
 		if !m.resolveTSGo() {
-			out = append(out, serverSlot{wait: wait})
+			out = append(out, serverSlot{wait: wait, name: ""})
 			continue
 		}
-		out = append(out, serverSlot{name: m.fill(wait)})
+		out = append(out, serverSlot{name: m.fill(wait), wait: 0})
 	}
 	return out
 }
@@ -179,7 +179,16 @@ func (m *lspManager) resolveTSGo() bool {
 		if err == nil && ctx.Err() == nil && isGoTSC(out) {
 			path = tsc
 		}
-		events <- lsp.Event{Resolved: &lsp.Resolved{Server: tsgoServer, Gen: gen, Path: path}}
+		events <- lsp.Event{
+			Resolved:    &lsp.Resolved{Server: tsgoServer, Gen: gen, Path: path},
+			Server:      "",
+			URI:         "",
+			Diagnostics: nil,
+			Message:     "",
+			Err:         nil,
+			Edit:        nil,
+			Document:    "",
+		}
 	}()
 	return false
 }
@@ -190,7 +199,13 @@ func (m *lspManager) forgetTSGo() {
 	if m.tsgo.cancel != nil {
 		m.tsgo.cancel()
 	}
-	m.tsgo = tsgoState{gen: m.tsgo.gen + 1}
+	m.tsgo = tsgoState{
+		gen:      m.tsgo.gen + 1,
+		resolved: false,
+		path:     "",
+		running:  false,
+		cancel:   nil,
+	}
 }
 
 // tsgoResolved takes the answer of `tsc --version`: each open tab with a
@@ -216,7 +231,7 @@ func (a *Core) tsgoResolved(r lsp.Resolved) {
 				continue
 			}
 			name := a.Lsp.fill(s.wait)
-			t.lspOn.servers[i] = serverSlot{name: name}
+			t.lspOn.servers[i] = serverSlot{name: name, wait: 0}
 			c, err := a.Lsp.clientFor(name, root)
 			if err != nil {
 				a.Fail(err)

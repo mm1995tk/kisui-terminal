@@ -8,8 +8,22 @@ import (
 )
 
 func TestTerminalToggleKeys(t *testing.T) {
-	ctrlBacktick := input.Key{Code: '`', Mod: input.ModCtrl}
-	ctrlJ := input.Key{Code: 'j', Mod: input.ModCtrl}
+	ctrlBacktick := input.Key{
+		Code:        '`',
+		Mod:         input.ModCtrl,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Text:        "",
+		Repeat:      false,
+	}
+	ctrlJ := input.Key{
+		Code:        'j',
+		Mod:         input.ModCtrl,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Text:        "",
+		Repeat:      false,
+	}
 
 	a := newTestApp(t, "hello")
 	a.core.Focus = core.FocusEditor
@@ -42,10 +56,54 @@ func TestTerminalToggleKeys(t *testing.T) {
 // that used to open something do nothing now (the same operations are in the
 // Space tree).
 func TestRemovedShortcutsDoNothing(t *testing.T) {
-	ctrl := func(r rune) input.Key { return input.Key{Code: r, Mod: input.ModCtrl} }
+	ctrl := func(r rune) input.Key {
+		return input.Key{
+			Code:        r,
+			Mod:         input.ModCtrl,
+			ShiftedCode: 0,
+			BaseCode:    0,
+			Text:        "",
+			Repeat:      false,
+		}
+	}
 	removed := []input.Key{ctrl('p'), ctrl('b'), ctrl('e'), ctrl('j'), ctrl('g'), ctrl('n'), ctrl('w'),
-		ctrl('k'), ctrl('1'), ctrl('2'), ctrl('\\'), {Code: KeyTab, Mod: input.ModCtrl}, {Code: KeyF1},
-		{Code: 'a', Mod: input.ModAlt}, {Code: 'i', Mod: input.ModAlt}, {Code: 'r', Mod: input.ModAlt}}
+		ctrl('k'), ctrl('1'), ctrl('2'), ctrl('\\'), {
+			Code:        KeyTab,
+			Mod:         input.ModCtrl,
+			ShiftedCode: 0,
+			BaseCode:    0,
+			Text:        "",
+			Repeat:      false,
+		}, {
+			Code:        KeyF1,
+			ShiftedCode: 0,
+			BaseCode:    0,
+			Text:        "",
+			Mod:         0,
+			Repeat:      false,
+		},
+		{
+			Code:        'a',
+			Mod:         input.ModAlt,
+			ShiftedCode: 0,
+			BaseCode:    0,
+			Text:        "",
+			Repeat:      false,
+		}, {
+			Code:        'i',
+			Mod:         input.ModAlt,
+			ShiftedCode: 0,
+			BaseCode:    0,
+			Text:        "",
+			Repeat:      false,
+		}, {
+			Code:        'r',
+			Mod:         input.ModAlt,
+			ShiftedCode: 0,
+			BaseCode:    0,
+			Text:        "",
+			Repeat:      false,
+		}}
 	for _, k := range removed {
 		a := newTestApp(t, "hello")
 		a.core.Focus = core.FocusEditor

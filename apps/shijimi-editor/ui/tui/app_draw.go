@@ -351,7 +351,13 @@ func (a *App) hoverBox(l layout) []string {
 // the state.
 func (a *App) fit() {
 	if !a.core.Hovering() && !a.hsel.dragging {
-		a.hsel = hoverSel{} // a popup that opens again starts without the old selection
+		a.hsel = hoverSel{
+			text:     "",
+			dragging: false,
+			on:       false,
+			a:        core.HoverPt{Row: 0, Col: 0},
+			b:        core.HoverPt{Row: 0, Col: 0},
+		} // a popup that opens again starts without the old selection
 	}
 	// Key releases let Ctrl+D / Ctrl+U scroll only while held. Some terminals
 	// (herdr 0.9.5) then drop text committed by an IME, so they are asked
@@ -419,9 +425,9 @@ type framePane struct {
 // framePanes is the panes renderFrame draws in layout l: the focused one,
 // and the other one while the editor is split.
 func (a *App) framePanes(l layout) []framePane {
-	panes := []framePane{{a.core.Cur(), l, a.core.FocusIn(core.FocusEditor)}}
+	panes := []framePane{{t: a.core.Cur(), l: l, focused: a.core.FocusIn(core.FocusEditor)}}
 	if l.split {
-		panes = append(panes, framePane{a.core.OtherTab(), l.otherLayout(), false})
+		panes = append(panes, framePane{t: a.core.OtherTab(), l: l.otherLayout(), focused: false})
 	}
 	return panes
 }

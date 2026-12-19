@@ -61,9 +61,70 @@ type Tab struct {
 	Md MdPreview // the Markdown preview beside the buffer (preview.go)
 }
 
+// NewImageTab is a tab that shows the image v.
+func NewImageTab(v *ImageView) *Tab {
+	return &Tab{
+		Kind:         TabImage,
+		Img:          v,
+		Buf:          nil,
+		Hl:           nil,
+		Lang:         nil,
+		AutoVer:      0,
+		conflict:     false,
+		lspOn:        tabLSP{version: 0, servers: nil},
+		Transient:    false,
+		transientVer: 0,
+		Dv:           nil,
+		head:         headView{tab: nil, rev: ""},
+		leftOf:       nil,
+		Md: MdPreview{
+			Mode:        0,
+			cache:       nil,
+			W:           0,
+			ver:         0,
+			gen:         0,
+			Top:         0,
+			cur:         buffer.Pos{Row: 0, Col: 0},
+			detailsOpen: nil,
+			scanned:     false,
+			scanVer:     0,
+			scanBlocks:  nil,
+			scanImages:  nil,
+		},
+	}
+}
+
 // NewTab is a text tab holding b.
 func NewTab(b *buffer.Buffer) *Tab {
-	return &Tab{Kind: TabText, Buf: b, Hl: NewHighlighter(b.Path), lspOn: tabLSP{version: -1, servers: nil}}
+	return &Tab{
+		Kind:         TabText,
+		Buf:          b,
+		Hl:           NewHighlighter(b.Path),
+		lspOn:        tabLSP{version: -1, servers: nil},
+		Lang:         nil,
+		AutoVer:      0,
+		conflict:     false,
+		Transient:    false,
+		transientVer: 0,
+		Img:          nil,
+		Dv:           nil,
+		head:         headView{tab: nil, rev: ""},
+		leftOf:       nil,
+		Md: MdPreview{
+			Mode:        0,
+			cache:       nil,
+			W:           0,
+			ver:         0,
+			gen:         0,
+			Top:         0,
+			cur:         buffer.Pos{Row: 0, Col: 0},
+			detailsOpen: nil,
+			scanned:     false,
+			scanVer:     0,
+			scanBlocks:  nil,
+			scanImages:  nil,
+		},
+	}
 }
 
 // Title is the name the tab bar shows for t.

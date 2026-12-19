@@ -9,9 +9,26 @@ import (
 
 func TestWheelLock(t *testing.T) {
 	clock := time.Unix(1000, 0)
-	w := &wheelLock{now: func() time.Time { return clock }}
+	w := &wheelLock{
+		now:        func() time.Time { return clock },
+		last:       time.Time{},
+		horizontal: false,
+		otherSince: time.Time{},
+		otherLast:  time.Time{},
+		otherCount: 0,
+	}
 	ev := func(b input.MouseButton, shift bool) bool {
-		return w.allow(input.Mouse{Action: input.MousePress, Button: b}, shift)
+		return w.allow(input.Mouse{
+			Action: input.MousePress,
+			Button: b,
+			Region: 0,
+			Row:    0,
+			Col:    0,
+			Shift:  false,
+			Alt:    false,
+			Ctrl:   false,
+			Clicks: 0,
+		}, shift)
 	}
 	step := func(d time.Duration) { clock = clock.Add(d) }
 
@@ -49,18 +66,55 @@ func TestWheelLock(t *testing.T) {
 	if !ev(input.MouseWheelRight, false) {
 		t.Fatal("Shift+vertical and horizontal are the same axis")
 	}
-	if !w.allow(input.Mouse{Action: input.MouseMotion, Button: input.MouseNone}, false) || !w.allow(input.Mouse{Action: input.MousePress, Button: input.MouseLeft}, false) {
+	if !w.allow(input.Mouse{
+		Action: input.MouseMotion,
+		Button: input.MouseNone,
+		Region: 0,
+		Row:    0,
+		Col:    0,
+		Shift:  false,
+		Alt:    false,
+		Ctrl:   false,
+		Clicks: 0,
+	}, false) || !w.allow(input.Mouse{
+		Action: input.MousePress,
+		Button: input.MouseLeft,
+		Region: 0,
+		Row:    0,
+		Col:    0,
+		Shift:  false,
+		Alt:    false,
+		Ctrl:   false,
+		Clicks: 0,
+	}, false) {
 		t.Fatal("non-wheel events always pass")
 	}
 }
 
 func TestWheelLockSwitchesAxis(t *testing.T) {
 	clock := time.Unix(1000, 0)
-	w := &wheelLock{now: func() time.Time { return clock }}
+	w := &wheelLock{
+		now:        func() time.Time { return clock },
+		last:       time.Time{},
+		horizontal: false,
+		otherSince: time.Time{},
+		otherLast:  time.Time{},
+		otherCount: 0,
+	}
 	const step = 10 * time.Millisecond // never a pause
 	ev := func(b input.MouseButton) bool {
 		clock = clock.Add(step)
-		return w.allow(input.Mouse{Action: input.MousePress, Button: b}, false)
+		return w.allow(input.Mouse{
+			Action: input.MousePress,
+			Button: b,
+			Region: 0,
+			Row:    0,
+			Col:    0,
+			Shift:  false,
+			Alt:    false,
+			Ctrl:   false,
+			Clicks: 0,
+		}, false)
 	}
 
 	ev(input.MouseWheelRight)
@@ -94,10 +148,27 @@ func TestWheelLockSwitchesAxis(t *testing.T) {
 
 func TestWheelLockKeepsAxisAgainstStrays(t *testing.T) {
 	clock := time.Unix(1000, 0)
-	w := &wheelLock{now: func() time.Time { return clock }}
+	w := &wheelLock{
+		now:        func() time.Time { return clock },
+		last:       time.Time{},
+		horizontal: false,
+		otherSince: time.Time{},
+		otherLast:  time.Time{},
+		otherCount: 0,
+	}
 	ev := func(b input.MouseButton) bool {
 		clock = clock.Add(10 * time.Millisecond)
-		return w.allow(input.Mouse{Action: input.MousePress, Button: b}, false)
+		return w.allow(input.Mouse{
+			Action: input.MousePress,
+			Button: b,
+			Region: 0,
+			Row:    0,
+			Col:    0,
+			Shift:  false,
+			Alt:    false,
+			Ctrl:   false,
+			Clicks: 0,
+		}, false)
 	}
 
 	ev(input.MouseWheelDown)
@@ -118,9 +189,26 @@ func TestWheelLockKeepsAxisAgainstStrays(t *testing.T) {
 // same moment. However long such a bundle is, it is not a run that lasts.
 func TestWheelLockKeepsAxisAgainstBundle(t *testing.T) {
 	clock := time.Unix(1000, 0)
-	w := &wheelLock{now: func() time.Time { return clock }}
+	w := &wheelLock{
+		now:        func() time.Time { return clock },
+		last:       time.Time{},
+		horizontal: false,
+		otherSince: time.Time{},
+		otherLast:  time.Time{},
+		otherCount: 0,
+	}
 	ev := func(b input.MouseButton) bool {
-		return w.allow(input.Mouse{Action: input.MousePress, Button: b}, false)
+		return w.allow(input.Mouse{
+			Action: input.MousePress,
+			Button: b,
+			Region: 0,
+			Row:    0,
+			Col:    0,
+			Shift:  false,
+			Alt:    false,
+			Ctrl:   false,
+			Clicks: 0,
+		}, false)
 	}
 
 	ev(input.MouseWheelDown)
@@ -140,10 +228,27 @@ func TestWheelLockKeepsAxisAgainstBundle(t *testing.T) {
 // own time, a little apart. They still count as one moment.
 func TestWheelLockBundleSpreadSlightly(t *testing.T) {
 	clock := time.Unix(1000, 0)
-	w := &wheelLock{now: func() time.Time { return clock }}
+	w := &wheelLock{
+		now:        func() time.Time { return clock },
+		last:       time.Time{},
+		horizontal: false,
+		otherSince: time.Time{},
+		otherLast:  time.Time{},
+		otherCount: 0,
+	}
 	ev := func(b input.MouseButton, gap time.Duration) bool {
 		clock = clock.Add(gap)
-		return w.allow(input.Mouse{Action: input.MousePress, Button: b}, false)
+		return w.allow(input.Mouse{
+			Action: input.MousePress,
+			Button: b,
+			Region: 0,
+			Row:    0,
+			Col:    0,
+			Shift:  false,
+			Alt:    false,
+			Ctrl:   false,
+			Clicks: 0,
+		}, false)
 	}
 
 	ev(input.MouseWheelDown, 0)
@@ -165,11 +270,28 @@ func TestWheelLockBundleSpreadSlightly(t *testing.T) {
 // Shift+vertical events have lasted wheelSwitchAfter.
 func TestWheelLockSwitchesWithShift(t *testing.T) {
 	clock := time.Unix(1000, 0)
-	w := &wheelLock{now: func() time.Time { return clock }}
+	w := &wheelLock{
+		now:        func() time.Time { return clock },
+		last:       time.Time{},
+		horizontal: false,
+		otherSince: time.Time{},
+		otherLast:  time.Time{},
+		otherCount: 0,
+	}
 	const step = 10 * time.Millisecond
 	ev := func(b input.MouseButton, shift bool) bool {
 		clock = clock.Add(step)
-		return w.allow(input.Mouse{Action: input.MousePress, Button: b}, shift)
+		return w.allow(input.Mouse{
+			Action: input.MousePress,
+			Button: b,
+			Region: 0,
+			Row:    0,
+			Col:    0,
+			Shift:  false,
+			Alt:    false,
+			Ctrl:   false,
+			Clicks: 0,
+		}, shift)
 	}
 
 	ev(input.MouseWheelDown, false)
@@ -192,10 +314,27 @@ func TestWheelLockSwitchesWithShift(t *testing.T) {
 // slow swipe that really turns is followed.
 func TestWheelLockSlowEvents(t *testing.T) {
 	clock := time.Unix(1000, 0)
-	w := &wheelLock{now: func() time.Time { return clock }}
+	w := &wheelLock{
+		now:        func() time.Time { return clock },
+		last:       time.Time{},
+		horizontal: false,
+		otherSince: time.Time{},
+		otherLast:  time.Time{},
+		otherCount: 0,
+	}
 	ev := func(b input.MouseButton, gap time.Duration) bool {
 		clock = clock.Add(gap)
-		return w.allow(input.Mouse{Action: input.MousePress, Button: b}, false)
+		return w.allow(input.Mouse{
+			Action: input.MousePress,
+			Button: b,
+			Region: 0,
+			Row:    0,
+			Col:    0,
+			Shift:  false,
+			Alt:    false,
+			Ctrl:   false,
+			Clicks: 0,
+		}, false)
 	}
 
 	ev(input.MouseWheelDown, 0)

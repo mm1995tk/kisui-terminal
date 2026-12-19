@@ -53,7 +53,7 @@ func herdrApp(t *testing.T) (*App, *fakeHerdr) {
 	t.Setenv("HERDR_ENV", "1")
 	a := newTestApp(t, "hello")
 	tuicfg.Of(a.core.Cfg).Experimental.Multiplexer = true
-	f := &fakeHerdr{}
+	f := &fakeHerdr{calls: nil, dead: false, fail: ""}
 	a.mux.newBackend = func(kind string) muxBackend {
 		if kind == "herdr" {
 			return &herdrBackend{call: f.call}
@@ -66,7 +66,14 @@ func herdrApp(t *testing.T) (*App, *fakeHerdr) {
 
 func TestHerdrToggle(t *testing.T) {
 	a, f := herdrApp(t)
-	ctrlBacktick := input.Key{Code: '`', Mod: input.ModCtrl}
+	ctrlBacktick := input.Key{
+		Code:        '`',
+		Mod:         input.ModCtrl,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Text:        "",
+		Repeat:      false,
+	}
 	a.core.Focus = core.FocusEditor
 	a.Update(ctrlBacktick)
 	if a.areas.showTerm || a.term.cur() != nil {
@@ -123,13 +130,20 @@ func TestHerdrCommands(t *testing.T) {
 	if !f.has("pane zoom --current --on") {
 		t.Fatalf("calls: %v", f.calls)
 	}
-	a.core.Ctx = &core.CtxPreview{Text: "ctx"}
-	a.core.HandleContextKey(input.Key{Code: KeyEnter})
+	a.core.Ctx = &core.CtxPreview{Text: "ctx", Scroll: 0}
+	a.core.HandleContextKey(input.Key{
+		Code:        KeyEnter,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Text:        "",
+		Mod:         0,
+		Repeat:      false,
+	})
 	if !f.has("pane send-text w1-p2 ctx") || f.has("pane run w1-p2 ctx") {
 		t.Fatalf("context must be pasted without Enter: %v", f.calls)
 	}
 	f.fail = "pane zoom"
-	a.core.Status.Msg = msg.Msg{}
+	a.core.Status.Msg = msg.Msg{Key: "", Args: nil}
 	a.core.ExecCommand("sh hide")
 	if !a.core.Status.Err || !strings.Contains(tr(a.core.Status.Msg), "boom") {
 		t.Fatalf("error not shown: %q", a.core.Status.Msg)
@@ -250,7 +264,26 @@ func TestMuxConfigReload(t *testing.T) {
 	}
 	a.mux.id, a.mux.visible = "w1-p2", true
 	// :config-reload puts a new configuration in place
-	cfg := &config.Config{}
+	cfg := &config.Config{
+		Editor: config.Editor{
+			AutoSave:       false,
+			AutoSaveDelay:  0,
+			WatchFiles:     false,
+			MermaidCommand: "",
+			LineNumber:     "",
+			FileIcons:      false,
+			MouseHover:     false,
+			IndentGuides:   false,
+			Theme:          "",
+		},
+		Keys:      config.Keys{Normal: nil, Insert: nil, Select: nil},
+		Search:    config.Search{Exclude: nil, Include: nil},
+		PR:        config.PR{Hosts: nil},
+		Languages: nil,
+		Servers:   nil,
+		Sources:   nil,
+		Warnings:  nil,
+	}
 	cfg.SetValue(tuicfg.Name, &tuicfg.Settings{Terminal: tuicfg.Terminal{Multiplexer: "none"}, Experimental: tuicfg.Of(a.core.Cfg).Experimental})
 	a.core.Cfg = cfg
 	if a.muxOn() {

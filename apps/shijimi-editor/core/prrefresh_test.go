@@ -31,7 +31,21 @@ func TestReloadPRTakesTheNewHead(t *testing.T) {
 
 	a := newCoreAt(root, "")
 	defer a.Close()
-	pr := &prhost.Info{Number: 7, State: "OPEN", BaseRefName: "main", HeadRefName: "feature", HeadRefOid: first}
+	pr := &prhost.Info{
+		Number:      7,
+		State:       "OPEN",
+		BaseRefName: "main",
+		HeadRefName: "feature",
+		HeadRefOid:  first,
+		ID:          "",
+		Title:       "",
+		URL:         "",
+		IsDraft:     false,
+		Author: struct {
+			Login string "json:\"login\""
+		}{Login: ""},
+		Host: "",
+	}
 	settle(a, prFound(a, pr, false))
 	if s := a.Gd.Rv.Sync; !a.PrShown() || !s.Known || s.Behind != 0 || s.Ahead != 0 {
 		t.Fatalf("opened: shown=%v sync=%+v", a.PrShown(), s)
@@ -49,7 +63,14 @@ func TestReloadPRTakesTheNewHead(t *testing.T) {
 	}
 	next := *pr
 	next.HeadRefOid = second
-	settle(a, a.HandlePRFound(PrFoundMsg{Seq: a.Gd.PrSeq, Num: 7, Refresh: true, Right: RightWork, Pr: &next}))
+	settle(a, a.HandlePRFound(PrFoundMsg{
+		Seq:     a.Gd.PrSeq,
+		Num:     7,
+		Refresh: true,
+		Right:   RightWork,
+		Pr:      &next,
+		err:     nil,
+	}))
 	if got := a.Gd.Pr.HeadRefOid; got != second {
 		t.Fatalf("the pull request shown still has the old head %s, want %s", got, second)
 	}

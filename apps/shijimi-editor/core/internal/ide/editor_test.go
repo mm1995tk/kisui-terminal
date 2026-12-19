@@ -54,7 +54,12 @@ func TestSelectText(t *testing.T) {
 
 func TestSelectionTracker(t *testing.T) {
 	var tr SelectionTracker
-	a := Selection{FilePath: "/x", Selection: Range{Start: Pos{1, 0}, End: Pos{1, 0}, IsEmpty: true}}
+	a := Selection{
+		FilePath:  "/x",
+		Selection: Range{Start: Pos{Line: 1, Character: 0}, End: Pos{Line: 1, Character: 0}, IsEmpty: true},
+		Text:      "",
+		FileURL:   "",
+	}
 	if !tr.Observe(a) {
 		t.Error("the first selection is pushed")
 	}

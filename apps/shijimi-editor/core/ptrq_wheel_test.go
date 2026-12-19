@@ -31,7 +31,7 @@ func TestWheelEditorStopsAtEnd(t *testing.T) {
 // that just fits, a view with no rows (a hidden editor) and a file of no lines.
 func TestMaxScrollRow(t *testing.T) {
 	for _, c := range []struct{ n, h, want int }{
-		{100, 20, 80}, {10, 20, 0}, {20, 20, 0}, {5, 0, 4}, {0, 10, 0},
+		{n: 100, h: 20, want: 80}, {n: 10, h: 20, want: 0}, {n: 20, h: 20, want: 0}, {n: 5, h: 0, want: 4}, {n: 0, h: 10, want: 0},
 	} {
 		if got := MaxScrollRow(c.n, c.h); got != c.want {
 			t.Errorf("MaxScrollRow(%d, %d) = %d, want %d", c.n, c.h, got, c.want)

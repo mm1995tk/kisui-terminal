@@ -68,8 +68,9 @@ func newLineDrawer(p screen.Pane, w int, o core.EditorOpts) lineDrawer {
 	gw := core.GutterWidthFor(p.Viewport.Total)
 	return lineDrawer{
 		p: p, o: o, gw: gw, textW: max(0, w-gw), scrollCol: p.Viewport.Left,
-		q:      []rune(strings.ToLower(o.Query)),
-		hasSel: len(p.Selections) > 0 && p.Selections[0].Start != p.Selections[0].End,
+		q:       []rune(strings.ToLower(o.Query)),
+		hasSel:  len(p.Selections) > 0 && p.Selections[0].Start != p.Selections[0].End,
+		fadeCur: false,
 	}
 }
 
@@ -257,7 +258,12 @@ func (ld lineDrawer) draw(pl screen.Line) string {
 		if pl.Dim {
 			fg = core.CurTheme.Dim
 		}
-		k := cellStyle{fg: fg, bg: cellBg(col)}
+		k := cellStyle{
+			fg:     fg,
+			bg:     cellBg(col),
+			cursor: "",
+			under:  "",
+		}
 		if hd != nil && col < len(line) { // a row no diagnostic starts on is not underlined (only Cont ones touch it)
 			if u := underline(col); u != "" {
 				k.under = u
@@ -314,7 +320,12 @@ func (ld lineDrawer) draw(pl screen.Line) string {
 			ch = "│"
 		}
 		bg := cellBg(len(line))
-		put(cellStyle{fg: guideColor(bg), bg: bg}, ch)
+		put(cellStyle{
+			fg:     guideColor(bg),
+			bg:     bg,
+			cursor: "",
+			under:  "",
+		}, ch)
 		drawn++
 	}
 	flush()
@@ -326,7 +337,12 @@ func (ld lineDrawer) draw(pl screen.Line) string {
 		drawn = textW
 	}
 	if drawn < textW {
-		sb.WriteString(styleFor(cellStyle{fg: cEditorFg, bg: lineBg}).Render(strings.Repeat(" ", textW-drawn)))
+		sb.WriteString(styleFor(cellStyle{
+			fg:     cEditorFg,
+			bg:     lineBg,
+			cursor: "",
+			under:  "",
+		}).Render(strings.Repeat(" ", textW-drawn)))
 	}
 	return sb.String()
 }
@@ -345,15 +361,15 @@ func renderWelcome(w, h int) []string {
 		text string
 		head bool
 	}
-	msg := []row{{"shijimi", true}, {"", false}}
+	msg := []row{{text: "shijimi", head: true}, {text: "", head: false}}
 	msg = append(msg,
-		row{i18n.T("help.vs.openfile"), false},
-		row{i18n.T("help.vs.palette"), false},
-		row{i18n.T("help.vs.tree"), false},
-		row{i18n.T("help.vs.diffpr"), false},
-		row{i18n.T("help.vs.diffhead"), false},
-		row{i18n.T("help.vs.terminal"), false},
-		row{i18n.T("help.vs.quit"), false},
+		row{text: i18n.T("help.vs.openfile"), head: false},
+		row{text: i18n.T("help.vs.palette"), head: false},
+		row{text: i18n.T("help.vs.tree"), head: false},
+		row{text: i18n.T("help.vs.diffpr"), head: false},
+		row{text: i18n.T("help.vs.diffhead"), head: false},
+		row{text: i18n.T("help.vs.terminal"), head: false},
+		row{text: i18n.T("help.vs.quit"), head: false},
 	)
 	out := make([]string, h)
 	top := max(0, (h-len(msg))/2)

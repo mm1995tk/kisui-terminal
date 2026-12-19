@@ -12,7 +12,7 @@ func TestConfirmOverlay(t *testing.T) {
 	if a.ConfirmOverlay() != nil {
 		t.Fatal("no confirmation asked")
 	}
-	a.Confirm = &YesNo{Prompt: msg.S("close a.txt? (y/n)")}
+	a.Confirm = &YesNo{Prompt: msg.S("close a.txt? (y/n)"), yes: nil, no: nil}
 	ov := a.ConfirmOverlay()
 	if ov == nil || ov.Kind != screen.OverlayConfirm || ov.Pane != "" || ov.At != nil || len(ov.Items) != 2 || tt(ov.Title) != "close a.txt? (y/n)" {
 		t.Fatalf("overlay = %+v", ov)

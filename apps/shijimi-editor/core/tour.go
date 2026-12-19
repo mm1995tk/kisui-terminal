@@ -25,12 +25,12 @@ type Tour struct {
 // new tour replaces the one running.
 func (a *Core) ctlTour(r ctl.Request) (CtlResponse, []Effect) {
 	if len(r.Stops) == 0 {
-		return CtlResponse{Error: msg.T("ctl.tour.empty")}, nil
+		return CtlResponse{Error: msg.T("ctl.tour.empty"), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
 	}
 	stops := make([]Pointer, 0, len(r.Stops))
 	for i, s := range r.Stops {
 		bad := func(m msg.Msg) (CtlResponse, []Effect) {
-			return CtlResponse{Error: msg.Cat(msg.T("ctl.tour.stop", i+1), m)}, nil
+			return CtlResponse{Error: msg.Cat(msg.T("ctl.tour.stop", i+1), m), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
 		}
 		p, m := pointerOf(s.Path, s.Line, s.Text)
 		if !m.IsZero() {
@@ -42,12 +42,12 @@ func (a *Core) ctlTour(r ctl.Request) (CtlResponse, []Effect) {
 		stops = append(stops, p)
 	}
 	prev := a.Tour
-	a.Tour = &Tour{Stops: stops}
+	a.Tour = &Tour{Stops: stops, At: 0, seq: 0}
 	if m, effs := a.tourShow(0); !m.IsZero() {
 		a.Tour = prev
-		return CtlResponse{Error: msg.Cat(msg.T("ctl.tour.stop", 1), m)}, effs
+		return CtlResponse{Error: msg.Cat(msg.T("ctl.tour.stop", 1), m), OK: false, Message: msg.Msg{Key: "", Args: nil}}, effs
 	}
-	return CtlResponse{OK: true}, nil
+	return CtlResponse{OK: true, Error: msg.Msg{Key: "", Args: nil}, Message: msg.Msg{Key: "", Args: nil}}, nil
 }
 
 // tourShow shows stop i of the tour as a pointing that stays lit. The answer
@@ -64,7 +64,7 @@ func (a *Core) tourShow(i int) (msg.Msg, []Effect) {
 		return m, effs
 	}
 	tr.At, tr.seq = i, a.point.seq
-	return msg.Msg{}, nil
+	return msg.Msg{Key: "", Args: nil}, nil
 }
 
 // tourHint is the keys on the bubble of stop i of n: no "p prev" on the first
@@ -122,7 +122,7 @@ func (a *Core) tourHasKeys() bool {
 // nothing when there is no tour.
 func (a *Core) TourStatus() msg.Msg {
 	if a.Tour == nil {
-		return msg.Msg{}
+		return msg.Msg{Key: "", Args: nil}
 	}
 	return msg.T("tour.status", a.Tour.At+1, len(a.Tour.Stops))
 }
@@ -131,10 +131,54 @@ func (a *Core) TourStatus() msg.Msg {
 func tourTable() areaTable {
 	last := func(a *Core) bool { return a.Tour.At == len(a.Tour.Stops)-1 }
 	return areaTable{title: "areakey.tour.title", rows: []keyNode{
-		{key: "n", label: "areakey.tour.next", ok: func(a *Core) bool { return !last(a) }, run: func(a *Core) []Effect { return a.tourStep(1) }},
-		{key: "n", label: "areakey.tour.end", ok: last, run: func(a *Core) []Effect { a.endTour(); return nil }},
-		{key: "p", label: "areakey.tour.prev", ok: func(a *Core) bool { return a.Tour.At > 0 }, run: func(a *Core) []Effect { return a.tourStep(-1) }},
-		{key: "q", label: "areakey.tour.end", run: func(a *Core) []Effect { a.endTour(); return nil }},
+		{
+			key:   "n",
+			label: "areakey.tour.next",
+			ok:    func(a *Core) bool { return !last(a) },
+			run:   func(a *Core) []Effect { return a.tourStep(1) },
+			also:  nil,
+			when:  0,
+			cmd:   "",
+			ex:    "",
+			rows:  nil,
+			title: "",
+		},
+		{
+			key:   "n",
+			label: "areakey.tour.end",
+			ok:    last,
+			run:   func(a *Core) []Effect { a.endTour(); return nil },
+			also:  nil,
+			when:  0,
+			cmd:   "",
+			ex:    "",
+			rows:  nil,
+			title: "",
+		},
+		{
+			key:   "p",
+			label: "areakey.tour.prev",
+			ok:    func(a *Core) bool { return a.Tour.At > 0 },
+			run:   func(a *Core) []Effect { return a.tourStep(-1) },
+			also:  nil,
+			when:  0,
+			cmd:   "",
+			ex:    "",
+			rows:  nil,
+			title: "",
+		},
+		{
+			key:   "q",
+			label: "areakey.tour.end",
+			run:   func(a *Core) []Effect { a.endTour(); return nil },
+			also:  nil,
+			when:  0,
+			ok:    nil,
+			cmd:   "",
+			ex:    "",
+			rows:  nil,
+			title: "",
+		},
 		helpRow(AreaTour),
 	}}
 }

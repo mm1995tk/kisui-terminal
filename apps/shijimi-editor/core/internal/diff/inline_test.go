@@ -14,21 +14,21 @@ func TestInline(t *testing.T) {
 		wantCur  []Span
 		wantOK   bool
 	}{
-		{"inserted", "func Load(root string) *Config {", "func Load(root string, poipoi int) *Config {",
-			nil, []Span{{21, 33}}, true},
-		{"replaced", `ListenHost: "127.0.0.1"`, `ListenHost: "0.0.0.0"`,
-			[]Span{{13, 16}, {21, 22}}, []Span{{13, 14}, {19, 20}}, true},
-		{"deleted", "a, b, c", "a, c",
-			[]Span{{3, 6}}, nil, true},
-		{"same", "abc", "abc", nil, nil, true},
-		{"unrelated", "return nil", "x := 42 // ok", nil, nil, false},
-		{"one side empty", "", "abc", nil, nil, false},
-		{"multibyte", "名前を変える", "名前を直す",
-			[]Span{{3, 6}}, []Span{{3, 5}}, true},
+		{name: "inserted", old: "func Load(root string) *Config {", cur: "func Load(root string, poipoi int) *Config {",
+			wantOld: nil, wantCur: []Span{{Start: 21, End: 33}}, wantOK: true},
+		{name: "replaced", old: `ListenHost: "127.0.0.1"`, cur: `ListenHost: "0.0.0.0"`,
+			wantOld: []Span{{Start: 13, End: 16}, {Start: 21, End: 22}}, wantCur: []Span{{Start: 13, End: 14}, {Start: 19, End: 20}}, wantOK: true},
+		{name: "deleted", old: "a, b, c", cur: "a, c",
+			wantOld: []Span{{Start: 3, End: 6}}, wantCur: nil, wantOK: true},
+		{name: "same", old: "abc", cur: "abc", wantOld: nil, wantCur: nil, wantOK: true},
+		{name: "unrelated", old: "return nil", cur: "x := 42 // ok", wantOld: nil, wantCur: nil, wantOK: false},
+		{name: "one side empty", old: "", cur: "abc", wantOld: nil, wantCur: nil, wantOK: false},
+		{name: "multibyte", old: "名前を変える", cur: "名前を直す",
+			wantOld: []Span{{Start: 3, End: 6}}, wantCur: []Span{{Start: 3, End: 5}}, wantOK: true},
 		// two changes 1 rune apart are drawn as one
-		{"joined", "abcdef", "aXcYef", []Span{{1, 4}}, []Span{{1, 4}}, true},
+		{name: "joined", old: "abcdef", cur: "aXcYef", wantOld: []Span{{Start: 1, End: 4}}, wantCur: []Span{{Start: 1, End: 4}}, wantOK: true},
 		// changes far apart stay separate
-		{"apart", "a long line here", "A long line herE", []Span{{0, 1}, {15, 16}}, []Span{{0, 1}, {15, 16}}, true},
+		{name: "apart", old: "a long line here", cur: "A long line herE", wantOld: []Span{{Start: 0, End: 1}, {Start: 15, End: 16}}, wantCur: []Span{{Start: 0, End: 1}, {Start: 15, End: 16}}, wantOK: true},
 	}
 	for _, tt := range tests {
 		o, c, ok := Inline(tt.old, tt.cur)

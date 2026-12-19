@@ -20,7 +20,7 @@ func TestOnOtherSide(t *testing.T) {
 }
 
 func TestNoLine(t *testing.T) {
-	for _, r := range []Range{{}, None(Base), Lines(Head, 3, 0), Lines(0, 1, 2)} {
+	for _, r := range []Range{{side: 0, first: 0, last: 0}, None(Base), Lines(Head, 3, 0), Lines(0, 1, 2)} {
 		if _, _, ok := r.On(Head); ok || r.HasLine() || r.Single() {
 			t.Errorf("%+v has a line", r)
 		}
@@ -28,7 +28,7 @@ func TestNoLine(t *testing.T) {
 			t.Errorf("%+v has a line of the base", r)
 		}
 	}
-	if None(Base).Side() != Base || (Range{}).Side() != 0 {
+	if None(Base).Side() != Base || (Range{side: 0, first: 0, last: 0}).Side() != 0 {
 		t.Error("the side of a Range with no line is lost")
 	}
 	// a first line that is not before the last is no run

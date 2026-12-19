@@ -62,7 +62,13 @@ func (a *Core) semanticCmd(t *Tab) []Effect {
 	path, version := t.Buf.Path, t.Buf.Version
 	return a.lspReq(func(ctx context.Context) Event {
 		toks, err := c.SemanticTokens(ctx, path)
-		m := SemanticMsg{h: h, version: version, Lines: lines}
+		m := SemanticMsg{
+			h:       h,
+			version: version,
+			Lines:   lines,
+			Roles:   nil,
+			Ok:      false,
+		}
 		if err == nil && toks != nil {
 			m.Roles, m.Ok = SemanticRoles(lines, toks), true
 		}

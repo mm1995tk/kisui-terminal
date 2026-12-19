@@ -177,7 +177,19 @@ func parseDetails(lines []string, i int, attrs, rest string, level int) (Block, 
 	for f := range strings.FieldsSeq(strings.ToLower(mdAttrValueRe.ReplaceAllString(attrs, ""))) {
 		open = open || f == "open" || strings.HasPrefix(f, "open=")
 	}
-	return Block{Kind: Details, Text: summary, Inner: parseMarkdown(text, false, level+1), Open: open}, i, after
+	return Block{
+		Kind:     Details,
+		Text:     summary,
+		Inner:    parseMarkdown(text, false, level+1),
+		Open:     open,
+		Lang:     "",
+		Code:     nil,
+		Level:    0,
+		Prefix:   "",
+		GapAfter: false,
+		Rows:     nil,
+		Aligns:   nil,
+	}, i, after
 }
 
 // detailsEnd finds, in a line s read inside depth <details>, the </details>
@@ -293,10 +305,10 @@ type listMatch struct {
 
 func listItem(line string) *listMatch {
 	if m := mdBulletRe.FindStringSubmatch(line); m != nil {
-		return &listMatch{len(m[1]), "•", m[2]}
+		return &listMatch{indent: len(m[1]), marker: "•", text: m[2]}
 	}
 	if m := mdOrderedRe.FindStringSubmatch(line); m != nil {
-		return &listMatch{len(m[1]), m[2] + ".", m[3]}
+		return &listMatch{indent: len(m[1]), marker: m[2] + ".", text: m[3]}
 	}
 	return nil
 }
@@ -376,7 +388,19 @@ func parseMarkdown(src string, frontMatter bool, level int) []Block {
 	if frontMatter && len(lines) > 0 && strings.TrimRight(lines[0], " \t") == "---" {
 		for j := 1; j < len(lines); j++ {
 			if t := strings.TrimRight(lines[j], " \t"); t == "---" || t == "..." {
-				out = append(out, Block{Kind: Fence, Code: lines[1:j], Lang: "yaml"})
+				out = append(out, Block{
+					Kind:     Fence,
+					Code:     lines[1:j],
+					Lang:     "yaml",
+					Text:     "",
+					Level:    0,
+					Prefix:   "",
+					GapAfter: false,
+					Rows:     nil,
+					Aligns:   nil,
+					Inner:    nil,
+					Open:     false,
+				})
 				start = j + 1
 				break
 			}
@@ -387,7 +411,19 @@ func parseMarkdown(src string, frontMatter bool, level int) []Block {
 		if len(para) == 0 {
 			return
 		}
-		out = append(out, Block{Kind: Para, Text: strings.Join(para, " ")})
+		out = append(out, Block{
+			Kind:     Para,
+			Text:     strings.Join(para, " "),
+			Lang:     "",
+			Code:     nil,
+			Level:    0,
+			Prefix:   "",
+			GapAfter: false,
+			Rows:     nil,
+			Aligns:   nil,
+			Inner:    nil,
+			Open:     false,
+		})
 		para = nil
 	}
 
@@ -405,7 +441,19 @@ func parseMarkdown(src string, frontMatter bool, level int) []Block {
 				}
 				code = append(code, lines[i])
 			}
-			out = append(out, Block{Kind: Fence, Code: code, Lang: lang})
+			out = append(out, Block{
+				Kind:     Fence,
+				Code:     code,
+				Lang:     lang,
+				Text:     "",
+				Level:    0,
+				Prefix:   "",
+				GapAfter: false,
+				Rows:     nil,
+				Aligns:   nil,
+				Inner:    nil,
+				Open:     false,
+			})
 			continue
 		}
 
@@ -430,17 +478,53 @@ func parseMarkdown(src string, frontMatter bool, level int) []Block {
 		switch {
 		case strings.TrimSpace(line) == "" || tagsOnly(line):
 			flushPara()
-			out = append(out, Block{Kind: Gap})
+			out = append(out, Block{
+				Kind:     Gap,
+				Text:     "",
+				Lang:     "",
+				Code:     nil,
+				Level:    0,
+				Prefix:   "",
+				GapAfter: false,
+				Rows:     nil,
+				Aligns:   nil,
+				Inner:    nil,
+				Open:     false,
+			})
 			continue
 		case isRule(line):
 			flushPara()
-			out = append(out, Block{Kind: Rule})
+			out = append(out, Block{
+				Kind:     Rule,
+				Text:     "",
+				Lang:     "",
+				Code:     nil,
+				Level:    0,
+				Prefix:   "",
+				GapAfter: false,
+				Rows:     nil,
+				Aligns:   nil,
+				Inner:    nil,
+				Open:     false,
+			})
 			continue
 		}
 
 		if m := mdHeadingRe.FindStringSubmatch(line); m != nil {
 			flushPara()
-			out = append(out, Block{Kind: Heading, Level: len(m[1]), Text: m[2]})
+			out = append(out, Block{
+				Kind:     Heading,
+				Level:    len(m[1]),
+				Text:     m[2],
+				Lang:     "",
+				Code:     nil,
+				Prefix:   "",
+				GapAfter: false,
+				Rows:     nil,
+				Aligns:   nil,
+				Inner:    nil,
+				Open:     false,
+			})
 			continue
 		}
 
@@ -451,7 +535,19 @@ func parseMarkdown(src string, frontMatter bool, level int) []Block {
 				q = append(q, strings.TrimPrefix(strings.TrimPrefix(strings.TrimSpace(lines[i]), ">"), " "))
 			}
 			i--
-			out = append(out, Block{Kind: Quote, Inner: parseMarkdown(strings.Join(q, "\n"), false, level+1)})
+			out = append(out, Block{
+				Kind:     Quote,
+				Inner:    parseMarkdown(strings.Join(q, "\n"), false, level+1),
+				Text:     "",
+				Lang:     "",
+				Code:     nil,
+				Level:    0,
+				Prefix:   "",
+				GapAfter: false,
+				Rows:     nil,
+				Aligns:   nil,
+				Open:     false,
+			})
 			continue
 		}
 
@@ -463,7 +559,19 @@ func parseMarkdown(src string, frontMatter bool, level int) []Block {
 				rows = append(rows, splitRow(lines[i]))
 			}
 			i--
-			out = append(out, Block{Kind: Table, Rows: rows, Aligns: aligns})
+			out = append(out, Block{
+				Kind:     Table,
+				Rows:     rows,
+				Aligns:   aligns,
+				Text:     "",
+				Lang:     "",
+				Code:     nil,
+				Level:    0,
+				Prefix:   "",
+				GapAfter: false,
+				Inner:    nil,
+				Open:     false,
+			})
 			continue
 		}
 
@@ -484,7 +592,19 @@ func parseMarkdown(src string, frontMatter bool, level int) []Block {
 				text = text[4:]
 				prefix += box
 			}
-			out = append(out, Block{Kind: List, Prefix: prefix, Text: text, GapAfter: i+1 >= len(lines) || listItem(lines[i+1]) == nil})
+			out = append(out, Block{
+				Kind:     List,
+				Prefix:   prefix,
+				Text:     text,
+				GapAfter: i+1 >= len(lines) || listItem(lines[i+1]) == nil,
+				Lang:     "",
+				Code:     nil,
+				Level:    0,
+				Rows:     nil,
+				Aligns:   nil,
+				Inner:    nil,
+				Open:     false,
+			})
 			continue
 		}
 

@@ -201,7 +201,7 @@ type Run struct{ Run func() Event }
 func (Run) isEffect() {}
 
 // async is a Run of fn.
-func async(fn func() Event) []Effect { return []Effect{Run{fn}} }
+func async(fn func() Event) []Effect { return []Effect{Run{Run: fn}} }
 
 // Batch joins Effect lists into one. It is the counterpart of tea.Batch for
 // code that returns Effects.
@@ -298,7 +298,7 @@ func (a *Core) HandleEvent(ev Event) []Effect {
 		return a.showPRList(ev)
 	case LspEventMsg:
 		// Ask for the next one first, so none waits while this is handled.
-		return append([]Effect{WaitLSP{a.LspEvents()}}, a.handleLSPEvent(lsp.Event(ev))...)
+		return append([]Effect{WaitLSP{From: a.LspEvents()}}, a.handleLSPEvent(lsp.Event(ev))...)
 	case HoverMsg, locationsMsg, CompletionMsg, signatureMsg, workspaceEditMsg,
 		symbolsMsg, symbolQueryMsg, workspaceSymbolsMsg, codeActionsMsg,
 		codeActionResolvedMsg, formatMsg, lspErrMsg, SemanticMsg:

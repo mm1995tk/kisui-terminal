@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/prhost/glabfake"
 	"github.com/mm1995tk/shijimi-editor/core/internal/prline"
@@ -120,9 +121,29 @@ func TestRestrictedTea(t *testing.T) {
 	trust.Restrict(root, trust.Guard)
 	defer trust.Restrict(root, trust.Off)
 	calls := fakeTea(t, func(method, endpoint, _ string) teaAnswer {
-		return teaAnswer{body: fjPullJSON(7, "feature", fjHeadSha, 1, 1)}
+		return teaAnswer{
+			body:   fjPullJSON(7, "feature", fjHeadSha, 1, 1),
+			status: 0,
+			total:  0,
+			stderr: "",
+			err:    nil,
+		}
 	})
-	if err := Checkout(root, &Info{ID: "7", Number: 7}); !errors.Is(err, trust.ErrRestricted) {
+	if err := Checkout(root, &Info{
+		ID:          "7",
+		Number:      7,
+		Title:       "",
+		URL:         "",
+		HeadRefOid:  "",
+		HeadRefName: "",
+		BaseRefName: "",
+		State:       "",
+		IsDraft:     false,
+		Author: struct {
+			Login string "json:\"login\""
+		}{Login: ""},
+		Host: "",
+	}); !errors.Is(err, trust.ErrRestricted) {
 		t.Errorf("the checkout in a folder that is not trusted: err = %v", err)
 	}
 	checkTea(t, "restricted checkout", calls, "GET repos/{owner}/{repo}/pulls/7")
@@ -169,7 +190,7 @@ func fakeTea(t *testing.T, answer func(method, endpoint, body string) teaAnswer)
 			return nil, nil, errors.New("not tea api")
 		}
 		method, endpoint := args[5], args[len(args)-1]
-		calls = append(calls, teaCall{method + " " + endpoint, string(stdin)})
+		calls = append(calls, teaCall{args: method + " " + endpoint, stdin: string(stdin)})
 		a := answer(method, endpoint, string(stdin))
 		if a.err != nil {
 			return nil, []byte(a.stderr), a.err
@@ -195,9 +216,21 @@ func fjList(body string) teaAnswer {
 	var items []json.RawMessage
 	json.Unmarshal([]byte(body), &items)
 	if len(items) == 0 {
-		return teaAnswer{body: body, total: -1}
+		return teaAnswer{
+			body:   body,
+			total:  -1,
+			status: 0,
+			stderr: "",
+			err:    nil,
+		}
 	}
-	return teaAnswer{body: body, total: len(items)}
+	return teaAnswer{
+		body:   body,
+		total:  len(items),
+		status: 0,
+		stderr: "",
+		err:    nil,
+	}
 }
 
 func checkTea(t *testing.T, what string, calls *[]teaCall, want ...string) {
@@ -236,9 +269,21 @@ func TestForgejoPullRequests(t *testing.T) {
 	other := `{"number":8,"title":"old","head":{"ref":"b"},"user":null}`
 	calls := fakeTea(t, func(method, endpoint, _ string) teaAnswer {
 		if strings.Contains(endpoint, "pulls?") {
-			return teaAnswer{body: `[` + one + `,null,` + other + `]`, total: 2}
+			return teaAnswer{
+				body:   `[` + one + `,null,` + other + `]`,
+				total:  2,
+				status: 0,
+				stderr: "",
+				err:    nil,
+			}
 		}
-		return teaAnswer{body: one}
+		return teaAnswer{
+			body:   one,
+			status: 0,
+			total:  0,
+			stderr: "",
+			err:    nil,
+		}
 	})
 	root := glabfake.Repo(t, "https://codeberg.org/o/r.git")
 	h := forgejoHost{root: root}
@@ -262,7 +307,21 @@ func TestForgejoPullRequests(t *testing.T) {
 	}
 	checkTea(t, "branch name", calls, "GET "+fjPulls+"?state=open&head=feat%2Fa+b%26state%3Dall%7Bowner%7D%23x&limit=50&page=1")
 
-	want := Info{ID: "7", Number: 7, Title: "t", URL: "https://codeberg.org/o/r/pulls/7", HeadRefOid: fjHeadSha, HeadRefName: "feature", BaseRefName: "main", State: "OPEN", IsDraft: true, Host: Forgejo}
+	want := Info{
+		ID:          "7",
+		Number:      7,
+		Title:       "t",
+		URL:         "https://codeberg.org/o/r/pulls/7",
+		HeadRefOid:  fjHeadSha,
+		HeadRefName: "feature",
+		BaseRefName: "main",
+		State:       "OPEN",
+		IsDraft:     true,
+		Host:        Forgejo,
+		Author: struct {
+			Login string "json:\"login\""
+		}{Login: ""},
+	}
 	want.Author.Login = "u"
 	pr, err := h.viewPR(7)
 	if err != nil || *pr != want {
@@ -288,7 +347,15 @@ func TestForgejoPullRequests(t *testing.T) {
 		strings.Replace(one, `"merged":false`, `"merged":true`, 1):    "MERGED",
 		strings.Replace(one, `"state":"open"`, `"state":"closed"`, 1): "CLOSED",
 	} {
-		fakeTea(t, func(string, string, string) teaAnswer { return teaAnswer{body: body} })
+		fakeTea(t, func(string, string, string) teaAnswer {
+			return teaAnswer{
+				body:   body,
+				status: 0,
+				total:  0,
+				stderr: "",
+				err:    nil,
+			}
+		})
 		if pr, err := h.viewPR(7); err != nil || pr.State != state {
 			t.Errorf("state = %+v, %v, want %s", pr, err, state)
 		}
@@ -298,13 +365,29 @@ func TestForgejoPullRequests(t *testing.T) {
 		strings.Replace(one, `"ref":"main"`, `"ref":"--upload-pack=x"`, 1),
 		`{"number":7}`,
 	} {
-		fakeTea(t, func(string, string, string) teaAnswer { return teaAnswer{body: body} })
+		fakeTea(t, func(string, string, string) teaAnswer {
+			return teaAnswer{
+				body:   body,
+				status: 0,
+				total:  0,
+				stderr: "",
+				err:    nil,
+			}
+		})
 		if _, err := h.viewPR(7); err == nil || msg.Of(err).Key != "fj.badpr" {
 			t.Errorf("a pull request that cannot be used (%s): err = %v", body, err)
 		}
 	}
 	// through the functions the rest of the editor calls, by the remote
-	fakeTea(t, func(string, string, string) teaAnswer { return teaAnswer{body: one} })
+	fakeTea(t, func(string, string, string) teaAnswer {
+		return teaAnswer{
+			body:   one,
+			status: 0,
+			total:  0,
+			stderr: "",
+			err:    nil,
+		}
+	})
 	if pr, err := View(root, 7); err != nil || pr.Host != Forgejo {
 		t.Errorf("viewPR in a folder on Codeberg = %+v, %v", pr, err)
 	}
@@ -326,11 +409,29 @@ func TestForgejoPages(t *testing.T) {
 	calls := fakeTea(t, func(_, endpoint, _ string) teaAnswer {
 		switch {
 		case strings.HasSuffix(endpoint, "page=1"):
-			return teaAnswer{body: page(1, 30), total: 70}
+			return teaAnswer{
+				body:   page(1, 30),
+				total:  70,
+				status: 0,
+				stderr: "",
+				err:    nil,
+			}
 		case strings.HasSuffix(endpoint, "page=2"):
-			return teaAnswer{body: page(31, 30), total: 70}
+			return teaAnswer{
+				body:   page(31, 30),
+				total:  70,
+				status: 0,
+				stderr: "",
+				err:    nil,
+			}
 		}
-		return teaAnswer{body: page(61, 10), total: 70}
+		return teaAnswer{
+			body:   page(61, 10),
+			total:  70,
+			status: 0,
+			stderr: "",
+			err:    nil,
+		}
 	})
 	prs, err := h.branchPRs("b")
 	if err != nil || len(prs) != 70 || prs[69].Number != 70 {
@@ -342,9 +443,21 @@ func TestForgejoPages(t *testing.T) {
 	// without the count: one more request, which is empty
 	calls = fakeTea(t, func(_, endpoint, _ string) teaAnswer {
 		if strings.HasSuffix(endpoint, "page=1") {
-			return teaAnswer{body: page(1, 30)}
+			return teaAnswer{
+				body:   page(1, 30),
+				status: 0,
+				total:  0,
+				stderr: "",
+				err:    nil,
+			}
 		}
-		return teaAnswer{body: `[]`}
+		return teaAnswer{
+			body:   `[]`,
+			status: 0,
+			total:  0,
+			stderr: "",
+			err:    nil,
+		}
 	})
 	if prs, err = h.branchPRs("b"); err != nil || len(prs) != 30 || len(*calls) != 2 {
 		t.Errorf("without a count: %d pull requests in %d requests, %v", len(prs), len(*calls), err)
@@ -352,24 +465,55 @@ func TestForgejoPages(t *testing.T) {
 	// the list the user picks from stops at 100
 	calls = fakeTea(t, func(string, string, string) teaAnswer {
 		n += 50
-		return teaAnswer{body: page(n, 50), total: 400}
+		return teaAnswer{
+			body:   page(n, 50),
+			total:  400,
+			status: 0,
+			stderr: "",
+			err:    nil,
+		}
 	})
 	if prs, err = h.listPRs(); err != nil || len(prs) != 100 || len(*calls) != 2 {
 		t.Errorf("the list: %d pull requests in %d requests, %v", len(prs), len(*calls), err)
 	}
 	// a list that never ends is given up
 	n = 0
-	calls = fakeTea(t, func(string, string, string) teaAnswer { n++; return teaAnswer{body: page(n, 1)} })
+	calls = fakeTea(t, func(string, string, string) teaAnswer {
+		n++
+		return teaAnswer{
+			body:   page(n, 1),
+			status: 0,
+			total:  0,
+			stderr: "",
+			err:    nil,
+		}
+	})
 	if _, err = h.branchPRs("b"); err != nil || len(*calls) != fjMaxPages {
 		t.Errorf("a list without an end: %d requests, %v", len(*calls), err)
 	}
 	// a server that gives the same page whatever page is asked for
-	calls = fakeTea(t, func(string, string, string) teaAnswer { return teaAnswer{body: page(1, 3)} })
+	calls = fakeTea(t, func(string, string, string) teaAnswer {
+		return teaAnswer{
+			body:   page(1, 3),
+			status: 0,
+			total:  0,
+			stderr: "",
+			err:    nil,
+		}
+	})
 	if prs, err = h.branchPRs("b"); err != nil || len(prs) != 3 || len(*calls) != 2 {
 		t.Errorf("a server without pages: %d pull requests in %d requests, %v", len(prs), len(*calls), err)
 	}
 	// a count of 0
-	calls = fakeTea(t, func(string, string, string) teaAnswer { return teaAnswer{body: `[]`, total: -1} })
+	calls = fakeTea(t, func(string, string, string) teaAnswer {
+		return teaAnswer{
+			body:   `[]`,
+			total:  -1,
+			status: 0,
+			stderr: "",
+			err:    nil,
+		}
+	})
 	if prs, err = h.listPRs(); err != nil || len(prs) != 0 || len(*calls) != 1 {
 		t.Errorf("an empty list: %v, %d requests, %v", prs, len(*calls), err)
 	}
@@ -383,15 +527,69 @@ func TestForgejoErrors(t *testing.T) {
 		answer teaAnswer
 		want   string // the key of the message, or the text of the error
 	}{
-		"not found":          {teaAnswer{status: 404, body: `{"message":"The target couldn't be found.","url":"https://codeberg.org/api/swagger"}`}, "Forgejo: The target couldn't be found."},
-		"refused":            {teaAnswer{status: 422, body: `{"message":"approve your own pull is not allowed\nmore","url":"u"}`}, "Forgejo: approve your own pull is not allowed"},
-		"no message":         {teaAnswer{status: 500, body: `<html>`}, "Forgejo: HTTP 500"},
-		"no login, tea 0.13": {teaAnswer{body: `{"message":"x"}`, stderr: "NOTE: no gitea login detected, falling back to login 'other' in non-interactive mode.\nHTTP/2.0 404 Not Found\n"}, "fj.nologin"},
-		"no login":           {teaAnswer{body: `{"message":"x"}`, stderr: "NOTE: no login matched this repository, falling back to login 'other' in non-interactive mode.\nHTTP/2.0 200 OK\n"}, "fj.nologin"},
-		"no login, refused":  {teaAnswer{stderr: "NOTE: no login matched this repository, falling back to login 'other' in non-interactive mode.\nHTTP/2.0 404 Not Found\n"}, "fj.nologin"},
-		"tea failed":         {teaAnswer{err: errors.New("tea: no gitea login configured. To start using tea, first run")}, "tea: no gitea login configured. To start using tea, first run"},
-		"no status":          {teaAnswer{body: `{"number":7}`, stderr: "\n"}, "fj.oldtea"},
-		"not JSON":           {teaAnswer{body: `<html>`}, "invalid character '<' looking for beginning of value"},
+		"not found": {answer: teaAnswer{
+			status: 404,
+			body:   `{"message":"The target couldn't be found.","url":"https://codeberg.org/api/swagger"}`,
+			total:  0,
+			stderr: "",
+			err:    nil,
+		}, want: "Forgejo: The target couldn't be found."},
+		"refused": {answer: teaAnswer{
+			status: 422,
+			body:   `{"message":"approve your own pull is not allowed\nmore","url":"u"}`,
+			total:  0,
+			stderr: "",
+			err:    nil,
+		}, want: "Forgejo: approve your own pull is not allowed"},
+		"no message": {answer: teaAnswer{
+			status: 500,
+			body:   `<html>`,
+			total:  0,
+			stderr: "",
+			err:    nil,
+		}, want: "Forgejo: HTTP 500"},
+		"no login, tea 0.13": {answer: teaAnswer{
+			body:   `{"message":"x"}`,
+			stderr: "NOTE: no gitea login detected, falling back to login 'other' in non-interactive mode.\nHTTP/2.0 404 Not Found\n",
+			status: 0,
+			total:  0,
+			err:    nil,
+		}, want: "fj.nologin"},
+		"no login": {answer: teaAnswer{
+			body:   `{"message":"x"}`,
+			stderr: "NOTE: no login matched this repository, falling back to login 'other' in non-interactive mode.\nHTTP/2.0 200 OK\n",
+			status: 0,
+			total:  0,
+			err:    nil,
+		}, want: "fj.nologin"},
+		"no login, refused": {answer: teaAnswer{
+			stderr: "NOTE: no login matched this repository, falling back to login 'other' in non-interactive mode.\nHTTP/2.0 404 Not Found\n",
+			status: 0,
+			total:  0,
+			body:   "",
+			err:    nil,
+		}, want: "fj.nologin"},
+		"tea failed": {answer: teaAnswer{
+			err:    errors.New("tea: no gitea login configured. To start using tea, first run"),
+			status: 0,
+			total:  0,
+			body:   "",
+			stderr: "",
+		}, want: "tea: no gitea login configured. To start using tea, first run"},
+		"no status": {answer: teaAnswer{
+			body:   `{"number":7}`,
+			stderr: "\n",
+			status: 0,
+			total:  0,
+			err:    nil,
+		}, want: "fj.oldtea"},
+		"not JSON": {answer: teaAnswer{
+			body:   `<html>`,
+			status: 0,
+			total:  0,
+			stderr: "",
+			err:    nil,
+		}, want: "invalid character '<' looking for beginning of value"},
 	} {
 		fakeTea(t, func(string, string, string) teaAnswer { return c.answer })
 		_, err := h.viewPR(7)
@@ -454,14 +652,23 @@ func TestForgejoLoadReview(t *testing.T) {
 			{"id":3,"state":"PENDING","commit_id":"` + head + `","comments_count":1,"user":{"login":"me"}},
 			{"id":4,"state":"REQUEST_CHANGES","commit_id":"` + head + `","comments_count":5},
 			{"id":5,"state":"REQUEST_REVIEW","comments_count":0},
-			{"id":6,"state":"COMMENT","commit_id":"` + first + `","comments_count":1}]`},
+			{"id":6,"state":"COMMENT","commit_id":"` + first + `","comments_count":1}]`,
+			status: 0,
+			stderr: "",
+			err:    nil,
+		},
 		// written at the first commit: line 1 is as it was, line 2 changed
 		// since, the file gone.txt is not there any more
 		"GET " + fjPulls + "/7/reviews/1/comments": {body: `[` +
 			comment(11, 1, "a.txt", 1, 0, first, "02", `,"resolver":{"login":"r"}`) + `,` +
 			comment(12, 1, "a.txt", 2, 0, first, "02", "") + `,` +
 			comment(13, 1, "gone.txt", 1, 0, first, "02", "") + `,` +
-			comment(14, 1, "a.txt", 0, 3, first, "02", "") + `]`},
+			comment(14, 1, "a.txt", 0, 3, first, "02", "") + `]`,
+			status: 0,
+			total:  0,
+			stderr: "",
+			err:    nil,
+		},
 		// written at the head: a reply on line 1 (an older comment of the
 		// same line, by its commit), line 2 again (a new thread: the line is
 		// of another commit now), a range, the base side, and one without a
@@ -471,18 +678,49 @@ func TestForgejoLoadReview(t *testing.T) {
 			comment(42, 4, "a.txt", 2, 0, head, "03", "") + `,` +
 			comment(43, 4, "a.txt", 2, 0, head, "03", `,"extra_lines_count":1`) + `,` +
 			comment(44, 4, "a.txt", 0, 2, head, "03", "") + `,` +
-			comment(45, 4, "a.txt", 0, 0, head, "03", "") + `]`},
+			comment(45, 4, "a.txt", 0, 0, head, "03", "") + `]`,
+			status: 0,
+			total:  0,
+			stderr: "",
+			err:    nil,
+		},
 		// an older comment on line 1, read last: it is first in its thread
-		"GET " + fjPulls + "/7/reviews/6/comments": {body: `[` + comment(61, 6, "a.txt", 1, 0, first, "01", "") + `]`},
+		"GET " + fjPulls + "/7/reviews/6/comments": {
+			body:   `[` + comment(61, 6, "a.txt", 1, 0, first, "01", "") + `]`,
+			status: 0,
+			total:  0,
+			stderr: "",
+			err:    nil,
+		},
 	}
 	calls := fakeTea(t, func(method, endpoint, _ string) teaAnswer {
 		a, ok := answers[method+" "+endpoint]
 		if !ok {
-			return teaAnswer{status: 404}
+			return teaAnswer{
+				status: 404,
+				total:  0,
+				body:   "",
+				stderr: "",
+				err:    nil,
+			}
 		}
 		return a
 	})
-	pr := &Info{ID: "7", Number: 7, HeadRefOid: head, URL: "https://codeberg.org/o/r/pulls/7", Host: Forgejo}
+	pr := &Info{
+		ID:          "7",
+		Number:      7,
+		HeadRefOid:  head,
+		URL:         "https://codeberg.org/o/r/pulls/7",
+		Host:        Forgejo,
+		Title:       "",
+		HeadRefName: "",
+		BaseRefName: "",
+		State:       "",
+		IsDraft:     false,
+		Author: struct {
+			Login string "json:\"login\""
+		}{Login: ""},
+	}
 	d, err := LoadReview(root, pr)
 	if err != nil {
 		t.Fatal(err)
@@ -518,7 +756,13 @@ func TestForgejoLoadReview(t *testing.T) {
 	// the first comment resolved is the thread resolved; a range of lines
 	fakeTea(t, func(method, endpoint, _ string) teaAnswer {
 		if strings.Contains(endpoint, "/comments") {
-			return teaAnswer{body: `[` + comment(71, 7, "a.txt", 2, 0, head, "01", `,"resolver":{"login":"r"},"extra_lines_count":1`) + `]`}
+			return teaAnswer{
+				body:   `[` + comment(71, 7, "a.txt", 2, 0, head, "01", `,"resolver":{"login":"r"},"extra_lines_count":1`) + `]`,
+				status: 0,
+				total:  0,
+				stderr: "",
+				err:    nil,
+			}
 		}
 		return fjList(`[{"id":7,"state":"COMMENT","commit_id":"` + head + `","comments_count":1}]`)
 	})
@@ -528,11 +772,33 @@ func TestForgejoLoadReview(t *testing.T) {
 	}
 
 	// a failure of a request is the failure of the load
-	fakeTea(t, func(string, string, string) teaAnswer { return teaAnswer{status: 500, body: `{"message":"boom"}`} })
+	fakeTea(t, func(string, string, string) teaAnswer {
+		return teaAnswer{
+			status: 500,
+			body:   `{"message":"boom"}`,
+			total:  0,
+			stderr: "",
+			err:    nil,
+		}
+	})
 	if _, err := LoadReview(root, pr); err == nil || err.Error() != "Forgejo: boom" {
 		t.Errorf("err = %v", err)
 	}
-	if _, err := LoadReview(root, &Info{ID: "x", Number: 0, Host: Forgejo}); err == nil || msg.Of(err).Key != "fj.badpr" {
+	if _, err := LoadReview(root, &Info{
+		ID:          "x",
+		Number:      0,
+		Host:        Forgejo,
+		Title:       "",
+		URL:         "",
+		HeadRefOid:  "",
+		HeadRefName: "",
+		BaseRefName: "",
+		State:       "",
+		IsDraft:     false,
+		Author: struct {
+			Login string "json:\"login\""
+		}{Login: ""},
+	}); err == nil || msg.Of(err).Key != "fj.badpr" {
 		t.Errorf("a pull request without a number: err = %v", err)
 	}
 }
@@ -579,7 +845,11 @@ func TestForgejoThreadLines(t *testing.T) {
 	answers := map[string]teaAnswer{
 		"GET " + fjPulls + "/7/reviews?limit=50&page=1": {total: 2, body: `[
 			{"id":1,"state":"COMMENT","commit_id":"` + first + `","comments_count":10},
-			{"id":2,"state":"COMMENT","commit_id":"` + head + `","comments_count":5}]`},
+			{"id":2,"state":"COMMENT","commit_id":"` + head + `","comments_count":5}]`,
+			status: 0,
+			stderr: "",
+			err:    nil,
+		},
 		// written at the first commit (one two NEW three five; the base has
 		// four after three). commit_id is the commit that last changed the
 		// line, as the server finds it with git blame
@@ -595,23 +865,53 @@ func TestForgejoThreadLines(t *testing.T) {
 			// not known to be the line the comment was written on
 			comment(18, 1, 0, 3, first, "") + `,` +
 			comment(19, 1, 0, 4, first, "") + `,` +
-			comment(20, 1, 0, 1, first, `,"extra_lines_count":1`+hunk("@@ -1,5 +1,5 @@", " one", " two")) + `]`}, // one to two of the base
+			comment(20, 1, 0, 1, first, `,"extra_lines_count":1`+hunk("@@ -1,5 +1,5 @@", " one", " two")) + `]`,
+			status: 0,
+			total:  0,
+			stderr: "",
+			err:    nil,
+		}, // one to two of the base
 		// written at the head (TOP one two NEW three FIVE)
 		"GET " + fjPulls + "/7/reviews/2/comments": {body: `[` +
 			comment(21, 2, 3, 0, base, "") + `,` + // two: not changed
 			comment(22, 2, 4, 0, first, "") + `,` + // NEW: added
 			comment(25, 2, 0, 5, base, "") + `,` + // five of the base: changed
 			comment(27, 2, 0, 5, first, hunk("@@ -2,4 +3,4 @@ one", " two", "+NEW", " three", "-four", "-five")) + `,` + // the same, with diff_hunk
-			comment(26, 2, 0, 1, base, `,"extra_lines_count":1`) + `]`}, // one to two of the base
+			comment(26, 2, 0, 1, base, `,"extra_lines_count":1`) + `]`,
+			status: 0,
+			total:  0,
+			stderr: "",
+			err:    nil,
+		}, // one to two of the base
 	}
 	fakeTea(t, func(method, endpoint, _ string) teaAnswer {
 		a, ok := answers[method+" "+endpoint]
 		if !ok {
-			return teaAnswer{status: 404}
+			return teaAnswer{
+				status: 404,
+				total:  0,
+				body:   "",
+				stderr: "",
+				err:    nil,
+			}
 		}
 		return a
 	})
-	pr := &Info{ID: "7", Number: 7, HeadRefOid: head, BaseRefName: "main", URL: "https://codeberg.org/o/r/pulls/7", Host: Forgejo}
+	pr := &Info{
+		ID:          "7",
+		Number:      7,
+		HeadRefOid:  head,
+		BaseRefName: "main",
+		URL:         "https://codeberg.org/o/r/pulls/7",
+		Host:        Forgejo,
+		Title:       "",
+		HeadRefName: "",
+		State:       "",
+		IsDraft:     false,
+		Author: struct {
+			Login string "json:\"login\""
+		}{Login: ""},
+	}
 	want := []string{
 		"11:1:2:a.txt RIGHT 0-3 outdated=false",
 		"12:1:3:a.txt RIGHT 0-4 outdated=false",
@@ -657,7 +957,11 @@ func TestForgejoThreadLines(t *testing.T) {
 	// pushed by force): its comments are on no line. Those of the head stay
 	answers["GET "+fjPulls+"/7/reviews?limit=50&page=1"] = teaAnswer{total: 2, body: `[
 		{"id":1,"state":"COMMENT","commit_id":"` + strings.Repeat("0123", 10) + `","comments_count":10},
-		{"id":2,"state":"COMMENT","commit_id":"` + head + `","comments_count":5}]`}
+		{"id":2,"state":"COMMENT","commit_id":"` + head + `","comments_count":5}]`,
+		status: 0,
+		stderr: "",
+		err:    nil,
+	}
 	gone := slices.Clone(want)
 	for i, w := range gone[:10] {
 		id, _, _ := strings.Cut(w, " ")
@@ -689,21 +993,56 @@ func TestForgejoBaseLineAfterTheBaseMoved(t *testing.T) {
 		case "GET " + fjPulls + "/7/reviews?limit=50&page=1":
 			return teaAnswer{total: 2, body: `[
 				{"id":1,"state":"COMMENT","commit_id":"` + first + `","comments_count":4},
-				{"id":2,"state":"COMMENT","commit_id":"` + head + `","comments_count":1}]`}
+				{"id":2,"state":"COMMENT","commit_id":"` + head + `","comments_count":1}]`,
+				status: 0,
+				stderr: "",
+				err:    nil,
+			}
 		case "GET " + fjPulls + "/7/reviews/1/comments":
 			return teaAnswer{body: `[` +
 				comment(11, 1, 3, "@@ -1,5 +1,5 @@\n one\n two\n+NEW\n three") + `,` + // three: line 3 of the base of now is NEW
 				comment(12, 1, 4, "@@ -1,5 +1,5 @@\n one\n two\n+NEW\n three\n-four") + `,` + // four: line 4 of the base of now is three
 				comment(13, 1, 2, "@@ -1,5 +1,5 @@\n one\n two") + `,` + // two: the same line in both bases
-				comment(14, 1, 1, "") + `]`} // one, without diff_hunk
+				comment(14, 1, 1, "") + `]`,
+				status: 0,
+				total:  0,
+				stderr: "",
+				err:    nil,
+			} // one, without diff_hunk
 		case "GET " + fjPulls + "/7/reviews/2/comments":
 			// written at the head, after the base moved: line 5 of the base
 			// of now (five), which the head changes
-			return teaAnswer{body: `[` + comment(21, 2, 5, "@@ -2,4 +3,4 @@\n two\n NEW\n three\n-five") + `]`}
+			return teaAnswer{
+				body:   `[` + comment(21, 2, 5, "@@ -2,4 +3,4 @@\n two\n NEW\n three\n-five") + `]`,
+				status: 0,
+				total:  0,
+				stderr: "",
+				err:    nil,
+			}
 		}
-		return teaAnswer{status: 404}
+		return teaAnswer{
+			status: 404,
+			total:  0,
+			body:   "",
+			stderr: "",
+			err:    nil,
+		}
 	})
-	pr := &Info{ID: "7", Number: 7, HeadRefOid: head, BaseRefName: "main", URL: "https://codeberg.org/o/r/pulls/7", Host: Forgejo}
+	pr := &Info{
+		ID:          "7",
+		Number:      7,
+		HeadRefOid:  head,
+		BaseRefName: "main",
+		URL:         "https://codeberg.org/o/r/pulls/7",
+		Host:        Forgejo,
+		Title:       "",
+		HeadRefName: "",
+		State:       "",
+		IsDraft:     false,
+		Author: struct {
+			Login string "json:\"login\""
+		}{Login: ""},
+	}
 	d, err := LoadReview(root, pr)
 	if err != nil {
 		t.Fatal(err)
@@ -736,16 +1075,53 @@ func TestForgejoReviewCommitIsNoOption(t *testing.T) {
 		fakeTea(t, func(method, endpoint, _ string) teaAnswer {
 			switch method + " " + endpoint {
 			case "GET " + fjPulls + "/7/reviews?limit=50&page=1":
-				b, _ := json.Marshal([]fjReview{{ID: 1, State: "COMMENT", CommitID: commit, CommentsCount: 2}})
-				return teaAnswer{total: 1, body: string(b)}
+				b, _ := json.Marshal([]fjReview{{
+					ID:            1,
+					State:         "COMMENT",
+					CommitID:      commit,
+					CommentsCount: 2,
+					User:          nil,
+				}})
+				return teaAnswer{
+					total:  1,
+					body:   string(b),
+					status: 0,
+					stderr: "",
+					err:    nil,
+				}
 			case "GET " + fjPulls + "/7/reviews/1/comments":
 				return teaAnswer{body: `[
 					{"id":11,"body":"c","pull_request_review_id":1,"path":"a.txt","commit_id":"` + base + `","position":2},
-					{"id":12,"body":"c","pull_request_review_id":1,"path":"a.txt","commit_id":"` + base + `","original_position":3}]`}
+					{"id":12,"body":"c","pull_request_review_id":1,"path":"a.txt","commit_id":"` + base + `","original_position":3}]`,
+					status: 0,
+					total:  0,
+					stderr: "",
+					err:    nil,
+				}
 			}
-			return teaAnswer{status: 404}
+			return teaAnswer{
+				status: 404,
+				total:  0,
+				body:   "",
+				stderr: "",
+				err:    nil,
+			}
 		})
-		pr := &Info{ID: "7", Number: 7, HeadRefOid: head, BaseRefName: "main", URL: "https://codeberg.org/o/r/pulls/7", Host: Forgejo}
+		pr := &Info{
+			ID:          "7",
+			Number:      7,
+			HeadRefOid:  head,
+			BaseRefName: "main",
+			URL:         "https://codeberg.org/o/r/pulls/7",
+			Host:        Forgejo,
+			Title:       "",
+			HeadRefName: "",
+			State:       "",
+			IsDraft:     false,
+			Author: struct {
+				Login string "json:\"login\""
+			}{Login: ""},
+		}
 		d, err := LoadReview(root, pr)
 		if err != nil {
 			t.Fatal(err)
@@ -824,19 +1200,19 @@ func TestFollowInDiff(t *testing.T) {
 		want        int
 		found       lineFound
 	}{
-		{"added at the top", head + "@@ -0,0 +1,2 @@\n+x\n+y\n", 1, 0, 3, lineSame},
-		{"added just above", head + "@@ -2,0 +3 @@\n+x\n", 3, 0, 4, lineSame},
-		{"added just below", head + "@@ -3,0 +4 @@\n+x\n", 3, 0, 3, lineSame},
-		{"removed above", head + "@@ -1,2 +0,0 @@\n-x\n-y\n", 3, 0, 1, lineSame},
-		{"changed above and below", head + "@@ -1 +1,3 @@\n-x\n+a\n+b\n+c\n@@ -9 +11 @@\n-y\n+z\n", 5, 1, 7, lineSame},
-		{"the line changed", head + "@@ -3 +3 @@\n-x\n+y\n", 3, 0, 0, lineGone},
-		{"the line removed", head + "@@ -2,3 +1,0 @@\n-x\n-y\n-z\n", 4, 0, 0, lineGone},
-		{"the last line of a range changed", head + "@@ -4 +4 @@\n-x\n+y\n", 3, 1, 0, lineGone},
-		{"added inside a range", head + "@@ -3,0 +4 @@\n+x\n", 3, 1, 0, lineGone},
-		{"the file removed", "diff --git a/a.txt b/a.txt\ndeleted file mode 100644\n--- a/a.txt\n+++ /dev/null\n@@ -1 +0,0 @@\n-x\n", 1, 0, 0, lineGone},
-		{"the file new", "diff --git a/a.txt b/a.txt\nnew file mode 100644\n--- /dev/null\n+++ b/a.txt\n@@ -0,0 +1 @@\n+x\n", 1, 0, 0, lineUnknown},
-		{"a header that cannot be read", head + "@@ -x +y @@\n", 1, 0, 0, lineUnknown},
-		{"not compared as text", "diff --git a/a.txt b/a.txt\nindex 1..2 100644\nBinary files a/a.txt and b/a.txt differ\n", 3, 0, 0, lineUnknown},
+		{name: "added at the top", diff: head + "@@ -0,0 +1,2 @@\n+x\n+y\n", line: 1, extra: 0, want: 3, found: lineSame},
+		{name: "added just above", diff: head + "@@ -2,0 +3 @@\n+x\n", line: 3, extra: 0, want: 4, found: lineSame},
+		{name: "added just below", diff: head + "@@ -3,0 +4 @@\n+x\n", line: 3, extra: 0, want: 3, found: lineSame},
+		{name: "removed above", diff: head + "@@ -1,2 +0,0 @@\n-x\n-y\n", line: 3, extra: 0, want: 1, found: lineSame},
+		{name: "changed above and below", diff: head + "@@ -1 +1,3 @@\n-x\n+a\n+b\n+c\n@@ -9 +11 @@\n-y\n+z\n", line: 5, extra: 1, want: 7, found: lineSame},
+		{name: "the line changed", diff: head + "@@ -3 +3 @@\n-x\n+y\n", line: 3, extra: 0, want: 0, found: lineGone},
+		{name: "the line removed", diff: head + "@@ -2,3 +1,0 @@\n-x\n-y\n-z\n", line: 4, extra: 0, want: 0, found: lineGone},
+		{name: "the last line of a range changed", diff: head + "@@ -4 +4 @@\n-x\n+y\n", line: 3, extra: 1, want: 0, found: lineGone},
+		{name: "added inside a range", diff: head + "@@ -3,0 +4 @@\n+x\n", line: 3, extra: 1, want: 0, found: lineGone},
+		{name: "the file removed", diff: "diff --git a/a.txt b/a.txt\ndeleted file mode 100644\n--- a/a.txt\n+++ /dev/null\n@@ -1 +0,0 @@\n-x\n", line: 1, extra: 0, want: 0, found: lineGone},
+		{name: "the file new", diff: "diff --git a/a.txt b/a.txt\nnew file mode 100644\n--- /dev/null\n+++ b/a.txt\n@@ -0,0 +1 @@\n+x\n", line: 1, extra: 0, want: 0, found: lineUnknown},
+		{name: "a header that cannot be read", diff: head + "@@ -x +y @@\n", line: 1, extra: 0, want: 0, found: lineUnknown},
+		{name: "not compared as text", diff: "diff --git a/a.txt b/a.txt\nindex 1..2 100644\nBinary files a/a.txt and b/a.txt differ\n", line: 3, extra: 0, want: 0, found: lineUnknown},
 	} {
 		if got, found := followInDiff(c.diff, c.line, c.extra); got != c.want || found != c.found {
 			t.Errorf("%s: %d, %v, want %d, %v", c.name, got, found, c.want, c.found)
@@ -847,16 +1223,42 @@ func TestFollowInDiff(t *testing.T) {
 // A reply goes to the request Gitea has, and where that is missing, as a
 // comment on the review of the thread (Forgejo). Resolving is Gitea's only.
 func TestForgejoReplyAndResolve(t *testing.T) {
-	pr := &Info{ID: "7", Number: 7, HeadRefOid: fjHeadSha, URL: "https://codeberg.org/o/r/pulls/7", Host: Forgejo}
+	pr := &Info{
+		ID:          "7",
+		Number:      7,
+		HeadRefOid:  fjHeadSha,
+		URL:         "https://codeberg.org/o/r/pulls/7",
+		Host:        Forgejo,
+		Title:       "",
+		HeadRefName: "",
+		BaseRefName: "",
+		State:       "",
+		IsDraft:     false,
+		Author: struct {
+			Login string "json:\"login\""
+		}{Login: ""},
+	}
 	h := forgejoHost{root: t.TempDir()}
 	missing := map[string]int{}
 	calls := fakeTea(t, func(method, endpoint, _ string) teaAnswer {
 		for part, status := range missing {
 			if strings.Contains(endpoint, part) {
-				return teaAnswer{status: status, body: `{"message":"gone"}`}
+				return teaAnswer{
+					status: status,
+					body:   `{"message":"gone"}`,
+					total:  0,
+					stderr: "",
+					err:    nil,
+				}
 			}
 		}
-		return teaAnswer{status: 201, body: `{"id":99}`}
+		return teaAnswer{
+			status: 201,
+			body:   `{"id":99}`,
+			total:  0,
+			stderr: "",
+			err:    nil,
+		}
 	})
 	// Gitea
 	if err := h.replyThread(pr, "61:6:12:dir/a b.txt", "hello\n\"q\""); err != nil {
@@ -926,22 +1328,75 @@ func TestForgejoReplyAndResolve(t *testing.T) {
 // not move and that no review of the user waits unsent. What a failed
 // request left is deleted.
 func TestForgejoSubmitReview(t *testing.T) {
-	pr := &Info{ID: "7", Number: 7, HeadRefOid: fjHeadSha, URL: "https://codeberg.org/o/r/pulls/7", Host: Forgejo}
+	pr := &Info{
+		ID:          "7",
+		Number:      7,
+		HeadRefOid:  fjHeadSha,
+		URL:         "https://codeberg.org/o/r/pulls/7",
+		Host:        Forgejo,
+		Title:       "",
+		HeadRefName: "",
+		BaseRefName: "",
+		State:       "",
+		IsDraft:     false,
+		Author: struct {
+			Login string "json:\"login\""
+		}{Login: ""},
+	}
 	h := forgejoHost{root: t.TempDir()}
 	threads := []*Thread{
-		{Path: "a.go", Lines: prline.Line(prline.Head, 3), Pending: true, Comments: []Comment{{Body: "one"}}},
-		{Path: "dir/b c.go", Lines: prline.Lines(prline.Head, 10, 10), Pending: true, Comments: []Comment{{Body: "two\n<x>"}}},
+		{
+			Path:     "a.go",
+			Lines:    prline.Line(prline.Head, 3),
+			Pending:  true,
+			Comments: []Comment{{Body: "one", Author: "", Created: time.Time{}}},
+			ID:       "",
+			File:     false,
+			Resolved: false,
+			Outdated: false,
+		},
+		{
+			Path:     "dir/b c.go",
+			Lines:    prline.Lines(prline.Head, 10, 10),
+			Pending:  true,
+			Comments: []Comment{{Body: "two\n<x>", Author: "", Created: time.Time{}}},
+			ID:       "",
+			File:     false,
+			Resolved: false,
+			Outdated: false,
+		},
 		// a line of the base goes as old_position
-		{Path: "a.go", Lines: prline.Line(prline.Base, 4), Pending: true, Comments: []Comment{{Body: "base"}}},
+		{
+			Path:     "a.go",
+			Lines:    prline.Line(prline.Base, 4),
+			Pending:  true,
+			Comments: []Comment{{Body: "base", Author: "", Created: time.Time{}}},
+			ID:       "",
+			File:     false,
+			Resolved: false,
+			Outdated: false,
+		},
 	}
-	head, reviews, post := fjHeadSha, `[]`, teaAnswer{body: `{"id":5,"state":"COMMENT"}`}
+	head, reviews, post := fjHeadSha, `[]`, teaAnswer{
+		body:   `{"id":5,"state":"COMMENT"}`,
+		status: 0,
+		total:  0,
+		stderr: "",
+		err:    nil,
+	}
 	afterPost := ""
 	var userAfterPost *teaAnswer
 	posted := false
 	calls := fakeTea(t, func(method, endpoint, _ string) teaAnswer {
 		switch {
 		case method == "GET" && endpoint == fjPulls+"/7":
-			return teaAnswer{body: fjPullJSON(7, "feature", head, 1, 1)}
+			return teaAnswer{
+				body:   fjPullJSON(7, "feature", head, 1, 1),
+				status: 0,
+				total:  0,
+				stderr: "",
+				err:    nil,
+			}
 		case method == "GET" && strings.Contains(endpoint, "/reviews?"):
 			if posted && afterPost != "" {
 				return fjList(afterPost)
@@ -951,14 +1406,32 @@ func TestForgejoSubmitReview(t *testing.T) {
 			if posted && userAfterPost != nil {
 				return *userAfterPost
 			}
-			return teaAnswer{body: `{"login":"me"}`}
+			return teaAnswer{
+				body:   `{"login":"me"}`,
+				status: 0,
+				total:  0,
+				stderr: "",
+				err:    nil,
+			}
 		case method == "POST":
 			posted = true
 			return post
 		case method == "DELETE":
-			return teaAnswer{status: 204}
+			return teaAnswer{
+				status: 204,
+				total:  0,
+				body:   "",
+				stderr: "",
+				err:    nil,
+			}
 		}
-		return teaAnswer{status: 404}
+		return teaAnswer{
+			status: 404,
+			total:  0,
+			body:   "",
+			stderr: "",
+			err:    nil,
+		}
 	})
 	getPull, getReviews := "GET "+fjPulls+"/7", "GET "+fjPulls+"/7/reviews?limit=50&page=1"
 
@@ -970,7 +1443,13 @@ func TestForgejoSubmitReview(t *testing.T) {
 
 	// the events, as Forgejo names them, and the body of the review
 	for event, want := range map[string]string{"APPROVE": "APPROVED", "REQUEST_CHANGES": "REQUEST_CHANGES", "COMMENT": "COMMENT"} {
-		post = teaAnswer{body: `{"id":5,"state":"` + want + `"}`}
+		post = teaAnswer{
+			body:   `{"id":5,"state":"` + want + `"}`,
+			status: 0,
+			total:  0,
+			stderr: "",
+			err:    nil,
+		}
 		if err := h.submitReview(pr, event, "all in all", nil); err != nil {
 			t.Fatal(err)
 		}
@@ -979,7 +1458,13 @@ func TestForgejoSubmitReview(t *testing.T) {
 	}
 
 	// the server made it something else: sent, and said
-	post = teaAnswer{body: `{"id":5,"state":"COMMENT"}`}
+	post = teaAnswer{
+		body:   `{"id":5,"state":"COMMENT"}`,
+		status: 0,
+		total:  0,
+		stderr: "",
+		err:    nil,
+	}
 	err := h.submitReview(pr, "REQUEST_CHANGES", "b", nil)
 	if but, ok := errors.AsType[*SentBut](err); !ok || but.Key != "fj.sentas" {
 		t.Errorf("a review sent as another: err = %v", err)
@@ -987,10 +1472,28 @@ func TestForgejoSubmitReview(t *testing.T) {
 	*calls = nil
 
 	// what Forgejo does not have is refused before anything is asked
-	if err := h.submitReview(pr, "COMMENT", "", []*Thread{{Path: "a.go", File: true, Comments: []Comment{{Body: "x"}}}}); err == nil || msg.Of(err).Key != "fj.nofile.pending" {
+	if err := h.submitReview(pr, "COMMENT", "", []*Thread{{
+		Path:     "a.go",
+		File:     true,
+		Comments: []Comment{{Body: "x", Author: "", Created: time.Time{}}},
+		ID:       "",
+		Lines:    prline.Range{},
+		Resolved: false,
+		Outdated: false,
+		Pending:  false,
+	}}); err == nil || msg.Of(err).Key != "fj.nofile.pending" {
 		t.Errorf("a comment on a file: err = %v", err)
 	}
-	if err := h.submitReview(pr, "COMMENT", "", []*Thread{threads[0], {Path: "a.go", Lines: prline.Lines(prline.Head, 2, 4), Comments: []Comment{{Body: "x"}}}}); err == nil || msg.Of(err).Key != "fj.norange.pending" {
+	if err := h.submitReview(pr, "COMMENT", "", []*Thread{threads[0], {
+		Path:     "a.go",
+		Lines:    prline.Lines(prline.Head, 2, 4),
+		Comments: []Comment{{Body: "x", Author: "", Created: time.Time{}}},
+		ID:       "",
+		File:     false,
+		Resolved: false,
+		Outdated: false,
+		Pending:  false,
+	}}); err == nil || msg.Of(err).Key != "fj.norange.pending" {
 		t.Errorf("a comment on a range: err = %v", err)
 	}
 	if len(*calls) != 0 {
@@ -1013,7 +1516,13 @@ func TestForgejoSubmitReview(t *testing.T) {
 	checkTea(t, "pending", calls, getPull, getReviews, "GET user")
 	// one of another user (an administrator sees those) does not
 	reviews = `[{"id":2,"state":"PENDING","user":{"login":"other"}}]`
-	posted, post = false, teaAnswer{body: `{"id":5,"state":"COMMENT"}`}
+	posted, post = false, teaAnswer{
+		body:   `{"id":5,"state":"COMMENT"}`,
+		status: 0,
+		total:  0,
+		stderr: "",
+		err:    nil,
+	}
 	if err := h.submitReview(pr, "COMMENT", "", threads); err != nil || !posted {
 		t.Errorf("with another user's review not sent: err = %v", err)
 	}
@@ -1021,7 +1530,13 @@ func TestForgejoSubmitReview(t *testing.T) {
 
 	// a failure: the review the request left half-made is deleted, and the
 	// other user's is not
-	posted, post = false, teaAnswer{status: 500, body: `{"message":"CreateCodeComment"}`}
+	posted, post = false, teaAnswer{
+		status: 500,
+		body:   `{"message":"CreateCodeComment"}`,
+		total:  0,
+		stderr: "",
+		err:    nil,
+	}
 	afterPost = `[{"id":2,"state":"PENDING","user":{"login":"other"}},{"id":8,"state":"PENDING","user":{"login":"me"}},{"id":9,"state":"COMMENT","user":{"login":"me"}}]`
 	if err := h.submitReview(pr, "COMMENT", "", threads); err == nil || err.Error() != "Forgejo: CreateCodeComment" {
 		t.Errorf("a failed send: err = %v", err)
@@ -1038,9 +1553,27 @@ func TestForgejoSubmitReview(t *testing.T) {
 		user    teaAnswer
 		reviews string
 	}{
-		"a user that cannot be read": {teaAnswer{status: 500, body: `{"message":"x"}`}, afterPost},
-		"a user without a login":     {teaAnswer{body: `{}`}, afterPost},
-		"a review without a writer":  {teaAnswer{body: `{"login":"me"}`}, `[{"id":2,"state":"PENDING","user":null},{"id":3,"state":"PENDING","user":{"login":""}},{"id":4,"state":"PENDING"}]`},
+		"a user that cannot be read": {user: teaAnswer{
+			status: 500,
+			body:   `{"message":"x"}`,
+			total:  0,
+			stderr: "",
+			err:    nil,
+		}, reviews: afterPost},
+		"a user without a login": {user: teaAnswer{
+			body:   `{}`,
+			status: 0,
+			total:  0,
+			stderr: "",
+			err:    nil,
+		}, reviews: afterPost},
+		"a review without a writer": {user: teaAnswer{
+			body:   `{"login":"me"}`,
+			status: 0,
+			total:  0,
+			stderr: "",
+			err:    nil,
+		}, reviews: `[{"id":2,"state":"PENDING","user":null},{"id":3,"state":"PENDING","user":{"login":""}},{"id":4,"state":"PENDING"}]`},
 	} {
 		posted, userAfterPost, afterPost = false, &c.user, c.reviews
 		if err := h.submitReview(pr, "COMMENT", "", threads); err == nil || err.Error() != "Forgejo: CreateCodeComment" {
@@ -1111,11 +1644,33 @@ func TestForgejoCheckout(t *testing.T) {
 	fakeTea(t, func(_, endpoint, _ string) teaAnswer {
 		var n int
 		fmt.Sscanf(endpoint, fjPulls+"/%d", &n)
-		return teaAnswer{body: pulls[n]}
+		return teaAnswer{
+			body:   pulls[n],
+			status: 0,
+			total:  0,
+			stderr: "",
+			err:    nil,
+		}
 	})
 	h := forgejoHost{root: root}
 	branch := func() string { return glGit(t, root, "rev-parse", "--abbrev-ref", "HEAD") }
-	checkout := func(n int) error { return h.checkoutPR(&Info{ID: fmt.Sprint(n), Number: n}) }
+	checkout := func(n int) error {
+		return h.checkoutPR(&Info{
+			ID:          fmt.Sprint(n),
+			Number:      n,
+			Title:       "",
+			URL:         "",
+			HeadRefOid:  "",
+			HeadRefName: "",
+			BaseRefName: "",
+			State:       "",
+			IsDraft:     false,
+			Author: struct {
+				Login string "json:\"login\""
+			}{Login: ""},
+			Host: "",
+		})
+	}
 
 	// the branch of the repository, followed
 	if err := checkout(7); err != nil {
@@ -1177,7 +1732,21 @@ func TestForgejoCheckout(t *testing.T) {
 	glGit(t, work, "commit", "-q", "--allow-empty", "-m", "again")
 	glGit(t, work, "push", "-q", "origin", "fork:refs/pull/8/head")
 	now := glGit(t, work, "rev-parse", "fork")
-	h.fetchPR(&Info{Number: 8, BaseRefName: "main"})
+	h.fetchPR(&Info{
+		Number:      8,
+		BaseRefName: "main",
+		ID:          "",
+		Title:       "",
+		URL:         "",
+		HeadRefOid:  "",
+		HeadRefName: "",
+		State:       "",
+		IsDraft:     false,
+		Author: struct {
+			Login string "json:\"login\""
+		}{Login: ""},
+		Host: "",
+	})
 	if got := glGit(t, root, "cat-file", "-t", now); got != "commit" {
 		t.Errorf("the head of the pull request after the fetch: %s", got)
 	}
@@ -1188,7 +1757,21 @@ func TestForgejoViewed(t *testing.T) {
 	prSettingsFor(t, nil, t.TempDir())
 	fakeTea(t, func(string, string, string) teaAnswer { return fjList(`[]`) })
 	root, _, head := fjRepoWithHistory(t)
-	pr := &Info{ID: "7", Number: 7, HeadRefOid: head, URL: "https://codeberg.org/o/r/pulls/7", Host: Forgejo}
+	pr := &Info{
+		ID:          "7",
+		Number:      7,
+		HeadRefOid:  head,
+		URL:         "https://codeberg.org/o/r/pulls/7",
+		Host:        Forgejo,
+		Title:       "",
+		HeadRefName: "",
+		BaseRefName: "",
+		State:       "",
+		IsDraft:     false,
+		Author: struct {
+			Login string "json:\"login\""
+		}{Login: ""},
+	}
 	if err := SetViewed(root, pr, "a.txt", true); err != nil {
 		t.Fatal(err)
 	}

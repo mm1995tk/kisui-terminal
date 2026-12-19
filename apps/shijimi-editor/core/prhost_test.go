@@ -6,6 +6,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/prhost"
@@ -23,14 +24,14 @@ func TestForgejoLimitsInTheEditor(t *testing.T) {
 		a.Gd.Pr.Host = host
 		forgejo := host == prhost.Forgejo
 		// a line
-		a.CurText().Buf.Cur = buffer.Pos{Row: 9}
+		a.CurText().Buf.Cur = buffer.Pos{Row: 9, Col: 0}
 		a.ReviewKey("c")
 		if a.Composer == nil {
 			t.Fatalf("host %q: no comment on a line (%s)", host, tt(a.Status.Msg))
 		}
 		a.Composer = nil
 		// a range of lines
-		a.CurText().Buf.Anchor = &buffer.Pos{Row: 8}
+		a.CurText().Buf.Anchor = &buffer.Pos{Row: 8, Col: 0}
 		a.CurText().Buf.Cur = buffer.Pos{Row: 9, Col: 1}
 		a.ReviewKey("c")
 		if refused := a.Composer == nil && a.Status.Msg.Key == "fj.norange"; refused != forgejo {
@@ -44,7 +45,12 @@ func TestForgejoLimitsInTheEditor(t *testing.T) {
 		}
 		a.Composer = nil
 		// the mark is said to be kept here
-		a.handleViewed(viewedMsg{num: 7, path: "a.txt", viewed: true})
+		a.handleViewed(viewedMsg{
+			num:    7,
+			path:   "a.txt",
+			viewed: true,
+			err:    nil,
+		})
 		if want := map[bool]string{true: "rv.viewedon.local.fj", false: "rv.viewedon"}[forgejo]; a.Status.Msg.Key != want {
 			t.Errorf("host %q: viewed says %s, want %s", host, a.Status.Msg.Key, want)
 		}
@@ -56,12 +62,36 @@ func TestGitLabWords(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	a.Gd.On, a.Gd.Base = true, BasePR
 	for host, want := range map[string]string{prhost.GitLab: "rv.viewedon.local", "": "rv.viewedon"} {
-		a.Gd.Pr = &prhost.Info{ID: "42", Number: 7, Host: host}
-		a.handleViewed(viewedMsg{num: 7, path: "a.txt", viewed: true})
+		a.Gd.Pr = &prhost.Info{
+			ID:          "42",
+			Number:      7,
+			Host:        host,
+			Title:       "",
+			URL:         "",
+			HeadRefOid:  "",
+			HeadRefName: "",
+			BaseRefName: "",
+			State:       "",
+			IsDraft:     false,
+			Author: struct {
+				Login string "json:\"login\""
+			}{Login: ""},
+		}
+		a.handleViewed(viewedMsg{
+			num:    7,
+			path:   "a.txt",
+			viewed: true,
+			err:    nil,
+		})
 		if got := a.Status.Msg.Key; got != want {
 			t.Errorf("viewed on host %q says %s, want %s", host, got, want)
 		}
-		a.handleViewed(viewedMsg{num: 7, path: "a.txt", viewed: false})
+		a.handleViewed(viewedMsg{
+			num:    7,
+			path:   "a.txt",
+			viewed: false,
+			err:    nil,
+		})
 		if got := a.Status.Msg.Key; got != "rv.viewedoff" {
 			t.Errorf("not viewed on host %q says %s", host, got)
 		}
@@ -107,7 +137,21 @@ func TestGitHubPRCommands(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := prhost.Info{ID: "PR_1", Number: 7, Title: "t", URL: "https://example/pr/7", HeadRefOid: oid, HeadRefName: "feature", BaseRefName: "main", State: "OPEN", IsDraft: true}
+	want := prhost.Info{
+		ID:          "PR_1",
+		Number:      7,
+		Title:       "t",
+		URL:         "https://example/pr/7",
+		HeadRefOid:  oid,
+		HeadRefName: "feature",
+		BaseRefName: "main",
+		State:       "OPEN",
+		IsDraft:     true,
+		Author: struct {
+			Login string "json:\"login\""
+		}{Login: ""},
+		Host: "",
+	}
 	want.Author.Login = "u"
 	if *pr != want {
 		t.Errorf("pr = %+v", *pr)
@@ -151,7 +195,21 @@ func TestGitHubPRCommands(t *testing.T) {
 func TestGitHubPRErrors(t *testing.T) {
 	root, _ := fakeGH(t, "")
 	os.WriteFile(filepath.Join(filepath.Dir(os.Getenv("GH_OUT")), "gh"), []byte("#!/bin/sh\necho 'no pull requests found' >&2\necho more >&2\nexit 1\n"), 0o755)
-	pr := &prhost.Info{Number: 7}
+	pr := &prhost.Info{
+		Number:      7,
+		ID:          "",
+		Title:       "",
+		URL:         "",
+		HeadRefOid:  "",
+		HeadRefName: "",
+		BaseRefName: "",
+		State:       "",
+		IsDraft:     false,
+		Author: struct {
+			Login string "json:\"login\""
+		}{Login: ""},
+		Host: "",
+	}
 	_, viewErr := prhost.View(root, 7)
 	_, branchErr := prhost.OfBranch(root, "feature")
 	list := listPRs(root, RightWork)[0].(Run).Run().(prListMsg)
@@ -181,14 +239,37 @@ func fakeGlab(t *testing.T, answer func(method, endpoint string) (string, error)
 // words, and a failure stays a failure.
 func TestGitLabRequestNotTakenInTheEditor(t *testing.T) {
 	root := glabfake.Repo(t, "https://gitlab.com/g/r.git")
-	pr := &prhost.Info{ID: "42", Number: 7, HeadRefOid: glabfake.Head, URL: "https://gitlab.com/g/r/-/merge_requests/7", Host: prhost.GitLab}
-	threads := []*prhost.Thread{{Path: "a.go", Lines: prline.Line(prline.Head, 2), Comments: []prhost.Comment{{Body: "one"}}}}
+	pr := &prhost.Info{
+		ID:          "42",
+		Number:      7,
+		HeadRefOid:  glabfake.Head,
+		URL:         "https://gitlab.com/g/r/-/merge_requests/7",
+		Host:        prhost.GitLab,
+		Title:       "",
+		HeadRefName: "",
+		BaseRefName: "",
+		State:       "",
+		IsDraft:     false,
+		Author: struct {
+			Login string "json:\"login\""
+		}{Login: ""},
+	}
+	threads := []*prhost.Thread{{
+		Path:     "a.go",
+		Lines:    prline.Line(prline.Head, 2),
+		Comments: []prhost.Comment{{Body: "one", Author: "", Created: time.Time{}}},
+		ID:       "",
+		File:     false,
+		Resolved: false,
+		Outdated: false,
+		Pending:  false,
+	}}
 	for _, c := range []struct{ what, reviewers, failOn string }{
-		{"lowered to reviewed", `[{"user":{"id":5},"state":"reviewed"}]`, ""},
-		{"not a reviewer", `[{"user":{"id":4},"state":"requested_changes"}]`, ""},
-		{"no reviewers", `[]`, ""},
-		{"the reviewers cannot be read", "", "GET projects/42/merge_requests/7/reviewers"},
-		{"the user cannot be read", "", "GET user"},
+		{what: "lowered to reviewed", reviewers: `[{"user":{"id":5},"state":"reviewed"}]`, failOn: ""},
+		{what: "not a reviewer", reviewers: `[{"user":{"id":4},"state":"requested_changes"}]`, failOn: ""},
+		{what: "no reviewers", reviewers: `[]`, failOn: ""},
+		{what: "the reviewers cannot be read", reviewers: "", failOn: "GET projects/42/merge_requests/7/reviewers"},
+		{what: "the user cannot be read", reviewers: "", failOn: "GET user"},
 	} {
 		fakeGlab(t, glabfake.NewWith(c.reviewers, c.failOn).Answer)
 		m := sendReview(root, pr, "REQUEST_CHANGES", "body", threads)

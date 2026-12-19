@@ -14,12 +14,12 @@ func TestParseSnippet(t *testing.T) {
 		text  string
 		stops []snipStop
 	}{
-		{"Printf(${1:format}, ${2:a...})", "Printf(format, a...)", []snipStop{{1, 7, 13}, {2, 15, 19}}},
-		{"f($1)$0", "f()", []snipStop{{1, 2, 2}, {0, 3, 3}}},
-		{"${1|a,b|} x", "a x", []snipStop{{1, 0, 1}}},
-		{`\$1 \} ${1:x}`, "$1 } x", []snipStop{{1, 5, 6}}},
-		{"${1:a ${2:b}}", "a b", []snipStop{{2, 2, 3}, {1, 0, 3}}},
-		{"${TM_FILENAME:x}$HOME", "x", nil},
+		{in: "Printf(${1:format}, ${2:a...})", text: "Printf(format, a...)", stops: []snipStop{{n: 1, start: 7, end: 13}, {n: 2, start: 15, end: 19}}},
+		{in: "f($1)$0", text: "f()", stops: []snipStop{{n: 1, start: 2, end: 2}, {n: 0, start: 3, end: 3}}},
+		{in: "${1|a,b|} x", text: "a x", stops: []snipStop{{n: 1, start: 0, end: 1}}},
+		{in: `\$1 \} ${1:x}`, text: "$1 } x", stops: []snipStop{{n: 1, start: 5, end: 6}}},
+		{in: "${1:a ${2:b}}", text: "a b", stops: []snipStop{{n: 2, start: 2, end: 3}, {n: 1, start: 0, end: 3}}},
+		{in: "${TM_FILENAME:x}$HOME", text: "x", stops: nil},
 	}
 	for _, c := range cases {
 		text, stops := parseSnippet(c.in)
@@ -39,7 +39,14 @@ func snipSetup(t *testing.T, content string) (*Core, *buffer.Buffer) {
 }
 
 func pressKey(a *Core, k rune, mod ...input.Mod) {
-	m := input.Key{Code: k}
+	m := input.Key{
+		Code:        k,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Text:        "",
+		Mod:         0,
+		Repeat:      false,
+	}
 	for _, x := range mod {
 		m.Mod |= x
 	}
@@ -48,7 +55,7 @@ func pressKey(a *Core, k rune, mod ...input.Mod) {
 
 func TestSnippetTabMovesBetweenStops(t *testing.T) {
 	a, b := snipSetup(t, "fmt.")
-	a.startSnippet(a.CurText(), buffer.Pos{Col: 4}, "Printf(${1:format}, ${2:a...})$0")
+	a.startSnippet(a.CurText(), buffer.Pos{Col: 4, Row: 0}, "Printf(${1:format}, ${2:a...})$0")
 	if got := b.Text(); got != "fmt.Printf(format, a...)" {
 		t.Fatalf("text = %q", got)
 	}
@@ -65,14 +72,14 @@ func TestSnippetTabMovesBetweenStops(t *testing.T) {
 	}
 	pressKey(a, input.KeyTab)
 	pressKey(a, input.KeyTab) // $0
-	if a.snip != nil || b.Cur != (buffer.Pos{Col: 17}) {
+	if a.snip != nil || b.Cur != (buffer.Pos{Col: 17, Row: 0}) {
 		t.Fatalf("session = %v, cursor = %v", a.snip, b.Cur)
 	}
 }
 
 func TestSnippetMirrorsEditTogether(t *testing.T) {
 	a, b := snipSetup(t, "")
-	a.startSnippet(a.CurText(), buffer.Pos{}, "${1:n} := $1")
+	a.startSnippet(a.CurText(), buffer.Pos{Row: 0, Col: 0}, "${1:n} := $1")
 	keys(a, "a", "b")
 	if got := b.Text(); got != "ab := ab" {
 		t.Fatalf("text = %q", got)
@@ -81,7 +88,7 @@ func TestSnippetMirrorsEditTogether(t *testing.T) {
 
 func TestSnippetEndsWhenCursorLeavesStop(t *testing.T) {
 	a, b := snipSetup(t, "")
-	a.startSnippet(a.CurText(), buffer.Pos{}, "f(${1:a}, ${2:b})")
+	a.startSnippet(a.CurText(), buffer.Pos{Row: 0, Col: 0}, "f(${1:a}, ${2:b})")
 	b.SetCursor(0, 0, false)
 	pressKey(a, input.KeyTab)
 	if a.snip != nil {
@@ -91,7 +98,7 @@ func TestSnippetEndsWhenCursorLeavesStop(t *testing.T) {
 
 func TestSnippetEscEndsSession(t *testing.T) {
 	a, _ := snipSetup(t, "")
-	a.startSnippet(a.CurText(), buffer.Pos{}, "f(${1:a}, ${2:b})")
+	a.startSnippet(a.CurText(), buffer.Pos{Row: 0, Col: 0}, "f(${1:a}, ${2:b})")
 	pressKey(a, input.KeyEsc)
 	if a.snip != nil {
 		t.Fatal("session should have ended")
@@ -100,15 +107,15 @@ func TestSnippetEscEndsSession(t *testing.T) {
 
 func TestSnippetAdjacentStopsDoNotSwallowTyping(t *testing.T) {
 	a, b := snipSetup(t, "")
-	a.startSnippet(a.CurText(), buffer.Pos{}, "${1:x}$0")
+	a.startSnippet(a.CurText(), buffer.Pos{Row: 0, Col: 0}, "${1:x}$0")
 	keys(a, "a", "b")
 	pressKey(a, input.KeyTab)
-	if a.snip != nil || b.Cur != (buffer.Pos{Col: 2}) || b.Anchor != nil {
+	if a.snip != nil || b.Cur != (buffer.Pos{Col: 2, Row: 0}) || b.Anchor != nil {
 		t.Fatalf("cursor = %v anchor = %v session = %v", b.Cur, b.Anchor, a.snip)
 	}
 
 	a, b = snipSetup(t, "")
-	a.startSnippet(a.CurText(), buffer.Pos{}, "${1:x}${2:y}")
+	a.startSnippet(a.CurText(), buffer.Pos{Row: 0, Col: 0}, "${1:x}${2:y}")
 	keys(a, "a", "b")
 	pressKey(a, input.KeyTab)
 	keys(a, "Z")
@@ -119,7 +126,7 @@ func TestSnippetAdjacentStopsDoNotSwallowTyping(t *testing.T) {
 
 func TestSnippetUndoEndsSession(t *testing.T) {
 	a, b := snipSetup(t, "")
-	a.startSnippet(a.CurText(), buffer.Pos{}, "f(${1:a}, ${2:b})")
+	a.startSnippet(a.CurText(), buffer.Pos{Row: 0, Col: 0}, "f(${1:a}, ${2:b})")
 	keys(a, "x")
 	pressKey(a, 'z', input.ModCtrl)
 	if got := b.Text(); got != "f(a, b)" {
@@ -133,7 +140,7 @@ func TestSnippetUndoEndsSession(t *testing.T) {
 
 func TestSnippetReverseOrderAdjacentStops(t *testing.T) {
 	a, b := snipSetup(t, "")
-	a.startSnippet(a.CurText(), buffer.Pos{}, "${2:b}${1:a}")
+	a.startSnippet(a.CurText(), buffer.Pos{Row: 0, Col: 0}, "${2:b}${1:a}")
 	keys(a, "x")
 	pressKey(a, input.KeyTab)
 	keys(a, "Z")
@@ -142,7 +149,7 @@ func TestSnippetReverseOrderAdjacentStops(t *testing.T) {
 	}
 
 	a, b = snipSetup(t, "")
-	a.startSnippet(a.CurText(), buffer.Pos{}, "$1$2")
+	a.startSnippet(a.CurText(), buffer.Pos{Row: 0, Col: 0}, "$1$2")
 	keys(a, "p")
 	pressKey(a, input.KeyTab)
 	keys(a, "q")
@@ -153,11 +160,11 @@ func TestSnippetReverseOrderAdjacentStops(t *testing.T) {
 
 func TestSnippetStopBeforeMirror(t *testing.T) {
 	for _, c := range []struct{ in, want string }{
-		{"${1:a} ${2:b}${1:c}", "x Zx"},
-		{"${1:a}${2:b}${1:c}", "xZx"},
+		{in: "${1:a} ${2:b}${1:c}", want: "x Zx"},
+		{in: "${1:a}${2:b}${1:c}", want: "xZx"},
 	} {
 		a, b := snipSetup(t, "")
-		a.startSnippet(a.CurText(), buffer.Pos{}, c.in)
+		a.startSnippet(a.CurText(), buffer.Pos{Row: 0, Col: 0}, c.in)
 		keys(a, "x")
 		pressKey(a, input.KeyTab)
 		keys(a, "Z")

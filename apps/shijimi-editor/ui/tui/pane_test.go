@@ -15,13 +15,20 @@ import (
 // drawing side lays them out.
 func TestPaneWideAndCombining(t *testing.T) {
 	line := []rune("世é\tx")
-	for _, c := range []struct{ col, vis int }{{0, 0}, {1, 2}, {2, 3}, {3, 4}, {4, 8}, {5, 9}} {
+	for _, c := range []struct{ col, vis int }{{col: 0, vis: 0}, {col: 1, vis: 2}, {col: 2, vis: 3}, {col: 3, vis: 4}, {col: 4, vis: 8}, {col: 5, vis: 9}} {
 		if got := core.VisualCol(line, c.col); got != c.vis {
 			t.Errorf("VisualCol(%d) = %d, want %d", c.col, got, c.vis)
 		}
 	}
 	tb := paneTab(string(line))
-	rows := renderEditor(tb, 30, 1, core.EditorOpts{})
+	rows := renderEditor(tb, 30, 1, core.EditorOpts{
+		IndentGuides: false,
+		Focused:      false,
+		Query:        "",
+		CursorColor:  "",
+		Relative:     false,
+		GutterMark:   nil,
+	})
 	if got := strings.TrimRight(string([]rune(ansi.Strip(rows[0]))[core.GutterWidth(tb.Buf):]), " "); got != "世é    x" {
 		t.Errorf("drawn = %q", got)
 	}

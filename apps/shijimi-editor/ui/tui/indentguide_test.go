@@ -22,7 +22,14 @@ func guideRows(src string, on bool) []string {
 	for l := range strings.SplitSeq(src, "\n") {
 		b.Lines = append(b.Lines, []rune(l))
 	}
-	rows := renderEditor(core.NewTab(b), 40, len(b.Lines), core.EditorOpts{IndentGuides: on})
+	rows := renderEditor(core.NewTab(b), 40, len(b.Lines), core.EditorOpts{
+		IndentGuides: on,
+		Focused:      false,
+		Query:        "",
+		CursorColor:  "",
+		Relative:     false,
+		GutterMark:   nil,
+	})
 	gw := core.GutterWidth(b)
 	out := make([]string, len(rows))
 	for i, r := range rows {

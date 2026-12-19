@@ -27,7 +27,18 @@ func renderTime(src string, chooser func(int, bool) bool) (time.Duration, Doc) {
 	var doc Doc
 	for i := range 3 {
 		start := time.Now()
-		doc = Render(src, 80, Opts{DetailsOpen: chooser}, plainLex)
+		doc = Render(src, 80, Opts{
+			DetailsOpen: chooser,
+			Mermaid:     nil,
+			Image:       nil,
+			Wrapped:     nil,
+			Exact:       nil,
+			FrontMatter: false,
+			DetailsHint: nil,
+			DetailsName: "",
+			seq:         nil,
+			lex:         nil,
+		}, plainLex)
 		if took := time.Since(start); i == 0 || took < best {
 			best = took
 		}
@@ -86,7 +97,18 @@ func TestNestingUpToTheLimit(t *testing.T) {
 	if d := nestingDepth(blocks); d != mdMaxNesting {
 		t.Fatalf("nests %d deep, want %d", d, mdMaxNesting)
 	}
-	doc := Render(src, 80, Opts{}, plainLex)
+	doc := Render(src, 80, Opts{
+		Mermaid:     nil,
+		Image:       nil,
+		Wrapped:     nil,
+		Exact:       nil,
+		FrontMatter: false,
+		DetailsOpen: nil,
+		DetailsHint: nil,
+		DetailsName: "",
+		seq:         nil,
+		lex:         nil,
+	}, plainLex)
 	if len(doc.Details) != mdMaxNesting {
 		t.Errorf("%d rows open and close a <details>, want %d", len(doc.Details), mdMaxNesting)
 	}

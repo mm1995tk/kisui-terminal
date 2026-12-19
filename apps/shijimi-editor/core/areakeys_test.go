@@ -3,6 +3,7 @@ package core
 import (
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/ide"
 	"github.com/mm1995tk/shijimi-editor/core/internal/prhost"
@@ -151,9 +152,24 @@ func TestProposalKeyHelp(t *testing.T) {
 // comment, resolve or reopen a thread on GitHub.
 func TestCardKeyHelp(t *testing.T) {
 	a, _ := prApp(t)
-	th := &prhost.Thread{ID: "T", Path: "a.txt", Lines: prline.Line(prline.Head, 10), Comments: []prhost.Comment{{Author: "r", Body: "x"}}}
+	th := &prhost.Thread{
+		ID:       "T",
+		Path:     "a.txt",
+		Lines:    prline.Line(prline.Head, 10),
+		Comments: []prhost.Comment{{Author: "r", Body: "x", Created: time.Time{}}},
+		File:     false,
+		Resolved: false,
+		Outdated: false,
+		Pending:  false,
+	}
 	a.Gd.Rv.Threads = []*prhost.Thread{th}
-	a.Card = &PrCard{Thread: th, Path: "a.txt"}
+	a.Card = &PrCard{
+		Thread:    th,
+		Path:      "a.txt",
+		scroll:    0,
+		ByPointer: false,
+		At:        nil,
+	}
 	checkHelp(t, a, AreaCard)
 	if a.Card == nil {
 		t.Fatal("closing the list closed the card")
@@ -231,7 +247,15 @@ func TestSearchKeysFollowTheHits(t *testing.T) {
 	if got := ks(); slices.Contains(got, "enter") || slices.Contains(got, "ctrl+x") || !slices.Contains(got, "esc") {
 		t.Errorf("no hits: %v", got)
 	}
-	a.Search.Res.Hits = []*search.Hit{{Path: "a.txt", Spans: [][2]int{{0, 1}}}}
+	a.Search.Res.Hits = []*search.Hit{{
+		Path:  "a.txt",
+		Spans: [][2]int{{0, 1}},
+		Row:   0,
+		Line:  "",
+		Repls: nil,
+		New:   "",
+		Skip:  false,
+	}}
 	if got := ks(); !slices.Contains(got, "enter") || !slices.Contains(got, "ctrl+x") {
 		t.Errorf("a hit: %v", got)
 	}

@@ -57,7 +57,22 @@ type Palette struct {
 }
 
 func newPalette() *Palette {
-	return &Palette{Input: widget.NewInputField(4096), tr: msg.Msg.String}
+	return &Palette{
+		Input:     widget.NewInputField(4096),
+		tr:        msg.Msg.String,
+		Open:      false,
+		Sel:       0,
+		items:     nil,
+		files:     nil,
+		prompt:    msg.Msg{Key: "", Args: nil},
+		onSubmit:  nil,
+		picking:   false,
+		pickTitle: msg.Msg{Key: "", Args: nil},
+		pickAll:   nil,
+		OnPick:    nil,
+		live:      false,
+		liveSeq:   0,
+	}
 }
 
 func indexFiles(root string) []string {
@@ -88,7 +103,7 @@ func (p *Palette) Show(root, initial string) []Effect {
 	p.Open = true
 	p.picking = false
 	p.live = false
-	p.prompt = msg.Msg{}
+	p.prompt = msg.Msg{Key: "", Args: nil}
 	p.onSubmit = nil
 	p.files = indexFiles(root)
 	p.Input.Placeholder = msg.T("palette.placeholder")
@@ -107,7 +122,7 @@ func (p *Palette) Ask(prompt msg.Msg, initial string, onSubmit func(string) []Ef
 	p.prompt = prompt
 	p.onSubmit = onSubmit
 	p.items = nil
-	p.Input.Placeholder = msg.Msg{}
+	p.Input.Placeholder = msg.Msg{Key: "", Args: nil}
 	p.Input.SetValue(initial)
 	p.Input.CursorEnd()
 	p.Sel = 0
@@ -152,7 +167,12 @@ func (p *Palette) filter(cmds []Command) {
 		}
 		if q == "" {
 			for i, c := range cmds {
-				p.items = append(p.items, PaletteItem{Label: c.Name, Detail: c.Key, index: i})
+				p.items = append(p.items, PaletteItem{
+					Label:   c.Name,
+					Detail:  c.Key,
+					index:   i,
+					matched: nil,
+				})
 			}
 		} else {
 			for _, m := range fuzzy.Find(q, names) {
@@ -165,7 +185,12 @@ func (p *Palette) filter(cmds []Command) {
 		if err == nil {
 			label = msg.Cat(strconv.Itoa(n), msg.T("palette.gotoline"))
 		}
-		p.items = append(p.items, PaletteItem{Label: label, index: -1})
+		p.items = append(p.items, PaletteItem{
+			Label:   label,
+			index:   -1,
+			Detail:  msg.Msg{Key: "", Args: nil},
+			matched: nil,
+		})
 	default:
 		q := strings.TrimSpace(v)
 		if q == "" {
@@ -173,14 +198,24 @@ func (p *Palette) filter(cmds []Command) {
 				if i >= 200 {
 					break
 				}
-				p.items = append(p.items, PaletteItem{Label: msg.S(filepath.Base(f)), Detail: msg.S(filepath.Dir(f)), index: i})
+				p.items = append(p.items, PaletteItem{
+					Label:   msg.S(filepath.Base(f)),
+					Detail:  msg.S(filepath.Dir(f)),
+					index:   i,
+					matched: nil,
+				})
 			}
 		} else {
 			for i, m := range fuzzy.Find(q, p.files) {
 				if i >= 200 {
 					break
 				}
-				p.items = append(p.items, PaletteItem{Label: msg.S(m.Str), matched: m.MatchedIndexes, index: m.Index})
+				p.items = append(p.items, PaletteItem{
+					Label:   msg.S(m.Str),
+					matched: m.MatchedIndexes,
+					index:   m.Index,
+					Detail:  msg.Msg{Key: "", Args: nil},
+				})
 			}
 		}
 	}
@@ -196,7 +231,7 @@ func (p *Palette) head() (title msg.Msg, prefix string) {
 	case p.picking:
 		return p.pickTitle, ">"
 	}
-	return msg.Msg{}, ">"
+	return msg.Msg{Key: "", Args: nil}, ">"
 }
 
 // PaletteLabel is what precedes the input on the palette's first row.
@@ -232,6 +267,16 @@ func (p *Palette) Overlay() screen.Overlay {
 			Cursor:      p.Input.Position(),
 			Placeholder: p.Input.Placeholder,
 		},
+		Pane:      "",
+		At:        nil,
+		Lines:     nil,
+		Items:     nil,
+		Active:    0,
+		View:      nil,
+		Hint:      msg.Msg{Key: "", Args: nil},
+		CopyLabel: msg.Msg{Key: "", Args: nil},
+		Images:    nil,
+		Compose:   nil,
 	}
 	start := 0
 	if p.Sel >= MaxPaletteItems {
@@ -244,7 +289,13 @@ func (p *Palette) Overlay() screen.Overlay {
 		// characters as text (Visible keeps one rune for one rune, so the
 		// matched places stay).
 		label := p.tr(it.Label)
-		item := screen.Item{Label: msg.S(cells.Visible(label)), Detail: msg.S(cells.Visible(p.tr(it.Detail))), Matched: runeIndexes(label, it.matched)}
+		item := screen.Item{
+			Label:   msg.S(cells.Visible(label)),
+			Detail:  msg.S(cells.Visible(p.tr(it.Detail))),
+			Matched: runeIndexes(label, it.matched),
+			Kind:    msg.Msg{Key: "", Args: nil},
+			Group:   false,
+		}
 		ov.Items = append(ov.Items, item)
 	}
 	if p.prompt.IsZero() && len(p.items) == 0 {
@@ -257,7 +308,7 @@ func (p *Palette) Overlay() screen.Overlay {
 func (p *Palette) Pick(title msg.Msg, items []PaletteItem, onPick func(int) []Effect) []Effect {
 	p.Open = true
 	p.picking = true
-	p.prompt = msg.Msg{}
+	p.prompt = msg.Msg{Key: "", Args: nil}
 	p.pickTitle = title
 	p.live = false
 	for i := range items {

@@ -61,13 +61,13 @@ func TestLines(t *testing.T) {
 		old, cur string
 		want     []Block
 	}{
-		{"a,b,c", "a,b,c", nil},
-		{"", "a,b", []Block{{0, 0, 0, 2}}},
-		{"a,b", "", []Block{{0, 2, 0, 0}}},
-		{"a,b,c", "a,x,c", []Block{{1, 2, 1, 2}}},
-		{"a,b,c,d,e", "a,c,d,x,y,e", []Block{{1, 2, 1, 1}, {4, 4, 3, 5}}},
-		{"a,b,c", "x,a,b,c,y", []Block{{0, 0, 0, 1}, {3, 3, 4, 5}}},
-		{"a,a,a", "a,a", []Block{{2, 3, 2, 2}}},
+		{old: "a,b,c", cur: "a,b,c", want: nil},
+		{old: "", cur: "a,b", want: []Block{{OldStart: 0, OldEnd: 0, NewStart: 0, NewEnd: 2}}},
+		{old: "a,b", cur: "", want: []Block{{OldStart: 0, OldEnd: 2, NewStart: 0, NewEnd: 0}}},
+		{old: "a,b,c", cur: "a,x,c", want: []Block{{OldStart: 1, OldEnd: 2, NewStart: 1, NewEnd: 2}}},
+		{old: "a,b,c,d,e", cur: "a,c,d,x,y,e", want: []Block{{OldStart: 1, OldEnd: 2, NewStart: 1, NewEnd: 1}, {OldStart: 4, OldEnd: 4, NewStart: 3, NewEnd: 5}}},
+		{old: "a,b,c", cur: "x,a,b,c,y", want: []Block{{OldStart: 0, OldEnd: 0, NewStart: 0, NewEnd: 1}, {OldStart: 3, OldEnd: 3, NewStart: 4, NewEnd: 5}}},
+		{old: "a,a,a", cur: "a,a", want: []Block{{OldStart: 2, OldEnd: 3, NewStart: 2, NewEnd: 2}}},
 	}
 	for _, c := range cases {
 		got := Lines(split(c.old), split(c.cur))

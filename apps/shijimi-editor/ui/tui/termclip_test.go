@@ -14,7 +14,39 @@ import (
 // addTermTab sets a terminal shell with no PTY behind it.
 func addTermTab(a *App) *termTab {
 	a.term.nextID++
-	tab := &termTab{id: a.term.nextID, vt: vt.New(vt.Options{Cols: 20, Rows: 5})}
+	tab := &termTab{
+		id: a.term.nextID,
+		vt: vt.New(vt.Options{
+			Cols:       20,
+			Rows:       5,
+			Scrollback: 0,
+			Reply:      nil,
+		}),
+		sess:  nil,
+		cols:  0,
+		rows:  0,
+		title: "",
+		snap: vt.Snapshot{
+			Cols:          0,
+			Rows:          0,
+			Cells:         nil,
+			CursorX:       0,
+			CursorY:       0,
+			CursorVisible: false,
+			Offset:        0,
+			Scrollback:    0,
+			Top:           0,
+			Title:         "",
+			Modes: vt.Modes{
+				AppCursor:   false,
+				AltScreen:   false,
+				Bracketed:   false,
+				FocusEvents: false,
+				Mouse:       0,
+				MouseSGR:    false,
+			},
+		},
+	}
 	a.term.sh = tab
 	return tab
 }
@@ -55,9 +87,39 @@ func TestTerminalDragSelectCopies(t *testing.T) {
 	a.View()
 	l := a.layout()
 	x0, y0 := l.rightX, l.panelY+2
-	a.HandleMouse(a.locate(x0+6, y0, input.Mouse{Action: input.MousePress, Button: input.MouseLeft}))
-	a.HandleMouse(a.locate(x0+3, y0+1, input.Mouse{Action: input.MouseMotion, Button: input.MouseLeft}))
-	a.HandleMouse(a.locate(x0+3, y0+1, input.Mouse{Action: input.MouseRelease, Button: input.MouseLeft}))
+	a.HandleMouse(a.locate(x0+6, y0, input.Mouse{
+		Action: input.MousePress,
+		Button: input.MouseLeft,
+		Region: 0,
+		Row:    0,
+		Col:    0,
+		Shift:  false,
+		Alt:    false,
+		Ctrl:   false,
+		Clicks: 0,
+	}))
+	a.HandleMouse(a.locate(x0+3, y0+1, input.Mouse{
+		Action: input.MouseMotion,
+		Button: input.MouseLeft,
+		Region: 0,
+		Row:    0,
+		Col:    0,
+		Shift:  false,
+		Alt:    false,
+		Ctrl:   false,
+		Clicks: 0,
+	}))
+	a.HandleMouse(a.locate(x0+3, y0+1, input.Mouse{
+		Action: input.MouseRelease,
+		Button: input.MouseLeft,
+		Region: 0,
+		Row:    0,
+		Col:    0,
+		Shift:  false,
+		Alt:    false,
+		Ctrl:   false,
+		Clicks: 0,
+	}))
 	if want := "world\n日本"; a.core.Clipboard != want {
 		t.Fatalf("clipboard = %q, want %q", a.core.Clipboard, want)
 	}
@@ -70,7 +132,14 @@ func TestTerminalDragSelectCopies(t *testing.T) {
 	if !a.term.sel.on {
 		t.Fatal("selection should stay drawn after the release")
 	}
-	a.Update(input.Key{Code: 'a', Text: "a"})
+	a.Update(input.Key{
+		Code:        'a',
+		Text:        "a",
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Mod:         0,
+		Repeat:      false,
+	})
 	if a.term.sel.on {
 		t.Fatal("a key press should clear the selection")
 	}
@@ -84,8 +153,28 @@ func TestTerminalClickDoesNotCopy(t *testing.T) {
 	tab.vt.Write([]byte("hello"))
 	a.core.Clipboard = "keep"
 	l := a.layout()
-	a.HandleMouse(a.locate(l.rightX+1, l.panelY+2, input.Mouse{Action: input.MousePress, Button: input.MouseLeft}))
-	a.HandleMouse(a.locate(l.rightX+1, l.panelY+2, input.Mouse{Action: input.MouseRelease, Button: input.MouseLeft}))
+	a.HandleMouse(a.locate(l.rightX+1, l.panelY+2, input.Mouse{
+		Action: input.MousePress,
+		Button: input.MouseLeft,
+		Region: 0,
+		Row:    0,
+		Col:    0,
+		Shift:  false,
+		Alt:    false,
+		Ctrl:   false,
+		Clicks: 0,
+	}))
+	a.HandleMouse(a.locate(l.rightX+1, l.panelY+2, input.Mouse{
+		Action: input.MouseRelease,
+		Button: input.MouseLeft,
+		Region: 0,
+		Row:    0,
+		Col:    0,
+		Shift:  false,
+		Alt:    false,
+		Ctrl:   false,
+		Clicks: 0,
+	}))
 	if a.core.Clipboard != "keep" || a.term.sel.on {
 		t.Fatalf("clipboard = %q sel = %+v; a click should not copy", a.core.Clipboard, a.term.sel)
 	}
@@ -100,9 +189,39 @@ func TestTerminalShiftDragSelectsInMouseProgram(t *testing.T) {
 	a.View()
 	l := a.layout()
 	y := l.panelY + 2
-	a.HandleMouse(a.locate(l.rightX, y, input.Mouse{Action: input.MousePress, Button: input.MouseLeft, Shift: true}))
-	a.HandleMouse(a.locate(l.rightX+2, y, input.Mouse{Action: input.MouseMotion, Button: input.MouseLeft, Shift: true}))
-	a.HandleMouse(a.locate(l.rightX+2, y, input.Mouse{Action: input.MouseRelease, Button: input.MouseLeft, Shift: true}))
+	a.HandleMouse(a.locate(l.rightX, y, input.Mouse{
+		Action: input.MousePress,
+		Button: input.MouseLeft,
+		Shift:  true,
+		Region: 0,
+		Row:    0,
+		Col:    0,
+		Alt:    false,
+		Ctrl:   false,
+		Clicks: 0,
+	}))
+	a.HandleMouse(a.locate(l.rightX+2, y, input.Mouse{
+		Action: input.MouseMotion,
+		Button: input.MouseLeft,
+		Shift:  true,
+		Region: 0,
+		Row:    0,
+		Col:    0,
+		Alt:    false,
+		Ctrl:   false,
+		Clicks: 0,
+	}))
+	a.HandleMouse(a.locate(l.rightX+2, y, input.Mouse{
+		Action: input.MouseRelease,
+		Button: input.MouseLeft,
+		Shift:  true,
+		Region: 0,
+		Row:    0,
+		Col:    0,
+		Alt:    false,
+		Ctrl:   false,
+		Clicks: 0,
+	}))
 	if a.core.Clipboard != "abc" || a.term.grab {
 		t.Fatalf("clipboard = %q grab = %v, want abc copied without the program", a.core.Clipboard, a.term.grab)
 	}
@@ -111,7 +230,14 @@ func TestTerminalShiftDragSelectsInMouseProgram(t *testing.T) {
 func TestTerminalSelectionRendersReversed(t *testing.T) {
 	cells := make([]vt.Cell, 4)
 	for i, r := range "abcd" {
-		cells[i] = vt.Cell{Rune: r, Width: 1}
+		cells[i] = vt.Cell{
+			Rune:  r,
+			Width: 1,
+			Comb:  "",
+			FG:    0,
+			BG:    0,
+			Attr:  0,
+		}
 	}
 	plain := renderVTRowSel(cells, 4, -1, 0, 0)
 	sel := renderVTRowSel(cells, 4, -1, 1, 3)

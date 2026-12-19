@@ -10,7 +10,17 @@ import (
 )
 
 func move(a *App, x, y int) tea.Cmd {
-	return a.effectCmd(a.HandleMouse(a.locate(x, y, input.Mouse{Action: input.MouseMotion, Button: input.MouseNone}))...)
+	return a.effectCmd(a.HandleMouse(a.locate(x, y, input.Mouse{
+		Action: input.MouseMotion,
+		Button: input.MouseNone,
+		Region: 0,
+		Row:    0,
+		Col:    0,
+		Shift:  false,
+		Alt:    false,
+		Ctrl:   false,
+		Clicks: 0,
+	}))...)
 }
 
 func TestMouseHoverDwellKeepsCursor(t *testing.T) {
@@ -94,7 +104,17 @@ func TestMouseHoverDisabled(t *testing.T) {
 }
 
 func wheelDown(a *App, x, y int) {
-	a.HandleMouse(a.locate(x, y, input.Mouse{Action: input.MousePress, Button: input.MouseWheelDown}))
+	a.HandleMouse(a.locate(x, y, input.Mouse{
+		Action: input.MousePress,
+		Button: input.MouseWheelDown,
+		Region: 0,
+		Row:    0,
+		Col:    0,
+		Shift:  false,
+		Alt:    false,
+		Ctrl:   false,
+		Clicks: 0,
+	}))
 }
 
 func TestMouseHoverWheelOutsidePopupScrollsBuffer(t *testing.T) {
@@ -179,7 +199,7 @@ func TestMouseHoverNeedsEditorFocus(t *testing.T) {
 func TestMouseHoverPopupDoesNotTakeKeys(t *testing.T) {
 	a := newTestApp(t, "hello world\n")
 	a.core.Focus = core.FocusEditor
-	a.core.Hover.Text, a.core.Hover.At = "text", &core.Pos{Col: 2}
+	a.core.Hover.Text, a.core.Hover.At = "text", &core.Pos{Col: 2, Row: 0}
 	a.core.Hover.Scroll = 0
 	a.core.HandleKey(textKey(string('y')))
 	if a.core.Hover.Text != "" || a.core.Hover.At != nil {
@@ -230,7 +250,7 @@ func TestMouseHoverOverKeyboardPopupAsksNothing(t *testing.T) {
 	if cmd := move(a, x+2, y+1); cmd != nil {
 		t.Fatal("the pointer on a keyboard popup must not start a hover for the text below")
 	}
-	if a.core.Hover.Word != (core.WordSpan{}) || a.core.Hover.Text != "text" {
+	if a.core.Hover.Word != (core.WordSpan{Row: 0, Start: 0, End: 0}) || a.core.Hover.Text != "text" {
 		t.Fatal("popup replaced or word armed")
 	}
 }
@@ -260,7 +280,7 @@ func TestMouseHoverClosedByKeyInCommandLine(t *testing.T) {
 	a := newTestApp(t, "hello world\n")
 	a.core.Focus = core.FocusEditor
 	a.core.Cmd.Open = true
-	a.core.Hover.Text, a.core.Hover.At = "text", &core.Pos{Col: 2}
+	a.core.Hover.Text, a.core.Hover.At = "text", &core.Pos{Col: 2, Row: 0}
 	a.core.HandleKey(textKey(string('w')))
 	if a.core.Hover.Text != "" || a.core.Hover.At != nil {
 		t.Fatal("the pointer popup should close on a key typed in the command line")

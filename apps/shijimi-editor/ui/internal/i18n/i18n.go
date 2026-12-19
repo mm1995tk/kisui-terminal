@@ -36,10 +36,10 @@ func init() { SetLang(Default) }
 // unknown code selects the default, English.
 func SetLang(code string) {
 	if code == Japanese {
-		current.Store(&selected{Japanese, ja})
+		current.Store(&selected{code: Japanese, table: ja})
 		return
 	}
-	current.Store(&selected{English, en})
+	current.Store(&selected{code: English, table: en})
 }
 
 // Valid reports whether code names a supported language.

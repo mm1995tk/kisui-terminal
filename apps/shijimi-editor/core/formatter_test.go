@@ -10,20 +10,20 @@ import (
 
 func TestLineDiffEdit(t *testing.T) {
 	cases := []struct{ old, new string }{
-		{"a\nb\nc\n", "a\nB\nc\n"},
-		{"a\nb\nc\n", "a\nc\n"},
-		{"a\nb\nc\n", "b\nc\n"},
-		{"a\nb\nc", "a\nb"},
-		{"a\nb\n", "a\nx\ny\nb\n"},
-		{"b\n", "a\nb\n"},
-		{"a\n", "a\nb\nc\n"},
-		{"a\nb\n", "a\nb\n"},
-		{"x", ""},
-		{"", "x\n"},
+		{old: "a\nb\nc\n", new: "a\nB\nc\n"},
+		{old: "a\nb\nc\n", new: "a\nc\n"},
+		{old: "a\nb\nc\n", new: "b\nc\n"},
+		{old: "a\nb\nc", new: "a\nb"},
+		{old: "a\nb\n", new: "a\nx\ny\nb\n"},
+		{old: "b\n", new: "a\nb\n"},
+		{old: "a\n", new: "a\nb\nc\n"},
+		{old: "a\nb\n", new: "a\nb\n"},
+		{old: "x", new: ""},
+		{old: "", new: "x\n"},
 	}
 	for _, c := range cases {
 		b := buffer.New()
-		b.InsertAt(buffer.Pos{}, c.old)
+		b.InsertAt(buffer.Pos{Row: 0, Col: 0}, c.old)
 		if e, ok := lineDiffEdit(b, c.new); ok {
 			b.ApplyEdits([]buffer.Edit{e})
 		}
@@ -40,7 +40,15 @@ func TestFormatterCommand(t *testing.T) {
 	// upper-cases stdin, and echoes the buffer name on the first line
 	tb.Lang = &config.Language{Name: "x", Formatter: &config.Formatter{
 		Command: "sh", Args: []string{"-c", `echo "$1"; tr a-z A-Z`, "sh", "%{buffer_name}"},
-	}}
+	},
+		LanguageID:    "",
+		FileTypes:     nil,
+		Globs:         nil,
+		Roots:         nil,
+		Servers:       nil,
+		ServersChosen: false,
+		IndentUnit:    "",
+	}
 	b.Cur = buffer.Pos{Row: 2, Col: 2}
 	msg := runOf(t, a.Format(false))
 	a.Update(msg)
@@ -61,9 +69,19 @@ func TestFormatterFailureKeepsBuffer(t *testing.T) {
 	tb := a.CurText()
 	for _, f := range []*config.Formatter{
 		{Command: "sh", Args: []string{"-c", "echo boom >&2; echo garbage; exit 3"}},
-		{Command: "shijimi-no-such-formatter"},
+		{Command: "shijimi-no-such-formatter", Args: nil},
 	} {
-		tb.Lang = &config.Language{Name: "x", Formatter: f}
+		tb.Lang = &config.Language{
+			Name:          "x",
+			Formatter:     f,
+			LanguageID:    "",
+			FileTypes:     nil,
+			Globs:         nil,
+			Roots:         nil,
+			Servers:       nil,
+			ServersChosen: false,
+			IndentUnit:    "",
+		}
 		a.Update(runOf(t, a.Format(false)))
 		if got := tb.Buf.Text(); got != "one\n" {
 			t.Fatalf("buffer changed: %q", got)

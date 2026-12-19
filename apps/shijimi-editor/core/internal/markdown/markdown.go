@@ -166,7 +166,16 @@ func inlineText(s string, base screen.Span) Text {
 func inlineRows(s string) []Text {
 	var rows []Text
 	var cur []screen.Span
-	for _, sp := range inlineSpans(s, screen.Span{}) {
+	for _, sp := range inlineSpans(s, screen.Span{
+		Text:      "",
+		Style:     "",
+		Bg:        "",
+		Bold:      false,
+		Italic:    false,
+		Underline: false,
+		Strike:    false,
+		Link:      "",
+	}) {
 		if sp.Text == "\n" {
 			rows = append(rows, Graphemes(cur))
 			cur = nil
@@ -268,14 +277,40 @@ type Opts struct {
 }
 
 // PlainSpan is text in the editor colors.
-func PlainSpan(text string) screen.Span { return screen.Span{Text: text} }
+func PlainSpan(text string) screen.Span {
+	return screen.Span{
+		Text:      text,
+		Style:     "",
+		Bg:        "",
+		Bold:      false,
+		Italic:    false,
+		Underline: false,
+		Strike:    false,
+		Link:      "",
+	}
+}
 
 // Row is a line of the given spans.
 func Row(spans ...screen.Span) screen.Line {
 	if spans == nil {
 		spans = []screen.Span{}
 	}
-	return screen.Line{Spans: spans}
+	return screen.Line{
+		Spans:  spans,
+		No:     0,
+		Marks:  nil,
+		Diag:   nil,
+		Guides: nil,
+		Blank:  false,
+		Words:  nil,
+		Indent: 0,
+		Band:   "",
+		Dim:    false,
+		Rule:   false,
+		Point:  false,
+		Note:   "",
+		Head:   nil,
+	}
 }
 
 // FitSpans makes spans exactly w cells wide: a longer line ends with "…", a
@@ -348,7 +383,16 @@ func formatMarkdown(blocks []Block, w int, o Opts) Doc {
 				spans = append(spans, p)
 			}
 			out = append(out, Row(append(spans, l.text.Spans()...)...))
-			c := Copy{From: pw}
+			c := Copy{
+				From:      pw,
+				Skip:      false,
+				Exact:     false,
+				To:        0,
+				Cont:      false,
+				Space:     false,
+				Cells:     nil,
+				CellSpace: nil,
+			}
 			if i > 0 {
 				c.Cont, c.Space = true, lines[i-1].space
 			}
@@ -373,13 +417,27 @@ func formatMarkdown(blocks []Block, w int, o Opts) Doc {
 	gap := func() {
 		if len(out) > 0 && gapAt != len(out)-1 {
 			out = append(out, Row())
-			cp = append(cp, Copy{})
+			cp = append(cp, Copy{
+				Skip:      false,
+				From:      0,
+				Exact:     false,
+				To:        0,
+				Cont:      false,
+				Space:     false,
+				Cells:     nil,
+				CellSpace: nil,
+			})
 			gapAt = len(out) - 1
 		}
 	}
 	media := func(m *Media) {
 		if m.Image != nil {
-			images = append(images, screen.PreviewImage{Row: len(out), Rows: len(m.Lines), Image: *m.Image})
+			images = append(images, screen.PreviewImage{
+				Row:   len(out),
+				Rows:  len(m.Lines),
+				Image: *m.Image,
+				Col:   0,
+			})
 		}
 		out = append(out, m.Lines...)
 		if m.Copy != nil && len(m.Copy) == len(m.Lines) {
@@ -387,14 +445,41 @@ func formatMarkdown(blocks []Block, w int, o Opts) Doc {
 		}
 		// the rows of an image have no text; a diagram or an image not
 		// drawn yet shows its source or alt text and a note, which are
-		fill(Copy{Skip: m.Image != nil})
+		fill(Copy{
+			Skip:      m.Image != nil,
+			From:      0,
+			Exact:     false,
+			To:        0,
+			Cont:      false,
+			Space:     false,
+			Cells:     nil,
+			CellSpace: nil,
+		})
 		if m.Tight {
 			gapAt = len(out) - 1
 		}
 	}
 	rule := func() {
-		out = append(out, Row(screen.Span{Text: strings.Repeat("─", w), Style: screen.StyleBorder}))
-		cp = append(cp, Copy{Skip: true})
+		out = append(out, Row(screen.Span{
+			Text:      strings.Repeat("─", w),
+			Style:     screen.StyleBorder,
+			Bg:        "",
+			Bold:      false,
+			Italic:    false,
+			Underline: false,
+			Strike:    false,
+			Link:      "",
+		}))
+		cp = append(cp, Copy{
+			Skip:      true,
+			From:      0,
+			Exact:     false,
+			To:        0,
+			Cont:      false,
+			Space:     false,
+			Cells:     nil,
+			CellSpace: nil,
+		})
 	}
 
 	// nested lays out blocks inside another, each row after bar (two columns).
@@ -452,7 +537,16 @@ func formatMarkdown(blocks []Block, w int, o Opts) Doc {
 					continue
 				}
 			}
-			emitBr(screen.Span{}, b.Text)
+			emitBr(screen.Span{
+				Text:      "",
+				Style:     "",
+				Bg:        "",
+				Bold:      false,
+				Italic:    false,
+				Underline: false,
+				Strike:    false,
+				Link:      "",
+			}, b.Text)
 			gap()
 
 		case Fence:
@@ -476,14 +570,41 @@ func formatMarkdown(blocks []Block, w int, o Opts) Doc {
 			if fg == "" {
 				fg = screen.StyleMdH3
 			}
-			emit(screen.Span{}, inlineText(b.Text, screen.Span{Style: fg, Bold: true}))
+			emit(screen.Span{
+				Text:      "",
+				Style:     "",
+				Bg:        "",
+				Bold:      false,
+				Italic:    false,
+				Underline: false,
+				Strike:    false,
+				Link:      "",
+			}, inlineText(b.Text, screen.Span{
+				Style:     fg,
+				Bold:      true,
+				Text:      "",
+				Bg:        "",
+				Italic:    false,
+				Underline: false,
+				Strike:    false,
+				Link:      "",
+			}))
 			if b.Level <= 2 {
 				rule()
 			}
 			gap()
 
 		case Quote:
-			nested(screen.Span{Text: "▎ ", Style: screen.StyleMdQuote}, b.Inner)
+			nested(screen.Span{
+				Text:      "▎ ",
+				Style:     screen.StyleMdQuote,
+				Bg:        "",
+				Bold:      false,
+				Italic:    false,
+				Underline: false,
+				Strike:    false,
+				Link:      "",
+			}, b.Inner)
 			gap()
 
 		case Details:
@@ -502,19 +623,55 @@ func formatMarkdown(blocks []Block, w int, o Opts) Doc {
 				summary = o.DetailsName
 			}
 			row := len(out)
-			emit(screen.Span{Text: mark, Style: screen.StyleMdListMark}, inlineText(summary, screen.Span{Style: screen.StyleMdH3, Bold: true}))
+			emit(screen.Span{
+				Text:      mark,
+				Style:     screen.StyleMdListMark,
+				Bg:        "",
+				Bold:      false,
+				Italic:    false,
+				Underline: false,
+				Strike:    false,
+				Link:      "",
+			}, inlineText(summary, screen.Span{
+				Style:     screen.StyleMdH3,
+				Bold:      true,
+				Text:      "",
+				Bg:        "",
+				Italic:    false,
+				Underline: false,
+				Strike:    false,
+				Link:      "",
+			}))
 			if o.DetailsHint != nil {
 				last := len(out) - 1
 				cp[last].To = mdLineWidth(out[last]) // the hint is not copied
 				if hint := "  " + o.DetailsHint(open); mdLineWidth(out[last])+ansi.StringWidth(hint) <= w {
-					out[last].Spans = append(out[last].Spans, screen.Span{Text: hint, Style: screen.StyleLineNo})
+					out[last].Spans = append(out[last].Spans, screen.Span{
+						Text:      hint,
+						Style:     screen.StyleLineNo,
+						Bg:        "",
+						Bold:      false,
+						Italic:    false,
+						Underline: false,
+						Strike:    false,
+						Link:      "",
+					})
 				}
 			}
 			for r := row; r < len(out); r++ { // every row of a long summary
 				details = append(details, DetailsRow{Row: r, ID: id})
 			}
 			if open {
-				nested(screen.Span{Text: "│ ", Style: screen.StyleMdListMark}, b.Inner)
+				nested(screen.Span{
+					Text:      "│ ",
+					Style:     screen.StyleMdListMark,
+					Bg:        "",
+					Bold:      false,
+					Italic:    false,
+					Underline: false,
+					Strike:    false,
+					Link:      "",
+				}, b.Inner)
 			} else {
 				skipDetails(b.Inner, o.seq) // the ones inside keep their IDs
 			}
@@ -527,7 +684,16 @@ func formatMarkdown(blocks []Block, w int, o Opts) Doc {
 			gap()
 
 		case List:
-			emitBr(screen.Span{Text: b.Prefix, Style: screen.StyleMdListMark}, b.Text)
+			emitBr(screen.Span{
+				Text:      b.Prefix,
+				Style:     screen.StyleMdListMark,
+				Bg:        "",
+				Bold:      false,
+				Italic:    false,
+				Underline: false,
+				Strike:    false,
+				Link:      "",
+			}, b.Text)
 			if b.GapAfter {
 				gap()
 			}
@@ -601,9 +767,27 @@ func CodeBlockCopy(code []string, lang string, w int, lex LexFunc) ([]screen.Lin
 func codeCopy(rows []screen.Line, pieces map[int]codePiece, widths map[int]int) []Copy {
 	cp := make([]Copy, len(rows))
 	for row := range rows {
-		cp[row] = Copy{Skip: true}
+		cp[row] = Copy{
+			Skip:      true,
+			From:      0,
+			Exact:     false,
+			To:        0,
+			Cont:      false,
+			Space:     false,
+			Cells:     nil,
+			CellSpace: nil,
+		}
 		if pw, ok := widths[row]; ok {
-			cp[row] = Copy{Exact: true, From: 1, To: 1 + pw, Cont: pieces[row].cont}
+			cp[row] = Copy{
+				Exact:     true,
+				From:      1,
+				To:        1 + pw,
+				Cont:      pieces[row].cont,
+				Skip:      false,
+				Space:     false,
+				Cells:     nil,
+				CellSpace: nil,
+			}
 		}
 	}
 	return cp
@@ -629,11 +813,38 @@ func mdCodeRows(code []string, lang string, w int, lexSpans LexFunc) (rows []scr
 	// the edge cells and the text are on the side background; the gap right
 	// of a short line is on the editor background
 	const bg = screen.StyleSideBg
-	edge := screen.Span{Text: " ", Style: bg, Bg: bg}
-	blank := Row(screen.Span{Text: strings.Repeat(" ", max(0, w)), Style: bg, Bg: bg})
+	edge := screen.Span{
+		Text:      " ",
+		Style:     bg,
+		Bg:        bg,
+		Bold:      false,
+		Italic:    false,
+		Underline: false,
+		Strike:    false,
+		Link:      "",
+	}
+	blank := Row(screen.Span{
+		Text:      strings.Repeat(" ", max(0, w)),
+		Style:     bg,
+		Bg:        bg,
+		Bold:      false,
+		Italic:    false,
+		Underline: false,
+		Strike:    false,
+		Link:      "",
+	})
 	var out []screen.Line
 	if lang != "" {
-		out = append(out, Row(screen.Span{Text: cells.Fit(" "+lang, w), Style: screen.StyleLineNo, Bg: bg}))
+		out = append(out, Row(screen.Span{
+			Text:      cells.Fit(" "+lang, w),
+			Style:     screen.StyleLineNo,
+			Bg:        bg,
+			Bold:      false,
+			Italic:    false,
+			Underline: false,
+			Strike:    false,
+			Link:      "",
+		}))
 	} else {
 		out = append(out, blank)
 	}
@@ -686,7 +897,16 @@ func mdTable(rows [][]string, aligns []string, w int) ([]screen.Line, []Copy) {
 			if ci < len(r) {
 				txt = r[ci]
 			}
-			st := screen.Span{}
+			st := screen.Span{
+				Text:      "",
+				Style:     "",
+				Bg:        "",
+				Bold:      false,
+				Italic:    false,
+				Underline: false,
+				Strike:    false,
+				Link:      "",
+			}
 			if ri == 0 {
 				st.Bold, st.Style = true, screen.StyleMdH3
 			}
@@ -705,7 +925,18 @@ func mdTable(rows [][]string, aligns []string, w int) ([]screen.Line, []Copy) {
 		}
 		widths[wi]--
 	}
-	border := func(s string) screen.Span { return screen.Span{Text: s, Style: screen.StyleBorder} }
+	border := func(s string) screen.Span {
+		return screen.Span{
+			Text:      s,
+			Style:     screen.StyleBorder,
+			Bg:        "",
+			Bold:      false,
+			Italic:    false,
+			Underline: false,
+			Strike:    false,
+			Link:      "",
+		}
+	}
 	rule := func(l, m, r string) screen.Line {
 		parts := make([]string, cols)
 		for i, cw := range widths {
@@ -716,7 +947,16 @@ func mdTable(rows [][]string, aligns []string, w int) ([]screen.Line, []Copy) {
 	var out []screen.Line
 	var cp []Copy
 	out = append(out, rule("┌", "┬", "┐"))
-	cp = append(cp, Copy{Skip: true})
+	cp = append(cp, Copy{
+		Skip:      true,
+		From:      0,
+		Exact:     false,
+		To:        0,
+		Cont:      false,
+		Space:     false,
+		Cells:     nil,
+		CellSpace: nil,
+	})
 	for ri := range rows {
 		// wrap each cell to its column; the row is as tall as its tallest cell
 		wrapped := make([][]mdWrappedLine, cols)
@@ -728,7 +968,16 @@ func mdTable(rows [][]string, aligns []string, w int) ([]screen.Line, []Copy) {
 		for li := 0; li < height; li++ {
 			spans := []screen.Span{border("│")}
 			x := 1 // the column the next span starts at
-			c := Copy{Cont: li > 0, Cells: make([][2]int, cols), CellSpace: make([]bool, cols)}
+			c := Copy{
+				Cont:      li > 0,
+				Cells:     make([][2]int, cols),
+				CellSpace: make([]bool, cols),
+				Skip:      false,
+				From:      0,
+				Exact:     false,
+				To:        0,
+				Space:     false,
+			}
 			for ci := 0; ci < cols; ci++ {
 				var cs Text
 				if li < len(wrapped[ci]) {
@@ -762,11 +1011,29 @@ func mdTable(rows [][]string, aligns []string, w int) ([]screen.Line, []Copy) {
 		}
 		if ri == 0 {
 			out = append(out, rule("├", "┼", "┤"))
-			cp = append(cp, Copy{Skip: true})
+			cp = append(cp, Copy{
+				Skip:      true,
+				From:      0,
+				Exact:     false,
+				To:        0,
+				Cont:      false,
+				Space:     false,
+				Cells:     nil,
+				CellSpace: nil,
+			})
 		}
 	}
 	out = append(out, rule("└", "┴", "┘"))
-	cp = append(cp, Copy{Skip: true})
+	cp = append(cp, Copy{
+		Skip:      true,
+		From:      0,
+		Exact:     false,
+		To:        0,
+		Cont:      false,
+		Space:     false,
+		Cells:     nil,
+		CellSpace: nil,
+	})
 	return out, cp
 }
 

@@ -10,11 +10,35 @@ import (
 
 func newT(cols, rows int) (*Term, *bytes.Buffer) {
 	var reply bytes.Buffer
-	return New(Options{Cols: cols, Rows: rows, Reply: &reply}), &reply
+	return New(Options{
+		Cols:       cols,
+		Rows:       rows,
+		Reply:      &reply,
+		Scrollback: 0,
+	}), &reply
 }
 
 func snap(t *Term) *Snapshot {
-	s := &Snapshot{}
+	s := &Snapshot{
+		Cols:          0,
+		Rows:          0,
+		Cells:         nil,
+		CursorX:       0,
+		CursorY:       0,
+		CursorVisible: false,
+		Offset:        0,
+		Scrollback:    0,
+		Top:           0,
+		Title:         "",
+		Modes: Modes{
+			AppCursor:   false,
+			AltScreen:   false,
+			Bracketed:   false,
+			FocusEvents: false,
+			Mouse:       0,
+			MouseSGR:    false,
+		},
+	}
 	t.Snapshot(s)
 	return s
 }
@@ -127,14 +151,24 @@ func TestScrollbackKeepsLinesThatScrolledOff(t *testing.T) {
 }
 
 func TestScrollbackLimit(t *testing.T) {
-	term := New(Options{Cols: 5, Rows: 2, Scrollback: 10})
+	term := New(Options{
+		Cols:       5,
+		Rows:       2,
+		Scrollback: 10,
+		Reply:      nil,
+	})
 	for i := range 100 {
 		fmt.Fprintf(term, "%d\r\n", i)
 	}
 	if n := term.Scrollback(); n < 10 || n > 13 {
 		t.Fatalf("scrollback = %d", n)
 	}
-	off := New(Options{Cols: 5, Rows: 2, Scrollback: -1})
+	off := New(Options{
+		Cols:       5,
+		Rows:       2,
+		Scrollback: -1,
+		Reply:      nil,
+	})
 	off.Write([]byte("a\r\nb\r\nc\r\n"))
 	if off.Scrollback() != 0 {
 		t.Fatal("scrollback not disabled")
@@ -335,18 +369,114 @@ func TestEncodeMouse(t *testing.T) {
 		ev   MouseEvent
 		want string
 	}{
-		{"off", MouseOff, true, MouseEvent{Button: ButtonLeft}, ""},
-		{"sgr press", MouseClick, true, MouseEvent{Button: ButtonLeft, X: 4, Y: 9}, "\x1b[<0;5;10M"},
-		{"sgr release", MouseClick, true, MouseEvent{Button: ButtonLeft, Action: MouseRelease, X: 4, Y: 9}, "\x1b[<0;5;10m"},
-		{"sgr wheel", MouseClick, true, MouseEvent{Button: WheelUp, X: 0, Y: 0}, "\x1b[<64;1;1M"},
-		{"sgr ctrl right", MouseClick, true, MouseEvent{Button: ButtonRight, Ctrl: true}, "\x1b[<18;1;1M"},
-		{"motion ignored in click mode", MouseClick, true, MouseEvent{Button: ButtonLeft, Action: MouseMotion}, ""},
-		{"drag motion", MouseDrag, true, MouseEvent{Button: ButtonLeft, Action: MouseMotion, X: 1}, "\x1b[<32;2;1M"},
-		{"bare motion needs any", MouseDrag, true, MouseEvent{Button: ButtonNone, Action: MouseMotion}, ""},
-		{"any motion", MouseAny, true, MouseEvent{Button: ButtonNone, Action: MouseMotion}, "\x1b[<35;1;1M"},
-		{"legacy press", MouseClick, false, MouseEvent{Button: ButtonLeft, X: 1, Y: 2}, "\x1b[M" + string([]byte{32, 34, 35})},
-		{"legacy release", MouseClick, false, MouseEvent{Button: ButtonLeft, Action: MouseRelease}, "\x1b[M#!!"},
-		{"legacy out of range", MouseClick, false, MouseEvent{Button: ButtonLeft, X: 300}, ""},
+		{name: "off", mode: MouseOff, sgr: true, ev: MouseEvent{
+			Button: ButtonLeft,
+			Action: 0,
+			X:      0,
+			Y:      0,
+			Shift:  false,
+			Alt:    false,
+			Ctrl:   false,
+		}, want: ""},
+		{name: "sgr press", mode: MouseClick, sgr: true, ev: MouseEvent{
+			Button: ButtonLeft,
+			X:      4,
+			Y:      9,
+			Action: 0,
+			Shift:  false,
+			Alt:    false,
+			Ctrl:   false,
+		}, want: "\x1b[<0;5;10M"},
+		{name: "sgr release", mode: MouseClick, sgr: true, ev: MouseEvent{
+			Button: ButtonLeft,
+			Action: MouseRelease,
+			X:      4,
+			Y:      9,
+			Shift:  false,
+			Alt:    false,
+			Ctrl:   false,
+		}, want: "\x1b[<0;5;10m"},
+		{name: "sgr wheel", mode: MouseClick, sgr: true, ev: MouseEvent{
+			Button: WheelUp,
+			X:      0,
+			Y:      0,
+			Action: 0,
+			Shift:  false,
+			Alt:    false,
+			Ctrl:   false,
+		}, want: "\x1b[<64;1;1M"},
+		{name: "sgr ctrl right", mode: MouseClick, sgr: true, ev: MouseEvent{
+			Button: ButtonRight,
+			Ctrl:   true,
+			Action: 0,
+			X:      0,
+			Y:      0,
+			Shift:  false,
+			Alt:    false,
+		}, want: "\x1b[<18;1;1M"},
+		{name: "motion ignored in click mode", mode: MouseClick, sgr: true, ev: MouseEvent{
+			Button: ButtonLeft,
+			Action: MouseMotion,
+			X:      0,
+			Y:      0,
+			Shift:  false,
+			Alt:    false,
+			Ctrl:   false,
+		}, want: ""},
+		{name: "drag motion", mode: MouseDrag, sgr: true, ev: MouseEvent{
+			Button: ButtonLeft,
+			Action: MouseMotion,
+			X:      1,
+			Y:      0,
+			Shift:  false,
+			Alt:    false,
+			Ctrl:   false,
+		}, want: "\x1b[<32;2;1M"},
+		{name: "bare motion needs any", mode: MouseDrag, sgr: true, ev: MouseEvent{
+			Button: ButtonNone,
+			Action: MouseMotion,
+			X:      0,
+			Y:      0,
+			Shift:  false,
+			Alt:    false,
+			Ctrl:   false,
+		}, want: ""},
+		{name: "any motion", mode: MouseAny, sgr: true, ev: MouseEvent{
+			Button: ButtonNone,
+			Action: MouseMotion,
+			X:      0,
+			Y:      0,
+			Shift:  false,
+			Alt:    false,
+			Ctrl:   false,
+		}, want: "\x1b[<35;1;1M"},
+		{name: "legacy press", mode: MouseClick, sgr: false, ev: MouseEvent{
+			Button: ButtonLeft,
+			X:      1,
+			Y:      2,
+			Action: 0,
+			Shift:  false,
+			Alt:    false,
+			Ctrl:   false,
+		}, want: "\x1b[M" + string([]byte{32, 34, 35})},
+		{name: "legacy release", mode: MouseClick, sgr: false, ev: MouseEvent{
+			Button: ButtonLeft,
+			Action: MouseRelease,
+			X:      0,
+			Y:      0,
+			Shift:  false,
+			Alt:    false,
+			Ctrl:   false,
+		}, want: "\x1b[M#!!"},
+		{name: "legacy out of range", mode: MouseClick, sgr: false, ev: MouseEvent{
+			Button: ButtonLeft,
+			X:      300,
+			Action: 0,
+			Y:      0,
+			Shift:  false,
+			Alt:    false,
+			Ctrl:   false,
+		}, want: ""},
 	}
 	for _, c := range cases {
 		got := string(encodeMouse(c.mode, c.sgr, c.ev))
@@ -397,12 +527,12 @@ func TestOSC52Variants(t *testing.T) {
 		name, in string
 		want     string // "" = nothing to take
 	}{
-		{"ST terminator", "\x1b]52;c;aGVsbG8=\x1b\\", "hello"},
-		{"no padding", "\x1b]52;c;aGVsbG8\x07", "hello"},
-		{"query", "\x1b]52;c;?\x07", ""},
-		{"empty clears", "\x1b]52;c;\x07", ""},
-		{"bad base64", "\x1b]52;c;@@@\x07", ""},
-		{"last one wins", "\x1b]52;c;Zmlyc3Q=\x07\x1b]52;c;c2Vjb25k\x07", "second"},
+		{name: "ST terminator", in: "\x1b]52;c;aGVsbG8=\x1b\\", want: "hello"},
+		{name: "no padding", in: "\x1b]52;c;aGVsbG8\x07", want: "hello"},
+		{name: "query", in: "\x1b]52;c;?\x07", want: ""},
+		{name: "empty clears", in: "\x1b]52;c;\x07", want: ""},
+		{name: "bad base64", in: "\x1b]52;c;@@@\x07", want: ""},
+		{name: "last one wins", in: "\x1b]52;c;Zmlyc3Q=\x07\x1b]52;c;c2Vjb25k\x07", want: "second"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

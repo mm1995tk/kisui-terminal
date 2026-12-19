@@ -39,7 +39,7 @@ func TestRepoTopKeepsTrailingSpaces(t *testing.T) {
 // A path that the list cannot hold as one line is not written.
 func TestTrustRefusesALineBreak(t *testing.T) {
 	untrusted(t)
-	o := config.Options{}
+	o := config.Options{DirSuffix: "", Sections: nil, NoProject: false}
 	dir := filepath.Join(t.TempDir(), "p\n"+t.TempDir())
 	if err := os.Mkdir(dir, 0o755); err != nil {
 		t.Skip(err)

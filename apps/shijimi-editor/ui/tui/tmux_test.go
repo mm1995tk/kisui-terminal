@@ -81,7 +81,13 @@ func tmuxApp(t *testing.T) (*App, *fakeTmux) {
 	t.Setenv("TMUX", "/tmp/tmux-1000/default,1,0")
 	a := newTestApp(t, "hello")
 	tuicfg.Of(a.core.Cfg).Experimental.Multiplexer = true
-	f := &fakeTmux{}
+	f := &fakeTmux{
+		calls:  nil,
+		zoomed: false,
+		dead:   false,
+		gone:   false,
+		fail:   "",
+	}
 	a.mux.newBackend = func(kind string) muxBackend {
 		if kind == "tmux" {
 			return &tmuxBackend{editorPane: "%1", call: f.call}
@@ -94,7 +100,14 @@ func tmuxApp(t *testing.T) (*App, *fakeTmux) {
 
 func TestTmuxToggle(t *testing.T) {
 	a, f := tmuxApp(t)
-	ctrlBacktick := input.Key{Code: '`', Mod: input.ModCtrl}
+	ctrlBacktick := input.Key{
+		Code:        '`',
+		Mod:         input.ModCtrl,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Text:        "",
+		Repeat:      false,
+	}
 	a.core.Focus = core.FocusEditor
 	a.Update(ctrlBacktick)
 	if a.areas.showTerm || a.term.cur() != nil {
@@ -137,7 +150,13 @@ func TestTmuxToggle(t *testing.T) {
 }
 
 func TestTmuxHideWhenAlreadyZoomed(t *testing.T) {
-	f := &fakeTmux{zoomed: true}
+	f := &fakeTmux{
+		zoomed: true,
+		calls:  nil,
+		dead:   false,
+		gone:   false,
+		fail:   "",
+	}
 	b := &tmuxBackend{editorPane: "%1", call: f.call}
 	if err := b.hide(); err != nil || f.has("resize-pane") {
 		t.Fatalf("a zoomed window must stay zoomed: %v %v", err, f.calls)
@@ -156,13 +175,20 @@ func TestTmuxCommands(t *testing.T) {
 		t.Fatalf("calls: %v", f.calls)
 	}
 	f.calls = nil
-	a.core.Ctx = &core.CtxPreview{Text: "ctx"}
-	a.core.HandleContextKey(input.Key{Code: KeyEnter})
+	a.core.Ctx = &core.CtxPreview{Text: "ctx", Scroll: 0}
+	a.core.HandleContextKey(input.Key{
+		Code:        KeyEnter,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Text:        "",
+		Mod:         0,
+		Repeat:      false,
+	})
 	if !f.has("set-buffer -b shijimi -- ctx") || !f.has("paste-buffer -d -p -b shijimi -t %2") || f.has("send-keys") {
 		t.Fatalf("context must be pasted without Enter: %v", f.calls)
 	}
 	f.fail = "resize-pane"
-	a.core.Status.Msg = msg.Msg{}
+	a.core.Status.Msg = msg.Msg{Key: "", Args: nil}
 	a.core.ExecCommand("sh hide")
 	if !a.core.Status.Err || !strings.Contains(tr(a.core.Status.Msg), "boom") {
 		t.Fatalf("error not shown: %q", a.core.Status.Msg)
@@ -170,8 +196,14 @@ func TestTmuxCommands(t *testing.T) {
 }
 
 func TestTmuxSplitEnv(t *testing.T) {
-	f := &fakeTmux{}
-	b := &tmuxBackend{call: f.call}
+	f := &fakeTmux{
+		calls:  nil,
+		zoomed: false,
+		dead:   false,
+		gone:   false,
+		fail:   "",
+	}
+	b := &tmuxBackend{call: f.call, editorPane: ""}
 	if _, err := b.split("/r", []string{"SHIJIMI_SOCKET=/s", "A=b c"}); err != nil {
 		t.Fatal(err)
 	}
@@ -211,8 +243,14 @@ func TestTmuxAutoFollowsParents(t *testing.T) {
 }
 
 func TestTmuxSendMultilineIsOnePaste(t *testing.T) {
-	f := &fakeTmux{}
-	b := &tmuxBackend{call: f.call}
+	f := &fakeTmux{
+		calls:  nil,
+		zoomed: false,
+		dead:   false,
+		gone:   false,
+		fail:   "",
+	}
+	b := &tmuxBackend{call: f.call, editorPane: ""}
 	if err := b.send("%2", "a.go:1\n```\nx\n```\n", false); err != nil {
 		t.Fatal(err)
 	}

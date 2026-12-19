@@ -9,7 +9,7 @@ import (
 
 // selectAll is the text of the whole document, as copying it reads.
 func selectAll(doc markdown.Doc, w int) string {
-	return previewSelText(doc, TextPos{}, TextPos{Row: len(doc.Lines) - 1, Col: w - 1}, w)
+	return previewSelText(doc, TextPos{Row: 0, Col: 0}, TextPos{Row: len(doc.Lines) - 1, Col: w - 1}, w)
 }
 
 func TestPreviewSelTextLikeABrowser(t *testing.T) {
@@ -18,7 +18,16 @@ func TestPreviewSelTextLikeABrowser(t *testing.T) {
 		"| a | b |\n|---|---|\n| 1 | two words here |\n\n" +
 		"```go\nfunc main() {  }\n```\n\n---\n\nend"
 	w := 30
-	doc := markdown.Render(src, w, markdown.Opts{}, LexSpans)
+	doc := markdown.Render(src, w, markdown.Opts{
+		Mermaid:     nil,
+		Image:       nil,
+		Wrapped:     nil,
+		Exact:       nil,
+		FrontMatter: false,
+		DetailsOpen: nil,
+		DetailsHint: nil,
+		DetailsName: "",
+	}, LexSpans)
 	want := "Title\n\nOne two three four five six seven eight nine ten eleven twelve.\n\n" +
 		"item one\ndone\nnested\n\nquoted text\n\n" +
 		"a\tb\n1\ttwo words here\n\n" +
@@ -29,7 +38,16 @@ func TestPreviewSelTextLikeABrowser(t *testing.T) {
 }
 
 func TestPreviewSelTextPartial(t *testing.T) {
-	doc := markdown.Render("hello world\n\n- abc def", 40, markdown.Opts{}, LexSpans)
+	doc := markdown.Render("hello world\n\n- abc def", 40, markdown.Opts{
+		Mermaid:     nil,
+		Image:       nil,
+		Wrapped:     nil,
+		Exact:       nil,
+		FrontMatter: false,
+		DetailsOpen: nil,
+		DetailsHint: nil,
+		DetailsName: "",
+	}, LexSpans)
 	// from "world" to "ab" of the list item (row 2, after the bullet "• ")
 	got := previewSelText(doc, TextPos{Row: 0, Col: 6}, TextPos{Row: 2, Col: 3}, 40)
 	if want := "world\n\nab"; got != want {
@@ -45,7 +63,16 @@ func TestPreviewSelTextLongCodeAndCells(t *testing.T) {
 	code := "x := \"" + "abcdefghij" + "abcdefghij" + "abcdefghij\""
 	src := "```\n" + code + "\n```\n\n| k | v |\n|---|---|\n| key | a long value that is wrapped in its cell |\n"
 	w := 24
-	doc := markdown.Render(src, w, markdown.Opts{}, LexSpans)
+	doc := markdown.Render(src, w, markdown.Opts{
+		Mermaid:     nil,
+		Image:       nil,
+		Wrapped:     nil,
+		Exact:       nil,
+		FrontMatter: false,
+		DetailsOpen: nil,
+		DetailsHint: nil,
+		DetailsName: "",
+	}, LexSpans)
 	want := code + "\n\nk\tv\nkey\ta long value that is wrapped in its cell"
 	if got := selectAll(doc, w); got != want {
 		t.Fatalf("copied\n%q\nwant\n%q", got, want)
@@ -54,7 +81,16 @@ func TestPreviewSelTextLongCodeAndCells(t *testing.T) {
 
 func TestMdCopyMatchesLines(t *testing.T) {
 	src := "# h\n\n> a\n> > b\n\n| x |\n|---|\n| y |\n\n```\nc\n```\n\n![alt](a.png)\n"
-	doc := markdown.Render(src, 20, markdown.Opts{}, LexSpans)
+	doc := markdown.Render(src, 20, markdown.Opts{
+		Mermaid:     nil,
+		Image:       nil,
+		Wrapped:     nil,
+		Exact:       nil,
+		FrontMatter: false,
+		DetailsOpen: nil,
+		DetailsHint: nil,
+		DetailsName: "",
+	}, LexSpans)
 	if len(doc.Copy) != len(doc.Lines) {
 		t.Fatalf("%d copy rows for %d lines", len(doc.Copy), len(doc.Lines))
 	}
@@ -63,7 +99,16 @@ func TestMdCopyMatchesLines(t *testing.T) {
 func TestPreviewSelTextTableCells(t *testing.T) {
 	src := "| k | v |\n|---|---|\n| key | abcdefghijklmnopqrstuvwxyz |\n"
 	w := 18
-	doc := markdown.Render(src, w, markdown.Opts{}, LexSpans)
+	doc := markdown.Render(src, w, markdown.Opts{
+		Mermaid:     nil,
+		Image:       nil,
+		Wrapped:     nil,
+		Exact:       nil,
+		FrontMatter: false,
+		DetailsOpen: nil,
+		DetailsHint: nil,
+		DetailsName: "",
+	}, LexSpans)
 	// a cut inside a word joins without a space
 	if got, want := selectAll(doc, w), "k\tv\nkey\tabcdefghijklmnopqrstuvwxyz"; got != want {
 		t.Fatalf("copied %q, want %q", got, want)
@@ -78,18 +123,45 @@ func TestPreviewSelTextTableCells(t *testing.T) {
 }
 
 func TestPreviewSelTextKeepsBlankCodeLines(t *testing.T) {
-	doc := markdown.Render("```\n\nprint\n\n```\n", 20, markdown.Opts{}, LexSpans)
+	doc := markdown.Render("```\n\nprint\n\n```\n", 20, markdown.Opts{
+		Mermaid:     nil,
+		Image:       nil,
+		Wrapped:     nil,
+		Exact:       nil,
+		FrontMatter: false,
+		DetailsOpen: nil,
+		DetailsHint: nil,
+		DetailsName: "",
+	}, LexSpans)
 	if got, want := selectAll(doc, 20), "\nprint\n"; got != want {
 		t.Fatalf("copied %q, want %q", got, want)
 	}
 }
 
 func TestPreviewSelTextEmptyColumnAndWrappedStart(t *testing.T) {
-	doc := markdown.Render("| | value |\n|---|---|\n| | data |\n", 30, markdown.Opts{}, LexSpans)
+	doc := markdown.Render("| | value |\n|---|---|\n| | data |\n", 30, markdown.Opts{
+		Mermaid:     nil,
+		Image:       nil,
+		Wrapped:     nil,
+		Exact:       nil,
+		FrontMatter: false,
+		DetailsOpen: nil,
+		DetailsHint: nil,
+		DetailsName: "",
+	}, LexSpans)
 	if got, want := selectAll(doc, 30), "\tvalue\n\tdata"; got != want {
 		t.Fatalf("copied %q, want %q", got, want)
 	}
-	doc = markdown.Render("one two three four", 10, markdown.Opts{}, LexSpans)
+	doc = markdown.Render("one two three four", 10, markdown.Opts{
+		Mermaid:     nil,
+		Image:       nil,
+		Wrapped:     nil,
+		Exact:       nil,
+		FrontMatter: false,
+		DetailsOpen: nil,
+		DetailsHint: nil,
+		DetailsName: "",
+	}, LexSpans)
 	// from the blank right of "one two" into the row below
 	if got := previewSelText(doc, TextPos{Row: 0, Col: 8}, TextPos{Row: 1, Col: 4}, 10); got != "three" {
 		t.Fatalf("copied %q", got)
@@ -99,7 +171,16 @@ func TestPreviewSelTextEmptyColumnAndWrappedStart(t *testing.T) {
 func TestPreviewSelTextMermaidSource(t *testing.T) {
 	a, _ := newTestCore(t, t.TempDir(), "", 80, 24)
 	src := "graph TD\n    A --> B"
-	doc := markdown.Render("```mermaid\n"+src+"\n```\n", 30, markdown.Opts{Mermaid: a.MermaidLines}, LexSpans)
+	doc := markdown.Render("```mermaid\n"+src+"\n```\n", 30, markdown.Opts{
+		Mermaid:     a.MermaidLines,
+		Image:       nil,
+		Wrapped:     nil,
+		Exact:       nil,
+		FrontMatter: false,
+		DetailsOpen: nil,
+		DetailsHint: nil,
+		DetailsName: "",
+	}, LexSpans)
 	if got := selectAll(doc, 30); !strings.HasPrefix(got, src+"\n") {
 		t.Fatalf("copied %q", got)
 	}

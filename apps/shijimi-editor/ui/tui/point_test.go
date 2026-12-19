@@ -16,7 +16,14 @@ import (
 func point(t *testing.T, a *App, path, lines, text string) {
 	t.Helper()
 	ch := make(chan core.CtlResponse, 1)
-	a.Update(core.CtlRequest{Req: ctl.Request{Cmd: "point", Path: path, Line: lines, Text: text}, Reply: ch})
+	a.Update(core.CtlRequest{Req: ctl.Request{
+		Cmd:   "point",
+		Path:  path,
+		Line:  lines,
+		Text:  text,
+		Op:    "",
+		Stops: nil,
+	}, Reply: ch})
 	if r := <-ch; !r.OK {
 		t.Fatalf("point %s %s: %+v", path, lines, r)
 	}
@@ -98,7 +105,12 @@ func TestTourDrawsItsBubbleAndTheStatusLine(t *testing.T) {
 	a.Update(core.CtlRequest{Req: ctl.Request{Cmd: "tour", Stops: []ctl.TourStop{
 		{Path: path, Line: "10", Text: "first \x1bP$qm\x1b\\ stop"},
 		{Path: path, Line: "35-37", Text: "リクエストの context に s.timeout を付けて"},
-	}}, Reply: ch})
+	},
+		Op:   "",
+		Path: "",
+		Line: "",
+		Text: "",
+	}, Reply: ch})
 	if r := <-ch; !r.OK {
 		t.Fatalf("tour: %+v", r)
 	}
@@ -145,7 +157,14 @@ func TestTourStopWithoutTextDrawsTheHeadingAndKeys(t *testing.T) {
 	a.core.Focus = core.FocusEditor
 	path := a.core.CurText().Buf.Path
 	ch := make(chan core.CtlResponse, 1)
-	a.Update(core.CtlRequest{Req: ctl.Request{Cmd: "tour", Stops: []ctl.TourStop{{Path: path, Line: "5"}, {Path: path, Line: "9"}}}, Reply: ch})
+	a.Update(core.CtlRequest{Req: ctl.Request{
+		Cmd:   "tour",
+		Stops: []ctl.TourStop{{Path: path, Line: "5", Text: ""}, {Path: path, Line: "9", Text: ""}},
+		Op:    "",
+		Path:  "",
+		Line:  "",
+		Text:  "",
+	}, Reply: ch})
 	if r := <-ch; !r.OK {
 		t.Fatalf("tour: %+v", r)
 	}

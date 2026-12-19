@@ -14,31 +14,31 @@ type fileIcon struct {
 }
 
 var (
-	iconFolder     = fileIcon{"folder", "", "#7aa2c8"}
-	iconFolderOpen = fileIcon{"folder-open", "", "#7aa2c8"}
-	iconDefault    = fileIcon{"default", "", "#a0a0a0"}
+	iconFolder     = fileIcon{kind: "folder", Glyph: "", Color: "#7aa2c8"}
+	iconFolderOpen = fileIcon{kind: "folder-open", Glyph: "", Color: "#7aa2c8"}
+	iconDefault    = fileIcon{kind: "default", Glyph: "", Color: "#a0a0a0"}
 )
 
 var (
-	IcoGo       = fileIcon{"go", "", "#00add8"}
-	icoNix      = fileIcon{"nix", "", "#7ebae4"}
-	icoMarkdown = fileIcon{"markdown", "", "#519aba"}
-	icoImage    = fileIcon{"image", "", "#a074c4"}
-	icoJSON     = fileIcon{"json", "", "#cbcb41"}
-	icoConfig   = fileIcon{"config", "", "#9aa5b1"}
-	icoShell    = fileIcon{"shell", "", "#89e051"}
-	icoLock     = fileIcon{"lock", "", "#9aa5b1"}
-	icoGit      = fileIcon{"git", "", "#f1502f"}
-	icoJS       = fileIcon{"js", "", "#cbcb41"}
-	icoTS       = fileIcon{"ts", "", "#519aba"}
-	icoPython   = fileIcon{"python", "", "#ffbc03"}
-	icoRust     = fileIcon{"rust", "", "#dea584"}
-	icoHTML     = fileIcon{"html", "", "#e44d26"}
-	icoCSS      = fileIcon{"css", "", "#42a5f5"}
-	icoText     = fileIcon{"text", "", "#a0a0a0"}
-	icoPDF      = fileIcon{"pdf", "", "#e45649"}
-	icoArchive  = fileIcon{"archive", "", "#c9a26d"}
-	icoLicense  = fileIcon{"license", "", "#d0bf41"}
+	IcoGo       = fileIcon{kind: "go", Glyph: "", Color: "#00add8"}
+	icoNix      = fileIcon{kind: "nix", Glyph: "", Color: "#7ebae4"}
+	icoMarkdown = fileIcon{kind: "markdown", Glyph: "", Color: "#519aba"}
+	icoImage    = fileIcon{kind: "image", Glyph: "", Color: "#a074c4"}
+	icoJSON     = fileIcon{kind: "json", Glyph: "", Color: "#cbcb41"}
+	icoConfig   = fileIcon{kind: "config", Glyph: "", Color: "#9aa5b1"}
+	icoShell    = fileIcon{kind: "shell", Glyph: "", Color: "#89e051"}
+	icoLock     = fileIcon{kind: "lock", Glyph: "", Color: "#9aa5b1"}
+	icoGit      = fileIcon{kind: "git", Glyph: "", Color: "#f1502f"}
+	icoJS       = fileIcon{kind: "js", Glyph: "", Color: "#cbcb41"}
+	icoTS       = fileIcon{kind: "ts", Glyph: "", Color: "#519aba"}
+	icoPython   = fileIcon{kind: "python", Glyph: "", Color: "#ffbc03"}
+	icoRust     = fileIcon{kind: "rust", Glyph: "", Color: "#dea584"}
+	icoHTML     = fileIcon{kind: "html", Glyph: "", Color: "#e44d26"}
+	icoCSS      = fileIcon{kind: "css", Glyph: "", Color: "#42a5f5"}
+	icoText     = fileIcon{kind: "text", Glyph: "", Color: "#a0a0a0"}
+	icoPDF      = fileIcon{kind: "pdf", Glyph: "", Color: "#e45649"}
+	icoArchive  = fileIcon{kind: "archive", Glyph: "", Color: "#c9a26d"}
+	icoLicense  = fileIcon{kind: "license", Glyph: "", Color: "#d0bf41"}
 )
 
 // iconByName matches whole file names (lower-case) and wins over extensions.

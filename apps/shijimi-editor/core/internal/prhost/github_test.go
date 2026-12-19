@@ -10,35 +10,385 @@ import (
 func TestUsablePR(t *testing.T) {
 	oid := strings.Repeat("a", 40)
 	for _, base := range []string{"main", "release/1.2", "feature/x-y_z", "v1.0"} {
-		if !usablePR(&Info{BaseRefName: base, HeadRefOid: oid}) {
+		if !usablePR(&Info{
+			BaseRefName: base,
+			HeadRefOid:  oid,
+			ID:          "",
+			Number:      0,
+			Title:       "",
+			URL:         "",
+			HeadRefName: "",
+			State:       "",
+			IsDraft:     false,
+			Author: struct {
+				Login string "json:\"login\""
+			}{Login: ""},
+			Host: "",
+		}) {
 			t.Errorf("a pull request onto %q is refused", base)
 		}
 	}
 	for _, bad := range []*Info{
-		{BaseRefName: "--upload-pack=x", HeadRefOid: oid},
-		{BaseRefName: "", HeadRefOid: oid},
-		{BaseRefName: "+refs/heads/main:refs/heads/keep", HeadRefOid: oid},
-		{BaseRefName: "main:keep", HeadRefOid: oid},
-		{BaseRefName: "main^", HeadRefOid: oid},
-		{BaseRefName: "main~1", HeadRefOid: oid},
-		{BaseRefName: "main@{1}", HeadRefOid: oid},
-		{BaseRefName: "a..b", HeadRefOid: oid},
-		{BaseRefName: "ma*n", HeadRefOid: oid},
-		{BaseRefName: "ma?n", HeadRefOid: oid},
-		{BaseRefName: "ma[n", HeadRefOid: oid},
-		{BaseRefName: "ma\\n", HeadRefOid: oid},
-		{BaseRefName: "ma n", HeadRefOid: oid},
-		{BaseRefName: "ma\nn", HeadRefOid: oid},
-		{BaseRefName: "/main", HeadRefOid: oid},
-		{BaseRefName: "main/", HeadRefOid: oid},
-		{BaseRefName: "a//b", HeadRefOid: oid},
-		{BaseRefName: ".main", HeadRefOid: oid},
-		{BaseRefName: "a/.b", HeadRefOid: oid},
-		{BaseRefName: "main.lock", HeadRefOid: oid},
-		{BaseRefName: "main.", HeadRefOid: oid},
-		{BaseRefName: "@", HeadRefOid: oid},
-		{BaseRefName: "main", HeadRefOid: "--output=x"},
-		{BaseRefName: "main", HeadRefOid: strings.Repeat("g", 40)},
+		{
+			BaseRefName: "--upload-pack=x",
+			HeadRefOid:  oid,
+			ID:          "",
+			Number:      0,
+			Title:       "",
+			URL:         "",
+			HeadRefName: "",
+			State:       "",
+			IsDraft:     false,
+			Author: struct {
+				Login string "json:\"login\""
+			}{Login: ""},
+			Host: "",
+		},
+		{
+			BaseRefName: "",
+			HeadRefOid:  oid,
+			ID:          "",
+			Number:      0,
+			Title:       "",
+			URL:         "",
+			HeadRefName: "",
+			State:       "",
+			IsDraft:     false,
+			Author: struct {
+				Login string "json:\"login\""
+			}{Login: ""},
+			Host: "",
+		},
+		{
+			BaseRefName: "+refs/heads/main:refs/heads/keep",
+			HeadRefOid:  oid,
+			ID:          "",
+			Number:      0,
+			Title:       "",
+			URL:         "",
+			HeadRefName: "",
+			State:       "",
+			IsDraft:     false,
+			Author: struct {
+				Login string "json:\"login\""
+			}{Login: ""},
+			Host: "",
+		},
+		{
+			BaseRefName: "main:keep",
+			HeadRefOid:  oid,
+			ID:          "",
+			Number:      0,
+			Title:       "",
+			URL:         "",
+			HeadRefName: "",
+			State:       "",
+			IsDraft:     false,
+			Author: struct {
+				Login string "json:\"login\""
+			}{Login: ""},
+			Host: "",
+		},
+		{
+			BaseRefName: "main^",
+			HeadRefOid:  oid,
+			ID:          "",
+			Number:      0,
+			Title:       "",
+			URL:         "",
+			HeadRefName: "",
+			State:       "",
+			IsDraft:     false,
+			Author: struct {
+				Login string "json:\"login\""
+			}{Login: ""},
+			Host: "",
+		},
+		{
+			BaseRefName: "main~1",
+			HeadRefOid:  oid,
+			ID:          "",
+			Number:      0,
+			Title:       "",
+			URL:         "",
+			HeadRefName: "",
+			State:       "",
+			IsDraft:     false,
+			Author: struct {
+				Login string "json:\"login\""
+			}{Login: ""},
+			Host: "",
+		},
+		{
+			BaseRefName: "main@{1}",
+			HeadRefOid:  oid,
+			ID:          "",
+			Number:      0,
+			Title:       "",
+			URL:         "",
+			HeadRefName: "",
+			State:       "",
+			IsDraft:     false,
+			Author: struct {
+				Login string "json:\"login\""
+			}{Login: ""},
+			Host: "",
+		},
+		{
+			BaseRefName: "a..b",
+			HeadRefOid:  oid,
+			ID:          "",
+			Number:      0,
+			Title:       "",
+			URL:         "",
+			HeadRefName: "",
+			State:       "",
+			IsDraft:     false,
+			Author: struct {
+				Login string "json:\"login\""
+			}{Login: ""},
+			Host: "",
+		},
+		{
+			BaseRefName: "ma*n",
+			HeadRefOid:  oid,
+			ID:          "",
+			Number:      0,
+			Title:       "",
+			URL:         "",
+			HeadRefName: "",
+			State:       "",
+			IsDraft:     false,
+			Author: struct {
+				Login string "json:\"login\""
+			}{Login: ""},
+			Host: "",
+		},
+		{
+			BaseRefName: "ma?n",
+			HeadRefOid:  oid,
+			ID:          "",
+			Number:      0,
+			Title:       "",
+			URL:         "",
+			HeadRefName: "",
+			State:       "",
+			IsDraft:     false,
+			Author: struct {
+				Login string "json:\"login\""
+			}{Login: ""},
+			Host: "",
+		},
+		{
+			BaseRefName: "ma[n",
+			HeadRefOid:  oid,
+			ID:          "",
+			Number:      0,
+			Title:       "",
+			URL:         "",
+			HeadRefName: "",
+			State:       "",
+			IsDraft:     false,
+			Author: struct {
+				Login string "json:\"login\""
+			}{Login: ""},
+			Host: "",
+		},
+		{
+			BaseRefName: "ma\\n",
+			HeadRefOid:  oid,
+			ID:          "",
+			Number:      0,
+			Title:       "",
+			URL:         "",
+			HeadRefName: "",
+			State:       "",
+			IsDraft:     false,
+			Author: struct {
+				Login string "json:\"login\""
+			}{Login: ""},
+			Host: "",
+		},
+		{
+			BaseRefName: "ma n",
+			HeadRefOid:  oid,
+			ID:          "",
+			Number:      0,
+			Title:       "",
+			URL:         "",
+			HeadRefName: "",
+			State:       "",
+			IsDraft:     false,
+			Author: struct {
+				Login string "json:\"login\""
+			}{Login: ""},
+			Host: "",
+		},
+		{
+			BaseRefName: "ma\nn",
+			HeadRefOid:  oid,
+			ID:          "",
+			Number:      0,
+			Title:       "",
+			URL:         "",
+			HeadRefName: "",
+			State:       "",
+			IsDraft:     false,
+			Author: struct {
+				Login string "json:\"login\""
+			}{Login: ""},
+			Host: "",
+		},
+		{
+			BaseRefName: "/main",
+			HeadRefOid:  oid,
+			ID:          "",
+			Number:      0,
+			Title:       "",
+			URL:         "",
+			HeadRefName: "",
+			State:       "",
+			IsDraft:     false,
+			Author: struct {
+				Login string "json:\"login\""
+			}{Login: ""},
+			Host: "",
+		},
+		{
+			BaseRefName: "main/",
+			HeadRefOid:  oid,
+			ID:          "",
+			Number:      0,
+			Title:       "",
+			URL:         "",
+			HeadRefName: "",
+			State:       "",
+			IsDraft:     false,
+			Author: struct {
+				Login string "json:\"login\""
+			}{Login: ""},
+			Host: "",
+		},
+		{
+			BaseRefName: "a//b",
+			HeadRefOid:  oid,
+			ID:          "",
+			Number:      0,
+			Title:       "",
+			URL:         "",
+			HeadRefName: "",
+			State:       "",
+			IsDraft:     false,
+			Author: struct {
+				Login string "json:\"login\""
+			}{Login: ""},
+			Host: "",
+		},
+		{
+			BaseRefName: ".main",
+			HeadRefOid:  oid,
+			ID:          "",
+			Number:      0,
+			Title:       "",
+			URL:         "",
+			HeadRefName: "",
+			State:       "",
+			IsDraft:     false,
+			Author: struct {
+				Login string "json:\"login\""
+			}{Login: ""},
+			Host: "",
+		},
+		{
+			BaseRefName: "a/.b",
+			HeadRefOid:  oid,
+			ID:          "",
+			Number:      0,
+			Title:       "",
+			URL:         "",
+			HeadRefName: "",
+			State:       "",
+			IsDraft:     false,
+			Author: struct {
+				Login string "json:\"login\""
+			}{Login: ""},
+			Host: "",
+		},
+		{
+			BaseRefName: "main.lock",
+			HeadRefOid:  oid,
+			ID:          "",
+			Number:      0,
+			Title:       "",
+			URL:         "",
+			HeadRefName: "",
+			State:       "",
+			IsDraft:     false,
+			Author: struct {
+				Login string "json:\"login\""
+			}{Login: ""},
+			Host: "",
+		},
+		{
+			BaseRefName: "main.",
+			HeadRefOid:  oid,
+			ID:          "",
+			Number:      0,
+			Title:       "",
+			URL:         "",
+			HeadRefName: "",
+			State:       "",
+			IsDraft:     false,
+			Author: struct {
+				Login string "json:\"login\""
+			}{Login: ""},
+			Host: "",
+		},
+		{
+			BaseRefName: "@",
+			HeadRefOid:  oid,
+			ID:          "",
+			Number:      0,
+			Title:       "",
+			URL:         "",
+			HeadRefName: "",
+			State:       "",
+			IsDraft:     false,
+			Author: struct {
+				Login string "json:\"login\""
+			}{Login: ""},
+			Host: "",
+		},
+		{
+			BaseRefName: "main",
+			HeadRefOid:  "--output=x",
+			ID:          "",
+			Number:      0,
+			Title:       "",
+			URL:         "",
+			HeadRefName: "",
+			State:       "",
+			IsDraft:     false,
+			Author: struct {
+				Login string "json:\"login\""
+			}{Login: ""},
+			Host: "",
+		},
+		{
+			BaseRefName: "main",
+			HeadRefOid:  strings.Repeat("g", 40),
+			ID:          "",
+			Number:      0,
+			Title:       "",
+			URL:         "",
+			HeadRefName: "",
+			State:       "",
+			IsDraft:     false,
+			Author: struct {
+				Login string "json:\"login\""
+			}{Login: ""},
+			Host: "",
+		},
 	} {
 		if usablePR(bad) {
 			t.Errorf("%+v is used", *bad)

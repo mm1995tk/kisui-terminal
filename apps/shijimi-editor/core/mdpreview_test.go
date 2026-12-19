@@ -11,6 +11,12 @@ func TestDetailsHintIsNotCopied(t *testing.T) {
 	doc := markdown.Render("<details><summary>Title</summary>\nbody\n</details>\n", 60, markdown.Opts{
 		DetailsOpen: func(int, bool) bool { return false },
 		DetailsHint: func(bool) string { return "click: open" },
+		Mermaid:     nil,
+		Image:       nil,
+		Wrapped:     nil,
+		Exact:       nil,
+		FrontMatter: false,
+		DetailsName: "",
 	}, LexSpans)
 	got := previewSelText(doc, TextPos{Row: 0, Col: 0}, TextPos{Row: 0, Col: 59}, 60)
 	if got != "Title" {

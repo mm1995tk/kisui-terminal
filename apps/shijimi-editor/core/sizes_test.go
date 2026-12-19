@@ -16,11 +16,25 @@ func TestSizesInput(t *testing.T) {
 		t.Fatalf("sizes not taken: %+v", a.sizes)
 	}
 	a.Follow = false
-	a.Update(input.Sizes{ScreenW: 80, ScreenH: 24, EditRows: 19})
+	a.Update(input.Sizes{
+		ScreenW:      80,
+		ScreenH:      24,
+		EditRows:     19,
+		EditorCols:   0,
+		TextCols:     0,
+		DiffBaseCols: 0,
+	})
 	if a.Follow {
 		t.Error("the scroll followed the cursor although the screen kept its size")
 	}
-	a.Update(input.Sizes{ScreenW: 100, ScreenH: 24})
+	a.Update(input.Sizes{
+		ScreenW:      100,
+		ScreenH:      24,
+		EditRows:     0,
+		EditorCols:   0,
+		TextCols:     0,
+		DiffBaseCols: 0,
+	})
 	if !a.Follow {
 		t.Error("the scroll did not follow the cursor after the screen changed size")
 	}

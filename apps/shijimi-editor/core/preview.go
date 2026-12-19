@@ -82,9 +82,9 @@ type fileStamp struct {
 func statStamp(path string) fileStamp {
 	st, err := os.Stat(path)
 	if err != nil {
-		return fileStamp{}
+		return fileStamp{size: 0, mod: time.Time{}}
 	}
-	return fileStamp{st.Size(), st.ModTime()}
+	return fileStamp{size: st.Size(), mod: st.ModTime()}
 }
 
 // MermaidStartMsg asks to render the Mermaid diagram Code, cached under Key.
@@ -117,6 +117,12 @@ func previewSources(text string) (blocks, images []string) {
 			images = append(images, src)
 			return nil
 		},
+		Wrapped:     nil,
+		Exact:       nil,
+		FrontMatter: false,
+		DetailsOpen: nil,
+		DetailsHint: nil,
+		DetailsName: "",
 	}, LexSpans)
 	return blocks, images
 }
@@ -216,7 +222,12 @@ func (a *Core) SyncPreview() []Effect {
 		if _, ok := a.Previews.Mermaid[key]; ok {
 			continue
 		}
-		job := &previewJob{}
+		job := &previewJob{
+			done:  false,
+			Err:   msg.Msg{Key: "", Args: nil},
+			Img:   nil,
+			Stamp: fileStamp{size: 0, mod: time.Time{}},
+		}
 		a.Previews.Mermaid[key] = job
 		png := filepath.Join(mermaidCacheDir(), key+".png")
 		if _, err := os.Stat(png); err == nil {
@@ -228,7 +239,7 @@ func (a *Core) SyncPreview() []Effect {
 			continue
 		}
 		code := code
-		cmds = append(cmds, []Effect{StartTimer{After: mermaidDelay, Fire: MermaidStartMsg{key, code}}})
+		cmds = append(cmds, []Effect{StartTimer{After: mermaidDelay, Fire: MermaidStartMsg{Key: key, Code: code}}})
 	}
 	return Batch(cmds...)
 }
@@ -250,12 +261,12 @@ func (a *Core) HandleMermaidStart(m MermaidStartMsg) []Effect {
 	return async(func() Event {
 		dir := mermaidCacheDir()
 		if err := os.MkdirAll(dir, 0o755); err != nil {
-			return MermaidDoneMsg{key: m.Key, Err: err}
+			return MermaidDoneMsg{key: m.Key, Err: err, png: ""}
 		}
 		in := filepath.Join(dir, m.Key+".mmd")
 		out := filepath.Join(dir, m.Key+".png")
 		if err := os.WriteFile(in, []byte(m.Code), 0o644); err != nil {
-			return MermaidDoneMsg{key: m.Key, Err: err}
+			return MermaidDoneMsg{key: m.Key, Err: err, png: ""}
 		}
 		defer os.Remove(in)
 		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
@@ -267,9 +278,9 @@ func (a *Core) HandleMermaidStart(m MermaidStartMsg) []Effect {
 				msg = err.Error()
 			}
 			os.Remove(out)
-			return MermaidDoneMsg{key: m.Key, Err: fmt.Errorf("%s", strings.SplitN(msg, "\n", 2)[0])}
+			return MermaidDoneMsg{key: m.Key, Err: fmt.Errorf("%s", strings.SplitN(msg, "\n", 2)[0]), png: ""}
 		}
-		return MermaidDoneMsg{key: m.Key, png: out}
+		return MermaidDoneMsg{key: m.Key, png: out, Err: nil}
 	})
 }
 
@@ -318,12 +329,17 @@ func (a *Core) syncMDImages() []Effect {
 			if a.Previews.Images == nil {
 				a.Previews.Images = map[string]*previewJob{}
 			}
-			job = &previewJob{}
+			job = &previewJob{
+				done:  false,
+				Err:   msg.Msg{Key: "", Args: nil},
+				Img:   nil,
+				Stamp: fileStamp{size: 0, mod: time.Time{}},
+			}
 			a.Previews.Images[path] = job
 		}
 		// a job being read again keeps showing the old result until the new one arrives
 		job.Stamp = stamp
-		cmds = append(cmds, async(func() Event { return MdImageDoneMsg{path, stamp, NewImageView(path)} }))
+		cmds = append(cmds, async(func() Event { return MdImageDoneMsg{Path: path, Stamp: stamp, Img: NewImageView(path)} }))
 	}
 	for path, job := range a.Previews.Images {
 		if !wanted[path] {
@@ -349,7 +365,7 @@ func (a *Core) HandleMDImageDone(m MdImageDoneMsg) {
 	if job.Img != nil {
 		a.port.ImageClosed(job.Img.Id)
 	}
-	job.done, job.Img, job.Err = true, nil, msg.Msg{}
+	job.done, job.Img, job.Err = true, nil, msg.Msg{Key: "", Args: nil}
 	a.Previews.Gen++
 	if err := m.Img.Err; err != nil {
 		// the path is shown already; keep only the reason
@@ -372,7 +388,16 @@ func (a *Core) mdImageLines(mdPath string) func(alt, src string, w int) *markdow
 			return nil
 		}
 		label := func() ([]screen.Line, []markdown.Copy) {
-			return []screen.Line{markdown.Row(markdown.FitSpans(markdown.InlineFlat("🖼 "+alt, screen.Span{Style: screen.StyleMdImage}), w)...)}, nil
+			return []screen.Line{markdown.Row(markdown.FitSpans(markdown.InlineFlat("🖼 "+alt, screen.Span{
+				Style:     screen.StyleMdImage,
+				Text:      "",
+				Bg:        "",
+				Bold:      false,
+				Italic:    false,
+				Underline: false,
+				Strike:    false,
+				Link:      "",
+			}), w)...)}, nil
 		}
 		return jobLines(a.text, a.Previews.Images[path], BlobFile+path, w, msg.T("preview.loadingimage"), src+": ", label)
 	}
@@ -413,9 +438,32 @@ func jobLines(tr func(msg.Msg) string, job *previewJob, blob string, w int, load
 		}
 		lines, cp := above()
 		if cp != nil {
-			cp = append(cp, markdown.Copy{})
+			cp = append(cp, markdown.Copy{
+				Skip:      false,
+				From:      0,
+				Exact:     false,
+				To:        0,
+				Cont:      false,
+				Space:     false,
+				Cells:     nil,
+				CellSpace: nil,
+			})
 		}
-		return &markdown.Media{Lines: append(lines, markdown.Row(screen.Span{Text: cells.Fit(" "+tr(text), w), Style: st})), Copy: cp}
+		return &markdown.Media{
+			Lines: append(lines, markdown.Row(screen.Span{
+				Text:      cells.Fit(" "+tr(text), w),
+				Style:     st,
+				Bg:        "",
+				Bold:      false,
+				Italic:    false,
+				Underline: false,
+				Strike:    false,
+				Link:      "",
+			})),
+			Copy:  cp,
+			Image: nil,
+			Tight: false,
+		}
 	}
 	switch {
 	case job == nil || !job.done:
@@ -428,7 +476,18 @@ func jobLines(tr func(msg.Msg) string, job *previewJob, blob string, w int, load
 	for i := range rows {
 		rows[i] = markdown.Row()
 	}
-	return &markdown.Media{Lines: rows, Tight: job.Img.RowsFor(w) < 3, Image: &screen.ImageRef{Blob: blob, Width: b.Dx(), Height: b.Dy()}}
+	return &markdown.Media{
+		Lines: rows,
+		Tight: job.Img.RowsFor(w) < 3,
+		Image: &screen.ImageRef{
+			Blob:   blob,
+			Width:  b.Dx(),
+			Height: b.Dy(),
+			Format: "",
+			Size:   0,
+		},
+		Copy: nil,
+	}
 }
 
 // ShellQuote is s quoted for sh.
@@ -466,6 +525,8 @@ func (a *Core) renderPreview(t *Tab, w int) markdown.Doc {
 			}
 			return a.text(msg.T("preview.details.open"))
 		},
+		Wrapped: nil,
+		Exact:   nil,
 	}, LexSpans)
 }
 
@@ -515,12 +576,36 @@ func (a *Core) BuildPreviewPane(t *Tab, w, h int) screen.Pane {
 	t.Md.Top, t.Md.cur = top, t.Buf.Cur
 	end := min(len(all), top+rows)
 	p := screen.Pane{
-		ID:       t.Path() + "#preview",
-		Kind:     screen.KindPreview,
-		Title:    screen.Title{Text: t.Title(), Dirty: t.dirty()},
-		Viewport: screen.Viewport{Top: top, Rows: rows, Cols: w, Total: len(all)},
-		CurLine:  t.Buf.Cur.Row,
-		Preview:  &screen.PreviewInfo{Top: top, Rows: len(all), Images: []screen.PreviewImage{}},
+		ID:   t.Path() + "#preview",
+		Kind: screen.KindPreview,
+		Title: screen.Title{
+			Text:     t.Title(),
+			Dirty:    t.dirty(),
+			ReadOnly: false,
+			Peer:     "",
+			Copy:     false,
+			Copied:   false,
+			Added:    0,
+			Deleted:  0,
+			Note:     msg.Msg{Key: "", Args: nil},
+			NoteWarn: false,
+		},
+		Viewport: screen.Viewport{
+			Top:   top,
+			Rows:  rows,
+			Cols:  w,
+			Total: len(all),
+			Left:  0,
+		},
+		CurLine:    t.Buf.Cur.Row,
+		Preview:    &screen.PreviewInfo{Top: top, Rows: len(all), Images: []screen.PreviewImage{}},
+		Lines:      nil,
+		Cursors:    nil,
+		Selections: nil,
+		Image:      nil,
+		Caption:    msg.Msg{Key: "", Args: nil},
+		Diff:       nil,
+		Dim:        false,
 	}
 	for i, l := range all[top:end] {
 		l.No = top + i
@@ -559,7 +644,17 @@ func (a *Core) ToggleDetails(t *Tab, id int) {
 		t.Md.detailsOpen = map[int]bool{}
 	}
 	t.Md.detailsOpen[id] = !open
-	a.PrevSel = PreviewSel{}
+	a.PrevSel = PreviewSel{
+		On:       false,
+		Dragging: false,
+		A:        TextPos{Row: 0, Col: 0},
+		B:        TextPos{Row: 0, Col: 0},
+		tab:      nil,
+		w:        0,
+		ver:      0,
+		gen:      0,
+		details:  0,
+	}
 	a.Previews.Gen++ // the preview is made again
 }
 

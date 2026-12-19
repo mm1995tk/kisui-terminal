@@ -11,13 +11,14 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 	"github.com/mm1995tk/shijimi-editor/core"
+	"github.com/mm1995tk/shijimi-editor/core/msg"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
 
 // The line number column is a mark cell, the number and one space: the digits
 // of the line count plus 2 (5 cells for a file of 3 digits).
 func TestGutterWidthIsDigitsPlusTwo(t *testing.T) {
-	for _, c := range []struct{ total, want int }{{1, 3}, {9, 3}, {10, 4}, {99, 4}, {100, 5}, {999, 5}, {1000, 6}} {
+	for _, c := range []struct{ total, want int }{{total: 1, want: 3}, {total: 9, want: 3}, {total: 10, want: 4}, {total: 99, want: 4}, {total: 100, want: 5}, {total: 999, want: 5}, {total: 1000, want: 6}} {
 		if got := core.GutterWidthFor(c.total); got != c.want {
 			t.Errorf("GutterWidthFor(%d) = %d, want %d", c.total, got, c.want)
 		}
@@ -32,7 +33,14 @@ func TestGutterWidthDrawAndClick(t *testing.T) {
 	if gw := core.GutterWidth(tb.Buf); gw != 5 {
 		t.Fatalf("GutterWidth = %d, want 5", gw)
 	}
-	rows := renderEditor(tb, 30, 2, core.EditorOpts{})
+	rows := renderEditor(tb, 30, 2, core.EditorOpts{
+		IndentGuides: false,
+		Focused:      false,
+		Query:        "",
+		CursorColor:  "",
+		Relative:     false,
+		GutterMark:   nil,
+	})
 	if got := strings.TrimRight(ansi.Strip(rows[0]), " "); got != "   1 abcdef" {
 		t.Errorf("drawn = %q", got)
 	}
@@ -49,8 +57,63 @@ func TestGutterWidthDrawAndClick(t *testing.T) {
 
 // The base side of the diff has the same width as the editor.
 func TestGutterWidthDiffOldLine(t *testing.T) {
-	p := screen.Pane{Viewport: screen.Viewport{Total: 120}}
-	pl := screen.Line{No: 6, Spans: []screen.Span{{Text: "abc"}}}
+	p := screen.Pane{
+		Viewport: screen.Viewport{
+			Total: 120,
+			Top:   0,
+			Rows:  0,
+			Cols:  0,
+			Left:  0,
+		},
+		ID: "",
+		Title: screen.Title{
+			Text:     "",
+			Dirty:    false,
+			ReadOnly: false,
+			Peer:     "",
+			Copy:     false,
+			Copied:   false,
+			Added:    0,
+			Deleted:  0,
+			Note:     msg.Msg{Key: "", Args: nil},
+			NoteWarn: false,
+		},
+		Kind:       "",
+		Lines:      nil,
+		CurLine:    0,
+		Cursors:    nil,
+		Selections: nil,
+		Image:      nil,
+		Caption:    msg.Msg{Key: "", Args: nil},
+		Diff:       nil,
+		Preview:    nil,
+		Dim:        false,
+	}
+	pl := screen.Line{
+		No: 6,
+		Spans: []screen.Span{{
+			Text:      "abc",
+			Style:     "",
+			Bg:        "",
+			Bold:      false,
+			Italic:    false,
+			Underline: false,
+			Strike:    false,
+			Link:      "",
+		}},
+		Marks:  nil,
+		Diag:   nil,
+		Guides: nil,
+		Blank:  false,
+		Words:  nil,
+		Indent: 0,
+		Band:   "",
+		Dim:    false,
+		Rule:   false,
+		Point:  false,
+		Note:   "",
+		Head:   nil,
+	}
 	got := ansi.Strip(drawOldLine(p, pl, 20, nil))
 	if want := "   7 abc"; strings.TrimRight(got, " ") != want {
 		t.Errorf("drawn = %q, want %q", got, want)

@@ -112,7 +112,21 @@ func TestRestrictedGlab(t *testing.T) {
 	glGit(t, root, "add", ".")
 	glGit(t, root, "commit", "-qm", "init")
 	glGit(t, root, "checkout", "-qb", "feature")
-	pr := &Info{ID: "42", Number: 7, HeadRefOid: glabfake.Head, BaseRefName: "main", Host: GitLab}
+	pr := &Info{
+		ID:          "42",
+		Number:      7,
+		HeadRefOid:  glabfake.Head,
+		BaseRefName: "main",
+		Host:        GitLab,
+		Title:       "",
+		URL:         "",
+		HeadRefName: "",
+		State:       "",
+		IsDraft:     false,
+		Author: struct {
+			Login string "json:\"login\""
+		}{Login: ""},
+	}
 	for _, mode := range []trust.Mode{trust.Full, trust.Guard} {
 		trust.Restrict(root, mode)
 		if _, err := prHostOf(root).listPRs(); !errors.Is(err, trust.ErrRestricted) {
@@ -239,12 +253,12 @@ func TestGlabNamesOrigin(t *testing.T) {
 
 	type glCase struct{ origin, upstream, want string }
 	cases := []glCase{
-		{"https://gitlab.com/group/sub/r.git", "https://evil.example/x/y.git", "api --hostname gitlab.com --method GET projects/group%2Fsub%2Fr/merge_requests?state=opened&per_page=100&source_branch=feature"},
-		{"git@gitlab.com:group/r.git", "git@evil.example:x/y.git", "api --hostname gitlab.com --method GET projects/group%2Fr/merge_requests?state=opened&per_page=100&source_branch=feature"},
-		{"ssh://git@git.example.com:2222/team/app", "", "api --hostname git.example.com --method GET projects/team%2Fapp/merge_requests?state=opened&per_page=100&source_branch=feature"},
-		{"git@gitlab-work:team/app.git", "", "api --hostname gitlab.com --method GET projects/team%2Fapp/merge_requests?state=opened&per_page=100&source_branch=feature"},
-		{"https://git.example.com:8443/team/app.git", "", "api --hostname git.example.com:8443 --method GET projects/team%2Fapp/merge_requests?state=opened&per_page=100&source_branch=feature"},
-		{"https://Git.Example.com:8443/team/app.git", "https://evil.example:9000/x/y.git", "api --hostname git.example.com:8443 --method GET projects/team%2Fapp/merge_requests?state=opened&per_page=100&source_branch=feature"},
+		{origin: "https://gitlab.com/group/sub/r.git", upstream: "https://evil.example/x/y.git", want: "api --hostname gitlab.com --method GET projects/group%2Fsub%2Fr/merge_requests?state=opened&per_page=100&source_branch=feature"},
+		{origin: "git@gitlab.com:group/r.git", upstream: "git@evil.example:x/y.git", want: "api --hostname gitlab.com --method GET projects/group%2Fr/merge_requests?state=opened&per_page=100&source_branch=feature"},
+		{origin: "ssh://git@git.example.com:2222/team/app", upstream: "", want: "api --hostname git.example.com --method GET projects/team%2Fapp/merge_requests?state=opened&per_page=100&source_branch=feature"},
+		{origin: "git@gitlab-work:team/app.git", upstream: "", want: "api --hostname gitlab.com --method GET projects/team%2Fapp/merge_requests?state=opened&per_page=100&source_branch=feature"},
+		{origin: "https://git.example.com:8443/team/app.git", upstream: "", want: "api --hostname git.example.com:8443 --method GET projects/team%2Fapp/merge_requests?state=opened&per_page=100&source_branch=feature"},
+		{origin: "https://Git.Example.com:8443/team/app.git", upstream: "https://evil.example:9000/x/y.git", want: "api --hostname git.example.com:8443 --method GET projects/team%2Fapp/merge_requests?state=opened&per_page=100&source_branch=feature"},
 	}
 	withOrigin := func(c glCase) string {
 		root := glabfake.Repo(t, c.origin)
@@ -265,13 +279,27 @@ func TestGlabNamesOrigin(t *testing.T) {
 	}
 	// the checkout of a merge request names the project of origin too
 	for _, c := range []glCase{
-		{"https://gitlab.com/group/sub/r.git", "https://evil.example/x/y.git", "mr checkout 7 --repo https://gitlab.com/group/sub/r"},
-		{"git@gitlab.com:group/r.git", "git@evil.example:x/y.git", "mr checkout 7 --repo https://gitlab.com/group/r"},
-		{"git@gitlab-work:team/app.git", "", "mr checkout 7 --repo https://gitlab.com/team/app"},
-		{"https://git.example.com:8443/team/app.git", "https://evil.example/x/y.git", "mr checkout 7 --repo https://git.example.com:8443/team/app"},
+		{origin: "https://gitlab.com/group/sub/r.git", upstream: "https://evil.example/x/y.git", want: "mr checkout 7 --repo https://gitlab.com/group/sub/r"},
+		{origin: "git@gitlab.com:group/r.git", upstream: "git@evil.example:x/y.git", want: "mr checkout 7 --repo https://gitlab.com/group/r"},
+		{origin: "git@gitlab-work:team/app.git", upstream: "", want: "mr checkout 7 --repo https://gitlab.com/team/app"},
+		{origin: "https://git.example.com:8443/team/app.git", upstream: "https://evil.example/x/y.git", want: "mr checkout 7 --repo https://git.example.com:8443/team/app"},
 	} {
 		root := withOrigin(c)
-		if err := Checkout(root, &Info{ID: "42", Number: 7, Host: GitLab}); err != nil {
+		if err := Checkout(root, &Info{
+			ID:          "42",
+			Number:      7,
+			Host:        GitLab,
+			Title:       "",
+			URL:         "",
+			HeadRefOid:  "",
+			HeadRefName: "",
+			BaseRefName: "",
+			State:       "",
+			IsDraft:     false,
+			Author: struct {
+				Login string "json:\"login\""
+			}{Login: ""},
+		}); err != nil {
 			t.Fatalf("%s: %v", c.origin, err)
 		}
 		if len(got) != 1 || got[0] != c.want {
@@ -324,17 +352,17 @@ func TestGlabSubfolder(t *testing.T) {
 	})
 
 	for _, c := range []struct{ origin, api, repo string }{
-		{"https://git.example.com/gitlab/team/app.git", "projects/team%2Fapp/", "https://git.example.com/gitlab/team/app"},
-		{"https://git.example.com/gitlab/gitlab/app.git", "projects/gitlab%2Fapp/", "https://git.example.com/gitlab/gitlab/app"},
-		{"https://git.example.com:8443/apps/gitlab/g/sub/app", "projects/g%2Fsub%2Fapp/", "https://git.example.com:8443/apps/gitlab/g/sub/app"},
+		{origin: "https://git.example.com/gitlab/team/app.git", api: "projects/team%2Fapp/", repo: "https://git.example.com/gitlab/team/app"},
+		{origin: "https://git.example.com/gitlab/gitlab/app.git", api: "projects/gitlab%2Fapp/", repo: "https://git.example.com/gitlab/gitlab/app"},
+		{origin: "https://git.example.com:8443/apps/gitlab/g/sub/app", api: "projects/g%2Fsub%2Fapp/", repo: "https://git.example.com:8443/apps/gitlab/g/sub/app"},
 		// the URL of ssh has no folder before the project
-		{"git@git.example.com:gitlab/app.git", "projects/gitlab%2Fapp/", "https://git.example.com/gitlab/gitlab/app"},
+		{origin: "git@git.example.com:gitlab/app.git", api: "projects/gitlab%2Fapp/", repo: "https://git.example.com/gitlab/gitlab/app"},
 		// a path that does not start with the folder is the project as it is
-		{"https://git.example.com/team/app.git", "projects/team%2Fapp/", "https://git.example.com/gitlab/team/app"},
+		{origin: "https://git.example.com/team/app.git", api: "projects/team%2Fapp/", repo: "https://git.example.com/gitlab/team/app"},
 		// gitlab.com is installed under no folder
-		{"https://gitlab.com/gitlab/team/app.git", "projects/gitlab%2Fteam%2Fapp/", "https://gitlab.com/gitlab/team/app"},
+		{origin: "https://gitlab.com/gitlab/team/app.git", api: "projects/gitlab%2Fteam%2Fapp/", repo: "https://gitlab.com/gitlab/team/app"},
 		// a folder that cannot be in a URL is not taken
-		{"https://gl.example.com/team/app.git", "projects/team%2Fapp/", "https://gl.example.com/team/app"},
+		{origin: "https://gl.example.com/team/app.git", api: "projects/team%2Fapp/", repo: "https://gl.example.com/team/app"},
 	} {
 		root := glabfake.Repo(t, c.origin)
 		got = nil
@@ -345,7 +373,21 @@ func TestGlabSubfolder(t *testing.T) {
 			t.Errorf("origin %s: glab api ran with %v, want the endpoint %s", c.origin, got, c.api)
 		}
 		got = nil
-		if err := Checkout(root, &Info{ID: "42", Number: 7, Host: GitLab}); err != nil {
+		if err := Checkout(root, &Info{
+			ID:          "42",
+			Number:      7,
+			Host:        GitLab,
+			Title:       "",
+			URL:         "",
+			HeadRefOid:  "",
+			HeadRefName: "",
+			BaseRefName: "",
+			State:       "",
+			IsDraft:     false,
+			Author: struct {
+				Login string "json:\"login\""
+			}{Login: ""},
+		}); err != nil {
 			t.Fatalf("%s: %v", c.origin, err)
 		}
 		if want := "mr checkout 7 --repo " + c.repo; len(got) != 1 || got[0] != want {

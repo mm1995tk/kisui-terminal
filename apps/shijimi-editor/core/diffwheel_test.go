@@ -88,7 +88,14 @@ func TestWheelDiffScrollsThroughDeletionRowByRow(t *testing.T) {
 // of the deletion, not the line after it.
 func TestDiffBarClickStopsInDeletion(t *testing.T) {
 	a, tb, dv, h := longDeletionDiff(t, true)
-	g := DiffGeom{Top: 2, H: h}
+	g := DiffGeom{
+		Top:    2,
+		H:      h,
+		LeftW:  0,
+		RightX: 0,
+		RightW: 0,
+		BarX:   0,
+	}
 	for y := g.Top; y < g.Top+g.H; y++ {
 		want := min(BarTarget(y-g.Top, g.H, len(dv.Rows)), len(dv.Rows)-h)
 		a.DiffBarClick(tb, dv, g, y)

@@ -28,7 +28,14 @@ type TextArea struct {
 
 // NewTextArea is a text area holding initial, with the cursor at its end.
 func NewTextArea(initial string) *TextArea {
-	t := &TextArea{width: 80}
+	t := &TextArea{
+		width: 80,
+		lines: nil,
+		row:   0,
+		col:   0,
+		top:   0,
+		want:  0,
+	}
 	t.SetValue(initial)
 	return t
 }
@@ -275,14 +282,14 @@ func (t *TextArea) segs() []seg {
 		for j, r := range l {
 			rw := buffer.RuneWidth(r, 0)
 			if w+rw > t.width && j > from {
-				out = append(out, seg{i, from, j})
+				out = append(out, seg{line: i, from: from, to: j})
 				from, w = j, 0
 			}
 			w += rw
 		}
-		out = append(out, seg{i, from, len(l)})
+		out = append(out, seg{line: i, from: from, to: len(l)})
 		if w >= t.width {
-			out = append(out, seg{i, len(l), len(l)})
+			out = append(out, seg{line: i, from: len(l), to: len(l)})
 		}
 	}
 	return out

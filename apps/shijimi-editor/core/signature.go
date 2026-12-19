@@ -47,7 +47,7 @@ func (a *Core) signatureHelp(manual bool) []Effect {
 			if !manual {
 				return nil
 			}
-			return lspErrMsg{err}
+			return lspErrMsg{err: err}
 		}
 		return signatureMsg{tab: t, pos: pos, seq: seq, manual: manual, help: h}
 	}
@@ -103,12 +103,53 @@ func (s *SignaturePopup) Overlay() screen.Overlay {
 		pre, hi, post = rs[:h.ParamStart], rs[h.ParamStart:h.ParamEnd], rs[h.ParamEnd:]
 	}
 	var ln screen.Line
-	for _, sp := range []screen.Span{{Text: string(pre)}, {Text: string(hi), Style: screen.StylePaletteHi}, {Text: string(post)}} {
+	for _, sp := range []screen.Span{{
+		Text:      string(pre),
+		Style:     "",
+		Bg:        "",
+		Bold:      false,
+		Italic:    false,
+		Underline: false,
+		Strike:    false,
+		Link:      "",
+	}, {
+		Text:      string(hi),
+		Style:     screen.StylePaletteHi,
+		Bg:        "",
+		Bold:      false,
+		Italic:    false,
+		Underline: false,
+		Strike:    false,
+		Link:      "",
+	}, {
+		Text:      string(post),
+		Style:     "",
+		Bg:        "",
+		Bold:      false,
+		Italic:    false,
+		Underline: false,
+		Strike:    false,
+		Link:      "",
+	}} {
 		if sp.Text != "" {
 			ln.Spans = append(ln.Spans, sp)
 		}
 	}
-	ov := screen.Overlay{Kind: screen.OverlaySignature, Lines: []screen.Line{ln}}
+	ov := screen.Overlay{
+		Kind:      screen.OverlaySignature,
+		Lines:     []screen.Line{ln},
+		Pane:      "",
+		At:        nil,
+		Title:     msg.Msg{Key: "", Args: nil},
+		Items:     nil,
+		Active:    0,
+		Field:     nil,
+		View:      nil,
+		Hint:      msg.Msg{Key: "", Args: nil},
+		CopyLabel: msg.Msg{Key: "", Args: nil},
+		Images:    nil,
+		Compose:   nil,
+	}
 	if s.tab != nil {
 		at := ToScreenPos(s.tab.Buf.Cur)
 		ov.Pane, ov.At = s.tab.Path(), &at

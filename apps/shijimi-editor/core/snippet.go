@@ -23,7 +23,12 @@ type snipParser struct {
 // plain text and the tab stops inside it. Variables expand to their default
 // text, or to nothing.
 func parseSnippet(s string) (string, []snipStop) {
-	p := &snipParser{in: []rune(s)}
+	p := &snipParser{
+		in:    []rune(s),
+		i:     0,
+		out:   nil,
+		stops: nil,
+	}
 	p.seq(false)
 	return string(p.out), p.stops
 }
@@ -76,7 +81,7 @@ func (p *snipParser) dollar() {
 	}
 	pos := len(p.out)
 	if n, ok := p.digits(); ok {
-		p.stops = append(p.stops, snipStop{n, pos, pos})
+		p.stops = append(p.stops, snipStop{n: n, start: pos, end: pos})
 		return
 	}
 	if p.in[p.i] != '{' {
@@ -128,7 +133,7 @@ func (p *snipParser) dollar() {
 	default:
 		p.closeBrace()
 	}
-	p.stops = append(p.stops, snipStop{n, pos, len(p.out)})
+	p.stops = append(p.stops, snipStop{n: n, start: pos, end: len(p.out)})
 }
 
 // snippetSession is a snippet being filled in: Tab and Shift+Tab move
@@ -157,7 +162,7 @@ func (a *Core) startSnippet(t *Tab, start buffer.Pos, text string) {
 		p := start
 		for _, r := range runes[:off] {
 			if r == '\n' {
-				p = buffer.Pos{Row: p.Row + 1}
+				p = buffer.Pos{Row: p.Row + 1, Col: 0}
 			} else {
 				p.Col++
 			}
@@ -173,7 +178,7 @@ func (a *Core) startSnippet(t *Tab, start buffer.Pos, text string) {
 		byN[st.n] = append(byN[st.n], st)
 	}
 	sort.Ints(nums)
-	end := []snipStop{{0, len(runes), len(runes)}}
+	end := []snipStop{{n: 0, start: len(runes), end: len(runes)}}
 	if z, ok := byN[0]; ok {
 		end = z
 	}
@@ -182,11 +187,11 @@ func (a *Core) startSnippet(t *Tab, start buffer.Pos, text string) {
 		return
 	}
 	byN[0] = end
-	s := &snippetSession{tab: t}
+	s := &snippetSession{tab: t, groups: nil, cur: 0}
 	for _, n := range append(nums, 0) {
 		var spans []snipSpan
 		for _, st := range byN[n] {
-			sp := snipSpan{&buffer.Mark{Pos: at(st.start)}, &buffer.Mark{Pos: at(st.end), Right: true}}
+			sp := snipSpan{start: &buffer.Mark{Pos: at(st.start), Right: false}, end: &buffer.Mark{Pos: at(st.end), Right: true}}
 			b.AddMark(sp.start)
 			b.AddMark(sp.end)
 			spans = append(spans, sp)

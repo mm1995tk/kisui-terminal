@@ -39,7 +39,7 @@ func TestPaletteOverlayScrolls(t *testing.T) {
 	a := goldenApp(t)
 	items := make([]core.PaletteItem, 30)
 	for i := range items {
-		items[i] = core.PaletteItem{Label: msg.S(string(rune('a' + i%26)))}
+		items[i] = core.PaletteItem{Label: msg.S(string(rune('a' + i%26))), Detail: msg.Msg{Key: "", Args: nil}}
 	}
 	a.core.Pal.Pick(msg.S("t"), items, func(int) []core.Effect { return nil })
 	a.fit()

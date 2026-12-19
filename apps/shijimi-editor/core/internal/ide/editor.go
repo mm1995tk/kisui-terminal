@@ -97,7 +97,12 @@ func FileURL(p string) string { return (&url.URL{Scheme: "file", Path: p}).Strin
 // selected); ok is false when b has no file name.
 func SelectionOf(b *buffer.Buffer) (Selection, bool) {
 	if b == nil || b.Path == "" {
-		return Selection{}, false
+		return Selection{
+			Text:      "",
+			FilePath:  "",
+			FileURL:   "",
+			Selection: Range{Start: Pos{Line: 0, Character: 0}, End: Pos{Line: 0, Character: 0}, IsEmpty: false},
+		}, false
 	}
 	s, e, ok := b.Selection()
 	if !ok {
@@ -107,10 +112,11 @@ func SelectionOf(b *buffer.Buffer) (Selection, bool) {
 		FilePath: b.Path,
 		FileURL:  FileURL(b.Path),
 		Selection: Range{
-			Start:   Pos{s.Row, s.Col},
-			End:     Pos{e.Row, e.Col},
+			Start:   Pos{Line: s.Row, Character: s.Col},
+			End:     Pos{Line: e.Row, Character: e.Col},
 			IsEmpty: !ok,
 		},
+		Text: "",
 	}
 	if ok {
 		sel.Text = b.SelectedText()
@@ -162,9 +168,9 @@ func SelectText(b *buffer.Buffer, start, end string) {
 				return buffer.Pos{Row: r, Col: off + len([]rune(string(line[off:])[:i]))}, true
 			}
 		}
-		return buffer.Pos{}, false
+		return buffer.Pos{Row: 0, Col: 0}, false
 	}
-	s, found := find(buffer.Pos{}, start)
+	s, found := find(buffer.Pos{Row: 0, Col: 0}, start)
 	if !found {
 		return
 	}
@@ -229,26 +235,26 @@ func UnifiedDiff(oldText, newText string) []PropLine {
 		oEnd := min(len(old), last.OldEnd+diffContext)
 		nStart := first.NewStart - (first.OldStart - oStart)
 		nEnd := last.NewEnd + (oEnd - last.OldEnd)
-		out = append(out, PropLine{'@', msg.S(fmt.Sprintf("@@ -%d,%d +%d,%d @@", oStart+1, oEnd-oStart, nStart+1, nEnd-nStart))})
+		out = append(out, PropLine{Kind: '@', Text: msg.S(fmt.Sprintf("@@ -%d,%d +%d,%d @@", oStart+1, oEnd-oStart, nStart+1, nEnd-nStart))})
 		o := oStart
 		for _, b := range blocks[i : j+1] {
 			for ; o < b.OldStart; o++ {
-				out = append(out, PropLine{' ', msg.S(old[o])})
+				out = append(out, PropLine{Kind: ' ', Text: msg.S(old[o])})
 			}
 			for ; o < b.OldEnd; o++ {
-				out = append(out, PropLine{'-', msg.S(old[o])})
+				out = append(out, PropLine{Kind: '-', Text: msg.S(old[o])})
 			}
 			for n := b.NewStart; n < b.NewEnd; n++ {
-				out = append(out, PropLine{'+', msg.S(cur[n])})
+				out = append(out, PropLine{Kind: '+', Text: msg.S(cur[n])})
 			}
 		}
 		for ; o < oEnd; o++ {
-			out = append(out, PropLine{' ', msg.S(old[o])})
+			out = append(out, PropLine{Kind: ' ', Text: msg.S(old[o])})
 		}
 		i = j + 1
 	}
 	if len(out) == 0 {
-		out = append(out, PropLine{' ', msg.T("idep.nochange")})
+		out = append(out, PropLine{Kind: ' ', Text: msg.T("idep.nochange")})
 	}
 	return out
 }
@@ -275,9 +281,9 @@ func (q *Proposals) Add(p *Proposal) { q.list = append(q.list, p) }
 // the file: that is left to Claude Code after FILE_SAVED.
 func (q *Proposals) Resolve(p *Proposal, accept bool) {
 	if accept {
-		p.reply <- Reply{Content: []Content{Text("FILE_SAVED"), Text(p.NewText)}}
+		p.reply <- Reply{Content: []Content{Text("FILE_SAVED"), Text(p.NewText)}, Err: nil}
 	} else {
-		p.reply <- Reply{Content: []Content{Text("DIFF_REJECTED"), Text(p.Name)}}
+		p.reply <- Reply{Content: []Content{Text("DIFF_REJECTED"), Text(p.Name)}, Err: nil}
 	}
 	q.drop(p)
 }
@@ -286,7 +292,7 @@ func (q *Proposals) Resolve(p *Proposal, accept bool) {
 // typically after the decision was made on the Claude Code side. The pending
 // request is still answered, but the editor rejected nothing.
 func (q *Proposals) Close(p *Proposal) {
-	p.reply <- Reply{Content: []Content{Text("DIFF_REJECTED"), Text(p.Name)}}
+	p.reply <- Reply{Content: []Content{Text("DIFF_REJECTED"), Text(p.Name)}, Err: nil}
 	q.drop(p)
 }
 

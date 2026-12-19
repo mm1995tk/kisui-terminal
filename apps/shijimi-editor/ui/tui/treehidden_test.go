@@ -30,8 +30,22 @@ func TestTreeHiddenUsesFullWidth(t *testing.T) {
 		t.Error("the tree is drawn")
 	}
 	// Nothing brings the tree back.
-	a.Update(input.Key{Code: 'b', Mod: input.ModCtrl})
-	a.Update(input.Key{Code: 'e', Mod: input.ModCtrl})
+	a.Update(input.Key{
+		Code:        'b',
+		Mod:         input.ModCtrl,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Text:        "",
+		Repeat:      false,
+	})
+	a.Update(input.Key{
+		Code:        'e',
+		Mod:         input.ModCtrl,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Text:        "",
+		Repeat:      false,
+	})
 	a.core.ExecCommand("tree")
 	a.core.SpaceMode("e")
 	if a.core.Focus != core.FocusEditor || a.layout().sideW != 0 {
@@ -72,7 +86,14 @@ func TestTreeHiddenNoTabSpaceLeader(t *testing.T) {
 	a := mustNew(t.TempDir(), "")
 	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 	a.core.SetTreeHidden(true)
-	a.Update(input.Key{Code: input.KeySpace, Text: " "})
+	a.Update(input.Key{
+		Code:        input.KeySpace,
+		Text:        " ",
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Mod:         0,
+		Repeat:      false,
+	})
 	a.Update(textKey("f"))
 	if !a.core.Pal.Open {
 		t.Error("Space f must open the file palette")

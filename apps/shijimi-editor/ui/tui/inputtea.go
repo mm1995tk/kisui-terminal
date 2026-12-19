@@ -54,12 +54,12 @@ var modPairs = [...]struct {
 	in  input.Mod
 	tea tea.KeyMod
 }{
-	{input.ModShift, tea.ModShift},
-	{input.ModAlt, tea.ModAlt},
-	{input.ModCtrl, tea.ModCtrl},
-	{input.ModMeta, tea.ModMeta},
-	{input.ModHyper, tea.ModHyper},
-	{input.ModSuper, tea.ModSuper},
+	{in: input.ModShift, tea: tea.ModShift},
+	{in: input.ModAlt, tea: tea.ModAlt},
+	{in: input.ModCtrl, tea: tea.ModCtrl},
+	{in: input.ModMeta, tea: tea.ModMeta},
+	{in: input.ModHyper, tea: tea.ModHyper},
+	{in: input.ModSuper, tea: tea.ModSuper},
 }
 
 func modFromTea(m tea.KeyMod) (r input.Mod) {
@@ -123,6 +123,11 @@ func (a *App) mouseFromTea(msg tea.MouseMsg) input.Mouse {
 		Shift:  m.Mod.Contains(tea.ModShift),
 		Alt:    m.Mod.Contains(tea.ModAlt),
 		Ctrl:   m.Mod.Contains(tea.ModCtrl),
+		Region: 0,
+		Row:    0,
+		Col:    0,
+		Action: 0,
+		Clicks: 0,
 	}
 	if b, ok := buttonFromTea[m.Button]; ok {
 		e.Button = b

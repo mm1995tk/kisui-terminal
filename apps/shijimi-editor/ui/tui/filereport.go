@@ -22,7 +22,12 @@ type fileReport struct {
 // the primary terminal of a GUI workspace reports it to kisui serve).
 func (a *App) SetFileReporter(f func(ctl.PrimaryFile)) {
 	a.report.to = f
-	a.report.last, a.report.done = ctl.PrimaryFile{}, false
+	a.report.last, a.report.done = ctl.PrimaryFile{
+		File:       "",
+		Diff:       nil,
+		Restricted: false,
+		Git:        nil,
+	}, false
 }
 
 // reportFile tells the reporter the state when it is not the one it was last
@@ -32,7 +37,12 @@ func (a *App) reportFile() {
 	if a.report.to == nil {
 		return
 	}
-	pf := ctl.PrimaryFile{}
+	pf := ctl.PrimaryFile{
+		File:       "",
+		Diff:       nil,
+		Restricted: false,
+		Git:        nil,
+	}
 	if t := a.core.Cur(); t != nil {
 		pf.File = t.Path()
 	}

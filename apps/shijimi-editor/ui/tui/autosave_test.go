@@ -17,7 +17,14 @@ func TestScheduleAutoSave(t *testing.T) {
 	tb := a.core.CurText()
 
 	// no edit: nothing is scheduled
-	if _, cmd := a.Update(input.Key{Code: KeyEscape}); cmd != nil && tb.AutoVer != 0 {
+	if _, cmd := a.Update(input.Key{
+		Code:        KeyEscape,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Text:        "",
+		Mod:         0,
+		Repeat:      false,
+	}); cmd != nil && tb.AutoVer != 0 {
 		t.Fatal("scheduled without an edit")
 	}
 

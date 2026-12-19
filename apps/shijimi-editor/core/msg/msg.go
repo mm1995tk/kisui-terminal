@@ -28,14 +28,14 @@ func T(key string, args ...any) Msg { return Msg{Key: key, Args: args} }
 // S is s as it is, without translation.
 func S(s string) Msg {
 	if s == "" {
-		return Msg{}
+		return Msg{Key: "", Args: nil}
 	}
-	return Msg{Args: []any{s}}
+	return Msg{Args: []any{s}, Key: ""}
 }
 
 // Cat joins parts: strings are kept as they are, Msg and error values are
 // translated when the message is shown.
-func Cat(parts ...any) Msg { return Msg{Args: parts} }
+func Cat(parts ...any) Msg { return Msg{Args: parts, Key: ""} }
 
 // IsZero reports whether m is empty. It also makes `omitzero` work in JSON.
 func (m Msg) IsZero() bool { return m.Key == "" && len(m.Args) == 0 }
@@ -158,10 +158,10 @@ func (m *Msg) UnmarshalJSON(b []byte) error {
 type Error struct{ Msg Msg }
 
 // Err is an error for key and args.
-func Err(key string, args ...any) error { return &Error{T(key, args...)} }
+func Err(key string, args ...any) error { return &Error{Msg: T(key, args...)} }
 
 // ErrOf is an error carrying m.
-func ErrOf(m Msg) error { return &Error{m} }
+func ErrOf(m Msg) error { return &Error{Msg: m} }
 
 // Error is the String form of the message, for logs. A UI uses i18n.ErrText.
 func (e *Error) Error() string { return e.Msg.String() }
@@ -180,7 +180,7 @@ func (e *Error) Unwrap() []error {
 // Of is the message of err: the Msg of a *Error, and err's own text otherwise.
 func Of(err error) Msg {
 	if err == nil {
-		return Msg{}
+		return Msg{Key: "", Args: nil}
 	}
 	if e, ok := err.(*Error); ok {
 		return e.Msg
@@ -213,5 +213,5 @@ func (m Msg) Add(parts ...any) Msg {
 		}
 		out = append(out, a)
 	}
-	return Msg{Args: out}
+	return Msg{Args: out, Key: ""}
 }

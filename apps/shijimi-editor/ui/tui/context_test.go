@@ -20,7 +20,14 @@ func TestSendContextPreview(t *testing.T) {
 	if a.core.SendContext(); a.core.Ctx == nil || !strings.HasPrefix(a.core.Ctx.Text, "a.txt:1\n") {
 		t.Fatalf("ctx = %+v", a.core.Ctx)
 	}
-	a.core.HandleKey(input.Key{Code: KeyEsc})
+	a.core.HandleKey(input.Key{
+		Code:        KeyEsc,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Text:        "",
+		Mod:         0,
+		Repeat:      false,
+	})
 	if a.core.Ctx != nil {
 		t.Errorf("esc did not close preview")
 	}

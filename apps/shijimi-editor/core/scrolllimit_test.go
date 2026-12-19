@@ -79,43 +79,50 @@ var scrollRoutes = []struct {
 	only string // "", "plain" or "diff"
 	run  func(t *testing.T, a *Core, tb *Tab)
 }{
-	{"wheel", "", func(t *testing.T, a *Core, tb *Tab) { a.WheelEditor(10000) }},
-	{"cursor", "", func(t *testing.T, a *Core, tb *Tab) {
+	{name: "wheel", only: "", run: func(t *testing.T, a *Core, tb *Tab) { a.WheelEditor(10000) }},
+	{name: "cursor", only: "", run: func(t *testing.T, a *Core, tb *Tab) {
 		tb.Buf.SetCursor(len(tb.Buf.Lines)-1, 0, false)
 		a.Follow = true
 		a.FitCursor(tb, a.TextCols(), a.EditRows())
 	}},
-	{"half page", "", func(t *testing.T, a *Core, tb *Tab) {
+	{name: "half page", only: "", run: func(t *testing.T, a *Core, tb *Tab) {
 		for range 40 {
 			a.Update(ctrlD)
 		}
 	}},
-	{"half page, view only", "", func(t *testing.T, a *Core, tb *Tab) {
+	{name: "half page, view only", only: "", run: func(t *testing.T, a *Core, tb *Tab) {
 		for range 40 {
 			a.Update(ctrlAltD)
 		}
 	}},
-	{"held half page", "", func(t *testing.T, a *Core, tb *Tab) {
+	{name: "held half page", only: "", run: func(t *testing.T, a *Core, tb *Tab) {
 		a.Update(ReleasesReported{On: true})
 		a.Update(ctrlD)
 		for range 1000 {
 			a.Update(HoldScrollTick{Seq: a.HoldSeq})
 		}
 	}},
-	{"held half page, view only", "", func(t *testing.T, a *Core, tb *Tab) {
+	{name: "held half page, view only", only: "", run: func(t *testing.T, a *Core, tb *Tab) {
 		a.Update(ReleasesReported{On: true})
 		a.Update(ctrlAltD)
 		for range 1000 {
 			a.Update(HoldScrollTick{Seq: a.HoldSeq})
 		}
 	}},
-	{"open a change", "diff", func(t *testing.T, a *Core, tb *Tab) {
+	{name: "open a change", only: "diff", run: func(t *testing.T, a *Core, tb *Tab) {
 		a.showFirstChange(tb)
 		a.FitCursor(tb, a.TextCols(), a.EditRows())
 	}},
-	{"scroll bar", "", func(t *testing.T, a *Core, tb *Tab) {
+	{name: "scroll bar", only: "", run: func(t *testing.T, a *Core, tb *Tab) {
 		if dv := a.DiffFor(tb); dv != nil {
-			g := DiffGeom{Top: 2, H: diffRows(a.EditRows())}
+			g := DiffGeom{
+				Top:    2,
+				H:      diffRows(a.EditRows()),
+				LeftW:  0,
+				RightX: 0,
+				RightW: 0,
+				BarX:   0,
+			}
 			a.DiffBarClick(tb, dv, g, g.Top+g.H-1)
 			return
 		}

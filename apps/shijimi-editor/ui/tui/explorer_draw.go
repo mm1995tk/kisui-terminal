@@ -39,6 +39,8 @@ func explorerRows(e *core.Explorer, h int, activePath string) []explorerRow {
 			depth: n.Depth(), name: cells.Visible(n.Name), dir: n.IsDir(), expanded: n.Expanded(),
 			open: n.Path == activePath, selected: idx == e.Sel,
 			git: e.Git[n.Path], ignored: e.IsIgnored(n),
+			icon:      "",
+			iconColor: "",
 		}
 		if e.Icons {
 			ic := core.IconFor(n)

@@ -34,10 +34,10 @@ func Line(side Side, line int) Range { return Lines(side, line, line) }
 // is the one line last, and without a last line it is None.
 func Lines(side Side, first, last int) Range {
 	if side != Head && side != Base {
-		return Range{}
+		return Range{side: 0, first: 0, last: 0}
 	}
 	if last <= 0 {
-		return Range{side: side}
+		return Range{side: side, first: 0, last: 0}
 	}
 	if first <= 0 || first > last {
 		first = last

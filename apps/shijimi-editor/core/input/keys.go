@@ -332,12 +332,12 @@ func (k Key) Keystroke() string {
 		name        string
 		left, right rune
 	}{
-		{ModCtrl, "ctrl+", KeyLeftCtrl, KeyRightCtrl},
-		{ModAlt, "alt+", KeyLeftAlt, KeyRightAlt},
-		{ModShift, "shift+", KeyLeftShift, KeyRightShift},
-		{ModMeta, "meta+", KeyLeftMeta, KeyRightMeta},
-		{ModHyper, "hyper+", KeyLeftHyper, KeyRightHyper},
-		{ModSuper, "super+", KeyLeftSuper, KeyRightSuper},
+		{mod: ModCtrl, name: "ctrl+", left: KeyLeftCtrl, right: KeyRightCtrl},
+		{mod: ModAlt, name: "alt+", left: KeyLeftAlt, right: KeyRightAlt},
+		{mod: ModShift, name: "shift+", left: KeyLeftShift, right: KeyRightShift},
+		{mod: ModMeta, name: "meta+", left: KeyLeftMeta, right: KeyRightMeta},
+		{mod: ModHyper, name: "hyper+", left: KeyLeftHyper, right: KeyRightHyper},
+		{mod: ModSuper, name: "super+", left: KeyLeftSuper, right: KeyRightSuper},
 	} {
 		if k.Mod.Has(m.mod) && k.Code != m.left && k.Code != m.right {
 			sb.WriteString(m.name)

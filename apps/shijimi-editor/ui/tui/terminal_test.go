@@ -18,15 +18,64 @@ func TestTermKeyBytes(t *testing.T) {
 		app  bool
 		want string
 	}{
-		{textKey("a"), false, "a"},
-		{altKey("a"), false, "\x1ba"},
-		{input.Key{Code: KeyEnter}, false, "\r"},
-		{input.Key{Code: 'c', Mod: input.ModCtrl}, false, "\x03"},
-		{input.Key{Code: KeyBackspace}, false, "\x7f"},
-		{input.Key{Code: KeyUp}, false, "\x1b[A"},
-		{input.Key{Code: KeyUp}, true, "\x1bOA"},
-		{input.Key{Code: KeyRight, Mod: input.ModCtrl}, false, "\x1b[1;5C"},
-		{input.Key{Code: KeyDelete}, false, "\x1b[3~"},
+		{msg: textKey("a"), app: false, want: "a"},
+		{msg: altKey("a"), app: false, want: "\x1ba"},
+		{msg: input.Key{
+			Code:        KeyEnter,
+			ShiftedCode: 0,
+			BaseCode:    0,
+			Text:        "",
+			Mod:         0,
+			Repeat:      false,
+		}, app: false, want: "\r"},
+		{msg: input.Key{
+			Code:        'c',
+			Mod:         input.ModCtrl,
+			ShiftedCode: 0,
+			BaseCode:    0,
+			Text:        "",
+			Repeat:      false,
+		}, app: false, want: "\x03"},
+		{msg: input.Key{
+			Code:        KeyBackspace,
+			ShiftedCode: 0,
+			BaseCode:    0,
+			Text:        "",
+			Mod:         0,
+			Repeat:      false,
+		}, app: false, want: "\x7f"},
+		{msg: input.Key{
+			Code:        KeyUp,
+			ShiftedCode: 0,
+			BaseCode:    0,
+			Text:        "",
+			Mod:         0,
+			Repeat:      false,
+		}, app: false, want: "\x1b[A"},
+		{msg: input.Key{
+			Code:        KeyUp,
+			ShiftedCode: 0,
+			BaseCode:    0,
+			Text:        "",
+			Mod:         0,
+			Repeat:      false,
+		}, app: true, want: "\x1bOA"},
+		{msg: input.Key{
+			Code:        KeyRight,
+			Mod:         input.ModCtrl,
+			ShiftedCode: 0,
+			BaseCode:    0,
+			Text:        "",
+			Repeat:      false,
+		}, app: false, want: "\x1b[1;5C"},
+		{msg: input.Key{
+			Code:        KeyDelete,
+			ShiftedCode: 0,
+			BaseCode:    0,
+			Text:        "",
+			Mod:         0,
+			Repeat:      false,
+		}, app: false, want: "\x1b[3~"},
 	}
 	for _, c := range cases {
 		if got := string(termKeyBytes(c.msg, c.app)); got != c.want {
@@ -68,7 +117,12 @@ func writeFile(p, s string) error { return os.WriteFile(p, []byte(s), 0o644) }
 func stripANSI(s string) string { return ansi.Strip(s) }
 
 func TestRenderVTRowKeepsWideCharsAligned(t *testing.T) {
-	v := vt.New(vt.Options{Cols: 12, Rows: 1})
+	v := vt.New(vt.Options{
+		Cols:       12,
+		Rows:       1,
+		Scrollback: 0,
+		Reply:      nil,
+	})
 	v.Write([]byte("日本語abc"))
 	var sn vt.Snapshot
 	v.Snapshot(&sn)
@@ -106,7 +160,17 @@ func TestTerminalScrollback(t *testing.T) {
 	if tab.vt.Scrollback() < 50 {
 		t.Fatalf("scrollback = %d", tab.vt.Scrollback())
 	}
-	tm.wheel(input.Mouse{Button: input.MouseWheelUp, Action: input.MousePress}, 0, 0, -3)
+	tm.wheel(input.Mouse{
+		Button: input.MouseWheelUp,
+		Action: input.MousePress,
+		Region: 0,
+		Row:    0,
+		Col:    0,
+		Shift:  false,
+		Alt:    false,
+		Ctrl:   false,
+		Clicks: 0,
+	}, 0, 0, -3)
 	tm.draw(40, 12, true)
 	if tab.snap.Offset != 3 {
 		t.Fatalf("offset = %d", tab.snap.Offset)
@@ -114,7 +178,21 @@ func TestTerminalScrollback(t *testing.T) {
 }
 
 func TestRenderVTRowKeepsWidthWhenHostDrawsDifferently(t *testing.T) {
-	cells := []vt.Cell{{Rune: 'a', Comb: "‍‍", Width: 1}, {Rune: 'b', Width: 1}}
+	cells := []vt.Cell{{
+		Rune:  'a',
+		Comb:  "‍‍",
+		Width: 1,
+		FG:    0,
+		BG:    0,
+		Attr:  0,
+	}, {
+		Rune:  'b',
+		Width: 1,
+		Comb:  "",
+		FG:    0,
+		BG:    0,
+		Attr:  0,
+	}}
 	for _, w := range []int{2, 5} {
 		if got := ansi.StringWidth(renderVTRow(cells, w, -1)); got != w {
 			t.Errorf("w=%d: width = %d", w, got)
@@ -123,7 +201,12 @@ func TestRenderVTRowKeepsWidthWhenHostDrawsDifferently(t *testing.T) {
 }
 
 func TestRenderVTRowCursorOnDefaultCell(t *testing.T) {
-	tv := vt.New(vt.Options{Cols: 10, Rows: 1})
+	tv := vt.New(vt.Options{
+		Cols:       10,
+		Rows:       1,
+		Scrollback: 0,
+		Reply:      nil,
+	})
 	tv.Write([]byte("a"))
 	var s vt.Snapshot
 	tv.Snapshot(&s)
@@ -139,15 +222,61 @@ func TestRenderVTRowCursorOnDefaultCell(t *testing.T) {
 func TestTerminalHasOneShell(t *testing.T) {
 	tm := newTerminal(t.TempDir())
 	// F2 and Ctrl+PgUp/PgDn no longer manage tabs; with no PTY they are only written.
-	tm.sh = &termTab{id: 1, vt: vt.New(vt.Options{Cols: 20, Rows: 5})}
-	for _, k := range []input.Key{{Code: KeyF2}, {Code: KeyPgDown, Mod: input.ModCtrl}} {
+	tm.sh = &termTab{
+		id: 1,
+		vt: vt.New(vt.Options{
+			Cols:       20,
+			Rows:       5,
+			Scrollback: 0,
+			Reply:      nil,
+		}),
+		sess:  nil,
+		cols:  0,
+		rows:  0,
+		title: "",
+		snap: vt.Snapshot{
+			Cols:          0,
+			Rows:          0,
+			Cells:         nil,
+			CursorX:       0,
+			CursorY:       0,
+			CursorVisible: false,
+			Offset:        0,
+			Scrollback:    0,
+			Top:           0,
+			Title:         "",
+			Modes: vt.Modes{
+				AppCursor:   false,
+				AltScreen:   false,
+				Bracketed:   false,
+				FocusEvents: false,
+				Mouse:       0,
+				MouseSGR:    false,
+			},
+		},
+	}
+	for _, k := range []input.Key{{
+		Code:        KeyF2,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Text:        "",
+		Mod:         0,
+		Repeat:      false,
+	}, {
+		Code:        KeyPgDown,
+		Mod:         input.ModCtrl,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Text:        "",
+		Repeat:      false,
+	}} {
 		tm.key(k)
 	}
 	if tm.sh == nil || tm.sh.id != 1 || tm.nextID != 0 {
 		t.Fatal("a key started another shell")
 	}
 	// when the shell exits the panel has none, until it is focused again
-	tm.update(termDoneMsg{ID: 1})
+	tm.update(termDoneMsg{ID: 1, Err: nil})
 	if tm.sh != nil {
 		t.Fatal("exited shell kept")
 	}

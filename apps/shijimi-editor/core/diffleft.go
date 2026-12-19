@@ -45,7 +45,7 @@ func newLeftTab(dv *DiffView, t *Tab) *Tab {
 	l.Buf.UseTabs = t.Buf.UseTabs
 	if len(dv.NewIdx) > 0 {
 		r := dv.NewIdx[min(t.Buf.Cur.Row, len(dv.NewIdx)-1)]
-		l.Buf.Cur = l.Buf.ClampPos(buffer.Pos{Row: dv.NearestOld(r)})
+		l.Buf.Cur = l.Buf.ClampPos(buffer.Pos{Row: dv.NearestOld(r), Col: 0})
 	}
 	return l
 }

@@ -61,7 +61,7 @@ func (h gitlabHost) glTarget() (glServer, error) {
 	remote := originURL(h.root)
 	s := glServer{host: remoteHost(remote), path: remoteProject(remote), ssh: sshRemote(remote)}
 	if s.host == "" || s.path == "" {
-		return glServer{}, msg.Err("gl.noproject")
+		return glServer{host: "", path: "", ssh: false}, msg.Err("gl.noproject")
 	}
 	if s.ssh {
 		if _, known := knownPRHosts[s.host]; !known {
@@ -165,7 +165,7 @@ var glabSubfolder = func(host string) string {
 func (h gitlabHost) glNamed(args ...string) (glServer, error) {
 	if trust.ModeAt(h.root) != trust.Off {
 		if _, _, err := trust.RestrictedArgs("glab", args); err != nil {
-			return glServer{}, err
+			return glServer{host: "", path: "", ssh: false}, err
 		}
 	}
 	return h.glTarget()
@@ -349,7 +349,16 @@ type glDiffRefs struct {
 }
 
 func (m glMR) summary() Summary {
-	s := Summary{Number: m.IID, Title: m.Title, HeadRefName: m.SourceBranch, IsDraft: m.Draft || m.WorkInProgress}
+	s := Summary{
+		Number:      m.IID,
+		Title:       m.Title,
+		HeadRefName: m.SourceBranch,
+		IsDraft:     m.Draft || m.WorkInProgress,
+		ID:          "",
+		Author: struct {
+			Login string "json:\"login\""
+		}{Login: ""},
+	}
 	s.Author.Login = m.Author.Username
 	return s
 }
@@ -399,7 +408,21 @@ func (h gitlabHost) viewPR(num int) (*Info, error) {
 	if err := h.api("GET", fmt.Sprintf("%s/merge_requests/%d", glProject, num), nil, &m); err != nil {
 		return nil, err
 	}
-	pr := &Info{Number: m.IID, Title: m.Title, URL: m.WebURL, HeadRefOid: m.head(), HeadRefName: m.SourceBranch, BaseRefName: m.TargetBranch, IsDraft: m.Draft || m.WorkInProgress, Host: GitLab}
+	pr := &Info{
+		Number:      m.IID,
+		Title:       m.Title,
+		URL:         m.WebURL,
+		HeadRefOid:  m.head(),
+		HeadRefName: m.SourceBranch,
+		BaseRefName: m.TargetBranch,
+		IsDraft:     m.Draft || m.WorkInProgress,
+		Host:        GitLab,
+		ID:          "",
+		State:       "",
+		Author: struct {
+			Login string "json:\"login\""
+		}{Login: ""},
+	}
 	if m.ProjectID > 0 {
 		pr.ID = strconv.FormatInt(m.ProjectID, 10)
 	}
@@ -503,7 +526,16 @@ type glDiscussion struct {
 // the head commit of the merge request: a note on another commit is outdated.
 func (d glDiscussion) thread(head string) *Thread {
 	var pos *glPosition
-	t := &Thread{ID: d.ID, Lines: prline.None(prline.Head)}
+	t := &Thread{
+		ID:       d.ID,
+		Lines:    prline.None(prline.Head),
+		Path:     "",
+		File:     false,
+		Resolved: false,
+		Outdated: false,
+		Pending:  false,
+		Comments: nil,
+	}
 	resolvable, open := false, false
 	for _, n := range d.Notes {
 		if n.System {
@@ -558,7 +590,7 @@ func (d glDiscussion) thread(head string) *Thread {
 // loadReview reads every page of the discussions, and the viewed marks the
 // editor keeps.
 func (h gitlabHost) loadReview(pr *Info) (Review, error) {
-	d := Review{Viewed: map[string]bool{}}
+	d := Review{Viewed: map[string]bool{}, Threads: nil}
 	mr, err := h.mrPath(pr)
 	if err != nil {
 		return d, err
@@ -679,7 +711,7 @@ func (h gitlabHost) submitReview(pr *Info, event, body string, threads []*Thread
 	// (it then sets "reviewed", or nothing): the comments are out all the
 	// same, so this is said, not undone
 	if event == "REQUEST_CHANGES" && !h.requestedChanges(mr) {
-		return &SentBut{msg.T("gl.notrequested", pr.URL)}
+		return &SentBut{Msg: msg.T("gl.notrequested", pr.URL)}
 	}
 	return nil
 }
@@ -715,7 +747,7 @@ func (h gitlabHost) requestedChanges(mr string) bool {
 func (h gitlabHost) sendable(mr string, pr *Info, event string) (glDiffRefs, error) {
 	if event == "REQUEST_CHANGES" {
 		if ok, version := h.canRequestChanges(); !ok {
-			return glDiffRefs{}, msg.Err("gl.norequest", version)
+			return glDiffRefs{BaseSha: "", StartSha: "", HeadSha: ""}, msg.Err("gl.norequest", version)
 		}
 	}
 	// publishing publishes every draft of the user on the merge request: one
@@ -723,19 +755,19 @@ func (h gitlabHost) sendable(mr string, pr *Info, event string) (glDiffRefs, err
 	// out with this review
 	var left []json.RawMessage
 	if err := h.api("GET", mr+"/draft_notes?per_page=1", nil, &left); err != nil {
-		return glDiffRefs{}, err
+		return glDiffRefs{BaseSha: "", StartSha: "", HeadSha: ""}, err
 	}
 	if len(left) > 0 {
-		return glDiffRefs{}, msg.Err("gl.pendingdraft", pr.URL)
+		return glDiffRefs{BaseSha: "", StartSha: "", HeadSha: ""}, msg.Err("gl.pendingdraft", pr.URL)
 	}
 	// the merge request moved on since it was read: the lines may not agree
 	var now glMR
 	if err := h.api("GET", mr, nil, &now); err != nil {
-		return glDiffRefs{}, err
+		return glDiffRefs{BaseSha: "", StartSha: "", HeadSha: ""}, err
 	}
 	refs := now.DiffRefs
 	if refs == nil || now.head() != pr.HeadRefOid || refs.HeadSha != pr.HeadRefOid {
-		return glDiffRefs{}, msg.Err("gl.moved")
+		return glDiffRefs{BaseSha: "", StartSha: "", HeadSha: ""}, msg.Err("gl.moved")
 	}
 	return *refs, nil
 }
@@ -911,27 +943,52 @@ func glLineOf(text string, side prline.Side, line int) glLine {
 		switch l[0] {
 		case '+':
 			if !base && newNo == line {
-				return glLine{new: line, old: oldNo, added: true}
+				return glLine{
+					new:     line,
+					old:     oldNo,
+					added:   true,
+					removed: false,
+				}
 			}
 			newNo++
 		case '-':
 			if base && oldNo == line {
-				return glLine{new: newNo, old: line, removed: true}
+				return glLine{
+					new:     newNo,
+					old:     line,
+					removed: true,
+					added:   false,
+				}
 			}
 			oldNo++
 		case '\\': // "\ No newline at end of file"
 		default:
 			if (base && oldNo == line) || (!base && newNo == line) {
-				return glLine{new: newNo, old: oldNo}
+				return glLine{
+					new:     newNo,
+					old:     oldNo,
+					added:   false,
+					removed: false,
+				}
 			}
 			oldNo++
 			newNo++
 		}
 	}
 	if base {
-		return glLine{new: newNo + line - oldNo, old: line}
+		return glLine{
+			new:     newNo + line - oldNo,
+			old:     line,
+			added:   false,
+			removed: false,
+		}
 	}
-	return glLine{new: line, old: oldNo + line - newNo}
+	return glLine{
+		new:     line,
+		old:     oldNo + line - newNo,
+		added:   false,
+		removed: false,
+	}
 }
 
 // hunkStart reads the first line of each side from a hunk header,

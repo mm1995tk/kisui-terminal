@@ -47,7 +47,19 @@ type ImageView struct {
 
 // NewImageView loads the image at path.
 func NewImageView(path string) *ImageView {
-	v := &ImageView{Path: path, Id: nextImageID()}
+	v := &ImageView{
+		Path:      path,
+		Id:        nextImageID(),
+		Img:       nil,
+		Format:    "",
+		Size:      0,
+		Err:       nil,
+		CacheW:    0,
+		CacheH:    0,
+		CacheCell: [2]int{},
+		CacheGen:  0,
+		Cache:     nil,
+	}
 	f, st, err := regular.Open(path)
 	if err != nil {
 		v.Err = err
@@ -82,7 +94,19 @@ func decodeImage(r io.ReadSeeker) (image.Image, string, error) {
 // NewImageViewFromData shows already-loaded image bytes (for example a
 // rendered web page) under the given display name.
 func NewImageViewFromData(name string, data []byte) *ImageView {
-	v := &ImageView{Path: name, Size: int64(len(data)), Id: nextImageID()}
+	v := &ImageView{
+		Path:      name,
+		Size:      int64(len(data)),
+		Id:        nextImageID(),
+		Img:       nil,
+		Format:    "",
+		Err:       nil,
+		CacheW:    0,
+		CacheH:    0,
+		CacheCell: [2]int{},
+		CacheGen:  0,
+		Cache:     nil,
+	}
 	v.Img, v.Format, v.Err = decodeImage(bytes.NewReader(data))
 	return v
 }
@@ -166,11 +190,36 @@ func (v *ImageView) RowsFor(w int) int {
 func (a *Core) BuildImagePane(t *Tab, w, h int) screen.Pane {
 	v := t.Img
 	p := screen.Pane{
-		ID:       v.Path,
-		Kind:     screen.KindImage,
-		Title:    screen.Title{Text: v.Name()},
-		Viewport: screen.Viewport{Rows: h, Cols: w},
-		Caption:  v.Info(),
+		ID:   v.Path,
+		Kind: screen.KindImage,
+		Title: screen.Title{
+			Text:     v.Name(),
+			Dirty:    false,
+			ReadOnly: false,
+			Peer:     "",
+			Copy:     false,
+			Copied:   false,
+			Added:    0,
+			Deleted:  0,
+			Note:     msg.Msg{Key: "", Args: nil},
+			NoteWarn: false,
+		},
+		Viewport: screen.Viewport{
+			Rows:  h,
+			Cols:  w,
+			Top:   0,
+			Left:  0,
+			Total: 0,
+		},
+		Caption:    v.Info(),
+		Lines:      nil,
+		CurLine:    0,
+		Cursors:    nil,
+		Selections: nil,
+		Image:      nil,
+		Diff:       nil,
+		Preview:    nil,
+		Dim:        false,
 	}
 	if v.Err == nil {
 		b := v.Img.Bounds()

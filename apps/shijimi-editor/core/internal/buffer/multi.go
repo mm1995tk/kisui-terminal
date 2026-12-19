@@ -60,7 +60,12 @@ func (b *Buffer) Extra() []Range { return append([]Range(nil), b.extra...) }
 func (b *Buffer) ClearExtra() { b.extra = nil }
 
 func (b *Buffer) primaryRange() Range {
-	r := Range{Cur: b.Cur, want: b.wantVis}
+	r := Range{
+		Cur:       b.Cur,
+		want:      b.wantVis,
+		Anchor:    Pos{Row: 0, Col: 0},
+		HasAnchor: false,
+	}
 	if b.Anchor != nil {
 		r.Anchor, r.HasAnchor = *b.Anchor, true
 	}
@@ -118,9 +123,9 @@ func shiftInsert(p, start, end Pos) Pos {
 		return p
 	}
 	if p.Row == start.Row {
-		return Pos{end.Row, end.Col + p.Col - start.Col}
+		return Pos{Row: end.Row, Col: end.Col + p.Col - start.Col}
 	}
-	return Pos{p.Row + end.Row - start.Row, p.Col}
+	return Pos{Row: p.Row + end.Row - start.Row, Col: p.Col}
 }
 
 func shiftDelete(p, s, e Pos) Pos {
@@ -131,9 +136,9 @@ func shiftDelete(p, s, e Pos) Pos {
 		return s
 	}
 	if p.Row == e.Row {
-		return Pos{s.Row, s.Col + p.Col - e.Col}
+		return Pos{Row: s.Row, Col: s.Col + p.Col - e.Col}
 	}
-	return Pos{p.Row - (e.Row - s.Row), p.Col}
+	return Pos{Row: p.Row - (e.Row - s.Row), Col: p.Col}
 }
 
 // setRanges makes ranges the cursor set: it sorts them, merges overlapping
@@ -146,7 +151,7 @@ func (b *Buffer) setRanges(ranges []Range, prim int) {
 	items := make([]item, len(ranges))
 	for i, r := range ranges {
 		r.Cur, r.Anchor = b.ClampPos(r.Cur), b.ClampPos(r.Anchor)
-		items[i] = item{r, i == prim}
+		items[i] = item{Range: r, prim: i == prim}
 	}
 	sort.SliceStable(items, func(i, j int) bool {
 		si, sj := items[i].Start(), items[j].Start()
@@ -208,13 +213,18 @@ func (b *Buffer) shiftRows(r Range, dir int) (Range, bool) {
 			return p, false
 		}
 		vis := VisualCol(b.Lines[p.Row], p.Col)
-		return Pos{row, ColFromVisual(b.Lines[row], vis)}, true
+		return Pos{Row: row, Col: ColFromVisual(b.Lines[row], vis)}, true
 	}
 	cur, ok := move(r.Cur)
 	if !ok {
 		return r, false
 	}
-	nr := Range{Cur: cur, want: r.want}
+	nr := Range{
+		Cur:       cur,
+		want:      r.want,
+		Anchor:    Pos{Row: 0, Col: 0},
+		HasAnchor: false,
+	}
 	if r.HasAnchor {
 		a, ok := move(r.Anchor)
 		if !ok {
@@ -243,7 +253,7 @@ func (b *Buffer) SelectMatches(re *regexp.Regexp) error {
 			if e.Col < len(b.Lines[e.Row]) {
 				e.Col++
 			} else if e.Row+1 < len(b.Lines) {
-				e = Pos{e.Row + 1, 0}
+				e = Pos{Row: e.Row + 1, Col: 0}
 			}
 		}
 		text := b.textRange(s, e)
@@ -256,7 +266,12 @@ func (b *Buffer) SelectMatches(re *regexp.Regexp) error {
 			if i == prim && primOut < 0 {
 				primOut = len(out)
 			}
-			out = append(out, Range{Anchor: from, HasAnchor: true, Cur: to})
+			out = append(out, Range{
+				Anchor:    from,
+				HasAnchor: true,
+				Cur:       to,
+				want:      0,
+			})
 		}
 	}
 	if len(out) == 0 {
@@ -278,7 +293,7 @@ func (p Pos) advance(text string, n int) Pos {
 		}
 		n--
 		if r == '\n' {
-			p = Pos{p.Row + 1, 0}
+			p = Pos{Row: p.Row + 1, Col: 0}
 		} else {
 			p.Col++
 		}

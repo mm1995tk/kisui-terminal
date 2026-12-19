@@ -167,7 +167,7 @@ func (a *Core) markPlace(t *Tab, th *prhost.Thread) (pane string, at *screen.Pos
 		return pane, nil
 	}
 	if _, last, ok := th.Lines.On(prline.Head); ok {
-		return pane, &screen.Pos{Line: last - 1}
+		return pane, &screen.Pos{Line: last - 1, Col: 0}
 	}
 	_, last, ok := th.Lines.On(prline.Base)
 	dv := a.DiffOf(t)
@@ -175,10 +175,10 @@ func (a *Core) markPlace(t *Tab, th *prhost.Thread) (pane string, at *screen.Pos
 		return pane, nil
 	}
 	if dv.twoPanes() {
-		return basePaneID(t.Buf.Path), &screen.Pos{Line: last - 1}
+		return basePaneID(t.Buf.Path), &screen.Pos{Line: last - 1, Col: 0}
 	}
 	if idx, ok := dv.rowOf(th.Lines.End()); ok && dv.Rows[idx].New >= 0 {
-		return pane, &screen.Pos{Line: dv.Rows[idx].New}
+		return pane, &screen.Pos{Line: dv.Rows[idx].New, Col: 0}
 	}
 	return pane, nil
 }

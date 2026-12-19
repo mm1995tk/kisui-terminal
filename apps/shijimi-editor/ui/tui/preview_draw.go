@@ -112,7 +112,7 @@ func drawMdLine(l screen.Line, w int) string {
 		if sp.Text == "" {
 			continue
 		}
-		k := mdSpanKey{core.StyleColor(sp.Style), core.StyleColor(sp.Bg), sp.Bold, sp.Italic, sp.Underline, sp.Strike}
+		k := mdSpanKey{fg: core.StyleColor(sp.Style), bg: core.StyleColor(sp.Bg), bold: sp.Bold, italic: sp.Italic, under: sp.Underline, strike: sp.Strike}
 		if k.fg == "" {
 			k.fg = cEditorFg
 		}

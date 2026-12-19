@@ -20,7 +20,26 @@ func previewApp(t *testing.T, dir, src string) *App {
 	b := core.NewBuffer()
 	b.Insert(src)
 	b.Path = filepath.Join(dir, "x.md")
-	a := appOf(&core.Core{Cfg: &config.Config{}, Tabs: []*core.Tab{core.NewTab(b)}})
+	a := appWithTabs(t, &config.Config{
+		Editor: config.Editor{
+			AutoSave:       false,
+			AutoSaveDelay:  0,
+			WatchFiles:     false,
+			MermaidCommand: "",
+			LineNumber:     "",
+			FileIcons:      false,
+			MouseHover:     false,
+			IndentGuides:   false,
+			Theme:          "",
+		},
+		Keys:      config.Keys{Normal: nil, Insert: nil, Select: nil},
+		Search:    config.Search{Exclude: nil, Include: nil},
+		PR:        config.PR{Hosts: nil},
+		Languages: nil,
+		Servers:   nil,
+		Sources:   nil,
+		Warnings:  nil,
+	}, core.NewTab(b))
 	a.core.Tabs[0].Buf.Cur.Row = 0
 	a.core.Tabs[0].Md.Mode = core.PreviewSplit
 	return a
@@ -131,7 +150,13 @@ func TestPreviewPaneImages(t *testing.T) {
 	if len(ims) != 2 {
 		t.Fatalf("images = %+v", ims)
 	}
-	want := screen.ImageRef{Blob: core.BlobFile + filepath.Join(dir, "a.png"), Width: 40, Height: 400}
+	want := screen.ImageRef{
+		Blob:   core.BlobFile + filepath.Join(dir, "a.png"),
+		Width:  40,
+		Height: 400,
+		Format: "",
+		Size:   0,
+	}
 	for i, im := range ims {
 		if im.Image != want || im.Rows < 3 {
 			t.Fatalf("image %d = %+v, want %+v", i, im, want)
@@ -203,7 +228,17 @@ func TestWheelOverSplitPreview(t *testing.T) {
 	l := a.layout()
 	a.core.BuildPreviewPane(tb, 30, 5) // PrevTop starts at its place
 	wheel := func(x int) {
-		a.HandleMouse(a.locate(x, l.editY+2, input.Mouse{Action: input.MousePress, Button: input.MouseWheelDown}))
+		a.HandleMouse(a.locate(x, l.editY+2, input.Mouse{
+			Action: input.MousePress,
+			Button: input.MouseWheelDown,
+			Region: 0,
+			Row:    0,
+			Col:    0,
+			Shift:  false,
+			Alt:    false,
+			Ctrl:   false,
+			Clicks: 0,
+		}))
 	}
 	wheel(l.rightX + a.editW(tb, l) + 2)
 	if tb.Md.Top == 0 || tb.Buf.ScrollRow != 0 || tb.Buf.Cur.Row != 0 {
@@ -232,20 +267,51 @@ func TestPreviewFollowsDocumentEndWithinOneSourceLine(t *testing.T) {
 	if pw != 38 || l.editH != 6 || p.Viewport.Total != 5 || p.Viewport.Rows != 4 || p.Viewport.Top != 0 {
 		t.Fatalf("fixture: width %d, height %d, viewport %+v", pw, l.editH, p.Viewport)
 	}
-	a.Update(input.Key{Code: input.KeyEnd, Mod: input.ModCtrl})
+	a.Update(input.Key{
+		Code:        input.KeyEnd,
+		Mod:         input.ModCtrl,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Text:        "",
+		Repeat:      false,
+	})
 	p = a.core.BuildPreviewPane(tb, pw, l.editH)
 	if tb.Buf.Cur.Row != 0 || tb.Buf.Cur.Col != 153 || p.Viewport.Top != 1 || p.Lines[len(p.Lines)-1].No != 4 {
 		t.Fatalf("document end: cursor %+v, viewport %+v", tb.Buf.Cur, p.Viewport)
 	}
-	a.HandleMouse(a.locate(l.rightX+l.rightW-1, l.editY, input.Mouse{Action: input.MousePress, Button: input.MouseWheelUp}))
+	a.HandleMouse(a.locate(l.rightX+l.rightW-1, l.editY, input.Mouse{
+		Action: input.MousePress,
+		Button: input.MouseWheelUp,
+		Region: 0,
+		Row:    0,
+		Col:    0,
+		Shift:  false,
+		Alt:    false,
+		Ctrl:   false,
+		Clicks: 0,
+	}))
 	for range 3 {
 		if p = a.core.BuildPreviewPane(tb, pw, l.editH); p.Viewport.Top != 0 {
 			t.Fatalf("stationary cursor replaced wheel position: %+v", p.Viewport)
 		}
 	}
-	a.Update(input.Key{Code: input.KeyHome, Mod: input.ModCtrl})
+	a.Update(input.Key{
+		Code:        input.KeyHome,
+		Mod:         input.ModCtrl,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Text:        "",
+		Repeat:      false,
+	})
 	a.core.BuildPreviewPane(tb, pw, l.editH)
-	a.Update(input.Key{Code: input.KeyEnd, Mod: input.ModCtrl})
+	a.Update(input.Key{
+		Code:        input.KeyEnd,
+		Mod:         input.ModCtrl,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Text:        "",
+		Repeat:      false,
+	})
 	if p = a.core.BuildPreviewPane(tb, pw, l.editH); p.Viewport.Top != 1 {
 		t.Fatalf("document end after moving again: %+v", p.Viewport)
 	}

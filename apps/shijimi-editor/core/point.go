@@ -84,14 +84,14 @@ func ParseLineRange(s string) (start, end int, ok bool) {
 func (a *Core) ctlPoint(r ctl.Request) (CtlResponse, []Effect) {
 	p, m := pointerOf(r.Path, r.Line, r.Text)
 	if !m.IsZero() {
-		return CtlResponse{Error: m}, nil
+		return CtlResponse{Error: m, OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
 	}
 	p.Title, p.Hint = msg.T("point.title"), msg.T("point.hint")
 	m, effs := a.pointAt(p, pointFade)
 	if !m.IsZero() {
-		return CtlResponse{Error: m}, nil
+		return CtlResponse{Error: m, OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
 	}
-	return CtlResponse{OK: true}, effs
+	return CtlResponse{OK: true, Error: msg.Msg{Key: "", Args: nil}, Message: msg.Msg{Key: "", Args: nil}}, effs
 }
 
 // pointerOf is the Pointer of a place as the control socket gives it (shj
@@ -101,12 +101,42 @@ func (a *Core) ctlPoint(r ctl.Request) (CtlResponse, []Effect) {
 func pointerOf(path, lines, text string) (Pointer, msg.Msg) {
 	start, end, ok := ParseLineRange(lines)
 	if !ok {
-		return Pointer{}, msg.T("ctl.point.badline", lines)
+		return Pointer{
+			Path:   "",
+			Start:  0,
+			End:    0,
+			Text:   "",
+			Title:  msg.Msg{Key: "", Args: nil},
+			Hint:   msg.Msg{Key: "", Args: nil},
+			Lit:    false,
+			Bubble: false,
+			Bare:   false,
+		}, msg.T("ctl.point.badline", lines)
 	}
 	if !filepath.IsAbs(path) {
-		return Pointer{}, msg.T("ctl.cantopen").Add(path)
+		return Pointer{
+			Path:   "",
+			Start:  0,
+			End:    0,
+			Text:   "",
+			Title:  msg.Msg{Key: "", Args: nil},
+			Hint:   msg.Msg{Key: "", Args: nil},
+			Lit:    false,
+			Bubble: false,
+			Bare:   false,
+		}, msg.T("ctl.cantopen").Add(path)
 	}
-	return Pointer{Path: path, Start: start, End: end, Text: strings.TrimSpace(text)}, msg.Msg{}
+	return Pointer{
+		Path:   path,
+		Start:  start,
+		End:    end,
+		Text:   strings.TrimSpace(text),
+		Title:  msg.Msg{Key: "", Args: nil},
+		Hint:   msg.Msg{Key: "", Args: nil},
+		Lit:    false,
+		Bubble: false,
+		Bare:   false,
+	}, msg.Msg{Key: "", Args: nil}
 }
 
 // pointAt shows p: it opens its file (the diff of it when it is one of the
@@ -131,9 +161,9 @@ func (a *Core) pointAt(p Pointer, fade time.Duration) (msg.Msg, []Effect) {
 	p.Lit, p.Bubble = true, p.hasBubble()
 	a.point.cur = &p
 	if fade <= 0 {
-		return msg.Msg{}, nil
+		return msg.Msg{Key: "", Args: nil}, nil
 	}
-	return msg.Msg{}, []Effect{StartTimer{After: fade, Fire: PointFade{a.point.seq}}}
+	return msg.Msg{Key: "", Args: nil}, []Effect{StartTimer{After: fade, Fire: PointFade{seq: a.point.seq}}}
 }
 
 // pointTarget checks, changing nothing, that p can be shown: the file is
@@ -165,7 +195,7 @@ func (a *Core) pointTarget(p Pointer) (Pointer, msg.Msg) {
 	if open != nil {
 		p.Path = open.Path() // the tab open through a symbolic link, not a second one
 	}
-	return p, msg.Msg{}
+	return p, msg.Msg{Key: "", Args: nil}
 }
 
 // openPointed shows the file of p, which pointTarget checked: in the diff of
@@ -191,7 +221,7 @@ func (a *Core) openPointed(p Pointer) (*Tab, msg.Msg) {
 	if t.Md.Mode == PreviewFull {
 		t.Md.Mode, t.Md.scanned = PreviewSplit, false // the lines are not shown in the full preview
 	}
-	return t, msg.Msg{}
+	return t, msg.Msg{Key: "", Args: nil}
 }
 
 // placeAtPoint closes what hangs from the cursor, puts the cursor on the
@@ -384,7 +414,21 @@ func pointLines(text string, w int) [][]rune {
 // ends in "…".
 func (a *Core) PointOverlay(w, rows int) screen.Overlay {
 	p := a.point.cur
-	ov := screen.Overlay{Kind: screen.OverlayPoint}
+	ov := screen.Overlay{
+		Kind:      screen.OverlayPoint,
+		Pane:      "",
+		At:        nil,
+		Title:     msg.Msg{Key: "", Args: nil},
+		Lines:     nil,
+		Items:     nil,
+		Active:    0,
+		Field:     nil,
+		View:      nil,
+		Hint:      msg.Msg{Key: "", Args: nil},
+		CopyLabel: msg.Msg{Key: "", Args: nil},
+		Images:    nil,
+		Compose:   nil,
+	}
 	if p == nil {
 		return ov
 	}
@@ -396,14 +440,44 @@ func (a *Core) PointOverlay(w, rows int) screen.Overlay {
 		lines = lines[:rows]
 	}
 	ov.Pane, ov.Title, ov.Hint = p.Path, p.Title, p.Hint
-	ov.At = &screen.Pos{Line: p.End + 1}
-	ov.View = &screen.Viewport{Rows: len(lines), Cols: tw, Total: len(lines)}
+	ov.At = &screen.Pos{Line: p.End + 1, Col: 0}
+	ov.View = &screen.Viewport{
+		Rows:  len(lines),
+		Cols:  tw,
+		Total: len(lines),
+		Top:   0,
+		Left:  0,
+	}
 	for i, l := range lines {
 		s := string(l)
 		if cut && i == len(lines)-1 {
 			s = ansi.Truncate(s+" …", tw, "…")
 		}
-		ov.Lines = append(ov.Lines, screen.Line{No: i, Spans: []screen.Span{{Text: s}}})
+		ov.Lines = append(ov.Lines, screen.Line{
+			No: i,
+			Spans: []screen.Span{{
+				Text:      s,
+				Style:     "",
+				Bg:        "",
+				Bold:      false,
+				Italic:    false,
+				Underline: false,
+				Strike:    false,
+				Link:      "",
+			}},
+			Marks:  nil,
+			Diag:   nil,
+			Guides: nil,
+			Blank:  false,
+			Words:  nil,
+			Indent: 0,
+			Band:   "",
+			Dim:    false,
+			Rule:   false,
+			Point:  false,
+			Note:   "",
+			Head:   nil,
+		})
 	}
 	return ov
 }

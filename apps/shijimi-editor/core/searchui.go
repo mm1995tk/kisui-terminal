@@ -68,7 +68,32 @@ type SearchPanel struct {
 }
 
 func newSearchPanel(def config.Search) *SearchPanel {
-	s := &SearchPanel{Skipped: map[string]bool{}}
+	s := &SearchPanel{
+		Skipped:  map[string]bool{},
+		Open:     false,
+		In:       [4]widget.InputField{},
+		Field:    0,
+		CaseSens: false,
+		Word:     false,
+		Regex:    false,
+		KeepCase: false,
+		seq:      atomic.Int64{},
+		Busy:     false,
+		Res: search.Result{
+			Hits:      nil,
+			Files:     0,
+			Truncated: false,
+			Err:       nil,
+		},
+		Cursor:     0,
+		Scroll:     0,
+		restore:    false,
+		restoreAt:  0,
+		restoreKey: "",
+		BodyH:      0,
+		rect:       [4]int{},
+		View:       searchView{path: "", Lines: nil, Colors: nil},
+	}
 	for i := range s.In {
 		s.In[i] = widget.NewInputField(4096)
 	}
@@ -217,7 +242,7 @@ func (a *Core) scheduleSearch() []Effect {
 	s := a.Search
 	seq := s.seq.Add(1)
 	s.Busy = true
-	return []Effect{StartTimer{After: searchDebounce, Fire: SearchTick{seq}}}
+	return []Effect{StartTimer{After: searchDebounce, Fire: SearchTick{seq: seq}}}
 }
 
 // searchTick starts the search a debounce timer was waiting for, unless more
@@ -502,7 +527,7 @@ func (a *Core) loadView(path string) {
 	if v.path == path {
 		return
 	}
-	*v = searchView{path: path}
+	*v = searchView{path: path, Lines: nil, Colors: nil}
 	for _, t := range a.Tabs {
 		if t.Kind == TabText && t.Buf.Path == path {
 			v.Lines, v.Colors = t.Buf.Lines, t.Hl.Colors(t.Buf)

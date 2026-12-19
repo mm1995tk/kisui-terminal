@@ -30,12 +30,25 @@ func (a *App) SetGUIPane(do func(ctl.PaneRequest) (ctl.PaneReply, error)) {
 	a.mux.gui = &guiBackend{do: do}
 	a.mux.resolved = false
 	if isMuxFallback(a.core.Status.Msg.Key) {
-		a.core.Status.Msg = msg.Msg{}
+		a.core.Status.Msg = msg.Msg{Key: "", Args: nil}
 	}
 }
 
 func (g *guiBackend) split(cwd string, env []string) (string, error) {
-	r, err := g.do(ctl.PaneRequest{Op: "split", Cwd: cwd, Env: env})
+	r, err := g.do(ctl.PaneRequest{
+		Op:     "split",
+		Cwd:    cwd,
+		Env:    env,
+		TermID: "",
+		PID:    0,
+		ID:     "",
+		Kind:   "",
+		Path:   "",
+		URL:    "",
+		Text:   "",
+		Enter:  false,
+		N:      0,
+	})
 	if err != nil {
 		return "", err
 	}
@@ -46,29 +59,109 @@ func (g *guiBackend) split(cwd string, env []string) (string, error) {
 }
 
 func (g *guiBackend) alive(id string) bool {
-	r, err := g.do(ctl.PaneRequest{Op: "alive", ID: id})
+	r, err := g.do(ctl.PaneRequest{
+		Op:     "alive",
+		ID:     id,
+		TermID: "",
+		PID:    0,
+		Cwd:    "",
+		Kind:   "",
+		Path:   "",
+		URL:    "",
+		Env:    nil,
+		Text:   "",
+		Enter:  false,
+		N:      0,
+	})
 	return err == nil && r.Alive
 }
 
 func (g *guiBackend) show(id string) error {
-	_, err := g.do(ctl.PaneRequest{Op: "show", ID: id})
+	_, err := g.do(ctl.PaneRequest{
+		Op:     "show",
+		ID:     id,
+		TermID: "",
+		PID:    0,
+		Cwd:    "",
+		Kind:   "",
+		Path:   "",
+		URL:    "",
+		Env:    nil,
+		Text:   "",
+		Enter:  false,
+		N:      0,
+	})
 	return err
 }
 
 func (g *guiBackend) hide() error {
-	_, err := g.do(ctl.PaneRequest{Op: "hide"})
+	_, err := g.do(ctl.PaneRequest{
+		Op:     "hide",
+		TermID: "",
+		PID:    0,
+		ID:     "",
+		Cwd:    "",
+		Kind:   "",
+		Path:   "",
+		URL:    "",
+		Env:    nil,
+		Text:   "",
+		Enter:  false,
+		N:      0,
+	})
 	return err
 }
 
 func (g *guiBackend) send(id, text string, enter bool) error {
-	_, err := g.do(ctl.PaneRequest{Op: "send", ID: id, Text: text, Enter: enter})
+	_, err := g.do(ctl.PaneRequest{
+		Op:     "send",
+		ID:     id,
+		Text:   text,
+		Enter:  enter,
+		TermID: "",
+		PID:    0,
+		Cwd:    "",
+		Kind:   "",
+		Path:   "",
+		URL:    "",
+		Env:    nil,
+		N:      0,
+	})
 	return err
 }
 
-func (g *guiBackend) close(id string) { _, _ = g.do(ctl.PaneRequest{Op: "close", ID: id}) }
+func (g *guiBackend) close(id string) {
+	_, _ = g.do(ctl.PaneRequest{
+		Op:     "close",
+		ID:     id,
+		TermID: "",
+		PID:    0,
+		Cwd:    "",
+		Kind:   "",
+		Path:   "",
+		URL:    "",
+		Env:    nil,
+		Text:   "",
+		Enter:  false,
+		N:      0,
+	})
+}
 
 func (g *guiBackend) openMedia(kind, path string) error {
-	_, err := g.do(ctl.PaneRequest{Op: "open", Kind: kind, Path: path})
+	_, err := g.do(ctl.PaneRequest{
+		Op:     "open",
+		Kind:   kind,
+		Path:   path,
+		TermID: "",
+		PID:    0,
+		ID:     "",
+		Cwd:    "",
+		URL:    "",
+		Env:    nil,
+		Text:   "",
+		Enter:  false,
+		N:      0,
+	})
 	return err
 }
 
@@ -85,6 +178,19 @@ func (a *App) OpenMedia(kind, path string) (bool, error) {
 }
 
 func (g *guiBackend) openBrowser(url string) error {
-	_, err := g.do(ctl.PaneRequest{Op: "open", Kind: "browser", URL: url})
+	_, err := g.do(ctl.PaneRequest{
+		Op:     "open",
+		Kind:   "browser",
+		URL:    url,
+		TermID: "",
+		PID:    0,
+		ID:     "",
+		Cwd:    "",
+		Path:   "",
+		Env:    nil,
+		Text:   "",
+		Enter:  false,
+		N:      0,
+	})
 	return err
 }

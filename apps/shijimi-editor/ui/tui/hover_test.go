@@ -43,7 +43,12 @@ func TestHoverBoxShapeAndScroll(t *testing.T) {
 
 // The borders carry no text: the headings and the keys are rows inside the box.
 func TestHoverLayoutHeadingsRulesAndKeys(t *testing.T) {
-	v := core.NewHoverView(goplsHover, []core.HoverDiag{{Severity: 1, Message: "boom"}}, 80, 30, false)
+	v := core.NewHoverView(goplsHover, []core.HoverDiag{{
+		Severity: 1,
+		Message:  "boom",
+		Label:    "",
+		Href:     "",
+	}}, 80, 30, false)
 	box := drawHover(v.Overlay(0, 1, -1), nil, false)
 	var plain []string
 	for _, r := range box {
@@ -83,7 +88,14 @@ func TestHoverKeysTabCopyZoom(t *testing.T) {
 	if a.core.Clipboard != "func Println(a ...any) (n int, err error)" || a.core.Hover.Text == "" || a.core.HoverCopied() != 0 {
 		t.Fatalf("y: clipboard=%q hover=%v copied=%d", a.core.Clipboard, a.core.Hover.Text != "", a.core.HoverCopied())
 	}
-	a.Update(input.Key{Code: KeyTab})
+	a.Update(input.Key{
+		Code:        KeyTab,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Text:        "",
+		Mod:         0,
+		Repeat:      false,
+	})
 	if a.core.HoverFocus() != 1 || a.core.Hover.Text == "" {
 		t.Fatalf("tab: focus %d", a.core.HoverFocus())
 	}
@@ -91,7 +103,14 @@ func TestHoverKeysTabCopyZoom(t *testing.T) {
 	if !strings.HasPrefix(a.core.Clipboard, "Println formats") || strings.Contains(a.core.Clipboard, "func Println") {
 		t.Fatalf("doc copy: %q", a.core.Clipboard)
 	}
-	a.Update(input.Key{Code: KeyTab})
+	a.Update(input.Key{
+		Code:        KeyTab,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Text:        "",
+		Mod:         0,
+		Repeat:      false,
+	})
 	if a.core.HoverFocus() != 0 {
 		t.Fatalf("tab wraps: focus %d", a.core.HoverFocus())
 	}
@@ -175,7 +194,7 @@ func TestHoverAnchorSurvivesShrinkingFile(t *testing.T) {
 	a := newTestApp(t, "a\nb\nc\nd\nlast line\n")
 	a.core.Hover.Text, a.core.Hover.At = "text", &core.Pos{Row: 4, Col: 6}
 	b := a.core.CurText().Buf
-	b.Lines, b.Cur = b.Lines[:1], core.Pos{}
+	b.Lines, b.Cur = b.Lines[:1], core.Pos{Row: 0, Col: 0}
 	_ = a.render()
 	if at := a.hoverOverlay(a.layout()).At; at == nil || at.Line != 0 {
 		t.Fatalf("anchor = %v", at)

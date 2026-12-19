@@ -31,6 +31,14 @@ func TestDetailsClosedByDefault(t *testing.T) {
 	doc := Render(detailsSrc, 60, Opts{
 		DetailsOpen: func(id int, def bool) bool { return def },
 		DetailsHint: hint,
+		Mermaid:     nil,
+		Image:       nil,
+		Wrapped:     nil,
+		Exact:       nil,
+		FrontMatter: false,
+		DetailsName: "",
+		seq:         nil,
+		lex:         nil,
 	}, plainLex)
 	got := detailsText(doc)
 	for _, want := range []string{"before", "▸ More info  click: open", "▾ Shown  click: close", "│ visible", "after"} {
@@ -47,7 +55,12 @@ func TestDetailsClosedByDefault(t *testing.T) {
 	if len(doc.Details) != 2 || doc.Details[0].ID != 0 || doc.Details[1].ID != 2 {
 		t.Fatalf("details = %+v", doc.Details)
 	}
-	if !strings.HasPrefix(detailsText(Doc{Lines: doc.Lines[doc.Details[1].Row:]}), "▾ Shown") {
+	if !strings.HasPrefix(detailsText(Doc{
+		Lines:   doc.Lines[doc.Details[1].Row:],
+		Images:  nil,
+		Copy:    nil,
+		Details: nil,
+	}), "▾ Shown") {
 		t.Fatalf("row of Shown = %d in\n%s", doc.Details[1].Row, got)
 	}
 }
@@ -56,6 +69,14 @@ func TestDetailsOpenedShowsNested(t *testing.T) {
 	doc := Render(detailsSrc, 60, Opts{
 		DetailsOpen: func(id int, def bool) bool { return id == 0 || def },
 		DetailsHint: hint,
+		Mermaid:     nil,
+		Image:       nil,
+		Wrapped:     nil,
+		Exact:       nil,
+		FrontMatter: false,
+		DetailsName: "",
+		seq:         nil,
+		lex:         nil,
 	}, plainLex)
 	got := detailsText(doc)
 	for _, want := range []string{"▾ More info", "│ hidden text", "│ ▾ Inner", "│ │ deep", "▾ Shown"} {
@@ -74,21 +95,54 @@ func TestDetailsOpenedShowsNested(t *testing.T) {
 
 func TestDetailsOpenWithoutChooser(t *testing.T) {
 	// the agent panel passes no DetailsOpen: everything is shown, with no hint
-	got := detailsText(Render(detailsSrc, 60, Opts{}, plainLex))
+	got := detailsText(Render(detailsSrc, 60, Opts{
+		Mermaid:     nil,
+		Image:       nil,
+		Wrapped:     nil,
+		Exact:       nil,
+		FrontMatter: false,
+		DetailsOpen: nil,
+		DetailsHint: nil,
+		DetailsName: "",
+		seq:         nil,
+		lex:         nil,
+	}, plainLex))
 	if !strings.Contains(got, "▾ More info\n") || !strings.Contains(got, "│ hidden text") || strings.Contains(got, "click") {
 		t.Fatalf("got\n%s", got)
 	}
 }
 
 func TestDetailsEmptySummary(t *testing.T) {
-	got := detailsText(Render("<details>\nbody\n</details>\n", 60, Opts{DetailsOpen: func(int, bool) bool { return false }, DetailsName: "Details"}, plainLex))
+	got := detailsText(Render("<details>\nbody\n</details>\n", 60, Opts{
+		DetailsOpen: func(int, bool) bool { return false },
+		DetailsName: "Details",
+		Mermaid:     nil,
+		Image:       nil,
+		Wrapped:     nil,
+		Exact:       nil,
+		FrontMatter: false,
+		DetailsHint: nil,
+		seq:         nil,
+		lex:         nil,
+	}, plainLex))
 	if strings.TrimSpace(got) != "▸ Details" {
 		t.Fatalf("got %q", got)
 	}
 }
 
 func TestDetailsUnclosedTakesTheRest(t *testing.T) {
-	got := detailsText(Render("a\n\n<details><summary>S</summary>\nb\n\nc\n", 60, Opts{DetailsOpen: func(int, bool) bool { return false }}, plainLex))
+	got := detailsText(Render("a\n\n<details><summary>S</summary>\nb\n\nc\n", 60, Opts{
+		DetailsOpen: func(int, bool) bool { return false },
+		Mermaid:     nil,
+		Image:       nil,
+		Wrapped:     nil,
+		Exact:       nil,
+		FrontMatter: false,
+		DetailsHint: nil,
+		DetailsName: "",
+		seq:         nil,
+		lex:         nil,
+	}, plainLex))
 	if strings.Contains(got, "b") || strings.Contains(got, "c") || !strings.Contains(got, "▸ S") {
 		t.Fatalf("got\n%s", got)
 	}
@@ -119,7 +173,18 @@ func TestDetailsTagsInCodeAreText(t *testing.T) {
 	if len(b) != 2 || b[0].Kind != Details || b[len(b)-1].Text != "after" {
 		t.Fatalf("blocks = %+v", b)
 	}
-	got := detailsText(Render(src, 60, Opts{}, plainLex))
+	got := detailsText(Render(src, 60, Opts{
+		Mermaid:     nil,
+		Image:       nil,
+		Wrapped:     nil,
+		Exact:       nil,
+		FrontMatter: false,
+		DetailsOpen: nil,
+		DetailsHint: nil,
+		DetailsName: "",
+		seq:         nil,
+		lex:         nil,
+	}, plainLex))
 	for _, want := range []string{"<details>", "</details>", "after"} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("missing %q in\n%s", want, got)
@@ -148,7 +213,18 @@ func TestDetailsSummaryNotFromCode(t *testing.T) {
 		if len(b) != 1 || b[0].Text != "" {
 			t.Fatalf("%q: blocks = %+v", src, b)
 		}
-		if got := detailsText(Render(src, 60, Opts{}, plainLex)); !strings.Contains(got, "<summary>Example</summary>") {
+		if got := detailsText(Render(src, 60, Opts{
+			Mermaid:     nil,
+			Image:       nil,
+			Wrapped:     nil,
+			Exact:       nil,
+			FrontMatter: false,
+			DetailsOpen: nil,
+			DetailsHint: nil,
+			DetailsName: "",
+			seq:         nil,
+			lex:         nil,
+		}, plainLex)); !strings.Contains(got, "<summary>Example</summary>") {
 			t.Fatalf("%q: the example should stay in the body:\n%s", src, got)
 		}
 	}

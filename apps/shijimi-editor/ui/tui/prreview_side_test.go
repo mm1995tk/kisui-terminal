@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/charmbracelet/x/ansi"
 
@@ -29,11 +30,40 @@ func sideApp(t *testing.T) *App {
 	})
 	a.core.Gd.Split = true
 	a.core.DiffFor(a.core.CurText())
-	cm := func(s string) []core.PrComment { return []core.PrComment{{Author: "rev", Body: s}} }
+	cm := func(s string) []core.PrComment {
+		return []core.PrComment{{Author: "rev", Body: s, Created: time.Time{}}}
+	}
 	a.core.Gd.Rv.Threads = []*core.PrThread{
-		{ID: "R9", Path: "a.txt", Lines: core.PrLineRange(core.PrHead, 0, 9), Comments: cm("right")},
-		{ID: "L10", Path: "a.txt", Lines: core.PrLineRange(core.PrBase, 0, 10), Comments: cm("deleted")},
-		{ID: "L8", Path: "a.txt", Lines: core.PrLineRange(core.PrBase, 0, 8), Comments: cm("base")},
+		{
+			ID:       "R9",
+			Path:     "a.txt",
+			Lines:    core.PrLineRange(core.PrHead, 0, 9),
+			Comments: cm("right"),
+			File:     false,
+			Resolved: false,
+			Outdated: false,
+			Pending:  false,
+		},
+		{
+			ID:       "L10",
+			Path:     "a.txt",
+			Lines:    core.PrLineRange(core.PrBase, 0, 10),
+			Comments: cm("deleted"),
+			File:     false,
+			Resolved: false,
+			Outdated: false,
+			Pending:  false,
+		},
+		{
+			ID:       "L8",
+			Path:     "a.txt",
+			Lines:    core.PrLineRange(core.PrBase, 0, 8),
+			Comments: cm("base"),
+			File:     false,
+			Resolved: false,
+			Outdated: false,
+			Pending:  false,
+		},
 	}
 	return a
 }
@@ -138,7 +168,17 @@ func TestMarkerClickPerSide(t *testing.T) {
 	dv := a.core.DiffFor(tb)
 	press := func(x, y int) {
 		a.core.Card = nil
-		a.HandleMouse(a.locate(x, y, input.Mouse{Action: input.MousePress, Button: input.MouseLeft}))
+		a.HandleMouse(a.locate(x, y, input.Mouse{
+			Action: input.MousePress,
+			Button: input.MouseLeft,
+			Region: 0,
+			Row:    0,
+			Col:    0,
+			Shift:  false,
+			Alt:    false,
+			Ctrl:   false,
+			Clicks: 0,
+		}))
 	}
 	rowY := func(idx []int, line int) int { return g.Top + idx[line-1] - dv.Start(tb.Buf.ScrollRow) }
 	for line, id := range map[int]string{10: "L10", 8: "L8"} {
@@ -178,7 +218,12 @@ func TestCardHangsOnItsSide(t *testing.T) {
 	}
 	// the cursor on right line 10: the card of the thread of left line 10 is not hung there
 	tb.Buf.SetCursor(9, 0, false)
-	a.core.Card = &core.PrCard{Thread: left10, Path: "a.txt"}
+	a.core.Card = &core.PrCard{
+		Thread:    left10,
+		Path:      "a.txt",
+		ByPointer: false,
+		At:        nil,
+	}
 	if a.core.CursorOnThread(tb, left10) {
 		t.Error("the cursor on right line 10 counts as on the thread of left line 10")
 	}
@@ -238,12 +283,26 @@ func TestCommentFromLeftSide(t *testing.T) {
 	}
 	// a suggestion replaces lines of the file: none on the base, and not
 	// one made of line 10 of the file
-	a.core.HandleComposerKey(input.Key{Code: 's', Mod: input.ModCtrl})
+	a.core.HandleComposerKey(input.Key{
+		Code:        's',
+		Mod:         input.ModCtrl,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Text:        "",
+		Repeat:      false,
+	})
 	if v := a.core.Composer.Ta.Value(); v != "" {
 		t.Errorf("suggestion block on a line of the base: %q", v)
 	}
 	a.core.Composer.Ta.SetValue("なぜ消しますか")
-	a.core.HandleComposerKey(input.Key{Code: KeyEnter, Mod: input.ModCtrl})
+	a.core.HandleComposerKey(input.Key{
+		Code:        KeyEnter,
+		Mod:         input.ModCtrl,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Text:        "",
+		Repeat:      false,
+	})
 	if a.core.Composer != nil || len(a.core.Gd.Rv.Pending) != 1 {
 		t.Fatal("comment not added")
 	}
@@ -271,14 +330,21 @@ func TestCommentFromLeftSide(t *testing.T) {
 
 	// selected lines of the base: a range of the base
 	a.core.Card = nil
-	anchor := core.Pos{Row: 8}
-	lt.Buf.Anchor, lt.Buf.Cur = &anchor, core.Pos{Row: 11} // lines 9..11, as Helix x selects them
+	anchor := core.Pos{Row: 8, Col: 0}
+	lt.Buf.Anchor, lt.Buf.Cur = &anchor, core.Pos{Row: 11, Col: 0} // lines 9..11, as Helix x selects them
 	a.core.ReviewKey("c")
 	if a.core.Composer == nil {
 		t.Fatalf("no editor for a range: %s", a.core.Status.Msg)
 	}
 	a.core.Composer.Ta.SetValue("range")
-	a.core.HandleComposerKey(input.Key{Code: KeyEnter, Mod: input.ModCtrl})
+	a.core.HandleComposerKey(input.Key{
+		Code:        KeyEnter,
+		Mod:         input.ModCtrl,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Text:        "",
+		Repeat:      false,
+	})
 	if n := len(a.core.Gd.Rv.Pending); n != 2 || a.core.Gd.Rv.Pending[1].Lines != core.PrLineRange(core.PrBase, 9, 11) {
 		t.Errorf("pending = %d, last on %+v", n, a.core.Gd.Rv.Pending[n-1].Lines)
 	}

@@ -41,7 +41,15 @@ func TestAnnouncePrimary(t *testing.T) {
 		var h ctl.PrimaryHello
 		json.NewDecoder(br).Decode(&h)
 		got <- h
-		json.NewEncoder(c).Encode(ctl.PrimaryReply{OK: true})
+		json.NewEncoder(c).Encode(ctl.PrimaryReply{
+			OK:        true,
+			Changes:   false,
+			ChangesPR: false,
+			Error:     "",
+			Code:      "",
+			Min:       0,
+			Max:       0,
+		})
 		br.ReadByte() // 切れるまで
 		close(closed)
 	}()
@@ -75,7 +83,12 @@ func TestAnnouncePrimaryWithoutEnv(t *testing.T) {
 	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
 	t.Setenv(ctl.EnvGUIPrimary, "")
 	end, primary, report, _, _ := AnnouncePrimary("", "/x.sock", "/work")
-	report(ctl.PrimaryFile{File: "/ignored"})
+	report(ctl.PrimaryFile{
+		File:       "/ignored",
+		Diff:       nil,
+		Restricted: false,
+		Git:        nil,
+	})
 	end()
 	if primary {
 		t.Error("without the variable there is no primary")
@@ -105,10 +118,35 @@ func TestPaneDo(t *testing.T) {
 		var rq ctl.PaneRequest
 		json.NewDecoder(bufio.NewReader(c)).Decode(&rq)
 		got <- rq
-		json.NewEncoder(c).Encode(ctl.PaneReply{OK: rq.Op != "bad", Error: "no", ID: "t5"})
+		json.NewEncoder(c).Encode(ctl.PaneReply{
+			OK:    rq.Op != "bad",
+			Error: "no",
+			ID:    "t5",
+			Alive: false,
+			Lines: nil,
+		})
 	}()
-	p := &Pane{path: path, termID: "t7", pid: 42}
-	r, err := p.Do(ctl.PaneRequest{Op: "split", Cwd: "/x"})
+	p := &Pane{
+		path:      path,
+		termID:    "t7",
+		pid:       42,
+		Changes:   false,
+		ChangesPR: false,
+	}
+	r, err := p.Do(ctl.PaneRequest{
+		Op:     "split",
+		Cwd:    "/x",
+		TermID: "",
+		PID:    0,
+		ID:     "",
+		Kind:   "",
+		Path:   "",
+		URL:    "",
+		Env:    nil,
+		Text:   "",
+		Enter:  false,
+		N:      0,
+	})
 	if rq := <-got; rq.TermID != "t7" || rq.PID != 42 || rq.Op != "split" || rq.Cwd != "/x" {
 		t.Errorf("request: %+v", rq)
 	}
@@ -140,7 +178,15 @@ func TestAnnouncePrimaryVersionRefused(t *testing.T) {
 		var h ctl.PrimaryHello
 		json.NewDecoder(bufio.NewReader(c)).Decode(&h)
 		got <- h
-		json.NewEncoder(c).Encode(ctl.PrimaryReply{Error: "x", Code: ctl.ReplyCodeVersion, Min: 3, Max: 4})
+		json.NewEncoder(c).Encode(ctl.PrimaryReply{
+			Error:     "x",
+			Code:      ctl.ReplyCodeVersion,
+			Min:       3,
+			Max:       4,
+			OK:        false,
+			Changes:   false,
+			ChangesPR: false,
+		})
 	}()
 	t.Setenv(ctl.EnvGUIPrimary, "t7")
 	_, primary, _, _, err := AnnouncePrimary("", filepath.Join(dir, "1.sock"), "/work/coneko-term")
@@ -179,11 +225,23 @@ func TestPaneFocusExplorer(t *testing.T) {
 			var rq ctl.PaneRequest
 			json.NewDecoder(bufio.NewReader(c)).Decode(&rq)
 			got <- rq
-			json.NewEncoder(c).Encode(ctl.PaneReply{OK: i == 0, Error: `unknown op: "explorer"`})
+			json.NewEncoder(c).Encode(ctl.PaneReply{
+				OK:    i == 0,
+				Error: `unknown op: "explorer"`,
+				ID:    "",
+				Alive: false,
+				Lines: nil,
+			})
 			c.Close()
 		}
 	}()
-	p := &Pane{path: path, termID: "t7", pid: 42}
+	p := &Pane{
+		path:      path,
+		termID:    "t7",
+		pid:       42,
+		Changes:   false,
+		ChangesPR: false,
+	}
 	if err := p.FocusExplorer(); err != nil {
 		t.Errorf("accepted: %v", err)
 	}
@@ -222,7 +280,15 @@ func TestAnnouncePrimaryChangesAndDiff(t *testing.T) {
 		br := bufio.NewReader(c)
 		var h ctl.PrimaryHello
 		json.NewDecoder(br).Decode(&h)
-		json.NewEncoder(c).Encode(ctl.PrimaryReply{OK: true, Changes: true})
+		json.NewEncoder(c).Encode(ctl.PrimaryReply{
+			OK:        true,
+			Changes:   true,
+			ChangesPR: false,
+			Error:     "",
+			Code:      "",
+			Min:       0,
+			Max:       0,
+		})
 		var pf ctl.PrimaryFile
 		json.NewDecoder(br).Decode(&pf)
 		lines <- pf
@@ -234,9 +300,20 @@ func TestAnnouncePrimaryChangesAndDiff(t *testing.T) {
 		t.Fatalf("primary=%v pane=%+v", primary, pane)
 	}
 	want := ctl.PrimaryFile{File: "/w/a.go", Diff: &ctl.PrimaryDiff{
-		Files:    []ctl.DiffFile{{Path: "/w/a.go", Status: "modified", Added: 2, Deleted: 1, Viewed: true}},
+		Files: []ctl.DiffFile{{
+			Path:    "/w/a.go",
+			Status:  "modified",
+			Added:   2,
+			Deleted: 1,
+			Viewed:  true,
+			Marks:   0,
+		}},
 		Selected: "/w/a.go", Base: ctl.BasePR,
-	}}
+		Right: "",
+	},
+		Restricted: false,
+		Git:        nil,
+	}
 	report(want)
 	select {
 	case got := <-lines:

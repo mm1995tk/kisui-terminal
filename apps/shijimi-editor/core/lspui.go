@@ -10,6 +10,7 @@ import (
 	"unicode"
 
 	"github.com/mm1995tk/shijimi-editor/core/config"
+	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/lsp"
 	"github.com/mm1995tk/shijimi-editor/core/internal/regular"
@@ -43,6 +44,13 @@ func newLSPManager(cfg *config.Config, root string) *lspManager {
 		Diags:   map[string]map[string][]lsp.Diagnostic{},
 		env:     defaultTSGoEnv(),
 		start:   lsp.Start,
+		tsgo: tsgoState{
+			resolved: false,
+			path:     "",
+			running:  false,
+			cancel:   nil,
+			gen:      0,
+		},
 	}
 }
 
@@ -260,9 +268,9 @@ func (a *Core) hover() []Effect {
 	return a.lspRequest("hoverProvider", func(ctx context.Context, c *lsp.Client, t *Tab) Event {
 		text, err := c.Hover(ctx, t.Buf.Path, lspPos(t.Buf, t.Buf.Cur))
 		if err != nil {
-			return lspErrMsg{err}
+			return lspErrMsg{err: err}
 		}
-		return HoverMsg{Text: text}
+		return HoverMsg{Text: text, Mouse: nil}
 	})
 }
 
@@ -271,17 +279,17 @@ func (a *Core) gotoDefinition() []Effect {
 		pos := lspPos(t.Buf, t.Buf.Cur)
 		locs, err := c.Definition(ctx, t.Buf.Path, pos)
 		if err != nil {
-			return lspErrMsg{err}
+			return lspErrMsg{err: err}
 		}
 		// Already on the definition: list the usages instead, like VS Code.
 		if onLocation(locs, t.Buf.Path, pos) {
 			refs, err := c.References(ctx, t.Buf.Path, pos)
 			if err != nil {
-				return lspErrMsg{err}
+				return lspErrMsg{err: err}
 			}
-			return locationsMsg{msg.T("lspui.references"), withoutLocation(refs, t.Buf.Path, pos)}
+			return locationsMsg{title: msg.T("lspui.references"), locs: withoutLocation(refs, t.Buf.Path, pos)}
 		}
-		return locationsMsg{msg.T("lspui.definition"), locs}
+		return locationsMsg{title: msg.T("lspui.definition"), locs: locs}
 	})
 }
 
@@ -313,9 +321,9 @@ func (a *Core) references() []Effect {
 	return a.lspRequest("referencesProvider", func(ctx context.Context, c *lsp.Client, t *Tab) Event {
 		locs, err := c.References(ctx, t.Buf.Path, lspPos(t.Buf, t.Buf.Cur))
 		if err != nil {
-			return lspErrMsg{err}
+			return lspErrMsg{err: err}
 		}
-		return locationsMsg{msg.T("lspui.references"), locs}
+		return locationsMsg{title: msg.T("lspui.references"), locs: locs}
 	})
 }
 
@@ -330,7 +338,7 @@ func (a *Core) completion() []Effect {
 	return a.lspRequest("completionProvider", func(ctx context.Context, c *lsp.Client, t *Tab) Event {
 		items, err := c.Completion(ctx, t.Buf.Path, lspPos(t.Buf, pos))
 		if err != nil {
-			return lspErrMsg{err}
+			return lspErrMsg{err: err}
 		}
 		return CompletionMsg{Tab: t, version: version, Start: start, Items: items}
 	})
@@ -355,9 +363,9 @@ func (a *Core) rename() []Effect {
 		return a.lspRequest("renameProvider", func(ctx context.Context, c *lsp.Client, t *Tab) Event {
 			we, err := c.Rename(ctx, t.Buf.Path, lspPos(t.Buf, pos), v)
 			if err != nil {
-				return lspErrMsg{err}
+				return lspErrMsg{err: err}
 			}
-			return workspaceEditMsg{we}
+			return workspaceEditMsg{edit: we}
 		})
 	})
 }
@@ -376,7 +384,7 @@ func (a *Core) Format(save bool) []Effect {
 	return a.lspRequest("documentFormattingProvider", func(ctx context.Context, c *lsp.Client, t *Tab) Event {
 		edits, err := c.Format(ctx, t.Buf.Path, max(1, len(unit)), unit != "\t")
 		if err != nil {
-			return lspErrMsg{err}
+			return lspErrMsg{err: err}
 		}
 		return formatMsg{tab: t, edits: edits, save: save}
 	})
@@ -402,9 +410,9 @@ func (a *Core) codeAction() []Effect {
 	return a.lspRequest("codeActionProvider", func(ctx context.Context, c *lsp.Client, t *Tab) Event {
 		actions, err := c.CodeActions(ctx, t.Buf.Path, rng, diags)
 		if err != nil {
-			return lspErrMsg{err}
+			return lspErrMsg{err: err}
 		}
-		return codeActionsMsg{c, actions}
+		return codeActionsMsg{client: c, actions: actions}
 	})
 }
 
@@ -460,16 +468,21 @@ func (a *Core) showCodeActions(m codeActionsMsg) []Effect {
 	sort.SliceStable(actions, func(i, j int) bool { return rank(actions[i]) < rank(actions[j]) })
 	items := make([]PaletteItem, len(actions))
 	for i, act := range actions {
-		items[i] = PaletteItem{Label: msg.S(act.Title), Detail: msg.S(act.Kind)}
+		items[i] = PaletteItem{
+			Label:   msg.S(act.Title),
+			Detail:  msg.S(act.Kind),
+			matched: nil,
+			index:   0,
+		}
 	}
 	return a.Pal.Pick(msg.T("lspui.codeactions"), items, func(i int) []Effect {
 		act := actions[i]
 		return a.lspReq(func(ctx context.Context) Event {
 			r, err := m.client.ResolveCodeAction(ctx, act)
 			if err != nil {
-				return lspErrMsg{err}
+				return lspErrMsg{err: err}
 			}
-			return codeActionResolvedMsg{m.client, r}
+			return codeActionResolvedMsg{client: m.client, action: r}
 		})
 	})
 }
@@ -490,7 +503,7 @@ func (a *Core) runCodeAction(m codeActionResolvedMsg) []Effect {
 	a.SyncLSP()
 	return a.lspReq(func(ctx context.Context) Event {
 		if err := m.client.ExecuteCommand(ctx, *cmd); err != nil {
-			return lspErrMsg{err}
+			return lspErrMsg{err: err}
 		}
 		return nil
 	})
@@ -526,7 +539,12 @@ func (a *Core) showLocations(m locationsMsg) []Effect {
 	items := make([]PaletteItem, len(m.locs))
 	for i, l := range m.locs {
 		p := lsp.Path(l.URI)
-		items[i] = PaletteItem{Label: msg.S(fmt.Sprintf("%s:%d", a.Rel(p), l.Range.Start.Line+1)), Detail: msg.S(strings.TrimSpace(lineAt(a, p, l.Range.Start.Line)))}
+		items[i] = PaletteItem{
+			Label:   msg.S(fmt.Sprintf("%s:%d", a.Rel(p), l.Range.Start.Line+1)),
+			Detail:  msg.S(strings.TrimSpace(lineAt(a, p, l.Range.Start.Line))),
+			matched: nil,
+			index:   0,
+		}
 	}
 	return a.Pal.Pick(m.title, items, func(i int) []Effect { return jump(m.locs[i]) })
 }
@@ -562,7 +580,7 @@ func (a *Core) diagnosticPicker() []Effect {
 	sort.Strings(paths)
 	for _, p := range paths {
 		for _, d := range a.Lsp.diagnostics(p) {
-			all = append(all, entry{p, d})
+			all = append(all, entry{path: p, d: d})
 		}
 	}
 	if len(all) == 0 {
@@ -572,10 +590,15 @@ func (a *Core) diagnosticPicker() []Effect {
 	items := make([]PaletteItem, len(all))
 	sevName := diagSeverity()
 	for i, e := range all {
-		items[i] = PaletteItem{Label: msg.S(fmt.Sprintf("%s:%d %s", a.Rel(e.path), e.d.Range.Start.Line+1, FirstLine(e.d.Message))), Detail: sevName[sevRank(e.d.Severity)]}
+		items[i] = PaletteItem{
+			Label:   msg.S(fmt.Sprintf("%s:%d %s", a.Rel(e.path), e.d.Range.Start.Line+1, FirstLine(e.d.Message))),
+			Detail:  sevName[sevRank(e.d.Severity)],
+			matched: nil,
+			index:   0,
+		}
 	}
 	return a.Pal.Pick(msg.T("ctx.diagnostics"), items, func(i int) []Effect {
-		return a.showLocations(locationsMsg{msg.T("ctx.diagnostics"), []lsp.Location{{URI: lsp.URI(all[i].path), Range: all[i].d.Range}}})
+		return a.showLocations(locationsMsg{title: msg.T("ctx.diagnostics"), locs: []lsp.Location{{URI: lsp.URI(all[i].path), Range: all[i].d.Range}}})
 	})
 }
 
@@ -714,7 +737,19 @@ func (a *Core) acceptCompletion() {
 		return
 	}
 	if r := a.Helix.dot.rec; r != nil && !a.Helix.dot.replaying && start.Row == b.Cur.Row {
-		r.steps = append(r.steps, insertStep{completion: true, text: text, back: b.Cur.Col - start.Col})
+		r.steps = append(r.steps, insertStep{
+			completion: true,
+			text:       text,
+			back:       b.Cur.Col - start.Col,
+			key: input.Key{
+				Code:        0,
+				ShiftedCode: 0,
+				BaseCode:    0,
+				Text:        "",
+				Mod:         0,
+				Repeat:      false,
+			},
+		})
 	}
 	b.SelectRange(start, b.Cur)
 	b.InsertBlock(text)
@@ -748,13 +783,28 @@ func (c *CompletionPopup) Overlay(maxH int) screen.Overlay {
 	}
 	at := ToScreenPos(c.Tab.Buf.Cur)
 	ov := screen.Overlay{
-		Kind:   screen.OverlayCompletion,
-		Pane:   c.Tab.Path(),
-		At:     &at,
-		Active: c.Sel - start,
+		Kind:      screen.OverlayCompletion,
+		Pane:      c.Tab.Path(),
+		At:        &at,
+		Active:    c.Sel - start,
+		Title:     msg.Msg{Key: "", Args: nil},
+		Lines:     nil,
+		Items:     nil,
+		Field:     nil,
+		View:      nil,
+		Hint:      msg.Msg{Key: "", Args: nil},
+		CopyLabel: msg.Msg{Key: "", Args: nil},
+		Images:    nil,
+		Compose:   nil,
 	}
 	for _, it := range c.Items[start : start+n] {
-		ov.Items = append(ov.Items, screen.Item{Label: msg.S(it.Label), Detail: msg.S(it.Detail), Kind: msg.S(completionKinds[it.Kind])})
+		ov.Items = append(ov.Items, screen.Item{
+			Label:   msg.S(it.Label),
+			Detail:  msg.S(it.Detail),
+			Kind:    msg.S(completionKinds[it.Kind]),
+			Matched: nil,
+			Group:   false,
+		})
 	}
 	return ov
 }
@@ -814,7 +864,13 @@ func (a *Core) handleLSPReply(ev lspReply) []Effect {
 			// for one): the popup would replace from there to the cursor.
 			return nil
 		}
-		a.Comp = &CompletionPopup{Tab: t, start: in.Start, All: in.Items}
+		a.Comp = &CompletionPopup{
+			Tab:   t,
+			start: in.Start,
+			All:   in.Items,
+			Items: nil,
+			Sel:   0,
+		}
 		a.Comp.filter()
 		if len(a.Comp.Items) == 0 {
 			a.Comp = nil

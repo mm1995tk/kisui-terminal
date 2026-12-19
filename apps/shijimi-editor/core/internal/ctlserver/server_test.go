@@ -20,9 +20,9 @@ func TestServerRoundTrip(t *testing.T) {
 	sock := filepath.Join(dir, "s.sock")
 	srv, err := Listen(sock, func(r ctl.Request) ctl.Response {
 		if r.Cmd == "diff" {
-			return ctl.Response{OK: true}
+			return ctl.Response{OK: true, Error: "", Message: ""}
 		}
-		return ctl.Response{Error: "bad " + r.Cmd}
+		return ctl.Response{Error: "bad " + r.Cmd, OK: false, Message: ""}
 	}, func(m msg.Msg) string { return m.String() })
 	if err != nil {
 		t.Fatal(err)
@@ -44,11 +44,25 @@ func TestServerRoundTrip(t *testing.T) {
 		err = json.NewDecoder(c).Decode(&resp)
 		return resp, err
 	}
-	resp, err := call(ctl.Request{Cmd: "diff"})
+	resp, err := call(ctl.Request{
+		Cmd:   "diff",
+		Op:    "",
+		Path:  "",
+		Line:  "",
+		Text:  "",
+		Stops: nil,
+	})
 	if err != nil || !resp.OK {
 		t.Fatalf("diff: %+v %v", resp, err)
 	}
-	resp, _ = call(ctl.Request{Cmd: "x"})
+	resp, _ = call(ctl.Request{
+		Cmd:   "x",
+		Op:    "",
+		Path:  "",
+		Line:  "",
+		Text:  "",
+		Stops: nil,
+	})
 	if resp.OK || resp.Error != "bad x" {
 		t.Fatalf("error: %+v", resp)
 	}

@@ -14,6 +14,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/config"
 	"github.com/mm1995tk/shijimi-editor/core/coretest"
+	"github.com/mm1995tk/shijimi-editor/core/ctl"
 	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
@@ -30,8 +31,27 @@ func TestMermaidRenderWithExternalCommand(t *testing.T) {
 	b := core.NewBuffer()
 	b.Insert("# t\n\n```mermaid\ngraph TD; A-->B\n```\n")
 	b.Path = "x.md"
-	cfg := &config.Config{Editor: config.Editor{MermaidCommand: "cp " + core.ShellQuote(src) + " {out}"}}
-	a := appOf(&core.Core{Cfg: cfg, Tabs: []*core.Tab{core.NewTab(b)}})
+	cfg := &config.Config{
+		Editor: config.Editor{
+			MermaidCommand: "cp " + core.ShellQuote(src) + " {out}",
+			AutoSave:       false,
+			AutoSaveDelay:  0,
+			WatchFiles:     false,
+			LineNumber:     "",
+			FileIcons:      false,
+			MouseHover:     false,
+			IndentGuides:   false,
+			Theme:          "",
+		},
+		Keys:      config.Keys{Normal: nil, Insert: nil, Select: nil},
+		Search:    config.Search{Exclude: nil, Include: nil},
+		PR:        config.PR{Hosts: nil},
+		Languages: nil,
+		Servers:   nil,
+		Sources:   nil,
+		Warnings:  nil,
+	}
+	a := appWithTabs(t, cfg, core.NewTab(b))
 	a.core.Tabs[0].Md.Mode = core.PreviewSplit
 
 	if cmd := a.core.SyncPreview(); cmd == nil {
@@ -67,7 +87,26 @@ func TestMermaidJobRestoredAfterTabSwitch(t *testing.T) {
 	b1 := core.NewBuffer()
 	b1.Insert("other")
 	b1.Path = "b.md"
-	a := appOf(&core.Core{Cfg: &config.Config{Editor: config.Editor{MermaidCommand: "true {in} {out}"}}, Tabs: []*core.Tab{core.NewTab(a1), core.NewTab(b1)}})
+	a := appWithTabs(t, &config.Config{
+		Editor: config.Editor{
+			MermaidCommand: "true {in} {out}",
+			AutoSave:       false,
+			AutoSaveDelay:  0,
+			WatchFiles:     false,
+			LineNumber:     "",
+			FileIcons:      false,
+			MouseHover:     false,
+			IndentGuides:   false,
+			Theme:          "",
+		},
+		Keys:      config.Keys{Normal: nil, Insert: nil, Select: nil},
+		Search:    config.Search{Exclude: nil, Include: nil},
+		PR:        config.PR{Hosts: nil},
+		Languages: nil,
+		Servers:   nil,
+		Sources:   nil,
+		Warnings:  nil,
+	}, core.NewTab(a1), core.NewTab(b1))
 	a.core.Tabs[0].Md.Mode = core.PreviewSplit
 
 	if a.core.SyncPreview() == nil {
@@ -95,14 +134,49 @@ func TestTogglePreviewCyclesToFullWidth(t *testing.T) {
 	b := core.NewBuffer()
 	b.Insert("# 見出し\n")
 	b.Path = "x.md"
-	a := appOf(&core.Core{Cfg: &config.Config{}, Tabs: []*core.Tab{core.NewTab(b)}})
-	l := layout{rightW: 81, editH: 5}
+	a := appWithTabs(t, &config.Config{
+		Editor: config.Editor{
+			AutoSave:       false,
+			AutoSaveDelay:  0,
+			WatchFiles:     false,
+			MermaidCommand: "",
+			LineNumber:     "",
+			FileIcons:      false,
+			MouseHover:     false,
+			IndentGuides:   false,
+			Theme:          "",
+		},
+		Keys:      config.Keys{Normal: nil, Insert: nil, Select: nil},
+		Search:    config.Search{Exclude: nil, Include: nil},
+		PR:        config.PR{Hosts: nil},
+		Languages: nil,
+		Servers:   nil,
+		Sources:   nil,
+		Warnings:  nil,
+	}, core.NewTab(b))
+	l := layout{
+		rightW:  81,
+		editH:   5,
+		top:     0,
+		bodyH:   0,
+		sideW:   0,
+		rightX:  0,
+		fullX:   0,
+		fullW:   0,
+		split:   false,
+		otherX:  0,
+		otherW:  0,
+		editY:   0,
+		panelY:  0,
+		panelH:  0,
+		statusY: 0,
+	}
 	tb := a.core.Tabs[0]
 
 	want := []struct {
 		mode  core.PreviewMode
 		editW int
-	}{{core.PreviewSplit, 39}, {core.PreviewFull, 0}, {core.PreviewOff, 80}}
+	}{{mode: core.PreviewSplit, editW: 39}, {mode: core.PreviewFull, editW: 0}, {mode: core.PreviewOff, editW: 80}}
 	for _, w := range want {
 		a.core.TogglePreview()
 		if tb.Md.Mode != w.mode || a.editW(tb, l) != w.editW {
@@ -126,7 +200,27 @@ func TestFullPreviewBlocksEditing(t *testing.T) {
 	b := core.NewBuffer()
 	b.Insert("# 見出し\n")
 	b.Path = "x.md"
-	a := appOf(&core.Core{Cfg: &config.Config{}, Tabs: []*core.Tab{core.NewTab(b)}, Helix: core.HelixState{Mode: core.ModeInsert}})
+	a := appWithTabs(t, &config.Config{
+		Editor: config.Editor{
+			AutoSave:       false,
+			AutoSaveDelay:  0,
+			WatchFiles:     false,
+			MermaidCommand: "",
+			LineNumber:     "",
+			FileIcons:      false,
+			MouseHover:     false,
+			IndentGuides:   false,
+			Theme:          "",
+		},
+		Keys:      config.Keys{Normal: nil, Insert: nil, Select: nil},
+		Search:    config.Search{Exclude: nil, Include: nil},
+		PR:        config.PR{Hosts: nil},
+		Languages: nil,
+		Servers:   nil,
+		Sources:   nil,
+		Warnings:  nil,
+	}, core.NewTab(b))
+	a.core.Helix.Mode = core.ModeInsert
 	tb := a.core.Tabs[0]
 	tb.Md.Mode = core.PreviewFull
 	ver := b.Version
@@ -146,7 +240,7 @@ func TestFullPreviewBlocksEditing(t *testing.T) {
 		t.Fatalf("pending %q", a.core.Helix.Pending)
 	}
 
-	a.Update(core.HoverMsg{Text: "doc"})
+	a.Update(core.HoverMsg{Text: "doc", Mouse: nil})
 	if a.core.Hover.Text != "" {
 		t.Fatalf("hover shown in full preview: %q", a.core.Hover.Text)
 	}
@@ -156,7 +250,26 @@ func TestFullPreviewBlocksLeaderAndInsertPaste(t *testing.T) {
 	b := core.NewBuffer()
 	b.Insert("abc\n")
 	b.Path = "x.md"
-	a := appOf(&core.Core{Cfg: &config.Config{}, Tabs: []*core.Tab{core.NewTab(b)}, Pal: &core.Palette{}, Search: &core.SearchPanel{}})
+	a := appWithTabs(t, &config.Config{
+		Editor: config.Editor{
+			AutoSave:       false,
+			AutoSaveDelay:  0,
+			WatchFiles:     false,
+			MermaidCommand: "",
+			LineNumber:     "",
+			FileIcons:      false,
+			MouseHover:     false,
+			IndentGuides:   false,
+			Theme:          "",
+		},
+		Keys:      config.Keys{Normal: nil, Insert: nil, Select: nil},
+		Search:    config.Search{Exclude: nil, Include: nil},
+		PR:        config.PR{Hosts: nil},
+		Languages: nil,
+		Servers:   nil,
+		Sources:   nil,
+		Warnings:  nil,
+	}, core.NewTab(b))
 	a.core.Tabs[0].Md.Mode = core.PreviewFull
 	ver := b.Version
 
@@ -205,7 +318,26 @@ func TestMarkdownImageInPreview(t *testing.T) {
 	b := core.NewBuffer()
 	b.Insert("# t\n\n![図](a.png)\n\n![無い](missing.png)\n\n![外](https://example.com/x.png)\n")
 	b.Path = filepath.Join(dir, "x.md")
-	a := appOf(&core.Core{Cfg: &config.Config{}, Tabs: []*core.Tab{core.NewTab(b)}})
+	a := appWithTabs(t, &config.Config{
+		Editor: config.Editor{
+			AutoSave:       false,
+			AutoSaveDelay:  0,
+			WatchFiles:     false,
+			MermaidCommand: "",
+			LineNumber:     "",
+			FileIcons:      false,
+			MouseHover:     false,
+			IndentGuides:   false,
+			Theme:          "",
+		},
+		Keys:      config.Keys{Normal: nil, Insert: nil, Select: nil},
+		Search:    config.Search{Exclude: nil, Include: nil},
+		PR:        config.PR{Hosts: nil},
+		Languages: nil,
+		Servers:   nil,
+		Sources:   nil,
+		Warnings:  nil,
+	}, core.NewTab(b))
 	a.core.Tabs[0].Md.Mode = core.PreviewSplit
 	const w = 30
 
@@ -250,7 +382,26 @@ func TestMarkdownImageReloadedWhenFileChanges(t *testing.T) {
 	b := core.NewBuffer()
 	b.Insert("![図](out.png)\n")
 	b.Path = filepath.Join(dir, "x.md")
-	a := appOf(&core.Core{Cfg: &config.Config{}, Tabs: []*core.Tab{core.NewTab(b)}})
+	a := appWithTabs(t, &config.Config{
+		Editor: config.Editor{
+			AutoSave:       false,
+			AutoSaveDelay:  0,
+			WatchFiles:     false,
+			MermaidCommand: "",
+			LineNumber:     "",
+			FileIcons:      false,
+			MouseHover:     false,
+			IndentGuides:   false,
+			Theme:          "",
+		},
+		Keys:      config.Keys{Normal: nil, Insert: nil, Select: nil},
+		Search:    config.Search{Exclude: nil, Include: nil},
+		PR:        config.PR{Hosts: nil},
+		Languages: nil,
+		Servers:   nil,
+		Sources:   nil,
+		Warnings:  nil,
+	}, core.NewTab(b))
 	a.core.Tabs[0].Md.Mode = core.PreviewSplit
 	load := func() {
 		t.Helper()
@@ -305,14 +456,93 @@ func TestMarkdownImageReloadedWhenFileChanges(t *testing.T) {
 
 // testMd renders src as lines of w cells, with no images drawn.
 func testMd(src string, w int, o core.MdOpts) []string {
-	return (&App{}).drawMdDoc(coretest.RenderMarkdown(src, w, o), w)
+	return (&App{
+		core:     nil,
+		caret:    nil,
+		cellSize: nil,
+		w:        0,
+		h:        0,
+		term:     nil,
+		hsel: hoverSel{
+			text:     "",
+			dragging: false,
+			on:       false,
+			a:        core.HoverPt{Row: 0, Col: 0},
+			b:        core.HoverPt{Row: 0, Col: 0},
+		},
+		hview: hoverViewCache{
+			text:  "",
+			diags: nil,
+			boxW:  0,
+			boxH:  0,
+			fill:  false,
+			gen:   0,
+			v:     core.HoverView{Width: 0, Height: 0},
+			ok:    false,
+		},
+		toast: copiedToast{seq: 0, on: false},
+		mux: muxPane{
+			b:          nil,
+			resolved:   false,
+			cfg:        nil,
+			id:         "",
+			visible:    false,
+			offTold:    false,
+			newBackend: nil,
+			parents:    nil,
+			gui:        nil,
+		},
+		areas: areaSizes{
+			showSide:    false,
+			showTerm:    false,
+			sideW:       0,
+			panelH:      0,
+			previewPct:  0,
+			diffLeftPct: 0,
+			explorerPct: 0,
+			resizeMode:  false,
+			resizing:    0,
+		},
+		ptr: pointerState{
+			capture:    0,
+			lastClick:  click{x: 0, y: 0, at: time.Time{}},
+			dragButton: false,
+			wheelAxis: wheelLock{
+				last:       time.Time{},
+				horizontal: false,
+				otherSince: time.Time{},
+				otherLast:  time.Time{},
+				otherCount: 0,
+				now:        nil,
+			},
+		},
+		askReleases: false,
+		quitting:    false,
+		later:       nil,
+		report: fileReport{to: nil, last: ctl.PrimaryFile{
+			File:       "",
+			Diff:       nil,
+			Restricted: false,
+			Git:        nil,
+		}, done: false},
+	}).drawMdDoc(coretest.RenderMarkdown(src, w, o), w)
 }
 
 // testMedia draws the rows of m as lines of w cells.
 func (a *App) testMedia(m *core.MdMedia, w int) []string {
-	doc := core.MdDoc{Lines: m.Lines}
+	doc := core.MdDoc{
+		Lines:   m.Lines,
+		Images:  nil,
+		Copy:    nil,
+		Details: nil,
+	}
 	if m.Image != nil {
-		doc.Images = []screen.PreviewImage{{Rows: len(m.Lines), Image: *m.Image}}
+		doc.Images = []screen.PreviewImage{{
+			Rows:  len(m.Lines),
+			Image: *m.Image,
+			Row:   0,
+			Col:   0,
+		}}
 	}
 	return a.drawMdDoc(doc, w)
 }
@@ -322,8 +552,21 @@ func TestRenderMarkdownWidth(t *testing.T) {
 		called := false
 		lines := testMd(mdSample, w, core.MdOpts{Mermaid: func(code string, w int) *core.MdMedia {
 			called = strings.Contains(code, "A-->B")
-			return &core.MdMedia{Lines: []screen.Line{coretest.MdRow(coretest.PlainSpan(strings.Repeat("x", w)))}}
-		}})
+			return &core.MdMedia{
+				Lines: []screen.Line{coretest.MdRow(coretest.PlainSpan(strings.Repeat("x", w)))},
+				Image: nil,
+				Copy:  nil,
+				Tight: false,
+			}
+		},
+			Image:       nil,
+			Wrapped:     nil,
+			Exact:       nil,
+			FrontMatter: false,
+			DetailsOpen: nil,
+			DetailsHint: nil,
+			DetailsName: "",
+		})
 		if !called {
 			t.Fatal("mermaid callback not called")
 		}
@@ -347,7 +590,16 @@ func TestRenderMarkdownWidth(t *testing.T) {
 func TestMarkdownTableWrapsLongCells(t *testing.T) {
 	src := "| 名前 | 説明 |\n|---|---|\n| foo | とても長い説明文がここに入ります。この文は幅を超えるので折り返されるべきです。 |\n| bar | short words that should wrap at spaces nicely |\n"
 	const w = 40
-	lines := testMd(src, w, core.MdOpts{})
+	lines := testMd(src, w, core.MdOpts{
+		Mermaid:     nil,
+		Image:       nil,
+		Wrapped:     nil,
+		Exact:       nil,
+		FrontMatter: false,
+		DetailsOpen: nil,
+		DetailsHint: nil,
+		DetailsName: "",
+	})
 	var text strings.Builder
 	for i, l := range lines {
 		if got := ansi.StringWidth(l); got != w {
@@ -375,7 +627,16 @@ func TestLongFenceNotClosedByShorter(t *testing.T) {
 	if got := core.MermaidBlocks(src); len(got) != 0 {
 		t.Fatalf("example inside a longer fence must not be drawn: %q", got)
 	}
-	plain := ansi.Strip(strings.Join(testMd(src, 40, core.MdOpts{}), "\n"))
+	plain := ansi.Strip(strings.Join(testMd(src, 40, core.MdOpts{
+		Mermaid:     nil,
+		Image:       nil,
+		Wrapped:     nil,
+		Exact:       nil,
+		FrontMatter: false,
+		DetailsOpen: nil,
+		DetailsHint: nil,
+		DetailsName: "",
+	}), "\n"))
 	if !strings.Contains(plain, "after text") || strings.Contains(plain, "````") {
 		t.Fatalf("unexpected render:\n%s", plain)
 	}
@@ -383,7 +644,16 @@ func TestLongFenceNotClosedByShorter(t *testing.T) {
 
 func TestPreviewFrontMatterAsYAML(t *testing.T) {
 	src := "---\nname: skill\ndescription: 説明\n---\n\n# 見出し\n"
-	lines := testMd(src, 40, core.MdOpts{FrontMatter: true})
+	lines := testMd(src, 40, core.MdOpts{
+		FrontMatter: true,
+		Mermaid:     nil,
+		Image:       nil,
+		Wrapped:     nil,
+		Exact:       nil,
+		DetailsOpen: nil,
+		DetailsHint: nil,
+		DetailsName: "",
+	})
 	plain := ansi.Strip(strings.Join(lines, "\n"))
 	if !strings.Contains(plain, " yaml") || !strings.Contains(plain, "name: skill") || !strings.Contains(plain, "description: 説明") {
 		t.Fatalf("front matter not shown as YAML:\n%s", plain)
@@ -393,7 +663,16 @@ func TestPreviewFrontMatterAsYAML(t *testing.T) {
 	}
 
 	// without the option (review comments), "---" stays a rule
-	plain = ansi.Strip(strings.Join(testMd(src, 40, core.MdOpts{}), "\n"))
+	plain = ansi.Strip(strings.Join(testMd(src, 40, core.MdOpts{
+		Mermaid:     nil,
+		Image:       nil,
+		Wrapped:     nil,
+		Exact:       nil,
+		FrontMatter: false,
+		DetailsOpen: nil,
+		DetailsHint: nil,
+		DetailsName: "",
+	}), "\n"))
 	if strings.Contains(plain, "yaml") {
 		t.Fatalf("front matter outside the preview:\n%s", plain)
 	}
@@ -404,20 +683,26 @@ func TestCodeBlockWrapsLongLines(t *testing.T) {
 		line string
 		w    int
 	}{
-		{"description: 打ち合わせで作っておいた GitHub の Issue を並行に消化する。\tend", 12},
-		{"description: 打ち合わせで作っておいた GitHub の Issue を並行に消化する。\tend", 33},
-		{"x := 1    // note", 10},
-		{"ab❤️cdefgh", 6}, // measured as highlightText draws it
-		{"abcdéfgh", 7},  // the combining mark stays with its letter
-		{"a\tb\tc", 3},    // a tab is cut like four spaces
-		{"aaaa日本語", 4},
-		{"aक्ष\t🇯🇵éZ", 5},
+		{line: "description: 打ち合わせで作っておいた GitHub の Issue を並行に消化する。\tend", w: 12},
+		{line: "description: 打ち合わせで作っておいた GitHub の Issue を並行に消化する。\tend", w: 33},
+		{line: "x := 1    // note", w: 10},
+		{line: "ab❤️cdefgh", w: 6}, // measured as highlightText draws it
+		{line: "abcdéfgh", w: 7},  // the combining mark stays with its letter
+		{line: "a\tb\tc", w: 3},    // a tab is cut like four spaces
+		{line: "aaaa日本語", w: 4},
+		{line: "aक्ष\t🇯🇵éZ", w: 5},
 	} {
 		exact := map[int][2]int{}
 		conts := map[int]bool{}
 		lines := testMd("```\n"+tc.line+"\n```\n", tc.w, core.MdOpts{
-			Wrapped: func(row int, space bool, indent int) { conts[row] = true },
-			Exact:   func(row, from, to int) { exact[row] = [2]int{from, to} },
+			Wrapped:     func(row int, space bool, indent int) { conts[row] = true },
+			Exact:       func(row, from, to int) { exact[row] = [2]int{from, to} },
+			Mermaid:     nil,
+			Image:       nil,
+			FrontMatter: false,
+			DetailsOpen: nil,
+			DetailsHint: nil,
+			DetailsName: "",
 		})
 		var got strings.Builder
 		for i, l := range lines {
@@ -440,7 +725,16 @@ func TestCodeBlockWrapsLongLines(t *testing.T) {
 
 	// a line that fits is not reported
 	called := false
-	testMd("```\nshort\n```\n", 20, core.MdOpts{Exact: func(int, int, int) { called = true }})
+	testMd("```\nshort\n```\n", 20, core.MdOpts{
+		Exact:       func(int, int, int) { called = true },
+		Mermaid:     nil,
+		Image:       nil,
+		Wrapped:     nil,
+		FrontMatter: false,
+		DetailsOpen: nil,
+		DetailsHint: nil,
+		DetailsName: "",
+	})
 	if called {
 		t.Fatal("a line that fits reported as cut")
 	}
@@ -452,10 +746,19 @@ func TestMarkdownTableTabWidth(t *testing.T) {
 		width int
 		rows  []string
 	}{
-		{22, []string{"│ A    日 │ é │"}},
-		{12, []string{"│ A    │ é │", "│ 日   │   │"}},
+		{width: 22, rows: []string{"│ A    日 │ é │"}},
+		{width: 12, rows: []string{"│ A    │ é │", "│ 日   │   │"}},
 	} {
-		rows := testMd(src, tc.width, core.MdOpts{})
+		rows := testMd(src, tc.width, core.MdOpts{
+			Mermaid:     nil,
+			Image:       nil,
+			Wrapped:     nil,
+			Exact:       nil,
+			FrontMatter: false,
+			DetailsOpen: nil,
+			DetailsHint: nil,
+			DetailsName: "",
+		})
 		for i, want := range tc.rows {
 			got := ansi.Strip(rows[3+i])
 			if ansi.StringWidth(got) != tc.width || strings.TrimRight(got, " ") != want {

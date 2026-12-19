@@ -139,7 +139,13 @@ func drawHoverKeys(hint string, ind string, w int) string {
 // its text that are selected. icons says whether the copy icon is a glyph.
 // Every row is as wide as the box, so the right border is straight.
 func drawHover(ov screen.Overlay, cols func(no int) (s0, s1 int), icons bool) []string {
-	vw := screen.Viewport{Cols: 1}
+	vw := screen.Viewport{
+		Cols:  1,
+		Top:   0,
+		Rows:  0,
+		Left:  0,
+		Total: 0,
+	}
 	if ov.View != nil {
 		vw = *ov.View
 	}

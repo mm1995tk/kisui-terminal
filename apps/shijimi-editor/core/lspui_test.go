@@ -17,13 +17,13 @@ func TestOnLocation(t *testing.T) {
 		pos  lsp.Position
 		want bool
 	}{
-		{"/a.go", lsp.Position{Line: 3, Character: 5}, true},
-		{"/a.go", lsp.Position{Line: 3, Character: 7}, true},
-		{"/a.go", lsp.Position{Line: 3, Character: 10}, true},
-		{"/a.go", lsp.Position{Line: 3, Character: 4}, false},
-		{"/a.go", lsp.Position{Line: 3, Character: 11}, false},
-		{"/a.go", lsp.Position{Line: 2, Character: 7}, false},
-		{"/b.go", lsp.Position{Line: 3, Character: 7}, false},
+		{path: "/a.go", pos: lsp.Position{Line: 3, Character: 5}, want: true},
+		{path: "/a.go", pos: lsp.Position{Line: 3, Character: 7}, want: true},
+		{path: "/a.go", pos: lsp.Position{Line: 3, Character: 10}, want: true},
+		{path: "/a.go", pos: lsp.Position{Line: 3, Character: 4}, want: false},
+		{path: "/a.go", pos: lsp.Position{Line: 3, Character: 11}, want: false},
+		{path: "/a.go", pos: lsp.Position{Line: 2, Character: 7}, want: false},
+		{path: "/b.go", pos: lsp.Position{Line: 3, Character: 7}, want: false},
 	}
 	for _, c := range cases {
 		if got := onLocation([]lsp.Location{loc}, c.path, c.pos); got != c.want {
@@ -55,11 +55,23 @@ func TestCodeActionRange(t *testing.T) {
 	diag := lsp.Diagnostic{Message: "loop", Range: lsp.Range{
 		Start: lsp.Position{Line: 0, Character: 4},
 		End:   lsp.Position{Line: 2, Character: 1},
-	}}
+	},
+		Severity:        0,
+		Source:          "",
+		Code:            nil,
+		Data:            nil,
+		CodeDescription: nil,
+	}
 	other := lsp.Diagnostic{Message: "other", Range: lsp.Range{
 		Start: lsp.Position{Line: 3, Character: 0},
 		End:   lsp.Position{Line: 3, Character: 4},
-	}}
+	},
+		Severity:        0,
+		Source:          "",
+		Code:            nil,
+		Data:            nil,
+		CodeDescription: nil,
+	}
 	all := []lsp.Diagnostic{diag, other}
 
 	// Inside the diagnostic: ask at the cursor.
@@ -87,7 +99,13 @@ func TestCodeActionRange(t *testing.T) {
 }
 
 func TestSymbolDetail(t *testing.T) {
-	s := lsp.Symbol{Name: "Start", Kind: 6, Container: "Server", Range: lsp.Range{Start: lsp.Position{Line: 11}}}
+	s := lsp.Symbol{
+		Name:      "Start",
+		Kind:      6,
+		Container: "Server",
+		Range:     lsp.Range{Start: lsp.Position{Line: 11, Character: 0}, End: lsp.Position{Line: 0, Character: 0}},
+		URI:       "",
+	}
 	if got := tt(symbolDetail(s, "")); got != "sym.method()  Server  symui.line(12)" {
 		t.Errorf("file: %q", got)
 	}

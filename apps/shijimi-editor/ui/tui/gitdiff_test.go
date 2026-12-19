@@ -75,7 +75,17 @@ func TestOnePaneHidesSplitHintAndIgnoresHeaderClick(t *testing.T) {
 	}
 	split := a.core.Gd.Split
 	l := a.layout()
-	a.HandleMouse(a.locate(l.rightX+2, l.top, input.Mouse{Action: input.MousePress, Button: input.MouseLeft}))
+	a.HandleMouse(a.locate(l.rightX+2, l.top, input.Mouse{
+		Action: input.MousePress,
+		Button: input.MouseLeft,
+		Region: 0,
+		Row:    0,
+		Col:    0,
+		Shift:  false,
+		Alt:    false,
+		Ctrl:   false,
+		Clicks: 0,
+	}))
 	if a.core.Gd.Split != split || !dv.Single {
 		t.Error("clicking the header of a one-pane file switched split")
 	}
@@ -100,7 +110,17 @@ func TestOpenNewFileAgainstPRIsOnePane(t *testing.T) {
 func TestChangesListClickAndTab(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	click := func(y int) {
-		a.HandleMouse(a.locate(2, y, input.Mouse{Action: input.MousePress, Button: input.MouseLeft}))
+		a.HandleMouse(a.locate(2, y, input.Mouse{
+			Action: input.MousePress,
+			Button: input.MouseLeft,
+			Region: 0,
+			Row:    0,
+			Col:    0,
+			Shift:  false,
+			Alt:    false,
+			Ctrl:   false,
+			Clicks: 0,
+		}))
 	}
 	h := 1 + a.core.ExplorerH() // below the header and the file tree
 	click(h + 2)                // second file
@@ -112,7 +132,14 @@ func TestChangesListClickAndTab(t *testing.T) {
 		t.Errorf("first row opened %v", a.core.CurText().Buf.Path)
 	}
 	a.core.SetFocus(core.FocusExplorer)
-	a.core.HandleExplorerKey(input.Key{Code: KeyTab})
+	a.core.HandleExplorerKey(input.Key{
+		Code:        KeyTab,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Text:        "",
+		Mod:         0,
+		Repeat:      false,
+	})
 	if a.core.Focus != core.FocusChanges {
 		t.Errorf("Tab from the tree: focus=%v", a.core.Focus)
 	}
@@ -160,9 +187,29 @@ func TestOpenDiffSwitchesAndCloses(t *testing.T) {
 	if cmd := a.core.OpenDiff(core.BasePR); cmd == nil || a.core.Gd.Base != core.BaseHead {
 		t.Fatalf("Space g p: cmd=%v base=%s", cmd, a.core.Gd.Base)
 	}
-	pr := &core.PrInfo{Number: 12, Title: "差分モードを 1 つにする", State: "OPEN", BaseRefName: "main", HeadRefName: a.core.Branch}
+	pr := &core.PrInfo{
+		Number:      12,
+		Title:       "差分モードを 1 つにする",
+		State:       "OPEN",
+		BaseRefName: "main",
+		HeadRefName: a.core.Branch,
+		ID:          "",
+		URL:         "",
+		HeadRefOid:  "",
+		IsDraft:     false,
+		Author: struct {
+			Login string "json:\"login\""
+		}{Login: ""},
+		Host: "",
+	}
 	pr.Author.Login = "someone"
-	a.core.HandlePRFound(core.PrFoundMsg{Seq: a.core.Gd.PrSeq, Pr: pr})
+	a.core.HandlePRFound(core.PrFoundMsg{
+		Seq:     a.core.Gd.PrSeq,
+		Pr:      pr,
+		Num:     0,
+		Refresh: false,
+		Right:   "",
+	})
 	if a.core.Gd.Base != core.BasePR || a.core.Gd.Pr != pr {
 		t.Fatalf("base=%s pr=%v", a.core.Gd.Base, a.core.Gd.Pr)
 	}
@@ -178,7 +225,13 @@ func TestOpenDiffSwitchesAndCloses(t *testing.T) {
 	if !a.core.Gd.On || a.core.Gd.Base != core.BaseHead || a.core.Gd.Pr != nil {
 		t.Errorf("Space g h did not switch to HEAD: on=%v base=%s", a.core.Gd.On, a.core.Gd.Base)
 	}
-	a.core.HandlePRFound(core.PrFoundMsg{Seq: a.core.Gd.PrSeq, Pr: pr})
+	a.core.HandlePRFound(core.PrFoundMsg{
+		Seq:     a.core.Gd.PrSeq,
+		Pr:      pr,
+		Num:     0,
+		Refresh: false,
+		Right:   "",
+	})
 	a.core.OpenDiff(core.BasePR)
 	if !a.core.Gd.On || a.core.Gd.Base != core.BasePR {
 		t.Errorf("Space g p with the PR shown: on=%v base=%s", a.core.Gd.On, a.core.Gd.Base)
@@ -224,7 +277,14 @@ func TestChangeBarClickScrolls(t *testing.T) {
 	tb.Buf.Lines[150] = []rune("changed")
 	tb.Buf.Version++
 	a.core.ApplyChanges(core.LoadChanges(a.core.Gd.Gen, a.core.Root, core.BaseHead, nil).(core.ChangesLoadedMsg))
-	a.core.Gd.ByAbs[file] = &core.DiffFile{NewPath: "a.txt", Status: "modified"}
+	a.core.Gd.ByAbs[file] = &core.DiffFile{
+		NewPath: "a.txt",
+		Status:  "modified",
+		OldPath: "",
+		Hunks:   nil,
+		Added:   0,
+		Deleted: 0,
+	}
 	tb.Dv = nil
 	l := a.layout()
 	g := a.dvGeom(l)
@@ -233,7 +293,17 @@ func TestChangeBarClickScrolls(t *testing.T) {
 	if !strings.Contains(view, "▐") {
 		t.Errorf("no mark on the bar")
 	}
-	a.HandleMouse(a.locate(g.BarX, g.Top+g.H-1, input.Mouse{Action: input.MousePress, Button: input.MouseLeft}))
+	a.HandleMouse(a.locate(g.BarX, g.Top+g.H-1, input.Mouse{
+		Action: input.MousePress,
+		Button: input.MouseLeft,
+		Region: 0,
+		Row:    0,
+		Col:    0,
+		Shift:  false,
+		Alt:    false,
+		Ctrl:   false,
+		Clicks: 0,
+	}))
 	if s := dv.Start(tb.Buf.ScrollRow); s < len(dv.Rows)-g.H-1 {
 		t.Errorf("click at the bottom of the bar scrolled to row %d of %d", s, len(dv.Rows))
 	}
@@ -281,7 +351,17 @@ func TestSidebarSplitDrag(t *testing.T) {
 		t.Fatalf("hit = %v", got)
 	}
 	a.core.Focus = core.FocusEditor
-	a.HandleMouse(a.locate(1, l.top+a.core.ExplorerH(), input.Mouse{Action: input.MousePress, Button: input.MouseLeft}))
+	a.HandleMouse(a.locate(1, l.top+a.core.ExplorerH(), input.Mouse{
+		Action: input.MousePress,
+		Button: input.MouseLeft,
+		Region: 0,
+		Row:    0,
+		Col:    0,
+		Shift:  false,
+		Alt:    false,
+		Ctrl:   false,
+		Clicks: 0,
+	}))
 	if a.core.Focus != core.FocusChanges || a.areas.resizing != input.ResizeExplorer {
 		t.Fatalf("press: focus %v resizing %v", a.core.Focus, a.areas.resizing)
 	}
@@ -478,12 +558,32 @@ func TestReloadChangesKeepsEmptyListFromFlickering(t *testing.T) {
 
 func TestRefreshPRKeepsEmptyListFromFlickering(t *testing.T) {
 	a, _ := gitDiffApp(t)
-	pr := &core.PrInfo{Number: 3, BaseRefName: "main"}
+	pr := &core.PrInfo{
+		Number:      3,
+		BaseRefName: "main",
+		ID:          "",
+		Title:       "",
+		URL:         "",
+		HeadRefOid:  "",
+		HeadRefName: "",
+		State:       "",
+		IsDraft:     false,
+		Author: struct {
+			Login string "json:\"login\""
+		}{Login: ""},
+		Host: "",
+	}
 	a.core.Gd.Base, a.core.Gd.Pr = core.BasePR, pr
 	a.core.Gd.Files, a.core.Gd.Rows = nil, nil
 	a.core.Gd.Loading = false
 	a.core.Gd.PrSeq++
-	if cmd := a.core.HandlePRFound(core.PrFoundMsg{Seq: a.core.Gd.PrSeq, Num: 3, Refresh: true, Pr: pr}); cmd == nil {
+	if cmd := a.core.HandlePRFound(core.PrFoundMsg{
+		Seq:     a.core.Gd.PrSeq,
+		Num:     3,
+		Refresh: true,
+		Pr:      pr,
+		Right:   "",
+	}); cmd == nil {
 		t.Fatal("no command")
 	}
 	got := strings.Join(a.renderChanges(40, 6, true), "\n")
@@ -522,7 +622,23 @@ func TestPlainEditorScrollBar(t *testing.T) {
 	}
 	a := mustNew(dir, file)
 	tb := a.core.CurText()
-	l := layout{rightW: 40, editH: 10}
+	l := layout{
+		rightW:  40,
+		editH:   10,
+		top:     0,
+		bodyH:   0,
+		sideW:   0,
+		rightX:  0,
+		fullX:   0,
+		fullW:   0,
+		split:   false,
+		otherX:  0,
+		otherW:  0,
+		editY:   0,
+		panelY:  0,
+		panelH:  0,
+		statusY: 0,
+	}
 
 	if ew := a.editW(tb, l); ew != 39 {
 		t.Fatalf("editW = %d, want 39 (the last column is the bar)", ew)
@@ -586,8 +702,28 @@ func TestPlainEditorScrollBarClickByMouse(t *testing.T) {
 		barX := l.rightX + a.editW(tb, l)
 		y := l.editY + l.editH - 1
 		press := func(x int) {
-			a.HandleMouse(a.locate(x, y, input.Mouse{Action: input.MousePress, Button: input.MouseLeft}))
-			a.HandleMouse(a.locate(x, y, input.Mouse{Action: input.MouseRelease, Button: input.MouseLeft}))
+			a.HandleMouse(a.locate(x, y, input.Mouse{
+				Action: input.MousePress,
+				Button: input.MouseLeft,
+				Region: 0,
+				Row:    0,
+				Col:    0,
+				Shift:  false,
+				Alt:    false,
+				Ctrl:   false,
+				Clicks: 0,
+			}))
+			a.HandleMouse(a.locate(x, y, input.Mouse{
+				Action: input.MouseRelease,
+				Button: input.MouseLeft,
+				Region: 0,
+				Row:    0,
+				Col:    0,
+				Shift:  false,
+				Alt:    false,
+				Ctrl:   false,
+				Clicks: 0,
+			}))
 		}
 
 		tb.Buf.ScrollRow = 0

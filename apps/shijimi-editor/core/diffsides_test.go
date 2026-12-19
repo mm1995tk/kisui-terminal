@@ -49,7 +49,7 @@ func changedPaths(a *Core) string {
 // working tree, and each pair lists its own changes.
 func TestCycleSides(t *testing.T) {
 	a, _ := sidesApp(t)
-	if a.Sides() != (Sides{BasePR, RightWork}) || changedPaths(a) != "a.txt,b.txt,u.txt" {
+	if a.Sides() != (Sides{Left: BasePR, Right: RightWork}) || changedPaths(a) != "a.txt,b.txt,u.txt" {
 		t.Fatalf("PR <- work: sides=%v files=%s", a.Sides(), changedPaths(a))
 	}
 	if a.Cur().ReadOnlyShown() || a.Cur().Buf.Lines[0] == nil || string(a.Cur().Buf.Lines[0]) != "local" {
@@ -57,7 +57,7 @@ func TestCycleSides(t *testing.T) {
 	}
 
 	keys(a, "space", "g", "x")
-	if a.Sides() != (Sides{BasePR, RightHead}) || !a.Gd.Loading {
+	if a.Sides() != (Sides{Left: BasePR, Right: RightHead}) || !a.Gd.Loading {
 		t.Fatalf("Space g x: sides=%v loading=%v", a.Sides(), a.Gd.Loading)
 	}
 	loadSides(a)
@@ -79,7 +79,7 @@ func TestCycleSides(t *testing.T) {
 
 	// HEAD <- working tree
 	keys(a, "space", "g", "x")
-	if a.Sides() != (Sides{BaseHead, RightWork}) {
+	if a.Sides() != (Sides{Left: BaseHead, Right: RightWork}) {
 		t.Fatalf("Space g x: sides=%v", a.Sides())
 	}
 	loadSides(a)
@@ -88,13 +88,49 @@ func TestCycleSides(t *testing.T) {
 	}
 
 	// back to the pull request: the branch's pull request is looked up first
-	if cmd := a.CycleSides(); cmd == nil || a.Sides() != (Sides{BaseHead, RightWork}) {
+	if cmd := a.CycleSides(); cmd == nil || a.Sides() != (Sides{Left: BaseHead, Right: RightWork}) {
 		t.Fatalf("Space g x from HEAD: cmd=%v sides=%v", cmd, a.Sides())
 	}
-	a.handleBranchPRs(branchPRsMsg{seq: a.Gd.PrSeq, prs: []prhost.Summary{{Number: 7}}, quiet: true})
-	pr := &prhost.Info{ID: "PR_1", Number: 7, State: "OPEN", BaseRefName: "main", HeadRefName: "feature", HeadRefOid: gitOut(t, a.Root, "rev-parse", "HEAD")}
-	a.HandlePRFound(PrFoundMsg{Seq: a.Gd.PrSeq, Num: 7, Pr: pr})
-	if a.Sides() != (Sides{BasePR, RightWork}) || a.Gd.Pr != pr {
+	a.handleBranchPRs(branchPRsMsg{
+		seq: a.Gd.PrSeq,
+		prs: []prhost.Summary{{
+			Number:      7,
+			ID:          "",
+			Title:       "",
+			HeadRefName: "",
+			IsDraft:     false,
+			Author: struct {
+				Login string "json:\"login\""
+			}{Login: ""},
+		}},
+		quiet: true,
+		err:   nil,
+		right: "",
+	})
+	pr := &prhost.Info{
+		ID:          "PR_1",
+		Number:      7,
+		State:       "OPEN",
+		BaseRefName: "main",
+		HeadRefName: "feature",
+		HeadRefOid:  gitOut(t, a.Root, "rev-parse", "HEAD"),
+		Title:       "",
+		URL:         "",
+		IsDraft:     false,
+		Author: struct {
+			Login string "json:\"login\""
+		}{Login: ""},
+		Host: "",
+	}
+	a.HandlePRFound(PrFoundMsg{
+		Seq:     a.Gd.PrSeq,
+		Num:     7,
+		Pr:      pr,
+		Refresh: false,
+		Right:   "",
+		err:     nil,
+	})
+	if a.Sides() != (Sides{Left: BasePR, Right: RightWork}) || a.Gd.Pr != pr {
 		t.Errorf("after the lookup: sides=%v pr=%v", a.Sides(), a.Gd.Pr)
 	}
 }
@@ -104,10 +140,16 @@ func TestCycleSides(t *testing.T) {
 func TestCycleSidesWithoutPR(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	a.CycleSides()
-	if a.handleBranchPRs(branchPRsMsg{seq: a.Gd.PrSeq, quiet: true}) != nil {
+	if a.handleBranchPRs(branchPRsMsg{
+		seq:   a.Gd.PrSeq,
+		quiet: true,
+		prs:   nil,
+		err:   nil,
+		right: "",
+	}) != nil {
 		t.Error("the list of every pull request was asked for")
 	}
-	if a.Sides() != (Sides{BaseHead, RightWork}) || !strings.Contains(tt(a.Status.Msg), "gd.nobranchprhead") {
+	if a.Sides() != (Sides{Left: BaseHead, Right: RightWork}) || !strings.Contains(tt(a.Status.Msg), "gd.nobranchprhead") {
 		t.Errorf("sides=%v msg=%q", a.Sides(), tt(a.Status.Msg))
 	}
 }
@@ -126,7 +168,14 @@ func TestHeadSideIsReadOnly(t *testing.T) {
 	if !a.Status.Err || !strings.Contains(tt(a.Status.Msg), "gd.readonly") {
 		t.Errorf("msg = %q", tt(a.Status.Msg))
 	}
-	a.Update(input.Key{Code: 's', Mod: input.ModCtrl})
+	a.Update(input.Key{
+		Code:        's',
+		Mod:         input.ModCtrl,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Text:        "",
+		Repeat:      false,
+	})
 	if got, _ := os.ReadFile(file); !strings.HasPrefix(string(got), "local") {
 		t.Errorf("the file was written: %q", got)
 	}
@@ -143,7 +192,13 @@ func TestChangesReportRight(t *testing.T) {
 	a.SetTreeHidden(true)
 	a.SetChangesInGUI(true)
 	a.SetChangesPRInGUI(true)
-	a.SetLayout(input.Layout{SideShown: true})
+	a.SetLayout(input.Layout{
+		SideShown:     true,
+		TermShown:     false,
+		ExplorerShare: 0,
+		ResizeMode:    false,
+		TermInPane:    false,
+	})
 	if d, _ := a.ChangesReport(); d == nil || d.Base != ctl.BasePR || d.Right != "" {
 		t.Fatalf("PR <- work: %+v", d)
 	}
@@ -180,7 +235,15 @@ func TestReplaceWhileHeadSideShown(t *testing.T) {
 	a.CycleSides()
 	loadSides(a)
 	h := a.Cur()
-	hit := &search.Hit{Path: file, Row: 0, Line: "local", Spans: [][2]int{{0, 5}}, Repls: []string{"LOCAL"}}
+	hit := &search.Hit{
+		Path:  file,
+		Row:   0,
+		Line:  "local",
+		Spans: [][2]int{{0, 5}},
+		Repls: []string{"LOCAL"},
+		New:   "",
+		Skip:  false,
+	}
 	if !a.replaceHits([]*search.Hit{hit}) {
 		t.Fatal("replaceHits failed")
 	}
@@ -199,13 +262,41 @@ func TestPRFoundOpensWithItsRightSide(t *testing.T) {
 	gitIn(t, a.Root, "checkout", "-q", "-b", "feature")
 	a.refreshBranch()
 	a.gitDiffCommand("pr-head")
-	pr := &prhost.Info{Number: 7, BaseRefName: "HEAD", HeadRefName: "feature"}
-	a.HandlePRFound(PrFoundMsg{Seq: a.Gd.PrSeq, Num: 7, Right: RightHead, Pr: pr})
-	if a.Sides() != (Sides{BasePR, RightHead}) {
+	pr := &prhost.Info{
+		Number:      7,
+		BaseRefName: "HEAD",
+		HeadRefName: "feature",
+		ID:          "",
+		Title:       "",
+		URL:         "",
+		HeadRefOid:  "",
+		State:       "",
+		IsDraft:     false,
+		Author: struct {
+			Login string "json:\"login\""
+		}{Login: ""},
+		Host: "",
+	}
+	a.HandlePRFound(PrFoundMsg{
+		Seq:     a.Gd.PrSeq,
+		Num:     7,
+		Right:   RightHead,
+		Pr:      pr,
+		Refresh: false,
+		err:     nil,
+	})
+	if a.Sides() != (Sides{Left: BasePR, Right: RightHead}) {
 		t.Errorf("sides = %v", a.Sides())
 	}
-	a.HandlePRFound(PrFoundMsg{Seq: a.Gd.PrSeq, Num: 7, Pr: pr})
-	if a.Sides() != (Sides{BasePR, RightWork}) {
+	a.HandlePRFound(PrFoundMsg{
+		Seq:     a.Gd.PrSeq,
+		Num:     7,
+		Pr:      pr,
+		Refresh: false,
+		Right:   "",
+		err:     nil,
+	})
+	if a.Sides() != (Sides{Left: BasePR, Right: RightWork}) {
 		t.Errorf("no Right: sides = %v", a.Sides())
 	}
 }

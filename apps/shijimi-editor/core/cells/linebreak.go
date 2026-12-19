@@ -49,7 +49,7 @@ func Wrap(texts []string, widths []int, w int, prose bool) []Row {
 		body := trimEnd(sg[0], sg[1])
 		bw := sum(sg[0], body)
 		if end > start && width+bw > w {
-			out = append(out, Row{start, trimEnd(start, end), sg[0]})
+			out = append(out, Row{Start: start, End: trimEnd(start, end), Next: sg[0]})
 			start, width = sg[0], 0
 		}
 		if end == start && bw > w { // a word wider than the row
@@ -64,7 +64,7 @@ func Wrap(texts []string, widths []int, w int, prose bool) []Row {
 		width += sum(body, sg[1])
 		end = sg[1]
 	}
-	return append(out, Row{start, trimEnd(start, end), len(texts)})
+	return append(out, Row{Start: start, End: trimEnd(start, end), Next: len(texts)})
 }
 
 // cutUnits cuts the units [a, b) into rows of at most w cells, wherever the
@@ -81,12 +81,12 @@ func cutUnits(widths []int, a, b, w int) []Row {
 			width += widths[i]
 		}
 		if cut == b {
-			return append(out, Row{a, b, b})
+			return append(out, Row{Start: a, End: b, Next: b})
 		}
 		if cut == a { // a unit wider than w: still make progress
 			cut = a + 1
 		}
-		out = append(out, Row{a, cut, cut})
+		out = append(out, Row{Start: a, End: cut, Next: cut})
 		if cut == b {
 			return out
 		}

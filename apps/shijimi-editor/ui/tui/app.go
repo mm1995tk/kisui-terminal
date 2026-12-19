@@ -4,10 +4,12 @@ package tui
 
 import (
 	"path/filepath"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/mm1995tk/shijimi-editor/core"
+	"github.com/mm1995tk/shijimi-editor/core/ctl"
 	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/caret"
 )
@@ -55,7 +57,66 @@ func NewSingle(file string, b core.Build) (*App, error) {
 // start is what New and NewSingle share: the App whose terminal starts in dir,
 // around the core newCore makes with the App as its Port.
 func start(dir string, showSide bool, newCore func(*App) (*core.Core, error)) (*App, error) {
-	a := &App{term: newTerminal(dir), areas: areaSizes{showSide: showSide, showTerm: false, sideW: 0, panelH: 0, previewPct: 0, diffLeftPct: 0, explorerPct: 0, resizeMode: false, resizing: input.ResizeNone}}
+	a := &App{
+		term:     newTerminal(dir),
+		areas:    areaSizes{showSide: showSide, showTerm: false, sideW: 0, panelH: 0, previewPct: 0, diffLeftPct: 0, explorerPct: 0, resizeMode: false, resizing: input.ResizeNone},
+		core:     nil,
+		caret:    nil,
+		cellSize: nil,
+		w:        0,
+		h:        0,
+		hsel: hoverSel{
+			text:     "",
+			dragging: false,
+			on:       false,
+			a:        core.HoverPt{Row: 0, Col: 0},
+			b:        core.HoverPt{Row: 0, Col: 0},
+		},
+		hview: hoverViewCache{
+			text:  "",
+			diags: nil,
+			boxW:  0,
+			boxH:  0,
+			fill:  false,
+			gen:   0,
+			v:     core.HoverView{Width: 0, Height: 0},
+			ok:    false,
+		},
+		toast: copiedToast{seq: 0, on: false},
+		mux: muxPane{
+			b:          nil,
+			resolved:   false,
+			cfg:        nil,
+			id:         "",
+			visible:    false,
+			offTold:    false,
+			newBackend: nil,
+			parents:    nil,
+			gui:        nil,
+		},
+		ptr: pointerState{
+			capture:    0,
+			lastClick:  click{x: 0, y: 0, at: time.Time{}},
+			dragButton: false,
+			wheelAxis: wheelLock{
+				last:       time.Time{},
+				horizontal: false,
+				otherSince: time.Time{},
+				otherLast:  time.Time{},
+				otherCount: 0,
+				now:        nil,
+			},
+		},
+		askReleases: false,
+		quitting:    false,
+		later:       nil,
+		report: fileReport{to: nil, last: ctl.PrimaryFile{
+			File:       "",
+			Diff:       nil,
+			Restricted: false,
+			Git:        nil,
+		}, done: false},
+	}
 	c, err := newCore(a)
 	if err != nil {
 		return nil, err

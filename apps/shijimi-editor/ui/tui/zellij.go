@@ -39,7 +39,7 @@ type zellijBackend struct {
 }
 
 func newZellijBackend() *zellijBackend {
-	b := &zellijBackend{}
+	b := &zellijBackend{editorPane: "", call: nil}
 	if v := os.Getenv(envZellijPaneID); v != "" {
 		b.editorPane = zellijPaneName(v)
 	}

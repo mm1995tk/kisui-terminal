@@ -16,7 +16,7 @@ func Lines(old, cur []string) []Block {
 	blocks, ok := compare(old, cur, maxEditDistance)
 	if !ok {
 		pre, suf := commonEnds(old, cur)
-		return []Block{{pre, len(old) - suf, pre, len(cur) - suf}}
+		return []Block{{OldStart: pre, OldEnd: len(old) - suf, NewStart: pre, NewEnd: len(cur) - suf}}
 	}
 	return blocks
 }
@@ -46,7 +46,7 @@ func compare[T comparable](old, cur []T, maxD int) ([]Block, bool) {
 		if len(a)+len(b) > maxD {
 			return nil, false
 		}
-		blocks = []Block{{0, len(a), 0, len(b)}}
+		blocks = []Block{{OldStart: 0, OldEnd: len(a), NewStart: 0, NewEnd: len(b)}}
 	} else if blocks = myers(a, b, min(len(a)+len(b), maxD)); blocks == nil {
 		return nil, false
 	}
@@ -144,7 +144,12 @@ func mergeEdits(dels, ins []int, n, m int) []Block {
 		skip := min(nextOld-ox, nextNew-ny)
 		ox += skip
 		ny += skip
-		blk := Block{OldStart: ox, NewStart: ny}
+		blk := Block{
+			OldStart: ox,
+			NewStart: ny,
+			OldEnd:   0,
+			NewEnd:   0,
+		}
 		for {
 			progressed := false
 			if oi < len(dels) && dels[oi] == ox {

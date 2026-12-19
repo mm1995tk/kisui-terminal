@@ -25,5 +25,6 @@ func configOptions() config.Options {
 	return config.Options{
 		DirSuffix: cli.Suffix(),
 		Sections:  []config.Section{cli.Section, tuicfg.Section(cli.IsNightly())},
+		NoProject: false,
 	}
 }

@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 	"unicode/utf8"
 
 	uicfg "github.com/mm1995tk/shijimi-editor/ui/internal/config"
@@ -17,6 +18,7 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/config"
+	"github.com/mm1995tk/shijimi-editor/core/ctl"
 	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
 )
@@ -108,13 +110,41 @@ func openNewFile(t *testing.T, a *App) *core.DiffView {
 }
 
 var (
-	ctrlD = input.Key{Code: 'd', Mod: input.ModCtrl}
-	ctrlU = input.Key{Code: 'u', Mod: input.ModCtrl}
+	ctrlD = input.Key{
+		Code:        'd',
+		Mod:         input.ModCtrl,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Text:        "",
+		Repeat:      false,
+	}
+	ctrlU = input.Key{
+		Code:        'u',
+		Mod:         input.ModCtrl,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Text:        "",
+		Repeat:      false,
+	}
 )
 
 var (
-	ctrlAltD = input.Key{Code: 'd', Mod: input.ModCtrl | input.ModAlt}
-	ctrlAltU = input.Key{Code: 'u', Mod: input.ModCtrl | input.ModAlt}
+	ctrlAltD = input.Key{
+		Code:        'd',
+		Mod:         input.ModCtrl | input.ModAlt,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Text:        "",
+		Repeat:      false,
+	}
+	ctrlAltU = input.Key{
+		Code:        'u',
+		Mod:         input.ModCtrl | input.ModAlt,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Text:        "",
+		Repeat:      false,
+	}
 )
 
 func keys(a *App, ks ...string) {
@@ -122,11 +152,32 @@ func keys(a *App, ks ...string) {
 		var m input.Key
 		switch k {
 		case "esc":
-			m = input.Key{Code: KeyEscape}
+			m = input.Key{
+				Code:        KeyEscape,
+				ShiftedCode: 0,
+				BaseCode:    0,
+				Text:        "",
+				Mod:         0,
+				Repeat:      false,
+			}
 		case "enter":
-			m = input.Key{Code: KeyEnter}
+			m = input.Key{
+				Code:        KeyEnter,
+				ShiftedCode: 0,
+				BaseCode:    0,
+				Text:        "",
+				Mod:         0,
+				Repeat:      false,
+			}
 		case "space":
-			m = input.Key{Code: KeySpace, Text: " "}
+			m = input.Key{
+				Code:        KeySpace,
+				Text:        " ",
+				ShiftedCode: 0,
+				BaseCode:    0,
+				Mod:         0,
+				Repeat:      false,
+			}
 		default:
 			m = textKey(k)
 		}
@@ -140,13 +191,27 @@ func textKey(s string) input.Key {
 	if utf8.RuneCountInString(s) > 1 {
 		r = KeyExtended
 	}
-	return input.Key{Code: r, Text: s}
+	return input.Key{
+		Code:        r,
+		Text:        s,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Mod:         0,
+		Repeat:      false,
+	}
 }
 
 // altKey is Alt held with the key that types s.
 func altKey(s string) input.Key {
 	r, _ := utf8.DecodeRuneInString(s)
-	return input.Key{Code: r, Mod: input.ModAlt}
+	return input.Key{
+		Code:        r,
+		Mod:         input.ModAlt,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Text:        "",
+		Repeat:      false,
+	}
 }
 
 func newTestApp(t *testing.T, content string) *App {
@@ -171,7 +236,14 @@ func newGoApp(t *testing.T, src string) (*App, *core.Tab) {
 
 const goplsHover = "```go\nfunc Println(a ...any) (n int, err error)\n```\n\n---\n\nPrintln formats using the default formats for its operands and writes to standard output. See `fmt` for [details](https://pkg.go.dev/fmt).\n"
 
-var backslash = input.Key{Code: '\\', Text: "\\"}
+var backslash = input.Key{
+	Code:        '\\',
+	Text:        "\\",
+	ShiftedCode: 0,
+	BaseCode:    0,
+	Mod:         0,
+	Repeat:      false,
+}
 
 const mdSample = "# 見出し\n\n段落に **太字** と `code` と [リンク](http://x)。\n\n- 項目1\n- 項目2\n  - 入れ子\n\n1. 一\n2. 二\n\n```go\nfunc main() {}\n```\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n```mermaid\ngraph TD; A-->B\n```\n"
 
@@ -242,7 +314,21 @@ func prAppWith(t *testing.T, edit func(lines []string) []string) (*App, string) 
 	gitIn(t, dir, "commit", "-q", "-m", "change")
 	a := mustNew(dir, file)
 	a.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
-	pr := &core.PrInfo{ID: "PR_1", Number: 7, Title: "t", State: "OPEN", BaseRefName: "main", HeadRefName: "feature", HeadRefOid: gitOut(t, dir, "rev-parse", "HEAD")}
+	pr := &core.PrInfo{
+		ID:          "PR_1",
+		Number:      7,
+		Title:       "t",
+		State:       "OPEN",
+		BaseRefName: "main",
+		HeadRefName: "feature",
+		HeadRefOid:  gitOut(t, dir, "rev-parse", "HEAD"),
+		URL:         "",
+		IsDraft:     false,
+		Author: struct {
+			Login string "json:\"login\""
+		}{Login: ""},
+		Host: "",
+	}
 	a.core.ShowDiff(core.BasePR, pr)
 	a.core.ApplyChanges(core.LoadChanges(a.core.Gd.Gen, a.core.Root, core.BasePR, pr).(core.ChangesLoadedMsg))
 	a.core.Focus = core.FocusEditor
@@ -266,7 +352,14 @@ func splitApp(t *testing.T) (*App, []string) {
 	t.Helper()
 	a := newTestApp(t, "one\n")
 	ps := writeFiles(t, a.core.Root, "b.txt", "c.txt")
-	a.Update(input.Key{Code: KeyEscape})
+	a.Update(input.Key{
+		Code:        KeyEscape,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Text:        "",
+		Mod:         0,
+		Repeat:      false,
+	})
 	a.core.OpenFile(ps[0])
 	a.core.TrackLast()
 	a.core.OpenFile(a.core.Tabs[0].Path())
@@ -278,8 +371,92 @@ func splitApp(t *testing.T) (*App, []string) {
 // appOf is an App around c, for a Core made by hand: c is drawn by the App it
 // returns.
 func appOf(c *core.Core) *App {
-	a := &App{core: c}
+	a := &App{
+		core:     c,
+		caret:    nil,
+		cellSize: nil,
+		w:        0,
+		h:        0,
+		term:     nil,
+		hsel: hoverSel{
+			text:     "",
+			dragging: false,
+			on:       false,
+			a:        core.HoverPt{Row: 0, Col: 0},
+			b:        core.HoverPt{Row: 0, Col: 0},
+		},
+		hview: hoverViewCache{
+			text:  "",
+			diags: nil,
+			boxW:  0,
+			boxH:  0,
+			fill:  false,
+			gen:   0,
+			v:     core.HoverView{Width: 0, Height: 0},
+			ok:    false,
+		},
+		toast: copiedToast{seq: 0, on: false},
+		mux: muxPane{
+			b:          nil,
+			resolved:   false,
+			cfg:        nil,
+			id:         "",
+			visible:    false,
+			offTold:    false,
+			newBackend: nil,
+			parents:    nil,
+			gui:        nil,
+		},
+		areas: areaSizes{
+			showSide:    false,
+			showTerm:    false,
+			sideW:       0,
+			panelH:      0,
+			previewPct:  0,
+			diffLeftPct: 0,
+			explorerPct: 0,
+			resizeMode:  false,
+			resizing:    0,
+		},
+		ptr: pointerState{
+			capture:    0,
+			lastClick:  click{x: 0, y: 0, at: time.Time{}},
+			dragButton: false,
+			wheelAxis: wheelLock{
+				last:       time.Time{},
+				horizontal: false,
+				otherSince: time.Time{},
+				otherLast:  time.Time{},
+				otherCount: 0,
+				now:        nil,
+			},
+		},
+		askReleases: false,
+		quitting:    false,
+		later:       nil,
+		report: fileReport{to: nil, last: ctl.PrimaryFile{
+			File:       "",
+			Diff:       nil,
+			Restricted: false,
+			Git:        nil,
+		}, done: false},
+	}
 	c.SetPort(a)
+	return a
+}
+
+// appWithTabs is an App whose editor, made by New on an empty folder, shows
+// tabs with the focus on the editor; cfg, when not nil, takes the place of the
+// configuration read.
+func appWithTabs(t *testing.T, cfg *config.Config, tabs ...*core.Tab) *App {
+	t.Helper()
+	a := mustNew(t.TempDir(), "")
+	if cfg != nil {
+		a.core.Cfg = cfg
+	}
+	a.core.Tabs = tabs
+	a.core.Active = 0
+	a.core.SetFocus(core.FocusEditor)
 	return a
 }
 
@@ -296,6 +473,6 @@ func mustNew(dir, file string) *App {
 func testBuild() core.Build {
 	return core.Build{
 		Version: "dev",
-		Config:  config.Options{Sections: []config.Section{uicfg.Section, tuicfg.Section(false)}},
+		Config:  config.Options{Sections: []config.Section{uicfg.Section, tuicfg.Section(false)}, DirSuffix: "", NoProject: false},
 	}
 }

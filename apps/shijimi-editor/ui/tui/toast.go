@@ -37,7 +37,20 @@ type copiedToastFade struct{ seq int }
 func (a *App) SelectionCopied() {
 	if g := a.mux.gui; g != nil {
 		a.later = append(a.later, func() tea.Msg {
-			if _, err := g.do(ctl.PaneRequest{Op: "copied"}); err != nil {
+			if _, err := g.do(ctl.PaneRequest{
+				Op:     "copied",
+				TermID: "",
+				PID:    0,
+				ID:     "",
+				Cwd:    "",
+				Kind:   "",
+				Path:   "",
+				URL:    "",
+				Env:    nil,
+				Text:   "",
+				Enter:  false,
+				N:      0,
+			}); err != nil {
 				return copiedToastShow{}
 			}
 			return nil
@@ -51,7 +64,7 @@ func (a *App) showCopiedToast() {
 	a.toast.seq++
 	a.toast.on = true
 	seq := a.toast.seq
-	a.later = append(a.later, tea.Tick(copiedToastFor, func(time.Time) tea.Msg { return copiedToastFade{seq} }))
+	a.later = append(a.later, tea.Tick(copiedToastFor, func(time.Time) tea.Msg { return copiedToastFade{seq: seq} }))
 }
 
 // toastEvent handles the notice's own messages; it reports whether m was one.

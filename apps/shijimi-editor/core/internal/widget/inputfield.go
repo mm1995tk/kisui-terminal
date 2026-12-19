@@ -20,7 +20,14 @@ type InputField struct {
 }
 
 // NewInputField is an empty field that holds at most limit characters (0: any).
-func NewInputField(limit int) InputField { return InputField{lineInput: newLineInput(limit)} }
+func NewInputField(limit int) InputField {
+	return InputField{
+		lineInput:   newLineInput(limit),
+		Width:       0,
+		offset:      0,
+		offsetRight: 0,
+	}
+}
 
 // SetWidth sets how many cells of the field are in view.
 func (f *InputField) SetWidth(w int) { f.Width = w }

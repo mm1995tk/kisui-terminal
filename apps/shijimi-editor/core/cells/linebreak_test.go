@@ -21,25 +21,25 @@ func TestWrapUnits(t *testing.T) {
 		prose bool
 		want  string
 	}{
-		{"", 10, true, ""},
-		{"", 10, false, ""},
-		{"one two three", 9, true, "one two|three"},
-		{"one  two", 3, true, "one|two"},
+		{text: "", w: 10, prose: true, want: ""},
+		{text: "", w: 10, prose: false, want: ""},
+		{text: "one two three", w: 9, prose: true, want: "one two|three"},
+		{text: "one  two", w: 3, prose: true, want: "one|two"},
 		// a space in Japanese is not where the row must end
-		{"設定を読み込んで Config を返す。", 20, true, "設定を読み込んで|Config を返す。"},
-		{"この関数は設定ファイルを読み込んで Config を返す。", 40, true, "この関数は設定ファイルを読み込んで|Config を返す。"},
+		{text: "設定を読み込んで Config を返す。", w: 20, prose: true, want: "設定を読み込んで|Config を返す。"},
+		{text: "この関数は設定ファイルを読み込んで Config を返す。", w: 40, prose: true, want: "この関数は設定ファイルを読み込んで|Config を返す。"},
 		// 。 and a small kana do not start a row
-		{"あいうえ、お", 8, true, "あいう|え、お"},
-		{"あいうバッファ", 8, true, "あいう|バッファ"},
+		{text: "あいうえ、お", w: 8, prose: true, want: "あいう|え、お"},
+		{text: "あいうバッファ", w: 8, prose: true, want: "あいう|バッファ"},
 		// a word wider than the row is cut at the width
-		{"see abcdefghij", 4, true, "see|abcd|efgh|ij"},
-		{"あ", 1, true, "あ"},
+		{text: "see abcdefghij", w: 4, prose: true, want: "see|abcd|efgh|ij"},
+		{text: "あ", w: 1, prose: true, want: "あ"},
 		// an option is not split after its dashes; a hyphen inside a word may break
-		{"a subcommand, --help or", 15, true, "a subcommand,|--help or"},
-		{"begin with \"-\". An", 13, true, "begin with|\"-\". An"},
-		{"one well-known", 9, true, "one well-|known"},
+		{text: "a subcommand, --help or", w: 15, prose: true, want: "a subcommand,|--help or"},
+		{text: "begin with \"-\". An", w: 13, prose: true, want: "begin with|\"-\". An"},
+		{text: "one well-known", w: 9, prose: true, want: "one well-|known"},
 		// code is cut at the width and keeps its spaces
-		{"a b c d", 3, false, "a b| c |d"},
+		{text: "a b c d", w: 3, prose: false, want: "a b| c |d"},
 	} {
 		if got := strings.Join(wrapString(c.text, c.w, c.prose), "|"); got != c.want {
 			t.Errorf("%q in %d (prose %v) = %q, want %q", c.text, c.w, c.prose, got, c.want)

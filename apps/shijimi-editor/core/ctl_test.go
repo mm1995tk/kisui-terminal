@@ -7,7 +7,12 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core/ctl"
 	"github.com/mm1995tk/shijimi-editor/core/input"
+	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/diff"
+	"github.com/mm1995tk/shijimi-editor/core/internal/ide"
+	"github.com/mm1995tk/shijimi-editor/core/internal/prhost"
+	"github.com/mm1995tk/shijimi-editor/core/internal/widget"
+	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
 func ctlCall(a *Core, r ctl.Request) ctl.Response {
@@ -25,7 +30,14 @@ func TestCtlDiffTurnsOnGitDiffMode(t *testing.T) {
 	f := filepath.Join(dir, "a.txt")
 	os.WriteFile(f, []byte("1\n"), 0o644)
 	a := newCoreAt(dir, "")
-	if r := ctlCall(a, ctl.Request{Cmd: "diff", Path: f}); !r.OK {
+	if r := ctlCall(a, ctl.Request{
+		Cmd:   "diff",
+		Path:  f,
+		Op:    "",
+		Line:  "",
+		Text:  "",
+		Stops: nil,
+	}); !r.OK {
 		t.Fatalf("diff: %+v", r)
 	}
 	if !a.Gd.On || a.CurText() == nil || a.CurText().Buf.Path != f {
@@ -39,39 +51,259 @@ func TestCtlExec(t *testing.T) {
 	os.WriteFile(f, []byte("# a\n"), 0o644)
 	a := newCoreAt(dir, f)
 
-	r := ctlCall(a, ctl.Request{Cmd: "exec", Line: "nosuch"})
+	r := ctlCall(a, ctl.Request{
+		Cmd:   "exec",
+		Line:  "nosuch",
+		Op:    "",
+		Path:  "",
+		Text:  "",
+		Stops: nil,
+	})
 	if r.OK || r.Error != "ex.unknowncmd(nosuch)" {
 		t.Errorf("unknown: %+v", r)
 	}
 	for _, line := range []string{":q", ":q!", ":wq", ":bc!", "qa"} {
-		if r := ctlCall(a, ctl.Request{Cmd: "exec", Line: line}); r.OK || r.Error == "" {
+		if r := ctlCall(a, ctl.Request{
+			Cmd:   "exec",
+			Line:  line,
+			Op:    "",
+			Path:  "",
+			Text:  "",
+			Stops: nil,
+		}); r.OK || r.Error == "" {
 			t.Errorf("%s should be refused: %+v", line, r)
 		}
 	}
 	for _, line := range []string{":o", ":pr", ":pr foo", ":theme", ":symbol", ":action", ":grep", ":replace"} {
-		if r := ctlCall(a, ctl.Request{Cmd: "exec", Line: line}); r.OK || a.Pal.Open {
+		if r := ctlCall(a, ctl.Request{
+			Cmd:   "exec",
+			Line:  line,
+			Op:    "",
+			Path:  "",
+			Text:  "",
+			Stops: nil,
+		}); r.OK || a.Pal.Open {
 			t.Errorf("%s should need a human: %+v open=%v", line, r, a.Pal.Open)
 		}
 	}
-	if r := ctlCall(a, ctl.Request{Cmd: "exec", Line: "  "}); r.OK {
+	if r := ctlCall(a, ctl.Request{
+		Cmd:   "exec",
+		Line:  "  ",
+		Op:    "",
+		Path:  "",
+		Text:  "",
+		Stops: nil,
+	}); r.OK {
 		t.Errorf("empty: %+v", r)
 	}
 	a.CurText().Buf.Dirty = true
 	for range 2 {
-		if r := ctlCall(a, ctl.Request{Cmd: "exec", Line: ":bc"}); r.OK {
+		if r := ctlCall(a, ctl.Request{
+			Cmd:   "exec",
+			Line:  ":bc",
+			Op:    "",
+			Path:  "",
+			Text:  "",
+			Stops: nil,
+		}); r.OK {
 			t.Errorf("bc with unsaved changes: %+v", r)
 		}
 	}
 	if len(a.Tabs) != 1 || a.closing.tab {
 		t.Errorf("tab lost or confirmClose left on: tabs=%d confirm=%v", len(a.Tabs), a.closing.tab)
 	}
-	if r := ctlCall(a, ctl.Request{Cmd: "exec", Line: ":reload"}); r.OK {
+	if r := ctlCall(a, ctl.Request{
+		Cmd:   "exec",
+		Line:  ":reload",
+		Op:    "",
+		Path:  "",
+		Text:  "",
+		Stops: nil,
+	}); r.OK {
 		t.Errorf("reload with unsaved changes: %+v", r)
 	}
 }
 
 func TestReviewToRoot(t *testing.T) {
-	a := &Core{Root: "/repo/sub", GitTop: "/repo"}
+	a := &Core{
+		Root:   "/repo/sub",
+		GitTop: "/repo",
+		sizes: input.Sizes{
+			ScreenW:      0,
+			ScreenH:      0,
+			EditRows:     0,
+			EditorCols:   0,
+			TextCols:     0,
+			DiffBaseCols: 0,
+		},
+		layout: input.Layout{
+			SideShown:     false,
+			TermShown:     false,
+			ExplorerShare: 0,
+			ResizeMode:    false,
+			TermInPane:    false,
+		},
+		gui: guiFront{
+			treeHidden:    false,
+			changes:       false,
+			changesPR:     false,
+			focusExplorer: nil,
+			focusChanges:  nil,
+			changesSpace:  false,
+		},
+		keyHelp:        0,
+		Cfg:            nil,
+		port:           nil,
+		releases:       false,
+		copyOnOpenFail: "",
+		Lsp:            nil,
+		Focus:          0,
+		Explorer:       nil,
+		treeTicks:      0,
+		shared:         nil,
+		Pal:            nil,
+		wsPick:         symbolPicker{rows: nil, client: nil},
+		Search:         nil,
+		Tabs:           nil,
+		jumps:          jumpList{list: nil, idx: 0},
+		Active:         0,
+		Branch:         "",
+		Gd: gitDiff{
+			On:       false,
+			Base:     "",
+			Right:    "",
+			head:     "",
+			rev:      "",
+			Pr:       nil,
+			Split:    false,
+			Left:     false,
+			Files:    nil,
+			Rows:     nil,
+			ByAbs:    nil,
+			Sel:      0,
+			selDir:   "",
+			closed:   nil,
+			scroll:   0,
+			Loading:  false,
+			err:      msg.Msg{Key: "", Args: nil},
+			Gen:      0,
+			ticks:    0,
+			PrSeq:    0,
+			stale:    nil,
+			staleAll: false,
+			drift: HeadDrift{Ref: "", PR: false, Sync: prhost.Sync{
+				Known:      false,
+				Ahead:      0,
+				Behind:     0,
+				NotFetched: false,
+			}},
+			Rv: prReview{
+				num:     0,
+				Threads: nil,
+				Pending: nil,
+				Viewed:  nil,
+				Sync: prhost.Sync{
+					Known:      false,
+					Ahead:      0,
+					Behind:     0,
+					NotFetched: false,
+				},
+				seq: 0,
+			},
+		},
+		onLeft:   false,
+		Confirm:  nil,
+		Trust:    trustState{Restricted: false, Ask: nil, prFetchDeclined: false},
+		Card:     nil,
+		Composer: nil,
+		Helix: HelixState{
+			keymap:         helixKeymap{normal: nil, sel: nil, insert: nil},
+			Mode:           0,
+			Pending:        "",
+			count:          0,
+			lastSearch:     "",
+			searchBackward: false,
+			dot:            dotRepeat{last: nil, rec: nil, replaying: false},
+		},
+		Cmd: CmdLine{
+			Open:  false,
+			kind:  "",
+			input: widget.InputField{Width: 0, Placeholder: msg.Msg{Key: "", Args: nil}, Pos: 0},
+			from:  buffer.Pos{Row: 0, Col: 0},
+		},
+		Find: FindBar{Open: false, Input: widget.InputField{Width: 0, Placeholder: msg.Msg{Key: "", Args: nil}, Pos: 0}, origin: buffer.Pos{Row: 0, Col: 0}},
+		Comp: nil,
+		sig:  sigHelp{popup: nil, seq: 0},
+		snip: nil,
+		Hover: HoverPopup{
+			Text:   "",
+			Scroll: 0,
+			sec: hoverState{
+				diags:     nil,
+				focus:     0,
+				pref:      0,
+				prefSet:   false,
+				copied:    0,
+				copiedSeq: 0,
+				zoom:      false,
+				follow:    false,
+			},
+			At:    nil,
+			Word:  WordSpan{Row: 0, Start: 0, End: 0},
+			Cell:  ScreenPt{X: 0, Y: 0},
+			pos:   buffer.Pos{Row: 0, Col: 0},
+			posOK: false,
+			Seq:   0,
+		},
+		Ctx:     nil,
+		point:   pointing{cur: nil, seq: 0},
+		copied:  titleCopied{path: "", seq: 0},
+		marks:   agentMarks{state: nil, gen: 0},
+		noteFit: noteFit{tab: nil, marks: 0, shown: false},
+		Tour:    nil,
+		ide: ideLink{
+			server: nil,
+			props:  ide.Proposals{},
+			shown:  nil,
+			sel:    ide.SelectionTracker{},
+		},
+		PrevSel: PreviewSel{
+			On:       false,
+			Dragging: false,
+			A:        TextPos{Row: 0, Col: 0},
+			B:        TextPos{Row: 0, Col: 0},
+			tab:      nil,
+			w:        0,
+			ver:      0,
+			gen:      0,
+			details:  0,
+		},
+		Clipboard: "",
+		Status:    StatusMsg{Msg: msg.Msg{Key: "", Args: nil}, Err: false},
+		closing:   closeAsk{quit: false, tab: false, asked: false},
+		Follow:    false,
+		dragging:  false,
+		Hold: holdScroll{
+			Buf:  nil,
+			dir:  0,
+			ext:  false,
+			code: 0,
+			Keep: false,
+		},
+		HoldSeq:  0,
+		LineFlip: false,
+		single:   false,
+		Panes: PaneSplit{
+			Split:     false,
+			Pane:      0,
+			Other:     nil,
+			Prev:      nil,
+			otherPrev: nil,
+		},
+		seenTab:  nil,
+		Commands: nil,
+		Previews: previewJobs{Mermaid: nil, Images: nil, Gen: 0},
+	}
 	if got := a.ReviewToRoot("sub/pkg/f.go"); got != "pkg/f.go" {
 		t.Errorf("with gitTop: %q", got)
 	}
@@ -87,28 +319,63 @@ func TestCtlOpenOpensTheFileAndFocusesTheEditor(t *testing.T) {
 	os.WriteFile(f, []byte("1\n"), 0o644)
 	a := newCoreAt(dir, "")
 	a.Focus = FocusExplorer
-	if r := ctlCall(a, ctl.Request{Cmd: "open", Path: f}); !r.OK {
+	if r := ctlCall(a, ctl.Request{
+		Cmd:   "open",
+		Path:  f,
+		Op:    "",
+		Line:  "",
+		Text:  "",
+		Stops: nil,
+	}); !r.OK {
 		t.Fatalf("open: %+v", r)
 	}
 	if a.CurText() == nil || a.CurText().Buf.Path != f || a.Focus != FocusEditor {
 		t.Errorf("cur=%v focus=%v", a.CurText(), a.Focus)
 	}
-	if r := ctlCall(a, ctl.Request{Cmd: "open", Path: "b.txt"}); r.OK {
+	if r := ctlCall(a, ctl.Request{
+		Cmd:   "open",
+		Path:  "b.txt",
+		Op:    "",
+		Line:  "",
+		Text:  "",
+		Stops: nil,
+	}); r.OK {
 		t.Error("a relative path must be refused")
 	}
 }
 
 func TestCtlChangesKeyActsOnlyWhenTheGUIShowsTheList(t *testing.T) {
 	a := newCoreAt(t.TempDir(), "")
-	if r := ctlCall(a, ctl.Request{Cmd: "changes-key", Line: "s"}); r.OK {
+	if r := ctlCall(a, ctl.Request{
+		Cmd:   "changes-key",
+		Line:  "s",
+		Op:    "",
+		Path:  "",
+		Text:  "",
+		Stops: nil,
+	}); r.OK {
 		t.Error("refused outside diff mode")
 	}
 	a.Gd.On, a.Gd.Base = true, BaseHead
-	if r := ctlCall(a, ctl.Request{Cmd: "changes-key", Line: "s"}); r.OK {
+	if r := ctlCall(a, ctl.Request{
+		Cmd:   "changes-key",
+		Line:  "s",
+		Op:    "",
+		Path:  "",
+		Text:  "",
+		Stops: nil,
+	}); r.OK {
 		t.Error("refused when the shj shows the list itself")
 	}
 	a.SetChangesInGUI(true)
-	if r := ctlCall(a, ctl.Request{Cmd: "changes-key", Line: "space"}); !r.OK || !a.gui.changesSpace {
+	if r := ctlCall(a, ctl.Request{
+		Cmd:   "changes-key",
+		Line:  "space",
+		Op:    "",
+		Path:  "",
+		Text:  "",
+		Stops: nil,
+	}); !r.OK || !a.gui.changesSpace {
 		t.Errorf("space: %+v", r)
 	}
 	// The next key is the Space's, with the keys of any editor.
@@ -118,22 +385,50 @@ func TestCtlChangesKeyActsOnlyWhenTheGUIShowsTheList(t *testing.T) {
 		t.Fatal("open")
 	}
 	before := a.CurText().Buf.Cur
-	a.HandleKey(input.Key{Code: 'w', Text: "w"})
+	a.HandleKey(input.Key{
+		Code:        'w',
+		Text:        "w",
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Mod:         0,
+		Repeat:      false,
+	})
 	if !a.gui.changesSpace || a.Helix.Pending != "space w" {
 		t.Errorf("after w: changesSpace=%v pending=%q", a.gui.changesSpace, a.Helix.Pending)
 	}
 	if !a.gui.changesSpace {
 		t.Error("Space w waits for one more key")
 	}
-	a.HandleKey(input.Key{Code: 'l', Text: "l"})
+	a.HandleKey(input.Key{
+		Code:        'l',
+		Text:        "l",
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Mod:         0,
+		Repeat:      false,
+	})
 	if a.gui.changesSpace || a.Helix.Pending != "" || a.CurText().Buf.Cur != before || a.CurText().dirty() {
 		t.Errorf("after l: changesSpace=%v pending=%q", a.gui.changesSpace, a.Helix.Pending)
 	}
 	a.Helix.Pending = ""
-	if r := ctlCall(a, ctl.Request{Cmd: "changes-key", Line: "r"}); !r.OK {
+	if r := ctlCall(a, ctl.Request{
+		Cmd:   "changes-key",
+		Line:  "r",
+		Op:    "",
+		Path:  "",
+		Text:  "",
+		Stops: nil,
+	}); !r.OK {
 		t.Errorf("r: %+v", r)
 	}
-	if r := ctlCall(a, ctl.Request{Cmd: "changes-key", Line: "j"}); r.OK {
+	if r := ctlCall(a, ctl.Request{
+		Cmd:   "changes-key",
+		Line:  "j",
+		Op:    "",
+		Path:  "",
+		Text:  "",
+		Stops: nil,
+	}); r.OK {
 		t.Error("a key the GUI handles itself must be refused")
 	}
 }
@@ -175,7 +470,21 @@ func TestChangesOfThePRGoToTheGUIOnlyWhenItAnswersChangesPR(t *testing.T) {
 	if d == nil || d.Base != ctl.BasePR {
 		t.Fatalf("PR report: %+v", d)
 	}
-	a.Gd.Files = []*diff.File{{NewPath: "a.txt"}, {NewPath: "b.txt"}}
+	a.Gd.Files = []*diff.File{{
+		NewPath: "a.txt",
+		OldPath: "",
+		Status:  "",
+		Hunks:   nil,
+		Added:   0,
+		Deleted: 0,
+	}, {
+		NewPath: "b.txt",
+		OldPath: "",
+		Status:  "",
+		Hunks:   nil,
+		Added:   0,
+		Deleted: 0,
+	}}
 	a.Gd.Rv.Viewed = map[string]bool{"a.txt": true}
 	d, _ = a.ChangesReport()
 	if len(d.Files) != 2 || !d.Files[0].Viewed || d.Files[1].Viewed {
@@ -196,17 +505,45 @@ func TestCtlDiffKeepsThePRMode(t *testing.T) {
 	a.Gd.On, a.Gd.Base = true, BasePR
 	// A file of the list opens with the PR mode kept.
 	in := filepath.Join(a.GitTopDir(), "a.txt")
-	a.Gd.ByAbs = map[string]*diff.File{in: {NewPath: "a.txt", Status: "modified"}}
-	if r := ctlCall(a, ctl.Request{Cmd: "diff", Path: in}); !r.OK || !a.Gd.On || a.Gd.Base != BasePR {
+	a.Gd.ByAbs = map[string]*diff.File{in: {
+		NewPath: "a.txt",
+		Status:  "modified",
+		OldPath: "",
+		Hunks:   nil,
+		Added:   0,
+		Deleted: 0,
+	}}
+	if r := ctlCall(a, ctl.Request{
+		Cmd:   "diff",
+		Path:  in,
+		Op:    "",
+		Line:  "",
+		Text:  "",
+		Stops: nil,
+	}); !r.OK || !a.Gd.On || a.Gd.Base != BasePR {
 		t.Fatalf("from the list: %+v on=%v base=%q", r, a.Gd.On, a.Gd.Base)
 	}
 	// shj diff (no path) is a diff against HEAD.
 	a.Gd.ByAbs = nil
-	if r := ctlCall(a, ctl.Request{Cmd: "diff"}); !r.OK || a.Gd.Base != BaseHead {
+	if r := ctlCall(a, ctl.Request{
+		Cmd:   "diff",
+		Op:    "",
+		Path:  "",
+		Line:  "",
+		Text:  "",
+		Stops: nil,
+	}); !r.OK || a.Gd.Base != BaseHead {
 		t.Fatalf("shj diff: %+v base=%q", r, a.Gd.Base)
 	}
 	a.Gd.On, a.Gd.Base = true, BasePR
-	if r := ctlCall(a, ctl.Request{Cmd: "changes-key", Line: "space"}); !r.OK {
+	if r := ctlCall(a, ctl.Request{
+		Cmd:   "changes-key",
+		Line:  "space",
+		Op:    "",
+		Path:  "",
+		Text:  "",
+		Stops: nil,
+	}); !r.OK {
 		t.Errorf("changes-key space in PR mode: %+v", r)
 	}
 }

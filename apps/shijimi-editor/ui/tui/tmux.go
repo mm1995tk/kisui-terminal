@@ -32,7 +32,9 @@ type tmuxBackend struct {
 	call func(args ...string) ([]byte, error)
 }
 
-func newTmuxBackend() *tmuxBackend { return &tmuxBackend{editorPane: os.Getenv(envTmuxPane)} }
+func newTmuxBackend() *tmuxBackend {
+	return &tmuxBackend{editorPane: os.Getenv(envTmuxPane), call: nil}
+}
 
 func (*tmuxBackend) name() string { return "tmux" }
 

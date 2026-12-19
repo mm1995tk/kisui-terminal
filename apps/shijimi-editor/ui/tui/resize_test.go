@@ -29,15 +29,36 @@ func TestResizeKeys(t *testing.T) {
 	side, panel := a.layout().sideW, a.layout().panelH
 
 	a.StartResize()
-	a.core.HandleKey(input.Key{Code: KeyRight})
-	a.core.HandleKey(input.Key{Code: KeyUp})
+	a.core.HandleKey(input.Key{
+		Code:        KeyRight,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Text:        "",
+		Mod:         0,
+		Repeat:      false,
+	})
+	a.core.HandleKey(input.Key{
+		Code:        KeyUp,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Text:        "",
+		Mod:         0,
+		Repeat:      false,
+	})
 	l := a.layout()
 	if l.sideW != side+resizeStep || l.panelH != panel+resizeStep {
 		t.Fatalf("side %d->%d panel %d->%d", side, l.sideW, panel, l.panelH)
 	}
 
 	// keys do not leak to the editor while resizing, and Esc leaves the mode
-	a.core.HandleKey(input.Key{Code: KeyEsc})
+	a.core.HandleKey(input.Key{
+		Code:        KeyEsc,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Text:        "",
+		Mod:         0,
+		Repeat:      false,
+	})
 	if a.areas.resizeMode {
 		t.Fatal("still in resize mode")
 	}
@@ -61,15 +82,43 @@ func TestResizeClamp(t *testing.T) {
 	a.areas.showTerm = true
 	a.StartResize()
 	for range 200 {
-		a.core.HandleKey(input.Key{Code: KeyLeft})
-		a.core.HandleKey(input.Key{Code: KeyDown})
+		a.core.HandleKey(input.Key{
+			Code:        KeyLeft,
+			ShiftedCode: 0,
+			BaseCode:    0,
+			Text:        "",
+			Mod:         0,
+			Repeat:      false,
+		})
+		a.core.HandleKey(input.Key{
+			Code:        KeyDown,
+			ShiftedCode: 0,
+			BaseCode:    0,
+			Text:        "",
+			Mod:         0,
+			Repeat:      false,
+		})
 	}
 	if l := a.layout(); l.sideW != minSideW || l.panelH != 6 {
 		t.Fatalf("min: %d %d", l.sideW, l.panelH)
 	}
 	for range 200 {
-		a.core.HandleKey(input.Key{Code: KeyRight})
-		a.core.HandleKey(input.Key{Code: KeyUp})
+		a.core.HandleKey(input.Key{
+			Code:        KeyRight,
+			ShiftedCode: 0,
+			BaseCode:    0,
+			Text:        "",
+			Mod:         0,
+			Repeat:      false,
+		})
+		a.core.HandleKey(input.Key{
+			Code:        KeyUp,
+			ShiftedCode: 0,
+			BaseCode:    0,
+			Text:        "",
+			Mod:         0,
+			Repeat:      false,
+		})
 	}
 	l := a.layout()
 	if l.sideW > a.w/2 || l.panelH > a.h-8 {
@@ -109,7 +158,17 @@ func TestResizeMouseDrag(t *testing.T) {
 	a.areas.showTerm = true
 	l := a.layout()
 	mouse := func(act input.MouseAction, x, y int) {
-		a.HandleMouse(a.locate(x, y, input.Mouse{Action: act, Button: input.MouseLeft}))
+		a.HandleMouse(a.locate(x, y, input.Mouse{
+			Action: act,
+			Button: input.MouseLeft,
+			Region: 0,
+			Row:    0,
+			Col:    0,
+			Shift:  false,
+			Alt:    false,
+			Ctrl:   false,
+			Clicks: 0,
+		}))
 	}
 
 	mouse(input.MousePress, l.sideW, 5)
@@ -130,10 +189,22 @@ func TestResizeMouseDrag(t *testing.T) {
 func TestResizeWithCompletionOpen(t *testing.T) {
 	a := resizeApp(t)
 	a.areas.showTerm = true
-	a.core.Comp = &core.CompletionPopup{}
+	a.core.Comp = &core.CompletionPopup{
+		Tab:   nil,
+		All:   nil,
+		Items: nil,
+		Sel:   0,
+	}
 	panel := a.layout().panelH
 	a.StartResize()
-	a.core.HandleKey(input.Key{Code: KeyUp})
+	a.core.HandleKey(input.Key{
+		Code:        KeyUp,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Text:        "",
+		Mod:         0,
+		Repeat:      false,
+	})
 	if a.layout().panelH != panel+resizeStep {
 		t.Fatalf("panel %d->%d", panel, a.layout().panelH)
 	}
@@ -142,7 +213,17 @@ func TestResizeWithCompletionOpen(t *testing.T) {
 func TestResizeLostRelease(t *testing.T) {
 	a := resizeApp(t)
 	a.areas.resizing = input.ResizeSide
-	a.HandleMouse(a.locate(60, 5, input.Mouse{Action: input.MousePress, Button: input.MouseLeft}))
+	a.HandleMouse(a.locate(60, 5, input.Mouse{
+		Action: input.MousePress,
+		Button: input.MouseLeft,
+		Region: 0,
+		Row:    0,
+		Col:    0,
+		Shift:  false,
+		Alt:    false,
+		Ctrl:   false,
+		Clicks: 0,
+	}))
 	if a.areas.resizing != input.ResizeNone {
 		t.Fatal("stale drag state kept")
 	}

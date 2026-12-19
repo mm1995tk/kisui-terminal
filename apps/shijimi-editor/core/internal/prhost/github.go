@@ -36,7 +36,7 @@ func (s Sync) Text() msg.Msg {
 	case s.NotFetched:
 		return msg.T("gh.notfetched.stale")
 	case !s.Known:
-		return msg.Msg{}
+		return msg.Msg{Key: "", Args: nil}
 	case s.Ahead > 0 && s.Behind > 0:
 		return msg.T("gh.diverged")
 	case s.Behind > 0:
@@ -44,21 +44,36 @@ func (s Sync) Text() msg.Msg {
 	case s.Ahead > 0:
 		return msg.T("gh.unpushed", s.Ahead)
 	}
-	return msg.Msg{}
+	return msg.Msg{Key: "", Args: nil}
 }
 
 // SyncWith compares HEAD with the pull request's head commit oid.
 func SyncWith(root, oid string) Sync {
 	if _, err := trust.Run(root, nil, "git", "cat-file", "-e", oid+"^{commit}"); err != nil {
-		return Sync{}
+		return Sync{
+			Known:      false,
+			Ahead:      0,
+			Behind:     0,
+			NotFetched: false,
+		}
 	}
 	out, err := trust.Run(root, nil, "git", "rev-list", "--left-right", "--count", "HEAD..."+oid)
 	if err != nil {
-		return Sync{}
+		return Sync{
+			Known:      false,
+			Ahead:      0,
+			Behind:     0,
+			NotFetched: false,
+		}
 	}
 	var s Sync
 	if _, err := fmt.Sscan(string(out), &s.Ahead, &s.Behind); err != nil {
-		return Sync{}
+		return Sync{
+			Known:      false,
+			Ahead:      0,
+			Behind:     0,
+			NotFetched: false,
+		}
 	}
 	s.Known = true
 	return s
@@ -188,7 +203,7 @@ func pageVars(id, cursor string) map[string]any {
 
 // loadReview reads every page of the threads and of the files.
 func (h githubHost) loadReview(pr *Info) (Review, error) {
-	d := Review{Viewed: map[string]bool{}}
+	d := Review{Viewed: map[string]bool{}, Threads: nil}
 	for cursor := ""; ; {
 		var resp struct {
 			Node struct {
@@ -221,7 +236,16 @@ func (h githubHost) loadReview(pr *Info) (Review, error) {
 		}
 		rt := resp.Node.ReviewThreads
 		for _, n := range rt.Nodes {
-			t := &Thread{ID: n.ID, Path: n.Path, Resolved: n.IsResolved, Outdated: n.IsOutdated, File: n.SubjectType == "FILE"}
+			t := &Thread{
+				ID:       n.ID,
+				Path:     n.Path,
+				Resolved: n.IsResolved,
+				Outdated: n.IsOutdated,
+				File:     n.SubjectType == "FILE",
+				Lines:    prline.Range{},
+				Pending:  false,
+				Comments: nil,
+			}
 			t.Lines = ghLines(n.DiffSide, n.StartLine, n.Line)
 			if n.Line == nil && !t.File {
 				t.Outdated = true

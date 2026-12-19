@@ -63,7 +63,17 @@ func (a *Core) clampPreviewPos(t *Tab, w int, p TextPos) TextPos {
 func (a *Core) PreviewSelStart(t *Tab, w int, p TextPos) {
 	id, onSummary := a.PreviewDetailsAt(t, w, p.Row) // before the clamp: a press below the text is on no summary
 	p = a.clampPreviewPos(t, w, p)
-	a.PrevSel = PreviewSel{Dragging: true, A: p, B: p, tab: t, w: w, ver: t.Buf.Version, gen: a.Previews.Gen}
+	a.PrevSel = PreviewSel{
+		Dragging: true,
+		A:        p,
+		B:        p,
+		tab:      t,
+		w:        w,
+		ver:      t.Buf.Version,
+		gen:      a.Previews.Gen,
+		On:       false,
+		details:  0,
+	}
 	if onSummary {
 		a.PrevSel.details = id + 1
 	}
@@ -79,7 +89,17 @@ func (a *Core) PreviewSelMove(t *Tab, w int, p TextPos, release bool) {
 		return
 	}
 	if !a.previewSelLive(t, w) {
-		a.PrevSel = PreviewSel{}
+		a.PrevSel = PreviewSel{
+			On:       false,
+			Dragging: false,
+			A:        TextPos{Row: 0, Col: 0},
+			B:        TextPos{Row: 0, Col: 0},
+			tab:      nil,
+			w:        0,
+			ver:      0,
+			gen:      0,
+			details:  0,
+		}
 		return
 	}
 	s.B = a.clampPreviewPos(s.tab, s.w, p)
@@ -108,7 +128,12 @@ func (a *Core) PreviewSelCols(t *Tab, w int, row int, l screen.Line) (int, int) 
 	if !s.On || !a.previewSelLive(t, w) {
 		return 0, 0
 	}
-	return TextSel{On: true, A: s.A, B: s.B}.rowCols(row, linePlain(l), w)
+	return TextSel{
+		On:       true,
+		A:        s.A,
+		B:        s.B,
+		Dragging: false,
+	}.rowCols(row, linePlain(l), w)
 }
 
 // linePlain is the text of a row of the preview as it is drawn.
@@ -144,7 +169,7 @@ func previewSelText(doc markdown.Doc, a, b TextPos, w int) string {
 			}
 		}
 		if out != nil {
-			lines = append(lines, line{text: strings.Join(out, "\t")})
+			lines = append(lines, line{text: strings.Join(out, "\t"), gap: false})
 		}
 		cells, picked = nil, nil
 	}
@@ -210,11 +235,11 @@ func previewSelText(doc markdown.Doc, a, b TextPos, w int) string {
 			// the empty line between blocks; around a rule, which is left
 			// out, there are two of them, and one is kept
 			if !lastGap() {
-				lines = append(lines, line{gap: true})
+				lines = append(lines, line{gap: true, text: ""})
 			}
 			continue
 		}
-		lines = append(lines, line{text: seg})
+		lines = append(lines, line{text: seg, gap: false})
 	}
 	flushCells()
 	for len(lines) > 0 && lines[0].gap {

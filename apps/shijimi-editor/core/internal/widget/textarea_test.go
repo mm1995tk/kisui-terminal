@@ -10,9 +10,30 @@ import (
 
 func TestTextAreaEdits(t *testing.T) {
 	ta := NewTextArea("あいう")
-	ta.Update(input.Key{Code: 'x', Text: "x"})
-	ta.Update(input.Key{Code: input.KeyLeft})
-	ta.Update(input.Key{Code: input.KeyBackspace})
+	ta.Update(input.Key{
+		Code:        'x',
+		Text:        "x",
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Mod:         0,
+		Repeat:      false,
+	})
+	ta.Update(input.Key{
+		Code:        input.KeyLeft,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Text:        "",
+		Mod:         0,
+		Repeat:      false,
+	})
+	ta.Update(input.Key{
+		Code:        input.KeyBackspace,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Text:        "",
+		Mod:         0,
+		Repeat:      false,
+	})
 	if ta.Value() != "あいx" {
 		t.Fatalf("got %q", ta.Value())
 	}
@@ -23,12 +44,33 @@ func TestTextAreaEdits(t *testing.T) {
 	if ta.Line() != 1 || ta.Column() != 1 {
 		t.Fatalf("cursor %d,%d", ta.Line(), ta.Column())
 	}
-	ta.Update(input.Key{Code: 'u', Mod: input.ModCtrl})
+	ta.Update(input.Key{
+		Code:        'u',
+		Mod:         input.ModCtrl,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Text:        "",
+		Repeat:      false,
+	})
 	if ta.Value() != "あいa\nx" {
 		t.Fatalf("got %q", ta.Value())
 	}
-	ta.Update(input.Key{Code: input.KeyBackspace})
-	ta.Update(input.Key{Code: input.KeyBackspace})
+	ta.Update(input.Key{
+		Code:        input.KeyBackspace,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Text:        "",
+		Mod:         0,
+		Repeat:      false,
+	})
+	ta.Update(input.Key{
+		Code:        input.KeyBackspace,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Text:        "",
+		Mod:         0,
+		Repeat:      false,
+	})
 	if ta.Value() != "あいx" {
 		t.Fatalf("got %q", ta.Value())
 	}

@@ -127,13 +127,50 @@ type field struct {
 }
 
 var (
-	fString  = field{kind: kString}
-	fBool    = field{kind: kBool}
-	fInt     = field{kind: kInt}
-	fStrings = field{kind: kStrings}
+	fString = field{
+		kind:     kString,
+		sub:      nil,
+		alts:     nil,
+		required: nil,
+		userOnly: false,
+		check:    nil,
+	}
+	fBool = field{
+		kind:     kBool,
+		sub:      nil,
+		alts:     nil,
+		required: nil,
+		userOnly: false,
+		check:    nil,
+	}
+	fInt = field{
+		kind:     kInt,
+		sub:      nil,
+		alts:     nil,
+		required: nil,
+		userOnly: false,
+		check:    nil,
+	}
+	fStrings = field{
+		kind:     kStrings,
+		sub:      nil,
+		alts:     nil,
+		required: nil,
+		userOnly: false,
+		check:    nil,
+	}
 )
 
-func table(sub map[string]field) field { return field{kind: kTable, sub: sub} }
+func table(sub map[string]field) field {
+	return field{
+		kind:     kTable,
+		sub:      sub,
+		alts:     nil,
+		required: nil,
+		userOnly: false,
+		check:    nil,
+	}
+}
 
 // configSchema is every setting of config.toml and config.local.toml.
 var configSchema = map[string]field{
@@ -144,34 +181,91 @@ var configSchema = map[string]field{
 	}),
 	"editor": table(map[string]field{
 		// a command run by the editor: a project must not choose it
-		"mermaid-command": {kind: kString, userOnly: true},
-		"watch-files":     fBool,
-		"line-number":     fString,
-		"file-icons":      fBool,
-		"mouse-hover":     fBool,
-		"theme":           fString,
-		"indent-guides":   table(map[string]field{"render": fBool}),
+		"mermaid-command": {
+			kind:     kString,
+			userOnly: true,
+			sub:      nil,
+			alts:     nil,
+			required: nil,
+			check:    nil,
+		},
+		"watch-files":   fBool,
+		"line-number":   fString,
+		"file-icons":    fBool,
+		"mouse-hover":   fBool,
+		"theme":         fString,
+		"indent-guides": table(map[string]field{"render": fBool}),
 		"auto-save": table(map[string]field{
 			// on-switch was what `kisui serve` did with the open files of a workspace that
 			// switched folders. Nothing reads it now; it is still accepted so that a file
 			// that has it keeps loading.
-			"on-switch": {kind: kString, check: checkOnSwitch},
+			"on-switch": {
+				kind:     kString,
+				check:    checkOnSwitch,
+				sub:      nil,
+				alts:     nil,
+				required: nil,
+				userOnly: false,
+			},
 			"after-delay": table(map[string]field{
-				"enable":  fBool,
-				"timeout": {kind: kInt, check: checkPositive},
+				"enable": fBool,
+				"timeout": {
+					kind:     kInt,
+					check:    checkPositive,
+					sub:      nil,
+					alts:     nil,
+					required: nil,
+					userOnly: false,
+				},
 			}),
 		}),
 	}),
 	"keys": {kind: kTable, userOnly: true, sub: map[string]field{
-		"normal": {kind: kStringMap},
-		"insert": {kind: kStringMap},
-		"select": {kind: kStringMap},
-	}},
+		"normal": {
+			kind:     kStringMap,
+			sub:      nil,
+			alts:     nil,
+			required: nil,
+			userOnly: false,
+			check:    nil,
+		},
+		"insert": {
+			kind:     kStringMap,
+			sub:      nil,
+			alts:     nil,
+			required: nil,
+			userOnly: false,
+			check:    nil,
+		},
+		"select": {
+			kind:     kStringMap,
+			sub:      nil,
+			alts:     nil,
+			required: nil,
+			userOnly: false,
+			check:    nil,
+		},
+	},
+		alts:     nil,
+		required: nil,
+		check:    nil,
+	},
 	// which command the editor runs for the pull requests of a server (gh,
 	// glab, tea): a project must not choose it
 	"pr": {kind: kTable, userOnly: true, sub: map[string]field{
-		"hosts": {kind: kStringMap, check: checkPRHost},
-	}},
+		"hosts": {
+			kind:     kStringMap,
+			check:    checkPRHost,
+			sub:      nil,
+			alts:     nil,
+			required: nil,
+			userOnly: false,
+		},
+	},
+		alts:     nil,
+		required: nil,
+		check:    nil,
+	},
 }
 
 // languagesSchema is every setting of languages.toml and languages.local.toml.
@@ -179,18 +273,56 @@ var languagesSchema = map[string]field{
 	// command, args and environment choose what runs: read only from the user's
 	// own directory. A project may still pick a server by name and set its config.
 	"language-server": {kind: kTableOf, sub: map[string]field{
-		"command":     {kind: kString, userOnly: true},
-		"args":        {kind: kStrings, userOnly: true},
-		"environment": {kind: kStringMap, userOnly: true},
-		"config":      {kind: kAny},
-	}},
+		"command": {
+			kind:     kString,
+			userOnly: true,
+			sub:      nil,
+			alts:     nil,
+			required: nil,
+			check:    nil,
+		},
+		"args": {
+			kind:     kStrings,
+			userOnly: true,
+			sub:      nil,
+			alts:     nil,
+			required: nil,
+			check:    nil,
+		},
+		"environment": {
+			kind:     kStringMap,
+			userOnly: true,
+			sub:      nil,
+			alts:     nil,
+			required: nil,
+			check:    nil,
+		},
+		"config": {
+			kind:     kAny,
+			sub:      nil,
+			alts:     nil,
+			required: nil,
+			userOnly: false,
+			check:    nil,
+		},
+	},
+		alts:     nil,
+		required: nil,
+		userOnly: false,
+		check:    nil,
+	},
 	"language": {kind: kTables, required: []string{"name"}, sub: map[string]field{
 		"name":        fString,
 		"language-id": fString,
 		"file-types": {kind: kItems, alts: []field{
 			fString,
 			table(map[string]field{"glob": fString}),
-		}},
+		},
+			sub:      nil,
+			required: nil,
+			userOnly: false,
+			check:    nil,
+		},
 		"roots": fStrings,
 		"language-servers": {kind: kItems, alts: []field{
 			fString,
@@ -199,7 +331,12 @@ var languagesSchema = map[string]field{
 				"only-features":   fStrings,
 				"except-features": fStrings,
 			}),
-		}},
+		},
+			sub:      nil,
+			required: nil,
+			userOnly: false,
+			check:    nil,
+		},
 		"indent": table(map[string]field{
 			"unit":      fString,
 			"tab-width": fInt,
@@ -207,8 +344,16 @@ var languagesSchema = map[string]field{
 		"formatter": {kind: kTable, userOnly: true, sub: map[string]field{
 			"command": fString,
 			"args":    fStrings,
-		}},
-	}},
+		},
+			alts:     nil,
+			required: nil,
+			check:    nil,
+		},
+	},
+		alts:     nil,
+		userOnly: false,
+		check:    nil,
+	},
 }
 
 func checkOnSwitch(v any) (string, []any) {
@@ -244,7 +389,12 @@ type validator struct {
 // validate checks raw (the decoded file) against schema and returns what is
 // wrong with it. text is the source (for the lines).
 func validate(raw map[string]any, schema map[string]field, file, text string, user bool) []Problem {
-	v := &validator{file: file, user: user}
+	v := &validator{
+		file:  file,
+		user:  user,
+		lines: nil,
+		out:   nil,
+	}
 	if text != "" {
 		v.lines = indexLines(text)
 	}
@@ -255,7 +405,14 @@ func validate(raw map[string]any, schema map[string]field, file, text string, us
 }
 
 func (v *validator) add(path []string, code string, args ...any) {
-	p := Problem{File: v.file, Key: pathString(path), code: code, args: args, Warning: code == codeUnknown}
+	p := Problem{
+		File:    v.file,
+		Key:     pathString(path),
+		code:    code,
+		args:    args,
+		Warning: code == codeUnknown,
+		Line:    0,
+	}
 	if v.lines != nil {
 		p.Line = v.lines.find(path)
 	}

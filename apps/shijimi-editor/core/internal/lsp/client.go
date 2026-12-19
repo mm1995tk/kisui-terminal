@@ -229,6 +229,13 @@ func newClient(s *config.Server, root string, w io.WriteCloser, events chan<- Ev
 		Name: s.Name, Root: root, server: s, stdin: w,
 		wait: map[int]chan response{}, events: events,
 		ready: make(chan struct{}), dead: make(chan struct{}),
+		cmd:                nil,
+		wmu:                sync.Mutex{},
+		mu:                 sync.Mutex{},
+		nextID:             0,
+		caps:               nil,
+		completionTriggers: "",
+		signatureTriggers:  "",
 	}
 }
 
@@ -297,7 +304,16 @@ func (c *Client) initialize() {
 		Capabilities map[string]any `json:"capabilities"`
 	}
 	if err := c.Call(context.Background(), "initialize", params, &res); err != nil {
-		c.events <- Event{Server: c.Name, Err: msg.Err("lsp.initfail", c.Name, err)}
+		c.events <- Event{
+			Server:      c.Name,
+			Err:         msg.Err("lsp.initfail", c.Name, err),
+			URI:         "",
+			Diagnostics: nil,
+			Message:     "",
+			Edit:        nil,
+			Document:    "",
+			Resolved:    nil,
+		}
 		return
 	}
 	c.caps = res.Capabilities
@@ -575,7 +591,16 @@ func (c *Client) handleRequest(id json.RawMessage, method string, params json.Ra
 			Edit json.RawMessage `json:"edit"`
 		}
 		json.Unmarshal(params, &p)
-		c.events <- Event{Server: c.Name, Edit: parseWorkspaceEdit(p.Edit)}
+		c.events <- Event{
+			Server:      c.Name,
+			Edit:        parseWorkspaceEdit(p.Edit),
+			URI:         "",
+			Diagnostics: nil,
+			Message:     "",
+			Err:         nil,
+			Document:    "",
+			Resolved:    nil,
+		}
 		result = map[string]any{"applied": true}
 	}
 	if method == "window/showDocument" {
@@ -583,7 +608,16 @@ func (c *Client) handleRequest(id json.RawMessage, method string, params json.Ra
 			URI string `json:"uri"`
 		}
 		json.Unmarshal(params, &p)
-		c.events <- Event{Server: c.Name, Document: p.URI}
+		c.events <- Event{
+			Server:      c.Name,
+			Document:    p.URI,
+			URI:         "",
+			Diagnostics: nil,
+			Message:     "",
+			Err:         nil,
+			Edit:        nil,
+			Resolved:    nil,
+		}
 		result = map[string]any{"success": true}
 	}
 	if method == "workspace/workspaceFolders" {
@@ -615,7 +649,16 @@ func (c *Client) handleNotification(method string, params json.RawMessage) {
 			Diagnostics []Diagnostic `json:"diagnostics"`
 		}
 		if json.Unmarshal(params, &p) == nil {
-			c.events <- Event{Server: c.Name, URI: p.URI, Diagnostics: p.Diagnostics}
+			c.events <- Event{
+				Server:      c.Name,
+				URI:         p.URI,
+				Diagnostics: p.Diagnostics,
+				Message:     "",
+				Err:         nil,
+				Edit:        nil,
+				Document:    "",
+				Resolved:    nil,
+			}
 		}
 	case "window/showMessage":
 		var p struct {
@@ -623,7 +666,16 @@ func (c *Client) handleNotification(method string, params json.RawMessage) {
 			Message string `json:"message"`
 		}
 		if json.Unmarshal(params, &p) == nil && p.Type <= 2 {
-			c.events <- Event{Server: c.Name, Message: p.Message}
+			c.events <- Event{
+				Server:      c.Name,
+				Message:     p.Message,
+				URI:         "",
+				Diagnostics: nil,
+				Err:         nil,
+				Edit:        nil,
+				Document:    "",
+				Resolved:    nil,
+			}
 		}
 	}
 }
@@ -904,9 +956,23 @@ func parseCodeAction(raw json.RawMessage) (CodeAction, bool) {
 		Command     json.RawMessage `json:"command"`
 	}
 	if json.Unmarshal(raw, &a) != nil || a.Title == "" || len(a.Disabled) > 0 {
-		return CodeAction{}, false
+		return CodeAction{
+			Title:       "",
+			Kind:        "",
+			IsPreferred: false,
+			Edit:        nil,
+			Command:     nil,
+			Raw:         nil,
+		}, false
 	}
-	out := CodeAction{Title: a.Title, Kind: a.Kind, IsPreferred: a.IsPreferred, Raw: raw}
+	out := CodeAction{
+		Title:       a.Title,
+		Kind:        a.Kind,
+		IsPreferred: a.IsPreferred,
+		Raw:         raw,
+		Edit:        nil,
+		Command:     nil,
+	}
 	if len(a.Edit) > 0 {
 		out.Edit = parseWorkspaceEdit(a.Edit)
 	}

@@ -25,7 +25,23 @@ func TestSignatureRender(t *testing.T) {
 }
 
 func TestSignaturePos(t *testing.T) {
-	l := layout{rightX: 10, editY: 2, editH: 20}
+	l := layout{
+		rightX:  10,
+		editY:   2,
+		editH:   20,
+		top:     0,
+		bodyH:   0,
+		sideW:   0,
+		rightW:  0,
+		fullX:   0,
+		fullW:   0,
+		split:   false,
+		otherX:  0,
+		otherW:  0,
+		panelY:  0,
+		panelH:  0,
+		statusY: 0,
+	}
 	box := []string{"abc"}
 	if x, y := signaturePos(l, 80, 30, 8, box); x != 30 || y != 7 {
 		t.Errorf("above cursor: %d,%d", x, y)

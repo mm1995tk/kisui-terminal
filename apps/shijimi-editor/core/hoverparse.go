@@ -136,7 +136,7 @@ func codeCells(lang string, lines []string, highlight bool) [][]HoverCell {
 	out := make([][]HoverCell, len(lines))
 	for i, l := range lines {
 		for _, r := range l {
-			out[i] = append(out[i], HoverCell{R: cells.VisibleRune(r)})
+			out[i] = append(out[i], HoverCell{R: cells.VisibleRune(r), St: "", Link: ""})
 		}
 	}
 	var lx chroma.Lexer
@@ -172,10 +172,20 @@ func parseHoverLines(text string, highlight bool) []hoverLine {
 	flush := func() {
 		cells := codeCells(fenceLang, fence, highlight)
 		for _, cs := range cells {
-			out = append(out, hoverLine{cells: cs, code: true})
+			out = append(out, hoverLine{
+				cells: cs,
+				code:  true,
+				head:  0,
+				rule:  false,
+			})
 		}
 		if len(cells) == 0 {
-			out = append(out, hoverLine{code: true})
+			out = append(out, hoverLine{
+				code:  true,
+				cells: nil,
+				head:  0,
+				rule:  false,
+			})
 		}
 	}
 	for l := range strings.SplitSeq(strings.TrimSpace(strings.ReplaceAll(text, "\r", "")), "\n") {
@@ -197,14 +207,29 @@ func parseHoverLines(text string, highlight bool) []hoverLine {
 		}
 		switch trim {
 		case "---", "***", "___":
-			out = append(out, hoverLine{rule: true})
+			out = append(out, hoverLine{
+				rule:  true,
+				cells: nil,
+				code:  false,
+				head:  0,
+			})
 		case "":
 			// One blank line is enough: gopls sends two before its rule.
 			if n := len(out); n == 0 || !isBlank(out[n-1]) {
-				out = append(out, hoverLine{})
+				out = append(out, hoverLine{
+					cells: nil,
+					code:  false,
+					head:  0,
+					rule:  false,
+				})
 			}
 		default:
-			out = append(out, hoverLine{cells: textCells(l)})
+			out = append(out, hoverLine{
+				cells: textCells(l),
+				code:  false,
+				head:  0,
+				rule:  false,
+			})
 		}
 	}
 	if inFence { // unterminated fence
@@ -224,7 +249,12 @@ func hoverSections(text string, diags []HoverDiag, highlight bool) []hoverSectio
 		var ls []hoverLine
 		msgText := strings.TrimSpace(strings.ReplaceAll(d.Message, "\r", ""))
 		for l := range strings.SplitSeq(msgText, "\n") {
-			ls = append(ls, hoverLine{cells: plainCells(strings.ReplaceAll(l, "\t", "    "), "")})
+			ls = append(ls, hoverLine{
+				cells: plainCells(strings.ReplaceAll(l, "\t", "    "), ""),
+				code:  false,
+				head:  0,
+				rule:  false,
+			})
 		}
 		if d.Label != "" {
 			st := screen.StyleHoverRule
@@ -243,7 +273,12 @@ func hoverSections(text string, diags []HoverDiag, highlight bool) []hoverSectio
 	lines := parseHoverLines(text, highlight)
 	for i := range lines {
 		if lines[i].rule {
-			lines[i] = hoverLine{}
+			lines[i] = hoverLine{
+				cells: nil,
+				code:  false,
+				head:  0,
+				rule:  false,
+			}
 		}
 	}
 	lines = trimBlankLines(lines)
@@ -253,7 +288,12 @@ func hoverSections(text string, diags []HoverDiag, highlight bool) []hoverSectio
 			j++
 		}
 		sig := trimBlankLines(lines[:j])
-		out = append(out, hoverSection{kind: HoverSignature, lines: sig, copy: linesText(sig)})
+		out = append(out, hoverSection{
+			kind:  HoverSignature,
+			lines: sig,
+			copy:  linesText(sig),
+			sev:   0,
+		})
 		lines = trimBlankLines(lines[j:])
 	}
 	if len(lines) > 0 {
@@ -264,7 +304,12 @@ func hoverSections(text string, diags []HoverDiag, highlight bool) []hoverSectio
 			}
 			doc = append(doc, l)
 		}
-		out = append(out, hoverSection{kind: HoverDoc, lines: doc, copy: linesText(doc)})
+		out = append(out, hoverSection{
+			kind:  HoverDoc,
+			lines: doc,
+			copy:  linesText(doc),
+			sev:   0,
+		})
 	}
 	return out
 }
@@ -292,7 +337,7 @@ func HoverSectionText(text string, diags []HoverDiag, i int) string {
 func plainCells(s, link string) []HoverCell {
 	var cs []HoverCell
 	for _, r := range s {
-		cs = append(cs, HoverCell{R: cells.VisibleRune(r), Link: link})
+		cs = append(cs, HoverCell{R: cells.VisibleRune(r), Link: link, St: ""})
 	}
 	return cs
 }

@@ -92,6 +92,7 @@ var DarkPlus = Theme{
 		Namespace: "#c586c0", Type: "#4ec9b0", Name: "#9cdcfe", Function: "#dcdcaa",
 		Const: "#4fc1ff", String: "#ce9178", Escape: "#d7ba7d", Number: "#b5cea8", Control: "#c586c0",
 	},
+	Icons: nil,
 }
 
 var GithubDark = Theme{
@@ -118,7 +119,9 @@ var GithubDark = Theme{
 		Text: "#c9d1d9", Comment: "#8b949e", Preproc: "#ff7b72", Keyword: "#ff7b72",
 		Namespace: "#ff7b72", Type: "#ffa657", Name: "#c9d1d9", Function: "#d2a8ff",
 		Const: "#79c0ff", String: "#a5d6ff", Escape: "#79c0ff", Number: "#79c0ff",
+		Control: "",
 	},
+	Icons: nil,
 }
 
 var LightPlus = Theme{
@@ -149,20 +152,20 @@ var LightPlus = Theme{
 	// The default icon colors are tuned for dark backgrounds; darken the ones
 	// that wash out on white.
 	Icons: map[string]IconOverride{
-		"folder":      {Color: "#3b7bb5"},
-		"folder-open": {Color: "#3b7bb5"},
-		"default":     {Color: "#6e6e6e"},
-		"text":        {Color: "#6e6e6e"},
-		"json":        {Color: "#9a8a00"},
-		"js":          {Color: "#9a8a00"},
-		"license":     {Color: "#9a8a00"},
-		"shell":       {Color: "#3f8f1f"},
-		"python":      {Color: "#c88a00"},
-		"config":      {Color: "#6b7785"},
-		"lock":        {Color: "#6b7785"},
-		"rust":        {Color: "#b5694a"},
-		"archive":     {Color: "#a07a40"},
-		"nix":         {Color: "#4f8fc4"},
+		"folder":      {Color: "#3b7bb5", Glyph: ""},
+		"folder-open": {Color: "#3b7bb5", Glyph: ""},
+		"default":     {Color: "#6e6e6e", Glyph: ""},
+		"text":        {Color: "#6e6e6e", Glyph: ""},
+		"json":        {Color: "#9a8a00", Glyph: ""},
+		"js":          {Color: "#9a8a00", Glyph: ""},
+		"license":     {Color: "#9a8a00", Glyph: ""},
+		"shell":       {Color: "#3f8f1f", Glyph: ""},
+		"python":      {Color: "#c88a00", Glyph: ""},
+		"config":      {Color: "#6b7785", Glyph: ""},
+		"lock":        {Color: "#6b7785", Glyph: ""},
+		"rust":        {Color: "#b5694a", Glyph: ""},
+		"archive":     {Color: "#a07a40", Glyph: ""},
+		"nix":         {Color: "#4f8fc4", Glyph: ""},
 	},
 }
 

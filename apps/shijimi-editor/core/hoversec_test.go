@@ -50,7 +50,12 @@ func TestHoverRemembersSectionKind(t *testing.T) {
 		t.Fatalf("tab -> %d", a.HoverFocus())
 	}
 	// The next popup has a diagnostic first; it still starts on the doc.
-	a.openHover(secHover, []HoverDiag{{Severity: 2, Message: "w"}})
+	a.openHover(secHover, []HoverDiag{{
+		Severity: 2,
+		Message:  "w",
+		Label:    "",
+		Href:     "",
+	}})
 	if a.HoverFocus() != 2 {
 		t.Fatalf("new popup starts on %d, want the doc (2)", a.HoverFocus())
 	}
@@ -63,7 +68,12 @@ func TestHoverRemembersSectionKind(t *testing.T) {
 
 func TestHoverDiagnosticsOnly(t *testing.T) {
 	a := newCoreWithText(t, "x\n")
-	a.openHover("", []HoverDiag{{Severity: 1, Message: "boom"}})
+	a.openHover("", []HoverDiag{{
+		Severity: 1,
+		Message:  "boom",
+		Label:    "",
+		Href:     "",
+	}})
 	if a.Hover.Text == "" {
 		t.Fatal("a hover with only a diagnostic did not open")
 	}
@@ -76,7 +86,7 @@ func TestHoverDiagnosticsOnly(t *testing.T) {
 	if got := a.Clipboard; got != "boom" {
 		t.Fatalf("clipboard = %q", got)
 	}
-	a.hoverCopiedFaded(HoverCopiedFade{a.Hover.sec.copiedSeq})
+	a.hoverCopiedFaded(HoverCopiedFade{seq: a.Hover.sec.copiedSeq})
 	if a.HoverCopied() != -1 {
 		t.Fatal("copy icon did not go back")
 	}

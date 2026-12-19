@@ -15,7 +15,7 @@ func (a *Core) HandlePaste(in input.Paste) []Effect {
 		// nothing happens until the question is answered (handleTrustKey)
 		return nil
 	}
-	a.Status.Msg = msg.Msg{}
+	a.Status.Msg = msg.Msg{Key: "", Args: nil}
 	switch {
 	case a.Search.Open:
 		return a.searchInput(in)

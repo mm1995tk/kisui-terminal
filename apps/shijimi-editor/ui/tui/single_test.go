@@ -46,9 +46,32 @@ func TestSingleOpensOnlyThatFile(t *testing.T) {
 }
 
 func TestSingleBlocksOtherViews(t *testing.T) {
-	ctrl := func(r rune) input.Key { return input.Key{Code: r, Mod: input.ModCtrl} }
+	ctrl := func(r rune) input.Key {
+		return input.Key{
+			Code:        r,
+			Mod:         input.ModCtrl,
+			ShiftedCode: 0,
+			BaseCode:    0,
+			Text:        "",
+			Repeat:      false,
+		}
+	}
 	keys := []input.Key{ctrl('p'), ctrl('b'), ctrl('`'), ctrl('j'), ctrl('g'), ctrl('e'), ctrl('n'), ctrl('k'),
-		{Code: 'i', Mod: input.ModAlt}, {Code: KeyF1}}
+		{
+			Code:        'i',
+			Mod:         input.ModAlt,
+			ShiftedCode: 0,
+			BaseCode:    0,
+			Text:        "",
+			Repeat:      false,
+		}, {
+			Code:        KeyF1,
+			ShiftedCode: 0,
+			BaseCode:    0,
+			Text:        "",
+			Mod:         0,
+			Repeat:      false,
+		}}
 	for _, mode := range []core.EditMode{core.ModeNormal, core.ModeInsert} {
 		a, _ := newSingleApp(t, "a.txt", "hello\n")
 		a.core.Helix.Mode = mode

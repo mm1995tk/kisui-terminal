@@ -29,7 +29,15 @@ type lineInput struct {
 }
 
 // newLineInput is an empty field that holds at most limit characters (0: any).
-func newLineInput(limit int) lineInput { return lineInput{limit: limit} }
+func newLineInput(limit int) lineInput {
+	return lineInput{
+		limit:       limit,
+		Placeholder: msg.Msg{Key: "", Args: nil},
+		value:       nil,
+		Pos:         0,
+		focused:     false,
+	}
+}
 
 func (l *lineInput) Value() string { return string(l.value) }
 func (l *lineInput) Position() int { return l.Pos }

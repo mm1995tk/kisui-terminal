@@ -8,14 +8,14 @@ import (
 )
 
 func TestZeroAndLiteral(t *testing.T) {
-	if !(Msg{}).IsZero() || !S("").IsZero() || S("a").IsZero() || T("k").IsZero() {
+	if !(Msg{Key: "", Args: nil}).IsZero() || !S("").IsZero() || S("a").IsZero() || T("k").IsZero() {
 		t.Error("IsZero")
 	}
 	if got := S("a").Add("b", S("c"), T("k", 1)).String(); got != "abck(1)" {
 		t.Errorf("Add = %q", got)
 	}
 	// text added to text stays one arg, so a streamed reply does not nest
-	m := Msg{}
+	m := Msg{Key: "", Args: nil}
 	for range 100 {
 		m = m.Add("x")
 	}
@@ -51,6 +51,7 @@ func TestJSONForTheGUI(t *testing.T) {
 		A: T("k", 3, "x", T("inner"), Err("e", 1), errors.New("boom"), time.Second),
 		C: S("plain"),
 		D: Cat("n=", T("k")),
+		B: Msg{Key: "", Args: nil},
 	})
 	want := `{"a":{"key":"k","args":[3,"x",{"key":"inner","args":[]},{"key":"e","args":[1]},"boom","1s"]},"c":"plain","d":{"args":["n=",{"key":"k","args":[]}]}}`
 	if err != nil || string(b) != want {

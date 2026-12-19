@@ -41,11 +41,21 @@ func wrapCells(lines [][]HoverCell, w int, code bool) []hoverLine {
 			texts[i], widths[i] = string(c.R), cellWidth(c)
 		}
 		for _, r := range cells.Wrap(texts, widths, w, !code) {
-			out = append(out, hoverLine{cells: cs[r.Start:r.End], code: code})
+			out = append(out, hoverLine{
+				cells: cs[r.Start:r.End],
+				code:  code,
+				head:  0,
+				rule:  false,
+			})
 		}
 	}
 	if len(lines) == 0 {
-		out = append(out, hoverLine{code: code})
+		out = append(out, hoverLine{
+			code:  code,
+			cells: nil,
+			head:  0,
+			rule:  false,
+		})
 	}
 	return out
 }
@@ -123,13 +133,30 @@ func (v HoverView) SectionRow(i int) int {
 // size whatever the text is (the zoomed popup).
 func NewHoverView(text string, diags []HoverDiag, boxW, boxH int, fill bool) HoverView {
 	cw := max(boxW-4, 1)
-	v := HoverView{secs: hoverSections(text, diags, true), fill: fill}
+	v := HoverView{
+		secs:   hoverSections(text, diags, true),
+		fill:   fill,
+		lines:  nil,
+		secRow: nil,
+		Width:  0,
+		Height: 0,
+	}
 	for i, s := range v.secs {
 		if i > 0 {
-			v.lines = append(v.lines, hoverLine{rule: true})
+			v.lines = append(v.lines, hoverLine{
+				rule:  true,
+				cells: nil,
+				code:  false,
+				head:  0,
+			})
 		}
 		v.secRow = append(v.secRow, len(v.lines))
-		v.lines = append(v.lines, hoverLine{head: i + 1})
+		v.lines = append(v.lines, hoverLine{
+			head:  i + 1,
+			cells: nil,
+			code:  false,
+			rule:  false,
+		})
 		v.lines = append(v.lines, wrapHover(s.lines, cw)...)
 	}
 	w := min(hoverMinWidth, cw)
@@ -152,15 +179,52 @@ func (v HoverView) Overlay(scroll, focus, copied int) screen.Overlay {
 	end := min(scroll+v.Height, len(v.lines))
 	ov := screen.Overlay{
 		Kind: screen.OverlayHover,
-		View: &screen.Viewport{Top: scroll, Rows: v.Height, Cols: v.Width, Total: len(v.lines)},
-		Hint: HoverKeys(),
+		View: &screen.Viewport{
+			Top:   scroll,
+			Rows:  v.Height,
+			Cols:  v.Width,
+			Total: len(v.lines),
+			Left:  0,
+		},
+		Hint:      HoverKeys(),
+		Pane:      "",
+		At:        nil,
+		Title:     msg.Msg{Key: "", Args: nil},
+		Lines:     nil,
+		Items:     nil,
+		Active:    0,
+		Field:     nil,
+		CopyLabel: msg.Msg{Key: "", Args: nil},
+		Images:    nil,
+		Compose:   nil,
 	}
 	for i, l := range v.lines[scroll:end] {
-		sl := screen.Line{No: scroll + i, Rule: l.rule}
+		sl := screen.Line{
+			No:     scroll + i,
+			Rule:   l.rule,
+			Spans:  nil,
+			Marks:  nil,
+			Diag:   nil,
+			Guides: nil,
+			Blank:  false,
+			Words:  nil,
+			Indent: 0,
+			Band:   "",
+			Dim:    false,
+			Point:  false,
+			Note:   "",
+			Head:   nil,
+		}
 		if l.head > 0 {
 			sec := l.head - 1
 			s := v.secs[sec]
-			h := &screen.HoverHead{Title: hoverTitle(s.kind), Focus: sec == focus, Copied: sec == copied}
+			h := &screen.HoverHead{
+				Title:    hoverTitle(s.kind),
+				Focus:    sec == focus,
+				Copied:   sec == copied,
+				Severity: msg.Msg{Key: "", Args: nil},
+				SevStyle: "",
+			}
 			if s.kind == HoverDiagnostic {
 				h.Severity, h.SevStyle = hoverSeverity(s.sev), DiagStyle(screen.Severity(sevRank(s.sev)))
 			}
@@ -175,7 +239,16 @@ func (v HoverView) Overlay(scroll, focus, copied int) screen.Overlay {
 			for _, c := range l.cells[j:k] {
 				runes = append(runes, c.R)
 			}
-			sp := screen.Span{Text: string(runes), Style: l.cells[j].St, Link: l.cells[j].Link}
+			sp := screen.Span{
+				Text:      string(runes),
+				Style:     l.cells[j].St,
+				Link:      l.cells[j].Link,
+				Bg:        "",
+				Bold:      false,
+				Italic:    false,
+				Underline: false,
+				Strike:    false,
+			}
 			sp.Underline = sp.Link != ""
 			sl.Spans = append(sl.Spans, sp)
 			j = k
@@ -183,7 +256,22 @@ func (v HoverView) Overlay(scroll, focus, copied int) screen.Overlay {
 		ov.Lines = append(ov.Lines, sl)
 	}
 	for v.fill && len(ov.Lines) < v.Height { // the zoomed popup keeps its size
-		ov.Lines = append(ov.Lines, screen.Line{No: -1})
+		ov.Lines = append(ov.Lines, screen.Line{
+			No:     -1,
+			Spans:  nil,
+			Marks:  nil,
+			Diag:   nil,
+			Guides: nil,
+			Blank:  false,
+			Words:  nil,
+			Indent: 0,
+			Band:   "",
+			Dim:    false,
+			Rule:   false,
+			Point:  false,
+			Note:   "",
+			Head:   nil,
+		})
 	}
 	return ov
 }

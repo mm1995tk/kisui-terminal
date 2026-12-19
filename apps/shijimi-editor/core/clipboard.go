@@ -16,7 +16,7 @@ var clipTools = []clipTool{
 	{copy: []string{"wl-copy"}, paste: []string{"wl-paste", "-n"}, env: "WAYLAND_DISPLAY"},
 	{copy: []string{"xclip", "-selection", "clipboard"}, paste: []string{"xclip", "-o", "-selection", "clipboard"}, env: "DISPLAY"},
 	{copy: []string{"xsel", "-ib"}, paste: []string{"xsel", "-ob"}, env: "DISPLAY"},
-	{copy: []string{"pbcopy"}, paste: []string{"pbpaste"}},
+	{copy: []string{"pbcopy"}, paste: []string{"pbpaste"}, env: ""},
 }
 
 func findClipTool() *clipTool {

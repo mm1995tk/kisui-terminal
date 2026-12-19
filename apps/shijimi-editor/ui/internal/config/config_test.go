@@ -11,7 +11,9 @@ import (
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
 )
 
-func opts() config.Options { return config.Options{Sections: []config.Section{Section}} }
+func opts() config.Options {
+	return config.Options{Sections: []config.Section{Section}, DirSuffix: "", NoProject: false}
+}
 
 // load is config.Load for a configuration that must be valid.
 func load(root string) *Settings {

@@ -59,7 +59,15 @@ type note struct {
 }
 
 func newFakeLSP(path map[string]string) *fakeLSP {
-	return &fakeLSP{path: path, versions: map[string]string{}, timeout: 5 * time.Second}
+	return &fakeLSP{
+		path:     path,
+		versions: map[string]string{},
+		timeout:  5 * time.Second,
+		calls:    nil,
+		runs:     atomic.Int32{},
+		mu:       sync.Mutex{},
+		servers:  nil,
+	}
 }
 
 // install makes a use f.
@@ -105,7 +113,14 @@ func (f *fakeLSP) start(s *config.Server, root string, events chan<- lsp.Event) 
 	if !found {
 		return nil, msg.Err("acp.notfound", s.Command)
 	}
-	srv := &fakeServer{name: s.Name, command: s.Command, args: s.Args, root: root}
+	srv := &fakeServer{
+		name:    s.Name,
+		command: s.Command,
+		args:    s.Args,
+		root:    root,
+		mu:      sync.Mutex{},
+		notes:   nil,
+	}
 	f.mu.Lock()
 	f.servers = append(f.servers, srv)
 	f.mu.Unlock()
@@ -185,13 +200,13 @@ func (s *fakeServer) serve(r io.Reader, w io.WriteCloser) {
 			w.Close()
 			return
 		case "textDocument/didOpen", "textDocument/didClose":
-			s.add(note{m.Method, lsp.Path(d.URI), d.Text, d.Version})
+			s.add(note{method: m.Method, path: lsp.Path(d.URI), text: d.Text, version: d.Version})
 		case "textDocument/didChange":
 			text := ""
 			if len(m.Params.ContentChanges) > 0 {
 				text = m.Params.ContentChanges[0].Text
 			}
-			s.add(note{m.Method, lsp.Path(d.URI), text, d.Version})
+			s.add(note{method: m.Method, path: lsp.Path(d.URI), text: text, version: d.Version})
 		}
 	}
 }
@@ -411,9 +426,9 @@ func TestTSGoOldTSC(t *testing.T) {
 		version string // "" fails
 		hang    bool
 	}{
-		{"old", oldTSC, false},
-		{"fails", "", false},
-		{"times out", "", true},
+		{name: "old", version: oldTSC, hang: false},
+		{name: "fails", version: "", hang: false},
+		{name: "times out", version: "", hang: true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			f := newFakeLSP(map[string]string{"tsc": tscBin, tsServer: tslsBin})
@@ -487,11 +502,36 @@ func TestTSGoNotChosenWhenSettingsSaySo(t *testing.T) {
 	for _, c := range []struct {
 		name, home, project, local string
 	}{
-		{name: "user language-servers", home: "[[language]]\nname = \"typescript\"\nlanguage-servers = [\"typescript-language-server\"]\n"},
-		{name: "project language-servers", project: "[[language]]\nname = \"typescript\"\nlanguage-servers = [\"typescript-language-server\"]\n"},
-		{name: "user config", home: "[language-server.typescript-language-server]\nconfig = { preferences = { quotePreference = \"single\" } }\n"},
-		{name: "project config", project: "[language-server.typescript-language-server]\nconfig = { preferences = { quotePreference = \"single\" } }\n"},
-		{name: "project local config", local: "[language-server.typescript-language-server]\nconfig = { preferences = { quotePreference = \"single\" } }\n"},
+		{
+			name:    "user language-servers",
+			home:    "[[language]]\nname = \"typescript\"\nlanguage-servers = [\"typescript-language-server\"]\n",
+			project: "",
+			local:   "",
+		},
+		{
+			name:    "project language-servers",
+			project: "[[language]]\nname = \"typescript\"\nlanguage-servers = [\"typescript-language-server\"]\n",
+			home:    "",
+			local:   "",
+		},
+		{
+			name:    "user config",
+			home:    "[language-server.typescript-language-server]\nconfig = { preferences = { quotePreference = \"single\" } }\n",
+			project: "",
+			local:   "",
+		},
+		{
+			name:    "project config",
+			project: "[language-server.typescript-language-server]\nconfig = { preferences = { quotePreference = \"single\" } }\n",
+			home:    "",
+			local:   "",
+		},
+		{
+			name:    "project local config",
+			local:   "[language-server.typescript-language-server]\nconfig = { preferences = { quotePreference = \"single\" } }\n",
+			home:    "",
+			project: "",
+		},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			f := newFakeLSP(map[string]string{"tsgo": tsgoBin, tsServer: tslsBin})
@@ -622,7 +662,16 @@ func TestTSGoTabsOpenedWhileResolving(t *testing.T) {
 		a.ExecCommand("lsp-restart")
 		// the search started before the restart answers: it is dropped
 		first.reply <- goVersion
-		a.handleLSPEvent(lsp.Event{Resolved: &lsp.Resolved{Server: tsgoServer, Gen: 0, Path: tscBin}})
+		a.handleLSPEvent(lsp.Event{
+			Resolved:    &lsp.Resolved{Server: tsgoServer, Gen: 0, Path: tscBin},
+			Server:      "",
+			URI:         "",
+			Diagnostics: nil,
+			Message:     "",
+			Err:         nil,
+			Edit:        nil,
+			Document:    "",
+		})
 		wantServers(t, tab, "(waiting)")
 		if ss := f.started(); len(ss) != 0 {
 			t.Fatalf("started %d servers", len(ss))

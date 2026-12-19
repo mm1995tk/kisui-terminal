@@ -60,7 +60,7 @@ func cmuxApp(t *testing.T) (*App, *fakeCmux) {
 	t.Setenv("SHELL", "/bin/zsh")
 	a := newTestApp(t, "hello")
 	tuicfg.Of(a.core.Cfg).Experimental.Multiplexer = true
-	f := &fakeCmux{}
+	f := &fakeCmux{calls: nil, gone: false, fail: ""}
 	a.mux.newBackend = func(kind string) muxBackend {
 		if kind == "cmux" {
 			return &cmuxBackend{editorPane: "S1", workspace: "W1", call: f.call}
@@ -84,7 +84,14 @@ func cmuxEnv(t *testing.T) {
 func TestCmuxToggle(t *testing.T) {
 	cmuxEnv(t)
 	a, f := cmuxApp(t)
-	ctrlBacktick := input.Key{Code: '`', Mod: input.ModCtrl}
+	ctrlBacktick := input.Key{
+		Code:        '`',
+		Mod:         input.ModCtrl,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Text:        "",
+		Repeat:      false,
+	}
 	a.core.Focus = core.FocusEditor
 	a.Update(ctrlBacktick)
 	if a.areas.showTerm || a.term.cur() != nil {
@@ -125,13 +132,20 @@ func TestCmuxCommands(t *testing.T) {
 		t.Fatalf("calls: %v", f.calls)
 	}
 	f.calls = nil
-	a.core.Ctx = &core.CtxPreview{Text: "ctx"}
-	a.core.HandleContextKey(input.Key{Code: KeyEnter})
+	a.core.Ctx = &core.CtxPreview{Text: "ctx", Scroll: 0}
+	a.core.HandleContextKey(input.Key{
+		Code:        KeyEnter,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Text:        "",
+		Mod:         0,
+		Repeat:      false,
+	})
 	if !f.has("paste --surface S2 --force -- ctx") || f.has("send-key") {
 		t.Fatalf("context must be pasted without Enter: %v", f.calls)
 	}
 	f.fail = "focus-panel"
-	a.core.Status.Msg = msg.Msg{}
+	a.core.Status.Msg = msg.Msg{Key: "", Args: nil}
 	a.core.ExecCommand("sh hide")
 	if !a.core.Status.Err || !strings.Contains(tr(a.core.Status.Msg), "boom") {
 		t.Fatalf("error not shown: %q", a.core.Status.Msg)
@@ -147,21 +161,21 @@ func TestCmuxSplitCommand(t *testing.T) {
 }
 
 func TestCmuxSplitFallsBackToRef(t *testing.T) {
-	b := &cmuxBackend{call: func(args ...string) ([]byte, error) { return []byte(`{"surface_ref":"surface:7"}`), nil }}
+	b := &cmuxBackend{call: func(args ...string) ([]byte, error) { return []byte(`{"surface_ref":"surface:7"}`), nil }, editorPane: "", workspace: ""}
 	if id, err := b.split("/r", nil); err != nil || id != "surface:7" {
 		t.Fatalf("%q %v", id, err)
 	}
 }
 
 func TestCmuxBadReply(t *testing.T) {
-	b := &cmuxBackend{call: func(args ...string) ([]byte, error) { return []byte("OK\n"), nil }}
+	b := &cmuxBackend{call: func(args ...string) ([]byte, error) { return []byte("OK\n"), nil }, editorPane: "", workspace: ""}
 	if _, err := b.split("/r", nil); err == nil {
 		t.Fatal("a reply without a surface id must fail")
 	}
 	if b.alive("S2") {
 		t.Fatal("an unreadable list has no live pane")
 	}
-	if err := (&cmuxBackend{}).hide(); err == nil {
+	if err := (&cmuxBackend{editorPane: "", workspace: "", call: nil}).hide(); err == nil {
 		t.Fatal("hide needs the editor's surface")
 	}
 }

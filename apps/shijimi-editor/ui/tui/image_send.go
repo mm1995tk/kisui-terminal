@@ -42,7 +42,7 @@ func takeGraphics() string {
 // sendPixels queues the image scaled to pw x ph pixels, placed on cols x rows
 // cells, unless the terminal already holds exactly that.
 func sendPixels(v *core.ImageView, pw, ph, cols, rows int) {
-	want := sentImage{cols, rows, pw, ph}
+	want := sentImage{cols: cols, rows: rows, pw: pw, ph: ph}
 	if sent[v.Id] == want {
 		return
 	}

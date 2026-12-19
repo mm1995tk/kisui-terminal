@@ -37,11 +37,11 @@ func TestSelectionCopyShowsToast(t *testing.T) {
 	if i := strings.Index(mid, label); i < 0 || absInt(ansi.StringWidth(mid[:i])+ansi.StringWidth(label)/2-a.w/2) > 1 {
 		t.Fatalf("notice row: %q", mid)
 	}
-	a.toastEvent(copiedToastFade{a.toast.seq - 1}) // the fade of an older copy
+	a.toastEvent(copiedToastFade{seq: a.toast.seq - 1}) // the fade of an older copy
 	if !a.toast.on {
 		t.Fatal("an older fade took the notice away")
 	}
-	a.toastEvent(copiedToastFade{a.toast.seq})
+	a.toastEvent(copiedToastFade{seq: a.toast.seq})
 	if rows := strings.Split(a.render(), "\n"); a.toast.on || strings.Contains(ansi.Strip(rows[len(rows)-3]), label) {
 		t.Fatal("the notice did not go away")
 	}
@@ -56,9 +56,21 @@ func TestSelectionCopyAsksTheGUI(t *testing.T) {
 	a.SetGUIPane(func(r ctl.PaneRequest) (ctl.PaneReply, error) {
 		ops = append(ops, r.Op)
 		if fail {
-			return ctl.PaneReply{}, errors.New("unknown op")
+			return ctl.PaneReply{
+				OK:    false,
+				Error: "",
+				ID:    "",
+				Alive: false,
+				Lines: nil,
+			}, errors.New("unknown op")
 		}
-		return ctl.PaneReply{OK: true}, nil
+		return ctl.PaneReply{
+			OK:    true,
+			Error: "",
+			ID:    "",
+			Alive: false,
+			Lines: nil,
+		}, nil
 	})
 	selectInHover(t, a)
 	runLater(a)

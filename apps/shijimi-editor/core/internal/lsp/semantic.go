@@ -83,7 +83,13 @@ func decodeSemanticTokens(data []int, types, mods []string) []SemanticToken {
 		} else {
 			start += ds
 		}
-		t := SemanticToken{Line: line, StartChar: start, Length: data[i+2]}
+		t := SemanticToken{
+			Line:      line,
+			StartChar: start,
+			Length:    data[i+2],
+			Type:      "",
+			Modifiers: nil,
+		}
 		if ti := data[i+3]; ti >= 0 && ti < len(types) {
 			t.Type = types[ti]
 		}

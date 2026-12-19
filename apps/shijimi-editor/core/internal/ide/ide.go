@@ -130,12 +130,16 @@ func start(lockDir, root string, tools []Tool, h Handler) (*Server, error) {
 		return nil, err
 	}
 	s := &Server{
-		ln:      ln,
-		token:   hex.EncodeToString(tok),
-		tools:   tools,
-		handler: h,
-		out:     make(chan []byte, 64),
-		conns:   map[*conn]struct{}{},
+		ln:       ln,
+		token:    hex.EncodeToString(tok),
+		tools:    tools,
+		handler:  h,
+		out:      make(chan []byte, 64),
+		conns:    map[*conn]struct{}{},
+		http:     nil,
+		lock:     "",
+		upgrader: websocket.Upgrader{},
+		mu:       sync.Mutex{},
 	}
 	s.upgrader = websocket.Upgrader{Subprotocols: []string{"mcp"}}
 	s.http = &http.Server{Handler: http.HandlerFunc(s.serveWS), ReadHeaderTimeout: 10 * time.Second}
@@ -247,7 +251,7 @@ func (s *Server) serveWS(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		return
 	}
-	c := &conn{ws: ws}
+	c := &conn{ws: ws, mu: sync.Mutex{}}
 	s.mu.Lock()
 	s.conns[c] = struct{}{}
 	s.mu.Unlock()
@@ -282,7 +286,7 @@ type rpcError struct {
 func (s *Server) handle(ctx context.Context, c *conn, msg []byte) {
 	var req rpcRequest
 	if err := json.Unmarshal(msg, &req); err != nil {
-		s.reply(c, nil, nil, &rpcError{-32700, "parse error"})
+		s.reply(c, nil, nil, &rpcError{Code: -32700, Message: "parse error"})
 		return
 	}
 	if len(req.ID) == 0 {
@@ -313,7 +317,7 @@ func (s *Server) handle(ctx context.Context, c *conn, msg []byte) {
 			Arguments json.RawMessage `json:"arguments"`
 		}
 		if err := json.Unmarshal(req.Params, &p); err != nil || p.Name == "" {
-			s.reply(c, req.ID, nil, &rpcError{-32602, "invalid params"})
+			s.reply(c, req.ID, nil, &rpcError{Code: -32602, Message: "invalid params"})
 			return
 		}
 		content, err := s.handler(ctx, p.Name, p.Arguments)
@@ -326,7 +330,7 @@ func (s *Server) handle(ctx context.Context, c *conn, msg []byte) {
 		}
 		s.reply(c, req.ID, map[string]any{"content": content}, nil)
 	default:
-		s.reply(c, req.ID, nil, &rpcError{-32601, fmt.Sprintf("method not found: %s", req.Method)})
+		s.reply(c, req.ID, nil, &rpcError{Code: -32601, Message: fmt.Sprintf("method not found: %s", req.Method)})
 	}
 }
 

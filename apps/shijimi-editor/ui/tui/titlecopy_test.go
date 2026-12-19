@@ -13,7 +13,17 @@ import (
 )
 
 func pressAt(a *App, x, y int) []core.Effect {
-	return a.HandleMouse(a.locate(x, y, input.Mouse{Action: input.MousePress, Button: input.MouseLeft}))
+	return a.HandleMouse(a.locate(x, y, input.Mouse{
+		Action: input.MousePress,
+		Button: input.MouseLeft,
+		Region: 0,
+		Row:    0,
+		Col:    0,
+		Shift:  false,
+		Alt:    false,
+		Ctrl:   false,
+		Clicks: 0,
+	}))
 }
 
 // fadeOf is the timer that puts the copy icon back, from the effects of a copy.
@@ -172,7 +182,7 @@ func TestDiffHeaderNarrowKeepsWidth(t *testing.T) {
 	dv := a.core.DiffFor(a.core.CurText())
 	hint := diffHint(dv)
 	hw := diffHintWidth(hint)
-	title := a.core.BuildDiffPanes(a.core.CurText(), dv, a.dvGeom(a.layout()), core.PaneOpts{})[1].Title
+	title := a.core.BuildDiffPanes(a.core.CurText(), dv, a.dvGeom(a.layout()), core.PaneOpts{IndentGuides: false})[1].Title
 	for _, icons := range []bool{true, false} {
 		for w := hw; w < hw+titleCopyMin+ansi.StringWidth(i18n.T("title.copied")); w++ {
 			if got := ansi.StringWidth(drawDiffHeader(title, hint, w, false, icons)); got != w {

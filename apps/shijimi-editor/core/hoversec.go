@@ -40,7 +40,16 @@ func (a *Core) openHover(text string, diags []HoverDiag) {
 	}
 	a.Hover.Text, a.Hover.Scroll = text, 0
 	pref, prefSet := a.Hover.sec.pref, a.Hover.sec.prefSet
-	a.Hover.sec = hoverState{diags: diags, pref: pref, prefSet: prefSet}
+	a.Hover.sec = hoverState{
+		diags:     diags,
+		pref:      pref,
+		prefSet:   prefSet,
+		focus:     0,
+		copied:    0,
+		copiedSeq: 0,
+		zoom:      false,
+		follow:    false,
+	}
 	if prefSet {
 		for i, k := range HoverKinds(text, diags) {
 			if k == pref {
@@ -112,7 +121,7 @@ func (a *Core) CopyHoverSection(i int) []Effect {
 	a.InfoText(msg.T("app.hovercopied"))
 	a.Hover.sec.copiedSeq++
 	a.Hover.sec.copied = i + 1
-	return []Effect{StartTimer{After: hoverCopiedFor, Fire: HoverCopiedFade{a.Hover.sec.copiedSeq}}}
+	return []Effect{StartTimer{After: hoverCopiedFor, Fire: HoverCopiedFade{seq: a.Hover.sec.copiedSeq}}}
 }
 
 // CopyHover copies the current section of the popup (y).
@@ -143,7 +152,12 @@ func (a *Core) hoverDiagsAt(t *Tab, pos buffer.Pos) []HoverDiag {
 		if !posIn(p, d.Range) {
 			continue
 		}
-		hd := HoverDiag{Severity: d.Severity, Message: d.Message, Label: d.Source}
+		hd := HoverDiag{
+			Severity: d.Severity,
+			Message:  d.Message,
+			Label:    d.Source,
+			Href:     "",
+		}
 		if c := d.CodeString(); c != "" && c != d.Source {
 			if hd.Label == "" {
 				hd.Label = c

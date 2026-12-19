@@ -66,7 +66,13 @@ func zellijApp(t *testing.T) (*App, *fakeZellij) {
 	t.Setenv("SHELL", "/bin/zsh")
 	a := newTestApp(t, "hello")
 	tuicfg.Of(a.core.Cfg).Experimental.Multiplexer = true
-	f := &fakeZellij{}
+	f := &fakeZellij{
+		calls:      nil,
+		fullscreen: false,
+		dead:       false,
+		gone:       false,
+		fail:       "",
+	}
 	a.mux.newBackend = func(kind string) muxBackend {
 		if kind == "zellij" {
 			return &zellijBackend{editorPane: "terminal_1", call: f.call}
@@ -79,7 +85,14 @@ func zellijApp(t *testing.T) (*App, *fakeZellij) {
 
 func TestZellijToggle(t *testing.T) {
 	a, f := zellijApp(t)
-	ctrlBacktick := input.Key{Code: '`', Mod: input.ModCtrl}
+	ctrlBacktick := input.Key{
+		Code:        '`',
+		Mod:         input.ModCtrl,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Text:        "",
+		Repeat:      false,
+	}
 	a.core.Focus = core.FocusEditor
 	a.Update(ctrlBacktick)
 	if a.areas.showTerm || a.term.cur() != nil {
@@ -114,7 +127,13 @@ func TestZellijToggle(t *testing.T) {
 }
 
 func TestZellijHideWhenAlreadyFullscreen(t *testing.T) {
-	f := &fakeZellij{fullscreen: true}
+	f := &fakeZellij{
+		fullscreen: true,
+		calls:      nil,
+		dead:       false,
+		gone:       false,
+		fail:       "",
+	}
 	b := &zellijBackend{editorPane: "terminal_1", call: f.call}
 	if err := b.hide(); err != nil || f.has("toggle-fullscreen") {
 		t.Fatalf("a fullscreen pane must stay so: %v %v", err, f.calls)
@@ -133,13 +152,20 @@ func TestZellijCommands(t *testing.T) {
 		t.Fatalf("calls: %v", f.calls)
 	}
 	f.calls = nil
-	a.core.Ctx = &core.CtxPreview{Text: "ctx"}
-	a.core.HandleContextKey(input.Key{Code: KeyEnter})
+	a.core.Ctx = &core.CtxPreview{Text: "ctx", Scroll: 0}
+	a.core.HandleContextKey(input.Key{
+		Code:        KeyEnter,
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Text:        "",
+		Mod:         0,
+		Repeat:      false,
+	})
 	if !f.has("paste --pane-id terminal_2 -- ctx") || f.has("write") {
 		t.Fatalf("context must be pasted without Enter: %v", f.calls)
 	}
 	f.fail = "toggle-fullscreen"
-	a.core.Status.Msg = msg.Msg{}
+	a.core.Status.Msg = msg.Msg{Key: "", Args: nil}
 	a.core.ExecCommand("sh hide")
 	if !a.core.Status.Err || !strings.Contains(tr(a.core.Status.Msg), "boom") {
 		t.Fatalf("error not shown: %q", a.core.Status.Msg)
@@ -148,8 +174,14 @@ func TestZellijCommands(t *testing.T) {
 
 func TestZellijSplitEnv(t *testing.T) {
 	t.Setenv("SHELL", "/bin/zsh")
-	f := &fakeZellij{}
-	b := &zellijBackend{call: f.call}
+	f := &fakeZellij{
+		calls:      nil,
+		fullscreen: false,
+		dead:       false,
+		gone:       false,
+		fail:       "",
+	}
+	b := &zellijBackend{call: f.call, editorPane: ""}
 	id, err := b.split("/r", []string{"SHIJIMI_SOCKET=/s", "A=b c"})
 	if err != nil || id != "terminal_2" {
 		t.Fatalf("%q %v", id, err)
@@ -164,7 +196,7 @@ func TestZellijSplitEnv(t *testing.T) {
 }
 
 func TestZellijBadReply(t *testing.T) {
-	b := &zellijBackend{call: func(args ...string) ([]byte, error) { return []byte("ok\n"), nil }}
+	b := &zellijBackend{call: func(args ...string) ([]byte, error) { return []byte("ok\n"), nil }, editorPane: ""}
 	if _, err := b.split("/r", nil); err == nil {
 		t.Fatal("a reply without a pane id must fail")
 	}

@@ -156,9 +156,25 @@ type Config struct {
 // caller must not run with it.
 func Load(root string, o Options) (*Config, error) {
 	c := &Config{
-		Editor:    Editor{AutoSave: true, AutoSaveDelay: time.Second, WatchFiles: true, LineNumber: "absolute", FileIcons: true, MouseHover: true, IndentGuides: true, MermaidCommand: "mmdc -q -i {in} -o {out} -b transparent -s 2"},
+		Editor: Editor{
+			AutoSave:       true,
+			AutoSaveDelay:  time.Second,
+			WatchFiles:     true,
+			LineNumber:     "absolute",
+			FileIcons:      true,
+			MouseHover:     true,
+			IndentGuides:   true,
+			MermaidCommand: "mmdc -q -i {in} -o {out} -b transparent -s 2",
+			Theme:          "",
+		},
 		Languages: map[string]*Language{},
 		Servers:   map[string]*Server{},
+		Keys:      Keys{Normal: nil, Insert: nil, Select: nil},
+		Search:    Search{Exclude: nil, Include: nil},
+		PR:        PR{Hosts: nil},
+		Sources:   nil,
+		Warnings:  nil,
+		values:    nil,
 	}
 	schema, values := withSections(o.Sections)
 	c.values = values
@@ -179,17 +195,17 @@ func Load(root string, o Options) (*Config, error) {
 		schema map[string]field
 		config bool // config.*, otherwise languages.*
 	}{
-		{"config.toml", schema, true},
-		{"config.local.toml", schema, true},
-		{"languages.toml", languagesSchema, false},
-		{"languages.local.toml", languagesSchema, false},
+		{name: "config.toml", schema: schema, config: true},
+		{name: "config.local.toml", schema: schema, config: true},
+		{name: "languages.toml", schema: languagesSchema, config: false},
+		{name: "languages.local.toml", schema: languagesSchema, config: false},
 	}
 	var dirs []configDir
 	if d, ok := userConfigDir(); ok {
-		dirs = append(dirs, configDir{userDir(d, o), true})
+		dirs = append(dirs, configDir{path: userDir(d, o), user: true})
 	}
 	if !o.NoProject {
-		dirs = append(dirs, configDir{filepath.Join(root, ".shijimi-editor"), false})
+		dirs = append(dirs, configDir{path: filepath.Join(root, ".shijimi-editor"), user: false})
 	}
 	for _, dir := range dirs {
 		for _, f := range files {
@@ -263,10 +279,24 @@ func readTOML(path string, schema map[string]field, user bool) (raw map[string]a
 		if errors.Is(err, fs.ErrNotExist) {
 			return nil, nil, false
 		}
-		return nil, []Problem{{File: path, code: "config.err.read", args: []any{err.Error()}}}, false
+		return nil, []Problem{{
+			File:    path,
+			code:    "config.err.read",
+			args:    []any{err.Error()},
+			Line:    0,
+			Key:     "",
+			Warning: false,
+		}}, false
 	}
 	if _, err := toml.Decode(string(data), &raw); err != nil {
-		p := Problem{File: path, code: "config.err.syntax", args: []any{err.Error()}}
+		p := Problem{
+			File:    path,
+			code:    "config.err.syntax",
+			args:    []any{err.Error()},
+			Line:    0,
+			Key:     "",
+			Warning: false,
+		}
 		if pe, ok := errors.AsType[toml.ParseError](err); ok {
 			p.Line = pe.Position.Line
 			msg := pe.Message
@@ -461,7 +491,15 @@ func (c *Config) mergeLanguagesRaw(raw map[string]any, source string, mayChooseC
 			m, _ := v.(map[string]any)
 			s := c.Servers[name]
 			if s == nil {
-				s = &Server{Name: name}
+				s = &Server{
+					Name:          name,
+					Command:       "",
+					Args:          nil,
+					Env:           nil,
+					Config:        nil,
+					Customized:    false,
+					CommandChosen: false,
+				}
 				c.Servers[name] = s
 			}
 			if !builtin {
@@ -496,7 +534,17 @@ func (c *Config) mergeLanguagesRaw(raw map[string]any, source string, mayChooseC
 		}
 		l := c.Languages[name]
 		if l == nil {
-			l = &Language{Name: name}
+			l = &Language{
+				Name:          name,
+				LanguageID:    "",
+				FileTypes:     nil,
+				Globs:         nil,
+				Roots:         nil,
+				Servers:       nil,
+				ServersChosen: false,
+				IndentUnit:    "",
+				Formatter:     nil,
+			}
 			c.Languages[name] = l
 		}
 		if v, ok := m["language-id"].(string); ok {

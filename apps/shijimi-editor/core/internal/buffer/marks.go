@@ -32,7 +32,12 @@ func (b *Buffer) SelectRanges(pairs [][2]Pos) {
 	}
 	rs := make([]Range, len(pairs))
 	for i, p := range pairs {
-		rs[i] = Range{Anchor: p[0], HasAnchor: p[0] != p[1], Cur: p[1]}
+		rs[i] = Range{
+			Anchor:    p[0],
+			HasAnchor: p[0] != p[1],
+			Cur:       p[1],
+			want:      0,
+		}
 	}
 	b.setRanges(rs, 0)
 	b.syncWant()

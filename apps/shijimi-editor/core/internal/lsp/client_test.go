@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"reflect"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -14,11 +15,11 @@ import (
 
 func TestHoverText(t *testing.T) {
 	cases := []struct{ in, want string }{
-		{`null`, ""},
-		{`"plain"`, "plain"},
-		{`{"kind":"markdown","value":"~~~go\nx\n~~~"}`, "~~~go\nx\n~~~"},
-		{`{"language":"go","value":"x"}`, "x"},
-		{`["a",{"kind":"plaintext","value":"b"}]`, "a\n\nb"},
+		{in: `null`, want: ""},
+		{in: `"plain"`, want: "plain"},
+		{in: `{"kind":"markdown","value":"~~~go\nx\n~~~"}`, want: "~~~go\nx\n~~~"},
+		{in: `{"language":"go","value":"x"}`, want: "x"},
+		{in: `["a",{"kind":"plaintext","value":"b"}]`, want: "a\n\nb"},
 	}
 	for _, c := range cases {
 		if got := hoverText(json.RawMessage(c.in)); got != c.want {
@@ -130,10 +131,10 @@ func TestDecodeSemanticTokens(t *testing.T) {
 	}
 	got := decodeSemanticTokens(data, types, mods)
 	want := []SemanticToken{
-		{0, 5, 3, "function", []string{"declaration"}},
-		{0, 9, 2, "variable", []string{"declaration", "readonly"}},
-		{2, 1, 4, "type", nil},
-		{2, 1, 1, "", nil},
+		{Line: 0, StartChar: 5, Length: 3, Type: "function", Modifiers: []string{"declaration"}},
+		{Line: 0, StartChar: 9, Length: 2, Type: "variable", Modifiers: []string{"declaration", "readonly"}},
+		{Line: 2, StartChar: 1, Length: 4, Type: "type", Modifiers: nil},
+		{Line: 2, StartChar: 1, Length: 1, Type: "", Modifiers: nil},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %+v\nwant %+v", got, want)
@@ -144,7 +145,23 @@ func TestDecodeSemanticTokens(t *testing.T) {
 }
 
 func TestSemanticTokensUnsupported(t *testing.T) {
-	c := &Client{ready: make(chan struct{}), caps: map[string]any{}}
+	c := &Client{
+		ready:              make(chan struct{}),
+		caps:               map[string]any{},
+		Name:               "",
+		Root:               "",
+		server:             nil,
+		cmd:                nil,
+		stdin:              nil,
+		wmu:                sync.Mutex{},
+		mu:                 sync.Mutex{},
+		nextID:             0,
+		wait:               nil,
+		events:             nil,
+		dead:               nil,
+		completionTriggers: "",
+		signatureTriggers:  "",
+	}
 	close(c.ready)
 	got, err := c.SemanticTokens(context.Background(), "/x.go")
 	if got != nil || err != nil {
@@ -154,7 +171,23 @@ func TestSemanticTokensUnsupported(t *testing.T) {
 
 func TestSemanticTokensNoFull(t *testing.T) {
 	for _, p := range []map[string]any{{"range": true}, {"full": false}} {
-		c := &Client{ready: make(chan struct{}), caps: map[string]any{"semanticTokensProvider": p}}
+		c := &Client{
+			ready:              make(chan struct{}),
+			caps:               map[string]any{"semanticTokensProvider": p},
+			Name:               "",
+			Root:               "",
+			server:             nil,
+			cmd:                nil,
+			stdin:              nil,
+			wmu:                sync.Mutex{},
+			mu:                 sync.Mutex{},
+			nextID:             0,
+			wait:               nil,
+			events:             nil,
+			dead:               nil,
+			completionTriggers: "",
+			signatureTriggers:  "",
+		}
 		close(c.ready)
 		got, err := c.SemanticTokens(context.Background(), "/x.go")
 		if got != nil || err != nil {
@@ -186,9 +219,13 @@ func TestReadMessageChecksTheHeader(t *testing.T) {
 // returns instead of waiting for its answer forever.
 func TestBrokenFramingStopsTheServer(t *testing.T) {
 	s := &config.Server{
-		Name:    "broken",
-		Command: "sh",
-		Args:    []string{"-c", `printf 'Content-Length: nope\r\n\r\n'; exec sleep 60`},
+		Name:          "broken",
+		Command:       "sh",
+		Args:          []string{"-c", `printf 'Content-Length: nope\r\n\r\n'; exec sleep 60`},
+		Env:           nil,
+		Config:        nil,
+		Customized:    false,
+		CommandChosen: false,
 	}
 	c, err := Start(s, t.TempDir(), make(chan Event, 16))
 	if err != nil {

@@ -120,7 +120,12 @@ type markJSON struct {
 
 // readMarks reads the marks kept for the folder root.
 func readMarks(o config.Options, root string) *markState {
-	s := &markState{root: root}
+	s := &markState{
+		root: root,
+		file: "",
+		list: nil,
+		gen:  0,
+	}
 	file, ok := marksFile(o, root)
 	if !ok {
 		return s
@@ -251,7 +256,12 @@ func sortMarks(list []LineMark) {
 func (a *Core) markList() *markState {
 	if a.single {
 		if a.marks.state == nil {
-			a.marks.state = &markState{root: a.Root}
+			a.marks.state = &markState{
+				root: a.Root,
+				file: "",
+				list: nil,
+				gen:  0,
+			}
 		}
 		return a.marks.state
 	}
@@ -398,7 +408,7 @@ func (a *Core) placedMarks() []placedMark {
 		if ls != nil {
 			at = placeMark(m, ls)
 		}
-		out = append(out, placedMark{m, at})
+		out = append(out, placedMark{LineMark: m, at: at})
 	}
 	slices.SortStableFunc(out, func(a, b placedMark) int {
 		return cmp.Or(strings.Compare(a.Path, b.Path), cmp.Compare(a.at, b.at))
@@ -486,10 +496,10 @@ func (a *Core) markTab() *Tab {
 // the editor is on a line with a mark; nothing otherwise.
 func (a *Core) MarkHint() msg.Msg {
 	if a.Focus != FocusEditor {
-		return msg.Msg{}
+		return msg.Msg{Key: "", Args: nil}
 	}
 	if _, ok := a.markAtCursor(); !ok {
-		return msg.Msg{}
+		return msg.Msg{Key: "", Args: nil}
 	}
 	return msg.T("mark.hint")
 }
@@ -535,7 +545,17 @@ func (a *Core) gotoMark(d int) []Effect {
 // the editor: the person moved to the mark (Space k n from the file tree, a
 // pick from the list), unlike a pointing of an agent.
 func (a *Core) showMark(m placedMark) []Effect {
-	p, e := a.pointTarget(Pointer{Path: m.Path, Start: m.at, End: m.at})
+	p, e := a.pointTarget(Pointer{
+		Path:   m.Path,
+		Start:  m.at,
+		End:    m.at,
+		Text:   "",
+		Title:  msg.Msg{Key: "", Args: nil},
+		Hint:   msg.Msg{Key: "", Args: nil},
+		Lit:    false,
+		Bubble: false,
+		Bare:   false,
+	})
 	if !e.IsZero() {
 		a.Fail(msg.ErrOf(e))
 		return nil
@@ -596,7 +616,12 @@ func (a *Core) markPicker() []Effect {
 	}
 	items := make([]PaletteItem, len(ms))
 	for i, m := range ms {
-		items[i] = PaletteItem{Label: msg.S(fmt.Sprintf("%s:%d %s", a.Rel(m.Path), m.at+1, cells.Visible(m.Note)))}
+		items[i] = PaletteItem{
+			Label:   msg.S(fmt.Sprintf("%s:%d %s", a.Rel(m.Path), m.at+1, cells.Visible(m.Note))),
+			Detail:  msg.Msg{Key: "", Args: nil},
+			matched: nil,
+			index:   0,
+		}
 	}
 	return a.Pal.Pick(msg.T("mark.list.title"), items, func(i int) []Effect { return a.showMark(ms[i]) })
 }
@@ -605,7 +630,7 @@ func (a *Core) markPicker() []Effect {
 // <note>, shj mark list and shj mark clear [path].
 func (a *Core) ctlMark(r ctl.Request) (CtlResponse, []Effect) {
 	if a.single {
-		return CtlResponse{Error: msg.T("ctl.mark.single")}, nil
+		return CtlResponse{Error: msg.T("ctl.mark.single"), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
 	}
 	switch r.Op {
 	case "add":
@@ -615,12 +640,12 @@ func (a *Core) ctlMark(r ctl.Request) (CtlResponse, []Effect) {
 		for _, m := range a.placedMarks() {
 			out = append(out, fmt.Sprintf("%s:%d: %s", a.Rel(m.Path), m.at+1, m.Note))
 		}
-		return CtlResponse{OK: true, Message: msg.S(strings.Join(out, "\n"))}, nil
+		return CtlResponse{OK: true, Message: msg.S(strings.Join(out, "\n")), Error: msg.Msg{Key: "", Args: nil}}, nil
 	case "clear":
 		path := ""
 		if r.Path != "" {
 			if !filepath.IsAbs(r.Path) {
-				return CtlResponse{Error: msg.T("ctl.cantopen").Add(r.Path)}, nil
+				return CtlResponse{Error: msg.T("ctl.cantopen").Add(r.Path), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
 			}
 			path = filepath.Clean(r.Path)
 			if t := a.openTab(path); t != nil {
@@ -633,13 +658,13 @@ func (a *Core) ctlMark(r ctl.Request) (CtlResponse, []Effect) {
 		}
 		// The change goes to the marks file even when this shj knows of none:
 		// another shj may have put some there since this one read it.
-		resp := CtlResponse{OK: true}
+		resp := CtlResponse{OK: true, Error: msg.Msg{Key: "", Args: nil}, Message: msg.Msg{Key: "", Args: nil}}
 		if n > 0 {
 			resp.Message = msg.T("mark.cleared", n)
 		}
 		return resp, a.changeMarks(clearOp(path))
 	}
-	return CtlResponse{Error: msg.T("ctl.unknowncmd").Add("mark " + r.Op)}, nil
+	return CtlResponse{Error: msg.T("ctl.unknowncmd").Add("mark " + r.Op), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
 }
 
 // ctlMarkAdd puts a mark: the line (1-based, one line) of the file must be
@@ -648,26 +673,36 @@ func (a *Core) ctlMark(r ctl.Request) (CtlResponse, []Effect) {
 func (a *Core) ctlMarkAdd(r ctl.Request) (CtlResponse, []Effect) {
 	n, err := strconv.Atoi(strings.TrimSpace(r.Line))
 	if err != nil || n < 1 {
-		return CtlResponse{Error: msg.T("ctl.mark.badline", r.Line)}, nil
+		return CtlResponse{Error: msg.T("ctl.mark.badline", r.Line), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
 	}
 	note := strings.Join(strings.Fields(r.Text), " ") // one line
 	if note == "" {
-		return CtlResponse{Error: msg.T("ctl.mark.nonote")}, nil
+		return CtlResponse{Error: msg.T("ctl.mark.nonote"), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
 	}
 	if !filepath.IsAbs(r.Path) {
-		return CtlResponse{Error: msg.T("ctl.cantopen").Add(r.Path)}, nil
+		return CtlResponse{Error: msg.T("ctl.cantopen").Add(r.Path), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
 	}
-	p, m := a.pointTarget(Pointer{Path: r.Path, Start: n - 1, End: n - 1})
+	p, m := a.pointTarget(Pointer{
+		Path:   r.Path,
+		Start:  n - 1,
+		End:    n - 1,
+		Text:   "",
+		Title:  msg.Msg{Key: "", Args: nil},
+		Hint:   msg.Msg{Key: "", Args: nil},
+		Lit:    false,
+		Bubble: false,
+		Bare:   false,
+	})
 	if !m.IsZero() {
-		return CtlResponse{Error: m}, nil
+		return CtlResponse{Error: m, OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
 	}
 	lines, err := a.shownLines(p.Path)
 	if err != nil {
-		return CtlResponse{Error: msg.Cat(msg.T("ctl.cantopen"), a.Rel(p.Path), ": ", msg.Of(err))}, nil
+		return CtlResponse{Error: msg.Cat(msg.T("ctl.cantopen"), a.Rel(p.Path), ": ", msg.Of(err)), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
 	}
 	mk, m := a.newMark(p, lines, note)
 	if !m.IsZero() {
-		return CtlResponse{Error: m}, nil
+		return CtlResponse{Error: m, OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
 	}
 	// The change is applied again when the file is written, later: it keeps a
 	// copy of the lines, since those of an open buffer change as it is edited.
@@ -678,7 +713,7 @@ func (a *Core) ctlMarkAdd(r ctl.Request) (CtlResponse, []Effect) {
 	// The marks on the line, whose note the new one takes, are found in the
 	// list the change is applied to: the one in the file has the marks that
 	// another shj put there since this one read it.
-	return CtlResponse{OK: true}, a.changeMarks(func(list []LineMark) []LineMark {
+	return CtlResponse{OK: true, Error: msg.Msg{Key: "", Args: nil}, Message: msg.Msg{Key: "", Args: nil}}, a.changeMarks(func(list []LineMark) []LineMark {
 		return append(slices.DeleteFunc(slices.Clone(list), func(o LineMark) bool {
 			return o.ID == mk.ID || o.Path == mk.Path && placeMark(o, lines) == mk.Line
 		}), mk)
@@ -690,9 +725,15 @@ func (a *Core) ctlMarkAdd(r ctl.Request) (CtlResponse, []Effect) {
 // own, and the file may have got shorter since.
 func (a *Core) newMark(p Pointer, lines [][]rune, note string) (LineMark, msg.Msg) {
 	if p.Start >= len(lines) {
-		return LineMark{}, msg.T("ctl.point.outside", p.Start+1, a.Rel(p.Path), len(lines))
+		return LineMark{
+			ID:   "",
+			Path: "",
+			Line: 0,
+			Text: "",
+			Note: "",
+		}, msg.T("ctl.point.outside", p.Start+1, a.Rel(p.Path), len(lines))
 	}
-	return LineMark{ID: newMarkID(), Path: p.Path, Line: p.Start, Text: string(lines[p.Start]), Note: note}, msg.Msg{}
+	return LineMark{ID: newMarkID(), Path: p.Path, Line: p.Start, Text: string(lines[p.Start]), Note: note}, msg.Msg{Key: "", Args: nil}
 }
 
 // ---- the note rows of the plain editor ----

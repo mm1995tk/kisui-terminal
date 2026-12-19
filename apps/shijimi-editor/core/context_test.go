@@ -12,8 +12,24 @@ import (
 
 func TestFormatContext(t *testing.T) {
 	diags := []lsp.Diagnostic{
-		{Range: lsp.Range{Start: lsp.Position{Line: 1}, End: lsp.Position{Line: 1, Character: 3}}, Severity: 1, Message: "bad\nmore", Source: "gopls"},
-		{Range: lsp.Range{Start: lsp.Position{Line: 9}, End: lsp.Position{Line: 9}}, Severity: 2, Message: "far"},
+		{
+			Range:           lsp.Range{Start: lsp.Position{Line: 1, Character: 0}, End: lsp.Position{Line: 1, Character: 3}},
+			Severity:        1,
+			Message:         "bad\nmore",
+			Source:          "gopls",
+			Code:            nil,
+			Data:            nil,
+			CodeDescription: nil,
+		},
+		{
+			Range:           lsp.Range{Start: lsp.Position{Line: 9, Character: 0}, End: lsp.Position{Line: 9, Character: 0}},
+			Severity:        2,
+			Message:         "far",
+			Source:          "",
+			Code:            nil,
+			Data:            nil,
+			CodeDescription: nil,
+		},
 	}
 	got := newCoreWithText(t, "x\n").formatContext("a.go", 1, 2, "x := 1\ny", diags)
 	want := "a.go:2-3\n```\nx := 1\ny\n```\na.go:2: [diag.error()] bad (gopls)\n"

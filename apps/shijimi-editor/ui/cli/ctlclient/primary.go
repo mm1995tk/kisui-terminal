@@ -125,17 +125,35 @@ func (p *Pane) Do(req ctl.PaneRequest) (ctl.PaneReply, error) {
 	req.TermID, req.PID = p.termID, p.pid
 	c, err := net.DialTimeout("unix", p.path, 2*time.Second)
 	if err != nil {
-		return ctl.PaneReply{}, err
+		return ctl.PaneReply{
+			OK:    false,
+			Error: "",
+			ID:    "",
+			Alive: false,
+			Lines: nil,
+		}, err
 	}
 	defer c.Close()
 	_ = c.SetDeadline(time.Now().Add(5 * time.Second))
 	line, _ := json.Marshal(req)
 	if _, err := c.Write(append(line, '\n')); err != nil {
-		return ctl.PaneReply{}, err
+		return ctl.PaneReply{
+			OK:    false,
+			Error: "",
+			ID:    "",
+			Alive: false,
+			Lines: nil,
+		}, err
 	}
 	var r ctl.PaneReply
 	if err := json.NewDecoder(bufio.NewReader(c)).Decode(&r); err != nil {
-		return ctl.PaneReply{}, err
+		return ctl.PaneReply{
+			OK:    false,
+			Error: "",
+			ID:    "",
+			Alive: false,
+			Lines: nil,
+		}, err
 	}
 	if !r.OK {
 		return r, errors.New(r.Error)
@@ -146,13 +164,39 @@ func (p *Pane) Do(req ctl.PaneRequest) (ctl.PaneReply, error) {
 // FocusChanges asks the GUI to move the keys to the CHANGES list of its sidebar
 // (Space g c). It fails when the server does not know the request.
 func (p *Pane) FocusChanges() error {
-	_, err := p.Do(ctl.PaneRequest{Op: "changes"})
+	_, err := p.Do(ctl.PaneRequest{
+		Op:     "changes",
+		TermID: "",
+		PID:    0,
+		ID:     "",
+		Cwd:    "",
+		Kind:   "",
+		Path:   "",
+		URL:    "",
+		Env:    nil,
+		Text:   "",
+		Enter:  false,
+		N:      0,
+	})
 	return err
 }
 
 // FocusExplorer asks the GUI to move the keys to its file explorer (Space e).
 // It fails when the server does not know the request (a kisui from before it).
 func (p *Pane) FocusExplorer() error {
-	_, err := p.Do(ctl.PaneRequest{Op: "explorer"})
+	_, err := p.Do(ctl.PaneRequest{
+		Op:     "explorer",
+		TermID: "",
+		PID:    0,
+		ID:     "",
+		Cwd:    "",
+		Kind:   "",
+		Path:   "",
+		URL:    "",
+		Env:    nil,
+		Text:   "",
+		Enter:  false,
+		N:      0,
+	})
 	return err
 }

@@ -55,7 +55,7 @@ func (a *Core) HoverDwell(msg HoverDwell) []Effect {
 	a.SyncLSP()
 	path, lp := t.Buf.Path, lspPos(t.Buf, pos)
 	origin := &MouseHover{Tab: t, Seq: msg.Seq, pos: pos, word: word}
-	return []Effect{RunLSP{func(ctx context.Context) Event {
+	return []Effect{RunLSP{Run: func(ctx context.Context) Event {
 		text, err := c.Hover(ctx, path, lp)
 		if err != nil {
 			return nil
@@ -75,4 +75,4 @@ func (a *Core) PopupAnchorPos(t *Tab) buffer.Pos {
 }
 
 // NewWordSpan is the word of line row from column start up to end.
-func NewWordSpan(row, start, end int) WordSpan { return WordSpan{row, start, end} }
+func NewWordSpan(row, start, end int) WordSpan { return WordSpan{Row: row, Start: start, End: end} }

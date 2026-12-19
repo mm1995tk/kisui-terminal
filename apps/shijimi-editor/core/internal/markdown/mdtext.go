@@ -31,7 +31,7 @@ func Graphemes(spans []screen.Span) Text {
 		for start >= ends[style] {
 			style++
 		}
-		glyphs = append(glyphs, mdGlyph{ch, width, &spans[style]})
+		glyphs = append(glyphs, mdGlyph{text: ch, width: width, style: &spans[style]})
 		start += len(ch)
 	}
 	return glyphs

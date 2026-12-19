@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/prline"
 )
@@ -17,11 +18,11 @@ func TestGhLines(t *testing.T) {
 		start, line *int
 		want        prline.Range
 	}{
-		{"RIGHT", nil, n(7), prline.Line(prline.Head, 7)},
-		{"LEFT", nil, n(7), prline.Line(prline.Base, 7)},
-		{"LEFT", n(5), n(7), prline.Lines(prline.Base, 5, 7)},
-		{"RIGHT", n(7), n(7), prline.Line(prline.Head, 7)},
-		{"LEFT", nil, nil, prline.None(prline.Base)},
+		{side: "RIGHT", start: nil, line: n(7), want: prline.Line(prline.Head, 7)},
+		{side: "LEFT", start: nil, line: n(7), want: prline.Line(prline.Base, 7)},
+		{side: "LEFT", start: n(5), line: n(7), want: prline.Lines(prline.Base, 5, 7)},
+		{side: "RIGHT", start: n(7), line: n(7), want: prline.Line(prline.Head, 7)},
+		{side: "LEFT", start: nil, line: nil, want: prline.None(prline.Base)},
 	} {
 		if got := ghLines(c.side, c.start, c.line); got != c.want {
 			t.Errorf("ghLines(%s) = %+v, want %+v", c.side, got, c.want)
@@ -35,20 +36,65 @@ func TestGlLineOfBase(t *testing.T) {
 	// new: a, B1, B2 (for b), c, d, e, f, g, h, i (j removed), k, l, M
 	text := "@@ -1,4 +1,5 @@\n a\n-b\n+B1\n+B2\n c\n d\n@@ -7,6 +8,6 @@\n g\n h\n i\n-j\n k\n l\n+M\n\\ No newline at end of file\n"
 	for line, want := range map[int]glLine{
-		1:  {new: 1, old: 1},
-		2:  {new: 2, old: 2, removed: true}, // the new side stands before B1 there
-		3:  {new: 4, old: 3},
-		5:  {new: 6, old: 5}, // between the hunks
-		9:  {new: 10, old: 9},
-		10: {new: 11, old: 10, removed: true},
-		11: {new: 11, old: 11},
-		20: {new: 21, old: 20}, // past the diff
+		1: {
+			new:     1,
+			old:     1,
+			added:   false,
+			removed: false,
+		},
+		2: {
+			new:     2,
+			old:     2,
+			removed: true,
+			added:   false,
+		}, // the new side stands before B1 there
+		3: {
+			new:     4,
+			old:     3,
+			added:   false,
+			removed: false,
+		},
+		5: {
+			new:     6,
+			old:     5,
+			added:   false,
+			removed: false,
+		}, // between the hunks
+		9: {
+			new:     10,
+			old:     9,
+			added:   false,
+			removed: false,
+		},
+		10: {
+			new:     11,
+			old:     10,
+			removed: true,
+			added:   false,
+		},
+		11: {
+			new:     11,
+			old:     11,
+			added:   false,
+			removed: false,
+		},
+		20: {
+			new:     21,
+			old:     20,
+			added:   false,
+			removed: false,
+		}, // past the diff
 	} {
 		if got := glLineOf(text, prline.Base, line); got != want {
 			t.Errorf("base line %d = %+v, want %+v", line, got, want)
 		}
 	}
-	if got := glLineOf("", prline.Base, 4); got != (glLine{new: 4, old: 4}) {
+	if got := glLineOf("", prline.Base, 4); got != (glLine{
+		new:     4,
+		old:     4,
+		added:   false,
+		removed: false,
+	}) {
 		t.Errorf("no diff: %+v", got)
 	}
 }
@@ -59,9 +105,24 @@ func TestGitLabPositionOfBaseLines(t *testing.T) {
 	h := gitlabHost{root: t.TempDir()}
 	refs := glDiffRefs{BaseSha: "BASE", StartSha: "START", HeadSha: "HEAD"}
 	text := "@@ -1,4 +1,5 @@\n a\n-b\n+B1\n+B2\n c\n d\n@@ -7,6 +8,6 @@\n g\n h\n i\n-j\n k\n l\n+M\n"
-	diffs := map[string]glFileDiff{"a.go": {OldPath: "a.go", NewPath: "a.go", Diff: text}}
+	diffs := map[string]glFileDiff{"a.go": {
+		OldPath:   "a.go",
+		NewPath:   "a.go",
+		Diff:      text,
+		Collapsed: false,
+		TooLarge:  false,
+	}}
 	place := func(l prline.Range) string {
-		pos, err := h.position(refs, diffs, &Thread{Path: "a.go", Lines: l})
+		pos, err := h.position(refs, diffs, &Thread{
+			Path:     "a.go",
+			Lines:    l,
+			ID:       "",
+			File:     false,
+			Resolved: false,
+			Outdated: false,
+			Pending:  false,
+			Comments: nil,
+		})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -81,18 +142,68 @@ func TestGitLabPositionOfBaseLines(t *testing.T) {
 	if got := place(prline.Lines(prline.Base, 9, 10)); got != want {
 		t.Errorf("lines 9-10 of the base:\n%s\nwant\n%s", got, want)
 	}
-	if _, err := h.position(refs, diffs, &Thread{Path: "a.go"}); err == nil {
+	if _, err := h.position(refs, diffs, &Thread{
+		Path:     "a.go",
+		ID:       "",
+		Lines:    prline.Range{},
+		File:     false,
+		Resolved: false,
+		Outdated: false,
+		Pending:  false,
+		Comments: nil,
+	}); err == nil {
 		t.Error("a thread on no line was given a place")
 	}
 }
 
 // A comment on lines of the base goes to GitHub with side LEFT.
 func TestGitHubSubmitBaseSide(t *testing.T) {
-	pr := &Info{ID: "PR", Number: 1, HeadRefOid: "abc", URL: "https://example/pr/1"}
+	pr := &Info{
+		ID:          "PR",
+		Number:      1,
+		HeadRefOid:  "abc",
+		URL:         "https://example/pr/1",
+		Title:       "",
+		HeadRefName: "",
+		BaseRefName: "",
+		State:       "",
+		IsDraft:     false,
+		Author: struct {
+			Login string "json:\"login\""
+		}{Login: ""},
+		Host: "",
+	}
 	threads := []*Thread{
-		{Path: "a.go", Lines: prline.Line(prline.Base, 9), Comments: []Comment{{Body: "line"}}},
-		{Path: "a.go", Lines: prline.Lines(prline.Base, 3, 5), Comments: []Comment{{Body: "range"}}},
-		{Path: "a.go", Lines: prline.Line(prline.Head, 9), Comments: []Comment{{Body: "head"}}},
+		{
+			Path:     "a.go",
+			Lines:    prline.Line(prline.Base, 9),
+			Comments: []Comment{{Body: "line", Author: "", Created: time.Time{}}},
+			ID:       "",
+			File:     false,
+			Resolved: false,
+			Outdated: false,
+			Pending:  false,
+		},
+		{
+			Path:     "a.go",
+			Lines:    prline.Lines(prline.Base, 3, 5),
+			Comments: []Comment{{Body: "range", Author: "", Created: time.Time{}}},
+			ID:       "",
+			File:     false,
+			Resolved: false,
+			Outdated: false,
+			Pending:  false,
+		},
+		{
+			Path:     "a.go",
+			Lines:    prline.Line(prline.Head, 9),
+			Comments: []Comment{{Body: "head", Author: "", Created: time.Time{}}},
+			ID:       "",
+			File:     false,
+			Resolved: false,
+			Outdated: false,
+			Pending:  false,
+		},
 	}
 	var sent []string
 	stubGH(t, func(req map[string]any) string {
