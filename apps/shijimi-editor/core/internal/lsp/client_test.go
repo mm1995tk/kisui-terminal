@@ -4,7 +4,10 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"fmt"
+	"io"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -240,4 +243,125 @@ func TestBrokenFramingStopsTheServer(t *testing.T) {
 	if err == nil || ctx.Err() != nil {
 		t.Fatalf("Call = %v, ctx = %v; want it to end because the server stopped", err, ctx.Err())
 	}
+}
+
+// A document notification called before the server is initialized, or right
+// after, goes out in the order it was called: didOpen before didChange.
+func TestDocumentNotificationsKeepTheirOrder(t *testing.T) {
+	for range 200 {
+		cr, sw := io.Pipe() // server -> client
+		sr, cw := io.Pipe() // client -> server
+		server := config.Server{
+			Name:          "fake",
+			Command:       "fake",
+			Args:          nil,
+			Env:           nil,
+			Config:        nil,
+			Customized:    false,
+			CommandChosen: false,
+		}
+		c := Connect(&server, t.TempDir(), cr, cw, make(chan Event, 16))
+		methods := make(chan string, 16)
+		go func() {
+			r := bufio.NewReader(sr)
+			for {
+				body, err := readMessage(r)
+				if err != nil {
+					close(methods)
+					return
+				}
+				var m struct {
+					ID     *int   `json:"id"`
+					Method string `json:"method"`
+				}
+				if json.Unmarshal(body, &m) != nil {
+					continue
+				}
+				if m.Method == "initialize" && m.ID != nil {
+					reply := fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"result":{"capabilities":{}}}`, *m.ID)
+					fmt.Fprintf(sw, "Content-Length: %d\r\n\r\n%s", len(reply), reply)
+					continue
+				}
+				methods <- m.Method
+			}
+		}()
+		c.DidOpen("/a.go", "go", "old", 1)
+		<-c.Ready()
+		c.DidChange("/a.go", "new", 2)
+		c.DidSave("/a.go")
+		c.DidClose("/a.go")
+		var got []string
+		for len(got) < 5 {
+			select {
+			case m, ok := <-methods:
+				if !ok {
+					t.Fatalf("server ended early: %v", got)
+				}
+				got = append(got, m)
+			case <-time.After(5 * time.Second):
+				t.Fatalf("timed out: %v", got)
+			}
+		}
+		want := []string{"initialized", "textDocument/didOpen", "textDocument/didChange", "textDocument/didSave", "textDocument/didClose"}
+		got = slices.DeleteFunc(got, func(m string) bool { return m == "workspace/didChangeConfiguration" })
+		if !slices.Equal(got[:len(want)], want) {
+			t.Fatalf("order = %v, want %v", got, want)
+		}
+		cw.Close()
+		sw.Close()
+	}
+}
+
+// A server that fails to initialize gets no queue of documents: what was
+// queued is dropped, and later notifications are ignored.
+func TestFailedInitializationDropsQueuedDocuments(t *testing.T) {
+	cr, sw := io.Pipe()
+	sr, cw := io.Pipe()
+	server := config.Server{
+		Name:          "fake",
+		Command:       "fake",
+		Args:          nil,
+		Env:           nil,
+		Config:        nil,
+		Customized:    false,
+		CommandChosen: false,
+	}
+	events := make(chan Event, 16)
+	c := Connect(&server, t.TempDir(), cr, cw, events)
+	go func() {
+		r := bufio.NewReader(sr)
+		for {
+			body, err := readMessage(r)
+			if err != nil {
+				return
+			}
+			var m struct {
+				ID     *int   `json:"id"`
+				Method string `json:"method"`
+			}
+			if json.Unmarshal(body, &m) == nil && m.Method == "initialize" && m.ID != nil {
+				reply := fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"error":{"code":-32603,"message":"boom"}}`, *m.ID)
+				fmt.Fprintf(sw, "Content-Length: %d\r\n\r\n%s", len(reply), reply)
+			}
+		}
+	}()
+	c.DidOpen("/a.go", "go", "old", 1)
+	select {
+	case ev := <-events:
+		if ev.Err == nil {
+			t.Fatalf("event = %+v, want an initialization error", ev)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("no initialization error")
+	}
+	for i := range 100 {
+		c.DidChange("/a.go", "text", i+2)
+	}
+	c.dmu.Lock()
+	defer c.dmu.Unlock()
+	if !c.failed || len(c.queued) != 0 {
+		t.Fatalf("failed = %v, queued = %d; want failed with an empty queue", c.failed, len(c.queued))
+	}
+	cw.Close()
+	sw.Close()
 }

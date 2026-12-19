@@ -168,6 +168,16 @@ type Client struct {
 	ready  chan struct{}
 	dead   chan struct{}
 
+	// dmu orders the document notifications (didOpen, didChange, didSave,
+	// didClose): until the server is initialized they wait in queued, and
+	// initialize sends them in the order they were called before it closes
+	// ready. After that they go out from the caller, under dmu. When the
+	// initialization fails (failed), the queue is dropped and they are ignored.
+	dmu    sync.Mutex
+	opened bool
+	failed bool
+	queued []func()
+
 	completionTriggers string
 	signatureTriggers  string
 }
@@ -229,6 +239,10 @@ func newClient(s *config.Server, root string, w io.WriteCloser, events chan<- Ev
 		Name: s.Name, Root: root, server: s, stdin: w,
 		wait: map[int]chan response{}, events: events,
 		ready: make(chan struct{}), dead: make(chan struct{}),
+		dmu:                sync.Mutex{},
+		opened:             false,
+		failed:             false,
+		queued:             nil,
 		cmd:                nil,
 		wmu:                sync.Mutex{},
 		mu:                 sync.Mutex{},
@@ -315,6 +329,10 @@ func (c *Client) initialize() {
 			Document:    "",
 			Resolved:    nil,
 		}
+		c.dmu.Lock()
+		c.failed = true
+		c.queued = nil
+		c.dmu.Unlock()
 		return
 	}
 	c.caps = res.Capabilities
@@ -345,7 +363,29 @@ func (c *Client) initialize() {
 	if c.server.Config != nil {
 		c.Notify("workspace/didChangeConfiguration", map[string]any{"settings": c.server.Config})
 	}
+	c.dmu.Lock()
+	for _, send := range c.queued {
+		send()
+	}
+	c.queued = nil
+	c.opened = true
 	close(c.ready)
+	c.dmu.Unlock()
+}
+
+// document sends a document notification now when the server is initialized,
+// or after the ones called before it otherwise.
+func (c *Client) document(method string, params map[string]any) {
+	c.dmu.Lock()
+	defer c.dmu.Unlock()
+	if c.failed {
+		return
+	}
+	if !c.opened {
+		c.queued = append(c.queued, func() { c.Notify(method, params) })
+		return
+	}
+	c.Notify(method, params)
 }
 
 // IsCompletionTrigger reports whether typing r should open completion.
@@ -685,22 +725,14 @@ func (c *Client) handleNotification(method string, params json.RawMessage) {
 
 // DidOpen notifies the server about an opened document.
 func (c *Client) DidOpen(path, languageID, text string, version int) {
-	go func() {
-		<-c.ready
-		c.Notify("textDocument/didOpen", map[string]any{
-			"textDocument": map[string]any{"uri": URI(path), "languageId": languageID, "version": version, "text": text},
-		})
-	}()
+	c.document("textDocument/didOpen", map[string]any{
+		"textDocument": map[string]any{"uri": URI(path), "languageId": languageID, "version": version, "text": text},
+	})
 }
 
 // DidChange sends the full new text of a document.
 func (c *Client) DidChange(path, text string, version int) {
-	select {
-	case <-c.ready:
-	default:
-		return
-	}
-	c.Notify("textDocument/didChange", map[string]any{
+	c.document("textDocument/didChange", map[string]any{
 		"textDocument":   map[string]any{"uri": URI(path), "version": version},
 		"contentChanges": []map[string]any{{"text": text}},
 	})
@@ -708,12 +740,12 @@ func (c *Client) DidChange(path, text string, version int) {
 
 // DidSave notifies the server that a document was saved.
 func (c *Client) DidSave(path string) {
-	c.Notify("textDocument/didSave", map[string]any{"textDocument": map[string]any{"uri": URI(path)}})
+	c.document("textDocument/didSave", map[string]any{"textDocument": map[string]any{"uri": URI(path)}})
 }
 
 // DidClose notifies the server that a document was closed.
 func (c *Client) DidClose(path string) {
-	c.Notify("textDocument/didClose", map[string]any{"textDocument": map[string]any{"uri": URI(path)}})
+	c.document("textDocument/didClose", map[string]any{"textDocument": map[string]any{"uri": URI(path)}})
 }
 
 // ---- requests ----
