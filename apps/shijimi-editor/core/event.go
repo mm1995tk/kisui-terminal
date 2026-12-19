@@ -240,7 +240,7 @@ func (a *Core) HandleEvent(ev Event) []Effect {
 	case SearchTick:
 		return a.searchTick(ev)
 	case PointFade:
-		a.Point.faded(ev)
+		a.Point.Faded(ev.seq)
 		return nil
 	case TitleCopiedFade:
 		a.copied.faded(ev)

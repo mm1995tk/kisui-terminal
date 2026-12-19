@@ -1,4 +1,4 @@
-package core
+package lspui
 
 import (
 	"strings"
@@ -26,6 +26,9 @@ func TestHoverSeparatesSignatureAndDoc(t *testing.T) {
 	}
 }
 
+// hoverLines converts hover markdown into wrapped lines at most w cells wide.
+func hoverLines(text string, w int) []hoverLine { return wrapHover(parseHover(text, nil), w) }
+
 func plain(ls []hoverLine) string {
 	var sb strings.Builder
 	for _, l := range ls {
@@ -52,7 +55,7 @@ func TestHoverWrapNarrowWideRunes(t *testing.T) {
 }
 
 func TestHoverRuleDoesNotWidenBox(t *testing.T) {
-	v := NewHoverView("```go\nvar x int\n```\n\n---\n\nshort", nil, 80, 10, false)
+	v := NewHoverView("```go\nvar x int\n```\n\n---\n\nshort", nil, 80, 10, false, Style{Code: nil, Diag: nil})
 	if v.Width != hoverMinWidth {
 		t.Fatalf("width=%d", v.Width)
 	}
@@ -71,7 +74,7 @@ func TestHoverPlaintextFallback(t *testing.T) {
 }
 
 func TestHoverSelTextKeepsCombiningMark(t *testing.T) {
-	v := NewHoverView("xéy\n", nil, 40, 6, false)
+	v := NewHoverView("xéy\n", nil, 40, 6, false, Style{Code: nil, Diag: nil})
 	if got := v.SelText(HoverPt{Row: 1, Col: 0}, HoverPt{Row: 1, Col: 1}); got != "xé" {
 		t.Fatalf("got %q", got)
 	}
@@ -84,7 +87,7 @@ func TestHoverSelTextKeepsCombiningMark(t *testing.T) {
 // start, so the box is sized and selected by the cells it draws.
 func TestHoverControlCharsTakeACell(t *testing.T) {
 	long := strings.Repeat("x", hoverMinWidth)
-	v := NewHoverView("a\x07b"+long, nil, 60, 10, false)
+	v := NewHoverView("a\x07b"+long, nil, 60, 10, false, Style{Code: nil, Diag: nil})
 	if v.Width != 3+hoverMinWidth {
 		t.Fatalf("width = %d, want %d", v.Width, 3+hoverMinWidth)
 	}
@@ -139,7 +142,7 @@ func TestHoverWrapCutsLongWord(t *testing.T) {
 
 // gopls sends two blank lines before its rule; one is drawn.
 func TestHoverCollapsesBlankLines(t *testing.T) {
-	ls := parseHover("doc\n\n\n---\n\nlink")
+	ls := parseHover("doc\n\n\n---\n\nlink", nil)
 	var blank int
 	for _, l := range ls {
 		if isBlank(l) {
@@ -149,7 +152,7 @@ func TestHoverCollapsesBlankLines(t *testing.T) {
 	if blank != 2 || len(ls) != 5 {
 		t.Fatalf("lines=%d blank=%d", len(ls), blank)
 	}
-	code := parseHover("```go\na\n\n\nb\n```")
+	code := parseHover("```go\na\n\n\nb\n```", nil)
 	if len(code) != 4 {
 		t.Fatalf("blank lines in code changed: %d", len(code))
 	}
@@ -165,7 +168,7 @@ func TestHoverDropsMarkdownEscapes(t *testing.T) {
 		"`a\\[b` and \\`c":      `a\[b and ` + "`c",
 		`ends with \`:           `ends with \`,
 	} {
-		if got := strings.TrimSuffix(plain(parseHover(in)), "\n"); got != want {
+		if got := strings.TrimSuffix(plain(parseHover(in, nil)), "\n"); got != want {
 			t.Errorf("%q = %q, want %q", in, got, want)
 		}
 	}

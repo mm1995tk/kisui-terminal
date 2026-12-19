@@ -9,6 +9,7 @@ import (
 	"github.com/alecthomas/chroma/v2"
 
 	"github.com/mm1995tk/shijimi-editor/core/input"
+	"github.com/mm1995tk/shijimi-editor/core/internal/agent"
 	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/diff"
 	"github.com/mm1995tk/shijimi-editor/core/internal/gitdiff"
@@ -697,7 +698,7 @@ func (a *Core) DiffFor(t *Tab) *DiffView {
 	}
 	dv := t.Dv
 	if !a.diffBuilt(dv, t) {
-		dv.Build(t.Buf, a.Gd.Split, a.marksOn(t), a.marks.gen)
+		dv.Build(t.Buf, a.Gd.Split, a.marksOn(t), a.marks.Gen())
 	}
 	if a.Gd.Left && dv.Left == nil && a.Gd.Split && !dv.Single {
 		dv.Left = newLeftTab(dv, t)
@@ -717,7 +718,7 @@ func (a *Core) DiffOf(t *Tab) *DiffView {
 		return dv
 	}
 	dv := a.newDiffView(f)
-	dv.Build(t.Buf, a.Gd.Split, a.marksOn(t), a.marks.gen)
+	dv.Build(t.Buf, a.Gd.Split, a.marksOn(t), a.marks.Gen())
 	return dv
 }
 
@@ -732,7 +733,7 @@ func (g *gitDiff) baseFresh(dv *DiffView, f *diff.File) bool {
 // are.
 func (a *Core) diffBuilt(dv *DiffView, t *Tab) bool {
 	a.markList() // reads the marks when they were not yet, which moves markGen
-	return dv.Built(t.Buf.Version, a.Gd.Split, a.marks.gen)
+	return dv.Built(t.Buf.Version, a.Gd.Split, a.marks.Gen())
 }
 
 // newDiffView is the diff view of the changed file f against the compared
@@ -784,7 +785,7 @@ func (a *Core) TextBarClick(t *Tab, h, i int) {
 func (a *Core) TextBarRows(t *Tab) (total, top int) {
 	notes := a.marksOn(t)
 	n := len(t.Buf.Lines)
-	return n + notesIn(notes, 0, n), t.Buf.ScrollRow + notesIn(notes, 0, t.Buf.ScrollRow)
+	return n + agent.NotesIn(notes, 0, n), t.Buf.ScrollRow + agent.NotesIn(notes, 0, t.Buf.ScrollRow)
 }
 
 // lineOfRow is the line of a file of n lines that row r of all its rows

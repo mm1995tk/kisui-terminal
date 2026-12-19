@@ -85,9 +85,6 @@ func (fb *FindBar) Field() *widget.InputField { return &fb.Input }
 // Field is the input of the command line.
 func (cl *CmdLine) Field() *widget.InputField { return &cl.input }
 
-// SetTop scrolls the hover popup to row n.
-func (hp *HoverPopup) SetTop(n int) { hp.Scroll = n }
-
 // SearchWindow is the state of the search window.
 func (a *Core) SearchWindow() *SearchPanel { return a.Search }
 

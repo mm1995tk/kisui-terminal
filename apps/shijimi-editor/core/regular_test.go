@@ -11,9 +11,11 @@ import (
 	"time"
 
 	"github.com/mm1995tk/shijimi-editor/core/input"
+	"github.com/mm1995tk/shijimi-editor/core/internal/agent"
 	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/gitdiff"
 	"github.com/mm1995tk/shijimi-editor/core/internal/ide"
+	"github.com/mm1995tk/shijimi-editor/core/internal/lspui"
 	"github.com/mm1995tk/shijimi-editor/core/internal/prhost"
 	"github.com/mm1995tk/shijimi-editor/core/internal/regular"
 	"github.com/mm1995tk/shijimi-editor/core/internal/widget"
@@ -158,34 +160,15 @@ func TestOtherReadersReadOnlyRegularFiles(t *testing.T) {
 			input: widget.InputField{Width: 0, Placeholder: msg.Msg{Key: "", Args: nil}, Pos: 0},
 			from:  buffer.Pos{Row: 0, Col: 0},
 		},
-		Find: FindBar{Open: false, Input: widget.InputField{Width: 0, Placeholder: msg.Msg{Key: "", Args: nil}, Pos: 0}, origin: buffer.Pos{Row: 0, Col: 0}},
-		Comp: nil,
-		Sig:  SigHelp{popup: nil, seq: 0},
-		snip: nil,
-		Hover: HoverPopup{
-			Text:   "",
-			Scroll: 0,
-			sec: hoverState{
-				diags:     nil,
-				focus:     0,
-				pref:      0,
-				prefSet:   false,
-				copied:    0,
-				copiedSeq: 0,
-				zoom:      false,
-				follow:    false,
-			},
-			At:    nil,
-			Word:  WordSpan{Row: 0, Start: 0, End: 0},
-			Cell:  ScreenPt{X: 0, Y: 0},
-			pos:   buffer.Pos{Row: 0, Col: 0},
-			posOK: false,
-			Seq:   0,
-		},
+		Find:    FindBar{Open: false, Input: widget.InputField{Width: 0, Placeholder: msg.Msg{Key: "", Args: nil}, Pos: 0}, origin: buffer.Pos{Row: 0, Col: 0}},
+		Comp:    nil,
+		Sig:     SigHelp{popup: nil, seq: 0},
+		snip:    nil,
+		Hover:   HoverPopup{HoverPopup: lspui.NewHoverPopup()},
 		Ctx:     nil,
-		Point:   Pointing{cur: nil, seq: 0},
+		Point:   Pointing{Pointing: agent.Pointing{}},
 		copied:  titleCopied{path: "", seq: 0},
-		marks:   agentMarks{state: nil, gen: 0},
+		marks:   agent.Marks{},
 		noteFit: noteFit{tab: nil, marks: 0, shown: false},
 		Tour:    nil,
 		IDE: IDELink{

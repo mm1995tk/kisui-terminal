@@ -5,6 +5,7 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/lsp"
+	"github.com/mm1995tk/shijimi-editor/core/internal/lspui"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
@@ -98,81 +99,13 @@ func (a *Core) signatureTyped(t *Tab, r rune) []Effect {
 // active parameter in its own span, anchored at the cursor. It changes
 // nothing. Drawing it as cells is drawSignature's work.
 func (s *SignaturePopup) Overlay() screen.Overlay {
-	rs := []rune(s.Help.Label)
-	pre, hi, post := rs, []rune(nil), []rune(nil)
-	if h := s.Help; h.ParamStart >= 0 && h.ParamEnd <= len(rs) && h.ParamStart < h.ParamEnd {
-		pre, hi, post = rs[:h.ParamStart], rs[h.ParamStart:h.ParamEnd], rs[h.ParamEnd:]
-	}
-	var spans []screen.Span
-	for _, sp := range []screen.Span{{
-		Text:      string(pre),
-		Style:     "",
-		Bg:        "",
-		Bold:      false,
-		Italic:    false,
-		Underline: false,
-		Strike:    false,
-		Link:      "",
-	}, {
-		Text:      string(hi),
-		Style:     screen.StylePaletteHi,
-		Bg:        "",
-		Bold:      false,
-		Italic:    false,
-		Underline: false,
-		Strike:    false,
-		Link:      "",
-	}, {
-		Text:      string(post),
-		Style:     "",
-		Bg:        "",
-		Bold:      false,
-		Italic:    false,
-		Underline: false,
-		Strike:    false,
-		Link:      "",
-	}} {
-		if sp.Text != "" {
-			spans = append(spans, sp)
-		}
-	}
-	ln := screen.Line{
-		No:     0,
-		Spans:  spans,
-		Marks:  nil,
-		Diag:   nil,
-		Guides: nil,
-		Blank:  false,
-		Words:  nil,
-		Indent: 0,
-		Band:   "",
-		Dim:    false,
-		Rule:   false,
-		Point:  false,
-		Note:   "",
-		Head:   nil,
-	}
 	pane := ""
 	var at *screen.Pos
 	if s.tab != nil {
 		cur := ToScreenPos(s.tab.Buf.Cur)
 		pane, at = s.tab.Path(), &cur
 	}
-	return screen.Overlay{
-		Kind:      screen.OverlaySignature,
-		Lines:     []screen.Line{ln},
-		Pane:      pane,
-		At:        at,
-		Title:     msg.Msg{Key: "", Args: nil},
-		Items:     nil,
-		Active:    0,
-		Field:     nil,
-		View:      nil,
-		Hint:      msg.Msg{Key: "", Args: nil},
-		CopyLabel: msg.Msg{Key: "", Args: nil},
-		Images:    nil,
-		Compose:   nil,
-	}
+	return lspui.SignatureOverlay(s.Help, pane, at)
 }
 
 // sigVisible reports whether the popup still belongs to the cursor's row.

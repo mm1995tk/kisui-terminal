@@ -23,9 +23,6 @@ func (ps *PaneSplit) FocusedFirst() bool { return ps.Pane == 0 }
 // it belongs to the tab shown and the cursor is on its word (completionApplies).
 func (a *Core) Completing() bool { return a.completionApplies() }
 
-// Open reports whether a hover popup is open.
-func (hp *HoverPopup) Open() bool { return hp.Text != "" }
-
 // SignatureTab is the tab whose signature help is to be shown, or nil when
 // none is (a completion or a hover takes its place).
 func (a *Core) SignatureTab() *Tab {

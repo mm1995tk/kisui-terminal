@@ -10,26 +10,9 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/ctl"
 	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
-	"github.com/mm1995tk/shijimi-editor/core/internal/gitdiff"
-	"github.com/mm1995tk/shijimi-editor/core/internal/ide"
 	"github.com/mm1995tk/shijimi-editor/core/internal/lsp"
-	"github.com/mm1995tk/shijimi-editor/core/internal/prhost"
-	"github.com/mm1995tk/shijimi-editor/core/internal/widget"
-	"github.com/mm1995tk/shijimi-editor/core/msg"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
-
-func TestParseLineRange(t *testing.T) {
-	for in, want := range map[string][3]int{
-		"35": {34, 34, 1}, "35-37": {34, 36, 1}, " 1-1 ": {0, 0, 1},
-		"0": {0, 0, 0}, "3-2": {0, 0, 0}, "a": {0, 0, 0}, "3-": {0, 0, 0}, "": {0, 0, 0},
-	} {
-		s, e, ok := ParseLineRange(in)
-		if ok != (want[2] == 1) || ok && (s != want[0] || e != want[1]) {
-			t.Errorf("%q = %d %d %v, want %v", in, s, e, ok, want)
-		}
-	}
-}
 
 // pointCall sends "point" and returns the reply with the Effects of the request.
 func pointCall(a *Core, path, lines, text string) (ctl.Response, []Effect) {
@@ -136,7 +119,7 @@ func TestPointOpensTheFileAndLightsTheLines(t *testing.T) {
 		Mod:         0,
 		Repeat:      false,
 	})
-	if a.Point.cur == nil {
+	if a.Point.Cur() == nil {
 		t.Fatal("a key for the terminal closed the bubble")
 	}
 	a.Focus = FocusEditor
@@ -149,8 +132,8 @@ func TestPointOpensTheFileAndLightsTheLines(t *testing.T) {
 		Mod:         0,
 		Repeat:      false,
 	})
-	if a.Point.cur != nil || a.Helix.Mode != ModeInsert {
-		t.Errorf("Esc: point=%v mode=%v", a.Point.cur, a.Helix.Mode)
+	if a.Point.Cur() != nil || a.Helix.Mode != ModeInsert {
+		t.Errorf("Esc: point=%v mode=%v", a.Point.Cur(), a.Helix.Mode)
 	}
 }
 
@@ -172,8 +155,8 @@ func TestPointKeyClosesTheBubbleAndGoesOn(t *testing.T) {
 		Mod:         0,
 		Repeat:      false,
 	})
-	if a.Point.cur == nil || a.Point.cur.Bubble || a.CurText().Buf.Cur.Row != 3 {
-		t.Errorf("j: point=%+v row=%d", a.Point.cur, a.CurText().Buf.Cur.Row)
+	if a.Point.Cur() == nil || a.Point.Cur().Bubble || a.CurText().Buf.Cur.Row != 3 {
+		t.Errorf("j: point=%+v row=%d", a.Point.Cur(), a.CurText().Buf.Cur.Row)
 	}
 	// Without text there is no bubble, and the light alone goes with the fade.
 	_, effs := pointCall(a, f, "5", "")
@@ -207,8 +190,8 @@ func TestPointRefusesWhatIsNotThere(t *testing.T) {
 			t.Errorf("%s %s: %+v, want %q", c.path, c.lines, r, c.want)
 		}
 	}
-	if len(a.Tabs) != 0 || a.Point.cur != nil {
-		t.Errorf("a refused pointing changed things: tabs=%d point=%v", len(a.Tabs), a.Point.cur)
+	if len(a.Tabs) != 0 || a.Point.Cur() != nil {
+		t.Errorf("a refused pointing changed things: tabs=%d point=%v", len(a.Tabs), a.Point.Cur())
 	}
 }
 
@@ -245,228 +228,6 @@ func TestPointAtTheChangedSideOfADiff(t *testing.T) {
 	}
 	if strings.Join(lit, ",") != "new:3" {
 		t.Errorf("lit = %v", lit)
-	}
-}
-
-func TestPointLinesWrap(t *testing.T) {
-	join := func(ls [][]rune) string {
-		var out []string
-		for _, l := range ls {
-			out = append(out, string(l))
-		}
-		return strings.Join(out, "|")
-	}
-	for _, c := range []struct {
-		text string
-		w    int
-		want string
-	}{
-		{text: "one two three", w: 9, want: "one two|three"},
-		{text: "one two\nthree", w: 20, want: "one two|three"},
-		{text: "aaaa bbbb", w: 4, want: "aaaa|bbbb"},
-		// Japanese breaks where the line is full, not at an early space.
-		{text: "を付けて Store に渡します。一覧の取得", w: 24, want: "を付けて Store に渡しま|す。一覧の取得"},
-		// A line does not start with "、".
-		{text: "あいうえ、お", w: 8, want: "あいう|え、お"},
-	} {
-		if got := join(pointLines(c.text, c.w)); got != c.want {
-			t.Errorf("%q in %d = %q, want %q", c.text, c.w, got, c.want)
-		}
-	}
-	pointer := Pointer{
-		Text:   "a b c d e f g h",
-		End:    2,
-		Path:   "",
-		Start:  0,
-		Title:  msg.Msg{Key: "", Args: nil},
-		Hint:   msg.Msg{Key: "", Args: nil},
-		Lit:    false,
-		Bubble: false,
-		Bare:   false,
-	}
-	core := Core{
-		Point: Pointing{cur: &pointer, seq: 0},
-		sizes: input.Sizes{
-			ScreenW:      0,
-			ScreenH:      0,
-			EditRows:     0,
-			EditorCols:   0,
-			TextCols:     0,
-			DiffBaseCols: 0,
-		},
-		layout: input.Layout{
-			SideShown:     false,
-			TermShown:     false,
-			ExplorerShare: 0,
-			ResizeMode:    false,
-			TermInPane:    false,
-		},
-		GUI: GUIFront{
-			treeHidden:    false,
-			changes:       false,
-			changesPR:     false,
-			focusExplorer: nil,
-			focusChanges:  nil,
-			changesSpace:  false,
-		},
-		keyHelp:        0,
-		Root:           "",
-		GitTop:         "",
-		Cfg:            nil,
-		port:           nil,
-		releases:       false,
-		copyOnOpenFail: "",
-		Lsp:            nil,
-		Focus:          0,
-		Explorer:       nil,
-		treeTicks:      0,
-		shared:         nil,
-		Pal:            nil,
-		wsPick:         symbolPicker{rows: nil, client: nil},
-		Search:         nil,
-		Tabs:           nil,
-		jumps:          jumpList{list: nil, idx: 0},
-		Active:         0,
-		Branch:         "",
-		Gd: gitDiff{State: gitdiff.State{
-			On:       false,
-			Base:     "",
-			Right:    "",
-			Head:     "",
-			Rev:      "",
-			Pr:       nil,
-			Split:    false,
-			Left:     false,
-			Files:    nil,
-			Rows:     nil,
-			ByAbs:    nil,
-			Sel:      0,
-			SelDir:   "",
-			Closed:   nil,
-			Scroll:   0,
-			Loading:  false,
-			Err:      msg.Msg{Key: "", Args: nil},
-			Gen:      0,
-			Ticks:    0,
-			PrSeq:    0,
-			Stale:    nil,
-			StaleAll: false,
-			Drift: HeadDrift{Ref: "", PR: false, Sync: prhost.Sync{
-				Known:      false,
-				Ahead:      0,
-				Behind:     0,
-				NotFetched: false,
-			}},
-			Rv: gitdiff.Review{
-				Num:     0,
-				Threads: nil,
-				Pending: nil,
-				Viewed:  nil,
-				Sync: prhost.Sync{
-					Known:      false,
-					Ahead:      0,
-					Behind:     0,
-					NotFetched: false,
-				},
-				Seq: 0,
-			},
-		}},
-		onLeft:   false,
-		Confirm:  nil,
-		Trust:    trustState{Restricted: false, Ask: nil, prFetchDeclined: false},
-		Card:     nil,
-		Composer: nil,
-		Helix: HelixState{
-			keymap:         helixKeymap{normal: nil, sel: nil, insert: nil},
-			Mode:           0,
-			Pending:        "",
-			count:          0,
-			lastSearch:     "",
-			searchBackward: false,
-			dot:            dotRepeat{last: nil, rec: nil, replaying: false},
-		},
-		Cmd: CmdLine{
-			Open:  false,
-			kind:  "",
-			input: widget.InputField{Width: 0, Placeholder: msg.Msg{Key: "", Args: nil}, Pos: 0},
-			from:  buffer.Pos{Row: 0, Col: 0},
-		},
-		Find: FindBar{Open: false, Input: widget.InputField{Width: 0, Placeholder: msg.Msg{Key: "", Args: nil}, Pos: 0}, origin: buffer.Pos{Row: 0, Col: 0}},
-		Comp: nil,
-		Sig:  SigHelp{popup: nil, seq: 0},
-		snip: nil,
-		Hover: HoverPopup{
-			Text:   "",
-			Scroll: 0,
-			sec: hoverState{
-				diags:     nil,
-				focus:     0,
-				pref:      0,
-				prefSet:   false,
-				copied:    0,
-				copiedSeq: 0,
-				zoom:      false,
-				follow:    false,
-			},
-			At:    nil,
-			Word:  WordSpan{Row: 0, Start: 0, End: 0},
-			Cell:  ScreenPt{X: 0, Y: 0},
-			pos:   buffer.Pos{Row: 0, Col: 0},
-			posOK: false,
-			Seq:   0,
-		},
-		Ctx:     nil,
-		copied:  titleCopied{path: "", seq: 0},
-		marks:   agentMarks{state: nil, gen: 0},
-		noteFit: noteFit{tab: nil, marks: 0, shown: false},
-		Tour:    nil,
-		IDE: IDELink{
-			server: nil,
-			props:  ide.Proposals{},
-			shown:  nil,
-			sel:    ide.SelectionTracker{},
-		},
-		PrevSel: PreviewSel{
-			On:       false,
-			Dragging: false,
-			A:        TextPos{Row: 0, Col: 0},
-			B:        TextPos{Row: 0, Col: 0},
-			tab:      nil,
-			w:        0,
-			ver:      0,
-			gen:      0,
-			details:  0,
-		},
-		Clipboard: "",
-		Status:    StatusMsg{Msg: msg.Msg{Key: "", Args: nil}, Err: false},
-		closing:   closeAsk{quit: false, tab: false, asked: false},
-		Follow:    false,
-		dragging:  false,
-		Hold: holdScroll{
-			Buf:  nil,
-			dir:  0,
-			ext:  false,
-			code: 0,
-			Keep: false,
-		},
-		HoldSeq:  0,
-		LineFlip: false,
-		single:   false,
-		Panes: PaneSplit{
-			Split:     false,
-			Pane:      0,
-			Other:     nil,
-			Prev:      nil,
-			otherPrev: nil,
-		},
-		seenTab:  nil,
-		Commands: nil,
-		Previews: previewJobs{Mermaid: nil, Images: nil, Gen: 0},
-	}
-	a := &core
-	ov := a.Point.Overlay(7, 2) // 3 cells of text, 2 rows
-	if len(ov.Lines) != 2 || ov.Lines[1].Spans[0].Text != "c …" || ov.At.Line != 3 {
-		t.Errorf("cut overlay = %+v", ov.Lines)
 	}
 }
 
@@ -626,18 +387,6 @@ func TestPointThroughASymbolicLink(t *testing.T) {
 	}
 	if _, _, ok := a.Point.Bubble(tb); !ok {
 		t.Error("no bubble on the tab of the link")
-	}
-}
-
-func TestPointLinesShowControlCharacters(t *testing.T) {
-	text := "hello \x1bP$qm\x1b\\ world\nnext\x07"
-	for _, l := range pointLines(text, 80) {
-		if strings.ContainsFunc(string(l), func(r rune) bool { return r < 0x20 || r == 0x7f || (r >= 0x80 && r <= 0x9f) }) {
-			t.Errorf("a control character is left in %q", string(l))
-		}
-	}
-	if got := pointLines(text, 80); len(got) != 2 || string(got[0]) != "hello ␛P$qm␛\\ world" {
-		t.Errorf("lines = %q", got)
 	}
 }
 

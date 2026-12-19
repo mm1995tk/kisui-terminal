@@ -87,30 +87,6 @@ func (a *Core) ClickSide(sy int, double bool) []Effect {
 	return a.SetFocus(FocusExplorer)
 }
 
-// ByPointer reports whether the open hover popup was opened by the
-// pointer (it hangs from the character under it, not from the cursor).
-func (hp *HoverPopup) ByPointer() bool { return hp.At != nil }
-
-// staleMouse drops a mouse hover that is pending: the reply or the
-// timer of the word the pointer rested on is for a place that is gone, and
-// the word is forgotten so that resting on it again asks anew.
-func (hp *HoverPopup) staleMouse() {
-	hp.Seq++
-	hp.Word = WordSpan{Row: 0, Start: 0, End: 0}
-}
-
-// Close closes the hover popup.
-func (hp *HoverPopup) Close() { hp.Text, hp.At = "", nil }
-
-// PointerMoved ends the pointer's hover: a pending one is stale, the word it
-// belonged to and the cell it rested on are forgotten, and an open popup closes.
-func (hp *HoverPopup) PointerMoved() {
-	hp.staleMouse()
-	hp.Cell = ScreenPt{X: -1, Y: -1}
-	hp.posOK = false
-	hp.Close()
-}
-
 // ScrollCard scrolls the open review card by d rows.
 func (a *Core) ScrollCard(d int) { a.Card.scroll = max(0, a.Card.scroll+d) }
 
@@ -137,41 +113,16 @@ func (a *Core) CardOnThread(th *prhost.Thread) bool { return a.Card != nil && a.
 // PointerCard reports whether the open card was opened by the pointer's hover.
 func (a *Core) PointerCard() bool { return a.Card != nil && a.Card.ByPointer }
 
-// RestedOn reports whether the pointer rested on the cell pt last time, and
-// remembers pt as the cell it rests on.
-func (hp *HoverPopup) RestedOn(pt ScreenPt) bool {
-	if pt == hp.Cell {
-		return true
-	}
-	hp.Cell = pt
-	return false
-}
-
 // PointerRests is the pointer resting on a cell of the editor, over the
 // character at pos (ok: there is one), whose word is
 // word (ok: there is one). inBox says it is on the open hover popup. It
 // starts the dwell timer for the word, or leaves a popup that the pointer is
 // reading or whose word it is still on.
 func (hp *HoverPopup) PointerRests(pos buffer.Pos, word WordSpan, ok, inBox bool) []Effect {
-	hp.pos, hp.posOK = pos, ok
-	if hp.Text != "" && inBox {
-		return nil // reading it (the wheel scrolls it); whatever hides below is not asked about
-	}
-	if hp.Text != "" && hp.At != nil {
-		// A pointer popup also stays while the pointer is on the word it describes.
-		if ok && word == hp.Word {
-			return nil
-		}
-		hp.Close()
-	} else if ok && word == hp.Word {
-		return nil // the timer for this word is already running
-	}
-	hp.staleMouse()
-	if !ok {
+	seq, wait := hp.Rest(pos, word, ok, inBox)
+	if !wait {
 		return nil
 	}
-	hp.Word = word
-	seq := hp.Seq
 	return []Effect{StartTimer{After: hoverDelay, Fire: HoverDwell{Seq: seq}}}
 }
 
@@ -191,17 +142,12 @@ func (a *Core) SearchClick(x, y int) {
 	}
 }
 
-// ScrollBy scrolls the hover popup by d rows. How far it can go depends on
-// the popup's size on the UI's screen, so the UI keeps the scroll inside the
-// rows (HoverPopup.SetTop) when it fits the popup.
-func (hp *HoverPopup) ScrollBy(d int) { hp.Scroll = max(0, hp.Scroll+d) }
-
 // HoverCellWord is the character under the cell the pointer last rested on
 // and the word it belongs to. ok is false when the pointer is not on text.
 func (a *Core) HoverCellWord() (buffer.Pos, WordSpan, bool) {
 	t := a.CurText()
-	pos := a.Hover.pos
-	if t == nil || !a.Hover.posOK || pos.Row < 0 || pos.Row >= len(t.Buf.Lines) || pos.Col < 0 || pos.Col >= len(t.Buf.Lines[pos.Row]) {
+	pos, ok := a.Hover.PointerPos()
+	if t == nil || !ok || pos.Row < 0 || pos.Row >= len(t.Buf.Lines) || pos.Col < 0 || pos.Col >= len(t.Buf.Lines[pos.Row]) {
 		return buffer.Pos{Row: 0, Col: 0}, WordSpan{Row: 0, Start: 0, End: 0}, false
 	}
 	s, e := buffer.WordRange(t.Buf.Lines[pos.Row], pos.Col)

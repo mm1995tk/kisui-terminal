@@ -1,4 +1,4 @@
-package core
+package lspui
 
 import (
 	"strings"
@@ -6,15 +6,9 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core/cells"
-	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
-
-// Hover popup colors; set by applyTheme.
-
-// hoverLines converts hover markdown into wrapped lines at most w cells wide.
-func hoverLines(text string, w int) []hoverLine { return wrapHover(parseHover(text), w) }
 
 // wrapHover wraps each logical line to w cells. A rule and a heading are left
 // as they are: the UI draws them at the popup width.
@@ -129,11 +123,16 @@ func (v HoverView) SectionRow(i int) int {
 }
 
 // NewHoverView lays text and diags out inside a box of at most boxW x boxH
-// cells (borders, padding and the keys included). With fill the box is that
-// size whatever the text is (the zoomed popup).
-func NewHoverView(text string, diags []HoverDiag, boxW, boxH int, fill bool) HoverView {
+// cells (borders, padding and the keys included), colored with st. With fill
+// the box is that size whatever the text is (the zoomed popup).
+func NewHoverView(text string, diags []HoverDiag, boxW, boxH int, fill bool, st Style) HoverView {
 	cw := max(boxW-4, 1)
-	secs := hoverSections(text, diags, true)
+	secs := hoverSections(text, diags, st.Code)
+	for i := range secs {
+		if secs[i].kind == HoverDiagnostic && st.Diag != nil {
+			secs[i].sevStyle = st.Diag(secs[i].sev)
+		}
+	}
 	var lines []hoverLine
 	var secRow []int
 	for i, s := range secs {
@@ -176,7 +175,7 @@ func NewHoverView(text string, diags []HoverDiag, boxW, boxH int, fill bool) Hov
 // of them. focus is the current section, copied the one just copied (-1:
 // none). The caller says which pane it hangs on and from where.
 func (v HoverView) Overlay(scroll, focus, copied int) screen.Overlay {
-	scroll = Clamp(scroll, 0, v.MaxScroll())
+	scroll = clamp(scroll, 0, v.MaxScroll())
 	end := min(scroll+v.Height, len(v.lines))
 	viewport := screen.Viewport{
 		Top:   scroll,
@@ -194,7 +193,7 @@ func (v HoverView) Overlay(scroll, focus, copied int) screen.Overlay {
 			s := v.secs[sec]
 			severity, sevStyle := msg.Msg{Key: "", Args: nil}, screen.Style("")
 			if s.kind == HoverDiagnostic {
-				severity, sevStyle = hoverSeverity(s.sev), DiagStyle(screen.Severity(sevRank(s.sev)))
+				severity, sevStyle = hoverSeverity(s.sev), s.sevStyle
 			}
 			hoverHead := screen.HoverHead{
 				Title:    hoverTitle(s.kind),
@@ -281,7 +280,7 @@ func (v HoverView) Overlay(scroll, focus, copied int) screen.Overlay {
 // lineAt is the line under the box row row when the view is scrolled by
 // scroll, or -1 when the row is not on a line.
 func (v HoverView) lineAt(row, scroll int) int {
-	scroll = Clamp(scroll, 0, v.MaxScroll())
+	scroll = clamp(scroll, 0, v.MaxScroll())
 	if row < 1 || row > v.Height {
 		return -1
 	}
@@ -332,9 +331,9 @@ func (p HoverPt) less(q HoverPt) bool {
 // the border, the padding or past the text is brought to the nearest cell of
 // the text in view, so a drag past the edge of the box stops at the edge.
 func (v HoverView) PointAt(col, row, scroll int) HoverPt {
-	scroll = Clamp(scroll, 0, v.MaxScroll())
-	r := Clamp(row-1, 0, v.Height-1)
-	return HoverPt{Row: min(scroll+r, max(len(v.lines)-1, 0)), Col: Clamp(col-2, 0, v.Width-1)}
+	scroll = clamp(scroll, 0, v.MaxScroll())
+	r := clamp(row-1, 0, v.Height-1)
+	return HoverPt{Row: min(scroll+r, max(len(v.lines)-1, 0)), Col: clamp(col-2, 0, v.Width-1)}
 }
 
 // SelCols is the columns [s0, s1) of line row that the selection from a to b
@@ -399,18 +398,4 @@ func SelectedCells(cs []HoverCell, s0, s1 int) []bool {
 		x += w
 	}
 	return out
-}
-
-// HoverPopup is the hover popup of the language server: its text, where it
-// hangs from, how it is scrolled, and the pointer that opens it.
-type HoverPopup struct {
-	Text   string
-	Scroll int
-	sec    hoverState  // the popup's diagnostics, current section and zoom (hoversec.go)
-	At     *buffer.Pos // the character a mouse-triggered popup hangs from (a place in the file, not on the screen); nil = at the cursor
-	Word   WordSpan    // word the pointer's pending or open hover belongs to
-	Cell   ScreenPt    // last cell the pointer rested on without a button
-	pos    buffer.Pos  // the character under that cell (posOK: there is one)
-	posOK  bool
-	Seq    int // bumped on every input; stale dwell timers and replies are dropped
 }

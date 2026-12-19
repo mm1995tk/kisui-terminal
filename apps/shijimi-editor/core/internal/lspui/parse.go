@@ -1,13 +1,10 @@
-package core
+package lspui
 
 import (
 	"regexp"
 	"strings"
 	"unicode"
 	"unicode/utf8"
-
-	"github.com/alecthomas/chroma/v2"
-	"github.com/alecthomas/chroma/v2/lexers"
 
 	"github.com/mm1995tk/shijimi-editor/core/cells"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
@@ -48,10 +45,11 @@ type HoverDiag struct {
 
 // hoverSection is one section of the popup, not yet wrapped.
 type hoverSection struct {
-	kind  HoverKind
-	sev   int // a diagnostic's severity
-	lines []hoverLine
-	copy  string // what y copies
+	kind     HoverKind
+	sev      int          // a diagnostic's severity
+	sevStyle screen.Style // its color (NewHoverView)
+	lines    []hoverLine
+	copy     string // what y copies
 }
 
 var (
@@ -130,27 +128,22 @@ func isMdPunct(r rune) bool {
 	return r < 0x80 && unicode.IsPunct(r) || strings.ContainsRune("$+<=>^`|~", r)
 }
 
-// codeCells syntax-highlights a fenced block, one cell slice per line. Without
-// highlight it leaves the lines uncolored (for what is only copied).
-func codeCells(lang string, lines []string, highlight bool) [][]HoverCell {
+// codeCells syntax-highlights a fenced block with code, one cell slice per
+// line. Without code it leaves the lines uncolored (for what is only copied).
+func codeCells(lang string, lines []string, code func(lang string, lines []string) [][]screen.Style) [][]HoverCell {
 	out := make([][]HoverCell, len(lines))
 	for i, l := range lines {
 		for _, r := range l {
 			out[i] = append(out[i], HoverCell{R: cells.VisibleRune(r), St: "", Link: ""})
 		}
 	}
-	var lx chroma.Lexer
-	if lang != "" && highlight {
-		lx = lexers.Get(lang)
-	}
-	if lx == nil {
+	if lang == "" || code == nil {
 		return out
 	}
-	colors := LexColors(chroma.Coalesce(lx), ChromaStyle, lines)
-	for i, lc := range colors {
+	for i, lc := range code(lang, lines) {
 		for j := range out[i] {
 			if j < len(lc) {
-				out[i][j].St = syntaxStyleOf(lc[j])
+				out[i][j].St = lc[j]
 			}
 		}
 	}
@@ -160,17 +153,16 @@ func codeCells(lang string, lines []string, highlight bool) [][]HoverCell {
 func isBlank(l hoverLine) bool { return !l.code && !l.rule && len(l.cells) == 0 }
 
 // parseHover converts hover markdown into logical lines: one per text line and
-// one per line of a fenced block, not yet wrapped. Wrapping needs the width of
-// the popup, which is the TUI's (wrapHover).
-func parseHover(text string) []hoverLine { return parseHoverLines(text, true) }
-
-func parseHoverLines(text string, highlight bool) []hoverLine {
+// one per line of a fenced block, not yet wrapped, its code colored with code
+// (nil: uncolored). Wrapping needs the width of the popup, which is the TUI's
+// (wrapHover).
+func parseHover(text string, code func(lang string, lines []string) [][]screen.Style) []hoverLine {
 	var out []hoverLine
 	var fence []string
 	fenceLang := ""
 	inFence := false
 	flush := func() {
-		cells := codeCells(fenceLang, fence, highlight)
+		cells := codeCells(fenceLang, fence, code)
 		for _, cs := range cells {
 			out = append(out, hoverLine{
 				cells: cs,
@@ -241,9 +233,10 @@ func parseHoverLines(text string, highlight bool) []hoverLine {
 // hoverSections splits a hover into its sections: a diagnostic section for
 // each of diags, the signature (the code the text begins with) and the doc
 // (the rest). A rule in the text is only a pause: the sections are already
-// apart, so it becomes a blank line. Without highlight the code is left
-// uncolored, which is enough to know the sections and to copy them.
-func hoverSections(text string, diags []HoverDiag, highlight bool) []hoverSection {
+// apart, so it becomes a blank line. The code is colored with code; without
+// it the code is left uncolored, which is enough to know the sections and to
+// copy them.
+func hoverSections(text string, diags []HoverDiag, code func(lang string, lines []string) [][]screen.Style) []hoverSection {
 	var out []hoverSection
 	for _, d := range diags {
 		var ls []hoverLine
@@ -268,9 +261,9 @@ func hoverSections(text string, diags []HoverDiag, highlight bool) []hoverSectio
 				last.cells = append(last.cells, c)
 			}
 		}
-		out = append(out, hoverSection{kind: HoverDiagnostic, sev: d.Severity, lines: ls, copy: msgText})
+		out = append(out, hoverSection{kind: HoverDiagnostic, sev: d.Severity, sevStyle: "", lines: ls, copy: msgText})
 	}
-	lines := parseHoverLines(text, highlight)
+	lines := parseHover(text, code)
 	for i := range lines {
 		if lines[i].rule {
 			lines[i] = hoverLine{
@@ -289,10 +282,11 @@ func hoverSections(text string, diags []HoverDiag, highlight bool) []hoverSectio
 		}
 		sig := trimBlankLines(lines[:j])
 		out = append(out, hoverSection{
-			kind:  HoverSignature,
-			lines: sig,
-			copy:  linesText(sig),
-			sev:   0,
+			kind:     HoverSignature,
+			lines:    sig,
+			copy:     linesText(sig),
+			sev:      0,
+			sevStyle: "",
 		})
 		lines = trimBlankLines(lines[j:])
 	}
@@ -305,10 +299,11 @@ func hoverSections(text string, diags []HoverDiag, highlight bool) []hoverSectio
 			doc = append(doc, l)
 		}
 		out = append(out, hoverSection{
-			kind:  HoverDoc,
-			lines: doc,
-			copy:  linesText(doc),
-			sev:   0,
+			kind:     HoverDoc,
+			lines:    doc,
+			copy:     linesText(doc),
+			sev:      0,
+			sevStyle: "",
 		})
 	}
 	return out
@@ -316,7 +311,7 @@ func hoverSections(text string, diags []HoverDiag, highlight bool) []hoverSectio
 
 // HoverKinds is what sections a hover has, in order (cheap: no highlighting).
 func HoverKinds(text string, diags []HoverDiag) []HoverKind {
-	secs := hoverSections(text, diags, false)
+	secs := hoverSections(text, diags, nil)
 	out := make([]HoverKind, len(secs))
 	for i, s := range secs {
 		out[i] = s.kind
@@ -327,7 +322,7 @@ func HoverKinds(text string, diags []HoverDiag) []HoverKind {
 // HoverSectionText is what copying section i of a hover gives: the
 // diagnostic's message, the signature's code, or the doc as plain text.
 func HoverSectionText(text string, diags []HoverDiag, i int) string {
-	secs := hoverSections(text, diags, false)
+	secs := hoverSections(text, diags, nil)
 	if i < 0 || i >= len(secs) {
 		return ""
 	}

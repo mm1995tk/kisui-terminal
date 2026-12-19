@@ -10,13 +10,6 @@ import (
 // hoverDelay is how long the pointer must rest on a word before its hover shows.
 const hoverDelay = 500 * time.Millisecond
 
-// ScreenPt is a screen cell.
-type ScreenPt struct{ X, Y int }
-
-// WordSpan is the word under the pointer: columns [start, end) of one row. The
-// zero value is no word.
-type WordSpan struct{ Row, Start, End int }
-
 // MouseHover says which pointer position a hover reply belongs to.
 type MouseHover struct {
 	Tab  *Tab
@@ -74,6 +67,3 @@ func (a *Core) PopupAnchorPos(t *Tab) buffer.Pos {
 	}
 	return t.Buf.Cur
 }
-
-// NewWordSpan is the word of line row from column start up to end.
-func NewWordSpan(row, start, end int) WordSpan { return WordSpan{Row: row, Start: start, End: end} }

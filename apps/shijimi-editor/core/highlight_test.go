@@ -169,20 +169,16 @@ func TestGoCommentHasTheCommentColorEverywhere(t *testing.T) {
 	}, "//foo")
 
 	var hover []string
-	for _, l := range parseHover("```go\ntype T struct {\n\tX int //foo\n}\n```") {
-		if !l.code {
-			continue
-		}
-		var text []rune
-		for _, c := range l.cells {
-			text = append(text, c.R)
-		}
-		hover = append(hover, string(text))
-		if i := strings.Index(string(text), "//foo"); i >= 0 {
-			if st := l.cells[len([]rune(string(text)[:i]))].St; st != com {
-				t.Errorf("a code block of hover: //foo has style %q, want %q", st, com)
+	v := NewHoverView("```go\ntype T struct {\n\tX int //foo\n}\n```", nil, 80, 20, false)
+	for _, l := range v.Overlay(0, -1, -1).Lines {
+		var text string
+		for _, sp := range l.Spans {
+			if strings.Contains(sp.Text, "//foo") && sp.Style != com {
+				t.Errorf("a code block of hover: //foo has style %q, want %q", sp.Style, com)
 			}
+			text += sp.Text
 		}
+		hover = append(hover, text)
 	}
 	if !strings.Contains(strings.Join(hover, "\n"), "//foo") {
 		t.Errorf("hover code = %q", hover)

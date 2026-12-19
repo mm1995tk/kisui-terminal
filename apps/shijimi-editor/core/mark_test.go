@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/shijimi-editor/core/ctl"
+	"github.com/mm1995tk/shijimi-editor/core/internal/agent"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
@@ -104,8 +105,8 @@ func TestMarkRefusesWhatIsNotThere(t *testing.T) {
 	if r := markCall(t, a, "nope", "", "", ""); r.OK {
 		t.Errorf("unknown op: %+v", r)
 	}
-	if len(a.markList().list) != 0 {
-		t.Errorf("marks = %v", a.markList().list)
+	if len(a.markList().List()) != 0 {
+		t.Errorf("marks = %v", a.markList().List())
 	}
 }
 
@@ -114,7 +115,7 @@ func TestMarkRefusesWhatIsNotThere(t *testing.T) {
 func TestMarksAreKeptForTheFolder(t *testing.T) {
 	a, fa, _ := tourApp(t)
 	markCall(t, a, "add", fa, "3", "kept")
-	file, _ := marksFile(a.build().Config, a.Root)
+	file, _ := agent.MarksFile(a.build().Config, a.Root)
 	if !strings.HasPrefix(file, os.Getenv("XDG_STATE_HOME")) {
 		t.Fatalf("marks file %s is not in the state directory", file)
 	}
@@ -125,7 +126,7 @@ func TestMarksAreKeptForTheFolder(t *testing.T) {
 		t.Error("something was written in the folder")
 	}
 	b, _ := newTestCore(t, a.Root, "", 100, 30)
-	if got := b.markList().list; len(got) != 1 || got[0].Path != fa || got[0].Line != 2 || got[0].Note != "kept" || got[0].Text != "line 3" {
+	if got := b.markList().List(); len(got) != 1 || got[0].Path != fa || got[0].Line != 2 || got[0].Note != "kept" || got[0].Text != "line 3" {
 		t.Errorf("read back = %+v", got)
 	}
 	markCall(t, b, "clear", "", "", "")
@@ -147,9 +148,9 @@ func TestMarksOfTwoEditorsOfOneFolder(t *testing.T) {
 	}
 	markCall(t, a, "add", fa, "5", "a again")
 	markCall(t, b, "clear", fb, "", "")
-	file, _ := marksFile(a.build().Config, a.Root)
+	file, _ := agent.MarksFile(a.build().Config, a.Root)
 	var notes []string
-	for _, m := range readMarksFile(file) {
+	for _, m := range agent.ReadMarksFile(file) {
 		notes = append(notes, m.Note)
 	}
 	if got := strings.Join(notes, ","); got != "from a,a again" {
@@ -165,8 +166,8 @@ func TestMarkOnTheLineOfAnotherEditorsMark(t *testing.T) {
 	b.markList() // read before a puts any mark
 	markCall(t, a, "add", fa, "3", "from a")
 	markCall(t, b, "add", fa, "3", "from b")
-	file, _ := marksFile(a.build().Config, a.Root)
-	if got := readMarksFile(file); len(got) != 1 || got[0].Note != "from b" {
+	file, _ := agent.MarksFile(a.build().Config, a.Root)
+	if got := agent.ReadMarksFile(file); len(got) != 1 || got[0].Note != "from b" {
 		t.Fatalf("file after the same line = %v", got)
 	}
 }
@@ -179,8 +180,8 @@ func TestMarkClearOfMarksOfAnotherEditor(t *testing.T) {
 	b.markList() // read before a puts any mark
 	markCall(t, a, "add", fa, "3", "from a")
 	markCall(t, b, "clear", "", "", "")
-	file, _ := marksFile(a.build().Config, a.Root)
-	if got := readMarksFile(file); len(got) != 0 {
+	file, _ := agent.MarksFile(a.build().Config, a.Root)
+	if got := agent.ReadMarksFile(file); len(got) != 0 {
 		t.Errorf("file = %v", got)
 	}
 }
@@ -192,23 +193,23 @@ func TestMarkMovedByAnotherEditorIsRemoved(t *testing.T) {
 	markCall(t, a, "add", fa, "3", "look")
 	b, _ := newTestCore(t, a.Root, "", 100, 30)
 	b.markList() // read before a moves it
-	file, _ := marksFile(a.build().Config, a.Root)
+	file, _ := agent.MarksFile(a.build().Config, a.Root)
 	a.OpenFile(fa)
 	ta := a.CurText()
 	ta.Buf.SetCursor(0, 0, false)
 	ta.Buf.Insert("new\n")
 	runMarkWrites(t, a, a.ExecCommand("wa")) // the mark moves to line 4 in the file
-	if got := readMarksFile(file); len(got) != 1 || got[0].Line != 3 {
+	if got := agent.ReadMarksFile(file); len(got) != 1 || got[0].Line != 3 {
 		t.Fatalf("file after the save = %v", got)
 	}
 	b.OpenFile(fa)
 	tb := b.CurText()
 	tb.Buf.SetCursor(3, 0, false)
 	runMarkWrites(t, b, b.removeMarkAtCursor())
-	if got := readMarksFile(file); len(got) != 0 {
+	if got := agent.ReadMarksFile(file); len(got) != 0 {
 		t.Errorf("file after b removed it = %v", got)
 	}
-	if got := b.markList().list; len(got) != 0 {
+	if got := b.markList().List(); len(got) != 0 {
 		t.Errorf("b = %v", got)
 	}
 }
@@ -218,7 +219,7 @@ func TestMarkMovedByAnotherEditorIsRemoved(t *testing.T) {
 func TestMarkWriteThatFailedIsWrittenNext(t *testing.T) {
 	a, fa, _ := tourApp(t)
 	markCall(t, a, "add", fa, "3", "first")
-	file, _ := marksFile(a.build().Config, a.Root)
+	file, _ := agent.MarksFile(a.build().Config, a.Root)
 	if err := os.Remove(file + ".lock"); err != nil {
 		t.Fatal(err)
 	}
@@ -250,17 +251,17 @@ func TestMarkWriteThatFailedIsWrittenNext(t *testing.T) {
 		t.Fatal(err)
 	}
 	markCall(t, a, "add", fa, "7", "third")
-	notes := func(list []LineMark) string {
+	notes := func(list []agent.LineMark) string {
 		var out []string
 		for _, m := range list {
 			out = append(out, m.Note)
 		}
 		return strings.Join(out, ",")
 	}
-	if got := notes(readMarksFile(file)); got != "first,second,third" {
+	if got := notes(agent.ReadMarksFile(file)); got != "first,second,third" {
 		t.Errorf("file = %s", got)
 	}
-	if got := notes(a.markList().list); got != "first,second,third" {
+	if got := notes(a.markList().List()); got != "first,second,third" {
 		t.Errorf("editor = %s", got)
 	}
 }
@@ -297,8 +298,8 @@ func TestMarkWriteEndsOutOfOrder(t *testing.T) {
 	}, Reply: ch}))
 	a.Update(second)
 	a.Update(first)
-	if n := len(a.markList().list); n != 2 {
-		t.Errorf("marks = %v", a.markList().list)
+	if n := len(a.markList().List()); n != 2 {
+		t.Errorf("marks = %v", a.markList().List())
 	}
 }
 
@@ -325,9 +326,9 @@ func TestMarkWritesKeepTheirOrder(t *testing.T) {
 	}, Reply: ch})
 	runMarkWrites(t, a, clear) // the later one runs first and writes both
 	runMarkWrites(t, a, add)
-	file, _ := marksFile(a.build().Config, a.Root)
-	if _, err := os.Stat(file); !os.IsNotExist(err) || len(a.markList().list) != 0 {
-		t.Errorf("the mark came back: %v %v", err, a.markList().list)
+	file, _ := agent.MarksFile(a.build().Config, a.Root)
+	if _, err := os.Stat(file); !os.IsNotExist(err) || len(a.markList().List()) != 0 {
+		t.Errorf("the mark came back: %v %v", err, a.markList().List())
 	}
 }
 
@@ -350,64 +351,13 @@ func TestMarkAddKeepsItsLines(t *testing.T) {
 	ls := a.CurText().Buf.Lines
 	ls[2], ls[3] = ls[3], ls[2] // the lines swap in place before the write
 	runMarkWrites(t, a, effs)
-	file, _ := marksFile(a.build().Config, a.Root)
+	file, _ := agent.MarksFile(a.build().Config, a.Root)
 	var notes []string
-	for _, m := range readMarksFile(file) {
+	for _, m := range agent.ReadMarksFile(file) {
 		notes = append(notes, m.Note)
 	}
 	if got := strings.Join(notes, ","); got != "new,four" {
 		t.Errorf("file = %s", got)
-	}
-}
-
-// A file that got shorter between the check of the line and the read the
-// mark is made from refuses the mark.
-func TestNewMarkOnAFileThatGotShorter(t *testing.T) {
-	a, fa, _ := tourApp(t)
-	if _, m := a.newMark(Pointer{
-		Path:   fa,
-		Start:  5,
-		End:    0,
-		Text:   "",
-		Title:  msg.Msg{Key: "", Args: nil},
-		Hint:   msg.Msg{Key: "", Args: nil},
-		Lit:    false,
-		Bubble: false,
-		Bare:   false,
-	}, [][]rune{[]rune("a"), []rune("b")}, "x"); m.Key != "ctl.point.outside" {
-		t.Errorf("answer = %v", m)
-	}
-}
-
-func TestPlaceMarkFollowsTheText(t *testing.T) {
-	lines := func(s ...string) [][]rune {
-		var out [][]rune
-		for _, l := range s {
-			out = append(out, []rune(l))
-		}
-		return out
-	}
-	m := LineMark{
-		Line: 2,
-		Text: "c",
-		ID:   "",
-		Path: "",
-		Note: "",
-	}
-	for _, c := range []struct {
-		lines [][]rune
-		want  int
-	}{
-		{lines: lines("a", "b", "c", "d"), want: 2},           // still there
-		{lines: lines("x", "a", "b", "c", "d"), want: 3},      // moved down
-		{lines: lines("b", "c", "d"), want: 1},                // moved up
-		{lines: lines("c", "a", "b", "z", "y", "c"), want: 0}, // the nearer of two
-		{lines: lines("a", "b", "z", "d"), want: 2},           // gone: its own line
-		{lines: lines("a"), want: 0},                          // gone and past the end
-	} {
-		if got := placeMark(m, c.lines); got != c.want {
-			t.Errorf("%q: %d, want %d", c.lines, got, c.want)
-		}
 	}
 }
 
@@ -451,7 +401,7 @@ func TestMarkRowsOfThePlainEditor(t *testing.T) {
 	}
 	effs := a.saveTab(tb)
 	runMarkWrites(t, a, effs)
-	if m := a.markList().list[0]; m.Line != 3 {
+	if m := a.markList().List()[0]; m.Line != 3 {
 		t.Errorf("saved line = %d", m.Line)
 	}
 }
@@ -459,17 +409,6 @@ func TestMarkRowsOfThePlainEditor(t *testing.T) {
 // The note rows count in the scroll: the last line can still reach the
 // bottom row, and the cursor stays above the margin.
 func TestMarkRowsInTheScroll(t *testing.T) {
-	notes := map[int]string{97: "x", 99: "y"}
-	if got := maxScrollNotes(100, 10, notes); got != 92 {
-		t.Errorf("max scroll = %d, want 92", got)
-	}
-	if got := maxScrollNotes(100, 10, nil); got != 90 {
-		t.Errorf("max scroll without notes = %d", got)
-	}
-	if got := maxScrollNotes(1, 1, map[int]string{0: "x"}); got != 0 {
-		t.Errorf("max scroll of one line = %d", got)
-	}
-
 	a, fa, _ := tourApp(t)
 	for _, l := range []string{"10", "11", "12", "13"} {
 		markCall(t, a, "add", fa, l, "n"+l)
@@ -745,12 +684,16 @@ func TestMarksAreNotInSingleFileMode(t *testing.T) {
 // keptLine is the line (1-based) of the first mark in the marks file of a.
 func keptLine(t *testing.T, a *Core) int {
 	t.Helper()
-	file, _ := marksFile(a.build().Config, a.Root)
+	file, _ := agent.MarksFile(a.build().Config, a.Root)
 	data, err := os.ReadFile(file)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var in marksJSON
+	var in struct {
+		Marks []struct {
+			Line int `json:"line"`
+		} `json:"marks"`
+	}
 	if err := json.Unmarshal(data, &in); err != nil || len(in.Marks) == 0 {
 		t.Fatalf("marks file %s: %v", data, err)
 	}

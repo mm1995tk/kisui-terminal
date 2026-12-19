@@ -2,6 +2,7 @@ package core
 
 import (
 	"github.com/mm1995tk/shijimi-editor/core/ctl"
+	"github.com/mm1995tk/shijimi-editor/core/internal/agent"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
@@ -10,14 +11,11 @@ import (
 // with n and p. Each stop is shown as a pointing (point.go) whose lines stay
 // lit until the next stop, with the heading "Tour 2/5" and the keys on the
 // bubble, and the status line says "TOUR 2/5" while the tour lasts, also
-// when the bubble is closed.
+// when the bubble is closed. The tour itself is agent's (core/internal/agent);
+// here are its handler and its keys.
 
 // Tour is the tour being shown.
-type Tour struct {
-	Stops []Pointer // the places, as the agent sent them (path, lines and text)
-	At    int       // the stop shown now, 0-based
-	seq   int       // pointSeq of the pointing that shows the stop; another pointing has come since when it differs
-}
+type Tour = agent.Tour
 
 // ctlTour handles "tour" of the control socket: shj tour <file.json>. Every
 // stop is checked (pointTarget) before anything changes; a stop that cannot be
@@ -32,7 +30,7 @@ func (a *Core) ctlTour(r ctl.Request) (CtlResponse, []Effect) {
 		bad := func(m msg.Msg) (CtlResponse, []Effect) {
 			return CtlResponse{Error: msg.Cat(msg.T("ctl.tour.stop", i+1), m), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
 		}
-		p, m := pointerOf(s.Path, s.Line, s.Text)
+		p, m := agent.PointerOf(s.Path, s.Line, s.Text)
 		if !m.IsZero() {
 			return bad(m)
 		}
@@ -42,8 +40,7 @@ func (a *Core) ctlTour(r ctl.Request) (CtlResponse, []Effect) {
 		stops = append(stops, p)
 	}
 	prev := a.Tour
-	tour := Tour{Stops: stops, At: 0, seq: 0}
-	a.Tour = &tour
+	a.Tour = agent.NewTour(stops)
 	if m, effs := a.tourShow(0); !m.IsZero() {
 		a.Tour = prev
 		return CtlResponse{Error: msg.Cat(msg.T("ctl.tour.stop", 1), m), OK: false, Message: msg.Msg{Key: "", Args: nil}}, effs
@@ -56,29 +53,11 @@ func (a *Core) ctlTour(r ctl.Request) (CtlResponse, []Effect) {
 // away, lost the lines or cannot be read); the tour then stays at the stop it
 // was at.
 func (a *Core) tourShow(i int) (msg.Msg, []Effect) {
-	tr := a.Tour
-	p := tr.Stops[i]
-	p.Title = msg.T("tour.title", i+1, len(tr.Stops))
-	p.Hint = tourHint(i, len(tr.Stops))
-	p.Bare = true // without text too, the bubble shows where the tour is and its keys
-	if m, effs := a.pointAt(p, 0); !m.IsZero() {
+	if m, effs := a.pointAt(a.Tour.Stop(i), 0); !m.IsZero() {
 		return m, effs
 	}
-	tr.At, tr.seq = i, a.Point.seq
+	a.Tour.Shown(i, a.Point.Seq())
 	return msg.Msg{Key: "", Args: nil}, nil
-}
-
-// tourHint is the keys on the bubble of stop i of n: no "p prev" on the first
-// and no "n next" on the last.
-func tourHint(i, n int) msg.Msg {
-	parts := []any{" "}
-	if i < n-1 {
-		parts = append(parts, msg.T("tour.key.next"), "  ")
-	}
-	if i > 0 {
-		parts = append(parts, msg.T("tour.key.prev"), "  ")
-	}
-	return msg.Cat(append(parts, msg.T("tour.key.end"), " ")...)
 }
 
 // tourStep moves the tour d stops (1 = next, -1 = previous). Past the last
@@ -105,9 +84,7 @@ func (a *Core) endTour() {
 	if a.Tour == nil {
 		return
 	}
-	if a.Point.cur != nil && a.Point.seq == a.Tour.seq {
-		a.Point.cur = nil
-	}
+	a.Point.Drop(a.Tour.Seq())
 	a.Tour = nil
 }
 
@@ -122,15 +99,12 @@ func (a *Core) tourHasKeys() bool {
 // TourStatus is what the status line shows of the tour ("TOUR 2/5"), or
 // nothing when there is no tour.
 func (a *Core) TourStatus() msg.Msg {
-	if a.Tour == nil {
-		return msg.Msg{Key: "", Args: nil}
-	}
-	return msg.T("tour.status", a.Tour.At+1, len(a.Tour.Stops))
+	return a.Tour.Status()
 }
 
 // tourTable is the table of the tour, while it has the keys (tourHasKeys).
 func tourTable() areaTable {
-	last := func(a *Core) bool { return a.Tour.At == len(a.Tour.Stops)-1 }
+	last := func(a *Core) bool { return a.Tour.Last() }
 	return areaTable{title: "areakey.tour.title", rows: []keyNode{
 		{
 			key:   "n",

@@ -13,6 +13,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/lsp"
+	"github.com/mm1995tk/shijimi-editor/core/internal/lspui"
 	"github.com/mm1995tk/shijimi-editor/core/internal/regular"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
@@ -661,46 +662,10 @@ func (c *CompletionPopup) filter() {
 	b := c.Tab.Buf
 	prefix := ""
 	if c.start.Row == b.Cur.Row && c.start.Col <= b.Cur.Col {
-		prefix = strings.ToLower(string(b.Lines[b.Cur.Row][c.start.Col:b.Cur.Col]))
+		prefix = string(b.Lines[b.Cur.Row][c.start.Col:b.Cur.Col])
 	}
-	c.Items = c.Items[:0]
-	for _, it := range c.All {
-		key := it.FilterText
-		if key == "" {
-			key = it.Label
-		}
-		if strings.HasPrefix(strings.ToLower(key), prefix) || (prefix != "" && strings.Contains(strings.ToLower(key), prefix)) {
-			c.Items = append(c.Items, it)
-		}
-	}
-	isPrefix := func(it lsp.CompletionItem) bool {
-		key := it.FilterText
-		if key == "" {
-			key = it.Label
-		}
-		return strings.HasPrefix(strings.ToLower(key), prefix)
-	}
-	sort.SliceStable(c.Items, func(i, j int) bool {
-		if pi, pj := isPrefix(c.Items[i]), isPrefix(c.Items[j]); pi != pj {
-			return pi
-		}
-		ki, kj := c.Items[i].SortText, c.Items[j].SortText
-		if ki == "" {
-			ki = c.Items[i].Label
-		}
-		if kj == "" {
-			kj = c.Items[j].Label
-		}
-		return ki < kj
-	})
+	c.Items = lspui.FilterCompletions(c.Items, c.All, prefix)
 	c.Sel = Clamp(c.Sel, 0, max(0, len(c.Items)-1))
-}
-
-// leftCompletionWord reports whether the cursor of b has left the word a
-// completion was asked for at start: it is before start or on another line. A
-// popup is only shown, kept and accepted while it has not.
-func leftCompletionWord(b *buffer.Buffer, start buffer.Pos) bool {
-	return b.Cur.Less(start) || b.Cur.Row != start.Row
 }
 
 // completionApplies reports whether the completion popup is open and can be
@@ -709,7 +674,7 @@ func leftCompletionWord(b *buffer.Buffer, start buffer.Pos) bool {
 // moved the cursor away; such a popup is not drawn, and goes at the next key.
 func (a *Core) completionApplies() bool {
 	c := a.Comp
-	return c != nil && a.CurText() == c.Tab && !leftCompletionWord(c.Tab.Buf, c.start)
+	return c != nil && a.CurText() == c.Tab && !lspui.LeftCompletionWord(c.Tab.Buf, c.start)
 }
 
 func (a *Core) acceptCompletion() {
@@ -767,47 +732,12 @@ func wordStart(b *buffer.Buffer) buffer.Pos {
 
 func isIdent(r rune) bool { return r == '_' || unicode.IsLetter(r) || unicode.IsDigit(r) }
 
-var completionKinds = map[int]string{
-	1: "text", 2: "method", 3: "func", 4: "ctor", 5: "field", 6: "var", 7: "class", 8: "iface",
-	9: "module", 10: "prop", 12: "value", 13: "enum", 14: "keyword", 15: "snippet", 21: "const", 22: "struct", 25: "type",
-}
-
 // Overlay is the completion popup as a screen.Overlay: the candidates in view
 // (maxH of them at most, ten at most, scrolled so that the selected one shows)
 // with Active the selected one among them, anchored at the cursor. It changes
 // nothing. Drawing it as cells is drawCompletion's work.
 func (c *CompletionPopup) Overlay(maxH int) screen.Overlay {
-	n := min(len(c.Items), maxH, 10)
-	start := 0
-	if c.Sel >= n {
-		start = c.Sel - n + 1
-	}
-	at := ToScreenPos(c.Tab.Buf.Cur)
-	var items []screen.Item
-	for _, it := range c.Items[start : start+n] {
-		items = append(items, screen.Item{
-			Label:   msg.S(it.Label),
-			Detail:  msg.S(it.Detail),
-			Kind:    msg.S(completionKinds[it.Kind]),
-			Matched: nil,
-			Group:   false,
-		})
-	}
-	return screen.Overlay{
-		Kind:      screen.OverlayCompletion,
-		Pane:      c.Tab.Path(),
-		At:        &at,
-		Active:    c.Sel - start,
-		Title:     msg.Msg{Key: "", Args: nil},
-		Lines:     nil,
-		Items:     items,
-		Field:     nil,
-		View:      nil,
-		Hint:      msg.Msg{Key: "", Args: nil},
-		CopyLabel: msg.Msg{Key: "", Args: nil},
-		Images:    nil,
-		Compose:   nil,
-	}
+	return lspui.CompletionOverlay(c.Items, c.Sel, maxH, c.Tab.Path(), ToScreenPos(c.Tab.Buf.Cur))
 }
 
 func (a *Core) lspStatus() string {
@@ -860,7 +790,7 @@ func (a *Core) handleLSPReply(ev lspReply) []Effect {
 		if t == nil || t != in.Tab || a.Helix.Mode != ModeInsert || len(in.Items) == 0 {
 			return nil
 		}
-		if leftCompletionWord(t.Buf, in.Start) {
+		if lspui.LeftCompletionWord(t.Buf, in.Start) {
 			// The cursor left the word the request was made at (shj point moved it,
 			// for one): the popup would replace from there to the cursor.
 			return nil
@@ -919,7 +849,7 @@ func (a *Core) showHover(in HoverMsg) {
 		if strings.TrimSpace(in.Text) == "" && len(diags) == 0 {
 			return
 		}
-		a.Hover.show(in.Text, diags)
+		a.Hover.Show(in.Text, diags)
 		a.Hover.At, a.Hover.Word = &m.pos, m.word
 		return
 	}
@@ -931,7 +861,7 @@ func (a *Core) showHover(in HoverMsg) {
 	if strings.TrimSpace(in.Text) == "" && len(diags) == 0 {
 		a.Status.InfoText(msg.T("app.nohover"))
 	} else {
-		a.Hover.show(in.Text, diags)
+		a.Hover.Show(in.Text, diags)
 		a.Hover.At = nil
 	}
 }
