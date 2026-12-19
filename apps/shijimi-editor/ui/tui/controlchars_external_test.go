@@ -9,6 +9,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/draw"
 )
 
 // bad is text from a language server, gh or an agent with control
@@ -110,7 +111,7 @@ func TestControlCharsFromOtherProgramsAreDrawnVisibly(t *testing.T) {
 		"hover":        drawHover(withHint(core.NewHoverView(bad, nil, 40, 10, false).Overlay(0, 0, -1), bad), nil, false),
 		"signature":    drawSignature(ov, 80),
 		"point bubble": drawPointBubble(ov, 40),
-		"completion": drawCompletion(screen.Overlay{
+		"completion": draw.Completion(screen.Overlay{
 			Items:     []screen.Item{item},
 			Kind:      "",
 			Pane:      "",
@@ -125,8 +126,8 @@ func TestControlCharsFromOtherProgramsAreDrawnVisibly(t *testing.T) {
 			Images:    nil,
 			Compose:   nil,
 		}),
-		"palette item": {renderItem(item, 80, false)},
-		"trust": drawTrust(screen.Overlay{
+		"palette item": {draw.RenderItem(item, 80, false)},
+		"trust": draw.Trust(screen.Overlay{
 			Title:     msg.S(bad),
 			Hint:      msg.S(bad),
 			Lines:     []screen.Line{line},
@@ -157,8 +158,8 @@ func TestControlCharsFromOtherProgramsAreDrawnVisibly(t *testing.T) {
 			CopyLabel: msg.Msg{Key: "", Args: nil},
 			Images:    nil,
 		}, nil),
-		"compare bar": {drawCompareBar(bad, pr, core.RightWork, 300)},
-		"changes error": drawChanges(core.ChangesList{
+		"compare bar": {draw.CompareBar(bad, pr, core.RightWork, 300)},
+		"changes error": draw.Changes(core.ChangesList{
 			Err:     msg.S(bad),
 			Files:   0,
 			PR:      false,
@@ -169,7 +170,7 @@ func TestControlCharsFromOtherProgramsAreDrawnVisibly(t *testing.T) {
 			Loading: false,
 			Rows:    nil,
 		}, 60, 2, false, false),
-		"diagnostic": drawTextPane(screen.Pane{Kind: screen.KindText, Viewport: screen.Viewport{
+		"diagnostic": draw.TextPane(screen.Pane{Kind: screen.KindText, Viewport: screen.Viewport{
 			Rows:  1,
 			Cols:  60,
 			Top:   0,

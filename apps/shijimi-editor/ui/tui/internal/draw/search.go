@@ -1,4 +1,4 @@
-package tui
+package draw
 
 import (
 	"fmt"
@@ -9,6 +9,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/cells"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/theme"
 )
 
 // styledRunes renders rs[from:] in exactly w cells. colors gives per-rune
@@ -20,7 +21,7 @@ func styledRunes(rs []rune, colors []string, from, w int, bg, fg string, spans [
 	used := 0
 	flush := func() {
 		if run.Len() > 0 {
-			sb.WriteString(bgfg(cur.bg, cur.fg).Render(run.String()))
+			sb.WriteString(theme.BgFg(cur.bg, cur.fg).Render(run.String()))
 			run.Reset()
 		}
 	}
@@ -40,7 +41,7 @@ func styledRunes(rs []rune, colors []string, from, w int, bg, fg string, spans [
 		}
 		for _, sp := range spans {
 			if i >= sp[0] && i < sp[1] {
-				lb = cMatch
+				lb = theme.CMatch
 			}
 		}
 		l := look{fg: lf, bg: lb}
@@ -53,7 +54,7 @@ func styledRunes(rs []rune, colors []string, from, w int, bg, fg string, spans [
 	}
 	flush()
 	if used < w {
-		sb.WriteString(bgfg(bg, fg).Render(strings.Repeat(" ", w-used)))
+		sb.WriteString(theme.BgFg(bg, fg).Render(strings.Repeat(" ", w-used)))
 	}
 	return sb.String()
 }
@@ -61,11 +62,11 @@ func styledRunes(rs []rune, colors []string, from, w int, bg, fg string, spans [
 func statusLine(s *core.SearchPanel) string {
 	switch {
 	case s.Res.Err != nil:
-		return bgfg(cPaletteBg, cError).Render(" " + core.FirstLine(s.Res.Err.Error()))
+		return theme.BgFg(theme.CPaletteBg, theme.CError).Render(" " + core.FirstLine(s.Res.Err.Error()))
 	case s.In[core.FQuery].Value() == "":
-		return stPaletteDim.Render(i18n.T("search.needquery"))
+		return theme.StPaletteDim.Render(i18n.T("search.needquery"))
 	case s.Busy:
-		return stPaletteDim.Render(i18n.T("search.searching"))
+		return theme.StPaletteDim.Render(i18n.T("search.searching"))
 	}
 	more := ""
 	if s.Res.Truncated {
@@ -75,7 +76,7 @@ func statusLine(s *core.SearchPanel) string {
 	if target, skipped := s.Counts(); s.In[core.FRepl].Value() != "" || skipped > 0 {
 		out += fmt.Sprintf(i18n.T("search.replacetargets"), target, skipped)
 	}
-	return stPalette.Render(out)
+	return theme.StPalette.Render(out)
 }
 
 // togglesLine is the toggles of the search window, each after the key that
@@ -85,17 +86,17 @@ func togglesLine(s *core.SearchPanel) string {
 	on := []bool{s.CaseSens, s.Word, s.Regex, s.KeepCase}
 	names := []string{i18n.T("search.opt.case"), i18n.T("search.opt.word"), i18n.T("search.opt.regex"), i18n.T("search.opt.preserve")}
 	var out strings.Builder
-	out.WriteString(stPalette.Render(" "))
+	out.WriteString(theme.StPalette.Render(" "))
 	for i, name := range names {
 		if i > 0 {
-			out.WriteString(stPalette.Render("  "))
+			out.WriteString(theme.StPalette.Render("  "))
 		}
-		look := stPaletteDim
+		look := theme.StPaletteDim
 		if on[i] {
-			look = stPaletteSel
+			look = theme.StPaletteSel
 		}
-		out.WriteString(stPaletteHi.Render(core.KeyName(keys[i])))
-		out.WriteString(stPalette.Render(" "))
+		out.WriteString(theme.StPaletteHi.Render(core.KeyName(keys[i])))
+		out.WriteString(theme.StPalette.Render(" "))
 		out.WriteString(look.Render(name))
 	}
 	return out.String()
@@ -104,19 +105,19 @@ func togglesLine(s *core.SearchPanel) string {
 // fieldBox draws input field i as a three-row box whose top edge carries the
 // label. The focused field gets a bold border in the strong colour.
 func fieldBox(s *core.SearchPanel, i, w int) [3]string {
-	bd := bgfg(cPaletteBg, cBorder)
+	bd := theme.BgFg(theme.CPaletteBg, theme.CBorder)
 	if i == s.Field {
-		bd = bgfg(cPaletteBg, core.CurTheme.Strong).Bold(true)
+		bd = theme.BgFg(theme.CPaletteBg, core.CurTheme.Strong).Bold(true)
 	}
-	title := " " + tr(core.SearchLabels()[i]) + " "
+	title := " " + i18n.Text(core.SearchLabels()[i]) + " "
 	// The width of the input is set in fit.
-	body := viewField(&s.In[i], inputStyleOn(cPaletteBg))
+	body := ViewField(&s.In[i], InputStyleOn(theme.CPaletteBg))
 	if s.In[i].Value() == "" {
 		body = searchPlaceholder(s, i)
 	}
 	return [3]string{
 		bd.Render("┌─" + title + strings.Repeat("─", max(0, w-3-ansi.StringWidth(title))) + "┐"),
-		bd.Render("│") + stPalette.Render(" ") + fitStyled(body, w-4, stPalette) + stPalette.Render(" ") + bd.Render("│"),
+		bd.Render("│") + theme.StPalette.Render(" ") + theme.FitStyled(body, w-4, theme.StPalette) + theme.StPalette.Render(" ") + bd.Render("│"),
 		bd.Render("└" + strings.Repeat("─", max(0, w-2)) + "┘"),
 	}
 }
@@ -127,18 +128,18 @@ func matchedRows(s *core.SearchPanel, rel func(string) string, w, h int) []strin
 		out = append(out, matchedRow(rel, s.Res.Hits[i], w, i == s.Cursor))
 	}
 	if len(s.Res.Hits) == 0 && s.In[core.FQuery].Value() != "" && !s.Busy && s.Res.Err == nil {
-		out = append(out, stPaletteDim.Render(cells.Fit(i18n.T("search.nolines"), w)))
+		out = append(out, theme.StPaletteDim.Render(cells.Fit(i18n.T("search.nolines"), w)))
 	}
 	for len(out) < h {
-		out = append(out, stPalette.Render(cells.Fit("", w)))
+		out = append(out, theme.StPalette.Render(cells.Fit("", w)))
 	}
 	return out
 }
 
 func matchedRow(rel func(string) string, h *core.SearchHit, w int, selected bool) string {
-	bg, fg, dim := cPaletteBg, cEditorFg, cLineNo
+	bg, fg, dim := theme.CPaletteBg, theme.CEditorFg, theme.CLineNo
 	if selected {
-		bg, fg, dim = cListSel, core.CurTheme.Strong, core.CurTheme.SubSel
+		bg, fg, dim = theme.CListSel, core.CurTheme.Strong, core.CurTheme.SubSel
 	}
 	marker := "  "
 	switch {
@@ -161,19 +162,19 @@ func matchedRow(rel func(string) string, h *core.SearchHit, w int, selected bool
 		lead = min(lead, h.Spans[0][0])
 	}
 	avail := max(1, w-ansi.StringWidth(prefix))
-	return bgfg(bg, dim).Render(prefix) + styledRunes(rs, nil, core.FirstColumn(h.Spans, lead, avail), avail, bg, fg, h.Spans)
+	return theme.BgFg(bg, dim).Render(prefix) + styledRunes(rs, nil, core.FirstColumn(h.Spans, lead, avail), avail, bg, fg, h.Spans)
 }
 
 func viewRows(s *core.SearchPanel, rel func(string) string, w, h int) []string {
-	blank := stPalette.Render(cells.Fit("", w))
+	blank := theme.StPalette.Render(cells.Fit("", w))
 	var out []string
 	if hit := s.Cur(); hit != nil && h > 0 {
 		v := s.View // loaded in fit
-		out = append(out, bgfg(cPaletteBg, core.CurTheme.Heading).Bold(true).Render(cells.Fit(fmt.Sprintf(" %s:%d", cells.Visible(rel(hit.Path)), hit.Row+1), w)), blank)
+		out = append(out, theme.BgFg(theme.CPaletteBg, core.CurTheme.Heading).Bold(true).Render(cells.Fit(fmt.Sprintf(" %s:%d", cells.Visible(rel(hit.Path)), hit.Row+1), w)), blank)
 
 		nd := max(3, core.Digits(len(v.Lines)))
 		cw := max(1, w-nd-3)
-		gutter := bgfg(cPaletteBg, cLineNo)
+		gutter := theme.BgFg(theme.CPaletteBg, theme.CLineNo)
 		xoff := core.FirstColumn(hit.Spans, 0, cw)
 		diff := s.In[core.FRepl].Value() != "" && hit.New != hit.Line
 		budget := max(1, h-2)
@@ -192,11 +193,11 @@ func viewRows(s *core.SearchPanel, rel func(string) string, w, h int) []string {
 			if r == hit.Row {
 				spans = hit.Spans
 			}
-			out = append(out, gutter.Render(fmt.Sprintf("%*d │ ", nd, r+1))+styledRunes(v.Lines[r], colors, xoff, cw, cPaletteBg, cEditorFg, spans))
+			out = append(out, gutter.Render(fmt.Sprintf("%*d │ ", nd, r+1))+styledRunes(v.Lines[r], colors, xoff, cw, theme.CPaletteBg, theme.CEditorFg, spans))
 			if r == hit.Row && diff {
 				out = append(out,
-					gutter.Render(fmt.Sprintf("%*s - ", nd, ""))+styledRunes([]rune(hit.Line), nil, xoff, cw, cDelBg, cEditorFg, nil),
-					gutter.Render(fmt.Sprintf("%*s + ", nd, ""))+styledRunes([]rune(hit.New), nil, xoff, cw, cAddBg, cEditorFg, nil))
+					gutter.Render(fmt.Sprintf("%*s - ", nd, ""))+styledRunes([]rune(hit.Line), nil, xoff, cw, theme.CDelBg, theme.CEditorFg, nil),
+					gutter.Render(fmt.Sprintf("%*s + ", nd, ""))+styledRunes([]rune(hit.New), nil, xoff, cw, theme.CAddBg, theme.CEditorFg, nil))
 			}
 		}
 	}
@@ -209,18 +210,18 @@ func viewRows(s *core.SearchPanel, rel func(string) string, w, h int) []string {
 // searchPlaceholder draws the hint of an empty field with the cursor on its
 // first character, in the panel's colours.
 func searchPlaceholder(s *core.SearchPanel, i int) string {
-	rs := []rune(tr(core.SearchPlaceholders()[i]))
-	first := stPaletteDim.Render(string(rs[0]))
+	rs := []rune(i18n.Text(core.SearchPlaceholders()[i]))
+	first := theme.StPaletteDim.Render(string(rs[0]))
 	if s.In[i].Focused() {
-		first = bgfg(core.CurTheme.Cursor, core.CurTheme.CursorFg).Render(string(rs[0]))
+		first = theme.BgFg(core.CurTheme.Cursor, core.CurTheme.CursorFg).Render(string(rs[0]))
 	}
-	return first + stPaletteDim.Render(string(rs[1:]))
+	return first + theme.StPaletteDim.Render(string(rs[1:]))
 }
 
-// searchKeysLine is the foot of the search window: the keys usable now, as
+// SearchKeysLine is the foot of the search window: the keys usable now, as
 // "Key label" in the order of the table, in w cells. The keys that come after
 // the first one that does not fit are left out, so a key is never cut.
-func searchKeysLine(items []core.KeyItem, w int) string {
+func SearchKeysLine(items []core.KeyItem, w int) string {
 	var sb strings.Builder
 	used := 0
 	for _, it := range items {
@@ -233,21 +234,21 @@ func searchKeysLine(items []core.KeyItem, w int) string {
 		if used+gap+cell > w {
 			break
 		}
-		sb.WriteString(stPalette.Render(strings.Repeat(" ", gap)))
-		sb.WriteString(stPaletteHi.Render(key))
-		sb.WriteString(stPaletteDim.Render(" " + label))
+		sb.WriteString(theme.StPalette.Render(strings.Repeat(" ", gap)))
+		sb.WriteString(theme.StPaletteHi.Render(key))
+		sb.WriteString(theme.StPaletteDim.Render(" " + label))
 		used += gap + cell
 	}
-	return fitStyled(sb.String(), w, stPalette)
+	return theme.FitStyled(sb.String(), w, theme.StPalette)
 }
 
-// drawSearch draws the window that g places, as a box of cells. The window
+// Search draws the window that g places, as a box of cells. The window
 // fills the screen except for a one-cell margin on every side. keys is what
 // its foot lists (SearchKeys), and rel names a path as the editor shows it.
-func drawSearch(s *core.SearchPanel, keys []core.KeyItem, g core.SearchGeom, rel func(string) string) (box []string) {
+func Search(s *core.SearchPanel, keys []core.KeyItem, g core.SearchGeom, rel func(string) string) (box []string) {
 	pw, inner, lw, rw := g.Pw, g.Inner, g.Lw, g.Rw
 
-	bs := func(t string) string { return stPaletteBox.Render(t) }
+	bs := func(t string) string { return theme.StPaletteBox.Render(t) }
 	line := func(content string) string { return bs("│") + content + bs("│") }
 
 	title := i18n.T("search.title")
@@ -255,16 +256,16 @@ func drawSearch(s *core.SearchPanel, keys []core.KeyItem, g core.SearchGeom, rel
 
 	// Two columns: search | replace, then include | exclude.
 	bl, br := g.Bl, g.Br
-	sp := stPalette.Render(" ")
+	sp := theme.StPalette.Render(" ")
 	for _, pair := range [][2]int{{core.FQuery, core.FRepl}, {core.FInclude, core.FExclude}} {
 		l, r := fieldBox(s, pair[0], bl), fieldBox(s, pair[1], br)
 		for k := range l {
 			box = append(box, line(sp+l[k]+sp+r[k]+sp))
 		}
 	}
-	box = append(box, line(fitStyled(togglesLine(s), inner, stPalette)))
+	box = append(box, line(theme.FitStyled(togglesLine(s), inner, theme.StPalette)))
 
-	box = append(box, line(fitStyled(statusLine(s), inner, stPalette)))
+	box = append(box, line(theme.FitStyled(statusLine(s), inner, theme.StPalette)))
 	box = append(box, bs("├"+strings.Repeat("─", lw)+"┬"+strings.Repeat("─", rw)+"┤"))
 
 	matched := matchedRows(s, rel, lw, s.BodyH)
@@ -273,7 +274,7 @@ func drawSearch(s *core.SearchPanel, keys []core.KeyItem, g core.SearchGeom, rel
 		box = append(box, bs("│")+matched[i]+bs("│")+preview[i]+bs("│"))
 	}
 	box = append(box, bs("├"+strings.Repeat("─", lw)+"┴"+strings.Repeat("─", rw)+"┤"))
-	box = append(box, line(searchKeysLine(keys, inner)))
+	box = append(box, line(SearchKeysLine(keys, inner)))
 	box = append(box, bs("└"+strings.Repeat("─", inner)+"┘"))
 	return box
 }

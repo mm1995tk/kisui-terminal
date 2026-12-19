@@ -85,8 +85,8 @@ func TestHoverKeysTabCopyZoom(t *testing.T) {
 	a := newTestApp(t, "x\n")
 	a.core.Hover.Text = goplsHover
 	keys(a, "y")
-	if a.core.Clipboard != "func Println(a ...any) (n int, err error)" || a.core.Hover.Text == "" || a.core.HoverCopied() != 0 {
-		t.Fatalf("y: clipboard=%q hover=%v copied=%d", a.core.Clipboard, a.core.Hover.Text != "", a.core.HoverCopied())
+	if a.core.Clipboard != "func Println(a ...any) (n int, err error)" || a.core.Hover.Text == "" || a.core.Hover.Copied() != 0 {
+		t.Fatalf("y: clipboard=%q hover=%v copied=%d", a.core.Clipboard, a.core.Hover.Text != "", a.core.Hover.Copied())
 	}
 	a.Update(input.Key{
 		Code:        KeyTab,
@@ -96,8 +96,8 @@ func TestHoverKeysTabCopyZoom(t *testing.T) {
 		Mod:         0,
 		Repeat:      false,
 	})
-	if a.core.HoverFocus() != 1 || a.core.Hover.Text == "" {
-		t.Fatalf("tab: focus %d", a.core.HoverFocus())
+	if a.core.Hover.Focus() != 1 || a.core.Hover.Text == "" {
+		t.Fatalf("tab: focus %d", a.core.Hover.Focus())
 	}
 	keys(a, "y")
 	if !strings.HasPrefix(a.core.Clipboard, "Println formats") || strings.Contains(a.core.Clipboard, "func Println") {
@@ -111,14 +111,14 @@ func TestHoverKeysTabCopyZoom(t *testing.T) {
 		Mod:         0,
 		Repeat:      false,
 	})
-	if a.core.HoverFocus() != 0 {
-		t.Fatalf("tab wraps: focus %d", a.core.HoverFocus())
+	if a.core.Hover.Focus() != 0 {
+		t.Fatalf("tab wraps: focus %d", a.core.Hover.Focus())
 	}
 
 	l := a.layout()
 	small := a.hoverView(l)
 	keys(a, "z")
-	if !a.core.HoverZoomed() || a.core.Hover.Text == "" {
+	if !a.core.Hover.Zoomed() || a.core.Hover.Text == "" {
 		t.Fatal("z did not zoom")
 	}
 	big := a.hoverView(l)
@@ -129,7 +129,7 @@ func TestHoverKeysTabCopyZoom(t *testing.T) {
 		t.Fatalf("zoomed box keeps its size: %d rows, want %d", len(box), big.Height+4)
 	}
 	keys(a, "z")
-	if a.core.HoverZoomed() {
+	if a.core.Hover.Zoomed() {
 		t.Fatal("z again did not zoom out")
 	}
 	keys(a, "j")

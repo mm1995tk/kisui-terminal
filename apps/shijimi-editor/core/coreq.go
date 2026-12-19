@@ -12,12 +12,6 @@ import (
 // coreq.go is what the front end's pointer, layout, terminal and multiplexer
 // code asks of Core, and the few things it tells it.
 
-// FindShown reports whether the find bar is open.
-func (a *Core) FindShown() bool { return a.Find.Open }
-
-// CmdlineOpen reports whether the bottom command line is open.
-func (a *Core) CmdlineOpen() bool { return a.Cmd.Open }
-
 // SingleFile reports whether this is the single file editor.
 func (a *Core) SingleFile() bool { return a.single }
 
@@ -29,7 +23,7 @@ func (a *Core) FocusIs(f Focus) bool { return a.Focus == f }
 func (a *Core) FollowCursor() { a.Follow = true }
 
 // ProposalCount is the number of agent changes waiting for the user.
-func (a *Core) ProposalCount() int { return a.ide.props.Len() }
+func (il *IDELink) ProposalCount() int { return il.props.Len() }
 
 // LspEvents is where the language servers send what they have to say.
 func (a *Core) LspEvents() <-chan lsp.Event { return a.Lsp.events }
@@ -40,8 +34,8 @@ func (a *Core) Settings() *config.Config { return a.Cfg }
 // RootDir is the directory the editor was opened on.
 func (a *Core) RootDir() string { return a.Root }
 
-// ClearMsg clears the message on the status line.
-func (a *Core) ClearMsg() { a.Status.Msg = msg.Msg{Key: "", Args: nil} }
+// Clear clears the message on the status line.
+func (sm *StatusMsg) Clear() { sm.Msg = msg.Msg{Key: "", Args: nil} }
 
 // CloseCompletion closes the completion popup.
 func (a *Core) CloseCompletion() { a.Comp = nil }
@@ -51,7 +45,7 @@ func (a *Core) CloseCompletion() { a.Comp = nil }
 func (a *Core) CmdlineCaretCols() int {
 	v := []rune(a.Cmd.input.Value())
 	pos := Clamp(a.Cmd.input.Position(), 0, len(v))
-	return ansi.StringWidth(a.text(a.cmdPrefix())) + ansi.StringWidth(string(v[:pos]))
+	return ansi.StringWidth(a.text(a.Cmd.prefix())) + ansi.StringWidth(string(v[:pos]))
 }
 
 // PaletteCaretCols is how far into the palette's box (its label, then the
@@ -76,7 +70,7 @@ func (a *Core) OpenComposer() *composer { return a.Composer }
 func (a *Core) ComposerArea() *widget.TextArea { return a.Composer.Ta }
 
 // OtherPane is the side (0 = left) the pane that is not focused is on.
-func (a *Core) OtherPane() int { return 1 - a.Panes.Pane }
+func (ps *PaneSplit) OtherPane() int { return 1 - ps.Pane }
 
 // IsDragging reports whether a drag with the pointer is going on in the
 // editor or the file tree; SetDragging starts and ends one.
@@ -85,20 +79,14 @@ func (a *Core) IsDragging() bool { return a.dragging }
 // SetDragging starts or ends a drag in the editor or the file tree.
 func (a *Core) SetDragging(on bool) { a.dragging = on }
 
-// FindField is the input of the find bar.
-func (a *Core) FindField() *widget.InputField { return &a.Find.Input }
+// Field is the input of the find bar.
+func (fb *FindBar) Field() *widget.InputField { return &fb.Input }
 
-// CmdField is the input of the command line.
-func (a *Core) CmdField() *widget.InputField { return &a.Cmd.input }
+// Field is the input of the command line.
+func (cl *CmdLine) Field() *widget.InputField { return &cl.input }
 
-// HoverContent is the text of the open hover popup.
-func (a *Core) HoverContent() string { return a.Hover.Text }
-
-// HoverTop is how far the hover popup is scrolled.
-func (a *Core) HoverTop() int { return a.Hover.Scroll }
-
-// SetHoverTop scrolls the hover popup to row n.
-func (a *Core) SetHoverTop(n int) { a.Hover.Scroll = n }
+// SetTop scrolls the hover popup to row n.
+func (hp *HoverPopup) SetTop(n int) { hp.Scroll = n }
 
 // SearchWindow is the state of the search window.
 func (a *Core) SearchWindow() *SearchPanel { return a.Search }

@@ -18,15 +18,14 @@ import (
 // within this package:
 //
 //   - lipgloss is imported only by the files that draw. The files that decide
-//     what to draw (screen.Overlay, screen.Pane) never build a style.
+//     what to draw (screen.Overlay, screen.Pane) never build a style. Most of
+//     the drawing is in internal/draw and the styles in internal/theme
+//     (deps_test.go); what is left here draws with App.
 //   - the layout (cells of each pane) is used only by the files that draw or
 //     locate a screen cell.
 
 // lipglossFiles are the files that may import lipgloss.
-var lipglossFiles = []string{
-	"app_draw.go", "editor_draw.go", "explorer_draw.go", "ideproposal_draw.go",
-	"inputview.go", "lines_draw.go", "preview_draw.go", "styles.go", "theme_apply.go",
-}
+var lipglossFiles = []string{"ideproposal_draw.go", "preview_draw.go"}
 
 // layoutFiles are the files that may use layout: they draw, or turn a screen
 // cell into a region and back.

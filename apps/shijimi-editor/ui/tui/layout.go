@@ -26,7 +26,7 @@ type layout struct {
 
 func (a *App) layout() layout {
 	top := 0
-	if a.core.DiffMode() {
+	if a.core.Gd.On {
 		top = 1 + a.core.DiffBandRows() // the compare bar, and the band under it while HEAD has drifted
 	}
 	sideW, fullX := 0, 0
@@ -40,14 +40,14 @@ func (a *App) layout() layout {
 	if split {
 		first := (fullW - 1) / 2
 		second := fullW - 1 - first
-		if a.core.FocusedFirst() {
+		if a.core.Panes.FocusedFirst() {
 			rightW, otherX, otherW = first, fullX+first+1, second
 		} else {
 			rightX, rightW, otherX, otherW = fullX+first+1, second, fullX, first
 		}
 	}
 	editY := top + 1
-	if a.core.FindShown() {
+	if a.core.Find.Open {
 		editY++
 	}
 	panelH := 0
@@ -111,7 +111,7 @@ func (a *App) inEditorText(l layout, msg input.Mouse) bool {
 // the text of the current tab.
 func (a *App) overPreview(l layout, msg input.Mouse) bool {
 	t := a.core.Cur()
-	return t != nil && t.Kind == core.TabText && t.Md.Mode == core.PreviewSplit && a.core.DiffFile(t) == nil &&
+	return t != nil && t.Kind == core.TabText && t.Md.Mode == core.PreviewSplit && a.core.Gd.FileOf(t) == nil &&
 		msg.Col > a.editAreaW(t, l) && msg.Row >= l.editY-l.top && msg.Row < l.editY-l.top+l.editH
 }
 

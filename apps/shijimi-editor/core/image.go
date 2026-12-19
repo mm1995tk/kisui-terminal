@@ -234,7 +234,7 @@ func (a *Core) BuildImagePane(t *Tab, w, h int) screen.Pane {
 // BlobImage is the image that a Blob names (the TUI draws it, image_draw.go): a local file, which may
 // be open in a tab, or a mermaid diagram of the preview. nil when it is gone.
 func (a *Core) BlobImage(blob string) *ImageView {
-	if iv := a.PreviewImage(blob); iv != nil {
+	if iv := a.Previews.Image(blob); iv != nil {
 		return iv
 	}
 	if path, ok := strings.CutPrefix(blob, BlobFile); ok {

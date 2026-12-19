@@ -11,6 +11,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/ctl"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/draw"
 )
 
 // mark sends "shj mark add" to a as the control socket does and fails the
@@ -163,7 +164,7 @@ func TestThreadMarkBeforeTheDiamond(t *testing.T) {
 		Relative:     false,
 		GutterMark:   nil,
 	}
-	if s := ansi.Strip(newLineDrawer(p, 20, o).draw(ln)); !strings.HasPrefix(s, "◆") {
+	if s := ansi.Strip(draw.NewLineDrawer(p, 20, o).Draw(ln)); !strings.HasPrefix(s, "◆") {
 		t.Errorf("without a thread: %q", s)
 	}
 	o = core.EditorOpts{
@@ -174,7 +175,7 @@ func TestThreadMarkBeforeTheDiamond(t *testing.T) {
 		Relative:     false,
 		GutterMark:   func(int) string { return "#ff0000" },
 	}
-	if s := ansi.Strip(newLineDrawer(p, 20, o).draw(ln)); !strings.HasPrefix(s, "●") {
+	if s := ansi.Strip(draw.NewLineDrawer(p, 20, o).Draw(ln)); !strings.HasPrefix(s, "●") {
 		t.Errorf("with a thread: %q", s)
 	}
 }

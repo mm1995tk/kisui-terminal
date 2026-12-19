@@ -9,8 +9,8 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
 
-// sigHelp is the signature help popup and the count that tells a stale reply.
-type sigHelp struct {
+// SigHelp is the signature help popup and the count that tells a stale reply.
+type SigHelp struct {
 	popup *SignaturePopup
 	seq   int // bumped on every request and close; stale replies are dropped
 }
@@ -38,8 +38,8 @@ func (a *Core) signatureHelp(manual bool) []Effect {
 	if t == nil {
 		return nil
 	}
-	pos, seq := t.Buf.Cur, a.sig.seq+1
-	a.sig.seq = seq
+	pos, seq := t.Buf.Cur, a.Sig.seq+1
+	a.Sig.seq = seq
 	lp := lspPos(t.Buf, pos)
 	req := func(ctx context.Context, c *lsp.Client, t *Tab) Event {
 		h, err := c.SignatureHelp(ctx, t.Buf.Path, lp)
@@ -64,25 +64,25 @@ func (a *Core) signatureHelp(manual bool) []Effect {
 
 func (a *Core) showSignature(m signatureMsg) {
 	t := a.CurText()
-	if t == nil || t != m.tab || m.seq != a.sig.seq || t.Buf.Cur.Row != m.pos.Row || a.Helix.Mode != ModeInsert && !m.manual {
+	if t == nil || t != m.tab || m.seq != a.Sig.seq || t.Buf.Cur.Row != m.pos.Row || a.Helix.Mode != ModeInsert && !m.manual {
 		return
 	}
 	if m.help == nil {
-		a.sig.popup = nil
+		a.Sig.popup = nil
 		if m.manual {
-			a.InfoText(msg.T("sig.none"))
+			a.Status.InfoText(msg.T("sig.none"))
 		}
 		return
 	}
 	signaturePopup := SignaturePopup{tab: t, row: m.pos.Row, Help: m.help}
-	a.sig.popup = &signaturePopup
+	a.Sig.popup = &signaturePopup
 }
 
 // signatureTyped keeps the popup in step with a typed rune: ")" closes it, a
 // trigger character (re)opens it.
 func (a *Core) signatureTyped(t *Tab, r rune) []Effect {
 	if r == ')' {
-		a.closeSignature()
+		a.Sig.close()
 		return nil
 	}
 	cs, _ := a.Lsp.clientsFor(t)
@@ -178,11 +178,11 @@ func (s *SignaturePopup) Overlay() screen.Overlay {
 // sigVisible reports whether the popup still belongs to the cursor's row.
 func (a *Core) sigVisible() bool {
 	t := a.CurText()
-	return a.sig.popup != nil && t == a.sig.popup.tab && !a.FullPreview(t) && t.Buf.Cur.Row == a.sig.popup.row
+	return a.Sig.popup != nil && t == a.Sig.popup.tab && !a.FullPreview(t) && t.Buf.Cur.Row == a.Sig.popup.row
 }
 
-// closeSignature hides the popup and drops replies to requests still in flight.
-func (a *Core) closeSignature() {
-	a.sig.popup = nil
-	a.sig.seq++
+// close hides the popup and drops replies to requests still in flight.
+func (sh *SigHelp) close() {
+	sh.popup = nil
+	sh.seq++
 }

@@ -9,6 +9,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/cells"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/theme"
 )
 
 // renderSpaceMenu draws the guide of the Space tree over the bottom-right
@@ -79,10 +80,10 @@ func drawMenu(ov screen.Overlay, maxW, maxH int) []string {
 		return nil
 	}
 	inner := w - 2
-	box := []string{stPaletteBox.Render(cells.Fit(tr(ov.Title), w))}
+	box := []string{theme.StPaletteBox.Render(cells.Fit(tr(ov.Title), w))}
 	for r := range per {
 		var sb strings.Builder
-		sb.WriteString(stPalette.Render(" "))
+		sb.WriteString(theme.StPalette.Render(" "))
 		used := 1
 		for c := 0; c < cols; c++ {
 			i := c*per + r
@@ -90,7 +91,7 @@ func drawMenu(ov screen.Overlay, maxW, maxH int) []string {
 				break
 			}
 			if c > 0 {
-				sb.WriteString(stPalette.Render("  "))
+				sb.WriteString(theme.StPalette.Render("  "))
 				used += 2
 			}
 			it := items[i]
@@ -98,16 +99,16 @@ func drawMenu(ov screen.Overlay, maxW, maxH int) []string {
 			if cols > 1 {
 				label = ansi.Truncate(label, max(0, cellW-keyW-1), "")
 			}
-			sb.WriteString(stPaletteHi.Render(key))
-			sb.WriteString(stPalette.Render(strings.Repeat(" ", keyW-ansi.StringWidth(key)+1)))
+			sb.WriteString(theme.StPaletteHi.Render(key))
+			sb.WriteString(theme.StPalette.Render(strings.Repeat(" ", keyW-ansi.StringWidth(key)+1)))
 			if it.Group {
-				sb.WriteString(stPaletteDim.Render(label))
+				sb.WriteString(theme.StPaletteDim.Render(label))
 			} else {
-				sb.WriteString(stPalette.Render(label))
+				sb.WriteString(theme.StPalette.Render(label))
 			}
 			used += keyW + 1 + ansi.StringWidth(label)
 			if pad := cellW - keyW - 1 - ansi.StringWidth(label); pad > 0 && c < cols-1 {
-				sb.WriteString(stPalette.Render(strings.Repeat(" ", pad)))
+				sb.WriteString(theme.StPalette.Render(strings.Repeat(" ", pad)))
 				used += pad
 			}
 		}
@@ -116,7 +117,7 @@ func drawMenu(ov screen.Overlay, maxW, maxH int) []string {
 			line = ansi.Truncate(line, inner+1, "")
 			used = inner + 1
 		}
-		box = append(box, line+stPalette.Render(strings.Repeat(" ", max(0, w-used))))
+		box = append(box, line+theme.StPalette.Render(strings.Repeat(" ", max(0, w-used))))
 	}
 	return box
 }

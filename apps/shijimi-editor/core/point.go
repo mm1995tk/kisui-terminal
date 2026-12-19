@@ -25,9 +25,9 @@ import (
 // pointFade is how long the lines that shj point points at stay lit.
 const pointFade = 3 * time.Second
 
-// pointing is the place an agent points at, and the count that tells the timer
+// Pointing is the place an agent points at, and the count that tells the timer
 // of an older one's light.
-type pointing struct {
+type Pointing struct {
 	cur *Pointer // the lines an agent points at and its bubble; nil = none
 	seq int      // bumped on every pointing; the timer of an older one's light is dropped
 }
@@ -157,13 +157,13 @@ func (a *Core) pointAt(p Pointer, fade time.Duration) (msg.Msg, []Effect) {
 	}
 	p.Path = t.Path() // a file open through a symbolic link keeps the name it was opened by
 	a.placeAtPoint(t, p)
-	a.point.seq++
+	a.Point.seq++
 	p.Lit, p.Bubble = true, p.hasBubble()
-	a.point.cur = &p
+	a.Point.cur = &p
 	if fade <= 0 {
 		return msg.Msg{Key: "", Args: nil}, nil
 	}
-	return msg.Msg{Key: "", Args: nil}, []Effect{StartTimer{After: fade, Fire: PointFade{seq: a.point.seq}}}
+	return msg.Msg{Key: "", Args: nil}, []Effect{StartTimer{After: fade, Fire: PointFade{seq: a.Point.seq}}}
 }
 
 // pointTarget checks, changing nothing, that p can be shown: the file is
@@ -231,8 +231,8 @@ func (a *Core) placeAtPoint(t *Tab, p Pointer) {
 	// The popups that hang from the cursor, and a completion that would replace
 	// up to it, belong to where it was.
 	a.Comp, a.Hover.Text, a.Hover.At = nil, "", nil
-	a.staleMouseHover() // a hover the pointer asked for and not answered yet is for there too
-	a.closeSignature()
+	a.Hover.staleMouse() // a hover the pointer asked for and not answered yet is for there too
+	a.Sig.close()
 	a.endSnippet()
 	// t is the HEAD view of diff mode (diffhead.go) when it shows one; the tab
 	// itself goes to the same place, for when the view is dropped.
@@ -260,9 +260,9 @@ func (a *Core) lineCount(path string) (int, error) {
 // will show that), or the disk's.
 func (a *Core) shownLines(path string) ([][]rune, error) {
 	if t := a.openTab(path); t != nil {
-		return a.shownTab(t).Buf.Lines, nil
+		return a.Gd.shownTab(t).Buf.Lines, nil
 	}
-	if f := a.Gd.ByAbs[path]; a.headShown() && hasHeadView(f) {
+	if f := a.Gd.ByAbs[path]; a.Gd.headShown() && hasHeadView(f) {
 		return buffer.NewReadOnly(path, a.headText(f)).Lines, nil
 	}
 	b, err := buffer.Open(path)
@@ -341,42 +341,42 @@ func (a *Core) scrollToPoint(t *Tab, start, end int, p Pointer) {
 	a.Follow = false
 }
 
-// pointFaded ends the light of the pointing that m belongs to.
-func (a *Core) pointFaded(m PointFade) {
-	if a.point.cur == nil || m.seq != a.point.seq {
+// faded ends the light of the pointing that m belongs to.
+func (pg *Pointing) faded(m PointFade) {
+	if pg.cur == nil || m.seq != pg.seq {
 		return
 	}
-	a.point.cur.Lit = false
-	if !a.point.cur.Bubble {
-		a.point.cur = nil
+	pg.cur.Lit = false
+	if !pg.cur.Bubble {
+		pg.cur = nil
 	}
 }
 
-// closePointBubble closes the bubble of the pointing; its light stays for as
+// closeBubble closes the bubble of the pointing; its light stays for as
 // long as it was to stay.
-func (a *Core) closePointBubble() {
-	if a.point.cur == nil {
+func (pg *Pointing) closeBubble() {
+	if pg.cur == nil {
 		return
 	}
-	a.point.cur.Bubble = false
-	if !a.point.cur.Lit {
-		a.point.cur = nil
+	pg.cur.Bubble = false
+	if !pg.cur.Lit {
+		pg.cur = nil
 	}
 }
 
-// pointLit reports which lines of t are lit by the pointing.
-func (a *Core) pointLit(t *Tab) (start, end int, ok bool) {
-	p := a.point.cur
+// lit reports which lines of t are lit by the pointing.
+func (pg *Pointing) lit(t *Tab) (start, end int, ok bool) {
+	p := pg.cur
 	if p == nil || !p.Lit || t == nil || t.Kind != TabText || t.Buf.Path != p.Path {
 		return 0, 0, false
 	}
 	return p.Start, p.End, true
 }
 
-// PointBubble reports whether t shows the bubble of the pointing, and under
+// Bubble reports whether t shows the bubble of the pointing, and under
 // which lines it hangs.
-func (a *Core) PointBubble(t *Tab) (start, end int, ok bool) {
-	p := a.point.cur
+func (pg *Pointing) Bubble(t *Tab) (start, end int, ok bool) {
+	p := pg.cur
 	if p == nil || !p.Bubble || t == nil || t.Kind != TabText || t.Buf.Path != p.Path {
 		return 0, 0, false
 	}
@@ -409,11 +409,11 @@ func pointLines(text string, w int) [][]rune {
 	return out
 }
 
-// PointOverlay is the bubble of the pointing as an Overlay w cells wide (its
+// Overlay is the bubble of the pointing as an Overlay w cells wide (its
 // border included), with at most rows lines of text: a text longer than that
 // ends in "…".
-func (a *Core) PointOverlay(w, rows int) screen.Overlay {
-	p := a.point.cur
+func (pg *Pointing) Overlay(w, rows int) screen.Overlay {
+	p := pg.cur
 	if p == nil {
 		return screen.Overlay{
 			Kind:      screen.OverlayPoint,

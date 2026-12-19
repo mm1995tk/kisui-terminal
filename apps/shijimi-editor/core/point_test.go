@@ -105,10 +105,10 @@ func TestPointOpensTheFileAndLightsTheLines(t *testing.T) {
 	if fmt.Sprint(lit) != "[49 50 51]" {
 		t.Errorf("lit lines = %v", lit)
 	}
-	if s, e, ok := a.PointBubble(tb); !ok || s != 49 || e != 51 {
+	if s, e, ok := a.Point.Bubble(tb); !ok || s != 49 || e != 51 {
 		t.Errorf("bubble = %d %d %v", s, e, ok)
 	}
-	ov := a.PointOverlay(40, 5)
+	ov := a.Point.Overlay(40, 5)
 	if ov.Kind != screen.OverlayPoint || ov.Title.Key != "point.title" || ov.Hint.Key != "point.hint" || len(ov.Lines) != 1 || ov.Lines[0].Spans[0].Text != "the words" {
 		t.Errorf("overlay = %+v", ov)
 	}
@@ -119,10 +119,10 @@ func TestPointOpensTheFileAndLightsTheLines(t *testing.T) {
 		t.Fatalf("no fade timer in %v", effs)
 	}
 	a.Update(fade)
-	if _, _, ok := a.pointLit(tb); ok {
+	if _, _, ok := a.Point.lit(tb); ok {
 		t.Error("still lit after the fade")
 	}
-	if _, _, ok := a.PointBubble(tb); !ok {
+	if _, _, ok := a.Point.Bubble(tb); !ok {
 		t.Error("the bubble went with the light")
 	}
 
@@ -135,7 +135,7 @@ func TestPointOpensTheFileAndLightsTheLines(t *testing.T) {
 		Mod:         0,
 		Repeat:      false,
 	})
-	if a.point.cur == nil {
+	if a.Point.cur == nil {
 		t.Fatal("a key for the terminal closed the bubble")
 	}
 	a.Focus = FocusEditor
@@ -148,8 +148,8 @@ func TestPointOpensTheFileAndLightsTheLines(t *testing.T) {
 		Mod:         0,
 		Repeat:      false,
 	})
-	if a.point.cur != nil || a.Helix.Mode != ModeInsert {
-		t.Errorf("Esc: point=%v mode=%v", a.point.cur, a.Helix.Mode)
+	if a.Point.cur != nil || a.Helix.Mode != ModeInsert {
+		t.Errorf("Esc: point=%v mode=%v", a.Point.cur, a.Helix.Mode)
 	}
 }
 
@@ -171,19 +171,19 @@ func TestPointKeyClosesTheBubbleAndGoesOn(t *testing.T) {
 		Mod:         0,
 		Repeat:      false,
 	})
-	if a.point.cur == nil || a.point.cur.Bubble || a.CurText().Buf.Cur.Row != 3 {
-		t.Errorf("j: point=%+v row=%d", a.point.cur, a.CurText().Buf.Cur.Row)
+	if a.Point.cur == nil || a.Point.cur.Bubble || a.CurText().Buf.Cur.Row != 3 {
+		t.Errorf("j: point=%+v row=%d", a.Point.cur, a.CurText().Buf.Cur.Row)
 	}
 	// Without text there is no bubble, and the light alone goes with the fade.
 	_, effs := pointCall(a, f, "5", "")
-	if _, _, ok := a.PointBubble(a.CurText()); ok {
+	if _, _, ok := a.Point.Bubble(a.CurText()); ok {
 		t.Error("a bubble without text")
 	}
 	fade, _ := fadeTimer(effs)
 	// The fade of an older pointing does not end a newer one.
 	pointCall(a, f, "6", "")
 	a.Update(fade)
-	if _, _, ok := a.pointLit(a.CurText()); !ok {
+	if _, _, ok := a.Point.lit(a.CurText()); !ok {
 		t.Error("an old fade put out the new light")
 	}
 }
@@ -206,8 +206,8 @@ func TestPointRefusesWhatIsNotThere(t *testing.T) {
 			t.Errorf("%s %s: %+v, want %q", c.path, c.lines, r, c.want)
 		}
 	}
-	if len(a.Tabs) != 0 || a.point.cur != nil {
-		t.Errorf("a refused pointing changed things: tabs=%d point=%v", len(a.Tabs), a.point.cur)
+	if len(a.Tabs) != 0 || a.Point.cur != nil {
+		t.Errorf("a refused pointing changed things: tabs=%d point=%v", len(a.Tabs), a.Point.cur)
 	}
 }
 
@@ -284,7 +284,7 @@ func TestPointLinesWrap(t *testing.T) {
 		Bare:   false,
 	}
 	core := Core{
-		point: pointing{cur: &pointer, seq: 0},
+		Point: Pointing{cur: &pointer, seq: 0},
 		sizes: input.Sizes{
 			ScreenW:      0,
 			ScreenH:      0,
@@ -300,7 +300,7 @@ func TestPointLinesWrap(t *testing.T) {
 			ResizeMode:    false,
 			TermInPane:    false,
 		},
-		gui: guiFront{
+		GUI: GUIFront{
 			treeHidden:    false,
 			changes:       false,
 			changesPR:     false,
@@ -392,7 +392,7 @@ func TestPointLinesWrap(t *testing.T) {
 		},
 		Find: FindBar{Open: false, Input: widget.InputField{Width: 0, Placeholder: msg.Msg{Key: "", Args: nil}, Pos: 0}, origin: buffer.Pos{Row: 0, Col: 0}},
 		Comp: nil,
-		sig:  sigHelp{popup: nil, seq: 0},
+		Sig:  SigHelp{popup: nil, seq: 0},
 		snip: nil,
 		Hover: HoverPopup{
 			Text:   "",
@@ -419,7 +419,7 @@ func TestPointLinesWrap(t *testing.T) {
 		marks:   agentMarks{state: nil, gen: 0},
 		noteFit: noteFit{tab: nil, marks: 0, shown: false},
 		Tour:    nil,
-		ide: ideLink{
+		IDE: IDELink{
 			server: nil,
 			props:  ide.Proposals{},
 			shown:  nil,
@@ -463,7 +463,7 @@ func TestPointLinesWrap(t *testing.T) {
 		Previews: previewJobs{Mermaid: nil, Images: nil, Gen: 0},
 	}
 	a := &core
-	ov := a.PointOverlay(7, 2) // 3 cells of text, 2 rows
+	ov := a.Point.Overlay(7, 2) // 3 cells of text, 2 rows
 	if len(ov.Lines) != 2 || ov.Lines[1].Spans[0].Text != "c …" || ov.At.Line != 3 {
 		t.Errorf("cut overlay = %+v", ov.Lines)
 	}
@@ -527,7 +527,7 @@ func TestPointCountsTheLinesOfTheHeadSide(t *testing.T) {
 	a, file := sidesApp(t)
 	keys(a, "space", "g", "x") // the right side is HEAD
 	loadSides(a)
-	if !a.headShown() {
+	if !a.Gd.headShown() {
 		t.Fatal("HEAD is not shown on the right")
 	}
 	a.CloseTab(true)
@@ -623,7 +623,7 @@ func TestPointThroughASymbolicLink(t *testing.T) {
 	if len(a.Tabs) != 1 || tb.Buf.Cur.Row != 4 {
 		t.Errorf("tabs=%d row=%d", len(a.Tabs), tb.Buf.Cur.Row)
 	}
-	if _, _, ok := a.PointBubble(tb); !ok {
+	if _, _, ok := a.Point.Bubble(tb); !ok {
 		t.Error("no bubble on the tab of the link")
 	}
 }
@@ -658,7 +658,7 @@ func TestPointDropsAPendingMouseHover(t *testing.T) {
 		t.Fatalf("point: %+v", r)
 	}
 	a.Update(HoverMsg{Text: "old docs", Mouse: pending})
-	if a.Hovering() {
+	if a.Hover.Open() {
 		t.Error("the hover asked for before the pointing came over it")
 	}
 }

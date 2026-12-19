@@ -661,7 +661,7 @@ func TestMarkCountInChanges(t *testing.T) {
 	if !found {
 		t.Errorf("rows = %+v", l.Rows)
 	}
-	a.SetChangesInGUI(true)
+	a.GUI.SetChanges(true)
 	d, _ := a.ChangesReport()
 	if d == nil {
 		t.Fatal("no report")

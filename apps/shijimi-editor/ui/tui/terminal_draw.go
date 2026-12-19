@@ -4,19 +4,20 @@ import (
 	"strings"
 
 	"github.com/mm1995tk/shijimi-editor/core/cells"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/theme"
 )
 
 func (t *terminal) render(w, h int, focused bool) []string {
 	out := make([]string, 0, h)
-	out = append(out, stPanelBord.Render(strings.Repeat("─", w)))
+	out = append(out, theme.StPanelBord.Render(strings.Repeat("─", w)))
 
 	var bar strings.Builder
-	bar.WriteString(stPanelTitle.Render(" "))
-	bar.WriteString(stPanelTab.Render("TERMINAL"))
+	bar.WriteString(theme.StPanelTitle.Render(" "))
+	bar.WriteString(theme.StPanelTab.Render("TERMINAL"))
 	if tab := t.sh; tab != nil {
-		bar.WriteString(stPanelCmd.Render(" " + tab.label() + " "))
+		bar.WriteString(theme.StPanelCmd.Render(" " + tab.label() + " "))
 	}
-	out = append(out, fitStyled(bar.String(), w, stPanel))
+	out = append(out, theme.FitStyled(bar.String(), w, theme.StPanel))
 
 	body := h - 2
 	if body < 0 {
@@ -25,7 +26,7 @@ func (t *terminal) render(w, h int, focused bool) []string {
 	tab := t.cur()
 	if tab == nil || w < 1 || body < 1 {
 		for len(out) < h {
-			out = append(out, stPanel.Render(cells.Fit("", w)))
+			out = append(out, theme.StPanel.Render(cells.Fit("", w)))
 		}
 		return out[:h]
 	}

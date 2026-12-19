@@ -14,29 +14,29 @@ type ProposalView struct {
 
 // PropView is the first waiting proposal as the TUI shows it; nil when none.
 // A new first proposal starts at the top.
-func (a *Core) PropView() *ProposalView {
-	first := a.ide.props.First()
+func (il *IDELink) PropView() *ProposalView {
+	first := il.props.First()
 	if first == nil {
-		a.ide.shown = nil
+		il.shown = nil
 		return nil
 	}
-	if a.ide.shown == nil || a.ide.shown.Proposal != first {
+	if il.shown == nil || il.shown.Proposal != first {
 		proposalView := ProposalView{Proposal: first, Scroll: 0}
-		a.ide.shown = &proposalView
+		il.shown = &proposalView
 	}
-	return a.ide.shown
+	return il.shown
 }
 
 // resolveProposal answers the agent and drops the proposal. The editor never
 // writes the file: that is left to Claude Code after FILE_SAVED.
 func (a *Core) resolveProposal(p *ide.Proposal, accept bool) {
 	if accept {
-		a.Info("idep.accepted", a.Rel(p.NewPath))
+		a.Status.Info("idep.accepted", a.Rel(p.NewPath))
 		a.treeTicks = treeRefreshTicks - 2 // the client writes the file after this reply
 	} else {
-		a.Info("idep.rejected", a.Rel(p.NewPath))
+		a.Status.Info("idep.rejected", a.Rel(p.NewPath))
 	}
-	a.ide.props.Resolve(p, accept)
+	a.IDE.props.Resolve(p, accept)
 }
 
 // closeProposal drops a proposal the agent closed itself (close_tab,
@@ -44,12 +44,12 @@ func (a *Core) resolveProposal(p *ide.Proposal, accept bool) {
 // side. The pending request is still answered, but the editor rejected
 // nothing, so the status bar must not say so.
 func (a *Core) closeProposal(p *ide.Proposal) {
-	a.Info("idep.decided", a.Rel(p.NewPath))
-	a.ide.props.Close(p)
+	a.Status.Info("idep.decided", a.Rel(p.NewPath))
+	a.IDE.props.Close(p)
 }
 
 // cancelProposal drops the proposal whose client disconnected.
-func (a *Core) cancelProposal(reply chan<- ide.Reply) { a.ide.props.Cancel(reply) }
+func (il *IDELink) cancelProposal(reply chan<- ide.Reply) { il.props.Cancel(reply) }
 
 // handleProposalKey drives the first pending proposal with the table of
 // AreaProposal: Enter accepts, Esc rejects.

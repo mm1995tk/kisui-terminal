@@ -29,7 +29,7 @@ func (a *Core) TitleOf(t *Tab) *screen.Title {
 		Text:     name,
 		Dirty:    t.dirty(),
 		Copy:     t.Path() != "",
-		Copied:   a.justCopied(t.Path()),
+		Copied:   a.copied.justCopied(t.Path()),
 		ReadOnly: false,
 		Peer:     "",
 		Added:    0,
@@ -65,7 +65,7 @@ func (a *Core) StatusOf() screen.Status {
 		Style:      style,
 		Tour:       a.TourStatus(),
 		Pane:       a.statusPane(),
-		Restricted: a.statusRestricted(),
+		Restricted: a.Trust.statusMark(),
 		Branch:     a.Branch,
 		Errors:     errs,
 		Warnings:   warns,
@@ -75,7 +75,7 @@ func (a *Core) StatusOf() screen.Status {
 		Position:   cur.Position,
 		Indent:     cur.Indent,
 		Language:   cur.Language,
-		Unsent:     a.statusUnsent(),
+		Unsent:     a.Gd.statusUnsent(),
 		Version:    a.build().Version,
 	}
 }
@@ -93,9 +93,9 @@ func (a *Core) statusMode() (mode string, style screen.Style, pending string) {
 	return a.Helix.Mode.label(), modeStyleName(a.Helix.Mode), pending
 }
 
-// statusRestricted is the mark of restricted mode, or nothing.
-func (a *Core) statusRestricted() msg.Msg {
-	if a.Trust.Restricted {
+// statusMark is the mark of restricted mode, or nothing.
+func (ts *trustState) statusMark() msg.Msg {
+	if ts.Restricted {
 		return msg.T("trust.status")
 	}
 	return msg.Msg{Key: "", Args: nil}
@@ -173,8 +173,8 @@ func (a *Core) statusCursor() statusCursorPart {
 }
 
 // statusUnsent is the count of the review comments not sent yet, or nothing.
-func (a *Core) statusUnsent() msg.Msg {
-	if n := len(a.Gd.Rv.Pending); n > 0 && a.PrShown() {
+func (g *gitDiff) statusUnsent() msg.Msg {
+	if n := len(g.Rv.Pending); n > 0 && g.PrShown() {
 		return msg.T("app.pendingcomments", n)
 	}
 	return msg.Msg{Key: "", Args: nil}
@@ -187,9 +187,9 @@ func (a *Core) statusMsg() (msg.Msg, bool) {
 		// the confirmation is an Overlay, drawn over the status line
 	case !a.Status.Msg.IsZero():
 		return a.Status.Msg, a.Status.Err
-	case a.PrShown() && !a.Gd.Rv.Sync.Text().IsZero():
+	case a.Gd.PrShown() && !a.Gd.Rv.Sync.Text().IsZero():
 		return a.Gd.Rv.Sync.Text(), false
-	case !a.DiffMode():
+	case !a.Gd.On:
 		return a.MarkHint(), false // the keys of the marks; diff mode has them in its row of keys (DiffHelp)
 	}
 	return msg.Msg{Key: "", Args: nil}, false
@@ -241,28 +241,28 @@ func (a *Core) ConfirmOverlay() *screen.Overlay {
 	return &ov
 }
 
-// CmdlineState is the line of a find ("/", "?"), a select ("s") or Go to
+// State is the line of a find ("/", "?"), a select ("s") or Go to
 // line when it is open.
-func (a *Core) CmdlineState() *screen.Cmdline {
-	if !a.Cmd.Open {
+func (cl *CmdLine) State() *screen.Cmdline {
+	if !cl.Open {
 		return nil
 	}
 	cmdline := screen.Cmdline{
-		Prefix: a.cmdPrefix(),
-		Text:   a.Cmd.input.Value(),
-		Cursor: a.Cmd.input.Position(),
+		Prefix: cl.prefix(),
+		Text:   cl.input.Value(),
+		Cursor: cl.input.Position(),
 		Hint:   msg.Msg{Key: "", Args: nil},
 	}
 	return &cmdline
 }
 
-// FindState is the find bar when it is open.
-func (a *Core) FindState() *screen.Cmdline {
-	if !a.Find.Open {
+// State is the find bar when it is open.
+func (fb *FindBar) State() *screen.Cmdline {
+	if !fb.Open {
 		return nil
 	}
 	cmdline := screen.Cmdline{
-		Prefix: FindLabel(), Text: a.Find.Input.Value(), Cursor: a.Find.Input.Position(),
+		Prefix: FindLabel(), Text: fb.Input.Value(), Cursor: fb.Input.Position(),
 		Hint: msg.T("app.findhint"),
 	}
 	return &cmdline

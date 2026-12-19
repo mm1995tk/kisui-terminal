@@ -53,14 +53,14 @@ func at(t *testing.T, a *Core, i, n int, file string, row int) {
 	if tb == nil || tb.Buf.Path != file || tb.Buf.Cur.Row != row {
 		t.Fatalf("stop %d: cur = %v", i, tb)
 	}
-	if _, _, ok := a.pointLit(tb); !ok {
+	if _, _, ok := a.Point.lit(tb); !ok {
 		t.Errorf("stop %d: the lines are not lit", i)
 	}
 	if got := a.StatusOf().Tour; got.Key != "tour.status" || got.String() != msg.T("tour.status", i+1, n).String() {
 		t.Errorf("stop %d: status = %v", i, got)
 	}
-	if a.point.cur.Title.String() != msg.T("tour.title", i+1, n).String() {
-		t.Errorf("stop %d: title = %v", i, a.point.cur.Title)
+	if a.Point.cur.Title.String() != msg.T("tour.title", i+1, n).String() {
+		t.Errorf("stop %d: title = %v", i, a.Point.cur.Title)
 	}
 }
 
@@ -77,7 +77,7 @@ func TestTourStepsThroughItsStops(t *testing.T) {
 		t.Error("the light of a stop fades")
 	}
 	at(t, a, 0, 3, fa, 49)
-	if h := a.point.cur.Hint.String(); !strings.Contains(h, "tour.key.next") || strings.Contains(h, "tour.key.prev") || !strings.Contains(h, "tour.key.end") {
+	if h := a.Point.cur.Hint.String(); !strings.Contains(h, "tour.key.next") || strings.Contains(h, "tour.key.prev") || !strings.Contains(h, "tour.key.end") {
 		t.Errorf("first stop hint = %s", h)
 	}
 	// p on the first stop does nothing (and does not paste)
@@ -89,13 +89,13 @@ func TestTourStepsThroughItsStops(t *testing.T) {
 	}
 	keys(a, "n")
 	at(t, a, 1, 3, fb, 2)
-	if h := a.point.cur.Hint.String(); !strings.Contains(h, "tour.key.next") || !strings.Contains(h, "tour.key.prev") {
+	if h := a.Point.cur.Hint.String(); !strings.Contains(h, "tour.key.next") || !strings.Contains(h, "tour.key.prev") {
 		t.Errorf("middle stop hint = %s", h)
 	}
 	// Esc closes the bubble only; the tour, the light and n stay, and n shows the bubble again
 	keys(a, "esc")
-	if a.Tour == nil || a.point.cur == nil || a.point.cur.Bubble || !a.point.cur.Lit {
-		t.Fatalf("Esc: tour=%v point=%+v", a.Tour, a.point.cur)
+	if a.Tour == nil || a.Point.cur == nil || a.Point.cur.Bubble || !a.Point.cur.Lit {
+		t.Fatalf("Esc: tour=%v point=%+v", a.Tour, a.Point.cur)
 	}
 	keys(a, "j") // another key goes on to the editor
 	if a.CurText().Buf.Cur.Row != 3 || a.Tour == nil {
@@ -103,17 +103,17 @@ func TestTourStepsThroughItsStops(t *testing.T) {
 	}
 	keys(a, "n")
 	at(t, a, 2, 3, fa, 9)
-	if !a.point.cur.Bubble {
+	if !a.Point.cur.Bubble {
 		t.Error("n did not show the bubble again")
 	}
-	if h := a.point.cur.Hint.String(); strings.Contains(h, "tour.key.next") {
+	if h := a.Point.cur.Hint.String(); strings.Contains(h, "tour.key.next") {
 		t.Errorf("last stop hint = %s", h)
 	}
 	keys(a, "p")
 	at(t, a, 1, 3, fb, 2)
 	keys(a, "n", "n") // n on the last stop ends the tour
-	if a.Tour != nil || a.point.cur != nil || !a.StatusOf().Tour.IsZero() {
-		t.Fatalf("n on the last stop: tour=%v point=%v", a.Tour, a.point.cur)
+	if a.Tour != nil || a.Point.cur != nil || !a.StatusOf().Tour.IsZero() {
+		t.Fatalf("n on the last stop: tour=%v point=%v", a.Tour, a.Point.cur)
 	}
 	// n and p are the editor's again
 	a.CurText().Buf.SetCursor(0, 0, false)
@@ -208,7 +208,7 @@ func TestTourRefusesAStopThatIsNotThere(t *testing.T) {
 		t.Fatalf("tour: %+v", r)
 	}
 	at(t, a, 0, 1, fa, 19)
-	if h := a.point.cur.Hint.String(); strings.Contains(h, "tour.key.next") || strings.Contains(h, "tour.key.prev") {
+	if h := a.Point.cur.Hint.String(); strings.Contains(h, "tour.key.next") || strings.Contains(h, "tour.key.prev") {
 		t.Errorf("a tour of one stop: hint = %s", h)
 	}
 }
@@ -221,12 +221,12 @@ func TestPointDuringATour(t *testing.T) {
 	if r, _ := pointCall(a, fb, "2", "look"); !r.OK {
 		t.Fatalf("point: %+v", r)
 	}
-	if a.Tour == nil || a.point.cur.Path != fb {
-		t.Fatalf("tour=%v point=%+v", a.Tour, a.point.cur)
+	if a.Tour == nil || a.Point.cur.Path != fb {
+		t.Fatalf("tour=%v point=%+v", a.Tour, a.Point.cur)
 	}
 	keys(a, "esc", "q")
-	if a.Tour != nil || a.point.cur == nil || !a.point.cur.Lit {
-		t.Errorf("q: tour=%v point=%+v", a.Tour, a.point.cur)
+	if a.Tour != nil || a.Point.cur == nil || !a.Point.cur.Lit {
+		t.Errorf("q: tour=%v point=%+v", a.Tour, a.Point.cur)
 	}
 }
 
@@ -263,25 +263,25 @@ func TestTourStopWithoutTextHasABareBubble(t *testing.T) {
 		t.Fatalf("tour: %+v", r)
 	}
 	tb := a.CurText()
-	if s, e, ok := a.PointBubble(tb); !ok || s != 49 || e != 49 {
+	if s, e, ok := a.Point.Bubble(tb); !ok || s != 49 || e != 49 {
 		t.Fatalf("bubble = %d %d %v", s, e, ok)
 	}
-	ov := a.PointOverlay(40, 5)
+	ov := a.Point.Overlay(40, 5)
 	if len(ov.Lines) != 0 || ov.Title.Key != "tour.title" || !strings.Contains(ov.Hint.String(), "tour.key.next") {
 		t.Errorf("overlay = %+v", ov)
 	}
 	// Esc closes it as any bubble, and n / p show it again
 	keys(a, "esc")
-	if a.point.cur.Bubble {
+	if a.Point.cur.Bubble {
 		t.Error("Esc did not close the bubble")
 	}
 	keys(a, "n", "p")
-	if !a.point.cur.Bubble {
+	if !a.Point.cur.Bubble {
 		t.Error("p did not show the bubble again")
 	}
 	// shj point without text still has no bubble
 	pointCall(a, fa, "3", "")
-	if _, _, ok := a.PointBubble(a.CurText()); ok {
+	if _, _, ok := a.Point.Bubble(a.CurText()); ok {
 		t.Error("a pointing without text has a bubble")
 	}
 }

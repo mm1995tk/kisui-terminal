@@ -174,7 +174,7 @@ func TestPreviewPaneImages(t *testing.T) {
 	if p.Lines[ims[1].Row].Spans[0].Style != screen.StyleMdQuote {
 		t.Fatalf("quote bar missing: %+v", p.Lines[ims[1].Row])
 	}
-	if a.core.PreviewImage(want.Blob) == nil {
+	if a.core.Previews.Image(want.Blob) == nil {
 		t.Fatal("the Blob does not name the image")
 	}
 

@@ -79,9 +79,9 @@ func (a *Core) jumpMove(dir int) []Effect {
 		i += dir
 		if i < 0 || i >= len(a.jumps.list) {
 			if dir < 0 {
-				a.InfoText(msg.T("jump.noback"))
+				a.Status.InfoText(msg.T("jump.noback"))
 			} else {
-				a.InfoText(msg.T("jump.noforward"))
+				a.Status.InfoText(msg.T("jump.noforward"))
 			}
 			return nil
 		}

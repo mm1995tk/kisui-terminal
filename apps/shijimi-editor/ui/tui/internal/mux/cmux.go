@@ -1,4 +1,4 @@
-package tui
+package mux
 
 import (
 	"bytes"
@@ -15,7 +15,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/ui/internal/term"
 )
 
-// cmuxBackend is the muxBackend for cmux (the macOS terminal app for coding
+// Cmux is the Backend for cmux (the macOS terminal app for coding
 // agents). Every operation is a call of the "cmux" CLI, which talks to the app
 // through its socket. Panes are cmux "surfaces" and are always named by their
 // uuid (--id-format uuids), so the focus does not decide which one is meant.
@@ -26,33 +26,33 @@ import (
 // types into the new pane's shell (--command).
 
 const (
-	envCmuxWorkspace = "CMUX_WORKSPACE_ID"
-	envCmuxSurface   = "CMUX_SURFACE_ID"
+	EnvCmuxWorkspace = "CMUX_WORKSPACE_ID"
+	EnvCmuxSurface   = "CMUX_SURFACE_ID"
 	cmuxOS           = "darwin"
 	cmuxTimeout      = 5 * time.Second
 )
 
-// cmuxGOOS is runtime.GOOS; tests replace it.
-var cmuxGOOS = runtime.GOOS
+// CmuxGOOS is runtime.GOOS; tests replace it.
+var CmuxGOOS = runtime.GOOS
 
-type cmuxBackend struct {
-	// editorPane is the surface the editor runs in, "" when unknown.
-	editorPane string
-	workspace  string
-	// call runs "cmux <args>" and returns its output; tests replace it.
-	call func(args ...string) ([]byte, error)
+type Cmux struct {
+	// EditorPane is the surface the editor runs in, "" when unknown.
+	EditorPane string
+	Workspace  string
+	// Call runs "cmux <args>" and returns its output; tests replace it.
+	Call func(args ...string) ([]byte, error)
 }
 
-func newCmuxBackend() *cmuxBackend {
-	cmuxBackend2 := cmuxBackend{
-		editorPane: os.Getenv(envCmuxSurface),
-		workspace:  os.Getenv(envCmuxWorkspace),
-		call:       nil,
+func NewCmux() *Cmux {
+	cmuxBackend2 := Cmux{
+		EditorPane: os.Getenv(EnvCmuxSurface),
+		Workspace:  os.Getenv(EnvCmuxWorkspace),
+		Call:       nil,
 	}
 	return &cmuxBackend2
 }
 
-func (*cmuxBackend) name() string { return "cmux" }
+func (*Cmux) Name() string { return "cmux" }
 
 func cmuxExec(args ...string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), cmuxTimeout)
@@ -70,9 +70,9 @@ func cmuxExec(args ...string) ([]byte, error) {
 	return out, nil
 }
 
-func (c *cmuxBackend) do(args ...string) ([]byte, error) {
-	if c.call != nil {
-		return c.call(args...)
+func (c *Cmux) do(args ...string) ([]byte, error) {
+	if c.Call != nil {
+		return c.Call(args...)
 	}
 	return cmuxExec(args...)
 }
@@ -105,9 +105,9 @@ func containsString(v any, s string) bool {
 	return false
 }
 
-// alive reports whether the surface is still in the workspace. A surface is
+// Alive reports whether the surface is still in the workspace. A surface is
 // closed when its shell exits.
-func (c *cmuxBackend) alive(id string) bool {
+func (c *Cmux) Alive(id string) bool {
 	out, err := c.do(cmuxArgs("list-panels")...)
 	if err != nil {
 		return false
@@ -135,10 +135,10 @@ func cmuxCommand(cwd string, env []string, sh string) string {
 	return b.String()
 }
 
-func (c *cmuxBackend) split(cwd string, env []string) (string, error) {
+func (c *Cmux) Split(cwd string, env []string) (string, error) {
 	args := []string{"new-split", "down", "--focus", "true"}
-	if c.editorPane != "" {
-		args = append(args, "--surface", c.editorPane)
+	if c.EditorPane != "" {
+		args = append(args, "--surface", c.EditorPane)
 	}
 	args = append(args, "--command", cmuxCommand(cwd, env, term.DefaultShell()))
 	out, err := c.do(cmuxArgs(args...)...)
@@ -162,22 +162,22 @@ func (c *cmuxBackend) split(cwd string, env []string) (string, error) {
 	return id, nil
 }
 
-func (c *cmuxBackend) focus(id string) error {
+func (c *Cmux) focus(id string) error {
 	_, err := c.do("focus-panel", "--panel", id)
 	return err
 }
 
-func (c *cmuxBackend) show(id string) error { return c.focus(id) }
+func (c *Cmux) Show(id string) error { return c.focus(id) }
 
-// hide moves focus back to the editor; cmux cannot hide a pane.
-func (c *cmuxBackend) hide() error {
-	if c.editorPane == "" {
+// Hide moves focus back to the editor; cmux cannot Hide a pane.
+func (c *Cmux) Hide() error {
+	if c.EditorPane == "" {
 		return errors.New(i18n.T("cmux.noeditor"))
 	}
-	return c.focus(c.editorPane)
+	return c.focus(c.EditorPane)
 }
 
-func (c *cmuxBackend) send(id, text string, enter bool) error {
+func (c *Cmux) Send(id, text string, enter bool) error {
 	// paste sends the text unchanged (send would turn "\n" into Enter). The
 	// guard that refuses to type over an agent's draft is kept for a line that
 	// is run, and skipped for a paste that the person confirms anyway.
@@ -195,10 +195,10 @@ func (c *cmuxBackend) send(id, text string, enter bool) error {
 	return nil
 }
 
-func (c *cmuxBackend) close(id string) {
+func (c *Cmux) Close(id string) {
 	args := []string{"close-surface", "--surface", id, "--force"}
-	if c.workspace != "" {
-		args = append(args, "--workspace", c.workspace)
+	if c.Workspace != "" {
+		args = append(args, "--workspace", c.Workspace)
 	}
 	_, _ = c.do(args...)
 }

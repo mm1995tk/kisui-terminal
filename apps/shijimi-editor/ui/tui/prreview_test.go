@@ -17,6 +17,8 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/draw"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/theme"
 )
 
 func TestStaleFileShowsMarks(t *testing.T) {
@@ -789,8 +791,8 @@ func TestComposerDrawsCaret(t *testing.T) {
 	a, _ := prApp(t)
 	a.core.Compose(msg.S("t"), "", nil, func(string) []core.Effect { return nil })
 	a.core.Composer.Ta.SetWidth(20)
-	st := inputStyleOn(cPaletteBg)
-	caret := func(s string) string { return st.cursor.Inline(true).Render(s) }
+	st := draw.InputStyleOn(theme.CPaletteBg)
+	caret := func(s string) string { return st.Cursor.Inline(true).Render(s) }
 	// empty: on the placeholder's first character
 	if rows := composerRows(a.core.Composer.Ta); !strings.Contains(rows[0], caret(string([]rune(i18n.T("rv.markdownok"))[0]))) {
 		t.Errorf("no caret on the placeholder: %q", rows[0])

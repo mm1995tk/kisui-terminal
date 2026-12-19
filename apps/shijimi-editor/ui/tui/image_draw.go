@@ -7,6 +7,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/cells"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/theme"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/kitty"
 )
 
@@ -26,7 +27,7 @@ func sendImage(v *core.ImageView, w, h int) {
 // (drawMdRows) to the terminal.
 func (a *App) sendMdImages(images []screen.PreviewImage, w int) {
 	for _, im := range images {
-		sendImage(a.core.PreviewImage(im.Image.Blob), max(0, w-im.Col), im.Rows)
+		sendImage(a.core.Previews.Image(im.Image.Blob), max(0, w-im.Col), im.Rows)
 	}
 }
 
@@ -47,7 +48,7 @@ func imageBody(v *core.ImageView, w, h int) []string {
 		return v.Cache
 	}
 	out := make([]string, 0, h)
-	blank := stEmpty.Render(strings.Repeat(" ", max(0, w)))
+	blank := theme.StEmpty.Render(strings.Repeat(" ", max(0, w)))
 	if v.Err != nil || v.Img == nil || h <= 0 || w <= 0 {
 		for len(out) < h {
 			out = append(out, blank)
@@ -63,13 +64,13 @@ func imageBody(v *core.ImageView, w, h int) []string {
 		out = append(out, blank)
 	}
 	// The cells under a transparent image show the editor background.
-	bg := fmt.Sprintf("\x1b[48;2;%sm", core.RgbParams(cEditorBg))
+	bg := fmt.Sprintf("\x1b[48;2;%sm", core.RgbParams(theme.CEditorBg))
 	for _, line := range kitty.Placeholders(v.Id, cols, rows) {
 		if len(out) >= h {
 			break
 		}
-		out = append(out, stEmpty.Render(strings.Repeat(" ", padL))+bg+line+"\x1b[0m"+
-			stEmpty.Render(strings.Repeat(" ", max(0, w-padL-cols))))
+		out = append(out, theme.StEmpty.Render(strings.Repeat(" ", padL))+bg+line+"\x1b[0m"+
+			theme.StEmpty.Render(strings.Repeat(" ", max(0, w-padL-cols))))
 	}
 	for len(out) < h {
 		out = append(out, blank)
@@ -82,7 +83,7 @@ func imageBody(v *core.ImageView, w, h int) []string {
 // line, then the image iv (nil: none) in the terminal (see body).
 func drawImagePane(p screen.Pane, iv *core.ImageView, w, h int) []string {
 	out := make([]string, 0, h)
-	out = append(out, stPanelDim.Render(cells.Fit("  "+tr(p.Caption), w)))
+	out = append(out, theme.StPanelDim.Render(cells.Fit("  "+tr(p.Caption), w)))
 	if iv == nil {
 		imageView := core.ImageView{
 			Path:      "",
@@ -102,7 +103,7 @@ func drawImagePane(p screen.Pane, iv *core.ImageView, w, h int) []string {
 	if h-1 > 0 {
 		out = append(out, imageBody(iv, w, h-1)...)
 	}
-	blank := stEmpty.Render(strings.Repeat(" ", max(0, w)))
+	blank := theme.StEmpty.Render(strings.Repeat(" ", max(0, w)))
 	for len(out) < h {
 		out = append(out, blank)
 	}

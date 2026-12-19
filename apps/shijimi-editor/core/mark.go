@@ -186,7 +186,7 @@ func marksPending(file string) bool {
 // locked meanwhile, so that another shj does not write between the read and
 // the write. The answer is the marks the file has after it. The changes are
 // let go only when the file has them: when the write fails, they stay for the
-// next write (and the one when the editor ends, flushMarks).
+// next write (and the one when the editor ends, agentMarks.flush).
 func writeMarks(file, root string) (list []LineMark, gen int, err error) {
 	markOps.Lock()
 	defer markOps.Unlock()
@@ -300,7 +300,7 @@ func (a *Core) changeMarks(op markOp) []Effect {
 // newer); it reports a write that failed.
 func (a *Core) marksSaved(m MarksSaved) {
 	if m.Err != nil {
-		a.Fail(msg.ErrOf(msg.T("mark.savefail", m.Err)))
+		a.Status.Fail(msg.ErrOf(msg.T("mark.savefail", m.Err)))
 		return
 	}
 	s := a.markList()
@@ -315,11 +315,11 @@ func (a *Core) marksSaved(m MarksSaved) {
 	a.marks.gen++
 }
 
-// flushMarks writes the changes of the marks not written yet, now: the editor
+// flush writes the changes of the marks not written yet, now: the editor
 // is ending, and a write asked for by a save just before (:wq) may not have
 // run yet.
-func (a *Core) flushMarks() {
-	if s := a.marks.state; s != nil && s.file != "" && marksPending(s.file) {
+func (am *agentMarks) flush() {
+	if s := am.state; s != nil && s.file != "" && marksPending(s.file) {
 		_, _, _ = writeMarks(s.file, s.root) // the editor is ending: there is no status line to tell a failure on
 	}
 }
@@ -520,7 +520,7 @@ func (a *Core) gotoMark(d int) []Effect {
 	}
 	ms := a.placedMarks()
 	if len(ms) == 0 {
-		a.Info("mark.none")
+		a.Status.Info("mark.none")
 		return nil
 	}
 	after := func(m placedMark) bool { return m.Path > path || m.Path == path && m.at > row }
@@ -560,12 +560,12 @@ func (a *Core) showMark(m placedMark) []Effect {
 		Bare:   false,
 	})
 	if !e.IsZero() {
-		a.Fail(msg.ErrOf(e))
+		a.Status.Fail(msg.ErrOf(e))
 		return nil
 	}
 	t, e := a.openPointed(p)
 	if !e.IsZero() {
-		a.Fail(msg.ErrOf(e))
+		a.Status.Fail(msg.ErrOf(e))
 		return nil
 	}
 	a.placeAtPoint(t, p)
@@ -577,7 +577,7 @@ func (a *Core) showMark(m placedMark) []Effect {
 func (a *Core) removeMarkAtCursor() []Effect {
 	t := a.markTab()
 	if t == nil {
-		a.Info("mark.noneline")
+		a.Status.Info("mark.noneline")
 		return nil
 	}
 	var gone []LineMark
@@ -587,10 +587,10 @@ func (a *Core) removeMarkAtCursor() []Effect {
 		}
 	}
 	if len(gone) == 0 {
-		a.Info("mark.noneline")
+		a.Status.Info("mark.noneline")
 		return nil
 	}
-	a.Info("mark.removed")
+	a.Status.Info("mark.removed")
 	return a.changeMarks(removeOp(gone))
 }
 
@@ -598,15 +598,15 @@ func (a *Core) removeMarkAtCursor() []Effect {
 func (a *Core) removeFileMarks() []Effect {
 	t := a.markTab()
 	if t == nil {
-		a.Info("mark.nonefile")
+		a.Status.Info("mark.nonefile")
 		return nil
 	}
 	n := a.MarkCount(t.Buf.Path)
 	if n == 0 {
-		a.Info("mark.nonefile")
+		a.Status.Info("mark.nonefile")
 		return nil
 	}
-	a.Info("mark.cleared", n)
+	a.Status.Info("mark.cleared", n)
 	return a.changeMarks(clearOp(t.Buf.Path))
 }
 
@@ -614,7 +614,7 @@ func (a *Core) removeFileMarks() []Effect {
 func (a *Core) markPicker() []Effect {
 	ms := a.placedMarks()
 	if len(ms) == 0 {
-		a.Info("mark.none")
+		a.Status.Info("mark.none")
 		return nil
 	}
 	items := make([]PaletteItem, len(ms))

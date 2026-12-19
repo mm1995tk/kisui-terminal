@@ -9,6 +9,7 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core/ctl"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/theme"
 )
 
 // copiedToastFor is how long the "Copied" notice stays.
@@ -37,7 +38,7 @@ type copiedToastFade struct{ seq int }
 func (a *App) SelectionCopied() {
 	if g := a.mux.gui; g != nil {
 		a.later = append(a.later, func() tea.Msg {
-			if _, err := g.do(ctl.PaneRequest{
+			if _, err := g.Do(ctl.PaneRequest{
 				Op:     "copied",
 				TermID: "",
 				PID:    0,
@@ -86,10 +87,10 @@ func (a *App) toastEvent(m tea.Msg) bool {
 func drawCopiedToast() []string {
 	text := " " + strings.TrimSpace(tr(msg.T("toast.copied"))) + " "
 	w := ansi.StringWidth(text)
-	bd := bgfg(cHoverBg, cHoverBorder)
+	bd := theme.BgFg(theme.CHoverBg, theme.CHoverBorder)
 	return []string{
 		bd.Render("╭" + strings.Repeat("─", w) + "╮"),
-		bd.Render("│") + bgfg(cHoverBg, cHoverFg).Render(text) + bd.Render("│"),
+		bd.Render("│") + theme.BgFg(theme.CHoverBg, theme.CHoverFg).Render(text) + bd.Render("│"),
 		bd.Render("╰" + strings.Repeat("─", w) + "╯"),
 	}
 }

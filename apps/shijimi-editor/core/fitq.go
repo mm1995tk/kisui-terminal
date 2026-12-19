@@ -147,18 +147,18 @@ func (a *Core) FitFields(findCells, cmdCells int) {
 // FitSide keeps the file tree's selection on screen, and fits the list of
 // changes below it in the diff mode; bodyH is the height of the side bar.
 func (a *Core) FitSide(bodyH int) {
-	if !a.gui.treeHidden {
+	if !a.GUI.treeHidden {
 		a.Explorer.EnsureVisible(a.ExplorerH() - 1)
 	}
 	if a.ChangesListShown() {
-		a.FitChanges(bodyH - a.ExplorerH() - 1)
+		a.Gd.Fit(bodyH - a.ExplorerH() - 1)
 	}
 }
 
 // FitProposals fits the agent's proposal while there is one.
 func (a *Core) FitProposals() {
-	if a.ide.props.Len() > 0 {
-		a.PropView().fit(a)
+	if a.IDE.props.Len() > 0 {
+		a.IDE.PropView().fit(a)
 	}
 }
 

@@ -52,9 +52,9 @@ func defaultCommands() []Command {
 		{Name: msg.T("cmd.splitfocus"), Key: msg.S("Space w h l w"), run: func(a *Core) []Effect { return a.focusOtherPane() }},
 		{Name: msg.T("cmd.splitclose"), Key: msg.S("Space w q o"), run: func(a *Core) []Effect { a.closeSplit(true); return nil }},
 		{Name: msg.T("cmd.find"), Key: msg.S("Ctrl+F / /"), run: func(a *Core) []Effect {
-			return a.openCmdline("/")
+			return a.Cmd.open("/", a.CurText())
 		}},
-		{Name: msg.T("cmd.goto"), Key: msg.T("cmd.goto.key"), run: func(a *Core) []Effect { return a.openCmdline("#") }},
+		{Name: msg.T("cmd.goto"), Key: msg.T("cmd.goto.key"), run: func(a *Core) []Effect { return a.Cmd.open("#", a.CurText()) }},
 		{Name: msg.T("cmd.back"), Key: msg.S("Ctrl+O / Alt+←"), run: func(a *Core) []Effect { return a.jumpMove(-1) }},
 		{Name: msg.T("cmd.forward"), Key: msg.S("Ctrl+I / Alt+→"), run: func(a *Core) []Effect { return a.jumpMove(1) }},
 		{Name: msg.T("cmd.undo"), Key: msg.S("u / Ctrl+Z"), run: func(a *Core) []Effect { a.withBuf(func(b *buffer.Buffer) { b.Undo() }); return nil }},
@@ -113,15 +113,17 @@ type CmdLine struct {
 	from  buffer.Pos
 }
 
-func (a *Core) openCmdline(kind string) []Effect {
-	a.Cmd.Open = true
-	a.Cmd.kind = kind[:1]
-	a.Cmd.input.SetValue(kind[1:])
-	a.Cmd.input.CursorEnd()
-	if t := a.CurText(); t != nil {
-		a.Cmd.from = t.Buf.Cur
+// open opens the line of kind (its first character; the rest is typed in
+// it). t is the file the cursor is in, nil when none.
+func (cl *CmdLine) open(kind string, t *Tab) []Effect {
+	cl.Open = true
+	cl.kind = kind[:1]
+	cl.input.SetValue(kind[1:])
+	cl.input.CursorEnd()
+	if t != nil {
+		cl.from = t.Buf.Cur
 	}
-	a.Cmd.input.Focus()
+	cl.input.Focus()
 	return nil
 }
 
@@ -140,29 +142,29 @@ func (a *Core) gotoLineInput(v string) []Effect {
 	return a.SetFocus(FocusEditor)
 }
 
-// cmdPrefix is what the command line shows before the text: the key that
+// prefix is what the command line shows before the text: the key that
 // opened it ("/", "?", "s"), or the name of Go to line.
-func (a *Core) cmdPrefix() msg.Msg {
-	if a.Cmd.kind == "#" {
+func (cl *CmdLine) prefix() msg.Msg {
+	if cl.kind == "#" {
 		return msg.T("cmdline.goto")
 	}
-	return msg.S(a.Cmd.kind)
+	return msg.S(cl.kind)
 }
 
-func (a *Core) closeCmdline() {
-	a.Cmd.Open = false
-	a.Cmd.input.Blur()
+func (cl *CmdLine) close() {
+	cl.Open = false
+	cl.input.Blur()
 }
 
 func (a *Core) handleCmdlineKey(msg input.Key) []Effect {
 	switch msg.String() {
 	case "esc", "ctrl+c":
-		a.closeCmdline()
+		a.Cmd.close()
 		return nil
 	case "enter":
 		v := a.Cmd.input.Value()
 		kind := a.Cmd.kind
-		a.closeCmdline()
+		a.Cmd.close()
 		if kind == "#" {
 			return a.gotoLineInput(v)
 		}
@@ -183,7 +185,7 @@ func (a *Core) handleCmdlineKey(msg input.Key) []Effect {
 		return nil
 	case "backspace":
 		if a.Cmd.input.Value() == "" {
-			a.closeCmdline()
+			a.Cmd.close()
 			return nil
 		}
 	}
@@ -209,7 +211,7 @@ func (a *Core) ExecCommand(line string) []Effect {
 	name, arg, _ := strings.Cut(line, " ")
 	arg = strings.TrimSpace(arg)
 	if a.single && singleBlockedCommand(name) {
-		a.Fail(msg.Err("ex.nosubst", name))
+		a.Status.Fail(msg.Err("ex.nosubst", name))
 		return nil
 	}
 	switch name {
@@ -225,7 +227,7 @@ func (a *Core) ExecCommand(line string) []Effect {
 		return a.saveAll()
 	case "q", "quit", "qa", "quit-all":
 		if d := a.dirtyCount(); d > 0 {
-			a.Fail(msg.Err("ex.quitunsaved", d))
+			a.Status.Fail(msg.Err("ex.quitunsaved", d))
 			return nil
 		}
 		return a.exit()
@@ -237,7 +239,7 @@ func (a *Core) ExecCommand(line string) []Effect {
 			return nil
 		}
 		if d := a.dirtyCount(); d > 0 && !strings.HasSuffix(name, "!") {
-			a.Fail(msg.Err("ex.moreunsaved", d))
+			a.Status.Fail(msg.Err("ex.moreunsaved", d))
 			return nil
 		}
 		return a.exit()
@@ -264,7 +266,7 @@ func (a *Core) ExecCommand(line string) []Effect {
 			return nil
 		}
 		if arg == "" {
-			a.Fail(msg.Err("ex.newfile.usage"))
+			a.Status.Fail(msg.Err("ex.newfile.usage"))
 			return nil
 		}
 		return a.createFile(arg)
@@ -296,9 +298,9 @@ func (a *Core) ExecCommand(line string) []Effect {
 	case "reload", "rl":
 		if t := a.curTab(); t != nil && t.Kind == TabText && t.Buf.Path != "" {
 			if err := t.reload(); err != nil {
-				a.Fail(err)
+				a.Status.Fail(err)
 			} else {
-				a.InfoText(msg.T("ex.reloaded"))
+				a.Status.InfoText(msg.T("ex.reloaded"))
 			}
 		}
 	case "sh", "run", "!":
@@ -339,19 +341,19 @@ func (a *Core) ExecCommand(line string) []Effect {
 				a.attachLSP(t)
 			}
 		}
-		a.InfoText(msg.T("ex.lsprestarted"))
+		a.Status.InfoText(msg.T("ex.lsprestarted"))
 	case "trust":
 		a.trustCommand()
 	case "config-reload":
-		a.restrictIfNeeded()
+		a.Trust.restrictIfNeeded(a.Root, a.single)
 		cfg, err := config.Load(a.Root, a.configOptions())
 		if err != nil {
 			// Unlike at startup the editor is running: keep the settings it has
 			// and say what is wrong.
 			if ce, ok := errors.AsType[*config.Error](err); ok {
-				a.Fail(msg.Err("config.err.reload", ce.Summary()))
+				a.Status.Fail(msg.Err("config.err.reload", ce.Summary()))
 			} else {
-				a.Fail(err)
+				a.Status.Fail(err)
 			}
 			return nil
 		}
@@ -366,27 +368,27 @@ func (a *Core) ExecCommand(line string) []Effect {
 		if name := a.Cfg.Editor.Theme; name == "" || !a.setTheme(name) {
 			a.setTheme(DefaultTheme.Name)
 			if name != "" {
-				a.Fail(msg.Err("ex.unknowntheme.default", name))
+				a.Status.Fail(msg.Err("ex.unknowntheme.default", name))
 				return nil
 			}
 		}
-		a.Info("ex.configreloaded", strings.Join(a.Cfg.Sources, ", "))
-		a.warnConfig()
+		a.Status.Info("ex.configreloaded", strings.Join(a.Cfg.Sources, ", "))
+		a.Status.warnConfig(a.Cfg.Warnings)
 		a.loadKeymap()
 	case "theme":
 		if arg == "" {
 			return a.themePicker()
 		}
 		if !a.setTheme(arg) {
-			a.Fail(msg.Err("ex.unknowntheme", arg, strings.Join(themeNames(), ", ")))
+			a.Status.Fail(msg.Err("ex.unknowntheme", arg, strings.Join(themeNames(), ", ")))
 			return nil
 		}
-		a.Info("ex.themeis", CurTheme.Name)
+		a.Status.Info("ex.themeis", CurTheme.Name)
 	case "tree", "explorer":
 		a.SetSide(true)
 		return a.SetFocus(FocusExplorer)
 	default:
-		a.Fail(msg.Err("ex.unknowncmd", name))
+		a.Status.Fail(msg.Err("ex.unknowncmd", name))
 	}
 	return nil
 }

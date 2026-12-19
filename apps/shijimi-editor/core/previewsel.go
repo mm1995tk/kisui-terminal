@@ -46,7 +46,7 @@ func (a *Core) previewSelLive(t *Tab, w int) bool {
 
 // previewDoc is the document of t's preview at width w.
 func (a *Core) previewDoc(t *Tab, w int) markdown.Doc {
-	if a.previewFresh(t, w) {
+	if a.Previews.fresh(t, w) {
 		return *t.Md.cache
 	}
 	return a.renderPreview(t, w)
@@ -116,7 +116,7 @@ func (a *Core) PreviewSelMove(t *Tab, w int, p TextPos, release bool) {
 	}
 	if txt := previewSelText(a.previewDoc(s.tab, s.w), s.A, s.B, s.w); txt != "" {
 		a.CopyText(txt)
-		a.Info("preview.selcopied", utf8.RuneCountInString(txt))
+		a.Status.Info("preview.selcopied", utf8.RuneCountInString(txt))
 		a.port.SelectionCopied()
 	}
 }

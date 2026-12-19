@@ -1,19 +1,21 @@
-package tui
+package draw
 
 import (
 	"strings"
 
 	"github.com/charmbracelet/x/ansi"
+
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/theme"
 )
 
-// joinPanes puts the two panes side by side with a line between them.
-func joinPanes(left, right []string, leftW, rightW int) []string {
+// JoinPanes puts the two panes side by side with a line between them.
+func JoinPanes(left, right []string, leftW, rightW int) []string {
 	n := max(len(left), len(right))
 	out := make([]string, n)
-	sep := stSeparator.Render("│")
+	sep := theme.StSeparator.Render("│")
 	pad := func(s string, w int) string {
 		if n := ansi.StringWidth(s); n < w {
-			return s + stEmpty.Render(strings.Repeat(" ", w-n))
+			return s + theme.StEmpty.Render(strings.Repeat(" ", w-n))
 		}
 		return s
 	}

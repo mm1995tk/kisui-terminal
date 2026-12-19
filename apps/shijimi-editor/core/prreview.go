@@ -100,12 +100,12 @@ func (a *Core) loadReview() []Effect {
 
 func (a *Core) handlePRReview(m prReviewMsg) []Effect {
 	rv := &a.Gd.Rv
-	if m.seq != rv.seq || !a.PrShown() || a.Gd.Pr.Number != m.num {
+	if m.seq != rv.seq || !a.Gd.PrShown() || a.Gd.Pr.Number != m.num {
 		return nil
 	}
 	rv.Sync = m.sync
 	if m.err != nil {
-		a.Fail(m.err)
+		a.Status.Fail(m.err)
 	} else {
 		rv.Threads, rv.Viewed = m.data.Threads, m.data.Viewed
 		if c := a.Card; c != nil && !c.Thread.Pending {
@@ -128,8 +128,8 @@ func (a *Core) handlePRReview(m prReviewMsg) []Effect {
 }
 
 // PrShown reports whether diff mode compares with a pull request's base.
-func (a *Core) PrShown() bool {
-	return a.Gd.On && a.Gd.Base == BasePR && a.Gd.Pr != nil
+func (g *gitDiff) PrShown() bool {
+	return g.On && g.Base == BasePR && g.Pr != nil
 }
 
 // ---- files ----
@@ -144,8 +144,8 @@ func (a *Core) RepoPath(abs string) string {
 
 // IsStale reports whether file p (from the repository top) differs from the
 // pull request's head commit, so its line numbers may not match GitHub's.
-func (a *Core) IsStale(p string) bool {
-	return a.Gd.staleAll || a.Gd.stale[p]
+func (g *gitDiff) IsStale(p string) bool {
+	return g.staleAll || g.stale[p]
 }
 
 // threadsIn returns the threads of file p, sent ones first.
@@ -198,8 +198,8 @@ func (rv *prReview) viewedCount(files []*diff.File) int {
 
 // ReviewCommand runs Space v <key> from the command palette.
 func (a *Core) ReviewCommand(key string) []Effect {
-	if !a.PrShown() {
-		a.InfoText(msg.T("rv.needpr")) // says where reviewing works
+	if !a.Gd.PrShown() {
+		a.Status.InfoText(msg.T("rv.needpr")) // says where reviewing works
 		return nil
 	}
 	return a.ReviewKey(key)
@@ -237,7 +237,7 @@ func (a *Core) checkCommentable(p string, t *Tab) error {
 	if p == "" || a.Gd.ByAbs[filepath.Join(a.GitTopDir(), p)] == nil {
 		return msg.Err("rv.needchanged")
 	}
-	if a.IsStale(p) {
+	if a.Gd.IsStale(p) {
 		return msg.Err("rv.localchanged")
 	}
 	if t != nil && t.dirty() {
@@ -252,25 +252,25 @@ func (a *Core) checkCommentable(p string, t *Tab) error {
 func (a *Core) commentLines() []Effect {
 	p, t := a.reviewTarget()
 	if a.Focus == FocusChanges || t == nil {
-		a.Fail(msg.Err("rv.selectline"))
+		a.Status.Fail(msg.Err("rv.selectline"))
 		return nil
 	}
 	if err := a.checkCommentable(p, t); err != nil {
-		a.Fail(err)
+		a.Status.Fail(err)
 		return nil
 	}
 	at := a.cursorLines(t)
 	if dv := a.DiffFor(t); dv == nil || !dv.InHunk(at) {
 		if a.Gd.Pr.Host != "" {
 			// not GitHub: the limit is the editor's own
-			a.Fail(msg.Err("rv.outofdiff.near"))
+			a.Status.Fail(msg.Err("rv.outofdiff.near"))
 		} else {
-			a.Fail(msg.Err("rv.outofdiff"))
+			a.Status.Fail(msg.Err("rv.outofdiff"))
 		}
 		return nil
 	}
 	if a.Gd.Pr.Host == prhost.Forgejo && !at.Single() {
-		a.Fail(msg.Err("fj.norange"))
+		a.Status.Fail(msg.Err("fj.norange"))
 		return nil
 	}
 	thread := prhost.Thread{
@@ -287,7 +287,7 @@ func (a *Core) commentLines() []Effect {
 	return a.Compose(msg.T("rv.commentlabel").Add(linesOf(p, at)), "", a.suggestFrom(p, th), func(body string) []Effect {
 		th.Comments = []prhost.Comment{{Author: a.text(msg.T("rv.you")), Body: body, Created: time.Now()}}
 		a.Gd.Rv.Pending = append(a.Gd.Rv.Pending, th)
-		a.InfoText(msg.T("rv.commentadded"))
+		a.Status.InfoText(msg.T("rv.commentadded"))
 		return nil
 	})
 }
@@ -311,11 +311,11 @@ func linesOf(p string, at prline.Range) msg.Msg {
 func (a *Core) commentFile() []Effect {
 	p, t := a.reviewTarget()
 	if err := a.checkCommentable(p, t); err != nil {
-		a.Fail(err)
+		a.Status.Fail(err)
 		return nil
 	}
 	if a.Gd.Pr != nil && a.Gd.Pr.Host == prhost.Forgejo {
-		a.Fail(msg.Err("fj.nofile"))
+		a.Status.Fail(msg.Err("fj.nofile"))
 		return nil
 	}
 	return a.Compose(msg.T("rv.filecommentlabel").Add(p), "", nil, func(body string) []Effect {
@@ -326,7 +326,7 @@ func (a *Core) commentFile() []Effect {
 			Outdated: false,
 		}
 		a.Gd.Rv.Pending = append(a.Gd.Rv.Pending, &thread)
-		a.InfoText(msg.T("rv.filecommentadded"))
+		a.Status.InfoText(msg.T("rv.filecommentadded"))
 		return nil
 	})
 }
@@ -337,10 +337,10 @@ func (a *Core) commentFile() []Effect {
 func (a *Core) openThread() []Effect {
 	p, t := a.reviewTarget()
 	if p == "" {
-		a.Fail(msg.Err("rv.openfile"))
+		a.Status.Fail(msg.Err("rv.openfile"))
 		return nil
 	}
-	if t != nil && a.Focus != FocusChanges && !a.IsStale(p) {
+	if t != nil && a.Focus != FocusChanges && !a.Gd.IsStale(p) {
 		if ts := a.Gd.Rv.MarkedAt(p, a.cursorRowLines(t)...); len(ts) == 1 {
 			prCard := PrCard{
 				Thread:    ts[0],
@@ -355,7 +355,7 @@ func (a *Core) openThread() []Effect {
 	}
 	all := a.Gd.Rv.threadsIn(p)
 	if len(all) == 0 {
-		a.InfoText(msg.T("rv.nocomments"))
+		a.Status.InfoText(msg.T("rv.nocomments"))
 		return nil
 	}
 	if len(all) == 1 {
@@ -430,7 +430,7 @@ type viewedMsg struct {
 func (a *Core) toggleViewed() []Effect {
 	p, _ := a.reviewTarget()
 	if p == "" {
-		a.Fail(msg.Err("rv.openfile"))
+		a.Status.Fail(msg.Err("rv.openfile"))
 		return nil
 	}
 	if a.Gd.Pr.ID == "" {
@@ -444,11 +444,11 @@ func (a *Core) toggleViewed() []Effect {
 }
 
 func (a *Core) handleViewed(m viewedMsg) {
-	if !a.PrShown() || a.Gd.Pr.Number != m.num {
+	if !a.Gd.PrShown() || a.Gd.Pr.Number != m.num {
 		return // another pull request is shown now
 	}
 	if m.err != nil {
-		a.Fail(m.err)
+		a.Status.Fail(m.err)
 		return
 	}
 	if a.Gd.Rv.Viewed == nil {
@@ -458,13 +458,13 @@ func (a *Core) handleViewed(m viewedMsg) {
 	switch {
 	case m.viewed && a.Gd.Pr.Host == prhost.GitLab:
 		// the mark is the editor's own there
-		a.Info("rv.viewedon.local", m.path)
+		a.Status.Info("rv.viewedon.local", m.path)
 	case m.viewed && a.Gd.Pr.Host == prhost.Forgejo:
-		a.Info("rv.viewedon.local.fj", m.path)
+		a.Status.Info("rv.viewedon.local.fj", m.path)
 	case m.viewed:
-		a.Info("rv.viewedon", m.path)
+		a.Status.Info("rv.viewedon", m.path)
 	default:
-		a.Info("rv.viewedoff", m.path)
+		a.Status.Info("rv.viewedoff", m.path)
 	}
 }
 
@@ -491,10 +491,10 @@ func (a *Core) startSubmit(event string) []Effect {
 	title := msg.T("rv.submitprompt", eventNames()[event], n)
 	cmd := a.Compose(title, "", nil, func(body string) []Effect {
 		if event != "APPROVE" && body == "" && n == 0 {
-			a.Fail(msg.Err("rv.needbody"))
+			a.Status.Fail(msg.Err("rv.needbody"))
 			return nil
 		}
-		a.InfoText(msg.T("rv.submitting"))
+		a.Status.InfoText(msg.T("rv.submitting"))
 		root, pr, threads := a.Root, a.Gd.Pr, append([]*prhost.Thread(nil), a.Gd.Rv.Pending...)
 		return async(func() Event { return sendReview(root, pr, event, body, threads) })
 	})
@@ -521,7 +521,7 @@ func sendReview(root string, pr *prhost.Info, event, body string, threads []*prh
 
 func (a *Core) handleReviewSent(m reviewSentMsg) []Effect {
 	if m.err != nil {
-		a.Fail(m.err)
+		a.Status.Fail(m.err)
 		return nil
 	}
 	if m.num == a.Gd.Rv.num && len(m.sent) > 0 {
@@ -537,11 +537,11 @@ func (a *Core) handleReviewSent(m reviewSentMsg) []Effect {
 		}
 		a.Gd.Rv.Pending = keep
 	}
-	a.InfoText(m.done)
+	a.Status.InfoText(m.done)
 	if a.Card != nil && a.Card.Thread.Pending {
 		a.Card = nil
 	}
-	if !a.PrShown() || a.Gd.Pr.Number != m.num {
+	if !a.Gd.PrShown() || a.Gd.Pr.Number != m.num {
 		return nil
 	}
 	return a.loadReview()
@@ -805,7 +805,7 @@ func (a *Core) cardEdit() []Effect {
 func (a *Core) cardReply() []Effect {
 	t := a.Card.Thread
 	return a.Compose(msg.T("rv.replylabel").Add(threadWhere(t)), "", nil, func(body string) []Effect {
-		a.InfoText(msg.T("rv.replying"))
+		a.Status.InfoText(msg.T("rv.replying"))
 		root, pr, id := a.Root, a.Gd.Pr, t.ID
 		return async(func() Event {
 			return reviewSentMsg{
@@ -828,7 +828,7 @@ func (a *Core) cardDelete() []Effect {
 		}
 	}
 	a.Card = nil
-	a.InfoText(msg.T("rv.deletedunsent"))
+	a.Status.InfoText(msg.T("rv.deletedunsent"))
 	return nil
 }
 
@@ -882,7 +882,7 @@ func (a *Core) suggestFrom(p string, t *prhost.Thread) []string {
 	abs := filepath.Join(a.GitTopDir(), p)
 	for _, tb := range a.Tabs {
 		if tb.Path() == abs && tb.Kind == TabText && tb.leftOf == nil {
-			lines := a.shownTab(tb).Buf.Lines
+			lines := a.Gd.shownTab(tb).Buf.Lines
 			var out []string
 			for r := first - 1; r < last && r < len(lines); r++ {
 				out = append(out, string(lines[r]))
@@ -930,7 +930,7 @@ func suggestion(t *prhost.Thread) []string {
 // applySuggestion replaces the thread's lines with its suggestion and saves.
 func (a *Core) applySuggestion(c *PrCard) []Effect {
 	if err := a.checkCommentable(c.Path, nil); err != nil {
-		a.Fail(msg.Err("rv.sugglocal"))
+		a.Status.Fail(msg.Err("rv.sugglocal"))
 		return nil
 	}
 	lines := suggestion(c.Thread)
@@ -940,13 +940,13 @@ func (a *Core) applySuggestion(c *PrCard) []Effect {
 	t := a.CurText()
 	b := t.Buf
 	if t.dirty() {
-		a.Fail(msg.Err("rv.suggunsaved"))
+		a.Status.Fail(msg.Err("rv.suggunsaved"))
 		return nil
 	}
 	first, last, ok := c.Thread.Lines.On(prline.Head)
 	first, last = first-1, last-1
 	if !ok || first < 0 || last >= len(b.Lines) {
-		a.Fail(msg.Err("rv.nolinefile"))
+		a.Status.Fail(msg.Err("rv.nolinefile"))
 		return nil
 	}
 	start, end := buffer.Pos{Row: first, Col: 0}, buffer.Pos{Row: last, Col: len(b.Lines[last])}
@@ -966,7 +966,7 @@ func (a *Core) applySuggestion(c *PrCard) []Effect {
 	a.Follow = true
 	cmd := a.saveTab(t)
 	if !a.Status.Err {
-		a.Info("rv.suggapplied", c.Path)
+		a.Status.Info("rv.suggapplied", c.Path)
 	}
 	return Batch(cmd, a.SetFocus(FocusEditor))
 }
@@ -1005,7 +1005,7 @@ func (a *Core) HandleComposerKey(in input.Key) []Effect {
 	switch in.String() {
 	case "esc":
 		a.Composer = nil
-		a.InfoText(msg.T("rv.inputcancelled"))
+		a.Status.InfoText(msg.T("rv.inputcancelled"))
 		return nil
 	case "ctrl+enter", "alt+enter":
 		// Alt+Enter is for the terminals that send Ctrl+Enter as a plain Enter.
@@ -1020,7 +1020,7 @@ func (a *Core) HandleComposerKey(in input.Key) []Effect {
 		return nil
 	case "ctrl+s":
 		if c.orig == nil {
-			a.InfoText(msg.T("rv.suggestonline"))
+			a.Status.InfoText(msg.T("rv.suggestonline"))
 			return nil
 		}
 		block := "```suggestion\n" + strings.Join(c.orig, "\n") + "\n```\n"
@@ -1130,11 +1130,11 @@ func (a *Core) reviewMermaid() []string {
 // t's file: whether it differs from the pull request, and its comments
 // that have no line to sit on.
 func (a *Core) reviewNote(t *Tab) msg.Msg {
-	if !a.PrShown() {
+	if !a.Gd.PrShown() {
 		return msg.Msg{Key: "", Args: nil}
 	}
 	p := a.RepoPath(t.Buf.Path)
-	if a.IsStale(p) {
+	if a.Gd.IsStale(p) {
 		s := msg.T("rv.localdiff")
 		if n := len(a.Gd.Rv.threadsIn(p)); n > 0 {
 			s = s.Add(msg.T("rv.threadcount", n))

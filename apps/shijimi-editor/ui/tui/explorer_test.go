@@ -11,12 +11,13 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/draw"
 )
 
 // render fits the tree to h rows and draws it, the way View does.
 func renderExplorer(e *core.Explorer, w, h int, focused bool, activePath string) []string {
 	e.EnsureVisible(h - 1)
-	return drawExplorer(e, activePath, w, h, focused)
+	return draw.Explorer(e, activePath, w, h, focused)
 }
 
 func TestExplorerRenderIndentGuides(t *testing.T) {
@@ -136,11 +137,11 @@ func TestExplorerRowsInView(t *testing.T) {
 	e.Sel = 4
 	e.EnsureVisible(2) // a window of 2 rows
 	before := e.Scroll
-	rows := explorerRows(e, 3, filepath.Join(dir, "a"))
+	rows := draw.ExplorerRows(e, 3, filepath.Join(dir, "a"))
 	if e.Scroll != before {
 		t.Fatalf("making the rows moved the scroll: %d -> %d", before, e.Scroll)
 	}
-	if len(rows) != 2 || !rows[1].selected || rows[1].name != "e" || rows[0].selected {
+	if len(rows) != 2 || !rows[1].Selected || rows[1].Name != "e" || rows[0].Selected {
 		t.Errorf("rows = %+v", rows)
 	}
 }

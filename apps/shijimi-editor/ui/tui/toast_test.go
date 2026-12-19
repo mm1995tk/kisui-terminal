@@ -83,7 +83,7 @@ func TestSelectionCopyAsksTheGUI(t *testing.T) {
 	selectInHover(t, a)
 	runLater(a)
 	if !a.toast.on {
-		t.Fatal("an older GUI: no notice")
+		t.Fatal("an older mux.GUI: no notice")
 	}
 }
 

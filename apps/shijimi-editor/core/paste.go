@@ -26,7 +26,7 @@ func (a *Core) HandlePaste(in input.Paste) []Effect {
 		return nil
 	case a.Confirm != nil:
 		return nil
-	case a.ide.props.Len() > 0, a.Ctx != nil, a.InResizeMode():
+	case a.IDE.props.Len() > 0, a.Ctx != nil, a.InResizeMode():
 		return nil
 	case a.Cmd.Open:
 		return a.cmdlineInput(in)
@@ -48,7 +48,7 @@ func (a *Core) HandlePaste(in input.Paste) []Effect {
 		return nil
 	}
 	if a.FullPreview(t) {
-		a.InfoText(msg.T("app.fullpreview"))
+		a.Status.InfoText(msg.T("app.fullpreview"))
 		return nil
 	}
 	s := strings.ReplaceAll(in.Content, "\r\n", "\n")

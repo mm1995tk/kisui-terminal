@@ -13,13 +13,13 @@ import (
 const maxDiffFiles = 5000
 
 // ChangesReport is the CHANGES list for the GUI that shows it in its sidebar
-// (SetChangesInGUI): non-nil while the diff mode is on and the GUI lists its base (HEAD, or the PR with SetChangesPRInGUI), nil
+// (GUIFront.SetChanges): non-nil while the diff mode is on and the GUI lists its base (HEAD, or the PR with GUIFront.SetChangesPR), nil
 // otherwise (nothing to tell, or the shj shows the list itself). loading is
 // true while the list is being read after the diff mode was opened; there is
 // nothing to tell yet. At most maxDiffFiles files are told; the rest is cut.
 func (a *Core) ChangesReport() (d *ctl.PrimaryDiff, loading bool) {
 	g := &a.Gd
-	if !g.On || !a.changesInGUIFor(g.Base) {
+	if !g.On || !a.GUI.changesFor(g.Base) {
 		return nil, false
 	}
 	if g.Loading {
@@ -50,7 +50,7 @@ func (a *Core) ChangesReport() (d *ctl.PrimaryDiff, loading bool) {
 			d.Right = ctl.RightHead
 		}
 	}
-	if t := a.CurText(); t != nil && a.DiffFile(t) != nil {
+	if t := a.CurText(); t != nil && a.Gd.FileOf(t) != nil {
 		d.Selected = t.Buf.Path
 	}
 	return d, false

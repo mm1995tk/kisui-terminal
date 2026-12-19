@@ -87,28 +87,28 @@ func (a *Core) ClickSide(sy int, double bool) []Effect {
 	return a.SetFocus(FocusExplorer)
 }
 
-// HoverByPointer reports whether the open hover popup was opened by the
+// ByPointer reports whether the open hover popup was opened by the
 // pointer (it hangs from the character under it, not from the cursor).
-func (a *Core) HoverByPointer() bool { return a.Hover.At != nil }
+func (hp *HoverPopup) ByPointer() bool { return hp.At != nil }
 
-// staleMouseHover drops a mouse hover that is pending: the reply or the
+// staleMouse drops a mouse hover that is pending: the reply or the
 // timer of the word the pointer rested on is for a place that is gone, and
 // the word is forgotten so that resting on it again asks anew.
-func (a *Core) staleMouseHover() {
-	a.Hover.Seq++
-	a.Hover.Word = WordSpan{Row: 0, Start: 0, End: 0}
+func (hp *HoverPopup) staleMouse() {
+	hp.Seq++
+	hp.Word = WordSpan{Row: 0, Start: 0, End: 0}
 }
 
-// CloseHover closes the hover popup.
-func (a *Core) CloseHover() { a.Hover.Text, a.Hover.At = "", nil }
+// Close closes the hover popup.
+func (hp *HoverPopup) Close() { hp.Text, hp.At = "", nil }
 
 // PointerMoved ends the pointer's hover: a pending one is stale, the word it
 // belonged to and the cell it rested on are forgotten, and an open popup closes.
-func (a *Core) PointerMoved() {
-	a.staleMouseHover()
-	a.Hover.Cell = ScreenPt{X: -1, Y: -1}
-	a.Hover.posOK = false
-	a.CloseHover()
+func (hp *HoverPopup) PointerMoved() {
+	hp.staleMouse()
+	hp.Cell = ScreenPt{X: -1, Y: -1}
+	hp.posOK = false
+	hp.Close()
 }
 
 // ScrollCard scrolls the open review card by d rows.
@@ -139,11 +139,11 @@ func (a *Core) PointerCard() bool { return a.Card != nil && a.Card.ByPointer }
 
 // RestedOn reports whether the pointer rested on the cell pt last time, and
 // remembers pt as the cell it rests on.
-func (a *Core) RestedOn(pt ScreenPt) bool {
-	if pt == a.Hover.Cell {
+func (hp *HoverPopup) RestedOn(pt ScreenPt) bool {
+	if pt == hp.Cell {
 		return true
 	}
-	a.Hover.Cell = pt
+	hp.Cell = pt
 	return false
 }
 
@@ -152,26 +152,26 @@ func (a *Core) RestedOn(pt ScreenPt) bool {
 // word (ok: there is one). inBox says it is on the open hover popup. It
 // starts the dwell timer for the word, or leaves a popup that the pointer is
 // reading or whose word it is still on.
-func (a *Core) PointerRests(pos buffer.Pos, word WordSpan, ok, inBox bool) []Effect {
-	a.Hover.pos, a.Hover.posOK = pos, ok
-	if a.Hover.Text != "" && inBox {
+func (hp *HoverPopup) PointerRests(pos buffer.Pos, word WordSpan, ok, inBox bool) []Effect {
+	hp.pos, hp.posOK = pos, ok
+	if hp.Text != "" && inBox {
 		return nil // reading it (the wheel scrolls it); whatever hides below is not asked about
 	}
-	if a.Hover.Text != "" && a.Hover.At != nil {
+	if hp.Text != "" && hp.At != nil {
 		// A pointer popup also stays while the pointer is on the word it describes.
-		if ok && word == a.Hover.Word {
+		if ok && word == hp.Word {
 			return nil
 		}
-		a.CloseHover()
-	} else if ok && word == a.Hover.Word {
+		hp.Close()
+	} else if ok && word == hp.Word {
 		return nil // the timer for this word is already running
 	}
-	a.staleMouseHover()
+	hp.staleMouse()
 	if !ok {
 		return nil
 	}
-	a.Hover.Word = word
-	seq := a.Hover.Seq
+	hp.Word = word
+	seq := hp.Seq
 	return []Effect{StartTimer{After: hoverDelay, Fire: HoverDwell{Seq: seq}}}
 }
 
@@ -191,10 +191,10 @@ func (a *Core) SearchClick(x, y int) {
 	}
 }
 
-// ScrollHover scrolls the hover popup by d rows. How far it can go depends on
+// ScrollBy scrolls the hover popup by d rows. How far it can go depends on
 // the popup's size on the UI's screen, so the UI keeps the scroll inside the
-// rows (SetHoverTop) when it fits the popup.
-func (a *Core) ScrollHover(d int) { a.Hover.Scroll = max(0, a.Hover.Scroll+d) }
+// rows (HoverPopup.SetTop) when it fits the popup.
+func (hp *HoverPopup) ScrollBy(d int) { hp.Scroll = max(0, hp.Scroll+d) }
 
 // HoverCellWord is the character under the cell the pointer last rested on
 // and the word it belongs to. ok is false when the pointer is not on text.

@@ -7,6 +7,7 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/input"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/draw"
 )
 
 // mouse.go is where a pointer on the screen is worked out: which cell it is
@@ -35,7 +36,7 @@ func (a *App) termMouse(l layout, msg input.Mouse) (cmd []core.Effect, ok bool) 
 			t.dragTo(x, y)
 			if s := t.endSelect(); s != "" {
 				a.core.CopyText(s)
-				a.core.Info("app.termcopied", utf8.RuneCountInString(s))
+				a.core.Status.Info("app.termcopied", utf8.RuneCountInString(s))
 				a.SelectionCopied()
 			}
 		case input.MousePress:
@@ -99,7 +100,7 @@ func (a *App) HandleMouse(msg input.Mouse) []core.Effect {
 	l := a.layout()
 	// A press or the wheel over the other pane first moves the focus there.
 	if msg.Region == input.RegionOther && msg.Action == input.MousePress && (msg.Button == input.MouseLeft || msg.Button == input.MouseWheelUp || msg.Button == input.MouseWheelDown) {
-		a.core.FocusPane(a.core.OtherPane())
+		a.core.FocusPane(a.core.Panes.OtherPane())
 		l = a.layout()
 		// The pane under the pointer is the focused one now. Its corner has not
 		// moved, so Row and Col stay; only the name of the region changes.
@@ -149,19 +150,19 @@ func (a *App) HandleMouse(msg input.Mouse) []core.Effect {
 		// not the horizontal wheel
 	}
 	// A popup the pointer opened only owns the wheel while the pointer is on it.
-	if wheel != 0 && a.core.Hovering() && (!a.core.HoverByPointer() || a.inHoverBox(l, core.ScreenPt{X: x, Y: y})) {
+	if wheel != 0 && a.core.Hover.Open() && (!a.core.Hover.ByPointer() || a.inHoverBox(l, core.ScreenPt{X: x, Y: y})) {
 		if msg.Action == input.MousePress {
-			a.core.ScrollHover(wheel)
+			a.core.Hover.ScrollBy(wheel)
 		}
 		return nil
 	}
-	if a.core.Hovering() && msg.Button == input.MouseLeft {
+	if a.core.Hover.Open() && msg.Button == input.MouseLeft {
 		// A heading takes the press: its copy icon copies the section, the
 		// rest of it makes the section the current one. The matching release
 		// must not close the hover.
 		if bx, by, ok := a.hoverPos(l); ok && !a.hsel.dragging {
 			v := a.hoverView(l)
-			if sec, ok := v.HeadAt(y-by, a.core.HoverTop()); ok && x-bx >= 0 && x-bx < v.Width+4 {
+			if sec, ok := v.HeadAt(y-by, a.core.Hover.Scroll); ok && x-bx >= 0 && x-bx < v.Width+4 {
 				if msg.Action != input.MousePress {
 					return nil
 				}
@@ -169,7 +170,7 @@ func (a *App) HandleMouse(msg input.Mouse) []core.Effect {
 				if c := x - bx - 2; c >= v.Width-hoverIconWidth(a.core.Cfg.Editor.FileIcons) && c < v.Width {
 					return a.core.CopyHoverSection(sec)
 				}
-				a.core.FocusHoverSection(sec)
+				a.core.Hover.FocusSection(sec)
 				return nil
 			}
 		}
@@ -198,7 +199,7 @@ func (a *App) HandleMouse(msg input.Mouse) []core.Effect {
 		}
 	}
 	// Past the branches that keep the popup open: the pointer's hover is over.
-	a.core.PointerMoved()
+	a.core.Hover.PointerMoved()
 	if msg.Action == input.MousePress && hwheel == 0 && wheel != 0 && shiftSideways {
 		hwheel = wheel / 3 * core.HscrollWheel
 	}
@@ -279,7 +280,7 @@ func (a *App) HandleMouse(msg input.Mouse) []core.Effect {
 	case msg.Region == input.RegionNone:
 		return nil // the diff mode header and help lines
 	case msg.Region == input.RegionEditor && msg.Row == 0 && a.diffHeaderShown():
-		if f := a.core.DiffFile(a.core.Cur()); !a.core.DiffSingle(f) { // the header of a diff, in the place of the title row
+		if f := a.core.Gd.FileOf(a.core.Cur()); !a.core.DiffSingle(f) { // the header of a diff, in the place of the title row
 			a.core.ToggleSplit()
 		}
 		return nil
@@ -293,7 +294,7 @@ func (a *App) HandleMouse(msg input.Mouse) []core.Effect {
 			return nil
 		}
 		if t.Kind == core.TabText {
-			if a.core.DiffFile(t) != nil {
+			if a.core.Gd.FileOf(t) != nil {
 				g := a.dvGeom(l)
 				if msg.Col >= g.BarX-l.rightX {
 					if dv := a.core.DiffFor(t); dv != nil {
@@ -400,7 +401,7 @@ func (a *App) passiveMotion(l layout, msg input.Mouse) []core.Effect {
 		// resting on a comment marker shows its thread
 		if !a.core.CardOnThread(th) {
 			a.core.ShowCard(th, a.core.CurText().Buf.Path, x, y, true)
-			a.core.CloseHover()
+			a.core.Hover.Close()
 		}
 		return nil
 	}
@@ -415,17 +416,17 @@ func (a *App) passiveMotion(l layout, msg input.Mouse) []core.Effect {
 	}
 	if !a.core.FocusIs(core.FocusEditor) {
 		// The keys belong to another pane; a popup must not open over them.
-		if a.core.HoverByPointer() {
-			a.core.CloseHover()
+		if a.core.Hover.ByPointer() {
+			a.core.Hover.Close()
 		}
 		return nil
 	}
 	pt := core.ScreenPt{X: x, Y: y}
-	if a.core.RestedOn(pt) {
+	if a.core.Hover.RestedOn(pt) {
 		return nil
 	}
 	pos, word, ok := a.mouseWord(l, pt)
-	return a.core.PointerRests(pos, word, ok, a.core.Hovering() && a.inHoverBox(l, pt))
+	return a.core.Hover.PointerRests(pos, word, ok, a.core.Hover.Open() && a.inHoverBox(l, pt))
 }
 
 // mouseBufPos maps a screen cell to the buffer position of the character under
@@ -507,16 +508,16 @@ func (a *App) copyButtonHit(l layout, msg input.Mouse) bool {
 	}
 	w := l.rightW
 	if a.diffHeaderShown() { // the header of a diff: the hint takes its width first
-		w -= diffHintWidth(diffHint(a.core.DiffFor(t)))
+		w -= draw.DiffHintWidth(draw.DiffHint(a.core.DiffFor(t)))
 	}
-	bw := titleCopyWidth(a.core.TitleOf(t), w, a.core.Cfg.Editor.FileIcons) // the same width as drawDiffHeader
+	bw := draw.TitleCopyWidth(a.core.TitleOf(t), w, a.core.Cfg.Editor.FileIcons) // the same width as draw.DiffHeader
 	return bw > 0 && msg.Col >= 0 && msg.Col < bw
 }
 
 // diffHeaderShown reports whether the current pane shows the header of a diff
 // in the place of its title row.
 func (a *App) diffHeaderShown() bool {
-	return a.core.DiffFile(a.core.Cur()) != nil
+	return a.core.Gd.FileOf(a.core.Cur()) != nil
 }
 
 // hoverSelect is the left button on the hover popup's text: a press starts a
@@ -531,7 +532,7 @@ func (a *App) hoverSelect(l layout, msg input.Mouse, x, y int) (handled bool) {
 			a.hsel.dragging = false // the release was lost
 			return false
 		}
-		if !a.core.Hovering() || !a.hoverSelLive() {
+		if !a.core.Hover.Open() || !a.hoverSelLive() {
 			a.hsel = hoverSel{
 				text:     "",
 				dragging: false,
@@ -553,28 +554,28 @@ func (a *App) hoverSelect(l layout, msg input.Mouse, x, y int) (handled bool) {
 			return true
 		}
 		v := a.hoverView(l)
-		a.hsel.b = v.PointAt(x-bx, y-by, a.core.HoverTop())
+		a.hsel.b = v.PointAt(x-bx, y-by, a.core.Hover.Scroll)
 		a.hsel.on = a.hsel.a != a.hsel.b
 		if msg.Action == input.MouseRelease {
 			a.hsel.dragging = false
 			if s := v.SelText(a.hsel.a, a.hsel.b); a.hsel.on && s != "" { // empty when only the blank right of a short line was dragged: the clipboard stays
 				a.core.CopyText(s)
-				a.core.Info("app.hoverselcopied", utf8.RuneCountInString(s))
+				a.core.Status.Info("app.hoverselcopied", utf8.RuneCountInString(s))
 				a.SelectionCopied()
-			} else if url := v.LinkAt(x-bx, y-by, a.core.HoverTop()); !a.hsel.on && url != "" { // a click on a link opens it
+			} else if url := v.LinkAt(x-bx, y-by, a.core.Hover.Scroll); !a.hsel.on && url != "" { // a click on a link opens it
 				a.core.OpenHoverLink(url)
 			}
 		}
 		return true
 	}
-	if msg.Action == input.MousePress && msg.Button == input.MouseLeft && a.core.Hovering() && a.inHoverBox(l, core.ScreenPt{X: x, Y: y}) {
+	if msg.Action == input.MousePress && msg.Button == input.MouseLeft && a.core.Hover.Open() && a.inHoverBox(l, core.ScreenPt{X: x, Y: y}) {
 		bx, by, ok := a.hoverPos(l)
 		if !ok {
 			return false
 		}
-		p := a.hoverView(l).PointAt(x-bx, y-by, a.core.HoverTop())
+		p := a.hoverView(l).PointAt(x-bx, y-by, a.core.Hover.Scroll)
 		a.hsel = hoverSel{
-			text:     a.core.HoverContent(),
+			text:     a.core.Hover.Text,
 			dragging: true,
 			a:        p,
 			b:        p,
@@ -607,7 +608,7 @@ func (a *App) previewDrag(l layout, msg input.Mouse) bool {
 		return false
 	}
 	t := a.core.CurText()
-	if t == nil || t.Md.Mode == core.PreviewOff || a.core.DiffFile(t) != nil {
+	if t == nil || t.Md.Mode == core.PreviewOff || a.core.Gd.FileOf(t) != nil {
 		a.core.PrevSel = core.PreviewSel{
 			On:       false,
 			Dragging: false,

@@ -7,6 +7,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/draw"
 )
 
 // Full-width characters take two cells and a tab goes to the next tab stop.
@@ -21,7 +22,7 @@ func TestPaneWideAndCombining(t *testing.T) {
 		}
 	}
 	tb := paneTab(string(line))
-	rows := renderEditor(tb, 30, 1, core.EditorOpts{
+	rows := draw.RenderEditor(tb, 30, 1, core.EditorOpts{
 		IndentGuides: false,
 		Focused:      false,
 		Query:        "",

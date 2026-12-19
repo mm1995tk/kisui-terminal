@@ -16,19 +16,19 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
-// ideLink is the editor's side of the Claude Code IDE integration: the server
+// IDELink is the editor's side of the Claude Code IDE integration: the server
 // cmd made, the changes an agent proposed and waits on, and the selection last
 // reported.
-type ideLink struct {
+type IDELink struct {
 	server *ide.Server
 	props  ide.Proposals // agent changes waiting for the user's decision
 	shown  *ProposalView // the first of them as drawn (PropView)
 	sel    ide.SelectionTracker
 }
 
-// SetIDE attaches the MCP server cmd made for the program, so the
+// SetServer attaches the MCP server cmd made for the program, so the
 // editor can push events.
-func (a *Core) SetIDE(s *ide.Server) { a.ide.server = s }
+func (il *IDELink) SetServer(s *ide.Server) { il.server = s }
 
 func (a *Core) ideAbs(p string) string {
 	if !filepath.IsAbs(p) {
@@ -65,15 +65,15 @@ func (a *Core) currentSelection() (ide.Selection, bool) {
 // NotifySelection pushes selection_changed when the cursor or selection of
 // the active file moved since the last push.
 func (a *Core) NotifySelection() {
-	if a.ide.server == nil || !a.ide.server.Connected() {
+	if a.IDE.server == nil || !a.IDE.server.Connected() {
 		return
 	}
 	sel, ok := a.currentSelection()
 	if !ok {
 		return
 	}
-	if a.ide.sel.Observe(sel) {
-		a.ide.server.Notify("selection_changed", sel)
+	if a.IDE.sel.Observe(sel) {
+		a.IDE.server.Notify("selection_changed", sel)
 	}
 }
 
@@ -81,7 +81,7 @@ func (a *Core) NotifySelection() {
 // cursor line) so it can refer to it; it returns false when no agent is
 // connected.
 func (a *Core) mentionContext() bool {
-	if a.ide.server == nil || !a.ide.server.Connected() {
+	if a.IDE.server == nil || !a.IDE.server.Connected() {
 		return false
 	}
 	sel, ok := a.currentSelection()
@@ -89,12 +89,12 @@ func (a *Core) mentionContext() bool {
 		return false
 	}
 	start, end := sel.MentionRange()
-	a.ide.server.Notify("at_mentioned", map[string]any{
+	a.IDE.server.Notify("at_mentioned", map[string]any{
 		"filePath":  sel.FilePath,
 		"lineStart": start,
 		"lineEnd":   end,
 	})
-	a.Info("ide.sent", a.Rel(sel.FilePath))
+	a.Status.Info("ide.sent", a.Rel(sel.FilePath))
 	return true
 }
 
@@ -150,7 +150,7 @@ func (a *Core) ideCall(m IDECall) (res ide.Reply, cmd []Effect, pending bool) {
 			return ok(map[string]any{"success": true, "text": sel.Text, "filePath": sel.FilePath,
 				"fileUrl": sel.FileURL, "selection": sel.Selection})
 		}
-		if last := a.ide.sel.Last(); m.Tool == "getLatestSelection" && last != nil {
+		if last := a.IDE.sel.Last(); m.Tool == "getLatestSelection" && last != nil {
 			return ok(map[string]any{"success": true, "text": last.Text, "filePath": last.FilePath,
 				"fileUrl": last.FileURL, "selection": last.Selection})
 		}
@@ -244,16 +244,16 @@ func (a *Core) ideCall(m IDECall) (res ide.Reply, cmd []Effect, pending bool) {
 		}
 		oldPath, newPath := a.ideAbs(args.OldPath), a.ideAbs(args.NewPath)
 		old, _ := regular.ReadFile(oldPath)
-		a.ide.props.Add(ide.NewProposal(args.TabName, oldPath, newPath, string(old), args.NewText, m.Reply))
+		a.IDE.props.Add(ide.NewProposal(args.TabName, oldPath, newPath, string(old), args.NewText, m.Reply))
 		return ide.Reply{Content: nil, Err: nil}, nil, true
 	case "closeAllDiffTabs":
-		n := a.ide.props.Len()
-		for _, p := range a.ide.props.All() {
+		n := a.IDE.props.Len()
+		for _, p := range a.IDE.props.All() {
 			a.closeProposal(p)
 		}
 		return ide.Reply{Content: []ide.Content{ide.Text(fmt.Sprintf("CLOSED_%d_DIFF_TABS", n))}, Err: nil}, nil, false
 	case "close_tab":
-		if named := a.ide.props.Named(args.TabName); len(named) > 0 {
+		if named := a.IDE.props.Named(args.TabName); len(named) > 0 {
 			a.closeProposal(named[0])
 			return ide.Reply{Content: []ide.Content{ide.Text("TAB_CLOSED")}, Err: nil}, nil, false
 		}

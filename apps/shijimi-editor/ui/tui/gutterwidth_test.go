@@ -10,9 +10,11 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/charmbracelet/x/ansi"
+
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/draw"
 )
 
 // The line number column is a mark cell, the number and one space: the digits
@@ -33,7 +35,7 @@ func TestGutterWidthDrawAndClick(t *testing.T) {
 	if gw := core.GutterWidth(tb.Buf); gw != 5 {
 		t.Fatalf("GutterWidth = %d, want 5", gw)
 	}
-	rows := renderEditor(tb, 30, 2, core.EditorOpts{
+	rows := draw.RenderEditor(tb, 30, 2, core.EditorOpts{
 		IndentGuides: false,
 		Focused:      false,
 		Query:        "",
@@ -114,7 +116,7 @@ func TestGutterWidthDiffOldLine(t *testing.T) {
 		Note:   "",
 		Head:   nil,
 	}
-	got := ansi.Strip(drawOldLine(p, pl, 20, nil))
+	got := ansi.Strip(draw.OldLine(p, pl, 20, nil))
 	if want := "   7 abc"; strings.TrimRight(got, " ") != want {
 		t.Errorf("drawn = %q, want %q", got, want)
 	}

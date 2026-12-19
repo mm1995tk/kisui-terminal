@@ -126,19 +126,19 @@ func TestSpaceEAsksGUIExplorer(t *testing.T) {
 	a := newTestApp(t, "hello\n")
 	a.core.SetTreeHidden(true)
 	calls := 0
-	a.core.SetGUIExplorer(func() error { calls++; return nil })
+	a.core.GUI.SetFocusExplorer(func() error { calls++; return nil })
 	a.core.SpaceMode("e")
 	if calls != 1 || a.core.Focus != core.FocusEditor {
 		t.Errorf("calls=%d focus=%v", calls, a.core.Focus)
 	}
-	a.core.SetGUIExplorer(func() error { calls++; return errors.New("unknown op") })
+	a.core.GUI.SetFocusExplorer(func() error { calls++; return errors.New("unknown op") })
 	a.core.SpaceMode("e")
 	if calls != 2 || a.core.Focus != core.FocusEditor {
 		t.Errorf("refused: calls=%d focus=%v", calls, a.core.Focus)
 	}
 	// A shj with its own tree (not in a GUI, or not the primary) never asks.
 	b := newTestApp(t, "hello\n")
-	b.core.SetGUIExplorer(func() error { calls++; return nil })
+	b.core.GUI.SetFocusExplorer(func() error { calls++; return nil })
 	b.core.SpaceMode("e")
 	if calls != 2 || b.core.Focus != core.FocusExplorer {
 		t.Errorf("own tree: calls=%d focus=%v", calls, b.core.Focus)
@@ -150,7 +150,7 @@ func TestSpaceEAsksGUIExplorer(t *testing.T) {
 func TestFileReporterDiff(t *testing.T) {
 	a := newTestApp(t, "hello\n")
 	a.core.SetTreeHidden(true)
-	a.core.SetChangesInGUI(true)
+	a.core.GUI.SetChanges(true)
 	var got []ctl.PrimaryFile
 	a.SetFileReporter(func(f ctl.PrimaryFile) { got = append(got, f) })
 	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})

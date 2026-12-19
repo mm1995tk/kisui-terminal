@@ -36,7 +36,7 @@ func (m EditMode) label() string {
 // fills the editor area: scrolling, counts, the leader and command line, and
 // ctrl chords. Anything else would edit a buffer that is not visible.
 func (a *Core) fullPreviewKey(key string) bool {
-	if a.InSpaceTree() {
+	if a.Helix.InSpaceTree() {
 		return a.spaceKeyAllowed(key) // the tree hides the rows that would edit the hidden buffer
 	}
 	if a.Helix.Pending != "" {
@@ -65,7 +65,7 @@ func (a *Core) HandleHelixKey(in input.Key) []Effect {
 		a.Helix.Mode = ModeNormal // e.g. after switching back to this tab from insert mode
 		if !a.fullPreviewKey(in.String()) {
 			a.Helix.Pending, a.Helix.count = "", 0
-			a.InfoText(msg.T("app.fullpreview"))
+			a.Status.InfoText(msg.T("app.fullpreview"))
 			return nil
 		}
 	}
@@ -78,7 +78,7 @@ func (a *Core) HandleHelixKey(in input.Key) []Effect {
 	ext := a.Helix.Mode == ModeSelect
 
 	// pending multi-key sequences
-	if a.InSpaceTree() {
+	if a.Helix.InSpaceTree() {
 		return a.spaceKey(key)
 	}
 	if a.Helix.Pending != "" {
@@ -124,10 +124,10 @@ func (a *Core) HandleHelixKey(in input.Key) []Effect {
 		return nil
 	case "s":
 		if _, _, ok := b.Selection(); !ok && !b.HasExtra() {
-			a.InfoText(msg.T("helix.selectfirst"))
+			a.Status.InfoText(msg.T("helix.selectfirst"))
 			return nil
 		}
-		return a.openCmdline("s")
+		return a.Cmd.open("s", a.CurText())
 	}
 
 	if key == string(lineFlipKey) {
@@ -166,7 +166,7 @@ func (a *Core) helixNormalKey(b *buffer.Buffer, key string, ext bool, count int,
 
 	// --- search ---
 	case "/", "?":
-		return a.openCmdline(key)
+		return a.Cmd.open(key, a.CurText())
 	case "n":
 		a.pushJump()
 		a.searchNext(false)
@@ -177,7 +177,7 @@ func (a *Core) helixNormalKey(b *buffer.Buffer, key string, ext bool, count int,
 		if s := b.SelectedText(); s != "" && !strings.Contains(s, "\n") {
 			a.pushJump()
 			a.Helix.lastSearch = s
-			a.Info("helix.search", s)
+			a.Status.Info("helix.search", s)
 		}
 
 	// --- prefixes ---
@@ -199,9 +199,9 @@ func (a *Core) helixNormalKey(b *buffer.Buffer, key string, ext bool, count int,
 // PageSize is how many rows a page scroll moves.
 func (a *Core) PageSize() int { return max(1, a.EditRows()-2) }
 
-func (a *Core) enterInsert() []Effect {
-	a.Helix.dot.rec = nil
-	a.Helix.Mode = ModeInsert
+func (hx *HelixState) enterInsert() []Effect {
+	hx.dot.rec = nil
+	hx.Mode = ModeInsert
 	return nil
 }
 
@@ -264,7 +264,7 @@ func (a *Core) helixPending(p, key string, msg input.Key) []Effect {
 		}
 	case "m i", "m a":
 		if single && !b.SelectTextObject(r, p == "m a") {
-			a.Info("helix.notfoundc", r)
+			a.Status.Info("helix.notfoundc", r)
 		}
 	case "]":
 		switch key {
@@ -286,7 +286,7 @@ func (a *Core) helixPending(p, key string, msg input.Key) []Effect {
 				b.Anchor = nil
 			}
 			if !b.FindChar(r, p == "f" || p == "t", p == "t" || p == "T", true) {
-				a.Info("helix.notfoundc", r)
+				a.Status.Info("helix.notfoundc", r)
 			}
 		}
 	case "r":
@@ -462,7 +462,7 @@ func (a *Core) searchNext(backward bool) {
 	}
 	p, ok := b.Find(a.Helix.lastSearch, from, backward)
 	if !ok {
-		a.Fail(msg.ErrOf(msg.T("app.notfound").Add(a.Helix.lastSearch)))
+		a.Status.Fail(msg.ErrOf(msg.T("app.notfound").Add(a.Helix.lastSearch)))
 		return
 	}
 	if a.Helix.Mode == ModeSelect && b.Anchor != nil {
@@ -508,22 +508,22 @@ func (a *Core) selectMatches(pattern string) {
 	}
 	re, err := regexp.Compile(pattern)
 	if err != nil {
-		a.Fail(err)
+		a.Status.Fail(err)
 		return
 	}
 	if err := t.Buf.SelectMatches(re); err != nil {
-		a.Fail(err)
+		a.Status.Fail(err)
 		return
 	}
 	a.Helix.Mode = ModeNormal
 	a.Follow = true
-	a.Info("helix.cursors", len(t.Buf.Extra())+1)
+	a.Status.Info("helix.cursors", len(t.Buf.Extra())+1)
 }
 
 // cursorCell is where a cursor is drawn: Helix draws it on the last
 // selected character when the selection extends forwards.
-func (a *Core) cursorCell(b *buffer.Buffer, anchor *buffer.Pos, cur buffer.Pos) buffer.Pos {
-	if a.Helix.Mode == ModeInsert || anchor == nil || !anchor.Less(cur) {
+func (hx *HelixState) cursorCell(b *buffer.Buffer, anchor *buffer.Pos, cur buffer.Pos) buffer.Pos {
+	if hx.Mode == ModeInsert || anchor == nil || !anchor.Less(cur) {
 		return cur
 	}
 	if cur.Col > 0 {

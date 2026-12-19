@@ -152,21 +152,21 @@ func headDriftOf(root string, pr *prhost.Info) HeadDrift {
 // from its remote (left: the pair's left side, right: its right side) and
 // the reason. Neither is set when neither side is HEAD ("PR's base <-
 // working tree"), whatever the drift.
-func (a *Core) DriftSides() (left, right bool, note msg.Msg) {
-	if !a.Gd.On || !a.Gd.drift.Drifted() {
+func (g *gitDiff) DriftSides() (left, right bool, note msg.Msg) {
+	if !g.On || !g.drift.Drifted() {
 		return false, false, msg.Msg{Key: "", Args: nil}
 	}
-	left, right = a.Gd.Base == BaseHead, a.Gd.RightSide() == RightHead
+	left, right = g.Base == BaseHead, g.RightSide() == RightHead
 	if !left && !right {
 		return false, false, msg.Msg{Key: "", Args: nil}
 	}
-	return left, right, a.Gd.drift.text()
+	return left, right, g.drift.text()
 }
 
 // DiffBandRows is the rows the band over diff mode takes: 1 while a side that
 // is HEAD has drifted from its remote, otherwise 0.
 func (a *Core) DiffBandRows() int {
-	if _, _, note := a.DriftSides(); !note.IsZero() {
+	if _, _, note := a.Gd.DriftSides(); !note.IsZero() {
 		return 1
 	}
 	return 0
@@ -376,7 +376,7 @@ func (a *Core) ApplyChanges(m ChangesLoadedMsg) {
 		if m.base == BasePR {
 			// fall back to HEAD <- working tree so the mode stays usable
 			a.Gd.Base, a.Gd.Right, a.Gd.Pr = BaseHead, RightWork, nil
-			a.Fail(m.err)
+			a.Status.Fail(m.err)
 			a.Gd.err = msg.Msg{Key: "", Args: nil}
 		}
 		return
@@ -647,7 +647,7 @@ func normRight(r string) string {
 }
 
 // Sides is the pair diff mode compares now.
-func (a *Core) Sides() Sides { return Sides{Left: a.Gd.Base, Right: a.Gd.RightSide()} }
+func (g *gitDiff) Sides() Sides { return Sides{Left: g.Base, Right: g.RightSide()} }
 
 // CycleSides is Space g x (x in CHANGES): diff mode moves on to the next pair
 // of sideCycle. From HEAD <- working tree it looks up the branch's pull
@@ -656,7 +656,7 @@ func (a *Core) CycleSides() []Effect {
 	if a.single || !a.Gd.On {
 		return nil
 	}
-	i := slices.Index(sideCycle, a.Sides())
+	i := slices.Index(sideCycle, a.Gd.Sides())
 	return a.openSides(sideCycle[(i+1)%len(sideCycle)], true)
 }
 
@@ -753,7 +753,7 @@ func (a *Core) closeDiff() []Effect {
 		a.Focus = a.explorerFocus()
 	}
 	a.Follow = true
-	a.InfoText(msg.T("gd.closed"))
+	a.Status.InfoText(msg.T("gd.closed"))
 	return nil
 }
 
@@ -762,7 +762,7 @@ func (a *Core) closeDiff() []Effect {
 // when there is none, the list of every open pull request (quiet: only a
 // word that there is none).
 func (a *Core) branchPR(right string, quiet bool) []Effect {
-	a.InfoText(msg.T("gd.findingpr"))
+	a.Status.InfoText(msg.T("gd.findingpr"))
 	a.Gd.PrSeq++
 	root, seq, branch := a.Root, a.Gd.PrSeq, a.Branch
 	return async(func() Event {
@@ -777,7 +777,7 @@ func (a *Core) handleBranchPRs(m branchPRsMsg) []Effect {
 	}
 	switch {
 	case m.err != nil:
-		a.Fail(m.err)
+		a.Status.Fail(m.err)
 		return nil
 	case len(m.prs) == 1:
 		return a.findPR(m.prs[0].Number, m.right)
@@ -785,10 +785,10 @@ func (a *Core) handleBranchPRs(m branchPRsMsg) []Effect {
 		return a.showPRList(prListMsg{prs: m.prs, right: m.right, err: nil})
 	}
 	if m.quiet {
-		a.InfoText(msg.T("gd.nobranchprhead"))
+		a.Status.InfoText(msg.T("gd.nobranchprhead"))
 		return nil
 	}
-	a.InfoText(msg.T("gd.nobranchpr"))
+	a.Status.InfoText(msg.T("gd.nobranchpr"))
 	return listPRs(a.Root, m.right)
 }
 
@@ -800,7 +800,7 @@ func (a *Core) findPR(num int, right string) []Effect { return a.lookupPR(num, f
 func (a *Core) refreshPR() []Effect { return a.lookupPR(a.Gd.Pr.Number, true, a.Gd.RightSide()) }
 
 func (a *Core) lookupPR(num int, refresh bool, right string) []Effect {
-	a.InfoText(msg.T("gd.findingpr"))
+	a.Status.InfoText(msg.T("gd.findingpr"))
 	a.Gd.PrSeq++
 	root, seq := a.Root, a.Gd.PrSeq
 	return async(func() Event {
@@ -815,7 +815,7 @@ func (a *Core) HandlePRFound(m PrFoundMsg) []Effect {
 		return nil // the mode was closed or switched meanwhile
 	}
 	if m.err != nil {
-		a.Fail(m.err)
+		a.Status.Fail(m.err)
 		if g := &a.Gd; m.Refresh && g.On && g.Base == BasePR && g.Pr != nil && g.Pr.Number == m.Num {
 			return a.ReloadChanges() // r: the list still updates without gh
 		}
@@ -841,14 +841,14 @@ func (a *Core) HandlePRFound(m PrFoundMsg) []Effect {
 		if !a.gitRestricted() || a.Trust.prFetchDeclined {
 			return open()
 		}
-		a.askTrustForPR(open, open)
+		a.Trust.askForPR(open, open, a.Gd.PrSeq)
 		return nil
 	}
 	if rv := a.Gd.Rv; len(rv.Pending) > 0 && rv.num != pr.Number {
 		yesNo := YesNo{
 			Prompt: msg.T("gd.discardcomments", rv.num, len(rv.Pending), pr.Number),
 			yes:    proceed,
-			no:     func() []Effect { a.Info("gd.cancelopen", pr.Number); return nil },
+			no:     func() []Effect { a.Status.Info("gd.cancelopen", pr.Number); return nil },
 		}
 		a.Confirm = &yesNo
 		return nil
@@ -866,16 +866,16 @@ func (a *Core) openPR(pr *prhost.Info, right string) []Effect {
 // to stash uncommitted changes, then opens it.
 func (a *Core) switchToPR(pr *prhost.Info, right string) []Effect {
 	if a.gitRestricted() {
-		a.Fail(msg.Err("gd.untrustedswitch", pr.Number))
+		a.Status.Fail(msg.Err("gd.untrustedswitch", pr.Number))
 		return nil
 	}
 	if n := a.dirtyCount(); n > 0 {
-		a.Fail(msg.Err("gd.saveswitch", n, pr.Number))
+		a.Status.Fail(msg.Err("gd.saveswitch", n, pr.Number))
 		return nil
 	}
 	out, err := trust.Run(a.Root, nil, "git", "status", "--porcelain")
 	if err != nil {
-		a.Fail(err)
+		a.Status.Fail(err)
 		return nil
 	}
 	if strings.TrimSpace(string(out)) == "" {
@@ -884,7 +884,7 @@ func (a *Core) switchToPR(pr *prhost.Info, right string) []Effect {
 	yesNo := YesNo{
 		Prompt: msg.T("gd.askstash"),
 		yes:    func() []Effect { return a.CheckoutPR(pr, true, right) },
-		no:     func() []Effect { a.Info("gd.cancelswitch", pr.Number); return nil },
+		no:     func() []Effect { a.Status.Info("gd.cancelswitch", pr.Number); return nil },
 	}
 	a.Confirm = &yesNo
 	return nil
@@ -903,10 +903,10 @@ type PrCheckedOutMsg struct {
 func (a *Core) CheckoutPR(pr *prhost.Info, stash bool, right string) []Effect {
 	if a.gitRestricted() {
 		// neither the stash nor the checkout would run
-		a.Fail(msg.Err("gd.untrustedswitch", pr.Number))
+		a.Status.Fail(msg.Err("gd.untrustedswitch", pr.Number))
 		return nil
 	}
-	a.Info("gd.checkout", pr.Number)
+	a.Status.Info("gd.checkout", pr.Number)
 	a.Gd.PrSeq++
 	root, seq := a.Root, a.Gd.PrSeq
 	return async(func() Event {
@@ -944,11 +944,11 @@ func (a *Core) HandlePRCheckedOut(m PrCheckedOutMsg) []Effect {
 	}
 	a.refreshBranch()
 	if m.Err != nil {
-		a.Fail(m.Err)
+		a.Status.Fail(m.Err)
 		return nil
 	}
 	cmd := a.openPR(m.pr, m.right)
-	a.Info("gd.switched", m.pr.Number, a.Branch)
+	a.Status.Info("gd.switched", m.pr.Number, a.Branch)
 	return cmd
 }
 
@@ -962,7 +962,7 @@ func (a *Core) refreshBranch() {
 	for _, t := range a.Tabs {
 		if t.Kind == TabText && !t.dirty() && t.Buf.DiskChanged() {
 			if err := t.reload(); err != nil {
-				a.Fail(err)
+				a.Status.Fail(err)
 			}
 		}
 	}
@@ -984,7 +984,7 @@ func (a *Core) ReloadPR() []Effect {
 	if !(s.Known && s.Behind > 0 && s.Ahead == 0) || a.gitRestricted() {
 		return a.refreshPR() // also refreshes the title, state and comments
 	}
-	a.InfoText(msg.T("gd.pulling"))
+	a.Status.InfoText(msg.T("gd.pulling"))
 	a.Gd.PrSeq++
 	root, seq := a.Root, a.Gd.PrSeq
 	return async(func() Event {
@@ -998,7 +998,7 @@ func (a *Core) handlePRPulled(m prPulledMsg) []Effect {
 		return nil
 	}
 	if m.err != nil {
-		a.Fail(m.err)
+		a.Status.Fail(m.err)
 		return nil
 	}
 	a.refreshBranch()
@@ -1007,17 +1007,17 @@ func (a *Core) handlePRPulled(m prPulledMsg) []Effect {
 
 // prPicker lists the repository's pull requests to compare with.
 func (a *Core) prPicker() []Effect {
-	a.InfoText(msg.T("gd.fetchingprs"))
+	a.Status.InfoText(msg.T("gd.fetchingprs"))
 	return listPRs(a.Root, RightWork)
 }
 
 func (a *Core) showPRList(m prListMsg) []Effect {
 	if m.err != nil {
-		a.Fail(m.err)
+		a.Status.Fail(m.err)
 		return nil
 	}
 	if len(m.prs) == 0 {
-		a.InfoText(msg.T("gd.noopenprs"))
+		a.Status.InfoText(msg.T("gd.noopenprs"))
 		return nil
 	}
 	a.Status.Msg = msg.Msg{Key: "", Args: nil}
@@ -1062,7 +1062,7 @@ func (a *Core) gitDiffCommand(arg string) []Effect {
 			right = RightHead
 		}
 		s := Sides{Left: BasePR, Right: right}
-		if a.Gd.On && a.Sides() == s {
+		if a.Gd.On && a.Gd.Sides() == s {
 			return a.ReloadChanges()
 		}
 		return a.openSides(s, true)
@@ -1079,7 +1079,7 @@ func (a *Core) gitDiffCommand(arg string) []Effect {
 		a.Gd.Split = false
 		a.Follow = true
 	default:
-		a.Fail(msg.Err("gd.usage"))
+		a.Status.Fail(msg.Err("gd.usage"))
 	}
 	return nil
 }
@@ -1090,7 +1090,7 @@ func (a *Core) gitDiffCommand(arg string) []Effect {
 func (a *Core) OpenChange(f *diff.File) []Effect {
 	abs := filepath.Join(a.GitTopDir(), f.Path())
 	if f.Status == "deleted" {
-		a.Info("gd.deleted", f.Path())
+		a.Status.Info("gd.deleted", f.Path())
 		return nil
 	}
 	n := len(a.Tabs)
@@ -1130,7 +1130,7 @@ func (a *Core) showFirstChange(t *Tab) {
 
 func (a *Core) handleChangesKey(msg input.Key) []Effect {
 	key := msg.String()
-	if a.InSpaceTree() {
+	if a.Helix.InSpaceTree() {
 		return a.spaceKey(key)
 	}
 	effs, _ := a.areaKey(AreaChanges, key)
@@ -1153,7 +1153,7 @@ func (a *Core) BodyH() int {
 // each keep at least MinSideSectionH rows. Without a tree
 // (SetTreeHidden) it is 0, and CHANGES has the whole sidebar.
 func (a *Core) ExplorerH() int {
-	if a.gui.treeHidden {
+	if a.GUI.treeHidden {
 		return 0
 	}
 	if a.Gd.On {
@@ -1166,11 +1166,10 @@ func (a *Core) ExplorerH() int {
 	return a.BodyH()
 }
 
-// FitChanges scrolls the list so that the selected row is in view, in a list
+// Fit scrolls the list so that the selected row is in view, in a list
 // whose body is body rows high. It is the part of drawing the list that
 // changes state, so it runs before drawing (fit).
-func (a *Core) FitChanges(body int) {
-	g := &a.Gd
+func (g *gitDiff) Fit(body int) {
 	vis := g.vis()
 	if p := visPos(vis, g.selRow()); len(g.Rows) > 0 {
 		if p < g.scroll {
@@ -1280,13 +1279,13 @@ type DiffView struct {
 	sub, subRow int
 }
 
-// DiffFile returns the changed file shown by tab t in diff mode, or nil
+// FileOf returns the changed file shown by tab t in diff mode, or nil
 // when t is shown as a plain editor.
-func (a *Core) DiffFile(t *Tab) *diff.File {
-	if !a.Gd.On || t == nil || t.Kind != TabText || t.Buf.Path == "" || t.leftOf != nil {
+func (g *gitDiff) FileOf(t *Tab) *diff.File {
+	if !g.On || t == nil || t.Kind != TabText || t.Buf.Path == "" || t.leftOf != nil {
 		return nil
 	}
-	f := a.Gd.ByAbs[t.Buf.Path]
+	f := g.ByAbs[t.Buf.Path]
 	if f == nil || f.Status == "binary" || f.Status == "deleted" {
 		return nil
 	}
@@ -1301,14 +1300,14 @@ func (a *Core) DiffSingle(f *diff.File) bool {
 
 // SplitShown reports whether the current tab's diff has a base pane.
 func (a *Core) SplitShown() bool {
-	return a.Gd.Split && !a.DiffSingle(a.DiffFile(a.CurText()))
+	return a.Gd.Split && !a.DiffSingle(a.Gd.FileOf(a.CurText()))
 }
 
 // DiffFor returns the up-to-date diff view of t, or nil outside diff mode. It
 // keeps the view on t (t.Dv), made again when it is out of date: the front
 // end calls it before drawing (fit) and on keys; drawing reads DiffOf.
 func (a *Core) DiffFor(t *Tab) *DiffView {
-	f := a.DiffFile(t)
+	f := a.Gd.FileOf(t)
 	if f == nil {
 		return nil
 	}
@@ -1329,7 +1328,7 @@ func (a *Core) DiffFor(t *Tab) *DiffView {
 // when it is up to date (DiffFor made it so before the frame), otherwise one
 // made for this call alone. nil outside diff mode.
 func (a *Core) DiffOf(t *Tab) *DiffView {
-	f := a.DiffFile(t)
+	f := a.Gd.FileOf(t)
 	if f == nil {
 		return nil
 	}
@@ -1731,7 +1730,7 @@ func (a *Core) BuildDiffPanes(t *Tab, dv *DiffView, g DiffGeom, o PaneOpts) []sc
 		Text:     a.Rel(b.Path),
 		Dirty:    t.dirty(),
 		Copy:     b.Path != "",
-		Copied:   a.justCopied(b.Path),
+		Copied:   a.copied.justCopied(b.Path),
 		ReadOnly: b.ReadOnly,
 		Peer:     "",
 		Added:    0,
@@ -1739,11 +1738,11 @@ func (a *Core) BuildDiffPanes(t *Tab, dv *DiffView, g DiffGeom, o PaneOpts) []sc
 		Note:     msg.Msg{Key: "", Args: nil},
 		NoteWarn: false,
 	}
-	if f := a.DiffFile(t); f != nil {
+	if f := a.Gd.FileOf(t); f != nil {
 		right.Title.Added, right.Title.Deleted = f.Added, f.Deleted
 	}
 	right.Title.Note = a.reviewNote(t)
-	right.Title.NoteWarn = a.PrShown() && a.IsStale(a.RepoPath(b.Path))
+	right.Title.NoteWarn = a.Gd.PrShown() && a.Gd.IsStale(a.RepoPath(b.Path))
 	right.Diff = info(screen.SideUnified)
 	if two {
 		right.Diff.Side = screen.SideNew
@@ -1820,7 +1819,7 @@ func (a *Core) BuildDiffPanes(t *Tab, dv *DiffView, g DiffGeom, o PaneOpts) []sc
 		}
 	}
 	// HEAD has drifted from its remote: the lines that come from HEAD are drawn gray
-	dl, dr, _ := a.DriftSides()
+	dl, dr, _ := a.Gd.DriftSides()
 	right.Dim = dr
 	for i := range right.Lines {
 		if ln := &right.Lines[i]; !ln.Blank {
@@ -1950,8 +1949,8 @@ func (a *Core) focusChangesList() []Effect {
 	if a.ChangesListInGUI() {
 		// The list is the GUI's: ask it for the focus. When it cannot (a kisui from
 		// before the request), there is no list of ours to move to.
-		if a.gui.focusChanges != nil {
-			_ = a.gui.focusChanges()
+		if a.GUI.focusChanges != nil {
+			_ = a.GUI.focusChanges()
 		}
 		return nil
 	}

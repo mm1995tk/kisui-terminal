@@ -137,13 +137,13 @@ func TestChangesKeyHelp(t *testing.T) {
 func TestProposalKeyHelp(t *testing.T) {
 	a := newCoreWithText(t, "x\n")
 	reply := make(chan ide.Reply, 1)
-	a.ide.props.Add(ide.NewProposal("t", "a.txt", "a.txt", "x\n", "y\n", reply))
+	a.IDE.props.Add(ide.NewProposal("t", "a.txt", "a.txt", "x\n", "y\n", reply))
 	checkHelp(t, a, AreaProposal)
-	if a.ide.props.Len() != 1 || len(reply) != 0 {
+	if a.IDE.props.Len() != 1 || len(reply) != 0 {
 		t.Fatal("Esc closing the list rejected the change")
 	}
 	keys(a, "esc")
-	if a.ide.props.Len() != 0 || len(reply) != 1 {
+	if a.IDE.props.Len() != 0 || len(reply) != 1 {
 		t.Error("Esc without the list did not reject the change")
 	}
 }
@@ -218,8 +218,8 @@ func TestKeyHelpFollowsTheFocus(t *testing.T) {
 	}
 	// Space in the tree goes to the Space tree, whose guide takes the corner
 	keys(a, "?", "space")
-	if helpKeys(a) != nil || !a.InSpaceTree() {
-		t.Errorf("Space with the list open: list %v, space tree %v", helpKeys(a), a.InSpaceTree())
+	if helpKeys(a) != nil || !a.Helix.InSpaceTree() {
+		t.Errorf("Space with the list open: list %v, space tree %v", helpKeys(a), a.Helix.InSpaceTree())
 	}
 	a.Helix.Pending = ""
 }

@@ -235,7 +235,7 @@ func (a *Core) tsgoResolved(r lsp.Resolved) {
 			t.lspOn.servers[i] = serverSlot{name: name, wait: 0}
 			c, err := a.Lsp.clientFor(name, root)
 			if err != nil {
-				a.Fail(err)
+				a.Status.Fail(err)
 			}
 			if c != nil {
 				c.DidOpen(t.Buf.Path, t.Lang.ID(), t.Buf.Text(), t.Buf.Version+1)

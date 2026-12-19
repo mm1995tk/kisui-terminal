@@ -8,6 +8,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/cells"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/theme"
 )
 
 // signaturePos puts the box on the row above the cursor, or below it when the
@@ -28,15 +29,15 @@ func signaturePos(l layout, w, cx, cy int, box []string) (x, y int) {
 // drawSignature draws a signature Overlay as a box of cells, cut to maxW.
 func drawSignature(ov screen.Overlay, maxW int) []string {
 	var sb strings.Builder
-	sb.WriteString(stPalette.Render(" "))
+	sb.WriteString(theme.StPalette.Render(" "))
 	for _, sp := range ov.Lines[0].Spans {
-		st := stPalette
+		st := theme.StPalette
 		if sp.Style == screen.StylePaletteHi {
-			st = stPaletteHi
+			st = theme.StPaletteHi
 		}
 		sb.WriteString(st.Render(cells.Visible(sp.Text)))
 	}
-	sb.WriteString(stPalette.Render(" "))
+	sb.WriteString(theme.StPalette.Render(" "))
 	line := sb.String()
 	if ansi.StringWidth(line) > maxW {
 		line = cells.Fit(line, maxW)

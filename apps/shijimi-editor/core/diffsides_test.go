@@ -49,16 +49,16 @@ func changedPaths(a *Core) string {
 // working tree, and each pair lists its own changes.
 func TestCycleSides(t *testing.T) {
 	a, _ := sidesApp(t)
-	if a.Sides() != (Sides{Left: BasePR, Right: RightWork}) || changedPaths(a) != "a.txt,b.txt,u.txt" {
-		t.Fatalf("PR <- work: sides=%v files=%s", a.Sides(), changedPaths(a))
+	if a.Gd.Sides() != (Sides{Left: BasePR, Right: RightWork}) || changedPaths(a) != "a.txt,b.txt,u.txt" {
+		t.Fatalf("PR <- work: sides=%v files=%s", a.Gd.Sides(), changedPaths(a))
 	}
 	if a.Cur().ReadOnlyShown() || a.Cur().Buf.Lines[0] == nil || string(a.Cur().Buf.Lines[0]) != "local" {
 		t.Fatalf("PR <- work shows %q (read-only %v)", string(a.Cur().Buf.Lines[0]), a.Cur().ReadOnlyShown())
 	}
 
 	keys(a, "space", "g", "x")
-	if a.Sides() != (Sides{Left: BasePR, Right: RightHead}) || !a.Gd.Loading {
-		t.Fatalf("Space g x: sides=%v loading=%v", a.Sides(), a.Gd.Loading)
+	if a.Gd.Sides() != (Sides{Left: BasePR, Right: RightHead}) || !a.Gd.Loading {
+		t.Fatalf("Space g x: sides=%v loading=%v", a.Gd.Sides(), a.Gd.Loading)
 	}
 	loadSides(a)
 	// what is not committed is not in the list: no u.txt
@@ -79,8 +79,8 @@ func TestCycleSides(t *testing.T) {
 
 	// HEAD <- working tree
 	keys(a, "space", "g", "x")
-	if a.Sides() != (Sides{Left: BaseHead, Right: RightWork}) {
-		t.Fatalf("Space g x: sides=%v", a.Sides())
+	if a.Gd.Sides() != (Sides{Left: BaseHead, Right: RightWork}) {
+		t.Fatalf("Space g x: sides=%v", a.Gd.Sides())
 	}
 	loadSides(a)
 	if changedPaths(a) != "a.txt,u.txt" || a.Cur().ReadOnlyShown() || a.curTab().head.tab != nil {
@@ -88,8 +88,8 @@ func TestCycleSides(t *testing.T) {
 	}
 
 	// back to the pull request: the branch's pull request is looked up first
-	if cmd := a.CycleSides(); cmd == nil || a.Sides() != (Sides{Left: BaseHead, Right: RightWork}) {
-		t.Fatalf("Space g x from HEAD: cmd=%v sides=%v", cmd, a.Sides())
+	if cmd := a.CycleSides(); cmd == nil || a.Gd.Sides() != (Sides{Left: BaseHead, Right: RightWork}) {
+		t.Fatalf("Space g x from HEAD: cmd=%v sides=%v", cmd, a.Gd.Sides())
 	}
 	a.handleBranchPRs(branchPRsMsg{
 		seq: a.Gd.PrSeq,
@@ -131,8 +131,8 @@ func TestCycleSides(t *testing.T) {
 		Right:   "",
 		err:     nil,
 	})
-	if a.Sides() != (Sides{Left: BasePR, Right: RightWork}) || a.Gd.Pr != pr {
-		t.Errorf("after the lookup: sides=%v pr=%v", a.Sides(), a.Gd.Pr)
+	if a.Gd.Sides() != (Sides{Left: BasePR, Right: RightWork}) || a.Gd.Pr != pr {
+		t.Errorf("after the lookup: sides=%v pr=%v", a.Gd.Sides(), a.Gd.Pr)
 	}
 }
 
@@ -150,8 +150,8 @@ func TestCycleSidesWithoutPR(t *testing.T) {
 	}) != nil {
 		t.Error("the list of every pull request was asked for")
 	}
-	if a.Sides() != (Sides{Left: BaseHead, Right: RightWork}) || !strings.Contains(tt(a.Status.Msg), "gd.nobranchprhead") {
-		t.Errorf("sides=%v msg=%q", a.Sides(), tt(a.Status.Msg))
+	if a.Gd.Sides() != (Sides{Left: BaseHead, Right: RightWork}) || !strings.Contains(tt(a.Status.Msg), "gd.nobranchprhead") {
+		t.Errorf("sides=%v msg=%q", a.Gd.Sides(), tt(a.Status.Msg))
 	}
 }
 
@@ -191,8 +191,8 @@ func TestHeadSideIsReadOnly(t *testing.T) {
 func TestChangesReportRight(t *testing.T) {
 	a, file := sidesApp(t)
 	a.SetTreeHidden(true)
-	a.SetChangesInGUI(true)
-	a.SetChangesPRInGUI(true)
+	a.GUI.SetChanges(true)
+	a.GUI.SetChangesPR(true)
 	a.SetLayout(input.Layout{
 		SideShown:     true,
 		TermShown:     false,
@@ -221,8 +221,8 @@ func TestHeadSideRefusesSaveAs(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(a.Root, "other.txt")); err == nil {
 		t.Error("other.txt was written")
 	}
-	if h := a.Cur(); !h.ReadOnlyShown() || h.Buf.Path != file || a.DiffFile(h) == nil {
-		t.Errorf("HEAD view after :w: path=%q diff=%v", h.Buf.Path, a.DiffFile(h) != nil)
+	if h := a.Cur(); !h.ReadOnlyShown() || h.Buf.Path != file || a.Gd.FileOf(h) == nil {
+		t.Errorf("HEAD view after :w: path=%q diff=%v", h.Buf.Path, a.Gd.FileOf(h) != nil)
 	}
 	if !a.Status.Err || !strings.Contains(tt(a.Status.Msg), "buffer.readonly") {
 		t.Errorf("msg = %q", tt(a.Status.Msg))
@@ -288,8 +288,8 @@ func TestPRFoundOpensWithItsRightSide(t *testing.T) {
 		Refresh: false,
 		err:     nil,
 	})
-	if a.Sides() != (Sides{Left: BasePR, Right: RightHead}) {
-		t.Errorf("sides = %v", a.Sides())
+	if a.Gd.Sides() != (Sides{Left: BasePR, Right: RightHead}) {
+		t.Errorf("sides = %v", a.Gd.Sides())
 	}
 	a.HandlePRFound(PrFoundMsg{
 		Seq:     a.Gd.PrSeq,
@@ -299,7 +299,7 @@ func TestPRFoundOpensWithItsRightSide(t *testing.T) {
 		Right:   "",
 		err:     nil,
 	})
-	if a.Sides() != (Sides{Left: BasePR, Right: RightWork}) {
-		t.Errorf("no Right: sides = %v", a.Sides())
+	if a.Gd.Sides() != (Sides{Left: BasePR, Right: RightWork}) {
+		t.Errorf("no Right: sides = %v", a.Gd.Sides())
 	}
 }

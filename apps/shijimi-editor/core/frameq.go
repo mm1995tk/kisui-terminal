@@ -14,32 +14,29 @@ func (a *Core) FocusIn(f Focus) bool { return a.Focus == f && !a.overlayOpen() }
 
 // OtherTab is the file of the pane that is not focused while the editor is
 // split (nil = empty or not split).
-func (a *Core) OtherTab() *Tab { return a.shownTab(a.Panes.Other) }
+func (a *Core) OtherTab() *Tab { return a.Gd.shownTab(a.Panes.Other) }
 
 // FocusedFirst reports whether the focused pane is the first (left) one.
-func (a *Core) FocusedFirst() bool { return a.Panes.Pane == 0 }
-
-// DiffMode reports whether the diff mode is on.
-func (a *Core) DiffMode() bool { return a.Gd.On }
+func (ps *PaneSplit) FocusedFirst() bool { return ps.Pane == 0 }
 
 // Completing reports whether the completion popup is open and still applies:
 // it belongs to the tab shown and the cursor is on its word (completionApplies).
 func (a *Core) Completing() bool { return a.completionApplies() }
 
-// Hovering reports whether a hover popup is open.
-func (a *Core) Hovering() bool { return a.Hover.Text != "" }
+// Open reports whether a hover popup is open.
+func (hp *HoverPopup) Open() bool { return hp.Text != "" }
 
 // SignatureTab is the tab whose signature help is to be shown, or nil when
 // none is (a completion or a hover takes its place).
 func (a *Core) SignatureTab() *Tab {
-	if a.sig.popup != nil && a.Comp == nil && a.Hover.Text == "" && a.sigVisible() {
-		return a.sig.popup.tab
+	if a.Sig.popup != nil && a.Comp == nil && a.Hover.Text == "" && a.sigVisible() {
+		return a.Sig.popup.tab
 	}
 	return nil
 }
 
-// SignatureOverlay is the signature help as an Overlay.
-func (a *Core) SignatureOverlay() screen.Overlay { return a.sig.popup.Overlay() }
+// Overlay is the signature help as an Overlay.
+func (sh *SigHelp) Overlay() screen.Overlay { return sh.popup.Overlay() }
 
 // CardOpen reports whether a review thread is shown (it gives way to the
 // comment editor).
@@ -65,10 +62,7 @@ func (a *Core) SearchOpen() bool { return a.Search.Open }
 func (a *Core) ContextOpen() bool { return a.Ctx != nil }
 
 // ProposalsOpen reports whether an agent's changes are waiting for a decision.
-func (a *Core) ProposalsOpen() bool { return a.ide.props.Len() > 0 }
-
-// CommandLineOpen reports whether the ":" / "/" line replaces the status line.
-func (a *Core) CommandLineOpen() bool { return a.Cmd.Open }
+func (il *IDELink) ProposalsOpen() bool { return il.props.Len() > 0 }
 
 // CompletionOverlay is the completion popup as an Overlay, showing at most
 // rows of its items.

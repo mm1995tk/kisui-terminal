@@ -7,6 +7,7 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core/cells"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/theme"
 )
 
 // drawPointBubble draws the bubble of a pointing (shj point, and the stops of
@@ -15,7 +16,7 @@ import (
 func drawPointBubble(ov screen.Overlay, w int) []string {
 	w = max(w, 4)
 	iw := w - 2 // between the corners
-	bd := bgfg(cEditorBg, cPoint)
+	bd := theme.BgFg(theme.CEditorBg, theme.CPoint)
 	title := cells.Visible(tr(ov.Title))
 	top := strings.Repeat("─", iw)
 	if n := ansi.StringWidth(title); n+1 <= iw {
@@ -23,7 +24,7 @@ func drawPointBubble(ov screen.Overlay, w int) []string {
 	}
 	out := make([]string, 0, len(ov.Lines)+2)
 	out = append(out, bd.Bold(true).Render("╭"+top+"╮"))
-	text := bgfg(cEditorBg, cEditorFg)
+	text := theme.BgFg(theme.CEditorBg, theme.CEditorFg)
 	for _, l := range ov.Lines {
 		var sb strings.Builder
 		for _, sp := range l.Spans {
@@ -50,7 +51,7 @@ func (a *App) pointBox(l layout) (box []string, x, y int, ok bool) {
 	if t == nil || a.core.FullPreview(t) {
 		return nil, 0, 0, false
 	}
-	start, end, ok := a.core.PointBubble(t)
+	start, end, ok := a.core.Point.Bubble(t)
 	if !ok {
 		return nil, 0, 0, false
 	}
@@ -74,7 +75,7 @@ func (a *App) pointBox(l layout) (box []string, x, y int, ok bool) {
 		return nil, 0, 0, false
 	}
 	below, above := top+h-(ye+1), ys-top
-	box = drawPointBubble(a.core.PointOverlay(w, max(below, above, 3)-2), w)
+	box = drawPointBubble(a.core.Point.Overlay(w, max(below, above, 3)-2), w)
 	y = ye + 1
 	if y+len(box) > top+h && ys-len(box) >= top {
 		y = ys - len(box)

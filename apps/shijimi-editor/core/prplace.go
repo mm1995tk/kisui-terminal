@@ -105,11 +105,11 @@ func (a *Core) cursorRowLines(t *Tab) []prline.Range {
 // diff of t, in the pane of the base (left) or the pane of the file.
 func (a *Core) RowThreads(t *Tab, idx int, left bool) []*prhost.Thread {
 	dv := a.DiffOf(t)
-	if dv == nil || !a.PrShown() {
+	if dv == nil || !a.Gd.PrShown() {
 		return nil
 	}
 	p := a.RepoPath(t.Buf.Path)
-	if a.IsStale(p) {
+	if a.Gd.IsStale(p) {
 		return nil // the marks would be on the wrong lines
 	}
 	return a.Gd.Rv.MarkedAt(p, dv.RowLines(idx, left)...)
@@ -120,11 +120,11 @@ func (a *Core) RowThreads(t *Tab, idx int, left bool) []*prhost.Thread {
 // base), "" for a row without one. It is nil when no row has a mark.
 func (a *Core) CommentMark(t *Tab) func(idx int, left bool) string {
 	dv := a.DiffOf(t)
-	if dv == nil || !a.PrShown() || t.Buf.Path == "" {
+	if dv == nil || !a.Gd.PrShown() || t.Buf.Path == "" {
 		return nil
 	}
 	p := a.RepoPath(t.Buf.Path)
-	if a.IsStale(p) {
+	if a.Gd.IsStale(p) {
 		return nil // the marks would land on the wrong lines
 	}
 	marked := map[prline.Range]bool{}

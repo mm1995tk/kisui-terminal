@@ -168,7 +168,7 @@ func init() {
 			} else {
 				a.Clipboard = b.DeleteRange(s, e)
 			}
-			return a.enterInsert()
+			return a.Helix.enterInsert()
 		}
 	}
 	def("change_selection", true, changeSel(true), "c")
@@ -176,7 +176,7 @@ func init() {
 	def("yank", true, func(a *Core, c *helixCtx) []Effect {
 		s, e := c.b.SelectionOrChar()
 		a.Clipboard = c.b.TextRange(s, e)
-		a.Info("helix.yanked", len([]rune(a.Clipboard)))
+		a.Status.Info("helix.yanked", len([]rune(a.Clipboard)))
 		return nil
 	}, "y")
 	def("paste_after", true, func(a *Core, c *helixCtx) []Effect { a.paste(c.b, a.Clipboard, true); return nil }, "p")
@@ -195,7 +195,7 @@ func init() {
 			c.b.Cur = s
 		}
 		c.b.ClearSelection()
-		return a.enterInsert()
+		return a.Helix.enterInsert()
 	}, "i")
 	def("append_mode", true, func(a *Core, c *helixCtx) []Effect {
 		b := c.b
@@ -205,21 +205,21 @@ func init() {
 			b.Cur.Col++
 		}
 		b.ClearSelection()
-		return a.enterInsert()
+		return a.Helix.enterInsert()
 	}, "a")
 	def("insert_at_line_start", true, func(a *Core, c *helixCtx) []Effect {
 		c.b.ClearSelection()
 		c.b.Cur.Col = 0
 		c.b.MoveCursor(buffer.Home, false)
-		return a.enterInsert()
+		return a.Helix.enterInsert()
 	}, "I")
 	def("insert_at_line_end", true, func(a *Core, c *helixCtx) []Effect {
 		c.b.ClearSelection()
 		c.b.MoveCursor(buffer.End, false)
-		return a.enterInsert()
+		return a.Helix.enterInsert()
 	}, "A")
-	def("open_below", true, func(a *Core, c *helixCtx) []Effect { c.b.OpenLine(true); return a.enterInsert() }, "o")
-	def("open_above", true, func(a *Core, c *helixCtx) []Effect { c.b.OpenLine(false); return a.enterInsert() }, "O")
+	def("open_below", true, func(a *Core, c *helixCtx) []Effect { c.b.OpenLine(true); return a.Helix.enterInsert() }, "o")
+	def("open_above", true, func(a *Core, c *helixCtx) []Effect { c.b.OpenLine(false); return a.Helix.enterInsert() }, "O")
 	def("repeat_last_insert", false, func(a *Core, c *helixCtx) []Effect { return a.repeatLastInsert(c.b, c.ext) }, ".")
 	def("indent", false, func(a *Core, c *helixCtx) []Effect { c.repeat(a.indentLines(c.b, true)); return nil }, ">")
 	def("unindent", false, func(a *Core, c *helixCtx) []Effect { c.repeat(a.indentLines(c.b, false)); return nil }, "<")
@@ -300,7 +300,7 @@ func (a *Core) loadKeymap() {
 	if len(w) > 1 {
 		m = m.Add(msg.T("keys.more", len(w)-1))
 	}
-	a.Fail(msg.ErrOf(m))
+	a.Status.Fail(msg.ErrOf(m))
 }
 
 // runBinding runs the command or ":" command a key is bound to.

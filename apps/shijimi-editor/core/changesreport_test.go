@@ -20,7 +20,7 @@ func TestChangesReportNeedsGUI(t *testing.T) {
 func TestChangesReportInGUI(t *testing.T) {
 	a, file := gitDiffApp(t)
 	a.SetTreeHidden(true)
-	a.SetChangesInGUI(true)
+	a.GUI.SetChanges(true)
 	a.SetLayout(input.Layout{
 		SideShown:     true,
 		TermShown:     false,
@@ -66,7 +66,7 @@ func TestChangesReportInGUI(t *testing.T) {
 
 func TestChangesReportWaitsWhileLoading(t *testing.T) {
 	a, _ := gitDiffApp(t)
-	a.SetChangesInGUI(true)
+	a.GUI.SetChanges(true)
 	a.Gd.Loading = true
 	if d, loading := a.ChangesReport(); d != nil || !loading {
 		t.Errorf("report = %v, %v", d, loading)
@@ -76,7 +76,7 @@ func TestChangesReportWaitsWhileLoading(t *testing.T) {
 // The GUI asks for a file of the list with "diff": it opens, also when deleted.
 func TestCtlDiffOpensFileOfList(t *testing.T) {
 	a, _ := gitDiffApp(t)
-	a.SetChangesInGUI(true)
+	a.GUI.SetChanges(true)
 	other := filepath.Join(a.GitTopDir(), "new.txt")
 	if r := ctlCall(a, ctl.Request{
 		Cmd:   "diff",
@@ -107,7 +107,7 @@ func TestCtlDiffOpensFileOfList(t *testing.T) {
 // A list longer than maxDiffFiles is cut.
 func TestChangesReportCutsLongList(t *testing.T) {
 	a, _ := gitDiffApp(t)
-	a.SetChangesInGUI(true)
+	a.GUI.SetChanges(true)
 	for len(a.Gd.Files) <= maxDiffFiles+10 {
 		a.Gd.Files = append(a.Gd.Files, a.Gd.Files[0])
 	}

@@ -10,6 +10,8 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/cells"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/draw"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/theme"
 )
 
 // renderCells draws cells on bg, padded with spaces to w cells. The columns
@@ -33,9 +35,9 @@ func renderCells(cs []core.HoverCell, bg string, w, s0, s1 int) string {
 		}
 		fg := core.StyleColor(cs[i].St)
 		if fg == "" {
-			fg = cHoverFg
+			fg = theme.CHoverFg
 		}
-		st := bgfg(bg, fg).Bold(cs[i].St == screen.StyleHoverHead).Underline(cs[i].Link != "")
+		st := theme.BgFg(bg, fg).Bold(cs[i].St == screen.StyleHoverHead).Underline(cs[i].Link != "")
 		if sel {
 			st = st.Reverse(true)
 		}
@@ -43,7 +45,7 @@ func renderCells(cs []core.HoverCell, bg string, w, s0, s1 int) string {
 		i = j
 	}
 	if width < w {
-		sb.WriteString(bgfg(bg, cHoverFg).Render(strings.Repeat(" ", w-width)))
+		sb.WriteString(theme.BgFg(bg, theme.CHoverFg).Render(strings.Repeat(" ", w-width)))
 	}
 	return sb.String()
 }
@@ -54,7 +56,7 @@ func renderCells(cs []core.HoverCell, bg string, w, s0, s1 int) string {
 // shows a copy, so the heading does not move.
 func hoverIconWidth(icons bool) int {
 	if icons {
-		return ansi.StringWidth(glyphTitleCopy)
+		return ansi.StringWidth(draw.GlyphTitleCopy)
 	}
 	return max(ansi.StringWidth(strings.TrimSpace(tr(msg.T("title.copy")))), ansi.StringWidth(strings.TrimSpace(tr(msg.T("title.copied")))))
 }
@@ -62,9 +64,9 @@ func hoverIconWidth(icons bool) int {
 func hoverIcon(copied, icons bool) string {
 	switch {
 	case icons && copied:
-		return glyphTitleCopied
+		return draw.GlyphTitleCopied
 	case icons:
-		return glyphTitleCopy
+		return draw.GlyphTitleCopy
 	case copied:
 		return strings.TrimSpace(tr(msg.T("title.copied")))
 	}
@@ -79,13 +81,13 @@ func drawHoverHead(h *screen.HoverHead, w int, icons bool) string {
 	dim := core.CurTheme.Dim
 	mark, markFg, titleFg := "○ ", dim, dim
 	if h.Focus {
-		mark, markFg, titleFg = "● ", cHoverBorder, cHoverFg
+		mark, markFg, titleFg = "● ", theme.CHoverBorder, theme.CHoverFg
 	}
 	iw := hoverIconWidth(icons)
-	left := bgfg(cHoverBg, markFg).Render(mark) + bgfg(cHoverBg, titleFg).Bold(h.Focus).Render(tr(h.Title))
+	left := theme.BgFg(theme.CHoverBg, markFg).Render(mark) + theme.BgFg(theme.CHoverBg, titleFg).Bold(h.Focus).Render(tr(h.Title))
 	lw := ansi.StringWidth(mark) + ansi.StringWidth(tr(h.Title))
 	if sev := tr(h.Severity); sev != "" {
-		left += bgfg(cHoverBg, cHoverFg).Render("  ") + bgfg(cHoverBg, core.StyleColor(h.SevStyle)).Render(sev)
+		left += theme.BgFg(theme.CHoverBg, theme.CHoverFg).Render("  ") + theme.BgFg(theme.CHoverBg, core.StyleColor(h.SevStyle)).Render(sev)
 		lw += 2 + ansi.StringWidth(sev)
 	}
 	if lw > w-iw-1 { // too narrow: the title gives way to the icon
@@ -93,12 +95,12 @@ func drawHoverHead(h *screen.HoverHead, w int, icons bool) string {
 	}
 	iconFg := dim
 	if h.Copied {
-		iconFg = cAddSign
+		iconFg = theme.CAddSign
 	} else if h.Focus {
-		iconFg = cHoverFg
+		iconFg = theme.CHoverFg
 	}
 	icon := cells.Fit(hoverIcon(h.Copied, icons), iw)
-	return left + bgfg(cHoverBg, cHoverFg).Render(strings.Repeat(" ", max(w-lw-iw, 0))) + bgfg(cHoverBg, iconFg).Render(icon)
+	return left + theme.BgFg(theme.CHoverBg, theme.CHoverFg).Render(strings.Repeat(" ", max(w-lw-iw, 0))) + theme.BgFg(theme.CHoverBg, iconFg).Render(icon)
 }
 
 // drawHoverKeys draws the line of keys at the bottom of the popup, w cells
@@ -116,20 +118,20 @@ func drawHoverKeys(hint string, ind string, w int) string {
 	used := 0
 	for i, part := range strings.Split(hint, "  ") {
 		if i > 0 {
-			sb.WriteString(bgfg(cHoverBg, cHoverFg).Render("  "))
+			sb.WriteString(theme.BgFg(theme.CHoverBg, theme.CHoverFg).Render("  "))
 			used += 2
 		}
 		name, key, ok := strings.Cut(part, ": ")
 		if !ok {
-			sb.WriteString(bgfg(cHoverBg, dim).Render(part))
+			sb.WriteString(theme.BgFg(theme.CHoverBg, dim).Render(part))
 		} else {
-			sb.WriteString(bgfg(cHoverBg, dim).Render(name + ": "))
-			sb.WriteString(bgfg(cHoverBg, cHoverFg).Render(key))
+			sb.WriteString(theme.BgFg(theme.CHoverBg, dim).Render(name + ": "))
+			sb.WriteString(theme.BgFg(theme.CHoverBg, theme.CHoverFg).Render(key))
 		}
 		used += ansi.StringWidth(part)
 	}
-	sb.WriteString(bgfg(cHoverBg, cHoverFg).Render(strings.Repeat(" ", max(w-used-ansi.StringWidth(ind), 0))))
-	sb.WriteString(bgfg(cHoverBg, dim).Render(ind))
+	sb.WriteString(theme.BgFg(theme.CHoverBg, theme.CHoverFg).Render(strings.Repeat(" ", max(w-used-ansi.StringWidth(ind), 0))))
+	sb.WriteString(theme.BgFg(theme.CHoverBg, dim).Render(ind))
 	return sb.String()
 }
 
@@ -151,9 +153,9 @@ func drawHover(ov screen.Overlay, cols func(no int) (s0, s1 int), icons bool) []
 	}
 	width := max(vw.Cols, 1)
 	end := vw.Top + len(ov.Lines)
-	bd := bgfg(cHoverBg, cHoverBorder)
+	bd := theme.BgFg(theme.CHoverBg, theme.CHoverBorder)
 	iw := width + 2
-	pad := bgfg(cHoverBg, cHoverFg).Render(" ")
+	pad := theme.BgFg(theme.CHoverBg, theme.CHoverFg).Render(" ")
 	side := func(inner string) string { return bd.Render("│") + pad + inner + pad + bd.Render("│") }
 	rule := bd.Render("├" + strings.Repeat("─", iw) + "┤")
 	out := make([]string, 0, len(ov.Lines)+4)
@@ -177,7 +179,7 @@ func drawHover(ov screen.Overlay, cols func(no int) (s0, s1 int), icons bool) []
 		if cols != nil && l.No >= 0 {
 			s0, s1 = cols(l.No)
 		}
-		out = append(out, side(renderCells(cells, cHoverBg, width, s0, s1)))
+		out = append(out, side(renderCells(cells, theme.CHoverBg, width, s0, s1)))
 	}
 	ind := ""
 	if vw.Total > vw.Rows {
@@ -206,7 +208,7 @@ type hoverSel struct {
 }
 
 // hoverSelLive reports whether the selection is of the text the popup shows now.
-func (a *App) hoverSelLive() bool { return a.hsel.text != "" && a.hsel.text == a.core.HoverContent() }
+func (a *App) hoverSelLive() bool { return a.hsel.text != "" && a.hsel.text == a.core.Hover.Text }
 
 // hoverSelCols is what hoverBox draws as selected: nil when nothing is.
 func (a *App) hoverSelCols(v core.HoverView) func(int) (int, int) {

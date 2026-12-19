@@ -90,9 +90,9 @@ func (a *Core) ctlChangesKey(line string) (CtlResponse, []Effect) {
 	if !a.ChangesListInGUI() {
 		return CtlResponse{Error: msg.T("ctl.nochangeslist"), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
 	}
-	a.gui.changesSpace = false
+	a.GUI.changesSpace = false
 	if line == "space" {
-		a.gui.changesSpace = true
+		a.GUI.changesSpace = true
 		return CtlResponse{OK: true, Error: msg.Msg{Key: "", Args: nil}, Message: msg.Msg{Key: "", Args: nil}}, nil
 	}
 	return CtlResponse{OK: true, Error: msg.Msg{Key: "", Args: nil}, Message: msg.Msg{Key: "", Args: nil}}, a.handleChangesKey(k)
@@ -163,7 +163,7 @@ func (a *Core) ctlExec(line string) (CtlResponse, []Effect) {
 	a.closing.tab = false
 	if a.Pal.Open || a.Cmd.Open {
 		a.Pal.Close()
-		a.closeCmdline()
+		a.Cmd.close()
 		return CtlResponse{Error: msg.Cat(":", name, msg.T("ctl.needhuman")), OK: false, Message: msg.Msg{Key: "", Args: nil}}, cmd
 	}
 	if a.Status.Err {

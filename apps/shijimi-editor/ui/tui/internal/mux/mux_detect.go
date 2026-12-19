@@ -1,4 +1,4 @@
-package tui
+package mux
 
 import (
 	"os"
@@ -28,12 +28,12 @@ func muxKindOf(comm string) string {
 	return ""
 }
 
-// detectMultiplexer walks up the parent processes of pid and returns the
+// Detect walks up the parent processes of pid and returns the
 // first multiplexer found, which is the innermost one, or "" when there is
 // none. Environment variables cannot tell which of several nested
 // multiplexers is the inner one. parents returns the parent pid and the name of
 // a process; nil means the system's (/proc, or ps).
-func detectMultiplexer(pid int, parents func(pid int) (int, string, bool)) string {
+func Detect(pid int, parents func(pid int) (int, string, bool)) string {
 	if parents == nil {
 		parents = systemParent
 	}

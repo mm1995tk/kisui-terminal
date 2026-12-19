@@ -64,7 +64,7 @@ func (a *Core) tourShow(i int) (msg.Msg, []Effect) {
 	if m, effs := a.pointAt(p, 0); !m.IsZero() {
 		return m, effs
 	}
-	tr.At, tr.seq = i, a.point.seq
+	tr.At, tr.seq = i, a.Point.seq
 	return msg.Msg{Key: "", Args: nil}, nil
 }
 
@@ -93,7 +93,7 @@ func (a *Core) tourStep(d int) []Effect {
 		return nil
 	}
 	if m, effs := a.tourShow(i); !m.IsZero() {
-		a.Fail(msg.ErrOf(m))
+		a.Status.Fail(msg.ErrOf(m))
 		return effs
 	}
 	return nil
@@ -105,8 +105,8 @@ func (a *Core) endTour() {
 	if a.Tour == nil {
 		return
 	}
-	if a.point.cur != nil && a.point.seq == a.Tour.seq {
-		a.point.cur = nil
+	if a.Point.cur != nil && a.Point.seq == a.Tour.seq {
+		a.Point.cur = nil
 	}
 	a.Tour = nil
 }

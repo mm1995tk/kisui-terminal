@@ -49,18 +49,18 @@ func (a *Core) SplitOpen() []Effect {
 	case a.single:
 		return nil
 	case a.Panes.Split:
-		a.InfoText(msg.T("win.already"))
+		a.Status.InfoText(msg.T("win.already"))
 		return nil
 	case a.Gd.On:
-		a.InfoText(msg.T("win.nodiff"))
+		a.Status.InfoText(msg.T("win.nodiff"))
 		return nil
 	case a.EditorCols() < MinSplitW:
-		a.InfoText(msg.T("win.narrow"))
+		a.Status.InfoText(msg.T("win.narrow"))
 		return nil
 	}
 	cur := a.curTab()
 	if cur == nil {
-		a.InfoText(msg.T("win.nofile"))
+		a.Status.InfoText(msg.T("win.nofile"))
 		return nil
 	}
 	cur.Transient = false
@@ -89,9 +89,9 @@ func (a *Core) FocusPane(side int) []Effect {
 	}
 	if !a.SplitWanted() {
 		if a.Panes.Split {
-			a.InfoText(msg.T("win.nodiff"))
+			a.Status.InfoText(msg.T("win.nodiff"))
 		} else {
-			a.InfoText(msg.T("win.nosplit"))
+			a.Status.InfoText(msg.T("win.nosplit"))
 		}
 		return nil
 	}
@@ -127,7 +127,7 @@ func (a *Core) swapPanes() {
 // the other file stays open, only not shown.
 func (a *Core) closeSplit(keepFocused bool) {
 	if !a.Panes.Split {
-		a.InfoText(msg.T("win.nosplit"))
+		a.Status.InfoText(msg.T("win.nosplit"))
 		return
 	}
 	if !keepFocused && a.Panes.Other != nil {

@@ -41,34 +41,34 @@ func TestHoverDocLinks(t *testing.T) {
 
 func TestHoverRemembersSectionKind(t *testing.T) {
 	a := newCoreWithText(t, "x\n")
-	a.openHover(secHover, nil)
-	if a.HoverFocus() != 0 {
-		t.Fatalf("starts on %d", a.HoverFocus())
+	a.Hover.show(secHover, nil)
+	if a.Hover.Focus() != 0 {
+		t.Fatalf("starts on %d", a.Hover.Focus())
 	}
-	a.NextHoverSection()
-	if a.HoverFocus() != 1 {
-		t.Fatalf("tab -> %d", a.HoverFocus())
+	a.Hover.NextSection()
+	if a.Hover.Focus() != 1 {
+		t.Fatalf("tab -> %d", a.Hover.Focus())
 	}
 	// The next popup has a diagnostic first; it still starts on the doc.
-	a.openHover(secHover, []HoverDiag{{
+	a.Hover.show(secHover, []HoverDiag{{
 		Severity: 2,
 		Message:  "w",
 		Label:    "",
 		Href:     "",
 	}})
-	if a.HoverFocus() != 2 {
-		t.Fatalf("new popup starts on %d, want the doc (2)", a.HoverFocus())
+	if a.Hover.Focus() != 2 {
+		t.Fatalf("new popup starts on %d, want the doc (2)", a.Hover.Focus())
 	}
 	// A popup without a doc starts on its first section.
-	a.openHover("```go\nfunc G()\n```", nil)
-	if a.HoverFocus() != 0 {
-		t.Fatalf("no doc: starts on %d", a.HoverFocus())
+	a.Hover.show("```go\nfunc G()\n```", nil)
+	if a.Hover.Focus() != 0 {
+		t.Fatalf("no doc: starts on %d", a.Hover.Focus())
 	}
 }
 
 func TestHoverDiagnosticsOnly(t *testing.T) {
 	a := newCoreWithText(t, "x\n")
-	a.openHover("", []HoverDiag{{
+	a.Hover.show("", []HoverDiag{{
 		Severity: 1,
 		Message:  "boom",
 		Label:    "",
@@ -77,17 +77,17 @@ func TestHoverDiagnosticsOnly(t *testing.T) {
 	if a.Hover.Text == "" {
 		t.Fatal("a hover with only a diagnostic did not open")
 	}
-	if kinds := HoverKinds(a.Hover.Text, a.HoverDiagnostics()); len(kinds) != 1 || kinds[0] != HoverDiagnostic {
+	if kinds := HoverKinds(a.Hover.Text, a.Hover.Diagnostics()); len(kinds) != 1 || kinds[0] != HoverDiagnostic {
 		t.Fatalf("kinds = %v", kinds)
 	}
-	if eff := a.CopyHover(); len(eff) != 1 || a.HoverCopied() != 0 {
-		t.Fatalf("copy: %v, copied %d", eff, a.HoverCopied())
+	if eff := a.CopyHover(); len(eff) != 1 || a.Hover.Copied() != 0 {
+		t.Fatalf("copy: %v, copied %d", eff, a.Hover.Copied())
 	}
 	if got := a.Clipboard; got != "boom" {
 		t.Fatalf("clipboard = %q", got)
 	}
-	a.hoverCopiedFaded(HoverCopiedFade{seq: a.Hover.sec.copiedSeq})
-	if a.HoverCopied() != -1 {
+	a.Hover.copiedFaded(HoverCopiedFade{seq: a.Hover.sec.copiedSeq})
+	if a.Hover.Copied() != -1 {
 		t.Fatal("copy icon did not go back")
 	}
 }

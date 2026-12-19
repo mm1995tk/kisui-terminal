@@ -277,7 +277,7 @@ func treeTable() areaTable {
 		{
 			key:   "R",
 			label: "areakey.tree.refresh",
-			run:   func(a *Core) []Effect { e(a).Refresh(); a.InfoText(msg.T("app.treerefreshed")); return nil },
+			run:   func(a *Core) []Effect { e(a).Refresh(); a.Status.InfoText(msg.T("app.treerefreshed")); return nil },
 			also:  nil,
 			when:  0,
 			ok:    nil,
@@ -394,7 +394,7 @@ func changesTable() areaTable {
 			key:   "h",
 			also:  []string{"left"},
 			label: "areakey.tree.parent",
-			run:   (*Core).changesParent,
+			run:   func(a *Core) []Effect { return a.Gd.changesParent() },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -629,7 +629,7 @@ func proposalTable() areaTable {
 			key:   "enter",
 			also:  []string{"y"},
 			label: "areakey.proposal.accept",
-			run:   func(a *Core) []Effect { a.resolveProposal(a.PropView().Proposal, true); return nil },
+			run:   func(a *Core) []Effect { a.resolveProposal(a.IDE.PropView().Proposal, true); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -641,7 +641,7 @@ func proposalTable() areaTable {
 			key:   "esc",
 			also:  []string{"ctrl+c", "n", "q"},
 			label: "areakey.proposal.reject",
-			run:   func(a *Core) []Effect { a.resolveProposal(a.PropView().Proposal, false); return nil },
+			run:   func(a *Core) []Effect { a.resolveProposal(a.IDE.PropView().Proposal, false); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -653,7 +653,7 @@ func proposalTable() areaTable {
 			key:   "j",
 			also:  []string{"down", "ctrl+d", "pgdown"},
 			label: "areakey.scrolldown",
-			run:   func(a *Core) []Effect { a.PropView().Scroll++; return nil },
+			run:   func(a *Core) []Effect { a.IDE.PropView().Scroll++; return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -665,7 +665,7 @@ func proposalTable() areaTable {
 			key:   "k",
 			also:  []string{"up", "ctrl+u", "pgup"},
 			label: "areakey.scrollup",
-			run:   func(a *Core) []Effect { p := a.PropView(); p.Scroll = max(0, p.Scroll-1); return nil },
+			run:   func(a *Core) []Effect { p := a.IDE.PropView(); p.Scroll = max(0, p.Scroll-1); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -933,9 +933,9 @@ func (a *Core) activeArea() Area {
 		return AreaSearch
 	case a.Pal.Open || a.Composer != nil || a.Confirm != nil:
 		return AreaNone
-	case a.ide.props.Len() > 0:
+	case a.IDE.props.Len() > 0:
 		return AreaProposal
-	case a.Ctx != nil || a.Cmd.Open || a.InResizeMode() || a.gui.changesSpace:
+	case a.Ctx != nil || a.Cmd.Open || a.InResizeMode() || a.GUI.changesSpace:
 		return AreaNone
 	case a.Card != nil && !a.Card.ByPointer:
 		return AreaCard
@@ -959,7 +959,7 @@ func (a *Core) activeArea() Area {
 // opened it no longer has the keys.
 func (a *Core) KeyHelp() (title msg.Msg, items []KeyItem, ok bool) {
 	ar := a.activeArea()
-	if a.keyHelp == AreaNone || a.keyHelp != ar || a.InSpaceTree() {
+	if a.keyHelp == AreaNone || a.keyHelp != ar || a.Helix.InSpaceTree() {
 		return msg.Msg{Key: "", Args: nil}, nil, false
 	}
 	return msg.T(areaTables[ar].title), a.areaItems(ar), true
@@ -1100,8 +1100,7 @@ func (a *Core) changesPeek() []Effect {
 }
 
 // changesParent is h in CHANGES: collapse the folder, or go to the parent.
-func (a *Core) changesParent() []Effect {
-	g := &a.Gd
+func (g *gitDiff) changesParent() []Effect {
 	if len(g.Rows) == 0 {
 		return nil
 	}

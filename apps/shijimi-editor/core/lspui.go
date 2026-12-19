@@ -182,7 +182,7 @@ func (a *Core) attachLSP(t *Tab) {
 	t.lspOn.servers = a.Lsp.serversFor(t.Lang)
 	cs, errs := a.Lsp.clientsFor(t)
 	for _, err := range errs {
-		a.Fail(err)
+		a.Status.Fail(err)
 	}
 	for _, c := range cs {
 		c.DidOpen(t.Buf.Path, t.Lang.ID(), t.Buf.Text(), t.Buf.Version+1)
@@ -253,12 +253,12 @@ func (a *Core) lspRequest(capability string, f func(ctx context.Context, c *lsp.
 		return nil
 	}
 	if t.Lang == nil {
-		a.Fail(msg.Err("lspui.noserver"))
+		a.Status.Fail(msg.Err("lspui.noserver"))
 		return nil
 	}
 	c := a.Lsp.client(t, capability)
 	if c == nil {
-		a.Fail(msg.Err("lspui.unsupported", capability))
+		a.Status.Fail(msg.Err("lspui.unsupported", capability))
 		return nil
 	}
 	a.SyncLSP()
@@ -452,7 +452,7 @@ func codeActionRange(b *buffer.Buffer, all []lsp.Diagnostic) (lsp.Range, []lsp.D
 
 func (a *Core) showCodeActions(m codeActionsMsg) []Effect {
 	if len(m.actions) == 0 {
-		a.InfoText(msg.T("lspui.noactions"))
+		a.Status.InfoText(msg.T("lspui.noactions"))
 		return nil
 	}
 	actions := slices.Clone(m.actions)
@@ -497,7 +497,7 @@ func (a *Core) runCodeAction(m codeActionResolvedMsg) []Effect {
 	cmd := m.action.Command
 	if cmd == nil {
 		if len(m.action.Edit) == 0 {
-			a.InfoText(msg.T("lspui.noedit"))
+			a.Status.InfoText(msg.T("lspui.noedit"))
 		}
 		return nil
 	}
@@ -525,12 +525,12 @@ func (a *Core) applyWorkspaceEdit(we lsp.WorkspaceEdit) {
 		files++
 		n += len(edits)
 	}
-	a.Info("lspui.applied", files, n)
+	a.Status.Info("lspui.applied", files, n)
 }
 
 func (a *Core) showLocations(m locationsMsg) []Effect {
 	if len(m.locs) == 0 {
-		a.Fail(msg.Err("lspui.notfound", m.title))
+		a.Status.Fail(msg.Err("lspui.notfound", m.title))
 		return nil
 	}
 	jump := a.jumpTo
@@ -585,7 +585,7 @@ func (a *Core) diagnosticPicker() []Effect {
 		}
 	}
 	if len(all) == 0 {
-		a.InfoText(msg.T("lspui.nodiag"))
+		a.Status.InfoText(msg.T("lspui.nodiag"))
 		return nil
 	}
 	items := make([]PaletteItem, len(all))
@@ -611,7 +611,7 @@ func (a *Core) gotoDiagnostic(dir int) {
 	}
 	ds := a.Lsp.diagnostics(t.Buf.Path)
 	if len(ds) == 0 {
-		a.InfoText(msg.T("lspui.nodiagfile"))
+		a.Status.InfoText(msg.T("lspui.nodiagfile"))
 		return
 	}
 	cur := t.Buf.Cur
@@ -643,7 +643,7 @@ func (a *Core) gotoDiagnostic(dir int) {
 	t.Buf.Anchor = nil
 	t.Buf.SetCursor(p.Row, buffer.VisualCol(t.Buf.Lines[p.Row], p.Col), false)
 	a.Follow = true
-	a.InfoText(msg.S(FirstLine(target.Message)))
+	a.Status.InfoText(msg.S(FirstLine(target.Message)))
 }
 
 // ---- completion popup ----
@@ -898,9 +898,9 @@ func (a *Core) handleLSPReply(ev lspReply) []Effect {
 		if in.save {
 			return a.saveTab(in.tab)
 		}
-		a.InfoText(msg.T("app.formatted"))
+		a.Status.InfoText(msg.T("app.formatted"))
 	case lspErrMsg:
-		a.Fail(in.err)
+		a.Status.Fail(in.err)
 	case SemanticMsg:
 		in.h.Sem.Apply(in)
 	}
@@ -919,7 +919,7 @@ func (a *Core) showHover(in HoverMsg) {
 		if strings.TrimSpace(in.Text) == "" && len(diags) == 0 {
 			return
 		}
-		a.openHover(in.Text, diags)
+		a.Hover.show(in.Text, diags)
 		a.Hover.At, a.Hover.Word = &m.pos, m.word
 		return
 	}
@@ -929,9 +929,9 @@ func (a *Core) showHover(in HoverMsg) {
 		diags = a.hoverDiagsAt(t, t.Buf.Cur)
 	}
 	if strings.TrimSpace(in.Text) == "" && len(diags) == 0 {
-		a.InfoText(msg.T("app.nohover"))
+		a.Status.InfoText(msg.T("app.nohover"))
 	} else {
-		a.openHover(in.Text, diags)
+		a.Hover.show(in.Text, diags)
 		a.Hover.At = nil
 	}
 }

@@ -1,4 +1,4 @@
-package tui
+package mux
 
 import (
 	"bytes"
@@ -12,7 +12,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
 )
 
-// tmuxBackend is the muxBackend for tmux. Every operation is a call of the
+// Tmux is the Backend for tmux. Every operation is a call of the
 // tmux command, which talks to the server of the session that the editor runs
 // in (through $TMUX). It needs tmux 3.1 or later: split-window -e is 3.0, and
 // -l with a percentage is 3.1.
@@ -25,19 +25,19 @@ const (
 	tmuxTimeout = 5 * time.Second
 )
 
-type tmuxBackend struct {
-	// editorPane is the pane the editor runs in (TMUX_PANE), "" when unknown.
-	editorPane string
-	// call runs a tmux command and returns its output; tests replace it.
-	call func(args ...string) ([]byte, error)
+type Tmux struct {
+	// EditorPane is the pane the editor runs in (TMUX_PANE), "" when unknown.
+	EditorPane string
+	// Call runs a tmux command and returns its output; tests replace it.
+	Call func(args ...string) ([]byte, error)
 }
 
-func newTmuxBackend() *tmuxBackend {
-	tmuxBackend2 := tmuxBackend{editorPane: os.Getenv(envTmuxPane), call: nil}
+func NewTmux() *Tmux {
+	tmuxBackend2 := Tmux{EditorPane: os.Getenv(envTmuxPane), Call: nil}
 	return &tmuxBackend2
 }
 
-func (*tmuxBackend) name() string { return "tmux" }
+func (*Tmux) Name() string { return "tmux" }
 
 func tmuxExec(args ...string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), tmuxTimeout)
@@ -55,22 +55,22 @@ func tmuxExec(args ...string) ([]byte, error) {
 	return out, nil
 }
 
-func (t *tmuxBackend) do(args ...string) ([]byte, error) {
-	if t.call != nil {
-		return t.call(args...)
+func (t *Tmux) do(args ...string) ([]byte, error) {
+	if t.Call != nil {
+		return t.Call(args...)
 	}
 	return tmuxExec(args...)
 }
 
 // target is the -t argument for the editor's own pane.
-func (t *tmuxBackend) target() []string {
-	if t.editorPane == "" {
+func (t *Tmux) target() []string {
+	if t.EditorPane == "" {
 		return nil
 	}
-	return []string{"-t", t.editorPane}
+	return []string{"-t", t.EditorPane}
 }
 
-func (t *tmuxBackend) alive(id string) bool {
+func (t *Tmux) Alive(id string) bool {
 	out, err := t.do("list-panes", "-a", "-F", "#{pane_id} #{pane_dead}")
 	if err != nil {
 		return false
@@ -83,7 +83,7 @@ func (t *tmuxBackend) alive(id string) bool {
 	return false
 }
 
-func (t *tmuxBackend) split(cwd string, env []string) (string, error) {
+func (t *Tmux) Split(cwd string, env []string) (string, error) {
 	args := []string{"split-window", "-v", "-l", tmuxSize, "-c", cwd, "-P", "-F", "#{pane_id}"}
 	for _, e := range env {
 		args = append(args, "-e", e)
@@ -101,7 +101,7 @@ func (t *tmuxBackend) split(cwd string, env []string) (string, error) {
 }
 
 // zoomed reports whether the window of the editor's pane is zoomed.
-func (t *tmuxBackend) zoomed() (bool, error) {
+func (t *Tmux) zoomed() (bool, error) {
 	args := append([]string{"display-message", "-p"}, t.target()...)
 	out, err := t.do(append(args, "#{window_zoomed_flag}")...)
 	if err != nil {
@@ -112,12 +112,12 @@ func (t *tmuxBackend) zoomed() (bool, error) {
 
 // toggleZoom is resize-pane -Z on the editor's pane, which zooms it when it is
 // not zoomed and restores the layout when it is. tmux has no "on" and "off".
-func (t *tmuxBackend) toggleZoom() error {
+func (t *Tmux) toggleZoom() error {
 	_, err := t.do(append([]string{"resize-pane", "-Z"}, t.target()...)...)
 	return err
 }
 
-func (t *tmuxBackend) show(id string) error {
+func (t *Tmux) Show(id string) error {
 	z, err := t.zoomed()
 	if err != nil {
 		return err
@@ -131,7 +131,7 @@ func (t *tmuxBackend) show(id string) error {
 	return err
 }
 
-func (t *tmuxBackend) hide() error {
+func (t *Tmux) Hide() error {
 	z, err := t.zoomed()
 	if err != nil || z {
 		return err
@@ -150,7 +150,7 @@ func tmuxArg(s string) string {
 
 const tmuxBuffer = "shijimi"
 
-func (t *tmuxBackend) send(id, text string, enter bool) error {
+func (t *Tmux) Send(id, text string, enter bool) error {
 	if enter {
 		if _, err := t.do("send-keys", "-t", id, "-l", "--", tmuxArg(text)); err != nil {
 			return err
@@ -167,4 +167,4 @@ func (t *tmuxBackend) send(id, text string, enter bool) error {
 	return err
 }
 
-func (t *tmuxBackend) close(id string) { _, _ = t.do("kill-pane", "-t", id) }
+func (t *Tmux) Close(id string) { _, _ = t.do("kill-pane", "-t", id) }

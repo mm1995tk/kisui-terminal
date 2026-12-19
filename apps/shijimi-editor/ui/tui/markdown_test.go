@@ -68,7 +68,7 @@ func TestMermaidRenderWithExternalCommand(t *testing.T) {
 	if !ok || done.Err != nil {
 		t.Fatalf("msg = %#v", msg)
 	}
-	a.core.HandleMermaidDone(done)
+	a.core.Previews.MermaidDone(done)
 	lines := a.testMedia(a.core.MermaidLines(code, 30), 30)
 	if len(lines) < 3 || strings.Contains(ansi.Strip(strings.Join(lines, "")), "mermaid") {
 		t.Fatalf("diagram expected, got %d lines", len(lines))
@@ -696,7 +696,7 @@ func TestCodeBlockWrapsLongLines(t *testing.T) {
 		{line: "description: 打ち合わせで作っておいた GitHub の Issue を並行に消化する。\tend", w: 12},
 		{line: "description: 打ち合わせで作っておいた GitHub の Issue を並行に消化する。\tend", w: 33},
 		{line: "x := 1    // note", w: 10},
-		{line: "ab❤️cdefgh", w: 6}, // measured as highlightText draws it
+		{line: "ab❤️cdefgh", w: 6}, // measured as draw.HighlightText draws it
 		{line: "abcdéfgh", w: 7},  // the combining mark stays with its letter
 		{line: "a\tb\tc", w: 3},    // a tab is cut like four spaces
 		{line: "aaaa日本語", w: 4},

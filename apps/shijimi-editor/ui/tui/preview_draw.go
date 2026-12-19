@@ -10,6 +10,8 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/cells"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/draw"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/theme"
 )
 
 // previewLines draws the Markdown preview of t in an area w x h.
@@ -47,16 +49,16 @@ func (a *App) drawPreview(p screen.Pane, w, h int) []string {
 		out = a.drawMdRows(p.Lines, p.Preview.Top, p.Preview.Images, textW)
 	}
 	for len(out) < h {
-		out = append(out, stEmpty.Render(strings.Repeat(" ", textW)))
+		out = append(out, theme.StEmpty.Render(strings.Repeat(" ", textW)))
 	}
-	bar := scrollBar(p.Viewport.Total, p.Viewport.Top, min(h, p.Viewport.Rows), nil)
+	bar := draw.ScrollBar(p.Viewport.Total, p.Viewport.Top, min(h, p.Viewport.Rows), nil)
 	for len(bar) < h {
-		bar = append(bar, stEmpty.Render(" "))
+		bar = append(bar, theme.StEmpty.Render(" "))
 	}
 	for i := range out {
 		row := ansi.Truncate(out[i], textW, "")
 		if n := textW - ansi.StringWidth(row); n > 0 {
-			row += stEmpty.Render(strings.Repeat(" ", n))
+			row += theme.StEmpty.Render(strings.Repeat(" ", n))
 		}
 		out[i] = row + bar[i]
 	}
@@ -84,10 +86,10 @@ func (a *App) drawMdRows(lines []screen.Line, top int, images []screen.PreviewIm
 		im := images[idx]
 		if rows[idx] == nil {
 			iw := max(0, w-im.Col)
-			if iv := a.core.PreviewImage(im.Image.Blob); iv != nil {
+			if iv := a.core.Previews.Image(im.Image.Blob); iv != nil {
 				rows[idx] = imageBody(iv, iw, im.Rows)
 			} else { // gone: drawn again when the preview is made again
-				blank := stEmpty.Render(strings.Repeat(" ", iw))
+				blank := theme.StEmpty.Render(strings.Repeat(" ", iw))
 				rows[idx] = slices.Repeat([]string{blank}, im.Rows)
 			}
 		}
@@ -114,21 +116,21 @@ func drawMdLine(l screen.Line, w int) string {
 		}
 		fg, bg := core.StyleColor(sp.Style), core.StyleColor(sp.Bg)
 		if fg == "" {
-			fg = cEditorFg
+			fg = theme.CEditorFg
 		}
 		if bg == "" {
-			bg = cEditorBg
+			bg = theme.CEditorBg
 		}
 		k := mdSpanKey{fg: fg, bg: bg, bold: sp.Bold, italic: sp.Italic, under: sp.Underline, strike: sp.Strike}
 		st, ok := mdSpanStyles[k]
 		if !ok {
-			st = bgfg(k.bg, k.fg).Bold(k.bold).Italic(k.italic).Underline(k.under).Strikethrough(k.strike)
+			st = theme.BgFg(k.bg, k.fg).Bold(k.bold).Italic(k.italic).Underline(k.under).Strikethrough(k.strike)
 			mdSpanStyles[k] = st
 		}
 		sb.WriteString(st.Render(cells.Visible(sp.Text)))
 	}
 	if pad := w - ansi.StringWidth(sb.String()); pad > 0 {
-		sb.WriteString(stEmpty.Render(strings.Repeat(" ", pad)))
+		sb.WriteString(theme.StEmpty.Render(strings.Repeat(" ", pad)))
 	}
 	return sb.String()
 }

@@ -240,13 +240,13 @@ func (a *Core) HandleEvent(ev Event) []Effect {
 	case SearchTick:
 		return a.searchTick(ev)
 	case PointFade:
-		a.pointFaded(ev)
+		a.Point.faded(ev)
 		return nil
 	case TitleCopiedFade:
-		a.titleCopiedFaded(ev)
+		a.copied.faded(ev)
 		return nil
 	case HoverCopiedFade:
-		a.hoverCopiedFaded(ev)
+		a.Hover.copiedFaded(ev)
 		return nil
 	case MarksSaved:
 		a.marksSaved(ev)
@@ -259,7 +259,7 @@ func (a *Core) HandleEvent(ev Event) []Effect {
 	case IDECall:
 		return a.handleIDE(ev)
 	case IDECancel:
-		a.cancelProposal(ev.Reply)
+		a.IDE.cancelProposal(ev.Reply)
 		return nil
 	case ChangesLoadedMsg:
 		a.ApplyChanges(ev)
@@ -270,7 +270,7 @@ func (a *Core) HandleEvent(ev Event) []Effect {
 	case MermaidStartMsg:
 		return a.HandleMermaidStart(ev)
 	case MermaidDoneMsg:
-		a.HandleMermaidDone(ev)
+		a.Previews.MermaidDone(ev)
 		return nil
 	case MdImageDoneMsg:
 		a.HandleMDImageDone(ev)

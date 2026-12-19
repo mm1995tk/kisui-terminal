@@ -97,19 +97,19 @@ func TestStaleFilesFollowTheWorkingTree(t *testing.T) {
 	os.WriteFile(file, append([]byte("top\n"), orig...), 0o644)
 	os.WriteFile(filepath.Join(a.Root, "new.txt"), []byte("n\n"), 0o644)
 	a.ApplyChanges(LoadChanges(a.Gd.Gen, a.Root, BasePR, a.Gd.Pr).(ChangesLoadedMsg))
-	if !a.IsStale("a.txt") || !a.IsStale("new.txt") || a.IsStale("b.txt") {
+	if !a.Gd.IsStale("a.txt") || !a.Gd.IsStale("new.txt") || a.Gd.IsStale("b.txt") {
 		t.Errorf("after edit: %v", a.Gd.stale)
 	}
 	os.WriteFile(file, orig, 0o644)
 	a.ApplyChanges(LoadChanges(a.Gd.Gen, a.Root, BasePR, a.Gd.Pr).(ChangesLoadedMsg))
-	if a.IsStale("a.txt") {
+	if a.Gd.IsStale("a.txt") {
 		t.Error("a.txt still stale after undoing the edit")
 	}
 	// a head commit that is not here: every file is stale
 	pr := *a.Gd.Pr
 	pr.HeadRefOid = strings.Repeat("1", 40)
 	a.ApplyChanges(LoadChanges(a.Gd.Gen, a.Root, BasePR, &pr).(ChangesLoadedMsg))
-	if !a.Gd.staleAll || !a.IsStale("b.txt") {
+	if !a.Gd.staleAll || !a.Gd.IsStale("b.txt") {
 		t.Error("missing head commit did not make files stale")
 	}
 }

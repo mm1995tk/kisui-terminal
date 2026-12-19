@@ -6,12 +6,14 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
+
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/draw"
 )
 
 // firstLineNumber is the number in the gutter of the first line: 1 when
 // absolute, the cursor row when relative.
 func firstLineNumber(a *App) string {
-	rows := renderEditor(a.core.CurText(), 40, 5, a.core.EditorOpts(a.core.CurText(), true))
+	rows := draw.RenderEditor(a.core.CurText(), 40, 5, a.core.EditorOpts(a.core.CurText(), true))
 	return strings.Fields(ansi.Strip(rows[0]))[0]
 }
 

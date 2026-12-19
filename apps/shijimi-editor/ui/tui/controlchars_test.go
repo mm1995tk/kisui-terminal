@@ -11,6 +11,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/draw"
 )
 
 // A control character in a file's text or in a file name is drawn as a visible
@@ -94,7 +95,7 @@ func TestControlCharsInChangesAreDrawnVisibly(t *testing.T) {
 	if strings.Contains(list, "\x1b[8mhidden") || !strings.Contains(list, "␛[8mhidden") {
 		t.Errorf("CHANGES = %q", list)
 	}
-	header := drawDiffHeader(screen.Title{
+	header := draw.DiffHeader(screen.Title{
 		Text:     name,
 		Dirty:    false,
 		ReadOnly: false,

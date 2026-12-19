@@ -14,6 +14,8 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/draw"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/theme"
 )
 
 func guideRows(src string, on bool) []string {
@@ -22,7 +24,7 @@ func guideRows(src string, on bool) []string {
 	for l := range strings.SplitSeq(src, "\n") {
 		b.Lines = append(b.Lines, []rune(l))
 	}
-	rows := renderEditor(core.NewTab(b), 40, len(b.Lines), core.EditorOpts{
+	rows := draw.RenderEditor(core.NewTab(b), 40, len(b.Lines), core.EditorOpts{
 		IndentGuides: on,
 		Focused:      false,
 		Query:        "",
@@ -128,20 +130,20 @@ func TestIndentGuidesOnDiffBase(t *testing.T) {
 // keeping the guide color, which is nearly the green of an added line.
 func TestIndentGuideColorOnColoredLines(t *testing.T) {
 	dist := func(a, b string) int {
-		x, y := hexRGB(a), hexRGB(b)
+		x, y := theme.HexRGB(a), theme.HexRGB(b)
 		d := 0
 		for i := range 3 {
 			d += max(x[i]-y[i], y[i]-x[i])
 		}
 		return d
 	}
-	if got := guideColor(cEditorBg); got != cIndentGuide {
-		t.Errorf("guide on the editor background = %s, want %s", got, cIndentGuide)
+	if got := theme.GuideColor(theme.CEditorBg); got != theme.CIndentGuide {
+		t.Errorf("guide on the editor background = %s, want %s", got, theme.CIndentGuide)
 	}
-	want := dist(cIndentGuide, cEditorBg)
-	for _, bg := range []string{cAddBg, cDelBg, cCurLine} {
-		if d := dist(guideColor(bg), bg); d < want*4/5 || d > want*6/5 {
-			t.Errorf("guide on %s = %s, %d from it, want about %d", bg, guideColor(bg), d, want)
+	want := dist(theme.CIndentGuide, theme.CEditorBg)
+	for _, bg := range []string{theme.CAddBg, theme.CDelBg, theme.CCurLine} {
+		if d := dist(theme.GuideColor(bg), bg); d < want*4/5 || d > want*6/5 {
+			t.Errorf("guide on %s = %s, %d from it, want about %d", bg, theme.GuideColor(bg), d, want)
 		}
 	}
 
@@ -163,9 +165,9 @@ func TestIndentGuideColorOnColoredLines(t *testing.T) {
 	if len(added.Guides) == 0 {
 		t.Fatalf("added line has no guides: %+v", added)
 	}
-	line := newLineDrawer(p, 60, o).draw(added)
-	rgb := hexRGB(guideColor(cAddBg))
+	line := draw.NewLineDrawer(p, 60, o).Draw(added)
+	rgb := theme.HexRGB(theme.GuideColor(theme.CAddBg))
 	if fg := fmt.Sprintf("38;2;%d;%d;%d;", rgb[0], rgb[1], rgb[2]); !strings.Contains(line, fg+"48;2;") || !strings.Contains(ansi.Strip(line), "│") {
-		t.Errorf("added line does not draw its guide in %s: %q", guideColor(cAddBg), line)
+		t.Errorf("added line does not draw its guide in %s: %q", theme.GuideColor(theme.CAddBg), line)
 	}
 }

@@ -1,4 +1,4 @@
-package tui
+package draw
 
 import (
 	"strings"
@@ -8,27 +8,28 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/cells"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/theme"
 )
 
-// explorerRow is a row of the tree as drawn.
-type explorerRow struct {
-	depth     int
-	name      string
+// ExplorerRow is a row of the tree as drawn.
+type ExplorerRow struct {
+	Depth     int
+	Name      string
 	dir       bool
 	expanded  bool
 	icon      string
 	iconColor string
 	open      bool // the file open in the editor
-	selected  bool
+	Selected  bool
 	git       string // the letter of its git status
 	ignored   bool
 }
 
-// explorerRows are the rows of the tree in view, h rows high with the title,
+// ExplorerRows are the rows of the tree in view, h rows high with the title,
 // as fit left the scroll. activePath is the file open in the editor. It
 // changes nothing.
-func explorerRows(e *core.Explorer, h int, activePath string) []explorerRow {
-	var rows []explorerRow
+func ExplorerRows(e *core.Explorer, h int, activePath string) []ExplorerRow {
+	var rows []ExplorerRow
 	for i := range max(0, h-1) {
 		idx := e.Scroll + i
 		if idx >= len(e.Flat) {
@@ -40,13 +41,13 @@ func explorerRows(e *core.Explorer, h int, activePath string) []explorerRow {
 			ic := core.IconFor(n)
 			icon, iconColor = ic.Glyph+" ", ic.Color
 		}
-		rows = append(rows, explorerRow{
-			depth:     n.Depth(),
-			name:      cells.Visible(n.Name),
+		rows = append(rows, ExplorerRow{
+			Depth:     n.Depth(),
+			Name:      cells.Visible(n.Name),
 			dir:       n.IsDir(),
 			expanded:  n.Expanded(),
 			open:      n.Path == activePath,
-			selected:  idx == e.Sel,
+			Selected:  idx == e.Sel,
 			git:       e.Git[n.Path],
 			ignored:   e.IsIgnored(n),
 			icon:      icon,
@@ -56,14 +57,14 @@ func explorerRows(e *core.Explorer, h int, activePath string) []explorerRow {
 	return rows
 }
 
-// drawExplorer draws the tree as h lines of w cells.
-func drawExplorer(e *core.Explorer, activePath string, w, h int, focused bool) []string {
-	rows := explorerRows(e, h, activePath)
+// Explorer draws the tree as h lines of w cells.
+func Explorer(e *core.Explorer, activePath string, w, h int, focused bool) []string {
+	rows := ExplorerRows(e, h, activePath)
 	lines := make([]string, 0, h)
-	lines = append(lines, stSideTitle.Render(cells.Fit(" EXPLORER: "+strings.ToUpper(e.RootName()), w)))
+	lines = append(lines, theme.StSideTitle.Render(cells.Fit(" EXPLORER: "+strings.ToUpper(e.RootName()), w)))
 	for i := range max(0, h-1) {
 		if i >= len(rows) {
-			lines = append(lines, stSide.Render(cells.Fit("", w)))
+			lines = append(lines, theme.StSide.Render(cells.Fit("", w)))
 			continue
 		}
 		n := rows[i]
@@ -81,19 +82,19 @@ func drawExplorer(e *core.Explorer, activePath string, w, h int, focused bool) [
 			}
 		}
 		// Each nesting level draws a faint guide under its parent's chevron.
-		indent := " " + strings.Repeat("│ ", n.depth)
-		st := stSide
+		indent := " " + strings.Repeat("│ ", n.Depth)
+		st := theme.StSide
 		if n.dir {
-			st = stSideDir
+			st = theme.StSideDir
 		}
 		if n.open {
-			st = stSideActive
+			st = theme.StSideActive
 		}
-		if n.selected {
+		if n.Selected {
 			if focused {
-				st = stSideSelFocus
+				st = theme.StSideSelFocus
 			} else {
-				st = stSideSel
+				st = theme.StSideSel
 			}
 		}
 		letter := n.git
@@ -103,7 +104,7 @@ func drawExplorer(e *core.Explorer, activePath string, w, h int, focused bool) [
 		} else if letter != "" {
 			col := gitColor(letter)
 			if letter == "•" {
-				col = cDirty
+				col = theme.CDirty
 			}
 			textSt = st.Foreground(lipgloss.Color(col))
 			tail = textSt.Render(" " + letter)
@@ -117,7 +118,7 @@ func drawExplorer(e *core.Explorer, activePath string, w, h int, focused bool) [
 		guideSt := st.UnsetBold().Foreground(lipgloss.Color(core.CurTheme.Dim))
 		head := guideSt.Render(indent) + st.Render(chevron) + iconSt.Render(n.icon)
 		lead := indent + chevron + n.icon
-		name := ansi.Truncate(n.name, max(0, avail-ansi.StringWidth(lead)), "…")
+		name := ansi.Truncate(n.Name, max(0, avail-ansi.StringWidth(lead)), "…")
 		used := ansi.StringWidth(lead) + ansi.StringWidth(name)
 		line := head + textSt.Render(name) + textSt.Render(strings.Repeat(" ", max(0, avail-used)))
 		lines = append(lines, ansi.Truncate(line, avail, "")+tail)
@@ -134,5 +135,5 @@ func gitColor(letter string) string {
 	case "R":
 		return core.CurTheme.GitAdded
 	}
-	return cDirty
+	return theme.CDirty
 }

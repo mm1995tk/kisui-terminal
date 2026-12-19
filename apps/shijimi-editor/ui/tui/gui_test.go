@@ -12,6 +12,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 	tuicfg "github.com/mm1995tk/shijimi-editor/ui/tui/config"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/mux"
 )
 
 type fakeGUI struct {
@@ -91,8 +92,8 @@ func TestGUIPaneToggle(t *testing.T) {
 	}
 	a.core.Focus = core.FocusEditor
 	a.Update(ctrlBacktick)
-	if a.areas.showTerm || a.term.cur() != nil || a.mux.b == nil || a.mux.b.name() != "gui" {
-		t.Fatalf("the GUI pane expected: %v", f.ops)
+	if a.areas.showTerm || a.term.cur() != nil || a.mux.b == nil || a.mux.b.Name() != "gui" {
+		t.Fatalf("the mux.GUI pane expected: %v", f.ops)
 	}
 	if f.count("split") != 1 || a.mux.id != "t9" || !a.mux.visible {
 		t.Fatalf("not created: %v", f.ops)
@@ -134,7 +135,7 @@ func TestGUIPaneAfterLayout(t *testing.T) {
 	fakeGUI2 := fakeGUI{ops: nil, dead: false}
 	f := &fakeGUI2
 	a.SetGUIPane(f.do)
-	if !a.muxOn() || a.mux.b.name() != "gui" {
+	if !a.muxOn() || a.mux.b.Name() != "gui" {
 		t.Fatal("the primary keeps the built-in terminal")
 	}
 }
@@ -142,7 +143,7 @@ func TestGUIPaneAfterLayout(t *testing.T) {
 // What the first look said about a named multiplexer (the built-in terminal)
 // does not stay on the status line once the primary uses the GUI.
 func TestGUIPaneAfterLayoutClearsReason(t *testing.T) {
-	t.Setenv(envHerdr, "")
+	t.Setenv("HERDR_ENV", "")
 	for _, s := range []string{"herdr", "screen"} {
 		a := newTestApp(t, "hello")
 		tuicfg.Of(a.core.Cfg).Experimental.Multiplexer = true
@@ -152,8 +153,8 @@ func TestGUIPaneAfterLayoutClearsReason(t *testing.T) {
 		}
 		fakeGUI2 := fakeGUI{ops: nil, dead: false}
 		a.SetGUIPane(fakeGUI2.do)
-		if !a.muxOn() || a.mux.b.name() != "gui" || a.core.Status.Msg.Key != "" {
-			t.Fatalf("%s: the GUI with no stale reason expected: %v", s, a.core.Status.Msg)
+		if !a.muxOn() || a.mux.b.Name() != "gui" || a.core.Status.Msg.Key != "" {
+			t.Fatalf("%s: the mux.GUI with no stale reason expected: %v", s, a.core.Status.Msg)
 		}
 	}
 }
@@ -166,7 +167,7 @@ func TestGUIPaneNeedsPrimary(t *testing.T) {
 		tuicfg.Of(a.core.Cfg).Terminal.Multiplexer = s
 		a.mux.parents = fakeChain("shj", "zsh", "alacritty", "init")
 		if a.muxOn() {
-			t.Errorf("%s: no GUI backend without SetGUIPane", s)
+			t.Errorf("%s: no mux.GUI backend without SetGUIPane", s)
 		}
 	}
 }
@@ -183,7 +184,7 @@ func TestGUIPaneSettings(t *testing.T) {
 	for _, s := range []string{"tmux", "herdr", "zellij", "cmux"} {
 		a, _ = guiApp(t, s)
 		t.Setenv("TMUX", "")
-		if !a.muxOn() || a.mux.b.name() != "gui" {
+		if !a.muxOn() || a.mux.b.Name() != "gui" {
 			t.Fatalf("%s: the primary uses the GUI", s)
 		}
 	}
@@ -203,7 +204,7 @@ func TestGUIPaneExperimentalOff(t *testing.T) {
 }
 
 func TestGUIPaneErrors(t *testing.T) {
-	guiBackend2 := guiBackend{do: func(ctl.PaneRequest) (ctl.PaneReply, error) {
+	guiBackend2 := mux.GUI{Do: func(ctl.PaneRequest) (ctl.PaneReply, error) {
 		return ctl.PaneReply{
 			OK:    false,
 			Error: "",
@@ -213,10 +214,10 @@ func TestGUIPaneErrors(t *testing.T) {
 		}, fmt.Errorf("boom")
 	}}
 	g := &guiBackend2
-	if _, err := g.split("/", nil); err == nil {
+	if _, err := g.Split("/", nil); err == nil {
 		t.Fatal("split error")
 	}
-	if g.alive("t1") {
+	if g.Alive("t1") {
 		t.Fatal("errors mean not alive")
 	}
 }
@@ -230,7 +231,7 @@ func TestGUIOpenMedia(t *testing.T) {
 		t.Fatal(err)
 	}
 	if ok, _ := a.OpenMedia("video", mp4); ok {
-		t.Fatal("a shj without the GUI has no video view")
+		t.Fatal("a shj without the mux.GUI has no video view")
 	}
 	var got []ctl.PaneRequest
 	var fail error
@@ -246,7 +247,7 @@ func TestGUIOpenMedia(t *testing.T) {
 	})
 	n := len(a.core.Tabs)
 	if !a.core.OpenFile(mp4) || len(a.core.Tabs) != n {
-		t.Fatalf("a video opens in the GUI, not as a tab: %d tabs", len(a.core.Tabs))
+		t.Fatalf("a video opens in the mux.GUI, not as a tab: %d tabs", len(a.core.Tabs))
 	}
 	if len(got) != 1 || got[0].Op != "open" || got[0].Kind != "video" || got[0].Path != mp4 {
 		t.Fatalf("request: %+v", got)
@@ -263,7 +264,7 @@ func TestGUIOpenMedia(t *testing.T) {
 			t.Fatal(err)
 		}
 		if !a.core.OpenFile(p) || len(a.core.Tabs) != n {
-			t.Fatalf("a %s opens in the GUI, not as a tab: %d tabs", kind, len(a.core.Tabs))
+			t.Fatalf("a %s opens in the mux.GUI, not as a tab: %d tabs", kind, len(a.core.Tabs))
 		}
 		if last := got[len(got)-1]; last.Op != "open" || last.Kind != kind || last.Path != p {
 			t.Fatalf("request: %+v", got)

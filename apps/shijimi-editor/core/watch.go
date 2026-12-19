@@ -68,7 +68,7 @@ func (a *Core) checkDiskChanges() (reloaded bool) {
 			continue
 		}
 		if err := t.reload(); err != nil {
-			a.Fail(err)
+			a.Status.Fail(err)
 			continue
 		}
 		reloadedTabs = append(reloadedTabs, t)
@@ -77,7 +77,7 @@ func (a *Core) checkDiskChanges() (reloaded bool) {
 	case len(conflicts) > 0:
 		a.Status.Msg, a.Status.Err = msg.Cat(msg.T("watch.changed1"), a.Rel(conflicts[0].Buf.Path), msg.T("watch.changed2")), true
 	case len(reloadedTabs) > 0:
-		a.Info("watch.reflected", a.Rel(reloadedTabs[0].Buf.Path))
+		a.Status.Info("watch.reflected", a.Rel(reloadedTabs[0].Buf.Path))
 	}
 	return len(reloadedTabs) > 0
 }

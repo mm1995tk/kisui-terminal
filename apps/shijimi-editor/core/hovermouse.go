@@ -32,7 +32,7 @@ func (a *Core) MouseHover() bool { return a.Cfg.Editor.MouseHover }
 // project search, context menu, command line, resize mode, agent proposal), so
 // a popup must not appear over it.
 func (a *Core) HoverBlocked() bool {
-	return a.Ctx != nil || a.overlayOpen() || a.Cmd.Open || a.InResizeMode() || a.ide.props.Len() > 0 || a.Composer != nil || a.Confirm != nil
+	return a.Ctx != nil || a.overlayOpen() || a.Cmd.Open || a.InResizeMode() || a.IDE.props.Len() > 0 || a.Composer != nil || a.Confirm != nil
 }
 
 // HoverDwell asks the language server about the word under a resting pointer.

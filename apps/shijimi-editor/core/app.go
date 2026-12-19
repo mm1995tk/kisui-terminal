@@ -37,7 +37,7 @@ const (
 type Core struct {
 	sizes  input.Sizes  // the sizes the UI last gave (SetSizes)
 	layout input.Layout // the regions the UI last said it shows (SetLayout)
-	gui    guiFront     // what the GUI around the editor (kisui-terminal) shows and asks for (layout.go)
+	GUI    GUIFront     // what the GUI around the editor (kisui-terminal) shows and asks for (layout.go)
 	// keyHelp is the place whose `?` list is open (AreaNone: none). See areakeys.go.
 	keyHelp Area
 
@@ -73,17 +73,17 @@ type Core struct {
 	Find FindBar // the find bar (Ctrl+F in insert mode)
 
 	Comp    *CompletionPopup
-	sig     sigHelp // the signature help popup (signature.go)
+	Sig     SigHelp // the signature help popup (signature.go)
 	snip    *snippetSession
 	Hover   HoverPopup // the hover popup of the language server (hover.go)
 	Ctx     *CtxPreview
-	point   pointing    // the lines an agent points at (point.go)
+	Point   Pointing    // the lines an agent points at (point.go)
 	copied  titleCopied // the copy icon of the title row showing a copy (titlecopy.go)
 	marks   agentMarks  // the marks of agents (mark.go)
 	noteFit noteFit     // the cursor as the last frame showed it, to keep it in view when note rows come or go (FitCursor)
 	Tour    *Tour       // the tour being shown (tour.go); nil = none
 
-	ide ideLink // the Claude Code IDE integration (idecall.go, ideproposal.go)
+	IDE IDELink // the Claude Code IDE integration (idecall.go, ideproposal.go)
 
 	// PrevSel is the text of the Markdown preview picked with the mouse.
 	PrevSel PreviewSel
@@ -127,7 +127,7 @@ func New(p Port, dir, file string, b Build) (*Core, error) {
 		a.Focus = FocusEditor
 	}
 	if a.Trust.Restricted {
-		a.askTrust(trustOnOpen)
+		a.Trust.ask(trustOnOpen)
 	}
 	a.finishStart()
 	return a, nil
@@ -284,7 +284,7 @@ func build(sh *Shared, p Port, root string, single bool) (*Core, error) {
 			ResizeMode:    false,
 			TermInPane:    false,
 		},
-		gui: guiFront{
+		GUI: GUIFront{
 			treeHidden:    false,
 			changes:       false,
 			changesPR:     false,
@@ -316,7 +316,7 @@ func build(sh *Shared, p Port, root string, single bool) (*Core, error) {
 			dot:            dotRepeat{last: nil, rec: nil, replaying: false},
 		},
 		Comp: nil,
-		sig:  sigHelp{popup: nil, seq: 0},
+		Sig:  SigHelp{popup: nil, seq: 0},
 		snip: nil,
 		Hover: HoverPopup{
 			Text:   "",
@@ -339,12 +339,12 @@ func build(sh *Shared, p Port, root string, single bool) (*Core, error) {
 			Seq:   0,
 		},
 		Ctx:     nil,
-		point:   pointing{cur: nil, seq: 0},
+		Point:   Pointing{cur: nil, seq: 0},
 		copied:  titleCopied{path: "", seq: 0},
 		marks:   agentMarks{state: nil, gen: 0},
 		noteFit: noteFit{tab: nil, marks: 0, shown: false},
 		Tour:    nil,
-		ide: ideLink{
+		IDE: IDELink{
 			server: nil,
 			props:  ide.Proposals{},
 			shown:  nil,
@@ -396,7 +396,7 @@ func build(sh *Shared, p Port, root string, single bool) (*Core, error) {
 // finishStart is the last of New and NewSingle, once the file is open: the
 // notices about the configuration and the keys it binds.
 func (a *Core) finishStart() {
-	a.warnConfig()
+	a.Status.warnConfig(a.Cfg.Warnings)
 	a.loadKeymap()
 }
 
@@ -432,7 +432,7 @@ func (a *Core) Close() {
 // tab, or its HEAD view while diff mode shows HEAD on the right (curTab is
 // the tab itself).
 func (a *Core) Cur() *Tab {
-	t := a.shownTab(a.curTab())
+	t := a.Gd.shownTab(a.curTab())
 	if a.onLeft && t != nil && t.Dv != nil && t.Dv.Left != nil {
 		return t.Dv.Left // a key acts on the left side of diff mode (diffleft.go)
 	}
@@ -461,13 +461,13 @@ type StatusMsg struct {
 }
 
 // Info shows a message on the status line.
-func (a *Core) Info(key string, args ...any) {
-	a.Status.Msg, a.Status.Err = msg.T(key, args...), false
+func (sm *StatusMsg) Info(key string, args ...any) {
+	sm.Msg, sm.Err = msg.T(key, args...), false
 }
 
 // Fail shows err on the status line as an error.
-func (a *Core) Fail(err error) {
-	a.Status.Msg, a.Status.Err = msg.Of(err), true
+func (sm *StatusMsg) Fail(err error) {
+	sm.Msg, sm.Err = msg.Of(err), true
 }
 
 // SetFocus moves the keys to f (always the editor in single-file mode).
@@ -527,7 +527,7 @@ func (a *Core) OpenFile(path string) bool {
 			if v, isV := a.port.(PaneOpener); isV {
 				if ok, err := v.OpenMedia(kind, abs); ok {
 					if err != nil {
-						a.Fail(err)
+						a.Status.Fail(err)
 						return false
 					}
 					return true
@@ -540,17 +540,17 @@ func (a *Core) OpenFile(path string) bool {
 			return true
 		}
 		if !st.Mode().IsRegular() {
-			a.Fail(msg.Err("app.notregular", a.Rel(abs)))
+			a.Status.Fail(msg.Err("app.notregular", a.Rel(abs)))
 			return false
 		}
 		if st.Size() > maxOpenSize {
-			a.Fail(msg.Err("app.toolarge", a.Rel(abs)))
+			a.Status.Fail(msg.Err("app.toolarge", a.Rel(abs)))
 			return false
 		}
 	}
 	b, err := a.shared.buffers().Open(abs)
 	if err != nil {
-		a.Fail(err)
+		a.Status.Fail(err)
 		return false
 	}
 	t := NewTab(b)
@@ -620,7 +620,7 @@ func (a *Core) saveTab(t *Tab) []Effect {
 // is false when it could not be written (the reason is on the status line).
 func (a *Core) writeTab(t *Tab) bool {
 	if err := t.Buf.Save(); err != nil {
-		a.Fail(err)
+		a.Status.Fail(err)
 		return false
 	}
 	cs, _ := a.Lsp.clientsFor(t)
@@ -629,7 +629,7 @@ func (a *Core) writeTab(t *Tab) bool {
 		c.DidSave(t.Buf.Path)
 	}
 	a.Explorer.loadGitStatus()
-	a.Info("app.saved", a.Rel(t.Buf.Path))
+	a.Status.Info("app.saved", a.Rel(t.Buf.Path))
 	return true
 }
 
@@ -647,7 +647,7 @@ func (a *Core) saveAll() []Effect {
 			n++
 		}
 	}
-	a.Info("app.savedmany", n)
+	a.Status.Info("app.savedmany", n)
 	return marks
 }
 
@@ -657,7 +657,7 @@ func (a *Core) saveAs() []Effect {
 		return nil
 	}
 	if t.Buf.ReadOnly {
-		a.Fail(msg.Err("buffer.readonly"))
+		a.Status.Fail(msg.Err("buffer.readonly"))
 		return nil
 	}
 	initial := a.Explorer.targetDir() + string(filepath.Separator)
@@ -672,7 +672,7 @@ func (a *Core) saveAs() []Effect {
 func (a *Core) saveTo(t *Tab, v string) []Effect {
 	if t.Buf.ReadOnly {
 		// the HEAD view of diff mode: it is no file, and naming it one would end the view
-		a.Fail(msg.Err("buffer.readonly"))
+		a.Status.Fail(msg.Err("buffer.readonly"))
 		return nil
 	}
 	v = strings.TrimSpace(v)
@@ -721,11 +721,11 @@ func (a *Core) createFile(v string) []Effect {
 	}
 	if _, err := os.Stat(v); err != nil {
 		if err := os.MkdirAll(filepath.Dir(v), 0o755); err != nil {
-			a.Fail(err)
+			a.Status.Fail(err)
 			return nil
 		}
 		if err := os.WriteFile(v, nil, 0o644); err != nil {
-			a.Fail(err)
+			a.Status.Fail(err)
 			return nil
 		}
 	}
@@ -746,7 +746,7 @@ func (a *Core) newFolder() []Effect {
 			v = filepath.Join(a.Root, v)
 		}
 		if err := os.MkdirAll(v, 0o755); err != nil {
-			a.Fail(err)
+			a.Status.Fail(err)
 			return nil
 		}
 		a.Explorer.Refresh()
@@ -770,17 +770,17 @@ func (a *Core) renameFile() []Effect {
 			v = filepath.Join(filepath.Dir(old), v)
 		}
 		if _, err := os.Stat(v); err == nil {
-			a.Fail(msg.Err("app.exists", a.Rel(v)))
+			a.Status.Fail(msg.Err("app.exists", a.Rel(v)))
 			return nil
 		}
 		if err := os.Rename(old, v); err != nil {
-			a.Fail(err)
+			a.Status.Fail(err)
 			return nil
 		}
 		a.MovePaths(old, v)
 		a.Explorer.Refresh()
 		a.Explorer.Reveal(v)
-		a.Info("app.renamed", a.Rel(v))
+		a.Status.Info("app.renamed", a.Rel(v))
 		return nil
 	})
 }
@@ -796,11 +796,11 @@ func (a *Core) deleteFile() []Effect {
 			return nil
 		}
 		if err := os.RemoveAll(target); err != nil {
-			a.Fail(err)
+			a.Status.Fail(err)
 			return nil
 		}
 		a.Explorer.Refresh()
-		a.Info("app.deleted", a.Rel(target))
+		a.Status.Info("app.deleted", a.Rel(target))
 		return nil
 	})
 }
@@ -861,7 +861,7 @@ func (a *Core) CloseTabs(keep *Tab, force bool) []Effect {
 		}
 	}
 	if !force && n > 0 {
-		a.Fail(msg.Err("app.closeunsavedn", n))
+		a.Status.Fail(msg.Err("app.closeunsavedn", n))
 		return nil
 	}
 	for i, v := range slices.Backward(a.Tabs) {
@@ -900,7 +900,7 @@ func (a *Core) dropTab(i int) {
 func (a *Core) SwitchLast() {
 	i := slices.Index(a.Tabs, a.Panes.Prev)
 	if a.Panes.Prev == nil || i < 0 || i == a.Active {
-		a.InfoText(msg.T("app.nolast"))
+		a.Status.InfoText(msg.T("app.nolast"))
 		return
 	}
 	a.pushJump()
@@ -921,7 +921,7 @@ func (a *Core) TrackLast() {
 
 // ToggleSide shows or hides the sidebar.
 func (a *Core) ToggleSide() {
-	if a.single || (a.gui.treeHidden && !a.ChangesListShown()) {
+	if a.single || (a.GUI.treeHidden && !a.ChangesListShown()) {
 		return // nothing to show or hide: the tree is elsewhere and there is no CHANGES list
 	}
 	a.SetSide(!a.SideShown())
@@ -970,7 +970,7 @@ func (a *Core) Quit() []Effect {
 
 // exit says the program may end (the Port's Exit).
 func (a *Core) exit() []Effect {
-	a.flushMarks() // a write of the marks file that has not run yet would be lost
+	a.marks.flush() // a write of the marks file that has not run yet would be lost
 	a.port.Exit()
 	return nil
 }
@@ -1000,9 +1000,9 @@ func (a *Core) OpenFind() []Effect {
 	return nil
 }
 
-func (a *Core) closeFind() {
-	a.Find.Open = false
-	a.Find.Input.Blur()
+func (fb *FindBar) close() {
+	fb.Open = false
+	fb.Input.Blur()
 }
 
 func (a *Core) findNext(from buffer.Pos, backward bool) {
@@ -1047,7 +1047,7 @@ func (a *Core) activePath() string {
 // shows what was copied.
 func (a *Core) copyPath(p string, abs bool) {
 	if p == "" {
-		a.Fail(msg.Err("app.nopathfile"))
+		a.Status.Fail(msg.Err("app.nopathfile"))
 		return
 	}
 	if abs {
@@ -1058,7 +1058,7 @@ func (a *Core) copyPath(p string, abs bool) {
 		p = a.Rel(p)
 	}
 	a.CopyText(p)
-	a.Info("app.pathcopied", p)
+	a.Status.Info("app.pathcopied", p)
 }
 
 func (a *Core) pasteText() string {
@@ -1162,7 +1162,7 @@ func (a *Core) handleInput(in input.Event) []Effect {
 			a.stopHoldScroll() // another key ends the scroll
 		}
 		a.lineFlipOtherKey(msg)
-		a.staleMouseHover() // a pending mouse hover is stale once the user types
+		a.Hover.staleMouse() // a pending mouse hover is stale once the user types
 		// Fast typing can deliver several runes in one message; Helix-style
 		// commands need them one at a time.
 		if utf8.RuneCountInString(msg.Text) > 1 {
@@ -1181,7 +1181,7 @@ func (a *Core) handleInput(in input.Event) []Effect {
 		}
 		return a.HandleKey(msg)
 	case input.Paste:
-		a.staleMouseHover()
+		a.Hover.staleMouse()
 		return a.HandlePaste(msg)
 	case input.Sizes:
 		a.SetSizes(msg)
@@ -1199,9 +1199,9 @@ func (a *Core) handleLSPEvent(e lsp.Event) []Effect {
 	case e.Resolved != nil:
 		a.tsgoResolved(*e.Resolved)
 	case e.Err != nil:
-		a.Fail(e.Err)
+		a.Status.Fail(e.Err)
 	case e.Message != "":
-		a.InfoText(msg.S(fmt.Sprintf("[%s] %s", e.Server, FirstLine(e.Message))))
+		a.Status.InfoText(msg.S(fmt.Sprintf("[%s] %s", e.Server, FirstLine(e.Message))))
 	case e.Edit != nil:
 		if len(e.Edit) > 0 {
 			a.applyWorkspaceEdit(e.Edit)
@@ -1235,13 +1235,13 @@ func (a *Core) HandleKey(in input.Key) []Effect {
 	// with the first key that neither asks again nor continues a Space sequence.
 	a.closing.asked = false
 	defer func() {
-		if !a.closing.asked && key != "q" && key != "esc" && !a.InSpaceTree() {
+		if !a.closing.asked && key != "q" && key != "esc" && !a.Helix.InSpaceTree() {
 			a.closing.tab = false
 		}
 	}()
 	a.Status.Msg = msg.Msg{Key: "", Args: nil}
-	if a.sig.popup != nil && (key == "esc" || !a.sigVisible()) {
-		a.closeSignature()
+	if a.Sig.popup != nil && (key == "esc" || !a.sigVisible()) {
+		a.Sig.close()
 	}
 	if a.Hover.At != nil {
 		// A popup the pointer opened never takes keys: it closes whatever has the
@@ -1275,7 +1275,7 @@ func (a *Core) HandleKey(in input.Key) []Effect {
 	if a.Confirm != nil {
 		return a.handleConfirmKey(key)
 	}
-	if a.ide.props.Len() > 0 {
+	if a.IDE.props.Len() > 0 {
 		return a.handleProposalKey(in)
 	}
 	if a.Ctx != nil {
@@ -1287,26 +1287,26 @@ func (a *Core) HandleKey(in input.Key) []Effect {
 	if a.InResizeMode() {
 		if ResizeExitKey(key) {
 			a.layout.ResizeMode = false
-			a.ClearMsg()
+			a.Status.Clear()
 		} else {
-			a.Info("resize.hint")
+			a.Status.Info("resize.hint")
 		}
 		a.port.ResizeKey(key)
 		return nil
 	}
-	if a.gui.changesSpace {
+	if a.GUI.changesSpace {
 		// The Space the GUI pressed in its CHANGES list: this key follows it, whatever has the focus here.
-		a.gui.changesSpace = false
+		a.GUI.changesSpace = false
 		if key == "esc" {
 			a.Helix.Pending = ""
 			return nil
 		}
-		if !a.InSpaceTree() {
+		if !a.Helix.InSpaceTree() {
 			a.Helix.Pending = " "
 		}
 		cmd := a.spaceKey(key)
 		// A group of the Space tree waits for one more key, which follows the same way.
-		a.gui.changesSpace = a.InSpaceTree()
+		a.GUI.changesSpace = a.Helix.InSpaceTree()
 		return cmd
 	}
 	if a.Card != nil {
@@ -1314,28 +1314,28 @@ func (a *Core) HandleKey(in input.Key) []Effect {
 			return cmd
 		}
 	}
-	if a.point.cur != nil && a.point.cur.Bubble && a.Focus != FocusTerminal {
+	if a.Point.cur != nil && a.Point.cur.Bubble && a.Focus != FocusTerminal {
 		// The bubble of a pointing closes at a key that does not go to the
 		// terminal (where the person may be talking to the agent): Esc only
 		// closes it, any other key closes it and goes on.
-		a.closePointBubble()
+		a.Point.closeBubble()
 		if key == "esc" {
 			return nil
 		}
 	}
 	if a.Hover.Text != "" {
 		if d := hoverScrollKey(key); d != 0 {
-			a.ScrollHover(d)
+			a.Hover.ScrollBy(d)
 			return nil
 		}
 		switch key {
 		case "y":
 			return a.CopyHover()
 		case "tab":
-			a.NextHoverSection()
+			a.Hover.NextSection()
 			return nil
 		case "z":
-			a.ToggleHoverZoom()
+			a.Hover.ToggleZoom()
 			return nil
 		}
 		a.Hover.Text = ""
@@ -1390,10 +1390,10 @@ func (a *Core) HandleKey(in input.Key) []Effect {
 	}
 	t := a.Cur()
 	if t == nil {
-		if a.gui.treeHidden {
+		if a.GUI.treeHidden {
 			// The keys stay in the editor with no tab to show: the Space leader works
 			// here as it does in the tree.
-			if a.InSpaceTree() {
+			if a.Helix.InSpaceTree() {
 				return a.spaceKey(key)
 			}
 			if key == "space" {
@@ -1409,7 +1409,7 @@ func (a *Core) HandleKey(in input.Key) []Effect {
 	}
 	switch t.Kind {
 	case TabImage:
-		if a.InSpaceTree() {
+		if a.Helix.InSpaceTree() {
 			return a.spaceKey(key)
 		}
 		switch key {
@@ -1548,7 +1548,7 @@ func (a *Core) submitPalette() []Effect {
 // HandleExplorerKey handles a key press while the file tree has the focus.
 func (a *Core) HandleExplorerKey(in input.Key) []Effect {
 	key := in.String()
-	if a.InSpaceTree() {
+	if a.Helix.InSpaceTree() {
 		return a.spaceKey(key)
 	}
 	effs, _ := a.areaKey(AreaTree, key)
@@ -1558,12 +1558,12 @@ func (a *Core) HandleExplorerKey(in input.Key) []Effect {
 func (a *Core) handleFindKey(msg input.Key) []Effect {
 	t := a.CurText()
 	if t == nil {
-		a.closeFind()
+		a.Find.close()
 		return nil
 	}
 	switch msg.String() {
 	case "esc":
-		a.closeFind()
+		a.Find.close()
 		return nil
 	case "enter", "down", "f3":
 		a.findNext(t.Buf.Cur, false)
@@ -1714,7 +1714,7 @@ func (a *Core) editorKey(t *Tab, in input.Key) []Effect {
 		} else {
 			a.CopyText(string(b.Lines[b.Cur.Row]) + "\n")
 		}
-		a.InfoText(msg.T("app.copied"))
+		a.Status.InfoText(msg.T("app.copied"))
 	case "ctrl+x":
 		if s := b.SelectedText(); s != "" {
 			a.CopyText(s)
@@ -1812,7 +1812,7 @@ func (a *Core) refreshCompletion() []Effect {
 // whether its pane has the focus.
 func (a *Core) EditorOpts(t *Tab, focused bool) EditorOpts {
 	var point *[2]int
-	if s, e, ok := a.pointLit(t); ok {
+	if s, e, ok := a.Point.lit(t); ok {
 		point = &[2]int{s, e}
 	}
 	query := ""
@@ -1837,7 +1837,7 @@ func (a *Core) EditorOpts(t *Tab, focused bool) EditorOpts {
 		if r.HasAnchor {
 			anchor = &r.Anchor
 		}
-		c := a.cursorCell(t.Buf, anchor, r.Cur)
+		c := a.Helix.cursorCell(t.Buf, anchor, r.Cur)
 		sel := [2]buffer.Pos{c, c}
 		if r.HasAnchor && r.Anchor != r.Cur {
 			sel = [2]buffer.Pos{r.Start(), r.End()}
@@ -1848,7 +1848,7 @@ func (a *Core) EditorOpts(t *Tab, focused bool) EditorOpts {
 		Focused:     focused && !a.Find.Open && !a.Cmd.Open,
 		CursorColor: cursorColor,
 		// Helix draws the cursor on the last selected character
-		cursorAt:     a.cursorCell(t.Buf, t.Buf.Anchor, t.Buf.Cur),
+		cursorAt:     a.Helix.cursorCell(t.Buf, t.Buf.Anchor, t.Buf.Cur),
 		Relative:     a.relativeLineNumbers(),
 		IndentGuides: a.Cfg.Editor.IndentGuides,
 		title:        a.TitleOf(t),
@@ -1881,8 +1881,8 @@ func (a *Core) overlayOpen() bool { return a.Pal.Open || a.Search.Open }
 
 // InfoText shows a message that is already built (a Msg, or msg.S for text that
 // is not translated) in the status line.
-func (a *Core) InfoText(s msg.Msg) {
-	a.Status.Msg, a.Status.Err = s, false
+func (sm *StatusMsg) InfoText(s msg.Msg) {
+	sm.Msg, sm.Err = s, false
 }
 
 // text is m in the UI's language. The core uses it only where it has to lay out
@@ -1907,9 +1907,9 @@ func (a *Core) MovePaths(old, v string) {
 
 // warnConfig tells on the status line which keys of the configuration files
 // were ignored because this version does not read them (they may be for a
-// newer version). The editor runs as usual.
-func (a *Core) warnConfig() {
-	if ws := a.Cfg.Warnings; len(ws) > 0 {
-		a.Status.Msg, a.Status.Err = msg.T("config.warn.ignored", config.Summary(ws)), true
+// newer version), ws (config.Config.Warnings). The editor runs as usual.
+func (sm *StatusMsg) warnConfig(ws []config.Problem) {
+	if len(ws) > 0 {
+		sm.Msg, sm.Err = msg.T("config.warn.ignored", config.Summary(ws)), true
 	}
 }

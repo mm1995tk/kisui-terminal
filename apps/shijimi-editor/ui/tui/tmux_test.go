@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	tuicfg "github.com/mm1995tk/shijimi-editor/ui/tui/config"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/mux"
 
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/input"
@@ -89,9 +90,9 @@ func tmuxApp(t *testing.T) (*App, *fakeTmux) {
 		fail:   "",
 	}
 	f := &fakeTmux2
-	a.mux.newBackend = func(kind string) muxBackend {
+	a.mux.newBackend = func(kind string) mux.Backend {
 		if kind == "tmux" {
-			tmuxBackend2 := tmuxBackend{editorPane: "%1", call: f.call}
+			tmuxBackend2 := mux.Tmux{EditorPane: "%1", Call: f.call}
 			return &tmuxBackend2
 		}
 		return nil
@@ -160,9 +161,9 @@ func TestTmuxHideWhenAlreadyZoomed(t *testing.T) {
 		fail:   "",
 	}
 	f := &fakeTmux2
-	tmuxBackend2 := tmuxBackend{editorPane: "%1", call: f.call}
+	tmuxBackend2 := mux.Tmux{EditorPane: "%1", Call: f.call}
 	b := &tmuxBackend2
-	if err := b.hide(); err != nil || f.has("resize-pane") {
+	if err := b.Hide(); err != nil || f.has("resize-pane") {
 		t.Fatalf("a zoomed window must stay zoomed: %v %v", err, f.calls)
 	}
 }
@@ -209,9 +210,9 @@ func TestTmuxSplitEnv(t *testing.T) {
 		fail:   "",
 	}
 	f := &fakeTmux2
-	tmuxBackend2 := tmuxBackend{call: f.call, editorPane: ""}
+	tmuxBackend2 := mux.Tmux{Call: f.call, EditorPane: ""}
 	b := &tmuxBackend2
-	if _, err := b.split("/r", []string{"SHIJIMI_SOCKET=/s", "A=b c"}); err != nil {
+	if _, err := b.Split("/r", []string{"SHIJIMI_SOCKET=/s", "A=b c"}); err != nil {
 		t.Fatal(err)
 	}
 	want := "split-window -v -l 30% -c /r -P -F #{pane_id} -e SHIJIMI_SOCKET=/s -e A=b c"
@@ -244,7 +245,7 @@ func TestTmuxAutoFollowsParents(t *testing.T) {
 	a, _ := tmuxApp(t)
 	tuicfg.Of(a.core.Cfg).Terminal.Multiplexer = "auto"
 	a.mux.parents = fakeChain("shj", "zsh", "tmux: server", "systemd")
-	if !a.muxOn() || a.mux.b.name() != "tmux" {
+	if !a.muxOn() || a.mux.b.Name() != "tmux" {
 		t.Fatalf("tmux parent not used: %v", a.mux.b)
 	}
 }
@@ -258,16 +259,16 @@ func TestTmuxSendMultilineIsOnePaste(t *testing.T) {
 		fail:   "",
 	}
 	f := &fakeTmux2
-	tmuxBackend2 := tmuxBackend{call: f.call, editorPane: ""}
+	tmuxBackend2 := mux.Tmux{Call: f.call, EditorPane: ""}
 	b := &tmuxBackend2
-	if err := b.send("%2", "a.go:1\n```\nx\n```\n", false); err != nil {
+	if err := b.Send("%2", "a.go:1\n```\nx\n```\n", false); err != nil {
 		t.Fatal(err)
 	}
 	if len(f.calls) != 2 || f.calls[0] != "set-buffer -b shijimi -- a.go:1\n```\nx\n```\n" || f.has("send-keys") {
 		t.Fatalf("calls: %q", f.calls)
 	}
 	f.calls = nil
-	_ = b.send("%2", "ls;", true)
+	_ = b.Send("%2", "ls;", true)
 	if f.calls[0] != `send-keys -t %2 -l -- ls\;` {
 		t.Fatalf("trailing semicolon: %q", f.calls)
 	}

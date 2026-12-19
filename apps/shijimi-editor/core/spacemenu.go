@@ -925,17 +925,17 @@ func spaceGroupPending(key string) string { return "space " + key }
 
 // InSpaceTree reports whether the next key goes to the Space tree: after Space,
 // or after Space and a group key.
-func (a *Core) InSpaceTree() bool {
-	return a.Helix.Pending == " " || strings.HasPrefix(a.Helix.Pending, "space ")
+func (hx *HelixState) InSpaceTree() bool {
+	return hx.Pending == " " || strings.HasPrefix(hx.Pending, "space ")
 }
 
 // spaceLevel is the level of the Space tree the next key picks from, and the
 // group it is in (nil on the first level).
-func (a *Core) spaceLevel() ([]keyNode, *keyNode) {
-	if a.Helix.Pending == " " {
+func (hx *HelixState) spaceLevel() ([]keyNode, *keyNode) {
+	if hx.Pending == " " {
 		return spaceTree, nil
 	}
-	g := findKeyNode(spaceTree, strings.TrimPrefix(a.Helix.Pending, "space "))
+	g := findKeyNode(spaceTree, strings.TrimPrefix(hx.Pending, "space "))
 	if g == nil || g.rows == nil {
 		return nil, nil
 	}
@@ -969,7 +969,7 @@ func (a *Core) usable(n *keyNode) bool {
 	if w&diffMode != 0 && !a.Gd.On {
 		return false
 	}
-	if w&prShown != 0 && !a.PrShown() {
+	if w&prShown != 0 && !a.Gd.PrShown() {
 		return false
 	}
 	if !a.rowOK(n) {
@@ -990,7 +990,7 @@ func (a *Core) usable(n *keyNode) bool {
 // clears Pending: a leaf runs, a group waits for the next key (Pending is the
 // group's). A key that is not a usable row of the level does nothing.
 func (a *Core) spaceKey(key string) []Effect {
-	rows, group := a.spaceLevel()
+	rows, group := a.Helix.spaceLevel()
 	a.Helix.Pending = ""
 	a.onLeft = false // the leader acts on the file, not on the left side of diff mode
 	if group != nil && !a.usable(group) {
@@ -1013,7 +1013,7 @@ func (a *Core) spaceKeyAllowed(key string) bool {
 	if key == "esc" {
 		return true
 	}
-	rows, _ := a.spaceLevel()
+	rows, _ := a.Helix.spaceLevel()
 	n := findKeyNode(rows, key)
 	return n != nil && a.usable(n)
 }
@@ -1032,10 +1032,10 @@ func (a *Core) SpaceMode(keys ...string) []Effect {
 // SpaceMenu is the guide of the level of the Space tree waiting for a key: its
 // heading and the rows usable now. ok is false when no level is waiting.
 func (a *Core) SpaceMenu() (title msg.Msg, items []KeyItem, ok bool) {
-	if !a.InSpaceTree() || a.Pal.Open || a.Cmd.Open {
+	if !a.Helix.InSpaceTree() || a.Pal.Open || a.Cmd.Open {
 		return msg.Msg{Key: "", Args: nil}, nil, false
 	}
-	rows, group := a.spaceLevel()
+	rows, group := a.Helix.spaceLevel()
 	title = msg.S(" Space")
 	if group != nil {
 		title = msg.T(group.title)
@@ -1053,7 +1053,7 @@ func (a *Core) SpaceMenu() (title msg.Msg, items []KeyItem, ok bool) {
 // spaceTreeFocus is Space e: go to the file tree.
 func (a *Core) spaceTreeFocus() []Effect {
 	// The tree is the GUI's: ask it for the focus instead of moving to our own.
-	if a.gui.treeHidden && a.gui.focusExplorer != nil && a.gui.focusExplorer() == nil {
+	if a.GUI.treeHidden && a.GUI.focusExplorer != nil && a.GUI.focusExplorer() == nil {
 		return nil
 	}
 	a.SetSide(true)
@@ -1070,7 +1070,7 @@ func (a *Core) copySystem() []Effect {
 	if t := a.sideTab(); t != nil && t.Kind == TabText {
 		s, e := t.Buf.SelectionOrChar()
 		a.CopyText(t.Buf.TextRange(s, e))
-		a.InfoText(msg.T("helix.copied"))
+		a.Status.InfoText(msg.T("helix.copied"))
 	}
 	return nil
 }
@@ -1079,7 +1079,7 @@ func (a *Core) copySystem() []Effect {
 // before the selection.
 func (a *Core) pasteSystem(after bool) []Effect {
 	if a.DiffLeft(a.Cur()) != nil { // the left side cannot be changed
-		a.Fail(msg.Err("gd.readonlyleft"))
+		a.Status.Fail(msg.Err("gd.readonlyleft"))
 		return nil
 	}
 	if t := a.Cur(); t != nil && t.Kind == TabText {

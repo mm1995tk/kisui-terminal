@@ -5,7 +5,6 @@ import (
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
-	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core"
@@ -13,34 +12,29 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/draw"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/theme"
 )
 
 // renderTitle is the line above the editor: the path of the file being
 // edited (● when it is unsaved). Open files are listed with "Space b b".
 func (a *App) renderTitle(t *core.Tab, w int, focused bool) string {
-	return drawTitle(a.core.TitleOf(t), w, focused, a.core.Cfg.Editor.FileIcons)
-}
-
-// findInputCells is the width of the find bar between its label and hint.
-func findInputCells(w int) int {
-	return w - lipgloss.Width(stFindLabel.Render(tr(core.FindLabel()))) - lipgloss.Width(stFind.Render(i18n.T("app.findhint")))
+	return draw.Title(a.core.TitleOf(t), w, focused, a.core.Cfg.Editor.FileIcons)
 }
 
 func (a *App) renderFind(w int) string {
-	return drawFind(*a.core.FindState(), viewField(a.core.FindField(), inputStyleOn(cPaletteBg)), w)
+	return draw.Find(*a.core.Find.State(), draw.ViewField(a.core.Find.Field(), draw.InputStyleOn(theme.CPaletteBg)), w)
 }
 
-var modeStyles map[core.EditMode]lipgloss.Style
-
 func (a *App) renderStatus() string {
-	return drawStatus(a.core.StatusOf(), a.core.ConfirmOverlay(), a.w)
+	return draw.Status(a.core.StatusOf(), a.core.ConfirmOverlay(), a.w)
 }
 
 // editW is the width of the text of the editor: the editor area without the
 // scroll bar in its last column (the diff view has its change bar there too).
 // Zero while the Markdown preview fills the area.
 func (a *App) editW(t *core.Tab, l layout) int {
-	if a.core.DiffFile(t) != nil {
+	if a.core.Gd.FileOf(t) != nil {
 		return a.dvGeom(l).RightW
 	}
 	return max(0, a.editAreaW(t, l)-1)
@@ -49,7 +43,7 @@ func (a *App) editW(t *core.Tab, l layout) int {
 // editAreaW is the width of the editor with its scroll bar, narrower while the
 // Markdown preview is open and zero while the preview fills the area.
 func (a *App) editAreaW(t *core.Tab, l layout) int {
-	if a.core.DiffFile(t) != nil {
+	if a.core.Gd.FileOf(t) != nil {
 		return a.dvGeom(l).RightW
 	}
 	switch t.Md.Mode {
@@ -67,7 +61,7 @@ func (a *App) editAreaW(t *core.Tab, l layout) int {
 // all of the area for a full preview, what the editor leaves beside it
 // otherwise, and 0 when none is shown (off, or the diff view in its place).
 func (a *App) previewAreaW(t *core.Tab, l layout) int {
-	if t.Md.Mode == core.PreviewOff || a.core.DiffFile(t) != nil {
+	if t.Md.Mode == core.PreviewOff || a.core.Gd.FileOf(t) != nil {
 		return 0
 	}
 	if t.Md.Mode == core.PreviewFull {
@@ -87,10 +81,10 @@ func (a *App) renderText(t *core.Tab, l layout, focused bool) []string {
 		return a.previewLines(t, a.previewAreaW(t, l), l.editH)
 	}
 	ew := a.editW(t, l)
-	edit := renderEditor(t, ew, l.editH, a.core.EditorOpts(t, focused))
+	edit := draw.RenderEditor(t, ew, l.editH, a.core.EditorOpts(t, focused))
 	if ew < a.editAreaW(t, l) { // the scroll bar in the last column
 		total, top := a.core.TextBarRows(t) // with the note rows of the marks
-		bar := scrollBar(total, top, l.editH, nil)
+		bar := draw.ScrollBar(total, top, l.editH, nil)
 		for i := range edit {
 			edit[i] += bar[i]
 		}
@@ -123,10 +117,10 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 	mine := a.renderPane(a.core.Cur(), l, true, editorFocused)
 	if l.split {
 		theirs := a.renderPane(a.core.OtherTab(), l.otherLayout(), false, false)
-		if a.core.FocusedFirst() {
-			right = append(right, joinPanes(mine, theirs, l.rightW, l.otherW)...)
+		if a.core.Panes.FocusedFirst() {
+			right = append(right, draw.JoinPanes(mine, theirs, l.rightW, l.otherW)...)
 		} else {
-			right = append(right, joinPanes(theirs, mine, l.otherW, l.rightW)...)
+			right = append(right, draw.JoinPanes(theirs, mine, l.otherW, l.rightW)...)
 		}
 	} else {
 		right = append(right, mine...)
@@ -135,7 +129,7 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 	if a.areas.showTerm {
 		panel := a.term.render(l.fullW, l.panelH, a.core.FocusIn(core.FocusTerminal))
 		if len(panel) > 0 && a.borderLit(l, input.ResizeTerm) {
-			panel[0] = stPanelBordLit.Render(strings.Repeat("─", l.fullW))
+			panel[0] = theme.StPanelBordLit.Render(strings.Repeat("─", l.fullW))
 		}
 		right = append(right, panel...)
 	}
@@ -147,11 +141,11 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 		activePath = t.Path()
 	}
 	if a.core.SideVisible() {
-		if !a.core.TreeHidden() {
-			side = drawExplorer(a.core.Explorer, activePath, l.sideW, a.core.ExplorerH(), a.core.FocusIn(core.FocusExplorer))
+		if !a.core.GUI.TreeHidden() {
+			side = draw.Explorer(a.core.Explorer, activePath, l.sideW, a.core.ExplorerH(), a.core.FocusIn(core.FocusExplorer))
 		}
 		if a.core.ChangesListShown() {
-			side = append(side, drawChanges(a.core.ChangesOf(l.bodyH-a.core.ExplorerH()), l.sideW, l.bodyH-a.core.ExplorerH(), a.core.FocusIn(core.FocusChanges), a.borderLit(l, input.ResizeExplorer))...)
+			side = append(side, draw.Changes(a.core.ChangesOf(l.bodyH-a.core.ExplorerH()), l.sideW, l.bodyH-a.core.ExplorerH(), a.core.FocusIn(core.FocusChanges), a.borderLit(l, input.ResizeExplorer))...)
 		}
 	}
 	sideSep := a.separator(l, input.ResizeSide)
@@ -166,13 +160,13 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 		}
 		rows[i] = sb.String()
 	}
-	if a.core.DiffMode() {
+	if a.core.Gd.On {
 		branch, pr, right := a.core.CompareBase()
-		if _, _, note := a.core.DriftSides(); !note.IsZero() {
-			rows = append([]string{drawDriftBand(cells.Visible(tr(note)), a.w)}, rows...)
+		if _, _, note := a.core.Gd.DriftSides(); !note.IsZero() {
+			rows = append([]string{draw.DriftBand(cells.Visible(tr(note)), a.w)}, rows...)
 		}
-		rows = append([]string{drawCompareBar(branch, pr, right, a.w)}, rows...)
-		rows = append(rows, drawDiffHelp(tr(a.core.DiffHelp()), a.w))
+		rows = append([]string{draw.CompareBar(branch, pr, right, a.w)}, rows...)
+		rows = append(rows, draw.DiffHelp(tr(a.core.DiffHelp()), a.w))
 	}
 
 	// the bubble of an agent's pointing, under the lines it points at
@@ -181,11 +175,11 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 	}
 
 	// popups anchored at the cursor
-	if t := a.core.CurText(); t != nil && !a.core.FullPreview(t) && (a.core.Completing() || a.core.Hovering()) {
+	if t := a.core.CurText(); t != nil && !a.core.FullPreview(t) && (a.core.Completing() || a.core.Hover.Open()) {
 		cx, cy := a.popupAnchor(t, l)
 		var box []string
 		if a.core.Completing() {
-			box = drawCompletion(a.core.CompletionOverlay(max(3, l.editH/2)))
+			box = draw.Completion(a.core.CompletionOverlay(max(3, l.editH/2)))
 			x, y := popupPos(l, a.w, cx, cy, box)
 			rows = cells.Overlay(rows, box, x, y)
 		} else if x, y, ok := a.hoverPos(l); ok {
@@ -195,7 +189,7 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 
 	if st := a.core.SignatureTab(); st != nil {
 		if cx, cy := a.cursorScreen(st, l); a.cursorShown(st, l, cx, cy) {
-			box := drawSignature(a.core.SignatureOverlay(), max(10, a.w-l.rightX))
+			box := drawSignature(a.core.Sig.Overlay(), max(10, a.w-l.rightX))
 			x, y := signaturePos(l, a.w, cx, cy, box)
 			rows = cells.Overlay(rows, box, x, y)
 		}
@@ -215,26 +209,26 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 
 	if a.core.PaletteOpen() {
 		pw := a.core.PaletteWidth()
-		box := drawPalette(a.core.PaletteOverlay(), a.core.PaletteField(), pw)
+		box := draw.Palette(a.core.PaletteOverlay(), a.core.PaletteField(), pw)
 		rows = cells.Overlay(rows, box, (a.w-pw)/2, 1)
 	}
 
 	if a.core.SearchOpen() {
 		g := a.core.SearchGeom()
-		rows = cells.Overlay(rows, drawSearch(a.core.SearchWindow(), a.core.SearchKeys(), g, a.core.Rel), g.X, g.Y)
+		rows = cells.Overlay(rows, draw.Search(a.core.SearchWindow(), a.core.SearchKeys(), g, a.core.Rel), g.X, g.Y)
 	}
 
 	if a.core.ContextOpen() {
-		rows = drawContext(rows, a.core.ContextPreview(), a.core.ScreenW(), a.core.ScreenH())
+		rows = draw.Context(rows, a.core.ContextPreview(), a.core.ScreenW(), a.core.ScreenH())
 	}
-	if a.core.ProposalsOpen() {
+	if a.core.IDE.ProposalsOpen() {
 		rows = a.renderProposal(rows)
 	}
 	rows = a.renderKeyHelp(rows, l)
 
 	if a.core.Trust.Ask != nil {
 		tw := min(72, a.w)
-		box := drawTrust(a.core.TrustOverlay(), tw, len(rows))
+		box := draw.Trust(a.core.TrustOverlay(), tw, len(rows))
 		rows = cells.Overlay(rows, box, (a.w-tw)/2, max(0, min(3, len(rows)-len(box))))
 	}
 
@@ -243,8 +237,8 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 		rows = cells.Overlay(rows, box, max(0, (a.w-ansi.StringWidth(box[1]))/2), len(rows)-len(box))
 	}
 
-	if a.core.CommandLineOpen() {
-		rows = append(rows, drawCmdline(*a.core.CmdlineState(), viewField(a.core.CmdField(), inputStyleOn(cEditorBg)), a.core.ScreenW()))
+	if a.core.Cmd.Open {
+		rows = append(rows, draw.Cmdline(*a.core.Cmd.State(), draw.ViewField(a.core.Cmd.Field(), draw.InputStyleOn(theme.CEditorBg)), a.core.ScreenW()))
 	} else {
 		rows = append(rows, a.renderStatus())
 	}
@@ -273,7 +267,7 @@ func (a *App) hoverPos(l layout) (x, y int, ok bool) {
 	if t == nil || a.core.FullPreview(t) {
 		return 0, 0, false
 	}
-	if a.core.HoverZoomed() { // the zoomed popup stands in the middle of the editor
+	if a.core.Hover.Zoomed() { // the zoomed popup stands in the middle of the editor
 		box := a.hoverBox(l)
 		bw := 0
 		for _, r := range box {
@@ -290,8 +284,8 @@ func (a *App) hoverPos(l layout) (x, y int, ok bool) {
 // capped to the larger free side of the cursor so it never overflows.
 func (a *App) hoverView(l layout) core.HoverView {
 	normalW := min(80, l.rightW-2)
-	if a.core.HoverZoomed() { // about two thirds of the editor whatever the text is, and never narrower than the popup was
-		return a.hview.get(a.core.HoverContent(), a.core.HoverDiagnostics(), max(l.rightW*2/3, normalW, 20), max(l.editH*2/3, 8), true)
+	if a.core.Hover.Zoomed() { // about two thirds of the editor whatever the text is, and never narrower than the popup was
+		return a.hview.get(a.core.Hover.Text, a.core.Hover.Diagnostics(), max(l.rightW*2/3, normalW, 20), max(l.editH*2/3, 8), true)
 	}
 	h := l.editH * 2 / 3
 	if t := a.core.CurText(); t != nil {
@@ -300,7 +294,7 @@ func (a *App) hoverView(l layout) core.HoverView {
 		above := cy - l.editY
 		h = min(h, max(below, above))
 	}
-	return a.hview.get(a.core.HoverContent(), a.core.HoverDiagnostics(), normalW, max(h, 6), false)
+	return a.hview.get(a.core.Hover.Text, a.core.Hover.Diagnostics(), normalW, max(h, 6), false)
 }
 
 // hoverViewCache keeps the last laid-out hover popup. Laying out is slow for
@@ -329,7 +323,7 @@ func (c *hoverViewCache) get(text string, diags []core.HoverDiag, boxW, boxH int
 // character it describes: the pointer's for a hover it triggered, the cursor's
 // otherwise. Drawing it as cells is drawHover's work.
 func (a *App) hoverOverlay(l layout) screen.Overlay {
-	ov := a.hoverView(l).Overlay(a.core.HoverTop(), a.core.HoverFocus(), a.core.HoverCopied())
+	ov := a.hoverView(l).Overlay(a.core.Hover.Scroll, a.core.Hover.Focus(), a.core.Hover.Copied())
 	if t := a.core.CurText(); t != nil {
 		ov.Pane = t.Path()
 		at := core.ToScreenPos(a.core.PopupAnchorPos(t))
@@ -350,7 +344,7 @@ func (a *App) hoverBox(l layout) []string {
 // images sent to the terminal. It runs before renderFrame, which only reads
 // the state.
 func (a *App) fit() {
-	if !a.core.Hovering() && !a.hsel.dragging {
+	if !a.core.Hover.Open() && !a.hsel.dragging {
 		a.hsel = hoverSel{
 			text:     "",
 			dragging: false,
@@ -370,14 +364,14 @@ func (a *App) fit() {
 		return
 	}
 	l := a.layout()
-	if a.core.Hovering() {
+	if a.core.Hover.Open() {
 		v := a.hoverView(l)
-		if a.core.TakeHoverFollow() { // Tab moved to a section: bring its heading into view
-			if r := v.SectionRow(a.core.HoverFocus()); r < a.core.HoverTop() || r >= a.core.HoverTop()+v.Height {
-				a.core.SetHoverTop(r)
+		if a.core.Hover.TakeFollow() { // Tab moved to a section: bring its heading into view
+			if r := v.SectionRow(a.core.Hover.Focus()); r < a.core.Hover.Scroll || r >= a.core.Hover.Scroll+v.Height {
+				a.core.Hover.SetTop(r)
 			}
 		}
-		a.core.SetHoverTop(core.Clamp(a.core.HoverTop(), 0, v.MaxScroll())) // ScrollHover does not know the popup's size
+		a.core.Hover.SetTop(core.Clamp(a.core.Hover.Scroll, 0, v.MaxScroll())) // ScrollHover does not know the popup's size
 	}
 	// The panes: a tab's diff view and Markdown preview are made here, and
 	// the scroll of a pane that is not being edited follows its cursor in the
@@ -404,7 +398,7 @@ func (a *App) fit() {
 	if a.areas.showTerm {
 		a.term.fit(l.fullW, l.panelH)
 	}
-	a.core.FitFields(findInputCells(l.rightW), a.w)
+	a.core.FitFields(draw.FindInputCells(l.rightW), a.w)
 	if a.core.SideVisible() {
 		a.core.FitSide(l.bodyH)
 	}
@@ -467,18 +461,18 @@ func (a *App) renderPane(t *core.Tab, l layout, current, focused bool) []string 
 	} else {
 		rows = append(rows, a.renderTitle(t, l.rightW, current))
 	}
-	if a.core.FindShown() {
+	if a.core.Find.Open {
 		if current {
 			rows = append(rows, a.renderFind(l.rightW))
 		} else {
-			rows = append(rows, stTabBar.Render(strings.Repeat(" ", l.rightW)))
+			rows = append(rows, theme.StTabBar.Render(strings.Repeat(" ", l.rightW)))
 		}
 	}
 	switch {
 	case body != nil:
 		rows = append(rows, body...)
 	case t == nil:
-		rows = append(rows, renderWelcome(l.rightW, l.editH)...)
+		rows = append(rows, draw.RenderWelcome(l.rightW, l.editH)...)
 	case t.Kind == core.TabImage:
 		rows = append(rows, a.imageLines(t, l.rightW, l.editH)...)
 	default:

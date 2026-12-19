@@ -10,6 +10,7 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/input"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/theme"
 )
 
 func resizeApp(t *testing.T) *App {
@@ -265,7 +266,7 @@ func TestResizeKeysFollowFocus(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	a.core.Gd.Split = true
 	a.areas.showTerm = true
-	if a.render(); !a.core.SplitShown() || a.core.DiffFile(a.core.CurText()) == nil {
+	if a.render(); !a.core.SplitShown() || a.core.Gd.FileOf(a.core.CurText()) == nil {
 		t.Skip("split is not shown")
 	}
 	l := a.layout()
@@ -317,7 +318,7 @@ func TestResizeKeysWideScreen(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	a.core.Gd.Split = true
 	a.Update(tea.WindowSizeMsg{Width: 300, Height: 300})
-	if a.render(); !a.core.SplitShown() || a.core.DiffFile(a.core.CurText()) == nil {
+	if a.render(); !a.core.SplitShown() || a.core.Gd.FileOf(a.core.CurText()) == nil {
 		t.Skip("split is not shown")
 	}
 	a.core.Focus = core.FocusEditor
@@ -371,7 +372,7 @@ func TestResizeBorderLit(t *testing.T) {
 	a := resizeApp(t)
 	a.areas.showTerm = true
 	a.fit()
-	sideLit, termLit := stSeparatorLit.Render("│"), stPanelBordLit.Render(strings.Repeat("─", a.layout().fullW))
+	sideLit, termLit := theme.StSeparatorLit.Render("│"), theme.StPanelBordLit.Render(strings.Repeat("─", a.layout().fullW))
 	frame := func() string { s, _ := a.renderFrame(); return s }
 	if f := frame(); strings.Contains(f, sideLit) || strings.Contains(f, termLit) {
 		t.Fatal("a border is lit outside resize mode")

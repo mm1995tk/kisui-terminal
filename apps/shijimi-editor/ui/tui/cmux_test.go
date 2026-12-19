@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	tuicfg "github.com/mm1995tk/shijimi-editor/ui/tui/config"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/mux"
 
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/input"
@@ -62,9 +63,9 @@ func cmuxApp(t *testing.T) (*App, *fakeCmux) {
 	tuicfg.Of(a.core.Cfg).Experimental.Multiplexer = true
 	fakeCmux2 := fakeCmux{calls: nil, gone: false, fail: ""}
 	f := &fakeCmux2
-	a.mux.newBackend = func(kind string) muxBackend {
+	a.mux.newBackend = func(kind string) mux.Backend {
 		if kind == "cmux" {
-			cmuxBackend2 := cmuxBackend{editorPane: "S1", workspace: "W1", call: f.call}
+			cmuxBackend2 := mux.Cmux{EditorPane: "S1", Workspace: "W1", Call: f.call}
 			return &cmuxBackend2
 		}
 		return nil
@@ -76,11 +77,11 @@ func cmuxApp(t *testing.T) (*App, *fakeCmux) {
 // cmuxEnv makes cmux usable: inside cmux on macOS.
 func cmuxEnv(t *testing.T) {
 	t.Helper()
-	old := cmuxGOOS
-	cmuxGOOS = "darwin"
-	t.Cleanup(func() { cmuxGOOS = old })
-	t.Setenv(envCmuxWorkspace, "W1")
-	t.Setenv(envCmuxSurface, "S1")
+	old := mux.CmuxGOOS
+	mux.CmuxGOOS = "darwin"
+	t.Cleanup(func() { mux.CmuxGOOS = old })
+	t.Setenv(mux.EnvCmuxWorkspace, "W1")
+	t.Setenv(mux.EnvCmuxSurface, "S1")
 }
 
 func TestCmuxToggle(t *testing.T) {
@@ -155,55 +156,24 @@ func TestCmuxCommands(t *testing.T) {
 	}
 }
 
-func TestCmuxSplitCommand(t *testing.T) {
-	got := cmuxCommand("/r s", []string{"SHIJIMI_SOCKET=/s", "A=b'c"}, "/bin/zsh")
-	want := `cd '/r s' && exec env 'SHIJIMI_SOCKET=/s' 'A=b'\''c' '/bin/zsh'`
-	if got != want {
-		t.Fatalf("got  %q\nwant %q", got, want)
-	}
-}
-
-func TestCmuxSplitFallsBackToRef(t *testing.T) {
-	cmuxBackend2 := cmuxBackend{call: func(args ...string) ([]byte, error) { return []byte(`{"surface_ref":"surface:7"}`), nil }, editorPane: "", workspace: ""}
-	b := &cmuxBackend2
-	if id, err := b.split("/r", nil); err != nil || id != "surface:7" {
-		t.Fatalf("%q %v", id, err)
-	}
-}
-
-func TestCmuxBadReply(t *testing.T) {
-	cmuxBackend2 := cmuxBackend{call: func(args ...string) ([]byte, error) { return []byte("OK\n"), nil }, editorPane: "", workspace: ""}
-	b := &cmuxBackend2
-	if _, err := b.split("/r", nil); err == nil {
-		t.Fatal("a reply without a surface id must fail")
-	}
-	if b.alive("S2") {
-		t.Fatal("an unreadable list has no live pane")
-	}
-	cmuxBackend3 := cmuxBackend{editorPane: "", workspace: "", call: nil}
-	if err := cmuxBackend3.hide(); err == nil {
-		t.Fatal("hide needs the editor's surface")
-	}
-}
-
 func TestCmuxOnlyOnMacInCmux(t *testing.T) {
 	a, f := cmuxApp(t)
-	t.Setenv(envCmuxWorkspace, "W1")
-	t.Setenv(envCmuxSurface, "S1")
-	old := cmuxGOOS
-	defer func() { cmuxGOOS = old }()
-	cmuxGOOS = "linux"
+	t.Setenv(mux.EnvCmuxWorkspace, "W1")
+	t.Setenv(mux.EnvCmuxSurface, "S1")
+	old := mux.CmuxGOOS
+	defer func() { mux.CmuxGOOS = old }()
+	mux.CmuxGOOS = "linux"
 	a.resolveMux()
 	if a.muxOn() {
 		t.Fatal("cmux must not be used on Linux")
 	}
-	cmuxGOOS = "darwin"
-	t.Setenv(envCmuxSurface, "")
+	mux.CmuxGOOS = "darwin"
+	t.Setenv(mux.EnvCmuxSurface, "")
 	a.resolveMux()
 	if a.muxOn() {
 		t.Fatal("cmux must not be used outside cmux")
 	}
-	t.Setenv(envCmuxSurface, "S1")
+	t.Setenv(mux.EnvCmuxSurface, "S1")
 	a.resolveMux()
 	if !a.muxOn() {
 		t.Fatal("cmux must be used on macOS inside cmux")
@@ -222,7 +192,7 @@ func TestCmuxAutoFollowsParents(t *testing.T) {
 	a, _ := cmuxApp(t)
 	tuicfg.Of(a.core.Cfg).Terminal.Multiplexer = "auto"
 	a.mux.parents = fakeChain("shj", "zsh", "cmux", "launchd")
-	if !a.muxOn() || a.mux.b.name() != "cmux" {
+	if !a.muxOn() || a.mux.b.Name() != "cmux" {
 		t.Fatalf("cmux parent not used: %v", a.mux.b)
 	}
 }

@@ -46,7 +46,7 @@ func (a *Core) documentSymbols() []Effect {
 
 func (a *Core) showSymbols(m symbolsMsg) []Effect {
 	if len(m.syms) == 0 {
-		a.InfoText(msg.T("symui.none"))
+		a.Status.InfoText(msg.T("symui.none"))
 		return nil
 	}
 	items := make([]PaletteItem, len(m.syms))
@@ -91,12 +91,12 @@ func (a *Core) workspaceSymbols() []Effect {
 		return nil
 	}
 	if t.Lang == nil {
-		a.Fail(msg.Err("lspui.noserver"))
+		a.Status.Fail(msg.Err("lspui.noserver"))
 		return nil
 	}
 	c := a.Lsp.client(t, "workspaceSymbolProvider")
 	if c == nil {
-		a.Fail(msg.Err("symui.wsunsupported"))
+		a.Status.Fail(msg.Err("symui.wsunsupported"))
 		return nil
 	}
 	a.SyncLSP()

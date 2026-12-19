@@ -62,7 +62,7 @@ func (a *Core) openURL(url string) []Effect {
 	a.copyOnOpenFail = ""
 	url = strings.TrimSpace(url)
 	if !urlFullRe.MatchString(url) {
-		a.Fail(msg.Err("open.badurl", url))
+		a.Status.Fail(msg.Err("open.badurl", url))
 		return nil
 	}
 	a.port.OpenURL(url)
@@ -78,7 +78,7 @@ var IsRemoteSession = func() bool {
 // copyPRURL copies the URL of the pull request being reviewed.
 func (a *Core) copyPRURL() []Effect {
 	a.CopyText(a.Gd.Pr.URL)
-	a.Info("rv.urlcopied", a.Gd.Pr.URL)
+	a.Status.Info("rv.urlcopied", a.Gd.Pr.URL)
 	return nil
 }
 
@@ -99,16 +99,16 @@ func (a *Core) handleOpenURLResult(ev OpenURLResult) []Effect {
 	switch {
 	case ev.Err != nil && copyOnFail && errors.Is(ev.Err, ErrRemoteSession):
 		a.CopyText(ev.URL)
-		a.Info("rv.sshcopied", ev.URL)
+		a.Status.Info("rv.sshcopied", ev.URL)
 	case ev.Err != nil && copyOnFail:
 		a.CopyText(ev.URL)
-		a.Info("rv.openfailedcopied", ev.URL)
+		a.Status.Info("rv.openfailedcopied", ev.URL)
 	case errors.Is(ev.Err, ErrRemoteSession):
-		a.Fail(msg.Err("open.remote"))
+		a.Status.Fail(msg.Err("open.remote"))
 	case ev.Err != nil:
-		a.Fail(ev.Err)
+		a.Status.Fail(ev.Err)
 	default:
-		a.Info("app.opened", ev.URL)
+		a.Status.Info("app.opened", ev.URL)
 	}
 	return nil
 }

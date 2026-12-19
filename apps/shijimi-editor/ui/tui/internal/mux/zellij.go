@@ -1,4 +1,4 @@
-package tui
+package mux
 
 import (
 	"bytes"
@@ -15,7 +15,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/ui/internal/term"
 )
 
-// zellijBackend is the muxBackend for zellij. Every operation is a call of
+// Zellij is the Backend for zellij. Every operation is a call of
 // "zellij action ...", which talks to the session that the editor runs in
 // (through $ZELLIJ_SESSION_NAME). It needs a zellij whose actions take
 // --pane-id and whose new-pane prints the id of the pane it created (0.44 or
@@ -30,24 +30,24 @@ const (
 	zellijTerminalPfx = "terminal_"
 )
 
-type zellijBackend struct {
-	// editorPane is the id of the pane the editor runs in ("terminal_3"),
+type Zellij struct {
+	// EditorPane is the id of the pane the editor runs in ("terminal_3"),
 	// "" when unknown.
-	editorPane string
-	// call runs "zellij action <args>" and returns its output; tests replace it.
-	call func(args ...string) ([]byte, error)
+	EditorPane string
+	// Call runs "zellij action <args>" and returns its output; tests replace it.
+	Call func(args ...string) ([]byte, error)
 }
 
-func newZellijBackend() *zellijBackend {
-	zellijBackend2 := zellijBackend{editorPane: "", call: nil}
+func NewZellij() *Zellij {
+	zellijBackend2 := Zellij{EditorPane: "", Call: nil}
 	b := &zellijBackend2
 	if v := os.Getenv(envZellijPaneID); v != "" {
-		b.editorPane = zellijPaneName(v)
+		b.EditorPane = zellijPaneName(v)
 	}
 	return b
 }
 
-func (*zellijBackend) name() string { return "zellij" }
+func (*Zellij) Name() string { return "zellij" }
 
 // zellijPaneName turns the number of ZELLIJ_PANE_ID into a pane id.
 func zellijPaneName(v string) string {
@@ -73,9 +73,9 @@ func zellijExec(args ...string) ([]byte, error) {
 	return out, nil
 }
 
-func (z *zellijBackend) do(args ...string) ([]byte, error) {
-	if z.call != nil {
-		return z.call(args...)
+func (z *Zellij) do(args ...string) ([]byte, error) {
+	if z.Call != nil {
+		return z.Call(args...)
 	}
 	return zellijExec(args...)
 }
@@ -95,7 +95,7 @@ func (p zellijPane) name() string {
 	return zellijTerminalPfx + strconv.Itoa(p.ID)
 }
 
-func (z *zellijBackend) panes() ([]zellijPane, error) {
+func (z *Zellij) panes() ([]zellijPane, error) {
 	out, err := z.do("list-panes", "--json")
 	if err != nil {
 		return nil, err
@@ -107,7 +107,7 @@ func (z *zellijBackend) panes() ([]zellijPane, error) {
 	return ps, nil
 }
 
-func (z *zellijBackend) alive(id string) bool {
+func (z *Zellij) Alive(id string) bool {
 	ps, err := z.panes()
 	if err != nil {
 		return false
@@ -128,7 +128,7 @@ func paneArg(id string) []string {
 	return []string{"--pane-id", id}
 }
 
-func (z *zellijBackend) split(cwd string, env []string) (string, error) {
+func (z *Zellij) Split(cwd string, env []string) (string, error) {
 	// new-pane has no way to set the environment of the pane, so the shell is
 	// started through env(1). -c closes the pane when the shell exits.
 	args := []string{"new-pane", "--direction", "down", "--close-on-exit", "--near-current-pane", "--cwd", cwd, "--", "env"}
@@ -149,13 +149,13 @@ func (z *zellijBackend) split(cwd string, env []string) (string, error) {
 }
 
 // fullscreen reports whether the editor's pane is shown in fullscreen.
-func (z *zellijBackend) fullscreen() (bool, error) {
+func (z *Zellij) fullscreen() (bool, error) {
 	ps, err := z.panes()
 	if err != nil {
 		return false, err
 	}
 	for _, p := range ps {
-		if p.name() == z.editorPane {
+		if p.name() == z.EditorPane {
 			return p.IsFullscreen, nil
 		}
 	}
@@ -164,12 +164,12 @@ func (z *zellijBackend) fullscreen() (bool, error) {
 
 // toggleFullscreen is toggle-fullscreen on the editor's pane, which has no
 // "on" and "off" either.
-func (z *zellijBackend) toggleFullscreen() error {
-	_, err := z.do(append([]string{"toggle-fullscreen"}, paneArg(z.editorPane)...)...)
+func (z *Zellij) toggleFullscreen() error {
+	_, err := z.do(append([]string{"toggle-fullscreen"}, paneArg(z.EditorPane)...)...)
 	return err
 }
 
-func (z *zellijBackend) show(id string) error {
+func (z *Zellij) Show(id string) error {
 	f, err := z.fullscreen()
 	if err != nil {
 		return err
@@ -183,7 +183,7 @@ func (z *zellijBackend) show(id string) error {
 	return err
 }
 
-func (z *zellijBackend) hide() error {
+func (z *Zellij) Hide() error {
 	f, err := z.fullscreen()
 	if err != nil || f {
 		return err
@@ -191,7 +191,7 @@ func (z *zellijBackend) hide() error {
 	return z.toggleFullscreen()
 }
 
-func (z *zellijBackend) send(id, text string, enter bool) error {
+func (z *Zellij) Send(id, text string, enter bool) error {
 	if enter {
 		if _, err := z.do(append(append([]string{"write-chars"}, paneArg(id)...), "--", text)...); err != nil {
 			return err
@@ -204,6 +204,6 @@ func (z *zellijBackend) send(id, text string, enter bool) error {
 	return err
 }
 
-func (z *zellijBackend) close(id string) {
+func (z *Zellij) Close(id string) {
 	_, _ = z.do(append([]string{"close-pane"}, paneArg(id)...)...)
 }

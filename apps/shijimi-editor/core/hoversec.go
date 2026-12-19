@@ -32,15 +32,15 @@ func (HoverCopiedFade) isEvent() {}
 // server had nothing to say there). It is blank, so it makes no section.
 const diagOnlyHover = " "
 
-// openHover opens the popup with text and the diagnostics at its place. It
+// show opens the popup with text and the diagnostics at its place. It
 // starts on the kind of section chosen last, when it has one.
-func (a *Core) openHover(text string, diags []HoverDiag) {
+func (hp *HoverPopup) show(text string, diags []HoverDiag) {
 	if isBlankText(text) {
 		text = diagOnlyHover
 	}
-	a.Hover.Text, a.Hover.Scroll = text, 0
-	pref, prefSet := a.Hover.sec.pref, a.Hover.sec.prefSet
-	a.Hover.sec = hoverState{
+	hp.Text, hp.Scroll = text, 0
+	pref, prefSet := hp.sec.pref, hp.sec.prefSet
+	hp.sec = hoverState{
 		diags:     diags,
 		pref:      pref,
 		prefSet:   prefSet,
@@ -53,7 +53,7 @@ func (a *Core) openHover(text string, diags []HoverDiag) {
 	if prefSet {
 		for i, k := range HoverKinds(text, diags) {
 			if k == pref {
-				a.Hover.sec.focus, a.Hover.sec.follow = i, i > 0 // bring its heading into view
+				hp.sec.focus, hp.sec.follow = i, i > 0 // bring its heading into view
 				break
 			}
 		}
@@ -69,44 +69,44 @@ func isBlankText(s string) bool {
 	return true
 }
 
-// HoverDiagnostics is the diagnostics the open popup shows.
-func (a *Core) HoverDiagnostics() []HoverDiag { return a.Hover.sec.diags }
+// Diagnostics is the diagnostics the open popup shows.
+func (hp *HoverPopup) Diagnostics() []HoverDiag { return hp.sec.diags }
 
-// HoverFocus is the current section of the popup.
-func (a *Core) HoverFocus() int { return a.Hover.sec.focus }
+// Focus is the current section of the popup.
+func (hp *HoverPopup) Focus() int { return hp.sec.focus }
 
-// HoverCopied is the section whose copy icon shows a copy, or -1.
-func (a *Core) HoverCopied() int { return a.Hover.sec.copied - 1 }
+// Copied is the section whose copy icon shows a copy, or -1.
+func (hp *HoverPopup) Copied() int { return hp.sec.copied - 1 }
 
-// HoverZoomed reports whether the popup is zoomed (z).
-func (a *Core) HoverZoomed() bool { return a.Hover.sec.zoom }
+// Zoomed reports whether the popup is zoomed (z).
+func (hp *HoverPopup) Zoomed() bool { return hp.sec.zoom }
 
-// TakeHoverFollow reports, once, that the focus moved to another section, so
+// TakeFollow reports, once, that the focus moved to another section, so
 // that the UI brings its heading into view.
-func (a *Core) TakeHoverFollow() bool {
-	f := a.Hover.sec.follow
-	a.Hover.sec.follow = false
+func (hp *HoverPopup) TakeFollow() bool {
+	f := hp.sec.follow
+	hp.sec.follow = false
 	return f
 }
 
-// NextHoverSection moves the focus to the next section (Tab), after the last
+// NextSection moves the focus to the next section (Tab), after the last
 // one to the first. The kind of section is remembered for the next popup.
-func (a *Core) NextHoverSection() {
-	kinds := HoverKinds(a.Hover.Text, a.Hover.sec.diags)
+func (hp *HoverPopup) NextSection() {
+	kinds := HoverKinds(hp.Text, hp.sec.diags)
 	if len(kinds) == 0 {
 		return
 	}
-	a.FocusHoverSection((a.Hover.sec.focus + 1) % len(kinds))
+	hp.FocusSection((hp.sec.focus + 1) % len(kinds))
 }
 
-// FocusHoverSection makes section i the current one.
-func (a *Core) FocusHoverSection(i int) {
-	kinds := HoverKinds(a.Hover.Text, a.Hover.sec.diags)
+// FocusSection makes section i the current one.
+func (hp *HoverPopup) FocusSection(i int) {
+	kinds := HoverKinds(hp.Text, hp.sec.diags)
 	if i < 0 || i >= len(kinds) {
 		return
 	}
-	a.Hover.sec.focus, a.Hover.sec.copied, a.Hover.sec.follow = i, 0, true
-	a.Hover.sec.pref, a.Hover.sec.prefSet = kinds[i], true
+	hp.sec.focus, hp.sec.copied, hp.sec.follow = i, 0, true
+	hp.sec.pref, hp.sec.prefSet = kinds[i], true
 }
 
 // CopyHoverSection copies section i (y copies the current one; the copy icon
@@ -118,7 +118,7 @@ func (a *Core) CopyHoverSection(i int) []Effect {
 		return nil
 	}
 	a.CopyText(s)
-	a.InfoText(msg.T("app.hovercopied"))
+	a.Status.InfoText(msg.T("app.hovercopied"))
 	a.Hover.sec.copiedSeq++
 	a.Hover.sec.copied = i + 1
 	return []Effect{StartTimer{After: hoverCopiedFor, Fire: HoverCopiedFade{seq: a.Hover.sec.copiedSeq}}}
@@ -127,16 +127,16 @@ func (a *Core) CopyHoverSection(i int) []Effect {
 // CopyHover copies the current section of the popup (y).
 func (a *Core) CopyHover() []Effect { return a.CopyHoverSection(a.Hover.sec.focus) }
 
-func (a *Core) hoverCopiedFaded(m HoverCopiedFade) {
-	if m.seq == a.Hover.sec.copiedSeq {
-		a.Hover.sec.copied = 0
+func (hp *HoverPopup) copiedFaded(m HoverCopiedFade) {
+	if m.seq == hp.sec.copiedSeq {
+		hp.sec.copied = 0
 	}
 }
 
-// ToggleHoverZoom makes the popup bigger for a while (z), or back. The text
+// ToggleZoom makes the popup bigger for a while (z), or back. The text
 // wraps again in the new width, so the current section's heading is brought
 // back into view when it went out.
-func (a *Core) ToggleHoverZoom() { a.Hover.sec.zoom, a.Hover.sec.follow = !a.Hover.sec.zoom, true }
+func (hp *HoverPopup) ToggleZoom() { hp.sec.zoom, hp.sec.follow = !hp.sec.zoom, true }
 
 // OpenHoverLink opens a link of the popup that was clicked.
 func (a *Core) OpenHoverLink(url string) { a.openURL(url) }

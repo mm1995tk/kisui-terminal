@@ -29,7 +29,7 @@ func commitMore(t *testing.T, a *Core, name string) {
 }
 
 func driftNote(a *Core) (left, right bool, note string) {
-	l, r, m := a.DriftSides()
+	l, r, m := a.Gd.DriftSides()
 	return l, r, tt(m)
 }
 

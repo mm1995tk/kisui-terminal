@@ -176,7 +176,7 @@ const (
 func (a *Core) TogglePreview() []Effect {
 	t := a.CurText()
 	if t == nil || !markdown.IsMarkdown(t.Buf.Path) {
-		a.Fail(msg.Err("preview.needmd"))
+		a.Status.Fail(msg.Err("preview.needmd"))
 		return nil
 	}
 	t.Md.Mode = (t.Md.Mode + 1) % (PreviewFull + 1)
@@ -285,14 +285,14 @@ func (a *Core) HandleMermaidStart(m MermaidStartMsg) []Effect {
 	})
 }
 
-// HandleMermaidDone keeps a rendered diagram for the preview.
-func (a *Core) HandleMermaidDone(m MermaidDoneMsg) {
-	job := a.Previews.Mermaid[m.key]
+// MermaidDone keeps a rendered diagram for the preview.
+func (pj *previewJobs) MermaidDone(m MermaidDoneMsg) {
+	job := pj.Mermaid[m.key]
 	if job == nil {
 		return
 	}
 	job.done = true
-	a.Previews.Gen++
+	pj.Gen++
 	if m.Err != nil {
 		job.Err = msg.Of(m.Err)
 		return
@@ -412,16 +412,16 @@ const (
 	blobMermaid = "mermaid:"
 )
 
-// PreviewImage is the image that a Blob of the preview names, nil when it is
+// Image is the image that a Blob of the preview names, nil when it is
 // gone.
-func (a *Core) PreviewImage(blob string) *ImageView {
+func (pj *previewJobs) Image(blob string) *ImageView {
 	if path, ok := strings.CutPrefix(blob, BlobFile); ok {
-		if job := a.Previews.Images[path]; job != nil {
+		if job := pj.Images[path]; job != nil {
 			return job.Img
 		}
 	}
 	if key, ok := strings.CutPrefix(blob, blobMermaid); ok {
-		if job := a.Previews.Mermaid[key]; job != nil {
+		if job := pj.Mermaid[key]; job != nil {
 			return job.Img
 		}
 	}
@@ -507,10 +507,10 @@ func (a *Core) MermaidLines(code string, w int) *markdown.Media {
 	return jobLines(a.text, a.Previews.Mermaid[key], blobMermaid+key, w, msg.T("preview.rendering"), "mermaid: ", source)
 }
 
-// previewFresh reports whether t's cached preview (prevCache) is the document
+// fresh reports whether t's cached preview (prevCache) is the document
 // rendered at width w as the buffer and the images are now.
-func (a *Core) previewFresh(t *Tab, w int) bool {
-	return t.Md.cache != nil && t.Md.W == w && t.Md.ver == t.Buf.Version && t.Md.gen == a.Previews.Gen
+func (pj *previewJobs) fresh(t *Tab, w int) bool {
+	return t.Md.cache != nil && t.Md.W == w && t.Md.ver == t.Buf.Version && t.Md.gen == pj.Gen
 }
 
 // renderPreview renders the Markdown of t at width w.
@@ -539,7 +539,7 @@ func (a *Core) renderPreview(t *Tab, w int) markdown.Doc {
 // at width w, made again when the width, the buffer or an image changed. The
 // front end calls it before drawing (fit), so BuildPreviewPane only reads it.
 func (a *Core) FitPreview(t *Tab, w int) {
-	if a.previewFresh(t, w) {
+	if a.Previews.fresh(t, w) {
 		return
 	}
 	doc := a.renderPreview(t, w)
@@ -557,7 +557,7 @@ func (a *Core) FitPreview(t *Tab, w int) {
 // Viewport.Rows is the text height, shared by scrolling and the scroll bar.
 func (a *Core) BuildPreviewPane(t *Tab, w, h int) screen.Pane {
 	var doc markdown.Doc
-	if a.previewFresh(t, w) {
+	if a.Previews.fresh(t, w) {
 		doc = *t.Md.cache
 	} else {
 		doc = a.renderPreview(t, w)
@@ -730,5 +730,5 @@ func (t *Tab) scan() {
 // diff mode the diff takes the whole area instead, so the buffer stays
 // visible and editable.
 func (a *Core) FullPreview(t *Tab) bool {
-	return t != nil && t.Md.Mode == PreviewFull && a.DiffFile(t) == nil
+	return t != nil && t.Md.Mode == PreviewFull && a.Gd.FileOf(t) == nil
 }

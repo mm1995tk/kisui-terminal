@@ -58,10 +58,10 @@ const (
 	trustOnPR
 )
 
-// askTrust opens the question for reason. A question already open stays as it
+// ask opens the question for reason. A question already open stays as it
 // is (with its reason and what waits for it): one question at a time.
-func (a *Core) askTrust(reason trustReason) {
-	if a.Trust.Ask == nil {
+func (ts *trustState) ask(reason trustReason) {
+	if ts.Ask == nil {
 		trustAsk := TrustAsk{
 			reason:   reason,
 			Sel:      0,
@@ -69,18 +69,19 @@ func (a *Core) askTrust(reason trustReason) {
 			declined: nil,
 			prSeq:    0,
 		}
-		a.Trust.Ask = &trustAsk
+		ts.Ask = &trustAsk
 	}
 }
 
-// askTrustForPR asks whether to trust the folder before a pull request is
+// askForPR asks whether to trust the folder before a pull request is
 // fetched: then goes on when it is trusted, declined when it is not. A
 // question already open keeps its reason and takes these as what waits for it,
-// in place of an older pull request's.
-func (a *Core) askTrustForPR(then, declined func() []Effect) {
-	a.askTrust(trustOnPR)
-	q := a.Trust.Ask
-	q.then, q.declined, q.prSeq = then, declined, a.Gd.PrSeq
+// in place of an older pull request's. prSeq is the pull request's count
+// (gitDiff.PrSeq) now.
+func (ts *trustState) askForPR(then, declined func() []Effect, prSeq int) {
+	ts.ask(trustOnPR)
+	q := ts.Ask
+	q.then, q.declined, q.prSeq = then, declined, prSeq
 }
 
 // The rows of the question, in order.
@@ -161,16 +162,16 @@ func (a *Core) answerTrust(choice int) []Effect {
 	a.Explorer.loadGitStatus()
 	switch {
 	case failed != nil:
-		a.Fail(failed)
+		a.Status.Fail(failed)
 	case reloadErr:
 		a.Status.Msg, a.Status.Err = reloadMsg, true
 	default:
-		a.Info("trust.trusted", dir)
+		a.Status.Info("trust.trusted", dir)
 	}
 	if q.then != nil {
 		return Batch(effects, waiting(q.then))
 	}
-	if a.PrShown() && a.Gd.Rv.Sync.NotFetched {
+	if a.Gd.PrShown() && a.Gd.Rv.Sync.NotFetched {
 		// the pull request shown was opened without fetching it: fetch it now
 		effects = append(effects, a.loadReview()...)
 	}
@@ -287,18 +288,19 @@ func (a *Core) TrustOverlay() screen.Overlay {
 
 // restrictIfNeeded puts a folder that is not trusted, and opened with nothing
 // to restrict, in restricted mode once it has something (project settings
-// made after it opened), and asks (single-file mode does not ask).
-func (a *Core) restrictIfNeeded() {
-	if a.Trust.Restricted {
+// made after it opened), and asks (single-file mode does not ask). root is
+// the folder the editor has open.
+func (ts *trustState) restrictIfNeeded(root string, single bool) {
+	if ts.Restricted {
 		return
 	}
-	if trust.ModeAt(a.Root) != trust.Guard || !trust.Needed(a.Root) {
+	if trust.ModeAt(root) != trust.Guard || !trust.Needed(root) {
 		return
 	}
-	a.Trust.Restricted = true
-	trust.Restrict(a.Root, trust.Full)
-	if !a.single {
-		a.askTrust(trustOnOpen)
+	ts.Restricted = true
+	trust.Restrict(root, trust.Full)
+	if !single {
+		ts.ask(trustOnOpen)
 	}
 }
 
@@ -309,10 +311,10 @@ func (a *Core) trustCommand() {
 		return
 	}
 	if trust.IsTrusted(a.build().Config, a.Root) {
-		a.Info("trust.already", a.Root)
+		a.Status.Info("trust.already", a.Root)
 		return
 	}
-	a.askTrust(trustOnCommand)
+	a.Trust.ask(trustOnCommand)
 }
 
 // gitRestricted reports whether the git of the folder runs restricted (the

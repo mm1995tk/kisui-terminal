@@ -9,6 +9,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/config"
 	"github.com/mm1995tk/shijimi-editor/core/input"
 	tuicfg "github.com/mm1995tk/shijimi-editor/ui/tui/config"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/mux"
 
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
@@ -55,9 +56,9 @@ func herdrApp(t *testing.T) (*App, *fakeHerdr) {
 	tuicfg.Of(a.core.Cfg).Experimental.Multiplexer = true
 	fakeHerdr2 := fakeHerdr{calls: nil, dead: false, fail: ""}
 	f := &fakeHerdr2
-	a.mux.newBackend = func(kind string) muxBackend {
+	a.mux.newBackend = func(kind string) mux.Backend {
 		if kind == "herdr" {
-			herdrBackend2 := herdrBackend{call: f.call}
+			herdrBackend2 := mux.Herdr{Call: f.call}
 			return &herdrBackend2
 		}
 		return nil
@@ -188,7 +189,7 @@ func TestMuxAutoFollowsParents(t *testing.T) {
 	a, _ := herdrApp(t)
 	tuicfg.Of(a.core.Cfg).Terminal.Multiplexer = "auto"
 	a.mux.parents = fakeChain("shj", "zsh", "herdr", "systemd")
-	if !a.muxOn() || a.mux.b.name() != "herdr" {
+	if !a.muxOn() || a.mux.b.Name() != "herdr" {
 		t.Fatalf("herdr parent not used: %v", a.mux.b)
 	}
 }
@@ -234,21 +235,6 @@ func fakeChain(comms ...string) func(int) (int, string, bool) {
 			}
 		}
 		return 0, "", false
-	}
-}
-
-func TestSystemParent(t *testing.T) {
-	ppid, comm, ok := systemParent(os.Getpid())
-	if !ok || ppid != os.Getppid() || comm == "" {
-		t.Fatalf("ppid=%d comm=%q ok=%v", ppid, comm, ok)
-	}
-}
-
-func TestMuxKindOf(t *testing.T) {
-	for comm, want := range map[string]string{"herdr": "herdr", "tmux: server": "tmux", "/usr/bin/zellij": "zellij", "cmux": "cmux", "zsh": ""} {
-		if got := muxKindOf(comm); got != want {
-			t.Errorf("muxKindOf(%q) = %q, want %q", comm, got, want)
-		}
 	}
 }
 

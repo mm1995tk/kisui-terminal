@@ -10,6 +10,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 	uicfg "github.com/mm1995tk/shijimi-editor/ui/internal/config"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/theme"
 )
 
 // The App is the TUI's core.Port: the core calls these directly, in the same
@@ -35,7 +36,7 @@ func (a *App) WriteClipboard(s string) {
 func (a *App) OpenURL(url string) {
 	if g := a.mux.gui; g != nil {
 		a.later = append(a.later, func() tea.Msg {
-			return core.OpenURLResult{URL: url, Err: g.openBrowser(url)}
+			return core.OpenURLResult{URL: url, Err: g.OpenBrowser(url)}
 		})
 		return
 	}
@@ -139,10 +140,9 @@ func (a *App) hideTermPanel() {
 	a.pushLayout()
 }
 
-// SetPalette makes t the colors the terminal draws with (applyTheme, in
-// theme_apply.go, rewrites the palette variables and the styles built from
-// them). Core keeps which theme is chosen; how it looks is the UI's.
-func (a *App) SetPalette(t *core.Theme) { applyTheme(t) }
+// SetPalette makes t the colors the terminal draws with (theme.Apply
+// rewrites the palette variables and the styles built from them). Core keeps which theme is chosen; how it looks is the UI's.
+func (a *App) SetPalette(t *core.Theme) { theme.Apply(t) }
 
 // Text is m in the language the terminal shows. The TUI translates where it
 // draws; the core asks it for text only where it has to lay words out.

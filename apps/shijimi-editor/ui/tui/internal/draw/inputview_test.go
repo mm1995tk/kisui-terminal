@@ -1,4 +1,4 @@
-package tui
+package draw
 
 import (
 	"strings"
@@ -8,6 +8,7 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/coretest"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/theme"
 )
 
 // The caret cell is reversed, so the cursor colour must be the foreground of
@@ -18,7 +19,7 @@ func TestInputCursorVisible(t *testing.T) {
 	ti.SetCursor(0)
 
 	want := lipgloss.NewStyle().Foreground(lipgloss.Color(core.CurTheme.Cursor)).Reverse(true).Render(" ")
-	if view := viewField(&ti, inputStyleOn(cPaletteBg)); !strings.Contains(view, want) {
+	if view := ViewField(&ti, InputStyleOn(theme.CPaletteBg)); !strings.Contains(view, want) {
 		t.Fatalf("cursor cell should be %q, got %q", want, view)
 	}
 }

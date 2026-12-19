@@ -11,6 +11,8 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/draw"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/theme"
 )
 
 // cardOverlay is the open card as it shows in layout l; ok is false when the
@@ -118,7 +120,7 @@ func (a *App) composerBox(l layout) (rows []string, x, y int) {
 // markerAt returns the thread whose marker is at screen cell (x, y), if any.
 func (a *App) markerAt(l layout, x, y int) *core.PrThread {
 	t := a.core.CurText()
-	if t == nil || !a.core.PrShown() {
+	if t == nil || !a.core.Gd.PrShown() {
 		return nil
 	}
 	dv := a.core.DiffFor(t)
@@ -155,10 +157,10 @@ func (a *App) drawCard(ov screen.Overlay) []string {
 	vw := *ov.View // CardOverlay always sets it
 	w := vw.Cols + 4
 	end := vw.Top + len(ov.Lines)
-	bd := bgfg(cEditorBg, cHoverBorder)
+	bd := theme.BgFg(theme.CEditorBg, theme.CHoverBorder)
 	iw := w - 2
 	out := []string{bd.Render("╭" + strings.Repeat("─", iw) + "╮")}
-	pad := stEmpty.Render(" ")
+	pad := theme.StEmpty.Render(" ")
 	for _, l := range a.drawMdRows(ov.Lines, vw.Top, ov.Images, vw.Cols) {
 		out = append(out, bd.Render("│")+pad+l+pad+bd.Render("│"))
 	}
@@ -180,10 +182,10 @@ func (a *App) drawCard(ov screen.Overlay) []string {
 func (a *App) drawComposer(ov screen.Overlay, input []string) []string {
 	iw := ov.View.Cols
 	w := iw + 4
-	bd := bgfg(cPaletteBg, cHoverBorder)
-	in := bgfg(cPaletteBg, cEditorFg)
+	bd := theme.BgFg(theme.CPaletteBg, theme.CHoverBorder)
+	in := theme.BgFg(theme.CPaletteBg, theme.CEditorFg)
 	line := func(s string) string {
-		return bd.Render("│") + in.Render(" ") + fitStyled(s, iw, in) + in.Render(" ") + bd.Render("│")
+		return bd.Render("│") + in.Render(" ") + theme.FitStyled(s, iw, in) + in.Render(" ") + bd.Render("│")
 	}
 	title := " " + cells.Visible(tr(ov.Title)) + " "
 	top := "╭─" + ansi.Truncate(title, w-4, "…")
@@ -194,9 +196,9 @@ func (a *App) drawComposer(ov screen.Overlay, input []string) []string {
 	}
 	rows = append(rows, bd.Render("├"+cells.Fit(cells.Visible(tr(ov.Hint)), w-2)+"┤"))
 	if label := tr(ov.Compose.PreviewLabel); label != "" {
-		prev := append([]string{stPanelDim.Render(cells.Fit(label, iw))}, a.drawMdRows(ov.Lines, 0, ov.Images, iw)...)
+		prev := append([]string{theme.StPanelDim.Render(cells.Fit(label, iw))}, a.drawMdRows(ov.Lines, 0, ov.Images, iw)...)
 		for _, p := range prev {
-			rows = append(rows, bd.Render("│")+stEmpty.Render(" ")+fitStyled(p, iw, stEmpty)+stEmpty.Render(" ")+bd.Render("│"))
+			rows = append(rows, bd.Render("│")+theme.StEmpty.Render(" ")+theme.FitStyled(p, iw, theme.StEmpty)+theme.StEmpty.Render(" ")+bd.Render("│"))
 		}
 	}
 	return append(rows, bd.Render("╰"+strings.Repeat("─", w-2)+"╯"))
@@ -207,16 +209,16 @@ func (a *App) drawComposer(ov screen.Overlay, input []string) []string {
 // placeholder in the first row while there is no text, and the cursor drawn
 // reversed on its cell (the terminal's own cursor stays hidden).
 func composerRows(ta *core.TextArea) []string {
-	st := inputStyleOn(cPaletteBg)
+	st := draw.InputStyleOn(theme.CPaletteBg)
 	rows := ta.Rows()
 	cx, cy, ok := ta.CursorCell()
 	for i := range rows {
-		base := st.text
+		base := st.Text
 		if i == 0 && ta.Value() == "" {
-			rows[i], base = i18n.T("rv.markdownok"), st.placeholder
+			rows[i], base = i18n.T("rv.markdownok"), st.Placeholder
 		}
 		if ok && i == cy {
-			rows[i] = withCaret(rows[i], cx, base, st.cursor)
+			rows[i] = draw.WithCaret(rows[i], cx, base, st.Cursor)
 			continue
 		}
 		rows[i] = base.Render(rows[i])

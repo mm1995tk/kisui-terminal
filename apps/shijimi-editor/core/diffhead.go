@@ -30,8 +30,8 @@ func (a *Core) curTab() *Tab {
 
 // shownTab is what is shown for t: its HEAD view while diff mode shows HEAD on
 // the right and t's file is one of the changes, t itself otherwise.
-func (a *Core) shownTab(t *Tab) *Tab {
-	if t != nil && t.head.tab != nil && a.headShown() && t.head.rev == a.Gd.head {
+func (g *gitDiff) shownTab(t *Tab) *Tab {
+	if t != nil && t.head.tab != nil && g.headShown() && t.head.rev == g.head {
 		return t.head.tab
 	}
 	return t
@@ -39,8 +39,7 @@ func (a *Core) shownTab(t *Tab) *Tab {
 
 // headShown reports whether diff mode shows HEAD on the right, with the list
 // of changes read for it.
-func (a *Core) headShown() bool {
-	g := &a.Gd
+func (g *gitDiff) headShown() bool {
 	return g.On && g.RightSide() == RightHead && !g.Loading && g.head != ""
 }
 
@@ -51,7 +50,7 @@ func (t *Tab) ReadOnlyShown() bool { return t != nil && t.Kind == TabText && t.B
 // mode shows HEAD on the right (made again when HEAD moved), and drops them
 // otherwise. A new view starts where the tab is.
 func (a *Core) syncHeads() {
-	on := a.headShown()
+	on := a.Gd.headShown()
 	for _, t := range a.Tabs {
 		if t.Kind != TabText {
 			continue
@@ -102,12 +101,12 @@ func (a *Core) heads() []*Tab {
 func (a *Core) tellRefused() {
 	if t := a.CurText(); t != nil && t.Dv != nil && t.Dv.Left != nil && t.Dv.Left.Buf.Refused {
 		t.Dv.Left.Buf.Refused = false
-		a.Fail(msg.Err("gd.readonlyleft"))
+		a.Status.Fail(msg.Err("gd.readonlyleft"))
 	}
 	for _, h := range a.heads() {
 		if h.Buf.Refused {
 			h.Buf.Refused = false
-			a.Fail(msg.Err("gd.readonly"))
+			a.Status.Fail(msg.Err("gd.readonly"))
 		}
 	}
 }

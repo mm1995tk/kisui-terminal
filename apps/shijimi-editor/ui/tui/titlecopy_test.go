@@ -10,6 +10,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/draw"
 )
 
 func pressAt(a *App, x, y int) []core.Effect {
@@ -47,7 +48,7 @@ func TestTitleCopyIcon(t *testing.T) {
 	a.core.Cfg.Editor.FileIcons = true
 	l := a.layout()
 	row := ansi.Strip(a.renderTitle(a.core.Cur(), l.rightW, true))
-	if !strings.HasPrefix(row, " "+glyphTitleCopy+" a.txt") || ansi.StringWidth(row) != l.rightW {
+	if !strings.HasPrefix(row, " "+draw.GlyphTitleCopy+" a.txt") || ansi.StringWidth(row) != l.rightW {
 		t.Fatalf("title %q", row)
 	}
 	a.core.Clipboard = ""
@@ -64,18 +65,18 @@ func TestTitleCopyIcon(t *testing.T) {
 		t.Fatalf("status %q lacks %q", got, want)
 	}
 	row = ansi.Strip(a.renderTitle(a.core.Cur(), l.rightW, true))
-	if !strings.HasPrefix(row, " "+glyphTitleCopied+" a.txt") {
+	if !strings.HasPrefix(row, " "+draw.GlyphTitleCopied+" a.txt") {
 		t.Fatalf("after the copy %q", row)
 	}
 
 	// A second copy before the timer: the first timer leaves the icon alone.
 	fade2 := fadeOf(t, pressAt(a, l.rightX+1, l.top))
 	a.core.HandleEvent(fade)
-	if row := ansi.Strip(a.renderTitle(a.core.Cur(), l.rightW, true)); !strings.HasPrefix(row, " "+glyphTitleCopied) {
+	if row := ansi.Strip(a.renderTitle(a.core.Cur(), l.rightW, true)); !strings.HasPrefix(row, " "+draw.GlyphTitleCopied) {
 		t.Fatalf("an older timer put the icon back: %q", row)
 	}
 	a.core.HandleEvent(fade2)
-	if row := ansi.Strip(a.renderTitle(a.core.Cur(), l.rightW, true)); !strings.HasPrefix(row, " "+glyphTitleCopy+" ") {
+	if row := ansi.Strip(a.renderTitle(a.core.Cur(), l.rightW, true)); !strings.HasPrefix(row, " "+draw.GlyphTitleCopy+" ") {
 		t.Fatalf("after the timer %q", row)
 	}
 }
@@ -85,7 +86,7 @@ func TestCopyRelShowsOnTheIcon(t *testing.T) {
 	a := newTestApp(t, "one\n")
 	a.core.Cfg.Editor.FileIcons = true
 	fadeOf(t, a.core.ExecCommand("copy-rel"))
-	if row := ansi.Strip(a.renderTitle(a.core.Cur(), 40, true)); !strings.HasPrefix(row, " "+glyphTitleCopied) {
+	if row := ansi.Strip(a.renderTitle(a.core.Cur(), 40, true)); !strings.HasPrefix(row, " "+draw.GlyphTitleCopied) {
 		t.Fatalf("title %q", row)
 	}
 }
@@ -118,7 +119,7 @@ func TestTitleCopyIconAbsentAndNarrow(t *testing.T) {
 		a := newTestApp(t, "one\n")
 		a.core.Cfg.Editor.FileIcons = icons
 		a.core.Cur().Buf.Path = ""
-		if bw := titleCopyWidth(a.core.TitleOf(a.core.Cur()), 40, icons); bw != 0 {
+		if bw := draw.TitleCopyWidth(a.core.TitleOf(a.core.Cur()), 40, icons); bw != 0 {
 			t.Fatalf("icons=%v: no path but the icon is %d wide", icons, bw)
 		}
 		l := a.layout()
@@ -130,10 +131,10 @@ func TestTitleCopyIconAbsentAndNarrow(t *testing.T) {
 		b := newTestApp(t, "one\n")
 		b.core.Cfg.Editor.FileIcons = icons
 		title := b.core.TitleOf(b.core.Cur())
-		bw := titleCopyWidth(title, 100, icons)
-		narrow := bw + titleCopyMin
-		if titleCopyWidth(title, narrow, icons) != bw || titleCopyWidth(title, narrow-1, icons) != 0 {
-			t.Fatalf("icons=%v: width %d at %d", icons, titleCopyWidth(title, narrow-1, icons), narrow-1)
+		bw := draw.TitleCopyWidth(title, 100, icons)
+		narrow := bw + draw.TitleCopyMin
+		if draw.TitleCopyWidth(title, narrow, icons) != bw || draw.TitleCopyWidth(title, narrow-1, icons) != 0 {
+			t.Fatalf("icons=%v: width %d at %d", icons, draw.TitleCopyWidth(title, narrow-1, icons), narrow-1)
 		}
 		for _, w := range []int{narrow - 1, narrow} {
 			if got := ansi.StringWidth(b.renderTitle(b.core.Cur(), w, true)); got != w {
@@ -150,7 +151,7 @@ func TestDiffHeaderCopyIcon(t *testing.T) {
 	a.core.Cfg.Editor.FileIcons = true
 	l := a.layout()
 	head := ansi.Strip(diffHeader(a, l))
-	if !strings.HasPrefix(head, " "+glyphTitleCopy+" ") {
+	if !strings.HasPrefix(head, " "+draw.GlyphTitleCopy+" ") {
 		t.Fatalf("header %q", head)
 	}
 	split := a.core.Gd.Split
@@ -165,11 +166,11 @@ func TestDiffHeaderCopyIcon(t *testing.T) {
 		t.Fatalf("clipboard %q split %v", a.core.Clipboard, a.core.Gd.Split)
 	}
 	head = ansi.Strip(diffHeader(a, l))
-	if !strings.HasPrefix(head, " "+glyphTitleCopied+" ") {
+	if !strings.HasPrefix(head, " "+draw.GlyphTitleCopied+" ") {
 		t.Fatalf("header after the copy %q", head)
 	}
 	a.core.Clipboard = ""
-	hint := strings.TrimSpace(diffHint(a.core.DiffFor(a.core.CurText())))
+	hint := strings.TrimSpace(draw.DiffHint(a.core.DiffFor(a.core.CurText())))
 	pressAt(a, l.rightX+ansi.StringWidth(head[:strings.Index(head, hint)])+1, l.top) // on the hint
 	if a.core.Gd.Split == split || a.core.Clipboard != "" {
 		t.Fatal("a press on the hint must switch the split only")
@@ -180,12 +181,12 @@ func TestDiffHeaderCopyIcon(t *testing.T) {
 func TestDiffHeaderNarrowKeepsWidth(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	dv := a.core.DiffFor(a.core.CurText())
-	hint := diffHint(dv)
-	hw := diffHintWidth(hint)
+	hint := draw.DiffHint(dv)
+	hw := draw.DiffHintWidth(hint)
 	title := a.core.BuildDiffPanes(a.core.CurText(), dv, a.dvGeom(a.layout()), core.PaneOpts{IndentGuides: false})[1].Title
 	for _, icons := range []bool{true, false} {
-		for w := hw; w < hw+titleCopyMin+ansi.StringWidth(i18n.T("title.copied")); w++ {
-			if got := ansi.StringWidth(drawDiffHeader(title, hint, w, false, icons)); got != w {
+		for w := hw; w < hw+draw.TitleCopyMin+ansi.StringWidth(i18n.T("title.copied")); w++ {
+			if got := ansi.StringWidth(draw.DiffHeader(title, hint, w, false, icons)); got != w {
 				t.Fatalf("icons=%v w=%d: header is %d wide", icons, w, got)
 			}
 		}

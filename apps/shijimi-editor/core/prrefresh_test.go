@@ -48,8 +48,8 @@ func TestReloadPRTakesTheNewHead(t *testing.T) {
 	}
 	pr := &info
 	settle(a, prFound(a, pr, false))
-	if s := a.Gd.Rv.Sync; !a.PrShown() || !s.Known || s.Behind != 0 || s.Ahead != 0 {
-		t.Fatalf("opened: shown=%v sync=%+v", a.PrShown(), s)
+	if s := a.Gd.Rv.Sync; !a.Gd.PrShown() || !s.Known || s.Behind != 0 || s.Ahead != 0 {
+		t.Fatalf("opened: shown=%v sync=%+v", a.Gd.PrShown(), s)
 	}
 
 	// someone pushes to the pull request

@@ -143,7 +143,7 @@ func TestReviewToRoot(t *testing.T) {
 			ResizeMode:    false,
 			TermInPane:    false,
 		},
-		gui: guiFront{
+		GUI: GUIFront{
 			treeHidden:    false,
 			changes:       false,
 			changesPR:     false,
@@ -233,7 +233,7 @@ func TestReviewToRoot(t *testing.T) {
 		},
 		Find: FindBar{Open: false, Input: widget.InputField{Width: 0, Placeholder: msg.Msg{Key: "", Args: nil}, Pos: 0}, origin: buffer.Pos{Row: 0, Col: 0}},
 		Comp: nil,
-		sig:  sigHelp{popup: nil, seq: 0},
+		Sig:  SigHelp{popup: nil, seq: 0},
 		snip: nil,
 		Hover: HoverPopup{
 			Text:   "",
@@ -256,12 +256,12 @@ func TestReviewToRoot(t *testing.T) {
 			Seq:   0,
 		},
 		Ctx:     nil,
-		point:   pointing{cur: nil, seq: 0},
+		Point:   Pointing{cur: nil, seq: 0},
 		copied:  titleCopied{path: "", seq: 0},
 		marks:   agentMarks{state: nil, gen: 0},
 		noteFit: noteFit{tab: nil, marks: 0, shown: false},
 		Tour:    nil,
-		ide: ideLink{
+		IDE: IDELink{
 			server: nil,
 			props:  ide.Proposals{},
 			shown:  nil,
@@ -368,7 +368,7 @@ func TestCtlChangesKeyActsOnlyWhenTheGUIShowsTheList(t *testing.T) {
 	}); r.OK {
 		t.Error("refused when the shj shows the list itself")
 	}
-	a.SetChangesInGUI(true)
+	a.GUI.SetChanges(true)
 	if r := ctlCall(a, ctl.Request{
 		Cmd:   "changes-key",
 		Line:  "space",
@@ -376,7 +376,7 @@ func TestCtlChangesKeyActsOnlyWhenTheGUIShowsTheList(t *testing.T) {
 		Path:  "",
 		Text:  "",
 		Stops: nil,
-	}); !r.OK || !a.gui.changesSpace {
+	}); !r.OK || !a.GUI.changesSpace {
 		t.Errorf("space: %+v", r)
 	}
 	// The next key is the Space's, with the keys of any editor.
@@ -394,10 +394,10 @@ func TestCtlChangesKeyActsOnlyWhenTheGUIShowsTheList(t *testing.T) {
 		Mod:         0,
 		Repeat:      false,
 	})
-	if !a.gui.changesSpace || a.Helix.Pending != "space w" {
-		t.Errorf("after w: changesSpace=%v pending=%q", a.gui.changesSpace, a.Helix.Pending)
+	if !a.GUI.changesSpace || a.Helix.Pending != "space w" {
+		t.Errorf("after w: changesSpace=%v pending=%q", a.GUI.changesSpace, a.Helix.Pending)
 	}
-	if !a.gui.changesSpace {
+	if !a.GUI.changesSpace {
 		t.Error("Space w waits for one more key")
 	}
 	a.HandleKey(input.Key{
@@ -408,8 +408,8 @@ func TestCtlChangesKeyActsOnlyWhenTheGUIShowsTheList(t *testing.T) {
 		Mod:         0,
 		Repeat:      false,
 	})
-	if a.gui.changesSpace || a.Helix.Pending != "" || a.CurText().Buf.Cur != before || a.CurText().dirty() {
-		t.Errorf("after l: changesSpace=%v pending=%q", a.gui.changesSpace, a.Helix.Pending)
+	if a.GUI.changesSpace || a.Helix.Pending != "" || a.CurText().Buf.Cur != before || a.CurText().dirty() {
+		t.Errorf("after l: changesSpace=%v pending=%q", a.GUI.changesSpace, a.Helix.Pending)
 	}
 	a.Helix.Pending = ""
 	if r := ctlCall(a, ctl.Request{
@@ -437,9 +437,9 @@ func TestCtlChangesKeyActsOnlyWhenTheGUIShowsTheList(t *testing.T) {
 func TestSpaceGCAsksTheGUIChanges(t *testing.T) {
 	a := newCoreAt(t.TempDir(), "")
 	calls := 0
-	a.SetGUIChanges(func() error { calls++; return nil })
+	a.GUI.SetFocusChanges(func() error { calls++; return nil })
 	a.Gd.On, a.Gd.Base = true, BaseHead
-	a.SetChangesInGUI(true)
+	a.GUI.SetChanges(true)
 	a.SpaceMode("g", "c")
 	a.focusChangesList()
 	if calls != 2 || a.Focus == FocusChanges {
@@ -456,14 +456,14 @@ func TestSpaceGCAsksTheGUIChanges(t *testing.T) {
 func TestChangesOfThePRGoToTheGUIOnlyWhenItAnswersChangesPR(t *testing.T) {
 	a := newCoreAt(t.TempDir(), "")
 	a.Gd.On, a.Gd.Base = true, BasePR
-	a.SetChangesInGUI(true)
+	a.GUI.SetChanges(true)
 	if !a.ChangesListShown() || a.ChangesListInGUI() {
 		t.Error("a kisui without changesPR: the shj shows the PR list itself")
 	}
 	if d, _ := a.ChangesReport(); d != nil {
 		t.Errorf("reported to a kisui without changesPR: %+v", d)
 	}
-	a.SetChangesPRInGUI(true)
+	a.GUI.SetChangesPR(true)
 	if a.ChangesListShown() || !a.ChangesListInGUI() {
 		t.Error("changesPR: the GUI has the PR list")
 	}
@@ -501,8 +501,8 @@ func TestCtlDiffKeepsThePRMode(t *testing.T) {
 	dir := t.TempDir()
 	os.WriteFile(filepath.Join(dir, "a.txt"), []byte("1\n"), 0o644)
 	a := newCoreAt(dir, "")
-	a.SetChangesInGUI(true)
-	a.SetChangesPRInGUI(true)
+	a.GUI.SetChanges(true)
+	a.GUI.SetChangesPR(true)
 	a.Gd.On, a.Gd.Base = true, BasePR
 	// A file of the list opens with the PR mode kept.
 	in := filepath.Join(a.GitTopDir(), "a.txt")

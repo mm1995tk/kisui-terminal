@@ -16,11 +16,13 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/draw"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/theme"
 )
 
 func previewTestBar(p screen.Pane, h int) []string {
-	bar := scrollBar(p.Viewport.Total, p.Viewport.Top, p.Viewport.Rows, nil)
-	return append(bar, slices.Repeat([]string{stEmpty.Render(" ")}, h-p.Viewport.Rows)...)
+	bar := draw.ScrollBar(p.Viewport.Total, p.Viewport.Top, p.Viewport.Rows, nil)
+	return append(bar, slices.Repeat([]string{theme.StEmpty.Render(" ")}, h-p.Viewport.Rows)...)
 }
 
 func TestPreviewScrollBarByMouse(t *testing.T) {
@@ -146,7 +148,7 @@ func TestPreviewScrollBarImages(t *testing.T) {
 					t.Fatalf("preview images: %+v", p.Preview.Images)
 				}
 				im := p.Preview.Images[0]
-				iv := a.core.PreviewImage(im.Image.Blob)
+				iv := a.core.Previews.Image(im.Image.Blob)
 				rows := a.renderText(tb, l, true)
 				if iv.CacheW != pw-im.Col {
 					t.Fatalf("image drawn at width %d, want %d", iv.CacheW, pw-im.Col)
@@ -255,7 +257,7 @@ func TestPreviewScrollBarPadsTruncatedGrapheme(t *testing.T) {
 		Dim:        false,
 	}
 	rows := a.drawPreview(p, 3, 1)
-	bar := scrollBar(1, 0, 1, nil)[0]
+	bar := draw.ScrollBar(1, 0, 1, nil)[0]
 	if want := "x " + ansi.Strip(bar); ansi.Strip(rows[0]) != want {
 		t.Fatalf("clipped preview = %q, want %q", ansi.Strip(rows[0]), want)
 	}
@@ -266,7 +268,7 @@ func TestPreviewScrollBarWrapsTabAtRightEdge(t *testing.T) {
 	prefix := strings.Repeat("x", width-3)
 	a := previewApp(t, t.TempDir(), prefix+"\tZ")
 	rows := a.previewLines(a.core.Tabs[0], width+1, 4)
-	bar := scrollBar(2, 0, 2, nil)
+	bar := draw.ScrollBar(2, 0, 2, nil)
 	for i, want := range []string{prefix, "Z"} {
 		row := ansi.Strip(strings.TrimSuffix(rows[i], bar[i]))
 		if ansi.StringWidth(row) != width || strings.TrimRight(row, " ") != want {

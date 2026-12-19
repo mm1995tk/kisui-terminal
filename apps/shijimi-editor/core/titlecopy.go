@@ -33,13 +33,13 @@ func (a *Core) CopyActivePath() []Effect {
 	return []Effect{StartTimer{After: titleCopiedFor, Fire: TitleCopiedFade{seq: a.copied.seq}}}
 }
 
-func (a *Core) titleCopiedFaded(m TitleCopiedFade) {
-	if m.seq == a.copied.seq {
-		a.copied.path = ""
+func (tc *titleCopied) faded(m TitleCopiedFade) {
+	if m.seq == tc.seq {
+		tc.path = ""
 	}
 }
 
 // justCopied reports whether the path of the file at p was just copied.
-func (a *Core) justCopied(p string) bool {
-	return p != "" && a.copied.path == p
+func (tc *titleCopied) justCopied(p string) bool {
+	return p != "" && tc.path == p
 }

@@ -67,7 +67,7 @@ func TestOtherReadersReadOnlyRegularFiles(t *testing.T) {
 			ResizeMode:    false,
 			TermInPane:    false,
 		},
-		gui: guiFront{
+		GUI: GUIFront{
 			treeHidden:    false,
 			changes:       false,
 			changesPR:     false,
@@ -159,7 +159,7 @@ func TestOtherReadersReadOnlyRegularFiles(t *testing.T) {
 		},
 		Find: FindBar{Open: false, Input: widget.InputField{Width: 0, Placeholder: msg.Msg{Key: "", Args: nil}, Pos: 0}, origin: buffer.Pos{Row: 0, Col: 0}},
 		Comp: nil,
-		sig:  sigHelp{popup: nil, seq: 0},
+		Sig:  SigHelp{popup: nil, seq: 0},
 		snip: nil,
 		Hover: HoverPopup{
 			Text:   "",
@@ -182,12 +182,12 @@ func TestOtherReadersReadOnlyRegularFiles(t *testing.T) {
 			Seq:   0,
 		},
 		Ctx:     nil,
-		point:   pointing{cur: nil, seq: 0},
+		Point:   Pointing{cur: nil, seq: 0},
 		copied:  titleCopied{path: "", seq: 0},
 		marks:   agentMarks{state: nil, gen: 0},
 		noteFit: noteFit{tab: nil, marks: 0, shown: false},
 		Tour:    nil,
-		ide: ideLink{
+		IDE: IDELink{
 			server: nil,
 			props:  ide.Proposals{},
 			shown:  nil,

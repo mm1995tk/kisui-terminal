@@ -30,7 +30,7 @@ func (a *Core) DiffLeft(t *Tab) *Tab {
 	if !a.Gd.Left || !a.Gd.Split || t == nil {
 		return nil
 	}
-	f := a.DiffFile(t)
+	f := a.Gd.FileOf(t)
 	if f == nil || a.DiffSingle(f) || !a.diffBaseFresh(t.Dv, f) {
 		return nil
 	}
@@ -78,12 +78,12 @@ func (dv *DiffView) HasOld(r int) bool { return r >= 0 && r < len(dv.Rows) && dv
 // side only in the side by side diff of a file that is in the base.
 func (a *Core) SetDiffSide(left bool) bool {
 	t := a.CurText()
-	f := a.DiffFile(t)
+	f := a.Gd.FileOf(t)
 	if f == nil {
 		return false
 	}
 	if left && (!a.Gd.Split || a.DiffSingle(f)) {
-		a.InfoText(msg.T("gd.noleft"))
+		a.Status.InfoText(msg.T("gd.noleft"))
 		return false
 	}
 	if a.Gd.Left != left {

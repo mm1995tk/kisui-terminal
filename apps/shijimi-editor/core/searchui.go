@@ -346,15 +346,15 @@ func (a *Core) searchOpenHit() []Effect {
 func (a *Core) searchReplaceAll() []Effect {
 	s := a.Search
 	if s.Busy {
-		a.Fail(msg.Err("search.busy"))
+		a.Status.Fail(msg.Err("search.busy"))
 		return nil
 	}
 	if s.Res.Truncated {
-		a.Fail(msg.Err("search.toomany", search.MaxHits))
+		a.Status.Fail(msg.Err("search.toomany", search.MaxHits))
 		return nil
 	}
 	if n, _ := s.Counts(); n == 0 {
-		a.Fail(msg.Err("search.nothingtoreplace"))
+		a.Status.Fail(msg.Err("search.nothingtoreplace"))
 		return nil
 	}
 	var hits []*search.Hit
@@ -373,12 +373,12 @@ func (a *Core) searchReplaceAll() []Effect {
 func (a *Core) searchReplaceOne() []Effect {
 	s := a.Search
 	if s.Busy {
-		a.Fail(msg.Err("search.busy"))
+		a.Status.Fail(msg.Err("search.busy"))
 		return nil
 	}
 	h := s.Cur()
 	if h == nil {
-		a.Fail(msg.Err("search.nothingtoreplace"))
+		a.Status.Fail(msg.Err("search.nothingtoreplace"))
 		return nil
 	}
 	if h.Skip {
@@ -425,7 +425,7 @@ func (a *Core) replaceHits(hits []*search.Hit) bool {
 		}
 	}
 	if len(failed) > 0 {
-		a.Fail(msg.Err("search.openfail", strings.Join(failed, ", ")))
+		a.Status.Fail(msg.Err("search.openfail", strings.Join(failed, ", ")))
 		return false
 	}
 	done2 := msg.T("search.replaced", done, changed)
@@ -433,7 +433,7 @@ func (a *Core) replaceHits(hits []*search.Hit) bool {
 		a.Status.Msg, a.Status.Err = msg.T("search.skipped", done2, stale), true
 		return true
 	}
-	a.InfoText(done2)
+	a.Status.InfoText(done2)
 	return true
 }
 

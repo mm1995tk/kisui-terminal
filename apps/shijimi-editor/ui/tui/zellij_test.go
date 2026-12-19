@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	tuicfg "github.com/mm1995tk/shijimi-editor/ui/tui/config"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/mux"
 
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/input"
@@ -74,9 +75,9 @@ func zellijApp(t *testing.T) (*App, *fakeZellij) {
 		fail:       "",
 	}
 	f := &fakeZellij2
-	a.mux.newBackend = func(kind string) muxBackend {
+	a.mux.newBackend = func(kind string) mux.Backend {
 		if kind == "zellij" {
-			zellijBackend2 := zellijBackend{editorPane: "terminal_1", call: f.call}
+			zellijBackend2 := mux.Zellij{EditorPane: "terminal_1", Call: f.call}
 			return &zellijBackend2
 		}
 		return nil
@@ -137,9 +138,9 @@ func TestZellijHideWhenAlreadyFullscreen(t *testing.T) {
 		fail:       "",
 	}
 	f := &fakeZellij2
-	zellijBackend2 := zellijBackend{editorPane: "terminal_1", call: f.call}
+	zellijBackend2 := mux.Zellij{EditorPane: "terminal_1", Call: f.call}
 	b := &zellijBackend2
-	if err := b.hide(); err != nil || f.has("toggle-fullscreen") {
+	if err := b.Hide(); err != nil || f.has("toggle-fullscreen") {
 		t.Fatalf("a fullscreen pane must stay so: %v %v", err, f.calls)
 	}
 }
@@ -187,9 +188,9 @@ func TestZellijSplitEnv(t *testing.T) {
 		fail:       "",
 	}
 	f := &fakeZellij2
-	zellijBackend2 := zellijBackend{call: f.call, editorPane: ""}
+	zellijBackend2 := mux.Zellij{Call: f.call, EditorPane: ""}
 	b := &zellijBackend2
-	id, err := b.split("/r", []string{"SHIJIMI_SOCKET=/s", "A=b c"})
+	id, err := b.Split("/r", []string{"SHIJIMI_SOCKET=/s", "A=b c"})
 	if err != nil || id != "terminal_2" {
 		t.Fatalf("%q %v", id, err)
 	}
@@ -199,17 +200,6 @@ func TestZellijSplitEnv(t *testing.T) {
 	}
 	if f.calls[1] != "focus-pane-id terminal_2" {
 		t.Fatalf("focus: %v", f.calls)
-	}
-}
-
-func TestZellijBadReply(t *testing.T) {
-	zellijBackend2 := zellijBackend{call: func(args ...string) ([]byte, error) { return []byte("ok\n"), nil }, editorPane: ""}
-	b := &zellijBackend2
-	if _, err := b.split("/r", nil); err == nil {
-		t.Fatal("a reply without a pane id must fail")
-	}
-	if b.alive("terminal_2") {
-		t.Fatal("an unreadable list has no live pane")
 	}
 }
 
@@ -238,15 +228,7 @@ func TestZellijAutoFollowsParents(t *testing.T) {
 	a, _ := zellijApp(t)
 	tuicfg.Of(a.core.Cfg).Terminal.Multiplexer = "auto"
 	a.mux.parents = fakeChain("shj", "zsh", "zellij", "systemd")
-	if !a.muxOn() || a.mux.b.name() != "zellij" {
+	if !a.muxOn() || a.mux.b.Name() != "zellij" {
 		t.Fatalf("zellij parent not used: %v", a.mux.b)
-	}
-}
-
-func TestZellijPaneName(t *testing.T) {
-	for in, want := range map[string]string{"3": "terminal_3", "terminal_4": "terminal_4"} {
-		if got := zellijPaneName(in); got != want {
-			t.Errorf("%q: %q", in, got)
-		}
 	}
 }

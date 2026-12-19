@@ -116,11 +116,11 @@ func resized(a *Core, w, h int) {
 
 func (f *testFront) editRows() int {
 	top, editY := 0, 1
-	if f.c.DiffMode() {
+	if f.c.Gd.On {
 		top = 1
 	}
 	editY += top
-	if f.c.FindShown() {
+	if f.c.Find.Open {
 		editY++
 	}
 	panelH := 0

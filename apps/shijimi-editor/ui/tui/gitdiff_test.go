@@ -16,6 +16,8 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/draw"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/theme"
 )
 
 func TestRenderDiffTextShowsWholeFile(t *testing.T) {
@@ -315,18 +317,18 @@ func TestChangeBarClickScrolls(t *testing.T) {
 }
 
 func TestInlineMarksAreDrawn(t *testing.T) {
-	text := highlightText("abcdef", nil, cDelBg, []core.DiffSpan{{Start: 2, End: 4}}, cDelWordBg, 10, 0)
+	text := draw.HighlightText("abcdef", nil, theme.CDelBg, []core.DiffSpan{{Start: 2, End: 4}}, theme.CDelWordBg, 10, 0)
 	if ansi.Strip(text) != "abcdef    " {
 		t.Errorf("text = %q", ansi.Strip(text))
 	}
 	if strings.Count(text, "\x1b[") < 3 {
 		t.Errorf("marked part is not styled apart: %q", text)
 	}
-	plain := highlightText("abcdef", nil, cDelBg, nil, cDelWordBg, 10, 0)
+	plain := draw.HighlightText("abcdef", nil, theme.CDelBg, nil, theme.CDelWordBg, 10, 0)
 	if plain == text {
 		t.Errorf("marks did not change the output")
 	}
-	if got := ansi.Strip(highlightText("\tx", nil, cDelBg, nil, "", 6, 0)); got != "    x " {
+	if got := ansi.Strip(draw.HighlightText("\tx", nil, theme.CDelBg, nil, "", 6, 0)); got != "    x " {
 		t.Errorf("tab = %q", got)
 	}
 }
@@ -459,7 +461,7 @@ func TestAddedLineKeepsGreenUnderCursor(t *testing.T) {
 	// row 3 of the new file is the added line "x"
 	tb.Buf.SetCursor(3, 0, false)
 	_, lines := a.renderDiffText(tb, dv, a.layout(), true)
-	rgb := hexRGB(cAddBg)
+	rgb := theme.HexRGB(theme.CAddBg)
 	want := fmt.Sprintf("48;2;%d;%d;%d", rgb[0], rgb[1], rgb[2])
 	var line string
 	for _, l := range lines {
@@ -494,13 +496,13 @@ func TestDiffPanes(t *testing.T) {
 		t.Fatalf("rows: %d %d, want %d", len(left.Lines), len(right.Lines), len(dv.Rows))
 	}
 	// row 1: b is deleted (nothing on the right); row 4: x is added (nothing on the left)
-	if l := left.Lines[1]; l.Blank || l.No != 1 || !isDeletedLine(l) || !right.Lines[1].Blank {
+	if l := left.Lines[1]; l.Blank || l.No != 1 || !draw.IsDeletedLine(l) || !right.Lines[1].Blank {
 		t.Errorf("deleted row: left %+v right %+v", l, right.Lines[1])
 	}
-	if r := right.Lines[4]; r.Blank || r.No != 3 || !changedLine(r) || !left.Lines[4].Blank {
+	if r := right.Lines[4]; r.Blank || r.No != 3 || !draw.ChangedLine(r) || !left.Lines[4].Blank {
 		t.Errorf("added row: left %+v right %+v", left.Lines[4], r)
 	}
-	if l := left.Lines[0]; isDeletedLine(l) || changedLine(right.Lines[0]) {
+	if l := left.Lines[0]; draw.IsDeletedLine(l) || draw.ChangedLine(right.Lines[0]) {
 		t.Errorf("context row is marked: %+v %+v", l, right.Lines[0])
 	}
 	if want := []screen.Hunk{{Start: 1, End: 2, Kind: screen.MarkDeleted}, {Start: 4, End: 5, Kind: screen.MarkAdded}}; !reflect.DeepEqual(right.Diff.Hunks, want) {
@@ -516,15 +518,15 @@ func TestDiffPanes(t *testing.T) {
 	if len(panes) != 1 || panes[0].Diff.Side != screen.SideUnified {
 		t.Fatalf("unified diff: %+v", panes)
 	}
-	if l := panes[0].Lines[1]; !isDeletedLine(l) || l.No != 1 || l.Spans[0].Text != "b" {
+	if l := panes[0].Lines[1]; !draw.IsDeletedLine(l) || l.No != 1 || l.Spans[0].Text != "b" {
 		t.Errorf("deleted line = %+v", l)
 	}
 }
 
 // renderChanges fits the list to h rows and draws it, the way View does.
 func (a *App) renderChanges(w, h int, focused bool) []string {
-	a.core.FitChanges(h - 1)
-	return drawChanges(a.core.ChangesOf(h), w, h, focused, false)
+	a.core.Gd.Fit(h - 1)
+	return draw.Changes(a.core.ChangesOf(h), w, h, focused, false)
 }
 
 func TestChangesTitleShowsBase(t *testing.T) {
@@ -654,12 +656,12 @@ func TestPlainEditorScrollBar(t *testing.T) {
 
 	// the rows on screen are lit, and only those
 	tb.Buf.ScrollRow = 50
-	bar := scrollBar(len(tb.Buf.Lines), tb.Buf.ScrollRow, l.editH, nil)
+	bar := draw.ScrollBar(len(tb.Buf.Lines), tb.Buf.ScrollRow, l.editH, nil)
 	lit := 0
 	for i, c := range bar {
 		lo, hi := core.BarRange(i, l.editH, len(tb.Buf.Lines))
 		want := hi > 50 && lo < 60
-		if got := c == bgfg(cBarView, cEditorFg).Render(" "); got != want {
+		if got := c == theme.BgFg(theme.CBarView, theme.CEditorFg).Render(" "); got != want {
 			t.Errorf("cell %d lit = %v, want %v", i, got, want)
 		}
 		if want {

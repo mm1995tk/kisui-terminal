@@ -79,12 +79,12 @@ func firstNonEmptyLine(s, def string) string {
 // undo step, so the cursor and scroll stay where they were.
 func (a *Core) handleFormatterDone(res FormatterDoneMsg) []Effect {
 	if res.Err != nil {
-		a.Fail(res.Err)
+		a.Status.Fail(res.Err)
 		return nil
 	}
 	b := res.tab.Buf
 	if b.Text() != res.in {
-		a.Fail(msg.Err("fmt.stale"))
+		a.Status.Fail(msg.Err("fmt.stale"))
 		return nil
 	}
 	if edit, ok := lineDiffEdit(b, res.out); ok {
@@ -93,7 +93,7 @@ func (a *Core) handleFormatterDone(res FormatterDoneMsg) []Effect {
 	if res.save {
 		return a.saveTab(res.tab)
 	}
-	a.InfoText(msg.T("app.formatted"))
+	a.Status.InfoText(msg.T("app.formatted"))
 	return nil
 }
 

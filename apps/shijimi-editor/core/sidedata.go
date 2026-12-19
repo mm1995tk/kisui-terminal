@@ -13,7 +13,7 @@ import (
 // nothing.
 
 // ChangesList is the list of changed files of the diff mode in the part that
-// is in view (as FitChanges left it).
+// is in view (as gitDiff.Fit left it).
 type ChangesList struct {
 	Files   int  // number of changed files
 	PR      bool // the base is a pull request, with its review
@@ -46,7 +46,7 @@ type ChangeRow struct {
 // ChangesOf is the list of changes, h rows high with the title.
 func (a *Core) ChangesOf(h int) ChangesList {
 	g := &a.Gd
-	pr := a.PrShown()
+	pr := a.Gd.PrShown()
 	vis := g.vis()
 	base := "DIFF"
 	if g.Base == BasePR && g.RightSide() == RightHead {
@@ -102,7 +102,7 @@ func (a *Core) changesRowOf(g *gitDiff, row changeRow, pr bool) ChangeRow {
 	viewed, stale, threads := false, false, 0
 	if pr {
 		viewed = g.Rv.Viewed[f.Path()]
-		stale = a.IsStale(f.Path())
+		stale = a.Gd.IsStale(f.Path())
 		threads = len(g.Rv.threadsIn(f.Path()))
 	}
 	return ChangeRow{

@@ -9,6 +9,8 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/draw"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/theme"
 )
 
 // driftDiffApp is gitDiffApp with its branch pushed to a remote of its own and
@@ -65,16 +67,16 @@ func TestHeadDriftGraysTheHeadSide(t *testing.T) {
 	tb = a.core.CurText()
 	panes = a.core.BuildDiffPanes(tb, a.core.DiffFor(tb), a.dvGeom(a.layout()), a.core.EditorOpts(tb, true).PaneOpts)
 	for i, l := range panes[0].Lines {
-		if l.Dim != isDeletedLine(l) {
-			t.Errorf("unified line %d: dim=%v deleted=%v", i, l.Dim, isDeletedLine(l))
+		if l.Dim != draw.IsDeletedLine(l) {
+			t.Errorf("unified line %d: dim=%v deleted=%v", i, l.Dim, draw.IsDeletedLine(l))
 		}
 	}
 
 	// the gray rows have no color of their own: no green background is drawn
 	a.core.Gd.Split = true
 	raw := a.render()
-	if strings.Count(raw, cDelBg) != 0 {
-		t.Errorf("the HEAD side still draws the deleted-line background %s", cDelBg)
+	if strings.Count(raw, theme.CDelBg) != 0 {
+		t.Errorf("the HEAD side still draws the deleted-line background %s", theme.CDelBg)
 	}
 }
 

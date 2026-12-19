@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"math"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -17,6 +16,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/term"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/theme"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/vt"
 )
 
@@ -413,11 +413,6 @@ func sgr(fg, bg vt.Color, attr vt.Attr, cursor bool) string {
 	return "\x1b[" + strings.Join(p, ";") + "m"
 }
 
-func hexRGB(h string) [3]int {
-	v, _ := strconv.ParseUint(strings.TrimPrefix(h, "#"), 16, 32)
-	return [3]int{int(v >> 16 & 255), int(v >> 8 & 255), int(v & 255)}
-}
-
 // sgrColor renders c as a foreground (fg) or background parameter. A default
 // color is the editor foreground when isFG, otherwise the editor background,
 // so a reversed default cell still shows the opposite color.
@@ -433,20 +428,11 @@ func sgrColor(c vt.Color, fg, isFG bool) string {
 		return fmt.Sprintf("%d;2;%d;%d;%d", base, r, g, b)
 	}
 	// Default colors match the editor and follow the current theme.
-	rgb := hexRGB(core.CurTheme.EditorBg)
+	rgb := theme.HexRGB(core.CurTheme.EditorBg)
 	if isFG {
-		rgb = hexRGB(core.CurTheme.EditorFg)
+		rgb = theme.HexRGB(core.CurTheme.EditorFg)
 	}
 	return fmt.Sprintf("%d;2;%d;%d;%d", base, rgb[0], rgb[1], rgb[2])
-}
-
-// fitStyled fits s into w cells and paints the padding with st.
-func fitStyled(s string, w int, st interface{ Render(...string) string }) string {
-	sw := ansi.StringWidth(s)
-	if sw > w {
-		return ansi.Truncate(s, w, "")
-	}
-	return s + st.Render(fmt.Sprintf("%*s", w-sw, ""))
 }
 
 // termKeyBytes encodes a key press the way an xterm would send it.

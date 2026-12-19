@@ -266,11 +266,11 @@ func TestLineStates(t *testing.T) {
 	if s.Mode != "NOR" || tr(s.Msg) != "失敗" || !s.MsgErr || tr(s.Position) != "1:2" {
 		t.Errorf("status = %+v", s)
 	}
-	if a.core.CmdlineState() != nil || a.core.FindState() != nil {
+	if a.core.Cmd.State() != nil || a.core.Find.State() != nil {
 		t.Error("lines are not open")
 	}
 	keys(a, "/", "w", "q")
-	if c := a.core.CmdlineState(); c == nil || tr(c.Prefix) != "/" || c.Text != "wq" || c.Cursor != 2 {
+	if c := a.core.Cmd.State(); c == nil || tr(c.Prefix) != "/" || c.Text != "wq" || c.Cursor != 2 {
 		t.Errorf("cmdline = %+v", c)
 	}
 }
