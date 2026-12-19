@@ -1,4 +1,7 @@
-package core
+// Package cells fits text to terminal cells: it measures, cuts and pads it,
+// wraps it to rows, and makes its control characters visible. core and the
+// UIs both use it, so text is measured the same on both sides.
+package cells
 
 import (
 	"iter"
@@ -7,11 +10,9 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
-// cells.go is the helpers that fit text to a number of terminal cells.
-
-// displayGraphemes yields the grapheme clusters and widths used by ansi.StringWidth
+// Graphemes yields the grapheme clusters and widths used by ansi.StringWidth
 // for plain terminal text.
-func displayGraphemes(plain string) iter.Seq2[string, int] {
+func Graphemes(plain string) iter.Seq2[string, int] {
 	return func(yield func(string, int) bool) {
 		for s := plain; len(s) > 0; {
 			ch, width := ansi.FirstGraphemeCluster(s, ansi.GraphemeWidth)
@@ -112,15 +113,4 @@ func leadingEscapes(s string) string {
 		state = st
 	}
 	return s[:n]
-}
-
-// Clamp is v kept within [lo, hi].
-func Clamp(v, lo, hi int) int {
-	if v < lo {
-		return lo
-	}
-	if v > hi {
-		return hi
-	}
-	return v
 }

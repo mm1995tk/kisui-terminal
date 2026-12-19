@@ -7,6 +7,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core"
+	"github.com/mm1995tk/shijimi-editor/core/cells"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
 )
 
@@ -28,7 +29,7 @@ func styledRunes(rs []rune, colors []string, from, w int, bg, fg string, spans [
 		if r == '\t' {
 			r = ' '
 		}
-		r = core.VisibleRune(r)
+		r = cells.VisibleRune(r)
 		rw := ansi.StringWidth(string(r))
 		if used+rw > w {
 			break
@@ -125,10 +126,10 @@ func matchedRows(s *core.SearchPanel, rel func(string) string, w, h int) []strin
 		out = append(out, matchedRow(rel, s.Res.Hits[i], w, i == s.Cursor))
 	}
 	if len(s.Res.Hits) == 0 && s.In[core.FQuery].Value() != "" && !s.Busy && s.Res.Err == nil {
-		out = append(out, stPaletteDim.Render(core.Fit(i18n.T("search.nolines"), w)))
+		out = append(out, stPaletteDim.Render(cells.Fit(i18n.T("search.nolines"), w)))
 	}
 	for len(out) < h {
-		out = append(out, stPalette.Render(core.Fit("", w)))
+		out = append(out, stPalette.Render(cells.Fit("", w)))
 	}
 	return out
 }
@@ -145,7 +146,7 @@ func matchedRow(rel func(string) string, h *core.SearchHit, w int, selected bool
 	case selected:
 		marker = "> "
 	}
-	label := fmt.Sprintf("%s:%d", core.Visible(rel(h.Path)), h.Row+1)
+	label := fmt.Sprintf("%s:%d", cells.Visible(rel(h.Path)), h.Row+1)
 	if maxL := max(12, w*3/5); ansi.StringWidth(label) > maxL {
 		label = "…" + ansi.TruncateLeft(label, ansi.StringWidth(label)-maxL+1, "")
 	}
@@ -163,11 +164,11 @@ func matchedRow(rel func(string) string, h *core.SearchHit, w int, selected bool
 }
 
 func viewRows(s *core.SearchPanel, rel func(string) string, w, h int) []string {
-	blank := stPalette.Render(core.Fit("", w))
+	blank := stPalette.Render(cells.Fit("", w))
 	var out []string
 	if hit := s.Cur(); hit != nil && h > 0 {
 		v := s.View // loaded in fit
-		out = append(out, bgfg(cPaletteBg, core.CurTheme.Heading).Bold(true).Render(core.Fit(fmt.Sprintf(" %s:%d", core.Visible(rel(hit.Path)), hit.Row+1), w)), blank)
+		out = append(out, bgfg(cPaletteBg, core.CurTheme.Heading).Bold(true).Render(cells.Fit(fmt.Sprintf(" %s:%d", cells.Visible(rel(hit.Path)), hit.Row+1), w)), blank)
 
 		nd := max(3, core.Digits(len(v.Lines)))
 		cw := max(1, w-nd-3)

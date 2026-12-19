@@ -5,6 +5,7 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/mm1995tk/shijimi-editor/core/cells"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
@@ -29,7 +30,7 @@ func wrapHover(lines []hoverLine, w int) []hoverLine {
 	return out
 }
 
-// wrapCells wraps each logical line to w cells with wrapUnits: a text line as
+// wrapCells wraps each logical line to w cells with cells.Wrap: a text line as
 // prose, a code line cut at the width.
 func wrapCells(lines [][]HoverCell, w int, code bool) []hoverLine {
 	var out []hoverLine
@@ -38,7 +39,7 @@ func wrapCells(lines [][]HoverCell, w int, code bool) []hoverLine {
 		for i, c := range cs {
 			texts[i], widths[i] = string(c.R), cellWidth(c)
 		}
-		for _, r := range wrapUnits(texts, widths, w, !code) {
+		for _, r := range cells.Wrap(texts, widths, w, !code) {
 			out = append(out, hoverLine{cells: cs[r.Start:r.End], code: code})
 		}
 	}

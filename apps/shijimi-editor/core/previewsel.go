@@ -4,6 +4,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/mm1995tk/shijimi-editor/core/cells"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
 
@@ -113,7 +114,7 @@ func (a *Core) PreviewSelCols(t *Tab, w int, row int, l screen.Line) (int, int) 
 func linePlain(l screen.Line) string {
 	var sb strings.Builder
 	for _, sp := range l.Spans {
-		sb.WriteString(Visible(sp.Text))
+		sb.WriteString(cells.Visible(sp.Text))
 	}
 	return sb.String()
 }

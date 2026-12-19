@@ -92,3 +92,36 @@ func TestMarkdownGraphemeAcrossStyles(t *testing.T) {
 		t.Fatalf("wrapped styled grapheme: %+v", lines)
 	}
 }
+
+// Markdown measures a control character as the stand-in it is drawn as, so
+// wrapping keeps all the text.
+func TestMarkdownMeasuresControlCharsAsDrawn(t *testing.T) {
+	text := mdGraphemes([]screen.Span{{Text: "ab\x07cd"}})
+	if got := text.width(); got != 5 {
+		t.Errorf("width = %d, want 5", got)
+	}
+	var sb strings.Builder
+	for _, sp := range text.spans() {
+		sb.WriteString(sp.Text)
+	}
+	if got := sb.String(); got != "ab␇cd" {
+		t.Errorf("text = %q", got)
+	}
+}
+
+// The Markdown preview and the agent panel break Japanese the way the hover does.
+func TestWrapIsSharedByPreviewAndAgentPanel(t *testing.T) {
+	text := "この関数は設定ファイルを読み込んで Config を返す。"
+	want := "この関数は設定ファイルを読み込んで|Config を返す。"
+	var rows []string
+	for _, l := range RenderMarkdown(text, 40, MdOpts{}).Lines {
+		var sb strings.Builder
+		for _, sp := range l.Spans {
+			sb.WriteString(sp.Text)
+		}
+		rows = append(rows, sb.String())
+	}
+	if got := strings.Join(rows, "|"); got != want {
+		t.Errorf("preview = %q, want %q", got, want)
+	}
+}

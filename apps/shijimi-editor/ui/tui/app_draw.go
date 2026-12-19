@@ -9,6 +9,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core"
+	"github.com/mm1995tk/shijimi-editor/core/cells"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
 )
@@ -167,7 +168,7 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 	if a.core.DiffMode() {
 		branch, pr, right := a.core.CompareBase()
 		if _, _, note := a.core.DriftSides(); !note.IsZero() {
-			rows = append([]string{drawDriftBand(core.Visible(tr(note)), a.w)}, rows...)
+			rows = append([]string{drawDriftBand(cells.Visible(tr(note)), a.w)}, rows...)
 		}
 		rows = append([]string{drawCompareBar(branch, pr, right, a.w)}, rows...)
 		rows = append(rows, drawDiffHelp(tr(a.core.DiffHelp()), a.w))
@@ -175,7 +176,7 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 
 	// the bubble of an agent's pointing, under the lines it points at
 	if box, x, y, ok := a.pointBox(l); ok {
-		rows = core.Overlay(rows, box, x, y)
+		rows = cells.Overlay(rows, box, x, y)
 	}
 
 	// popups anchored at the cursor
@@ -185,9 +186,9 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 		if a.core.Completing() {
 			box = drawCompletion(a.core.CompletionOverlay(max(3, l.editH/2)))
 			x, y := popupPos(l, a.w, cx, cy, box)
-			rows = core.Overlay(rows, box, x, y)
+			rows = cells.Overlay(rows, box, x, y)
 		} else if x, y, ok := a.hoverPos(l); ok {
-			rows = core.Overlay(rows, a.hoverBox(l), x, y)
+			rows = cells.Overlay(rows, a.hoverBox(l), x, y)
 		}
 	}
 
@@ -195,18 +196,18 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 		if cx, cy := a.cursorScreen(st, l); a.cursorShown(st, l, cx, cy) {
 			box := drawSignature(a.core.SignatureOverlay(), max(10, a.w-l.rightX))
 			x, y := signaturePos(l, a.w, cx, cy, box)
-			rows = core.Overlay(rows, box, x, y)
+			rows = cells.Overlay(rows, box, x, y)
 		}
 	}
 
 	if a.core.CardOpen() {
 		if box, x, y := a.cardBox(l); box != nil {
-			rows = core.Overlay(rows, box, x, y)
+			rows = cells.Overlay(rows, box, x, y)
 		}
 	}
 	if a.core.Composing() {
 		box, x, y := a.composerBox(l)
-		rows = core.Overlay(rows, box, x, y)
+		rows = cells.Overlay(rows, box, x, y)
 	}
 
 	rows = a.renderSpaceMenu(rows, l)
@@ -214,12 +215,12 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 	if a.core.PaletteOpen() {
 		pw := a.core.PaletteWidth()
 		box := drawPalette(a.core.PaletteOverlay(), a.core.PaletteField(), pw)
-		rows = core.Overlay(rows, box, (a.w-pw)/2, 1)
+		rows = cells.Overlay(rows, box, (a.w-pw)/2, 1)
 	}
 
 	if a.core.SearchOpen() {
 		g := a.core.SearchGeom()
-		rows = core.Overlay(rows, drawSearch(a.core.SearchWindow(), a.core.SearchKeys(), g, a.core.Rel), g.X, g.Y)
+		rows = cells.Overlay(rows, drawSearch(a.core.SearchWindow(), a.core.SearchKeys(), g, a.core.Rel), g.X, g.Y)
 	}
 
 	if a.core.ContextOpen() {
@@ -233,12 +234,12 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 	if a.core.TrustAsk != nil {
 		tw := min(72, a.w)
 		box := drawTrust(a.core.TrustOverlay(), tw, len(rows))
-		rows = core.Overlay(rows, box, (a.w-tw)/2, max(0, min(3, len(rows)-len(box))))
+		rows = cells.Overlay(rows, box, (a.w-tw)/2, max(0, min(3, len(rows)-len(box))))
 	}
 
 	if a.toast.on && len(rows) >= 3 { // above the status line, in the middle
 		box := drawCopiedToast()
-		rows = core.Overlay(rows, box, max(0, (a.w-ansi.StringWidth(box[1]))/2), len(rows)-len(box))
+		rows = cells.Overlay(rows, box, max(0, (a.w-ansi.StringWidth(box[1]))/2), len(rows)-len(box))
 	}
 
 	if a.core.CommandLineOpen() {

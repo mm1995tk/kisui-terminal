@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/mm1995tk/shijimi-editor/core/cells"
 	"github.com/mm1995tk/shijimi-editor/core/config"
 	"github.com/mm1995tk/shijimi-editor/core/internal/trust"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
@@ -174,7 +175,7 @@ func (a *Core) TrustOverlay() screen.Overlay {
 		Title: msg.T("trust.title"),
 		Lines: []screen.Line{
 			// the path is drawn as it is, its control characters as signs
-			line(msg.S(Visible(a.Root)), true),
+			line(msg.S(cells.Visible(a.Root)), true),
 			line(msg.Msg{}, false),
 			line(msg.T("trust.uses"), false),
 			line(msg.T("trust.uses.project"), false),
@@ -183,7 +184,7 @@ func (a *Core) TrustOverlay() screen.Overlay {
 		},
 		Items: []screen.Item{
 			{Label: msg.T("trust.choice.this")},
-			{Label: msg.T("trust.choice.parent", Visible(filepath.Dir(a.Root)))},
+			{Label: msg.T("trust.choice.parent", cells.Visible(filepath.Dir(a.Root)))},
 			{Label: msg.T("trust.choice.not")},
 		},
 		Hint: msg.T("trust.hint"),

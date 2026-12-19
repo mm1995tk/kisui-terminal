@@ -9,6 +9,7 @@ import (
 	"github.com/rivo/uniseg"
 
 	"github.com/mm1995tk/shijimi-editor/core"
+	"github.com/mm1995tk/shijimi-editor/core/cells"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
 )
@@ -170,9 +171,9 @@ func drawChanges(l core.ChangesList, w, h int, focused, lit bool) []string {
 	title := changesTitle(l, w)
 	tw := max(0, w-ansi.StringWidth(chip))
 	if lit { // the title row is the border with the explorer, and it is being moved
-		out = append(out, stSideTitleLit.Render(core.Fit(title, tw)+core.Fit(chip, w-tw)))
+		out = append(out, stSideTitleLit.Render(cells.Fit(title, tw)+cells.Fit(chip, w-tw)))
 	} else {
-		out = append(out, stSideTitle.Render(core.Fit(title, tw))+bgfg(cSideBg, cAccent).Bold(true).Render(core.Fit(chip, w-tw)))
+		out = append(out, stSideTitle.Render(cells.Fit(title, tw))+bgfg(cSideBg, cAccent).Bold(true).Render(cells.Fit(chip, w-tw)))
 	}
 	for i := range max(0, h-1) {
 		if i >= len(l.Rows) {
@@ -182,12 +183,12 @@ func drawChanges(l core.ChangesList, w, h int, focused, lit bool) []string {
 				case l.Loading:
 					msg = i18n.T("gd.loading")
 				case !l.Err.IsZero():
-					msg = i18n.T("gd.error") + core.Visible(tr(l.Err))
+					msg = i18n.T("gd.error") + cells.Visible(tr(l.Err))
 				default:
 					msg = i18n.T("gd.nochanges")
 				}
 			}
-			out = append(out, stSide.Render(core.Fit(msg, w)))
+			out = append(out, stSide.Render(cells.Fit(msg, w)))
 			continue
 		}
 		row := l.Rows[i]
@@ -204,12 +205,12 @@ func drawChanges(l core.ChangesList, w, h int, focused, lit bool) []string {
 			if row.Closed {
 				mark = "▸ "
 			}
-			out = append(out, bgfg(bg, core.CurTheme.SubSel).Render(core.Fit(indent+mark+core.Visible(row.Name), w)))
+			out = append(out, bgfg(bg, core.CurTheme.SubSel).Render(cells.Fit(indent+mark+cells.Visible(row.Name), w)))
 			continue
 		}
 		letter, style := statusLetter(row.Status)
 		col := core.StyleColor(style)
-		name := core.Visible(row.Name)
+		name := cells.Visible(row.Name)
 		if row.Stale {
 			name += " ✎"
 		}
@@ -226,7 +227,7 @@ func drawChanges(l core.ChangesList, w, h int, focused, lit bool) []string {
 		}
 		nameW := max(0, w-ansi.StringWidth(indent)-2-ansi.StringWidth(notes+marks+add+del))
 		line := bgfg(bg, cAddSign).Render(viewed) + bgfg(bg, cSideFg).Render(indent[1:]) + bgfg(bg, col).Bold(true).Render(letter) +
-			bgfg(bg, cSideFg).Render(" "+core.Fit(name, nameW)) + bgfg(bg, core.CurTheme.Renamed).Render(notes) +
+			bgfg(bg, cSideFg).Render(" "+cells.Fit(name, nameW)) + bgfg(bg, core.CurTheme.Renamed).Render(notes) +
 			bgfg(bg, cMark).Render(marks) + bgfg(bg, cAddSign).Render(add) + bgfg(bg, cDelSign).Render(del)
 		out = append(out, fitStyled(line, w, bgfg(bg, cSideFg)))
 	}
@@ -298,7 +299,7 @@ func diffHint(dv *core.DiffView) string {
 // drawDiffHeader draws the header row of a diff: the file name with what was
 // added and deleted, the review note and the hint, w cells wide.
 func drawDiffHeader(title screen.Title, hint string, w int, dim, icons bool) string {
-	name := " " + core.Visible(title.Text)
+	name := " " + cells.Visible(title.Text)
 	if title.Dirty {
 		name += " ●"
 	}
@@ -325,7 +326,7 @@ func drawDiffHeader(title screen.Title, hint string, w int, dim, icons bool) str
 		bgfg(cTabBarBg, core.CurTheme.Dim).Render(tag) +
 		bgfg(cTabBarBg, noteFg).Render(tr(title.Note))
 	return copyButton(&title, bw, icons) + fitStyled(head, max(0, w-hw), bgfg(cTabBarBg, core.CurTheme.Strong)) +
-		bgfg(cTabBarBg, core.CurTheme.Dim).Render(core.Fit(" "+hint, hw))
+		bgfg(cTabBarBg, core.CurTheme.Dim).Render(cells.Fit(" "+hint, hw))
 }
 
 // drawDiff draws the rows of the Panes of a diff (the last one is the current
@@ -358,7 +359,7 @@ func drawDiff(panes []screen.Pane, g core.DiffGeom, o core.EditorOpts, mark func
 	out := make([]string, 0, g.H)
 	for i := range g.H {
 		if i >= len(cur.Lines) {
-			out = append(out, stEmpty.Render(core.Fit("", width))+bar[i])
+			out = append(out, stEmpty.Render(cells.Fit("", width))+bar[i])
 			continue
 		}
 		pl := cur.Lines[i]
@@ -387,7 +388,7 @@ func drawDiff(panes []screen.Pane, g core.DiffGeom, o core.EditorOpts, mark func
 // thread on it), which takes the place of the sign; nil is no marks.
 func drawOldLine(p screen.Pane, pl screen.Line, w int, mark func(row int) string) string {
 	if pl.Blank {
-		return bgfg(cSideBg, cLineNo).Render(core.Fit("", w))
+		return bgfg(cSideBg, cLineNo).Render(cells.Fit("", w))
 	}
 	gw := core.GutterWidthFor(p.Viewport.Total)
 	bg, sc, sign := cEditorBg, cLineNo, " "
@@ -425,14 +426,14 @@ func drawCompareBar(branch string, pr *core.PrInfo, right string, w int) string 
 	sb.WriteString(text.Render(" "))
 	rightSide := text.Render(i18n.T("gd.worktree"))
 	if branch != "" {
-		rightSide = text.Render(fmt.Sprintf(i18n.T("gd.worktreebranch"), core.Visible(branch)))
+		rightSide = text.Render(fmt.Sprintf(i18n.T("gd.worktreebranch"), cells.Visible(branch)))
 	}
 	if right == core.RightHead {
 		rightSide = strong.Render("HEAD") + dim.Render(i18n.T("gd.readonlyside"))
 	}
 	if pr != nil {
 		sb.WriteString(bgfg(core.CurTheme.Renamed, core.CurTheme.CursorFg).Bold(true).Render(fmt.Sprintf(" PR #%d ", pr.Number)))
-		sb.WriteString(strong.Render(" " + core.Visible(pr.Title)))
+		sb.WriteString(strong.Render(" " + cells.Visible(pr.Title)))
 		state, col := pr.State, cAddSign
 		switch {
 		case pr.IsDraft && pr.State == "OPEN":
@@ -443,12 +444,12 @@ func drawCompareBar(branch string, pr *core.PrInfo, right string, w int) string 
 			col = cDelSign
 		}
 		sb.WriteString(text.Render("  "))
-		sb.WriteString(bgfg(bg, col).Bold(true).Render(core.Visible(state)))
+		sb.WriteString(bgfg(bg, col).Bold(true).Render(cells.Visible(state)))
 		if pr.Author.Login != "" {
-			sb.WriteString(dim.Render("  @" + core.Visible(pr.Author.Login)))
+			sb.WriteString(dim.Render("  @" + cells.Visible(pr.Author.Login)))
 		}
 		sb.WriteString(dim.Render(i18n.T("gd.comparing")))
-		sb.WriteString(strong.Render(core.Visible(pr.BaseRefName)))
+		sb.WriteString(strong.Render(cells.Visible(pr.BaseRefName)))
 		sb.WriteString(text.Render(i18n.T("gd.prbase")))
 	} else {
 		sb.WriteString(bgfg(cAccent, core.CurTheme.AccentFg).Bold(true).Render(" DIFF "))
@@ -467,7 +468,7 @@ func drawCompareBar(branch string, pr *core.PrInfo, right string, w int) string 
 
 // drawDiffHelp draws the keys of diff mode (DiffHelp) on the line below it.
 func drawDiffHelp(help string, w int) string {
-	return bgfg(cSideBg, core.CurTheme.Dim).Render(core.Fit(help, w))
+	return bgfg(cSideBg, core.CurTheme.Dim).Render(cells.Fit(help, w))
 }
 
 // changedLine reports whether pl is a line of a change on the current side of
@@ -516,7 +517,7 @@ func drawSpans(spans []screen.Span, bg string, words []screen.Cols, wordBg strin
 			if ch == "\t" {
 				ch = "    "
 			} else {
-				ch = core.Visible(ch) // the base comes from git: its control characters are drawn as text
+				ch = cells.Visible(ch) // the base comes from git: its control characters are drawn as text
 			}
 			cw := ansi.StringWidth(ch)
 			if cw == 0 && skip > 0 && used == 0 { // a combining mark of the rune left of the view
@@ -568,5 +569,5 @@ func highlightText(text string, lex chroma.Lexer, bg string, spans []core.DiffSp
 // is HEAD is gray: HEAD has drifted from its remote.
 func drawDriftBand(text string, w int) string {
 	st := bgfg(core.CurTheme.DiagWarn, cEditorBg).Bold(true)
-	return st.Render(core.Fit(" ⚠ "+text, w))
+	return st.Render(cells.Fit(" ⚠ "+text, w))
 }

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/mm1995tk/shijimi-editor/core/cells"
 	"github.com/mm1995tk/shijimi-editor/core/config"
 	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
@@ -80,11 +81,11 @@ func NewTab(b *buffer.Buffer) *Tab {
 func (t *Tab) Title() string {
 	switch t.Kind {
 	case TabImage:
-		return Visible(t.Img.Name())
+		return cells.Visible(t.Img.Name())
 	case TabText:
 		// handled after the switch
 	}
-	return Visible(t.Buf.Name())
+	return cells.Visible(t.Buf.Name())
 }
 
 func (t *Tab) dirty() bool { return t.Kind == TabText && t.Buf.Dirty }

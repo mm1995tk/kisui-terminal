@@ -7,6 +7,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core"
+	"github.com/mm1995tk/shijimi-editor/core/cells"
 )
 
 // explorerRow is a row of the tree as drawn.
@@ -35,7 +36,7 @@ func explorerRows(e *core.Explorer, h int, activePath string) []explorerRow {
 		}
 		n := e.Flat[idx]
 		r := explorerRow{
-			depth: n.Depth(), name: core.Visible(n.Name), dir: n.IsDir(), expanded: n.Expanded(),
+			depth: n.Depth(), name: cells.Visible(n.Name), dir: n.IsDir(), expanded: n.Expanded(),
 			open: n.Path == activePath, selected: idx == e.Sel,
 			git: e.Git[n.Path], ignored: e.IsIgnored(n),
 		}
@@ -52,10 +53,10 @@ func explorerRows(e *core.Explorer, h int, activePath string) []explorerRow {
 func drawExplorer(e *core.Explorer, activePath string, w, h int, focused bool) []string {
 	rows := explorerRows(e, h, activePath)
 	lines := make([]string, 0, h)
-	lines = append(lines, stSideTitle.Render(core.Fit(" EXPLORER: "+strings.ToUpper(e.RootName()), w)))
+	lines = append(lines, stSideTitle.Render(cells.Fit(" EXPLORER: "+strings.ToUpper(e.RootName()), w)))
 	for i := range max(0, h-1) {
 		if i >= len(rows) {
-			lines = append(lines, stSide.Render(core.Fit("", w)))
+			lines = append(lines, stSide.Render(cells.Fit("", w)))
 			continue
 		}
 		n := rows[i]

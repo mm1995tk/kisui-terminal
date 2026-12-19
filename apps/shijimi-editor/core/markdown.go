@@ -10,6 +10,7 @@ import (
 	"github.com/alecthomas/chroma/v2/lexers"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/mm1995tk/shijimi-editor/core/cells"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
 
@@ -546,7 +547,7 @@ func skipDetails(blocks []MdBlock, seq *int) {
 func mdLineWidth(l screen.Line) int {
 	n := 0
 	for _, sp := range l.Spans {
-		n += ansi.StringWidth(Visible(sp.Text))
+		n += ansi.StringWidth(cells.Visible(sp.Text))
 	}
 	return n
 }
@@ -623,7 +624,7 @@ func mdCodeRows(code []string, lang string, w int) (rows []screen.Line, pieces m
 	blank := MdRow(screen.Span{Text: strings.Repeat(" ", max(0, w)), Style: bg, Bg: bg})
 	var out []screen.Line
 	if lang != "" {
-		out = append(out, MdRow(screen.Span{Text: Fit(" "+lang, w), Style: screen.StyleLineNo, Bg: bg}))
+		out = append(out, MdRow(screen.Span{Text: cells.Fit(" "+lang, w), Style: screen.StyleLineNo, Bg: bg}))
 	} else {
 		out = append(out, blank)
 	}

@@ -6,6 +6,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core"
+	"github.com/mm1995tk/shijimi-editor/core/cells"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
 
@@ -14,16 +15,16 @@ import (
 // text and the caret.
 func drawPalette(ov screen.Overlay, in *core.InputField, w int) []string {
 	var out []string
-	label := core.PaletteLabel(core.Visible(tr(ov.Title)), ov.Field.Prefix)
-	out = append(out, stPaletteBox.Render(core.Fit("", w)))
+	label := core.PaletteLabel(cells.Visible(tr(ov.Title)), ov.Field.Prefix)
+	out = append(out, stPaletteBox.Render(cells.Fit("", w)))
 	out = append(out, stPaletteBox.Render(label)+fitStyled(viewField(in, inputStyleOn(cPaletteBg)), w-ansi.StringWidth(label), stPalette))
 	for i, it := range ov.Items {
 		out = append(out, renderItem(it, w, i == ov.Active))
 	}
 	if !ov.Hint.IsZero() {
-		out = append(out, stPaletteDim.Render(core.Fit(core.Visible(tr(ov.Hint)), w)))
+		out = append(out, stPaletteDim.Render(cells.Fit(cells.Visible(tr(ov.Hint)), w)))
 	}
-	out = append(out, stPalette.Render(core.Fit("", w)))
+	out = append(out, stPalette.Render(cells.Fit("", w)))
 	return out
 }
 
@@ -31,7 +32,7 @@ func drawPalette(ov screen.Overlay, in *core.InputField, w int) []string {
 // wide: the title, the lines that explain it (a dim one is a note), the
 // answers, and the hint.
 func drawTrust(ov screen.Overlay, w, h int) []string {
-	text := func(s string) string { return core.Fit(" "+core.Visible(s), w) }
+	text := func(s string) string { return cells.Fit(" "+cells.Visible(s), w) }
 	out := []string{stPaletteBox.Render(text(tr(ov.Title)))}
 	lines := ov.Lines
 	// the title, the rows to pick, the blank lines around them and the hint
@@ -42,7 +43,7 @@ func drawTrust(ov screen.Overlay, w, h int) []string {
 	for _, l := range lines {
 		var sb strings.Builder
 		for _, sp := range l.Spans {
-			sb.WriteString(core.Visible(sp.Text))
+			sb.WriteString(cells.Visible(sp.Text))
 		}
 		if l.Dim {
 			out = append(out, stPaletteDim.Render(text(sb.String())))
@@ -81,7 +82,7 @@ func renderItem(it screen.Item, w int, selected bool) string {
 	var sb strings.Builder
 	sb.WriteString(base.Render("  "))
 	used := 2
-	for i, r := range []rune(core.Visible(tr(it.Label))) {
+	for i, r := range []rune(cells.Visible(tr(it.Label))) {
 		rw := ansi.StringWidth(string(r))
 		if used+rw > w-1 {
 			break
@@ -93,7 +94,7 @@ func renderItem(it screen.Item, w int, selected bool) string {
 		}
 		used += rw
 	}
-	if detail := core.Visible(tr(it.Detail)); detail != "" && detail != "." {
+	if detail := cells.Visible(tr(it.Detail)); detail != "" && detail != "." {
 		d := "  " + detail
 		dw := ansi.StringWidth(d)
 		if used+dw < w {

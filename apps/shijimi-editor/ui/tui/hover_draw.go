@@ -7,6 +7,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core"
+	"github.com/mm1995tk/shijimi-editor/core/cells"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
@@ -96,7 +97,7 @@ func drawHoverHead(h *screen.HoverHead, w int, icons bool) string {
 	} else if h.Focus {
 		iconFg = cHoverFg
 	}
-	icon := core.Fit(hoverIcon(h.Copied, icons), iw)
+	icon := cells.Fit(hoverIcon(h.Copied, icons), iw)
 	return left + bgfg(cHoverBg, cHoverFg).Render(strings.Repeat(" ", max(w-lw-iw, 0))) + bgfg(cHoverBg, iconFg).Render(icon)
 }
 
@@ -182,7 +183,7 @@ func drawHover(ov screen.Overlay, cols func(no int) (s0, s1 int), icons bool) []
 			ind += " ↓"
 		}
 	}
-	out = append(out, rule, side(drawHoverKeys(core.Visible(tr(ov.Hint)), ind, width)))
+	out = append(out, rule, side(drawHoverKeys(cells.Visible(tr(ov.Hint)), ind, width)))
 	out = append(out, bd.Render("╰"+strings.Repeat("─", iw)+"╯"))
 	return out
 }

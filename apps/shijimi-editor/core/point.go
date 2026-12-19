@@ -9,6 +9,7 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/mm1995tk/shijimi-editor/core/cells"
 	"github.com/mm1995tk/shijimi-editor/core/ctl"
 	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
@@ -351,20 +352,20 @@ func (a *Core) PointBubble(t *Tab) (start, end int, ok bool) {
 func pointTextW(w int) int { return max(1, w-4) }
 
 // pointLines wraps the bubble's text to w cells, with its control characters
-// made visible (Visible), at the line breaks of the text and with wrapUnits.
+// made visible (Visible), at the line breaks of the text and with cells.Wrap.
 func pointLines(text string, w int) [][]rune {
 	var out [][]rune
 	for l := range strings.SplitSeq(text, "\n") {
 		// The text comes from the agent, which may have it from a file or a pull
 		// request: no control character reaches the terminal (each line, after
 		// the split, so the line breaks stay breaks).
-		rs := []rune(Visible(strings.ReplaceAll(strings.TrimRight(l, "\r"), "\t", " ")))
+		rs := []rune(cells.Visible(strings.ReplaceAll(strings.TrimRight(l, "\r"), "\t", " ")))
 		texts, widths := make([]string, len(rs)), make([]int, len(rs))
 		for i, r := range rs {
 			texts[i] = string(r)
 			widths[i] = ansi.StringWidth(texts[i])
 		}
-		for _, r := range wrapUnits(texts, widths, w, true) {
+		for _, r := range cells.Wrap(texts, widths, w, true) {
 			out = append(out, rs[r.Start:r.End])
 		}
 	}

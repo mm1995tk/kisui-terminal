@@ -8,6 +8,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core"
+	"github.com/mm1995tk/shijimi-editor/core/cells"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
 
@@ -123,7 +124,7 @@ func drawMdLine(l screen.Line, w int) string {
 			st = bgfg(k.bg, k.fg).Bold(k.bold).Italic(k.italic).Underline(k.under).Strikethrough(k.strike)
 			mdSpanStyles[k] = st
 		}
-		sb.WriteString(st.Render(core.Visible(sp.Text)))
+		sb.WriteString(st.Render(cells.Visible(sp.Text)))
 	}
 	if pad := w - ansi.StringWidth(sb.String()); pad > 0 {
 		sb.WriteString(stEmpty.Render(strings.Repeat(" ", pad)))

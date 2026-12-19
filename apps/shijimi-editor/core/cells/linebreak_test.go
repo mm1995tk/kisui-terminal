@@ -1,4 +1,4 @@
-package core
+package cells
 
 import (
 	"strings"
@@ -8,7 +8,7 @@ import (
 func wrapString(s string, w int, prose bool) []string {
 	texts, widths := graphemeUnits(s)
 	var out []string
-	for _, r := range wrapUnits(texts, widths, w, prose) {
+	for _, r := range Wrap(texts, widths, w, prose) {
 		out = append(out, strings.Join(texts[r.Start:r.End], ""))
 	}
 	return out
@@ -47,27 +47,10 @@ func TestWrapUnits(t *testing.T) {
 	}
 }
 
-// The Markdown preview and the agent panel break Japanese the way the hover does.
-func TestWrapIsSharedByPreviewAndAgentPanel(t *testing.T) {
-	text := "この関数は設定ファイルを読み込んで Config を返す。"
-	want := "この関数は設定ファイルを読み込んで|Config を返す。"
-	var rows []string
-	for _, l := range RenderMarkdown(text, 40, MdOpts{}).Lines {
-		var sb strings.Builder
-		for _, sp := range l.Spans {
-			sb.WriteString(sp.Text)
-		}
-		rows = append(rows, sb.String())
-	}
-	if got := strings.Join(rows, "|"); got != want {
-		t.Errorf("preview = %q, want %q", got, want)
-	}
-}
-
 // graphemeUnits splits s into its graphemes and their widths, the units of
-// wrapUnits.
+// Wrap.
 func graphemeUnits(s string) (texts []string, widths []int) {
-	for ch, width := range displayGraphemes(s) {
+	for ch, width := range Graphemes(s) {
 		texts, widths = append(texts, ch), append(widths, width)
 	}
 	return texts, widths

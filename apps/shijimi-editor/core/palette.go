@@ -8,6 +8,7 @@ import (
 
 	"github.com/sahilm/fuzzy"
 
+	"github.com/mm1995tk/shijimi-editor/core/cells"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
@@ -241,7 +242,7 @@ func (p *Palette) Overlay() screen.Overlay {
 		// characters as text (Visible keeps one rune for one rune, so the
 		// matched places stay).
 		label := p.tr(it.Label)
-		item := screen.Item{Label: msg.S(Visible(label)), Detail: msg.S(Visible(p.tr(it.Detail))), Matched: runeIndexes(label, it.matched)}
+		item := screen.Item{Label: msg.S(cells.Visible(label)), Detail: msg.S(cells.Visible(p.tr(it.Detail))), Matched: runeIndexes(label, it.matched)}
 		ov.Items = append(ov.Items, item)
 	}
 	if p.prompt.IsZero() && len(p.items) == 0 {

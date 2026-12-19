@@ -6,6 +6,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core"
+	"github.com/mm1995tk/shijimi-editor/core/cells"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
@@ -38,7 +39,7 @@ func (a *App) renderMenu(rows []string, l layout, title msg.Msg, items []core.Ke
 	}
 	x := l.rightX + l.rightW - ansi.StringWidth(box[0])
 	y := l.editY + l.editH - len(box)
-	return core.Overlay(rows, box, x, max(0, y))
+	return cells.Overlay(rows, box, x, max(0, y))
 }
 
 // drawMenu draws a menu Overlay as a box of cells no wider than maxW and,
@@ -78,7 +79,7 @@ func drawMenu(ov screen.Overlay, maxW, maxH int) []string {
 		return nil
 	}
 	inner := w - 2
-	box := []string{stPaletteBox.Render(core.Fit(tr(ov.Title), w))}
+	box := []string{stPaletteBox.Render(cells.Fit(tr(ov.Title), w))}
 	for r := range per {
 		var sb strings.Builder
 		sb.WriteString(stPalette.Render(" "))

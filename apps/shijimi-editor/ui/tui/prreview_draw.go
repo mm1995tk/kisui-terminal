@@ -7,6 +7,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core"
+	"github.com/mm1995tk/shijimi-editor/core/cells"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
 )
@@ -151,7 +152,7 @@ func (a *App) drawCard(ov screen.Overlay) []string {
 		ind = fmt.Sprintf(" %d/%d ", end, vw.Total)
 	}
 	bottom := strings.Repeat("─", iw)
-	hint := core.Visible(tr(ov.Hint))
+	hint := cells.Visible(tr(ov.Hint))
 	if hw, in := ansi.StringWidth(hint), ansi.StringWidth(ind); hw+in+2 <= iw {
 		bottom = "─" + hint + strings.Repeat("─", iw-hw-in-1) + ind
 	}
@@ -169,16 +170,16 @@ func (a *App) drawComposer(ov screen.Overlay, input []string) []string {
 	line := func(s string) string {
 		return bd.Render("│") + in.Render(" ") + fitStyled(s, iw, in) + in.Render(" ") + bd.Render("│")
 	}
-	title := " " + core.Visible(tr(ov.Title)) + " "
+	title := " " + cells.Visible(tr(ov.Title)) + " "
 	top := "╭─" + ansi.Truncate(title, w-4, "…")
 	top += strings.Repeat("─", max(0, w-1-ansi.StringWidth(top))) + "╮"
 	rows := []string{bd.Render(top)}
 	for _, l := range input {
 		rows = append(rows, line(l))
 	}
-	rows = append(rows, bd.Render("├"+core.Fit(core.Visible(tr(ov.Hint)), w-2)+"┤"))
+	rows = append(rows, bd.Render("├"+cells.Fit(cells.Visible(tr(ov.Hint)), w-2)+"┤"))
 	if label := tr(ov.Compose.PreviewLabel); label != "" {
-		prev := append([]string{stPanelDim.Render(core.Fit(label, iw))}, a.drawMdRows(ov.Lines, 0, ov.Images, iw)...)
+		prev := append([]string{stPanelDim.Render(cells.Fit(label, iw))}, a.drawMdRows(ov.Lines, 0, ov.Images, iw)...)
 		for _, p := range prev {
 			rows = append(rows, bd.Render("│")+stEmpty.Render(" ")+fitStyled(p, iw, stEmpty)+stEmpty.Render(" ")+bd.Render("│"))
 		}

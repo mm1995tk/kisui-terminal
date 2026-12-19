@@ -14,3 +14,14 @@ type DiffGeom struct {
 	RightX, RightW int // the editable pane
 	BarX           int // the change bar at the right edge
 }
+
+// Clamp is v kept within [lo, hi].
+func Clamp(v, lo, hi int) int {
+	if v < lo {
+		return lo
+	}
+	if v > hi {
+		return hi
+	}
+	return v
+}

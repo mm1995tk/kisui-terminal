@@ -5,6 +5,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/mm1995tk/shijimi-editor/core/cells"
 	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
@@ -478,7 +479,7 @@ func (a *Core) BufferPicker() []Effect {
 		if t.dirty() {
 			label += " ●"
 		}
-		items[i] = PaletteItem{Label: msg.S(label), Detail: msg.S(Visible(a.Rel(t.Path())))}
+		items[i] = PaletteItem{Label: msg.S(label), Detail: msg.S(cells.Visible(a.Rel(t.Path())))}
 	}
 	return a.Pal.Pick(msg.T("helix.buffers"), items, func(i int) []Effect {
 		a.pushJump()

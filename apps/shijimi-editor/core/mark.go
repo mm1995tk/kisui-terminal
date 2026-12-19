@@ -15,6 +15,7 @@ import (
 	"sync"
 	"syscall"
 
+	"github.com/mm1995tk/shijimi-editor/core/cells"
 	"github.com/mm1995tk/shijimi-editor/core/config"
 	"github.com/mm1995tk/shijimi-editor/core/ctl"
 	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
@@ -589,7 +590,7 @@ func (a *Core) markPicker() []Effect {
 	}
 	items := make([]PaletteItem, len(ms))
 	for i, m := range ms {
-		items[i] = PaletteItem{Label: msg.S(fmt.Sprintf("%s:%d %s", a.Rel(m.Path), m.at+1, Visible(m.Note)))}
+		items[i] = PaletteItem{Label: msg.S(fmt.Sprintf("%s:%d %s", a.Rel(m.Path), m.at+1, cells.Visible(m.Note)))}
 	}
 	return a.Pal.Pick(msg.T("mark.list.title"), items, func(i int) []Effect { return a.showMark(ms[i]) })
 }

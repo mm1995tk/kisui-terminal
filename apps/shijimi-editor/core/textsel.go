@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/x/ansi"
+	"github.com/mm1995tk/shijimi-editor/core/cells"
 )
 
 // Text picked with the mouse in a pane that is not the editor (the Markdown
@@ -37,7 +38,7 @@ func (s TextSel) ordered() (TextPos, TextPos) {
 func snapCols(plain string, c0, c1 int) (int, int) {
 	x := 0
 	s0, s1 := c0, c1
-	for _, w := range displayGraphemes(plain) {
+	for _, w := range cells.Graphemes(plain) {
 		if x < c0 && x+w > c0 {
 			s0 = x
 		}
@@ -85,7 +86,7 @@ func MarkRow(row string, w, s0, s1 int) string {
 func CutCols(plain string, c0, c1 int) string {
 	var sb strings.Builder
 	x := 0
-	for ch, w := range displayGraphemes(plain) {
+	for ch, w := range cells.Graphemes(plain) {
 		if x < c1 && x+w > c0 {
 			sb.WriteString(ch)
 		}

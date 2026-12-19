@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mm1995tk/shijimi-editor/core/cells"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
@@ -379,7 +380,7 @@ func jobLines(tr func(msg.Msg) string, job *previewJob, blob string, w int, load
 		if cp != nil {
 			cp = append(cp, MdCopy{})
 		}
-		return &MdMedia{Lines: append(lines, MdRow(screen.Span{Text: Fit(" "+tr(text), w), Style: st})), Copy: cp}
+		return &MdMedia{Lines: append(lines, MdRow(screen.Span{Text: cells.Fit(" "+tr(text), w), Style: st})), Copy: cp}
 	}
 	switch {
 	case job == nil || !job.done:

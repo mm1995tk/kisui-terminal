@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/mm1995tk/shijimi-editor/core"
+	"github.com/mm1995tk/shijimi-editor/core/cells"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/kitty"
 )
@@ -81,7 +82,7 @@ func imageBody(v *core.ImageView, w, h int) []string {
 // line, then the image iv (nil: none) in the terminal (see body).
 func drawImagePane(p screen.Pane, iv *core.ImageView, w, h int) []string {
 	out := make([]string, 0, h)
-	out = append(out, stPanelDim.Render(core.Fit("  "+tr(p.Caption), w)))
+	out = append(out, stPanelDim.Render(cells.Fit("  "+tr(p.Caption), w)))
 	if iv == nil {
 		iv = &core.ImageView{} // unreadable or gone: blank
 	}

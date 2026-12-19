@@ -6,6 +6,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core"
+	"github.com/mm1995tk/shijimi-editor/core/cells"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
 
@@ -33,12 +34,12 @@ func drawSignature(ov screen.Overlay, maxW int) []string {
 		if sp.Style == screen.StylePaletteHi {
 			st = stPaletteHi
 		}
-		sb.WriteString(st.Render(core.Visible(sp.Text)))
+		sb.WriteString(st.Render(cells.Visible(sp.Text)))
 	}
 	sb.WriteString(stPalette.Render(" "))
 	line := sb.String()
 	if ansi.StringWidth(line) > maxW {
-		line = core.Fit(line, maxW)
+		line = cells.Fit(line, maxW)
 	}
 	return []string{line}
 }

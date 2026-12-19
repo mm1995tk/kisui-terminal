@@ -8,6 +8,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core"
+	"github.com/mm1995tk/shijimi-editor/core/cells"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
 )
@@ -70,7 +71,7 @@ func copyButton(title *screen.Title, bw int, icons bool) string {
 	if title.Copied {
 		fg = cAddSign
 	}
-	return bgfg(cTabBarBg, fg).Render(core.Fit(titleCopyLabel(title, icons), bw))
+	return bgfg(cTabBarBg, fg).Render(cells.Fit(titleCopyLabel(title, icons), bw))
 }
 
 // drawTitle draws title as a row of width w. current is whether the pane is
@@ -88,7 +89,7 @@ func drawTitle(title *screen.Title, w int, current, icons bool) string {
 		st = stTabInactive // the pane without the focus
 	}
 	bw := titleCopyWidth(title, w, icons)
-	s := copyButton(title, bw, icons) + fitStyled(st.Render(" "+core.Visible(title.Text)+mark+" "), w-bw, stTabBar) // the path is cut first
+	s := copyButton(title, bw, icons) + fitStyled(st.Render(" "+cells.Visible(title.Text)+mark+" "), w-bw, stTabBar) // the path is cut first
 	if n := ansi.StringWidth(s); n < w {
 		s += stTabBar.Render(strings.Repeat(" ", w-n))
 	}
@@ -110,7 +111,7 @@ func drawStatus(s screen.Status, ov *screen.Overlay, w int) string {
 	}
 	if !s.Tour.IsZero() {
 		// the tour and its stop, also when the bubble is closed (#698)
-		label := " " + core.Visible(tr(s.Tour)) + " "
+		label := " " + cells.Visible(tr(s.Tour)) + " "
 		prefix += bgfg(cPoint, cEditorBg).Bold(true).Render(label)
 		prefixW += ansi.StringWidth(label)
 	}
@@ -119,7 +120,7 @@ func drawStatus(s screen.Status, ov *screen.Overlay, w int) string {
 		leftParts = append(leftParts, tr(s.Restricted))
 	}
 	if s.Branch != "" {
-		leftParts = append(leftParts, "⎇ "+core.Visible(s.Branch))
+		leftParts = append(leftParts, "⎇ "+cells.Visible(s.Branch))
 	}
 	if !s.Pane.IsZero() {
 		leftParts = append(leftParts, tr(s.Pane))
@@ -143,16 +144,16 @@ func drawStatus(s screen.Status, ov *screen.Overlay, w int) string {
 		if len(ov.Items) > 0 {
 			right = "" // the question must not be cut off
 		}
-		left += "   " + core.Visible(tr(ov.Title))
+		left += "   " + cells.Visible(tr(ov.Title))
 	case !s.Msg.IsZero():
 		if s.MsgErr {
 			st = stStatusError
 		}
 		// a message can carry a file name or another program's text
-		left += "   " + core.Visible(tr(s.Msg))
+		left += "   " + cells.Visible(tr(s.Msg))
 	}
 	lw := w - prefixW - ansi.StringWidth(right)
-	return prefix + st.Render(core.Fit(left, lw)+right)
+	return prefix + st.Render(cells.Fit(left, lw)+right)
 }
 
 // modeStyleOf is the lipgloss style of the mode color st.

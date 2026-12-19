@@ -3,6 +3,7 @@ package core
 import (
 	"strings"
 
+	"github.com/mm1995tk/shijimi-editor/core/cells"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
 
@@ -21,12 +22,12 @@ func mdGraphemes(spans []screen.Span) mdText {
 	ends := make([]int, len(spans))
 	for i, sp := range spans {
 		// a control character is drawn as its visible stand-in, so it is measured as one
-		plain.WriteString(Visible(strings.ReplaceAll(sp.Text, "\t", "    ")))
+		plain.WriteString(cells.Visible(strings.ReplaceAll(sp.Text, "\t", "    ")))
 		ends[i] = plain.Len()
 	}
 	var glyphs mdText
 	style, start := 0, 0
-	for ch, width := range displayGraphemes(plain.String()) {
+	for ch, width := range cells.Graphemes(plain.String()) {
 		for start >= ends[style] {
 			style++
 		}
@@ -60,7 +61,7 @@ type mdWrappedLine struct {
 	space bool // a space separates this row from the next one when copied
 }
 
-// wrap wraps the text with wrapUnits: prose (atSpaces) at the line breaks of
+// wrap wraps the text with cells.Wrap: prose (atSpaces) at the line breaks of
 // UAX #14, code at the width, where every space belongs to a row, including
 // each of the four spaces drawn for a tab.
 func (text mdText) wrap(w int, atSpaces bool) []mdWrappedLine {
@@ -69,7 +70,7 @@ func (text mdText) wrap(w int, atSpaces bool) []mdWrappedLine {
 		texts[i], widths[i] = glyph.text, glyph.width
 	}
 	var lines []mdWrappedLine
-	for _, r := range wrapUnits(texts, widths, w, atSpaces) {
+	for _, r := range cells.Wrap(texts, widths, w, atSpaces) {
 		lines = append(lines, mdWrappedLine{text: text[r.Start:r.End], space: r.Next > r.End && r.Next < len(text)})
 	}
 	return lines

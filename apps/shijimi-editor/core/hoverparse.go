@@ -9,6 +9,7 @@ import (
 	"github.com/alecthomas/chroma/v2"
 	"github.com/alecthomas/chroma/v2/lexers"
 
+	"github.com/mm1995tk/shijimi-editor/core/cells"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
 
@@ -81,7 +82,7 @@ func inlineCells(s string, head bool, link string) []HoverCell {
 		case head:
 			st = screen.StyleHoverHead
 		}
-		cs = append(cs, HoverCell{R: VisibleRune(r), St: st, Link: link})
+		cs = append(cs, HoverCell{R: cells.VisibleRune(r), St: st, Link: link})
 	}
 	for i := 0; i < len(s); {
 		r, size := utf8.DecodeRuneInString(s[i:])
@@ -135,7 +136,7 @@ func codeCells(lang string, lines []string, highlight bool) [][]HoverCell {
 	out := make([][]HoverCell, len(lines))
 	for i, l := range lines {
 		for _, r := range l {
-			out[i] = append(out[i], HoverCell{R: VisibleRune(r)})
+			out[i] = append(out[i], HoverCell{R: cells.VisibleRune(r)})
 		}
 	}
 	var lx chroma.Lexer
@@ -291,7 +292,7 @@ func HoverSectionText(text string, diags []HoverDiag, i int) string {
 func plainCells(s, link string) []HoverCell {
 	var cs []HoverCell
 	for _, r := range s {
-		cs = append(cs, HoverCell{R: VisibleRune(r), Link: link})
+		cs = append(cs, HoverCell{R: cells.VisibleRune(r), Link: link})
 	}
 	return cs
 }
