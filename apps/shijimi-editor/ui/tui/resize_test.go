@@ -25,7 +25,7 @@ func press(a *App, key string) {
 
 func TestResizeKeys(t *testing.T) {
 	a := resizeApp(t)
-	a.showTerm = true
+	a.areas.showTerm = true
 	side, panel := a.layout().sideW, a.layout().panelH
 
 	a.StartResize()
@@ -38,7 +38,7 @@ func TestResizeKeys(t *testing.T) {
 
 	// keys do not leak to the editor while resizing, and Esc leaves the mode
 	a.core.HandleKey(input.Key{Code: KeyEsc})
-	if a.resizeMode {
+	if a.areas.resizeMode {
 		t.Fatal("still in resize mode")
 	}
 
@@ -58,7 +58,7 @@ func TestResizeKeys(t *testing.T) {
 
 func TestResizeClamp(t *testing.T) {
 	a := resizeApp(t)
-	a.showTerm = true
+	a.areas.showTerm = true
 	a.StartResize()
 	for range 200 {
 		a.core.HandleKey(input.Key{Code: KeyLeft})
@@ -106,7 +106,7 @@ func TestResizePreviewRatio(t *testing.T) {
 
 func TestResizeMouseDrag(t *testing.T) {
 	a := resizeApp(t)
-	a.showTerm = true
+	a.areas.showTerm = true
 	l := a.layout()
 	mouse := func(act input.MouseAction, x, y int) {
 		a.HandleMouse(a.locate(x, y, input.Mouse{Action: act, Button: input.MouseLeft}))
@@ -115,7 +115,7 @@ func TestResizeMouseDrag(t *testing.T) {
 	mouse(input.MousePress, l.sideW, 5)
 	mouse(input.MouseMotion, 40, 5)
 	mouse(input.MouseRelease, 40, 5)
-	if a.layout().sideW != 40 || a.resizing != input.ResizeNone {
+	if a.layout().sideW != 40 || a.areas.resizing != input.ResizeNone {
 		t.Fatalf("side drag: %d", a.layout().sideW)
 	}
 
@@ -129,7 +129,7 @@ func TestResizeMouseDrag(t *testing.T) {
 
 func TestResizeWithCompletionOpen(t *testing.T) {
 	a := resizeApp(t)
-	a.showTerm = true
+	a.areas.showTerm = true
 	a.core.Comp = &core.CompletionPopup{}
 	panel := a.layout().panelH
 	a.StartResize()
@@ -141,9 +141,9 @@ func TestResizeWithCompletionOpen(t *testing.T) {
 
 func TestResizeLostRelease(t *testing.T) {
 	a := resizeApp(t)
-	a.resizing = input.ResizeSide
+	a.areas.resizing = input.ResizeSide
 	a.HandleMouse(a.locate(60, 5, input.Mouse{Action: input.MousePress, Button: input.MouseLeft}))
-	if a.resizing != input.ResizeNone {
+	if a.areas.resizing != input.ResizeNone {
 		t.Fatal("stale drag state kept")
 	}
 }
@@ -156,7 +156,7 @@ func TestDiffSplitResize(t *testing.T) {
 		t.Fatalf("default %d", got)
 	}
 
-	a.resizing = input.ResizeDiff
+	a.areas.resizing = input.ResizeDiff
 	a.dragResize(l, l.rightX+30, l.editY)
 	if got := a.diffLeftWidth(w); got < 29 || got > 30 {
 		t.Fatalf("drag to 30: %d", got)
@@ -171,7 +171,7 @@ func TestDiffSplitResize(t *testing.T) {
 		t.Fatalf("right min: left %d of %d", got, w)
 	}
 
-	a.resizing = input.ResizeNone
+	a.areas.resizing = input.ResizeNone
 	a.StartResize()
 	press(a, "=")
 	if got := a.diffLeftWidth(w); got != (w-1)/2 {
@@ -182,7 +182,7 @@ func TestDiffSplitResize(t *testing.T) {
 func TestResizeKeysFollowFocus(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	a.core.Gd.Split = true
-	a.showTerm = true
+	a.areas.showTerm = true
 	if a.render(); !a.core.SplitShown() || a.core.DiffFile(a.core.CurText()) == nil {
 		t.Skip("split is not shown")
 	}
@@ -274,7 +274,7 @@ func TestResizeKeysEditorBorders(t *testing.T) {
 	}
 
 	// the Markdown preview: its left edge
-	a.core.CurText().Preview = core.PreviewSplit
+	a.core.CurText().Md.Mode = core.PreviewSplit
 	l := a.layout()
 	edit := a.editW(a.core.CurText(), l)
 	press(a, "l")
@@ -287,7 +287,7 @@ func TestResizeKeysEditorBorders(t *testing.T) {
 // in the accent color, and only then.
 func TestResizeBorderLit(t *testing.T) {
 	a := resizeApp(t)
-	a.showTerm = true
+	a.areas.showTerm = true
 	a.fit()
 	sideLit, termLit := stSeparatorLit.Render("│"), stPanelBordLit.Render(strings.Repeat("─", a.layout().fullW))
 	frame := func() string { s, _ := a.renderFrame(); return s }
@@ -310,11 +310,11 @@ func TestResizeBorderLit(t *testing.T) {
 	}
 
 	// a border dragged with the mouse is lit too
-	a.resizing = input.ResizeSide
+	a.areas.resizing = input.ResizeSide
 	if f := frame(); !strings.Contains(f, sideLit) {
 		t.Fatal("the dragged border is not lit")
 	}
-	a.resizing = input.ResizeNone
+	a.areas.resizing = input.ResizeNone
 }
 
 // The border between the two sides of a diff is dragged from the first row of

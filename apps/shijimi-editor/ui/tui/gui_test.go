@@ -59,7 +59,7 @@ func TestGUIPaneToggle(t *testing.T) {
 	ctrlBacktick := input.Key{Code: '`', Mod: input.ModCtrl}
 	a.core.Focus = core.FocusEditor
 	a.Update(ctrlBacktick)
-	if a.showTerm || a.term.cur() != nil || a.mux.b == nil || a.mux.b.name() != "gui" {
+	if a.areas.showTerm || a.term.cur() != nil || a.mux.b == nil || a.mux.b.name() != "gui" {
 		t.Fatalf("the GUI pane expected: %v", f.ops)
 	}
 	if f.count("split") != 1 || a.mux.id != "t9" || !a.mux.visible {
@@ -114,12 +114,12 @@ func TestGUIPaneAfterLayoutClearsReason(t *testing.T) {
 		a := newTestApp(t, "hello")
 		tuicfg.Of(a.core.Cfg).Experimental.Multiplexer = true
 		tuicfg.Of(a.core.Cfg).Terminal.Multiplexer = s
-		if a.muxOn() || (a.core.Msg.Key != "mux.unavailable" && a.core.Msg.Key != "mux.unsupported") {
-			t.Fatalf("%s: expected a reason before the primary is announced: %v", s, a.core.Msg)
+		if a.muxOn() || (a.core.Status.Msg.Key != "mux.unavailable" && a.core.Status.Msg.Key != "mux.unsupported") {
+			t.Fatalf("%s: expected a reason before the primary is announced: %v", s, a.core.Status.Msg)
 		}
 		a.SetGUIPane((&fakeGUI{}).do)
-		if !a.muxOn() || a.mux.b.name() != "gui" || a.core.Msg.Key != "" {
-			t.Fatalf("%s: the GUI with no stale reason expected: %v", s, a.core.Msg)
+		if !a.muxOn() || a.mux.b.name() != "gui" || a.core.Status.Msg.Key != "" {
+			t.Fatalf("%s: the GUI with no stale reason expected: %v", s, a.core.Status.Msg)
 		}
 	}
 }
@@ -143,8 +143,8 @@ func TestGUIPaneSettings(t *testing.T) {
 	if a.muxOn() {
 		t.Fatal("none uses the built-in terminal")
 	}
-	if a.core.Msg.Key != "mux.guioff.none" {
-		t.Fatalf("no reason on the status line: %v", a.core.Msg)
+	if a.core.Status.Msg.Key != "mux.guioff.none" {
+		t.Fatalf("no reason on the status line: %v", a.core.Status.Msg)
 	}
 	for _, s := range []string{"tmux", "herdr", "zellij", "cmux"} {
 		a, _ = guiApp(t, s)
@@ -159,11 +159,11 @@ func TestGUIPaneSettings(t *testing.T) {
 func TestGUIPaneExperimentalOff(t *testing.T) {
 	a, _ := guiApp(t, "auto")
 	tuicfg.Of(a.core.Cfg).Experimental.Multiplexer = false
-	if a.muxOn() || a.core.Msg.Key != "mux.guioff.experimental" {
-		t.Fatalf("expected a reason: %v", a.core.Msg)
+	if a.muxOn() || a.core.Status.Msg.Key != "mux.guioff.experimental" {
+		t.Fatalf("expected a reason: %v", a.core.Status.Msg)
 	}
-	a.core.Msg = msg.Msg{}
-	if a.muxOn() || a.core.Msg.Key != "" {
+	a.core.Status.Msg = msg.Msg{}
+	if a.muxOn() || a.core.Status.Msg.Key != "" {
 		t.Fatal("told again")
 	}
 }
@@ -203,8 +203,8 @@ func TestGUIOpenMedia(t *testing.T) {
 		t.Fatalf("request: %+v", got)
 	}
 	fail = errors.New("too many panes")
-	if a.core.OpenFile(mp4) || !a.core.MsgErr {
-		t.Fatalf("a refusal is an error on the status line: %q", a.core.Msg)
+	if a.core.OpenFile(mp4) || !a.core.Status.Err {
+		t.Fatalf("a refusal is an error on the status line: %q", a.core.Status.Msg)
 	}
 	fail = nil
 	got = nil
@@ -240,13 +240,13 @@ func TestGUIOpenURL(t *testing.T) {
 
 	a.OpenURL("http://localhost:3000/x")
 	runLater(a)
-	if len(got) != 1 || got[0].Op != "open" || got[0].Kind != "browser" || got[0].URL != "http://localhost:3000/x" || a.core.MsgErr {
-		t.Fatalf("request: %+v err %v %q", got, a.core.MsgErr, a.core.Msg)
+	if len(got) != 1 || got[0].Op != "open" || got[0].Kind != "browser" || got[0].URL != "http://localhost:3000/x" || a.core.Status.Err {
+		t.Fatalf("request: %+v err %v %q", got, a.core.Status.Err, a.core.Status.Msg)
 	}
 	fail = errors.New("too many panes")
 	a.OpenURL("https://example.com")
 	runLater(a)
-	if !a.core.MsgErr {
-		t.Fatalf("a refusal is an error on the status line: %q", a.core.Msg)
+	if !a.core.Status.Err {
+		t.Fatalf("a refusal is an error on the status line: %q", a.core.Status.Msg)
 	}
 }

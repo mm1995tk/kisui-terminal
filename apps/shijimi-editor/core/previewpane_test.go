@@ -13,7 +13,7 @@ func TestPreviewPaneMarginAndScrollLimits(t *testing.T) {
 		t.Run(fmt.Sprintf("source_rows_%d", strings.Count(src, "\n")+1), func(t *testing.T) {
 			a := newCoreWithText(t, src)
 			tb := a.CurText()
-			tb.Preview = PreviewSplit
+			tb.Md.Mode = PreviewSplit
 			tb.Buf.Cur.Row = 0
 			// Reuse the tab across shrinking and growing viewports.
 			for _, size := range [][2]int{{30, 8}, {12, 4}, {30, 3}, {12, 2}, {30, 1}, {12, 0}, {30, -1}, {12, 40}, {30, 8}} {
@@ -50,7 +50,7 @@ func TestPreviewPaneMarginAndScrollLimits(t *testing.T) {
 					t.Fatalf("%dx%d: cursor follow stopped at %d, want %d", w, h, p.Preview.Top, wantTop)
 				}
 				tb.Buf.Cur.Row = 0
-				tb.PrevTop = 0
+				tb.Md.Top = 0
 				a.BuildPreviewPane(tb, w, h)
 			}
 		})
@@ -60,10 +60,10 @@ func TestPreviewPaneMarginAndScrollLimits(t *testing.T) {
 func TestPreviewOneRowViewportCanReadEveryRow(t *testing.T) {
 	a := newCoreWithText(t, "```\none\ntwo\nthree\n```\n")
 	tb := a.CurText()
-	tb.Preview = PreviewFull
+	tb.Md.Mode = PreviewFull
 	tb.Buf.Cur.Row = 0
 	for _, h := range []int{1, 2, 3} {
-		tb.PrevTop = 0
+		tb.Md.Top = 0
 		p := a.BuildPreviewPane(tb, 20, h)
 		for row := range p.Preview.Rows {
 			p = a.BuildPreviewPane(tb, 20, h)
@@ -88,11 +88,11 @@ func TestShowPreviewOpensBesideMarkdownOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 	c.ShowPreview()
-	if got := c.CurText().Preview; got != PreviewSplit {
+	if got := c.CurText().Md.Mode; got != PreviewSplit {
 		t.Errorf("markdown: preview = %v, want split", got)
 	}
 	c.ShowPreview() // a second call does not cycle on to the full preview
-	if got := c.CurText().Preview; got != PreviewSplit {
+	if got := c.CurText().Md.Mode; got != PreviewSplit {
 		t.Errorf("markdown, second call: preview = %v, want split", got)
 	}
 	c, err = newSingleCore(txt)
@@ -100,10 +100,10 @@ func TestShowPreviewOpensBesideMarkdownOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 	c.ShowPreview()
-	if got := c.CurText().Preview; got != PreviewOff {
+	if got := c.CurText().Md.Mode; got != PreviewOff {
 		t.Errorf("not markdown: preview = %v, want off", got)
 	}
-	if !c.Msg.IsZero() {
-		t.Errorf("not markdown: a message was shown: %v", c.Msg)
+	if !c.Status.Msg.IsZero() {
+		t.Errorf("not markdown: a message was shown: %v", c.Status.Msg)
 	}
 }

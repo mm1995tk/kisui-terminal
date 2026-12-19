@@ -63,7 +63,7 @@ func (a *Core) tourShow(i int) (msg.Msg, []Effect) {
 	if m, effs := a.pointAt(p, 0); !m.IsZero() {
 		return m, effs
 	}
-	tr.At, tr.seq = i, a.pointSeq
+	tr.At, tr.seq = i, a.point.seq
 	return msg.Msg{}, nil
 }
 
@@ -104,8 +104,8 @@ func (a *Core) endTour() {
 	if a.Tour == nil {
 		return
 	}
-	if a.Point != nil && a.pointSeq == a.Tour.seq {
-		a.Point = nil
+	if a.point.cur != nil && a.point.seq == a.Tour.seq {
+		a.point.cur = nil
 	}
 	a.Tour = nil
 }
@@ -115,7 +115,7 @@ func (a *Core) endTour() {
 // begun and the find bar closed.
 func (a *Core) tourHasKeys() bool {
 	return a.Tour != nil && a.Focus == FocusEditor && a.CurText() != nil &&
-		a.Mode == ModeNormal && a.Pending == "" && a.count == 0 && !a.FindOpen
+		a.Helix.Mode == ModeNormal && a.Helix.Pending == "" && a.Helix.count == 0 && !a.Find.Open
 }
 
 // TourStatus is what the status line shows of the tour ("TOUR 2/5"), or

@@ -52,7 +52,7 @@ func (a *App) editAreaW(t *core.Tab, l layout) int {
 	if a.core.DiffFile(t) != nil {
 		return a.dvGeom(l).RightW
 	}
-	switch t.Preview {
+	switch t.Md.Mode {
 	case core.PreviewSplit:
 		return a.editorWidth(l.rightW)
 	case core.PreviewFull:
@@ -67,10 +67,10 @@ func (a *App) editAreaW(t *core.Tab, l layout) int {
 // all of the area for a full preview, what the editor leaves beside it
 // otherwise, and 0 when none is shown (off, or the diff view in its place).
 func (a *App) previewAreaW(t *core.Tab, l layout) int {
-	if t.Preview == core.PreviewOff || a.core.DiffFile(t) != nil {
+	if t.Md.Mode == core.PreviewOff || a.core.DiffFile(t) != nil {
 		return 0
 	}
-	if t.Preview == core.PreviewFull {
+	if t.Md.Mode == core.PreviewFull {
 		return l.rightW
 	}
 	return l.rightW - a.editAreaW(t, l) - 1
@@ -83,7 +83,7 @@ func (a *App) previewW(t *core.Tab, l layout) int {
 }
 
 func (a *App) renderText(t *core.Tab, l layout, focused bool) []string {
-	if t.Preview == core.PreviewFull {
+	if t.Md.Mode == core.PreviewFull {
 		return a.previewLines(t, a.previewAreaW(t, l), l.editH)
 	}
 	ew := a.editW(t, l)
@@ -95,7 +95,7 @@ func (a *App) renderText(t *core.Tab, l layout, focused bool) []string {
 			edit[i] += bar[i]
 		}
 	}
-	if t.Preview == core.PreviewOff {
+	if t.Md.Mode == core.PreviewOff {
 		return edit
 	}
 	prev := a.previewLines(t, a.previewAreaW(t, l), l.editH)
@@ -132,7 +132,7 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 		right = append(right, mine...)
 	}
 	t := a.core.Cur()
-	if a.showTerm {
+	if a.areas.showTerm {
 		panel := a.term.render(l.fullW, l.panelH, a.core.FocusIn(core.FocusTerminal))
 		if len(panel) > 0 && a.borderLit(l, input.ResizeTerm) {
 			panel[0] = stPanelBordLit.Render(strings.Repeat("─", l.fullW))
@@ -232,7 +232,7 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 	}
 	rows = a.renderKeyHelp(rows, l)
 
-	if a.core.TrustAsk != nil {
+	if a.core.Trust.Ask != nil {
 		tw := min(72, a.w)
 		box := drawTrust(a.core.TrustOverlay(), tw, len(rows))
 		rows = cells.Overlay(rows, box, (a.w-tw)/2, max(0, min(3, len(rows)-len(box))))
@@ -395,7 +395,7 @@ func (a *App) fit() {
 	}
 	a.core.FitPalette()
 	a.core.FitContext(a.h)
-	if a.showTerm {
+	if a.areas.showTerm {
 		a.term.fit(l.fullW, l.panelH)
 	}
 	a.core.FitFields(findInputCells(l.rightW), a.w)

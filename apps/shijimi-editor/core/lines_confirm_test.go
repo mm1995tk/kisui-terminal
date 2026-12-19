@@ -21,7 +21,7 @@ func TestConfirmOverlay(t *testing.T) {
 		t.Error("the question is not a message")
 	}
 	a.Confirm = nil
-	a.confirmQuit, a.Msg = true, msg.S("unsaved")
+	a.closing.quit, a.Status.Msg = true, msg.S("unsaved")
 	ov = a.ConfirmOverlay()
 	if ov == nil || len(ov.Items) != 0 || tt(ov.Title) != "unsaved" {
 		t.Fatalf("overlay = %+v", ov)

@@ -211,12 +211,12 @@ func (a *Core) tsgoResolved(r lsp.Resolved) {
 		// version is the one sent with didOpen
 		a.syncTab(t)
 		root := t.Lang.FindRoot(t.Buf.Path, a.Lsp.root)
-		for i, s := range t.servers {
+		for i, s := range t.lspOn.servers {
 			if s.wait == slotReady {
 				continue
 			}
 			name := a.Lsp.fill(s.wait)
-			t.servers[i] = serverSlot{name: name}
+			t.lspOn.servers[i] = serverSlot{name: name}
 			c, err := a.Lsp.clientFor(name, root)
 			if err != nil {
 				a.Fail(err)
@@ -230,7 +230,7 @@ func (a *Core) tsgoResolved(r lsp.Resolved) {
 
 // waitsForServer reports whether one of t's server slots is still waiting.
 func (t *Tab) waitsForServer() bool {
-	for _, s := range t.servers {
+	for _, s := range t.lspOn.servers {
 		if s.wait != slotReady {
 			return true
 		}

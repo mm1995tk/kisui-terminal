@@ -8,7 +8,6 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/ctl"
 	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/caret"
 )
@@ -26,28 +25,15 @@ type App struct {
 	term        *terminal
 	hsel        hoverSel // the mouse selection in the hover popup
 	hview       hoverViewCache
-	toast       copiedToast // the "Copied" notice (toast.go)
-	mux         muxPane     // the multiplexer pane that replaces term inside a multiplexer
-	showSide    bool
-	showTerm    bool
-	sideWPref   int
-	panelHPref  int
-	previewPct  int
-	diffLeftPct int // base pane share of a split diff; 0 = half
-	explorerPct int // file tree share of the diff mode sidebar; 0 = 7/10
-	resizeMode  bool
-	resizing    input.ResizeTarget // border being dragged with the mouse
-	capture     input.Region       // the region a held pointer button is captured by (see locate)
-	lastClick   click              // the previous left press (see clicks in inputtea.go)
-	dragButton  bool               // the terminal has said which button a drag holds (see locate)
-	wheelAxis   wheelLock          // the axis the current wheel gesture is locked to (see wheellock.go)
-	askReleases bool               // key releases were asked for in the last View
-	quitting    bool               // tea.Quit was returned (see exit)
-	later       []tea.Cmd          // work the core asked for through the Port, started by the next effectCmd
+	toast       copiedToast  // the "Copied" notice (toast.go)
+	mux         muxPane      // the multiplexer pane that replaces term inside a multiplexer
+	areas       areaSizes    // which areas are shown and the sizes the user picked (resize.go)
+	ptr         pointerState // what the pointer is doing (inputtea.go)
+	askReleases bool         // key releases were asked for in the last View
+	quitting    bool         // tea.Quit was returned (see exit)
+	later       []tea.Cmd    // work the core asked for through the Port, started by the next effectCmd
 
-	fileReport   func(ctl.PrimaryFile) // SetFileReporter
-	reportedFile ctl.PrimaryFile       // what fileReport was last called with
-	reported     bool                  // fileReport has been called
+	report fileReport // the file the primary shj reports to kisui-terminal (SetFileReporter)
 }
 
 // New creates the app rooted at dir, optionally opening file. A mistake in a
@@ -69,7 +55,7 @@ func NewSingle(file string, b core.Build) (*App, error) {
 // start is what New and NewSingle share: the App whose terminal starts in dir,
 // around the core newCore makes with the App as its Port.
 func start(dir string, showSide bool, newCore func(*App) (*core.Core, error)) (*App, error) {
-	a := &App{term: newTerminal(dir), showSide: showSide}
+	a := &App{term: newTerminal(dir), areas: areaSizes{showSide: showSide, showTerm: false, sideW: 0, panelH: 0, previewPct: 0, diffLeftPct: 0, explorerPct: 0, resizeMode: false, resizing: input.ResizeNone}}
 	c, err := newCore(a)
 	if err != nil {
 		return nil, err

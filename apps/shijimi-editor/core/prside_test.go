@@ -163,7 +163,7 @@ func TestSuggestFromTheShownHead(t *testing.T) {
 	shown.Buf.Cur = buffer.Pos{Row: 9}
 	a.ReviewKey("c")
 	if a.Composer == nil {
-		t.Fatalf("no comment editor: %q", tt(a.Msg))
+		t.Fatalf("no comment editor: %q", tt(a.Status.Msg))
 	}
 	if got := a.Composer.orig; !slices.Equal(got, []string{"changed"}) {
 		t.Errorf("a new comment on line 10 of HEAD starts from %q", got)

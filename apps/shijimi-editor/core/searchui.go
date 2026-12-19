@@ -307,7 +307,7 @@ func (a *Core) searchOpenHit() []Effect {
 		t.Buf.GotoLine(h.Row + 1)
 		t.Buf.Cur.Col = min(h.Spans[0][0], len(t.Buf.Lines[t.Buf.Cur.Row]))
 		if !regex {
-			a.lastSearch = q
+			a.Helix.lastSearch = q
 		}
 	}
 	a.Follow = true
@@ -404,7 +404,7 @@ func (a *Core) replaceHits(hits []*search.Hit) bool {
 	}
 	done2 := msg.T("search.replaced", done, changed)
 	if stale > 0 {
-		a.Msg, a.MsgErr = msg.T("search.skipped", done2, stale), true
+		a.Status.Msg, a.Status.Err = msg.T("search.skipped", done2, stale), true
 		return true
 	}
 	a.InfoText(done2)

@@ -50,8 +50,8 @@ func (a *Core) WheelEditor(wheel int) {
 // WheelPreview scrolls the Markdown preview of the current tab by wheel rows
 // of the rendered document, and leaves the cursor where it is.
 func (a *Core) WheelPreview(wheel int) {
-	if t := a.Cur(); t != nil && t.Kind == TabText && t.Preview != PreviewOff {
-		t.PrevTop = max(0, t.PrevTop+wheel) // BuildPreviewPane clamps it to the end
+	if t := a.Cur(); t != nil && t.Kind == TabText && t.Md.Mode != PreviewOff {
+		t.Md.Top = max(0, t.Md.Top+wheel) // BuildPreviewPane clamps it to the end
 	}
 }
 
@@ -89,25 +89,25 @@ func (a *Core) ClickSide(sy int, double bool) []Effect {
 
 // HoverByPointer reports whether the open hover popup was opened by the
 // pointer (it hangs from the character under it, not from the cursor).
-func (a *Core) HoverByPointer() bool { return a.HoverAt != nil }
+func (a *Core) HoverByPointer() bool { return a.Hover.At != nil }
 
 // staleMouseHover drops a mouse hover that is pending: the reply or the
 // timer of the word the pointer rested on is for a place that is gone, and
 // the word is forgotten so that resting on it again asks anew.
 func (a *Core) staleMouseHover() {
-	a.HoverSeq++
-	a.HoverWord = WordSpan{}
+	a.Hover.Seq++
+	a.Hover.Word = WordSpan{}
 }
 
 // CloseHover closes the hover popup.
-func (a *Core) CloseHover() { a.HoverText, a.HoverAt = "", nil }
+func (a *Core) CloseHover() { a.Hover.Text, a.Hover.At = "", nil }
 
 // PointerMoved ends the pointer's hover: a pending one is stale, the word it
 // belonged to and the cell it rested on are forgotten, and an open popup closes.
 func (a *Core) PointerMoved() {
 	a.staleMouseHover()
-	a.HoverCell = ScreenPt{-1, -1}
-	a.hoverPosOK = false
+	a.Hover.Cell = ScreenPt{-1, -1}
+	a.Hover.posOK = false
 	a.CloseHover()
 }
 
@@ -132,10 +132,10 @@ func (a *Core) PointerCard() bool { return a.Card != nil && a.Card.ByPointer }
 // RestedOn reports whether the pointer rested on the cell pt last time, and
 // remembers pt as the cell it rests on.
 func (a *Core) RestedOn(pt ScreenPt) bool {
-	if pt == a.HoverCell {
+	if pt == a.Hover.Cell {
 		return true
 	}
-	a.HoverCell = pt
+	a.Hover.Cell = pt
 	return false
 }
 
@@ -145,25 +145,25 @@ func (a *Core) RestedOn(pt ScreenPt) bool {
 // starts the dwell timer for the word, or leaves a popup that the pointer is
 // reading or whose word it is still on.
 func (a *Core) PointerRests(pos buffer.Pos, word WordSpan, ok, inBox bool) []Effect {
-	a.hoverPos, a.hoverPosOK = pos, ok
-	if a.HoverText != "" && inBox {
+	a.Hover.pos, a.Hover.posOK = pos, ok
+	if a.Hover.Text != "" && inBox {
 		return nil // reading it (the wheel scrolls it); whatever hides below is not asked about
 	}
-	if a.HoverText != "" && a.HoverAt != nil {
+	if a.Hover.Text != "" && a.Hover.At != nil {
 		// A pointer popup also stays while the pointer is on the word it describes.
-		if ok && word == a.HoverWord {
+		if ok && word == a.Hover.Word {
 			return nil
 		}
 		a.CloseHover()
-	} else if ok && word == a.HoverWord {
+	} else if ok && word == a.Hover.Word {
 		return nil // the timer for this word is already running
 	}
 	a.staleMouseHover()
 	if !ok {
 		return nil
 	}
-	a.HoverWord = word
-	seq := a.HoverSeq
+	a.Hover.Word = word
+	seq := a.Hover.Seq
 	return []Effect{StartTimer{After: hoverDelay, Fire: HoverDwell{seq}}}
 }
 
@@ -186,14 +186,14 @@ func (a *Core) SearchClick(x, y int) {
 // ScrollHover scrolls the hover popup by d rows. How far it can go depends on
 // the popup's size on the UI's screen, so the UI keeps the scroll inside the
 // rows (SetHoverTop) when it fits the popup.
-func (a *Core) ScrollHover(d int) { a.HoverScroll = max(0, a.HoverScroll+d) }
+func (a *Core) ScrollHover(d int) { a.Hover.Scroll = max(0, a.Hover.Scroll+d) }
 
 // HoverCellWord is the character under the cell the pointer last rested on
 // and the word it belongs to. ok is false when the pointer is not on text.
 func (a *Core) HoverCellWord() (buffer.Pos, WordSpan, bool) {
 	t := a.CurText()
-	pos := a.hoverPos
-	if t == nil || !a.hoverPosOK || pos.Row < 0 || pos.Row >= len(t.Buf.Lines) || pos.Col < 0 || pos.Col >= len(t.Buf.Lines[pos.Row]) {
+	pos := a.Hover.pos
+	if t == nil || !a.Hover.posOK || pos.Row < 0 || pos.Row >= len(t.Buf.Lines) || pos.Col < 0 || pos.Col >= len(t.Buf.Lines[pos.Row]) {
 		return buffer.Pos{}, WordSpan{}, false
 	}
 	s, e := buffer.WordRange(t.Buf.Lines[pos.Row], pos.Col)

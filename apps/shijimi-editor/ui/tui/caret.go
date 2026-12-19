@@ -77,7 +77,7 @@ func (a *App) caretPos(l layout) (x, y int, ok bool) {
 		return (a.w-pw)/2 + a.core.PaletteCaretCols(), 2, true
 	case a.core.FindShown():
 		return l.rightX + a.core.FindCaretCols(), l.editY - 1, true
-	case a.core.FocusIs(core.FocusTerminal) && a.showTerm:
+	case a.core.FocusIs(core.FocusTerminal) && a.areas.showTerm:
 		tab := a.term.cur()
 		if tab == nil {
 			return 0, 0, false

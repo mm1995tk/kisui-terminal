@@ -30,8 +30,8 @@ func TestTerminalOSC52Copies(t *testing.T) {
 	if a.toast.on {
 		t.Fatal("a copy by a program (OSC 52) is not a selection: no Copied notice")
 	}
-	if a.core.MsgErr || !strings.Contains(tr(a.core.Msg), "3 文字") {
-		t.Fatalf("msg = %q (err=%v), want a notice with 3 文字", a.core.Msg, a.core.MsgErr)
+	if a.core.Status.Err || !strings.Contains(tr(a.core.Status.Msg), "3 文字") {
+		t.Fatalf("msg = %q (err=%v), want a notice with 3 文字", a.core.Status.Msg, a.core.Status.Err)
 	}
 }
 
@@ -41,14 +41,14 @@ func TestTerminalOSC52TooLarge(t *testing.T) {
 	tab := addTermTab(a)
 	tab.vt.Write([]byte("\x1b]52;c;" + strings.Repeat("A", 3<<20) + "\x07"))
 	a.Update(termOutputMsg{ID: tab.id})
-	if a.core.Clipboard != "keep" || !a.core.MsgErr {
-		t.Fatalf("clipboard = %q msg = %q (err=%v); want unchanged and an error", a.core.Clipboard, a.core.Msg, a.core.MsgErr)
+	if a.core.Clipboard != "keep" || !a.core.Status.Err {
+		t.Fatalf("clipboard = %q msg = %q (err=%v); want unchanged and an error", a.core.Clipboard, a.core.Status.Msg, a.core.Status.Err)
 	}
 }
 
 func TestTerminalDragSelectCopies(t *testing.T) {
 	a := newTestApp(t, "x\n")
-	a.showTerm = true
+	a.areas.showTerm = true
 	tab := addTermTab(a)
 	a.View() // sizes the tab to the panel
 	tab.vt.Write([]byte("hello world\r\n日本語です"))
@@ -64,8 +64,8 @@ func TestTerminalDragSelectCopies(t *testing.T) {
 	if !a.toast.on {
 		t.Fatal("no Copied notice")
 	}
-	if a.core.Focus != core.FocusTerminal || !strings.Contains(tr(a.core.Msg), "8 文字") {
-		t.Fatalf("focus = %v msg = %q", a.core.Focus, a.core.Msg)
+	if a.core.Focus != core.FocusTerminal || !strings.Contains(tr(a.core.Status.Msg), "8 文字") {
+		t.Fatalf("focus = %v msg = %q", a.core.Focus, a.core.Status.Msg)
 	}
 	if !a.term.sel.on {
 		t.Fatal("selection should stay drawn after the release")
@@ -78,7 +78,7 @@ func TestTerminalDragSelectCopies(t *testing.T) {
 
 func TestTerminalClickDoesNotCopy(t *testing.T) {
 	a := newTestApp(t, "x\n")
-	a.showTerm = true
+	a.areas.showTerm = true
 	tab := addTermTab(a)
 	a.View()
 	tab.vt.Write([]byte("hello"))
@@ -93,7 +93,7 @@ func TestTerminalClickDoesNotCopy(t *testing.T) {
 
 func TestTerminalShiftDragSelectsInMouseProgram(t *testing.T) {
 	a := newTestApp(t, "x\n")
-	a.showTerm = true
+	a.areas.showTerm = true
 	tab := addTermTab(a)
 	a.View()
 	tab.vt.Write([]byte("\x1b[?1002h\x1b[?1006habc"))

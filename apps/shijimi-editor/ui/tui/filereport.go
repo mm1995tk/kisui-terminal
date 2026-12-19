@@ -6,6 +6,13 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/ctl"
 )
 
+// fileReport is the file the primary shj reports to kisui-terminal.
+type fileReport struct {
+	to   func(ctl.PrimaryFile) // SetFileReporter
+	last ctl.PrimaryFile       // what to was last called with
+	done bool                  // to has been called
+}
+
 // SetFileReporter sets what is told the state of this shj: the file of the
 // focused tab (the absolute path of a text or an image, also while a diff or a
 // preview of it is shown, or "" when there is no tab) and, when the GUI shows
@@ -14,15 +21,15 @@ import (
 // tree lights the row of the file and its sidebar lists the changes (the shj in
 // the primary terminal of a GUI workspace reports it to kisui serve).
 func (a *App) SetFileReporter(f func(ctl.PrimaryFile)) {
-	a.fileReport = f
-	a.reportedFile, a.reported = ctl.PrimaryFile{}, false
+	a.report.to = f
+	a.report.last, a.report.done = ctl.PrimaryFile{}, false
 }
 
 // reportFile tells the reporter the state when it is not the one it was last
 // told. While the changes are loading it waits, so that the GUI does not
 // show an empty list for a moment.
 func (a *App) reportFile() {
-	if a.fileReport == nil {
+	if a.report.to == nil {
 		return
 	}
 	pf := ctl.PrimaryFile{}
@@ -34,13 +41,13 @@ func (a *App) reportFile() {
 		return
 	}
 	pf.Diff = d
-	pf.Restricted = a.core.Restricted
+	pf.Restricted = a.core.Trust.Restricted
 	if a.core.Explorer != nil {
 		pf.Git = a.core.Explorer.GitReport()
 	}
-	if a.reported && reflect.DeepEqual(pf, a.reportedFile) {
+	if a.report.done && reflect.DeepEqual(pf, a.report.last) {
 		return
 	}
-	a.reported, a.reportedFile = true, pf
-	a.fileReport(pf)
+	a.report.done, a.report.last = true, pf
+	a.report.to(pf)
 }

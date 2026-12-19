@@ -9,6 +9,12 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
 
+// sigHelp is the signature help popup and the count that tells a stale reply.
+type sigHelp struct {
+	popup *SignaturePopup
+	seq   int // bumped on every request and close; stale replies are dropped
+}
+
 // SignaturePopup shows the parameters of the call the cursor is in, just above
 // the cursor. It lives while the cursor stays on the row it was opened on.
 type SignaturePopup struct {
@@ -32,8 +38,8 @@ func (a *Core) signatureHelp(manual bool) []Effect {
 	if t == nil {
 		return nil
 	}
-	pos, seq := t.Buf.Cur, a.sigSeq+1
-	a.sigSeq = seq
+	pos, seq := t.Buf.Cur, a.sig.seq+1
+	a.sig.seq = seq
 	lp := lspPos(t.Buf, pos)
 	req := func(ctx context.Context, c *lsp.Client, t *Tab) Event {
 		h, err := c.SignatureHelp(ctx, t.Buf.Path, lp)
@@ -58,17 +64,17 @@ func (a *Core) signatureHelp(manual bool) []Effect {
 
 func (a *Core) showSignature(m signatureMsg) {
 	t := a.CurText()
-	if t == nil || t != m.tab || m.seq != a.sigSeq || t.Buf.Cur.Row != m.pos.Row || a.Mode != ModeInsert && !m.manual {
+	if t == nil || t != m.tab || m.seq != a.sig.seq || t.Buf.Cur.Row != m.pos.Row || a.Helix.Mode != ModeInsert && !m.manual {
 		return
 	}
 	if m.help == nil {
-		a.sig = nil
+		a.sig.popup = nil
 		if m.manual {
 			a.InfoText(msg.T("sig.none"))
 		}
 		return
 	}
-	a.sig = &SignaturePopup{tab: t, row: m.pos.Row, Help: m.help}
+	a.sig.popup = &SignaturePopup{tab: t, row: m.pos.Row, Help: m.help}
 }
 
 // signatureTyped keeps the popup in step with a typed rune: ")" closes it, a
@@ -113,11 +119,11 @@ func (s *SignaturePopup) Overlay() screen.Overlay {
 // sigVisible reports whether the popup still belongs to the cursor's row.
 func (a *Core) sigVisible() bool {
 	t := a.CurText()
-	return a.sig != nil && t == a.sig.tab && !a.FullPreview(t) && t.Buf.Cur.Row == a.sig.row
+	return a.sig.popup != nil && t == a.sig.popup.tab && !a.FullPreview(t) && t.Buf.Cur.Row == a.sig.popup.row
 }
 
 // closeSignature hides the popup and drops replies to requests still in flight.
 func (a *Core) closeSignature() {
-	a.sig = nil
-	a.sigSeq++
+	a.sig.popup = nil
+	a.sig.seq++
 }

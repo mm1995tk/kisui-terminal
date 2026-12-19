@@ -53,7 +53,7 @@ func helpRow(ar Area) keyNode {
 
 // The rows that are the same in several places.
 var (
-	spaceRow = keyNode{key: "space", label: "areakey.space", run: func(a *Core) []Effect { a.Pending = " "; return nil }}
+	spaceRow = keyNode{key: "space", label: "areakey.space", run: func(a *Core) []Effect { a.Helix.Pending = " "; return nil }}
 )
 
 func buildAreaTables() map[Area]areaTable {
@@ -250,9 +250,9 @@ func (a *Core) activeArea() Area {
 		return AreaSearch
 	case a.Pal.Open || a.Composer != nil || a.Confirm != nil:
 		return AreaNone
-	case a.props.Len() > 0:
+	case a.ide.props.Len() > 0:
 		return AreaProposal
-	case a.Ctx != nil || a.CmdOpen || a.InResizeMode() || a.changesSpace:
+	case a.Ctx != nil || a.Cmd.Open || a.InResizeMode() || a.gui.changesSpace:
 		return AreaNone
 	case a.Card != nil && !a.Card.ByPointer:
 		return AreaCard

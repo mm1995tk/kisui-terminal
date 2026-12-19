@@ -117,14 +117,14 @@ func TestPointOpensTheFileAndLightsTheLines(t *testing.T) {
 
 	// A key for the terminal leaves the bubble; Esc in the editor only closes it.
 	a.HandleKey(input.Key{Code: 'x', Text: "x"})
-	if a.Point == nil {
+	if a.point.cur == nil {
 		t.Fatal("a key for the terminal closed the bubble")
 	}
 	a.Focus = FocusEditor
-	a.Mode = ModeInsert
+	a.Helix.Mode = ModeInsert
 	a.HandleKey(input.Key{Code: input.KeyEscape})
-	if a.Point != nil || a.Mode != ModeInsert {
-		t.Errorf("Esc: point=%v mode=%v", a.Point, a.Mode)
+	if a.point.cur != nil || a.Helix.Mode != ModeInsert {
+		t.Errorf("Esc: point=%v mode=%v", a.point.cur, a.Helix.Mode)
 	}
 }
 
@@ -139,8 +139,8 @@ func TestPointKeyClosesTheBubbleAndGoesOn(t *testing.T) {
 		t.Fatalf("point: %+v", r)
 	}
 	a.HandleKey(input.Key{Code: 'j', Text: "j"})
-	if a.Point == nil || a.Point.Bubble || a.CurText().Buf.Cur.Row != 3 {
-		t.Errorf("j: point=%+v row=%d", a.Point, a.CurText().Buf.Cur.Row)
+	if a.point.cur == nil || a.point.cur.Bubble || a.CurText().Buf.Cur.Row != 3 {
+		t.Errorf("j: point=%+v row=%d", a.point.cur, a.CurText().Buf.Cur.Row)
 	}
 	// Without text there is no bubble, and the light alone goes with the fade.
 	_, effs := pointCall(a, f, "5", "")
@@ -174,8 +174,8 @@ func TestPointRefusesWhatIsNotThere(t *testing.T) {
 			t.Errorf("%s %s: %+v, want %q", c.path, c.lines, r, c.want)
 		}
 	}
-	if len(a.Tabs) != 0 || a.Point != nil {
-		t.Errorf("a refused pointing changed things: tabs=%d point=%v", len(a.Tabs), a.Point)
+	if len(a.Tabs) != 0 || a.point.cur != nil {
+		t.Errorf("a refused pointing changed things: tabs=%d point=%v", len(a.Tabs), a.point.cur)
 	}
 }
 
@@ -233,7 +233,7 @@ func TestPointLinesWrap(t *testing.T) {
 			t.Errorf("%q in %d = %q, want %q", c.text, c.w, got, c.want)
 		}
 	}
-	a := &Core{Point: &Pointer{Text: "a b c d e f g h", End: 2}}
+	a := &Core{point: pointing{cur: &Pointer{Text: "a b c d e f g h", End: 2}, seq: 0}}
 	ov := a.PointOverlay(7, 2) // 3 cells of text, 2 rows
 	if len(ov.Lines) != 2 || ov.Lines[1].Spans[0].Text != "c …" || ov.At.Line != 3 {
 		t.Errorf("cut overlay = %+v", ov.Lines)
@@ -246,12 +246,12 @@ func TestPointShowsTheLinesOfAFullPreview(t *testing.T) {
 	os.WriteFile(f, []byte("# a\n\nb\n"), 0o644)
 	a, _ := newTestCore(t, dir, f, 100, 30)
 	resized(a, 100, 30)
-	a.CurText().Preview = PreviewFull
+	a.CurText().Md.Mode = PreviewFull
 	if r, _ := pointCall(a, f, "3", "x"); !r.OK {
 		t.Fatalf("point: %+v", r)
 	}
-	if a.CurText().Preview != PreviewSplit {
-		t.Errorf("preview = %v, want the source beside it", a.CurText().Preview)
+	if a.CurText().Md.Mode != PreviewSplit {
+		t.Errorf("preview = %v, want the source beside it", a.CurText().Md.Mode)
 	}
 }
 
@@ -262,7 +262,7 @@ func TestPointDropsTheCompletionOfTheOldCursor(t *testing.T) {
 	a, _ := newTestCore(t, dir, f, 100, 30)
 	resized(a, 100, 30)
 	tb := a.CurText()
-	a.Mode = ModeInsert
+	a.Helix.Mode = ModeInsert
 	a.Comp = &CompletionPopup{Tab: tb}
 	if r, _ := pointCall(a, f, "15", "x"); !r.OK {
 		t.Fatalf("point: %+v", r)
@@ -320,7 +320,7 @@ func TestPointDropsACompletionReplyForTheOldCursor(t *testing.T) {
 	resized(a, 100, 30)
 	tb := a.CurText()
 	tb.Buf.SetCursor(1, 4, false)
-	a.Mode = ModeInsert
+	a.Helix.Mode = ModeInsert
 	old := buffer.Pos{Row: 1, Col: 0} // a request sent before the pointing
 	if r, _ := pointCall(a, f, "15", "x"); !r.OK {
 		t.Fatalf("point: %+v", r)
@@ -390,7 +390,7 @@ func TestPointDropsAPendingMouseHover(t *testing.T) {
 	a, _ := newTestCore(t, dir, f, 100, 30)
 	resized(a, 100, 30)
 	a.Focus = FocusEditor
-	pending := &MouseHover{Tab: a.Cur(), Seq: a.HoverSeq} // asked before the pointing
+	pending := &MouseHover{Tab: a.Cur(), Seq: a.Hover.Seq} // asked before the pointing
 	if r, _ := pointCall(a, f, "15", "x"); !r.OK {
 		t.Fatalf("point: %+v", r)
 	}

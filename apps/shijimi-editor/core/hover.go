@@ -6,6 +6,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core/cells"
+	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
@@ -308,4 +309,18 @@ func SelectedCells(cs []HoverCell, s0, s1 int) []bool {
 		x += w
 	}
 	return out
+}
+
+// HoverPopup is the hover popup of the language server: its text, where it
+// hangs from, how it is scrolled, and the pointer that opens it.
+type HoverPopup struct {
+	Text   string
+	Scroll int
+	sec    hoverState  // the popup's diagnostics, current section and zoom (hoversec.go)
+	At     *buffer.Pos // the character a mouse-triggered popup hangs from (a place in the file, not on the screen); nil = at the cursor
+	Word   WordSpan    // word the pointer's pending or open hover belongs to
+	Cell   ScreenPt    // last cell the pointer rested on without a button
+	pos    buffer.Pos  // the character under that cell (posOK: there is one)
+	posOK  bool
+	Seq    int // bumped on every input; stale dwell timers and replies are dropped
 }

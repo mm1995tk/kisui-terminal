@@ -94,7 +94,7 @@ func TestCmdline(t *testing.T) {
 	a := newCoreWithText(t, "a\nb\nc\n")
 	b := a.CurText().Buf
 	keys(a, ":")
-	if a.CmdOpen {
+	if a.Cmd.Open {
 		t.Fatal(": opened the command line")
 	}
 	a.Focus = FocusExplorer
@@ -184,7 +184,7 @@ func TestAutoCloseBracketHelixInsert(t *testing.T) {
 
 func TestAutoCloseBracketInsertMode(t *testing.T) {
 	a := newCoreWithText(t, "")
-	a.Mode = ModeInsert
+	a.Helix.Mode = ModeInsert
 	b := a.CurText().Buf
 	keys(a, "(", ")")
 	if got := b.Text(); got != "()" || b.Cur.Col != 2 {
@@ -227,8 +227,8 @@ func TestHelixMatchTextObjects(t *testing.T) {
 	}
 	// not found keeps the selection and reports it
 	keys(a, "m", "i", "[")
-	if got := b.SelectedText(); got != "bar" || a.Msg.IsZero() {
-		t.Fatalf("mi[ = %q msg %q", got, a.Msg)
+	if got := b.SelectedText(); got != "bar" || a.Status.Msg.IsZero() {
+		t.Fatalf("mi[ = %q msg %q", got, a.Status.Msg)
 	}
 }
 

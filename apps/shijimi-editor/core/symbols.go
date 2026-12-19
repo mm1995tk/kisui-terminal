@@ -72,6 +72,12 @@ func symbolDetail(s lsp.Symbol, file string) msg.Msg {
 	return d.Add("  ", msg.T("symui.line", line))
 }
 
+// symbolPicker is the project symbol picker: its rows, and the server it asks.
+type symbolPicker struct {
+	rows   []lsp.Symbol
+	client *lsp.Client
+}
+
 // workspaceSymbols opens a picker over the project's symbols. The language
 // server does the matching: the list is asked for again as the input changes.
 func (a *Core) workspaceSymbols() []Effect {
@@ -89,13 +95,13 @@ func (a *Core) workspaceSymbols() []Effect {
 		return nil
 	}
 	a.SyncLSP()
-	a.wsSyms = nil
-	a.wsClient = c
+	a.wsPick.rows = nil
+	a.wsPick.client = c
 	return a.Pal.pickLive(msg.T("space.wsymbols"), func(i int) []Effect {
-		if i >= len(a.wsSyms) {
+		if i >= len(a.wsPick.rows) {
 			return nil
 		}
-		return a.jumpTo(lsp.Location{URI: a.wsSyms[i].URI, Range: a.wsSyms[i].Range})
+		return a.jumpTo(lsp.Location{URI: a.wsPick.rows[i].URI, Range: a.wsPick.rows[i].Range})
 	})
 }
 
@@ -103,7 +109,7 @@ func (a *Core) workspaceSymbols() []Effect {
 // unless the input changed again since the timer was set.
 func (a *Core) runSymbolQuery(m symbolQueryMsg) []Effect {
 	p := a.Pal
-	c := a.wsClient
+	c := a.wsPick.client
 	if !p.Open || !p.live || m.seq != p.liveSeq || c == nil {
 		return nil
 	}
@@ -122,7 +128,7 @@ func (a *Core) showWorkspaceSymbols(m workspaceSymbolsMsg) {
 	if !p.Open || !p.live || m.seq != p.liveSeq {
 		return
 	}
-	a.wsSyms = m.syms
+	a.wsPick.rows = m.syms
 	items := make([]PaletteItem, len(m.syms))
 	for i, s := range m.syms {
 		items[i] = PaletteItem{Label: msg.S(s.Name), Detail: symbolDetail(s, a.Rel(lsp.Path(s.URI)))}

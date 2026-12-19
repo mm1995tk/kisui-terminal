@@ -39,8 +39,8 @@ func TestNewRequiresName(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
 	n := len(a.Tabs)
 	a.ExecCommand("new")
-	if len(a.Tabs) != n || !a.MsgErr {
-		t.Fatalf(":new without a name must fail: tabs=%d err=%v", len(a.Tabs), a.MsgErr)
+	if len(a.Tabs) != n || !a.Status.Err {
+		t.Fatalf(":new without a name must fail: tabs=%d err=%v", len(a.Tabs), a.Status.Err)
 	}
 	a.ExecCommand("new sub/foo.go")
 	tb := a.CurText()

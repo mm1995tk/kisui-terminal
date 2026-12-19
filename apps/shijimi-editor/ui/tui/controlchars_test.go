@@ -72,7 +72,7 @@ func TestControlCharsInNamesAreDrawnVisibly(t *testing.T) {
 	clean("confirmation", a.render())
 
 	a = open()
-	a.core.Msg = msg.S(name)
+	a.core.Status.Msg = msg.S(name)
 	clean("status line", a.render())
 
 	a = open()

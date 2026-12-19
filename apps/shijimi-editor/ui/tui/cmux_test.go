@@ -87,7 +87,7 @@ func TestCmuxToggle(t *testing.T) {
 	ctrlBacktick := input.Key{Code: '`', Mod: input.ModCtrl}
 	a.core.Focus = core.FocusEditor
 	a.Update(ctrlBacktick)
-	if a.showTerm || a.term.cur() != nil {
+	if a.areas.showTerm || a.term.cur() != nil {
 		t.Fatal("the built-in terminal must stay closed")
 	}
 	if !f.has("--json --id-format uuids new-split down --focus true --surface S1 --command cd '"+a.core.Root+"' && exec env ") ||
@@ -131,10 +131,10 @@ func TestCmuxCommands(t *testing.T) {
 		t.Fatalf("context must be pasted without Enter: %v", f.calls)
 	}
 	f.fail = "focus-panel"
-	a.core.Msg = msg.Msg{}
+	a.core.Status.Msg = msg.Msg{}
 	a.core.ExecCommand("sh hide")
-	if !a.core.MsgErr || !strings.Contains(tr(a.core.Msg), "boom") {
-		t.Fatalf("error not shown: %q", a.core.Msg)
+	if !a.core.Status.Err || !strings.Contains(tr(a.core.Status.Msg), "boom") {
+		t.Fatalf("error not shown: %q", a.core.Status.Msg)
 	}
 }
 

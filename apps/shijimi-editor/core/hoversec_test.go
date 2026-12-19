@@ -64,10 +64,10 @@ func TestHoverRemembersSectionKind(t *testing.T) {
 func TestHoverDiagnosticsOnly(t *testing.T) {
 	a := newCoreWithText(t, "x\n")
 	a.openHover("", []HoverDiag{{Severity: 1, Message: "boom"}})
-	if a.HoverText == "" {
+	if a.Hover.Text == "" {
 		t.Fatal("a hover with only a diagnostic did not open")
 	}
-	if kinds := HoverKinds(a.HoverText, a.HoverDiagnostics()); len(kinds) != 1 || kinds[0] != HoverDiagnostic {
+	if kinds := HoverKinds(a.Hover.Text, a.HoverDiagnostics()); len(kinds) != 1 || kinds[0] != HoverDiagnostic {
 		t.Fatalf("kinds = %v", kinds)
 	}
 	if eff := a.CopyHover(); len(eff) != 1 || a.HoverCopied() != 0 {
@@ -76,7 +76,7 @@ func TestHoverDiagnosticsOnly(t *testing.T) {
 	if got := a.Clipboard; got != "boom" {
 		t.Fatalf("clipboard = %q", got)
 	}
-	a.hoverCopiedFaded(HoverCopiedFade{a.hov.copiedSeq})
+	a.hoverCopiedFaded(HoverCopiedFade{a.Hover.sec.copiedSeq})
 	if a.HoverCopied() != -1 {
 		t.Fatal("copy icon did not go back")
 	}

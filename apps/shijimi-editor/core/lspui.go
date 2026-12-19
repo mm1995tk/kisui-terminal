@@ -56,7 +56,7 @@ func (m *lspManager) clientsFor(t *Tab) ([]*lsp.Client, []error) {
 	var out []*lsp.Client
 	var errs []error
 	root := t.Lang.FindRoot(t.Buf.Path, m.root)
-	for _, s := range t.servers {
+	for _, s := range t.lspOn.servers {
 		if s.wait != slotReady {
 			continue
 		}
@@ -170,7 +170,7 @@ func (a *Core) attachLSP(t *Tab) {
 	if t.Lang.IndentUnit != "" {
 		t.Buf.SetIndentUnit(t.Lang.IndentUnit)
 	}
-	t.servers = a.Lsp.serversFor(t.Lang)
+	t.lspOn.servers = a.Lsp.serversFor(t.Lang)
 	cs, errs := a.Lsp.clientsFor(t)
 	for _, err := range errs {
 		a.Fail(err)
@@ -178,7 +178,7 @@ func (a *Core) attachLSP(t *Tab) {
 	for _, c := range cs {
 		c.DidOpen(t.Buf.Path, t.Lang.ID(), t.Buf.Text(), t.Buf.Version+1)
 	}
-	t.lspVersion = t.Buf.Version
+	t.lspOn.version = t.Buf.Version
 }
 
 func (a *Core) detachLSP(t *Tab) {
@@ -197,7 +197,7 @@ func (a *Core) SyncLSP() {
 
 // syncTab sends didChange for t if it was edited since the last sync.
 func (a *Core) syncTab(t *Tab) {
-	if t.Kind != TabText || t.Lang == nil || t.Buf.Version == t.lspVersion {
+	if t.Kind != TabText || t.Lang == nil || t.Buf.Version == t.lspOn.version {
 		return
 	}
 	cs, _ := a.Lsp.clientsFor(t)
@@ -205,7 +205,7 @@ func (a *Core) syncTab(t *Tab) {
 	for _, c := range cs {
 		c.DidChange(t.Buf.Path, text, t.Buf.Version+1)
 	}
-	t.lspVersion = t.Buf.Version
+	t.lspOn.version = t.Buf.Version
 }
 
 // HoverMsg is the language server's hover text.
@@ -713,7 +713,7 @@ func (a *Core) acceptCompletion() {
 		a.startSnippet(c.Tab, start, text)
 		return
 	}
-	if r := a.recIns; r != nil && !a.replaying && start.Row == b.Cur.Row {
+	if r := a.Helix.dot.rec; r != nil && !a.Helix.dot.replaying && start.Row == b.Cur.Row {
 		r.steps = append(r.steps, insertStep{completion: true, text: text, back: b.Cur.Col - start.Col})
 	}
 	b.SelectRange(start, b.Cur)
@@ -766,7 +766,7 @@ func (a *Core) lspStatus() string {
 	}
 	var names []string
 	root := t.Lang.FindRoot(t.Buf.Path, a.Root)
-	for _, s := range t.servers {
+	for _, s := range t.lspOn.servers {
 		n := s.name
 		if s.wait != slotReady {
 			continue // not shown until it is chosen
@@ -806,7 +806,7 @@ func (a *Core) handleLSPReply(ev lspReply) []Effect {
 		return a.showLocations(in)
 	case CompletionMsg:
 		t := a.CurText()
-		if t == nil || t != in.Tab || a.Mode != ModeInsert || len(in.Items) == 0 {
+		if t == nil || t != in.Tab || a.Helix.Mode != ModeInsert || len(in.Items) == 0 {
 			return nil
 		}
 		if leftCompletionWord(t.Buf, in.Start) {
@@ -854,7 +854,7 @@ func (a *Core) showHover(in HoverMsg) {
 		return // the popup would be anchored to the hidden buffer
 	}
 	if m := in.Mouse; m != nil {
-		if m.Seq != a.HoverSeq || m.Tab != a.Cur() {
+		if m.Seq != a.Hover.Seq || m.Tab != a.Cur() {
 			return
 		}
 		diags := a.hoverDiagsAt(m.Tab, m.pos)
@@ -862,7 +862,7 @@ func (a *Core) showHover(in HoverMsg) {
 			return
 		}
 		a.openHover(in.Text, diags)
-		a.HoverAt, a.HoverWord = &m.pos, m.word
+		a.Hover.At, a.Hover.Word = &m.pos, m.word
 		return
 	}
 	t := a.CurText()
@@ -874,6 +874,6 @@ func (a *Core) showHover(in HoverMsg) {
 		a.InfoText(msg.T("app.nohover"))
 	} else {
 		a.openHover(in.Text, diags)
-		a.HoverAt = nil
+		a.Hover.At = nil
 	}
 }

@@ -39,10 +39,10 @@ func (a *Core) fullPreviewKey(key string) bool {
 	if a.InSpaceTree() {
 		return a.spaceKeyAllowed(key) // the tree hides the rows that would edit the hidden buffer
 	}
-	if a.Pending != "" {
-		return a.Pending == "g"
+	if a.Helix.Pending != "" {
+		return a.Helix.Pending == "g"
 	}
-	if bd, ok := a.keymap.normal[key]; ok && helixCommands[bd.name].leaf {
+	if bd, ok := a.Helix.keymap.normal[key]; ok && helixCommands[bd.name].leaf {
 		return true // the leaf checks its own conditions (usable), so a hidden buffer is not edited
 	}
 	switch key {
@@ -62,28 +62,28 @@ func (a *Core) HandleHelixKey(in input.Key) []Effect {
 		return nil
 	}
 	if a.FullPreview(t) {
-		a.Mode = ModeNormal // e.g. after switching back to this tab from insert mode
+		a.Helix.Mode = ModeNormal // e.g. after switching back to this tab from insert mode
 		if !a.fullPreviewKey(in.String()) {
-			a.Pending, a.count = "", 0
+			a.Helix.Pending, a.Helix.count = "", 0
 			a.InfoText(msg.T("app.fullpreview"))
 			return nil
 		}
 	}
-	if a.Mode == ModeInsert {
+	if a.Helix.Mode == ModeInsert {
 		return a.handleInsertKey(in)
 	}
 	b := t.Buf
 	key := in.String()
-	a.Follow = a.Pending != "" || key != "z" // the z prefix alone must not pull the view back to the cursor
-	ext := a.Mode == ModeSelect
+	a.Follow = a.Helix.Pending != "" || key != "z" // the z prefix alone must not pull the view back to the cursor
+	ext := a.Helix.Mode == ModeSelect
 
 	// pending multi-key sequences
 	if a.InSpaceTree() {
 		return a.spaceKey(key)
 	}
-	if a.Pending != "" {
-		p := a.Pending
-		a.Pending = ""
+	if a.Helix.Pending != "" {
+		p := a.Helix.Pending
+		a.Helix.Pending = ""
 		if b.HasExtra() && (strings.Contains("ftFTr", p) || p == "g" && strings.Contains("hls", key) || p == "m i" || p == "m a") {
 			var cmd []Effect
 			b.ForEachCursor(func() { cmd = a.helixPending(p, key, in) })
@@ -93,17 +93,17 @@ func (a *Core) HandleHelixKey(in input.Key) []Effect {
 	}
 
 	// counts
-	if len(key) == 1 && key[0] >= '0' && key[0] <= '9' && (key != "0" || a.count > 0) {
-		a.count = a.count*10 + int(key[0]-'0')
+	if len(key) == 1 && key[0] >= '0' && key[0] <= '9' && (key != "0" || a.Helix.count > 0) {
+		a.Helix.count = a.Helix.count*10 + int(key[0]-'0')
 		return nil
 	}
-	hadCount := a.count > 0
-	count := max(1, a.count)
-	a.count = 0
+	hadCount := a.Helix.count > 0
+	count := max(1, a.Helix.count)
+	a.Helix.count = 0
 
-	km := a.keymap.normal
+	km := a.Helix.keymap.normal
 	if ext {
-		km = a.keymap.sel
+		km = a.Helix.keymap.sel
 	}
 	if bd, ok := km[key]; ok {
 		return a.runBinding(bd, b, ext, count, hadCount)
@@ -176,20 +176,20 @@ func (a *Core) helixNormalKey(b *buffer.Buffer, key string, ext bool, count int,
 	case "*":
 		if s := b.SelectedText(); s != "" && !strings.Contains(s, "\n") {
 			a.pushJump()
-			a.lastSearch = s
+			a.Helix.lastSearch = s
 			a.Info("helix.search", s)
 		}
 
 	// --- prefixes ---
 	case "g", "m", "]", "[", "f", "t", "F", "T", "r", "z", "space":
-		a.Pending = key
+		a.Helix.Pending = key
 		if key == "space" {
-			a.Pending = " "
+			a.Helix.Pending = " "
 		}
 		if hadCount && key == "g" {
 			a.pushJump()
 			b.GotoLine(count)
-			a.Pending = ""
+			a.Helix.Pending = ""
 		}
 		return nil
 	}
@@ -200,15 +200,15 @@ func (a *Core) helixNormalKey(b *buffer.Buffer, key string, ext bool, count int,
 func (a *Core) PageSize() int { return max(1, a.EditRows()-2) }
 
 func (a *Core) enterInsert() []Effect {
-	a.recIns = nil
-	a.Mode = ModeInsert
+	a.Helix.dot.rec = nil
+	a.Helix.Mode = ModeInsert
 	return nil
 }
 
 func (a *Core) helixPending(p, key string, msg input.Key) []Effect {
 	t := a.Cur()
 	b := t.Buf
-	ext := a.Mode == ModeSelect
+	ext := a.Helix.Mode == ModeSelect
 	ch := []rune(key)
 	single := utf8.RuneCountInString(Typed(msg)) == 1
 	var r rune
@@ -260,7 +260,7 @@ func (a *Core) helixPending(p, key string, msg input.Key) []Effect {
 		case "m":
 			b.MatchBracket(ext)
 		case "i", "a":
-			a.Pending = "m " + key // wait for the text object
+			a.Helix.Pending = "m " + key // wait for the text object
 		}
 	case "m i", "m a":
 		if single && !b.SelectTextObject(r, p == "m a") {
@@ -301,11 +301,11 @@ func (a *Core) helixPending(p, key string, msg input.Key) []Effect {
 
 func (a *Core) handleInsertKey(msg input.Key) []Effect {
 	cmd := a.insertKey(msg)
-	if a.recIns != nil && !a.replaying {
-		if a.Mode == ModeInsert {
-			a.recIns.steps = append(a.recIns.steps, insertStep{key: msg})
+	if a.Helix.dot.rec != nil && !a.Helix.dot.replaying {
+		if a.Helix.Mode == ModeInsert {
+			a.Helix.dot.rec.steps = append(a.Helix.dot.rec.steps, insertStep{key: msg})
 		} else {
-			a.lastIns, a.recIns = a.recIns, nil // left insert mode: the record is complete
+			a.Helix.dot.last, a.Helix.dot.rec = a.Helix.dot.rec, nil // left insert mode: the record is complete
 		}
 	}
 	return cmd
@@ -314,12 +314,12 @@ func (a *Core) handleInsertKey(msg input.Key) []Effect {
 func (a *Core) insertKey(msg input.Key) []Effect {
 	t := a.Cur()
 	b := t.Buf
-	if bd, ok := a.keymap.insert[msg.String()]; ok {
+	if bd, ok := a.Helix.keymap.insert[msg.String()]; ok {
 		return a.runBinding(bd, b, false, 1, false)
 	}
 	switch msg.String() {
 	case "esc":
-		a.Mode = ModeNormal
+		a.Helix.Mode = ModeNormal
 		a.Comp = nil
 		b.ForEachCursor(b.ClearSelection)
 		return nil
@@ -444,10 +444,10 @@ func (a *Core) changeCase(b *buffer.Buffer, key string) {
 
 func (a *Core) searchNext(backward bool) {
 	t := a.Cur()
-	if t == nil || t.Kind != TabText || a.lastSearch == "" {
+	if t == nil || t.Kind != TabText || a.Helix.lastSearch == "" {
 		return
 	}
-	if a.searchBackward {
+	if a.Helix.searchBackward {
 		backward = !backward
 	}
 	b := t.Buf
@@ -455,15 +455,15 @@ func (a *Core) searchNext(backward bool) {
 	if s, _, ok := b.Selection(); ok && backward {
 		from = s
 	}
-	p, ok := b.Find(a.lastSearch, from, backward)
+	p, ok := b.Find(a.Helix.lastSearch, from, backward)
 	if !ok {
-		a.Fail(msg.ErrOf(msg.T("app.notfound").Add(a.lastSearch)))
+		a.Fail(msg.ErrOf(msg.T("app.notfound").Add(a.Helix.lastSearch)))
 		return
 	}
-	if a.Mode == ModeSelect && b.Anchor != nil {
-		b.Cur = buffer.Pos{Row: p.Row, Col: p.Col + len([]rune(a.lastSearch))}
+	if a.Helix.Mode == ModeSelect && b.Anchor != nil {
+		b.Cur = buffer.Pos{Row: p.Row, Col: p.Col + len([]rune(a.Helix.lastSearch))}
 	} else {
-		b.SelectRange(p, buffer.Pos{Row: p.Row, Col: p.Col + len([]rune(a.lastSearch))})
+		b.SelectRange(p, buffer.Pos{Row: p.Row, Col: p.Col + len([]rune(a.Helix.lastSearch))})
 	}
 	a.Follow = true
 }
@@ -505,7 +505,7 @@ func (a *Core) selectMatches(pattern string) {
 		a.Fail(err)
 		return
 	}
-	a.Mode = ModeNormal
+	a.Helix.Mode = ModeNormal
 	a.Follow = true
 	a.Info("helix.cursors", len(t.Buf.Extra())+1)
 }
@@ -513,7 +513,7 @@ func (a *Core) selectMatches(pattern string) {
 // cursorCell is where a cursor is drawn: Helix draws it on the last
 // selected character when the selection extends forwards.
 func (a *Core) cursorCell(b *buffer.Buffer, anchor *buffer.Pos, cur buffer.Pos) buffer.Pos {
-	if a.Mode == ModeInsert || anchor == nil || !anchor.Less(cur) {
+	if a.Helix.Mode == ModeInsert || anchor == nil || !anchor.Less(cur) {
 		return cur
 	}
 	if cur.Col > 0 {

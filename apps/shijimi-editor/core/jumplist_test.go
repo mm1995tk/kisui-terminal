@@ -42,16 +42,16 @@ func TestJumpListBackForward(t *testing.T) {
 func TestJumpListSkipsDuplicatesAndCaps(t *testing.T) {
 	a := newCoreWithText(t, "1\n2\n3\n")
 	keys(a, "g", "g", "g", "g")
-	if len(a.jumps) != 1 {
-		t.Fatalf("same position pushed twice: %d entries", len(a.jumps))
+	if len(a.jumps.list) != 1 {
+		t.Fatalf("same position pushed twice: %d entries", len(a.jumps.list))
 	}
 	for i := range maxJumps + 20 {
 		a.CurText().Buf.Cur.Row = i % 3
 		a.CurText().Buf.Cur.Col = i % 2
 		a.pushJump()
 	}
-	if len(a.jumps) > maxJumps {
-		t.Fatalf("jump list holds %d entries", len(a.jumps))
+	if len(a.jumps.list) > maxJumps {
+		t.Fatalf("jump list holds %d entries", len(a.jumps.list))
 	}
 }
 

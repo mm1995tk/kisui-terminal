@@ -26,27 +26,27 @@ func TestForgejoLimitsInTheEditor(t *testing.T) {
 		a.CurText().Buf.Cur = buffer.Pos{Row: 9}
 		a.ReviewKey("c")
 		if a.Composer == nil {
-			t.Fatalf("host %q: no comment on a line (%s)", host, tt(a.Msg))
+			t.Fatalf("host %q: no comment on a line (%s)", host, tt(a.Status.Msg))
 		}
 		a.Composer = nil
 		// a range of lines
 		a.CurText().Buf.Anchor = &buffer.Pos{Row: 8}
 		a.CurText().Buf.Cur = buffer.Pos{Row: 9, Col: 1}
 		a.ReviewKey("c")
-		if refused := a.Composer == nil && a.Msg.Key == "fj.norange"; refused != forgejo {
-			t.Errorf("host %q: a comment on a range: composer=%v msg=%s", host, a.Composer != nil, tt(a.Msg))
+		if refused := a.Composer == nil && a.Status.Msg.Key == "fj.norange"; refused != forgejo {
+			t.Errorf("host %q: a comment on a range: composer=%v msg=%s", host, a.Composer != nil, tt(a.Status.Msg))
 		}
 		a.Composer, a.CurText().Buf.Anchor = nil, nil
 		// a whole file
 		a.ReviewKey("C")
-		if refused := a.Composer == nil && a.Msg.Key == "fj.nofile"; refused != forgejo {
-			t.Errorf("host %q: a comment on a file: composer=%v msg=%s", host, a.Composer != nil, tt(a.Msg))
+		if refused := a.Composer == nil && a.Status.Msg.Key == "fj.nofile"; refused != forgejo {
+			t.Errorf("host %q: a comment on a file: composer=%v msg=%s", host, a.Composer != nil, tt(a.Status.Msg))
 		}
 		a.Composer = nil
 		// the mark is said to be kept here
 		a.handleViewed(viewedMsg{num: 7, path: "a.txt", viewed: true})
-		if want := map[bool]string{true: "rv.viewedon.local.fj", false: "rv.viewedon"}[forgejo]; a.Msg.Key != want {
-			t.Errorf("host %q: viewed says %s, want %s", host, a.Msg.Key, want)
+		if want := map[bool]string{true: "rv.viewedon.local.fj", false: "rv.viewedon"}[forgejo]; a.Status.Msg.Key != want {
+			t.Errorf("host %q: viewed says %s, want %s", host, a.Status.Msg.Key, want)
 		}
 	}
 }
@@ -58,11 +58,11 @@ func TestGitLabWords(t *testing.T) {
 	for host, want := range map[string]string{prhost.GitLab: "rv.viewedon.local", "": "rv.viewedon"} {
 		a.Gd.Pr = &prhost.Info{ID: "42", Number: 7, Host: host}
 		a.handleViewed(viewedMsg{num: 7, path: "a.txt", viewed: true})
-		if got := a.Msg.Key; got != want {
+		if got := a.Status.Msg.Key; got != want {
 			t.Errorf("viewed on host %q says %s, want %s", host, got, want)
 		}
 		a.handleViewed(viewedMsg{num: 7, path: "a.txt", viewed: false})
-		if got := a.Msg.Key; got != "rv.viewedoff" {
+		if got := a.Status.Msg.Key; got != "rv.viewedoff" {
 			t.Errorf("not viewed on host %q says %s", host, got)
 		}
 	}

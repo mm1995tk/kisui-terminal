@@ -15,7 +15,7 @@ import (
 
 func TestMenuOverlay(t *testing.T) {
 	a := newTestApp(t, "x\n")
-	a.core.Pending = " "
+	a.core.Helix.Pending = " "
 	title, items, ok := a.core.SpaceMenu()
 	if !ok {
 		t.Fatal("no guide after Space")
@@ -74,7 +74,7 @@ func TestKeyHelpFitsALowScreen(t *testing.T) {
 // runs something): a group's label ends with " ›", as in kisui-terminal.
 func TestMenuMarksGroups(t *testing.T) {
 	a := newTestApp(t, "x\n")
-	a.core.Pending = " "
+	a.core.Helix.Pending = " "
 	title, items, _ := a.core.SpaceMenu()
 	box := ansi.Strip(strings.Join(drawMenu(core.MenuOverlay(title, items), 120, 40), "\n"))
 	for _, it := range items {

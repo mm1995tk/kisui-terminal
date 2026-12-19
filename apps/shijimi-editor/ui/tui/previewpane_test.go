@@ -22,7 +22,7 @@ func previewApp(t *testing.T, dir, src string) *App {
 	b.Path = filepath.Join(dir, "x.md")
 	a := appOf(&core.Core{Cfg: &config.Config{}, Tabs: []*core.Tab{core.NewTab(b)}})
 	a.core.Tabs[0].Buf.Cur.Row = 0
-	a.core.Tabs[0].Preview = core.PreviewSplit
+	a.core.Tabs[0].Md.Mode = core.PreviewSplit
 	return a
 }
 
@@ -78,8 +78,8 @@ func TestPreviewPaneRendersAgainWhenWidthChanges(t *testing.T) {
 	narrow := a.core.BuildPreviewPane(tb, 20, 10)
 	a.core.FitPreview(tb, 80)
 	wide := a.core.BuildPreviewPane(tb, 80, 10)
-	if len(narrow.Lines) <= len(wide.Lines) || tb.PrevW != 80 {
-		t.Fatalf("lines %d (20 wide) %d (80 wide), cached for %d", len(narrow.Lines), len(wide.Lines), tb.PrevW)
+	if len(narrow.Lines) <= len(wide.Lines) || tb.Md.W != 80 {
+		t.Fatalf("lines %d (20 wide) %d (80 wide), cached for %d", len(narrow.Lines), len(wide.Lines), tb.Md.W)
 	}
 }
 
@@ -93,21 +93,21 @@ func TestDrawingLeavesPreviewCache(t *testing.T) {
 	a := mustNew(dir, p)
 	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 	tb := a.core.CurText()
-	tb.Preview = core.PreviewSplit
+	tb.Md.Mode = core.PreviewSplit
 	before := a.renderFrameText()
-	if tb.PrevW != 0 {
-		t.Fatalf("drawing cached the preview at width %d", tb.PrevW)
+	if tb.Md.W != 0 {
+		t.Fatalf("drawing cached the preview at width %d", tb.Md.W)
 	}
 	a.fit()
 	w := a.previewW(tb, a.layout())
-	if w <= 0 || tb.PrevW != w {
-		t.Fatalf("fit cached width %d, want %d", tb.PrevW, w)
+	if w <= 0 || tb.Md.W != w {
+		t.Fatalf("fit cached width %d, want %d", tb.Md.W, w)
 	}
 	if after := a.renderFrameText(); after != before {
 		t.Errorf("the frame changed with the cache:\n%s\n---\n%s", before, after)
 	}
-	if tb.PrevW != w {
-		t.Errorf("drawing changed the cached width to %d", tb.PrevW)
+	if tb.Md.W != w {
+		t.Errorf("drawing changed the cached width to %d", tb.Md.W)
 	}
 }
 
@@ -117,7 +117,7 @@ func TestPreviewPaneImages(t *testing.T) {
 	a := previewApp(t, dir, "![図](a.png)\n\n> ![引用](a.png)\n\n![無い](missing.png)\n")
 	load := func() {
 		a.core.SyncPreview()
-		for path, job := range a.core.MdImages {
+		for path, job := range a.core.Previews.Images {
 			a.core.HandleMDImageDone(core.MdImageDoneMsg{Path: path, Stamp: job.Stamp, Img: core.NewImageView(path)})
 		}
 	}
@@ -199,20 +199,20 @@ func TestWheelScrollsPreviewNotCursor(t *testing.T) {
 func TestWheelOverSplitPreview(t *testing.T) {
 	a := newTestApp(t, strings.Repeat("段落\n\n", 60))
 	tb := a.core.CurText()
-	tb.Preview = core.PreviewSplit
+	tb.Md.Mode = core.PreviewSplit
 	l := a.layout()
 	a.core.BuildPreviewPane(tb, 30, 5) // PrevTop starts at its place
 	wheel := func(x int) {
 		a.HandleMouse(a.locate(x, l.editY+2, input.Mouse{Action: input.MousePress, Button: input.MouseWheelDown}))
 	}
 	wheel(l.rightX + a.editW(tb, l) + 2)
-	if tb.PrevTop == 0 || tb.Buf.ScrollRow != 0 || tb.Buf.Cur.Row != 0 {
-		t.Fatalf("over the preview: top %d scroll %d cursor %d", tb.PrevTop, tb.Buf.ScrollRow, tb.Buf.Cur.Row)
+	if tb.Md.Top == 0 || tb.Buf.ScrollRow != 0 || tb.Buf.Cur.Row != 0 {
+		t.Fatalf("over the preview: top %d scroll %d cursor %d", tb.Md.Top, tb.Buf.ScrollRow, tb.Buf.Cur.Row)
 	}
-	top := tb.PrevTop
+	top := tb.Md.Top
 	wheel(l.rightX + a.editW(tb, l) - 1)
-	if tb.PrevTop != top || tb.Buf.ScrollRow == 0 {
-		t.Fatalf("over the text: top %d scroll %d", tb.PrevTop, tb.Buf.ScrollRow)
+	if tb.Md.Top != top || tb.Buf.ScrollRow == 0 {
+		t.Fatalf("over the text: top %d scroll %d", tb.Md.Top, tb.Buf.ScrollRow)
 	}
 }
 
@@ -220,10 +220,10 @@ func TestPreviewFollowsDocumentEndWithinOneSourceLine(t *testing.T) {
 	a := newTestApp(t, strings.Repeat("x", 153))
 	a.ShowSide(false)
 	a.core.SetFocus(core.FocusEditor)
-	a.core.Mode = core.ModeInsert
+	a.core.Helix.Mode = core.ModeInsert
 	tb := a.core.CurText()
 	tb.Buf.Path = filepath.Join(t.TempDir(), "a.md")
-	tb.Preview = core.PreviewSplit
+	tb.Md.Mode = core.PreviewSplit
 	a.Update(tea.WindowSizeMsg{Width: 78, Height: 8})
 	a.fit()
 	l := a.layout()

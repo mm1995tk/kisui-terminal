@@ -122,15 +122,15 @@ func init() {
 		return nil
 	}, "alt+;")
 	def("select_mode", false, func(a *Core, c *helixCtx) []Effect {
-		if a.Mode == ModeSelect {
-			a.Mode = ModeNormal
+		if a.Helix.Mode == ModeSelect {
+			a.Helix.Mode = ModeNormal
 		} else {
-			a.Mode = ModeSelect
+			a.Helix.Mode = ModeSelect
 		}
 		return nil
 	}, "v")
 	def("normal_mode", true, func(a *Core, c *helixCtx) []Effect {
-		a.Mode = ModeNormal
+		a.Helix.Mode = ModeNormal
 		a.Comp = nil
 		c.b.ClearSelection()
 		return nil
@@ -150,7 +150,7 @@ func init() {
 			if yank {
 				a.Clipboard = text
 			}
-			a.Mode = ModeNormal
+			a.Helix.Mode = ModeNormal
 			return nil
 		}
 	}
@@ -292,7 +292,7 @@ func buildHelixKeymap(k config.Keys) (km helixKeymap, warnings []msg.Msg) {
 // in the status line.
 func (a *Core) loadKeymap() {
 	var w []msg.Msg
-	a.keymap, w = buildHelixKeymap(a.Cfg.Keys)
+	a.Helix.keymap, w = buildHelixKeymap(a.Cfg.Keys)
 	if len(w) == 0 {
 		return
 	}
@@ -316,8 +316,8 @@ func (a *Core) runBinding(bd binding, b *buffer.Buffer, ext bool, count int, had
 	} else {
 		out = cmd.run(a, c)
 	}
-	if insertCommands[bd.name] && a.Mode == ModeInsert && !a.replaying {
-		a.recIns = &insertRecord{bd: bd, count: count, hadCount: hadCount}
+	if insertCommands[bd.name] && a.Helix.Mode == ModeInsert && !a.Helix.dot.replaying {
+		a.Helix.dot.rec = &insertRecord{bd: bd, count: count, hadCount: hadCount}
 	}
 	return out
 }
@@ -327,6 +327,26 @@ func (a *Core) runBinding(bd binding, b *buffer.Buffer, ext bool, count int, had
 var insertCommands = map[string]bool{
 	"insert_mode": true, "append_mode": true, "insert_at_line_start": true, "insert_at_line_end": true,
 	"open_below": true, "open_above": true, "change_selection": true, "change_selection_noyank": true,
+}
+
+// HelixState is the modal editing of the editor: the mode, the keys typed of
+// a command not finished yet, the count, the last search and what "." repeats.
+type HelixState struct {
+	keymap         helixKeymap
+	Mode           EditMode
+	Pending        string
+	count          int
+	lastSearch     string
+	searchBackward bool
+	dot            dotRepeat // what "." repeats
+}
+
+// dotRepeat is what "." repeats: the last insert, the one being recorded until
+// Esc, and whether "." is running (then nothing is recorded).
+type dotRepeat struct {
+	last      *insertRecord
+	rec       *insertRecord
+	replaying bool
 }
 
 // insertRecord is one insert: the command that began it and what followed.
@@ -349,15 +369,15 @@ type insertStep struct {
 // repeatLastInsert replays the last insert: the command that entered insert
 // mode, the keys typed, and Esc. Nothing happens before the first insert.
 func (a *Core) repeatLastInsert(b *buffer.Buffer, ext bool) []Effect {
-	r := a.lastIns
-	if r == nil || a.replaying {
+	r := a.Helix.dot.last
+	if r == nil || a.Helix.dot.replaying {
 		return nil
 	}
-	a.replaying = true
-	defer func() { a.replaying = false }()
+	a.Helix.dot.replaying = true
+	defer func() { a.Helix.dot.replaying = false }()
 	cmds := [][]Effect{a.runBinding(r.bd, b, ext, r.count, r.hadCount)}
 	for _, s := range r.steps {
-		if a.Mode != ModeInsert {
+		if a.Helix.Mode != ModeInsert {
 			break
 		}
 		if !s.completion {
@@ -372,7 +392,7 @@ func (a *Core) repeatLastInsert(b *buffer.Buffer, ext bool) []Effect {
 		})
 		a.Follow = true
 	}
-	if a.Mode == ModeInsert {
+	if a.Helix.Mode == ModeInsert {
 		cmds = append(cmds, a.handleInsertKey(input.Key{Code: input.KeyEscape}))
 	}
 	return Batch(cmds...)

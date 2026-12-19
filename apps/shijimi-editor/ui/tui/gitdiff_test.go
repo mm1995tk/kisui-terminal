@@ -125,10 +125,10 @@ func TestChangesListClickAndTab(t *testing.T) {
 func TestSpaceGCFocusesChanges(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	a.core.SetFocus(core.FocusEditor)
-	a.showSide = false
+	a.areas.showSide = false
 	a.core.SpaceMode("g", "c")
-	if a.core.Focus != core.FocusChanges || !a.showSide {
-		t.Errorf("Space g c in diff mode: focus=%v showSide=%v", a.core.Focus, a.showSide)
+	if a.core.Focus != core.FocusChanges || !a.areas.showSide {
+		t.Errorf("Space g c in diff mode: focus=%v showSide=%v", a.core.Focus, a.areas.showSide)
 	}
 	a.core.SpaceMode("e")
 	if a.core.Focus != core.FocusExplorer {
@@ -282,8 +282,8 @@ func TestSidebarSplitDrag(t *testing.T) {
 	}
 	a.core.Focus = core.FocusEditor
 	a.HandleMouse(a.locate(1, l.top+a.core.ExplorerH(), input.Mouse{Action: input.MousePress, Button: input.MouseLeft}))
-	if a.core.Focus != core.FocusChanges || a.resizing != input.ResizeExplorer {
-		t.Fatalf("press: focus %v resizing %v", a.core.Focus, a.resizing)
+	if a.core.Focus != core.FocusChanges || a.areas.resizing != input.ResizeExplorer {
+		t.Fatalf("press: focus %v resizing %v", a.core.Focus, a.areas.resizing)
 	}
 	a.dragResize(l, 1, l.top+body/2)
 	if got := a.core.ExplorerH(); got != body/2 {
@@ -306,7 +306,7 @@ func TestSidebarSplitDrag(t *testing.T) {
 		t.Fatalf("ratio %v -> %v", before, got)
 	}
 
-	a.resizing = input.ResizeNone
+	a.areas.resizing = input.ResizeNone
 	a.StartResize()
 	press(a, "=")
 	if got, want := a.core.ExplorerH(), a.core.BodyH()*7/10; got != want {
@@ -579,7 +579,7 @@ func TestPlainEditorScrollBarClickByMouse(t *testing.T) {
 		a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 		tb := a.core.CurText()
 		if preview {
-			tb.Preview = core.PreviewSplit
+			tb.Md.Mode = core.PreviewSplit
 		}
 		a.pushSizes()
 		l := a.layout()

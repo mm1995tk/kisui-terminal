@@ -98,12 +98,12 @@ func TestConfigReloadSwitchesLanguage(t *testing.T) {
 	write("ui-language = \"ja\"\n")
 	a := mustNew(dir, "")
 	last := func() string { return tr(a.core.Commands[len(a.core.Commands)-1].Name) }
-	if last() != "Quit" || tr(a.core.FindInput.Placeholder) != "Search" || i18n.T("app.toosmall") != "ウィンドウが小さすぎます" {
-		t.Fatalf("ja: %q %q %q", last(), tr(a.core.FindInput.Placeholder), i18n.T("app.toosmall"))
+	if last() != "Quit" || tr(a.core.Find.Input.Placeholder) != "Search" || i18n.T("app.toosmall") != "ウィンドウが小さすぎます" {
+		t.Fatalf("ja: %q %q %q", last(), tr(a.core.Find.Input.Placeholder), i18n.T("app.toosmall"))
 	}
 	write("ui-language = \"en\"\n")
 	a.core.ExecCommand("config-reload")
-	if last() != "Quit" || tr(a.core.FindInput.Placeholder) != "Search" || i18n.T("app.toosmall") != "The window is too small" {
-		t.Fatalf("en after reload: %q %q %q", last(), tr(a.core.FindInput.Placeholder), i18n.T("app.toosmall"))
+	if last() != "Quit" || tr(a.core.Find.Input.Placeholder) != "Search" || i18n.T("app.toosmall") != "The window is too small" {
+		t.Fatalf("en after reload: %q %q %q", last(), tr(a.core.Find.Input.Placeholder), i18n.T("app.toosmall"))
 	}
 }

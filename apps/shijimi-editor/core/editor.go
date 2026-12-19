@@ -7,7 +7,6 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/cells"
 	"github.com/mm1995tk/shijimi-editor/core/config"
 	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
-	"github.com/mm1995tk/shijimi-editor/core/internal/markdown"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
 
@@ -18,21 +17,33 @@ const (
 	TabImage
 )
 
+// tabLSP is how a tab is open on the language servers: the servers, chosen
+// when it was opened (attachLSP) from Lang.Servers and kept until
+// :lsp-restart, so that :config-reload does not move an open tab to another
+// server, and the version of the buffer they last got.
+type tabLSP struct {
+	version int
+	servers []serverSlot
+}
+
+// headView is the file as the commit rev has it, read-only, shown in place of
+// the tab while diff mode shows HEAD on the right (diffhead.go).
+type headView struct {
+	tab *Tab
+	rev string
+}
+
 // Tab is one item in the editor area: a text buffer or an image preview.
 type Tab struct {
 	Kind tabKind
 
-	Buf        *buffer.Buffer
-	Hl         *highlighter
-	Lang       *config.Language
-	lspVersion int
-	AutoVer    int  // buffer version an auto-save timer was last scheduled for
-	conflict   bool // changed on disk while holding unsaved edits (already reported)
+	Buf      *buffer.Buffer
+	Hl       *highlighter
+	Lang     *config.Language
+	AutoVer  int  // buffer version an auto-save timer was last scheduled for
+	conflict bool // changed on disk while holding unsaved edits (already reported)
 
-	// servers are the language servers the tab is open on, chosen when it was
-	// opened (attachLSP) from Lang.Servers and kept until :lsp-restart, so
-	// that :config-reload does not move an open tab to another server.
-	servers []serverSlot
+	lspOn tabLSP // the language servers the tab is open on
 
 	// a transient tab (VS Code: preview) gives way to the next one until kept
 	Transient    bool
@@ -41,41 +52,18 @@ type Tab struct {
 	Img *ImageView
 	Dv  *DiffView // set while the tab is shown as a diff (diff mode)
 
-	// the file as the commit headRev has it, read-only, shown in place of the
-	// tab while diff mode shows HEAD on the right (diffhead.go)
-	head    *Tab
-	headRev string
+	head headView // the file as HEAD has it, while diff mode shows HEAD on the right (diffhead.go)
 
 	// set on the read-only tab that holds the base of the diff of the tab it
 	// names (DiffView.Left, diffleft.go)
 	leftOf *Tab
 
-	// Markdown preview beside the buffer
-	Preview   PreviewMode
-	prevCache *markdown.Doc
-	PrevW     int
-	prevVer   int
-	prevGen   int
-	// where the preview is scrolled to (a row of the rendered document), and
-	// the cursor position it was made for: a cursor that moved takes the preview
-	// along, the wheel moves it alone.
-	PrevTop int
-	prevCur buffer.Pos
-	// the <details> of the preview opened or closed with a click, by their ID
-	// (MdDetailsRow); the others are as written
-	detailsOpen map[int]bool
-
-	// mermaid fences and image sources found at scanVer (scanned reports
-	// whether that is valid)
-	scanned    bool
-	scanVer    int
-	scanBlocks []string
-	scanImages []string
+	Md MdPreview // the Markdown preview beside the buffer (preview.go)
 }
 
 // NewTab is a text tab holding b.
 func NewTab(b *buffer.Buffer) *Tab {
-	return &Tab{Kind: TabText, Buf: b, Hl: NewHighlighter(b.Path), lspVersion: -1}
+	return &Tab{Kind: TabText, Buf: b, Hl: NewHighlighter(b.Path), lspOn: tabLSP{version: -1, servers: nil}}
 }
 
 // Title is the name the tab bar shows for t.

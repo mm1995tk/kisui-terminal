@@ -51,7 +51,7 @@ func (a *App) layout() layout {
 	if a.core.FindShown() {
 		l.editY++
 	}
-	if a.showTerm {
+	if a.areas.showTerm {
 		l.panelH = a.panelHeight()
 	}
 	l.editH = max(0, l.top+l.bodyH-l.editY-l.panelH)
@@ -95,7 +95,7 @@ func (a *App) inEditorText(l layout, msg input.Mouse) bool {
 // the text of the current tab.
 func (a *App) overPreview(l layout, msg input.Mouse) bool {
 	t := a.core.Cur()
-	return t != nil && t.Kind == core.TabText && t.Preview == core.PreviewSplit && a.core.DiffFile(t) == nil &&
+	return t != nil && t.Kind == core.TabText && t.Md.Mode == core.PreviewSplit && a.core.DiffFile(t) == nil &&
 		msg.Col > a.editAreaW(t, l) && msg.Row >= l.editY-l.top && msg.Row < l.editY-l.top+l.editH
 }
 

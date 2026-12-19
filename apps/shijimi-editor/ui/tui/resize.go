@@ -8,6 +8,20 @@ import (
 // Pane resizing. The sizes the user picked are kept on the App, so they
 // survive closing and reopening the pane; layout() clamps them on every draw.
 
+// areaSizes is which areas of the screen are shown and the sizes the user
+// picked for them.
+type areaSizes struct {
+	showSide    bool
+	showTerm    bool
+	sideW       int // the width the user gave the sidebar
+	panelH      int // the height the user gave the terminal panel
+	previewPct  int
+	diffLeftPct int // base pane share of a split diff; 0 = half
+	explorerPct int // file tree share of the diff mode sidebar; 0 = 7/10
+	resizeMode  bool
+	resizing    input.ResizeTarget // border being dragged with the mouse
+}
+
 const (
 	resizeStep      = 2 // columns / rows per key press
 	previewStepPct  = 5
@@ -18,8 +32,8 @@ const (
 
 // sideWidth is the sidebar width: the user's choice, or a fifth of the screen.
 func (a *App) sideWidth() int {
-	if a.sideWPref > 0 {
-		return core.Clamp(a.sideWPref, minSideW, max(minSideW, min(a.w/2, a.w-30)))
+	if a.areas.sideW > 0 {
+		return core.Clamp(a.areas.sideW, minSideW, max(minSideW, min(a.w/2, a.w-30)))
 	}
 	return core.Clamp(a.w/5, 18, 36)
 }
@@ -27,16 +41,16 @@ func (a *App) sideWidth() int {
 // panelHeight is the terminal panel height: the user's choice, or 2/5 of the screen.
 func (a *App) panelHeight() int {
 	h := (a.h - 1) * 2 / 5
-	if a.panelHPref > 0 {
-		h = a.panelHPref
+	if a.areas.panelH > 0 {
+		h = a.areas.panelH
 	}
 	return core.Clamp(h, 6, max(6, a.h-8))
 }
 
 // previewPercent is the share of the width the editor gets beside the preview.
 func (a *App) previewPercent() int {
-	if a.previewPct > 0 {
-		return a.previewPct
+	if a.areas.previewPct > 0 {
+		return a.areas.previewPct
 	}
 	return defaultPreviewP
 }
@@ -51,34 +65,34 @@ func (a *App) editorWidth(total int) int {
 // separator take w columns: the user's share, or half.
 func (a *App) diffLeftWidth(w int) int {
 	avail := w - 1
-	if a.diffLeftPct <= 0 {
+	if a.areas.diffLeftPct <= 0 {
 		return avail / 2
 	}
-	return core.Clamp(avail*a.diffLeftPct/100, minPaneW, max(minPaneW, avail-minPaneW))
+	return core.Clamp(avail*a.areas.diffLeftPct/100, minPaneW, max(minPaneW, avail-minPaneW))
 }
 
 // ResizeSide moves the sidebar's border by delta cells.
 func (a *App) ResizeSide(delta int) {
-	a.sideWPref = a.sideWidth() + delta
-	a.sideWPref = a.sideWidth()
+	a.areas.sideW = a.sideWidth() + delta
+	a.areas.sideW = a.sideWidth()
 	a.core.FollowCursor()
 }
 
 // ResizeTerm moves the terminal panel's border by delta rows.
 func (a *App) ResizeTerm(delta int) {
-	a.panelHPref = a.panelHeight() + delta
-	a.panelHPref = a.panelHeight()
+	a.areas.panelH = a.panelHeight() + delta
+	a.areas.panelH = a.panelHeight()
 	a.core.FollowCursor()
 }
 
 func (a *App) resizePreviewBy(deltaPct int) {
-	a.previewPct = core.Clamp(a.previewPercent()+deltaPct, 10, 90)
+	a.areas.previewPct = core.Clamp(a.previewPercent()+deltaPct, 10, 90)
 	a.core.FollowCursor()
 }
 
 // ResetPanes puts the borders back where they start.
 func (a *App) ResetPanes() {
-	a.sideWPref, a.panelHPref, a.previewPct, a.diffLeftPct, a.explorerPct = 0, 0, 0, 0, 0
+	a.areas.sideW, a.areas.panelH, a.areas.previewPct, a.areas.diffLeftPct, a.areas.explorerPct = 0, 0, 0, 0, 0
 	a.pushLayout()
 	a.core.FollowCursor()
 }
@@ -87,7 +101,7 @@ func (a *App) ResetPanes() {
 func (a *App) StartResize() {
 	a.core.CloseCompletion()
 	a.core.CloseHover()
-	a.resizeMode = true
+	a.areas.resizeMode = true
 	a.pushLayout()
 	a.core.Info("resize.hint")
 }
@@ -101,7 +115,7 @@ func (a *App) editorBorder(t *core.Tab) input.ResizeTarget {
 		if a.core.SplitShown() {
 			return input.ResizeDiff
 		}
-	case t.Preview == core.PreviewSplit:
+	case t.Md.Mode == core.PreviewSplit:
 		return input.ResizePreview
 	}
 	return input.ResizeNone
@@ -131,10 +145,10 @@ func (a *App) borderLit(l layout, b input.ResizeTarget) bool {
 	switch {
 	case b == input.ResizeNone:
 		return false
-	case a.resizing == b:
+	case a.areas.resizing == b:
 		return true
 	}
-	return a.resizeMode && (a.keyBorder(l, true) == b || a.keyBorder(l, false) == b)
+	return a.areas.resizeMode && (a.keyBorder(l, true) == b || a.keyBorder(l, false) == b)
 }
 
 // separator is the │ of border b, lit or not (see borderLit).
@@ -164,17 +178,17 @@ func (a *App) moveBorder(l layout, target input.ResizeTarget, d int) {
 		a.ResizeTerm(-d)
 	case input.ResizeDiff:
 		if avail := l.rightW - 2; avail > 0 {
-			a.diffLeftPct = core.Clamp(pctToward(a.dvGeom(l).LeftW+d, avail, d), 1, 99)
+			a.areas.diffLeftPct = core.Clamp(pctToward(a.dvGeom(l).LeftW+d, avail, d), 1, 99)
 			a.core.FollowCursor()
 		}
 	case input.ResizePreview:
 		if avail := l.rightW - 1; avail > 0 {
-			a.previewPct = core.Clamp(pctToward(a.editAreaW(a.core.CurText(), l)+d, avail, d), 10, 90)
+			a.areas.previewPct = core.Clamp(pctToward(a.editAreaW(a.core.CurText(), l)+d, avail, d), 10, 90)
 			a.core.FollowCursor()
 		}
 	case input.ResizeExplorer:
 		if body := a.core.BodyH(); body > 0 {
-			a.explorerPct = core.Clamp(pctToward(a.core.ExplorerH()+d, body, d), 1, 99)
+			a.areas.explorerPct = core.Clamp(pctToward(a.core.ExplorerH()+d, body, d), 1, 99)
 			a.pushLayout()
 		}
 	case input.ResizeNone:
@@ -203,7 +217,7 @@ func (a *App) ResizeKey(key string) {
 	case "=":
 		a.ResetPanes()
 	case "esc", "enter", "q", "alt+r":
-		a.resizeMode = false
+		a.areas.resizeMode = false
 		a.core.ClearMsg()
 		return
 	}
@@ -215,7 +229,7 @@ func (a *App) resizeHit(l layout, x, y int) input.ResizeTarget {
 	switch {
 	case a.core.SideVisible() && x == l.sideW && y >= l.top && y < l.top+l.bodyH:
 		return input.ResizeSide
-	case a.showTerm && y == l.panelY && x >= l.fullX:
+	case a.areas.showTerm && y == l.panelY && x >= l.fullX:
 		return input.ResizeTerm
 	case a.core.SideVisible() && a.core.DiffMode() && !a.core.TreeHidden() && x < l.sideW && y == l.top+a.core.ExplorerH():
 		return input.ResizeExplorer
@@ -238,25 +252,25 @@ func (a *App) resizeHit(l layout, x, y int) input.ResizeTarget {
 
 // dragResize moves the border being dragged to the pointer.
 func (a *App) dragResize(l layout, x, y int) {
-	switch a.resizing {
+	switch a.areas.resizing {
 	case input.ResizeSide:
-		a.sideWPref = x
-		a.sideWPref = a.sideWidth()
+		a.areas.sideW = x
+		a.areas.sideW = a.sideWidth()
 	case input.ResizeTerm:
-		a.panelHPref = l.statusY - y
-		a.panelHPref = a.panelHeight()
+		a.areas.panelH = l.statusY - y
+		a.areas.panelH = a.panelHeight()
 	case input.ResizeExplorer:
 		if body := a.core.BodyH(); body > 0 {
-			a.explorerPct = core.Clamp(((y-l.top)*100+body-1)/body, 1, 99)
+			a.areas.explorerPct = core.Clamp(((y-l.top)*100+body-1)/body, 1, 99)
 			a.pushLayout()
 		}
 	case input.ResizeDiff:
 		if avail := l.rightW - 2; avail > 0 {
-			a.diffLeftPct = core.Clamp((x-l.rightX)*100/avail, 1, 99)
+			a.areas.diffLeftPct = core.Clamp((x-l.rightX)*100/avail, 1, 99)
 		}
 	case input.ResizePreview:
 		if avail := l.rightW - 1; avail > 0 {
-			a.previewPct = core.Clamp((x-l.rightX)*100/avail, 10, 90)
+			a.areas.previewPct = core.Clamp((x-l.rightX)*100/avail, 10, 90)
 		}
 	case input.ResizeNone:
 		// nothing to resize

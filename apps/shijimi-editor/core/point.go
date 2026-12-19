@@ -25,6 +25,13 @@ import (
 // pointFade is how long the lines that shj point points at stay lit.
 const pointFade = 3 * time.Second
 
+// pointing is the place an agent points at, and the count that tells the timer
+// of an older one's light.
+type pointing struct {
+	cur *Pointer // the lines an agent points at and its bubble; nil = none
+	seq int      // bumped on every pointing; the timer of an older one's light is dropped
+}
+
 // Pointer is a place shown to the person: lines of a file, lit, and a bubble
 // of text under them.
 type Pointer struct {
@@ -120,13 +127,13 @@ func (a *Core) pointAt(p Pointer, fade time.Duration) (msg.Msg, []Effect) {
 	}
 	p.Path = t.Path() // a file open through a symbolic link keeps the name it was opened by
 	a.placeAtPoint(t, p)
-	a.pointSeq++
+	a.point.seq++
 	p.Lit, p.Bubble = true, p.hasBubble()
-	a.Point = &p
+	a.point.cur = &p
 	if fade <= 0 {
 		return msg.Msg{}, nil
 	}
-	return msg.Msg{}, []Effect{StartTimer{After: fade, Fire: PointFade{a.pointSeq}}}
+	return msg.Msg{}, []Effect{StartTimer{After: fade, Fire: PointFade{a.point.seq}}}
 }
 
 // pointTarget checks, changing nothing, that p can be shown: the file is
@@ -181,8 +188,8 @@ func (a *Core) openPointed(p Pointer) (*Tab, msg.Msg) {
 	if t == nil || !sameFile(t.Path(), p.Path) {
 		return nil, msg.T("ctl.cantopen").Add(rel)
 	}
-	if t.Preview == PreviewFull {
-		t.Preview, t.scanned = PreviewSplit, false // the lines are not shown in the full preview
+	if t.Md.Mode == PreviewFull {
+		t.Md.Mode, t.Md.scanned = PreviewSplit, false // the lines are not shown in the full preview
 	}
 	return t, msg.Msg{}
 }
@@ -193,7 +200,7 @@ func (a *Core) openPointed(p Pointer) (*Tab, msg.Msg) {
 func (a *Core) placeAtPoint(t *Tab, p Pointer) {
 	// The popups that hang from the cursor, and a completion that would replace
 	// up to it, belong to where it was.
-	a.Comp, a.HoverText, a.HoverAt = nil, "", nil
+	a.Comp, a.Hover.Text, a.Hover.At = nil, "", nil
 	a.staleMouseHover() // a hover the pointer asked for and not answered yet is for there too
 	a.closeSignature()
 	a.endSnippet()
@@ -306,30 +313,30 @@ func (a *Core) scrollToPoint(t *Tab, start, end int, p Pointer) {
 
 // pointFaded ends the light of the pointing that m belongs to.
 func (a *Core) pointFaded(m PointFade) {
-	if a.Point == nil || m.seq != a.pointSeq {
+	if a.point.cur == nil || m.seq != a.point.seq {
 		return
 	}
-	a.Point.Lit = false
-	if !a.Point.Bubble {
-		a.Point = nil
+	a.point.cur.Lit = false
+	if !a.point.cur.Bubble {
+		a.point.cur = nil
 	}
 }
 
 // closePointBubble closes the bubble of the pointing; its light stays for as
 // long as it was to stay.
 func (a *Core) closePointBubble() {
-	if a.Point == nil {
+	if a.point.cur == nil {
 		return
 	}
-	a.Point.Bubble = false
-	if !a.Point.Lit {
-		a.Point = nil
+	a.point.cur.Bubble = false
+	if !a.point.cur.Lit {
+		a.point.cur = nil
 	}
 }
 
 // pointLit reports which lines of t are lit by the pointing.
 func (a *Core) pointLit(t *Tab) (start, end int, ok bool) {
-	p := a.Point
+	p := a.point.cur
 	if p == nil || !p.Lit || t == nil || t.Kind != TabText || t.Buf.Path != p.Path {
 		return 0, 0, false
 	}
@@ -339,7 +346,7 @@ func (a *Core) pointLit(t *Tab) (start, end int, ok bool) {
 // PointBubble reports whether t shows the bubble of the pointing, and under
 // which lines it hangs.
 func (a *Core) PointBubble(t *Tab) (start, end int, ok bool) {
-	p := a.Point
+	p := a.point.cur
 	if p == nil || !p.Bubble || t == nil || t.Kind != TabText || t.Buf.Path != p.Path {
 		return 0, 0, false
 	}
@@ -376,7 +383,7 @@ func pointLines(text string, w int) [][]rune {
 // border included), with at most rows lines of text: a text longer than that
 // ends in "…".
 func (a *Core) PointOverlay(w, rows int) screen.Overlay {
-	p := a.Point
+	p := a.point.cur
 	ov := screen.Overlay{Kind: screen.OverlayPoint}
 	if p == nil {
 		return ov

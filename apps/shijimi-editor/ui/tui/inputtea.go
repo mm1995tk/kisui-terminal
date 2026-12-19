@@ -152,8 +152,8 @@ func (a *App) locate(x, y int, m input.Mouse) input.Mouse {
 	if m.Action == input.MouseMotion {
 		switch {
 		case button:
-			a.dragButton = true
-		case a.dragButton && a.core.IsDragging():
+			a.ptr.dragButton = true
+		case a.ptr.dragButton && a.core.IsDragging():
 			// This terminal says which button a drag holds, so motion with none
 			// means the button is up: the release did not reach the editor.
 			// Without this, the pointer would go on selecting with no button held.
@@ -164,12 +164,12 @@ func (a *App) locate(x, y int, m input.Mouse) input.Mouse {
 	case m.Action == input.MousePress && button:
 		// capture starts
 		m.Region, m.Row, m.Col = a.hitTest(l, x, y)
-		a.capture = m.Region
-	case m.Action != input.MousePress && a.capture != input.RegionNone && (m.Action == input.MouseRelease || m.Button != input.MouseNone || a.pointerHeld()):
-		x0, y0 := a.regionOrigin(l, a.capture)
-		m.Region, m.Row, m.Col = a.capture, y-y0, x-x0
+		a.ptr.capture = m.Region
+	case m.Action != input.MousePress && a.ptr.capture != input.RegionNone && (m.Action == input.MouseRelease || m.Button != input.MouseNone || a.pointerHeld()):
+		x0, y0 := a.regionOrigin(l, a.ptr.capture)
+		m.Region, m.Row, m.Col = a.ptr.capture, y-y0, x-x0
 		if m.Action == input.MouseRelease { // capture ends
-			a.capture = input.RegionNone
+			a.ptr.capture = input.RegionNone
 		}
 	default:
 		m.Region, m.Row, m.Col = a.hitTest(l, x, y)
@@ -180,7 +180,7 @@ func (a *App) locate(x, y int, m input.Mouse) input.Mouse {
 // pointerHeld reports whether something is being dragged, for the terminals
 // that report a drag as motion with no button.
 func (a *App) pointerHeld() bool {
-	return a.resizing != input.ResizeNone || a.core.IsDragging() || a.term.sel.dragging || a.hsel.dragging || a.term.grab || a.core.PreviewDragging()
+	return a.areas.resizing != input.ResizeNone || a.core.IsDragging() || a.term.sel.dragging || a.hsel.dragging || a.term.grab || a.core.PreviewDragging()
 }
 
 // regionOrigin is the screen cell that is row 0, column 0 of a region.
@@ -207,7 +207,7 @@ func (a *App) hitTest(l layout, x, y int) (input.Region, int, int) {
 		return input.RegionNone, y, x
 	case a.core.SideVisible() && x < l.sideW:
 		return input.RegionExplorer, y - l.top, x
-	case a.showTerm && y >= l.panelY:
+	case a.areas.showTerm && y >= l.panelY:
 		return input.RegionTerminal, y - l.panelY - 2, x - l.fullX // row 0 is the first body line, under the frame and title
 	case l.inOtherPane(x, y):
 		return input.RegionOther, y - l.top, x - l.otherX
@@ -236,6 +236,16 @@ func (a *App) fromTea(msg tea.Msg) any {
 	return msg
 }
 
+// pointerState is what the pointer is doing: the region a held button is
+// captured by, the previous left press, whether the terminal says which
+// button a drag holds, and the axis the wheel is locked to.
+type pointerState struct {
+	capture    input.Region // the region a held pointer button is captured by (see locate)
+	lastClick  click        // the previous left press (see clicks)
+	dragButton bool         // the terminal has said which button a drag holds (see locate)
+	wheelAxis  wheelLock    // the axis the current wheel gesture is locked to (see wheellock.go)
+}
+
 // click is a left press, kept to tell a double click from two single ones.
 type click struct {
 	x, y int
@@ -249,11 +259,11 @@ const doubleClickTime = 400 * time.Millisecond
 // starts over. A GUI counts for itself and sends Mouse.Clicks.
 func (a *App) clicks(x, y int) int {
 	now := time.Now()
-	p := a.lastClick
+	p := a.ptr.lastClick
 	double := !p.at.IsZero() && p.x == x && p.y == y && now.Sub(p.at) < doubleClickTime
-	a.lastClick = click{x: x, y: y, at: now}
+	a.ptr.lastClick = click{x: x, y: y, at: now}
 	if double {
-		a.lastClick.at = time.Time{}
+		a.ptr.lastClick.at = time.Time{}
 		return 2
 	}
 	return 1

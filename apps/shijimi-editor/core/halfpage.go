@@ -101,8 +101,8 @@ func (a *Core) holdScrollRelease(msg input.Key) {
 // editor included). Text is not typed there, so losing IME input to
 // key-release reporting does no harm.
 func (a *Core) WantKeyReleases() bool {
-	return a.Mode != ModeInsert && a.Focus == FocusEditor && a.CurText() != nil &&
-		!a.overlayOpen() && !a.CmdOpen && !a.FindOpen && a.props.Len() == 0 && a.Ctx == nil && a.Composer == nil
+	return a.Helix.Mode != ModeInsert && a.Focus == FocusEditor && a.CurText() != nil &&
+		!a.overlayOpen() && !a.Cmd.Open && !a.Find.Open && a.ide.props.Len() == 0 && a.Ctx == nil && a.Composer == nil
 }
 
 // scrollKeepCursor scrolls the view by n lines (Ctrl+Alt+D / Ctrl+Alt+U) and

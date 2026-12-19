@@ -273,14 +273,14 @@ func tsgoProject(t *testing.T, f *fakeLSP, home, project string) (*Core, string)
 func open(t *testing.T, a *Core, path string) *Tab {
 	t.Helper()
 	if !a.OpenFile(path) {
-		t.Fatalf("open %s: %s", path, tt(a.Msg))
+		t.Fatalf("open %s: %s", path, tt(a.Status.Msg))
 	}
 	return a.CurText()
 }
 
 func slotNames(t *Tab) []string {
 	var out []string
-	for _, s := range t.servers {
+	for _, s := range t.lspOn.servers {
 		if s.wait != slotReady {
 			out = append(out, "(waiting)")
 		} else {
@@ -447,7 +447,7 @@ func TestTSGoNotInstalled(t *testing.T) {
 	f2 := newFakeLSP(map[string]string{})
 	a2, dir2 := tsgoProject(t, f2, "", "")
 	open(t, a2, filepath.Join(dir2, "a.ts"))
-	if got := tt(a2.Msg); !strings.Contains(got, "acp.notfound") || !strings.Contains(got, tsServer) {
+	if got := tt(a2.Status.Msg); !strings.Contains(got, "acp.notfound") || !strings.Contains(got, tsServer) {
 		t.Errorf("message %q", got)
 	}
 }
@@ -474,7 +474,7 @@ func TestTSGoCommandChosen(t *testing.T) {
 		if ss := f.started(); len(ss) != 0 {
 			t.Fatalf("started %d servers", len(ss))
 		}
-		if got := tt(a.Msg); !strings.Contains(got, "my-tsgo") {
+		if got := tt(a.Status.Msg); !strings.Contains(got, "my-tsgo") {
 			t.Errorf("message %q", got)
 		}
 	})

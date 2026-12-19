@@ -45,8 +45,8 @@ func modeStyleName(m EditMode) screen.Style {
 func (a *Core) StatusOf() screen.Status {
 	var s screen.Status
 	if a.Focus == FocusEditor && a.CurText() != nil {
-		s.Mode, s.Style = a.Mode.label(), modeStyleName(a.Mode)
-		if p := a.Pending; p != "" {
+		s.Mode, s.Style = a.Helix.Mode.label(), modeStyleName(a.Helix.Mode)
+		if p := a.Helix.Pending; p != "" {
 			if p == " " {
 				p = "space"
 			}
@@ -54,7 +54,7 @@ func (a *Core) StatusOf() screen.Status {
 		}
 	}
 	s.Tour = a.TourStatus()
-	if a.Restricted {
+	if a.Trust.Restricted {
 		s.Restricted = msg.T("trust.status")
 	}
 	s.Branch = a.Branch
@@ -103,8 +103,8 @@ func (a *Core) StatusOf() screen.Status {
 	switch {
 	case a.ConfirmOverlay() != nil:
 		// the confirmation is an Overlay, drawn over the status line
-	case !a.Msg.IsZero():
-		s.Msg, s.MsgErr = a.Msg, a.MsgErr
+	case !a.Status.Msg.IsZero():
+		s.Msg, s.MsgErr = a.Status.Msg, a.Status.Err
 	case a.PrShown() && !a.Gd.Rv.Sync.Text().IsZero():
 		s.Msg = a.Gd.Rv.Sync.Text()
 	case !a.DiffMode():
@@ -123,8 +123,8 @@ func (a *Core) ConfirmOverlay() *screen.Overlay {
 	case a.Confirm != nil:
 		ov.Title = a.Confirm.Prompt
 		ov.Items = []screen.Item{{Label: msg.S("y")}, {Label: msg.S("n")}}
-	case (a.confirmQuit || a.confirmClose) && !a.Msg.IsZero():
-		ov.Title = a.Msg
+	case (a.closing.quit || a.closing.tab) && !a.Status.Msg.IsZero():
+		ov.Title = a.Status.Msg
 	default:
 		return nil
 	}
@@ -134,19 +134,19 @@ func (a *Core) ConfirmOverlay() *screen.Overlay {
 // CmdlineState is the line of a find ("/", "?"), a select ("s") or Go to
 // line when it is open.
 func (a *Core) CmdlineState() *screen.Cmdline {
-	if !a.CmdOpen {
+	if !a.Cmd.Open {
 		return nil
 	}
-	return &screen.Cmdline{Prefix: a.cmdPrefix(), Text: a.cmdInput.Value(), Cursor: a.cmdInput.Position()}
+	return &screen.Cmdline{Prefix: a.cmdPrefix(), Text: a.Cmd.input.Value(), Cursor: a.Cmd.input.Position()}
 }
 
 // FindState is the find bar when it is open.
 func (a *Core) FindState() *screen.Cmdline {
-	if !a.FindOpen {
+	if !a.Find.Open {
 		return nil
 	}
 	return &screen.Cmdline{
-		Prefix: FindLabel(), Text: a.FindInput.Value(), Cursor: a.FindInput.Position(),
+		Prefix: FindLabel(), Text: a.Find.Input.Value(), Cursor: a.Find.Input.Position(),
 		Hint: msg.T("app.findhint"),
 	}
 }

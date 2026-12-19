@@ -539,8 +539,8 @@ func TestMarkKeysMoveAcrossFiles(t *testing.T) {
 		t.Error("the hint stays after the mark is gone")
 	}
 	keys(a, "space", "k", "d")
-	if a.Msg.Key != "mark.noneline" {
-		t.Errorf("done on a line without a mark: %v", a.Msg)
+	if a.Status.Msg.Key != "mark.noneline" {
+		t.Errorf("done on a line without a mark: %v", a.Status.Msg)
 	}
 	a.OpenFile(fa)
 	keys(a, "space", "k", "D")
@@ -548,8 +548,8 @@ func TestMarkKeysMoveAcrossFiles(t *testing.T) {
 		t.Errorf("after D: %d", a.MarkCount(fa))
 	}
 	keys(a, "]", "m")
-	if a.Msg.Key != "mark.none" {
-		t.Errorf("]m with no marks: %v", a.Msg)
+	if a.Status.Msg.Key != "mark.none" {
+		t.Errorf("]m with no marks: %v", a.Status.Msg)
 	}
 }
 
@@ -659,8 +659,8 @@ func TestMarksAreNotInSingleFileMode(t *testing.T) {
 		t.Error("the keys of the marks are hinted")
 	}
 	keys(s, "]", "m")
-	if tb.Buf.Cur.Row != 2 || !s.Msg.IsZero() {
-		t.Errorf("]m: row %d, msg %v", tb.Buf.Cur.Row, s.Msg)
+	if tb.Buf.Cur.Row != 2 || !s.Status.Msg.IsZero() {
+		t.Errorf("]m: row %d, msg %v", tb.Buf.Cur.Row, s.Status.Msg)
 	}
 	if r := markCall(t, s, "add", fa, "4", "x"); r.OK {
 		t.Errorf("add in single-file mode: %+v", r)
@@ -705,8 +705,8 @@ func TestMarksMovedAreKeptByEverySave(t *testing.T) {
 			tb.Buf.SetCursor(0, 0, false)
 			tb.Buf.Insert("new\n")
 			runMarkWrites(t, a, c.save(a))
-			if a.MsgErr {
-				t.Fatalf("save: %v", a.Msg)
+			if a.Status.Err {
+				t.Fatalf("save: %v", a.Status.Msg)
 			}
 			if got := keptLine(t, a); got != 4 {
 				t.Errorf("kept line = %d, want 4", got)

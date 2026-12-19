@@ -89,7 +89,7 @@ func TestRenderGolden(t *testing.T) {
 		a.core.SplitOpen()
 		keys(a, "esc") // close the file picker the split opens
 		a.Update(tea.WindowSizeMsg{Width: 120, Height: 30})
-		if !a.core.Split {
+		if !a.core.Panes.Split {
 			t.Fatal("the window is not split")
 		}
 		checkGolden(t, "split", a)
@@ -115,7 +115,7 @@ func TestRenderGolden(t *testing.T) {
 	t.Run("hover", func(t *testing.T) {
 		a := goldenApp(t)
 		keys(a, "j", "j", "j", "j", "j", "w", "l")
-		a.core.HoverText = goplsHover
+		a.core.Hover.Text = goplsHover
 		checkGolden(t, "hover", a)
 	})
 
@@ -177,7 +177,7 @@ func TestRenderGolden(t *testing.T) {
 	t.Run("cmdline", func(t *testing.T) {
 		a := goldenApp(t)
 		keys(a, "/", "w", "r", "i")
-		if !a.core.CmdOpen {
+		if !a.core.Cmd.Open {
 			t.Fatal("the command line is not open")
 		}
 		checkGolden(t, "cmdline", a)
@@ -187,7 +187,7 @@ func TestRenderGolden(t *testing.T) {
 		a := goldenApp(t)
 		drive(a, a.effectCmd(a.core.OpenFind()...))
 		keys(a, "f", "m", "t")
-		if !a.core.FindOpen {
+		if !a.core.Find.Open {
 			t.Fatal("the find bar is not open")
 		}
 		checkGolden(t, "find", a)
@@ -196,7 +196,7 @@ func TestRenderGolden(t *testing.T) {
 	t.Run("status", func(t *testing.T) {
 		a := goldenApp(t)
 		keys(a, "i", "x", "esc", "v", "l")
-		a.core.Msg = msg.S("保存しました")
+		a.core.Status.Msg = msg.S("保存しました")
 		checkGolden(t, "status", a)
 	})
 
@@ -226,7 +226,7 @@ func (a *App) renderFrameText() string {
 func TestLineStates(t *testing.T) {
 	a := goldenApp(t)
 	keys(a, "i", "x", "esc")
-	a.core.Msg, a.core.MsgErr = msg.S("失敗"), true
+	a.core.Status.Msg, a.core.Status.Err = msg.S("失敗"), true
 
 	if ti := a.core.TitleOf(a.core.Cur()); ti == nil || ti.Text != "a.txt" || !ti.Dirty {
 		t.Errorf("title = %+v", ti)

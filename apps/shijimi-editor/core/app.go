@@ -11,7 +11,6 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/config"
 	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
-	"github.com/mm1995tk/shijimi-editor/core/internal/ide"
 	"github.com/mm1995tk/shijimi-editor/core/internal/lsp"
 	"github.com/mm1995tk/shijimi-editor/core/internal/paths"
 	"github.com/mm1995tk/shijimi-editor/core/internal/prhost"
@@ -35,133 +34,73 @@ const (
 // keeps what only a terminal has: which regions are
 // shown, the terminal panel and the pane sizes the user picked.
 type Core struct {
-	sizes        input.Sizes  // the sizes the UI last gave (SetSizes)
-	layout       input.Layout // the regions the UI last said it shows (SetLayout)
-	treeHidden   bool         // the file tree is not in the sidebar (SetTreeHidden)
-	changesInGUI bool         // the GUI shows the CHANGES of the diff mode against HEAD (SetChangesInGUI)
-	// changesPRInGUI: the GUI shows those against a pull request too (SetChangesPRInGUI).
-	changesPRInGUI bool
-	// guiExplorer asks the GUI to focus its file explorer (SetGUIExplorer); nil outside a GUI workspace.
-	guiExplorer func() error
-	// guiChanges asks the GUI to focus its CHANGES list (SetGUIChanges); nil outside a GUI workspace.
-	guiChanges func() error
-	// changesSpace: the next key follows a Space pressed in the GUI CHANGES list (changes-key).
-	changesSpace bool
+	sizes  input.Sizes  // the sizes the UI last gave (SetSizes)
+	layout input.Layout // the regions the UI last said it shows (SetLayout)
+	gui    guiFront     // what the GUI around the editor (kisui-terminal) shows and asks for (layout.go)
 	// keyHelp is the place whose `?` list is open (AreaNone: none). See areakeys.go.
 	keyHelp Area
 
 	Root           string
 	GitTop         string
 	Cfg            *config.Config
-	keymap         helixKeymap
-	lastIns        *insertRecord // what "." repeats
-	recIns         *insertRecord // the insert being recorded, until Esc
-	replaying      bool          // "." is running; do not record
-	port           Port          // the UI's side of what the core cannot do itself (New)
-	releases       bool          // the terminal reports key releases (the ReleasesReported input)
-	copyOnOpenFail string        // the URL openPRURL asked to open: copy it if that fails
+	port           Port   // the UI's side of what the core cannot do itself (New)
+	releases       bool   // the terminal reports key releases (the ReleasesReported input)
+	copyOnOpenFail string // the URL openPRURL asked to open: copy it if that fails
 	Lsp            *lspManager
 	Focus          Focus
 	Explorer       *Explorer
 	treeTicks      int     // watch ticks since the tree was last reloaded
 	shared         *Shared // what the process has one of (open files, the build)
 	Pal            *Palette
-	wsSyms         []lsp.Symbol // rows of the project symbol picker
-	wsClient       *lsp.Client  // server the project symbol picker asks
+	wsPick         symbolPicker // the project symbol picker (symbols.go)
 	Search         *SearchPanel
 	Tabs           []*Tab
-	jumps          []jumpLoc // positions to return to (Ctrl+O / Ctrl+I)
-	jumpIdx        int       // where in jumps the user is; len(jumps) = at the newest
+	jumps          jumpList // positions to return to (Ctrl+O / Ctrl+I; jumplist.go)
 	Active         int
 	Branch         string
 	Gd             gitDiff
-	onLeft         bool      // while a key acts on the left side of diff mode, Cur is its tab (diffleft.go)
-	Confirm        *YesNo    // a y/n question on the status line
-	Restricted     bool      // the folder is not trusted: restricted mode (trust.go)
-	TrustAsk       *TrustAsk // the question whether to trust the folder (trust.go)
-	// prFetchDeclined: the user did not trust the folder when a pull request
-	// was to be fetched; while this editor runs, pull requests open without
-	// fetching and without asking again (trust.go)
-	prFetchDeclined bool
-	Card            *PrCard   // a review thread shown like a hover
-	Composer        *composer // the editor for a review comment
+	onLeft         bool       // while a key acts on the left side of diff mode, Cur is its tab (diffleft.go)
+	Confirm        *YesNo     // a y/n question on the status line
+	Trust          trustState // whether the folder is trusted, and the questions about it (trust.go)
+	Card           *PrCard    // a review thread shown like a hover
+	Composer       *composer  // the editor for a review comment
 
 	// Helix modal state
-	Mode           EditMode
-	Pending        string
-	count          int
-	lastSearch     string
-	searchBackward bool
+	Helix HelixState // the modal editing: the mode, the keys pending and what "." repeats (helix.go, helixkeys.go)
 
-	// bottom command line ("/" search, "#" go to line, "s" select)
-	CmdOpen  bool
-	cmdKind  string
-	cmdInput widget.InputField
-	cmdFrom  buffer.Pos
+	Cmd  CmdLine // the bottom command line ("/" search, "#" go to line, "s" select; commands.go)
+	Find FindBar // the find bar (Ctrl+F in insert mode)
 
-	// find bar (Ctrl+F in insert mode)
-	FindOpen   bool
-	FindInput  widget.InputField
-	findOrigin buffer.Pos
+	Comp    *CompletionPopup
+	sig     sigHelp // the signature help popup (signature.go)
+	snip    *snippetSession
+	Hover   HoverPopup // the hover popup of the language server (hover.go)
+	Ctx     *CtxPreview
+	point   pointing    // the lines an agent points at (point.go)
+	copied  titleCopied // the copy icon of the title row showing a copy (titlecopy.go)
+	marks   agentMarks  // the marks of agents (mark.go)
+	noteFit noteFit     // the cursor as the last frame showed it, to keep it in view when note rows come or go (FitCursor)
+	Tour    *Tour       // the tour being shown (tour.go); nil = none
 
-	Comp        *CompletionPopup
-	sig         *SignaturePopup
-	sigSeq      int // bumped on every request and close; stale replies are dropped
-	snip        *snippetSession
-	HoverText   string
-	HoverScroll int
-	hov         hoverState  // the popup's diagnostics, current section and zoom (hoversec.go)
-	HoverAt     *buffer.Pos // the character a mouse-triggered popup hangs from (a place in the file, not on the screen); nil = at the cursor
-	HoverWord   WordSpan    // word the pointer's pending or open hover belongs to
-	HoverCell   ScreenPt    // last cell the pointer rested on without a button
-	hoverPos    buffer.Pos  // the character under that cell (hoverPosOK: there is one)
-	hoverPosOK  bool
-	HoverSeq    int // bumped on every input; stale dwell timers and replies are dropped
-	Ctx         *CtxPreview
-	Point       *Pointer    // the lines an agent points at and its bubble (point.go); nil = none
-	pointSeq    int         // bumped on every pointing; the timer of an older one's light is dropped
-	copied      titleCopied // the copy icon of the title row showing a copy (titlecopy.go)
-	marks       *markState  // the marks of agents (mark.go); nil until first needed
-	markGen     int         // bumped on every change of the marks; a diff view built before it is out of date
-	noteFit     noteFit     // the cursor as the last frame showed it, to keep it in view when note rows come or go (FitCursor)
-	Tour        *Tour       // the tour being shown (tour.go); nil = none
-
-	// Claude Code IDE integration (see ide.go)
-	ide       *ide.Server
-	props     ide.Proposals // agent changes waiting for the user's decision
-	propShown *ProposalView // the first of them as drawn (PropView)
-	selTrack  ide.SelectionTracker
+	ide ideLink // the Claude Code IDE integration (idecall.go, ideproposal.go)
 
 	// PrevSel is the text of the Markdown preview picked with the mouse.
 	PrevSel PreviewSel
 
-	Clipboard    string
-	Msg          msg.Msg
-	MsgErr       bool
-	confirmQuit  bool
-	confirmClose bool
-	closeAsked   bool // CloseTab asked the question during this key
-	Follow       bool // scroll to the cursor on next render
-	dragging     bool
-	Hold         holdScroll
-	HoldSeq      int  // tells the current hold-scroll tick chain from stale ones
-	LineFlip     bool // line numbers shown the other way (\ held, or toggled with \)
+	Clipboard string
+	Status    StatusMsg // the message of the status line
+	closing   closeAsk  // the questions before quitting or closing a tab with unsaved changes
+	Follow    bool      // scroll to the cursor on next render
+	dragging  bool
+	Hold      holdScroll
+	HoldSeq   int  // tells the current hold-scroll tick chain from stale ones
+	LineFlip  bool // line numbers shown the other way (\ held, or toggled with \)
 
-	single  bool // 単体編集モード: 1 つのファイルだけを開き、閉じたら終了する
-	PrevTab *Tab // the file shown before the current one (ga)
-	// side by side editor panes (see window.go): the focused pane shows cur(), the
-	// other one shows other, and pane is the side (0 = left) the focused one is on
-	Split     bool
-	Pane      int
-	Other     *Tab
-	otherPrev *Tab // PrevTab of the other pane
-	seenTab   *Tab // the file shown when the last event was handled
-	Commands  []Command
-	Mermaid   map[string]*previewJob
-	MdImages  map[string]*previewJob // images in the Markdown preview, by file path
-	// PreviewGen counts finished jobs, so the preview is drawn again when one
-	// finishes
-	PreviewGen int
+	single   bool      // 単体編集モード: 1 つのファイルだけを開き、閉じたら終了する
+	Panes    PaneSplit // the editor panes side by side (window.go)
+	seenTab  *Tab      // the file shown when the last event was handled
+	Commands []Command
+	Previews previewJobs // the diagrams and images of the Markdown preview being made (preview.go)
 }
 
 // New creates the core rooted at dir, optionally opening file. p is the Port of the
@@ -186,7 +125,7 @@ func New(p Port, dir, file string, b Build) (*Core, error) {
 	if file != "" && a.OpenFile(file) {
 		a.Focus = FocusEditor
 	}
-	if a.Restricted {
+	if a.Trust.Restricted {
 		a.askTrust(trustOnOpen)
 	}
 	a.finishStart()
@@ -207,8 +146,8 @@ func NewSingle(p Port, file string, b Build) (*Core, error) {
 	}
 	if !a.OpenFile(abs) {
 		m := msg.T("app.cantopen")
-		if !a.Msg.IsZero() {
-			m = a.Msg
+		if !a.Status.Msg.IsZero() {
+			m = a.Status.Msg
 		}
 		return nil, msg.ErrOf(m)
 	}
@@ -252,21 +191,21 @@ func build(sh *Shared, p Port, root string, single bool) (*Core, error) {
 	findInput := widget.NewInputField(0)
 	findInput.Placeholder = msg.T("app.find")
 	a := &Core{
-		Root:       root,
-		Restricted: restricted,
-		Cfg:        cfg,
-		Lsp:        newLSPManager(cfg, root),
-		Explorer:   explorer,
-		shared:     sh,
-		Pal:        newPalette(),
-		Search:     newSearchPanel(cfg.Search),
-		Focus:      focus,
-		Gd:         gitDiff{Split: true},
-		single:     single,
-		port:       portOrNop(p),
-		FindInput:  findInput,
-		cmdInput:   widget.NewInputField(0),
-		Commands:   commands,
+		Root:     root,
+		Trust:    trustState{Restricted: restricted, Ask: nil, prFetchDeclined: false},
+		Cfg:      cfg,
+		Lsp:      newLSPManager(cfg, root),
+		Explorer: explorer,
+		shared:   sh,
+		Pal:      newPalette(),
+		Search:   newSearchPanel(cfg.Search),
+		Focus:    focus,
+		Gd:       gitDiff{Split: true},
+		single:   single,
+		port:     portOrNop(p),
+		Find:     FindBar{Open: false, Input: findInput, origin: buffer.Pos{}},
+		Cmd:      CmdLine{Open: false, kind: "", input: widget.NewInputField(0), from: buffer.Pos{}},
+		Commands: commands,
 	}
 	a.Pal.tr = a.text
 	if cfg.Editor.Theme != "" {
@@ -336,14 +275,20 @@ func (a *Core) withBuf(f func(b *buffer.Buffer)) {
 	}
 }
 
+// StatusMsg is the message of the status line, and whether it is an error.
+type StatusMsg struct {
+	Msg msg.Msg
+	Err bool
+}
+
 // Info shows a message on the status line.
 func (a *Core) Info(key string, args ...any) {
-	a.Msg, a.MsgErr = msg.T(key, args...), false
+	a.Status.Msg, a.Status.Err = msg.T(key, args...), false
 }
 
 // Fail shows err on the status line as an error.
 func (a *Core) Fail(err error) {
-	a.Msg, a.MsgErr = msg.Of(err), true
+	a.Status.Msg, a.Status.Err = msg.Of(err), true
 }
 
 // SetFocus moves the keys to f (always the editor in single-file mode).
@@ -369,7 +314,7 @@ func (a *Core) addTab(t *Tab) {
 	a.Tabs = append(a.Tabs, t)
 	a.Active = len(a.Tabs) - 1
 	a.Follow = true
-	a.Mode = ModeNormal
+	a.Helix.Mode = ModeNormal
 }
 
 // reveal selects path in the file tree, which single-file mode does not have.
@@ -681,6 +626,14 @@ func (a *Core) deleteFile() []Effect {
 	})
 }
 
+// closeAsk is where the questions before losing unsaved changes stand: the
+// next quit or close goes ahead when it was already asked once.
+type closeAsk struct {
+	quit  bool // quitting was asked about
+	tab   bool // closing the tab was asked about
+	asked bool // CloseTab asked the question during this key
+}
+
 // CloseTab closes the current tab; force closes it without asking about unsaved
 // changes.
 func (a *Core) CloseTab(force bool) []Effect {
@@ -688,25 +641,25 @@ func (a *Core) CloseTab(force bool) []Effect {
 	if t == nil {
 		return nil
 	}
-	if !force && t.dirty() && !a.confirmClose {
-		a.confirmClose = true
-		a.closeAsked = true
-		a.Msg, a.MsgErr = msg.T("app.closeunsaved"), true
+	if !force && t.dirty() && !a.closing.tab {
+		a.closing.tab = true
+		a.closing.asked = true
+		a.Status.Msg, a.Status.Err = msg.T("app.closeunsaved"), true
 		return nil
 	}
-	a.confirmClose = false
-	keep := a.Other
+	a.closing.tab = false
+	keep := a.Panes.Other
 	a.dropTab(a.Active)
 	switch {
-	case a.Split && keep != nil:
+	case a.Panes.Split && keep != nil:
 		// the pane of the closed file goes, and the other file fills the area
-		a.Split, a.Pane, a.Other, a.otherPrev = false, 0, nil, nil
+		a.Panes.Split, a.Panes.Pane, a.Panes.Other, a.Panes.otherPrev = false, 0, nil, nil
 		a.Active = a.tabIndex(keep)
 	case a.Active >= len(a.Tabs):
 		a.Active = len(a.Tabs) - 1
 	}
 	a.Comp = nil
-	a.Mode = ModeNormal
+	a.Helix.Mode = ModeNormal
 	if a.single {
 		return a.Quit()
 	}
@@ -737,12 +690,12 @@ func (a *Core) CloseTabs(keep *Tab, force bool) []Effect {
 			a.dropTab(i)
 		}
 	}
-	a.Split, a.Pane, a.Other, a.otherPrev, a.PrevTab = false, 0, nil, nil, nil
+	a.Panes.Split, a.Panes.Pane, a.Panes.Other, a.Panes.otherPrev, a.Panes.Prev = false, 0, nil, nil, nil
 	a.Active = max(a.tabIndex(keep), 0)
 	a.seenTab = a.curTab()
-	a.confirmClose = false
+	a.closing.tab = false
 	a.Comp = nil
-	a.Mode = ModeNormal
+	a.Helix.Mode = ModeNormal
 	if len(a.Tabs) == 0 && a.Focus == FocusEditor {
 		a.Focus = FocusExplorer
 	}
@@ -766,8 +719,8 @@ func (a *Core) dropTab(i int) {
 
 // SwitchLast shows the file shown before the current one (ga).
 func (a *Core) SwitchLast() {
-	i := slices.Index(a.Tabs, a.PrevTab)
-	if a.PrevTab == nil || i < 0 || i == a.Active {
+	i := slices.Index(a.Tabs, a.Panes.Prev)
+	if a.Panes.Prev == nil || i < 0 || i == a.Active {
 		a.InfoText(msg.T("app.nolast"))
 		return
 	}
@@ -781,7 +734,7 @@ func (a *Core) TrackLast() {
 	cur := a.curTab()
 	if cur != a.seenTab {
 		if a.seenTab != nil && slices.Contains(a.Tabs, a.seenTab) {
-			a.PrevTab = a.seenTab
+			a.Panes.Prev = a.seenTab
 		}
 		a.seenTab = cur
 	}
@@ -789,7 +742,7 @@ func (a *Core) TrackLast() {
 
 // ToggleSide shows or hides the sidebar.
 func (a *Core) ToggleSide() {
-	if a.single || (a.treeHidden && !a.ChangesListShown()) {
+	if a.single || (a.gui.treeHidden && !a.ChangesListShown()) {
 		return // nothing to show or hide: the tree is elsewhere and there is no CHANGES list
 	}
 	a.SetSide(!a.SideShown())
@@ -827,9 +780,9 @@ func (a *Core) dirtyCount() int {
 
 // Quit ends the program, asking first when files have unsaved changes.
 func (a *Core) Quit() []Effect {
-	if d := a.dirtyCount(); d > 0 && !a.confirmQuit {
-		a.confirmQuit = true
-		a.Msg, a.MsgErr = msg.T("app.quitunsaved", d), true
+	if d := a.dirtyCount(); d > 0 && !a.closing.quit {
+		a.closing.quit = true
+		a.Status.Msg, a.Status.Err = msg.T("app.quitunsaved", d), true
 		return nil
 	}
 	a.port.TermClose()
@@ -843,40 +796,48 @@ func (a *Core) exit() []Effect {
 	return nil
 }
 
+// FindBar is the find bar (Ctrl+F in insert mode): whether it is open, what is
+// typed, and where the cursor was when it opened.
+type FindBar struct {
+	Open   bool
+	Input  widget.InputField
+	origin buffer.Pos
+}
+
 // OpenFind opens the find bar on the current file.
 func (a *Core) OpenFind() []Effect {
 	t := a.CurText()
 	if t == nil {
 		return nil
 	}
-	a.FindOpen = true
+	a.Find.Open = true
 	a.Focus = FocusEditor
-	a.findOrigin = t.Buf.Cur
+	a.Find.origin = t.Buf.Cur
 	if sel := t.Buf.SelectedText(); sel != "" && !strings.Contains(sel, "\n") {
-		a.FindInput.SetValue(sel)
+		a.Find.Input.SetValue(sel)
 	}
-	a.FindInput.CursorEnd()
-	a.FindInput.Focus()
+	a.Find.Input.CursorEnd()
+	a.Find.Input.Focus()
 	return nil
 }
 
 func (a *Core) closeFind() {
-	a.FindOpen = false
-	a.FindInput.Blur()
+	a.Find.Open = false
+	a.Find.Input.Blur()
 }
 
 func (a *Core) findNext(from buffer.Pos, backward bool) {
 	t := a.CurText()
-	q := a.FindInput.Value()
+	q := a.Find.Input.Value()
 	if t == nil || q == "" {
 		return
 	}
 	p, ok := t.Buf.Find(q, from, backward)
 	if !ok {
-		a.Msg, a.MsgErr = msg.T("app.notfound").Add(q), true
+		a.Status.Msg, a.Status.Err = msg.T("app.notfound").Add(q), true
 		return
 	}
-	a.Msg = msg.Msg{}
+	a.Status.Msg = msg.Msg{}
 	t.Buf.SelectRange(p, buffer.Pos{Row: p.Row, Col: p.Col + len([]rune(q))})
 	a.Follow = true
 }
@@ -1076,26 +1037,26 @@ func (a *Core) HandleKey(in input.Key) []Effect {
 	// The question "discard and close?" is answered by asking to close again, by
 	// any key that does it (Space b d, or a key the user bound to :bc). It ends
 	// with the first key that neither asks again nor continues a Space sequence.
-	a.closeAsked = false
+	a.closing.asked = false
 	defer func() {
-		if !a.closeAsked && key != "q" && key != "esc" && !a.InSpaceTree() {
-			a.confirmClose = false
+		if !a.closing.asked && key != "q" && key != "esc" && !a.InSpaceTree() {
+			a.closing.tab = false
 		}
 	}()
-	a.Msg = msg.Msg{}
-	if a.sig != nil && (key == "esc" || !a.sigVisible()) {
+	a.Status.Msg = msg.Msg{}
+	if a.sig.popup != nil && (key == "esc" || !a.sigVisible()) {
 		a.closeSignature()
 	}
-	if a.HoverAt != nil {
+	if a.Hover.At != nil {
 		// A popup the pointer opened never takes keys: it closes whatever has the
 		// focus, and the key goes on to it.
-		a.HoverText, a.HoverAt = "", nil
+		a.Hover.Text, a.Hover.At = "", nil
 	}
 	if a.Card != nil && a.Card.ByPointer {
 		a.Card = nil // the same for a comment card the pointer opened
 	}
 	if key != "ctrl+q" {
-		a.confirmQuit = false
+		a.closing.quit = false
 	}
 	if a.keyHelp != a.activeArea() {
 		// The `?` list of a place that no longer has the keys (the pointer moved
@@ -1103,7 +1064,7 @@ func (a *Core) HandleKey(in input.Key) []Effect {
 		a.keyHelp = AreaNone
 	}
 
-	if a.TrustAsk != nil {
+	if a.Trust.Ask != nil {
 		return a.handleTrustKey(key)
 	}
 	if a.Search.Open {
@@ -1118,13 +1079,13 @@ func (a *Core) HandleKey(in input.Key) []Effect {
 	if a.Confirm != nil {
 		return a.handleConfirmKey(key)
 	}
-	if a.props.Len() > 0 {
+	if a.ide.props.Len() > 0 {
 		return a.handleProposalKey(in)
 	}
 	if a.Ctx != nil {
 		return a.HandleContextKey(in)
 	}
-	if a.CmdOpen {
+	if a.Cmd.Open {
 		return a.handleCmdlineKey(in)
 	}
 	if a.InResizeMode() {
@@ -1137,19 +1098,19 @@ func (a *Core) HandleKey(in input.Key) []Effect {
 		a.port.ResizeKey(key)
 		return nil
 	}
-	if a.changesSpace {
+	if a.gui.changesSpace {
 		// The Space the GUI pressed in its CHANGES list: this key follows it, whatever has the focus here.
-		a.changesSpace = false
+		a.gui.changesSpace = false
 		if key == "esc" {
-			a.Pending = ""
+			a.Helix.Pending = ""
 			return nil
 		}
 		if !a.InSpaceTree() {
-			a.Pending = " "
+			a.Helix.Pending = " "
 		}
 		cmd := a.spaceKey(key)
 		// A group of the Space tree waits for one more key, which follows the same way.
-		a.changesSpace = a.InSpaceTree()
+		a.gui.changesSpace = a.InSpaceTree()
 		return cmd
 	}
 	if a.Card != nil {
@@ -1157,7 +1118,7 @@ func (a *Core) HandleKey(in input.Key) []Effect {
 			return cmd
 		}
 	}
-	if a.Point != nil && a.Point.Bubble && a.Focus != FocusTerminal {
+	if a.point.cur != nil && a.point.cur.Bubble && a.Focus != FocusTerminal {
 		// The bubble of a pointing closes at a key that does not go to the
 		// terminal (where the person may be talking to the agent): Esc only
 		// closes it, any other key closes it and goes on.
@@ -1166,7 +1127,7 @@ func (a *Core) HandleKey(in input.Key) []Effect {
 			return nil
 		}
 	}
-	if a.HoverText != "" {
+	if a.Hover.Text != "" {
 		if d := hoverScrollKey(key); d != 0 {
 			a.ScrollHover(d)
 			return nil
@@ -1181,7 +1142,7 @@ func (a *Core) HandleKey(in input.Key) []Effect {
 			a.ToggleHoverZoom()
 			return nil
 		}
-		a.HoverText = ""
+		a.Hover.Text = ""
 		if key == "esc" {
 			return nil
 		}
@@ -1233,14 +1194,14 @@ func (a *Core) HandleKey(in input.Key) []Effect {
 	}
 	t := a.Cur()
 	if t == nil {
-		if a.treeHidden {
+		if a.gui.treeHidden {
 			// The keys stay in the editor with no tab to show: the Space leader works
 			// here as it does in the tree.
 			if a.InSpaceTree() {
 				return a.spaceKey(key)
 			}
 			if key == "space" {
-				a.Pending = " "
+				a.Helix.Pending = " "
 				return nil
 			}
 		}
@@ -1259,7 +1220,7 @@ func (a *Core) HandleKey(in input.Key) []Effect {
 		case "q", "esc":
 			return a.CloseTab(true)
 		case "space":
-			a.Pending = " "
+			a.Helix.Pending = " "
 		}
 		return nil
 	case TabText:
@@ -1280,7 +1241,7 @@ func (a *Core) HandleKey(in input.Key) []Effect {
 
 // dispatchEditorKey hands a key to the editor: the find bar, or the keys of the mode.
 func (a *Core) dispatchEditorKey(in input.Key) []Effect {
-	if a.FindOpen {
+	if a.Find.Open {
 		return a.handleFindKey(in)
 	}
 	return a.HandleHelixKey(in)
@@ -1426,10 +1387,10 @@ func (a *Core) handleFindKey(msg input.Key) []Effect {
 
 // findInputUpdate passes a key or a paste to the find bar.
 func (a *Core) findInputUpdate(msg input.Event) []Effect {
-	before := a.FindInput.Value()
-	a.lineInputUpdate(&a.FindInput, msg)
-	if a.FindInput.Value() != before {
-		a.findNext(a.findOrigin, false)
+	before := a.Find.Input.Value()
+	a.lineInputUpdate(&a.Find.Input, msg)
+	if a.Find.Input.Value() != before {
+		a.findNext(a.Find.origin, false)
 	}
 	return nil
 }
@@ -1655,7 +1616,7 @@ func (a *Core) refreshCompletion() []Effect {
 // whether its pane has the focus.
 func (a *Core) EditorOpts(t *Tab, focused bool) EditorOpts {
 	o := EditorOpts{
-		Focused:      focused && !a.FindOpen && !a.CmdOpen,
+		Focused:      focused && !a.Find.Open && !a.Cmd.Open,
 		CursorColor:  CurTheme.Cursor,
 		cursorAt:     t.Buf.Cur,
 		Relative:     a.relativeLineNumbers(),
@@ -1667,13 +1628,13 @@ func (a *Core) EditorOpts(t *Tab, focused bool) EditorOpts {
 		o.point = &[2]int{s, e}
 	}
 	o.marks = a.marksOn(t)
-	if a.FindOpen {
-		o.Query = a.FindInput.Value()
+	if a.Find.Open {
+		o.Query = a.Find.Input.Value()
 	}
-	if a.CmdOpen && (a.cmdKind == "/" || a.cmdKind == "?") {
-		o.Query = a.cmdInput.Value()
+	if a.Cmd.Open && (a.Cmd.kind == "/" || a.Cmd.kind == "?") {
+		o.Query = a.Cmd.input.Value()
 	}
-	switch a.Mode {
+	switch a.Helix.Mode {
 	case ModeInsert:
 		o.CursorColor = CurTheme.ModeInsert
 	case ModeSelect:
@@ -1719,7 +1680,7 @@ func (a *Core) overlayOpen() bool { return a.Pal.Open || a.Search.Open }
 // InfoText shows a message that is already built (a Msg, or msg.S for text that
 // is not translated) in the status line.
 func (a *Core) InfoText(s msg.Msg) {
-	a.Msg, a.MsgErr = s, false
+	a.Status.Msg, a.Status.Err = s, false
 }
 
 // text is m in the UI's language. The core uses it only where it has to lay out
@@ -1747,6 +1708,6 @@ func (a *Core) MovePaths(old, v string) {
 // newer version). The editor runs as usual.
 func (a *Core) warnConfig() {
 	if ws := a.Cfg.Warnings; len(ws) > 0 {
-		a.Msg, a.MsgErr = msg.T("config.warn.ignored", config.Summary(ws)), true
+		a.Status.Msg, a.Status.Err = msg.T("config.warn.ignored", config.Summary(ws)), true
 	}
 }

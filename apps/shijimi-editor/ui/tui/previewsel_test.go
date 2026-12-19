@@ -47,8 +47,8 @@ func TestPreviewDragSelectCopies(t *testing.T) {
 		if !a.toast.on {
 			t.Fatalf("full %v: no Copied notice", full)
 		}
-		if !strings.Contains(tr(a.core.Msg), "15") || !a.core.PrevSel.On {
-			t.Fatalf("msg = %q sel = %+v", tr(a.core.Msg), a.core.PrevSel)
+		if !strings.Contains(tr(a.core.Status.Msg), "15") || !a.core.PrevSel.On {
+			t.Fatalf("msg = %q sel = %+v", tr(a.core.Status.Msg), a.core.PrevSel)
 		}
 		drawn := a.renderFrameText()
 		a.core.PrevSel.On = false

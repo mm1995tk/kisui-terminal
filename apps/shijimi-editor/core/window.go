@@ -13,6 +13,17 @@ import (
 // panes draw their own title row. The same file is never in both panes: opening
 // the file of the other pane moves the focus there instead.
 
+// PaneSplit is the split of the editor area: whether it is split, the side
+// (0 = left) the focused pane is on, the file of the other pane, and the file
+// each pane showed before its current one (ga).
+type PaneSplit struct {
+	Split     bool
+	Pane      int
+	Other     *Tab
+	Prev      *Tab // the file the focused pane showed before the current one
+	otherPrev *Tab // Prev of the other pane
+}
+
 // MinSplitW is the narrowest editor area that is split: two panes of at
 // least 20 columns and the line between them.
 const MinSplitW = 41
@@ -20,7 +31,7 @@ const MinSplitW = 41
 // SplitWanted reports whether the editor area is split now. Diff mode and
 // single-file mode use the whole area for one file, and the split comes back
 // when they end.
-func (a *Core) SplitWanted() bool { return a.Split && !a.single && !a.Gd.On }
+func (a *Core) SplitWanted() bool { return a.Panes.Split && !a.single && !a.Gd.On }
 
 // tabIndex is the index of t in a.tabs, or -1.
 func (a *Core) tabIndex(t *Tab) int {
@@ -37,7 +48,7 @@ func (a *Core) SplitOpen() []Effect {
 	switch {
 	case a.single:
 		return nil
-	case a.Split:
+	case a.Panes.Split:
 		a.InfoText(msg.T("win.already"))
 		return nil
 	case a.Gd.On:
@@ -53,17 +64,17 @@ func (a *Core) SplitOpen() []Effect {
 		return nil
 	}
 	cur.Transient = false
-	prev := a.PrevTab
+	prev := a.Panes.Prev
 	if a.tabIndex(prev) < 0 || prev == cur {
 		prev = nil
 	}
-	a.Split, a.Pane = true, 1
-	a.Other, a.otherPrev = cur, nil
-	a.PrevTab = nil
+	a.Panes.Split, a.Panes.Pane = true, 1
+	a.Panes.Other, a.Panes.otherPrev = cur, nil
+	a.Panes.Prev = nil
 	a.Active = a.tabIndex(prev)
 	a.seenTab = a.curTab()
 	a.Follow = true
-	a.Mode = ModeNormal
+	a.Helix.Mode = ModeNormal
 	a.Comp = nil
 	if prev == nil {
 		return a.Pal.Show(a.Root, "")
@@ -77,16 +88,16 @@ func (a *Core) FocusPane(side int) []Effect {
 		return a.FocusDiffSide(side == 0)
 	}
 	if !a.SplitWanted() {
-		if a.Split {
+		if a.Panes.Split {
 			a.InfoText(msg.T("win.nodiff"))
 		} else {
 			a.InfoText(msg.T("win.nosplit"))
 		}
 		return nil
 	}
-	if side != a.Pane {
+	if side != a.Panes.Pane {
 		a.swapPanes()
-		a.Pane = side
+		a.Panes.Pane = side
 	}
 	return a.SetFocus(FocusEditor)
 }
@@ -96,33 +107,33 @@ func (a *Core) focusOtherPane() []Effect {
 	if a.Gd.On && !a.single {
 		return a.FocusDiffSide(!a.Gd.Left)
 	}
-	return a.FocusPane(1 - a.Pane)
+	return a.FocusPane(1 - a.Panes.Pane)
 }
 
 // swapPanes makes the other pane's file the focused one's, and the reverse.
 // The pane keeps its own "last file".
 func (a *Core) swapPanes() {
 	cur := a.curTab()
-	a.Active = a.tabIndex(a.Other)
-	a.Other = cur
-	a.PrevTab, a.otherPrev = a.otherPrev, a.PrevTab
+	a.Active = a.tabIndex(a.Panes.Other)
+	a.Panes.Other = cur
+	a.Panes.Prev, a.Panes.otherPrev = a.Panes.otherPrev, a.Panes.Prev
 	a.seenTab = a.curTab()
 	a.Follow = true
-	a.Mode = ModeNormal
+	a.Helix.Mode = ModeNormal
 	a.Comp = nil
 }
 
 // closeSplit goes back to one pane. keepFocused picks which file stays in it;
 // the other file stays open, only not shown.
 func (a *Core) closeSplit(keepFocused bool) {
-	if !a.Split {
+	if !a.Panes.Split {
 		a.InfoText(msg.T("win.nosplit"))
 		return
 	}
-	if !keepFocused && a.Other != nil {
+	if !keepFocused && a.Panes.Other != nil {
 		a.swapPanes()
 	}
-	a.Split, a.Pane, a.Other, a.otherPrev = false, 0, nil, nil
+	a.Panes.Split, a.Panes.Pane, a.Panes.Other, a.Panes.otherPrev = false, 0, nil, nil
 	a.Follow = true
 }
 
@@ -132,13 +143,13 @@ func (a *Core) showInPane(i int) {
 	if i < 0 || i >= len(a.Tabs) {
 		return
 	}
-	if a.Split && a.Tabs[i] == a.Other {
-		a.Other = a.curTab()
-		a.otherPrev, a.PrevTab = a.PrevTab, a.otherPrev
+	if a.Panes.Split && a.Tabs[i] == a.Panes.Other {
+		a.Panes.Other = a.curTab()
+		a.Panes.otherPrev, a.Panes.Prev = a.Panes.Prev, a.Panes.otherPrev
 	}
 	a.Active = i
 	a.Follow = true
-	a.Mode = ModeNormal
+	a.Helix.Mode = ModeNormal
 	a.Comp = nil
 }
 
@@ -146,27 +157,27 @@ func (a *Core) showInPane(i int) {
 // leaves its pane empty, an empty split is dropped, and a file chosen that the
 // other pane shows takes the focus to that pane.
 func (a *Core) NormalizeSplit() {
-	if !a.Split {
-		a.Other, a.otherPrev = nil, nil
+	if !a.Panes.Split {
+		a.Panes.Other, a.Panes.otherPrev = nil, nil
 		return
 	}
-	if a.tabIndex(a.Other) < 0 {
-		a.Other = nil
+	if a.tabIndex(a.Panes.Other) < 0 {
+		a.Panes.Other = nil
 	}
-	if cur := a.curTab(); cur != nil && cur == a.Other {
-		a.Other = a.seenTab
-		if a.tabIndex(a.Other) < 0 || a.Other == cur {
-			a.Other = nil
+	if cur := a.curTab(); cur != nil && cur == a.Panes.Other {
+		a.Panes.Other = a.seenTab
+		if a.tabIndex(a.Panes.Other) < 0 || a.Panes.Other == cur {
+			a.Panes.Other = nil
 		}
-		a.Pane = 1 - a.Pane
-		a.PrevTab, a.otherPrev = a.otherPrev, a.PrevTab
+		a.Panes.Pane = 1 - a.Panes.Pane
+		a.Panes.Prev, a.Panes.otherPrev = a.Panes.otherPrev, a.Panes.Prev
 		a.seenTab = cur
 	}
-	if a.curTab() == nil && a.Other == nil {
-		a.Split, a.Pane = false, 0
+	if a.curTab() == nil && a.Panes.Other == nil {
+		a.Panes.Split, a.Panes.Pane = false, 0
 	}
-	if a.Other != nil {
-		a.Other.Transient = false
+	if a.Panes.Other != nil {
+		a.Panes.Other.Transient = false
 	}
 }
 
@@ -174,8 +185,8 @@ func (a *Core) NormalizeSplit() {
 // Ctrl+I): a file the other pane shows is swapped into this one.
 func (a *Core) openFileHere(path string) bool {
 	abs, _ := filepath.Abs(path)
-	if a.Split && a.Other != nil && a.Other.Path() == abs {
-		a.showInPane(a.tabIndex(a.Other))
+	if a.Panes.Split && a.Panes.Other != nil && a.Panes.Other.Path() == abs {
+		a.showInPane(a.tabIndex(a.Panes.Other))
 		return true
 	}
 	return a.OpenFile(path)

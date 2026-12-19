@@ -55,7 +55,7 @@ func TestOpenFileMedia(t *testing.T) {
 	}
 	mp4 := filepath.Join(dir, "a.mp4")
 	mf.err = errors.New("no room")
-	if c.OpenFile(mp4) || !c.MsgErr {
+	if c.OpenFile(mp4) || !c.Status.Err {
 		t.Fatal("a refusal is an error")
 	}
 	mf.ok, mf.err = false, nil

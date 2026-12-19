@@ -31,8 +31,8 @@ func (a *Core) curTab() *Tab {
 // shownTab is what is shown for t: its HEAD view while diff mode shows HEAD on
 // the right and t's file is one of the changes, t itself otherwise.
 func (a *Core) shownTab(t *Tab) *Tab {
-	if t != nil && t.head != nil && a.headShown() && t.headRev == a.Gd.head {
-		return t.head
+	if t != nil && t.head.tab != nil && a.headShown() && t.head.rev == a.Gd.head {
+		return t.head.tab
 	}
 	return t
 }
@@ -58,17 +58,17 @@ func (a *Core) syncHeads() {
 		}
 		f := a.Gd.ByAbs[t.Buf.Path]
 		if !on || t.Buf.Path == "" || !hasHeadView(f) {
-			t.head, t.headRev = nil, ""
+			t.head.tab, t.head.rev = nil, ""
 			continue
 		}
-		if t.head != nil && t.headRev == a.Gd.head {
+		if t.head.tab != nil && t.head.rev == a.Gd.head {
 			continue
 		}
 		h := NewTab(buffer.NewReadOnly(t.Buf.Path, a.headText(f)))
 		h.Buf.UseTabs = t.Buf.UseTabs
 		h.Buf.Cur = h.Buf.ClampPos(buffer.Pos{Row: t.Buf.Cur.Row})
 		h.Buf.ScrollRow = min(t.Buf.ScrollRow, max(0, len(h.Buf.Lines)-1))
-		t.head, t.headRev = h, a.Gd.head
+		t.head.tab, t.head.rev = h, a.Gd.head
 		a.Follow = true
 	}
 }
@@ -91,8 +91,8 @@ func (a *Core) headText(f *diff.File) string {
 func (a *Core) heads() []*Tab {
 	var out []*Tab
 	for _, t := range a.Tabs {
-		if t.head != nil {
-			out = append(out, t.head)
+		if t.head.tab != nil {
+			out = append(out, t.head.tab)
 		}
 	}
 	return out

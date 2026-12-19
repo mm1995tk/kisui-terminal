@@ -62,8 +62,8 @@ func TestConfigReloadKeepsSettingsOnMistake(t *testing.T) {
 	if a.Cfg != cfg {
 		t.Fatal("the settings changed")
 	}
-	if !a.MsgErr || !strings.Contains(a.text(a.Msg), file+":3") || !strings.Contains(a.text(a.Msg), "editor.file-icons") {
-		t.Fatalf("msg = %q (err %v)", a.Msg, a.MsgErr)
+	if !a.Status.Err || !strings.Contains(a.text(a.Status.Msg), file+":3") || !strings.Contains(a.text(a.Status.Msg), "editor.file-icons") {
+		t.Fatalf("msg = %q (err %v)", a.Status.Msg, a.Status.Err)
 	}
 }
 
@@ -77,8 +77,8 @@ func TestUnknownKeyWarnsAndStarts(t *testing.T) {
 	file := filepath.Join(dir, ".shijimi-editor", "config.toml")
 	os.WriteFile(file, []byte("theme = \"github-dark\"\nfuture-key = 1\n"), 0o644)
 	a := newCoreAt(dir, "")
-	if len(a.Cfg.Warnings) != 1 || !strings.Contains(a.Msg.String(), "config.warn.ignored") || !a.MsgErr {
-		t.Fatalf("warnings = %+v, msg = %q", a.Cfg.Warnings, a.Msg.String())
+	if len(a.Cfg.Warnings) != 1 || !strings.Contains(a.Status.Msg.String(), "config.warn.ignored") || !a.Status.Err {
+		t.Fatalf("warnings = %+v, msg = %q", a.Cfg.Warnings, a.Status.Msg.String())
 	}
 	if _, err := newSingleCore(filepath.Join(dir, "a.txt")); err != nil {
 		t.Fatal(err)

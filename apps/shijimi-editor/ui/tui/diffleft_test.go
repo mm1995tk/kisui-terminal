@@ -49,8 +49,8 @@ func TestLeftSideCannotBeEdited(t *testing.T) {
 	keys(a, "space", "w", "h")
 	l := a.core.DiffLeft(a.core.CurText())
 	keys(a, "j", "x", "d") // delete the line
-	if a.core.Msg.IsZero() || !a.core.MsgErr {
-		t.Errorf("a refused delete shows no error: %v", a.core.Msg)
+	if a.core.Status.Msg.IsZero() || !a.core.Status.Err {
+		t.Errorf("a refused delete shows no error: %v", a.core.Status.Msg)
 	}
 	keys(a, "i", "z", "esc") // type into it
 	if got := string(l.Buf.Lines[1]); got != "b" {

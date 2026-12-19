@@ -105,8 +105,8 @@ func TestIDEOpenDiffAccept(t *testing.T) {
 	a.OpenFile(f)
 	args := map[string]any{"old_file_path": f, "new_file_path": f, "new_file_contents": "one\n2\nthree\n", "tab_name": "edit"}
 	ch, _, done := ideCallRaw(a, "openDiff", args)
-	if done || a.props.Len() != 1 {
-		t.Fatalf("done=%v props=%d", done, a.props.Len())
+	if done || a.ide.props.Len() != 1 {
+		t.Fatalf("done=%v props=%d", done, a.ide.props.Len())
 	}
 	a.Update(input.Key{Code: input.KeyEnter})
 	r := <-ch
@@ -116,7 +116,7 @@ func TestIDEOpenDiffAccept(t *testing.T) {
 	if b, _ := os.ReadFile(f); string(b) != "one\ntwo\nthree\n" {
 		t.Errorf("editor wrote the file; Claude Code does that: %q", b)
 	}
-	if a.props.Len() != 0 {
+	if a.ide.props.Len() != 0 {
 		t.Error("proposal remains")
 	}
 }
@@ -152,17 +152,17 @@ func TestIDECloseAndCancel(t *testing.T) {
 	if r := <-c1; r.Content[0].Text != "DIFF_REJECTED" {
 		t.Errorf("closed tab reply = %+v", r)
 	}
-	if strings.Contains(a.text(a.Msg), "idep.rejected") || !strings.Contains(a.text(a.Msg), "idep.decided") {
-		t.Errorf("close_tab status = %q", a.Msg)
+	if strings.Contains(a.text(a.Status.Msg), "idep.rejected") || !strings.Contains(a.text(a.Status.Msg), "idep.decided") {
+		t.Errorf("close_tab status = %q", a.Status.Msg)
 	}
 	a.cancelProposal(c3)
-	if a.props.Len() != 1 || a.props.First().Name != "two" {
-		t.Errorf("props after cancel = %d", a.props.Len())
+	if a.ide.props.Len() != 1 || a.ide.props.First().Name != "two" {
+		t.Errorf("props after cancel = %d", a.ide.props.Len())
 	}
 	if _, r, _ := ideCallRaw(a, "closeAllDiffTabs", nil); r.Content[0].Text != "CLOSED_1_DIFF_TABS" {
 		t.Errorf("closeAll = %+v", r)
 	}
-	if a.props.Len() != 0 {
+	if a.ide.props.Len() != 0 {
 		t.Error("proposals remain")
 	}
 }
@@ -226,7 +226,7 @@ func TestCompletionGoesWhenOpenFileMovesTheCursor(t *testing.T) {
 	a.Focus = FocusEditor
 	tb := a.CurText()
 	tb.Buf.SetCursor(1, 4, false)
-	a.Mode = ModeInsert
+	a.Helix.Mode = ModeInsert
 	a.Comp = &CompletionPopup{Tab: tb, start: buffer.Pos{Row: 1}, All: []lsp.CompletionItem{{Label: "lineword"}}}
 	a.Comp.filter()
 	if len(a.Comp.Items) == 0 {

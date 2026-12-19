@@ -167,7 +167,7 @@ func TestGitDiffCommand(t *testing.T) {
 		t.Error("off")
 	}
 	a.gitDiffCommand("bogus")
-	if !a.MsgErr {
+	if !a.Status.Err {
 		t.Error("bogus accepted")
 	}
 }
@@ -177,8 +177,8 @@ func TestPRBaseFallsBackToHead(t *testing.T) {
 	m := ChangesLoadedMsg{gen: a.Gd.Gen, base: BasePR, err: errString("no pr")}
 	a.Gd.Base = BasePR
 	a.ApplyChanges(m)
-	if a.Gd.Base != BaseHead || !a.MsgErr {
-		t.Errorf("base=%s msgErr=%v", a.Gd.Base, a.MsgErr)
+	if a.Gd.Base != BaseHead || !a.Status.Err {
+		t.Errorf("base=%s msgErr=%v", a.Gd.Base, a.Status.Err)
 	}
 }
 
@@ -200,7 +200,7 @@ func TestFullPreviewDoesNotBlockEditingInGitDiff(t *testing.T) {
 	a.ApplyChanges(LoadChanges(a.Gd.Gen, a.Root, BaseHead, nil).(ChangesLoadedMsg))
 
 	tb := a.CurText()
-	tb.Preview = PreviewFull
+	tb.Md.Mode = PreviewFull
 	if a.DiffFile(tb) == nil || a.FullPreview(tb) {
 		t.Fatalf("diffFile %v fullPreview %v", a.DiffFile(tb), a.FullPreview(tb))
 	}
@@ -292,8 +292,8 @@ func TestBranchPRsPicksThePR(t *testing.T) {
 
 func TestPRLookupFails(t *testing.T) {
 	a, _ := gitDiffApp(t)
-	if cmd := a.HandlePRFound(PrFoundMsg{Seq: a.Gd.PrSeq, Num: 5, err: errString("not found")}); cmd != nil || !a.MsgErr {
-		t.Errorf(":pr 5 failing: cmd=%v msgErr=%v", cmd, a.MsgErr)
+	if cmd := a.HandlePRFound(PrFoundMsg{Seq: a.Gd.PrSeq, Num: 5, err: errString("not found")}); cmd != nil || !a.Status.Err {
+		t.Errorf(":pr 5 failing: cmd=%v msgErr=%v", cmd, a.Status.Err)
 	}
 }
 
@@ -473,8 +473,8 @@ func TestReloadWithoutGhStillUpdatesList(t *testing.T) {
 	a.SetFocus(FocusChanges)
 	a.handleChangesKey(textKey("r"))
 	gen := a.Gd.Gen
-	if cmd := a.HandlePRFound(PrFoundMsg{Seq: a.Gd.PrSeq, Num: 3, Refresh: true, err: errString("gh: offline")}); cmd == nil || a.Gd.Gen == gen || !a.MsgErr {
-		t.Errorf("r without gh: cmd=%v gen %d→%d msgErr=%v", cmd, gen, a.Gd.Gen, a.MsgErr)
+	if cmd := a.HandlePRFound(PrFoundMsg{Seq: a.Gd.PrSeq, Num: 3, Refresh: true, err: errString("gh: offline")}); cmd == nil || a.Gd.Gen == gen || !a.Status.Err {
+		t.Errorf("r without gh: cmd=%v gen %d→%d msgErr=%v", cmd, gen, a.Gd.Gen, a.Status.Err)
 	}
 }
 

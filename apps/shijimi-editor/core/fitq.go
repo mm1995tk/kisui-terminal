@@ -38,7 +38,7 @@ func (a *Core) FitCursor(t *Tab, editW, editH int) {
 	}
 	t.Buf.ScrollRow = Clamp(t.Buf.ScrollRow, 0, a.maxScrollRow(t, editH))
 	row, h, ok := a.cursorRowShown(t, editH)
-	a.noteFit = noteFit{tab: t, marks: a.markGen, shown: ok && row >= 0 && row < h}
+	a.noteFit = noteFit{tab: t, marks: a.marks.gen, shown: ok && row >= 0 && row < h}
 }
 
 // noteFit is the cursor of the text tab as the last frame showed it: whether
@@ -54,7 +54,7 @@ type noteFit struct {
 // at the bottom. Only a cursor the last frame showed is kept: a view the
 // person scrolled away from the cursor stays where it is.
 func (a *Core) keepCursorThroughNotes(t *Tab, editH int) {
-	if f := a.noteFit; f.tab != t || f.marks == a.markGen || !f.shown {
+	if f := a.noteFit; f.tab != t || f.marks == a.marks.gen || !f.shown {
 		return
 	}
 	b := t.Buf
@@ -136,18 +136,18 @@ func (a *Core) FitPalette() {
 // FitFields sizes the find bar's input (findCells is the cells the bar has)
 // and the command line's (cmdCells), while they are open.
 func (a *Core) FitFields(findCells, cmdCells int) {
-	if a.FindOpen {
-		a.FindInput.SetWidth(max(1, findCells-1))
+	if a.Find.Open {
+		a.Find.Input.SetWidth(max(1, findCells-1))
 	}
-	if a.CmdOpen {
-		a.cmdInput.SetWidth(max(1, cmdCells-3))
+	if a.Cmd.Open {
+		a.Cmd.input.SetWidth(max(1, cmdCells-3))
 	}
 }
 
 // FitSide keeps the file tree's selection on screen, and fits the list of
 // changes below it in the diff mode; bodyH is the height of the side bar.
 func (a *Core) FitSide(bodyH int) {
-	if !a.treeHidden {
+	if !a.gui.treeHidden {
 		a.Explorer.EnsureVisible(a.ExplorerH() - 1)
 	}
 	if a.ChangesListShown() {
@@ -157,7 +157,7 @@ func (a *Core) FitSide(bodyH int) {
 
 // FitProposals fits the agent's proposal while there is one.
 func (a *Core) FitProposals() {
-	if a.props.Len() > 0 {
+	if a.ide.props.Len() > 0 {
 		a.PropView().fit(a)
 	}
 }

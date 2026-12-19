@@ -57,7 +57,7 @@ func (a *App) Exit() {
 }
 
 // ShowSide shows or hides the sidebar.
-func (a *App) ShowSide(on bool) { a.showSide = on; a.pushLayout() }
+func (a *App) ShowSide(on bool) { a.areas.showSide = on; a.pushLayout() }
 
 // ShowTerm shows or hides the terminal panel. Inside a multiplexer it shows the
 // pane and gives it the keys, or hides it (mux.go).
@@ -70,12 +70,12 @@ func (a *App) ShowTerm(on bool) {
 		}
 		return
 	}
-	a.showTerm = on
+	a.areas.showTerm = on
 	a.pushLayout()
 }
 
 // DragBorder starts a drag of the border r with the pointer.
-func (a *App) DragBorder(r input.ResizeTarget) { a.resizing = r }
+func (a *App) DragBorder(r input.ResizeTarget) { a.areas.resizing = r }
 
 // pushLayout hands the core the regions shown and the shares dragged to now
 // (core.Layout). It runs whenever one changes, and after every message.
@@ -84,8 +84,8 @@ func (a *App) pushLayout() {
 		return
 	}
 	a.core.SetLayout(input.Layout{
-		SideShown: a.showSide, TermShown: a.showTerm, ExplorerShare: a.explorerPct,
-		ResizeMode: a.resizeMode, TermInPane: a.muxOn(),
+		SideShown: a.areas.showSide, TermShown: a.areas.showTerm, ExplorerShare: a.areas.explorerPct,
+		ResizeMode: a.areas.resizeMode, TermInPane: a.muxOn(),
 	})
 }
 
@@ -135,7 +135,7 @@ func (a *App) TermClose() {
 // hideTermPanel closes the built-in terminal panel (its shell is gone), which
 // is never the multiplexer pane.
 func (a *App) hideTermPanel() {
-	a.showTerm = false
+	a.areas.showTerm = false
 	a.pushLayout()
 }
 

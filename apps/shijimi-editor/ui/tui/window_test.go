@@ -10,11 +10,11 @@ import (
 
 func TestSplitShowsTwoFiles(t *testing.T) {
 	a, ps := splitApp(t)
-	if !a.core.Split || a.core.Pane != 1 {
-		t.Fatalf("split=%v pane=%d", a.core.Split, a.core.Pane)
+	if !a.core.Panes.Split || a.core.Panes.Pane != 1 {
+		t.Fatalf("split=%v pane=%d", a.core.Panes.Split, a.core.Panes.Pane)
 	}
-	if a.core.Other == nil || a.core.Other.Path() != a.core.Tabs[0].Path() || a.core.Cur().Path() != ps[0] {
-		t.Fatalf("other=%v cur=%v", a.core.Other, a.core.Cur())
+	if a.core.Panes.Other == nil || a.core.Panes.Other.Path() != a.core.Tabs[0].Path() || a.core.Cur().Path() != ps[0] {
+		t.Fatalf("other=%v cur=%v", a.core.Panes.Other, a.core.Cur())
 	}
 	out := ansi.Strip(a.render())
 	for _, want := range []string{"a.txt", "b.txt"} {
@@ -37,8 +37,8 @@ func TestSplitMouseFocusesPane(t *testing.T) {
 	a, ps := splitApp(t)
 	l := a.layout()
 	a.HandleMouse(a.locate(l.otherX+3, l.editY+1, input.Mouse{Action: input.MousePress, Button: input.MouseLeft}))
-	if a.core.Pane != 0 || a.core.Other.Path() != ps[0] {
-		t.Fatalf("pane=%d", a.core.Pane)
+	if a.core.Panes.Pane != 0 || a.core.Panes.Other.Path() != ps[0] {
+		t.Fatalf("pane=%d", a.core.Panes.Pane)
 	}
 }
 
@@ -58,21 +58,21 @@ func TestSplitFocusMovesCommands(t *testing.T) {
 	a, ps := splitApp(t)
 	keys(a, "space", "w", "h")
 	a.Update(input.Key{Code: KeyEscape})
-	if a.core.Pane != 0 || a.core.Cur().Path() != a.core.Tabs[0].Path() || a.core.Other.Path() != ps[0] {
-		t.Fatalf("pane=%d cur=%s", a.core.Pane, a.core.Cur().Path())
+	if a.core.Panes.Pane != 0 || a.core.Cur().Path() != a.core.Tabs[0].Path() || a.core.Panes.Other.Path() != ps[0] {
+		t.Fatalf("pane=%d cur=%s", a.core.Panes.Pane, a.core.Cur().Path())
 	}
 	// Space w l goes back right
 	keys(a, "space", "w", "l")
-	if a.core.Pane != 1 || a.core.Cur().Path() != ps[0] {
-		t.Fatalf("pane=%d cur=%s", a.core.Pane, a.core.Cur().Path())
+	if a.core.Panes.Pane != 1 || a.core.Cur().Path() != ps[0] {
+		t.Fatalf("pane=%d cur=%s", a.core.Panes.Pane, a.core.Cur().Path())
 	}
 	// Space b puts the chosen file in the focused pane; the other pane keeps its file
 	a.core.BufferPicker()
 	a.core.Pal.OnPick(0)
 	a.core.Pal.Close()
 	a.Update(input.Key{Code: KeyEscape})
-	if a.core.Cur().Path() != a.core.Tabs[0].Path() || a.core.Other.Path() != ps[0] {
-		t.Fatalf("cur=%s other=%s", a.core.Cur().Path(), a.core.Other.Path())
+	if a.core.Cur().Path() != a.core.Tabs[0].Path() || a.core.Panes.Other.Path() != ps[0] {
+		t.Fatalf("cur=%s other=%s", a.core.Cur().Path(), a.core.Panes.Other.Path())
 	}
 }
 
@@ -81,8 +81,8 @@ func TestSplitOpeningOtherPaneFileMovesFocus(t *testing.T) {
 	left := a.core.Tabs[0].Path()
 	a.core.OpenFile(left)
 	a.Update(input.Key{Code: KeyEscape})
-	if a.core.Pane != 0 || a.core.Cur().Path() != left || a.core.Other.Path() != ps[0] {
-		t.Fatalf("pane=%d cur=%s other=%s", a.core.Pane, a.core.Cur().Path(), a.core.Other.Path())
+	if a.core.Panes.Pane != 0 || a.core.Cur().Path() != left || a.core.Panes.Other.Path() != ps[0] {
+		t.Fatalf("pane=%d cur=%s other=%s", a.core.Panes.Pane, a.core.Cur().Path(), a.core.Panes.Other.Path())
 	}
 }
 
@@ -92,22 +92,22 @@ func TestSplitSwitchLastActsOnFocusedPane(t *testing.T) {
 	a.Update(input.Key{Code: KeyEscape})
 	a.core.SwitchLast()
 	a.Update(input.Key{Code: KeyEscape})
-	if a.core.Cur().Path() != ps[0] || a.core.Pane != 1 || a.core.Other.Path() != a.core.Tabs[0].Path() {
-		t.Fatalf("cur=%s pane=%d other=%s", a.core.Cur().Path(), a.core.Pane, a.core.Other.Path())
+	if a.core.Cur().Path() != ps[0] || a.core.Panes.Pane != 1 || a.core.Panes.Other.Path() != a.core.Tabs[0].Path() {
+		t.Fatalf("cur=%s pane=%d other=%s", a.core.Cur().Path(), a.core.Panes.Pane, a.core.Panes.Other.Path())
 	}
 }
 
 func TestSplitClose(t *testing.T) {
 	a, ps := splitApp(t)
 	keys(a, "space", "w", "o")
-	if a.core.Split || a.core.Cur().Path() != ps[0] || a.core.Other != nil {
-		t.Fatalf("split=%v cur=%s", a.core.Split, a.core.Cur().Path())
+	if a.core.Panes.Split || a.core.Cur().Path() != ps[0] || a.core.Panes.Other != nil {
+		t.Fatalf("split=%v cur=%s", a.core.Panes.Split, a.core.Cur().Path())
 	}
 	// Space w q keeps the other pane's file
-	a.core.PrevTab = a.core.Tabs[0]
+	a.core.Panes.Prev = a.core.Tabs[0]
 	keys(a, "space", "w", "v")
 	keys(a, "space", "w", "q")
-	if a.core.Split || a.core.Cur().Path() != ps[0] || len(a.core.Tabs) != 2 {
-		t.Fatalf("split=%v cur=%s tabs=%d", a.core.Split, a.core.Cur().Path(), len(a.core.Tabs))
+	if a.core.Panes.Split || a.core.Cur().Path() != ps[0] || len(a.core.Tabs) != 2 {
+		t.Fatalf("split=%v cur=%s tabs=%d", a.core.Panes.Split, a.core.Cur().Path(), len(a.core.Tabs))
 	}
 }

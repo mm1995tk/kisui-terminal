@@ -45,7 +45,7 @@ func TestSpaceMenuFiltersItems(t *testing.T) {
 	keys(a, "esc")
 	a.core.Focus = core.FocusEditor
 
-	a.core.CurText().Preview = core.PreviewFull
+	a.core.CurText().Md.Mode = core.PreviewFull
 	keys(a, "space")
 	v = a.render()
 	if !strings.Contains(v, "Open file") || strings.Contains(v, "Paste") {
@@ -56,7 +56,7 @@ func TestSpaceMenuFiltersItems(t *testing.T) {
 		t.Fatal("full preview: Space l should keep diagnostics and hide rename")
 	}
 	keys(a, "esc")
-	a.core.CurText().Preview = core.PreviewOff
+	a.core.CurText().Md.Mode = core.PreviewOff
 
 	a.core.CloseTab(true)
 	keys(a, "space")

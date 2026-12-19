@@ -47,7 +47,7 @@ func TestMouseFromTea(t *testing.T) {
 
 func TestHitTestRegions(t *testing.T) {
 	a := newTestApp(t, "hello\n")
-	a.showTerm = true
+	a.areas.showTerm = true
 	a.pushLayout()
 	l := a.layout()
 	for _, c := range []struct {
@@ -84,8 +84,8 @@ func TestMouseCaptureKeepsRegion(t *testing.T) {
 		t.Errorf("drag over the tree: %+v", drag)
 	}
 	rel := a.locate(1, l.top+5, input.Mouse{Action: input.MouseRelease, Button: input.MouseLeft})
-	if rel.Region != input.RegionEditor || a.capture != input.RegionNone {
-		t.Errorf("release: %+v, capture %v", rel, a.capture)
+	if rel.Region != input.RegionEditor || a.ptr.capture != input.RegionNone {
+		t.Errorf("release: %+v, capture %v", rel, a.ptr.capture)
 	}
 	if m := a.locate(1, l.top+5, input.Mouse{Action: input.MouseMotion, Button: input.MouseNone}); m.Region != input.RegionExplorer {
 		t.Errorf("motion with no button after the release: %+v", m)
@@ -101,8 +101,8 @@ func TestHitTestOtherPane(t *testing.T) {
 	}
 	// A press there focuses the pane; the position inside it is kept.
 	a.Update(a.locate(l.otherX+3, l.editY+1, input.Mouse{Action: input.MousePress, Button: input.MouseLeft}))
-	if a.core.Pane == 1 || a.capture != input.RegionEditor {
-		t.Errorf("pane %d, capture %v", a.core.Pane, a.capture)
+	if a.core.Panes.Pane == 1 || a.ptr.capture != input.RegionEditor {
+		t.Errorf("pane %d, capture %v", a.core.Panes.Pane, a.ptr.capture)
 	}
 }
 

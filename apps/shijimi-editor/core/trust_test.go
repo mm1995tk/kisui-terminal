@@ -63,8 +63,8 @@ func TestUntrustedFolderOpensRestrictedAndAsks(t *testing.T) {
 	untrusted(t)
 	dir := projectWithConfig(t)
 	a := newCoreAt(dir, "")
-	if !a.Restricted || a.TrustAsk == nil {
-		t.Fatalf("restricted = %v, asked = %v", a.Restricted, a.TrustAsk != nil)
+	if !a.Trust.Restricted || a.Trust.Ask == nil {
+		t.Fatalf("restricted = %v, asked = %v", a.Trust.Restricted, a.Trust.Ask != nil)
 	}
 	if a.Cfg.Editor.LineNumber != "absolute" {
 		t.Fatal("the project settings were read")
@@ -73,11 +73,11 @@ func TestUntrustedFolderOpensRestrictedAndAsks(t *testing.T) {
 		t.Fatal("the status line does not say restricted mode")
 	}
 	keys(a, "j") // the question has the keys
-	if a.TrustAsk == nil || a.TrustAsk.Sel != trustParent {
+	if a.Trust.Ask == nil || a.Trust.Ask.Sel != trustParent {
 		t.Fatal("j did not move to the next answer")
 	}
 	keys(a, "k", "enter")
-	if a.Restricted || a.TrustAsk != nil {
+	if a.Trust.Restricted || a.Trust.Ask != nil {
 		t.Fatal("still restricted after Trust")
 	}
 	if a.Cfg.Editor.LineNumber != "relative" {
@@ -86,7 +86,7 @@ func TestUntrustedFolderOpensRestrictedAndAsks(t *testing.T) {
 	if !trust.IsTrusted(a.build().Config, dir) {
 		t.Fatal("the answer was not kept")
 	}
-	if b := newCoreAt(dir, ""); b.Restricted || b.TrustAsk != nil {
+	if b := newCoreAt(dir, ""); b.Trust.Restricted || b.Trust.Ask != nil {
 		t.Fatal("a trusted folder asks again")
 	}
 }
@@ -96,15 +96,15 @@ func TestDontTrustKeepsRestrictedModeAndAsksNextTime(t *testing.T) {
 	dir := projectWithConfig(t)
 	a := newCoreAt(dir, "")
 	keys(a, "esc")
-	if !a.Restricted || a.TrustAsk != nil {
-		t.Fatalf("restricted = %v, asked = %v", a.Restricted, a.TrustAsk != nil)
+	if !a.Trust.Restricted || a.Trust.Ask != nil {
+		t.Fatalf("restricted = %v, asked = %v", a.Trust.Restricted, a.Trust.Ask != nil)
 	}
 	// :config-reload keeps the project settings out too
 	a.ExecCommand("config-reload")
 	if a.Cfg.Editor.LineNumber != "absolute" {
 		t.Fatal("config-reload read the project settings")
 	}
-	if b := newCoreAt(dir, ""); b.TrustAsk == nil {
+	if b := newCoreAt(dir, ""); b.Trust.Ask == nil {
 		t.Fatal("not asked the next time")
 	}
 }
@@ -117,7 +117,7 @@ func TestTrustParentFolder(t *testing.T) {
 	os.WriteFile(filepath.Join(dir, ".shijimi-editor", "config.toml"), []byte("[editor]\nline-number = \"relative\"\n"), 0o644)
 	a := newCoreAt(dir, "")
 	keys(a, "j", "enter")
-	if a.Restricted || !trust.IsTrusted(a.build().Config, filepath.Join(parent, "other")) {
+	if a.Trust.Restricted || !trust.IsTrusted(a.build().Config, filepath.Join(parent, "other")) {
 		t.Fatal("the parent folder is not trusted")
 	}
 }
@@ -126,7 +126,7 @@ func TestTrustParentFolder(t *testing.T) {
 func TestFolderWithNothingToRestrictDoesNotAsk(t *testing.T) {
 	untrusted(t)
 	a := newCoreAt(t.TempDir(), "")
-	if a.Restricted || a.TrustAsk != nil {
+	if a.Trust.Restricted || a.Trust.Ask != nil {
 		t.Fatal("asked for a folder with nothing to restrict")
 	}
 }
@@ -140,8 +140,8 @@ func TestSingleFileModeDoesNotAsk(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer a.Close()
-	if !a.Restricted || a.TrustAsk != nil || a.Cfg.Editor.LineNumber != "absolute" {
-		t.Fatalf("restricted = %v, asked = %v, line-number = %s", a.Restricted, a.TrustAsk != nil, a.Cfg.Editor.LineNumber)
+	if !a.Trust.Restricted || a.Trust.Ask != nil || a.Cfg.Editor.LineNumber != "absolute" {
+		t.Fatalf("restricted = %v, asked = %v, line-number = %s", a.Trust.Restricted, a.Trust.Ask != nil, a.Cfg.Editor.LineNumber)
 	}
 }
 
@@ -387,8 +387,8 @@ func TestTrustShowsTheMistakeAndSetsTheSearch(t *testing.T) {
 	os.WriteFile(filepath.Join(bad, ".shijimi-editor", "config.toml"), []byte("[editor\n"), 0o644)
 	b := newCoreAt(bad, "")
 	keys(b, "enter")
-	if !b.MsgErr || !strings.Contains(b.text(b.Msg), "config.toml") {
-		t.Fatalf("msg = %q, err = %v", b.text(b.Msg), b.MsgErr)
+	if !b.Status.Err || !strings.Contains(b.text(b.Status.Msg), "config.toml") {
+		t.Fatalf("msg = %q, err = %v", b.text(b.Status.Msg), b.Status.Err)
 	}
 }
 
@@ -482,7 +482,7 @@ func TestUntrustedFolderIsGuarded(t *testing.T) {
 	git("commit", "-qm", "init")
 	a := newCoreAt(root, "")
 	defer a.Close()
-	if a.Restricted || a.TrustAsk != nil {
+	if a.Trust.Restricted || a.Trust.Ask != nil {
 		t.Fatal("asked for a folder with nothing to restrict")
 	}
 	// what the check did not see: a hook put there after it looked
@@ -514,11 +514,11 @@ func TestConfigReloadAsksForNewProjectSettings(t *testing.T) {
 	os.MkdirAll(filepath.Join(dir, ".shijimi-editor"), 0o755)
 	os.WriteFile(filepath.Join(dir, ".shijimi-editor", "config.toml"), []byte("[editor]\nline-number = \"relative\"\n"), 0o644)
 	a.ExecCommand("config-reload")
-	if !a.Restricted || a.TrustAsk == nil || a.Cfg.Editor.LineNumber != "absolute" {
-		t.Fatalf("restricted = %v, asked = %v, line-number = %s", a.Restricted, a.TrustAsk != nil, a.Cfg.Editor.LineNumber)
+	if !a.Trust.Restricted || a.Trust.Ask == nil || a.Cfg.Editor.LineNumber != "absolute" {
+		t.Fatalf("restricted = %v, asked = %v, line-number = %s", a.Trust.Restricted, a.Trust.Ask != nil, a.Cfg.Editor.LineNumber)
 	}
 	keys(a, "enter")
-	if a.Restricted || a.Cfg.Editor.LineNumber != "relative" {
+	if a.Trust.Restricted || a.Cfg.Editor.LineNumber != "relative" {
 		t.Fatal("the settings were not read after Trust")
 	}
 }
@@ -530,11 +530,11 @@ func TestTrustCommandAsks(t *testing.T) {
 	a := newCoreAt(dir, "")
 	defer a.Close()
 	a.ExecCommand("trust")
-	if a.TrustAsk == nil {
+	if a.Trust.Ask == nil {
 		t.Fatal("not asked")
 	}
 	keys(a, "esc")
-	if !a.Restricted || a.StatusOf().Restricted.IsZero() {
+	if !a.Trust.Restricted || a.StatusOf().Restricted.IsZero() {
 		t.Fatal("Don't trust did not go into restricted mode")
 	}
 	if _, err := trust.Run(dir, nil, "git", "stash"); !errors.Is(err, trust.ErrRestricted) {
@@ -542,11 +542,11 @@ func TestTrustCommandAsks(t *testing.T) {
 	}
 	a.ExecCommand("trust")
 	keys(a, "enter")
-	if !trust.IsTrusted(a.build().Config, dir) || a.Restricted {
+	if !trust.IsTrusted(a.build().Config, dir) || a.Trust.Restricted {
 		t.Fatal("not trusted")
 	}
 	a.ExecCommand("trust")
-	if a.TrustAsk != nil {
+	if a.Trust.Ask != nil {
 		t.Fatal("asked for a trusted folder")
 	}
 }
@@ -558,14 +558,14 @@ func TestPasteWhileAskedDoesNothing(t *testing.T) {
 	os.WriteFile(filepath.Join(dir, "a.txt"), []byte("a\n"), 0o644)
 	a := newCoreAt(dir, filepath.Join(dir, "a.txt"))
 	defer a.Close()
-	if a.TrustAsk == nil {
+	if a.Trust.Ask == nil {
 		t.Fatal("not asked")
 	}
 	// insert mode, as with a key bound to :trust in [keys.insert]
-	q := a.TrustAsk
-	a.TrustAsk = nil
+	q := a.Trust.Ask
+	a.Trust.Ask = nil
 	keys(a, "i")
-	a.TrustAsk = q
+	a.Trust.Ask = q
 	a.HandlePaste(input.Paste{Content: "x"})
 	if got := a.CurText().Buf.Text(); got != "a\n" {
 		t.Fatalf("buffer = %q", got)

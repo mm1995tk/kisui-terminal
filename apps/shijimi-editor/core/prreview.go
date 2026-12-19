@@ -193,7 +193,7 @@ func (a *Core) ReviewCommand(key string) []Effect {
 
 // ReviewKey runs Space v <key>.
 func (a *Core) ReviewKey(key string) []Effect {
-	a.Pending = spaceGroupPending("v")
+	a.Helix.Pending = spaceGroupPending("v")
 	return a.spaceKey(key)
 }
 
@@ -829,7 +829,7 @@ func (a *Core) applySuggestion(c *PrCard) []Effect {
 	a.Card = nil
 	a.Follow = true
 	cmd := a.saveTab(t)
-	if !a.MsgErr {
+	if !a.Status.Err {
 		a.Info("rv.suggapplied", c.Path)
 	}
 	return Batch(cmd, a.SetFocus(FocusEditor))
@@ -851,7 +851,7 @@ type composer struct {
 // suggestion block.
 func (a *Core) Compose(title msg.Msg, initial string, orig []string, onSubmit func(string) []Effect) []Effect {
 	ta := widget.NewTextArea(initial)
-	a.Comp, a.HoverText = nil, ""
+	a.Comp, a.Hover.Text = nil, ""
 	a.Composer = &composer{Title: title, Ta: ta, orig: orig, onSubmit: onSubmit}
 	return nil
 }

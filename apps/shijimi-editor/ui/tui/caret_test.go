@@ -85,8 +85,8 @@ func TestCaretInPaletteAndFind(t *testing.T) {
 	a.core.Pal.Open = false
 
 	a.core.OpenFind()
-	a.core.FindInput.SetValue("日本語")
-	a.core.FindInput.CursorEnd()
+	a.core.Find.Input.SetValue("日本語")
+	a.core.Find.Input.CursorEnd()
 	check("find", "日本語")
 }
 

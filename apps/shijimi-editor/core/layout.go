@@ -2,6 +2,20 @@ package core
 
 import "github.com/mm1995tk/shijimi-editor/core/input"
 
+// guiFront is what the GUI around the editor (kisui-terminal) shows in place
+// of the editor and what it asks the editor to do.
+type guiFront struct {
+	treeHidden bool // the file tree is not in the sidebar (SetTreeHidden)
+	changes    bool // the GUI shows the CHANGES of the diff mode against HEAD (SetChangesInGUI)
+	changesPR  bool // the GUI shows those against a pull request too (SetChangesPRInGUI)
+	// focusExplorer asks the GUI to focus its file explorer (SetGUIExplorer); nil outside a GUI workspace.
+	focusExplorer func() error
+	// focusChanges asks the GUI to focus its CHANGES list (SetGUIChanges); nil outside a GUI workspace.
+	focusChanges func() error
+	// changesSpace: the next key follows a Space pressed in the GUI CHANGES list (changes-key).
+	changesSpace bool
+}
+
 // SetLayout takes the layout the UI gave.
 func (a *Core) SetLayout(l input.Layout) { a.layout = l }
 
@@ -13,7 +27,7 @@ func (a *Core) SideShown() bool { return a.layout.SideShown }
 // SideVisible reports whether the sidebar is on screen: it is shown and has
 // something in it. Without a file tree it has CHANGES in diff mode only (and not when the GUI shows them: SetChangesInGUI).
 func (a *Core) SideVisible() bool {
-	return a.layout.SideShown && (!a.treeHidden || a.ChangesListShown())
+	return a.layout.SideShown && (!a.gui.treeHidden || a.ChangesListShown())
 }
 
 // SetChangesInGUI says the GUI shows the CHANGES list of the diff mode against
@@ -22,17 +36,17 @@ func (a *Core) SideVisible() bool {
 // that diff mode and tells the GUI the list instead (ChangesReport). The diff
 // mode against a pull request keeps the shj's own list unless the GUI also
 // shows that one (SetChangesPRInGUI).
-func (a *Core) SetChangesInGUI(on bool) { a.changesInGUI = on }
+func (a *Core) SetChangesInGUI(on bool) { a.gui.changes = on }
 
 // SetChangesPRInGUI says the GUI also shows the CHANGES list of the diff mode
 // against a pull request (the kisui replied "changesPR"). It has an effect only
 // together with SetChangesInGUI.
-func (a *Core) SetChangesPRInGUI(on bool) { a.changesPRInGUI = on }
+func (a *Core) SetChangesPRInGUI(on bool) { a.gui.changesPR = on }
 
 // changesInGUIFor reports whether the GUI lists the changes of the diff mode
 // against base.
 func (a *Core) changesInGUIFor(base string) bool {
-	return a.changesInGUI && (base == BaseHead || (base == BasePR && a.changesPRInGUI))
+	return a.gui.changes && (base == BaseHead || (base == BasePR && a.gui.changesPR))
 }
 
 // ChangesListShown reports whether the shj draws the CHANGES list itself: in
@@ -52,7 +66,7 @@ func (a *Core) ChangesListInGUI() bool {
 // primary terminal of a workspace). The sidebar then holds only the CHANGES
 // list of diff mode, and nothing moves the keys to the tree.
 func (a *Core) SetTreeHidden(on bool) {
-	a.treeHidden = on
+	a.gui.treeHidden = on
 	if on && a.Focus == FocusExplorer {
 		a.Focus = a.explorerFocus()
 	}
@@ -62,23 +76,23 @@ func (a *Core) SetTreeHidden(on bool) {
 // stands in for the hidden file tree. f returns an error when the GUI cannot
 // (a kisui that does not know the request); the keys then go where they would
 // without it. Pass nil outside a GUI workspace.
-func (a *Core) SetGUIExplorer(f func() error) { a.guiExplorer = f }
+func (a *Core) SetGUIExplorer(f func() error) { a.gui.focusExplorer = f }
 
 // SetGUIChanges sets how Space g c (and the "Diff: Go to the changes list"
 // command) asks the GUI to focus the CHANGES list it shows (SetChangesInGUI).
 // f returns an error when the GUI cannot (a kisui that does not know the
 // request); nothing moves then. Pass nil outside a GUI workspace.
-func (a *Core) SetGUIChanges(f func() error) { a.guiChanges = f }
+func (a *Core) SetGUIChanges(f func() error) { a.gui.focusChanges = f }
 
 // TreeHidden reports whether the file tree is left out of the sidebar.
-func (a *Core) TreeHidden() bool { return a.treeHidden }
+func (a *Core) TreeHidden() bool { return a.gui.treeHidden }
 
 // explorerFocus is where the keys go when they would go to the file tree: the
 // tree itself, or without one, the CHANGES list in diff mode and the editor
 // otherwise.
 func (a *Core) explorerFocus() Focus {
 	switch {
-	case !a.treeHidden:
+	case !a.gui.treeHidden:
 		return FocusExplorer
 	case a.ChangesListShown():
 		return FocusChanges

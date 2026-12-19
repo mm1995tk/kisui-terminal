@@ -45,6 +45,12 @@ type LineMark struct {
 	Note string // the words of the agent, one line
 }
 
+// agentMarks is the marks of agents and the count of their changes.
+type agentMarks struct {
+	state *markState // nil until first needed
+	gen   int        // bumped on every change of the marks; a diff view built before it is out of date
+}
+
 // markState is the marks of the folder the editor has open.
 type markState struct {
 	root string     // the folder they belong to (Core.Root when they were read)
@@ -244,23 +250,23 @@ func sortMarks(list []LineMark) {
 // the keys of the marks (Space k).
 func (a *Core) markList() *markState {
 	if a.single {
-		if a.marks == nil {
-			a.marks = &markState{root: a.Root}
+		if a.marks.state == nil {
+			a.marks.state = &markState{root: a.Root}
 		}
-		return a.marks
+		return a.marks.state
 	}
-	if a.marks == nil || a.marks.root != a.Root {
-		a.marks = readMarks(a.build().Config, a.Root)
-		a.markGen++
+	if a.marks.state == nil || a.marks.state.root != a.Root {
+		a.marks.state = readMarks(a.build().Config, a.Root)
+		a.marks.gen++
 	}
-	return a.marks
+	return a.marks.state
 }
 
 // changeMarks applies op to the marks: the views built with the old ones are
 // out of date, and the change is written to the marks file (off the main
 // loop).
 func (a *Core) changeMarks(op markOp) []Effect {
-	a.markGen++
+	a.marks.gen++
 	s := a.markList()
 	s.list = op(s.list)
 	sortMarks(s.list)
@@ -293,14 +299,14 @@ func (a *Core) marksSaved(m MarksSaved) {
 		return
 	}
 	s.list = m.List
-	a.markGen++
+	a.marks.gen++
 }
 
 // flushMarks writes the changes of the marks not written yet, now: the editor
 // is ending, and a write asked for by a save just before (:wq) may not have
 // run yet.
 func (a *Core) flushMarks() {
-	if s := a.marks; s != nil && s.file != "" && marksPending(s.file) {
+	if s := a.marks.state; s != nil && s.file != "" && marksPending(s.file) {
 		_, _, _ = writeMarks(s.file, s.root) // the editor is ending: there is no status line to tell a failure on
 	}
 }

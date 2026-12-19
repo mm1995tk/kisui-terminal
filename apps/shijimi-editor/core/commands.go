@@ -10,6 +10,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/prhost"
+	"github.com/mm1995tk/shijimi-editor/core/internal/widget"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
@@ -102,15 +103,25 @@ func defaultCommands() []Command {
 
 // ---- command line ----
 
+// CmdLine is the bottom command line: whether it is open, which line it is
+// ("/" or "?" search, "#" go to line, "s" select), what is typed, and where the
+// cursor was when it opened.
+type CmdLine struct {
+	Open  bool
+	kind  string
+	input widget.InputField
+	from  buffer.Pos
+}
+
 func (a *Core) openCmdline(kind string) []Effect {
-	a.CmdOpen = true
-	a.cmdKind = kind[:1]
-	a.cmdInput.SetValue(kind[1:])
-	a.cmdInput.CursorEnd()
+	a.Cmd.Open = true
+	a.Cmd.kind = kind[:1]
+	a.Cmd.input.SetValue(kind[1:])
+	a.Cmd.input.CursorEnd()
 	if t := a.CurText(); t != nil {
-		a.cmdFrom = t.Buf.Cur
+		a.Cmd.from = t.Buf.Cur
 	}
-	a.cmdInput.Focus()
+	a.Cmd.input.Focus()
 	return nil
 }
 
@@ -132,15 +143,15 @@ func (a *Core) gotoLineInput(v string) []Effect {
 // cmdPrefix is what the command line shows before the text: the key that
 // opened it ("/", "?", "s"), or the name of Go to line.
 func (a *Core) cmdPrefix() msg.Msg {
-	if a.cmdKind == "#" {
+	if a.Cmd.kind == "#" {
 		return msg.T("cmdline.goto")
 	}
-	return msg.S(a.cmdKind)
+	return msg.S(a.Cmd.kind)
 }
 
 func (a *Core) closeCmdline() {
-	a.CmdOpen = false
-	a.cmdInput.Blur()
+	a.Cmd.Open = false
+	a.Cmd.input.Blur()
 }
 
 func (a *Core) handleCmdlineKey(msg input.Key) []Effect {
@@ -149,8 +160,8 @@ func (a *Core) handleCmdlineKey(msg input.Key) []Effect {
 		a.closeCmdline()
 		return nil
 	case "enter":
-		v := a.cmdInput.Value()
-		kind := a.cmdKind
+		v := a.Cmd.input.Value()
+		kind := a.Cmd.kind
 		a.closeCmdline()
 		if kind == "#" {
 			return a.gotoLineInput(v)
@@ -160,10 +171,10 @@ func (a *Core) handleCmdlineKey(msg input.Key) []Effect {
 			return nil
 		}
 		if v != "" {
-			a.lastSearch = v
-			a.searchBackward = kind == "?"
+			a.Helix.lastSearch = v
+			a.Helix.searchBackward = kind == "?"
 			if t := a.CurText(); t != nil {
-				t.Buf.Cur = a.cmdFrom
+				t.Buf.Cur = a.Cmd.from
 				t.Buf.Anchor = nil
 			}
 			a.pushJump()
@@ -171,7 +182,7 @@ func (a *Core) handleCmdlineKey(msg input.Key) []Effect {
 		}
 		return nil
 	case "backspace":
-		if a.cmdInput.Value() == "" {
+		if a.Cmd.input.Value() == "" {
 			a.closeCmdline()
 			return nil
 		}
@@ -181,7 +192,7 @@ func (a *Core) handleCmdlineKey(msg input.Key) []Effect {
 
 // cmdlineInput passes a key or a paste to the command line.
 func (a *Core) cmdlineInput(msg input.Event) []Effect {
-	a.lineInputUpdate(&a.cmdInput, msg)
+	a.lineInputUpdate(&a.Cmd.input, msg)
 	return nil
 }
 
@@ -222,7 +233,7 @@ func (a *Core) ExecCommand(line string) []Effect {
 		return a.exit()
 	case "wq", "x", "write-quit", "x!", "wq!":
 		a.save()
-		if a.MsgErr {
+		if a.Status.Err {
 			return nil
 		}
 		if d := a.dirtyCount(); d > 0 && !strings.HasSuffix(name, "!") {
@@ -232,7 +243,7 @@ func (a *Core) ExecCommand(line string) []Effect {
 		return a.exit()
 	case "wqa", "xa", "write-quit-all":
 		a.saveAll()
-		if a.MsgErr {
+		if a.Status.Err {
 			return nil
 		}
 		return a.exit()
@@ -348,7 +359,7 @@ func (a *Core) ExecCommand(line string) []Effect {
 		prhost.UseSettings(cfg, a.build().Config)
 		a.port.ConfigRead(a.Cfg)
 		a.Commands = defaultCommands()
-		a.FindInput.Placeholder = msg.T("app.find")
+		a.Find.Input.Placeholder = msg.T("app.find")
 		a.Lsp.cfg = a.Cfg
 		a.Explorer.Icons = a.Cfg.Editor.FileIcons
 		// No theme (or an unknown one) falls back to the default theme, as at startup.

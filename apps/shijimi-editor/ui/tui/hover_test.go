@@ -78,13 +78,13 @@ func TestHoverLayoutHeadingsRulesAndKeys(t *testing.T) {
 // z zooms the popup to about two thirds of the editor.
 func TestHoverKeysTabCopyZoom(t *testing.T) {
 	a := newTestApp(t, "x\n")
-	a.core.HoverText = goplsHover
+	a.core.Hover.Text = goplsHover
 	keys(a, "y")
-	if a.core.Clipboard != "func Println(a ...any) (n int, err error)" || a.core.HoverText == "" || a.core.HoverCopied() != 0 {
-		t.Fatalf("y: clipboard=%q hover=%v copied=%d", a.core.Clipboard, a.core.HoverText != "", a.core.HoverCopied())
+	if a.core.Clipboard != "func Println(a ...any) (n int, err error)" || a.core.Hover.Text == "" || a.core.HoverCopied() != 0 {
+		t.Fatalf("y: clipboard=%q hover=%v copied=%d", a.core.Clipboard, a.core.Hover.Text != "", a.core.HoverCopied())
 	}
 	a.Update(input.Key{Code: KeyTab})
-	if a.core.HoverFocus() != 1 || a.core.HoverText == "" {
+	if a.core.HoverFocus() != 1 || a.core.Hover.Text == "" {
 		t.Fatalf("tab: focus %d", a.core.HoverFocus())
 	}
 	keys(a, "y")
@@ -99,7 +99,7 @@ func TestHoverKeysTabCopyZoom(t *testing.T) {
 	l := a.layout()
 	small := a.hoverView(l)
 	keys(a, "z")
-	if !a.core.HoverZoomed() || a.core.HoverText == "" {
+	if !a.core.HoverZoomed() || a.core.Hover.Text == "" {
 		t.Fatal("z did not zoom")
 	}
 	big := a.hoverView(l)
@@ -114,7 +114,7 @@ func TestHoverKeysTabCopyZoom(t *testing.T) {
 		t.Fatal("z again did not zoom out")
 	}
 	keys(a, "j")
-	if a.core.HoverText != "" {
+	if a.core.Hover.Text != "" {
 		t.Fatal("another key closes the hover")
 	}
 }
@@ -151,8 +151,8 @@ func TestHoverOverlay(t *testing.T) {
 	for i := range 30 {
 		long += fmt.Sprintf("line %d\n", i)
 	}
-	a.core.HoverText = long
-	a.core.HoverAt = &core.Pos{Row: 1, Col: 3}
+	a.core.Hover.Text = long
+	a.core.Hover.At = &core.Pos{Row: 1, Col: 3}
 	ov := a.hoverOverlay(l)
 	if ov.Kind != screen.OverlayHover || ov.Pane != a.core.CurText().Path() || ov.At == nil || *ov.At != (screen.Pos{Line: 1, Col: 3}) {
 		t.Fatalf("overlay = %+v", ov)
@@ -163,7 +163,7 @@ func TestHoverOverlay(t *testing.T) {
 	if ov.Lines[0].Head == nil || !ov.Lines[0].Head.Focus || ov.Lines[1].Spans[0].Text == "" || !ov.Lines[2].Rule || ov.Lines[3].Head == nil || ov.Lines[3].Head.Focus {
 		t.Fatalf("lines = %+v", ov.Lines[:4])
 	}
-	a.core.HoverAt = nil
+	a.core.Hover.At = nil
 	if at := a.hoverOverlay(l).At; at == nil || *at != core.ToScreenPos(a.core.CurText().Buf.Cur) {
 		t.Fatalf("a keyboard hover hangs from the cursor, got %v", at)
 	}
@@ -173,7 +173,7 @@ func TestHoverOverlay(t *testing.T) {
 // while it is open, and drawing must not fall off the end.
 func TestHoverAnchorSurvivesShrinkingFile(t *testing.T) {
 	a := newTestApp(t, "a\nb\nc\nd\nlast line\n")
-	a.core.HoverText, a.core.HoverAt = "text", &core.Pos{Row: 4, Col: 6}
+	a.core.Hover.Text, a.core.Hover.At = "text", &core.Pos{Row: 4, Col: 6}
 	b := a.core.CurText().Buf
 	b.Lines, b.Cur = b.Lines[:1], core.Pos{}
 	_ = a.render()

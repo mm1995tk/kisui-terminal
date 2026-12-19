@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/mm1995tk/shijimi-editor/core/cells"
+	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/markdown"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
@@ -26,6 +27,39 @@ import (
 // Local images that have a line of their own are drawn the same way.
 
 const mermaidDelay = 300 * time.Millisecond
+
+// MdPreview is the Markdown preview beside the buffer of a tab.
+type MdPreview struct {
+	Mode  PreviewMode
+	cache *markdown.Doc
+	W     int
+	ver   int
+	gen   int
+	// where the preview is scrolled to (a row of the rendered document), and
+	// the cursor position it was made for: a cursor that moved takes the preview
+	// along, the wheel moves it alone.
+	Top int
+	cur buffer.Pos
+	// the <details> of the preview opened or closed with a click, by their ID
+	// (MdDetailsRow); the others are as written
+	detailsOpen map[int]bool
+
+	// mermaid fences and image sources found at scanVer (scanned reports
+	// whether that is valid)
+	scanned    bool
+	scanVer    int
+	scanBlocks []string
+	scanImages []string
+}
+
+// previewJobs are the mermaid diagrams and images of the Markdown preview,
+// loading or loaded.
+type previewJobs struct {
+	Mermaid map[string]*previewJob
+	Images  map[string]*previewJob // by file path
+	// Gen counts finished jobs, so the preview is drawn again when one finishes.
+	Gen int
+}
 
 // previewJob is a mermaid diagram or an image of the preview being loaded,
 // or the result.
@@ -139,17 +173,17 @@ func (a *Core) TogglePreview() []Effect {
 		a.Fail(msg.Err("preview.needmd"))
 		return nil
 	}
-	t.Preview = (t.Preview + 1) % (PreviewFull + 1)
-	if t.Preview == PreviewOff {
-		t.detailsOpen, t.prevCache = nil, nil // a <details> opened in the preview is closed again
+	t.Md.Mode = (t.Md.Mode + 1) % (PreviewFull + 1)
+	if t.Md.Mode == PreviewOff {
+		t.Md.detailsOpen, t.Md.cache = nil, nil // a <details> opened in the preview is closed again
 	}
-	t.scanned = false
+	t.Md.scanned = false
 	// the editor width changed: follow the cursor again from the left edge,
 	// or a column scrolled to in the narrower view stays scrolled when it widens
 	t.Buf.ScrollCol, a.Follow = 0, true
-	a.Comp, a.HoverText = nil, "" // popups are anchored to the hidden buffer
-	if t.Preview == PreviewFull && a.Mode == ModeInsert {
-		a.Mode = ModeNormal // keystrokes must not edit a buffer that is not visible
+	a.Comp, a.Hover.Text = nil, "" // popups are anchored to the hidden buffer
+	if t.Md.Mode == PreviewFull && a.Helix.Mode == ModeInsert {
+		a.Helix.Mode = ModeNormal // keystrokes must not edit a buffer that is not visible
 	}
 	return nil
 }
@@ -159,7 +193,7 @@ func (a *Core) TogglePreview() []Effect {
 // file that is not Markdown stays as it is, with no message.
 func (a *Core) ShowPreview() {
 	t := a.CurText()
-	if t == nil || !markdown.IsMarkdown(t.Buf.Path) || t.Preview != PreviewOff {
+	if t == nil || !markdown.IsMarkdown(t.Buf.Path) || t.Md.Mode != PreviewOff {
 		return
 	}
 	a.TogglePreview()
@@ -174,16 +208,16 @@ func (a *Core) SyncPreview() []Effect {
 	if len(blocks) == 0 {
 		return Batch(cmds...)
 	}
-	if a.Mermaid == nil {
-		a.Mermaid = map[string]*previewJob{}
+	if a.Previews.Mermaid == nil {
+		a.Previews.Mermaid = map[string]*previewJob{}
 	}
 	for _, code := range blocks {
 		key := a.MermaidKey(code)
-		if _, ok := a.Mermaid[key]; ok {
+		if _, ok := a.Previews.Mermaid[key]; ok {
 			continue
 		}
 		job := &previewJob{}
-		a.Mermaid[key] = job
+		a.Previews.Mermaid[key] = job
 		png := filepath.Join(mermaidCacheDir(), key+".png")
 		if _, err := os.Stat(png); err == nil {
 			job.done, job.Img = true, NewImageView(png)
@@ -209,7 +243,7 @@ func (a *Core) HandleMermaidStart(m MermaidStartMsg) []Effect {
 		}
 	}
 	if !wanted {
-		delete(a.Mermaid, m.Key)
+		delete(a.Previews.Mermaid, m.Key)
 		return nil
 	}
 	command := a.Cfg.Editor.MermaidCommand
@@ -241,12 +275,12 @@ func (a *Core) HandleMermaidStart(m MermaidStartMsg) []Effect {
 
 // HandleMermaidDone keeps a rendered diagram for the preview.
 func (a *Core) HandleMermaidDone(m MermaidDoneMsg) {
-	job := a.Mermaid[m.key]
+	job := a.Previews.Mermaid[m.key]
 	if job == nil {
 		return
 	}
 	job.done = true
-	a.PreviewGen++
+	a.Previews.Gen++
 	if m.Err != nil {
 		job.Err = msg.Of(m.Err)
 		return
@@ -264,7 +298,7 @@ func (a *Core) HandleMermaidDone(m MermaidDoneMsg) {
 // freed.
 func (a *Core) syncMDImages() []Effect {
 	t := a.CurText()
-	if t == nil || t.Preview == PreviewOff {
+	if t == nil || t.Md.Mode == PreviewOff {
 		return nil
 	}
 	wanted := map[string]bool{}
@@ -276,30 +310,30 @@ func (a *Core) syncMDImages() []Effect {
 		}
 		wanted[path] = true
 		stamp := statStamp(path)
-		job, ok := a.MdImages[path]
+		job, ok := a.Previews.Images[path]
 		if ok && job.Stamp == stamp {
 			continue
 		}
 		if !ok {
-			if a.MdImages == nil {
-				a.MdImages = map[string]*previewJob{}
+			if a.Previews.Images == nil {
+				a.Previews.Images = map[string]*previewJob{}
 			}
 			job = &previewJob{}
-			a.MdImages[path] = job
+			a.Previews.Images[path] = job
 		}
 		// a job being read again keeps showing the old result until the new one arrives
 		job.Stamp = stamp
 		cmds = append(cmds, async(func() Event { return MdImageDoneMsg{path, stamp, NewImageView(path)} }))
 	}
-	for path, job := range a.MdImages {
+	for path, job := range a.Previews.Images {
 		if !wanted[path] {
 			if job.Img != nil {
 				a.port.ImageClosed(job.Img.Id)
 			}
-			delete(a.MdImages, path)
+			delete(a.Previews.Images, path)
 			// a preview drawn before (another tab's) still refers to the
 			// freed image; draw it again so it says the image is loading
-			a.PreviewGen++
+			a.Previews.Gen++
 		}
 	}
 	return Batch(cmds...)
@@ -308,7 +342,7 @@ func (a *Core) syncMDImages() []Effect {
 // HandleMDImageDone keeps a loaded image for the preview, unless the file
 // changed meanwhile.
 func (a *Core) HandleMDImageDone(m MdImageDoneMsg) {
-	job := a.MdImages[m.Path]
+	job := a.Previews.Images[m.Path]
 	if job == nil || job.Stamp != m.Stamp {
 		return // dropped, or the file changed again while it was read
 	}
@@ -316,7 +350,7 @@ func (a *Core) HandleMDImageDone(m MdImageDoneMsg) {
 		a.port.ImageClosed(job.Img.Id)
 	}
 	job.done, job.Img, job.Err = true, nil, msg.Msg{}
-	a.PreviewGen++
+	a.Previews.Gen++
 	if err := m.Img.Err; err != nil {
 		// the path is shown already; keep only the reason
 		if pe, ok := errors.AsType[*fs.PathError](err); ok {
@@ -340,7 +374,7 @@ func (a *Core) mdImageLines(mdPath string) func(alt, src string, w int) *markdow
 		label := func() ([]screen.Line, []markdown.Copy) {
 			return []screen.Line{markdown.Row(markdown.FitSpans(markdown.InlineFlat("🖼 "+alt, screen.Span{Style: screen.StyleMdImage}), w)...)}, nil
 		}
-		return jobLines(a.text, a.MdImages[path], BlobFile+path, w, msg.T("preview.loadingimage"), src+": ", label)
+		return jobLines(a.text, a.Previews.Images[path], BlobFile+path, w, msg.T("preview.loadingimage"), src+": ", label)
 	}
 }
 
@@ -355,12 +389,12 @@ const (
 // gone.
 func (a *Core) PreviewImage(blob string) *ImageView {
 	if path, ok := strings.CutPrefix(blob, BlobFile); ok {
-		if job := a.MdImages[path]; job != nil {
+		if job := a.Previews.Images[path]; job != nil {
 			return job.Img
 		}
 	}
 	if key, ok := strings.CutPrefix(blob, blobMermaid); ok {
-		if job := a.Mermaid[key]; job != nil {
+		if job := a.Previews.Mermaid[key]; job != nil {
 			return job.Img
 		}
 	}
@@ -406,13 +440,13 @@ func (a *Core) MermaidLines(code string, w int) *markdown.Media {
 		return markdown.CodeBlockCopy(strings.Split(code, "\n"), "mermaid", w, LexSpans)
 	}
 	key := a.MermaidKey(code)
-	return jobLines(a.text, a.Mermaid[key], blobMermaid+key, w, msg.T("preview.rendering"), "mermaid: ", source)
+	return jobLines(a.text, a.Previews.Mermaid[key], blobMermaid+key, w, msg.T("preview.rendering"), "mermaid: ", source)
 }
 
 // previewFresh reports whether t's cached preview (prevCache) is the document
 // rendered at width w as the buffer and the images are now.
 func (a *Core) previewFresh(t *Tab, w int) bool {
-	return t.prevCache != nil && t.PrevW == w && t.prevVer == t.Buf.Version && t.prevGen == a.PreviewGen
+	return t.Md.cache != nil && t.Md.W == w && t.Md.ver == t.Buf.Version && t.Md.gen == a.Previews.Gen
 }
 
 // renderPreview renders the Markdown of t at width w.
@@ -420,7 +454,7 @@ func (a *Core) renderPreview(t *Tab, w int) markdown.Doc {
 	return markdown.Render(t.Buf.Text(), w, markdown.Opts{
 		Mermaid: a.MermaidLines, Image: a.mdImageLines(t.Buf.Path), FrontMatter: true,
 		DetailsOpen: func(id int, def bool) bool {
-			if open, ok := t.detailsOpen[id]; ok {
+			if open, ok := t.Md.detailsOpen[id]; ok {
 				return open
 			}
 			return def
@@ -443,8 +477,8 @@ func (a *Core) FitPreview(t *Tab, w int) {
 		return
 	}
 	doc := a.renderPreview(t, w)
-	t.prevCache = &doc
-	t.PrevW, t.prevVer, t.prevGen = w, t.Buf.Version, a.PreviewGen
+	t.Md.cache = &doc
+	t.Md.W, t.Md.ver, t.Md.gen = w, t.Buf.Version, a.Previews.Gen
 }
 
 // BuildPreviewPane makes the Pane of the Markdown preview of t, w columns
@@ -458,7 +492,7 @@ func (a *Core) FitPreview(t *Tab, w int) {
 func (a *Core) BuildPreviewPane(t *Tab, w, h int) screen.Pane {
 	var doc markdown.Doc
 	if a.previewFresh(t, w) {
-		doc = *t.prevCache
+		doc = *t.Md.cache
 	} else {
 		doc = a.renderPreview(t, w)
 	}
@@ -467,18 +501,18 @@ func (a *Core) BuildPreviewPane(t *Tab, w, h int) screen.Pane {
 	rows := min(h, max(1, h-2))
 	top := 0
 	if span := len(all) - rows; span > 0 {
-		if t.Buf.Cur != t.prevCur {
+		if t.Buf.Cur != t.Md.cur {
 			if len(t.Buf.Lines) == 1 {
 				top = t.Buf.Cur.Col * span / max(1, len(t.Buf.Lines[0]))
 			} else {
 				top = t.Buf.Cur.Row * span / (len(t.Buf.Lines) - 1)
 			}
 		} else {
-			top = t.PrevTop
+			top = t.Md.Top
 		}
 		top = Clamp(top, 0, span)
 	}
-	t.PrevTop, t.prevCur = top, t.Buf.Cur
+	t.Md.Top, t.Md.cur = top, t.Buf.Cur
 	end := min(len(all), top+rows)
 	p := screen.Pane{
 		ID:       t.Path() + "#preview",
@@ -518,15 +552,15 @@ func (a *Core) ToggleDetails(t *Tab, id int) {
 	if defs := previewDetailsDefaults(t.Buf.Text()); id < len(defs) {
 		open = defs[id]
 	}
-	if v, ok := t.detailsOpen[id]; ok {
+	if v, ok := t.Md.detailsOpen[id]; ok {
 		open = v
 	}
-	if t.detailsOpen == nil {
-		t.detailsOpen = map[int]bool{}
+	if t.Md.detailsOpen == nil {
+		t.Md.detailsOpen = map[int]bool{}
 	}
-	t.detailsOpen[id] = !open
+	t.Md.detailsOpen[id] = !open
 	a.PrevSel = PreviewSel{}
-	a.PreviewGen++ // the preview is made again
+	a.Previews.Gen++ // the preview is made again
 }
 
 // previewDetailsDefaults is how each <details> of the document is written,
@@ -557,14 +591,14 @@ func (a *Core) PreviewBarClick(t *Tab, w, h, i int) {
 	if i >= rows {
 		return
 	}
-	t.PrevTop = min(BarTarget(i, rows, p.Viewport.Total), max(0, p.Viewport.Total-rows))
+	t.Md.Top = min(BarTarget(i, rows, p.Viewport.Total), max(0, p.Viewport.Total-rows))
 }
 
 // wantedMermaid returns the mermaid blocks on screen: in the current tab's
 // preview, and in an open review comment or comment editor.
 func (a *Core) wantedMermaid() []string {
 	var out []string
-	if t := a.CurText(); t != nil && t.Preview != PreviewOff {
+	if t := a.CurText(); t != nil && t.Md.Mode != PreviewOff {
 		out = t.mermaidBlocks()
 	}
 	return append(append([]string(nil), out...), a.reviewMermaid()...)
@@ -573,20 +607,20 @@ func (a *Core) wantedMermaid() []string {
 // mermaidBlocks returns the tab's mermaid fences.
 func (t *Tab) mermaidBlocks() []string {
 	t.scan()
-	return t.scanBlocks
+	return t.Md.scanBlocks
 }
 
 // images returns the sources of the tab's images that have a line of their own.
 func (t *Tab) images() []string {
 	t.scan()
-	return t.scanImages
+	return t.Md.scanImages
 }
 
 // scan finds the mermaid fences and images again, only after the buffer changed.
 func (t *Tab) scan() {
-	if !t.scanned || t.scanVer != t.Buf.Version {
-		t.scanBlocks, t.scanImages = previewSources(t.Buf.Text())
-		t.scanVer, t.scanned = t.Buf.Version, true
+	if !t.Md.scanned || t.Md.scanVer != t.Buf.Version {
+		t.Md.scanBlocks, t.Md.scanImages = previewSources(t.Buf.Text())
+		t.Md.scanVer, t.Md.scanned = t.Buf.Version, true
 	}
 }
 
@@ -594,5 +628,5 @@ func (t *Tab) scan() {
 // diff mode the diff takes the whole area instead, so the buffer stays
 // visible and editable.
 func (a *Core) FullPreview(t *Tab) bool {
-	return t != nil && t.Preview == PreviewFull && a.DiffFile(t) == nil
+	return t != nil && t.Md.Mode == PreviewFull && a.DiffFile(t) == nil
 }

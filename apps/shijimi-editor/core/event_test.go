@@ -50,13 +50,13 @@ func TestLSPServerEventAsksForTheNext(t *testing.T) {
 // A signature reply that is not for the latest request is dropped.
 func TestStaleSignatureReplyIsDropped(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
-	a.sigSeq = 5
+	a.sig.seq = 5
 	a.HandleEvent(signatureMsg{tab: a.CurText(), seq: 4, manual: true, help: &lsp.SignatureHelp{Label: "f()"}})
-	if a.sig != nil {
+	if a.sig.popup != nil {
 		t.Fatal("stale reply opened the popup")
 	}
 	a.HandleEvent(signatureMsg{tab: a.CurText(), seq: 5, manual: true, help: &lsp.SignatureHelp{Label: "f()"}})
-	if a.sig == nil {
+	if a.sig.popup == nil {
 		t.Fatal("current reply was dropped")
 	}
 }

@@ -136,13 +136,13 @@ func TestChangesKeyHelp(t *testing.T) {
 func TestProposalKeyHelp(t *testing.T) {
 	a := newCoreWithText(t, "x\n")
 	reply := make(chan ide.Reply, 1)
-	a.props.Add(ide.NewProposal("t", "a.txt", "a.txt", "x\n", "y\n", reply))
+	a.ide.props.Add(ide.NewProposal("t", "a.txt", "a.txt", "x\n", "y\n", reply))
 	checkHelp(t, a, AreaProposal)
-	if a.props.Len() != 1 || len(reply) != 0 {
+	if a.ide.props.Len() != 1 || len(reply) != 0 {
 		t.Fatal("Esc closing the list rejected the change")
 	}
 	keys(a, "esc")
-	if a.props.Len() != 0 || len(reply) != 1 {
+	if a.ide.props.Len() != 0 || len(reply) != 1 {
 		t.Error("Esc without the list did not reject the change")
 	}
 }
@@ -203,7 +203,7 @@ func TestKeyHelpFollowsTheFocus(t *testing.T) {
 	if helpKeys(a) != nil || !a.InSpaceTree() {
 		t.Errorf("Space with the list open: list %v, space tree %v", helpKeys(a), a.InSpaceTree())
 	}
-	a.Pending = ""
+	a.Helix.Pending = ""
 }
 
 // The editor (Normal mode) has no `?` list: ? searches backwards there.

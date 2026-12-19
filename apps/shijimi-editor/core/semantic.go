@@ -47,7 +47,7 @@ func (a *Core) semanticCmd(t *Tab) []Effect {
 	h := t.Hl
 	s := &h.Sem
 	if t.Lang == nil || s.running || len(t.Buf.Lines) > maxHighlightLines ||
-		s.asked && s.version == t.Buf.Version || t.lspVersion != t.Buf.Version {
+		s.asked && s.version == t.Buf.Version || t.lspOn.version != t.Buf.Version {
 		return nil
 	}
 	c := a.Lsp.client(t, "semanticTokensProvider")

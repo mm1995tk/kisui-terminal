@@ -9,7 +9,7 @@ func TestTypingWithoutLanguageServerIsSilent(t *testing.T) {
 	if got := a.CurText().Buf.Text(); got != "abc" {
 		t.Fatalf("text = %q, want %q", got, "abc")
 	}
-	if a.MsgErr {
-		t.Fatalf("typing reported an error: %q", a.Msg)
+	if a.Status.Err {
+		t.Fatalf("typing reported an error: %q", a.Status.Msg)
 	}
 }

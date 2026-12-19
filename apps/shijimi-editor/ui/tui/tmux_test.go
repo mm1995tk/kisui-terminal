@@ -97,7 +97,7 @@ func TestTmuxToggle(t *testing.T) {
 	ctrlBacktick := input.Key{Code: '`', Mod: input.ModCtrl}
 	a.core.Focus = core.FocusEditor
 	a.Update(ctrlBacktick)
-	if a.showTerm || a.term.cur() != nil {
+	if a.areas.showTerm || a.term.cur() != nil {
 		t.Fatal("the built-in terminal must stay closed")
 	}
 	if !f.has("split-window -v -l 30% -c "+a.core.Root+" -P -F #{pane_id}") || a.mux.id != "%2" || !a.mux.visible {
@@ -162,10 +162,10 @@ func TestTmuxCommands(t *testing.T) {
 		t.Fatalf("context must be pasted without Enter: %v", f.calls)
 	}
 	f.fail = "resize-pane"
-	a.core.Msg = msg.Msg{}
+	a.core.Status.Msg = msg.Msg{}
 	a.core.ExecCommand("sh hide")
-	if !a.core.MsgErr || !strings.Contains(tr(a.core.Msg), "boom") {
-		t.Fatalf("error not shown: %q", a.core.Msg)
+	if !a.core.Status.Err || !strings.Contains(tr(a.core.Status.Msg), "boom") {
+		t.Fatalf("error not shown: %q", a.core.Status.Msg)
 	}
 }
 
@@ -195,8 +195,8 @@ func TestTmuxOffKeepsBuiltinTerminal(t *testing.T) {
 		t.Fatal("tmux must be off outside tmux")
 	}
 	a.core.ToggleTerm()
-	if !a.showTerm || len(f.calls) != 0 {
-		t.Fatalf("built-in terminal expected: showTerm=%v calls=%v", a.showTerm, f.calls)
+	if !a.areas.showTerm || len(f.calls) != 0 {
+		t.Fatalf("built-in terminal expected: showTerm=%v calls=%v", a.areas.showTerm, f.calls)
 	}
 	a.term.closeAll()
 }

@@ -103,8 +103,8 @@ func TestCommentRefusedOnStaleOrUnsavedFile(t *testing.T) {
 	a.CurText().Buf.Cur = buffer.Pos{Row: 9}
 	a.Gd.stale = map[string]bool{"a.txt": true}
 	a.ReviewKey("c")
-	if a.Composer != nil || tt(a.Msg) != "rv.localchanged()" {
-		t.Errorf("stale: composer=%v msg=%q", a.Composer != nil, tt(a.Msg))
+	if a.Composer != nil || tt(a.Status.Msg) != "rv.localchanged()" {
+		t.Errorf("stale: composer=%v msg=%q", a.Composer != nil, tt(a.Status.Msg))
 	}
 	a.ReviewKey("C")
 	if a.Composer != nil {
@@ -113,7 +113,7 @@ func TestCommentRefusedOnStaleOrUnsavedFile(t *testing.T) {
 	a.Gd.stale = nil
 	a.CurText().Buf.Insert("x")
 	a.ReviewKey("c")
-	if a.Composer != nil || !a.MsgErr {
+	if a.Composer != nil || !a.Status.Err {
 		t.Error("comment on an unsaved buffer")
 	}
 }
@@ -201,7 +201,7 @@ func TestReviewSentDropsSentComments(t *testing.T) {
 		t.Errorf("pending = %v", a.Gd.Rv.Pending)
 	}
 	a.handleReviewSent(reviewSentMsg{num: 7, err: errString("boom"), sent: []*prhost.Thread{t2}})
-	if len(a.Gd.Rv.Pending) != 1 || !a.MsgErr {
+	if len(a.Gd.Rv.Pending) != 1 || !a.Status.Err {
 		t.Error("a failed send dropped comments")
 	}
 }
@@ -212,7 +212,7 @@ func TestSubmitNeedsSomething(t *testing.T) {
 	if a.Composer == nil {
 		t.Fatal("no editor for the review body")
 	}
-	if cmd := a.HandleComposerKey(input.Key{Code: input.KeyEnter, Mod: input.ModCtrl}); cmd != nil || !a.MsgErr {
+	if cmd := a.HandleComposerKey(input.Key{Code: input.KeyEnter, Mod: input.ModCtrl}); cmd != nil || !a.Status.Err {
 		t.Error("empty comment-only review was sent")
 	}
 	a.ReviewKey("A")
@@ -359,7 +359,7 @@ func TestCardOverlay(t *testing.T) {
 // terminal that reports them loses the text an IME commits with Enter.
 func TestComposerAsksNoKeyReleases(t *testing.T) {
 	a, _ := prApp(t)
-	a.Mode = ModeNormal
+	a.Helix.Mode = ModeNormal
 	if !a.WantKeyReleases() {
 		t.Fatal("releases are not asked for before composing")
 	}

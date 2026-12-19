@@ -31,8 +31,8 @@ func TestHelixKeysRemap(t *testing.T) {
 		Insert: map[string]string{"A-j": "normal_mode"},
 	}
 	a.loadKeymap()
-	if !a.MsgErr || a.Msg.IsZero() {
-		t.Fatalf("an unknown command should be reported, got %q", a.Msg)
+	if !a.Status.Err || a.Status.Msg.IsZero() {
+		t.Fatalf("an unknown command should be reported, got %q", a.Status.Msg)
 	}
 	b := a.CurText().Buf
 	keys(a, "h")
@@ -45,11 +45,11 @@ func TestHelixKeysRemap(t *testing.T) {
 	}
 	keys(a, "q") // unknown command: the key stays unbound
 	keys(a, "i")
-	if a.Mode != ModeInsert {
+	if a.Helix.Mode != ModeInsert {
 		t.Fatal("i should enter insert mode")
 	}
 	a.Update(altKey("j"))
-	if a.Mode != ModeNormal {
+	if a.Helix.Mode != ModeNormal {
 		t.Fatal("A-j in insert mode should return to normal mode")
 	}
 }
@@ -84,13 +84,13 @@ func TestRepeatLastInsert(t *testing.T) {
 	a := newCoreWithText(t, "one\ntwo\nthree\n")
 	b := a.CurText().Buf
 	keys(a, ".") // nothing recorded yet
-	if a.Mode != ModeNormal || string(b.Lines[0]) != "one" || len(b.Lines) != 4 {
+	if a.Helix.Mode != ModeNormal || string(b.Lines[0]) != "one" || len(b.Lines) != 4 {
 		t.Fatalf("a first . should do nothing: %q", b.Lines)
 	}
 	keys(a, "o", "f", "o", "o", "esc")
 	keys(a, "j", "j", ".")
-	if got := b.Lines; len(got) != 6 || string(got[1]) != "foo" || string(got[4]) != "foo" || a.Mode != ModeNormal {
-		t.Fatalf("o foo then . : %q mode %v", got, a.Mode)
+	if got := b.Lines; len(got) != 6 || string(got[1]) != "foo" || string(got[4]) != "foo" || a.Helix.Mode != ModeNormal {
+		t.Fatalf("o foo then . : %q mode %v", got, a.Helix.Mode)
 	}
 }
 
@@ -163,8 +163,8 @@ func TestBindSpaceLeafCommand(t *testing.T) {
 	a := newCoreWithText(t, "one\ntwo\n")
 	a.Cfg.Keys = config.Keys{Normal: map[string]string{"A-f": "file_picker", "A-r": "rename_symbol", "A-k": "hover"}}
 	a.loadKeymap()
-	if a.MsgErr {
-		t.Fatalf("keymap: %v", a.Msg)
+	if a.Status.Err {
+		t.Fatalf("keymap: %v", a.Status.Msg)
 	}
 	a.Update(altKey("f"))
 	if !a.Pal.Open {
@@ -184,7 +184,7 @@ func TestBoundSpaceLeafInFullPreview(t *testing.T) {
 	a := newCoreWithText(t, "one\ntwo\n")
 	a.Cfg.Keys = config.Keys{Normal: map[string]string{"A-f": "file_picker", "A-r": "rename_symbol"}}
 	a.loadKeymap()
-	a.CurText().Preview = PreviewFull
+	a.CurText().Md.Mode = PreviewFull
 	a.Update(altKey("r"))
 	if a.Pal.Open {
 		t.Fatal("rename_symbol should not run over the full preview")
@@ -205,7 +205,7 @@ func TestBoundSpaceLeafHonoursConditions(t *testing.T) {
 	if a.Focus != before {
 		t.Fatalf("focus_changes outside diff mode moved the focus to %v", a.Focus)
 	}
-	if bd := a.keymap.normal["alt+k"]; bd.name != "hover" {
+	if bd := a.Helix.keymap.normal["alt+k"]; bd.name != "hover" {
 		t.Fatalf("A-k = %+v", bd)
 	}
 	a.Update(altKey("k")) // reaches hover without error

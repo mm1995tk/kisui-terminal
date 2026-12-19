@@ -24,7 +24,7 @@ func TestSplitCloseFileCollapses(t *testing.T) {
 	a, ps := splitApp(t)
 	a.CloseTab(true)
 	a.Update(input.Key{Code: input.KeyEscape})
-	if a.Split || a.Cur() == nil || a.Cur().Path() != a.Tabs[0].Path() || ps == nil {
-		t.Fatalf("split=%v cur=%v", a.Split, a.Cur())
+	if a.Panes.Split || a.Cur() == nil || a.Cur().Path() != a.Tabs[0].Path() || ps == nil {
+		t.Fatalf("split=%v cur=%v", a.Panes.Split, a.Cur())
 	}
 }

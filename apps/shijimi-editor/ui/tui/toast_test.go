@@ -67,7 +67,7 @@ func TestSelectionCopyAsksTheGUI(t *testing.T) {
 	}
 	fail = true
 	a.core.Clipboard = ""
-	a.core.HoverText = ""
+	a.core.Hover.Text = ""
 	selectInHover(t, a)
 	runLater(a)
 	if !a.toast.on {

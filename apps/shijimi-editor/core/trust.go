@@ -15,8 +15,19 @@ import (
 // restricted mode, without the project's.
 func (a *Core) configOptions() config.Options {
 	o := a.build().Config
-	o.NoProject = a.Restricted
+	o.NoProject = a.Trust.Restricted
 	return o
+}
+
+// trustState is whether the folder is trusted and where the questions about
+// it stand.
+type trustState struct {
+	Restricted bool      // the folder is not trusted: restricted mode
+	Ask        *TrustAsk // the question whether to trust the folder; nil = none
+	// prFetchDeclined: the user did not trust the folder when a pull request
+	// was to be fetched; while this editor runs, pull requests open without
+	// fetching and without asking again
+	prFetchDeclined bool
 }
 
 // TrustAsk is the question whether to trust the folder: when a folder that is
@@ -50,8 +61,8 @@ const (
 // askTrust opens the question for reason. A question already open stays as it
 // is (with its reason and what waits for it): one question at a time.
 func (a *Core) askTrust(reason trustReason) {
-	if a.TrustAsk == nil {
-		a.TrustAsk = &TrustAsk{reason: reason}
+	if a.Trust.Ask == nil {
+		a.Trust.Ask = &TrustAsk{reason: reason}
 	}
 }
 
@@ -61,7 +72,7 @@ func (a *Core) askTrust(reason trustReason) {
 // in place of an older pull request's.
 func (a *Core) askTrustForPR(then, declined func() []Effect) {
 	a.askTrust(trustOnPR)
-	q := a.TrustAsk
+	q := a.Trust.Ask
 	q.then, q.declined, q.prSeq = then, declined, a.Gd.PrSeq
 }
 
@@ -76,7 +87,7 @@ const (
 // handleTrustKey takes the keys while the question is open: every key goes to
 // it, and nothing else happens until it is answered.
 func (a *Core) handleTrustKey(key string) []Effect {
-	q := a.TrustAsk
+	q := a.Trust.Ask
 	switch key {
 	case "down", "j", "ctrl+j", "tab":
 		q.Sel = (q.Sel + 1) % trustChoices
@@ -94,8 +105,8 @@ func (a *Core) handleTrustKey(key string) []Effect {
 // settings and lets its git run as configured from then on. What waited for
 // the answer goes on after it.
 func (a *Core) answerTrust(choice int) []Effect {
-	q := a.TrustAsk
-	a.TrustAsk = nil
+	q := a.Trust.Ask
+	a.Trust.Ask = nil
 	// what waited is for the lookup of pull requests that asked: a later one
 	// (or closing diff mode) leaves it behind
 	waiting := func(f func() []Effect) []Effect {
@@ -106,16 +117,16 @@ func (a *Core) answerTrust(choice int) []Effect {
 	}
 	if choice == trustNot {
 		var effects []Effect
-		if q.reason != trustOnPR && !a.Restricted {
+		if q.reason != trustOnPR && !a.Trust.Restricted {
 			// asked by :trust in a folder that opened without asking: it goes
 			// into restricted mode, as the question says
-			a.Restricted = true
+			a.Trust.Restricted = true
 			trust.Restrict(a.Root, trust.Full)
 			effects = a.ExecCommand("config-reload")
 		}
 		if q.declined != nil {
 			// not asked again for a pull request while this editor runs
-			a.prFetchDeclined = true
+			a.Trust.prFetchDeclined = true
 		}
 		return Batch(effects, waiting(q.declined))
 	}
@@ -128,13 +139,13 @@ func (a *Core) answerTrust(choice int) []Effect {
 		// still trusted while this editor runs
 		failed = msg.Err("trust.err.save", err)
 	}
-	a.Restricted = false
-	a.prFetchDeclined = false
+	a.Trust.Restricted = false
+	a.Trust.prFetchDeclined = false
 	trust.Restrict(a.Root, trust.Off)
-	a.Msg, a.MsgErr = msg.Msg{}, false
+	a.Status.Msg, a.Status.Err = msg.Msg{}, false
 	effects := a.ExecCommand("config-reload")
 	// the mistake in the project's settings, if any, stays on the status line
-	reloadMsg, reloadErr := a.Msg, a.MsgErr
+	reloadMsg, reloadErr := a.Status.Msg, a.Status.Err
 	// the search starts with the project's include and exclude (nothing has
 	// been typed into it: every key went to the question)
 	a.Search.In[FInclude].SetValue(strings.Join(a.Cfg.Search.Include, ","))
@@ -145,7 +156,7 @@ func (a *Core) answerTrust(choice int) []Effect {
 	case failed != nil:
 		a.Fail(failed)
 	case reloadErr:
-		a.Msg, a.MsgErr = reloadMsg, true
+		a.Status.Msg, a.Status.Err = reloadMsg, true
 	default:
 		a.Info("trust.trusted", dir)
 	}
@@ -189,14 +200,14 @@ func (a *Core) TrustOverlay() screen.Overlay {
 		},
 		Hint: msg.T("trust.hint"),
 	}
-	if q := a.TrustAsk; q != nil && q.reason == trustOnPR {
+	if q := a.Trust.Ask; q != nil && q.reason == trustOnPR {
 		ov.Lines = append(ov.Lines, line(msg.T("trust.pr.fetch"), false), line(msg.T("trust.pr.declined"), false))
 	} else {
 		ov.Lines = append(ov.Lines, line(msg.T("trust.restricted"), false))
 	}
 	ov.Lines = append(ov.Lines, line(msg.T("trust.always"), true))
-	if a.TrustAsk != nil {
-		ov.Active = a.TrustAsk.Sel
+	if a.Trust.Ask != nil {
+		ov.Active = a.Trust.Ask.Sel
 	}
 	return ov
 }
@@ -205,13 +216,13 @@ func (a *Core) TrustOverlay() screen.Overlay {
 // to restrict, in restricted mode once it has something (project settings
 // made after it opened), and asks (single-file mode does not ask).
 func (a *Core) restrictIfNeeded() {
-	if a.Restricted {
+	if a.Trust.Restricted {
 		return
 	}
 	if trust.ModeAt(a.Root) != trust.Guard || !trust.Needed(a.Root) {
 		return
 	}
-	a.Restricted = true
+	a.Trust.Restricted = true
 	trust.Restrict(a.Root, trust.Full)
 	if !a.single {
 		a.askTrust(trustOnOpen)

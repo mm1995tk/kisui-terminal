@@ -87,7 +87,7 @@ func (a *Core) SetDiffSide(left bool) bool {
 		return false
 	}
 	if a.Gd.Left != left {
-		a.Mode = ModeNormal
+		a.Helix.Mode = ModeNormal
 		a.Comp = nil
 		a.Follow = true
 	}

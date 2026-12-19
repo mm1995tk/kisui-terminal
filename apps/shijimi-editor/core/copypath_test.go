@@ -8,14 +8,14 @@ import (
 func TestCopyPathActiveTab(t *testing.T) {
 	a := newCoreWithText(t, "x\n")
 	a.copyPath(a.activePath(), false)
-	if a.Clipboard != "a.txt" || a.MsgErr {
-		t.Fatalf("relative: clipboard=%q msg=%q", a.Clipboard, a.Msg)
+	if a.Clipboard != "a.txt" || a.Status.Err {
+		t.Fatalf("relative: clipboard=%q msg=%q", a.Clipboard, a.Status.Msg)
 	}
 	a.copyPath(a.activePath(), true)
 	if want := filepath.Join(a.Root, "a.txt"); a.Clipboard != want {
 		t.Fatalf("absolute: clipboard=%q want %q", a.Clipboard, want)
 	}
-	if a.Msg.IsZero() {
+	if a.Status.Msg.IsZero() {
 		t.Fatal("copied path is not shown")
 	}
 }
@@ -23,8 +23,8 @@ func TestCopyPathActiveTab(t *testing.T) {
 func TestCopyPathNoFile(t *testing.T) {
 	a := newCoreWithText(t, "x\n")
 	a.copyPath("", false)
-	if !a.MsgErr {
-		t.Fatalf("expected error message, got %q", a.Msg)
+	if !a.Status.Err {
+		t.Fatalf("expected error message, got %q", a.Status.Msg)
 	}
 }
 

@@ -769,7 +769,7 @@ func (a *Core) HandlePRFound(m PrFoundMsg) []Effect {
 		}
 		return nil
 	}
-	a.Msg = msg.Msg{}
+	a.Status.Msg = msg.Msg{}
 	pr := m.Pr
 	open := func() []Effect {
 		if !m.Refresh && pr.HeadRefName != a.Branch {
@@ -786,7 +786,7 @@ func (a *Core) HandlePRFound(m PrFoundMsg) []Effect {
 	// fetch runs as the folder's .git/config says: a folder that is not
 	// trusted is asked about first. Not trusted, it opens without fetching.
 	proceed := func() []Effect {
-		if !a.gitRestricted() || a.prFetchDeclined {
+		if !a.gitRestricted() || a.Trust.prFetchDeclined {
 			return open()
 		}
 		a.askTrustForPR(open, open)
@@ -966,7 +966,7 @@ func (a *Core) showPRList(m prListMsg) []Effect {
 		a.InfoText(msg.T("gd.noopenprs"))
 		return nil
 	}
-	a.Msg = msg.Msg{}
+	a.Status.Msg = msg.Msg{}
 	items := make([]PaletteItem, len(m.prs))
 	for i, p := range m.prs {
 		draft := ""
@@ -1093,7 +1093,7 @@ func (a *Core) BodyH() int {
 // each keep at least MinSideSectionH rows. Without a tree
 // (SetTreeHidden) it is 0, and CHANGES has the whole sidebar.
 func (a *Core) ExplorerH() int {
-	if a.treeHidden {
+	if a.gui.treeHidden {
 		return 0
 	}
 	if a.Gd.On {
@@ -1257,7 +1257,7 @@ func (a *Core) DiffFor(t *Tab) *DiffView {
 	}
 	dv := t.Dv
 	if !a.diffBuilt(dv, t) {
-		dv.build(t, a.Gd.Split, a.marksOn(t), a.markGen)
+		dv.build(t, a.Gd.Split, a.marksOn(t), a.marks.gen)
 	}
 	if a.Gd.Left && dv.Left == nil && a.Gd.Split && !dv.Single {
 		dv.Left = newLeftTab(dv, t)
@@ -1277,7 +1277,7 @@ func (a *Core) DiffOf(t *Tab) *DiffView {
 		return dv
 	}
 	dv := a.newDiffView(f)
-	dv.build(t, a.Gd.Split, a.marksOn(t), a.markGen)
+	dv.build(t, a.Gd.Split, a.marksOn(t), a.marks.gen)
 	return dv
 }
 
@@ -1292,7 +1292,7 @@ func (a *Core) diffBaseFresh(dv *DiffView, f *diff.File) bool {
 // are.
 func (a *Core) diffBuilt(dv *DiffView, t *Tab) bool {
 	a.markList() // reads the marks when they were not yet, which moves markGen
-	return dv.valid && dv.ver == t.Buf.Version && dv.split == a.Gd.Split && dv.marks == a.markGen
+	return dv.valid && dv.ver == t.Buf.Version && dv.split == a.Gd.Split && dv.marks == a.marks.gen
 }
 
 // newDiffView is the diff view of the changed file f against the compared
@@ -1759,8 +1759,8 @@ func (a *Core) focusChangesList() []Effect {
 	if a.ChangesListInGUI() {
 		// The list is the GUI's: ask it for the focus. When it cannot (a kisui from
 		// before the request), there is no list of ours to move to.
-		if a.guiChanges != nil {
-			_ = a.guiChanges()
+		if a.gui.focusChanges != nil {
+			_ = a.gui.focusChanges()
 		}
 		return nil
 	}

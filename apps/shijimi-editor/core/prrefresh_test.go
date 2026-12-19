@@ -44,8 +44,8 @@ func TestReloadPRTakesTheNewHead(t *testing.T) {
 	gitIn(t, src, "push", "-q", origin, "feature", "feature:refs/pull/7/head")
 
 	// r: nothing known to pull yet, so it reads the pull request again
-	if a.ReloadPR(); tt(a.Msg) != "gd.findingpr()" {
-		t.Fatalf("first r: msg = %s", tt(a.Msg))
+	if a.ReloadPR(); tt(a.Status.Msg) != "gd.findingpr()" {
+		t.Fatalf("first r: msg = %s", tt(a.Status.Msg))
 	}
 	next := *pr
 	next.HeadRefOid = second
@@ -59,8 +59,8 @@ func TestReloadPRTakesTheNewHead(t *testing.T) {
 
 	// r again pulls
 	effs := a.ReloadPR()
-	if tt(a.Msg) != "gd.pulling()" {
-		t.Fatalf("second r: msg = %s", tt(a.Msg))
+	if tt(a.Status.Msg) != "gd.pulling()" {
+		t.Fatalf("second r: msg = %s", tt(a.Status.Msg))
 	}
 	for _, e := range effs {
 		if r, ok := e.(Run); ok {

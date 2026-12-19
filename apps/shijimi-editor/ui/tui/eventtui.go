@@ -77,7 +77,7 @@ func (a *App) handleTermEvent(ev tea.Msg) {
 			a.core.Info("app.termcopied", utf8.RuneCountInString(c.Text))
 		}
 	}
-	if a.term.sh == nil && a.showTerm {
+	if a.term.sh == nil && a.areas.showTerm {
 		a.hideTermPanel()
 		if a.core.FocusIs(core.FocusTerminal) {
 			a.core.SetFocus(core.FocusEditor)
@@ -88,7 +88,7 @@ func (a *App) handleTermEvent(ev tea.Msg) {
 // termFailed is no shell starting: say so and close the panel.
 func (a *App) termFailed(err error) {
 	a.core.Fail(err)
-	if a.term.sh == nil && a.showTerm {
+	if a.term.sh == nil && a.areas.showTerm {
 		a.hideTermPanel()
 		if a.core.FocusIs(core.FocusTerminal) {
 			a.core.SetFocus(core.FocusEditor)

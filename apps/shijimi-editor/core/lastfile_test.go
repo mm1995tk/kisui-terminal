@@ -52,8 +52,8 @@ func TestSpaceCloseConfirmsUnsaved(t *testing.T) {
 	a.CurText().Buf.Dirty = true
 	n := len(a.Tabs)
 	keys(a, "space", "b", "d")
-	if len(a.Tabs) != n || !a.confirmClose {
-		t.Fatalf("first Space b d: tabs=%d confirm=%v", len(a.Tabs), a.confirmClose)
+	if len(a.Tabs) != n || !a.closing.tab {
+		t.Fatalf("first Space b d: tabs=%d confirm=%v", len(a.Tabs), a.closing.tab)
 	}
 	keys(a, "space", "b", "d")
 	if len(a.Tabs) != n-1 {
@@ -79,8 +79,8 @@ func TestBoundCloseKeyConfirmsUnsaved(t *testing.T) {
 	n := len(a.Tabs)
 	ctrlW := input.Key{Code: 'w', Mod: input.ModCtrl}
 	a.HandleKey(ctrlW)
-	if len(a.Tabs) != n || !a.confirmClose {
-		t.Fatalf("first C-w: tabs=%d confirm=%v", len(a.Tabs), a.confirmClose)
+	if len(a.Tabs) != n || !a.closing.tab {
+		t.Fatalf("first C-w: tabs=%d confirm=%v", len(a.Tabs), a.closing.tab)
 	}
 	a.HandleKey(ctrlW)
 	if len(a.Tabs) != n-1 {

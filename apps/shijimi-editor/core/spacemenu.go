@@ -193,15 +193,17 @@ func spaceGroupPending(key string) string { return "space " + key }
 
 // InSpaceTree reports whether the next key goes to the Space tree: after Space,
 // or after Space and a group key.
-func (a *Core) InSpaceTree() bool { return a.Pending == " " || strings.HasPrefix(a.Pending, "space ") }
+func (a *Core) InSpaceTree() bool {
+	return a.Helix.Pending == " " || strings.HasPrefix(a.Helix.Pending, "space ")
+}
 
 // spaceLevel is the level of the Space tree the next key picks from, and the
 // group it is in (nil on the first level).
 func (a *Core) spaceLevel() ([]keyNode, *keyNode) {
-	if a.Pending == " " {
+	if a.Helix.Pending == " " {
 		return spaceTree, nil
 	}
-	g := findKeyNode(spaceTree, strings.TrimPrefix(a.Pending, "space "))
+	g := findKeyNode(spaceTree, strings.TrimPrefix(a.Helix.Pending, "space "))
 	if g == nil || g.rows == nil {
 		return nil, nil
 	}
@@ -257,7 +259,7 @@ func (a *Core) usable(n *keyNode) bool {
 // group's). A key that is not a usable row of the level does nothing.
 func (a *Core) spaceKey(key string) []Effect {
 	rows, group := a.spaceLevel()
-	a.Pending = ""
+	a.Helix.Pending = ""
 	a.onLeft = false // the leader acts on the file, not on the left side of diff mode
 	if group != nil && !a.usable(group) {
 		return nil
@@ -267,7 +269,7 @@ func (a *Core) spaceKey(key string) []Effect {
 		return nil
 	}
 	if n.rows != nil {
-		a.Pending = spaceGroupPending(n.key)
+		a.Helix.Pending = spaceGroupPending(n.key)
 		return nil
 	}
 	return n.run(a)
@@ -287,7 +289,7 @@ func (a *Core) spaceKeyAllowed(key string) bool {
 // SpaceMode runs Space and then keys, as if they were pressed one after
 // another: SpaceMode("g", "p") is Space g p.
 func (a *Core) SpaceMode(keys ...string) []Effect {
-	a.Pending = " "
+	a.Helix.Pending = " "
 	var out []Effect
 	for _, k := range keys {
 		out = append(out, a.spaceKey(k)...)
@@ -298,7 +300,7 @@ func (a *Core) SpaceMode(keys ...string) []Effect {
 // SpaceMenu is the guide of the level of the Space tree waiting for a key: its
 // heading and the rows usable now. ok is false when no level is waiting.
 func (a *Core) SpaceMenu() (title msg.Msg, items []KeyItem, ok bool) {
-	if !a.InSpaceTree() || a.Pal.Open || a.CmdOpen {
+	if !a.InSpaceTree() || a.Pal.Open || a.Cmd.Open {
 		return msg.Msg{}, nil, false
 	}
 	rows, group := a.spaceLevel()
@@ -319,7 +321,7 @@ func (a *Core) SpaceMenu() (title msg.Msg, items []KeyItem, ok bool) {
 // spaceTreeFocus is Space e: go to the file tree.
 func (a *Core) spaceTreeFocus() []Effect {
 	// The tree is the GUI's: ask it for the focus instead of moving to our own.
-	if a.treeHidden && a.guiExplorer != nil && a.guiExplorer() == nil {
+	if a.gui.treeHidden && a.gui.focusExplorer != nil && a.gui.focusExplorer() == nil {
 		return nil
 	}
 	a.SetSide(true)

@@ -15,15 +15,15 @@ type ProposalView struct {
 // PropView is the first waiting proposal as the TUI shows it; nil when none.
 // A new first proposal starts at the top.
 func (a *Core) PropView() *ProposalView {
-	first := a.props.First()
+	first := a.ide.props.First()
 	if first == nil {
-		a.propShown = nil
+		a.ide.shown = nil
 		return nil
 	}
-	if a.propShown == nil || a.propShown.Proposal != first {
-		a.propShown = &ProposalView{Proposal: first}
+	if a.ide.shown == nil || a.ide.shown.Proposal != first {
+		a.ide.shown = &ProposalView{Proposal: first}
 	}
-	return a.propShown
+	return a.ide.shown
 }
 
 // resolveProposal answers the agent and drops the proposal. The editor never
@@ -35,7 +35,7 @@ func (a *Core) resolveProposal(p *ide.Proposal, accept bool) {
 	} else {
 		a.Info("idep.rejected", a.Rel(p.NewPath))
 	}
-	a.props.Resolve(p, accept)
+	a.ide.props.Resolve(p, accept)
 }
 
 // closeProposal drops a proposal the agent closed itself (close_tab,
@@ -44,11 +44,11 @@ func (a *Core) resolveProposal(p *ide.Proposal, accept bool) {
 // nothing, so the status bar must not say so.
 func (a *Core) closeProposal(p *ide.Proposal) {
 	a.Info("idep.decided", a.Rel(p.NewPath))
-	a.props.Close(p)
+	a.ide.props.Close(p)
 }
 
 // cancelProposal drops the proposal whose client disconnected.
-func (a *Core) cancelProposal(reply chan<- ide.Reply) { a.props.Cancel(reply) }
+func (a *Core) cancelProposal(reply chan<- ide.Reply) { a.ide.props.Cancel(reply) }
 
 // handleProposalKey drives the first pending proposal with the table of
 // AreaProposal: Enter accepts, Esc rejects.

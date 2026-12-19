@@ -23,8 +23,8 @@ func TestPortGetsClipboardAndURL(t *testing.T) {
 	if effs := a.openURL("https://a.example"); len(effs) != 0 {
 		t.Fatalf("effects %#v", effs)
 	}
-	if len(f.urls) != 1 || f.urls[0] != "https://a.example" || a.MsgErr {
-		t.Fatalf("url %v err %v", f.urls, a.MsgErr)
+	if len(f.urls) != 1 || f.urls[0] != "https://a.example" || a.Status.Err {
+		t.Fatalf("url %v err %v", f.urls, a.Status.Err)
 	}
 }
 
@@ -32,16 +32,16 @@ func TestPortGetsClipboardAndURL(t *testing.T) {
 func TestOpenURLResult(t *testing.T) {
 	a := newCoreWithText(t, "x\n")
 	a.Update(OpenURLResult{URL: "https://a.example"})
-	if a.MsgErr || a.Msg.IsZero() {
-		t.Fatalf("opened: msg %q err %v", a.Msg, a.MsgErr)
+	if a.Status.Err || a.Status.Msg.IsZero() {
+		t.Fatalf("opened: msg %q err %v", a.Status.Msg, a.Status.Err)
 	}
 	a.Update(OpenURLResult{URL: "https://a.example", Err: errors.New("boom")})
-	if !a.MsgErr {
-		t.Fatalf("failure not shown: %q", a.Msg)
+	if !a.Status.Err {
+		t.Fatalf("failure not shown: %q", a.Status.Msg)
 	}
 	a.Update(OpenURLResult{URL: "https://a.example", Err: ErrRemoteSession})
-	if !a.MsgErr {
-		t.Fatalf("remote not shown as error: %q", a.Msg)
+	if !a.Status.Err {
+		t.Fatalf("remote not shown as error: %q", a.Status.Msg)
 	}
 }
 
@@ -79,8 +79,8 @@ func TestOpenPRURLCopiesOnFail(t *testing.T) {
 			t.Fatalf("%s: urls %v", name, f.urls)
 		}
 		a.Update(OpenURLResult{URL: url, Err: err})
-		if a.Clipboard != url || a.MsgErr {
-			t.Fatalf("%s: clip %q err %v msg %q", name, a.Clipboard, a.MsgErr, a.Msg)
+		if a.Clipboard != url || a.Status.Err {
+			t.Fatalf("%s: clip %q err %v msg %q", name, a.Clipboard, a.Status.Err, a.Status.Msg)
 		}
 	}
 	a := newCoreWithText(t, "x\n")
@@ -88,8 +88,8 @@ func TestOpenPRURLCopiesOnFail(t *testing.T) {
 	a.openPRURL()
 	a.openURL(url)
 	a.Update(OpenURLResult{URL: url, Err: errors.New("boom")})
-	if a.Clipboard != "" || !a.MsgErr {
-		t.Fatalf("plain open copied: clip %q err %v", a.Clipboard, a.MsgErr)
+	if a.Clipboard != "" || !a.Status.Err {
+		t.Fatalf("plain open copied: clip %q err %v", a.Clipboard, a.Status.Err)
 	}
 }
 
@@ -148,8 +148,8 @@ func TestOpenURLRejectsBadURL(t *testing.T) {
 		a := newCoreWithText(t, "x\n")
 		f := a.port.(*testFront)
 		a.openURL(bad)
-		if len(f.urls) != 0 || !a.MsgErr {
-			t.Fatalf("%q must be rejected: urls %v err %v", bad, f.urls, a.MsgErr)
+		if len(f.urls) != 0 || !a.Status.Err {
+			t.Fatalf("%q must be rejected: urls %v err %v", bad, f.urls, a.Status.Err)
 		}
 	}
 }

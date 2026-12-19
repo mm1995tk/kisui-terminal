@@ -24,9 +24,9 @@ func openPointerHover(t *testing.T, a *App, text string) (bx, by int) {
 	gw := core.GutterWidth(a.core.CurText().Buf)
 	x, y := l.rightX+gw+2, l.editY
 	move(a, x, y)
-	a.core.HoverText, a.core.HoverScroll = text, 0
-	a.core.HoverAt = &core.Pos{Row: 0, Col: x - l.rightX - gw}
-	a.core.HoverWord = core.WordSpan{Row: 0, Start: 0, End: 5}
+	a.core.Hover.Text, a.core.Hover.Scroll = text, 0
+	a.core.Hover.At = &core.Pos{Row: 0, Col: x - l.rightX - gw}
+	a.core.Hover.Word = core.WordSpan{Row: 0, Start: 0, End: 5}
 	bx, by, ok := a.hoverPos(l)
 	if !ok {
 		t.Fatal("no hover position")
@@ -134,7 +134,7 @@ func TestHoverSelectionGoneWhenPopupClosesAndReopens(t *testing.T) {
 	hoverMouse(a, input.MouseRelease, bx+2+3, by+2)
 	a.core.CloseHover()
 	a.fit()
-	a.core.HoverText = "alpha beta\n"
+	a.core.Hover.Text = "alpha beta\n"
 	if strings.Contains(strings.Join(a.hoverBox(a.layout()), "\n"), "\x1b[7;") {
 		t.Fatal("the old selection came back with the reopened popup")
 	}

@@ -41,13 +41,13 @@ func (a *Core) PreviewDragging() bool { return a.PrevSel.Dragging }
 // width w now.
 func (a *Core) previewSelLive(t *Tab, w int) bool {
 	s := a.PrevSel
-	return s.tab != nil && s.tab == t && s.w == w && s.ver == t.Buf.Version && s.gen == a.PreviewGen
+	return s.tab != nil && s.tab == t && s.w == w && s.ver == t.Buf.Version && s.gen == a.Previews.Gen
 }
 
 // previewDoc is the document of t's preview at width w.
 func (a *Core) previewDoc(t *Tab, w int) markdown.Doc {
 	if a.previewFresh(t, w) {
-		return *t.prevCache
+		return *t.Md.cache
 	}
 	return a.renderPreview(t, w)
 }
@@ -63,7 +63,7 @@ func (a *Core) clampPreviewPos(t *Tab, w int, p TextPos) TextPos {
 func (a *Core) PreviewSelStart(t *Tab, w int, p TextPos) {
 	id, onSummary := a.PreviewDetailsAt(t, w, p.Row) // before the clamp: a press below the text is on no summary
 	p = a.clampPreviewPos(t, w, p)
-	a.PrevSel = PreviewSel{Dragging: true, A: p, B: p, tab: t, w: w, ver: t.Buf.Version, gen: a.PreviewGen}
+	a.PrevSel = PreviewSel{Dragging: true, A: p, B: p, tab: t, w: w, ver: t.Buf.Version, gen: a.Previews.Gen}
 	if onSummary {
 		a.PrevSel.details = id + 1
 	}

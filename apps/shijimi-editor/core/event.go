@@ -72,7 +72,7 @@ func (HoverDwell) isEvent()     {}
 // (the tab, a sequence number, the buffer version) so that a stale one can be
 // dropped when it arrives: signatureMsg.seq against App.sigSeq, CompletionMsg
 // against the tab, workspaceSymbolsMsg.seq and symbolQueryMsg.seq against the
-// picker, MouseHover.seq against App.HoverSeq.
+// picker, MouseHover.seq against Core.Hover.Seq.
 
 // LspEventMsg is something a server sent on its own: a diagnostic, a message,
 // an edit it wants applied, a document it wants shown.

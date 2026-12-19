@@ -32,7 +32,7 @@ func TestParseSnippet(t *testing.T) {
 func snipSetup(t *testing.T, content string) (*Core, *buffer.Buffer) {
 	a := newCoreWithText(t, content)
 	a.Focus = FocusEditor
-	a.Mode = ModeInsert
+	a.Helix.Mode = ModeInsert
 	b := a.CurText().Buf
 	b.SetCursor(0, 1000, false)
 	return a, b
