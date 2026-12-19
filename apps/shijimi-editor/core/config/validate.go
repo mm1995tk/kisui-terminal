@@ -389,12 +389,13 @@ type validator struct {
 // validate checks raw (the decoded file) against schema and returns what is
 // wrong with it. text is the source (for the lines).
 func validate(raw map[string]any, schema map[string]field, file, text string, user bool) []Problem {
-	v := &validator{
+	validator2 := validator{
 		file:  file,
 		user:  user,
 		lines: nil,
 		out:   nil,
 	}
+	v := &validator2
 	if text != "" {
 		v.lines = indexLines(text)
 	}
@@ -405,16 +406,17 @@ func validate(raw map[string]any, schema map[string]field, file, text string, us
 }
 
 func (v *validator) add(path []string, code string, args ...any) {
+	line := 0
+	if v.lines != nil {
+		line = v.lines.find(path)
+	}
 	p := Problem{
 		File:    v.file,
 		Key:     pathString(path),
 		code:    code,
 		args:    args,
 		Warning: code == codeUnknown,
-		Line:    0,
-	}
-	if v.lines != nil {
-		p.Line = v.lines.find(path)
+		Line:    line,
 	}
 	v.out = append(v.out, p)
 }
@@ -660,7 +662,8 @@ func (ix *lineIndex) set(path []string, line int) {
 }
 
 func indexLines(text string) *lineIndex {
-	ix := &lineIndex{lines: map[string]int{}}
+	lineIndex2 := lineIndex{lines: map[string]int{}}
+	ix := &lineIndex2
 	// arrays counts the [[x]] headers seen, to number the items: language[1].
 	arrays := map[string]int{}
 	// resolve puts the index of the latest item after each array of tables in

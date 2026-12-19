@@ -37,7 +37,8 @@ func Listen(path string, h ctl.Handler, text func(msg.Msg) string) (*Server, err
 		ln.Close()
 		return nil, err
 	}
-	s := &Server{Path: path, ln: ln, link: ""}
+	server := Server{Path: path, ln: ln, link: ""}
+	s := &server
 	// The link is best-effort: shj still works through SHIJIMI_SOCKET.
 	if link := herdrLink(filepath.Dir(path)); link != "" {
 		if err := os.MkdirAll(filepath.Dir(link), 0o700); err == nil {

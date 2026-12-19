@@ -31,7 +31,7 @@ func TestMermaidRenderWithExternalCommand(t *testing.T) {
 	b := core.NewBuffer()
 	b.Insert("# t\n\n```mermaid\ngraph TD; A-->B\n```\n")
 	b.Path = "x.md"
-	cfg := &config.Config{
+	config2 := config.Config{
 		Editor: config.Editor{
 			MermaidCommand: "cp " + core.ShellQuote(src) + " {out}",
 			AutoSave:       false,
@@ -51,6 +51,7 @@ func TestMermaidRenderWithExternalCommand(t *testing.T) {
 		Sources:   nil,
 		Warnings:  nil,
 	}
+	cfg := &config2
 	a := appWithTabs(t, cfg, core.NewTab(b))
 	a.core.Tabs[0].Md.Mode = core.PreviewSplit
 
@@ -87,7 +88,7 @@ func TestMermaidJobRestoredAfterTabSwitch(t *testing.T) {
 	b1 := core.NewBuffer()
 	b1.Insert("other")
 	b1.Path = "b.md"
-	a := appWithTabs(t, &config.Config{
+	config2 := config.Config{
 		Editor: config.Editor{
 			MermaidCommand: "true {in} {out}",
 			AutoSave:       false,
@@ -106,7 +107,8 @@ func TestMermaidJobRestoredAfterTabSwitch(t *testing.T) {
 		Servers:   nil,
 		Sources:   nil,
 		Warnings:  nil,
-	}, core.NewTab(a1), core.NewTab(b1))
+	}
+	a := appWithTabs(t, &config2, core.NewTab(a1), core.NewTab(b1))
 	a.core.Tabs[0].Md.Mode = core.PreviewSplit
 
 	if a.core.SyncPreview() == nil {
@@ -134,7 +136,7 @@ func TestTogglePreviewCyclesToFullWidth(t *testing.T) {
 	b := core.NewBuffer()
 	b.Insert("# 見出し\n")
 	b.Path = "x.md"
-	a := appWithTabs(t, &config.Config{
+	config2 := config.Config{
 		Editor: config.Editor{
 			AutoSave:       false,
 			AutoSaveDelay:  0,
@@ -153,7 +155,8 @@ func TestTogglePreviewCyclesToFullWidth(t *testing.T) {
 		Servers:   nil,
 		Sources:   nil,
 		Warnings:  nil,
-	}, core.NewTab(b))
+	}
+	a := appWithTabs(t, &config2, core.NewTab(b))
 	l := layout{
 		rightW:  81,
 		editH:   5,
@@ -200,7 +203,7 @@ func TestFullPreviewBlocksEditing(t *testing.T) {
 	b := core.NewBuffer()
 	b.Insert("# 見出し\n")
 	b.Path = "x.md"
-	a := appWithTabs(t, &config.Config{
+	config2 := config.Config{
 		Editor: config.Editor{
 			AutoSave:       false,
 			AutoSaveDelay:  0,
@@ -219,7 +222,8 @@ func TestFullPreviewBlocksEditing(t *testing.T) {
 		Servers:   nil,
 		Sources:   nil,
 		Warnings:  nil,
-	}, core.NewTab(b))
+	}
+	a := appWithTabs(t, &config2, core.NewTab(b))
 	a.core.Helix.Mode = core.ModeInsert
 	tb := a.core.Tabs[0]
 	tb.Md.Mode = core.PreviewFull
@@ -250,7 +254,7 @@ func TestFullPreviewBlocksLeaderAndInsertPaste(t *testing.T) {
 	b := core.NewBuffer()
 	b.Insert("abc\n")
 	b.Path = "x.md"
-	a := appWithTabs(t, &config.Config{
+	config2 := config.Config{
 		Editor: config.Editor{
 			AutoSave:       false,
 			AutoSaveDelay:  0,
@@ -269,7 +273,8 @@ func TestFullPreviewBlocksLeaderAndInsertPaste(t *testing.T) {
 		Servers:   nil,
 		Sources:   nil,
 		Warnings:  nil,
-	}, core.NewTab(b))
+	}
+	a := appWithTabs(t, &config2, core.NewTab(b))
 	a.core.Tabs[0].Md.Mode = core.PreviewFull
 	ver := b.Version
 
@@ -318,7 +323,7 @@ func TestMarkdownImageInPreview(t *testing.T) {
 	b := core.NewBuffer()
 	b.Insert("# t\n\n![図](a.png)\n\n![無い](missing.png)\n\n![外](https://example.com/x.png)\n")
 	b.Path = filepath.Join(dir, "x.md")
-	a := appWithTabs(t, &config.Config{
+	config2 := config.Config{
 		Editor: config.Editor{
 			AutoSave:       false,
 			AutoSaveDelay:  0,
@@ -337,7 +342,8 @@ func TestMarkdownImageInPreview(t *testing.T) {
 		Servers:   nil,
 		Sources:   nil,
 		Warnings:  nil,
-	}, core.NewTab(b))
+	}
+	a := appWithTabs(t, &config2, core.NewTab(b))
 	a.core.Tabs[0].Md.Mode = core.PreviewSplit
 	const w = 30
 
@@ -382,7 +388,7 @@ func TestMarkdownImageReloadedWhenFileChanges(t *testing.T) {
 	b := core.NewBuffer()
 	b.Insert("![図](out.png)\n")
 	b.Path = filepath.Join(dir, "x.md")
-	a := appWithTabs(t, &config.Config{
+	config2 := config.Config{
 		Editor: config.Editor{
 			AutoSave:       false,
 			AutoSaveDelay:  0,
@@ -401,7 +407,8 @@ func TestMarkdownImageReloadedWhenFileChanges(t *testing.T) {
 		Servers:   nil,
 		Sources:   nil,
 		Warnings:  nil,
-	}, core.NewTab(b))
+	}
+	a := appWithTabs(t, &config2, core.NewTab(b))
 	a.core.Tabs[0].Md.Mode = core.PreviewSplit
 	load := func() {
 		t.Helper()
@@ -456,7 +463,7 @@ func TestMarkdownImageReloadedWhenFileChanges(t *testing.T) {
 
 // testMd renders src as lines of w cells, with no images drawn.
 func testMd(src string, w int, o core.MdOpts) []string {
-	return (&App{
+	app := App{
 		core:     nil,
 		caret:    nil,
 		cellSize: nil,
@@ -525,24 +532,26 @@ func testMd(src string, w int, o core.MdOpts) []string {
 			Restricted: false,
 			Git:        nil,
 		}, done: false},
-	}).drawMdDoc(coretest.RenderMarkdown(src, w, o), w)
+	}
+	return app.drawMdDoc(coretest.RenderMarkdown(src, w, o), w)
 }
 
 // testMedia draws the rows of m as lines of w cells.
 func (a *App) testMedia(m *core.MdMedia, w int) []string {
-	doc := core.MdDoc{
-		Lines:   m.Lines,
-		Images:  nil,
-		Copy:    nil,
-		Details: nil,
-	}
+	var images []screen.PreviewImage
 	if m.Image != nil {
-		doc.Images = []screen.PreviewImage{{
+		images = []screen.PreviewImage{{
 			Rows:  len(m.Lines),
 			Image: *m.Image,
 			Row:   0,
 			Col:   0,
 		}}
+	}
+	doc := core.MdDoc{
+		Lines:   m.Lines,
+		Images:  images,
+		Copy:    nil,
+		Details: nil,
 	}
 	return a.drawMdDoc(doc, w)
 }
@@ -552,12 +561,13 @@ func TestRenderMarkdownWidth(t *testing.T) {
 		called := false
 		lines := testMd(mdSample, w, core.MdOpts{Mermaid: func(code string, w int) *core.MdMedia {
 			called = strings.Contains(code, "A-->B")
-			return &core.MdMedia{
+			media := core.MdMedia{
 				Lines: []screen.Line{coretest.MdRow(coretest.PlainSpan(strings.Repeat("x", w)))},
 				Image: nil,
 				Copy:  nil,
 				Tight: false,
 			}
+			return &media
 		},
 			Image:       nil,
 			Wrapped:     nil,

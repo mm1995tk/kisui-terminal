@@ -66,14 +66,15 @@ func TestControlCharsFromOtherProgramsAreDrawnVisibly(t *testing.T) {
 		Group:   false,
 	}
 	card := ov
-	card.View = &screen.Viewport{
+	viewport := screen.Viewport{
 		Rows:  1,
 		Cols:  30,
 		Total: 1,
 		Top:   0,
 		Left:  0,
 	}
-	pr := &core.PrInfo{
+	card.View = &viewport
+	info := core.PrInfo{
 		Number:      1,
 		Title:       bad,
 		State:       bad,
@@ -88,10 +89,23 @@ func TestControlCharsFromOtherProgramsAreDrawnVisibly(t *testing.T) {
 		}{Login: ""},
 		Host: "",
 	}
+	pr := &info
 	pr.Author.Login = bad
 	a := mustNew(t.TempDir(), "")
 	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 
+	viewport2 := screen.Viewport{
+		Cols:  30,
+		Top:   0,
+		Rows:  0,
+		Left:  0,
+		Total: 0,
+	}
+	compose := screen.Compose{
+		Text:         "",
+		Cursor:       screen.Pos{Line: 0, Col: 0},
+		PreviewLabel: msg.Msg{Key: "", Args: nil},
+	}
 	cases := map[string][]string{
 		"hover":        drawHover(withHint(core.NewHoverView(bad, nil, 40, 10, false).Overlay(0, 0, -1), bad), nil, false),
 		"signature":    drawSignature(ov, 80),
@@ -129,20 +143,10 @@ func TestControlCharsFromOtherProgramsAreDrawnVisibly(t *testing.T) {
 		}, 60, 10),
 		"review card": a.drawCard(card),
 		"comment title": a.drawComposer(screen.Overlay{
-			Title: msg.S(bad),
-			Hint:  msg.S(bad),
-			View: &screen.Viewport{
-				Cols:  30,
-				Top:   0,
-				Rows:  0,
-				Left:  0,
-				Total: 0,
-			},
-			Compose: &screen.Compose{
-				Text:         "",
-				Cursor:       screen.Pos{Line: 0, Col: 0},
-				PreviewLabel: msg.Msg{Key: "", Args: nil},
-			},
+			Title:     msg.S(bad),
+			Hint:      msg.S(bad),
+			View:      &viewport2,
+			Compose:   &compose,
 			Kind:      "",
 			Pane:      "",
 			At:        nil,

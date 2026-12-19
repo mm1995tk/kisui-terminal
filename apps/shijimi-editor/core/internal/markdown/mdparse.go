@@ -305,10 +305,12 @@ type listMatch struct {
 
 func listItem(line string) *listMatch {
 	if m := mdBulletRe.FindStringSubmatch(line); m != nil {
-		return &listMatch{indent: len(m[1]), marker: "•", text: m[2]}
+		listMatch2 := listMatch{indent: len(m[1]), marker: "•", text: m[2]}
+		return &listMatch2
 	}
 	if m := mdOrderedRe.FindStringSubmatch(line); m != nil {
-		return &listMatch{indent: len(m[1]), marker: m[2] + ".", text: m[3]}
+		listMatch3 := listMatch{indent: len(m[1]), marker: m[2] + ".", text: m[3]}
+		return &listMatch3
 	}
 	return nil
 }

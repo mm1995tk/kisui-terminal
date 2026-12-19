@@ -42,7 +42,8 @@ func (a *Core) ctlTour(r ctl.Request) (CtlResponse, []Effect) {
 		stops = append(stops, p)
 	}
 	prev := a.Tour
-	a.Tour = &Tour{Stops: stops, At: 0, seq: 0}
+	tour := Tour{Stops: stops, At: 0, seq: 0}
+	a.Tour = &tour
 	if m, effs := a.tourShow(0); !m.IsZero() {
 		a.Tour = prev
 		return CtlResponse{Error: msg.Cat(msg.T("ctl.tour.stop", 1), m), OK: false, Message: msg.Msg{Key: "", Args: nil}}, effs

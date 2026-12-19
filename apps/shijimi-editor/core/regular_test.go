@@ -51,7 +51,7 @@ func TestOtherReadersReadOnlyRegularFiles(t *testing.T) {
 	if _, err := regular.ReadFile(zero); err == nil {
 		t.Error("regular.ReadFile read /dev/zero")
 	}
-	if got := lineAt(&Core{
+	core := Core{
 		sizes: input.Sizes{
 			ScreenW:      0,
 			ScreenH:      0,
@@ -229,7 +229,8 @@ func TestOtherReadersReadOnlyRegularFiles(t *testing.T) {
 		seenTab:  nil,
 		Commands: nil,
 		Previews: previewJobs{Mermaid: nil, Images: nil, Gen: 0},
-	}, zero, 0); got != "" {
+	}
+	if got := lineAt(&core, zero, 0); got != "" {
 		t.Errorf("lineAt read /dev/zero: %q", got)
 	}
 	f := untrackedFile(zero, "zero")

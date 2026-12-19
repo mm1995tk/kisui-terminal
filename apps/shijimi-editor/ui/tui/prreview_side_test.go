@@ -218,12 +218,13 @@ func TestCardHangsOnItsSide(t *testing.T) {
 	}
 	// the cursor on right line 10: the card of the thread of left line 10 is not hung there
 	tb.Buf.SetCursor(9, 0, false)
-	a.core.Card = &core.PrCard{
+	prCard := core.PrCard{
 		Thread:    left10,
 		Path:      "a.txt",
 		ByPointer: false,
 		At:        nil,
 	}
+	a.core.Card = &prCard
 	if a.core.CursorOnThread(tb, left10) {
 		t.Error("the cursor on right line 10 counts as on the thread of left line 10")
 	}

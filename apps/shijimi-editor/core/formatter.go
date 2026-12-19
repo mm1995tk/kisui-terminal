@@ -46,22 +46,22 @@ func (a *Core) runFormatter(t *Tab, f *config.Formatter, save bool) []Effect {
 		cmd.Stdout, cmd.Stderr = &stdout, &stderr
 		cmd.WaitDelay = time.Second
 		err := cmd.Run()
-		res := FormatterDoneMsg{
+		out, ferr := "", error(nil)
+		switch {
+		case errors.Is(ctx.Err(), context.DeadlineExceeded):
+			ferr = msg.Err("fmt.timeout", cmdName, int(formatterTimeout.Seconds()))
+		case err != nil:
+			ferr = errors.New(firstNonEmptyLine(stderr.String(), err.Error()))
+		default:
+			out = stdout.String()
+		}
+		return FormatterDoneMsg{
 			tab:  t,
 			in:   in,
 			save: save,
-			out:  "",
-			Err:  nil,
+			out:  out,
+			Err:  ferr,
 		}
-		switch {
-		case errors.Is(ctx.Err(), context.DeadlineExceeded):
-			res.Err = msg.Err("fmt.timeout", cmdName, int(formatterTimeout.Seconds()))
-		case err != nil:
-			res.Err = errors.New(firstNonEmptyLine(stderr.String(), err.Error()))
-		default:
-			res.out = stdout.String()
-		}
-		return res
 	})
 }
 

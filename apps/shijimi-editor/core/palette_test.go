@@ -91,13 +91,14 @@ func TestListRowKeysAreCtrlJK(t *testing.T) {
 	f := filepath.Join(a.Root, "a.txt")
 	os.WriteFile(f, []byte("x\n"), 0o644)
 	a.OpenFile(f)
-	a.Comp = &CompletionPopup{
+	completionPopup := CompletionPopup{
 		Tab:   a.CurText(),
 		Items: make([]lsp.CompletionItem, 3),
 		start: buffer.Pos{Row: 0, Col: 0},
 		All:   nil,
 		Sel:   0,
 	}
+	a.Comp = &completionPopup
 	for _, c := range []struct {
 		key  input.Key
 		want int

@@ -61,7 +61,7 @@ func TestPaletteResolvesNames(t *testing.T) {
 }
 
 func TestPaletteFallbacks(t *testing.T) {
-	p := (&Theme{
+	theme := Theme{
 		LineNo: "#abcdef",
 		Syntax: SyntaxColors{
 			Keyword:   "#123456",
@@ -139,7 +139,8 @@ func TestPaletteFallbacks(t *testing.T) {
 		Mark:        "",
 		MarkBg:      "",
 		Icons:       nil,
-	}).Palette()
+	}
+	p := theme.Palette()
 	if p[screen.StyleIndent] != "#abcdef" {
 		t.Errorf("indent fallback = %q, want LineNo", p[screen.StyleIndent])
 	}

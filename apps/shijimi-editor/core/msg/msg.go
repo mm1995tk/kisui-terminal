@@ -158,10 +158,16 @@ func (m *Msg) UnmarshalJSON(b []byte) error {
 type Error struct{ Msg Msg }
 
 // Err is an error for key and args.
-func Err(key string, args ...any) error { return &Error{Msg: T(key, args...)} }
+func Err(key string, args ...any) error {
+	error2 := Error{Msg: T(key, args...)}
+	return &error2
+}
 
 // ErrOf is an error carrying m.
-func ErrOf(m Msg) error { return &Error{Msg: m} }
+func ErrOf(m Msg) error {
+	error2 := Error{Msg: m}
+	return &error2
+}
 
 // Error is the String form of the message, for logs. A UI uses i18n.ErrText.
 func (e *Error) Error() string { return e.Msg.String() }

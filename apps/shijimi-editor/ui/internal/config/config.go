@@ -22,7 +22,8 @@ type Settings struct {
 
 // Default is the settings of a config that says nothing.
 func Default() *Settings {
-	return &Settings{UILanguage: i18n.Default}
+	settings := Settings{UILanguage: i18n.Default}
+	return &settings
 }
 
 // Section is what the UI registers in config.Options.Sections.

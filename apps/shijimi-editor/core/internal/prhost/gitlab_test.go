@@ -182,7 +182,7 @@ func TestUsePRSettings(t *testing.T) {
 	if prHostKindOf(root) != hostGitHub {
 		t.Fatal("a host nobody named is not GitHub")
 	}
-	UseSettings(&config.Config{
+	config2 := config.Config{
 		PR: config.PR{Hosts: map[string]string{"git.example.com": "gitlab"}},
 		Editor: config.Editor{
 			AutoSave:       false,
@@ -201,14 +201,15 @@ func TestUsePRSettings(t *testing.T) {
 		Servers:   nil,
 		Sources:   nil,
 		Warnings:  nil,
-	}, config.Options{DirSuffix: "", Sections: nil, NoProject: false})
+	}
+	UseSettings(&config2, config.Options{DirSuffix: "", Sections: nil, NoProject: false})
 	if prHostKindOf(root) != GitLab {
 		t.Error("the host the settings name is not GitLab")
 	}
 	if dir := filepath.Join(os.Getenv("XDG_STATE_HOME"), "shijimi-editor"); prSettings.stateDir != dir {
 		t.Errorf("state directory = %q, want %q", prSettings.stateDir, dir)
 	}
-	UseSettings(&config.Config{
+	config3 := config.Config{
 		Editor: config.Editor{
 			AutoSave:       false,
 			AutoSaveDelay:  0,
@@ -227,7 +228,8 @@ func TestUsePRSettings(t *testing.T) {
 		Servers:   nil,
 		Sources:   nil,
 		Warnings:  nil,
-	}, config.Options{DirSuffix: "", Sections: nil, NoProject: false})
+	}
+	UseSettings(&config3, config.Options{DirSuffix: "", Sections: nil, NoProject: false})
 	if prHostKindOf(root) != hostGitHub {
 		t.Error("the name stayed after the settings lost it")
 	}
@@ -298,9 +300,8 @@ func TestGitLabMergeRequests(t *testing.T) {
 		Host:        GitLab,
 		Author: struct {
 			Login string "json:\"login\""
-		}{Login: ""},
+		}{Login: "u"},
 	}
-	want.Author.Login = "u"
 	if *pr != want {
 		t.Errorf("pr = %+v", *pr)
 	}
@@ -402,7 +403,7 @@ func TestGitLabCheckoutAndFetch(t *testing.T) {
 	glGit(t, server, "update-ref", "refs/pull/7/head", base) // not the ref of GitLab
 
 	h := gitlabHost{root: root}
-	pr := &Info{
+	info := Info{
 		ID:          "42",
 		Number:      7,
 		HeadRefOid:  head,
@@ -417,6 +418,7 @@ func TestGitLabCheckoutAndFetch(t *testing.T) {
 		}{Login: ""},
 		Host: "",
 	}
+	pr := &info
 	if SyncWith(root, head).Known {
 		t.Fatal("the head is there before the fetch")
 	}
@@ -479,7 +481,7 @@ func TestGitLabLoadReview(t *testing.T) {
 		return page2, nil
 	})
 	prSettingsFor(t, nil, "")
-	pr := &Info{
+	info := Info{
 		ID:          "42",
 		Number:      7,
 		HeadRefOid:  glabfake.Head,
@@ -494,6 +496,7 @@ func TestGitLabLoadReview(t *testing.T) {
 			Login string "json:\"login\""
 		}{Login: ""},
 	}
+	pr := &info
 	d, err := gitlabHost{root: glRepo(t)}.loadReview(pr)
 	if err != nil {
 		t.Fatal(err)
@@ -535,7 +538,7 @@ func TestGitLabLoadReview(t *testing.T) {
 func TestGitLabReplyAndResolve(t *testing.T) {
 	calls := fakeGlab(t, func(method, endpoint string) (string, error) { return `{}`, nil })
 	h := gitlabHost{root: glRepo(t)}
-	pr := &Info{
+	info := Info{
 		ID:          "42",
 		Number:      7,
 		HeadRefOid:  glabfake.Head,
@@ -550,6 +553,7 @@ func TestGitLabReplyAndResolve(t *testing.T) {
 		}{Login: ""},
 		Host: "",
 	}
+	pr := &info
 	if err := h.replyThread(pr, "0a1b2c", "hello\n@file \"quoted\""); err != nil {
 		t.Fatal(err)
 	}
@@ -817,7 +821,7 @@ func TestGitLabSubmitReview(t *testing.T) {
 	r := glabfake.New()
 	calls := fakeGlab(t, r.Answer)
 	h := gitlabHost{root: glRepo(t)}
-	pr := &Info{
+	info := Info{
 		ID:          "42",
 		Number:      7,
 		HeadRefOid:  glabfake.Head,
@@ -832,6 +836,7 @@ func TestGitLabSubmitReview(t *testing.T) {
 			Login string "json:\"login\""
 		}{Login: ""},
 	}
+	pr := &info
 	threads := []*Thread{
 		{
 			Path:     "a.go",
@@ -937,7 +942,7 @@ func TestGitLabSubmitReview(t *testing.T) {
 // made are deleted and its approval is taken back.
 func TestGitLabSubmitReviewFailures(t *testing.T) {
 	const mr = "projects/42/merge_requests/7"
-	pr := &Info{
+	info := Info{
 		ID:          "42",
 		Number:      7,
 		HeadRefOid:  glabfake.Head,
@@ -952,6 +957,7 @@ func TestGitLabSubmitReviewFailures(t *testing.T) {
 			Login string "json:\"login\""
 		}{Login: ""},
 	}
+	pr := &info
 	threads := []*Thread{
 		{
 			Path:     "a.go",
@@ -1047,7 +1053,7 @@ func TestGitLabSubmitReviewFailures(t *testing.T) {
 	// a file that is not in the diff
 	r = glabfake.New()
 	calls = fakeGlab(t, r.Answer)
-	err = h.submitReview(pr, "COMMENT", "", append(threads[:1:1], &Thread{
+	thread := Thread{
 		Path:     "zzz.go",
 		Lines:    prline.Line(prline.Head, 1),
 		Comments: []Comment{{Body: "x", Author: "", Created: time.Time{}}},
@@ -1056,7 +1062,8 @@ func TestGitLabSubmitReviewFailures(t *testing.T) {
 		Resolved: false,
 		Outdated: false,
 		Pending:  false,
-	}))
+	}
+	err = h.submitReview(pr, "COMMENT", "", append(threads[:1:1], &thread))
 	if err == nil || !strings.HasPrefix(err.Error(), "zzz.go: ") {
 		t.Errorf("not in the diff: err = %v", err)
 	}
@@ -1113,7 +1120,7 @@ func TestGitLabSubmitReviewFailures(t *testing.T) {
 // the user is told that it is not a request for changes: nothing is undone.
 func TestGitLabRequestNotTaken(t *testing.T) {
 	root := glabfake.Repo(t, "https://gitlab.com/g/r.git")
-	pr := &Info{
+	info := Info{
 		ID:          "42",
 		Number:      7,
 		HeadRefOid:  glabfake.Head,
@@ -1128,6 +1135,7 @@ func TestGitLabRequestNotTaken(t *testing.T) {
 			Login string "json:\"login\""
 		}{Login: ""},
 	}
+	pr := &info
 	threads := []*Thread{{
 		Path:     "a.go",
 		Lines:    prline.Line(prline.Head, 2),
@@ -1178,7 +1186,7 @@ func TestGitLabPositionOfLargeFile(t *testing.T) {
 		Diff:      "",
 		Collapsed: false,
 	}}
-	pos, err := h.position(refs, diffs, &Thread{
+	thread := Thread{
 		Path:     "big.txt",
 		Lines:    prline.Line(prline.Head, 1),
 		ID:       "",
@@ -1187,11 +1195,12 @@ func TestGitLabPositionOfLargeFile(t *testing.T) {
 		Outdated: false,
 		Pending:  false,
 		Comments: nil,
-	})
+	}
+	pos, err := h.position(refs, diffs, &thread)
 	if err != nil || pos["new_line"] != 1 || pos["old_line"] != nil {
 		t.Errorf("the added line: %v, %v", pos, err)
 	}
-	pos, err = h.position(refs, diffs, &Thread{
+	thread2 := Thread{
 		Path:     "big.txt",
 		Lines:    prline.Line(prline.Head, 3),
 		ID:       "",
@@ -1200,13 +1209,14 @@ func TestGitLabPositionOfLargeFile(t *testing.T) {
 		Outdated: false,
 		Pending:  false,
 		Comments: nil,
-	})
+	}
+	pos, err = h.position(refs, diffs, &thread2)
 	if err != nil || pos["new_line"] != 3 || pos["old_line"] != 2 {
 		t.Errorf("an unchanged line: %v, %v", pos, err)
 	}
 	// without the commits there is no diff to read the line from
-	refs.BaseSha = strings.Repeat("0", 40)
-	if _, err := h.position(refs, diffs, &Thread{
+	refs = glDiffRefs{BaseSha: strings.Repeat("0", 40), StartSha: base, HeadSha: head}
+	thread3 := Thread{
 		Path:     "big.txt",
 		Lines:    prline.Line(prline.Head, 3),
 		ID:       "",
@@ -1215,7 +1225,8 @@ func TestGitLabPositionOfLargeFile(t *testing.T) {
 		Outdated: false,
 		Pending:  false,
 		Comments: nil,
-	}); err == nil {
+	}
+	if _, err := h.position(refs, diffs, &thread3); err == nil {
 		t.Error("a diff of a commit that is not there gave a place")
 	}
 }
@@ -1233,7 +1244,7 @@ func TestGitLabViewed(t *testing.T) {
 	os.WriteFile(filepath.Join(root, "-x"), []byte("x\n"), 0o644)
 	glGit(t, root, "add", ".")
 	glGit(t, root, "commit", "-qm", "one")
-	pr := &Info{
+	info := Info{
 		ID:          "42",
 		Number:      7,
 		HeadRefOid:  glGit(t, root, "rev-parse", "HEAD"),
@@ -1248,6 +1259,7 @@ func TestGitLabViewed(t *testing.T) {
 			Login string "json:\"login\""
 		}{Login: ""},
 	}
+	pr := &info
 	viewed := func(pr *Info) string {
 		t.Helper()
 		d, err := LoadReview(root, pr)

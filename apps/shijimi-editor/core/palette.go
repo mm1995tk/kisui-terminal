@@ -57,7 +57,7 @@ type Palette struct {
 }
 
 func newPalette() *Palette {
-	return &Palette{
+	palette := Palette{
 		Input:     widget.NewInputField(4096),
 		tr:        msg.Msg.String,
 		Open:      false,
@@ -73,6 +73,7 @@ func newPalette() *Palette {
 		live:      false,
 		liveSeq:   0,
 	}
+	return &palette
 }
 
 func indexFiles(root string) []string {
@@ -258,31 +259,17 @@ func (p *Palette) label() string {
 // drawPalette's work.
 func (p *Palette) Overlay() screen.Overlay {
 	title, prefix := p.head()
-	ov := screen.Overlay{
-		Kind:  screen.OverlayPalette,
-		Title: title,
-		Field: &screen.Field{
-			Prefix:      prefix,
-			Text:        p.Input.Value(),
-			Cursor:      p.Input.Position(),
-			Placeholder: p.Input.Placeholder,
-		},
-		Pane:      "",
-		At:        nil,
-		Lines:     nil,
-		Items:     nil,
-		Active:    0,
-		View:      nil,
-		Hint:      msg.Msg{Key: "", Args: nil},
-		CopyLabel: msg.Msg{Key: "", Args: nil},
-		Images:    nil,
-		Compose:   nil,
+	field := screen.Field{
+		Prefix:      prefix,
+		Text:        p.Input.Value(),
+		Cursor:      p.Input.Position(),
+		Placeholder: p.Input.Placeholder,
 	}
+	var items []screen.Item
 	start := 0
 	if p.Sel >= MaxPaletteItems {
 		start = p.Sel - MaxPaletteItems + 1
 	}
-	ov.Active = p.Sel - start
 	for i := start; i < len(p.items) && i < start+MaxPaletteItems; i++ {
 		it := p.items[i]
 		// Names of files and the like come from outside: draw their control
@@ -296,12 +283,27 @@ func (p *Palette) Overlay() screen.Overlay {
 			Kind:    msg.Msg{Key: "", Args: nil},
 			Group:   false,
 		}
-		ov.Items = append(ov.Items, item)
+		items = append(items, item)
 	}
+	hint := msg.Msg{Key: "", Args: nil}
 	if p.prompt.IsZero() && len(p.items) == 0 {
-		ov.Hint = msg.T("palette.nomatch")
+		hint = msg.T("palette.nomatch")
 	}
-	return ov
+	return screen.Overlay{
+		Kind:      screen.OverlayPalette,
+		Title:     title,
+		Field:     &field,
+		Pane:      "",
+		At:        nil,
+		Lines:     nil,
+		Items:     items,
+		Active:    p.Sel - start,
+		View:      nil,
+		Hint:      hint,
+		CopyLabel: msg.Msg{Key: "", Args: nil},
+		Images:    nil,
+		Compose:   nil,
+	}
 }
 
 // Pick opens the palette as a fuzzy list; onPick receives the index into items.

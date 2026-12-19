@@ -65,12 +65,12 @@ func (s viewedStore) read() viewedFile {
 
 // markOf is what path is in the head commit of pr now.
 func markOf(root string, pr *Info, path string) viewedMark {
-	m := viewedMark{Head: pr.HeadRefOid, Blob: ""}
+	blob := ""
 	// --end-of-options: the path is not read as an option
 	if out, err := trust.Run(root, nil, "git", "rev-parse", "--verify", "--quiet", "--end-of-options", pr.HeadRefOid+":"+path); err == nil {
-		m.Blob = strings.TrimSpace(string(out))
+		blob = strings.TrimSpace(string(out))
 	}
-	return m
+	return viewedMark{Head: pr.HeadRefOid, Blob: blob}
 }
 
 // load returns the files of pr whose mark still holds.

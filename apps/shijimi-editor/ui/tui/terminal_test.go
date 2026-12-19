@@ -222,7 +222,7 @@ func TestRenderVTRowCursorOnDefaultCell(t *testing.T) {
 func TestTerminalHasOneShell(t *testing.T) {
 	tm := newTerminal(t.TempDir())
 	// F2 and Ctrl+PgUp/PgDn no longer manage tabs; with no PTY they are only written.
-	tm.sh = &termTab{
+	termTab2 := termTab{
 		id: 1,
 		vt: vt.New(vt.Options{
 			Cols:       20,
@@ -255,6 +255,7 @@ func TestTerminalHasOneShell(t *testing.T) {
 			},
 		},
 	}
+	tm.sh = &termTab2
 	for _, k := range []input.Key{{
 		Code:        KeyF2,
 		ShiftedCode: 0,

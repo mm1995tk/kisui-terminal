@@ -152,23 +152,24 @@ func (a *Core) hoverDiagsAt(t *Tab, pos buffer.Pos) []HoverDiag {
 		if !posIn(p, d.Range) {
 			continue
 		}
-		hd := HoverDiag{
-			Severity: d.Severity,
-			Message:  d.Message,
-			Label:    d.Source,
-			Href:     "",
-		}
+		label := d.Source
 		if c := d.CodeString(); c != "" && c != d.Source {
-			if hd.Label == "" {
-				hd.Label = c
+			if label == "" {
+				label = c
 			} else {
-				hd.Label += "(" + c + ")"
+				label += "(" + c + ")"
 			}
 		}
+		href := ""
 		if d.CodeDescription != nil {
-			hd.Href = d.CodeDescription.Href
+			href = d.CodeDescription.Href
 		}
-		out = append(out, hd)
+		out = append(out, HoverDiag{
+			Severity: d.Severity,
+			Message:  d.Message,
+			Label:    label,
+			Href:     href,
+		})
 	}
 	return out
 }

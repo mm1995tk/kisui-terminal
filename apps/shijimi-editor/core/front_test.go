@@ -133,7 +133,7 @@ func (f *testFront) editRows() int {
 // newTestCore is a Core rooted at dir, drawn by a testFront of w x h cells.
 func newTestCore(t testing.TB, dir, file string, w, h int) (*Core, *testFront) {
 	t.Helper()
-	f := &testFront{
+	testFront2 := testFront{
 		w:           w,
 		h:           h,
 		side:        true,
@@ -153,6 +153,7 @@ func newTestCore(t testing.TB, dir, file string, w, h int) (*Core, *testFront) {
 		inPane:      false,
 		termShows:   "",
 	}
+	f := &testFront2
 	c, _ := New(f, dir, file, testBuild())
 	f.c = c
 	f.push()
@@ -162,7 +163,7 @@ func newTestCore(t testing.TB, dir, file string, w, h int) (*Core, *testFront) {
 // newCoreAt is a Core rooted at dir, as New makes it, on a screen of no size
 // until a test sets one (resized).
 func newCoreAt(dir, file string) *Core {
-	f := &testFront{
+	testFront2 := testFront{
 		side:        true,
 		c:           nil,
 		w:           0,
@@ -182,6 +183,7 @@ func newCoreAt(dir, file string) *Core {
 		inPane:      false,
 		termShows:   "",
 	}
+	f := &testFront2
 	c, _ := New(f, dir, file, testBuild())
 	f.c = c
 	f.push()
@@ -190,7 +192,7 @@ func newCoreAt(dir, file string) *Core {
 
 // newSingleCore is NewSingle's Core.
 func newSingleCore(file string) (*Core, error) {
-	f := &testFront{
+	testFront2 := testFront{
 		c:           nil,
 		w:           0,
 		h:           0,
@@ -210,6 +212,7 @@ func newSingleCore(file string) (*Core, error) {
 		inPane:      false,
 		termShows:   "",
 	}
+	f := &testFront2
 	c, err := NewSingle(f, file, testBuild())
 	if c != nil {
 		f.c = c

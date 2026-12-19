@@ -164,7 +164,7 @@ func TestSemanticOverlay(t *testing.T) {
 
 // An image tab has no highlighter; asking for semantic tokens must skip it.
 func TestSemanticTabsSkipsImageTab(t *testing.T) {
-	a := &Core{
+	core := Core{
 		Tabs: []*Tab{{
 			Kind:         TabImage,
 			Img:          NewImageView("x.png"),
@@ -371,6 +371,7 @@ func TestSemanticTabsSkipsImageTab(t *testing.T) {
 		Commands: nil,
 		Previews: previewJobs{Mermaid: nil, Images: nil, Gen: 0},
 	}
+	a := &core
 	if got := a.SemanticTabs(); got != nil {
 		t.Errorf("SemanticTabs() = %v, want nil", got)
 	}

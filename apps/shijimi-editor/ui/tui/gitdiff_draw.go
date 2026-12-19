@@ -17,20 +17,20 @@ import (
 
 func (a *App) dvGeom(l layout) core.DiffGeom {
 	w := max(0, l.rightW-1) // the last column is the change bar
-	g := core.DiffGeom{
+	leftW, rightX, rightW := 0, l.rightX, w
+	if a.core.SplitShown() {
+		leftW = a.diffLeftWidth(w)
+		rightX = l.rightX + leftW + 1
+		rightW = w - leftW - 1
+	}
+	return core.DiffGeom{
 		Top:    l.editY,
 		H:      max(0, l.editH),
-		RightX: l.rightX,
-		RightW: w,
+		RightX: rightX,
+		RightW: rightW,
 		BarX:   l.rightX + w,
-		LeftW:  0,
+		LeftW:  leftW,
 	}
-	if a.core.SplitShown() {
-		g.LeftW = a.diffLeftWidth(w)
-		g.RightX = l.rightX + g.LeftW + 1
-		g.RightW = w - g.LeftW - 1
-	}
-	return g
 }
 
 // cursorScreen returns the screen position of the cursor cell.
@@ -357,8 +357,7 @@ func drawDiff(panes []screen.Pane, g core.DiffGeom, o core.EditorOpts, mark func
 	ld := newLineDrawer(cur, g.RightW, ro)
 	var lld lineDrawer
 	if two {
-		ld.fadeCur, lld = leftFocus, newLineDrawer(panes[0], g.LeftW, lo)
-		lld.fadeCur = !leftFocus
+		ld.fadeCur, lld = leftFocus, newLineDrawer(panes[0], g.LeftW, lo).fading(!leftFocus)
 	}
 	width := g.RightW
 	if two {

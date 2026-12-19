@@ -23,12 +23,13 @@ type snipParser struct {
 // plain text and the tab stops inside it. Variables expand to their default
 // text, or to nothing.
 func parseSnippet(s string) (string, []snipStop) {
-	p := &snipParser{
+	snipParser2 := snipParser{
 		in:    []rune(s),
 		i:     0,
 		out:   nil,
 		stops: nil,
 	}
+	p := &snipParser2
 	p.seq(false)
 	return string(p.out), p.stops
 }
@@ -187,11 +188,14 @@ func (a *Core) startSnippet(t *Tab, start buffer.Pos, text string) {
 		return
 	}
 	byN[0] = end
-	s := &snippetSession{tab: t, groups: nil, cur: 0}
+	snippetSession2 := snippetSession{tab: t, groups: nil, cur: 0}
+	s := &snippetSession2
 	for _, n := range append(nums, 0) {
 		var spans []snipSpan
 		for _, st := range byN[n] {
-			sp := snipSpan{start: &buffer.Mark{Pos: at(st.start), Right: false}, end: &buffer.Mark{Pos: at(st.end), Right: true}}
+			mark := buffer.Mark{Pos: at(st.start), Right: false}
+			mark2 := buffer.Mark{Pos: at(st.end), Right: true}
+			sp := snipSpan{start: &mark, end: &mark2}
 			b.AddMark(sp.start)
 			b.AddMark(sp.end)
 			spans = append(spans, sp)

@@ -57,7 +57,7 @@ func NewSingle(file string, b core.Build) (*App, error) {
 // start is what New and NewSingle share: the App whose terminal starts in dir,
 // around the core newCore makes with the App as its Port.
 func start(dir string, showSide bool, newCore func(*App) (*core.Core, error)) (*App, error) {
-	a := &App{
+	app := App{
 		term:     newTerminal(dir),
 		areas:    areaSizes{showSide: showSide, showTerm: false, sideW: 0, panelH: 0, previewPct: 0, diffLeftPct: 0, explorerPct: 0, resizeMode: false, resizing: input.ResizeNone},
 		core:     nil,
@@ -117,6 +117,7 @@ func start(dir string, showSide bool, newCore func(*App) (*core.Core, error)) (*
 			Git:        nil,
 		}, done: false},
 	}
+	a := &app
 	c, err := newCore(a)
 	if err != nil {
 		return nil, err

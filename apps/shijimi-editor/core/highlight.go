@@ -49,7 +49,7 @@ type HighlightMsg struct {
 // NewHighlighter is the syntax highlighter for the file at path, picked by its
 // name.
 func NewHighlighter(path string) *highlighter {
-	h := &highlighter{
+	highlighter2 := highlighter{
 		Version:     -1,
 		viewVersion: -1,
 		Lexer:       nil,
@@ -72,6 +72,7 @@ func NewHighlighter(path string) *highlighter {
 			merged:   nil,
 		},
 	}
+	h := &highlighter2
 	if path != "" {
 		h.Lexer = lexers.Match(filepath.Base(path))
 	}
@@ -269,7 +270,8 @@ type syntaxColors struct {
 }
 
 func newSyntaxColors(lexer chroma.Lexer, style *chroma.Style) *syntaxColors {
-	return &syntaxColors{style: style, isGo: isGoLexer(lexer), cache: map[chroma.TokenType]string{}}
+	syntaxColors2 := syntaxColors{style: style, isGo: isGoLexer(lexer), cache: map[chroma.TokenType]string{}}
+	return &syntaxColors2
 }
 
 // of is the color ("" = default) of tok.

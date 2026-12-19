@@ -133,41 +133,42 @@ func (v HoverView) SectionRow(i int) int {
 // size whatever the text is (the zoomed popup).
 func NewHoverView(text string, diags []HoverDiag, boxW, boxH int, fill bool) HoverView {
 	cw := max(boxW-4, 1)
-	v := HoverView{
-		secs:   hoverSections(text, diags, true),
-		fill:   fill,
-		lines:  nil,
-		secRow: nil,
-		Width:  0,
-		Height: 0,
-	}
-	for i, s := range v.secs {
+	secs := hoverSections(text, diags, true)
+	var lines []hoverLine
+	var secRow []int
+	for i, s := range secs {
 		if i > 0 {
-			v.lines = append(v.lines, hoverLine{
+			lines = append(lines, hoverLine{
 				rule:  true,
 				cells: nil,
 				code:  false,
 				head:  0,
 			})
 		}
-		v.secRow = append(v.secRow, len(v.lines))
-		v.lines = append(v.lines, hoverLine{
+		secRow = append(secRow, len(lines))
+		lines = append(lines, hoverLine{
 			head:  i + 1,
 			cells: nil,
 			code:  false,
 			rule:  false,
 		})
-		v.lines = append(v.lines, wrapHover(s.lines, cw)...)
+		lines = append(lines, wrapHover(s.lines, cw)...)
 	}
 	w := min(hoverMinWidth, cw)
-	for _, l := range v.lines {
+	for _, l := range lines {
 		w = max(w, cellsWidth(l.cells))
 	}
 	if fill {
 		w = cw
 	}
-	v.Width, v.Height = max(w, 1), max(boxH-4, 1) // the borders, the rule above the keys and the keys
-	return v
+	return HoverView{
+		secs:   secs,
+		fill:   fill,
+		lines:  lines,
+		secRow: secRow,
+		Width:  max(w, 1),
+		Height: max(boxH-4, 1), // the borders, the rule above the keys and the keys
+	}
 }
 
 // Overlay is the popup as a screen.Overlay: the rows in view when scrolled by
@@ -177,58 +178,32 @@ func NewHoverView(text string, diags []HoverDiag, boxW, boxH int, fill bool) Hov
 func (v HoverView) Overlay(scroll, focus, copied int) screen.Overlay {
 	scroll = Clamp(scroll, 0, v.MaxScroll())
 	end := min(scroll+v.Height, len(v.lines))
-	ov := screen.Overlay{
-		Kind: screen.OverlayHover,
-		View: &screen.Viewport{
-			Top:   scroll,
-			Rows:  v.Height,
-			Cols:  v.Width,
-			Total: len(v.lines),
-			Left:  0,
-		},
-		Hint:      HoverKeys(),
-		Pane:      "",
-		At:        nil,
-		Title:     msg.Msg{Key: "", Args: nil},
-		Lines:     nil,
-		Items:     nil,
-		Active:    0,
-		Field:     nil,
-		CopyLabel: msg.Msg{Key: "", Args: nil},
-		Images:    nil,
-		Compose:   nil,
+	viewport := screen.Viewport{
+		Top:   scroll,
+		Rows:  v.Height,
+		Cols:  v.Width,
+		Total: len(v.lines),
+		Left:  0,
 	}
+	var lines []screen.Line
 	for i, l := range v.lines[scroll:end] {
-		sl := screen.Line{
-			No:     scroll + i,
-			Rule:   l.rule,
-			Spans:  nil,
-			Marks:  nil,
-			Diag:   nil,
-			Guides: nil,
-			Blank:  false,
-			Words:  nil,
-			Indent: 0,
-			Band:   "",
-			Dim:    false,
-			Point:  false,
-			Note:   "",
-			Head:   nil,
-		}
+		var head *screen.HoverHead
+		var spans []screen.Span
 		if l.head > 0 {
 			sec := l.head - 1
 			s := v.secs[sec]
-			h := &screen.HoverHead{
+			severity, sevStyle := msg.Msg{Key: "", Args: nil}, screen.Style("")
+			if s.kind == HoverDiagnostic {
+				severity, sevStyle = hoverSeverity(s.sev), DiagStyle(screen.Severity(sevRank(s.sev)))
+			}
+			hoverHead := screen.HoverHead{
 				Title:    hoverTitle(s.kind),
 				Focus:    sec == focus,
 				Copied:   sec == copied,
-				Severity: msg.Msg{Key: "", Args: nil},
-				SevStyle: "",
+				Severity: severity,
+				SevStyle: sevStyle,
 			}
-			if s.kind == HoverDiagnostic {
-				h.Severity, h.SevStyle = hoverSeverity(s.sev), DiagStyle(screen.Severity(sevRank(s.sev)))
-			}
-			sl.Head = h
+			head = &hoverHead
 		}
 		for j := 0; j < len(l.cells); {
 			k := j
@@ -239,24 +214,37 @@ func (v HoverView) Overlay(scroll, focus, copied int) screen.Overlay {
 			for _, c := range l.cells[j:k] {
 				runes = append(runes, c.R)
 			}
-			sp := screen.Span{
+			spans = append(spans, screen.Span{
 				Text:      string(runes),
 				Style:     l.cells[j].St,
 				Link:      l.cells[j].Link,
 				Bg:        "",
 				Bold:      false,
 				Italic:    false,
-				Underline: false,
+				Underline: l.cells[j].Link != "",
 				Strike:    false,
-			}
-			sp.Underline = sp.Link != ""
-			sl.Spans = append(sl.Spans, sp)
+			})
 			j = k
 		}
-		ov.Lines = append(ov.Lines, sl)
+		lines = append(lines, screen.Line{
+			No:     scroll + i,
+			Rule:   l.rule,
+			Spans:  spans,
+			Marks:  nil,
+			Diag:   nil,
+			Guides: nil,
+			Blank:  false,
+			Words:  nil,
+			Indent: 0,
+			Band:   "",
+			Dim:    false,
+			Point:  false,
+			Note:   "",
+			Head:   head,
+		})
 	}
-	for v.fill && len(ov.Lines) < v.Height { // the zoomed popup keeps its size
-		ov.Lines = append(ov.Lines, screen.Line{
+	for v.fill && len(lines) < v.Height { // the zoomed popup keeps its size
+		lines = append(lines, screen.Line{
 			No:     -1,
 			Spans:  nil,
 			Marks:  nil,
@@ -273,7 +261,21 @@ func (v HoverView) Overlay(scroll, focus, copied int) screen.Overlay {
 			Head:   nil,
 		})
 	}
-	return ov
+	return screen.Overlay{
+		Kind:      screen.OverlayHover,
+		View:      &viewport,
+		Hint:      HoverKeys(),
+		Pane:      "",
+		At:        nil,
+		Title:     msg.Msg{Key: "", Args: nil},
+		Lines:     lines,
+		Items:     nil,
+		Active:    0,
+		Field:     nil,
+		CopyLabel: msg.Msg{Key: "", Args: nil},
+		Images:    nil,
+		Compose:   nil,
+	}
 }
 
 // lineAt is the line under the box row row when the view is scrolled by

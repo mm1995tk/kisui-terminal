@@ -62,13 +62,14 @@ const (
 // is (with its reason and what waits for it): one question at a time.
 func (a *Core) askTrust(reason trustReason) {
 	if a.Trust.Ask == nil {
-		a.Trust.Ask = &TrustAsk{
+		trustAsk := TrustAsk{
 			reason:   reason,
 			Sel:      0,
 			then:     nil,
 			declined: nil,
 			prSeq:    0,
 		}
+		a.Trust.Ask = &trustAsk
 	}
 }
 
@@ -226,18 +227,29 @@ func (a *Core) TrustOverlay() screen.Overlay {
 			Head:   nil,
 		}
 	}
-	ov := screen.Overlay{
+	lines := []screen.Line{
+		// the path is drawn as it is, its control characters as signs
+		line(msg.S(cells.Visible(a.Root)), true),
+		line(msg.Msg{Key: "", Args: nil}, false),
+		line(msg.T("trust.uses"), false),
+		line(msg.T("trust.uses.project"), false),
+		line(msg.T("trust.uses.git"), false),
+		line(msg.T("trust.uses.commands"), false),
+	}
+	if q := a.Trust.Ask; q != nil && q.reason == trustOnPR {
+		lines = append(lines, line(msg.T("trust.pr.fetch"), false), line(msg.T("trust.pr.declined"), false))
+	} else {
+		lines = append(lines, line(msg.T("trust.restricted"), false))
+	}
+	lines = append(lines, line(msg.T("trust.always"), true))
+	active := 0
+	if a.Trust.Ask != nil {
+		active = a.Trust.Ask.Sel
+	}
+	return screen.Overlay{
 		Kind:  screen.OverlayTrust,
 		Title: msg.T("trust.title"),
-		Lines: []screen.Line{
-			// the path is drawn as it is, its control characters as signs
-			line(msg.S(cells.Visible(a.Root)), true),
-			line(msg.Msg{Key: "", Args: nil}, false),
-			line(msg.T("trust.uses"), false),
-			line(msg.T("trust.uses.project"), false),
-			line(msg.T("trust.uses.git"), false),
-			line(msg.T("trust.uses.commands"), false),
-		},
+		Lines: lines,
 		Items: []screen.Item{
 			{
 				Label:   msg.T("trust.choice.this"),
@@ -264,23 +276,13 @@ func (a *Core) TrustOverlay() screen.Overlay {
 		Hint:      msg.T("trust.hint"),
 		Pane:      "",
 		At:        nil,
-		Active:    0,
+		Active:    active,
 		Field:     nil,
 		View:      nil,
 		CopyLabel: msg.Msg{Key: "", Args: nil},
 		Images:    nil,
 		Compose:   nil,
 	}
-	if q := a.Trust.Ask; q != nil && q.reason == trustOnPR {
-		ov.Lines = append(ov.Lines, line(msg.T("trust.pr.fetch"), false), line(msg.T("trust.pr.declined"), false))
-	} else {
-		ov.Lines = append(ov.Lines, line(msg.T("trust.restricted"), false))
-	}
-	ov.Lines = append(ov.Lines, line(msg.T("trust.always"), true))
-	if a.Trust.Ask != nil {
-		ov.Active = a.Trust.Ask.Sel
-	}
-	return ov
 }
 
 // restrictIfNeeded puts a folder that is not trusted, and opened with nothing

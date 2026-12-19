@@ -23,12 +23,7 @@ type startArgs struct {
 // file or with a directory. Arguments after the path are ignored, so that a
 // caller that passes more to $EDITOR still gets the file opened.
 func parseStartArgs(args []string) (startArgs, error) {
-	s := startArgs{
-		dir:     ".",
-		file:    "",
-		single:  false,
-		preview: false,
-	}
+	preview := false
 	i := 0
 	for ; i < len(args); i++ {
 		a := args[i]
@@ -40,25 +35,25 @@ func parseStartArgs(args []string) (startArgs, error) {
 			break
 		}
 		if a == "--preview" {
-			s.preview = true
+			preview = true
 			continue
 		}
-		return s, msg.Err("cli.arg.unknown", a)
+		return startArgs{dir: ".", file: "", single: false, preview: preview}, msg.Err("cli.arg.unknown", a)
 	}
 	if i >= len(args) {
-		if s.preview {
+		s := startArgs{dir: ".", file: "", single: false, preview: preview}
+		if preview {
 			return s, msg.Err("cli.arg.previewfile")
 		}
 		return s, nil
 	}
 	path := args[i]
 	if st, err := os.Stat(path); err == nil && st.IsDir() {
-		if s.preview {
-			return s, msg.Err("cli.arg.previewdir", path)
+		s := startArgs{dir: path, file: "", single: false, preview: preview}
+		if preview {
+			return startArgs{dir: ".", file: "", single: false, preview: preview}, msg.Err("cli.arg.previewdir", path)
 		}
-		s.dir = path
 		return s, nil
 	}
-	s.file, s.single = path, true
-	return s, nil
+	return startArgs{dir: ".", file: path, single: true, preview: preview}, nil
 }

@@ -241,7 +241,7 @@ func TestCompletionGoesWhenOpenFileMovesTheCursor(t *testing.T) {
 	tb := a.CurText()
 	tb.Buf.SetCursor(1, 4, false)
 	a.Helix.Mode = ModeInsert
-	a.Comp = &CompletionPopup{
+	completionPopup := CompletionPopup{
 		Tab:   tb,
 		start: buffer.Pos{Row: 1, Col: 0},
 		All: []lsp.CompletionItem{{
@@ -257,6 +257,7 @@ func TestCompletionGoesWhenOpenFileMovesTheCursor(t *testing.T) {
 		Items: nil,
 		Sel:   0,
 	}
+	a.Comp = &completionPopup
 	a.Comp.filter()
 	if len(a.Comp.Items) == 0 {
 		t.Fatal("no items")

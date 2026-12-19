@@ -148,7 +148,8 @@ func TestRenderGolden(t *testing.T) {
 
 	t.Run("confirm", func(t *testing.T) {
 		a := goldenApp(t)
-		a.core.Confirm = &core.YesNo{Prompt: msg.S("a.txt を閉じますか？ (y/n)")}
+		yesNo := core.YesNo{Prompt: msg.S("a.txt を閉じますか？ (y/n)")}
+		a.core.Confirm = &yesNo
 		checkGolden(t, "confirm", a)
 	})
 

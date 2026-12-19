@@ -64,6 +64,12 @@ type lineDrawer struct {
 	fadeCur   bool // the side of a diff that does not have the cursor: its cursor line is not lit
 }
 
+// fading is d with fadeCur set to fade.
+func (d lineDrawer) fading(fade bool) lineDrawer {
+	d.fadeCur = fade
+	return d
+}
+
 func newLineDrawer(p screen.Pane, w int, o core.EditorOpts) lineDrawer {
 	gw := core.GutterWidthFor(p.Viewport.Total)
 	return lineDrawer{
@@ -258,27 +264,29 @@ func (ld lineDrawer) draw(pl screen.Line) string {
 		if pl.Dim {
 			fg = core.CurTheme.Dim
 		}
-		k := cellStyle{
-			fg:     fg,
-			bg:     cellBg(col),
-			cursor: "",
-			under:  "",
-		}
+		bg, under := cellBg(col), ""
 		if hd != nil && col < len(line) { // a row no diagnostic starts on is not underlined (only Cont ones touch it)
 			if u := underline(col); u != "" {
-				k.under = u
-				k.fg = u
+				under = u
+				fg = u
 				if col < len(lc) && lc[col] != "" {
-					k.fg = lc[col]
+					fg = lc[col]
 				}
 			}
 		}
 		isGuide := col < len(line) && (r == ' ' || r == '\t') && vis < guideW && isGuideCol(vis)
 		if isGuide {
-			k.fg = guideColor(k.bg)
+			fg = guideColor(bg)
 		}
+		cursor := ""
 		if cursorHere {
-			k.cursor = o.CursorColor
+			cursor = o.CursorColor
+		}
+		k := cellStyle{
+			fg:     fg,
+			bg:     bg,
+			cursor: cursor,
+			under:  under,
 		}
 		if r == '\t' || col == len(line) {
 			for c := 0; c < rw; c++ {

@@ -31,7 +31,8 @@ func TestForgejoLimitsInTheEditor(t *testing.T) {
 		}
 		a.Composer = nil
 		// a range of lines
-		a.CurText().Buf.Anchor = &buffer.Pos{Row: 8, Col: 0}
+		pos := buffer.Pos{Row: 8, Col: 0}
+		a.CurText().Buf.Anchor = &pos
 		a.CurText().Buf.Cur = buffer.Pos{Row: 9, Col: 1}
 		a.ReviewKey("c")
 		if refused := a.Composer == nil && a.Status.Msg.Key == "fj.norange"; refused != forgejo {
@@ -62,7 +63,7 @@ func TestGitLabWords(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	a.Gd.On, a.Gd.Base = true, BasePR
 	for host, want := range map[string]string{prhost.GitLab: "rv.viewedon.local", "": "rv.viewedon"} {
-		a.Gd.Pr = &prhost.Info{
+		info := prhost.Info{
 			ID:          "42",
 			Number:      7,
 			Host:        host,
@@ -77,6 +78,7 @@ func TestGitLabWords(t *testing.T) {
 				Login string "json:\"login\""
 			}{Login: ""},
 		}
+		a.Gd.Pr = &info
 		a.handleViewed(viewedMsg{
 			num:    7,
 			path:   "a.txt",
@@ -149,10 +151,9 @@ func TestGitHubPRCommands(t *testing.T) {
 		IsDraft:     true,
 		Author: struct {
 			Login string "json:\"login\""
-		}{Login: ""},
+		}{Login: "u"},
 		Host: "",
 	}
-	want.Author.Login = "u"
 	if *pr != want {
 		t.Errorf("pr = %+v", *pr)
 	}
@@ -195,7 +196,7 @@ func TestGitHubPRCommands(t *testing.T) {
 func TestGitHubPRErrors(t *testing.T) {
 	root, _ := fakeGH(t, "")
 	os.WriteFile(filepath.Join(filepath.Dir(os.Getenv("GH_OUT")), "gh"), []byte("#!/bin/sh\necho 'no pull requests found' >&2\necho more >&2\nexit 1\n"), 0o755)
-	pr := &prhost.Info{
+	info := prhost.Info{
 		Number:      7,
 		ID:          "",
 		Title:       "",
@@ -210,6 +211,7 @@ func TestGitHubPRErrors(t *testing.T) {
 		}{Login: ""},
 		Host: "",
 	}
+	pr := &info
 	_, viewErr := prhost.View(root, 7)
 	_, branchErr := prhost.OfBranch(root, "feature")
 	list := listPRs(root, RightWork)[0].(Run).Run().(prListMsg)
@@ -239,7 +241,7 @@ func fakeGlab(t *testing.T, answer func(method, endpoint string) (string, error)
 // words, and a failure stays a failure.
 func TestGitLabRequestNotTakenInTheEditor(t *testing.T) {
 	root := glabfake.Repo(t, "https://gitlab.com/g/r.git")
-	pr := &prhost.Info{
+	info := prhost.Info{
 		ID:          "42",
 		Number:      7,
 		HeadRefOid:  glabfake.Head,
@@ -254,6 +256,7 @@ func TestGitLabRequestNotTakenInTheEditor(t *testing.T) {
 			Login string "json:\"login\""
 		}{Login: ""},
 	}
+	pr := &info
 	threads := []*prhost.Thread{{
 		Path:     "a.go",
 		Lines:    prline.Line(prline.Head, 2),

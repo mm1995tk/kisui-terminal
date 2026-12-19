@@ -83,22 +83,23 @@ func decodeSemanticTokens(data []int, types, mods []string) []SemanticToken {
 		} else {
 			start += ds
 		}
-		t := SemanticToken{
+		typ := ""
+		if ti := data[i+3]; ti >= 0 && ti < len(types) {
+			typ = types[ti]
+		}
+		var modifiers []string
+		for b := range mods {
+			if data[i+4]&(1<<b) != 0 {
+				modifiers = append(modifiers, mods[b])
+			}
+		}
+		out = append(out, SemanticToken{
 			Line:      line,
 			StartChar: start,
 			Length:    data[i+2],
-			Type:      "",
-			Modifiers: nil,
-		}
-		if ti := data[i+3]; ti >= 0 && ti < len(types) {
-			t.Type = types[ti]
-		}
-		for b := range mods {
-			if data[i+4]&(1<<b) != 0 {
-				t.Modifiers = append(t.Modifiers, mods[b])
-			}
-		}
-		out = append(out, t)
+			Type:      typ,
+			Modifiers: modifiers,
+		})
 	}
 	return out
 }

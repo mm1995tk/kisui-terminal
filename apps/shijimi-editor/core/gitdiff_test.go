@@ -297,14 +297,15 @@ func TestFullPreviewDoesNotBlockEditingInGitDiff(t *testing.T) {
 func TestChangeTreeJoinsSingleChildFolders(t *testing.T) {
 	var files []*diff.File
 	for _, p := range []string{"internal/diff/inline.go", "README.md", "cmd/shj/main.go", "internal/config/config.go", "internal/ui/a.go", "internal/ui/b/c.go"} {
-		files = append(files, &diff.File{
+		file2 := diff.File{
 			NewPath: p,
 			OldPath: "",
 			Status:  "",
 			Hunks:   nil,
 			Added:   0,
 			Deleted: 0,
-		})
+		}
+		files = append(files, &file2)
 	}
 	ordered, rows := changeTree(files)
 	var got []string
@@ -336,7 +337,7 @@ func TestChangeTreeJoinsSingleChildFolders(t *testing.T) {
 }
 
 func TestChangesWheelKeepsSelectionOnScreen(t *testing.T) {
-	g := &gitDiff{
+	gitDiff2 := gitDiff{
 		On:       false,
 		Base:     "",
 		Right:    "",
@@ -379,16 +380,18 @@ func TestChangesWheelKeepsSelectionOnScreen(t *testing.T) {
 			seq: 0,
 		},
 	}
+	g := &gitDiff2
 	var files []*diff.File
 	for i := range 10 {
-		files = append(files, &diff.File{
+		file := diff.File{
 			NewPath: fmt.Sprintf("d%d/f.go", i),
 			OldPath: "",
 			Status:  "",
 			Hunks:   nil,
 			Added:   0,
 			Deleted: 0,
-		})
+		}
+		files = append(files, &file)
 	}
 	g.Files, g.Rows = changeTree(files) // folder, file, folder, file, ...
 	g.scroll = 6
@@ -521,7 +524,7 @@ func TestBarRange(t *testing.T) {
 }
 
 func TestChangeBarKinds(t *testing.T) {
-	dv := &DiffView{Rows: []dispRow{
+	diffView := DiffView{Rows: []dispRow{
 		{
 			hunk:    hunkNone,
 			old:     0,
@@ -601,6 +604,7 @@ func TestChangeBarKinds(t *testing.T) {
 		sub:      0,
 		subRow:   0,
 	}
+	dv := &diffView
 	if got := BarKinds(len(dv.Rows), 8, hunksOf(dv.Rows)); got[1] != screen.MarkAdded || got[3] != screen.MarkDeleted || got[4] != screen.MarkModified || got[0] != "" {
 		t.Errorf("1:1 = %v", got)
 	}
@@ -631,7 +635,7 @@ func TestInlineSpansFollowEdits(t *testing.T) {
 	tb := a.CurText()
 	tb.Buf.Lines = [][]rune{[]rune("alpha gamma"), []rune("c")}
 	tb.Buf.Version++
-	a.Gd.ByAbs[file] = &diff.File{
+	file2 := diff.File{
 		NewPath: "a.txt",
 		Status:  "modified",
 		OldPath: "",
@@ -639,6 +643,7 @@ func TestInlineSpansFollowEdits(t *testing.T) {
 		Added:   0,
 		Deleted: 0,
 	}
+	a.Gd.ByAbs[file] = &file2
 	tb.Dv = nil
 	dv := a.DiffFor(tb)
 	if got := dv.newSpans[0]; len(got) != 1 || got[0] != (diff.Span{Start: 6, End: 10}) {
@@ -677,7 +682,7 @@ func TestInlineBudgetBoundsOneBuild(t *testing.T) {
 		tb.Buf.Lines = append(tb.Buf.Lines, []rune(s+"X"))
 	}
 	tb.Buf.Version++
-	a.Gd.ByAbs[file] = &diff.File{
+	file2 := diff.File{
 		NewPath: "a.txt",
 		Status:  "modified",
 		OldPath: "",
@@ -685,7 +690,8 @@ func TestInlineBudgetBoundsOneBuild(t *testing.T) {
 		Added:   0,
 		Deleted: 0,
 	}
-	tb.Dv = &DiffView{
+	a.Gd.ByAbs[file] = &file2
+	diffView := DiffView{
 		rev:      a.Gd.rev,
 		old:      oldLines,
 		path:     "",
@@ -707,6 +713,7 @@ func TestInlineBudgetBoundsOneBuild(t *testing.T) {
 		sub:      0,
 		subRow:   0,
 	}
+	tb.Dv = &diffView
 	dv := a.DiffFor(tb)
 	if n := len(dv.newSpans); n == 0 || n >= 5000 {
 		t.Errorf("first build compared %d of 5000 pairs", n)
@@ -727,23 +734,24 @@ func TestStalePRLookupIsDropped(t *testing.T) {
 	}
 	seq := a.Gd.PrSeq
 	a.closeDiff() // Space g h before gh answers
+	info := prhost.Info{
+		Number:      3,
+		BaseRefName: "main",
+		ID:          "",
+		Title:       "",
+		URL:         "",
+		HeadRefOid:  "",
+		HeadRefName: "",
+		State:       "",
+		IsDraft:     false,
+		Author: struct {
+			Login string "json:\"login\""
+		}{Login: ""},
+		Host: "",
+	}
 	a.HandlePRFound(PrFoundMsg{
-		Seq: seq,
-		Pr: &prhost.Info{
-			Number:      3,
-			BaseRefName: "main",
-			ID:          "",
-			Title:       "",
-			URL:         "",
-			HeadRefOid:  "",
-			HeadRefName: "",
-			State:       "",
-			IsDraft:     false,
-			Author: struct {
-				Login string "json:\"login\""
-			}{Login: ""},
-			Host: "",
-		},
+		Seq:     seq,
+		Pr:      &info,
 		Num:     0,
 		Refresh: false,
 		Right:   "",
@@ -756,7 +764,7 @@ func TestStalePRLookupIsDropped(t *testing.T) {
 
 func TestGitDiffCommandComparesWithHead(t *testing.T) {
 	a, _ := gitDiffApp(t)
-	a.ShowDiff(BasePR, &prhost.Info{
+	info := prhost.Info{
 		Number:      3,
 		BaseRefName: "main",
 		ID:          "",
@@ -770,12 +778,13 @@ func TestGitDiffCommandComparesWithHead(t *testing.T) {
 			Login string "json:\"login\""
 		}{Login: ""},
 		Host: "",
-	})
+	}
+	a.ShowDiff(BasePR, &info)
 	a.gitDiffCommand("")
 	if !a.Gd.On || a.Gd.Base != BaseHead {
 		t.Errorf(":gitdiff with the PR base shown: on=%v base=%s", a.Gd.On, a.Gd.Base)
 	}
-	a.ShowDiff(BasePR, &prhost.Info{
+	info2 := prhost.Info{
 		Number:      3,
 		BaseRefName: "main",
 		ID:          "",
@@ -789,7 +798,8 @@ func TestGitDiffCommandComparesWithHead(t *testing.T) {
 			Login string "json:\"login\""
 		}{Login: ""},
 		Host: "",
-	})
+	}
+	a.ShowDiff(BasePR, &info2)
 	a.gitDiffCommand("on")
 	if a.Gd.Base != BaseHead {
 		t.Errorf(":gitdiff on kept base %s", a.Gd.Base)
@@ -813,7 +823,7 @@ func TestDiffKeysReloadAndSpaceGQCloses(t *testing.T) {
 	if cmd := a.OpenDiff(BaseHead); cmd == nil || !a.Gd.On || a.Gd.Gen == gen {
 		t.Errorf("Space g h with HEAD shown: cmd=%v on=%v gen %d→%d", cmd, a.Gd.On, gen, a.Gd.Gen)
 	}
-	a.ShowDiff(BasePR, &prhost.Info{
+	info := prhost.Info{
 		Number:      3,
 		BaseRefName: "main",
 		ID:          "",
@@ -827,7 +837,8 @@ func TestDiffKeysReloadAndSpaceGQCloses(t *testing.T) {
 			Login string "json:\"login\""
 		}{Login: ""},
 		Host: "",
-	})
+	}
+	a.ShowDiff(BasePR, &info)
 	a.OpenDiff(BasePR)
 	if !a.Gd.On || a.Gd.Base != BasePR {
 		t.Errorf("Space g p with the PR base shown: on=%v base=%s", a.Gd.On, a.Gd.Base)
@@ -836,7 +847,7 @@ func TestDiffKeysReloadAndSpaceGQCloses(t *testing.T) {
 		if base == BaseHead {
 			a.ShowDiff(BaseHead, nil)
 		} else {
-			a.ShowDiff(BasePR, &prhost.Info{
+			info2 := prhost.Info{
 				Number:      3,
 				BaseRefName: "main",
 				ID:          "",
@@ -850,7 +861,8 @@ func TestDiffKeysReloadAndSpaceGQCloses(t *testing.T) {
 					Login string "json:\"login\""
 				}{Login: ""},
 				Host: "",
-			})
+			}
+			a.ShowDiff(BasePR, &info2)
 		}
 		a.SpaceMode("g", "q")
 		if a.Gd.On {
@@ -861,7 +873,7 @@ func TestDiffKeysReloadAndSpaceGQCloses(t *testing.T) {
 
 func TestReloadWithoutGhStillUpdatesList(t *testing.T) {
 	a, _ := gitDiffApp(t)
-	a.ShowDiff(BasePR, &prhost.Info{
+	info := prhost.Info{
 		Number:      3,
 		BaseRefName: "main",
 		ID:          "",
@@ -875,7 +887,8 @@ func TestReloadWithoutGhStillUpdatesList(t *testing.T) {
 			Login string "json:\"login\""
 		}{Login: ""},
 		Host: "",
-	})
+	}
+	a.ShowDiff(BasePR, &info)
 	a.SetFocus(FocusChanges)
 	a.handleChangesKey(textKey("r"))
 	gen := a.Gd.Gen
@@ -892,7 +905,7 @@ func TestReloadWithoutGhStillUpdatesList(t *testing.T) {
 }
 
 func TestChangesFolderCollapse(t *testing.T) {
-	g := &gitDiff{
+	gitDiff2 := gitDiff{
 		On:       false,
 		Base:     "",
 		Right:    "",
@@ -935,16 +948,18 @@ func TestChangesFolderCollapse(t *testing.T) {
 			seq: 0,
 		},
 	}
+	g := &gitDiff2
 	var files []*diff.File
 	for _, p := range []string{"a/x.go", "a/y.go", "b/z.go"} {
-		files = append(files, &diff.File{
+		file := diff.File{
 			NewPath: p,
 			OldPath: "",
 			Status:  "",
 			Hunks:   nil,
 			Added:   0,
 			Deleted: 0,
-		})
+		}
+		files = append(files, &file)
 	}
 	g.Files, g.Rows = changeTree(files) // a, x, y, b, z
 	g.selectRow(g.rowOf(1))             // a/y.go
@@ -972,14 +987,15 @@ func TestChangesReloadKeepsFolderState(t *testing.T) {
 	load := func(paths ...string) {
 		var files []*diff.File
 		for _, p := range paths {
-			files = append(files, &diff.File{
+			file := diff.File{
 				NewPath: p,
 				OldPath: "",
 				Status:  "",
 				Hunks:   nil,
 				Added:   0,
 				Deleted: 0,
-			})
+			}
+			files = append(files, &file)
 		}
 		g.Gen++
 		a.ApplyChanges(ChangesLoadedMsg{

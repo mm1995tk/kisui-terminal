@@ -35,18 +35,23 @@ func explorerRows(e *core.Explorer, h int, activePath string) []explorerRow {
 			break
 		}
 		n := e.Flat[idx]
-		r := explorerRow{
-			depth: n.Depth(), name: cells.Visible(n.Name), dir: n.IsDir(), expanded: n.Expanded(),
-			open: n.Path == activePath, selected: idx == e.Sel,
-			git: e.Git[n.Path], ignored: e.IsIgnored(n),
-			icon:      "",
-			iconColor: "",
-		}
+		icon, iconColor := "", ""
 		if e.Icons {
 			ic := core.IconFor(n)
-			r.icon, r.iconColor = ic.Glyph+" ", ic.Color
+			icon, iconColor = ic.Glyph+" ", ic.Color
 		}
-		rows = append(rows, r)
+		rows = append(rows, explorerRow{
+			depth:     n.Depth(),
+			name:      cells.Visible(n.Name),
+			dir:       n.IsDir(),
+			expanded:  n.Expanded(),
+			open:      n.Path == activePath,
+			selected:  idx == e.Sel,
+			git:       e.Git[n.Path],
+			ignored:   e.IsIgnored(n),
+			icon:      icon,
+			iconColor: iconColor,
+		})
 	}
 	return rows
 }

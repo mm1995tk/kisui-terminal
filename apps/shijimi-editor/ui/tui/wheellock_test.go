@@ -9,7 +9,7 @@ import (
 
 func TestWheelLock(t *testing.T) {
 	clock := time.Unix(1000, 0)
-	w := &wheelLock{
+	wheelLock2 := wheelLock{
 		now:        func() time.Time { return clock },
 		last:       time.Time{},
 		horizontal: false,
@@ -17,6 +17,7 @@ func TestWheelLock(t *testing.T) {
 		otherLast:  time.Time{},
 		otherCount: 0,
 	}
+	w := &wheelLock2
 	ev := func(b input.MouseButton, shift bool) bool {
 		return w.allow(input.Mouse{
 			Action: input.MousePress,
@@ -93,7 +94,7 @@ func TestWheelLock(t *testing.T) {
 
 func TestWheelLockSwitchesAxis(t *testing.T) {
 	clock := time.Unix(1000, 0)
-	w := &wheelLock{
+	wheelLock2 := wheelLock{
 		now:        func() time.Time { return clock },
 		last:       time.Time{},
 		horizontal: false,
@@ -101,6 +102,7 @@ func TestWheelLockSwitchesAxis(t *testing.T) {
 		otherLast:  time.Time{},
 		otherCount: 0,
 	}
+	w := &wheelLock2
 	const step = 10 * time.Millisecond // never a pause
 	ev := func(b input.MouseButton) bool {
 		clock = clock.Add(step)
@@ -148,7 +150,7 @@ func TestWheelLockSwitchesAxis(t *testing.T) {
 
 func TestWheelLockKeepsAxisAgainstStrays(t *testing.T) {
 	clock := time.Unix(1000, 0)
-	w := &wheelLock{
+	wheelLock2 := wheelLock{
 		now:        func() time.Time { return clock },
 		last:       time.Time{},
 		horizontal: false,
@@ -156,6 +158,7 @@ func TestWheelLockKeepsAxisAgainstStrays(t *testing.T) {
 		otherLast:  time.Time{},
 		otherCount: 0,
 	}
+	w := &wheelLock2
 	ev := func(b input.MouseButton) bool {
 		clock = clock.Add(10 * time.Millisecond)
 		return w.allow(input.Mouse{
@@ -189,7 +192,7 @@ func TestWheelLockKeepsAxisAgainstStrays(t *testing.T) {
 // same moment. However long such a bundle is, it is not a run that lasts.
 func TestWheelLockKeepsAxisAgainstBundle(t *testing.T) {
 	clock := time.Unix(1000, 0)
-	w := &wheelLock{
+	wheelLock2 := wheelLock{
 		now:        func() time.Time { return clock },
 		last:       time.Time{},
 		horizontal: false,
@@ -197,6 +200,7 @@ func TestWheelLockKeepsAxisAgainstBundle(t *testing.T) {
 		otherLast:  time.Time{},
 		otherCount: 0,
 	}
+	w := &wheelLock2
 	ev := func(b input.MouseButton) bool {
 		return w.allow(input.Mouse{
 			Action: input.MousePress,
@@ -228,7 +232,7 @@ func TestWheelLockKeepsAxisAgainstBundle(t *testing.T) {
 // own time, a little apart. They still count as one moment.
 func TestWheelLockBundleSpreadSlightly(t *testing.T) {
 	clock := time.Unix(1000, 0)
-	w := &wheelLock{
+	wheelLock2 := wheelLock{
 		now:        func() time.Time { return clock },
 		last:       time.Time{},
 		horizontal: false,
@@ -236,6 +240,7 @@ func TestWheelLockBundleSpreadSlightly(t *testing.T) {
 		otherLast:  time.Time{},
 		otherCount: 0,
 	}
+	w := &wheelLock2
 	ev := func(b input.MouseButton, gap time.Duration) bool {
 		clock = clock.Add(gap)
 		return w.allow(input.Mouse{
@@ -270,7 +275,7 @@ func TestWheelLockBundleSpreadSlightly(t *testing.T) {
 // Shift+vertical events have lasted wheelSwitchAfter.
 func TestWheelLockSwitchesWithShift(t *testing.T) {
 	clock := time.Unix(1000, 0)
-	w := &wheelLock{
+	wheelLock2 := wheelLock{
 		now:        func() time.Time { return clock },
 		last:       time.Time{},
 		horizontal: false,
@@ -278,6 +283,7 @@ func TestWheelLockSwitchesWithShift(t *testing.T) {
 		otherLast:  time.Time{},
 		otherCount: 0,
 	}
+	w := &wheelLock2
 	const step = 10 * time.Millisecond
 	ev := func(b input.MouseButton, shift bool) bool {
 		clock = clock.Add(step)
@@ -314,7 +320,7 @@ func TestWheelLockSwitchesWithShift(t *testing.T) {
 // slow swipe that really turns is followed.
 func TestWheelLockSlowEvents(t *testing.T) {
 	clock := time.Unix(1000, 0)
-	w := &wheelLock{
+	wheelLock2 := wheelLock{
 		now:        func() time.Time { return clock },
 		last:       time.Time{},
 		horizontal: false,
@@ -322,6 +328,7 @@ func TestWheelLockSlowEvents(t *testing.T) {
 		otherLast:  time.Time{},
 		otherCount: 0,
 	}
+	w := &wheelLock2
 	ev := func(b input.MouseButton, gap time.Duration) bool {
 		clock = clock.Add(gap)
 		return w.allow(input.Mouse{

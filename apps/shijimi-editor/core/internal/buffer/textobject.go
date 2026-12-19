@@ -28,7 +28,8 @@ func (b *Buffer) SelectTextObject(kind rune, around bool) bool {
 		return false
 	}
 	b.lineSel = nil
-	b.Anchor = &Pos{Row: s.Row, Col: s.Col}
+	pos := Pos{Row: s.Row, Col: s.Col}
+	b.Anchor = &pos
 	b.Cur = e
 	b.lastEdit = editOther
 	b.syncWant()

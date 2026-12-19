@@ -94,7 +94,8 @@ func (a *Core) SendContext() []Effect {
 		a.Fail(msg.Err("ctx.savefirst"))
 		return nil
 	}
-	a.Ctx = &CtxPreview{Text: text, Scroll: 0}
+	ctxPreview := CtxPreview{Text: text, Scroll: 0}
+	a.Ctx = &ctxPreview
 	return nil
 }
 

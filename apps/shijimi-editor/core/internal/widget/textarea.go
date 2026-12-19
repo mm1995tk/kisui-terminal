@@ -28,7 +28,7 @@ type TextArea struct {
 
 // NewTextArea is a text area holding initial, with the cursor at its end.
 func NewTextArea(initial string) *TextArea {
-	t := &TextArea{
+	textArea := TextArea{
 		width: 80,
 		lines: nil,
 		row:   0,
@@ -36,6 +36,7 @@ func NewTextArea(initial string) *TextArea {
 		top:   0,
 		want:  0,
 	}
+	t := &textArea
 	t.SetValue(initial)
 	return t
 }

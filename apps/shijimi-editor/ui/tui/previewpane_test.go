@@ -20,7 +20,7 @@ func previewApp(t *testing.T, dir, src string) *App {
 	b := core.NewBuffer()
 	b.Insert(src)
 	b.Path = filepath.Join(dir, "x.md")
-	a := appWithTabs(t, &config.Config{
+	config2 := config.Config{
 		Editor: config.Editor{
 			AutoSave:       false,
 			AutoSaveDelay:  0,
@@ -39,7 +39,8 @@ func previewApp(t *testing.T, dir, src string) *App {
 		Servers:   nil,
 		Sources:   nil,
 		Warnings:  nil,
-	}, core.NewTab(b))
+	}
+	a := appWithTabs(t, &config2, core.NewTab(b))
 	a.core.Tabs[0].Buf.Cur.Row = 0
 	a.core.Tabs[0].Md.Mode = core.PreviewSplit
 	return a

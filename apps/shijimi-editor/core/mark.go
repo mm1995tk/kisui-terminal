@@ -120,12 +120,13 @@ type markJSON struct {
 
 // readMarks reads the marks kept for the folder root.
 func readMarks(o config.Options, root string) *markState {
-	s := &markState{
+	markState2 := markState{
 		root: root,
 		file: "",
 		list: nil,
 		gen:  0,
 	}
+	s := &markState2
 	file, ok := marksFile(o, root)
 	if !ok {
 		return s
@@ -228,10 +229,11 @@ func writeMarksLocked(file, root string, ops []markOp) ([]LineMark, error) {
 		}
 		return list, nil
 	}
-	out := marksJSON{Folder: root, Marks: []markJSON{}}
+	marks := []markJSON{}
 	for _, m := range list {
-		out.Marks = append(out.Marks, markJSON{ID: m.ID, Path: m.Path, Line: m.Line + 1, Text: m.Text, Note: m.Note})
+		marks = append(marks, markJSON{ID: m.ID, Path: m.Path, Line: m.Line + 1, Text: m.Text, Note: m.Note})
 	}
+	out := marksJSON{Folder: root, Marks: marks}
 	data, err := json.MarshalIndent(out, "", "  ")
 	if err != nil {
 		return list, err
@@ -256,12 +258,13 @@ func sortMarks(list []LineMark) {
 func (a *Core) markList() *markState {
 	if a.single {
 		if a.marks.state == nil {
-			a.marks.state = &markState{
+			markState2 := markState{
 				root: a.Root,
 				file: "",
 				list: nil,
 				gen:  0,
 			}
+			a.marks.state = &markState2
 		}
 		return a.marks.state
 	}
@@ -658,11 +661,11 @@ func (a *Core) ctlMark(r ctl.Request) (CtlResponse, []Effect) {
 		}
 		// The change goes to the marks file even when this shj knows of none:
 		// another shj may have put some there since this one read it.
-		resp := CtlResponse{OK: true, Error: msg.Msg{Key: "", Args: nil}, Message: msg.Msg{Key: "", Args: nil}}
+		message := msg.Msg{Key: "", Args: nil}
 		if n > 0 {
-			resp.Message = msg.T("mark.cleared", n)
+			message = msg.T("mark.cleared", n)
 		}
-		return resp, a.changeMarks(clearOp(path))
+		return CtlResponse{OK: true, Error: msg.Msg{Key: "", Args: nil}, Message: message}, a.changeMarks(clearOp(path))
 	}
 	return CtlResponse{Error: msg.T("ctl.unknowncmd").Add("mark " + r.Op), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
 }

@@ -155,7 +155,7 @@ type Config struct {
 // still usable for what it needs before it reports (the UI language), but the
 // caller must not run with it.
 func Load(root string, o Options) (*Config, error) {
-	c := &Config{
+	config2 := Config{
 		Editor: Editor{
 			AutoSave:       true,
 			AutoSaveDelay:  time.Second,
@@ -176,6 +176,7 @@ func Load(root string, o Options) (*Config, error) {
 		Warnings:  nil,
 		values:    nil,
 	}
+	c := &config2
 	schema, values := withSections(o.Sections)
 	c.values = values
 	var probs []Problem
@@ -232,7 +233,8 @@ func Load(root string, o Options) (*Config, error) {
 		}
 	}
 	if len(errs) > 0 {
-		return c, &Error{Problems: errs}
+		error2 := Error{Problems: errs}
+		return c, &error2
 	}
 	return c, nil
 }
@@ -289,26 +291,27 @@ func readTOML(path string, schema map[string]field, user bool) (raw map[string]a
 		}}, false
 	}
 	if _, err := toml.Decode(string(data), &raw); err != nil {
-		p := Problem{
-			File:    path,
-			code:    "config.err.syntax",
-			args:    []any{err.Error()},
-			Line:    0,
-			Key:     "",
-			Warning: false,
-		}
+		line, args := 0, []any{err.Error()}
 		if pe, ok := errors.AsType[toml.ParseError](err); ok {
-			p.Line = pe.Position.Line
+			line = pe.Position.Line
 			msg := pe.Message
 			if msg == "" {
 				msg = tomlPrefix.ReplaceAllString(err.Error(), "")
 			}
 			// The decoder counts the newline that ended the line as part of the
 			// next one when it was not expected there.
-			if p.Line > 1 && strings.Contains(msg, `'\n'`) {
-				p.Line--
+			if line > 1 && strings.Contains(msg, `'\n'`) {
+				line--
 			}
-			p.args = []any{msg}
+			args = []any{msg}
+		}
+		p := Problem{
+			File:    path,
+			code:    "config.err.syntax",
+			args:    args,
+			Line:    line,
+			Key:     "",
+			Warning: false,
 		}
 		return nil, []Problem{p}, false
 	}
@@ -491,7 +494,7 @@ func (c *Config) mergeLanguagesRaw(raw map[string]any, source string, mayChooseC
 			m, _ := v.(map[string]any)
 			s := c.Servers[name]
 			if s == nil {
-				s = &Server{
+				server := Server{
 					Name:          name,
 					Command:       "",
 					Args:          nil,
@@ -500,6 +503,7 @@ func (c *Config) mergeLanguagesRaw(raw map[string]any, source string, mayChooseC
 					Customized:    false,
 					CommandChosen: false,
 				}
+				s = &server
 				c.Servers[name] = s
 			}
 			if !builtin {
@@ -534,7 +538,7 @@ func (c *Config) mergeLanguagesRaw(raw map[string]any, source string, mayChooseC
 		}
 		l := c.Languages[name]
 		if l == nil {
-			l = &Language{
+			language := Language{
 				Name:          name,
 				LanguageID:    "",
 				FileTypes:     nil,
@@ -545,6 +549,7 @@ func (c *Config) mergeLanguagesRaw(raw map[string]any, source string, mayChooseC
 				IndentUnit:    "",
 				Formatter:     nil,
 			}
+			l = &language
 			c.Languages[name] = l
 		}
 		if v, ok := m["language-id"].(string); ok {
@@ -582,7 +587,8 @@ func (c *Config) mergeLanguagesRaw(raw map[string]any, source string, mayChooseC
 		}
 		if f, ok := m["formatter"].(map[string]any); ok && mayChooseCommands {
 			if cmd, _ := f["command"].(string); cmd != "" {
-				l.Formatter = &Formatter{Command: cmd, Args: strings_(f["args"])}
+				formatter := Formatter{Command: cmd, Args: strings_(f["args"])}
+				l.Formatter = &formatter
 			}
 		}
 		if ind, ok := m["indent"].(map[string]any); ok {

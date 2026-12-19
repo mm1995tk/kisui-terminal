@@ -97,7 +97,7 @@ func TestProjectCannotChooseCommands(t *testing.T) {
 			for name, s := range c.Servers {
 				w := want.Servers[name]
 				if w == nil {
-					w = &Server{
+					server := Server{
 						Name:          name,
 						Command:       "",
 						Args:          nil,
@@ -106,6 +106,7 @@ func TestProjectCannotChooseCommands(t *testing.T) {
 						Customized:    false,
 						CommandChosen: false,
 					}
+					w = &server
 				}
 				if s.Command != w.Command || !slices.Equal(s.Args, w.Args) || !maps.Equal(s.Env, w.Env) {
 					t.Fatalf("server %s = %+v, want %+v", name, s, w)
@@ -502,7 +503,10 @@ func TestSections(t *testing.T) {
 			"colour": String,
 			"editor": Table(map[string]Field{"size": Int}),
 		},
-		New: func() Value { return &testValue{merged: nil} },
+		New: func() Value {
+			testValue2 := testValue{merged: nil}
+			return &testValue2
+		},
 	}
 	c, err := Load(root, Options{Sections: []Section{sec}, DirSuffix: "", NoProject: false})
 	if err != nil {

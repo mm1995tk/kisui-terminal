@@ -272,18 +272,19 @@ func TestPointLinesWrap(t *testing.T) {
 			t.Errorf("%q in %d = %q, want %q", c.text, c.w, got, c.want)
 		}
 	}
-	a := &Core{
-		point: pointing{cur: &Pointer{
-			Text:   "a b c d e f g h",
-			End:    2,
-			Path:   "",
-			Start:  0,
-			Title:  msg.Msg{Key: "", Args: nil},
-			Hint:   msg.Msg{Key: "", Args: nil},
-			Lit:    false,
-			Bubble: false,
-			Bare:   false,
-		}, seq: 0},
+	pointer := Pointer{
+		Text:   "a b c d e f g h",
+		End:    2,
+		Path:   "",
+		Start:  0,
+		Title:  msg.Msg{Key: "", Args: nil},
+		Hint:   msg.Msg{Key: "", Args: nil},
+		Lit:    false,
+		Bubble: false,
+		Bare:   false,
+	}
+	core := Core{
+		point: pointing{cur: &pointer, seq: 0},
 		sizes: input.Sizes{
 			ScreenW:      0,
 			ScreenH:      0,
@@ -461,6 +462,7 @@ func TestPointLinesWrap(t *testing.T) {
 		Commands: nil,
 		Previews: previewJobs{Mermaid: nil, Images: nil, Gen: 0},
 	}
+	a := &core
 	ov := a.PointOverlay(7, 2) // 3 cells of text, 2 rows
 	if len(ov.Lines) != 2 || ov.Lines[1].Spans[0].Text != "c …" || ov.At.Line != 3 {
 		t.Errorf("cut overlay = %+v", ov.Lines)
@@ -490,13 +492,14 @@ func TestPointDropsTheCompletionOfTheOldCursor(t *testing.T) {
 	resized(a, 100, 30)
 	tb := a.CurText()
 	a.Helix.Mode = ModeInsert
-	a.Comp = &CompletionPopup{
+	completionPopup := CompletionPopup{
 		Tab:   tb,
 		start: buffer.Pos{Row: 0, Col: 0},
 		All:   nil,
 		Items: nil,
 		Sel:   0,
 	}
+	a.Comp = &completionPopup
 	if r, _ := pointCall(a, f, "15", "x"); !r.OK {
 		t.Fatalf("point: %+v", r)
 	}
@@ -644,12 +647,13 @@ func TestPointDropsAPendingMouseHover(t *testing.T) {
 	a, _ := newTestCore(t, dir, f, 100, 30)
 	resized(a, 100, 30)
 	a.Focus = FocusEditor
-	pending := &MouseHover{
+	mouseHover := MouseHover{
 		Tab:  a.Cur(),
 		Seq:  a.Hover.Seq,
 		pos:  buffer.Pos{Row: 0, Col: 0},
 		word: WordSpan{Row: 0, Start: 0, End: 0},
-	} // asked before the pointing
+	}
+	pending := &mouseHover // asked before the pointing
 	if r, _ := pointCall(a, f, "15", "x"); !r.OK {
 		t.Fatalf("point: %+v", r)
 	}

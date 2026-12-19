@@ -48,39 +48,47 @@ func (a *Core) ChangesOf(h int) ChangesList {
 	g := &a.Gd
 	pr := a.PrShown()
 	vis := g.vis()
-	l := ChangesList{
+	base := "DIFF"
+	if g.Base == BasePR && g.RightSide() == RightHead {
+		base = "PR←HEAD"
+	} else if g.Base == BasePR {
+		base = "PR"
+	}
+	viewed := 0
+	if pr {
+		viewed = g.Rv.viewedCount(g.Files)
+	}
+	var rows []ChangeRow
+	for i := range max(0, h-1) {
+		idx := g.scroll + i
+		if idx >= len(vis) {
+			break
+		}
+		rows = append(rows, a.changesRowOf(g, g.Rows[vis[idx]], pr))
+	}
+	return ChangesList{
 		Files:   len(g.Files),
 		PR:      pr,
 		Top:     g.scroll,
 		Total:   len(vis),
 		Loading: g.Loading,
 		Err:     g.err,
-		Viewed:  0,
-		Base:    "",
-		Rows:    nil,
+		Viewed:  viewed,
+		Base:    base,
+		Rows:    rows,
 	}
-	if g.Base == BasePR && g.RightSide() == RightHead {
-		l.Base = "PR←HEAD"
-	} else if g.Base == BasePR {
-		l.Base = "PR"
-	} else {
-		l.Base = "DIFF"
-	}
-	if pr {
-		l.Viewed = g.Rv.viewedCount(g.Files)
-	}
-	for i := range max(0, h-1) {
-		idx := g.scroll + i
-		if idx >= len(vis) {
-			break
-		}
-		row := g.Rows[vis[idx]]
-		r := ChangeRow{
+}
+
+// changesRowOf is row of the CHANGES list of g; pr tells whether the PR's
+// review state (viewed, stale, threads) is shown.
+func (a *Core) changesRowOf(g *gitDiff, row changeRow, pr bool) ChangeRow {
+	if row.file < 0 {
+		return ChangeRow{
 			Depth:    row.depth,
 			Name:     row.name,
-			Dir:      false,
-			Closed:   false,
-			Selected: false,
+			Dir:      true,
+			Closed:   g.closed[row.path],
+			Selected: g.selDir == row.path,
 			Status:   "",
 			Added:    0,
 			Deleted:  0,
@@ -89,23 +97,26 @@ func (a *Core) ChangesOf(h int) ChangesList {
 			Threads:  0,
 			Marks:    0,
 		}
-		if row.file < 0 {
-			r.Dir, r.Closed = true, g.closed[row.path]
-			r.Selected = g.selDir == row.path
-			l.Rows = append(l.Rows, r)
-			continue
-		}
-		f := g.Files[row.file]
-		r.Selected = row.file == g.Sel && g.selDir == ""
-		r.Status = f.Status
-		r.Added, r.Deleted = f.Added, f.Deleted
-		r.Marks = a.MarkCount(filepath.Join(a.GitTopDir(), f.Path()))
-		if pr {
-			r.Viewed = g.Rv.Viewed[f.Path()]
-			r.Stale = a.IsStale(f.Path())
-			r.Threads = len(g.Rv.threadsIn(f.Path()))
-		}
-		l.Rows = append(l.Rows, r)
 	}
-	return l
+	f := g.Files[row.file]
+	viewed, stale, threads := false, false, 0
+	if pr {
+		viewed = g.Rv.Viewed[f.Path()]
+		stale = a.IsStale(f.Path())
+		threads = len(g.Rv.threadsIn(f.Path()))
+	}
+	return ChangeRow{
+		Depth:    row.depth,
+		Name:     row.name,
+		Dir:      false,
+		Closed:   false,
+		Selected: row.file == g.Sel && g.selDir == "",
+		Status:   f.Status,
+		Added:    f.Added,
+		Deleted:  f.Deleted,
+		Viewed:   viewed,
+		Stale:    stale,
+		Threads:  threads,
+		Marks:    a.MarkCount(filepath.Join(a.GitTopDir(), f.Path())),
+	}
 }

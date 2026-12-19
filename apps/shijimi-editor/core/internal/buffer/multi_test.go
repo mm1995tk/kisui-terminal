@@ -91,7 +91,8 @@ func TestBackwardRange(t *testing.T) {
 	}
 	b := New()
 	b.Insert("a1 b2")
-	b.Anchor, b.Cur = &Pos{Row: 0, Col: 5}, Pos{Row: 0, Col: 0}
+	pos := Pos{Row: 0, Col: 5}
+	b.Anchor, b.Cur = &pos, Pos{Row: 0, Col: 0}
 	if err := b.SelectMatches(regexp.MustCompile(`\d`)); err != nil || len(b.Extra()) != 1 {
 		t.Fatalf("err=%v cursors=%d", err, len(b.Extra())+1)
 	}

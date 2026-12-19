@@ -121,7 +121,7 @@ func wordBounded(line string, start, end int) bool {
 // planHit finds the occurrences in one line and computes their replacements;
 // ok is false when the line does not match.
 func planHit(re *regexp.Regexp, o Opts, line string) (h *Hit, ok bool) {
-	h = &Hit{
+	hit := Hit{
 		Line:  line,
 		Path:  "",
 		Row:   0,
@@ -130,6 +130,7 @@ func planHit(re *regexp.Regexp, o Opts, line string) (h *Hit, ok bool) {
 		New:   "",
 		Skip:  false,
 	}
+	h = &hit
 	var sb strings.Builder
 	last := 0
 	for _, loc := range re.FindAllStringSubmatchIndex(line, -1) {
@@ -207,14 +208,14 @@ func readTextLines(p string) (lines []string, ok bool) {
 // their (possibly unsaved) lines, which take precedence over the disk.
 // cancelled is polled between files so a superseded search stops early.
 func Project(root string, o Opts, open map[string][]string, cancelled func() bool) Result {
-	var res Result
+	var hits []*Hit
+	nfiles := 0
 	if o.Query == "" {
-		return res
+		return Result{Hits: nil, Files: 0, Truncated: false, Err: nil}
 	}
 	re, err := o.compile()
 	if err != nil {
-		res.Err = err
-		return res
+		return Result{Hits: nil, Files: 0, Truncated: false, Err: err}
 	}
 	files := ProjectFiles(root)
 	seen := make(map[string]bool, len(files))
@@ -234,7 +235,7 @@ func Project(root string, o Opts, open map[string][]string, cancelled func() boo
 	}
 	for _, rel := range files {
 		if cancelled() {
-			return res
+			return Result{Hits: hits, Files: nfiles, Truncated: false, Err: nil}
 		}
 		if (len(o.Include) > 0 && !inc(rel)) || exc(rel) {
 			continue
@@ -255,19 +256,18 @@ func Project(root string, o Opts, open map[string][]string, cancelled func() boo
 			if !ok {
 				continue
 			}
-			if len(res.Hits) >= MaxHits {
-				res.Truncated = true
-				return res
+			if len(hits) >= MaxHits {
+				return Result{Hits: hits, Files: nfiles, Truncated: true, Err: nil}
 			}
 			h.Path, h.Row = p, row
-			res.Hits = append(res.Hits, h)
+			hits = append(hits, h)
 			n++
 		}
 		if n > 0 {
-			res.Files++
+			nfiles++
 		}
 	}
-	return res
+	return Result{Hits: hits, Files: nfiles, Truncated: false, Err: nil}
 }
 
 // escapes reports whether p, with every symlink on its way resolved (the

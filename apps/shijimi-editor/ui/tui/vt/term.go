@@ -125,7 +125,7 @@ type Term struct {
 
 // New returns an empty terminal.
 func New(o Options) *Term {
-	t := &Term{
+	term := Term{
 		reply:     o.Reply,
 		sbMax:     o.Scrollback,
 		mu:        sync.Mutex{},
@@ -174,6 +174,7 @@ func New(o Options) *Term {
 		dropped:  0,
 		lastRune: 0,
 	}
+	t := &term
 	switch {
 	case t.sbMax == 0:
 		t.sbMax = DefaultScrollback

@@ -54,7 +54,8 @@ func (a *Core) HoverDwell(msg HoverDwell) []Effect {
 	}
 	a.SyncLSP()
 	path, lp := t.Buf.Path, lspPos(t.Buf, pos)
-	origin := &MouseHover{Tab: t, Seq: msg.Seq, pos: pos, word: word}
+	mouseHover := MouseHover{Tab: t, Seq: msg.Seq, pos: pos, word: word}
+	origin := &mouseHover
 	return []Effect{RunLSP{Run: func(ctx context.Context) Event {
 		text, err := c.Hover(ctx, path, lp)
 		if err != nil {

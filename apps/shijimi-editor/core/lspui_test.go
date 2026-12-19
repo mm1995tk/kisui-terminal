@@ -90,7 +90,8 @@ func TestCodeActionRange(t *testing.T) {
 	}
 
 	// A selection is used as is.
-	b.Anchor = &buffer.Pos{Row: 3, Col: 0}
+	pos := buffer.Pos{Row: 3, Col: 0}
+	b.Anchor = &pos
 	b.Cur = buffer.Pos{Row: 3, Col: 2}
 	rng, ds = codeActionRange(b, all)
 	if rng.End != (lsp.Position{Line: 3, Character: 2}) || len(ds) != 1 || ds[0].Message != "other" {

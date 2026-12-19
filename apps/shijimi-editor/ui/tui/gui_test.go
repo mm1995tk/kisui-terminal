@@ -71,7 +71,8 @@ func guiApp(t *testing.T, setting string) (*App, *fakeGUI) {
 	a := newTestApp(t, "hello")
 	tuicfg.Of(a.core.Cfg).Experimental.Multiplexer = true
 	tuicfg.Of(a.core.Cfg).Terminal.Multiplexer = setting
-	f := &fakeGUI{ops: nil, dead: false}
+	fakeGUI2 := fakeGUI{ops: nil, dead: false}
+	f := &fakeGUI2
 	a.SetGUIPane(f.do)
 	return a, f
 }
@@ -130,7 +131,8 @@ func TestGUIPaneAfterLayout(t *testing.T) {
 	if a.muxOn() {
 		t.Fatal("no multiplexer before the primary is announced")
 	}
-	f := &fakeGUI{ops: nil, dead: false}
+	fakeGUI2 := fakeGUI{ops: nil, dead: false}
+	f := &fakeGUI2
 	a.SetGUIPane(f.do)
 	if !a.muxOn() || a.mux.b.name() != "gui" {
 		t.Fatal("the primary keeps the built-in terminal")
@@ -148,7 +150,8 @@ func TestGUIPaneAfterLayoutClearsReason(t *testing.T) {
 		if a.muxOn() || (a.core.Status.Msg.Key != "mux.unavailable" && a.core.Status.Msg.Key != "mux.unsupported") {
 			t.Fatalf("%s: expected a reason before the primary is announced: %v", s, a.core.Status.Msg)
 		}
-		a.SetGUIPane((&fakeGUI{ops: nil, dead: false}).do)
+		fakeGUI2 := fakeGUI{ops: nil, dead: false}
+		a.SetGUIPane(fakeGUI2.do)
 		if !a.muxOn() || a.mux.b.name() != "gui" || a.core.Status.Msg.Key != "" {
 			t.Fatalf("%s: the GUI with no stale reason expected: %v", s, a.core.Status.Msg)
 		}
@@ -200,7 +203,7 @@ func TestGUIPaneExperimentalOff(t *testing.T) {
 }
 
 func TestGUIPaneErrors(t *testing.T) {
-	g := &guiBackend{do: func(ctl.PaneRequest) (ctl.PaneReply, error) {
+	guiBackend2 := guiBackend{do: func(ctl.PaneRequest) (ctl.PaneReply, error) {
 		return ctl.PaneReply{
 			OK:    false,
 			Error: "",
@@ -209,6 +212,7 @@ func TestGUIPaneErrors(t *testing.T) {
 			Lines: nil,
 		}, fmt.Errorf("boom")
 	}}
+	g := &guiBackend2
 	if _, err := g.split("/", nil); err == nil {
 		t.Fatal("split error")
 	}

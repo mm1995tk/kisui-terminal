@@ -118,30 +118,32 @@ var buttonFromTea = map[tea.MouseButton]input.MouseButton{
 // region the cell is in, and where inside it) is the TUI's, so it happens here.
 func (a *App) mouseFromTea(msg tea.MouseMsg) input.Mouse {
 	m := msg.Mouse()
-	e := input.Mouse{
-		Button: input.MouseOther,
+	button := input.MouseOther
+	if b, ok := buttonFromTea[m.Button]; ok {
+		button = b
+	}
+	action := input.MousePress
+	switch msg.(type) {
+	case tea.MouseReleaseMsg:
+		action = input.MouseRelease
+	case tea.MouseMotionMsg:
+		action = input.MouseMotion
+	}
+	clicks := 0
+	if action == input.MousePress && button == input.MouseLeft {
+		clicks = a.clicks(m.X, m.Y)
+	}
+	return a.locate(m.X, m.Y, input.Mouse{
+		Button: button,
 		Shift:  m.Mod.Contains(tea.ModShift),
 		Alt:    m.Mod.Contains(tea.ModAlt),
 		Ctrl:   m.Mod.Contains(tea.ModCtrl),
 		Region: 0,
 		Row:    0,
 		Col:    0,
-		Action: 0,
-		Clicks: 0,
-	}
-	if b, ok := buttonFromTea[m.Button]; ok {
-		e.Button = b
-	}
-	switch msg.(type) {
-	case tea.MouseReleaseMsg:
-		e.Action = input.MouseRelease
-	case tea.MouseMotionMsg:
-		e.Action = input.MouseMotion
-	}
-	if e.Action == input.MousePress && e.Button == input.MouseLeft {
-		e.Clicks = a.clicks(m.X, m.Y)
-	}
-	return a.locate(m.X, m.Y, e)
+		Action: action,
+		Clicks: clicks,
+	})
 }
 
 // locate fills in Region, Row and Col from the screen cell x, y. It keeps

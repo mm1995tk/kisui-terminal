@@ -179,8 +179,9 @@ func (m *lspManager) resolveTSGo() bool {
 		if err == nil && ctx.Err() == nil && isGoTSC(out) {
 			path = tsc
 		}
+		resolved := lsp.Resolved{Server: tsgoServer, Gen: gen, Path: path}
 		events <- lsp.Event{
-			Resolved:    &lsp.Resolved{Server: tsgoServer, Gen: gen, Path: path},
+			Resolved:    &resolved,
 			Server:      "",
 			URI:         "",
 			Diagnostics: nil,

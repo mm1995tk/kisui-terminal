@@ -19,7 +19,8 @@ type Shared struct {
 
 // NewShared makes the process-wide parts, with the build the UI runs in.
 func NewShared(b Build) *Shared {
-	return &Shared{Buffers: buffer.NewPool(), Build: b}
+	shared := Shared{Buffers: buffer.NewPool(), Build: b}
+	return &shared
 }
 
 // build is the build the UI said it runs in. A core made without Shared has

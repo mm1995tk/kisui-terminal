@@ -51,10 +51,11 @@ type Settings struct {
 // Default is the settings of a config that says nothing. experimental is the
 // default of the [experimental] keys (see Experimental.Default).
 func Default(experimental bool) *Settings {
-	return &Settings{
+	settings := Settings{
 		Terminal:     Terminal{Multiplexer: "auto"},
 		Experimental: Experimental{Default: experimental, Multiplexer: experimental},
 	}
+	return &settings
 }
 
 // Section is what the TUI registers in config.Options.Sections. experimental

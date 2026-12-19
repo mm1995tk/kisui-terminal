@@ -187,7 +187,7 @@ func TestOpenDiffSwitchesAndCloses(t *testing.T) {
 	if cmd := a.core.OpenDiff(core.BasePR); cmd == nil || a.core.Gd.Base != core.BaseHead {
 		t.Fatalf("Space g p: cmd=%v base=%s", cmd, a.core.Gd.Base)
 	}
-	pr := &core.PrInfo{
+	info := core.PrInfo{
 		Number:      12,
 		Title:       "差分モードを 1 つにする",
 		State:       "OPEN",
@@ -202,6 +202,7 @@ func TestOpenDiffSwitchesAndCloses(t *testing.T) {
 		}{Login: ""},
 		Host: "",
 	}
+	pr := &info
 	pr.Author.Login = "someone"
 	a.core.HandlePRFound(core.PrFoundMsg{
 		Seq:     a.core.Gd.PrSeq,
@@ -277,7 +278,7 @@ func TestChangeBarClickScrolls(t *testing.T) {
 	tb.Buf.Lines[150] = []rune("changed")
 	tb.Buf.Version++
 	a.core.ApplyChanges(core.LoadChanges(a.core.Gd.Gen, a.core.Root, core.BaseHead, nil).(core.ChangesLoadedMsg))
-	a.core.Gd.ByAbs[file] = &core.DiffFile{
+	file2 := core.DiffFile{
 		NewPath: "a.txt",
 		Status:  "modified",
 		OldPath: "",
@@ -285,6 +286,7 @@ func TestChangeBarClickScrolls(t *testing.T) {
 		Added:   0,
 		Deleted: 0,
 	}
+	a.core.Gd.ByAbs[file] = &file2
 	tb.Dv = nil
 	l := a.layout()
 	g := a.dvGeom(l)
@@ -558,7 +560,7 @@ func TestReloadChangesKeepsEmptyListFromFlickering(t *testing.T) {
 
 func TestRefreshPRKeepsEmptyListFromFlickering(t *testing.T) {
 	a, _ := gitDiffApp(t)
-	pr := &core.PrInfo{
+	info := core.PrInfo{
 		Number:      3,
 		BaseRefName: "main",
 		ID:          "",
@@ -573,6 +575,7 @@ func TestRefreshPRKeepsEmptyListFromFlickering(t *testing.T) {
 		}{Login: ""},
 		Host: "",
 	}
+	pr := &info
 	a.core.Gd.Base, a.core.Gd.Pr = core.BasePR, pr
 	a.core.Gd.Files, a.core.Gd.Rows = nil, nil
 	a.core.Gd.Loading = false

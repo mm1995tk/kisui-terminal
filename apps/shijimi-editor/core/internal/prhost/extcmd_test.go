@@ -112,7 +112,7 @@ func TestRestrictedGlab(t *testing.T) {
 	glGit(t, root, "add", ".")
 	glGit(t, root, "commit", "-qm", "init")
 	glGit(t, root, "checkout", "-qb", "feature")
-	pr := &Info{
+	info := Info{
 		ID:          "42",
 		Number:      7,
 		HeadRefOid:  glabfake.Head,
@@ -127,6 +127,7 @@ func TestRestrictedGlab(t *testing.T) {
 			Login string "json:\"login\""
 		}{Login: ""},
 	}
+	pr := &info
 	for _, mode := range []trust.Mode{trust.Full, trust.Guard} {
 		trust.Restrict(root, mode)
 		if _, err := prHostOf(root).listPRs(); !errors.Is(err, trust.ErrRestricted) {
@@ -285,7 +286,7 @@ func TestGlabNamesOrigin(t *testing.T) {
 		{origin: "https://git.example.com:8443/team/app.git", upstream: "https://evil.example/x/y.git", want: "mr checkout 7 --repo https://git.example.com:8443/team/app"},
 	} {
 		root := withOrigin(c)
-		if err := Checkout(root, &Info{
+		info := Info{
 			ID:          "42",
 			Number:      7,
 			Host:        GitLab,
@@ -299,7 +300,8 @@ func TestGlabNamesOrigin(t *testing.T) {
 			Author: struct {
 				Login string "json:\"login\""
 			}{Login: ""},
-		}); err != nil {
+		}
+		if err := Checkout(root, &info); err != nil {
 			t.Fatalf("%s: %v", c.origin, err)
 		}
 		if len(got) != 1 || got[0] != c.want {
@@ -373,7 +375,7 @@ func TestGlabSubfolder(t *testing.T) {
 			t.Errorf("origin %s: glab api ran with %v, want the endpoint %s", c.origin, got, c.api)
 		}
 		got = nil
-		if err := Checkout(root, &Info{
+		info := Info{
 			ID:          "42",
 			Number:      7,
 			Host:        GitLab,
@@ -387,7 +389,8 @@ func TestGlabSubfolder(t *testing.T) {
 			Author: struct {
 				Login string "json:\"login\""
 			}{Login: ""},
-		}); err != nil {
+		}
+		if err := Checkout(root, &info); err != nil {
 			t.Fatalf("%s: %v", c.origin, err)
 		}
 		if want := "mr checkout 7 --repo " + c.repo; len(got) != 1 || got[0] != want {

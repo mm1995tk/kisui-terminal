@@ -44,11 +44,12 @@ type cmuxBackend struct {
 }
 
 func newCmuxBackend() *cmuxBackend {
-	return &cmuxBackend{
+	cmuxBackend2 := cmuxBackend{
 		editorPane: os.Getenv(envCmuxSurface),
 		workspace:  os.Getenv(envCmuxWorkspace),
 		call:       nil,
 	}
+	return &cmuxBackend2
 }
 
 func (*cmuxBackend) name() string { return "cmux" }

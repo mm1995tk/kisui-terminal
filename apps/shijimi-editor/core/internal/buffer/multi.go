@@ -60,16 +60,16 @@ func (b *Buffer) Extra() []Range { return append([]Range(nil), b.extra...) }
 func (b *Buffer) ClearExtra() { b.extra = nil }
 
 func (b *Buffer) primaryRange() Range {
-	r := Range{
+	anchor, has := Pos{Row: 0, Col: 0}, false
+	if b.Anchor != nil {
+		anchor, has = *b.Anchor, true
+	}
+	return Range{
 		Cur:       b.Cur,
 		want:      b.wantVis,
-		Anchor:    Pos{Row: 0, Col: 0},
-		HasAnchor: false,
+		Anchor:    anchor,
+		HasAnchor: has,
 	}
-	if b.Anchor != nil {
-		r.Anchor, r.HasAnchor = *b.Anchor, true
-	}
-	return r
 }
 
 func (b *Buffer) load(r Range) {
@@ -219,20 +219,20 @@ func (b *Buffer) shiftRows(r Range, dir int) (Range, bool) {
 	if !ok {
 		return r, false
 	}
-	nr := Range{
-		Cur:       cur,
-		want:      r.want,
-		Anchor:    Pos{Row: 0, Col: 0},
-		HasAnchor: false,
-	}
+	anchor, has := Pos{Row: 0, Col: 0}, false
 	if r.HasAnchor {
 		a, ok := move(r.Anchor)
 		if !ok {
 			return r, false
 		}
-		nr.Anchor, nr.HasAnchor = a, true
+		anchor, has = a, true
 	}
-	return nr, true
+	return Range{
+		Cur:       cur,
+		want:      r.want,
+		Anchor:    anchor,
+		HasAnchor: has,
+	}, true
 }
 
 func errNoMatch() error { return msg.Err("buffer.nomatch") }

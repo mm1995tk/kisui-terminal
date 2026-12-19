@@ -68,7 +68,8 @@ func TestControlCharsInNamesAreDrawnVisibly(t *testing.T) {
 	clean("file palette", a.render())
 
 	a = open()
-	a.core.Confirm = &core.YesNo{Prompt: msg.S(name + " (y/n)")}
+	yesNo := core.YesNo{Prompt: msg.S(name + " (y/n)")}
+	a.core.Confirm = &yesNo
 	clean("confirmation", a.render())
 
 	a = open()

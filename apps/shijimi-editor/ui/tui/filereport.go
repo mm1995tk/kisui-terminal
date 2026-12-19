@@ -37,23 +37,23 @@ func (a *App) reportFile() {
 	if a.report.to == nil {
 		return
 	}
-	pf := ctl.PrimaryFile{
-		File:       "",
-		Diff:       nil,
-		Restricted: false,
-		Git:        nil,
-	}
+	file := ""
 	if t := a.core.Cur(); t != nil {
-		pf.File = t.Path()
+		file = t.Path()
 	}
 	d, loading := a.core.ChangesReport()
 	if loading {
 		return
 	}
-	pf.Diff = d
-	pf.Restricted = a.core.Trust.Restricted
+	var git *ctl.PrimaryGit
 	if a.core.Explorer != nil {
-		pf.Git = a.core.Explorer.GitReport()
+		git = a.core.Explorer.GitReport()
+	}
+	pf := ctl.PrimaryFile{
+		File:       file,
+		Diff:       d,
+		Restricted: a.core.Trust.Restricted,
+		Git:        git,
 	}
 	if a.report.done && reflect.DeepEqual(pf, a.report.last) {
 		return

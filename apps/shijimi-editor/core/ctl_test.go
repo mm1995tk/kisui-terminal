@@ -125,7 +125,7 @@ func TestCtlExec(t *testing.T) {
 }
 
 func TestReviewToRoot(t *testing.T) {
-	a := &Core{
+	core := Core{
 		Root:   "/repo/sub",
 		GitTop: "/repo",
 		sizes: input.Sizes{
@@ -304,6 +304,7 @@ func TestReviewToRoot(t *testing.T) {
 		Commands: nil,
 		Previews: previewJobs{Mermaid: nil, Images: nil, Gen: 0},
 	}
+	a := &core
 	if got := a.ReviewToRoot("sub/pkg/f.go"); got != "pkg/f.go" {
 		t.Errorf("with gitTop: %q", got)
 	}

@@ -54,7 +54,7 @@ func Parse(text string) []*File {
 	for l := range lines {
 		switch {
 		case strings.HasPrefix(l, "diff --git "):
-			f = &File{
+			file := File{
 				Status:  "modified",
 				OldPath: "",
 				NewPath: "",
@@ -62,6 +62,7 @@ func Parse(text string) []*File {
 				Added:   0,
 				Deleted: 0,
 			}
+			f = &file
 			files = append(files, f)
 			h = nil
 			if a, b, ok := splitGitPaths(strings.TrimPrefix(l, "diff --git ")); ok {

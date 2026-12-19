@@ -10,7 +10,7 @@ import (
 func TestUsablePR(t *testing.T) {
 	oid := strings.Repeat("a", 40)
 	for _, base := range []string{"main", "release/1.2", "feature/x-y_z", "v1.0"} {
-		if !usablePR(&Info{
+		info := Info{
 			BaseRefName: base,
 			HeadRefOid:  oid,
 			ID:          "",
@@ -24,7 +24,8 @@ func TestUsablePR(t *testing.T) {
 				Login string "json:\"login\""
 			}{Login: ""},
 			Host: "",
-		}) {
+		}
+		if !usablePR(&info) {
 			t.Errorf("a pull request onto %q is refused", base)
 		}
 	}

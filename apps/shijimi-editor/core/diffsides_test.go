@@ -107,7 +107,7 @@ func TestCycleSides(t *testing.T) {
 		err:   nil,
 		right: "",
 	})
-	pr := &prhost.Info{
+	info := prhost.Info{
 		ID:          "PR_1",
 		Number:      7,
 		State:       "OPEN",
@@ -122,6 +122,7 @@ func TestCycleSides(t *testing.T) {
 		}{Login: ""},
 		Host: "",
 	}
+	pr := &info
 	a.HandlePRFound(PrFoundMsg{
 		Seq:     a.Gd.PrSeq,
 		Num:     7,
@@ -235,7 +236,7 @@ func TestReplaceWhileHeadSideShown(t *testing.T) {
 	a.CycleSides()
 	loadSides(a)
 	h := a.Cur()
-	hit := &search.Hit{
+	hit2 := search.Hit{
 		Path:  file,
 		Row:   0,
 		Line:  "local",
@@ -244,6 +245,7 @@ func TestReplaceWhileHeadSideShown(t *testing.T) {
 		New:   "",
 		Skip:  false,
 	}
+	hit := &hit2
 	if !a.replaceHits([]*search.Hit{hit}) {
 		t.Fatal("replaceHits failed")
 	}
@@ -262,7 +264,7 @@ func TestPRFoundOpensWithItsRightSide(t *testing.T) {
 	gitIn(t, a.Root, "checkout", "-q", "-b", "feature")
 	a.refreshBranch()
 	a.gitDiffCommand("pr-head")
-	pr := &prhost.Info{
+	info := prhost.Info{
 		Number:      7,
 		BaseRefName: "HEAD",
 		HeadRefName: "feature",
@@ -277,6 +279,7 @@ func TestPRFoundOpensWithItsRightSide(t *testing.T) {
 		}{Login: ""},
 		Host: "",
 	}
+	pr := &info
 	a.HandlePRFound(PrFoundMsg{
 		Seq:     a.Gd.PrSeq,
 		Num:     7,

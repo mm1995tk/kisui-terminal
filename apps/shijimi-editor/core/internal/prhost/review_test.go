@@ -26,7 +26,7 @@ func stubGH(t *testing.T, f func(req map[string]any) string) *[]string {
 }
 
 func TestSubmitReviewBuildsAndCleansUp(t *testing.T) {
-	pr := &Info{
+	info := Info{
 		ID:          "PR",
 		Number:      1,
 		HeadRefOid:  "abc",
@@ -41,6 +41,7 @@ func TestSubmitReviewBuildsAndCleansUp(t *testing.T) {
 		}{Login: ""},
 		Host: "",
 	}
+	pr := &info
 	threads := []*Thread{
 		{
 			Path:     "a.go",
@@ -133,7 +134,7 @@ func TestLoadReviewReadsEveryPage(t *testing.T) {
 		}
 		return `{"data":{"node":{"files":{"pageInfo":{"hasNextPage":false},"nodes":[{"path":"b","viewerViewedState":"VIEWED"},{"path":"c","viewerViewedState":"UNVIEWED"}]}}}}`
 	})
-	d, err := LoadReview("", &Info{
+	info := Info{
 		ID:          "PR",
 		Number:      0,
 		Title:       "",
@@ -147,7 +148,8 @@ func TestLoadReviewReadsEveryPage(t *testing.T) {
 			Login string "json:\"login\""
 		}{Login: ""},
 		Host: "",
-	})
+	}
+	d, err := LoadReview("", &info)
 	if err != nil {
 		t.Fatal(err)
 	}

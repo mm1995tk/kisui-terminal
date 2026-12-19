@@ -129,7 +129,7 @@ func start(lockDir, root string, tools []Tool, h Handler) (*Server, error) {
 		ln.Close()
 		return nil, err
 	}
-	s := &Server{
+	server := Server{
 		ln:       ln,
 		token:    hex.EncodeToString(tok),
 		tools:    tools,
@@ -141,8 +141,10 @@ func start(lockDir, root string, tools []Tool, h Handler) (*Server, error) {
 		upgrader: websocket.Upgrader{},
 		mu:       sync.Mutex{},
 	}
+	s := &server
 	s.upgrader = websocket.Upgrader{Subprotocols: []string{"mcp"}}
-	s.http = &http.Server{Handler: http.HandlerFunc(s.serveWS), ReadHeaderTimeout: 10 * time.Second}
+	server2 := http.Server{Handler: http.HandlerFunc(s.serveWS), ReadHeaderTimeout: 10 * time.Second}
+	s.http = &server2
 	lock, _ := json.Marshal(map[string]any{
 		"pid":              os.Getpid(),
 		"workspaceFolders": []string{root},
@@ -251,7 +253,8 @@ func (s *Server) serveWS(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		return
 	}
-	c := &conn{ws: ws, mu: sync.Mutex{}}
+	conn2 := conn{ws: ws, mu: sync.Mutex{}}
+	c := &conn2
 	s.mu.Lock()
 	s.conns[c] = struct{}{}
 	s.mu.Unlock()
@@ -286,7 +289,8 @@ type rpcError struct {
 func (s *Server) handle(ctx context.Context, c *conn, msg []byte) {
 	var req rpcRequest
 	if err := json.Unmarshal(msg, &req); err != nil {
-		s.reply(c, nil, nil, &rpcError{Code: -32700, Message: "parse error"})
+		rpcError2 := rpcError{Code: -32700, Message: "parse error"}
+		s.reply(c, nil, nil, &rpcError2)
 		return
 	}
 	if len(req.ID) == 0 {
@@ -317,7 +321,8 @@ func (s *Server) handle(ctx context.Context, c *conn, msg []byte) {
 			Arguments json.RawMessage `json:"arguments"`
 		}
 		if err := json.Unmarshal(req.Params, &p); err != nil || p.Name == "" {
-			s.reply(c, req.ID, nil, &rpcError{Code: -32602, Message: "invalid params"})
+			rpcError3 := rpcError{Code: -32602, Message: "invalid params"}
+			s.reply(c, req.ID, nil, &rpcError3)
 			return
 		}
 		content, err := s.handler(ctx, p.Name, p.Arguments)
@@ -330,7 +335,8 @@ func (s *Server) handle(ctx context.Context, c *conn, msg []byte) {
 		}
 		s.reply(c, req.ID, map[string]any{"content": content}, nil)
 	default:
-		s.reply(c, req.ID, nil, &rpcError{Code: -32601, Message: fmt.Sprintf("method not found: %s", req.Method)})
+		rpcError4 := rpcError{Code: -32601, Message: fmt.Sprintf("method not found: %s", req.Method)}
+		s.reply(c, req.ID, nil, &rpcError4)
 	}
 }
 

@@ -164,17 +164,18 @@ func NewSingle(p Port, file string, b Build) (*Core, error) {
 // leaves out even if it were).
 func startView(root string, single bool) (*Explorer, Focus, []Command) {
 	if single {
-		return &Explorer{
-			root: &Node{
-				Name:     filepath.Base(root),
-				Path:     root,
-				isDir:    true,
-				expanded: true,
-				depth:    -1,
-				loaded:   false,
-				parent:   nil,
-				children: nil,
-			},
+		node := Node{
+			Name:     filepath.Base(root),
+			Path:     root,
+			isDir:    true,
+			expanded: true,
+			depth:    -1,
+			loaded:   false,
+			parent:   nil,
+			children: nil,
+		}
+		explorer := Explorer{
+			root:    &node,
 			Flat:    nil,
 			Sel:     0,
 			Scroll:  0,
@@ -182,7 +183,8 @@ func startView(root string, single bool) (*Explorer, Focus, []Command) {
 			ignored: nil,
 			Icons:   false,
 			report:  nil,
-		}, FocusEditor, nil
+		}
+		return &explorer, FocusEditor, nil
 	}
 	return NewExplorer(root), FocusExplorer, defaultCommands()
 }
@@ -209,7 +211,7 @@ func build(sh *Shared, p Port, root string, single bool) (*Core, error) {
 	explorer.Icons = cfg.Editor.FileIcons
 	findInput := widget.NewInputField(0)
 	findInput.Placeholder = msg.T("app.find")
-	a := &Core{
+	core := Core{
 		Root:     root,
 		Trust:    trustState{Restricted: restricted, Ask: nil, prFetchDeclined: false},
 		Cfg:      cfg,
@@ -383,6 +385,7 @@ func build(sh *Shared, p Port, root string, single bool) (*Core, error) {
 		seenTab:  nil,
 		Previews: previewJobs{Mermaid: nil, Images: nil, Gen: 0},
 	}
+	a := &core
 	a.Pal.tr = a.text
 	if cfg.Editor.Theme != "" {
 		a.port.SetPalette(ThemeOrDefault(cfg.Editor.Theme))
@@ -1808,40 +1811,27 @@ func (a *Core) refreshCompletion() []Effect {
 // EditorOpts are the options a text pane of t is drawn with; focused says
 // whether its pane has the focus.
 func (a *Core) EditorOpts(t *Tab, focused bool) EditorOpts {
-	o := EditorOpts{
-		Focused:      focused && !a.Find.Open && !a.Cmd.Open,
-		CursorColor:  CurTheme.Cursor,
-		cursorAt:     t.Buf.Cur,
-		Relative:     a.relativeLineNumbers(),
-		IndentGuides: a.Cfg.Editor.IndentGuides,
-		title:        a.TitleOf(t),
-		diags:        a.Lsp.diagnostics(t.Buf.Path),
-		extras:       nil,
-		point:        nil,
-		marks:        nil,
-		Query:        "",
-		GutterMark:   nil,
-	}
+	var point *[2]int
 	if s, e, ok := a.pointLit(t); ok {
-		o.point = &[2]int{s, e}
+		point = &[2]int{s, e}
 	}
-	o.marks = a.marksOn(t)
+	query := ""
 	if a.Find.Open {
-		o.Query = a.Find.Input.Value()
+		query = a.Find.Input.Value()
 	}
 	if a.Cmd.Open && (a.Cmd.kind == "/" || a.Cmd.kind == "?") {
-		o.Query = a.Cmd.input.Value()
+		query = a.Cmd.input.Value()
 	}
+	cursorColor := CurTheme.Cursor
 	switch a.Helix.Mode {
 	case ModeInsert:
-		o.CursorColor = CurTheme.ModeInsert
+		cursorColor = CurTheme.ModeInsert
 	case ModeSelect:
-		o.CursorColor = CurTheme.ModeSelect
+		cursorColor = CurTheme.ModeSelect
 	case ModeNormal:
 		// the theme's cursor color
 	}
-	// Helix draws the cursor on the last selected character
-	o.cursorAt = a.cursorCell(t.Buf, t.Buf.Anchor, t.Buf.Cur)
+	var extras []extraCursor
 	for _, r := range t.Buf.Extra() {
 		var anchor *buffer.Pos
 		if r.HasAnchor {
@@ -1852,9 +1842,23 @@ func (a *Core) EditorOpts(t *Tab, focused bool) EditorOpts {
 		if r.HasAnchor && r.Anchor != r.Cur {
 			sel = [2]buffer.Pos{r.Start(), r.End()}
 		}
-		o.extras = append(o.extras, extraCursor{cursor: c, sel: sel})
+		extras = append(extras, extraCursor{cursor: c, sel: sel})
 	}
-	return o
+	return EditorOpts{
+		Focused:     focused && !a.Find.Open && !a.Cmd.Open,
+		CursorColor: cursorColor,
+		// Helix draws the cursor on the last selected character
+		cursorAt:     a.cursorCell(t.Buf, t.Buf.Anchor, t.Buf.Cur),
+		Relative:     a.relativeLineNumbers(),
+		IndentGuides: a.Cfg.Editor.IndentGuides,
+		title:        a.TitleOf(t),
+		diags:        a.Lsp.diagnostics(t.Buf.Path),
+		extras:       extras,
+		point:        point,
+		marks:        a.marksOn(t),
+		Query:        query,
+		GutterMark:   nil,
+	}
 }
 
 // FindLabel is the label of the find bar.

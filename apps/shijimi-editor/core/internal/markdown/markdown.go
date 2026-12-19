@@ -383,20 +383,20 @@ func formatMarkdown(blocks []Block, w int, o Opts) Doc {
 				spans = append(spans, p)
 			}
 			out = append(out, Row(append(spans, l.text.Spans()...)...))
-			c := Copy{
+			cont, space := false, false
+			if i > 0 {
+				cont, space = true, lines[i-1].space
+			}
+			cp = append(cp, Copy{
 				From:      pw,
 				Skip:      false,
 				Exact:     false,
 				To:        0,
-				Cont:      false,
-				Space:     false,
+				Cont:      cont,
+				Space:     space,
 				Cells:     nil,
 				CellSpace: nil,
-			}
-			if i > 0 {
-				c.Cont, c.Space = true, lines[i-1].space
-			}
-			cp = append(cp, c)
+			})
 		}
 	}
 	// emitBr is emit for a paragraph or a list item, whose <br>s start new
@@ -897,18 +897,19 @@ func mdTable(rows [][]string, aligns []string, w int) ([]screen.Line, []Copy) {
 			if ci < len(r) {
 				txt = r[ci]
 			}
+			bold, style := false, screen.Style("")
+			if ri == 0 {
+				bold, style = true, screen.StyleMdH3
+			}
 			st := screen.Span{
 				Text:      "",
-				Style:     "",
+				Style:     style,
 				Bg:        "",
-				Bold:      false,
+				Bold:      bold,
 				Italic:    false,
 				Underline: false,
 				Strike:    false,
 				Link:      "",
-			}
-			if ri == 0 {
-				st.Bold, st.Style = true, screen.StyleMdH3
 			}
 			cells[ri][ci] = inlineText(txt, st)
 			widths[ci] = max(widths[ci], cells[ri][ci].width())

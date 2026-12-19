@@ -66,8 +66,8 @@ func SyncWith(root, oid string) Sync {
 			NotFetched: false,
 		}
 	}
-	var s Sync
-	if _, err := fmt.Sscan(string(out), &s.Ahead, &s.Behind); err != nil {
+	var ahead, behind int
+	if _, err := fmt.Sscan(string(out), &ahead, &behind); err != nil {
 		return Sync{
 			Known:      false,
 			Ahead:      0,
@@ -75,8 +75,12 @@ func SyncWith(root, oid string) Sync {
 			NotFetched: false,
 		}
 	}
-	s.Known = true
-	return s
+	return Sync{
+		Known:      true,
+		Ahead:      ahead,
+		Behind:     behind,
+		NotFetched: false,
+	}
 }
 
 // githubHost is GitHub as the host of the pull requests of the repository
@@ -203,7 +207,8 @@ func pageVars(id, cursor string) map[string]any {
 
 // loadReview reads every page of the threads and of the files.
 func (h githubHost) loadReview(pr *Info) (Review, error) {
-	d := Review{Viewed: map[string]bool{}, Threads: nil}
+	viewed := map[string]bool{}
+	var threads []*Thread
 	for cursor := ""; ; {
 		var resp struct {
 			Node struct {
@@ -232,34 +237,33 @@ func (h githubHost) loadReview(pr *Info) (Review, error) {
 			} `json:"node"`
 		}
 		if err := gql(h.root, threadsQuery, pageVars(pr.ID, cursor), &resp); err != nil {
-			return d, err
+			return Review{Viewed: viewed, Threads: threads}, err
 		}
 		rt := resp.Node.ReviewThreads
 		for _, n := range rt.Nodes {
-			t := &Thread{
-				ID:       n.ID,
-				Path:     n.Path,
-				Resolved: n.IsResolved,
-				Outdated: n.IsOutdated,
-				File:     n.SubjectType == "FILE",
-				Lines:    prline.Range{},
-				Pending:  false,
-				Comments: nil,
-			}
-			t.Lines = ghLines(n.DiffSide, n.StartLine, n.Line)
-			if n.Line == nil && !t.File {
-				t.Outdated = true
-			}
+			var comments []Comment
 			for _, c := range n.Comments.Nodes {
 				who := "ghost"
 				if c.Author != nil {
 					who = c.Author.Login
 				}
-				t.Comments = append(t.Comments, Comment{Author: who, Body: c.Body, Created: c.CreatedAt})
+				comments = append(comments, Comment{Author: who, Body: c.Body, Created: c.CreatedAt})
 			}
-			if len(t.Comments) > 0 {
-				d.Threads = append(d.Threads, t)
+			if len(comments) == 0 {
+				continue
 			}
+			file := n.SubjectType == "FILE"
+			thread := Thread{
+				ID:       n.ID,
+				Path:     n.Path,
+				Resolved: n.IsResolved,
+				Outdated: n.IsOutdated || n.Line == nil && !file,
+				File:     file,
+				Lines:    ghLines(n.DiffSide, n.StartLine, n.Line),
+				Pending:  false,
+				Comments: comments,
+			}
+			threads = append(threads, &thread)
 		}
 		if !rt.PageInfo.HasNextPage {
 			break
@@ -279,12 +283,12 @@ func (h githubHost) loadReview(pr *Info) (Review, error) {
 			} `json:"node"`
 		}
 		if err := gql(h.root, filesQuery, pageVars(pr.ID, cursor), &resp); err != nil {
-			return d, err
+			return Review{Viewed: viewed, Threads: threads}, err
 		}
 		fs := resp.Node.Files
 		for _, f := range fs.Nodes {
 			if f.Viewed == "VIEWED" {
-				d.Viewed[f.Path] = true
+				viewed[f.Path] = true
 			}
 		}
 		if !fs.PageInfo.HasNextPage {
@@ -292,7 +296,7 @@ func (h githubHost) loadReview(pr *Info) (Review, error) {
 		}
 		cursor = fs.PageInfo.EndCursor
 	}
-	return d, nil
+	return Review{Viewed: viewed, Threads: threads}, nil
 }
 
 func (h githubHost) replyThread(_ *Info, id, body string) error {

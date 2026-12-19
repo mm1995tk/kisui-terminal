@@ -19,7 +19,7 @@ import (
 func TestImageViewSendsOncePerSize(t *testing.T) {
 	core.CellW, core.CellH = 10, 20
 	takeGraphics()
-	v := &core.ImageView{
+	imageView := core.ImageView{
 		Path:      "a.png",
 		Img:       image.NewRGBA(image.Rect(0, 0, 400, 400)),
 		Format:    "png",
@@ -32,6 +32,7 @@ func TestImageViewSendsOncePerSize(t *testing.T) {
 		CacheGen:  0,
 		Cache:     nil,
 	}
+	v := &imageView
 	a := appWithTabs(t, nil, core.NewImageTab(v))
 	lines := a.imageLines(a.core.Tabs[0], 30, 12)
 	if g := takeGraphics(); g != "" {
@@ -109,7 +110,7 @@ func TestImageViewFromData(t *testing.T) {
 
 func TestBuildImagePane(t *testing.T) {
 	core.CellW, core.CellH = 10, 20
-	v := &core.ImageView{
+	imageView := core.ImageView{
 		Path:      "/x/a.png",
 		Img:       image.NewRGBA(image.Rect(0, 0, 400, 300)),
 		Format:    "png",
@@ -122,6 +123,7 @@ func TestBuildImagePane(t *testing.T) {
 		CacheGen:  0,
 		Cache:     nil,
 	}
+	v := &imageView
 	a := appWithTabs(t, nil, core.NewImageTab(v))
 	p := a.core.BuildImagePane(a.core.Tabs[0], 30, 12)
 	want := screen.ImageRef{Blob: core.BlobFile + "/x/a.png", Width: 400, Height: 300, Format: "png", Size: 2048}
@@ -139,7 +141,7 @@ func TestBuildImagePane(t *testing.T) {
 	}
 
 	// unreadable: no Image, the reason is the caption, and the area is blank
-	bad := &core.ImageView{
+	imageView2 := core.ImageView{
 		Path:      "/x/b.png",
 		Err:       errors.New("boom"),
 		Img:       nil,
@@ -152,7 +154,8 @@ func TestBuildImagePane(t *testing.T) {
 		CacheGen:  0,
 		Cache:     nil,
 	}
-	a.core.Tabs = append(a.core.Tabs, &core.Tab{
+	bad := &imageView2
+	tab := core.Tab{
 		Kind:      core.TabImage,
 		Img:       bad,
 		Buf:       nil,
@@ -162,7 +165,8 @@ func TestBuildImagePane(t *testing.T) {
 		Transient: false,
 		Dv:        nil,
 		Md:        core.MdPreview{Mode: 0, W: 0, Top: 0},
-	})
+	}
+	a.core.Tabs = append(a.core.Tabs, &tab)
 	p = a.core.BuildImagePane(a.core.Tabs[1], 30, 4)
 	if p.Image != nil || !strings.Contains(tr(p.Caption), "boom") {
 		t.Fatalf("pane = %+v", p)

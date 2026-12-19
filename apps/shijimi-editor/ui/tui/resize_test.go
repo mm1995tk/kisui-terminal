@@ -189,12 +189,13 @@ func TestResizeMouseDrag(t *testing.T) {
 func TestResizeWithCompletionOpen(t *testing.T) {
 	a := resizeApp(t)
 	a.areas.showTerm = true
-	a.core.Comp = &core.CompletionPopup{
+	completionPopup := core.CompletionPopup{
 		Tab:   nil,
 		All:   nil,
 		Items: nil,
 		Sel:   0,
 	}
+	a.core.Comp = &completionPopup
 	panel := a.layout().panelH
 	a.StartResize()
 	a.core.HandleKey(input.Key{

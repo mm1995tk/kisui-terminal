@@ -126,13 +126,14 @@ func TestPaneDo(t *testing.T) {
 			Lines: nil,
 		})
 	}()
-	p := &Pane{
+	pane := Pane{
 		path:      path,
 		termID:    "t7",
 		pid:       42,
 		Changes:   false,
 		ChangesPR: false,
 	}
+	p := &pane
 	r, err := p.Do(ctl.PaneRequest{
 		Op:     "split",
 		Cwd:    "/x",
@@ -235,13 +236,14 @@ func TestPaneFocusExplorer(t *testing.T) {
 			c.Close()
 		}
 	}()
-	p := &Pane{
+	pane := Pane{
 		path:      path,
 		termID:    "t7",
 		pid:       42,
 		Changes:   false,
 		ChangesPR: false,
 	}
+	p := &pane
 	if err := p.FocusExplorer(); err != nil {
 		t.Errorf("accepted: %v", err)
 	}
@@ -299,7 +301,7 @@ func TestAnnouncePrimaryChangesAndDiff(t *testing.T) {
 	if !primary || pane == nil || !pane.Changes {
 		t.Fatalf("primary=%v pane=%+v", primary, pane)
 	}
-	want := ctl.PrimaryFile{File: "/w/a.go", Diff: &ctl.PrimaryDiff{
+	primaryDiff := ctl.PrimaryDiff{
 		Files: []ctl.DiffFile{{
 			Path:    "/w/a.go",
 			Status:  "modified",
@@ -310,7 +312,8 @@ func TestAnnouncePrimaryChangesAndDiff(t *testing.T) {
 		}},
 		Selected: "/w/a.go", Base: ctl.BasePR,
 		Right: "",
-	},
+	}
+	want := ctl.PrimaryFile{File: "/w/a.go", Diff: &primaryDiff,
 		Restricted: false,
 		Git:        nil,
 	}

@@ -144,12 +144,7 @@ func mergeEdits(dels, ins []int, n, m int) []Block {
 		skip := min(nextOld-ox, nextNew-ny)
 		ox += skip
 		ny += skip
-		blk := Block{
-			OldStart: ox,
-			NewStart: ny,
-			OldEnd:   0,
-			NewEnd:   0,
-		}
+		oldStart, newStart := ox, ny
 		for {
 			progressed := false
 			if oi < len(dels) && dels[oi] == ox {
@@ -166,8 +161,12 @@ func mergeEdits(dels, ins []int, n, m int) []Block {
 				break
 			}
 		}
-		blk.OldEnd, blk.NewEnd = ox, ny
-		blocks = append(blocks, blk)
+		blocks = append(blocks, Block{
+			OldStart: oldStart,
+			NewStart: newStart,
+			OldEnd:   ox,
+			NewEnd:   ny,
+		})
 	}
 	return blocks
 }

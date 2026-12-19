@@ -68,7 +68,7 @@ type SearchPanel struct {
 }
 
 func newSearchPanel(def config.Search) *SearchPanel {
-	s := &SearchPanel{
+	searchPanel := SearchPanel{
 		Skipped:  map[string]bool{},
 		Open:     false,
 		In:       [4]widget.InputField{},
@@ -94,6 +94,7 @@ func newSearchPanel(def config.Search) *SearchPanel {
 		rect:       [4]int{},
 		View:       searchView{path: "", Lines: nil, Colors: nil},
 	}
+	s := &searchPanel
 	for i := range s.In {
 		s.In[i] = widget.NewInputField(4096)
 	}
@@ -482,19 +483,25 @@ type SearchGeom struct {
 
 // SearchGeom is where the parts of the search window are on screen.
 func (a *Core) SearchGeom() SearchGeom {
-	var g SearchGeom
-	g.Pw = min(a.ScreenW(), max(30, a.ScreenW()-2))
-	g.ph = min(max(a.ScreenH()-2, 14), a.ScreenH())
-	g.Inner = g.Pw - 2
-	g.Lw = (g.Inner - 1) / 2
-	g.Rw = g.Inner - 1 - g.Lw
-	avail := g.Inner - 2
-	g.Bl = (avail - 1) / 2
-	g.Br = avail - 1 - g.Bl
+	pw := min(a.ScreenW(), max(30, a.ScreenW()-2))
+	ph := min(max(a.ScreenH()-2, 14), a.ScreenH())
+	inner := pw - 2
+	lw := (inner - 1) / 2
+	avail := inner - 2
+	bl := (avail - 1) / 2
 	const fixedRows = 13 // title, 2x3 field rows, toggles, status, divider, divider, keys, bottom
-	g.bodyH = max(1, g.ph-fixedRows)
-	g.X, g.Y = (a.ScreenW()-g.Pw)/2, min(1, max(0, a.ScreenH()-g.ph))
-	return g
+	return SearchGeom{
+		X:     (a.ScreenW() - pw) / 2,
+		Y:     min(1, max(0, a.ScreenH()-ph)),
+		Pw:    pw,
+		ph:    ph,
+		Inner: inner,
+		Lw:    lw,
+		Rw:    inner - 1 - lw,
+		Bl:    bl,
+		Br:    avail - 1 - bl,
+		bodyH: max(1, ph-fixedRows),
+	}
 }
 
 // fit brings the window up to date for the frame about to be drawn: where it

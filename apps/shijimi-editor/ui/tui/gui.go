@@ -27,7 +27,8 @@ func (*guiBackend) name() string { return "gui" }
 // that first look said on the status line (the built-in terminal, because the
 // named multiplexer is not around) no longer holds.
 func (a *App) SetGUIPane(do func(ctl.PaneRequest) (ctl.PaneReply, error)) {
-	a.mux.gui = &guiBackend{do: do}
+	guiBackend2 := guiBackend{do: do}
+	a.mux.gui = &guiBackend2
 	a.mux.resolved = false
 	if isMuxFallback(a.core.Status.Msg.Key) {
 		a.core.Status.Msg = msg.Msg{Key: "", Args: nil}

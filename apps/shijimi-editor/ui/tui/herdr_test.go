@@ -53,10 +53,12 @@ func herdrApp(t *testing.T) (*App, *fakeHerdr) {
 	t.Setenv("HERDR_ENV", "1")
 	a := newTestApp(t, "hello")
 	tuicfg.Of(a.core.Cfg).Experimental.Multiplexer = true
-	f := &fakeHerdr{calls: nil, dead: false, fail: ""}
+	fakeHerdr2 := fakeHerdr{calls: nil, dead: false, fail: ""}
+	f := &fakeHerdr2
 	a.mux.newBackend = func(kind string) muxBackend {
 		if kind == "herdr" {
-			return &herdrBackend{call: f.call}
+			herdrBackend2 := herdrBackend{call: f.call}
+			return &herdrBackend2
 		}
 		return nil
 	}
@@ -130,7 +132,8 @@ func TestHerdrCommands(t *testing.T) {
 	if !f.has("pane zoom --current --on") {
 		t.Fatalf("calls: %v", f.calls)
 	}
-	a.core.Ctx = &core.CtxPreview{Text: "ctx", Scroll: 0}
+	ctxPreview := core.CtxPreview{Text: "ctx", Scroll: 0}
+	a.core.Ctx = &ctxPreview
 	a.core.HandleContextKey(input.Key{
 		Code:        KeyEnter,
 		ShiftedCode: 0,
@@ -264,7 +267,7 @@ func TestMuxConfigReload(t *testing.T) {
 	}
 	a.mux.id, a.mux.visible = "w1-p2", true
 	// :config-reload puts a new configuration in place
-	cfg := &config.Config{
+	config2 := config.Config{
 		Editor: config.Editor{
 			AutoSave:       false,
 			AutoSaveDelay:  0,
@@ -284,7 +287,9 @@ func TestMuxConfigReload(t *testing.T) {
 		Sources:   nil,
 		Warnings:  nil,
 	}
-	cfg.SetValue(tuicfg.Name, &tuicfg.Settings{Terminal: tuicfg.Terminal{Multiplexer: "none"}, Experimental: tuicfg.Of(a.core.Cfg).Experimental})
+	cfg := &config2
+	settings := tuicfg.Settings{Terminal: tuicfg.Terminal{Multiplexer: "none"}, Experimental: tuicfg.Of(a.core.Cfg).Experimental}
+	cfg.SetValue(tuicfg.Name, &settings)
 	a.core.Cfg = cfg
 	if a.muxOn() {
 		t.Fatal("none must take effect after a reload")

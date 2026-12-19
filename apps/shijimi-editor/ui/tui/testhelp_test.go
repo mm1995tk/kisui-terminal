@@ -314,7 +314,7 @@ func prAppWith(t *testing.T, edit func(lines []string) []string) (*App, string) 
 	gitIn(t, dir, "commit", "-q", "-m", "change")
 	a := mustNew(dir, file)
 	a.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
-	pr := &core.PrInfo{
+	info := core.PrInfo{
 		ID:          "PR_1",
 		Number:      7,
 		Title:       "t",
@@ -329,6 +329,7 @@ func prAppWith(t *testing.T, edit func(lines []string) []string) (*App, string) 
 		}{Login: ""},
 		Host: "",
 	}
+	pr := &info
 	a.core.ShowDiff(core.BasePR, pr)
 	a.core.ApplyChanges(core.LoadChanges(a.core.Gd.Gen, a.core.Root, core.BasePR, pr).(core.ChangesLoadedMsg))
 	a.core.Focus = core.FocusEditor
@@ -371,7 +372,7 @@ func splitApp(t *testing.T) (*App, []string) {
 // appOf is an App around c, for a Core made by hand: c is drawn by the App it
 // returns.
 func appOf(c *core.Core) *App {
-	a := &App{
+	app := App{
 		core:     c,
 		caret:    nil,
 		cellSize: nil,
@@ -441,6 +442,7 @@ func appOf(c *core.Core) *App {
 			Git:        nil,
 		}, done: false},
 	}
+	a := &app
 	c.SetPort(a)
 	return a
 }

@@ -35,7 +35,8 @@ func openPointerHover(t *testing.T, a *App, text string) (bx, by int) {
 	x, y := l.rightX+gw+2, l.editY
 	move(a, x, y)
 	a.core.Hover.Text, a.core.Hover.Scroll = text, 0
-	a.core.Hover.At = &core.Pos{Row: 0, Col: x - l.rightX - gw}
+	pos := core.Pos{Row: 0, Col: x - l.rightX - gw}
+	a.core.Hover.At = &pos
 	a.core.Hover.Word = core.WordSpan{Row: 0, Start: 0, End: 5}
 	bx, by, ok := a.hoverPos(l)
 	if !ok {

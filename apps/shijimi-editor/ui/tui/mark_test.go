@@ -166,7 +166,14 @@ func TestThreadMarkBeforeTheDiamond(t *testing.T) {
 	if s := ansi.Strip(newLineDrawer(p, 20, o).draw(ln)); !strings.HasPrefix(s, "◆") {
 		t.Errorf("without a thread: %q", s)
 	}
-	o.GutterMark = func(int) string { return "#ff0000" }
+	o = core.EditorOpts{
+		IndentGuides: false,
+		Focused:      false,
+		Query:        "",
+		CursorColor:  "",
+		Relative:     false,
+		GutterMark:   func(int) string { return "#ff0000" },
+	}
 	if s := ansi.Strip(newLineDrawer(p, 20, o).draw(ln)); !strings.HasPrefix(s, "●") {
 		t.Errorf("with a thread: %q", s)
 	}

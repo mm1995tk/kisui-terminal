@@ -25,55 +25,71 @@ type layout struct {
 }
 
 func (a *App) layout() layout {
-	var l layout
-	l.statusY = a.h - 1
-	l.bodyH = a.core.BodyH()
+	top := 0
 	if a.core.DiffMode() {
-		l.top = 1 + a.core.DiffBandRows() // the compare bar, and the band under it while HEAD has drifted
+		top = 1 + a.core.DiffBandRows() // the compare bar, and the band under it while HEAD has drifted
 	}
+	sideW, fullX := 0, 0
 	if a.core.SideVisible() {
-		l.sideW = a.sideWidth()
-		l.rightX = l.sideW + 1
+		sideW = a.sideWidth()
+		fullX = sideW + 1
 	}
-	l.rightW = max(0, a.w-l.rightX)
-	l.fullX, l.fullW = l.rightX, l.rightW
-	if a.core.SplitWanted() && l.fullW >= core.MinSplitW {
-		l.split = true
-		first := (l.fullW - 1) / 2
-		second := l.fullW - 1 - first
+	fullW := max(0, a.w-fullX)
+	rightX, rightW, otherX, otherW := fullX, fullW, 0, 0
+	split := a.core.SplitWanted() && fullW >= core.MinSplitW
+	if split {
+		first := (fullW - 1) / 2
+		second := fullW - 1 - first
 		if a.core.FocusedFirst() {
-			l.rightW, l.otherX, l.otherW = first, l.fullX+first+1, second
+			rightW, otherX, otherW = first, fullX+first+1, second
 		} else {
-			l.rightX, l.rightW, l.otherX, l.otherW = l.fullX+first+1, second, l.fullX, first
+			rightX, rightW, otherX, otherW = fullX+first+1, second, fullX, first
 		}
 	}
-	l.editY = l.top + 1
+	editY := top + 1
 	if a.core.FindShown() {
-		l.editY++
+		editY++
 	}
+	panelH := 0
 	if a.areas.showTerm {
-		l.panelH = a.panelHeight()
+		panelH = a.panelHeight()
 	}
-	l.editH = max(0, l.top+l.bodyH-l.editY-l.panelH)
-	l.panelY = l.editY + l.editH
-	return l
+	bodyH := a.core.BodyH()
+	editH := max(0, top+bodyH-editY-panelH)
+	return layout{
+		top:     top,
+		bodyH:   bodyH,
+		sideW:   sideW,
+		rightX:  rightX,
+		rightW:  rightW,
+		fullX:   fullX,
+		fullW:   fullW,
+		split:   split,
+		otherX:  otherX,
+		otherW:  otherW,
+		editY:   editY,
+		editH:   editH,
+		panelY:  editY + editH,
+		panelH:  panelH,
+		statusY: a.h - 1,
+	}
 }
 
 // sizes is the screen and pane sizes the core reads (core.Sizes), worked out from
 // the layout now.
 func (a *App) sizes() input.Sizes {
 	l := a.layout()
-	s := input.Sizes{
+	textCols := l.rightW
+	if t := a.core.Cur(); t != nil {
+		textCols = a.editW(t, l)
+	}
+	return input.Sizes{
 		ScreenW: a.w, ScreenH: a.h,
 		EditRows:     l.editH,
 		EditorCols:   l.fullW,
-		TextCols:     l.rightW,
+		TextCols:     textCols,
 		DiffBaseCols: a.dvGeom(l).LeftW,
 	}
-	if t := a.core.Cur(); t != nil {
-		s.TextCols = a.editW(t, l)
-	}
-	return s
 }
 
 // pushSizes hands the core the sizes the layout has now. It runs after every

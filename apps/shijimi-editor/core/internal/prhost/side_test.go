@@ -113,7 +113,7 @@ func TestGitLabPositionOfBaseLines(t *testing.T) {
 		TooLarge:  false,
 	}}
 	place := func(l prline.Range) string {
-		pos, err := h.position(refs, diffs, &Thread{
+		thread := Thread{
 			Path:     "a.go",
 			Lines:    l,
 			ID:       "",
@@ -122,7 +122,8 @@ func TestGitLabPositionOfBaseLines(t *testing.T) {
 			Outdated: false,
 			Pending:  false,
 			Comments: nil,
-		})
+		}
+		pos, err := h.position(refs, diffs, &thread)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -142,7 +143,7 @@ func TestGitLabPositionOfBaseLines(t *testing.T) {
 	if got := place(prline.Lines(prline.Base, 9, 10)); got != want {
 		t.Errorf("lines 9-10 of the base:\n%s\nwant\n%s", got, want)
 	}
-	if _, err := h.position(refs, diffs, &Thread{
+	thread := Thread{
 		Path:     "a.go",
 		ID:       "",
 		Lines:    prline.Range{},
@@ -151,14 +152,15 @@ func TestGitLabPositionOfBaseLines(t *testing.T) {
 		Outdated: false,
 		Pending:  false,
 		Comments: nil,
-	}); err == nil {
+	}
+	if _, err := h.position(refs, diffs, &thread); err == nil {
 		t.Error("a thread on no line was given a place")
 	}
 }
 
 // A comment on lines of the base goes to GitHub with side LEFT.
 func TestGitHubSubmitBaseSide(t *testing.T) {
-	pr := &Info{
+	info := Info{
 		ID:          "PR",
 		Number:      1,
 		HeadRefOid:  "abc",
@@ -173,6 +175,7 @@ func TestGitHubSubmitBaseSide(t *testing.T) {
 		}{Login: ""},
 		Host: "",
 	}
+	pr := &info
 	threads := []*Thread{
 		{
 			Path:     "a.go",

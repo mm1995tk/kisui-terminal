@@ -11,7 +11,8 @@ func (*fakeFile) Close() error { return nil }
 func (*fakeFile) Fd() uintptr  { return 0 }
 
 func TestWriteKeepsCursorHidden(t *testing.T) {
-	f := &fakeFile{Buffer: bytes.Buffer{}}
+	fakeFile2 := fakeFile{Buffer: bytes.Buffer{}}
+	f := &fakeFile2
 	w := NewWriter(f)
 	// bubbletea's first frame only shows the cursor; it never hides it.
 	frame := "frame\x1b[3;5H\x1b[?25h"
@@ -30,7 +31,8 @@ func TestWriteKeepsCursorHidden(t *testing.T) {
 }
 
 func TestSendWritesAsIs(t *testing.T) {
-	f := &fakeFile{Buffer: bytes.Buffer{}}
+	fakeFile2 := fakeFile{Buffer: bytes.Buffer{}}
+	f := &fakeFile2
 	w := NewWriter(f)
 	if err := w.Send([]byte("\x1b]52;c;eA==\x07")); err != nil {
 		t.Fatal(err)

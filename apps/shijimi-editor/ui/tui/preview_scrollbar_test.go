@@ -221,9 +221,10 @@ func TestPreviewScrollBarGraphemeAtRightEdge(t *testing.T) {
 
 func TestPreviewScrollBarPadsTruncatedGrapheme(t *testing.T) {
 	a := previewApp(t, t.TempDir(), "")
+	previewInfo := screen.PreviewInfo{Top: 0, Rows: 0, Images: nil}
 	p := screen.Pane{
 		Lines:   []screen.Line{coretest.MdRow(coretest.PlainSpan("x❤️"))},
-		Preview: &screen.PreviewInfo{Top: 0, Rows: 0, Images: nil},
+		Preview: &previewInfo,
 		Viewport: screen.Viewport{
 			Total: 1,
 			Rows:  1,

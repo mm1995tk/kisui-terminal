@@ -120,13 +120,15 @@ func (a *Core) CloseCard() { a.Card = nil }
 // ShowCard opens the review thread th of the file path as a card anchored at
 // the screen cell (x, y); byPointer says the pointer's hover opened it.
 func (a *Core) ShowCard(th *prhost.Thread, path string, x, y int, byPointer bool) {
-	a.Card = &PrCard{
+	screenPt := ScreenPt{X: x, Y: y}
+	prCard := PrCard{
 		Thread:    th,
 		Path:      a.RepoPath(path),
 		ByPointer: byPointer,
-		At:        &ScreenPt{X: x, Y: y},
+		At:        &screenPt,
 		scroll:    0,
 	}
+	a.Card = &prCard
 }
 
 // CardOnThread reports whether the open card is on the thread th.

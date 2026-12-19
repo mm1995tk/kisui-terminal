@@ -99,7 +99,7 @@ func TestInHunkOfTheBase(t *testing.T) {
 // the same number.
 func TestCardOverlayOfBaseThread(t *testing.T) {
 	a, tb, _ := prSidesApp(t, true)
-	del := &prhost.Thread{
+	thread := prhost.Thread{
 		ID:       "L10",
 		Path:     "a.txt",
 		Lines:    prline.Line(prline.Base, 10),
@@ -109,7 +109,8 @@ func TestCardOverlayOfBaseThread(t *testing.T) {
 		Outdated: false,
 		Pending:  false,
 	}
-	same := &prhost.Thread{
+	del := &thread
+	thread2 := prhost.Thread{
 		ID:       "L7",
 		Path:     "a.txt",
 		Lines:    prline.Lines(prline.Base, 6, 7),
@@ -119,14 +120,16 @@ func TestCardOverlayOfBaseThread(t *testing.T) {
 		Outdated: false,
 		Pending:  false,
 	}
+	same := &thread2
 	at := func(th *prhost.Thread) string {
-		ov := a.CardOverlay(&PrCard{
+		prCard := PrCard{
 			Thread:    th,
 			Path:      "a.txt",
 			scroll:    0,
 			ByPointer: false,
 			At:        nil,
-		}, 40, 4)
+		}
+		ov := a.CardOverlay(&prCard, 40, 4)
 		if ov.At == nil {
 			return ov.Pane + " -"
 		}
@@ -173,7 +176,7 @@ func TestCardOverlayOfBaseThread(t *testing.T) {
 // thread on line 10 of the base does not take line 10 of the file.
 func TestSuggestFromOnlyTheHead(t *testing.T) {
 	a, _, _ := prSidesApp(t, true)
-	if got := a.suggestFrom("a.txt", &prhost.Thread{
+	thread := prhost.Thread{
 		Path:     "a.txt",
 		Lines:    prline.Lines(prline.Head, 9, 10),
 		ID:       "",
@@ -182,10 +185,11 @@ func TestSuggestFromOnlyTheHead(t *testing.T) {
 		Outdated: false,
 		Pending:  false,
 		Comments: nil,
-	}); !slices.Equal(got, []string{"lineg", "lineh"}) {
+	}
+	if got := a.suggestFrom("a.txt", &thread); !slices.Equal(got, []string{"lineg", "lineh"}) {
 		t.Errorf("head lines 9-10: %q", got)
 	}
-	if got := a.suggestFrom("a.txt", &prhost.Thread{
+	thread2 := prhost.Thread{
 		Path:     "a.txt",
 		Lines:    prline.Lines(prline.Base, 9, 10),
 		ID:       "",
@@ -194,10 +198,11 @@ func TestSuggestFromOnlyTheHead(t *testing.T) {
 		Outdated: false,
 		Pending:  false,
 		Comments: nil,
-	}); got != nil {
+	}
+	if got := a.suggestFrom("a.txt", &thread2); got != nil {
 		t.Errorf("base lines 9-10 gave the lines %q of the file", got)
 	}
-	if suggestion(&prhost.Thread{
+	thread3 := prhost.Thread{
 		Lines:    prline.Line(prline.Base, 1),
 		Comments: []prhost.Comment{{Body: "```suggestion\nx\n```", Author: "", Created: time.Time{}}},
 		ID:       "",
@@ -206,7 +211,8 @@ func TestSuggestFromOnlyTheHead(t *testing.T) {
 		Resolved: false,
 		Outdated: false,
 		Pending:  false,
-	}) != nil {
+	}
+	if suggestion(&thread3) != nil {
 		t.Error("a suggestion on a line of the base can be applied")
 	}
 }
@@ -236,7 +242,7 @@ func TestSuggestFromTheShownHead(t *testing.T) {
 		t.Errorf("a new comment on line 10 of HEAD starts from %q", got)
 	}
 	// editing a comment of a card goes the same way
-	if got := a.suggestFrom("a.txt", &prhost.Thread{
+	thread := prhost.Thread{
 		Path:     "a.txt",
 		Lines:    prline.Lines(prline.Head, 10, 11),
 		ID:       "",
@@ -245,7 +251,8 @@ func TestSuggestFromTheShownHead(t *testing.T) {
 		Outdated: false,
 		Pending:  false,
 		Comments: nil,
-	}); !slices.Equal(got, []string{"changed", "linek"}) {
+	}
+	if got := a.suggestFrom("a.txt", &thread); !slices.Equal(got, []string{"changed", "linek"}) {
 		t.Errorf("a thread on lines 10-11 of HEAD starts from %q", got)
 	}
 }

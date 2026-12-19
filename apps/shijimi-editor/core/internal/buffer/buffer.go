@@ -111,7 +111,7 @@ type Doc struct {
 
 // New returns an empty, unnamed buffer.
 func New() *Buffer {
-	d := &Doc{
+	doc := Doc{
 		Lines:      [][]rune{{}},
 		Path:       "",
 		Dirty:      false,
@@ -129,6 +129,7 @@ func New() *Buffer {
 		pool:       nil,
 		key:        "",
 	}
+	d := &doc
 	return d.NewView()
 }
 
@@ -136,7 +137,7 @@ func New() *Buffer {
 // name and its syntax) but not bound to the file: it is never saved or
 // reloaded.
 func NewReadOnly(path, text string) *Buffer {
-	d := &Doc{
+	doc := Doc{
 		Path:       path,
 		Lines:      splitLines([]rune(strings.ReplaceAll(text, "\r\n", "\n"))),
 		ReadOnly:   true,
@@ -154,6 +155,7 @@ func NewReadOnly(path, text string) *Buffer {
 		pool:       nil,
 		key:        "",
 	}
+	d := &doc
 	return d.NewView()
 }
 
@@ -168,7 +170,7 @@ func (b *Buffer) refuse() bool {
 // NewView is a new view of d, with its cursor at the start and its own scroll
 // position.
 func (d *Doc) NewView() *Buffer {
-	b := &Buffer{
+	buffer := Buffer{
 		Doc:        d,
 		seen:       d.Version,
 		Cur:        Pos{Row: 0, Col: 0},
@@ -185,6 +187,7 @@ func (d *Doc) NewView() *Buffer {
 		active:     0,
 		marks:      nil,
 	}
+	b := &buffer
 	d.views = append(d.views, b)
 	return b
 }
@@ -503,7 +506,8 @@ func (b *Buffer) textRange(s, e Pos) string {
 func (b *Buffer) SelectAll() {
 	b.lineSel = nil
 	b.extra = nil
-	b.Anchor = &Pos{Row: 0, Col: 0}
+	pos := Pos{Row: 0, Col: 0}
+	b.Anchor = &pos
 	last := len(b.Lines) - 1
 	b.Cur = Pos{Row: last, Col: len(b.Lines[last])}
 }
@@ -712,7 +716,8 @@ func (b *Buffer) Indent() {
 		}
 		b.Lines[r] = concat(unit, b.Lines[r])
 	}
-	b.Anchor = &Pos{Row: s.Row, Col: 0}
+	pos := Pos{Row: s.Row, Col: 0}
+	b.Anchor = &pos
 	b.Cur = Pos{Row: e.Row, Col: len(b.Lines[e.Row])}
 }
 
@@ -1024,15 +1029,15 @@ func (b *Buffer) SetCursor(row, vis int, extend bool) {
 // starts on. The cursor goes where SetCursor puts it.
 func (b *Buffer) StartDrag(row, vis int) {
 	b.SetCursor(row, vis, false)
-	s := Pos{Row: b.Cur.Row, Col: 0}
-	line := b.Lines[s.Row]
+	line := b.Lines[b.Cur.Row]
 	col, ok := charAtVisual(line, vis)
-	s.Col = col
+	s := Pos{Row: b.Cur.Row, Col: col}
 	e := s
 	if ok {
 		e.Col++
 	}
-	b.drag = &dragOrigin{start: s, end: e}
+	dragOrigin2 := dragOrigin{start: s, end: e}
+	b.drag = &dragOrigin2
 }
 
 // SelectWordAtCursor selects the word under the cursor, the range `miw`
@@ -1044,7 +1049,8 @@ func (b *Buffer) SelectWordAtCursor() bool {
 	if !b.SelectTextObject('w', false) {
 		return false
 	}
-	b.drag = &dragOrigin{start: *b.Anchor, end: b.Cur}
+	dragOrigin2 := dragOrigin{start: *b.Anchor, end: b.Cur}
+	b.drag = &dragOrigin2
 	return true
 }
 
@@ -1061,7 +1067,8 @@ func (b *Buffer) SetCursorDrag(row, vis int) {
 		d = *b.drag
 	}
 	b.SetCursor(row, vis, true)
-	b.Anchor = &Pos{Row: d.start.Row, Col: d.start.Col}
+	pos := Pos{Row: d.start.Row, Col: d.start.Col}
+	b.Anchor = &pos
 	if col, ok := charAtVisual(b.Lines[b.Cur.Row], vis); ok {
 		if p := (Pos{Row: b.Cur.Row, Col: col}); !p.Less(d.start) {
 			b.Cur.Col = col + 1
@@ -1428,15 +1435,18 @@ func (b *Buffer) SelectLine() {
 	s, e, ok := b.Selection()
 	last := len(b.Lines) - 1
 	if ok && s.Col == 0 && e.Row > s.Row && e.Col == 0 {
-		b.Anchor = &Pos{Row: s.Row, Col: 0}
+		pos := Pos{Row: s.Row, Col: 0}
+		b.Anchor = &pos
 		b.Cur = b.lineEndPos(e.Row)
 	} else if ok && s.Col == 0 && e.Row > s.Row && e == (Pos{Row: last, Col: len(b.Lines[last])}) {
 		// already extended to the end of the last line
 	} else {
-		b.Anchor = &Pos{Row: b.Cur.Row, Col: 0}
+		pos2 := Pos{Row: b.Cur.Row, Col: 0}
+		b.Anchor = &pos2
 		b.Cur = b.lineEndPos(b.Cur.Row)
 	}
-	b.lineSel = &lineSelection{anchor: *b.Anchor, cur: b.Cur, ver: b.Version}
+	lineSelection2 := lineSelection{anchor: *b.Anchor, cur: b.Cur, ver: b.Version}
+	b.lineSel = &lineSelection2
 	b.lastEdit = editOther
 	b.syncWant()
 }

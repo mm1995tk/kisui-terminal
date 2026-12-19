@@ -84,7 +84,7 @@ func drawImagePane(p screen.Pane, iv *core.ImageView, w, h int) []string {
 	out := make([]string, 0, h)
 	out = append(out, stPanelDim.Render(cells.Fit("  "+tr(p.Caption), w)))
 	if iv == nil {
-		iv = &core.ImageView{
+		imageView := core.ImageView{
 			Path:      "",
 			Img:       nil,
 			Format:    "",
@@ -96,7 +96,8 @@ func drawImagePane(p screen.Pane, iv *core.ImageView, w, h int) []string {
 			CacheCell: [2]int{},
 			CacheGen:  0,
 			Cache:     nil,
-		} // unreadable or gone: blank
+		}
+		iv = &imageView // unreadable or gone: blank
 	}
 	if h-1 > 0 {
 		out = append(out, imageBody(iv, w, h-1)...)

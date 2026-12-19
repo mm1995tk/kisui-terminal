@@ -50,7 +50,7 @@ func prOrigin(t *testing.T, withHead bool) (root string, pr *prhost.Info) {
 	gitIn(t, parent, "clone", "-q", "file://"+origin, "c")
 	root = filepath.Join(parent, "c")
 	gitIn(t, root, "checkout", "-q", "-b", "feature")
-	return root, &prhost.Info{
+	info := prhost.Info{
 		Number:      7,
 		State:       "OPEN",
 		BaseRefName: "main",
@@ -65,6 +65,7 @@ func prOrigin(t *testing.T, withHead bool) (root string, pr *prhost.Info) {
 		}{Login: ""},
 		Host: "",
 	}
+	return root, &info
 }
 
 // hasCommit reports whether the repository at root has commit oid.

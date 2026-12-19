@@ -152,7 +152,7 @@ func TestProposalKeyHelp(t *testing.T) {
 // comment, resolve or reopen a thread on GitHub.
 func TestCardKeyHelp(t *testing.T) {
 	a, _ := prApp(t)
-	th := &prhost.Thread{
+	thread := prhost.Thread{
 		ID:       "T",
 		Path:     "a.txt",
 		Lines:    prline.Line(prline.Head, 10),
@@ -162,14 +162,16 @@ func TestCardKeyHelp(t *testing.T) {
 		Outdated: false,
 		Pending:  false,
 	}
+	th := &thread
 	a.Gd.Rv.Threads = []*prhost.Thread{th}
-	a.Card = &PrCard{
+	prCard := PrCard{
 		Thread:    th,
 		Path:      "a.txt",
 		scroll:    0,
 		ByPointer: false,
 		At:        nil,
 	}
+	a.Card = &prCard
 	checkHelp(t, a, AreaCard)
 	if a.Card == nil {
 		t.Fatal("closing the list closed the card")

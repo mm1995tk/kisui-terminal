@@ -26,7 +26,7 @@ func badProject(t *testing.T) (dir, file string) {
 
 func TestNewFailsOnConfigMistake(t *testing.T) {
 	dir, file := badProject(t)
-	c, err := New(&testFront{
+	testFront2 := testFront{
 		c:           nil,
 		w:           0,
 		h:           0,
@@ -45,7 +45,8 @@ func TestNewFailsOnConfigMistake(t *testing.T) {
 		termToggled: 0,
 		inPane:      false,
 		termShows:   "",
-	}, dir, "", testBuild())
+	}
+	c, err := New(&testFront2, dir, "", testBuild())
 	var ce *config.Error
 	if c != nil || !errors.As(err, &ce) || len(ce.Problems) != 1 {
 		t.Fatalf("core = %v, err = %v", c, err)

@@ -273,38 +273,38 @@ func LoadChanges(gen int, root, base string, pr *prhost.Info) Event {
 // generation gen. Files git does not track are changes of the working tree
 // only.
 func LoadSides(gen int, root, base, right string, pr *prhost.Info) Event {
-	m := ChangesLoadedMsg{
-		gen:      gen,
-		base:     base,
-		right:    right,
-		head:     "",
-		rev:      "",
-		pr:       nil,
-		files:    nil,
-		stale:    nil,
-		staleAll: false,
-		drift: HeadDrift{Ref: "", PR: false, Sync: prhost.Sync{
-			Known:      false,
-			Ahead:      0,
-			Behind:     0,
-			NotFetched: false,
-		}},
-		err: nil,
-	}
-	m.rev = emptyTree
+	rev := emptyTree
 	if out, err := trust.Run(root, nil, "git", "rev-parse", "--verify", "-q", "HEAD"); err == nil {
-		m.rev = strings.TrimSpace(string(out))
+		rev = strings.TrimSpace(string(out))
 	}
-	m.head = m.rev
+	headRev := rev
+	var shownPR *prhost.Info
+	var stale map[string]bool
+	staleAll := false
+	drift := HeadDrift{Ref: "", PR: false, Sync: prhost.Sync{Known: false, Ahead: 0, Behind: 0, NotFetched: false}}
+	// msgOf is what was found so far, with err when the listing stopped
+	msgOf := func(files []*diff.File, err error) ChangesLoadedMsg {
+		return ChangesLoadedMsg{
+			gen:      gen,
+			base:     base,
+			right:    right,
+			head:     headRev,
+			rev:      rev,
+			pr:       shownPR,
+			files:    files,
+			stale:    stale,
+			staleAll: staleAll,
+			drift:    drift,
+			err:      err,
+		}
+	}
 	head := right == RightHead
 	if head && base != BasePR {
-		m.err = msg.Err("gd.nopr") // HEAD <- HEAD is no pair
-		return m
+		return msgOf(nil, msg.Err("gd.nopr")) // HEAD <- HEAD is no pair
 	}
 	if base == BasePR {
 		if pr == nil {
-			m.err = msg.Err("gd.nopr")
-			return m
+			return msgOf(nil, msg.Err("gd.nopr"))
 		}
 		ref := "origin/" + pr.BaseRefName
 		if _, err := trust.Run(root, nil, "git", "rev-parse", "--verify", "-q", ref); err != nil {
@@ -312,37 +312,35 @@ func LoadSides(gen int, root, base, right string, pr *prhost.Info) Event {
 		}
 		mb, err := trust.Run(root, nil, "git", "merge-base", ref, "HEAD")
 		if err != nil {
-			m.err = err
-			return m
+			return msgOf(nil, err)
 		}
-		m.pr, m.rev = pr, strings.TrimSpace(string(mb))
+		shownPR, rev = pr, strings.TrimSpace(string(mb))
 	}
-	args := []string{"diff", m.rev}
+	args := []string{"diff", rev}
 	if head {
-		args = append(args, m.head)
+		args = append(args, headRev)
 	}
 	out, err := trust.Run(root, nil, "git", append(args, "--no-color", "--no-ext-diff", "-M")...)
 	if err != nil {
-		m.err = err
-		return m
+		return msgOf(nil, err)
 	}
 	files := diff.Parse(string(out))
 	topDir, _ := gitTop(root)
 	if base == BasePR {
 		// the files whose right side differs from the pull request's head commit
-		m.stale = map[string]bool{}
+		stale = map[string]bool{}
 		args := []string{"diff", "--name-only", "--no-renames", "-z", pr.HeadRefOid}
 		if head {
-			args = append(args, m.head)
+			args = append(args, headRev)
 		}
 		if names, err := trust.Run(root, nil, "git", args...); err == nil {
 			for p := range strings.SplitSeq(string(names), "\x00") {
 				if p != "" {
-					m.stale[p] = true
+					stale[p] = true
 				}
 			}
 		} else {
-			m.staleAll = true // the head commit is not here (yet)
+			staleAll = true // the head commit is not here (yet)
 		}
 	}
 	if !head {
@@ -353,18 +351,17 @@ func LoadSides(gen int, root, base, right string, pr *prhost.Info) Event {
 				}
 				if f := untrackedFile(filepath.Join(topDir, p), p); f != nil {
 					files = append(files, f)
-					if m.stale != nil {
-						m.stale[p] = true
+					if stale != nil {
+						stale[p] = true
 					}
 				}
 			}
 		}
 	}
 	if base == BaseHead || head {
-		m.drift = headDriftOf(root, m.pr)
+		drift = headDriftOf(root, shownPR)
 	}
-	m.files = files
-	return m
+	return msgOf(files, nil)
 }
 
 // ApplyChanges shows the changed files of m, unless the diff mode moved on
@@ -439,7 +436,10 @@ func changeTree(files []*diff.File) ([]*diff.File, []changeRow) {
 		dirs  map[string]*node
 		files []*diff.File
 	}
-	newNode := func() *node { return &node{dirs: map[string]*node{}, files: nil} }
+	newNode := func() *node {
+		node2 := node{dirs: map[string]*node{}, files: nil}
+		return &node2
+	}
 	root := newNode()
 	for _, f := range files {
 		n := root
@@ -845,11 +845,12 @@ func (a *Core) HandlePRFound(m PrFoundMsg) []Effect {
 		return nil
 	}
 	if rv := a.Gd.Rv; len(rv.Pending) > 0 && rv.num != pr.Number {
-		a.Confirm = &YesNo{
+		yesNo := YesNo{
 			Prompt: msg.T("gd.discardcomments", rv.num, len(rv.Pending), pr.Number),
 			yes:    proceed,
 			no:     func() []Effect { a.Info("gd.cancelopen", pr.Number); return nil },
 		}
+		a.Confirm = &yesNo
 		return nil
 	}
 	return proceed()
@@ -880,11 +881,12 @@ func (a *Core) switchToPR(pr *prhost.Info, right string) []Effect {
 	if strings.TrimSpace(string(out)) == "" {
 		return a.CheckoutPR(pr, false, right)
 	}
-	a.Confirm = &YesNo{
+	yesNo := YesNo{
 		Prompt: msg.T("gd.askstash"),
 		yes:    func() []Effect { return a.CheckoutPR(pr, true, right) },
 		no:     func() []Effect { a.Info("gd.cancelswitch", pr.Number); return nil },
 	}
+	a.Confirm = &yesNo
 	return nil
 }
 
@@ -1055,10 +1057,11 @@ func (a *Core) gitDiffCommand(arg string) []Effect {
 	case "on", "head":
 		return a.diffWithHead()
 	case "pr", "pr-head":
-		s := Sides{Left: BasePR, Right: RightWork}
+		right := RightWork
 		if f[0] == "pr-head" {
-			s.Right = RightHead
+			right = RightHead
 		}
+		s := Sides{Left: BasePR, Right: right}
 		if a.Gd.On && a.Sides() == s {
 			return a.ReloadChanges()
 		}
@@ -1355,7 +1358,7 @@ func (a *Core) diffBuilt(dv *DiffView, t *Tab) bool {
 // newDiffView is the diff view of the changed file f against the compared
 // revision, not built yet.
 func (a *Core) newDiffView(f *diff.File) *DiffView {
-	dv := &DiffView{
+	diffView := DiffView{
 		rev:      a.Gd.rev,
 		Single:   a.DiffSingle(f),
 		path:     "",
@@ -1377,6 +1380,7 @@ func (a *Core) newDiffView(f *diff.File) *DiffView {
 		sub:      0,
 		subRow:   0,
 	}
+	dv := &diffView
 	dv.path = f.OldPath
 	if dv.path == "" {
 		dv.path = f.Path()
@@ -1717,7 +1721,8 @@ func (a *Core) BuildDiffPanes(t *Tab, dv *DiffView, g DiffGeom, o PaneOpts) []sc
 	two := dv.split && !dv.Single
 	start := dv.Start(b.ScrollRow)
 	info := func(side screen.DiffSide) *screen.DiffInfo {
-		return &screen.DiffInfo{Side: side, Top: start, Rows: len(dv.Rows), Hunks: dv.Hunks}
+		diffInfo := screen.DiffInfo{Side: side, Top: start, Rows: len(dv.Rows), Hunks: dv.Hunks}
+		return &diffInfo
 	}
 
 	right := textPaneHead(t, g.RightW, g.H, o)
@@ -1740,45 +1745,11 @@ func (a *Core) BuildDiffPanes(t *Tab, dv *DiffView, g DiffGeom, o PaneOpts) []sc
 	right.Title.Note = a.reviewNote(t)
 	right.Title.NoteWarn = a.PrShown() && a.IsStale(a.RepoPath(b.Path))
 	right.Diff = info(screen.SideUnified)
-	var left screen.Pane
 	if two {
 		right.Diff.Side = screen.SideNew
-		left = screen.Pane{
-			ID: basePaneID(b.Path), Kind: screen.KindDiff,
-			Title: screen.Title{
-				Text:     dv.path,
-				ReadOnly: true,
-				Dirty:    false,
-				Peer:     "",
-				Copy:     false,
-				Copied:   false,
-				Added:    0,
-				Deleted:  0,
-				Note:     msg.Msg{Key: "", Args: nil},
-				NoteWarn: false,
-			},
-			Viewport: screen.Viewport{
-				Rows:  g.H,
-				Cols:  max(0, g.LeftW-GutterWidthFor(len(dv.old))),
-				Left:  b.ScrollCol,
-				Total: len(dv.old),
-				Top:   0,
-			},
-			Diff:       info(screen.SideOld),
-			Lines:      nil,
-			CurLine:    0,
-			Cursors:    nil,
-			Selections: nil,
-			Image:      nil,
-			Caption:    msg.Msg{Key: "", Args: nil},
-			Preview:    nil,
-			Dim:        false,
-		}
-		if lt := dv.Left; lt != nil { // the cursor and selection of the left side
-			lp := textPaneHead(lt, g.LeftW, g.H, a.EditorOpts(lt, false).PaneOpts)
-			left.CurLine, left.Cursors, left.Selections = lp.CurLine, lp.Cursors, lp.Selections
-		}
 	}
+	var leftLines []screen.Line
+	leftTop := 0
 
 	colors := t.Hl.Colors(b)
 	unit := guideUnit(b, o)
@@ -1787,7 +1758,7 @@ func (a *Core) BuildDiffPanes(t *Tab, dv *DiffView, g DiffGeom, o PaneOpts) []sc
 	for i := 0; i < g.H && start+i < len(dv.Rows); i++ {
 		r := dv.Rows[start+i]
 		if topOld && r.old >= 0 {
-			left.Viewport.Top, topOld = r.old, false
+			leftTop, topOld = r.old, false
 		}
 		switch {
 		case r.note:
@@ -1795,10 +1766,12 @@ func (a *Core) BuildDiffPanes(t *Tab, dv *DiffView, g DiffGeom, o PaneOpts) []sc
 		case r.New >= 0:
 			ln := textLine(b, colors, r.New, o, unit)
 			if r.changed {
-				m := screen.Mark{Kind: hunkMark(r.hunk), Style: screen.StyleDiffAddSign}
-				if m.Kind == screen.MarkModified {
-					m.Style = screen.StyleDiffModSign
+				kind := hunkMark(r.hunk)
+				style := screen.StyleDiffAddSign
+				if kind == screen.MarkModified {
+					style = screen.StyleDiffModSign
 				}
+				m := screen.Mark{Kind: kind, Style: style}
 				ln.Marks = append(ln.Marks, m)
 				ln.Words = ColsOf(dv.newSpans[r.New])
 			}
@@ -1825,9 +1798,9 @@ func (a *Core) BuildDiffPanes(t *Tab, dv *DiffView, g DiffGeom, o PaneOpts) []sc
 		}
 		if two {
 			if r.old >= 0 {
-				left.Lines = append(left.Lines, dv.oldLine(r, o, unit))
+				leftLines = append(leftLines, dv.oldLine(r, o, unit))
 			} else {
-				left.Lines = append(left.Lines, screen.Line{
+				leftLines = append(leftLines, screen.Line{
 					No:     -1,
 					Blank:  true,
 					Spans:  nil,
@@ -1848,19 +1821,63 @@ func (a *Core) BuildDiffPanes(t *Tab, dv *DiffView, g DiffGeom, o PaneOpts) []sc
 	}
 	// HEAD has drifted from its remote: the lines that come from HEAD are drawn gray
 	dl, dr, _ := a.DriftSides()
-	right.Dim, left.Dim = dr, dl && two
+	right.Dim = dr
 	for i := range right.Lines {
 		if ln := &right.Lines[i]; !ln.Blank {
 			ln.Dim = dr || (dl && !two && ln.HasMark(screen.MarkDeleted))
 		}
 	}
 	if two {
-		for i := range left.Lines {
-			left.Lines[i].Dim = dl && !left.Lines[i].Blank
+		for i := range leftLines {
+			leftLines[i].Dim = dl && !leftLines[i].Blank
 		}
-		return []screen.Pane{left, right}
+		return []screen.Pane{a.diffLeftPane(t, dv, g, info(screen.SideOld), leftLines, leftTop, dl), right}
 	}
 	return []screen.Pane{right}
+}
+
+// diffLeftPane is the base side of the split diff view of t: lines from the
+// row of the base at top, gray when dim.
+func (a *Core) diffLeftPane(t *Tab, dv *DiffView, g DiffGeom, info *screen.DiffInfo, lines []screen.Line, top int, dim bool) screen.Pane {
+	b := t.Buf
+	var curLine int
+	var cursors []screen.Pos
+	var selections []screen.Range
+	if lt := dv.Left; lt != nil { // the cursor and selection of the left side
+		lp := textPaneHead(lt, g.LeftW, g.H, a.EditorOpts(lt, false).PaneOpts)
+		curLine, cursors, selections = lp.CurLine, lp.Cursors, lp.Selections
+	}
+	return screen.Pane{
+		ID: basePaneID(b.Path), Kind: screen.KindDiff,
+		Title: screen.Title{
+			Text:     dv.path,
+			ReadOnly: true,
+			Dirty:    false,
+			Peer:     "",
+			Copy:     false,
+			Copied:   false,
+			Added:    0,
+			Deleted:  0,
+			Note:     msg.Msg{Key: "", Args: nil},
+			NoteWarn: false,
+		},
+		Viewport: screen.Viewport{
+			Rows:  g.H,
+			Cols:  max(0, g.LeftW-GutterWidthFor(len(dv.old))),
+			Left:  b.ScrollCol,
+			Total: len(dv.old),
+			Top:   top,
+		},
+		Diff:       info,
+		Lines:      lines,
+		CurLine:    curLine,
+		Cursors:    cursors,
+		Selections: selections,
+		Image:      nil,
+		Caption:    msg.Msg{Key: "", Args: nil},
+		Preview:    nil,
+		Dim:        dim,
+	}
 }
 
 // oldLine is the line of the base that row r shows: sourceLine, as a line
@@ -1957,7 +1974,7 @@ func listPRs(root, right string) []Effect {
 
 // untrackedFile returns the diff of an untracked file: every line added.
 func untrackedFile(abs, rel string) *diff.File {
-	f := &diff.File{
+	file := diff.File{
 		NewPath: rel,
 		Status:  "added",
 		OldPath: "",
@@ -1965,6 +1982,7 @@ func untrackedFile(abs, rel string) *diff.File {
 		Added:   0,
 		Deleted: 0,
 	}
+	f := &file
 	// a symlink is not followed: git keeps the path it points to as its content
 	st, err := os.Lstat(abs)
 	if err != nil || st.IsDir() {
@@ -2000,16 +2018,16 @@ func untrackedFile(abs, rel string) *diff.File {
 	}
 	text := strings.TrimSuffix(string(data), "\n")
 	lines := strings.Split(text, "\n")
-	h := diff.Hunk{Header: fmt.Sprintf("@@ -0,0 +1,%d @@", len(lines)), Lines: nil}
+	var added []diff.Line
 	for i, l := range lines {
-		h.Lines = append(h.Lines, diff.Line{
+		added = append(added, diff.Line{
 			Kind:  diff.Add,
 			Text:  l,
 			NewNo: i + 1,
 			OldNo: 0,
 		})
 	}
-	f.Hunks = []diff.Hunk{h}
+	f.Hunks = []diff.Hunk{{Header: fmt.Sprintf("@@ -0,0 +1,%d @@", len(lines)), Lines: added}}
 	f.Added = len(lines)
 	return f
 }

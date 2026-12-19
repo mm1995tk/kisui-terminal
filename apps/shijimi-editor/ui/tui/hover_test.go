@@ -171,7 +171,8 @@ func TestHoverOverlay(t *testing.T) {
 		long += fmt.Sprintf("line %d\n", i)
 	}
 	a.core.Hover.Text = long
-	a.core.Hover.At = &core.Pos{Row: 1, Col: 3}
+	pos := core.Pos{Row: 1, Col: 3}
+	a.core.Hover.At = &pos
 	ov := a.hoverOverlay(l)
 	if ov.Kind != screen.OverlayHover || ov.Pane != a.core.CurText().Path() || ov.At == nil || *ov.At != (screen.Pos{Line: 1, Col: 3}) {
 		t.Fatalf("overlay = %+v", ov)
@@ -192,7 +193,8 @@ func TestHoverOverlay(t *testing.T) {
 // while it is open, and drawing must not fall off the end.
 func TestHoverAnchorSurvivesShrinkingFile(t *testing.T) {
 	a := newTestApp(t, "a\nb\nc\nd\nlast line\n")
-	a.core.Hover.Text, a.core.Hover.At = "text", &core.Pos{Row: 4, Col: 6}
+	pos := core.Pos{Row: 4, Col: 6}
+	a.core.Hover.Text, a.core.Hover.At = "text", &pos
 	b := a.core.CurText().Buf
 	b.Lines, b.Cur = b.Lines[:1], core.Pos{Row: 0, Col: 0}
 	_ = a.render()

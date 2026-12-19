@@ -81,7 +81,7 @@ func TestHeadDriftGraysTheHeadSide(t *testing.T) {
 func TestHeadDriftGraysTheRightWhenHeadIsOnTheRight(t *testing.T) {
 	a := driftDiffApp(t)
 	a.core.Gd.Base, a.core.Gd.Right = core.BasePR, core.RightHead
-	a.core.Gd.Pr = &core.PrInfo{
+	info := core.PrInfo{
 		Number:      7,
 		BaseRefName: "main",
 		HeadRefName: "elsewhere",
@@ -96,6 +96,7 @@ func TestHeadDriftGraysTheRightWhenHeadIsOnTheRight(t *testing.T) {
 		}{Login: ""},
 		Host: "",
 	}
+	a.core.Gd.Pr = &info
 	gitIn(t, a.core.Root, "branch", "-f", "main", "HEAD~1")
 	reloadSides(a)
 	a.core.Gd.Split = true

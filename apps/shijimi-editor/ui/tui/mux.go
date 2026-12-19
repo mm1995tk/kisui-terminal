@@ -71,7 +71,8 @@ func (m *muxPane) makeBackend(kind string) muxBackend {
 	}
 	switch kind {
 	case "herdr":
-		return &herdrBackend{call: nil}
+		herdrBackend2 := herdrBackend{call: nil}
+		return &herdrBackend2
 	case "tmux":
 		return newTmuxBackend()
 	case "zellij":

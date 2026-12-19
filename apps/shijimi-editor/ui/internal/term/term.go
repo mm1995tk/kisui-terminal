@@ -52,11 +52,13 @@ func Start(o Options) (*Session, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Session{ptmx: ptmx, cmd: cmd}, nil
+	session := Session{ptmx: ptmx, cmd: cmd}
+	return &session, nil
 }
 
 func winsize(cols, rows int) *pty.Winsize {
-	return &pty.Winsize{Rows: uint16(max(1, rows)), Cols: uint16(max(1, cols))}
+	winsize := pty.Winsize{Rows: uint16(max(1, rows)), Cols: uint16(max(1, cols))}
+	return &winsize
 }
 
 // Write sends bytes to the shell as if they were typed. A Session is an

@@ -86,45 +86,13 @@ func guideUnit(b *buffer.Buffer, o PaneOpts) int {
 // the cursors and selections of the buffer of t.
 func textPaneHead(t *Tab, w, h int, o PaneOpts) screen.Pane {
 	b := t.Buf
-	p := screen.Pane{
-		ID:   t.Path(),
-		Kind: screen.KindText,
-		Title: screen.Title{
-			Text:     t.Title(),
-			Dirty:    t.dirty(),
-			ReadOnly: false,
-			Peer:     "",
-			Copy:     false,
-			Copied:   false,
-			Added:    0,
-			Deleted:  0,
-			Note:     msg.Msg{Key: "", Args: nil},
-			NoteWarn: false,
-		},
-		Viewport: screen.Viewport{
-			Top: b.ScrollRow, Rows: h, Cols: max(0, w-GutterWidth(b)),
-			Left: b.ScrollCol, Total: len(b.Lines),
-		},
-		CurLine:    b.Cur.Row,
-		Lines:      nil,
-		Cursors:    nil,
-		Selections: nil,
-		Image:      nil,
-		Caption:    msg.Msg{Key: "", Args: nil},
-		Diff:       nil,
-		Preview:    nil,
-		Dim:        false,
-	}
-	if o.title != nil {
-		p.Title = *o.title
-	}
-
 	// Cursors[0] is the main one; Selections is parallel to Cursors.
-	p.Cursors = append(p.Cursors, ToScreenPos(o.cursorAt))
+	cursors := []screen.Pos{ToScreenPos(o.cursorAt)}
+	var selections []screen.Range
 	if s, e, ok := b.Selection(); ok {
-		p.Selections = append(p.Selections, screen.Range{Start: ToScreenPos(s), End: ToScreenPos(e)})
+		selections = append(selections, screen.Range{Start: ToScreenPos(s), End: ToScreenPos(e)})
 	} else {
-		p.Selections = append(p.Selections, screen.Range{Start: p.Cursors[0], End: p.Cursors[0]})
+		selections = append(selections, screen.Range{Start: cursors[0], End: cursors[0]})
 	}
 	for _, x := range o.extras {
 		sp := ToScreenPos(x.cursor)
@@ -132,11 +100,42 @@ func textPaneHead(t *Tab, w, h int, o PaneOpts) screen.Pane {
 		if s := x.sel; s[0] != s[1] {
 			r = screen.Range{Start: ToScreenPos(s[0]), End: ToScreenPos(s[1])}
 		}
-		p.Cursors = append(p.Cursors, sp)
-		p.Selections = append(p.Selections, r)
+		cursors = append(cursors, sp)
+		selections = append(selections, r)
 	}
-
-	return p
+	title := screen.Title{
+		Text:     t.Title(),
+		Dirty:    t.dirty(),
+		ReadOnly: false,
+		Peer:     "",
+		Copy:     false,
+		Copied:   false,
+		Added:    0,
+		Deleted:  0,
+		Note:     msg.Msg{Key: "", Args: nil},
+		NoteWarn: false,
+	}
+	if o.title != nil {
+		title = *o.title
+	}
+	return screen.Pane{
+		ID:    t.Path(),
+		Kind:  screen.KindText,
+		Title: title,
+		Viewport: screen.Viewport{
+			Top: b.ScrollRow, Rows: h, Cols: max(0, w-GutterWidth(b)),
+			Left: b.ScrollCol, Total: len(b.Lines),
+		},
+		CurLine:    b.Cur.Row,
+		Lines:      nil,
+		Cursors:    cursors,
+		Selections: selections,
+		Image:      nil,
+		Caption:    msg.Msg{Key: "", Args: nil},
+		Diff:       nil,
+		Preview:    nil,
+		Dim:        false,
+	}
 }
 
 // textLine is the line row of b with its colors (the highlighter's, may be
@@ -164,15 +163,21 @@ func textLine(b *buffer.Buffer, colors [][]string, row int, o PaneOpts, unit int
 // when o asks for them. Every line of source in an editor pane is made by it:
 // a line of a tab, and either side of a diff.
 func sourceLine(n int, line func(int) []rune, lc []string, row int, o PaneOpts, unit int) screen.Line {
-	ln := screen.Line{
+	indent := 0
+	var guides []int
+	if o.IndentGuides {
+		indent = guideWidthOf(n, line, row)
+		guides = guideCols(indent, unit)
+	}
+	return screen.Line{
 		No:     row,
 		Spans:  spansOf(line(row), lc),
 		Marks:  nil,
 		Diag:   nil,
-		Guides: nil,
+		Guides: guides,
 		Blank:  false,
 		Words:  nil,
-		Indent: 0,
+		Indent: indent,
 		Band:   "",
 		Dim:    false,
 		Rule:   false,
@@ -180,11 +185,6 @@ func sourceLine(n int, line func(int) []rune, lc []string, row int, o PaneOpts, 
 		Note:   "",
 		Head:   nil,
 	}
-	if o.IndentGuides {
-		ln.Indent = guideWidthOf(n, line, row)
-		ln.Guides = guideCols(ln.Indent, unit)
-	}
-	return ln
 }
 
 // ToScreenPos is p as a screen.Pos.

@@ -61,21 +61,23 @@ func TestLSPServerEventAsksForTheNext(t *testing.T) {
 func TestStaleSignatureReplyIsDropped(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
 	a.sig.seq = 5
+	signatureHelp := lsp.SignatureHelp{Label: "f()", ParamStart: 0, ParamEnd: 0}
 	a.HandleEvent(signatureMsg{
 		tab:    a.CurText(),
 		seq:    4,
 		manual: true,
-		help:   &lsp.SignatureHelp{Label: "f()", ParamStart: 0, ParamEnd: 0},
+		help:   &signatureHelp,
 		pos:    buffer.Pos{Row: 0, Col: 0},
 	})
 	if a.sig.popup != nil {
 		t.Fatal("stale reply opened the popup")
 	}
+	signatureHelp2 := lsp.SignatureHelp{Label: "f()", ParamStart: 0, ParamEnd: 0}
 	a.HandleEvent(signatureMsg{
 		tab:    a.CurText(),
 		seq:    5,
 		manual: true,
-		help:   &lsp.SignatureHelp{Label: "f()", ParamStart: 0, ParamEnd: 0},
+		help:   &signatureHelp2,
 		pos:    buffer.Pos{Row: 0, Col: 0},
 	})
 	if a.sig.popup == nil {

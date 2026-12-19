@@ -309,7 +309,8 @@ func (a *Core) runBinding(bd binding, b *buffer.Buffer, ext bool, count int, had
 		return a.ExecCommand(bd.ex)
 	}
 	cmd := helixCommands[bd.name]
-	c := &helixCtx{b: b, ext: ext, count: count, hadCount: hadCount}
+	helixCtx2 := helixCtx{b: b, ext: ext, count: count, hadCount: hadCount}
+	c := &helixCtx2
 	var out []Effect
 	if cmd.multi && b.HasExtra() {
 		b.ForEachCursor(func() { out = cmd.run(a, c) })
@@ -317,12 +318,13 @@ func (a *Core) runBinding(bd binding, b *buffer.Buffer, ext bool, count int, had
 		out = cmd.run(a, c)
 	}
 	if insertCommands[bd.name] && a.Helix.Mode == ModeInsert && !a.Helix.dot.replaying {
-		a.Helix.dot.rec = &insertRecord{
+		insertRecord2 := insertRecord{
 			bd:       bd,
 			count:    count,
 			hadCount: hadCount,
 			steps:    nil,
 		}
+		a.Helix.dot.rec = &insertRecord2
 	}
 	return out
 }

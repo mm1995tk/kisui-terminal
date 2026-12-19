@@ -174,7 +174,7 @@ func TestSpaceVMenu(t *testing.T) {
 
 func TestApplySuggestion(t *testing.T) {
 	a, file := prApp(t)
-	th := &core.PrThread{
+	thread := core.PrThread{
 		ID:       "T",
 		Path:     "a.txt",
 		Lines:    core.PrLineRange(core.PrHead, 10, 11),
@@ -184,13 +184,15 @@ func TestApplySuggestion(t *testing.T) {
 		Outdated: false,
 		Pending:  false,
 	}
+	th := &thread
 	a.core.Gd.Rv.Threads = []*core.PrThread{th}
-	a.core.Card = &core.PrCard{
+	prCard := core.PrCard{
 		Thread:    th,
 		Path:      "a.txt",
 		ByPointer: false,
 		At:        nil,
 	}
+	a.core.Card = &prCard
 	if !strings.Contains(ansi.Strip(a.render()), "s apply suggestion") {
 		t.Error("hint lacks s")
 	}
@@ -204,12 +206,13 @@ func TestApplySuggestion(t *testing.T) {
 	}
 	// the file now differs from the pull request: no more suggestions
 	a.core.ApplyChanges(core.LoadChanges(a.core.Gd.Gen, a.core.Root, core.BasePR, a.core.Gd.Pr).(core.ChangesLoadedMsg))
-	a.core.Card = &core.PrCard{
+	prCard2 := core.PrCard{
 		Thread:    th,
 		Path:      "a.txt",
 		ByPointer: false,
 		At:        nil,
 	}
+	a.core.Card = &prCard2
 	a.core.HandleKey(textKey("s"))
 	if !a.core.Status.Err {
 		t.Error("suggestion applied to a stale file")
@@ -218,7 +221,7 @@ func TestApplySuggestion(t *testing.T) {
 
 func TestMarkerClickOpensCard(t *testing.T) {
 	a, _ := prApp(t)
-	th := &core.PrThread{
+	thread := core.PrThread{
 		ID:       "T",
 		Path:     "a.txt",
 		Lines:    core.PrLineRange(core.PrHead, 0, 10),
@@ -228,6 +231,7 @@ func TestMarkerClickOpensCard(t *testing.T) {
 		Outdated: false,
 		Pending:  false,
 	}
+	th := &thread
 	a.core.Gd.Rv.Threads = []*core.PrThread{th}
 	a.render()
 	l := a.layout()
@@ -267,7 +271,7 @@ func TestMarkerClickOpensCard(t *testing.T) {
 
 func TestSwitchToPR(t *testing.T) {
 	a, _ := gitDiffApp(t) // a.txt is modified and not committed
-	pr := &core.PrInfo{
+	info := core.PrInfo{
 		Number:      9,
 		HeadRefName: "other",
 		BaseRefName: "main",
@@ -282,6 +286,7 @@ func TestSwitchToPR(t *testing.T) {
 		}{Login: ""},
 		Host: "",
 	}
+	pr := &info
 	if cmd := a.core.HandlePRFound(core.PrFoundMsg{
 		Seq:     a.core.Gd.PrSeq,
 		Num:     9,
@@ -492,7 +497,7 @@ func markerCell(a *App, row int) (x, y int) {
 func TestPointerCardTakesNoKeys(t *testing.T) {
 	a, _ := prApp(t)
 	a.core.Cfg.Editor.MouseHover = true
-	th := &core.PrThread{
+	thread := core.PrThread{
 		ID:       "T",
 		Path:     "a.txt",
 		Lines:    core.PrLineRange(core.PrHead, 0, 10),
@@ -502,6 +507,7 @@ func TestPointerCardTakesNoKeys(t *testing.T) {
 		Outdated: false,
 		Pending:  false,
 	}
+	th := &thread
 	a.core.Gd.Rv.Threads = []*core.PrThread{th}
 	x, y := markerCell(a, 9)
 	a.HandleMouse(a.locate(x, y, input.Mouse{
@@ -595,7 +601,7 @@ func TestPendingCommentsSurviveHeadBase(t *testing.T) {
 		t.Fatal("Space g h then Space g p lost the comment")
 	}
 	// another pull request asks first
-	other := &core.PrInfo{
+	info := core.PrInfo{
 		Number:      8,
 		HeadRefName: "feature",
 		BaseRefName: "main",
@@ -610,6 +616,7 @@ func TestPendingCommentsSurviveHeadBase(t *testing.T) {
 		}{Login: ""},
 		Host: "",
 	}
+	other := &info
 	a.core.HandlePRFound(core.PrFoundMsg{
 		Seq:     a.core.Gd.PrSeq,
 		Num:     8,
@@ -697,7 +704,7 @@ func TestComposerOverlay(t *testing.T) {
 
 func TestCheckoutPRStashes(t *testing.T) {
 	a, _ := gitDiffApp(t)
-	pr := &core.PrInfo{
+	info := core.PrInfo{
 		Number:      9,
 		HeadRefName: "other",
 		BaseRefName: "main",
@@ -712,6 +719,7 @@ func TestCheckoutPRStashes(t *testing.T) {
 		}{Login: ""},
 		Host: "",
 	}
+	pr := &info
 	msg := cmdOf(a, a.core.CheckoutPR(pr, true, core.RightWork))().(core.PrCheckedOutMsg)
 	if msg.Err == nil {
 		t.Skip("gh pr checkout worked here; nothing to check")

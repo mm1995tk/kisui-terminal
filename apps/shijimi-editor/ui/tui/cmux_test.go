@@ -60,10 +60,12 @@ func cmuxApp(t *testing.T) (*App, *fakeCmux) {
 	t.Setenv("SHELL", "/bin/zsh")
 	a := newTestApp(t, "hello")
 	tuicfg.Of(a.core.Cfg).Experimental.Multiplexer = true
-	f := &fakeCmux{calls: nil, gone: false, fail: ""}
+	fakeCmux2 := fakeCmux{calls: nil, gone: false, fail: ""}
+	f := &fakeCmux2
 	a.mux.newBackend = func(kind string) muxBackend {
 		if kind == "cmux" {
-			return &cmuxBackend{editorPane: "S1", workspace: "W1", call: f.call}
+			cmuxBackend2 := cmuxBackend{editorPane: "S1", workspace: "W1", call: f.call}
+			return &cmuxBackend2
 		}
 		return nil
 	}
@@ -132,7 +134,8 @@ func TestCmuxCommands(t *testing.T) {
 		t.Fatalf("calls: %v", f.calls)
 	}
 	f.calls = nil
-	a.core.Ctx = &core.CtxPreview{Text: "ctx", Scroll: 0}
+	ctxPreview := core.CtxPreview{Text: "ctx", Scroll: 0}
+	a.core.Ctx = &ctxPreview
 	a.core.HandleContextKey(input.Key{
 		Code:        KeyEnter,
 		ShiftedCode: 0,
@@ -161,21 +164,24 @@ func TestCmuxSplitCommand(t *testing.T) {
 }
 
 func TestCmuxSplitFallsBackToRef(t *testing.T) {
-	b := &cmuxBackend{call: func(args ...string) ([]byte, error) { return []byte(`{"surface_ref":"surface:7"}`), nil }, editorPane: "", workspace: ""}
+	cmuxBackend2 := cmuxBackend{call: func(args ...string) ([]byte, error) { return []byte(`{"surface_ref":"surface:7"}`), nil }, editorPane: "", workspace: ""}
+	b := &cmuxBackend2
 	if id, err := b.split("/r", nil); err != nil || id != "surface:7" {
 		t.Fatalf("%q %v", id, err)
 	}
 }
 
 func TestCmuxBadReply(t *testing.T) {
-	b := &cmuxBackend{call: func(args ...string) ([]byte, error) { return []byte("OK\n"), nil }, editorPane: "", workspace: ""}
+	cmuxBackend2 := cmuxBackend{call: func(args ...string) ([]byte, error) { return []byte("OK\n"), nil }, editorPane: "", workspace: ""}
+	b := &cmuxBackend2
 	if _, err := b.split("/r", nil); err == nil {
 		t.Fatal("a reply without a surface id must fail")
 	}
 	if b.alive("S2") {
 		t.Fatal("an unreadable list has no live pane")
 	}
-	if err := (&cmuxBackend{editorPane: "", workspace: "", call: nil}).hide(); err == nil {
+	cmuxBackend3 := cmuxBackend{editorPane: "", workspace: "", call: nil}
+	if err := cmuxBackend3.hide(); err == nil {
 		t.Fatal("hide needs the editor's surface")
 	}
 }

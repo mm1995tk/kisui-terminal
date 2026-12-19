@@ -31,7 +31,10 @@ type Writer struct {
 }
 
 // NewWriter wraps f.
-func NewWriter(f File) *Writer { return &Writer{f: f, mu: sync.Mutex{}} }
+func NewWriter(f File) *Writer {
+	writer := Writer{f: f, mu: sync.Mutex{}}
+	return &writer
+}
 
 // Send writes p to the terminal as is, between frames. It is for sequences
 // that draw nothing, such as setting the clipboard (OSC 52).

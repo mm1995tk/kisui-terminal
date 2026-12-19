@@ -74,7 +74,8 @@ func (a *Core) showSignature(m signatureMsg) {
 		}
 		return
 	}
-	a.sig.popup = &SignaturePopup{tab: t, row: m.pos.Row, Help: m.help}
+	signaturePopup := SignaturePopup{tab: t, row: m.pos.Row, Help: m.help}
+	a.sig.popup = &signaturePopup
 }
 
 // signatureTyped keeps the popup in step with a typed rune: ")" closes it, a
@@ -102,7 +103,7 @@ func (s *SignaturePopup) Overlay() screen.Overlay {
 	if h := s.Help; h.ParamStart >= 0 && h.ParamEnd <= len(rs) && h.ParamStart < h.ParamEnd {
 		pre, hi, post = rs[:h.ParamStart], rs[h.ParamStart:h.ParamEnd], rs[h.ParamEnd:]
 	}
-	var ln screen.Line
+	var spans []screen.Span
 	for _, sp := range []screen.Span{{
 		Text:      string(pre),
 		Style:     "",
@@ -132,14 +133,36 @@ func (s *SignaturePopup) Overlay() screen.Overlay {
 		Link:      "",
 	}} {
 		if sp.Text != "" {
-			ln.Spans = append(ln.Spans, sp)
+			spans = append(spans, sp)
 		}
 	}
-	ov := screen.Overlay{
+	ln := screen.Line{
+		No:     0,
+		Spans:  spans,
+		Marks:  nil,
+		Diag:   nil,
+		Guides: nil,
+		Blank:  false,
+		Words:  nil,
+		Indent: 0,
+		Band:   "",
+		Dim:    false,
+		Rule:   false,
+		Point:  false,
+		Note:   "",
+		Head:   nil,
+	}
+	pane := ""
+	var at *screen.Pos
+	if s.tab != nil {
+		cur := ToScreenPos(s.tab.Buf.Cur)
+		pane, at = s.tab.Path(), &cur
+	}
+	return screen.Overlay{
 		Kind:      screen.OverlaySignature,
 		Lines:     []screen.Line{ln},
-		Pane:      "",
-		At:        nil,
+		Pane:      pane,
+		At:        at,
 		Title:     msg.Msg{Key: "", Args: nil},
 		Items:     nil,
 		Active:    0,
@@ -150,11 +173,6 @@ func (s *SignaturePopup) Overlay() screen.Overlay {
 		Images:    nil,
 		Compose:   nil,
 	}
-	if s.tab != nil {
-		at := ToScreenPos(s.tab.Buf.Cur)
-		ov.Pane, ov.At = s.tab.Path(), &at
-	}
-	return ov
 }
 
 // sigVisible reports whether the popup still belongs to the cursor's row.

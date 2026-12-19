@@ -26,12 +26,13 @@ func (a *Core) ChangesReport() (d *ctl.PrimaryDiff, loading bool) {
 		return nil, true
 	}
 	top := a.GitTopDir()
-	d = &ctl.PrimaryDiff{
+	primaryDiff := ctl.PrimaryDiff{
 		Files:    make([]ctl.DiffFile, 0, min(len(g.Files), maxDiffFiles)),
 		Selected: "",
 		Base:     "",
 		Right:    "",
 	}
+	d = &primaryDiff
 	pr := g.Base == BasePR
 	for _, f := range g.Files[:min(len(g.Files), maxDiffFiles)] {
 		d.Files = append(d.Files, ctl.DiffFile{

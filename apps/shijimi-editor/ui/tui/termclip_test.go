@@ -14,7 +14,7 @@ import (
 // addTermTab sets a terminal shell with no PTY behind it.
 func addTermTab(a *App) *termTab {
 	a.term.nextID++
-	tab := &termTab{
+	termTab2 := termTab{
 		id: a.term.nextID,
 		vt: vt.New(vt.Options{
 			Cols:       20,
@@ -47,6 +47,7 @@ func addTermTab(a *App) *termTab {
 			},
 		},
 	}
+	tab := &termTab2
 	a.term.sh = tab
 	return tab
 }

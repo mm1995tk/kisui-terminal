@@ -43,13 +43,14 @@ func TestOpenFileMedia(t *testing.T) {
 		}
 	}
 	c, f := newTestCore(t, dir, "", 80, 24)
-	mf := &mediaFront{
+	mediaFront2 := mediaFront{
 		testFront: f,
 		ok:        true,
 		kinds:     nil,
 		got:       nil,
 		err:       nil,
 	}
+	mf := &mediaFront2
 	c.SetPort(mf)
 	n := len(c.Tabs)
 	for kind, name := range files {

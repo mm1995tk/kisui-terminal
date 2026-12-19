@@ -63,7 +63,7 @@ type Tab struct {
 
 // NewImageTab is a tab that shows the image v.
 func NewImageTab(v *ImageView) *Tab {
-	return &Tab{
+	tab2 := Tab{
 		Kind:         TabImage,
 		Img:          v,
 		Buf:          nil,
@@ -92,11 +92,12 @@ func NewImageTab(v *ImageView) *Tab {
 			scanImages:  nil,
 		},
 	}
+	return &tab2
 }
 
 // NewTab is a text tab holding b.
 func NewTab(b *buffer.Buffer) *Tab {
-	return &Tab{
+	tab2 := Tab{
 		Kind:         TabText,
 		Buf:          b,
 		Hl:           NewHighlighter(b.Path),
@@ -125,6 +126,7 @@ func NewTab(b *buffer.Buffer) *Tab {
 			scanImages:  nil,
 		},
 	}
+	return &tab2
 }
 
 // Title is the name the tab bar shows for t.

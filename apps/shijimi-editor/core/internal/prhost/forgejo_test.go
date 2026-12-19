@@ -129,7 +129,7 @@ func TestRestrictedTea(t *testing.T) {
 			err:    nil,
 		}
 	})
-	if err := Checkout(root, &Info{
+	info := Info{
 		ID:          "7",
 		Number:      7,
 		Title:       "",
@@ -143,7 +143,8 @@ func TestRestrictedTea(t *testing.T) {
 			Login string "json:\"login\""
 		}{Login: ""},
 		Host: "",
-	}); !errors.Is(err, trust.ErrRestricted) {
+	}
+	if err := Checkout(root, &info); !errors.Is(err, trust.ErrRestricted) {
 		t.Errorf("the checkout in a folder that is not trusted: err = %v", err)
 	}
 	checkTea(t, "restricted checkout", calls, "GET repos/{owner}/{repo}/pulls/7")
@@ -320,9 +321,8 @@ func TestForgejoPullRequests(t *testing.T) {
 		Host:        Forgejo,
 		Author: struct {
 			Login string "json:\"login\""
-		}{Login: ""},
+		}{Login: "u"},
 	}
-	want.Author.Login = "u"
 	pr, err := h.viewPR(7)
 	if err != nil || *pr != want {
 		t.Errorf("pr = %+v, %v", pr, err)
@@ -706,7 +706,7 @@ func TestForgejoLoadReview(t *testing.T) {
 		}
 		return a
 	})
-	pr := &Info{
+	info := Info{
 		ID:          "7",
 		Number:      7,
 		HeadRefOid:  head,
@@ -721,6 +721,7 @@ func TestForgejoLoadReview(t *testing.T) {
 			Login string "json:\"login\""
 		}{Login: ""},
 	}
+	pr := &info
 	d, err := LoadReview(root, pr)
 	if err != nil {
 		t.Fatal(err)
@@ -784,7 +785,7 @@ func TestForgejoLoadReview(t *testing.T) {
 	if _, err := LoadReview(root, pr); err == nil || err.Error() != "Forgejo: boom" {
 		t.Errorf("err = %v", err)
 	}
-	if _, err := LoadReview(root, &Info{
+	info2 := Info{
 		ID:          "x",
 		Number:      0,
 		Host:        Forgejo,
@@ -798,7 +799,8 @@ func TestForgejoLoadReview(t *testing.T) {
 		Author: struct {
 			Login string "json:\"login\""
 		}{Login: ""},
-	}); err == nil || msg.Of(err).Key != "fj.badpr" {
+	}
+	if _, err := LoadReview(root, &info2); err == nil || msg.Of(err).Key != "fj.badpr" {
 		t.Errorf("a pull request without a number: err = %v", err)
 	}
 }
@@ -897,7 +899,7 @@ func TestForgejoThreadLines(t *testing.T) {
 		}
 		return a
 	})
-	pr := &Info{
+	info := Info{
 		ID:          "7",
 		Number:      7,
 		HeadRefOid:  head,
@@ -912,6 +914,7 @@ func TestForgejoThreadLines(t *testing.T) {
 			Login string "json:\"login\""
 		}{Login: ""},
 	}
+	pr := &info
 	want := []string{
 		"11:1:2:a.txt RIGHT 0-3 outdated=false",
 		"12:1:3:a.txt RIGHT 0-4 outdated=false",
@@ -1028,7 +1031,7 @@ func TestForgejoBaseLineAfterTheBaseMoved(t *testing.T) {
 			err:    nil,
 		}
 	})
-	pr := &Info{
+	info := Info{
 		ID:          "7",
 		Number:      7,
 		HeadRefOid:  head,
@@ -1043,6 +1046,7 @@ func TestForgejoBaseLineAfterTheBaseMoved(t *testing.T) {
 			Login string "json:\"login\""
 		}{Login: ""},
 	}
+	pr := &info
 	d, err := LoadReview(root, pr)
 	if err != nil {
 		t.Fatal(err)
@@ -1107,7 +1111,7 @@ func TestForgejoReviewCommitIsNoOption(t *testing.T) {
 				err:    nil,
 			}
 		})
-		pr := &Info{
+		info := Info{
 			ID:          "7",
 			Number:      7,
 			HeadRefOid:  head,
@@ -1122,6 +1126,7 @@ func TestForgejoReviewCommitIsNoOption(t *testing.T) {
 				Login string "json:\"login\""
 			}{Login: ""},
 		}
+		pr := &info
 		d, err := LoadReview(root, pr)
 		if err != nil {
 			t.Fatal(err)
@@ -1223,7 +1228,7 @@ func TestFollowInDiff(t *testing.T) {
 // A reply goes to the request Gitea has, and where that is missing, as a
 // comment on the review of the thread (Forgejo). Resolving is Gitea's only.
 func TestForgejoReplyAndResolve(t *testing.T) {
-	pr := &Info{
+	info := Info{
 		ID:          "7",
 		Number:      7,
 		HeadRefOid:  fjHeadSha,
@@ -1238,6 +1243,7 @@ func TestForgejoReplyAndResolve(t *testing.T) {
 			Login string "json:\"login\""
 		}{Login: ""},
 	}
+	pr := &info
 	h := forgejoHost{root: t.TempDir()}
 	missing := map[string]int{}
 	calls := fakeTea(t, func(method, endpoint, _ string) teaAnswer {
@@ -1328,7 +1334,7 @@ func TestForgejoReplyAndResolve(t *testing.T) {
 // not move and that no review of the user waits unsent. What a failed
 // request left is deleted.
 func TestForgejoSubmitReview(t *testing.T) {
-	pr := &Info{
+	info := Info{
 		ID:          "7",
 		Number:      7,
 		HeadRefOid:  fjHeadSha,
@@ -1343,6 +1349,7 @@ func TestForgejoSubmitReview(t *testing.T) {
 			Login string "json:\"login\""
 		}{Login: ""},
 	}
+	pr := &info
 	h := forgejoHost{root: t.TempDir()}
 	threads := []*Thread{
 		{
@@ -1655,7 +1662,7 @@ func TestForgejoCheckout(t *testing.T) {
 	h := forgejoHost{root: root}
 	branch := func() string { return glGit(t, root, "rev-parse", "--abbrev-ref", "HEAD") }
 	checkout := func(n int) error {
-		return h.checkoutPR(&Info{
+		info := Info{
 			ID:          fmt.Sprint(n),
 			Number:      n,
 			Title:       "",
@@ -1669,7 +1676,8 @@ func TestForgejoCheckout(t *testing.T) {
 				Login string "json:\"login\""
 			}{Login: ""},
 			Host: "",
-		})
+		}
+		return h.checkoutPR(&info)
 	}
 
 	// the branch of the repository, followed
@@ -1732,7 +1740,7 @@ func TestForgejoCheckout(t *testing.T) {
 	glGit(t, work, "commit", "-q", "--allow-empty", "-m", "again")
 	glGit(t, work, "push", "-q", "origin", "fork:refs/pull/8/head")
 	now := glGit(t, work, "rev-parse", "fork")
-	h.fetchPR(&Info{
+	info := Info{
 		Number:      8,
 		BaseRefName: "main",
 		ID:          "",
@@ -1746,7 +1754,8 @@ func TestForgejoCheckout(t *testing.T) {
 			Login string "json:\"login\""
 		}{Login: ""},
 		Host: "",
-	})
+	}
+	h.fetchPR(&info)
 	if got := glGit(t, root, "cat-file", "-t", now); got != "commit" {
 		t.Errorf("the head of the pull request after the fetch: %s", got)
 	}
@@ -1757,7 +1766,7 @@ func TestForgejoViewed(t *testing.T) {
 	prSettingsFor(t, nil, t.TempDir())
 	fakeTea(t, func(string, string, string) teaAnswer { return fjList(`[]`) })
 	root, _, head := fjRepoWithHistory(t)
-	pr := &Info{
+	info := Info{
 		ID:          "7",
 		Number:      7,
 		HeadRefOid:  head,
@@ -1772,6 +1781,7 @@ func TestForgejoViewed(t *testing.T) {
 			Login string "json:\"login\""
 		}{Login: ""},
 	}
+	pr := &info
 	if err := SetViewed(root, pr, "a.txt", true); err != nil {
 		t.Fatal(err)
 	}

@@ -70,7 +70,7 @@ func (s termSel) ordered() (termPos, termPos) {
 }
 
 func newTerminal(cwd string) *terminal {
-	return &terminal{
+	terminal2 := terminal{
 		cwd:    cwd,
 		ch:     make(chan tea.Msg, 64),
 		w:      80,
@@ -86,6 +86,7 @@ func newTerminal(cwd string) *terminal {
 			b:        termPos{row: 0, col: 0},
 		},
 	}
+	return &terminal2
 }
 
 func (t *terminal) cur() *termTab { return t.sh }
@@ -125,7 +126,7 @@ func (t *terminal) start() (tea.Cmd, error) {
 		return nil, err
 	}
 	t.nextID++
-	tab := &termTab{
+	termTab2 := termTab{
 		id: t.nextID, sess: sess, cols: cols, rows: rows,
 		vt: vt.New(vt.Options{
 			Cols:       cols,
@@ -155,6 +156,7 @@ func (t *terminal) start() (tea.Cmd, error) {
 			},
 		},
 	}
+	tab := &termTab2
 	t.sh = tab
 	go t.pump(tab)
 	return t.wait(), nil
@@ -589,6 +591,27 @@ func (t *terminal) paste(text string) (tea.Cmd, error) {
 	return tea.Batch(cmd, t.wait()), nil
 }
 
+// vtButtons is the button of the program's mouse event for each button of
+// the editor's; one not here (MouseOther) is not sent.
+var vtButtons = map[input.MouseButton]vt.MouseButton{
+	input.MouseNone:       vt.ButtonNone,
+	input.MouseLeft:       vt.ButtonLeft,
+	input.MouseMiddle:     vt.ButtonMiddle,
+	input.MouseRight:      vt.ButtonRight,
+	input.MouseWheelUp:    vt.WheelUp,
+	input.MouseWheelDown:  vt.WheelDown,
+	input.MouseWheelLeft:  vt.WheelLeft,
+	input.MouseWheelRight: vt.WheelRight,
+}
+
+// vtActions is the action of the program's mouse event for each of the
+// editor's.
+var vtActions = map[input.MouseAction]vt.MouseAction{
+	input.MousePress:   vt.MousePress,
+	input.MouseRelease: vt.MouseRelease,
+	input.MouseMotion:  vt.MouseMotion,
+}
+
 // mouse sends a mouse event at cell (x, y) of the terminal body to the
 // program. It reports whether anything was sent, which is false when the
 // program has not asked for mouse input.
@@ -597,41 +620,16 @@ func (t *terminal) mouse(msg input.Mouse, x, y int) bool {
 	if tab == nil {
 		return false
 	}
-	ev := vt.MouseEvent{
-		X: min(max(x, 0), tab.cols-1), Y: min(max(y, 0), tab.rows-1),
-		Shift: msg.Shift, Alt: msg.Alt, Ctrl: msg.Ctrl,
-		Button: 0,
-		Action: 0,
-	}
-	switch msg.Button {
-	case input.MouseNone:
-		ev.Button = vt.ButtonNone
-	case input.MouseLeft:
-		ev.Button = vt.ButtonLeft
-	case input.MouseMiddle:
-		ev.Button = vt.ButtonMiddle
-	case input.MouseRight:
-		ev.Button = vt.ButtonRight
-	case input.MouseWheelUp:
-		ev.Button = vt.WheelUp
-	case input.MouseWheelDown:
-		ev.Button = vt.WheelDown
-	case input.MouseWheelLeft:
-		ev.Button = vt.WheelLeft
-	case input.MouseWheelRight:
-		ev.Button = vt.WheelRight
-	case input.MouseOther:
+	button, ok := vtButtons[msg.Button]
+	if !ok {
 		return false
 	}
-	switch msg.Action {
-	case input.MousePress:
-		ev.Action = vt.MousePress
-	case input.MouseRelease:
-		ev.Action = vt.MouseRelease
-	case input.MouseMotion:
-		ev.Action = vt.MouseMotion
-	}
-	b := tab.vt.EncodeMouse(ev)
+	b := tab.vt.EncodeMouse(vt.MouseEvent{
+		X: min(max(x, 0), tab.cols-1), Y: min(max(y, 0), tab.rows-1),
+		Shift: msg.Shift, Alt: msg.Alt, Ctrl: msg.Ctrl,
+		Button: button,
+		Action: vtActions[msg.Action],
+	})
 	if len(b) == 0 {
 		return false
 	}

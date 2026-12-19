@@ -14,7 +14,10 @@ type Pool struct {
 }
 
 // NewPool makes an empty Pool.
-func NewPool() *Pool { return &Pool{docs: map[string]*Doc{}, mu: sync.Mutex{}} }
+func NewPool() *Pool {
+	pool := Pool{docs: map[string]*Doc{}, mu: sync.Mutex{}}
+	return &pool
+}
 
 // fileKey names the file path points at, so that two spellings of one file
 // (a symbolic link, a path with ".." in it) are one key. A file that is not

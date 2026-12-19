@@ -31,7 +31,7 @@ func TestReloadPRTakesTheNewHead(t *testing.T) {
 
 	a := newCoreAt(root, "")
 	defer a.Close()
-	pr := &prhost.Info{
+	info := prhost.Info{
 		Number:      7,
 		State:       "OPEN",
 		BaseRefName: "main",
@@ -46,6 +46,7 @@ func TestReloadPRTakesTheNewHead(t *testing.T) {
 		}{Login: ""},
 		Host: "",
 	}
+	pr := &info
 	settle(a, prFound(a, pr, false))
 	if s := a.Gd.Rv.Sync; !a.PrShown() || !s.Known || s.Behind != 0 || s.Ahead != 0 {
 		t.Fatalf("opened: shown=%v sync=%+v", a.PrShown(), s)

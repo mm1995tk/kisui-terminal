@@ -145,7 +145,7 @@ func TestDecodeSemanticTokens(t *testing.T) {
 }
 
 func TestSemanticTokensUnsupported(t *testing.T) {
-	c := &Client{
+	client := Client{
 		ready:              make(chan struct{}),
 		caps:               map[string]any{},
 		Name:               "",
@@ -162,6 +162,7 @@ func TestSemanticTokensUnsupported(t *testing.T) {
 		completionTriggers: "",
 		signatureTriggers:  "",
 	}
+	c := &client
 	close(c.ready)
 	got, err := c.SemanticTokens(context.Background(), "/x.go")
 	if got != nil || err != nil {
@@ -171,7 +172,7 @@ func TestSemanticTokensUnsupported(t *testing.T) {
 
 func TestSemanticTokensNoFull(t *testing.T) {
 	for _, p := range []map[string]any{{"range": true}, {"full": false}} {
-		c := &Client{
+		client := Client{
 			ready:              make(chan struct{}),
 			caps:               map[string]any{"semanticTokensProvider": p},
 			Name:               "",
@@ -188,6 +189,7 @@ func TestSemanticTokensNoFull(t *testing.T) {
 			completionTriggers: "",
 			signatureTriggers:  "",
 		}
+		c := &client
 		close(c.ready)
 		got, err := c.SemanticTokens(context.Background(), "/x.go")
 		if got != nil || err != nil {
@@ -218,7 +220,7 @@ func TestReadMessageChecksTheHeader(t *testing.T) {
 // A server that breaks the framing is stopped, so that a waiting request
 // returns instead of waiting for its answer forever.
 func TestBrokenFramingStopsTheServer(t *testing.T) {
-	s := &config.Server{
+	server := config.Server{
 		Name:          "broken",
 		Command:       "sh",
 		Args:          []string{"-c", `printf 'Content-Length: nope\r\n\r\n'; exec sleep 60`},
@@ -227,6 +229,7 @@ func TestBrokenFramingStopsTheServer(t *testing.T) {
 		Customized:    false,
 		CommandChosen: false,
 	}
+	s := &server
 	c, err := Start(s, t.TempDir(), make(chan Event, 16))
 	if err != nil {
 		t.Fatal(err)

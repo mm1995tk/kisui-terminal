@@ -59,7 +59,7 @@ type note struct {
 }
 
 func newFakeLSP(path map[string]string) *fakeLSP {
-	return &fakeLSP{
+	fakeLSP2 := fakeLSP{
 		path:     path,
 		versions: map[string]string{},
 		timeout:  5 * time.Second,
@@ -68,6 +68,7 @@ func newFakeLSP(path map[string]string) *fakeLSP {
 		mu:       sync.Mutex{},
 		servers:  nil,
 	}
+	return &fakeLSP2
 }
 
 // install makes a use f.
@@ -87,7 +88,8 @@ func (f *fakeLSP) lookPath(name string) (string, error) {
 func (f *fakeLSP) version(ctx context.Context, path string) (string, error) {
 	f.runs.Add(1)
 	if f.calls != nil {
-		c := &versionCall{path: path, reply: make(chan string, 1)}
+		versionCall2 := versionCall{path: path, reply: make(chan string, 1)}
+		c := &versionCall2
 		f.calls <- c
 		select {
 		case out := <-c.reply:
@@ -113,7 +115,7 @@ func (f *fakeLSP) start(s *config.Server, root string, events chan<- lsp.Event) 
 	if !found {
 		return nil, msg.Err("acp.notfound", s.Command)
 	}
-	srv := &fakeServer{
+	fakeServer2 := fakeServer{
 		name:    s.Name,
 		command: s.Command,
 		args:    s.Args,
@@ -121,6 +123,7 @@ func (f *fakeLSP) start(s *config.Server, root string, events chan<- lsp.Event) 
 		mu:      sync.Mutex{},
 		notes:   nil,
 	}
+	srv := &fakeServer2
 	f.mu.Lock()
 	f.servers = append(f.servers, srv)
 	f.mu.Unlock()
@@ -662,8 +665,9 @@ func TestTSGoTabsOpenedWhileResolving(t *testing.T) {
 		a.ExecCommand("lsp-restart")
 		// the search started before the restart answers: it is dropped
 		first.reply <- goVersion
+		resolved := lsp.Resolved{Server: tsgoServer, Gen: 0, Path: tscBin}
 		a.handleLSPEvent(lsp.Event{
-			Resolved:    &lsp.Resolved{Server: tsgoServer, Gen: 0, Path: tscBin},
+			Resolved:    &resolved,
 			Server:      "",
 			URI:         "",
 			Diagnostics: nil,

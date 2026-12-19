@@ -81,16 +81,18 @@ func tmuxApp(t *testing.T) (*App, *fakeTmux) {
 	t.Setenv("TMUX", "/tmp/tmux-1000/default,1,0")
 	a := newTestApp(t, "hello")
 	tuicfg.Of(a.core.Cfg).Experimental.Multiplexer = true
-	f := &fakeTmux{
+	fakeTmux2 := fakeTmux{
 		calls:  nil,
 		zoomed: false,
 		dead:   false,
 		gone:   false,
 		fail:   "",
 	}
+	f := &fakeTmux2
 	a.mux.newBackend = func(kind string) muxBackend {
 		if kind == "tmux" {
-			return &tmuxBackend{editorPane: "%1", call: f.call}
+			tmuxBackend2 := tmuxBackend{editorPane: "%1", call: f.call}
+			return &tmuxBackend2
 		}
 		return nil
 	}
@@ -150,14 +152,16 @@ func TestTmuxToggle(t *testing.T) {
 }
 
 func TestTmuxHideWhenAlreadyZoomed(t *testing.T) {
-	f := &fakeTmux{
+	fakeTmux2 := fakeTmux{
 		zoomed: true,
 		calls:  nil,
 		dead:   false,
 		gone:   false,
 		fail:   "",
 	}
-	b := &tmuxBackend{editorPane: "%1", call: f.call}
+	f := &fakeTmux2
+	tmuxBackend2 := tmuxBackend{editorPane: "%1", call: f.call}
+	b := &tmuxBackend2
 	if err := b.hide(); err != nil || f.has("resize-pane") {
 		t.Fatalf("a zoomed window must stay zoomed: %v %v", err, f.calls)
 	}
@@ -175,7 +179,8 @@ func TestTmuxCommands(t *testing.T) {
 		t.Fatalf("calls: %v", f.calls)
 	}
 	f.calls = nil
-	a.core.Ctx = &core.CtxPreview{Text: "ctx", Scroll: 0}
+	ctxPreview := core.CtxPreview{Text: "ctx", Scroll: 0}
+	a.core.Ctx = &ctxPreview
 	a.core.HandleContextKey(input.Key{
 		Code:        KeyEnter,
 		ShiftedCode: 0,
@@ -196,14 +201,16 @@ func TestTmuxCommands(t *testing.T) {
 }
 
 func TestTmuxSplitEnv(t *testing.T) {
-	f := &fakeTmux{
+	fakeTmux2 := fakeTmux{
 		calls:  nil,
 		zoomed: false,
 		dead:   false,
 		gone:   false,
 		fail:   "",
 	}
-	b := &tmuxBackend{call: f.call, editorPane: ""}
+	f := &fakeTmux2
+	tmuxBackend2 := tmuxBackend{call: f.call, editorPane: ""}
+	b := &tmuxBackend2
 	if _, err := b.split("/r", []string{"SHIJIMI_SOCKET=/s", "A=b c"}); err != nil {
 		t.Fatal(err)
 	}
@@ -243,14 +250,16 @@ func TestTmuxAutoFollowsParents(t *testing.T) {
 }
 
 func TestTmuxSendMultilineIsOnePaste(t *testing.T) {
-	f := &fakeTmux{
+	fakeTmux2 := fakeTmux{
 		calls:  nil,
 		zoomed: false,
 		dead:   false,
 		gone:   false,
 		fail:   "",
 	}
-	b := &tmuxBackend{call: f.call, editorPane: ""}
+	f := &fakeTmux2
+	tmuxBackend2 := tmuxBackend{call: f.call, editorPane: ""}
+	b := &tmuxBackend2
 	if err := b.send("%2", "a.go:1\n```\nx\n```\n", false); err != nil {
 		t.Fatal(err)
 	}

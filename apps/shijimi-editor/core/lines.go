@@ -25,7 +25,7 @@ func (a *Core) TitleOf(t *Tab) *screen.Title {
 	if !a.single && t.Path() != "" {
 		name = a.Rel(t.Path())
 	}
-	return &screen.Title{
+	title := screen.Title{
 		Text:     name,
 		Dirty:    t.dirty(),
 		Copy:     t.Path() != "",
@@ -37,6 +37,7 @@ func (a *Core) TitleOf(t *Tab) *screen.Title {
 		Note:     msg.Msg{Key: "", Args: nil},
 		NoteWarn: false,
 	}
+	return &title
 }
 
 // modeStyleName is the name of the color of the mode m in the status line.
@@ -54,74 +55,144 @@ func modeStyleName(m EditMode) screen.Style {
 
 // StatusOf is the status line as it is now.
 func (a *Core) StatusOf() screen.Status {
-	var s screen.Status
-	if a.Focus == FocusEditor && a.CurText() != nil {
-		s.Mode, s.Style = a.Helix.Mode.label(), modeStyleName(a.Helix.Mode)
-		if p := a.Helix.Pending; p != "" {
-			if p == " " {
-				p = "space"
-			}
-			s.Pending = p
-		}
+	mode, style, pending := a.statusMode()
+	errs, warns := a.statusDiagnostics()
+	cur := a.statusCursor()
+	m, mErr := a.statusMsg()
+	return screen.Status{
+		Mode:       mode,
+		Pending:    pending,
+		Style:      style,
+		Tour:       a.TourStatus(),
+		Pane:       a.statusPane(),
+		Restricted: a.statusRestricted(),
+		Branch:     a.Branch,
+		Errors:     errs,
+		Warnings:   warns,
+		Msg:        m,
+		MsgErr:     mErr,
+		Cursor:     cur.Cursor,
+		Position:   cur.Position,
+		Indent:     cur.Indent,
+		Language:   cur.Language,
+		Unsent:     a.statusUnsent(),
+		Version:    a.build().Version,
 	}
-	s.Tour = a.TourStatus()
+}
+
+// statusMode is the mode the status line shows, its color and the keys of a
+// command typed partly; all empty when the editor does not have the keys.
+func (a *Core) statusMode() (mode string, style screen.Style, pending string) {
+	if a.Focus != FocusEditor || a.CurText() == nil {
+		return "", "", ""
+	}
+	pending = a.Helix.Pending
+	if pending == " " {
+		pending = "space"
+	}
+	return a.Helix.Mode.label(), modeStyleName(a.Helix.Mode), pending
+}
+
+// statusRestricted is the mark of restricted mode, or nothing.
+func (a *Core) statusRestricted() msg.Msg {
 	if a.Trust.Restricted {
-		s.Restricted = msg.T("trust.status")
+		return msg.T("trust.status")
 	}
-	s.Branch = a.Branch
+	return msg.Msg{Key: "", Args: nil}
+}
+
+// statusPane is the name of the area other than the editor that has the keys.
+func (a *Core) statusPane() msg.Msg {
 	switch a.Focus {
 	case FocusExplorer:
-		s.Pane = msg.T("app.pane.tree")
+		return msg.T("app.pane.tree")
 	case FocusChanges:
-		s.Pane = msg.T("app.pane.changes")
+		return msg.T("app.pane.changes")
 	case FocusTerminal:
-		s.Pane = msg.T("app.pane.terminal")
+		return msg.T("app.pane.terminal")
 	case FocusEditor:
 		// the editor names no pane
 	}
-	if t := a.CurText(); t != nil {
-		for _, d := range a.Lsp.diagnostics(t.Buf.Path) {
-			if sevRank(d.Severity) == 1 {
-				s.Errors++
-			} else if d.Severity == 2 {
-				s.Warnings++
-			}
+	return msg.Msg{Key: "", Args: nil}
+}
+
+// statusDiagnostics counts the errors and warnings of the current file.
+func (a *Core) statusDiagnostics() (errs, warns int) {
+	t := a.CurText()
+	if t == nil {
+		return 0, 0
+	}
+	for _, d := range a.Lsp.diagnostics(t.Buf.Path) {
+		if sevRank(d.Severity) == 1 {
+			errs++
+		} else if d.Severity == 2 {
+			warns++
 		}
 	}
-	if t := a.sideTab(); t != nil && t.Kind == TabText {
-		b := t.Buf
-		s.Cursor = ToScreenPos(b.Cur)
-		s.Indent = msg.T("app.spaces", len(b.IndentUnit()))
-		if b.IndentUnit() == "\t" {
-			s.Indent = msg.T("app.tab")
-		}
-		s.Position = msg.S(fmt.Sprintf("%d:%d", b.Cur.Row+1, buffer.VisualCol(b.Lines[b.Cur.Row], b.Cur.Col)+1))
-		if b.HasExtra() {
-			s.Position = msg.T("app.cursors", len(b.Extra())+1).Add(s.Position)
-		}
-		if sel := b.SelectedText(); sel != "" {
-			s.Position = s.Position.Add(msg.T("app.selected", len([]rune(sel))))
-		}
-		s.Language = msg.S(t.Hl.Language())
-		if st := a.lspStatus(); st != "" {
-			s.Language = s.Language.Add(" [", st, "]")
+	return errs, warns
+}
+
+// statusCursorPart is the part of the status line about the file beside the
+// cursor.
+type statusCursorPart struct {
+	Cursor   screen.Pos
+	Position msg.Msg
+	Indent   msg.Msg
+	Language msg.Msg
+}
+
+// statusCursor is where the cursor is, the indentation and the language of
+// the text file shown; zero when none is.
+func (a *Core) statusCursor() statusCursorPart {
+	t := a.sideTab()
+	if t == nil || t.Kind != TabText {
+		return statusCursorPart{
+			Cursor:   screen.Pos{Line: 0, Col: 0},
+			Position: msg.Msg{Key: "", Args: nil},
+			Indent:   msg.Msg{Key: "", Args: nil},
+			Language: msg.Msg{Key: "", Args: nil},
 		}
 	}
+	b := t.Buf
+	indent := msg.T("app.spaces", len(b.IndentUnit()))
+	if b.IndentUnit() == "\t" {
+		indent = msg.T("app.tab")
+	}
+	pos := msg.S(fmt.Sprintf("%d:%d", b.Cur.Row+1, buffer.VisualCol(b.Lines[b.Cur.Row], b.Cur.Col)+1))
+	if b.HasExtra() {
+		pos = msg.T("app.cursors", len(b.Extra())+1).Add(pos)
+	}
+	if sel := b.SelectedText(); sel != "" {
+		pos = pos.Add(msg.T("app.selected", len([]rune(sel))))
+	}
+	lang := msg.S(t.Hl.Language())
+	if st := a.lspStatus(); st != "" {
+		lang = lang.Add(" [", st, "]")
+	}
+	return statusCursorPart{Cursor: ToScreenPos(b.Cur), Position: pos, Indent: indent, Language: lang}
+}
+
+// statusUnsent is the count of the review comments not sent yet, or nothing.
+func (a *Core) statusUnsent() msg.Msg {
 	if n := len(a.Gd.Rv.Pending); n > 0 && a.PrShown() {
-		s.Unsent = msg.T("app.pendingcomments", n)
+		return msg.T("app.pendingcomments", n)
 	}
-	s.Version = a.build().Version
+	return msg.Msg{Key: "", Args: nil}
+}
+
+// statusMsg is the message of the status line and whether it is an error.
+func (a *Core) statusMsg() (msg.Msg, bool) {
 	switch {
 	case a.ConfirmOverlay() != nil:
 		// the confirmation is an Overlay, drawn over the status line
 	case !a.Status.Msg.IsZero():
-		s.Msg, s.MsgErr = a.Status.Msg, a.Status.Err
+		return a.Status.Msg, a.Status.Err
 	case a.PrShown() && !a.Gd.Rv.Sync.Text().IsZero():
-		s.Msg = a.Gd.Rv.Sync.Text()
+		return a.Gd.Rv.Sync.Text(), false
 	case !a.DiffMode():
-		s.Msg = a.MarkHint() // the keys of the marks; diff mode has them in its row of keys (DiffHelp)
+		return a.MarkHint(), false // the keys of the marks; diff mode has them in its row of keys (DiffHelp)
 	}
-	return s
+	return msg.Msg{Key: "", Args: nil}, false
 }
 
 // ConfirmOverlay is the confirmation now asked, as a screen.Overlay, or nil.
@@ -129,25 +200,12 @@ func (a *Core) StatusOf() screen.Status {
 // discard" (confirmQuit, confirmClose) has none, as the same key answers it.
 // It has no place in a pane. It changes nothing. Drawing it is drawStatus's work.
 func (a *Core) ConfirmOverlay() *screen.Overlay {
-	ov := screen.Overlay{
-		Kind:      screen.OverlayConfirm,
-		Pane:      "",
-		At:        nil,
-		Title:     msg.Msg{Key: "", Args: nil},
-		Lines:     nil,
-		Items:     nil,
-		Active:    0,
-		Field:     nil,
-		View:      nil,
-		Hint:      msg.Msg{Key: "", Args: nil},
-		CopyLabel: msg.Msg{Key: "", Args: nil},
-		Images:    nil,
-		Compose:   nil,
-	}
+	var title msg.Msg
+	var items []screen.Item
 	switch {
 	case a.Confirm != nil:
-		ov.Title = a.Confirm.Prompt
-		ov.Items = []screen.Item{{
+		title = a.Confirm.Prompt
+		items = []screen.Item{{
 			Label:   msg.S("y"),
 			Detail:  msg.Msg{Key: "", Args: nil},
 			Kind:    msg.Msg{Key: "", Args: nil},
@@ -161,9 +219,24 @@ func (a *Core) ConfirmOverlay() *screen.Overlay {
 			Group:   false,
 		}}
 	case (a.closing.quit || a.closing.tab) && !a.Status.Msg.IsZero():
-		ov.Title = a.Status.Msg
+		title = a.Status.Msg
 	default:
 		return nil
+	}
+	ov := screen.Overlay{
+		Kind:      screen.OverlayConfirm,
+		Pane:      "",
+		At:        nil,
+		Title:     title,
+		Lines:     nil,
+		Items:     items,
+		Active:    0,
+		Field:     nil,
+		View:      nil,
+		Hint:      msg.Msg{Key: "", Args: nil},
+		CopyLabel: msg.Msg{Key: "", Args: nil},
+		Images:    nil,
+		Compose:   nil,
 	}
 	return &ov
 }
@@ -174,12 +247,13 @@ func (a *Core) CmdlineState() *screen.Cmdline {
 	if !a.Cmd.Open {
 		return nil
 	}
-	return &screen.Cmdline{
+	cmdline := screen.Cmdline{
 		Prefix: a.cmdPrefix(),
 		Text:   a.Cmd.input.Value(),
 		Cursor: a.Cmd.input.Position(),
 		Hint:   msg.Msg{Key: "", Args: nil},
 	}
+	return &cmdline
 }
 
 // FindState is the find bar when it is open.
@@ -187,8 +261,9 @@ func (a *Core) FindState() *screen.Cmdline {
 	if !a.Find.Open {
 		return nil
 	}
-	return &screen.Cmdline{
+	cmdline := screen.Cmdline{
 		Prefix: FindLabel(), Text: a.Find.Input.Value(), Cursor: a.Find.Input.Position(),
 		Hint: msg.T("app.findhint"),
 	}
+	return &cmdline
 }

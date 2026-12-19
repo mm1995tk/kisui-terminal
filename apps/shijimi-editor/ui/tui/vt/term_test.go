@@ -19,7 +19,7 @@ func newT(cols, rows int) (*Term, *bytes.Buffer) {
 }
 
 func snap(t *Term) *Snapshot {
-	s := &Snapshot{
+	snapshot := Snapshot{
 		Cols:          0,
 		Rows:          0,
 		Cells:         nil,
@@ -39,6 +39,7 @@ func snap(t *Term) *Snapshot {
 			MouseSGR:    false,
 		},
 	}
+	s := &snapshot
 	t.Snapshot(s)
 	return s
 }

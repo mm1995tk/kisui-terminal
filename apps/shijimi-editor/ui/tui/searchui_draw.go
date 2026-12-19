@@ -34,15 +34,16 @@ func styledRunes(rs []rune, colors []string, from, w int, bg, fg string, spans [
 		if used+rw > w {
 			break
 		}
-		l := look{fg: fg, bg: bg}
+		lf, lb := fg, bg
 		if i < len(colors) && colors[i] != "" {
-			l.fg = colors[i]
+			lf = colors[i]
 		}
 		for _, sp := range spans {
 			if i >= sp[0] && i < sp[1] {
-				l.bg = cMatch
+				lb = cMatch
 			}
 		}
+		l := look{fg: lf, bg: lb}
 		if l != cur {
 			flush()
 			cur = l

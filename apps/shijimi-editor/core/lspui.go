@@ -36,7 +36,7 @@ type lspManager struct {
 }
 
 func newLSPManager(cfg *config.Config, root string) *lspManager {
-	return &lspManager{
+	lspManager2 := lspManager{
 		cfg: cfg, root: root,
 		clients: map[string]*lsp.Client{},
 		failed:  map[string]bool{},
@@ -52,6 +52,7 @@ func newLSPManager(cfg *config.Config, root string) *lspManager {
 			gen:      0,
 		},
 	}
+	return &lspManager2
 }
 
 // clientsFor returns running clients for a tab, starting them if needed.
@@ -782,23 +783,9 @@ func (c *CompletionPopup) Overlay(maxH int) screen.Overlay {
 		start = c.Sel - n + 1
 	}
 	at := ToScreenPos(c.Tab.Buf.Cur)
-	ov := screen.Overlay{
-		Kind:      screen.OverlayCompletion,
-		Pane:      c.Tab.Path(),
-		At:        &at,
-		Active:    c.Sel - start,
-		Title:     msg.Msg{Key: "", Args: nil},
-		Lines:     nil,
-		Items:     nil,
-		Field:     nil,
-		View:      nil,
-		Hint:      msg.Msg{Key: "", Args: nil},
-		CopyLabel: msg.Msg{Key: "", Args: nil},
-		Images:    nil,
-		Compose:   nil,
-	}
+	var items []screen.Item
 	for _, it := range c.Items[start : start+n] {
-		ov.Items = append(ov.Items, screen.Item{
+		items = append(items, screen.Item{
 			Label:   msg.S(it.Label),
 			Detail:  msg.S(it.Detail),
 			Kind:    msg.S(completionKinds[it.Kind]),
@@ -806,7 +793,21 @@ func (c *CompletionPopup) Overlay(maxH int) screen.Overlay {
 			Group:   false,
 		})
 	}
-	return ov
+	return screen.Overlay{
+		Kind:      screen.OverlayCompletion,
+		Pane:      c.Tab.Path(),
+		At:        &at,
+		Active:    c.Sel - start,
+		Title:     msg.Msg{Key: "", Args: nil},
+		Lines:     nil,
+		Items:     items,
+		Field:     nil,
+		View:      nil,
+		Hint:      msg.Msg{Key: "", Args: nil},
+		CopyLabel: msg.Msg{Key: "", Args: nil},
+		Images:    nil,
+		Compose:   nil,
+	}
 }
 
 func (a *Core) lspStatus() string {
@@ -864,13 +865,14 @@ func (a *Core) handleLSPReply(ev lspReply) []Effect {
 			// for one): the popup would replace from there to the cursor.
 			return nil
 		}
-		a.Comp = &CompletionPopup{
+		completionPopup := CompletionPopup{
 			Tab:   t,
 			start: in.Start,
 			All:   in.Items,
 			Items: nil,
 			Sel:   0,
 		}
+		a.Comp = &completionPopup
 		a.Comp.filter()
 		if len(a.Comp.Items) == 0 {
 			a.Comp = nil

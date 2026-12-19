@@ -414,23 +414,22 @@ func pointLines(text string, w int) [][]rune {
 // ends in "…".
 func (a *Core) PointOverlay(w, rows int) screen.Overlay {
 	p := a.point.cur
-	ov := screen.Overlay{
-		Kind:      screen.OverlayPoint,
-		Pane:      "",
-		At:        nil,
-		Title:     msg.Msg{Key: "", Args: nil},
-		Lines:     nil,
-		Items:     nil,
-		Active:    0,
-		Field:     nil,
-		View:      nil,
-		Hint:      msg.Msg{Key: "", Args: nil},
-		CopyLabel: msg.Msg{Key: "", Args: nil},
-		Images:    nil,
-		Compose:   nil,
-	}
 	if p == nil {
-		return ov
+		return screen.Overlay{
+			Kind:      screen.OverlayPoint,
+			Pane:      "",
+			At:        nil,
+			Title:     msg.Msg{Key: "", Args: nil},
+			Lines:     nil,
+			Items:     nil,
+			Active:    0,
+			Field:     nil,
+			View:      nil,
+			Hint:      msg.Msg{Key: "", Args: nil},
+			CopyLabel: msg.Msg{Key: "", Args: nil},
+			Images:    nil,
+			Compose:   nil,
+		}
 	}
 	tw := pointTextW(w)
 	lines := bubbleLines(p.Text, tw)
@@ -439,21 +438,21 @@ func (a *Core) PointOverlay(w, rows int) screen.Overlay {
 	if cut {
 		lines = lines[:rows]
 	}
-	ov.Pane, ov.Title, ov.Hint = p.Path, p.Title, p.Hint
-	ov.At = &screen.Pos{Line: p.End + 1, Col: 0}
-	ov.View = &screen.Viewport{
+	pos := screen.Pos{Line: p.End + 1, Col: 0}
+	viewport := screen.Viewport{
 		Rows:  len(lines),
 		Cols:  tw,
 		Total: len(lines),
 		Top:   0,
 		Left:  0,
 	}
+	var out []screen.Line
 	for i, l := range lines {
 		s := string(l)
 		if cut && i == len(lines)-1 {
 			s = ansi.Truncate(s+" …", tw, "…")
 		}
-		ov.Lines = append(ov.Lines, screen.Line{
+		out = append(out, screen.Line{
 			No: i,
 			Spans: []screen.Span{{
 				Text:      s,
@@ -479,5 +478,19 @@ func (a *Core) PointOverlay(w, rows int) screen.Overlay {
 			Head:   nil,
 		})
 	}
-	return ov
+	return screen.Overlay{
+		Kind:      screen.OverlayPoint,
+		Pane:      p.Path,
+		At:        &pos,
+		Title:     p.Title,
+		Lines:     out,
+		Items:     nil,
+		Active:    0,
+		Field:     nil,
+		View:      &viewport,
+		Hint:      p.Hint,
+		CopyLabel: msg.Msg{Key: "", Args: nil},
+		Images:    nil,
+		Compose:   nil,
+	}
 }

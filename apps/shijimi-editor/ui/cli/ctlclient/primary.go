@@ -55,7 +55,8 @@ func announce(path string, h ctl.PrimaryHello) (func(), bool, func(ctl.PrimaryFi
 	if err := json.NewDecoder(bufio.NewReader(c)).Decode(&r); err != nil || !r.OK {
 		c.Close()
 		if err == nil && r.Code == ctl.ReplyCodeVersion {
-			return func() {}, false, func(ctl.PrimaryFile) {}, nil, &VersionError{Min: r.Min, Max: r.Max}
+			versionError := VersionError{Min: r.Min, Max: r.Max}
+			return func() {}, false, func(ctl.PrimaryFile) {}, nil, &versionError
 		}
 		return func() {}, false, func(ctl.PrimaryFile) {}, nil, nil
 	}
@@ -91,7 +92,8 @@ func announce(path string, h ctl.PrimaryHello) (func(), bool, func(ctl.PrimaryFi
 		}
 	}
 	var once sync.Once
-	return func() { once.Do(func() { close(done); c.Close() }) }, true, report, &Pane{path: path, termID: h.TermID, pid: h.PID, Changes: r.Changes, ChangesPR: r.ChangesPR}, nil
+	pane := Pane{path: path, termID: h.TermID, pid: h.PID, Changes: r.Changes, ChangesPR: r.ChangesPR}
+	return func() { once.Do(func() { close(done); c.Close() }) }, true, report, &pane, nil
 }
 
 // VersionError says "kisui serve" refused the announcement because this shj's

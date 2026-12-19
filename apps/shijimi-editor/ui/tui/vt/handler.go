@@ -383,7 +383,8 @@ func (t *Term) osc(cmd int, data []byte) {
 	case 52: // clipboard: 52;Pc;Pd, where Pd is base64 or "?" for a query
 		if len(data) >= maxOSCData {
 			// The parser dropped the rest; a cut-off copy would be wrong.
-			t.clip = &Clip{TooLarge: true, Text: ""}
+			clip2 := Clip{TooLarge: true, Text: ""}
+			t.clip = &clip2
 			return
 		}
 		parts := strings.SplitN(string(data), ";", 3)
@@ -400,7 +401,8 @@ func (t *Term) osc(cmd int, data []byte) {
 		if err != nil || len(b) == 0 {
 			return
 		}
-		t.clip = &Clip{Text: string(b), TooLarge: false}
+		clip3 := Clip{Text: string(b), TooLarge: false}
+		t.clip = &clip3
 	}
 }
 

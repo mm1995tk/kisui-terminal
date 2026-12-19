@@ -10,7 +10,9 @@ import (
 )
 
 func TestSignatureRender(t *testing.T) {
-	s := &core.SignaturePopup{Help: &core.SignatureHelp{Label: "f(a int, b string)", ParamStart: 9, ParamEnd: 17}}
+	signatureHelp := core.SignatureHelp{Label: "f(a int, b string)", ParamStart: 9, ParamEnd: 17}
+	signaturePopup := core.SignaturePopup{Help: &signatureHelp}
+	s := &signaturePopup
 	got := drawSignature(s.Overlay(), 80)
 	if len(got) != 1 || ansi.Strip(got[0]) != " f(a int, b string) " {
 		t.Errorf("render = %q", got)

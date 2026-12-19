@@ -1096,13 +1096,23 @@ func (a *Core) pasteSystem(after bool) []Effect {
 // place in a pane (the drawer puts it in a corner). It changes nothing.
 // Drawing it as cells is drawMenu's work.
 func MenuOverlay(title msg.Msg, items []KeyItem) screen.Overlay {
-	ov := screen.Overlay{
+	var out []screen.Item
+	for _, it := range items {
+		out = append(out, screen.Item{
+			Label:   msg.T(it.Label),
+			Detail:  msg.S(KeyName(it.Key)),
+			Group:   it.Group,
+			Kind:    msg.Msg{Key: "", Args: nil},
+			Matched: nil,
+		})
+	}
+	return screen.Overlay{
 		Kind:      screen.OverlayMenu,
 		Title:     title,
 		Pane:      "",
 		At:        nil,
 		Lines:     nil,
-		Items:     nil,
+		Items:     out,
 		Active:    0,
 		Field:     nil,
 		View:      nil,
@@ -1111,16 +1121,6 @@ func MenuOverlay(title msg.Msg, items []KeyItem) screen.Overlay {
 		Images:    nil,
 		Compose:   nil,
 	}
-	for _, it := range items {
-		ov.Items = append(ov.Items, screen.Item{
-			Label:   msg.T(it.Label),
-			Detail:  msg.S(KeyName(it.Key)),
-			Group:   it.Group,
-			Kind:    msg.Msg{Key: "", Args: nil},
-			Matched: nil,
-		})
-	}
-	return ov
 }
 
 // KeyTableLabels is the key of every label and heading in the Space tree and

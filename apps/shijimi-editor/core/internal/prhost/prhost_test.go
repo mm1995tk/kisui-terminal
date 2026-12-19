@@ -27,7 +27,7 @@ func ghRequests(t *testing.T, answer string) *[]string {
 // What is sent to GitHub for a reply, resolving, the viewed mark, reading the
 // review and sending one: the gh command and the whole request, to the letter.
 func TestGitHubReviewRequests(t *testing.T) {
-	pr := &Info{
+	info := Info{
 		ID:          "PR",
 		Number:      1,
 		HeadRefOid:  "abc",
@@ -42,6 +42,7 @@ func TestGitHubReviewRequests(t *testing.T) {
 		}{Login: ""},
 		Host: "",
 	}
+	pr := &info
 	reqs := ghRequests(t, `{"data":{"addPullRequestReview":{"pullRequestReview":{"id":"R1"}}}}`)
 	check := func(what string, want ...string) {
 		t.Helper()
@@ -151,7 +152,7 @@ func TestGitHubReviewRequests(t *testing.T) {
 // send deletes the draft review it made.
 func TestGitHubReviewErrors(t *testing.T) {
 	reqs := ghRequests(t, `{"errors":[{"message":"Could not resolve to a node"},{"message":"second"}]}`)
-	if err := Reply("", &Info{
+	info := Info{
 		ID:          "PR",
 		Number:      0,
 		Title:       "",
@@ -165,7 +166,8 @@ func TestGitHubReviewErrors(t *testing.T) {
 			Login string "json:\"login\""
 		}{Login: ""},
 		Host: "",
-	}, "T1", "hello"); err == nil || err.Error() != "GitHub: Could not resolve to a node" {
+	}
+	if err := Reply("", &info, "T1", "hello"); err == nil || err.Error() != "GitHub: Could not resolve to a node" {
 		t.Errorf("err = %v", err)
 	}
 	*reqs = nil
@@ -185,7 +187,7 @@ func TestGitHubReviewErrors(t *testing.T) {
 		}
 		return []byte(`{"data":{}}`), nil
 	}
-	err := Submit("", &Info{
+	info2 := Info{
 		ID:          "PR",
 		HeadRefOid:  "abc",
 		Number:      0,
@@ -199,7 +201,8 @@ func TestGitHubReviewErrors(t *testing.T) {
 			Login string "json:\"login\""
 		}{Login: ""},
 		Host: "",
-	}, "COMMENT", "body", nil)
+	}
+	err := Submit("", &info2, "COMMENT", "body", nil)
 	if err == nil || err.Error() != "GitHub: no" {
 		t.Errorf("err = %v", err)
 	}

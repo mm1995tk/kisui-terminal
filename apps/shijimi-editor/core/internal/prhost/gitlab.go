@@ -59,25 +59,25 @@ type glServer struct {
 // glTarget is the server and the project of the remote origin of the folder.
 func (h gitlabHost) glTarget() (glServer, error) {
 	remote := originURL(h.root)
-	s := glServer{host: remoteHost(remote), path: remoteProject(remote), ssh: sshRemote(remote)}
-	if s.host == "" || s.path == "" {
+	host, path, ssh := remoteHost(remote), remoteProject(remote), sshRemote(remote)
+	if host == "" || path == "" {
 		return glServer{host: "", path: "", ssh: false}, msg.Err("gl.noproject")
 	}
-	if s.ssh {
-		if _, known := knownPRHosts[s.host]; !known {
+	if ssh {
+		if _, known := knownPRHosts[host]; !known {
 			// a host the user named, which may be the alias of an SSH host
-			s.host = sshHostName(s.host)
+			host = sshHostName(host)
 		}
 		// the port of ssh is not the port of the API
 	} else if u, err := url.Parse(remote); err == nil && u.Port() != "" {
 		// glab keeps the login of a server with a port under host:port, and
 		// sends the requests to that port
-		if strings.Contains(s.host, ":") {
-			s.host = "[" + s.host + "]"
+		if strings.Contains(host, ":") {
+			host = "[" + host + "]"
 		}
-		s.host += ":" + u.Port()
+		host += ":" + u.Port()
 	}
-	return s, nil
+	return glServer{host: host, path: path, ssh: ssh}, nil
 }
 
 // subfolder is the folder the GitLab of the server is installed under
@@ -349,7 +349,7 @@ type glDiffRefs struct {
 }
 
 func (m glMR) summary() Summary {
-	s := Summary{
+	return Summary{
 		Number:      m.IID,
 		Title:       m.Title,
 		HeadRefName: m.SourceBranch,
@@ -357,10 +357,8 @@ func (m glMR) summary() Summary {
 		ID:          "",
 		Author: struct {
 			Login string "json:\"login\""
-		}{Login: ""},
+		}{Login: m.Author.Username},
 	}
-	s.Author.Login = m.Author.Username
-	return s
 }
 
 func (m glMR) head() string {
@@ -408,7 +406,7 @@ func (h gitlabHost) viewPR(num int) (*Info, error) {
 	if err := h.api("GET", fmt.Sprintf("%s/merge_requests/%d", glProject, num), nil, &m); err != nil {
 		return nil, err
 	}
-	pr := &Info{
+	info := Info{
 		Number:      m.IID,
 		Title:       m.Title,
 		URL:         m.WebURL,
@@ -423,6 +421,7 @@ func (h gitlabHost) viewPR(num int) (*Info, error) {
 			Login string "json:\"login\""
 		}{Login: ""},
 	}
+	pr := &info
 	if m.ProjectID > 0 {
 		pr.ID = strconv.FormatInt(m.ProjectID, 10)
 	}
@@ -526,7 +525,7 @@ type glDiscussion struct {
 // the head commit of the merge request: a note on another commit is outdated.
 func (d glDiscussion) thread(head string) *Thread {
 	var pos *glPosition
-	t := &Thread{
+	thread := Thread{
 		ID:       d.ID,
 		Lines:    prline.None(prline.Head),
 		Path:     "",
@@ -536,6 +535,7 @@ func (d glDiscussion) thread(head string) *Thread {
 		Pending:  false,
 		Comments: nil,
 	}
+	t := &thread
 	resolvable, open := false, false
 	for _, n := range d.Notes {
 		if n.System {
@@ -590,23 +590,24 @@ func (d glDiscussion) thread(head string) *Thread {
 // loadReview reads every page of the discussions, and the viewed marks the
 // editor keeps.
 func (h gitlabHost) loadReview(pr *Info) (Review, error) {
-	d := Review{Viewed: map[string]bool{}, Threads: nil}
+	viewed := map[string]bool{}
+	var threads []*Thread
 	mr, err := h.mrPath(pr)
 	if err != nil {
-		return d, err
+		return Review{Viewed: viewed, Threads: threads}, err
 	}
 	err = glPages(h, mr+"/discussions", func(ds []glDiscussion) {
 		for _, disc := range ds {
 			if t := disc.thread(pr.HeadRefOid); t != nil {
-				d.Threads = append(d.Threads, t)
+				threads = append(threads, t)
 			}
 		}
 	})
 	if err != nil {
-		return d, err
+		return Review{Viewed: viewed, Threads: threads}, err
 	}
-	d.Viewed = viewedStoreOf(pr).load(h.root, pr)
-	return d, nil
+	viewed = viewedStoreOf(pr).load(h.root, pr)
+	return Review{Viewed: viewed, Threads: threads}, nil
 }
 
 func (h gitlabHost) replyThread(pr *Info, id, body string) error {
@@ -711,7 +712,8 @@ func (h gitlabHost) submitReview(pr *Info, event, body string, threads []*Thread
 	// (it then sets "reviewed", or nothing): the comments are out all the
 	// same, so this is said, not undone
 	if event == "REQUEST_CHANGES" && !h.requestedChanges(mr) {
-		return &SentBut{Msg: msg.T("gl.notrequested", pr.URL)}
+		sentBut := SentBut{Msg: msg.T("gl.notrequested", pr.URL)}
+		return &sentBut
 	}
 	return nil
 }

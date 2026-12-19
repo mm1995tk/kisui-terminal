@@ -154,21 +154,22 @@ func Run(args []string, stdout, stderr func(string)) int {
 			stderr("usage: shj diff [path]")
 			return 2
 		}
-		req = ctl.Request{
-			Cmd:   "diff",
-			Op:    "",
-			Path:  "",
-			Line:  "",
-			Text:  "",
-			Stops: nil,
-		}
+		path := ""
 		if len(args) == 2 {
 			abs, err := filepath.Abs(args[1])
 			if err != nil {
 				stderr(err.Error())
 				return 1
 			}
-			req.Path = abs
+			path = abs
+		}
+		req = ctl.Request{
+			Cmd:   "diff",
+			Op:    "",
+			Path:  path,
+			Line:  "",
+			Text:  "",
+			Stops: nil,
 		}
 	case "exec":
 		if len(args) < 2 {

@@ -54,7 +54,8 @@ func sendPixels(v *core.ImageView, pw, ph, cols, rows int) {
 		img = dst
 	}
 	var buf bytes.Buffer
-	if err := (&png.Encoder{CompressionLevel: png.BestSpeed}).Encode(&buf, img); err != nil {
+	encoder := png.Encoder{CompressionLevel: png.BestSpeed}
+	if err := encoder.Encode(&buf, img); err != nil {
 		return
 	}
 	graphics = append(graphics, kitty.Transmit(v.Id, buf.Bytes(), cols, rows))

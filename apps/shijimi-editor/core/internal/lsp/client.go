@@ -225,7 +225,7 @@ func Connect(s *config.Server, root string, r io.Reader, w io.WriteCloser, event
 }
 
 func newClient(s *config.Server, root string, w io.WriteCloser, events chan<- Event) *Client {
-	return &Client{
+	client := Client{
 		Name: s.Name, Root: root, server: s, stdin: w,
 		wait: map[int]chan response{}, events: events,
 		ready: make(chan struct{}), dead: make(chan struct{}),
@@ -237,6 +237,7 @@ func newClient(s *config.Server, root string, w io.WriteCloser, events chan<- Ev
 		completionTriggers: "",
 		signatureTriggers:  "",
 	}
+	return &client
 }
 
 func (c *Client) initialize() {
@@ -842,7 +843,8 @@ func parseSignatureHelp(raw json.RawMessage) *SignatureHelp {
 	if sig.Label == "" {
 		return nil
 	}
-	out := &SignatureHelp{Label: sig.Label, ParamStart: -1, ParamEnd: -1}
+	signatureHelp := SignatureHelp{Label: sig.Label, ParamStart: -1, ParamEnd: -1}
+	out := &signatureHelp
 	n := -1
 	if sig.ActiveParameter != nil {
 		n = *sig.ActiveParameter
@@ -965,27 +967,28 @@ func parseCodeAction(raw json.RawMessage) (CodeAction, bool) {
 			Raw:         nil,
 		}, false
 	}
-	out := CodeAction{
+	var edit WorkspaceEdit
+	if len(a.Edit) > 0 {
+		edit = parseWorkspaceEdit(a.Edit)
+	}
+	var cmd Command
+	var command *Command
+	var name string
+	if json.Unmarshal(a.Command, &name) == nil {
+		if json.Unmarshal(raw, &cmd) == nil {
+			command = &cmd
+		}
+	} else if json.Unmarshal(a.Command, &cmd) == nil && cmd.Command != "" {
+		command = &cmd
+	}
+	return CodeAction{
 		Title:       a.Title,
 		Kind:        a.Kind,
 		IsPreferred: a.IsPreferred,
 		Raw:         raw,
-		Edit:        nil,
-		Command:     nil,
-	}
-	if len(a.Edit) > 0 {
-		out.Edit = parseWorkspaceEdit(a.Edit)
-	}
-	var cmd Command
-	var name string
-	if json.Unmarshal(a.Command, &name) == nil {
-		if json.Unmarshal(raw, &cmd) == nil {
-			out.Command = &cmd
-		}
-	} else if json.Unmarshal(a.Command, &cmd) == nil && cmd.Command != "" {
-		out.Command = &cmd
-	}
-	return out, true
+		Edit:        edit,
+		Command:     command,
+	}, true
 }
 
 // ResolveCodeAction fills in an action's edit via codeAction/resolve when the
@@ -1035,7 +1038,8 @@ func (c *Client) Format(ctx context.Context, path string, tabSize int, spaces bo
 // URI converts a path into a file:// URI.
 func URI(path string) string {
 	abs, _ := filepath.Abs(path)
-	return (&url.URL{Scheme: "file", Path: abs}).String()
+	url2 := url.URL{Scheme: "file", Path: abs}
+	return url2.String()
 }
 
 // Path converts a file:// URI into a path.
