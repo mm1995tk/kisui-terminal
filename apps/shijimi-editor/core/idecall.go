@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/ide"
+	"github.com/mm1995tk/shijimi-editor/core/internal/regular"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
@@ -227,7 +228,7 @@ func (a *Core) ideCall(m IDECall) (res IDEReply, cmd []Effect, pending bool) {
 			return fail("ide.needpaths")
 		}
 		oldPath, newPath := a.ideAbs(args.OldPath), a.ideAbs(args.NewPath)
-		old, _ := readRegularFile(oldPath)
+		old, _ := regular.ReadFile(oldPath)
 		a.props.Add(NewProposal(args.TabName, oldPath, newPath, string(old), args.NewText, m.Reply))
 		return IDEReply{}, nil, true
 	case "closeAllDiffTabs":

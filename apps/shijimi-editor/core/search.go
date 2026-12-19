@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/regular"
 	"github.com/mm1995tk/shijimi-editor/core/internal/trust"
 )
 
@@ -183,7 +184,7 @@ func projectFiles(root string) []string {
 // readTextLines reads a text file as lines; ok is false for binary, huge or
 // unreadable files.
 func readTextLines(p string) (lines []string, ok bool) {
-	b, ok := readRegular(p, maxSearchFileSize)
+	b, ok := regular.Read(p, maxSearchFileSize)
 	if !ok || bytes.IndexByte(b[:min(len(b), 8000)], 0) >= 0 || !utf8.Valid(b) {
 		return nil, false
 	}

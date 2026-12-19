@@ -17,6 +17,7 @@ import (
 	_ "golang.org/x/image/tiff"
 	_ "golang.org/x/image/webp"
 
+	"github.com/mm1995tk/shijimi-editor/core/internal/regular"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
@@ -47,7 +48,7 @@ type ImageView struct {
 // NewImageView loads the image at path.
 func NewImageView(path string) *ImageView {
 	v := &ImageView{Path: path, Id: nextImageID()}
-	f, st, err := openRegular(path)
+	f, st, err := regular.Open(path)
 	if err != nil {
 		v.Err = err
 		return v

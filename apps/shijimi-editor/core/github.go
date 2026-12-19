@@ -10,6 +10,7 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/diff"
 	"github.com/mm1995tk/shijimi-editor/core/internal/prline"
+	"github.com/mm1995tk/shijimi-editor/core/internal/regular"
 	"github.com/mm1995tk/shijimi-editor/core/internal/trust"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
@@ -428,7 +429,7 @@ func untrackedFile(abs, rel string) *diff.File {
 			f.Status = "binary"
 			return f
 		}
-		b, ok := readRegular(abs, limit)
+		b, ok := regular.Read(abs, limit)
 		if !ok {
 			// it grew past the limit, or is no longer a regular file
 			f.Status = "binary"

@@ -12,6 +12,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/config"
 	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/lsp"
+	"github.com/mm1995tk/shijimi-editor/core/internal/regular"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
@@ -537,7 +538,7 @@ func lineAt(a *Core, path string, n int) string {
 			return string(t.Buf.Lines[n])
 		}
 	}
-	data, err := readRegularFile(path)
+	data, err := regular.ReadFile(path)
 	if err != nil {
 		return ""
 	}

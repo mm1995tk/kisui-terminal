@@ -11,6 +11,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/mm1995tk/shijimi-editor/core/internal/regular"
 )
 
 // Only regular files are read: a device or a FIFO, also behind a symlink, is
@@ -146,8 +148,8 @@ func TestOtherReadersReadOnlyRegularFiles(t *testing.T) {
 	if err := os.Symlink("/dev/zero", zero); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := readRegularFile(zero); err == nil {
-		t.Error("readRegularFile read /dev/zero")
+	if _, err := regular.ReadFile(zero); err == nil {
+		t.Error("regular.ReadFile read /dev/zero")
 	}
 	if got := lineAt(&Core{}, zero, 0); got != "" {
 		t.Errorf("lineAt read /dev/zero: %q", got)
@@ -163,7 +165,7 @@ func TestOtherReadersReadOnlyRegularFiles(t *testing.T) {
 		}
 		done := make(chan error)
 		go func() {
-			_, err := readRegularFile(fifo)
+			_, err := regular.ReadFile(fifo)
 			done <- err
 		}()
 		select {

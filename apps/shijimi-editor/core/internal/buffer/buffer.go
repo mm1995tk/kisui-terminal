@@ -5,7 +5,6 @@ package buffer
 import (
 	"bytes"
 	"errors"
-	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -15,6 +14,7 @@ import (
 
 	"github.com/mattn/go-runewidth"
 
+	"github.com/mm1995tk/shijimi-editor/core/internal/regular"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
@@ -248,7 +248,7 @@ func Open(path string) (*Buffer, error) {
 	b.Path = path
 	b.UseTabs = prefersTabs(path)
 	b.stamp = statStamp(path)
-	data, err := readRegular(path)
+	data, err := regular.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return b, nil
 	}
@@ -277,29 +277,6 @@ func Open(path string) (*Buffer, error) {
 		}
 	}
 	return b, nil
-}
-
-// readRegular reads path when it is a regular file (a symlink is followed). A
-// device, a FIFO or a socket is refused: reading /dev/zero never ends and
-// opening a FIFO waits for a writer. The file is checked before it is opened
-// and again after, in case it was replaced in between.
-func readRegular(path string) ([]byte, error) {
-	if st, err := os.Stat(path); err != nil {
-		return nil, err
-	} else if !st.Mode().IsRegular() {
-		return nil, msg.Err("app.notregular", path)
-	}
-	f, err := os.Open(path)
-	if err != nil {
-		return nil, err
-	}
-	defer f.Close()
-	if st, err := f.Stat(); err != nil {
-		return nil, err
-	} else if !st.Mode().IsRegular() {
-		return nil, msg.Err("app.notregular", path)
-	}
-	return io.ReadAll(f)
 }
 
 func prefersTabs(path string) bool {
