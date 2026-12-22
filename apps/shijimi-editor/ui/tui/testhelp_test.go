@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 	"unicode/utf8"
 
 	uicfg "github.com/mm1995tk/shijimi-editor/ui/internal/config"
@@ -18,7 +17,6 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/config"
-	"github.com/mm1995tk/shijimi-editor/core/ctl"
 	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
 )
@@ -367,84 +365,6 @@ func splitApp(t *testing.T) (*App, []string) {
 	a.core.TrackLast()
 	keys(a, "space", "w", "v")
 	return a, ps
-}
-
-// appOf is an App around c, for a Core made by hand: c is drawn by the App it
-// returns.
-func appOf(c *core.Core) *App {
-	app := App{
-		core:     c,
-		caret:    nil,
-		cellSize: nil,
-		w:        0,
-		h:        0,
-		term:     nil,
-		hsel: hoverSel{
-			text:     "",
-			dragging: false,
-			on:       false,
-			a:        core.HoverPt{Row: 0, Col: 0},
-			b:        core.HoverPt{Row: 0, Col: 0},
-		},
-		hview: hoverViewCache{
-			text:  "",
-			diags: nil,
-			boxW:  0,
-			boxH:  0,
-			fill:  false,
-			gen:   0,
-			v:     core.HoverView{Width: 0, Height: 0},
-			ok:    false,
-		},
-		toast: copiedToast{seq: 0, on: false},
-		mux: muxPane{
-			b:          nil,
-			resolved:   false,
-			cfg:        nil,
-			id:         "",
-			visible:    false,
-			offTold:    false,
-			newBackend: nil,
-			parents:    nil,
-			gui:        nil,
-		},
-		areas: areaSizes{
-			showSide:    false,
-			showTerm:    false,
-			sideW:       0,
-			panelH:      0,
-			previewPct:  0,
-			diffLeftPct: 0,
-			explorerPct: 0,
-			resizeMode:  false,
-			resizing:    0,
-		},
-		ptr: pointerState{
-			capture:    0,
-			lastClick:  click{x: 0, y: 0, at: time.Time{}},
-			dragButton: false,
-			wheelAxis: wheelLock{
-				last:       time.Time{},
-				horizontal: false,
-				otherSince: time.Time{},
-				otherLast:  time.Time{},
-				otherCount: 0,
-				now:        nil,
-			},
-		},
-		askReleases: false,
-		quitting:    false,
-		later:       nil,
-		report: fileReport{to: nil, last: ctl.PrimaryFile{
-			File:       "",
-			Diff:       nil,
-			Restricted: false,
-			Git:        nil,
-		}, done: false},
-	}
-	a := &app
-	c.SetPort(a)
-	return a
 }
 
 // appWithTabs is an App whose editor, made by New on an empty folder, shows
