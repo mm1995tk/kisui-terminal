@@ -12,4 +12,4 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 # GUI（npm の coneko-term）と同じ版にして、画面がずれないようにする。
 # 上げるときは package.json の coneko-term も同じ版にそろえる（毎日の update-flake.yml が scripts/update-coneko-term.sh でそろえて上げる）
-coneko-term = "=0.3.0"
+coneko-term = "=0.4.0"
