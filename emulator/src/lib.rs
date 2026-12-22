@@ -130,3 +130,149 @@ pub extern "C" fn em_snapshot_release() {
     // SAFETY: term() と同じ
     unsafe { SNAPSHOT = Vec::new() };
 }
+
+#[cfg(test)]
+mod tests {
+    //! Go から呼ぶのと同じ関数（`em_*`）を通して、kisui serve が欄の画面を持ち、GUI に渡す流れを確かめる。
+    //! 端末はインスタンスごとに 1 つ（static）なので、テストは 1 つずつ動かす（`LOCK`）。
+    use super::*;
+    use coneko_term::screen::{Cell, Cursor};
+    use std::sync::Mutex;
+
+    static LOCK: Mutex<()> = Mutex::new(());
+
+    /// 1 つのテストが落ちても、ほかのテストは続けて動かす（毒されたロックも取る）。
+    fn lock() -> std::sync::MutexGuard<'static, ()> {
+        LOCK.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Go と同じく `em_alloc` の領域に書いてから `em_write` に渡す。捨てた返事のバイト数を返す。
+    fn write(bytes: &[u8]) -> u32 {
+        let len = bytes.len() as u32;
+        let p = em_alloc(len);
+        // SAFETY: p は len バイトを確保した領域で、書いたあと同じ len で返す
+        unsafe {
+            std::ptr::copy_nonoverlapping(bytes.as_ptr(), p, bytes.len());
+            let dropped = em_write(p, len);
+            em_free(p, len);
+            dropped
+        }
+    }
+
+    /// `em_serialize`・`em_text` が作ったバイト列を読んで手放す。
+    fn take_snapshot(len: u32) -> Vec<u8> {
+        // SAFETY: em_snapshot_ptr から len バイトは、em_snapshot_release まで読める
+        let v = unsafe { std::slice::from_raw_parts(em_snapshot_ptr(), len as usize).to_vec() };
+        em_snapshot_release();
+        v
+    }
+
+    fn text(scrollback: u32) -> String {
+        String::from_utf8(take_snapshot(em_text(scrollback))).unwrap()
+    }
+
+    /// scrollback と画面の、全部の行のセル（字・色・装飾）と折り返しの印、カーソル。
+    fn state() -> (Vec<(Vec<Cell>, bool)>, Cursor) {
+        let s = term().screen();
+        let mut rows = Vec::new();
+        for i in 0..s.scrollback_len() {
+            let l = s.scrollback_row(i);
+            rows.push((l.cells().to_vec(), l.is_wrapped()));
+        }
+        for y in 0..s.rows() {
+            let l = s.row(y);
+            rows.push((l.cells().to_vec(), l.is_wrapped()));
+        }
+        (rows, s.cursor())
+    }
+
+    /// PTY の出力（色・太字・下線・全角・折り返し・scrollback・カーソルの形と位置）。
+    const OUTPUT: &[u8] =
+        "l1\r\nl2\r\nl3\r\nl4\r\nl5\r\nl6\r\n\x1b[1;31mred\x1b[0m \x1b[4;38;5;208m下線\x1b[0m\r\n\
+        \x1b[48;2;10;20;30m0123456789abcdef\x1b[0m\r\n\x1b[3 q\x1b[2;5H"
+            .as_bytes();
+
+    /// 書き込み・リサイズのあと、画面を書き出して新しい端末に書き戻す（再接続）と、
+    /// scrollback を含むセル・カーソル・テキストが同じになり、書き戻しで返事が出ない。
+    #[test]
+    fn restore_reproduces_screen_without_replies() {
+        let _g = lock();
+        em_new(4, 12);
+        write(OUTPUT);
+        em_resize(5, 10);
+        assert_eq!(em_size(), (5 << 16) | 10);
+        write(b"\x1b[7mrev\x1b[0m");
+        assert!(
+            term().screen().scrollback_len() > 0,
+            "scrollback が無いので、履歴の再現を確かめられない"
+        );
+        let before = state();
+        let text_before = text(100);
+        let snapshot = take_snapshot(em_serialize(1000));
+
+        // 再接続: GUI は空の端末に書き出したバイト列を書く。サーバーも同じ手順で確かめる
+        em_new(5, 10);
+        assert_eq!(
+            write(&snapshot),
+            0,
+            "書き戻しで返事が出た（返事を二重に送る）"
+        );
+        assert_eq!(state(), before);
+        assert_eq!(em_cursor(), ((before.1.y as u32) << 16) | before.1.x as u32);
+        assert_eq!(text(100), text_before);
+        // 書き戻した画面をもう一度書き出しても同じ
+        assert_eq!(take_snapshot(em_serialize(1000)), snapshot);
+    }
+
+    /// 履歴を含むテキスト: 頼んだ行数だけ scrollback を遡り、折り返しはつなげ、色は落とす。
+    #[test]
+    fn text_includes_requested_scrollback() {
+        let _g = lock();
+        em_new(3, 10);
+        write(b"l1\r\nl2\r\n\x1b[31mred\x1b[0m\r\n0123456789abc");
+        assert_eq!(text(0), "red\n0123456789abc");
+        assert_eq!(text(1), "l2\nred\n0123456789abc");
+        assert_eq!(text(100), "l1\nl2\nred\n0123456789abc");
+    }
+
+    /// 問い合わせへの返事は作られるが、`em_write` が捨てる（返事をするのは GUI だけ）。
+    /// クリップボードの読み取りなど、聞き手を待つ要求にもサーバーは答えない。
+    #[test]
+    fn replies_and_requests_are_dropped() {
+        let _g = lock();
+        em_new(24, 80);
+        for q in [
+            &b"\x1b[c"[..],
+            b"\x1b[?2026$p",
+            b"\x1b[>c",
+            b"\x1b[?u",
+            b"\x1b[6n",
+        ] {
+            assert!(
+                write(q) > 0,
+                "{q:?} に返事が無いので、捨てることを確かめられない"
+            );
+        }
+        // OSC 52 の読み取りはイベントになる（答えを待つ要求）
+        term().write(b"\x1b]52;c;?\x07");
+        assert!(!term().take_events().is_empty());
+        // em_write はイベントを捨てるだけで、既定の答え（decline）も送らない
+        assert_eq!(write(b"\x1b]52;c;?\x07"), 0);
+        assert!(term().take_output().is_empty());
+        assert!(term().take_events().is_empty());
+        assert_eq!(write(b"x"), 0);
+    }
+
+    /// `em_reset` は画面を始めに戻し、大きさは変えない。
+    #[test]
+    fn reset_keeps_size() {
+        let _g = lock();
+        em_new(4, 8);
+        write(b"abc\r\ndef");
+        assert_eq!(em_cursor(), (1 << 16) | 3);
+        em_reset();
+        assert_eq!(em_size(), (4 << 16) | 8);
+        assert_eq!(em_cursor(), 0);
+        assert_eq!(text(100), "\n\n\n");
+    }
+}
