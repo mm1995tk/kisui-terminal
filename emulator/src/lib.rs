@@ -105,7 +105,7 @@ pub extern "C" fn em_serialize(max_scrollback: u32) -> u32 {
 #[no_mangle]
 #[allow(static_mut_refs)]
 pub extern "C" fn em_text(scrollback: u32) -> u32 {
-    use coneko_term::selection::{text, total_rows, Pos};
+    use coneko_term::screen::selection::{text, total_rows, Pos};
     let s = term().screen();
     let start = s.scrollback_len().saturating_sub(scrollback as usize);
     let bytes = text(s, Pos::new(start, 0), Pos::new(total_rows(s), 0)).into_bytes();
