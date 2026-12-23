@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/trust"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/extcmd"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
@@ -67,7 +67,7 @@ func (s viewedStore) read() viewedFile {
 func markOf(root string, pr *Info, path string) viewedMark {
 	blob := ""
 	// --end-of-options: the path is not read as an option
-	if out, err := trust.Run(root, nil, "git", "rev-parse", "--verify", "--quiet", "--end-of-options", pr.HeadRefOid+":"+path); err == nil {
+	if out, err := extcmd.Run(root, nil, "git", "rev-parse", "--verify", "--quiet", "--end-of-options", pr.HeadRefOid+":"+path); err == nil {
 		blob = strings.TrimSpace(string(out))
 	}
 	return viewedMark{Head: pr.HeadRefOid, Blob: blob}

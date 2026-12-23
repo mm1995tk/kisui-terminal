@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/extcmd"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/prline"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/trust"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
@@ -49,7 +49,7 @@ func (s Sync) Text() msg.Msg {
 
 // SyncWith compares HEAD with the pull request's head commit oid.
 func SyncWith(root, oid string) Sync {
-	if _, err := trust.Run(root, nil, "git", "cat-file", "-e", oid+"^{commit}"); err != nil {
+	if _, err := extcmd.Run(root, nil, "git", "cat-file", "-e", oid+"^{commit}"); err != nil {
 		return Sync{
 			Known:      false,
 			Ahead:      0,
@@ -57,7 +57,7 @@ func SyncWith(root, oid string) Sync {
 			NotFetched: false,
 		}
 	}
-	out, err := trust.Run(root, nil, "git", "rev-list", "--left-right", "--count", "HEAD..."+oid)
+	out, err := extcmd.Run(root, nil, "git", "rev-list", "--left-right", "--count", "HEAD..."+oid)
 	if err != nil {
 		return Sync{
 			Known:      false,
@@ -93,7 +93,7 @@ type githubHost struct{ root string }
 const prListFields = "number,title,headRefName,isDraft,author"
 
 func (h githubHost) listPRs() ([]Summary, error) {
-	out, err := trust.Run(h.root, nil, "gh", "pr", "list", "--limit", "100", "--json", prListFields)
+	out, err := extcmd.Run(h.root, nil, "gh", "pr", "list", "--limit", "100", "--json", prListFields)
 	if err != nil {
 		return nil, err
 	}
@@ -103,7 +103,7 @@ func (h githubHost) listPRs() ([]Summary, error) {
 }
 
 func (h githubHost) branchPRs(branch string) ([]Summary, error) {
-	out, err := trust.Run(h.root, nil, "gh", "pr", "list", "--head", branch, "--json", prListFields)
+	out, err := extcmd.Run(h.root, nil, "gh", "pr", "list", "--head", branch, "--json", prListFields)
 	if err != nil {
 		return nil, err
 	}
@@ -117,7 +117,7 @@ func (h githubHost) viewPR(num int) (*Info, error) {
 	if num > 0 {
 		args = append(args, fmt.Sprint(num))
 	}
-	out, err := trust.Run(h.root, nil, "gh", append(args, "--json", prFields)...)
+	out, err := extcmd.Run(h.root, nil, "gh", append(args, "--json", prFields)...)
 	if err != nil {
 		return nil, err
 	}
@@ -129,17 +129,17 @@ func (h githubHost) viewPR(num int) (*Info, error) {
 }
 
 func (h githubHost) checkoutPR(pr *Info) error {
-	_, err := trust.Run(h.root, nil, "gh", "pr", "checkout", fmt.Sprint(pr.Number))
+	_, err := extcmd.Run(h.root, nil, "gh", "pr", "checkout", fmt.Sprint(pr.Number))
 	return err
 }
 
 // fetchPR fetches the ref GitHub keeps the head of every pull request at.
 func (h githubHost) fetchPR(pr *Info) {
-	trust.Run(h.root, nil, "git", "fetch", "--quiet", "origin", fmt.Sprintf("refs/pull/%d/head", pr.Number), "refs/heads/"+pr.BaseRefName)
+	extcmd.Run(h.root, nil, "git", "fetch", "--quiet", "origin", fmt.Sprintf("refs/pull/%d/head", pr.Number), "refs/heads/"+pr.BaseRefName)
 }
 
 // ghRun runs gh for gql; tests replace it.
-var ghRun = trust.Run
+var ghRun = extcmd.Run
 
 // gql runs a GraphQL query through gh and decodes the "data" member into out.
 func gql(root, query string, vars map[string]any, out any) error {

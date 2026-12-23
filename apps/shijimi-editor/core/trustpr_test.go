@@ -6,7 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/trust"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/extcmd"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/trust"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost"
 )
 
@@ -70,7 +71,7 @@ func prOrigin(t *testing.T, withHead bool) (root string, pr *prhost.Info) {
 
 // hasCommit reports whether the repository at root has commit oid.
 func hasCommit(root, oid string) bool {
-	_, err := trust.Run(root, nil, "git", "cat-file", "-e", oid+"^{commit}")
+	_, err := extcmd.Run(root, nil, "git", "cat-file", "-e", oid+"^{commit}")
 	return err == nil
 }
 

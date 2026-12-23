@@ -13,8 +13,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/extcmd"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/prline"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/trust"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
@@ -26,7 +26,7 @@ import (
 // glab holds the token, so the editor reads no token and sends none. The
 // editor names the server and the project to both (glTarget): those of the
 // remote origin, which the kind of host was taken from. glab runs only in
-// a trusted folder (trust.ExtCommands).
+// a trusted folder (extcmd.ExtCommands).
 //
 // The ID of a Info is the numeric id of the project the merge request is
 // in, and its Number the iid of the merge request. The ID of a Thread is
@@ -41,7 +41,7 @@ import (
 type gitlabHost struct{ root string }
 
 // glabRun runs glab, made by command; tests replace it.
-var glabRun = func(cmd *exec.Cmd, stdin []byte) ([]byte, error) { return trust.Output(cmd, stdin, "glab") }
+var glabRun = func(cmd *exec.Cmd, stdin []byte) ([]byte, error) { return extcmd.Output(cmd, stdin, "glab") }
 
 // glServer is the server and the project of the remote origin of the
 // folder, as glab is told them.
@@ -163,8 +163,8 @@ var glabSubfolder = func(host string) string {
 // trusted, what the table refuses is refused before anything (ssh -G) runs
 // for it.
 func (h gitlabHost) glNamed(args ...string) (glServer, error) {
-	if trust.ModeAt(h.root) != trust.Off {
-		if _, _, err := trust.RestrictedArgs("glab", args); err != nil {
+	if extcmd.ModeAt(h.root) != extcmd.Off {
+		if _, _, err := extcmd.RestrictedArgs("glab", args); err != nil {
 			return glServer{host: "", path: "", ssh: false}, err
 		}
 	}
@@ -261,7 +261,7 @@ func (h gitlabHost) api(method, endpoint string, body, out any) error {
 		stdin, _ = json.Marshal(body)
 		args = append(args, "--header", "Content-Type: application/json", "--input", "-")
 	}
-	cmd, err := trust.Command(h.root, "glab", args...)
+	cmd, err := extcmd.Command(h.root, "glab", args...)
 	if err != nil {
 		return err
 	}
@@ -389,7 +389,7 @@ func (h gitlabHost) branchPRs(branch string) ([]Summary, error) {
 
 func (h gitlabHost) viewPR(num int) (*Info, error) {
 	if num <= 0 {
-		out, err := trust.Run(h.root, nil, "git", "rev-parse", "--abbrev-ref", "HEAD")
+		out, err := extcmd.Run(h.root, nil, "git", "rev-parse", "--abbrev-ref", "HEAD")
 		if err != nil {
 			return nil, err
 		}
@@ -451,7 +451,7 @@ func (h gitlabHost) checkoutPR(pr *Info) error {
 	}
 	// --repo: the merge request of origin, which the list showed, and not one
 	// of the remote glab would choose (upstream before origin)
-	cmd, err := trust.Command(h.root, "glab", "mr", "checkout", fmt.Sprint(pr.Number), "--repo", repo)
+	cmd, err := extcmd.Command(h.root, "glab", "mr", "checkout", fmt.Sprint(pr.Number), "--repo", repo)
 	if err != nil {
 		return err
 	}
@@ -461,7 +461,7 @@ func (h gitlabHost) checkoutPR(pr *Info) error {
 
 // fetchPR fetches the ref GitLab keeps the head of every merge request at.
 func (h gitlabHost) fetchPR(pr *Info) {
-	trust.Run(h.root, nil, "git", "fetch", "--quiet", "origin", fmt.Sprintf("refs/merge-requests/%d/head", pr.Number), "refs/heads/"+pr.BaseRefName)
+	extcmd.Run(h.root, nil, "git", "fetch", "--quiet", "origin", fmt.Sprintf("refs/merge-requests/%d/head", pr.Number), "refs/heads/"+pr.BaseRefName)
 }
 
 // mrPath is the endpoint of the merge request pr. Its parts go into the path
@@ -863,7 +863,7 @@ func (h gitlabHost) position(refs glDiffRefs, diffs map[string]glFileDiff, t *Th
 	text := f.Diff
 	if text == "" && (f.Collapsed || f.TooLarge) {
 		// GitLab left the diff of a large file out: git makes the same one
-		out, err := trust.Run(h.root, nil, "git", "diff", "--no-color", "-U3", refs.BaseSha, refs.HeadSha, "--", f.NewPath)
+		out, err := extcmd.Run(h.root, nil, "git", "diff", "--no-color", "-U3", refs.BaseSha, refs.HeadSha, "--", f.NewPath)
 		if err != nil {
 			return nil, err
 		}

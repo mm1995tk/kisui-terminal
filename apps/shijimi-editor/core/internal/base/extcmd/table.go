@@ -1,4 +1,4 @@
-package trust
+package extcmd
 
 import (
 	"os"
@@ -15,7 +15,7 @@ import (
 //   - dest: how the server it talks to is chosen;
 //   - folderConfig: which files in the folder it reads settings of its own
 //     from, so that a folder that has one asks whether to trust it
-//     (Needed).
+//     (NeedTrust).
 //
 // A command the table does not have, and arguments its allow does not list,
 // do not run in a folder that is not trusted (restricted mode, and a folder
@@ -224,9 +224,9 @@ func hasGlabConfig(root string) bool {
 	return false
 }
 
-// commandsNeedTrust reports whether root has a file of the settings of a
-// command in the table, which the command would read.
-func commandsNeedTrust(root string) bool {
+// NeedTrust reports whether root has a file of the settings of a command in the
+// table, which the command would read.
+func NeedTrust(root string) bool {
 	for _, c := range extCommands {
 		if c.folderConfig != nil && c.folderConfig(root) {
 			return true

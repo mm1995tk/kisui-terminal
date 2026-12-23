@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/trust"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/extcmd"
 )
 
 func TestSplitReplaceArgs(t *testing.T) {
@@ -463,7 +463,7 @@ func TestGitGlobs(t *testing.T) {
 }
 
 // The git the editor runs does not run a command named in the repository's
-// config (core.fsmonitor), whether through trust.Run or ProjectFiles.
+// config (core.fsmonitor), whether through extcmd.Run or ProjectFiles.
 func TestGitDoesNotRunRepositoryCommands(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git not found")
@@ -485,7 +485,7 @@ func TestGitDoesNotRunRepositoryCommands(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "a.txt"), []byte("a"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := trust.Run(root, nil, "git", "status", "--porcelain"); err != nil {
+	if _, err := extcmd.Run(root, nil, "git", "status", "--porcelain"); err != nil {
 		t.Fatal(err)
 	}
 	if files := ProjectFiles(root); len(files) != 1 || files[0] != "a.txt" {

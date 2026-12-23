@@ -8,8 +8,8 @@ import (
 	"strings"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/diff"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/extcmd"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/regular"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/trust"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
@@ -37,7 +37,7 @@ type Loaded struct {
 // links. When it does not (a link into the middle of a repository), the
 // resolved top is returned.
 func Top(dir string) (string, error) {
-	out, err := trust.Run(dir, nil, "git", "rev-parse", "--show-toplevel")
+	out, err := extcmd.Run(dir, nil, "git", "rev-parse", "--show-toplevel")
 	if err != nil {
 		return "", err
 	}
@@ -69,7 +69,7 @@ func Top(dir string) (string, error) {
 // working tree only.
 func Load(gen int, root, base, right string, pr *prhost.Info) Loaded {
 	rev := EmptyTree
-	if out, err := trust.Run(root, nil, "git", "rev-parse", "--verify", "-q", "HEAD"); err == nil {
+	if out, err := extcmd.Run(root, nil, "git", "rev-parse", "--verify", "-q", "HEAD"); err == nil {
 		rev = strings.TrimSpace(string(out))
 	}
 	headRev := rev
@@ -102,10 +102,10 @@ func Load(gen int, root, base, right string, pr *prhost.Info) Loaded {
 			return msgOf(nil, msg.Err("gd.nopr"))
 		}
 		ref := "origin/" + pr.BaseRefName
-		if _, err := trust.Run(root, nil, "git", "rev-parse", "--verify", "-q", ref); err != nil {
+		if _, err := extcmd.Run(root, nil, "git", "rev-parse", "--verify", "-q", ref); err != nil {
 			ref = pr.BaseRefName
 		}
-		mb, err := trust.Run(root, nil, "git", "merge-base", ref, "HEAD")
+		mb, err := extcmd.Run(root, nil, "git", "merge-base", ref, "HEAD")
 		if err != nil {
 			return msgOf(nil, err)
 		}
@@ -115,7 +115,7 @@ func Load(gen int, root, base, right string, pr *prhost.Info) Loaded {
 	if head {
 		args = append(args, headRev)
 	}
-	out, err := trust.Run(root, nil, "git", append(args, "--no-color", "--no-ext-diff", "-M")...)
+	out, err := extcmd.Run(root, nil, "git", append(args, "--no-color", "--no-ext-diff", "-M")...)
 	if err != nil {
 		return msgOf(nil, err)
 	}
@@ -128,7 +128,7 @@ func Load(gen int, root, base, right string, pr *prhost.Info) Loaded {
 		if head {
 			args = append(args, headRev)
 		}
-		if names, err := trust.Run(root, nil, "git", args...); err == nil {
+		if names, err := extcmd.Run(root, nil, "git", args...); err == nil {
 			for p := range strings.SplitSeq(string(names), "\x00") {
 				if p != "" {
 					stale[p] = true
@@ -139,7 +139,7 @@ func Load(gen int, root, base, right string, pr *prhost.Info) Loaded {
 		}
 	}
 	if !head {
-		if untracked, err := trust.Run(root, nil, "git", "ls-files", "--others", "--exclude-standard", "--full-name", "-z", ":/"); err == nil {
+		if untracked, err := extcmd.Run(root, nil, "git", "ls-files", "--others", "--exclude-standard", "--full-name", "-z", ":/"); err == nil {
 			for p := range strings.SplitSeq(string(untracked), "\x00") {
 				if p == "" {
 					continue

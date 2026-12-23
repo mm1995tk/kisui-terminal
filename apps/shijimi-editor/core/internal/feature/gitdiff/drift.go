@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/trust"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/extcmd"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
@@ -45,12 +45,12 @@ func (d HeadDrift) Text() msg.Msg {
 // without an upstream has no remote to differ from.
 func DriftOf(root string, pr *prhost.Info) HeadDrift {
 	if pr != nil {
-		cur, _ := trust.Run(root, nil, "git", "rev-parse", "--abbrev-ref", "HEAD")
+		cur, _ := extcmd.Run(root, nil, "git", "rev-parse", "--abbrev-ref", "HEAD")
 		if strings.TrimSpace(string(cur)) != pr.HeadRefName {
 			return HeadDrift{Ref: fmt.Sprintf("PR #%d", pr.Number), PR: true, Sync: prhost.SyncWith(root, pr.HeadRefOid)}
 		}
 	}
-	out, err := trust.Run(root, nil, "git", "rev-parse", "--abbrev-ref", "@{upstream}")
+	out, err := extcmd.Run(root, nil, "git", "rev-parse", "--abbrev-ref", "@{upstream}")
 	if err != nil {
 		return HeadDrift{
 			Ref: "",

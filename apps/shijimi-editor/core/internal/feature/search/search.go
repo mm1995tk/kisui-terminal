@@ -12,9 +12,9 @@ import (
 	"unicode/utf8"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/extcmd"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/paths"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/regular"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/trust"
 )
 
 const (
@@ -165,7 +165,7 @@ func planHit(re *regexp.Regexp, o Opts, line string) (h *Hit, ok bool) {
 // tracked and untracked-but-not-ignored files in a git work tree, otherwise a
 // walk that skips the usual build directories.
 func ProjectFiles(root string) []string {
-	if out, err := trust.Run(root, nil, "git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"); err == nil {
+	if out, err := extcmd.Run(root, nil, "git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"); err == nil {
 		var files []string
 		for f := range strings.SplitSeq(string(out), "\x00") {
 			if f != "" {

@@ -12,8 +12,8 @@ import (
 	"time"
 
 	"github.com/mm1995tk/shijimi-editor/core/config"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/extcmd"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/prline"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/trust"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost/glabfake"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
@@ -166,8 +166,8 @@ func TestPRHostOfFolder(t *testing.T) {
 	// a folder that is not trusted is read the same way
 	untrusted(t)
 	root = glabfake.Repo(t, "https://gitlab.com/group/r.git")
-	trust.Restrict(root, trust.Full)
-	defer trust.Restrict(root, trust.Off)
+	extcmd.Restrict(root, extcmd.Full)
+	defer extcmd.Restrict(root, extcmd.Off)
 	if !isGitLab(root) {
 		t.Error("a folder that is not trusted is not GitLab")
 	}

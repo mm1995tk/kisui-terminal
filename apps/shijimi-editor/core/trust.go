@@ -6,7 +6,8 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core/cells"
 	"github.com/mm1995tk/shijimi-editor/core/config"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/trust"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/extcmd"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/trust"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
@@ -129,7 +130,7 @@ func (a *Core) answerTrust(choice int) []Effect {
 			// asked by :trust in a folder that opened without asking: it goes
 			// into restricted mode, as the question says
 			a.Trust.Restricted = true
-			trust.Restrict(a.Root, trust.Full)
+			extcmd.Restrict(a.Root, extcmd.Full)
 			effects = a.ExecCommand("config-reload")
 		}
 		if q.declined != nil {
@@ -149,7 +150,7 @@ func (a *Core) answerTrust(choice int) []Effect {
 	}
 	a.Trust.Restricted = false
 	a.Trust.prFetchDeclined = false
-	trust.Restrict(a.Root, trust.Off)
+	extcmd.Restrict(a.Root, extcmd.Off)
 	a.Status.Msg, a.Status.Err = msg.Msg{Key: "", Args: nil}, false
 	effects := a.ExecCommand("config-reload")
 	// the mistake in the project's settings, if any, stays on the status line
@@ -296,11 +297,11 @@ func (ts *trustState) restrictIfNeeded(root string, single bool) {
 	if ts.Restricted {
 		return
 	}
-	if trust.ModeAt(root) != trust.Guard || !trust.Needed(root) {
+	if extcmd.ModeAt(root) != extcmd.Guard || !trust.Needed(root) {
 		return
 	}
 	ts.Restricted = true
-	trust.Restrict(root, trust.Full)
+	extcmd.Restrict(root, extcmd.Full)
 	if !single {
 		ts.ask(trustOnOpen)
 	}
@@ -322,5 +323,5 @@ func (a *Core) trustCommand() {
 // gitRestricted reports whether the git of the folder runs restricted (the
 // folder is not trusted): then only the git that reads runs.
 func (a *Core) gitRestricted() bool {
-	return trust.ModeAt(a.Root) != trust.Off
+	return extcmd.ModeAt(a.Root) != extcmd.Off
 }

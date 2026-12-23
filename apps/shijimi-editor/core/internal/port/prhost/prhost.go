@@ -13,8 +13,9 @@ import (
 	"time"
 
 	"github.com/mm1995tk/shijimi-editor/core/config"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/extcmd"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/paths"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/prline"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/trust"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
@@ -111,7 +112,7 @@ var prSettings struct {
 // UseSettings takes the settings of pull requests from cfg and o. It is
 // called whenever the settings are read.
 func UseSettings(cfg *config.Config, o config.Options) {
-	dir, ok := trust.StateDir(o)
+	dir, ok := paths.StateDir(o)
 	if !ok {
 		dir = ""
 	}
@@ -155,7 +156,7 @@ func prHostKind(host string, named map[string]string) string {
 // get-url` only reads the config: it runs none of the repository's commands
 // and talks to no remote, so it runs in a folder that is not trusted too.
 func originURL(root string) string {
-	cmd := trust.GitCommand("remote", "get-url", "origin")
+	cmd := extcmd.GitCommand("remote", "get-url", "origin")
 	cmd.Dir = root
 	out, err := cmd.Output()
 	if err != nil {
@@ -299,7 +300,7 @@ func Checkout(root string, pr *Info) error {
 // Fetch brings the pull request's head commit and its base branch into the
 // local repository, so they can be compared with HEAD. Failures are ignored:
 // the comparison then reports what it can. It runs only in a trusted folder
-// (trust.RestrictedArgs refuses it otherwise): git fetch runs as the repository's
+// (extcmd.RestrictedArgs refuses it otherwise): git fetch runs as the repository's
 // config says.
 func Fetch(root string, pr *Info) {
 	prHostOf(root).fetchPR(pr)

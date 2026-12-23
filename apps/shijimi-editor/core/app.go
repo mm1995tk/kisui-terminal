@@ -11,12 +11,13 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/config"
 	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/extcmd"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/paths"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/trust"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/widget"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/agent"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/lspui"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/trust"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/ide"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/lsp"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost"
@@ -120,7 +121,7 @@ func New(p Port, dir, file string, b Build) (*Core, error) {
 		return nil, err
 	}
 	a.markList() // the marks of agents kept for the folder (mark.go)
-	if out, err := trust.Run(abs, nil, "git", "rev-parse", "--abbrev-ref", "HEAD"); err == nil {
+	if out, err := extcmd.Run(abs, nil, "git", "rev-parse", "--abbrev-ref", "HEAD"); err == nil {
 		a.Branch = strings.TrimSpace(string(out))
 	}
 	if top, err := gitdiff.Top(abs); err == nil {
@@ -199,14 +200,14 @@ func build(sh *Shared, p Port, root string, single bool) (*Core, error) {
 	untrusted := !trust.IsTrusted(sh.Build.Config, root)
 	restricted := untrusted && trust.Needed(root)
 	// before the first git the editor runs in it
-	trust.Restrict(root, trust.ModeOf(untrusted, restricted))
+	extcmd.Restrict(root, extcmd.ModeOf(untrusted, restricted))
 	o := sh.Build.Config
 	o.NoProject = restricted
 	cfg, err := config.Load(root, o)
 	// also with a mistake: the settings that did read give the language of the report
 	p.ConfigRead(cfg)
 	if err != nil {
-		trust.Restrict(root, trust.Off)
+		extcmd.Restrict(root, extcmd.Off)
 		return nil, err
 	}
 	prhost.UseSettings(cfg, o)
@@ -407,7 +408,7 @@ func (a *Core) Close() {
 		}
 	}
 	a.Lsp.stopAll()
-	trust.Restrict(a.Root, trust.Off)
+	extcmd.Restrict(a.Root, extcmd.Off)
 }
 
 // ---- helpers ----

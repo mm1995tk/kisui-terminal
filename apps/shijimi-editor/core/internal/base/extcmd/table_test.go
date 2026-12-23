@@ -1,4 +1,4 @@
-package trust
+package extcmd
 
 import "testing"
 

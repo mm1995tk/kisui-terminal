@@ -10,7 +10,7 @@ import (
 	"github.com/alecthomas/chroma/v2/lexers"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/diff"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/trust"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/extcmd"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/agent"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
@@ -93,7 +93,7 @@ func NewView(f *diff.File, rev, top string) View {
 	}
 	var old []string
 	if f.Status != "added" {
-		if out, err := trust.Run(top, nil, "git", "show", rev+":"+path); err == nil {
+		if out, err := extcmd.Run(top, nil, "git", "show", rev+":"+path); err == nil {
 			old = splitText(string(out))
 		}
 	}

@@ -10,7 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/mm1995tk/shijimi-editor/core/ctl"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/trust"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/extcmd"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/gitdiff"
 )
 
@@ -293,9 +293,9 @@ func (e *Explorer) loadGitStatus() {
 	}
 	// --ignored=matching lists an ignored directory as one entry instead of
 	// every file under it. Git before 2.18 lacks it; fall back to no ignores.
-	out, err := trust.Run(e.root.Path, nil, "git", "status", "--porcelain", "--untracked-files=all", "--ignored=matching", "-z")
+	out, err := extcmd.Run(e.root.Path, nil, "git", "status", "--porcelain", "--untracked-files=all", "--ignored=matching", "-z")
 	if err != nil {
-		out, err = trust.Run(e.root.Path, nil, "git", "status", "--porcelain", "--untracked-files=all", "-z")
+		out, err = extcmd.Run(e.root.Path, nil, "git", "status", "--porcelain", "--untracked-files=all", "-z")
 		if err != nil {
 			return
 		}

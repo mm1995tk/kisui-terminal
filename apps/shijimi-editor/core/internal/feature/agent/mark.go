@@ -15,7 +15,7 @@ import (
 	"syscall"
 
 	"github.com/mm1995tk/shijimi-editor/core/config"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/trust"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/paths"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
@@ -89,14 +89,14 @@ type MarksWrite struct {
 }
 
 // MarksFile is where the marks of the folder root are kept: a file named by
-// the folder under marks/ in the user's state directory (trust.StateDir), next to
+// the folder under marks/ in the user's state directory (paths.StateDir), next to
 // the list of trusted folders.
 func MarksFile(o config.Options, root string) (string, bool) {
-	dir, ok := trust.StateDir(o)
+	dir, ok := paths.StateDir(o)
 	if !ok {
 		return "", false
 	}
-	sum := sha256.Sum256([]byte(trust.Canonical(root)))
+	sum := sha256.Sum256([]byte(paths.Canonical(root)))
 	return filepath.Join(dir, "marks", hex.EncodeToString(sum[:8])+".json"), true
 }
 

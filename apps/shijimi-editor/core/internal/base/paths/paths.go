@@ -3,8 +3,11 @@
 package paths
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/mm1995tk/shijimi-editor/core/config"
 )
 
 // SkipDirs are the directories that file walks (project search, the file
@@ -17,4 +20,39 @@ func RelTo(root, p string) string {
 		return r
 	}
 	return p
+}
+
+// StateDir is the user's state directory of shijimi-editor:
+// $XDG_STATE_HOME/shijimi-editor (or ~/.local/state/shijimi-editor;
+// shijimi-editor-nightly for a nightly build). ok is false when there is no
+// home directory to put it in.
+func StateDir(o config.Options) (string, bool) {
+	base := os.Getenv("XDG_STATE_HOME")
+	if !filepath.IsAbs(base) {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return "", false
+		}
+		base = filepath.Join(home, ".local", "state")
+	}
+	return filepath.Join(base, "shijimi-editor"+o.DirSuffix), true
+}
+
+// Canonical is dir made absolute and with its symbolic links resolved, so
+// that one folder is one path in the list.
+func Canonical(dir string) string {
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return filepath.Clean(dir)
+	}
+	if real, err := filepath.EvalSymlinks(abs); err == nil {
+		return real
+	}
+	return abs
+}
+
+// Within reports whether dir is root or a folder under it.
+func Within(dir, root string) bool {
+	rel, err := filepath.Rel(root, dir)
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }

@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/trust"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/extcmd"
 )
 
 func touchLater(t *testing.T, path, content string) {
@@ -85,14 +85,14 @@ func TestWatchRefreshesTreeAfterExternalChange(t *testing.T) {
 	// b.txt is not open in a tab, so only the periodic refresh can notice it.
 	path := filepath.Join(dir, "b.txt")
 	os.WriteFile(path, []byte("b\n"), 0o644)
-	if out, err := trust.Run(dir, nil, "git", "init", "-q"); err != nil {
+	if out, err := extcmd.Run(dir, nil, "git", "init", "-q"); err != nil {
 		t.Skipf("git unavailable: %v %s", err, out)
 	}
 	git := []string{"-c", "user.name=t", "-c", "user.email=t@t"}
-	if out, err := trust.Run(dir, nil, "git", append(git, "add", "a.txt", "b.txt")...); err != nil {
+	if out, err := extcmd.Run(dir, nil, "git", append(git, "add", "a.txt", "b.txt")...); err != nil {
 		t.Skipf("git add failed: %v %s", err, out)
 	}
-	if out, err := trust.Run(dir, nil, "git", append(git, "commit", "-qm", "init")...); err != nil {
+	if out, err := extcmd.Run(dir, nil, "git", append(git, "commit", "-qm", "init")...); err != nil {
 		t.Skipf("git commit failed: %v %s", err, out)
 	}
 	a.Explorer.Refresh()
@@ -127,7 +127,7 @@ func TestWatchRefreshesTreeAfterExternalChange(t *testing.T) {
 		t.Fatal("externally created file not in tree")
 	}
 
-	trust.Run(dir, nil, "git", "checkout", ".")
+	extcmd.Run(dir, nil, "git", "checkout", ".")
 	tick(treeRefreshTicks - 1)
 	if a.Explorer.Git[path] != "M" {
 		t.Fatalf("mark cleared before treeRefreshTicks: %q", a.Explorer.Git[path])

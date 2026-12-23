@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/extcmd"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/prline"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/trust"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
@@ -44,7 +44,7 @@ type forgejoHost struct{ root string }
 // teaRun runs tea in dir and gives what it printed and what it wrote to its
 // standard error; tests replace it.
 var teaRun = func(dir string, stdin []byte, args ...string) ([]byte, []byte, error) {
-	cmd, err := trust.Command(dir, "tea", args...)
+	cmd, err := extcmd.Command(dir, "tea", args...)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -345,7 +345,7 @@ func (h forgejoHost) branchPRs(branch string) ([]Summary, error) {
 
 func (h forgejoHost) viewPR(num int) (*Info, error) {
 	if num <= 0 {
-		out, err := trust.Run(h.root, nil, "git", "rev-parse", "--abbrev-ref", "HEAD")
+		out, err := extcmd.Run(h.root, nil, "git", "rev-parse", "--abbrev-ref", "HEAD")
 		if err != nil {
 			return nil, err
 		}
@@ -410,7 +410,7 @@ func (h forgejoHost) checkoutPR(pr *Info) error {
 
 // git runs git in the folder and gives what it printed, trimmed.
 func (h forgejoHost) git(args ...string) (string, error) {
-	out, err := trust.Run(h.root, nil, "git", args...)
+	out, err := extcmd.Run(h.root, nil, "git", args...)
 	return strings.TrimSpace(string(out)), err
 }
 
@@ -462,7 +462,7 @@ func (h forgejoHost) checkoutFork(num int, branch string) error {
 
 // fetchPR fetches the ref Forgejo keeps the head of every pull request at.
 func (h forgejoHost) fetchPR(pr *Info) {
-	trust.Run(h.root, nil, "git", "fetch", "--quiet", "origin", fjPullRef(pr.Number), "refs/heads/"+pr.BaseRefName)
+	extcmd.Run(h.root, nil, "git", "fetch", "--quiet", "origin", fjPullRef(pr.Number), "refs/heads/"+pr.BaseRefName)
 }
 
 // fjReview is a review of a pull request.
@@ -717,7 +717,7 @@ func (h forgejoHost) sameLine(c fjComment, commit string, line int, unchecked bo
 	if !ok {
 		return unchecked
 	}
-	out, err := trust.Run(h.root, nil, "git", "cat-file", "blob", commit+":"+c.Path)
+	out, err := extcmd.Run(h.root, nil, "git", "cat-file", "blob", commit+":"+c.Path)
 	if err != nil {
 		return false
 	}
@@ -746,10 +746,10 @@ func (h forgejoHost) mergeBase(pr *Info, commit string) string {
 		return ""
 	}
 	ref := "origin/" + pr.BaseRefName
-	if _, err := trust.Run(h.root, nil, "git", "rev-parse", "--verify", "-q", ref); err != nil {
+	if _, err := extcmd.Run(h.root, nil, "git", "rev-parse", "--verify", "-q", ref); err != nil {
 		ref = "refs/heads/" + pr.BaseRefName
 	}
-	out, err := trust.Run(h.root, nil, "git", "merge-base", "--end-of-options", ref, commit)
+	out, err := extcmd.Run(h.root, nil, "git", "merge-base", "--end-of-options", ref, commit)
 	if err != nil {
 		return ""
 	}
@@ -775,13 +775,13 @@ func (h forgejoHost) followLines(from, to, path string, line, extra int) (int, l
 	if from == "" || to == "" {
 		return 0, lineUnknown
 	}
-	out, err := trust.Run(h.root, nil, "git", "diff", "--no-ext-diff", "--no-textconv", "--no-color", "-U0", "--inter-hunk-context=0", "--end-of-options", from, to, "--", ":(top,literal)"+path)
+	out, err := extcmd.Run(h.root, nil, "git", "diff", "--no-ext-diff", "--no-textconv", "--no-color", "-U0", "--inter-hunk-context=0", "--end-of-options", from, to, "--", ":(top,literal)"+path)
 	if err != nil {
 		return 0, lineUnknown
 	}
 	if len(out) == 0 {
 		// no difference: also when the file is in neither commit
-		if _, err := trust.Run(h.root, nil, "git", "cat-file", "-e", to+":"+path); err != nil {
+		if _, err := extcmd.Run(h.root, nil, "git", "cat-file", "-e", to+":"+path); err != nil {
 			return 0, lineUnknown
 		}
 		return line, lineSame

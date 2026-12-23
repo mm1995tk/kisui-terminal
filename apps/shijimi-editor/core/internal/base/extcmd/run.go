@@ -1,4 +1,8 @@
-package trust
+// Package extcmd runs the external commands of the editor (git, gh, glab,
+// tea) in a folder. In a folder that is not trusted, a command runs only as
+// the table of commands allows (table.go), restricted (restrict.go); which
+// folders are trusted is not decided here.
+package extcmd
 
 import (
 	"bytes"
