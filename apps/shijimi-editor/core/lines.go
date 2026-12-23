@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/lspdata"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/popup"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
@@ -149,10 +150,13 @@ func (a *Core) statusDiagnostics() (errs, warns int) {
 		return 0, 0
 	}
 	for _, d := range a.Lsp.diagnostics(t.Buf.Path) {
-		if sevRank(d.Severity) == 1 {
+		switch lspdata.SeverityOf(d.Severity) {
+		case lspdata.SeverityError:
 			errs++
-		} else if d.Severity == 2 {
+		case lspdata.SeverityWarning:
 			warns++
+		case lspdata.SeverityInfo, lspdata.SeverityHint:
+			// not counted
 		}
 	}
 	return errs, warns

@@ -6,8 +6,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/alecthomas/chroma/v2"
-
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/diff"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/extcmd"
@@ -15,7 +13,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/theme"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/syntax"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost"
 )
@@ -980,7 +978,7 @@ func (a *Core) diffLeftPane(t *Tab, dv *DiffView, g DiffGeom, info *gitdiff.Diff
 // marked deleted when it is part of a change.
 func oldLine(dv *DiffView, r gitdiff.Row, o PaneOpts, unit int) PaneLine {
 	line := func(i int) []rune { return []rune(dv.Old[i]) }
-	ln := sourceLine(len(dv.Old), line, lexLine(dv.Old[r.Old], dv.Lexer), r.Old, o, unit)
+	ln := sourceLine(len(dv.Old), line, syntax.Line(dv.Old[r.Old], dv.Lexer), r.Old, o, unit)
 	ln.Words = ColsOf(dv.OldSpans[r.Old])
 	if r.Changed {
 		ln.Marks = []style.Mark{{Kind: style.MarkDeleted, Style: style.StyleDiffDelSign}}
@@ -995,37 +993,6 @@ func ColsOf(spans []diff.Span) []Cols {
 		out = append(out, Cols{Start: s.Start, End: s.End})
 	}
 	return out
-}
-
-// LexSpans splits text, one line, into runs of one syntax color, colored by
-// LexColors as a line of a tab is. With no lexer (or when lexing fails) it is
-// one run of the plain text color.
-func LexSpans(text string, lex chroma.Lexer) []style.Span {
-	if lc := lexLine(text, lex); lc != nil {
-		return spansOf([]rune(text), lc)
-	}
-	return []style.Span{{
-		Text:      text,
-		Style:     "",
-		Bg:        "",
-		Bold:      false,
-		Italic:    false,
-		Underline: false,
-		Strike:    false,
-		Link:      "",
-	}}
-}
-
-// lexLine is the per-rune colors of text, one line, lexed alone by lex; nil
-// with no lexer or when lexing fails.
-func lexLine(text string, lex chroma.Lexer) []string {
-	if lex == nil {
-		return nil
-	}
-	if c := LexColors(lex, theme.Chroma(), []string{text}); c != nil {
-		return c[0]
-	}
-	return nil
 }
 
 // ---- rendering ----

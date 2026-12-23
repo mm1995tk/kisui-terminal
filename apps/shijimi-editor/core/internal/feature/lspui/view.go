@@ -6,6 +6,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/cells"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/lspdata"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
 )
@@ -81,13 +82,15 @@ func hoverTitle(k HoverKind) msg.Msg {
 }
 
 func hoverSeverity(sev int) msg.Msg {
-	switch sevRank(sev) {
-	case 2:
+	switch lspdata.SeverityOf(sev) {
+	case lspdata.SeverityWarning:
 		return msg.T("hover.sev.warning")
-	case 3:
+	case lspdata.SeverityInfo:
 		return msg.T("hover.sev.info")
-	case 4:
+	case lspdata.SeverityHint:
 		return msg.T("hover.sev.hint")
+	case lspdata.SeverityError:
+		// handled after the switch
 	}
 	return msg.T("hover.sev.error")
 }
@@ -123,14 +126,15 @@ func (v HoverView) SectionRow(i int) int {
 }
 
 // NewHoverView lays text and diags out inside a box of at most boxW x boxH
-// cells (borders, padding and the keys included), colored with st. With fill
-// the box is that size whatever the text is (the zoomed popup).
-func NewHoverView(text string, diags []HoverDiag, boxW, boxH int, fill bool, st Style) HoverView {
+// cells (borders, padding and the keys included), in the colors of the
+// current theme. With fill the box is that size whatever the text is (the
+// zoomed popup).
+func NewHoverView(text string, diags []HoverDiag, boxW, boxH int, fill bool) HoverView {
 	cw := max(boxW-4, 1)
-	secs := hoverSections(text, diags, st.Code)
+	secs := hoverSections(text, diags, true)
 	for i := range secs {
-		if secs[i].kind == HoverDiagnostic && st.Diag != nil {
-			secs[i].sevStyle = st.Diag(secs[i].sev)
+		if secs[i].kind == HoverDiagnostic {
+			secs[i].sevStyle = lspdata.DiagStyle(lspdata.SeverityOf(secs[i].sev))
 		}
 	}
 	var lines []hoverLine

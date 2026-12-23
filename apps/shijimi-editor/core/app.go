@@ -16,6 +16,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/paths"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/picture"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/syntax"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/theme"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/widget"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/worktree"
@@ -639,7 +640,7 @@ func (a *Core) saveTo(t *Tab, v string) []Effect {
 	}
 	isNew := t.Buf.Path != v
 	t.Buf.SetPath(v)
-	t.Hl = NewHighlighter(v)
+	t.Hl = syntax.NewHighlighter(v)
 	cmd := a.saveTab(t)
 	if isNew {
 		a.attachLSP(t)
@@ -867,7 +868,7 @@ func (a *Core) findNext(from buffer.Pos, backward bool) {
 
 func (a *Core) toggleComment() {
 	if t := a.CurText(); t != nil {
-		t.Buf.ToggleComment(commentPrefix(t.Buf.Path))
+		t.Buf.ToggleComment(syntax.CommentPrefix(t.Buf.Path))
 		a.Follow = true
 	}
 }
@@ -1701,7 +1702,7 @@ func (a *Core) MovePaths(old, v string) {
 		switch {
 		case t.Kind() == TabText && t.Buf.Path == old:
 			t.Buf.SetPath(v)
-			t.Hl = NewHighlighter(v)
+			t.Hl = syntax.NewHighlighter(v)
 		case t.Kind() == TabText && strings.HasPrefix(t.Buf.Path, old+string(filepath.Separator)):
 			t.Buf.SetPath(v + t.Buf.Path[len(old):])
 		case t.Kind() == TabImage && t.Image().Path == old:

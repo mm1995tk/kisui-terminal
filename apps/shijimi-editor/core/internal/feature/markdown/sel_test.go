@@ -16,7 +16,7 @@ func TestSelTextLikeABrowser(t *testing.T) {
 		"| a | b |\n|---|---|\n| 1 | two words here |\n\n" +
 		"```go\nfunc main() {  }\n```\n\n---\n\nend"
 	w := 30
-	doc := Render(src, w, Opts{
+	doc := render(src, w, Opts{
 		Mermaid:     nil,
 		Image:       nil,
 		Wrapped:     nil,
@@ -38,7 +38,7 @@ func TestSelTextLikeABrowser(t *testing.T) {
 }
 
 func TestSelTextPartial(t *testing.T) {
-	doc := Render("hello world\n\n- abc def", 40, Opts{
+	doc := render("hello world\n\n- abc def", 40, Opts{
 		Mermaid:     nil,
 		Image:       nil,
 		Wrapped:     nil,
@@ -65,7 +65,7 @@ func TestSelTextLongCodeAndCells(t *testing.T) {
 	code := "x := \"" + "abcdefghij" + "abcdefghij" + "abcdefghij\""
 	src := "```\n" + code + "\n```\n\n| k | v |\n|---|---|\n| key | a long value that is wrapped in its cell |\n"
 	w := 24
-	doc := Render(src, w, Opts{
+	doc := render(src, w, Opts{
 		Mermaid:     nil,
 		Image:       nil,
 		Wrapped:     nil,
@@ -85,7 +85,7 @@ func TestSelTextLongCodeAndCells(t *testing.T) {
 
 func TestCopyMatchesLines(t *testing.T) {
 	src := "# h\n\n> a\n> > b\n\n| x |\n|---|\n| y |\n\n```\nc\n```\n\n![alt](a.png)\n"
-	doc := Render(src, 20, Opts{
+	doc := render(src, 20, Opts{
 		Mermaid:     nil,
 		Image:       nil,
 		Wrapped:     nil,
@@ -105,7 +105,7 @@ func TestCopyMatchesLines(t *testing.T) {
 func TestSelTextTableCells(t *testing.T) {
 	src := "| k | v |\n|---|---|\n| key | abcdefghijklmnopqrstuvwxyz |\n"
 	w := 18
-	doc := Render(src, w, Opts{
+	doc := render(src, w, Opts{
 		Mermaid:     nil,
 		Image:       nil,
 		Wrapped:     nil,
@@ -131,7 +131,7 @@ func TestSelTextTableCells(t *testing.T) {
 }
 
 func TestSelTextKeepsBlankCodeLines(t *testing.T) {
-	doc := Render("```\n\nprint\n\n```\n", 20, Opts{
+	doc := render("```\n\nprint\n\n```\n", 20, Opts{
 		Mermaid:     nil,
 		Image:       nil,
 		Wrapped:     nil,
@@ -149,7 +149,7 @@ func TestSelTextKeepsBlankCodeLines(t *testing.T) {
 }
 
 func TestSelTextEmptyColumnAndWrappedStart(t *testing.T) {
-	doc := Render("| | value |\n|---|---|\n| | data |\n", 30, Opts{
+	doc := render("| | value |\n|---|---|\n| | data |\n", 30, Opts{
 		Mermaid:     nil,
 		Image:       nil,
 		Wrapped:     nil,
@@ -164,7 +164,7 @@ func TestSelTextEmptyColumnAndWrappedStart(t *testing.T) {
 	if got, want := selectAll(doc, 30), "\tvalue\n\tdata"; got != want {
 		t.Fatalf("copied %q, want %q", got, want)
 	}
-	doc = Render("one two three four", 10, Opts{
+	doc = render("one two three four", 10, Opts{
 		Mermaid:     nil,
 		Image:       nil,
 		Wrapped:     nil,
@@ -185,7 +185,7 @@ func TestSelTextEmptyColumnAndWrappedStart(t *testing.T) {
 func TestSelTextMermaidSource(t *testing.T) {
 	st, k := newState(), testKit("")
 	src := "graph TD\n    A --> B"
-	doc := Render("```mermaid\n"+src+"\n```\n", 30, Opts{
+	doc := render("```mermaid\n"+src+"\n```\n", 30, Opts{
 		Mermaid:     func(code string, w int) *Media { return st.DiagramLines(k, code, w) },
 		Image:       nil,
 		Wrapped:     nil,
@@ -203,7 +203,7 @@ func TestSelTextMermaidSource(t *testing.T) {
 }
 
 func TestDetailsHintIsNotCopied(t *testing.T) {
-	doc := Render("<details><summary>Title</summary>\nbody\n</details>\n", 60, Opts{
+	doc := render("<details><summary>Title</summary>\nbody\n</details>\n", 60, Opts{
 		DetailsOpen: func(int, bool) bool { return false },
 		DetailsHint: func(bool) string { return "click: open" },
 		Mermaid:     nil,

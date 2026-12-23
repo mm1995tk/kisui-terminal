@@ -7,7 +7,9 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/cells"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/config"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/lspdata"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/picture"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/syntax"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/theme"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/markdown"
 )
@@ -53,7 +55,7 @@ type Tab struct {
 // textPart is what only a text tab has.
 type textPart struct {
 	Buf      *buffer.Buffer
-	Hl       *highlighter
+	Hl       *syntax.Highlighter
 	Lang     *config.Language
 	AutoVer  int  // buffer version an auto-save timer was last scheduled for
 	conflict bool // changed on disk while holding unsaved edits (already reported)
@@ -86,7 +88,7 @@ func NewImageTab(v *picture.View) *Tab {
 func NewTab(b *buffer.Buffer) *Tab {
 	text := textPart{
 		Buf:      b,
-		Hl:       NewHighlighter(b.Path),
+		Hl:       syntax.NewHighlighter(b.Path),
 		lspOn:    tabLSP{version: -1, servers: nil},
 		Lang:     nil,
 		AutoVer:  0,
@@ -180,14 +182,7 @@ type EditorOpts struct {
 
 // DiagColor is the color of a diagnostic of severity sev.
 func DiagColor(sev int) string {
-	return theme.Color(DiagStyle(Severity(sevRank(sev))))
-}
-
-func sevRank(s int) int {
-	if s == 0 {
-		return 1
-	}
-	return s
+	return theme.Color(lspdata.DiagStyle(lspdata.SeverityOf(sev)))
 }
 
 // FirstLine is s up to its first line break.

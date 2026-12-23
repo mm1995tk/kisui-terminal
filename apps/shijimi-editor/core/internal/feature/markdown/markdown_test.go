@@ -21,7 +21,7 @@ func TestMdWrapGraphemeWidth(t *testing.T) {
 		{text: "a ❤️x❤️", width: 4, want: []string{"a ❤️", "x❤️"}},
 		{text: "❤️", width: 1, want: []string{"❤️"}},
 	} {
-		lines := Render(tc.text, tc.width, Opts{
+		lines := render(tc.text, tc.width, Opts{
 			Mermaid:     nil,
 			Image:       nil,
 			Wrapped:     nil,
@@ -49,7 +49,7 @@ func TestMdWrapGraphemeWidth(t *testing.T) {
 }
 
 func TestMarkdownGraphemeAcrossStyles(t *testing.T) {
-	lines := Render("xx**❤**️z", 3, Opts{
+	lines := render("xx**❤**️z", 3, Opts{
 		Mermaid:     nil,
 		Image:       nil,
 		Wrapped:     nil,
@@ -115,7 +115,7 @@ func TestWrapIsSharedByPreviewAndAgentPanel(t *testing.T) {
 	text := "この関数は設定ファイルを読み込んで Config を返す。"
 	want := "この関数は設定ファイルを読み込んで|Config を返す。"
 	var rows []string
-	for _, l := range Render(text, 40, Opts{
+	for _, l := range render(text, 40, Opts{
 		Mermaid:     nil,
 		Image:       nil,
 		Wrapped:     nil,

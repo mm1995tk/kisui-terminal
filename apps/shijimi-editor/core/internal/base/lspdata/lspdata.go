@@ -11,6 +11,7 @@ import (
 	"unicode/utf16"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
 )
 
 // Position is an LSP position (UTF-16 character offset).
@@ -65,6 +66,40 @@ func (d Diagnostic) CodeString() string {
 		return n.String()
 	}
 	return ""
+}
+
+// Severity is how serious a diagnostic is, with the numbers of LSP.
+type Severity int
+
+const (
+	SeverityError Severity = iota + 1
+	SeverityWarning
+	SeverityInfo
+	SeverityHint
+)
+
+// SeverityOf is the severity sev of a diagnostic: one without any (0) is an
+// error.
+func SeverityOf(sev int) Severity {
+	if sev == 0 {
+		return SeverityError
+	}
+	return Severity(sev)
+}
+
+// DiagStyle is the name of the color of a diagnostic of severity sev.
+func DiagStyle(sev Severity) style.Style {
+	switch sev {
+	case SeverityWarning:
+		return style.StyleDiagWarn
+	case SeverityInfo:
+		return style.StyleDiagInfo
+	case SeverityHint:
+		return style.StyleDiagHint
+	case SeverityError:
+		// handled after the switch
+	}
+	return style.StyleDiagError
 }
 
 // SeverityName is the name of the severity sev of a diagnostic, as a message: a

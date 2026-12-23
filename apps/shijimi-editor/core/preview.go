@@ -45,7 +45,7 @@ func (a *Core) previewed(outcomes []markdown.Outcome) []Effect {
 
 // mdKit is what the previews are made with.
 func (a *Core) mdKit() markdown.Kit {
-	return markdown.Kit{Command: a.Cfg.Editor.MermaidCommand, Text: a.text, Lex: LexSpans}
+	return markdown.Kit{Command: a.Cfg.Editor.MermaidCommand, Text: a.text}
 }
 
 // mdShown is the preview of t, w columns of text wide.

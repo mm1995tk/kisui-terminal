@@ -30,6 +30,14 @@ type (
 	SignaturePopup = lspui.SignaturePopup
 )
 
+// NewHoverView lays text and diags out inside a box of at most boxW x boxH
+// cells (borders, padding and the keys included), in the colors of the
+// current theme. With fill the box is that size whatever the text is (the
+// zoomed popup).
+func NewHoverView(text string, diags []HoverDiag, boxW, boxH int, fill bool) HoverView {
+	return lspui.NewHoverView(text, diags, boxW, boxH, fill)
+}
+
 // HoverKeys is the line of keys at the bottom of the hover popup.
 func HoverKeys() msg.Msg { return lspui.HoverKeys() }
 

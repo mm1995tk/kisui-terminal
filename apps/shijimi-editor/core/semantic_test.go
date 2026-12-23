@@ -7,6 +7,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/lspdata"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/picture"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/syntax"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/theme"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/widget"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/agent"
@@ -19,55 +20,27 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost"
 )
 
-// The semantic colors go over chroma's, follow the theme, and the lines edited
-// since keep chroma's colors only.
-func TestSemanticOverlay(t *testing.T) {
-	theme.Activate(theme.OrDefault("dark-plus"))
-	b := buffer.New()
-	b.Lines = [][]rune{[]rune("type S int"), []rune("var x int")}
-	lines := []string{"type S int", "var x int"}
-	h := NewHighlighter("a.go")
-	h.Apply(HighlightMsg{H: h, Version: b.Version, Gen: theme.Gen(), Lines: lines,
-		Colors: LexColors(h.Lexer, theme.Chroma(), lines)})
-	h.Sem.Apply(SemanticMsg{Ok: true, Lines: lines, Roles: lspui.SemanticRoles(lines, []lspdata.SemanticToken{
-		{
-			Line:      0,
-			StartChar: 5,
-			Length:    1,
-			Type:      "struct",
-			Modifiers: nil,
-		},
-		{
-			Line:      1,
-			StartChar: 4,
-			Length:    1,
-			Type:      "variable",
-			Modifiers: nil,
-		},
-	}),
-		h:       nil,
-		version: 0,
-	})
-	c := h.Colors(b)
-	if c[0][5] != "#4ec9b0" || c[1][4] != "#9cdcfe" {
-		t.Fatalf("semantic colors missing: %q %q", c[0], c[1])
+// A server's answer draws its colors over chroma's (the arrival of the reply
+// is the only thing core does here; the colors are syntax's).
+func TestSemanticReply(t *testing.T) {
+	tb := paneTab("var x int")
+	tb.Hl = syntax.NewHighlighter("a.go")
+	a := newCoreWithText(t, "x\n")
+	a.Tabs = append(a.Tabs, tb)
+	lexed(a)
+	lines := tb.Hl.SemanticAsked(tb.Buf)
+	if tb.Hl.SemanticBehind(tb.Buf) {
+		t.Error("asked again while a request is under way")
 	}
-	if c[0][0] == "" || c[0][0] != LexColors(h.Lexer, theme.Chroma(), lines)[0][0] {
-		t.Fatalf("chroma color lost: %q", c[0])
-	}
-	theme.Activate(theme.OrDefault("light-plus"))
-	if c := h.Colors(b); c[0][5] != "#267f99" {
-		t.Fatalf("theme switch not followed: %q", c[0][5])
-	}
-	theme.Activate(theme.OrDefault("dark-plus"))
-	b.Version++
-	b.Lines[1] = []rune("var y int")
-	c = h.Colors(b)
-	if c[0][5] != "#4ec9b0" {
-		t.Fatalf("unchanged line lost its color: %q", c[0])
-	}
-	if c[1] != nil && c[1][4] != "" {
-		t.Fatalf("edited line kept an old color: %q", c[1])
+	a.HandleEvent(SemanticMsg{H: tb.Hl, Lines: lines, Ok: true, Roles: lspui.SemanticRoles(lines, []lspdata.SemanticToken{{
+		Line:      0,
+		StartChar: 4,
+		Length:    1,
+		Type:      "function",
+		Modifiers: nil,
+	}})})
+	if c := tb.Hl.Colors(tb.Buf); c[0][4] != theme.Current().Syntax.Function || c[0][0] == "" {
+		t.Errorf("colors = %q", c)
 	}
 }
 

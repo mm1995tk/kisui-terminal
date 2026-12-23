@@ -126,7 +126,7 @@ func (s *State) render(v Shown) Doc {
 		Exact:   nil,
 		seq:     nil,
 		lex:     nil,
-	}, k.Lex)
+	})
 }
 
 // doc is the document of v.
@@ -236,6 +236,6 @@ func detailsDefaults(src string) []bool {
 	return out
 }
 
-// uncolored is a LexFunc for a document that is not shown: a line of code is
+// uncolored is a lexFunc for a document that is not shown: a line of code is
 // one run of the plain color.
 func uncolored(text string, _ chroma.Lexer) []style.Span { return []style.Span{PlainSpan(text)} }

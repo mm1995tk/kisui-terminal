@@ -15,6 +15,7 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/cells"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/syntax"
 )
 
 func IsMarkdown(path string) bool {
@@ -272,7 +273,7 @@ type Opts struct {
 	// "Details" (a browser shows a word of its language)
 	DetailsName string
 	seq         *int    // the next ID of a <details>, shared with the inner blocks
-	lex         LexFunc // colors the lines of a code block (Render)
+	lex         lexFunc // colors the lines of a code block (render)
 
 }
 
@@ -330,15 +331,19 @@ func FitSpans(spans []style.Span, w int) []style.Span {
 
 // Render formats src into lines for a pane w columns wide. The lines
 // are not padded to w: the drawing side fills the rest with the editor
-// background. The structure of src is Parse's; the widths are here.
-func Render(src string, w int, o Opts, lex LexFunc) Doc {
+// background. Code is colored as the editor colors it. The structure of src is
+// Parse's; the widths are here.
+func Render(src string, w int, o Opts) Doc { return render(src, w, o, syntax.Spans) }
+
+// render is Render with the lines of code colored by lex.
+func render(src string, w int, o Opts, lex lexFunc) Doc {
 	o.lex = lex
 	return formatMarkdown(Parse(src, o.FrontMatter), w, o)
 }
 
-// LexFunc colors text, one line of code, with the lexer of its language (nil
+// lexFunc colors text, one line of code, with the lexer of its language (nil
 // for none) in the colors of the theme.
-type LexFunc func(text string, lex chroma.Lexer) []style.Span
+type lexFunc func(text string, lex chroma.Lexer) []style.Span
 
 // formatMarkdown lays the blocks of a document out for a pane w columns wide.
 func formatMarkdown(blocks []Block, w int, o Opts) Doc {
@@ -745,8 +750,8 @@ func soleImage(text string) (alt, src string, ok bool) {
 }
 
 // CodeBlockCopy is mdCodeBlock with what copying takes of each row.
-func CodeBlockCopy(code []string, lang string, w int, lex LexFunc) ([]style.Line, []Copy) {
-	rows, pieces, widths := mdCodeRows(code, lang, w, lex)
+func CodeBlockCopy(code []string, lang string, w int) ([]style.Line, []Copy) {
+	rows, pieces, widths := mdCodeRows(code, lang, w, syntax.Spans)
 	return rows, codeCopy(rows, pieces, widths)
 }
 
@@ -790,7 +795,7 @@ type codePiece struct {
 // mdCodeRows makes a code block, wrapping lines longer than the block.
 // pieces holds the rows of the lines that were cut, and widths the columns
 // of text of every row that holds code.
-func mdCodeRows(code []string, lang string, w int, lexSpans LexFunc) (rows []style.Line, pieces map[int]codePiece, widths map[int]int) {
+func mdCodeRows(code []string, lang string, w int, lexSpans lexFunc) (rows []style.Line, pieces map[int]codePiece, widths map[int]int) {
 	var lex chroma.Lexer
 	if lang != "" {
 		lex = lexers.Get(lang)

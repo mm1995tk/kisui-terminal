@@ -6,7 +6,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/lspdata"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/theme"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/syntax"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/markdown"
 )
@@ -103,21 +103,11 @@ type PaneImage struct {
 	Size   int64  // ファイルの大きさ（バイト）。同上
 }
 
-// Severity は診断の重さ（LSP の DiagnosticSeverity と同じ数）。
-type Severity int
-
-const (
-	SeverityError Severity = iota + 1
-	SeverityWarning
-	SeverityInfo
-	SeverityHint
-)
-
 // LineDiagnostic は 1 つの診断。範囲は行の中の rune の位置。
 type LineDiagnostic struct {
 	Start    int
 	End      int
-	Severity Severity
+	Severity lspdata.Severity
 	Message  string
 	Cont     bool // 前の行から続く診断。下線だけ引き、行末の文言と行番号の横の印には使わない
 }
@@ -299,7 +289,7 @@ func textLine(b *buffer.Buffer, colors [][]string, row int, o PaneOpts, unit int
 	ln := sourceLine(len(b.Lines), func(i int) []rune { return b.Lines[i] }, lc, row, o, unit)
 	ln.Diag = lineDiagnostics(line, row, o.diags)
 	if d, ok := HeadDiagnostic(ln.Diag); ok {
-		ln.Marks = append(ln.Marks, style.Mark{Kind: style.MarkDiag, Style: DiagStyle(d.Severity)})
+		ln.Marks = append(ln.Marks, style.Mark{Kind: style.MarkDiag, Style: lspdata.DiagStyle(d.Severity)})
 	}
 	ln.Point = o.point != nil && row >= o.point[0] && row <= o.point[1]
 	if _, ok := o.marks[row]; ok {
@@ -309,7 +299,7 @@ func textLine(b *buffer.Buffer, colors [][]string, row int, o PaneOpts, unit int
 }
 
 // sourceLine is line row of the n lines that line gives, colored by lc (the
-// per-rune colors of LexColors, may be nil), with indent guides (unit apart)
+// per-rune colors of syntax.Colors, may be nil), with indent guides (unit apart)
 // when o asks for them. Every line of source in an editor pane is made by it:
 // a line of a tab, and either side of a diff.
 func sourceLine(n int, line func(int) []rune, lc []string, row int, o PaneOpts, unit int) PaneLine {
@@ -321,7 +311,7 @@ func sourceLine(n int, line func(int) []rune, lc []string, row int, o PaneOpts, 
 	}
 	return PaneLine{
 		No:     row,
-		Spans:  spansOf(line(row), lc),
+		Spans:  syntax.SpansOf(line(row), lc),
 		Marks:  nil,
 		Diag:   nil,
 		Guides: guides,
@@ -333,53 +323,6 @@ func sourceLine(n int, line func(int) []rune, lc []string, row int, o PaneOpts, 
 		Point:  false,
 		Note:   "",
 	}
-}
-
-// spansOf splits line into runs of one color. lc is the per-rune color
-// ("" = none) of the highlighter, which becomes the theme's name for that
-// color.
-func spansOf(line []rune, lc []string) []style.Span {
-	var spans []style.Span
-	start := 0
-	for i := 1; i <= len(line); i++ {
-		if i < len(line) && styleAt(lc, i) == styleAt(lc, start) {
-			continue
-		}
-		spans = append(spans, style.Span{
-			Text:      string(line[start:i]),
-			Style:     styleAt(lc, start),
-			Bg:        "",
-			Bold:      false,
-			Italic:    false,
-			Underline: false,
-			Strike:    false,
-			Link:      "",
-		})
-		start = i
-	}
-	return spans
-}
-
-func styleAt(lc []string, i int) style.Style {
-	if i < len(lc) {
-		return theme.SyntaxStyle(lc[i])
-	}
-	return ""
-}
-
-// DiagStyle is the name of the color of a diagnostic of severity sev.
-func DiagStyle(sev Severity) style.Style {
-	switch sev {
-	case SeverityWarning:
-		return style.StyleDiagWarn
-	case SeverityInfo:
-		return style.StyleDiagInfo
-	case SeverityHint:
-		return style.StyleDiagHint
-	case SeverityError:
-		// handled after the switch
-	}
-	return style.StyleDiagError
 }
 
 // lineDiagnostics is the diagnostics that touch row, with their range in
@@ -401,7 +344,7 @@ func lineDiagnostics(line []rune, row int, diags []lspdata.Diagnostic) []LineDia
 			e = s + 1
 		}
 		out = append(out, LineDiagnostic{
-			Start: s, End: e, Severity: Severity(sevRank(dg.Severity)),
+			Start: s, End: e, Severity: lspdata.SeverityOf(dg.Severity),
 			Message: dg.Message, Cont: dg.Range.Start.Line < row,
 		})
 	}

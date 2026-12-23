@@ -91,7 +91,7 @@ func DiagramsIn(text string) []string {
 // sources returns the mermaid fences and the sources of the images shown on
 // their own line, as the preview finds them.
 func sources(text string) (blocks, images []string) {
-	Render(text, 80, Opts{
+	render(text, 80, Opts{
 		Mermaid: func(code string, _ int) *Media {
 			blocks = append(blocks, code)
 			return nil
@@ -337,7 +337,7 @@ func (s *State) Image(blob string) *picture.View {
 // width w: the Opts.Mermaid of a document whose diagrams are drawn.
 func (s *State) DiagramLines(k Kit, code string, w int) *Media {
 	source := func() ([]style.Line, []Copy) {
-		return CodeBlockCopy(strings.Split(code, "\n"), "mermaid", w, k.Lex)
+		return CodeBlockCopy(strings.Split(code, "\n"), "mermaid", w)
 	}
 	key := DiagramKey(k.Command, code)
 	return s.Mermaid[key].lines(k.Text, blobMermaid+key, w, msg.T("preview.rendering"), "mermaid: ", source)

@@ -33,7 +33,7 @@ func newState() *State {
 }
 
 // testKit draws diagrams with command and shows the keys of the messages.
-func testKit(command string) Kit { return Kit{Command: command, Text: msg.Msg.String, Lex: uncolored} }
+func testKit(command string) Kit { return Kit{Command: command, Text: msg.Msg.String} }
 
 // only is the one outcome in outs, which must be a T.
 func only[T Outcome](t *testing.T, outs []Outcome) T {

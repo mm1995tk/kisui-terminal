@@ -28,7 +28,7 @@ func hint(open bool) string {
 }
 
 func TestDetailsClosedByDefault(t *testing.T) {
-	doc := Render(detailsSrc, 60, Opts{
+	doc := render(detailsSrc, 60, Opts{
 		DetailsOpen: func(id int, def bool) bool { return def },
 		DetailsHint: hint,
 		Mermaid:     nil,
@@ -66,7 +66,7 @@ func TestDetailsClosedByDefault(t *testing.T) {
 }
 
 func TestDetailsOpenedShowsNested(t *testing.T) {
-	doc := Render(detailsSrc, 60, Opts{
+	doc := render(detailsSrc, 60, Opts{
 		DetailsOpen: func(id int, def bool) bool { return id == 0 || def },
 		DetailsHint: hint,
 		Mermaid:     nil,
@@ -95,7 +95,7 @@ func TestDetailsOpenedShowsNested(t *testing.T) {
 
 func TestDetailsOpenWithoutChooser(t *testing.T) {
 	// the agent panel passes no DetailsOpen: everything is shown, with no hint
-	got := detailsText(Render(detailsSrc, 60, Opts{
+	got := detailsText(render(detailsSrc, 60, Opts{
 		Mermaid:     nil,
 		Image:       nil,
 		Wrapped:     nil,
@@ -113,7 +113,7 @@ func TestDetailsOpenWithoutChooser(t *testing.T) {
 }
 
 func TestDetailsEmptySummary(t *testing.T) {
-	got := detailsText(Render("<details>\nbody\n</details>\n", 60, Opts{
+	got := detailsText(render("<details>\nbody\n</details>\n", 60, Opts{
 		DetailsOpen: func(int, bool) bool { return false },
 		DetailsName: "Details",
 		Mermaid:     nil,
@@ -131,7 +131,7 @@ func TestDetailsEmptySummary(t *testing.T) {
 }
 
 func TestDetailsUnclosedTakesTheRest(t *testing.T) {
-	got := detailsText(Render("a\n\n<details><summary>S</summary>\nb\n\nc\n", 60, Opts{
+	got := detailsText(render("a\n\n<details><summary>S</summary>\nb\n\nc\n", 60, Opts{
 		DetailsOpen: func(int, bool) bool { return false },
 		Mermaid:     nil,
 		Image:       nil,
@@ -173,7 +173,7 @@ func TestDetailsTagsInCodeAreText(t *testing.T) {
 	if len(b) != 2 || b[0].Kind != Details || b[len(b)-1].Text != "after" {
 		t.Fatalf("blocks = %+v", b)
 	}
-	got := detailsText(Render(src, 60, Opts{
+	got := detailsText(render(src, 60, Opts{
 		Mermaid:     nil,
 		Image:       nil,
 		Wrapped:     nil,
@@ -213,7 +213,7 @@ func TestDetailsSummaryNotFromCode(t *testing.T) {
 		if len(b) != 1 || b[0].Text != "" {
 			t.Fatalf("%q: blocks = %+v", src, b)
 		}
-		if got := detailsText(Render(src, 60, Opts{
+		if got := detailsText(render(src, 60, Opts{
 			Mermaid:     nil,
 			Image:       nil,
 			Wrapped:     nil,

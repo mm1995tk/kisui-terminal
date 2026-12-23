@@ -8,6 +8,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/hang"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/lspdata"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/syntax"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/theme"
 )
 
@@ -79,7 +80,7 @@ func TestBuildTextPane(t *testing.T) {
 		t.Errorf("selections = %v", p.Selections)
 	}
 	l0 := p.Lines[0]
-	if len(l0.Diag) != 1 || l0.Diag[0].Cont || l0.Diag[0].Start != 4 || l0.Diag[0].Severity != SeverityWarning {
+	if len(l0.Diag) != 1 || l0.Diag[0].Cont || l0.Diag[0].Start != 4 || l0.Diag[0].Severity != lspdata.SeverityWarning {
 		t.Errorf("diag = %+v", l0.Diag)
 	}
 	if len(l0.Marks) != 1 || l0.Marks[0].Kind != style.MarkDiag || l0.Marks[0].Style != style.StyleDiagWarn {
@@ -94,11 +95,10 @@ func TestBuildTextPane(t *testing.T) {
 // Syntax colors reach the Pane as the theme's names, and the same name gives
 // the same color back.
 func TestPaneSyntaxStyles(t *testing.T) {
-	tb := paneTab("if x")
-	kw, str := theme.Current().Syntax.Keyword, theme.Current().Syntax.String
-	tb.Hl.colors = [][]string{{kw, kw, "", str}}
-	tb.Hl.lines = []string{"if x"}
-	tb.Hl.Version = tb.Buf.Version
+	tb := paneTab(`if "x"`)
+	kw := theme.Current().Syntax.Keyword
+	tb.Hl = syntax.NewHighlighter("a.go")
+	tb.Hl.Apply(tb.Hl.Lex(tb.Buf)())
 	p := BuildTextPane(tb, 20, 1, PaneOpts{
 		cursorAt:     buffer.Pos{Row: 0, Col: 0},
 		extras:       nil,
@@ -123,7 +123,7 @@ func TestPaneSyntaxStyles(t *testing.T) {
 		},
 		{
 			Text:      " ",
-			Style:     "",
+			Style:     style.StyleSyntaxText,
 			Bg:        "",
 			Bold:      false,
 			Italic:    false,
@@ -132,7 +132,7 @@ func TestPaneSyntaxStyles(t *testing.T) {
 			Link:      "",
 		},
 		{
-			Text:      "x",
+			Text:      `"x"`,
 			Style:     style.StyleSyntaxString,
 			Bg:        "",
 			Bold:      false,

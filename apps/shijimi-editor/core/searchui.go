@@ -3,6 +3,7 @@ package core
 import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/syntax"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/search"
 )
 
@@ -144,5 +145,5 @@ func (a *Core) fitSearch() {
 		a.Search.SetView(path, nil, nil)
 		return
 	}
-	a.Search.SetView(path, b.Lines, highlightNow(path, b))
+	a.Search.SetView(path, b.Lines, syntax.Now(path, b))
 }

@@ -8,6 +8,7 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/cells"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/syntax"
 )
 
 // HoverCell is one rune with the name of its color (a heading's is bold).
@@ -128,19 +129,19 @@ func isMdPunct(r rune) bool {
 	return r < 0x80 && unicode.IsPunct(r) || strings.ContainsRune("$+<=>^`|~", r)
 }
 
-// codeCells syntax-highlights a fenced block with code, one cell slice per
-// line. Without code it leaves the lines uncolored (for what is only copied).
-func codeCells(lang string, lines []string, code func(lang string, lines []string) [][]style.Style) [][]HoverCell {
+// codeCells makes the cells of a fenced block in the language lang, one slice
+// per line. Unless colored they have no colors (for what is only copied).
+func codeCells(lang string, lines []string, colored bool) [][]HoverCell {
 	out := make([][]HoverCell, len(lines))
 	for i, l := range lines {
 		for _, r := range l {
 			out[i] = append(out[i], HoverCell{R: cells.VisibleRune(r), St: "", Link: ""})
 		}
 	}
-	if lang == "" || code == nil {
+	if lang == "" || !colored {
 		return out
 	}
-	for i, lc := range code(lang, lines) {
+	for i, lc := range syntax.Block(lang, lines) {
 		for j := range out[i] {
 			if j < len(lc) {
 				out[i][j].St = lc[j]
@@ -153,16 +154,16 @@ func codeCells(lang string, lines []string, code func(lang string, lines []strin
 func isBlank(l hoverLine) bool { return !l.code && !l.rule && len(l.cells) == 0 }
 
 // parseHover converts hover markdown into logical lines: one per text line and
-// one per line of a fenced block, not yet wrapped, its code colored with code
-// (nil: uncolored). Wrapping needs the width of the popup, which is the TUI's
+// one per line of a fenced block, not yet wrapped, its code colored with the
+// current theme when colored is set. Wrapping needs the width of the popup, which is the TUI's
 // (wrapHover).
-func parseHover(text string, code func(lang string, lines []string) [][]style.Style) []hoverLine {
+func parseHover(text string, colored bool) []hoverLine {
 	var out []hoverLine
 	var fence []string
 	fenceLang := ""
 	inFence := false
 	flush := func() {
-		cells := codeCells(fenceLang, fence, code)
+		cells := codeCells(fenceLang, fence, colored)
 		for _, cs := range cells {
 			out = append(out, hoverLine{
 				cells: cs,
@@ -233,10 +234,9 @@ func parseHover(text string, code func(lang string, lines []string) [][]style.St
 // hoverSections splits a hover into its sections: a diagnostic section for
 // each of diags, the signature (the code the text begins with) and the doc
 // (the rest). A rule in the text is only a pause: the sections are already
-// apart, so it becomes a blank line. The code is colored with code; without
-// it the code is left uncolored, which is enough to know the sections and to
-// copy them.
-func hoverSections(text string, diags []HoverDiag, code func(lang string, lines []string) [][]style.Style) []hoverSection {
+// apart, so it becomes a blank line. The code is colored when colored is
+// set; uncolored is enough to know the sections and to copy them.
+func hoverSections(text string, diags []HoverDiag, colored bool) []hoverSection {
 	var out []hoverSection
 	for _, d := range diags {
 		var ls []hoverLine
@@ -263,7 +263,7 @@ func hoverSections(text string, diags []HoverDiag, code func(lang string, lines 
 		}
 		out = append(out, hoverSection{kind: HoverDiagnostic, sev: d.Severity, sevStyle: "", lines: ls, copy: msgText})
 	}
-	lines := parseHover(text, code)
+	lines := parseHover(text, colored)
 	for i := range lines {
 		if lines[i].rule {
 			lines[i] = hoverLine{
@@ -311,7 +311,7 @@ func hoverSections(text string, diags []HoverDiag, code func(lang string, lines 
 
 // HoverKinds is what sections a hover has, in order (cheap: no highlighting).
 func HoverKinds(text string, diags []HoverDiag) []HoverKind {
-	secs := hoverSections(text, diags, nil)
+	secs := hoverSections(text, diags, false)
 	out := make([]HoverKind, len(secs))
 	for i, s := range secs {
 		out[i] = s.kind
@@ -322,7 +322,7 @@ func HoverKinds(text string, diags []HoverDiag) []HoverKind {
 // HoverSectionText is what copying section i of a hover gives: the
 // diagnostic's message, the signature's code, or the doc as plain text.
 func HoverSectionText(text string, diags []HoverDiag, i int) string {
-	secs := hoverSections(text, diags, nil)
+	secs := hoverSections(text, diags, false)
 	if i < 0 || i >= len(secs) {
 		return ""
 	}

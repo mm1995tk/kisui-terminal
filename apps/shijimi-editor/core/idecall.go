@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/lspdata"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/regular"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/proposal"
@@ -128,7 +129,10 @@ func (a *Core) tabFor(path string) *Tab {
 	return nil
 }
 
-var lspSeverity = map[int]string{1: "Error", 2: "Warning", 3: "Information", 4: "Hint"}
+var lspSeverity = map[lspdata.Severity]string{
+	lspdata.SeverityError: "Error", lspdata.SeverityWarning: "Warning",
+	lspdata.SeverityInfo: "Information", lspdata.SeverityHint: "Hint",
+}
 
 // handleIDE runs an IDE tool call. An answer that is ready goes out as a
 // ReplyIDE Effect; openDiff keeps the channel (IDELink.asked) and answers
@@ -211,7 +215,7 @@ func (a *Core) ideCall(m IDECall) (res ide.Reply, cmd []Effect, pending bool) {
 			ds := []map[string]any{}
 			for _, d := range a.Lsp.diagnostics(p) {
 				ds = append(ds, map[string]any{
-					"message": d.Message, "severity": lspSeverity[sevRank(d.Severity)], "source": d.Source,
+					"message": d.Message, "severity": lspSeverity[lspdata.SeverityOf(d.Severity)], "source": d.Source,
 					"range": map[string]any{
 						"start": ide.Pos{Line: d.Range.Start.Line, Character: d.Range.Start.Character},
 						"end":   ide.Pos{Line: d.Range.End.Line, Character: d.Range.End.Character},

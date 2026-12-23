@@ -14,6 +14,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/lspdata"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/regular"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/syntax"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/lspui"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/lsp"
 )
@@ -617,7 +618,7 @@ func (a *Core) handleLSPReply(ev lspReply) []Effect {
 	case lspErrMsg:
 		a.Status.Fail(in.err)
 	case SemanticMsg:
-		in.h.Sem.Apply(in)
+		in.H.ApplySemantic(syntax.Semantic(in))
 	}
 	return nil
 }

@@ -62,5 +62,4 @@ type State struct {
 type Kit struct {
 	Command string               // draws a mermaid diagram (mermaid-command of the config)
 	Text    func(msg.Msg) string // a message in the language the UI shows
-	Lex     LexFunc              // colors a line of code
 }

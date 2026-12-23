@@ -7,7 +7,7 @@ import (
 
 // mdPlain is the text of a rendered document, a row per line.
 func mdPlain(src string, w int) string {
-	doc := Render(src, w, Opts{
+	doc := render(src, w, Opts{
 		Mermaid:     nil,
 		Image:       nil,
 		Wrapped:     nil,
@@ -83,7 +83,7 @@ func TestMarkdownBrInCodeSpanIsKept(t *testing.T) {
 }
 
 func TestMarkdownBrKeepsInlineStyles(t *testing.T) {
-	doc := Render("**first<br>second** and [one<br>two](https://example.com)", 60, Opts{
+	doc := render("**first<br>second** and [one<br>two](https://example.com)", 60, Opts{
 		Mermaid:     nil,
 		Image:       nil,
 		Wrapped:     nil,

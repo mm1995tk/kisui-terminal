@@ -25,7 +25,7 @@ func TestHoverSectionsSplitDiagSignatureDoc(t *testing.T) {
 }
 
 func TestHoverDocLinks(t *testing.T) {
-	ls := parseHover("see https://example.com/x. and [doc](https://example.com/d)", nil)
+	ls := parseHover("see https://example.com/x. and [doc](https://example.com/d)", false)
 	var links []string
 	last := ""
 	for _, c := range ls[0].cells {

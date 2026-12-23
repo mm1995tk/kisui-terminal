@@ -12,46 +12,10 @@ import (
 	"github.com/alecthomas/chroma/v2/lexers"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/syntax"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/theme"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/gitdiff"
 )
-
-// Until an edit is lexed, unchanged lines keep their colors and edited ones
-// have none, even when lines were inserted above.
-func TestAlignColors(t *testing.T) {
-	lexed := []string{"a", "b", "c"}
-	colors := [][]string{{"1"}, {"2"}, {"3"}}
-	got := alignColors(lexed, colors, [][]rune{[]rune("a"), []rune("x"), []rune("y"), []rune("c")})
-	want := [][]string{{"1"}, nil, nil, {"3"}}
-	for i := range want {
-		if len(got[i]) != len(want[i]) || len(got[i]) > 0 && got[i][0] != want[i][0] {
-			t.Fatalf("line %d = %v, want %v", i, got[i], want[i])
-		}
-	}
-}
-
-// chroma's Go lexer gives every "//x" comment the preprocessor color; only
-// directives keep it (#634).
-func TestLexColorsGoComment(t *testing.T) {
-	style := chroma.MustNewStyle("test", chroma.StyleEntries{
-		chroma.Comment:        "#111111",
-		chroma.CommentPreproc: "#222222",
-	})
-	pre := style.Get(chroma.CommentPreproc).Colour.String()
-	com := style.Get(chroma.CommentSingle).Colour.String()
-	lines := []string{
-		"//RecordMain は x", "// RecordMain は x", "//go:build linux",
-		"//go:generate stringer", "//line a.go:1", "//export Foo", "//http://x",
-		"//nolint", "//nolint // why", "//nolintx",
-	}
-	want := []string{com, com, pre, pre, pre, pre, com, pre, pre, com}
-	got := LexColors(lexers.Get("go"), style, lines)
-	for i := range lines {
-		if got[i][0] != want[i] {
-			t.Errorf("%q: color %q, want %q", lines[i], got[i][0], want[i])
-		}
-	}
-}
 
 // goCommentDiffApp is diff mode, split, on a.go whose base and buffer each
 // have an indented "//x" comment that is not a directive, with the
@@ -74,26 +38,50 @@ func goCommentDiffApp(t *testing.T) (*Core, *Tab) {
 	a.ApplyChanges(LoadChanges(a.Gd.Gen, a.Root, BaseHead, nil).(ChangesLoadedMsg))
 	a.OpenFile(file)
 	tb := a.CurText()
-	lines := make([]string, len(tb.Buf.Lines))
-	for i, l := range tb.Buf.Lines {
-		lines[i] = string(l)
-	}
-	tb.Hl.Apply(HighlightMsg{H: tb.Hl, Version: tb.Buf.Version, Gen: theme.Gen(), Lines: lines,
-		Colors: LexColors(tb.Hl.Lexer, theme.Chroma(), lines)})
+	lexed(a)
 	return a, tb
 }
 
-// commentStyles are the styles of a Go comment and of a Go directive, which
-// the tests below tell apart.
-func commentStyles(t *testing.T) (com, pre style.Style) {
-	t.Helper()
-	sc := newSyntaxColors(lexers.Get("go"), theme.Chroma())
-	com = theme.SyntaxStyle(sc.of(chroma.Token{Type: chroma.CommentSingle, Value: "// x"}))
-	pre = theme.SyntaxStyle(sc.of(chroma.Token{Type: chroma.CommentPreproc, Value: "//go:build x"}))
-	if com == "" || com == pre {
-		t.Fatalf("the theme does not tell a comment (%q) from a directive (%q)", com, pre)
+// lexed runs the lexings a's tabs are behind with, as the UI does. One that a
+// test dropped with the Effects of an event is started again.
+func lexed(a *Core) {
+	for _, t := range a.Tabs {
+		t.Hl.Running = false
 	}
-	return com, pre
+	for _, e := range a.LexTabs() {
+		a.HandleEvent(e.(Run).Run())
+	}
+}
+
+// Lexing runs off the main loop and its end colors the tab; a tab that is up
+// to date is not lexed again until the text or the theme changes.
+func TestLexTabs(t *testing.T) {
+	prev := theme.Current()
+	t.Cleanup(func() { theme.Activate(prev) })
+	tb := paneTab("package a")
+	tb.Hl = syntax.NewHighlighter("a.go")
+	a := newCoreWithText(t, "no lexer\n")
+	a.Tabs = append(a.Tabs, tb)
+
+	effs := a.LexTabs()
+	if len(effs) != 1 || tb.Hl.Colors(tb.Buf) != nil {
+		t.Fatalf("%d lexings, colors %v before one ran", len(effs), tb.Hl.Colors(tb.Buf))
+	}
+	if again := a.LexTabs(); again != nil {
+		t.Errorf("a second lexing started while one runs: %v", again)
+	}
+	a.HandleEvent(effs[0].(Run).Run())
+	if c := tb.Hl.Colors(tb.Buf); len(c) != 1 || c[0][0] == "" {
+		t.Fatalf("package has no color: %v", c)
+	}
+	if again := a.LexTabs(); again != nil {
+		t.Errorf("a text up to date is lexed again: %v", again)
+	}
+	theme.Activate(&theme.LightPlus)
+	lexed(a)
+	if c := tb.Hl.Colors(tb.Buf); c[0][0] != theme.LightPlus.Syntax.Namespace {
+		t.Errorf("package = %q after the theme changed, want %q", c[0][0], theme.LightPlus.Syntax.Namespace)
+	}
 }
 
 // styleOfText is the style of the span of ln whose text, with the leading
@@ -111,7 +99,7 @@ func styleOfText(ln PaneLine, text string) (style.Style, bool) {
 // both sides of a diff, the code blocks of Markdown and of hover (#634).
 func TestGoCommentHasTheCommentColorEverywhere(t *testing.T) {
 	a, tb := goCommentDiffApp(t)
-	com, _ := commentStyles(t)
+	com := style.StyleSyntaxComment
 	o := a.EditorOpts(tb, true).PaneOpts
 
 	check := func(where string, ln PaneLine, text string) {
@@ -213,32 +201,6 @@ func TestIndentGuidesOnTheLeftSideOfADiff(t *testing.T) {
 		want := "0:[] 1:[] 2:[] 3:[0] 4:[0] 5:[] 6:[]"
 		if strings.Join(got, " ") != want {
 			t.Errorf("%s side: guides %v, want %s", p.Diff.Side, got, want)
-		}
-	}
-}
-
-// Directives keep the directive color, and "//foo" the comment color, in
-// LexSpans as in LexColors.
-func TestGoDirectiveColorIsTheSameInLexSpansAndLexColors(t *testing.T) {
-	lex := chroma.Coalesce(lexers.Get("go"))
-	com, pre := commentStyles(t)
-	cases := []struct {
-		line string
-		want style.Style
-	}{
-		{line: "//foo", want: com},
-		{line: "// foo", want: com},
-		{line: "//go:build linux", want: pre},
-		{line: "//nolint", want: pre},
-	}
-	for _, c := range cases {
-		spans := LexSpans(c.line, lex)
-		if len(spans) != 1 || spans[0].Style != c.want {
-			t.Errorf("LexSpans(%q) = %+v, want one span of %q", c.line, spans, c.want)
-		}
-		col := LexColors(lex, theme.Chroma(), []string{c.line})[0][0]
-		if got := theme.SyntaxStyle(col); got != c.want {
-			t.Errorf("LexColors(%q) = %q (%q), want %q", c.line, col, got, c.want)
 		}
 	}
 }

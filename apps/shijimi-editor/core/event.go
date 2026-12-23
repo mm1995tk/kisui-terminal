@@ -8,6 +8,7 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/ctl"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/syntax"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/search"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/ide"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/lsp"
@@ -259,7 +260,7 @@ func (a *Core) HandleEvent(ev Event) []Effect {
 		a.ApplyChanges(ev)
 		return nil
 	case HighlightMsg:
-		ev.H.Apply(ev)
+		ev.H.Apply(syntax.Lexed(ev))
 		return nil
 	case MermaidStartMsg:
 		return a.HandleMermaidStart(ev)

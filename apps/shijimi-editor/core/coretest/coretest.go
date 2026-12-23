@@ -21,7 +21,7 @@ func SyncWith(root, oid string) prhost.Sync { return prhost.SyncWith(root, oid) 
 // RenderMarkdown lays src out for a pane w columns wide, with code colored as
 // the editor colors it (markdown.Render).
 func RenderMarkdown(src string, w int, o core.MdOpts) core.MdDoc {
-	return markdown.Render(src, w, o, core.LexSpans)
+	return markdown.Render(src, w, o)
 }
 
 // MdRow is one row of the Markdown preview made of spans (markdown.Row).

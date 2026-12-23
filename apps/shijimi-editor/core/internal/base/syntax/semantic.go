@@ -1,15 +1,12 @@
-package core
+package syntax
 
 import (
-	"context"
-
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/theme"
-	"github.com/mm1995tk/shijimi-editor/core/internal/feature/lspui"
 )
 
 // semanticState holds the last semantic tokens of a buffer, drawn over the
-// chroma colors. They are kept as roles (names of SyntaxColors fields), not
+// chroma colors. They are kept as roles (names of theme.SyntaxColors fields), not
 // colors, so that a theme switch recolors them without asking the server again.
 type semanticState struct {
 	running bool
@@ -26,68 +23,34 @@ type semanticState struct {
 	merged                 [][]string
 }
 
-// SemanticMsg carries the result of a semantic tokens request.
-type SemanticMsg struct {
-	h       *highlighter
-	version int
-	Lines   []string
-	Roles   [][]string
-	Ok      bool // the server answered; false on errors and unsupported servers
+// Semantic is the answer to SemanticAsked: what a language server knows of the
+// text of H's buffer. Give it to ApplySemantic of H.
+type Semantic struct {
+	H     *Highlighter
+	Lines []string   // the lines that were asked about
+	Roles [][]string // the role of each rune of Lines ("" = none)
+	Ok    bool       // the server answered; false on errors and unsupported servers
 }
 
-// semanticCmd returns a command that asks the language server for the
-// semantic tokens of t's current text, or nil when they are current, a request
-// is under way, or no server provides them. Edits made meanwhile are requested
-// once that one is applied.
-func (a *Core) semanticCmd(t *Tab) []Effect {
-	if t.Kind() != TabText {
-		return nil
-	}
-	h := t.Hl
-	s := &h.Sem
-	if t.Lang == nil || s.running || len(t.Buf.Lines) > maxHighlightLines ||
-		s.asked && s.version == t.Buf.Version || t.lspOn.version != t.Buf.Version {
-		return nil
-	}
-	c := a.Lsp.client(t, "semanticTokensProvider")
-	if c == nil {
-		return nil
-	}
-	s.running, s.asked, s.version = true, true, t.Buf.Version
-	lines := make([]string, len(t.Buf.Lines))
-	for i, l := range t.Buf.Lines {
-		lines[i] = string(l)
-	}
-	path, version := t.Buf.Path, t.Buf.Version
-	return a.lspReq(func(ctx context.Context) Event {
-		toks, err := c.SemanticTokens(ctx, path)
-		var roles [][]string
-		ok := err == nil && toks != nil
-		if ok {
-			roles = lspui.SemanticRoles(lines, toks)
-		}
-		return SemanticMsg{
-			h:       h,
-			version: version,
-			Lines:   lines,
-			Roles:   roles,
-			Ok:      ok,
-		}
-	})
+// SemanticBehind reports whether a server should be asked for the semantic
+// tokens of b's current text: it was not yet, and no request is under way.
+// Edits made during a request are asked about once it is applied.
+func (h *Highlighter) SemanticBehind(b *buffer.Buffer) bool {
+	s := &h.sem
+	return !s.running && len(b.Lines) <= maxLines && (!s.asked || s.version != b.Version)
 }
 
-// SemanticTabs requests semantic tokens for every text tab that is behind.
-func (a *Core) SemanticTabs() []Effect {
-	var cmds [][]Effect
-	for _, t := range a.Tabs {
-		cmds = append(cmds, a.semanticCmd(t))
-	}
-	return Batch(cmds...)
+// SemanticAsked notes that a server is asked for the semantic tokens of b's
+// current text, and gives that text back for the answer (Semantic.Lines).
+func (h *Highlighter) SemanticAsked(b *buffer.Buffer) []string {
+	h.sem.running, h.sem.asked, h.sem.version = true, true, b.Version
+	return textOf(b)
 }
 
-// apply stores the result of a semanticCmd. A server that stops answering
-// leaves the last tokens in place.
-func (s *semanticState) Apply(m SemanticMsg) {
+// ApplySemantic stores the answer to SemanticAsked. A server that stops
+// answering leaves the last tokens in place.
+func (h *Highlighter) ApplySemantic(m Semantic) {
+	s := &h.sem
 	s.running = false
 	if !m.Ok {
 		return

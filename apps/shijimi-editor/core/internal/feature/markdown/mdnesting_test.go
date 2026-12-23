@@ -27,7 +27,7 @@ func renderTime(src string, chooser func(int, bool) bool) (time.Duration, Doc) {
 	var doc Doc
 	for i := range 3 {
 		start := time.Now()
-		doc = Render(src, 80, Opts{
+		doc = render(src, 80, Opts{
 			DetailsOpen: chooser,
 			Mermaid:     nil,
 			Image:       nil,
@@ -97,7 +97,7 @@ func TestNestingUpToTheLimit(t *testing.T) {
 	if d := nestingDepth(blocks); d != mdMaxNesting {
 		t.Fatalf("nests %d deep, want %d", d, mdMaxNesting)
 	}
-	doc := Render(src, 80, Opts{
+	doc := render(src, 80, Opts{
 		Mermaid:     nil,
 		Image:       nil,
 		Wrapped:     nil,

@@ -554,7 +554,7 @@ func (a *Core) cardDoc(c *PrCard, w int) markdown.Doc {
 			FrontMatter: false,
 			DetailsOpen: nil,
 			DetailsHint: nil,
-		}, LexSpans)
+		})
 		for _, im := range body.Images {
 			im.Row += len(lines)
 			images = append(images, im)
@@ -1007,7 +1007,7 @@ func (a *Core) composerPreview(text string, w, rows int) ([]style.Line, []markdo
 		FrontMatter: false,
 		DetailsOpen: nil,
 		DetailsHint: nil,
-	}, LexSpans)
+	})
 	n := min(len(doc.Lines), rows)
 	var lines []style.Line
 	for i, l := range doc.Lines[:n] {
