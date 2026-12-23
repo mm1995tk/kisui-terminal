@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mm1995tk/kisui-terminal/core/i18n"
+	"github.com/mm1995tk/kisui-terminal/dict"
 )
 
 // `elevate-to` and `elevate-max` of a permission say what it can be
@@ -72,16 +72,16 @@ func TestLoadDBElevateMistakes(t *testing.T) {
 	const conns = "[[db.connections]]\nname = \"ok\"\nkind = \"postgres\"\nuser = \"u\"\n[[db.connections]]\nname = \"x\"\nkind = \"mysql\"\nuser = \"u\"\nhuman-permission = \"p\"\n"
 	for name, c := range map[string]struct {
 		perm, key string
-		reason    i18n.Sentence
+		reason    dict.Sentence
 	}{
-		"no such permission": {"elevate-to = \"nobody\"\nelevate-max = \"30m\"\n", "db.permissions.p.elevate-to", with(i18n.Dictionary.ConfigErrNoPermission, "nobody")},
-		"itself":             {"elevate-to = \"p\"\nelevate-max = \"30m\"\n", "db.permissions.p.elevate-to", with(i18n.Dictionary.ConfigErrElevateSelf, "p")},
-		"a broken one":       {"elevate-to = \"broken\"\nelevate-max = \"30m\"\n[db.permissions.broken]\nrun = \"write\"\n", "db.permissions.p.elevate-to", with(i18n.Dictionary.ConfigErrBrokenPermission, "broken")},
-		"no max":             {"elevate-to = \"free\"\n", "db.permissions.p.elevate-max", with(i18n.Dictionary.ConfigErrElevatePair, "elevate-to")},
-		"no target":          {"elevate-max = \"30m\"\n", "db.permissions.p.elevate-to", with(i18n.Dictionary.ConfigErrElevatePair, "elevate-max")},
-		"a number":           {"elevate-to = \"free\"\nelevate-max = 30\n", "db.permissions.p.elevate-max", i18n.Dictionary.ConfigErrString},
-		"no unit":            {"elevate-to = \"free\"\nelevate-max = \"30\"\n", "db.permissions.p.elevate-max", i18n.Dictionary.ConfigErrDuration},
-		"zero":               {"elevate-to = \"free\"\nelevate-max = \"0m\"\n", "db.permissions.p.elevate-max", i18n.Dictionary.ConfigErrDuration},
+		"no such permission": {"elevate-to = \"nobody\"\nelevate-max = \"30m\"\n", "db.permissions.p.elevate-to", with(dict.Dict.ConfigErrNoPermission, "nobody")},
+		"itself":             {"elevate-to = \"p\"\nelevate-max = \"30m\"\n", "db.permissions.p.elevate-to", with(dict.Dict.ConfigErrElevateSelf, "p")},
+		"a broken one":       {"elevate-to = \"broken\"\nelevate-max = \"30m\"\n[db.permissions.broken]\nrun = \"write\"\n", "db.permissions.p.elevate-to", with(dict.Dict.ConfigErrBrokenPermission, "broken")},
+		"no max":             {"elevate-to = \"free\"\n", "db.permissions.p.elevate-max", with(dict.Dict.ConfigErrElevatePair, "elevate-to")},
+		"no target":          {"elevate-max = \"30m\"\n", "db.permissions.p.elevate-to", with(dict.Dict.ConfigErrElevatePair, "elevate-max")},
+		"a number":           {"elevate-to = \"free\"\nelevate-max = 30\n", "db.permissions.p.elevate-max", dict.Dict.ConfigErrString},
+		"no unit":            {"elevate-to = \"free\"\nelevate-max = \"30\"\n", "db.permissions.p.elevate-max", dict.Dict.ConfigErrDuration},
+		"zero":               {"elevate-to = \"free\"\nelevate-max = \"0m\"\n", "db.permissions.p.elevate-max", dict.Dict.ConfigErrDuration},
 	} {
 		os.WriteFile(filepath.Join(dir, "config.toml"), []byte("[db.permissions.free]\nrun = \"free\"\n[db.permissions.p]\nrun = \"read\"\n"+c.perm+conns), 0o644)
 		got, probs := LoadDB("")
@@ -91,7 +91,7 @@ func TestLoadDBElevateMistakes(t *testing.T) {
 		}
 		// the last problem is the one of the connection that names p
 		if !found || len(got) != 1 || got[0].Name != "ok" || probs[len(probs)-1].Key != "db.connections[1].human-permission" ||
-			!says(probs[len(probs)-1], with(i18n.Dictionary.ConfigErrBrokenPermission, "p")) {
+			!says(probs[len(probs)-1], with(dict.Dict.ConfigErrBrokenPermission, "p")) {
 			t.Errorf("%s: connections %+v, problems %+v", name, got, probs)
 		}
 	}

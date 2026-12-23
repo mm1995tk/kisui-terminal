@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mm1995tk/kisui-terminal/core/i18n"
+	"github.com/mm1995tk/kisui-terminal/dict"
 )
 
 func TestLoadDB(t *testing.T) {
@@ -685,7 +685,7 @@ func TestLoadDBVariantMistakes(t *testing.T) {
 		}
 		// A key that a variant cannot have is said to be no key of a variant:
 		// `kind` is a key of a connection.
-		if name == "kind in variant" && (len(probs) != 1 || !says(probs[0], with(i18n.Dictionary.ConfigErrUnknownVariant, strings.Join(dbVariantKeys, ", ")))) {
+		if name == "kind in variant" && (len(probs) != 1 || !says(probs[0], with(dict.Dict.ConfigErrUnknownVariant, strings.Join(dbVariantKeys, ", ")))) {
 			t.Errorf("%s: problems %+v", name, probs)
 		}
 	}

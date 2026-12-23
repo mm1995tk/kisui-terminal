@@ -1,4 +1,4 @@
-package i18n
+package dict
 
 // This file has the strings about panes, and what `kisui open` shows in them.
 
@@ -6,7 +6,7 @@ import "fmt"
 
 // HelpOpen is the line of "kisui open" in the list of commands of "kisui
 // --help".
-func (d Dictionary) HelpOpen() string {
+func (d Dict) HelpOpen() string {
 	return d.pick({
 		ja: "画像をこのペインに、動画・PDF・Web のページを別のペインに出す（kisui-terminal のペインの中で）",
 		en: "Show an image in this pane, or a video, a PDF or a web page in another pane (in a pane of kisui-terminal)",
@@ -15,7 +15,7 @@ func (d Dictionary) HelpOpen() string {
 
 // OpenUsage is how to write "kisui open": on stdout for "kisui open --help",
 // and on stderr when its arguments are wrong.
-func (d Dictionary) OpenUsage() string {
+func (d Dict) OpenUsage() string {
 	return d.usage({
 		cmd:  "open",
 		args: {opt(same("--pane")), arg(same("file|url"))},
@@ -28,7 +28,7 @@ func (d Dictionary) OpenUsage() string {
 
 // OpenFailed is on stderr when "kisui open" could not show the file or the
 // URL.
-func (d Dictionary) OpenFailed(err error) string {
+func (d Dict) OpenFailed(err error) string {
 	return d.pick({
 		ja: fmt.Sprintf("kisui open: %s", err),
 		en: fmt.Sprintf("kisui open: %s", err),
@@ -37,7 +37,7 @@ func (d Dictionary) OpenFailed(err error) string {
 
 // HelpPaneSplit is the line of "kisui pane split" in the list of commands of
 // "kisui --help" and "kisui pane --help".
-func (d Dictionary) HelpPaneSplit() string {
+func (d Dict) HelpPaneSplit() string {
 	return d.pick({
 		ja: "このペインを右・下・左・上に分け、新しいペインでコマンドを動かす",
 		en: "Split this pane to the right, down, left or up, and run a command in the new pane",
@@ -46,7 +46,7 @@ func (d Dictionary) HelpPaneSplit() string {
 
 // HelpPaneTitle is the line of "kisui pane title" in the list of commands of
 // "kisui --help" and "kisui pane --help".
-func (d Dictionary) HelpPaneTitle() string {
+func (d Dict) HelpPaneTitle() string {
 	return d.pick({
 		ja: "このペインに名前を付ける",
 		en: "Give this pane a name",
@@ -55,7 +55,7 @@ func (d Dictionary) HelpPaneTitle() string {
 
 // PaneSplitUsage is how to write "kisui pane split": on stdout for "kisui
 // pane split --help", and on stderr when its arguments are wrong.
-func (d Dictionary) PaneSplitUsage() string {
+func (d Dict) PaneSplitUsage() string {
 	return d.usage({
 		cmd: "pane split",
 		args: {
@@ -68,7 +68,7 @@ func (d Dictionary) PaneSplitUsage() string {
 }
 
 // PaneSplitFailed is on stderr when "kisui pane split" was refused.
-func (d Dictionary) PaneSplitFailed(err error) string {
+func (d Dict) PaneSplitFailed(err error) string {
 	return d.pick({
 		ja: fmt.Sprintf("kisui pane split: %s", err),
 		en: fmt.Sprintf("kisui pane split: %s", err),
@@ -77,7 +77,7 @@ func (d Dictionary) PaneSplitFailed(err error) string {
 
 // PaneSplitNotFound is on stderr when the command given to "kisui pane
 // split" is not found.
-func (d Dictionary) PaneSplitNotFound(command string) string {
+func (d Dict) PaneSplitNotFound(command string) string {
 	return d.pick({
 		ja: fmt.Sprintf("kisui pane split: コマンドが見つかりません: %s", command),
 		en: fmt.Sprintf("kisui pane split: command not found: %s", command),
@@ -86,7 +86,7 @@ func (d Dictionary) PaneSplitNotFound(command string) string {
 
 // PaneTitleUsage is how to write "kisui pane title": on stdout for "kisui
 // pane title --help", and on stderr when its arguments are wrong.
-func (d Dictionary) PaneTitleUsage() string {
+func (d Dict) PaneTitleUsage() string {
 	return d.usage({
 		cmd:  "pane title",
 		args: {argName},
@@ -98,7 +98,7 @@ func (d Dictionary) PaneTitleUsage() string {
 }
 
 // PaneTitleFailed is on stderr when "kisui pane title" was refused.
-func (d Dictionary) PaneTitleFailed(err error) string {
+func (d Dict) PaneTitleFailed(err error) string {
 	return d.pick({
 		ja: fmt.Sprintf("kisui pane title: %s", err),
 		en: fmt.Sprintf("kisui pane title: %s", err),
@@ -107,7 +107,7 @@ func (d Dictionary) PaneTitleFailed(err error) string {
 
 // HelpPaneRead is the line of "kisui pane read" in the list of commands of
 // "kisui --help" and "kisui pane --help".
-func (d Dictionary) HelpPaneRead() string {
+func (d Dict) HelpPaneRead() string {
 	return d.pick({
 		ja: "このマシン（--machine なら、そのマシン）のペイン（名前か id で指す）の画面の字を出す",
 		en: "Print the text on the screen of a pane of this machine, or of another one with --machine (by its name or id)",
@@ -116,7 +116,7 @@ func (d Dictionary) HelpPaneRead() string {
 
 // PaneReadUsage is how to write "kisui pane read": on stdout for "kisui pane
 // read --help", and on stderr when its arguments are wrong.
-func (d Dictionary) PaneReadUsage() string {
+func (d Dict) PaneReadUsage() string {
 	return d.usage({
 		cmd:  "pane read",
 		args: {optMachine, argPane, opt(value("--lines", {ja: "数", en: "n"}))},
@@ -129,7 +129,7 @@ func (d Dictionary) PaneReadUsage() string {
 
 // PaneReadFailed is on stderr when "kisui pane read" was refused, or its
 // answer could not be written.
-func (d Dictionary) PaneReadFailed(err error) string {
+func (d Dict) PaneReadFailed(err error) string {
 	return d.pick({
 		ja: fmt.Sprintf("kisui pane read: %s", err),
 		en: fmt.Sprintf("kisui pane read: %s", err),
@@ -138,7 +138,7 @@ func (d Dictionary) PaneReadFailed(err error) string {
 
 // HelpPaneList is the line of "kisui pane list" in the list of commands of
 // "kisui --help" and "kisui pane --help".
-func (d Dictionary) HelpPaneList() string {
+func (d Dict) HelpPaneList() string {
 	return d.pick({
 		ja: "このマシン（--machine なら、そのマシン）のペインを（どのワークスペース・タブのものも）一覧にする",
 		en: "List the panes of this machine, or of another one with --machine (of every workspace and tab)",
@@ -147,7 +147,7 @@ func (d Dictionary) HelpPaneList() string {
 
 // PaneListUsage is how to write "kisui pane list": on stdout for "kisui pane
 // list --help", and on stderr when its arguments are wrong.
-func (d Dictionary) PaneListUsage() string {
+func (d Dict) PaneListUsage() string {
 	return d.usage({
 		cmd:  "pane list",
 		args: {optJSON, optMachine},
@@ -160,7 +160,7 @@ func (d Dictionary) PaneListUsage() string {
 
 // PaneListFailed is on stderr when "kisui pane list" was refused, or its
 // answer could not be written.
-func (d Dictionary) PaneListFailed(err error) string {
+func (d Dict) PaneListFailed(err error) string {
 	return d.pick({
 		ja: fmt.Sprintf("kisui pane list: %s", err),
 		en: fmt.Sprintf("kisui pane list: %s", err),
@@ -170,7 +170,7 @@ func (d Dictionary) PaneListFailed(err error) string {
 // PaneListHeader is the heading row of the table that "kisui pane list"
 // writes to stdout, without the first column (the mark of the Pane it runs
 // in).
-func (d Dictionary) PaneListHeader() []string {
+func (d Dict) PaneListHeader() []string {
 	return d.columns(
 		same("ID"),
 		{ja: "名前", en: "NAME"},
@@ -184,7 +184,7 @@ func (d Dictionary) PaneListHeader() []string {
 
 // PaneListEnded is in the column NOTE of the table of "kisui pane list", for
 // a Pane whose program has ended.
-func (d Dictionary) PaneListEnded() string {
+func (d Dict) PaneListEnded() string {
 	return d.pick({
 		ja: "終了",
 		en: "ended",
@@ -193,7 +193,7 @@ func (d Dictionary) PaneListEnded() string {
 
 // HelpPaneSend is the line of "kisui pane send" in the list of commands of
 // "kisui --help" and "kisui pane --help".
-func (d Dictionary) HelpPaneSend() string {
+func (d Dict) HelpPaneSend() string {
 	return d.pick({
 		ja: "このマシン（--machine なら、そのマシン）のペイン（名前か id で指す）に文字を打ち、Enter を押す",
 		en: "Type text in a pane of this machine, or of another one with --machine (by its name or id) and press Enter",
@@ -202,7 +202,7 @@ func (d Dictionary) HelpPaneSend() string {
 
 // HelpPaneKeys is the line of "kisui pane keys" in the list of commands of
 // "kisui --help" and "kisui pane --help".
-func (d Dictionary) HelpPaneKeys() string {
+func (d Dict) HelpPaneKeys() string {
 	return d.pick({
 		ja: "このマシン（--machine なら、そのマシン）のペイン（名前か id で指す）でキー（esc・ctrl+c・up など）を押す",
 		en: "Press keys (esc, ctrl+c, up, ...) in a pane of this machine, or of another one with --machine (by its name or id)",
@@ -211,7 +211,7 @@ func (d Dictionary) HelpPaneKeys() string {
 
 // HelpPaneClose is the line of "kisui pane close" in the list of commands of
 // "kisui --help" and "kisui pane --help".
-func (d Dictionary) HelpPaneClose() string {
+func (d Dict) HelpPaneClose() string {
 	return d.pick({
 		ja: "このマシン（--machine なら、そのマシン）のペイン（名前か id で指す）を閉じる",
 		en: "Close a pane of this machine, or of another one with --machine (by its name or id)",
@@ -220,7 +220,7 @@ func (d Dictionary) HelpPaneClose() string {
 
 // PaneSendUsage is how to write "kisui pane send": on stdout for "kisui pane
 // send --help", and on stderr when its arguments are wrong.
-func (d Dictionary) PaneSendUsage() string {
+func (d Dict) PaneSendUsage() string {
 	return d.usage({
 		cmd:  "pane send",
 		args: {optMachine, argPane, arg({ja: "文字", en: "text"})},
@@ -232,7 +232,7 @@ func (d Dictionary) PaneSendUsage() string {
 }
 
 // PaneSendFailed is on stderr when "kisui pane send" was refused.
-func (d Dictionary) PaneSendFailed(err error) string {
+func (d Dict) PaneSendFailed(err error) string {
 	return d.pick({
 		ja: fmt.Sprintf("kisui pane send: %s", err),
 		en: fmt.Sprintf("kisui pane send: %s", err),
@@ -241,7 +241,7 @@ func (d Dictionary) PaneSendFailed(err error) string {
 
 // PaneKeysUsage is how to write "kisui pane keys": on stdout for "kisui pane
 // keys --help", and on stderr when its arguments are wrong.
-func (d Dictionary) PaneKeysUsage() string {
+func (d Dict) PaneKeysUsage() string {
 	return d.usage({
 		cmd:  "pane keys",
 		args: {optMachine, argPane, repeated(arg({ja: "キー", en: "key"}))},
@@ -253,7 +253,7 @@ func (d Dictionary) PaneKeysUsage() string {
 }
 
 // PaneKeysFailed is on stderr when "kisui pane keys" was refused.
-func (d Dictionary) PaneKeysFailed(err error) string {
+func (d Dict) PaneKeysFailed(err error) string {
 	return d.pick({
 		ja: fmt.Sprintf("kisui pane keys: %s", err),
 		en: fmt.Sprintf("kisui pane keys: %s", err),
@@ -262,7 +262,7 @@ func (d Dictionary) PaneKeysFailed(err error) string {
 
 // PaneCloseUsage is how to write "kisui pane close": on stdout for "kisui
 // pane close --help", and on stderr when its arguments are wrong.
-func (d Dictionary) PaneCloseUsage() string {
+func (d Dict) PaneCloseUsage() string {
 	return d.usage({
 		cmd:  "pane close",
 		args: {optMachine, argPane},
@@ -274,7 +274,7 @@ func (d Dictionary) PaneCloseUsage() string {
 }
 
 // PaneCloseFailed is on stderr when "kisui pane close" was refused.
-func (d Dictionary) PaneCloseFailed(err error) string {
+func (d Dict) PaneCloseFailed(err error) string {
 	return d.pick({
 		ja: fmt.Sprintf("kisui pane close: %s", err),
 		en: fmt.Sprintf("kisui pane close: %s", err),
@@ -283,7 +283,7 @@ func (d Dictionary) PaneCloseFailed(err error) string {
 
 // HelpPaneFocus is the line of "kisui pane focus" in the list of commands of
 // "kisui --help" and "kisui pane --help".
-func (d Dictionary) HelpPaneFocus() string {
+func (d Dict) HelpPaneFocus() string {
 	return d.pick({
 		ja: "Window の Pane（名前か id で指す）の Tab を表示して、キーをその Pane に向ける",
 		en: "Show the tab of a pane of the window and turn the keys to it (by its name or id)",
@@ -292,7 +292,7 @@ func (d Dictionary) HelpPaneFocus() string {
 
 // PaneFocusUsage is how to write "kisui pane focus": on stdout for "kisui
 // pane focus --help", and on stderr when its arguments are wrong.
-func (d Dictionary) PaneFocusUsage() string {
+func (d Dict) PaneFocusUsage() string {
 	return d.usage({
 		cmd:  "pane focus",
 		args: {optMachine, argPane},
@@ -305,7 +305,7 @@ func (d Dictionary) PaneFocusUsage() string {
 
 // HelpPaneSwap is the line of "kisui pane swap" in the list of commands of
 // "kisui --help" and "kisui pane --help".
-func (d Dictionary) HelpPaneSwap() string {
+func (d Dict) HelpPaneSwap() string {
 	return d.pick({
 		ja: "Pane（名前か id で指す）を、ある向きの隣の Pane と入れ替える（キーは、今ある Pane に残る）",
 		en: "Swap a pane with its neighbor in a direction (by its name or id; the keys stay in the pane they were in)",
@@ -314,7 +314,7 @@ func (d Dictionary) HelpPaneSwap() string {
 
 // PaneSwapUsage is how to write "kisui pane swap": on stdout for "kisui pane
 // swap --help", and on stderr when its arguments are wrong.
-func (d Dictionary) PaneSwapUsage() string {
+func (d Dict) PaneSwapUsage() string {
 	return d.usage({
 		cmd:  "pane swap",
 		args: {optMachine, argPane, direction},
@@ -327,7 +327,7 @@ func (d Dictionary) PaneSwapUsage() string {
 
 // PaneSwapEdge is on stderr when "kisui pane swap" moved nothing, because
 // the Pane has no neighbor in that direction.
-func (d Dictionary) PaneSwapEdge() string {
+func (d Dict) PaneSwapEdge() string {
 	return d.pick({
 		ja: "kisui pane swap: その向きに隣の Pane が無いので、動かしませんでした",
 		en: "kisui pane swap: the pane has no neighbor in that direction, so nothing moved",
@@ -336,7 +336,7 @@ func (d Dictionary) PaneSwapEdge() string {
 
 // HelpPaneZoom is the line of "kisui pane zoom" in the list of commands of
 // "kisui --help" and "kisui pane --help".
-func (d Dictionary) HelpPaneZoom() string {
+func (d Dict) HelpPaneZoom() string {
 	return d.pick({
 		ja: "Pane（名前か id で指す）の Tab で、フォーカスしている Pane だけを表示する。もう一度で、全部の Pane を戻す",
 		en: "Show only the focused pane of the tab of a pane, or show all its panes again (by its name or id)",
@@ -345,7 +345,7 @@ func (d Dictionary) HelpPaneZoom() string {
 
 // PaneZoomUsage is how to write "kisui pane zoom": on stdout for "kisui pane
 // zoom --help", and on stderr when its arguments are wrong.
-func (d Dictionary) PaneZoomUsage() string {
+func (d Dict) PaneZoomUsage() string {
 	return d.usage({
 		cmd:  "pane zoom",
 		args: {optMachine, argPane},
@@ -358,7 +358,7 @@ func (d Dictionary) PaneZoomUsage() string {
 
 // HelpPaneResize is the line of "kisui pane resize" in the list of commands
 // of "kisui --help" and "kisui pane --help".
-func (d Dictionary) HelpPaneResize() string {
+func (d Dict) HelpPaneResize() string {
 	return d.pick({
 		ja: "Pane（名前か id で指す）の境界を、ある向きへ、リサイズモードの何回分か動かす",
 		en: "Move the border of a pane in a direction by some steps of the resize mode (by its name or id)",
@@ -367,7 +367,7 @@ func (d Dictionary) HelpPaneResize() string {
 
 // PaneResizeUsage is how to write "kisui pane resize": on stdout for "kisui
 // pane resize --help", and on stderr when its arguments are wrong.
-func (d Dictionary) PaneResizeUsage() string {
+func (d Dict) PaneResizeUsage() string {
 	return d.usage({
 		cmd:  "pane resize",
 		args: {optMachine, argPane, direction, arg(same("n"))},
@@ -380,7 +380,7 @@ func (d Dictionary) PaneResizeUsage() string {
 
 // PaneResizeEdge is on stderr when "kisui pane resize" moved nothing,
 // because the border cannot move that way.
-func (d Dictionary) PaneResizeEdge() string {
+func (d Dict) PaneResizeEdge() string {
 	return d.pick({
 		ja: "kisui pane resize: 境界はその向きに動かせない（Pane がもう最小の大きさか、その向きの分割が Tab に無い）ので、動かしませんでした",
 		en: "kisui pane resize: the border cannot move that way (the panes are already as small as they can be, or the tab has no split in that direction), so nothing moved",
@@ -389,7 +389,7 @@ func (d Dictionary) PaneResizeEdge() string {
 
 // HelpPaneOpen is the line of "kisui pane open" in the list of commands of
 // "kisui --help" and "kisui pane --help".
-func (d Dictionary) HelpPaneOpen() string {
+func (d Dict) HelpPaneOpen() string {
 	return d.pick({
 		ja: "ウィンドウのワークスペース（名前で指す）にターミナルのタブを足し、そこでコマンドを動かす",
 		en: "Add a terminal tab to a workspace of the window (by its name), and run a command there",
@@ -398,7 +398,7 @@ func (d Dictionary) HelpPaneOpen() string {
 
 // PaneOpenUsage is how to write "kisui pane open": on stdout for "kisui pane
 // open --help", and on stderr when its arguments are wrong.
-func (d Dictionary) PaneOpenUsage() string {
+func (d Dict) PaneOpenUsage() string {
 	return d.usage({
 		cmd: "pane open",
 		args: {
@@ -417,7 +417,7 @@ func (d Dictionary) PaneOpenUsage() string {
 }
 
 // PaneOpenFailed is on stderr when "kisui pane open" was refused.
-func (d Dictionary) PaneOpenFailed(err error) string {
+func (d Dict) PaneOpenFailed(err error) string {
 	return d.pick({
 		ja: fmt.Sprintf("kisui pane open: %s", err),
 		en: fmt.Sprintf("kisui pane open: %s", err),
@@ -426,7 +426,7 @@ func (d Dictionary) PaneOpenFailed(err error) string {
 
 // PaneOpenNotFound is on stderr when the command given to "kisui pane open"
 // is not found on this machine.
-func (d Dictionary) PaneOpenNotFound(command string) string {
+func (d Dict) PaneOpenNotFound(command string) string {
 	return d.pick({
 		ja: fmt.Sprintf("kisui pane open: コマンドが見つかりません: %s", command),
 		en: fmt.Sprintf("kisui pane open: command not found: %s", command),
@@ -435,7 +435,7 @@ func (d Dictionary) PaneOpenNotFound(command string) string {
 
 // PaneOpenCwdAbs is on stderr when "kisui pane open --machine" is given a
 // --cwd that is not an absolute path.
-func (d Dictionary) PaneOpenCwdAbs(folder string) string {
+func (d Dict) PaneOpenCwdAbs(folder string) string {
 	return d.pick({
 		ja: fmt.Sprintf("kisui pane open: --machine では、フォルダをそのマシンの絶対パスで書いてください: %s", folder),
 		en: fmt.Sprintf("kisui pane open: with --machine, write the folder as an absolute path on that machine: %s", folder),
@@ -444,7 +444,7 @@ func (d Dictionary) PaneOpenCwdAbs(folder string) string {
 
 // PaneOpenCmdAbs is on stderr when "kisui pane open --machine" is given a
 // command that is not an absolute path.
-func (d Dictionary) PaneOpenCmdAbs(command string) string {
+func (d Dict) PaneOpenCmdAbs(command string) string {
 	return d.pick({
 		ja: fmt.Sprintf("kisui pane open: --machine では、コマンドをそのマシンの絶対パスで書いてください（または、シェルを開いて kisui pane send でコマンドを始める）: %s", command),
 		en: fmt.Sprintf("kisui pane open: with --machine, write the command as an absolute path on that machine (or open a shell and start the command with kisui pane send): %s", command),
@@ -454,7 +454,7 @@ func (d Dictionary) PaneOpenCmdAbs(command string) string {
 // PaneOutside is on stderr when a command that needs the Window or "kisui
 // serve" (such as "kisui pane list" or "kisui open") runs outside a Pane of
 // kisui-terminal.
-func (d Dictionary) PaneOutside() string {
+func (d Dict) PaneOutside() string {
 	return d.pick({
 		ja: "このコマンドは kisui-terminal のペインの中でだけ使えます。このシェルはペインの中ではありません。",
 		en: "This command works only in a pane of kisui-terminal. This shell is not in one.",
@@ -463,7 +463,7 @@ func (d Dictionary) PaneOutside() string {
 
 // PaneNoServe is on stderr when a command that runs in a Pane cannot reach
 // "kisui serve". err is why.
-func (d Dictionary) PaneNoServe(err error) string {
+func (d Dict) PaneNoServe(err error) string {
 	return d.pick({
 		ja: fmt.Sprintf("kisui-terminal（kisui serve）が動いていません: %s", err),
 		en: fmt.Sprintf("kisui-terminal (kisui serve) is not running: %s", err),

@@ -7,7 +7,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/mm1995tk/kisui-terminal/core/i18n"
+	"github.com/mm1995tk/kisui-terminal/dict"
 )
 
 // "kisui sidebar", "kisui scale", "kisui notice" and "kisui mascot": the
@@ -17,7 +17,7 @@ import (
 
 // runSidebarToggle is "kisui sidebar toggle": show or hide the sidebar.
 func runSidebarToggle(args []string) int {
-	return runWindowNoArgs(args, i18n.Dictionary.SidebarToggleUsage, "sidebar toggle", "sidebar.toggle")
+	return runWindowNoArgs(args, dict.Dict.SidebarToggleUsage, "sidebar toggle", "sidebar.toggle")
 }
 
 // runScale is "kisui scale in|out|reset": make the display larger, smaller,
@@ -25,11 +25,11 @@ func runSidebarToggle(args []string) int {
 // as the key does).
 func runScale(args []string) int {
 	if isHelp(args) {
-		fmt.Println(i18n.Current().ScaleUsage())
+		fmt.Println(dict.Current().ScaleUsage())
 		return 0
 	}
 	if len(args) != 1 || (args[0] != "in" && args[0] != "out" && args[0] != "reset") {
-		fmt.Fprintln(os.Stderr, i18n.Current().ScaleUsage())
+		fmt.Fprintln(os.Stderr, dict.Current().ScaleUsage())
 		return 2
 	}
 	return windowRun("scale", "scale", map[string]any{"action": args[0]}, nil)
@@ -38,18 +38,18 @@ func runScale(args []string) int {
 // runNoticeUpdate is "kisui notice update": update to the new version that a
 // notice offers, and restart.
 func runNoticeUpdate(args []string) int {
-	return runWindowNoArgs(args, i18n.Dictionary.NoticeUpdateUsage, "notice update", "notice.update")
+	return runWindowNoArgs(args, dict.Dict.NoticeUpdateUsage, "notice update", "notice.update")
 }
 
 // runNoticeDismiss is "kisui notice dismiss": dismiss the newest notice.
 func runNoticeDismiss(args []string) int {
-	return runWindowNoArgs(args, i18n.Dictionary.NoticeDismissUsage, "notice dismiss", "notice.dismiss")
+	return runWindowNoArgs(args, dict.Dict.NoticeDismissUsage, "notice dismiss", "notice.dismiss")
 }
 
 // runNoticeFocusNotified is "kisui notice focus-notified": go to the pane that
 // showed the last notification.
 func runNoticeFocusNotified(args []string) int {
-	return runWindowNoArgs(args, i18n.Dictionary.NoticeFocusNotifiedUsage, "notice focus-notified", "notice.focusNotified")
+	return runWindowNoArgs(args, dict.Dict.NoticeFocusNotifiedUsage, "notice focus-notified", "notice.focusNotified")
 }
 
 // runNoticeOpenDownload is "kisui notice open-download <name>": open the file
@@ -57,12 +57,12 @@ func runNoticeFocusNotified(args []string) int {
 // can make any file the last download), and print its name.
 func runNoticeOpenDownload(args []string) int {
 	if isHelp(args) {
-		fmt.Println(i18n.Current().NoticeOpenDownloadUsage())
+		fmt.Println(dict.Current().NoticeOpenDownloadUsage())
 		return 0
 	}
 	f, ok := parseFlags(args, nil, nil)
 	if !ok || len(f.rest) != 1 || strings.TrimSpace(f.rest[0]) == "" {
-		fmt.Fprintln(os.Stderr, i18n.Current().NoticeOpenDownloadUsage())
+		fmt.Fprintln(os.Stderr, dict.Current().NoticeOpenDownloadUsage())
 		return 2
 	}
 	return printDownload("notice open-download", "notice.openDownload", map[string]any{"name": f.rest[0]})
@@ -71,7 +71,7 @@ func runNoticeOpenDownload(args []string) int {
 // runNoticeRevealDownload is "kisui notice reveal-download": show the folder
 // of the file the built-in browser downloaded last, and print its name.
 func runNoticeRevealDownload(args []string) int {
-	if code, done := noArgs(args, i18n.Dictionary.NoticeRevealDownloadUsage); done {
+	if code, done := noArgs(args, dict.Dict.NoticeRevealDownloadUsage); done {
 		return code
 	}
 	return printDownload("notice reveal-download", "notice.revealDownload", nil)
@@ -109,12 +109,12 @@ type mascotEntry struct {
 // chosen, with a "*" in front of the one in use.
 func runMascotList(args []string) int {
 	if isHelp(args) {
-		fmt.Println(i18n.Current().MascotListUsage())
+		fmt.Println(dict.Current().MascotListUsage())
 		return 0
 	}
 	f, ok := parseFlags(args, nil, []string{"--json"})
 	if !ok || len(f.rest) != 0 {
-		fmt.Fprintln(os.Stderr, i18n.Current().MascotListUsage())
+		fmt.Fprintln(os.Stderr, dict.Current().MascotListUsage())
 		return 2
 	}
 	var out mascotList
@@ -163,12 +163,12 @@ func writeMascotList(w io.Writer, l mascotList) error {
 // (written to config.local.toml, as the key does; no dialog opens).
 func runMascotSelect(args []string) int {
 	if isHelp(args) {
-		fmt.Println(i18n.Current().MascotSelectUsage())
+		fmt.Println(dict.Current().MascotSelectUsage())
 		return 0
 	}
 	f, ok := parseFlags(args, nil, nil)
 	if !ok || len(f.rest) != 1 || strings.TrimSpace(f.rest[0]) == "" {
-		fmt.Fprintln(os.Stderr, i18n.Current().MascotSelectUsage())
+		fmt.Fprintln(os.Stderr, dict.Current().MascotSelectUsage())
 		return 2
 	}
 	return windowRun("mascot select", "mascot.select", map[string]any{"name": f.rest[0]}, nil)
@@ -176,12 +176,12 @@ func runMascotSelect(args []string) int {
 
 // runMascotReload is "kisui mascot reload": read the character in use again.
 func runMascotReload(args []string) int {
-	return runWindowNoArgs(args, i18n.Dictionary.MascotReloadUsage, "mascot reload", "mascot.reload")
+	return runWindowNoArgs(args, dict.Dict.MascotReloadUsage, "mascot reload", "mascot.reload")
 }
 
 // runWindowNoArgs asks the window to do command, which takes no arguments.
 // usage is its usage and name the words after "kisui".
-func runWindowNoArgs(args []string, usage i18n.Sentence, name, command string) int {
+func runWindowNoArgs(args []string, usage dict.Sentence, name, command string) int {
 	if code, done := noArgs(args, usage); done {
 		return code
 	}

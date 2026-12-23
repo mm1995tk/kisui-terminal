@@ -6,8 +6,8 @@ import (
 	"io"
 	"os"
 
-	"github.com/mm1995tk/kisui-terminal/core/i18n"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
+	"github.com/mm1995tk/kisui-terminal/dict"
 )
 
 // runUpdate is "kisui update": the window of the pane it runs in looks for a
@@ -16,16 +16,16 @@ import (
 // what the window found and returns the process exit code.
 func runUpdate(args []string) int {
 	if len(args) == 1 && (args[0] == "-h" || args[0] == "--help") {
-		fmt.Println(i18n.Current().UpdateUsage())
+		fmt.Println(dict.Current().UpdateUsage())
 		return 0
 	}
 	if len(args) != 0 {
-		fmt.Fprintln(os.Stderr, i18n.Current().UpdateUsage())
+		fmt.Fprintln(os.Stderr, dict.Current().UpdateUsage())
 		return 2
 	}
 	pane, err := panecmd.FromEnv()
 	if err != nil {
-		fmt.Fprintln(os.Stderr, i18n.Current().PaneOutside())
+		fmt.Fprintln(os.Stderr, dict.Current().PaneOutside())
 		return 1
 	}
 	r, err := pane.Do(panecmd.Request{
@@ -57,7 +57,7 @@ func runUpdate(args []string) int {
 		Program:    "",
 	})
 	if err != nil {
-		fmt.Fprintln(os.Stderr, paneError(err, i18n.Dictionary.UpdateFailed))
+		fmt.Fprintln(os.Stderr, paneError(err, dict.Dict.UpdateFailed))
 		return 1
 	}
 	return printUpdate(os.Stdout, os.Stderr, r.Update)
@@ -68,16 +68,16 @@ func runUpdate(args []string) int {
 func printUpdate(stdout, stderr io.Writer, u *panecmd.UpdateResult) int {
 	switch {
 	case u == nil:
-		fmt.Fprintln(stderr, i18n.Current().UpdateFailed(errors.New("no answer")))
+		fmt.Fprintln(stderr, dict.Current().UpdateFailed(errors.New("no answer")))
 		return 1
 	case u.Status == panecmd.UpdateAvailable:
-		fmt.Fprintln(stdout, i18n.Current().UpdateAvailable(u.Version, u.Current))
+		fmt.Fprintln(stdout, dict.Current().UpdateAvailable(u.Version, u.Current))
 	case u.Status == panecmd.UpdateLatest:
-		fmt.Fprintln(stdout, i18n.Current().UpdateLatest(u.Current))
+		fmt.Fprintln(stdout, dict.Current().UpdateLatest(u.Current))
 	case u.Status == panecmd.UpdateManual:
-		fmt.Fprintln(stdout, i18n.Current().UpdateManual())
+		fmt.Fprintln(stdout, dict.Current().UpdateManual())
 	default:
-		fmt.Fprintln(stderr, i18n.Current().UpdateCheckFailed(u.Error))
+		fmt.Fprintln(stderr, dict.Current().UpdateCheckFailed(u.Error))
 		return 1
 	}
 	return 0

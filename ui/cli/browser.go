@@ -6,7 +6,7 @@ import (
 	"io"
 	"os"
 
-	"github.com/mm1995tk/kisui-terminal/core/i18n"
+	"github.com/mm1995tk/kisui-terminal/dict"
 )
 
 // "kisui browser": the browser tabs of the window (the built-in browser),
@@ -26,7 +26,7 @@ type bookmarkInfo struct {
 // to the workspace of this pane (a private tab with --private), at the new tab
 // page or, with a URL, at that page. It prints the id of the tab.
 func runBrowserNew(args []string) int {
-	usage := i18n.Current().BrowserNewUsage()
+	usage := dict.Current().BrowserNewUsage()
 	if isHelp(args) {
 		fmt.Println(usage)
 		return 0
@@ -57,8 +57,8 @@ func runBrowserNew(args []string) int {
 // acts on one tab: words is the number of plain words after the tab, and fill
 // puts them in the request. out, if not nil, reads the answer, and show
 // prints it. It returns the process exit code.
-func runBrowserTab(args []string, usageText i18n.Sentence, cmd string, words int, fill func(rq map[string]any, rest []string), out any, show func()) int {
-	usage := usageText(i18n.Current())
+func runBrowserTab(args []string, usageText dict.Sentence, cmd string, words int, fill func(rq map[string]any, rest []string), out any, show func()) int {
+	usage := usageText(dict.Current())
 	if isHelp(args) {
 		fmt.Println(usage)
 		return 0
@@ -89,7 +89,7 @@ func runBrowserTab(args []string, usageText i18n.Sentence, cmd string, words int
 }
 
 // runBrowserSimple is a command that takes only the tab and prints nothing.
-func runBrowserSimple(usageText i18n.Sentence, cmd string) func([]string) int {
+func runBrowserSimple(usageText dict.Sentence, cmd string) func([]string) int {
 	return func(args []string) int {
 		return runBrowserTab(args, usageText, cmd, 0, nil, nil, nil)
 	}
@@ -97,13 +97,13 @@ func runBrowserSimple(usageText i18n.Sentence, cmd string) func([]string) int {
 
 // runBrowserURL is "kisui browser url <tab> <url>": open the URL in the tab.
 func runBrowserURL(args []string) int {
-	return runBrowserTab(args, i18n.Dictionary.BrowserURLUsage, "url", 1, func(rq map[string]any, rest []string) { rq["url"] = rest[0] }, nil, nil)
+	return runBrowserTab(args, dict.Dict.BrowserURLUsage, "url", 1, func(rq map[string]any, rest []string) { rq["url"] = rest[0] }, nil, nil)
 }
 
 // runBrowserRename is "kisui browser rename <tab> <name>" (as "kisui tab
 // rename"; an empty name gives back the title of the page).
 func runBrowserRename(args []string) int {
-	return runBrowserTab(args, i18n.Dictionary.BrowserRenameUsage, "rename", 1, func(rq map[string]any, rest []string) { rq["name"] = rest[0] }, nil, nil)
+	return runBrowserTab(args, dict.Dict.BrowserRenameUsage, "rename", 1, func(rq map[string]any, rest []string) { rq["name"] = rest[0] }, nil, nil)
 }
 
 // runBrowserCopyURL is "kisui browser copy-url <tab>": print the URL of the
@@ -112,7 +112,7 @@ func runBrowserCopyURL(args []string) int {
 	var out struct {
 		URL string `json:"url"`
 	}
-	return runBrowserTab(args, i18n.Dictionary.BrowserCopyURLUsage, "copy-url", 0, nil, &out, func() { fmt.Println(out.URL) })
+	return runBrowserTab(args, dict.Dict.BrowserCopyURLUsage, "copy-url", 0, nil, &out, func() { fmt.Println(out.URL) })
 }
 
 // runBrowserFind is "kisui browser find <tab> <text>": look for the text in the
@@ -122,24 +122,24 @@ func runBrowserFind(args []string) int {
 	var out struct {
 		Found bool `json:"found"`
 	}
-	return runBrowserTab(args, i18n.Dictionary.BrowserFindUsage, "find", 1, func(rq map[string]any, rest []string) { rq["text"] = rest[0] }, &out, func() {
+	return runBrowserTab(args, dict.Dict.BrowserFindUsage, "find", 1, func(rq map[string]any, rest []string) { rq["text"] = rest[0] }, &out, func() {
 		if out.Found {
-			fmt.Println(i18n.Current().BrowserFindFound())
+			fmt.Println(dict.Current().BrowserFindFound())
 		} else {
-			fmt.Println(i18n.Current().BrowserFindNotFound())
+			fmt.Println(dict.Current().BrowserFindNotFound())
 		}
 	})
 }
 
 // runBrowserBookmarkAdd is "kisui browser bookmark add <tab>".
 func runBrowserBookmarkAdd(args []string) int {
-	return runBrowserTab(args, i18n.Dictionary.BrowserBookmarkAddUsage, "bookmark-add", 0, nil, nil, nil)
+	return runBrowserTab(args, dict.Dict.BrowserBookmarkAddUsage, "bookmark-add", 0, nil, nil, nil)
 }
 
 // runBrowserBookmarkList is "kisui browser bookmark list [--json]": the
 // bookmarks of the built-in browser, newest first (not those of Firefox).
 func runBrowserBookmarkList(args []string) int {
-	usage := i18n.Current().BrowserBookmarkListUsage()
+	usage := dict.Current().BrowserBookmarkListUsage()
 	if isHelp(args) {
 		fmt.Println(usage)
 		return 0
@@ -184,7 +184,7 @@ func writeBookmarkListJSON(w io.Writer, list []bookmarkInfo) error {
 // writeBookmarkList writes the bookmarks as a table for a person: one line
 // each, the URL and the title.
 func writeBookmarkList(w io.Writer, list []bookmarkInfo) error {
-	rows := [][]string{i18n.Current().BrowserBookmarkListHeader()}
+	rows := [][]string{dict.Current().BrowserBookmarkListHeader()}
 	for _, b := range list {
 		rows = append(rows, []string{tableCell(b.URL), tableCell(b.Title)})
 	}

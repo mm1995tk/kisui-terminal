@@ -1,4 +1,4 @@
-package i18n
+package dict
 
 import "strings"
 
@@ -19,7 +19,7 @@ var none = same("")
 
 // usage is u as one line: "usage: kisui <command> <arguments>", and then the
 // note in parentheses.
-func (d Dictionary) usage(u usage) string {
+func (d Dict) usage(u usage) string {
 	line := usageLine("kisui "+u.cmd, u.args...)
 	if u.note != none {
 		line.ja += "（" + u.note.ja + "）"

@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mm1995tk/kisui-terminal/core/i18n"
+	"github.com/mm1995tk/kisui-terminal/dict"
 )
 
 // The usage is printed for wrong arguments (exit code 2), before anything is asked.
@@ -50,11 +50,11 @@ func TestGlobalWindowUsage(t *testing.T) {
 func TestDispatchRunAndSub(t *testing.T) {
 	ran := ""
 	cmds := []command{
-		{name: "proxy", args: "[-v]", help: i18n.Dictionary.HelpProxy, run: func(args []string) int { ran = "proxy " + strings.Join(args, " "); return 0 }, sub: []command{
+		{name: "proxy", args: "[-v]", help: dict.Dict.HelpProxy, run: func(args []string) int { ran = "proxy " + strings.Join(args, " "); return 0 }, sub: []command{
 			{
 				name: "stop",
 				args: "<tab>",
-				help: i18n.Dictionary.HelpProxyStop,
+				help: dict.Dict.HelpProxyStop,
 				run:  func(args []string) int { ran = "stop " + strings.Join(args, " "); return 0 },
 				sub:  nil,
 			},

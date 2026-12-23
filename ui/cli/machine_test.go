@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mm1995tk/kisui-terminal/core/i18n"
+	"github.com/mm1995tk/kisui-terminal/dict"
 )
 
 func TestWriteMachineList(t *testing.T) {
@@ -35,10 +35,10 @@ func TestWriteMachineList(t *testing.T) {
 	if len(lines) != 3 {
 		t.Fatalf("a header and a line for each machine:\n%s", b.String())
 	}
-	if got := strings.Join(strings.Fields(lines[1]), " "); got != "local - "+i18n.Current().MachineListUp()+" 2 - Connected" {
+	if got := strings.Join(strings.Fields(lines[1]), " "); got != "local - "+dict.Current().MachineListUp()+" 2 - Connected" {
 		t.Errorf("the line of the computer of the window: %q", got)
 	}
-	if got := strings.Join(strings.Fields(lines[2]), " "); got != "dev dev-vm "+i18n.Current().MachineListDown()+" 0 config.toml Not connected" {
+	if got := strings.Join(strings.Fields(lines[2]), " "); got != "dev dev-vm "+dict.Current().MachineListDown()+" 0 config.toml Not connected" {
 		t.Errorf("a machine only in config.toml: %q", got)
 	}
 

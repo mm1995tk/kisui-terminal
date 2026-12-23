@@ -1,4 +1,4 @@
-package i18n
+package dict
 
 // This file has the strings about databases.
 
@@ -6,7 +6,7 @@ import "fmt"
 
 // HelpDBConnections is the line of "kisui db connections" in the list of
 // commands of "kisui --help" and "kisui db --help".
-func (d Dictionary) HelpDBConnections() string {
+func (d Dict) HelpDBConnections() string {
 	return d.pick({
 		ja: "このマシンの DB の接続を、コーディングエージェントがしてよいことと一緒に一覧にする",
 		en: "List the database connections of this machine, with what a coding agent may do on each",
@@ -15,7 +15,7 @@ func (d Dictionary) HelpDBConnections() string {
 
 // HelpDBSchema is the line of "kisui db schema" in the list of commands of
 // "kisui --help" and "kisui db --help".
-func (d Dictionary) HelpDBSchema() string {
+func (d Dict) HelpDBSchema() string {
 	return d.pick({
 		ja: "DB の接続のテーブルの一覧か、テーブル 1 つの列を出す",
 		en: "List the tables of a database connection, or the columns of one table",
@@ -24,7 +24,7 @@ func (d Dictionary) HelpDBSchema() string {
 
 // HelpDBQuery is the line of "kisui db query" in the list of commands of
 // "kisui --help" and "kisui db --help".
-func (d Dictionary) HelpDBQuery() string {
+func (d Dict) HelpDBQuery() string {
 	return d.pick({
 		ja: "DB の接続に SQL を 1 つ実行する（コーディングエージェントの権限が許す範囲で）",
 		en: "Run one SQL statement on a database connection, as far as the permission of the coding agent allows",
@@ -33,7 +33,7 @@ func (d Dictionary) HelpDBQuery() string {
 
 // HelpDBPropose is the line of "kisui db propose" in the list of commands of
 // "kisui --help" and "kisui db --help".
-func (d Dictionary) HelpDBPropose() string {
+func (d Dict) HelpDBPropose() string {
 	return d.pick({
 		ja: "ウィンドウの DB のタブの入力欄に SQL を書く（実行するのは利用者）",
 		en: "Write SQL into the input of a database tab of the window, for the user to run",
@@ -42,7 +42,7 @@ func (d Dictionary) HelpDBPropose() string {
 
 // DBConnectionsUsage is how to write "kisui db connections": on stdout for
 // "kisui db connections --help", and on stderr when its arguments are wrong.
-func (d Dictionary) DBConnectionsUsage() string {
+func (d Dict) DBConnectionsUsage() string {
 	return d.usage({
 		cmd:  "db connections",
 		args: {optJSON},
@@ -55,7 +55,7 @@ func (d Dictionary) DBConnectionsUsage() string {
 
 // DBSchemaUsage is how to write "kisui db schema": on stdout for "kisui db
 // schema --help", and on stderr when its arguments are wrong.
-func (d Dictionary) DBSchemaUsage() string {
+func (d Dict) DBSchemaUsage() string {
 	return d.usage({
 		cmd:  "db schema",
 		args: {optVariant, optJSON, argConnection, opt(arg({ja: "テーブル", en: "table"}))},
@@ -68,7 +68,7 @@ func (d Dictionary) DBSchemaUsage() string {
 
 // DBQueryUsage is how to write "kisui db query": on stdout for "kisui db
 // query --help", and on stderr when its arguments are wrong.
-func (d Dictionary) DBQueryUsage() string {
+func (d Dict) DBQueryUsage() string {
 	return d.usage({
 		cmd:  "db query",
 		args: {optVariant, opt(value("--max-rows", {ja: "数", en: "n"})), optJSON, argConnection, argSQL},
@@ -81,7 +81,7 @@ func (d Dictionary) DBQueryUsage() string {
 
 // DBProposeUsage is how to write "kisui db propose": on stdout for "kisui db
 // propose --help", and on stderr when its arguments are wrong.
-func (d Dictionary) DBProposeUsage() string {
+func (d Dict) DBProposeUsage() string {
 	return d.usage({
 		cmd:  "db propose",
 		args: {optVariant, argConnection, argSQL},
@@ -95,7 +95,7 @@ func (d Dictionary) DBProposeUsage() string {
 // DBFailed is on stderr when "kisui db connections", "schema", "query" or
 // "propose" failed. command is the word after "kisui db". A line about what
 // to do next (DBHint...) can follow.
-func (d Dictionary) DBFailed(command string, err error) string {
+func (d Dict) DBFailed(command string, err error) string {
 	return d.pick({
 		ja: fmt.Sprintf("kisui db %s: %s", command, err),
 		en: fmt.Sprintf("kisui db %s: %s", command, err),
@@ -105,7 +105,7 @@ func (d Dictionary) DBFailed(command string, err error) string {
 // DBHintDenied is the line under DBFailed when the permission of the coding
 // agent does not allow what "kisui db query" (or another command than
 // propose) asked for.
-func (d Dictionary) DBHintDenied() string {
+func (d Dict) DBHintDenied() string {
 	return d.pick({
 		ja: "ほかの方法で実行しようとしないでください。kisui db connections の RUN と PROPOSE を見てください：PROPOSE が yes なら、kisui db propose で DB のタブの入力欄に SQL を書けます（実行するのは利用者）。",
 		en: "Do not try another way to run it. See RUN and PROPOSE of kisui db connections: when PROPOSE is yes, kisui db propose writes the SQL into the input of a database tab for the user to run.",
@@ -114,7 +114,7 @@ func (d Dictionary) DBHintDenied() string {
 
 // DBHintDeniedPropose is the line under DBFailed when the permission of the
 // coding agent does not allow "kisui db propose".
-func (d Dictionary) DBHintDeniedPropose() string {
+func (d Dict) DBHintDeniedPropose() string {
 	return d.pick({
 		ja: "ほかの方法を試さないでください。代わりに、返答の中で SQL を利用者に見せてください。",
 		en: "Do not try another way. Show the SQL to the user in your answer instead.",
@@ -123,7 +123,7 @@ func (d Dictionary) DBHintDeniedPropose() string {
 
 // DBHintPassword is the line under DBFailed when the database needs a
 // password that kisui serve does not have.
-func (d Dictionary) DBHintPassword() string {
+func (d Dict) DBHintPassword() string {
 	return d.pick({
 		ja: "kisui db はパスワードを聞きません。利用者に伝えてください：パスワードは、kisui serve が探す場所（キーチェーン・~/.pgpass・~/.my.cnf。docs/database.md）に置きます。そこに置いてあるものを DB が断ったなら、その場所のパスワードを直します。コーディングエージェントが接続の user でログインするなら、ウィンドウの DB のタブで文を 1 回実行するだけでも通ります（そのウィンドウを開いている間）。",
 		en: "kisui db does not ask for a password. Tell the user: the password must be where kisui serve looks for it (the keychain, ~/.pgpass or ~/.my.cnf; see docs/database.md). When the database refused the one already there, fix the password in that place. When the coding agent logs in as the user of the connection, running a statement once in a database tab of the window is also enough, as long as that window stays open.",
@@ -132,7 +132,7 @@ func (d Dictionary) DBHintPassword() string {
 
 // DBHintNotFound is the line under DBFailed when no database connection has
 // the name (and the variant) that was given.
-func (d Dictionary) DBHintNotFound() string {
+func (d Dict) DBHintNotFound() string {
 	return d.pick({
 		ja: "名前と変種は kisui db connections で分かります（変種のある接続には --variant が要ります）。",
 		en: "See the names and the variants with kisui db connections (a connection with variants needs --variant).",
@@ -141,7 +141,7 @@ func (d Dictionary) DBHintNotFound() string {
 
 // DBConnectionsHeader is the heading row of the table that "kisui db
 // connections" writes to stdout.
-func (d Dictionary) DBConnectionsHeader() []string {
+func (d Dict) DBConnectionsHeader() []string {
 	return d.columns(
 		{ja: "名前", en: "NAME"},
 		{ja: "変種", en: "VARIANT"},
@@ -157,7 +157,7 @@ func (d Dictionary) DBConnectionsHeader() []string {
 // DBConnectionsElevated is in the column ELEVATED of the table of "kisui db
 // connections", while the permission of the coding agent is elevated.
 // remaining is the time left, such as "12m".
-func (d Dictionary) DBConnectionsElevated(remaining string) string {
+func (d Dict) DBConnectionsElevated(remaining string) string {
 	return d.pick({
 		ja: fmt.Sprintf("残り %s", remaining),
 		en: fmt.Sprintf("%s left", remaining),
@@ -166,7 +166,7 @@ func (d Dictionary) DBConnectionsElevated(remaining string) string {
 
 // DBConnectionsNone is on stderr when "kisui db connections" has no
 // connection to list.
-func (d Dictionary) DBConnectionsNone() string {
+func (d Dict) DBConnectionsNone() string {
 	return d.pick({
 		ja: "このマシンの設定に DB の接続がありません（docs/database.md）。",
 		en: "No database connection is in the settings of this machine (see docs/database.md).",
@@ -175,7 +175,7 @@ func (d Dictionary) DBConnectionsNone() string {
 
 // DBSchemaHeader is the heading row of the table that "kisui db schema"
 // writes to stdout when no table is named.
-func (d Dictionary) DBSchemaHeader() []string {
+func (d Dict) DBSchemaHeader() []string {
 	return d.columns(
 		{ja: "スキーマ", en: "SCHEMA"},
 		{ja: "テーブル", en: "TABLE"},
@@ -186,7 +186,7 @@ func (d Dictionary) DBSchemaHeader() []string {
 
 // DBSchemaNoTable is the reason in DBFailed when the table given to "kisui
 // db schema" is not there.
-func (d Dictionary) DBSchemaNoTable(table string) string {
+func (d Dict) DBSchemaNoTable(table string) string {
 	return d.pick({
 		ja: fmt.Sprintf("そのテーブルはありません: %s", table),
 		en: fmt.Sprintf("no such table: %s", table),
@@ -195,7 +195,7 @@ func (d Dictionary) DBSchemaNoTable(table string) string {
 
 // DBSchemaTruncated is on stderr when the list of "kisui db schema" is cut
 // because the database has too many tables and columns.
-func (d Dictionary) DBSchemaTruncated() string {
+func (d Dict) DBSchemaTruncated() string {
 	return d.pick({
 		ja: "（DB のテーブルと列が多すぎて、一覧を途中で切りました）",
 		en: "(the database has more tables and columns than fit: the list is cut)",
@@ -204,7 +204,7 @@ func (d Dictionary) DBSchemaTruncated() string {
 
 // DBQueryChanged is what "kisui db query" writes to stdout for a statement
 // that gives no rows, when the database says how many rows it changed.
-func (d Dictionary) DBQueryChanged(rows int64) string {
+func (d Dict) DBQueryChanged(rows int64) string {
 	return d.pick({
 		ja: fmt.Sprintf("%d 行を変えました", rows),
 		en: fmt.Sprintf("%d rows changed", rows),
@@ -213,7 +213,7 @@ func (d Dictionary) DBQueryChanged(rows int64) string {
 
 // DBQueryDone is what "kisui db query" writes to stdout for a statement that
 // gives no rows, when the database does not say how many rows it changed.
-func (d Dictionary) DBQueryDone() string {
+func (d Dict) DBQueryDone() string {
 	return d.pick({
 		ja: "実行しました",
 		en: "done",
@@ -222,7 +222,7 @@ func (d Dictionary) DBQueryDone() string {
 
 // DBQueryRows is on stderr after the rows of "kisui db query", when all of
 // them are written.
-func (d Dictionary) DBQueryRows(rows int) string {
+func (d Dict) DBQueryRows(rows int) string {
 	return d.pick({
 		ja: fmt.Sprintf("（%d 行）", rows),
 		en: fmt.Sprintf("(%d rows)", rows),
@@ -231,7 +231,7 @@ func (d Dictionary) DBQueryRows(rows int) string {
 
 // DBQueryMore is on stderr after the rows of "kisui db query", when there
 // are more than the rows it wrote.
-func (d Dictionary) DBQueryMore(rows int) string {
+func (d Dict) DBQueryMore(rows int) string {
 	return d.pick({
 		ja: fmt.Sprintf("（最初の %d 行。まだ続きがあります：文で絞るか、--max-rows を増やしてください）", rows),
 		en: fmt.Sprintf("(the first %d rows; there are more: narrow the statement, or raise --max-rows)", rows),
@@ -240,7 +240,7 @@ func (d Dictionary) DBQueryMore(rows int) string {
 
 // DBQueryCells is on stderr after the rows of "kisui db query", when a value
 // was too long and was cut.
-func (d Dictionary) DBQueryCells() string {
+func (d Dict) DBQueryCells() string {
 	return d.pick({
 		ja: "（1 MiB を超える値を切りました）",
 		en: "(a value longer than 1 MiB was cut)",
@@ -249,7 +249,7 @@ func (d Dictionary) DBQueryCells() string {
 
 // HelpDBOpen is the line of "kisui db open" in the list of commands of
 // "kisui --help" and "kisui db --help".
-func (d Dictionary) HelpDBOpen() string {
+func (d Dict) HelpDBOpen() string {
 	return d.pick({
 		ja: "この Machine の接続の Database tab を Window に開き、その id を出す",
 		en: "Open a database tab of a connection of this machine in the window, and print its id",
@@ -258,7 +258,7 @@ func (d Dictionary) HelpDBOpen() string {
 
 // DBOpenUsage is how to write "kisui db open": on stdout for "kisui db open
 // --help", and on stderr when its arguments are wrong.
-func (d Dictionary) DBOpenUsage() string {
+func (d Dict) DBOpenUsage() string {
 	return d.usage({
 		cmd:  "db open",
 		args: {optVariant, opt(value("--workspace", nameOrID)), argConnection},
@@ -271,7 +271,7 @@ func (d Dictionary) DBOpenUsage() string {
 
 // HelpDBRefresh is the line of "kisui db refresh" in the list of commands of
 // "kisui --help" and "kisui db --help".
-func (d Dictionary) HelpDBRefresh() string {
+func (d Dict) HelpDBRefresh() string {
 	return d.pick({
 		ja: "Database tab のテーブルの一覧（と選んだテーブルの構造）を聞き直す",
 		en: "Ask again for the tables of a database tab (and the structure of the chosen table)",
@@ -280,7 +280,7 @@ func (d Dictionary) HelpDBRefresh() string {
 
 // DBRefreshUsage is how to write "kisui db refresh": on stdout for "kisui db
 // refresh --help", and on stderr when its arguments are wrong.
-func (d Dictionary) DBRefreshUsage() string {
+func (d Dict) DBRefreshUsage() string {
 	return d.usage({
 		cmd:  "db refresh",
 		args: {argTab},
@@ -293,7 +293,7 @@ func (d Dictionary) DBRefreshUsage() string {
 
 // HelpDBExport is the line of "kisui db export" in the list of commands of
 // "kisui --help" and "kisui db --help".
-func (d Dictionary) HelpDBExport() string {
+func (d Dict) HelpDBExport() string {
 	return d.pick({
 		ja: "Database tab が出している結果を csv・tsv・json で出す（新しいファイルにも書ける）",
 		en: "Print the result that a database tab shows as csv, tsv or json (or write it to a new file)",
@@ -302,7 +302,7 @@ func (d Dictionary) HelpDBExport() string {
 
 // DBExportUsage is how to write "kisui db export": on stdout for "kisui db
 // export --help", and on stderr when its arguments are wrong.
-func (d Dictionary) DBExportUsage() string {
+func (d Dict) DBExportUsage() string {
 	return d.usage({
 		cmd: "db export",
 		args: {
@@ -319,7 +319,7 @@ func (d Dictionary) DBExportUsage() string {
 }
 
 // DBExportSaved is on stderr when "kisui db export --out" wrote its file.
-func (d Dictionary) DBExportSaved(rows int, path string) string {
+func (d Dict) DBExportSaved(rows int, path string) string {
 	return d.pick({
 		ja: fmt.Sprintf("%d 行を %s に書きました", rows, path),
 		en: fmt.Sprintf("Wrote %d rows to %s", rows, path),
@@ -328,7 +328,7 @@ func (d Dictionary) DBExportSaved(rows int, path string) string {
 
 // DBExportExists is the reason, on stderr after "kisui db export: ", when
 // the file of --out is already there.
-func (d Dictionary) DBExportExists(path string) string {
+func (d Dict) DBExportExists(path string) string {
 	return d.pick({
 		ja: fmt.Sprintf("%s があるので置き換えませんでした。別の名前にしてください", path),
 		en: fmt.Sprintf("%s exists, so it was not replaced. Choose another name", path),
@@ -337,7 +337,7 @@ func (d Dictionary) DBExportExists(path string) string {
 
 // DBExportTruncated is on stderr when the result that "kisui db export"
 // wrote does not have all the rows.
-func (d Dictionary) DBExportTruncated() string {
+func (d Dict) DBExportTruncated() string {
 	return d.pick({
 		ja: "結果は行の上限で切れています：Tab が持っている行だけを書きました。",
 		en: "The result is cut at the limit of rows: only the rows the tab holds are written.",
@@ -346,7 +346,7 @@ func (d Dictionary) DBExportTruncated() string {
 
 // DBExportTruncatedCells is on stderr when the result that "kisui db export"
 // wrote has a value that was cut.
-func (d Dictionary) DBExportTruncatedCells() string {
+func (d Dict) DBExportTruncatedCells() string {
 	return d.pick({
 		ja: "1 MiB より長い値は切ってあります。",
 		en: "A value longer than 1 MiB is cut.",
@@ -355,7 +355,7 @@ func (d Dictionary) DBExportTruncatedCells() string {
 
 // HelpDBHistory is the line of "kisui db history" in the list of commands of
 // "kisui --help" and "kisui db --help".
-func (d Dictionary) HelpDBHistory() string {
+func (d Dict) HelpDBHistory() string {
 	return d.pick({
 		ja: "Database tab の接続で実行した文を、新しい順に出す",
 		en: "List the statements run on the connection of a database tab, newest first",
@@ -364,7 +364,7 @@ func (d Dictionary) HelpDBHistory() string {
 
 // DBHistoryUsage is how to write "kisui db history": on stdout for "kisui db
 // history --help", and on stderr when its arguments are wrong.
-func (d Dictionary) DBHistoryUsage() string {
+func (d Dict) DBHistoryUsage() string {
 	return d.usage({
 		cmd:  "db history",
 		args: {optJSON, argTab},
@@ -377,7 +377,7 @@ func (d Dictionary) DBHistoryUsage() string {
 
 // DBHistoryHeader is the heading row of the table that "kisui db history"
 // writes to stdout.
-func (d Dictionary) DBHistoryHeader() []string {
+func (d Dict) DBHistoryHeader() []string {
 	return d.columns(
 		same("AT"),
 		same("OK"),
@@ -388,7 +388,7 @@ func (d Dictionary) DBHistoryHeader() []string {
 
 // DBHistoryNone is on stderr when "kisui db history" has no statement to
 // list.
-func (d Dictionary) DBHistoryNone() string {
+func (d Dict) DBHistoryNone() string {
 	return d.pick({
 		ja: "この接続の履歴は空です。",
 		en: "The history of this connection is empty.",
@@ -397,7 +397,7 @@ func (d Dictionary) DBHistoryNone() string {
 
 // HelpDBPage is the line of "kisui db page" in the list of commands of
 // "kisui --help" and "kisui db --help".
-func (d Dictionary) HelpDBPage() string {
+func (d Dict) HelpDBPage() string {
 	return d.pick({
 		ja: "Database tab の結果の次のページ・前のページを出す",
 		en: "Show the next or the previous page of the result of a database tab",
@@ -406,7 +406,7 @@ func (d Dictionary) HelpDBPage() string {
 
 // DBPageUsage is how to write "kisui db page": on stdout for "kisui db page
 // --help", and on stderr when its arguments are wrong.
-func (d Dictionary) DBPageUsage() string {
+func (d Dict) DBPageUsage() string {
 	return d.usage({
 		cmd:  "db page",
 		args: {argTab, oneOf("--next", "--prev")},
@@ -419,7 +419,7 @@ func (d Dictionary) DBPageUsage() string {
 
 // HelpDBView is the line of "kisui db view" in the list of commands of
 // "kisui --help" and "kisui db --help".
-func (d Dictionary) HelpDBView() string {
+func (d Dict) HelpDBView() string {
 	return d.pick({
 		ja: "Database tab の結果の場所を、データと Structure で切り替える",
 		en: "Switch the result area of a database tab between data and structure",
@@ -428,7 +428,7 @@ func (d Dictionary) HelpDBView() string {
 
 // DBViewUsage is how to write "kisui db view": on stdout for "kisui db view
 // --help", and on stderr when its arguments are wrong.
-func (d Dictionary) DBViewUsage() string {
+func (d Dict) DBViewUsage() string {
 	return d.usage({
 		cmd:  "db view",
 		args: {argTab, oneOf("data", "structure")},
@@ -441,7 +441,7 @@ func (d Dictionary) DBViewUsage() string {
 
 // HelpDBResult is the line of "kisui db result" in the list of commands of
 // "kisui --help" and "kisui db --help".
-func (d Dictionary) HelpDBResult() string {
+func (d Dict) HelpDBResult() string {
 	return d.pick({
 		ja: "Database tab の次・前の結果のタブを出す、または出しているものを閉じる",
 		en: "Show the next or the previous result tab of a database tab, or close the one it shows",
@@ -450,7 +450,7 @@ func (d Dictionary) HelpDBResult() string {
 
 // DBResultUsage is how to write "kisui db result": on stdout for "kisui db
 // result --help", and on stderr when its arguments are wrong.
-func (d Dictionary) DBResultUsage() string {
+func (d Dict) DBResultUsage() string {
 	return d.usage({
 		cmd:  "db result",
 		args: {argTab, oneOf("--next", "--prev", "--close")},
@@ -460,7 +460,7 @@ func (d Dictionary) DBResultUsage() string {
 
 // DBResultEdge is on stderr when "kisui db result --next" or "--prev" has no
 // result tab to go to.
-func (d Dictionary) DBResultEdge() string {
+func (d Dict) DBResultEdge() string {
 	return d.pick({
 		ja: "kisui db result: その向きに結果のタブがないので、動きませんでした",
 		en: "kisui db result: there is no result tab in that direction, so nothing moved",
@@ -469,7 +469,7 @@ func (d Dictionary) DBResultEdge() string {
 
 // HelpDBElevateEnd is the line of "kisui db elevate-end" in the list of
 // commands of "kisui --help" and "kisui db --help".
-func (d Dictionary) HelpDBElevateEnd() string {
+func (d Dict) HelpDBElevateEnd() string {
 	return d.pick({
 		ja: "Database tab の接続の、強めた権限を今すぐ終える",
 		en: "End the elevated permissions of the connection of a database tab at once",
@@ -478,7 +478,7 @@ func (d Dictionary) HelpDBElevateEnd() string {
 
 // DBElevateEndUsage is how to write "kisui db elevate-end": on stdout for
 // "kisui db elevate-end --help", and on stderr when its arguments are wrong.
-func (d Dictionary) DBElevateEndUsage() string {
+func (d Dict) DBElevateEndUsage() string {
 	return d.usage({
 		cmd:  "db elevate-end",
 		args: {argTab},
@@ -491,7 +491,7 @@ func (d Dictionary) DBElevateEndUsage() string {
 
 // DBElevateEndDone is what "kisui db elevate-end" writes to stdout when it
 // is done.
-func (d Dictionary) DBElevateEndDone(connection string) string {
+func (d Dict) DBElevateEndDone(connection string) string {
 	return d.pick({
 		ja: fmt.Sprintf("%s の強めた権限を終えました", connection),
 		en: fmt.Sprintf("Ended the elevation of %s", connection),
@@ -500,7 +500,7 @@ func (d Dictionary) DBElevateEndDone(connection string) string {
 
 // DBProposeDone is what "kisui db propose" writes to stdout when the SQL is
 // in the input of the Database tab.
-func (d Dictionary) DBProposeDone() string {
+func (d Dict) DBProposeDone() string {
 	return d.pick({
 		ja: "DB のタブの入力欄に書きました。実行はしていません：利用者がそこで読んで実行します。",
 		en: "Written into the input of the database tab. It was not run: the user reads it and runs it there.",

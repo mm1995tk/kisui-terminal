@@ -315,7 +315,7 @@ nix flake check        # every check CI runs: formatting, golangci-lint, go test
 
 In `tauri dev` the terminals use the `shj` on your PATH; the built app ships its own (`packaging/`).
 
-The layout: `ui/gui/` is the window (Solid + TypeScript in `src/`, laid out as `ui/`, `features/` and `infrastructure/`: see [docs/design/frontend-structure.md](docs/design/frontend-structure.md); the Tauri shell in `src-tauri/`), `cmd/kisui`, `ui/cli` and `core/` are `kisui` (Go): `cmd/kisui` is only its `main`, `ui/cli` its commands, and `core/` what they run (`server/`, `attach/`, `relay/`, `proxy/`, `config/`, what kisui keeps of the agreement with `shj` (`ctl/`), the build (`buildinfo/`) and its messages (`i18n/`); the parts only `core/` uses, such as the PTY (`term`), are in `core/internal/`). `emulator/` is the Rust that wraps coneko-term into the wasm `kisui serve` runs. `docs/design/` is the design history.
+The layout: `ui/gui/` is the window (Solid + TypeScript in `src/`, laid out as `ui/`, `features/` and `infrastructure/`: see [docs/design/frontend-structure.md](docs/design/frontend-structure.md); the Tauri shell in `src-tauri/`), `cmd/kisui`, `ui/cli` and `core/` are `kisui` (Go): `cmd/kisui` is only its `main`, `ui/cli` its commands, and `core/` what they run (`server/`, `attach/`, `relay/`, `proxy/`, `config/`, what kisui keeps of the agreement with `shj` (`ctl/`) and the build (`buildinfo/`); the parts only `core/` uses, such as the PTY (`term`), are in `core/internal/`). `dict/` is the sentences `kisui` shows, in each language. `emulator/` is the Rust that wraps coneko-term into the wasm `kisui serve` runs. `docs/design/` is the design history.
 
 Releases are described in [docs/releasing.md](docs/releasing.md).
 

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mm1995tk/kisui-terminal/core/i18n"
+	"github.com/mm1995tk/kisui-terminal/dict"
 )
 
 // DBActor is who asks for something on a database connection.
@@ -304,7 +304,7 @@ func readDBPermissions(v any, path string) (perms dbPermissions, probs []Problem
 		return perms, []Problem{{
 			File:   path,
 			Key:    "db.permissions",
-			Reason: i18n.Dictionary.ConfigErrTable,
+			Reason: dict.Dict.ConfigErrTable,
 			Line:   0,
 		}}
 	}
@@ -347,14 +347,14 @@ func (perms dbPermissions) checkElevateTargets(path string) (probs []Problem) {
 			if to == "" {
 				continue
 			}
-			var sentence func(i18n.Dictionary, string) string
+			var sentence func(dict.Dict, string) string
 			switch _, ok := perms.byName[to]; {
 			case to == name:
-				sentence = i18n.Dictionary.ConfigErrElevateSelf
+				sentence = dict.Dict.ConfigErrElevateSelf
 			case perms.broken[to]:
-				sentence = i18n.Dictionary.ConfigErrBrokenPermission
+				sentence = dict.Dict.ConfigErrBrokenPermission
 			case !ok:
-				sentence = i18n.Dictionary.ConfigErrNoPermission
+				sentence = dict.Dict.ConfigErrNoPermission
 			}
 			if sentence == nil {
 				continue
@@ -386,7 +386,7 @@ func dbPermission(name string, v any) (DBPermission, []Problem) {
 			ElevateTo:  "",
 			ElevateMax: 0,
 		}, []Problem{{
-			Reason: i18n.Dictionary.ConfigErrTable,
+			Reason: dict.Dict.ConfigErrTable,
 			File:   "",
 			Line:   0,
 			Key:    "",
@@ -394,11 +394,11 @@ func dbPermission(name string, v any) (DBPermission, []Problem) {
 	}
 	d := &dbEntry{e: e, probs: nil}
 	if strings.TrimSpace(name) == "" {
-		d.bad("", i18n.Dictionary.ConfigErrRequired)
+		d.bad("", dict.Dict.ConfigErrRequired)
 	}
 	for _, key := range slices.Sorted(maps.Keys(e)) {
 		if !slices.Contains(dbPermissionKeys, key) {
-			d.bad(key, with(i18n.Dictionary.ConfigErrUnknownPermission, strings.Join(dbPermissionKeys, ", ")))
+			d.bad(key, with(dict.Dict.ConfigErrUnknownPermission, strings.Join(dbPermissionKeys, ", ")))
 		}
 	}
 	p := DBPermission{
@@ -416,14 +416,14 @@ func dbPermission(name string, v any) (DBPermission, []Problem) {
 			for i, r := range dbRuns {
 				names[i] = string(r)
 			}
-			d.bad("run", with(i18n.Dictionary.ConfigErrOneOf, strings.Join(names, ", ")))
+			d.bad("run", with(dict.Dict.ConfigErrOneOf, strings.Join(names, ", ")))
 		} else {
 			p.Run = DBRun(s)
 		}
 	}
 	if v, has := e["propose"]; has {
 		if b, ok := v.(bool); !ok {
-			d.bad("propose", i18n.Dictionary.ConfigErrBool)
+			d.bad("propose", dict.Dict.ConfigErrBool)
 		} else {
 			p.Propose = b
 		}
@@ -443,7 +443,7 @@ func dbPermission(name string, v any) (DBPermission, []Problem) {
 			p.ElevateTo = s
 		}
 		if !hasMax {
-			d.bad("elevate-max", with(i18n.Dictionary.ConfigErrElevatePair, "elevate-to"))
+			d.bad("elevate-max", with(dict.Dict.ConfigErrElevatePair, "elevate-to"))
 		}
 	}
 	if hasMax {
@@ -451,11 +451,11 @@ func dbPermission(name string, v any) (DBPermission, []Problem) {
 			if dur, ok := ParseDBDuration(s); ok {
 				p.ElevateMax = dur
 			} else {
-				d.bad("elevate-max", i18n.Dictionary.ConfigErrDuration)
+				d.bad("elevate-max", dict.Dict.ConfigErrDuration)
 			}
 		}
 		if !hasTo {
-			d.bad("elevate-to", with(i18n.Dictionary.ConfigErrElevatePair, "elevate-max"))
+			d.bad("elevate-to", with(dict.Dict.ConfigErrElevatePair, "elevate-max"))
 		}
 	}
 	return p, d.probs
@@ -493,9 +493,9 @@ func (d *dbEntry) permission(key string, perms dbPermissions) *DBPermission {
 		return &p
 	}
 	if perms.broken[s] {
-		d.bad(key, with(i18n.Dictionary.ConfigErrBrokenPermission, s))
+		d.bad(key, with(dict.Dict.ConfigErrBrokenPermission, s))
 	} else {
-		d.bad(key, with(i18n.Dictionary.ConfigErrNoPermission, s))
+		d.bad(key, with(dict.Dict.ConfigErrNoPermission, s))
 	}
 	return nil
 }

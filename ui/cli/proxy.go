@@ -12,9 +12,9 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/mm1995tk/kisui-terminal/core/i18n"
 	"github.com/mm1995tk/kisui-terminal/core/proxy"
 	"github.com/mm1995tk/kisui-terminal/core/server"
+	"github.com/mm1995tk/kisui-terminal/dict"
 )
 
 // runProxy is "kisui proxy": it runs the recording proxy (package proxy) by
@@ -24,16 +24,16 @@ import (
 // "kisui serve" uses on this machine. It returns the process exit code.
 func runProxy(args []string) int {
 	if len(args) == 1 && (args[0] == "-h" || args[0] == "--help") {
-		fmt.Println(i18n.Current().ProxyUsage())
+		fmt.Println(dict.Current().ProxyUsage())
 		return 0
 	}
 	o, ok := parseProxy(args)
 	if !ok {
-		fmt.Fprintln(os.Stderr, i18n.Current().ProxyUsage())
+		fmt.Fprintln(os.Stderr, dict.Current().ProxyUsage())
 		return 2
 	}
 	fail := func(err error) int {
-		fmt.Fprintln(os.Stderr, i18n.Current().ProxyFailed(err))
+		fmt.Fprintln(os.Stderr, dict.Current().ProxyFailed(err))
 		return 1
 	}
 	dir, err := server.ProxyCADir()
@@ -64,7 +64,7 @@ func runProxy(args []string) int {
 		Log:     nil,
 	})
 	if tcp, ok := ln.Addr().(*net.TCPAddr); ok && !tcp.IP.IsLoopback() {
-		fmt.Fprintln(os.Stderr, "# "+i18n.Current().ProxyOpen(ln.Addr().String()))
+		fmt.Fprintln(os.Stderr, "# "+dict.Current().ProxyOpen(ln.Addr().String()))
 	}
 	fmt.Fprint(os.Stderr, proxyIntro(ln.Addr().String(), ca))
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -124,12 +124,12 @@ func parseProxy(args []string) (proxyOptions, bool) {
 // lines to paste into another terminal ("export NAME='value'").
 func proxyIntro(addr string, ca *proxy.CA) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "# %s\n", i18n.Current().ProxyListening(addr))
+	fmt.Fprintf(&b, "# %s\n", dict.Current().ProxyListening(addr))
 	for _, kv := range proxy.Env(addr, ca) {
 		name, value, _ := strings.Cut(kv, "=")
 		fmt.Fprintf(&b, "export %s=%s\n", name, shellQuote(value))
 	}
-	fmt.Fprintf(&b, "# %s\n", i18n.Current().ProxyCA(ca.CertPath()))
+	fmt.Fprintf(&b, "# %s\n", dict.Current().ProxyCA(ca.CertPath()))
 	return b.String()
 }
 
@@ -174,11 +174,11 @@ func (pr *flowPrinter) changed(s proxy.Summary) {
 func flowLine(s proxy.Summary) string {
 	head := fmt.Sprintf("%s %s %s://%s%s", time.UnixMilli(s.Time).Format("15:04:05"), s.Method, s.Scheme, s.Host, s.Path)
 	if s.State == proxy.StateFailed && s.Status == 0 {
-		return head + " -> " + i18n.Current().ProxyFlowFailed() + ": " + s.Error
+		return head + " -> " + dict.Current().ProxyFlowFailed() + ": " + s.Error
 	}
 	line := fmt.Sprintf("%s -> %d %s %dms", head, s.Status, byteSize(s.RespSize), s.DurationMs)
 	if s.State == proxy.StateFailed {
-		line += " (" + i18n.Current().ProxyFlowFailed() + ": " + s.Error + ")"
+		line += " (" + dict.Current().ProxyFlowFailed() + ": " + s.Error + ")"
 	}
 	return line
 }
@@ -209,10 +209,10 @@ func flowDetail(d proxy.Detail) string {
 				fmt.Fprintf(&b, "%s %s\n", mark, l)
 			}
 			if body.Truncated {
-				fmt.Fprintf(&b, "%s %s\n", mark, i18n.Current().ProxyBodyTruncated())
+				fmt.Fprintf(&b, "%s %s\n", mark, dict.Current().ProxyBodyTruncated())
 			}
 		default:
-			fmt.Fprintf(&b, "%s %s\n", mark, i18n.Current().ProxyBodyBinary(byteSize(body.Size)))
+			fmt.Fprintf(&b, "%s %s\n", mark, dict.Current().ProxyBodyBinary(byteSize(body.Size)))
 		}
 		fmt.Fprintf(&b, "%s\n", mark)
 	}

@@ -10,8 +10,8 @@ import (
 	"github.com/mm1995tk/kisui-terminal/core/attach"
 	"github.com/mm1995tk/kisui-terminal/core/buildinfo"
 	"github.com/mm1995tk/kisui-terminal/core/ctl"
-	"github.com/mm1995tk/kisui-terminal/core/i18n"
 	"github.com/mm1995tk/kisui-terminal/core/server"
+	"github.com/mm1995tk/kisui-terminal/dict"
 )
 
 // runAttach is "kisui attach": the bridge between stdin/stdout and the socket of
@@ -19,7 +19,7 @@ import (
 // the process exit code.
 func runAttach(args []string) int {
 	if len(args) != 0 {
-		fmt.Fprintln(os.Stderr, i18n.Current().AttachUsage())
+		fmt.Fprintln(os.Stderr, dict.Current().AttachUsage())
 		return 2
 	}
 	sock, err := ctl.ServeSocketPath(buildinfo.Suffix())
@@ -140,7 +140,7 @@ func (p *serveProc) exited() (string, bool) {
 		if msg := strings.TrimSpace(string(b)); msg != "" {
 			return msg, true
 		}
-		return i18n.Current().ServeFailed(), true
+		return dict.Current().ServeFailed(), true
 	default:
 		return "", false
 	}

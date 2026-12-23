@@ -1,4 +1,4 @@
-package i18n
+package dict
 
 // This file has the strings about the proxy.
 
@@ -6,7 +6,7 @@ import "fmt"
 
 // HelpProxy is the line of "kisui proxy" in the list of commands of "kisui
 // --help".
-func (d Dictionary) HelpProxy() string {
+func (d Dict) HelpProxy() string {
 	return d.pick({
 		ja: "HTTP・HTTPS を記録するプロキシを単独で動かし、通った通信を出す",
 		en: "Run the proxy that records HTTP and HTTPS by itself, and print the exchanges that pass through it",
@@ -15,7 +15,7 @@ func (d Dictionary) HelpProxy() string {
 
 // ProxyUsage is how to write "kisui proxy": on stdout for "kisui proxy
 // --help", and on stderr when its arguments are wrong.
-func (d Dictionary) ProxyUsage() string {
+func (d Dict) ProxyUsage() string {
 	// a sentence goes on after the parentheses, so this is not a note of usage
 	return d.usage({
 		cmd:  "proxy",
@@ -29,7 +29,7 @@ func (d Dictionary) ProxyUsage() string {
 
 // ProxyFailed is on stderr when "kisui proxy" could not start, or stopped
 // with an error.
-func (d Dictionary) ProxyFailed(err error) string {
+func (d Dict) ProxyFailed(err error) string {
 	return d.pick({
 		ja: fmt.Sprintf("kisui proxy: %s", err),
 		en: fmt.Sprintf("kisui proxy: %s", err),
@@ -39,7 +39,7 @@ func (d Dictionary) ProxyFailed(err error) string {
 // ProxyListening is the first line that "kisui proxy" writes to stderr,
 // after "# ", above the lines to paste into another terminal. addr is where
 // it listens.
-func (d Dictionary) ProxyListening(addr string) string {
+func (d Dict) ProxyListening(addr string) string {
 	return d.pick({
 		ja: fmt.Sprintf("kisui proxy は %s で待ち受けています。ほかの端末の HTTP・HTTPS を通すには、その端末で次の行を実行してください:", addr),
 		en: fmt.Sprintf("kisui proxy is listening on %s. To send the HTTP and HTTPS of another terminal through it, run these lines there:", addr),
@@ -48,7 +48,7 @@ func (d Dictionary) ProxyListening(addr string) string {
 
 // ProxyCA is on stderr, after "# ", under the lines to paste that "kisui
 // proxy" writes. path is the certificate of its certificate authority.
-func (d Dictionary) ProxyCA(path string) string {
+func (d Dict) ProxyCA(path string) string {
 	return d.pick({
 		ja: fmt.Sprintf("このプロキシの認証局は %s です。OS には入れていません。上の変数を読むプログラムだけが信じます。", path),
 		en: fmt.Sprintf("The certificate authority of this proxy is %s. It is not installed in the OS: only programs that read the variables above trust it.", path),
@@ -57,7 +57,7 @@ func (d Dictionary) ProxyCA(path string) string {
 
 // ProxyOpen is the warning that "kisui proxy" writes to stderr, after "# ",
 // when --listen lets other machines reach it. addr is where it listens.
-func (d Dictionary) ProxyOpen(addr string) string {
+func (d Dict) ProxyOpen(addr string) string {
 	return d.pick({
 		ja: fmt.Sprintf("注意: %s は loopback のアドレスではありません。ここに届く人は誰でも、このプロキシを使えます。", addr),
 		en: fmt.Sprintf("Warning: %s is not a loopback address. Anyone who can reach it can use this proxy.", addr),
@@ -66,7 +66,7 @@ func (d Dictionary) ProxyOpen(addr string) string {
 
 // ProxyFlowFailed is in the line of an exchange that "kisui proxy" writes to
 // stdout, in front of the reason why the exchange failed.
-func (d Dictionary) ProxyFlowFailed() string {
+func (d Dict) ProxyFlowFailed() string {
 	return d.pick({
 		ja: "失敗",
 		en: "failed",
@@ -75,7 +75,7 @@ func (d Dictionary) ProxyFlowFailed() string {
 
 // ProxyBodyTruncated is on stdout after a body that "kisui proxy -v" shows,
 // when only the start of the body is kept.
-func (d Dictionary) ProxyBodyTruncated() string {
+func (d Dict) ProxyBodyTruncated() string {
 	return d.pick({
 		ja: "（本文の続きは残していません）",
 		en: "(the rest of the body is not kept)",
@@ -84,7 +84,7 @@ func (d Dictionary) ProxyBodyTruncated() string {
 
 // ProxyBodyBinary is on stdout in place of a body that "kisui proxy -v"
 // cannot show as text. size is the size of the body, such as "1.5kB".
-func (d Dictionary) ProxyBodyBinary(size string) string {
+func (d Dict) ProxyBodyBinary(size string) string {
 	return d.pick({
 		ja: fmt.Sprintf("（字でない本文: %s）", size),
 		en: fmt.Sprintf("(a body that is not text: %s)", size),
@@ -93,7 +93,7 @@ func (d Dictionary) ProxyBodyBinary(size string) string {
 
 // HelpProxyPanel is the line of "kisui proxy panel" in the list of commands
 // of "kisui --help".
-func (d Dictionary) HelpProxyPanel() string {
+func (d Dict) HelpProxyPanel() string {
 	return d.pick({
 		ja: "ウィンドウの Tab のプロキシのパネルを開き、その Tab をプロキシに通す（id か名前で指す）",
 		en: "Open the proxy panel of a tab of the window, and send the tab through the proxy (by its id or name)",
@@ -102,7 +102,7 @@ func (d Dictionary) HelpProxyPanel() string {
 
 // ProxyPanelUsage is how to write "kisui proxy panel": on stdout for "kisui
 // proxy panel --help", and on stderr when its arguments are wrong.
-func (d Dictionary) ProxyPanelUsage() string {
+func (d Dict) ProxyPanelUsage() string {
 	return d.usage({
 		cmd:  "proxy panel",
 		args: {argTab},
@@ -115,7 +115,7 @@ func (d Dictionary) ProxyPanelUsage() string {
 
 // HelpProxyClose is the line of "kisui proxy close" in the list of commands
 // of "kisui --help".
-func (d Dictionary) HelpProxyClose() string {
+func (d Dict) HelpProxyClose() string {
 	return d.pick({
 		ja: "ウィンドウの Tab のプロキシのパネルを閉じる（Tab はプロキシに通したまま）",
 		en: "Close the proxy panel of a tab of the window (the tab stays on the proxy)",
@@ -124,7 +124,7 @@ func (d Dictionary) HelpProxyClose() string {
 
 // ProxyCloseUsage is how to write "kisui proxy close": on stdout for "kisui
 // proxy close --help", and on stderr when its arguments are wrong.
-func (d Dictionary) ProxyCloseUsage() string {
+func (d Dict) ProxyCloseUsage() string {
 	return d.usage({
 		cmd:  "proxy close",
 		args: {argTab},
@@ -137,7 +137,7 @@ func (d Dictionary) ProxyCloseUsage() string {
 
 // HelpProxyStop is the line of "kisui proxy stop" in the list of commands of
 // "kisui --help".
-func (d Dictionary) HelpProxyStop() string {
+func (d Dict) HelpProxyStop() string {
 	return d.pick({
 		ja: "ウィンドウの Tab をプロキシに通すのをやめる",
 		en: "Stop sending a tab of the window through the proxy",
@@ -146,7 +146,7 @@ func (d Dictionary) HelpProxyStop() string {
 
 // ProxyStopUsage is how to write "kisui proxy stop": on stdout for "kisui
 // proxy stop --help", and on stderr when its arguments are wrong.
-func (d Dictionary) ProxyStopUsage() string {
+func (d Dict) ProxyStopUsage() string {
 	return d.usage({
 		cmd:  "proxy stop",
 		args: {argTab},
@@ -156,7 +156,7 @@ func (d Dictionary) ProxyStopUsage() string {
 
 // HelpProxyHold is the line of "kisui proxy hold" in the list of commands of
 // "kisui --help".
-func (d Dictionary) HelpProxyHold() string {
+func (d Dict) HelpProxyHold() string {
 	return d.pick({
 		ja: "ウィンドウの Tab の要求を、行き先に送る前に止める（--off で止めるのをやめる）",
 		en: "Hold the requests of a tab of the window before they go out (--off: stop holding)",
@@ -165,7 +165,7 @@ func (d Dictionary) HelpProxyHold() string {
 
 // ProxyHoldUsage is how to write "kisui proxy hold": on stdout for "kisui
 // proxy hold --help", and on stderr when its arguments are wrong.
-func (d Dictionary) ProxyHoldUsage() string {
+func (d Dict) ProxyHoldUsage() string {
 	return d.usage({
 		cmd:  "proxy hold",
 		args: {opt(same("--off")), argTab},

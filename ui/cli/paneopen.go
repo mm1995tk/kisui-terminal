@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/mm1995tk/kisui-terminal/core/i18n"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
+	"github.com/mm1995tk/kisui-terminal/dict"
 )
 
 // runPaneOpen is "kisui pane open --workspace <name> [--new] --name <name>
@@ -22,17 +22,17 @@ import (
 // It returns the process exit code.
 func runPaneOpen(args []string) int {
 	if len(args) == 1 && (args[0] == "-h" || args[0] == "--help") {
-		fmt.Println(i18n.Current().PaneOpenUsage())
+		fmt.Println(dict.Current().PaneOpenUsage())
 		return 0
 	}
 	op, ok := parseOpen(args)
 	if !ok {
-		fmt.Fprintln(os.Stderr, i18n.Current().PaneOpenUsage())
+		fmt.Fprintln(os.Stderr, dict.Current().PaneOpenUsage())
 		return 2
 	}
 	pane, err := panecmd.FromEnv()
 	if err != nil {
-		fmt.Fprintln(os.Stderr, i18n.Current().PaneOutside())
+		fmt.Fprintln(os.Stderr, dict.Current().PaneOutside())
 		return 1
 	}
 	rq := panecmd.Request{
@@ -66,11 +66,11 @@ func runPaneOpen(args []string) int {
 	if op.machine != "" {
 		// the folder and the command of that machine cannot be looked up here
 		if op.cwd != "" && !filepath.IsAbs(op.cwd) {
-			fmt.Fprintln(os.Stderr, i18n.Current().PaneOpenCwdAbs(op.cwd))
+			fmt.Fprintln(os.Stderr, dict.Current().PaneOpenCwdAbs(op.cwd))
 			return 1
 		}
 		if len(op.argv) > 0 && !filepath.IsAbs(op.argv[0]) {
-			fmt.Fprintln(os.Stderr, i18n.Current().PaneOpenCmdAbs(op.argv[0]))
+			fmt.Fprintln(os.Stderr, dict.Current().PaneOpenCmdAbs(op.argv[0]))
 			return 1
 		}
 		if op.cwd != "" {
@@ -90,14 +90,14 @@ func runPaneOpen(args []string) int {
 		if len(op.argv) > 0 {
 			argv, env, err := resolveCommand(op.argv)
 			if err != nil {
-				fmt.Fprintln(os.Stderr, i18n.Current().PaneOpenNotFound(op.argv[0]))
+				fmt.Fprintln(os.Stderr, dict.Current().PaneOpenNotFound(op.argv[0]))
 				return 1
 			}
 			rq.Argv, rq.Env = argv, env
 		}
 	}
 	if _, err := pane.Do(rq); err != nil {
-		fmt.Fprintln(os.Stderr, paneError(err, i18n.Dictionary.PaneOpenFailed))
+		fmt.Fprintln(os.Stderr, paneError(err, dict.Dict.PaneOpenFailed))
 		return 1
 	}
 	return 0

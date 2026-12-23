@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mm1995tk/kisui-terminal/core/i18n"
 	"github.com/mm1995tk/kisui-terminal/core/internal/emulator"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
+	"github.com/mm1995tk/kisui-terminal/dict"
 )
 
 // kisui pane send / keys / close は、名前か id で指したほかのペイン（別のワークスペースのものでも）に効く。
@@ -1008,11 +1008,11 @@ func TestKnownKeysMatchKeyBytes(t *testing.T) {
 			t.Errorf("knownKeys lacks %q", k)
 		}
 	}
-	for _, lang := range []i18n.Lang{i18n.En, i18n.Ja} {
-		i18n.SetLang(lang)
-		if u := i18n.Current().PaneKeysUsage(); !strings.Contains(u, knownKeys) {
+	for _, lang := range []dict.Lang{dict.En, dict.Ja} {
+		dict.SetLang(lang)
+		if u := dict.Current().PaneKeysUsage(); !strings.Contains(u, knownKeys) {
 			t.Errorf("the usage (%s) does not list the keys of knownKeys: %s", lang, u)
 		}
 	}
-	i18n.SetLang(i18n.Default)
+	dict.SetLang(dict.Default)
 }

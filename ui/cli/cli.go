@@ -17,18 +17,18 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/core/buildinfo"
 	"github.com/mm1995tk/kisui-terminal/core/config"
-	"github.com/mm1995tk/kisui-terminal/core/i18n"
+	"github.com/mm1995tk/kisui-terminal/dict"
 )
 
 // command is a subcommand of kisui. A command has run, or sub: the commands
 // under it ("kisui <group> <command>", such as "kisui pane split"), or both
 // (run takes the arguments that do not start with the name of one of sub, as
 // "kisui proxy" does). To add one, add it to commands (or to the sub of its
-// group) and its line of the help to core/i18n.
+// group) and its line of the help to dict.
 type command struct {
 	name string
 	args string        // the arguments in the help, such as "<file|url>"
-	help i18n.Sentence // its line in the help
+	help dict.Sentence // its line in the help
 	run  func(args []string) int
 	sub  []command
 }
@@ -36,51 +36,51 @@ type command struct {
 var commands = []command{
 	{
 		name: "serve",
-		help: i18n.Dictionary.HelpServe,
+		help: dict.Dict.HelpServe,
 		run:  runServe,
 		args: "",
 		sub:  nil,
 	},
 	{
 		name: "attach",
-		help: i18n.Dictionary.HelpAttach,
+		help: dict.Dict.HelpAttach,
 		run:  runAttach,
 		args: "",
 		sub:  nil,
 	},
 	{
 		name: "relay",
-		help: i18n.Dictionary.HelpRelay,
+		help: dict.Dict.HelpRelay,
 		run:  runRelay,
 		args: "",
 		sub:  nil,
 	},
-	{name: "proxy", args: "[--listen <addr>] [-v]", help: i18n.Dictionary.HelpProxy, run: runProxy, sub: []command{
+	{name: "proxy", args: "[--listen <addr>] [-v]", help: dict.Dict.HelpProxy, run: runProxy, sub: []command{
 		{
 			name: "panel",
 			args: "<tab>",
-			help: i18n.Dictionary.HelpProxyPanel,
+			help: dict.Dict.HelpProxyPanel,
 			run:  runProxyPanel,
 			sub:  nil,
 		},
 		{
 			name: "close",
 			args: "<tab>",
-			help: i18n.Dictionary.HelpProxyClose,
+			help: dict.Dict.HelpProxyClose,
 			run:  runProxyClose,
 			sub:  nil,
 		},
 		{
 			name: "stop",
 			args: "<tab>",
-			help: i18n.Dictionary.HelpProxyStop,
+			help: dict.Dict.HelpProxyStop,
 			run:  runProxyStop,
 			sub:  nil,
 		},
 		{
 			name: "hold",
 			args: "[--off] <tab>",
-			help: i18n.Dictionary.HelpProxyHold,
+			help: dict.Dict.HelpProxyHold,
 			run:  runProxyHold,
 			sub:  nil,
 		},
@@ -88,13 +88,13 @@ var commands = []command{
 	{
 		name: "open",
 		args: "<file|url>",
-		help: i18n.Dictionary.HelpOpen,
+		help: dict.Dict.HelpOpen,
 		run:  runOpen,
 		sub:  nil,
 	},
 	{
 		name: "update",
-		help: i18n.Dictionary.HelpUpdate,
+		help: dict.Dict.HelpUpdate,
 		run:  runUpdate,
 		args: "",
 		sub:  nil,
@@ -102,14 +102,14 @@ var commands = []command{
 	{
 		name: "notify",
 		args: "<text>",
-		help: i18n.Dictionary.HelpNotify,
+		help: dict.Dict.HelpNotify,
 		run:  runNotify,
 		sub:  nil,
 	},
 	{
 		name: "arecord",
 		args: "[-f S16_LE -r 16000 -c 1 -t raw] [-|<file>]",
-		help: i18n.Dictionary.HelpArecord,
+		help: dict.Dict.HelpArecord,
 		run:  runArecord,
 		sub:  nil,
 	},
@@ -118,14 +118,14 @@ var commands = []command{
 		sub: []command{
 			{
 				name: "copy",
-				help: i18n.Dictionary.HelpClipboardCopy,
+				help: dict.Dict.HelpClipboardCopy,
 				run:  runClipboardCopy,
 				args: "",
 				sub:  nil,
 			},
 			{
 				name: "paste",
-				help: i18n.Dictionary.HelpClipboardPaste,
+				help: dict.Dict.HelpClipboardPaste,
 				run:  runClipboardPaste,
 				args: "",
 				sub:  nil,
@@ -133,7 +133,7 @@ var commands = []command{
 			{
 				name: "history",
 				args: "[--json]",
-				help: i18n.Dictionary.HelpClipboardHistory,
+				help: dict.Dict.HelpClipboardHistory,
 				run:  runClipboardHistory,
 				sub:  nil,
 			},
@@ -148,84 +148,84 @@ var commands = []command{
 			{
 				name: "split",
 				args: "--right|--down|--left|--up [--name <name>] [command ...]",
-				help: i18n.Dictionary.HelpPaneSplit,
+				help: dict.Dict.HelpPaneSplit,
 				run:  runPaneSplit,
 				sub:  nil,
 			},
 			{
 				name: "title",
 				args: "<name>",
-				help: i18n.Dictionary.HelpPaneTitle,
+				help: dict.Dict.HelpPaneTitle,
 				run:  runPaneTitle,
 				sub:  nil,
 			},
 			{
 				name: "read",
 				args: "[--machine <machine>] <name|id> [--lines <n>]",
-				help: i18n.Dictionary.HelpPaneRead,
+				help: dict.Dict.HelpPaneRead,
 				run:  runPaneRead,
 				sub:  nil,
 			},
 			{
 				name: "list",
 				args: "[--json] [--machine <machine>]",
-				help: i18n.Dictionary.HelpPaneList,
+				help: dict.Dict.HelpPaneList,
 				run:  runPaneList,
 				sub:  nil,
 			},
 			{
 				name: "open",
 				args: "--workspace <name> [--new] --name <name> [--cwd <folder>] [--machine <machine>] [-- command ...]",
-				help: i18n.Dictionary.HelpPaneOpen,
+				help: dict.Dict.HelpPaneOpen,
 				run:  runPaneOpen,
 				sub:  nil,
 			},
 			{
 				name: "send",
 				args: "[--machine <machine>] <name|id> <text>",
-				help: i18n.Dictionary.HelpPaneSend,
+				help: dict.Dict.HelpPaneSend,
 				run:  runPaneSend,
 				sub:  nil,
 			},
 			{
 				name: "keys",
 				args: "[--machine <machine>] <name|id> <key>...",
-				help: i18n.Dictionary.HelpPaneKeys,
+				help: dict.Dict.HelpPaneKeys,
 				run:  runPaneKeys,
 				sub:  nil,
 			},
 			{
 				name: "close",
 				args: "[--machine <machine>] <name|id>",
-				help: i18n.Dictionary.HelpPaneClose,
+				help: dict.Dict.HelpPaneClose,
 				run:  runPaneClose,
 				sub:  nil,
 			},
 			{
 				name: "focus",
 				args: "[--machine <machine>] <name|id>",
-				help: i18n.Dictionary.HelpPaneFocus,
+				help: dict.Dict.HelpPaneFocus,
 				run:  runPaneFocus,
 				sub:  nil,
 			},
 			{
 				name: "swap",
 				args: "[--machine <machine>] <name|id> --right|--down|--left|--up",
-				help: i18n.Dictionary.HelpPaneSwap,
+				help: dict.Dict.HelpPaneSwap,
 				run:  runPaneSwap,
 				sub:  nil,
 			},
 			{
 				name: "zoom",
 				args: "[--machine <machine>] <name|id>",
-				help: i18n.Dictionary.HelpPaneZoom,
+				help: dict.Dict.HelpPaneZoom,
 				run:  runPaneZoom,
 				sub:  nil,
 			},
 			{
 				name: "resize",
 				args: "[--machine <machine>] <name|id> --right|--down|--left|--up <n>",
-				help: i18n.Dictionary.HelpPaneResize,
+				help: dict.Dict.HelpPaneResize,
 				run:  runPaneResize,
 				sub:  nil,
 			},
@@ -240,35 +240,35 @@ var commands = []command{
 			{
 				name: "list",
 				args: "[--json] [--workspace <name|id>]",
-				help: i18n.Dictionary.HelpTabList,
+				help: dict.Dict.HelpTabList,
 				run:  runTabList,
 				sub:  nil,
 			},
 			{
 				name: "rename",
 				args: "<tab> <name>",
-				help: i18n.Dictionary.HelpTabRename,
+				help: dict.Dict.HelpTabRename,
 				run:  runTabRename,
 				sub:  nil,
 			},
 			{
 				name: "close",
 				args: "[--force] <tab>",
-				help: i18n.Dictionary.HelpTabClose,
+				help: dict.Dict.HelpTabClose,
 				run:  runTabClose,
 				sub:  nil,
 			},
 			{
 				name: "move",
 				args: "<tab> --up|--down|--workspace <name|id>",
-				help: i18n.Dictionary.HelpTabMove,
+				help: dict.Dict.HelpTabMove,
 				run:  runTabMove,
 				sub:  nil,
 			},
 			{
 				name: "show",
 				args: "<tab>",
-				help: i18n.Dictionary.HelpTabShow,
+				help: dict.Dict.HelpTabShow,
 				run:  runTabShow,
 				sub:  nil,
 			},
@@ -283,50 +283,50 @@ var commands = []command{
 			{
 				name: "list",
 				args: "[--json]",
-				help: i18n.Dictionary.HelpWorkspaceList,
+				help: dict.Dict.HelpWorkspaceList,
 				run:  runWorkspaceList,
 				sub:  nil,
 			},
 			{
 				name: "new",
 				args: "<name>",
-				help: i18n.Dictionary.HelpWorkspaceNew,
+				help: dict.Dict.HelpWorkspaceNew,
 				run:  runWorkspaceNew,
 				sub:  nil,
 			},
 			{
 				name: "rename",
 				args: "<workspace> <name>",
-				help: i18n.Dictionary.HelpWorkspaceRename,
+				help: dict.Dict.HelpWorkspaceRename,
 				run:  runWorkspaceRename,
 				sub:  nil,
 			},
 			{
 				name: "close",
 				args: "[--force] <workspace>",
-				help: i18n.Dictionary.HelpWorkspaceClose,
+				help: dict.Dict.HelpWorkspaceClose,
 				run:  runWorkspaceClose,
 				sub:  nil,
 			},
 			{
 				name: "move",
 				args: "<workspace> --up|--down",
-				help: i18n.Dictionary.HelpWorkspaceMove,
+				help: dict.Dict.HelpWorkspaceMove,
 				run:  runWorkspaceMove,
 				sub:  nil,
 			},
 			{
 				name: "show",
 				args: "<workspace>",
-				help: i18n.Dictionary.HelpWorkspaceShow,
+				help: dict.Dict.HelpWorkspaceShow,
 				run:  runWorkspaceShow,
 				sub:  nil,
 			},
-			{name: "context", args: "[--json]", help: i18n.Dictionary.HelpWorkspaceContext, run: runWorkspaceContext, sub: []command{
+			{name: "context", args: "[--json]", help: dict.Dict.HelpWorkspaceContext, run: runWorkspaceContext, sub: []command{
 				{
 					name: "add",
 					args: "[--title <title>] <url|path>",
-					help: i18n.Dictionary.HelpWorkspaceContextAdd,
+					help: dict.Dict.HelpWorkspaceContextAdd,
 					run:  runWorkspaceContextAdd,
 					sub:  nil,
 				},
@@ -342,70 +342,70 @@ var commands = []command{
 			{
 				name: "new",
 				args: "[--private] [<url>]",
-				help: i18n.Dictionary.HelpBrowserNew,
+				help: dict.Dict.HelpBrowserNew,
 				run:  runBrowserNew,
 				sub:  nil,
 			},
 			{
 				name: "url",
 				args: "<tab> <url>",
-				help: i18n.Dictionary.HelpBrowserURL,
+				help: dict.Dict.HelpBrowserURL,
 				run:  runBrowserURL,
 				sub:  nil,
 			},
 			{
 				name: "back",
 				args: "<tab>",
-				help: i18n.Dictionary.HelpBrowserBack,
-				run:  runBrowserSimple(i18n.Dictionary.BrowserBackUsage, "back"),
+				help: dict.Dict.HelpBrowserBack,
+				run:  runBrowserSimple(dict.Dict.BrowserBackUsage, "back"),
 				sub:  nil,
 			},
 			{
 				name: "forward",
 				args: "<tab>",
-				help: i18n.Dictionary.HelpBrowserForward,
-				run:  runBrowserSimple(i18n.Dictionary.BrowserForwardUsage, "forward"),
+				help: dict.Dict.HelpBrowserForward,
+				run:  runBrowserSimple(dict.Dict.BrowserForwardUsage, "forward"),
 				sub:  nil,
 			},
 			{
 				name: "reload",
 				args: "<tab>",
-				help: i18n.Dictionary.HelpBrowserReload,
-				run:  runBrowserSimple(i18n.Dictionary.BrowserReloadUsage, "reload"),
+				help: dict.Dict.HelpBrowserReload,
+				run:  runBrowserSimple(dict.Dict.BrowserReloadUsage, "reload"),
 				sub:  nil,
 			},
 			{
 				name: "stop",
 				args: "<tab>",
-				help: i18n.Dictionary.HelpBrowserStop,
-				run:  runBrowserSimple(i18n.Dictionary.BrowserStopUsage, "stop"),
+				help: dict.Dict.HelpBrowserStop,
+				run:  runBrowserSimple(dict.Dict.BrowserStopUsage, "stop"),
 				sub:  nil,
 			},
 			{
 				name: "close",
 				args: "<tab>",
-				help: i18n.Dictionary.HelpBrowserClose,
-				run:  runBrowserSimple(i18n.Dictionary.BrowserCloseUsage, "close"),
+				help: dict.Dict.HelpBrowserClose,
+				run:  runBrowserSimple(dict.Dict.BrowserCloseUsage, "close"),
 				sub:  nil,
 			},
 			{
 				name: "rename",
 				args: "<tab> <name>",
-				help: i18n.Dictionary.HelpBrowserRename,
+				help: dict.Dict.HelpBrowserRename,
 				run:  runBrowserRename,
 				sub:  nil,
 			},
 			{
 				name: "external",
 				args: "<tab>",
-				help: i18n.Dictionary.HelpBrowserExternal,
-				run:  runBrowserSimple(i18n.Dictionary.BrowserExternalUsage, "external"),
+				help: dict.Dict.HelpBrowserExternal,
+				run:  runBrowserSimple(dict.Dict.BrowserExternalUsage, "external"),
 				sub:  nil,
 			},
 			{
 				name: "copy-url",
 				args: "<tab>",
-				help: i18n.Dictionary.HelpBrowserCopyURL,
+				help: dict.Dict.HelpBrowserCopyURL,
 				run:  runBrowserCopyURL,
 				sub:  nil,
 			},
@@ -415,14 +415,14 @@ var commands = []command{
 					{
 						name: "add",
 						args: "<tab>",
-						help: i18n.Dictionary.HelpBrowserBookmarkAdd,
+						help: dict.Dict.HelpBrowserBookmarkAdd,
 						run:  runBrowserBookmarkAdd,
 						sub:  nil,
 					},
 					{
 						name: "list",
 						args: "[--json]",
-						help: i18n.Dictionary.HelpBrowserBookmarkList,
+						help: dict.Dict.HelpBrowserBookmarkList,
 						run:  runBrowserBookmarkList,
 						sub:  nil,
 					},
@@ -434,22 +434,22 @@ var commands = []command{
 			{
 				name: "find",
 				args: "<tab> <text>",
-				help: i18n.Dictionary.HelpBrowserFind,
+				help: dict.Dict.HelpBrowserFind,
 				run:  runBrowserFind,
 				sub:  nil,
 			},
 			{
 				name: "devtools",
 				args: "<tab>",
-				help: i18n.Dictionary.HelpBrowserDevtools,
-				run:  runBrowserSimple(i18n.Dictionary.BrowserDevtoolsUsage, "devtools"),
+				help: dict.Dict.HelpBrowserDevtools,
+				run:  runBrowserSimple(dict.Dict.BrowserDevtoolsUsage, "devtools"),
 				sub:  nil,
 			},
 			{
 				name: "login",
 				args: "<tab>",
-				help: i18n.Dictionary.HelpBrowserLogin,
-				run:  runBrowserSimple(i18n.Dictionary.BrowserLoginUsage, "login"),
+				help: dict.Dict.HelpBrowserLogin,
+				run:  runBrowserSimple(dict.Dict.BrowserLoginUsage, "login"),
 				sub:  nil,
 			},
 		},
@@ -463,49 +463,49 @@ var commands = []command{
 			{
 				name: "list",
 				args: "[--json]",
-				help: i18n.Dictionary.HelpMachineList,
+				help: dict.Dict.HelpMachineList,
 				run:  runMachineList,
 				sub:  nil,
 			},
 			{
 				name: "add",
 				args: "[--name <name>] <ssh>",
-				help: i18n.Dictionary.HelpMachineAdd,
+				help: dict.Dict.HelpMachineAdd,
 				run:  runMachineAdd,
 				sub:  nil,
 			},
 			{
 				name: "rename",
 				args: "<machine> <name>",
-				help: i18n.Dictionary.HelpMachineRename,
+				help: dict.Dict.HelpMachineRename,
 				run:  runMachineRename,
 				sub:  nil,
 			},
 			{
 				name: "remove",
 				args: "<machine>",
-				help: i18n.Dictionary.HelpMachineRemove,
+				help: dict.Dict.HelpMachineRemove,
 				run:  runMachineRemove,
 				sub:  nil,
 			},
 			{
 				name: "disconnect",
 				args: "<machine>",
-				help: i18n.Dictionary.HelpMachineDisconnect,
+				help: dict.Dict.HelpMachineDisconnect,
 				run:  runMachineDisconnect,
 				sub:  nil,
 			},
 			{
 				name: "reconnect",
 				args: "<machine>",
-				help: i18n.Dictionary.HelpMachineReconnect,
+				help: dict.Dict.HelpMachineReconnect,
 				run:  runMachineReconnect,
 				sub:  nil,
 			},
 			{
 				name: "terminal",
 				args: "<machine> [--start-dir <path>] [--shell <path>] [--unset-start-dir] [--unset-shell]",
-				help: i18n.Dictionary.HelpMachineTerminal,
+				help: dict.Dict.HelpMachineTerminal,
 				run:  runMachineTerminal,
 				sub:  nil,
 			},
@@ -520,84 +520,84 @@ var commands = []command{
 			{
 				name: "connections",
 				args: "[--json]",
-				help: i18n.Dictionary.HelpDBConnections,
+				help: dict.Dict.HelpDBConnections,
 				run:  runDBConnections,
 				sub:  nil,
 			},
 			{
 				name: "schema",
 				args: "[--variant <variant>] [--json] <connection> [<table>]",
-				help: i18n.Dictionary.HelpDBSchema,
+				help: dict.Dict.HelpDBSchema,
 				run:  runDBSchema,
 				sub:  nil,
 			},
 			{
 				name: "query",
 				args: "[--variant <variant>] [--max-rows <n>] [--json] <connection> <sql|->",
-				help: i18n.Dictionary.HelpDBQuery,
+				help: dict.Dict.HelpDBQuery,
 				run:  runDBQuery,
 				sub:  nil,
 			},
 			{
 				name: "propose",
 				args: "[--variant <variant>] <connection> <sql|->",
-				help: i18n.Dictionary.HelpDBPropose,
+				help: dict.Dict.HelpDBPropose,
 				run:  runDBPropose,
 				sub:  nil,
 			},
 			{
 				name: "open",
 				args: "[--variant <variant>] [--workspace <name|id>] <connection>",
-				help: i18n.Dictionary.HelpDBOpen,
+				help: dict.Dict.HelpDBOpen,
 				run:  runDBOpen,
 				sub:  nil,
 			},
 			{
 				name: "refresh",
 				args: "<tab>",
-				help: i18n.Dictionary.HelpDBRefresh,
+				help: dict.Dict.HelpDBRefresh,
 				run:  runDBRefresh,
 				sub:  nil,
 			},
 			{
 				name: "export",
 				args: "<tab> --format csv|tsv|json [--out <file>]",
-				help: i18n.Dictionary.HelpDBExport,
+				help: dict.Dict.HelpDBExport,
 				run:  runDBExport,
 				sub:  nil,
 			},
 			{
 				name: "history",
 				args: "[--json] <tab>",
-				help: i18n.Dictionary.HelpDBHistory,
+				help: dict.Dict.HelpDBHistory,
 				run:  runDBHistory,
 				sub:  nil,
 			},
 			{
 				name: "page",
 				args: "<tab> --next|--prev",
-				help: i18n.Dictionary.HelpDBPage,
+				help: dict.Dict.HelpDBPage,
 				run:  runDBPage,
 				sub:  nil,
 			},
 			{
 				name: "view",
 				args: "<tab> data|structure",
-				help: i18n.Dictionary.HelpDBView,
+				help: dict.Dict.HelpDBView,
 				run:  runDBView,
 				sub:  nil,
 			},
 			{
 				name: "result",
 				args: "<tab> --next|--prev|--close",
-				help: i18n.Dictionary.HelpDBResult,
+				help: dict.Dict.HelpDBResult,
 				run:  runDBResult,
 				sub:  nil,
 			},
 			{
 				name: "elevate-end",
 				args: "<tab>",
-				help: i18n.Dictionary.HelpDBElevateEnd,
+				help: dict.Dict.HelpDBElevateEnd,
 				run:  runDBElevateEnd,
 				sub:  nil,
 			},
@@ -611,7 +611,7 @@ var commands = []command{
 		sub: []command{
 			{
 				name: "toggle",
-				help: i18n.Dictionary.HelpSidebarToggle,
+				help: dict.Dict.HelpSidebarToggle,
 				run:  runSidebarToggle,
 				args: "",
 				sub:  nil,
@@ -624,7 +624,7 @@ var commands = []command{
 	{
 		name: "scale",
 		args: "in|out|reset",
-		help: i18n.Dictionary.HelpScale,
+		help: dict.Dict.HelpScale,
 		run:  runScale,
 		sub:  nil,
 	},
@@ -633,21 +633,21 @@ var commands = []command{
 		sub: []command{
 			{
 				name: "update",
-				help: i18n.Dictionary.HelpNoticeUpdate,
+				help: dict.Dict.HelpNoticeUpdate,
 				run:  runNoticeUpdate,
 				args: "",
 				sub:  nil,
 			},
 			{
 				name: "dismiss",
-				help: i18n.Dictionary.HelpNoticeDismiss,
+				help: dict.Dict.HelpNoticeDismiss,
 				run:  runNoticeDismiss,
 				args: "",
 				sub:  nil,
 			},
 			{
 				name: "focus-notified",
-				help: i18n.Dictionary.HelpNoticeFocusNotified,
+				help: dict.Dict.HelpNoticeFocusNotified,
 				run:  runNoticeFocusNotified,
 				args: "",
 				sub:  nil,
@@ -655,13 +655,13 @@ var commands = []command{
 			{
 				name: "open-download",
 				args: "<name>",
-				help: i18n.Dictionary.HelpNoticeOpenDownload,
+				help: dict.Dict.HelpNoticeOpenDownload,
 				run:  runNoticeOpenDownload,
 				sub:  nil,
 			},
 			{
 				name: "reveal-download",
-				help: i18n.Dictionary.HelpNoticeRevealDownload,
+				help: dict.Dict.HelpNoticeRevealDownload,
 				run:  runNoticeRevealDownload,
 				args: "",
 				sub:  nil,
@@ -677,20 +677,20 @@ var commands = []command{
 			{
 				name: "list",
 				args: "[--json]",
-				help: i18n.Dictionary.HelpMascotList,
+				help: dict.Dict.HelpMascotList,
 				run:  runMascotList,
 				sub:  nil,
 			},
 			{
 				name: "select",
 				args: "<name>",
-				help: i18n.Dictionary.HelpMascotSelect,
+				help: dict.Dict.HelpMascotSelect,
 				run:  runMascotSelect,
 				sub:  nil,
 			},
 			{
 				name: "reload",
-				help: i18n.Dictionary.HelpMascotReload,
+				help: dict.Dict.HelpMascotReload,
 				run:  runMascotReload,
 				args: "",
 				sub:  nil,
@@ -706,7 +706,7 @@ var commands = []command{
 			{
 				name: "install",
 				args: "[dir]",
-				help: i18n.Dictionary.HelpSkillInstall,
+				help: dict.Dict.HelpSkillInstall,
 				run:  runSkillInstall,
 				sub:  nil,
 			},
@@ -774,21 +774,21 @@ func usage(w io.Writer, cmds []command, prefix string) {
 				if c.args != "" {
 					s += " " + c.args
 				}
-				lines = append(lines, line{s, c.help(i18n.Current())})
+				lines = append(lines, line{s, c.help(dict.Current())})
 			}
 			walk(c.sub, prefix+" "+c.name)
 		}
 	}
 	walk(cmds, prefix)
 	if prefix == "kisui" {
-		lines = append(lines, line{"kisui --version", i18n.Current().HelpVersion()}, line{"kisui --help", i18n.Current().HelpHelp()})
+		lines = append(lines, line{"kisui --version", dict.Current().HelpVersion()}, line{"kisui --help", dict.Current().HelpHelp()})
 	}
 	width := 0
 	for _, l := range lines {
 		width = max(width, len(l.synopsis))
 	}
 	var b strings.Builder
-	b.WriteString(i18n.Current().KisuiUsage(prefix))
+	b.WriteString(dict.Current().KisuiUsage(prefix))
 	b.WriteString("\n\n")
 	for _, l := range lines {
 		fmt.Fprintf(&b, "  %-*s  %s\n", width, l.synopsis, l.help)
@@ -801,14 +801,14 @@ func usage(w io.Writer, cmds []command, prefix string) {
 // reported here: serve reports it, and the others work without settings.
 func setLang() {
 	cfg, _ := config.Load(buildinfo.Suffix())
-	i18n.SetLang(cfg.UILanguage)
+	dict.SetLang(cfg.UILanguage)
 }
 
 // configErrorText is err for a terminal: a *config.Error gets a heading with
 // its count.
 func configErrorText(err error) string {
 	if ce, ok := errors.AsType[*config.Error](err); ok {
-		return i18n.Current().ConfigErrHead(len(ce.Problems)) + "\n" + ce.Error()
+		return dict.Current().ConfigErrHead(len(ce.Problems)) + "\n" + ce.Error()
 	}
 	return err.Error()
 }

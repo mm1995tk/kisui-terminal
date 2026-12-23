@@ -6,7 +6,7 @@ import (
 	"os"
 	"syscall"
 
-	"github.com/mm1995tk/kisui-terminal/core/i18n"
+	"github.com/mm1995tk/kisui-terminal/dict"
 )
 
 // What CheckSocketDir found wrong with a directory (SocketDirError.Problem).
@@ -22,7 +22,7 @@ const (
 )
 
 // SocketDirError says why Dir is not used as the socket directory. Its text is
-// for the user, in the language of the settings (core/i18n).
+// for the user, in the language of the settings (dict).
 type SocketDirError struct {
 	Dir     string
 	Problem string      // one of the SocketDir* constants
@@ -33,13 +33,13 @@ type SocketDirError struct {
 func (e *SocketDirError) Error() string {
 	switch e.Problem {
 	case SocketDirSymlink:
-		return i18n.Current().SocketDirSymlink(e.Dir)
+		return dict.Current().SocketDirSymlink(e.Dir)
 	case SocketDirOwner:
-		return i18n.Current().SocketDirOwner(e.Dir, e.Owner, os.Getuid())
+		return dict.Current().SocketDirOwner(e.Dir, e.Owner, os.Getuid())
 	case SocketDirMode:
-		return i18n.Current().SocketDirMode(e.Dir, uint32(e.Mode.Perm()))
+		return dict.Current().SocketDirMode(e.Dir, uint32(e.Mode.Perm()))
 	}
-	return i18n.Current().SocketDirNotDir(e.Dir)
+	return dict.Current().SocketDirNotDir(e.Dir)
 }
 
 // CheckSocketDir checks that dir can hold the sockets of this user: it is a

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mm1995tk/kisui-terminal/core/i18n"
+	"github.com/mm1995tk/kisui-terminal/dict"
 )
 
 func TestWriteBookmarkList(t *testing.T) {
@@ -41,8 +41,8 @@ func TestBrowserUsage(t *testing.T) {
 		{runBrowserURL, []string{"tab"}},
 		{runBrowserURL, []string{"", "https://a.example"}},
 		{runBrowserRename, []string{"tab"}},
-		{runBrowserSimple(i18n.Dictionary.BrowserBackUsage, "back"), []string{}},
-		{runBrowserSimple(i18n.Dictionary.BrowserCloseUsage, "close"), []string{"a", "b"}},
+		{runBrowserSimple(dict.Dict.BrowserBackUsage, "back"), []string{}},
+		{runBrowserSimple(dict.Dict.BrowserCloseUsage, "close"), []string{"a", "b"}},
 		{runBrowserCopyURL, []string{}},
 		{runBrowserFind, []string{"tab"}},
 		{runBrowserBookmarkAdd, []string{}},

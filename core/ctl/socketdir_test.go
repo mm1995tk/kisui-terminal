@@ -10,7 +10,7 @@ import (
 	"syscall"
 	"testing"
 
-	"github.com/mm1995tk/kisui-terminal/core/i18n"
+	"github.com/mm1995tk/kisui-terminal/dict"
 )
 
 // socketDirIn makes base the directory the socket directory goes under, by
@@ -168,9 +168,9 @@ func TestCheckSocketDirMissing(t *testing.T) {
 
 // The text of every problem names the directory, in both languages.
 func TestSocketDirErrorText(t *testing.T) {
-	t.Cleanup(func() { i18n.SetLang(i18n.Default) })
-	for _, lang := range []i18n.Lang{i18n.En, i18n.Ja} {
-		i18n.SetLang(lang)
+	t.Cleanup(func() { dict.SetLang(dict.Default) })
+	for _, lang := range []dict.Lang{dict.En, dict.Ja} {
+		dict.SetLang(lang)
 		for _, e := range []*SocketDirError{
 			{
 				Dir:     "/tmp/shijimi-1",

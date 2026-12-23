@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mm1995tk/kisui-terminal/core/i18n"
+	"github.com/mm1995tk/kisui-terminal/dict"
 )
 
 // A connection and a variant name the permissions of [db.permissions]; a
@@ -265,7 +265,7 @@ agent-permission = "b"
 	if len(got) != 1 || got[0].Name != "x" || got[0].Agent.Run != DBRunRead {
 		t.Errorf("the local permissions: %+v", got)
 	}
-	if len(probs) != 1 || probs[0].Key != "db.connections[1].agent-permission" || !says(probs[0], with(i18n.Dictionary.ConfigErrNoPermission, "b")) || !strings.HasSuffix(probs[0].File, "config.toml") {
+	if len(probs) != 1 || probs[0].Key != "db.connections[1].agent-permission" || !says(probs[0], with(dict.Dict.ConfigErrNoPermission, "b")) || !strings.HasSuffix(probs[0].File, "config.toml") {
 		t.Errorf("problems: %+v", probs)
 	}
 }
@@ -296,7 +296,7 @@ func TestLoadDBPermissionMistakes(t *testing.T) {
 	} {
 		got, probs, text := load("[db.permissions.p]\n" + c.perm + conns + "agent-permission = \"p\"\n")
 		if len(got) != 1 || got[0].Name != "ok" || len(probs) != 2 || !strings.Contains(text, c.key+": ") ||
-			probs[1].Key != "db.connections[1].agent-permission" || !says(probs[1], with(i18n.Dictionary.ConfigErrBrokenPermission, "p")) {
+			probs[1].Key != "db.connections[1].agent-permission" || !says(probs[1], with(dict.Dict.ConfigErrBrokenPermission, "p")) {
 			t.Errorf("%s: connections %+v, problems %q", name, got, text)
 		}
 	}
@@ -315,7 +315,7 @@ func TestLoadDBPermissionMistakes(t *testing.T) {
 	}
 	// Not a table.
 	got, probs, _ := load("[db]\npermissions = 1\n" + conns + "agent-permission = \"p\"\n")
-	if len(got) != 1 || len(probs) != 2 || probs[0].Key != "db.permissions" || !says(probs[1], with(i18n.Dictionary.ConfigErrNoPermission, "p")) {
+	if len(got) != 1 || len(probs) != 2 || probs[0].Key != "db.permissions" || !says(probs[1], with(dict.Dict.ConfigErrNoPermission, "p")) {
 		t.Errorf("permissions = 1: %+v, %+v", got, probs)
 	}
 	got, probs, _ = load("[db.permissions]\np = 1\n" + conns)

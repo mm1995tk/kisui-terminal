@@ -6,8 +6,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/mm1995tk/kisui-terminal/core/i18n"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
+	"github.com/mm1995tk/kisui-terminal/dict"
 )
 
 // runPaneRead is "kisui pane read <name|id> [--lines <n>] [--machine <machine>]":
@@ -17,17 +17,17 @@ import (
 // returns the process exit code.
 func runPaneRead(args []string) int {
 	if len(args) == 1 && (args[0] == "-h" || args[0] == "--help") {
-		fmt.Println(i18n.Current().PaneReadUsage())
+		fmt.Println(dict.Current().PaneReadUsage())
 		return 0
 	}
 	rd, ok := parseRead(args)
 	if !ok {
-		fmt.Fprintln(os.Stderr, i18n.Current().PaneReadUsage())
+		fmt.Fprintln(os.Stderr, dict.Current().PaneReadUsage())
 		return 2
 	}
 	pane, err := panecmd.FromEnv()
 	if err != nil {
-		fmt.Fprintln(os.Stderr, i18n.Current().PaneOutside())
+		fmt.Fprintln(os.Stderr, dict.Current().PaneOutside())
 		return 1
 	}
 	r, err := pane.Do(panecmd.Request{
@@ -59,11 +59,11 @@ func runPaneRead(args []string) int {
 		Program:    "",
 	})
 	if err != nil {
-		fmt.Fprintln(os.Stderr, paneError(err, i18n.Dictionary.PaneReadFailed))
+		fmt.Fprintln(os.Stderr, paneError(err, dict.Dict.PaneReadFailed))
 		return 1
 	}
 	if _, err := os.Stdout.WriteString(r.Text); err != nil {
-		fmt.Fprintln(os.Stderr, paneError(err, i18n.Dictionary.PaneReadFailed))
+		fmt.Fprintln(os.Stderr, paneError(err, dict.Dict.PaneReadFailed))
 		return 1
 	}
 	return 0

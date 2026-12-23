@@ -10,8 +10,8 @@ import (
 	"strings"
 
 	"github.com/mm1995tk/kisui-terminal/core/contextrule"
-	"github.com/mm1995tk/kisui-terminal/core/i18n"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
+	"github.com/mm1995tk/kisui-terminal/dict"
 )
 
 // "kisui workspace context": read the Workspace context of the workspace of
@@ -59,7 +59,7 @@ const titleFromPage = "page"
 // take it for one the user gave.
 func shownContextTitle(it contextInfo) string {
 	if it.Title != "" && it.TitleFrom == titleFromPage {
-		return i18n.Current().WorkspaceContextFromPage() + " " + it.Title
+		return dict.Current().WorkspaceContextFromPage() + " " + it.Title
 	}
 	return it.Title
 }
@@ -122,7 +122,7 @@ func printableContext(out contextOutput) contextOutput {
 // runWorkspaceContext is "kisui workspace context [--json]": the Workspace
 // context of the workspace the terminal tab of this pane is in.
 func runWorkspaceContext(args []string) int {
-	usage := i18n.Current().WorkspaceContextUsage()
+	usage := dict.Current().WorkspaceContextUsage()
 	if isHelp(args) {
 		fmt.Println(usage)
 		return 0
@@ -143,7 +143,7 @@ func runWorkspaceContext(args []string) int {
 	} else {
 		err = writeWorkspaceContext(os.Stdout, out)
 		if err == nil && out.Omitted > 0 {
-			fmt.Fprintln(os.Stderr, i18n.Current().WorkspaceContextOmitted(out.Omitted))
+			fmt.Fprintln(os.Stderr, dict.Current().WorkspaceContextOmitted(out.Omitted))
 		}
 	}
 	if err != nil {
@@ -169,7 +169,7 @@ func writeWorkspaceContextJSON(w io.Writer, out contextOutput) error {
 // writeWorkspaceContext writes the items as a table for a person: one line
 // each, with the kind, the title, the machine (of a path) and the URL or path.
 func writeWorkspaceContext(w io.Writer, out contextOutput) error {
-	rows := [][]string{i18n.Current().WorkspaceContextHeader()}
+	rows := [][]string{dict.Current().WorkspaceContextHeader()}
 	for _, it := range out.Items {
 		where := it.URL
 		if it.Kind == "path" {
@@ -177,7 +177,7 @@ func writeWorkspaceContext(w io.Writer, out contextOutput) error {
 		}
 		machine := it.Machine
 		if it.Unlisted {
-			machine += " " + i18n.Current().WorkspaceContextUnlisted()
+			machine += " " + dict.Current().WorkspaceContextUnlisted()
 		}
 		rows = append(rows, []string{tableCell(it.Kind), tableCell(shownContextTitle(it)), tableCell(machine), tableCell(where)})
 	}
@@ -228,14 +228,14 @@ func contextAddRequest(arg, title, cwd, home string) (contextAddArgs, error) {
 		local = cwd + string(filepath.Separator) + arg
 	}
 	notFolder := func(why error) error {
-		return errors.New(i18n.Current().WorkspaceContextAddNotFolder(arg, why))
+		return errors.New(dict.Current().WorkspaceContextAddNotFolder(arg, why))
 	}
 	st, err := os.Stat(local)
 	if err != nil {
 		return contextAddArgs{}, notFolder(err)
 	}
 	if !st.IsDir() {
-		return contextAddArgs{}, notFolder(errors.New(i18n.Current().WorkspaceContextAddFile()))
+		return contextAddArgs{}, notFolder(errors.New(dict.Current().WorkspaceContextAddFile()))
 	}
 	value := arg
 	switch {
@@ -266,7 +266,7 @@ func hasDotPart(p string) bool {
 // every time; it adds nothing when they do not allow it.
 func runWorkspaceContextAdd(args []string) int {
 	const name = "workspace context add"
-	usage := i18n.Current().WorkspaceContextAddUsage()
+	usage := dict.Current().WorkspaceContextAddUsage()
 	if isHelp(args) {
 		fmt.Println(usage)
 		return 0
@@ -326,9 +326,9 @@ func runWorkspaceContextAdd(args []string) int {
 // contextAddText is the line "kisui workspace context add" prints: whether it
 // was added or was there already, the workspace, and the item.
 func contextAddText(out contextAddOutput) string {
-	sentence := i18n.Dictionary.WorkspaceContextAddAdded
+	sentence := dict.Dict.WorkspaceContextAddAdded
 	if out.Status == "had" {
-		sentence = i18n.Dictionary.WorkspaceContextAddHad
+		sentence = dict.Dict.WorkspaceContextAddHad
 	}
 	// the answer came through "kisui serve", so check it again as
 	// "kisui workspace context" does: a part that does not have the form
@@ -359,5 +359,5 @@ func contextAddText(out contextAddOutput) string {
 	if ws == "" {
 		ws = clean(out.Workspace.ID, contextrule.ValidName)
 	}
-	return sentence(i18n.Current(), tableCell(ws), tableCell(what))
+	return sentence(dict.Current(), tableCell(ws), tableCell(what))
 }

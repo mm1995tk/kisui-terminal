@@ -1,4 +1,4 @@
-package i18n
+package dict
 
 // This file has the strings about workspaces.
 
@@ -6,7 +6,7 @@ import "fmt"
 
 // HelpWorkspaceList is the line of "kisui workspace list" in the list of
 // commands of "kisui --help" and "kisui workspace --help".
-func (d Dictionary) HelpWorkspaceList() string {
+func (d Dict) HelpWorkspaceList() string {
 	return d.pick({
 		ja: "この Pane から届く、Window の Workspace を、Tab の数とともに一覧にする",
 		en: "List the workspaces of the window that this pane may reach, with the number of their tabs",
@@ -15,7 +15,7 @@ func (d Dictionary) HelpWorkspaceList() string {
 
 // WorkspaceListUsage is how to write "kisui workspace list": on stdout for
 // "kisui workspace list --help", and on stderr when its arguments are wrong.
-func (d Dictionary) WorkspaceListUsage() string {
+func (d Dict) WorkspaceListUsage() string {
 	return d.usage({
 		cmd:  "workspace list",
 		args: {optJSON},
@@ -29,7 +29,7 @@ func (d Dictionary) WorkspaceListUsage() string {
 // WorkspaceListHeader is the heading row of the table that "kisui workspace
 // list" writes to stdout, without the first column (the mark of the
 // Workspace it runs in).
-func (d Dictionary) WorkspaceListHeader() []string {
+func (d Dict) WorkspaceListHeader() []string {
 	return d.columns(
 		same("ID"),
 		{ja: "名前", en: "NAME"},
@@ -40,7 +40,7 @@ func (d Dictionary) WorkspaceListHeader() []string {
 
 // WorkspaceListCurrent is in the column NOTE of the table of "kisui
 // workspace list", for the Workspace that the Window shows.
-func (d Dictionary) WorkspaceListCurrent() string {
+func (d Dict) WorkspaceListCurrent() string {
 	return d.pick({
 		ja: "表示中",
 		en: "current",
@@ -49,7 +49,7 @@ func (d Dictionary) WorkspaceListCurrent() string {
 
 // HelpWorkspaceNew is the line of "kisui workspace new" in the list of
 // commands of "kisui --help" and "kisui workspace --help".
-func (d Dictionary) HelpWorkspaceNew() string {
+func (d Dict) HelpWorkspaceNew() string {
 	return d.pick({
 		ja: "Tab の無い Workspace を作り（Workspace switcher の n と同じ）、その id を出す",
 		en: "Make a workspace with no tab (like n of the workspace switcher) and print its id",
@@ -58,7 +58,7 @@ func (d Dictionary) HelpWorkspaceNew() string {
 
 // WorkspaceNewUsage is how to write "kisui workspace new": on stdout for
 // "kisui workspace new --help", and on stderr when its arguments are wrong.
-func (d Dictionary) WorkspaceNewUsage() string {
+func (d Dict) WorkspaceNewUsage() string {
 	return d.usage({
 		cmd:  "workspace new",
 		args: {argName},
@@ -71,7 +71,7 @@ func (d Dictionary) WorkspaceNewUsage() string {
 
 // HelpWorkspaceRename is the line of "kisui workspace rename" in the list of
 // commands of "kisui --help" and "kisui workspace --help".
-func (d Dictionary) HelpWorkspaceRename() string {
+func (d Dict) HelpWorkspaceRename() string {
 	return d.pick({
 		ja: "Window の Workspace（id か名前で指す）に名前を付ける（空の名前で、番号の名前に戻す）",
 		en: "Give a workspace of the window a name (by its id or name; an empty name gives back the numbered one)",
@@ -81,7 +81,7 @@ func (d Dictionary) HelpWorkspaceRename() string {
 // WorkspaceRenameUsage is how to write "kisui workspace rename": on stdout
 // for "kisui workspace rename --help", and on stderr when its arguments are
 // wrong.
-func (d Dictionary) WorkspaceRenameUsage() string {
+func (d Dict) WorkspaceRenameUsage() string {
 	return d.usage({
 		cmd:  "workspace rename",
 		args: {argWorkspace, argName},
@@ -94,7 +94,7 @@ func (d Dictionary) WorkspaceRenameUsage() string {
 
 // HelpWorkspaceClose is the line of "kisui workspace close" in the list of
 // commands of "kisui --help" and "kisui workspace --help".
-func (d Dictionary) HelpWorkspaceClose() string {
+func (d Dict) HelpWorkspaceClose() string {
 	return d.pick({
 		ja: "Window の Workspace（id か名前で指す）を、中の Tab ごと閉じる",
 		en: "Close a workspace of the window and all its tabs (by its id or name)",
@@ -104,7 +104,7 @@ func (d Dictionary) HelpWorkspaceClose() string {
 // WorkspaceCloseUsage is how to write "kisui workspace close": on stdout for
 // "kisui workspace close --help", and on stderr when its arguments are
 // wrong.
-func (d Dictionary) WorkspaceCloseUsage() string {
+func (d Dict) WorkspaceCloseUsage() string {
 	return d.usage({
 		cmd:  "workspace close",
 		args: {optForce, argWorkspace},
@@ -117,7 +117,7 @@ func (d Dictionary) WorkspaceCloseUsage() string {
 
 // HelpWorkspaceMove is the line of "kisui workspace move" in the list of
 // commands of "kisui --help" and "kisui workspace --help".
-func (d Dictionary) HelpWorkspaceMove() string {
+func (d Dict) HelpWorkspaceMove() string {
 	return d.pick({
 		ja: "Window の Workspace を、Sidebar の中で上下に動かす",
 		en: "Move a workspace of the window up or down in the sidebar",
@@ -126,7 +126,7 @@ func (d Dictionary) HelpWorkspaceMove() string {
 
 // WorkspaceMoveUsage is how to write "kisui workspace move": on stdout for
 // "kisui workspace move --help", and on stderr when its arguments are wrong.
-func (d Dictionary) WorkspaceMoveUsage() string {
+func (d Dict) WorkspaceMoveUsage() string {
 	return d.usage({
 		cmd:  "workspace move",
 		args: {argWorkspace, oneOf("--up", "--down")},
@@ -139,7 +139,7 @@ func (d Dictionary) WorkspaceMoveUsage() string {
 
 // WorkspaceMoveEdge is on stderr when "kisui workspace move" moved nothing,
 // because the Workspace is already at that end of the Sidebar.
-func (d Dictionary) WorkspaceMoveEdge() string {
+func (d Dict) WorkspaceMoveEdge() string {
 	return d.pick({
 		ja: "kisui workspace move: Workspace はもう Sidebar のその端にあるので、動かしませんでした",
 		en: "kisui workspace move: the workspace is already at that end of the sidebar, so nothing moved",
@@ -148,7 +148,7 @@ func (d Dictionary) WorkspaceMoveEdge() string {
 
 // HelpWorkspaceShow is the line of "kisui workspace show" in the list of
 // commands of "kisui --help" and "kisui workspace --help".
-func (d Dictionary) HelpWorkspaceShow() string {
+func (d Dict) HelpWorkspaceShow() string {
 	return d.pick({
 		ja: "Window の Workspace（id か名前で指す）を表示する",
 		en: "Show a workspace of the window (by its id or name)",
@@ -157,7 +157,7 @@ func (d Dictionary) HelpWorkspaceShow() string {
 
 // WorkspaceShowUsage is how to write "kisui workspace show": on stdout for
 // "kisui workspace show --help", and on stderr when its arguments are wrong.
-func (d Dictionary) WorkspaceShowUsage() string {
+func (d Dict) WorkspaceShowUsage() string {
 	return d.usage({
 		cmd:  "workspace show",
 		args: {argWorkspace},
@@ -170,7 +170,7 @@ func (d Dictionary) WorkspaceShowUsage() string {
 
 // HelpWorkspaceContext is the line of "kisui workspace context" in the list
 // of commands of "kisui --help" and "kisui workspace --help".
-func (d Dictionary) HelpWorkspaceContext() string {
+func (d Dict) HelpWorkspaceContext() string {
 	return d.pick({
 		ja: "この Pane の Workspace の Workspace context（ユーザーが登録した URL とフォルダのパス）を出す（読むだけ）",
 		en: "Print the Workspace context of the workspace of this pane: the URLs and folder paths the user registered to it (read only)",
@@ -180,7 +180,7 @@ func (d Dictionary) HelpWorkspaceContext() string {
 // WorkspaceContextUsage is how to write "kisui workspace context": on stdout
 // for "kisui workspace context --help", and on stderr when its arguments are
 // wrong.
-func (d Dictionary) WorkspaceContextUsage() string {
+func (d Dict) WorkspaceContextUsage() string {
 	return d.usage({
 		cmd:  "workspace context",
 		args: {optJSON},
@@ -193,7 +193,7 @@ func (d Dictionary) WorkspaceContextUsage() string {
 
 // WorkspaceContextHeader is the heading row of the table that "kisui
 // workspace context" writes to stdout.
-func (d Dictionary) WorkspaceContextHeader() []string {
+func (d Dict) WorkspaceContextHeader() []string {
 	return d.columns(
 		same("KIND"),
 		same("TITLE"),
@@ -205,7 +205,7 @@ func (d Dictionary) WorkspaceContextHeader() []string {
 // WorkspaceContextUnlisted is after the ssh destination in the column
 // MACHINE of the table of "kisui workspace context", for a folder on a
 // Machine that is no longer in the Window.
-func (d Dictionary) WorkspaceContextUnlisted() string {
+func (d Dict) WorkspaceContextUnlisted() string {
 	return d.pick({
 		ja: "（一覧に無い）",
 		en: "(unlisted)",
@@ -216,7 +216,7 @@ func (d Dictionary) WorkspaceContextUnlisted() string {
 // web page, not written by a person: in the column TITLE of the table of
 // "kisui workspace context", and in the line that "kisui workspace context
 // add" writes.
-func (d Dictionary) WorkspaceContextFromPage() string {
+func (d Dict) WorkspaceContextFromPage() string {
 	return d.pick({
 		ja: "［ページの題］",
 		en: "[page title]",
@@ -225,7 +225,7 @@ func (d Dictionary) WorkspaceContextFromPage() string {
 
 // WorkspaceContextOmitted is on stderr after the table of "kisui workspace
 // context", when items were left out of it. count is how many.
-func (d Dictionary) WorkspaceContextOmitted(count int) string {
+func (d Dict) WorkspaceContextOmitted(count int) string {
 	return d.pick({
 		ja: fmt.Sprintf("kisui workspace context: %d 件の項目を出しませんでした（出してはいけない字を含む・登録の決まりに合わない・大きさの上限に収まらない）", count),
 		en: fmt.Sprintf("kisui workspace context: %d item(s) were left out (they hold a character that must not be printed, do not follow the rules of registering, or did not fit)", count),
@@ -234,7 +234,7 @@ func (d Dictionary) WorkspaceContextOmitted(count int) string {
 
 // HelpWorkspaceContextAdd is the line of "kisui workspace context add" in
 // the list of commands of "kisui --help" and "kisui workspace --help".
-func (d Dictionary) HelpWorkspaceContextAdd() string {
+func (d Dict) HelpWorkspaceContextAdd() string {
 	return d.pick({
 		ja: "この Pane の Workspace の Workspace context に、URL かこの Machine のフォルダを足す（ウィンドウが毎回ユーザーに聞く。ユーザーに頼まれたときだけ使う）",
 		en: "Add a URL or a folder of this machine to the Workspace context of the workspace of this pane (the window asks the user every time; only when the user asked you to)",
@@ -244,7 +244,7 @@ func (d Dictionary) HelpWorkspaceContextAdd() string {
 // WorkspaceContextAddUsage is how to write "kisui workspace context add": on
 // stdout for "kisui workspace context add --help", and on stderr when its
 // arguments are wrong.
-func (d Dictionary) WorkspaceContextAddUsage() string {
+func (d Dict) WorkspaceContextAddUsage() string {
 	return d.usage({
 		cmd:  "workspace context add",
 		args: {opt(value("--title", same("title"))), arg(same("url|path"))},
@@ -257,7 +257,7 @@ func (d Dictionary) WorkspaceContextAddUsage() string {
 
 // WorkspaceContextAddAdded is what "kisui workspace context add" writes to
 // stdout when the item was added.
-func (d Dictionary) WorkspaceContextAddAdded(workspace, item string) string {
+func (d Dict) WorkspaceContextAddAdded(workspace, item string) string {
 	return d.pick({
 		ja: fmt.Sprintf("%s の Workspace context に足しました: %s", workspace, item),
 		en: fmt.Sprintf("Added to the Workspace context of %s: %s", workspace, item),
@@ -266,7 +266,7 @@ func (d Dictionary) WorkspaceContextAddAdded(workspace, item string) string {
 
 // WorkspaceContextAddHad is what "kisui workspace context add" writes to
 // stdout when the item was already there.
-func (d Dictionary) WorkspaceContextAddHad(workspace, item string) string {
+func (d Dict) WorkspaceContextAddHad(workspace, item string) string {
 	return d.pick({
 		ja: fmt.Sprintf("%s の Workspace context に、もうあります（変えていません）: %s", workspace, item),
 		en: fmt.Sprintf("Already in the Workspace context of %s (not changed): %s", workspace, item),
@@ -276,7 +276,7 @@ func (d Dictionary) WorkspaceContextAddHad(workspace, item string) string {
 // WorkspaceContextAddNotFolder is the reason, on stderr after "kisui
 // workspace context add: ", when the path is not a folder of this machine.
 // path is what was given.
-func (d Dictionary) WorkspaceContextAddNotFolder(path string, why error) string {
+func (d Dict) WorkspaceContextAddNotFolder(path string, why error) string {
 	return d.pick({
 		ja: fmt.Sprintf("%s は、この Machine のフォルダではありません: %v", path, why),
 		en: fmt.Sprintf("%s is not a folder on this machine: %v", path, why),
@@ -285,7 +285,7 @@ func (d Dictionary) WorkspaceContextAddNotFolder(path string, why error) string 
 
 // WorkspaceContextAddFile is the why of WorkspaceContextAddNotFolder when
 // something is at the path, but not a folder.
-func (d Dictionary) WorkspaceContextAddFile() string {
+func (d Dict) WorkspaceContextAddFile() string {
 	return d.pick({
 		ja: "フォルダではありません",
 		en: "it is not a folder",

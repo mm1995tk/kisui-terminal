@@ -8,7 +8,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/mm1995tk/kisui-terminal/core/i18n"
+	"github.com/mm1995tk/kisui-terminal/dict"
 )
 
 // The kinds of database a [[db.connections]] entry can name.
@@ -226,7 +226,7 @@ func LoadDB(suffix string) (conns []DBConnection, probs []Problem) {
 				probs = append(probs, Problem{
 					File:   path,
 					Key:    "db.connections",
-					Reason: i18n.Dictionary.ConfigErrTables,
+					Reason: dict.Dict.ConfigErrTables,
 					Line:   0,
 				})
 			}
@@ -311,7 +311,7 @@ func dbTable(raw map[string]any, path string) (map[string]any, []Problem) {
 		return nil, []Problem{{
 			File:   path,
 			Key:    "db",
-			Reason: i18n.Dictionary.ConfigErrTable,
+			Reason: dict.Dict.ConfigErrTable,
 			Line:   0,
 		}}
 	}
@@ -332,7 +332,7 @@ func dbConnections(list []map[string]any, path string, local bool, perms dbPermi
 		if len(ps) == 0 && seen[name] {
 			ps = append(ps, Problem{
 				Key:    "name",
-				Reason: with(i18n.Dictionary.ConfigErrDupName, name),
+				Reason: with(dict.Dict.ConfigErrDupName, name),
 				File:   "",
 				Line:   0,
 			})
@@ -411,7 +411,7 @@ type dbEntry struct {
 	probs []Problem
 }
 
-func (d *dbEntry) bad(key string, reason i18n.Sentence) {
+func (d *dbEntry) bad(key string, reason dict.Sentence) {
 	d.probs = append(d.probs, Problem{
 		Key:    key,
 		Reason: reason,
@@ -425,18 +425,18 @@ func (d *dbEntry) str(key string, required bool) (string, bool) {
 	v, has := d.e[key]
 	if !has {
 		if required {
-			d.bad(key, i18n.Dictionary.ConfigErrRequired)
+			d.bad(key, dict.Dict.ConfigErrRequired)
 		}
 		return "", false
 	}
 	s, ok := v.(string)
 	switch {
 	case !ok:
-		d.bad(key, i18n.Dictionary.ConfigErrString)
+		d.bad(key, dict.Dict.ConfigErrString)
 	case strings.TrimSpace(s) == "" && required:
-		d.bad(key, i18n.Dictionary.ConfigErrRequired)
+		d.bad(key, dict.Dict.ConfigErrRequired)
 	case strings.ContainsFunc(s, unicode.IsControl):
-		d.bad(key, i18n.Dictionary.ConfigErrControl)
+		d.bad(key, dict.Dict.ConfigErrControl)
 	default:
 		return s, true
 	}
@@ -450,7 +450,7 @@ func (d *dbEntry) name() string {
 		return ""
 	}
 	if len([]rune(s)) > dbNameMax {
-		d.bad("name", with(i18n.Dictionary.ConfigErrTooLong, dbNameMax))
+		d.bad("name", with(dict.Dict.ConfigErrTooLong, dbNameMax))
 		return ""
 	}
 	return strings.TrimSpace(s)
@@ -459,12 +459,12 @@ func (d *dbEntry) name() string {
 // unknown reports the keys that are not among known, with the sentence
 // (which says whose keys known are: a connection's or a variant's), and
 // `password`. The value of a password is not put in the problem.
-func (d *dbEntry) unknown(known []string, sentence func(i18n.Dictionary, string) string) {
+func (d *dbEntry) unknown(known []string, sentence func(dict.Dict, string) string) {
 	for _, key := range unknownDBKeys(d.e, known) {
 		d.bad(key, with(sentence, strings.Join(known, ", ")))
 	}
 	if _, has := d.e["password"]; has {
-		d.bad("password", i18n.Dictionary.ConfigErrPassword)
+		d.bad("password", dict.Dict.ConfigErrPassword)
 	}
 }
 
@@ -496,9 +496,9 @@ func (d *dbEntry) where(perms dbPermissions) (w dbWhere) {
 	}
 	if v, has := d.e["port"]; has {
 		if n, ok := integer(v); !ok {
-			d.bad("port", i18n.Dictionary.ConfigErrInt)
+			d.bad("port", dict.Dict.ConfigErrInt)
 		} else if n < 1 || n > 65535 {
-			d.bad("port", i18n.Dictionary.ConfigErrPort)
+			d.bad("port", dict.Dict.ConfigErrPort)
 		} else {
 			p := int(n)
 			w.port = &p
@@ -515,14 +515,14 @@ func (d *dbEntry) where(perms dbPermissions) (w dbWhere) {
 	}
 	if v, has := d.e["read-only"]; has {
 		if b, ok := v.(bool); !ok {
-			d.bad("read-only", i18n.Dictionary.ConfigErrBool)
+			d.bad("read-only", dict.Dict.ConfigErrBool)
 		} else {
 			w.readOnly = &b
 		}
 	}
 	if s, ok := d.str("tls", false); ok {
 		if !slices.Contains(dbTLSModes, s) {
-			d.bad("tls", with(i18n.Dictionary.ConfigErrOneOf, strings.Join(dbTLSModes, ", ")))
+			d.bad("tls", with(dict.Dict.ConfigErrOneOf, strings.Join(dbTLSModes, ", ")))
 		} else {
 			w.tls = &s
 		}
@@ -534,7 +534,7 @@ func (d *dbEntry) where(perms dbPermissions) (w dbWhere) {
 	// would depend on the folder kisui serve was started in.
 	if s, ok := d.str("tls-ca", false); ok {
 		if p, ok := ExpandHome(s); !ok {
-			d.bad("tls-ca", i18n.Dictionary.ConfigErrAbsPath)
+			d.bad("tls-ca", dict.Dict.ConfigErrAbsPath)
 		} else {
 			w.tlsCA = &p
 		}
@@ -621,7 +621,7 @@ func (w dbWhere) fill(c *DBConnection) (ok bool) {
 // would look like the whole.
 func dbConnection(e map[string]any, perms dbPermissions) (conns []DBConnection, probs []Problem) {
 	d := &dbEntry{e: e, probs: nil}
-	d.unknown(dbKeys, i18n.Dictionary.ConfigErrUnknown)
+	d.unknown(dbKeys, dict.Dict.ConfigErrUnknown)
 	base := DBConnection{
 		Name:     d.name(),
 		Variant:  "",
@@ -669,7 +669,7 @@ func dbConnection(e map[string]any, perms dbPermissions) (conns []DBConnection, 
 	}
 	if s, ok := d.str("kind", true); ok {
 		if s != DBPostgres && s != DBMySQL {
-			d.bad("kind", with(i18n.Dictionary.ConfigErrOneOf, DBPostgres+", "+DBMySQL))
+			d.bad("kind", with(dict.Dict.ConfigErrOneOf, DBPostgres+", "+DBMySQL))
 		} else {
 			base.Kind = s
 		}
@@ -679,13 +679,13 @@ func dbConnection(e map[string]any, perms dbPermissions) (conns []DBConnection, 
 	if v, has := e["variants"]; has {
 		var ok bool
 		if variants, ok = tables(v); !ok {
-			d.bad("variants", i18n.Dictionary.ConfigErrTables)
+			d.bad("variants", dict.Dict.ConfigErrTables)
 		}
 	}
 	// An entry without variants (an empty list is none) is one connection.
 	if len(variants) == 0 {
 		if !w.fill(&base) && e["user"] == nil {
-			d.bad("user", i18n.Dictionary.ConfigErrRequired)
+			d.bad("user", dict.Dict.ConfigErrRequired)
 		}
 		d.checkTLS(base, w)
 		return []DBConnection{base}, d.probs
@@ -693,17 +693,17 @@ func dbConnection(e map[string]any, perms dbPermissions) (conns []DBConnection, 
 	seen := map[string]bool{}
 	for i, ve := range variants {
 		vd := &dbEntry{e: ve, probs: nil}
-		vd.unknown(dbVariantKeys, i18n.Dictionary.ConfigErrUnknownVariant)
+		vd.unknown(dbVariantKeys, dict.Dict.ConfigErrUnknownVariant)
 		c := base
 		c.Variant = vd.name()
 		// The keychain account of a variant is "name/variant" (core/db):
 		// without a slash in the variant, the last slash of an account is the
 		// border, so two variants never share an item.
 		if strings.Contains(c.Variant, "/") {
-			vd.bad("name", i18n.Dictionary.ConfigErrNoSlash)
+			vd.bad("name", dict.Dict.ConfigErrNoSlash)
 		}
 		if c.Variant != "" && seen[c.Variant] {
-			vd.bad("name", with(i18n.Dictionary.ConfigErrDupVariant, c.Variant))
+			vd.bad("name", with(dict.Dict.ConfigErrDupVariant, c.Variant))
 		}
 		seen[c.Variant] = true
 		// The user may be written in the entry, in the variant, or in both.
@@ -711,7 +711,7 @@ func dbConnection(e map[string]any, perms dbPermissions) (conns []DBConnection, 
 		// it is missing.
 		vw := w.over(vd.where(perms))
 		if !vw.fill(&c) && e["user"] == nil && ve["user"] == nil {
-			vd.bad("user", i18n.Dictionary.ConfigErrRequired)
+			vd.bad("user", dict.Dict.ConfigErrRequired)
 		}
 		vd.checkTLS(c, vw)
 		for _, p := range vd.probs {
@@ -731,13 +731,13 @@ func (d *dbEntry) checkTLS(c DBConnection, w dbWhere) {
 	// it there): a connection that asks for TLS on one would look protected
 	// and not be.
 	if strings.HasPrefix(c.Host, "/") && (c.TLS == DBTLSRequire || c.TLS == DBTLSVerify) {
-		d.bad("tls", with(i18n.Dictionary.ConfigErrTLSSocket, DBTLSPrefer+", "+DBTLSDisable))
+		d.bad("tls", with(dict.Dict.ConfigErrTLSSocket, DBTLSPrefer+", "+DBTLSDisable))
 	}
 	// A certificate authority is only used to check a certificate: written
 	// with another mode, it would look like checking and not be.
 	// When `tls` itself is wrong, that is the mistake to fix: c.TLS is then the
 	// default, not what was meant.
 	if w.tlsCA != nil && !w.tlsWrong && c.TLS != DBTLSVerify {
-		d.bad("tls-ca", with(i18n.Dictionary.ConfigErrTLSCA, DBTLSVerify))
+		d.bad("tls-ca", with(dict.Dict.ConfigErrTLSCA, DBTLSVerify))
 	}
 }

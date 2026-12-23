@@ -7,8 +7,8 @@ import (
 	"testing"
 
 	"github.com/charmbracelet/x/ansi"
-	"github.com/mm1995tk/kisui-terminal/core/i18n"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
+	"github.com/mm1995tk/kisui-terminal/dict"
 )
 
 // The help lists every command, also the ones in a group, and a group without
@@ -19,7 +19,7 @@ func TestDispatchAndUsage(t *testing.T) {
 		{
 			name: "open",
 			args: "<file|url>",
-			help: i18n.Dictionary.HelpOpen,
+			help: dict.Dict.HelpOpen,
 			run:  func(args []string) int { ran = "open " + strings.Join(args, " "); return 0 },
 			sub:  nil,
 		},
@@ -28,7 +28,7 @@ func TestDispatchAndUsage(t *testing.T) {
 			sub: []command{
 				{
 					name: "split",
-					help: i18n.Dictionary.HelpOpen,
+					help: dict.Dict.HelpOpen,
 					run:  func(args []string) int { ran = "pane split"; return 3 },
 					args: "",
 					sub:  nil,
@@ -169,7 +169,7 @@ func TestWritePaneList(t *testing.T) {
 	if !strings.HasPrefix(lines[1], "* t1") || !strings.Contains(lines[1], "w1 repo") {
 		t.Errorf("the line of the own pane: %q", lines[1])
 	}
-	if !strings.HasPrefix(lines[2], "  t2") || !strings.Contains(lines[2], "reviewer") || !strings.Contains(lines[2], "a b") || !strings.Contains(lines[2], i18n.Current().PaneListEnded()) {
+	if !strings.HasPrefix(lines[2], "  t2") || !strings.Contains(lines[2], "reviewer") || !strings.Contains(lines[2], "a b") || !strings.Contains(lines[2], dict.Current().PaneListEnded()) {
 		t.Errorf("the line of the named pane: %q", lines[2])
 	}
 

@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"slices"
 
-	"github.com/mm1995tk/kisui-terminal/core/i18n"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
+	"github.com/mm1995tk/kisui-terminal/dict"
 )
 
 // runOpen is "kisui open [--pane] <file|url>". An image is shown in the pane it
@@ -20,7 +20,7 @@ import (
 // page in a pane of the workspace. It returns the process exit code.
 func runOpen(args []string) int {
 	if len(args) == 1 && (args[0] == "-h" || args[0] == "--help") {
-		fmt.Println(i18n.Current().OpenUsage())
+		fmt.Println(dict.Current().OpenUsage())
 		return 0
 	}
 	inPane := false
@@ -29,24 +29,24 @@ func runOpen(args []string) int {
 		args = slices.Delete(slices.Clone(args), i, i+1)
 	}
 	if len(args) != 1 || args[0] == "" {
-		fmt.Fprintln(os.Stderr, i18n.Current().OpenUsage())
+		fmt.Fprintln(os.Stderr, dict.Current().OpenUsage())
 		return 2
 	}
 	pane, err := panecmd.FromEnv()
 	if err != nil {
-		fmt.Fprintln(os.Stderr, i18n.Current().PaneOutside())
+		fmt.Fprintln(os.Stderr, dict.Current().PaneOutside())
 		return 1
 	}
 	target := args[0]
 	if !panecmd.HasScheme(target) {
 		if target, err = filepath.Abs(target); err != nil {
-			fmt.Fprintln(os.Stderr, i18n.Current().OpenFailed(err))
+			fmt.Fprintln(os.Stderr, dict.Current().OpenFailed(err))
 			return 1
 		}
 		if !inPane {
 			if seq, ok := inlineImage(int(os.Stdout.Fd()), target); ok {
 				if _, err := os.Stdout.Write(seq); err != nil {
-					fmt.Fprintln(os.Stderr, i18n.Current().OpenFailed(err))
+					fmt.Fprintln(os.Stderr, dict.Current().OpenFailed(err))
 					return 1
 				}
 				return 0
@@ -81,7 +81,7 @@ func runOpen(args []string) int {
 		Probe:      false,
 		Program:    "",
 	}); err != nil {
-		fmt.Fprintln(os.Stderr, paneError(err, i18n.Dictionary.OpenFailed))
+		fmt.Fprintln(os.Stderr, paneError(err, dict.Dict.OpenFailed))
 		return 1
 	}
 	return 0
@@ -90,12 +90,12 @@ func runOpen(args []string) int {
 // paneError is the message of err from panecmd: that the command does not run
 // in a pane, that "kisui serve" is not running, or else the reason why it
 // refused in the words of refused.
-func paneError(err error, refused func(i18n.Dictionary, error) string) string {
+func paneError(err error, refused func(dict.Dict, error) string) string {
 	switch {
 	case errors.Is(err, panecmd.ErrNotInPane):
-		return i18n.Current().PaneOutside()
+		return dict.Current().PaneOutside()
 	case errors.Is(err, panecmd.ErrNoServer):
-		return i18n.Current().PaneNoServe(err)
+		return dict.Current().PaneNoServe(err)
 	}
-	return refused(i18n.Current(), err)
+	return refused(dict.Current(), err)
 }

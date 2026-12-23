@@ -1,4 +1,4 @@
-package i18n
+package dict
 
 import (
 	"errors"
@@ -28,10 +28,10 @@ func sample(t *testing.T, typ reflect.Type, n int) (reflect.Value, []string) {
 
 // Every sentence says something in both languages, with every argument in it.
 func TestSentences(t *testing.T) {
-	dict := reflect.TypeFor[Dictionary]()
+	dict := reflect.TypeFor[Dict]()
 	for m := range dict.Methods() {
 		for _, lang := range []Lang{En, Ja} {
-			in := []reflect.Value{reflect.ValueOf(NewDict(lang))}
+			in := []reflect.Value{reflect.ValueOf(New(lang))}
 			var written [][]string
 			for n := 1; n < m.Type.NumIn(); n++ {
 				v, ways := sample(t, m.Type.In(n), n)
@@ -60,7 +60,7 @@ func TestSentences(t *testing.T) {
 func TestSetLang(t *testing.T) {
 	defer SetLang(Default)
 	SetLang(Ja)
-	if got, want := Current().PaneOutside(), NewDict(Ja).PaneOutside(); got != want || got == NewDict(En).PaneOutside() {
+	if got, want := Current().PaneOutside(), New(Ja).PaneOutside(); got != want || got == New(En).PaneOutside() {
 		t.Errorf("Japanese is not selected: %q", got)
 	}
 }

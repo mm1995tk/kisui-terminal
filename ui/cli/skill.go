@@ -6,7 +6,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/mm1995tk/kisui-terminal/core/i18n"
+	"github.com/mm1995tk/kisui-terminal/dict"
 )
 
 // skillMD is the skill that tells a coding agent how to use the commands of
@@ -21,11 +21,11 @@ var skillMD []byte
 // code.
 func runSkillInstall(args []string) int {
 	if len(args) == 1 && (args[0] == "-h" || args[0] == "--help") {
-		fmt.Println(i18n.Current().SkillInstallUsage())
+		fmt.Println(dict.Current().SkillInstallUsage())
 		return 0
 	}
 	if len(args) > 1 {
-		fmt.Fprintln(os.Stderr, i18n.Current().SkillInstallUsage())
+		fmt.Fprintln(os.Stderr, dict.Current().SkillInstallUsage())
 		return 2
 	}
 	var dir string
@@ -34,16 +34,16 @@ func runSkillInstall(args []string) int {
 	} else {
 		var err error
 		if dir, err = defaultSkillDir(); err != nil {
-			fmt.Fprintln(os.Stderr, i18n.Current().SkillInstallFailed(err))
+			fmt.Fprintln(os.Stderr, dict.Current().SkillInstallFailed(err))
 			return 1
 		}
 	}
 	path, err := writeSkill(dir)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, i18n.Current().SkillInstallFailed(err))
+		fmt.Fprintln(os.Stderr, dict.Current().SkillInstallFailed(err))
 		return 1
 	}
-	fmt.Println(i18n.Current().SkillInstallWritten(path))
+	fmt.Println(dict.Current().SkillInstallWritten(path))
 	return 0
 }
 

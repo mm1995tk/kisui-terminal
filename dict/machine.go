@@ -1,10 +1,10 @@
-package i18n
+package dict
 
 // This file has the strings about machines.
 
 // HelpMachineList is the line of "kisui machine list" in the list of
 // commands of "kisui --help" and "kisui machine --help".
-func (d Dictionary) HelpMachineList() string {
+func (d Dict) HelpMachineList() string {
 	return d.pick({
 		ja: "Window の Machine を（Machine の Dialog と同じく）、つながっているかと Terminal tab の数とともに一覧にする",
 		en: "List the machines of the window (like the machine dialog), with whether each is connected and the number of its terminal tabs",
@@ -13,7 +13,7 @@ func (d Dictionary) HelpMachineList() string {
 
 // MachineListUsage is how to write "kisui machine list": on stdout for
 // "kisui machine list --help", and on stderr when its arguments are wrong.
-func (d Dictionary) MachineListUsage() string {
+func (d Dict) MachineListUsage() string {
 	return d.usage({
 		cmd:  "machine list",
 		args: {optJSON},
@@ -26,7 +26,7 @@ func (d Dictionary) MachineListUsage() string {
 
 // MachineListHeader is the heading row of the table that "kisui machine
 // list" writes to stdout.
-func (d Dictionary) MachineListHeader() []string {
+func (d Dict) MachineListHeader() []string {
 	return d.columns(
 		{ja: "名前", en: "NAME"},
 		same("SSH"),
@@ -39,7 +39,7 @@ func (d Dictionary) MachineListHeader() []string {
 
 // MachineListUp is in the column STATE of the table of "kisui machine list",
 // for a Machine that is connected.
-func (d Dictionary) MachineListUp() string {
+func (d Dict) MachineListUp() string {
 	return d.pick({
 		ja: "つながっている",
 		en: "connected",
@@ -48,7 +48,7 @@ func (d Dictionary) MachineListUp() string {
 
 // MachineListDown is in the column STATE of the table of "kisui machine
 // list", for a Machine that is not connected.
-func (d Dictionary) MachineListDown() string {
+func (d Dict) MachineListDown() string {
 	return d.pick({
 		ja: "つながっていない",
 		en: "not connected",
@@ -57,7 +57,7 @@ func (d Dictionary) MachineListDown() string {
 
 // HelpMachineAdd is the line of "kisui machine add" in the list of commands
 // of "kisui --help" and "kisui machine --help".
-func (d Dictionary) HelpMachineAdd() string {
+func (d Dict) HelpMachineAdd() string {
 	return d.pick({
 		ja: "ssh の行き先につなぎ、Machine に足す（Machine の Dialog の a と同じ）",
 		en: "Connect to an ssh destination and add it to the machines (like a of the machine dialog)",
@@ -66,7 +66,7 @@ func (d Dictionary) HelpMachineAdd() string {
 
 // MachineAddUsage is how to write "kisui machine add": on stdout for "kisui
 // machine add --help", and on stderr when its arguments are wrong.
-func (d Dictionary) MachineAddUsage() string {
+func (d Dict) MachineAddUsage() string {
 	return d.usage({
 		cmd:  "machine add",
 		args: {opt(value("--name", {ja: "名前", en: "name"})), arg(same("ssh"))},
@@ -79,7 +79,7 @@ func (d Dictionary) MachineAddUsage() string {
 
 // HelpMachineRename is the line of "kisui machine rename" in the list of
 // commands of "kisui --help" and "kisui machine --help".
-func (d Dictionary) HelpMachineRename() string {
+func (d Dict) HelpMachineRename() string {
 	return d.pick({
 		ja: "Machine に名前を付ける（Machine の Dialog の n と同じ。空の名前で ssh の行き先に戻す）",
 		en: "Give a machine a name (like n of the machine dialog; an empty name gives back the ssh destination)",
@@ -88,7 +88,7 @@ func (d Dictionary) HelpMachineRename() string {
 
 // MachineRenameUsage is how to write "kisui machine rename": on stdout for
 // "kisui machine rename --help", and on stderr when its arguments are wrong.
-func (d Dictionary) MachineRenameUsage() string {
+func (d Dict) MachineRenameUsage() string {
 	return d.usage({
 		cmd:  "machine rename",
 		args: {argMachine, argName},
@@ -101,7 +101,7 @@ func (d Dictionary) MachineRenameUsage() string {
 
 // HelpMachineRemove is the line of "kisui machine remove" in the list of
 // commands of "kisui --help" and "kisui machine --help".
-func (d Dictionary) HelpMachineRemove() string {
+func (d Dict) HelpMachineRemove() string {
 	return d.pick({
 		ja: "Machine を外す（Machine の Dialog の d と同じ）",
 		en: "Remove a machine (like d of the machine dialog)",
@@ -110,7 +110,7 @@ func (d Dictionary) HelpMachineRemove() string {
 
 // MachineRemoveUsage is how to write "kisui machine remove": on stdout for
 // "kisui machine remove --help", and on stderr when its arguments are wrong.
-func (d Dictionary) MachineRemoveUsage() string {
+func (d Dict) MachineRemoveUsage() string {
 	return d.usage({
 		cmd:  "machine remove",
 		args: {argMachine},
@@ -123,7 +123,7 @@ func (d Dictionary) MachineRemoveUsage() string {
 
 // HelpMachineDisconnect is the line of "kisui machine disconnect" in the
 // list of commands of "kisui --help" and "kisui machine --help".
-func (d Dictionary) HelpMachineDisconnect() string {
+func (d Dict) HelpMachineDisconnect() string {
 	return d.pick({
 		ja: "Machine の接続を切る（Machine の Dialog の x と同じ）",
 		en: "Disconnect a machine (like x of the machine dialog)",
@@ -133,7 +133,7 @@ func (d Dictionary) HelpMachineDisconnect() string {
 // MachineDisconnectUsage is how to write "kisui machine disconnect": on
 // stdout for "kisui machine disconnect --help", and on stderr when its
 // arguments are wrong.
-func (d Dictionary) MachineDisconnectUsage() string {
+func (d Dict) MachineDisconnectUsage() string {
 	return d.usage({
 		cmd:  "machine disconnect",
 		args: {argMachine},
@@ -146,7 +146,7 @@ func (d Dictionary) MachineDisconnectUsage() string {
 
 // HelpMachineReconnect is the line of "kisui machine reconnect" in the list
 // of commands of "kisui --help" and "kisui machine --help".
-func (d Dictionary) HelpMachineReconnect() string {
+func (d Dict) HelpMachineReconnect() string {
 	return d.pick({
 		ja: "Machine につなぎ直す。待っている最中なら今すぐつなぐ（Machine の Dialog の r と同じ）",
 		en: "Connect a machine again, or now if it is waiting to (like r of the machine dialog)",
@@ -156,7 +156,7 @@ func (d Dictionary) HelpMachineReconnect() string {
 // MachineReconnectUsage is how to write "kisui machine reconnect": on stdout
 // for "kisui machine reconnect --help", and on stderr when its arguments are
 // wrong.
-func (d Dictionary) MachineReconnectUsage() string {
+func (d Dict) MachineReconnectUsage() string {
 	return d.usage({
 		cmd:  "machine reconnect",
 		args: {argMachine},
@@ -169,7 +169,7 @@ func (d Dictionary) MachineReconnectUsage() string {
 
 // HelpMachineTerminal is the line of "kisui machine terminal" in the list of
 // commands of "kisui --help" and "kisui machine --help".
-func (d Dictionary) HelpMachineTerminal() string {
+func (d Dict) HelpMachineTerminal() string {
 	return d.pick({
 		ja: "Machine の新しいターミナルが始まるフォルダとシェルを出す・変える（Machine の Dialog の t と同じ）",
 		en: "Print or change the folder a new terminal of a machine starts in and its shell (like t of the machine dialog)",
@@ -179,7 +179,7 @@ func (d Dictionary) HelpMachineTerminal() string {
 // MachineTerminalUsage is how to write "kisui machine terminal": on stdout
 // for "kisui machine terminal --help", and on stderr when its arguments are
 // wrong.
-func (d Dictionary) MachineTerminalUsage() string {
+func (d Dict) MachineTerminalUsage() string {
 	return d.usage({
 		cmd: "machine terminal",
 		args: {

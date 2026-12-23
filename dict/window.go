@@ -1,10 +1,10 @@
-package i18n
+package dict
 
 // This file has the strings about the parts of the window outside its tabs (mascot, notices, sidebar, scale).
 
 // HelpSidebarToggle is the line of "kisui sidebar toggle" in the list of
 // commands of "kisui --help" and "kisui sidebar --help".
-func (d Dictionary) HelpSidebarToggle() string {
+func (d Dict) HelpSidebarToggle() string {
 	return d.pick({
 		ja: "ウィンドウの Sidebar を出す・隠す",
 		en: "Show or hide the sidebar of the window",
@@ -13,7 +13,7 @@ func (d Dictionary) HelpSidebarToggle() string {
 
 // SidebarToggleUsage is how to write "kisui sidebar toggle": on stdout for
 // "kisui sidebar toggle --help", and on stderr when its arguments are wrong.
-func (d Dictionary) SidebarToggleUsage() string {
+func (d Dict) SidebarToggleUsage() string {
 	return d.usage({
 		cmd:  "sidebar toggle",
 		args: nil,
@@ -26,7 +26,7 @@ func (d Dictionary) SidebarToggleUsage() string {
 
 // HelpScale is the line of "kisui scale" in the list of commands of "kisui
 // --help".
-func (d Dictionary) HelpScale() string {
+func (d Dict) HelpScale() string {
 	return d.pick({
 		ja: "ウィンドウの表示を大きく・小さく・元の大きさにする（Browser tab を出している間は、そのページ）",
 		en: "Make the display of the window larger, smaller, or the original size (the page while a browser tab is shown)",
@@ -35,7 +35,7 @@ func (d Dictionary) HelpScale() string {
 
 // ScaleUsage is how to write "kisui scale": on stdout for "kisui scale
 // --help", and on stderr when its arguments are wrong.
-func (d Dictionary) ScaleUsage() string {
+func (d Dict) ScaleUsage() string {
 	return d.usage({
 		cmd:  "scale",
 		args: {oneOf("in", "out", "reset")},
@@ -48,7 +48,7 @@ func (d Dictionary) ScaleUsage() string {
 
 // HelpNoticeUpdate is the line of "kisui notice update" in the list of
 // commands of "kisui --help" and "kisui notice --help".
-func (d Dictionary) HelpNoticeUpdate() string {
+func (d Dict) HelpNoticeUpdate() string {
 	return d.pick({
 		ja: "Notice が知らせている新しい版に更新し、kisui-terminal を起動し直す",
 		en: "Update to the new version that a notice offers, and restart kisui-terminal",
@@ -57,7 +57,7 @@ func (d Dictionary) HelpNoticeUpdate() string {
 
 // NoticeUpdateUsage is how to write "kisui notice update": on stdout for
 // "kisui notice update --help", and on stderr when its arguments are wrong.
-func (d Dictionary) NoticeUpdateUsage() string {
+func (d Dict) NoticeUpdateUsage() string {
 	return d.usage({
 		cmd:  "notice update",
 		args: nil,
@@ -70,7 +70,7 @@ func (d Dictionary) NoticeUpdateUsage() string {
 
 // HelpNoticeDismiss is the line of "kisui notice dismiss" in the list of
 // commands of "kisui --help" and "kisui notice --help".
-func (d Dictionary) HelpNoticeDismiss() string {
+func (d Dict) HelpNoticeDismiss() string {
 	return d.pick({
 		ja: "ウィンドウのいちばん新しい Notice を閉じる",
 		en: "Dismiss the newest notice of the window",
@@ -79,7 +79,7 @@ func (d Dictionary) HelpNoticeDismiss() string {
 
 // NoticeDismissUsage is how to write "kisui notice dismiss": on stdout for
 // "kisui notice dismiss --help", and on stderr when its arguments are wrong.
-func (d Dictionary) NoticeDismissUsage() string {
+func (d Dict) NoticeDismissUsage() string {
 	return d.usage({
 		cmd:  "notice dismiss",
 		args: nil,
@@ -89,7 +89,7 @@ func (d Dictionary) NoticeDismissUsage() string {
 
 // HelpNoticeFocusNotified is the line of "kisui notice focus-notified" in
 // the list of commands of "kisui --help" and "kisui notice --help".
-func (d Dictionary) HelpNoticeFocusNotified() string {
+func (d Dict) HelpNoticeFocusNotified() string {
 	return d.pick({
 		ja: "最後に通知を出した Pane へ移る",
 		en: "Go to the pane that showed the last notification",
@@ -99,7 +99,7 @@ func (d Dictionary) HelpNoticeFocusNotified() string {
 // NoticeFocusNotifiedUsage is how to write "kisui notice focus-notified": on
 // stdout for "kisui notice focus-notified --help", and on stderr when its
 // arguments are wrong.
-func (d Dictionary) NoticeFocusNotifiedUsage() string {
+func (d Dict) NoticeFocusNotifiedUsage() string {
 	return d.usage({
 		cmd:  "notice focus-notified",
 		args: nil,
@@ -109,7 +109,7 @@ func (d Dictionary) NoticeFocusNotifiedUsage() string {
 
 // HelpNoticeOpenDownload is the line of "kisui notice open-download" in the
 // list of commands of "kisui --help" and "kisui notice --help".
-func (d Dictionary) HelpNoticeOpenDownload() string {
+func (d Dict) HelpNoticeOpenDownload() string {
 	return d.pick({
 		ja: "内蔵ブラウザが最後にダウンロードしたファイルを、名前が <name> のときだけ開く",
 		en: "Open the file the built-in browser downloaded last, when its name is <name>",
@@ -119,7 +119,7 @@ func (d Dictionary) HelpNoticeOpenDownload() string {
 // NoticeOpenDownloadUsage is how to write "kisui notice open-download": on
 // stdout for "kisui notice open-download --help", and on stderr when its
 // arguments are wrong.
-func (d Dictionary) NoticeOpenDownloadUsage() string {
+func (d Dict) NoticeOpenDownloadUsage() string {
 	return d.usage({
 		cmd:  "notice open-download",
 		args: {arg(same("name"))},
@@ -132,7 +132,7 @@ func (d Dictionary) NoticeOpenDownloadUsage() string {
 
 // HelpNoticeRevealDownload is the line of "kisui notice reveal-download" in
 // the list of commands of "kisui --help" and "kisui notice --help".
-func (d Dictionary) HelpNoticeRevealDownload() string {
+func (d Dict) HelpNoticeRevealDownload() string {
 	return d.pick({
 		ja: "内蔵ブラウザが最後にダウンロードしたファイルのフォルダを出す",
 		en: "Show the folder of the file the built-in browser downloaded last",
@@ -142,7 +142,7 @@ func (d Dictionary) HelpNoticeRevealDownload() string {
 // NoticeRevealDownloadUsage is how to write "kisui notice reveal-download":
 // on stdout for "kisui notice reveal-download --help", and on stderr when
 // its arguments are wrong.
-func (d Dictionary) NoticeRevealDownloadUsage() string {
+func (d Dict) NoticeRevealDownloadUsage() string {
 	return d.usage({
 		cmd:  "notice reveal-download",
 		args: nil,
@@ -152,7 +152,7 @@ func (d Dictionary) NoticeRevealDownloadUsage() string {
 
 // HelpMascotList is the line of "kisui mascot list" in the list of commands
 // of "kisui --help" and "kisui mascot --help".
-func (d Dictionary) HelpMascotList() string {
+func (d Dict) HelpMascotList() string {
 	return d.pick({
 		ja: "選べるキャラクターの一覧を出す（* が使っているもの）",
 		en: "List the characters that can be chosen (* is the one in use)",
@@ -161,7 +161,7 @@ func (d Dictionary) HelpMascotList() string {
 
 // MascotListUsage is how to write "kisui mascot list": on stdout for "kisui
 // mascot list --help", and on stderr when its arguments are wrong.
-func (d Dictionary) MascotListUsage() string {
+func (d Dict) MascotListUsage() string {
 	return d.usage({
 		cmd:  "mascot list",
 		args: {optJSON},
@@ -171,7 +171,7 @@ func (d Dictionary) MascotListUsage() string {
 
 // HelpMascotSelect is the line of "kisui mascot select" in the list of
 // commands of "kisui --help" and "kisui mascot --help".
-func (d Dictionary) HelpMascotSelect() string {
+func (d Dict) HelpMascotSelect() string {
 	return d.pick({
 		ja: "キャラクターを名前で選んで使う（名前は kisui mascot list に出る）",
 		en: "Use a character, by its name (as kisui mascot list prints it)",
@@ -180,7 +180,7 @@ func (d Dictionary) HelpMascotSelect() string {
 
 // MascotSelectUsage is how to write "kisui mascot select": on stdout for
 // "kisui mascot select --help", and on stderr when its arguments are wrong.
-func (d Dictionary) MascotSelectUsage() string {
+func (d Dict) MascotSelectUsage() string {
 	return d.usage({
 		cmd:  "mascot select",
 		args: {arg(same("name"))},
@@ -193,7 +193,7 @@ func (d Dictionary) MascotSelectUsage() string {
 
 // HelpMascotReload is the line of "kisui mascot reload" in the list of
 // commands of "kisui --help" and "kisui mascot --help".
-func (d Dictionary) HelpMascotReload() string {
+func (d Dict) HelpMascotReload() string {
 	return d.pick({
 		ja: "使っているキャラクターを読み直す",
 		en: "Read the character in use again",
@@ -202,7 +202,7 @@ func (d Dictionary) HelpMascotReload() string {
 
 // MascotReloadUsage is how to write "kisui mascot reload": on stdout for
 // "kisui mascot reload --help", and on stderr when its arguments are wrong.
-func (d Dictionary) MascotReloadUsage() string {
+func (d Dict) MascotReloadUsage() string {
 	return d.usage({
 		cmd:  "mascot reload",
 		args: nil,

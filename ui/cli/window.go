@@ -8,8 +8,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/mm1995tk/kisui-terminal/core/i18n"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
+	"github.com/mm1995tk/kisui-terminal/dict"
 )
 
 // The commands that ask the window ("kisui tab" and the ones to come). The
@@ -61,7 +61,7 @@ func windowRun(name, command string, args, out any) int {
 func windowRunWith(name string, rq panecmd.Request, args, out any) int {
 	pane, err := panecmd.FromEnv()
 	if err != nil {
-		fmt.Fprintln(os.Stderr, i18n.Current().PaneOutside())
+		fmt.Fprintln(os.Stderr, dict.Current().PaneOutside())
 		return 1
 	}
 	rq.Cmd = "window"
@@ -90,9 +90,9 @@ func windowRunWith(name string, rq panecmd.Request, args, out any) int {
 func windowError(name string, err error) string {
 	switch {
 	case errors.Is(err, panecmd.ErrNotInPane):
-		return i18n.Current().PaneOutside()
+		return dict.Current().PaneOutside()
 	case errors.Is(err, panecmd.ErrNoServer):
-		return i18n.Current().PaneNoServe(err)
+		return dict.Current().PaneNoServe(err)
 	}
 	return fmt.Sprintf("kisui %s: %s", name, err)
 }

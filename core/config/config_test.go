@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mm1995tk/kisui-terminal/core/i18n"
+	"github.com/mm1995tk/kisui-terminal/dict"
 )
 
 // userDir makes a fresh configuration directory and returns it.
@@ -259,7 +259,7 @@ func TestShjIsNotRead(t *testing.T) {
 }
 
 // says reports whether the reason of p is want.
-func says(p Problem, want i18n.Sentence) bool {
-	d := i18n.NewDict(i18n.En)
+func says(p Problem, want dict.Sentence) bool {
+	d := dict.New(dict.En)
 	return p.Reason(d) == want(d)
 }

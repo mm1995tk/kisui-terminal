@@ -20,7 +20,7 @@ import (
 
 	"github.com/BurntSushi/toml"
 
-	"github.com/mm1995tk/kisui-terminal/core/i18n"
+	"github.com/mm1995tk/kisui-terminal/dict"
 )
 
 // Settings are kisui's settings.
@@ -40,7 +40,7 @@ type Settings struct {
 	// the panes opened from it) or PaneReachAll (every pane of this machine).
 	PaneReach string
 	// UILanguage is the language of kisui's own messages.
-	UILanguage i18n.Lang
+	UILanguage dict.Lang
 }
 
 // Default is the settings of a config that says nothing.
@@ -53,7 +53,7 @@ const (
 func Default() *Settings {
 	return &Settings{
 		IdleStopDays: 7,
-		UILanguage:   i18n.Default,
+		UILanguage:   dict.Default,
 		PaneReach:    PaneReachOwn,
 		StartDir:     "",
 		Shell:        "",
@@ -67,12 +67,12 @@ type Problem struct {
 	Key  string // the setting, such as "server.start_dir"; empty for the file as a whole
 	// Reason says what is wrong. It is a sentence, not a text: the language is
 	// in the same files, so it is only known when they are all read.
-	Reason i18n.Sentence
+	Reason dict.Sentence
 }
 
 // with is a sentence that takes one argument, with the argument in it.
-func with[A any](sentence func(i18n.Dictionary, A) string, a A) i18n.Sentence {
-	return func(d i18n.Dictionary) string { return sentence(d, a) }
+func with[A any](sentence func(dict.Dict, A) string, a A) dict.Sentence {
+	return func(d dict.Dict) string { return sentence(d, a) }
 }
 
 // Text is "file:line: key: reason" (the line and the key are left out when
@@ -88,7 +88,7 @@ func (p Problem) Text() string {
 		sb.WriteString(p.Key)
 		sb.WriteString(": ")
 	}
-	sb.WriteString(p.Reason(i18n.Current()))
+	sb.WriteString(p.Reason(dict.Current()))
 	return sb.String()
 }
 
@@ -169,7 +169,7 @@ func Load(suffix string) (*Settings, error) {
 // merge applies a decoded file and reports the mistakes in kisui's keys.
 func (s *Settings) merge(raw map[string]any, path string) []Problem {
 	var probs []Problem
-	bad := func(key string, reason i18n.Sentence) {
+	bad := func(key string, reason dict.Sentence) {
 		probs = append(probs, Problem{
 			File:   path,
 			Key:    key,
@@ -179,9 +179,9 @@ func (s *Settings) merge(raw map[string]any, path string) []Problem {
 	}
 	if v, ok := raw["ui-language"]; ok {
 		if code, ok := v.(string); !ok {
-			bad("ui-language", i18n.Dictionary.ConfigErrString)
-		} else if lang, ok := i18n.ParseLang(code); !ok {
-			bad("ui-language", with(i18n.Dictionary.ConfigErrOneOf, string(i18n.En+", "+i18n.Ja)))
+			bad("ui-language", dict.Dict.ConfigErrString)
+		} else if lang, ok := dict.ParseLang(code); !ok {
+			bad("ui-language", with(dict.Dict.ConfigErrOneOf, string(dict.En+", "+dict.Ja)))
 		} else {
 			s.UILanguage = lang
 		}
@@ -192,14 +192,14 @@ func (s *Settings) merge(raw map[string]any, path string) []Problem {
 	}
 	t, ok := srv.(map[string]any)
 	if !ok {
-		bad("server", i18n.Dictionary.ConfigErrTable)
+		bad("server", dict.Dict.ConfigErrTable)
 		return probs
 	}
 	if v, ok := t["idle_stop_days"]; ok {
 		if n, ok := integer(v); !ok {
-			bad("server.idle_stop_days", i18n.Dictionary.ConfigErrInt)
+			bad("server.idle_stop_days", dict.Dict.ConfigErrInt)
 		} else if n < 0 {
-			bad("server.idle_stop_days", i18n.Dictionary.ConfigErrNonNegative)
+			bad("server.idle_stop_days", dict.Dict.ConfigErrNonNegative)
 		} else {
 			s.IdleStopDays = int(n)
 		}
@@ -207,20 +207,20 @@ func (s *Settings) merge(raw map[string]any, path string) []Problem {
 	if v, ok := t["start_dir"]; ok {
 		str, ok := v.(string)
 		if !ok {
-			bad("server.start_dir", i18n.Dictionary.ConfigErrString)
+			bad("server.start_dir", dict.Dict.ConfigErrString)
 		} else if dir, ok := ExpandHome(str); !ok {
-			bad("server.start_dir", i18n.Dictionary.ConfigErrAbsPath)
+			bad("server.start_dir", dict.Dict.ConfigErrAbsPath)
 		} else if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
-			bad("server.start_dir", with(i18n.Dictionary.ConfigErrNotDir, dir))
+			bad("server.start_dir", with(dict.Dict.ConfigErrNotDir, dir))
 		} else {
 			s.StartDir = dir
 		}
 	}
 	if v, ok := t["shell"]; ok {
 		if str, ok := v.(string); !ok {
-			bad("server.shell", i18n.Dictionary.ConfigErrString)
+			bad("server.shell", dict.Dict.ConfigErrString)
 		} else if sh, err := ShellPath(str); errors.Is(err, ErrShellNotAbs) {
-			bad("server.shell", i18n.Dictionary.ConfigErrAbsPath)
+			bad("server.shell", dict.Dict.ConfigErrAbsPath)
 		} else {
 			// A file that is missing or cannot be run is not a mistake of
 			// the file: `kisui serve` must still start (it warns and runs
@@ -230,9 +230,9 @@ func (s *Settings) merge(raw map[string]any, path string) []Problem {
 	}
 	if v, ok := t["pane_reach"]; ok {
 		if str, ok := v.(string); !ok {
-			bad("server.pane_reach", i18n.Dictionary.ConfigErrString)
+			bad("server.pane_reach", dict.Dict.ConfigErrString)
 		} else if str != PaneReachOwn && str != PaneReachAll {
-			bad("server.pane_reach", with(i18n.Dictionary.ConfigErrOneOf, PaneReachOwn+", "+PaneReachAll))
+			bad("server.pane_reach", with(dict.Dict.ConfigErrOneOf, PaneReachOwn+", "+PaneReachAll))
 		} else {
 			s.PaneReach = str
 		}
@@ -241,7 +241,7 @@ func (s *Settings) merge(raw map[string]any, path string) []Problem {
 }
 
 // Why ShellPath says that a shell cannot be used. The words are for a
-// developer: a message of the settings has its own sentence (core/i18n).
+// developer: a message of the settings has its own sentence (dict).
 var (
 	ErrShellNotAbs  = errors.New("not an absolute path")
 	ErrShellNotExec = errors.New("not a file that can be run")
@@ -307,7 +307,7 @@ func readTOML(path string) (raw map[string]any, probs []Problem, found bool) {
 		}
 		return nil, []Problem{{
 			File:   path,
-			Reason: with(i18n.Dictionary.ConfigErrRead, err.Error()),
+			Reason: with(dict.Dict.ConfigErrRead, err.Error()),
 			Line:   0,
 			Key:    "",
 		}}, false
@@ -315,14 +315,14 @@ func readTOML(path string) (raw map[string]any, probs []Problem, found bool) {
 	if _, err := toml.Decode(string(data), &raw); err != nil {
 		p := Problem{
 			File:   path,
-			Reason: with(i18n.Dictionary.ConfigErrSyntax, err.Error()),
+			Reason: with(dict.Dict.ConfigErrSyntax, err.Error()),
 			Line:   0,
 			Key:    "",
 		}
 		if pe, ok := errors.AsType[toml.ParseError](err); ok {
 			p.Line = pe.Position.Line
 			if pe.Message != "" {
-				p.Reason = with(i18n.Dictionary.ConfigErrSyntax, pe.Message)
+				p.Reason = with(dict.Dict.ConfigErrSyntax, pe.Message)
 			}
 		}
 		return nil, []Problem{p}, false

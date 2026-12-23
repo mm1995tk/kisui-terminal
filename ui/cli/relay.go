@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/mm1995tk/kisui-terminal/core/i18n"
 	"github.com/mm1995tk/kisui-terminal/core/relay"
+	"github.com/mm1995tk/kisui-terminal/dict"
 )
 
 // runRelay is "kisui relay": on a remote machine, it relays TCP connections to
@@ -15,7 +15,7 @@ import (
 // the process exit code.
 func runRelay(args []string) int {
 	if len(args) != 0 {
-		fmt.Fprintln(os.Stderr, i18n.Current().RelayUsage())
+		fmt.Fprintln(os.Stderr, dict.Current().RelayUsage())
 		return 2
 	}
 	if err := relay.Run(relay.Options{In: os.Stdin, Out: os.Stdout, DialTimeout: 0}); err != nil {
