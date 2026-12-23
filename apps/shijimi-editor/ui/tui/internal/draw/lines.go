@@ -169,8 +169,7 @@ func modeStyleOf(st core.Style) lipgloss.Style {
 }
 
 // Cmdline draws the ":" / "/" line of width w. input is the text field as
-// the widget draws it (its scrolling and cursor), which stays until the
-// widget is replaced by our own type (P4).
+// the widget draws it (its scrolling and cursor).
 func Cmdline(c core.InputLine, input string, w int) string {
 	return theme.StPanel.Render(i18n.Text(c.Prefix)) + theme.FitStyled(input, w-1, theme.StPanel)
 }

@@ -13,8 +13,7 @@ import (
 // turns the messages Update gets (tea.KeyPressMsg, tea.PasteMsg, tea.MouseMsg,
 // tea.KeyReleaseMsg, tea.KeyboardEnhancementsMsg) into a core.Key, a core.Paste or
 // a mouse.Event, or the KeyReleased and ReleasesReported notices. It also turns a core.Key back into a tea.Msg for
-// the bubbles widget that still takes one (the review composer's textarea; P10h
-// removes it).
+// the bubbles widget that still takes one (the review composer's textarea).
 
 // Named keys. Their values are bubbletea's, so a Key from the TUI needs no
 // translation; inputtea_test.go checks they match.

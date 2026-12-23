@@ -21,10 +21,6 @@ import (
 // answers with Effects. Nothing here depends on bubbletea, so a front end that
 // is not a terminal can feed the same Events.
 //
-// The timers (P6), the language servers (P7a), the control socket (P7d) and
-// the IDE connection (P7e), the project search (P7b) and the agent (P7c) go
-// through this (docs/design/gui-protocol.md).
-//
 //sumtype:decl
 type Event interface{ isEvent() }
 
