@@ -5,6 +5,7 @@ import (
 	"go/parser"
 	"go/token"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -23,9 +24,12 @@ const module = "github.com/mm1995tk/shijimi-editor/"
 //
 // feature and port may import base, and neither the other nor one another.
 
-// testHelpers hand tests what they need of core/internal, or stand in for the
-// outside.
-var testHelpers = []string{"core/coretest", "core/internal/port/lsp/lsptest", "core/internal/port/prhost/glabfake"}
+// isTestHelper reports whether pkg is only for tests: core/coretest, which
+// hands the tests of ui what they need of core/internal, or a fake that stands
+// in for the outside. The name of the package says it.
+func isTestHelper(pkg string) bool {
+	return strings.HasSuffix(pkg, "test") || strings.HasSuffix(pkg, "fake")
+}
 
 // importsOf lists, for each package that patterns name, the packages of this
 // module it imports, both without the module's path. tests adds what its tests
@@ -51,6 +55,9 @@ func importsOf(t *testing.T, tests bool, patterns ...string) map[string][]string
 			}
 		}
 	}
+	if len(m) == 0 {
+		t.Fatalf("go list %v: no packages", patterns)
+	}
 	return m
 }
 
@@ -68,25 +75,46 @@ func layerOf(pkg string) (layer, name string) {
 }
 
 // Every package under core/internal is in a layer and imports only what its
-// layer may.
+// layer may, in its tests too. The tests of port may also use the fakes there.
+// What lies under a package of a layer is a fake of it, so that nothing else
+// passes for a part of that package.
 func TestLayersOfCore(t *testing.T) {
 	for pkg, imports := range importsOf(t, true, "./...") {
 		layer, name := layerOf(pkg)
 		switch layer {
 		case "feature", "port", "base":
 		case "":
-			continue
+			continue // TestOnlyCoreImportsPort
 		default:
 			t.Errorf("%s is in no layer: put it under core/internal/feature, port or base", pkg)
 			continue
 		}
+		if pkg != "core/internal/"+layer+"/"+name && !isTestHelper(pkg) {
+			t.Errorf("%s lies under another package and its name does not say it is for tests (...test, ...fake)", pkg)
+		}
 		for _, imp := range imports {
 			impLayer, impName := layerOf(imp)
 			same := impLayer == layer && impName == name
-			if same || impLayer == "base" || slices.Contains(testHelpers, imp) {
+			fake := layer == "port" && impLayer == "port" && isTestHelper(imp)
+			if same || impLayer == "base" || fake {
 				continue
 			}
 			t.Errorf("%s imports %s: a package of %s imports only packages of base", pkg, imp, layer)
+		}
+	}
+}
+
+// Outside port itself only core imports the connections to the outside, and
+// only tests of core use their fakes (TestOnlyTestsImportTestHelpers).
+func TestOnlyCoreImportsPort(t *testing.T) {
+	for pkg, imports := range importsOf(t, true, "../...") {
+		if layer, _ := layerOf(pkg); pkg == "core" || layer == "port" {
+			continue
+		}
+		for _, imp := range imports {
+			if layer, _ := layerOf(imp); layer == "port" {
+				t.Errorf("%s imports %s: only core connects the parts to the outside", pkg, imp)
+			}
 		}
 	}
 }
@@ -160,7 +188,7 @@ func TestUIsImportOnlyCore(t *testing.T) {
 func TestOnlyTestsImportTestHelpers(t *testing.T) {
 	for pkg, imports := range importsOf(t, false, "../...") {
 		for _, imp := range imports {
-			if slices.Contains(testHelpers, imp) {
+			if isTestHelper(imp) {
 				t.Errorf("%s imports %s outside its tests", pkg, imp)
 			}
 		}
@@ -168,8 +196,9 @@ func TestOnlyTestsImportTestHelpers(t *testing.T) {
 }
 
 // core/api_*.go is the table of contents of what ui and cmd may use of the
-// parts: aliases of types, constants, and functions that only pass their
-// arguments on. What does more goes to another file of core.
+// parts, one file for each package: aliases of types, constants, and functions
+// that only pass their arguments on. What does more goes to another file of
+// core.
 func TestAPIFilesOnlyName(t *testing.T) {
 	files, err := filepath.Glob("api_*.go")
 	if err != nil || len(files) == 0 {
@@ -181,17 +210,32 @@ func TestAPIFilesOnlyName(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		parts := partsOf(f)
+		if part := strings.TrimSuffix(strings.TrimPrefix(name, "api_"), ".go"); !slices.Contains(parts, part) {
+			t.Errorf("%s imports no package %s of core/internal: the file is named after the package it gives names to", name, part)
+		}
 		for _, d := range f.Decls {
-			if !onlyNames(d) {
+			if !onlyNames(d, parts) {
 				t.Errorf("%s: only aliases, constants and functions that pass their arguments on go in api_*.go", fset.Position(d.Pos()))
 			}
 		}
 	}
 }
 
-// onlyNames reports whether d gives a name to something of another package and
-// does nothing else.
-func onlyNames(d ast.Decl) bool {
+// partsOf is the names of the packages under core/internal that f imports.
+func partsOf(f *ast.File) []string {
+	var out []string
+	for _, imp := range f.Imports {
+		if p := strings.Trim(imp.Path.Value, `"`); strings.HasPrefix(p, module+"core/internal/") {
+			out = append(out, path.Base(p))
+		}
+	}
+	return out
+}
+
+// onlyNames reports whether d gives a name to something of another package,
+// one of parts if it is a function, and does nothing else.
+func onlyNames(d ast.Decl, parts []string) bool {
 	switch d := d.(type) {
 	case *ast.GenDecl:
 		return d.Tok != token.VAR && !slices.ContainsFunc(d.Specs, func(s ast.Spec) bool {
@@ -210,8 +254,12 @@ func onlyNames(d ast.Decl) bool {
 		if !ok {
 			return false
 		}
-		_, ok = call.Fun.(*ast.SelectorExpr)
-		return ok && slices.EqualFunc(paramNames(d.Type), call.Args, func(p string, a ast.Expr) bool {
+		sel, ok := call.Fun.(*ast.SelectorExpr)
+		if !ok {
+			return false
+		}
+		from, ok := sel.X.(*ast.Ident)
+		return ok && slices.Contains(parts, from.Name) && slices.EqualFunc(paramNames(d.Type), call.Args, func(p string, a ast.Expr) bool {
 			id, ok := a.(*ast.Ident)
 			return ok && id.Name == p
 		})
