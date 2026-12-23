@@ -12,7 +12,6 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/coretest"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/draw"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/mouse"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/theme"
@@ -132,10 +131,7 @@ func TestPreviewScrollBarImages(t *testing.T) {
 			a := mustNew(dir, path)
 			tb := a.core.CurText()
 			tb.Md.Mode = mode
-			a.core.SyncPreview()
-			for path, job := range a.core.Previews.Images {
-				a.core.HandleMDImageDone(core.MdImageDoneMsg{Path: path, Stamp: job.Stamp, Img: coretest.LoadImage(path)})
-			}
+			loadImages(a, a.core.SyncPreview())
 			for _, width := range []int{100, 76, 120} {
 				a.Update(tea.WindowSizeMsg{Width: width, Height: 30})
 				a.fit()
@@ -221,7 +217,7 @@ func TestPreviewScrollBarGraphemeAtRightEdge(t *testing.T) {
 
 func TestPreviewScrollBarPadsTruncatedGrapheme(t *testing.T) {
 	a := previewApp(t, t.TempDir(), "")
-	previewInfo := core.PreviewInfo{Top: 0, Rows: 0, Lines: []core.Line{coretest.MdRow(coretest.PlainSpan("x❤️"))}, Images: nil}
+	previewInfo := core.PreviewInfo{Top: 0, Rows: 0, Lines: []core.Line{textRow("x❤️")}, Images: nil}
 	p := core.Pane{
 		Lines:   nil,
 		Preview: &previewInfo,

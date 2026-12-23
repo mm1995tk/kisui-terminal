@@ -16,6 +16,20 @@ import (
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/draw"
 )
 
+// diagramOf is the diagram that effs (SyncPreview's) wait to draw.
+func diagramOf(t *testing.T, effs []core.Effect) core.MermaidStartMsg {
+	t.Helper()
+	for _, e := range effs {
+		if wait, ok := e.(core.StartTimer); ok {
+			if d, ok := wait.Fire.(core.MermaidStartMsg); ok {
+				return d
+			}
+		}
+	}
+	t.Fatalf("expected a scheduled render, got %#v", effs)
+	panic("unreachable")
+}
+
 func TestMermaidRenderWithExternalCommand(t *testing.T) {
 	cache := t.TempDir()
 	t.Setenv("XDG_CACHE_HOME", cache)
@@ -30,7 +44,7 @@ func TestMermaidRenderWithExternalCommand(t *testing.T) {
 	b.Path = "x.md"
 	config2 := core.Config{
 		Editor: core.ConfigEditor{
-			MermaidCommand: "cp " + coretest.ShellQuote(src) + " {out}",
+			MermaidCommand: "cp '" + src + "' {out}",
 			AutoSave:       false,
 			AutoSaveDelay:  0,
 			WatchFiles:     false,
@@ -52,15 +66,12 @@ func TestMermaidRenderWithExternalCommand(t *testing.T) {
 	a := appWithTabs(t, cfg, core.NewTab(b))
 	a.core.Tabs[0].Md.Mode = core.PreviewSplit
 
-	if cmd := a.core.SyncPreview(); cmd == nil {
-		t.Fatal("expected a scheduled render")
-	}
-	code := coretest.MermaidBlocks(b.Text())[0]
-	key := coretest.MermaidKey(a.core.Cfg.Editor.MermaidCommand, code)
+	start := diagramOf(t, a.core.SyncPreview())
+	code := start.Code
 	if got := a.testMedia(a.core.MermaidLines(code, 30), 30); !strings.Contains(ansi.Strip(strings.Join(got, "\n")), "描画中") {
 		t.Fatalf("pending placeholder expected: %q", got)
 	}
-	msg := cmdOf(a, a.core.HandleMermaidStart(core.MermaidStartMsg{Key: key, Code: code}))()
+	msg := cmdOf(a, a.core.HandleMermaidStart(start))()
 	done, ok := msg.(core.MermaidDoneMsg)
 	if !ok || done.Err != nil {
 		t.Fatalf("msg = %#v", msg)
@@ -108,23 +119,19 @@ func TestMermaidJobRestoredAfterTabSwitch(t *testing.T) {
 	a := appWithTabs(t, &config2, core.NewTab(a1), core.NewTab(b1))
 	a.core.Tabs[0].Md.Mode = core.PreviewSplit
 
-	if a.core.SyncPreview() == nil {
-		t.Fatal("expected a scheduled render")
-	}
-	code := coretest.MermaidBlocks(a1.Text())[0]
-	key := coretest.MermaidKey(a.core.Cfg.Editor.MermaidCommand, code)
+	start := diagramOf(t, a.core.SyncPreview())
 	a.core.Active = 1 // switch away before the timer fires
-	if cmd := a.core.HandleMermaidStart(core.MermaidStartMsg{Key: key, Code: code}); cmd != nil {
+	if cmd := a.core.HandleMermaidStart(start); cmd != nil {
 		t.Fatal("job for a hidden tab must not start")
 	}
-	if _, ok := a.core.Previews.Mermaid[key]; ok {
+	if _, ok := a.core.Previews.Mermaid[start.Key]; ok {
 		t.Fatal("job should have been dropped")
 	}
 	a.core.Active = 0 // back, without editing
 	if a.core.SyncPreview() == nil {
 		t.Fatal("job must be re-registered after returning to the tab")
 	}
-	if _, ok := a.core.Previews.Mermaid[key]; !ok {
+	if _, ok := a.core.Previews.Mermaid[start.Key]; !ok {
 		t.Fatal("job missing after return")
 	}
 }
@@ -355,9 +362,7 @@ func TestMarkdownImageInPreview(t *testing.T) {
 	if len(a.core.Previews.Images) != 2 {
 		t.Fatalf("only local images should load: %v", a.core.Previews.Images)
 	}
-	for path := range a.core.Previews.Images {
-		a.core.HandleMDImageDone(core.MdImageDoneMsg{Path: path, Stamp: a.core.Previews.Images[path].Stamp, Img: coretest.LoadImage(path)})
-	}
+	loadImages(a, cmd)
 	lines := a.previewLines(a.core.Tabs[0], w, 40)
 	for _, l := range lines {
 		if ansi.StringWidth(l) != w {
@@ -407,12 +412,18 @@ func TestMarkdownImageReloadedWhenFileChanges(t *testing.T) {
 	}
 	a := appWithTabs(t, &config2, core.NewTab(b))
 	a.core.Tabs[0].Md.Mode = core.PreviewSplit
+	// read reads the image, for the preview to take
+	read := func() core.MdImageDoneMsg {
+		t.Helper()
+		effs := a.core.SyncPreview()
+		if len(effs) != 1 {
+			t.Fatalf("expected the image to load, got %#v", effs)
+		}
+		return effs[0].(core.Run).Run().(core.MdImageDoneMsg)
+	}
 	load := func() {
 		t.Helper()
-		if a.core.SyncPreview() == nil {
-			t.Fatal("expected the image to load")
-		}
-		a.core.HandleMDImageDone(core.MdImageDoneMsg{Path: path, Stamp: a.core.Previews.Images[path].Stamp, Img: coretest.LoadImage(path)})
+		a.core.HandleMDImageDone(read())
 	}
 
 	// written in the document before the file exists
@@ -431,16 +442,18 @@ func TestMarkdownImageReloadedWhenFileChanges(t *testing.T) {
 	writePNG(t, path, 40, 400)
 	os.Chtimes(path, time.Now().Add(time.Second), time.Now().Add(time.Second))
 	old := job.Stamp
-	a.core.SyncPreview()
+	fresh := read()
 	if job.Stamp == old || job.Img == nil {
 		t.Fatal("the old image should stay shown while the new one loads")
 	}
 	// a result read before the last change is dropped
-	a.core.HandleMDImageDone(core.MdImageDoneMsg{Path: path, Stamp: old, Img: coretest.LoadImage(path)})
+	stale := fresh
+	stale.Stamp = old
+	a.core.HandleMDImageDone(stale)
 	if job.Img.RowsFor(30) != first {
 		t.Fatal("stale result must be ignored")
 	}
-	a.core.HandleMDImageDone(core.MdImageDoneMsg{Path: path, Stamp: job.Stamp, Img: coretest.LoadImage(path)})
+	a.core.HandleMDImageDone(fresh)
 	if job.Img.RowsFor(30) == first {
 		t.Fatal("image should have been read again")
 	}
@@ -491,7 +504,7 @@ func TestRenderMarkdownWidth(t *testing.T) {
 		lines := testMd(mdSample, w, core.MdOpts{Mermaid: func(code string, w int) *core.MdMedia {
 			called = strings.Contains(code, "A-->B")
 			media := core.MdMedia{
-				Lines: []core.Line{coretest.MdRow(coretest.PlainSpan(strings.Repeat("x", w)))},
+				Lines: []core.Line{textRow(strings.Repeat("x", w))},
 				Image: nil,
 				Copy:  nil,
 				Tight: false,
@@ -563,7 +576,9 @@ func TestMarkdownTableWrapsLongCells(t *testing.T) {
 
 func TestLongFenceNotClosedByShorter(t *testing.T) {
 	src := "````md\n```mermaid\ngraph TD\n```\n````\n\nafter text\n"
-	if got := coretest.MermaidBlocks(src); len(got) != 0 {
+	b := core.NewBuffer()
+	b.Insert(src)
+	if got := core.NewTab(b).Md.Diagrams(b); len(got) != 0 {
 		t.Fatalf("example inside a longer fence must not be drawn: %q", got)
 	}
 	plain := ansi.Strip(strings.Join(testMd(src, 40, core.MdOpts{
@@ -655,7 +670,7 @@ func TestCodeBlockWrapsLongLines(t *testing.T) {
 			if !ok || conts[i] != (i > 1) {
 				t.Fatalf("%q w=%d: row %d exact %v cont %v", tc.line, tc.w, i, ok, conts[i])
 			}
-			got.WriteString(coretest.CutCols(ansi.Strip(l), x[0], x[1]))
+			got.WriteString(ansi.Cut(ansi.Strip(l), x[0], x[1]))
 		}
 		if want := strings.ReplaceAll(tc.line, "\t", "    "); got.String() != want {
 			t.Fatalf("w=%d: rows join to\n%q\nwant\n%q", tc.w, got.String(), want)

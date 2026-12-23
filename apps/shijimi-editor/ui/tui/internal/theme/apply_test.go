@@ -4,21 +4,22 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/coretest"
 )
 
 func TestApplyThemeChangesColors(t *testing.T) {
 	defer Apply(core.DefaultTheme())
-	Apply(coretest.DarkPlus())
+	Apply(core.DefaultTheme())
 	dark := CEditorBg
-	Apply(coretest.LightPlus())
-	if CEditorBg == dark || CEditorBg != coretest.LightPlus().EditorBg {
+	light := *core.DefaultTheme()
+	light.EditorBg, light.DiagError = "#ffffff", "#e51400"
+	Apply(&light)
+	if CEditorBg == dark || CEditorBg != light.EditorBg {
 		t.Fatalf("CEditorBg = %s", CEditorBg)
 	}
-	if core.DiagColor(1) != coretest.LightPlus().DiagError {
+	if core.DiagColor(1) != light.DiagError {
 		t.Fatal("diagnostic colors not themed")
 	}
-	if coretest.ChromaStyle().Name != "light-plus" {
-		t.Fatal("syntax style not themed")
+	if core.CurTheme() != &light { // the token colors follow the theme that is active in core
+		t.Fatal("the theme is not active in core")
 	}
 }

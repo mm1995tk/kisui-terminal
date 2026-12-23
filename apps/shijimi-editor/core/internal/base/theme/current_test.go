@@ -19,6 +19,9 @@ func TestActivate(t *testing.T) {
 		if Current() != th || Gen() == was {
 			t.Fatalf("%s: current %s, gen %d after %d", th.Name, Current().Name, Gen(), was)
 		}
+		if got := Chroma().Name; got != th.Name {
+			t.Errorf("%s: the token colors are those of %q", th.Name, got)
+		}
 		if got := Chroma().Get(chroma.LiteralString).Colour.String(); got != th.Syntax.String {
 			t.Errorf("%s: token color of a string = %q, want %q", th.Name, got, th.Syntax.String)
 		}

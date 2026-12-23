@@ -1,18 +1,16 @@
 package tui
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 	"image"
-	"image/png"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/coretest"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/draw"
 )
 
@@ -63,13 +61,12 @@ func TestImageViewSendsOncePerSize(t *testing.T) {
 	}
 }
 
-func TestImageViewFromData(t *testing.T) {
-	var buf bytes.Buffer
-	if err := png.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 4, 4))); err != nil {
-		t.Fatal(err)
-	}
-	v := coretest.ImageFromData("page.png", buf.Bytes())
-	if v.Err != nil || v.Format != "png" || v.Name() != "page.png" {
+func TestImageViewOfAFile(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "page.png")
+	writePNG(t, path, 4, 4)
+	v := mustNew(dir, path).core.Cur().Image()
+	if v == nil || v.Err != nil || v.Format != "png" || v.Name() != "page.png" {
 		t.Fatalf("view = %+v", v)
 	}
 	if got := len(draw.ImagePane(core.Pane{
@@ -126,15 +123,15 @@ func TestBuildImagePane(t *testing.T) {
 	v := &imageView
 	a := appWithTabs(t, nil, core.NewImageTab(v))
 	p := a.core.BuildImagePane(a.core.Tabs[0], 30, 12)
-	want := core.PaneImage{Blob: coretest.BlobFile + "/x/a.png", Width: 400, Height: 300, Format: "png", Size: 2048}
-	if p.Kind != core.KindImage || p.Title.Text != "a.png" || p.Image == nil || *p.Image != want || tr(p.Caption) != "PNG  400×300  2.0 KB" {
+	if p.Image == nil || a.core.BlobImage(p.Image.Blob) != v {
+		t.Fatalf("the Blob does not name the image: %+v", p.Image)
+	}
+	want := core.PaneImage{Blob: p.Image.Blob, Width: 400, Height: 300, Format: "png", Size: 2048}
+	if p.Kind != core.KindImage || p.Title.Text != "a.png" || *p.Image != want || tr(p.Caption) != "PNG  400×300  2.0 KB" {
 		t.Fatalf("pane = %+v", p)
 	}
 	if p.Viewport.Cols != 30 || p.Viewport.Rows != 12 {
 		t.Fatalf("viewport = %+v", p.Viewport)
-	}
-	if a.core.BlobImage(p.Image.Blob) != v {
-		t.Fatal("the Blob does not name the image")
 	}
 	if _, err := json.Marshal(p); err != nil {
 		t.Fatal(err)

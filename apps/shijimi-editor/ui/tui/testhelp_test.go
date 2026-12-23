@@ -253,6 +253,23 @@ func writePNG(t *testing.T, path string, w, h int) {
 	f.Close()
 }
 
+// loadImages reads the images that effs ask for (SyncPreview) and hands them to
+// the preview.
+func loadImages(a *App, effs []core.Effect) {
+	for _, e := range effs {
+		if r, ok := e.(core.Run); ok {
+			a.core.HandleEvent(r.Run())
+		}
+	}
+}
+
+// textRow is a row of a preview that says text in the plain style.
+func textRow(text string) core.Line {
+	return core.Line{No: 0, Spans: []core.Span{{
+		Text: text, Style: "", Bg: "", Bold: false, Italic: false, Underline: false, Strike: false, Link: "",
+	}}}
+}
+
 func paneTab(src string) *core.Tab {
 	b := core.NewBuffer()
 	b.Lines = nil

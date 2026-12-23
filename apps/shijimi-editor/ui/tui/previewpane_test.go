@@ -10,7 +10,6 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/coretest"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/mouse"
 )
 
@@ -134,26 +133,23 @@ func TestPreviewPaneImages(t *testing.T) {
 	dir := t.TempDir()
 	writePNG(t, filepath.Join(dir, "a.png"), 40, 400)
 	a := previewApp(t, dir, "![図](a.png)\n\n> ![引用](a.png)\n\n![無い](missing.png)\n")
-	load := func() {
-		a.core.SyncPreview()
-		for path, job := range a.core.Previews.Images {
-			a.core.HandleMDImageDone(core.MdImageDoneMsg{Path: path, Stamp: job.Stamp, Img: coretest.LoadImage(path)})
-		}
-	}
 	p := a.core.BuildPreviewPane(a.core.Tabs[0], 30, 100)
 	if len(p.Preview.Images) != 0 {
 		t.Fatalf("an image that is not loaded is text: %+v", p.Preview.Images)
 	}
-	load()
+	loadImages(a, a.core.SyncPreview())
 	p = a.core.BuildPreviewPane(a.core.Tabs[0], 30, 100)
 	ims := p.Preview.Images
 	if len(ims) != 2 {
 		t.Fatalf("images = %+v", ims)
 	}
-	want := coretest.BlobFile + filepath.Join(dir, "a.png")
+	want := filepath.Join(dir, "a.png")
 	for i, im := range ims {
-		if im.Image.Blob != want || im.Image.Width != 40 || im.Image.Height != 400 || im.Rows < 3 {
-			t.Fatalf("image %d = %+v, want %s, 40x400", i, im, want)
+		if v := a.core.Previews.Image(im.Image.Blob); v == nil || v.Path != want {
+			t.Fatalf("the Blob %q of image %d names %+v, want %s", im.Image.Blob, i, v, want)
+		}
+		if im.Image.Width != 40 || im.Image.Height != 400 || im.Rows < 3 {
+			t.Fatalf("image %d = %+v, want 40x400", i, im)
 		}
 		for r := im.Row; r < im.Row+im.Rows && r < len(p.Preview.Lines); r++ {
 			if len(p.Preview.Lines[r].Spans) > 1 {
@@ -166,9 +162,6 @@ func TestPreviewPaneImages(t *testing.T) {
 	}
 	if p.Preview.Lines[ims[1].Row].Spans[0].Style != core.StyleMdQuote {
 		t.Fatalf("quote bar missing: %+v", p.Preview.Lines[ims[1].Row])
-	}
-	if a.core.Previews.Image(want) == nil {
-		t.Fatal("the Blob does not name the image")
 	}
 
 	// only the images in view are in the pane

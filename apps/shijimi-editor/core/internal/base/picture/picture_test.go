@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"encoding/binary"
 	"hash/crc32"
+	"image"
+	"image/png"
 	"testing"
 )
 
@@ -18,6 +20,17 @@ func TestFit(t *testing.T) {
 	pw, ph, cols, rows = Fit(32, 16, 50, 40)
 	if pw != 32 || ph != 16 || cols != 4 || rows != 1 {
 		t.Errorf("small: %d×%d px on %d×%d cells", pw, ph, cols, rows)
+	}
+}
+
+func TestFromData(t *testing.T) {
+	var b bytes.Buffer
+	if err := png.Encode(&b, image.NewRGBA(image.Rect(0, 0, 4, 4))); err != nil {
+		t.Fatal(err)
+	}
+	v := FromData("page.png", b.Bytes())
+	if v.Err != nil || v.Format != "png" || v.Name() != "page.png" || v.Img.Bounds().Dx() != 4 {
+		t.Errorf("view = %+v", v)
 	}
 }
 
