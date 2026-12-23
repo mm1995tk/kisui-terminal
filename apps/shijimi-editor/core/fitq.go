@@ -38,11 +38,11 @@ func (a *Core) FitCursor(t *Tab, editW, editH int) {
 	}
 	t.Buf.ScrollRow = Clamp(t.Buf.ScrollRow, 0, a.maxScrollRow(t, editH))
 	row, h, ok := a.cursorRowShown(t, editH)
-	a.noteFit = noteFit{tab: t, marks: a.marks.Gen(), shown: ok && row >= 0 && row < h}
+	a.noteFit = noteFit{tab: t, marks: a.Agent.Marks.Gen(), shown: ok && row >= 0 && row < h}
 }
 
 // noteFit is the cursor of the text tab as the last frame showed it: whether
-// it was in view, and the marks (Core.markGen) the note rows were placed by.
+// it was in view, and the marks (Marks.Gen) the note rows were placed by.
 type noteFit struct {
 	tab   *Tab
 	marks int
@@ -54,7 +54,7 @@ type noteFit struct {
 // at the bottom. Only a cursor the last frame showed is kept: a view the
 // person scrolled away from the cursor stays where it is.
 func (a *Core) keepCursorThroughNotes(t *Tab, editH int) {
-	if f := a.noteFit; f.tab != t || f.marks == a.marks.Gen() || !f.shown {
+	if f := a.noteFit; f.tab != t || f.marks == a.Agent.Marks.Gen() || !f.shown {
 		return
 	}
 	b := t.Buf

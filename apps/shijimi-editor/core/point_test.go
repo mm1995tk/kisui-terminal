@@ -89,10 +89,10 @@ func TestPointOpensTheFileAndLightsTheLines(t *testing.T) {
 	if fmt.Sprint(lit) != "[49 50 51]" {
 		t.Errorf("lit lines = %v", lit)
 	}
-	if s, e, ok := a.Point.Bubble(tb); !ok || s != 49 || e != 51 {
+	if s, e, ok := a.PointBubble(tb); !ok || s != 49 || e != 51 {
 		t.Errorf("bubble = %d %d %v", s, e, ok)
 	}
-	ov := a.Point.Overlay(40, 5)
+	ov := a.Agent.Point.Overlay(40, 5)
 	if ov.Kind != popup.OverlayPoint || ov.Title.Key != "point.title" || ov.Hint.Key != "point.hint" || len(ov.Lines) != 1 || ov.Lines[0].Spans[0].Text != "the words" {
 		t.Errorf("overlay = %+v", ov)
 	}
@@ -103,10 +103,10 @@ func TestPointOpensTheFileAndLightsTheLines(t *testing.T) {
 		t.Fatalf("no fade timer in %v", effs)
 	}
 	a.Update(fade)
-	if _, _, ok := a.Point.lit(tb); ok {
+	if _, _, ok := a.pointLit(tb); ok {
 		t.Error("still lit after the fade")
 	}
-	if _, _, ok := a.Point.Bubble(tb); !ok {
+	if _, _, ok := a.PointBubble(tb); !ok {
 		t.Error("the bubble went with the light")
 	}
 
@@ -119,7 +119,7 @@ func TestPointOpensTheFileAndLightsTheLines(t *testing.T) {
 		Mod:         0,
 		Repeat:      false,
 	})
-	if a.Point.Cur() == nil {
+	if a.Agent.Point.Cur() == nil {
 		t.Fatal("a key for the terminal closed the bubble")
 	}
 	a.Focus = FocusEditor
@@ -132,8 +132,8 @@ func TestPointOpensTheFileAndLightsTheLines(t *testing.T) {
 		Mod:         0,
 		Repeat:      false,
 	})
-	if a.Point.Cur() != nil || a.Helix.Mode != ModeInsert {
-		t.Errorf("Esc: point=%v mode=%v", a.Point.Cur(), a.Helix.Mode)
+	if a.Agent.Point.Cur() != nil || a.Helix.Mode != ModeInsert {
+		t.Errorf("Esc: point=%v mode=%v", a.Agent.Point.Cur(), a.Helix.Mode)
 	}
 }
 
@@ -155,19 +155,19 @@ func TestPointKeyClosesTheBubbleAndGoesOn(t *testing.T) {
 		Mod:         0,
 		Repeat:      false,
 	})
-	if a.Point.Cur() == nil || a.Point.Cur().Bubble || a.CurText().Buf.Cur.Row != 3 {
-		t.Errorf("j: point=%+v row=%d", a.Point.Cur(), a.CurText().Buf.Cur.Row)
+	if a.Agent.Point.Cur() == nil || a.Agent.Point.Cur().Bubble || a.CurText().Buf.Cur.Row != 3 {
+		t.Errorf("j: point=%+v row=%d", a.Agent.Point.Cur(), a.CurText().Buf.Cur.Row)
 	}
 	// Without text there is no bubble, and the light alone goes with the fade.
 	_, effs := pointCall(a, f, "5", "")
-	if _, _, ok := a.Point.Bubble(a.CurText()); ok {
+	if _, _, ok := a.PointBubble(a.CurText()); ok {
 		t.Error("a bubble without text")
 	}
 	fade, _ := fadeTimer(effs)
 	// The fade of an older pointing does not end a newer one.
 	pointCall(a, f, "6", "")
 	a.Update(fade)
-	if _, _, ok := a.Point.lit(a.CurText()); !ok {
+	if _, _, ok := a.pointLit(a.CurText()); !ok {
 		t.Error("an old fade put out the new light")
 	}
 }
@@ -190,8 +190,8 @@ func TestPointRefusesWhatIsNotThere(t *testing.T) {
 			t.Errorf("%s %s: %+v, want %q", c.path, c.lines, r, c.want)
 		}
 	}
-	if len(a.Tabs) != 0 || a.Point.Cur() != nil {
-		t.Errorf("a refused pointing changed things: tabs=%d point=%v", len(a.Tabs), a.Point.Cur())
+	if len(a.Tabs) != 0 || a.Agent.Point.Cur() != nil {
+		t.Errorf("a refused pointing changed things: tabs=%d point=%v", len(a.Tabs), a.Agent.Point.Cur())
 	}
 }
 
@@ -385,7 +385,7 @@ func TestPointThroughASymbolicLink(t *testing.T) {
 	if len(a.Tabs) != 1 || tb.Buf.Cur.Row != 4 {
 		t.Errorf("tabs=%d row=%d", len(a.Tabs), tb.Buf.Cur.Row)
 	}
-	if _, _, ok := a.Point.Bubble(tb); !ok {
+	if _, _, ok := a.PointBubble(tb); !ok {
 		t.Error("no bubble on the tab of the link")
 	}
 }

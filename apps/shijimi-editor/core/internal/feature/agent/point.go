@@ -76,6 +76,22 @@ func ParseLineRange(s string) (start, end int, ok bool) {
 	return first - 1, last - 1, true
 }
 
+// PointerTo is the Pointer to the lines start to end of the file at path, with
+// no words.
+func PointerTo(path string, start, end int) Pointer {
+	return Pointer{
+		Path:   path,
+		Start:  start,
+		End:    end,
+		Text:   "",
+		Title:  msg.Msg{Key: "", Args: nil},
+		Hint:   msg.Msg{Key: "", Args: nil},
+		Lit:    false,
+		Bubble: false,
+		Bare:   false,
+	}
+}
+
 // PointerOf is the Pointer of a place as the control socket gives it (shj
 // point, a stop of shj tour): an absolute path, lines as "35" or "35-37" and
 // the words of the bubble. The answer is the reason when they are not written
@@ -83,42 +99,14 @@ func ParseLineRange(s string) (start, end int, ok bool) {
 func PointerOf(path, lines, text string) (Pointer, msg.Msg) {
 	start, end, ok := ParseLineRange(lines)
 	if !ok {
-		return Pointer{
-			Path:   "",
-			Start:  0,
-			End:    0,
-			Text:   "",
-			Title:  msg.Msg{Key: "", Args: nil},
-			Hint:   msg.Msg{Key: "", Args: nil},
-			Lit:    false,
-			Bubble: false,
-			Bare:   false,
-		}, msg.T("ctl.point.badline", lines)
+		return PointerTo("", 0, 0), msg.T("ctl.point.badline", lines)
 	}
 	if !filepath.IsAbs(path) {
-		return Pointer{
-			Path:   "",
-			Start:  0,
-			End:    0,
-			Text:   "",
-			Title:  msg.Msg{Key: "", Args: nil},
-			Hint:   msg.Msg{Key: "", Args: nil},
-			Lit:    false,
-			Bubble: false,
-			Bare:   false,
-		}, msg.T("ctl.cantopen").Add(path)
+		return PointerTo("", 0, 0), msg.T("ctl.cantopen").Add(path)
 	}
-	return Pointer{
-		Path:   path,
-		Start:  start,
-		End:    end,
-		Text:   strings.TrimSpace(text),
-		Title:  msg.Msg{Key: "", Args: nil},
-		Hint:   msg.Msg{Key: "", Args: nil},
-		Lit:    false,
-		Bubble: false,
-		Bare:   false,
-	}, msg.Msg{Key: "", Args: nil}
+	p := PointerTo(path, start, end)
+	p.Text = strings.TrimSpace(text)
+	return p, msg.Msg{Key: "", Args: nil}
 }
 
 // Show makes p the pointing shown, its lines lit and its bubble open when it
@@ -134,12 +122,9 @@ func (pg *Pointing) Show(p Pointer) int {
 // Cur is the pointing shown, or nil.
 func (pg *Pointing) Cur() *Pointer { return pg.cur }
 
-// Seq is the count of the pointing shown last.
-func (pg *Pointing) Seq() int { return pg.seq }
-
-// Drop ends the pointing seq, its light and its bubble, when it is still the
+// drop ends the pointing seq, its light and its bubble, when it is still the
 // one shown.
-func (pg *Pointing) Drop(seq int) {
+func (pg *Pointing) drop(seq int) {
 	if pg.cur != nil && pg.seq == seq {
 		pg.cur = nil
 	}

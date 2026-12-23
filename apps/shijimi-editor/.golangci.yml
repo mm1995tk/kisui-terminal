@@ -9,7 +9,7 @@ linters:
   enable:
     # enum（iota の定数）の switch が、全部の値を case に持つか。default があっても足りない値は止める。
     - exhaustive
-    # //sumtype:decl を付けた閉じたインターフェース（core の Event・Effect、core/internal/base/keys の Event、core/internal/feature/search の Outcome）の型 switch が、全部の型を case に持つか。
+    # //sumtype:decl を付けた閉じたインターフェース（core の Event・Effect、core/internal/base/keys の Event、core/internal/feature の各パッケージの Outcome）の型 switch が、全部の型を case に持つか。
     - gochecksumtype
     # このモジュールの構造体（名前の無い構造体を含む）のリテラルが、書けるフィールドを全部書いているか。
     # ゼロ値でも書く（書き忘れと区別するため）。

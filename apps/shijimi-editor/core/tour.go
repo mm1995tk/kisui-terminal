@@ -11,8 +11,7 @@ import (
 // with n and p. Each stop is shown as a pointing (point.go) whose lines stay
 // lit until the next stop, with the heading "Tour 2/5" and the keys on the
 // bubble, and the status line says "TOUR 2/5" while the tour lasts, also
-// when the bubble is closed. The tour itself is agent's (core/internal/feature/agent);
-// here are its handler and its keys.
+// when the bubble is closed.
 
 // ctlTour handles "tour" of the control socket: shj tour <file.json>. Every
 // stop is checked (pointTarget) before anything changes; a stop that cannot be
@@ -22,7 +21,7 @@ func (a *Core) ctlTour(r ctl.Request) (CtlAnswer, []Effect) {
 	if len(r.Stops) == 0 {
 		return CtlAnswer{Error: msg.T("ctl.tour.empty"), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
 	}
-	stops := make([]Pointer, 0, len(r.Stops))
+	stops := make([]agent.Pointer, 0, len(r.Stops))
 	for i, s := range r.Stops {
 		bad := func(m msg.Msg) (CtlAnswer, []Effect) {
 			return CtlAnswer{Error: msg.Cat(msg.T("ctl.tour.stop", i+1), m), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
@@ -36,72 +35,36 @@ func (a *Core) ctlTour(r ctl.Request) (CtlAnswer, []Effect) {
 		}
 		stops = append(stops, p)
 	}
-	prev := a.Tour
-	a.Tour = agent.NewTour(stops)
-	if m, effs := a.tourShow(0); !m.IsZero() {
-		a.Tour = prev
-		return CtlAnswer{Error: msg.Cat(msg.T("ctl.tour.stop", 1), m), OK: false, Message: msg.Msg{Key: "", Args: nil}}, effs
+	tour := agent.NewTour(stops)
+	if m, _ := a.pointAt(tour.First().Pointer, 0); !m.IsZero() {
+		return CtlAnswer{Error: msg.Cat(msg.T("ctl.tour.stop", 1), m), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
 	}
+	a.Agent.Begin(tour)
 	return CtlAnswer{OK: true, Error: msg.Msg{Key: "", Args: nil}, Message: msg.Msg{Key: "", Args: nil}}, nil
 }
 
-// tourShow shows stop i of the tour as a pointing that stays lit. The answer
-// is the reason when it cannot be shown (since the tour began, the file went
-// away, lost the lines or cannot be read); the tour then stays at the stop it
-// was at.
-func (a *Core) tourShow(i int) (msg.Msg, []Effect) {
-	if m, effs := a.pointAt(a.Tour.Stop(i), 0); !m.IsZero() {
-		return m, effs
-	}
-	a.Tour.Shown(i, a.Point.Seq())
-	return msg.Msg{Key: "", Args: nil}, nil
-}
-
-// tourStep moves the tour d stops (1 = next, -1 = previous). Past the last
-// stop the tour ends.
-func (a *Core) tourStep(d int) []Effect {
-	i := a.Tour.At + d
-	if i >= len(a.Tour.Stops) {
-		a.endTour()
-		return nil
-	}
-	if i < 0 {
-		return nil
-	}
-	if m, effs := a.tourShow(i); !m.IsZero() {
-		a.Status.Fail(msg.ErrOf(m))
-		return effs
-	}
-	return nil
-}
-
-// endTour ends the tour, with the light and the bubble of its stop when that
-// is still the pointing shown. n and p are the editor's again.
-func (a *Core) endTour() {
-	if a.Tour == nil {
-		return
-	}
-	a.Point.Drop(a.Tour.Seq())
-	a.Tour = nil
-}
+// tourStep moves the tour d stops (1 = next, -1 = previous). A stop that cannot
+// be shown (since the tour began, the file went away, lost the lines or cannot
+// be read) leaves it at the stop it was at.
+func (a *Core) tourStep(d int) []Effect { return a.agentDid(a.Agent.StepTour(d)) }
 
 // tourHasKeys reports whether the tour takes n, p, q and ? now: a tour is
 // shown and the editor has the keys in Normal mode, with no key sequence
 // begun and the find bar closed.
 func (a *Core) tourHasKeys() bool {
-	return a.Tour != nil && a.Focus == FocusEditor && a.CurText() != nil &&
+	return a.Agent.Tour != nil && a.Focus == FocusEditor && a.CurText() != nil &&
 		a.Helix.Mode == ModeNormal && a.Helix.Pending == "" && a.Helix.count == 0 && !a.Find.Open
 }
 
 // TourStatus is what the status line shows of the tour ("TOUR 2/5"), or
 // nothing when there is no tour.
 func (a *Core) TourStatus() msg.Msg {
-	return a.Tour.Status()
+	return a.Agent.Tour.Status()
 }
 
 // tourTable is the table of the tour, while it has the keys (tourHasKeys).
 func tourTable() areaTable {
-	last := func(a *Core) bool { return a.Tour.Last() }
+	last := func(a *Core) bool { return a.Agent.Tour.Last() }
 	return areaTable{title: "areakey.tour.title", rows: []keyNode{
 		{
 			key:   "n",
@@ -119,7 +82,7 @@ func tourTable() areaTable {
 			key:   "n",
 			label: "areakey.tour.end",
 			ok:    last,
-			run:   func(a *Core) []Effect { a.endTour(); return nil },
+			run:   func(a *Core) []Effect { a.Agent.EndTour(); return nil },
 			also:  nil,
 			when:  0,
 			cmd:   "",
@@ -130,7 +93,7 @@ func tourTable() areaTable {
 		{
 			key:   "p",
 			label: "areakey.tour.prev",
-			ok:    func(a *Core) bool { return a.Tour.At > 0 },
+			ok:    func(a *Core) bool { return a.Agent.Tour.At > 0 },
 			run:   func(a *Core) []Effect { return a.tourStep(-1) },
 			also:  nil,
 			when:  0,
@@ -142,7 +105,7 @@ func tourTable() areaTable {
 		{
 			key:   "q",
 			label: "areakey.tour.end",
-			run:   func(a *Core) []Effect { a.endTour(); return nil },
+			run:   func(a *Core) []Effect { a.Agent.EndTour(); return nil },
 			also:  nil,
 			when:  0,
 			ok:    nil,

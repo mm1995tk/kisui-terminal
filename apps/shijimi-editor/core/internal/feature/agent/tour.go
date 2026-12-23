@@ -13,7 +13,7 @@ import "github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 type Tour struct {
 	Stops []Pointer // the places, as the agent sent them (path, lines and text)
 	At    int       // the stop shown now, 0-based
-	seq   int       // Pointing.Seq of the pointing that shows the stop; another pointing has come since when it differs
+	seq   int       // the count of the pointing that shows the stop; another pointing has come since when it differs
 }
 
 // NewTour is the tour of stops, at its first stop.
@@ -32,11 +32,45 @@ func (tr *Tour) Stop(i int) Pointer {
 	return p
 }
 
-// Shown records that stop i is shown as the pointing seq.
-func (tr *Tour) Shown(i, seq int) { tr.At, tr.seq = i, seq }
+// First is the first stop of the tour, to show before it begins.
+func (tr *Tour) First() Visit { return tr.visit(0) }
 
-// Seq is the count of the pointing that shows the stop (Pointing.Seq).
-func (tr *Tour) Seq() int { return tr.seq }
+func (tr *Tour) visit(i int) Visit { return Visit{At: i, Pointer: tr.Stop(i)} }
+
+// Begin makes tr the tour that is shown, in place of the one that was, once
+// its first stop is shown.
+func (s *State) Begin(tr *Tour) {
+	s.Tour = tr
+	s.Visited(tr.First())
+}
+
+// Visited records that the stop v of the tour is shown, as the pointing shown
+// last.
+func (s *State) Visited(v Visit) { s.Tour.At, s.Tour.seq = v.At, s.Point.seq }
+
+// StepTour moves the tour d stops (1 = next, -1 = previous). Past the last
+// stop the tour ends.
+func (s *State) StepTour(d int) []Outcome {
+	i := s.Tour.At + d
+	if i >= len(s.Tour.Stops) {
+		s.EndTour()
+		return nil
+	}
+	if i < 0 {
+		return nil
+	}
+	return []Outcome{s.Tour.visit(i)}
+}
+
+// EndTour ends the tour, with the light and the bubble of its stop when that
+// is still the pointing shown.
+func (s *State) EndTour() {
+	if s.Tour == nil {
+		return
+	}
+	s.Point.drop(s.Tour.seq)
+	s.Tour = nil
+}
 
 // Last reports whether the tour is at its last stop.
 func (tr *Tour) Last() bool { return tr.At == len(tr.Stops)-1 }

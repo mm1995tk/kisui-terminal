@@ -105,8 +105,8 @@ func TestMarkRefusesWhatIsNotThere(t *testing.T) {
 	if r := markCall(t, a, "nope", "", "", ""); r.OK {
 		t.Errorf("unknown op: %+v", r)
 	}
-	if len(a.markList().List()) != 0 {
-		t.Errorf("marks = %v", a.markList().List())
+	if len(a.marks().List()) != 0 {
+		t.Errorf("marks = %v", a.marks().List())
 	}
 }
 
@@ -126,7 +126,7 @@ func TestMarksAreKeptForTheFolder(t *testing.T) {
 		t.Error("something was written in the folder")
 	}
 	b, _ := newTestCore(t, a.Root, "", 100, 30)
-	if got := b.markList().List(); len(got) != 1 || got[0].Path != fa || got[0].Line != 2 || got[0].Note != "kept" || got[0].Text != "line 3" {
+	if got := b.marks().List(); len(got) != 1 || got[0].Path != fa || got[0].Line != 2 || got[0].Note != "kept" || got[0].Text != "line 3" {
 		t.Errorf("read back = %+v", got)
 	}
 	markCall(t, b, "clear", "", "", "")
@@ -140,7 +140,7 @@ func TestMarksAreKeptForTheFolder(t *testing.T) {
 func TestMarksOfTwoEditorsOfOneFolder(t *testing.T) {
 	a, fa, fb := tourApp(t)
 	b, _ := newTestCore(t, a.Root, "", 100, 30)
-	b.markList() // read before a puts any mark
+	b.marks() // read before a puts any mark
 	markCall(t, a, "add", fa, "3", "from a")
 	markCall(t, b, "add", fb, "4", "from b")
 	if r := markCall(t, b, "list", "", "", ""); r.Message != "a.txt:3: from a\nb.txt:4: from b" {
@@ -163,7 +163,7 @@ func TestMarksOfTwoEditorsOfOneFolder(t *testing.T) {
 func TestMarkOnTheLineOfAnotherEditorsMark(t *testing.T) {
 	a, fa, _ := tourApp(t)
 	b, _ := newTestCore(t, a.Root, "", 100, 30)
-	b.markList() // read before a puts any mark
+	b.marks() // read before a puts any mark
 	markCall(t, a, "add", fa, "3", "from a")
 	markCall(t, b, "add", fa, "3", "from b")
 	file, _ := agent.MarksFile(a.build().Config, a.Root)
@@ -177,7 +177,7 @@ func TestMarkOnTheLineOfAnotherEditorsMark(t *testing.T) {
 func TestMarkClearOfMarksOfAnotherEditor(t *testing.T) {
 	a, fa, _ := tourApp(t)
 	b, _ := newTestCore(t, a.Root, "", 100, 30)
-	b.markList() // read before a puts any mark
+	b.marks() // read before a puts any mark
 	markCall(t, a, "add", fa, "3", "from a")
 	markCall(t, b, "clear", "", "", "")
 	file, _ := agent.MarksFile(a.build().Config, a.Root)
@@ -192,7 +192,7 @@ func TestMarkMovedByAnotherEditorIsRemoved(t *testing.T) {
 	a, fa, _ := tourApp(t)
 	markCall(t, a, "add", fa, "3", "look")
 	b, _ := newTestCore(t, a.Root, "", 100, 30)
-	b.markList() // read before a moves it
+	b.marks() // read before a moves it
 	file, _ := agent.MarksFile(a.build().Config, a.Root)
 	a.OpenFile(fa)
 	ta := a.CurText()
@@ -209,7 +209,7 @@ func TestMarkMovedByAnotherEditorIsRemoved(t *testing.T) {
 	if got := agent.ReadMarksFile(file); len(got) != 0 {
 		t.Errorf("file after b removed it = %v", got)
 	}
-	if got := b.markList().List(); len(got) != 0 {
+	if got := b.marks().List(); len(got) != 0 {
 		t.Errorf("b = %v", got)
 	}
 }
@@ -261,7 +261,7 @@ func TestMarkWriteThatFailedIsWrittenNext(t *testing.T) {
 	if got := notes(agent.ReadMarksFile(file)); got != "first,second,third" {
 		t.Errorf("file = %s", got)
 	}
-	if got := notes(a.markList().List()); got != "first,second,third" {
+	if got := notes(a.marks().List()); got != "first,second,third" {
 		t.Errorf("editor = %s", got)
 	}
 }
@@ -298,8 +298,8 @@ func TestMarkWriteEndsOutOfOrder(t *testing.T) {
 	}, Reply: ch}))
 	a.Update(second)
 	a.Update(first)
-	if n := len(a.markList().List()); n != 2 {
-		t.Errorf("marks = %v", a.markList().List())
+	if n := len(a.marks().List()); n != 2 {
+		t.Errorf("marks = %v", a.marks().List())
 	}
 }
 
@@ -327,8 +327,8 @@ func TestMarkWritesKeepTheirOrder(t *testing.T) {
 	runMarkWrites(t, a, clear) // the later one runs first and writes both
 	runMarkWrites(t, a, add)
 	file, _ := agent.MarksFile(a.build().Config, a.Root)
-	if _, err := os.Stat(file); !os.IsNotExist(err) || len(a.markList().List()) != 0 {
-		t.Errorf("the mark came back: %v %v", err, a.markList().List())
+	if _, err := os.Stat(file); !os.IsNotExist(err) || len(a.marks().List()) != 0 {
+		t.Errorf("the mark came back: %v %v", err, a.marks().List())
 	}
 }
 
@@ -401,7 +401,7 @@ func TestMarkRowsOfThePlainEditor(t *testing.T) {
 	}
 	effs := a.saveTab(tb)
 	runMarkWrites(t, a, effs)
-	if m := a.markList().List()[0]; m.Line != 3 {
+	if m := a.marks().List()[0]; m.Line != 3 {
 		t.Errorf("saved line = %d", m.Line)
 	}
 }

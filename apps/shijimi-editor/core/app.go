@@ -83,11 +83,9 @@ type Core struct {
 	snip    *snippetSession
 	Hover   HoverPopup // the hover popup of the language server (hoversec.go, lspui)
 	Ctx     *CtxPreview
-	Point   Pointing    // the lines an agent points at (point.go)
+	Agent   agent.State // what agents show: the lines pointed at, the tour and the marks (agent.go)
 	copied  titleCopied // the copy icon of the title row showing a copy (titlecopy.go)
-	marks   agent.Marks // the marks of agents (mark.go)
 	noteFit noteFit     // the cursor as the last frame showed it, to keep it in view when note rows come or go (FitCursor)
-	Tour    *Tour       // the tour being shown (tour.go); nil = none
 
 	IDE IDELink // the Claude Code IDE integration (idecall.go, ideproposal.go)
 
@@ -122,7 +120,7 @@ func New(p Port, dir, file string, b Build) (*Core, error) {
 	if err != nil {
 		return nil, err
 	}
-	a.markList() // the marks of agents kept for the folder (mark.go)
+	a.marks() // the marks of agents kept for the folder (mark.go)
 	if out, err := extcmd.Run(abs, nil, "git", "rev-parse", "--abbrev-ref", "HEAD"); err == nil {
 		a.Branch = strings.TrimSpace(string(out))
 	}
@@ -321,16 +319,18 @@ func build(sh *Shared, p Port, root string, single bool) (*Core, error) {
 			searchBackward: false,
 			dot:            dotRepeat{last: nil, rec: nil, replaying: false},
 		},
-		Comp:    nil,
-		Sig:     SigHelp{popup: nil, seq: 0},
-		snip:    nil,
-		Hover:   HoverPopup{HoverPopup: lspui.NewHoverPopup()},
-		Ctx:     nil,
-		Point:   Pointing{Pointing: agent.Pointing{}},
+		Comp:  nil,
+		Sig:   SigHelp{popup: nil, seq: 0},
+		snip:  nil,
+		Hover: HoverPopup{HoverPopup: lspui.NewHoverPopup()},
+		Ctx:   nil,
+		Agent: agent.State{
+			Point: agent.Pointing{},
+			Tour:  nil,
+			Marks: agent.Marks{},
+		},
 		copied:  titleCopied{path: "", seq: 0},
-		marks:   agent.Marks{},
 		noteFit: noteFit{tab: nil, marks: 0, shown: false},
-		Tour:    nil,
 		IDE: IDELink{
 			server: nil,
 			props:  proposal.Queue[chan<- ide.Reply]{},
@@ -957,7 +957,7 @@ func (a *Core) Quit() []Effect {
 
 // exit says the program may end (the Port's Exit).
 func (a *Core) exit() []Effect {
-	a.marks.Flush() // a write of the marks file that has not run yet would be lost
+	a.Agent.Marks.Flush() // a write of the marks file that has not run yet would be lost
 	a.port.Exit()
 	return nil
 }
@@ -1298,11 +1298,11 @@ func (a *Core) HandleKey(in keys.Key) []Effect {
 			return cmd
 		}
 	}
-	if p := a.Point.Cur(); p != nil && p.Bubble && a.Focus != FocusTerminal {
+	if p := a.Agent.Point.Cur(); p != nil && p.Bubble && a.Focus != FocusTerminal {
 		// The bubble of a pointing closes at a key that does not go to the
 		// terminal (where the person may be talking to the agent): Esc only
 		// closes it, any other key closes it and goes on.
-		a.Point.CloseBubble()
+		a.Agent.Point.CloseBubble()
 		if key == "esc" {
 			return nil
 		}
@@ -1796,7 +1796,7 @@ func (a *Core) refreshCompletion() []Effect {
 // whether its pane has the focus.
 func (a *Core) EditorOpts(t *Tab, focused bool) EditorOpts {
 	var point *[2]int
-	if s, e, ok := a.Point.lit(t); ok {
+	if s, e, ok := a.pointLit(t); ok {
 		point = &[2]int{s, e}
 	}
 	query := ""

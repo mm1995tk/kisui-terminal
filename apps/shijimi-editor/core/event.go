@@ -237,7 +237,7 @@ func (a *Core) HandleEvent(ev Event) []Effect {
 	case SearchTick:
 		return a.searched(a.Search.Settled(ev.typed))
 	case PointFade:
-		a.Point.Faded(ev.seq)
+		a.Agent.Point.Faded(ev.seq)
 		return nil
 	case TitleCopiedFade:
 		a.copied.faded(ev)
@@ -246,8 +246,7 @@ func (a *Core) HandleEvent(ev Event) []Effect {
 		a.Hover.copiedFaded(ev)
 		return nil
 	case MarksSaved:
-		a.marksSaved(ev)
-		return nil
+		return a.agentDid(a.marks().Saved(ev.MarksWrite))
 	case SearchDone:
 		a.Search.Take(ev.found)
 		return nil

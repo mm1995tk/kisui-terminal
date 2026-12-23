@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -43,27 +44,24 @@ type LineMark struct {
 
 // Marks is the marks of agents and the count of their changes.
 type Marks struct {
-	state *MarkState // nil until first needed
+	state *markState // nil until first needed (Read)
 	gen   int        // bumped on every change of the marks; a diff view built before it is out of date
 }
 
-// MarkState is the marks of the folder the editor has open.
-type MarkState struct {
-	root string     // the folder they belong to (Core.Root when they were read)
+// markState is the marks of the folder the editor has open.
+type markState struct {
+	root string     // the folder they belong to
 	file string     // where they are kept; "" = nowhere (no state directory)
 	list []LineMark // sorted by path, then line
 	gen  int        // the write of the file (markOps.gen) the list is up to
 }
 
-// List is the marks, sorted by path, then line.
-func (s *MarkState) List() []LineMark { return s.list }
-
-// MarkOp is one change of the marks (a mark added, removed or moved), applied
+// markOp is one change of the marks (a mark added, removed or moved), applied
 // to a list of marks: the editor's own, and the one in the marks file when it
 // is written. Another shj may have the same folder open and have changed the
 // file since this one read it; applying the change, not writing this one's
 // whole list, keeps the other's changes.
-type MarkOp func([]LineMark) []LineMark
+type markOp func([]LineMark) []LineMark
 
 // markOps is the changes of the marks not written to their files yet, by
 // file, in the order they were made. A write that succeeds takes all of a
@@ -75,7 +73,7 @@ type MarkOp func([]LineMark) []LineMark
 // and their ends may come in any order) is known to be out of date.
 var markOps struct {
 	sync.Mutex
-	pending map[string][]MarkOp
+	pending map[string][]markOp
 	gen     map[string]int
 }
 
@@ -116,14 +114,14 @@ type markJSON struct {
 }
 
 // readMarks reads the marks kept for the folder root.
-func readMarks(o config.Options, root string) *MarkState {
-	markState2 := MarkState{
+func readMarks(o config.Options, root string) *markState {
+	state := markState{
 		root: root,
 		file: "",
 		list: nil,
 		gen:  0,
 	}
-	s := &markState2
+	s := &state
 	file, ok := MarksFile(o, root)
 	if !ok {
 		return s
@@ -162,11 +160,11 @@ func ReadMarksFile(file string) []LineMark {
 }
 
 // queueMarkOp keeps op for the next write of file.
-func queueMarkOp(file string, op MarkOp) {
+func queueMarkOp(file string, op markOp) {
 	markOps.Lock()
 	defer markOps.Unlock()
 	if markOps.pending == nil {
-		markOps.pending = map[string][]MarkOp{}
+		markOps.pending = map[string][]markOp{}
 	}
 	markOps.pending[file] = append(markOps.pending[file], op)
 }
@@ -199,7 +197,7 @@ func writeMarks(file, root string) (list []LineMark, gen int, err error) {
 }
 
 // writeMarksLocked is writeMarks with markOps held: it applies ops.
-func writeMarksLocked(file, root string, ops []MarkOp) ([]LineMark, error) {
+func writeMarksLocked(file, root string, ops []markOp) ([]LineMark, error) {
 	if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
 		return nil, err
 	}
@@ -252,35 +250,37 @@ func sortMarks(list []LineMark) {
 // of date.
 func (am *Marks) Gen() int { return am.gen }
 
-// Of is the marks of the folder root, read when they are first needed (and
+// Read reads the marks of the folder root when they are first needed (and
 // again when the folder changed); config gives the options that say where
-// they are kept. Single-file mode (single) has none: it has no folder of its
-// own (its root is the folder of the file), and none of the keys of the
-// marks (Space k).
-func (am *Marks) Of(root string, single bool, config func() config.Options) *MarkState {
-	if single {
+// they are kept. Every other use of the marks comes after it. Single-file mode
+// (single) has none: it has no folder of its own (its root is the folder of the
+// file), and none of the keys of the marks (Space k).
+func (am *Marks) Read(root string, single bool, config func() config.Options) {
+	switch {
+	case single:
 		if am.state == nil {
-			markState2 := MarkState{
+			state := markState{
 				root: root,
 				file: "",
 				list: nil,
 				gen:  0,
 			}
-			am.state = &markState2
+			am.state = &state
 		}
-		return am.state
-	}
-	if am.state == nil || am.state.root != root {
+	case am.state == nil || am.state.root != root:
 		am.state = readMarks(config(), root)
 		am.gen++
 	}
-	return am.state
 }
 
-// Change applies op to the marks s: the views built with the old ones are out
-// of date. The answer is the write of the change to the marks file, to run
-// off the main loop, or nil when they are kept in no file.
-func (am *Marks) Change(s *MarkState, op MarkOp) func() MarksWrite {
+// List is the marks, sorted by path, then line.
+func (am *Marks) List() []LineMark { return am.state.list }
+
+// change applies op to the marks: the views built with the old ones are out of
+// date, and the change is to be written to the marks file, unless they are kept
+// in none.
+func (am *Marks) change(op markOp) []Outcome {
+	s := am.state
 	am.gen++
 	s.list = op(s.list)
 	sortMarks(s.list)
@@ -289,26 +289,31 @@ func (am *Marks) Change(s *MarkState, op MarkOp) func() MarksWrite {
 	}
 	queueMarkOp(s.file, op)
 	file, root := s.file, s.root
-	return func() MarksWrite {
+	return []Outcome{Save{Write: func() MarksWrite {
 		list, gen, err := writeMarks(file, root)
 		return MarksWrite{File: file, Gen: gen, List: list, Err: err}
-	}
+	}}}
 }
 
-// Saved takes into s the marks the file has after a write w that succeeded,
-// which has the changes of other shjs too, unless changes of this one are
-// still to be written (a later write brings them) or a later write has ended
-// already (its marks are newer).
-func (am *Marks) Saved(s *MarkState, w MarksWrite) {
+// Saved takes the marks the file has after the write w, which has the changes
+// of other shjs too, unless changes of this one are still to be written (a
+// later write brings them) or a later write has ended already (its marks are
+// newer). It tells of a write that failed.
+func (am *Marks) Saved(w MarksWrite) []Outcome {
+	if w.Err != nil {
+		return []Outcome{Notice{Msg: msg.T("mark.savefail", w.Err), Bad: true}}
+	}
+	s := am.state
 	if w.File != s.file || w.Gen <= s.gen {
-		return
+		return nil
 	}
 	s.gen = w.Gen
 	if marksPending(s.file) || slices.Equal(w.List, s.list) {
-		return
+		return nil
 	}
 	s.list = w.List
 	am.gen++
+	return nil
 }
 
 // Flush writes the changes of the marks not written yet, now: the editor
@@ -342,12 +347,12 @@ func PlaceMark(m LineMark, lines [][]rune) int {
 	return at
 }
 
-// NotesOn is the marks of list on the file at path with lines: the note of
-// each line that has one (several marks on one line join their notes). nil
-// when it has none.
-func NotesOn(list []LineMark, path string, lines [][]rune) map[int]string {
+// NotesOn is the marks on the file at path with lines: the note of each line
+// that has one (several marks on one line join their notes). nil when it has
+// none.
+func (am *Marks) NotesOn(path string, lines [][]rune) map[int]string {
 	var out map[int]string
-	for _, m := range list {
+	for _, m := range am.List() {
 		if m.Path != path {
 			continue
 		}
@@ -364,27 +369,15 @@ func NotesOn(list []LineMark, path string, lines [][]rune) map[int]string {
 	return out
 }
 
-// Count is how many marks of list the file at path has.
-func Count(list []LineMark, path string) int {
+// Count is how many marks the file at path has.
+func (am *Marks) Count(path string) int {
 	n := 0
-	for _, m := range list {
+	for _, m := range am.List() {
 		if m.Path == path {
 			n++
 		}
 	}
 	return n
-}
-
-// OnLine is the marks of list shown on line row of the file at path with
-// lines.
-func OnLine(list []LineMark, path string, lines [][]rune, row int) []LineMark {
-	var out []LineMark
-	for _, m := range list {
-		if m.Path == path && PlaceMark(m, lines) == row {
-			out = append(out, m)
-		}
-	}
-	return out
 }
 
 // PlacedMark is a mark with the line it is shown on now.
@@ -393,13 +386,13 @@ type PlacedMark struct {
 	At int
 }
 
-// Placed is every mark of list with the line it is shown on now in the lines
-// that linesOf gives for its file, sorted by path and that line. A file whose
-// lines are nil (it cannot be read) keeps the marks' own lines.
-func Placed(list []LineMark, linesOf func(path string) [][]rune) []PlacedMark {
+// Placed is every mark with the line it is shown on now in the lines that
+// linesOf gives for its file, sorted by path and that line. A file whose lines
+// are nil (it cannot be read) keeps the marks' own lines.
+func (am *Marks) Placed(linesOf func(path string) [][]rune) []PlacedMark {
 	var out []PlacedMark
 	lines := map[string][][]rune{}
-	for _, m := range list {
+	for _, m := range am.List() {
 		ls, ok := lines[m.Path]
 		if !ok {
 			ls = linesOf(m.Path)
@@ -417,11 +410,31 @@ func Placed(list []LineMark, linesOf func(path string) [][]rune) []PlacedMark {
 	return out
 }
 
-// Next is the index in ms (not empty, sorted as Placed sorts them) of the
+// ---- what the person does with the marks ----
+
+// Step moves to the next of the marks ms (Marks.Placed; d = 1) or the previous
+// one (d = -1) after line row of the file at path, going on into the next file
+// and round from the last mark to the first.
+func Step(ms []PlacedMark, path string, row, d int) []Outcome {
+	if len(ms) == 0 {
+		return said(msg.T("mark.none"))
+	}
+	return []Outcome{Goto{Mark: ms[next(ms, path, row, d)]}}
+}
+
+// Choose lets the person pick one of the marks ms (Marks.Placed) to move to.
+func Choose(ms []PlacedMark) []Outcome {
+	if len(ms) == 0 {
+		return said(msg.T("mark.none"))
+	}
+	return []Outcome{Pick{Marks: ms}}
+}
+
+// next is the index in ms (not empty, sorted as Marks.Placed sorts them) of the
 // next mark (d = 1) or the previous one (d = -1) after line row of the file
 // at path, going on into the next file and round from the last mark to the
 // first.
-func Next(ms []PlacedMark, path string, row, d int) int {
+func next(ms []PlacedMark, path string, row, d int) int {
 	after := func(m PlacedMark) bool { return m.Path > path || m.Path == path && m.At > row }
 	before := func(m PlacedMark) bool { return m.Path < path || m.Path == path && m.At < row }
 	i := slices.IndexFunc(ms, after)
@@ -442,11 +455,36 @@ func Next(ms []PlacedMark, path string, row, d int) int {
 	return i
 }
 
-// Moved is the marks of list on the file at path whose line moved in lines
-// (the file as it is saved): the ID of each and the line it is on now.
-func Moved(list []LineMark, path string, lines [][]rune) map[string]int {
-	moved := map[string]int{}
-	for _, m := range list {
+// RemoveLine removes the marks shown on line row of the file at path with lines
+// (the person has looked at them).
+func (am *Marks) RemoveLine(path string, lines [][]rune, row int) []Outcome {
+	var gone []LineMark
+	for _, m := range am.List() {
+		if m.Path == path && PlaceMark(m, lines) == row {
+			gone = append(gone, m)
+		}
+	}
+	if len(gone) == 0 {
+		return said(msg.T("mark.noneline"))
+	}
+	return append(said(msg.T("mark.removed")), am.change(removeOp(gone))...)
+}
+
+// RemoveFile removes the marks of the file at path.
+func (am *Marks) RemoveFile(path string) []Outcome {
+	n := am.Count(path)
+	if n == 0 {
+		return said(msg.T("mark.nonefile"))
+	}
+	return append(said(msg.T("mark.cleared", n)), am.change(clearOp(path))...)
+}
+
+// Settle writes down where the marks of the file at path are now, when it is
+// saved with lines: a mark whose line moved keeps its new number, so that it
+// follows the next change from there.
+func (am *Marks) Settle(path string, lines [][]rune) []Outcome {
+	moved := map[string]int{} // the line each mark is on now, by its ID
+	for _, m := range am.List() {
 		if m.Path != path {
 			continue
 		}
@@ -454,12 +492,62 @@ func Moved(list []LineMark, path string, lines [][]rune) map[string]int {
 			moved[m.ID] = l
 		}
 	}
-	return moved
+	if len(moved) == 0 {
+		return nil
+	}
+	return am.change(moveOp(moved))
 }
 
-// MoveOp is the change that puts the marks of moved (Moved) on their new
+// ---- what an agent asks of the marks (shj mark) ----
+
+// MarkOf is the line and the note of a mark as the control socket gives them
+// (shj mark add): one line, 1-based, with words. The answer is the reason when
+// they are not written as they should be; whether the line is there is core's
+// to check.
+func MarkOf(path, line, text string) (p Pointer, note string, why msg.Msg) {
+	n, err := strconv.Atoi(strings.TrimSpace(line))
+	if err != nil || n < 1 {
+		return PointerTo("", 0, 0), "", msg.T("ctl.mark.badline", line)
+	}
+	note = strings.Join(strings.Fields(text), " ") // one line
+	if note == "" {
+		return PointerTo("", 0, 0), "", msg.T("ctl.mark.nonote")
+	}
+	if !filepath.IsAbs(path) {
+		return PointerTo("", 0, 0), "", msg.T("ctl.cantopen").Add(path)
+	}
+	return PointerTo(path, n-1, n-1), note, msg.Msg{Key: "", Args: nil}
+}
+
+// Put puts a mark with note on the line p.Start of lines, the lines of the file
+// as read for it; rel is the file's name as the person reads it. A mark already
+// on the line takes the new note. The answer is the reason when the line is not
+// there: core checked it with a read of its own, and the file may have got
+// shorter since.
+func (am *Marks) Put(p Pointer, rel string, lines [][]rune, note string) (msg.Msg, []Outcome) {
+	if p.Start >= len(lines) {
+		return msg.T("ctl.point.outside", p.Start+1, rel, len(lines)), nil
+	}
+	mk := LineMark{ID: newMarkID(), Path: p.Path, Line: p.Start, Text: string(lines[p.Start]), Note: note}
+	return msg.Msg{Key: "", Args: nil}, am.change(putOp(mk, lines))
+}
+
+// Clear removes the marks of the file at path, or all of them when path is "",
+// and gives how many this shj knew of. The change goes to the marks file even
+// when that is none: another shj may have put some there since this one read it.
+func (am *Marks) Clear(path string) (n int, outs []Outcome) {
+	n = len(am.List())
+	if path != "" {
+		n = am.Count(path)
+	}
+	return n, am.change(clearOp(path))
+}
+
+// ---- the changes ----
+
+// moveOp is the change that puts the marks of moved (by their IDs) on their new
 // lines.
-func MoveOp(moved map[string]int) MarkOp {
+func moveOp(moved map[string]int) markOp {
 	return func(list []LineMark) []LineMark {
 		out := slices.Clone(list)
 		for i, m := range out {
@@ -471,9 +559,9 @@ func MoveOp(moved map[string]int) MarkOp {
 	}
 }
 
-// RemoveOp is the change that removes the marks gone, by their IDs: another
+// removeOp is the change that removes the marks gone, by their IDs: another
 // shj may have moved them since.
-func RemoveOp(gone []LineMark) MarkOp {
+func removeOp(gone []LineMark) markOp {
 	return func(list []LineMark) []LineMark {
 		return slices.DeleteFunc(slices.Clone(list), func(m LineMark) bool {
 			return slices.ContainsFunc(gone, func(g LineMark) bool { return g.ID == m.ID })
@@ -481,19 +569,19 @@ func RemoveOp(gone []LineMark) MarkOp {
 	}
 }
 
-// ClearOp is the change that removes the marks of the file at path, or all of
+// clearOp is the change that removes the marks of the file at path, or all of
 // them when path is "".
-func ClearOp(path string) MarkOp {
+func clearOp(path string) markOp {
 	return func(list []LineMark) []LineMark {
 		return slices.DeleteFunc(slices.Clone(list), func(m LineMark) bool { return path == "" || m.Path == path })
 	}
 }
 
-// PutOp is the change that puts mk, a mark made from lines: the marks on its
+// putOp is the change that puts mk, a mark made from lines: the marks on its
 // line, whose note it takes, are found in the list the change is applied to,
 // since the one in the file has the marks that another shj put there since
 // this one read it.
-func PutOp(mk LineMark, lines [][]rune) MarkOp {
+func putOp(mk LineMark, lines [][]rune) markOp {
 	// The change is applied again when the file is written, later: it keeps a
 	// copy of the lines, since those of an open buffer change as it is edited.
 	lines = slices.Clone(lines)
@@ -513,21 +601,4 @@ func newMarkID() string {
 	var b [8]byte
 	_, _ = rand.Read(b[:]) // crypto/rand.Read does not fail
 	return hex.EncodeToString(b[:])
-}
-
-// NewMark is the mark with note on the line p.Start of lines, the lines of
-// the file as read for it; rel is the file's name as the person reads it.
-// core checked the line with a read of its own, and the file may have got
-// shorter since.
-func NewMark(p Pointer, rel string, lines [][]rune, note string) (LineMark, msg.Msg) {
-	if p.Start >= len(lines) {
-		return LineMark{
-			ID:   "",
-			Path: "",
-			Line: 0,
-			Text: "",
-			Note: "",
-		}, msg.T("ctl.point.outside", p.Start+1, rel, len(lines))
-	}
-	return LineMark{ID: newMarkID(), Path: p.Path, Line: p.Start, Text: string(lines[p.Start]), Note: note}, msg.Msg{Key: "", Args: nil}
 }

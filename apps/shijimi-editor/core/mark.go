@@ -3,12 +3,10 @@ package core
 import (
 	"fmt"
 	"path/filepath"
-	"strconv"
 	"strings"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/cells"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/config"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/ctl"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/hang"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
@@ -17,42 +15,6 @@ import (
 
 // mark.go is the marks of an agent (shj mark, #699): "look at this later",
 // left on a line with a few words, which stay until the person removes them.
-// The marks, the file they are kept in and where a mark is shown when its
-// file changed are agent's (core/internal/feature/agent); here are the handlers, the
-// keys and what needs the tabs.
-
-// MarksSaved is the end of a write of the marks file (agent.MarksWrite).
-type MarksSaved struct{ agent.MarksWrite }
-
-func (MarksSaved) isEvent() {}
-
-// markList is the marks of the folder open now (agent.Marks.Of).
-func (a *Core) markList() *agent.MarkState {
-	return a.marks.Of(a.Root, a.single, func() config.Options { return a.build().Config })
-}
-
-// changeMarks applies op to the marks: the views built with the old ones are
-// out of date, and the change is written to the marks file (off the main
-// loop).
-func (a *Core) changeMarks(op agent.MarkOp) []Effect {
-	write := a.marks.Change(a.markList(), op)
-	if write == nil {
-		return nil
-	}
-	return async(func() Event { return MarksSaved{MarksWrite: write()} })
-}
-
-// marksSaved takes the marks the file has after a write, which has the changes
-// of other shjs too, unless changes of this one are still to be written (a
-// later write brings them) or a later write has ended already (its marks are
-// newer); it reports a write that failed.
-func (a *Core) marksSaved(m MarksSaved) {
-	if m.Err != nil {
-		a.Status.Fail(msg.ErrOf(msg.T("mark.savefail", m.Err)))
-		return
-	}
-	a.marks.Saved(a.markList(), m.MarksWrite)
-}
 
 // marksOn is the marks of the file of t as t shows it: the note of each line
 // that has one (several marks on one line join their notes). nil when it has
@@ -61,7 +23,7 @@ func (a *Core) marksOn(t *Tab) map[int]string {
 	if t == nil || t.Kind() != TabText || t.Buf.Path == "" || t.leftOf != nil { // the base of a diff has no marks
 		return nil
 	}
-	return agent.NotesOn(a.markList().List(), t.Buf.Path, t.Buf.Lines)
+	return a.marks().NotesOn(t.Buf.Path, t.Buf.Lines)
 }
 
 // HasNoteRow reports whether the editor shows a note row under line of t (in
@@ -73,14 +35,14 @@ func (a *Core) HasNoteRow(t *Tab, line int) bool {
 
 // MarkCount is how many marks the file at path (absolute) has.
 func (a *Core) MarkCount(path string) int {
-	return agent.Count(a.markList().List(), path)
+	return a.marks().Count(path)
 }
 
 // placedMarks is every mark with the line it is shown on now (in the open
 // tab of its file, or in the file on disk), sorted by path and that line. A
 // file that cannot be read keeps the marks' own lines.
 func (a *Core) placedMarks() []agent.PlacedMark {
-	return agent.Placed(a.markList().List(), func(path string) [][]rune {
+	return a.marks().Placed(func(path string) [][]rune {
 		ls, _ := a.shownLines(path)
 		return ls
 	})
@@ -93,11 +55,7 @@ func (a *Core) settleMarks(t *Tab) []Effect {
 	if t == nil || t.Kind() != TabText {
 		return nil
 	}
-	moved := agent.Moved(a.markList().List(), t.Buf.Path, t.Buf.Lines)
-	if len(moved) == 0 {
-		return nil
-	}
-	return a.changeMarks(agent.MoveOp(moved))
+	return a.agentDid(a.marks().Settle(t.Buf.Path, t.Buf.Lines))
 }
 
 // markAtCursor is the note of the mark on the cursor's line of the current
@@ -143,13 +101,7 @@ func (a *Core) gotoMark(d int) []Effect {
 	if t := a.CurText(); t != nil {
 		path, row = t.Buf.Path, t.Buf.Cur.Row
 	}
-	ms := a.placedMarks()
-	if len(ms) == 0 {
-		a.Status.Info("mark.none")
-		return nil
-	}
-	i := agent.Next(ms, path, row, d)
-	return a.showMark(ms[i])
+	return a.agentDid(agent.Step(a.placedMarks(), path, row, d))
 }
 
 // showMark opens the file of m and puts the cursor on its line, as a
@@ -157,17 +109,7 @@ func (a *Core) gotoMark(d int) []Effect {
 // the editor: the person moved to the mark (Space k n from the file tree, a
 // pick from the list), unlike a pointing of an agent.
 func (a *Core) showMark(m agent.PlacedMark) []Effect {
-	p, e := a.pointTarget(Pointer{
-		Path:   m.Path,
-		Start:  m.At,
-		End:    m.At,
-		Text:   "",
-		Title:  msg.Msg{Key: "", Args: nil},
-		Hint:   msg.Msg{Key: "", Args: nil},
-		Lit:    false,
-		Bubble: false,
-		Bare:   false,
-	})
+	p, e := a.pointTarget(agent.PointerTo(m.Path, m.At, m.At))
 	if !e.IsZero() {
 		a.Status.Fail(msg.ErrOf(e))
 		return nil
@@ -184,43 +126,31 @@ func (a *Core) showMark(m agent.PlacedMark) []Effect {
 // removeMarkAtCursor removes the marks on the cursor's line (Space k d: the
 // person has looked at it).
 func (a *Core) removeMarkAtCursor() []Effect {
-	t := a.markTab()
-	if t == nil {
-		a.Status.Info("mark.noneline")
-		return nil
-	}
-	gone := agent.OnLine(a.markList().List(), t.Buf.Path, t.Buf.Lines, t.Buf.Cur.Row)
-	if len(gone) == 0 {
-		a.Status.Info("mark.noneline")
-		return nil
-	}
-	a.Status.Info("mark.removed")
-	return a.changeMarks(agent.RemoveOp(gone))
+	path, lines, row := a.markCursor()
+	return a.agentDid(a.marks().RemoveLine(path, lines, row))
 }
 
 // removeFileMarks removes the marks of the file of the current tab (Space k D).
 func (a *Core) removeFileMarks() []Effect {
+	path, _, _ := a.markCursor()
+	return a.agentDid(a.marks().RemoveFile(path))
+}
+
+// markCursor is the file whose lines can have marks (markTab) that is shown,
+// with its lines and the cursor's; "" when there is none.
+func (a *Core) markCursor() (path string, lines [][]rune, row int) {
 	t := a.markTab()
 	if t == nil {
-		a.Status.Info("mark.nonefile")
-		return nil
+		return "", nil, 0
 	}
-	n := a.MarkCount(t.Buf.Path)
-	if n == 0 {
-		a.Status.Info("mark.nonefile")
-		return nil
-	}
-	a.Status.Info("mark.cleared", n)
-	return a.changeMarks(agent.ClearOp(t.Buf.Path))
+	return t.Buf.Path, t.Buf.Lines, t.Buf.Cur.Row
 }
 
 // markPicker lists the marks (Space k l); picking one moves to it.
-func (a *Core) markPicker() []Effect {
-	ms := a.placedMarks()
-	if len(ms) == 0 {
-		a.Status.Info("mark.none")
-		return nil
-	}
+func (a *Core) markPicker() []Effect { return a.agentDid(agent.Choose(a.placedMarks())) }
+
+// pickMark opens the palette on ms.
+func (a *Core) pickMark(ms []agent.PlacedMark) []Effect {
 	items := make([]PaletteItem, len(ms))
 	for i, m := range ms {
 		items[i] = PaletteItem{
@@ -259,17 +189,12 @@ func (a *Core) ctlMark(r ctl.Request) (CtlAnswer, []Effect) {
 				path = t.Path() // the name the marks were put by when it is open through a symbolic link
 			}
 		}
-		n := len(a.markList().List())
-		if path != "" {
-			n = a.MarkCount(path)
-		}
-		// The change goes to the marks file even when this shj knows of none:
-		// another shj may have put some there since this one read it.
+		n, outs := a.marks().Clear(path)
 		message := msg.Msg{Key: "", Args: nil}
 		if n > 0 {
 			message = msg.T("mark.cleared", n)
 		}
-		return CtlAnswer{OK: true, Error: msg.Msg{Key: "", Args: nil}, Message: message}, a.changeMarks(agent.ClearOp(path))
+		return CtlAnswer{OK: true, Error: msg.Msg{Key: "", Args: nil}, Message: message}, a.agentDid(outs)
 	}
 	return CtlAnswer{Error: msg.T("ctl.unknowncmd").Add("mark " + r.Op), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
 }
@@ -278,40 +203,25 @@ func (a *Core) ctlMark(r ctl.Request) (CtlAnswer, []Effect) {
 // there, and the note must have words. A mark already on the line takes the
 // new note.
 func (a *Core) ctlMarkAdd(r ctl.Request) (CtlAnswer, []Effect) {
-	n, err := strconv.Atoi(strings.TrimSpace(r.Line))
-	if err != nil || n < 1 {
-		return CtlAnswer{Error: msg.T("ctl.mark.badline", r.Line), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
-	}
-	note := strings.Join(strings.Fields(r.Text), " ") // one line
-	if note == "" {
-		return CtlAnswer{Error: msg.T("ctl.mark.nonote"), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
-	}
-	if !filepath.IsAbs(r.Path) {
-		return CtlAnswer{Error: msg.T("ctl.cantopen").Add(r.Path), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
-	}
-	p, m := a.pointTarget(Pointer{
-		Path:   r.Path,
-		Start:  n - 1,
-		End:    n - 1,
-		Text:   "",
-		Title:  msg.Msg{Key: "", Args: nil},
-		Hint:   msg.Msg{Key: "", Args: nil},
-		Lit:    false,
-		Bubble: false,
-		Bare:   false,
-	})
-	if !m.IsZero() {
+	refuse := func(m msg.Msg) (CtlAnswer, []Effect) {
 		return CtlAnswer{Error: m, OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
+	}
+	p, note, m := agent.MarkOf(r.Path, r.Line, r.Text)
+	if !m.IsZero() {
+		return refuse(m)
+	}
+	if p, m = a.pointTarget(p); !m.IsZero() {
+		return refuse(m)
 	}
 	lines, err := a.shownLines(p.Path)
 	if err != nil {
-		return CtlAnswer{Error: msg.Cat(msg.T("ctl.cantopen"), a.Rel(p.Path), ": ", msg.Of(err)), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
+		return refuse(msg.Cat(msg.T("ctl.cantopen"), a.Rel(p.Path), ": ", msg.Of(err)))
 	}
-	mk, m := agent.NewMark(p, a.Rel(p.Path), lines, note)
+	m, outs := a.marks().Put(p, a.Rel(p.Path), lines, note)
 	if !m.IsZero() {
-		return CtlAnswer{Error: m, OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
+		return refuse(m)
 	}
-	return CtlAnswer{OK: true, Error: msg.Msg{Key: "", Args: nil}, Message: msg.Msg{Key: "", Args: nil}}, a.changeMarks(agent.PutOp(mk, lines))
+	return CtlAnswer{OK: true, Error: msg.Msg{Key: "", Args: nil}, Message: msg.Msg{Key: "", Args: nil}}, a.agentDid(outs)
 }
 
 // ---- the rows under the lines of the plain editor ----

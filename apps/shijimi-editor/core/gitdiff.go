@@ -707,7 +707,7 @@ func (a *Core) DiffFor(t *Tab) *DiffView {
 	}
 	dv := t.Dv
 	if !a.diffBuilt(dv, t) {
-		dv.Build(t.Buf, a.Gd.Split, a.under(t), a.marks.Gen())
+		dv.Build(t.Buf, a.Gd.Split, a.under(t), a.Agent.Marks.Gen())
 	}
 	if a.Gd.Left && dv.Left == nil && a.Gd.Split && !dv.Single {
 		dv.Left = newLeftTab(dv, t)
@@ -727,7 +727,7 @@ func (a *Core) DiffOf(t *Tab) *DiffView {
 		return dv
 	}
 	dv := a.newDiffView(f)
-	dv.Build(t.Buf, a.Gd.Split, a.under(t), a.marks.Gen())
+	dv.Build(t.Buf, a.Gd.Split, a.under(t), a.Agent.Marks.Gen())
 	return dv
 }
 
@@ -741,8 +741,8 @@ func (g *gitDiff) baseFresh(dv *DiffView, f *diff.File) bool {
 // the layout (split or unified) diff mode has now and with the marks and the
 // bubble of the pointing as they are.
 func (a *Core) diffBuilt(dv *DiffView, t *Tab) bool {
-	a.markList() // reads the marks when they were not yet, which moves markGen
-	return dv.Built(t.Buf.Version, a.Gd.Split, a.marks.Gen(), a.bubbleRoom(t))
+	a.marks() // reads the marks when they were not yet, which moves their generation
+	return dv.Built(t.Buf.Version, a.Gd.Split, a.Agent.Marks.Gen(), a.bubbleRoom(t))
 }
 
 // newDiffView is the diff view of the changed file f against the compared

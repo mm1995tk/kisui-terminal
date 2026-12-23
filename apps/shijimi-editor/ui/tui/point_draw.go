@@ -15,7 +15,7 @@ func (a *App) pointBox(l layout) (box []string, x, y int, ok bool) {
 	if n == 0 {
 		return nil, 0, 0, false
 	}
-	start, end, _ := a.core.Point.Bubble(t)
+	start, end, _ := a.core.PointBubble(t)
 	x, w, top, h := l.rightX, a.editW(t, l), l.editY, l.editH
 	ys, ye := top+a.core.TextRowOf(t, start), top+a.core.TextRowOf(t, end)
 	if dv := a.core.DiffOf(t); dv != nil {
@@ -34,7 +34,7 @@ func (a *App) pointBox(l layout) (box []string, x, y int, ok bool) {
 	if ys >= top+h {
 		return nil, 0, 0, false
 	}
-	box = draw.PointBubble(a.core.Point.Overlay(w, n-2), w)
+	box = draw.PointBubble(a.core.Agent.Point.Overlay(w, n-2), w)
 	y = ye + 1
 	if y+len(box)-ys > h {
 		y = min(y, top+h-len(box))
