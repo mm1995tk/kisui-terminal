@@ -315,10 +315,10 @@ func (a *Core) HandlePRFound(m PrFoundMsg) []Effect {
 	// fetch runs as the folder's .git/config says: a folder that is not
 	// trusted is asked about first. Not trusted, it opens without fetching.
 	proceed := func() []Effect {
-		if !a.gitRestricted() || a.Trust.prFetchDeclined {
+		if !a.Trust.AsksForPR(a.Root) {
 			return open()
 		}
-		a.Trust.askForPR(open, open, a.Gd.PrSeq)
+		a.askTrustForPR(open)
 		return nil
 	}
 	if rv := a.Gd.Rv; len(rv.Pending) > 0 && rv.Num != pr.Number {

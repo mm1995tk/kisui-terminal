@@ -1,6 +1,8 @@
-// Package trust is the trust of a folder: which folders the user trusts, and
-// whether a folder has anything that asks for it. How the commands of a folder
-// that is not trusted are restricted is extcmd's.
+// Package trust is the trust of a folder: which folders the user trusts,
+// whether a folder has anything that asks for it, and the question to the user.
+// How the commands of a folder that is not trusted are restricted is extcmd's.
+// What follows from an answer in the rest of the editor it gives back as
+// Outcomes.
 package trust
 
 import (

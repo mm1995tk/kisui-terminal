@@ -13,6 +13,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/lspui"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/markdown"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/proposal"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/trust"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/ide"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost"
 )
@@ -158,7 +159,7 @@ func TestSemanticTabsSkipsImageTab(t *testing.T) {
 		}},
 		onLeft:   false,
 		Confirm:  nil,
-		Trust:    trustState{Restricted: false, Ask: nil, prFetchDeclined: false},
+		Trust:    folderTrust{State: trust.State{Restricted: false, Ask: nil}, pr: waitingPR{open: nil, seq: 0}},
 		Card:     nil,
 		Composer: nil,
 		Helix: HelixState{

@@ -74,7 +74,7 @@ func TestUntrustedFolderOpensRestrictedAndAsks(t *testing.T) {
 		t.Fatal("the status line does not say restricted mode")
 	}
 	pressKeys(a, "j") // the question has the keys
-	if a.Trust.Ask == nil || a.Trust.Ask.Sel != trustParent {
+	if a.Trust.Ask == nil || a.Trust.Ask.Sel != trust.ChoiceParent {
 		t.Fatal("j did not move to the next answer")
 	}
 	pressKeys(a, "k", "enter")
@@ -288,14 +288,14 @@ func TestTrustOverlay(t *testing.T) {
 	dir := projectWithConfig(t)
 	a := newCoreAt(dir, "")
 	ov := a.TrustOverlay()
-	if len(ov.Items) != trustChoices || ov.Active != trustThis {
+	if len(ov.Items) != trust.NumChoices || ov.Active != trust.ChoiceThis {
 		t.Fatalf("items = %d, active = %d", len(ov.Items), ov.Active)
 	}
 	if got := ov.Lines[0].Spans[0].Text; got != dir {
 		t.Fatalf("path = %q", got)
 	}
-	if !strings.Contains(a.text(ov.Items[trustParent].Label), filepath.Dir(dir)) {
-		t.Fatalf("parent = %q", a.text(ov.Items[trustParent].Label))
+	if !strings.Contains(a.text(ov.Items[trust.ChoiceParent].Label), filepath.Dir(dir)) {
+		t.Fatalf("parent = %q", a.text(ov.Items[trust.ChoiceParent].Label))
 	}
 }
 
@@ -738,5 +738,52 @@ func TestUntrustedFolderDoesNotFetch(t *testing.T) {
 	}
 	if _, err := os.Stat(marker); err != nil {
 		t.Fatal("setup: the hook does not run on a fetch")
+	}
+}
+
+// What the status line says after an answer, and what is read again: the
+// project's settings also give the search its globs.
+func TestTrustAnswerOnTheStatusLine(t *testing.T) {
+	open := func(settings string) *Core {
+		t.Helper()
+		untrusted(t)
+		dir := projectWithConfig(t)
+		if err := os.WriteFile(filepath.Join(dir, ".shijimi-editor", "config.toml"), []byte(settings), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		a := newCoreAt(dir, "")
+		t.Cleanup(a.Close)
+		return a
+	}
+	a := open("[search]\nexclude = [\"*.log\"]\n")
+	pressKeys(a, "enter")
+	if a.Status.Msg.Key != "trust.trusted" || a.Status.Msg.Args[0] != a.Root || a.Status.Err {
+		t.Errorf("trusted: status %+v", a.Status)
+	}
+	if got := a.Search.In[FExclude].Value(); got != "*.log" {
+		t.Errorf("the search excludes %q", got)
+	}
+	a.ExecCommand("trust")
+	if a.Status.Msg.Key != "trust.already" || a.Status.Err || a.Trust.Ask != nil {
+		t.Errorf("trust again: status %+v", a.Status)
+	}
+
+	// a mistake in the project's settings is not hidden by the answer
+	a = open("[search]\nexclude = 1\n")
+	pressKeys(a, "enter")
+	if a.Status.Msg.Key != "config.err.reload" || !a.Status.Err || a.Trust.Restricted {
+		t.Errorf("with a mistake: status %+v", a.Status)
+	}
+
+	// nor is an answer that could not be kept
+	a = open("[search]\n")
+	file := filepath.Join(t.TempDir(), "file")
+	if err := os.WriteFile(file, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("XDG_STATE_HOME", file)
+	pressKeys(a, "enter")
+	if a.Status.Msg.Key != "trust.err.save" || !a.Status.Err || a.Trust.Restricted {
+		t.Errorf("not kept: status %+v", a.Status)
 	}
 }

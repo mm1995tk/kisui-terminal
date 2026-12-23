@@ -99,7 +99,7 @@ func (a *Core) StatusOf() Status {
 		Style:      st,
 		Tour:       a.TourStatus(),
 		Pane:       a.statusPane(),
-		Restricted: a.Trust.statusMark(),
+		Restricted: a.Trust.StatusMark(),
 		Branch:     a.Branch,
 		Errors:     errs,
 		Warnings:   warns,
@@ -125,14 +125,6 @@ func (a *Core) statusMode() (mode string, st style.Style, pending string) {
 		pending = "space"
 	}
 	return a.Helix.Mode.label(), modeStyleName(a.Helix.Mode), pending
-}
-
-// statusMark is the mark of restricted mode, or nothing.
-func (ts *trustState) statusMark() msg.Msg {
-	if ts.Restricted {
-		return msg.T("trust.status")
-	}
-	return msg.Msg{Key: "", Args: nil}
 }
 
 // statusPane is the name of the area other than the editor that has the keys.

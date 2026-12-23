@@ -98,7 +98,7 @@ func TestUntrustedPRAsksAndDeclines(t *testing.T) {
 	if a.Trust.Ask != nil || a.Trust.Restricted {
 		t.Fatal("setup: the folder asked when it opened")
 	}
-	if cmd := prFound(a, pr, false); cmd != nil || a.Trust.Ask == nil || a.Trust.Ask.reason != trustOnPR {
+	if cmd := prFound(a, pr, false); cmd != nil || a.Trust.Ask == nil || a.Trust.Ask.Reason != trust.OnPR {
 		t.Fatalf("not asked: cmd = %v", cmd)
 	}
 	if a.Gd.PrShown() || hasCommit(root, pr.HeadRefOid) {
@@ -230,7 +230,7 @@ func TestRestrictedPRAsks(t *testing.T) {
 		t.Fatal("setup: not in restricted mode")
 	}
 	prFound(a, pr, false)
-	if a.Trust.Ask == nil || a.Trust.Ask.reason != trustOnPR {
+	if a.Trust.Ask == nil || a.Trust.Ask.Reason != trust.OnPR {
 		t.Fatal("not asked")
 	}
 	settle(a, a.handleTrustKey("esc"))
@@ -266,7 +266,7 @@ func TestTrustQuestionKeepsThePR(t *testing.T) {
 	os.WriteFile(filepath.Join(root, ".shijimi-editor", "config.toml"), []byte("[editor]\n"), 0o644)
 	a.ExecCommand("config-reload")
 	a.ExecCommand("trust")
-	if q := a.Trust.Ask; !a.Trust.Restricted || q == nil || q.reason != trustOnPR || q.then == nil {
+	if q := a.Trust.Ask; !a.Trust.Restricted || q == nil || q.Reason != trust.OnPR || a.Trust.pr.open == nil {
 		t.Fatal("the question lost the pull request")
 	}
 	settle(a, a.handleTrustKey("enter"))

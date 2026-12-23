@@ -343,9 +343,9 @@ func (a *Core) ExecCommand(line string) []Effect {
 		}
 		a.Status.InfoText(msg.T("ex.lsprestarted"))
 	case "trust":
-		a.trustCommand()
+		return a.trustCommand()
 	case "config-reload":
-		a.Trust.restrictIfNeeded(a.Root, a.single)
+		a.Trust.RestrictIfNeeded(a.Root, a.single)
 		cfg, err := config.Load(a.Root, a.configOptions())
 		if err != nil {
 			// Unlike at startup the editor is running: keep the settings it has

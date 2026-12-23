@@ -70,11 +70,11 @@ type Core struct {
 	Active         int
 	Branch         string
 	Gd             gitDiff
-	onLeft         bool       // while a key acts on the left side of diff mode, Cur is its tab (diffleft.go)
-	Confirm        *YesNo     // a y/n question on the status line
-	Trust          trustState // whether the folder is trusted, and the questions about it (trust.go)
-	Card           *PrCard    // a review thread shown like a hover
-	Composer       *composer  // the editor for a review comment
+	onLeft         bool        // while a key acts on the left side of diff mode, Cur is its tab (diffleft.go)
+	Confirm        *YesNo      // a y/n question on the status line
+	Trust          folderTrust // whether the folder is trusted, and the questions about it (trust.go)
+	Card           *PrCard     // a review thread shown like a hover
+	Composer       *composer   // the editor for a review comment
 
 	// Helix modal state
 	Helix HelixState // the modal editing: the mode, the keys pending and what "." repeats (helix.go, helixkeys.go)
@@ -130,9 +130,7 @@ func New(p Port, dir, file string, b Build) (*Core, error) {
 	if file != "" && a.OpenFile(file) {
 		a.Focus = FocusEditor
 	}
-	if a.Trust.Restricted {
-		a.Trust.ask(trustOnOpen)
-	}
+	a.Trust.AskIfRestricted()
 	a.finishStart()
 	return a, nil
 }
@@ -177,12 +175,9 @@ func startView(root string, single bool) (*explorer.Tree, Focus, []Command) {
 // configuration, and the Core with every part it starts with. single is
 // single-file mode.
 func build(sh *Shared, p Port, root string, single bool) (*Core, error) {
-	untrusted := !trust.IsTrusted(sh.Build.Config, root)
-	restricted := untrusted && trust.Needed(root)
-	// before the first git the editor runs in it
-	extcmd.Restrict(root, extcmd.ModeOf(untrusted, restricted))
+	folder := trust.Open(sh.Build.Config, root) // before the first git the editor runs in it
 	o := sh.Build.Config
-	o.NoProject = restricted
+	o.NoProject = folder.Restricted
 	cfg, err := config.Load(root, o)
 	// also with a mistake: the settings that did read give the language of the report
 	p.ConfigRead(cfg)
@@ -197,7 +192,7 @@ func build(sh *Shared, p Port, root string, single bool) (*Core, error) {
 	findInput.Placeholder = msg.T("app.find")
 	core := Core{
 		Root:     root,
-		Trust:    trustState{Restricted: restricted, Ask: nil, prFetchDeclined: false},
+		Trust:    folderTrust{State: folder, pr: waitingPR{open: nil, seq: 0}},
 		Cfg:      cfg,
 		Lsp:      newLSPManager(cfg, root),
 		Explorer: tree,
