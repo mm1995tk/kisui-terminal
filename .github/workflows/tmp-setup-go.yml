@@ -1,0 +1,27 @@
+name: 一時的な確認（setup-go で 1.28.0-rc.1 が入るか）
+
+# build.yml は PR では動かないので、ここで 1 回だけ確かめる。確かめたら消す。
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  go:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version: 1.28.0-rc.1
+          cache: false
+      - run: go version && go build ./cmd/kisui && ./kisui --help | head -3
