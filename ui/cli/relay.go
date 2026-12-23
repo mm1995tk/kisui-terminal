@@ -15,7 +15,7 @@ import (
 // the process exit code.
 func runRelay(args []string) int {
 	if len(args) != 0 {
-		fmt.Fprintln(os.Stderr, i18n.T("relay.usage"))
+		fmt.Fprintln(os.Stderr, i18n.Current().RelayUsage())
 		return 2
 	}
 	if err := relay.Run(relay.Options{In: os.Stdin, Out: os.Stdout, DialTimeout: 0}); err != nil {

@@ -17,25 +17,25 @@ import (
 // runProxyPanel is "kisui proxy panel <tab>": open the proxy panel of the tab,
 // and send the tab through the proxy if it is not yet.
 func runProxyPanel(args []string) int {
-	return runProxyTo(args, "panel", "proxy.panel", nil, func(map[string]any, flags) {})
+	return runProxyTo(args, i18n.Dictionary.ProxyPanelUsage, "panel", "proxy.panel", nil, func(map[string]any, flags) {})
 }
 
 // runProxyClose is "kisui proxy close <tab>": close the proxy panel of the
 // tab. The tab stays on the proxy.
 func runProxyClose(args []string) int {
-	return runProxyTo(args, "close", "proxy.close", nil, func(map[string]any, flags) {})
+	return runProxyTo(args, i18n.Dictionary.ProxyCloseUsage, "close", "proxy.close", nil, func(map[string]any, flags) {})
 }
 
 // runProxyStop is "kisui proxy stop <tab>": stop sending the tab through the
 // proxy (its panel closes too).
 func runProxyStop(args []string) int {
-	return runProxyTo(args, "stop", "proxy.stop", nil, func(map[string]any, flags) {})
+	return runProxyTo(args, i18n.Dictionary.ProxyStopUsage, "stop", "proxy.stop", nil, func(map[string]any, flags) {})
 }
 
 // runProxyHold is "kisui proxy hold [--off] <tab>": hold the requests of the
 // tab before they go out (--off: stop holding; the held ones go out).
 func runProxyHold(args []string) int {
-	return runProxyTo(args, "hold", "proxy.hold", []string{"--off"}, func(rq map[string]any, f flags) {
+	return runProxyTo(args, i18n.Dictionary.ProxyHoldUsage, "hold", "proxy.hold", []string{"--off"}, func(rq map[string]any, f flags) {
 		if f.on["--off"] {
 			rq["off"] = true
 		}
@@ -45,8 +45,8 @@ func runProxyHold(args []string) int {
 // runProxyTo runs a "kisui proxy <cmd> <tab>": args has the tab and at most
 // the flags of toggle, and fill puts them in the request. It returns the
 // process exit code.
-func runProxyTo(args []string, cmd, command string, toggle []string, fill func(rq map[string]any, f flags)) int {
-	usage := i18n.T("proxy." + cmd + ".usage")
+func runProxyTo(args []string, usageText i18n.Sentence, cmd, command string, toggle []string, fill func(rq map[string]any, f flags)) int {
+	usage := usageText(i18n.Current())
 	if isHelp(args) {
 		fmt.Println(usage)
 		return 0

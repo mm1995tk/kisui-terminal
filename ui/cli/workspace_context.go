@@ -2,6 +2,7 @@ package cli
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -58,7 +59,7 @@ const titleFromPage = "page"
 // take it for one the user gave.
 func shownContextTitle(it contextInfo) string {
 	if it.Title != "" && it.TitleFrom == titleFromPage {
-		return i18n.T("workspace.context.fromPage") + " " + it.Title
+		return i18n.Current().WorkspaceContextFromPage() + " " + it.Title
 	}
 	return it.Title
 }
@@ -121,7 +122,7 @@ func printableContext(out contextOutput) contextOutput {
 // runWorkspaceContext is "kisui workspace context [--json]": the Workspace
 // context of the workspace the terminal tab of this pane is in.
 func runWorkspaceContext(args []string) int {
-	usage := i18n.T("workspace.context.usage")
+	usage := i18n.Current().WorkspaceContextUsage()
 	if isHelp(args) {
 		fmt.Println(usage)
 		return 0
@@ -142,7 +143,7 @@ func runWorkspaceContext(args []string) int {
 	} else {
 		err = writeWorkspaceContext(os.Stdout, out)
 		if err == nil && out.Omitted > 0 {
-			fmt.Fprintf(os.Stderr, i18n.T("workspace.context.omitted")+"\n", out.Omitted)
+			fmt.Fprintln(os.Stderr, i18n.Current().WorkspaceContextOmitted(out.Omitted))
 		}
 	}
 	if err != nil {
@@ -168,7 +169,7 @@ func writeWorkspaceContextJSON(w io.Writer, out contextOutput) error {
 // writeWorkspaceContext writes the items as a table for a person: one line
 // each, with the kind, the title, the machine (of a path) and the URL or path.
 func writeWorkspaceContext(w io.Writer, out contextOutput) error {
-	rows := [][]string{strings.Split(i18n.T("workspace.context.header"), "\t")}
+	rows := [][]string{strings.Split(i18n.Current().WorkspaceContextHeader(), "\t")}
 	for _, it := range out.Items {
 		where := it.URL
 		if it.Kind == "path" {
@@ -176,7 +177,7 @@ func writeWorkspaceContext(w io.Writer, out contextOutput) error {
 		}
 		machine := it.Machine
 		if it.Unlisted {
-			machine += " " + i18n.T("workspace.context.unlisted")
+			machine += " " + i18n.Current().WorkspaceContextUnlisted()
 		}
 		rows = append(rows, []string{tableCell(it.Kind), tableCell(shownContextTitle(it)), tableCell(machine), tableCell(where)})
 	}
@@ -226,15 +227,15 @@ func contextAddRequest(arg, title, cwd, home string) (contextAddArgs, error) {
 	case !filepath.IsAbs(arg):
 		local = cwd + string(filepath.Separator) + arg
 	}
-	notFolder := func(why any) error {
-		return fmt.Errorf(i18n.T("workspace.context.add.notFolder"), arg, why)
+	notFolder := func(why error) error {
+		return errors.New(i18n.Current().WorkspaceContextAddNotFolder(arg, why))
 	}
 	st, err := os.Stat(local)
 	if err != nil {
 		return contextAddArgs{}, notFolder(err)
 	}
 	if !st.IsDir() {
-		return contextAddArgs{}, notFolder(i18n.T("workspace.context.add.file"))
+		return contextAddArgs{}, notFolder(errors.New(i18n.Current().WorkspaceContextAddFile()))
 	}
 	value := arg
 	switch {
@@ -265,7 +266,7 @@ func hasDotPart(p string) bool {
 // every time; it adds nothing when they do not allow it.
 func runWorkspaceContextAdd(args []string) int {
 	const name = "workspace context add"
-	usage := i18n.T("workspace.context.add.usage")
+	usage := i18n.Current().WorkspaceContextAddUsage()
 	if isHelp(args) {
 		fmt.Println(usage)
 		return 0
@@ -325,9 +326,9 @@ func runWorkspaceContextAdd(args []string) int {
 // contextAddText is the line "kisui workspace context add" prints: whether it
 // was added or was there already, the workspace, and the item.
 func contextAddText(out contextAddOutput) string {
-	key := "workspace.context.add.added"
+	sentence := i18n.Dictionary.WorkspaceContextAddAdded
 	if out.Status == "had" {
-		key = "workspace.context.add.had"
+		sentence = i18n.Dictionary.WorkspaceContextAddHad
 	}
 	// the answer came through "kisui serve", so check it again as
 	// "kisui workspace context" does: a part that does not have the form
@@ -358,5 +359,5 @@ func contextAddText(out contextAddOutput) string {
 	if ws == "" {
 		ws = clean(out.Workspace.ID, contextrule.ValidName)
 	}
-	return fmt.Sprintf(i18n.T(key), tableCell(ws), tableCell(what))
+	return sentence(i18n.Current(), tableCell(ws), tableCell(what))
 }

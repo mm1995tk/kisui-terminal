@@ -29,7 +29,7 @@ func runServe(args []string) int {
 	case len(args) == 1 && args[0] == "--handover":
 		handover = os.NewFile(3, "handover")
 	case len(args) != 0:
-		fmt.Fprintln(os.Stderr, i18n.T("serve.usage"))
+		fmt.Fprintln(os.Stderr, i18n.Current().ServeUsage())
 		return 2
 	}
 	// refuse tells the old serve why this one cannot take over; it keeps serving.
@@ -125,7 +125,7 @@ func runServe(args []string) int {
 	if err != nil {
 		logger.Error("start", "err", err)
 		if errors.Is(err, server.ErrRunning) {
-			fmt.Fprintf(os.Stderr, i18n.T("serve.running")+"\n", sock)
+			fmt.Fprintln(os.Stderr, i18n.Current().ServeRunning(sock))
 		} else {
 			fmt.Fprintln(os.Stderr, err)
 		}

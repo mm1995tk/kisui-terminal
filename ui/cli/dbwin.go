@@ -26,7 +26,7 @@ import (
 // <connection>": open a database tab of a connection of this machine, in the
 // workspace of this pane (or --workspace), and print its id.
 func runDBOpen(args []string) int {
-	usage := i18n.T("db.open.usage")
+	usage := i18n.Current().DBOpenUsage()
 	if isHelp(args) {
 		fmt.Println(usage)
 		return 0
@@ -56,8 +56,8 @@ func runDBOpen(args []string) int {
 // dbTabCommand runs a "kisui db <cmd> <tab> ..." that acts on one database
 // tab: args has the flags of toggle and exactly words plain words (the first
 // is the tab), and fill puts the rest in the request (false: the usage).
-func dbTabCommand(args []string, cmd, command string, toggle []string, words int, fill func(rq map[string]any, f flags) bool, out any) int {
-	usage := i18n.T("db." + cmd + ".usage")
+func dbTabCommand(args []string, usageText i18n.Sentence, cmd, command string, toggle []string, words int, fill func(rq map[string]any, f flags) bool, out any) int {
+	usage := usageText(i18n.Current())
 	if isHelp(args) {
 		fmt.Println(usage)
 		return 0
@@ -78,13 +78,13 @@ func dbTabCommand(args []string, cmd, command string, toggle []string, words int
 // runDBRefresh is "kisui db refresh <tab>": ask again for the tables of the
 // connection, and for the structure of the chosen table.
 func runDBRefresh(args []string) int {
-	return dbTabCommand(args, "refresh", "db.refresh", nil, 1, func(map[string]any, flags) bool { return true }, nil)
+	return dbTabCommand(args, i18n.Dictionary.DBRefreshUsage, "refresh", "db.refresh", nil, 1, func(map[string]any, flags) bool { return true }, nil)
 }
 
 // runDBPage is "kisui db page <tab> --next|--prev": the next or the previous
 // page of the result that the tab shows. It does not wait for the page.
 func runDBPage(args []string) int {
-	return dbTabCommand(args, "page", "db.page", []string{"--next", "--prev"}, 1, func(rq map[string]any, f flags) bool {
+	return dbTabCommand(args, i18n.Dictionary.DBPageUsage, "page", "db.page", []string{"--next", "--prev"}, 1, func(rq map[string]any, f flags) bool {
 		if f.on["--next"] == f.on["--prev"] {
 			return false
 		}
@@ -96,7 +96,7 @@ func runDBPage(args []string) int {
 // runDBView is "kisui db view <tab> data|structure": what the result area of
 // the tab shows, for a result of a table that was chosen in the schema tree.
 func runDBView(args []string) int {
-	return dbTabCommand(args, "view", "db.view", nil, 2, func(rq map[string]any, f flags) bool {
+	return dbTabCommand(args, i18n.Dictionary.DBViewUsage, "view", "db.view", nil, 2, func(rq map[string]any, f flags) bool {
 		if f.rest[1] != "data" && f.rest[1] != "structure" {
 			return false
 		}
@@ -112,7 +112,7 @@ func runDBResult(args []string) int {
 		Moved bool `json:"moved"`
 	}
 	to := ""
-	code := dbTabCommand(args, "result", "db.result", []string{"--next", "--prev", "--close"}, 1, func(rq map[string]any, f flags) bool {
+	code := dbTabCommand(args, i18n.Dictionary.DBResultUsage, "result", "db.result", []string{"--next", "--prev", "--close"}, 1, func(rq map[string]any, f flags) bool {
 		for _, w := range []string{"next", "prev", "close"} {
 			if f.on["--"+w] {
 				if to != "" {
@@ -128,7 +128,7 @@ func runDBResult(args []string) int {
 		return true
 	}, &out)
 	if code == 0 && !out.Moved { // the keys do nothing at the end either
-		fmt.Fprintln(os.Stderr, i18n.T("db.result.edge"))
+		fmt.Fprintln(os.Stderr, i18n.Current().DBResultEdge())
 	}
 	return code
 }
@@ -140,9 +140,9 @@ func runDBElevateEnd(args []string) int {
 	var out struct {
 		Ended string `json:"ended"`
 	}
-	code := dbTabCommand(args, "elevate-end", "db.elevateEnd", nil, 1, func(map[string]any, flags) bool { return true }, &out)
+	code := dbTabCommand(args, i18n.Dictionary.DBElevateEndUsage, "elevate-end", "db.elevateEnd", nil, 1, func(map[string]any, flags) bool { return true }, &out)
 	if code == 0 {
-		fmt.Printf(i18n.T("db.elevateEnd.done")+"\n", out.Ended)
+		fmt.Println(i18n.Current().DBElevateEndDone(out.Ended))
 	}
 	return code
 }
@@ -151,7 +151,7 @@ func runDBElevateEnd(args []string) int {
 // the result that the tab shows, as text, to stdout or to a new file. It
 // refuses to replace a file that exists.
 func runDBExport(args []string) int {
-	usage := i18n.T("db.export.usage")
+	usage := i18n.Current().DBExportUsage()
 	if isHelp(args) {
 		fmt.Println(usage)
 		return 0
@@ -176,16 +176,16 @@ func runDBExport(args []string) int {
 			fmt.Fprintln(os.Stderr, windowError("db export", err))
 			return 1
 		}
-		fmt.Fprintf(os.Stderr, i18n.T("db.export.saved")+"\n", out.Rows, path)
+		fmt.Fprintln(os.Stderr, i18n.Current().DBExportSaved(out.Rows, path))
 	} else if _, err := io.WriteString(os.Stdout, out.Text); err != nil {
 		fmt.Fprintln(os.Stderr, windowError("db export", err))
 		return 1
 	}
 	if out.Truncated {
-		fmt.Fprintln(os.Stderr, i18n.T("db.export.truncated"))
+		fmt.Fprintln(os.Stderr, i18n.Current().DBExportTruncated())
 	}
 	if out.TruncatedCells {
-		fmt.Fprintln(os.Stderr, i18n.T("db.export.truncatedCells"))
+		fmt.Fprintln(os.Stderr, i18n.Current().DBExportTruncatedCells())
 	}
 	return 0
 }
@@ -196,7 +196,7 @@ func writeNewFile(path, text string) error {
 	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
 		if errors.Is(err, fs.ErrExist) {
-			return fmt.Errorf(i18n.T("db.export.exists"), path)
+			return errors.New(i18n.Current().DBExportExists(path))
 		}
 		return err
 	}
@@ -218,7 +218,7 @@ type dbHistoryEntry struct {
 // runDBHistory is "kisui db history <tab> [--json]": the statements run on the
 // connection of the tab, newest first.
 func runDBHistory(args []string) int {
-	usage := i18n.T("db.history.usage")
+	usage := i18n.Current().DBHistoryUsage()
 	if isHelp(args) {
 		fmt.Println(usage)
 		return 0
@@ -264,10 +264,10 @@ func writeDBHistoryJSON(w io.Writer, entries []dbHistoryEntry) error {
 // statement on one line).
 func writeDBHistory(w, errw io.Writer, entries []dbHistoryEntry) error {
 	if len(entries) == 0 {
-		fmt.Fprintln(errw, i18n.T("db.history.none"))
+		fmt.Fprintln(errw, i18n.Current().DBHistoryNone())
 		return nil
 	}
-	rows := [][]string{strings.Split(i18n.T("db.history.header"), "\t")}
+	rows := [][]string{strings.Split(i18n.Current().DBHistoryHeader(), "\t")}
 	for _, e := range entries {
 		at := e.At
 		if t, err := time.Parse(time.RFC3339Nano, e.At); err == nil {

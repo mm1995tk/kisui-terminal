@@ -21,11 +21,11 @@ var skillMD []byte
 // code.
 func runSkillInstall(args []string) int {
 	if len(args) == 1 && (args[0] == "-h" || args[0] == "--help") {
-		fmt.Println(i18n.T("skill.install.usage"))
+		fmt.Println(i18n.Current().SkillInstallUsage())
 		return 0
 	}
 	if len(args) > 1 {
-		fmt.Fprintln(os.Stderr, i18n.T("skill.install.usage"))
+		fmt.Fprintln(os.Stderr, i18n.Current().SkillInstallUsage())
 		return 2
 	}
 	var dir string
@@ -34,16 +34,16 @@ func runSkillInstall(args []string) int {
 	} else {
 		var err error
 		if dir, err = defaultSkillDir(); err != nil {
-			fmt.Fprintf(os.Stderr, i18n.T("skill.install.failed")+"\n", err)
+			fmt.Fprintln(os.Stderr, i18n.Current().SkillInstallFailed(err))
 			return 1
 		}
 	}
 	path, err := writeSkill(dir)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, i18n.T("skill.install.failed")+"\n", err)
+		fmt.Fprintln(os.Stderr, i18n.Current().SkillInstallFailed(err))
 		return 1
 	}
-	fmt.Printf(i18n.T("skill.install.written")+"\n", path)
+	fmt.Println(i18n.Current().SkillInstallWritten(path))
 	return 0
 }
 

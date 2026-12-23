@@ -39,7 +39,7 @@ const maxResizeSteps = 50
 // runPaneFocus is "kisui pane focus [--machine <machine>] <name|id>": the
 // window shows the tab of the pane and turns the keys to the pane.
 func runPaneFocus(args []string) int {
-	usage := i18n.T("pane.focus.usage")
+	usage := i18n.Current().PaneFocusUsage()
 	if isHelp(args) {
 		fmt.Println(usage)
 		return 0
@@ -56,7 +56,7 @@ func runPaneFocus(args []string) int {
 // --right|--down|--left|--up": the pane and its neighbor in that direction
 // change places. The keys stay in the pane they were in.
 func runPaneSwap(args []string) int {
-	usage := i18n.T("pane.swap.usage")
+	usage := i18n.Current().PaneSwapUsage()
 	if isHelp(args) {
 		fmt.Println(usage)
 		return 0
@@ -74,7 +74,7 @@ func runPaneSwap(args []string) int {
 		return code
 	}
 	if !out.Moved { // the key does nothing either
-		fmt.Fprintln(os.Stderr, i18n.T("pane.swap.edge"))
+		fmt.Fprintln(os.Stderr, i18n.Current().PaneSwapEdge())
 	}
 	return 0
 }
@@ -83,7 +83,7 @@ func runPaneSwap(args []string) int {
 // the focused pane of the tab of the pane, or show all the panes again (it
 // toggles, as the key does).
 func runPaneZoom(args []string) int {
-	usage := i18n.T("pane.zoom.usage")
+	usage := i18n.Current().PaneZoomUsage()
 	if isHelp(args) {
 		fmt.Println(usage)
 		return 0
@@ -101,7 +101,7 @@ func runPaneZoom(args []string) int {
 // direction n steps that way, a step being what one key of the resize mode
 // moves (2% of the split).
 func runPaneResize(args []string) int {
-	usage := i18n.T("pane.resize.usage")
+	usage := i18n.Current().PaneResizeUsage()
 	if isHelp(args) {
 		fmt.Println(usage)
 		return 0
@@ -123,7 +123,7 @@ func runPaneResize(args []string) int {
 		return code
 	}
 	if !out.Moved { // the key does nothing either
-		fmt.Fprintln(os.Stderr, i18n.T("pane.resize.edge"))
+		fmt.Fprintln(os.Stderr, i18n.Current().PaneResizeEdge())
 	}
 	return 0
 }

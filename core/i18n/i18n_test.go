@@ -1,52 +1,68 @@
 package i18n
 
 import (
-	"regexp"
+	"errors"
+	"fmt"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
 
-func TestTablesHaveTheSameKeys(t *testing.T) {
-	for k := range en {
-		if _, ok := ja[k]; !ok {
-			t.Errorf("key %q is missing from the Japanese table", k)
-		}
+// sample is a value of the type t of an argument, and the ways it may be
+// written in a sentence. n tells the arguments of one sentence apart.
+func sample(t *testing.T, typ reflect.Type, n int) (reflect.Value, []string) {
+	t.Helper()
+	word, number := fmt.Sprintf("<arg%d>", n), 4001+n
+	switch {
+	case typ == reflect.TypeFor[error]():
+		return reflect.ValueOf(errors.New(word)), []string{word}
+	case typ.Kind() == reflect.String:
+		return reflect.ValueOf(word), []string{word}
+	case typ.ConvertibleTo(reflect.TypeFor[int]()):
+		return reflect.ValueOf(number).Convert(typ), []string{fmt.Sprint(number), fmt.Sprintf("%o", number)}
 	}
-	for k := range ja {
-		if _, ok := en[k]; !ok {
-			t.Errorf("key %q is missing from the English table", k)
+	t.Fatalf("no sample of the type %s: add one here", typ)
+	return reflect.Value{}, nil
+}
+
+// Every sentence says something in both languages, with every argument in it.
+func TestSentences(t *testing.T) {
+	dict := reflect.TypeFor[Dictionary]()
+	for m := range dict.Methods() {
+		m := m
+		for _, lang := range []Lang{En, Ja} {
+			in := []reflect.Value{reflect.ValueOf(NewDict(lang))}
+			var written [][]string
+			for n := 1; n < m.Type.NumIn(); n++ {
+				v, ways := sample(t, m.Type.In(n), n)
+				in, written = append(in, v), append(written, ways)
+			}
+			got := m.Func.Call(in)[0].String()
+			if strings.TrimSpace(got) == "" || strings.Contains(got, "%!") {
+				t.Errorf("%s in %s: %q", m.Name, lang, got)
+			}
+			for n, ways := range written {
+				if !slices.ContainsFunc(ways, func(w string) bool { return strings.Contains(got, w) }) {
+					t.Errorf("%s in %s lacks the argument %d: %q", m.Name, lang, n+1, got)
+				}
+			}
 		}
 	}
 }
 
-var verbRE = regexp.MustCompile(`%[-+# 0-9.]*[a-zA-Z]`)
-
-// Both languages are passed the same arguments, so they must take the same
-// verbs in the same order.
-func TestFormatVerbsMatch(t *testing.T) {
-	for k, e := range en {
-		j, ok := ja[k]
-		if !ok {
-			continue
-		}
-		ev, jv := verbRE.FindAllString(e, -1), verbRE.FindAllString(j, -1)
-		if strings.Join(ev, " ") != strings.Join(jv, " ") {
-			t.Errorf("%s: verbs differ: en %v, ja %v", k, ev, jv)
-		}
-	}
-}
-
-func TestMissingKeyFallsBack(t *testing.T) {
-	SetLang(Japanese)
+func TestSetLang(t *testing.T) {
 	defer SetLang(Default)
-	if T("no.such.key") != "no.such.key" {
-		t.Error("a missing key must come back as itself")
+	SetLang(Ja)
+	if got, want := Current().PaneOutside(), NewDict(Ja).PaneOutside(); got != want || got == NewDict(En).PaneOutside() {
+		t.Errorf("Japanese is not selected: %q", got)
 	}
-	if T("serve.usage") != ja["serve.usage"] {
-		t.Error("the Japanese table is not selected")
-	}
-	SetLang("fr")
-	if Lang() != English {
-		t.Error("an unknown language must select English")
+}
+
+func TestParseLang(t *testing.T) {
+	for code, want := range map[string]bool{"en": true, "ja": true, "": false, "fr": false, "EN": false} {
+		if lang, ok := ParseLang(code); ok != want || ok && string(lang) != code {
+			t.Errorf("ParseLang(%q) = %q, %v", code, lang, ok)
+		}
 	}
 }

@@ -22,17 +22,17 @@ import (
 // It returns the process exit code.
 func runPaneOpen(args []string) int {
 	if len(args) == 1 && (args[0] == "-h" || args[0] == "--help") {
-		fmt.Println(i18n.T("pane.open.usage"))
+		fmt.Println(i18n.Current().PaneOpenUsage())
 		return 0
 	}
 	op, ok := parseOpen(args)
 	if !ok {
-		fmt.Fprintln(os.Stderr, i18n.T("pane.open.usage"))
+		fmt.Fprintln(os.Stderr, i18n.Current().PaneOpenUsage())
 		return 2
 	}
 	pane, err := panecmd.FromEnv()
 	if err != nil {
-		fmt.Fprintln(os.Stderr, i18n.T("pane.outside"))
+		fmt.Fprintln(os.Stderr, i18n.Current().PaneOutside())
 		return 1
 	}
 	rq := panecmd.Request{
@@ -66,11 +66,11 @@ func runPaneOpen(args []string) int {
 	if op.machine != "" {
 		// the folder and the command of that machine cannot be looked up here
 		if op.cwd != "" && !filepath.IsAbs(op.cwd) {
-			fmt.Fprintf(os.Stderr, i18n.T("pane.open.cwdAbs")+"\n", op.cwd)
+			fmt.Fprintln(os.Stderr, i18n.Current().PaneOpenCwdAbs(op.cwd))
 			return 1
 		}
 		if len(op.argv) > 0 && !filepath.IsAbs(op.argv[0]) {
-			fmt.Fprintf(os.Stderr, i18n.T("pane.open.cmdAbs")+"\n", op.argv[0])
+			fmt.Fprintln(os.Stderr, i18n.Current().PaneOpenCmdAbs(op.argv[0]))
 			return 1
 		}
 		if op.cwd != "" {
@@ -90,14 +90,14 @@ func runPaneOpen(args []string) int {
 		if len(op.argv) > 0 {
 			argv, env, err := resolveCommand(op.argv)
 			if err != nil {
-				fmt.Fprintf(os.Stderr, i18n.T("pane.open.notfound")+"\n", op.argv[0])
+				fmt.Fprintln(os.Stderr, i18n.Current().PaneOpenNotFound(op.argv[0]))
 				return 1
 			}
 			rq.Argv, rq.Env = argv, env
 		}
 	}
 	if _, err := pane.Do(rq); err != nil {
-		fmt.Fprintln(os.Stderr, paneError(err, "pane.open.failed"))
+		fmt.Fprintln(os.Stderr, paneError(err, i18n.Dictionary.PaneOpenFailed))
 		return 1
 	}
 	return 0

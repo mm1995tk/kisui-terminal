@@ -128,7 +128,7 @@ func argName(arg, short, long string) string {
 func runArecord(args []string) int {
 	a, err := parseArecordArgs(args)
 	if err == nil && !a.version && (a.format != "S16_LE" || a.rate != 16000 || a.channels != 1 || a.fileType != "raw") {
-		err = errors.New(i18n.T("arecord.format"))
+		err = errors.New(i18n.Current().ArecordFormat())
 	}
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "arecord: %v\n", err)
@@ -140,7 +140,7 @@ func runArecord(args []string) int {
 	}
 	pane, err := panecmd.FromEnv()
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "arecord: "+paneError(err, "arecord.failed"))
+		fmt.Fprintln(os.Stderr, "arecord: "+paneError(err, i18n.Dictionary.ArecordFailed))
 		return 1
 	}
 	if a.target == "/dev/null" { // the check of Claude Code's /voice: is a window there?
@@ -172,7 +172,7 @@ func runArecord(args []string) int {
 			Long:       false,
 			Program:    "",
 		}); err != nil {
-			fmt.Fprintln(os.Stderr, "arecord: "+paneError(err, "arecord.failed"))
+			fmt.Fprintln(os.Stderr, "arecord: "+paneError(err, i18n.Dictionary.ArecordFailed))
 			return 1
 		}
 		return 0
@@ -235,7 +235,7 @@ func runArecord(args []string) int {
 		return 1
 	case s := <-opened:
 		if s.err != nil {
-			fmt.Fprintln(os.Stderr, "arecord: "+paneError(s.err, "arecord.failed"))
+			fmt.Fprintln(os.Stderr, "arecord: "+paneError(s.err, i18n.Dictionary.ArecordFailed))
 			return 1
 		}
 		rc = s.rc

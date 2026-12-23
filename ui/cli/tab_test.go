@@ -70,7 +70,7 @@ func TestWriteTabList(t *testing.T) {
 	if len(lines) != 3 {
 		t.Fatalf("a header and a line for each tab:\n%s", b.String())
 	}
-	if !strings.HasPrefix(lines[1], "* wabc  repo") || !strings.Contains(lines[1], "terminal  gabcdefghij 作業用  local") || !strings.HasSuffix(lines[1], i18n.T("tab.list.shown")) {
+	if !strings.HasPrefix(lines[1], "* wabc  repo") || !strings.Contains(lines[1], "terminal  gabcdefghij 作業用  local") || !strings.HasSuffix(lines[1], i18n.Current().TabListShown()) {
 		t.Errorf("the line of the own tab: %q", lines[1])
 	}
 	if !strings.HasPrefix(lines[2], "  tdef  Docs page") || !strings.HasSuffix(lines[2], "-") {

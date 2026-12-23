@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/mm1995tk/kisui-terminal/core/i18n"
 )
 
 // `elevate-to` and `elevate-max` of a permission say what it can be
@@ -68,39 +70,29 @@ agent-permission = "off"
 func TestLoadDBElevateMistakes(t *testing.T) {
 	dir := userDir(t)
 	const conns = "[[db.connections]]\nname = \"ok\"\nkind = \"postgres\"\nuser = \"u\"\n[[db.connections]]\nname = \"x\"\nkind = \"mysql\"\nuser = \"u\"\nhuman-permission = \"p\"\n"
-	for name, c := range map[string]struct{ perm, key, code string }{
-		"no such permission": {"elevate-to = \"nobody\"\nelevate-max = \"30m\"\n", "db.permissions.p.elevate-to", "config.err.noperm"},
-		"itself":             {"elevate-to = \"p\"\nelevate-max = \"30m\"\n", "db.permissions.p.elevate-to", "config.err.elevateself"},
-		"a broken one":       {"elevate-to = \"broken\"\nelevate-max = \"30m\"\n[db.permissions.broken]\nrun = \"write\"\n", "db.permissions.p.elevate-to", "config.err.brokenperm"},
-		"no max":             {"elevate-to = \"free\"\n", "db.permissions.p.elevate-max", "config.err.elevatepair"},
-		"no target":          {"elevate-max = \"30m\"\n", "db.permissions.p.elevate-to", "config.err.elevatepair"},
-		"a number":           {"elevate-to = \"free\"\nelevate-max = 30\n", "db.permissions.p.elevate-max", "config.err.string"},
-		"no unit":            {"elevate-to = \"free\"\nelevate-max = \"30\"\n", "db.permissions.p.elevate-max", "config.err.duration"},
-		"zero":               {"elevate-to = \"free\"\nelevate-max = \"0m\"\n", "db.permissions.p.elevate-max", "config.err.duration"},
+	for name, c := range map[string]struct {
+		perm, key string
+		reason    i18n.Sentence
+	}{
+		"no such permission": {"elevate-to = \"nobody\"\nelevate-max = \"30m\"\n", "db.permissions.p.elevate-to", with(i18n.Dictionary.ConfigErrNoPermission, "nobody")},
+		"itself":             {"elevate-to = \"p\"\nelevate-max = \"30m\"\n", "db.permissions.p.elevate-to", with(i18n.Dictionary.ConfigErrElevateSelf, "p")},
+		"a broken one":       {"elevate-to = \"broken\"\nelevate-max = \"30m\"\n[db.permissions.broken]\nrun = \"write\"\n", "db.permissions.p.elevate-to", with(i18n.Dictionary.ConfigErrBrokenPermission, "broken")},
+		"no max":             {"elevate-to = \"free\"\n", "db.permissions.p.elevate-max", with(i18n.Dictionary.ConfigErrElevatePair, "elevate-to")},
+		"no target":          {"elevate-max = \"30m\"\n", "db.permissions.p.elevate-to", with(i18n.Dictionary.ConfigErrElevatePair, "elevate-max")},
+		"a number":           {"elevate-to = \"free\"\nelevate-max = 30\n", "db.permissions.p.elevate-max", i18n.Dictionary.ConfigErrString},
+		"no unit":            {"elevate-to = \"free\"\nelevate-max = \"30\"\n", "db.permissions.p.elevate-max", i18n.Dictionary.ConfigErrDuration},
+		"zero":               {"elevate-to = \"free\"\nelevate-max = \"0m\"\n", "db.permissions.p.elevate-max", i18n.Dictionary.ConfigErrDuration},
 	} {
 		os.WriteFile(filepath.Join(dir, "config.toml"), []byte("[db.permissions.free]\nrun = \"free\"\n[db.permissions.p]\nrun = \"read\"\n"+c.perm+conns), 0o644)
 		got, probs := LoadDB("")
 		found := false
 		for _, p := range probs {
-			found = found || (p.Key == c.key && p.Code == c.code)
+			found = found || (p.Key == c.key && says(p, c.reason))
 		}
-		last := Problem{
-			File: "",
-			Line: 0,
-			Key:  "",
-			Code: "",
-			Args: nil,
-		}
-		if len(probs) > 0 {
-			last = probs[len(probs)-1]
-		}
-		if len(got) != 1 || got[0].Name != "ok" || !found || last.Key != "db.connections[1].human-permission" || last.Code != "config.err.brokenperm" {
+		// the last problem is the one of the connection that names p
+		if !found || len(got) != 1 || got[0].Name != "ok" || probs[len(probs)-1].Key != "db.connections[1].human-permission" ||
+			!says(probs[len(probs)-1], with(i18n.Dictionary.ConfigErrBrokenPermission, "p")) {
 			t.Errorf("%s: connections %+v, problems %+v", name, got, probs)
-		}
-		for _, p := range probs {
-			if strings.Contains(p.Text(), "config.err.") {
-				t.Errorf("%s: a problem without a text: %s", name, p.Text())
-			}
 		}
 	}
 	// A permission that names one that names a mistake is a mistake too.

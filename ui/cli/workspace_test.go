@@ -27,7 +27,7 @@ func TestWriteWorkspaceList(t *testing.T) {
 	if len(lines) != 3 {
 		t.Fatalf("a header and a line for each workspace:\n%s", b.String())
 	}
-	if got := strings.Fields(lines[1]); strings.Join(got, " ") != "* gabcdefghij 作業用 3 "+i18n.T("workspace.list.current") {
+	if got := strings.Fields(lines[1]); strings.Join(got, " ") != "* gabcdefghij 作業用 3 "+i18n.Current().WorkspaceListCurrent() {
 		t.Errorf("the line of the own workspace: %q", lines[1])
 	}
 	if got := strings.Fields(lines[2]); strings.Join(got, " ") != "gklmnopqrst empty 0 -" {

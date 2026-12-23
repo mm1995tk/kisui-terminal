@@ -33,13 +33,13 @@ type SocketDirError struct {
 func (e *SocketDirError) Error() string {
 	switch e.Problem {
 	case SocketDirSymlink:
-		return fmt.Sprintf(i18n.T("socketdir.symlink"), e.Dir)
+		return i18n.Current().SocketDirSymlink(e.Dir)
 	case SocketDirOwner:
-		return fmt.Sprintf(i18n.T("socketdir.owner"), e.Dir, e.Owner, os.Getuid())
+		return i18n.Current().SocketDirOwner(e.Dir, e.Owner, os.Getuid())
 	case SocketDirMode:
-		return fmt.Sprintf(i18n.T("socketdir.mode"), e.Dir, uint32(e.Mode.Perm()))
+		return i18n.Current().SocketDirMode(e.Dir, uint32(e.Mode.Perm()))
 	}
-	return fmt.Sprintf(i18n.T("socketdir.notdir"), e.Dir)
+	return i18n.Current().SocketDirNotDir(e.Dir)
 }
 
 // CheckSocketDir checks that dir can hold the sockets of this user: it is a

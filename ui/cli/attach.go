@@ -19,7 +19,7 @@ import (
 // the process exit code.
 func runAttach(args []string) int {
 	if len(args) != 0 {
-		fmt.Fprintln(os.Stderr, i18n.T("attach.usage"))
+		fmt.Fprintln(os.Stderr, i18n.Current().AttachUsage())
 		return 2
 	}
 	sock, err := ctl.ServeSocketPath(buildinfo.Suffix())
@@ -140,7 +140,7 @@ func (p *serveProc) exited() (string, bool) {
 		if msg := strings.TrimSpace(string(b)); msg != "" {
 			return msg, true
 		}
-		return i18n.T("serve.failed"), true
+		return i18n.Current().ServeFailed(), true
 	default:
 		return "", false
 	}

@@ -1008,9 +1008,9 @@ func TestKnownKeysMatchKeyBytes(t *testing.T) {
 			t.Errorf("knownKeys lacks %q", k)
 		}
 	}
-	for _, lang := range []string{"en", "ja"} {
+	for _, lang := range []i18n.Lang{i18n.En, i18n.Ja} {
 		i18n.SetLang(lang)
-		if u := i18n.T("pane.keys.usage"); !strings.Contains(u, knownKeys) {
+		if u := i18n.Current().PaneKeysUsage(); !strings.Contains(u, knownKeys) {
 			t.Errorf("the usage (%s) does not list the keys of knownKeys: %s", lang, u)
 		}
 	}

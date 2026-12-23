@@ -19,7 +19,7 @@ func TestDispatchAndUsage(t *testing.T) {
 		{
 			name: "open",
 			args: "<file|url>",
-			help: "help.open",
+			help: i18n.Dictionary.HelpOpen,
 			run:  func(args []string) int { ran = "open " + strings.Join(args, " "); return 0 },
 			sub:  nil,
 		},
@@ -28,14 +28,14 @@ func TestDispatchAndUsage(t *testing.T) {
 			sub: []command{
 				{
 					name: "split",
-					help: "help.open",
+					help: i18n.Dictionary.HelpOpen,
 					run:  func(args []string) int { ran = "pane split"; return 3 },
 					args: "",
 					sub:  nil,
 				},
 			},
 			args: "",
-			help: "",
+			help: nil,
 			run:  nil,
 		},
 	}
@@ -169,7 +169,7 @@ func TestWritePaneList(t *testing.T) {
 	if !strings.HasPrefix(lines[1], "* t1") || !strings.Contains(lines[1], "w1 repo") {
 		t.Errorf("the line of the own pane: %q", lines[1])
 	}
-	if !strings.HasPrefix(lines[2], "  t2") || !strings.Contains(lines[2], "reviewer") || !strings.Contains(lines[2], "a b") || !strings.Contains(lines[2], i18n.T("pane.list.ended")) {
+	if !strings.HasPrefix(lines[2], "  t2") || !strings.Contains(lines[2], "reviewer") || !strings.Contains(lines[2], "a b") || !strings.Contains(lines[2], i18n.Current().PaneListEnded()) {
 		t.Errorf("the line of the named pane: %q", lines[2])
 	}
 

@@ -167,7 +167,7 @@ func TestRunDBOutsidePane(t *testing.T) {
 }
 
 func TestWriteDBConnections(t *testing.T) {
-	i18n.SetLang("en")
+	i18n.SetLang(i18n.En)
 	var res dbConnections
 	if err := json.Unmarshal([]byte(`{"connections": [
 		{"name": "shop", "variant": "prod", "kind": "postgres", "host": "db.example.com", "port": 5432, "user": "app", "database": "shop", "agent": {"run": "free", "propose": true, "elevated": {"from": "reader", "until": "2026-01-01T00:00:00Z", "remainingSeconds": 725}}},
@@ -191,13 +191,13 @@ func TestWriteDBConnections(t *testing.T) {
 	}
 	out.Reset()
 	errs.Reset()
-	if err := writeDBConnections(&out, &errs, dbConnections{Connections: nil, Problems: nil}); err != nil || out.Len() != 0 || errs.String() != i18n.T("db.connections.none")+"\n" {
+	if err := writeDBConnections(&out, &errs, dbConnections{Connections: nil, Problems: nil}); err != nil || out.Len() != 0 || errs.String() != i18n.Current().DBConnectionsNone()+"\n" {
 		t.Errorf("no connections: %q %q %v", out.String(), errs.String(), err)
 	}
 }
 
 func TestWriteDBSchema(t *testing.T) {
-	i18n.SetLang("en")
+	i18n.SetLang(i18n.En)
 	cat := db.Catalog{Schemas: []db.CatalogSchema{
 		{Name: "audit", Tables: []db.CatalogTable{
 			{Name: "users", Kind: db.TableKindView, Columns: []db.CatalogColumn{{Name: "id", Type: "integer"}}},
@@ -244,7 +244,7 @@ func TestWriteDBSchema(t *testing.T) {
 }
 
 func TestWriteDBResult(t *testing.T) {
-	i18n.SetLang("en")
+	i18n.SetLang(i18n.En)
 	s := func(v string) *string { return &v }
 	var out, notes bytes.Buffer
 	res := db.Result{
@@ -321,15 +321,15 @@ func TestWriteDBResult(t *testing.T) {
 
 // A failure the agent cannot get around says what to do instead.
 func TestDBError(t *testing.T) {
-	i18n.SetLang("en")
+	i18n.SetLang(i18n.En)
 	err := errors.New("nope")
 	for _, c := range []struct {
 		name, code, hint string
 	}{
-		{"query", panecmd.CodeDenied, i18n.T("db.hint.denied")},
-		{"propose", panecmd.CodeDenied, i18n.T("db.hint.deniedPropose")},
-		{"schema", panecmd.CodePasswordRequired, i18n.T("db.hint.password")},
-		{"query", panecmd.CodeNotFound, i18n.T("db.hint.notFound")},
+		{"query", panecmd.CodeDenied, i18n.Current().DBHintDenied()},
+		{"propose", panecmd.CodeDenied, i18n.Current().DBHintDeniedPropose()},
+		{"schema", panecmd.CodePasswordRequired, i18n.Current().DBHintPassword()},
+		{"query", panecmd.CodeNotFound, i18n.Current().DBHintNotFound()},
 		{"propose", panecmd.CodeDeclined, ""},
 		{"query", "", ""},
 	} {
@@ -341,7 +341,7 @@ func TestDBError(t *testing.T) {
 			t.Errorf("%s %q: %q", c.name, c.code, got)
 		}
 	}
-	if got := dbError("query", "", panecmd.ErrNotInPane); got != i18n.T("pane.outside") {
+	if got := dbError("query", "", panecmd.ErrNotInPane); got != i18n.Current().PaneOutside() {
 		t.Errorf("outside a pane: %q", got)
 	}
 }

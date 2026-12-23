@@ -61,7 +61,7 @@ func windowRun(name, command string, args, out any) int {
 func windowRunWith(name string, rq panecmd.Request, args, out any) int {
 	pane, err := panecmd.FromEnv()
 	if err != nil {
-		fmt.Fprintln(os.Stderr, i18n.T("pane.outside"))
+		fmt.Fprintln(os.Stderr, i18n.Current().PaneOutside())
 		return 1
 	}
 	rq.Cmd = "window"
@@ -90,9 +90,9 @@ func windowRunWith(name string, rq panecmd.Request, args, out any) int {
 func windowError(name string, err error) string {
 	switch {
 	case errors.Is(err, panecmd.ErrNotInPane):
-		return i18n.T("pane.outside")
+		return i18n.Current().PaneOutside()
 	case errors.Is(err, panecmd.ErrNoServer):
-		return fmt.Sprintf(i18n.T("pane.noserve"), err)
+		return i18n.Current().PaneNoServe(err)
 	}
 	return fmt.Sprintf("kisui %s: %s", name, err)
 }

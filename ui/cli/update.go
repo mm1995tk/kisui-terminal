@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -15,16 +16,16 @@ import (
 // what the window found and returns the process exit code.
 func runUpdate(args []string) int {
 	if len(args) == 1 && (args[0] == "-h" || args[0] == "--help") {
-		fmt.Println(i18n.T("update.usage"))
+		fmt.Println(i18n.Current().UpdateUsage())
 		return 0
 	}
 	if len(args) != 0 {
-		fmt.Fprintln(os.Stderr, i18n.T("update.usage"))
+		fmt.Fprintln(os.Stderr, i18n.Current().UpdateUsage())
 		return 2
 	}
 	pane, err := panecmd.FromEnv()
 	if err != nil {
-		fmt.Fprintln(os.Stderr, i18n.T("pane.outside"))
+		fmt.Fprintln(os.Stderr, i18n.Current().PaneOutside())
 		return 1
 	}
 	r, err := pane.Do(panecmd.Request{
@@ -56,7 +57,7 @@ func runUpdate(args []string) int {
 		Program:    "",
 	})
 	if err != nil {
-		fmt.Fprintln(os.Stderr, paneError(err, "update.failed"))
+		fmt.Fprintln(os.Stderr, paneError(err, i18n.Dictionary.UpdateFailed))
 		return 1
 	}
 	return printUpdate(os.Stdout, os.Stderr, r.Update)
@@ -67,16 +68,16 @@ func runUpdate(args []string) int {
 func printUpdate(stdout, stderr io.Writer, u *panecmd.UpdateResult) int {
 	switch {
 	case u == nil:
-		fmt.Fprintf(stderr, i18n.T("update.failed")+"\n", "no answer")
+		fmt.Fprintln(stderr, i18n.Current().UpdateFailed(errors.New("no answer")))
 		return 1
 	case u.Status == panecmd.UpdateAvailable:
-		fmt.Fprintf(stdout, i18n.T("update.available")+"\n", u.Version, u.Current)
+		fmt.Fprintln(stdout, i18n.Current().UpdateAvailable(u.Version, u.Current))
 	case u.Status == panecmd.UpdateLatest:
-		fmt.Fprintf(stdout, i18n.T("update.latest")+"\n", u.Current)
+		fmt.Fprintln(stdout, i18n.Current().UpdateLatest(u.Current))
 	case u.Status == panecmd.UpdateManual:
-		fmt.Fprintln(stdout, i18n.T("update.manual"))
+		fmt.Fprintln(stdout, i18n.Current().UpdateManual())
 	default:
-		fmt.Fprintf(stderr, i18n.T("update.checkfailed")+"\n", u.Error)
+		fmt.Fprintln(stderr, i18n.Current().UpdateCheckFailed(u.Error))
 		return 1
 	}
 	return 0

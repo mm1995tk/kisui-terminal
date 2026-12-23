@@ -2,7 +2,6 @@ package cli
 
 import (
 	"encoding/json"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -235,7 +234,7 @@ func TestPrintableContext(t *testing.T) {
 	}}, Workspace: contextWorkspace{ID: "", Name: ""}, Omitted: 0}); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(gone.String(), "gone-vm "+i18n.T("workspace.context.unlisted")) {
+	if !strings.Contains(gone.String(), "gone-vm "+i18n.Current().WorkspaceContextUnlisted()) {
 		t.Errorf("an unlisted machine is marked: %q", gone.String())
 	}
 	var back contextOutput
@@ -310,11 +309,11 @@ func TestContextTitleFromPage(t *testing.T) {
 		t.Fatal(err)
 	}
 	lines := strings.Split(strings.TrimRight(table.String(), "\n"), "\n")
-	if len(lines) != 3 || !strings.Contains(lines[1], i18n.T("workspace.context.fromPage")+" Docs") || strings.Contains(lines[2], i18n.T("workspace.context.fromPage")) {
+	if len(lines) != 3 || !strings.Contains(lines[1], i18n.Current().WorkspaceContextFromPage()+" Docs") || strings.Contains(lines[2], i18n.Current().WorkspaceContextFromPage()) {
 		t.Errorf("the table marks only the title from the page:\n%s", table.String())
 	}
 	had := contextAddText(contextAddOutput{Status: "had", Workspace: contextWorkspace{Name: "w", ID: ""}, Item: page})
-	if had != fmt.Sprintf(i18n.T("workspace.context.add.had"), "w", "https://example.com/ ("+i18n.T("workspace.context.fromPage")+" Docs)") {
+	if had != i18n.Current().WorkspaceContextAddHad("w", "https://example.com/ ("+i18n.Current().WorkspaceContextFromPage()+" Docs)") {
 		t.Errorf("had: %q", had)
 	}
 }
@@ -431,7 +430,7 @@ func TestContextAddText(t *testing.T) {
 		URL:       "",
 		Unlisted:  false,
 	}})
-	if added != fmt.Sprintf(i18n.T("workspace.context.add.added"), "review", "dev: /srv/app (app)") {
+	if added != i18n.Current().WorkspaceContextAddAdded("review", "dev: /srv/app (app)") {
 		t.Errorf("added: %q", added)
 	}
 	had := contextAddText(contextAddOutput{Status: "had", Workspace: contextWorkspace{ID: "gabc", Name: ""}, Item: contextInfo{
@@ -443,7 +442,7 @@ func TestContextAddText(t *testing.T) {
 		Unlisted:  false,
 		Path:      "",
 	}})
-	if had != fmt.Sprintf(i18n.T("workspace.context.add.had"), "gabc", "https://example.com/") {
+	if had != i18n.Current().WorkspaceContextAddHad("gabc", "https://example.com/") {
 		t.Errorf("had: %q", had)
 	}
 	// a control character from the answer is not printed

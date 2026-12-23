@@ -169,7 +169,7 @@ func TestCheckSocketDirMissing(t *testing.T) {
 // The text of every problem names the directory, in both languages.
 func TestSocketDirErrorText(t *testing.T) {
 	t.Cleanup(func() { i18n.SetLang(i18n.Default) })
-	for _, lang := range []string{i18n.English, i18n.Japanese} {
+	for _, lang := range []i18n.Lang{i18n.En, i18n.Ja} {
 		i18n.SetLang(lang)
 		for _, e := range []*SocketDirError{
 			{
