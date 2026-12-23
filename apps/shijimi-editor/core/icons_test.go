@@ -7,17 +7,6 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/explorer"
 )
 
-func TestThemeIconKindsExist(t *testing.T) {
-	kinds := explorer.IconKinds()
-	for _, th := range theme.All {
-		for k := range th.Icons {
-			if !kinds[k] {
-				t.Errorf("%s: unknown icon kind %q", th.Name, k)
-			}
-		}
-	}
-}
-
 func TestIconForFollowsTheme(t *testing.T) {
 	prev := theme.Current()
 	t.Cleanup(func() { theme.Activate(prev) })

@@ -55,15 +55,6 @@ func TestSnippetTabMovesBetweenStops(t *testing.T) {
 	}
 }
 
-func TestSnippetMirrorsEditTogether(t *testing.T) {
-	a, b := snipSetup(t, "")
-	a.snip.Start(b, buffer.Pos{Row: 0, Col: 0}, "${1:n} := $1")
-	pressKeys(a, "a", "b")
-	if got := b.Text(); got != "ab := ab" {
-		t.Fatalf("text = %q", got)
-	}
-}
-
 func TestSnippetEndsWhenCursorLeavesStop(t *testing.T) {
 	a, b := snipSetup(t, "")
 	a.snip.Start(b, buffer.Pos{Row: 0, Col: 0}, "f(${1:a}, ${2:b})")
@@ -83,25 +74,6 @@ func TestSnippetEscEndsSession(t *testing.T) {
 	}
 }
 
-func TestSnippetAdjacentStopsDoNotSwallowTyping(t *testing.T) {
-	a, b := snipSetup(t, "")
-	a.snip.Start(b, buffer.Pos{Row: 0, Col: 0}, "${1:x}$0")
-	pressKeys(a, "a", "b")
-	pressKey(a, keys.KeyTab)
-	if a.snip.Open() || b.Cur != (buffer.Pos{Col: 2, Row: 0}) || b.Anchor != nil {
-		t.Fatalf("cursor = %v anchor = %v being filled in: %v", b.Cur, b.Anchor, a.snip.Open())
-	}
-
-	a, b = snipSetup(t, "")
-	a.snip.Start(b, buffer.Pos{Row: 0, Col: 0}, "${1:x}${2:y}")
-	pressKeys(a, "a", "b")
-	pressKey(a, keys.KeyTab)
-	pressKeys(a, "Z")
-	if got := b.Text(); got != "abZ" {
-		t.Fatalf("text = %q", got)
-	}
-}
-
 func TestSnippetUndoEndsSession(t *testing.T) {
 	a, b := snipSetup(t, "")
 	a.snip.Start(b, buffer.Pos{Row: 0, Col: 0}, "f(${1:a}, ${2:b})")
@@ -113,41 +85,5 @@ func TestSnippetUndoEndsSession(t *testing.T) {
 	pressKey(a, keys.KeyTab) // plain indentation now, not a jump to a stale stop
 	if a.snip.Open() {
 		t.Fatal("session should have ended")
-	}
-}
-
-func TestSnippetReverseOrderAdjacentStops(t *testing.T) {
-	a, b := snipSetup(t, "")
-	a.snip.Start(b, buffer.Pos{Row: 0, Col: 0}, "${2:b}${1:a}")
-	pressKeys(a, "x")
-	pressKey(a, keys.KeyTab)
-	pressKeys(a, "Z")
-	if got := b.Text(); got != "Zx" {
-		t.Fatalf("text = %q", got)
-	}
-
-	a, b = snipSetup(t, "")
-	a.snip.Start(b, buffer.Pos{Row: 0, Col: 0}, "$1$2")
-	pressKeys(a, "p")
-	pressKey(a, keys.KeyTab)
-	pressKeys(a, "q")
-	if got := b.Text(); got != "pq" {
-		t.Fatalf("empty stops: text = %q", got)
-	}
-}
-
-func TestSnippetStopBeforeMirror(t *testing.T) {
-	for _, c := range []struct{ in, want string }{
-		{in: "${1:a} ${2:b}${1:c}", want: "x Zx"},
-		{in: "${1:a}${2:b}${1:c}", want: "xZx"},
-	} {
-		a, b := snipSetup(t, "")
-		a.snip.Start(b, buffer.Pos{Row: 0, Col: 0}, c.in)
-		pressKeys(a, "x")
-		pressKey(a, keys.KeyTab)
-		pressKeys(a, "Z")
-		if got := b.Text(); got != c.want {
-			t.Errorf("%q: text = %q, want %q", c.in, got, c.want)
-		}
 	}
 }

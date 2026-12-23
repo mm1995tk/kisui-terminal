@@ -37,25 +37,6 @@ func TestHelixKeysRemap(t *testing.T) {
 	}
 }
 
-func TestHelixSelectKeysInheritNormal(t *testing.T) {
-	a := newCoreWithText(t, "one\ntwo\nthree\n")
-	a.Cfg.Keys = config.Keys{
-		Normal: map[string]string{"j": "move_char_right"},
-		Select: map[string]string{"j": "extend_line_below"},
-		Insert: nil,
-	}
-	a.loadKeymap()
-	b := a.CurText().Buf
-	pressKeys(a, "j")
-	if b.Cur.Col != 1 || b.Cur.Row != 0 {
-		t.Fatalf("normal j = %v", b.Cur)
-	}
-	pressKeys(a, "v", "j")
-	if _, e, ok := b.Selection(); !ok || e.Row < 1 {
-		t.Fatalf("select j should extend by line, cur = %v", b.Cur)
-	}
-}
-
 func TestRepeatLastInsert(t *testing.T) {
 	a := newCoreWithText(t, "one\ntwo\nthree\n")
 	b := a.CurText().Buf
@@ -67,27 +48,6 @@ func TestRepeatLastInsert(t *testing.T) {
 	pressKeys(a, "j", "j", ".")
 	if got := b.Lines; len(got) != 6 || string(got[1]) != "foo" || string(got[4]) != "foo" || a.Helix.Mode != ModeNormal {
 		t.Fatalf("o foo then . : %q mode %v", got, a.Helix.Mode)
-	}
-}
-
-func TestRepeatLastInsertChange(t *testing.T) {
-	a := newCoreWithText(t, "ab\ncd\n")
-	b := a.CurText().Buf
-	pressKeys(a, "c", "b", "a", "r", "esc")
-	pressKeys(a, "j", "g", "h", ".")
-	if string(b.Lines[0]) != "barb" || string(b.Lines[1]) != "bard" {
-		t.Fatalf("c bar then . = %q", b.Lines)
-	}
-}
-
-func TestRepeatLastInsertRemap(t *testing.T) {
-	a := newCoreWithText(t, "x\n")
-	a.Cfg.Keys = config.Keys{Normal: map[string]string{"q": "repeat_last_insert"}, Insert: nil, Select: nil}
-	a.loadKeymap()
-	b := a.CurText().Buf
-	pressKeys(a, "A", "!", "esc", "q")
-	if string(b.Lines[0]) != "x!!" {
-		t.Fatalf("got %q", string(b.Lines[0]))
 	}
 }
 

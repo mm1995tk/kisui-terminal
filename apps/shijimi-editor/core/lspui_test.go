@@ -53,6 +53,34 @@ func TestAcceptedCompletionGoesIntoTheFile(t *testing.T) {
 	}
 }
 
+// The list and the popup of the signature go with what is typed and erased.
+func TestPopupsFollowTheKeys(t *testing.T) {
+	a := answered(t, "x = f", "foo", 0)
+	erase := func() {
+		a.Update(keys.Key{Code: keys.KeyBackspace, ShiftedCode: 0, BaseCode: 0, Text: "", Mod: 0, Repeat: false})
+	}
+	pressKeys(a, "o")
+	erase()
+	if !a.Completing() {
+		t.Error("the list closed inside its word")
+	}
+	erase()
+	erase()
+	if a.LspUI.Comp != nil {
+		t.Error("the list stays after its word was erased")
+	}
+
+	help := lspdata.SignatureHelp{Label: "f()", ParamStart: 0, ParamEnd: 0}
+	pressKeys(a, "f", "(")
+	a.HandleEvent(signatureMsg{Asked: a.LspUI.Sig.Ask(a.CurText().Buf, false), Help: &help})
+	if a.SignatureTab() != a.CurText() {
+		t.Fatal("no signature")
+	}
+	if pressKeys(a, ")"); a.LspUI.Sig.Open() {
+		t.Error("the signature stays after the call was closed")
+	}
+}
+
 func TestRepliesWithNothingToShowAreSaid(t *testing.T) {
 	a := newCoreWithText(t, "x\n")
 	a.HandleEvent(HoverMsg{Text: "", Mouse: nil})
@@ -260,5 +288,29 @@ func TestDiagnosticsAreSteppedThroughAndListed(t *testing.T) {
 	a.Pal.OnPick(0)
 	if got := a.CurText().Buf.Cur.Row; got != 1 {
 		t.Errorf("picked: row %d", got)
+	}
+}
+
+// The line of a place in a file that is not open is read from the file, which a
+// device is not.
+func TestLineOfReadsOnlyRegularFiles(t *testing.T) {
+	zero := filepath.Join(t.TempDir(), "zero")
+	if err := os.Symlink("/dev/zero", zero); err != nil {
+		t.Fatal(err)
+	}
+	if got := newCoreAt(t.TempDir(), "").lineOf(zero, 0); got != "" {
+		t.Errorf("read /dev/zero: %q", got)
+	}
+}
+
+func TestTypingWithoutLanguageServerIsSilent(t *testing.T) {
+	a := newCoreWithText(t, "")
+	a.Focus = FocusEditor
+	pressKeys(a, "i", "a", "b", "c")
+	if got := a.CurText().Buf.Text(); got != "abc" {
+		t.Fatalf("text = %q, want %q", got, "abc")
+	}
+	if a.Status.Err {
+		t.Fatalf("typing reported an error: %q", a.Status.Msg)
 	}
 }

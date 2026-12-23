@@ -1,7 +1,6 @@
 package core
 
 import (
-	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -10,13 +9,11 @@ import (
 	"time"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/hang"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/popup"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/prdata"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/prline"
-	"github.com/mm1995tk/shijimi-editor/core/internal/feature/review"
 )
 
 func gitOut(t *testing.T, dir string, args ...string) string {
@@ -89,33 +86,6 @@ func prAppWith(t *testing.T, edit func(lines []string) []string) (*Core, string)
 	return a, file
 }
 
-func TestStaleFilesFollowTheWorkingTree(t *testing.T) {
-	a, file := prApp(t)
-	if a.Gd.StaleAll || len(a.Gd.Stale) != 0 {
-		t.Fatalf("clean tree: staleAll=%v stale=%v", a.Gd.StaleAll, a.Gd.Stale)
-	}
-	// an edit saved to a.txt makes it stale; undoing it makes it clean again
-	orig, _ := os.ReadFile(file)
-	os.WriteFile(file, append([]byte("top\n"), orig...), 0o644)
-	os.WriteFile(filepath.Join(a.Root, "new.txt"), []byte("n\n"), 0o644)
-	a.ApplyChanges(LoadChanges(a.Gd.Gen, a.Root, BasePR, a.Gd.Pr).(ChangesLoadedMsg))
-	if !a.Gd.IsStale("a.txt") || !a.Gd.IsStale("new.txt") || a.Gd.IsStale("b.txt") {
-		t.Errorf("after edit: %v", a.Gd.Stale)
-	}
-	os.WriteFile(file, orig, 0o644)
-	a.ApplyChanges(LoadChanges(a.Gd.Gen, a.Root, BasePR, a.Gd.Pr).(ChangesLoadedMsg))
-	if a.Gd.IsStale("a.txt") {
-		t.Error("a.txt still stale after undoing the edit")
-	}
-	// a head commit that is not here: every file is stale
-	pr := *a.Gd.Pr
-	pr.HeadRefOid = strings.Repeat("1", 40)
-	a.ApplyChanges(LoadChanges(a.Gd.Gen, a.Root, BasePR, &pr).(ChangesLoadedMsg))
-	if !a.Gd.StaleAll || !a.Gd.IsStale("b.txt") {
-		t.Error("missing head commit did not make files stale")
-	}
-}
-
 func TestCommentRefusedOnStaleOrUnsavedFile(t *testing.T) {
 	a, _ := prApp(t)
 	a.CurText().Buf.Cur = buffer.Pos{Row: 9, Col: 0}
@@ -133,60 +103,6 @@ func TestCommentRefusedOnStaleOrUnsavedFile(t *testing.T) {
 	a.ReviewKey("c")
 	if a.Review.Composer != nil || !a.Status.Err {
 		t.Error("comment on an unsaved buffer")
-	}
-}
-
-func TestInHunk(t *testing.T) {
-	a, _ := prApp(t)
-	dv := a.DiffFor(a.CurText())
-	for row, want := range map[int]bool{5: false, 6: true, 9: true, 12: true, 13: false} {
-		if got := inHunk(dv, row); got != want {
-			t.Errorf("row %d: %v", row, got)
-		}
-	}
-}
-
-func TestSuggestion(t *testing.T) {
-	thread := prdata.Thread{Lines: prline.Lines(prline.Head, 2, 3), Comments: []prdata.Comment{
-		{Body: "前\n```suggestion\nold\n```", Author: "", Created: time.Time{}},
-		{Body: "直しました\n```suggestion\nnew1\nnew2\n```\n後", Author: "", Created: time.Time{}},
-	},
-		ID:       "",
-		Path:     "",
-		File:     false,
-		Resolved: false,
-		Outdated: false,
-		Pending:  false,
-	}
-	th := &thread
-	if got := review.Suggestion(th); strings.Join(got, "|") != "new1|new2" {
-		t.Errorf("got %q", got)
-	}
-	thread2 := prdata.Thread{
-		Lines:    prline.Line(prline.Head, 1),
-		Comments: []prdata.Comment{{Body: "```suggestion\n```", Author: "", Created: time.Time{}}},
-		ID:       "",
-		Path:     "",
-		File:     false,
-		Resolved: false,
-		Outdated: false,
-		Pending:  false,
-	}
-	if got := review.Suggestion(&thread2); got == nil || len(got) != 0 {
-		t.Errorf("empty suggestion: %q", got)
-	}
-	thread3 := prdata.Thread{
-		Lines:    prline.Line(prline.Head, 1),
-		Comments: []prdata.Comment{{Body: "```go\nx\n```", Author: "", Created: time.Time{}}},
-		ID:       "",
-		Path:     "",
-		File:     false,
-		Resolved: false,
-		Outdated: false,
-		Pending:  false,
-	}
-	if review.Suggestion(&thread3) != nil {
-		t.Error("a go block is not a suggestion")
 	}
 }
 
@@ -498,40 +414,6 @@ func TestLateAnswersForAnotherPRAreDropped(t *testing.T) {
 	})
 	if len(a.Review.Threads) != 1 || a.Review.Card == nil || a.Review.Card.Thread != fresh {
 		t.Error("card not moved to the reloaded thread")
-	}
-}
-
-func TestInHunkAroundDeletion(t *testing.T) {
-	// base 1..10, buffer has line 5 deleted: the deletion sits between buffer
-	// lines 3 and 4 (0-based); 3 lines of context on each side make rows 1..6
-	// the hunk
-	diffView := DiffView{
-		Rev:      "",
-		Path:     "",
-		Old:      nil,
-		Lexer:    nil,
-		Single:   false,
-		Split:    false,
-		Rows:     nil,
-		NewIdx:   nil,
-		OldIdx:   nil,
-		Changed:  nil,
-		OldSpans: nil,
-		NewSpans: nil,
-		Hunks:    nil,
-		Sub:      0,
-		SubRow:   0, Left: nil}
-	dv := &diffView
-	for i := 1; i <= 10; i++ {
-		dv.Old = append(dv.Old, fmt.Sprint(i))
-	}
-	b := buffer.New()
-	b.Insert("1\n2\n3\n4\n6\n7\n8\n9\n10")
-	dv.Build(b, false, hang.Rows{Notes: nil, Bubble: hang.Bubble{After: 0, Rows: 0}}, 0)
-	for row, want := range map[int]bool{0: false, 1: true, 3: true, 6: true, 7: false} {
-		if got := inHunk(dv, row); got != want {
-			t.Errorf("row %d: %v", row, got)
-		}
 	}
 }
 

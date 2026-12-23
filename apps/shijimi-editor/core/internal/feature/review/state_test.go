@@ -378,6 +378,25 @@ func TestGotoThread(t *testing.T) {
 	}
 }
 
+// The last block of a thread is its suggestion. A thread of the base has none:
+// its lines are not in the file.
+func TestSuggestion(t *testing.T) {
+	th := thread("T", prline.Lines(prline.Head, 2, 3),
+		"前\n```suggestion\nold\n```", "直しました\n```suggestion\nnew1\nnew2\n```\n後")
+	if got := Suggestion(th); !slices.Equal(got, []string{"new1", "new2"}) {
+		t.Errorf("got %q", got)
+	}
+	if got := Suggestion(thread("T", head(1), "```suggestion\n```")); got == nil || len(got) != 0 {
+		t.Errorf("empty suggestion: %q", got)
+	}
+	if Suggestion(thread("T", head(1), "```go\nx\n```")) != nil {
+		t.Error("a go block is not a suggestion")
+	}
+	if Suggestion(thread("T", prline.Line(prline.Base, 1), "```suggestion\nx\n```")) != nil {
+		t.Error("a suggestion on a line of the base can be applied")
+	}
+}
+
 // A suggestion replaces the lines of its thread; an empty one takes them out
 // with their line break.
 func TestApplySuggestion(t *testing.T) {

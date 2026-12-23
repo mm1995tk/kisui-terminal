@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/config"
@@ -238,5 +239,21 @@ func TestRestrictIfNeeded(t *testing.T) {
 		addProject(t, root)
 		s.RestrictIfNeeded(root, single)
 		is(t, s, root, false, extcmd.Off)
+	}
+}
+
+// The question names the folder and its parent, and the answers are in order.
+func TestOverlay(t *testing.T) {
+	s, root := opened(t, true)
+	s.AskIfRestricted()
+	ov := s.Overlay(root, msg.Msg.String)
+	if len(ov.Items) != NumChoices || ov.Active != ChoiceThis {
+		t.Fatalf("items = %d, active = %d", len(ov.Items), ov.Active)
+	}
+	if got := ov.Lines[0].Spans[0].Text; got != root {
+		t.Fatalf("path = %q", got)
+	}
+	if got := ov.Items[ChoiceParent].Label.String(); !strings.Contains(got, filepath.Dir(root)) {
+		t.Fatalf("parent = %q", got)
 	}
 }

@@ -175,23 +175,3 @@ func TestPaneSyntaxStyles(t *testing.T) {
 		t.Errorf("keyword color = %q, want %q", theme.Color(style.StyleSyntaxKeyword), kw)
 	}
 }
-
-// A click maps the screen column to the rune of the clicked line, from the
-// characters of that line.
-func TestMouseColumnToRune(t *testing.T) {
-	line := []rune("a世é\tb")
-	for _, c := range []struct{ vis, col int }{
-		{vis: 0, col: 0}, {vis: 1, col: 1}, // a | 世 starts at 1
-		{vis: 2, col: 1},                   // 世 takes the cells 1 and 2; both put the cursor before it
-		{vis: 3, col: 2},                   // the cell after it puts the cursor after it
-		{vis: 4, col: 3},                   // e at 3, combining at 4
-		{vis: 5, col: 4},                   // the tab starts at 5
-		{vis: 6, col: 4}, {vis: 7, col: 5}, // inside the tab (cells 5 to 7): the nearer edge
-		{vis: 8, col: 5},          // b
-		{vis: 99, col: len(line)}, // past the end
-	} {
-		if got := buffer.ColFromVisual(line, c.vis); got != c.col {
-			t.Errorf("ColFromVisual(%d) = %d, want %d", c.vis, got, c.col)
-		}
-	}
-}

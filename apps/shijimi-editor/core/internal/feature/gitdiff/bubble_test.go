@@ -4,7 +4,6 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/diff"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/hang"
 )
 
@@ -24,9 +23,7 @@ func TestBubbleRoomInTheChangeBar(t *testing.T) {
 		{name: "under the last line of the file", after: 3, rows: 2},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			f := diff.File{OldPath: "", NewPath: "f", Status: "added", Hunks: nil, Added: 0, Deleted: 0} // "added": NewView runs no git
-			dv := NewView(&f, "", "")
-			dv.Single, dv.Old = false, []string{"a", "b", "c", "d"}
+			dv := comparing("a", "b", "c", "d")
 			dv.Build(b, true, hang.Rows{Notes: nil, Bubble: hang.Bubble{After: c.after, Rows: 3}}, 0)
 			n := 0
 			for _, r := range dv.Rows {

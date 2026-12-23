@@ -5,6 +5,8 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/lspdata"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/popup"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
 )
 
 // typing is a buffer that holds text with the cursor at its end.
@@ -101,6 +103,15 @@ func TestCompletionFollowsTyping(t *testing.T) {
 		t.Fatalf("nothing matches: %+v", s.Comp)
 	}
 
+	b = typing("x a")
+	s = completing(t, b, item("abc"))
+	b.Backspace()
+	b.Backspace()
+	if s.CompletionErased(); s.Comp != nil {
+		t.Fatalf("erased past the start of the word: %+v", s.Comp)
+	}
+	s.CompletionErased() // no list: nothing to do
+
 	b = typing("a")
 	s = completing(t, b, item("abc"))
 	b.Insert("(")
@@ -181,6 +192,22 @@ func TestSignatureReplies(t *testing.T) {
 	sh.Take(SignatureReply{Asked: asked, Help: &help}, b, true)
 	if sh.Open() {
 		t.Error("a reply asked for before the popup was closed opened it")
+	}
+}
+
+func TestSignatureOverlay(t *testing.T) {
+	b := typing("f(a, b)")
+	b.Path, b.Cur.Col = "/a.go", 2
+	help := lspdata.SignatureHelp{Label: "f(a int, b string)", ParamStart: 9, ParamEnd: 17}
+	sh := &closed().Sig
+	sh.Take(SignatureReply{Asked: sh.Ask(b, true), Help: &help}, b, true)
+	ov := sh.Overlay()
+	if ov.Kind != popup.OverlaySignature || ov.Pane != "/a.go" || ov.At == nil || *ov.At != (buffer.Pos{Row: 0, Col: 2}) || len(ov.Lines) != 1 {
+		t.Fatalf("overlay = %+v", ov)
+	}
+	sp := ov.Lines[0].Spans
+	if len(sp) != 3 || sp[0].Text != "f(a int, " || sp[1].Text != "b string" || sp[1].Style != style.StylePaletteHi || sp[2].Text != ")" {
+		t.Fatalf("spans = %+v", sp)
 	}
 }
 

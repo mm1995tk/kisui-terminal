@@ -80,3 +80,47 @@ func TestSnippetEndsWhenLeft(t *testing.T) {
 		}
 	}
 }
+
+// typeAll types text a character at a time, at every cursor.
+func typeAll(b *buffer.Buffer, text string) {
+	for _, r := range text {
+		b.ForEachCursor(func() { b.TypeRune(r) })
+	}
+}
+
+func TestMirrorsAreFilledTogether(t *testing.T) {
+	_, b := started(t, "", "${1:n} := $1")
+	typeAll(b, "ab")
+	if got := b.Text(); got != "ab := ab" {
+		t.Errorf("text = %q", got)
+	}
+}
+
+// What is typed into a stop does not go into another that touches it, in
+// whichever order the text has them.
+func TestStopsThatTouch(t *testing.T) {
+	for _, c := range []struct{ snip, first, second, want string }{
+		{snip: "${1:x}${2:y}", first: "ab", second: "Z", want: "abZ"},
+		{snip: "${2:b}${1:a}", first: "x", second: "Z", want: "Zx"},
+		{snip: "$1$2", first: "p", second: "q", want: "pq"},
+		{snip: "${1:a} ${2:b}${1:c}", first: "x", second: "Z", want: "x Zx"},
+		{snip: "${1:a}${2:b}${1:c}", first: "x", second: "Z", want: "xZx"},
+	} {
+		s, b := started(t, "", c.snip)
+		typeAll(b, c.first)
+		if !s.Key("tab", b) {
+			t.Fatalf("%q: Tab is not the snippet's", c.snip)
+		}
+		typeAll(b, c.second)
+		if got := b.Text(); got != c.want {
+			t.Errorf("%q: text = %q, want %q", c.snip, got, c.want)
+		}
+	}
+
+	// the end right after the only stop
+	s, b := started(t, "", "${1:x}$0")
+	typeAll(b, "ab")
+	if !s.Key("tab", b) || s.Open() || b.Cur != (buffer.Pos{Row: 0, Col: 2}) || b.Anchor != nil {
+		t.Errorf("cursor = %v anchor = %v being filled in: %v", b.Cur, b.Anchor, s.Open())
+	}
+}

@@ -10,7 +10,6 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/prdata"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/prline"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/review"
@@ -128,105 +127,6 @@ func fakeGH(t *testing.T, out string) (root string, calls func() string) {
 		b, _ := os.ReadFile(log)
 		os.Remove(log)
 		return string(b)
-	}
-}
-
-// The list, the lookup and the checkout of a pull request on GitHub run these
-// gh commands, argument for argument.
-func TestGitHubPRCommands(t *testing.T) {
-	oid := strings.Repeat("a", 40)
-	one := `{"id":"PR_1","number":7,"title":"t","url":"https://example/pr/7","headRefOid":"` + oid + `","headRefName":"feature","baseRefName":"main","state":"OPEN","isDraft":true,"author":{"login":"u"}}`
-	root, calls := fakeGH(t, one)
-
-	pr, err := prhost.View(root, 7)
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := prdata.Info{
-		ID:          "PR_1",
-		Number:      7,
-		Title:       "t",
-		URL:         "https://example/pr/7",
-		HeadRefOid:  oid,
-		HeadRefName: "feature",
-		BaseRefName: "main",
-		State:       "OPEN",
-		IsDraft:     true,
-		Author: struct {
-			Login string "json:\"login\""
-		}{Login: "u"},
-		Host: "",
-	}
-	if *pr != want {
-		t.Errorf("pr = %+v", *pr)
-	}
-	if got, want := calls(), "pr\nview\n7\n--json\nid,number,title,url,headRefOid,headRefName,baseRefName,state,isDraft,author\n--\n"; got != want {
-		t.Errorf("view 7 ran gh with %q", got)
-	}
-	if _, err := prhost.View(root, 0); err != nil {
-		t.Fatal(err)
-	}
-	if got, want := calls(), "pr\nview\n--json\nid,number,title,url,headRefOid,headRefName,baseRefName,state,isDraft,author\n--\n"; got != want {
-		t.Errorf("view of the branch ran gh with %q", got)
-	}
-
-	if err := prhost.Checkout(root, pr); err != nil {
-		t.Fatal(err)
-	}
-	if got, want := calls(), "pr\ncheckout\n7\n--\n"; got != want {
-		t.Errorf("checkout ran gh with %q", got)
-	}
-
-	root, calls = fakeGH(t, `[{"number":7,"title":"t","headRefName":"feature","isDraft":true,"author":{"login":"u"}},{"number":8}]`)
-	prs, err := prhost.OfBranch(root, "feature")
-	if err != nil || len(prs) != 2 || prs[0].Number != 7 || prs[0].Title != "t" || prs[0].HeadRefName != "feature" || !prs[0].IsDraft || prs[0].Author.Login != "u" || prs[1].Number != 8 {
-		t.Errorf("prs = %+v, %v", prs, err)
-	}
-	if got, want := calls(), "pr\nlist\n--head\nfeature\n--json\nnumber,title,headRefName,isDraft,author\n--\n"; got != want {
-		t.Errorf("the pull requests of a branch ran gh with %q", got)
-	}
-	m, ok := listPRs(root, RightHead)[0].(Run).Run().(prListMsg)
-	if !ok || m.Err != nil || len(m.PRs) != 2 || m.PRs[1].Number != 8 || m.Right != RightHead {
-		t.Errorf("list = %+v", m)
-	}
-	if got, want := calls(), "pr\nlist\n--limit\n100\n--json\nnumber,title,headRefName,isDraft,author\n--\n"; got != want {
-		t.Errorf("the list ran gh with %q", got)
-	}
-}
-
-// What gh says when it fails is the error, after the name of the command; a
-// pull request git would misread is refused.
-func TestGitHubPRErrors(t *testing.T) {
-	root, _ := fakeGH(t, "")
-	os.WriteFile(filepath.Join(filepath.Dir(os.Getenv("GH_OUT")), "gh"), []byte("#!/bin/sh\necho 'no pull requests found' >&2\necho more >&2\nexit 1\n"), 0o755)
-	info := prdata.Info{
-		Number:      7,
-		ID:          "",
-		Title:       "",
-		URL:         "",
-		HeadRefOid:  "",
-		HeadRefName: "",
-		BaseRefName: "",
-		State:       "",
-		IsDraft:     false,
-		Author: struct {
-			Login string "json:\"login\""
-		}{Login: ""},
-		Host: "",
-	}
-	pr := &info
-	_, viewErr := prhost.View(root, 7)
-	_, branchErr := prhost.OfBranch(root, "feature")
-	list := listPRs(root, RightWork)[0].(Run).Run().(prListMsg)
-	for what, err := range map[string]error{"view": viewErr, "branch": branchErr, "list": list.Err, "checkout": prhost.Checkout(root, pr)} {
-		if err == nil || err.Error() != "gh: no pull requests found" {
-			t.Errorf("%s: err = %v", what, err)
-		}
-	}
-
-	root, _ = fakeGH(t, `{"id":"PR_1","number":7,"baseRefName":"--upload-pack=x","headRefOid":"`+strings.Repeat("a", 40)+`"}`)
-	if _, err := prhost.View(root, 7); err == nil || !strings.Contains(tt(msg.Of(err)), "gd.badpr") {
-		t.Errorf("err = %v", err)
 	}
 }
 
@@ -447,5 +347,28 @@ func TestBranchPRIsPickedFromTheHost(t *testing.T) {
 	runOf(t, effs)
 	if got := calls(); !strings.HasPrefix(got, "pr\nview\n8\n") || tt(a.Status.Msg) != "gd.findingpr()" {
 		t.Errorf("the one picked ran gh with %q (%s)", got, tt(a.Status.Msg))
+	}
+}
+
+// With no pull request of the branch, every open one is listed, and the side
+// asked for goes with the list to the one picked.
+func TestOpenPRsAreListedFromTheHost(t *testing.T) {
+	a, _ := gitDiffApp(t)
+	root, calls := fakeGH(t, `[{"number":7,"title":"one"},{"number":8,"title":"two"}]`)
+	a.Root = root
+	none := branchPRsMsg{Seq: a.Gd.PrSeq, PRs: nil, Right: RightHead, Quiet: false, Err: nil}
+	list, ok := runOf(t, a.HandleEvent(none)).(prListMsg)
+	if !ok || list.Err != nil || len(list.PRs) != 2 || list.Right != RightHead {
+		t.Fatalf("list = %+v", list)
+	}
+	if got := calls(); !strings.HasPrefix(got, "pr\nlist\n--limit\n100\n") {
+		t.Errorf("the list ran gh with %q", got)
+	}
+	if a.HandleEvent(list); !a.Pal.Open || len(a.Pal.Rows) != 2 {
+		t.Errorf("open=%v items=%d", a.Pal.Open, len(a.Pal.Rows))
+	}
+	t.Setenv("GH_EXIT", "1")
+	if a.HandleEvent(runOf(t, a.HandleEvent(none))); !a.Status.Err {
+		t.Errorf("a list that failed says %s", tt(a.Status.Msg))
 	}
 }

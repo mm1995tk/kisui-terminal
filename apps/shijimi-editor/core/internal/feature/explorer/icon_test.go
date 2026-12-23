@@ -120,3 +120,15 @@ func TestIconForWithOverrides(t *testing.T) {
 		t.Errorf("glyph override: got %+v", got)
 	}
 }
+
+// The kinds of icon a theme changes exist.
+func TestThemeIconKindsExist(t *testing.T) {
+	kinds := IconKinds()
+	for _, th := range theme.All {
+		for k := range th.Icons {
+			if !kinds[k] {
+				t.Errorf("%s: unknown icon kind %q", th.Name, k)
+			}
+		}
+	}
+}

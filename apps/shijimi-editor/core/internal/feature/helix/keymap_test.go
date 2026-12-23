@@ -44,6 +44,44 @@ func TestBind(t *testing.T) {
 	}
 }
 
+func TestSelectKeysInheritNormal(t *testing.T) {
+	e := edit("one\ntwo\nthree\n")
+	e.Bind(config.Keys{
+		Normal: map[string]string{"j": "move_char_right"},
+		Select: map[string]string{"j": "extend_line_below"},
+		Insert: nil,
+	}, func(string) bool { return false })
+	b := e.b
+	e.press("j")
+	if b.Cur.Col != 1 || b.Cur.Row != 0 {
+		t.Fatalf("normal j = %v", b.Cur)
+	}
+	e.press("v", "j")
+	if _, e, ok := b.Selection(); !ok || e.Row < 1 {
+		t.Fatalf("select j should extend by line, cur = %v", b.Cur)
+	}
+}
+
+func TestDotRepeatsAChange(t *testing.T) {
+	e := edit("ab\ncd\n")
+	b := e.b
+	e.press("c", "b", "a", "r", "esc")
+	e.press("j", "g", "h", ".")
+	if string(b.Lines[0]) != "barb" || string(b.Lines[1]) != "bard" {
+		t.Fatalf("c bar then . = %q", b.Lines)
+	}
+}
+
+func TestDotOnAnotherKey(t *testing.T) {
+	e := edit("x\n")
+	e.Bind(config.Keys{Normal: map[string]string{"q": "repeat_last_insert"}, Insert: nil, Select: nil}, func(string) bool { return false })
+	b := e.b
+	e.press("A", "!", "esc", "q")
+	if string(b.Lines[0]) != "x!!" {
+		t.Fatalf("got %q", string(b.Lines[0]))
+	}
+}
+
 func TestKeysWhileTheTextIsNotShown(t *testing.T) {
 	e := edit("one\n")
 	e.Bind(config.Keys{Normal: map[string]string{"q": "file_picker", "w": "yank", "Q": ":w"}, Select: nil, Insert: nil},

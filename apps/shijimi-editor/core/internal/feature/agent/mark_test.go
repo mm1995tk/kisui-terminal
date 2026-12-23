@@ -1,6 +1,8 @@
 package agent
 
 import (
+	"fmt"
+	"os"
 	"strings"
 	"testing"
 
@@ -21,9 +23,33 @@ func text(ls ...string) [][]rune {
 func marksIn(t *testing.T, root string) *Marks {
 	t.Helper()
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	return readIn(root)
+}
+
+// readIn is the marks of the folder root as another editor reads them now.
+func readIn(root string) *Marks {
 	var am Marks
-	am.Read(root, false, func() config.Options { return config.Options{DirSuffix: "", Sections: nil, NoProject: false} })
+	am.Read(root, false, stateOptions)
 	return &am
+}
+
+func stateOptions() config.Options {
+	return config.Options{DirSuffix: "", Sections: nil, NoProject: false}
+}
+
+// kept is the marks file of the folder root and the marks in it, "line: note"
+// (1-based) of each.
+func kept(root string) (file, marks string) {
+	file, _ = MarksFile(stateOptions(), root)
+	return file, notes(ReadMarksFile(file))
+}
+
+func notes(list []LineMark) string {
+	var out []string
+	for _, m := range list {
+		out = append(out, fmt.Sprintf("%s:%d: %s", m.Path, m.Line+1, m.Note))
+	}
+	return strings.Join(out, ", ")
 }
 
 // put puts a mark on line (0-based) of the file at path, which must do.
@@ -194,5 +220,143 @@ func TestPlaceMarkFollowsTheText(t *testing.T) {
 		if got := PlaceMark(m, c.lines); got != c.want {
 			t.Errorf("%q: %d, want %d", c.lines, got, c.want)
 		}
+	}
+}
+
+// Two editors of one folder keep each other's marks: a write applies this one's
+// changes to what the file has now, and takes the other's marks in.
+func TestTwoEditorsKeepEachOthersMarks(t *testing.T) {
+	a := marksIn(t, "/r")
+	b := readIn("/r") // before a puts any mark
+	lines := text("1", "2", "3", "4", "5")
+	save(t, a, put(t, a, "/r/f", 2, lines, "from a"))
+	save(t, b, put(t, b, "/r/g", 3, lines, "from b"))
+	if got := notes(b.List()); got != "/r/f:3: from a, /r/g:4: from b" {
+		t.Errorf("b has %s", got)
+	}
+	save(t, a, put(t, a, "/r/f", 4, lines, "a again"))
+	_, outs := b.Clear("/r/g")
+	save(t, b, outs)
+	if _, got := kept("/r"); got != "/r/f:3: from a, /r/f:5: a again" {
+		t.Errorf("the file has %s", got)
+	}
+}
+
+// What an editor does to marks that another one put, or moved, since it read
+// them is done to those marks.
+func TestMarksChangedByAnotherEditor(t *testing.T) {
+	lines := text("1", "2", "3", "4")
+	for _, c := range []struct {
+		name string
+		do   func(b *Marks) []Outcome
+		want string
+	}{
+		{name: "a new mark on its line takes its place", do: func(b *Marks) []Outcome {
+			return put(t, b, "/r/f", 2, lines, "from b")
+		}, want: "/r/f:3: from b"},
+		{name: "clear takes it away", do: func(b *Marks) []Outcome {
+			_, outs := b.Clear("")
+			return outs
+		}, want: ""},
+	} {
+		a := marksIn(t, "/r")
+		b := readIn("/r") // before a puts any mark
+		save(t, a, put(t, a, "/r/f", 2, lines, "from a"))
+		save(t, b, c.do(b))
+		if _, got := kept("/r"); got != c.want {
+			t.Errorf("%s: the file has %q", c.name, got)
+		}
+	}
+
+	a := marksIn(t, "/r")
+	save(t, a, put(t, a, "/r/f", 2, lines, "look"))
+	b := readIn("/r") // before a moves it
+	moved := text("new", "1", "2", "3", "4")
+	save(t, a, a.Settle("/r/f", moved))
+	if _, got := kept("/r"); got != "/r/f:4: look" {
+		t.Fatalf("after the move: the file has %q", got)
+	}
+	save(t, b, b.RemoveLine("/r/f", moved, 3))
+	if _, got := kept("/r"); got != "" || len(b.List()) != 0 {
+		t.Errorf("removed where it is now: the file has %q, b %q", got, notes(b.List()))
+	}
+}
+
+// writeOf is the write that outs ends with, not made yet.
+func writeOf(t *testing.T, outs []Outcome) Save {
+	t.Helper()
+	if len(outs) > 0 {
+		if s, ok := outs[len(outs)-1].(Save); ok {
+			return s
+		}
+	}
+	t.Fatalf("nothing to save: %#v", outs)
+	panic("unreachable")
+}
+
+// A change whose write failed is written by the next write, and stays in the
+// editor meanwhile.
+func TestWriteThatFailedIsWrittenNext(t *testing.T) {
+	am, lines := marksIn(t, "/r"), text("1", "2", "3")
+	save(t, am, put(t, am, "/r/f", 0, lines, "first"))
+	file, _ := kept("/r")
+	if err := os.Remove(file + ".lock"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(file+".lock", 0o700); err != nil { // the lock cannot be opened
+		t.Fatal(err)
+	}
+	outs := am.Saved(writeOf(t, put(t, am, "/r/f", 1, lines, "second")).Write())
+	if n := notice(t, outs); n.Msg.Key != "mark.savefail" || !n.Bad {
+		t.Fatalf("the write did not fail: %#v", outs)
+	}
+	if err := os.Remove(file + ".lock"); err != nil {
+		t.Fatal(err)
+	}
+	save(t, am, put(t, am, "/r/f", 2, lines, "third"))
+	want := "/r/f:1: first, /r/f:2: second, /r/f:3: third"
+	if _, got := kept("/r"); got != want || notes(am.List()) != want {
+		t.Errorf("the file has %s, the editor %s", got, notes(am.List()))
+	}
+}
+
+// The end of a write that comes after the end of a later write does not take
+// the editor's marks back to the older list.
+func TestWritesEndOutOfOrder(t *testing.T) {
+	am, lines := marksIn(t, "/r"), text("1", "2")
+	first := writeOf(t, put(t, am, "/r/f", 0, lines, "x")).Write()
+	second := writeOf(t, put(t, am, "/r/f", 1, lines, "y")).Write()
+	am.Saved(second)
+	am.Saved(first)
+	if len(am.List()) != 2 {
+		t.Errorf("marks = %s", notes(am.List()))
+	}
+}
+
+// The changes are written in the order they were made, whichever write runs
+// first.
+func TestWritesKeepTheirOrder(t *testing.T) {
+	am := marksIn(t, "/r")
+	add := put(t, am, "/r/f", 0, text("1"), "x")
+	_, clear := am.Clear("")
+	save(t, am, clear) // the later one runs first and writes both
+	save(t, am, add)
+	file, _ := kept("/r")
+	if _, err := os.Stat(file); !os.IsNotExist(err) || len(am.List()) != 0 {
+		t.Errorf("the mark came back: %v %s", err, notes(am.List()))
+	}
+}
+
+// A mark added to an open file replaces the mark on the line it had when it
+// was added, though the lines move before the change is written.
+func TestAddKeepsItsLines(t *testing.T) {
+	am, lines := marksIn(t, "/r"), text("1", "2", "3", "4")
+	save(t, am, put(t, am, "/r/f", 2, lines, "three"))
+	save(t, am, put(t, am, "/r/f", 3, lines, "four"))
+	outs := put(t, am, "/r/f", 2, lines, "new")
+	lines[2], lines[3] = lines[3], lines[2] // the lines swap in place before the write
+	save(t, am, outs)
+	if _, got := kept("/r"); got != "/r/f:3: new, /r/f:4: four" {
+		t.Errorf("the file has %s", got)
 	}
 }

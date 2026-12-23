@@ -1,6 +1,7 @@
 package markdown
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -155,6 +156,71 @@ func TestSelectionEndsWithItsDocument(t *testing.T) {
 		}
 		if outs := s.SelMove(now, TextPos{Row: 0, Col: 4}, true); outs != nil || s.Sel.Dragging {
 			t.Errorf("%s: %#v, dragging %v", name, outs, s.Sel.Dragging)
+		}
+	}
+}
+
+// A pane higher than 3 rows has a margin of one above and below the text, and
+// the scroll stops with the last row of the document on the last of the text.
+func TestWindowMarginAndScrollLimits(t *testing.T) {
+	for _, src := range []string{"", "short", strings.Repeat("paragraph\n\n", 12)} {
+		t.Run(fmt.Sprintf("source_rows_%d", strings.Count(src, "\n")+1), func(t *testing.T) {
+			s, v := newState(), shownOver(src, 30)
+			// The same preview in shrinking and growing panes.
+			for _, size := range [][2]int{{30, 8}, {12, 4}, {30, 3}, {12, 2}, {30, 1}, {12, 0}, {30, -1}, {12, 40}, {30, 8}} {
+				h := size[1]
+				v.Width = size[0]
+				s.Fit(v)
+				want := 0
+				if h > 0 {
+					want = 1
+					if h > 3 {
+						want = h - 2
+					}
+				}
+				info, rows := s.Window(v, h)
+				if rows != want || info.Top != 0 {
+					t.Fatalf("%v: %d rows from %d, want %d from the top", size, rows, info.Top, want)
+				}
+				v.Scroll(1000)
+				info, _ = s.Window(v, h)
+				end := max(0, info.Rows-rows)
+				if info.Top != end || len(info.Lines) != min(rows, info.Rows) {
+					t.Fatalf("%v: at the end: %d lines from %d, want from %d", size, len(info.Lines), info.Top, end)
+				}
+				if rows > 0 && len(info.Lines) > 0 && info.Lines[len(info.Lines)-1].No != info.Rows-1 {
+					t.Fatalf("%v: last document row missing", size)
+				}
+				v.Scroll(1000)
+				if again, _ := s.Window(v, h); again.Top != end {
+					t.Fatalf("%v: scrolled past the end to %d", size, again.Top)
+				}
+				v.Scroll(-1000)
+				s.Window(v, h)
+				v.Buf.Cur.Row = len(v.Buf.Lines) - 1
+				if info, _ = s.Window(v, h); len(v.Buf.Lines) > 1 && info.Top != end {
+					t.Fatalf("%v: cursor follow stopped at %d, want %d", size, info.Top, end)
+				}
+				v.Buf.Cur.Row = 0
+				v.Top = 0
+				s.Window(v, h)
+			}
+		})
+	}
+}
+
+func TestWindowOfOneRowReachesEveryRow(t *testing.T) {
+	s, v := newState(), shownOver("```\none\ntwo\nthree\n```\n", 20)
+	v.Mode = PreviewFull
+	for _, h := range []int{1, 2, 3} {
+		v.Top = 0
+		info, _ := s.Window(v, h)
+		for row := range info.Rows {
+			info, _ = s.Window(v, h)
+			if len(info.Lines) != 1 || info.Lines[0].No != row {
+				t.Fatalf("height %d: document row %d missing: %+v", h, row, info.Lines)
+			}
+			v.Scroll(1)
 		}
 	}
 }

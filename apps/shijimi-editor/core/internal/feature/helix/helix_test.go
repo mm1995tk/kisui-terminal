@@ -182,6 +182,147 @@ func TestFarMovesLeaveAPlaceToComeBackTo(t *testing.T) {
 		Notice{Msg: msg.T("app.notfound").Add("bar"), Bad: true})
 }
 
+func TestLineOps(t *testing.T) {
+	e := edit("one\ntwo\nthree\n")
+	b := e.b
+	e.press("2", "g")
+	if b.Cur.Row != 1 {
+		t.Fatalf("2g -> row %d", b.Cur.Row)
+	}
+	e.press("x", "d")
+	if got := b.Text(); got != "one\nthree\n" {
+		t.Fatalf("xd -> %q", got)
+	}
+	e.press("g", "g", "P")
+	if got := b.Text(); got != "two\none\nthree\n" {
+		t.Fatalf("ggP -> %q", got)
+	}
+	e.press("u", "u")
+	if got := b.Text(); got != "one\ntwo\nthree\n" {
+		t.Fatalf("uu -> %q", got)
+	}
+}
+
+func TestWordChangeAndInsert(t *testing.T) {
+	e := edit("foo bar\n")
+	b := e.b
+	e.press("w")
+	if got := b.SelectedText(); got != "foo " {
+		t.Fatalf("w selects %q", got)
+	}
+	e.press(";", "g", "h", "e", "c")
+	e.press("b", "a", "z", "esc")
+	if got := b.Text(); got != "baz bar\n" {
+		t.Fatalf("ec -> %q", got)
+	}
+	e.press("A", "!", "esc", "o", "x", "esc")
+	if got := b.Text(); got != "baz bar!\nx\n" {
+		t.Fatalf("A/o -> %q", got)
+	}
+}
+
+func TestSeveralCursors(t *testing.T) {
+	e := edit("one\ntwo\nthree\n")
+	b := e.b
+	e.press("C", "C")
+	if len(b.Extra()) != 2 {
+		t.Fatalf("cursors = %d", len(b.Extra())+1)
+	}
+	e.press("i", "X", "Y", "esc")
+	if got := b.Text(); got != "XYone\nXYtwo\nXYthree\n" {
+		t.Fatalf("insert -> %q", got)
+	}
+	e.press("h", "h", "d")
+	if got := b.Text(); got != "Yone\nYtwo\nYthree\n" {
+		t.Fatalf("hhd -> %q", got)
+	}
+	e.press("c", "-", "esc")
+	if got := b.Text(); got != "-one\n-two\n-three\n" {
+		t.Fatalf("c -> %q", got)
+	}
+	e.press(",")
+	if b.HasExtra() {
+		t.Fatal(", should collapse to one cursor")
+	}
+	e.press("alt+C")
+	if !b.HasExtra() || b.Cur.Row != 1 {
+		t.Fatalf("alt+C -> extra=%v row=%d", b.HasExtra(), b.Cur.Row)
+	}
+}
+
+func TestBracketClosesItself(t *testing.T) {
+	e := edit("")
+	b := e.b
+	e.press("i", "{")
+	if got := b.Text(); got != "{}" || b.Cur.Col != 1 {
+		t.Fatalf("text = %q cur = %v", got, b.Cur)
+	}
+	e.press("backspace")
+	if got := b.Text(); got != "" {
+		t.Fatalf("after backspace = %q", got)
+	}
+	e.press("(", ")") // the closing one is typed over
+	if got := b.Text(); got != "()" || b.Cur.Col != 2 {
+		t.Fatalf("text = %q cur = %v", got, b.Cur)
+	}
+}
+
+func TestMatchTextObjects(t *testing.T) {
+	e := edit("foo (bar baz) \"q r\"\n")
+	b := e.b
+	b.SetCursor(0, 6, false)
+	e.press("m", "i", "(")
+	if got := b.SelectedText(); got != "bar baz" {
+		t.Fatalf("mi( = %q", got)
+	}
+	e.press("esc")
+	b.SetCursor(0, 6, false)
+	e.press("m", "a", ")")
+	if got := b.SelectedText(); got != "(bar baz)" {
+		t.Fatalf("ma) = %q", got)
+	}
+	e.press("esc")
+	b.SetCursor(0, 16, false)
+	e.press("m", "i", "\"")
+	if got := b.SelectedText(); got != "q r" {
+		t.Fatalf("mi\" = %q", got)
+	}
+	e.press("esc")
+	b.SetCursor(0, 1, false)
+	e.press("m", "a", "w")
+	if got := b.SelectedText(); got != "foo " {
+		t.Fatalf("maw = %q", got)
+	}
+	// select mode works too
+	e.press("esc")
+	b.SetCursor(0, 6, false)
+	e.press("v", "m", "i", "w")
+	if got := b.SelectedText(); got != "bar" {
+		t.Fatalf("v miw = %q", got)
+	}
+	// not found keeps the selection and reports it
+	same(t, "mi[", e.press("m", "i", "["), follow, said1("helix.notfoundc", '['))
+	if got := b.SelectedText(); got != "bar" {
+		t.Fatalf("mi[ = %q", got)
+	}
+}
+
+func TestMatchTextObjectAtSeveralCursors(t *testing.T) {
+	e := edit("ab cd\nef gh\n")
+	b := e.b
+	b.SetCursor(0, 0, false)
+	b.CopySelection(1)
+	e.press("m", "i", "w")
+	if !b.HasExtra() {
+		t.Fatal("lost the extra cursor")
+	}
+	var got []string
+	b.ForEachCursor(func() { got = append(got, b.SelectedText()) })
+	if len(got) != 2 || got[0] != "ab" && got[0] != "ef" || got[1] != "ab" && got[1] != "ef" || got[0] == got[1] {
+		t.Fatalf("selections = %q", got)
+	}
+}
+
 func TestSearchDirection(t *testing.T) {
 	e := edit("x\nx\nx\n")
 	e.SearchFor("x", true)
