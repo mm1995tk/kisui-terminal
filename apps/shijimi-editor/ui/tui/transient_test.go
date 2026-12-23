@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/input"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/mouse"
 )
 
 func TestExplorerClickTransientDoubleKeeps(t *testing.T) {
@@ -16,9 +16,9 @@ func TestExplorerClickTransientDoubleKeeps(t *testing.T) {
 	y := l.top + 1 + a.core.Explorer.Sel - a.core.Explorer.Scroll
 	click := func() {
 		// the adapter counts the presses (App.clicks), not the core
-		a.HandleMouse(a.locate(2, y, input.Mouse{
-			Action: input.MousePress,
-			Button: input.MouseLeft,
+		a.HandleMouse(a.locate(2, y, mouse.Event{
+			Action: mouse.Press,
+			Button: mouse.Left,
 			Clicks: a.clicks(2, y),
 			Region: 0,
 			Row:    0,
@@ -27,9 +27,9 @@ func TestExplorerClickTransientDoubleKeeps(t *testing.T) {
 			Alt:    false,
 			Ctrl:   false,
 		}))
-		a.HandleMouse(a.locate(2, y, input.Mouse{
-			Action: input.MouseRelease,
-			Button: input.MouseLeft,
+		a.HandleMouse(a.locate(2, y, mouse.Event{
+			Action: mouse.Release,
+			Button: mouse.Left,
 			Region: 0,
 			Row:    0,
 			Col:    0,

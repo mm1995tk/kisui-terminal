@@ -9,8 +9,9 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/coretest"
-	"github.com/mm1995tk/shijimi-editor/core/input"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/mouse"
 )
 
 // previewSelApp opens a Markdown file with its preview beside it.
@@ -30,9 +31,9 @@ func previewSelApp(t *testing.T, src string, full bool) (*App, layout) {
 }
 
 func drag(a *App, x0, y0, x1, y1 int) {
-	a.HandleMouse(a.locate(x0, y0, input.Mouse{
-		Action: input.MousePress,
-		Button: input.MouseLeft,
+	a.HandleMouse(a.locate(x0, y0, mouse.Event{
+		Action: mouse.Press,
+		Button: mouse.Left,
 		Region: 0,
 		Row:    0,
 		Col:    0,
@@ -41,9 +42,9 @@ func drag(a *App, x0, y0, x1, y1 int) {
 		Ctrl:   false,
 		Clicks: 0,
 	}))
-	a.HandleMouse(a.locate(x1, y1, input.Mouse{
-		Action: input.MouseMotion,
-		Button: input.MouseLeft,
+	a.HandleMouse(a.locate(x1, y1, mouse.Event{
+		Action: mouse.Motion,
+		Button: mouse.Left,
 		Region: 0,
 		Row:    0,
 		Col:    0,
@@ -52,9 +53,9 @@ func drag(a *App, x0, y0, x1, y1 int) {
 		Ctrl:   false,
 		Clicks: 0,
 	}))
-	a.HandleMouse(a.locate(x1, y1, input.Mouse{
-		Action: input.MouseRelease,
-		Button: input.MouseLeft,
+	a.HandleMouse(a.locate(x1, y1, mouse.Event{
+		Action: mouse.Release,
+		Button: mouse.Left,
 		Region: 0,
 		Row:    0,
 		Col:    0,
@@ -87,7 +88,7 @@ func TestPreviewDragSelectCopies(t *testing.T) {
 		if drawn == plain || ansi.Strip(drawn) != ansi.Strip(plain) {
 			t.Fatalf("full %v: selection should change only the style of the text", full)
 		}
-		a.Update(input.Key{
+		a.Update(core.Key{
 			Code:        'l',
 			Text:        "l",
 			ShiftedCode: 0,
@@ -132,9 +133,9 @@ func TestPreviewClickTogglesDetails(t *testing.T) {
 		t.Fatal("details should start closed")
 	}
 	click := func() {
-		a.HandleMouse(a.locate(px+2, py, input.Mouse{
-			Action: input.MousePress,
-			Button: input.MouseLeft,
+		a.HandleMouse(a.locate(px+2, py, mouse.Event{
+			Action: mouse.Press,
+			Button: mouse.Left,
 			Region: 0,
 			Row:    0,
 			Col:    0,
@@ -143,9 +144,9 @@ func TestPreviewClickTogglesDetails(t *testing.T) {
 			Ctrl:   false,
 			Clicks: 0,
 		}))
-		a.HandleMouse(a.locate(px+2, py, input.Mouse{
-			Action: input.MouseRelease,
-			Button: input.MouseLeft,
+		a.HandleMouse(a.locate(px+2, py, mouse.Event{
+			Action: mouse.Release,
+			Button: mouse.Left,
 			Region: 0,
 			Row:    0,
 			Col:    0,
@@ -172,9 +173,9 @@ func TestPreviewClickTogglesDetails(t *testing.T) {
 func TestClosingPreviewForgetsOpenedDetails(t *testing.T) {
 	a, l := previewSelApp(t, "<details>\n<summary>Title</summary>\n\nsecret\n</details>\n", true)
 	px, py := a.previewOrigin(a.core.CurText(), l)
-	a.HandleMouse(a.locate(px+2, py, input.Mouse{
-		Action: input.MousePress,
-		Button: input.MouseLeft,
+	a.HandleMouse(a.locate(px+2, py, mouse.Event{
+		Action: mouse.Press,
+		Button: mouse.Left,
 		Region: 0,
 		Row:    0,
 		Col:    0,
@@ -183,9 +184,9 @@ func TestClosingPreviewForgetsOpenedDetails(t *testing.T) {
 		Ctrl:   false,
 		Clicks: 0,
 	}))
-	a.HandleMouse(a.locate(px+2, py, input.Mouse{
-		Action: input.MouseRelease,
-		Button: input.MouseLeft,
+	a.HandleMouse(a.locate(px+2, py, mouse.Event{
+		Action: mouse.Release,
+		Button: mouse.Left,
 		Region: 0,
 		Row:    0,
 		Col:    0,
@@ -223,9 +224,9 @@ func TestPreviewDragOnSummaryCopies(t *testing.T) {
 func TestPreviewClickBelowTextLeavesDetails(t *testing.T) {
 	a, l := previewSelApp(t, "<details>\n<summary>Title</summary>\n\nsecret\n</details>\n", true)
 	px, py := a.previewOrigin(a.core.CurText(), l)
-	a.HandleMouse(a.locate(px+2, py+5, input.Mouse{
-		Action: input.MousePress,
-		Button: input.MouseLeft,
+	a.HandleMouse(a.locate(px+2, py+5, mouse.Event{
+		Action: mouse.Press,
+		Button: mouse.Left,
 		Region: 0,
 		Row:    0,
 		Col:    0,
@@ -234,9 +235,9 @@ func TestPreviewClickBelowTextLeavesDetails(t *testing.T) {
 		Ctrl:   false,
 		Clicks: 0,
 	}))
-	a.HandleMouse(a.locate(px+2, py+5, input.Mouse{
-		Action: input.MouseRelease,
-		Button: input.MouseLeft,
+	a.HandleMouse(a.locate(px+2, py+5, mouse.Event{
+		Action: mouse.Release,
+		Button: mouse.Left,
 		Region: 0,
 		Row:    0,
 		Col:    0,

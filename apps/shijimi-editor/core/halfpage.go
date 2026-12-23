@@ -3,8 +3,8 @@ package core
 import (
 	"time"
 
-	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
 )
 
 // Ctrl+D / Ctrl+U move half a page. A jump makes it easy to lose the line one
@@ -31,14 +31,14 @@ type holdScroll struct {
 // continues reports whether a key press is the held key itself (or its repeat),
 // so the running scroll goes on. Ctrl+D and Ctrl+Alt+D share a code but are
 // different scrolls.
-func (h holdScroll) continues(msg input.Key) bool {
-	return h.Buf != nil && msg.Code == h.code && msg.Mod.Has(input.ModCtrl) && msg.Mod.Has(input.ModAlt) == h.Keep
+func (h holdScroll) continues(msg keys.Key) bool {
+	return h.Buf != nil && msg.Code == h.code && msg.Mod.Has(keys.ModCtrl) && msg.Mod.Has(keys.ModAlt) == h.Keep
 }
 
 // halfPage handles Ctrl+D (dir = 1) and Ctrl+U (dir = -1), and with Alt added
 // (Ctrl+Alt+D / Ctrl+Alt+U) the same scroll that leaves the cursor on its line.
-func (a *Core) halfPage(b *buffer.Buffer, dir int, ext bool, msg input.Key) []Effect {
-	keep := msg.Mod.Has(input.ModAlt)
+func (a *Core) halfPage(b *buffer.Buffer, dir int, ext bool, msg keys.Key) []Effect {
+	keep := msg.Mod.Has(keys.ModAlt)
 	if !a.releases { // one press, half a page
 		if keep {
 			a.scrollKeepCursor(b, dir*a.PageSize()/2, ext)
@@ -98,7 +98,7 @@ func (a *Core) stopHoldScroll() {
 
 // holdScrollRelease stops the scroll when the held letter is let go. The
 // release of D or U ends it even if Ctrl was let go first.
-func (a *Core) holdScrollRelease(msg input.Key) {
+func (a *Core) holdScrollRelease(msg keys.Key) {
 	if a.Hold.Buf != nil && msg.Code == a.Hold.code {
 		a.stopHoldScroll()
 	}

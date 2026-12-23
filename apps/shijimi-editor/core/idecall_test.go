@@ -13,8 +13,8 @@ import (
 
 	"github.com/gorilla/websocket"
 
-	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/ide"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/lsp"
 )
@@ -108,8 +108,8 @@ func TestIDEOpenDiffAccept(t *testing.T) {
 	if done || a.IDE.props.Len() != 1 {
 		t.Fatalf("done=%v props=%d", done, a.IDE.props.Len())
 	}
-	a.Update(input.Key{
-		Code:        input.KeyEnter,
+	a.Update(keys.Key{
+		Code:        keys.KeyEnter,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
@@ -132,8 +132,8 @@ func TestIDEOpenDiffRejectAndNewFile(t *testing.T) {
 	a, f := ideApp(t)
 	args := map[string]any{"old_file_path": f, "new_file_path": f, "new_file_contents": "zzz\n", "tab_name": "edit"}
 	ch, _, _ := ideCallRaw(a, "openDiff", args)
-	a.Update(input.Key{
-		Code:        input.KeyEscape,
+	a.Update(keys.Key{
+		Code:        keys.KeyEscape,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
@@ -269,8 +269,8 @@ func TestCompletionGoesWhenOpenFileMovesTheCursor(t *testing.T) {
 		t.Error("the popup of the old word is still drawn")
 	}
 	n := len(tb.Buf.Lines)
-	a.Update(input.Key{
-		Code:        input.KeyEnter,
+	a.Update(keys.Key{
+		Code:        keys.KeyEnter,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",

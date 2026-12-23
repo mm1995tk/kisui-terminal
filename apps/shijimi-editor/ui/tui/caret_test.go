@@ -8,7 +8,6 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/coretest"
-	"github.com/mm1995tk/shijimi-editor/core/input"
 )
 
 func TestCaretFollowsTyping(t *testing.T) {
@@ -111,7 +110,7 @@ func TestInputCaretScrolledRepeats(t *testing.T) {
 			ti.Update(textKey(string(r)))
 		}
 		for range c.left {
-			ti.Update(input.Key{
+			ti.Update(core.Key{
 				Code:        KeyLeft,
 				ShiftedCode: 0,
 				BaseCode:    0,

@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mm1995tk/shijimi-editor/core/input"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/mouse"
 )
 
 func TestWheelLock(t *testing.T) {
@@ -18,9 +18,9 @@ func TestWheelLock(t *testing.T) {
 		otherCount: 0,
 	}
 	w := &wheelLock2
-	ev := func(b input.MouseButton, shift bool) bool {
-		return w.allow(input.Mouse{
-			Action: input.MousePress,
+	ev := func(b mouse.Button, shift bool) bool {
+		return w.allow(mouse.Event{
+			Action: mouse.Press,
 			Button: b,
 			Region: 0,
 			Row:    0,
@@ -33,43 +33,43 @@ func TestWheelLock(t *testing.T) {
 	}
 	step := func(d time.Duration) { clock = clock.Add(d) }
 
-	if !ev(input.MouseWheelDown, false) {
+	if !ev(mouse.WheelDown, false) {
 		t.Fatal("first vertical event must pass")
 	}
 	step(20 * time.Millisecond)
-	if ev(input.MouseWheelRight, false) {
+	if ev(mouse.WheelRight, false) {
 		t.Fatal("horizontal event during a vertical gesture must be dropped")
 	}
 	step(40 * time.Millisecond)
-	if !ev(input.MouseWheelDown, false) {
+	if !ev(mouse.WheelDown, false) {
 		t.Fatal("vertical event must pass")
 	}
 	step(100 * time.Millisecond) // no pause: dropped events keep the gesture
-	if ev(input.MouseWheelLeft, false) {
+	if ev(mouse.WheelLeft, false) {
 		t.Fatal("still the vertical gesture")
 	}
-	if !ev(input.MouseWheelUp, false) {
+	if !ev(mouse.WheelUp, false) {
 		t.Fatal("vertical event must pass")
 	}
 	step(wheelIdle)
-	if !ev(input.MouseWheelLeft, false) {
+	if !ev(mouse.WheelLeft, false) {
 		t.Fatal("after a pause the other axis must work")
 	}
 	step(10 * time.Millisecond)
-	if ev(input.MouseWheelDown, false) {
+	if ev(mouse.WheelDown, false) {
 		t.Fatal("vertical event during a horizontal gesture must be dropped")
 	}
 	step(wheelIdle)
-	if !ev(input.MouseWheelDown, true) {
+	if !ev(mouse.WheelDown, true) {
 		t.Fatal("Shift+vertical starts a horizontal gesture")
 	}
 	step(10 * time.Millisecond)
-	if !ev(input.MouseWheelRight, false) {
+	if !ev(mouse.WheelRight, false) {
 		t.Fatal("Shift+vertical and horizontal are the same axis")
 	}
-	if !w.allow(input.Mouse{
-		Action: input.MouseMotion,
-		Button: input.MouseNone,
+	if !w.allow(mouse.Event{
+		Action: mouse.Motion,
+		Button: mouse.None,
 		Region: 0,
 		Row:    0,
 		Col:    0,
@@ -77,9 +77,9 @@ func TestWheelLock(t *testing.T) {
 		Alt:    false,
 		Ctrl:   false,
 		Clicks: 0,
-	}, false) || !w.allow(input.Mouse{
-		Action: input.MousePress,
-		Button: input.MouseLeft,
+	}, false) || !w.allow(mouse.Event{
+		Action: mouse.Press,
+		Button: mouse.Left,
 		Region: 0,
 		Row:    0,
 		Col:    0,
@@ -104,10 +104,10 @@ func TestWheelLockSwitchesAxis(t *testing.T) {
 	}
 	w := &wheelLock2
 	const step = 10 * time.Millisecond // never a pause
-	ev := func(b input.MouseButton) bool {
+	ev := func(b mouse.Button) bool {
 		clock = clock.Add(step)
-		return w.allow(input.Mouse{
-			Action: input.MousePress,
+		return w.allow(mouse.Event{
+			Action: mouse.Press,
 			Button: b,
 			Region: 0,
 			Row:    0,
@@ -119,31 +119,31 @@ func TestWheelLockSwitchesAxis(t *testing.T) {
 		}, false)
 	}
 
-	ev(input.MouseWheelRight)
-	ev(input.MouseWheelRight)
+	ev(mouse.WheelRight)
+	ev(mouse.WheelRight)
 	// A run of vertical events with no pause: dropped until it has lasted wheelSwitchAfter.
-	if ev(input.MouseWheelDown) {
+	if ev(mouse.WheelDown) {
 		t.Fatal("the first vertical event of the run must be dropped")
 	}
 	for i := time.Duration(1); i*step < wheelSwitchAfter; i++ {
-		if ev(input.MouseWheelDown) {
+		if ev(mouse.WheelDown) {
 			t.Fatalf("vertical event %d of the run must still be dropped", i)
 		}
 	}
-	if !ev(input.MouseWheelDown) {
+	if !ev(mouse.WheelDown) {
 		t.Fatal("the lock must move to vertical once the run has lasted wheelSwitchAfter")
 	}
-	if !ev(input.MouseWheelUp) {
+	if !ev(mouse.WheelUp) {
 		t.Fatal("vertical must keep passing after the switch")
 	}
-	if ev(input.MouseWheelLeft) {
+	if ev(mouse.WheelLeft) {
 		t.Fatal("a single horizontal event in a vertical gesture is dropped")
 	}
 	// And back, the other way round.
 	for range wheelSwitchAfter / step {
-		ev(input.MouseWheelLeft)
+		ev(mouse.WheelLeft)
 	}
-	if !ev(input.MouseWheelLeft) {
+	if !ev(mouse.WheelLeft) {
 		t.Fatal("the lock must move back to horizontal")
 	}
 }
@@ -159,10 +159,10 @@ func TestWheelLockKeepsAxisAgainstStrays(t *testing.T) {
 		otherCount: 0,
 	}
 	w := &wheelLock2
-	ev := func(b input.MouseButton) bool {
+	ev := func(b mouse.Button) bool {
 		clock = clock.Add(10 * time.Millisecond)
-		return w.allow(input.Mouse{
-			Action: input.MousePress,
+		return w.allow(mouse.Event{
+			Action: mouse.Press,
 			Button: b,
 			Region: 0,
 			Row:    0,
@@ -174,15 +174,15 @@ func TestWheelLockKeepsAxisAgainstStrays(t *testing.T) {
 		}, false)
 	}
 
-	ev(input.MouseWheelDown)
+	ev(mouse.WheelDown)
 	// Horizontal events in short runs between vertical ones never switch.
 	for range 20 {
 		for range 4 {
-			if ev(input.MouseWheelRight) {
+			if ev(mouse.WheelRight) {
 				t.Fatal("stray horizontal events must be dropped")
 			}
 		}
-		if !ev(input.MouseWheelDown) {
+		if !ev(mouse.WheelDown) {
 			t.Fatal("vertical must keep passing")
 		}
 	}
@@ -201,9 +201,9 @@ func TestWheelLockKeepsAxisAgainstBundle(t *testing.T) {
 		otherCount: 0,
 	}
 	w := &wheelLock2
-	ev := func(b input.MouseButton) bool {
-		return w.allow(input.Mouse{
-			Action: input.MousePress,
+	ev := func(b mouse.Button) bool {
+		return w.allow(mouse.Event{
+			Action: mouse.Press,
 			Button: b,
 			Region: 0,
 			Row:    0,
@@ -215,15 +215,15 @@ func TestWheelLockKeepsAxisAgainstBundle(t *testing.T) {
 		}, false)
 	}
 
-	ev(input.MouseWheelDown)
+	ev(mouse.WheelDown)
 	clock = clock.Add(10 * time.Millisecond)
 	for range 12 {
-		if ev(input.MouseWheelRight) {
+		if ev(mouse.WheelRight) {
 			t.Fatal("a bundle of horizontal buttons at one moment must be dropped")
 		}
 	}
 	clock = clock.Add(10 * time.Millisecond)
-	if !ev(input.MouseWheelDown) {
+	if !ev(mouse.WheelDown) {
 		t.Fatal("vertical must keep passing")
 	}
 }
@@ -241,10 +241,10 @@ func TestWheelLockBundleSpreadSlightly(t *testing.T) {
 		otherCount: 0,
 	}
 	w := &wheelLock2
-	ev := func(b input.MouseButton, gap time.Duration) bool {
+	ev := func(b mouse.Button, gap time.Duration) bool {
 		clock = clock.Add(gap)
-		return w.allow(input.Mouse{
-			Action: input.MousePress,
+		return w.allow(mouse.Event{
+			Action: mouse.Press,
 			Button: b,
 			Region: 0,
 			Row:    0,
@@ -256,16 +256,16 @@ func TestWheelLockBundleSpreadSlightly(t *testing.T) {
 		}, false)
 	}
 
-	ev(input.MouseWheelDown, 0)
+	ev(mouse.WheelDown, 0)
 	for range 12 {
-		if ev(input.MouseWheelRight, 100*time.Microsecond) {
+		if ev(mouse.WheelRight, 100*time.Microsecond) {
 			t.Fatal("a bundle spread over a millisecond must be dropped")
 		}
 	}
-	if ev(input.MouseWheelRight, 60*time.Millisecond) {
+	if ev(mouse.WheelRight, 60*time.Millisecond) {
 		t.Fatal("a bundle and one event 60ms later are two moments, not a turn")
 	}
-	if !ev(input.MouseWheelRight, 60*time.Millisecond) {
+	if !ev(mouse.WheelRight, 60*time.Millisecond) {
 		t.Fatal("a third moment after 50ms must switch")
 	}
 }
@@ -285,10 +285,10 @@ func TestWheelLockSwitchesWithShift(t *testing.T) {
 	}
 	w := &wheelLock2
 	const step = 10 * time.Millisecond
-	ev := func(b input.MouseButton, shift bool) bool {
+	ev := func(b mouse.Button, shift bool) bool {
 		clock = clock.Add(step)
-		return w.allow(input.Mouse{
-			Action: input.MousePress,
+		return w.allow(mouse.Event{
+			Action: mouse.Press,
 			Button: b,
 			Region: 0,
 			Row:    0,
@@ -300,18 +300,18 @@ func TestWheelLockSwitchesWithShift(t *testing.T) {
 		}, shift)
 	}
 
-	ev(input.MouseWheelDown, false)
-	ev(input.MouseWheelDown, false)
-	if ev(input.MouseWheelDown, true) {
+	ev(mouse.WheelDown, false)
+	ev(mouse.WheelDown, false)
+	if ev(mouse.WheelDown, true) {
 		t.Fatal("Shift+vertical right after plain vertical is dropped at first")
 	}
 	for range wheelSwitchAfter / step {
-		ev(input.MouseWheelDown, true)
+		ev(mouse.WheelDown, true)
 	}
-	if !ev(input.MouseWheelDown, true) {
+	if !ev(mouse.WheelDown, true) {
 		t.Fatal("Shift+vertical must become the horizontal lock once it has lasted")
 	}
-	if !ev(input.MouseWheelRight, false) {
+	if !ev(mouse.WheelRight, false) {
 		t.Fatal("horizontal passes after the switch")
 	}
 }
@@ -329,10 +329,10 @@ func TestWheelLockSlowEvents(t *testing.T) {
 		otherCount: 0,
 	}
 	w := &wheelLock2
-	ev := func(b input.MouseButton, gap time.Duration) bool {
+	ev := func(b mouse.Button, gap time.Duration) bool {
 		clock = clock.Add(gap)
-		return w.allow(input.Mouse{
-			Action: input.MousePress,
+		return w.allow(mouse.Event{
+			Action: mouse.Press,
 			Button: b,
 			Region: 0,
 			Row:    0,
@@ -344,26 +344,26 @@ func TestWheelLockSlowEvents(t *testing.T) {
 		}, false)
 	}
 
-	ev(input.MouseWheelDown, 0)
-	if ev(input.MouseWheelRight, 100*time.Millisecond) || ev(input.MouseWheelRight, 100*time.Millisecond) {
+	ev(mouse.WheelDown, 0)
+	if ev(mouse.WheelRight, 100*time.Millisecond) || ev(mouse.WheelRight, 100*time.Millisecond) {
 		t.Fatal("two slow horizontal events must not switch")
 	}
-	if !ev(input.MouseWheelDown, 60*time.Millisecond) {
+	if !ev(mouse.WheelDown, 60*time.Millisecond) {
 		t.Fatal("vertical must keep passing")
 	}
-	if ev(input.MouseWheelRight, 60*time.Millisecond) || ev(input.MouseWheelRight, 100*time.Millisecond) {
+	if ev(mouse.WheelRight, 60*time.Millisecond) || ev(mouse.WheelRight, 100*time.Millisecond) {
 		t.Fatal("two slow horizontal events must not switch, again")
 	}
 
 	// A slow turn: horizontal every 100ms goes on until it switches.
 	switched := false
 	for range wheelSwitchCount {
-		switched = ev(input.MouseWheelRight, 100*time.Millisecond)
+		switched = ev(mouse.WheelRight, 100*time.Millisecond)
 	}
 	if !switched {
 		t.Fatal("a slow, lasting horizontal run must switch eventually")
 	}
-	if !ev(input.MouseWheelLeft, 100*time.Millisecond) {
+	if !ev(mouse.WheelLeft, 100*time.Millisecond) {
 		t.Fatal("horizontal passes after the switch")
 	}
 }

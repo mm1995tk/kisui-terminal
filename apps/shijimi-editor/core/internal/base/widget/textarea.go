@@ -5,8 +5,8 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
 )
 
 // textAreaRows is how many rows of text a TextArea shows at once.
@@ -116,20 +116,18 @@ func (t *TextArea) SetWidth(w int) {
 }
 
 // Update takes a Key or a Paste.
-func (t *TextArea) Update(in input.Event) {
+func (t *TextArea) Update(in keys.Event) {
 	switch in := in.(type) {
-	case input.Paste:
+	case keys.Paste:
 		t.InsertString(in.Content)
-	case input.Key:
+	case keys.Key:
 		t.key(in)
-	case input.Mouse, input.Sizes, input.Layout:
-		// a text field takes only typing
 	}
 }
 
-func (t *TextArea) key(k input.Key) {
+func (t *TextArea) key(k keys.Key) {
 	name := k.Keystroke()
-	if k.Mod&(input.ModCtrl|input.ModAlt) == 0 && k.Text != "" {
+	if k.Mod&(keys.ModCtrl|keys.ModAlt) == 0 && k.Text != "" {
 		t.InsertString(k.Text)
 		t.want = -1
 		return

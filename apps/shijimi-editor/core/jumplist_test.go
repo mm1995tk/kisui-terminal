@@ -5,13 +5,13 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/mm1995tk/shijimi-editor/core/input"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
 )
 
 func ctrlO(a *Core) {
-	a.Update(input.Key{
+	a.Update(keys.Key{
 		Code:        'o',
-		Mod:         input.ModCtrl,
+		Mod:         keys.ModCtrl,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
@@ -19,8 +19,8 @@ func ctrlO(a *Core) {
 	})
 }
 func ctrlI(a *Core) {
-	a.Update(input.Key{
-		Code:        input.KeyTab,
+	a.Update(keys.Key{
+		Code:        keys.KeyTab,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
@@ -32,8 +32,8 @@ func ctrlI(a *Core) {
 func TestJumpListBackForward(t *testing.T) {
 	a := newCoreWithText(t, "1\n2\n3\n4\n5\n")
 	b := a.CurText().Buf
-	keys(a, "3", "g") // row 2
-	keys(a, "g", "e") // last line
+	pressKeys(a, "3", "g") // row 2
+	pressKeys(a, "g", "e") // last line
 	end := b.Cur.Row
 	ctrlO(a)
 	if b.Cur.Row != 2 {
@@ -59,7 +59,7 @@ func TestJumpListBackForward(t *testing.T) {
 
 func TestJumpListSkipsDuplicatesAndCaps(t *testing.T) {
 	a := newCoreWithText(t, "1\n2\n3\n")
-	keys(a, "g", "g", "g", "g")
+	pressKeys(a, "g", "g", "g", "g")
 	if len(a.jumps.list) != 1 {
 		t.Fatalf("same position pushed twice: %d entries", len(a.jumps.list))
 	}
@@ -108,9 +108,9 @@ func TestJumpListReopensAndSkipsMissing(t *testing.T) {
 func TestJumpListNewJumpDropsForward(t *testing.T) {
 	a := newCoreWithText(t, "1\n2\n3\n4\n")
 	b := a.CurText().Buf
-	keys(a, "3", "g")
+	pressKeys(a, "3", "g")
 	ctrlO(a)
-	keys(a, "4", "g")
+	pressKeys(a, "4", "g")
 	ctrlI(a)
 	if b.Cur.Row != 3 {
 		t.Fatalf("forward after a new jump moved to row %d", b.Cur.Row)

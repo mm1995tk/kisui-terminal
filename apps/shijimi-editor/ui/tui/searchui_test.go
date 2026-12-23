@@ -10,7 +10,6 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/draw"
 )
@@ -110,9 +109,9 @@ func TestSearchPanelFlow(t *testing.T) {
 	}
 
 	// leave the first line out, then replace the rest
-	a.core.HandleSearchKey(input.Key{
+	a.core.HandleSearchKey(core.Key{
 		Code:        'x',
-		Mod:         input.ModCtrl,
+		Mod:         core.ModCtrl,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
@@ -121,9 +120,9 @@ func TestSearchPanelFlow(t *testing.T) {
 	if !a.core.Search.Res.Hits[0].Skip {
 		t.Fatal("ctrl+x must exclude the line")
 	}
-	drive(a, cmdOf(a, a.core.HandleSearchKey(input.Key{
+	drive(a, cmdOf(a, a.core.HandleSearchKey(core.Key{
 		Code:        KeyEnter,
-		Mod:         input.ModAlt,
+		Mod:         core.ModAlt,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
@@ -156,7 +155,7 @@ func TestSearchPanelOpenHit(t *testing.T) {
 	if len(a.core.Search.Res.Hits) != 1 {
 		t.Fatalf("hits = %+v", a.core.Search.Res.Hits)
 	}
-	a.core.HandleSearchKey(input.Key{
+	a.core.HandleSearchKey(core.Key{
 		Code:        KeyEnter,
 		ShiftedCode: 0,
 		BaseCode:    0,
@@ -176,7 +175,7 @@ func TestSearchReplaceOne(t *testing.T) {
 	if len(a.core.Search.Res.Hits) != 3 {
 		t.Fatalf("hits = %d", len(a.core.Search.Res.Hits))
 	}
-	a.core.HandleSearchKey(input.Key{
+	a.core.HandleSearchKey(core.Key{
 		Code:        KeyDown,
 		ShiftedCode: 0,
 		BaseCode:    0,
@@ -202,9 +201,9 @@ func TestSearchReplaceOne(t *testing.T) {
 func TestSearchReplaceOneExcludedLine(t *testing.T) {
 	a := newTestApp(t, "foo one\nfoo two\n")
 	drive(a, cmdOf(a, a.core.OpenSearchArgs("foo => X", true)))
-	a.core.HandleSearchKey(input.Key{
+	a.core.HandleSearchKey(core.Key{
 		Code:        'x',
-		Mod:         input.ModCtrl,
+		Mod:         core.ModCtrl,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",

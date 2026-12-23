@@ -8,10 +8,10 @@ import (
 
 	"github.com/alecthomas/chroma/v2"
 
-	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/diff"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/extcmd"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/agent"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost"
@@ -605,7 +605,7 @@ func (a *Core) showFirstChange(t *Tab) {
 	a.Follow = true
 }
 
-func (a *Core) handleChangesKey(msg input.Key) []Effect {
+func (a *Core) handleChangesKey(msg keys.Key) []Effect {
 	key := msg.String()
 	if a.Helix.InSpaceTree() {
 		return a.spaceKey(key)

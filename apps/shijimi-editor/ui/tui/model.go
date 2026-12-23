@@ -4,7 +4,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/input"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/mouse"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/termpanel"
 )
 
@@ -48,12 +48,12 @@ func (a *App) Init() tea.Cmd {
 
 var _ tea.Model = (*App)(nil)
 
-// Update is bubbletea's call for each message: fromTea turns it into an input.Event
-// or an Event for Core.Update, whose Effects become one tea.Cmd.
+// Update is bubbletea's call for each message: fromTea turns it into a mouse.Event
+// for HandleMouse or what Core.Update takes, whose Effects become one tea.Cmd.
 func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if ws, ok := msg.(tea.WindowSizeMsg); ok {
 		a.w, a.h = ws.Width, ws.Height
-		a.core.SetSizes(input.Sizes{
+		a.core.SetSizes(core.Sizes{
 			ScreenW:      a.w,
 			ScreenH:      a.h,
 			EditRows:     0,
@@ -76,7 +76,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		effs = a.core.Apply(func() []core.Effect { a.handleTermEvent(msg); return nil })
 	default:
 		switch in := a.fromTea(msg).(type) {
-		case input.Mouse:
+		case mouse.Event:
 			// The TUI works out where the pointer is (popups, borders, the terminal)
 			// before the editor gets what is left (App.HandleMouse).
 			effs = a.core.Apply(func() []core.Effect { return a.HandleMouse(in) })

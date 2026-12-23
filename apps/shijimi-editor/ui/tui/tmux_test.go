@@ -9,7 +9,6 @@ import (
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/mux"
 
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
@@ -103,9 +102,9 @@ func tmuxApp(t *testing.T) (*App, *fakeTmux) {
 
 func TestTmuxToggle(t *testing.T) {
 	a, f := tmuxApp(t)
-	ctrlBacktick := input.Key{
+	ctrlBacktick := core.Key{
 		Code:        '`',
-		Mod:         input.ModCtrl,
+		Mod:         core.ModCtrl,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
@@ -182,7 +181,7 @@ func TestTmuxCommands(t *testing.T) {
 	f.calls = nil
 	ctxPreview := core.CtxPreview{Text: "ctx", Scroll: 0}
 	a.core.Ctx = &ctxPreview
-	a.core.HandleContextKey(input.Key{
+	a.core.HandleContextKey(core.Key{
 		Code:        KeyEnter,
 		ShiftedCode: 0,
 		BaseCode:    0,

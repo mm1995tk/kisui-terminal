@@ -9,9 +9,9 @@ import (
 	"unicode/utf8"
 
 	"github.com/mm1995tk/shijimi-editor/core/config"
-	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/extcmd"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/paths"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/widget"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/agent"
@@ -40,9 +40,9 @@ const (
 // keeps what only a terminal has: which regions are
 // shown, the terminal panel and the pane sizes the user picked.
 type Core struct {
-	sizes  input.Sizes  // the sizes the UI last gave (SetSizes)
-	layout input.Layout // the regions the UI last said it shows (SetLayout)
-	GUI    GUIFront     // what the GUI around the editor (kisui-terminal) shows and asks for (layout.go)
+	sizes  Sizes    // the sizes the UI last gave (SetSizes)
+	layout Layout   // the regions the UI last said it shows (SetLayout)
+	GUI    GUIFront // what the GUI around the editor (kisui-terminal) shows and asks for (layout.go)
 	// keyHelp is the place whose `?` list is open (AreaNone: none). See areakeys.go.
 	keyHelp Area
 
@@ -274,7 +274,7 @@ func build(sh *Shared, p Port, root string, single bool) (*Core, error) {
 		Find:     FindBar{Open: false, Input: findInput, origin: buffer.Pos{Row: 0, Col: 0}},
 		Cmd:      CmdLine{Open: false, kind: "", input: widget.NewInputField(0), from: buffer.Pos{Row: 0, Col: 0}},
 		Commands: commands,
-		sizes: input.Sizes{
+		sizes: Sizes{
 			ScreenW:      0,
 			ScreenH:      0,
 			EditRows:     0,
@@ -282,7 +282,7 @@ func build(sh *Shared, p Port, root string, single bool) (*Core, error) {
 			TextCols:     0,
 			DiffBaseCols: 0,
 		},
-		layout: input.Layout{
+		layout: Layout{
 			SideShown:     false,
 			TermShown:     false,
 			ExplorerShare: 0,
@@ -1084,8 +1084,8 @@ func (a *Core) handleAutoSave(m AutoSaveDue) []Effect {
 	return a.saveTab(t)
 }
 
-// Update takes an input.Event or an Event (or one of the front end's notices:
-// KeyReleased, ReleasesReported), brings the state up to date (transients,
+// Update takes a keys.Event or an Event (or one of the front end's notices:
+// KeyReleased, ReleasesReported, Sizes, Layout), brings the state up to date (transients,
 // split, last tab, LSP, selection) and returns the Effects of the message and
 // the ones every round owes (auto-save, preview, lexing).
 func (a *Core) Update(msg any) []Effect {
@@ -1123,16 +1123,20 @@ func (a *Core) handle(msg any) []Effect {
 	case KeyReleased:
 		a.holdScrollRelease(msg.Key)
 		a.lineFlipRelease(msg.Key)
-	case input.Event:
+	case keys.Event:
 		return a.handleInput(msg)
+	case Sizes:
+		a.SetSizes(msg)
+	case Layout:
+		a.SetLayout(msg)
 	}
 	return nil
 }
 
-// handleInput takes an input.Event from whichever front end made it.
-func (a *Core) handleInput(in input.Event) []Effect {
+// handleInput takes a keys.Event from whichever front end made it.
+func (a *Core) handleInput(in keys.Event) []Effect {
 	switch msg := in.(type) {
-	case input.Key:
+	case keys.Key:
 		a.PrevSel = PreviewSel{
 			On:       false,
 			Dragging: false,
@@ -1154,7 +1158,7 @@ func (a *Core) handleInput(in input.Event) []Effect {
 		if utf8.RuneCountInString(msg.Text) > 1 {
 			var cmds [][]Effect
 			for _, r := range msg.Text {
-				cmds = append(cmds, a.HandleKey(input.Key{
+				cmds = append(cmds, a.HandleKey(keys.Key{
 					Code:        r,
 					Text:        string(r),
 					Mod:         msg.Mod,
@@ -1166,16 +1170,9 @@ func (a *Core) handleInput(in input.Event) []Effect {
 			return Batch(cmds...)
 		}
 		return a.HandleKey(msg)
-	case input.Paste:
+	case keys.Paste:
 		a.Hover.StaleMouse()
 		return a.HandlePaste(msg)
-	case input.Sizes:
-		a.SetSizes(msg)
-	case input.Layout:
-		a.SetLayout(msg)
-	case input.Mouse:
-		// The front end handles the pointer itself (tui.App.HandleMouse) and calls
-		// the core's functions for what it hits; a Mouse does not come here.
 	}
 	return nil
 }
@@ -1214,7 +1211,7 @@ func (a *Core) handleLSPEvent(e lsp.Event) []Effect {
 // pointer's popups, the signature help) and hands the key to whatever takes
 // it: an open overlay, the command line, the resize mode, or the focused
 // region.
-func (a *Core) HandleKey(in input.Key) []Effect {
+func (a *Core) HandleKey(in keys.Key) []Effect {
 	key := in.String()
 	// The question "discard and close?" is answered by asking to close again, by
 	// any key that does it (Space b d, or a key the user bound to :bc). It ends
@@ -1422,14 +1419,14 @@ func (a *Core) HandleKey(in input.Key) []Effect {
 }
 
 // dispatchEditorKey hands a key to the editor: the find bar, or the keys of the mode.
-func (a *Core) dispatchEditorKey(in input.Key) []Effect {
+func (a *Core) dispatchEditorKey(in keys.Key) []Effect {
 	if a.Find.Open {
 		return a.handleFindKey(in)
 	}
 	return a.HandleHelixKey(in)
 }
 
-func (a *Core) handleCompletionKey(msg input.Key) ([]Effect, bool) {
+func (a *Core) handleCompletionKey(msg keys.Key) ([]Effect, bool) {
 	if !a.completionApplies() {
 		// Something other than typing moved the cursor (shj point, the IDE
 		// connection's openFile, ...): the popup would replace from where it was
@@ -1455,7 +1452,7 @@ func (a *Core) handleCompletionKey(msg input.Key) ([]Effect, bool) {
 	return nil, false
 }
 
-func (a *Core) handlePaletteKey(msg input.Key) []Effect {
+func (a *Core) handlePaletteKey(msg keys.Key) []Effect {
 	p := a.Pal
 	// A text prompt (Palette.Ask) has no list: Ctrl+J / Ctrl+K are the input's.
 	if !p.prompt.IsZero() {
@@ -1484,7 +1481,7 @@ func (a *Core) handlePaletteKey(msg input.Key) []Effect {
 }
 
 // paletteInput passes a key or a paste to the palette's query.
-func (a *Core) paletteInput(msg input.Event) []Effect {
+func (a *Core) paletteInput(msg keys.Event) []Effect {
 	p := a.Pal
 	old := p.Input.Value()
 	a.lineInputUpdate(&p.Input, msg)
@@ -1532,7 +1529,7 @@ func (a *Core) submitPalette() []Effect {
 }
 
 // HandleExplorerKey handles a key press while the file tree has the focus.
-func (a *Core) HandleExplorerKey(in input.Key) []Effect {
+func (a *Core) HandleExplorerKey(in keys.Key) []Effect {
 	key := in.String()
 	if a.Helix.InSpaceTree() {
 		return a.spaceKey(key)
@@ -1541,7 +1538,7 @@ func (a *Core) HandleExplorerKey(in input.Key) []Effect {
 	return effs
 }
 
-func (a *Core) handleFindKey(msg input.Key) []Effect {
+func (a *Core) handleFindKey(msg keys.Key) []Effect {
 	t := a.CurText()
 	if t == nil {
 		a.Find.close()
@@ -1568,7 +1565,7 @@ func (a *Core) handleFindKey(msg input.Key) []Effect {
 }
 
 // findInputUpdate passes a key or a paste to the find bar.
-func (a *Core) findInputUpdate(msg input.Event) []Effect {
+func (a *Core) findInputUpdate(msg keys.Event) []Effect {
 	before := a.Find.Input.Value()
 	a.lineInputUpdate(&a.Find.Input, msg)
 	if a.Find.Input.Value() != before {
@@ -1578,7 +1575,7 @@ func (a *Core) findInputUpdate(msg input.Event) []Effect {
 }
 
 // handleEditorKey is the modeless editing used by Helix insert mode.
-func (a *Core) handleEditorKey(msg input.Key) []Effect {
+func (a *Core) handleEditorKey(msg keys.Key) []Effect {
 	t := a.CurText()
 	if t != nil && t.Buf.HasExtra() && multiEditable(msg) {
 		a.Comp = nil
@@ -1591,7 +1588,7 @@ func (a *Core) handleEditorKey(msg input.Key) []Effect {
 
 // multiEditable reports whether msg is a movement or editing key that
 // applies to every cursor.
-func multiEditable(msg input.Key) bool {
+func multiEditable(msg keys.Key) bool {
 	if Typed(msg) != "" {
 		return true
 	}
@@ -1604,7 +1601,7 @@ func multiEditable(msg input.Key) bool {
 	return false
 }
 
-func (a *Core) editorKey(t *Tab, in input.Key) []Effect {
+func (a *Core) editorKey(t *Tab, in keys.Key) []Effect {
 	if t == nil {
 		return nil
 	}

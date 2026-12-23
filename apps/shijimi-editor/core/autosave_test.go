@@ -9,11 +9,11 @@ import (
 
 func TestAutoSave(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
-	keys(a, "i", "x")
+	pressKeys(a, "i", "x")
 	tb := a.CurText()
 	ver := tb.Buf.Version
 	// a stale timer (buffer edited again afterwards) must not save
-	keys(a, "y")
+	pressKeys(a, "y")
 	a.Update(AutoSaveDue{tab: tb, ver: ver})
 	if b, _ := os.ReadFile(tb.Buf.Path); string(b) != "one\n" {
 		t.Fatalf("stale timer saved: %q", b)
@@ -27,7 +27,7 @@ func TestAutoSave(t *testing.T) {
 func TestAutoSaveSkipsUnnamed(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
 	a.addTab(NewTab(buffer.New()))
-	keys(a, "i", "x")
+	pressKeys(a, "i", "x")
 	tb := a.CurText()
 	a.Update(AutoSaveDue{tab: tb, ver: tb.Buf.Version})
 	if !tb.Buf.Dirty || tb.Buf.Path != "" {
@@ -48,7 +48,7 @@ func TestNewRequiresName(t *testing.T) {
 	if len(a.Tabs) != n+1 || tb.Buf.Path != want {
 		t.Fatalf("path = %q, want %q", tb.Buf.Path, want)
 	}
-	keys(a, "i", "x")
+	pressKeys(a, "i", "x")
 	a.Update(AutoSaveDue{tab: tb, ver: tb.Buf.Version})
 	if b, _ := os.ReadFile(want); string(b) != "x" {
 		t.Fatalf("not saved: %q", b)

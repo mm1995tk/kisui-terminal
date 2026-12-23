@@ -8,7 +8,6 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
 
@@ -21,7 +20,7 @@ func TestHoverKeysTabCopyZoom(t *testing.T) {
 	if a.core.Clipboard != "func Println(a ...any) (n int, err error)" || a.core.Hover.Text == "" || a.core.Hover.Copied() != 0 {
 		t.Fatalf("y: clipboard=%q hover=%v copied=%d", a.core.Clipboard, a.core.Hover.Text != "", a.core.Hover.Copied())
 	}
-	a.Update(input.Key{
+	a.Update(core.Key{
 		Code:        KeyTab,
 		ShiftedCode: 0,
 		BaseCode:    0,
@@ -36,7 +35,7 @@ func TestHoverKeysTabCopyZoom(t *testing.T) {
 	if !strings.HasPrefix(a.core.Clipboard, "Println formats") || strings.Contains(a.core.Clipboard, "func Println") {
 		t.Fatalf("doc copy: %q", a.core.Clipboard)
 	}
-	a.Update(input.Key{
+	a.Update(core.Key{
 		Code:        KeyTab,
 		ShiftedCode: 0,
 		BaseCode:    0,

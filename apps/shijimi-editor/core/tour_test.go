@@ -82,26 +82,26 @@ func TestTourStepsThroughItsStops(t *testing.T) {
 	}
 	// p on the first stop does nothing (and does not paste)
 	text := a.CurText().Buf.Text()
-	keys(a, "p")
+	pressKeys(a, "p")
 	at(t, a, 0, 3, fa, 49)
 	if a.CurText().Buf.Text() != text {
 		t.Error("p pasted during the tour")
 	}
-	keys(a, "n")
+	pressKeys(a, "n")
 	at(t, a, 1, 3, fb, 2)
 	if h := a.Point.Cur().Hint.String(); !strings.Contains(h, "tour.key.next") || !strings.Contains(h, "tour.key.prev") {
 		t.Errorf("middle stop hint = %s", h)
 	}
 	// Esc closes the bubble only; the tour, the light and n stay, and n shows the bubble again
-	keys(a, "esc")
+	pressKeys(a, "esc")
 	if a.Tour == nil || a.Point.Cur() == nil || a.Point.Cur().Bubble || !a.Point.Cur().Lit {
 		t.Fatalf("Esc: tour=%v point=%+v", a.Tour, a.Point.Cur())
 	}
-	keys(a, "j") // another key goes on to the editor
+	pressKeys(a, "j") // another key goes on to the editor
 	if a.CurText().Buf.Cur.Row != 3 || a.Tour == nil {
 		t.Fatalf("j: row %d tour %v", a.CurText().Buf.Cur.Row, a.Tour)
 	}
-	keys(a, "n")
+	pressKeys(a, "n")
 	at(t, a, 2, 3, fa, 9)
 	if !a.Point.Cur().Bubble {
 		t.Error("n did not show the bubble again")
@@ -109,15 +109,15 @@ func TestTourStepsThroughItsStops(t *testing.T) {
 	if h := a.Point.Cur().Hint.String(); strings.Contains(h, "tour.key.next") {
 		t.Errorf("last stop hint = %s", h)
 	}
-	keys(a, "p")
+	pressKeys(a, "p")
 	at(t, a, 1, 3, fb, 2)
-	keys(a, "n", "n") // n on the last stop ends the tour
+	pressKeys(a, "n", "n") // n on the last stop ends the tour
 	if a.Tour != nil || a.Point.Cur() != nil || !a.StatusOf().Tour.IsZero() {
 		t.Fatalf("n on the last stop: tour=%v point=%v", a.Tour, a.Point.Cur())
 	}
 	// n and p are the editor's again
 	a.CurText().Buf.SetCursor(0, 0, false)
-	keys(a, "y", "p")
+	pressKeys(a, "y", "p")
 	if a.CurText().Buf.Text() == text {
 		t.Error("p does not paste after the tour")
 	}
@@ -128,17 +128,17 @@ func TestTourKeysAreTheEditorsOnlyInNormalMode(t *testing.T) {
 	if r, _ := tourCall(a, ctl.TourStop{Path: fa, Line: "3", Text: ""}, ctl.TourStop{Path: fa, Line: "5", Text: ""}); !r.OK {
 		t.Fatalf("tour: %+v", r)
 	}
-	keys(a, "i", "n", "esc")
+	pressKeys(a, "i", "n", "esc")
 	if a.Tour.At != 0 || !strings.HasPrefix(string(a.CurText().Buf.Lines[2]), "n") {
 		t.Errorf("n in insert mode: at %d, line %q", a.Tour.At, string(a.CurText().Buf.Lines[2]))
 	}
 	a.Focus = FocusExplorer
-	keys(a, "q")
+	pressKeys(a, "q")
 	if a.Tour == nil {
 		t.Error("q in the file tree ended the tour")
 	}
 	a.Focus = FocusEditor
-	keys(a, "q")
+	pressKeys(a, "q")
 	if a.Tour != nil {
 		t.Error("q in the editor did not end the tour")
 	}
@@ -157,19 +157,19 @@ func TestTourKeyHelp(t *testing.T) {
 		}
 		return ""
 	}
-	keys(a, "?")
+	pressKeys(a, "?")
 	if label("n") != "areakey.tour.next" || label("p") != "" || label("q") != "areakey.tour.end" {
 		t.Errorf("first stop: n=%q p=%q q=%q", label("n"), label("p"), label("q"))
 	}
-	keys(a, "n") // closes the list and goes on
+	pressKeys(a, "n") // closes the list and goes on
 	if helpKeys(a) != nil || a.Tour.At != 1 {
 		t.Fatalf("n with the list open: list %v at %d", helpKeys(a), a.Tour.At)
 	}
-	keys(a, "n", "?")
+	pressKeys(a, "n", "?")
 	if label("n") != "areakey.tour.end" || label("p") != "areakey.tour.prev" {
 		t.Errorf("last stop: n=%q p=%q", label("n"), label("p"))
 	}
-	keys(a, "esc", "q")
+	pressKeys(a, "esc", "q")
 	if a.activeArea() == AreaTour {
 		t.Error("the tour has the keys after it ended")
 	}
@@ -182,7 +182,7 @@ func TestTourRefusesAStopThatIsNotThere(t *testing.T) {
 	if r, _ := tourCall(a, ctl.TourStop{Path: fb, Line: "2", Text: ""}, ctl.TourStop{Path: fb, Line: "4", Text: ""}); !r.OK {
 		t.Fatalf("tour: %+v", r)
 	}
-	keys(a, "n")
+	pressKeys(a, "n")
 	for _, c := range []struct {
 		stops []ctl.TourStop
 		want  string
@@ -224,7 +224,7 @@ func TestPointDuringATour(t *testing.T) {
 	if a.Tour == nil || a.Point.Cur().Path != fb {
 		t.Fatalf("tour=%v point=%+v", a.Tour, a.Point.Cur())
 	}
-	keys(a, "esc", "q")
+	pressKeys(a, "esc", "q")
 	if a.Tour != nil || a.Point.Cur() == nil || !a.Point.Cur().Lit {
 		t.Errorf("q: tour=%v point=%+v", a.Tour, a.Point.Cur())
 	}
@@ -271,11 +271,11 @@ func TestTourStopWithoutTextHasABareBubble(t *testing.T) {
 		t.Errorf("overlay = %+v", ov)
 	}
 	// Esc closes it as any bubble, and n / p show it again
-	keys(a, "esc")
+	pressKeys(a, "esc")
 	if a.Point.Cur().Bubble {
 		t.Error("Esc did not close the bubble")
 	}
-	keys(a, "n", "p")
+	pressKeys(a, "n", "p")
 	if !a.Point.Cur().Bubble {
 		t.Error("p did not show the bubble again")
 	}

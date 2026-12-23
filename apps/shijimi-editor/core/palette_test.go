@@ -5,8 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/lsp"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
@@ -15,31 +15,31 @@ import (
 // arrows stay); Ctrl+N and Ctrl+P do nothing there. A list in front takes
 // Ctrl+K before the input's "delete to the end of the line".
 func TestListRowKeysAreCtrlJK(t *testing.T) {
-	ctrlJ, ctrlK := input.Key{
+	ctrlJ, ctrlK := keys.Key{
 		Code:        'j',
-		Mod:         input.ModCtrl,
+		Mod:         keys.ModCtrl,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
 		Repeat:      false,
-	}, input.Key{
+	}, keys.Key{
 		Code:        'k',
-		Mod:         input.ModCtrl,
+		Mod:         keys.ModCtrl,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
 		Repeat:      false,
 	}
-	ctrlN, ctrlP := input.Key{
+	ctrlN, ctrlP := keys.Key{
 		Code:        'n',
-		Mod:         input.ModCtrl,
+		Mod:         keys.ModCtrl,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
 		Repeat:      false,
-	}, input.Key{
+	}, keys.Key{
 		Code:        'p',
-		Mod:         input.ModCtrl,
+		Mod:         keys.ModCtrl,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
@@ -64,17 +64,17 @@ func TestListRowKeysAreCtrlJK(t *testing.T) {
 	}}, nil)
 	a.Pal.filter(a.Commands)
 	for _, c := range []struct {
-		key  input.Key
+		key  keys.Key
 		want int
-	}{{key: ctrlJ, want: 1}, {key: ctrlJ, want: 2}, {key: ctrlK, want: 1}, {key: input.Key{
-		Code:        input.KeyDown,
+	}{{key: ctrlJ, want: 1}, {key: ctrlJ, want: 2}, {key: ctrlK, want: 1}, {key: keys.Key{
+		Code:        keys.KeyDown,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
 		Mod:         0,
 		Repeat:      false,
-	}, want: 2}, {key: input.Key{
-		Code:        input.KeyUp,
+	}, want: 2}, {key: keys.Key{
+		Code:        keys.KeyUp,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
@@ -100,7 +100,7 @@ func TestListRowKeysAreCtrlJK(t *testing.T) {
 	}
 	a.Comp = &completionPopup
 	for _, c := range []struct {
-		key  input.Key
+		key  keys.Key
 		want int
 	}{{key: ctrlN, want: 0}, {key: ctrlJ, want: 1}, {key: ctrlP, want: 1}, {key: ctrlK, want: 0}} {
 		a.handleCompletionKey(c.key)
@@ -116,9 +116,9 @@ func TestPromptKeepsCtrlKEditing(t *testing.T) {
 	a := newCoreAt(t.TempDir(), "")
 	a.Pal.Ask(msg.S("name"), "foo bar", func(string) []Effect { return nil })
 	a.Pal.Input.SetCursor(3)
-	a.handlePaletteKey(input.Key{
+	a.handlePaletteKey(keys.Key{
 		Code:        'k',
-		Mod:         input.ModCtrl,
+		Mod:         keys.ModCtrl,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",

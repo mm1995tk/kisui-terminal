@@ -10,7 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/regular"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/widget"
@@ -56,7 +55,7 @@ func TestOtherReadersReadOnlyRegularFiles(t *testing.T) {
 		t.Error("regular.ReadFile read /dev/zero")
 	}
 	core := Core{
-		sizes: input.Sizes{
+		sizes: Sizes{
 			ScreenW:      0,
 			ScreenH:      0,
 			EditRows:     0,
@@ -64,7 +63,7 @@ func TestOtherReadersReadOnlyRegularFiles(t *testing.T) {
 			TextCols:     0,
 			DiffBaseCols: 0,
 		},
-		layout: input.Layout{
+		layout: Layout{
 			SideShown:     false,
 			TermShown:     false,
 			ExplorerShare: 0,

@@ -12,7 +12,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/input"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/mouse"
 )
 
 func TestHScrollKeysAndBounds(t *testing.T) {
@@ -45,9 +45,9 @@ func TestHScrollWheelAndAltPgDn(t *testing.T) {
 	a := newTestApp(t, strings.Repeat("x", 300)+"\n")
 	b := a.core.CurText().Buf
 	l := a.layout()
-	a.HandleMouse(a.locate(l.rightX+10, l.editY+1, input.Mouse{
-		Action: input.MousePress,
-		Button: input.MouseWheelRight,
+	a.HandleMouse(a.locate(l.rightX+10, l.editY+1, mouse.Event{
+		Action: mouse.Press,
+		Button: mouse.WheelRight,
 		Region: 0,
 		Row:    0,
 		Col:    0,
@@ -59,9 +59,9 @@ func TestHScrollWheelAndAltPgDn(t *testing.T) {
 	if b.ScrollCol != core.HscrollWheel {
 		t.Fatalf("wheel right -> %d", b.ScrollCol)
 	}
-	a.HandleMouse(a.locate(l.rightX+10, l.editY+1, input.Mouse{
-		Action: input.MousePress,
-		Button: input.MouseWheelDown,
+	a.HandleMouse(a.locate(l.rightX+10, l.editY+1, mouse.Event{
+		Action: mouse.Press,
+		Button: mouse.WheelDown,
 		Shift:  true,
 		Region: 0,
 		Row:    0,
@@ -73,9 +73,9 @@ func TestHScrollWheelAndAltPgDn(t *testing.T) {
 	if b.ScrollCol != 2*core.HscrollWheel {
 		t.Fatalf("shift+wheel down -> %d", b.ScrollCol)
 	}
-	a.HandleMouse(a.locate(l.rightX+10, l.editY+1, input.Mouse{
-		Action: input.MousePress,
-		Button: input.MouseWheelLeft,
+	a.HandleMouse(a.locate(l.rightX+10, l.editY+1, mouse.Event{
+		Action: mouse.Press,
+		Button: mouse.WheelLeft,
 		Region: 0,
 		Row:    0,
 		Col:    0,
@@ -87,9 +87,9 @@ func TestHScrollWheelAndAltPgDn(t *testing.T) {
 	if b.ScrollCol != core.HscrollWheel || b.ScrollRow != 0 {
 		t.Fatalf("wheel left -> col %d row %d", b.ScrollCol, b.ScrollRow)
 	}
-	a.Update(input.Key{
+	a.Update(core.Key{
 		Code:        KeyPgDown,
-		Mod:         input.ModAlt,
+		Mod:         core.ModAlt,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
@@ -122,9 +122,9 @@ func TestHScrollShiftWheelOutsideTextStaysVertical(t *testing.T) {
 	a := mustNew(dir, filepath.Join(dir, "f00.txt"))
 	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 	l := a.layout()
-	a.HandleMouse(a.locate(2, l.editY+2, input.Mouse{
-		Action: input.MousePress,
-		Button: input.MouseWheelDown,
+	a.HandleMouse(a.locate(2, l.editY+2, mouse.Event{
+		Action: mouse.Press,
+		Button: mouse.WheelDown,
 		Shift:  true,
 		Region: 0,
 		Row:    0,

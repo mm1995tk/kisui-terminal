@@ -39,7 +39,7 @@ func menuKeys(a *Core) []string {
 // The first level is the one the tree is designed to have, in this order.
 func TestSpaceTreeFirstLevel(t *testing.T) {
 	a, _, _ := spaceApp(t)
-	keys(a, "space")
+	pressKeys(a, "space")
 	want := []string{"f", "b", "/", "e", "t", "m", "a", "y", "p", "P", "l", "k", "g", "w", "o", "q", "?"}
 	if got := menuKeys(a); !slices.Equal(got, want) {
 		t.Errorf("first level = %v, want %v (v shows only while reviewing a PR)", got, want)
@@ -150,7 +150,7 @@ func TestSpaceHasNoHoverOrComment(t *testing.T) {
 // and quit.
 func TestSpaceGroupLeavesRun(t *testing.T) {
 	a, front, f := spaceApp(t)
-	keys(a, "i", "x", "esc")
+	pressKeys(a, "i", "x", "esc")
 	if !a.CurText().dirty() {
 		t.Fatal("the edit did not make the buffer dirty")
 	}
@@ -181,7 +181,7 @@ func TestSpaceGroupLeavesRun(t *testing.T) {
 // Space q q refuses with unsaved changes, like :q; Space q Q quits anyway.
 func TestSpaceQuitKeepsUnsavedChanges(t *testing.T) {
 	a, front, _ := spaceApp(t)
-	keys(a, "i", "x", "esc")
+	pressKeys(a, "i", "x", "esc")
 	a.SpaceMode("q", "q")
 	if front.exited || !a.Status.Err {
 		t.Errorf("Space q q quit with unsaved changes (msg %q)", a.Status.Msg)

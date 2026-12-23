@@ -8,7 +8,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/input"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/mouse"
 )
 
 // leftDiffApp is gitDiffApp with a.txt (HEAD "a b c d e", working tree
@@ -110,9 +110,9 @@ func TestLeftSideMouse(t *testing.T) {
 	// the display row of the base line "b" (index 1)
 	y := g.Top + dv.OldIdx[1] - dv.Start(a.core.CurText().Buf.ScrollRow)
 	press := func(x, y int) {
-		a.HandleMouse(a.locate(x, y, input.Mouse{
-			Action: input.MousePress,
-			Button: input.MouseLeft,
+		a.HandleMouse(a.locate(x, y, mouse.Event{
+			Action: mouse.Press,
+			Button: mouse.Left,
 			Region: 0,
 			Row:    0,
 			Col:    0,
@@ -131,9 +131,9 @@ func TestLeftSideMouse(t *testing.T) {
 		t.Errorf("the left cursor is on row %d, want 1", got)
 	}
 	// drag to the next line selects across the two
-	a.HandleMouse(a.locate(l.rightX+core.GutterWidthFor(len(dv.OldIdx))+1, y+1, input.Mouse{
-		Action: input.MouseMotion,
-		Button: input.MouseLeft,
+	a.HandleMouse(a.locate(l.rightX+core.GutterWidthFor(len(dv.OldIdx))+1, y+1, mouse.Event{
+		Action: mouse.Motion,
+		Button: mouse.Left,
 		Region: 0,
 		Row:    0,
 		Col:    0,
@@ -142,9 +142,9 @@ func TestLeftSideMouse(t *testing.T) {
 		Ctrl:   false,
 		Clicks: 0,
 	}))
-	a.HandleMouse(a.locate(l.rightX+core.GutterWidthFor(len(dv.OldIdx))+1, y+1, input.Mouse{
-		Action: input.MouseRelease,
-		Button: input.MouseLeft,
+	a.HandleMouse(a.locate(l.rightX+core.GutterWidthFor(len(dv.OldIdx))+1, y+1, mouse.Event{
+		Action: mouse.Release,
+		Button: mouse.Left,
 		Region: 0,
 		Row:    0,
 		Col:    0,
@@ -229,9 +229,9 @@ func TestDoubleClickSelectsWordOnBothSides(t *testing.T) {
 	dv := a.core.DiffFor(a.core.CurText())
 	right := a.core.CurText()
 	press := func(x, y, clicks int) {
-		a.HandleMouse(a.locate(x, y, input.Mouse{
-			Action: input.MousePress,
-			Button: input.MouseLeft,
+		a.HandleMouse(a.locate(x, y, mouse.Event{
+			Action: mouse.Press,
+			Button: mouse.Left,
 			Clicks: clicks,
 			Region: 0,
 			Row:    0,
@@ -240,9 +240,9 @@ func TestDoubleClickSelectsWordOnBothSides(t *testing.T) {
 			Alt:    false,
 			Ctrl:   false,
 		}))
-		a.HandleMouse(a.locate(x, y, input.Mouse{
-			Action: input.MouseRelease,
-			Button: input.MouseLeft,
+		a.HandleMouse(a.locate(x, y, mouse.Event{
+			Action: mouse.Release,
+			Button: mouse.Left,
 			Region: 0,
 			Row:    0,
 			Col:    0,
@@ -294,9 +294,9 @@ func TestDoubleClickOnNoTextSelectsNothing(t *testing.T) {
 	row := func(i int) int { return g.Top + i - dv.Start(right.Buf.ScrollRow) }
 	double := func(x, y int) {
 		for _, c := range []int{1, 2} {
-			a.HandleMouse(a.locate(x, y, input.Mouse{
-				Action: input.MousePress,
-				Button: input.MouseLeft,
+			a.HandleMouse(a.locate(x, y, mouse.Event{
+				Action: mouse.Press,
+				Button: mouse.Left,
 				Clicks: c,
 				Region: 0,
 				Row:    0,
@@ -305,9 +305,9 @@ func TestDoubleClickOnNoTextSelectsNothing(t *testing.T) {
 				Alt:    false,
 				Ctrl:   false,
 			}))
-			a.HandleMouse(a.locate(x, y, input.Mouse{
-				Action: input.MouseRelease,
-				Button: input.MouseLeft,
+			a.HandleMouse(a.locate(x, y, mouse.Event{
+				Action: mouse.Release,
+				Button: mouse.Left,
 				Region: 0,
 				Row:    0,
 				Col:    0,

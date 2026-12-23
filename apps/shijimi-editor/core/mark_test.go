@@ -525,40 +525,40 @@ func TestMarkKeysMoveAcrossFiles(t *testing.T) {
 			t.Fatalf("at %s:%d, want %s:%d", tb.Buf.Path, tb.Buf.Cur.Row+1, path, row+1)
 		}
 	}
-	keys(a, "]", "m")
+	pressKeys(a, "]", "m")
 	at(fa, 49)
-	keys(a, "]", "m")
+	pressKeys(a, "]", "m")
 	at(fb, 2)
-	keys(a, "]", "m") // round to the first
+	pressKeys(a, "]", "m") // round to the first
 	at(fa, 19)
-	keys(a, "[", "m")
+	pressKeys(a, "[", "m")
 	at(fb, 2)
-	keys(a, "space", "k", "p")
+	pressKeys(a, "space", "k", "p")
 	at(fa, 49)
-	keys(a, "space", "k", "n")
+	pressKeys(a, "space", "k", "n")
 	at(fb, 2)
 
 	// the hint shows on a line with a mark
 	if h := a.StatusOf().Msg; h.Key != "mark.hint" {
 		t.Errorf("status on a mark = %v", h)
 	}
-	keys(a, "space", "k", "d")
+	pressKeys(a, "space", "k", "d")
 	if a.MarkCount(fb) != 0 || a.MarkCount(fa) != 2 {
 		t.Errorf("after done: %d %d", a.MarkCount(fa), a.MarkCount(fb))
 	}
 	if h := a.StatusOf().Msg; h.Key == "mark.hint" {
 		t.Error("the hint stays after the mark is gone")
 	}
-	keys(a, "space", "k", "d")
+	pressKeys(a, "space", "k", "d")
 	if a.Status.Msg.Key != "mark.noneline" {
 		t.Errorf("done on a line without a mark: %v", a.Status.Msg)
 	}
 	a.OpenFile(fa)
-	keys(a, "space", "k", "D")
+	pressKeys(a, "space", "k", "D")
 	if a.MarkCount(fa) != 0 {
 		t.Errorf("after D: %d", a.MarkCount(fa))
 	}
-	keys(a, "]", "m")
+	pressKeys(a, "]", "m")
 	if a.Status.Msg.Key != "mark.none" {
 		t.Errorf("]m with no marks: %v", a.Status.Msg)
 	}
@@ -568,7 +568,7 @@ func TestMarkList(t *testing.T) {
 	a, fa, fb := tourApp(t)
 	markCall(t, a, "add", fa, "50", "a50")
 	markCall(t, a, "add", fb, "3", "b3")
-	keys(a, "space", "k", "l")
+	pressKeys(a, "space", "k", "l")
 	if !a.Pal.Open {
 		t.Fatal("the list did not open")
 	}
@@ -644,7 +644,7 @@ func TestMarkRowsInTheScrollKeys(t *testing.T) {
 		inView("Ctrl+Alt+D")
 	}
 	tb.Buf.ScrollRow = 0
-	keys(a, "g", "b")
+	pressKeys(a, "g", "b")
 	inView("gb")
 	tb.Buf.ScrollRow = 0
 	tb.Buf.SetCursor(0, 0, false)
@@ -669,7 +669,7 @@ func TestMarksAreNotInSingleFileMode(t *testing.T) {
 	if h := s.StatusOf().Msg; h.Key == "mark.hint" {
 		t.Error("the keys of the marks are hinted")
 	}
-	keys(s, "]", "m")
+	pressKeys(s, "]", "m")
 	if tb.Buf.Cur.Row != 2 || !s.Status.Msg.IsZero() {
 		t.Errorf("]m: row %d, msg %v", tb.Buf.Cur.Row, s.Status.Msg)
 	}

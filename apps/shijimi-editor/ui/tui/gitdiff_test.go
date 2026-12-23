@@ -14,9 +14,9 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/draw"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/mouse"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/theme"
 )
 
@@ -77,9 +77,9 @@ func TestOnePaneHidesSplitHintAndIgnoresHeaderClick(t *testing.T) {
 	}
 	split := a.core.Gd.Split
 	l := a.layout()
-	a.HandleMouse(a.locate(l.rightX+2, l.top, input.Mouse{
-		Action: input.MousePress,
-		Button: input.MouseLeft,
+	a.HandleMouse(a.locate(l.rightX+2, l.top, mouse.Event{
+		Action: mouse.Press,
+		Button: mouse.Left,
 		Region: 0,
 		Row:    0,
 		Col:    0,
@@ -112,9 +112,9 @@ func TestOpenNewFileAgainstPRIsOnePane(t *testing.T) {
 func TestChangesListClickAndTab(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	click := func(y int) {
-		a.HandleMouse(a.locate(2, y, input.Mouse{
-			Action: input.MousePress,
-			Button: input.MouseLeft,
+		a.HandleMouse(a.locate(2, y, mouse.Event{
+			Action: mouse.Press,
+			Button: mouse.Left,
 			Region: 0,
 			Row:    0,
 			Col:    0,
@@ -134,7 +134,7 @@ func TestChangesListClickAndTab(t *testing.T) {
 		t.Errorf("first row opened %v", a.core.CurText().Buf.Path)
 	}
 	a.core.SetFocus(core.FocusExplorer)
-	a.core.HandleExplorerKey(input.Key{
+	a.core.HandleExplorerKey(core.Key{
 		Code:        KeyTab,
 		ShiftedCode: 0,
 		BaseCode:    0,
@@ -297,9 +297,9 @@ func TestChangeBarClickScrolls(t *testing.T) {
 	if !strings.Contains(view, "▐") {
 		t.Errorf("no mark on the bar")
 	}
-	a.HandleMouse(a.locate(g.BarX, g.Top+g.H-1, input.Mouse{
-		Action: input.MousePress,
-		Button: input.MouseLeft,
+	a.HandleMouse(a.locate(g.BarX, g.Top+g.H-1, mouse.Event{
+		Action: mouse.Press,
+		Button: mouse.Left,
 		Region: 0,
 		Row:    0,
 		Col:    0,
@@ -351,13 +351,13 @@ func TestSidebarSplitDrag(t *testing.T) {
 	l := a.layout()
 	body := a.core.BodyH()
 
-	if got := a.resizeHit(l, 1, l.top+a.core.ExplorerH()); got != input.ResizeExplorer {
+	if got := a.resizeHit(l, 1, l.top+a.core.ExplorerH()); got != core.ResizeExplorer {
 		t.Fatalf("hit = %v", got)
 	}
 	a.core.Focus = core.FocusEditor
-	a.HandleMouse(a.locate(1, l.top+a.core.ExplorerH(), input.Mouse{
-		Action: input.MousePress,
-		Button: input.MouseLeft,
+	a.HandleMouse(a.locate(1, l.top+a.core.ExplorerH(), mouse.Event{
+		Action: mouse.Press,
+		Button: mouse.Left,
 		Region: 0,
 		Row:    0,
 		Col:    0,
@@ -366,7 +366,7 @@ func TestSidebarSplitDrag(t *testing.T) {
 		Ctrl:   false,
 		Clicks: 0,
 	}))
-	if a.core.Focus != core.FocusChanges || a.areas.resizing != input.ResizeExplorer {
+	if a.core.Focus != core.FocusChanges || a.areas.resizing != core.ResizeExplorer {
 		t.Fatalf("press: focus %v resizing %v", a.core.Focus, a.areas.resizing)
 	}
 	a.dragResize(l, 1, l.top+body/2)
@@ -390,7 +390,7 @@ func TestSidebarSplitDrag(t *testing.T) {
 		t.Fatalf("ratio %v -> %v", before, got)
 	}
 
-	a.areas.resizing = input.ResizeNone
+	a.areas.resizing = core.ResizeNone
 	a.StartResize()
 	press(a, "=")
 	if got, want := a.core.ExplorerH(), a.core.BodyH()*7/10; got != want {
@@ -707,9 +707,9 @@ func TestPlainEditorScrollBarClickByMouse(t *testing.T) {
 		barX := l.rightX + a.editW(tb, l)
 		y := l.editY + l.editH - 1
 		press := func(x int) {
-			a.HandleMouse(a.locate(x, y, input.Mouse{
-				Action: input.MousePress,
-				Button: input.MouseLeft,
+			a.HandleMouse(a.locate(x, y, mouse.Event{
+				Action: mouse.Press,
+				Button: mouse.Left,
 				Region: 0,
 				Row:    0,
 				Col:    0,
@@ -718,9 +718,9 @@ func TestPlainEditorScrollBarClickByMouse(t *testing.T) {
 				Ctrl:   false,
 				Clicks: 0,
 			}))
-			a.HandleMouse(a.locate(x, y, input.Mouse{
-				Action: input.MouseRelease,
-				Button: input.MouseLeft,
+			a.HandleMouse(a.locate(x, y, mouse.Event{
+				Action: mouse.Release,
+				Button: mouse.Left,
 				Region: 0,
 				Row:    0,
 				Col:    0,

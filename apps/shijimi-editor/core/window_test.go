@@ -3,7 +3,7 @@ package core
 import (
 	"testing"
 
-	"github.com/mm1995tk/shijimi-editor/core/input"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
 )
 
 // splitApp is an app with a.txt open on the left and b.txt on the right.
@@ -11,8 +11,8 @@ func splitApp(t *testing.T) (*Core, []string) {
 	t.Helper()
 	a := newCoreWithText(t, "one\n")
 	ps := writeFiles(t, a.Root, "b.txt", "c.txt")
-	a.Update(input.Key{
-		Code:        input.KeyEscape,
+	a.Update(keys.Key{
+		Code:        keys.KeyEscape,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
@@ -23,15 +23,15 @@ func splitApp(t *testing.T) (*Core, []string) {
 	a.TrackLast()
 	a.OpenFile(a.Tabs[0].Path())
 	a.TrackLast()
-	keys(a, "space", "w", "v")
+	pressKeys(a, "space", "w", "v")
 	return a, ps
 }
 
 func TestSplitCloseFileCollapses(t *testing.T) {
 	a, ps := splitApp(t)
 	a.CloseTab(true)
-	a.Update(input.Key{
-		Code:        input.KeyEscape,
+	a.Update(keys.Key{
+		Code:        keys.KeyEscape,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",

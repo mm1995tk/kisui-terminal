@@ -8,15 +8,15 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/draw"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/mouse"
 )
 
 func pressAt(a *App, x, y int) []core.Effect {
-	return a.HandleMouse(a.locate(x, y, input.Mouse{
-		Action: input.MousePress,
-		Button: input.MouseLeft,
+	return a.HandleMouse(a.locate(x, y, mouse.Event{
+		Action: mouse.Press,
+		Button: mouse.Left,
 		Region: 0,
 		Row:    0,
 		Col:    0,

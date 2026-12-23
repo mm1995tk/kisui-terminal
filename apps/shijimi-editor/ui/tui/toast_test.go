@@ -8,16 +8,16 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core/ctl"
-	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/mouse"
 )
 
 func selectInHover(t *testing.T, a *App) {
 	t.Helper()
 	bx, by := openPointerHover(t, a, "alpha beta\ngamma delta\n")
-	hoverMouse(a, input.MousePress, bx+2, by+2)
-	hoverMouse(a, input.MouseMotion, bx+2+4, by+2)
-	hoverMouse(a, input.MouseRelease, bx+2+4, by+2)
+	hoverMouse(a, mouse.Press, bx+2, by+2)
+	hoverMouse(a, mouse.Motion, bx+2+4, by+2)
+	hoverMouse(a, mouse.Release, bx+2+4, by+2)
 	if a.core.Clipboard != "alpha" {
 		t.Fatalf("clipboard = %q", a.core.Clipboard)
 	}

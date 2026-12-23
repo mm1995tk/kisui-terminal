@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/shijimi-editor/core/ctl"
-	"github.com/mm1995tk/shijimi-editor/core/input"
 )
 
 // Without the GUI showing the list there is nothing to tell.
@@ -21,7 +20,7 @@ func TestChangesReportInGUI(t *testing.T) {
 	a, file := gitDiffApp(t)
 	a.SetTreeHidden(true)
 	a.GUI.SetChanges(true)
-	a.SetLayout(input.Layout{
+	a.SetLayout(Layout{
 		SideShown:     true,
 		TermShown:     false,
 		ExplorerShare: 0,

@@ -5,7 +5,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/mm1995tk/shijimi-editor/core/input"
+	"github.com/mm1995tk/shijimi-editor/core"
 )
 
 // The sizes the core reads follow the window and the layout after each message.
@@ -31,9 +31,9 @@ func TestSizesFollowMessages(t *testing.T) {
 	if a.core.EditorCols() == cols {
 		t.Fatal("the editor area did not change width with the sidebar")
 	}
-	a.Update(input.Key{
+	a.Update(core.Key{
 		Code:        '`',
-		Mod:         input.ModCtrl,
+		Mod:         core.ModCtrl,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",

@@ -2,7 +2,7 @@ package widget
 
 import (
 	"github.com/mattn/go-runewidth"
-	"github.com/mm1995tk/shijimi-editor/core/input"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
 	"github.com/rivo/uniseg"
 )
 
@@ -50,7 +50,7 @@ func (f *InputField) CursorEnd() { f.SetCursor(len(f.value)) }
 func (f *InputField) Insert(s string) { f.lineInput.Insert(s); f.scroll() }
 
 // Update takes a Key or a Paste.
-func (f *InputField) Update(in input.Event) { f.lineInput.Update(in); f.scroll() }
+func (f *InputField) Update(in keys.Event) { f.lineInput.Update(in); f.scroll() }
 
 // Caret is how many cells after the start of the view the caret is.
 func (f *InputField) Caret() int {

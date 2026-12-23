@@ -5,7 +5,7 @@ import "testing"
 func TestTypingWithoutLanguageServerIsSilent(t *testing.T) {
 	a := newCoreWithText(t, "")
 	a.Focus = FocusEditor
-	keys(a, "i", "a", "b", "c")
+	pressKeys(a, "i", "a", "b", "c")
 	if got := a.CurText().Buf.Text(); got != "abc" {
 		t.Fatalf("text = %q, want %q", got, "abc")
 	}

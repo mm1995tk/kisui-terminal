@@ -2,7 +2,6 @@ package tui
 
 import (
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/draw"
 )
 
@@ -53,7 +52,7 @@ func (a *App) renderDiffText(t *core.Tab, dv *core.DiffView, l layout, focused b
 	panes := a.core.BuildDiffPanes(t, dv, g, opts.PaneOpts)
 	cur := panes[len(panes)-1]
 	header = draw.DiffHeader(cur.Title, draw.DiffHint(dv), l.rightW, cur.Dim, a.core.Cfg.Editor.FileIcons)
-	return header, draw.Diff(panes, g, opts, a.core.CommentMark(t), a.core.DiffLeft(t) != nil, a.separator(l, input.ResizeDiff))
+	return header, draw.Diff(panes, g, opts, a.core.CommentMark(t), a.core.DiffLeft(t) != nil, a.separator(l, core.ResizeDiff))
 }
 
 // diffMouseToCursor moves the cursor to the buffer line under (x, y) in a

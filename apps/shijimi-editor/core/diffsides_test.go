@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/shijimi-editor/core/ctl"
-	"github.com/mm1995tk/shijimi-editor/core/input"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/search"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost"
 )
@@ -56,7 +56,7 @@ func TestCycleSides(t *testing.T) {
 		t.Fatalf("PR <- work shows %q (read-only %v)", string(a.Cur().Buf.Lines[0]), a.Cur().ReadOnlyShown())
 	}
 
-	keys(a, "space", "g", "x")
+	pressKeys(a, "space", "g", "x")
 	if a.Gd.Sides() != (Sides{Left: BasePR, Right: RightHead}) || !a.Gd.Loading {
 		t.Fatalf("Space g x: sides=%v loading=%v", a.Gd.Sides(), a.Gd.Loading)
 	}
@@ -78,7 +78,7 @@ func TestCycleSides(t *testing.T) {
 	}
 
 	// HEAD <- working tree
-	keys(a, "space", "g", "x")
+	pressKeys(a, "space", "g", "x")
 	if a.Gd.Sides() != (Sides{Left: BaseHead, Right: RightWork}) {
 		t.Fatalf("Space g x: sides=%v", a.Gd.Sides())
 	}
@@ -159,19 +159,19 @@ func TestCycleSidesWithoutPR(t *testing.T) {
 func TestHeadSideIsReadOnly(t *testing.T) {
 	a, file := sidesApp(t)
 	a.Focus = FocusEditor
-	keys(a, "space", "g", "x")
+	pressKeys(a, "space", "g", "x")
 	loadSides(a)
 	h := a.Cur()
-	keys(a, "i", "z", "esc", "d")
+	pressKeys(a, "i", "z", "esc", "d")
 	if string(h.Buf.Lines[0]) != "linea" || h.Buf.Dirty {
 		t.Errorf("HEAD view edited: %q dirty=%v", string(h.Buf.Lines[0]), h.Buf.Dirty)
 	}
 	if !a.Status.Err || !strings.Contains(tt(a.Status.Msg), "gd.readonly") {
 		t.Errorf("msg = %q", tt(a.Status.Msg))
 	}
-	a.Update(input.Key{
+	a.Update(keys.Key{
 		Code:        's',
-		Mod:         input.ModCtrl,
+		Mod:         keys.ModCtrl,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
@@ -193,7 +193,7 @@ func TestChangesReportRight(t *testing.T) {
 	a.SetTreeHidden(true)
 	a.GUI.SetChanges(true)
 	a.GUI.SetChangesPR(true)
-	a.SetLayout(input.Layout{
+	a.SetLayout(Layout{
 		SideShown:     true,
 		TermShown:     false,
 		ExplorerShare: 0,

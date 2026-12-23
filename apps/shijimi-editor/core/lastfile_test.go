@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/shijimi-editor/core/config"
-	"github.com/mm1995tk/shijimi-editor/core/input"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
 )
 
 // ga goes back and forth between the last two files.
@@ -21,7 +21,7 @@ func TestSwitchLastFile(t *testing.T) {
 	if a.Tabs[a.Active].Path() != ps[0] {
 		t.Fatalf("active = %q", a.Tabs[a.Active].Path())
 	}
-	keys(a, "g", "a")
+	pressKeys(a, "g", "a")
 	a.TrackLast()
 	if a.Tabs[a.Active].Path() != ps[1] {
 		t.Fatalf("active = %q", a.Tabs[a.Active].Path())
@@ -32,18 +32,18 @@ func TestSwitchLastFile(t *testing.T) {
 func TestOldTabKeysGone(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
 	a.OpenFile(writeFiles(t, a.Root, "b.txt")[0])
-	for _, k := range []input.Key{
+	for _, k := range []keys.Key{
 		{
-			Code:        input.KeyPgUp,
-			Mod:         input.ModCtrl,
+			Code:        keys.KeyPgUp,
+			Mod:         keys.ModCtrl,
 			ShiftedCode: 0,
 			BaseCode:    0,
 			Text:        "",
 			Repeat:      false,
 		},
 		{
-			Code:        input.KeyPgDown,
-			Mod:         input.ModCtrl,
+			Code:        keys.KeyPgDown,
+			Mod:         keys.ModCtrl,
 			ShiftedCode: 0,
 			BaseCode:    0,
 			Text:        "",
@@ -51,7 +51,7 @@ func TestOldTabKeysGone(t *testing.T) {
 		},
 		{
 			Code:        '1',
-			Mod:         input.ModAlt,
+			Mod:         keys.ModAlt,
 			ShiftedCode: 0,
 			BaseCode:    0,
 			Text:        "",
@@ -72,18 +72,18 @@ func TestSpaceCloseConfirmsUnsaved(t *testing.T) {
 	a.OpenFile(writeFiles(t, a.Root, "b.txt")[0])
 	a.CurText().Buf.Dirty = true
 	n := len(a.Tabs)
-	keys(a, "space", "b", "d")
+	pressKeys(a, "space", "b", "d")
 	if len(a.Tabs) != n || !a.closing.tab {
 		t.Fatalf("first Space b d: tabs=%d confirm=%v", len(a.Tabs), a.closing.tab)
 	}
-	keys(a, "space", "b", "d")
+	pressKeys(a, "space", "b", "d")
 	if len(a.Tabs) != n-1 {
 		t.Fatalf("second Space b d did not close: tabs=%d", len(a.Tabs))
 	}
 
 	a.CurText().Buf.Dirty = true
 	n = len(a.Tabs)
-	keys(a, "space", "b", "d", "space", "e", "space", "b", "d")
+	pressKeys(a, "space", "b", "d", "space", "e", "space", "b", "d")
 	if len(a.Tabs) != n {
 		t.Fatalf("an operation in between did not end the question: tabs=%d", len(a.Tabs))
 	}
@@ -98,9 +98,9 @@ func TestBoundCloseKeyConfirmsUnsaved(t *testing.T) {
 	a.OpenFile(writeFiles(t, a.Root, "b.txt")[0])
 	a.CurText().Buf.Dirty = true
 	n := len(a.Tabs)
-	ctrlW := input.Key{
+	ctrlW := keys.Key{
 		Code:        'w',
-		Mod:         input.ModCtrl,
+		Mod:         keys.ModCtrl,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
@@ -118,7 +118,7 @@ func TestBoundCloseKeyConfirmsUnsaved(t *testing.T) {
 	a.CurText().Buf.Dirty = true
 	n = len(a.Tabs)
 	a.HandleKey(ctrlW)
-	keys(a, "j")
+	pressKeys(a, "j")
 	a.HandleKey(ctrlW)
 	if len(a.Tabs) != n {
 		t.Fatalf("another key did not end the question: tabs=%d", len(a.Tabs))

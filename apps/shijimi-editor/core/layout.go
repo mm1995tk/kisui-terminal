@@ -1,6 +1,36 @@
 package core
 
-import "github.com/mm1995tk/shijimi-editor/core/input"
+// Layout is what the UI shows of the regions it lays out, as far as the core
+// needs to know: whether the sidebar and the terminal panel are open, and
+// the shares the user dragged the borders to. The UI owns
+// them (a GUI keeps its own) and hands the core a Layout whenever
+// one changes. The core asks for a change through the Port (ShowSide, ...) and
+// reads the last Layout it was given.
+type Layout struct {
+	SideShown, TermShown bool
+	// ExplorerShare is the file tree's share of the diff mode sidebar in
+	// percent (0 = automatic).
+	ExplorerShare int
+	// ResizeMode is whether the keys move the borders.
+	ResizeMode bool
+	// TermInPane is whether the terminal is not a panel of the UI but a pane
+	// of something outside it (a terminal multiplexer). The core then leaves
+	// showing, focusing and hiding it to the UI: it says TermToggle, ShowTerm,
+	// TermRun and TermPaste, and keeps neither TermShown nor the terminal focus.
+	TermInPane bool
+}
+
+// ResizeTarget is a border the user drags or moves with the keys.
+type ResizeTarget int
+
+const (
+	ResizeNone ResizeTarget = iota
+	ResizeSide
+	ResizeTerm
+	ResizePreview
+	ResizeDiff
+	ResizeExplorer
+)
 
 // GUIFront is what the GUI around the editor (kisui-terminal) shows in place
 // of the editor and what it asks the editor to do.
@@ -17,7 +47,7 @@ type GUIFront struct {
 }
 
 // SetLayout takes the layout the UI gave.
-func (a *Core) SetLayout(l input.Layout) { a.layout = l }
+func (a *Core) SetLayout(l Layout) { a.layout = l }
 
 // SideShown reports whether the sidebar is wanted on screen. It is not on
 // screen when the file tree is hidden (SetTreeHidden) and there is no CHANGES
@@ -121,7 +151,7 @@ func (a *Core) SetSide(on bool) { a.layout.SideShown = on; a.port.ShowSide(on) }
 func (a *Core) SetTerm(on bool) { a.layout.TermShown = on; a.port.ShowTerm(on) }
 
 // DragBorder starts a drag of the border r with the pointer.
-func (a *Core) DragBorder(r input.ResizeTarget) { a.port.DragBorder(r) }
+func (a *Core) DragBorder(r ResizeTarget) { a.port.DragBorder(r) }
 
 // StartResize starts moving the borders with the keys.
 func (a *Core) StartResize() []Effect {

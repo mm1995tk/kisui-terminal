@@ -9,7 +9,6 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/ctl"
-	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 	tuicfg "github.com/mm1995tk/shijimi-editor/ui/tui/config"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/mux"
@@ -82,9 +81,9 @@ func guiApp(t *testing.T, setting string) (*App, *fakeGUI) {
 func TestGUIPaneToggle(t *testing.T) {
 	a, f := guiApp(t, "auto")
 	a.mux.parents = fakeChain("shj", "zsh", "tmux: server", "systemd")
-	ctrlBacktick := input.Key{
+	ctrlBacktick := core.Key{
 		Code:        '`',
-		Mod:         input.ModCtrl,
+		Mod:         core.ModCtrl,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",

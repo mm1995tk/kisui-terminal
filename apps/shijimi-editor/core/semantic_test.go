@@ -3,7 +3,6 @@ package core
 import (
 	"testing"
 
-	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/widget"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/agent"
@@ -170,7 +169,7 @@ func TestSemanticOverlay(t *testing.T) {
 func TestSemanticTabsSkipsImageTab(t *testing.T) {
 	core := Core{
 		Tabs: []*Tab{NewImageTab(NewImageView("x.png"))},
-		sizes: input.Sizes{
+		sizes: Sizes{
 			ScreenW:      0,
 			ScreenH:      0,
 			EditRows:     0,
@@ -178,7 +177,7 @@ func TestSemanticTabsSkipsImageTab(t *testing.T) {
 			TextCols:     0,
 			DiffBaseCols: 0,
 		},
-		layout: input.Layout{
+		layout: Layout{
 			SideShown:     false,
 			TermShown:     false,
 			ExplorerShare: 0,

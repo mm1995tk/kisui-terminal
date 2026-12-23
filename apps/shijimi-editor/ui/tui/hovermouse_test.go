@@ -6,13 +6,13 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/input"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/mouse"
 )
 
 func move(a *App, x, y int) tea.Cmd {
-	return a.effectCmd(a.HandleMouse(a.locate(x, y, input.Mouse{
-		Action: input.MouseMotion,
-		Button: input.MouseNone,
+	return a.effectCmd(a.HandleMouse(a.locate(x, y, mouse.Event{
+		Action: mouse.Motion,
+		Button: mouse.None,
 		Region: 0,
 		Row:    0,
 		Col:    0,
@@ -106,9 +106,9 @@ func TestMouseHoverDisabled(t *testing.T) {
 }
 
 func wheelDown(a *App, x, y int) {
-	a.HandleMouse(a.locate(x, y, input.Mouse{
-		Action: input.MousePress,
-		Button: input.MouseWheelDown,
+	a.HandleMouse(a.locate(x, y, mouse.Event{
+		Action: mouse.Press,
+		Button: mouse.WheelDown,
 		Region: 0,
 		Row:    0,
 		Col:    0,

@@ -2,8 +2,6 @@ package core
 
 import (
 	"testing"
-
-	"github.com/mm1995tk/shijimi-editor/core/input"
 )
 
 func TestLayoutInput(t *testing.T) {
@@ -11,7 +9,7 @@ func TestLayoutInput(t *testing.T) {
 	if !a.SideShown() {
 		t.Fatal("the test front starts with the sidebar, and the core was told")
 	}
-	a.Update(input.Layout{
+	a.Update(Layout{
 		TermShown:     true,
 		ExplorerShare: 40,
 		ResizeMode:    true,

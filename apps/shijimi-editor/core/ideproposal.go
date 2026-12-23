@@ -1,7 +1,7 @@
 package core
 
 import (
-	"github.com/mm1995tk/shijimi-editor/core/input"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/proposal"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/ide"
 )
@@ -61,7 +61,7 @@ func (il *IDELink) cancelProposal(reply chan<- ide.Reply) { il.props.DropFrom(re
 
 // handleProposalKey drives the first pending proposal with the table of
 // AreaProposal: Enter accepts, Esc rejects.
-func (a *Core) handleProposalKey(msg input.Key) []Effect {
+func (a *Core) handleProposalKey(msg keys.Key) []Effect {
 	effs, _ := a.areaKey(AreaProposal, msg.String())
 	return effs
 }

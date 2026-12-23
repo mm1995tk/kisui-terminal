@@ -8,8 +8,8 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/shijimi-editor/core/ctl"
-	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/lsp"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
@@ -111,7 +111,7 @@ func TestPointOpensTheFileAndLightsTheLines(t *testing.T) {
 	}
 
 	// A key for the terminal leaves the bubble; Esc in the editor only closes it.
-	a.HandleKey(input.Key{
+	a.HandleKey(keys.Key{
 		Code:        'x',
 		Text:        "x",
 		ShiftedCode: 0,
@@ -124,8 +124,8 @@ func TestPointOpensTheFileAndLightsTheLines(t *testing.T) {
 	}
 	a.Focus = FocusEditor
 	a.Helix.Mode = ModeInsert
-	a.HandleKey(input.Key{
-		Code:        input.KeyEscape,
+	a.HandleKey(keys.Key{
+		Code:        keys.KeyEscape,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
@@ -147,7 +147,7 @@ func TestPointKeyClosesTheBubbleAndGoesOn(t *testing.T) {
 	if r, _ := pointCall(a, f, "3", "x"); !r.OK {
 		t.Fatalf("point: %+v", r)
 	}
-	a.HandleKey(input.Key{
+	a.HandleKey(keys.Key{
 		Code:        'j',
 		Text:        "j",
 		ShiftedCode: 0,
@@ -287,7 +287,7 @@ func TestPointRefusesALargeFileBeforeReadingIt(t *testing.T) {
 
 func TestPointCountsTheLinesOfTheHeadSide(t *testing.T) {
 	a, file := sidesApp(t)
-	keys(a, "space", "g", "x") // the right side is HEAD
+	pressKeys(a, "space", "g", "x") // the right side is HEAD
 	loadSides(a)
 	if !a.Gd.HeadShown() {
 		t.Fatal("HEAD is not shown on the right")
@@ -355,7 +355,7 @@ func TestPointPutsTheCursorAsSetCursorDoes(t *testing.T) {
 	if r, _ := pointCall(a, f, "10", ""); !r.OK {
 		t.Fatalf("point: %+v", r)
 	}
-	a.HandleKey(input.Key{
+	a.HandleKey(keys.Key{
 		Code:        'j',
 		Text:        "j",
 		ShiftedCode: 0,

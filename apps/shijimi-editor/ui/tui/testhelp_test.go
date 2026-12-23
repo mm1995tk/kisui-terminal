@@ -17,7 +17,6 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/config"
-	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
 )
 
@@ -108,17 +107,17 @@ func openNewFile(t *testing.T, a *App) *core.DiffView {
 }
 
 var (
-	ctrlD = input.Key{
+	ctrlD = core.Key{
 		Code:        'd',
-		Mod:         input.ModCtrl,
+		Mod:         core.ModCtrl,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
 		Repeat:      false,
 	}
-	ctrlU = input.Key{
+	ctrlU = core.Key{
 		Code:        'u',
-		Mod:         input.ModCtrl,
+		Mod:         core.ModCtrl,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
@@ -127,17 +126,17 @@ var (
 )
 
 var (
-	ctrlAltD = input.Key{
+	ctrlAltD = core.Key{
 		Code:        'd',
-		Mod:         input.ModCtrl | input.ModAlt,
+		Mod:         core.ModCtrl | core.ModAlt,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
 		Repeat:      false,
 	}
-	ctrlAltU = input.Key{
+	ctrlAltU = core.Key{
 		Code:        'u',
-		Mod:         input.ModCtrl | input.ModAlt,
+		Mod:         core.ModCtrl | core.ModAlt,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
@@ -147,10 +146,10 @@ var (
 
 func keys(a *App, ks ...string) {
 	for _, k := range ks {
-		var m input.Key
+		var m core.Key
 		switch k {
 		case "esc":
-			m = input.Key{
+			m = core.Key{
 				Code:        KeyEscape,
 				ShiftedCode: 0,
 				BaseCode:    0,
@@ -159,7 +158,7 @@ func keys(a *App, ks ...string) {
 				Repeat:      false,
 			}
 		case "enter":
-			m = input.Key{
+			m = core.Key{
 				Code:        KeyEnter,
 				ShiftedCode: 0,
 				BaseCode:    0,
@@ -168,7 +167,7 @@ func keys(a *App, ks ...string) {
 				Repeat:      false,
 			}
 		case "space":
-			m = input.Key{
+			m = core.Key{
 				Code:        KeySpace,
 				Text:        " ",
 				ShiftedCode: 0,
@@ -184,12 +183,12 @@ func keys(a *App, ks ...string) {
 }
 
 // textKey is a key press that types s (several runes arrive as one message).
-func textKey(s string) input.Key {
+func textKey(s string) core.Key {
 	r, _ := utf8.DecodeRuneInString(s)
 	if utf8.RuneCountInString(s) > 1 {
 		r = KeyExtended
 	}
-	return input.Key{
+	return core.Key{
 		Code:        r,
 		Text:        s,
 		ShiftedCode: 0,
@@ -200,11 +199,11 @@ func textKey(s string) input.Key {
 }
 
 // altKey is Alt held with the key that types s.
-func altKey(s string) input.Key {
+func altKey(s string) core.Key {
 	r, _ := utf8.DecodeRuneInString(s)
-	return input.Key{
+	return core.Key{
 		Code:        r,
-		Mod:         input.ModAlt,
+		Mod:         core.ModAlt,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
@@ -234,7 +233,7 @@ func newGoApp(t *testing.T, src string) (*App, *core.Tab) {
 
 const goplsHover = "```go\nfunc Println(a ...any) (n int, err error)\n```\n\n---\n\nPrintln formats using the default formats for its operands and writes to standard output. See `fmt` for [details](https://pkg.go.dev/fmt).\n"
 
-var backslash = input.Key{
+var backslash = core.Key{
 	Code:        '\\',
 	Text:        "\\",
 	ShiftedCode: 0,
@@ -351,7 +350,7 @@ func splitApp(t *testing.T) (*App, []string) {
 	t.Helper()
 	a := newTestApp(t, "one\n")
 	ps := writeFiles(t, a.core.Root, "b.txt", "c.txt")
-	a.Update(input.Key{
+	a.Update(core.Key{
 		Code:        KeyEscape,
 		ShiftedCode: 0,
 		BaseCode:    0,

@@ -10,8 +10,8 @@ import (
 	"time"
 
 	"github.com/mm1995tk/shijimi-editor/core/config"
-	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/extcmd"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/search"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/trust"
 )
@@ -73,11 +73,11 @@ func TestUntrustedFolderOpensRestrictedAndAsks(t *testing.T) {
 	if a.StatusOf().Restricted.IsZero() {
 		t.Fatal("the status line does not say restricted mode")
 	}
-	keys(a, "j") // the question has the keys
+	pressKeys(a, "j") // the question has the keys
 	if a.Trust.Ask == nil || a.Trust.Ask.Sel != trustParent {
 		t.Fatal("j did not move to the next answer")
 	}
-	keys(a, "k", "enter")
+	pressKeys(a, "k", "enter")
 	if a.Trust.Restricted || a.Trust.Ask != nil {
 		t.Fatal("still restricted after Trust")
 	}
@@ -96,7 +96,7 @@ func TestDontTrustKeepsRestrictedModeAndAsksNextTime(t *testing.T) {
 	untrusted(t)
 	dir := projectWithConfig(t)
 	a := newCoreAt(dir, "")
-	keys(a, "esc")
+	pressKeys(a, "esc")
 	if !a.Trust.Restricted || a.Trust.Ask != nil {
 		t.Fatalf("restricted = %v, asked = %v", a.Trust.Restricted, a.Trust.Ask != nil)
 	}
@@ -117,7 +117,7 @@ func TestTrustParentFolder(t *testing.T) {
 	os.MkdirAll(filepath.Join(dir, ".shijimi-editor"), 0o755)
 	os.WriteFile(filepath.Join(dir, ".shijimi-editor", "config.toml"), []byte("[editor]\nline-number = \"relative\"\n"), 0o644)
 	a := newCoreAt(dir, "")
-	keys(a, "j", "enter")
+	pressKeys(a, "j", "enter")
 	if a.Trust.Restricted || !trust.IsTrusted(a.build().Config, filepath.Join(parent, "other")) {
 		t.Fatal("the parent folder is not trusted")
 	}
@@ -380,14 +380,14 @@ func TestTrustShowsTheMistakeAndSetsTheSearch(t *testing.T) {
 	dir := projectWithConfig(t)
 	os.WriteFile(filepath.Join(dir, ".shijimi-editor", "config.toml"), []byte("[search]\nexclude = [\"vendor/**\"]\n"), 0o644)
 	a := newCoreAt(dir, "")
-	keys(a, "enter")
+	pressKeys(a, "enter")
 	if got := a.Search.In[FExclude].Value(); got != "vendor/**" {
 		t.Fatalf("exclude = %q", got)
 	}
 	bad := projectWithConfig(t)
 	os.WriteFile(filepath.Join(bad, ".shijimi-editor", "config.toml"), []byte("[editor\n"), 0o644)
 	b := newCoreAt(bad, "")
-	keys(b, "enter")
+	pressKeys(b, "enter")
 	if !b.Status.Err || !strings.Contains(b.text(b.Status.Msg), "config.toml") {
 		t.Fatalf("msg = %q, err = %v", b.text(b.Status.Msg), b.Status.Err)
 	}
@@ -518,7 +518,7 @@ func TestConfigReloadAsksForNewProjectSettings(t *testing.T) {
 	if !a.Trust.Restricted || a.Trust.Ask == nil || a.Cfg.Editor.LineNumber != "absolute" {
 		t.Fatalf("restricted = %v, asked = %v, line-number = %s", a.Trust.Restricted, a.Trust.Ask != nil, a.Cfg.Editor.LineNumber)
 	}
-	keys(a, "enter")
+	pressKeys(a, "enter")
 	if a.Trust.Restricted || a.Cfg.Editor.LineNumber != "relative" {
 		t.Fatal("the settings were not read after Trust")
 	}
@@ -534,7 +534,7 @@ func TestTrustCommandAsks(t *testing.T) {
 	if a.Trust.Ask == nil {
 		t.Fatal("not asked")
 	}
-	keys(a, "esc")
+	pressKeys(a, "esc")
 	if !a.Trust.Restricted || a.StatusOf().Restricted.IsZero() {
 		t.Fatal("Don't trust did not go into restricted mode")
 	}
@@ -542,7 +542,7 @@ func TestTrustCommandAsks(t *testing.T) {
 		t.Fatalf("git stash: err = %v", err)
 	}
 	a.ExecCommand("trust")
-	keys(a, "enter")
+	pressKeys(a, "enter")
 	if !trust.IsTrusted(a.build().Config, dir) || a.Trust.Restricted {
 		t.Fatal("not trusted")
 	}
@@ -565,9 +565,9 @@ func TestPasteWhileAskedDoesNothing(t *testing.T) {
 	// insert mode, as with a key bound to :trust in [keys.insert]
 	q := a.Trust.Ask
 	a.Trust.Ask = nil
-	keys(a, "i")
+	pressKeys(a, "i")
 	a.Trust.Ask = q
-	a.HandlePaste(input.Paste{Content: "x"})
+	a.HandlePaste(keys.Paste{Content: "x"})
 	if got := a.CurText().Buf.Text(); got != "a\n" {
 		t.Fatalf("buffer = %q", got)
 	}

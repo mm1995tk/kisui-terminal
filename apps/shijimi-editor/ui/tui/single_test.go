@@ -8,7 +8,6 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/input"
 )
 
 func newSingleApp(t *testing.T, name, content string) (*App, string) {
@@ -46,20 +45,20 @@ func TestSingleOpensOnlyThatFile(t *testing.T) {
 }
 
 func TestSingleBlocksOtherViews(t *testing.T) {
-	ctrl := func(r rune) input.Key {
-		return input.Key{
+	ctrl := func(r rune) core.Key {
+		return core.Key{
 			Code:        r,
-			Mod:         input.ModCtrl,
+			Mod:         core.ModCtrl,
 			ShiftedCode: 0,
 			BaseCode:    0,
 			Text:        "",
 			Repeat:      false,
 		}
 	}
-	keys := []input.Key{ctrl('p'), ctrl('b'), ctrl('`'), ctrl('j'), ctrl('g'), ctrl('e'), ctrl('n'), ctrl('k'),
+	keys := []core.Key{ctrl('p'), ctrl('b'), ctrl('`'), ctrl('j'), ctrl('g'), ctrl('e'), ctrl('n'), ctrl('k'),
 		{
 			Code:        'i',
-			Mod:         input.ModAlt,
+			Mod:         core.ModAlt,
 			ShiftedCode: 0,
 			BaseCode:    0,
 			Text:        "",

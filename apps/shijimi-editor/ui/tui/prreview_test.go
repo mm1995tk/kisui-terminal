@@ -13,11 +13,11 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/coretest"
-	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/draw"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/mouse"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/theme"
 )
 
@@ -89,9 +89,9 @@ func TestCommentOnLines(t *testing.T) {
 		t.Fatalf("no editor: %s", a.core.Status.Msg)
 	}
 	a.core.Composer.Ta.InsertString("前置き")
-	a.core.HandleComposerKey(input.Key{
+	a.core.HandleComposerKey(core.Key{
 		Code:        's',
-		Mod:         input.ModCtrl,
+		Mod:         core.ModCtrl,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
@@ -101,9 +101,9 @@ func TestCommentOnLines(t *testing.T) {
 		t.Errorf("suggestion block: %q", v)
 	}
 	a.core.Composer.Ta.SetValue("見てください")
-	a.core.HandleComposerKey(input.Key{
+	a.core.HandleComposerKey(core.Key{
 		Code:        KeyEnter,
-		Mod:         input.ModCtrl,
+		Mod:         core.ModCtrl,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
@@ -151,9 +151,9 @@ func TestSpaceVMenu(t *testing.T) {
 		t.Fatal("Space v C did not open the editor")
 	}
 	a.core.Composer.Ta.SetValue("全体")
-	a.core.HandleKey(input.Key{
+	a.core.HandleKey(core.Key{
 		Code:        KeyEnter,
-		Mod:         input.ModCtrl,
+		Mod:         core.ModCtrl,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
@@ -241,9 +241,9 @@ func TestMarkerClickOpensCard(t *testing.T) {
 	tb := a.core.CurText()
 	dv := a.core.DiffFor(tb)
 	y := g.Top + dv.NewIdx[9] - dv.Start(tb.Buf.ScrollRow)
-	a.HandleMouse(a.locate(g.RightX, y, input.Mouse{
-		Button: input.MouseLeft,
-		Action: input.MousePress,
+	a.HandleMouse(a.locate(g.RightX, y, mouse.Event{
+		Button: mouse.Left,
+		Action: mouse.Press,
 		Region: 0,
 		Row:    0,
 		Col:    0,
@@ -255,9 +255,9 @@ func TestMarkerClickOpensCard(t *testing.T) {
 	if a.core.Card == nil || a.core.Card.Thread != th {
 		t.Fatal("click on the marker did not open the card")
 	}
-	a.HandleMouse(a.locate(g.RightX+30, g.Top, input.Mouse{
-		Button: input.MouseLeft,
-		Action: input.MousePress,
+	a.HandleMouse(a.locate(g.RightX+30, g.Top, mouse.Event{
+		Button: mouse.Left,
+		Action: mouse.Press,
 		Region: 0,
 		Row:    0,
 		Col:    0,
@@ -373,7 +373,7 @@ func TestComposerNewlineAndPreview(t *testing.T) {
 	a, _ := prApp(t)
 	a.core.Compose(msg.S("t"), "", nil, func(string) []core.Effect { return nil })
 	a.core.Composer.Ta.InsertString("# 見出し")
-	a.core.HandleComposerKey(input.Key{
+	a.core.HandleComposerKey(core.Key{
 		Code:        KeyEnter,
 		ShiftedCode: 0,
 		BaseCode:    0,
@@ -382,9 +382,9 @@ func TestComposerNewlineAndPreview(t *testing.T) {
 		Repeat:      false,
 	})
 	a.core.Composer.Ta.InsertString("本文")
-	a.core.HandleComposerKey(input.Key{
+	a.core.HandleComposerKey(core.Key{
 		Code:        KeyEnter,
-		Mod:         input.ModShift,
+		Mod:         core.ModShift,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
@@ -408,9 +408,9 @@ func TestComposerNewlineAndPreview(t *testing.T) {
 func TestResizeDragWithoutButton(t *testing.T) {
 	a := resizeApp(t)
 	l := a.layout()
-	a.HandleMouse(a.locate(l.sideW, 5, input.Mouse{
-		Action: input.MousePress,
-		Button: input.MouseLeft,
+	a.HandleMouse(a.locate(l.sideW, 5, mouse.Event{
+		Action: mouse.Press,
+		Button: mouse.Left,
 		Region: 0,
 		Row:    0,
 		Col:    0,
@@ -419,9 +419,9 @@ func TestResizeDragWithoutButton(t *testing.T) {
 		Ctrl:   false,
 		Clicks: 0,
 	}))
-	a.HandleMouse(a.locate(40, 5, input.Mouse{
-		Action: input.MouseMotion,
-		Button: input.MouseNone,
+	a.HandleMouse(a.locate(40, 5, mouse.Event{
+		Action: mouse.Motion,
+		Button: mouse.None,
 		Region: 0,
 		Row:    0,
 		Col:    0,
@@ -430,9 +430,9 @@ func TestResizeDragWithoutButton(t *testing.T) {
 		Ctrl:   false,
 		Clicks: 0,
 	}))
-	a.HandleMouse(a.locate(40, 5, input.Mouse{
-		Action: input.MouseRelease,
-		Button: input.MouseNone,
+	a.HandleMouse(a.locate(40, 5, mouse.Event{
+		Action: mouse.Release,
+		Button: mouse.None,
 		Region: 0,
 		Row:    0,
 		Col:    0,
@@ -441,7 +441,7 @@ func TestResizeDragWithoutButton(t *testing.T) {
 		Ctrl:   false,
 		Clicks: 0,
 	}))
-	if a.layout().sideW != 40 || a.areas.resizing != input.ResizeNone {
+	if a.layout().sideW != 40 || a.areas.resizing != core.ResizeNone {
 		t.Fatalf("side drag: %d", a.layout().sideW)
 	}
 }
@@ -449,9 +449,9 @@ func TestResizeDragWithoutButton(t *testing.T) {
 func TestResizeDragInDiffMode(t *testing.T) {
 	a, _ := prApp(t)
 	l := a.layout()
-	a.HandleMouse(a.locate(l.sideW, 5, input.Mouse{
-		Action: input.MousePress,
-		Button: input.MouseLeft,
+	a.HandleMouse(a.locate(l.sideW, 5, mouse.Event{
+		Action: mouse.Press,
+		Button: mouse.Left,
 		Region: 0,
 		Row:    0,
 		Col:    0,
@@ -460,9 +460,9 @@ func TestResizeDragInDiffMode(t *testing.T) {
 		Ctrl:   false,
 		Clicks: 0,
 	}))
-	a.HandleMouse(a.locate(40, 5, input.Mouse{
-		Action: input.MouseMotion,
-		Button: input.MouseLeft,
+	a.HandleMouse(a.locate(40, 5, mouse.Event{
+		Action: mouse.Motion,
+		Button: mouse.Left,
 		Region: 0,
 		Row:    0,
 		Col:    0,
@@ -471,9 +471,9 @@ func TestResizeDragInDiffMode(t *testing.T) {
 		Ctrl:   false,
 		Clicks: 0,
 	}))
-	a.HandleMouse(a.locate(40, 5, input.Mouse{
-		Action: input.MouseRelease,
-		Button: input.MouseLeft,
+	a.HandleMouse(a.locate(40, 5, mouse.Event{
+		Action: mouse.Release,
+		Button: mouse.Left,
 		Region: 0,
 		Row:    0,
 		Col:    0,
@@ -512,9 +512,9 @@ func TestPointerCardTakesNoKeys(t *testing.T) {
 	th := &thread
 	a.core.Gd.Rv.Threads = []*core.PrThread{th}
 	x, y := markerCell(a, 9)
-	a.HandleMouse(a.locate(x, y, input.Mouse{
-		Action: input.MouseMotion,
-		Button: input.MouseNone,
+	a.HandleMouse(a.locate(x, y, mouse.Event{
+		Action: mouse.Motion,
+		Button: mouse.None,
 		Region: 0,
 		Row:    0,
 		Col:    0,
@@ -535,9 +535,9 @@ func TestPointerCardTakesNoKeys(t *testing.T) {
 		t.Error("x did not reach the editor")
 	}
 	// leaving the marker closes it
-	a.HandleMouse(a.locate(x, y, input.Mouse{
-		Action: input.MouseMotion,
-		Button: input.MouseNone,
+	a.HandleMouse(a.locate(x, y, mouse.Event{
+		Action: mouse.Motion,
+		Button: mouse.None,
 		Region: 0,
 		Row:    0,
 		Col:    0,
@@ -546,9 +546,9 @@ func TestPointerCardTakesNoKeys(t *testing.T) {
 		Ctrl:   false,
 		Clicks: 0,
 	}))
-	a.HandleMouse(a.locate(x+60, y-5, input.Mouse{
-		Action: input.MouseMotion,
-		Button: input.MouseNone,
+	a.HandleMouse(a.locate(x+60, y-5, mouse.Event{
+		Action: mouse.Motion,
+		Button: mouse.None,
 		Region: 0,
 		Row:    0,
 		Col:    0,
@@ -562,9 +562,9 @@ func TestPointerCardTakesNoKeys(t *testing.T) {
 	}
 	// without mouse hover, resting opens nothing
 	a.core.Cfg.Editor.MouseHover = false
-	a.HandleMouse(a.locate(x, y, input.Mouse{
-		Action: input.MouseMotion,
-		Button: input.MouseNone,
+	a.HandleMouse(a.locate(x, y, mouse.Event{
+		Action: mouse.Motion,
+		Button: mouse.None,
 		Region: 0,
 		Row:    0,
 		Col:    0,
@@ -666,9 +666,9 @@ func TestCommentOnNewFileInOnePane(t *testing.T) {
 		t.Fatalf("no editor: %s", a.core.Status.Msg)
 	}
 	a.core.Composer.Ta.SetValue("新規ファイルへ")
-	a.core.HandleComposerKey(input.Key{
+	a.core.HandleComposerKey(core.Key{
 		Code:        KeyEnter,
-		Mod:         input.ModCtrl,
+		Mod:         core.ModCtrl,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
@@ -801,7 +801,7 @@ func TestComposerDrawsCaret(t *testing.T) {
 	if rows := draw.ComposerRows(a.core.Composer.Ta); !strings.Contains(rows[0], caret(" ")) || ansi.Strip(rows[0]) != "日本語 " {
 		t.Errorf("no caret after the text: %q", rows[0])
 	}
-	a.core.HandleComposerKey(input.Key{
+	a.core.HandleComposerKey(core.Key{
 		Code:        KeyLeft,
 		ShiftedCode: 0,
 		BaseCode:    0,

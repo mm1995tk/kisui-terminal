@@ -9,15 +9,16 @@ import (
 // The packages under ui/tui/internal are the parts of the terminal UI that do
 // not need App: the colors and styles (theme), the multiplexers that the
 // terminal commands use (mux), the drawing of what core says to show (draw),
-// and the built-in terminal panel (termpanel). App wires them together; they
+// the pointer (mouse), and the built-in terminal panel (termpanel). App wires them together; they
 // do not know it, and do not run the program (bubbletea). draw also uses
 // kitty, the placeholders an image is drawn with in the terminal. Of the packages
 // under ui/tui, a part may use only what tuiParts lists (paths under ui/tui).
 var tuiParts = map[string][]string{
 	"theme":     nil,
 	"mux":       nil,
+	"mouse":     nil,
 	"draw":      {"internal/theme", "kitty"},
-	"termpanel": {"internal/theme", "vt"},
+	"termpanel": {"internal/mouse", "internal/theme", "vt"},
 }
 
 func TestTUIPartsStayBelowApp(t *testing.T) {

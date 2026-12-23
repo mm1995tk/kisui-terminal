@@ -11,8 +11,8 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/config"
-	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/mouse"
 )
 
 func previewApp(t *testing.T, dir, src string) *App {
@@ -229,9 +229,9 @@ func TestWheelOverSplitPreview(t *testing.T) {
 	l := a.layout()
 	a.core.BuildPreviewPane(tb, 30, 5) // PrevTop starts at its place
 	wheel := func(x int) {
-		a.HandleMouse(a.locate(x, l.editY+2, input.Mouse{
-			Action: input.MousePress,
-			Button: input.MouseWheelDown,
+		a.HandleMouse(a.locate(x, l.editY+2, mouse.Event{
+			Action: mouse.Press,
+			Button: mouse.WheelDown,
 			Region: 0,
 			Row:    0,
 			Col:    0,
@@ -268,9 +268,9 @@ func TestPreviewFollowsDocumentEndWithinOneSourceLine(t *testing.T) {
 	if pw != 38 || l.editH != 6 || p.Viewport.Total != 5 || p.Viewport.Rows != 4 || p.Viewport.Top != 0 {
 		t.Fatalf("fixture: width %d, height %d, viewport %+v", pw, l.editH, p.Viewport)
 	}
-	a.Update(input.Key{
-		Code:        input.KeyEnd,
-		Mod:         input.ModCtrl,
+	a.Update(core.Key{
+		Code:        core.KeyEnd,
+		Mod:         core.ModCtrl,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
@@ -280,9 +280,9 @@ func TestPreviewFollowsDocumentEndWithinOneSourceLine(t *testing.T) {
 	if tb.Buf.Cur.Row != 0 || tb.Buf.Cur.Col != 153 || p.Viewport.Top != 1 || p.Lines[len(p.Lines)-1].No != 4 {
 		t.Fatalf("document end: cursor %+v, viewport %+v", tb.Buf.Cur, p.Viewport)
 	}
-	a.HandleMouse(a.locate(l.rightX+l.rightW-1, l.editY, input.Mouse{
-		Action: input.MousePress,
-		Button: input.MouseWheelUp,
+	a.HandleMouse(a.locate(l.rightX+l.rightW-1, l.editY, mouse.Event{
+		Action: mouse.Press,
+		Button: mouse.WheelUp,
 		Region: 0,
 		Row:    0,
 		Col:    0,
@@ -296,18 +296,18 @@ func TestPreviewFollowsDocumentEndWithinOneSourceLine(t *testing.T) {
 			t.Fatalf("stationary cursor replaced wheel position: %+v", p.Viewport)
 		}
 	}
-	a.Update(input.Key{
-		Code:        input.KeyHome,
-		Mod:         input.ModCtrl,
+	a.Update(core.Key{
+		Code:        core.KeyHome,
+		Mod:         core.ModCtrl,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
 		Repeat:      false,
 	})
 	a.core.BuildPreviewPane(tb, pw, l.editH)
-	a.Update(input.Key{
-		Code:        input.KeyEnd,
-		Mod:         input.ModCtrl,
+	a.Update(core.Key{
+		Code:        core.KeyEnd,
+		Mod:         core.ModCtrl,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",

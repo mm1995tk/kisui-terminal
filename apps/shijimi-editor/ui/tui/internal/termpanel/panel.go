@@ -16,9 +16,9 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/term"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/mouse"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/theme"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/vt"
 )
@@ -236,7 +236,7 @@ func (t *Panel) TakeClipboard() (vt.Clip, bool) {
 }
 
 // Key sends a key press to the shell.
-func (t *Panel) Key(msg input.Key) {
+func (t *Panel) Key(msg core.Key) {
 	t.sel = noSel()
 	if tab := t.cur(); tab != nil {
 		tab.vt.ScrollToBottom()
@@ -403,16 +403,16 @@ type PointerResult struct {
 // (or with Shift held) a left drag selects text, which is returned on release
 // to be copied. inBody is whether the pointer is over the body; (msg.Col,
 // msg.Row) is the cell of the body.
-func (t *Panel) Pointer(msg input.Mouse, inBody bool) PointerResult {
+func (t *Panel) Pointer(msg mouse.Event, inBody bool) PointerResult {
 	x, y := msg.Col, msg.Row
 	if t.sel.dragging {
 		switch msg.Action {
-		case input.MouseMotion:
+		case mouse.Motion:
 			t.dragTo(x, y)
-		case input.MouseRelease:
+		case mouse.Release:
 			t.dragTo(x, y)
 			return PointerResult{Handled: true, Focus: false, Copied: t.endSelect()}
-		case input.MousePress:
+		case mouse.Press:
 			t.sel.dragging = false // the release was lost
 			return PointerResult{Handled: false, Focus: false, Copied: ""}
 		}
@@ -427,19 +427,19 @@ func (t *Panel) Pointer(msg input.Mouse, inBody bool) PointerResult {
 		sent = t.mouse(msg, x, y)
 	}
 	switch msg.Action {
-	case input.MousePress:
+	case mouse.Press:
 		if sent {
 			t.sel = noSel()
 			t.grab = true
 			return PointerResult{Handled: true, Focus: true, Copied: ""}
 		}
-		if msg.Button == input.MouseLeft {
+		if msg.Button == mouse.Left {
 			t.selectAt(x, y)
 			return PointerResult{Handled: true, Focus: true, Copied: ""}
 		}
-	case input.MouseRelease:
+	case mouse.Release:
 		t.grab = false
-	case input.MouseMotion:
+	case mouse.Motion:
 		// nothing to do
 	}
 	return PointerResult{Handled: sent || grabbed, Focus: false, Copied: ""}
@@ -548,10 +548,10 @@ func sgrColor(c vt.Color, fg, isFG bool) string {
 }
 
 // keyBytes encodes a key press the way an xterm would send it.
-func keyBytes(msg input.Key, appCursor bool) []byte {
-	shift := msg.Mod.Has(input.ModShift)
-	alt := msg.Mod.Has(input.ModAlt)
-	ctrl := msg.Mod.Has(input.ModCtrl)
+func keyBytes(msg core.Key, appCursor bool) []byte {
+	shift := msg.Mod.Has(core.ModShift)
+	alt := msg.Mod.Has(core.ModAlt)
+	ctrl := msg.Mod.Has(core.ModCtrl)
 	esc := func(b []byte) []byte {
 		if alt {
 			return append([]byte{0x1b}, b...)
@@ -562,16 +562,16 @@ func keyBytes(msg input.Key, appCursor bool) []byte {
 		return []byte(s)
 	}
 	switch c := msg.Code; {
-	case c == input.KeySpace:
+	case c == core.KeySpace:
 		if ctrl {
 			return esc([]byte{0})
 		}
 		return esc([]byte{' '})
-	case c == input.KeyBackspace:
+	case c == core.KeyBackspace:
 		return esc([]byte{0x7f})
-	case c == input.KeyTab && shift:
+	case c == core.KeyTab && shift:
 		return []byte("\x1b[Z")
-	case c == input.KeyTab, c == input.KeyEnter, c == input.KeyEscape:
+	case c == core.KeyTab, c == core.KeyEnter, c == core.KeyEscape:
 		return esc([]byte{byte(c)})
 	case ctrl && c >= 'a' && c <= 'z':
 		return esc([]byte{byte(c - 'a' + 1)})
@@ -579,7 +579,7 @@ func keyBytes(msg input.Key, appCursor bool) []byte {
 		return esc([]byte{byte(c - '@')})
 	case ctrl && c == '?':
 		return esc([]byte{0x7f})
-	case !ctrl && c >= ' ' && c < input.KeyExtended && utf8.ValidRune(c): // alt+letter
+	case !ctrl && c >= ' ' && c < core.KeyExtended && utf8.ValidRune(c): // alt+letter
 		if shift && msg.ShiftedCode != 0 {
 			c = msg.ShiftedCode
 		}
@@ -621,49 +621,49 @@ func keyBytes(msg input.Key, appCursor bool) []byte {
 		return fmt.Appendf(nil, "\x1b[%d;%d~", n, mod)
 	}
 	switch msg.Code {
-	case input.KeyUp:
+	case core.KeyUp:
 		return csi('A')
-	case input.KeyDown:
+	case core.KeyDown:
 		return csi('B')
-	case input.KeyRight:
+	case core.KeyRight:
 		return csi('C')
-	case input.KeyLeft:
+	case core.KeyLeft:
 		return csi('D')
-	case input.KeyHome:
+	case core.KeyHome:
 		return csi('H')
-	case input.KeyEnd:
+	case core.KeyEnd:
 		return csi('F')
-	case input.KeyInsert:
+	case core.KeyInsert:
 		return tilde(2)
-	case input.KeyDelete:
+	case core.KeyDelete:
 		return tilde(3)
-	case input.KeyPgUp:
+	case core.KeyPgUp:
 		return tilde(5)
-	case input.KeyPgDown:
+	case core.KeyPgDown:
 		return tilde(6)
-	case input.KeyF1:
+	case core.KeyF1:
 		return ss3('P')
-	case input.KeyF2:
+	case core.KeyF2:
 		return ss3('Q')
-	case input.KeyF3:
+	case core.KeyF3:
 		return ss3('R')
-	case input.KeyF4:
+	case core.KeyF4:
 		return ss3('S')
-	case input.KeyF5:
+	case core.KeyF5:
 		return tilde(15)
-	case input.KeyF6:
+	case core.KeyF6:
 		return tilde(17)
-	case input.KeyF7:
+	case core.KeyF7:
 		return tilde(18)
-	case input.KeyF8:
+	case core.KeyF8:
 		return tilde(19)
-	case input.KeyF9:
+	case core.KeyF9:
 		return tilde(20)
-	case input.KeyF10:
+	case core.KeyF10:
 		return tilde(21)
-	case input.KeyF11:
+	case core.KeyF11:
 		return tilde(23)
-	case input.KeyF12:
+	case core.KeyF12:
 		return tilde(24)
 	}
 	return nil
@@ -690,29 +690,29 @@ func (t *Panel) Paste(text string) error {
 
 // vtButtons is the button of the program's mouse event for each button of
 // the editor's; one not here (MouseOther) is not sent.
-var vtButtons = map[input.MouseButton]vt.MouseButton{
-	input.MouseNone:       vt.ButtonNone,
-	input.MouseLeft:       vt.ButtonLeft,
-	input.MouseMiddle:     vt.ButtonMiddle,
-	input.MouseRight:      vt.ButtonRight,
-	input.MouseWheelUp:    vt.WheelUp,
-	input.MouseWheelDown:  vt.WheelDown,
-	input.MouseWheelLeft:  vt.WheelLeft,
-	input.MouseWheelRight: vt.WheelRight,
+var vtButtons = map[mouse.Button]vt.MouseButton{
+	mouse.None:       vt.ButtonNone,
+	mouse.Left:       vt.ButtonLeft,
+	mouse.Middle:     vt.ButtonMiddle,
+	mouse.Right:      vt.ButtonRight,
+	mouse.WheelUp:    vt.WheelUp,
+	mouse.WheelDown:  vt.WheelDown,
+	mouse.WheelLeft:  vt.WheelLeft,
+	mouse.WheelRight: vt.WheelRight,
 }
 
 // vtActions is the action of the program's mouse event for each of the
 // editor's.
-var vtActions = map[input.MouseAction]vt.MouseAction{
-	input.MousePress:   vt.MousePress,
-	input.MouseRelease: vt.MouseRelease,
-	input.MouseMotion:  vt.MouseMotion,
+var vtActions = map[mouse.Action]vt.MouseAction{
+	mouse.Press:   vt.MousePress,
+	mouse.Release: vt.MouseRelease,
+	mouse.Motion:  vt.MouseMotion,
 }
 
 // mouse sends a mouse event at cell (x, y) of the terminal body to the
 // program. It reports whether anything was sent, which is false when the
 // program has not asked for mouse input.
-func (t *Panel) mouse(msg input.Mouse, x, y int) bool {
+func (t *Panel) mouse(msg mouse.Event, x, y int) bool {
 	tab := t.cur()
 	if tab == nil {
 		return false
@@ -738,7 +738,7 @@ func (t *Panel) mouse(msg input.Mouse, x, y int) bool {
 // program that reads the mouse gets the event. Otherwise the alternate screen
 // (vim, less) gets arrow keys, and a shell's output scrolls through the
 // scrollback.
-func (t *Panel) Wheel(msg input.Mouse, x, y, lines int) {
+func (t *Panel) Wheel(msg mouse.Event, x, y, lines int) {
 	tab := t.cur()
 	if tab == nil {
 		return
@@ -748,12 +748,12 @@ func (t *Panel) Wheel(msg input.Mouse, x, y, lines int) {
 	}
 	m := tab.vt.Modes()
 	if m.AltScreen {
-		key := input.KeyDown
+		key := core.KeyDown
 		if lines < 0 {
-			key = input.KeyUp
+			key = core.KeyUp
 		}
 		for range abs(lines) {
-			tab.write(keyBytes(input.Key{
+			tab.write(keyBytes(core.Key{
 				Code:        key,
 				ShiftedCode: 0,
 				BaseCode:    0,

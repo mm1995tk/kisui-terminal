@@ -9,7 +9,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/input"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/mouse"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/theme"
 )
 
@@ -30,7 +30,7 @@ func TestResizeKeys(t *testing.T) {
 	side, panel := a.layout().sideW, a.layout().panelH
 
 	a.StartResize()
-	a.core.HandleKey(input.Key{
+	a.core.HandleKey(core.Key{
 		Code:        KeyRight,
 		ShiftedCode: 0,
 		BaseCode:    0,
@@ -38,7 +38,7 @@ func TestResizeKeys(t *testing.T) {
 		Mod:         0,
 		Repeat:      false,
 	})
-	a.core.HandleKey(input.Key{
+	a.core.HandleKey(core.Key{
 		Code:        KeyUp,
 		ShiftedCode: 0,
 		BaseCode:    0,
@@ -52,7 +52,7 @@ func TestResizeKeys(t *testing.T) {
 	}
 
 	// keys do not leak to the editor while resizing, and Esc leaves the mode
-	a.core.HandleKey(input.Key{
+	a.core.HandleKey(core.Key{
 		Code:        KeyEsc,
 		ShiftedCode: 0,
 		BaseCode:    0,
@@ -83,7 +83,7 @@ func TestResizeClamp(t *testing.T) {
 	a.areas.showTerm = true
 	a.StartResize()
 	for range 200 {
-		a.core.HandleKey(input.Key{
+		a.core.HandleKey(core.Key{
 			Code:        KeyLeft,
 			ShiftedCode: 0,
 			BaseCode:    0,
@@ -91,7 +91,7 @@ func TestResizeClamp(t *testing.T) {
 			Mod:         0,
 			Repeat:      false,
 		})
-		a.core.HandleKey(input.Key{
+		a.core.HandleKey(core.Key{
 			Code:        KeyDown,
 			ShiftedCode: 0,
 			BaseCode:    0,
@@ -104,7 +104,7 @@ func TestResizeClamp(t *testing.T) {
 		t.Fatalf("min: %d %d", l.sideW, l.panelH)
 	}
 	for range 200 {
-		a.core.HandleKey(input.Key{
+		a.core.HandleKey(core.Key{
 			Code:        KeyRight,
 			ShiftedCode: 0,
 			BaseCode:    0,
@@ -112,7 +112,7 @@ func TestResizeClamp(t *testing.T) {
 			Mod:         0,
 			Repeat:      false,
 		})
-		a.core.HandleKey(input.Key{
+		a.core.HandleKey(core.Key{
 			Code:        KeyUp,
 			ShiftedCode: 0,
 			BaseCode:    0,
@@ -158,10 +158,10 @@ func TestResizeMouseDrag(t *testing.T) {
 	a := resizeApp(t)
 	a.areas.showTerm = true
 	l := a.layout()
-	mouse := func(act input.MouseAction, x, y int) {
-		a.HandleMouse(a.locate(x, y, input.Mouse{
+	point := func(act mouse.Action, x, y int) {
+		a.HandleMouse(a.locate(x, y, mouse.Event{
 			Action: act,
-			Button: input.MouseLeft,
+			Button: mouse.Left,
 			Region: 0,
 			Row:    0,
 			Col:    0,
@@ -172,16 +172,16 @@ func TestResizeMouseDrag(t *testing.T) {
 		}))
 	}
 
-	mouse(input.MousePress, l.sideW, 5)
-	mouse(input.MouseMotion, 40, 5)
-	mouse(input.MouseRelease, 40, 5)
-	if a.layout().sideW != 40 || a.areas.resizing != input.ResizeNone {
+	point(mouse.Press, l.sideW, 5)
+	point(mouse.Motion, 40, 5)
+	point(mouse.Release, 40, 5)
+	if a.layout().sideW != 40 || a.areas.resizing != core.ResizeNone {
 		t.Fatalf("side drag: %d", a.layout().sideW)
 	}
 
-	mouse(input.MousePress, 60, l.panelY)
-	mouse(input.MouseMotion, 60, l.panelY-5)
-	mouse(input.MouseRelease, 60, l.panelY-5)
+	point(mouse.Press, 60, l.panelY)
+	point(mouse.Motion, 60, l.panelY-5)
+	point(mouse.Release, 60, l.panelY-5)
 	if got := a.layout().panelH; got != l.panelH+5 {
 		t.Fatalf("panel drag: %d want %d", got, l.panelH+5)
 	}
@@ -199,7 +199,7 @@ func TestResizeWithCompletionOpen(t *testing.T) {
 	a.core.Comp = &completionPopup
 	panel := a.layout().panelH
 	a.StartResize()
-	a.core.HandleKey(input.Key{
+	a.core.HandleKey(core.Key{
 		Code:        KeyUp,
 		ShiftedCode: 0,
 		BaseCode:    0,
@@ -214,10 +214,10 @@ func TestResizeWithCompletionOpen(t *testing.T) {
 
 func TestResizeLostRelease(t *testing.T) {
 	a := resizeApp(t)
-	a.areas.resizing = input.ResizeSide
-	a.HandleMouse(a.locate(60, 5, input.Mouse{
-		Action: input.MousePress,
-		Button: input.MouseLeft,
+	a.areas.resizing = core.ResizeSide
+	a.HandleMouse(a.locate(60, 5, mouse.Event{
+		Action: mouse.Press,
+		Button: mouse.Left,
 		Region: 0,
 		Row:    0,
 		Col:    0,
@@ -226,7 +226,7 @@ func TestResizeLostRelease(t *testing.T) {
 		Ctrl:   false,
 		Clicks: 0,
 	}))
-	if a.areas.resizing != input.ResizeNone {
+	if a.areas.resizing != core.ResizeNone {
 		t.Fatal("stale drag state kept")
 	}
 }
@@ -239,7 +239,7 @@ func TestDiffSplitResize(t *testing.T) {
 		t.Fatalf("default %d", got)
 	}
 
-	a.areas.resizing = input.ResizeDiff
+	a.areas.resizing = core.ResizeDiff
 	a.dragResize(l, l.rightX+30, l.editY)
 	if got := a.diffLeftWidth(w); got < 29 || got > 30 {
 		t.Fatalf("drag to 30: %d", got)
@@ -254,7 +254,7 @@ func TestDiffSplitResize(t *testing.T) {
 		t.Fatalf("right min: left %d of %d", got, w)
 	}
 
-	a.areas.resizing = input.ResizeNone
+	a.areas.resizing = core.ResizeNone
 	a.StartResize()
 	press(a, "=")
 	if got := a.diffLeftWidth(w); got != (w-1)/2 {
@@ -380,8 +380,8 @@ func TestResizeBorderLit(t *testing.T) {
 
 	a.StartResize()
 	l := a.layout()
-	if !a.borderLit(l, input.ResizeSide) || !a.borderLit(l, input.ResizeTerm) {
-		t.Fatalf("lit: side %v term %v", a.borderLit(l, input.ResizeSide), a.borderLit(l, input.ResizeTerm))
+	if !a.borderLit(l, core.ResizeSide) || !a.borderLit(l, core.ResizeTerm) {
+		t.Fatalf("lit: side %v term %v", a.borderLit(l, core.ResizeSide), a.borderLit(l, core.ResizeTerm))
 	}
 	if f := frame(); !strings.Contains(f, sideLit) || !strings.Contains(f, termLit) {
 		t.Fatal("the borders being moved are not lit")
@@ -393,11 +393,11 @@ func TestResizeBorderLit(t *testing.T) {
 	}
 
 	// a border dragged with the mouse is lit too
-	a.areas.resizing = input.ResizeSide
+	a.areas.resizing = core.ResizeSide
 	if f := frame(); !strings.Contains(f, sideLit) {
 		t.Fatal("the dragged border is not lit")
 	}
-	a.areas.resizing = input.ResizeNone
+	a.areas.resizing = core.ResizeNone
 }
 
 // The border between the two sides of a diff is dragged from the first row of
@@ -406,10 +406,10 @@ func TestDiffSplitBorderHit(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	l := a.layout()
 	x := l.rightX + a.dvGeom(l).LeftW
-	if got := a.resizeHit(l, x, l.editY); got != input.ResizeDiff {
+	if got := a.resizeHit(l, x, l.editY); got != core.ResizeDiff {
 		t.Fatalf("first row of the diff: %v, want ResizeDiff", got)
 	}
-	if got := a.resizeHit(l, x, l.top); got == input.ResizeDiff {
+	if got := a.resizeHit(l, x, l.top); got == core.ResizeDiff {
 		t.Fatal("the header row drags the border")
 	}
 }

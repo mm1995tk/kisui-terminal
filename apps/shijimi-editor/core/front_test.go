@@ -2,7 +2,7 @@ package core
 
 import (
 	"github.com/mm1995tk/shijimi-editor/core/config"
-	"github.com/mm1995tk/shijimi-editor/core/input"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
 
 	"testing"
 
@@ -22,7 +22,7 @@ type testFront struct {
 	selCopied   int
 	urls        []string
 	exited      bool
-	termKeys    []input.Key
+	termKeys    []keys.Key
 	termRuns    []string
 	termPasted  []string
 	termFocused bool
@@ -46,10 +46,10 @@ func (f *testFront) ShowTerm(on bool) {
 	f.term = on
 	f.push()
 }
-func (f *testFront) DragBorder(input.ResizeTarget) {}
+func (f *testFront) DragBorder(ResizeTarget) {}
 
 func (f *testFront) TermFocus(on bool)         { f.termFocused = on }
-func (f *testFront) TermKey(k input.Key)       { f.termKeys = append(f.termKeys, k) }
+func (f *testFront) TermKey(k keys.Key)        { f.termKeys = append(f.termKeys, k) }
 func (f *testFront) TermToggle()               { f.termToggled++ }
 func (f *testFront) TermRun(line string)       { f.termRuns = append(f.termRuns, line) }
 func (f *testFront) TermPaste(s string)        { f.termPasted = append(f.termPasted, s) }
@@ -79,8 +79,8 @@ func (f *testFront) rightW() int {
 }
 
 // sizes is what the UI would hand the core: the sizes of the plain layout.
-func (f *testFront) sizes() input.Sizes {
-	return input.Sizes{
+func (f *testFront) sizes() Sizes {
+	return Sizes{
 		ScreenW:      f.w,
 		ScreenH:      f.h,
 		EditRows:     f.editRows(),
@@ -95,7 +95,7 @@ func (f *testFront) push() {
 	if f.c == nil {
 		return
 	}
-	f.c.SetLayout(input.Layout{
+	f.c.SetLayout(Layout{
 		SideShown:     f.side,
 		TermShown:     f.term,
 		ResizeMode:    f.resize,

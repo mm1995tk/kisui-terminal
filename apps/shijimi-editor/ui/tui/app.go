@@ -10,7 +10,6 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/ctl"
-	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/caret"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/termpanel"
 )
@@ -60,7 +59,7 @@ func NewSingle(file string, b core.Build) (*App, error) {
 func start(dir string, showSide bool, newCore func(*App) (*core.Core, error)) (*App, error) {
 	app := App{
 		term:     termpanel.New(dir),
-		areas:    areaSizes{showSide: showSide, showTerm: false, sideW: 0, panelH: 0, previewPct: 0, diffLeftPct: 0, explorerPct: 0, resizeMode: false, resizing: input.ResizeNone},
+		areas:    areaSizes{showSide: showSide, showTerm: false, sideW: 0, panelH: 0, previewPct: 0, diffLeftPct: 0, explorerPct: 0, resizeMode: false, resizing: core.ResizeNone},
 		core:     nil,
 		caret:    nil,
 		cellSize: nil,

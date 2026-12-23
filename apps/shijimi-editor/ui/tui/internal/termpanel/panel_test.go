@@ -9,68 +9,69 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/mm1995tk/shijimi-editor/core/input"
+	"github.com/mm1995tk/shijimi-editor/core"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/mouse"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/vt"
 )
 
 func TestTermKeyBytes(t *testing.T) {
 	cases := []struct {
-		msg  input.Key
+		msg  core.Key
 		app  bool
 		want string
 	}{
 		{msg: textKey("a"), app: false, want: "a"},
 		{msg: altKey("a"), app: false, want: "\x1ba"},
-		{msg: input.Key{
-			Code:        input.KeyEnter,
+		{msg: core.Key{
+			Code:        core.KeyEnter,
 			ShiftedCode: 0,
 			BaseCode:    0,
 			Text:        "",
 			Mod:         0,
 			Repeat:      false,
 		}, app: false, want: "\r"},
-		{msg: input.Key{
+		{msg: core.Key{
 			Code:        'c',
-			Mod:         input.ModCtrl,
+			Mod:         core.ModCtrl,
 			ShiftedCode: 0,
 			BaseCode:    0,
 			Text:        "",
 			Repeat:      false,
 		}, app: false, want: "\x03"},
-		{msg: input.Key{
-			Code:        input.KeyBackspace,
+		{msg: core.Key{
+			Code:        core.KeyBackspace,
 			ShiftedCode: 0,
 			BaseCode:    0,
 			Text:        "",
 			Mod:         0,
 			Repeat:      false,
 		}, app: false, want: "\x7f"},
-		{msg: input.Key{
-			Code:        input.KeyUp,
+		{msg: core.Key{
+			Code:        core.KeyUp,
 			ShiftedCode: 0,
 			BaseCode:    0,
 			Text:        "",
 			Mod:         0,
 			Repeat:      false,
 		}, app: false, want: "\x1b[A"},
-		{msg: input.Key{
-			Code:        input.KeyUp,
+		{msg: core.Key{
+			Code:        core.KeyUp,
 			ShiftedCode: 0,
 			BaseCode:    0,
 			Text:        "",
 			Mod:         0,
 			Repeat:      false,
 		}, app: true, want: "\x1bOA"},
-		{msg: input.Key{
-			Code:        input.KeyRight,
-			Mod:         input.ModCtrl,
+		{msg: core.Key{
+			Code:        core.KeyRight,
+			Mod:         core.ModCtrl,
 			ShiftedCode: 0,
 			BaseCode:    0,
 			Text:        "",
 			Repeat:      false,
 		}, app: false, want: "\x1b[1;5C"},
-		{msg: input.Key{
-			Code:        input.KeyDelete,
+		{msg: core.Key{
+			Code:        core.KeyDelete,
 			ShiftedCode: 0,
 			BaseCode:    0,
 			Text:        "",
@@ -161,9 +162,9 @@ func TestTerminalScrollback(t *testing.T) {
 	if tab.vt.Scrollback() < 50 {
 		t.Fatalf("scrollback = %d", tab.vt.Scrollback())
 	}
-	tm.Wheel(input.Mouse{
-		Button: input.MouseWheelUp,
-		Action: input.MousePress,
+	tm.Wheel(mouse.Event{
+		Button: mouse.WheelUp,
+		Action: mouse.Press,
 		Region: 0,
 		Row:    0,
 		Col:    0,
@@ -238,16 +239,16 @@ func TestTerminalHasOneShell(t *testing.T) {
 		snap:  emptySnapshot(),
 	}
 	tm.sh = &termTab2
-	for _, k := range []input.Key{{
-		Code:        input.KeyF2,
+	for _, k := range []core.Key{{
+		Code:        core.KeyF2,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
 		Mod:         0,
 		Repeat:      false,
 	}, {
-		Code:        input.KeyPgDown,
-		Mod:         input.ModCtrl,
+		Code:        core.KeyPgDown,
+		Mod:         core.ModCtrl,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
@@ -272,9 +273,9 @@ func (t *Panel) draw(w, h int, focused bool) []string {
 }
 
 // textKey is a key press that types s.
-func textKey(s string) input.Key {
+func textKey(s string) core.Key {
 	r, _ := utf8.DecodeRuneInString(s)
-	return input.Key{
+	return core.Key{
 		Code:        r,
 		Text:        s,
 		ShiftedCode: 0,
@@ -285,11 +286,11 @@ func textKey(s string) input.Key {
 }
 
 // altKey is Alt held with the key that types s.
-func altKey(s string) input.Key {
+func altKey(s string) core.Key {
 	r, _ := utf8.DecodeRuneInString(s)
-	return input.Key{
+	return core.Key{
 		Code:        r,
-		Mod:         input.ModAlt,
+		Mod:         core.ModAlt,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",

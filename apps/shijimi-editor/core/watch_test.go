@@ -34,7 +34,7 @@ func TestWatchReloadsCleanBuffer(t *testing.T) {
 func TestWatchKeepsUnsavedEdits(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
 	tb := a.CurText()
-	keys(a, "i", "x")
+	pressKeys(a, "i", "x")
 	touchLater(t, tb.Buf.Path, "agent\n")
 	a.Update(WatchTick{})
 	if got := tb.Buf.Text(); got != "xone\n" || !tb.conflict || !a.Status.Err {

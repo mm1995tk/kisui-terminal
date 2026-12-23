@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"github.com/mm1995tk/shijimi-editor/core/config"
-	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/widget"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/search"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
@@ -298,7 +298,7 @@ func (a *Core) searchDone(m SearchDone) {
 
 // HandleSearchKey handles a key press in the search window: a key of its
 // table (AreaSearch), or one typed into the focused field.
-func (a *Core) HandleSearchKey(msg input.Key) []Effect {
+func (a *Core) HandleSearchKey(msg keys.Key) []Effect {
 	if effs, handled := a.areaKey(AreaSearch, msg.String()); handled {
 		return effs
 	}
@@ -306,7 +306,7 @@ func (a *Core) HandleSearchKey(msg input.Key) []Effect {
 }
 
 // searchInput passes a key or a paste to the focused search field.
-func (a *Core) searchInput(msg input.Event) []Effect {
+func (a *Core) searchInput(msg keys.Event) []Effect {
 	s := a.Search
 	before := s.In[s.Field].Value()
 	a.lineInputUpdate(&s.In[s.Field], msg)

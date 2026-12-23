@@ -2,7 +2,6 @@ package tui
 
 import (
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/theme"
 )
 
@@ -20,7 +19,7 @@ type areaSizes struct {
 	diffLeftPct int // base pane share of a split diff; 0 = half
 	explorerPct int // file tree share of the diff mode sidebar; 0 = 7/10
 	resizeMode  bool
-	resizing    input.ResizeTarget // border being dragged with the mouse
+	resizing    core.ResizeTarget // border being dragged with the mouse
 }
 
 const (
@@ -109,42 +108,42 @@ func (a *App) StartResize() {
 
 // editorBorder is the border inside the editor area of t: the │ of a split
 // diff or the one beside the Markdown preview.
-func (a *App) editorBorder(t *core.Tab) input.ResizeTarget {
+func (a *App) editorBorder(t *core.Tab) core.ResizeTarget {
 	switch {
 	case t == nil:
 	case a.core.Gd.FileOf(t) != nil:
 		if a.core.SplitShown() {
-			return input.ResizeDiff
+			return core.ResizeDiff
 		}
 	case t.Md.Mode == core.PreviewSplit:
-		return input.ResizePreview
+		return core.ResizePreview
 	}
-	return input.ResizeNone
+	return core.ResizeNone
 }
 
 // keyBorder is the border the arrow keys move in resize mode: the one beside
 // the focused pane, a vertical border for ← → and a horizontal one for ↑ ↓.
-func (a *App) keyBorder(_ layout, across bool) input.ResizeTarget {
+func (a *App) keyBorder(_ layout, across bool) core.ResizeTarget {
 	if !across {
 		if (a.core.FocusIs(core.FocusExplorer) || a.core.FocusIs(core.FocusChanges)) && a.core.SideVisible() && a.core.Gd.On && !a.core.GUI.TreeHidden() {
-			return input.ResizeExplorer
+			return core.ResizeExplorer
 		}
-		return input.ResizeTerm
+		return core.ResizeTerm
 	}
 	switch {
 	case a.core.FocusIs(core.FocusEditor):
-		if b := a.editorBorder(a.core.CurText()); b != input.ResizeNone {
+		if b := a.editorBorder(a.core.CurText()); b != core.ResizeNone {
 			return b
 		}
 	}
-	return input.ResizeSide
+	return core.ResizeSide
 }
 
 // borderLit reports whether border b is drawn in the accent color: it is
 // being dragged with the mouse, or the arrow keys move it in resize mode.
-func (a *App) borderLit(l layout, b input.ResizeTarget) bool {
+func (a *App) borderLit(l layout, b core.ResizeTarget) bool {
 	switch {
-	case b == input.ResizeNone:
+	case b == core.ResizeNone:
 		return false
 	case a.areas.resizing == b:
 		return true
@@ -153,7 +152,7 @@ func (a *App) borderLit(l layout, b input.ResizeTarget) bool {
 }
 
 // separator is the │ of border b, lit or not (see borderLit).
-func (a *App) separator(l layout, b input.ResizeTarget) string {
+func (a *App) separator(l layout, b core.ResizeTarget) string {
 	if a.borderLit(l, b) {
 		return theme.StSeparatorLit.Render("│")
 	}
@@ -171,28 +170,28 @@ func pctToward(n, avail, d int) int {
 }
 
 // moveBorder moves a border by d columns (or rows): right or down when d > 0.
-func (a *App) moveBorder(l layout, target input.ResizeTarget, d int) {
+func (a *App) moveBorder(l layout, target core.ResizeTarget, d int) {
 	switch target {
-	case input.ResizeSide:
+	case core.ResizeSide:
 		a.ResizeSide(d)
-	case input.ResizeTerm:
+	case core.ResizeTerm:
 		a.ResizeTerm(-d)
-	case input.ResizeDiff:
+	case core.ResizeDiff:
 		if avail := l.rightW - 2; avail > 0 {
 			a.areas.diffLeftPct = core.Clamp(pctToward(a.dvGeom(l).LeftW+d, avail, d), 1, 99)
 			a.core.FollowCursor()
 		}
-	case input.ResizePreview:
+	case core.ResizePreview:
 		if avail := l.rightW - 1; avail > 0 {
 			a.areas.previewPct = core.Clamp(pctToward(a.editAreaW(a.core.CurText(), l)+d, avail, d), 10, 90)
 			a.core.FollowCursor()
 		}
-	case input.ResizeExplorer:
+	case core.ResizeExplorer:
 		if body := a.core.BodyH(); body > 0 {
 			a.areas.explorerPct = core.Clamp(pctToward(a.core.ExplorerH()+d, body, d), 1, 99)
 			a.pushLayout()
 		}
-	case input.ResizeNone:
+	case core.ResizeNone:
 		// nothing to resize
 	}
 }
@@ -226,54 +225,54 @@ func (a *App) ResizeKey(key string) {
 }
 
 // resizeHit returns the border under (x, y), if any.
-func (a *App) resizeHit(l layout, x, y int) input.ResizeTarget {
+func (a *App) resizeHit(l layout, x, y int) core.ResizeTarget {
 	switch {
 	case a.core.SideVisible() && x == l.sideW && y >= l.top && y < l.top+l.bodyH:
-		return input.ResizeSide
+		return core.ResizeSide
 	case a.areas.showTerm && y == l.panelY && x >= l.fullX:
-		return input.ResizeTerm
+		return core.ResizeTerm
 	case a.core.SideVisible() && a.core.Gd.On && !a.core.GUI.TreeHidden() && x < l.sideW && y == l.top+a.core.ExplorerH():
-		return input.ResizeExplorer
+		return core.ResizeExplorer
 	}
 	t := a.core.CurText()
 	switch a.editorBorder(t) {
-	case input.ResizeDiff:
+	case core.ResizeDiff:
 		if y >= l.editY && y < l.editY+l.editH && x == l.rightX+a.dvGeom(l).LeftW {
-			return input.ResizeDiff
+			return core.ResizeDiff
 		}
-	case input.ResizePreview:
+	case core.ResizePreview:
 		if y >= l.editY && y < l.editY+l.editH && x == l.rightX+a.editAreaW(t, l) {
-			return input.ResizePreview
+			return core.ResizePreview
 		}
-	case input.ResizeNone, input.ResizeSide, input.ResizeTerm, input.ResizeExplorer:
+	case core.ResizeNone, core.ResizeSide, core.ResizeTerm, core.ResizeExplorer:
 		// not a border of the editor
 	}
-	return input.ResizeNone
+	return core.ResizeNone
 }
 
 // dragResize moves the border being dragged to the pointer.
 func (a *App) dragResize(l layout, x, y int) {
 	switch a.areas.resizing {
-	case input.ResizeSide:
+	case core.ResizeSide:
 		a.areas.sideW = x
 		a.areas.sideW = a.sideWidth()
-	case input.ResizeTerm:
+	case core.ResizeTerm:
 		a.areas.panelH = l.statusY - y
 		a.areas.panelH = a.panelHeight()
-	case input.ResizeExplorer:
+	case core.ResizeExplorer:
 		if body := a.core.BodyH(); body > 0 {
 			a.areas.explorerPct = core.Clamp(((y-l.top)*100+body-1)/body, 1, 99)
 			a.pushLayout()
 		}
-	case input.ResizeDiff:
+	case core.ResizeDiff:
 		if avail := l.rightW - 2; avail > 0 {
 			a.areas.diffLeftPct = core.Clamp((x-l.rightX)*100/avail, 1, 99)
 		}
-	case input.ResizePreview:
+	case core.ResizePreview:
 		if avail := l.rightW - 1; avail > 0 {
 			a.areas.previewPct = core.Clamp((x-l.rightX)*100/avail, 10, 90)
 		}
-	case input.ResizeNone:
+	case core.ResizeNone:
 		// nothing to resize
 	}
 	a.core.FollowCursor()

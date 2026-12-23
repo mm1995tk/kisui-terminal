@@ -13,10 +13,10 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/coretest"
-	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/draw"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/mouse"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/theme"
 )
 
@@ -62,10 +62,10 @@ func TestPreviewScrollBarByMouse(t *testing.T) {
 					}
 					return bar
 				}
-				mouse := func(x, y int, button input.MouseButton) {
+				point := func(x, y int, button mouse.Button) {
 					t.Helper()
-					a.HandleMouse(a.locate(x, y, input.Mouse{
-						Action: input.MousePress,
+					a.HandleMouse(a.locate(x, y, mouse.Event{
+						Action: mouse.Press,
 						Button: button,
 						Region: 0,
 						Row:    0,
@@ -75,8 +75,8 @@ func TestPreviewScrollBarByMouse(t *testing.T) {
 						Ctrl:   false,
 						Clicks: 0,
 					}))
-					a.HandleMouse(a.locate(x, y, input.Mouse{
-						Action: input.MouseRelease,
+					a.HandleMouse(a.locate(x, y, mouse.Event{
+						Action: mouse.Release,
 						Button: button,
 						Region: 0,
 						Row:    0,
@@ -88,30 +88,30 @@ func TestPreviewScrollBarByMouse(t *testing.T) {
 					}))
 				}
 				barX := l.rightX + l.rightW - 1
-				mouse(barX, l.editY, input.MouseLeft)
+				point(barX, l.editY, mouse.Left)
 				before := check()
 				for range 10 {
-					mouse(barX, l.editY+2, input.MouseWheelDown)
+					point(barX, l.editY+2, mouse.WheelDown)
 				}
 				after := check()
 				if tb.Md.Top != 30 || slices.Equal(before, after) {
 					t.Fatalf("wheel did not move preview and scrollbar: top %d", tb.Md.Top)
 				}
 				for _, i := range []int{p.Viewport.Rows / 2, p.Viewport.Rows - 1, 0} {
-					mouse(barX, l.editY+i, input.MouseLeft)
+					point(barX, l.editY+i, mouse.Left)
 					want := min(core.BarTarget(i, p.Viewport.Rows, p.Viewport.Total), p.Viewport.Total-p.Viewport.Rows)
 					if tb.Md.Top != want {
 						t.Fatalf("bar cell %d: top %d, want %d", i, tb.Md.Top, want)
 					}
 					check()
 				}
-				mouse(barX, l.editY+l.editH/2, input.MouseLeft)
+				point(barX, l.editY+l.editH/2, mouse.Left)
 				top := tb.Md.Top
-				mouse(barX-1, l.editY+2, input.MouseLeft)
-				mouse(barX, l.editY-1, input.MouseLeft)
-				mouse(barX, l.editY+l.editH, input.MouseLeft)
+				point(barX-1, l.editY+2, mouse.Left)
+				point(barX, l.editY-1, mouse.Left)
+				point(barX, l.editY+l.editH, mouse.Left)
 				for i := p.Viewport.Rows; i < l.editH; i++ {
-					mouse(barX, l.editY+i, input.MouseLeft)
+					point(barX, l.editY+i, mouse.Left)
 				}
 				if tb.Md.Top != top {
 					t.Fatal("click beside or outside the bar scrolled the preview")
@@ -334,15 +334,15 @@ func TestPreviewWheelReadsEveryRowInShortViewport(t *testing.T) {
 				if p.Viewport.Rows != height-10 {
 					t.Fatalf("fixture has %d text rows, want %d", p.Viewport.Rows, height-10)
 				}
-				for _, button := range []input.MouseButton{input.MouseWheelDown, input.MouseWheelUp} {
+				for _, button := range []mouse.Button{mouse.WheelDown, mouse.WheelUp} {
 					seen := make([]bool, p.Viewport.Total)
 					for range p.Viewport.Total {
 						for _, line := range p.Lines {
 							seen[line.No] = true
 						}
 						before := p.Viewport.Top
-						a.HandleMouse(a.locate(l.rightX+l.rightW-1, l.editY, input.Mouse{
-							Action: input.MousePress,
+						a.HandleMouse(a.locate(l.rightX+l.rightW-1, l.editY, mouse.Event{
+							Action: mouse.Press,
 							Button: button,
 							Region: 0,
 							Row:    0,

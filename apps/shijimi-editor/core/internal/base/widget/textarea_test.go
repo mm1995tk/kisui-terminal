@@ -4,13 +4,13 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
 )
 
 func TestTextAreaEdits(t *testing.T) {
 	ta := NewTextArea("あいう")
-	ta.Update(input.Key{
+	ta.Update(keys.Key{
 		Code:        'x',
 		Text:        "x",
 		ShiftedCode: 0,
@@ -18,16 +18,16 @@ func TestTextAreaEdits(t *testing.T) {
 		Mod:         0,
 		Repeat:      false,
 	})
-	ta.Update(input.Key{
-		Code:        input.KeyLeft,
+	ta.Update(keys.Key{
+		Code:        keys.KeyLeft,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
 		Mod:         0,
 		Repeat:      false,
 	})
-	ta.Update(input.Key{
-		Code:        input.KeyBackspace,
+	ta.Update(keys.Key{
+		Code:        keys.KeyBackspace,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
@@ -37,16 +37,16 @@ func TestTextAreaEdits(t *testing.T) {
 	if ta.Value() != "あいx" {
 		t.Fatalf("got %q", ta.Value())
 	}
-	ta.Update(input.Paste{Content: "a\r\nb"})
+	ta.Update(keys.Paste{Content: "a\r\nb"})
 	if ta.Value() != "あいa\nbx" {
 		t.Fatalf("got %q", ta.Value())
 	}
 	if ta.Line() != 1 || ta.Column() != 1 {
 		t.Fatalf("cursor %d,%d", ta.Line(), ta.Column())
 	}
-	ta.Update(input.Key{
+	ta.Update(keys.Key{
 		Code:        'u',
-		Mod:         input.ModCtrl,
+		Mod:         keys.ModCtrl,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
@@ -55,16 +55,16 @@ func TestTextAreaEdits(t *testing.T) {
 	if ta.Value() != "あいa\nx" {
 		t.Fatalf("got %q", ta.Value())
 	}
-	ta.Update(input.Key{
-		Code:        input.KeyBackspace,
+	ta.Update(keys.Key{
+		Code:        keys.KeyBackspace,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
 		Mod:         0,
 		Repeat:      false,
 	})
-	ta.Update(input.Key{
-		Code:        input.KeyBackspace,
+	ta.Update(keys.Key{
+		Code:        keys.KeyBackspace,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
@@ -96,7 +96,7 @@ func TestTextAreaWrapsAndScrolls(t *testing.T) {
 
 func TestTextAreaTabsBecomeSpaces(t *testing.T) {
 	ta := NewTextArea("")
-	ta.Update(input.Paste{Content: "\tfoo()"})
+	ta.Update(keys.Paste{Content: "\tfoo()"})
 	if got := ta.Rows()[0]; got != strings.Repeat(" ", buffer.TabWidth)+"foo()" {
 		t.Fatalf("row %q", got)
 	}

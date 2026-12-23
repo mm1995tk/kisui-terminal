@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/mm1995tk/shijimi-editor/core/ctl"
-	"github.com/mm1995tk/shijimi-editor/core/input"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/search"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/ide"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/lsp"
@@ -58,7 +58,7 @@ func (CtlRequest) isEvent() {}
 // would.
 
 // KeyReleased is a key let go. Only a terminal that reports releases sends it.
-type KeyReleased struct{ Key input.Key }
+type KeyReleased struct{ Key keys.Key }
 
 // ReleasesReported says whether the terminal reports key releases.
 type ReleasesReported struct{ On bool }

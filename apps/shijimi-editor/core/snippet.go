@@ -4,8 +4,8 @@ import (
 	"sort"
 	"unicode"
 
-	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
 )
 
 // snipStop is one tab stop of a parsed LSP snippet. start and end are rune
@@ -271,7 +271,7 @@ func (a *Core) snippetActive() bool {
 
 // handleSnippetKey moves between tab stops. handled is false for every key
 // the session does not take.
-func (a *Core) handleSnippetKey(msg input.Key) ([]Effect, bool) {
+func (a *Core) handleSnippetKey(msg keys.Key) ([]Effect, bool) {
 	if !a.snippetActive() {
 		return nil, false
 	}

@@ -4,7 +4,7 @@ import (
 	"slices"
 	"unicode"
 
-	"github.com/mm1995tk/shijimi-editor/core/input"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
@@ -103,21 +103,19 @@ func (l *lineInput) Insert(s string) {
 }
 
 // Update applies a key or a paste.
-func (l *lineInput) Update(in input.Event) {
+func (l *lineInput) Update(in keys.Event) {
 	if !l.focused {
 		return
 	}
 	switch in := in.(type) {
-	case input.Key:
+	case keys.Key:
 		l.key(in)
-	case input.Paste:
+	case keys.Paste:
 		l.Insert(in.Content)
-	case input.Mouse, input.Sizes, input.Layout:
-		// a text field takes only typing
 	}
 }
 
-func (l *lineInput) key(k input.Key) {
+func (l *lineInput) key(k keys.Key) {
 	switch k.String() {
 	case "alt+backspace", "ctrl+w", "ctrl+backspace":
 		l.deleteWordBackward()

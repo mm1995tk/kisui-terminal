@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mm1995tk/shijimi-editor/core/input"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
 )
 
 func writeFiles(t *testing.T, dir string, names ...string) []string {
@@ -58,7 +58,7 @@ func TestTransientTabKeptByEditOrOpen(t *testing.T) {
 	a.openTransient(ps[0])
 	a.Focus = FocusEditor
 	a.Helix.Mode = ModeInsert
-	a.Update(input.Key{
+	a.Update(keys.Key{
 		Code:        'x',
 		Text:        "x",
 		ShiftedCode: 0,
@@ -93,11 +93,11 @@ func TestExplorerKeysTransient(t *testing.T) {
 	a.Explorer.Refresh()
 	a.Explorer.Reveal(ps[0])
 	a.Focus = FocusExplorer
-	keys(a, "l")
+	pressKeys(a, "l")
 	if len(a.Tabs) != 2 || !a.Tabs[1].Transient || a.Focus != FocusExplorer {
 		t.Fatalf("l: tabs = %d focus = %v", len(a.Tabs), a.Focus)
 	}
-	keys(a, "enter")
+	pressKeys(a, "enter")
 	if len(a.Tabs) != 2 || a.Tabs[1].Transient || a.Focus != FocusEditor {
 		t.Fatalf("enter: tabs = %d focus = %v", len(a.Tabs), a.Focus)
 	}

@@ -4,13 +4,12 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/input"
 )
 
 func TestCtrlSpaceInEditor(t *testing.T) {
-	ctrlSpace := input.Key{
+	ctrlSpace := core.Key{
 		Code:        KeySpace,
-		Mod:         input.ModCtrl,
+		Mod:         core.ModCtrl,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
@@ -42,9 +41,9 @@ func TestCtrlSpaceWithoutTextTabDoesNothing(t *testing.T) {
 	a := newTestApp(t, "hello")
 	a.core.Tabs = nil
 	a.core.Focus = core.FocusEditor
-	a.Update(input.Key{
+	a.Update(core.Key{
 		Code:        KeySpace,
-		Mod:         input.ModCtrl,
+		Mod:         core.ModCtrl,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",

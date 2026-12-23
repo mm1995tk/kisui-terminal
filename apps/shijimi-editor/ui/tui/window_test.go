@@ -6,7 +6,8 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/mm1995tk/shijimi-editor/core/input"
+	"github.com/mm1995tk/shijimi-editor/core"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/mouse"
 )
 
 func TestSplitShowsTwoFiles(t *testing.T) {
@@ -37,9 +38,9 @@ func TestSplitShowsTwoFiles(t *testing.T) {
 func TestSplitMouseFocusesPane(t *testing.T) {
 	a, ps := splitApp(t)
 	l := a.layout()
-	a.HandleMouse(a.locate(l.otherX+3, l.editY+1, input.Mouse{
-		Action: input.MousePress,
-		Button: input.MouseLeft,
+	a.HandleMouse(a.locate(l.otherX+3, l.editY+1, mouse.Event{
+		Action: mouse.Press,
+		Button: mouse.Left,
 		Region: 0,
 		Row:    0,
 		Col:    0,
@@ -68,7 +69,7 @@ func TestSplitOffInDiffAndSingle(t *testing.T) {
 func TestSplitFocusMovesCommands(t *testing.T) {
 	a, ps := splitApp(t)
 	keys(a, "space", "w", "h")
-	a.Update(input.Key{
+	a.Update(core.Key{
 		Code:        KeyEscape,
 		ShiftedCode: 0,
 		BaseCode:    0,
@@ -88,7 +89,7 @@ func TestSplitFocusMovesCommands(t *testing.T) {
 	a.core.BufferPicker()
 	a.core.Pal.OnPick(0)
 	a.core.Pal.Close()
-	a.Update(input.Key{
+	a.Update(core.Key{
 		Code:        KeyEscape,
 		ShiftedCode: 0,
 		BaseCode:    0,
@@ -105,7 +106,7 @@ func TestSplitOpeningOtherPaneFileMovesFocus(t *testing.T) {
 	a, ps := splitApp(t)
 	left := a.core.Tabs[0].Path()
 	a.core.OpenFile(left)
-	a.Update(input.Key{
+	a.Update(core.Key{
 		Code:        KeyEscape,
 		ShiftedCode: 0,
 		BaseCode:    0,
@@ -121,7 +122,7 @@ func TestSplitOpeningOtherPaneFileMovesFocus(t *testing.T) {
 func TestSplitSwitchLastActsOnFocusedPane(t *testing.T) {
 	a, ps := splitApp(t)
 	a.core.OpenFile(ps[1]) // right pane: b -> c
-	a.Update(input.Key{
+	a.Update(core.Key{
 		Code:        KeyEscape,
 		ShiftedCode: 0,
 		BaseCode:    0,
@@ -130,7 +131,7 @@ func TestSplitSwitchLastActsOnFocusedPane(t *testing.T) {
 		Repeat:      false,
 	})
 	a.core.SwitchLast()
-	a.Update(input.Key{
+	a.Update(core.Key{
 		Code:        KeyEscape,
 		ShiftedCode: 0,
 		BaseCode:    0,

@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/mm1995tk/shijimi-editor/core/input"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/lsp"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
@@ -100,7 +100,7 @@ func (a *Core) SendContext() []Effect {
 }
 
 // HandleContextKey drives the preview: Enter pastes, Esc cancels.
-func (a *Core) HandleContextKey(msg input.Key) []Effect {
+func (a *Core) HandleContextKey(msg keys.Key) []Effect {
 	switch msg.String() {
 	case "enter":
 		text := a.Ctx.Text

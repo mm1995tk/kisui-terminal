@@ -36,16 +36,16 @@ func TestHelixKeysRemap(t *testing.T) {
 		t.Fatalf("an unknown command should be reported, got %q", a.Status.Msg)
 	}
 	b := a.CurText().Buf
-	keys(a, "h")
+	pressKeys(a, "h")
 	if b.Cur.Col != 1 {
 		t.Fatalf("h should move right, col = %d", b.Cur.Col)
 	}
-	keys(a, "l") // untouched default
+	pressKeys(a, "l") // untouched default
 	if b.Cur.Col != 2 {
 		t.Fatalf("l col = %d", b.Cur.Col)
 	}
-	keys(a, "q") // unknown command: the key stays unbound
-	keys(a, "i")
+	pressKeys(a, "q") // unknown command: the key stays unbound
+	pressKeys(a, "i")
 	if a.Helix.Mode != ModeInsert {
 		t.Fatal("i should enter insert mode")
 	}
@@ -64,11 +64,11 @@ func TestHelixSelectKeysInheritNormal(t *testing.T) {
 	}
 	a.loadKeymap()
 	b := a.CurText().Buf
-	keys(a, "j")
+	pressKeys(a, "j")
 	if b.Cur.Col != 1 || b.Cur.Row != 0 {
 		t.Fatalf("normal j = %v", b.Cur)
 	}
-	keys(a, "v", "j")
+	pressKeys(a, "v", "j")
 	if _, e, ok := b.Selection(); !ok || e.Row < 1 {
 		t.Fatalf("select j should extend by line, cur = %v", b.Cur)
 	}
@@ -85,12 +85,12 @@ func TestHelixCommandsAllBound(t *testing.T) {
 func TestRepeatLastInsert(t *testing.T) {
 	a := newCoreWithText(t, "one\ntwo\nthree\n")
 	b := a.CurText().Buf
-	keys(a, ".") // nothing recorded yet
+	pressKeys(a, ".") // nothing recorded yet
 	if a.Helix.Mode != ModeNormal || string(b.Lines[0]) != "one" || len(b.Lines) != 4 {
 		t.Fatalf("a first . should do nothing: %q", b.Lines)
 	}
-	keys(a, "o", "f", "o", "o", "esc")
-	keys(a, "j", "j", ".")
+	pressKeys(a, "o", "f", "o", "o", "esc")
+	pressKeys(a, "j", "j", ".")
 	if got := b.Lines; len(got) != 6 || string(got[1]) != "foo" || string(got[4]) != "foo" || a.Helix.Mode != ModeNormal {
 		t.Fatalf("o foo then . : %q mode %v", got, a.Helix.Mode)
 	}
@@ -99,8 +99,8 @@ func TestRepeatLastInsert(t *testing.T) {
 func TestRepeatLastInsertChange(t *testing.T) {
 	a := newCoreWithText(t, "ab\ncd\n")
 	b := a.CurText().Buf
-	keys(a, "c", "b", "a", "r", "esc")
-	keys(a, "j", "g", "h", ".")
+	pressKeys(a, "c", "b", "a", "r", "esc")
+	pressKeys(a, "j", "g", "h", ".")
 	if string(b.Lines[0]) != "barb" || string(b.Lines[1]) != "bard" {
 		t.Fatalf("c bar then . = %q", b.Lines)
 	}
@@ -111,7 +111,7 @@ func TestRepeatLastInsertRemap(t *testing.T) {
 	a.Cfg.Keys = config.Keys{Normal: map[string]string{"q": "repeat_last_insert"}, Insert: nil, Select: nil}
 	a.loadKeymap()
 	b := a.CurText().Buf
-	keys(a, "A", "!", "esc", "q")
+	pressKeys(a, "A", "!", "esc", "q")
 	if string(b.Lines[0]) != "x!!" {
 		t.Fatalf("got %q", string(b.Lines[0]))
 	}
@@ -122,14 +122,14 @@ func TestRepeatLastInsertRemap(t *testing.T) {
 func TestBackslashFollowsOnlyWhenBound(t *testing.T) {
 	a := newCoreWithText(t, "x\ny\n")
 	a.Follow = true
-	keys(a, "\\")
+	pressKeys(a, "\\")
 	if a.Follow || !a.LineFlip {
 		t.Fatalf("\\ flipping: follow=%v flip=%v", a.Follow, a.LineFlip)
 	}
 	a.Cfg.Keys = config.Keys{Normal: map[string]string{"\\": "move_visual_line_down"}, Insert: nil, Select: nil}
 	a.loadKeymap()
 	a.Follow = false
-	keys(a, "\\")
+	pressKeys(a, "\\")
 	if !a.Follow || a.CurText().Buf.Cur.Row != 1 {
 		t.Fatalf("\\ bound to a movement: follow=%v row=%d", a.Follow, a.CurText().Buf.Cur.Row)
 	}

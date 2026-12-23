@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/prline"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/agent"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost"
@@ -212,8 +212,8 @@ func TestCardKeys(t *testing.T) {
 	}
 	a.Card = &prCard
 	a.CurText().Buf.Cur = buffer.Pos{Row: 0, Col: 0}
-	a.HandleKey(input.Key{
-		Code:        input.KeyEnter,
+	a.HandleKey(keys.Key{
+		Code:        keys.KeyEnter,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
@@ -235,8 +235,8 @@ func TestCardKeys(t *testing.T) {
 	if a.Composer == nil || !strings.HasPrefix(tt(a.Composer.Title), "rv.replylabel") {
 		t.Fatal("r did not open a reply")
 	}
-	a.HandleKey(input.Key{
-		Code:        input.KeyEsc,
+	a.HandleKey(keys.Key{
+		Code:        keys.KeyEsc,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
@@ -246,8 +246,8 @@ func TestCardKeys(t *testing.T) {
 	if a.Composer != nil {
 		t.Error("Esc did not close the editor")
 	}
-	a.HandleKey(input.Key{
-		Code:        input.KeyEsc,
+	a.HandleKey(keys.Key{
+		Code:        keys.KeyEsc,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
@@ -364,9 +364,9 @@ func TestSubmitNeedsSomething(t *testing.T) {
 	if a.Composer == nil {
 		t.Fatal("no editor for the review body")
 	}
-	if cmd := a.HandleComposerKey(input.Key{
-		Code:        input.KeyEnter,
-		Mod:         input.ModCtrl,
+	if cmd := a.HandleComposerKey(keys.Key{
+		Code:        keys.KeyEnter,
+		Mod:         keys.ModCtrl,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
@@ -375,9 +375,9 @@ func TestSubmitNeedsSomething(t *testing.T) {
 		t.Error("empty comment-only review was sent")
 	}
 	a.ReviewKey("A")
-	if cmd := a.HandleComposerKey(input.Key{
-		Code:        input.KeyEnter,
-		Mod:         input.ModCtrl,
+	if cmd := a.HandleComposerKey(keys.Key{
+		Code:        keys.KeyEnter,
+		Mod:         keys.ModCtrl,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
@@ -619,8 +619,8 @@ func TestEnterOnBaseSideThreadDoesNotMove(t *testing.T) {
 	}
 	a.Card = &prCard
 	a.CurText().Buf.Cur = buffer.Pos{Row: 2, Col: 0}
-	a.HandleKey(input.Key{
-		Code:        input.KeyEnter,
+	a.HandleKey(keys.Key{
+		Code:        keys.KeyEnter,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",

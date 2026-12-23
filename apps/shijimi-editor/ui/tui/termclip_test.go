@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/input"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/mouse"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/termpanel"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/vt"
 )
@@ -58,9 +58,9 @@ func TestTerminalDragSelectCopies(t *testing.T) {
 	a.View()
 	l := a.layout()
 	x0, y0 := l.rightX, l.panelY+2
-	a.HandleMouse(a.locate(x0+6, y0, input.Mouse{
-		Action: input.MousePress,
-		Button: input.MouseLeft,
+	a.HandleMouse(a.locate(x0+6, y0, mouse.Event{
+		Action: mouse.Press,
+		Button: mouse.Left,
 		Region: 0,
 		Row:    0,
 		Col:    0,
@@ -69,9 +69,9 @@ func TestTerminalDragSelectCopies(t *testing.T) {
 		Ctrl:   false,
 		Clicks: 0,
 	}))
-	a.HandleMouse(a.locate(x0+3, y0+1, input.Mouse{
-		Action: input.MouseMotion,
-		Button: input.MouseLeft,
+	a.HandleMouse(a.locate(x0+3, y0+1, mouse.Event{
+		Action: mouse.Motion,
+		Button: mouse.Left,
 		Region: 0,
 		Row:    0,
 		Col:    0,
@@ -80,9 +80,9 @@ func TestTerminalDragSelectCopies(t *testing.T) {
 		Ctrl:   false,
 		Clicks: 0,
 	}))
-	a.HandleMouse(a.locate(x0+3, y0+1, input.Mouse{
-		Action: input.MouseRelease,
-		Button: input.MouseLeft,
+	a.HandleMouse(a.locate(x0+3, y0+1, mouse.Event{
+		Action: mouse.Release,
+		Button: mouse.Left,
 		Region: 0,
 		Row:    0,
 		Col:    0,
@@ -103,7 +103,7 @@ func TestTerminalDragSelectCopies(t *testing.T) {
 	if !a.term.Selected() {
 		t.Fatal("selection should stay drawn after the release")
 	}
-	a.Update(input.Key{
+	a.Update(core.Key{
 		Code:        'a',
 		Text:        "a",
 		ShiftedCode: 0,
@@ -124,9 +124,9 @@ func TestTerminalClickDoesNotCopy(t *testing.T) {
 	tab.Write([]byte("hello"))
 	a.core.Clipboard = "keep"
 	l := a.layout()
-	a.HandleMouse(a.locate(l.rightX+1, l.panelY+2, input.Mouse{
-		Action: input.MousePress,
-		Button: input.MouseLeft,
+	a.HandleMouse(a.locate(l.rightX+1, l.panelY+2, mouse.Event{
+		Action: mouse.Press,
+		Button: mouse.Left,
 		Region: 0,
 		Row:    0,
 		Col:    0,
@@ -135,9 +135,9 @@ func TestTerminalClickDoesNotCopy(t *testing.T) {
 		Ctrl:   false,
 		Clicks: 0,
 	}))
-	a.HandleMouse(a.locate(l.rightX+1, l.panelY+2, input.Mouse{
-		Action: input.MouseRelease,
-		Button: input.MouseLeft,
+	a.HandleMouse(a.locate(l.rightX+1, l.panelY+2, mouse.Event{
+		Action: mouse.Release,
+		Button: mouse.Left,
 		Region: 0,
 		Row:    0,
 		Col:    0,
@@ -160,9 +160,9 @@ func TestTerminalShiftDragSelectsInMouseProgram(t *testing.T) {
 	a.View()
 	l := a.layout()
 	y := l.panelY + 2
-	a.HandleMouse(a.locate(l.rightX, y, input.Mouse{
-		Action: input.MousePress,
-		Button: input.MouseLeft,
+	a.HandleMouse(a.locate(l.rightX, y, mouse.Event{
+		Action: mouse.Press,
+		Button: mouse.Left,
 		Shift:  true,
 		Region: 0,
 		Row:    0,
@@ -171,9 +171,9 @@ func TestTerminalShiftDragSelectsInMouseProgram(t *testing.T) {
 		Ctrl:   false,
 		Clicks: 0,
 	}))
-	a.HandleMouse(a.locate(l.rightX+2, y, input.Mouse{
-		Action: input.MouseMotion,
-		Button: input.MouseLeft,
+	a.HandleMouse(a.locate(l.rightX+2, y, mouse.Event{
+		Action: mouse.Motion,
+		Button: mouse.Left,
 		Shift:  true,
 		Region: 0,
 		Row:    0,
@@ -182,9 +182,9 @@ func TestTerminalShiftDragSelectsInMouseProgram(t *testing.T) {
 		Ctrl:   false,
 		Clicks: 0,
 	}))
-	a.HandleMouse(a.locate(l.rightX+2, y, input.Mouse{
-		Action: input.MouseRelease,
-		Button: input.MouseLeft,
+	a.HandleMouse(a.locate(l.rightX+2, y, mouse.Event{
+		Action: mouse.Release,
+		Button: mouse.Left,
 		Shift:  true,
 		Region: 0,
 		Row:    0,

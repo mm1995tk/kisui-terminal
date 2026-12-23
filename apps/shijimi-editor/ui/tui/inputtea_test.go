@@ -6,7 +6,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/input"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/mouse"
 )
 
 func TestKeyRoundTripsThroughTea(t *testing.T) {
@@ -33,14 +33,14 @@ func TestMouseFromTea(t *testing.T) {
 	a := newTestApp(t, "hello\n")
 	l := a.layout()
 	m := a.mouseFromTea(tea.MouseClickMsg{X: l.rightX + 4, Y: l.editY + 2, Button: tea.MouseLeft, Mod: tea.ModShift})
-	if m.Region != input.RegionEditor || m.Col != 4 || m.Row != l.editY+2-l.top || m.Button != input.MouseLeft || m.Action != input.MousePress || !m.Shift {
+	if m.Region != mouse.RegionEditor || m.Col != 4 || m.Row != l.editY+2-l.top || m.Button != mouse.Left || m.Action != mouse.Press || !m.Shift {
 		t.Errorf("click in the editor: %+v", m)
 	}
 	m = a.mouseFromTea(tea.MouseWheelMsg{X: 1, Y: l.top + 1, Button: tea.MouseWheelDown})
-	if m.Region != input.RegionExplorer || m.Button != input.MouseWheelDown {
+	if m.Region != mouse.RegionExplorer || m.Button != mouse.WheelDown {
 		t.Errorf("wheel over the tree: %+v", m)
 	}
-	if m = a.mouseFromTea(tea.MouseReleaseMsg{X: 1, Y: l.top + 1}); m.Action != input.MouseRelease {
+	if m = a.mouseFromTea(tea.MouseReleaseMsg{X: 1, Y: l.top + 1}); m.Action != mouse.Release {
 		t.Errorf("release: %+v", m)
 	}
 }
@@ -53,18 +53,18 @@ func TestHitTestRegions(t *testing.T) {
 	for _, c := range []struct {
 		name     string
 		x, y     int
-		region   input.Region
+		region   mouse.Region
 		row, col int
 	}{
-		{name: "tree", x: 2, y: l.top + 3, region: input.RegionExplorer, row: 3, col: 2},
-		{name: "editor title", x: l.rightX + 1, y: l.top, region: input.RegionEditor, row: 0, col: 1},
-		{name: "editor text", x: l.rightX + 5, y: l.editY + 1, region: input.RegionEditor, row: l.editY - l.top + 1, col: 5},
-		{name: "terminal body", x: l.fullX + 3, y: l.panelY + 2, region: input.RegionTerminal, row: 0, col: 3},
-		{name: "separator", x: l.sideW, y: l.top + 1, region: input.RegionNone, row: 0, col: 0},
-		{name: "status line", x: 3, y: l.statusY, region: input.RegionNone, row: 0, col: 0},
+		{name: "tree", x: 2, y: l.top + 3, region: mouse.RegionExplorer, row: 3, col: 2},
+		{name: "editor title", x: l.rightX + 1, y: l.top, region: mouse.RegionEditor, row: 0, col: 1},
+		{name: "editor text", x: l.rightX + 5, y: l.editY + 1, region: mouse.RegionEditor, row: l.editY - l.top + 1, col: 5},
+		{name: "terminal body", x: l.fullX + 3, y: l.panelY + 2, region: mouse.RegionTerminal, row: 0, col: 3},
+		{name: "separator", x: l.sideW, y: l.top + 1, region: mouse.RegionNone, row: 0, col: 0},
+		{name: "status line", x: 3, y: l.statusY, region: mouse.RegionNone, row: 0, col: 0},
 	} {
 		r, row, col := a.hitTest(l, c.x, c.y)
-		if r != c.region || (r != input.RegionNone && (row != c.row || col != c.col)) {
+		if r != c.region || (r != mouse.RegionNone && (row != c.row || col != c.col)) {
 			t.Errorf("%s: got %v (%d, %d), want %v (%d, %d)", c.name, r, row, col, c.region, c.row, c.col)
 		}
 	}
@@ -75,9 +75,9 @@ func TestHitTestRegions(t *testing.T) {
 func TestMouseCaptureKeepsRegion(t *testing.T) {
 	a := newTestApp(t, "hello\n")
 	l := a.layout()
-	press := a.locate(l.rightX+2, l.editY, input.Mouse{
-		Action: input.MousePress,
-		Button: input.MouseLeft,
+	press := a.locate(l.rightX+2, l.editY, mouse.Event{
+		Action: mouse.Press,
+		Button: mouse.Left,
 		Region: 0,
 		Row:    0,
 		Col:    0,
@@ -86,12 +86,12 @@ func TestMouseCaptureKeepsRegion(t *testing.T) {
 		Ctrl:   false,
 		Clicks: 0,
 	})
-	if press.Region != input.RegionEditor {
+	if press.Region != mouse.RegionEditor {
 		t.Fatalf("press: %+v", press)
 	}
-	drag := a.locate(1, l.top+5, input.Mouse{
-		Action: input.MouseMotion,
-		Button: input.MouseLeft,
+	drag := a.locate(1, l.top+5, mouse.Event{
+		Action: mouse.Motion,
+		Button: mouse.Left,
 		Region: 0,
 		Row:    0,
 		Col:    0,
@@ -100,12 +100,12 @@ func TestMouseCaptureKeepsRegion(t *testing.T) {
 		Ctrl:   false,
 		Clicks: 0,
 	})
-	if drag.Region != input.RegionEditor || drag.Col != 1-l.rightX {
+	if drag.Region != mouse.RegionEditor || drag.Col != 1-l.rightX {
 		t.Errorf("drag over the tree: %+v", drag)
 	}
-	rel := a.locate(1, l.top+5, input.Mouse{
-		Action: input.MouseRelease,
-		Button: input.MouseLeft,
+	rel := a.locate(1, l.top+5, mouse.Event{
+		Action: mouse.Release,
+		Button: mouse.Left,
 		Region: 0,
 		Row:    0,
 		Col:    0,
@@ -114,12 +114,12 @@ func TestMouseCaptureKeepsRegion(t *testing.T) {
 		Ctrl:   false,
 		Clicks: 0,
 	})
-	if rel.Region != input.RegionEditor || a.ptr.capture != input.RegionNone {
+	if rel.Region != mouse.RegionEditor || a.ptr.capture != mouse.RegionNone {
 		t.Errorf("release: %+v, capture %v", rel, a.ptr.capture)
 	}
-	if m := a.locate(1, l.top+5, input.Mouse{
-		Action: input.MouseMotion,
-		Button: input.MouseNone,
+	if m := a.locate(1, l.top+5, mouse.Event{
+		Action: mouse.Motion,
+		Button: mouse.None,
 		Region: 0,
 		Row:    0,
 		Col:    0,
@@ -127,7 +127,7 @@ func TestMouseCaptureKeepsRegion(t *testing.T) {
 		Alt:    false,
 		Ctrl:   false,
 		Clicks: 0,
-	}); m.Region != input.RegionExplorer {
+	}); m.Region != mouse.RegionExplorer {
 		t.Errorf("motion with no button after the release: %+v", m)
 	}
 }
@@ -136,13 +136,13 @@ func TestHitTestOtherPane(t *testing.T) {
 	a, _ := splitApp(t)
 	l := a.layout()
 	r, row, col := a.hitTest(l, l.otherX+3, l.editY+1)
-	if r != input.RegionOther || col != 3 || row != l.editY-l.top+1 {
+	if r != mouse.RegionOther || col != 3 || row != l.editY-l.top+1 {
 		t.Errorf("other pane: %v (%d, %d)", r, row, col)
 	}
 	// A press there focuses the pane; the position inside it is kept.
-	a.Update(a.locate(l.otherX+3, l.editY+1, input.Mouse{
-		Action: input.MousePress,
-		Button: input.MouseLeft,
+	a.Update(a.locate(l.otherX+3, l.editY+1, mouse.Event{
+		Action: mouse.Press,
+		Button: mouse.Left,
 		Region: 0,
 		Row:    0,
 		Col:    0,
@@ -151,7 +151,7 @@ func TestHitTestOtherPane(t *testing.T) {
 		Ctrl:   false,
 		Clicks: 0,
 	}))
-	if a.core.Panes.Pane == 1 || a.ptr.capture != input.RegionEditor {
+	if a.core.Panes.Pane == 1 || a.ptr.capture != mouse.RegionEditor {
 		t.Errorf("pane %d, capture %v", a.core.Panes.Pane, a.ptr.capture)
 	}
 }
@@ -180,8 +180,8 @@ func TestScreenCellInvertsLocate(t *testing.T) {
 	l := a.layout()
 	for y := range a.h {
 		for x := range a.w {
-			m := a.locate(x, y, input.Mouse{
-				Action: input.MouseMotion,
+			m := a.locate(x, y, mouse.Event{
+				Action: mouse.Motion,
 				Region: 0,
 				Row:    0,
 				Col:    0,

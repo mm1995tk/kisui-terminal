@@ -32,11 +32,11 @@ func TestCopyPathExplorerKeys(t *testing.T) {
 	a := newCoreWithText(t, "x\n")
 	a.Explorer.Reveal(filepath.Join(a.Root, "a.txt"))
 	a.Focus = FocusExplorer
-	keys(a, "y")
+	pressKeys(a, "y")
 	if a.Clipboard != "a.txt" {
 		t.Fatalf("y -> %q", a.Clipboard)
 	}
-	keys(a, "Y")
+	pressKeys(a, "Y")
 	if want := filepath.Join(a.Root, "a.txt"); a.Clipboard != want {
 		t.Fatalf("Y -> %q want %q", a.Clipboard, want)
 	}

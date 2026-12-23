@@ -3,7 +3,7 @@ package tui
 import (
 	"time"
 
-	"github.com/mm1995tk/shijimi-editor/core/input"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/mouse"
 )
 
 // wheelIdle is how long the wheel must be quiet for a gesture to be over.
@@ -53,17 +53,17 @@ type wheelLock struct {
 // press is always allowed. Shift turns the vertical wheel sideways only over
 // the editor text (see HandleMouse); shiftSideways says that is the case, and
 // then it counts as the horizontal axis.
-func (w *wheelLock) allow(msg input.Mouse, shiftSideways bool) bool {
-	if msg.Action != input.MousePress {
+func (w *wheelLock) allow(msg mouse.Event, shiftSideways bool) bool {
+	if msg.Action != mouse.Press {
 		return true
 	}
 	var horizontal bool
 	switch msg.Button {
-	case input.MouseWheelUp, input.MouseWheelDown:
+	case mouse.WheelUp, mouse.WheelDown:
 		horizontal = shiftSideways
-	case input.MouseWheelLeft, input.MouseWheelRight:
+	case mouse.WheelLeft, mouse.WheelRight:
 		horizontal = true
-	case input.MouseNone, input.MouseLeft, input.MouseMiddle, input.MouseRight, input.MouseOther:
+	case mouse.None, mouse.Left, mouse.Middle, mouse.Right, mouse.Other:
 		return true
 	}
 	now := time.Now

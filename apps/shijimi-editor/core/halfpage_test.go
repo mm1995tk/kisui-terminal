@@ -1,11 +1,11 @@
 package core
 
-import "github.com/mm1995tk/shijimi-editor/core/input"
+import "github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
 
 var (
-	ctrlD = input.Key{
+	ctrlD = keys.Key{
 		Code:        'd',
-		Mod:         input.ModCtrl,
+		Mod:         keys.ModCtrl,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
@@ -14,17 +14,17 @@ var (
 )
 
 var (
-	ctrlAltD = input.Key{
+	ctrlAltD = keys.Key{
 		Code:        'd',
-		Mod:         input.ModCtrl | input.ModAlt,
+		Mod:         keys.ModCtrl | keys.ModAlt,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
 		Repeat:      false,
 	}
-	ctrlAltU = input.Key{
+	ctrlAltU = keys.Key{
 		Code:        'u',
-		Mod:         input.ModCtrl | input.ModAlt,
+		Mod:         keys.ModCtrl | keys.ModAlt,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",

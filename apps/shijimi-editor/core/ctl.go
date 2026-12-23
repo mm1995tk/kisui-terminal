@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/mm1995tk/shijimi-editor/core/ctl"
-	"github.com/mm1995tk/shijimi-editor/core/input"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
@@ -72,10 +72,10 @@ func (a *Core) handleCtl(m CtlRequest) []Effect {
 // pressed with the focus on our own list. It is refused unless the GUI shows
 // the list (the diff mode, with the GUI listing the changes of its base).
 func (a *Core) ctlChangesKey(line string) (CtlResponse, []Effect) {
-	var k input.Key
+	var k keys.Key
 	switch line {
 	case "s", "r", "R", "x", ":":
-		k = input.Key{
+		k = keys.Key{
 			Code:        rune(line[0]),
 			Text:        line,
 			ShiftedCode: 0,

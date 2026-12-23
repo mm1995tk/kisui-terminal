@@ -1,4 +1,4 @@
-package input
+package keys
 
 import (
 	"strings"
@@ -323,7 +323,7 @@ func (k Key) String() string {
 	return k.Keystroke()
 }
 
-// keystroke names the key by its code, with the modifiers in the order ctrl,
+// Keystroke names the key by its code, with the modifiers in the order ctrl,
 // alt, shift, meta, hyper, super.
 func (k Key) Keystroke() string {
 	var sb strings.Builder

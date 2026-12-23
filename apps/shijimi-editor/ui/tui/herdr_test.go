@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/shijimi-editor/core/config"
-	"github.com/mm1995tk/shijimi-editor/core/input"
 	tuicfg "github.com/mm1995tk/shijimi-editor/ui/tui/config"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/mux"
 
@@ -69,9 +68,9 @@ func herdrApp(t *testing.T) (*App, *fakeHerdr) {
 
 func TestHerdrToggle(t *testing.T) {
 	a, f := herdrApp(t)
-	ctrlBacktick := input.Key{
+	ctrlBacktick := core.Key{
 		Code:        '`',
-		Mod:         input.ModCtrl,
+		Mod:         core.ModCtrl,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
@@ -135,7 +134,7 @@ func TestHerdrCommands(t *testing.T) {
 	}
 	ctxPreview := core.CtxPreview{Text: "ctx", Scroll: 0}
 	a.core.Ctx = &ctxPreview
-	a.core.HandleContextKey(input.Key{
+	a.core.HandleContextKey(core.Key{
 		Code:        KeyEnter,
 		ShiftedCode: 0,
 		BaseCode:    0,

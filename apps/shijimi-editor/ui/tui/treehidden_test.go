@@ -12,7 +12,6 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/ctl"
-	"github.com/mm1995tk/shijimi-editor/core/input"
 )
 
 // The shj in the primary terminal of a GUI workspace has no file tree: the GUI
@@ -30,17 +29,17 @@ func TestTreeHiddenUsesFullWidth(t *testing.T) {
 		t.Error("the tree is drawn")
 	}
 	// Nothing brings the tree back.
-	a.Update(input.Key{
+	a.Update(core.Key{
 		Code:        'b',
-		Mod:         input.ModCtrl,
+		Mod:         core.ModCtrl,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
 		Repeat:      false,
 	})
-	a.Update(input.Key{
+	a.Update(core.Key{
 		Code:        'e',
-		Mod:         input.ModCtrl,
+		Mod:         core.ModCtrl,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
@@ -86,8 +85,8 @@ func TestTreeHiddenNoTabSpaceLeader(t *testing.T) {
 	a := mustNew(t.TempDir(), "")
 	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 	a.core.SetTreeHidden(true)
-	a.Update(input.Key{
-		Code:        input.KeySpace,
+	a.Update(core.Key{
+		Code:        core.KeySpace,
 		Text:        " ",
 		ShiftedCode: 0,
 		BaseCode:    0,
