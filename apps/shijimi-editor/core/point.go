@@ -132,7 +132,7 @@ func (a *Core) placeAtPoint(t *Tab, p agent.Pointer) {
 	a.LspUI.Hover.Close()
 	a.LspUI.Hover.StaleMouse() // a hover the pointer asked for and not answered yet is for there too
 	a.LspUI.Sig.Close()
-	a.endSnippet()
+	a.snip.End()
 	// t is the HEAD view of diff mode (diffhead.go) when it shows one; the tab
 	// itself goes to the same place, for when the view is dropped.
 	for _, tab := range []*Tab{a.curTab(), t} {

@@ -1,33 +1,11 @@
 package core
 
 import (
-	"reflect"
 	"testing"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
 )
-
-func TestParseSnippet(t *testing.T) {
-	cases := []struct {
-		in    string
-		text  string
-		stops []snipStop
-	}{
-		{in: "Printf(${1:format}, ${2:a...})", text: "Printf(format, a...)", stops: []snipStop{{n: 1, start: 7, end: 13}, {n: 2, start: 15, end: 19}}},
-		{in: "f($1)$0", text: "f()", stops: []snipStop{{n: 1, start: 2, end: 2}, {n: 0, start: 3, end: 3}}},
-		{in: "${1|a,b|} x", text: "a x", stops: []snipStop{{n: 1, start: 0, end: 1}}},
-		{in: `\$1 \} ${1:x}`, text: "$1 } x", stops: []snipStop{{n: 1, start: 5, end: 6}}},
-		{in: "${1:a ${2:b}}", text: "a b", stops: []snipStop{{n: 2, start: 2, end: 3}, {n: 1, start: 0, end: 3}}},
-		{in: "${TM_FILENAME:x}$HOME", text: "x", stops: nil},
-	}
-	for _, c := range cases {
-		text, stops := parseSnippet(c.in)
-		if text != c.text || !reflect.DeepEqual(stops, c.stops) {
-			t.Errorf("%q: got %q %v, want %q %v", c.in, text, stops, c.text, c.stops)
-		}
-	}
-}
 
 func snipSetup(t *testing.T, content string) (*Core, *buffer.Buffer) {
 	a := newCoreWithText(t, content)
@@ -55,7 +33,7 @@ func pressKey(a *Core, k rune, mod ...keys.Mod) {
 
 func TestSnippetTabMovesBetweenStops(t *testing.T) {
 	a, b := snipSetup(t, "fmt.")
-	a.startSnippet(a.CurText(), buffer.Pos{Col: 4, Row: 0}, "Printf(${1:format}, ${2:a...})$0")
+	a.snip.Start(b, buffer.Pos{Col: 4, Row: 0}, "Printf(${1:format}, ${2:a...})$0")
 	if got := b.Text(); got != "fmt.Printf(format, a...)" {
 		t.Fatalf("text = %q", got)
 	}
@@ -72,14 +50,14 @@ func TestSnippetTabMovesBetweenStops(t *testing.T) {
 	}
 	pressKey(a, keys.KeyTab)
 	pressKey(a, keys.KeyTab) // $0
-	if a.snip != nil || b.Cur != (buffer.Pos{Col: 17, Row: 0}) {
-		t.Fatalf("session = %v, cursor = %v", a.snip, b.Cur)
+	if a.snip.Open() || b.Cur != (buffer.Pos{Col: 17, Row: 0}) {
+		t.Fatalf("being filled in: %v, cursor = %v", a.snip.Open(), b.Cur)
 	}
 }
 
 func TestSnippetMirrorsEditTogether(t *testing.T) {
 	a, b := snipSetup(t, "")
-	a.startSnippet(a.CurText(), buffer.Pos{Row: 0, Col: 0}, "${1:n} := $1")
+	a.snip.Start(b, buffer.Pos{Row: 0, Col: 0}, "${1:n} := $1")
 	pressKeys(a, "a", "b")
 	if got := b.Text(); got != "ab := ab" {
 		t.Fatalf("text = %q", got)
@@ -88,34 +66,34 @@ func TestSnippetMirrorsEditTogether(t *testing.T) {
 
 func TestSnippetEndsWhenCursorLeavesStop(t *testing.T) {
 	a, b := snipSetup(t, "")
-	a.startSnippet(a.CurText(), buffer.Pos{Row: 0, Col: 0}, "f(${1:a}, ${2:b})")
+	a.snip.Start(b, buffer.Pos{Row: 0, Col: 0}, "f(${1:a}, ${2:b})")
 	b.SetCursor(0, 0, false)
 	pressKey(a, keys.KeyTab)
-	if a.snip != nil {
+	if a.snip.Open() {
 		t.Fatal("session should have ended")
 	}
 }
 
 func TestSnippetEscEndsSession(t *testing.T) {
-	a, _ := snipSetup(t, "")
-	a.startSnippet(a.CurText(), buffer.Pos{Row: 0, Col: 0}, "f(${1:a}, ${2:b})")
+	a, b := snipSetup(t, "")
+	a.snip.Start(b, buffer.Pos{Row: 0, Col: 0}, "f(${1:a}, ${2:b})")
 	pressKey(a, keys.KeyEsc)
-	if a.snip != nil {
+	if a.snip.Open() {
 		t.Fatal("session should have ended")
 	}
 }
 
 func TestSnippetAdjacentStopsDoNotSwallowTyping(t *testing.T) {
 	a, b := snipSetup(t, "")
-	a.startSnippet(a.CurText(), buffer.Pos{Row: 0, Col: 0}, "${1:x}$0")
+	a.snip.Start(b, buffer.Pos{Row: 0, Col: 0}, "${1:x}$0")
 	pressKeys(a, "a", "b")
 	pressKey(a, keys.KeyTab)
-	if a.snip != nil || b.Cur != (buffer.Pos{Col: 2, Row: 0}) || b.Anchor != nil {
-		t.Fatalf("cursor = %v anchor = %v session = %v", b.Cur, b.Anchor, a.snip)
+	if a.snip.Open() || b.Cur != (buffer.Pos{Col: 2, Row: 0}) || b.Anchor != nil {
+		t.Fatalf("cursor = %v anchor = %v being filled in: %v", b.Cur, b.Anchor, a.snip.Open())
 	}
 
 	a, b = snipSetup(t, "")
-	a.startSnippet(a.CurText(), buffer.Pos{Row: 0, Col: 0}, "${1:x}${2:y}")
+	a.snip.Start(b, buffer.Pos{Row: 0, Col: 0}, "${1:x}${2:y}")
 	pressKeys(a, "a", "b")
 	pressKey(a, keys.KeyTab)
 	pressKeys(a, "Z")
@@ -126,21 +104,21 @@ func TestSnippetAdjacentStopsDoNotSwallowTyping(t *testing.T) {
 
 func TestSnippetUndoEndsSession(t *testing.T) {
 	a, b := snipSetup(t, "")
-	a.startSnippet(a.CurText(), buffer.Pos{Row: 0, Col: 0}, "f(${1:a}, ${2:b})")
+	a.snip.Start(b, buffer.Pos{Row: 0, Col: 0}, "f(${1:a}, ${2:b})")
 	pressKeys(a, "x")
 	pressKey(a, 'z', keys.ModCtrl)
 	if got := b.Text(); got != "f(a, b)" {
 		t.Fatalf("text = %q", got)
 	}
 	pressKey(a, keys.KeyTab) // plain indentation now, not a jump to a stale stop
-	if a.snip != nil {
+	if a.snip.Open() {
 		t.Fatal("session should have ended")
 	}
 }
 
 func TestSnippetReverseOrderAdjacentStops(t *testing.T) {
 	a, b := snipSetup(t, "")
-	a.startSnippet(a.CurText(), buffer.Pos{Row: 0, Col: 0}, "${2:b}${1:a}")
+	a.snip.Start(b, buffer.Pos{Row: 0, Col: 0}, "${2:b}${1:a}")
 	pressKeys(a, "x")
 	pressKey(a, keys.KeyTab)
 	pressKeys(a, "Z")
@@ -149,7 +127,7 @@ func TestSnippetReverseOrderAdjacentStops(t *testing.T) {
 	}
 
 	a, b = snipSetup(t, "")
-	a.startSnippet(a.CurText(), buffer.Pos{Row: 0, Col: 0}, "$1$2")
+	a.snip.Start(b, buffer.Pos{Row: 0, Col: 0}, "$1$2")
 	pressKeys(a, "p")
 	pressKey(a, keys.KeyTab)
 	pressKeys(a, "q")
@@ -164,7 +142,7 @@ func TestSnippetStopBeforeMirror(t *testing.T) {
 		{in: "${1:a}${2:b}${1:c}", want: "xZx"},
 	} {
 		a, b := snipSetup(t, "")
-		a.startSnippet(a.CurText(), buffer.Pos{Row: 0, Col: 0}, c.in)
+		a.snip.Start(b, buffer.Pos{Row: 0, Col: 0}, c.in)
 		pressKeys(a, "x")
 		pressKey(a, keys.KeyTab)
 		pressKeys(a, "Z")

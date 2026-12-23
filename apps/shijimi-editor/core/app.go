@@ -27,6 +27,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/markdown"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/proposal"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/search"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/snippet"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/trust"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/ide"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/lsp"
@@ -84,11 +85,11 @@ type Core struct {
 	Cmd  CmdLine // the bottom command line ("/" search, "#" go to line, "s" select; commands.go)
 	Find FindBar // the find bar (Ctrl+F in insert mode)
 
-	LspUI   lspui.State // what is shown of the language servers: the hover, the completion list, the signature help and the project's symbols (lspui.go)
-	snip    *snippetSession
-	Agent   agent.State // what agents show (the lines pointed at, the tour and the marks) and the context to send to one (agent.go)
-	copied  titleCopied // the copy icon of the title row showing a copy (titlecopy.go)
-	noteFit noteFit     // the cursor as the last frame showed it, to keep it in view when note rows come or go (FitCursor)
+	LspUI   lspui.State   // what is shown of the language servers: the hover, the completion list, the signature help and the project's symbols (lspui.go)
+	snip    snippet.State // the snippet of a completion being filled in
+	Agent   agent.State   // what agents show (the lines pointed at, the tour and the marks) and the context to send to one (agent.go)
+	copied  titleCopied   // the copy icon of the title row showing a copy (titlecopy.go)
+	noteFit noteFit       // the cursor as the last frame showed it, to keep it in view when note rows come or go (FitCursor)
 
 	IDE       IDELink        // the Claude Code IDE integration (idecall.go)
 	Proposals proposal.State // the changes Claude Code asks to make (ideproposal.go)
@@ -295,7 +296,7 @@ func build(sh *Shared, p Port, root string, single bool) (*Core, error) {
 			dot:            dotRepeat{last: nil, rec: nil, replaying: false},
 		},
 		LspUI: lspui.NewState(),
-		snip:  nil,
+		snip:  snippet.State{},
 		Agent: agent.State{
 			Point:   agent.Pointing{},
 			Tour:    nil,
@@ -398,6 +399,15 @@ func (a *Core) Cur() *Tab {
 func (a *Core) CurText() *Tab {
 	if t := a.Cur(); t != nil && t.Kind() == TabText {
 		return t
+	}
+	return nil
+}
+
+// typedInto is the buffer that a key types text into, or nil: the keys are not
+// the editor's, or it is not in insert mode.
+func (a *Core) typedInto() *buffer.Buffer {
+	if t := a.CurText(); t != nil && a.Focus == FocusEditor && a.Helix.Mode == ModeInsert {
+		return t.Buf
 	}
 	return nil
 }
@@ -1179,10 +1189,9 @@ func (a *Core) HandleKey(in keys.Key) []Effect {
 			return cmd
 		}
 	}
-	if a.snip != nil {
-		if cmd, handled := a.handleSnippetKey(in); handled {
-			return cmd
-		}
+	if a.snip.Key(key, a.typedInto()) {
+		a.Follow = true
+		return nil
 	}
 
 	if a.Focus == FocusTerminal {

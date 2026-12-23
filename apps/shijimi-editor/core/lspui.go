@@ -508,11 +508,10 @@ func (a *Core) Completing() bool { return a.LspUI.Completing(a.shownBuf()) }
 // insertCompletion puts the accepted candidate into the current tab, as a step
 // that "." repeats.
 func (a *Core) insertCompletion(in lspui.Insert) {
-	t := a.CurText()
-	b, start := t.Buf, in.Start
+	b, start := a.CurText().Buf, in.Start
 	a.Follow = true
 	if in.Snippet {
-		a.startSnippet(t, start, in.Text)
+		a.snip.Start(b, start, in.Text)
 		return
 	}
 	if r := a.Helix.dot.rec; r != nil && !a.Helix.dot.replaying && start.Row == b.Cur.Row {

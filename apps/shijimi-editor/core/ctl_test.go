@@ -16,6 +16,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/lspui"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/markdown"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/proposal"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/snippet"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/trust"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/ide"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost"
@@ -237,7 +238,7 @@ func TestReviewToRoot(t *testing.T) {
 			from:  buffer.Pos{Row: 0, Col: 0},
 		},
 		Find:  FindBar{Open: false, Input: widget.InputField{Width: 0, Placeholder: msg.Msg{Key: "", Args: nil}, Pos: 0}, origin: buffer.Pos{Row: 0, Col: 0}},
-		snip:  nil,
+		snip:  snippet.State{},
 		LspUI: lspui.NewState(),
 		Agent: agent.State{
 			Point:   agent.Pointing{},

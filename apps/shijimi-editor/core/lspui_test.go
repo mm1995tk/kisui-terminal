@@ -48,8 +48,8 @@ func TestAcceptedCompletionGoesIntoTheFile(t *testing.T) {
 
 	a = answered(t, "fo", "foo(${1:a})", 2)
 	pressKeys(a, "enter")
-	if got := a.CurText().Buf.Text(); got != "foo(a)" || a.snip == nil {
-		t.Errorf("snippet: text = %q, session %v", got, a.snip)
+	if got := a.CurText().Buf.Text(); got != "foo(a)" || !a.snip.Open() {
+		t.Errorf("snippet: text = %q, being filled in: %v", got, a.snip.Open())
 	}
 }
 
