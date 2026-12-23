@@ -9,10 +9,7 @@ import "fmt"
 // given. prefix is "kisui", or "kisui" and the name of a group of commands,
 // such as "kisui pane".
 func (d Dictionary) KisuiUsage(prefix string) string {
-	return d.pick({
-		ja: fmt.Sprintf("usage: %s <コマンド>", prefix),
-		en: fmt.Sprintf("usage: %s <command>", prefix),
-	})
+	return d.pick(usageLine(prefix, arg({ja: "コマンド", en: "command"})))
 }
 
 // HelpVersion is the line of "kisui --version" at the end of the list of
@@ -45,9 +42,13 @@ func (d Dictionary) HelpSkillInstall() string {
 // SkillInstallUsage is how to write "kisui skill install": on stdout for
 // "kisui skill install --help", and on stderr when its arguments are wrong.
 func (d Dictionary) SkillInstallUsage() string {
-	return d.pick({
-		ja: "usage: kisui skill install [フォルダ]（SKILL.md を書く。既定は ~/.claude/skills/kisui-terminal）",
-		en: "usage: kisui skill install [dir]  (writes SKILL.md; the default is ~/.claude/skills/kisui-terminal)",
+	return d.usage({
+		cmd:  "skill install",
+		args: {opt({ja: "フォルダ", en: "dir"})},
+		note: {
+			ja: "SKILL.md を書く。既定は ~/.claude/skills/kisui-terminal",
+			en: "writes SKILL.md; the default is ~/.claude/skills/kisui-terminal",
+		},
 	})
 }
 

@@ -16,9 +16,13 @@ func (d Dictionary) HelpUpdate() string {
 // UpdateUsage is how to write "kisui update": on stdout for "kisui update
 // --help", and on stderr when its arguments are wrong.
 func (d Dictionary) UpdateUsage() string {
-	return d.pick({
-		ja: "usage: kisui update（ウィンドウが新しい版を今すぐ調べ直す）",
-		en: "usage: kisui update  (the window looks for a newer version now)",
+	return d.usage({
+		cmd:  "update",
+		args: nil,
+		note: {
+			ja: "ウィンドウが新しい版を今すぐ調べ直す",
+			en: "the window looks for a newer version now",
+		},
 	})
 }
 

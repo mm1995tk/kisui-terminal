@@ -16,9 +16,14 @@ func (d Dictionary) HelpProxy() string {
 // ProxyUsage is how to write "kisui proxy": on stdout for "kisui proxy
 // --help", and on stderr when its arguments are wrong.
 func (d Dictionary) ProxyUsage() string {
-	return d.pick({
-		ja: "usage: kisui proxy [--listen <host:port>] [-v]  (何も書かなければ 127.0.0.1 の空いているポートで待ち受ける。ほかの端末で使う環境変数を標準エラー出力に、通信 1 つにつき 1 行を標準出力に出す。-v でヘッダーと本文も出す。Ctrl+C で止める)。ウィンドウの Tab をウィンドウのプロキシに通すのは kisui proxy panel|close|stop|hold <tab>（使い方は kisui proxy panel --help）",
-		en: "usage: kisui proxy [--listen <host:port>] [-v]  (listens on 127.0.0.1 and a free port by default; writes the environment variables for another terminal to stderr and a line for each exchange to stdout; -v also prints the headers and the bodies; Ctrl+C stops it). To send a tab of the window through the proxy of the window, use kisui proxy panel|close|stop|hold <tab> (kisui proxy panel --help).",
+	// a sentence goes on after the parentheses, so this is not a note of usage
+	return d.usage({
+		cmd:  "proxy",
+		args: {opt(value("--listen", same("host:port"))), opt(same("-v"))},
+		note: none,
+	}) + d.pick({
+		ja: "  (何も書かなければ 127.0.0.1 の空いているポートで待ち受ける。ほかの端末で使う環境変数を標準エラー出力に、通信 1 つにつき 1 行を標準出力に出す。-v でヘッダーと本文も出す。Ctrl+C で止める)。ウィンドウの Tab をウィンドウのプロキシに通すのは kisui proxy panel|close|stop|hold <tab>（使い方は kisui proxy panel --help）",
+		en: "  (listens on 127.0.0.1 and a free port by default; writes the environment variables for another terminal to stderr and a line for each exchange to stdout; -v also prints the headers and the bodies; Ctrl+C stops it). To send a tab of the window through the proxy of the window, use kisui proxy panel|close|stop|hold <tab> (kisui proxy panel --help).",
 	})
 }
 
@@ -98,9 +103,13 @@ func (d Dictionary) HelpProxyPanel() string {
 // ProxyPanelUsage is how to write "kisui proxy panel": on stdout for "kisui
 // proxy panel --help", and on stderr when its arguments are wrong.
 func (d Dictionary) ProxyPanelUsage() string {
-	return d.pick({
-		ja: "usage: kisui proxy panel <tab>（<tab> は Terminal tab か Browser tab。kisui tab list に出る id か名前で指す。まだ通していなければ通し始める。キーをパネルに向けるのは、その Tab を出しているときだけ）",
-		en: "usage: kisui proxy panel <tab>  (<tab> is a terminal tab or a browser tab, by the id kisui tab list prints or its name; a tab that is not yet on the proxy starts; the keys go to the panel only when the tab is shown)",
+	return d.usage({
+		cmd:  "proxy panel",
+		args: {argTab},
+		note: {
+			ja: "<tab> は Terminal tab か Browser tab。kisui tab list に出る id か名前で指す。まだ通していなければ通し始める。キーをパネルに向けるのは、その Tab を出しているときだけ",
+			en: "<tab> is a terminal tab or a browser tab, by the id kisui tab list prints or its name; a tab that is not yet on the proxy starts; the keys go to the panel only when the tab is shown",
+		},
 	})
 }
 
@@ -116,9 +125,13 @@ func (d Dictionary) HelpProxyClose() string {
 // ProxyCloseUsage is how to write "kisui proxy close": on stdout for "kisui
 // proxy close --help", and on stderr when its arguments are wrong.
 func (d Dictionary) ProxyCloseUsage() string {
-	return d.pick({
-		ja: "usage: kisui proxy close <tab>（Tab はプロキシに通したまま。止めた要求がパネルに残っている間は断る）",
-		en: "usage: kisui proxy close <tab>  (the tab stays on the proxy; refused while held requests wait in the panel)",
+	return d.usage({
+		cmd:  "proxy close",
+		args: {argTab},
+		note: {
+			ja: "Tab はプロキシに通したまま。止めた要求がパネルに残っている間は断る",
+			en: "the tab stays on the proxy; refused while held requests wait in the panel",
+		},
 	})
 }
 
@@ -134,9 +147,10 @@ func (d Dictionary) HelpProxyStop() string {
 // ProxyStopUsage is how to write "kisui proxy stop": on stdout for "kisui
 // proxy stop --help", and on stderr when its arguments are wrong.
 func (d Dictionary) ProxyStopUsage() string {
-	return d.pick({
-		ja: "usage: kisui proxy stop <tab>",
-		en: "usage: kisui proxy stop <tab>",
+	return d.usage({
+		cmd:  "proxy stop",
+		args: {argTab},
+		note: none,
 	})
 }
 
@@ -152,8 +166,12 @@ func (d Dictionary) HelpProxyHold() string {
 // ProxyHoldUsage is how to write "kisui proxy hold": on stdout for "kisui
 // proxy hold --help", and on stderr when its arguments are wrong.
 func (d Dictionary) ProxyHoldUsage() string {
-	return d.pick({
-		ja: "usage: kisui proxy hold [--off] <tab>（プロキシに通している Tab だけ。止めた要求を流す・捨てるために、パネルが開く。--off で止めるのをやめる。止めた要求がパネルに残っている間は断る）",
-		en: "usage: kisui proxy hold [--off] <tab>  (the tab must be on the proxy; the panel opens to forward or drop the held requests; --off stops holding, and is refused while held requests wait in the panel)",
+	return d.usage({
+		cmd:  "proxy hold",
+		args: {opt(same("--off")), argTab},
+		note: {
+			ja: "プロキシに通している Tab だけ。止めた要求を流す・捨てるために、パネルが開く。--off で止めるのをやめる。止めた要求がパネルに残っている間は断る",
+			en: "the tab must be on the proxy; the panel opens to forward or drop the held requests; --off stops holding, and is refused while held requests wait in the panel",
+		},
 	})
 }

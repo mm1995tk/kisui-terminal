@@ -34,9 +34,10 @@ func (d Dictionary) HelpRelay() string {
 // ServeUsage is how to write "kisui serve", on stderr when it is given an
 // argument (it takes none).
 func (d Dictionary) ServeUsage() string {
-	return d.pick({
-		ja: "usage: kisui serve",
-		en: "usage: kisui serve",
+	return d.usage({
+		cmd:  "serve",
+		args: nil,
+		note: none,
 	})
 }
 
@@ -61,9 +62,10 @@ func (d Dictionary) ServeFailed() string {
 // AttachUsage is how to write "kisui attach", on stderr when it is given an
 // argument (it takes none).
 func (d Dictionary) AttachUsage() string {
-	return d.pick({
-		ja: "usage: kisui attach",
-		en: "usage: kisui attach",
+	return d.usage({
+		cmd:  "attach",
+		args: nil,
+		note: none,
 	})
 }
 
@@ -108,8 +110,9 @@ func (d Dictionary) SocketDirMode(dir string, perm uint32) string {
 // RelayUsage is how to write "kisui relay", on stderr when it is given an
 // argument (it takes none).
 func (d Dictionary) RelayUsage() string {
-	return d.pick({
-		ja: "usage: kisui relay",
-		en: "usage: kisui relay",
+	return d.usage({
+		cmd:  "relay",
+		args: nil,
+		note: none,
 	})
 }

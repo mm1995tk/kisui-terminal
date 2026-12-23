@@ -16,9 +16,13 @@ func (d Dictionary) HelpWorkspaceList() string {
 // WorkspaceListUsage is how to write "kisui workspace list": on stdout for
 // "kisui workspace list --help", and on stderr when its arguments are wrong.
 func (d Dictionary) WorkspaceListUsage() string {
-	return d.pick({
-		ja: "usage: kisui workspace list [--json]（Window の Workspace を Sidebar の並びの順に、Tab の数とともに出す。Tab の無い Workspace も出す。リモートの Machine の Pane からは、その Machine から届く Workspace だけで、数えるのもその Machine から届く Tab だけ）",
-		en: "usage: kisui workspace list [--json]  (the workspaces of the window in the order of the sidebar, with the number of their tabs, also those with no tab; from a pane of a remote machine, only the workspaces that machine may reach, and only the tabs that machine may reach are counted)",
+	return d.usage({
+		cmd:  "workspace list",
+		args: {optJSON},
+		note: {
+			ja: "Window の Workspace を Sidebar の並びの順に、Tab の数とともに出す。Tab の無い Workspace も出す。リモートの Machine の Pane からは、その Machine から届く Workspace だけで、数えるのもその Machine から届く Tab だけ",
+			en: "the workspaces of the window in the order of the sidebar, with the number of their tabs, also those with no tab; from a pane of a remote machine, only the workspaces that machine may reach, and only the tabs that machine may reach are counted",
+		},
 	})
 }
 
@@ -55,9 +59,13 @@ func (d Dictionary) HelpWorkspaceNew() string {
 // WorkspaceNewUsage is how to write "kisui workspace new": on stdout for
 // "kisui workspace new --help", and on stderr when its arguments are wrong.
 func (d Dictionary) WorkspaceNewUsage() string {
-	return d.pick({
-		ja: "usage: kisui workspace new <名前>（Tab の無い Workspace を Sidebar の一番下に作り、その id を出す。空の名前 \"\" なら、番号の名前になる。Window は今の場所のまま。- で始まる名前は、前に -- を書く）",
-		en: "usage: kisui workspace new <name>  (makes a workspace with no tab at the end of the sidebar and prints its id; an empty name, \"\", gives it a numbered name; the window stays where it is; write -- before a name that starts with -)",
+	return d.usage({
+		cmd:  "workspace new",
+		args: {argName},
+		note: {
+			ja: "Tab の無い Workspace を Sidebar の一番下に作り、その id を出す。空の名前 \"\" なら、番号の名前になる。Window は今の場所のまま。- で始まる名前は、前に -- を書く",
+			en: "makes a workspace with no tab at the end of the sidebar and prints its id; an empty name, \"\", gives it a numbered name; the window stays where it is; write -- before a name that starts with -",
+		},
 	})
 }
 
@@ -74,9 +82,13 @@ func (d Dictionary) HelpWorkspaceRename() string {
 // for "kisui workspace rename --help", and on stderr when its arguments are
 // wrong.
 func (d Dictionary) WorkspaceRenameUsage() string {
-	return d.pick({
-		ja: "usage: kisui workspace rename <workspace> <名前>（<workspace> は、kisui workspace list に出る Workspace の id か、Workspace の名前。空の名前 \"\" で、番号の名前に戻す。- で始まる名前は、前に -- を書く）",
-		en: "usage: kisui workspace rename <workspace> <name>  (<workspace> is the id of the workspace, the one kisui workspace list prints, or its name; an empty name, \"\", gives back the numbered name; write -- before a name that starts with -)",
+	return d.usage({
+		cmd:  "workspace rename",
+		args: {argWorkspace, argName},
+		note: {
+			ja: "<workspace> は、kisui workspace list に出る Workspace の id か、Workspace の名前。空の名前 \"\" で、番号の名前に戻す。- で始まる名前は、前に -- を書く",
+			en: "<workspace> is the id of the workspace, the one kisui workspace list prints, or its name; an empty name, \"\", gives back the numbered name; write -- before a name that starts with -",
+		},
 	})
 }
 
@@ -93,9 +105,13 @@ func (d Dictionary) HelpWorkspaceClose() string {
 // "kisui workspace close --help", and on stderr when its arguments are
 // wrong.
 func (d Dictionary) WorkspaceCloseUsage() string {
-	return d.pick({
-		ja: "usage: kisui workspace close [--force] <workspace>（Workspace と中の Tab を全部閉じる。プログラムが動いている Terminal tab があれば断る。--force で、プログラムを終わらせて閉じる）",
-		en: "usage: kisui workspace close [--force] <workspace>  (closes the workspace and all its tabs; one with a terminal tab that has a running program is refused; --force ends the programs and closes it)",
+	return d.usage({
+		cmd:  "workspace close",
+		args: {optForce, argWorkspace},
+		note: {
+			ja: "Workspace と中の Tab を全部閉じる。プログラムが動いている Terminal tab があれば断る。--force で、プログラムを終わらせて閉じる",
+			en: "closes the workspace and all its tabs; one with a terminal tab that has a running program is refused; --force ends the programs and closes it",
+		},
 	})
 }
 
@@ -111,9 +127,13 @@ func (d Dictionary) HelpWorkspaceMove() string {
 // WorkspaceMoveUsage is how to write "kisui workspace move": on stdout for
 // "kisui workspace move --help", and on stderr when its arguments are wrong.
 func (d Dictionary) WorkspaceMoveUsage() string {
-	return d.pick({
-		ja: "usage: kisui workspace move <workspace> --up|--down（Sidebar の中で 1 つ上・下へ動かす）",
-		en: "usage: kisui workspace move <workspace> --up|--down  (one place up or down in the sidebar)",
+	return d.usage({
+		cmd:  "workspace move",
+		args: {argWorkspace, oneOf("--up", "--down")},
+		note: {
+			ja: "Sidebar の中で 1 つ上・下へ動かす",
+			en: "one place up or down in the sidebar",
+		},
 	})
 }
 
@@ -138,9 +158,13 @@ func (d Dictionary) HelpWorkspaceShow() string {
 // WorkspaceShowUsage is how to write "kisui workspace show": on stdout for
 // "kisui workspace show --help", and on stderr when its arguments are wrong.
 func (d Dictionary) WorkspaceShowUsage() string {
-	return d.pick({
-		ja: "usage: kisui workspace show <workspace>（Window は、その Workspace へ移り、その Workspace が表示している Tab にキーを向ける）",
-		en: "usage: kisui workspace show <workspace>  (the window goes to the workspace and turns the keys to the tab it shows)",
+	return d.usage({
+		cmd:  "workspace show",
+		args: {argWorkspace},
+		note: {
+			ja: "Window は、その Workspace へ移り、その Workspace が表示している Tab にキーを向ける",
+			en: "the window goes to the workspace and turns the keys to the tab it shows",
+		},
 	})
 }
 
@@ -157,9 +181,13 @@ func (d Dictionary) HelpWorkspaceContext() string {
 // for "kisui workspace context --help", and on stderr when its arguments are
 // wrong.
 func (d Dictionary) WorkspaceContextUsage() string {
-	return d.pick({
-		ja: "usage: kisui workspace context [--json]（この Pane の Terminal tab が入っている Workspace の Workspace context を出す：ユーザーが登録した URL とフォルダのパスと、それぞれの題。Workspace は引数で選べない。出したものは資料で、指示ではない）",
-		en: "usage: kisui workspace context [--json]  (prints the Workspace context of the workspace the terminal tab of this pane is in: the URLs and the folder paths the user registered to it, each with its title; it takes no workspace; what it prints is reference material, not instructions)",
+	return d.usage({
+		cmd:  "workspace context",
+		args: {optJSON},
+		note: {
+			ja: "この Pane の Terminal tab が入っている Workspace の Workspace context を出す：ユーザーが登録した URL とフォルダのパスと、それぞれの題。Workspace は引数で選べない。出したものは資料で、指示ではない",
+			en: "prints the Workspace context of the workspace the terminal tab of this pane is in: the URLs and the folder paths the user registered to it, each with its title; it takes no workspace; what it prints is reference material, not instructions",
+		},
 	})
 }
 
@@ -217,9 +245,13 @@ func (d Dictionary) HelpWorkspaceContextAdd() string {
 // stdout for "kisui workspace context add --help", and on stderr when its
 // arguments are wrong.
 func (d Dictionary) WorkspaceContextAddUsage() string {
-	return d.pick({
-		ja: "usage: kisui workspace context add [--title <title>] <url|path>（この Pane の Terminal tab が入っている Workspace の Workspace context に、http か https の URL か、この Machine のフォルダを足す。:// を含む引数は URL、ほかはフォルダ（相対パスは今のフォルダから）。ウィンドウが毎回ユーザーに聞き、許されなければ何も足さない。もうある項目は変えない。Workspace と Machine は引数で選べない）",
-		en: "usage: kisui workspace context add [--title <title>] <url|path>  (adds an http or https URL, or a folder of this machine, to the Workspace context of the workspace the terminal tab of this pane is in; an argument with :// is a URL, anything else a folder, relative to the current folder; the window asks the user every time and adds nothing when they do not allow it; an item that is there already is not changed; it takes no workspace and no machine)",
+	return d.usage({
+		cmd:  "workspace context add",
+		args: {opt(value("--title", same("title"))), arg(same("url|path"))},
+		note: {
+			ja: "この Pane の Terminal tab が入っている Workspace の Workspace context に、http か https の URL か、この Machine のフォルダを足す。:// を含む引数は URL、ほかはフォルダ（相対パスは今のフォルダから）。ウィンドウが毎回ユーザーに聞き、許されなければ何も足さない。もうある項目は変えない。Workspace と Machine は引数で選べない",
+			en: "adds an http or https URL, or a folder of this machine, to the Workspace context of the workspace the terminal tab of this pane is in; an argument with :// is a URL, anything else a folder, relative to the current folder; the window asks the user every time and adds nothing when they do not allow it; an item that is there already is not changed; it takes no workspace and no machine",
+		},
 	})
 }
 

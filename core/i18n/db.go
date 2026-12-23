@@ -43,36 +43,52 @@ func (d Dictionary) HelpDBPropose() string {
 // DBConnectionsUsage is how to write "kisui db connections": on stdout for
 // "kisui db connections --help", and on stderr when its arguments are wrong.
 func (d Dictionary) DBConnectionsUsage() string {
-	return d.pick({
-		ja: "usage: kisui db connections [--json]（このマシンの設定の接続。環境の変種ごとに 1 行。RUN は、コーディングエージェントが SQL を実行してよい段階：none・read・free。PROPOSE は、DB のタブの入力欄に SQL を書いてよいか。ELEVATED は、利用者がエージェントの権限を強めている残りの時間。強めていなければ -）",
-		en: "usage: kisui db connections [--json]  (the connections in the settings of this machine, a line for each variant; RUN is how far a coding agent may run SQL: none, read or free; PROPOSE is whether it may write SQL into the input of a database tab; ELEVATED is how long the permission of the agent stays strengthened by the user, - when it is not)",
+	return d.usage({
+		cmd:  "db connections",
+		args: {optJSON},
+		note: {
+			ja: "このマシンの設定の接続。環境の変種ごとに 1 行。RUN は、コーディングエージェントが SQL を実行してよい段階：none・read・free。PROPOSE は、DB のタブの入力欄に SQL を書いてよいか。ELEVATED は、利用者がエージェントの権限を強めている残りの時間。強めていなければ -",
+			en: "the connections in the settings of this machine, a line for each variant; RUN is how far a coding agent may run SQL: none, read or free; PROPOSE is whether it may write SQL into the input of a database tab; ELEVATED is how long the permission of the agent stays strengthened by the user, - when it is not",
+		},
 	})
 }
 
 // DBSchemaUsage is how to write "kisui db schema": on stdout for "kisui db
 // schema --help", and on stderr when its arguments are wrong.
 func (d Dictionary) DBSchemaUsage() string {
-	return d.pick({
-		ja: "usage: kisui db schema [--variant <変種>] [--json] <接続> [<テーブル>]（接続のテーブルとビュー。テーブル（名前か スキーマ.名前）を書くと、その列。RUN が何でも読める）",
-		en: "usage: kisui db schema [--variant <variant>] [--json] <connection> [<table>]  (the tables and views of the connection; with a table, written name or schema.name, its columns; allowed whatever RUN is)",
+	return d.usage({
+		cmd:  "db schema",
+		args: {optVariant, optJSON, argConnection, opt(arg({ja: "テーブル", en: "table"}))},
+		note: {
+			ja: "接続のテーブルとビュー。テーブル（名前か スキーマ.名前）を書くと、その列。RUN が何でも読める",
+			en: "the tables and views of the connection; with a table, written name or schema.name, its columns; allowed whatever RUN is",
+		},
 	})
 }
 
 // DBQueryUsage is how to write "kisui db query": on stdout for "kisui db
 // query --help", and on stderr when its arguments are wrong.
 func (d Dictionary) DBQueryUsage() string {
-	return d.pick({
-		ja: "usage: kisui db query [--variant <変種>] [--max-rows <数>] [--json] <接続> <SQL|->（文を 1 つ実行する。- なら標準入力から読む。出すのは 100 行まで（--max-rows で変える。最大 10000）。接続の RUN が none なら断られ、read なら書き込みを DB が断る。- で始まる SQL は、-- の後に書くか、- で標準入力から渡す）",
-		en: "usage: kisui db query [--variant <variant>] [--max-rows <n>] [--json] <connection> <sql|->  (runs one statement; - reads it from stdin; prints up to 100 rows, or --max-rows, at most 10000; refused when RUN of the connection is none, and with read the database refuses what writes; an SQL that starts with - goes after --, or on stdin with -)",
+	return d.usage({
+		cmd:  "db query",
+		args: {optVariant, opt(value("--max-rows", {ja: "数", en: "n"})), optJSON, argConnection, argSQL},
+		note: {
+			ja: "文を 1 つ実行する。- なら標準入力から読む。出すのは 100 行まで（--max-rows で変える。最大 10000）。接続の RUN が none なら断られ、read なら書き込みを DB が断る。- で始まる SQL は、-- の後に書くか、- で標準入力から渡す",
+			en: "runs one statement; - reads it from stdin; prints up to 100 rows, or --max-rows, at most 10000; refused when RUN of the connection is none, and with read the database refuses what writes; an SQL that starts with - goes after --, or on stdin with -",
+		},
 	})
 }
 
 // DBProposeUsage is how to write "kisui db propose": on stdout for "kisui db
 // propose --help", and on stderr when its arguments are wrong.
 func (d Dictionary) DBProposeUsage() string {
-	return d.pick({
-		ja: "usage: kisui db propose [--variant <変種>] <接続> <SQL|->（ウィンドウの、その接続の DB のタブの入力欄に SQL を書く。実行はしない。- なら標準入力から読む。入力欄に SQL があれば先に利用者に聞き、断られたらコマンドは失敗する。- で始まる SQL は、-- の後に書くか、- で標準入力から渡す）",
-		en: "usage: kisui db propose [--variant <variant>] <connection> <sql|->  (writes the SQL into the input of a database tab of that connection in the window, and does not run it; - reads it from stdin; when the input already holds SQL, the user is asked first, and the command fails when they say no; an SQL that starts with - goes after --, or on stdin with -)",
+	return d.usage({
+		cmd:  "db propose",
+		args: {optVariant, argConnection, argSQL},
+		note: {
+			ja: "ウィンドウの、その接続の DB のタブの入力欄に SQL を書く。実行はしない。- なら標準入力から読む。入力欄に SQL があれば先に利用者に聞き、断られたらコマンドは失敗する。- で始まる SQL は、-- の後に書くか、- で標準入力から渡す",
+			en: "writes the SQL into the input of a database tab of that connection in the window, and does not run it; - reads it from stdin; when the input already holds SQL, the user is asked first, and the command fails when they say no; an SQL that starts with - goes after --, or on stdin with -",
+		},
 	})
 }
 
@@ -243,9 +259,13 @@ func (d Dictionary) HelpDBOpen() string {
 // DBOpenUsage is how to write "kisui db open": on stdout for "kisui db open
 // --help", and on stderr when its arguments are wrong.
 func (d Dictionary) DBOpenUsage() string {
-	return d.pick({
-		ja: "usage: kisui db open [--variant <変種>] [--workspace <名前|id>] <接続>（この Pane の Workspace（--workspace があればそれ）に、その接続の Database tab を開き、Tab の id を出す。リモートの Machine の Pane からは、Window の前の人がその Machine を許している間だけ）",
-		en: "usage: kisui db open [--variant <variant>] [--workspace <name|id>] <connection>  (opens a database tab of the connection in the workspace of this pane, or in --workspace, and prints the id of the tab; from a pane of a remote machine, only while the person at the window allows that machine)",
+	return d.usage({
+		cmd:  "db open",
+		args: {optVariant, opt(value("--workspace", nameOrID)), argConnection},
+		note: {
+			ja: "この Pane の Workspace（--workspace があればそれ）に、その接続の Database tab を開き、Tab の id を出す。リモートの Machine の Pane からは、Window の前の人がその Machine を許している間だけ",
+			en: "opens a database tab of the connection in the workspace of this pane, or in --workspace, and prints the id of the tab; from a pane of a remote machine, only while the person at the window allows that machine",
+		},
 	})
 }
 
@@ -261,9 +281,13 @@ func (d Dictionary) HelpDBRefresh() string {
 // DBRefreshUsage is how to write "kisui db refresh": on stdout for "kisui db
 // refresh --help", and on stderr when its arguments are wrong.
 func (d Dictionary) DBRefreshUsage() string {
-	return d.pick({
-		ja: "usage: kisui db refresh <tab>（<tab> は Database tab の id か名前。kisui tab list で分かる。答えは待たない）",
-		en: "usage: kisui db refresh <tab>  (<tab> is the id or the name of a database tab; kisui tab list prints them; it does not wait for the answer)",
+	return d.usage({
+		cmd:  "db refresh",
+		args: {argTab},
+		note: {
+			ja: "<tab> は Database tab の id か名前。kisui tab list で分かる。答えは待たない",
+			en: "<tab> is the id or the name of a database tab; kisui tab list prints them; it does not wait for the answer",
+		},
 	})
 }
 
@@ -279,9 +303,18 @@ func (d Dictionary) HelpDBExport() string {
 // DBExportUsage is how to write "kisui db export": on stdout for "kisui db
 // export --help", and on stderr when its arguments are wrong.
 func (d Dictionary) DBExportUsage() string {
-	return d.pick({
-		ja: "usage: kisui db export <tab> --format csv|tsv|json [--out <ファイル>]（Database tab が出している結果を、標準出力か、--out の新しいファイルに出す。ファイルがあれば置き換えない。コーディングエージェントの権限が SQL を実行できる（RUN が none でない）接続だけ。Tab が文を実行している間は断る）",
-		en: "usage: kisui db export <tab> --format csv|tsv|json [--out <file>]  (the result that the database tab shows, to stdout, or to a new file with --out, which is not replaced when it exists; only for a connection where the permission of a coding agent can run SQL (RUN is not none); refused while the tab runs a statement)",
+	return d.usage({
+		cmd: "db export",
+		args: {
+			argTab,
+			same("--format"),
+			oneOf("csv", "tsv", "json"),
+			opt(value("--out", {ja: "ファイル", en: "file"})),
+		},
+		note: {
+			ja: "Database tab が出している結果を、標準出力か、--out の新しいファイルに出す。ファイルがあれば置き換えない。コーディングエージェントの権限が SQL を実行できる（RUN が none でない）接続だけ。Tab が文を実行している間は断る",
+			en: "the result that the database tab shows, to stdout, or to a new file with --out, which is not replaced when it exists; only for a connection where the permission of a coding agent can run SQL (RUN is not none); refused while the tab runs a statement",
+		},
 	})
 }
 
@@ -332,9 +365,13 @@ func (d Dictionary) HelpDBHistory() string {
 // DBHistoryUsage is how to write "kisui db history": on stdout for "kisui db
 // history --help", and on stderr when its arguments are wrong.
 func (d Dictionary) DBHistoryUsage() string {
-	return d.pick({
-		ja: "usage: kisui db history [--json] <tab>（その Tab の接続の履歴。Window に出るものと同じで、人が実行した文も入る。コーディングエージェントの権限が SQL を実行できる（RUN が none でない）接続だけ）",
-		en: "usage: kisui db history [--json] <tab>  (the history of the connection of the tab, as the window shows it, with the statements the person ran too; only for a connection where the permission of a coding agent can run SQL (RUN is not none))",
+	return d.usage({
+		cmd:  "db history",
+		args: {optJSON, argTab},
+		note: {
+			ja: "その Tab の接続の履歴。Window に出るものと同じで、人が実行した文も入る。コーディングエージェントの権限が SQL を実行できる（RUN が none でない）接続だけ",
+			en: "the history of the connection of the tab, as the window shows it, with the statements the person ran too; only for a connection where the permission of a coding agent can run SQL (RUN is not none)",
+		},
 	})
 }
 
@@ -370,9 +407,13 @@ func (d Dictionary) HelpDBPage() string {
 // DBPageUsage is how to write "kisui db page": on stdout for "kisui db page
 // --help", and on stderr when its arguments are wrong.
 func (d Dictionary) DBPageUsage() string {
-	return d.pick({
-		ja: "usage: kisui db page <tab> --next|--prev（ページを聞いて Window に出す。コマンドは待たない）",
-		en: "usage: kisui db page <tab> --next|--prev  (the page is asked for and shown in the window; the command does not wait for it)",
+	return d.usage({
+		cmd:  "db page",
+		args: {argTab, oneOf("--next", "--prev")},
+		note: {
+			ja: "ページを聞いて Window に出す。コマンドは待たない",
+			en: "the page is asked for and shown in the window; the command does not wait for it",
+		},
 	})
 }
 
@@ -388,9 +429,13 @@ func (d Dictionary) HelpDBView() string {
 // DBViewUsage is how to write "kisui db view": on stdout for "kisui db view
 // --help", and on stderr when its arguments are wrong.
 func (d Dictionary) DBViewUsage() string {
-	return d.pick({
-		ja: "usage: kisui db view <tab> data|structure（人が schema tree でテーブルを選んで出した結果のとき）",
-		en: "usage: kisui db view <tab> data|structure  (for a result of a table that the person chose in the schema tree)",
+	return d.usage({
+		cmd:  "db view",
+		args: {argTab, oneOf("data", "structure")},
+		note: {
+			ja: "人が schema tree でテーブルを選んで出した結果のとき",
+			en: "for a result of a table that the person chose in the schema tree",
+		},
 	})
 }
 
@@ -406,9 +451,10 @@ func (d Dictionary) HelpDBResult() string {
 // DBResultUsage is how to write "kisui db result": on stdout for "kisui db
 // result --help", and on stderr when its arguments are wrong.
 func (d Dictionary) DBResultUsage() string {
-	return d.pick({
-		ja: "usage: kisui db result <tab> --next|--prev|--close",
-		en: "usage: kisui db result <tab> --next|--prev|--close",
+	return d.usage({
+		cmd:  "db result",
+		args: {argTab, oneOf("--next", "--prev", "--close")},
+		note: none,
 	})
 }
 
@@ -433,9 +479,13 @@ func (d Dictionary) HelpDBElevateEnd() string {
 // DBElevateEndUsage is how to write "kisui db elevate-end": on stdout for
 // "kisui db elevate-end --help", and on stderr when its arguments are wrong.
 func (d Dictionary) DBElevateEndUsage() string {
-	return d.pick({
-		ja: "usage: kisui db elevate-end <tab>（その接続の、人とコーディングエージェントの強めた権限を終える。強めるコマンドは無い：人が Window で行う）",
-		en: "usage: kisui db elevate-end <tab>  (ends the elevation of the permissions of the person and of the coding agent on that connection; there is no command to elevate: the person does it in the window)",
+	return d.usage({
+		cmd:  "db elevate-end",
+		args: {argTab},
+		note: {
+			ja: "その接続の、人とコーディングエージェントの強めた権限を終える。強めるコマンドは無い：人が Window で行う",
+			en: "ends the elevation of the permissions of the person and of the coding agent on that connection; there is no command to elevate: the person does it in the window",
+		},
 	})
 }
 

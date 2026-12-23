@@ -34,18 +34,23 @@ func (d Dictionary) HelpClipboardPaste() string {
 // NotifyUsage is how to write "kisui notify": on stdout for "kisui notify
 // --help", and on stderr when its arguments are wrong.
 func (d Dictionary) NotifyUsage() string {
-	return d.pick({
-		ja: "usage: kisui notify <文>",
-		en: "usage: kisui notify <text>",
+	return d.usage({
+		cmd:  "notify",
+		args: {arg({ja: "文", en: "text"})},
+		note: none,
 	})
 }
 
 // ClipboardCopyUsage is how to write "kisui clipboard copy": on stdout for
 // "kisui clipboard copy --help", and on stderr when its arguments are wrong.
 func (d Dictionary) ClipboardCopyUsage() string {
-	return d.pick({
-		ja: "usage: kisui clipboard copy（標準入力の文をクリップボードに入れる。例: echo hello | kisui clipboard copy）",
-		en: "usage: kisui clipboard copy  (puts the text of stdin on the clipboard: echo hello | kisui clipboard copy)",
+	return d.usage({
+		cmd:  "clipboard copy",
+		args: nil,
+		note: {
+			ja: "標準入力の文をクリップボードに入れる。例: echo hello | kisui clipboard copy",
+			en: "puts the text of stdin on the clipboard: echo hello | kisui clipboard copy",
+		},
 	})
 }
 
@@ -53,9 +58,13 @@ func (d Dictionary) ClipboardCopyUsage() string {
 // "kisui clipboard paste --help", and on stderr when its arguments are
 // wrong.
 func (d Dictionary) ClipboardPasteUsage() string {
-	return d.pick({
-		ja: "usage: kisui clipboard paste（クリップボードの文を出す）",
-		en: "usage: kisui clipboard paste  (prints the text on the clipboard)",
+	return d.usage({
+		cmd:  "clipboard paste",
+		args: nil,
+		note: {
+			ja: "クリップボードの文を出す",
+			en: "prints the text on the clipboard",
+		},
 	})
 }
 
@@ -108,8 +117,12 @@ func (d Dictionary) HelpClipboardHistory() string {
 // for "kisui clipboard history --help", and on stderr when its arguments are
 // wrong.
 func (d Dictionary) ClipboardHistoryUsage() string {
-	return d.pick({
-		ja: "usage: kisui clipboard history [--json]（前にコピーした文を、新しい順に 1 行ずつ出す。長いものは切る。--json は全部を出す。ウィンドウが毎回、許すかを聞く）",
-		en: "usage: kisui clipboard history [--json]  (prints the text copied before, newest first: one line each, cut when long; --json prints all of each; the window asks every time whether to allow it)",
+	return d.usage({
+		cmd:  "clipboard history",
+		args: {optJSON},
+		note: {
+			ja: "前にコピーした文を、新しい順に 1 行ずつ出す。長いものは切る。--json は全部を出す。ウィンドウが毎回、許すかを聞く",
+			en: "prints the text copied before, newest first: one line each, cut when long; --json prints all of each; the window asks every time whether to allow it",
+		},
 	})
 }

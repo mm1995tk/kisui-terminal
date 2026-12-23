@@ -16,9 +16,13 @@ func (d Dictionary) HelpOpen() string {
 // OpenUsage is how to write "kisui open": on stdout for "kisui open --help",
 // and on stderr when its arguments are wrong.
 func (d Dictionary) OpenUsage() string {
-	return d.pick({
-		ja: "usage: kisui open [--pane] <file|url>（動画・画像・PDF か、http・https の URL。画像はこのペインに出す。--pane で別のペインに出す）",
-		en: "usage: kisui open [--pane] <file|url>  (a video, an image, a PDF, or an http or https URL; an image shows in this pane, or in a pane of its own with --pane)",
+	return d.usage({
+		cmd:  "open",
+		args: {opt(same("--pane")), arg(same("file|url"))},
+		note: {
+			ja: "動画・画像・PDF か、http・https の URL。画像はこのペインに出す。--pane で別のペインに出す",
+			en: "a video, an image, a PDF, or an http or https URL; an image shows in this pane, or in a pane of its own with --pane",
+		},
 	})
 }
 
@@ -52,9 +56,14 @@ func (d Dictionary) HelpPaneTitle() string {
 // PaneSplitUsage is how to write "kisui pane split": on stdout for "kisui
 // pane split --help", and on stderr when its arguments are wrong.
 func (d Dictionary) PaneSplitUsage() string {
-	return d.pick({
-		ja: "usage: kisui pane split --right|--down|--left|--up [--name <名前>] [コマンド ...]",
-		en: "usage: kisui pane split --right|--down|--left|--up [--name <name>] [command ...]",
+	return d.usage({
+		cmd: "pane split",
+		args: {
+			direction,
+			opt(value("--name", {ja: "名前", en: "name"})),
+			opt({ja: "コマンド ...", en: "command ..."}),
+		},
+		note: none,
 	})
 }
 
@@ -78,9 +87,13 @@ func (d Dictionary) PaneSplitNotFound(command string) string {
 // PaneTitleUsage is how to write "kisui pane title": on stdout for "kisui
 // pane title --help", and on stderr when its arguments are wrong.
 func (d Dictionary) PaneTitleUsage() string {
-	return d.pick({
-		ja: "usage: kisui pane title <名前>（空の名前なら名前を外す。このマシンのほかのペインが使っている名前は断る）",
-		en: "usage: kisui pane title <name>  (an empty name takes the name away; a name that another pane of this machine has is refused)",
+	return d.usage({
+		cmd:  "pane title",
+		args: {argName},
+		note: {
+			ja: "空の名前なら名前を外す。このマシンのほかのペインが使っている名前は断る",
+			en: "an empty name takes the name away; a name that another pane of this machine has is refused",
+		},
 	})
 }
 
@@ -104,9 +117,13 @@ func (d Dictionary) HelpPaneRead() string {
 // PaneReadUsage is how to write "kisui pane read": on stdout for "kisui pane
 // read --help", and on stderr when its arguments are wrong.
 func (d Dictionary) PaneReadUsage() string {
-	return d.pick({
-		ja: "usage: kisui pane read [--machine <マシン>] <名前|id> [--lines <数>]（--lines で、画面の上の scrollback もその行数だけ出す。5000 行まで）",
-		en: "usage: kisui pane read [--machine <machine>] <name|id> [--lines <n>]  (--lines also prints n lines of the scrollback above the screen, up to 5000)",
+	return d.usage({
+		cmd:  "pane read",
+		args: {optMachine, argPane, opt(value("--lines", {ja: "数", en: "n"}))},
+		note: {
+			ja: "--lines で、画面の上の scrollback もその行数だけ出す。5000 行まで",
+			en: "--lines also prints n lines of the scrollback above the screen, up to 5000",
+		},
 	})
 }
 
@@ -131,9 +148,13 @@ func (d Dictionary) HelpPaneList() string {
 // PaneListUsage is how to write "kisui pane list": on stdout for "kisui pane
 // list --help", and on stderr when its arguments are wrong.
 func (d Dictionary) PaneListUsage() string {
-	return d.pick({
-		ja: "usage: kisui pane list [--json] [--machine <マシン>]（--machine で、そのマシンのペイン。マシンは [[gui.machines]] の名前。local は GUI の動く手元の PC）",
-		en: "usage: kisui pane list [--json] [--machine <machine>]  (--machine: the panes of that machine, a name of [[gui.machines]]; local is the PC the window runs on)",
+	return d.usage({
+		cmd:  "pane list",
+		args: {optJSON, optMachine},
+		note: {
+			ja: "--machine で、そのマシンのペイン。マシンは [[gui.machines]] の名前。local は GUI の動く手元の PC",
+			en: "--machine: the panes of that machine, a name of [[gui.machines]]; local is the PC the window runs on",
+		},
 	})
 }
 
@@ -200,9 +221,13 @@ func (d Dictionary) HelpPaneClose() string {
 // PaneSendUsage is how to write "kisui pane send": on stdout for "kisui pane
 // send --help", and on stderr when its arguments are wrong.
 func (d Dictionary) PaneSendUsage() string {
-	return d.pick({
-		ja: "usage: kisui pane send [--machine <マシン>] <名前|id> <文字>（ペインに文字を打ち、Enter を押す。フォーカスは移らない）",
-		en: "usage: kisui pane send [--machine <machine>] <name|id> <text>  (types the text in the pane and presses Enter; the focus does not move)",
+	return d.usage({
+		cmd:  "pane send",
+		args: {optMachine, argPane, arg({ja: "文字", en: "text"})},
+		note: {
+			ja: "ペインに文字を打ち、Enter を押す。フォーカスは移らない",
+			en: "types the text in the pane and presses Enter; the focus does not move",
+		},
 	})
 }
 
@@ -217,9 +242,13 @@ func (d Dictionary) PaneSendFailed(err error) string {
 // PaneKeysUsage is how to write "kisui pane keys": on stdout for "kisui pane
 // keys --help", and on stderr when its arguments are wrong.
 func (d Dictionary) PaneKeysUsage() string {
-	return d.pick({
-		ja: "usage: kisui pane keys [--machine <マシン>] <名前|id> <キー>...（キー: enter, tab, shift+tab, esc, backspace, delete, insert, space, up, down, left, right, home, end, pageup, pagedown, f1-f12, ctrl+a-ctrl+z, ctrl+space, ctrl+\\, ctrl+]）",
-		en: "usage: kisui pane keys [--machine <machine>] <name|id> <key>...  (keys: enter, tab, shift+tab, esc, backspace, delete, insert, space, up, down, left, right, home, end, pageup, pagedown, f1-f12, ctrl+a-ctrl+z, ctrl+space, ctrl+\\, ctrl+])",
+	return d.usage({
+		cmd:  "pane keys",
+		args: {optMachine, argPane, repeated(arg({ja: "キー", en: "key"}))},
+		note: {
+			ja: "キー: enter, tab, shift+tab, esc, backspace, delete, insert, space, up, down, left, right, home, end, pageup, pagedown, f1-f12, ctrl+a-ctrl+z, ctrl+space, ctrl+\\, ctrl+]",
+			en: "keys: enter, tab, shift+tab, esc, backspace, delete, insert, space, up, down, left, right, home, end, pageup, pagedown, f1-f12, ctrl+a-ctrl+z, ctrl+space, ctrl+\\, ctrl+]",
+		},
 	})
 }
 
@@ -234,9 +263,13 @@ func (d Dictionary) PaneKeysFailed(err error) string {
 // PaneCloseUsage is how to write "kisui pane close": on stdout for "kisui
 // pane close --help", and on stderr when its arguments are wrong.
 func (d Dictionary) PaneCloseUsage() string {
-	return d.pick({
-		ja: "usage: kisui pane close [--machine <マシン>] <名前|id>（タブの最後のペインを閉じると、タブも閉じる）",
-		en: "usage: kisui pane close [--machine <machine>] <name|id>  (closing the last pane of a tab closes the tab)",
+	return d.usage({
+		cmd:  "pane close",
+		args: {optMachine, argPane},
+		note: {
+			ja: "タブの最後のペインを閉じると、タブも閉じる",
+			en: "closing the last pane of a tab closes the tab",
+		},
 	})
 }
 
@@ -260,9 +293,13 @@ func (d Dictionary) HelpPaneFocus() string {
 // PaneFocusUsage is how to write "kisui pane focus": on stdout for "kisui
 // pane focus --help", and on stderr when its arguments are wrong.
 func (d Dictionary) PaneFocusUsage() string {
-	return d.pick({
-		ja: "usage: kisui pane focus [--machine <マシン>] <名前|id>（Window は、その Pane の Tab を表示して、キーをその Pane に向ける）",
-		en: "usage: kisui pane focus [--machine <machine>] <name|id>  (the window shows the tab of the pane and turns the keys to the pane)",
+	return d.usage({
+		cmd:  "pane focus",
+		args: {optMachine, argPane},
+		note: {
+			ja: "Window は、その Pane の Tab を表示して、キーをその Pane に向ける",
+			en: "the window shows the tab of the pane and turns the keys to the pane",
+		},
 	})
 }
 
@@ -278,9 +315,13 @@ func (d Dictionary) HelpPaneSwap() string {
 // PaneSwapUsage is how to write "kisui pane swap": on stdout for "kisui pane
 // swap --help", and on stderr when its arguments are wrong.
 func (d Dictionary) PaneSwapUsage() string {
-	return d.pick({
-		ja: "usage: kisui pane swap [--machine <マシン>] <名前|id> --right|--down|--left|--up（その Pane と、その向きの隣の Pane の場所を入れ替える）",
-		en: "usage: kisui pane swap [--machine <machine>] <name|id> --right|--down|--left|--up  (the pane and its neighbor in that direction change places)",
+	return d.usage({
+		cmd:  "pane swap",
+		args: {optMachine, argPane, direction},
+		note: {
+			ja: "その Pane と、その向きの隣の Pane の場所を入れ替える",
+			en: "the pane and its neighbor in that direction change places",
+		},
 	})
 }
 
@@ -305,9 +346,13 @@ func (d Dictionary) HelpPaneZoom() string {
 // PaneZoomUsage is how to write "kisui pane zoom": on stdout for "kisui pane
 // zoom --help", and on stderr when its arguments are wrong.
 func (d Dictionary) PaneZoomUsage() string {
-	return d.pick({
-		ja: "usage: kisui pane zoom [--machine <マシン>] <名前|id>（切り替え。その Pane の Tab で、フォーカスしている Pane だけを表示するか、全部の Pane を表示に戻す）",
-		en: "usage: kisui pane zoom [--machine <machine>] <name|id>  (toggles: shows only the focused pane of the tab of the pane, or shows all its panes again)",
+	return d.usage({
+		cmd:  "pane zoom",
+		args: {optMachine, argPane},
+		note: {
+			ja: "切り替え。その Pane の Tab で、フォーカスしている Pane だけを表示するか、全部の Pane を表示に戻す",
+			en: "toggles: shows only the focused pane of the tab of the pane, or shows all its panes again",
+		},
 	})
 }
 
@@ -323,9 +368,13 @@ func (d Dictionary) HelpPaneResize() string {
 // PaneResizeUsage is how to write "kisui pane resize": on stdout for "kisui
 // pane resize --help", and on stderr when its arguments are wrong.
 func (d Dictionary) PaneResizeUsage() string {
-	return d.pick({
-		ja: "usage: kisui pane resize [--machine <マシン>] <名前|id> --right|--down|--left|--up <n>（その向きに面した、その Pane の境界を、その向きへ n 回分動かす。1 回分は、リサイズモードのキー 1 回で、分割の 2 パーセント。n は 1 から 50。その向きに境界が無い Pane は、反対側の境界をその向きへ動かす）",
-		en: "usage: kisui pane resize [--machine <machine>] <name|id> --right|--down|--left|--up <n>  (moves the Pane border that faces that direction n steps that way, a step being one key of the resize mode, 2 percent of the split; n is 1 to 50; a pane with no border that way moves its opposite border that way instead)",
+	return d.usage({
+		cmd:  "pane resize",
+		args: {optMachine, argPane, direction, arg(same("n"))},
+		note: {
+			ja: "その向きに面した、その Pane の境界を、その向きへ n 回分動かす。1 回分は、リサイズモードのキー 1 回で、分割の 2 パーセント。n は 1 から 50。その向きに境界が無い Pane は、反対側の境界をその向きへ動かす",
+			en: "moves the Pane border that faces that direction n steps that way, a step being one key of the resize mode, 2 percent of the split; n is 1 to 50; a pane with no border that way moves its opposite border that way instead",
+		},
 	})
 }
 
@@ -350,9 +399,20 @@ func (d Dictionary) HelpPaneOpen() string {
 // PaneOpenUsage is how to write "kisui pane open": on stdout for "kisui pane
 // open --help", and on stderr when its arguments are wrong.
 func (d Dictionary) PaneOpenUsage() string {
-	return d.pick({
-		ja: "usage: kisui pane open --workspace <ワークスペース> [--new] --name <名前> [--cwd <フォルダ>] [--machine <マシン>] [-- コマンド ...]（ワークスペースの最後にターミナルのタブを足し、コマンドか、無ければシェルを動かす。<ワークスペース> は、ワークスペースの名前か、kisui pane list に出る id。--new なら、その名前のワークスペースを新しく作る。タブのペインに名前を付ける。フォーカスは移らない。--machine なら、そのマシンのターミナルのタブで、フォルダとコマンドはそのマシンの絶対パスで書く）",
-		en: "usage: kisui pane open --workspace <workspace> [--new] --name <name> [--cwd <folder>] [--machine <machine>] [-- command ...]  (adds a terminal tab at the end of the workspace and runs the command, or a shell, in it; <workspace> is the name of the workspace or its id, the one kisui pane list prints; --new makes a new workspace of that name; the pane of the tab gets the name; the focus does not move; with --machine, the tab is a terminal of that machine, and the folder and the command are absolute paths there)",
+	return d.usage({
+		cmd: "pane open",
+		args: {
+			value("--workspace", {ja: "ワークスペース", en: "workspace"}),
+			opt(same("--new")),
+			value("--name", {ja: "名前", en: "name"}),
+			opt(value("--cwd", {ja: "フォルダ", en: "folder"})),
+			optMachine,
+			opt(same("--"), {ja: "コマンド ...", en: "command ..."}),
+		},
+		note: {
+			ja: "ワークスペースの最後にターミナルのタブを足し、コマンドか、無ければシェルを動かす。<ワークスペース> は、ワークスペースの名前か、kisui pane list に出る id。--new なら、その名前のワークスペースを新しく作る。タブのペインに名前を付ける。フォーカスは移らない。--machine なら、そのマシンのターミナルのタブで、フォルダとコマンドはそのマシンの絶対パスで書く",
+			en: "adds a terminal tab at the end of the workspace and runs the command, or a shell, in it; <workspace> is the name of the workspace or its id, the one kisui pane list prints; --new makes a new workspace of that name; the pane of the tab gets the name; the focus does not move; with --machine, the tab is a terminal of that machine, and the folder and the command are absolute paths there",
+		},
 	})
 }
 

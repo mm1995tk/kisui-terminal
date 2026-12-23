@@ -14,9 +14,13 @@ func (d Dictionary) HelpSidebarToggle() string {
 // SidebarToggleUsage is how to write "kisui sidebar toggle": on stdout for
 // "kisui sidebar toggle --help", and on stderr when its arguments are wrong.
 func (d Dictionary) SidebarToggleUsage() string {
-	return d.pick({
-		ja: "usage: kisui sidebar toggle（隠れていれば出し、出ていれば隠す）",
-		en: "usage: kisui sidebar toggle  (shows the sidebar when it is hidden, and hides it when it is shown)",
+	return d.usage({
+		cmd:  "sidebar toggle",
+		args: nil,
+		note: {
+			ja: "隠れていれば出し、出ていれば隠す",
+			en: "shows the sidebar when it is hidden, and hides it when it is shown",
+		},
 	})
 }
 
@@ -32,9 +36,13 @@ func (d Dictionary) HelpScale() string {
 // ScaleUsage is how to write "kisui scale": on stdout for "kisui scale
 // --help", and on stderr when its arguments are wrong.
 func (d Dictionary) ScaleUsage() string {
-	return d.pick({
-		ja: "usage: kisui scale in|out|reset（in は大きく、out は小さく、reset は元の大きさ。Browser tab を出している間は、そのページの大きさ）",
-		en: "usage: kisui scale in|out|reset  (in: larger, out: smaller, reset: the original size; while a browser tab is shown, the size of its page)",
+	return d.usage({
+		cmd:  "scale",
+		args: {oneOf("in", "out", "reset")},
+		note: {
+			ja: "in は大きく、out は小さく、reset は元の大きさ。Browser tab を出している間は、そのページの大きさ",
+			en: "in: larger, out: smaller, reset: the original size; while a browser tab is shown, the size of its page",
+		},
 	})
 }
 
@@ -50,9 +58,13 @@ func (d Dictionary) HelpNoticeUpdate() string {
 // NoticeUpdateUsage is how to write "kisui notice update": on stdout for
 // "kisui notice update --help", and on stderr when its arguments are wrong.
 func (d Dictionary) NoticeUpdateUsage() string {
-	return d.pick({
-		ja: "usage: kisui notice update（新しい版の Notice が出ている間だけ）",
-		en: "usage: kisui notice update  (only while a notice offers a new version)",
+	return d.usage({
+		cmd:  "notice update",
+		args: nil,
+		note: {
+			ja: "新しい版の Notice が出ている間だけ",
+			en: "only while a notice offers a new version",
+		},
 	})
 }
 
@@ -68,9 +80,10 @@ func (d Dictionary) HelpNoticeDismiss() string {
 // NoticeDismissUsage is how to write "kisui notice dismiss": on stdout for
 // "kisui notice dismiss --help", and on stderr when its arguments are wrong.
 func (d Dictionary) NoticeDismissUsage() string {
-	return d.pick({
-		ja: "usage: kisui notice dismiss",
-		en: "usage: kisui notice dismiss",
+	return d.usage({
+		cmd:  "notice dismiss",
+		args: nil,
+		note: none,
 	})
 }
 
@@ -87,9 +100,10 @@ func (d Dictionary) HelpNoticeFocusNotified() string {
 // stdout for "kisui notice focus-notified --help", and on stderr when its
 // arguments are wrong.
 func (d Dictionary) NoticeFocusNotifiedUsage() string {
-	return d.pick({
-		ja: "usage: kisui notice focus-notified",
-		en: "usage: kisui notice focus-notified",
+	return d.usage({
+		cmd:  "notice focus-notified",
+		args: nil,
+		note: none,
 	})
 }
 
@@ -106,9 +120,13 @@ func (d Dictionary) HelpNoticeOpenDownload() string {
 // stdout for "kisui notice open-download --help", and on stderr when its
 // arguments are wrong.
 func (d Dictionary) NoticeOpenDownloadUsage() string {
-	return d.pick({
-		ja: "usage: kisui notice open-download <name>（<name> は Notice に出ているファイルの名前。最後のダウンロードの名前が違えば開かない。ページはどんなファイルでも最後のダウンロードにできるため。開いたファイルの名前を出す）",
-		en: "usage: kisui notice open-download <name>  (<name> is the name of the file in the notice; when the last download has another name, nothing is opened, because a page can make any file the last download; prints the name of the file it opened)",
+	return d.usage({
+		cmd:  "notice open-download",
+		args: {arg(same("name"))},
+		note: {
+			ja: "<name> は Notice に出ているファイルの名前。最後のダウンロードの名前が違えば開かない。ページはどんなファイルでも最後のダウンロードにできるため。開いたファイルの名前を出す",
+			en: "<name> is the name of the file in the notice; when the last download has another name, nothing is opened, because a page can make any file the last download; prints the name of the file it opened",
+		},
 	})
 }
 
@@ -125,9 +143,10 @@ func (d Dictionary) HelpNoticeRevealDownload() string {
 // on stdout for "kisui notice reveal-download --help", and on stderr when
 // its arguments are wrong.
 func (d Dictionary) NoticeRevealDownloadUsage() string {
-	return d.pick({
-		ja: "usage: kisui notice reveal-download",
-		en: "usage: kisui notice reveal-download",
+	return d.usage({
+		cmd:  "notice reveal-download",
+		args: nil,
+		note: none,
 	})
 }
 
@@ -143,9 +162,10 @@ func (d Dictionary) HelpMascotList() string {
 // MascotListUsage is how to write "kisui mascot list": on stdout for "kisui
 // mascot list --help", and on stderr when its arguments are wrong.
 func (d Dictionary) MascotListUsage() string {
-	return d.pick({
-		ja: "usage: kisui mascot list [--json]",
-		en: "usage: kisui mascot list [--json]",
+	return d.usage({
+		cmd:  "mascot list",
+		args: {optJSON},
+		note: none,
 	})
 }
 
@@ -161,9 +181,13 @@ func (d Dictionary) HelpMascotSelect() string {
 // MascotSelectUsage is how to write "kisui mascot select": on stdout for
 // "kisui mascot select --help", and on stderr when its arguments are wrong.
 func (d Dictionary) MascotSelectUsage() string {
-	return d.pick({
-		ja: "usage: kisui mascot select <name>（キーと同じく config.local.toml に書いて読み込む。Dialog は開かない）",
-		en: "usage: kisui mascot select <name>  (writes it to config.local.toml and reads it, as the key does; no dialog opens)",
+	return d.usage({
+		cmd:  "mascot select",
+		args: {arg(same("name"))},
+		note: {
+			ja: "キーと同じく config.local.toml に書いて読み込む。Dialog は開かない",
+			en: "writes it to config.local.toml and reads it, as the key does; no dialog opens",
+		},
 	})
 }
 
@@ -179,8 +203,9 @@ func (d Dictionary) HelpMascotReload() string {
 // MascotReloadUsage is how to write "kisui mascot reload": on stdout for
 // "kisui mascot reload --help", and on stderr when its arguments are wrong.
 func (d Dictionary) MascotReloadUsage() string {
-	return d.pick({
-		ja: "usage: kisui mascot reload",
-		en: "usage: kisui mascot reload",
+	return d.usage({
+		cmd:  "mascot reload",
+		args: nil,
+		note: none,
 	})
 }
