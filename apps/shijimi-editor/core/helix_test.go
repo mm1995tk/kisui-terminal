@@ -8,6 +8,7 @@ import (
 	"testing"
 	"unicode/utf8"
 
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/config"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
 )
 
@@ -368,6 +369,30 @@ func TestDotStopsInAnotherFile(t *testing.T) {
 	pressKeys(a, "y", "esc")
 	if first.Buf.Text() != "xone\n" || a.CurText().Buf.Text() != "ytwo\n" {
 		t.Fatalf("typed: %q, %q", first.Buf.Text(), a.CurText().Buf.Text())
+	}
+}
+
+// A step that "." repeats may close the file, or leave the pane with none: the
+// insert ends there, and "." works again after it.
+func TestDotStopsWhenNoFileIsShown(t *testing.T) {
+	f4 := keys.Key{Code: keys.KeyF4, Mod: 0, ShiftedCode: 0, BaseCode: 0, Text: "", Repeat: false}
+	a := newCoreWithText(t, "one\n")
+	path := a.CurText().Buf.Path
+	a.Cfg.Keys = config.Keys{Normal: nil, Insert: map[string]string{"F4": ":bc"}, Select: nil}
+	a.loadKeymap()
+	pressKeys(a, "i", "x", "esc", "i")
+	a.Update(f4) // asks about the unsaved change, and stays in insert mode
+	pressKeys(a, "esc")
+	a.ExecCommand("w")
+	pressKeys(a, ".")
+	if a.CurText() != nil || a.Helix.Mode != ModeNormal {
+		t.Fatalf("the file is still shown: %v, mode %v", a.CurText(), a.Helix.Mode)
+	}
+	a.OpenFile(path)
+	a.SetFocus(FocusEditor)
+	pressKeys(a, "i", "y", "esc", ".")
+	if got := a.CurText().Buf.Text(); got != "yyxone\n" {
+		t.Fatalf("the next repeat gives %q", got)
 	}
 }
 

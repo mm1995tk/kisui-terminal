@@ -89,7 +89,11 @@ func (a *Core) edited(outcomes []helix.Outcome) []Effect {
 			a.Helix.Record(o)
 		case helix.PlayOn:
 			// a loop, not a call for each step: there are as many as keys typed
-			outcomes = append(a.Helix.PlayOn(a.shownText(a.Cur().Buf)), outcomes...)
+			var on helix.Shown // a step may have closed the file: with none shown, PlayOn ends the repeat
+			if t := a.CurText(); t != nil {
+				on = a.shownText(t.Buf)
+			}
+			outcomes = append(a.Helix.PlayOn(on), outcomes...)
 		case helix.HalfPage:
 			a.halfPage(o)
 		case helix.ScrollLine:
