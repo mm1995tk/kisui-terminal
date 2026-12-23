@@ -48,3 +48,14 @@ func (a *Core) EditorCols() int { return a.sizes.EditorCols }
 
 // Sizes is the sizes the core last was given.
 func (a *Core) Sizes() Sizes { return a.sizes }
+
+// Clamp is v kept within [lo, hi].
+func Clamp(v, lo, hi int) int {
+	if v < lo {
+		return lo
+	}
+	if v > hi {
+		return hi
+	}
+	return v
+}

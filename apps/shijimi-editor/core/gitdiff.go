@@ -400,33 +400,6 @@ func (a *Core) handleChangesKey(msg keys.Key) []Effect {
 
 // ---- sidebar ----
 
-// BodyH is the number of rows between the diff mode header and the help and
-// status lines.
-func (a *Core) BodyH() int {
-	if a.Gd.On {
-		return max(0, a.ScreenH()-3-a.Gd.BandRows())
-	}
-	return max(0, a.ScreenH()-1)
-}
-
-// ExplorerH is the height of the file tree: the user's share of the sidebar
-// (7/10 by default) in diff mode, all of it otherwise. The tree and CHANGES
-// each keep at least MinSideSectionH rows. Without a tree
-// (SetTreeHidden) it is 0, and CHANGES has the whole sidebar.
-func (a *Core) ExplorerH() int {
-	if a.GUI.treeHidden {
-		return 0
-	}
-	if a.Gd.On {
-		body := a.BodyH()
-		if a.ExplorerShare() <= 0 {
-			return body * 7 / 10
-		}
-		return Clamp(body*a.ExplorerShare()/100, MinSideSectionH, max(MinSideSectionH, body-MinSideSectionH))
-	}
-	return a.BodyH()
-}
-
 // ---- header and help lines ----
 
 // CompareBase is the branch checked out, the pull request whose base is the
@@ -813,3 +786,11 @@ func listPRs(root, right string) []Effect {
 // diffRows is the rows of text the diff view shows in an editor editH rows
 // high. Its heading is in the place of the title row, so it takes none of them.
 func diffRows(editH int) int { return max(0, editH) }
+
+// DiffGeom is where the parts of a diff view sit on screen, in cells.
+type DiffGeom struct {
+	Top, H         int // first content row and number of content rows
+	LeftW          int // width of the base pane (0 when unified)
+	RightX, RightW int // the editable pane
+	BarX           int // the change bar at the right edge
+}

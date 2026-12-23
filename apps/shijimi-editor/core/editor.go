@@ -148,28 +148,6 @@ func GutterWidthFor(total int) int { return len(fmt.Sprint(total)) + 2 }
 // GutterWidth is the width of the line number gutter for b.
 func GutterWidth(b *buffer.Buffer) int { return GutterWidthFor(len(b.Lines)) }
 
-// EnsureCursorVisible adjusts scrolling so the cursor is on screen.
-func EnsureCursorVisible(b *buffer.Buffer, w, h int) {
-	if h <= 0 {
-		return
-	}
-	textW := max(1, w-GutterWidth(b))
-	margin := min(3, (h-1)/2)
-	if b.Cur.Row < b.ScrollRow+margin {
-		b.ScrollRow = max(0, b.Cur.Row-margin)
-	}
-	if b.Cur.Row >= b.ScrollRow+h-margin {
-		b.ScrollRow = b.Cur.Row - h + margin + 1
-	}
-	vis := buffer.VisualCol(b.Lines[b.Cur.Row], b.Cur.Col)
-	if vis < b.ScrollCol {
-		b.ScrollCol = max(0, vis-textW/4)
-	}
-	if vis >= b.ScrollCol+textW {
-		b.ScrollCol = vis - textW + 1 + textW/4
-	}
-}
-
 // EditorOpts is what App decides about one text pane: its contents (PaneOpts,
 // for BuildTextPane) and how it is drawn (the rest, for drawPane).
 type EditorOpts struct {

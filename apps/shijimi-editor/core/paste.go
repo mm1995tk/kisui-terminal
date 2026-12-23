@@ -6,6 +6,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/helix"
+	"github.com/mm1995tk/shijimi-editor/core/internal/port/clipboard"
 )
 
 // HandlePaste sends a bracketed paste to whatever has the keyboard, the same
@@ -61,4 +62,13 @@ func (a *Core) pasted(in keys.Event) keys.Event {
 		return keys.Paste{Content: a.pasteText()}
 	}
 	return in
+}
+
+// pasteText is the text on the clipboard, or the register of the modal editing
+// when the clipboard cannot be read.
+func (a *Core) pasteText() string {
+	if s, ok := clipboard.Read(); ok {
+		return s
+	}
+	return a.Helix.Register
 }

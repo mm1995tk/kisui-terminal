@@ -1,6 +1,11 @@
 package core
 
-import "time"
+import (
+	"path/filepath"
+	"time"
+
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
+)
 
 // titleCopiedFor is how long the copy icon of the title row shows that the
 // path was copied before it goes back.
@@ -42,4 +47,37 @@ func (tc *titleCopied) faded(m TitleCopiedFade) {
 // justCopied reports whether the path of the file at p was just copied.
 func (tc *titleCopied) justCopied(p string) bool {
 	return p != "" && tc.path == p
+}
+
+// activePath is the file of the current tab, or "" when it has none.
+func (a *Core) activePath() string {
+	if t := a.Cur(); t != nil {
+		return t.Path()
+	}
+	return ""
+}
+
+// copyPath copies p to the clipboard (relative to the root unless abs) and
+// shows what was copied.
+func (a *Core) copyPath(p string, abs bool) {
+	if p == "" {
+		a.Status.Fail(msg.Err("app.nopathfile"))
+		return
+	}
+	if abs {
+		if ap, err := filepath.Abs(p); err == nil {
+			p = ap
+		}
+	} else {
+		p = a.Rel(p)
+	}
+	a.CopyText(p)
+	a.Status.Info("app.pathcopied", p)
+}
+
+// CopyText puts s in the register of the modal editing and on the user's clipboard (the
+// Port's WriteClipboard).
+func (a *Core) CopyText(s string) {
+	a.Helix.Register = s
+	a.port.WriteClipboard(s)
 }

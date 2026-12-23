@@ -239,16 +239,6 @@ func (a *Core) lspRequest(capability string, f func(ctx context.Context, c *lsp.
 	return a.lspReq(func(ctx context.Context) Event { return f(ctx, c, t) })
 }
 
-func (a *Core) hover() []Effect {
-	return a.lspRequest("hoverProvider", func(ctx context.Context, c *lsp.Client, t *Tab) Event {
-		text, err := c.Hover(ctx, t.Buf.Path, lspdata.PosOf(t.Buf, t.Buf.Cur))
-		if err != nil {
-			return lspErrMsg{err: err}
-		}
-		return HoverMsg{Text: text, Mouse: nil}
-	})
-}
-
 func (a *Core) gotoDefinition() []Effect {
 	return a.lspRequest("definitionProvider", func(ctx context.Context, c *lsp.Client, t *Tab) Event {
 		pos := lspdata.PosOf(t.Buf, t.Buf.Cur)

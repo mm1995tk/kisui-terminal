@@ -34,7 +34,6 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/search"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/snippet"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/trust"
-	"github.com/mm1995tk/shijimi-editor/core/internal/port/clipboard"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/ide"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/lsp"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost"
@@ -91,7 +90,7 @@ type Core struct {
 	LspUI   lspui.State   // what is shown of the language servers: the hover, the completion list, the signature help and the project's symbols (lspui.go)
 	snip    snippet.State // the snippet of a completion being filled in
 	Agent   agent.State   // what agents show (the lines pointed at, the tour and the marks) and the context to send to one (agent.go)
-	copied  titleCopied   // the copy icon of the title row showing a copy (titlecopy.go)
+	copied  titleCopied   // the copy icon of the title row showing a copy (copypath.go)
 	noteFit noteFit       // the cursor as the last frame showed it, to keep it in view when note rows come or go (FitCursor)
 
 	IDE       IDELink        // the Claude Code IDE integration (idecall.go)
@@ -717,17 +716,6 @@ func (a *Core) TrackLast() {
 	}
 }
 
-// ToggleSide shows or hides the sidebar.
-func (a *Core) ToggleSide() {
-	if a.single || (a.GUI.treeHidden && !a.ChangesListShown()) {
-		return // nothing to show or hide: the tree is elsewhere and there is no CHANGES list
-	}
-	a.SetSide(!a.SideShown())
-	if !a.SideShown() && (a.Focus == FocusExplorer || a.Focus == FocusChanges) {
-		a.Focus = FocusEditor
-	}
-}
-
 // ToggleTerm shows or hides the terminal panel and moves the focus with it.
 func (a *Core) ToggleTerm() []Effect {
 	if a.single {
@@ -824,46 +812,6 @@ func (a *Core) toggleComment() {
 		t.Buf.ToggleComment(syntax.CommentPrefix(t.Buf.Path))
 		a.Follow = true
 	}
-}
-
-// CopyText puts s in the register of the modal editing and on the user's clipboard (the
-// Port's WriteClipboard).
-func (a *Core) CopyText(s string) {
-	a.Helix.Register = s
-	a.port.WriteClipboard(s)
-}
-
-// activePath is the file of the current tab, or "" when it has none.
-func (a *Core) activePath() string {
-	if t := a.Cur(); t != nil {
-		return t.Path()
-	}
-	return ""
-}
-
-// copyPath copies p to the clipboard (relative to the root unless abs) and
-// shows what was copied.
-func (a *Core) copyPath(p string, abs bool) {
-	if p == "" {
-		a.Status.Fail(msg.Err("app.nopathfile"))
-		return
-	}
-	if abs {
-		if ap, err := filepath.Abs(p); err == nil {
-			p = ap
-		}
-	} else {
-		p = a.Rel(p)
-	}
-	a.CopyText(p)
-	a.Status.Info("app.pathcopied", p)
-}
-
-func (a *Core) pasteText() string {
-	if s, ok := clipboard.Read(); ok {
-		return s
-	}
-	return a.Helix.Register
 }
 
 // ---- update ----
@@ -1373,17 +1321,6 @@ func (a *Core) EditorOpts(t *Tab, focused bool) EditorOpts {
 
 // FindLabel is the label of the find bar.
 func FindLabel() msg.Msg { return msg.T("app.findlabel") }
-
-// hoverScrollKey maps a key to a hover scroll amount (0 = not a scroll key).
-func hoverScrollKey(key string) int {
-	switch key {
-	case "ctrl+d", "pgdown":
-		return 5
-	case "ctrl+u", "pgup":
-		return -5
-	}
-	return 0
-}
 
 // overlayOpen reports whether a floating window (palette or project search)
 // has the keyboard.

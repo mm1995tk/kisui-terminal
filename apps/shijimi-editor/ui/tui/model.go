@@ -25,7 +25,7 @@ func (a *App) View() tea.View {
 	}
 	v.AltScreen = true
 	v.MouseMode = tea.MouseModeCellMotion
-	if a.core.MouseHover() {
+	if a.core.Cfg.Editor.MouseHover {
 		// A resting pointer is only noticed if motion without a button is reported.
 		v.MouseMode = tea.MouseModeAllMotion
 	}
