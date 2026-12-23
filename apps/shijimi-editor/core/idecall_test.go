@@ -311,10 +311,10 @@ func TestCompletionGoesWhenOpenFileMovesTheCursor(t *testing.T) {
 	tb := a.CurText()
 	tb.Buf.SetCursor(1, 4, false)
 	a.Helix.Mode = ModeInsert
-	completionPopup := CompletionPopup{
-		Tab:   tb,
-		start: buffer.Pos{Row: 1, Col: 0},
-		All: []lspdata.CompletionItem{{
+	a.HandleEvent(CompletionMsg{
+		Buf:   tb.Buf,
+		Start: buffer.Pos{Row: 1, Col: 0},
+		Items: []lspdata.CompletionItem{{
 			Label:            "lineword",
 			Detail:           "",
 			Kind:             0,
@@ -324,13 +324,9 @@ func TestCompletionGoesWhenOpenFileMovesTheCursor(t *testing.T) {
 			TextEdit:         nil,
 			InsertTextFormat: 0,
 		}},
-		Items: nil,
-		Sel:   0,
-	}
-	a.Comp = &completionPopup
-	a.Comp.filter()
-	if len(a.Comp.Items) == 0 {
-		t.Fatal("no items")
+	})
+	if !a.Completing() {
+		t.Fatal("no completion popup")
 	}
 	if _, r, _ := ideCallRaw(a, "openFile", map[string]any{"filePath": "a.txt", "startText": "line 15"}); r.Err != nil {
 		t.Fatalf("openFile: %+v", r)
@@ -347,8 +343,8 @@ func TestCompletionGoesWhenOpenFileMovesTheCursor(t *testing.T) {
 		Mod:         0,
 		Repeat:      false,
 	})
-	if len(tb.Buf.Lines) != n+1 || a.Comp != nil {
-		t.Errorf("lines %d -> %d (want a new line from Enter), comp=%v", n, len(tb.Buf.Lines), a.Comp)
+	if len(tb.Buf.Lines) != n+1 || a.LspUI.Comp != nil {
+		t.Errorf("lines %d -> %d (want a new line from Enter), comp=%v", n, len(tb.Buf.Lines), a.LspUI.Comp)
 	}
 	if string(tb.Buf.Lines[1]) != "line 2" {
 		t.Errorf("line 2 = %q", string(tb.Buf.Lines[1]))

@@ -13,9 +13,8 @@ func TestSignatureOverlay(t *testing.T) {
 	a := newCoreWithText(t, "f(a, b)\n")
 	a.CurText().Buf.Cur.Col = 2
 	signatureHelp := lspdata.SignatureHelp{Label: "f(a int, b string)", ParamStart: 9, ParamEnd: 17}
-	signaturePopup := SignaturePopup{tab: a.CurText(), row: 0, Help: &signatureHelp}
-	s := &signaturePopup
-	ov := s.Overlay()
+	a.HandleEvent(signatureMsg{Asked: a.LspUI.Sig.Ask(a.CurText().Buf, true), Help: &signatureHelp})
+	ov := a.LspUI.Sig.Overlay()
 	if ov.Kind != popup.OverlaySignature || ov.Pane != a.CurText().Path() || ov.At == nil || *ov.At != (buffer.Pos{Row: 0, Col: 2}) || len(ov.Lines) != 1 {
 		t.Fatalf("overlay = %+v", ov)
 	}

@@ -40,7 +40,7 @@ type AutoSaveDue struct {
 // current chain of ticks from a stale one.
 type HoldScrollTick struct{ Seq int }
 
-// HoverDwell fires hoverDelay after the pointer entered a cell. seq tells it
+// HoverDwell fires a moment after the pointer entered a cell. Seq tells it
 // from a stale one.
 type HoverDwell struct{ Seq int }
 
@@ -69,10 +69,9 @@ func (HoldScrollTick) isEvent() {}
 func (HoverDwell) isEvent()     {}
 
 // The language servers' side. A reply carries what the request was made for
-// (the tab, a sequence number, the buffer version) so that a stale one can be
-// dropped when it arrives: signatureMsg.seq against App.sigSeq, CompletionMsg
-// against the tab, workspaceSymbolsMsg.seq and symbolQueryMsg.seq against the
-// picker, MouseHover.seq against Core.Hover.Seq.
+// (the file, a sequence number) so that a stale one can be dropped when it
+// arrives: HoverMsg, CompletionMsg and signatureMsg by lspui.State,
+// workspaceSymbolsMsg.seq and symbolQueryMsg.seq against the picker.
 
 // LspEventMsg is something a server sent on its own: a diagnostic, a message,
 // an edit it wants applied, a document it wants shown.
@@ -243,7 +242,7 @@ func (a *Core) HandleEvent(ev Event) []Effect {
 		a.copied.faded(ev)
 		return nil
 	case HoverCopiedFade:
-		a.Hover.copiedFaded(ev)
+		a.LspUI.Hover.CopiedFaded(ev.copied)
 		return nil
 	case MarksSaved:
 		return a.agentDid(a.marks().Saved(ev.MarksWrite))

@@ -7,7 +7,6 @@ import (
 
 // The values of the language servers that appear in the state the UIs read.
 type (
-	Diagnostic     = lspdata.Diagnostic
 	CompletionItem = lspdata.CompletionItem
 	SignatureHelp  = lspdata.SignatureHelp
 )

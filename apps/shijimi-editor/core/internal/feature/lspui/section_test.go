@@ -40,7 +40,7 @@ func TestHoverDocLinks(t *testing.T) {
 }
 
 func TestHoverRemembersSectionKind(t *testing.T) {
-	hp := NewHoverPopup()
+	hp := newHoverPopup()
 	hp.Show(secHover, nil)
 	if hp.Focus() != 0 {
 		t.Fatalf("starts on %d", hp.Focus())

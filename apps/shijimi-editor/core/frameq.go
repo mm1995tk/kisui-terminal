@@ -19,21 +19,14 @@ func (a *Core) OtherTab() *Tab { return a.Gd.shownTab(a.Panes.Other) }
 // FocusedFirst reports whether the focused pane is the first (left) one.
 func (ps *PaneSplit) FocusedFirst() bool { return ps.Pane == 0 }
 
-// Completing reports whether the completion popup is open and still applies:
-// it belongs to the tab shown and the cursor is on its word (completionApplies).
-func (a *Core) Completing() bool { return a.completionApplies() }
-
 // SignatureTab is the tab whose signature help is to be shown, or nil when
 // none is (a completion or a hover takes its place).
 func (a *Core) SignatureTab() *Tab {
-	if a.Sig.popup != nil && a.Comp == nil && a.Hover.Text == "" && a.sigVisible() {
-		return a.Sig.popup.tab
+	if a.LspUI.Comp == nil && !a.LspUI.Hover.Open() && a.sigVisible() {
+		return a.CurText()
 	}
 	return nil
 }
-
-// Overlay is the signature help as an Overlay.
-func (sh *SigHelp) Overlay() popup.Overlay { return sh.popup.Overlay() }
 
 // CardOpen reports whether a review thread is shown (it gives way to the
 // comment editor).
@@ -63,4 +56,4 @@ func (a *Core) ProposalsOpen() bool { return a.Proposals.Len() > 0 }
 
 // CompletionOverlay is the completion popup as an Overlay, showing at most
 // rows of its items.
-func (a *Core) CompletionOverlay(rows int) popup.Overlay { return a.Comp.Overlay(rows) }
+func (a *Core) CompletionOverlay(rows int) popup.Overlay { return a.LspUI.Comp.Overlay(rows) }

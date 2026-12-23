@@ -102,12 +102,8 @@ func (a *Core) PointerCard() bool { return a.Card != nil && a.Card.ByPointer }
 // word (ok: there is one). inBox says it is on the open hover popup. It
 // starts the dwell timer for the word, or leaves a popup that the pointer is
 // reading or whose word it is still on.
-func (hp *HoverPopup) PointerRests(pos buffer.Pos, word WordSpan, ok, inBox bool) []Effect {
-	seq, wait := hp.Rest(pos, word, ok, inBox)
-	if !wait {
-		return nil
-	}
-	return []Effect{StartTimer{After: hoverDelay, Fire: HoverDwell{Seq: seq}}}
+func (a *Core) PointerRests(pos buffer.Pos, word WordSpan, ok, inBox bool) []Effect {
+	return a.lspDid(a.LspUI.Hover.Rest(pos, word, ok, inBox))
 }
 
 // ClosePalette closes the palette.
@@ -119,18 +115,6 @@ func (a *Core) SearchScroll(d int) { a.Search.Move(d) }
 // SearchClick is a left press on the screen cell (x, y) with the project
 // search open: outside its box it closes.
 func (a *Core) SearchClick(x, y int) { a.Search.Click(x, y) }
-
-// HoverCellWord is the character under the cell the pointer last rested on
-// and the word it belongs to. ok is false when the pointer is not on text.
-func (a *Core) HoverCellWord() (buffer.Pos, WordSpan, bool) {
-	t := a.CurText()
-	pos, ok := a.Hover.PointerPos()
-	if t == nil || !ok || pos.Row < 0 || pos.Row >= len(t.Buf.Lines) || pos.Col < 0 || pos.Col >= len(t.Buf.Lines[pos.Row]) {
-		return buffer.Pos{Row: 0, Col: 0}, WordSpan{Row: 0, Start: 0, End: 0}, false
-	}
-	s, e := buffer.WordRange(t.Buf.Lines[pos.Row], pos.Col)
-	return pos, NewWordSpan(pos.Row, s, e), true
-}
 
 // SelectWordAtPointer is the second press of a double click in the editor,
 // right after the press put the cursor under the pointer: it selects the word

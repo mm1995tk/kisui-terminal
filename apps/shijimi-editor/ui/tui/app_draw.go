@@ -175,7 +175,7 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 	}
 
 	// popups anchored at the cursor
-	if t := a.core.CurText(); t != nil && !a.core.FullPreview(t) && (a.core.Completing() || a.core.Hover.Open()) {
+	if t := a.core.CurText(); t != nil && !a.core.FullPreview(t) && (a.core.Completing() || a.core.LspUI.Hover.Open()) {
 		cx, cy := a.popupAnchor(t, l)
 		var box []string
 		if a.core.Completing() {
@@ -189,7 +189,7 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 
 	if st := a.core.SignatureTab(); st != nil {
 		if cx, cy := a.cursorScreen(st, l); a.cursorShown(st, l, cx, cy) {
-			box := draw.Signature(a.core.Sig.Overlay(), max(10, a.w-l.rightX))
+			box := draw.Signature(a.core.LspUI.Sig.Overlay(), max(10, a.w-l.rightX))
 			x, y := draw.SignaturePos(l.editArea(), a.w, cx, cy, box)
 			rows = core.OverlayCells(rows, box, x, y)
 		}
@@ -253,7 +253,7 @@ func (a *App) hoverPos(l layout) (x, y int, ok bool) {
 	if t == nil || a.core.FullPreview(t) {
 		return 0, 0, false
 	}
-	if a.core.Hover.Zoomed() { // the zoomed popup stands in the middle of the editor
+	if a.core.LspUI.Hover.Zoomed() { // the zoomed popup stands in the middle of the editor
 		x, y = draw.Centered(l.editArea(), a.hoverBox(l))
 		return x, y, true
 	}
@@ -266,8 +266,8 @@ func (a *App) hoverPos(l layout) (x, y int, ok bool) {
 // capped to the larger free side of the cursor so it never overflows.
 func (a *App) hoverView(l layout) core.HoverView {
 	normalW := min(80, l.rightW-2)
-	if a.core.Hover.Zoomed() { // about two thirds of the editor whatever the text is, and never narrower than the popup was
-		return a.hview.get(a.core.Hover.Text, a.core.Hover.Diagnostics(), max(l.rightW*2/3, normalW, 20), max(l.editH*2/3, 8), true)
+	if a.core.LspUI.Hover.Zoomed() { // about two thirds of the editor whatever the text is, and never narrower than the popup was
+		return a.hview.get(a.core.LspUI.Hover.Text, a.core.LspUI.Hover.Diagnostics(), max(l.rightW*2/3, normalW, 20), max(l.editH*2/3, 8), true)
 	}
 	h := l.editH * 2 / 3
 	if t := a.core.CurText(); t != nil {
@@ -276,7 +276,7 @@ func (a *App) hoverView(l layout) core.HoverView {
 		above := cy - l.editY
 		h = min(h, max(below, above))
 	}
-	return a.hview.get(a.core.Hover.Text, a.core.Hover.Diagnostics(), normalW, max(h, 6), false)
+	return a.hview.get(a.core.LspUI.Hover.Text, a.core.LspUI.Hover.Diagnostics(), normalW, max(h, 6), false)
 }
 
 // hoverViewCache keeps the last laid-out hover popup. Laying out is slow for
@@ -305,10 +305,10 @@ func (c *hoverViewCache) get(text string, diags []core.HoverDiag, boxW, boxH int
 // character it describes: the pointer's for a hover it triggered, the cursor's
 // otherwise. Drawing it as cells is draw.Hover's work.
 func (a *App) hoverOverlay(l layout) core.HoverOverlay {
-	ov := a.hoverView(l).Overlay(a.core.Hover.Scroll, a.core.Hover.Focus(), a.core.Hover.Copied())
+	ov := a.hoverView(l).Overlay(a.core.LspUI.Hover.Scroll, a.core.LspUI.Hover.Focus(), a.core.LspUI.Hover.Copied())
 	if t := a.core.CurText(); t != nil {
 		ov.Pane = t.Path()
-		at := a.core.PopupAnchorPos(t)
+		at := a.core.LspUI.Anchor(t.Buf)
 		ov.At = &at
 	}
 	return ov
@@ -326,7 +326,7 @@ func (a *App) hoverBox(l layout) []string {
 // images sent to the terminal. It runs before renderFrame, which only reads
 // the state.
 func (a *App) fit() {
-	if !a.core.Hover.Open() && !a.hsel.dragging {
+	if !a.core.LspUI.Hover.Open() && !a.hsel.dragging {
 		a.hsel = hoverSel{
 			text:     "",
 			dragging: false,
@@ -346,14 +346,14 @@ func (a *App) fit() {
 		return
 	}
 	l := a.layout()
-	if a.core.Hover.Open() {
+	if a.core.LspUI.Hover.Open() {
 		v := a.hoverView(l)
-		if a.core.Hover.TakeFollow() { // Tab moved to a section: bring its heading into view
-			if r := v.SectionRow(a.core.Hover.Focus()); r < a.core.Hover.Scroll || r >= a.core.Hover.Scroll+v.Height {
-				a.core.Hover.SetTop(r)
+		if a.core.LspUI.Hover.TakeFollow() { // Tab moved to a section: bring its heading into view
+			if r := v.SectionRow(a.core.LspUI.Hover.Focus()); r < a.core.LspUI.Hover.Scroll || r >= a.core.LspUI.Hover.Scroll+v.Height {
+				a.core.LspUI.Hover.SetTop(r)
 			}
 		}
-		a.core.Hover.SetTop(core.Clamp(a.core.Hover.Scroll, 0, v.MaxScroll())) // ScrollHover does not know the popup's size
+		a.core.LspUI.Hover.SetTop(core.Clamp(a.core.LspUI.Hover.Scroll, 0, v.MaxScroll())) // ScrollHover does not know the popup's size
 	}
 	// The panes: a tab's diff view and Markdown preview are made here, and
 	// the scroll of a pane that is not being edited follows its cursor in the
@@ -428,7 +428,7 @@ func (a *App) fitPaneImages(l layout) {
 // popupAnchor is the cell a popup hangs from: the pointer for a hover it
 // triggered, the cursor otherwise.
 func (a *App) popupAnchor(t *core.Tab, l layout) (x, y int) {
-	return a.posScreen(t, l, a.core.PopupAnchorPos(t))
+	return a.posScreen(t, l, a.core.LspUI.Anchor(t.Buf))
 }
 
 // renderPane draws one pane: title row, the find bar row when open (only the

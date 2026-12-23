@@ -2,22 +2,9 @@ package core
 
 import (
 	"context"
-	"time"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/lspdata"
 )
-
-// hoverDelay is how long the pointer must rest on a word before its hover shows.
-const hoverDelay = 500 * time.Millisecond
-
-// MouseHover says which pointer position a hover reply belongs to.
-type MouseHover struct {
-	Tab  *Tab
-	Seq  int
-	pos  buffer.Pos
-	word WordSpan
-}
 
 // MouseHover reports whether resting the pointer on a word shows its hover.
 func (a *Core) MouseHover() bool { return a.Cfg.Editor.MouseHover }
@@ -31,10 +18,10 @@ func (a *Core) HoverBlocked() bool {
 
 // HoverDwell asks the language server about the word under a resting pointer.
 func (a *Core) HoverDwell(msg HoverDwell) []Effect {
-	if msg.Seq != a.Hover.Seq || a.Focus != FocusEditor || a.HoverBlocked() {
+	if a.Focus != FocusEditor || a.HoverBlocked() {
 		return nil
 	}
-	pos, word, ok := a.HoverCellWord()
+	asked, ok := a.LspUI.Hover.Dwelt(msg.Seq, a.shownBuf())
 	if !ok {
 		return nil
 	}
@@ -47,24 +34,12 @@ func (a *Core) HoverDwell(msg HoverDwell) []Effect {
 		return nil // no server yet: stay silent, the pointer did not ask for an error
 	}
 	a.SyncLSP()
-	path, lp := t.Buf.Path, lspdata.PosOf(t.Buf, pos)
-	mouseHover := MouseHover{Tab: t, Seq: msg.Seq, pos: pos, word: word}
-	origin := &mouseHover
+	path, lp := t.Buf.Path, lspdata.PosOf(t.Buf, asked.Pos())
 	return []Effect{RunLSP{Run: func(ctx context.Context) Event {
 		text, err := c.Hover(ctx, path, lp)
 		if err != nil {
 			return nil
 		}
-		return HoverMsg{Text: text, Mouse: origin}
+		return HoverMsg{Text: text, Mouse: &asked}
 	}}}
-}
-
-// PopupAnchorPos is the place in the file a popup hangs from.
-func (a *Core) PopupAnchorPos(t *Tab) buffer.Pos {
-	if a.Comp == nil && a.Hover.At != nil {
-		// The file may have shrunk (a reload) since the pointer opened it.
-		row := Clamp(a.Hover.At.Row, 0, len(t.Buf.Lines)-1)
-		return buffer.Pos{Row: row, Col: Clamp(a.Hover.At.Col, 0, len(t.Buf.Lines[row]))}
-	}
-	return t.Buf.Cur
 }

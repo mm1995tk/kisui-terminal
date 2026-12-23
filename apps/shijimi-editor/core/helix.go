@@ -325,7 +325,7 @@ func (a *Core) insertKey(msg keys.Key) []Effect {
 	switch msg.String() {
 	case "esc":
 		a.Helix.Mode = ModeNormal
-		a.Comp = nil
+		a.LspUI.Comp = nil
 		b.ForEachCursor(b.ClearSelection)
 		return nil
 	case "ctrl+x", "ctrl+space":

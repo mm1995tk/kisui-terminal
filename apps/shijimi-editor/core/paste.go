@@ -53,7 +53,7 @@ func (a *Core) HandlePaste(in keys.Paste) []Effect {
 	}
 	s := strings.ReplaceAll(in.Content, "\r\n", "\n")
 	s = strings.ReplaceAll(s, "\r", "\n")
-	a.Comp = nil
+	a.LspUI.Comp = nil
 	a.Follow = true
 	t.Buf.ForEachCursor(func() { t.Buf.InsertBlock(s) })
 	return nil

@@ -22,7 +22,7 @@ func TestCompletionOverlay(t *testing.T) {
 		}
 	}
 	tb := core.NewTab(core.NewBuffer())
-	completionPopup := core.CompletionPopup{Tab: tb, All: items, Items: items, Sel: 12}
+	completionPopup := core.CompletionPopup{Buf: tb.Buf, All: items, Items: items, Sel: 12}
 	c := &completionPopup
 	ov := c.Overlay(20)
 	if ov.Kind != core.OverlayCompletion || ov.At == nil || len(ov.Items) != 10 || ov.Active != 9 || i18n.Text(ov.Items[ov.Active].Label) != "m" || i18n.Text(ov.Items[0].Kind) != "func" {

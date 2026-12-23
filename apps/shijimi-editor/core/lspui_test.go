@@ -5,7 +5,74 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/lspdata"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/lspui"
 )
+
+// answered is a core with text in insert mode, the cursor at its end, and the
+// completion list of its last word open with one candidate.
+func answered(t *testing.T, text, insert string, format int) *Core {
+	t.Helper()
+	a := newCoreWithText(t, "")
+	a.Focus = FocusEditor
+	a.Helix.Mode = ModeInsert
+	b := a.CurText().Buf
+	b.Insert(text)
+	a.HandleEvent(CompletionMsg{Buf: b, Start: lspui.WordStart(b), Items: []lspdata.CompletionItem{{
+		Label:            insert,
+		Detail:           "",
+		Kind:             0,
+		InsertText:       insert,
+		FilterText:       "",
+		SortText:         "",
+		TextEdit:         nil,
+		InsertTextFormat: format,
+	}}})
+	if !a.Completing() {
+		t.Fatal("no completion list")
+	}
+	return a
+}
+
+func TestAcceptedCompletionGoesIntoTheFile(t *testing.T) {
+	a := answered(t, "x = fo", "foo", 0)
+	pressKeys(a, "enter")
+	if got := a.CurText().Buf.Text(); got != "x = foo" || a.LspUI.Comp != nil || !a.Follow {
+		t.Errorf("text = %q, list %+v, follow %v", got, a.LspUI.Comp, a.Follow)
+	}
+
+	a = answered(t, "fo", "foo(${1:a})", 2)
+	pressKeys(a, "enter")
+	if got := a.CurText().Buf.Text(); got != "foo(a)" || a.snip == nil {
+		t.Errorf("snippet: text = %q, session %v", got, a.snip)
+	}
+}
+
+func TestRepliesWithNothingToShowAreSaid(t *testing.T) {
+	a := newCoreWithText(t, "x\n")
+	a.HandleEvent(HoverMsg{Text: "", Mouse: nil})
+	if a.Status.Msg.Key != "app.nohover" || a.Status.Err {
+		t.Errorf("hover: %+v", a.Status)
+	}
+	a.HandleEvent(signatureMsg{Asked: a.LspUI.Sig.Ask(a.CurText().Buf, true), Help: nil})
+	if a.Status.Msg.Key != "sig.none" || a.Status.Err {
+		t.Errorf("signature: %+v", a.Status)
+	}
+}
+
+func TestPointerOnAWordWaitsBeforeItsHover(t *testing.T) {
+	a := newCoreWithText(t, "word\n")
+	effs := a.PointerRests(buffer.Pos{Row: 0, Col: 1}, NewWordSpan(0, 0, 4), true, false)
+	if len(effs) != 1 {
+		t.Fatalf("effects = %#v", effs)
+	}
+	timer, ok := effs[0].(StartTimer)
+	if !ok {
+		t.Fatalf("effects = %#v", effs)
+	}
+	if d, ok := timer.Fire.(HoverDwell); !ok || d.Seq != a.LspUI.Hover.Seq {
+		t.Errorf("the timer fires %#v", timer.Fire)
+	}
+}
 
 func TestOnLocation(t *testing.T) {
 	loc := lspdata.Location{URI: lspdata.URI("/a.go"), Range: lspdata.Range{

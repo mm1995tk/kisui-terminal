@@ -191,12 +191,12 @@ func TestResizeWithCompletionOpen(t *testing.T) {
 	a := resizeApp(t)
 	a.areas.showTerm = true
 	completionPopup := core.CompletionPopup{
-		Tab:   nil,
+		Buf:   nil,
 		All:   nil,
 		Items: nil,
 		Sel:   0,
 	}
-	a.core.Comp = &completionPopup
+	a.core.LspUI.Comp = &completionPopup
 	panel := a.layout().panelH
 	a.StartResize()
 	a.core.HandleKey(core.Key{

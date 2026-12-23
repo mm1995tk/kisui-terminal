@@ -82,10 +82,8 @@ type Core struct {
 	Cmd  CmdLine // the bottom command line ("/" search, "#" go to line, "s" select; commands.go)
 	Find FindBar // the find bar (Ctrl+F in insert mode)
 
-	Comp    *CompletionPopup
-	Sig     SigHelp // the signature help popup (signature.go)
+	LspUI   lspui.State // what is shown of the language servers: the hover, the completion list and the signature help (lspui.go)
 	snip    *snippetSession
-	Hover   HoverPopup // the hover popup of the language server (hoversec.go, lspui)
 	Ctx     *CtxPreview
 	Agent   agent.State // what agents show: the lines pointed at, the tour and the marks (agent.go)
 	copied  titleCopied // the copy icon of the title row showing a copy (titlecopy.go)
@@ -300,10 +298,8 @@ func build(sh *Shared, p Port, root string, single bool) (*Core, error) {
 			searchBackward: false,
 			dot:            dotRepeat{last: nil, rec: nil, replaying: false},
 		},
-		Comp:  nil,
-		Sig:   SigHelp{popup: nil, seq: 0},
+		LspUI: lspui.NewState(),
 		snip:  nil,
-		Hover: HoverPopup{HoverPopup: lspui.NewHoverPopup()},
 		Ctx:   nil,
 		Agent: agent.State{
 			Point: agent.Pointing{},
@@ -689,7 +685,7 @@ func (a *Core) CloseTab(force bool) []Effect {
 	case a.Active >= len(a.Tabs):
 		a.Active = len(a.Tabs) - 1
 	}
-	a.Comp = nil
+	a.LspUI.Comp = nil
 	a.Helix.Mode = ModeNormal
 	if a.single {
 		return a.Quit()
@@ -725,7 +721,7 @@ func (a *Core) CloseTabs(keep *Tab, force bool) []Effect {
 	a.Active = max(a.tabIndex(keep), 0)
 	a.seenTab = a.curTab()
 	a.closing.tab = false
-	a.Comp = nil
+	a.LspUI.Comp = nil
 	a.Helix.Mode = ModeNormal
 	if len(a.Tabs) == 0 && a.Focus == FocusEditor {
 		a.Focus = FocusExplorer
@@ -1008,7 +1004,7 @@ func (a *Core) handleInput(in keys.Event) []Effect {
 			a.stopHoldScroll() // another key ends the scroll
 		}
 		a.lineFlipOtherKey(msg)
-		a.Hover.StaleMouse() // a pending mouse hover is stale once the user types
+		a.LspUI.Hover.StaleMouse() // a pending mouse hover is stale once the user types
 		// Fast typing can deliver several runes in one message; Helix-style
 		// commands need them one at a time.
 		if utf8.RuneCountInString(msg.Text) > 1 {
@@ -1027,7 +1023,7 @@ func (a *Core) handleInput(in keys.Event) []Effect {
 		}
 		return a.HandleKey(msg)
 	case keys.Paste:
-		a.Hover.StaleMouse()
+		a.LspUI.Hover.StaleMouse()
 		return a.HandlePaste(msg)
 	}
 	return nil
@@ -1079,13 +1075,13 @@ func (a *Core) HandleKey(in keys.Key) []Effect {
 		}
 	}()
 	a.Status.Msg = msg.Msg{Key: "", Args: nil}
-	if a.Sig.popup != nil && (key == "esc" || !a.sigVisible()) {
-		a.Sig.close()
+	if a.LspUI.Sig.Open() && (key == "esc" || !a.sigVisible()) {
+		a.LspUI.Sig.Close()
 	}
-	if a.Hover.At != nil {
+	if a.LspUI.Hover.At != nil {
 		// A popup the pointer opened never takes keys: it closes whatever has the
 		// focus, and the key goes on to it.
-		a.Hover.Text, a.Hover.At = "", nil
+		a.LspUI.Hover.Close()
 	}
 	if a.Card != nil && a.Card.ByPointer {
 		a.Card = nil // the same for a comment card the pointer opened
@@ -1162,27 +1158,27 @@ func (a *Core) HandleKey(in keys.Key) []Effect {
 			return nil
 		}
 	}
-	if a.Hover.Text != "" {
+	if a.LspUI.Hover.Text != "" {
 		if d := hoverScrollKey(key); d != 0 {
-			a.Hover.ScrollBy(d)
+			a.LspUI.Hover.ScrollBy(d)
 			return nil
 		}
 		switch key {
 		case "y":
 			return a.CopyHover()
 		case "tab":
-			a.Hover.NextSection()
+			a.LspUI.Hover.NextSection()
 			return nil
 		case "z":
-			a.Hover.ToggleZoom()
+			a.LspUI.Hover.ToggleZoom()
 			return nil
 		}
-		a.Hover.Text = ""
+		a.LspUI.Hover.Text = ""
 		if key == "esc" {
 			return nil
 		}
 	}
-	if a.Comp != nil {
+	if a.LspUI.Comp != nil {
 		if cmd, handled := a.handleCompletionKey(in); handled {
 			return cmd
 		}
@@ -1283,26 +1279,24 @@ func (a *Core) dispatchEditorKey(in keys.Key) []Effect {
 }
 
 func (a *Core) handleCompletionKey(msg keys.Key) ([]Effect, bool) {
-	if !a.completionApplies() {
+	if !a.Completing() {
 		// Something other than typing moved the cursor (shj point, the IDE
 		// connection's openFile, ...): the popup would replace from where it was
 		// opened to the cursor. It goes, and the key goes on.
-		a.Comp = nil
+		a.LspUI.Comp = nil
 		return nil, false
 	}
-	c := a.Comp
 	switch msg.String() {
 	case "up", "ctrl+k", "shift+tab":
-		c.Sel = (c.Sel - 1 + len(c.Items)) % len(c.Items)
+		a.LspUI.Comp.Move(-1)
 		return nil, true
 	case "down", "ctrl+j":
-		c.Sel = (c.Sel + 1) % len(c.Items)
+		a.LspUI.Comp.Move(1)
 		return nil, true
 	case "tab", "enter":
-		a.acceptCompletion()
-		return nil, true
+		return a.lspDid(a.LspUI.AcceptCompletion()), true
 	case "esc":
-		a.Comp = nil
+		a.LspUI.Comp = nil
 		return nil, false
 	}
 	return nil, false
@@ -1434,7 +1428,7 @@ func (a *Core) findInputUpdate(msg keys.Event) []Effect {
 func (a *Core) handleEditorKey(msg keys.Key) []Effect {
 	t := a.CurText()
 	if t != nil && t.Buf.HasExtra() && multiEditable(msg) {
-		a.Comp = nil
+		a.LspUI.Comp = nil
 		t.Buf.ForEachCursor(func() { a.editorKey(t, msg) })
 		a.Follow = true
 		return nil
@@ -1469,7 +1463,7 @@ func (a *Core) editorKey(t *Tab, in keys.Key) []Effect {
 	case "esc":
 		b.ClearSelection()
 		b.ClearExtra()
-		a.Comp = nil
+		a.LspUI.Comp = nil
 	case "alt+left":
 		return a.jumpMove(-1)
 	case "alt+right":
@@ -1538,7 +1532,7 @@ func (a *Core) editorKey(t *Tab, in keys.Key) []Effect {
 		b.Outdent()
 	case "backspace", "ctrl+h":
 		b.Backspace()
-		return a.refreshCompletion()
+		a.LspUI.CompletionErased()
 	case "delete":
 		b.Delete()
 	case "ctrl+z":
@@ -1579,7 +1573,7 @@ func (a *Core) editorKey(t *Tab, in keys.Key) []Effect {
 		return a.rename()
 	case "space":
 		b.Insert(" ")
-		a.Comp = nil
+		a.LspUI.Comp = nil
 	default:
 		if s := Typed(in); s != "" {
 			if rs := []rune(s); len(rs) == 1 {
@@ -1602,15 +1596,8 @@ func (a *Core) afterTyping(t *Tab, typed []rune) []Effect {
 }
 
 func (a *Core) completionTyped(t *Tab, r rune) []Effect {
-	if a.Comp != nil {
-		if isIdent(r) {
-			a.Comp.filter()
-			if len(a.Comp.Items) == 0 {
-				a.Comp = nil
-			}
-			return nil
-		}
-		a.Comp = nil
+	if a.LspUI.CompletionTyped(r) {
+		return nil
 	}
 	// Typing must not report a missing or starting server; only an explicit
 	// request does.
@@ -1623,26 +1610,8 @@ func (a *Core) completionTyped(t *Tab, r rune) []Effect {
 			return a.completion()
 		}
 	}
-	if isIdent(r) {
-		ws := wordStart(t.Buf)
-		if t.Buf.Cur.Col-ws.Col == 2 {
-			return a.completion()
-		}
-	}
-	return nil
-}
-
-func (a *Core) refreshCompletion() []Effect {
-	if a.Comp == nil {
-		return nil
-	}
-	if lspui.LeftCompletionWord(a.Comp.Tab.Buf, a.Comp.start) {
-		a.Comp = nil
-		return nil
-	}
-	a.Comp.filter()
-	if len(a.Comp.Items) == 0 {
-		a.Comp = nil
+	if lspui.WordBegun(t.Buf, r) {
+		return a.completion()
 	}
 	return nil
 }

@@ -1,24 +1,28 @@
 package core
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/lspui"
+)
 
 func TestHoverDiagnosticsOnly(t *testing.T) {
 	a := newCoreWithText(t, "x\n")
-	a.Hover.Show("", []HoverDiag{{
+	a.LspUI.Hover.Show("", []HoverDiag{{
 		Severity: 1,
 		Message:  "boom",
 		Label:    "",
 		Href:     "",
 	}})
-	if a.Hover.Text == "" {
+	if a.LspUI.Hover.Text == "" {
 		t.Fatal("a hover with only a diagnostic did not open")
 	}
-	if kinds := HoverKinds(a.Hover.Text, a.Hover.Diagnostics()); len(kinds) != 1 || kinds[0] != HoverDiagnostic {
+	if kinds := lspui.HoverKinds(a.LspUI.Hover.Text, a.LspUI.Hover.Diagnostics()); len(kinds) != 1 || kinds[0] != lspui.HoverDiagnostic {
 		t.Fatalf("kinds = %v", kinds)
 	}
 	eff := a.CopyHover()
-	if len(eff) != 1 || a.Hover.Copied() != 0 {
-		t.Fatalf("copy: %v, copied %d", eff, a.Hover.Copied())
+	if len(eff) != 1 || a.LspUI.Hover.Copied() != 0 {
+		t.Fatalf("copy: %v, copied %d", eff, a.LspUI.Hover.Copied())
 	}
 	if got := a.Clipboard; got != "boom" {
 		t.Fatalf("clipboard = %q", got)
@@ -31,8 +35,8 @@ func TestHoverDiagnosticsOnly(t *testing.T) {
 	if !ok {
 		t.Fatalf("copy timer fires %T", timer.Fire)
 	}
-	a.Hover.copiedFaded(fade)
-	if a.Hover.Copied() != -1 {
+	a.HandleEvent(fade)
+	if a.LspUI.Hover.Copied() != -1 {
 		t.Fatal("copy icon did not go back")
 	}
 }

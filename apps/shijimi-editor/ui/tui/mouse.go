@@ -112,19 +112,19 @@ func (a *App) HandleMouse(msg mouse.Event) []core.Effect {
 		// not the horizontal wheel
 	}
 	// A popup the pointer opened only owns the wheel while the pointer is on it.
-	if wheel != 0 && a.core.Hover.Open() && (!a.core.Hover.ByPointer() || a.inHoverBox(l, core.ScreenPt{X: x, Y: y})) {
+	if wheel != 0 && a.core.LspUI.Hover.Open() && (!a.core.LspUI.Hover.ByPointer() || a.inHoverBox(l, core.ScreenPt{X: x, Y: y})) {
 		if msg.Action == mouse.Press {
-			a.core.Hover.ScrollBy(wheel)
+			a.core.LspUI.Hover.ScrollBy(wheel)
 		}
 		return nil
 	}
-	if a.core.Hover.Open() && msg.Button == mouse.Left {
+	if a.core.LspUI.Hover.Open() && msg.Button == mouse.Left {
 		// A heading takes the press: its copy icon copies the section, the
 		// rest of it makes the section the current one. The matching release
 		// must not close the hover.
 		if bx, by, ok := a.hoverPos(l); ok && !a.hsel.dragging {
 			v := a.hoverView(l)
-			if sec, ok := v.HeadAt(y-by, a.core.Hover.Scroll); ok && x-bx >= 0 && x-bx < v.Width+4 {
+			if sec, ok := v.HeadAt(y-by, a.core.LspUI.Hover.Scroll); ok && x-bx >= 0 && x-bx < v.Width+4 {
 				if msg.Action != mouse.Press {
 					return nil
 				}
@@ -132,7 +132,7 @@ func (a *App) HandleMouse(msg mouse.Event) []core.Effect {
 				if c := x - bx - 2; c >= v.Width-draw.HoverIconWidth(a.core.Cfg.Editor.FileIcons) && c < v.Width {
 					return a.core.CopyHoverSection(sec)
 				}
-				a.core.Hover.FocusSection(sec)
+				a.core.LspUI.Hover.FocusSection(sec)
 				return nil
 			}
 		}
@@ -161,7 +161,7 @@ func (a *App) HandleMouse(msg mouse.Event) []core.Effect {
 		}
 	}
 	// Past the branches that keep the popup open: the pointer's hover is over.
-	a.core.Hover.PointerMoved()
+	a.core.LspUI.Hover.PointerMoved()
 	if msg.Action == mouse.Press && hwheel == 0 && wheel != 0 && shiftSideways {
 		hwheel = wheel / 3 * core.HscrollWheel
 	}
@@ -363,7 +363,7 @@ func (a *App) passiveMotion(l layout, msg mouse.Event) []core.Effect {
 		// resting on a comment marker shows its thread
 		if !a.core.CardOnThread(th) {
 			a.core.ShowCard(th, a.core.CurText().Buf.Path, x, y, true)
-			a.core.Hover.Close()
+			a.core.LspUI.Hover.Close()
 		}
 		return nil
 	}
@@ -378,17 +378,17 @@ func (a *App) passiveMotion(l layout, msg mouse.Event) []core.Effect {
 	}
 	if !a.core.FocusIs(core.FocusEditor) {
 		// The keys belong to another pane; a popup must not open over them.
-		if a.core.Hover.ByPointer() {
-			a.core.Hover.Close()
+		if a.core.LspUI.Hover.ByPointer() {
+			a.core.LspUI.Hover.Close()
 		}
 		return nil
 	}
 	pt := core.ScreenPt{X: x, Y: y}
-	if a.core.Hover.RestedOn(pt) {
+	if a.core.LspUI.Hover.RestedOn(pt) {
 		return nil
 	}
 	pos, word, ok := a.mouseWord(l, pt)
-	return a.core.Hover.PointerRests(pos, word, ok, a.core.Hover.Open() && a.inHoverBox(l, pt))
+	return a.core.PointerRests(pos, word, ok, a.core.LspUI.Hover.Open() && a.inHoverBox(l, pt))
 }
 
 // mouseBufPos maps a screen cell to the buffer position of the character under
@@ -494,7 +494,7 @@ func (a *App) hoverSelect(l layout, msg mouse.Event, x, y int) (handled bool) {
 			a.hsel.dragging = false // the release was lost
 			return false
 		}
-		if !a.core.Hover.Open() || !a.hoverSelLive() {
+		if !a.core.LspUI.Hover.Open() || !a.hoverSelLive() {
 			a.hsel = hoverSel{
 				text:     "",
 				dragging: false,
@@ -516,7 +516,7 @@ func (a *App) hoverSelect(l layout, msg mouse.Event, x, y int) (handled bool) {
 			return true
 		}
 		v := a.hoverView(l)
-		a.hsel.b = v.PointAt(x-bx, y-by, a.core.Hover.Scroll)
+		a.hsel.b = v.PointAt(x-bx, y-by, a.core.LspUI.Hover.Scroll)
 		a.hsel.on = a.hsel.a != a.hsel.b
 		if msg.Action == mouse.Release {
 			a.hsel.dragging = false
@@ -524,20 +524,20 @@ func (a *App) hoverSelect(l layout, msg mouse.Event, x, y int) (handled bool) {
 				a.core.CopyText(s)
 				a.core.Status.Info("app.hoverselcopied", utf8.RuneCountInString(s))
 				a.SelectionCopied()
-			} else if url := v.LinkAt(x-bx, y-by, a.core.Hover.Scroll); !a.hsel.on && url != "" { // a click on a link opens it
+			} else if url := v.LinkAt(x-bx, y-by, a.core.LspUI.Hover.Scroll); !a.hsel.on && url != "" { // a click on a link opens it
 				a.core.OpenHoverLink(url)
 			}
 		}
 		return true
 	}
-	if msg.Action == mouse.Press && msg.Button == mouse.Left && a.core.Hover.Open() && a.inHoverBox(l, core.ScreenPt{X: x, Y: y}) {
+	if msg.Action == mouse.Press && msg.Button == mouse.Left && a.core.LspUI.Hover.Open() && a.inHoverBox(l, core.ScreenPt{X: x, Y: y}) {
 		bx, by, ok := a.hoverPos(l)
 		if !ok {
 			return false
 		}
-		p := a.hoverView(l).PointAt(x-bx, y-by, a.core.Hover.Scroll)
+		p := a.hoverView(l).PointAt(x-bx, y-by, a.core.LspUI.Hover.Scroll)
 		a.hsel = hoverSel{
-			text:     a.core.Hover.Text,
+			text:     a.core.LspUI.Hover.Text,
 			dragging: true,
 			a:        p,
 			b:        p,

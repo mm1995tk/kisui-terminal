@@ -35,7 +35,7 @@ func (a *Core) RootDir() string { return a.Root }
 func (sm *StatusMsg) Clear() { sm.Msg = msg.Msg{Key: "", Args: nil} }
 
 // CloseCompletion closes the completion popup.
-func (a *Core) CloseCompletion() { a.Comp = nil }
+func (a *Core) CloseCompletion() { a.LspUI.Comp = nil }
 
 // CmdlineCaretCols is how far into the command line (its prefix and the text
 // before the cursor) the cursor is, in cells.

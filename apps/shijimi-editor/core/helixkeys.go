@@ -131,7 +131,7 @@ func init() {
 	}, "v")
 	def("normal_mode", true, func(a *Core, c *helixCtx) []Effect {
 		a.Helix.Mode = ModeNormal
-		a.Comp = nil
+		a.LspUI.Comp = nil
 		c.b.ClearSelection()
 		return nil
 	}, "esc")

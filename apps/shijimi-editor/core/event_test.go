@@ -3,7 +3,6 @@ package core
 import (
 	"testing"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/lspdata"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/lsp"
 )
@@ -61,27 +60,15 @@ func TestLSPServerEventAsksForTheNext(t *testing.T) {
 // A signature reply that is not for the latest request is dropped.
 func TestStaleSignatureReplyIsDropped(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
-	a.Sig.seq = 5
-	signatureHelp := lspdata.SignatureHelp{Label: "f()", ParamStart: 0, ParamEnd: 0}
-	a.HandleEvent(signatureMsg{
-		tab:    a.CurText(),
-		seq:    4,
-		manual: true,
-		help:   &signatureHelp,
-		pos:    buffer.Pos{Row: 0, Col: 0},
-	})
-	if a.Sig.popup != nil {
+	help := lspdata.SignatureHelp{Label: "f()", ParamStart: 0, ParamEnd: 0}
+	b := a.CurText().Buf
+	older, latest := a.LspUI.Sig.Ask(b, true), a.LspUI.Sig.Ask(b, true)
+	a.HandleEvent(signatureMsg{Asked: older, Help: &help})
+	if a.SignatureTab() != nil {
 		t.Fatal("stale reply opened the popup")
 	}
-	signatureHelp2 := lspdata.SignatureHelp{Label: "f()", ParamStart: 0, ParamEnd: 0}
-	a.HandleEvent(signatureMsg{
-		tab:    a.CurText(),
-		seq:    5,
-		manual: true,
-		help:   &signatureHelp2,
-		pos:    buffer.Pos{Row: 0, Col: 0},
-	})
-	if a.Sig.popup == nil {
+	a.HandleEvent(signatureMsg{Asked: latest, Help: &help})
+	if a.SignatureTab() != a.CurText() {
 		t.Fatal("current reply was dropped")
 	}
 }

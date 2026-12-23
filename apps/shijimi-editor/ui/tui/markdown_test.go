@@ -242,8 +242,8 @@ func TestFullPreviewBlocksEditing(t *testing.T) {
 	}
 
 	a.Update(core.HoverMsg{Text: "doc", Mouse: nil})
-	if a.core.Hover.Text != "" {
-		t.Fatalf("hover shown in full preview: %q", a.core.Hover.Text)
+	if a.core.LspUI.Hover.Text != "" {
+		t.Fatalf("hover shown in full preview: %q", a.core.LspUI.Hover.Text)
 	}
 }
 

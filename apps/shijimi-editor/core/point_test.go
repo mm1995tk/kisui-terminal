@@ -254,18 +254,27 @@ func TestPointDropsTheCompletionOfTheOldCursor(t *testing.T) {
 	resized(a, 100, 30)
 	tb := a.CurText()
 	a.Helix.Mode = ModeInsert
-	completionPopup := CompletionPopup{
-		Tab:   tb,
-		start: buffer.Pos{Row: 0, Col: 0},
-		All:   nil,
-		Items: nil,
-		Sel:   0,
+	a.HandleEvent(CompletionMsg{
+		Buf:   tb.Buf,
+		Start: buffer.Pos{Row: 0, Col: 0},
+		Items: []lspdata.CompletionItem{{
+			Label:            "line",
+			Detail:           "",
+			Kind:             0,
+			InsertText:       "",
+			FilterText:       "",
+			SortText:         "",
+			TextEdit:         nil,
+			InsertTextFormat: 0,
+		}},
+	})
+	if !a.Completing() {
+		t.Fatal("no completion popup")
 	}
-	a.Comp = &completionPopup
 	if r, _ := pointCall(a, f, "15", "x"); !r.OK {
 		t.Fatalf("point: %+v", r)
 	}
-	if a.Comp != nil {
+	if a.LspUI.Comp != nil {
 		t.Error("the completion of the old cursor is still open")
 	}
 }
@@ -324,7 +333,7 @@ func TestPointDropsACompletionReplyForTheOldCursor(t *testing.T) {
 		t.Fatalf("point: %+v", r)
 	}
 	a.Update(CompletionMsg{
-		Tab:   tb,
+		Buf:   tb.Buf,
 		Start: old,
 		Items: []lspdata.CompletionItem{{
 			Label:            "line",
@@ -336,9 +345,8 @@ func TestPointDropsACompletionReplyForTheOldCursor(t *testing.T) {
 			TextEdit:         nil,
 			InsertTextFormat: 0,
 		}},
-		version: 0,
 	})
-	if a.Comp != nil {
+	if a.LspUI.Comp != nil {
 		t.Error("a reply for the old cursor opened the completion")
 	}
 }
@@ -397,18 +405,13 @@ func TestPointDropsAPendingMouseHover(t *testing.T) {
 	a, _ := newTestCore(t, dir, f, 100, 30)
 	resized(a, 100, 30)
 	a.Focus = FocusEditor
-	mouseHover := MouseHover{
-		Tab:  a.Cur(),
-		Seq:  a.Hover.Seq,
-		pos:  buffer.Pos{Row: 0, Col: 0},
-		word: WordSpan{Row: 0, Start: 0, End: 0},
-	}
+	mouseHover := MouseHover{Buf: a.CurText().Buf, Seq: a.LspUI.Hover.Seq}
 	pending := &mouseHover // asked before the pointing
 	if r, _ := pointCall(a, f, "15", "x"); !r.OK {
 		t.Fatalf("point: %+v", r)
 	}
 	a.Update(HoverMsg{Text: "old docs", Mouse: pending})
-	if a.Hover.Open() {
+	if a.LspUI.Hover.Open() {
 		t.Error("the hover asked for before the pointing came over it")
 	}
 }

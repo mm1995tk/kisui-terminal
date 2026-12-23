@@ -75,7 +75,7 @@ func (a *Core) SplitOpen() []Effect {
 	a.seenTab = a.curTab()
 	a.Follow = true
 	a.Helix.Mode = ModeNormal
-	a.Comp = nil
+	a.LspUI.Comp = nil
 	if prev == nil {
 		return a.Pal.Show(a.Root, "")
 	}
@@ -120,7 +120,7 @@ func (a *Core) swapPanes() {
 	a.seenTab = a.curTab()
 	a.Follow = true
 	a.Helix.Mode = ModeNormal
-	a.Comp = nil
+	a.LspUI.Comp = nil
 }
 
 // closeSplit goes back to one pane. keepFocused picks which file stays in it;
@@ -150,7 +150,7 @@ func (a *Core) showInPane(i int) {
 	a.Active = i
 	a.Follow = true
 	a.Helix.Mode = ModeNormal
-	a.Comp = nil
+	a.LspUI.Comp = nil
 }
 
 // NormalizeSplit keeps the panes consistent after an event: a closed file

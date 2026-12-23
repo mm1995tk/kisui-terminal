@@ -1,6 +1,16 @@
 package lspui
 
-import "github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+import (
+	"strings"
+	"time"
+
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/lspdata"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
+)
+
+// hoverDelay is how long the pointer must rest on a word before its hover shows.
+const hoverDelay = 500 * time.Millisecond
 
 // ScreenPt is a screen cell.
 type ScreenPt struct{ X, Y int }
@@ -26,8 +36,8 @@ type HoverPopup struct {
 	Seq    int // bumped on every input; stale dwell timers and replies are dropped
 }
 
-// NewHoverPopup is a closed popup that the pointer has not rested on.
-func NewHoverPopup() HoverPopup {
+// newHoverPopup is a closed popup that the pointer has not rested on.
+func newHoverPopup() HoverPopup {
 	return HoverPopup{
 		Text:   "",
 		Scroll: 0,
@@ -150,19 +160,26 @@ func (hp *HoverPopup) FocusSection(i int) {
 	hp.sec.pref, hp.sec.prefSet = kinds[i], true
 }
 
-// MarkCopied shows on the copy icon of section i that it was copied, and
-// returns the number of this copy: the timer that puts the icon back passes
-// it to CopiedFaded.
-func (hp *HoverPopup) MarkCopied(i int) int {
+// Copy copies section i (y copies the current one, the copy icon of a heading
+// its section): the diagnostic's message, the signature's code or the doc's
+// text. The icon of the section shows the copy until CopiedFaded.
+func (hp *HoverPopup) Copy(i int) []Outcome {
+	text := HoverSectionText(hp.Text, hp.sec.diags, i)
+	if text == "" {
+		return nil
+	}
 	hp.sec.copiedSeq++
 	hp.sec.copied = i + 1
-	return hp.sec.copiedSeq
+	return []Outcome{
+		Copied{Text: text, seq: hp.sec.copiedSeq},
+		Notice{Msg: msg.T("app.hovercopied"), Bad: false},
+	}
 }
 
-// CopiedFaded puts the copy icon of copy seq back when it is still the one
+// CopiedFaded puts the copy icon of the copy c back when it is still the one
 // shown.
-func (hp *HoverPopup) CopiedFaded(seq int) {
-	if seq == hp.sec.copiedSeq {
+func (hp *HoverPopup) CopiedFaded(c Copied) {
+	if c.seq == hp.sec.copiedSeq {
 		hp.sec.copied = 0
 	}
 }
@@ -211,34 +228,122 @@ func (hp *HoverPopup) RestedOn(pt ScreenPt) bool {
 	return false
 }
 
-// PointerPos is the character under the cell the pointer last rested on (ok:
-// there is one).
-func (hp *HoverPopup) PointerPos() (pos buffer.Pos, ok bool) { return hp.pos, hp.posOK }
-
 // Rest is the pointer resting on a cell of the editor, over the character at
 // pos (ok: there is one), whose word is word (ok: there is one). inBox says
 // it is on the open hover popup. It leaves a popup that the pointer is
-// reading or whose word it is still on; otherwise wait is true when the
-// hover of the word is to be asked for after the pointer has rested a while,
-// with seq the number the answer must still carry.
-func (hp *HoverPopup) Rest(pos buffer.Pos, word WordSpan, ok, inBox bool) (seq int, wait bool) {
+// reading or whose word it is still on; otherwise the hover of the word is to
+// be asked for after the pointer has rested a while (Dwell).
+func (hp *HoverPopup) Rest(pos buffer.Pos, word WordSpan, ok, inBox bool) []Outcome {
 	hp.pos, hp.posOK = pos, ok
 	if hp.Text != "" && inBox {
-		return 0, false // reading it (the wheel scrolls it); whatever hides below is not asked about
+		return nil // reading it (the wheel scrolls it); whatever hides below is not asked about
 	}
 	if hp.Text != "" && hp.At != nil {
 		// A pointer popup also stays while the pointer is on the word it describes.
 		if ok && word == hp.Word {
-			return 0, false
+			return nil
 		}
 		hp.Close()
 	} else if ok && word == hp.Word {
-		return 0, false // the timer for this word is already running
+		return nil // the timer for this word is already running
 	}
 	hp.StaleMouse()
 	if !ok {
-		return 0, false
+		return nil
 	}
 	hp.Word = word
-	return hp.Seq, true
+	return []Outcome{Dwell{After: hoverDelay, Seq: hp.Seq}}
+}
+
+// MouseHover is the word under a resting pointer that a language server is
+// asked about.
+type MouseHover struct {
+	Buf  *buffer.Buffer // the file it is in
+	Seq  int            // HoverPopup.Seq when it was asked
+	pos  buffer.Pos
+	word WordSpan
+}
+
+// Pos is the character under the pointer.
+func (m MouseHover) Pos() buffer.Pos { return m.pos }
+
+// Dwelt is called when the wait of a Dwell is over. It gives what to ask the
+// server about in b, the file shown (nil: none). ok is false when the pointer
+// has moved since, or is not on text.
+func (hp *HoverPopup) Dwelt(seq int, b *buffer.Buffer) (asked MouseHover, ok bool) {
+	pos := hp.pos
+	if seq != hp.Seq || b == nil || !hp.posOK || pos.Row < 0 || pos.Row >= len(b.Lines) || pos.Col < 0 || pos.Col >= len(b.Lines[pos.Row]) {
+		return MouseHover{Buf: nil, Seq: 0, pos: buffer.Pos{Row: 0, Col: 0}, word: WordSpan{Row: 0, Start: 0, End: 0}}, false
+	}
+	s, e := buffer.WordRange(b.Lines[pos.Row], pos.Col)
+	return MouseHover{Buf: b, Seq: seq, pos: pos, word: NewWordSpan(pos.Row, s, e)}, true
+}
+
+// HoverReply is the language server's hover text.
+type HoverReply struct {
+	Text  string
+	Mouse *MouseHover // set when the pointer, not the cursor, asked for it
+}
+
+// Take opens the popup with the reply r and the diagnostics of ds that cover
+// its place. b is the file shown (nil: none) and ds its diagnostics. A reply
+// for a place the pointer has left is dropped.
+func (hp *HoverPopup) Take(r HoverReply, b *buffer.Buffer, ds []lspdata.Diagnostic) []Outcome {
+	blank := strings.TrimSpace(r.Text) == ""
+	if m := r.Mouse; m != nil {
+		if m.Seq != hp.Seq || b == nil || m.Buf != b {
+			return nil
+		}
+		diags := hoverDiags(b, m.pos, ds)
+		if blank && len(diags) == 0 {
+			return nil
+		}
+		hp.Show(r.Text, diags)
+		hp.At, hp.Word = &m.pos, m.word
+		return nil
+	}
+	var diags []HoverDiag
+	if b != nil {
+		diags = hoverDiags(b, b.Cur, ds)
+	}
+	if blank && len(diags) == 0 {
+		return said(msg.T("app.nohover"))
+	}
+	hp.Show(r.Text, diags)
+	hp.At = nil
+	return nil
+}
+
+// hoverDiags is the diagnostics of ds, those of b, that cover pos, for the
+// popup.
+func hoverDiags(b *buffer.Buffer, pos buffer.Pos, ds []lspdata.Diagnostic) []HoverDiag {
+	if pos.Row < 0 || pos.Row >= len(b.Lines) {
+		return nil
+	}
+	p := lspdata.PosOf(b, pos)
+	var out []HoverDiag
+	for _, d := range ds {
+		if !covers(d.Range, p) {
+			continue
+		}
+		label := d.Source
+		if c := d.CodeString(); c != "" && c != d.Source {
+			if label == "" {
+				label = c
+			} else {
+				label += "(" + c + ")"
+			}
+		}
+		href := ""
+		if d.CodeDescription != nil {
+			href = d.CodeDescription.Href
+		}
+		out = append(out, HoverDiag{
+			Severity: d.Severity,
+			Message:  d.Message,
+			Label:    label,
+			Href:     href,
+		})
+	}
+	return out
 }

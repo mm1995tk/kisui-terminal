@@ -100,7 +100,7 @@ func TestRenderGolden(t *testing.T) {
 		cur := a.core.CurText()
 		// completing from the start of the word "fm" just typed
 		start := core.Pos{Row: cur.Buf.Cur.Row, Col: cur.Buf.Cur.Col - len("fm")}
-		a.Update(core.CompletionMsg{Tab: cur, Start: start, Items: []core.CompletionItem{
+		a.Update(core.CompletionMsg{Buf: cur.Buf, Start: start, Items: []core.CompletionItem{
 			{
 				Label:            "fmt",
 				Detail:           "package",
@@ -132,7 +132,7 @@ func TestRenderGolden(t *testing.T) {
 				InsertTextFormat: 0,
 			},
 		}})
-		if a.core.Comp == nil {
+		if a.core.LspUI.Comp == nil {
 			t.Fatal("no completion popup")
 		}
 		checkGolden(t, "completion", a)
@@ -141,7 +141,7 @@ func TestRenderGolden(t *testing.T) {
 	t.Run("hover", func(t *testing.T) {
 		a := goldenApp(t)
 		keys(a, "j", "j", "j", "j", "j", "w", "l")
-		a.core.Hover.Text = goplsHover
+		a.core.LspUI.Hover.Text = goplsHover
 		checkGolden(t, "hover", a)
 	})
 

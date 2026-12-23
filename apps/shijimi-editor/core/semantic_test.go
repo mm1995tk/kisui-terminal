@@ -275,10 +275,8 @@ func TestSemanticTabsSkipsImageTab(t *testing.T) {
 			from:  buffer.Pos{Row: 0, Col: 0},
 		},
 		Find:  FindBar{Open: false, Input: widget.InputField{Width: 0, Placeholder: msg.Msg{Key: "", Args: nil}, Pos: 0}, origin: buffer.Pos{Row: 0, Col: 0}},
-		Comp:  nil,
-		Sig:   SigHelp{popup: nil, seq: 0},
 		snip:  nil,
-		Hover: HoverPopup{HoverPopup: lspui.NewHoverPopup()},
+		LspUI: lspui.NewState(),
 		Ctx:   nil,
 		Agent: agent.State{
 			Point: agent.Pointing{},

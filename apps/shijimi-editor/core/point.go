@@ -128,9 +128,10 @@ func (a *Core) openPointed(p agent.Pointer) (*Tab, msg.Msg) {
 func (a *Core) placeAtPoint(t *Tab, p agent.Pointer) {
 	// The popups that hang from the cursor, and a completion that would replace
 	// up to it, belong to where it was.
-	a.Comp, a.Hover.Text, a.Hover.At = nil, "", nil
-	a.Hover.staleMouse() // a hover the pointer asked for and not answered yet is for there too
-	a.Sig.close()
+	a.LspUI.Comp = nil
+	a.LspUI.Hover.Close()
+	a.LspUI.Hover.StaleMouse() // a hover the pointer asked for and not answered yet is for there too
+	a.LspUI.Sig.Close()
 	a.endSnippet()
 	// t is the HEAD view of diff mode (diffhead.go) when it shows one; the tab
 	// itself goes to the same place, for when the view is dropped.

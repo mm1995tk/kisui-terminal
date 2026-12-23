@@ -14,10 +14,10 @@ import (
 // z zooms the popup to about two thirds of the editor.
 func TestHoverKeysTabCopyZoom(t *testing.T) {
 	a := newTestApp(t, "x\n")
-	a.core.Hover.Text = goplsHover
+	a.core.LspUI.Hover.Text = goplsHover
 	keys(a, "y")
-	if a.core.Clipboard != "func Println(a ...any) (n int, err error)" || a.core.Hover.Text == "" || a.core.Hover.Copied() != 0 {
-		t.Fatalf("y: clipboard=%q hover=%v copied=%d", a.core.Clipboard, a.core.Hover.Text != "", a.core.Hover.Copied())
+	if a.core.Clipboard != "func Println(a ...any) (n int, err error)" || a.core.LspUI.Hover.Text == "" || a.core.LspUI.Hover.Copied() != 0 {
+		t.Fatalf("y: clipboard=%q hover=%v copied=%d", a.core.Clipboard, a.core.LspUI.Hover.Text != "", a.core.LspUI.Hover.Copied())
 	}
 	a.Update(core.Key{
 		Code:        KeyTab,
@@ -27,8 +27,8 @@ func TestHoverKeysTabCopyZoom(t *testing.T) {
 		Mod:         0,
 		Repeat:      false,
 	})
-	if a.core.Hover.Focus() != 1 || a.core.Hover.Text == "" {
-		t.Fatalf("tab: focus %d", a.core.Hover.Focus())
+	if a.core.LspUI.Hover.Focus() != 1 || a.core.LspUI.Hover.Text == "" {
+		t.Fatalf("tab: focus %d", a.core.LspUI.Hover.Focus())
 	}
 	keys(a, "y")
 	if !strings.HasPrefix(a.core.Clipboard, "Println formats") || strings.Contains(a.core.Clipboard, "func Println") {
@@ -42,14 +42,14 @@ func TestHoverKeysTabCopyZoom(t *testing.T) {
 		Mod:         0,
 		Repeat:      false,
 	})
-	if a.core.Hover.Focus() != 0 {
-		t.Fatalf("tab wraps: focus %d", a.core.Hover.Focus())
+	if a.core.LspUI.Hover.Focus() != 0 {
+		t.Fatalf("tab wraps: focus %d", a.core.LspUI.Hover.Focus())
 	}
 
 	l := a.layout()
 	small := a.hoverView(l)
 	keys(a, "z")
-	if !a.core.Hover.Zoomed() || a.core.Hover.Text == "" {
+	if !a.core.LspUI.Hover.Zoomed() || a.core.LspUI.Hover.Text == "" {
 		t.Fatal("z did not zoom")
 	}
 	big := a.hoverView(l)
@@ -60,11 +60,11 @@ func TestHoverKeysTabCopyZoom(t *testing.T) {
 		t.Fatalf("zoomed box keeps its size: %d rows, want %d", len(box), big.Height+4)
 	}
 	keys(a, "z")
-	if a.core.Hover.Zoomed() {
+	if a.core.LspUI.Hover.Zoomed() {
 		t.Fatal("z again did not zoom out")
 	}
 	keys(a, "j")
-	if a.core.Hover.Text != "" {
+	if a.core.LspUI.Hover.Text != "" {
 		t.Fatal("another key closes the hover")
 	}
 }
@@ -101,9 +101,9 @@ func TestHoverOverlay(t *testing.T) {
 	for i := range 30 {
 		long += fmt.Sprintf("line %d\n", i)
 	}
-	a.core.Hover.Text = long
+	a.core.LspUI.Hover.Text = long
 	pos := core.Pos{Row: 1, Col: 3}
-	a.core.Hover.At = &pos
+	a.core.LspUI.Hover.At = &pos
 	ov := a.hoverOverlay(l)
 	if ov.Pane != a.core.CurText().Path() || ov.At == nil || *ov.At != (core.Pos{Row: 1, Col: 3}) {
 		t.Fatalf("overlay = %+v", ov)
@@ -114,7 +114,7 @@ func TestHoverOverlay(t *testing.T) {
 	if ov.Lines[0].Head == nil || !ov.Lines[0].Head.Focus || ov.Lines[1].Spans[0].Text == "" || !ov.Lines[2].Rule || ov.Lines[3].Head == nil || ov.Lines[3].Head.Focus {
 		t.Fatalf("lines = %+v", ov.Lines[:4])
 	}
-	a.core.Hover.At = nil
+	a.core.LspUI.Hover.At = nil
 	if at := a.hoverOverlay(l).At; at == nil || *at != a.core.CurText().Buf.Cur {
 		t.Fatalf("a keyboard hover hangs from the cursor, got %v", at)
 	}
@@ -125,7 +125,7 @@ func TestHoverOverlay(t *testing.T) {
 func TestHoverAnchorSurvivesShrinkingFile(t *testing.T) {
 	a := newTestApp(t, "a\nb\nc\nd\nlast line\n")
 	pos := core.Pos{Row: 4, Col: 6}
-	a.core.Hover.Text, a.core.Hover.At = "text", &pos
+	a.core.LspUI.Hover.Text, a.core.LspUI.Hover.At = "text", &pos
 	b := a.core.CurText().Buf
 	b.Lines, b.Cur = b.Lines[:1], core.Pos{Row: 0, Col: 0}
 	_ = a.render()

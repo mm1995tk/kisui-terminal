@@ -100,7 +100,7 @@ func (a *App) ResetPanes() {
 // StartResize starts moving the borders with the keys.
 func (a *App) StartResize() {
 	a.core.CloseCompletion()
-	a.core.Hover.Close()
+	a.core.LspUI.Hover.Close()
 	a.areas.resizeMode = true
 	a.pushLayout()
 	a.core.Status.Info("resize.hint")

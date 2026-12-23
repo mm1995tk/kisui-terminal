@@ -7,14 +7,12 @@ import (
 	"sort"
 	"strings"
 	"time"
-	"unicode"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/config"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/lspdata"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/popup"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/regular"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/lspui"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/lsp"
@@ -151,6 +149,34 @@ func (m *lspManager) restart() {
 
 // ---- app integration ----
 
+// lspDid does what the outcomes of the language servers' feature ask of the
+// editor.
+func (a *Core) lspDid(outcomes []lspui.Outcome) []Effect {
+	var effs []Effect
+	for _, o := range outcomes {
+		switch o := o.(type) {
+		case lspui.Dwell:
+			effs = append(effs, StartTimer{After: o.After, Fire: HoverDwell{Seq: o.Seq}})
+		case lspui.Copied:
+			a.CopyText(o.Text)
+			effs = append(effs, StartTimer{After: hoverCopiedFor, Fire: HoverCopiedFade{copied: o}})
+		case lspui.Insert:
+			a.insertCompletion(o)
+		case lspui.Notice:
+			a.Status.Msg, a.Status.Err = o.Msg, o.Bad
+		}
+	}
+	return effs
+}
+
+// shownBuf is the text of the current tab, or nil when it holds none.
+func (a *Core) shownBuf() *buffer.Buffer {
+	if t := a.CurText(); t != nil {
+		return t.Buf
+	}
+	return nil
+}
+
 // attachLSP configures a newly opened text tab for its language and opens
 // it on the language servers.
 func (a *Core) attachLSP(t *Tab) {
@@ -203,22 +229,14 @@ func (a *Core) syncTab(t *Tab) {
 }
 
 // HoverMsg is the language server's hover text.
-type HoverMsg struct {
-	Text  string
-	Mouse *MouseHover // set when the pointer, not the cursor, asked for it
-}
+type HoverMsg lspui.HoverReply
 type locationsMsg struct {
 	title msg.Msg
 	locs  []lspdata.Location
 }
 
-// CompletionMsg is the language server's completion list for Tab.
-type CompletionMsg struct {
-	Tab     *Tab
-	version int
-	Start   buffer.Pos
-	Items   []lspdata.CompletionItem
-}
+// CompletionMsg is the language server's completion list.
+type CompletionMsg lspui.CompletionReply
 type workspaceEditMsg struct{ edit lspdata.WorkspaceEdit }
 type formatMsg struct {
 	tab   *Tab
@@ -318,15 +336,14 @@ func (a *Core) completion() []Effect {
 	if t == nil || t.Kind() != TabText {
 		return nil
 	}
-	start := wordStart(t.Buf)
-	version := t.Buf.Version
+	start := lspui.WordStart(t.Buf)
 	pos := t.Buf.Cur
 	return a.lspRequest("completionProvider", func(ctx context.Context, c *lsp.Client, t *Tab) Event {
 		items, err := c.Completion(ctx, t.Buf.Path, lspdata.PosOf(t.Buf, pos))
 		if err != nil {
 			return lspErrMsg{err: err}
 		}
-		return CompletionMsg{Tab: t, version: version, Start: start, Items: items}
+		return CompletionMsg{Buf: t.Buf, Start: start, Items: items}
 	})
 }
 
@@ -336,11 +353,7 @@ func (a *Core) rename() []Effect {
 		return nil
 	}
 	pos := t.Buf.Cur
-	s := wordStart(t.Buf)
-	e := s
-	for line := t.Buf.Lines[s.Row]; e.Col < len(line) && isIdent(line[e.Col]); e.Col++ {
-	}
-	old := t.Buf.TextRange(s, e)
+	old := lspui.WordAt(t.Buf)
 	return a.Pal.Ask(msg.T("app.newname"), old, func(v string) []Effect {
 		v = strings.TrimSpace(v)
 		if v == "" || v == old {
@@ -631,65 +644,24 @@ func (a *Core) gotoDiagnostic(dir int) {
 	a.Status.InfoText(msg.S(FirstLine(target.Message)))
 }
 
-// ---- completion popup ----
+// Completing reports whether the completion list is open and can be used on
+// what is shown.
+func (a *Core) Completing() bool { return a.LspUI.Completing(a.shownBuf()) }
 
-// CompletionPopup is the open completion list.
-type CompletionPopup struct {
-	Tab   *Tab
-	start buffer.Pos
-	All   []lspdata.CompletionItem
-	Items []lspdata.CompletionItem
-	Sel   int
-}
-
-func (c *CompletionPopup) filter() {
-	b := c.Tab.Buf
-	prefix := ""
-	if c.start.Row == b.Cur.Row && c.start.Col <= b.Cur.Col {
-		prefix = string(b.Lines[b.Cur.Row][c.start.Col:b.Cur.Col])
-	}
-	c.Items = lspui.FilterCompletions(c.Items, c.All, prefix)
-	c.Sel = Clamp(c.Sel, 0, max(0, len(c.Items)-1))
-}
-
-// completionApplies reports whether the completion popup is open and can be
-// used: it is the current tab's, with the cursor still on its word. Something
-// other than typing (shj point, the IDE connection's openFile, ...) may have
-// moved the cursor away; such a popup is not drawn, and goes at the next key.
-func (a *Core) completionApplies() bool {
-	c := a.Comp
-	return c != nil && a.CurText() == c.Tab && !lspui.LeftCompletionWord(c.Tab.Buf, c.start)
-}
-
-func (a *Core) acceptCompletion() {
-	c := a.Comp
-	a.Comp = nil
-	if c == nil || len(c.Items) == 0 {
-		return
-	}
-	it := c.Items[c.Sel]
-	b := c.Tab.Buf
-	start := c.start
-	text := it.InsertText
-	if text == "" {
-		text = it.Label
-	}
-	if it.TextEdit != nil {
-		start = lspdata.PosIn(b, it.TextEdit.Range.Start)
-		text = it.TextEdit.NewText
-	}
-	if b.Cur.Less(start) {
-		start = b.Cur
-	}
+// insertCompletion puts the accepted candidate into the current tab, as a step
+// that "." repeats.
+func (a *Core) insertCompletion(in lspui.Insert) {
+	t := a.CurText()
+	b, start := t.Buf, in.Start
 	a.Follow = true
-	if it.InsertTextFormat == 2 {
-		a.startSnippet(c.Tab, start, text)
+	if in.Snippet {
+		a.startSnippet(t, start, in.Text)
 		return
 	}
 	if r := a.Helix.dot.rec; r != nil && !a.Helix.dot.replaying && start.Row == b.Cur.Row {
 		r.steps = append(r.steps, insertStep{
 			completion: true,
-			text:       text,
+			text:       in.Text,
 			back:       b.Cur.Col - start.Col,
 			key: keys.Key{
 				Code:        0,
@@ -702,26 +674,7 @@ func (a *Core) acceptCompletion() {
 		})
 	}
 	b.SelectRange(start, b.Cur)
-	b.InsertBlock(text)
-}
-
-func wordStart(b *buffer.Buffer) buffer.Pos {
-	p := b.Cur
-	line := b.Lines[p.Row]
-	for p.Col > 0 && isIdent(line[p.Col-1]) {
-		p.Col--
-	}
-	return p
-}
-
-func isIdent(r rune) bool { return r == '_' || unicode.IsLetter(r) || unicode.IsDigit(r) }
-
-// Overlay is the completion popup as a popup.Overlay: the candidates in view
-// (maxH of them at most, ten at most, scrolled so that the selected one shows)
-// with Active the selected one among them, anchored at the cursor. It changes
-// nothing. Drawing it as cells is drawCompletion's work.
-func (c *CompletionPopup) Overlay(maxH int) popup.Overlay {
-	return lspui.CompletionOverlay(c.Items, c.Sel, maxH, c.Tab.Path(), c.Tab.Buf.Cur)
+	b.InsertBlock(in.Text)
 }
 
 func (a *Core) lspStatus() string {
@@ -766,33 +719,21 @@ func (a *Core) jumpTo(l lspdata.Location) []Effect {
 func (a *Core) handleLSPReply(ev lspReply) []Effect {
 	switch in := ev.(type) {
 	case HoverMsg:
-		a.showHover(in)
+		t := a.CurText()
+		if a.FullPreview(t) {
+			return nil // the popup would be anchored to the hidden buffer
+		}
+		var diags []lspdata.Diagnostic
+		if t != nil {
+			diags = a.Lsp.diagnostics(t.Buf.Path)
+		}
+		return a.lspDid(a.LspUI.Hover.Take(lspui.HoverReply(in), a.shownBuf(), diags))
 	case locationsMsg:
 		return a.showLocations(in)
 	case CompletionMsg:
-		t := a.CurText()
-		if t == nil || t != in.Tab || a.Helix.Mode != ModeInsert || len(in.Items) == 0 {
-			return nil
-		}
-		if lspui.LeftCompletionWord(t.Buf, in.Start) {
-			// The cursor left the word the request was made at (shj point moved it,
-			// for one): the popup would replace from there to the cursor.
-			return nil
-		}
-		completionPopup := CompletionPopup{
-			Tab:   t,
-			start: in.Start,
-			All:   in.Items,
-			Items: nil,
-			Sel:   0,
-		}
-		a.Comp = &completionPopup
-		a.Comp.filter()
-		if len(a.Comp.Items) == 0 {
-			a.Comp = nil
-		}
+		a.LspUI.TakeCompletion(lspui.CompletionReply(in), a.shownBuf(), a.Helix.Mode == ModeInsert)
 	case signatureMsg:
-		a.showSignature(in)
+		return a.lspDid(a.LspUI.Sig.Take(lspui.SignatureReply(in), a.shownBuf(), a.Helix.Mode == ModeInsert))
 	case workspaceEditMsg:
 		a.applyWorkspaceEdit(in.edit)
 	case symbolsMsg:
@@ -819,33 +760,4 @@ func (a *Core) handleLSPReply(ev lspReply) []Effect {
 		in.h.Sem.Apply(in)
 	}
 	return nil
-}
-
-func (a *Core) showHover(in HoverMsg) {
-	if t := a.CurText(); a.FullPreview(t) {
-		return // the popup would be anchored to the hidden buffer
-	}
-	if m := in.Mouse; m != nil {
-		if m.Seq != a.Hover.Seq || m.Tab != a.Cur() {
-			return
-		}
-		diags := a.hoverDiagsAt(m.Tab, m.pos)
-		if strings.TrimSpace(in.Text) == "" && len(diags) == 0 {
-			return
-		}
-		a.Hover.Show(in.Text, diags)
-		a.Hover.At, a.Hover.Word = &m.pos, m.word
-		return
-	}
-	t := a.CurText()
-	var diags []HoverDiag
-	if t != nil {
-		diags = a.hoverDiagsAt(t, t.Buf.Cur)
-	}
-	if strings.TrimSpace(in.Text) == "" && len(diags) == 0 {
-		a.Status.InfoText(msg.T("app.nohover"))
-	} else {
-		a.Hover.Show(in.Text, diags)
-		a.Hover.At = nil
-	}
 }

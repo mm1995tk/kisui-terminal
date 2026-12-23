@@ -91,21 +91,19 @@ func TestListRowKeysAreCtrlJK(t *testing.T) {
 	f := filepath.Join(a.Root, "a.txt")
 	os.WriteFile(f, []byte("x\n"), 0o644)
 	a.OpenFile(f)
-	completionPopup := CompletionPopup{
-		Tab:   a.CurText(),
+	a.Helix.Mode = ModeInsert
+	a.HandleEvent(CompletionMsg{
+		Buf:   a.CurText().Buf,
+		Start: buffer.Pos{Row: 0, Col: 0},
 		Items: make([]lspdata.CompletionItem, 3),
-		start: buffer.Pos{Row: 0, Col: 0},
-		All:   nil,
-		Sel:   0,
-	}
-	a.Comp = &completionPopup
+	})
 	for _, c := range []struct {
 		key  keys.Key
 		want int
 	}{{key: ctrlN, want: 0}, {key: ctrlJ, want: 1}, {key: ctrlP, want: 1}, {key: ctrlK, want: 0}} {
 		a.handleCompletionKey(c.key)
-		if a.Comp.Sel != c.want {
-			t.Fatalf("completion %v: Sel = %d, want %d", c.key, a.Comp.Sel, c.want)
+		if a.LspUI.Comp.Sel != c.want {
+			t.Fatalf("completion %v: Sel = %d, want %d", c.key, a.LspUI.Comp.Sel, c.want)
 		}
 	}
 }
