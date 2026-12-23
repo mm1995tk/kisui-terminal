@@ -236,7 +236,7 @@ func TestReplaceWhileHeadSideShown(t *testing.T) {
 	a.CycleSides()
 	loadSides(a)
 	h := a.Cur()
-	hit2 := search.Hit{
+	hit := search.Hit{
 		Path:  file,
 		Row:   0,
 		Line:  "local",
@@ -245,9 +245,10 @@ func TestReplaceWhileHeadSideShown(t *testing.T) {
 		New:   "",
 		Skip:  false,
 	}
-	hit := &hit2
-	if !a.replaceHits([]*search.Hit{hit}) {
-		t.Fatal("replaceHits failed")
+	a.Search.Res.Hits = []*search.Hit{&hit}
+	a.searched(a.Search.ReplaceAll())
+	if a.Status.Err {
+		t.Fatalf("msg = %q", tt(a.Status.Msg))
 	}
 	if got := string(a.curTab().Buf.Lines[0]); got != "LOCAL" {
 		t.Errorf("the file's line = %q", got)

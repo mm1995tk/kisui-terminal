@@ -6,6 +6,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/search"
 )
 
 // The keys of a place (the file tree, CHANGES, a review card, an agent's
@@ -677,6 +678,11 @@ func proposalTable() areaTable {
 	}}
 }
 
+// inSearch is the run of a key that does do in the search window.
+func inSearch(do func(*search.Panel) []search.Outcome) func(*Core) []Effect {
+	return func(a *Core) []Effect { return a.searched(do(a.Search)) }
+}
+
 // searchTable is the table of the search window. The search window types every
 // other key into its fields, so it has no `?` row; the order is the order of
 // its foot, which drops the last rows that do not fit.
@@ -687,7 +693,7 @@ func searchTable() areaTable {
 			key:   "enter",
 			label: "areakey.search.open",
 			ok:    hasHit,
-			run:   (*Core).searchOpenHit,
+			run:   inSearch((*search.Panel).Choose),
 			also:  nil,
 			when:  0,
 			cmd:   "",
@@ -698,7 +704,7 @@ func searchTable() areaTable {
 		{
 			key:   "tab",
 			label: "areakey.search.next",
-			run:   func(a *Core) []Effect { return a.Search.FocusField(a.Search.Field + 1) },
+			run:   func(a *Core) []Effect { a.Search.FocusField(a.Search.Field + 1); return nil },
 			also:  nil,
 			when:  0,
 			ok:    nil,
@@ -711,7 +717,7 @@ func searchTable() areaTable {
 			key:   "esc",
 			also:  []string{"ctrl+c"},
 			label: "areakey.search.close",
-			run:   func(a *Core) []Effect { a.Search.close(); return nil },
+			run:   func(a *Core) []Effect { a.Search.Close(); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -722,7 +728,7 @@ func searchTable() areaTable {
 		{
 			key:   "alt+1",
 			label: "areakey.search.replaceone",
-			run:   (*Core).searchReplaceOne,
+			run:   inSearch((*search.Panel).ReplaceOne),
 			also:  nil,
 			when:  0,
 			ok:    nil,
@@ -734,7 +740,7 @@ func searchTable() areaTable {
 		{
 			key:   "alt+enter",
 			label: "areakey.search.replaceall",
-			run:   (*Core).searchReplaceAll,
+			run:   inSearch((*search.Panel).ReplaceAll),
 			also:  nil,
 			when:  0,
 			ok:    nil,
@@ -748,7 +754,7 @@ func searchTable() areaTable {
 			also:  []string{"alt+x"},
 			label: "areakey.search.exclude",
 			ok:    hasHit,
-			run:   func(a *Core) []Effect { a.Search.toggleSkip(); return nil },
+			run:   func(a *Core) []Effect { a.Search.ToggleSkip(); return nil },
 			when:  0,
 			cmd:   "",
 			ex:    "",
@@ -758,7 +764,7 @@ func searchTable() areaTable {
 		{
 			key:   "alt+c",
 			label: "areakey.search.case",
-			run:   func(a *Core) []Effect { a.Search.CaseSens = !a.Search.CaseSens; return a.searchNow() },
+			run:   inSearch((*search.Panel).ToggleCase),
 			also:  nil,
 			when:  0,
 			ok:    nil,
@@ -770,7 +776,7 @@ func searchTable() areaTable {
 		{
 			key:   "alt+w",
 			label: "areakey.search.word",
-			run:   func(a *Core) []Effect { a.Search.Word = !a.Search.Word; return a.searchNow() },
+			run:   inSearch((*search.Panel).ToggleWord),
 			also:  nil,
 			when:  0,
 			ok:    nil,
@@ -782,7 +788,7 @@ func searchTable() areaTable {
 		{
 			key:   "alt+r",
 			label: "areakey.search.regex",
-			run:   func(a *Core) []Effect { a.Search.Regex = !a.Search.Regex; return a.searchNow() },
+			run:   inSearch((*search.Panel).ToggleRegex),
 			also:  nil,
 			when:  0,
 			ok:    nil,
@@ -794,7 +800,7 @@ func searchTable() areaTable {
 		{
 			key:   "alt+p",
 			label: "areakey.search.preserve",
-			run:   func(a *Core) []Effect { a.Search.KeepCase = !a.Search.KeepCase; return a.searchNow() },
+			run:   inSearch((*search.Panel).ToggleKeepCase),
 			also:  nil,
 			when:  0,
 			ok:    nil,
@@ -806,7 +812,7 @@ func searchTable() areaTable {
 		{
 			key:   "shift+tab",
 			label: "areakey.search.prev",
-			run:   func(a *Core) []Effect { return a.Search.FocusField(a.Search.Field - 1) },
+			run:   func(a *Core) []Effect { a.Search.FocusField(a.Search.Field - 1); return nil },
 			also:  nil,
 			when:  0,
 			ok:    nil,
@@ -820,7 +826,7 @@ func searchTable() areaTable {
 			also:  []string{"ctrl+j"},
 			label: "areakey.down",
 			ok:    hasHit,
-			run:   func(a *Core) []Effect { a.Search.move(1); return nil },
+			run:   func(a *Core) []Effect { a.Search.Move(1); return nil },
 			when:  0,
 			cmd:   "",
 			ex:    "",
@@ -832,7 +838,7 @@ func searchTable() areaTable {
 			also:  []string{"ctrl+k"},
 			label: "areakey.up",
 			ok:    hasHit,
-			run:   func(a *Core) []Effect { a.Search.move(-1); return nil },
+			run:   func(a *Core) []Effect { a.Search.Move(-1); return nil },
 			when:  0,
 			cmd:   "",
 			ex:    "",
@@ -843,7 +849,7 @@ func searchTable() areaTable {
 			key:   "pgdown",
 			label: "areakey.pagedown",
 			ok:    hasHit,
-			run:   func(a *Core) []Effect { a.Search.move(max(1, a.Search.BodyH-1)); return nil },
+			run:   func(a *Core) []Effect { a.Search.Page(1); return nil },
 			also:  nil,
 			when:  0,
 			cmd:   "",
@@ -855,7 +861,7 @@ func searchTable() areaTable {
 			key:   "pgup",
 			label: "areakey.pageup",
 			ok:    hasHit,
-			run:   func(a *Core) []Effect { a.Search.move(-max(1, a.Search.BodyH-1)); return nil },
+			run:   func(a *Core) []Effect { a.Search.Page(-1); return nil },
 			also:  nil,
 			when:  0,
 			cmd:   "",

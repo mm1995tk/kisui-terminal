@@ -2,7 +2,6 @@ package core
 
 import (
 	"path/filepath"
-	"strings"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/cells"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/config"
@@ -158,8 +157,7 @@ func (a *Core) answerTrust(choice int) []Effect {
 	reloadMsg, reloadErr := a.Status.Msg, a.Status.Err
 	// the search starts with the project's include and exclude (nothing has
 	// been typed into it: every key went to the question)
-	a.Search.In[FInclude].SetValue(strings.Join(a.Cfg.Search.Include, ","))
-	a.Search.In[FExclude].SetValue(strings.Join(a.Cfg.Search.Exclude, ","))
+	a.Search.SetDefaults(a.Cfg.Search)
 	effects = append(effects, a.ExecCommand("lsp-restart")...)
 	a.Explorer.loadGitStatus()
 	switch {

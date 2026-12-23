@@ -2,6 +2,7 @@ package draw
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/charmbracelet/x/ansi"
@@ -135,6 +136,15 @@ func matchedRows(s *core.SearchPanel, rel func(string) string, w, h int) []strin
 	return out
 }
 
+// firstColumn picks the first visible column so that the first match is in
+// view within w cells.
+func firstColumn(spans [][2]int, from, w int) int {
+	if len(spans) == 0 || spans[0][1]-from < w {
+		return from
+	}
+	return max(from, spans[0][0]-w/3)
+}
+
 func matchedRow(rel func(string) string, h *core.SearchHit, w int, selected bool) string {
 	bg, fg, dim := theme.CPaletteBg, theme.CEditorFg, theme.CLineNo
 	if selected {
@@ -161,7 +171,7 @@ func matchedRow(rel func(string) string, h *core.SearchHit, w int, selected bool
 		lead = min(lead, h.Spans[0][0])
 	}
 	avail := max(1, w-ansi.StringWidth(prefix))
-	return theme.BgFg(bg, dim).Render(prefix) + styledRunes(rs, nil, core.FirstColumn(h.Spans, lead, avail), avail, bg, fg, h.Spans)
+	return theme.BgFg(bg, dim).Render(prefix) + styledRunes(rs, nil, firstColumn(h.Spans, lead, avail), avail, bg, fg, h.Spans)
 }
 
 func viewRows(s *core.SearchPanel, rel func(string) string, w, h int) []string {
@@ -171,10 +181,10 @@ func viewRows(s *core.SearchPanel, rel func(string) string, w, h int) []string {
 		v := s.View // loaded in fit
 		out = append(out, theme.BgFg(theme.CPaletteBg, core.CurTheme.Heading).Bold(true).Render(core.FitCells(fmt.Sprintf(" %s:%d", core.VisibleText(rel(hit.Path)), hit.Row+1), w)), blank)
 
-		nd := max(3, core.Digits(len(v.Lines)))
+		nd := max(3, len(strconv.Itoa(len(v.Lines))))
 		cw := max(1, w-nd-3)
 		gutter := theme.BgFg(theme.CPaletteBg, theme.CLineNo)
-		xoff := core.FirstColumn(hit.Spans, 0, cw)
+		xoff := firstColumn(hit.Spans, 0, cw)
 		diff := s.In[core.FRepl].Value() != "" && hit.New != hit.Line
 		budget := max(1, h-2)
 		if diff {

@@ -1,7 +1,31 @@
 package core
 
-import "github.com/mm1995tk/shijimi-editor/core/internal/feature/search"
+import (
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/search"
+)
 
-// SearchHit is one line that the project search found (core/internal/feature/search),
-// named here because the TUI draws it.
-type SearchHit = search.Hit
+// The project search window.
+type (
+	// SearchPanel is its state.
+	SearchPanel = search.Panel
+	// SearchHit is one line that the project search found.
+	SearchHit = search.Hit
+	// SearchGeom is where the parts of the search window sit.
+	SearchGeom = search.Geom
+)
+
+// Its condition fields, in Tab order.
+const (
+	FQuery    = search.FQuery
+	FRepl     = search.FRepl
+	FInclude  = search.FInclude
+	FExclude  = search.FExclude
+	NumFields = search.NumFields
+)
+
+// SearchLabels are the labels of the search window's fields.
+func SearchLabels() [NumFields]msg.Msg { return search.Labels() }
+
+// SearchPlaceholders are the placeholders of the search window's fields.
+func SearchPlaceholders() [NumFields]msg.Msg { return search.Placeholders() }

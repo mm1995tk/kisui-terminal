@@ -129,7 +129,7 @@ func (a *Core) FitPalette() {
 		a.Pal.Input.SetWidth(max(1, pw-ansi.StringWidth(a.Pal.label())-2))
 	}
 	if a.Search.Open {
-		a.Search.fit(a)
+		a.fitSearch()
 	}
 }
 

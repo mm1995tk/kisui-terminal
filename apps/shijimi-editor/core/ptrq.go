@@ -130,17 +130,11 @@ func (hp *HoverPopup) PointerRests(pos buffer.Pos, word WordSpan, ok, inBox bool
 func (a *Core) ClosePalette() { a.Pal.Close() }
 
 // SearchScroll moves the project search's selection by d rows.
-func (a *Core) SearchScroll(d int) { a.Search.move(d) }
+func (a *Core) SearchScroll(d int) { a.Search.Move(d) }
 
 // SearchClick is a left press on the screen cell (x, y) with the project
 // search open: outside its box it closes.
-func (a *Core) SearchClick(x, y int) {
-	s := a.Search
-	r := s.rect
-	if x < r[0] || x >= r[0]+r[2] || y < r[1] || y >= r[1]+r[3] {
-		s.close()
-	}
-}
+func (a *Core) SearchClick(x, y int) { a.Search.Click(x, y) }
 
 // HoverCellWord is the character under the cell the pointer last rested on
 // and the word it belongs to. ok is false when the pointer is not on text.

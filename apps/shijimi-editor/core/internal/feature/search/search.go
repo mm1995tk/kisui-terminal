@@ -364,19 +364,3 @@ func globMatcher(globs []string) func(rel string) bool {
 		return false
 	}
 }
-
-// replaceSep separates the search text from the replacement in
-// `:replace [-x globs] [-i globs] query => replacement`.
-const replaceSep = " => "
-
-// SplitReplaceArgs separates `query => replacement` (the first " => " wins).
-func SplitReplaceArgs(arg string) (query, repl string, ok bool) {
-	q, r, ok := strings.Cut(arg, replaceSep)
-	if !ok {
-		// allow an empty replacement: `query =>`
-		if t, ok := strings.CutSuffix(strings.TrimRight(arg, " "), " =>"); ok {
-			return t, "", true
-		}
-	}
-	return q, r, ok
-}

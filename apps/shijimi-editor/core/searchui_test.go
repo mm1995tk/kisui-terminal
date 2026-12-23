@@ -2,35 +2,72 @@ package core
 
 import (
 	"testing"
+
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
 )
 
-func TestSearchPanelDebounce(t *testing.T) {
+// Typing in the search window waits, searches and takes the result, each step
+// through the Effect of the one before.
+func TestTypingInTheSearchWindowSearches(t *testing.T) {
 	a := newCoreWithText(t, "needle\n")
 	a.OpenSearch(FQuery)
-	keys := func(s string) {
-		for _, r := range s {
-			a.HandleSearchKey(textKey(string(r)))
-		}
+	var typed []Effect
+	for _, r := range "needle" {
+		typed = a.HandleSearchKey(textKey(string(r)))
 	}
-	keys("nee")
-	stale := SearchTick{seq: a.Search.seq.Load()}
-	keys("dle")
-	if a.HandleEvent(stale) != nil {
-		t.Fatal("a superseded tick must be dropped")
+	if len(typed) != 1 {
+		t.Fatalf("typing must start a wait, got %#v", typed)
 	}
-	effs := a.HandleEvent(SearchTick{seq: a.Search.seq.Load()})
+	wait, ok := typed[0].(StartTimer)
+	if !ok {
+		t.Fatalf("got %#v", typed[0])
+	}
+	effs := a.HandleEvent(wait.Fire)
 	if len(effs) != 1 {
-		t.Fatalf("the latest tick must start a search, got %#v", effs)
+		t.Fatalf("the end of the wait must start a search, got %#v", effs)
 	}
 	run, ok := effs[0].(RunSearch)
 	if !ok {
 		t.Fatalf("got %#v", effs[0])
 	}
-	done, ok := run.Run().(SearchDone)
-	if !ok || len(done.res.Hits) != 1 {
-		t.Fatalf("got %#v", done)
+	a.HandleEvent(run.Run())
+	if a.Search.Busy || len(a.Search.Res.Hits) != 1 {
+		t.Fatalf("the result was not taken: busy=%v hits=%d", a.Search.Busy, len(a.Search.Res.Hits))
 	}
-	if a.HandleEvent(done) != nil || a.Search.Busy || len(a.Search.Res.Hits) != 1 {
-		t.Fatal("the result was not taken")
+}
+
+// The line chosen after the query was emptied leaves nothing for `n` to look
+// for, and a regular expression leaves what was there.
+func TestChosenLineSetsWhatIsLookedFor(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		query string
+		regex bool
+		want  string
+	}{
+		{name: "a text", query: "needle", regex: false, want: "needle"},
+		{name: "emptied before the line was chosen", query: "", regex: false, want: ""},
+		{name: "a regular expression", query: "nee.le", regex: true, want: "before"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			a := newCoreWithText(t, "needle\n")
+			a.Helix.lastSearch = "before"
+			for _, e := range a.OpenSearchArgs("needle", false) {
+				a.HandleEvent(e.(RunSearch).Run())
+			}
+			a.Search.In[FQuery].SetValue(c.query)
+			a.Search.Regex = c.regex
+			a.HandleSearchKey(keys.Key{
+				Code:        keys.KeyEnter,
+				ShiftedCode: 0,
+				BaseCode:    0,
+				Text:        "",
+				Mod:         0,
+				Repeat:      false,
+			})
+			if a.Search.Open || a.Helix.lastSearch != c.want {
+				t.Fatalf("open=%v lastSearch=%q", a.Search.Open, a.Helix.lastSearch)
+			}
+		})
 	}
 }

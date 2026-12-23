@@ -24,7 +24,7 @@ func TestSplitReplaceArgs(t *testing.T) {
 		{in: "foo =>", q: "foo", r: "", ok: true},
 		{in: "foo", q: "foo", r: "", ok: false},
 	} {
-		q, r, ok := SplitReplaceArgs(c.in)
+		q, r, ok := splitReplaceArgs(c.in)
 		if q != c.q || r != c.r || ok != c.ok {
 			t.Errorf("splitReplaceArgs(%q) = %q, %q, %v", c.in, q, r, ok)
 		}

@@ -19,6 +19,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/lspui"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/proposal"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/search"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/trust"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/ide"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/lsp"
@@ -59,7 +60,7 @@ type Core struct {
 	shared         *Shared // what the process has one of (open files, the build)
 	Pal            *Palette
 	wsPick         symbolPicker // the project symbol picker (symbols.go)
-	Search         *SearchPanel
+	Search         *search.Panel
 	Tabs           []*Tab
 	jumps          jumpList // positions to return to (Ctrl+O / Ctrl+I; jumplist.go)
 	Active         int
@@ -224,7 +225,7 @@ func build(sh *Shared, p Port, root string, single bool) (*Core, error) {
 		Explorer: explorer,
 		shared:   sh,
 		Pal:      newPalette(),
-		Search:   newSearchPanel(cfg.Search),
+		Search:   search.NewPanel(cfg.Search),
 		Focus:    focus,
 		Gd: gitDiff{State: gitdiff.State{
 			Split:    true,

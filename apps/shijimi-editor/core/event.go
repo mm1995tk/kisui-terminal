@@ -168,16 +168,13 @@ type ReplyIDE struct {
 	Reply ide.Reply
 }
 
-// SearchTick fires searchDebounce after the last key typed into the search
-// window. seq tells it from a stale one: it is ignored if more was typed since.
-type SearchTick struct{ seq int64 }
+// SearchTick fires a moment after a key typed into the search window. It is
+// ignored if more was typed since.
+type SearchTick struct{ typed search.Typed }
 
 // SearchDone carries the result of one project search. It is ignored if a
-// newer search was started since (seq no longer matches).
-type SearchDone struct {
-	seq int64
-	res search.Result
-}
+// newer search was started since.
+type SearchDone struct{ found search.Found }
 
 func (SearchTick) isEvent() {}
 func (SearchDone) isEvent() {}
@@ -238,7 +235,7 @@ func (a *Core) HandleEvent(ev Event) []Effect {
 	case HoverDwell:
 		return a.HoverDwell(ev)
 	case SearchTick:
-		return a.searchTick(ev)
+		return a.searched(a.Search.Settled(ev.typed))
 	case PointFade:
 		a.Point.Faded(ev.seq)
 		return nil
@@ -252,7 +249,7 @@ func (a *Core) HandleEvent(ev Event) []Effect {
 		a.marksSaved(ev)
 		return nil
 	case SearchDone:
-		a.searchDone(ev)
+		a.Search.Take(ev.found)
 		return nil
 	case CtlCall:
 		return a.handleCtl(ev)
