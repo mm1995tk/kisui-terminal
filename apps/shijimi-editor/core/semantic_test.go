@@ -3,25 +3,11 @@ package core
 import (
 	"testing"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/lspdata"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/picture"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/prdata"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/syntax"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/theme"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/widget"
-	"github.com/mm1995tk/shijimi-editor/core/internal/feature/agent"
-	"github.com/mm1995tk/shijimi-editor/core/internal/feature/gitdiff"
-	"github.com/mm1995tk/shijimi-editor/core/internal/feature/helix"
-	"github.com/mm1995tk/shijimi-editor/core/internal/feature/jumplist"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/lspui"
-	"github.com/mm1995tk/shijimi-editor/core/internal/feature/markdown"
-	"github.com/mm1995tk/shijimi-editor/core/internal/feature/proposal"
-	"github.com/mm1995tk/shijimi-editor/core/internal/feature/review"
-	"github.com/mm1995tk/shijimi-editor/core/internal/feature/snippet"
-	"github.com/mm1995tk/shijimi-editor/core/internal/feature/trust"
-	"github.com/mm1995tk/shijimi-editor/core/internal/port/ide"
 )
 
 // A server's answer draws its colors over chroma's (the arrival of the reply
@@ -50,135 +36,8 @@ func TestSemanticReply(t *testing.T) {
 
 // An image tab has no highlighter; asking for semantic tokens must skip it.
 func TestSemanticTabsSkipsImageTab(t *testing.T) {
-	core := Core{
-		Tabs: []*Tab{NewImageTab(picture.Load("x.png"))},
-		sizes: Sizes{
-			ScreenW:      0,
-			ScreenH:      0,
-			EditRows:     0,
-			EditorCols:   0,
-			TextCols:     0,
-			DiffBaseCols: 0,
-		},
-		layout: Layout{
-			SideShown:     false,
-			TermShown:     false,
-			ExplorerShare: 0,
-			ResizeMode:    false,
-			TermInPane:    false,
-		},
-		GUI: GUIFront{
-			treeHidden:    false,
-			changes:       false,
-			changesPR:     false,
-			focusExplorer: nil,
-			focusChanges:  nil,
-			changesSpace:  false,
-		},
-		keyHelp:        0,
-		Root:           "",
-		GitTop:         "",
-		Cfg:            nil,
-		port:           nil,
-		releases:       false,
-		copyOnOpenFail: "",
-		Lsp:            nil,
-		Focus:          0,
-		Explorer:       nil,
-		shared:         nil,
-		Pal:            nil,
-		symbolServer:   nil,
-		Search:         nil,
-		jumps:          jumplist.List{},
-		Active:         0,
-		Branch:         "",
-		Gd: gitdiff.State{
-			On:       false,
-			Base:     "",
-			Right:    "",
-			Head:     "",
-			Rev:      "",
-			Pr:       nil,
-			Split:    false,
-			Left:     false,
-			Files:    nil,
-			Rows:     nil,
-			ByAbs:    nil,
-			Sel:      0,
-			SelDir:   "",
-			Closed:   nil,
-			Scroll:   0,
-			Loading:  false,
-			Err:      msg.Msg{Key: "", Args: nil},
-			Gen:      0,
-			Ticks:    0,
-			PrSeq:    0,
-			Stale:    nil,
-			StaleAll: false,
-			Drift: HeadDrift{Ref: "", PR: false, Sync: prdata.Sync{
-				Known:      false,
-				Ahead:      0,
-				Behind:     0,
-				NotFetched: false,
-			}},
-		},
-		onLeft:  false,
-		Confirm: nil,
-		Trust:   folderTrust{State: trust.State{Restricted: false, Ask: nil}, pr: waitingPR{open: nil, seq: 0}},
-		Review:  review.NewState(),
-		Helix: helix.State{
-			Mode:       ModeNormal,
-			Pending:    "",
-			Register:   "",
-			LastSearch: "",
-			Hold:       helix.Hold{Buf: nil, Keep: false, Seq: 0},
-		},
-		Cmd: CmdLine{
-			Open:  false,
-			kind:  "",
-			input: widget.InputField{Width: 0, Placeholder: msg.Msg{Key: "", Args: nil}, Pos: 0},
-			from:  buffer.Pos{Row: 0, Col: 0},
-		},
-		Find:  FindBar{Open: false, Input: widget.InputField{Width: 0, Placeholder: msg.Msg{Key: "", Args: nil}, Pos: 0}, origin: buffer.Pos{Row: 0, Col: 0}},
-		snip:  snippet.State{},
-		LspUI: lspui.NewState(),
-		Agent: agent.State{
-			Point:   agent.Pointing{},
-			Tour:    nil,
-			Marks:   agent.Marks{},
-			Context: nil,
-		},
-		copied:    titleCopied{path: "", seq: 0},
-		noteFit:   noteFit{tab: nil, marks: 0, shown: false},
-		IDE:       IDELink{server: nil, sel: ide.SelectionTracker{}, asked: nil},
-		Proposals: proposal.State{},
-		Status:    StatusMsg{Msg: msg.Msg{Key: "", Args: nil}, Err: false},
-		closing:   closeAsk{quit: false, tab: false, asked: false},
-		Follow:    false,
-		LineFlip:  false,
-		single:    false,
-		Panes: PaneSplit{
-			Split:     false,
-			Pane:      0,
-			Other:     nil,
-			Prev:      nil,
-			otherPrev: nil,
-		},
-		seenTab:  nil,
-		Commands: nil,
-		Previews: markdown.State{
-			Mermaid: nil,
-			Images:  nil,
-			Gen:     0,
-			Sel: markdown.Sel{
-				On:       false,
-				Dragging: false,
-				A:        TextPos{Row: 0, Col: 0},
-				B:        TextPos{Row: 0, Col: 0},
-			},
-		},
-	}
-	a := &core
+	a := newCoreAt(t.TempDir(), "")
+	a.addTab(NewImageTab(picture.Load("x.png")))
 	if got := a.SemanticTabs(); got != nil {
 		t.Errorf("SemanticTabs() = %v, want nil", got)
 	}
