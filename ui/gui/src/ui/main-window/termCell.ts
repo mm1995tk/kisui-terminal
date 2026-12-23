@@ -37,7 +37,7 @@ export function cellWidthFromAdvances(
 /** 開いているターミナルの実際の字の幅（CSS ピクセル）。無ければ undefined。 */
 const [live, setLive] = createSignal<number | undefined>(undefined);
 
-/** 開いたターミナルの実際の字の幅を知らせる（coneko-term の cellSize.width）。以後の termCellWidth はこれを返す。 */
+/** 開いたターミナルの実際の字の幅を知らせる（coneko-term の cellSize().width）。以後の termCellWidth はこれを返す。 */
 export function reportTermCellWidth(width: number): void {
   if (Number.isFinite(width) && width > 0) setLive(width);
 }

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { afterEach, before, describe, it } from "node:test";
 
-import { init, Terminal } from "coneko-term";
+import { createTerminal, init } from "coneko-term";
 
 import type { WritePlan } from "./clipboard.ts";
 import {
@@ -31,7 +31,7 @@ afterEach(() => {
 });
 
 function setup(opts: { allow?: boolean; clipboard?: string } = {}) {
-  const term = new Terminal();
+  const term = createTerminal();
   const out: string[] = [];
   term.onData((d) => out.push(dec.decode(d)));
   const writes: WritePlan[] = [];

@@ -1,4 +1,4 @@
-import type { Terminal } from "coneko-term";
+import type { Theme } from "coneko-term";
 
 /**
  * 端末の配色（GitHub Dark で固定。選ぶ設定は無い）。GUI の色は theme.css。
@@ -26,4 +26,4 @@ export const terminalTheme = {
   brightMagenta: "#d2a8ff",
   brightCyan: "#56d4dd",
   brightWhite: "#f0f6fc",
-} satisfies NonNullable<ConstructorParameters<typeof Terminal>[0]>["theme"];
+} satisfies Theme;
