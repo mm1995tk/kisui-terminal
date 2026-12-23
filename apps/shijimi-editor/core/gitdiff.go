@@ -444,7 +444,7 @@ func (a *Core) refreshBranch() {
 		}
 	}
 	a.Explorer.Refresh()
-	a.Explorer.loadGitStatus()
+	a.Explorer.LoadGitStatus()
 }
 
 // prPulledMsg reports the end of `git pull` for r.

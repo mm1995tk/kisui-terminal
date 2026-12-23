@@ -239,14 +239,14 @@ func TestSpaceTreeFocusSelectsTheCurrentFile(t *testing.T) {
 	}
 	a, _ := newTestCore(t, dir, filepath.Join(sub, "b.txt"), 100, 30)
 	a.Explorer.Reveal(filepath.Join(dir, "a.txt")) // the tree's cursor went elsewhere
-	if n := a.Explorer.selected(); n == nil || n.Name != "a.txt" {
+	if n := a.Explorer.Selected(); n == nil || n.Name != "a.txt" {
 		t.Fatalf("setup: tree on %+v", n)
 	}
 	a.SpaceMode("e")
 	if a.Focus != FocusExplorer {
 		t.Fatalf("focus = %v, want the tree", a.Focus)
 	}
-	if n := a.Explorer.selected(); n == nil || n.Path != filepath.Join(sub, "b.txt") {
+	if n := a.Explorer.Selected(); n == nil || n.Path != filepath.Join(sub, "b.txt") {
 		t.Errorf("tree on %+v, want b.txt", n)
 	}
 }

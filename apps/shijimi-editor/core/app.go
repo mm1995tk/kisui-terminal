@@ -16,7 +16,9 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/paths"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/picture"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/widget"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/worktree"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/agent"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/explorer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/lspui"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/markdown"
@@ -57,9 +59,8 @@ type Core struct {
 	copyOnOpenFail string // the URL openPRURL asked to open: copy it if that fails
 	Lsp            *lspManager
 	Focus          Focus
-	Explorer       *Explorer
-	treeTicks      int     // watch ticks since the tree was last reloaded
-	shared         *Shared // what the process has one of (open files, the build)
+	Explorer       *explorer.Tree // the file tree (explorer.go)
+	shared         *Shared        // what the process has one of (open files, the build)
 	Pal            *Palette
 	wsPick         symbolPicker // the project symbol picker (symbols.go)
 	Search         *search.Panel
@@ -123,7 +124,7 @@ func New(p Port, dir, file string, b Build) (*Core, error) {
 	if out, err := extcmd.Run(abs, nil, "git", "rev-parse", "--abbrev-ref", "HEAD"); err == nil {
 		a.Branch = strings.TrimSpace(string(out))
 	}
-	if top, err := gitdiff.Top(abs); err == nil {
+	if top, err := worktree.Top(abs); err == nil {
 		a.GitTop = top
 	}
 	if file != "" && a.OpenFile(file) {
@@ -165,31 +166,11 @@ func NewSingle(p Port, file string, b Build) (*Core, error) {
 // focus, and there are no commands (the command palette is not reachable in
 // this mode; with no commands, it cannot open the views single-file mode
 // leaves out even if it were).
-func startView(root string, single bool) (*Explorer, Focus, []Command) {
+func startView(root string, single bool) (*explorer.Tree, Focus, []Command) {
 	if single {
-		node := Node{
-			Name:     filepath.Base(root),
-			Path:     root,
-			isDir:    true,
-			expanded: true,
-			depth:    -1,
-			loaded:   false,
-			parent:   nil,
-			children: nil,
-		}
-		explorer := Explorer{
-			root:    &node,
-			Flat:    nil,
-			Sel:     0,
-			Scroll:  0,
-			Git:     nil,
-			ignored: nil,
-			Icons:   false,
-			report:  nil,
-		}
-		return &explorer, FocusEditor, nil
+		return explorer.Unread(root), FocusEditor, nil
 	}
-	return NewExplorer(root), FocusExplorer, defaultCommands()
+	return explorer.New(root), FocusExplorer, defaultCommands()
 }
 
 // build is what New and NewSingle share: the trust of the folder root, the
@@ -210,8 +191,8 @@ func build(sh *Shared, p Port, root string, single bool) (*Core, error) {
 		return nil, err
 	}
 	prhost.UseSettings(cfg, o)
-	explorer, focus, commands := startView(root, single)
-	explorer.Icons = cfg.Editor.FileIcons
+	tree, focus, commands := startView(root, single)
+	tree.Icons = cfg.Editor.FileIcons
 	findInput := widget.NewInputField(0)
 	findInput.Placeholder = msg.T("app.find")
 	core := Core{
@@ -219,7 +200,7 @@ func build(sh *Shared, p Port, root string, single bool) (*Core, error) {
 		Trust:    trustState{Restricted: restricted, Ask: nil, prFetchDeclined: false},
 		Cfg:      cfg,
 		Lsp:      newLSPManager(cfg, root),
-		Explorer: explorer,
+		Explorer: tree,
 		shared:   sh,
 		Pal:      newPalette(),
 		Search:   search.NewPanel(cfg.Search),
@@ -299,7 +280,6 @@ func build(sh *Shared, p Port, root string, single bool) (*Core, error) {
 		GitTop:         "",
 		releases:       false,
 		copyOnOpenFail: "",
-		treeTicks:      0,
 		wsPick:         symbolPicker{rows: nil, client: nil},
 		Tabs:           nil,
 		jumps:          jumpList{list: nil, idx: 0},
@@ -613,7 +593,7 @@ func (a *Core) writeTab(t *Tab) bool {
 	for _, c := range cs {
 		c.DidSave(t.Buf.Path)
 	}
-	a.Explorer.loadGitStatus()
+	a.Explorer.LoadGitStatus()
 	a.Status.Info("app.saved", a.Rel(t.Buf.Path))
 	return true
 }
@@ -645,7 +625,7 @@ func (a *Core) saveAs() []Effect {
 		a.Status.Fail(msg.Err("buffer.readonly"))
 		return nil
 	}
-	initial := a.Explorer.targetDir() + string(filepath.Separator)
+	initial := a.Explorer.TargetDir() + string(filepath.Separator)
 	if t.Buf.Path != "" {
 		initial = t.Buf.Path
 	}
@@ -677,117 +657,6 @@ func (a *Core) saveTo(t *Tab, v string) []Effect {
 	a.Explorer.Refresh()
 	a.Explorer.Reveal(v)
 	return cmd
-}
-
-// newFile asks for a name and creates the file. A file without a name has
-// nowhere to be saved, so one is never created.
-func (a *Core) newFile() []Effect {
-	if a.single {
-		return nil
-	}
-	return a.newFileIn(a.Root)
-}
-
-func (a *Core) newFileIn(dir string) []Effect {
-	return a.Pal.Ask(msg.T("app.newfile"), dir+string(filepath.Separator), func(v string) []Effect {
-		return a.createFile(v)
-	})
-}
-
-// createFile creates the file at v (relative to the root unless absolute),
-// with its parent folders, unless it exists, and opens it.
-func (a *Core) createFile(v string) []Effect {
-	v = strings.TrimSpace(v)
-	if v == "" || strings.HasSuffix(v, string(filepath.Separator)) {
-		return nil
-	}
-	if !filepath.IsAbs(v) {
-		v = filepath.Join(a.Root, v)
-	}
-	if _, err := os.Stat(v); err != nil {
-		if err := os.MkdirAll(filepath.Dir(v), 0o755); err != nil {
-			a.Status.Fail(err)
-			return nil
-		}
-		if err := os.WriteFile(v, nil, 0o644); err != nil {
-			a.Status.Fail(err)
-			return nil
-		}
-	}
-	a.Explorer.Refresh()
-	if a.OpenFile(v) {
-		return a.SetFocus(FocusEditor)
-	}
-	return nil
-}
-
-func (a *Core) newFolder() []Effect {
-	return a.Pal.Ask(msg.T("app.newfolder"), a.Explorer.targetDir()+string(filepath.Separator), func(v string) []Effect {
-		v = strings.TrimSpace(v)
-		if v == "" {
-			return nil
-		}
-		if !filepath.IsAbs(v) {
-			v = filepath.Join(a.Root, v)
-		}
-		if err := os.MkdirAll(v, 0o755); err != nil {
-			a.Status.Fail(err)
-			return nil
-		}
-		a.Explorer.Refresh()
-		a.Explorer.Reveal(v)
-		return nil
-	})
-}
-
-func (a *Core) renameFile() []Effect {
-	n := a.Explorer.selected()
-	if n == nil {
-		return nil
-	}
-	old := n.Path
-	return a.Pal.Ask(msg.T("app.newname"), old, func(v string) []Effect {
-		v = strings.TrimSpace(v)
-		if v == "" || v == old {
-			return nil
-		}
-		if !filepath.IsAbs(v) {
-			v = filepath.Join(filepath.Dir(old), v)
-		}
-		if _, err := os.Stat(v); err == nil {
-			a.Status.Fail(msg.Err("app.exists", a.Rel(v)))
-			return nil
-		}
-		if err := os.Rename(old, v); err != nil {
-			a.Status.Fail(err)
-			return nil
-		}
-		a.MovePaths(old, v)
-		a.Explorer.Refresh()
-		a.Explorer.Reveal(v)
-		a.Status.Info("app.renamed", a.Rel(v))
-		return nil
-	})
-}
-
-func (a *Core) deleteFile() []Effect {
-	n := a.Explorer.selected()
-	if n == nil {
-		return nil
-	}
-	target := n.Path
-	return a.Pal.Ask(msg.T("app.confirmdelete", a.Rel(target)), "", func(v string) []Effect {
-		if strings.TrimSpace(strings.ToLower(v)) != "y" {
-			return nil
-		}
-		if err := os.RemoveAll(target); err != nil {
-			a.Status.Fail(err)
-			return nil
-		}
-		a.Explorer.Refresh()
-		a.Status.Info("app.deleted", a.Rel(target))
-		return nil
-	})
 }
 
 // closeAsk is where the questions before losing unsaved changes stand: the

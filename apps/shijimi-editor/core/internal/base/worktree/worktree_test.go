@@ -1,4 +1,4 @@
-package gitdiff
+package worktree
 
 import (
 	"os"
@@ -10,7 +10,7 @@ import (
 // A project opened through a symbolic link keeps the link in the paths of the
 // tree and the buffers, so the top of the repository must be spelled the same
 // way (git itself prints it with links resolved, as macOS does for /var).
-func TestGitTopKeepsTheLinkOfTheOpenedPath(t *testing.T) {
+func TestTopKeepsTheLinkOfTheOpenedPath(t *testing.T) {
 	t.Setenv("GIT_CONFIG_GLOBAL", "/dev/null")
 	t.Setenv("GIT_CONFIG_SYSTEM", "/dev/null")
 	base := t.TempDir()
@@ -48,12 +48,12 @@ func TestGitTopKeepsTheLinkOfTheOpenedPath(t *testing.T) {
 			t.Fatalf("%s: %v", dir, err)
 		}
 		if got != want {
-			t.Errorf("gitTop(%s) = %s, want %s", dir, got, want)
+			t.Errorf("Top(%s) = %s, want %s", dir, got, want)
 		}
 	}
 }
 
-func TestGitTopOutsideARepository(t *testing.T) {
+func TestTopOutsideARepository(t *testing.T) {
 	t.Setenv("GIT_CONFIG_GLOBAL", "/dev/null")
 	t.Setenv("GIT_CONFIG_SYSTEM", "/dev/null")
 	t.Setenv("GIT_CEILING_DIRECTORIES", filepath.Dir(t.TempDir()))

@@ -91,10 +91,10 @@ func defaultCommands() []Command {
 		{Name: msg.T("cmd.rvcopyurl"), Key: msg.S("Space v y"), run: func(a *Core) []Effect { return a.ReviewCommand("y") }},
 		{Name: msg.T("cmd.rvopenurl"), Key: msg.S("Space v o"), run: func(a *Core) []Effect { return a.ReviewCommand("o") }},
 		{Name: msg.T("cmd.treerefresh"), Key: msg.S("R"), run: func(a *Core) []Effect { a.Explorer.Refresh(); return nil }},
-		{Name: msg.T("cmd.treenewfile"), Key: msg.S("a"), run: func(a *Core) []Effect { return a.newFileIn(a.Explorer.targetDir()) }},
-		{Name: msg.T("cmd.treenewfolder"), Key: msg.S("A"), run: func(a *Core) []Effect { return a.newFolder() }},
-		{Name: msg.T("cmd.treerename"), Key: msg.S("r"), run: func(a *Core) []Effect { return a.renameFile() }},
-		{Name: msg.T("cmd.treedelete"), Key: msg.S("d"), run: func(a *Core) []Effect { return a.deleteFile() }},
+		{Name: msg.T("cmd.treenewfile"), Key: msg.S("a"), run: func(a *Core) []Effect { return a.explored(a.Explorer.NewFileHere()) }},
+		{Name: msg.T("cmd.treenewfolder"), Key: msg.S("A"), run: func(a *Core) []Effect { return a.explored(a.Explorer.NewFolderHere()) }},
+		{Name: msg.T("cmd.treerename"), Key: msg.S("r"), run: func(a *Core) []Effect { return a.explored(a.Explorer.Rename()) }},
+		{Name: msg.T("cmd.treedelete"), Key: msg.S("d"), run: func(a *Core) []Effect { return a.explored(a.Explorer.Delete()) }},
 		{Name: msg.T("cmd.theme"), Key: msg.T("cmd.theme.key"), run: func(a *Core) []Effect { return a.themePicker() }},
 		{Name: msg.T("cmd.reloadconfig"), Key: msg.S("Space o r"), run: func(a *Core) []Effect { return a.ExecCommand("config-reload") }},
 		{Name: msg.T("cmd.quit"), Key: msg.S("Ctrl+Q / Space q q"), run: func(a *Core) []Effect { return a.Quit() }},
@@ -269,7 +269,7 @@ func (a *Core) ExecCommand(line string) []Effect {
 			a.Status.Fail(msg.Err("ex.newfile.usage"))
 			return nil
 		}
-		return a.createFile(arg)
+		return a.explored(a.Explorer.CreateFile(arg))
 	case "bc", "bclose", "buffer-close":
 		return a.CloseTab(false)
 	case "bc!", "bclose!", "buffer-close!":

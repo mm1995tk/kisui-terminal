@@ -37,7 +37,7 @@ func (il *IDELink) PropView() *ProposalView {
 func (a *Core) resolveProposal(p *ideProposal, accept bool) {
 	if accept {
 		a.Status.Info("idep.accepted", a.Rel(p.NewPath))
-		a.treeTicks = treeRefreshTicks - 2 // the client writes the file after this reply
+		a.Explorer.RefreshIn(2) // the client writes the file after this reply
 		p.From <- ide.Saved(p.NewText)
 	} else {
 		a.Status.Info("idep.rejected", a.Rel(p.NewPath))

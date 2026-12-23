@@ -10,11 +10,6 @@ import (
 // CHANGES list in diff mode.
 const gitDiffRefreshTicks = 3
 
-// treeRefreshTicks is how many watch ticks pass between reloads of the file
-// tree (directory contents and git marks), so changes made outside the editor
-// show up.
-const treeRefreshTicks = 3
-
 // watchInterval is how often open files are compared with the disk.
 const watchInterval = time.Second
 
@@ -28,11 +23,7 @@ func (a *Core) handleWatch() []Effect {
 		return []Effect{WatchTimer()}
 	}
 	reload := a.checkDiskChanges()
-	a.treeTicks++
-	if reload || a.treeTicks >= treeRefreshTicks {
-		a.treeTicks = 0
-		a.Explorer.Refresh()
-	}
+	a.Explorer.Tick(reload)
 	effs := []Effect{WatchTimer()}
 	if a.Gd.On {
 		a.Gd.Ticks++

@@ -99,7 +99,7 @@ func treeTable() areaTable {
 			key:   "j",
 			also:  []string{"down"},
 			label: "areakey.down",
-			run:   func(a *Core) []Effect { e(a).Sel = min(len(e(a).Flat)-1, e(a).Sel+1); return nil },
+			run:   func(a *Core) []Effect { e(a).Down(1); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -111,7 +111,7 @@ func treeTable() areaTable {
 			key:   "k",
 			also:  []string{"up"},
 			label: "areakey.up",
-			run:   func(a *Core) []Effect { e(a).Sel = max(0, e(a).Sel-1); return nil },
+			run:   func(a *Core) []Effect { e(a).Up(1); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -123,7 +123,7 @@ func treeTable() areaTable {
 			key:   "ctrl+d",
 			also:  []string{"pgdown"},
 			label: "areakey.halfdown",
-			run:   func(a *Core) []Effect { e(a).Sel = min(len(e(a).Flat)-1, e(a).Sel+half(a)); return nil },
+			run:   func(a *Core) []Effect { e(a).Down(half(a)); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -135,7 +135,7 @@ func treeTable() areaTable {
 			key:   "ctrl+u",
 			also:  []string{"pgup"},
 			label: "areakey.halfup",
-			run:   func(a *Core) []Effect { e(a).Sel = max(0, e(a).Sel-half(a)); return nil },
+			run:   func(a *Core) []Effect { e(a).Up(half(a)); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -147,7 +147,7 @@ func treeTable() areaTable {
 			key:   "g",
 			also:  []string{"home"},
 			label: "areakey.top",
-			run:   func(a *Core) []Effect { e(a).Sel = 0; return nil },
+			run:   func(a *Core) []Effect { e(a).Top(); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -159,7 +159,7 @@ func treeTable() areaTable {
 			key:   "G",
 			also:  []string{"end"},
 			label: "areakey.bottom",
-			run:   func(a *Core) []Effect { e(a).Sel = len(e(a).Flat) - 1; return nil },
+			run:   func(a *Core) []Effect { e(a).Bottom(); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -171,7 +171,7 @@ func treeTable() areaTable {
 			key:   "enter",
 			also:  []string{"o"},
 			label: "areakey.tree.open",
-			run:   (*Core).treeOpen,
+			run:   func(a *Core) []Effect { return a.explored(e(a).OpenSelected()) },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -183,7 +183,7 @@ func treeTable() areaTable {
 			key:   "l",
 			also:  []string{"right"},
 			label: "areakey.tree.peek",
-			run:   (*Core).treePeek,
+			run:   func(a *Core) []Effect { return a.explored(e(a).PeekSelected()) },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -195,7 +195,7 @@ func treeTable() areaTable {
 			key:   "h",
 			also:  []string{"left"},
 			label: "areakey.tree.parent",
-			run:   func(a *Core) []Effect { e(a).collapseOrParent(); return nil },
+			run:   func(a *Core) []Effect { e(a).CollapseOrParent(); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -207,7 +207,7 @@ func treeTable() areaTable {
 			key:   "a",
 			also:  []string{"n"},
 			label: "areakey.tree.newfile",
-			run:   func(a *Core) []Effect { return a.newFileIn(e(a).targetDir()) },
+			run:   func(a *Core) []Effect { return a.explored(e(a).NewFileHere()) },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -219,7 +219,7 @@ func treeTable() areaTable {
 			key:   "A",
 			also:  []string{"N"},
 			label: "areakey.tree.newfolder",
-			run:   (*Core).newFolder,
+			run:   func(a *Core) []Effect { return a.explored(e(a).NewFolderHere()) },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -230,7 +230,7 @@ func treeTable() areaTable {
 		{
 			key:   "r",
 			label: "areakey.tree.rename",
-			run:   (*Core).renameFile,
+			run:   func(a *Core) []Effect { return a.explored(e(a).Rename()) },
 			also:  nil,
 			when:  0,
 			ok:    nil,
@@ -243,7 +243,7 @@ func treeTable() areaTable {
 			key:   "d",
 			also:  []string{"delete"},
 			label: "areakey.tree.delete",
-			run:   (*Core).deleteFile,
+			run:   func(a *Core) []Effect { return a.explored(e(a).Delete()) },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -1034,39 +1034,9 @@ func KeyName(key string) string {
 
 // ---- rows that are more than a call ----
 
-// treeOpen is Enter in the file tree: open the file and go to the editor, or
-// open or close the folder.
-func (a *Core) treeOpen() []Effect {
-	n := a.Explorer.selected()
-	switch {
-	case n == nil:
-	case n.isDir:
-		a.Explorer.Toggle(n)
-	case a.OpenFile(n.Path):
-		return a.SetFocus(FocusEditor)
-	}
-	return nil
-}
-
-// treePeek is l in the file tree: show the file in the transient tab and stay
-// in the tree, or expand the folder.
-func (a *Core) treePeek() []Effect {
-	n := a.Explorer.selected()
-	switch {
-	case n == nil:
-	case n.isDir:
-		if !n.expanded {
-			a.Explorer.Toggle(n)
-		}
-	default:
-		a.openTransient(n.Path)
-	}
-	return nil
-}
-
 // treeCopyPath is y / Y in the file tree.
 func (a *Core) treeCopyPath(abs bool) []Effect {
-	if n := a.Explorer.selected(); n != nil {
+	if n := a.Explorer.Selected(); n != nil {
 		a.copyPath(n.Path, abs)
 	}
 	return nil

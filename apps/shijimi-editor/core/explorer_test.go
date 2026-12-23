@@ -1,74 +1,149 @@
 package core
 
 import (
-	"sort"
+	"os"
+	"path/filepath"
 	"testing"
 )
 
-func TestNodeLessDirsFirstDotFirst(t *testing.T) {
-	ns := []*Node{
-		{
-			Name:     ".gitignore",
-			Path:     "",
-			isDir:    false,
-			expanded: false,
-			loaded:   false,
-			depth:    0,
-			parent:   nil,
-			children: nil,
-		}, {
-			Name:     ".github",
-			isDir:    true,
-			Path:     "",
-			expanded: false,
-			loaded:   false,
-			depth:    0,
-			parent:   nil,
-			children: nil,
-		}, {
-			Name:     "README.md",
-			Path:     "",
-			isDir:    false,
-			expanded: false,
-			loaded:   false,
-			depth:    0,
-			parent:   nil,
-			children: nil,
-		},
-		{
-			Name:     "src",
-			isDir:    true,
-			Path:     "",
-			expanded: false,
-			loaded:   false,
-			depth:    0,
-			parent:   nil,
-			children: nil,
-		}, {
-			Name:     "go.mod",
-			Path:     "",
-			isDir:    false,
-			expanded: false,
-			loaded:   false,
-			depth:    0,
-			parent:   nil,
-			children: nil,
-		}, {
-			Name:     ".env",
-			Path:     "",
-			isDir:    false,
-			expanded: false,
-			loaded:   false,
-			depth:    0,
-			parent:   nil,
-			children: nil,
-		},
+// explorerApp is a Core with the keys in the tree of a folder that has
+// dir/in.txt, a.txt and big.txt, which is too large to open.
+func explorerApp(t *testing.T) (*Core, string) {
+	t.Helper()
+	dir := t.TempDir()
+	if err := os.Mkdir(filepath.Join(dir, "dir"), 0o755); err != nil {
+		t.Fatal(err)
 	}
-	sort.SliceStable(ns, func(i, j int) bool { return nodeLess(ns[i], ns[j]) })
-	want := []string{".github", "src", ".env", ".gitignore", "go.mod", "README.md"}
-	for i, n := range ns {
-		if n.Name != want[i] {
-			t.Fatalf("pos %d: got %s want %s", i, n.Name, want[i])
+	for _, f := range []string{"a.txt", "dir/in.txt"} {
+		if err := os.WriteFile(filepath.Join(dir, f), []byte("x\n"), 0o644); err != nil {
+			t.Fatal(err)
 		}
+	}
+	big := filepath.Join(dir, "big.txt")
+	if err := os.WriteFile(big, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Truncate(big, maxOpenSize+1); err != nil {
+		t.Fatal(err)
+	}
+	a, _ := newTestCore(t, dir, "", 100, 30)
+	if a.Focus != FocusExplorer {
+		t.Fatalf("focus = %v, want the tree", a.Focus)
+	}
+	return a, dir
+}
+
+// answer types v for the question that is open.
+func answer(t *testing.T, a *Core, question, v string) {
+	t.Helper()
+	if !a.Pal.Open || a.Pal.prompt.Key != question {
+		t.Fatalf("question = %+v (open %v), want %s", a.Pal.prompt, a.Pal.Open, question)
+	}
+	a.Pal.Input.SetValue(v)
+	pressKeys(a, "enter")
+}
+
+// Enter shows the file and goes to the editor, l shows it in the transient tab
+// and stays, and neither leaves the tree when the file cannot be shown.
+func TestTreeKeysOpenFiles(t *testing.T) {
+	a, dir := explorerApp(t)
+	a.Explorer.Reveal(filepath.Join(dir, "a.txt"))
+	pressKeys(a, "l")
+	if len(a.Tabs) != 1 || !a.Tabs[0].Transient || a.Focus != FocusExplorer {
+		t.Fatalf("l: %d tabs, focus %v", len(a.Tabs), a.Focus)
+	}
+	pressKeys(a, "enter")
+	if len(a.Tabs) != 1 || a.Tabs[0].Transient || a.Focus != FocusEditor {
+		t.Fatalf("enter: %d tabs, focus %v", len(a.Tabs), a.Focus)
+	}
+	a.SetFocus(FocusExplorer)
+	a.Explorer.Reveal(filepath.Join(dir, "big.txt"))
+	pressKeys(a, "enter")
+	if len(a.Tabs) != 1 || a.Focus != FocusExplorer || !a.Status.Err {
+		t.Errorf("a file too large: %d tabs, focus %v, status %+v", len(a.Tabs), a.Focus, a.Status)
+	}
+}
+
+// A press shows the file and takes the keys to the tree; a double press takes
+// them to the editor, if it shows the file.
+func TestClickSideOnTheTree(t *testing.T) {
+	a, dir := explorerApp(t)
+	row := func(name string) int {
+		a.Explorer.Reveal(filepath.Join(dir, name))
+		return a.Explorer.Sel - a.Explorer.Scroll + 1 // under the title
+	}
+	y := row("a.txt")
+	a.SetFocus(FocusEditor)
+	a.ClickSide(y, false)
+	if a.Focus != FocusExplorer || len(a.Tabs) != 1 || !a.Tabs[0].Transient {
+		t.Fatalf("a press: focus %v, %d tabs", a.Focus, len(a.Tabs))
+	}
+	a.ClickSide(y, true)
+	if a.Focus != FocusEditor || a.Tabs[0].Transient {
+		t.Fatalf("a double press: focus %v", a.Focus)
+	}
+	a.ClickSide(row("big.txt"), true)
+	if a.Focus != FocusExplorer || len(a.Tabs) != 1 {
+		t.Errorf("a double press on a file too large: focus %v, %d tabs", a.Focus, len(a.Tabs))
+	}
+	a.SetFocus(FocusEditor)
+	a.ClickSide(0, false)
+	if a.Focus != FocusExplorer {
+		t.Errorf("a press on the title: focus %v", a.Focus)
+	}
+}
+
+// a, A, r and d of the tree ask for what they need, and the editor follows
+// what happened to the files.
+func TestTreeKeysChangeFiles(t *testing.T) {
+	a, dir := explorerApp(t)
+	at := func(name string) string { return filepath.Join(dir, name) }
+
+	a.Explorer.Reveal(at("a.txt"))
+	pressKeys(a, "a")
+	answer(t, a, "app.newfile", "made.txt")
+	if a.activePath() != at("made.txt") || a.Focus != FocusEditor {
+		t.Fatalf("a: shows %q, focus %v", a.activePath(), a.Focus)
+	}
+
+	a.SetFocus(FocusExplorer)
+	pressKeys(a, "r")
+	answer(t, a, "app.newname", "renamed.txt")
+	if a.activePath() != at("renamed.txt") || a.Status.Msg.Key != "app.renamed" || a.Status.Err {
+		t.Errorf("r: the tab is on %q, status %+v", a.activePath(), a.Status)
+	}
+	if n := a.Explorer.Selected(); n == nil || n.Path != at("renamed.txt") {
+		t.Errorf("r: the tree is on %+v", n)
+	}
+
+	pressKeys(a, "r")
+	answer(t, a, "app.newname", "a.txt")
+	if a.activePath() != at("renamed.txt") || a.Status.Msg.Key != "app.exists" || !a.Status.Err {
+		t.Errorf("r to a file that exists: %q, status %+v", a.activePath(), a.Status)
+	}
+
+	pressKeys(a, "d")
+	answer(t, a, "app.confirmdelete", "y")
+	if _, err := os.Stat(at("renamed.txt")); err == nil || a.Status.Msg.Key != "app.deleted" {
+		t.Errorf("d: %v, status %+v", err, a.Status)
+	}
+
+	pressKeys(a, "A")
+	answer(t, a, "app.newfolder", "folder")
+	if n := a.Explorer.Selected(); n == nil || n.Path != at("folder") || a.Focus != FocusExplorer {
+		t.Errorf("A: the tree is on %+v, focus %v", n, a.Focus)
+	}
+}
+
+// `:new` and Space b n make files relative to the root.
+func TestNewFileCommand(t *testing.T) {
+	a, dir := explorerApp(t)
+	a.ExecCommand("new dir/x.txt")
+	if a.activePath() != filepath.Join(dir, "dir", "x.txt") || a.Focus != FocusEditor {
+		t.Errorf(":new shows %q, focus %v", a.activePath(), a.Focus)
+	}
+	a.newFile()
+	if got := a.Pal.Input.Value(); got != dir+"/" {
+		t.Errorf("Space b n starts at %q", got)
 	}
 }

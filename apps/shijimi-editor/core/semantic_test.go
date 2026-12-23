@@ -204,7 +204,6 @@ func TestSemanticTabsSkipsImageTab(t *testing.T) {
 		Lsp:            nil,
 		Focus:          0,
 		Explorer:       nil,
-		treeTicks:      0,
 		shared:         nil,
 		Pal:            nil,
 		wsPick:         symbolPicker{rows: nil, client: nil},

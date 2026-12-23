@@ -159,7 +159,7 @@ func (a *Core) answerTrust(choice int) []Effect {
 	// been typed into it: every key went to the question)
 	a.Search.SetDefaults(a.Cfg.Search)
 	effects = append(effects, a.ExecCommand("lsp-restart")...)
-	a.Explorer.loadGitStatus()
+	a.Explorer.LoadGitStatus()
 	switch {
 	case failed != nil:
 		a.Status.Fail(failed)

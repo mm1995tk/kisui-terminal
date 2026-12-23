@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/extcmd"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/explorer"
 )
 
 func touchLater(t *testing.T, path, content string) {
@@ -81,7 +82,7 @@ func TestWatchRefreshesTreeAfterExternalChange(t *testing.T) {
 	t.Setenv("GIT_CONFIG_GLOBAL", "/dev/null")
 	t.Setenv("GIT_CONFIG_SYSTEM", "/dev/null")
 	a := newCoreWithText(t, "one\n")
-	dir := a.Explorer.root.Path
+	dir := a.Root
 	// b.txt is not open in a tab, so only the periodic refresh can notice it.
 	path := filepath.Join(dir, "b.txt")
 	os.WriteFile(path, []byte("b\n"), 0o644)
@@ -115,9 +116,9 @@ func TestWatchRefreshesTreeAfterExternalChange(t *testing.T) {
 
 	os.WriteFile(filepath.Join(dir, "new.txt"), []byte("x"), 0o644)
 	os.WriteFile(path, []byte("changed\n"), 0o644)
-	tick(treeRefreshTicks - 1)
+	tick(explorer.RefreshTicks - 1)
 	if a.Explorer.Git[path] != "" || hasNode("new.txt") {
-		t.Fatal("tree refreshed before treeRefreshTicks")
+		t.Fatal("tree refreshed before it was due")
 	}
 	tick(1)
 	if a.Explorer.Git[path] != "M" {
@@ -128,9 +129,9 @@ func TestWatchRefreshesTreeAfterExternalChange(t *testing.T) {
 	}
 
 	extcmd.Run(dir, nil, "git", "checkout", ".")
-	tick(treeRefreshTicks - 1)
+	tick(explorer.RefreshTicks - 1)
 	if a.Explorer.Git[path] != "M" {
-		t.Fatalf("mark cleared before treeRefreshTicks: %q", a.Explorer.Git[path])
+		t.Fatalf("mark cleared before the reload was due: %q", a.Explorer.Git[path])
 	}
 	tick(1)
 	if a.Explorer.Git[path] != "" {

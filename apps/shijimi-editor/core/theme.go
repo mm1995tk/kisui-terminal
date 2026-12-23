@@ -6,6 +6,8 @@ import (
 	"strings"
 
 	"github.com/alecthomas/chroma/v2"
+
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/explorer"
 )
 
 // SyntaxColors are the token colors a theme provides.
@@ -13,12 +15,6 @@ type SyntaxColors struct {
 	Text, Comment, Preproc, Keyword, Namespace, Type, Name, Function string
 	Const, String, Escape, Number                                    string
 	Control                                                          string // if, return, ... (semantic tokens); "" = Keyword
-}
-
-// IconOverride replaces parts of an icon in a theme. Empty fields keep the
-// default.
-type IconOverride struct {
-	Glyph, Color string
 }
 
 // Theme is a complete color scheme for the UI and syntax highlighting.
@@ -63,9 +59,9 @@ type Theme struct {
 
 	Syntax SyntaxColors
 
-	// Icons overrides file tree icons by icon kind (see icons.go). Kinds not
-	// listed keep the default icon.
-	Icons map[string]IconOverride
+	// Icons overrides file tree icons by icon kind (explorer.IconFor). Kinds
+	// not listed keep the default icon.
+	Icons map[string]explorer.IconOverride
 }
 
 var DarkPlus = Theme{
@@ -152,7 +148,7 @@ var LightPlus = Theme{
 	},
 	// The default icon colors are tuned for dark backgrounds; darken the ones
 	// that wash out on white.
-	Icons: map[string]IconOverride{
+	Icons: map[string]explorer.IconOverride{
 		"folder":      {Color: "#3b7bb5", Glyph: ""},
 		"folder-open": {Color: "#3b7bb5", Glyph: ""},
 		"default":     {Color: "#6e6e6e", Glyph: ""},

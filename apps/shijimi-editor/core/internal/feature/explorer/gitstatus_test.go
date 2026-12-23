@@ -1,4 +1,4 @@
-package core
+package explorer
 
 import (
 	"encoding/json"
@@ -14,11 +14,12 @@ import (
 // The file explorer keeps its git status for a GUI (ctl.PrimaryFile.Git): the
 // letters of git status by absolute path and the ignored paths, and the same
 // value while nothing changes.
-func TestExplorerGitReport(t *testing.T) {
+func TestGitReport(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git not found")
 	}
-	untrusted(t)
+	t.Setenv("GIT_CONFIG_GLOBAL", "/dev/null")
+	t.Setenv("GIT_CONFIG_SYSTEM", "/dev/null")
 	root, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -43,7 +44,7 @@ func TestExplorerGitReport(t *testing.T) {
 	os.Mkdir(filepath.Join(root, "out"), 0o755)
 	os.WriteFile(filepath.Join(root, "out", "x"), []byte("x\n"), 0o644)
 
-	e := NewExplorer(root)
+	e := New(root)
 	r := e.GitReport()
 	if r == nil {
 		t.Fatal("no report in a git repository")
@@ -54,27 +55,28 @@ func TestExplorerGitReport(t *testing.T) {
 	if !slices.Equal(r.Ignored, []string{filepath.Join(root, "out")}) {
 		t.Errorf("ignored: %v", r.Ignored)
 	}
-	e.loadGitStatus()
+	e.LoadGitStatus()
 	if e.GitReport() != r {
 		t.Error("a new value while nothing changed")
 	}
 	os.Remove(filepath.Join(root, "new.txt"))
-	e.loadGitStatus()
+	e.LoadGitStatus()
 	if g := e.GitReport(); g == r || len(g.Status) != 1 {
 		t.Errorf("after a change: %v", g)
 	}
-	if NewExplorer(t.TempDir()).GitReport() != nil {
+	if New(t.TempDir()).GitReport() != nil {
 		t.Error("a report outside a git repository")
 	}
 }
 
 // However long the paths are, the report keeps them under maxGitBytes in all,
 // so that the line to kisui stays under its limit.
-func TestExplorerGitReportKeepsUnderTheBytes(t *testing.T) {
+func TestGitReportKeepsUnderTheBytes(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git not found")
 	}
-	untrusted(t)
+	t.Setenv("GIT_CONFIG_GLOBAL", "/dev/null")
+	t.Setenv("GIT_CONFIG_SYSTEM", "/dev/null")
 	root := t.TempDir()
 	cmd := exec.Command("git", "init", "-q")
 	cmd.Dir = root
@@ -85,7 +87,7 @@ func TestExplorerGitReportKeepsUnderTheBytes(t *testing.T) {
 	for i := range 5000 {
 		os.WriteFile(filepath.Join(root, fmt.Sprintf("%s%05d", long, i)), nil, 0o644)
 	}
-	r := NewExplorer(root).GitReport()
+	r := New(root).GitReport()
 	if r == nil {
 		t.Fatal("no report")
 	}

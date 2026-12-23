@@ -14,16 +14,13 @@ import (
 // files below it in the diff mode, which row (of the screen's body) is over.
 // bodyH is the height of the body.
 func (a *Core) WheelSide(row, bodyH, wheel int) {
-	e := a.Explorer
 	if a.ChangesListShown() && row >= a.ExplorerH() {
 		g := &a.Gd
 		body := bodyH - a.ExplorerH() - 1
 		g.Scroll = Clamp(g.Scroll+wheel, 0, max(0, len(g.Vis())-body))
 		g.KeepSelVisible(body)
 	} else {
-		eh := a.ExplorerH()
-		e.Scroll = Clamp(e.Scroll+wheel, 0, max(0, len(e.Flat)-(eh-1)))
-		e.Sel = Clamp(e.Sel, e.Scroll, e.Scroll+eh-2)
+		a.Explorer.Wheel(wheel, a.ExplorerH()-1)
 	}
 }
 
@@ -71,20 +68,7 @@ func (a *Core) ClickSide(sy int, double bool) []Effect {
 		}
 		return a.SetFocus(FocusChanges)
 	}
-	row := sy - 1 + a.Explorer.Scroll
-	if sy >= 1 && row < len(a.Explorer.Flat) {
-		a.Explorer.Sel = row
-		n := a.Explorer.Flat[row]
-		switch {
-		case n.isDir:
-			a.Explorer.Toggle(n)
-		case !double:
-			a.openTransient(n.Path)
-		case a.OpenFile(n.Path):
-			return a.SetFocus(FocusEditor)
-		}
-	}
-	return a.SetFocus(FocusExplorer)
+	return a.explored(a.Explorer.Click(sy-1, double))
 }
 
 // ScrollCard scrolls the open review card by d rows.
