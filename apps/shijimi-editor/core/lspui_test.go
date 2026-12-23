@@ -90,13 +90,13 @@ func withServer(t *testing.T, src string, answer lsptest.Answer) *Core {
 		t.Fatal(err)
 	}
 	a := newCoreAt(dir, "")
-	a.Lsp.start = lsptest.Start(map[string]any{
+	a.Lsp.Launch = lsptest.Start(map[string]any{
 		"completionProvider":      map[string]any{},
 		"definitionProvider":      true,
 		"codeActionProvider":      map[string]any{"resolveProvider": true},
 		"workspaceSymbolProvider": true,
 	}, answer)
-	t.Cleanup(a.Lsp.stopAll)
+	t.Cleanup(a.Lsp.StopAll)
 	resized(a, 100, 30)
 	if !a.OpenFile(f) {
 		t.Fatal("a.go did not open")

@@ -42,7 +42,7 @@ func (a *Core) workspaceSymbols() []Effect {
 		a.Status.Fail(msg.Err("lspui.noserver"))
 		return nil
 	}
-	c := a.Lsp.client(t, "workspaceSymbolProvider")
+	c := a.clientWith(t, "workspaceSymbolProvider")
 	if c == nil {
 		a.Status.Fail(msg.Err("symui.wsunsupported"))
 		return nil

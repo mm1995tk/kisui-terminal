@@ -12,6 +12,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/syntax"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/theme"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/markdown"
+	"github.com/mm1995tk/shijimi-editor/core/internal/port/lsp"
 )
 
 type tabKind int
@@ -27,7 +28,7 @@ const (
 // server, and the version of the buffer they last got.
 type tabLSP struct {
 	version int
-	servers []serverSlot
+	servers []lsp.Slot
 }
 
 // headView is the file as the commit rev has it, read-only, shown in place of

@@ -30,7 +30,7 @@ func (a *Core) HoverDwell(msg HoverDwell) []Effect {
 	if t == nil || t.Kind() != TabText || t.Lang == nil {
 		return nil
 	}
-	c := a.Lsp.client(t, "hoverProvider")
+	c := a.clientWith(t, "hoverProvider")
 	if c == nil {
 		return nil // no server yet: stay silent, the pointer did not ask for an error
 	}

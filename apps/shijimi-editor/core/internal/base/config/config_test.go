@@ -651,7 +651,7 @@ func TestPRHostsForgejo(t *testing.T) {
 }
 
 // The marks that say a languages.toml other than the built-in one chose a
-// language's servers or wrote a server's table (core/tsgo.go reads them).
+// language's servers or wrote a server's table (core/internal/port/lsp/tsgo.go reads them).
 func TestChosenMarks(t *testing.T) {
 	root := t.TempDir()
 	xdg := t.TempDir()

@@ -213,7 +213,7 @@ func (a *Core) ideCall(m IDECall) (res ide.Reply, cmd []Effect, pending bool) {
 		out := []map[string]any{}
 		for _, p := range paths {
 			ds := []map[string]any{}
-			for _, d := range a.Lsp.diagnostics(p) {
+			for _, d := range a.Lsp.Diagnostics(p) {
 				ds = append(ds, map[string]any{
 					"message": d.Message, "severity": lspSeverity[lspdata.SeverityOf(d.Severity)], "source": d.Source,
 					"range": map[string]any{

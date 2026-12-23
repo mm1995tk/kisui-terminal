@@ -21,7 +21,7 @@ func (a *Core) SendContext() []Effect {
 		return nil
 	}
 	b := t.Buf
-	a.Agent.OfferContext(agent.PlaceIn(b, a.Rel(b.Path), a.Lsp.diagnostics(b.Path)).Text(a.text))
+	a.Agent.OfferContext(agent.PlaceIn(b, a.Rel(b.Path), a.Lsp.Diagnostics(b.Path)).Text(a.text))
 	return nil
 }
 

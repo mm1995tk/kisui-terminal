@@ -339,7 +339,7 @@ func (a *Core) ExecCommand(line string) []Effect {
 	case "replace", "rep":
 		return a.OpenSearchArgs(arg, true)
 	case "lsp-restart":
-		a.Lsp.restart()
+		a.Lsp.Restart()
 		for _, t := range a.Tabs {
 			if t.Kind() == TabText {
 				a.attachLSP(t)
@@ -366,7 +366,7 @@ func (a *Core) ExecCommand(line string) []Effect {
 		a.port.ConfigRead(a.Cfg)
 		a.Commands = defaultCommands()
 		a.Find.Input.Placeholder = msg.T("app.find")
-		a.Lsp.cfg = a.Cfg
+		a.Lsp.Cfg = a.Cfg
 		a.Explorer.Icons = a.Cfg.Editor.FileIcons
 		// No theme (or an unknown one) falls back to the default theme, as at startup.
 		if name := a.Cfg.Editor.Theme; name == "" || !a.setTheme(name) {

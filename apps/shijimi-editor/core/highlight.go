@@ -43,7 +43,7 @@ func (a *Core) semanticCmd(t *Tab) []Effect {
 	if t.Lang == nil || !h.SemanticBehind(t.Buf) || t.lspOn.version != t.Buf.Version {
 		return nil
 	}
-	c := a.Lsp.client(t, "semanticTokensProvider")
+	c := a.clientWith(t, "semanticTokensProvider")
 	if c == nil {
 		return nil
 	}

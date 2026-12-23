@@ -29,10 +29,10 @@ type Server struct {
 	// user's directory or the project's .shijimi-editor/, a .local.toml too)
 	// has the server's table, whatever it sets there; a key the project may not
 	// set counts too. A TypeScript language whose server is customized does not
-	// switch to tsgo by itself (core/tsgo.go).
+	// switch to tsgo by itself (core/internal/port/lsp/tsgo.go).
 	Customized bool
 	// CommandChosen is whether the user's own directory set the command. The
-	// command of tsgo is then used as it is, not looked for (core/tsgo.go).
+	// command of tsgo is then used as it is, not looked for (core/internal/port/lsp/tsgo.go).
 	CommandChosen bool
 }
 
@@ -46,7 +46,7 @@ type Language struct {
 	Servers    []string
 	// ServersChosen is whether a languages.toml other than the built-in one
 	// set language-servers. Only the built-in choice of servers switches to
-	// tsgo by itself (core/tsgo.go).
+	// tsgo by itself (core/internal/port/lsp/tsgo.go).
 	ServersChosen bool
 	IndentUnit    string
 	// Formatter, when set, is what :fmt runs instead of the language server.
@@ -686,7 +686,7 @@ command = "rust-analyzer"
 command = "typescript-language-server"
 args = ["--stdio"]
 
-# TypeScript 7 (the Go port). Its command is looked for (core/tsgo.go): tsgo,
+# TypeScript 7 (the Go port). Its command is looked for (core/internal/port/lsp/tsgo.go): tsgo,
 # then a tsc of version 7 or later.
 [language-server.tsgo]
 command = "tsgo"

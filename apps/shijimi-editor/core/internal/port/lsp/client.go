@@ -35,7 +35,7 @@ type Event struct {
 	// page (window/showDocument).
 	Document string
 	// Resolved is set when the editor has finished looking for the command of
-	// a server (core/tsgo.go); no server sent it.
+	// a server (tsgo.go); no server sent it.
 	Resolved *Resolved
 }
 

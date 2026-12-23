@@ -67,7 +67,7 @@ type Core struct {
 	port           Port   // the UI's side of what the core cannot do itself (New)
 	releases       bool   // the terminal reports key releases (the ReleasesReported input)
 	copyOnOpenFail string // the URL openPRURL asked to open: copy it if that fails
-	Lsp            *lspManager
+	Lsp            *lsp.Manager
 	Focus          Focus
 	Explorer       *explorer.Tree // the file tree (explorer.go)
 	shared         *Shared        // what the process has one of (open files, the build)
@@ -196,7 +196,7 @@ func build(sh *Shared, p Port, root string, single bool) (*Core, error) {
 		Root:     root,
 		Trust:    folderTrust{State: folder, pr: waitingPR{open: nil, seq: 0}},
 		Cfg:      cfg,
-		Lsp:      newLSPManager(cfg, root),
+		Lsp:      lsp.NewManager(cfg, root),
 		Explorer: tree,
 		shared:   sh,
 		Pal:      newPalette(portOrNop(p).Text),
@@ -322,7 +322,7 @@ func (a *Core) Close() {
 			t.Buf.Release()
 		}
 	}
-	a.Lsp.stopAll()
+	a.Lsp.StopAll()
 	extcmd.Restrict(a.Root, extcmd.Off)
 }
 
@@ -532,7 +532,7 @@ func (a *Core) writeTab(t *Tab) bool {
 		a.Status.Fail(err)
 		return false
 	}
-	cs, _ := a.Lsp.clientsFor(t)
+	cs, _ := a.clientsFor(t)
 	a.SyncLSP()
 	for _, c := range cs {
 		c.DidSave(t.Buf.Path)
@@ -998,11 +998,7 @@ func (a *Core) handleLSPEvent(e lsp.Event) []Effect {
 		}
 		return a.openURL(e.Document)
 	case e.URI != "":
-		p := lspdata.Path(e.URI)
-		if a.Lsp.Diags[p] == nil {
-			a.Lsp.Diags[p] = map[string][]lspdata.Diagnostic{}
-		}
-		a.Lsp.Diags[p][e.Server] = e.Diagnostics
+		a.Lsp.Diagnosed(e)
 	}
 	return nil
 }
@@ -1306,10 +1302,10 @@ func (a *Core) completionTyped(t *Tab, r rune) []Effect {
 	}
 	// Typing must not report a missing or starting server; only an explicit
 	// request does.
-	if a.Lsp.client(t, "completionProvider") == nil {
+	if a.clientWith(t, "completionProvider") == nil {
 		return nil
 	}
-	cs, _ := a.Lsp.clientsFor(t)
+	cs, _ := a.clientsFor(t)
 	for _, c := range cs {
 		if c.IsCompletionTrigger(r) {
 			return a.completion()
@@ -1365,7 +1361,7 @@ func (a *Core) EditorOpts(t *Tab, focused bool) EditorOpts {
 		Relative:     a.relativeLineNumbers(),
 		IndentGuides: a.Cfg.Editor.IndentGuides,
 		title:        a.TitleOf(t),
-		diags:        a.Lsp.diagnostics(t.Buf.Path),
+		diags:        a.Lsp.Diagnostics(t.Buf.Path),
 		extras:       extras,
 		point:        point,
 		marks:        a.marksOn(t),

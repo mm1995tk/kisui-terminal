@@ -4,12 +4,10 @@ import (
 	"context"
 	"maps"
 	"slices"
-	"sort"
 	"strings"
 	"time"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/config"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/lspdata"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/regular"
@@ -20,99 +18,18 @@ import (
 
 const LspTimeout = 10 * time.Second
 
-// lspManager starts language servers on demand and keeps diagnostics.
-type lspManager struct {
-	cfg     *config.Config
-	root    string
-	clients map[string]*lsp.Client // key: server name + "\x00" + root
-	failed  map[string]bool
-	events  chan lsp.Event
-	Diags   map[string]map[string][]lspdata.Diagnostic // path -> server -> diags
-
-	tsgo tsgoState // the command of tsgo (tsgo.go)
-	env  tsgoEnv
-	// start starts a server; the tests replace it.
-	start func(s *config.Server, root string, events chan<- lsp.Event) (*lsp.Client, error)
-}
-
-func newLSPManager(cfg *config.Config, root string) *lspManager {
-	lspManager2 := lspManager{
-		cfg: cfg, root: root,
-		clients: map[string]*lsp.Client{},
-		failed:  map[string]bool{},
-		events:  make(chan lsp.Event, 256),
-		Diags:   map[string]map[string][]lspdata.Diagnostic{},
-		env:     defaultTSGoEnv(),
-		start:   lsp.Start,
-		tsgo: tsgoState{
-			resolved: false,
-			path:     "",
-			running:  false,
-			cancel:   nil,
-			gen:      0,
-		},
-	}
-	return &lspManager2
-}
-
-// clientsFor returns running clients for a tab, starting them if needed.
-// Errors (e.g. server binary missing) are returned once per server. A slot
-// still waiting for tsgo to resolve has no client.
-func (m *lspManager) clientsFor(t *Tab) ([]*lsp.Client, []error) {
+// clientsFor returns the running clients of the servers t is open on, starting
+// them if needed, and what went wrong (lsp.Manager.Clients).
+func (a *Core) clientsFor(t *Tab) ([]*lsp.Client, []error) {
 	if t.Kind() != TabText || t.Lang == nil || t.Buf.Path == "" {
 		return nil, nil
 	}
-	var out []*lsp.Client
-	var errs []error
-	root := t.Lang.FindRoot(t.Buf.Path, m.root)
-	for _, s := range t.lspOn.servers {
-		if s.wait != slotReady {
-			continue
-		}
-		c, err := m.clientFor(s.name, root)
-		if err != nil {
-			errs = append(errs, err)
-		}
-		if c != nil {
-			out = append(out, c)
-		}
-	}
-	return out, errs
+	return a.Lsp.Clients(t.Lang, t.Buf.Path, t.lspOn.servers)
 }
 
-// clientFor returns the running server name for root, starting it if needed.
-// The error is returned only the first time it fails; after that it is nil,
-// as is the client.
-func (m *lspManager) clientFor(name, root string) (*lsp.Client, error) {
-	key := name + "\x00" + root
-	if c, ok := m.clients[key]; ok {
-		return c, nil
-	}
-	if m.failed[key] {
-		return nil, nil
-	}
-	s := m.cfg.Servers[name]
-	if s == nil {
-		m.failed[key] = true
-		return nil, msg.Err("lspui.noconfig", name)
-	}
-	if name == tsgoServer && !s.CommandChosen && m.tsgo.path != "" {
-		found := *s
-		found.Command = m.tsgo.path
-		s = &found
-	}
-	c, err := m.start(s, root, m.events)
-	if err != nil {
-		m.failed[key] = true
-		return nil, err
-	}
-	m.clients[key] = c
-	return c, nil
-}
-
-// client returns the first client for t that supports capability.
-func (m *lspManager) client(t *Tab, capability string) *lsp.Client {
-	cs, _ := m.clientsFor(t)
+// clientWith returns the first client for t that supports capability.
+func (a *Core) clientWith(t *Tab, capability string) *lsp.Client {
+	cs, _ := a.clientsFor(t)
 	for _, c := range cs {
 		if c.Supports(capability) {
 			return c
@@ -120,34 +37,6 @@ func (m *lspManager) client(t *Tab, capability string) *lsp.Client {
 	}
 	return nil
 }
-
-func (m *lspManager) diagnostics(path string) []lspdata.Diagnostic {
-	var out []lspdata.Diagnostic
-	for _, ds := range m.Diags[path] {
-		out = append(out, ds...)
-	}
-	sort.SliceStable(out, func(i, j int) bool {
-		a, b := out[i].Range.Start, out[j].Range.Start
-		return a.Line < b.Line || (a.Line == b.Line && a.Character < b.Character)
-	})
-	return out
-}
-
-func (m *lspManager) stopAll() {
-	for _, c := range m.clients {
-		c.Stop()
-	}
-}
-
-func (m *lspManager) restart() {
-	m.stopAll()
-	m.clients = map[string]*lsp.Client{}
-	m.failed = map[string]bool{}
-	m.Diags = map[string]map[string][]lspdata.Diagnostic{}
-	m.forgetTSGo()
-}
-
-// ---- app integration ----
 
 // lspDid does what the outcomes of the language servers' feature ask of the
 // editor.
@@ -242,8 +131,8 @@ func (a *Core) attachLSP(t *Tab) {
 	if t.Lang.IndentUnit != "" {
 		t.Buf.SetIndentUnit(t.Lang.IndentUnit)
 	}
-	t.lspOn.servers = a.Lsp.serversFor(t.Lang)
-	cs, errs := a.Lsp.clientsFor(t)
+	t.lspOn.servers = a.Lsp.ServersFor(t.Lang)
+	cs, errs := a.clientsFor(t)
 	for _, err := range errs {
 		a.Status.Fail(err)
 	}
@@ -253,8 +142,43 @@ func (a *Core) attachLSP(t *Tab) {
 	t.lspOn.version = t.Buf.Version
 }
 
+// tsgoResolved takes the answer of `tsc --version`: each open tab with a
+// waiting slot gets its server, and is opened on it with its text as it is
+// now.
+func (a *Core) tsgoResolved(r lsp.Resolved) {
+	if !a.Lsp.Found(r) {
+		return
+	}
+	for _, t := range a.Tabs {
+		if t.Kind() != TabText || t.Lang == nil || !t.waitsForServer() {
+			continue
+		}
+		// the servers it has are brought up to date first, so that its
+		// version is the one sent with didOpen
+		a.syncTab(t)
+		for i, s := range t.lspOn.servers {
+			if !s.Waiting() {
+				continue
+			}
+			filled, c, err := a.Lsp.Fill(t.Lang, t.Buf.Path, s)
+			t.lspOn.servers[i] = filled
+			if err != nil {
+				a.Status.Fail(err)
+			}
+			if c != nil {
+				c.DidOpen(t.Buf.Path, t.Lang.ID(), t.Buf.Text(), t.Buf.Version+1)
+			}
+		}
+	}
+}
+
+// waitsForServer reports whether one of t's server slots is still waiting.
+func (t *Tab) waitsForServer() bool {
+	return slices.ContainsFunc(t.lspOn.servers, lsp.Slot.Waiting)
+}
+
 func (a *Core) detachLSP(t *Tab) {
-	cs, _ := a.Lsp.clientsFor(t)
+	cs, _ := a.clientsFor(t)
 	for _, c := range cs {
 		c.DidClose(t.Buf.Path)
 	}
@@ -272,7 +196,7 @@ func (a *Core) syncTab(t *Tab) {
 	if t.Kind() != TabText || t.Lang == nil || t.Buf.Version == t.lspOn.version {
 		return
 	}
-	cs, _ := a.Lsp.clientsFor(t)
+	cs, _ := a.clientsFor(t)
 	text := t.Buf.Text()
 	for _, c := range cs {
 		c.DidChange(t.Buf.Path, text, t.Buf.Version+1)
@@ -306,7 +230,7 @@ func (a *Core) lspRequest(capability string, f func(ctx context.Context, c *lsp.
 		a.Status.Fail(msg.Err("lspui.noserver"))
 		return nil
 	}
-	c := a.Lsp.client(t, capability)
+	c := a.clientWith(t, capability)
 	if c == nil {
 		a.Status.Fail(msg.Err("lspui.unsupported", capability))
 		return nil
@@ -408,7 +332,7 @@ func (a *Core) codeAction() []Effect {
 	if t == nil || t.Kind() != TabText {
 		return nil
 	}
-	rng, diags := lspui.ActionRange(t.Buf, a.Lsp.diagnostics(t.Buf.Path))
+	rng, diags := lspui.ActionRange(t.Buf, a.Lsp.Diagnostics(t.Buf.Path))
 	return a.lspRequest("codeActionProvider", func(ctx context.Context, c *lsp.Client, t *Tab) Event {
 		actions, err := c.CodeActions(ctx, t.Buf.Path, rng, diags)
 		if err != nil {
@@ -459,7 +383,7 @@ func (a *Core) diagnosticPicker() []Effect {
 	paths := slices.Sorted(maps.Keys(a.Lsp.Diags))
 	files := make([]lspui.FileDiagnostics, len(paths))
 	for i, p := range paths {
-		files[i] = lspui.FileDiagnostics{Path: p, Diags: a.Lsp.diagnostics(p)}
+		files[i] = lspui.FileDiagnostics{Path: p, Diags: a.Lsp.Diagnostics(p)}
 	}
 	return a.lspDid(lspui.Diagnostics(files, a.Rel))
 }
@@ -470,7 +394,7 @@ func (a *Core) gotoDiagnostic(dir int) []Effect {
 	if t == nil {
 		return nil
 	}
-	return a.lspDid(lspui.StepDiagnostic(t.Buf, a.Lsp.diagnostics(t.Buf.Path), dir))
+	return a.lspDid(lspui.StepDiagnostic(t.Buf, a.Lsp.Diagnostics(t.Buf.Path), dir))
 }
 
 // Completing reports whether the completion list is open and can be used on
@@ -489,28 +413,14 @@ func (a *Core) insertCompletion(in lspui.Insert) {
 	a.Helix.InsertCompletion(b, start, in.Text)
 }
 
+// lspStatus is the running servers of the current tab as the status line shows
+// them.
 func (a *Core) lspStatus() string {
 	t := a.Cur()
 	if t == nil || t.Kind() != TabText || t.Lang == nil {
 		return ""
 	}
-	var names []string
-	root := t.Lang.FindRoot(t.Buf.Path, a.Root)
-	for _, s := range t.lspOn.servers {
-		n := s.name
-		if s.wait != slotReady {
-			continue // not shown until it is chosen
-		}
-		if c, ok := a.Lsp.clients[n+"\x00"+root]; ok {
-			select {
-			case <-c.Ready():
-				names = append(names, n)
-			default:
-				names = append(names, n+"…")
-			}
-		}
-	}
-	return strings.Join(names, ",")
+	return a.Lsp.Running(t.Lang, t.Buf.Path, t.lspOn.servers)
 }
 
 // jumpTo opens the file of l and puts the cursor at the start of its range.
@@ -537,7 +447,7 @@ func (a *Core) handleLSPReply(ev lspReply) []Effect {
 		}
 		var diags []lspdata.Diagnostic
 		if t != nil {
-			diags = a.Lsp.diagnostics(t.Buf.Path)
+			diags = a.Lsp.Diagnostics(t.Buf.Path)
 		}
 		return a.lspDid(a.LspUI.Hover.Take(lspui.HoverReply(in), a.shownBuf(), diags))
 	case locationsMsg:
@@ -579,7 +489,7 @@ func (a *Core) handleLSPReply(ev lspReply) []Effect {
 }
 
 // LspEvents is where the language servers send what they have to say.
-func (a *Core) LspEvents() <-chan lsp.Event { return a.Lsp.events }
+func (a *Core) LspEvents() <-chan lsp.Event { return a.Lsp.Events() }
 
 // CloseCompletion closes the completion popup.
 func (a *Core) CloseCompletion() { a.LspUI.Comp = nil }

@@ -33,7 +33,7 @@ func (a *Core) signatureHelp(manual bool) []Effect {
 	if manual {
 		return a.lspRequest("signatureHelpProvider", req)
 	}
-	c := a.Lsp.client(t, "signatureHelpProvider")
+	c := a.clientWith(t, "signatureHelpProvider")
 	if c == nil {
 		return nil
 	}
@@ -48,7 +48,7 @@ func (a *Core) signatureTyped(t *Tab, r rune) []Effect {
 		a.LspUI.Sig.Close()
 		return nil
 	}
-	cs, _ := a.Lsp.clientsFor(t)
+	cs, _ := a.clientsFor(t)
 	for _, c := range cs {
 		if c.IsSignatureTrigger(r) {
 			return a.signatureHelp(false)

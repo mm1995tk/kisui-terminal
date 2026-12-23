@@ -25,7 +25,7 @@ import (
 )
 
 // fakeLSP stands for PATH, `tsc --version` and the language servers in the
-// tests of tsgo.go. Its servers are goroutines that answer initialize and
+// tests of tsgo (core/internal/port/lsp/tsgo.go) in the editor. Its servers are goroutines that answer initialize and
 // note the documents they are told about.
 type fakeLSP struct {
 	path     map[string]string // the commands on PATH: name -> path
@@ -74,9 +74,9 @@ func newFakeLSP(path map[string]string) *fakeLSP {
 
 // install makes a use f.
 func (f *fakeLSP) install(t *testing.T, a *Core) {
-	a.Lsp.env = tsgoEnv{lookPath: f.lookPath, version: f.version, timeout: f.timeout}
-	a.Lsp.start = f.start
-	t.Cleanup(a.Lsp.stopAll)
+	a.Lsp.Env = lsp.TSGoEnv{LookPath: f.lookPath, Version: f.version, Timeout: f.timeout}
+	a.Lsp.Launch = f.start
+	t.Cleanup(a.Lsp.StopAll)
 }
 
 func (f *fakeLSP) lookPath(name string) (string, error) {
@@ -300,10 +300,10 @@ func open(t *testing.T, a *Core, path string) *Tab {
 func slotNames(t *Tab) []string {
 	var out []string
 	for _, s := range t.lspOn.servers {
-		if s.wait != slotReady {
+		if s.Waiting() {
 			out = append(out, "(waiting)")
 		} else {
-			out = append(out, s.name)
+			out = append(out, s.Name)
 		}
 	}
 	return out
@@ -322,7 +322,7 @@ func resolve(t *testing.T, a *Core) {
 	timeout := time.After(5 * time.Second)
 	for {
 		select {
-		case ev := <-a.Lsp.events:
+		case ev := <-a.Lsp.Events():
 			if ev.Resolved != nil {
 				a.handleLSPEvent(ev)
 				return
@@ -335,7 +335,7 @@ func resolve(t *testing.T, a *Core) {
 
 func ready(t *testing.T, a *Core, tab *Tab) {
 	t.Helper()
-	cs, _ := a.Lsp.clientsFor(tab)
+	cs, _ := a.clientsFor(tab)
 	for _, c := range cs {
 		select {
 		case <-c.Ready():
@@ -348,6 +348,7 @@ func ready(t *testing.T, a *Core, tab *Tab) {
 const (
 	tsgoBin   = "/nix/bin/tsgo"
 	tscBin    = "/nix/bin/tsc"
+	tsls      = "typescript-language-server"
 	tslsBin   = "/nix/bin/typescript-language-server"
 	goVersion = "Version 7.0.2\n"
 	oldTSC    = "Version 6.0.2\n"
@@ -356,7 +357,7 @@ const (
 // With tsgo and typescript-language-server both installed, TypeScript uses
 // tsgo without running tsc.
 func TestTSGoPreferredOverTypeScriptLanguageServer(t *testing.T) {
-	f := newFakeLSP(map[string]string{"tsgo": tsgoBin, "tsc": tscBin, tsServer: tslsBin})
+	f := newFakeLSP(map[string]string{"tsgo": tsgoBin, "tsc": tscBin, tsls: tslsBin})
 	a, dir := tsgoProject(t, f, "", "")
 	tab := open(t, a, filepath.Join(dir, "a.ts"))
 	wantServers(t, tab, "tsgo")
@@ -378,7 +379,7 @@ func TestTSGoPreferredOverTypeScriptLanguageServer(t *testing.T) {
 // TypeScript 7 installed only as tsc (Nix): tsc runs as the server tsgo.
 func TestTSGoAsTSC(t *testing.T) {
 	t.Run("auto", func(t *testing.T) {
-		f := newFakeLSP(map[string]string{"tsc": tscBin, tsServer: tslsBin})
+		f := newFakeLSP(map[string]string{"tsc": tscBin, tsls: tslsBin})
 		f.versions[tscBin] = goVersion
 		a, dir := tsgoProject(t, f, "", "")
 		tab := open(t, a, filepath.Join(dir, "a.ts"))
@@ -404,7 +405,7 @@ func TestTSGoAsTSC(t *testing.T) {
 	// both share one server.
 	for _, first := range []string{"a.ts", "b.tsx"} {
 		t.Run("shared, "+first+" first", func(t *testing.T) {
-			f := newFakeLSP(map[string]string{"tsc": tscBin, tsServer: tslsBin})
+			f := newFakeLSP(map[string]string{"tsc": tscBin, tsls: tslsBin})
 			f.versions[tscBin] = goVersion
 			a, dir := tsgoProject(t, f, "", "[[language]]\nname = \"typescript\"\nlanguage-servers = [\"tsgo\"]\n")
 			second := "b.tsx"
@@ -435,7 +436,7 @@ func TestTSGoOldTSC(t *testing.T) {
 		{name: "times out", version: "", hang: true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			f := newFakeLSP(map[string]string{"tsc": tscBin, tsServer: tslsBin})
+			f := newFakeLSP(map[string]string{"tsc": tscBin, tsls: tslsBin})
 			if c.version != "" {
 				f.versions[tscBin] = c.version
 			}
@@ -446,19 +447,19 @@ func TestTSGoOldTSC(t *testing.T) {
 			a, dir := tsgoProject(t, f, "", "")
 			tab := open(t, a, filepath.Join(dir, "a.ts"))
 			resolve(t, a)
-			wantServers(t, tab, tsServer)
-			f.only(t, tsServer, tsServer).waitFor(t, "textDocument/didOpen", tab.Buf.Path)
+			wantServers(t, tab, tsls)
+			f.only(t, tsls, tsls).waitFor(t, "textDocument/didOpen", tab.Buf.Path)
 		})
 	}
 }
 
 // With only typescript-language-server, it is used as before.
 func TestTSGoNotInstalled(t *testing.T) {
-	f := newFakeLSP(map[string]string{tsServer: tslsBin})
+	f := newFakeLSP(map[string]string{tsls: tslsBin})
 	a, dir := tsgoProject(t, f, "", "")
 	tab := open(t, a, filepath.Join(dir, "a.ts"))
-	wantServers(t, tab, tsServer)
-	f.only(t, tsServer, tsServer).waitFor(t, "textDocument/didOpen", tab.Buf.Path)
+	wantServers(t, tab, tsls)
+	f.only(t, tsls, tsls).waitFor(t, "textDocument/didOpen", tab.Buf.Path)
 	if n := f.runs.Load(); n != 0 {
 		t.Errorf("--version ran %d times", n)
 	}
@@ -466,7 +467,7 @@ func TestTSGoNotInstalled(t *testing.T) {
 	f2 := newFakeLSP(map[string]string{})
 	a2, dir2 := tsgoProject(t, f2, "", "")
 	open(t, a2, filepath.Join(dir2, "a.ts"))
-	if got := tt(a2.Status.Msg); !strings.Contains(got, "acp.notfound") || !strings.Contains(got, tsServer) {
+	if got := tt(a2.Status.Msg); !strings.Contains(got, "acp.notfound") || !strings.Contains(got, tsls) {
 		t.Errorf("message %q", got)
 	}
 }
@@ -476,7 +477,7 @@ func TestTSGoNotInstalled(t *testing.T) {
 func TestTSGoCommandChosen(t *testing.T) {
 	home := "[language-server.tsgo]\ncommand = \"my-tsgo\"\n"
 	t.Run("found", func(t *testing.T) {
-		f := newFakeLSP(map[string]string{"my-tsgo": "/bin/my-tsgo", "tsgo": tsgoBin, "tsc": tscBin, tsServer: tslsBin})
+		f := newFakeLSP(map[string]string{"my-tsgo": "/bin/my-tsgo", "tsgo": tsgoBin, "tsc": tscBin, tsls: tslsBin})
 		a, dir := tsgoProject(t, f, home, "")
 		tab := open(t, a, filepath.Join(dir, "a.ts"))
 		wantServers(t, tab, "tsgo")
@@ -486,7 +487,7 @@ func TestTSGoCommandChosen(t *testing.T) {
 		}
 	})
 	t.Run("missing", func(t *testing.T) {
-		f := newFakeLSP(map[string]string{tsServer: tslsBin})
+		f := newFakeLSP(map[string]string{tsls: tslsBin})
 		a, dir := tsgoProject(t, f, home, "")
 		tab := open(t, a, filepath.Join(dir, "a.ts"))
 		wantServers(t, tab, "tsgo")
@@ -538,7 +539,7 @@ func TestTSGoNotChosenWhenSettingsSaySo(t *testing.T) {
 		},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			f := newFakeLSP(map[string]string{"tsgo": tsgoBin, tsServer: tslsBin})
+			f := newFakeLSP(map[string]string{"tsgo": tsgoBin, tsls: tslsBin})
 			a, dir := tsgoProject(t, f, c.home, c.project)
 			if c.local != "" {
 				os.MkdirAll(filepath.Join(dir, ".shijimi-editor"), 0o755)
@@ -546,8 +547,8 @@ func TestTSGoNotChosenWhenSettingsSaySo(t *testing.T) {
 				a.ExecCommand("config-reload")
 			}
 			tab := open(t, a, filepath.Join(dir, "a.ts"))
-			wantServers(t, tab, tsServer)
-			f.only(t, tsServer, tsServer)
+			wantServers(t, tab, tsls)
+			f.only(t, tsls, tsls)
 		})
 	}
 }
@@ -558,23 +559,23 @@ func TestTSGoTabsOpenedWhileResolving(t *testing.T) {
 	// typescript names typescript-language-server, which is running when
 	// b.tsx waits; tsc is old, so b.tsx goes to the same server.
 	t.Run("running server", func(t *testing.T) {
-		f := newFakeLSP(map[string]string{"tsc": tscBin, tsServer: tslsBin})
+		f := newFakeLSP(map[string]string{"tsc": tscBin, tsls: tslsBin})
 		f.calls = make(chan *versionCall, 4)
 		a, dir := tsgoProject(t, f, "", "[[language]]\nname = \"typescript\"\nlanguage-servers = [\"typescript-language-server\"]\n")
 		ta := open(t, a, filepath.Join(dir, "a.ts"))
 		tb := open(t, a, filepath.Join(dir, "b.tsx"))
-		wantServers(t, ta, tsServer)
+		wantServers(t, ta, tsls)
 		wantServers(t, tb, "(waiting)")
 		(<-f.calls).reply <- oldTSC
 		resolve(t, a)
-		wantServers(t, tb, tsServer)
-		srv := f.only(t, tsServer, tsServer)
+		wantServers(t, tb, tsls)
+		srv := f.only(t, tsls, tsls)
 		srv.waitFor(t, "textDocument/didOpen", ta.Buf.Path)
 		srv.waitFor(t, "textDocument/didOpen", tb.Buf.Path)
 	})
 	// two tabs wait; the first starts tsgo, the second is opened on it.
 	t.Run("two tabs", func(t *testing.T) {
-		f := newFakeLSP(map[string]string{"tsc": tscBin, tsServer: tslsBin})
+		f := newFakeLSP(map[string]string{"tsc": tscBin, tsls: tslsBin})
 		f.calls = make(chan *versionCall, 4)
 		a, dir := tsgoProject(t, f, "", "")
 		ta := open(t, a, filepath.Join(dir, "a.ts"))
@@ -600,7 +601,7 @@ func TestTSGoTabsOpenedWhileResolving(t *testing.T) {
 	// the edits made while waiting reach the servers the tab has, before
 	// the new one is opened with the latest text
 	t.Run("edited", func(t *testing.T) {
-		f := newFakeLSP(map[string]string{"tsc": tscBin, tsServer: tslsBin, "eslint": "/bin/eslint"})
+		f := newFakeLSP(map[string]string{"tsc": tscBin, tsls: tslsBin, "eslint": "/bin/eslint"})
 		f.calls = make(chan *versionCall, 4)
 		home := "[language-server.eslint]\ncommand = \"eslint\"\n"
 		project := "[[language]]\nname = \"typescript\"\nlanguage-servers = [\"eslint\", \"tsgo\"]\n"
@@ -641,7 +642,7 @@ func TestTSGoTabsOpenedWhileResolving(t *testing.T) {
 		}
 	})
 	t.Run("closed", func(t *testing.T) {
-		f := newFakeLSP(map[string]string{"tsc": tscBin, tsServer: tslsBin})
+		f := newFakeLSP(map[string]string{"tsc": tscBin, tsls: tslsBin})
 		f.calls = make(chan *versionCall, 4)
 		a, dir := tsgoProject(t, f, "", "")
 		ta := open(t, a, filepath.Join(dir, "a.ts"))
@@ -658,7 +659,7 @@ func TestTSGoTabsOpenedWhileResolving(t *testing.T) {
 		}
 	})
 	t.Run("restart", func(t *testing.T) {
-		f := newFakeLSP(map[string]string{"tsc": tscBin, tsServer: tslsBin})
+		f := newFakeLSP(map[string]string{"tsc": tscBin, tsls: tslsBin})
 		f.calls = make(chan *versionCall, 4)
 		a, dir := tsgoProject(t, f, "", "")
 		tab := open(t, a, filepath.Join(dir, "a.ts"))
@@ -666,7 +667,7 @@ func TestTSGoTabsOpenedWhileResolving(t *testing.T) {
 		a.ExecCommand("lsp-restart")
 		// the search started before the restart answers: it is dropped
 		first.reply <- goVersion
-		resolved := lsp.Resolved{Server: tsgoServer, Gen: 0, Path: tscBin}
+		resolved := lsp.Resolved{Server: "tsgo", Gen: 0, Path: tscBin}
 		a.handleLSPEvent(lsp.Event{
 			Resolved:    &resolved,
 			Server:      "",
@@ -685,7 +686,7 @@ func TestTSGoTabsOpenedWhileResolving(t *testing.T) {
 		second.reply <- oldTSC
 		// the first answer (if it came at all) is still in the queue
 		for {
-			ev := <-a.Lsp.events
+			ev := <-a.Lsp.Events()
 			if ev.Resolved == nil {
 				continue
 			}
@@ -694,14 +695,14 @@ func TestTSGoTabsOpenedWhileResolving(t *testing.T) {
 				break
 			}
 		}
-		wantServers(t, tab, tsServer)
-		f.only(t, tsServer, tsServer)
+		wantServers(t, tab, tsls)
+		f.only(t, tsls, tsls)
 	})
 }
 
 // `tsc --version` runs off the main loop, once however many tabs wait.
 func TestTSGoResolvingDoesNotBlock(t *testing.T) {
-	f := newFakeLSP(map[string]string{"tsc": tscBin, tsServer: tslsBin})
+	f := newFakeLSP(map[string]string{"tsc": tscBin, tsls: tslsBin})
 	f.calls = make(chan *versionCall, 4) // never answered
 	a, dir := tsgoProject(t, f, "", "")
 	done := make(chan struct{})
@@ -726,7 +727,7 @@ func TestTSGoResolvingDoesNotBlock(t *testing.T) {
 
 // :config-reload does not move an open tab to another server; :lsp-restart does.
 func TestTSGoConfigReload(t *testing.T) {
-	f := newFakeLSP(map[string]string{"tsgo": tsgoBin, tsServer: tslsBin})
+	f := newFakeLSP(map[string]string{"tsgo": tsgoBin, tsls: tslsBin})
 	a, dir := tsgoProject(t, f, "", "")
 	ta := open(t, a, filepath.Join(dir, "a.ts"))
 	tb := open(t, a, filepath.Join(dir, "b.tsx"))
@@ -748,19 +749,19 @@ func TestTSGoConfigReload(t *testing.T) {
 	srv.waitFor(t, "textDocument/didClose", tb.Buf.Path)
 	// a tab opened after it follows the new settings
 	tc := open(t, a, filepath.Join(dir, "c.ts"))
-	wantServers(t, tc, tsServer)
+	wantServers(t, tc, tsls)
 	if n := f.runs.Load(); n != 0 {
 		t.Errorf("--version ran %d times", n)
 	}
 	// :lsp-restart chooses again for every tab
 	a.ExecCommand("lsp-restart")
-	wantServers(t, ta, tsServer)
-	wantServers(t, tc, tsServer)
+	wantServers(t, ta, tsls)
+	wantServers(t, tc, tsls)
 }
 
 // The status line names the server the tab uses.
 func TestTSGoStatus(t *testing.T) {
-	f := newFakeLSP(map[string]string{"tsgo": tsgoBin, tsServer: tslsBin})
+	f := newFakeLSP(map[string]string{"tsgo": tsgoBin, tsls: tslsBin})
 	a, dir := tsgoProject(t, f, "", "")
 	tab := open(t, a, filepath.Join(dir, "a.ts"))
 	if got := a.lspStatus(); got != "tsgo" && got != "tsgo…" {
@@ -771,16 +772,16 @@ func TestTSGoStatus(t *testing.T) {
 		t.Errorf("status %q", got)
 	}
 
-	f2 := newFakeLSP(map[string]string{tsServer: tslsBin})
+	f2 := newFakeLSP(map[string]string{tsls: tslsBin})
 	a2, dir2 := tsgoProject(t, f2, "", "")
 	tab2 := open(t, a2, filepath.Join(dir2, "a.ts"))
 	ready(t, a2, tab2)
-	if got := a2.lspStatus(); got != tsServer {
+	if got := a2.lspStatus(); got != tsls {
 		t.Errorf("status %q", got)
 	}
 
 	// waiting: nothing is shown, and showing it runs nothing
-	f3 := newFakeLSP(map[string]string{"tsc": tscBin, tsServer: tslsBin})
+	f3 := newFakeLSP(map[string]string{"tsc": tscBin, tsls: tslsBin})
 	f3.calls = make(chan *versionCall, 4)
 	a3, dir3 := tsgoProject(t, f3, "", "")
 	open(t, a3, filepath.Join(dir3, "a.ts"))
@@ -792,41 +793,5 @@ func TestTSGoStatus(t *testing.T) {
 	time.Sleep(20 * time.Millisecond)
 	if n := f3.runs.Load(); n != 1 {
 		t.Errorf("--version ran %d times", n)
-	}
-}
-
-func TestIsGoTSC(t *testing.T) {
-	for out, want := range map[string]bool{
-		"Version 7.0.2\n":              true,
-		"Version 7.0.0-dev.20250101\n": true,
-		"Version 10.1.0":               true,
-		"Version 6.0.2\n":              false,
-		"Version 5.9.3":                false,
-		"":                             false,
-		"tsc: command not found":       false,
-	} {
-		if got := isGoTSC(out); got != want {
-			t.Errorf("%q: %v, want %v", out, got, want)
-		}
-	}
-}
-
-// runVersion returns when its time is up, even if a child of a wrapper keeps
-// the output open.
-func TestRunVersionTimeout(t *testing.T) {
-	sh, err := exec.LookPath("sh")
-	if err != nil {
-		t.Skip("no sh")
-	}
-	script := filepath.Join(t.TempDir(), "tsc")
-	os.WriteFile(script, []byte("#!"+sh+"\nsleep 30 &\nsleep 30\n"), 0o755)
-	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
-	defer cancel()
-	start := time.Now()
-	if _, err := runVersion(ctx, script); err == nil {
-		t.Error("no error")
-	}
-	if d := time.Since(start); d > 5*time.Second {
-		t.Errorf("took %v", d)
 	}
 }

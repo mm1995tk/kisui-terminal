@@ -1,4 +1,4 @@
-package core
+package lsp
 
 import (
 	"context"
@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/config"
-	"github.com/mm1995tk/shijimi-editor/core/internal/port/lsp"
 )
 
 // TypeScript and JavaScript use TypeScript 7 (the Go port, tsgo) when it is
@@ -46,12 +45,16 @@ const (
 	slotTSGo                     // tsgo, which the settings named
 )
 
-// serverSlot is one of the servers a tab uses: a name, or a slot waiting for
-// tsgo to resolve.
-type serverSlot struct {
-	name string
+// Slot is one of the servers a tab uses: a name, or a slot waiting for tsgo to
+// resolve.
+type Slot struct {
+	Name string
 	wait slotWait
 }
+
+// Waiting reports whether the slot has no server yet: Manager.Fill gives it one
+// when tsgo resolves.
+func (s Slot) Waiting() bool { return s.wait != slotReady }
 
 // tsgoState is what the manager knows of tsgo's command.
 type tsgoState struct {
@@ -62,16 +65,17 @@ type tsgoState struct {
 	gen      int // goes up at :lsp-restart; older answers are dropped
 }
 
-// tsgoEnv is how tsgo is looked for; the tests replace it.
-type tsgoEnv struct {
-	lookPath func(name string) (string, error)
-	// version runs `path --version` and returns what it printed.
-	version func(ctx context.Context, path string) (string, error)
-	timeout time.Duration
+// TSGoEnv is how tsgo is looked for; the tests replace it.
+type TSGoEnv struct {
+	LookPath func(name string) (string, error)
+	// Version runs `path --version` and returns what it printed. Timeout bounds
+	// it.
+	Version func(ctx context.Context, path string) (string, error)
+	Timeout time.Duration
 }
 
-func defaultTSGoEnv() tsgoEnv {
-	return tsgoEnv{lookPath: exec.LookPath, version: runVersion, timeout: tscVersionTimeout}
+func defaultTSGoEnv() TSGoEnv {
+	return TSGoEnv{LookPath: exec.LookPath, Version: runVersion, Timeout: tscVersionTimeout}
 }
 
 // runVersion runs `path --version`. WaitDelay makes it return when ctx ends
@@ -113,36 +117,36 @@ func tsgoChosen(cfg *config.Config) bool {
 	return s != nil && s.CommandChosen
 }
 
-// serversFor returns the servers a tab of language l uses, in the order of
+// ServersFor returns the servers a tab of language l uses, in the order of
 // l.Servers. It starts resolving tsgo when a slot needs it.
-func (m *lspManager) serversFor(l *config.Language) []serverSlot {
-	out := make([]serverSlot, 0, len(l.Servers))
+func (m *Manager) ServersFor(l *config.Language) []Slot {
+	out := make([]Slot, 0, len(l.Servers))
 	for _, name := range l.Servers {
 		var wait slotWait
 		switch {
-		case name == tsServer && autoTSGo(m.cfg, l):
+		case name == tsServer && autoTSGo(m.Cfg, l):
 			wait = slotAutoTSGo
 		case name == tsgoServer:
 			wait = slotTSGo
 		default:
-			out = append(out, serverSlot{name: name, wait: 0})
+			out = append(out, Slot{Name: name, wait: slotReady})
 			continue
 		}
-		if tsgoChosen(m.cfg) {
-			out = append(out, serverSlot{name: tsgoServer, wait: 0})
+		if tsgoChosen(m.Cfg) {
+			out = append(out, Slot{Name: tsgoServer, wait: slotReady})
 			continue
 		}
 		if !m.resolveTSGo() {
-			out = append(out, serverSlot{wait: wait, name: ""})
+			out = append(out, Slot{Name: "", wait: wait})
 			continue
 		}
-		out = append(out, serverSlot{name: m.fill(wait), wait: 0})
+		out = append(out, Slot{Name: m.nameFor(wait), wait: slotReady})
 	}
 	return out
 }
 
-// fill is the name a waiting slot takes once tsgo has resolved.
-func (m *lspManager) fill(w slotWait) string {
+// nameFor is the name a waiting slot takes once tsgo has resolved.
+func (m *Manager) nameFor(w slotWait) string {
 	if w == slotAutoTSGo && m.tsgo.path == "" {
 		return tsServer
 	}
@@ -151,8 +155,8 @@ func (m *lspManager) fill(w slotWait) string {
 
 // resolveTSGo reports whether tsgo has resolved, starting `tsc --version`
 // off the main loop when it has to be run. Looking on PATH is done here, as
-// lsp.Start does.
-func (m *lspManager) resolveTSGo() bool {
+// Start does.
+func (m *Manager) resolveTSGo() bool {
 	st := &m.tsgo
 	if st.resolved {
 		return true
@@ -160,18 +164,18 @@ func (m *lspManager) resolveTSGo() bool {
 	if st.running {
 		return false
 	}
-	if p, err := m.env.lookPath("tsgo"); err == nil {
+	if p, err := m.Env.LookPath("tsgo"); err == nil {
 		st.resolved, st.path = true, p
 		return true
 	}
-	tsc, err := m.env.lookPath("tsc")
+	tsc, err := m.Env.LookPath("tsc")
 	if err != nil {
 		st.resolved, st.path = true, ""
 		return true
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), m.env.timeout)
+	ctx, cancel := context.WithTimeout(context.Background(), m.Env.Timeout)
 	st.running, st.cancel = true, cancel
-	gen, version, events := st.gen, m.env.version, m.events
+	gen, version, events := st.gen, m.Env.Version, m.events
 	go func() {
 		defer cancel()
 		out, err := version(ctx, tsc)
@@ -179,8 +183,8 @@ func (m *lspManager) resolveTSGo() bool {
 		if err == nil && ctx.Err() == nil && isGoTSC(out) {
 			path = tsc
 		}
-		resolved := lsp.Resolved{Server: tsgoServer, Gen: gen, Path: path}
-		events <- lsp.Event{
+		resolved := Resolved{Server: tsgoServer, Gen: gen, Path: path}
+		events <- Event{
 			Resolved:    &resolved,
 			Server:      "",
 			URI:         "",
@@ -196,7 +200,7 @@ func (m *lspManager) resolveTSGo() bool {
 
 // forgetTSGo forgets tsgo's command and drops the answer of a search still
 // running (:lsp-restart).
-func (m *lspManager) forgetTSGo() {
+func (m *Manager) forgetTSGo() {
 	if m.tsgo.cancel != nil {
 		m.tsgo.cancel()
 	}
@@ -209,47 +213,24 @@ func (m *lspManager) forgetTSGo() {
 	}
 }
 
-// tsgoResolved takes the answer of `tsc --version`: each open tab with a
-// waiting slot gets its server, and is opened on it with its text as it is
-// now.
-func (a *Core) tsgoResolved(r lsp.Resolved) {
-	st := &a.Lsp.tsgo
+// Found takes the answer of `tsc --version`, which came as the Event with
+// Resolved, and reports whether it is of the search under way: each waiting
+// slot is then to be filled (Fill).
+func (m *Manager) Found(r Resolved) bool {
+	st := &m.tsgo
 	if r.Gen != st.gen || !st.running {
-		return
+		return false
 	}
 	st.running, st.cancel = false, nil
 	st.resolved, st.path = true, r.Path
-	for _, t := range a.Tabs {
-		if t.Kind() != TabText || t.Lang == nil || !t.waitsForServer() {
-			continue
-		}
-		// the servers it has are brought up to date first, so that its
-		// version is the one sent with didOpen
-		a.syncTab(t)
-		root := t.Lang.FindRoot(t.Buf.Path, a.Lsp.root)
-		for i, s := range t.lspOn.servers {
-			if s.wait == slotReady {
-				continue
-			}
-			name := a.Lsp.fill(s.wait)
-			t.lspOn.servers[i] = serverSlot{name: name, wait: 0}
-			c, err := a.Lsp.clientFor(name, root)
-			if err != nil {
-				a.Status.Fail(err)
-			}
-			if c != nil {
-				c.DidOpen(t.Buf.Path, t.Lang.ID(), t.Buf.Text(), t.Buf.Version+1)
-			}
-		}
-	}
+	return true
 }
 
-// waitsForServer reports whether one of t's server slots is still waiting.
-func (t *Tab) waitsForServer() bool {
-	for _, s := range t.lspOn.servers {
-		if s.wait != slotReady {
-			return true
-		}
-	}
-	return false
+// Fill gives the waiting slot s its server, once tsgo has resolved, and starts
+// it for the file at path, of language l, if needed (nil when it does not
+// start).
+func (m *Manager) Fill(l *config.Language, path string, s Slot) (Slot, *Client, error) {
+	name := m.nameFor(s.wait)
+	c, err := m.clientFor(name, l.FindRoot(path, m.root))
+	return Slot{Name: name, wait: slotReady}, c, err
 }
