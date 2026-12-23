@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -15,12 +16,12 @@ import (
 // windowClient は、capabilities を名乗る Window の役（空なら名乗らない古い Window）。
 func windowClient(t *testing.T, sock string, caps ...string) (*rpc.Conn, *notes) {
 	t.Helper()
-	nt := &notes{}
+	nt := &notes{mu: sync.Mutex{}, got: nil}
 	c, err := net.Dial("unix", sock)
 	if err != nil {
 		t.Fatal(err)
 	}
-	cn := rpc.NewConn(c, rpc.JSON{}, nt.handle)
+	cn := rpc.NewConn(c, rpc.JSON{MaxLine: 0}, nt.handle)
 	t.Cleanup(func() { cn.Close() })
 	h := hello(Protocol.Major)
 	if len(caps) > 0 {
@@ -68,7 +69,34 @@ func TestWindowRun(t *testing.T) {
 
 	done := make(chan panecmd.Reply, 1)
 	go func() {
-		done <- do(panecmd.Request{Command: "tab.rename", Args: json.RawMessage(`{"tab":"a","name":"b"}`)})
+		done <- do(panecmd.Request{
+			Command:    "tab.rename",
+			Args:       json.RawMessage(`{"tab":"a","name":"b"}`),
+			Cmd:        "",
+			Pane:       "",
+			Token:      "",
+			Target:     "",
+			Dir:        "",
+			Argv:       nil,
+			Cwd:        "",
+			Env:        nil,
+			Title:      "",
+			Name:       "",
+			To:         "",
+			Text:       "",
+			Keys:       nil,
+			Lines:      0,
+			Workspace:  "",
+			New:        false,
+			Connection: "",
+			Variant:    "",
+			SQL:        "",
+			MaxRows:    0,
+			Machine:    "",
+			Long:       false,
+			Probe:      false,
+			Program:    "",
+		})
 	}()
 	p := nthWindowRun(t, nt, 1)
 	if p.ID == "" || p.Pane != first || p.Tab != ws || p.Command != "tab.rename" || string(p.Args) != `{"tab":"a","name":"b"}` {
@@ -82,7 +110,36 @@ func TestWindowRun(t *testing.T) {
 	}
 
 	// 引数が無ければ、空のオブジェクトを渡す。断りは、理由と code がそのまま返る
-	go func() { done <- do(panecmd.Request{Command: "tab.close"}) }()
+	go func() {
+		done <- do(panecmd.Request{
+			Command:    "tab.close",
+			Cmd:        "",
+			Pane:       "",
+			Token:      "",
+			Target:     "",
+			Dir:        "",
+			Argv:       nil,
+			Cwd:        "",
+			Env:        nil,
+			Title:      "",
+			Name:       "",
+			To:         "",
+			Text:       "",
+			Keys:       nil,
+			Lines:      0,
+			Workspace:  "",
+			New:        false,
+			Connection: "",
+			Variant:    "",
+			SQL:        "",
+			MaxRows:    0,
+			Machine:    "",
+			Args:       nil,
+			Long:       false,
+			Probe:      false,
+			Program:    "",
+		})
+	}()
 	p = nthWindowRun(t, nt, 2)
 	if string(p.Args) != `{}` {
 		t.Fatalf("args: %s", p.Args)
@@ -93,7 +150,36 @@ func TestWindowRun(t *testing.T) {
 	}
 
 	// Window は not-in-pane を付けられない（コマンドが「Pane の中でない」と読む）
-	go func() { done <- do(panecmd.Request{Command: "tab.close"}) }()
+	go func() {
+		done <- do(panecmd.Request{
+			Command:    "tab.close",
+			Cmd:        "",
+			Pane:       "",
+			Token:      "",
+			Target:     "",
+			Dir:        "",
+			Argv:       nil,
+			Cwd:        "",
+			Env:        nil,
+			Title:      "",
+			Name:       "",
+			To:         "",
+			Text:       "",
+			Keys:       nil,
+			Lines:      0,
+			Workspace:  "",
+			New:        false,
+			Connection: "",
+			Variant:    "",
+			SQL:        "",
+			MaxRows:    0,
+			Machine:    "",
+			Args:       nil,
+			Long:       false,
+			Probe:      false,
+			Program:    "",
+		})
+	}()
 	p = nthWindowRun(t, nt, 3)
 	_ = c.Notify("window.ran", map[string]any{"id": p.ID, "error": "no", "code": panecmd.CodeNotInPane})
 	if r := <-done; r.OK || r.Error != "no" || r.Code != "" {
@@ -102,11 +188,146 @@ func TestWindowRun(t *testing.T) {
 
 	// 形の合わない頼みは、Window に送らずに断る
 	for _, rq := range []panecmd.Request{
-		{Command: ""},
-		{Command: "tab"},
-		{Command: "Tab.rename"},
-		{Command: "tab.rename", Args: json.RawMessage(`[1]`)},
-		{Command: "tab.rename", Args: json.RawMessage(`{"a":`)},
+		{
+			Command:    "",
+			Cmd:        "",
+			Pane:       "",
+			Token:      "",
+			Target:     "",
+			Dir:        "",
+			Argv:       nil,
+			Cwd:        "",
+			Env:        nil,
+			Title:      "",
+			Name:       "",
+			To:         "",
+			Text:       "",
+			Keys:       nil,
+			Lines:      0,
+			Workspace:  "",
+			New:        false,
+			Connection: "",
+			Variant:    "",
+			SQL:        "",
+			MaxRows:    0,
+			Machine:    "",
+			Args:       nil,
+			Long:       false,
+			Probe:      false,
+			Program:    "",
+		},
+		{
+			Command:    "tab",
+			Cmd:        "",
+			Pane:       "",
+			Token:      "",
+			Target:     "",
+			Dir:        "",
+			Argv:       nil,
+			Cwd:        "",
+			Env:        nil,
+			Title:      "",
+			Name:       "",
+			To:         "",
+			Text:       "",
+			Keys:       nil,
+			Lines:      0,
+			Workspace:  "",
+			New:        false,
+			Connection: "",
+			Variant:    "",
+			SQL:        "",
+			MaxRows:    0,
+			Machine:    "",
+			Args:       nil,
+			Long:       false,
+			Probe:      false,
+			Program:    "",
+		},
+		{
+			Command:    "Tab.rename",
+			Cmd:        "",
+			Pane:       "",
+			Token:      "",
+			Target:     "",
+			Dir:        "",
+			Argv:       nil,
+			Cwd:        "",
+			Env:        nil,
+			Title:      "",
+			Name:       "",
+			To:         "",
+			Text:       "",
+			Keys:       nil,
+			Lines:      0,
+			Workspace:  "",
+			New:        false,
+			Connection: "",
+			Variant:    "",
+			SQL:        "",
+			MaxRows:    0,
+			Machine:    "",
+			Args:       nil,
+			Long:       false,
+			Probe:      false,
+			Program:    "",
+		},
+		{
+			Command:    "tab.rename",
+			Args:       json.RawMessage(`[1]`),
+			Cmd:        "",
+			Pane:       "",
+			Token:      "",
+			Target:     "",
+			Dir:        "",
+			Argv:       nil,
+			Cwd:        "",
+			Env:        nil,
+			Title:      "",
+			Name:       "",
+			To:         "",
+			Text:       "",
+			Keys:       nil,
+			Lines:      0,
+			Workspace:  "",
+			New:        false,
+			Connection: "",
+			Variant:    "",
+			SQL:        "",
+			MaxRows:    0,
+			Machine:    "",
+			Long:       false,
+			Probe:      false,
+			Program:    "",
+		},
+		{
+			Command:    "tab.rename",
+			Args:       json.RawMessage(`{"a":`),
+			Cmd:        "",
+			Pane:       "",
+			Token:      "",
+			Target:     "",
+			Dir:        "",
+			Argv:       nil,
+			Cwd:        "",
+			Env:        nil,
+			Title:      "",
+			Name:       "",
+			To:         "",
+			Text:       "",
+			Keys:       nil,
+			Lines:      0,
+			Workspace:  "",
+			New:        false,
+			Connection: "",
+			Variant:    "",
+			SQL:        "",
+			MaxRows:    0,
+			Machine:    "",
+			Long:       false,
+			Probe:      false,
+			Program:    "",
+		},
 	} {
 		if r := do(rq); r.OK {
 			t.Fatalf("%+v was sent to the window", rq)
@@ -117,7 +338,34 @@ func TestWindowRun(t *testing.T) {
 	}
 
 	// 秘密が合わなければ、Pane の中でない
-	if r := paneCmdDo(t, sock, panecmd.Request{Cmd: "window", Command: "tab.list", Pane: first, Token: "x"}); r.Code != panecmd.CodeNotInPane {
+	if r := paneCmdDo(t, sock, panecmd.Request{
+		Cmd:        "window",
+		Command:    "tab.list",
+		Pane:       first,
+		Token:      "x",
+		Target:     "",
+		Dir:        "",
+		Argv:       nil,
+		Cwd:        "",
+		Env:        nil,
+		Title:      "",
+		Name:       "",
+		To:         "",
+		Text:       "",
+		Keys:       nil,
+		Lines:      0,
+		Workspace:  "",
+		New:        false,
+		Connection: "",
+		Variant:    "",
+		SQL:        "",
+		MaxRows:    0,
+		Machine:    "",
+		Args:       nil,
+		Long:       false,
+		Probe:      false,
+		Program:    "",
+	}); r.Code != panecmd.CodeNotInPane {
 		t.Fatalf("wrong token: %+v", r)
 	}
 }
@@ -128,7 +376,34 @@ func TestWindowRunNoWindowAndOldWindow(t *testing.T) {
 	srv, sock := startFast(t)
 	c, nt := windowClient(t, sock) // 印の無い Window
 	_, first := createWS(t, c)
-	rq := panecmd.Request{Cmd: "window", Command: "tab.list", Pane: first, Token: termToken(t, srv, first)}
+	rq := panecmd.Request{
+		Cmd:        "window",
+		Command:    "tab.list",
+		Pane:       first,
+		Token:      termToken(t, srv, first),
+		Target:     "",
+		Dir:        "",
+		Argv:       nil,
+		Cwd:        "",
+		Env:        nil,
+		Title:      "",
+		Name:       "",
+		To:         "",
+		Text:       "",
+		Keys:       nil,
+		Lines:      0,
+		Workspace:  "",
+		New:        false,
+		Connection: "",
+		Variant:    "",
+		SQL:        "",
+		MaxRows:    0,
+		Machine:    "",
+		Args:       nil,
+		Long:       false,
+		Probe:      false,
+		Program:    "",
+	}
 	if r := paneCmdDo(t, sock, rq); r.OK || !strings.Contains(r.Error, "older than this kisui") {
 		t.Fatalf("an old window: %+v", r)
 	}
@@ -155,7 +430,34 @@ func TestWindowRunWithdraws(t *testing.T) {
 	c, nt := windowClient(t, sock, CapWindowRun)
 	_, first := createWS(t, c)
 	start := time.Now()
-	r := paneCmdDo(t, sock, panecmd.Request{Cmd: "window", Command: "clipboard.history", Long: true, Pane: first, Token: termToken(t, srv, first)})
+	r := paneCmdDo(t, sock, panecmd.Request{
+		Cmd:        "window",
+		Command:    "clipboard.history",
+		Long:       true,
+		Pane:       first,
+		Token:      termToken(t, srv, first),
+		Target:     "",
+		Dir:        "",
+		Argv:       nil,
+		Cwd:        "",
+		Env:        nil,
+		Title:      "",
+		Name:       "",
+		To:         "",
+		Text:       "",
+		Keys:       nil,
+		Lines:      0,
+		Workspace:  "",
+		New:        false,
+		Connection: "",
+		Variant:    "",
+		SQL:        "",
+		MaxRows:    0,
+		Machine:    "",
+		Args:       nil,
+		Probe:      false,
+		Program:    "",
+	})
 	if r.OK || !strings.Contains(r.Error, "did not answer in time") {
 		t.Fatalf("no answer: %+v", r)
 	}

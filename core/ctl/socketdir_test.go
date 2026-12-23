@@ -10,7 +10,7 @@ import (
 	"syscall"
 	"testing"
 
-	"github.com/mm1995tk/kisui-terminal/core/i18n"
+	"github.com/mm1995tk/kisui-terminal/dict"
 )
 
 // socketDirIn makes base the directory the socket directory goes under, by
@@ -168,14 +168,34 @@ func TestCheckSocketDirMissing(t *testing.T) {
 
 // The text of every problem names the directory, in both languages.
 func TestSocketDirErrorText(t *testing.T) {
-	t.Cleanup(func() { i18n.SetLang(i18n.Default) })
-	for _, lang := range []string{i18n.English, i18n.Japanese} {
-		i18n.SetLang(lang)
+	t.Cleanup(func() { dict.SetLang(dict.Default) })
+	for _, lang := range []dict.Lang{dict.En, dict.Ja} {
+		dict.SetLang(lang)
 		for _, e := range []*SocketDirError{
-			{Dir: "/tmp/shijimi-1", Problem: SocketDirSymlink},
-			{Dir: "/tmp/shijimi-1", Problem: SocketDirNotDir},
-			{Dir: "/tmp/shijimi-1", Problem: SocketDirOwner, Owner: 4242},
-			{Dir: "/tmp/shijimi-1", Problem: SocketDirMode, Mode: 0o755},
+			{
+				Dir:     "/tmp/shijimi-1",
+				Problem: SocketDirSymlink,
+				Owner:   0,
+				Mode:    0,
+			},
+			{
+				Dir:     "/tmp/shijimi-1",
+				Problem: SocketDirNotDir,
+				Owner:   0,
+				Mode:    0,
+			},
+			{
+				Dir:     "/tmp/shijimi-1",
+				Problem: SocketDirOwner,
+				Owner:   4242,
+				Mode:    0,
+			},
+			{
+				Dir:     "/tmp/shijimi-1",
+				Problem: SocketDirMode,
+				Mode:    0o755,
+				Owner:   0,
+			},
 		} {
 			text := e.Error()
 			if !strings.Contains(text, e.Dir) || strings.Contains(text, "%!") || strings.Contains(text, "socketdir.") {

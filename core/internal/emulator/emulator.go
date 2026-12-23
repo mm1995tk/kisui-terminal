@@ -72,7 +72,10 @@ func New(rows, cols int) (*Emulator, error) {
 		mod: mod, fWrite: mod.ExportedFunction("em_write"), fResize: mod.ExportedFunction("em_resize"),
 		fSize: mod.ExportedFunction("em_size"), fCursor: mod.ExportedFunction("em_cursor"), fReset: mod.ExportedFunction("em_reset"),
 		fSerialize: mod.ExportedFunction("em_serialize"), fSnapPtr: mod.ExportedFunction("em_snapshot_ptr"), fRelease: mod.ExportedFunction("em_snapshot_release"),
-		fText: mod.ExportedFunction("em_text"),
+		fText:  mod.ExportedFunction("em_text"),
+		mu:     sync.Mutex{},
+		buf:    0,
+		closed: false,
 	}
 	if _, err := mod.ExportedFunction("em_new").Call(ctx, uint64(clampDim(rows)), uint64(clampDim(cols))); err != nil {
 		mod.Close(ctx)

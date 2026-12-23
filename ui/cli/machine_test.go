@@ -5,13 +5,27 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mm1995tk/kisui-terminal/core/i18n"
+	"github.com/mm1995tk/kisui-terminal/dict"
 )
 
 func TestWriteMachineList(t *testing.T) {
 	list := []machineInfo{
-		{Name: "local", Connected: true, Status: "Connected", TerminalTabs: 2},
-		{Name: "dev", SSH: "dev-vm", Status: "Not connected", TerminalTabs: 0, Fixed: true},
+		{
+			Name:         "local",
+			Connected:    true,
+			Status:       "Connected",
+			TerminalTabs: 2,
+			SSH:          "",
+			Fixed:        false,
+		},
+		{
+			Name:         "dev",
+			SSH:          "dev-vm",
+			Status:       "Not connected",
+			TerminalTabs: 0,
+			Fixed:        true,
+			Connected:    false,
+		},
 	}
 	var b strings.Builder
 	if err := writeMachineList(&b, list); err != nil {
@@ -21,10 +35,10 @@ func TestWriteMachineList(t *testing.T) {
 	if len(lines) != 3 {
 		t.Fatalf("a header and a line for each machine:\n%s", b.String())
 	}
-	if got := strings.Join(strings.Fields(lines[1]), " "); got != "local - "+i18n.T("machine.list.up")+" 2 - Connected" {
+	if got := strings.Join(strings.Fields(lines[1]), " "); got != "local - "+dict.Current().MachineListUp()+" 2 - Connected" {
 		t.Errorf("the line of the computer of the window: %q", got)
 	}
-	if got := strings.Join(strings.Fields(lines[2]), " "); got != "dev dev-vm "+i18n.T("machine.list.down")+" 0 config.toml Not connected" {
+	if got := strings.Join(strings.Fields(lines[2]), " "); got != "dev dev-vm "+dict.Current().MachineListDown()+" 0 config.toml Not connected" {
 		t.Errorf("a machine only in config.toml: %q", got)
 	}
 
@@ -42,7 +56,7 @@ func TestWriteMachineList(t *testing.T) {
 
 func TestWriteTerminalInfo(t *testing.T) {
 	var b strings.Builder
-	if err := writeTerminalInfo(&b, terminalInfo{StartDir: "~/work"}); err != nil {
+	if err := writeTerminalInfo(&b, terminalInfo{StartDir: "~/work", Shell: ""}); err != nil {
 		t.Fatal(err)
 	}
 	if got := b.String(); got != "start_dir  ~/work\nshell      -\n" {

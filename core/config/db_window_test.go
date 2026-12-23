@@ -2,13 +2,13 @@ package config
 
 import (
 	"encoding/json"
-	"fmt"
 	"os"
 	"slices"
-	"strings"
+	"strconv"
 	"testing"
 
 	"github.com/BurntSushi/toml"
+	"github.com/mm1995tk/kisui-terminal/dict"
 )
 
 // The window checks a [[db.connections]] entry before it writes one to
@@ -33,18 +33,15 @@ func TestDBConnectionSameAsWindow(t *testing.T) {
 		if _, err := toml.Decode(c.Entry, &e); err != nil {
 			t.Fatalf("%q: %v", c.Entry, err)
 		}
-		_, probs := dbConnection(e, dbPermissions{})
+		_, probs := dbConnection(e, dbPermissions{byName: nil, broken: nil})
+		d := dict.New(dict.En)
 		var got []string
 		for _, p := range probs {
-			parts := []string{p.Key, p.Code}
-			for _, a := range p.Args {
-				parts = append(parts, fmt.Sprint(a))
-			}
-			got = append(got, strings.Join(parts, " | "))
+			got = append(got, p.Key+": "+p.Reason(d))
 		}
 		var want []string
 		for _, p := range c.Problems {
-			want = append(want, strings.Join(p, " | "))
+			want = append(want, p[0]+": "+windowReason(t, p[1], p[2:])(d))
 		}
 		slices.Sort(got)
 		slices.Sort(want)
@@ -52,4 +49,41 @@ func TestDBConnectionSameAsWindow(t *testing.T) {
 			t.Errorf("%q:\n got %q\nwant %q", c.Entry, got, want)
 		}
 	}
+}
+
+// windowReason is the sentence of a code of the cases, with its arguments. The
+// window has the codes and its own sentences for them.
+func windowReason(t *testing.T, code string, args []string) dict.Sentence {
+	t.Helper()
+	plain := map[string]dict.Sentence{
+		"config.err.abspath":  dict.Dict.ConfigErrAbsPath,
+		"config.err.bool":     dict.Dict.ConfigErrBool,
+		"config.err.control":  dict.Dict.ConfigErrControl,
+		"config.err.int":      dict.Dict.ConfigErrInt,
+		"config.err.password": dict.Dict.ConfigErrPassword,
+		"config.err.port":     dict.Dict.ConfigErrPort,
+		"config.err.required": dict.Dict.ConfigErrRequired,
+		"config.err.string":   dict.Dict.ConfigErrString,
+	}
+	one := map[string]func(dict.Dict, string) string{
+		"config.err.oneof":     dict.Dict.ConfigErrOneOf,
+		"config.err.tlsca":     dict.Dict.ConfigErrTLSCA,
+		"config.err.tlssocket": dict.Dict.ConfigErrTLSSocket,
+		"config.err.toolong": func(d dict.Dict, limit string) string {
+			n, err := strconv.Atoi(limit)
+			if err != nil {
+				t.Fatalf("%s: %v", code, err)
+			}
+			return d.ConfigErrTooLong(n)
+		},
+		"config.err.unknown": dict.Dict.ConfigErrUnknown,
+	}
+	if s := plain[code]; s != nil && len(args) == 0 {
+		return s
+	}
+	if s := one[code]; s != nil && len(args) == 1 {
+		return with(s, args[0])
+	}
+	t.Fatalf("no sentence for %s with %q", code, args)
+	return nil
 }

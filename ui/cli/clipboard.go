@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mm1995tk/kisui-terminal/core/i18n"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
+	"github.com/mm1995tk/kisui-terminal/dict"
 	"github.com/mm1995tk/kisui-terminal/ui/internal/kittyterm"
 )
 
@@ -26,12 +26,12 @@ const (
 // the GUI runs on, through the terminal (kitty's OSC 99).
 func runNotify(args []string) int {
 	if len(args) == 1 && (args[0] == "-h" || args[0] == "--help") {
-		fmt.Println(i18n.T("notify.usage"))
+		fmt.Println(dict.Current().NotifyUsage())
 		return 0
 	}
 	text := strings.Join(args, " ")
 	if strings.TrimSpace(text) == "" {
-		fmt.Fprintln(os.Stderr, i18n.T("notify.usage"))
+		fmt.Fprintln(os.Stderr, dict.Current().NotifyUsage())
 		return 2
 	}
 	return withTTY("kisui notify", func(t *kittyterm.TTY) error {
@@ -43,12 +43,12 @@ func runNotify(args []string) int {
 // clipboard of the computer the GUI runs on (kitty's OSC 5522).
 func runClipboardCopy(args []string) int {
 	const name = "kisui clipboard copy"
-	if code, done := noArgs(args, "clipboard.copy.usage"); done {
+	if code, done := noArgs(args, dict.Dict.ClipboardCopyUsage); done {
 		return code
 	}
 	data, err := io.ReadAll(os.Stdin)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, i18n.T("tty.failed")+"\n", name, err)
+		fmt.Fprintln(os.Stderr, dict.Current().TTYFailed(name, err))
 		return 1
 	}
 	return withTTY(name, func(t *kittyterm.TTY) error {
@@ -62,11 +62,11 @@ func runClipboardCopy(args []string) int {
 // the computer the GUI runs on, to stdout. The GUI asks the user every time
 // whether to let it read the clipboard.
 func runClipboardPaste(args []string) int {
-	if code, done := noArgs(args, "clipboard.paste.usage"); done {
+	if code, done := noArgs(args, dict.Dict.ClipboardPasteUsage); done {
 		return code
 	}
 	return withTTY("kisui clipboard paste", func(t *kittyterm.TTY) error {
-		r := &kittyterm.TextReply{ID: kittyterm.NewID()}
+		r := &kittyterm.TextReply{ID: kittyterm.NewID(), Text: nil}
 		if err := t.Ask(kittyterm.ClipboardRead(r.ID), pasteTimeout, r.Handle); err != nil {
 			return err
 		}
@@ -81,7 +81,7 @@ func runClipboardPaste(args []string) int {
 func withTTY(name string, f func(*kittyterm.TTY) error) int {
 	t, err := kittyterm.OpenTTY()
 	if err != nil {
-		fmt.Fprintf(os.Stderr, i18n.T("tty.none")+"\n", name, err)
+		fmt.Fprintln(os.Stderr, dict.Current().TTYNone(name, err))
 		return 1
 	}
 	defer t.Close()
@@ -92,16 +92,16 @@ func withTTY(name string, f func(*kittyterm.TTY) error) int {
 }
 
 // noArgs handles the arguments of a command that takes none: "-h" prints the
-// usage of key, anything else is a mistake. done is false when there are none.
-func noArgs(args []string, key string) (code int, done bool) {
+// usage, anything else is a mistake. done is false when there are none.
+func noArgs(args []string, usage dict.Sentence) (code int, done bool) {
 	switch {
 	case len(args) == 0:
 		return 0, false
 	case len(args) == 1 && (args[0] == "-h" || args[0] == "--help"):
-		fmt.Println(i18n.T(key))
+		fmt.Println(usage(dict.Current()))
 		return 0, true
 	}
-	fmt.Fprintln(os.Stderr, i18n.T(key))
+	fmt.Fprintln(os.Stderr, usage(dict.Current()))
 	return 2, true
 }
 
@@ -113,11 +113,11 @@ func ttyError(name string, err error) int {
 	case errors.Is(err, kittyterm.ErrInterrupted):
 		return 130
 	case errors.Is(err, kittyterm.ErrTimeout):
-		fmt.Fprintf(os.Stderr, i18n.T("tty.timeout")+"\n", name)
+		fmt.Fprintln(os.Stderr, dict.Current().TTYTimeout(name))
 	case errors.As(err, &se) && se.Status == "EPERM":
-		fmt.Fprintf(os.Stderr, i18n.T("clipboard.denied")+"\n", name)
+		fmt.Fprintln(os.Stderr, dict.Current().ClipboardDenied(name))
 	default:
-		fmt.Fprintf(os.Stderr, i18n.T("tty.failed")+"\n", name, err)
+		fmt.Fprintln(os.Stderr, dict.Current().TTYFailed(name, err))
 	}
 	return 1
 }
@@ -141,19 +141,46 @@ const historyPreview = 100
 // and takes it only from a pane of the computer it runs on.
 func runClipboardHistory(args []string) int {
 	if isHelp(args) {
-		fmt.Println(i18n.T("clipboard.history.usage"))
+		fmt.Println(dict.Current().ClipboardHistoryUsage())
 		return 0
 	}
 	f, ok := parseFlags(args, nil, []string{"--json"})
 	if !ok || len(f.rest) != 0 {
-		fmt.Fprintln(os.Stderr, i18n.T("clipboard.history.usage"))
+		fmt.Fprintln(os.Stderr, dict.Current().ClipboardHistoryUsage())
 		return 2
 	}
 	var out struct {
 		Entries []historyEntry `json:"entries"`
 	}
 	// the window asks a person, so "kisui serve" waits longer
-	if code := windowRunWith("clipboard history", panecmd.Request{Command: "clipboard.history", Long: true}, nil, &out); code != 0 {
+	if code := windowRunWith("clipboard history", panecmd.Request{
+		Command:    "clipboard.history",
+		Long:       true,
+		Cmd:        "",
+		Pane:       "",
+		Token:      "",
+		Target:     "",
+		Dir:        "",
+		Argv:       nil,
+		Cwd:        "",
+		Env:        nil,
+		Title:      "",
+		Name:       "",
+		To:         "",
+		Text:       "",
+		Keys:       nil,
+		Lines:      0,
+		Workspace:  "",
+		New:        false,
+		Connection: "",
+		Variant:    "",
+		SQL:        "",
+		MaxRows:    0,
+		Machine:    "",
+		Args:       nil,
+		Probe:      false,
+		Program:    "",
+	}, nil, &out); code != 0 {
 		return code
 	}
 	var err error

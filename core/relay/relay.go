@@ -78,7 +78,17 @@ func Run(o Options) error {
 	if o.DialTimeout == 0 {
 		o.DialTimeout = 10 * time.Second
 	}
-	r := &relay{opts: o, out: o.Out, streams: map[uint32]*stream{}}
+	r := &relay{
+		opts:    o,
+		out:     o.Out,
+		streams: map[uint32]*stream{},
+		outMu:   sync.Mutex{},
+		outErr:  nil,
+		mu:      sync.Mutex{},
+		lastID:  0,
+		opened:  false,
+		wg:      sync.WaitGroup{},
+	}
 	if _, err := io.WriteString(o.Out, Marker); err != nil {
 		return err
 	}
@@ -235,7 +245,21 @@ func (r *relay) open(id uint32, payload []byte) error {
 		return nil
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), r.opts.DialTimeout)
-	s := &stream{id: id, r: r, credit: Window, cancel: cancel}
+	s := &stream{
+		id:      id,
+		r:       r,
+		credit:  Window,
+		cancel:  cancel,
+		mu:      sync.Mutex{},
+		cond:    nil,
+		conn:    nil,
+		queue:   nil,
+		queued:  0,
+		inEOF:   false,
+		readEnd: false,
+		wrEnd:   false,
+		closed:  false,
+	}
 	s.cond = sync.NewCond(&s.mu)
 	r.streams[id] = s
 	r.mu.Unlock()

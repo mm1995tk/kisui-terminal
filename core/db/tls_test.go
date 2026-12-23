@@ -64,7 +64,19 @@ func TestPgTLS(t *testing.T) {
 	// settings say.
 	t.Setenv("PGSSLMODE", "disable")
 	t.Setenv("PGSSLROOTCERT", caFile)
-	c := config.DBLogin{Kind: config.DBPostgres, Host: "db.example.com", Port: 5432, User: "u"}
+	c := config.DBLogin{
+		Kind:      config.DBPostgres,
+		Host:      "db.example.com",
+		Port:      5432,
+		User:      "u",
+		Name:      "",
+		Variant:   "",
+		Database:  "",
+		ReadOnly:  false,
+		TLS:       "",
+		TLSCA:     "",
+		AgentUser: false,
+	}
 	for _, mode := range []string{"", config.DBTLSPrefer, config.DBTLSDisable, config.DBTLSRequire} {
 		c.TLS = mode
 		cfg, err := pgConfig(c)
@@ -160,7 +172,19 @@ func TestPgTLSHandshake(t *testing.T) {
 		{"require, another authority", config.DBTLSRequire, "", "localhost", "tls"},
 		{"disable", config.DBTLSDisable, "", "localhost", "plain"},
 	} {
-		login := config.DBLogin{Kind: config.DBPostgres, Host: c.host, Port: port, User: "u", TLS: c.tls, TLSCA: c.ca}
+		login := config.DBLogin{
+			Kind:      config.DBPostgres,
+			Host:      c.host,
+			Port:      port,
+			User:      "u",
+			TLS:       c.tls,
+			TLSCA:     c.ca,
+			Name:      "",
+			Variant:   "",
+			Database:  "",
+			ReadOnly:  false,
+			AgentUser: false,
+		}
 		_, err := Open(context.Background(), login, "pw")
 		if err == nil {
 			t.Errorf("%s: logged in to a server that is not one", c.name)
@@ -184,7 +208,19 @@ func TestPgTLSHandshake(t *testing.T) {
 
 func TestMyTLS(t *testing.T) {
 	caFile, _ := testCA(t)
-	c := config.DBLogin{Kind: config.DBMySQL, Host: "db.example.com", Port: 3306, User: "u"}
+	c := config.DBLogin{
+		Kind:      config.DBMySQL,
+		Host:      "db.example.com",
+		Port:      3306,
+		User:      "u",
+		Name:      "",
+		Variant:   "",
+		Database:  "",
+		ReadOnly:  false,
+		TLS:       "",
+		TLSCA:     "",
+		AgentUser: false,
+	}
 	for mode, want := range map[string]string{
 		"":                  "preferred",
 		config.DBTLSPrefer:  "preferred",

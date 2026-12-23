@@ -89,7 +89,17 @@ func (w *wsManager) persist() {
 	out := savedState{Version: stateVersion, Workspaces: []savedWS{}}
 	sortStates(sts)
 	for _, st := range sts {
-		sw := savedWS{ID: st.id, Label: st.label, Shell: st.shell, Gws: st.gws.ID, GwsName: st.gws.Name}
+		sw := savedWS{
+			ID:      st.id,
+			Label:   st.label,
+			Shell:   st.shell,
+			Gws:     st.gws.ID,
+			GwsName: st.gws.Name,
+			Folder:  "",
+			Panes:   nil,
+			Layout:  nil,
+			Focus:   "",
+		}
 		if x := w.list[st.id]; x != nil {
 			sw.Panes, sw.Layout = savedPanes(st, x)
 			if slices.ContainsFunc(sw.Panes, func(p savedPane) bool { return p.ID == st.focusTerm }) {
@@ -151,7 +161,13 @@ func layoutRename(n *layoutNode, ids map[string]string) *layoutNode {
 		}
 		return leaf(n.Pane)
 	}
-	return &layoutNode{Dir: n.Dir, Ratio: n.Ratio, A: layoutRename(n.A, ids), B: layoutRename(n.B, ids)}
+	return &layoutNode{
+		Dir:   n.Dir,
+		Ratio: n.Ratio,
+		A:     layoutRename(n.A, ids),
+		B:     layoutRename(n.B, ids),
+		Pane:  "",
+	}
 }
 
 func sortStates(l []*wsState) {
@@ -257,7 +273,7 @@ func (w *wsManager) restore() {
 func (w *wsManager) restoreWorkspace(x savedWS) {
 	panes := x.Panes
 	if len(panes) == 0 {
-		panes = []savedPane{{Cwd: x.Folder}} // 版 1、またはペインを保存できなかったワークスペース
+		panes = []savedPane{{Cwd: x.Folder, ID: ""}} // 版 1、またはペインを保存できなかったワークスペース
 	}
 	dirOf := func(p savedPane) string {
 		if p.Cwd != "" {
@@ -273,7 +289,14 @@ func (w *wsManager) restoreWorkspace(x savedWS) {
 		w.srv.log.Warn("workspace name is invalid; restored without a name", "workspace", x.ID, "err", err)
 		label = ""
 	}
-	_, first, err := w.createLocked(x.ID, dirOf(panes[0]), label, tabCommand{shell: x.Shell})
+	_, first, err := w.createLocked(x.ID, dirOf(panes[0]), label, tabCommand{
+		shell:       x.Shell,
+		argv:        nil,
+		env:         nil,
+		name:        "",
+		closeOnExit: false,
+		ancestors:   nil,
+	})
 	if err != nil {
 		w.srv.log.Warn("restore workspace", "workspace", x.ID, "err", err)
 		return
@@ -284,7 +307,18 @@ func (w *wsManager) restoreWorkspace(x savedWS) {
 		ids[panes[0].ID] = first
 	}
 	for _, p := range panes[1:] {
-		t, err := w.srv.terms.start(termStart{cols: 80, rows: 24, dir: dirOf(p), wsID: x.ID})
+		t, err := w.srv.terms.start(termStart{
+			cols:       80,
+			rows:       24,
+			dir:        dirOf(p),
+			wsID:       x.ID,
+			shell:      "",
+			env:        nil,
+			argv:       nil,
+			keepOnExit: false,
+			name:       "",
+			ancestors:  nil,
+		})
 		if err != nil {
 			w.srv.log.Warn("restore pane", "workspace", x.ID, "pane", p.ID, "err", err)
 			continue

@@ -124,16 +124,30 @@ func ReadCatalog(ctx context.Context, s Session, kind string) (*Catalog, error) 
 			return TableKindTable
 		}
 	default:
-		return nil, &Error{Kind: KindConnect, Message: fmt.Sprintf("unknown kind of database: %q", kind)}
+		return nil, &Error{Kind: KindConnect, Message: fmt.Sprintf("unknown kind of database: %q", kind), SQLState: ""}
 	}
-	res, err := s.Query(ctx, sql, QueryOptions{rowLimit: catalogRowLimit})
+	res, err := s.Query(ctx, sql, QueryOptions{
+		rowLimit: catalogRowLimit,
+		MaxRows:  0,
+		Offset:   0,
+		OrderBy:  0,
+		Desc:     false,
+		Schema:   "",
+	})
 	if err != nil {
 		return nil, err
 	}
 	cat := catalogOf(res, tableKind)
 	// A second statement on the same login, so that it is the default schema
 	// of the login the list was read on.
-	def, err := s.Query(ctx, defaultSQL, QueryOptions{MaxRows: 1})
+	def, err := s.Query(ctx, defaultSQL, QueryOptions{
+		MaxRows:  1,
+		Offset:   0,
+		OrderBy:  0,
+		Desc:     false,
+		Schema:   "",
+		rowLimit: 0,
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -145,7 +159,7 @@ func ReadCatalog(ctx context.Context, s Session, kind string) (*Catalog, error) 
 
 // catalogOf groups the rows of a catalog query (see pgCatalogSQL).
 func catalogOf(res *Result, tableKind func(string) TableKind) *Catalog {
-	cat := &Catalog{Schemas: []CatalogSchema{}, Truncated: res.Truncated || res.TruncatedCells}
+	cat := &Catalog{Schemas: []CatalogSchema{}, Truncated: res.Truncated || res.TruncatedCells, DefaultSchema: nil}
 	text := func(p *string) string {
 		if p == nil {
 			return ""

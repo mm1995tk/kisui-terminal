@@ -37,11 +37,32 @@ func TestPrimaryShjPanes(t *testing.T) {
 	srv, sock := startFast(t)
 	c, nt := termClient(t, sock)
 	id, first := createWS(t, c)
-	r0, hello := announceShj(t, sock, ctl.PrimaryHello{TermID: first, Socket: "/run/a.sock", PID: 11})
+	r0, hello := announceShj(t, sock, ctl.PrimaryHello{
+		TermID:   first,
+		Socket:   "/run/a.sock",
+		PID:      11,
+		Protocol: 0,
+		Root:     "",
+	})
 	if !r0.OK {
 		t.Fatalf("hello: %+v", r0)
 	}
-	rq := func(op string) ctl.PaneRequest { return ctl.PaneRequest{Op: op, TermID: first, PID: 11} }
+	rq := func(op string) ctl.PaneRequest {
+		return ctl.PaneRequest{
+			Op:     op,
+			TermID: first,
+			PID:    11,
+			ID:     "",
+			Cwd:    "",
+			Kind:   "",
+			Path:   "",
+			URL:    "",
+			Env:    nil,
+			Text:   "",
+			Enter:  false,
+			N:      0,
+		}
+	}
 
 	// 名乗った shj でなければ断る。
 	bad := rq("split")
@@ -72,7 +93,20 @@ func TestPrimaryShjPanes(t *testing.T) {
 	if err := c.Call(context.Background(), "workspace.list", map[string]any{}, &l); err != nil || len(l.Workspaces) != 1 || len(l.Workspaces[0].Terms) != 2 || l.Workspaces[0].Terms[1] != pane {
 		t.Fatalf("workspace.list: %v %+v", err, l)
 	}
-	if r := paneDo(t, sock, ctl.PaneRequest{Op: "alive", TermID: first, PID: 11, ID: pane}); !r.OK || !r.Alive {
+	if r := paneDo(t, sock, ctl.PaneRequest{
+		Op:     "alive",
+		TermID: first,
+		PID:    11,
+		ID:     pane,
+		Cwd:    "",
+		Kind:   "",
+		Path:   "",
+		URL:    "",
+		Env:    nil,
+		Text:   "",
+		Enter:  false,
+		N:      0,
+	}); !r.OK || !r.Alive {
 		t.Fatalf("alive: %+v", r)
 	}
 
@@ -129,7 +163,20 @@ func TestPrimaryShjPanes(t *testing.T) {
 	if r := paneDo(t, sock, cl); !r.OK {
 		t.Fatalf("close: %+v", r)
 	}
-	if r := paneDo(t, sock, ctl.PaneRequest{Op: "alive", TermID: first, PID: 11, ID: pane}); r.Alive {
+	if r := paneDo(t, sock, ctl.PaneRequest{
+		Op:     "alive",
+		TermID: first,
+		PID:    11,
+		ID:     pane,
+		Cwd:    "",
+		Kind:   "",
+		Path:   "",
+		URL:    "",
+		Env:    nil,
+		Text:   "",
+		Enter:  false,
+		N:      0,
+	}); r.Alive {
 		t.Fatal("a closed pane is not alive")
 	}
 
@@ -148,7 +195,13 @@ func TestPrimaryShjVideoPane(t *testing.T) {
 	srv, sock := startFast(t)
 	c, nt := termClient(t, sock)
 	id, first := createWS(t, c)
-	r0, hello := announceShj(t, sock, ctl.PrimaryHello{TermID: first, Socket: "/run/a.sock", PID: 11})
+	r0, hello := announceShj(t, sock, ctl.PrimaryHello{
+		TermID:   first,
+		Socket:   "/run/a.sock",
+		PID:      11,
+		Protocol: 0,
+		Root:     "",
+	})
 	if !r0.OK {
 		t.Fatalf("hello: %+v", r0)
 	}
@@ -161,7 +214,20 @@ func TestPrimaryShjVideoPane(t *testing.T) {
 	txt := filepath.Join(dir, "a.txt")
 	_ = os.WriteFile(txt, data, 0o644)
 	open := func(path string) ctl.PaneReply {
-		return paneDo(t, sock, ctl.PaneRequest{Op: "open", Kind: "video", Path: path, TermID: first, PID: 11})
+		return paneDo(t, sock, ctl.PaneRequest{
+			Op:     "open",
+			Kind:   "video",
+			Path:   path,
+			TermID: first,
+			PID:    11,
+			ID:     "",
+			Cwd:    "",
+			URL:    "",
+			Env:    nil,
+			Text:   "",
+			Enter:  false,
+			N:      0,
+		})
 	}
 	extras := func() []extraPane {
 		var l struct {
@@ -227,7 +293,20 @@ func TestPrimaryShjVideoPane(t *testing.T) {
 
 	// shj が閉じる。ほかの shj の欄は閉じられない。
 	r3 := open(mp4)
-	cl := ctl.PaneRequest{Op: "close", TermID: first, PID: 11, ID: r3.ID}
+	cl := ctl.PaneRequest{
+		Op:     "close",
+		TermID: first,
+		PID:    11,
+		ID:     r3.ID,
+		Cwd:    "",
+		Kind:   "",
+		Path:   "",
+		URL:    "",
+		Env:    nil,
+		Text:   "",
+		Enter:  false,
+		N:      0,
+	}
 	if r := paneDo(t, sock, cl); !r.OK {
 		t.Fatalf("close: %+v", r)
 	}
@@ -249,11 +328,30 @@ func TestPrimaryShjBrowserOpensExternally(t *testing.T) {
 	_, sock := startFast(t)
 	c, nt := termClient(t, sock)
 	id, first := createWS(t, c)
-	if r0, _ := announceShj(t, sock, ctl.PrimaryHello{TermID: first, Socket: "/run/a.sock", PID: 11}); !r0.OK {
+	if r0, _ := announceShj(t, sock, ctl.PrimaryHello{
+		TermID:   first,
+		Socket:   "/run/a.sock",
+		PID:      11,
+		Protocol: 0,
+		Root:     "",
+	}); !r0.OK {
 		t.Fatalf("hello: %+v", r0)
 	}
 	open := func(url string) ctl.PaneReply {
-		return paneDo(t, sock, ctl.PaneRequest{Op: "open", Kind: "browser", URL: url, TermID: first, PID: 11})
+		return paneDo(t, sock, ctl.PaneRequest{
+			Op:     "open",
+			Kind:   "browser",
+			URL:    url,
+			TermID: first,
+			PID:    11,
+			ID:     "",
+			Cwd:    "",
+			Path:   "",
+			Env:    nil,
+			Text:   "",
+			Enter:  false,
+			N:      0,
+		})
 	}
 	for _, bad := range []string{"", "localhost:3000", "file:///etc/passwd", "javascript:alert(1)", "ftp://x.example/", "https://", "https://u:p@example.com/", "http://a.example/\n", "tauri://localhost/"} {
 		if r := open(bad); r.OK {
@@ -305,7 +403,13 @@ func TestPrimaryShjImageAndPdfPane(t *testing.T) {
 	_, sock := startFast(t)
 	c, _ := termClient(t, sock)
 	id, first := createWS(t, c)
-	if r0, _ := announceShj(t, sock, ctl.PrimaryHello{TermID: first, Socket: "/run/a.sock", PID: 11}); !r0.OK {
+	if r0, _ := announceShj(t, sock, ctl.PrimaryHello{
+		TermID:   first,
+		Socket:   "/run/a.sock",
+		PID:      11,
+		Protocol: 0,
+		Root:     "",
+	}); !r0.OK {
 		t.Fatalf("hello: %+v", r0)
 	}
 	dir := t.TempDir()
@@ -318,7 +422,20 @@ func TestPrimaryShjImageAndPdfPane(t *testing.T) {
 	}
 	png, pdf, txt := write("a.PNG", "pngdata"), write("a.pdf", "%PDF-1.4"), write("a.txt", "x")
 	open := func(kind, path string) ctl.PaneReply {
-		return paneDo(t, sock, ctl.PaneRequest{Op: "open", Kind: kind, Path: path, TermID: first, PID: 11})
+		return paneDo(t, sock, ctl.PaneRequest{
+			Op:     "open",
+			Kind:   kind,
+			Path:   path,
+			TermID: first,
+			PID:    11,
+			ID:     "",
+			Cwd:    "",
+			URL:    "",
+			Env:    nil,
+			Text:   "",
+			Enter:  false,
+			N:      0,
+		})
 	}
 	for _, bad := range []struct{ kind, path string }{{"image", pdf}, {"pdf", png}, {"image", txt}, {"image", "a.png"}, {"pdf", dir}} {
 		if r := open(bad.kind, bad.path); r.OK {
@@ -362,7 +479,20 @@ func TestFileKindLimits(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.Close()
-	if _, err := newExtra(ctl.PaneRequest{Op: "open", Kind: "image", Path: big}); err == nil || !strings.Contains(err.Error(), "too large") {
+	if _, err := newExtra(ctl.PaneRequest{
+		Op:     "open",
+		Kind:   "image",
+		Path:   big,
+		TermID: "",
+		PID:    0,
+		ID:     "",
+		Cwd:    "",
+		URL:    "",
+		Env:    nil,
+		Text:   "",
+		Enter:  false,
+		N:      0,
+	}); err == nil || !strings.Contains(err.Error(), "too large") {
 		t.Fatalf("a too large image must be refused: %v", err)
 	}
 }

@@ -56,13 +56,68 @@ func TestDBCmdPermission(t *testing.T) {
 		}
 		password := dbtest.Password
 		_, _, c, _, do := dbCmdServer(t, &password,
-			variant("plain", config.DBPermission{}),
-			variant("free", config.DBPermission{Name: "free", Run: config.DBRunFree}),
-			variant("read", config.DBPermission{Name: "r", Run: config.DBRunRead}),
-			variant("none", config.DBPermission{Name: "n", Run: config.DBRunNone}),
+			variant("plain", config.DBPermission{
+				Name:       "",
+				Run:        "",
+				Propose:    false,
+				AgentUser:  "",
+				ElevateTo:  "",
+				ElevateMax: 0,
+			}),
+			variant("free", config.DBPermission{
+				Name:       "free",
+				Run:        config.DBRunFree,
+				Propose:    false,
+				AgentUser:  "",
+				ElevateTo:  "",
+				ElevateMax: 0,
+			}),
+			variant("read", config.DBPermission{
+				Name:       "r",
+				Run:        config.DBRunRead,
+				Propose:    false,
+				AgentUser:  "",
+				ElevateTo:  "",
+				ElevateMax: 0,
+			}),
+			variant("none", config.DBPermission{
+				Name:       "n",
+				Run:        config.DBRunNone,
+				Propose:    false,
+				AgentUser:  "",
+				ElevateTo:  "",
+				ElevateMax: 0,
+			}),
 		)
 		query := func(variant, sql string) (dbResult, panecmd.Reply) {
-			r := do(panecmd.Request{Cmd: "db-query", Connection: conn.Name, Variant: variant, SQL: sql})
+			r := do(panecmd.Request{
+				Cmd:        "db-query",
+				Connection: conn.Name,
+				Variant:    variant,
+				SQL:        sql,
+				Pane:       "",
+				Token:      "",
+				Target:     "",
+				Dir:        "",
+				Argv:       nil,
+				Cwd:        "",
+				Env:        nil,
+				Title:      "",
+				Name:       "",
+				To:         "",
+				Text:       "",
+				Keys:       nil,
+				Lines:      0,
+				Workspace:  "",
+				New:        false,
+				MaxRows:    0,
+				Machine:    "",
+				Command:    "",
+				Args:       nil,
+				Long:       false,
+				Probe:      false,
+				Program:    "",
+			})
 			var res dbResult
 			if r.OK {
 				if err := json.Unmarshal(r.DB, &res); err != nil {
@@ -83,7 +138,34 @@ func TestDBCmdPermission(t *testing.T) {
 				t.Errorf("%s: SELECT: %+v", v, r)
 			}
 			var cat db.Catalog
-			r := do(panecmd.Request{Cmd: "db-schema", Connection: conn.Name, Variant: v})
+			r := do(panecmd.Request{
+				Cmd:        "db-schema",
+				Connection: conn.Name,
+				Variant:    v,
+				Pane:       "",
+				Token:      "",
+				Target:     "",
+				Dir:        "",
+				Argv:       nil,
+				Cwd:        "",
+				Env:        nil,
+				Title:      "",
+				Name:       "",
+				To:         "",
+				Text:       "",
+				Keys:       nil,
+				Lines:      0,
+				Workspace:  "",
+				New:        false,
+				SQL:        "",
+				MaxRows:    0,
+				Machine:    "",
+				Command:    "",
+				Args:       nil,
+				Long:       false,
+				Probe:      false,
+				Program:    "",
+			})
 			if !r.OK || json.Unmarshal(r.DB, &cat) != nil || len(cat.Schemas) == 0 {
 				t.Errorf("%s: db-schema: %+v", v, r)
 			}
@@ -101,23 +183,185 @@ func TestDBCmdPermission(t *testing.T) {
 		if err := c.Call(context.Background(), "db.query", map[string]any{"connection": conn.Name, "variant": "plain", "sql": "INSERT INTO " + table + " VALUES (5), (6)"}, nil); err != nil {
 			t.Fatal(err)
 		}
-		r := do(panecmd.Request{Cmd: "db-query", Connection: conn.Name, Variant: "free", SQL: "SELECT id FROM " + table, MaxRows: 2})
+		r := do(panecmd.Request{
+			Cmd:        "db-query",
+			Connection: conn.Name,
+			Variant:    "free",
+			SQL:        "SELECT id FROM " + table,
+			MaxRows:    2,
+			Pane:       "",
+			Token:      "",
+			Target:     "",
+			Dir:        "",
+			Argv:       nil,
+			Cwd:        "",
+			Env:        nil,
+			Title:      "",
+			Name:       "",
+			To:         "",
+			Text:       "",
+			Keys:       nil,
+			Lines:      0,
+			Workspace:  "",
+			New:        false,
+			Machine:    "",
+			Command:    "",
+			Args:       nil,
+			Long:       false,
+			Probe:      false,
+			Program:    "",
+		})
 		var cut dbResult
 		if !r.OK || json.Unmarshal(r.DB, &cut) != nil || len(cut.Rows) != 2 || !cut.Truncated {
 			t.Errorf("MaxRows: %+v %+v", cut, r)
 		}
 		// 無い接続・変種を付けない指し方は not-found。別のマシンは指せない。
 		for _, rq := range []panecmd.Request{
-			{Cmd: "db-query", Connection: "nope", SQL: "SELECT 1"},
-			{Cmd: "db-query", Connection: conn.Name, SQL: "SELECT 1"},
-			{Cmd: "db-schema", Connection: conn.Name, Variant: "nope"},
-			{Cmd: "db-propose", Connection: "nope", SQL: "SELECT 1"},
+			{
+				Cmd:        "db-query",
+				Connection: "nope",
+				SQL:        "SELECT 1",
+				Pane:       "",
+				Token:      "",
+				Target:     "",
+				Dir:        "",
+				Argv:       nil,
+				Cwd:        "",
+				Env:        nil,
+				Title:      "",
+				Name:       "",
+				To:         "",
+				Text:       "",
+				Keys:       nil,
+				Lines:      0,
+				Workspace:  "",
+				New:        false,
+				Variant:    "",
+				MaxRows:    0,
+				Machine:    "",
+				Command:    "",
+				Args:       nil,
+				Long:       false,
+				Probe:      false,
+				Program:    "",
+			},
+			{
+				Cmd:        "db-query",
+				Connection: conn.Name,
+				SQL:        "SELECT 1",
+				Pane:       "",
+				Token:      "",
+				Target:     "",
+				Dir:        "",
+				Argv:       nil,
+				Cwd:        "",
+				Env:        nil,
+				Title:      "",
+				Name:       "",
+				To:         "",
+				Text:       "",
+				Keys:       nil,
+				Lines:      0,
+				Workspace:  "",
+				New:        false,
+				Variant:    "",
+				MaxRows:    0,
+				Machine:    "",
+				Command:    "",
+				Args:       nil,
+				Long:       false,
+				Probe:      false,
+				Program:    "",
+			},
+			{
+				Cmd:        "db-schema",
+				Connection: conn.Name,
+				Variant:    "nope",
+				Pane:       "",
+				Token:      "",
+				Target:     "",
+				Dir:        "",
+				Argv:       nil,
+				Cwd:        "",
+				Env:        nil,
+				Title:      "",
+				Name:       "",
+				To:         "",
+				Text:       "",
+				Keys:       nil,
+				Lines:      0,
+				Workspace:  "",
+				New:        false,
+				SQL:        "",
+				MaxRows:    0,
+				Machine:    "",
+				Command:    "",
+				Args:       nil,
+				Long:       false,
+				Probe:      false,
+				Program:    "",
+			},
+			{
+				Cmd:        "db-propose",
+				Connection: "nope",
+				SQL:        "SELECT 1",
+				Pane:       "",
+				Token:      "",
+				Target:     "",
+				Dir:        "",
+				Argv:       nil,
+				Cwd:        "",
+				Env:        nil,
+				Title:      "",
+				Name:       "",
+				To:         "",
+				Text:       "",
+				Keys:       nil,
+				Lines:      0,
+				Workspace:  "",
+				New:        false,
+				Variant:    "",
+				MaxRows:    0,
+				Machine:    "",
+				Command:    "",
+				Args:       nil,
+				Long:       false,
+				Probe:      false,
+				Program:    "",
+			},
 		} {
 			if r := do(rq); r.OK || r.Code != panecmd.CodeNotFound {
 				t.Errorf("%+v: %+v", rq, r)
 			}
 		}
-		if r := do(panecmd.Request{Cmd: "db-connections", Machine: "dev"}); r.OK || !strings.Contains(r.Error, "does not take a machine") {
+		if r := do(panecmd.Request{
+			Cmd:        "db-connections",
+			Machine:    "dev",
+			Pane:       "",
+			Token:      "",
+			Target:     "",
+			Dir:        "",
+			Argv:       nil,
+			Cwd:        "",
+			Env:        nil,
+			Title:      "",
+			Name:       "",
+			To:         "",
+			Text:       "",
+			Keys:       nil,
+			Lines:      0,
+			Workspace:  "",
+			New:        false,
+			Connection: "",
+			Variant:    "",
+			SQL:        "",
+			MaxRows:    0,
+			Command:    "",
+			Args:       nil,
+			Long:       false,
+			Probe:      false,
+			Program:    "",
+		}); r.OK || !strings.Contains(r.Error, "does not take a machine") {
 			t.Errorf("with a machine: %+v", r)
 		}
 		// 履歴：エージェントが DB に送った文は、エージェントの文として残る。断られて送らなかった文は残らない。
@@ -148,18 +392,86 @@ func TestDBCmdPermission(t *testing.T) {
 // 一覧は DB につながずに返し、エージェントにしてよいことが入っている。パスワードがどこにも無ければ、聞かずに断る。
 func TestDBCmdConnectionsAndPassword(t *testing.T) {
 	conn := dbtest.Postgres(t)
-	conn.Agent = config.DBPermission{Name: "r", Run: config.DBRunRead, Propose: true}
+	conn.Agent = config.DBPermission{
+		Name:       "r",
+		Run:        config.DBRunRead,
+		Propose:    true,
+		AgentUser:  "",
+		ElevateTo:  "",
+		ElevateMax: 0,
+	}
 	_, _, _, _, do := dbCmdServer(t, nil, conn)
-	r := do(panecmd.Request{Cmd: "db-connections"})
+	r := do(panecmd.Request{
+		Cmd:        "db-connections",
+		Pane:       "",
+		Token:      "",
+		Target:     "",
+		Dir:        "",
+		Argv:       nil,
+		Cwd:        "",
+		Env:        nil,
+		Title:      "",
+		Name:       "",
+		To:         "",
+		Text:       "",
+		Keys:       nil,
+		Lines:      0,
+		Workspace:  "",
+		New:        false,
+		Connection: "",
+		Variant:    "",
+		SQL:        "",
+		MaxRows:    0,
+		Machine:    "",
+		Command:    "",
+		Args:       nil,
+		Long:       false,
+		Probe:      false,
+		Program:    "",
+	})
 	var list DBConnectionsResult
 	if !r.OK || json.Unmarshal(r.DB, &list) != nil || len(list.Connections) != 1 {
 		t.Fatalf("db-connections: %+v", r)
 	}
-	if got := list.Connections[0]; got.Name != conn.Name || got.Agent != (DBAgentAccess{Permission: "r", Run: config.DBRunRead, Propose: true, User: conn.User}) {
+	if got := list.Connections[0]; got.Name != conn.Name || got.Agent != (DBAgentAccess{
+		Permission: "r",
+		Run:        config.DBRunRead,
+		Propose:    true,
+		User:       conn.User,
+		Elevate:    nil,
+		Elevated:   nil,
+	}) {
 		t.Errorf("db-connections: %+v", got)
 	}
 	for _, cmd := range []string{"db-query", "db-schema"} {
-		if r := do(panecmd.Request{Cmd: cmd, Connection: conn.Name, SQL: "SELECT 1"}); r.OK || r.Code != panecmd.CodePasswordRequired {
+		if r := do(panecmd.Request{
+			Cmd:        cmd,
+			Connection: conn.Name,
+			SQL:        "SELECT 1",
+			Pane:       "",
+			Token:      "",
+			Target:     "",
+			Dir:        "",
+			Argv:       nil,
+			Cwd:        "",
+			Env:        nil,
+			Title:      "",
+			Name:       "",
+			To:         "",
+			Text:       "",
+			Keys:       nil,
+			Lines:      0,
+			Workspace:  "",
+			New:        false,
+			Variant:    "",
+			MaxRows:    0,
+			Machine:    "",
+			Command:    "",
+			Args:       nil,
+			Long:       false,
+			Probe:      false,
+			Program:    "",
+		}); r.OK || r.Code != panecmd.CodePasswordRequired {
 			t.Errorf("%s without a password: %+v", cmd, r)
 		}
 	}
@@ -168,7 +480,14 @@ func TestDBCmdConnectionsAndPassword(t *testing.T) {
 // コマンドが切れたら（止められた）、動かしていた文を取り消す。
 func TestDBCmdCancelledWhenTheCommandGoesAway(t *testing.T) {
 	conn := dbtest.Postgres(t)
-	conn.Agent = config.DBPermission{Name: "r", Run: config.DBRunRead}
+	conn.Agent = config.DBPermission{
+		Name:       "r",
+		Run:        config.DBRunRead,
+		Propose:    false,
+		AgentUser:  "",
+		ElevateTo:  "",
+		ElevateMax: 0,
+	}
 	password := dbtest.Password
 	srv, sock, _, _, _ := dbCmdServer(t, &password, conn)
 	var first string
@@ -179,7 +498,34 @@ func TestDBCmdCancelledWhenTheCommandGoesAway(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, _ := json.Marshal(panecmd.Request{Cmd: "db-query", Pane: first, Token: termToken(t, srv, first), Connection: conn.Name, SQL: "SELECT pg_sleep(60)"})
+	b, _ := json.Marshal(panecmd.Request{
+		Cmd:        "db-query",
+		Pane:       first,
+		Token:      termToken(t, srv, first),
+		Connection: conn.Name,
+		SQL:        "SELECT pg_sleep(60)",
+		Target:     "",
+		Dir:        "",
+		Argv:       nil,
+		Cwd:        "",
+		Env:        nil,
+		Title:      "",
+		Name:       "",
+		To:         "",
+		Text:       "",
+		Keys:       nil,
+		Lines:      0,
+		Workspace:  "",
+		New:        false,
+		Variant:    "",
+		MaxRows:    0,
+		Machine:    "",
+		Command:    "",
+		Args:       nil,
+		Long:       false,
+		Probe:      false,
+		Program:    "",
+	})
 	if _, err := nc.Write(append(b, '\n')); err != nil {
 		t.Fatal(err)
 	}
@@ -201,7 +547,51 @@ func TestDBCmdCancelledWhenTheCommandGoesAway(t *testing.T) {
 // kisui db propose は、権限が許すときだけ GUI に db.propose を通知し、GUI の db.proposed を待って返す。
 // 権限を書いていない接続では書ける。人が断れば declined。答えが無ければ時間切れで断り、GUI に取り下げを知らせる。
 func TestDBCmdPropose(t *testing.T) {
-	conn := config.DBConnection{Name: "shop", Kind: config.DBPostgres, Host: "localhost", Port: 5432, User: "app"}
+	conn := config.DBConnection{
+		Name:     "shop",
+		Kind:     config.DBPostgres,
+		Host:     "localhost",
+		Port:     5432,
+		User:     "app",
+		Variant:  "",
+		Database: "",
+		ReadOnly: false,
+		TLS:      "",
+		TLSCA:    "",
+		Human: config.DBPermission{
+			Name:       "",
+			Run:        "",
+			Propose:    false,
+			AgentUser:  "",
+			ElevateTo:  "",
+			ElevateMax: 0,
+		},
+		Agent: config.DBPermission{
+			Name:       "",
+			Run:        "",
+			Propose:    false,
+			AgentUser:  "",
+			ElevateTo:  "",
+			ElevateMax: 0,
+		},
+		HumanElevate: config.DBPermission{
+			Name:       "",
+			Run:        "",
+			Propose:    false,
+			AgentUser:  "",
+			ElevateTo:  "",
+			ElevateMax: 0,
+		},
+		AgentElevate: config.DBPermission{
+			Name:       "",
+			Run:        "",
+			Propose:    false,
+			AgentUser:  "",
+			ElevateTo:  "",
+			ElevateMax: 0,
+		},
+		Local: false,
+	}
 	variant := func(name string, agent config.DBPermission) config.DBConnection {
 		c := conn
 		c.Variant, c.Agent = name, agent
@@ -210,8 +600,22 @@ func TestDBCmdPropose(t *testing.T) {
 	plain := conn
 	plain.Name = "plain"
 	_, _, c, nt, do := dbCmdServer(t, nil, plain,
-		variant("yes", config.DBPermission{Name: "p", Run: config.DBRunNone, Propose: true}),
-		variant("no", config.DBPermission{Name: "free", Run: config.DBRunFree}),
+		variant("yes", config.DBPermission{
+			Name:       "p",
+			Run:        config.DBRunNone,
+			Propose:    true,
+			AgentUser:  "",
+			ElevateTo:  "",
+			ElevateMax: 0,
+		}),
+		variant("no", config.DBPermission{
+			Name:       "free",
+			Run:        config.DBRunFree,
+			Propose:    false,
+			AgentUser:  "",
+			ElevateTo:  "",
+			ElevateMax: 0,
+		}),
 	)
 	type proposeParams struct {
 		ID         string `json:"id"`
@@ -235,16 +639,97 @@ func TestDBCmdPropose(t *testing.T) {
 	done := make(chan panecmd.Reply, 1)
 	propose := func(connection, variant, sql string) {
 		go func() {
-			done <- do(panecmd.Request{Cmd: "db-propose", Connection: connection, Variant: variant, SQL: sql})
+			done <- do(panecmd.Request{
+				Cmd:        "db-propose",
+				Connection: connection,
+				Variant:    variant,
+				SQL:        sql,
+				Pane:       "",
+				Token:      "",
+				Target:     "",
+				Dir:        "",
+				Argv:       nil,
+				Cwd:        "",
+				Env:        nil,
+				Title:      "",
+				Name:       "",
+				To:         "",
+				Text:       "",
+				Keys:       nil,
+				Lines:      0,
+				Workspace:  "",
+				New:        false,
+				MaxRows:    0,
+				Machine:    "",
+				Command:    "",
+				Args:       nil,
+				Long:       false,
+				Probe:      false,
+				Program:    "",
+			})
 		}()
 	}
 
 	// 権限が許さなければ、GUI に頼まずに断る（実行は自由でも、入力欄に書くのは別）
-	if r := do(panecmd.Request{Cmd: "db-propose", Connection: "shop", Variant: "no", SQL: "SELECT 1"}); r.OK || r.Code != panecmd.CodeDenied {
+	if r := do(panecmd.Request{
+		Cmd:        "db-propose",
+		Connection: "shop",
+		Variant:    "no",
+		SQL:        "SELECT 1",
+		Pane:       "",
+		Token:      "",
+		Target:     "",
+		Dir:        "",
+		Argv:       nil,
+		Cwd:        "",
+		Env:        nil,
+		Title:      "",
+		Name:       "",
+		To:         "",
+		Text:       "",
+		Keys:       nil,
+		Lines:      0,
+		Workspace:  "",
+		New:        false,
+		MaxRows:    0,
+		Machine:    "",
+		Command:    "",
+		Args:       nil,
+		Long:       false,
+		Probe:      false,
+		Program:    "",
+	}); r.OK || r.Code != panecmd.CodeDenied {
 		t.Fatalf("without propose: %+v", r)
 	}
 	for _, sql := range []string{"", "  \n", strings.Repeat("x", maxProposeSQL+1), "a\x00b"} {
-		if r := do(panecmd.Request{Cmd: "db-propose", Connection: "shop", Variant: "yes", SQL: sql}); r.OK {
+		if r := do(panecmd.Request{
+			Cmd:        "db-propose",
+			Connection: "shop",
+			Variant:    "yes",
+			SQL:        sql,
+			Pane:       "",
+			Token:      "",
+			Target:     "",
+			Dir:        "",
+			Argv:       nil,
+			Cwd:        "",
+			Env:        nil,
+			Title:      "",
+			Name:       "",
+			To:         "",
+			Text:       "",
+			Keys:       nil,
+			Lines:      0,
+			Workspace:  "",
+			New:        false,
+			MaxRows:    0,
+			Machine:    "",
+			Command:    "",
+			Args:       nil,
+			Long:       false,
+			Probe:      false,
+			Program:    "",
+		}); r.OK {
 			t.Fatalf("a bad SQL was taken: %d bytes", len(sql))
 		}
 	}
@@ -311,12 +796,83 @@ func TestDBCmdPropose(t *testing.T) {
 
 // GUI がつながっていなければ、kisui db propose は断る。
 func TestDBCmdProposeWithoutWindow(t *testing.T) {
-	conn := config.DBConnection{Name: "shop", Kind: config.DBPostgres, Host: "localhost", Port: 5432, User: "app"}
+	conn := config.DBConnection{
+		Name:     "shop",
+		Kind:     config.DBPostgres,
+		Host:     "localhost",
+		Port:     5432,
+		User:     "app",
+		Variant:  "",
+		Database: "",
+		ReadOnly: false,
+		TLS:      "",
+		TLSCA:    "",
+		Human: config.DBPermission{
+			Name:       "",
+			Run:        "",
+			Propose:    false,
+			AgentUser:  "",
+			ElevateTo:  "",
+			ElevateMax: 0,
+		},
+		Agent: config.DBPermission{
+			Name:       "",
+			Run:        "",
+			Propose:    false,
+			AgentUser:  "",
+			ElevateTo:  "",
+			ElevateMax: 0,
+		},
+		HumanElevate: config.DBPermission{
+			Name:       "",
+			Run:        "",
+			Propose:    false,
+			AgentUser:  "",
+			ElevateTo:  "",
+			ElevateMax: 0,
+		},
+		AgentElevate: config.DBPermission{
+			Name:       "",
+			Run:        "",
+			Propose:    false,
+			AgentUser:  "",
+			ElevateTo:  "",
+			ElevateMax: 0,
+		},
+		Local: false,
+	}
 	_, _, c, _, do := dbCmdServer(t, nil, conn)
 	c.Close()
 	var r panecmd.Reply
 	waitFor(t, "the window is gone", func() bool {
-		r = do(panecmd.Request{Cmd: "db-propose", Connection: "shop", SQL: "SELECT 1"})
+		r = do(panecmd.Request{
+			Cmd:        "db-propose",
+			Connection: "shop",
+			SQL:        "SELECT 1",
+			Pane:       "",
+			Token:      "",
+			Target:     "",
+			Dir:        "",
+			Argv:       nil,
+			Cwd:        "",
+			Env:        nil,
+			Title:      "",
+			Name:       "",
+			To:         "",
+			Text:       "",
+			Keys:       nil,
+			Lines:      0,
+			Workspace:  "",
+			New:        false,
+			Variant:    "",
+			MaxRows:    0,
+			Machine:    "",
+			Command:    "",
+			Args:       nil,
+			Long:       false,
+			Probe:      false,
+			Program:    "",
+		})
 		return !r.OK && r.Error == errNoWindow.Error()
 	})
 }

@@ -39,7 +39,14 @@ func (e *elevateEnv) setConns(conns ...config.DBConnection) {
 func newElevateEnv(t *testing.T, conns ...config.DBConnection) *elevateEnv {
 	t.Helper()
 	t.Setenv("HOME", normalizePath(t.TempDir()))
-	e := &elevateEnv{t: t, now: time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC), conns: conns}
+	e := &elevateEnv{
+		t:     t,
+		now:   time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC),
+		conns: conns,
+		c:     nil,
+		do:    nil,
+		mu:    sync.Mutex{},
+	}
 	pw := &db.Passwords{
 		Keychain: func(context.Context, config.DBLogin) (string, bool) { return "", false },
 		File:     func(config.DBLogin) (string, bool) { return "", false },
@@ -85,7 +92,34 @@ func (e *elevateEnv) humanMay(variant string) bool {
 // agentMay は、kisui db query（コーディングエージェント）が権限に許されるか。
 func (e *elevateEnv) agentMay(variant string) bool {
 	e.t.Helper()
-	r := e.do(panecmd.Request{Cmd: "db-query", Connection: "shop", Variant: variant, SQL: "SELECT 1"})
+	r := e.do(panecmd.Request{
+		Cmd:        "db-query",
+		Connection: "shop",
+		Variant:    variant,
+		SQL:        "SELECT 1",
+		Pane:       "",
+		Token:      "",
+		Target:     "",
+		Dir:        "",
+		Argv:       nil,
+		Cwd:        "",
+		Env:        nil,
+		Title:      "",
+		Name:       "",
+		To:         "",
+		Text:       "",
+		Keys:       nil,
+		Lines:      0,
+		Workspace:  "",
+		New:        false,
+		MaxRows:    0,
+		Machine:    "",
+		Command:    "",
+		Args:       nil,
+		Long:       false,
+		Probe:      false,
+		Program:    "",
+	})
 	switch r.Code {
 	case panecmd.CodePasswordRequired:
 		return true
@@ -114,19 +148,78 @@ func (e *elevateEnv) info(variant string) DBConnectionInfo {
 		}
 	}
 	e.t.Fatalf("no variant %s", variant)
-	return DBConnectionInfo{}
+	return DBConnectionInfo{
+		Name:     "",
+		Variant:  "",
+		Kind:     "",
+		Host:     "",
+		Port:     0,
+		User:     "",
+		Database: "",
+		ReadOnly: false,
+		Human: DBHumanAccess{
+			Permission: "",
+			Run:        "",
+			Elevate:    nil,
+			Elevated:   nil,
+		},
+		Agent: DBAgentAccess{
+			Permission: "",
+			Run:        "",
+			Propose:    false,
+			User:       "",
+			Elevate:    nil,
+			Elevated:   nil,
+		},
+	}
 }
 
 // 強められる権限の組：off（しない）は reader（読むだけ）に 30 分まで、reader は free（自由）に 1 時間まで。
 var (
-	elevFree   = config.DBPermission{Name: "free", Run: config.DBRunFree}
-	elevReader = config.DBPermission{Name: "reader", Run: config.DBRunRead, ElevateTo: "free", ElevateMax: time.Hour}
-	elevOff    = config.DBPermission{Name: "off", Run: config.DBRunNone, ElevateTo: "reader", ElevateMax: 30 * time.Minute}
+	elevFree = config.DBPermission{
+		Name:       "free",
+		Run:        config.DBRunFree,
+		Propose:    false,
+		AgentUser:  "",
+		ElevateTo:  "",
+		ElevateMax: 0,
+	}
+	elevReader = config.DBPermission{
+		Name:       "reader",
+		Run:        config.DBRunRead,
+		ElevateTo:  "free",
+		ElevateMax: time.Hour,
+		Propose:    false,
+		AgentUser:  "",
+	}
+	elevOff = config.DBPermission{
+		Name:       "off",
+		Run:        config.DBRunNone,
+		ElevateTo:  "reader",
+		ElevateMax: 30 * time.Minute,
+		Propose:    false,
+		AgentUser:  "",
+	}
 )
 
 func elevConn(variant string) config.DBConnection {
-	return config.DBConnection{Name: "shop", Variant: variant, Kind: config.DBPostgres, Host: "localhost", Port: 1, User: "app",
-		Human: elevOff, HumanElevate: elevReader, Agent: elevOff, AgentElevate: elevReader}
+	return config.DBConnection{
+		Name:         "shop",
+		Variant:      variant,
+		Kind:         config.DBPostgres,
+		Host:         "localhost",
+		Port:         1,
+		User:         "app",
+		Human:        elevOff,
+		HumanElevate: elevReader,
+		Agent:        elevOff,
+		AgentElevate: elevReader,
+		Database:     "",
+		ReadOnly:     false,
+		TLS:          "",
+		TLSCA:        "",
+		Local:        false,
+	}
 }
 
 // db.elevate は、時間を決めて権限を強める：その接続の変種の、頼んだ相手（人かエージェント）だけが強まり、
@@ -196,8 +289,29 @@ func TestDBElevate(t *testing.T) {
 // db.elevate の断り方：上限を超える時間・強められない権限は denied、時間の書き方・誰の権限かの間違いは invalid_params。
 func TestDBElevateRefused(t *testing.T) {
 	fixed := elevConn("fixed")
-	fixed.Human, fixed.HumanElevate = elevFree, config.DBPermission{}
-	fixed.Agent, fixed.AgentElevate = config.DBPermission{}, config.DBPermission{}
+	fixed.Human, fixed.HumanElevate = elevFree, config.DBPermission{
+		Name:       "",
+		Run:        "",
+		Propose:    false,
+		AgentUser:  "",
+		ElevateTo:  "",
+		ElevateMax: 0,
+	}
+	fixed.Agent, fixed.AgentElevate = config.DBPermission{
+		Name:       "",
+		Run:        "",
+		Propose:    false,
+		AgentUser:  "",
+		ElevateTo:  "",
+		ElevateMax: 0,
+	}, config.DBPermission{
+		Name:       "",
+		Run:        "",
+		Propose:    false,
+		AgentUser:  "",
+		ElevateTo:  "",
+		ElevateMax: 0,
+	}
 	e := newElevateEnv(t, elevConn("prod"), fixed)
 	call := func(params map[string]any) (int, map[string]any) {
 		_, err := e.elevate("db.elevate", params)
@@ -230,7 +344,34 @@ func TestDBElevateRefused(t *testing.T) {
 	}
 	// ペインの中のコマンド（コーディングエージェント）には、強める道が無い。
 	for _, cmd := range []string{"db-elevate", "db-elevateEnd", "db-elevate-end"} {
-		if r := e.do(panecmd.Request{Cmd: cmd, Connection: "shop", Variant: "prod"}); r.OK {
+		if r := e.do(panecmd.Request{
+			Cmd:        cmd,
+			Connection: "shop",
+			Variant:    "prod",
+			Pane:       "",
+			Token:      "",
+			Target:     "",
+			Dir:        "",
+			Argv:       nil,
+			Cwd:        "",
+			Env:        nil,
+			Title:      "",
+			Name:       "",
+			To:         "",
+			Text:       "",
+			Keys:       nil,
+			Lines:      0,
+			Workspace:  "",
+			New:        false,
+			SQL:        "",
+			MaxRows:    0,
+			Machine:    "",
+			Command:    "",
+			Args:       nil,
+			Long:       false,
+			Probe:      false,
+			Program:    "",
+		}); r.OK {
 			t.Errorf("%s from a pane: %+v", cmd, r)
 		}
 	}
@@ -288,7 +429,14 @@ func TestDBElevateSettingsChange(t *testing.T) {
 	// 強められなくなった。
 	elevate()
 	c = elevConn("prod")
-	c.Human.ElevateTo, c.Human.ElevateMax, c.HumanElevate = "", 0, config.DBPermission{}
+	c.Human.ElevateTo, c.Human.ElevateMax, c.HumanElevate = "", 0, config.DBPermission{
+		Name:       "",
+		Run:        "",
+		Propose:    false,
+		AgentUser:  "",
+		ElevateTo:  "",
+		ElevateMax: 0,
+	}
 	e.setConns(c)
 	if e.humanMay("prod") {
 		t.Error("still elevated without elevate-to")

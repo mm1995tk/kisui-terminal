@@ -6,7 +6,7 @@ import (
 	"os"
 	"syscall"
 
-	"github.com/mm1995tk/kisui-terminal/core/i18n"
+	"github.com/mm1995tk/kisui-terminal/dict"
 )
 
 // What CheckSocketDir found wrong with a directory (SocketDirError.Problem).
@@ -22,7 +22,7 @@ const (
 )
 
 // SocketDirError says why Dir is not used as the socket directory. Its text is
-// for the user, in the language of the settings (core/i18n).
+// for the user, in the language of the settings (dict).
 type SocketDirError struct {
 	Dir     string
 	Problem string      // one of the SocketDir* constants
@@ -33,13 +33,13 @@ type SocketDirError struct {
 func (e *SocketDirError) Error() string {
 	switch e.Problem {
 	case SocketDirSymlink:
-		return fmt.Sprintf(i18n.T("socketdir.symlink"), e.Dir)
+		return dict.Current().SocketDirSymlink(e.Dir)
 	case SocketDirOwner:
-		return fmt.Sprintf(i18n.T("socketdir.owner"), e.Dir, e.Owner, os.Getuid())
+		return dict.Current().SocketDirOwner(e.Dir, e.Owner, os.Getuid())
 	case SocketDirMode:
-		return fmt.Sprintf(i18n.T("socketdir.mode"), e.Dir, uint32(e.Mode.Perm()))
+		return dict.Current().SocketDirMode(e.Dir, uint32(e.Mode.Perm()))
 	}
-	return fmt.Sprintf(i18n.T("socketdir.notdir"), e.Dir)
+	return dict.Current().SocketDirNotDir(e.Dir)
 }
 
 // CheckSocketDir checks that dir can hold the sockets of this user: it is a
@@ -57,20 +57,40 @@ func CheckSocketDir(dir string) error {
 		return err
 	}
 	if fi.Mode()&fs.ModeSymlink != 0 {
-		return &SocketDirError{Dir: dir, Problem: SocketDirSymlink}
+		return &SocketDirError{
+			Dir:     dir,
+			Problem: SocketDirSymlink,
+			Owner:   0,
+			Mode:    0,
+		}
 	}
 	if !fi.IsDir() {
-		return &SocketDirError{Dir: dir, Problem: SocketDirNotDir}
+		return &SocketDirError{
+			Dir:     dir,
+			Problem: SocketDirNotDir,
+			Owner:   0,
+			Mode:    0,
+		}
 	}
 	st, ok := fi.Sys().(*syscall.Stat_t)
 	if !ok {
 		return fmt.Errorf("%s: unknown owner", dir)
 	}
 	if st.Uid != uint32(os.Getuid()) {
-		return &SocketDirError{Dir: dir, Problem: SocketDirOwner, Owner: st.Uid}
+		return &SocketDirError{
+			Dir:     dir,
+			Problem: SocketDirOwner,
+			Owner:   st.Uid,
+			Mode:    0,
+		}
 	}
 	if perm := fi.Mode().Perm(); perm != 0o700 {
-		return &SocketDirError{Dir: dir, Problem: SocketDirMode, Mode: perm}
+		return &SocketDirError{
+			Dir:     dir,
+			Problem: SocketDirMode,
+			Mode:    perm,
+			Owner:   0,
+		}
 	}
 	return nil
 }

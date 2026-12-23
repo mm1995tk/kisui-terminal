@@ -269,7 +269,15 @@ func startPTYShell(t *testing.T, sh, home string, rows, cols int, on func([]byte
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := &ptyShell{t: t, cmd: cmd, ptmx: ptmx, last: time.Now(), done: make(chan struct{})}
+	s := &ptyShell{
+		t:    t,
+		cmd:  cmd,
+		ptmx: ptmx,
+		last: time.Now(),
+		done: make(chan struct{}),
+		mu:   sync.Mutex{},
+		out:  strings.Builder{},
+	}
 	go func() {
 		defer close(s.done)
 		buf := make([]byte, 65536)

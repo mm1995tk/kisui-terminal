@@ -76,12 +76,12 @@ func (n *notes) find(method string) *rpc.Message {
 
 func termClient(t *testing.T, sock string) (*rpc.Conn, *notes) {
 	t.Helper()
-	nt := &notes{}
+	nt := &notes{mu: sync.Mutex{}, got: nil}
 	c, err := net.Dial("unix", sock)
 	if err != nil {
 		t.Fatal(err)
 	}
-	cn := rpc.NewConn(c, rpc.JSON{}, nt.handle)
+	cn := rpc.NewConn(c, rpc.JSON{MaxLine: 0}, nt.handle)
 	t.Cleanup(func() { cn.Close() })
 	if err := cn.Call(context.Background(), "session.hello", hello(Protocol.Major), nil); err != nil {
 		t.Fatal(err)

@@ -63,7 +63,20 @@ type snapResult struct {
 var errScreenUnavailable = errors.New("screen state is not available")
 
 func newScreenFeed(log *slog.Logger, rows, cols int) *screenFeed {
-	f := &screenFeed{log: log, wake: make(chan struct{}, 1)}
+	f := &screenFeed{
+		log:     log,
+		wake:    make(chan struct{}, 1),
+		mu:      sync.Mutex{},
+		ops:     nil,
+		pending: 0,
+		reset:   false,
+		closed:  false,
+		busy:    false,
+		em:      nil,
+		idle:    sync.Cond{},
+		lost:    atomic.Int64{},
+		dropped: atomic.Int64{},
+	}
 	f.idle.L = &f.mu
 	go f.run(rows, cols)
 	return f
@@ -88,7 +101,12 @@ func (f *screenFeed) write(p []byte) {
 	if n := len(f.ops); n > 0 && len(f.ops[n-1].data) > 0 {
 		f.ops[n-1].data = append(f.ops[n-1].data, p...)
 	} else {
-		f.ops = append(f.ops, screenOp{data: append(make([]byte, 0, max(len(p), 4096)), p...)})
+		f.ops = append(f.ops, screenOp{
+			data: append(make([]byte, 0, max(len(p), 4096)), p...),
+			rows: 0,
+			cols: 0,
+			snap: nil,
+		})
 	}
 	f.pending += len(p)
 	f.signal()
@@ -98,7 +116,7 @@ func (f *screenFeed) write(p []byte) {
 // 待たない。答えは返したチャンネルに 1 つだけ来る（エミュレーターが無い・閉じたあとなら err）。
 // 頼んだ時点と出力の位置（seq）を合わせたい呼び手は、write と同じロックの中で呼ぶ。
 func (f *screenFeed) snapshot(maxScrollback int) <-chan snapResult {
-	return f.request(&snapReq{max: maxScrollback, res: make(chan snapResult, 1)})
+	return f.request(&snapReq{max: maxScrollback, res: make(chan snapResult, 1), text: false})
 }
 
 // text は、ここまでに渡した出力と大きさの変更を全部届けた時点の、画面の字（kisui pane read）を頼む。見えている画面に、
@@ -111,10 +129,15 @@ func (f *screenFeed) request(req *snapReq) <-chan snapResult {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.closed {
-		req.res <- snapResult{err: errScreenUnavailable}
+		req.res <- snapResult{err: errScreenUnavailable, data: nil}
 		return req.res
 	}
-	f.ops = append(f.ops, screenOp{snap: req})
+	f.ops = append(f.ops, screenOp{
+		snap: req,
+		data: nil,
+		rows: 0,
+		cols: 0,
+	})
 	f.signal()
 	return req.res
 }
@@ -123,7 +146,7 @@ func (f *screenFeed) request(req *snapReq) <-chan snapResult {
 func failSnapshots(ops []screenOp) {
 	for _, op := range ops {
 		if op.snap != nil {
-			op.snap.res <- snapResult{err: errScreenUnavailable}
+			op.snap.res <- snapResult{err: errScreenUnavailable, data: nil}
 		}
 	}
 }
@@ -135,7 +158,12 @@ func (f *screenFeed) resize(rows, cols int) {
 	if f.closed {
 		return
 	}
-	f.ops = append(f.ops, screenOp{rows: rows, cols: cols})
+	f.ops = append(f.ops, screenOp{
+		rows: rows,
+		cols: cols,
+		data: nil,
+		snap: nil,
+	})
 	f.signal()
 }
 

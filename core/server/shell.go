@@ -106,11 +106,11 @@ func (s *Server) defaultShell() string {
 	if sh == "" {
 		return term.DefaultShell()
 	}
-	path, code := config.ShellPath(sh)
+	path, err := config.ShellPath(sh)
 	d := &s.defaults
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	if code == "" {
+	if err == nil {
 		d.warned = ""
 		return path
 	}
@@ -132,8 +132,8 @@ func shellError(path string) *rpc.Error {
 // ただし、このマシンの [server] shell と同じファイルなら、断らずにこのマシンの既定（defaultShell：警告を出して $SHELL）。
 // 手元のマシンでは、Window が [server] shell をそのまま渡すので、ここで断ると「[server] shell が使えなくても始める」にならない。
 func (w *wsManager) checkShell(asked string) (string, *rpc.Error) {
-	path, code := config.ShellPath(asked)
-	if code == "" {
+	path, err := config.ShellPath(asked)
+	if err == nil {
 		return path, nil
 	}
 	if _, sh := w.srv.machineDefaults(); sh != "" {
@@ -149,8 +149,8 @@ func (w *wsManager) usableShell(remembered string) string {
 	if remembered == "" {
 		return w.srv.defaultShell()
 	}
-	path, code := config.ShellPath(remembered)
-	if code != "" {
+	path, err := config.ShellPath(remembered)
+	if err != nil {
 		w.srv.log.Warn("the shell of the workspace cannot be run; starting the default shell", "shell", path)
 		return w.srv.defaultShell()
 	}

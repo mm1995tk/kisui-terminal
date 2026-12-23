@@ -15,31 +15,136 @@ func TestScan(t *testing.T) {
 		kind, sql string
 		want      stmt
 	}{
-		{pg, "SELECT 1", stmt{body: "SELECT 1", first: "select"}},
-		{pg, "  select 1 ;  ", stmt{body: "  select 1", first: "select"}},
-		{pg, "SELECT 1;;\n-- the end", stmt{body: "SELECT 1", first: "select"}},
-		{pg, "-- a note\n/* and /* a nested */ one */ Select 1", stmt{body: "-- a note\n/* and /* a nested */ one */ Select 1", first: "select"}},
-		{pg, "((SELECT 1) UNION (SELECT 2))", stmt{body: "((SELECT 1) UNION (SELECT 2))", first: "select"}},
-		{pg, "SELECT 1; SELECT 2", stmt{body: "SELECT 1; SELECT 2", first: "select", multi: true}},
+		{pg, "SELECT 1", stmt{
+			body:      "SELECT 1",
+			first:     "select",
+			multi:     false,
+			modifying: false,
+		}},
+		{pg, "  select 1 ;  ", stmt{
+			body:      "  select 1",
+			first:     "select",
+			multi:     false,
+			modifying: false,
+		}},
+		{pg, "SELECT 1;;\n-- the end", stmt{
+			body:      "SELECT 1",
+			first:     "select",
+			multi:     false,
+			modifying: false,
+		}},
+		{pg, "-- a note\n/* and /* a nested */ one */ Select 1", stmt{
+			body:      "-- a note\n/* and /* a nested */ one */ Select 1",
+			first:     "select",
+			multi:     false,
+			modifying: false,
+		}},
+		{pg, "((SELECT 1) UNION (SELECT 2))", stmt{
+			body:      "((SELECT 1) UNION (SELECT 2))",
+			first:     "select",
+			multi:     false,
+			modifying: false,
+		}},
+		{pg, "SELECT 1; SELECT 2", stmt{
+			body:      "SELECT 1; SELECT 2",
+			first:     "select",
+			multi:     true,
+			modifying: false,
+		}},
 		// A ; inside a string, a quoted name, a comment or a dollar quote ends nothing.
-		{pg, `SELECT ';', ";" /* ; */ -- ;`, stmt{body: `SELECT ';', ";"`, first: "select"}},
-		{pg, "SELECT $$;$$, $x$ ; $$ $x$, 'it''s;'", stmt{body: "SELECT $$;$$, $x$ ; $$ $x$, 'it''s;'", first: "select"}},
-		{pg, `SELECT E'\';', 1`, stmt{body: `SELECT E'\';', 1`, first: "select"}},
-		{pg, "SELECT $1", stmt{body: "SELECT $1", first: "select"}},
-		{my, `SELECT '\';', "\";", ` + "`;`" + ` # ;`, stmt{body: `SELECT '\';', "\";", ` + "`;`", first: "select"}},
+		{pg, `SELECT ';', ";" /* ; */ -- ;`, stmt{
+			body:      `SELECT ';', ";"`,
+			first:     "select",
+			multi:     false,
+			modifying: false,
+		}},
+		{pg, "SELECT $$;$$, $x$ ; $$ $x$, 'it''s;'", stmt{
+			body:      "SELECT $$;$$, $x$ ; $$ $x$, 'it''s;'",
+			first:     "select",
+			multi:     false,
+			modifying: false,
+		}},
+		{pg, `SELECT E'\';', 1`, stmt{
+			body:      `SELECT E'\';', 1`,
+			first:     "select",
+			multi:     false,
+			modifying: false,
+		}},
+		{pg, "SELECT $1", stmt{
+			body:      "SELECT $1",
+			first:     "select",
+			multi:     false,
+			modifying: false,
+		}},
+		{my, `SELECT '\';', "\";", ` + "`;`" + ` # ;`, stmt{
+			body:      `SELECT '\';', "\";", ` + "`;`",
+			first:     "select",
+			multi:     false,
+			modifying: false,
+		}},
 		// In MySQL `--` needs white space after it, and /* */ does not nest.
-		{my, "SELECT 1--1", stmt{body: "SELECT 1--1", first: "select"}},
-		{my, "SELECT 1 /* a /* b */ ;", stmt{body: "SELECT 1", first: "select"}},
+		{my, "SELECT 1--1", stmt{
+			body:      "SELECT 1--1",
+			first:     "select",
+			multi:     false,
+			modifying: false,
+		}},
+		{my, "SELECT 1 /* a /* b */ ;", stmt{
+			body:      "SELECT 1",
+			first:     "select",
+			multi:     false,
+			modifying: false,
+		}},
 		// MySQL runs what is inside /*! */: it stays in the statement.
-		{my, "SELECT a FROM t /*!50700 WHERE a > 0 */ ;", stmt{body: "SELECT a FROM t /*!50700 WHERE a > 0 */", first: "select"}},
-		{pg, "SELECT a FROM t /*! WHERE a > 0 */", stmt{body: "SELECT a FROM t", first: "select"}},
+		{my, "SELECT a FROM t /*!50700 WHERE a > 0 */ ;", stmt{
+			body:      "SELECT a FROM t /*!50700 WHERE a > 0 */",
+			first:     "select",
+			multi:     false,
+			modifying: false,
+		}},
+		{pg, "SELECT a FROM t /*! WHERE a > 0 */", stmt{
+			body:      "SELECT a FROM t",
+			first:     "select",
+			multi:     false,
+			modifying: false,
+		}},
 		// In PostgreSQL # is an operator.
-		{pg, "SELECT 5 # 3", stmt{body: "SELECT 5 # 3", first: "select"}},
-		{pg, "WITH d AS (DELETE FROM t RETURNING *) SELECT * FROM d", stmt{body: "WITH d AS (DELETE FROM t RETURNING *) SELECT * FROM d", first: "with", modifying: true}},
-		{pg, "WITH d AS MATERIALIZED (SELECT * FROM t FOR UPDATE) SELECT * FROM d", stmt{body: "WITH d AS MATERIALIZED (SELECT * FROM t FOR UPDATE) SELECT * FROM d", first: "with"}},
-		{pg, `"select"`, stmt{body: `"select"`}},
-		{pg, "SHOW search_path", stmt{body: "SHOW search_path", first: "show"}},
-		{pg, "", stmt{}},
+		{pg, "SELECT 5 # 3", stmt{
+			body:      "SELECT 5 # 3",
+			first:     "select",
+			multi:     false,
+			modifying: false,
+		}},
+		{pg, "WITH d AS (DELETE FROM t RETURNING *) SELECT * FROM d", stmt{
+			body:      "WITH d AS (DELETE FROM t RETURNING *) SELECT * FROM d",
+			first:     "with",
+			modifying: true,
+			multi:     false,
+		}},
+		{pg, "WITH d AS MATERIALIZED (SELECT * FROM t FOR UPDATE) SELECT * FROM d", stmt{
+			body:      "WITH d AS MATERIALIZED (SELECT * FROM t FOR UPDATE) SELECT * FROM d",
+			first:     "with",
+			multi:     false,
+			modifying: false,
+		}},
+		{pg, `"select"`, stmt{
+			body:      `"select"`,
+			first:     "",
+			multi:     false,
+			modifying: false,
+		}},
+		{pg, "SHOW search_path", stmt{
+			body:      "SHOW search_path",
+			first:     "show",
+			multi:     false,
+			modifying: false,
+		}},
+		{pg, "", stmt{
+			body:      "",
+			first:     "",
+			multi:     false,
+			modifying: false,
+		}},
 	} {
 		if got := scan(c.kind, c.sql); got != c.want {
 			t.Errorf("%s %q:\n got %+v\nwant %+v", c.kind, c.sql, got, c.want)
@@ -52,7 +157,7 @@ func TestWrappable(t *testing.T) {
 	cols := func(names ...string) []Column {
 		var out []Column
 		for _, n := range names {
-			out = append(out, Column{Name: n})
+			out = append(out, Column{Name: n, Type: "", Kind: ""})
 		}
 		return out
 	}
@@ -128,7 +233,14 @@ func TestPages(t *testing.T) {
 			var got []string
 			offset := 0
 			for page := 0; ; page++ {
-				res, err := s.Query(context.Background(), sql, QueryOptions{MaxRows: 10, Offset: offset})
+				res, err := s.Query(context.Background(), sql, QueryOptions{
+					MaxRows:  10,
+					Offset:   offset,
+					OrderBy:  0,
+					Desc:     false,
+					Schema:   "",
+					rowLimit: 0,
+				})
 				if err != nil {
 					t.Fatalf("read-only %v, page %d: %v", readOnly, page, err)
 				}
@@ -153,7 +265,14 @@ func TestPages(t *testing.T) {
 
 		s := open(t, c)
 		// A page after the last has no rows.
-		res, err := s.Query(context.Background(), numbers(c, 3), QueryOptions{Offset: 5})
+		res, err := s.Query(context.Background(), numbers(c, 3), QueryOptions{
+			Offset:   5,
+			MaxRows:  0,
+			OrderBy:  0,
+			Desc:     false,
+			Schema:   "",
+			rowLimit: 0,
+		})
 		if err != nil || res.RowCount != 0 || res.Truncated || len(res.Columns) != 1 {
 			t.Errorf("after the last: %+v, %v", res, err)
 		}
@@ -164,7 +283,14 @@ func TestPages(t *testing.T) {
 		if res := query(t, s, show); res.Wrappable {
 			t.Errorf("SHOW is wrappable: %+v", res)
 		}
-		if _, err := s.Query(context.Background(), show, QueryOptions{Offset: 5}); err == nil {
+		if _, err := s.Query(context.Background(), show, QueryOptions{
+			Offset:   5,
+			MaxRows:  0,
+			OrderBy:  0,
+			Desc:     false,
+			Schema:   "",
+			rowLimit: 0,
+		}); err == nil {
 			t.Errorf("SHOW was paged")
 		} else if e, ok := err.(*Error); !ok || e.Kind != KindQuery {
 			t.Errorf("SHOW: %v", err)
@@ -178,7 +304,14 @@ func TestPages(t *testing.T) {
 			t.Errorf("two columns named a: wrappable %v", dup.Wrappable)
 		}
 		if dup.Wrappable {
-			res, err := s.Query(context.Background(), "SELECT 1 AS a, 2 AS a UNION ALL SELECT 3, 4", QueryOptions{Offset: 1})
+			res, err := s.Query(context.Background(), "SELECT 1 AS a, 2 AS a UNION ALL SELECT 3, 4", QueryOptions{
+				Offset:   1,
+				MaxRows:  0,
+				OrderBy:  0,
+				Desc:     false,
+				Schema:   "",
+				rowLimit: 0,
+			})
 			if err != nil || fmt.Sprint(cells(res)) != "[[3 4]]" {
 				t.Errorf("two columns named a, wrapped: %+v, %v", res, err)
 			}

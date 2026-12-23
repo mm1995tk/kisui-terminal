@@ -35,7 +35,13 @@ type stopper struct {
 // watch starts watching: the statement is stopped when ctx ends or stop is
 // called. The caller must call end when the statement has ended.
 func watch(ctx context.Context, soft func(context.Context) error, hard func()) *stopper {
-	s := &stopper{stopCh: make(chan struct{}), doneCh: make(chan struct{}), finished: make(chan struct{})}
+	s := &stopper{
+		stopCh:   make(chan struct{}),
+		doneCh:   make(chan struct{}),
+		finished: make(chan struct{}),
+		once:     sync.Once{},
+		asked:    false,
+	}
 	go func() {
 		defer close(s.finished)
 		select {

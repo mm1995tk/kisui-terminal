@@ -32,7 +32,27 @@ func startIdle(t *testing.T, idle time.Duration, clk *fakeClock) (*Server, strin
 	}
 	t.Cleanup(func() { os.RemoveAll(dir) })
 	sock := filepath.Join(dir, "serve.rpc")
-	srv, err := Listen(Options{SocketPath: sock, IdleStop: idle, IdleCheck: 5 * time.Millisecond, Now: clk.now})
+	srv, err := Listen(Options{
+		SocketPath:    sock,
+		IdleStop:      idle,
+		IdleCheck:     5 * time.Millisecond,
+		Now:           clk.now,
+		Shj:           Shj{Version: "", Commit: "", Channel: ""},
+		Logger:        nil,
+		StartDir:      "",
+		Shell:         "",
+		ReadDefaults:  nil,
+		PaneReachAll:  nil,
+		StatePath:     "",
+		CwdInterval:   0,
+		TreeInterval:  0,
+		GitInterval:   0,
+		DBConnections: nil,
+		DBPasswords:   nil,
+		DBHistoryDir:  "",
+		ProxyCADir:    "",
+		ProxyRootCAs:  nil,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +77,7 @@ func waitDone(t *testing.T, done chan struct{}, want bool) {
 }
 
 func TestIdleStop(t *testing.T) {
-	clk := &fakeClock{t: time.Unix(1_000_000, 0)}
+	clk := &fakeClock{t: time.Unix(1_000_000, 0), mu: sync.Mutex{}}
 	srv, sock, done := startIdle(t, 7*24*time.Hour, clk)
 
 	c := dial(t, sock)
@@ -91,7 +111,7 @@ func TestIdleStop(t *testing.T) {
 }
 
 func TestIdleStopZeroNeverStops(t *testing.T) {
-	clk := &fakeClock{t: time.Unix(1_000_000, 0)}
+	clk := &fakeClock{t: time.Unix(1_000_000, 0), mu: sync.Mutex{}}
 	srv, _, done := startIdle(t, 0, clk)
 	clk.add(1000 * 24 * time.Hour)
 	waitDone(t, done, false)
@@ -101,7 +121,7 @@ func TestIdleStopZeroNeverStops(t *testing.T) {
 }
 
 func TestShutdown(t *testing.T) {
-	clk := &fakeClock{t: time.Unix(1_000_000, 0)}
+	clk := &fakeClock{t: time.Unix(1_000_000, 0), mu: sync.Mutex{}}
 	_, sock, done := startIdle(t, 0, clk)
 	c := dial(t, sock)
 	ctx := context.Background()
@@ -130,7 +150,7 @@ func TestShutdown(t *testing.T) {
 }
 
 func TestShutdownWithoutTerminals(t *testing.T) {
-	clk := &fakeClock{t: time.Unix(1_000_000, 0)}
+	clk := &fakeClock{t: time.Unix(1_000_000, 0), mu: sync.Mutex{}}
 	_, sock, done := startIdle(t, 0, clk)
 	c := dial(t, sock)
 	if err := c.Call(context.Background(), "session.hello", hello(Protocol.Major), nil); err != nil {

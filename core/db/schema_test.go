@@ -63,15 +63,36 @@ func TestSchema(t *testing.T) {
 				}
 				return cells(res)
 			}
-			if got := run(QueryOptions{Schema: other}); !reflect.DeepEqual(got, [][]string{{other}}) {
+			if got := run(QueryOptions{
+				Schema:   other,
+				MaxRows:  0,
+				Offset:   0,
+				OrderBy:  0,
+				Desc:     false,
+				rowLimit: 0,
+			}); !reflect.DeepEqual(got, [][]string{{other}}) {
 				t.Errorf("read-only %v, with the schema: %v", ro, got)
 			}
 			// With no schema, it is the default of the database.
-			if got := run(QueryOptions{}); !reflect.DeepEqual(got, [][]string{{home}}) {
+			if got := run(QueryOptions{
+				MaxRows:  0,
+				Offset:   0,
+				OrderBy:  0,
+				Desc:     false,
+				Schema:   "",
+				rowLimit: 0,
+			}); !reflect.DeepEqual(got, [][]string{{home}}) {
 				t.Errorf("read-only %v, without the schema: %v", ro, got)
 			}
 			// A wrapped statement (a sorting, a page) reads the same schema.
-			if got := run(QueryOptions{Schema: other, OrderBy: 1}); !reflect.DeepEqual(got, [][]string{{other}}) {
+			if got := run(QueryOptions{
+				Schema:   other,
+				OrderBy:  1,
+				MaxRows:  0,
+				Offset:   0,
+				Desc:     false,
+				rowLimit: 0,
+			}); !reflect.DeepEqual(got, [][]string{{other}}) {
 				t.Errorf("read-only %v, sorted: %v", ro, got)
 			}
 		}
@@ -80,7 +101,14 @@ func TestSchema(t *testing.T) {
 			// The search_path of the login stays after the schema, so that
 			// what is found through it is still found.
 			s := open(t, c)
-			res, err := s.Query(context.Background(), "SHOW search_path", QueryOptions{Schema: other})
+			res, err := s.Query(context.Background(), "SHOW search_path", QueryOptions{
+				Schema:   other,
+				MaxRows:  0,
+				Offset:   0,
+				OrderBy:  0,
+				Desc:     false,
+				rowLimit: 0,
+			})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -97,7 +125,14 @@ func TestSchema(t *testing.T) {
 func TestSchemaMissing(t *testing.T) {
 	both(t, func(t *testing.T, c config.DBLogin) {
 		s := open(t, c)
-		_, err := s.Query(context.Background(), "SELECT 1", QueryOptions{Schema: "no_such_schema_here"})
+		_, err := s.Query(context.Background(), "SELECT 1", QueryOptions{
+			Schema:   "no_such_schema_here",
+			MaxRows:  0,
+			Offset:   0,
+			OrderBy:  0,
+			Desc:     false,
+			rowLimit: 0,
+		})
 		if c.Kind == config.DBPostgres {
 			if err != nil {
 				t.Errorf("postgres: %v", err)

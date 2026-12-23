@@ -8,6 +8,7 @@ import (
 	"net"
 	"os"
 	"slices"
+	"sync"
 	"time"
 
 	"github.com/mm1995tk/kisui-terminal/core/internal/emulator"
@@ -43,7 +44,13 @@ func Adopt(opts Options, f *os.File) (*Server, error) {
 	if em, err := emulator.New(1, 1); err == nil {
 		em.Close()
 	}
-	if err := writeFrame(conn, handoverMsg{Type: "hello", Versions: handoverVersions}); err != nil {
+	if err := writeFrame(conn, handoverMsg{
+		Type:     "hello",
+		Versions: handoverVersions,
+		PID:      0,
+		Error:    "",
+		State:    nil,
+	}); err != nil {
 		return nil, err
 	}
 	_ = conn.SetReadDeadline(time.Now().Add(adoptStateTimeout))
@@ -63,10 +70,22 @@ func Adopt(opts Options, f *os.File) (*Server, error) {
 	}
 	srv, err := adoptState(opts, m.State, fds)
 	if err != nil {
-		_ = writeFrame(conn, handoverMsg{Type: "error", Error: err.Error()})
+		_ = writeFrame(conn, handoverMsg{
+			Type:     "error",
+			Error:    err.Error(),
+			Versions: nil,
+			PID:      0,
+			State:    nil,
+		})
 		return nil, fmt.Errorf("handover: %w", err)
 	}
-	if err := writeFrame(conn, handoverMsg{Type: "ready", PID: os.Getpid()}); err != nil {
+	if err := writeFrame(conn, handoverMsg{
+		Type:     "ready",
+		PID:      os.Getpid(),
+		Versions: nil,
+		Error:    "",
+		State:    nil,
+	}); err != nil {
 		srv.dropAdopted()
 		return nil, fmt.Errorf("handover: %w", err)
 	}
@@ -162,7 +181,12 @@ func adoptState(opts Options, st *handoverState, fds []int) (_ *Server, err erro
 	}
 	srv = newServer(opts, ln)
 	srv.serverID, srv.startedAt, srv.lastClient, srv.rev = st.ServerID, st.StartedAt, st.LastClient, st.Rev
-	srv.adopted = &adoption{}
+	srv.adopted = &adoption{
+		primaryLn:   nil,
+		primaryPath: "",
+		links:       nil,
+		gone:        nil,
+	}
 	if err := srv.adoptTerms(st, ft); err != nil {
 		return nil, err
 	}
@@ -187,7 +211,31 @@ func (s *Server) adoptTerms(st *handoverState, ft *fdTable) error {
 			mgr: m, id: ht.ID, pid: ht.PID, cwd: ht.Cwd, wsID: ht.Workspace, keepOnExit: ht.KeepOnExit, token: ht.Token,
 			cols: ht.Cols, rows: ht.Rows, title: ht.Title, name: ht.Name, ancestors: ht.Ancestors, alive: ht.Alive,
 			ring: make([]byte, ringSize), base: ht.RingStart, total: ht.RingStart,
-			feed: newScreenFeed(s.log, ht.Rows, ht.Cols),
+			feed:    newScreenFeed(s.log, ht.Rows, ht.Cols),
+			ptmx:    nil,
+			cmd:     nil,
+			process: nil,
+			sendMu:  sync.Mutex{},
+			inputMu: sync.Mutex{},
+			mu:      sync.Mutex{},
+			sent:    0,
+			acked:   0,
+			osc:     oscScan{state: 0, buf: nil},
+			modes: modeScan{
+				state:          0,
+				priv:           false,
+				bad:            false,
+				params:         nil,
+				bracketedPaste: false,
+				appCursor:      false,
+			},
+			pumpDone: nil,
+			pause: pauser{
+				mu:      sync.Mutex{},
+				pausing: false,
+				parked:  nil,
+				resume:  nil,
+			},
 		}
 		t.ringAppend(ht.Ring)
 		t.sent = min(max(ht.Sent, t.base), t.total)
@@ -219,7 +267,19 @@ func (s *Server) adoptWorkspaces(st *handoverState) {
 	w := s.ws
 	w.next, w.nextExtra, w.focus = st.NextWorkspace, st.NextExtra, st.Focus
 	for _, hw := range st.Workspaces {
-		x := &wsState{id: hw.ID, seq: hw.Seq, focus: hw.Focus, focusTerm: hw.FocusTerm, label: hw.Label, shell: hw.Shell, gws: hw.Gws, extras: slices.Clone(hw.Extras)}
+		x := &wsState{
+			id:        hw.ID,
+			seq:       hw.Seq,
+			focus:     hw.Focus,
+			focusTerm: hw.FocusTerm,
+			label:     hw.Label,
+			shell:     hw.Shell,
+			gws:       hw.Gws,
+			extras:    slices.Clone(hw.Extras),
+			shjs:      nil,
+			linked:    nil,
+			layout:    nil,
+		}
 		if validLayout(hw.Layout) {
 			x.layout = hw.Layout
 		}
@@ -234,8 +294,19 @@ func (s *Server) adoptWorkspaces(st *handoverState) {
 			if x.shjIn(hs.Pane) != nil {
 				continue // 1 つのペインに 1 つまで
 			}
-			c := &paneShj{Pane: hs.Pane, Socket: hs.Socket, PID: hs.PID, File: hs.File, Diff: hs.Diff, Git: hs.Git, Root: shjRoot(hs.Root), wsID: hw.ID,
-				panes: slices.Clone(hs.Panes), extras: slices.Clone(hs.Extras)}
+			c := &paneShj{
+				Pane:    hs.Pane,
+				Socket:  hs.Socket,
+				PID:     hs.PID,
+				File:    hs.File,
+				Diff:    hs.Diff,
+				Git:     hs.Git,
+				Root:    shjRoot(hs.Root),
+				wsID:    hw.ID,
+				panes:   slices.Clone(hs.Panes),
+				extras:  slices.Clone(hs.Extras),
+				askedAt: time.Time{},
+			}
 			x.shjs = append(x.shjs, c)
 			if hs.Linked {
 				x.linked = c

@@ -63,7 +63,12 @@ func (t *micTable) add() (string, *micStream) {
 	}
 	t.next++
 	id := "a" + strconv.Itoa(t.next)
-	ms := &micStream{started: make(chan string, 1), data: make(chan []byte, 64), ended: make(chan struct{})}
+	ms := &micStream{
+		started: make(chan string, 1),
+		data:    make(chan []byte, 64),
+		ended:   make(chan struct{}),
+		endOnce: sync.Once{},
+	}
 	t.m[id] = ms
 	return id, ms
 }
@@ -118,18 +123,48 @@ func (s *Server) micConn(c net.Conn, rq panecmd.Request) {
 	s.opMu.RLock()
 	if s.isHandedOver() {
 		s.opMu.RUnlock()
-		replyPaneCmd(c, panecmd.Reply{Error: errHandedOver.Error()})
+		replyPaneCmd(c, panecmd.Reply{
+			Error:  errHandedOver.Error(),
+			OK:     false,
+			Code:   "",
+			ID:     "",
+			Update: nil,
+			Panes:  nil,
+			Text:   "",
+			DB:     nil,
+			Result: nil,
+		})
 		return
 	}
 	pane, ws, err := s.micPane(rq)
 	if err != nil {
 		s.opMu.RUnlock()
-		replyPaneCmd(c, panecmd.Reply{Error: err.Error(), Code: panecmd.CodeNotInPane})
+		replyPaneCmd(c, panecmd.Reply{
+			Error:  err.Error(),
+			Code:   panecmd.CodeNotInPane,
+			OK:     false,
+			ID:     "",
+			Update: nil,
+			Panes:  nil,
+			Text:   "",
+			DB:     nil,
+			Result: nil,
+		})
 		return
 	}
 	if err := s.micReady(); err != nil {
 		s.opMu.RUnlock()
-		r := panecmd.Reply{Error: err.Error()}
+		r := panecmd.Reply{
+			Error:  err.Error(),
+			OK:     false,
+			Code:   "",
+			ID:     "",
+			Update: nil,
+			Panes:  nil,
+			Text:   "",
+			DB:     nil,
+			Result: nil,
+		}
 		if e, ok := errors.AsType[*paneCmdError](err); ok {
 			r.Code = e.code
 		}
@@ -141,7 +176,17 @@ func (s *Server) micConn(c net.Conn, rq panecmd.Request) {
 	ok := s.notifyOwner("mic.start", map[string]any{"id": id, "pane": pane, "workspaceId": ws, "program": rq.Program})
 	s.opMu.RUnlock()
 	if !ok {
-		replyPaneCmd(c, panecmd.Reply{Error: errNoWindow.Error(), Code: panecmd.CodeNoWindow})
+		replyPaneCmd(c, panecmd.Reply{
+			Error:  errNoWindow.Error(),
+			Code:   panecmd.CodeNoWindow,
+			OK:     false,
+			ID:     "",
+			Update: nil,
+			Panes:  nil,
+			Text:   "",
+			DB:     nil,
+			Result: nil,
+		})
 		return
 	}
 	ctx, stop := untilClosed(c)
@@ -151,22 +196,62 @@ func (s *Server) micConn(c net.Conn, rq panecmd.Request) {
 	select {
 	case why := <-ms.started:
 		if why != "" {
-			replyPaneCmd(c, panecmd.Reply{Error: why, Code: panecmd.CodeDeclined})
+			replyPaneCmd(c, panecmd.Reply{
+				Error:  why,
+				Code:   panecmd.CodeDeclined,
+				OK:     false,
+				ID:     "",
+				Update: nil,
+				Panes:  nil,
+				Text:   "",
+				DB:     nil,
+				Result: nil,
+			})
 			return
 		}
 	case <-ms.ended:
-		replyPaneCmd(c, panecmd.Reply{Error: errMicEnded.Error()})
+		replyPaneCmd(c, panecmd.Reply{
+			Error:  errMicEnded.Error(),
+			OK:     false,
+			Code:   "",
+			ID:     "",
+			Update: nil,
+			Panes:  nil,
+			Text:   "",
+			DB:     nil,
+			Result: nil,
+		})
 		return
 	case <-time.After(micAnswerWait):
 		stopWindow()
-		replyPaneCmd(c, panecmd.Reply{Error: errMicTimeout.Error()})
+		replyPaneCmd(c, panecmd.Reply{
+			Error:  errMicTimeout.Error(),
+			OK:     false,
+			Code:   "",
+			ID:     "",
+			Update: nil,
+			Panes:  nil,
+			Text:   "",
+			DB:     nil,
+			Result: nil,
+		})
 		return
 	case <-ctx.Done():
 		stopWindow()
 		return
 	}
 	defer stopWindow()
-	replyPaneCmd(c, panecmd.Reply{})
+	replyPaneCmd(c, panecmd.Reply{
+		OK:     false,
+		Error:  "",
+		Code:   "",
+		ID:     "",
+		Update: nil,
+		Panes:  nil,
+		Text:   "",
+		DB:     nil,
+		Result: nil,
+	})
 	idle := time.NewTimer(micIdle)
 	defer idle.Stop()
 	for {

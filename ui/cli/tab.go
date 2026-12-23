@@ -5,9 +5,8 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"strings"
 
-	"github.com/mm1995tk/kisui-terminal/core/i18n"
+	"github.com/mm1995tk/kisui-terminal/dict"
 )
 
 // "kisui tab": the tabs of the window (terminal tabs, browser tabs and
@@ -41,12 +40,12 @@ type tabInfo struct {
 // that one), in the order of the sidebar.
 func runTabList(args []string) int {
 	if isHelp(args) {
-		fmt.Println(i18n.T("tab.list.usage"))
+		fmt.Println(dict.Current().TabListUsage())
 		return 0
 	}
 	f, ok := parseFlags(args, []string{"--workspace"}, []string{"--json"})
 	if !ok || len(f.rest) != 0 {
-		fmt.Fprintln(os.Stderr, i18n.T("tab.list.usage"))
+		fmt.Fprintln(os.Stderr, dict.Current().TabListUsage())
 		return 2
 	}
 	rq := map[string]any{}
@@ -87,7 +86,7 @@ func writeTabListJSON(w io.Writer, tabs []tabInfo) error {
 // writeTabList writes the tabs as a table for a person: one line each, with a
 // "*" in front of the tab of the pane it runs in. Empty columns are "-".
 func writeTabList(w io.Writer, tabs []tabInfo) error {
-	rows := [][]string{append([]string{" "}, strings.Split(i18n.T("tab.list.header"), "\t")...)}
+	rows := [][]string{append([]string{" "}, dict.Current().TabListHeader()...)}
 	for _, t := range tabs {
 		mark := " "
 		if t.Self {
@@ -95,7 +94,7 @@ func writeTabList(w io.Writer, tabs []tabInfo) error {
 		}
 		note := ""
 		if t.Shown {
-			note = i18n.T("tab.list.shown")
+			note = dict.Current().TabListShown()
 		}
 		rows = append(rows, []string{mark, tableCell(t.ID), tableCell(t.Name), tableCell(t.Kind), tableCell(t.Workspace + " " + t.WorkspaceName), tableCell(t.Machine), tableCell(note)})
 	}
@@ -107,7 +106,7 @@ func writeTabList(w io.Writer, tabs []tabInfo) error {
 // empty name gives back its automatic name (the folder of a terminal tab, the
 // title of the page of a browser tab, the connection of a database tab).
 func runTabRename(args []string) int {
-	return runTabTo(args, "rename", "tab.rename", nil, 2, func(rq map[string]any, f flags) bool {
+	return runTabTo(args, dict.Dict.TabRenameUsage, "rename", "tab.rename", nil, 2, func(rq map[string]any, f flags) bool {
 		rq["name"] = f.rest[1]
 		return true
 	})
@@ -117,7 +116,7 @@ func runTabRename(args []string) int {
 // tab with a running program is refused, and closed with --force (the window
 // does not ask).
 func runTabClose(args []string) int {
-	return runTabTo(args, "close", "tab.close", []string{"--force"}, 1, func(rq map[string]any, f flags) bool {
+	return runTabTo(args, dict.Dict.TabCloseUsage, "close", "tab.close", []string{"--force"}, 1, func(rq map[string]any, f flags) bool {
 		if f.on["--force"] {
 			rq["force"] = true
 		}
@@ -128,7 +127,7 @@ func runTabClose(args []string) int {
 // runTabShow is "kisui tab show <tab>": show the tab in the window (move to
 // its workspace and turn the keys to it).
 func runTabShow(args []string) int {
-	return runTabTo(args, "show", "tab.show", nil, 1, func(map[string]any, flags) bool { return true })
+	return runTabTo(args, dict.Dict.TabShowUsage, "show", "tab.show", nil, 1, func(map[string]any, flags) bool { return true })
 }
 
 // runTabMove is "kisui tab move <tab> --up|--down" (one place up or down in
@@ -137,7 +136,7 @@ func runTabShow(args []string) int {
 // does).
 func runTabMove(args []string) int {
 	if isHelp(args) {
-		fmt.Println(i18n.T("tab.move.usage"))
+		fmt.Println(dict.Current().TabMoveUsage())
 		return 0
 	}
 	f, ok := parseFlags(args, []string{"--workspace"}, []string{"--up", "--down"})
@@ -149,7 +148,7 @@ func runTabMove(args []string) int {
 		}
 	}
 	if !ok || len(f.rest) != 1 || f.rest[0] == "" || ways != 1 {
-		fmt.Fprintln(os.Stderr, i18n.T("tab.move.usage"))
+		fmt.Fprintln(os.Stderr, dict.Current().TabMoveUsage())
 		return 2
 	}
 	if toWs {
@@ -166,7 +165,7 @@ func runTabMove(args []string) int {
 		return code
 	}
 	if !out.Moved { // the key does nothing at the end of the list either
-		fmt.Fprintln(os.Stderr, i18n.T("tab.move.edge"))
+		fmt.Fprintln(os.Stderr, dict.Current().TabMoveEdge())
 	}
 	return 0
 }
@@ -175,8 +174,8 @@ func runTabMove(args []string) int {
 // words plain words (the first is the tab) and at most the flags of toggle,
 // and fill puts the rest in the request (false: the usage). It returns the
 // process exit code.
-func runTabTo(args []string, cmd, command string, toggle []string, words int, fill func(rq map[string]any, f flags) bool) int {
-	usage := i18n.T("tab." + cmd + ".usage")
+func runTabTo(args []string, usageText dict.Sentence, cmd, command string, toggle []string, words int, fill func(rq map[string]any, f flags) bool) int {
+	usage := usageText(dict.Current())
 	if isHelp(args) {
 		fmt.Println(usage)
 		return 0

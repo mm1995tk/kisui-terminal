@@ -72,7 +72,13 @@ type editedRequest struct {
 }
 
 func newHolder() holder {
-	return holder{held: map[int64]*heldRequest{}, slots: newCounter(MaxHeld)}
+	return holder{
+		held:  map[int64]*heldRequest{},
+		slots: newCounter(MaxHeld),
+		mu:    sync.Mutex{},
+		on:    false,
+		off:   nil,
+	}
 }
 
 // SetHold は、クライアントの要求を行き先に送る前に止めるかを切り替える。false にすると、止めている要求は
@@ -201,7 +207,7 @@ func (p *Proxy) holdRequest(w http.ResponseWriter, r *http.Request, ex *exchange
 // 読まずに止めた要求は、クライアントが待つのをやめても held のまま残る（流す・捨てる・止めるのをやめると片付く）。
 // 読めなければ、400 を答えて false。
 func readHeldBody(w http.ResponseWriter, r *http.Request) (*heldRequest, bool) {
-	hr := &heldRequest{decide: make(chan decision, 1)}
+	hr := &heldRequest{decide: make(chan decision, 1), body: Body{Data: nil, Size: 0, Truncated: false}, unread: false}
 	switch {
 	case r.ContentLength == 0 || r.Body == nil || r.Body == http.NoBody:
 	case r.ContentLength > 0 && r.ContentLength <= MaxBody:
@@ -210,7 +216,7 @@ func readHeldBody(w http.ResponseWriter, r *http.Request) (*heldRequest, bool) {
 			http.Error(w, "kisui proxy: cannot read the body of the request", http.StatusBadRequest)
 			return nil, false
 		}
-		hr.body = Body{Data: data, Size: int64(len(data))}
+		hr.body = Body{Data: data, Size: int64(len(data)), Truncated: false}
 		r.Body = io.NopCloser(bytes.NewReader(data))
 	default:
 		hr.unread = true
@@ -295,7 +301,7 @@ func (p *Proxy) applyEdit(r *http.Request, ex *exchange, e *editedRequest) *http
 		f.method, f.scheme, f.host, f.path = e.req.Method, ex.scheme, ex.host, e.req.URL.RequestURI()
 		f.reqHeader, f.dial = recorded, e.dial
 		if !e.keepStream {
-			f.reqBody = Body{Data: e.body, Size: int64(len(e.body))}
+			f.reqBody = Body{Data: e.body, Size: int64(len(e.body)), Truncated: false}
 		}
 	})
 	return out

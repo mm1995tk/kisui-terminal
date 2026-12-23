@@ -46,7 +46,13 @@ type treeManager struct {
 }
 
 func newTreeManager(s *Server) *treeManager {
-	m := &treeManager{srv: s}
+	m := &treeManager{
+		srv:    s,
+		rev:    atomic.Int64{},
+		gitRev: atomic.Int64{},
+		w:      nil,
+		g:      nil,
+	}
 	m.w = newTreeWatcher(m)
 	m.g = newGitCache(m)
 	return m
@@ -172,7 +178,16 @@ func listDir(abs, rel string, g *gitState) ([]treeEntry, bool, error) {
 		if hiddenName(n) {
 			continue
 		}
-		e := treeEntry{Kind: "file"}
+		e := treeEntry{
+			Kind:        "file",
+			Name:        "",
+			NameRaw:     "",
+			Target:      "",
+			Size:        nil,
+			Git:         "",
+			GitChildren: false,
+			isDir:       false,
+		}
 		switch {
 		case de.Type()&os.ModeSymlink != 0:
 			e.Kind = "symlink"

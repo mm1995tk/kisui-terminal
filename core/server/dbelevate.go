@@ -73,20 +73,56 @@ func (m *dbManager) elevation(c config.DBConnection, actor config.DBActor) (dbEl
 	k := dbElevKey{c.Name, c.Variant, actor}
 	e, ok := m.elevations[k]
 	if !ok {
-		return dbElevation{}, false
+		return dbElevation{
+			from: "",
+			target: config.DBPermission{
+				Name:       "",
+				Run:        "",
+				Propose:    false,
+				AgentUser:  "",
+				ElevateTo:  "",
+				ElevateMax: 0,
+			},
+			start: time.Time{},
+			until: time.Time{},
+		}, false
 	}
 	perm := c.Permission(actor)
 	target, can := c.ElevateTarget(actor)
 	if !can || perm.Name != e.from || target != e.target {
 		delete(m.elevations, k)
-		return dbElevation{}, false
+		return dbElevation{
+			from: "",
+			target: config.DBPermission{
+				Name:       "",
+				Run:        "",
+				Propose:    false,
+				AgentUser:  "",
+				ElevateTo:  "",
+				ElevateMax: 0,
+			},
+			start: time.Time{},
+			until: time.Time{},
+		}, false
 	}
 	if limit := e.start.Add(perm.ElevateMax); limit.Before(e.until) {
 		e.until = limit
 	}
 	if !m.now().Before(e.until) {
 		delete(m.elevations, k)
-		return dbElevation{}, false
+		return dbElevation{
+			from: "",
+			target: config.DBPermission{
+				Name:       "",
+				Run:        "",
+				Propose:    false,
+				AgentUser:  "",
+				ElevateTo:  "",
+				ElevateMax: 0,
+			},
+			start: time.Time{},
+			until: time.Time{},
+		}, false
 	}
 	return e, true
 }

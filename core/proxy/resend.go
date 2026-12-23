@@ -158,7 +158,13 @@ func (p *Proxy) sendRecorded(req *http.Request, dial string, from int64) (Summar
 		// 書いていない User-Agent を、Go の既定（Go-http-client）で足さない
 		out.Header["User-Agent"] = []string{""}
 	}
-	ex := &exchange{scheme: req.URL.Scheme, host: req.URL.Host, dial: dial, flow: f}
+	ex := &exchange{
+		scheme:   req.URL.Scheme,
+		host:     req.URL.Host,
+		dial:     dial,
+		flow:     f,
+		bodyKept: false,
+	}
 	out = out.WithContext(context.WithValue(ctx, exchangeKey, ex))
 	go func() {
 		defer p.resending.release()

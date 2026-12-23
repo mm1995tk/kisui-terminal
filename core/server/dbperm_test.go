@@ -17,17 +17,45 @@ const dbCurrentUser = "SELECT CURRENT_USER"
 // 権限を書いていない接続は、今までどおり read-only に従う。read-only = true は、権限が「自由」でも書けない。
 func TestDBHumanPermission(t *testing.T) {
 	bothDB(t, func(t *testing.T, conn config.DBConnection) {
-		free := config.DBPermission{Name: "free", Run: config.DBRunFree}
+		free := config.DBPermission{
+			Name:       "free",
+			Run:        config.DBRunFree,
+			Propose:    false,
+			AgentUser:  "",
+			ElevateTo:  "",
+			ElevateMax: 0,
+		}
 		variant := func(name string, human config.DBPermission, readOnly bool) config.DBConnection {
 			c := conn
 			c.Variant, c.Human, c.ReadOnly = name, human, readOnly
 			return c
 		}
 		c := dbServer(t, nil,
-			variant("plain", config.DBPermission{}, false),
+			variant("plain", config.DBPermission{
+				Name:       "",
+				Run:        "",
+				Propose:    false,
+				AgentUser:  "",
+				ElevateTo:  "",
+				ElevateMax: 0,
+			}, false),
 			variant("free", free, false),
-			variant("read", config.DBPermission{Name: "r", Run: config.DBRunRead}, false),
-			variant("none", config.DBPermission{Name: "n", Run: config.DBRunNone}, false),
+			variant("read", config.DBPermission{
+				Name:       "r",
+				Run:        config.DBRunRead,
+				Propose:    false,
+				AgentUser:  "",
+				ElevateTo:  "",
+				ElevateMax: 0,
+			}, false),
+			variant("none", config.DBPermission{
+				Name:       "n",
+				Run:        config.DBRunNone,
+				Propose:    false,
+				AgentUser:  "",
+				ElevateTo:  "",
+				ElevateMax: 0,
+			}, false),
 			variant("guarded", free, true),
 		)
 		ctx := context.Background()
@@ -76,11 +104,36 @@ func TestDBHumanPermission(t *testing.T) {
 		}
 		for _, info := range list.Connections {
 			want := map[string]DBHumanAccess{
-				"plain":   {Run: config.DBRunFree},
-				"free":    {Permission: "free", Run: config.DBRunFree},
-				"read":    {Permission: "r", Run: config.DBRunRead},
-				"none":    {Permission: "n", Run: config.DBRunNone},
-				"guarded": {Permission: "free", Run: config.DBRunRead},
+				"plain": {
+					Run:        config.DBRunFree,
+					Permission: "",
+					Elevate:    nil,
+					Elevated:   nil,
+				},
+				"free": {
+					Permission: "free",
+					Run:        config.DBRunFree,
+					Elevate:    nil,
+					Elevated:   nil,
+				},
+				"read": {
+					Permission: "r",
+					Run:        config.DBRunRead,
+					Elevate:    nil,
+					Elevated:   nil,
+				},
+				"none": {
+					Permission: "n",
+					Run:        config.DBRunNone,
+					Elevate:    nil,
+					Elevated:   nil,
+				},
+				"guarded": {
+					Permission: "free",
+					Run:        config.DBRunRead,
+					Elevate:    nil,
+					Elevated:   nil,
+				},
 			}[info.Variant]
 			if info.Human != want || info.ReadOnly != (want.Run == config.DBRunRead) {
 				t.Errorf("db.connections, %s: %+v, readOnly %v", info.Variant, info.Human, info.ReadOnly)
@@ -96,16 +149,51 @@ func TestDBAgentPermission(t *testing.T) {
 		variant := func(name string, agent config.DBPermission, readOnly bool) config.DBConnection {
 			c := conn
 			c.Variant, c.Agent, c.ReadOnly = name, agent, readOnly
-			c.Human = config.DBPermission{Name: "h", Run: config.DBRunFree}
+			c.Human = config.DBPermission{
+				Name:       "h",
+				Run:        config.DBRunFree,
+				Propose:    false,
+				AgentUser:  "",
+				ElevateTo:  "",
+				ElevateMax: 0,
+			}
 			return c
 		}
-		free := config.DBPermission{Name: "free", Run: config.DBRunFree, Propose: true}
+		free := config.DBPermission{
+			Name:       "free",
+			Run:        config.DBRunFree,
+			Propose:    true,
+			AgentUser:  "",
+			ElevateTo:  "",
+			ElevateMax: 0,
+		}
 		dir := t.TempDir()
 		c := dbServerAt(t, dir,
-			variant("plain", config.DBPermission{}, false),
+			variant("plain", config.DBPermission{
+				Name:       "",
+				Run:        "",
+				Propose:    false,
+				AgentUser:  "",
+				ElevateTo:  "",
+				ElevateMax: 0,
+			}, false),
 			variant("free", free, false),
-			variant("read", config.DBPermission{Name: "r", Run: config.DBRunRead}, false),
-			variant("none", config.DBPermission{Name: "n", Run: config.DBRunNone}, false),
+			variant("read", config.DBPermission{
+				Name:       "r",
+				Run:        config.DBRunRead,
+				Propose:    false,
+				AgentUser:  "",
+				ElevateTo:  "",
+				ElevateMax: 0,
+			}, false),
+			variant("none", config.DBPermission{
+				Name:       "n",
+				Run:        config.DBRunNone,
+				Propose:    false,
+				AgentUser:  "",
+				ElevateTo:  "",
+				ElevateMax: 0,
+			}, false),
 			variant("guarded", free, true),
 		)
 		ctx := context.Background()
@@ -163,11 +251,46 @@ func TestDBAgentPermission(t *testing.T) {
 		}
 		for _, info := range list.Connections {
 			want := map[string]DBAgentAccess{
-				"plain":   {Run: config.DBRunNone, Propose: true, User: conn.User},
-				"free":    {Permission: "free", Run: config.DBRunFree, Propose: true, User: conn.User},
-				"read":    {Permission: "r", Run: config.DBRunRead, User: conn.User},
-				"none":    {Permission: "n", Run: config.DBRunNone, User: conn.User},
-				"guarded": {Permission: "free", Run: config.DBRunRead, Propose: true, User: conn.User},
+				"plain": {
+					Run:        config.DBRunNone,
+					Propose:    true,
+					User:       conn.User,
+					Permission: "",
+					Elevate:    nil,
+					Elevated:   nil,
+				},
+				"free": {
+					Permission: "free",
+					Run:        config.DBRunFree,
+					Propose:    true,
+					User:       conn.User,
+					Elevate:    nil,
+					Elevated:   nil,
+				},
+				"read": {
+					Permission: "r",
+					Run:        config.DBRunRead,
+					User:       conn.User,
+					Propose:    false,
+					Elevate:    nil,
+					Elevated:   nil,
+				},
+				"none": {
+					Permission: "n",
+					Run:        config.DBRunNone,
+					User:       conn.User,
+					Propose:    false,
+					Elevate:    nil,
+					Elevated:   nil,
+				},
+				"guarded": {
+					Permission: "free",
+					Run:        config.DBRunRead,
+					Propose:    true,
+					User:       conn.User,
+					Elevate:    nil,
+					Elevated:   nil,
+				},
 			}[info.Variant]
 			if info.Agent != want {
 				t.Errorf("db.connections, %s: %+v", info.Variant, info.Agent)
@@ -188,7 +311,14 @@ func TestDBAgentUser(t *testing.T) {
 		}
 		withAgent := conn
 		withAgent.Variant = "a"
-		withAgent.Agent = config.DBPermission{Name: "bot", Run: config.DBRunRead, AgentUser: agentUser}
+		withAgent.Agent = config.DBPermission{
+			Name:       "bot",
+			Run:        config.DBRunRead,
+			AgentUser:  agentUser,
+			Propose:    false,
+			ElevateTo:  "",
+			ElevateMax: 0,
+		}
 		conn.Variant = "setup"
 		c := dbServer(t, nil, conn, withAgent)
 		query := func(variant, actor string, password *string, sql string) (dbResult, error) {

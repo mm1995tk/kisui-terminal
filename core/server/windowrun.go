@@ -107,7 +107,17 @@ func (s *Server) windowRunStart(t *terminal, wsID string, rq panecmd.Request) (p
 		if len(r.Result) > 0 && !json.Valid(r.Result) {
 			return panecmd.Reply{}, errors.New("the window answered with something that is not JSON")
 		}
-		return panecmd.Reply{Result: r.Result}, nil
+		return panecmd.Reply{
+			Result: r.Result,
+			OK:     false,
+			Error:  "",
+			Code:   "",
+			ID:     "",
+			Update: nil,
+			Panes:  nil,
+			Text:   "",
+			DB:     nil,
+		}, nil
 	})
 	if errors.Is(err, errNoWindow) { // 確かめたあとに Window が切れた
 		return r, &paneCmdError{code: panecmd.CodeNoWindow, msg: errNoWindow.Error()}

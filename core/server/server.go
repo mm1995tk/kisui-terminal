@@ -158,15 +158,68 @@ func newServer(opts Options, ln *net.UnixListener) *Server {
 		log = slog.New(slog.DiscardHandler)
 	}
 	srv := &Server{
-		opts:       opts,
-		log:        log,
-		ln:         ln,
-		sessions:   map[*session]struct{}{},
-		updates:    windowWaits[panecmd.UpdateResult]{prefix: "u"},
-		opens:      windowWaits[paneOpenResult]{prefix: "o"},
-		relays:     windowWaits[paneRelayResult]{prefix: "r"},
-		proposes:   windowWaits[dbProposeResult]{prefix: "d"},
-		windowRuns: windowWaits[windowRunResult]{prefix: "x"},
+		opts:     opts,
+		log:      log,
+		ln:       ln,
+		sessions: map[*session]struct{}{},
+		updates: windowWaits[panecmd.UpdateResult]{
+			prefix: "u",
+			mu:     sync.Mutex{},
+			next:   0,
+			wait:   nil,
+		},
+		opens: windowWaits[paneOpenResult]{
+			prefix: "o",
+			mu:     sync.Mutex{},
+			next:   0,
+			wait:   nil,
+		},
+		relays: windowWaits[paneRelayResult]{
+			prefix: "r",
+			mu:     sync.Mutex{},
+			next:   0,
+			wait:   nil,
+		},
+		proposes: windowWaits[dbProposeResult]{
+			prefix: "d",
+			mu:     sync.Mutex{},
+			next:   0,
+			wait:   nil,
+		},
+		windowRuns: windowWaits[windowRunResult]{
+			prefix: "x",
+			mu:     sync.Mutex{},
+			next:   0,
+			wait:   nil,
+		},
+		defaults: defaults{
+			mu:       sync.Mutex{},
+			read:     false,
+			startDir: "",
+			shell:    "",
+			warned:   "",
+		},
+		serverID:   "",
+		startedAt:  time.Time{},
+		mu:         sync.Mutex{},
+		closed:     false,
+		lastClient: time.Time{},
+		owner:      nil,
+		wg:         sync.WaitGroup{},
+		terms:      nil,
+		ws:         nil,
+		tree:       nil,
+		rev:        0,
+		stopping:   false,
+		primary:    nil,
+		mics:       micTable{mu: sync.Mutex{}, next: 0, m: nil},
+		db:         nil,
+		proxy:      nil,
+		opMu:       sync.RWMutex{},
+		ho:         nil,
+		handedOver: false,
+		adopted:    nil,
+		leaveOnce:  sync.Once{},
 	}
 	srv.terms = newTermManager(srv)
 	srv.ws = newWSManager(srv)
@@ -257,7 +310,16 @@ func (s *Server) shutdown() {
 }
 
 func (s *Server) accept(c net.Conn) {
-	ss := &session{srv: s}
+	ss := &session{
+		srv:          s,
+		conn:         nil,
+		mu:           sync.Mutex{},
+		hello:        false,
+		client:       ClientInfo{Name: "", Version: "", Kind: ""},
+		connectedAt:  time.Time{},
+		superseded:   false,
+		capabilities: nil,
+	}
 	s.mu.Lock()
 	if s.closed {
 		s.mu.Unlock()
@@ -266,7 +328,7 @@ func (s *Server) accept(c net.Conn) {
 	}
 	// 接続はロックを持ったまま作る。作った直後に来た要求（server.info など）が、一覧に載る前の
 	// セッションを見ないように。
-	ss.conn = rpc.NewConnWith(c, rpc.JSON{}, ss.handle, rpc.Options{})
+	ss.conn = rpc.NewConnWith(c, rpc.JSON{MaxLine: 0}, ss.handle, rpc.Options{Ordered: nil})
 	s.sessions[ss] = struct{}{}
 	// Add と Wait の順はこのロックで決まる。
 	s.wg.Go(func() {

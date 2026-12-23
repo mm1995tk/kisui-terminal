@@ -37,7 +37,15 @@ func (g *got) handler(w http.ResponseWriter, r *http.Request) {
 func (g *got) snapshot() got {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	return got{method: g.method, path: g.path, host: g.host, header: g.header, body: g.body, n: g.n}
+	return got{
+		method: g.method,
+		path:   g.path,
+		host:   g.host,
+		header: g.header,
+		body:   g.body,
+		n:      g.n,
+		mu:     sync.Mutex{},
+	}
 }
 
 // recordOne は、クライアントの要求を 1 つプロキシに通して記録し、その通信を返す。
@@ -68,11 +76,12 @@ func TestResendSendsTheEditedRequest(t *testing.T) {
 
 	body := []byte(`{"a":2}`)
 	sum, err := p.Resend(Resend{
-		From:   orig.ID,
-		Method: "PUT",
-		URL:    up.URL + "/items/9?y=2#frag",
-		Header: [][2]string{{"Content-Type", "application/json"}, {"X-Test", "one"}, {"x-test", "two"}, {"Content-Length", "999"}, {"Accept-Encoding", "br, gzip"}},
-		Body:   &body,
+		From:      orig.ID,
+		Method:    "PUT",
+		URL:       up.URL + "/items/9?y=2#frag",
+		Header:    [][2]string{{"Content-Type", "application/json"}, {"X-Test", "one"}, {"x-test", "two"}, {"Content-Length", "999"}, {"Accept-Encoding", "br, gzip"}},
+		Body:      &body,
+		ConnectTo: "",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -130,7 +139,14 @@ func TestResendKeepsTheBodyAndUsesTheHostHeader(t *testing.T) {
 	req, _ := http.NewRequest("POST", up.URL+"/upload", strings.NewReader(raw))
 	orig := recordOne(t, c, store, req)
 
-	if _, err := p.Resend(Resend{From: orig.ID, Method: "POST", URL: up.URL + "/upload", Header: [][2]string{{"Host", "example.test"}}}); err != nil {
+	if _, err := p.Resend(Resend{
+		From:      orig.ID,
+		Method:    "POST",
+		URL:       up.URL + "/upload",
+		Header:    [][2]string{{"Host", "example.test"}},
+		ConnectTo: "",
+		Body:      nil,
+	}); err != nil {
 		t.Fatal(err)
 	}
 	waitDone(t, store, 2)
@@ -149,7 +165,14 @@ func TestResendRefusesBadRequests(t *testing.T) {
 	req, _ := http.NewRequest("GET", up.URL+"/", nil)
 	orig := recordOne(t, c, store, req)
 
-	ok := Resend{From: orig.ID, Method: "GET", URL: up.URL + "/"}
+	ok := Resend{
+		From:      orig.ID,
+		Method:    "GET",
+		URL:       up.URL + "/",
+		Header:    nil,
+		ConnectTo: "",
+		Body:      nil,
+	}
 	cases := []struct {
 		name string
 		edit func(r *Resend)
@@ -191,7 +214,14 @@ func TestResendNeedsTheWholeBody(t *testing.T) {
 	req, _ := http.NewRequest("POST", up.URL+"/big", strings.NewReader(strings.Repeat("a", MaxBody+10)))
 	orig := recordOne(t, c, store, req)
 
-	r := Resend{From: orig.ID, Method: "POST", URL: up.URL + "/big"}
+	r := Resend{
+		From:      orig.ID,
+		Method:    "POST",
+		URL:       up.URL + "/big",
+		Header:    nil,
+		ConnectTo: "",
+		Body:      nil,
+	}
 	if _, err := p.Resend(r); !errors.Is(err, ErrBodyCut) {
 		t.Fatalf("resending a cut body: %v", err)
 	}
@@ -217,7 +247,14 @@ func TestResendToAnUnreachableHostFails(t *testing.T) {
 	url := up.URL
 	up.Close()
 
-	if _, err := p.Resend(Resend{From: orig.ID, Method: "GET", URL: url + "/"}); err != nil {
+	if _, err := p.Resend(Resend{
+		From:      orig.ID,
+		Method:    "GET",
+		URL:       url + "/",
+		Header:    nil,
+		ConnectTo: "",
+		Body:      nil,
+	}); err != nil {
 		t.Fatal(err)
 	}
 	list := waitDone(t, store, 2)
@@ -231,9 +268,21 @@ func TestResendWithoutAStore(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p := New(Options{CA: ca})
+	p := New(Options{
+		CA:      ca,
+		Store:   nil,
+		RootCAs: nil,
+		Log:     nil,
+	})
 	defer p.Close()
-	if _, err := p.Resend(Resend{From: 1, Method: "GET", URL: "http://example.com/"}); !errors.Is(err, ErrNoRecord) {
+	if _, err := p.Resend(Resend{
+		From:      1,
+		Method:    "GET",
+		URL:       "http://example.com/",
+		Header:    nil,
+		ConnectTo: "",
+		Body:      nil,
+	}); !errors.Is(err, ErrNoRecord) {
 		t.Errorf("err = %v", err)
 	}
 }
@@ -263,7 +312,14 @@ func TestResendConnectsWhereTheOriginalConnected(t *testing.T) {
 	}
 
 	gotHost = ""
-	if _, err := p.Resend(Resend{From: orig.ID, Method: "GET", URL: "https://example.com/pinned", ConnectTo: d.ConnectTo}); err != nil {
+	if _, err := p.Resend(Resend{
+		From:      orig.ID,
+		Method:    "GET",
+		URL:       "https://example.com/pinned",
+		ConnectTo: d.ConnectTo,
+		Header:    nil,
+		Body:      nil,
+	}); err != nil {
 		t.Fatal(err)
 	}
 	list := waitDone(t, store, 2)
@@ -276,7 +332,14 @@ func TestResendConnectsWhereTheOriginalConnected(t *testing.T) {
 	}
 
 	for _, bad := range []string{"no-port", "127.0.0.1:", addr} {
-		_, err := p.Resend(Resend{From: orig.ID, Method: "GET", URL: "https://example.com/", ConnectTo: bad})
+		_, err := p.Resend(Resend{
+			From:      orig.ID,
+			Method:    "GET",
+			URL:       "https://example.com/",
+			ConnectTo: bad,
+			Header:    nil,
+			Body:      nil,
+		})
 		if _, ok := errors.AsType[*InvalidRequestError](err); !ok {
 			t.Errorf("connectTo %q: %v", bad, err)
 		}
@@ -301,7 +364,14 @@ func TestResendLimitAndClose(t *testing.T) {
 	req, _ := http.NewRequest("GET", up.URL+"/", nil)
 	orig := recordOne(t, c, store, req)
 
-	endless := Resend{From: orig.ID, Method: "GET", URL: up.URL + "/endless"}
+	endless := Resend{
+		From:      orig.ID,
+		Method:    "GET",
+		URL:       up.URL + "/endless",
+		Header:    nil,
+		ConnectTo: "",
+		Body:      nil,
+	}
 	for i := range MaxResending {
 		if _, err := p.Resend(endless); err != nil {
 			t.Fatalf("resend %d: %v", i+1, err)

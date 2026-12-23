@@ -34,7 +34,13 @@ func start(t *testing.T) *client {
 	t.Helper()
 	inR, inW := io.Pipe()
 	outR, outW := io.Pipe()
-	c := &client{t: t, in: inW, done: make(chan error, 1), streams: map[uint32]chan frame{}}
+	c := &client{
+		t:       t,
+		in:      inW,
+		done:    make(chan error, 1),
+		streams: map[uint32]chan frame{},
+		mu:      sync.Mutex{},
+	}
 	go func() {
 		err := Run(Options{In: inR, Out: outW, DialTimeout: 2 * time.Second})
 		outW.Close()
@@ -109,7 +115,7 @@ func (c *client) next(id uint32) frame {
 		buf := make([]byte, 1<<20)
 		n := runtime.Stack(buf, true)
 		c.t.Fatalf("no frame for connection %d\n%s", id, buf[:n])
-		return frame{}
+		return frame{typ: 0, payload: nil}
 	}
 }
 
@@ -503,7 +509,7 @@ func TestProtocolErrors(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			var out bytes.Buffer
-			err := Run(Options{In: bytes.NewReader(input), Out: &out})
+			err := Run(Options{In: bytes.NewReader(input), Out: &out, DialTimeout: 0})
 			if _, ok := errors.AsType[*ProtocolError](err); !ok {
 				t.Errorf("err = %v, want a ProtocolError", err)
 			}

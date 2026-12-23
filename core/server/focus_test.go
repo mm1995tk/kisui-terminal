@@ -205,7 +205,19 @@ func TestSplitReadsCwdOfAskedPaneAgain(t *testing.T) {
 func TestFocusSource(t *testing.T) {
 	terms := map[string]bool{"t1": true, "t2": true, "t3": true}
 	isTerm := func(id string) bool { return terms[id] }
-	tree := &layoutNode{Dir: dirRight, Ratio: 0.5, A: leaf("x1"), B: &layoutNode{Dir: dirDown, Ratio: 0.5, A: leaf("t3"), B: leaf("t1")}}
+	tree := &layoutNode{
+		Dir:   dirRight,
+		Ratio: 0.5,
+		A:     leaf("x1"),
+		B: &layoutNode{
+			Dir:   dirDown,
+			Ratio: 0.5,
+			A:     leaf("t3"),
+			B:     leaf("t1"),
+			Pane:  "",
+		},
+		Pane: "",
+	}
 	for _, tc := range []struct {
 		name, focus, want string
 		layout            *layoutNode
@@ -255,9 +267,27 @@ func TestLoadStateVersions(t *testing.T) {
 }
 
 func TestLayoutRemap(t *testing.T) {
-	tree := &layoutNode{Dir: dirRight, Ratio: 0.3, A: leaf("t1"), B: &layoutNode{Dir: dirDown, Ratio: 0.6, A: leaf("t4"), B: leaf("t7")}}
+	tree := &layoutNode{
+		Dir:   dirRight,
+		Ratio: 0.3,
+		A:     leaf("t1"),
+		B: &layoutNode{
+			Dir:   dirDown,
+			Ratio: 0.6,
+			A:     leaf("t4"),
+			B:     leaf("t7"),
+			Pane:  "",
+		},
+		Pane: "",
+	}
 	got := layoutRemap(tree, map[string]string{"t1": "t2", "t7": "t3"})
-	want := &layoutNode{Dir: dirRight, Ratio: 0.3, A: leaf("t2"), B: leaf("t3")}
+	want := &layoutNode{
+		Dir:   dirRight,
+		Ratio: 0.3,
+		A:     leaf("t2"),
+		B:     leaf("t3"),
+		Pane:  "",
+	}
 	if !layoutEqual(got, want) {
 		g, _ := json.Marshal(got)
 		t.Errorf("remap: %s", g)
@@ -444,7 +474,13 @@ func TestFolderFollowsShjRoot(t *testing.T) {
 	waitCwd(t, srv, first, parent)
 	waitFor(t, "folder of the shell", func() bool { return folderOfWS(t, c, id) == parent })
 
-	r, old := announceShj(t, sock, ctl.PrimaryHello{TermID: first, Socket: "/run/old.sock", PID: 10})
+	r, old := announceShj(t, sock, ctl.PrimaryHello{
+		TermID:   first,
+		Socket:   "/run/old.sock",
+		PID:      10,
+		Protocol: 0,
+		Root:     "",
+	})
 	if !r.OK {
 		t.Fatalf("reply: %+v", r)
 	}
@@ -454,7 +490,13 @@ func TestFolderFollowsShjRoot(t *testing.T) {
 	old.Close()
 	waitFor(t, "old shj gone", func() bool { return primaryShjOf(t, c, id) == nil })
 
-	r, conn := announceShj(t, sock, ctl.PrimaryHello{TermID: first, Socket: "/run/a.sock", PID: 11, Root: repo})
+	r, conn := announceShj(t, sock, ctl.PrimaryHello{
+		TermID:   first,
+		Socket:   "/run/a.sock",
+		PID:      11,
+		Root:     repo,
+		Protocol: 0,
+	})
 	if !r.OK {
 		t.Fatalf("reply: %+v", r)
 	}

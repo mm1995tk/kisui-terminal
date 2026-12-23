@@ -101,7 +101,17 @@ func (s *Server) paneOpenStart(t *terminal, rq panecmd.Request) (panecmd.Reply, 
 			}
 			return panecmd.Reply{}, errors.New(msg)
 		}
-		return panecmd.Reply{ID: r.TermID}, nil
+		return panecmd.Reply{
+			ID:     r.TermID,
+			OK:     false,
+			Error:  "",
+			Code:   "",
+			Update: nil,
+			Panes:  nil,
+			Text:   "",
+			DB:     nil,
+			Result: nil,
+		}, nil
 	})
 }
 

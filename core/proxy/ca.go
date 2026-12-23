@@ -77,6 +77,7 @@ func LoadOrCreateCA(dir string) (*CA, error) {
 		pem:    pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: cert.Raw}),
 		leaves: map[string]*tls.Certificate{},
 		now:    time.Now,
+		mu:     sync.Mutex{},
 	}
 	if err := writeIfChanged(ca.CertPath(), ca.pem, 0o644); err != nil {
 		return nil, err

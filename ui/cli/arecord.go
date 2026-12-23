@@ -28,8 +28,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/mm1995tk/kisui-terminal/core/i18n"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
+	"github.com/mm1995tk/kisui-terminal/dict"
 )
 
 // arecordVersion is what "--version" prints. Claude Code only needs a line
@@ -52,7 +52,15 @@ type arecordArgs struct {
 }
 
 func parseArecordArgs(args []string) (arecordArgs, error) {
-	a := arecordArgs{format: "U8", rate: 8000, channels: 1, fileType: "raw"}
+	a := arecordArgs{
+		format:   "U8",
+		rate:     8000,
+		channels: 1,
+		fileType: "raw",
+		version:  false,
+		duration: 0,
+		target:   "",
+	}
 	var err error
 	value := func(i *int, name string) (string, error) {
 		arg := args[*i]
@@ -120,7 +128,7 @@ func argName(arg, short, long string) string {
 func runArecord(args []string) int {
 	a, err := parseArecordArgs(args)
 	if err == nil && !a.version && (a.format != "S16_LE" || a.rate != 16000 || a.channels != 1 || a.fileType != "raw") {
-		err = errors.New(i18n.T("arecord.format"))
+		err = errors.New(dict.Current().ArecordFormat())
 	}
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "arecord: %v\n", err)
@@ -132,12 +140,39 @@ func runArecord(args []string) int {
 	}
 	pane, err := panecmd.FromEnv()
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "arecord: "+paneError(err, "arecord.failed"))
+		fmt.Fprintln(os.Stderr, "arecord: "+paneError(err, dict.Dict.ArecordFailed))
 		return 1
 	}
 	if a.target == "/dev/null" { // the check of Claude Code's /voice: is a window there?
-		if _, err := pane.Do(panecmd.Request{Cmd: "mic", Probe: true}); err != nil {
-			fmt.Fprintln(os.Stderr, "arecord: "+paneError(err, "arecord.failed"))
+		if _, err := pane.Do(panecmd.Request{
+			Cmd:        "mic",
+			Probe:      true,
+			Pane:       "",
+			Token:      "",
+			Target:     "",
+			Dir:        "",
+			Argv:       nil,
+			Cwd:        "",
+			Env:        nil,
+			Title:      "",
+			Name:       "",
+			To:         "",
+			Text:       "",
+			Keys:       nil,
+			Lines:      0,
+			Workspace:  "",
+			New:        false,
+			Connection: "",
+			Variant:    "",
+			SQL:        "",
+			MaxRows:    0,
+			Machine:    "",
+			Command:    "",
+			Args:       nil,
+			Long:       false,
+			Program:    "",
+		}); err != nil {
+			fmt.Fprintln(os.Stderr, "arecord: "+paneError(err, dict.Dict.ArecordFailed))
 			return 1
 		}
 		return 0
@@ -164,7 +199,34 @@ func runArecord(args []string) int {
 	}
 	opened := make(chan streamed, 1)
 	go func() {
-		rc, _, err := pane.Stream(panecmd.Request{Cmd: "mic", Program: parentProgram()}, arecordAnswerWait)
+		rc, _, err := pane.Stream(panecmd.Request{
+			Cmd:        "mic",
+			Program:    parentProgram(),
+			Pane:       "",
+			Token:      "",
+			Target:     "",
+			Dir:        "",
+			Argv:       nil,
+			Cwd:        "",
+			Env:        nil,
+			Title:      "",
+			Name:       "",
+			To:         "",
+			Text:       "",
+			Keys:       nil,
+			Lines:      0,
+			Workspace:  "",
+			New:        false,
+			Connection: "",
+			Variant:    "",
+			SQL:        "",
+			MaxRows:    0,
+			Machine:    "",
+			Command:    "",
+			Args:       nil,
+			Long:       false,
+			Probe:      false,
+		}, arecordAnswerWait)
 		opened <- streamed{rc, err}
 	}()
 	var rc io.ReadCloser
@@ -173,7 +235,7 @@ func runArecord(args []string) int {
 		return 1
 	case s := <-opened:
 		if s.err != nil {
-			fmt.Fprintln(os.Stderr, "arecord: "+paneError(s.err, "arecord.failed"))
+			fmt.Fprintln(os.Stderr, "arecord: "+paneError(s.err, dict.Dict.ArecordFailed))
 			return 1
 		}
 		rc = s.rc

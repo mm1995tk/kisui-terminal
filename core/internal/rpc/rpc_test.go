@@ -15,7 +15,7 @@ import (
 
 func decodeAll(t *testing.T, s string) []*Message {
 	t.Helper()
-	c := JSON{}.NewCodec(strings.NewReader(s), io.Discard)
+	c := JSON{MaxLine: 0}.NewCodec(strings.NewReader(s), io.Discard)
 	var out []*Message
 	for {
 		m, err := c.Read()
@@ -67,7 +67,7 @@ func TestInvalidMessages(t *testing.T) {
 		"both":         `{"jsonrpc":"2.0","id":1,"result":1,"error":{"code":1,"message":"x"}}`,
 		"req w/ error": `{"jsonrpc":"2.0","id":1,"method":"a","error":{"code":1,"message":"x"}}`,
 	} {
-		c := JSON{}.NewCodec(strings.NewReader(line+"\n"), io.Discard)
+		c := JSON{MaxLine: 0}.NewCodec(strings.NewReader(line+"\n"), io.Discard)
 		_, err := c.Read()
 		if _, ok := errors.AsType[*Error](err); !ok {
 			t.Errorf("%s: want *Error, got %v", name, err)
@@ -76,7 +76,7 @@ func TestInvalidMessages(t *testing.T) {
 }
 
 func TestCodecContinuesAfterBadLine(t *testing.T) {
-	c := JSON{}.NewCodec(strings.NewReader("garbage\n\n{\"jsonrpc\":\"2.0\",\"method\":\"ok\"}"), io.Discard)
+	c := JSON{MaxLine: 0}.NewCodec(strings.NewReader("garbage\n\n{\"jsonrpc\":\"2.0\",\"method\":\"ok\"}"), io.Discard)
 	if _, err := c.Read(); err == nil {
 		t.Fatal("want error")
 	}
@@ -92,12 +92,18 @@ func TestCodecContinuesAfterBadLine(t *testing.T) {
 func TestLongLine(t *testing.T) {
 	big := strings.Repeat("あ", 1<<20) // 3 MiB。bufio.Scanner の既定を超える
 	var buf bytes.Buffer
-	w := JSON{}.NewCodec(strings.NewReader(""), &buf)
+	w := JSON{MaxLine: 0}.NewCodec(strings.NewReader(""), &buf)
 	p, _ := json.Marshal(map[string]string{"s": big})
-	if err := w.Write(&Message{Method: "m", Params: p}); err != nil {
+	if err := w.Write(&Message{
+		Method: "m",
+		Params: p,
+		ID:     nil,
+		Result: nil,
+		Error:  nil,
+	}); err != nil {
 		t.Fatal(err)
 	}
-	m, err := JSON{}.NewCodec(&buf, io.Discard).Read()
+	m, err := JSON{MaxLine: 0}.NewCodec(&buf, io.Discard).Read()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,10 +120,22 @@ func TestLongLine(t *testing.T) {
 
 func TestWriteIsOneLine(t *testing.T) {
 	var buf bytes.Buffer
-	c := JSON{}.NewCodec(strings.NewReader(""), &buf)
+	c := JSON{MaxLine: 0}.NewCodec(strings.NewReader(""), &buf)
 	p, _ := json.Marshal("a\nb")
-	_ = c.Write(&Message{ID: IntID(1), Method: "m", Params: p})
-	_ = c.Write(&Message{ID: IntID(1)}) // result 無しは null で出る
+	_ = c.Write(&Message{
+		ID:     IntID(1),
+		Method: "m",
+		Params: p,
+		Result: nil,
+		Error:  nil,
+	})
+	_ = c.Write(&Message{
+		ID:     IntID(1),
+		Method: "",
+		Params: nil,
+		Result: nil,
+		Error:  nil,
+	}) // result 無しは null で出る
 	lines := strings.Split(strings.TrimSuffix(buf.String(), "\n"), "\n")
 	if len(lines) != 2 || !strings.Contains(lines[1], `"result":null`) {
 		t.Fatalf("got %q", buf.String())
@@ -127,7 +145,7 @@ func TestWriteIsOneLine(t *testing.T) {
 func pair(t *testing.T, ha, hb Handler) (*Conn, *Conn) {
 	t.Helper()
 	a, b := Pipe()
-	ca, cb := NewConn(a, JSON{}, ha), NewConn(b, JSON{}, hb)
+	ca, cb := NewConn(a, JSON{MaxLine: 0}, ha), NewConn(b, JSON{MaxLine: 0}, hb)
 	t.Cleanup(func() { ca.Close(); cb.Close() })
 	return ca, cb
 }
@@ -251,15 +269,27 @@ func TestOrderedRequests(t *testing.T) {
 		return n, nil
 	}
 	a, b := Pipe()
-	cb := NewConnWith(b, JSON{}, h, Options{Ordered: func(m string) bool { return m == "in" }})
+	cb := NewConnWith(b, JSON{MaxLine: 0}, h, Options{Ordered: func(m string) bool { return m == "in" }})
 	t.Cleanup(func() { a.Close(); cb.Close() })
-	raw := JSON{}.NewCodec(a, a)
+	raw := JSON{MaxLine: 0}.NewCodec(a, a)
 	for i := range 20 {
-		if err := raw.Write(&Message{ID: IntID(int64(i + 1)), Method: "in", Params: json.RawMessage(fmt.Sprint(i))}); err != nil {
+		if err := raw.Write(&Message{
+			ID:     IntID(int64(i + 1)),
+			Method: "in",
+			Params: json.RawMessage(fmt.Sprint(i)),
+			Result: nil,
+			Error:  nil,
+		}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := raw.Write(&Message{ID: IntID(100), Method: "free"}); err != nil {
+	if err := raw.Write(&Message{
+		ID:     IntID(100),
+		Method: "free",
+		Params: nil,
+		Result: nil,
+		Error:  nil,
+	}); err != nil {
 		t.Fatal(err)
 	}
 	m, err := raw.Read()
@@ -324,11 +354,11 @@ func TestCallContextAndClose(t *testing.T) {
 
 func TestBadLineGetsParseErrorReply(t *testing.T) {
 	a, b := Pipe()
-	c := NewConn(b, JSON{}, nil)
+	c := NewConn(b, JSON{MaxLine: 0}, nil)
 	defer c.Close()
 	defer a.Close()
 	go a.Write([]byte("garbage\n"))
-	m, err := JSON{}.NewCodec(a, io.Discard).Read()
+	m, err := JSON{MaxLine: 0}.NewCodec(a, io.Discard).Read()
 	if err != nil || m.Error == nil || m.Error.Code != CodeParseError || !m.ID.IsZero() { // null の id は読むと「無し」になる
 		t.Fatalf("got %+v, %v", m, err)
 	}

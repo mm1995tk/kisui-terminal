@@ -167,22 +167,34 @@ func ReadStructure(ctx context.Context, s Session, kind, schema, table string) (
 	case config.DBMySQL:
 		name, columns, indexes, fks = myName, myColumnsSQL, myIndexesSQL, myForeignKeysSQL
 	default:
-		return nil, &Error{Kind: KindConnect, Message: fmt.Sprintf("unknown kind of database: %q", kind)}
+		return nil, &Error{Kind: KindConnect, Message: fmt.Sprintf("unknown kind of database: %q", kind), SQLState: ""}
 	}
 	q := func(sql, alias string) (*Result, error) {
 		args := []any{name(schema), name(table)}
 		if kind == config.DBMySQL {
 			args = append(args, alias) // the table of information_schema in myWhere
 		}
-		return s.Query(ctx, fmt.Sprintf(sql, args...), QueryOptions{rowLimit: catalogRowLimit})
+		return s.Query(ctx, fmt.Sprintf(sql, args...), QueryOptions{
+			rowLimit: catalogRowLimit,
+			MaxRows:  0,
+			Offset:   0,
+			OrderBy:  0,
+			Desc:     false,
+			Schema:   "",
+		})
 	}
-	st := &Structure{Columns: []StructureColumn{}, Indexes: []StructureIndex{}, ForeignKeys: []StructureForeignKey{}}
+	st := &Structure{
+		Columns:     []StructureColumn{},
+		Indexes:     []StructureIndex{},
+		ForeignKeys: []StructureForeignKey{},
+		Truncated:   false,
+	}
 	res, err := q(columns, "c")
 	if err != nil {
 		return nil, err
 	}
 	if len(res.Rows) == 0 {
-		return nil, &Error{Kind: KindQuery, Message: fmt.Sprintf("no such table: %s.%s", schema, table)}
+		return nil, &Error{Kind: KindQuery, Message: fmt.Sprintf("no such table: %s.%s", schema, table), SQLState: ""}
 	}
 	st.Truncated = st.Truncated || res.Truncated
 	for _, row := range res.Rows {
@@ -233,11 +245,23 @@ func indexesOf(res *Result, kind string) []StructureIndex {
 			if len(row) < 5 {
 				continue
 			}
-			ix = StructureIndex{Name: *row[0], Unique: text(row[1]) == "true", Primary: text(row[2]) == "true", Method: strings.ToLower(text(row[3]))}
+			ix = StructureIndex{
+				Name:    *row[0],
+				Unique:  text(row[1]) == "true",
+				Primary: text(row[2]) == "true",
+				Method:  strings.ToLower(text(row[3])),
+				Columns: nil,
+			}
 			col = text(row[4])
 		} else {
 			// INDEX_NAME, NON_UNIQUE, INDEX_TYPE, COLUMN_NAME
-			ix = StructureIndex{Name: *row[0], Unique: text(row[1]) == "0", Primary: *row[0] == "PRIMARY", Method: strings.ToLower(text(row[2]))}
+			ix = StructureIndex{
+				Name:    *row[0],
+				Unique:  text(row[1]) == "0",
+				Primary: *row[0] == "PRIMARY",
+				Method:  strings.ToLower(text(row[2])),
+				Columns: nil,
+			}
 			col = text(row[3])
 		}
 		if n := len(out); n > 0 && out[n-1].Name == ix.Name {

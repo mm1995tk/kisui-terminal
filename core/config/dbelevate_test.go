@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/mm1995tk/kisui-terminal/dict"
 )
 
 // `elevate-to` and `elevate-max` of a permission say what it can be
@@ -68,33 +70,29 @@ agent-permission = "off"
 func TestLoadDBElevateMistakes(t *testing.T) {
 	dir := userDir(t)
 	const conns = "[[db.connections]]\nname = \"ok\"\nkind = \"postgres\"\nuser = \"u\"\n[[db.connections]]\nname = \"x\"\nkind = \"mysql\"\nuser = \"u\"\nhuman-permission = \"p\"\n"
-	for name, c := range map[string]struct{ perm, key, code string }{
-		"no such permission": {"elevate-to = \"nobody\"\nelevate-max = \"30m\"\n", "db.permissions.p.elevate-to", "config.err.noperm"},
-		"itself":             {"elevate-to = \"p\"\nelevate-max = \"30m\"\n", "db.permissions.p.elevate-to", "config.err.elevateself"},
-		"a broken one":       {"elevate-to = \"broken\"\nelevate-max = \"30m\"\n[db.permissions.broken]\nrun = \"write\"\n", "db.permissions.p.elevate-to", "config.err.brokenperm"},
-		"no max":             {"elevate-to = \"free\"\n", "db.permissions.p.elevate-max", "config.err.elevatepair"},
-		"no target":          {"elevate-max = \"30m\"\n", "db.permissions.p.elevate-to", "config.err.elevatepair"},
-		"a number":           {"elevate-to = \"free\"\nelevate-max = 30\n", "db.permissions.p.elevate-max", "config.err.string"},
-		"no unit":            {"elevate-to = \"free\"\nelevate-max = \"30\"\n", "db.permissions.p.elevate-max", "config.err.duration"},
-		"zero":               {"elevate-to = \"free\"\nelevate-max = \"0m\"\n", "db.permissions.p.elevate-max", "config.err.duration"},
+	for name, c := range map[string]struct {
+		perm, key string
+		reason    dict.Sentence
+	}{
+		"no such permission": {"elevate-to = \"nobody\"\nelevate-max = \"30m\"\n", "db.permissions.p.elevate-to", with(dict.Dict.ConfigErrNoPermission, "nobody")},
+		"itself":             {"elevate-to = \"p\"\nelevate-max = \"30m\"\n", "db.permissions.p.elevate-to", with(dict.Dict.ConfigErrElevateSelf, "p")},
+		"a broken one":       {"elevate-to = \"broken\"\nelevate-max = \"30m\"\n[db.permissions.broken]\nrun = \"write\"\n", "db.permissions.p.elevate-to", with(dict.Dict.ConfigErrBrokenPermission, "broken")},
+		"no max":             {"elevate-to = \"free\"\n", "db.permissions.p.elevate-max", with(dict.Dict.ConfigErrElevatePair, "elevate-to")},
+		"no target":          {"elevate-max = \"30m\"\n", "db.permissions.p.elevate-to", with(dict.Dict.ConfigErrElevatePair, "elevate-max")},
+		"a number":           {"elevate-to = \"free\"\nelevate-max = 30\n", "db.permissions.p.elevate-max", dict.Dict.ConfigErrString},
+		"no unit":            {"elevate-to = \"free\"\nelevate-max = \"30\"\n", "db.permissions.p.elevate-max", dict.Dict.ConfigErrDuration},
+		"zero":               {"elevate-to = \"free\"\nelevate-max = \"0m\"\n", "db.permissions.p.elevate-max", dict.Dict.ConfigErrDuration},
 	} {
 		os.WriteFile(filepath.Join(dir, "config.toml"), []byte("[db.permissions.free]\nrun = \"free\"\n[db.permissions.p]\nrun = \"read\"\n"+c.perm+conns), 0o644)
 		got, probs := LoadDB("")
 		found := false
 		for _, p := range probs {
-			found = found || (p.Key == c.key && p.Code == c.code)
+			found = found || (p.Key == c.key && says(p, c.reason))
 		}
-		last := Problem{}
-		if len(probs) > 0 {
-			last = probs[len(probs)-1]
-		}
-		if len(got) != 1 || got[0].Name != "ok" || !found || last.Key != "db.connections[1].human-permission" || last.Code != "config.err.brokenperm" {
+		// the last problem is the one of the connection that names p
+		if !found || len(got) != 1 || got[0].Name != "ok" || probs[len(probs)-1].Key != "db.connections[1].human-permission" ||
+			!says(probs[len(probs)-1], with(dict.Dict.ConfigErrBrokenPermission, "p")) {
 			t.Errorf("%s: connections %+v, problems %+v", name, got, probs)
-		}
-		for _, p := range probs {
-			if strings.Contains(p.Text(), "config.err.") {
-				t.Errorf("%s: a problem without a text: %s", name, p.Text())
-			}
 		}
 	}
 	// A permission that names one that names a mistake is a mistake too.
@@ -125,8 +123,45 @@ func TestParseDBDuration(t *testing.T) {
 // strengthened again.
 func TestDBElevated(t *testing.T) {
 	free := DBPermission{Name: "free", Run: DBRunFree, Propose: true, AgentUser: "bot", ElevateTo: "more", ElevateMax: time.Hour}
-	read := DBPermission{Name: "read", Run: DBRunRead, ElevateTo: "free", ElevateMax: 30 * time.Minute}
-	c := DBConnection{User: "app", Human: read, HumanElevate: free, Agent: DBPermission{Name: "off", Run: DBRunNone}}
+	read := DBPermission{
+		Name:       "read",
+		Run:        DBRunRead,
+		ElevateTo:  "free",
+		ElevateMax: 30 * time.Minute,
+		Propose:    false,
+		AgentUser:  "",
+	}
+	c := DBConnection{
+		User:         "app",
+		Human:        read,
+		HumanElevate: free,
+		Agent: DBPermission{
+			Name:       "off",
+			Run:        DBRunNone,
+			Propose:    false,
+			AgentUser:  "",
+			ElevateTo:  "",
+			ElevateMax: 0,
+		},
+		Name:     "",
+		Variant:  "",
+		Kind:     "",
+		Host:     "",
+		Port:     0,
+		Database: "",
+		ReadOnly: false,
+		TLS:      "",
+		TLSCA:    "",
+		AgentElevate: DBPermission{
+			Name:       "",
+			Run:        "",
+			Propose:    false,
+			AgentUser:  "",
+			ElevateTo:  "",
+			ElevateMax: 0,
+		},
+		Local: false,
+	}
 	e, ok := c.Elevated(DBHuman)
 	if a := e.Access(DBHuman); !ok || a.Permission != "free" || a.Run != DBRunFree {
 		t.Errorf("human: %+v, %v", a, ok)
@@ -142,13 +177,73 @@ func TestDBElevated(t *testing.T) {
 		t.Errorf("an agent without elevate-to: %+v, %v", got, ok)
 	}
 	// An agent takes the user of the permission it is strengthened to.
-	c = DBConnection{User: "app", Agent: read, AgentElevate: free}
+	c = DBConnection{
+		User:         "app",
+		Agent:        read,
+		AgentElevate: free,
+		Name:         "",
+		Variant:      "",
+		Kind:         "",
+		Host:         "",
+		Port:         0,
+		Database:     "",
+		ReadOnly:     false,
+		TLS:          "",
+		TLSCA:        "",
+		Human: DBPermission{
+			Name:       "",
+			Run:        "",
+			Propose:    false,
+			AgentUser:  "",
+			ElevateTo:  "",
+			ElevateMax: 0,
+		},
+		HumanElevate: DBPermission{
+			Name:       "",
+			Run:        "",
+			Propose:    false,
+			AgentUser:  "",
+			ElevateTo:  "",
+			ElevateMax: 0,
+		},
+		Local: false,
+	}
 	e, _ = c.Elevated(DBAgent)
 	if a := e.Access(DBAgent); a.Run != DBRunFree || a.User != "bot" || !a.AgentUser || !a.Propose {
 		t.Errorf("agent: %+v", a)
 	}
 	// read-only = true wins over a time of strengthening too.
-	c = DBConnection{User: "app", ReadOnly: true, Human: read, HumanElevate: free}
+	c = DBConnection{
+		User:         "app",
+		ReadOnly:     true,
+		Human:        read,
+		HumanElevate: free,
+		Name:         "",
+		Variant:      "",
+		Kind:         "",
+		Host:         "",
+		Port:         0,
+		Database:     "",
+		TLS:          "",
+		TLSCA:        "",
+		Agent: DBPermission{
+			Name:       "",
+			Run:        "",
+			Propose:    false,
+			AgentUser:  "",
+			ElevateTo:  "",
+			ElevateMax: 0,
+		},
+		AgentElevate: DBPermission{
+			Name:       "",
+			Run:        "",
+			Propose:    false,
+			AgentUser:  "",
+			ElevateTo:  "",
+			ElevateMax: 0,
+		},
+		Local: false,
+	}
 	e, _ = c.Elevated(DBHuman)
 	if a := e.Access(DBHuman); a.Permission != "free" || a.Run != DBRunRead {
 		t.Errorf("read-only: %+v", a)

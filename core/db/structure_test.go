@@ -64,7 +64,22 @@ func TestStructure(t *testing.T) {
 			intType, varchar = "int", "varchar(20)"
 		}
 		wantCols := []StructureColumn{
-			{Name: "id", Type: intType}, {Name: "pa", Type: intType}, {Name: "pb", Type: intType},
+			{
+				Name:     "id",
+				Type:     intType,
+				Nullable: false,
+				Default:  nil,
+			}, {
+				Name:     "pa",
+				Type:     intType,
+				Nullable: false,
+				Default:  nil,
+			}, {
+				Name:     "pb",
+				Type:     intType,
+				Nullable: false,
+				Default:  nil,
+			},
 			{Name: note, Type: varchar, Nullable: true, Default: &x},
 		}
 		if !reflect.DeepEqual(st.Columns, wantCols) {
@@ -76,10 +91,22 @@ func TestStructure(t *testing.T) {
 		}
 		wantIx := []StructureIndex{
 			{Name: pk, Columns: []string{"id"}, Unique: true, Primary: true, Method: "btree"},
-			{Name: "st_note", Columns: []string{note, "pb"}, Unique: true, Method: "btree"},
+			{
+				Name:    "st_note",
+				Columns: []string{note, "pb"},
+				Unique:  true,
+				Method:  "btree",
+				Primary: false,
+			},
 		}
 		if c.Kind == config.DBPostgres {
-			wantIx = []StructureIndex{wantIx[0], {Name: "st_expr", Columns: []string{"lower(\"Note名\"::text)", "id"}, Method: "btree"}, wantIx[1]}
+			wantIx = []StructureIndex{wantIx[0], {
+				Name:    "st_expr",
+				Columns: []string{"lower(\"Note名\"::text)", "id"},
+				Method:  "btree",
+				Unique:  false,
+				Primary: false,
+			}, wantIx[1]}
 		}
 		got := st.Indexes
 		if c.Kind == config.DBMySQL {

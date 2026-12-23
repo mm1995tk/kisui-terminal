@@ -45,7 +45,14 @@ type gitCache struct {
 	by  map[string]*gitState
 }
 
-func newGitCache(m *treeManager) *gitCache { return &gitCache{m: m, by: map[string]*gitState{}} }
+func newGitCache(m *treeManager) *gitCache {
+	return &gitCache{
+		m:   m,
+		by:  map[string]*gitState{},
+		mu:  sync.Mutex{},
+		run: sync.Mutex{},
+	}
+}
 
 // state は id の最新の印。まだ無ければ作る。git の印を取らないワークスペース（tracksGit）なら nil。
 func (c *gitCache) state(id, root string) *gitState {
@@ -164,13 +171,20 @@ func (c *gitCache) status(id, root string) (any, error) {
 // 前との差として git.changed で送るため）。
 func gitFromShj(root string, pg *ctl.PrimaryGit) *gitState {
 	if pg == nil {
-		pg = &ctl.PrimaryGit{}
+		pg = &ctl.PrimaryGit{Status: nil, Ignored: nil}
 	}
 	roots := []string{root}
 	if r, err := filepath.EvalSymlinks(root); err == nil && r != root {
 		roots = append(roots, r)
 	}
-	g := &gitState{marks: map[string]string{}, dirs: map[string]bool{}, ignored: map[string]bool{}, branch: gitBranch(root)}
+	g := &gitState{
+		marks:   map[string]string{},
+		dirs:    map[string]bool{},
+		ignored: map[string]bool{},
+		branch:  gitBranch(root),
+		root:    "",
+		rev:     0,
+	}
 	under := func(p string) (string, bool) {
 		for _, top := range roots {
 			r, err := filepath.Rel(top, p)

@@ -154,7 +154,18 @@ func TestShellOfWorkspace(t *testing.T) {
 	is("workspace.create", first, one)
 	is("split without a shell", split(map[string]any{"workspaceId": id}), one)
 	// kisui pane split と同じ道（Window を通さない）
-	tm, err := srv.terms.start(termStart{cols: 80, rows: 24, dir: home, wsID: id})
+	tm, err := srv.terms.start(termStart{
+		cols:       80,
+		rows:       24,
+		dir:        home,
+		wsID:       id,
+		shell:      "",
+		env:        nil,
+		argv:       nil,
+		keepOnExit: false,
+		name:       "",
+		ancestors:  nil,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}

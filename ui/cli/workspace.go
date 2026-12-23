@@ -5,9 +5,8 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"strings"
 
-	"github.com/mm1995tk/kisui-terminal/core/i18n"
+	"github.com/mm1995tk/kisui-terminal/dict"
 )
 
 // "kisui workspace": the workspaces of the window, which the window owns. Each
@@ -35,12 +34,12 @@ type workspaceInfo struct {
 // of the sidebar. A workspace with no tab is listed too.
 func runWorkspaceList(args []string) int {
 	if isHelp(args) {
-		fmt.Println(i18n.T("workspace.list.usage"))
+		fmt.Println(dict.Current().WorkspaceListUsage())
 		return 0
 	}
 	f, ok := parseFlags(args, nil, []string{"--json"})
 	if !ok || len(f.rest) != 0 {
-		fmt.Fprintln(os.Stderr, i18n.T("workspace.list.usage"))
+		fmt.Fprintln(os.Stderr, dict.Current().WorkspaceListUsage())
 		return 2
 	}
 	var out struct {
@@ -78,7 +77,7 @@ func writeWorkspaceListJSON(w io.Writer, list []workspaceInfo) error {
 // writeWorkspaceList writes the workspaces as a table for a person: one line
 // each, with a "*" in front of the workspace of the pane it runs in.
 func writeWorkspaceList(w io.Writer, list []workspaceInfo) error {
-	rows := [][]string{append([]string{" "}, strings.Split(i18n.T("workspace.list.header"), "\t")...)}
+	rows := [][]string{append([]string{" "}, dict.Current().WorkspaceListHeader()...)}
 	for _, g := range list {
 		mark := " "
 		if g.Self {
@@ -86,7 +85,7 @@ func writeWorkspaceList(w io.Writer, list []workspaceInfo) error {
 		}
 		note := ""
 		if g.Current {
-			note = i18n.T("workspace.list.current")
+			note = dict.Current().WorkspaceListCurrent()
 		}
 		rows = append(rows, []string{mark, tableCell(g.ID), tableCell(g.Name), fmt.Sprint(g.Tabs), tableCell(note)})
 	}
@@ -99,7 +98,7 @@ func writeWorkspaceList(w io.Writer, list []workspaceInfo) error {
 // empty name gives it a numbered name). The window stays where it is. It
 // prints the id of the workspace.
 func runWorkspaceNew(args []string) int {
-	usage := i18n.T("workspace.new.usage")
+	usage := dict.Current().WorkspaceNewUsage()
 	if isHelp(args) {
 		fmt.Println(usage)
 		return 0
@@ -122,7 +121,7 @@ func runWorkspaceNew(args []string) int {
 // runWorkspaceRename is "kisui workspace rename <workspace> <name>": give the
 // workspace the name. An empty name gives back its numbered name.
 func runWorkspaceRename(args []string) int {
-	return runWorkspaceTo(args, "rename", nil, 2, func(rq map[string]any, f flags) {
+	return runWorkspaceTo(args, dict.Dict.WorkspaceRenameUsage, "rename", nil, 2, func(rq map[string]any, f flags) {
 		rq["name"] = f.rest[1]
 	})
 }
@@ -131,7 +130,7 @@ func runWorkspaceRename(args []string) int {
 // the workspace and all its tabs. One with a terminal tab that has a running
 // program is refused, and closed with --force (the window does not ask).
 func runWorkspaceClose(args []string) int {
-	return runWorkspaceTo(args, "close", []string{"--force"}, 1, func(rq map[string]any, f flags) {
+	return runWorkspaceTo(args, dict.Dict.WorkspaceCloseUsage, "close", []string{"--force"}, 1, func(rq map[string]any, f flags) {
 		if f.on["--force"] {
 			rq["force"] = true
 		}
@@ -141,13 +140,13 @@ func runWorkspaceClose(args []string) int {
 // runWorkspaceShow is "kisui workspace show <workspace>": go to the workspace
 // in the window and turn the keys to the tab it shows.
 func runWorkspaceShow(args []string) int {
-	return runWorkspaceTo(args, "show", nil, 1, func(map[string]any, flags) {})
+	return runWorkspaceTo(args, dict.Dict.WorkspaceShowUsage, "show", nil, 1, func(map[string]any, flags) {})
 }
 
 // runWorkspaceMove is "kisui workspace move <workspace> --up|--down": one
 // place up or down in the sidebar.
 func runWorkspaceMove(args []string) int {
-	usage := i18n.T("workspace.move.usage")
+	usage := dict.Current().WorkspaceMoveUsage()
 	if isHelp(args) {
 		fmt.Println(usage)
 		return 0
@@ -168,7 +167,7 @@ func runWorkspaceMove(args []string) int {
 		return code
 	}
 	if !out.Moved { // the key does nothing at the end of the list either
-		fmt.Fprintln(os.Stderr, i18n.T("workspace.move.edge"))
+		fmt.Fprintln(os.Stderr, dict.Current().WorkspaceMoveEdge())
 	}
 	return 0
 }
@@ -177,8 +176,8 @@ func runWorkspaceMove(args []string) int {
 // one workspace: args has words plain words (the first is the workspace) and
 // at most the flags of toggle, and fill puts the rest in the request. It
 // returns the process exit code.
-func runWorkspaceTo(args []string, cmd string, toggle []string, words int, fill func(rq map[string]any, f flags)) int {
-	usage := i18n.T("workspace." + cmd + ".usage")
+func runWorkspaceTo(args []string, usageText dict.Sentence, cmd string, toggle []string, words int, fill func(rq map[string]any, f flags)) int {
+	usage := usageText(dict.Current())
 	if isHelp(args) {
 		fmt.Println(usage)
 		return 0

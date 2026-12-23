@@ -112,7 +112,7 @@ func TestGitFromShjThroughSymlink(t *testing.T) {
 		filepath.Join(link, "a.txt"):         " M",
 		filepath.Join(link, "dir", "b.txt"):  "??",
 		filepath.Join(link, "gone", "c.txt"): " D", // 消したフォルダの中
-	}})
+	}, Ignored: nil})
 	if g.marks["a.txt"] != "M" || g.marks["dir/b.txt"] != "?" || g.marks["gone/c.txt"] != "D" {
 		t.Errorf("marks: %v", g.marks)
 	}
@@ -124,12 +124,12 @@ func TestGitFromShjIgnoredRoot(t *testing.T) {
 	root := filepath.Join(parent, "build", "out")
 	os.MkdirAll(root, 0o755)
 	for _, ig := range []string{filepath.Join(parent, "build"), root} {
-		g := gitFromShj(root, &ctl.PrimaryGit{Ignored: []string{ig}})
+		g := gitFromShj(root, &ctl.PrimaryGit{Ignored: []string{ig}, Status: nil})
 		if !g.isIgnored("a.txt") || !g.isIgnored("dir/b.txt") {
 			t.Errorf("%s ignored: %v", ig, g.ignored)
 		}
 	}
-	if g := gitFromShj(root, &ctl.PrimaryGit{Ignored: []string{filepath.Join(parent, "bu")}}); g.isIgnored("a.txt") {
+	if g := gitFromShj(root, &ctl.PrimaryGit{Ignored: []string{filepath.Join(parent, "bu")}, Status: nil}); g.isIgnored("a.txt") {
 		t.Errorf("a folder whose name begins the same: %v", g.ignored)
 	}
 }

@@ -69,7 +69,15 @@ type dbRun struct {
 }
 
 func newDBManager(opts Options) *dbManager {
-	m := &dbManager{load: opts.DBConnections, passwords: opts.DBPasswords, history: &db.History{Dir: opts.DBHistoryDir}, running: map[*dbRun]struct{}{}, elevations: map[dbElevKey]dbElevation{}, now: opts.Now}
+	m := &dbManager{
+		load:       opts.DBConnections,
+		passwords:  opts.DBPasswords,
+		history:    &db.History{Dir: opts.DBHistoryDir},
+		running:    map[*dbRun]struct{}{},
+		elevations: map[dbElevKey]dbElevation{},
+		now:        opts.Now,
+		mu:         sync.Mutex{},
+	}
 	if m.now == nil {
 		m.now = time.Now
 	}
@@ -77,7 +85,7 @@ func newDBManager(opts Options) *dbManager {
 		m.load = func() ([]config.DBConnection, []config.Problem) { return config.LoadDB(buildinfo.Suffix()) }
 	}
 	if m.passwords == nil {
-		m.passwords = &db.Passwords{}
+		m.passwords = &db.Passwords{Keychain: nil, File: nil}
 	}
 	return m
 }
@@ -88,7 +96,51 @@ func (m *dbManager) find(name, variant string) (config.DBConnection, error) {
 	conns, _ := m.load()
 	c, ok := config.FindDB(conns, name, variant)
 	if !ok {
-		return c, rpc.Errorf(rpc.CodeNotFound, "no such connection: %s", config.DBConnection{Name: name, Variant: variant}.Label())
+		return c, rpc.Errorf(rpc.CodeNotFound, "no such connection: %s", config.DBConnection{
+			Name:     name,
+			Variant:  variant,
+			Kind:     "",
+			Host:     "",
+			Port:     0,
+			User:     "",
+			Database: "",
+			ReadOnly: false,
+			TLS:      "",
+			TLSCA:    "",
+			Human: config.DBPermission{
+				Name:       "",
+				Run:        "",
+				Propose:    false,
+				AgentUser:  "",
+				ElevateTo:  "",
+				ElevateMax: 0,
+			},
+			Agent: config.DBPermission{
+				Name:       "",
+				Run:        "",
+				Propose:    false,
+				AgentUser:  "",
+				ElevateTo:  "",
+				ElevateMax: 0,
+			},
+			HumanElevate: config.DBPermission{
+				Name:       "",
+				Run:        "",
+				Propose:    false,
+				AgentUser:  "",
+				ElevateTo:  "",
+				ElevateMax: 0,
+			},
+			AgentElevate: config.DBPermission{
+				Name:       "",
+				Run:        "",
+				Propose:    false,
+				AgentUser:  "",
+				ElevateTo:  "",
+				ElevateMax: 0,
+			},
+			Local: false,
+		}.Label())
 	}
 	return c, nil
 }
@@ -363,8 +415,20 @@ func (s *Server) dbConnectionInfo(c config.DBConnection) DBConnectionInfo {
 	info := DBConnectionInfo{
 		Name: c.Name, Variant: c.Variant, Kind: c.Kind, Host: c.Host, Port: c.Port, User: c.User, Database: c.Database,
 		ReadOnly: h.Run == config.DBRunRead,
-		Human:    DBHumanAccess{Permission: h.Permission, Run: h.Run},
-		Agent:    DBAgentAccess{Permission: a.Permission, Run: a.Run, Propose: a.Propose, User: a.User},
+		Human: DBHumanAccess{
+			Permission: h.Permission,
+			Run:        h.Run,
+			Elevate:    nil,
+			Elevated:   nil,
+		},
+		Agent: DBAgentAccess{
+			Permission: a.Permission,
+			Run:        a.Run,
+			Propose:    a.Propose,
+			User:       a.User,
+			Elevate:    nil,
+			Elevated:   nil,
+		},
 	}
 	info.Human.Elevate, info.Human.Elevated = s.db.elevateInfo(c, config.DBHuman)
 	info.Agent.Elevate, info.Agent.Elevated = s.db.elevateInfo(c, config.DBAgent)
@@ -427,7 +491,12 @@ func (s *Server) dbQuery(ctx context.Context, p dbQueryParams) (*db.Result, erro
 		}
 		// エージェントの文も、人の文と同じ履歴に残す（エージェントが何を実行したかを、人が後から見られるように）。
 		// どちらの文かは Actor で分かる。
-		entry := db.HistoryEntry{SQL: p.SQL, At: at, OK: err == nil}
+		entry := db.HistoryEntry{
+			SQL:   p.SQL,
+			At:    at,
+			OK:    err == nil,
+			Actor: "",
+		}
 		if p.Actor == string(config.DBAgent) {
 			entry.Actor = p.Actor
 		}
@@ -572,12 +641,24 @@ func (ss *session) dbRememberReq(req *rpc.Message) (any, error) {
 	conns, _ := s.db.load()
 	conf, ok := config.FindDB(conns, p.Connection, p.Variant)
 	if !ok {
-		return DBRememberResult{}, nil
+		return DBRememberResult{Remembered: false}, nil
 	}
 	c := conf.Login(s.db.access(conf, config.DBHuman))
-	was := config.DBLogin{Name: p.Connection, Variant: p.Variant, Kind: p.Kind, Host: p.Host, Port: p.Port, User: p.User}
+	was := config.DBLogin{
+		Name:      p.Connection,
+		Variant:   p.Variant,
+		Kind:      p.Kind,
+		Host:      p.Host,
+		Port:      p.Port,
+		User:      p.User,
+		Database:  "",
+		ReadOnly:  false,
+		TLS:       "",
+		TLSCA:     "",
+		AgentUser: false,
+	}
 	if !db.SameLogin(c, was) {
-		return DBRememberResult{}, nil
+		return DBRememberResult{Remembered: false}, nil
 	}
 	if !s.rememberDBPassword(ss, c, *p.Password) {
 		// この要求を受けてから、持ち主でなくなった。Window が覚えているものは、捨てさせない（remembered: false にしない）。

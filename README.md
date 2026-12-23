@@ -303,18 +303,19 @@ Use the Nix devShell (Go, gopls, gomod2nix, git, Node.js, Rust, and on Linux the
 nix develop
 npm ci                 # the web UI (once, and after package-lock.json changes)
 go test ./...          # kisui
+golangci-lint run      # kisui (.golangci.yml)
 npm test               # the web UI
 cargo test             # the Tauri shell
 go build -o target/dev/kisui ./cmd/kisui   # the kisui the window starts (SHIJIMI_KISUI)
 SHIJIMI_KISUI=$PWD/target/dev/kisui npm run tauri dev   # run it (outside the devShell: nix run .#dev)
 npm run storybook      # one component at a time in a browser, without Tauri (docs/design/storybook.md)
 nix fmt                # format everything
-nix flake check        # every check CI runs: formatting, go test, the build and its tests
+nix flake check        # every check CI runs: formatting, golangci-lint, go test, the build and its tests
 ```
 
 In `tauri dev` the terminals use the `shj` on your PATH; the built app ships its own (`packaging/`).
 
-The layout: `ui/gui/` is the window (Solid + TypeScript in `src/`, laid out as `ui/`, `features/` and `infrastructure/`: see [docs/design/frontend-structure.md](docs/design/frontend-structure.md); the Tauri shell in `src-tauri/`), `cmd/kisui`, `ui/cli` and `core/` are `kisui` (Go): `cmd/kisui` is only its `main`, `ui/cli` its commands, and `core/` what they run (`server/`, `attach/`, `relay/`, `proxy/`, `config/`, what kisui keeps of the agreement with `shj` (`ctl/`), the build (`buildinfo/`) and its messages (`i18n/`); the parts only `core/` uses, such as the PTY (`term`), are in `core/internal/`). `emulator/` is the Rust that wraps coneko-term into the wasm `kisui serve` runs. `docs/design/` is the design history.
+The layout: `ui/gui/` is the window (Solid + TypeScript in `src/`, laid out as `ui/`, `features/` and `infrastructure/`: see [docs/design/frontend-structure.md](docs/design/frontend-structure.md); the Tauri shell in `src-tauri/`), `cmd/kisui`, `ui/cli` and `core/` are `kisui` (Go): `cmd/kisui` is only its `main`, `ui/cli` its commands, and `core/` what they run (`server/`, `attach/`, `relay/`, `proxy/`, `config/`, what kisui keeps of the agreement with `shj` (`ctl/`) and the build (`buildinfo/`); the parts only `core/` uses, such as the PTY (`term`), are in `core/internal/`). `dict/` is the sentences `kisui` shows, in each language. `emulator/` is the Rust that wraps coneko-term into the wasm `kisui serve` runs. `docs/design/` is the design history.
 
 Releases are described in [docs/releasing.md](docs/releasing.md).
 

@@ -92,7 +92,21 @@ func newPrimaryLink(c net.Conn, pending []byte) *primaryLink {
 	if len(pending) > 0 {
 		r = io.MultiReader(bytes.NewReader(pending), c)
 	}
-	return &primaryLink{conn: c, r: bufio.NewReaderSize(r, 4<<10)}
+	return &primaryLink{
+		conn:     c,
+		r:        bufio.NewReaderSize(r, 4<<10),
+		partial:  nil,
+		skipping: false,
+		mu:       sync.Mutex{},
+		claim:    nil,
+		ended:    false,
+		pause: pauser{
+			mu:      sync.Mutex{},
+			pausing: false,
+			parked:  nil,
+			resume:  nil,
+		},
+	}
 }
 
 // readLine は次の 1 行（改行を除く）を返す。読みが止められても、読みかけの分は失わない。
@@ -174,7 +188,13 @@ func (s *Server) startPrimary() {
 
 // servePrimary は ln で名乗りと欄の頼みを受ける。links は引き継いだ、名乗り済みの shj の接続。
 func (s *Server) servePrimary(ln *net.UnixListener, path string, links []*primaryLink) {
-	p := &primaryServer{ln: ln, path: path, links: map[net.Conn]*primaryLink{}}
+	p := &primaryServer{
+		ln:    ln,
+		path:  path,
+		links: map[net.Conn]*primaryLink{},
+		mu:    sync.Mutex{},
+		wg:    sync.WaitGroup{},
+	}
 	s.mu.Lock()
 	if s.closed {
 		s.mu.Unlock()
@@ -271,6 +291,9 @@ func (s *Server) primaryConn(l *primaryLink) {
 		r := ctl.PrimaryReply{
 			Error: fmt.Sprintf("unsupported protocol version %d (supported: %d to %d)", h.Protocol, MinPrimaryProtocol, MaxPrimaryProtocol),
 			Code:  ctl.ReplyCodeVersion, Min: MinPrimaryProtocol, Max: MaxPrimaryProtocol,
+			OK:        false,
+			Changes:   false,
+			ChangesPR: false,
 		}
 		b, _ := json.Marshal(r)
 		_, _ = c.Write(append(b, '\n'))
@@ -347,7 +370,15 @@ func (s *Server) followShj(l *primaryLink, started bool) {
 }
 
 func reply(c net.Conn, err error) {
-	r := ctl.PrimaryReply{OK: err == nil, Changes: err == nil, ChangesPR: err == nil}
+	r := ctl.PrimaryReply{
+		OK:        err == nil,
+		Changes:   err == nil,
+		ChangesPR: err == nil,
+		Error:     "",
+		Code:      "",
+		Min:       0,
+		Max:       0,
+	}
 	if err != nil {
 		r.Error = err.Error()
 	}
@@ -368,7 +399,19 @@ func (w *wsManager) claimShj(h ctl.PrimaryHello) (*paneShj, error) {
 	t.mu.Lock()
 	wsID := t.wsID
 	t.mu.Unlock()
-	claim := &paneShj{Pane: h.TermID, Socket: h.Socket, PID: h.PID, Root: shjRoot(h.Root), wsID: wsID}
+	claim := &paneShj{
+		Pane:    h.TermID,
+		Socket:  h.Socket,
+		PID:     h.PID,
+		Root:    shjRoot(h.Root),
+		wsID:    wsID,
+		File:    "",
+		Diff:    nil,
+		Git:     nil,
+		askedAt: time.Time{},
+		panes:   nil,
+		extras:  nil,
+	}
 	w.mu.Lock()
 	st := w.reg[wsID]
 	if st == nil {
@@ -533,7 +576,12 @@ func cleanDiff(d *ctl.PrimaryDiff) *ctl.PrimaryDiff {
 	if d == nil {
 		return nil
 	}
-	out := &ctl.PrimaryDiff{Files: make([]ctl.DiffFile, 0, len(d.Files))}
+	out := &ctl.PrimaryDiff{
+		Files:    make([]ctl.DiffFile, 0, len(d.Files)),
+		Selected: "",
+		Base:     "",
+		Right:    "",
+	}
 	if d.Base == ctl.BasePR {
 		out.Base = ctl.BasePR // 知らない値は HEAD（空）にする
 		if d.Right == ctl.RightHead {
@@ -653,7 +701,14 @@ func (ss *session) primaryRequest(req *rpc.Message) (res any, err error, handled
 		return nil, rpc.Errorf(rpc.CodeNotFound, "no shj for the sidebar of %s", p.WorkspaceID), true
 	}
 	w.markAsked(p.WorkspaceID, shj)
-	if err := askShj(shj.Socket, ctl.Request{Cmd: "open", Path: full}); err != nil {
+	if err := askShj(shj.Socket, ctl.Request{
+		Cmd:   "open",
+		Path:  full,
+		Op:    "",
+		Line:  "",
+		Text:  "",
+		Stops: nil,
+	}); err != nil {
 		return nil, rpc.Errorf(rpc.CodeInternalError, "%v", err), true
 	}
 	return struct{}{}, nil, true
@@ -681,7 +736,14 @@ func (ss *session) shjDiff(req *rpc.Message) (any, error) {
 		return nil, rpc.Errorf(rpc.CodeNotFound, "not in the list of changes: %s", p.Path)
 	}
 	ss.srv.ws.markAsked(p.WorkspaceID, shj)
-	if err := askShj(shj.Socket, ctl.Request{Cmd: "diff", Path: p.Path}); err != nil {
+	if err := askShj(shj.Socket, ctl.Request{
+		Cmd:   "diff",
+		Path:  p.Path,
+		Op:    "",
+		Line:  "",
+		Text:  "",
+		Stops: nil,
+	}); err != nil {
 		return nil, rpc.Errorf(rpc.CodeInternalError, "%v", err)
 	}
 	return struct{}{}, nil
@@ -720,7 +782,14 @@ func (ss *session) shjChangesKey(req *rpc.Message) (any, error) {
 		return nil, rpc.Errorf(rpc.CodeNotFound, "no shj in diff mode for the sidebar of %s", p.WorkspaceID)
 	}
 	ss.srv.ws.markAsked(p.WorkspaceID, shj)
-	if err := askShj(shj.Socket, ctl.Request{Cmd: "changes-key", Line: p.Key}); err != nil {
+	if err := askShj(shj.Socket, ctl.Request{
+		Cmd:   "changes-key",
+		Line:  p.Key,
+		Op:    "",
+		Path:  "",
+		Text:  "",
+		Stops: nil,
+	}); err != nil {
 		return nil, rpc.Errorf(rpc.CodeInternalError, "%v", err)
 	}
 	return struct{}{}, nil

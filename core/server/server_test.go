@@ -28,7 +28,27 @@ func startWith(t *testing.T, mod func(*Options)) (*Server, string) {
 	}
 	t.Cleanup(func() { os.RemoveAll(dir) })
 	sock := filepath.Join(dir, "serve.rpc")
-	opts := Options{SocketPath: sock, Shj: Shj{Version: "v1", Commit: "abc", Channel: "stable"}}
+	opts := Options{
+		SocketPath:    sock,
+		Shj:           Shj{Version: "v1", Commit: "abc", Channel: "stable"},
+		Logger:        nil,
+		IdleStop:      0,
+		IdleCheck:     0,
+		StartDir:      "",
+		Shell:         "",
+		ReadDefaults:  nil,
+		PaneReachAll:  nil,
+		StatePath:     "",
+		CwdInterval:   0,
+		TreeInterval:  0,
+		GitInterval:   0,
+		Now:           nil,
+		DBConnections: nil,
+		DBPasswords:   nil,
+		DBHistoryDir:  "",
+		ProxyCADir:    "",
+		ProxyRootCAs:  nil,
+	}
 	if mod != nil {
 		mod(&opts)
 	}
@@ -48,7 +68,7 @@ func dial(t *testing.T, sock string) *rpc.Conn {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cn := rpc.NewConn(c, rpc.JSON{}, nil)
+	cn := rpc.NewConn(c, rpc.JSON{MaxLine: 0}, nil)
 	t.Cleanup(func() { cn.Close() })
 	return cn
 }
@@ -158,7 +178,27 @@ func TestStateSurvivesDisconnect(t *testing.T) {
 
 func TestAlreadyRunning(t *testing.T) {
 	_, sock := start(t)
-	if _, err := Listen(Options{SocketPath: sock}); err != ErrRunning {
+	if _, err := Listen(Options{
+		SocketPath:    sock,
+		Shj:           Shj{Version: "", Commit: "", Channel: ""},
+		Logger:        nil,
+		IdleStop:      0,
+		IdleCheck:     0,
+		StartDir:      "",
+		Shell:         "",
+		ReadDefaults:  nil,
+		PaneReachAll:  nil,
+		StatePath:     "",
+		CwdInterval:   0,
+		TreeInterval:  0,
+		GitInterval:   0,
+		Now:           nil,
+		DBConnections: nil,
+		DBPasswords:   nil,
+		DBHistoryDir:  "",
+		ProxyCADir:    "",
+		ProxyRootCAs:  nil,
+	}); err != ErrRunning {
 		t.Errorf("got %v", err)
 	}
 }
@@ -172,7 +212,27 @@ func TestStaleSocketIsReplaced(t *testing.T) {
 	}
 	ln.(*net.UnixListener).SetUnlinkOnClose(false)
 	ln.Close() // ファイルだけ残る
-	srv, err := Listen(Options{SocketPath: sock})
+	srv, err := Listen(Options{
+		SocketPath:    sock,
+		Shj:           Shj{Version: "", Commit: "", Channel: ""},
+		Logger:        nil,
+		IdleStop:      0,
+		IdleCheck:     0,
+		StartDir:      "",
+		Shell:         "",
+		ReadDefaults:  nil,
+		PaneReachAll:  nil,
+		StatePath:     "",
+		CwdInterval:   0,
+		TreeInterval:  0,
+		GitInterval:   0,
+		Now:           nil,
+		DBConnections: nil,
+		DBPasswords:   nil,
+		DBHistoryDir:  "",
+		ProxyCADir:    "",
+		ProxyRootCAs:  nil,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -235,7 +295,7 @@ func TestSupersede(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	first := rpc.NewConn(raw, rpc.JSON{}, func(_ context.Context, m *rpc.Message) (any, error) {
+	first := rpc.NewConn(raw, rpc.JSON{MaxLine: 0}, func(_ context.Context, m *rpc.Message) (any, error) {
 		got <- m
 		return nil, nil
 	})

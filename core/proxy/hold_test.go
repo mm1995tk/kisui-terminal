@@ -45,12 +45,12 @@ func send(c *http.Client, req *http.Request) <-chan answer {
 	go func() {
 		resp, err := c.Do(req)
 		if err != nil {
-			ch <- answer{err: err}
+			ch <- answer{err: err, status: 0, body: ""}
 			return
 		}
 		b, _ := io.ReadAll(resp.Body)
 		resp.Body.Close()
-		ch <- answer{status: resp.StatusCode, body: string(b)}
+		ch <- answer{status: resp.StatusCode, body: string(b), err: nil}
 	}()
 	return ch
 }
@@ -62,7 +62,7 @@ func recv(t *testing.T, ch <-chan answer) answer {
 		return a
 	case <-time.After(5 * time.Second):
 		t.Fatal("the client got no answer")
-		return answer{}
+		return answer{status: 0, body: "", err: nil}
 	}
 }
 
@@ -96,7 +96,14 @@ func TestHoldAndForwardAnEditedRequest(t *testing.T) {
 
 	// 形の違う書き換えは断り、止めたままにする
 	var bad *InvalidRequestError
-	if err := p.Release(Release{ID: held.ID, Edit: &Resend{Method: "BAD METHOD", URL: up.URL}}); !errors.As(err, &bad) {
+	if err := p.Release(Release{ID: held.ID, Edit: &Resend{
+		Method:    "BAD METHOD",
+		URL:       up.URL,
+		From:      0,
+		Header:    nil,
+		ConnectTo: "",
+		Body:      nil,
+	}, Drop: false}); !errors.As(err, &bad) {
 		t.Fatalf("a bad edit: %v", err)
 	}
 	if len(waitHeld(t, store, 1)) != 1 {
@@ -105,11 +112,13 @@ func TestHoldAndForwardAnEditedRequest(t *testing.T) {
 
 	body := []byte(`{"a":2}`)
 	err := p.Release(Release{ID: held.ID, Edit: &Resend{
-		Method: "PUT",
-		URL:    up.URL + "/items/9?y=2",
-		Header: [][2]string{{"Content-Type", "application/json"}, {"X-Test", "edited"}, {"Content-Length", "999"}},
-		Body:   &body,
-	}})
+		Method:    "PUT",
+		URL:       up.URL + "/items/9?y=2",
+		Header:    [][2]string{{"Content-Type", "application/json"}, {"X-Test", "edited"}, {"Content-Length", "999"}},
+		Body:      &body,
+		From:      0,
+		ConnectTo: "",
+	}, Drop: false})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -130,7 +139,7 @@ func TestHoldAndForwardAnEditedRequest(t *testing.T) {
 	if d.ReqBody.Text == nil || *d.ReqBody.Text != `{"a":2}` || !hasHeader(d.ReqHeaders, "X-Test", "edited") {
 		t.Errorf("recorded request: %+v %v", d.ReqBody, d.ReqHeaders)
 	}
-	if err := p.Release(Release{ID: held.ID}); !errors.Is(err, ErrNotHeld) {
+	if err := p.Release(Release{ID: held.ID, Drop: false, Edit: nil}); !errors.Is(err, ErrNotHeld) {
 		t.Errorf("releasing twice: %v", err)
 	}
 }
@@ -147,7 +156,7 @@ func TestHoldForwardAsIsAndDrop(t *testing.T) {
 	req, _ := http.NewRequest("POST", up.URL+"/a", strings.NewReader("one"))
 	ch := send(c, req)
 	held := waitHeld(t, store, 1)[0]
-	if err := p.Release(Release{ID: held.ID}); err != nil {
+	if err := p.Release(Release{ID: held.ID, Drop: false, Edit: nil}); err != nil {
 		t.Fatal(err)
 	}
 	if a := recv(t, ch); a.err != nil || a.status != 200 || a.body != "seen POST /a" {
@@ -163,7 +172,7 @@ func TestHoldForwardAsIsAndDrop(t *testing.T) {
 	req, _ = http.NewRequest("GET", up.URL+"/b", nil)
 	ch = send(c, req)
 	held = waitHeld(t, store, 1)[0]
-	if err := p.Release(Release{ID: held.ID, Drop: true}); err != nil {
+	if err := p.Release(Release{ID: held.ID, Drop: true, Edit: nil}); err != nil {
 		t.Fatal(err)
 	}
 	if a := recv(t, ch); a.err != nil || a.status != http.StatusBadGateway || !strings.Contains(a.body, "dropped") {
@@ -234,7 +243,7 @@ func TestHeldRequestEndsWhenTheClientGivesUp(t *testing.T) {
 	if f.State != StateFailed || f.Error != errClientGone {
 		t.Errorf("the flow: %+v", f)
 	}
-	if err := p.Release(Release{ID: held.ID}); !errors.Is(err, ErrNotHeld) {
+	if err := p.Release(Release{ID: held.ID, Drop: false, Edit: nil}); !errors.Is(err, ErrNotHeld) {
 		t.Errorf("releasing a request whose client is gone: %v", err)
 	}
 	if n := g.snapshot().n; n != 0 {
@@ -259,7 +268,14 @@ func TestHoldDoesNotReadAStreamedBody(t *testing.T) {
 	if !d.ReqBodyUnread || d.ReqBody.Size != 0 {
 		t.Fatalf("detail of a held request with a streamed body: %+v", d)
 	}
-	err := p.Release(Release{ID: held.ID, Edit: &Resend{Method: "POST", URL: up.URL + "/up2", Header: [][2]string{{"X-Test", "1"}}}})
+	err := p.Release(Release{ID: held.ID, Edit: &Resend{
+		Method:    "POST",
+		URL:       up.URL + "/up2",
+		Header:    [][2]string{{"X-Test", "1"}},
+		From:      0,
+		ConnectTo: "",
+		Body:      nil,
+	}, Drop: false})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -300,7 +316,14 @@ func TestResendIsNotHeld(t *testing.T) {
 	req, _ := http.NewRequest("GET", up.URL+"/a", nil)
 	orig := recordOne(t, c, store, req)
 	p.SetHold(true)
-	if _, err := p.Resend(Resend{From: orig.ID, Method: "GET", URL: up.URL + "/again"}); err != nil {
+	if _, err := p.Resend(Resend{
+		From:      orig.ID,
+		Method:    "GET",
+		URL:       up.URL + "/again",
+		Header:    nil,
+		ConnectTo: "",
+		Body:      nil,
+	}); err != nil {
 		t.Fatal(err)
 	}
 	if list := waitDone(t, store, 2); list[1].State != StateDone || list[1].Path != "/again" {

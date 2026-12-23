@@ -7,8 +7,8 @@ import (
 	"os"
 	"strings"
 
-	"github.com/mm1995tk/kisui-terminal/core/i18n"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
+	"github.com/mm1995tk/kisui-terminal/dict"
 )
 
 // "kisui machine": the machines of the window, what the machine dialog of the
@@ -45,12 +45,12 @@ type terminalInfo struct {
 // of the machine dialog.
 func runMachineList(args []string) int {
 	if isHelp(args) {
-		fmt.Println(i18n.T("machine.list.usage"))
+		fmt.Println(dict.Current().MachineListUsage())
 		return 0
 	}
 	f, ok := parseFlags(args, nil, []string{"--json"})
 	if !ok || len(f.rest) != 0 {
-		fmt.Fprintln(os.Stderr, i18n.T("machine.list.usage"))
+		fmt.Fprintln(os.Stderr, dict.Current().MachineListUsage())
 		return 2
 	}
 	var out struct {
@@ -87,11 +87,11 @@ func writeMachineListJSON(w io.Writer, list []machineInfo) error {
 
 // writeMachineList writes the machines as a table for a person, one line each.
 func writeMachineList(w io.Writer, list []machineInfo) error {
-	rows := [][]string{strings.Split(i18n.T("machine.list.header"), "\t")}
+	rows := [][]string{dict.Current().MachineListHeader()}
 	for _, m := range list {
-		state := i18n.T("machine.list.down")
+		state := dict.Current().MachineListDown()
 		if m.Connected {
-			state = i18n.T("machine.list.up")
+			state = dict.Current().MachineListUp()
 		}
 		note := ""
 		if m.Fixed {
@@ -108,7 +108,7 @@ func writeMachineList(w io.Writer, list []machineInfo) error {
 // add dialog does. The window may ask the person (to install kisui there, or
 // a password of ssh), so it waits longer. It prints the name of the machine.
 func runMachineAdd(args []string) int {
-	usage := i18n.T("machine.add.usage")
+	usage := dict.Current().MachineAddUsage()
 	if isHelp(args) {
 		fmt.Println(usage)
 		return 0
@@ -125,7 +125,34 @@ func runMachineAdd(args []string) int {
 	var out struct {
 		Name string `json:"name"`
 	}
-	if code := windowRunWith("machine add", panecmd.Request{Command: "machine.add", Long: true}, rq, &out); code != 0 {
+	if code := windowRunWith("machine add", panecmd.Request{
+		Command:    "machine.add",
+		Long:       true,
+		Cmd:        "",
+		Pane:       "",
+		Token:      "",
+		Target:     "",
+		Dir:        "",
+		Argv:       nil,
+		Cwd:        "",
+		Env:        nil,
+		Title:      "",
+		Name:       "",
+		To:         "",
+		Text:       "",
+		Keys:       nil,
+		Lines:      0,
+		Workspace:  "",
+		New:        false,
+		Connection: "",
+		Variant:    "",
+		SQL:        "",
+		MaxRows:    0,
+		Machine:    "",
+		Args:       nil,
+		Probe:      false,
+		Program:    "",
+	}, rq, &out); code != 0 {
 		return code
 	}
 	fmt.Println(out.Name)
@@ -135,7 +162,7 @@ func runMachineAdd(args []string) int {
 // runMachineRename is "kisui machine rename <machine> <name>". An empty name
 // gives back the ssh destination as the name.
 func runMachineRename(args []string) int {
-	return runMachineTo(args, "rename", 2, func(rq map[string]any, rest []string) {
+	return runMachineTo(args, dict.Dict.MachineRenameUsage, "rename", 2, func(rq map[string]any, rest []string) {
 		rq["name"] = rest[1]
 	})
 }
@@ -143,25 +170,25 @@ func runMachineRename(args []string) int {
 // runMachineRemove is "kisui machine remove <machine>": take it out of
 // config.local.toml and disconnect it ("kisui serve" there keeps running).
 func runMachineRemove(args []string) int {
-	return runMachineTo(args, "remove", 1, nil)
+	return runMachineTo(args, dict.Dict.MachineRemoveUsage, "remove", 1, nil)
 }
 
 // runMachineDisconnect is "kisui machine disconnect <machine>".
 func runMachineDisconnect(args []string) int {
-	return runMachineTo(args, "disconnect", 1, nil)
+	return runMachineTo(args, dict.Dict.MachineDisconnectUsage, "disconnect", 1, nil)
 }
 
 // runMachineReconnect is "kisui machine reconnect <machine>": connect again,
 // or now when it is waiting to.
 func runMachineReconnect(args []string) int {
-	return runMachineTo(args, "reconnect", 1, nil)
+	return runMachineTo(args, dict.Dict.MachineReconnectUsage, "reconnect", 1, nil)
 }
 
 // runMachineTo runs a "kisui machine <cmd> <machine> ..." that takes words
 // plain words (the first is the machine) and no flag; fill puts the rest in
 // the request.
-func runMachineTo(args []string, cmd string, words int, fill func(rq map[string]any, rest []string)) int {
-	usage := i18n.T("machine." + cmd + ".usage")
+func runMachineTo(args []string, usageText dict.Sentence, cmd string, words int, fill func(rq map[string]any, rest []string)) int {
+	usage := usageText(dict.Current())
 	if isHelp(args) {
 		fmt.Println(usage)
 		return 0
@@ -183,7 +210,7 @@ func runMachineTo(args []string, cmd string, words int, fill func(rq map[string]
 // of the machine dialog (t). With no flag it prints them; a flag changes that
 // one and keeps the other. It prints them as they are then.
 func runMachineTerminal(args []string) int {
-	usage := i18n.T("machine.terminal.usage")
+	usage := dict.Current().MachineTerminalUsage()
 	if isHelp(args) {
 		fmt.Println(usage)
 		return 0

@@ -20,7 +20,7 @@ import (
 
 	"github.com/BurntSushi/toml"
 
-	"github.com/mm1995tk/kisui-terminal/core/i18n"
+	"github.com/mm1995tk/kisui-terminal/dict"
 )
 
 // Settings are kisui's settings.
@@ -39,8 +39,8 @@ type Settings struct {
 	// send, keys, read, close, list) reaches: PaneReachOwn (the pane itself and
 	// the panes opened from it) or PaneReachAll (every pane of this machine).
 	PaneReach string
-	// UILanguage is the language of kisui's own messages: "en" or "ja".
-	UILanguage string
+	// UILanguage is the language of kisui's own messages.
+	UILanguage dict.Lang
 }
 
 // Default is the settings of a config that says nothing.
@@ -51,7 +51,13 @@ const (
 )
 
 func Default() *Settings {
-	return &Settings{IdleStopDays: 7, UILanguage: i18n.Default, PaneReach: PaneReachOwn}
+	return &Settings{
+		IdleStopDays: 7,
+		UILanguage:   dict.Default,
+		PaneReach:    PaneReachOwn,
+		StartDir:     "",
+		Shell:        "",
+	}
 }
 
 // Problem is one mistake in a file.
@@ -59,8 +65,14 @@ type Problem struct {
 	File string // path of the file
 	Line int    // line in File; 0 when unknown
 	Key  string // the setting, such as "server.start_dir"; empty for the file as a whole
-	Code string // i18n key of the reason
-	Args []any  // its format arguments
+	// Reason says what is wrong. It is a sentence, not a text: the language is
+	// in the same files, so it is only known when they are all read.
+	Reason dict.Sentence
+}
+
+// with is a sentence that takes one argument, with the argument in it.
+func with[A any](sentence func(dict.Dict, A) string, a A) dict.Sentence {
+	return func(d dict.Dict) string { return sentence(d, a) }
 }
 
 // Text is "file:line: key: reason" (the line and the key are left out when
@@ -76,7 +88,7 @@ func (p Problem) Text() string {
 		sb.WriteString(p.Key)
 		sb.WriteString(": ")
 	}
-	fmt.Fprintf(&sb, i18n.T(p.Code), p.Args...)
+	sb.WriteString(p.Reason(dict.Current()))
 	return sb.String()
 }
 
@@ -157,14 +169,19 @@ func Load(suffix string) (*Settings, error) {
 // merge applies a decoded file and reports the mistakes in kisui's keys.
 func (s *Settings) merge(raw map[string]any, path string) []Problem {
 	var probs []Problem
-	bad := func(key, code string, args ...any) {
-		probs = append(probs, Problem{File: path, Key: key, Code: code, Args: args})
+	bad := func(key string, reason dict.Sentence) {
+		probs = append(probs, Problem{
+			File:   path,
+			Key:    key,
+			Reason: reason,
+			Line:   0,
+		})
 	}
 	if v, ok := raw["ui-language"]; ok {
-		if lang, ok := v.(string); !ok {
-			bad("ui-language", "config.err.string")
-		} else if !i18n.Valid(lang) {
-			bad("ui-language", "config.err.oneof", i18n.English+", "+i18n.Japanese)
+		if code, ok := v.(string); !ok {
+			bad("ui-language", dict.Dict.ConfigErrString)
+		} else if lang, ok := dict.ParseLang(code); !ok {
+			bad("ui-language", with(dict.Dict.ConfigErrOneOf, string(dict.En+", "+dict.Ja)))
 		} else {
 			s.UILanguage = lang
 		}
@@ -175,14 +192,14 @@ func (s *Settings) merge(raw map[string]any, path string) []Problem {
 	}
 	t, ok := srv.(map[string]any)
 	if !ok {
-		bad("server", "config.err.table")
+		bad("server", dict.Dict.ConfigErrTable)
 		return probs
 	}
 	if v, ok := t["idle_stop_days"]; ok {
 		if n, ok := integer(v); !ok {
-			bad("server.idle_stop_days", "config.err.int")
+			bad("server.idle_stop_days", dict.Dict.ConfigErrInt)
 		} else if n < 0 {
-			bad("server.idle_stop_days", "config.err.nonneg")
+			bad("server.idle_stop_days", dict.Dict.ConfigErrNonNegative)
 		} else {
 			s.IdleStopDays = int(n)
 		}
@@ -190,20 +207,20 @@ func (s *Settings) merge(raw map[string]any, path string) []Problem {
 	if v, ok := t["start_dir"]; ok {
 		str, ok := v.(string)
 		if !ok {
-			bad("server.start_dir", "config.err.string")
+			bad("server.start_dir", dict.Dict.ConfigErrString)
 		} else if dir, ok := ExpandHome(str); !ok {
-			bad("server.start_dir", "config.err.abspath")
+			bad("server.start_dir", dict.Dict.ConfigErrAbsPath)
 		} else if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
-			bad("server.start_dir", "config.err.notdir", dir)
+			bad("server.start_dir", with(dict.Dict.ConfigErrNotDir, dir))
 		} else {
 			s.StartDir = dir
 		}
 	}
 	if v, ok := t["shell"]; ok {
 		if str, ok := v.(string); !ok {
-			bad("server.shell", "config.err.string")
-		} else if sh, code := ShellPath(str); code == "config.err.abspath" {
-			bad("server.shell", code)
+			bad("server.shell", dict.Dict.ConfigErrString)
+		} else if sh, err := ShellPath(str); errors.Is(err, ErrShellNotAbs) {
+			bad("server.shell", dict.Dict.ConfigErrAbsPath)
 		} else {
 			// A file that is missing or cannot be run is not a mistake of
 			// the file: `kisui serve` must still start (it warns and runs
@@ -213,9 +230,9 @@ func (s *Settings) merge(raw map[string]any, path string) []Problem {
 	}
 	if v, ok := t["pane_reach"]; ok {
 		if str, ok := v.(string); !ok {
-			bad("server.pane_reach", "config.err.string")
+			bad("server.pane_reach", dict.Dict.ConfigErrString)
 		} else if str != PaneReachOwn && str != PaneReachAll {
-			bad("server.pane_reach", "config.err.oneof", PaneReachOwn+", "+PaneReachAll)
+			bad("server.pane_reach", with(dict.Dict.ConfigErrOneOf, PaneReachOwn+", "+PaneReachAll))
 		} else {
 			s.PaneReach = str
 		}
@@ -223,22 +240,27 @@ func (s *Settings) merge(raw map[string]any, path string) []Problem {
 	return probs
 }
 
+// Why ShellPath says that a shell cannot be used. The words are for a
+// developer: a message of the settings has its own sentence (dict).
+var (
+	ErrShellNotAbs  = errors.New("not an absolute path")
+	ErrShellNotExec = errors.New("not a file that can be run")
+)
+
 // ShellPath turns a shell of the settings ([server] shell, or the shell the
 // window passes for a machine) into the absolute path of the file to run: ~/x
 // is under the home directory of this machine. The value is the path alone;
-// it carries no arguments. code is the i18n key of the reason when it cannot
-// be used ("" when it can): "config.err.abspath" when it is not an absolute
-// path, or "notexec" (not an i18n key: no message of the settings uses it)
-// when it is not a file that can be run. path is what was looked at.
-func ShellPath(v string) (path, code string) {
+// it carries no arguments. err is ErrShellNotAbs or ErrShellNotExec when it
+// cannot be used. path is what was looked at.
+func ShellPath(v string) (path string, err error) {
 	p, ok := ExpandHome(v)
 	if !ok || p == "" {
-		return v, "config.err.abspath"
+		return v, ErrShellNotAbs
 	}
 	if fi, err := os.Stat(p); err != nil || !fi.Mode().IsRegular() || fi.Mode().Perm()&0o111 == 0 {
-		return p, "notexec"
+		return p, ErrShellNotExec
 	}
-	return p, ""
+	return p, nil
 }
 
 // integer is v as an integer: TOML decodes one as int64. A float64 with
@@ -283,14 +305,24 @@ func readTOML(path string) (raw map[string]any, probs []Problem, found bool) {
 		if errors.Is(err, fs.ErrNotExist) {
 			return nil, nil, false
 		}
-		return nil, []Problem{{File: path, Code: "config.err.read", Args: []any{err.Error()}}}, false
+		return nil, []Problem{{
+			File:   path,
+			Reason: with(dict.Dict.ConfigErrRead, err.Error()),
+			Line:   0,
+			Key:    "",
+		}}, false
 	}
 	if _, err := toml.Decode(string(data), &raw); err != nil {
-		p := Problem{File: path, Code: "config.err.syntax", Args: []any{err.Error()}}
+		p := Problem{
+			File:   path,
+			Reason: with(dict.Dict.ConfigErrSyntax, err.Error()),
+			Line:   0,
+			Key:    "",
+		}
 		if pe, ok := errors.AsType[toml.ParseError](err); ok {
 			p.Line = pe.Position.Line
 			if pe.Message != "" {
-				p.Args = []any{pe.Message}
+				p.Reason = with(dict.Dict.ConfigErrSyntax, pe.Message)
 			}
 		}
 		return nil, []Problem{p}, false

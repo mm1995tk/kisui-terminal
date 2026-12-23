@@ -9,8 +9,8 @@ import (
 	"unicode"
 
 	"github.com/charmbracelet/x/ansi"
-	"github.com/mm1995tk/kisui-terminal/core/i18n"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
+	"github.com/mm1995tk/kisui-terminal/dict"
 )
 
 // runPaneSplit is "kisui pane split --right|--down|--left|--up [--name <name>] [command ...]":
@@ -20,31 +20,58 @@ import (
 // machine has it). It returns the process exit code.
 func runPaneSplit(args []string) int {
 	if len(args) == 1 && (args[0] == "-h" || args[0] == "--help") {
-		fmt.Println(i18n.T("pane.split.usage"))
+		fmt.Println(dict.Current().PaneSplitUsage())
 		return 0
 	}
 	sp, ok := parseSplit(args)
 	if !ok {
-		fmt.Fprintln(os.Stderr, i18n.T("pane.split.usage"))
+		fmt.Fprintln(os.Stderr, dict.Current().PaneSplitUsage())
 		return 2
 	}
 	pane, err := panecmd.FromEnv()
 	if err != nil {
-		fmt.Fprintln(os.Stderr, i18n.T("pane.outside"))
+		fmt.Fprintln(os.Stderr, dict.Current().PaneOutside())
 		return 1
 	}
-	rq := panecmd.Request{Cmd: "split", Dir: sp.dir, Name: sp.name}
+	rq := panecmd.Request{
+		Cmd:        "split",
+		Dir:        sp.dir,
+		Name:       sp.name,
+		Pane:       "",
+		Token:      "",
+		Target:     "",
+		Argv:       nil,
+		Cwd:        "",
+		Env:        nil,
+		Title:      "",
+		To:         "",
+		Text:       "",
+		Keys:       nil,
+		Lines:      0,
+		Workspace:  "",
+		New:        false,
+		Connection: "",
+		Variant:    "",
+		SQL:        "",
+		MaxRows:    0,
+		Machine:    "",
+		Command:    "",
+		Args:       nil,
+		Long:       false,
+		Probe:      false,
+		Program:    "",
+	}
 	if rq.Cwd, err = os.Getwd(); err != nil {
 		rq.Cwd = ""
 	}
 	if len(sp.argv) > 0 {
 		if rq.Argv, rq.Env, err = resolveCommand(sp.argv); err != nil {
-			fmt.Fprintf(os.Stderr, i18n.T("pane.split.notfound")+"\n", sp.argv[0])
+			fmt.Fprintln(os.Stderr, dict.Current().PaneSplitNotFound(sp.argv[0]))
 			return 1
 		}
 	}
 	if _, err := pane.Do(rq); err != nil {
-		fmt.Fprintln(os.Stderr, paneError(err, "pane.split.failed"))
+		fmt.Fprintln(os.Stderr, paneError(err, dict.Dict.PaneSplitFailed))
 		return 1
 	}
 	return 0
@@ -69,13 +96,13 @@ func parseSplit(args []string) (split, bool) {
 		switch {
 		case a == "--right" || a == "--down" || a == "--left" || a == "--up":
 			if sp.dir != "" {
-				return split{}, false
+				return split{dir: "", name: "", argv: nil}, false
 			}
 			sp.dir = a[2:]
 			continue
 		case a == "--name" || strings.HasPrefix(a, "--name="):
 			if named {
-				return split{}, false
+				return split{dir: "", name: "", argv: nil}, false
 			}
 			named = true
 			if v, ok := strings.CutPrefix(a, "--name="); ok {
@@ -85,13 +112,13 @@ func parseSplit(args []string) (split, bool) {
 				sp.name = args[i]
 			}
 			if strings.TrimSpace(sp.name) == "" {
-				return split{}, false
+				return split{dir: "", name: "", argv: nil}, false
 			}
 			continue
 		case a == "--":
 			i++
 		case len(a) > 0 && a[0] == '-':
-			return split{}, false
+			return split{dir: "", name: "", argv: nil}, false
 		}
 		sp.argv = args[i:]
 		if len(sp.argv) == 0 {
@@ -107,20 +134,47 @@ func parseSplit(args []string) (split, bool) {
 // name that another pane of the machine has is refused.
 func runPaneTitle(args []string) int {
 	if len(args) == 1 && (args[0] == "-h" || args[0] == "--help") {
-		fmt.Println(i18n.T("pane.title.usage"))
+		fmt.Println(dict.Current().PaneTitleUsage())
 		return 0
 	}
 	if len(args) != 1 {
-		fmt.Fprintln(os.Stderr, i18n.T("pane.title.usage"))
+		fmt.Fprintln(os.Stderr, dict.Current().PaneTitleUsage())
 		return 2
 	}
 	pane, err := panecmd.FromEnv()
 	if err != nil {
-		fmt.Fprintln(os.Stderr, i18n.T("pane.outside"))
+		fmt.Fprintln(os.Stderr, dict.Current().PaneOutside())
 		return 1
 	}
-	if _, err := pane.Do(panecmd.Request{Cmd: "title", Title: args[0]}); err != nil {
-		fmt.Fprintln(os.Stderr, paneError(err, "pane.title.failed"))
+	if _, err := pane.Do(panecmd.Request{
+		Cmd:        "title",
+		Title:      args[0],
+		Pane:       "",
+		Token:      "",
+		Target:     "",
+		Dir:        "",
+		Argv:       nil,
+		Cwd:        "",
+		Env:        nil,
+		Name:       "",
+		To:         "",
+		Text:       "",
+		Keys:       nil,
+		Lines:      0,
+		Workspace:  "",
+		New:        false,
+		Connection: "",
+		Variant:    "",
+		SQL:        "",
+		MaxRows:    0,
+		Machine:    "",
+		Command:    "",
+		Args:       nil,
+		Long:       false,
+		Probe:      false,
+		Program:    "",
+	}); err != nil {
+		fmt.Fprintln(os.Stderr, paneError(err, dict.Dict.PaneTitleFailed))
 		return 1
 	}
 	return 0
@@ -133,22 +187,49 @@ func runPaneTitle(args []string) int {
 // [panecmd.PaneInfo...]}) for a program to read.
 func runPaneList(args []string) int {
 	if len(args) == 1 && (args[0] == "-h" || args[0] == "--help") {
-		fmt.Println(i18n.T("pane.list.usage"))
+		fmt.Println(dict.Current().PaneListUsage())
 		return 0
 	}
 	asJSON, machine, ok := parseList(args)
 	if !ok {
-		fmt.Fprintln(os.Stderr, i18n.T("pane.list.usage"))
+		fmt.Fprintln(os.Stderr, dict.Current().PaneListUsage())
 		return 2
 	}
 	pane, err := panecmd.FromEnv()
 	if err != nil {
-		fmt.Fprintln(os.Stderr, i18n.T("pane.outside"))
+		fmt.Fprintln(os.Stderr, dict.Current().PaneOutside())
 		return 1
 	}
-	r, err := pane.Do(panecmd.Request{Cmd: "list", Machine: machine})
+	r, err := pane.Do(panecmd.Request{
+		Cmd:        "list",
+		Machine:    machine,
+		Pane:       "",
+		Token:      "",
+		Target:     "",
+		Dir:        "",
+		Argv:       nil,
+		Cwd:        "",
+		Env:        nil,
+		Title:      "",
+		Name:       "",
+		To:         "",
+		Text:       "",
+		Keys:       nil,
+		Lines:      0,
+		Workspace:  "",
+		New:        false,
+		Connection: "",
+		Variant:    "",
+		SQL:        "",
+		MaxRows:    0,
+		Command:    "",
+		Args:       nil,
+		Long:       false,
+		Probe:      false,
+		Program:    "",
+	})
 	if err != nil {
-		fmt.Fprintln(os.Stderr, paneError(err, "pane.list.failed"))
+		fmt.Fprintln(os.Stderr, paneError(err, dict.Dict.PaneListFailed))
 		return 1
 	}
 	if asJSON {
@@ -157,7 +238,7 @@ func runPaneList(args []string) int {
 		err = writePaneList(os.Stdout, r.Panes)
 	}
 	if err != nil {
-		fmt.Fprintln(os.Stderr, paneError(err, "pane.list.failed"))
+		fmt.Fprintln(os.Stderr, paneError(err, dict.Dict.PaneListFailed))
 		return 1
 	}
 	return 0
@@ -220,7 +301,7 @@ func writePaneListJSON(w io.Writer, panes []panecmd.PaneInfo) error {
 // a "*" in front of the pane it runs in. Empty columns are "-".
 func writePaneList(w io.Writer, panes []panecmd.PaneInfo) error {
 	cell := tableCell
-	rows := [][]string{append([]string{" "}, strings.Split(i18n.T("pane.list.header"), "\t")...)}
+	rows := [][]string{append([]string{" "}, dict.Current().PaneListHeader()...)}
 	for _, p := range panes {
 		mark := " "
 		if p.Self {
@@ -228,7 +309,7 @@ func writePaneList(w io.Writer, panes []panecmd.PaneInfo) error {
 		}
 		var notes []string
 		if !p.Alive {
-			notes = append(notes, i18n.T("pane.list.ended"))
+			notes = append(notes, dict.Current().PaneListEnded())
 		}
 		rows = append(rows, []string{mark, cell(p.ID), cell(p.Name), cell(p.Workspace + " " + p.WorkspaceName), cell(p.Tab + " " + p.TabName), cell(p.Cwd), cell(p.Title), cell(strings.Join(notes, ","))})
 	}
@@ -289,29 +370,29 @@ func alignColumns(rows [][]string, gaps ...int) string {
 // of the machine that has the name or id, and press Enter. The focus does not
 // move.
 func runPaneSend(args []string) int {
-	return runPaneTo(args, "send", 2, 2, func(rq *panecmd.Request, rest []string) { rq.Text = rest[0] })
+	return runPaneTo(args, dict.Dict.PaneSendUsage, dict.Dict.PaneSendFailed, "send", 2, 2, func(rq *panecmd.Request, rest []string) { rq.Text = rest[0] })
 }
 
 // runPaneKeys is "kisui pane keys <name|id> <key>...": press the keys (such as
 // esc or ctrl+c) in the pane of the machine that has the name or id. The server
 // knows the keys: an unknown one is refused before any key is sent.
 func runPaneKeys(args []string) int {
-	return runPaneTo(args, "keys", 2, -1, func(rq *panecmd.Request, rest []string) { rq.Keys = rest })
+	return runPaneTo(args, dict.Dict.PaneKeysUsage, dict.Dict.PaneKeysFailed, "keys", 2, -1, func(rq *panecmd.Request, rest []string) { rq.Keys = rest })
 }
 
 // runPaneClose is "kisui pane close <name|id>": close the pane of the machine
 // that has the name or id. Any pane is closed; closing the last pane of a tab
 // closes the tab.
 func runPaneClose(args []string) int {
-	return runPaneTo(args, "close", 1, 1, func(*panecmd.Request, []string) {})
+	return runPaneTo(args, dict.Dict.PaneCloseUsage, dict.Dict.PaneCloseFailed, "close", 1, 1, func(*panecmd.Request, []string) {})
 }
 
 // runPaneTo runs a "kisui pane <cmd> [--machine <machine>] <name|id> ..." that
 // acts on another pane: after the --machine (the pane is on that machine), args
 // has least to most words (most < 0: no limit), the first is the pane, and fill
 // puts the rest in the request. It returns the process exit code.
-func runPaneTo(args []string, cmd string, least, most int, fill func(rq *panecmd.Request, rest []string)) int {
-	usage := i18n.T("pane." + cmd + ".usage")
+func runPaneTo(args []string, usageText dict.Sentence, failed func(dict.Dict, error) string, cmd string, least, most int, fill func(rq *panecmd.Request, rest []string)) int {
+	usage := usageText(dict.Current())
 	if len(args) == 1 && (args[0] == "-h" || args[0] == "--help") {
 		fmt.Println(usage)
 		return 0
@@ -331,13 +412,40 @@ func runPaneTo(args []string, cmd string, least, most int, fill func(rq *panecmd
 	}
 	pane, err := panecmd.FromEnv()
 	if err != nil {
-		fmt.Fprintln(os.Stderr, i18n.T("pane.outside"))
+		fmt.Fprintln(os.Stderr, dict.Current().PaneOutside())
 		return 1
 	}
-	rq := panecmd.Request{Cmd: cmd, To: args[0], Machine: machine}
+	rq := panecmd.Request{
+		Cmd:        cmd,
+		To:         args[0],
+		Machine:    machine,
+		Pane:       "",
+		Token:      "",
+		Target:     "",
+		Dir:        "",
+		Argv:       nil,
+		Cwd:        "",
+		Env:        nil,
+		Title:      "",
+		Name:       "",
+		Text:       "",
+		Keys:       nil,
+		Lines:      0,
+		Workspace:  "",
+		New:        false,
+		Connection: "",
+		Variant:    "",
+		SQL:        "",
+		MaxRows:    0,
+		Command:    "",
+		Args:       nil,
+		Long:       false,
+		Probe:      false,
+		Program:    "",
+	}
 	fill(&rq, args[1:])
 	if _, err := pane.Do(rq); err != nil {
-		fmt.Fprintln(os.Stderr, paneError(err, "pane."+cmd+".failed"))
+		fmt.Fprintln(os.Stderr, paneError(err, failed))
 		return 1
 	}
 	return 0

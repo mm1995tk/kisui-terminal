@@ -106,7 +106,20 @@ type wsManager struct {
 
 func newWSManager(s *Server) *wsManager {
 	home, _ := os.UserHomeDir()
-	return &wsManager{srv: s, home: normalizePath(home), reg: map[string]*wsState{}, list: map[string]*wsInfo{}}
+	return &wsManager{
+		srv:         s,
+		home:        normalizePath(home),
+		reg:         map[string]*wsState{},
+		list:        map[string]*wsInfo{},
+		recomputeMu: sync.Mutex{},
+		linkMu:      sync.Mutex{},
+		mu:          sync.Mutex{},
+		next:        0,
+		nextExtra:   0,
+		focus:       "",
+		restoring:   false,
+		saved:       nil,
+	}
 }
 
 // startDir は新しいワークスペースの最初のターミナルが始まるフォルダ（[server] start_dir、無ければ ~）。
@@ -259,7 +272,19 @@ type tabCommand struct {
 func (w *wsManager) createLocked(wsID, dir, label string, cmd tabCommand) (id, termID string, err error) {
 	w.mu.Lock()
 	w.next++
-	st := &wsState{id: wsID, seq: w.next, label: label, shell: cmd.shell}
+	st := &wsState{
+		id:        wsID,
+		seq:       w.next,
+		label:     label,
+		shell:     cmd.shell,
+		gws:       gwsRef{ID: "", Name: ""},
+		focus:     "",
+		focusTerm: "",
+		shjs:      nil,
+		linked:    nil,
+		extras:    nil,
+		layout:    nil,
+	}
 	w.mu.Unlock()
 	t, err := w.srv.terms.start(termStart{cols: 80, rows: 24, dir: dir, shell: w.usableShell(cmd.shell), env: cmd.env, wsID: st.id, keepOnExit: len(cmd.argv) > 0 && !cmd.closeOnExit, argv: cmd.argv, name: cmd.name, ancestors: cmd.ancestors})
 	if err != nil {
@@ -417,8 +442,26 @@ func (w *wsManager) recomputeLocked() {
 func buildWorkspaces(states []*wsState, terms []*terminal, home string) map[string]*wsInfo {
 	next := map[string]*wsInfo{}
 	for _, st := range states {
-		x := &wsInfo{ID: st.id, Terms: []string{}, Extras: []extraPane{}, seq: st.seq, Label: st.label,
-			cwds: map[string]string{}}
+		x := &wsInfo{
+			ID:       st.id,
+			Terms:    []string{},
+			Extras:   []extraPane{},
+			seq:      st.seq,
+			Label:    st.label,
+			cwds:     map[string]string{},
+			Folder:   nil,
+			Kind:     nil,
+			Name:     nil,
+			Display:  "",
+			Branch:   "",
+			Sha:      "",
+			Focused:  "",
+			Shj:      nil,
+			focusShj: nil,
+			Titles:   nil,
+			Layout:   nil,
+			root:     "",
+		}
 		x.Extras = append(x.Extras, st.allExtras()...)
 		// 欄の中から開いたものと shj が開かせたものを、開いた順（id の番号の順）に並べる
 		slices.SortStableFunc(x.Extras, func(a, b extraPane) int { return extraIDNum(a.ID) - extraIDNum(b.ID) })

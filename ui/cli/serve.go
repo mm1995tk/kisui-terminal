@@ -14,8 +14,8 @@ import (
 	"github.com/mm1995tk/kisui-terminal/core/buildinfo"
 	"github.com/mm1995tk/kisui-terminal/core/config"
 	"github.com/mm1995tk/kisui-terminal/core/ctl"
-	"github.com/mm1995tk/kisui-terminal/core/i18n"
 	"github.com/mm1995tk/kisui-terminal/core/server"
+	"github.com/mm1995tk/kisui-terminal/dict"
 )
 
 // runServe is "kisui serve": the headless server that GUI clients talk to over
@@ -29,7 +29,7 @@ func runServe(args []string) int {
 	case len(args) == 1 && args[0] == "--handover":
 		handover = os.NewFile(3, "handover")
 	case len(args) != 0:
-		fmt.Fprintln(os.Stderr, i18n.T("serve.usage"))
+		fmt.Fprintln(os.Stderr, dict.Current().ServeUsage())
 		return 2
 	}
 	// refuse tells the old serve why this one cannot take over; it keeps serving.
@@ -63,7 +63,7 @@ func runServe(args []string) int {
 	cfg, err := config.Load(buildinfo.Suffix())
 	// The language is the process's, set from the settings. It is set before
 	// the mistakes are reported so that they are in the user's language.
-	i18n.SetLang(cfg.UILanguage)
+	dict.SetLang(cfg.UILanguage)
 	if err != nil {
 		// serve does not start with its settings written wrongly. attach
 		// passes this on to the GUI. The keys of shj are not checked here:
@@ -107,6 +107,14 @@ func runServe(args []string) int {
 			c, err := config.Load(buildinfo.Suffix())
 			return err == nil && c.PaneReach == config.PaneReachAll
 		},
+		IdleCheck:     0,
+		CwdInterval:   0,
+		TreeInterval:  0,
+		GitInterval:   0,
+		Now:           nil,
+		DBConnections: nil,
+		DBPasswords:   nil,
+		ProxyRootCAs:  nil,
 	}
 	var srv *server.Server
 	if handover != nil {
@@ -117,7 +125,7 @@ func runServe(args []string) int {
 	if err != nil {
 		logger.Error("start", "err", err)
 		if errors.Is(err, server.ErrRunning) {
-			fmt.Fprintf(os.Stderr, i18n.T("serve.running")+"\n", sock)
+			fmt.Fprintln(os.Stderr, dict.Current().ServeRunning(sock))
 		} else {
 			fmt.Fprintln(os.Stderr, err)
 		}

@@ -2,6 +2,7 @@ name: 検査
 
 # flake の checks（nix flake check）を回す。手元の nix flake check と同じもの:
 #   formatting     … nix fmt で差分が出ない
+#   lint           … golangci-lint run（.golangci.yml）
 #   go-test        … kisui の go test ./...（Linux だけ）
 #   kisui-terminal … nix build .#kisui-terminal（殻の cargo test も回る。同梱する shj は flake の入力 shijimi-editor のもの）
 #   web-test       … Web 画面の npm test

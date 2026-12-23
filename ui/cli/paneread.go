@@ -6,8 +6,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/mm1995tk/kisui-terminal/core/i18n"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
+	"github.com/mm1995tk/kisui-terminal/dict"
 )
 
 // runPaneRead is "kisui pane read <name|id> [--lines <n>] [--machine <machine>]":
@@ -17,26 +17,53 @@ import (
 // returns the process exit code.
 func runPaneRead(args []string) int {
 	if len(args) == 1 && (args[0] == "-h" || args[0] == "--help") {
-		fmt.Println(i18n.T("pane.read.usage"))
+		fmt.Println(dict.Current().PaneReadUsage())
 		return 0
 	}
 	rd, ok := parseRead(args)
 	if !ok {
-		fmt.Fprintln(os.Stderr, i18n.T("pane.read.usage"))
+		fmt.Fprintln(os.Stderr, dict.Current().PaneReadUsage())
 		return 2
 	}
 	pane, err := panecmd.FromEnv()
 	if err != nil {
-		fmt.Fprintln(os.Stderr, i18n.T("pane.outside"))
+		fmt.Fprintln(os.Stderr, dict.Current().PaneOutside())
 		return 1
 	}
-	r, err := pane.Do(panecmd.Request{Cmd: "read", To: rd.target, Lines: rd.lines, Machine: rd.machine})
+	r, err := pane.Do(panecmd.Request{
+		Cmd:        "read",
+		To:         rd.target,
+		Lines:      rd.lines,
+		Machine:    rd.machine,
+		Pane:       "",
+		Token:      "",
+		Target:     "",
+		Dir:        "",
+		Argv:       nil,
+		Cwd:        "",
+		Env:        nil,
+		Title:      "",
+		Name:       "",
+		Text:       "",
+		Keys:       nil,
+		Workspace:  "",
+		New:        false,
+		Connection: "",
+		Variant:    "",
+		SQL:        "",
+		MaxRows:    0,
+		Command:    "",
+		Args:       nil,
+		Long:       false,
+		Probe:      false,
+		Program:    "",
+	})
 	if err != nil {
-		fmt.Fprintln(os.Stderr, paneError(err, "pane.read.failed"))
+		fmt.Fprintln(os.Stderr, paneError(err, dict.Dict.PaneReadFailed))
 		return 1
 	}
 	if _, err := os.Stdout.WriteString(r.Text); err != nil {
-		fmt.Fprintln(os.Stderr, paneError(err, "pane.read.failed"))
+		fmt.Fprintln(os.Stderr, paneError(err, dict.Dict.PaneReadFailed))
 		return 1
 	}
 	return 0
@@ -61,40 +88,40 @@ func parseRead(args []string) (read, bool) {
 		switch {
 		case !hasTarget && a == "--":
 			if i+2 != len(args) {
-				return read{}, false
+				return read{target: "", machine: "", lines: 0}, false
 			}
 			rd.target, hasTarget = args[i+1], true
 			i++
 		case a == "--lines" || strings.HasPrefix(a, "--lines="):
 			if hasLines {
-				return read{}, false
+				return read{target: "", machine: "", lines: 0}, false
 			}
 			hasLines = true
 			v, eq := strings.CutPrefix(a, "--lines=")
 			if !eq {
 				if i+1 >= len(args) {
-					return read{}, false
+					return read{target: "", machine: "", lines: 0}, false
 				}
 				i++
 				v = args[i]
 			}
 			n, err := strconv.Atoi(v)
 			if err != nil || n < 0 {
-				return read{}, false
+				return read{target: "", machine: "", lines: 0}, false
 			}
 			rd.lines = n
 		case isMachineFlag(a):
 			if rd.machine != "" {
-				return read{}, false
+				return read{target: "", machine: "", lines: 0}, false
 			}
 			m, n := machineFlag(args[i:])
 			if n == 0 {
-				return read{}, false
+				return read{target: "", machine: "", lines: 0}, false
 			}
 			rd.machine = m
 			i += n - 1
 		case len(a) > 0 && a[0] == '-', hasTarget:
-			return read{}, false
+			return read{target: "", machine: "", lines: 0}, false
 		default:
 			rd.target, hasTarget = a, true
 		}

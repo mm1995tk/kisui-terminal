@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+
+	"github.com/mm1995tk/kisui-terminal/dict"
 )
 
 func TestWriteBookmarkList(t *testing.T) {
@@ -39,8 +41,8 @@ func TestBrowserUsage(t *testing.T) {
 		{runBrowserURL, []string{"tab"}},
 		{runBrowserURL, []string{"", "https://a.example"}},
 		{runBrowserRename, []string{"tab"}},
-		{runBrowserSimple("back"), []string{}},
-		{runBrowserSimple("close"), []string{"a", "b"}},
+		{runBrowserSimple(dict.Dict.BrowserBackUsage, "back"), []string{}},
+		{runBrowserSimple(dict.Dict.BrowserCloseUsage, "close"), []string{"a", "b"}},
 		{runBrowserCopyURL, []string{}},
 		{runBrowserFind, []string{"tab"}},
 		{runBrowserBookmarkAdd, []string{}},

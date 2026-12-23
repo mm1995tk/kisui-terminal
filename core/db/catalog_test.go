@@ -164,12 +164,22 @@ func TestCatalogReadOnly(t *testing.T) {
 // catalogOf keeps the groups apart even when their rows are not together.
 func TestCatalogOf(t *testing.T) {
 	p := func(s string) *string { return &s }
-	res := &Result{Rows: [][]*string{
-		{p("a"), p("t"), p("r"), p("x"), p("integer")},
-		{p("b"), nil, nil, nil, nil},
-		{p("a"), p("v"), p("v"), nil, nil},
-		{p("a"), p("t"), p("r"), p("y"), p("text")},
-	}, Truncated: true}
+	res := &Result{
+		Rows: [][]*string{
+			{p("a"), p("t"), p("r"), p("x"), p("integer")},
+			{p("b"), nil, nil, nil, nil},
+			{p("a"), p("v"), p("v"), nil, nil},
+			{p("a"), p("t"), p("r"), p("y"), p("text")},
+		},
+		Truncated:      true,
+		Columns:        nil,
+		RowCount:       0,
+		Wrappable:      false,
+		Offset:         0,
+		TruncatedCells: false,
+		RowsAffected:   nil,
+		ElapsedMs:      0,
+	}
 	cat := catalogOf(res, func(k string) TableKind {
 		if k == "v" {
 			return TableKindView
@@ -182,7 +192,7 @@ func TestCatalogOf(t *testing.T) {
 			{Name: "v", Kind: TableKindView, Columns: []CatalogColumn{}},
 		}},
 		{Name: "b", Tables: []CatalogTable{}},
-	}}
+	}, DefaultSchema: nil}
 	if !reflect.DeepEqual(cat, want) {
 		t.Errorf("got  %+v\nwant %+v", cat, want)
 	}
