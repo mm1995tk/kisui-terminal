@@ -2,7 +2,9 @@ package core
 
 import (
 	"slices"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
 )
@@ -92,5 +94,33 @@ func BenchmarkCursorBlock(b *testing.B) {
 	tb := paneTab(src + "}")
 	for b.Loop() {
 		cursorBlock(tb.Buf, nil, buffer.Pos{Row: 20000, Col: 4})
+	}
+}
+
+// Pairs that nest deeply on one line take time in proportion to the line, not
+// to the depth times the line.
+func TestCursorBlockDeepOnOneLine(t *testing.T) {
+	const depth = 32000
+	line := strings.Repeat("[", depth) + strings.Repeat("]", depth)
+	at := buffer.Pos{Row: 1, Col: 4 + depth}
+	for _, c := range []struct {
+		name string
+		src  string
+		want guideBlock // the zero block: none
+	}{
+		{name: "alone", src: "\n    " + line + "\n", want: guideBlock{open: 0, close: 0, col: 0}},
+		{name: "in a block", src: "f {\n    " + line + "\n}", want: guideBlock{open: 0, close: 2, col: 0}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			tb := paneTab(c.src)
+			start := time.Now()
+			got := cursorBlock(tb.Buf, nil, at)
+			if d := time.Since(start); d > 50*time.Millisecond {
+				t.Errorf("took %v", d)
+			}
+			if got == nil && c.want != (guideBlock{open: 0, close: 0, col: 0}) || got != nil && *got != c.want {
+				t.Errorf("block = %+v, want %+v", got, c.want)
+			}
+		})
 	}
 }

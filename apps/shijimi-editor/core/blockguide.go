@@ -1,6 +1,7 @@
 package core
 
 import (
+	"math"
 	"slices"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
@@ -31,6 +32,11 @@ func (g *guideBlock) brighten(ln *PaneLine) {
 // colors (the highlighter's, may be nil) shows as part of a string or a
 // comment do not count. The three kinds share one depth: in code that parses
 // they nest, so the pair found is the same as with a depth for each.
+//
+// The pairs around at are taken from the inside out, one bracket from each
+// side at a time, and each scan goes on from where it stopped the time
+// before: every character is read at most once, however deeply the pairs on
+// one line nest.
 func cursorBlock(b *buffer.Buffer, colors [][]string, at buffer.Pos) *guideBlock {
 	if at.Row < 0 || at.Row >= len(b.Lines) {
 		return nil
@@ -40,12 +46,14 @@ func cursorBlock(b *buffer.Buffer, colors [][]string, at buffer.Pos) *guideBlock
 	if s.at(at) > 0 {
 		from.Col++ // the pair the cursor is on
 	}
+	opens := backScan{s: s, row: from.Row, col: from.Col}
+	closes := forwardScan{s: s, row: from.Row, col: from.Col}
 	for {
-		open, ok := s.openBefore(from)
+		open, ok := opens.next()
 		if !ok {
 			return nil
 		}
-		end, ok := s.closeAfter(open)
+		end, ok := closes.next()
 		if !ok {
 			return nil
 		}
@@ -54,7 +62,6 @@ func cursorBlock(b *buffer.Buffer, colors [][]string, at buffer.Pos) *guideBlock
 			block := guideBlock{open: open.Row, close: end.Row, col: col}
 			return &block
 		}
-		from = open
 	}
 }
 
@@ -99,44 +106,66 @@ func (s bracketScan) at(p buffer.Pos) int {
 	return kind
 }
 
-// openBefore is the nearest opening bracket before p that is not closed
-// before p.
-func (s bracketScan) openBefore(p buffer.Pos) (buffer.Pos, bool) {
+// backScan walks back from a position, giving the opening brackets that are
+// not closed before it, the innermost first.
+type backScan struct {
+	s        bracketScan
+	row, col int // the next character read is the one before col on row
+}
+
+// next is the next opening bracket that is not closed before the position the
+// scan started from.
+func (w *backScan) next() (buffer.Pos, bool) {
 	depth := 0
-	for row := p.Row; row >= 0; row-- {
-		line := s.b.Lines[row]
-		if row == p.Row {
-			line = line[:min(len(line), p.Col)]
-		}
-		for col, r := range slices.Backward(line) {
-			if kindOf(r) == 0 { // most characters: every frame scans the lines
+	for w.row >= 0 {
+		line := w.s.b.Lines[w.row]
+		w.col = min(w.col, len(line))
+		for w.col > 0 {
+			w.col--
+			if kindOf(line[w.col]) == 0 { // most characters: every frame scans the lines
 				continue
 			}
-			q := buffer.Pos{Row: row, Col: col}
-			depth -= s.at(q)
+			q := buffer.Pos{Row: w.row, Col: w.col}
+			depth -= w.s.at(q)
 			if depth < 0 {
 				return q, true
 			}
 		}
+		w.row--
+		w.col = math.MaxInt
 	}
 	return buffer.Pos{Row: 0, Col: 0}, false
 }
 
-// closeAfter is the bracket that closes the one at open.
-func (s bracketScan) closeAfter(open buffer.Pos) (buffer.Pos, bool) {
+// forwardScan walks on from a position, giving the closing brackets of the
+// pairs around it, the innermost first.
+type forwardScan struct {
+	s        bracketScan
+	row, col int // the next character read is the one at col on row
+}
+
+// next is the closing bracket of the next pair around the position the scan
+// started from: the first one after the last it gave that closes a bracket
+// opened before the position.
+func (w *forwardScan) next() (buffer.Pos, bool) {
 	depth := 0
-	for row := open.Row; row < len(s.b.Lines); row++ {
-		for col, r := range s.b.Lines[row] {
-			if kindOf(r) == 0 || row == open.Row && col < open.Col {
+	for w.row < len(w.s.b.Lines) {
+		line := w.s.b.Lines[w.row]
+		for w.col < len(line) {
+			col := w.col
+			w.col++
+			if kindOf(line[col]) == 0 {
 				continue
 			}
-			q := buffer.Pos{Row: row, Col: col}
-			k := s.at(q)
-			depth += k
+			q := buffer.Pos{Row: w.row, Col: col}
+			k := w.s.at(q)
 			if k < 0 && depth == 0 {
 				return q, true
 			}
+			depth += k
 		}
+		w.row++
+		w.col = 0
 	}
 	return buffer.Pos{Row: 0, Col: 0}, false
 }
