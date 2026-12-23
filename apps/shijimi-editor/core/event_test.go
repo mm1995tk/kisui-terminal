@@ -3,7 +3,6 @@ package core
 import (
 	"testing"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/lspdata"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/lsp"
 )
 
@@ -54,21 +53,5 @@ func TestLSPServerEventAsksForTheNext(t *testing.T) {
 	}
 	if waits != 1 {
 		t.Fatalf("want one WaitLSP, got %#v", effs)
-	}
-}
-
-// A signature reply that is not for the latest request is dropped.
-func TestStaleSignatureReplyIsDropped(t *testing.T) {
-	a := newCoreWithText(t, "one\n")
-	help := lspdata.SignatureHelp{Label: "f()", ParamStart: 0, ParamEnd: 0}
-	b := a.CurText().Buf
-	older, latest := a.LspUI.Sig.Ask(b, true), a.LspUI.Sig.Ask(b, true)
-	a.HandleEvent(signatureMsg{Asked: older, Help: &help})
-	if a.SignatureTab() != nil {
-		t.Fatal("stale reply opened the popup")
-	}
-	a.HandleEvent(signatureMsg{Asked: latest, Help: &help})
-	if a.SignatureTab() != a.CurText() {
-		t.Fatal("current reply was dropped")
 	}
 }

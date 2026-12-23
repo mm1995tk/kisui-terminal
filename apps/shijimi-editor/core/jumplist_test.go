@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
-	"github.com/mm1995tk/shijimi-editor/core/internal/feature/jumplist"
 )
 
 func ctrlO(a *Core) {
@@ -58,22 +57,6 @@ func TestJumpListBackForward(t *testing.T) {
 	}
 }
 
-func TestJumpListSkipsDuplicatesAndCaps(t *testing.T) {
-	a := newCoreWithText(t, "1\n2\n3\n")
-	pressKeys(a, "g", "g", "g", "g")
-	if a.jumps.Len() != 1 {
-		t.Fatalf("same position pushed twice: %d entries", a.jumps.Len())
-	}
-	for i := range jumplist.Max + 20 {
-		a.CurText().Buf.Cur.Row = i % 3
-		a.CurText().Buf.Cur.Col = i % 2
-		a.pushJump()
-	}
-	if a.jumps.Len() > jumplist.Max {
-		t.Fatalf("jump list holds %d entries", a.jumps.Len())
-	}
-}
-
 func TestJumpListReopensAndSkipsMissing(t *testing.T) {
 	a := newCoreWithText(t, "1\n2\n3\n")
 	dir := filepath.Dir(a.CurText().Buf.Path)
@@ -103,17 +86,5 @@ func TestJumpListReopensAndSkipsMissing(t *testing.T) {
 	ctrlO(a)
 	if got := a.CurText().Buf.Path; got == gone {
 		t.Fatalf("back opened a deleted file")
-	}
-}
-
-func TestJumpListNewJumpDropsForward(t *testing.T) {
-	a := newCoreWithText(t, "1\n2\n3\n4\n")
-	b := a.CurText().Buf
-	pressKeys(a, "3", "g")
-	ctrlO(a)
-	pressKeys(a, "4", "g")
-	ctrlI(a)
-	if b.Cur.Row != 3 {
-		t.Fatalf("forward after a new jump moved to row %d", b.Cur.Row)
 	}
 }

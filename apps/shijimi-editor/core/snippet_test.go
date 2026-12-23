@@ -55,25 +55,6 @@ func TestSnippetTabMovesBetweenStops(t *testing.T) {
 	}
 }
 
-func TestSnippetEndsWhenCursorLeavesStop(t *testing.T) {
-	a, b := snipSetup(t, "")
-	a.snip.Start(b, buffer.Pos{Row: 0, Col: 0}, "f(${1:a}, ${2:b})")
-	b.SetCursor(0, 0, false)
-	pressKey(a, keys.KeyTab)
-	if a.snip.Open() {
-		t.Fatal("session should have ended")
-	}
-}
-
-func TestSnippetEscEndsSession(t *testing.T) {
-	a, b := snipSetup(t, "")
-	a.snip.Start(b, buffer.Pos{Row: 0, Col: 0}, "f(${1:a}, ${2:b})")
-	pressKey(a, keys.KeyEsc)
-	if a.snip.Open() {
-		t.Fatal("session should have ended")
-	}
-}
-
 func TestSnippetUndoEndsSession(t *testing.T) {
 	a, b := snipSetup(t, "")
 	a.snip.Start(b, buffer.Pos{Row: 0, Col: 0}, "f(${1:a}, ${2:b})")

@@ -238,6 +238,10 @@ func TestOpenFound(t *testing.T) {
 	if _, ok := last(t, outs, 2).(Read); !ok {
 		t.Errorf("offline: %#v", outs)
 	}
+	outs = g.TakePR(lookup(false).Found(nil, errors.New("not found")))
+	if n, ok := last(t, outs, 1).(Notice); !ok || !n.Bad {
+		t.Errorf("not found: %#v", outs)
+	}
 	stale := lookup(false).Found(pr, nil)
 	g.Close()
 	if outs := g.TakePR(stale); outs != nil {

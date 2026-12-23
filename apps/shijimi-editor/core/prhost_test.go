@@ -60,48 +60,6 @@ func TestForgejoLimitsInTheEditor(t *testing.T) {
 	}
 }
 
-// With a merge request shown, the words that name GitHub are not used.
-func TestGitLabWords(t *testing.T) {
-	a, _ := gitDiffApp(t)
-	a.Gd.On, a.Gd.Base = true, BasePR
-	for host, want := range map[string]string{prdata.GitLab: "rv.viewedon.local", "": "rv.viewedon"} {
-		info := prdata.Info{
-			ID:          "42",
-			Number:      7,
-			Host:        host,
-			Title:       "",
-			URL:         "",
-			HeadRefOid:  "",
-			HeadRefName: "",
-			BaseRefName: "",
-			State:       "",
-			IsDraft:     false,
-			Author: struct {
-				Login string "json:\"login\""
-			}{Login: ""},
-		}
-		a.Gd.Pr = &info
-		a.HandleEvent(viewedMsg{
-			Num:    7,
-			Path:   "a.txt",
-			Viewed: true,
-			Err:    nil,
-		})
-		if got := a.Status.Msg.Key; got != want {
-			t.Errorf("viewed on host %q says %s, want %s", host, got, want)
-		}
-		a.HandleEvent(viewedMsg{
-			Num:    7,
-			Path:   "a.txt",
-			Viewed: false,
-			Err:    nil,
-		})
-		if got := a.Status.Msg.Key; got != "rv.viewedoff" {
-			t.Errorf("not viewed on host %q says %s", host, got)
-		}
-	}
-}
-
 // fakeGH puts a gh in PATH that writes its arguments to a file (one per line,
 // "--" after each run) and prints out. It returns the folder to run in and a
 // function that reads what was written.

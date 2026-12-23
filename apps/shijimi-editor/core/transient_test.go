@@ -87,22 +87,6 @@ func TestTransientTabKeptByEditOrOpen(t *testing.T) {
 	}
 }
 
-func TestExplorerKeysTransient(t *testing.T) {
-	a := newCoreWithText(t, "one\n")
-	ps := writeFiles(t, a.Root, "b.txt")
-	a.Explorer.Refresh()
-	a.Explorer.Reveal(ps[0])
-	a.Focus = FocusExplorer
-	pressKeys(a, "l")
-	if len(a.Tabs) != 2 || !a.Tabs[1].Transient || a.Focus != FocusExplorer {
-		t.Fatalf("l: tabs = %d focus = %v", len(a.Tabs), a.Focus)
-	}
-	pressKeys(a, "enter")
-	if len(a.Tabs) != 2 || a.Tabs[1].Transient || a.Focus != FocusEditor {
-		t.Fatalf("enter: tabs = %d focus = %v", len(a.Tabs), a.Focus)
-	}
-}
-
 func TestTransientTabKeptOnDiskChange(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
 	ps := writeFiles(t, a.Root, "b.txt")

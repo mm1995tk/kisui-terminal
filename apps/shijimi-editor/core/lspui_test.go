@@ -76,7 +76,7 @@ func TestPopupsFollowTheKeys(t *testing.T) {
 	if a.SignatureTab() != a.CurText() {
 		t.Fatal("no signature")
 	}
-	if pressKeys(a, ")"); a.LspUI.Sig.Open() {
+	if pressKeys(a, ")"); a.SignatureTab() != nil {
 		t.Error("the signature stays after the call was closed")
 	}
 }

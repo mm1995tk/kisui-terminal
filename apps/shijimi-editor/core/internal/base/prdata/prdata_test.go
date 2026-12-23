@@ -43,13 +43,13 @@ func TestSyncText(t *testing.T) {
 	}{
 		{s: Sync{Known: true, Ahead: 0, Behind: 0, NotFetched: false}, want: ""},
 		{s: Sync{Known: false, Ahead: 0, Behind: 0, NotFetched: false}, want: ""},
-		{s: Sync{Known: true, Ahead: 1, Behind: 0, NotFetched: false}, want: "gh.unpushed"},
-		{s: Sync{Known: true, Ahead: 0, Behind: 1, NotFetched: false}, want: "gh.prupdated"},
-		{s: Sync{Known: true, Ahead: 1, Behind: 1, NotFetched: false}, want: "gh.diverged"},
-		{s: Sync{Known: true, Ahead: 1, Behind: 1, NotFetched: true}, want: "gh.notfetched.stale"},
-		{s: Sync{Known: false, Ahead: 0, Behind: 0, NotFetched: true}, want: "gh.notfetched.nohead"},
+		{s: Sync{Known: true, Ahead: 3, Behind: 0, NotFetched: false}, want: "gh.unpushed(3)"},
+		{s: Sync{Known: true, Ahead: 0, Behind: 1, NotFetched: false}, want: "gh.prupdated()"},
+		{s: Sync{Known: true, Ahead: 1, Behind: 1, NotFetched: false}, want: "gh.diverged()"},
+		{s: Sync{Known: true, Ahead: 1, Behind: 1, NotFetched: true}, want: "gh.notfetched.stale()"},
+		{s: Sync{Known: false, Ahead: 0, Behind: 0, NotFetched: true}, want: "gh.notfetched.nohead()"},
 	} {
-		if got := c.s.Text().Key; got != c.want {
+		if got := c.s.Text().String(); got != c.want {
 			t.Errorf("%+v: %q, want %q", c.s, got, c.want)
 		}
 	}

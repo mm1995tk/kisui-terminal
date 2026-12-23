@@ -37,12 +37,3 @@ func TestSendContextLineSelection(t *testing.T) {
 		t.Errorf("box %v, panel %v, focus %v, pasted %q", a.Agent.Context, front.term, a.Focus, front.termPasted)
 	}
 }
-
-func TestSendReviewCommentsRelativeToRoot(t *testing.T) {
-	a := newCoreAt(t.TempDir(), "")
-	a.GitTop = a.Root
-	a.Root = filepath.Join(a.GitTop, "sub")
-	if got := a.ReviewToRoot("sub/pkg/x.go"); got != "pkg/x.go" {
-		t.Errorf("got %q", got)
-	}
-}

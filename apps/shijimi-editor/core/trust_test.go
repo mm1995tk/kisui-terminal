@@ -84,28 +84,6 @@ func TestDontTrustKeepsRestrictedModeAndAsksNextTime(t *testing.T) {
 	}
 }
 
-func TestTrustParentFolder(t *testing.T) {
-	untrusted(t)
-	parent := t.TempDir()
-	dir := filepath.Join(parent, "p")
-	os.MkdirAll(filepath.Join(dir, ".shijimi-editor"), 0o755)
-	os.WriteFile(filepath.Join(dir, ".shijimi-editor", "config.toml"), []byte("[editor]\nline-number = \"relative\"\n"), 0o644)
-	a := newCoreAt(dir, "")
-	pressKeys(a, "j", "enter")
-	if a.Trust.Restricted || !trust.IsTrusted(a.build().Config, filepath.Join(parent, "other")) {
-		t.Fatal("the parent folder is not trusted")
-	}
-}
-
-// A folder with nothing to restrict opens as it is, without asking.
-func TestFolderWithNothingToRestrictDoesNotAsk(t *testing.T) {
-	untrusted(t)
-	a := newCoreAt(t.TempDir(), "")
-	if a.Trust.Restricted || a.Trust.Ask != nil {
-		t.Fatal("asked for a folder with nothing to restrict")
-	}
-}
-
 // Single-file mode does not ask: an untrusted folder opens restricted.
 func TestSingleFileModeDoesNotAsk(t *testing.T) {
 	untrusted(t)

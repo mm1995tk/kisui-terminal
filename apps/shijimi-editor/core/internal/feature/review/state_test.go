@@ -296,8 +296,9 @@ func TestSendTheReview(t *testing.T) {
 	later := thread("", head(5), "two")
 	s.Pending = append(s.Pending, later)
 	s.open(first, "a.go")
-	if key := notice(t, s.TakeSent(send.Sent(7, msg.Err("no")), pull(7, ""))); key != "no" || len(s.Pending) != 2 || s.Card == nil {
-		t.Errorf("a failed send: %s, %d pending", key, len(s.Pending))
+	outs = s.TakeSent(send.Sent(7, msg.Err("no")), pull(7, ""))
+	if key := notice(t, outs); key != "no" || !outs[0].(Notice).Bad || len(s.Pending) != 2 || s.Card == nil {
+		t.Errorf("a failed send: %#v, %d pending", outs, len(s.Pending))
 	}
 	outs = s.TakeSent(send.Sent(7, nil), pull(7, ""))
 	if len(outs) != 2 || outs[1] != (Load{Seq: s.Seq}) || !slices.Equal(s.Pending, []*prdata.Thread{later}) || s.Card != nil {
@@ -443,10 +444,14 @@ func TestViewed(t *testing.T) {
 		t.Errorf("mark: %#v", outs)
 	}
 	set := ViewedSet{Num: 7, Path: "a.go", Viewed: true, Err: nil}
+	off := ViewedSet{Num: 7, Path: "a.go", Viewed: false, Err: nil}
 	if outs := s.TakeViewed(set, pull(8, "")); outs != nil || s.Viewed["a.go"] {
 		t.Errorf("another pull request: %#v", outs)
 	}
 	for host, want := range map[string]string{"": "rv.viewedon", prdata.GitLab: "rv.viewedon.local", prdata.Forgejo: "rv.viewedon.local.fj"} {
+		if key := notice(t, s.TakeViewed(off, pull(7, host))); key != "rv.viewedoff" || s.Viewed["a.go"] {
+			t.Errorf("host %q, not viewed: %s", host, key)
+		}
 		if key := notice(t, s.TakeViewed(set, pull(7, host))); key != want || !s.Viewed["a.go"] {
 			t.Errorf("host %q: %s", host, key)
 		}

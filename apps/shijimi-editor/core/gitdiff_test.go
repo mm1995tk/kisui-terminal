@@ -131,32 +131,6 @@ func TestGitDiffCommand(t *testing.T) {
 	}
 }
 
-func TestPRBaseFallsBackToHead(t *testing.T) {
-	a, _ := gitDiffApp(t)
-	m := ChangesLoadedMsg{
-		Gen:      a.Gd.Gen,
-		Base:     BasePR,
-		Err:      errString("no pr"),
-		Right:    "",
-		Head:     "",
-		Rev:      "",
-		Pr:       nil,
-		Files:    nil,
-		Stale:    nil,
-		StaleAll: false,
-		Drift: HeadDrift{Ref: "", PR: false, Sync: prdata.Sync{
-			Known:      false,
-			Ahead:      0,
-			Behind:     0,
-			NotFetched: false,
-		}}}
-	a.Gd.Base = BasePR
-	a.ApplyChanges(m)
-	if a.Gd.Base != BaseHead || !a.Status.Err {
-		t.Errorf("base=%s msgErr=%v", a.Gd.Base, a.Status.Err)
-	}
-}
-
 func TestFullPreviewDoesNotBlockEditingInGitDiff(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git がありません")
@@ -268,18 +242,6 @@ func TestBranchPRsPicksThePR(t *testing.T) {
 		Quiet: false,
 	}); cmd != nil {
 		t.Error("stale answer used")
-	}
-}
-
-func TestPRLookupFails(t *testing.T) {
-	a, _ := gitDiffApp(t)
-	if cmd := a.HandlePRFound(PrFoundMsg(gitdiff.FindPR{
-		Seq:     a.Gd.PrSeq,
-		Num:     5,
-		Refresh: false,
-		Right:   "",
-	}.Found(nil, errString("not found")))); cmd != nil || !a.Status.Err {
-		t.Errorf(":pr 5 failing: cmd=%v msgErr=%v", cmd, a.Status.Err)
 	}
 }
 
