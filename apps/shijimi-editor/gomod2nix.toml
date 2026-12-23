@@ -2,8 +2,8 @@ schema = 3
 
 [mod]
   [mod.'charm.land/bubbletea/v2']
-    version = 'v2.3.0'
-    hash = 'sha256-pw3FgrWaUpRPqrvkH6TGg38/4/0SB/IstlO439mkKjc='
+    version = 'v2.4.1'
+    hash = 'sha256-YhyDwwQwU9ThiqeCbhonMIERp67v5ppmB/QkqvbbKF4='
 
   [mod.'charm.land/lipgloss/v2']
     version = 'v2.1.1'
@@ -30,8 +30,8 @@ schema = 3
     hash = 'sha256-bYWWJ/4+Gg4+w3oVGWJiV25ZBFtFtWpvNvWLipheInU='
 
   [mod.'github.com/charmbracelet/x/ansi']
-    version = 'v0.12.0'
-    hash = 'sha256-T6zJOO2fW3ZPJCBpiUWQ8ac+7U/zY9Rz7P+AP+tewmA='
+    version = 'v0.12.1'
+    hash = 'sha256-9eRwnkkJlE9NOREoS7UBkkzdtpwq7B4rLvqndHc9zXs='
 
   [mod.'github.com/charmbracelet/x/term']
     version = 'v0.2.2'
@@ -70,8 +70,8 @@ schema = 3
     hash = 'sha256-nY4QB5g4wsf/BNjtNBxzAbgE40kHDhYYYQMAQUHic60='
 
   [mod.'github.com/mattn/go-runewidth']
-    version = 'v0.0.32'
-    hash = 'sha256-JsjGx6kVjrDdG3xpVc0h0E3xF1VIVtAcbm6z9yJZRtI='
+    version = 'v0.0.33'
+    hash = 'sha256-aY9geSlXzkLIEaF0jI+DGOjnQJQHv/2lXtoJxP7xyec='
 
   [mod.'github.com/muesli/cancelreader']
     version = 'v0.2.2'
@@ -90,8 +90,8 @@ schema = 3
     hash = 'sha256-WRD2MrAHjXy2/DWPmUew1ojVQzamOJM3EEWmZedpYKs='
 
   [mod.'golang.org/x/image']
-    version = 'v0.48.0'
-    hash = 'sha256-yiHl7lHqOh/6BcHTqnkSJgfvS1NKkmB1l7/XhDreGtw='
+    version = 'v0.49.0'
+    hash = 'sha256-P4tiPBGZAVXdkZfdu4xuyCFsowCStHDktVR2UqTJWv4='
 
   [mod.'golang.org/x/sync']
     version = 'v0.22.0'
