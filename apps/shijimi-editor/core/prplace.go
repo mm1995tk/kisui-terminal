@@ -3,8 +3,8 @@ package core
 import (
 	"slices"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/prhost"
-	"github.com/mm1995tk/shijimi-editor/core/internal/prline"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/prline"
+	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
 

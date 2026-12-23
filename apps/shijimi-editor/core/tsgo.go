@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/mm1995tk/shijimi-editor/core/config"
-	"github.com/mm1995tk/shijimi-editor/core/internal/lsp"
+	"github.com/mm1995tk/shijimi-editor/core/internal/port/lsp"
 )
 
 // TypeScript and JavaScript use TypeScript 7 (the Go port, tsgo) when it is

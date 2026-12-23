@@ -9,12 +9,12 @@ import (
 	"github.com/alecthomas/chroma/v2"
 
 	"github.com/mm1995tk/shijimi-editor/core/input"
-	"github.com/mm1995tk/shijimi-editor/core/internal/agent"
-	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
-	"github.com/mm1995tk/shijimi-editor/core/internal/diff"
-	"github.com/mm1995tk/shijimi-editor/core/internal/gitdiff"
-	"github.com/mm1995tk/shijimi-editor/core/internal/prhost"
-	"github.com/mm1995tk/shijimi-editor/core/internal/trust"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/diff"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/trust"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/agent"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/gitdiff"
+	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
@@ -28,6 +28,19 @@ import (
 // full-file diff whose right side is the live (editable) buffer, or the file
 // as HEAD has it (read-only, diffhead.go) when the right side is HEAD, and a help
 // line lists the keys.
+
+// gitDiff is the state of diff mode (Core.Gd).
+type gitDiff struct{ gitdiff.State }
+
+// DiffView caches the comparison of one tab's buffer with its base.
+type DiffView struct {
+	gitdiff.View
+
+	// Left is the base as a read-only tab, the one the keys act on while the
+	// cursor is on the left side. It is made when that side first takes the
+	// cursor (diffleft.go).
+	Left *Tab
+}
 
 // ChangesLoadedMsg carries the changed files LoadChanges found.
 type ChangesLoadedMsg struct{ gitdiff.Loaded }

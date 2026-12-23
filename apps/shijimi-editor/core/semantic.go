@@ -5,8 +5,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
-	"github.com/mm1995tk/shijimi-editor/core/internal/lsp"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/port/lsp"
 )
 
 // semanticState holds the last semantic tokens of a buffer, drawn over the

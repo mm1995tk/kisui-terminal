@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/markdown"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/markdown"
 )
 
 // selectAll is the text of the whole document, as copying it reads.

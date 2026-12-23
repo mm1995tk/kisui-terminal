@@ -11,8 +11,8 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core/config"
 	"github.com/mm1995tk/shijimi-editor/core/input"
-	"github.com/mm1995tk/shijimi-editor/core/internal/search"
-	"github.com/mm1995tk/shijimi-editor/core/internal/trust"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/trust"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/search"
 )
 
 // untrusted gives the test a state directory with no trusted folders.

@@ -6,7 +6,7 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core/cells"
 	"github.com/mm1995tk/shijimi-editor/core/config"
-	"github.com/mm1995tk/shijimi-editor/core/internal/trust"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/trust"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 )

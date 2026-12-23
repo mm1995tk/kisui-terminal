@@ -6,8 +6,8 @@ import (
 	"time"
 
 	"github.com/mm1995tk/shijimi-editor/core/ctl"
-	"github.com/mm1995tk/shijimi-editor/core/internal/agent"
-	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/agent"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
@@ -16,7 +16,7 @@ import (
 // the next key of the editor or the next pointing. A tour (#698) shows each of
 // its stops the same way, with its own heading and hint on the bubble and
 // lines that stay lit: it fills a Pointer and calls pointAt. The pointing and
-// its bubble are agent's (core/internal/agent); here is what opens the file
+// its bubble are agent's (core/internal/feature/agent); here is what opens the file
 // and moves the cursor.
 
 // pointFade is how long the lines that shj point points at stay lit.
@@ -25,10 +25,6 @@ const pointFade = 3 * time.Second
 // Pointing is the place an agent points at (agent.Pointing), with what
 // needs the tabs.
 type Pointing struct{ agent.Pointing }
-
-// Pointer is a place shown to the person: lines of a file, lit, and a bubble
-// of text under them.
-type Pointer = agent.Pointer
 
 // PointFade ends the light of the pointing seq when it is still the one shown.
 type PointFade struct{ seq int }

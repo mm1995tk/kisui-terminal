@@ -17,7 +17,7 @@ import (
 	_ "golang.org/x/image/tiff"
 	_ "golang.org/x/image/webp"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/regular"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/regular"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 )

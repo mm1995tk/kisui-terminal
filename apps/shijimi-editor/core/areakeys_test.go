@@ -5,10 +5,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/ide"
-	"github.com/mm1995tk/shijimi-editor/core/internal/prhost"
-	"github.com/mm1995tk/shijimi-editor/core/internal/prline"
-	"github.com/mm1995tk/shijimi-editor/core/internal/search"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/prline"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/search"
+	"github.com/mm1995tk/shijimi-editor/core/internal/port/ide"
+	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost"
 )
 
 // Every table of a place is a list of leaves with a label; a key appears

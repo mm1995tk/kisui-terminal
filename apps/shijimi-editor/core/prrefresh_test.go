@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/prhost"
+	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost"
 )
 
 // A push to the pull request shown is seen by r: the pull request read again

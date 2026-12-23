@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/trust"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/trust"
 )
 
 func touchLater(t *testing.T, path, content string) {

@@ -4,7 +4,7 @@ import (
 	"time"
 
 	"github.com/mm1995tk/shijimi-editor/core/input"
-	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
 )
 
 // Ctrl+D / Ctrl+U move half a page. A jump makes it easy to lose the line one

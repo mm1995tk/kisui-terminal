@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/shijimi-editor/core/input"
-	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
 )
 
 func TestParseSnippet(t *testing.T) {

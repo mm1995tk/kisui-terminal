@@ -3,8 +3,8 @@ package core
 import (
 	"testing"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
-	"github.com/mm1995tk/shijimi-editor/core/internal/lsp"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/port/lsp"
 )
 
 // The core answers an Event with Effects and never touches bubbletea.

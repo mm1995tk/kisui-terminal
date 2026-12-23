@@ -9,15 +9,15 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/cells"
 	"github.com/mm1995tk/shijimi-editor/core/config"
 	"github.com/mm1995tk/shijimi-editor/core/ctl"
-	"github.com/mm1995tk/shijimi-editor/core/internal/agent"
-	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/agent"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
 // mark.go is the marks of an agent (shj mark, #699): "look at this later",
 // left on a line with a few words, which stay until the person removes them.
 // The marks, the file they are kept in and where a mark is shown when its
-// file changed are agent's (core/internal/agent); here are the handlers, the
+// file changed are agent's (core/internal/feature/agent); here are the handlers, the
 // keys and what needs the tabs.
 
 // MarksSaved is the end of a write of the marks file (agent.MarksWrite).

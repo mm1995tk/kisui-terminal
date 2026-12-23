@@ -1,10 +1,50 @@
 package core
 
 import (
-	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
-	"github.com/mm1995tk/shijimi-editor/core/internal/lsp"
+	"github.com/alecthomas/chroma/v2"
+	"github.com/alecthomas/chroma/v2/lexers"
+
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/lspui"
+	"github.com/mm1995tk/shijimi-editor/core/internal/port/lsp"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
+	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
+
+// HoverPopup is the hover popup of the language server (Core.Hover).
+type HoverPopup struct{ lspui.HoverPopup }
+
+// staleMouse drops a mouse hover that is pending (lspui.HoverPopup.StaleMouse).
+func (hp *HoverPopup) staleMouse() { hp.StaleMouse() }
+
+// hoverStyle colors the hover popup with the current theme: its code blocks
+// as the editor colors source, its diagnostics as the editor's.
+var hoverStyle = lspui.Style{
+	Code: func(lang string, lines []string) [][]screen.Style {
+		lx := lexers.Get(lang)
+		if lx == nil {
+			return nil
+		}
+		colors := LexColors(chroma.Coalesce(lx), ChromaStyle, lines)
+		out := make([][]screen.Style, len(colors))
+		for i, lc := range colors {
+			out[i] = make([]screen.Style, len(lc))
+			for j, c := range lc {
+				out[i][j] = syntaxStyleOf(c)
+			}
+		}
+		return out
+	},
+	Diag: func(sev int) screen.Style { return DiagStyle(screen.Severity(sevRank(sev))) },
+}
+
+// NewHoverView lays text and diags out inside a box of at most boxW x boxH
+// cells (borders, padding and the keys included), in the colors of the
+// current theme. With fill the box is that size whatever the text is (the
+// zoomed popup).
+func NewHoverView(text string, diags []HoverDiag, boxW, boxH int, fill bool) HoverView {
+	return lspui.NewHoverView(text, diags, boxW, boxH, fill, hoverStyle)
+}
 
 // hoverCopiedFor is how long a section's copy icon shows that it was copied.
 const hoverCopiedFor = titleCopiedFor

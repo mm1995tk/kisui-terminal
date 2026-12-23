@@ -1,8 +1,8 @@
 package core
 
 import (
-	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
-	"github.com/mm1995tk/shijimi-editor/core/internal/prhost"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost"
 )
 
 // ptrq.go is what the pointer does to the state, once mouse.go has found out

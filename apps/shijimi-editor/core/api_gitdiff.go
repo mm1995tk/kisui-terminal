@@ -1,0 +1,39 @@
+package core
+
+import (
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/gitdiff"
+	"github.com/mm1995tk/shijimi-editor/core/screen"
+)
+
+type (
+	// Sides is a pair of sides diff mode compares.
+	Sides = gitdiff.Sides
+	// HeadDrift is how the local HEAD stands against its remote.
+	HeadDrift = gitdiff.HeadDrift
+	// ChangesList is the list of changes the TUI draws.
+	ChangesList = gitdiff.ChangesList
+	// ChangeRow is a row of ChangesList.
+	ChangeRow = gitdiff.ChangeRow
+)
+
+// The sides of diff mode (gitdiff.State.Base and Right).
+const (
+	BaseHead  = gitdiff.BaseHead
+	BasePR    = gitdiff.BasePR
+	RightWork = gitdiff.RightWork
+	RightHead = gitdiff.RightHead
+)
+
+// BarRange returns the display rows [lo, hi) that cell i of a bar h cells
+// high stands for (gitdiff.BarRange).
+func BarRange(i, h, n int) (lo, hi int) { return gitdiff.BarRange(i, h, n) }
+
+// BarKinds returns the kind of change in every cell of a bar h cells high
+// over total display rows (gitdiff.BarKinds).
+func BarKinds(total, h int, hunks []screen.Hunk) []screen.MarkKind {
+	return gitdiff.BarKinds(total, h, hunks)
+}
+
+// BarTarget is the first row to show when cell i of a bar h cells high, over
+// n rows, is clicked (gitdiff.BarTarget).
+func BarTarget(i, h, n int) int { return gitdiff.BarTarget(i, h, n) }

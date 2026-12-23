@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/shijimi-editor/core/input"
-	"github.com/mm1995tk/shijimi-editor/core/internal/prhost"
+	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost"
 )
 
 // The core hands a copy and a URL to its Port; it does not touch this machine.

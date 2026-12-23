@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
 )
 
 // hoverDelay is how long the pointer must rest on a word before its hover shows.

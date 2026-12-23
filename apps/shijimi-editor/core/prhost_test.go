@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
-	"github.com/mm1995tk/shijimi-editor/core/internal/prhost"
-	"github.com/mm1995tk/shijimi-editor/core/internal/prhost/glabfake"
-	"github.com/mm1995tk/shijimi-editor/core/internal/prline"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/prline"
+	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost"
+	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost/glabfake"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 

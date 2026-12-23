@@ -9,10 +9,11 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/ide"
-	"github.com/mm1995tk/shijimi-editor/core/internal/regular"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/regular"
+	"github.com/mm1995tk/shijimi-editor/core/internal/port/ide"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
@@ -29,6 +30,26 @@ type IDELink struct {
 // SetServer attaches the MCP server cmd made for the program, so the
 // editor can push events.
 func (il *IDELink) SetServer(s *ide.Server) { il.server = s }
+
+// IDEEnvKeys are the environment variables that point a Claude Code at the
+// IDE server; a terminal started for a shell clears them.
+func IDEEnvKeys() []string {
+	return []string{ide.EnvPort, ide.EnvEnable, ide.EnvForceTerminal}
+}
+
+// StartIDE starts the IDE server for the workspace folder root with the tools
+// of ide.Tools, answering through h.
+func StartIDE(root string, h func(ctx context.Context, tool string, args json.RawMessage) ([]IDEContent, error)) (*IDEServer, error) {
+	return ide.Start(root, ide.Tools(), h)
+}
+
+// SetIDEEnv makes a Claude Code started from this process connect to the IDE
+// server on port.
+func SetIDEEnv(port int) {
+	os.Setenv(ide.EnvPort, strconv.Itoa(port))
+	os.Setenv(ide.EnvEnable, "true")
+	os.Setenv(ide.EnvForceTerminal, "true")
+}
 
 func (a *Core) ideAbs(p string) string {
 	if !filepath.IsAbs(p) {

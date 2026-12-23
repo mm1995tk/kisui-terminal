@@ -8,8 +8,8 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core/ctl"
 	"github.com/mm1995tk/shijimi-editor/core/input"
-	"github.com/mm1995tk/shijimi-editor/core/internal/prhost"
-	"github.com/mm1995tk/shijimi-editor/core/internal/search"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/search"
+	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost"
 )
 
 // sidesApp is prApp with work not committed yet: a.txt has its first line

@@ -2,7 +2,7 @@ package core
 
 import (
 	"github.com/mm1995tk/shijimi-editor/core/input"
-	"github.com/mm1995tk/shijimi-editor/core/internal/ide"
+	"github.com/mm1995tk/shijimi-editor/core/internal/port/ide"
 )
 
 // ProposalView is what the TUI draws of a Proposal: the one the user is asked

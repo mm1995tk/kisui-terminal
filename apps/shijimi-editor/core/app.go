@@ -10,16 +10,16 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core/config"
 	"github.com/mm1995tk/shijimi-editor/core/input"
-	"github.com/mm1995tk/shijimi-editor/core/internal/agent"
-	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
-	"github.com/mm1995tk/shijimi-editor/core/internal/gitdiff"
-	"github.com/mm1995tk/shijimi-editor/core/internal/ide"
-	"github.com/mm1995tk/shijimi-editor/core/internal/lsp"
-	"github.com/mm1995tk/shijimi-editor/core/internal/lspui"
-	"github.com/mm1995tk/shijimi-editor/core/internal/paths"
-	"github.com/mm1995tk/shijimi-editor/core/internal/prhost"
-	"github.com/mm1995tk/shijimi-editor/core/internal/trust"
-	"github.com/mm1995tk/shijimi-editor/core/internal/widget"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/paths"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/trust"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/widget"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/agent"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/gitdiff"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/lspui"
+	"github.com/mm1995tk/shijimi-editor/core/internal/port/ide"
+	"github.com/mm1995tk/shijimi-editor/core/internal/port/lsp"
+	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
@@ -78,7 +78,7 @@ type Core struct {
 	Comp    *CompletionPopup
 	Sig     SigHelp // the signature help popup (signature.go)
 	snip    *snippetSession
-	Hover   HoverPopup // the hover popup of the language server (hovertypes.go, lspui)
+	Hover   HoverPopup // the hover popup of the language server (hoversec.go, lspui)
 	Ctx     *CtxPreview
 	Point   Pointing    // the lines an agent points at (point.go)
 	copied  titleCopied // the copy icon of the title row showing a copy (titlecopy.go)

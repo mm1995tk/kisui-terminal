@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
 )
 
 // brightRows are the rows of src whose guide at column col is bright with the

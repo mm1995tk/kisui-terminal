@@ -2,7 +2,7 @@ package core
 
 import (
 	"github.com/mm1995tk/shijimi-editor/core/ctl"
-	"github.com/mm1995tk/shijimi-editor/core/internal/agent"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/agent"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
@@ -11,11 +11,8 @@ import (
 // with n and p. Each stop is shown as a pointing (point.go) whose lines stay
 // lit until the next stop, with the heading "Tour 2/5" and the keys on the
 // bubble, and the status line says "TOUR 2/5" while the tour lasts, also
-// when the bubble is closed. The tour itself is agent's (core/internal/agent);
+// when the bubble is closed. The tour itself is agent's (core/internal/feature/agent);
 // here are its handler and its keys.
-
-// Tour is the tour being shown.
-type Tour = agent.Tour
 
 // ctlTour handles "tour" of the control socket: shj tour <file.json>. Every
 // stop is checked (pointTarget) before anything changes; a stop that cannot be
