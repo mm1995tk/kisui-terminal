@@ -2,6 +2,8 @@ package i18n
 
 // This file has the strings about browser tabs.
 
+// HelpBrowserNew is the line of "kisui browser new" in the list of commands
+// of "kisui --help" and "kisui browser --help".
 func (d Dictionary) HelpBrowserNew() string {
 	return d.pick({
 		ja: "この Pane の Workspace に Browser tab を足し（新しいタブのページか URL で）、その id を出す",
@@ -9,6 +11,8 @@ func (d Dictionary) HelpBrowserNew() string {
 	})
 }
 
+// BrowserNewUsage is how to write "kisui browser new": on stdout for "kisui
+// browser new --help", and on stderr when its arguments are wrong.
 func (d Dictionary) BrowserNewUsage() string {
 	return d.pick({
 		ja: "usage: kisui browser new [--private] [<url>]（この Pane の Workspace に Browser tab を足し、その id を出す。--private ならシークレットのタブ。http か https の URL があればそのページを開き、無ければ新しいタブのページを出す。Window がそのタブを表示する。内蔵ブラウザが有効なときだけ）",
@@ -16,6 +20,8 @@ func (d Dictionary) BrowserNewUsage() string {
 	})
 }
 
+// HelpBrowserURL is the line of "kisui browser url" in the list of commands
+// of "kisui --help" and "kisui browser --help".
 func (d Dictionary) HelpBrowserURL() string {
 	return d.pick({
 		ja: "Browser tab（id か名前で指す）で URL を開く",
@@ -23,6 +29,8 @@ func (d Dictionary) HelpBrowserURL() string {
 	})
 }
 
+// BrowserURLUsage is how to write "kisui browser url": on stdout for "kisui
+// browser url --help", and on stderr when its arguments are wrong.
 func (d Dictionary) BrowserURLUsage() string {
 	return d.pick({
 		ja: "usage: kisui browser url <tab> <url>（Tab で http か https の URL を開く。<tab> は、kisui tab list に出る Tab の id か名前）",
@@ -30,6 +38,8 @@ func (d Dictionary) BrowserURLUsage() string {
 	})
 }
 
+// HelpBrowserBack is the line of "kisui browser back" in the list of
+// commands of "kisui --help" and "kisui browser --help".
 func (d Dictionary) HelpBrowserBack() string {
 	return d.pick({
 		ja: "Browser tab で戻る",
@@ -37,6 +47,8 @@ func (d Dictionary) HelpBrowserBack() string {
 	})
 }
 
+// BrowserBackUsage is how to write "kisui browser back": on stdout for
+// "kisui browser back --help", and on stderr when its arguments are wrong.
 func (d Dictionary) BrowserBackUsage() string {
 	return d.pick({
 		ja: "usage: kisui browser back <tab>（戻る先が無ければ断る）",
@@ -44,6 +56,8 @@ func (d Dictionary) BrowserBackUsage() string {
 	})
 }
 
+// HelpBrowserForward is the line of "kisui browser forward" in the list of
+// commands of "kisui --help" and "kisui browser --help".
 func (d Dictionary) HelpBrowserForward() string {
 	return d.pick({
 		ja: "Browser tab で進む",
@@ -51,6 +65,9 @@ func (d Dictionary) HelpBrowserForward() string {
 	})
 }
 
+// BrowserForwardUsage is how to write "kisui browser forward": on stdout for
+// "kisui browser forward --help", and on stderr when its arguments are
+// wrong.
 func (d Dictionary) BrowserForwardUsage() string {
 	return d.pick({
 		ja: "usage: kisui browser forward <tab>（進む先が無ければ断る）",
@@ -58,6 +75,8 @@ func (d Dictionary) BrowserForwardUsage() string {
 	})
 }
 
+// HelpBrowserReload is the line of "kisui browser reload" in the list of
+// commands of "kisui --help" and "kisui browser --help".
 func (d Dictionary) HelpBrowserReload() string {
 	return d.pick({
 		ja: "Browser tab のページを読み込み直す",
@@ -65,6 +84,8 @@ func (d Dictionary) HelpBrowserReload() string {
 	})
 }
 
+// BrowserReloadUsage is how to write "kisui browser reload": on stdout for
+// "kisui browser reload --help", and on stderr when its arguments are wrong.
 func (d Dictionary) BrowserReloadUsage() string {
 	return d.pick({
 		ja: "usage: kisui browser reload <tab>",
@@ -72,6 +93,8 @@ func (d Dictionary) BrowserReloadUsage() string {
 	})
 }
 
+// HelpBrowserStop is the line of "kisui browser stop" in the list of
+// commands of "kisui --help" and "kisui browser --help".
 func (d Dictionary) HelpBrowserStop() string {
 	return d.pick({
 		ja: "Browser tab のページの読み込みを止める",
@@ -79,6 +102,8 @@ func (d Dictionary) HelpBrowserStop() string {
 	})
 }
 
+// BrowserStopUsage is how to write "kisui browser stop": on stdout for
+// "kisui browser stop --help", and on stderr when its arguments are wrong.
 func (d Dictionary) BrowserStopUsage() string {
 	return d.pick({
 		ja: "usage: kisui browser stop <tab>（読み込み中でなければ断る）",
@@ -86,6 +111,8 @@ func (d Dictionary) BrowserStopUsage() string {
 	})
 }
 
+// HelpBrowserClose is the line of "kisui browser close" in the list of
+// commands of "kisui --help" and "kisui browser --help".
 func (d Dictionary) HelpBrowserClose() string {
 	return d.pick({
 		ja: "Browser tab を閉じる（kisui tab close と同じ）",
@@ -93,6 +120,8 @@ func (d Dictionary) HelpBrowserClose() string {
 	})
 }
 
+// BrowserCloseUsage is how to write "kisui browser close": on stdout for
+// "kisui browser close --help", and on stderr when its arguments are wrong.
 func (d Dictionary) BrowserCloseUsage() string {
 	return d.pick({
 		ja: "usage: kisui browser close <tab>",
@@ -100,6 +129,8 @@ func (d Dictionary) BrowserCloseUsage() string {
 	})
 }
 
+// HelpBrowserRename is the line of "kisui browser rename" in the list of
+// commands of "kisui --help" and "kisui browser --help".
 func (d Dictionary) HelpBrowserRename() string {
 	return d.pick({
 		ja: "Browser tab に名前を付ける（kisui tab rename と同じ）",
@@ -107,6 +138,8 @@ func (d Dictionary) HelpBrowserRename() string {
 	})
 }
 
+// BrowserRenameUsage is how to write "kisui browser rename": on stdout for
+// "kisui browser rename --help", and on stderr when its arguments are wrong.
 func (d Dictionary) BrowserRenameUsage() string {
 	return d.pick({
 		ja: "usage: kisui browser rename <tab> <名前>（空の名前 \"\" で、ページの題に戻す。- で始まる名前は、前に -- を書く）",
@@ -114,6 +147,8 @@ func (d Dictionary) BrowserRenameUsage() string {
 	})
 }
 
+// HelpBrowserExternal is the line of "kisui browser external" in the list of
+// commands of "kisui --help" and "kisui browser --help".
 func (d Dictionary) HelpBrowserExternal() string {
 	return d.pick({
 		ja: "Browser tab のページを、人の既定のブラウザで開く",
@@ -121,6 +156,9 @@ func (d Dictionary) HelpBrowserExternal() string {
 	})
 }
 
+// BrowserExternalUsage is how to write "kisui browser external": on stdout
+// for "kisui browser external --help", and on stderr when its arguments are
+// wrong.
 func (d Dictionary) BrowserExternalUsage() string {
 	return d.pick({
 		ja: "usage: kisui browser external <tab>（ページの URL を、Window が動いている PC の既定のブラウザで開く）",
@@ -128,6 +166,8 @@ func (d Dictionary) BrowserExternalUsage() string {
 	})
 }
 
+// HelpBrowserCopyURL is the line of "kisui browser copy-url" in the list of
+// commands of "kisui --help" and "kisui browser --help".
 func (d Dictionary) HelpBrowserCopyURL() string {
 	return d.pick({
 		ja: "Browser tab のページの URL を出す",
@@ -135,6 +175,9 @@ func (d Dictionary) HelpBrowserCopyURL() string {
 	})
 }
 
+// BrowserCopyURLUsage is how to write "kisui browser copy-url": on stdout
+// for "kisui browser copy-url --help", and on stderr when its arguments are
+// wrong.
 func (d Dictionary) BrowserCopyURLUsage() string {
 	return d.pick({
 		ja: "usage: kisui browser copy-url <tab>（URL を出す。クリップボードには書かない）",
@@ -142,6 +185,9 @@ func (d Dictionary) BrowserCopyURLUsage() string {
 	})
 }
 
+// HelpBrowserBookmarkAdd is the line of "kisui browser bookmark add" in the
+// list of commands of "kisui --help", "kisui browser --help" and "kisui
+// browser bookmark --help".
 func (d Dictionary) HelpBrowserBookmarkAdd() string {
 	return d.pick({
 		ja: "Browser tab のページをブックマークに足す",
@@ -149,6 +195,9 @@ func (d Dictionary) HelpBrowserBookmarkAdd() string {
 	})
 }
 
+// BrowserBookmarkAddUsage is how to write "kisui browser bookmark add": on
+// stdout for "kisui browser bookmark add --help", and on stderr when its
+// arguments are wrong.
 func (d Dictionary) BrowserBookmarkAddUsage() string {
 	return d.pick({
 		ja: "usage: kisui browser bookmark add <tab>",
@@ -156,6 +205,9 @@ func (d Dictionary) BrowserBookmarkAddUsage() string {
 	})
 }
 
+// HelpBrowserBookmarkList is the line of "kisui browser bookmark list" in
+// the list of commands of "kisui --help", "kisui browser --help" and "kisui
+// browser bookmark --help".
 func (d Dictionary) HelpBrowserBookmarkList() string {
 	return d.pick({
 		ja: "内蔵ブラウザのブックマークを一覧にする",
@@ -163,6 +215,9 @@ func (d Dictionary) HelpBrowserBookmarkList() string {
 	})
 }
 
+// BrowserBookmarkListUsage is how to write "kisui browser bookmark list": on
+// stdout for "kisui browser bookmark list --help", and on stderr when its
+// arguments are wrong.
 func (d Dictionary) BrowserBookmarkListUsage() string {
 	return d.pick({
 		ja: "usage: kisui browser bookmark list [--json]（内蔵ブラウザのブックマークを、新しい順に出す。Firefox のブックマークは出さない）",
@@ -170,6 +225,8 @@ func (d Dictionary) BrowserBookmarkListUsage() string {
 	})
 }
 
+// BrowserBookmarkListHeader is the heading row of the table that "kisui
+// browser bookmark list" writes to stdout.
 func (d Dictionary) BrowserBookmarkListHeader() []string {
 	return d.columns(
 		same("URL"),
@@ -177,6 +234,8 @@ func (d Dictionary) BrowserBookmarkListHeader() []string {
 	)
 }
 
+// HelpBrowserFind is the line of "kisui browser find" in the list of
+// commands of "kisui --help" and "kisui browser --help".
 func (d Dictionary) HelpBrowserFind() string {
 	return d.pick({
 		ja: "Browser tab のページの中で字を探す",
@@ -184,6 +243,8 @@ func (d Dictionary) HelpBrowserFind() string {
 	})
 }
 
+// BrowserFindUsage is how to write "kisui browser find": on stdout for
+// "kisui browser find --help", and on stderr when its arguments are wrong.
 func (d Dictionary) BrowserFindUsage() string {
 	return d.pick({
 		ja: "usage: kisui browser find <tab> <字>（ページの中の最初に見つかった所を選択し、found か not found を出す。- で始まる字は、前に -- を書く）",
@@ -191,6 +252,8 @@ func (d Dictionary) BrowserFindUsage() string {
 	})
 }
 
+// BrowserFindFound is what "kisui browser find" writes to stdout when the
+// text is in the page.
 func (d Dictionary) BrowserFindFound() string {
 	return d.pick({
 		ja: "found",
@@ -198,6 +261,8 @@ func (d Dictionary) BrowserFindFound() string {
 	})
 }
 
+// BrowserFindNotFound is what "kisui browser find" writes to stdout when the
+// text is not in the page.
 func (d Dictionary) BrowserFindNotFound() string {
 	return d.pick({
 		ja: "not found",
@@ -205,6 +270,8 @@ func (d Dictionary) BrowserFindNotFound() string {
 	})
 }
 
+// HelpBrowserDevtools is the line of "kisui browser devtools" in the list of
+// commands of "kisui --help" and "kisui browser --help".
 func (d Dictionary) HelpBrowserDevtools() string {
 	return d.pick({
 		ja: "Browser tab の DevTools を、人が続きを行えるように開く",
@@ -212,6 +279,9 @@ func (d Dictionary) HelpBrowserDevtools() string {
 	})
 }
 
+// BrowserDevtoolsUsage is how to write "kisui browser devtools": on stdout
+// for "kisui browser devtools --help", and on stderr when its arguments are
+// wrong.
 func (d Dictionary) BrowserDevtoolsUsage() string {
 	return d.pick({
 		ja: "usage: kisui browser devtools <tab>（ページの DevTools の画面を開く。続きは人が行う）",
@@ -219,6 +289,8 @@ func (d Dictionary) BrowserDevtoolsUsage() string {
 	})
 }
 
+// HelpBrowserLogin is the line of "kisui browser login" in the list of
+// commands of "kisui --help" and "kisui browser --help".
 func (d Dictionary) HelpBrowserLogin() string {
 	return d.pick({
 		ja: "Browser tab のサイトを、人がログインできるように外のブラウザで開く",
@@ -226,6 +298,8 @@ func (d Dictionary) HelpBrowserLogin() string {
 	})
 }
 
+// BrowserLoginUsage is how to write "kisui browser login": on stdout for
+// "kisui browser login --help", and on stderr when its arguments are wrong.
 func (d Dictionary) BrowserLoginUsage() string {
 	return d.pick({
 		ja: "usage: kisui browser login <tab>（Browser tab の Dialog の s と同じに、ページを人の外のブラウザで開き、そこでのログインを待つ。passkey_sites にあるサイトだけで、シークレットのタブでは使えない。ログインは人が行う）",

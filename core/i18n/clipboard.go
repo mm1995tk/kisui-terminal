@@ -4,6 +4,8 @@ package i18n
 
 import "fmt"
 
+// HelpNotify is the line of "kisui notify" in the list of commands of "kisui
+// --help".
 func (d Dictionary) HelpNotify() string {
 	return d.pick({
 		ja: "ウィンドウの動くコンピュータにデスクトップ通知を出す（kisui-terminal のペインの中で）",
@@ -11,6 +13,8 @@ func (d Dictionary) HelpNotify() string {
 	})
 }
 
+// HelpClipboardCopy is the line of "kisui clipboard copy" in the list of
+// commands of "kisui --help" and "kisui clipboard --help".
 func (d Dictionary) HelpClipboardCopy() string {
 	return d.pick({
 		ja: "標準入力の文を、ウィンドウの動くコンピュータのクリップボードに入れる",
@@ -18,6 +22,8 @@ func (d Dictionary) HelpClipboardCopy() string {
 	})
 }
 
+// HelpClipboardPaste is the line of "kisui clipboard paste" in the list of
+// commands of "kisui --help" and "kisui clipboard --help".
 func (d Dictionary) HelpClipboardPaste() string {
 	return d.pick({
 		ja: "ウィンドウの動くコンピュータのクリップボードの文を出す（許したときだけ）",
@@ -25,6 +31,8 @@ func (d Dictionary) HelpClipboardPaste() string {
 	})
 }
 
+// NotifyUsage is how to write "kisui notify": on stdout for "kisui notify
+// --help", and on stderr when its arguments are wrong.
 func (d Dictionary) NotifyUsage() string {
 	return d.pick({
 		ja: "usage: kisui notify <文>",
@@ -32,6 +40,8 @@ func (d Dictionary) NotifyUsage() string {
 	})
 }
 
+// ClipboardCopyUsage is how to write "kisui clipboard copy": on stdout for
+// "kisui clipboard copy --help", and on stderr when its arguments are wrong.
 func (d Dictionary) ClipboardCopyUsage() string {
 	return d.pick({
 		ja: "usage: kisui clipboard copy（標準入力の文をクリップボードに入れる。例: echo hello | kisui clipboard copy）",
@@ -39,6 +49,9 @@ func (d Dictionary) ClipboardCopyUsage() string {
 	})
 }
 
+// ClipboardPasteUsage is how to write "kisui clipboard paste": on stdout for
+// "kisui clipboard paste --help", and on stderr when its arguments are
+// wrong.
 func (d Dictionary) ClipboardPasteUsage() string {
 	return d.pick({
 		ja: "usage: kisui clipboard paste（クリップボードの文を出す）",
@@ -46,6 +59,8 @@ func (d Dictionary) ClipboardPasteUsage() string {
 	})
 }
 
+// ClipboardDenied is on stderr when the person at the Window did not allow
+// command ("kisui clipboard paste") to read the clipboard.
 func (d Dictionary) ClipboardDenied(command string) string {
 	return d.pick({
 		ja: fmt.Sprintf("%s: kisui-terminal で許されなかったので、クリップボードを読みませんでした", command),
@@ -53,6 +68,8 @@ func (d Dictionary) ClipboardDenied(command string) string {
 	})
 }
 
+// TTYNone is on stderr when command ("kisui notify", "kisui clipboard copy"
+// or "kisui clipboard paste") has no terminal to talk to.
 func (d Dictionary) TTYNone(command string, err error) string {
 	return d.pick({
 		ja: fmt.Sprintf("%s: 話しかける端末がありません（%s）。kisui-terminal のペインの中で使ってください。", command, err),
@@ -60,6 +77,8 @@ func (d Dictionary) TTYNone(command string, err error) string {
 	})
 }
 
+// TTYTimeout is on stderr when the terminal did not answer command (see
+// TTYNone).
 func (d Dictionary) TTYTimeout(command string) string {
 	return d.pick({
 		ja: fmt.Sprintf("%s: 端末が答えませんでした。kisui-terminal のペインの中（と、kitty のクリップボードの取り決めを話す端末）で使えます。", command),
@@ -67,6 +86,8 @@ func (d Dictionary) TTYTimeout(command string) string {
 	})
 }
 
+// TTYFailed is on stderr when command (see TTYNone) failed for another
+// reason.
 func (d Dictionary) TTYFailed(command string, err error) string {
 	return d.pick({
 		ja: fmt.Sprintf("%s: %s", command, err),
@@ -74,6 +95,8 @@ func (d Dictionary) TTYFailed(command string, err error) string {
 	})
 }
 
+// HelpClipboardHistory is the line of "kisui clipboard history" in the list
+// of commands of "kisui --help" and "kisui clipboard --help".
 func (d Dictionary) HelpClipboardHistory() string {
 	return d.pick({
 		ja: "ウィンドウのクリップボードの履歴を出す（毎回、許したときだけ。ウィンドウの動くコンピュータの Pane からだけ）",
@@ -81,6 +104,9 @@ func (d Dictionary) HelpClipboardHistory() string {
 	})
 }
 
+// ClipboardHistoryUsage is how to write "kisui clipboard history": on stdout
+// for "kisui clipboard history --help", and on stderr when its arguments are
+// wrong.
 func (d Dictionary) ClipboardHistoryUsage() string {
 	return d.pick({
 		ja: "usage: kisui clipboard history [--json]（前にコピーした文を、新しい順に 1 行ずつ出す。長いものは切る。--json は全部を出す。ウィンドウが毎回、許すかを聞く）",

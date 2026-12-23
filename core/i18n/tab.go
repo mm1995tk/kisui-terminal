@@ -2,6 +2,8 @@ package i18n
 
 // This file has the strings about tabs.
 
+// HelpTabList is the line of "kisui tab list" in the list of commands of
+// "kisui --help" and "kisui tab --help".
 func (d Dictionary) HelpTabList() string {
 	return d.pick({
 		ja: "この Pane から届く、Window の Tab を（どの Workspace のものも）一覧にする",
@@ -9,6 +11,8 @@ func (d Dictionary) HelpTabList() string {
 	})
 }
 
+// TabListUsage is how to write "kisui tab list": on stdout for "kisui tab
+// list --help", and on stderr when its arguments are wrong.
 func (d Dictionary) TabListUsage() string {
 	return d.pick({
 		ja: "usage: kisui tab list [--json] [--workspace <名前|id>]（Window の Terminal tab・Browser tab・Database tab。どの Workspace のものも出す。--workspace なら、その Workspace のものだけ。リモートの Machine の Pane からは、その Machine から届く Tab だけ）",
@@ -16,6 +20,8 @@ func (d Dictionary) TabListUsage() string {
 	})
 }
 
+// TabListHeader is the heading row of the table that "kisui tab list" writes
+// to stdout, without the first column (the mark of the Tab it runs in).
 func (d Dictionary) TabListHeader() []string {
 	return d.columns(
 		same("ID"),
@@ -27,6 +33,8 @@ func (d Dictionary) TabListHeader() []string {
 	)
 }
 
+// TabListShown is in the column NOTE of the table of "kisui tab list", for
+// the Tab that its Workspace shows.
 func (d Dictionary) TabListShown() string {
 	return d.pick({
 		ja: "表示中",
@@ -34,6 +42,8 @@ func (d Dictionary) TabListShown() string {
 	})
 }
 
+// HelpTabRename is the line of "kisui tab rename" in the list of commands of
+// "kisui --help" and "kisui tab --help".
 func (d Dictionary) HelpTabRename() string {
 	return d.pick({
 		ja: "Window の Tab（id か名前で指す）に名前を付ける（空の名前で、自動の名前に戻す）",
@@ -41,6 +51,8 @@ func (d Dictionary) HelpTabRename() string {
 	})
 }
 
+// TabRenameUsage is how to write "kisui tab rename": on stdout for "kisui
+// tab rename --help", and on stderr when its arguments are wrong.
 func (d Dictionary) TabRenameUsage() string {
 	return d.pick({
 		ja: "usage: kisui tab rename <tab> <名前>（<tab> は、kisui tab list に出る Tab の id か、Tab の名前。空の名前 \"\" で、自動の名前に戻す。- で始まる名前は、前に -- を書く）",
@@ -48,6 +60,8 @@ func (d Dictionary) TabRenameUsage() string {
 	})
 }
 
+// HelpTabClose is the line of "kisui tab close" in the list of commands of
+// "kisui --help" and "kisui tab --help".
 func (d Dictionary) HelpTabClose() string {
 	return d.pick({
 		ja: "Window の Tab（id か名前で指す）を閉じる",
@@ -55,6 +69,8 @@ func (d Dictionary) HelpTabClose() string {
 	})
 }
 
+// TabCloseUsage is how to write "kisui tab close": on stdout for "kisui tab
+// close --help", and on stderr when its arguments are wrong.
 func (d Dictionary) TabCloseUsage() string {
 	return d.pick({
 		ja: "usage: kisui tab close [--force] <tab>（プログラムが動いている Terminal tab は断る。--force で、プログラムを終わらせて閉じる）",
@@ -62,6 +78,8 @@ func (d Dictionary) TabCloseUsage() string {
 	})
 }
 
+// HelpTabMove is the line of "kisui tab move" in the list of commands of
+// "kisui --help" and "kisui tab --help".
 func (d Dictionary) HelpTabMove() string {
 	return d.pick({
 		ja: "Window の Tab を、Workspace の中で上下に動かす。または別の Workspace へ移す",
@@ -69,6 +87,8 @@ func (d Dictionary) HelpTabMove() string {
 	})
 }
 
+// TabMoveUsage is how to write "kisui tab move": on stdout for "kisui tab
+// move --help", and on stderr when its arguments are wrong.
 func (d Dictionary) TabMoveUsage() string {
 	return d.pick({
 		ja: "usage: kisui tab move <tab> --up|--down  または  kisui tab move <tab> --workspace <名前|id>（--up・--down は、Workspace の中で 1 つ動かす。--workspace は、その Workspace の最後へ移し、Window はそこへ移ってその Tab を表示する）",
@@ -76,6 +96,8 @@ func (d Dictionary) TabMoveUsage() string {
 	})
 }
 
+// TabMoveEdge is on stderr when "kisui tab move --up" or "--down" moved
+// nothing, because the Tab is already at that end of its Workspace.
 func (d Dictionary) TabMoveEdge() string {
 	return d.pick({
 		ja: "kisui tab move: Tab はもう Workspace のその端にあるので、動かしませんでした",
@@ -83,6 +105,8 @@ func (d Dictionary) TabMoveEdge() string {
 	})
 }
 
+// HelpTabShow is the line of "kisui tab show" in the list of commands of
+// "kisui --help" and "kisui tab --help".
 func (d Dictionary) HelpTabShow() string {
 	return d.pick({
 		ja: "Window の Tab（id か名前で指す）を表示する",
@@ -90,6 +114,8 @@ func (d Dictionary) HelpTabShow() string {
 	})
 }
 
+// TabShowUsage is how to write "kisui tab show": on stdout for "kisui tab
+// show --help", and on stderr when its arguments are wrong.
 func (d Dictionary) TabShowUsage() string {
 	return d.pick({
 		ja: "usage: kisui tab show <tab>（Window は、その Tab の Workspace へ移り、その Tab を表示して、キーをその Tab に向ける）",
