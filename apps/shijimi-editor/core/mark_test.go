@@ -9,9 +9,9 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/shijimi-editor/core/ctl"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/agent"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
 
 // markCall sends "mark" and returns the reply; the writes of the marks file it
@@ -375,7 +375,7 @@ func TestMarkRowsOfThePlainEditor(t *testing.T) {
 		switch {
 		case l.Note != "":
 			got = append(got, "note:"+l.Note)
-		case l.HasMark(screen.MarkNote):
+		case l.HasMark(style.MarkNote):
 			got = append(got, fmt.Sprintf("◆%d", l.No+1))
 		default:
 			got = append(got, fmt.Sprint(l.No+1))
@@ -501,7 +501,7 @@ func TestMarkRowsOfTheDiff(t *testing.T) {
 		t.Fatalf("panes = %d", len(panes))
 	}
 	left, right := panes[0].Lines, panes[1].Lines
-	if !right[i].HasMark(screen.MarkNote) || right[i+1].Note != "why x" || !left[i+1].Blank {
+	if !right[i].HasMark(style.MarkNote) || right[i+1].Note != "why x" || !left[i+1].Blank {
 		t.Errorf("rows: %+v / %+v", right[i:i+2], left[i:i+2])
 	}
 	// a change of the marks makes the view again

@@ -6,11 +6,124 @@ import (
 	"github.com/alecthomas/chroma/v2"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/agent"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/gitdiff"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/markdown"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/lsp"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
+
+// PaneKind は Pane の中身の種類。
+type PaneKind string
+
+const (
+	KindText    PaneKind = "text"
+	KindImage   PaneKind = "image"
+	KindDiff    PaneKind = "diff"
+	KindPreview PaneKind = "preview"
+	KindWelcome PaneKind = "welcome"
+)
+
+// Pane はエディタの 1 つの区画。差分は左右の Pane を 2 つ返す。
+type Pane struct {
+	ID         string
+	Title      Title
+	Kind       PaneKind
+	Viewport   style.Viewport
+	Lines      []PaneLine            // 見えている行だけ。Kind が KindPreview のときは空で、行は Preview.Lines
+	CurLine    int                   // カーソルのある行（バッファの行番号）。行の強調と相対行番号の基準。Cursors の描く位置とは別（選択が前向きのとき、描く位置は 1 つ前の文字になる）
+	Cursors    []buffer.Pos          // 描くカーソルの位置。先頭が主のカーソルで、残りが複数カーソルの追加分
+	Selections []Range               // Cursors と同じ並び。選択が無いカーソルは Start == End の空の範囲
+	Image      *PaneImage            // Kind が KindImage のとき。読めなかったときは nil
+	Caption    msg.Msg               // Kind が KindImage のとき、画像の説明の行（形式・大きさ・容量。読めなかったときはその理由）
+	Diff       *gitdiff.DiffInfo     // Kind が KindDiff のとき
+	Preview    *markdown.PreviewInfo // Kind が KindPreview のとき
+	Dim        bool                  // Kind が KindDiff のとき、HEAD が remote とずれていて、この Pane が HEAD 側。Pane 全体（見出しと変更の帯も）を灰色に落として描く
+}
+
+// Title はペインのタイトル行。
+type Title struct {
+	Text     string // ファイル名など
+	Dirty    bool
+	ReadOnly bool
+	Peer     string // 差分の相手など
+	Copy     bool   // 相対パスをコピーするアイコンをパスの先頭に出す（ファイルのパスがあるとき）
+	Copied   bool   // パスをコピーした直後で、アイコンがコピーできたことを示す
+
+	// 差分の Pane（変更後の側）のタイトル。
+	Added    int     // 足した行の数
+	Deleted  int     // 消した行の数
+	Note     msg.Msg // レビューの注記
+	NoteWarn bool    // 注記が警告（PR の先頭と作業ツリーが食い違っている）
+}
+
+// PaneLine はエディタの Pane の表示する 1 行。
+type PaneLine struct {
+	No     int // バッファの行番号（0 始まり）
+	Spans  []style.Span
+	Marks  []style.Mark // 行番号の横の印
+	Diag   []LineDiagnostic
+	Guides []int  // インデントガイドを引く桁（表示上の桁、小さい順）。文字の上でも、空行の行末より右でも引く
+	Bright []int  // Guides のうち、カーソルのあるブロック（括弧の対）の線の桁。ほかより明るい StyleIndentCur で引く
+	Blank  bool   // 行の無い表示行の空き（差分で相手側にだけ行がある所と、指差しの吹き出しが入る所）。No は -1
+	Words  []Cols // 差分で、行の中の変わった部分（rune の位置）
+	Indent int    // ガイドが及ぶ幅（桁）。空行は前後の行の深いほうから決まる。ガイドを引かないときは 0
+	Dim    bool   // 差分で、HEAD が remote とずれているときの HEAD 側の行。文字も差分の色も灰色に落として描く
+	Point  bool   // 指差し（shj point）の行。地を StylePointBg にし（差分の色より先）、行番号の左に StylePoint の帯を出す
+	Note   string // 後で見ての印（shj mark）の一言をはさむ行。No は印のある行で、Spans は空。地を StyleMarkBg、文字を StyleMark にして行の幅いっぱいに描き、行番号は出さない
+}
+
+// HasMark は行が種類 k の印を持つかを返す。
+func (l PaneLine) HasMark(k style.MarkKind) bool {
+	for _, m := range l.Marks {
+		if m.Kind == k {
+			return true
+		}
+	}
+	return false
+}
+
+// Cols は行の中の rune の範囲 [Start, End)。
+type Cols struct {
+	Start int
+	End   int
+}
+
+// Range は [Start, End) の範囲。
+type Range struct {
+	Start buffer.Pos
+	End   buffer.Pos
+}
+
+// PaneImage は画像の Pane の画像。実体は Blob で引く（Core.BlobImage）。
+type PaneImage struct {
+	Blob   string
+	Width  int
+	Height int
+
+	Format string // 画像の形式（png など）。Pane.Kind が KindImage のとき
+	Size   int64  // ファイルの大きさ（バイト）。同上
+}
+
+// Severity は診断の重さ（LSP の DiagnosticSeverity と同じ数）。
+type Severity int
+
+const (
+	SeverityError Severity = iota + 1
+	SeverityWarning
+	SeverityInfo
+	SeverityHint
+)
+
+// LineDiagnostic は 1 つの診断。範囲は行の中の rune の位置。
+type LineDiagnostic struct {
+	Start    int
+	End      int
+	Severity Severity
+	Message  string
+	Cont     bool // 前の行から続く診断。下線だけ引き、行末の文言と行番号の横の印には使わない
+}
 
 // PaneOpts is what App decides about the contents of a text pane, apart from
 // the buffer itself. How it is drawn (focus, search highlight, line number
@@ -27,14 +140,14 @@ type PaneOpts struct {
 	cursorAt     buffer.Pos    // where the cursor is drawn
 	extras       []extraCursor // cursors of a multi-cursor edit
 	IndentGuides bool          // fill Line.Guides
-	title        *screen.Title // the title row of the pane, nil = just the file name
+	title        *Title        // the title row of the pane, nil = just the file name
 	diags        []lsp.Diagnostic
 	point        *[2]int        // the lines the pointing lights (Line.Point), first and last; nil = none
 	marks        map[int]string // the lines with a mark of an agent (shj mark) and their notes; nil = none
 	bubble       agent.Bubble   // the room for the bubble of the pointing; no rows = none
 }
 
-// BuildTextPane makes the screen.Pane of the buffer of t as it is now: the
+// BuildTextPane makes the Pane of the buffer of t as it is now: the
 // lines in view (scrolled by the buffer's ScrollRow, h rows of them at most)
 // with their text split into spans by syntax color, the cursors and
 // selections, the diagnostics and the indent guides, and the note row of each
@@ -43,7 +156,7 @@ type PaneOpts struct {
 // the pane with the line numbers; the line numbers themselves, the widths of
 // characters and the tab stops are the drawing side's work (the mapping from
 // a screen column back to a rune is buffer.ColFromVisual).
-func BuildTextPane(t *Tab, w, h int, o PaneOpts) screen.Pane {
+func BuildTextPane(t *Tab, w, h int, o PaneOpts) Pane {
 	b := t.Buf
 	p := textPaneHead(t, w, h, o)
 	colors := t.Hl.Colors(b)
@@ -69,8 +182,8 @@ func BuildTextPane(t *Tab, w, h int, o PaneOpts) screen.Pane {
 }
 
 // noteLine is the note row of a mark (shj mark) on line row.
-func noteLine(row int, note string) screen.Line {
-	return screen.Line{
+func noteLine(row int, note string) PaneLine {
+	return PaneLine{
 		No:     row,
 		Note:   note,
 		Spans:  nil,
@@ -81,18 +194,15 @@ func noteLine(row int, note string) screen.Line {
 		Blank:  false,
 		Words:  nil,
 		Indent: 0,
-		Band:   "",
 		Dim:    false,
-		Rule:   false,
 		Point:  false,
-		Head:   nil,
 	}
 }
 
 // blankLine is a row with no line: where only the other side of a diff has
 // one, and the room for the bubble of the pointing.
-func blankLine() screen.Line {
-	return screen.Line{
+func blankLine() PaneLine {
+	return PaneLine{
 		No:     -1,
 		Blank:  true,
 		Spans:  nil,
@@ -102,12 +212,9 @@ func blankLine() screen.Line {
 		Bright: nil,
 		Words:  nil,
 		Indent: 0,
-		Band:   "",
 		Dim:    false,
-		Rule:   false,
 		Point:  false,
 		Note:   "",
-		Head:   nil,
 	}
 }
 
@@ -130,26 +237,26 @@ func paneBlock(b *buffer.Buffer, colors [][]string, o PaneOpts) *guideBlock {
 
 // textPaneHead is BuildTextPane without the lines: the title, the viewport and
 // the cursors and selections of the buffer of t.
-func textPaneHead(t *Tab, w, h int, o PaneOpts) screen.Pane {
+func textPaneHead(t *Tab, w, h int, o PaneOpts) Pane {
 	b := t.Buf
 	// Cursors[0] is the main one; Selections is parallel to Cursors.
-	cursors := []screen.Pos{ToScreenPos(o.cursorAt)}
-	var selections []screen.Range
+	cursors := []buffer.Pos{o.cursorAt}
+	var selections []Range
 	if s, e, ok := b.Selection(); ok {
-		selections = append(selections, screen.Range{Start: ToScreenPos(s), End: ToScreenPos(e)})
+		selections = append(selections, Range{Start: s, End: e})
 	} else {
-		selections = append(selections, screen.Range{Start: cursors[0], End: cursors[0]})
+		selections = append(selections, Range{Start: cursors[0], End: cursors[0]})
 	}
 	for _, x := range o.extras {
-		sp := ToScreenPos(x.cursor)
-		r := screen.Range{Start: sp, End: sp}
+		sp := x.cursor
+		r := Range{Start: sp, End: sp}
 		if s := x.sel; s[0] != s[1] {
-			r = screen.Range{Start: ToScreenPos(s[0]), End: ToScreenPos(s[1])}
+			r = Range{Start: s[0], End: s[1]}
 		}
 		cursors = append(cursors, sp)
 		selections = append(selections, r)
 	}
-	title := screen.Title{
+	title := Title{
 		Text:     t.Title(),
 		Dirty:    t.dirty(),
 		ReadOnly: false,
@@ -164,11 +271,11 @@ func textPaneHead(t *Tab, w, h int, o PaneOpts) screen.Pane {
 	if o.title != nil {
 		title = *o.title
 	}
-	return screen.Pane{
+	return Pane{
 		ID:    t.Path(),
-		Kind:  screen.KindText,
+		Kind:  KindText,
 		Title: title,
-		Viewport: screen.Viewport{
+		Viewport: style.Viewport{
 			Top: b.ScrollRow, Rows: h, Cols: max(0, w-GutterWidth(b)),
 			Left: b.ScrollCol, Total: len(b.Lines),
 		},
@@ -186,7 +293,7 @@ func textPaneHead(t *Tab, w, h int, o PaneOpts) screen.Pane {
 
 // textLine is the line row of b with its colors (the highlighter's, may be
 // nil), diagnostics and indent guides (unit apart, see guideUnit).
-func textLine(b *buffer.Buffer, colors [][]string, row int, o PaneOpts, unit int) screen.Line {
+func textLine(b *buffer.Buffer, colors [][]string, row int, o PaneOpts, unit int) PaneLine {
 	line := b.Lines[row]
 	var lc []string
 	if colors != nil && row < len(colors) {
@@ -195,11 +302,11 @@ func textLine(b *buffer.Buffer, colors [][]string, row int, o PaneOpts, unit int
 	ln := sourceLine(len(b.Lines), func(i int) []rune { return b.Lines[i] }, lc, row, o, unit)
 	ln.Diag = lineDiagnostics(line, row, o.diags)
 	if d, ok := HeadDiagnostic(ln.Diag); ok {
-		ln.Marks = append(ln.Marks, screen.Mark{Kind: screen.MarkDiag, Style: DiagStyle(d.Severity)})
+		ln.Marks = append(ln.Marks, style.Mark{Kind: style.MarkDiag, Style: DiagStyle(d.Severity)})
 	}
 	ln.Point = o.point != nil && row >= o.point[0] && row <= o.point[1]
 	if _, ok := o.marks[row]; ok {
-		ln.Marks = append(ln.Marks, screen.Mark{Kind: screen.MarkNote, Style: screen.StyleMark})
+		ln.Marks = append(ln.Marks, style.Mark{Kind: style.MarkNote, Style: style.StyleMark})
 	}
 	return ln
 }
@@ -208,14 +315,14 @@ func textLine(b *buffer.Buffer, colors [][]string, row int, o PaneOpts, unit int
 // per-rune colors of LexColors, may be nil), with indent guides (unit apart)
 // when o asks for them. Every line of source in an editor pane is made by it:
 // a line of a tab, and either side of a diff.
-func sourceLine(n int, line func(int) []rune, lc []string, row int, o PaneOpts, unit int) screen.Line {
+func sourceLine(n int, line func(int) []rune, lc []string, row int, o PaneOpts, unit int) PaneLine {
 	indent := 0
 	var guides []int
 	if o.IndentGuides {
 		indent = guideWidthOf(n, line, row)
 		guides = guideCols(indent, unit)
 	}
-	return screen.Line{
+	return PaneLine{
 		No:     row,
 		Spans:  spansOf(line(row), lc),
 		Marks:  nil,
@@ -225,34 +332,23 @@ func sourceLine(n int, line func(int) []rune, lc []string, row int, o PaneOpts, 
 		Blank:  false,
 		Words:  nil,
 		Indent: indent,
-		Band:   "",
 		Dim:    false,
-		Rule:   false,
 		Point:  false,
 		Note:   "",
-		Head:   nil,
 	}
-}
-
-// ToScreenPos is p as a screen.Pos.
-func ToScreenPos(p buffer.Pos) screen.Pos { return screen.Pos{Line: p.Row, Col: p.Col} }
-
-// PosLess reports whether a comes before b.
-func PosLess(a, b screen.Pos) bool {
-	return a.Line < b.Line || a.Line == b.Line && a.Col < b.Col
 }
 
 // spansOf splits line into runs of one color. lc is the per-rune color
 // ("" = none) of the highlighter, which becomes the theme's name for that
 // color.
-func spansOf(line []rune, lc []string) []screen.Span {
-	var spans []screen.Span
+func spansOf(line []rune, lc []string) []style.Span {
+	var spans []style.Span
 	start := 0
 	for i := 1; i <= len(line); i++ {
 		if i < len(line) && styleAt(lc, i) == styleAt(lc, start) {
 			continue
 		}
-		spans = append(spans, screen.Span{
+		spans = append(spans, style.Span{
 			Text:      string(line[start:i]),
 			Style:     styleAt(lc, start),
 			Bg:        "",
@@ -267,7 +363,7 @@ func spansOf(line []rune, lc []string) []screen.Span {
 	return spans
 }
 
-func styleAt(lc []string, i int) screen.Style {
+func styleAt(lc []string, i int) style.Style {
 	if i < len(lc) {
 		return syntaxStyleOf(lc[i])
 	}
@@ -276,19 +372,19 @@ func styleAt(lc []string, i int) screen.Style {
 
 // syntaxOrder is the order in which syntax colors are looked up by color
 // when several of them have the same one.
-var syntaxOrder = []screen.Style{
-	screen.StyleSyntaxText, screen.StyleSyntaxKeyword, screen.StyleSyntaxType, screen.StyleSyntaxFunction,
-	screen.StyleSyntaxName, screen.StyleSyntaxConst, screen.StyleSyntaxString, screen.StyleSyntaxNumber,
-	screen.StyleSyntaxComment, screen.StyleSyntaxNamespace, screen.StyleSyntaxEscape, screen.StyleSyntaxPreproc,
-	screen.StyleSyntaxControl,
+var syntaxOrder = []style.Style{
+	style.StyleSyntaxText, style.StyleSyntaxKeyword, style.StyleSyntaxType, style.StyleSyntaxFunction,
+	style.StyleSyntaxName, style.StyleSyntaxConst, style.StyleSyntaxString, style.StyleSyntaxNumber,
+	style.StyleSyntaxComment, style.StyleSyntaxNamespace, style.StyleSyntaxEscape, style.StyleSyntaxPreproc,
+	style.StyleSyntaxControl,
 }
 
 // themeCache holds what is derived from the current theme, rebuilt when
 // ThemeGen changes.
 var themeCache struct {
 	gen     int
-	palette screen.Palette
-	byColor map[string]screen.Style // normalized syntax color -> its name
+	palette style.Palette
+	byColor map[string]style.Style // normalized syntax color -> its name
 }
 
 func themeTables() {
@@ -297,7 +393,7 @@ func themeTables() {
 	}
 	themeCache.gen = ThemeGen
 	themeCache.palette = CurTheme.Palette()
-	themeCache.byColor = map[string]screen.Style{}
+	themeCache.byColor = map[string]style.Style{}
 	for _, st := range syntaxOrder {
 		c := normColor(themeCache.palette[st])
 		if _, ok := themeCache.byColor[c]; c != "" && !ok {
@@ -315,7 +411,7 @@ func normColor(s string) string {
 
 // syntaxStyleOf is the name of the syntax color hex ("" when it is none of the
 // theme's, as for colors lexed under the theme before the last switch).
-func syntaxStyleOf(hex string) screen.Style {
+func syntaxStyleOf(hex string) style.Style {
 	if hex == "" {
 		return ""
 	}
@@ -324,7 +420,7 @@ func syntaxStyleOf(hex string) screen.Style {
 }
 
 // StyleColor is the color the current theme gives to st ("" when it has none).
-func StyleColor(st screen.Style) string {
+func StyleColor(st style.Style) string {
 	if st == "" {
 		return ""
 	}
@@ -333,24 +429,24 @@ func StyleColor(st screen.Style) string {
 }
 
 // DiagStyle is the name of the color of a diagnostic of severity sev.
-func DiagStyle(sev screen.Severity) screen.Style {
+func DiagStyle(sev Severity) style.Style {
 	switch sev {
-	case screen.SeverityWarning:
-		return screen.StyleDiagWarn
-	case screen.SeverityInfo:
-		return screen.StyleDiagInfo
-	case screen.SeverityHint:
-		return screen.StyleDiagHint
-	case screen.SeverityError:
+	case SeverityWarning:
+		return style.StyleDiagWarn
+	case SeverityInfo:
+		return style.StyleDiagInfo
+	case SeverityHint:
+		return style.StyleDiagHint
+	case SeverityError:
 		// handled after the switch
 	}
-	return screen.StyleDiagError
+	return style.StyleDiagError
 }
 
 // lineDiagnostics is the diagnostics that touch row, with their range in
 // runes of line. One that starts on an earlier row has Cont set.
-func lineDiagnostics(line []rune, row int, diags []lsp.Diagnostic) []screen.Diagnostic {
-	var out []screen.Diagnostic
+func lineDiagnostics(line []rune, row int, diags []lsp.Diagnostic) []LineDiagnostic {
+	var out []LineDiagnostic
 	for _, dg := range diags {
 		if dg.Range.Start.Line > row || dg.Range.End.Line < row {
 			continue
@@ -365,8 +461,8 @@ func lineDiagnostics(line []rune, row int, diags []lsp.Diagnostic) []screen.Diag
 		if e == s {
 			e = s + 1
 		}
-		out = append(out, screen.Diagnostic{
-			Start: s, End: e, Severity: screen.Severity(sevRank(dg.Severity)),
+		out = append(out, LineDiagnostic{
+			Start: s, End: e, Severity: Severity(sevRank(dg.Severity)),
 			Message: dg.Message, Cont: dg.Range.Start.Line < row,
 		})
 	}
@@ -376,8 +472,8 @@ func lineDiagnostics(line []rune, row int, diags []lsp.Diagnostic) []screen.Diag
 // HeadDiagnostic is the diagnostic that shows at the end of the line and in
 // the gutter: the most severe of those starting on the line, the first of
 // equals.
-func HeadDiagnostic(ds []screen.Diagnostic) (screen.Diagnostic, bool) {
-	var best screen.Diagnostic
+func HeadDiagnostic(ds []LineDiagnostic) (LineDiagnostic, bool) {
+	var best LineDiagnostic
 	found := false
 	for _, d := range ds {
 		if d.Cont {

@@ -12,7 +12,6 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/diff"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/extcmd"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/agent"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
 
 // HunkKind is the kind of change a display row belongs to.
@@ -71,7 +70,7 @@ type View struct {
 	OldSpans, NewSpans map[int][]diff.Span
 	inline             map[[2]string]inlinePair // reused across builds
 
-	Hunks []screen.Hunk // runs of rows of one kind of change, for the change bar
+	Hunks []Hunk // runs of rows of one kind of change, for the change bar
 
 	// the view starts Sub rows below the display row of buffer line SubRow,
 	// to reach base rows that lie between two buffer lines (core/diffleft.go)

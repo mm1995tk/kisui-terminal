@@ -5,10 +5,10 @@ package coretest
 
 import (
 	"github.com/mm1995tk/shijimi-editor/core"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/widget"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/markdown"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
 
 // SyncWith is how the local HEAD of root stands against commit oid
@@ -22,10 +22,10 @@ func RenderMarkdown(src string, w int, o core.MdOpts) core.MdDoc {
 }
 
 // MdRow is one row of the Markdown preview made of spans (markdown.Row).
-func MdRow(spans ...screen.Span) screen.Line { return markdown.Row(spans...) }
+func MdRow(spans ...style.Span) core.Line { return markdown.Row(spans...) }
 
 // PlainSpan is text in the plain style (markdown.PlainSpan).
-func PlainSpan(text string) screen.Span { return markdown.PlainSpan(text) }
+func PlainSpan(text string) style.Span { return markdown.PlainSpan(text) }
 
 // NewInputField is an empty one-line text field of at most limit runes (0 for
 // no limit) (widget.NewInputField).

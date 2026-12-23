@@ -4,7 +4,7 @@ import (
 	"regexp"
 	"testing"
 
-	"github.com/mm1995tk/shijimi-editor/core/screen"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
 )
 
 func TestLookupTheme(t *testing.T) {
@@ -40,11 +40,11 @@ func TestPaletteResolvesNames(t *testing.T) {
 		}
 	}
 	d := DarkPlus.Palette()
-	for s, want := range map[screen.Style]string{
-		screen.StyleSyntaxKeyword: "#569cd6",
-		screen.StyleDiagError:     "#f14c4c",
-		screen.StyleSelection:     "#264f78",
-		screen.StyleModeInsert:    "#73c991",
+	for s, want := range map[style.Style]string{
+		style.StyleSyntaxKeyword: "#569cd6",
+		style.StyleDiagError:     "#f14c4c",
+		style.StyleSelection:     "#264f78",
+		style.StyleModeInsert:    "#73c991",
 	} {
 		if d[s] != want {
 			t.Errorf("dark-plus %s = %q, want %q", s, d[s], want)
@@ -52,11 +52,11 @@ func TestPaletteResolvesNames(t *testing.T) {
 	}
 	// fallbacks match applyTheme: Control -> Keyword, IndentGuide -> LineNo
 	g := GithubDark.Palette()
-	if g[screen.StyleSyntaxControl] != GithubDark.Syntax.Keyword {
-		t.Errorf("control fallback = %q", g[screen.StyleSyntaxControl])
+	if g[style.StyleSyntaxControl] != GithubDark.Syntax.Keyword {
+		t.Errorf("control fallback = %q", g[style.StyleSyntaxControl])
 	}
-	if g[screen.StyleIndent] != "#30363d" {
-		t.Errorf("indent = %q", g[screen.StyleIndent])
+	if g[style.StyleIndent] != "#30363d" {
+		t.Errorf("indent = %q", g[style.StyleIndent])
 	}
 }
 
@@ -142,13 +142,13 @@ func TestPaletteFallbacks(t *testing.T) {
 		Icons:          nil,
 	}
 	p := theme.Palette()
-	if p[screen.StyleIndent] != "#abcdef" {
-		t.Errorf("indent fallback = %q, want LineNo", p[screen.StyleIndent])
+	if p[style.StyleIndent] != "#abcdef" {
+		t.Errorf("indent fallback = %q, want LineNo", p[style.StyleIndent])
 	}
-	if p[screen.StyleSyntaxControl] != "#123456" {
-		t.Errorf("control fallback = %q, want Keyword", p[screen.StyleSyntaxControl])
+	if p[style.StyleSyntaxControl] != "#123456" {
+		t.Errorf("control fallback = %q, want Keyword", p[style.StyleSyntaxControl])
 	}
-	if p[screen.StyleDiagHint] != "#654321" {
-		t.Errorf("hint = %q, want DiagInfo", p[screen.StyleDiagHint])
+	if p[style.StyleDiagHint] != "#654321" {
+		t.Errorf("hint = %q, want DiagInfo", p[style.StyleDiagHint])
 	}
 }

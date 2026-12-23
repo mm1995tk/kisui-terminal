@@ -4,8 +4,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/popup"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
 
 // KeyItem is one row of a list of keys (the guide of the Space tree, the `?`
@@ -1091,14 +1091,14 @@ func (a *Core) pasteSystem(after bool) []Effect {
 }
 
 // MenuOverlay is a menu of key items titled title (the guide of the Space tree
-// or the `?` list of a place), as a screen.Overlay. Each Item has the
+// or the `?` list of a place), as a popup.Overlay. Each Item has the
 // translated label in Label and the key, as KeyName shows it, in Detail. It has no
 // place in a pane (the drawer puts it in a corner). It changes nothing.
 // Drawing it as cells is drawMenu's work.
-func MenuOverlay(title msg.Msg, items []KeyItem) screen.Overlay {
-	var out []screen.Item
+func MenuOverlay(title msg.Msg, items []KeyItem) popup.Overlay {
+	var out []popup.Item
 	for _, it := range items {
-		out = append(out, screen.Item{
+		out = append(out, popup.Item{
 			Label:   msg.T(it.Label),
 			Detail:  msg.S(KeyName(it.Key)),
 			Group:   it.Group,
@@ -1106,20 +1106,17 @@ func MenuOverlay(title msg.Msg, items []KeyItem) screen.Overlay {
 			Matched: nil,
 		})
 	}
-	return screen.Overlay{
-		Kind:      screen.OverlayMenu,
-		Title:     title,
-		Pane:      "",
-		At:        nil,
-		Lines:     nil,
-		Items:     out,
-		Active:    0,
-		Field:     nil,
-		View:      nil,
-		Hint:      msg.Msg{Key: "", Args: nil},
-		CopyLabel: msg.Msg{Key: "", Args: nil},
-		Images:    nil,
-		Compose:   nil,
+	return popup.Overlay{
+		Kind:   popup.OverlayMenu,
+		Title:  title,
+		Pane:   "",
+		At:     nil,
+		Lines:  nil,
+		Items:  out,
+		Active: 0,
+		Field:  nil,
+		View:   nil,
+		Hint:   msg.Msg{Key: "", Args: nil},
 	}
 }
 

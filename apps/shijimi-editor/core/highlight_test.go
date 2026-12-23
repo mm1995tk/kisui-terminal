@@ -11,7 +11,8 @@ import (
 	"github.com/alecthomas/chroma/v2"
 	"github.com/alecthomas/chroma/v2/lexers"
 
-	"github.com/mm1995tk/shijimi-editor/core/screen"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/gitdiff"
 )
 
 // Until an edit is lexed, unchanged lines keep their colors and edited ones
@@ -83,7 +84,7 @@ func goCommentDiffApp(t *testing.T) (*Core, *Tab) {
 
 // commentStyles are the styles of a Go comment and of a Go directive, which
 // the tests below tell apart.
-func commentStyles(t *testing.T) (com, pre screen.Style) {
+func commentStyles(t *testing.T) (com, pre style.Style) {
 	t.Helper()
 	sc := newSyntaxColors(lexers.Get("go"), ChromaStyle)
 	com = syntaxStyleOf(sc.of(chroma.Token{Type: chroma.CommentSingle, Value: "// x"}))
@@ -96,7 +97,7 @@ func commentStyles(t *testing.T) (com, pre screen.Style) {
 
 // styleOfText is the style of the span of ln whose text, with the leading
 // whitespace dropped, is text.
-func styleOfText(ln screen.Line, text string) (screen.Style, bool) {
+func styleOfText(ln PaneLine, text string) (style.Style, bool) {
 	for _, sp := range ln.Spans {
 		if strings.TrimLeft(sp.Text, " \t") == text {
 			return sp.Style, true
@@ -112,7 +113,7 @@ func TestGoCommentHasTheCommentColorEverywhere(t *testing.T) {
 	com, _ := commentStyles(t)
 	o := a.EditorOpts(tb, true).PaneOpts
 
-	check := func(where string, ln screen.Line, text string) {
+	check := func(where string, ln PaneLine, text string) {
 		t.Helper()
 		if st, ok := styleOfText(ln, text); !ok || st != com {
 			t.Errorf("%s: %q has style %q (found %v), want the comment's %q; spans %+v", where, text, st, ok, com, ln.Spans)
@@ -147,11 +148,11 @@ func TestGoCommentHasTheCommentColorEverywhere(t *testing.T) {
 			}
 		}
 	}
-	if !found[string(screen.SideOld)+"//old"] || !found[string(screen.SideNew)+"//foo"] {
+	if !found[string(gitdiff.SideOld)+"//old"] || !found[string(gitdiff.SideNew)+"//foo"] {
 		t.Errorf("the comments are not on their sides: %v", found)
 	}
 
-	check("a code block of Markdown", screen.Line{
+	check("a code block of Markdown", PaneLine{
 		Spans:  LexSpans("\t//foo", chroma.Coalesce(lexers.Get("go"))),
 		No:     0,
 		Marks:  nil,
@@ -161,12 +162,9 @@ func TestGoCommentHasTheCommentColorEverywhere(t *testing.T) {
 		Blank:  false,
 		Words:  nil,
 		Indent: 0,
-		Band:   "",
 		Dim:    false,
-		Rule:   false,
 		Point:  false,
 		Note:   "",
-		Head:   nil,
 	}, "//foo")
 
 	var hover []string
@@ -225,7 +223,7 @@ func TestGoDirectiveColorIsTheSameInLexSpansAndLexColors(t *testing.T) {
 	com, pre := commentStyles(t)
 	cases := []struct {
 		line string
-		want screen.Style
+		want style.Style
 	}{
 		{line: "//foo", want: com},
 		{line: "// foo", want: com},

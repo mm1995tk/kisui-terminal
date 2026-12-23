@@ -14,13 +14,12 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/coretest"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/draw"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/mouse"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/theme"
 )
 
-func previewTestBar(p screen.Pane, h int) []string {
+func previewTestBar(p core.Pane, h int) []string {
 	bar := draw.ScrollBar(p.Viewport.Total, p.Viewport.Top, p.Viewport.Rows, nil)
 	return append(bar, slices.Repeat([]string{theme.StEmpty.Render(" ")}, h-p.Viewport.Rows)...)
 }
@@ -223,11 +222,11 @@ func TestPreviewScrollBarGraphemeAtRightEdge(t *testing.T) {
 
 func TestPreviewScrollBarPadsTruncatedGrapheme(t *testing.T) {
 	a := previewApp(t, t.TempDir(), "")
-	previewInfo := screen.PreviewInfo{Top: 0, Rows: 0, Images: nil}
-	p := screen.Pane{
-		Lines:   []screen.Line{coretest.MdRow(coretest.PlainSpan("x❤️"))},
+	previewInfo := core.PreviewInfo{Top: 0, Rows: 0, Lines: []core.Line{coretest.MdRow(coretest.PlainSpan("x❤️"))}, Images: nil}
+	p := core.Pane{
+		Lines:   nil,
 		Preview: &previewInfo,
-		Viewport: screen.Viewport{
+		Viewport: core.Viewport{
 			Total: 1,
 			Rows:  1,
 			Top:   0,
@@ -235,7 +234,7 @@ func TestPreviewScrollBarPadsTruncatedGrapheme(t *testing.T) {
 			Left:  0,
 		},
 		ID: "",
-		Title: screen.Title{
+		Title: core.Title{
 			Text:     "",
 			Dirty:    false,
 			ReadOnly: false,
@@ -307,7 +306,7 @@ func TestPreviewBottomMarginInBothLayouts(t *testing.T) {
 							t.Fatalf("%v, end %v: margin row %d = %q", size, end, i, margin)
 						}
 					}
-					if end && (p.Preview.Top != p.Preview.Rows-p.Viewport.Rows || p.Lines[len(p.Lines)-1].No != p.Preview.Rows-1) {
+					if end && (p.Preview.Top != p.Preview.Rows-p.Viewport.Rows || p.Preview.Lines[len(p.Preview.Lines)-1].No != p.Preview.Rows-1) {
 						t.Fatalf("%v: document end missing: %+v", size, p.Viewport)
 					}
 				}
@@ -337,7 +336,7 @@ func TestPreviewWheelReadsEveryRowInShortViewport(t *testing.T) {
 				for _, button := range []mouse.Button{mouse.WheelDown, mouse.WheelUp} {
 					seen := make([]bool, p.Viewport.Total)
 					for range p.Viewport.Total {
-						for _, line := range p.Lines {
+						for _, line := range p.Preview.Lines {
 							seen[line.No] = true
 						}
 						before := p.Viewport.Top

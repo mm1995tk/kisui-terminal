@@ -4,8 +4,8 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/x/ansi"
+	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/cells"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/theme"
 )
@@ -17,7 +17,7 @@ import (
 // columns, cutting the labels to fit, when the rows would not fit in maxH: a
 // row that is not drawn could not be seen at all, while a cut label still
 // shows its key.
-func Menu(ov screen.Overlay, maxW, maxH int) []string {
+func Menu(ov core.Overlay, maxW, maxH int) []string {
 	items := ov.Items
 	if len(items) == 0 {
 		return nil
@@ -91,7 +91,7 @@ func Menu(ov screen.Overlay, maxW, maxH int) []string {
 
 // menuLabel is the text of an item's label in a menu, with GroupMark after a
 // group's.
-func menuLabel(it screen.Item) string {
+func menuLabel(it core.Item) string {
 	if it.Group {
 		return i18n.Text(it.Label) + GroupMark
 	}

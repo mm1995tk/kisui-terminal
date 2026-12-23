@@ -9,12 +9,13 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/popup"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/prline"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/widget"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/markdown"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
 
 // Reviewing a pull request inside diff mode (base PR): comments on lines,
@@ -494,13 +495,13 @@ type PrCard struct {
 // each comment a header line, then its body, with a rule between comments.
 func (a *Core) cardDoc(c *PrCard, w int) markdown.Doc {
 	t := c.Thread
-	var lines []screen.Line
-	var images []screen.PreviewImage
+	var lines []style.Line
+	var images []markdown.PreviewImage
 	for i, cm := range t.Comments {
 		if i > 0 {
-			lines = append(lines, markdown.Row(screen.Span{
+			lines = append(lines, markdown.Row(style.Span{
 				Text:      strings.Repeat("─", w),
-				Style:     screen.StyleDim,
+				Style:     style.StyleDim,
 				Bg:        "",
 				Bold:      false,
 				Italic:    false,
@@ -509,10 +510,10 @@ func (a *Core) cardDoc(c *PrCard, w int) markdown.Doc {
 				Link:      "",
 			}))
 		}
-		head := []screen.Span{
+		head := []style.Span{
 			{
 				Text:      "@" + cm.Author,
-				Style:     screen.StyleStrong,
+				Style:     style.StyleStrong,
 				Bold:      true,
 				Bg:        "",
 				Italic:    false,
@@ -522,7 +523,7 @@ func (a *Core) cardDoc(c *PrCard, w int) markdown.Doc {
 			},
 			{
 				Text:      "  " + a.text(relTime(cm.Created)),
-				Style:     screen.StyleDim,
+				Style:     style.StyleDim,
 				Bg:        "",
 				Bold:      false,
 				Italic:    false,
@@ -532,9 +533,9 @@ func (a *Core) cardDoc(c *PrCard, w int) markdown.Doc {
 			},
 		}
 		if i == 0 {
-			head = append(head, screen.Span{
+			head = append(head, style.Span{
 				Text:      " · " + a.text(threadWhere(t)) + a.text(threadState(t)),
-				Style:     screen.StyleDim,
+				Style:     style.StyleDim,
 				Bg:        "",
 				Bold:      false,
 				Italic:    false,
@@ -583,19 +584,45 @@ func (a *Core) FitCard(cols, maxH int) {
 	c.scroll = Clamp(c.scroll, 0, max(0, n-min(n, maxH)))
 }
 
-// CardOverlay is the open card c as a screen.Overlay: the rows in view when
+// CardOverlay is the open review card: the rows in view as an Overlay, and the
+// images among them. An image's Row counts the rows of the whole card, as the
+// No of a line does; only those in view are here.
+type CardOverlay struct {
+	popup.Overlay
+	Images []markdown.PreviewImage
+}
+
+// ComposerOverlay is the open comment editor: the rendered preview of the text as
+// an Overlay, whose View.Rows is the height of the preview with its label
+// (Lines are at most Rows-1) and whose View.Total is not used, the images of
+// the preview, and the text.
+type ComposerOverlay struct {
+	popup.Overlay
+	Images  []markdown.PreviewImage
+	Compose Compose
+}
+
+// Compose はコメントの編集（返信・コメント・レビューの本文）の入力欄。ComposerOverlay の Lines は、その本文を
+// Markdown として描いたもの（プレビュー）になる。
+type Compose struct {
+	Text         string
+	Cursor       buffer.Pos // 入力欄の中の行と桁（rune）
+	PreviewLabel msg.Msg    // プレビューの見出し。置き場所が無いときは空
+}
+
+// CardOverlay is the open card c as it is drawn: the rows in view when
 // scrolled by c.scroll (the rest stays in core), at most maxH of them, w cells
 // wide, with View telling where they are among all of them. It hangs on the
 // line of the thread in the pane of its file (if that is the current one).
 // Lines hold the card's content, header lines included. It changes nothing:
 // FitCard keeps c.scroll in range before the frame (here it is clamped for
 // this call alone). Drawing it is drawCard's work.
-func (a *Core) CardOverlay(c *PrCard, w, maxH int) screen.Overlay {
+func (a *Core) CardOverlay(c *PrCard, w, maxH int) CardOverlay {
 	doc := a.cardDoc(c, w)
 	h := min(len(doc.Lines), maxH)
 	top := Clamp(c.scroll, 0, max(0, len(doc.Lines)-h))
 	end := min(len(doc.Lines), top+h)
-	viewport := screen.Viewport{
+	viewport := style.Viewport{
 		Top:   top,
 		Rows:  h,
 		Cols:  w,
@@ -603,35 +630,33 @@ func (a *Core) CardOverlay(c *PrCard, w, maxH int) screen.Overlay {
 		Left:  0,
 	}
 	var pane string
-	var at *screen.Pos
+	var at *buffer.Pos
 	if t := a.CurText().fileTab(); t != nil && t.Buf.Path != "" && a.RepoPath(t.Buf.Path) == c.Path {
 		pane, at = a.markPlace(t, c.Thread)
 	}
-	var lines []screen.Line
+	var lines []style.Line
 	for i, l := range doc.Lines[top:end] {
 		l.No = top + i
 		lines = append(lines, l)
 	}
-	var images []screen.PreviewImage
+	var images []markdown.PreviewImage
 	for _, im := range doc.Images {
 		if im.Row < end && im.Row+im.Rows > top {
 			images = append(images, im)
 		}
 	}
-	return screen.Overlay{
-		Kind:      screen.OverlayReviewCard,
-		View:      &viewport,
-		Hint:      c.hint(),
-		Pane:      pane,
-		At:        at,
-		Title:     msg.Msg{Key: "", Args: nil},
-		Lines:     lines,
-		Items:     nil,
-		Active:    0,
-		Field:     nil,
-		CopyLabel: msg.Msg{Key: "", Args: nil},
-		Images:    images,
-		Compose:   nil,
+	return CardOverlay{
+		Kind:   popup.OverlayReviewCard,
+		View:   &viewport,
+		Hint:   c.hint(),
+		Pane:   pane,
+		At:     at,
+		Title:  msg.Msg{Key: "", Args: nil},
+		Lines:  lines,
+		Items:  nil,
+		Active: 0,
+		Field:  nil,
+		Images: images,
 	}
 }
 
@@ -923,15 +948,15 @@ func (a *Core) HandleComposerKey(in keys.Key) []Effect {
 	return nil
 }
 
-// ComposerOverlay is the open comment editor as a screen.Overlay, iw cells
+// ComposerOverlay is the open comment editor as it is drawn, iw cells
 // wide inside its border: Title, Hint, the text and cursor in Compose, and
 // in Lines the rendered preview of the text (the first previewRows-1 rows; the
 // label takes the first row). Compose.PreviewLabel is empty when previewRows
 // is 0, as there is no room. It changes nothing. Drawing it is drawComposer's
 // work.
-func (a *Core) ComposerOverlay(iw, previewRows int) screen.Overlay {
+func (a *Core) ComposerOverlay(iw, previewRows int) ComposerOverlay {
 	c := a.Composer
-	viewport := screen.Viewport{
+	viewport := style.Viewport{
 		Rows:  max(0, previewRows),
 		Cols:  iw,
 		Top:   0,
@@ -944,33 +969,32 @@ func (a *Core) ComposerOverlay(iw, previewRows int) screen.Overlay {
 	}
 	text := c.Ta.Value()
 	label := msg.Msg{Key: "", Args: nil}
-	var lines []screen.Line
-	var images []screen.PreviewImage
+	var lines []style.Line
+	var images []markdown.PreviewImage
 	if previewRows > 0 {
 		label = msg.T("rv.preview")
 		lines, images = a.composerPreview(text, iw, previewRows-1)
 	}
-	compose := screen.Compose{Text: text, Cursor: screen.Pos{Line: c.Ta.Line(), Col: c.Ta.Column()}, PreviewLabel: label}
-	return screen.Overlay{
-		Kind:      screen.OverlayReviewCard,
-		Title:     c.Title,
-		Hint:      hint,
-		View:      &viewport,
-		Compose:   &compose,
-		Pane:      "",
-		At:        nil,
-		Lines:     lines,
-		Items:     nil,
-		Active:    0,
-		Field:     nil,
-		CopyLabel: msg.Msg{Key: "", Args: nil},
-		Images:    images,
+	compose := Compose{Text: text, Cursor: buffer.Pos{Row: c.Ta.Line(), Col: c.Ta.Column()}, PreviewLabel: label}
+	return ComposerOverlay{
+		Kind:    popup.OverlayReviewCard,
+		Title:   c.Title,
+		Hint:    hint,
+		View:    &viewport,
+		Pane:    "",
+		At:      nil,
+		Lines:   lines,
+		Items:   nil,
+		Active:  0,
+		Field:   nil,
+		Images:  images,
+		Compose: compose,
 	}
 }
 
 // composerPreview is the first rows lines of text rendered as markdown at
 // width w, and the images on them; nothing when text is blank.
-func (a *Core) composerPreview(text string, w, rows int) ([]screen.Line, []screen.PreviewImage) {
+func (a *Core) composerPreview(text string, w, rows int) ([]style.Line, []markdown.PreviewImage) {
 	if strings.TrimSpace(text) == "" {
 		return nil, nil
 	}
@@ -985,12 +1009,12 @@ func (a *Core) composerPreview(text string, w, rows int) ([]screen.Line, []scree
 		DetailsHint: nil,
 	}, LexSpans)
 	n := min(len(doc.Lines), rows)
-	var lines []screen.Line
+	var lines []style.Line
 	for i, l := range doc.Lines[:n] {
 		l.No = i
 		lines = append(lines, l)
 	}
-	var images []screen.PreviewImage
+	var images []markdown.PreviewImage
 	for _, im := range doc.Images {
 		if im.Row < n {
 			images = append(images, im)

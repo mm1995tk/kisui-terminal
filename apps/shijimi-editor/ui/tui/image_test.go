@@ -13,7 +13,6 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/draw"
 )
 
@@ -73,10 +72,10 @@ func TestImageViewFromData(t *testing.T) {
 	if v.Err != nil || v.Format != "png" || v.Name() != "page.png" {
 		t.Fatalf("view = %+v", v)
 	}
-	if got := len(draw.ImagePane(screen.Pane{
+	if got := len(draw.ImagePane(core.Pane{
 		Caption: v.Info(),
 		ID:      "",
-		Title: screen.Title{
+		Title: core.Title{
 			Text:     "",
 			Dirty:    false,
 			ReadOnly: false,
@@ -89,7 +88,7 @@ func TestImageViewFromData(t *testing.T) {
 			NoteWarn: false,
 		},
 		Kind: "",
-		Viewport: screen.Viewport{
+		Viewport: core.Viewport{
 			Top:   0,
 			Rows:  0,
 			Cols:  0,
@@ -127,8 +126,8 @@ func TestBuildImagePane(t *testing.T) {
 	v := &imageView
 	a := appWithTabs(t, nil, core.NewImageTab(v))
 	p := a.core.BuildImagePane(a.core.Tabs[0], 30, 12)
-	want := screen.ImageRef{Blob: core.BlobFile + "/x/a.png", Width: 400, Height: 300, Format: "png", Size: 2048}
-	if p.Kind != screen.KindImage || p.Title.Text != "a.png" || p.Image == nil || *p.Image != want || tr(p.Caption) != "PNG  400×300  2.0 KB" {
+	want := core.PaneImage{Blob: core.BlobFile + "/x/a.png", Width: 400, Height: 300, Format: "png", Size: 2048}
+	if p.Kind != core.KindImage || p.Title.Text != "a.png" || p.Image == nil || *p.Image != want || tr(p.Caption) != "PNG  400×300  2.0 KB" {
 		t.Fatalf("pane = %+v", p)
 	}
 	if p.Viewport.Cols != 30 || p.Viewport.Rows != 12 {

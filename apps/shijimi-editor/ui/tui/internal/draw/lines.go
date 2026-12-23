@@ -9,7 +9,6 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/cells"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/theme"
 )
@@ -28,7 +27,7 @@ const (
 // titleCopyLabel is the copy icon of title: a Nerd Font glyph when icons is
 // on (the file-icons setting), otherwise a word. It is "" when the title has
 // no icon.
-func titleCopyLabel(title *screen.Title, icons bool) string {
+func titleCopyLabel(title *core.Title, icons bool) string {
 	if title == nil || !title.Copy {
 		return ""
 	}
@@ -46,7 +45,7 @@ func titleCopyLabel(title *screen.Title, icons bool) string {
 // TitleCopyWidth is the width of the copy icon at the start of a title row of
 // width w, or 0 when the title has none or the pane is too narrow. The width
 // stays the same when the icon shows a copy, so the path does not move.
-func TitleCopyWidth(title *screen.Title, w int, icons bool) int {
+func TitleCopyWidth(title *core.Title, w int, icons bool) int {
 	if titleCopyLabel(title, icons) == "" {
 		return 0
 	}
@@ -64,7 +63,7 @@ func TitleCopyWidth(title *screen.Title, w int, icons bool) int {
 
 // copyButton is the copy icon of title, bw (from TitleCopyWidth) wide, or ""
 // when bw is 0.
-func copyButton(title *screen.Title, bw int, icons bool) string {
+func copyButton(title *core.Title, bw int, icons bool) string {
 	if bw == 0 {
 		return ""
 	}
@@ -77,7 +76,7 @@ func copyButton(title *screen.Title, bw int, icons bool) string {
 
 // Title draws title as a row of width w. current is whether the pane is
 // the one with the focus.
-func Title(title *screen.Title, w int, current, icons bool) string {
+func Title(title *core.Title, w int, current, icons bool) string {
 	if title == nil {
 		return theme.StTabBar.Render(strings.Repeat(" ", w))
 	}
@@ -99,7 +98,7 @@ func Title(title *screen.Title, w int, current, icons bool) string {
 
 // Status draws s as a row of width w, with the confirmation ov (if any)
 // in the place of the message.
-func Status(s screen.Status, ov *screen.Overlay, w int) string {
+func Status(s core.Status, ov *core.Overlay, w int) string {
 	var prefix string
 	prefixW := 0
 	if s.Mode != "" {
@@ -140,7 +139,7 @@ func Status(s screen.Status, ov *screen.Overlay, w int) string {
 	right += s.Version + " "
 	st := theme.StStatus
 	switch {
-	case ov != nil && ov.Kind == screen.OverlayConfirm:
+	case ov != nil && ov.Kind == core.OverlayConfirm:
 		st = theme.StStatusError
 		if len(ov.Items) > 0 {
 			right = "" // the question must not be cut off
@@ -158,13 +157,13 @@ func Status(s screen.Status, ov *screen.Overlay, w int) string {
 }
 
 // modeStyleOf is the lipgloss style of the mode color st.
-func modeStyleOf(st screen.Style) lipgloss.Style {
-	// screen.Style lists every color of the screen; only the mode colors come here.
+func modeStyleOf(st core.Style) lipgloss.Style {
+	// core.Style lists every color of the screen; only the mode colors come here.
 	//exhaustive:ignore
 	switch st {
-	case screen.StyleModeInsert:
+	case core.StyleModeInsert:
 		return theme.ModeStyles[core.ModeInsert]
-	case screen.StyleModeSelect:
+	case core.StyleModeSelect:
 		return theme.ModeStyles[core.ModeSelect]
 	}
 	return theme.ModeStyles[core.ModeNormal]
@@ -173,13 +172,13 @@ func modeStyleOf(st screen.Style) lipgloss.Style {
 // Cmdline draws the ":" / "/" line of width w. input is the text field as
 // the widget draws it (its scrolling and cursor), which stays until the
 // widget is replaced by our own type (P4).
-func Cmdline(c screen.Cmdline, input string, w int) string {
+func Cmdline(c core.InputLine, input string, w int) string {
 	return theme.StPanel.Render(i18n.Text(c.Prefix)) + theme.FitStyled(input, w-1, theme.StPanel)
 }
 
 // Find draws the find bar of width w, with the text field as the widget
 // draws it (see Cmdline).
-func Find(c screen.Cmdline, input string, w int) string {
+func Find(c core.InputLine, input string, w int) string {
 	label := theme.StFindLabel.Render(i18n.Text(c.Prefix))
 	hint := theme.StFind.Render(i18n.Text(c.Hint))
 	iw := FindInputCells(w)

@@ -6,8 +6,8 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core/cells"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
 
 // wrapHover wraps each logical line to w cells. A rule and a heading are left
@@ -170,32 +170,32 @@ func NewHoverView(text string, diags []HoverDiag, boxW, boxH int, fill bool, st 
 	}
 }
 
-// Overlay is the popup as a screen.Overlay: the rows in view when scrolled by
+// Overlay is the popup as a HoverOverlay: the rows in view when scrolled by
 // scroll (the rest stays in core), with View telling where they are among all
 // of them. focus is the current section, copied the one just copied (-1:
 // none). The caller says which pane it hangs on and from where.
-func (v HoverView) Overlay(scroll, focus, copied int) screen.Overlay {
+func (v HoverView) Overlay(scroll, focus, copied int) HoverOverlay {
 	scroll = clamp(scroll, 0, v.MaxScroll())
 	end := min(scroll+v.Height, len(v.lines))
-	viewport := screen.Viewport{
+	viewport := style.Viewport{
 		Top:   scroll,
 		Rows:  v.Height,
 		Cols:  v.Width,
 		Total: len(v.lines),
 		Left:  0,
 	}
-	var lines []screen.Line
+	var lines []HoverLine
 	for i, l := range v.lines[scroll:end] {
-		var head *screen.HoverHead
-		var spans []screen.Span
+		var head *HoverHead
+		var spans []style.Span
 		if l.head > 0 {
 			sec := l.head - 1
 			s := v.secs[sec]
-			severity, sevStyle := msg.Msg{Key: "", Args: nil}, screen.Style("")
+			severity, sevStyle := msg.Msg{Key: "", Args: nil}, style.Style("")
 			if s.kind == HoverDiagnostic {
 				severity, sevStyle = hoverSeverity(s.sev), s.sevStyle
 			}
-			hoverHead := screen.HoverHead{
+			hoverHead := HoverHead{
 				Title:    hoverTitle(s.kind),
 				Focus:    sec == focus,
 				Copied:   sec == copied,
@@ -213,7 +213,7 @@ func (v HoverView) Overlay(scroll, focus, copied int) screen.Overlay {
 			for _, c := range l.cells[j:k] {
 				runes = append(runes, c.R)
 			}
-			spans = append(spans, screen.Span{
+			spans = append(spans, style.Span{
 				Text:      string(runes),
 				Style:     l.cells[j].St,
 				Link:      l.cells[j].Link,
@@ -225,57 +225,27 @@ func (v HoverView) Overlay(scroll, focus, copied int) screen.Overlay {
 			})
 			j = k
 		}
-		lines = append(lines, screen.Line{
-			No:     scroll + i,
-			Rule:   l.rule,
-			Spans:  spans,
-			Marks:  nil,
-			Diag:   nil,
-			Guides: nil,
-			Bright: nil,
-			Blank:  false,
-			Words:  nil,
-			Indent: 0,
-			Band:   "",
-			Dim:    false,
-			Point:  false,
-			Note:   "",
-			Head:   head,
+		lines = append(lines, HoverLine{
+			No:    scroll + i,
+			Rule:  l.rule,
+			Spans: spans,
+			Head:  head,
 		})
 	}
 	for v.fill && len(lines) < v.Height { // the zoomed popup keeps its size
-		lines = append(lines, screen.Line{
-			No:     -1,
-			Spans:  nil,
-			Marks:  nil,
-			Diag:   nil,
-			Guides: nil,
-			Bright: nil,
-			Blank:  false,
-			Words:  nil,
-			Indent: 0,
-			Band:   "",
-			Dim:    false,
-			Rule:   false,
-			Point:  false,
-			Note:   "",
-			Head:   nil,
+		lines = append(lines, HoverLine{
+			No:    -1,
+			Spans: nil,
+			Rule:  false,
+			Head:  nil,
 		})
 	}
-	return screen.Overlay{
-		Kind:      screen.OverlayHover,
-		View:      &viewport,
-		Hint:      HoverKeys(),
-		Pane:      "",
-		At:        nil,
-		Title:     msg.Msg{Key: "", Args: nil},
-		Lines:     lines,
-		Items:     nil,
-		Active:    0,
-		Field:     nil,
-		CopyLabel: msg.Msg{Key: "", Args: nil},
-		Images:    nil,
-		Compose:   nil,
+	return HoverOverlay{
+		View:  viewport,
+		Hint:  HoverKeys(),
+		Pane:  "",
+		At:    nil,
+		Lines: lines,
 	}
 }
 

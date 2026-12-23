@@ -1,4 +1,7 @@
-package screen
+// Package style は、画面の行がどう見えるかの共通の語彙を持つ：テーマの色の名前、同じスタイルの区間、行、行番号の横の印。
+//
+// 色は RGB ではなく名前（Style）で持ち、名前 → 色の対応は Palette が表す。描くのは UI。
+package style
 
 import "slices"
 

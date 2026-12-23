@@ -5,13 +5,12 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/cells"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/theme"
 )
 
 // Completion draws a completion Overlay as a box of cells.
-func Completion(ov screen.Overlay) []string {
+func Completion(ov core.Overlay) []string {
 	w := 20
 	for _, it := range ov.Items {
 		w = max(w, ansi.StringWidth(cells.Visible(i18n.Text(it.Label)))+10)

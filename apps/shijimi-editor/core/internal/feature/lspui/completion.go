@@ -5,9 +5,9 @@ import (
 	"strings"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/popup"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/lsp"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
 
 // FilterCompletions is the candidates of all that the typed prefix matches,
@@ -60,19 +60,19 @@ var completionKinds = map[int]string{
 	9: "module", 10: "prop", 12: "value", 13: "enum", 14: "keyword", 15: "snippet", 21: "const", 22: "struct", 25: "type",
 }
 
-// CompletionOverlay is the completion popup as a screen.Overlay: the
+// CompletionOverlay is the completion popup as a popup.Overlay: the
 // candidates in view (maxH of them at most, ten at most, scrolled so that the
 // selected one sel shows) with Active the selected one among them, anchored
 // at the cell at of the pane pane.
-func CompletionOverlay(cands []lsp.CompletionItem, sel, maxH int, pane string, at screen.Pos) screen.Overlay {
+func CompletionOverlay(cands []lsp.CompletionItem, sel, maxH int, pane string, at buffer.Pos) popup.Overlay {
 	n := min(len(cands), maxH, 10)
 	start := 0
 	if sel >= n {
 		start = sel - n + 1
 	}
-	var items []screen.Item
+	var items []popup.Item
 	for _, it := range cands[start : start+n] {
-		items = append(items, screen.Item{
+		items = append(items, popup.Item{
 			Label:   msg.S(it.Label),
 			Detail:  msg.S(it.Detail),
 			Kind:    msg.S(completionKinds[it.Kind]),
@@ -80,19 +80,16 @@ func CompletionOverlay(cands []lsp.CompletionItem, sel, maxH int, pane string, a
 			Group:   false,
 		})
 	}
-	return screen.Overlay{
-		Kind:      screen.OverlayCompletion,
-		Pane:      pane,
-		At:        &at,
-		Active:    sel - start,
-		Title:     msg.Msg{Key: "", Args: nil},
-		Lines:     nil,
-		Items:     items,
-		Field:     nil,
-		View:      nil,
-		Hint:      msg.Msg{Key: "", Args: nil},
-		CopyLabel: msg.Msg{Key: "", Args: nil},
-		Images:    nil,
-		Compose:   nil,
+	return popup.Overlay{
+		Kind:   popup.OverlayCompletion,
+		Pane:   pane,
+		At:     &at,
+		Active: sel - start,
+		Title:  msg.Msg{Key: "", Args: nil},
+		Lines:  nil,
+		Items:  items,
+		Field:  nil,
+		View:   nil,
+		Hint:   msg.Msg{Key: "", Args: nil},
 	}
 }

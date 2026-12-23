@@ -3,8 +3,8 @@ package core
 import (
 	"testing"
 
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/popup"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
 
 func TestConfirmOverlay(t *testing.T) {
@@ -15,7 +15,7 @@ func TestConfirmOverlay(t *testing.T) {
 	yesNo := YesNo{Prompt: msg.S("close a.txt? (y/n)"), yes: nil, no: nil}
 	a.Confirm = &yesNo
 	ov := a.ConfirmOverlay()
-	if ov == nil || ov.Kind != screen.OverlayConfirm || ov.Pane != "" || ov.At != nil || len(ov.Items) != 2 || tt(ov.Title) != "close a.txt? (y/n)" {
+	if ov == nil || ov.Kind != popup.OverlayConfirm || ov.Pane != "" || ov.At != nil || len(ov.Items) != 2 || tt(ov.Title) != "close a.txt? (y/n)" {
 		t.Fatalf("overlay = %+v", ov)
 	}
 	if !a.StatusOf().Msg.IsZero() {

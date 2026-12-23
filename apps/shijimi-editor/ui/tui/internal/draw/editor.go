@@ -13,7 +13,6 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/cells"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/theme"
 )
@@ -21,7 +20,7 @@ import (
 // TextPane draws the Pane of a text file as exactly h lines of width w.
 // It reads only p and o: the cell width of characters, tab stops, the line
 // numbers and the colors of the theme are decided here.
-func TextPane(p screen.Pane, w, h int, o core.EditorOpts) []string {
+func TextPane(p core.Pane, w, h int, o core.EditorOpts) []string {
 	ld := NewLineDrawer(p, w, o)
 	out := make([]string, 0, h)
 	for i := range h {
@@ -37,7 +36,7 @@ func TextPane(p screen.Pane, w, h int, o core.EditorOpts) []string {
 // LineDrawer draws the lines of one text pane (a Pane of Kind text, or the
 // changed side of a diff) as cells of the width the pane has.
 type LineDrawer struct {
-	p         screen.Pane
+	p         core.Pane
 	o         core.EditorOpts
 	gw, textW int
 	scrollCol int
@@ -52,7 +51,7 @@ func (d LineDrawer) fading(fade bool) LineDrawer {
 	return d
 }
 
-func NewLineDrawer(p screen.Pane, w int, o core.EditorOpts) LineDrawer {
+func NewLineDrawer(p core.Pane, w int, o core.EditorOpts) LineDrawer {
 	gw := core.GutterWidthFor(p.Viewport.Total)
 	return LineDrawer{
 		p: p, o: o, gw: gw, textW: max(0, w-gw), scrollCol: p.Viewport.Left,
@@ -63,7 +62,7 @@ func NewLineDrawer(p screen.Pane, w int, o core.EditorOpts) LineDrawer {
 }
 
 // Draw draws the line pl, which is one of ld.p.Lines.
-func (ld LineDrawer) Draw(pl screen.Line) string {
+func (ld LineDrawer) Draw(pl core.PaneLine) string {
 	if pl.Note != "" {
 		return drawNoteRow(pl.Note, ld.gw, ld.gw+ld.textW)
 	}
@@ -79,12 +78,12 @@ func (ld LineDrawer) Draw(pl screen.Line) string {
 	}
 	// a diff row keeps its own background under the cursor, so an added
 	// line stays green when the cursor is on it
-	if p.Kind == screen.KindDiff && ChangedLine(pl) {
+	if p.Kind == core.KindDiff && ChangedLine(pl) {
 		lineBg = theme.CAddBg
 		if pl.Dim {
 			lineBg = theme.CSideBg // HEAD has drifted from its remote: gray, not green
 		}
-	} else if p.Kind == screen.KindDiff && IsDeletedLine(pl) { // the base side of a diff
+	} else if p.Kind == core.KindDiff && IsDeletedLine(pl) { // the base side of a diff
 		lineBg = theme.CDelBg
 		if pl.Dim {
 			lineBg = theme.CSideBg
@@ -107,7 +106,7 @@ func (ld LineDrawer) Draw(pl screen.Line) string {
 		}
 	}
 	var sb strings.Builder
-	var hd *screen.Diagnostic // the diagnostic shown at the end of the line
+	var hd *core.LineDiagnostic // the diagnostic shown at the end of the line
 	if d, ok := core.HeadDiagnostic(pl.Diag); ok {
 		hd = &d
 	}
@@ -117,7 +116,7 @@ func (ld LineDrawer) Draw(pl screen.Line) string {
 	}
 	diagMark := ""
 	for _, m := range pl.Marks {
-		if m.Kind == screen.MarkDiag {
+		if m.Kind == core.MarkDiag {
 			diagMark = core.StyleColor(m.Style)
 		}
 	}
@@ -129,7 +128,7 @@ func (ld LineDrawer) Draw(pl screen.Line) string {
 		sb.WriteString(theme.BgFg(lineBg, mark).Render("●"))
 	} else if IsDeletedLine(pl) {
 		sb.WriteString(theme.BgFg(lineBg, theme.CDelSign).Render("-"))
-	} else if pl.HasMark(screen.MarkNote) {
+	} else if pl.HasMark(core.MarkNote) {
 		sb.WriteString(theme.BgFg(lineBg, theme.CMark).Render("◆"))
 	} else if diagMark != "" {
 		sb.WriteString(theme.BgFg(lineBg, diagMark).Render("●"))
@@ -161,9 +160,9 @@ func (ld LineDrawer) Draw(pl screen.Line) string {
 		return false
 	}
 	inSel := func(col int) bool {
-		at := screen.Pos{Line: row, Col: col}
+		at := core.Pos{Row: row, Col: col}
 		for _, s := range p.Selections {
-			if !core.PosLess(at, s.Start) && core.PosLess(at, s.End) {
+			if !at.Less(s.Start) && at.Less(s.End) {
 				return true
 			}
 		}
@@ -171,7 +170,7 @@ func (ld LineDrawer) Draw(pl screen.Line) string {
 	}
 	isCursor := func(col int) bool {
 		for _, c := range p.Cursors {
-			if c.Line == row && c.Col == col {
+			if c.Row == row && c.Col == col {
 				return true
 			}
 		}

@@ -10,8 +10,8 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/ctl"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/popup"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/lsp"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
 
 // pointCall sends "point" and returns the reply with the Effects of the request.
@@ -93,7 +93,7 @@ func TestPointOpensTheFileAndLightsTheLines(t *testing.T) {
 		t.Errorf("bubble = %d %d %v", s, e, ok)
 	}
 	ov := a.Point.Overlay(40, 5)
-	if ov.Kind != screen.OverlayPoint || ov.Title.Key != "point.title" || ov.Hint.Key != "point.hint" || len(ov.Lines) != 1 || ov.Lines[0].Spans[0].Text != "the words" {
+	if ov.Kind != popup.OverlayPoint || ov.Title.Key != "point.title" || ov.Hint.Key != "point.hint" || len(ov.Lines) != 1 || ov.Lines[0].Spans[0].Text != "the words" {
 		t.Errorf("overlay = %+v", ov)
 	}
 

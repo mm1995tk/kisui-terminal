@@ -7,7 +7,6 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/cells"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/theme"
 )
@@ -15,7 +14,7 @@ import (
 // Palette draws a palette Overlay as a box w cells wide. in is the TUI's
 // state of the input (what is in view of a long text); the Overlay holds the
 // text and the caret.
-func Palette(ov screen.Overlay, in *core.InputField, w int) []string {
+func Palette(ov core.Overlay, in *core.InputField, w int) []string {
 	var out []string
 	label := core.PaletteLabel(cells.Visible(i18n.Text(ov.Title)), ov.Field.Prefix)
 	out = append(out, theme.StPaletteBox.Render(cells.Fit("", w)))
@@ -31,9 +30,9 @@ func Palette(ov screen.Overlay, in *core.InputField, w int) []string {
 }
 
 // Trust draws the question whether to trust the folder as a box w cells
-// wide: the title, the lines that explain it (a dim one is a note), the
+// wide: the title, the lines that explain it (one in StyleDim is a note), the
 // answers, and the hint.
-func Trust(ov screen.Overlay, w, h int) []string {
+func Trust(ov core.Overlay, w, h int) []string {
 	text := func(s string) string { return cells.Fit(" "+cells.Visible(s), w) }
 	out := []string{theme.StPaletteBox.Render(text(i18n.Text(ov.Title)))}
 	lines := ov.Lines
@@ -47,7 +46,7 @@ func Trust(ov screen.Overlay, w, h int) []string {
 		for _, sp := range l.Spans {
 			sb.WriteString(cells.Visible(sp.Text))
 		}
-		if l.Dim {
+		if len(l.Spans) > 0 && l.Spans[0].Style == core.StyleDim {
 			out = append(out, theme.StPaletteDim.Render(text(sb.String())))
 		} else {
 			out = append(out, theme.StPalette.Render(text(sb.String())))
@@ -72,7 +71,7 @@ func Trust(ov screen.Overlay, w, h int) []string {
 	return out
 }
 
-func RenderItem(it screen.Item, w int, selected bool) string {
+func RenderItem(it core.Item, w int, selected bool) string {
 	base, hi := theme.StPalette, theme.StPaletteHi
 	if selected {
 		base, hi = theme.StPaletteSel, theme.StPaletteHiS

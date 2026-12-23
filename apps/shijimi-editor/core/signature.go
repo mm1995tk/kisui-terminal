@@ -4,10 +4,10 @@ import (
 	"context"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/popup"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/lspui"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/lsp"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
 
 // SigHelp is the signature help popup and the count that tells a stale reply.
@@ -95,14 +95,14 @@ func (a *Core) signatureTyped(t *Tab, r rune) []Effect {
 	return nil
 }
 
-// Overlay is the popup as a screen.Overlay: one line, the signature with the
+// Overlay is the popup as a popup.Overlay: one line, the signature with the
 // active parameter in its own span, anchored at the cursor. It changes
 // nothing. Drawing it as cells is drawSignature's work.
-func (s *SignaturePopup) Overlay() screen.Overlay {
+func (s *SignaturePopup) Overlay() popup.Overlay {
 	pane := ""
-	var at *screen.Pos
+	var at *buffer.Pos
 	if s.tab != nil {
-		cur := ToScreenPos(s.tab.Buf.Cur)
+		cur := s.tab.Buf.Cur
 		pane, at = s.tab.Path(), &cur
 	}
 	return lspui.SignatureOverlay(s.Help, pane, at)

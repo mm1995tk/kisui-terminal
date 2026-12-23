@@ -14,7 +14,6 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/draw"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/mouse"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/theme"
@@ -60,7 +59,7 @@ func TestOpenNewFileAgainstHeadIsOnePane(t *testing.T) {
 		t.Errorf("new file is split: %+v", g)
 	}
 	for _, k := range core.BarKinds(len(dv.Rows), len(dv.Rows), dv.Hunks) {
-		if k != screen.MarkAdded {
+		if k != core.MarkAdded {
 			t.Errorf("bar cell %v, want added", k)
 		}
 	}
@@ -488,8 +487,8 @@ func TestDiffPanes(t *testing.T) {
 		t.Fatalf("split diff has %d panes", len(panes))
 	}
 	left, right := panes[0], panes[1]
-	if left.Kind != screen.KindDiff || right.Kind != screen.KindDiff ||
-		left.Diff.Side != screen.SideOld || right.Diff.Side != screen.SideNew {
+	if left.Kind != core.KindDiff || right.Kind != core.KindDiff ||
+		left.Diff.Side != core.SideOld || right.Diff.Side != core.SideNew {
 		t.Errorf("kinds/sides: %+v %+v", left.Diff, right.Diff)
 	}
 	if len(left.Lines) != len(dv.Rows) || len(right.Lines) != len(dv.Rows) {
@@ -505,7 +504,7 @@ func TestDiffPanes(t *testing.T) {
 	if l := left.Lines[0]; draw.IsDeletedLine(l) || draw.ChangedLine(right.Lines[0]) {
 		t.Errorf("context row is marked: %+v %+v", l, right.Lines[0])
 	}
-	if want := []screen.Hunk{{Start: 1, End: 2, Kind: screen.MarkDeleted}, {Start: 4, End: 5, Kind: screen.MarkAdded}}; !reflect.DeepEqual(right.Diff.Hunks, want) {
+	if want := []core.Hunk{{Start: 1, End: 2, Kind: core.MarkDeleted}, {Start: 4, End: 5, Kind: core.MarkAdded}}; !reflect.DeepEqual(right.Diff.Hunks, want) {
 		t.Errorf("hunks = %v", right.Diff.Hunks)
 	}
 	if right.Title.Text != "a.txt" || right.Title.Added != 1 || right.Title.Deleted != 1 {
@@ -515,7 +514,7 @@ func TestDiffPanes(t *testing.T) {
 	a.core.Gd.Split = false
 	dv = a.core.DiffFor(tb)
 	panes = a.core.BuildDiffPanes(tb, dv, a.dvGeom(a.layout()), a.core.EditorOpts(tb, true).PaneOpts)
-	if len(panes) != 1 || panes[0].Diff.Side != screen.SideUnified {
+	if len(panes) != 1 || panes[0].Diff.Side != core.SideUnified {
 		t.Fatalf("unified diff: %+v", panes)
 	}
 	if l := panes[0].Lines[1]; !draw.IsDeletedLine(l) || l.No != 1 || l.Spans[0].Text != "b" {

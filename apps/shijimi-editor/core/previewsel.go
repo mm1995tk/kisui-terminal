@@ -5,8 +5,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/mm1995tk/shijimi-editor/core/cells"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/markdown"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
 
 // Text of the Markdown preview picked with the mouse. A press on the preview
@@ -123,7 +123,7 @@ func (a *Core) PreviewSelMove(t *Tab, w int, p TextPos, release bool) {
 
 // PreviewSelCols returns the columns [s0, s1) of row of t's preview, w
 // columns wide, that are drawn selected; s0 == s1 when none are.
-func (a *Core) PreviewSelCols(t *Tab, w int, row int, l screen.Line) (int, int) {
+func (a *Core) PreviewSelCols(t *Tab, w int, row int, l style.Line) (int, int) {
 	s := a.PrevSel
 	if !s.On || !a.previewSelLive(t, w) {
 		return 0, 0
@@ -137,7 +137,7 @@ func (a *Core) PreviewSelCols(t *Tab, w int, row int, l screen.Line) (int, int) 
 }
 
 // linePlain is the text of a row of the preview as it is drawn.
-func linePlain(l screen.Line) string {
+func linePlain(l style.Line) string {
 	var sb strings.Builder
 	for _, sp := range l.Spans {
 		sb.WriteString(cells.Visible(sp.Text))

@@ -1,8 +1,8 @@
 package core
 
 import (
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/popup"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/widget"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
 
 // frameq.go is what the drawing of a frame (ui/tui's renderFrame) asks
@@ -33,7 +33,7 @@ func (a *Core) SignatureTab() *Tab {
 }
 
 // Overlay is the signature help as an Overlay.
-func (sh *SigHelp) Overlay() screen.Overlay { return sh.popup.Overlay() }
+func (sh *SigHelp) Overlay() popup.Overlay { return sh.popup.Overlay() }
 
 // CardOpen reports whether a review thread is shown (it gives way to the
 // comment editor).
@@ -46,7 +46,7 @@ func (a *Core) Composing() bool { return a.Composer != nil }
 func (a *Core) PaletteOpen() bool { return a.Pal.Open }
 
 // PaletteOverlay is the command palette as an Overlay.
-func (a *Core) PaletteOverlay() screen.Overlay { return a.Pal.Overlay() }
+func (a *Core) PaletteOverlay() popup.Overlay { return a.Pal.Overlay() }
 
 // PaletteField is the palette's input line, which the drawing places the
 // cursor in.
@@ -63,4 +63,4 @@ func (il *IDELink) ProposalsOpen() bool { return il.props.Len() > 0 }
 
 // CompletionOverlay is the completion popup as an Overlay, showing at most
 // rows of its items.
-func (a *Core) CompletionOverlay(rows int) screen.Overlay { return a.Comp.Overlay(rows) }
+func (a *Core) CompletionOverlay(rows int) popup.Overlay { return a.Comp.Overlay(rows) }

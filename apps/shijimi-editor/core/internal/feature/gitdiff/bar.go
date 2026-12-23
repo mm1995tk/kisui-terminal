@@ -3,7 +3,7 @@ package gitdiff
 import (
 	"sort"
 
-	"github.com/mm1995tk/shijimi-editor/core/screen"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
 )
 
 // BarRange returns the display rows [lo, hi) that cell i of a bar h cells
@@ -26,8 +26,8 @@ func BarRange(i, h, n int) (lo, hi int) {
 // BarKinds returns the kind of change in every cell of a bar h cells high
 // over total display rows ("" = none). A cell holding several kinds counts
 // as a rewrite.
-func BarKinds(total, h int, hunks []screen.Hunk) []screen.MarkKind {
-	kinds := make([]screen.MarkKind, h)
+func BarKinds(total, h int, hunks []Hunk) []style.MarkKind {
+	kinds := make([]style.MarkKind, h)
 	for i := range kinds {
 		lo, hi := BarRange(i, h, total)
 		for j := sort.Search(len(hunks), func(j int) bool { return hunks[j].End > lo }); j < len(hunks) && hunks[j].Start < hi; j++ {
@@ -35,7 +35,7 @@ func BarKinds(total, h int, hunks []screen.Hunk) []screen.MarkKind {
 			case kinds[i] == "":
 				kinds[i] = hunks[j].Kind
 			case kinds[i] != hunks[j].Kind:
-				kinds[i] = screen.MarkModified
+				kinds[i] = style.MarkModified
 			}
 		}
 	}
@@ -43,8 +43,8 @@ func BarKinds(total, h int, hunks []screen.Hunk) []screen.MarkKind {
 }
 
 // HunksOf is the runs of rows of one kind of change, as the Pane tells them.
-func HunksOf(rows []Row) []screen.Hunk {
-	var out []screen.Hunk
+func HunksOf(rows []Row) []Hunk {
+	var out []Hunk
 	for i, r := range rows {
 		if r.Hunk == HunkNone {
 			continue
@@ -54,21 +54,21 @@ func HunksOf(rows []Row) []screen.Hunk {
 			out[n-1].End++
 			continue
 		}
-		out = append(out, screen.Hunk{Start: i, End: i + 1, Kind: k})
+		out = append(out, Hunk{Start: i, End: i + 1, Kind: k})
 	}
 	return out
 }
 
-func HunkMark(k HunkKind) screen.MarkKind {
+func HunkMark(k HunkKind) style.MarkKind {
 	switch k {
 	case HunkAdd:
-		return screen.MarkAdded
+		return style.MarkAdded
 	case HunkDel:
-		return screen.MarkDeleted
+		return style.MarkDeleted
 	case HunkNone, HunkMod:
 		// handled after the switch
 	}
-	return screen.MarkModified
+	return style.MarkModified
 }
 
 // BarTarget is the first row to show when cell i of a bar h cells high, over

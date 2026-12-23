@@ -57,7 +57,7 @@ func TestPointLinesWrap(t *testing.T) {
 		Bare:   false,
 	})
 	ov := pg.Overlay(7, 2) // 3 cells of text, 2 rows
-	if len(ov.Lines) != 2 || ov.Lines[1].Spans[0].Text != "c …" || ov.At.Line != 3 {
+	if len(ov.Lines) != 2 || ov.Lines[1].Spans[0].Text != "c …" || ov.At.Row != 3 {
 		t.Errorf("cut overlay = %+v", ov.Lines)
 	}
 }

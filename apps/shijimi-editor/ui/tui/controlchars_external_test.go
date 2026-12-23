@@ -8,7 +8,6 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/draw"
 )
 
@@ -19,8 +18,8 @@ const bad = "x\x1b[8mhidden\u009b"
 // A control character in text from a language server, gh or an agent is drawn
 // as a visible stand-in wherever the text shows.
 func TestControlCharsFromOtherProgramsAreDrawnVisibly(t *testing.T) {
-	line := screen.Line{
-		Spans: []screen.Span{{
+	line := core.Line{
+		Spans: []core.Span{{
 			Text:      bad,
 			Style:     "",
 			Bg:        "",
@@ -30,52 +29,47 @@ func TestControlCharsFromOtherProgramsAreDrawnVisibly(t *testing.T) {
 			Strike:    false,
 			Link:      "",
 		}},
-		No:     0,
-		Marks:  nil,
-		Diag:   nil,
-		Guides: nil,
-		Bright: nil,
-		Blank:  false,
-		Words:  nil,
-		Indent: 0,
-		Band:   "",
-		Dim:    false,
-		Rule:   false,
-		Point:  false,
-		Note:   "",
-		Head:   nil,
+		No: 0,
 	}
-	ov := screen.Overlay{
-		Title:     msg.S(bad),
-		Hint:      msg.S(bad),
-		Lines:     []screen.Line{line},
-		Kind:      "",
-		Pane:      "",
-		At:        nil,
-		Items:     nil,
-		Active:    0,
-		Field:     nil,
-		View:      nil,
-		CopyLabel: msg.Msg{Key: "", Args: nil},
-		Images:    nil,
-		Compose:   nil,
+	ov := core.Overlay{
+		Title:  msg.S(bad),
+		Hint:   msg.S(bad),
+		Lines:  []core.Line{line},
+		Kind:   "",
+		Pane:   "",
+		At:     nil,
+		Items:  nil,
+		Active: 0,
+		Field:  nil,
+		View:   nil,
 	}
-	item := screen.Item{
+	item := core.Item{
 		Label:   msg.S(bad),
 		Detail:  msg.S(bad),
 		Kind:    msg.S(bad),
 		Matched: nil,
 		Group:   false,
 	}
-	card := ov
-	viewport := screen.Viewport{
+	viewport := core.Viewport{
 		Rows:  1,
 		Cols:  30,
 		Total: 1,
 		Top:   0,
 		Left:  0,
 	}
-	card.View = &viewport
+	card := core.CardOverlay{
+		Title:  msg.S(bad),
+		Hint:   msg.S(bad),
+		Lines:  []core.Line{line},
+		Kind:   "",
+		Pane:   "",
+		At:     nil,
+		Items:  nil,
+		Active: 0,
+		Field:  nil,
+		View:   &viewport,
+		Images: nil,
+	}
 	info := core.PrInfo{
 		Number:      1,
 		Title:       bad,
@@ -96,68 +90,61 @@ func TestControlCharsFromOtherProgramsAreDrawnVisibly(t *testing.T) {
 	a := mustNew(t.TempDir(), "")
 	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 
-	viewport2 := screen.Viewport{
+	viewport2 := core.Viewport{
 		Cols:  30,
 		Top:   0,
 		Rows:  0,
 		Left:  0,
 		Total: 0,
 	}
-	compose := screen.Compose{
+	compose := core.Compose{
 		Text:         "",
-		Cursor:       screen.Pos{Line: 0, Col: 0},
+		Cursor:       core.Pos{Row: 0, Col: 0},
 		PreviewLabel: msg.Msg{Key: "", Args: nil},
 	}
 	cases := map[string][]string{
 		"hover":        draw.Hover(withHint(core.NewHoverView(bad, nil, 40, 10, false).Overlay(0, 0, -1), bad), nil, false),
 		"signature":    draw.Signature(ov, 80),
 		"point bubble": draw.PointBubble(ov, 40),
-		"completion": draw.Completion(screen.Overlay{
-			Items:     []screen.Item{item},
-			Kind:      "",
-			Pane:      "",
-			At:        nil,
-			Title:     msg.Msg{Key: "", Args: nil},
-			Lines:     nil,
-			Active:    0,
-			Field:     nil,
-			View:      nil,
-			Hint:      msg.Msg{Key: "", Args: nil},
-			CopyLabel: msg.Msg{Key: "", Args: nil},
-			Images:    nil,
-			Compose:   nil,
+		"completion": draw.Completion(core.Overlay{
+			Items:  []core.Item{item},
+			Kind:   "",
+			Pane:   "",
+			At:     nil,
+			Title:  msg.Msg{Key: "", Args: nil},
+			Lines:  nil,
+			Active: 0,
+			Field:  nil,
+			View:   nil,
+			Hint:   msg.Msg{Key: "", Args: nil},
 		}),
 		"palette item": {draw.RenderItem(item, 80, false)},
-		"trust": draw.Trust(screen.Overlay{
-			Title:     msg.S(bad),
-			Hint:      msg.S(bad),
-			Lines:     []screen.Line{line},
-			Kind:      "",
-			Pane:      "",
-			At:        nil,
-			Items:     nil,
-			Active:    0,
-			Field:     nil,
-			View:      nil,
-			CopyLabel: msg.Msg{Key: "", Args: nil},
-			Images:    nil,
-			Compose:   nil,
+		"trust": draw.Trust(core.Overlay{
+			Title:  msg.S(bad),
+			Hint:   msg.S(bad),
+			Lines:  []core.Line{line},
+			Kind:   "",
+			Pane:   "",
+			At:     nil,
+			Items:  nil,
+			Active: 0,
+			Field:  nil,
+			View:   nil,
 		}, 60, 10),
 		"review card": draw.Card(card, a.core.Previews.Image),
-		"comment title": draw.Composer(screen.Overlay{
-			Title:     msg.S(bad),
-			Hint:      msg.S(bad),
-			View:      &viewport2,
-			Compose:   &compose,
-			Kind:      "",
-			Pane:      "",
-			At:        nil,
-			Lines:     nil,
-			Items:     nil,
-			Active:    0,
-			Field:     nil,
-			CopyLabel: msg.Msg{Key: "", Args: nil},
-			Images:    nil,
+		"comment title": draw.Composer(core.ComposerOverlay{
+			Title:   msg.S(bad),
+			Hint:    msg.S(bad),
+			View:    &viewport2,
+			Kind:    "",
+			Pane:    "",
+			At:      nil,
+			Lines:   nil,
+			Items:   nil,
+			Active:  0,
+			Field:   nil,
+			Images:  nil,
+			Compose: compose,
 		}, nil, a.core.Previews.Image),
 		"compare bar": {draw.CompareBar(bad, pr, core.RightWork, 300)},
 		"changes error": draw.Changes(core.ChangesList{
@@ -171,15 +158,15 @@ func TestControlCharsFromOtherProgramsAreDrawnVisibly(t *testing.T) {
 			Loading: false,
 			Rows:    nil,
 		}, 60, 2, false, false),
-		"diagnostic": draw.TextPane(screen.Pane{Kind: screen.KindText, Viewport: screen.Viewport{
+		"diagnostic": draw.TextPane(core.Pane{Kind: core.KindText, Viewport: core.Viewport{
 			Rows:  1,
 			Cols:  60,
 			Top:   0,
 			Left:  0,
 			Total: 0,
 		},
-			Lines: []screen.Line{{
-				Spans: []screen.Span{{
+			Lines: []core.PaneLine{{
+				Spans: []core.Span{{
 					Text:      "code",
 					Style:     "",
 					Bg:        "",
@@ -189,8 +176,8 @@ func TestControlCharsFromOtherProgramsAreDrawnVisibly(t *testing.T) {
 					Strike:    false,
 					Link:      "",
 				}},
-				Diag: []screen.Diagnostic{{
-					Severity: screen.SeverityError,
+				Diag: []core.LineDiagnostic{{
+					Severity: core.SeverityError,
 					Message:  bad,
 					Start:    0,
 					End:      0,
@@ -203,15 +190,12 @@ func TestControlCharsFromOtherProgramsAreDrawnVisibly(t *testing.T) {
 				Blank:  false,
 				Words:  nil,
 				Indent: 0,
-				Band:   "",
 				Dim:    false,
-				Rule:   false,
 				Point:  false,
 				Note:   "",
-				Head:   nil,
 			}},
 			ID: "",
-			Title: screen.Title{
+			Title: core.Title{
 				Text:     "",
 				Dirty:    false,
 				ReadOnly: false,
@@ -252,7 +236,7 @@ func TestControlCharsFromOtherProgramsAreDrawnVisibly(t *testing.T) {
 	}
 }
 
-func withHint(ov screen.Overlay, hint string) screen.Overlay {
+func withHint(ov core.HoverOverlay, hint string) core.HoverOverlay {
 	ov.Hint = msg.S(hint)
 	return ov
 }

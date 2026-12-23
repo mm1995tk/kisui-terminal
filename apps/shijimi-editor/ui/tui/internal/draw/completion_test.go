@@ -4,7 +4,6 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
 )
 
@@ -26,7 +25,7 @@ func TestCompletionOverlay(t *testing.T) {
 	completionPopup := core.CompletionPopup{Tab: tb, All: items, Items: items, Sel: 12}
 	c := &completionPopup
 	ov := c.Overlay(20)
-	if ov.Kind != screen.OverlayCompletion || ov.At == nil || len(ov.Items) != 10 || ov.Active != 9 || i18n.Text(ov.Items[ov.Active].Label) != "m" || i18n.Text(ov.Items[0].Kind) != "func" {
+	if ov.Kind != core.OverlayCompletion || ov.At == nil || len(ov.Items) != 10 || ov.Active != 9 || i18n.Text(ov.Items[ov.Active].Label) != "m" || i18n.Text(ov.Items[0].Kind) != "func" {
 		t.Errorf("overlay = %+v", ov)
 	}
 	if got := len(Completion(ov)); got != 10 {

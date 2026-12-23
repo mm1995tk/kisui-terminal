@@ -33,10 +33,10 @@ func TestPreviewPaneMarginAndScrollLimits(t *testing.T) {
 				a.WheelPreview(1000)
 				p = a.BuildPreviewPane(tb, w, h)
 				wantTop := max(0, p.Preview.Rows-rows)
-				if p.Preview.Top != wantTop || len(p.Lines) != min(rows, p.Preview.Rows) {
-					t.Fatalf("%dx%d: end viewport = %+v, %d lines, want top %d", w, h, p.Viewport, len(p.Lines), wantTop)
+				if p.Preview.Top != wantTop || len(p.Preview.Lines) != min(rows, p.Preview.Rows) {
+					t.Fatalf("%dx%d: end viewport = %+v, %d lines, want top %d", w, h, p.Viewport, len(p.Preview.Lines), wantTop)
 				}
-				if rows > 0 && len(p.Lines) > 0 && p.Lines[len(p.Lines)-1].No != p.Preview.Rows-1 {
+				if rows > 0 && len(p.Preview.Lines) > 0 && p.Preview.Lines[len(p.Preview.Lines)-1].No != p.Preview.Rows-1 {
 					t.Fatalf("%dx%d: last document row missing", w, h)
 				}
 				a.WheelPreview(1000)
@@ -67,8 +67,8 @@ func TestPreviewOneRowViewportCanReadEveryRow(t *testing.T) {
 		p := a.BuildPreviewPane(tb, 20, h)
 		for row := range p.Preview.Rows {
 			p = a.BuildPreviewPane(tb, 20, h)
-			if len(p.Lines) != 1 || p.Lines[0].No != row {
-				t.Fatalf("height %d: document row %d missing: %+v", h, row, p.Lines)
+			if len(p.Preview.Lines) != 1 || p.Preview.Lines[0].No != row {
+				t.Fatalf("height %d: document row %d missing: %+v", h, row, p.Preview.Lines)
 			}
 			a.WheelPreview(1)
 		}

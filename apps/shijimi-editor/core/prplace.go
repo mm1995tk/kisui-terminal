@@ -3,9 +3,9 @@ package core
 import (
 	"slices"
 
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/prline"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
 
 // prplace.go is the one place that says which line of which side of a pull
@@ -122,13 +122,13 @@ func (a *Core) CursorOnThread(t *Tab, th *prhost.Thread) bool {
 // one pane it is at the line of the file that shows the same line (an
 // unchanged one); a deleted line is no line of that pane's buffer, and has no
 // place (at is nil).
-func (a *Core) markPlace(t *Tab, th *prhost.Thread) (pane string, at *screen.Pos) {
+func (a *Core) markPlace(t *Tab, th *prhost.Thread) (pane string, at *buffer.Pos) {
 	pane = t.Path()
 	if th.File || th.Outdated {
 		return pane, nil
 	}
 	if _, last, ok := th.Lines.On(prline.Head); ok {
-		pos := screen.Pos{Line: last - 1, Col: 0}
+		pos := buffer.Pos{Row: last - 1, Col: 0}
 		return pane, &pos
 	}
 	_, last, ok := th.Lines.On(prline.Base)
@@ -137,11 +137,11 @@ func (a *Core) markPlace(t *Tab, th *prhost.Thread) (pane string, at *screen.Pos
 		return pane, nil
 	}
 	if dv.TwoPanes() {
-		pos2 := screen.Pos{Line: last - 1, Col: 0}
+		pos2 := buffer.Pos{Row: last - 1, Col: 0}
 		return basePaneID(t.Buf.Path), &pos2
 	}
 	if idx, ok := dv.RowOf(th.Lines.End()); ok && dv.Rows[idx].New >= 0 {
-		pos3 := screen.Pos{Line: dv.Rows[idx].New, Col: 0}
+		pos3 := buffer.Pos{Row: dv.Rows[idx].New, Col: 0}
 		return pane, &pos3
 	}
 	return pane, nil

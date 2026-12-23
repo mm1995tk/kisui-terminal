@@ -8,16 +8,16 @@
 // (core/api_lspui.go).
 package lspui
 
-import "github.com/mm1995tk/shijimi-editor/core/screen"
+import "github.com/mm1995tk/shijimi-editor/core/internal/base/style"
 
 // Style is what the hover popup takes from the theme of the editor. A nil
 // function leaves what it colors uncolored.
 type Style struct {
 	// Code colors lines of a code block in the language lang: one style per
 	// rune ("" for none), or nil when it cannot.
-	Code func(lang string, lines []string) [][]screen.Style
+	Code func(lang string, lines []string) [][]style.Style
 	// Diag is the color of a diagnostic of severity sev (as in LSP).
-	Diag func(sev int) screen.Style
+	Diag func(sev int) style.Style
 }
 
 // clamp returns v limited to [lo, hi].

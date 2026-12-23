@@ -5,10 +5,10 @@ import (
 	"github.com/alecthomas/chroma/v2/lexers"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/lspui"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/lsp"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
 
 // HoverPopup is the hover popup of the language server (Core.Hover).
@@ -20,22 +20,22 @@ func (hp *HoverPopup) staleMouse() { hp.StaleMouse() }
 // hoverStyle colors the hover popup with the current theme: its code blocks
 // as the editor colors source, its diagnostics as the editor's.
 var hoverStyle = lspui.Style{
-	Code: func(lang string, lines []string) [][]screen.Style {
+	Code: func(lang string, lines []string) [][]style.Style {
 		lx := lexers.Get(lang)
 		if lx == nil {
 			return nil
 		}
 		colors := LexColors(chroma.Coalesce(lx), ChromaStyle, lines)
-		out := make([][]screen.Style, len(colors))
+		out := make([][]style.Style, len(colors))
 		for i, lc := range colors {
-			out[i] = make([]screen.Style, len(lc))
+			out[i] = make([]style.Style, len(lc))
 			for j, c := range lc {
 				out[i][j] = syntaxStyleOf(c)
 			}
 		}
 		return out
 	},
-	Diag: func(sev int) screen.Style { return DiagStyle(screen.Severity(sevRank(sev))) },
+	Diag: func(sev int) style.Style { return DiagStyle(Severity(sevRank(sev))) },
 }
 
 // NewHoverView lays text and diags out inside a box of at most boxW x boxH

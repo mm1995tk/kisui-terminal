@@ -16,9 +16,9 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core/cells"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/markdown"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
 
 // Markdown preview: a read-only rendering shown to the right of the buffer.
@@ -389,9 +389,9 @@ func (a *Core) mdImageLines(mdPath string) func(alt, src string, w int) *markdow
 		if path == "" {
 			return nil
 		}
-		label := func() ([]screen.Line, []markdown.Copy) {
-			return []screen.Line{markdown.Row(markdown.FitSpans(markdown.InlineFlat("🖼 "+alt, screen.Span{
-				Style:     screen.StyleMdImage,
+		label := func() ([]style.Line, []markdown.Copy) {
+			return []style.Line{markdown.Row(markdown.FitSpans(markdown.InlineFlat("🖼 "+alt, style.Span{
+				Style:     style.StyleMdImage,
 				Text:      "",
 				Bg:        "",
 				Bold:      false,
@@ -405,7 +405,7 @@ func (a *Core) mdImageLines(mdPath string) func(alt, src string, w int) *markdow
 	}
 }
 
-// What a screen.ImageRef.Blob of the preview names: a local image file, or a
+// What a PaneImage.Blob of the preview names: a local image file, or a
 // mermaid diagram by the key of its source.
 const (
 	BlobFile    = "file:"
@@ -432,11 +432,11 @@ func (pj *previewJobs) Image(blob string) *ImageView {
 // they are empty rows the image fills, named by blob. Until then, or when it
 // failed, they are above (the source, or the image's alt text) with a line
 // that says it is loading or what went wrong.
-func jobLines(tr func(msg.Msg) string, job *previewJob, blob string, w int, loading msg.Msg, errPrefix string, above func() ([]screen.Line, []markdown.Copy)) *markdown.Media {
+func jobLines(tr func(msg.Msg) string, job *previewJob, blob string, w int, loading msg.Msg, errPrefix string, above func() ([]style.Line, []markdown.Copy)) *markdown.Media {
 	note := func(text msg.Msg, err bool) *markdown.Media {
-		st := screen.StyleLineNo
+		st := style.StyleLineNo
 		if err {
-			st = screen.StyleError
+			st = style.StyleError
 		}
 		lines, cp := above()
 		if cp != nil {
@@ -452,7 +452,7 @@ func jobLines(tr func(msg.Msg) string, job *previewJob, blob string, w int, load
 			})
 		}
 		media := markdown.Media{
-			Lines: append(lines, markdown.Row(screen.Span{
+			Lines: append(lines, markdown.Row(style.Span{
 				Text:      cells.Fit(" "+tr(text), w),
 				Style:     st,
 				Bg:        "",
@@ -475,17 +475,11 @@ func jobLines(tr func(msg.Msg) string, job *previewJob, blob string, w int, load
 		return note(msg.Cat(errPrefix, job.Err), true)
 	}
 	b := job.Img.Img.Bounds()
-	rows := make([]screen.Line, Clamp(job.Img.RowsFor(w), 3, 28))
+	rows := make([]style.Line, Clamp(job.Img.RowsFor(w), 3, 28))
 	for i := range rows {
 		rows[i] = markdown.Row()
 	}
-	imageRef := screen.ImageRef{
-		Blob:   blob,
-		Width:  b.Dx(),
-		Height: b.Dy(),
-		Format: "",
-		Size:   0,
-	}
+	imageRef := markdown.ImageRef{Blob: blob, Width: b.Dx(), Height: b.Dy()}
 	media := markdown.Media{
 		Lines: rows,
 		Tight: job.Img.RowsFor(w) < 3,
@@ -500,7 +494,7 @@ func ShellQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''
 
 // MermaidLines makes the rows of one diagram (or its placeholder) for the preview.
 func (a *Core) MermaidLines(code string, w int) *markdown.Media {
-	source := func() ([]screen.Line, []markdown.Copy) {
+	source := func() ([]style.Line, []markdown.Copy) {
 		return markdown.CodeBlockCopy(strings.Split(code, "\n"), "mermaid", w, LexSpans)
 	}
 	key := a.MermaidKey(code)
@@ -555,7 +549,7 @@ func (a *Core) FitPreview(t *Tab, w int) {
 // one for this call alone when the cache is not for it. Two bottom rows stay
 // empty, shrinking that margin when needed to keep at least one text row.
 // Viewport.Rows is the text height, shared by scrolling and the scroll bar.
-func (a *Core) BuildPreviewPane(t *Tab, w, h int) screen.Pane {
+func (a *Core) BuildPreviewPane(t *Tab, w, h int) Pane {
 	var doc markdown.Doc
 	if a.Previews.fresh(t, w) {
 		doc = *t.Md.cache
@@ -580,22 +574,22 @@ func (a *Core) BuildPreviewPane(t *Tab, w, h int) screen.Pane {
 	}
 	t.Md.Top, t.Md.cur = top, t.Buf.Cur
 	end := min(len(all), top+rows)
-	var lines []screen.Line
+	var lines []style.Line
 	for i, l := range all[top:end] {
 		l.No = top + i
 		lines = append(lines, l)
 	}
-	images := []screen.PreviewImage{}
+	images := []markdown.PreviewImage{}
 	for _, im := range doc.Images {
 		if im.Row < end && im.Row+im.Rows > top {
 			images = append(images, im)
 		}
 	}
-	previewInfo := screen.PreviewInfo{Top: top, Rows: len(all), Images: images}
-	return screen.Pane{
+	previewInfo := markdown.PreviewInfo{Top: top, Rows: len(all), Lines: lines, Images: images}
+	return Pane{
 		ID:   t.Path() + "#preview",
-		Kind: screen.KindPreview,
-		Title: screen.Title{
+		Kind: KindPreview,
+		Title: Title{
 			Text:     t.Title(),
 			Dirty:    t.dirty(),
 			ReadOnly: false,
@@ -607,7 +601,7 @@ func (a *Core) BuildPreviewPane(t *Tab, w, h int) screen.Pane {
 			Note:     msg.Msg{Key: "", Args: nil},
 			NoteWarn: false,
 		},
-		Viewport: screen.Viewport{
+		Viewport: style.Viewport{
 			Top:   top,
 			Rows:  rows,
 			Cols:  w,
@@ -616,7 +610,7 @@ func (a *Core) BuildPreviewPane(t *Tab, w, h int) screen.Pane {
 		},
 		CurLine:    t.Buf.Cur.Row,
 		Preview:    &previewInfo,
-		Lines:      lines,
+		Lines:      nil,
 		Cursors:    nil,
 		Selections: nil,
 		Image:      nil,

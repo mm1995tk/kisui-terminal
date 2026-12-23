@@ -6,13 +6,12 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/cells"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/theme"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/kitty"
 )
 
-// ImageOf looks up the image of a blob (screen.ImageRef.Blob); nil when it
+// ImageOf looks up the image of a blob (core.PaneImage.Blob); nil when it
 // is gone.
 type ImageOf func(blob string) *core.ImageView
 
@@ -58,7 +57,7 @@ func ImageBody(v *core.ImageView, w, h int) []string {
 
 // ImagePane draws the Pane of an image as h lines of w cells: the caption
 // line, then the image iv (nil: none) in the terminal (see ImageBody).
-func ImagePane(p screen.Pane, iv *core.ImageView, w, h int) []string {
+func ImagePane(p core.Pane, iv *core.ImageView, w, h int) []string {
 	out := make([]string, 0, h)
 	out = append(out, theme.StPanelDim.Render(cells.Fit("  "+i18n.Text(p.Caption), w)))
 	if iv == nil {

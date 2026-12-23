@@ -9,7 +9,6 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/cells"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/draw"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/theme"
@@ -303,14 +302,14 @@ func (c *hoverViewCache) get(text string, diags []core.HoverDiag, boxW, boxH int
 	return c.v
 }
 
-// hoverOverlay is the open hover popup as a screen.Overlay, hanging from the
+// hoverOverlay is the open hover popup as a core.HoverOverlay, hanging from the
 // character it describes: the pointer's for a hover it triggered, the cursor's
 // otherwise. Drawing it as cells is draw.Hover's work.
-func (a *App) hoverOverlay(l layout) screen.Overlay {
+func (a *App) hoverOverlay(l layout) core.HoverOverlay {
 	ov := a.hoverView(l).Overlay(a.core.Hover.Scroll, a.core.Hover.Focus(), a.core.Hover.Copied())
 	if t := a.core.CurText(); t != nil {
 		ov.Pane = t.Path()
-		at := core.ToScreenPos(a.core.PopupAnchorPos(t))
+		at := a.core.PopupAnchorPos(t)
 		ov.At = &at
 	}
 	return ov

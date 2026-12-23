@@ -14,7 +14,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core/cells"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
 )
 
 func IsMarkdown(path string) bool {
@@ -31,8 +31,8 @@ var (
 
 // inlineSpans parses inline markdown (code, bold, italic, strike, links)
 // into runs of styled text.
-func inlineSpans(s string, base screen.Span) []screen.Span {
-	var out []screen.Span
+func inlineSpans(s string, base style.Span) []style.Span {
+	var out []style.Span
 	var literal strings.Builder
 	flush := func() {
 		if literal.Len() > 0 {
@@ -42,7 +42,7 @@ func inlineSpans(s string, base screen.Span) []screen.Span {
 			literal.Reset()
 		}
 	}
-	add := func(text string, st screen.Span) {
+	add := func(text string, st style.Span) {
 		flush()
 		st.Text = text
 		out = append(out, st)
@@ -63,7 +63,7 @@ func inlineSpans(s string, base screen.Span) []screen.Span {
 			fence := strings.Repeat("`", n)
 			if end := strings.Index(rest[n:], fence); end >= 0 {
 				st := base
-				st.Style, st.Bg = screen.StyleMdCode, screen.StyleMdCodeBg
+				st.Style, st.Bg = style.StyleMdCode, style.StyleMdCodeBg
 				add(strings.TrimSpace(rest[n:n+end]), st)
 				i += n + end + n
 				continue
@@ -107,7 +107,7 @@ func inlineSpans(s string, base screen.Span) []screen.Span {
 		case s[i] == '[':
 			if m := mdLinkRe.FindStringSubmatch(rest); m != nil {
 				st := base
-				st.Style, st.Underline = screen.StyleMdLink, true
+				st.Style, st.Underline = style.StyleMdLink, true
 				flush()
 				out = append(out, inlineSpans(m[1], st)...)
 				i += len(m[0])
@@ -127,7 +127,7 @@ func inlineSpans(s string, base screen.Span) []screen.Span {
 		case s[i] == '!' && strings.HasPrefix(rest, "!["):
 			if m := mdLinkRe.FindStringSubmatch(rest[1:]); m != nil {
 				st := base
-				st.Style = screen.StyleMdImage
+				st.Style = style.StyleMdImage
 				add("🖼 "+m[1], st)
 				i += 1 + len(m[0])
 				continue
@@ -146,7 +146,7 @@ func inlineSpans(s string, base screen.Span) []screen.Span {
 
 // InlineFlat is inlineSpans with a <br> as a space: for a heading, a cell of
 // a table and the alt text of an image.
-func InlineFlat(s string, base screen.Span) []screen.Span {
+func InlineFlat(s string, base style.Span) []style.Span {
 	spans := inlineSpans(s, base)
 	for i := range spans {
 		if spans[i].Text == "\n" {
@@ -156,7 +156,7 @@ func InlineFlat(s string, base screen.Span) []screen.Span {
 	return spans
 }
 
-func inlineText(s string, base screen.Span) Text {
+func inlineText(s string, base style.Span) Text {
 	return Graphemes(InlineFlat(s, base))
 }
 
@@ -165,8 +165,8 @@ func inlineText(s string, base screen.Span) Text {
 // both rows.
 func inlineRows(s string) []Text {
 	var rows []Text
-	var cur []screen.Span
-	for _, sp := range inlineSpans(s, screen.Span{
+	var cur []style.Span
+	for _, sp := range inlineSpans(s, style.Span{
 		Text:      "",
 		Style:     "",
 		Bg:        "",
@@ -189,8 +189,8 @@ func inlineRows(s string) []Text {
 // Doc is a Markdown document rendered at one width: the lines (what the
 // preview Pane carries) and where the images go.
 type Doc struct {
-	Lines  []screen.Line
-	Images []screen.PreviewImage
+	Lines  []style.Line
+	Images []PreviewImage
 	// Copy says, for each of Lines, what of it copying takes (PreviewSel).
 	Copy []Copy
 	// Details are the rows of the summaries of the <details>, which a click
@@ -231,8 +231,8 @@ type Copy struct {
 // Lines are the rows to show as they are. Otherwise Lines are the empty rows
 // the image fills, and Image names it.
 type Media struct {
-	Lines []screen.Line
-	Image *screen.ImageRef
+	Lines []style.Line
+	Image *ImageRef
 	// Copy, when set, says what copying takes of each of Lines (the source
 	// of a diagram not drawn is code); otherwise a row is copied as text.
 	Copy []Copy
@@ -277,8 +277,8 @@ type Opts struct {
 }
 
 // PlainSpan is text in the editor colors.
-func PlainSpan(text string) screen.Span {
-	return screen.Span{
+func PlainSpan(text string) style.Span {
+	return style.Span{
 		Text:      text,
 		Style:     "",
 		Bg:        "",
@@ -291,32 +291,19 @@ func PlainSpan(text string) screen.Span {
 }
 
 // Row is a line of the given spans.
-func Row(spans ...screen.Span) screen.Line {
+func Row(spans ...style.Span) style.Line {
 	if spans == nil {
-		spans = []screen.Span{}
+		spans = []style.Span{}
 	}
-	return screen.Line{
-		Spans:  spans,
-		No:     0,
-		Marks:  nil,
-		Diag:   nil,
-		Guides: nil,
-		Bright: nil,
-		Blank:  false,
-		Words:  nil,
-		Indent: 0,
-		Band:   "",
-		Dim:    false,
-		Rule:   false,
-		Point:  false,
-		Note:   "",
-		Head:   nil,
+	return style.Line{
+		Spans: spans,
+		No:    0,
 	}
 }
 
 // FitSpans makes spans exactly w cells wide: a longer line ends with "…", a
 // shorter one is padded in the editor colors.
-func FitSpans(spans []screen.Span, w int) []screen.Span {
+func FitSpans(spans []style.Span, w int) []style.Span {
 	if w <= 0 {
 		return nil
 	}
@@ -351,7 +338,7 @@ func Render(src string, w int, o Opts, lex LexFunc) Doc {
 
 // LexFunc colors text, one line of code, with the lexer of its language (nil
 // for none) in the colors of the theme.
-type LexFunc func(text string, lex chroma.Lexer) []screen.Span
+type LexFunc func(text string, lex chroma.Lexer) []style.Span
 
 // formatMarkdown lays the blocks of a document out for a pane w columns wide.
 func formatMarkdown(blocks []Block, w int, o Opts) Doc {
@@ -359,8 +346,8 @@ func formatMarkdown(blocks []Block, w int, o Opts) Doc {
 		o.seq = new(int)
 	}
 	var details []DetailsRow
-	var out []screen.Line
-	var images []screen.PreviewImage
+	var out []style.Line
+	var images []PreviewImage
 	var cp []Copy          // what copying takes of each row of out
 	fill := func(c Copy) { // c for each row added to out since the last call
 		for len(cp) < len(out) {
@@ -368,7 +355,7 @@ func formatMarkdown(blocks []Block, w int, o Opts) Doc {
 		}
 	}
 	gapAt := -1 // the index in out of the empty line that separates blocks
-	emit := func(prefix screen.Span, text Text) {
+	emit := func(prefix style.Span, text Text) {
 		pw := ansi.StringWidth(prefix.Text)
 		lines := text.wrap(w-pw, true)
 		for i, l := range lines {
@@ -379,7 +366,7 @@ func formatMarkdown(blocks []Block, w int, o Opts) Doc {
 					o.Wrapped(len(out), lines[i-1].space, pw)
 				}
 			}
-			var spans []screen.Span
+			var spans []style.Span
 			if p.Text != "" {
 				spans = append(spans, p)
 			}
@@ -402,7 +389,7 @@ func formatMarkdown(blocks []Block, w int, o Opts) Doc {
 	}
 	// emitBr is emit for a paragraph or a list item, whose <br>s start new
 	// rows under its text.
-	emitBr := func(prefix screen.Span, text string) {
+	emitBr := func(prefix style.Span, text string) {
 		pw := ansi.StringWidth(prefix.Text)
 		rows := inlineRows(text)
 		for len(rows) > 1 && rows[len(rows)-1].trim().width() == 0 {
@@ -433,7 +420,7 @@ func formatMarkdown(blocks []Block, w int, o Opts) Doc {
 	}
 	media := func(m *Media) {
 		if m.Image != nil {
-			images = append(images, screen.PreviewImage{
+			images = append(images, PreviewImage{
 				Row:   len(out),
 				Rows:  len(m.Lines),
 				Image: *m.Image,
@@ -461,9 +448,9 @@ func formatMarkdown(blocks []Block, w int, o Opts) Doc {
 		}
 	}
 	rule := func() {
-		out = append(out, Row(screen.Span{
+		out = append(out, Row(style.Span{
 			Text:      strings.Repeat("─", w),
-			Style:     screen.StyleBorder,
+			Style:     style.StyleBorder,
 			Bg:        "",
 			Bold:      false,
 			Italic:    false,
@@ -484,7 +471,7 @@ func formatMarkdown(blocks []Block, w int, o Opts) Doc {
 	}
 
 	// nested lays out blocks inside another, each row after bar (two columns).
-	nested := func(bar screen.Span, inner []Block) {
+	nested := func(bar style.Span, inner []Block) {
 		qo, base := o, len(out)
 		qo.FrontMatter = false
 		if o.Wrapped != nil {
@@ -495,7 +482,7 @@ func formatMarkdown(blocks []Block, w int, o Opts) Doc {
 		}
 		doc := formatMarkdown(inner, max(1, w-2), qo)
 		for i, l := range doc.Lines {
-			l.Spans = append([]screen.Span{bar}, l.Spans...)
+			l.Spans = append([]style.Span{bar}, l.Spans...)
 			out = append(out, l)
 			cp = append(cp, doc.Copy[i].shift(2))
 		}
@@ -538,7 +525,7 @@ func formatMarkdown(blocks []Block, w int, o Opts) Doc {
 					continue
 				}
 			}
-			emitBr(screen.Span{
+			emitBr(style.Span{
 				Text:      "",
 				Style:     "",
 				Bg:        "",
@@ -567,11 +554,11 @@ func formatMarkdown(blocks []Block, w int, o Opts) Doc {
 
 		case Heading:
 			gap()
-			fg := map[int]screen.Style{1: screen.StyleMdH1, 2: screen.StyleMdH2}[b.Level]
+			fg := map[int]style.Style{1: style.StyleMdH1, 2: style.StyleMdH2}[b.Level]
 			if fg == "" {
-				fg = screen.StyleMdH3
+				fg = style.StyleMdH3
 			}
-			emit(screen.Span{
+			emit(style.Span{
 				Text:      "",
 				Style:     "",
 				Bg:        "",
@@ -580,7 +567,7 @@ func formatMarkdown(blocks []Block, w int, o Opts) Doc {
 				Underline: false,
 				Strike:    false,
 				Link:      "",
-			}, inlineText(b.Text, screen.Span{
+			}, inlineText(b.Text, style.Span{
 				Style:     fg,
 				Bold:      true,
 				Text:      "",
@@ -596,9 +583,9 @@ func formatMarkdown(blocks []Block, w int, o Opts) Doc {
 			gap()
 
 		case Quote:
-			nested(screen.Span{
+			nested(style.Span{
 				Text:      "▎ ",
-				Style:     screen.StyleMdQuote,
+				Style:     style.StyleMdQuote,
 				Bg:        "",
 				Bold:      false,
 				Italic:    false,
@@ -624,17 +611,17 @@ func formatMarkdown(blocks []Block, w int, o Opts) Doc {
 				summary = o.DetailsName
 			}
 			row := len(out)
-			emit(screen.Span{
+			emit(style.Span{
 				Text:      mark,
-				Style:     screen.StyleMdListMark,
+				Style:     style.StyleMdListMark,
 				Bg:        "",
 				Bold:      false,
 				Italic:    false,
 				Underline: false,
 				Strike:    false,
 				Link:      "",
-			}, inlineText(summary, screen.Span{
-				Style:     screen.StyleMdH3,
+			}, inlineText(summary, style.Span{
+				Style:     style.StyleMdH3,
 				Bold:      true,
 				Text:      "",
 				Bg:        "",
@@ -647,9 +634,9 @@ func formatMarkdown(blocks []Block, w int, o Opts) Doc {
 				last := len(out) - 1
 				cp[last].To = mdLineWidth(out[last]) // the hint is not copied
 				if hint := "  " + o.DetailsHint(open); mdLineWidth(out[last])+ansi.StringWidth(hint) <= w {
-					out[last].Spans = append(out[last].Spans, screen.Span{
+					out[last].Spans = append(out[last].Spans, style.Span{
 						Text:      hint,
-						Style:     screen.StyleLineNo,
+						Style:     style.StyleLineNo,
 						Bg:        "",
 						Bold:      false,
 						Italic:    false,
@@ -663,9 +650,9 @@ func formatMarkdown(blocks []Block, w int, o Opts) Doc {
 				details = append(details, DetailsRow{Row: r, ID: id})
 			}
 			if open {
-				nested(screen.Span{
+				nested(style.Span{
 					Text:      "│ ",
-					Style:     screen.StyleMdListMark,
+					Style:     style.StyleMdListMark,
 					Bg:        "",
 					Bold:      false,
 					Italic:    false,
@@ -685,9 +672,9 @@ func formatMarkdown(blocks []Block, w int, o Opts) Doc {
 			gap()
 
 		case List:
-			emitBr(screen.Span{
+			emitBr(style.Span{
 				Text:      b.Prefix,
-				Style:     screen.StyleMdListMark,
+				Style:     style.StyleMdListMark,
 				Bg:        "",
 				Bold:      false,
 				Italic:    false,
@@ -720,7 +707,7 @@ func skipDetails(blocks []Block, seq *int) {
 }
 
 // mdLineWidth is the width of a row of the preview.
-func mdLineWidth(l screen.Line) int {
+func mdLineWidth(l style.Line) int {
 	n := 0
 	for _, sp := range l.Spans {
 		n += ansi.StringWidth(cells.Visible(sp.Text))
@@ -758,14 +745,14 @@ func soleImage(text string) (alt, src string, ok bool) {
 }
 
 // CodeBlockCopy is mdCodeBlock with what copying takes of each row.
-func CodeBlockCopy(code []string, lang string, w int, lex LexFunc) ([]screen.Line, []Copy) {
+func CodeBlockCopy(code []string, lang string, w int, lex LexFunc) ([]style.Line, []Copy) {
 	rows, pieces, widths := mdCodeRows(code, lang, w, lex)
 	return rows, codeCopy(rows, pieces, widths)
 }
 
 // codeCopy says how the rows of a code block are copied: the code as it is,
 // and nothing of the rows above and below it.
-func codeCopy(rows []screen.Line, pieces map[int]codePiece, widths map[int]int) []Copy {
+func codeCopy(rows []style.Line, pieces map[int]codePiece, widths map[int]int) []Copy {
 	cp := make([]Copy, len(rows))
 	for row := range rows {
 		cp[row] = Copy{
@@ -803,7 +790,7 @@ type codePiece struct {
 // mdCodeRows makes a code block, wrapping lines longer than the block.
 // pieces holds the rows of the lines that were cut, and widths the columns
 // of text of every row that holds code.
-func mdCodeRows(code []string, lang string, w int, lexSpans LexFunc) (rows []screen.Line, pieces map[int]codePiece, widths map[int]int) {
+func mdCodeRows(code []string, lang string, w int, lexSpans LexFunc) (rows []style.Line, pieces map[int]codePiece, widths map[int]int) {
 	var lex chroma.Lexer
 	if lang != "" {
 		lex = lexers.Get(lang)
@@ -813,8 +800,8 @@ func mdCodeRows(code []string, lang string, w int, lexSpans LexFunc) (rows []scr
 	}
 	// the edge cells and the text are on the side background; the gap right
 	// of a short line is on the editor background
-	const bg = screen.StyleSideBg
-	edge := screen.Span{
+	const bg = style.StyleSideBg
+	edge := style.Span{
 		Text:      " ",
 		Style:     bg,
 		Bg:        bg,
@@ -824,7 +811,7 @@ func mdCodeRows(code []string, lang string, w int, lexSpans LexFunc) (rows []scr
 		Strike:    false,
 		Link:      "",
 	}
-	blank := Row(screen.Span{
+	blank := Row(style.Span{
 		Text:      strings.Repeat(" ", max(0, w)),
 		Style:     bg,
 		Bg:        bg,
@@ -834,11 +821,11 @@ func mdCodeRows(code []string, lang string, w int, lexSpans LexFunc) (rows []scr
 		Strike:    false,
 		Link:      "",
 	})
-	var out []screen.Line
+	var out []style.Line
 	if lang != "" {
-		out = append(out, Row(screen.Span{
+		out = append(out, Row(style.Span{
 			Text:      cells.Fit(" "+lang, w),
-			Style:     screen.StyleLineNo,
+			Style:     style.StyleLineNo,
 			Bg:        bg,
 			Bold:      false,
 			Italic:    false,
@@ -862,7 +849,7 @@ func mdCodeRows(code []string, lang string, w int, lexSpans LexFunc) (rows []scr
 			pw := line.text.width()
 			spans := line.text.Spans()
 			if pw > tw { // a single grapheme wider than the block
-				spans = []screen.Span{PlainSpan("…")}
+				spans = []style.Span{PlainSpan("…")}
 				pw = 1
 			}
 			if len(lines) > 1 {
@@ -872,7 +859,7 @@ func mdCodeRows(code []string, lang string, w int, lexSpans LexFunc) (rows []scr
 			for j := range spans {
 				spans[j].Bg = bg
 			}
-			row := append([]screen.Span{edge}, spans...)
+			row := append([]style.Span{edge}, spans...)
 			if pw < tw {
 				row = append(row, PlainSpan(strings.Repeat(" ", tw-pw)))
 			}
@@ -884,7 +871,7 @@ func mdCodeRows(code []string, lang string, w int, lexSpans LexFunc) (rows []scr
 }
 
 // mdTable makes a table, and what copying takes of each of its rows.
-func mdTable(rows [][]string, aligns []string, w int) ([]screen.Line, []Copy) {
+func mdTable(rows [][]string, aligns []string, w int) ([]style.Line, []Copy) {
 	cols := 0
 	for _, r := range rows {
 		cols = max(cols, len(r))
@@ -898,13 +885,13 @@ func mdTable(rows [][]string, aligns []string, w int) ([]screen.Line, []Copy) {
 			if ci < len(r) {
 				txt = r[ci]
 			}
-			bold, style := false, screen.Style("")
+			bold, fg := false, style.Style("")
 			if ri == 0 {
-				bold, style = true, screen.StyleMdH3
+				bold, fg = true, style.StyleMdH3
 			}
-			st := screen.Span{
+			st := style.Span{
 				Text:      "",
-				Style:     style,
+				Style:     fg,
 				Bg:        "",
 				Bold:      bold,
 				Italic:    false,
@@ -927,10 +914,10 @@ func mdTable(rows [][]string, aligns []string, w int) ([]screen.Line, []Copy) {
 		}
 		widths[wi]--
 	}
-	border := func(s string) screen.Span {
-		return screen.Span{
+	border := func(s string) style.Span {
+		return style.Span{
 			Text:      s,
-			Style:     screen.StyleBorder,
+			Style:     style.StyleBorder,
 			Bg:        "",
 			Bold:      false,
 			Italic:    false,
@@ -939,14 +926,14 @@ func mdTable(rows [][]string, aligns []string, w int) ([]screen.Line, []Copy) {
 			Link:      "",
 		}
 	}
-	rule := func(l, m, r string) screen.Line {
+	rule := func(l, m, r string) style.Line {
 		parts := make([]string, cols)
 		for i, cw := range widths {
 			parts[i] = strings.Repeat("─", cw+2)
 		}
-		return Row(FitSpans([]screen.Span{border(l + strings.Join(parts, m) + r)}, w)...)
+		return Row(FitSpans([]style.Span{border(l + strings.Join(parts, m) + r)}, w)...)
 	}
-	var out []screen.Line
+	var out []style.Line
 	var cp []Copy
 	out = append(out, rule("┌", "┬", "┐"))
 	cp = append(cp, Copy{
@@ -968,7 +955,7 @@ func mdTable(rows [][]string, aligns []string, w int) ([]screen.Line, []Copy) {
 			height = max(height, len(wrapped[ci]))
 		}
 		for li := 0; li < height; li++ {
-			spans := []screen.Span{border("│")}
+			spans := []style.Span{border("│")}
 			x := 1 // the column the next span starts at
 			c := Copy{
 				Cont:      li > 0,

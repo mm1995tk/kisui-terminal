@@ -7,14 +7,14 @@ import (
 	"unicode/utf8"
 
 	"github.com/mm1995tk/shijimi-editor/core/cells"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
 )
 
 // HoverCell is one rune with the name of its color (a heading's is bold).
 // Link is the URL it opens when it is part of a link.
 type HoverCell struct {
 	R    rune
-	St   screen.Style
+	St   style.Style
 	Link string
 }
 
@@ -46,8 +46,8 @@ type HoverDiag struct {
 // hoverSection is one section of the popup, not yet wrapped.
 type hoverSection struct {
 	kind     HoverKind
-	sev      int          // a diagnostic's severity
-	sevStyle screen.Style // its color (NewHoverView)
+	sev      int         // a diagnostic's severity
+	sevStyle style.Style // its color (NewHoverView)
 	lines    []hoverLine
 	copy     string // what y copies
 }
@@ -71,14 +71,14 @@ func inlineCells(s string, head bool, link string) []HoverCell {
 	var cs []HoverCell
 	inCode := false
 	add := func(r rune) {
-		st := screen.Style("")
+		st := style.Style("")
 		switch {
 		case inCode:
-			st = screen.StyleHoverInline
+			st = style.StyleHoverInline
 		case link != "":
-			st = screen.StyleMdLink
+			st = style.StyleMdLink
 		case head:
-			st = screen.StyleHoverHead
+			st = style.StyleHoverHead
 		}
 		cs = append(cs, HoverCell{R: cells.VisibleRune(r), St: st, Link: link})
 	}
@@ -130,7 +130,7 @@ func isMdPunct(r rune) bool {
 
 // codeCells syntax-highlights a fenced block with code, one cell slice per
 // line. Without code it leaves the lines uncolored (for what is only copied).
-func codeCells(lang string, lines []string, code func(lang string, lines []string) [][]screen.Style) [][]HoverCell {
+func codeCells(lang string, lines []string, code func(lang string, lines []string) [][]style.Style) [][]HoverCell {
 	out := make([][]HoverCell, len(lines))
 	for i, l := range lines {
 		for _, r := range l {
@@ -156,7 +156,7 @@ func isBlank(l hoverLine) bool { return !l.code && !l.rule && len(l.cells) == 0 
 // one per line of a fenced block, not yet wrapped, its code colored with code
 // (nil: uncolored). Wrapping needs the width of the popup, which is the TUI's
 // (wrapHover).
-func parseHover(text string, code func(lang string, lines []string) [][]screen.Style) []hoverLine {
+func parseHover(text string, code func(lang string, lines []string) [][]style.Style) []hoverLine {
 	var out []hoverLine
 	var fence []string
 	fenceLang := ""
@@ -236,7 +236,7 @@ func parseHover(text string, code func(lang string, lines []string) [][]screen.S
 // apart, so it becomes a blank line. The code is colored with code; without
 // it the code is left uncolored, which is enough to know the sections and to
 // copy them.
-func hoverSections(text string, diags []HoverDiag, code func(lang string, lines []string) [][]screen.Style) []hoverSection {
+func hoverSections(text string, diags []HoverDiag, code func(lang string, lines []string) [][]style.Style) []hoverSection {
 	var out []hoverSection
 	for _, d := range diags {
 		var ls []hoverLine
@@ -250,9 +250,9 @@ func hoverSections(text string, diags []HoverDiag, code func(lang string, lines 
 			})
 		}
 		if d.Label != "" {
-			st := screen.StyleHoverRule
+			st := style.StyleHoverRule
 			if d.Href != "" {
-				st = screen.StyleMdLink
+				st = style.StyleMdLink
 			}
 			last := &ls[len(ls)-1]
 			last.cells = append(last.cells, plainCells("  ", "")...)

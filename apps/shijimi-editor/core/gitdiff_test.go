@@ -9,10 +9,10 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/diff"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
 
 func gitIn(t *testing.T, dir string, args ...string) {
@@ -615,11 +615,11 @@ func TestChangeBarKinds(t *testing.T) {
 		Sub:      0,
 		SubRow:   0, Left: nil}
 	dv := &diffView
-	if got := BarKinds(len(dv.Rows), 8, gitdiff.HunksOf(dv.Rows)); got[1] != screen.MarkAdded || got[3] != screen.MarkDeleted || got[4] != screen.MarkModified || got[0] != "" {
+	if got := BarKinds(len(dv.Rows), 8, gitdiff.HunksOf(dv.Rows)); got[1] != style.MarkAdded || got[3] != style.MarkDeleted || got[4] != style.MarkModified || got[0] != "" {
 		t.Errorf("1:1 = %v", got)
 	}
 	// 2 rows per cell: an add and a delete together count as a rewrite
-	if got := BarKinds(len(dv.Rows), 4, gitdiff.HunksOf(dv.Rows)); got[0] != screen.MarkAdded || got[1] != screen.MarkDeleted || got[2] != screen.MarkModified || got[3] != screen.MarkModified {
+	if got := BarKinds(len(dv.Rows), 4, gitdiff.HunksOf(dv.Rows)); got[0] != style.MarkAdded || got[1] != style.MarkDeleted || got[2] != style.MarkModified || got[3] != style.MarkModified {
 		t.Errorf("2:1 = %v", got)
 	}
 }

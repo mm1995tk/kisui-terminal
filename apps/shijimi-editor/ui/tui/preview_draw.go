@@ -14,7 +14,7 @@ func (a *App) previewLines(t *core.Tab, w, h int) []string {
 	}
 	p := a.core.BuildPreviewPane(t, w-1, h)
 	out := draw.Preview(p, w, h, a.core.Previews.Image)
-	for i, l := range p.Lines {
+	for i, l := range p.Preview.Lines {
 		if i >= len(out) || draw.PreviewImageRow(p, l.No) {
 			continue
 		}

@@ -13,8 +13,10 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core/cells"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/popup"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
 
 // The pointing of an agent (shj point, #697): lines of a file lit in yellow
@@ -227,23 +229,20 @@ func pointLines(text string, w int) [][]rune {
 // Overlay is the bubble of the pointing as an Overlay w cells wide (its
 // border included), with at most rows lines of text: a text longer than that
 // ends in "…".
-func (pg *Pointing) Overlay(w, rows int) screen.Overlay {
+func (pg *Pointing) Overlay(w, rows int) popup.Overlay {
 	p := pg.cur
 	if p == nil {
-		return screen.Overlay{
-			Kind:      screen.OverlayPoint,
-			Pane:      "",
-			At:        nil,
-			Title:     msg.Msg{Key: "", Args: nil},
-			Lines:     nil,
-			Items:     nil,
-			Active:    0,
-			Field:     nil,
-			View:      nil,
-			Hint:      msg.Msg{Key: "", Args: nil},
-			CopyLabel: msg.Msg{Key: "", Args: nil},
-			Images:    nil,
-			Compose:   nil,
+		return popup.Overlay{
+			Kind:   popup.OverlayPoint,
+			Pane:   "",
+			At:     nil,
+			Title:  msg.Msg{Key: "", Args: nil},
+			Lines:  nil,
+			Items:  nil,
+			Active: 0,
+			Field:  nil,
+			View:   nil,
+			Hint:   msg.Msg{Key: "", Args: nil},
 		}
 	}
 	tw := TextW(w)
@@ -253,23 +252,23 @@ func (pg *Pointing) Overlay(w, rows int) screen.Overlay {
 	if cut {
 		lines = lines[:rows]
 	}
-	pos := screen.Pos{Line: p.End + 1, Col: 0}
-	viewport := screen.Viewport{
+	pos := buffer.Pos{Row: p.End + 1, Col: 0}
+	viewport := style.Viewport{
 		Rows:  len(lines),
 		Cols:  tw,
 		Total: len(lines),
 		Top:   0,
 		Left:  0,
 	}
-	var out []screen.Line
+	var out []style.Line
 	for i, l := range lines {
 		s := string(l)
 		if cut && i == len(lines)-1 {
 			s = ansi.Truncate(s+" …", tw, "…")
 		}
-		out = append(out, screen.Line{
+		out = append(out, style.Line{
 			No: i,
-			Spans: []screen.Span{{
+			Spans: []style.Span{{
 				Text:      s,
 				Style:     "",
 				Bg:        "",
@@ -279,34 +278,18 @@ func (pg *Pointing) Overlay(w, rows int) screen.Overlay {
 				Strike:    false,
 				Link:      "",
 			}},
-			Marks:  nil,
-			Diag:   nil,
-			Guides: nil,
-			Bright: nil,
-			Blank:  false,
-			Words:  nil,
-			Indent: 0,
-			Band:   "",
-			Dim:    false,
-			Rule:   false,
-			Point:  false,
-			Note:   "",
-			Head:   nil,
 		})
 	}
-	return screen.Overlay{
-		Kind:      screen.OverlayPoint,
-		Pane:      p.Path,
-		At:        &pos,
-		Title:     p.Title,
-		Lines:     out,
-		Items:     nil,
-		Active:    0,
-		Field:     nil,
-		View:      &viewport,
-		Hint:      p.Hint,
-		CopyLabel: msg.Msg{Key: "", Args: nil},
-		Images:    nil,
-		Compose:   nil,
+	return popup.Overlay{
+		Kind:   popup.OverlayPoint,
+		Pane:   p.Path,
+		At:     &pos,
+		Title:  p.Title,
+		Lines:  out,
+		Items:  nil,
+		Active: 0,
+		Field:  nil,
+		View:   &viewport,
+		Hint:   p.Hint,
 	}
 }

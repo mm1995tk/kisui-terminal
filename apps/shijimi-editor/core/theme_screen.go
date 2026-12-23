@@ -1,11 +1,11 @@
 package core
 
-import "github.com/mm1995tk/shijimi-editor/core/screen"
+import "github.com/mm1995tk/shijimi-editor/core/internal/base/style"
 
-// Palette は、screen.Style（意味の名前）→ このテーマの色の対応を返す。
+// Palette は、style.Style（意味の名前）→ このテーマの色の対応を返す。
 // テーマの色の表（TUI は themeTables でこれを引く）。
 // Control と IndentGuide・IndentGuideCur は空のとき、applyTheme と同じ代わりの色を使う。
-func (t *Theme) Palette() screen.Palette {
+func (t *Theme) Palette() style.Palette {
 	s := t.Syntax
 	control := s.Control
 	if control == "" {
@@ -19,51 +19,51 @@ func (t *Theme) Palette() screen.Palette {
 	if guideCur == "" {
 		guideCur = t.LineNo
 	}
-	return screen.Palette{
-		screen.StyleSyntaxText: s.Text, screen.StyleSyntaxComment: s.Comment,
-		screen.StyleSyntaxPreproc: s.Preproc, screen.StyleSyntaxKeyword: s.Keyword,
-		screen.StyleSyntaxNamespace: s.Namespace, screen.StyleSyntaxType: s.Type,
-		screen.StyleSyntaxName: s.Name, screen.StyleSyntaxFunction: s.Function,
-		screen.StyleSyntaxConst: s.Const, screen.StyleSyntaxString: s.String,
-		screen.StyleSyntaxEscape: s.Escape, screen.StyleSyntaxNumber: s.Number,
-		screen.StyleSyntaxControl: control,
+	return style.Palette{
+		style.StyleSyntaxText: s.Text, style.StyleSyntaxComment: s.Comment,
+		style.StyleSyntaxPreproc: s.Preproc, style.StyleSyntaxKeyword: s.Keyword,
+		style.StyleSyntaxNamespace: s.Namespace, style.StyleSyntaxType: s.Type,
+		style.StyleSyntaxName: s.Name, style.StyleSyntaxFunction: s.Function,
+		style.StyleSyntaxConst: s.Const, style.StyleSyntaxString: s.String,
+		style.StyleSyntaxEscape: s.Escape, style.StyleSyntaxNumber: s.Number,
+		style.StyleSyntaxControl: control,
 
-		screen.StyleDiagError: t.DiagError, screen.StyleDiagWarn: t.DiagWarn, screen.StyleDiagInfo: t.DiagInfo,
-		screen.StyleDiagHint: t.DiagInfo,
+		style.StyleDiagError: t.DiagError, style.StyleDiagWarn: t.DiagWarn, style.StyleDiagInfo: t.DiagInfo,
+		style.StyleDiagHint: t.DiagInfo,
 
-		screen.StyleEditorBg: t.EditorBg, screen.StyleEditorFg: t.EditorFg,
-		screen.StyleLineNo: t.LineNo, screen.StyleLineNoCur: t.LineNoCur,
-		screen.StyleCurLine: t.CurLine, screen.StyleSelection: t.Selection, screen.StyleMatch: t.Match,
-		screen.StyleIndent: guide, screen.StyleIndentCur: guideCur, screen.StyleCursor: t.Cursor, screen.StyleCursorFg: t.CursorFg,
-		screen.StyleBorder: t.Border, screen.StyleAccent: t.Accent, screen.StyleDirty: t.Dirty,
-		screen.StyleError: t.Error, screen.StyleStrong: t.Strong, screen.StyleDim: t.Dim,
-		screen.StyleHeading: t.Heading,
-		screen.StyleSideBg:  t.SideBg, screen.StyleSideFg: t.SideFg, screen.StyleSideTitle: t.SideTitle,
-		screen.StyleTabBarBg: t.TabBarBg, screen.StyleTabInact: t.TabInact, screen.StyleTabInactFg: t.TabInactFg,
+		style.StyleEditorBg: t.EditorBg, style.StyleEditorFg: t.EditorFg,
+		style.StyleLineNo: t.LineNo, style.StyleLineNoCur: t.LineNoCur,
+		style.StyleCurLine: t.CurLine, style.StyleSelection: t.Selection, style.StyleMatch: t.Match,
+		style.StyleIndent: guide, style.StyleIndentCur: guideCur, style.StyleCursor: t.Cursor, style.StyleCursorFg: t.CursorFg,
+		style.StyleBorder: t.Border, style.StyleAccent: t.Accent, style.StyleDirty: t.Dirty,
+		style.StyleError: t.Error, style.StyleStrong: t.Strong, style.StyleDim: t.Dim,
+		style.StyleHeading: t.Heading,
+		style.StyleSideBg:  t.SideBg, style.StyleSideFg: t.SideFg, style.StyleSideTitle: t.SideTitle,
+		style.StyleTabBarBg: t.TabBarBg, style.StyleTabInact: t.TabInact, style.StyleTabInactFg: t.TabInactFg,
 
-		screen.StylePaletteBg: t.PaletteBg, screen.StylePaletteHi: t.PaletteHi,
-		screen.StyleListSel: t.ListSel, screen.StyleListSelUnf: t.ListSelUnf, screen.StyleListSubSel: t.SubSel,
-		screen.StylePanelTitle: t.PanelTitle, screen.StylePanelCmd: t.PanelCmd,
-		screen.StyleStatusFg: t.AccentFg, screen.StyleStatusErrBg: t.StatusErrBg,
-		screen.StyleModeNormal: t.ModeNormal, screen.StyleModeInsert: t.ModeInsert, screen.StyleModeSelect: t.ModeSelect,
+		style.StylePaletteBg: t.PaletteBg, style.StylePaletteHi: t.PaletteHi,
+		style.StyleListSel: t.ListSel, style.StyleListSelUnf: t.ListSelUnf, style.StyleListSubSel: t.SubSel,
+		style.StylePanelTitle: t.PanelTitle, style.StylePanelCmd: t.PanelCmd,
+		style.StyleStatusFg: t.AccentFg, style.StyleStatusErrBg: t.StatusErrBg,
+		style.StyleModeNormal: t.ModeNormal, style.StyleModeInsert: t.ModeInsert, style.StyleModeSelect: t.ModeSelect,
 
-		screen.StyleGitAdded: t.GitAdded, screen.StyleGitDeleted: t.GitDeleted, screen.StyleGitRenamed: t.Renamed,
+		style.StyleGitAdded: t.GitAdded, style.StyleGitDeleted: t.GitDeleted, style.StyleGitRenamed: t.Renamed,
 
-		screen.StyleHoverCodeBg: t.HoverCodeBg, screen.StyleHoverInline: t.HoverInline,
-		screen.StyleHoverHead: t.HoverHead, screen.StyleHoverRule: t.HoverRule,
+		style.StyleHoverCodeBg: t.HoverCodeBg, style.StyleHoverInline: t.HoverInline,
+		style.StyleHoverHead: t.HoverHead, style.StyleHoverRule: t.HoverRule,
 
 		// Markdown プレビューの色はテーマに依らず決まっている（今までと同じ色）
-		screen.StyleMdH1: "#4fc1ff", screen.StyleMdH2: "#569cd6", screen.StyleMdH3: "#9cdcfe",
-		screen.StyleMdCode: "#ce9178", screen.StyleMdCodeBg: "#2d2d2d", screen.StyleMdLink: "#4fc1ff",
-		screen.StyleMdImage: "#6e6e6e", screen.StyleMdQuote: "#6a9955", screen.StyleMdListMark: "#9cdcfe",
+		style.StyleMdH1: "#4fc1ff", style.StyleMdH2: "#569cd6", style.StyleMdH3: "#9cdcfe",
+		style.StyleMdCode: "#ce9178", style.StyleMdCodeBg: "#2d2d2d", style.StyleMdLink: "#4fc1ff",
+		style.StyleMdImage: "#6e6e6e", style.StyleMdQuote: "#6a9955", style.StyleMdListMark: "#9cdcfe",
 
-		screen.StyleDiffAddBg: t.AddBg, screen.StyleDiffDelBg: t.DelBg,
-		screen.StyleDiffAddSign: t.AddSign, screen.StyleDiffDelSign: t.DelSign, screen.StyleDiffModSign: t.ModSign,
-		screen.StyleDiffAddWordBg: t.AddWordBg, screen.StyleDiffDelWordBg: t.DelWordBg,
-		screen.StyleDiffHunkFg: t.HunkFg, screen.StyleDiffHunkBg: t.HunkBg, screen.StyleDiffNoteBg: t.NoteBg,
-		screen.StyleDiffBarView: t.BarView,
+		style.StyleDiffAddBg: t.AddBg, style.StyleDiffDelBg: t.DelBg,
+		style.StyleDiffAddSign: t.AddSign, style.StyleDiffDelSign: t.DelSign, style.StyleDiffModSign: t.ModSign,
+		style.StyleDiffAddWordBg: t.AddWordBg, style.StyleDiffDelWordBg: t.DelWordBg,
+		style.StyleDiffHunkFg: t.HunkFg, style.StyleDiffHunkBg: t.HunkBg, style.StyleDiffNoteBg: t.NoteBg,
+		style.StyleDiffBarView: t.BarView,
 
-		screen.StylePoint: t.Point, screen.StylePointBg: t.PointBg,
-		screen.StyleMark: t.Mark, screen.StyleMarkBg: t.MarkBg,
+		style.StylePoint: t.Point, style.StylePointBg: t.PointBg,
+		style.StyleMark: t.Mark, style.StyleMarkBg: t.MarkBg,
 	}
 }

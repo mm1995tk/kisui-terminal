@@ -14,7 +14,6 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/coretest"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/draw"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/mouse"
@@ -690,11 +689,11 @@ func TestComposerOverlay(t *testing.T) {
 	a.core.Compose(msg.S("title"), "", []string{"x"}, func(string) []core.Effect { return nil })
 	a.core.Composer.Ta.SetValue("# 見出し\n本文")
 	ov := a.core.ComposerOverlay(30, 5)
-	if ov.Kind != screen.OverlayReviewCard || tr(ov.Title) != "title" || ov.Compose == nil || ov.Compose.Text != "# 見出し\n本文" {
+	if ov.Kind != core.OverlayReviewCard || tr(ov.Title) != "title" || ov.Compose.Text != "# 見出し\n本文" {
 		t.Fatalf("overlay = %+v", ov)
 	}
-	if ov.Compose.Cursor != (screen.Pos{Line: 1, Col: 2}) || ov.Compose.PreviewLabel.IsZero() || len(ov.Lines) == 0 || len(ov.Lines) > 4 {
-		t.Errorf("compose = %+v, %d preview rows", *ov.Compose, len(ov.Lines))
+	if ov.Compose.Cursor != (core.Pos{Row: 1, Col: 2}) || ov.Compose.PreviewLabel.IsZero() || len(ov.Lines) == 0 || len(ov.Lines) > 4 {
+		t.Errorf("compose = %+v, %d preview rows", ov.Compose, len(ov.Lines))
 	}
 	if tr(ov.Hint) != i18n.T("rv.hint.inputsugg") {
 		t.Errorf("hint = %q", ov.Hint)

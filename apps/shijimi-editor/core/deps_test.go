@@ -26,7 +26,7 @@ const module = "github.com/mm1995tk/shijimi-editor/"
 // notInBaseYet are packages of the base layer that still lie outside
 // core/internal, where ui and cmd import them. Each moves to
 // core/internal/base and leaves this list.
-var notInBaseYet = []string{"core/cells", "core/config", "core/ctl", "core/msg", "core/screen"}
+var notInBaseYet = []string{"core/cells", "core/config", "core/ctl", "core/msg"}
 
 // layerExceptions are the imports that break the layers today, as "package ->
 // import". Each goes when its feature is changed to give and take values of

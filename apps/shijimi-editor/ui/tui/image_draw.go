@@ -2,7 +2,6 @@ package tui
 
 import (
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/draw"
 )
 
@@ -20,7 +19,7 @@ func sendImage(v *core.ImageView, w, h int) {
 
 // sendMdImages sends the images of a Markdown document drawn w cells wide
 // (draw.MdRows) to the terminal.
-func (a *App) sendMdImages(images []screen.PreviewImage, w int) {
+func (a *App) sendMdImages(images []core.PreviewImage, w int) {
 	for _, im := range images {
 		sendImage(a.core.Previews.Image(im.Image.Blob), max(0, w-im.Col), im.Rows)
 	}

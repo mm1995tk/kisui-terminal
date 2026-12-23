@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/alecthomas/chroma/v2"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
 )
 
 func TestMdWrapGraphemeWidth(t *testing.T) {
@@ -62,7 +62,7 @@ func TestMarkdownGraphemeAcrossStyles(t *testing.T) {
 		seq:         nil,
 		lex:         nil,
 	}, plainLex).Lines
-	want := []screen.Span{{
+	want := []style.Span{{
 		Text:      "❤️",
 		Bold:      true,
 		Style:     "",
@@ -89,7 +89,7 @@ func TestMarkdownGraphemeAcrossStyles(t *testing.T) {
 // Markdown measures a control character as the stand-in it is drawn as, so
 // wrapping keeps all the text.
 func TestMarkdownMeasuresControlCharsAsDrawn(t *testing.T) {
-	text := Graphemes([]screen.Span{{
+	text := Graphemes([]style.Span{{
 		Text:      "ab\x07cd",
 		Style:     "",
 		Bg:        "",
@@ -140,8 +140,8 @@ func TestWrapIsSharedByPreviewAndAgentPanel(t *testing.T) {
 }
 
 // plainLex leaves code uncolored: one span of the plain text.
-func plainLex(text string, _ chroma.Lexer) []screen.Span {
-	return []screen.Span{{
+func plainLex(text string, _ chroma.Lexer) []style.Span {
+	return []style.Span{{
 		Text:      text,
 		Style:     "",
 		Bg:        "",

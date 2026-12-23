@@ -8,7 +8,6 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/cells"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/theme"
 )
@@ -16,7 +15,7 @@ import (
 // Card draws a review card Overlay as a bordered box ov.View.Cols+4 cells
 // wide: the content rows, the hint on the bottom border and, when the card
 // scrolls, where the rows are among all of them.
-func Card(ov screen.Overlay, img ImageOf) []string {
+func Card(ov core.CardOverlay, img ImageOf) []string {
 	vw := *ov.View // CardOverlay always sets it
 	w := vw.Cols + 4
 	end := vw.Top + len(ov.Lines)
@@ -52,7 +51,7 @@ func ComposerWidth(areaW int) (w, iw int) {
 // Composer draws a comment editor Overlay as a bordered box ov.View.Cols+4
 // cells wide. input is the text field as the widget draws it (its scrolling
 // and cursor), which stays until the widget is replaced by our own type.
-func Composer(ov screen.Overlay, input []string, img ImageOf) []string {
+func Composer(ov core.ComposerOverlay, input []string, img ImageOf) []string {
 	iw := ov.View.Cols
 	w := iw + 4
 	bd := theme.BgFg(theme.CPaletteBg, theme.CHoverBorder)

@@ -5,7 +5,6 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
 
 func TestPaletteOverlay(t *testing.T) {
@@ -15,7 +14,7 @@ func TestPaletteOverlay(t *testing.T) {
 	keys(a, "q", "t")
 	a.fit()
 	ov := a.core.Pal.Overlay()
-	if ov.Kind != screen.OverlayPalette || ov.At != nil || ov.Field == nil {
+	if ov.Kind != core.OverlayPalette || ov.At != nil || ov.Field == nil {
 		t.Fatalf("overlay = %+v", ov)
 	}
 	if ov.Field.Text != ">qt" || ov.Field.Cursor != 3 || ov.Field.Prefix != ">" {

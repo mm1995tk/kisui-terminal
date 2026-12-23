@@ -8,7 +8,6 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
 
 // Tab moves the focus over the sections, y copies the current one only, and
@@ -106,17 +105,17 @@ func TestHoverOverlay(t *testing.T) {
 	pos := core.Pos{Row: 1, Col: 3}
 	a.core.Hover.At = &pos
 	ov := a.hoverOverlay(l)
-	if ov.Kind != screen.OverlayHover || ov.Pane != a.core.CurText().Path() || ov.At == nil || *ov.At != (screen.Pos{Line: 1, Col: 3}) {
+	if ov.Pane != a.core.CurText().Path() || ov.At == nil || *ov.At != (core.Pos{Row: 1, Col: 3}) {
 		t.Fatalf("overlay = %+v", ov)
 	}
-	if ov.View == nil || ov.View.Total <= len(ov.Lines) || len(ov.Lines) != ov.View.Rows || tr(ov.Hint) != tr(core.HoverKeys()) {
+	if ov.View.Total <= len(ov.Lines) || len(ov.Lines) != ov.View.Rows || tr(ov.Hint) != tr(core.HoverKeys()) {
 		t.Fatalf("view = %+v, %d lines, hint %q", ov.View, len(ov.Lines), ov.Hint)
 	}
 	if ov.Lines[0].Head == nil || !ov.Lines[0].Head.Focus || ov.Lines[1].Spans[0].Text == "" || !ov.Lines[2].Rule || ov.Lines[3].Head == nil || ov.Lines[3].Head.Focus {
 		t.Fatalf("lines = %+v", ov.Lines[:4])
 	}
 	a.core.Hover.At = nil
-	if at := a.hoverOverlay(l).At; at == nil || *at != core.ToScreenPos(a.core.CurText().Buf.Cur) {
+	if at := a.hoverOverlay(l).At; at == nil || *at != a.core.CurText().Buf.Cur {
 		t.Fatalf("a keyboard hover hangs from the cursor, got %v", at)
 	}
 }
@@ -130,7 +129,7 @@ func TestHoverAnchorSurvivesShrinkingFile(t *testing.T) {
 	b := a.core.CurText().Buf
 	b.Lines, b.Cur = b.Lines[:1], core.Pos{Row: 0, Col: 0}
 	_ = a.render()
-	if at := a.hoverOverlay(a.layout()).At; at == nil || at.Line != 0 {
+	if at := a.hoverOverlay(a.layout()).At; at == nil || at.Row != 0 {
 		t.Fatalf("anchor = %v", at)
 	}
 }

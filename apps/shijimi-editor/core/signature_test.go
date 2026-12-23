@@ -3,8 +3,10 @@ package core
 import (
 	"testing"
 
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/popup"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/lsp"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
 
 func TestSignatureOverlay(t *testing.T) {
@@ -14,11 +16,11 @@ func TestSignatureOverlay(t *testing.T) {
 	signaturePopup := SignaturePopup{tab: a.CurText(), row: 0, Help: &signatureHelp}
 	s := &signaturePopup
 	ov := s.Overlay()
-	if ov.Kind != screen.OverlaySignature || ov.Pane != a.CurText().Path() || ov.At == nil || *ov.At != (screen.Pos{Line: 0, Col: 2}) || len(ov.Lines) != 1 {
+	if ov.Kind != popup.OverlaySignature || ov.Pane != a.CurText().Path() || ov.At == nil || *ov.At != (buffer.Pos{Row: 0, Col: 2}) || len(ov.Lines) != 1 {
 		t.Fatalf("overlay = %+v", ov)
 	}
 	sp := ov.Lines[0].Spans
-	if len(sp) != 3 || sp[0].Text != "f(a int, " || sp[1].Text != "b string" || sp[1].Style != screen.StylePaletteHi || sp[2].Text != ")" {
+	if len(sp) != 3 || sp[0].Text != "f(a int, " || sp[1].Text != "b string" || sp[1].Style != style.StylePaletteHi || sp[2].Text != ")" {
 		t.Fatalf("spans = %+v", sp)
 	}
 }

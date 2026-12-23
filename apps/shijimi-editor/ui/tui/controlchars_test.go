@@ -10,7 +10,6 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/draw"
 )
 
@@ -95,7 +94,7 @@ func TestControlCharsInChangesAreDrawnVisibly(t *testing.T) {
 	if strings.Contains(list, "\x1b[8mhidden") || !strings.Contains(list, "␛[8mhidden") {
 		t.Errorf("CHANGES = %q", list)
 	}
-	header := draw.DiffHeader(screen.Title{
+	header := draw.DiffHeader(core.Title{
 		Text:     name,
 		Dirty:    false,
 		ReadOnly: false,

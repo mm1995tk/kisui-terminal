@@ -133,7 +133,7 @@ func TestCardOverlayOfBaseThread(t *testing.T) {
 		if ov.At == nil {
 			return ov.Pane + " -"
 		}
-		return fmt.Sprintf("%s %d", ov.Pane, ov.At.Line)
+		return fmt.Sprintf("%s %d", ov.Pane, ov.At.Row)
 	}
 	file, base := tb.Path(), a.BuildDiffPanes(tb, a.DiffFor(tb), DiffGeom{
 		H:      10,

@@ -4,11 +4,11 @@ import (
 	"slices"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
 )
 
 // guideBlock is the block of the cursor: the lines between those of a pair of
-// brackets, whose guide at column col is drawn brighter (screen.Line.Bright).
+// brackets, whose guide at column col is drawn brighter (PaneLine.Bright).
 type guideBlock struct {
 	open, close int // the rows of the brackets
 	col         int // the column of the guide: the indent of the row that opens
@@ -20,7 +20,7 @@ func (g *guideBlock) has(row int) bool {
 }
 
 // brighten marks the guide of the block on ln, if ln has one there.
-func (g *guideBlock) brighten(ln *screen.Line) {
+func (g *guideBlock) brighten(ln *PaneLine) {
 	if slices.Contains(ln.Guides, g.col) {
 		ln.Bright = []int{g.col}
 	}
@@ -90,7 +90,7 @@ func (s bracketScan) at(p buffer.Pos) int {
 	q, ok := s.quoted[c]
 	if !ok {
 		st := syntaxStyleOf(c)
-		q = st == screen.StyleSyntaxString || st == screen.StyleSyntaxComment
+		q = st == style.StyleSyntaxString || st == style.StyleSyntaxComment
 		s.quoted[c] = q
 	}
 	if q {

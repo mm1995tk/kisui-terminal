@@ -7,9 +7,10 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/cells"
 	"github.com/mm1995tk/shijimi-editor/core/config"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/extcmd"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/popup"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/trust"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
 
 // configOptions are the options the settings of the folder are read with: in
@@ -179,82 +180,50 @@ func (a *Core) answerTrust(choice int) []Effect {
 	return effects
 }
 
-// TrustOverlay is the question as a screen.Overlay: the title, the lines that
-// explain it (a dim line is a note), and the rows to pick, with Active the
+// TrustOverlay is the question as a popup.Overlay: the title, the lines that
+// explain it (a line in StyleDim is a note), and the rows to pick, with Active the
 // picked one. It has no place in a pane (the TUI centres it). It changes
 // nothing.
-func (a *Core) TrustOverlay() screen.Overlay {
-	line := func(m msg.Msg, dim bool) screen.Line {
+func (a *Core) TrustOverlay() popup.Overlay {
+	line := func(m msg.Msg, st style.Style) style.Line {
 		if m.IsZero() {
-			return screen.Line{
-				No:     0,
-				Spans:  nil,
-				Marks:  nil,
-				Diag:   nil,
-				Guides: nil,
-				Bright: nil,
-				Blank:  false,
-				Words:  nil,
-				Indent: 0,
-				Band:   "",
-				Dim:    false,
-				Rule:   false,
-				Point:  false,
-				Note:   "",
-				Head:   nil,
-			}
+			return style.Line{No: 0, Spans: nil}
 		}
-		return screen.Line{
-			Spans: []screen.Span{{
-				Text:      a.text(m),
-				Style:     "",
-				Bg:        "",
-				Bold:      false,
-				Italic:    false,
-				Underline: false,
-				Strike:    false,
-				Link:      "",
-			}},
-			Dim:    dim,
-			No:     0,
-			Marks:  nil,
-			Diag:   nil,
-			Guides: nil,
-			Bright: nil,
-			Blank:  false,
-			Words:  nil,
-			Indent: 0,
-			Band:   "",
-			Rule:   false,
-			Point:  false,
-			Note:   "",
-			Head:   nil,
-		}
+		return style.Line{No: 0, Spans: []style.Span{{
+			Text:      a.text(m),
+			Style:     st,
+			Bg:        "",
+			Bold:      false,
+			Italic:    false,
+			Underline: false,
+			Strike:    false,
+			Link:      "",
+		}}}
 	}
-	lines := []screen.Line{
+	lines := []style.Line{
 		// the path is drawn as it is, its control characters as signs
-		line(msg.S(cells.Visible(a.Root)), true),
-		line(msg.Msg{Key: "", Args: nil}, false),
-		line(msg.T("trust.uses"), false),
-		line(msg.T("trust.uses.project"), false),
-		line(msg.T("trust.uses.git"), false),
-		line(msg.T("trust.uses.commands"), false),
+		line(msg.S(cells.Visible(a.Root)), style.StyleDim),
+		line(msg.Msg{Key: "", Args: nil}, ""),
+		line(msg.T("trust.uses"), ""),
+		line(msg.T("trust.uses.project"), ""),
+		line(msg.T("trust.uses.git"), ""),
+		line(msg.T("trust.uses.commands"), ""),
 	}
 	if q := a.Trust.Ask; q != nil && q.reason == trustOnPR {
-		lines = append(lines, line(msg.T("trust.pr.fetch"), false), line(msg.T("trust.pr.declined"), false))
+		lines = append(lines, line(msg.T("trust.pr.fetch"), ""), line(msg.T("trust.pr.declined"), ""))
 	} else {
-		lines = append(lines, line(msg.T("trust.restricted"), false))
+		lines = append(lines, line(msg.T("trust.restricted"), ""))
 	}
-	lines = append(lines, line(msg.T("trust.always"), true))
+	lines = append(lines, line(msg.T("trust.always"), style.StyleDim))
 	active := 0
 	if a.Trust.Ask != nil {
 		active = a.Trust.Ask.Sel
 	}
-	return screen.Overlay{
-		Kind:  screen.OverlayTrust,
+	return popup.Overlay{
+		Kind:  popup.OverlayTrust,
 		Title: msg.T("trust.title"),
 		Lines: lines,
-		Items: []screen.Item{
+		Items: []popup.Item{
 			{
 				Label:   msg.T("trust.choice.this"),
 				Detail:  msg.Msg{Key: "", Args: nil},
@@ -277,15 +246,12 @@ func (a *Core) TrustOverlay() screen.Overlay {
 				Group:   false,
 			},
 		},
-		Hint:      msg.T("trust.hint"),
-		Pane:      "",
-		At:        nil,
-		Active:    active,
-		Field:     nil,
-		View:      nil,
-		CopyLabel: msg.Msg{Key: "", Args: nil},
-		Images:    nil,
-		Compose:   nil,
+		Hint:   msg.T("trust.hint"),
+		Pane:   "",
+		At:     nil,
+		Active: active,
+		Field:  nil,
+		View:   nil,
 	}
 }
 

@@ -5,7 +5,6 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/cells"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
 
 // Area is a rectangle of the screen in cells: the text of an editor pane,
@@ -59,7 +58,7 @@ func Centered(a Area, box []string) (x, y int) {
 
 // MenuOver draws the menu ov (Menu) over the bottom-right corner of the area
 // a of rows.
-func MenuOver(rows []string, ov screen.Overlay, a Area) []string {
+func MenuOver(rows []string, ov core.Overlay, a Area) []string {
 	box := Menu(ov, a.W, a.H)
 	if box == nil {
 		return rows

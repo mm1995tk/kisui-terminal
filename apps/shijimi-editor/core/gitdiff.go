@@ -12,11 +12,11 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/diff"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/extcmd"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/agent"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
 
 // Diff mode: the whole editor switches to showing changes between two sides.
@@ -816,18 +816,18 @@ func lineOfRow(under agent.Under, n, r int) int {
 // base and the buffer side by side when the diff is split (rows that have no
 // line on one side are a Blank line there), otherwise one Pane with the
 // deleted lines between the current ones. It changes nothing.
-func (a *Core) BuildDiffPanes(t *Tab, dv *DiffView, g DiffGeom, o PaneOpts) []screen.Pane {
+func (a *Core) BuildDiffPanes(t *Tab, dv *DiffView, g DiffGeom, o PaneOpts) []Pane {
 	b := t.Buf
 	two := dv.Split && !dv.Single
 	start := dv.Start(b.ScrollRow)
-	info := func(side screen.DiffSide) *screen.DiffInfo {
-		diffInfo := screen.DiffInfo{Side: side, Top: start, Rows: len(dv.Rows), Hunks: dv.Hunks}
+	info := func(side gitdiff.DiffSide) *gitdiff.DiffInfo {
+		diffInfo := gitdiff.DiffInfo{Side: side, Top: start, Rows: len(dv.Rows), Hunks: dv.Hunks}
 		return &diffInfo
 	}
 
 	right := textPaneHead(t, g.RightW, g.H, o)
-	right.Kind = screen.KindDiff
-	right.Title = screen.Title{
+	right.Kind = KindDiff
+	right.Title = Title{
 		Text:     a.Rel(b.Path),
 		Dirty:    t.dirty(),
 		Copy:     b.Path != "",
@@ -844,11 +844,11 @@ func (a *Core) BuildDiffPanes(t *Tab, dv *DiffView, g DiffGeom, o PaneOpts) []sc
 	}
 	right.Title.Note = a.reviewNote(t)
 	right.Title.NoteWarn = a.Gd.PrShown() && a.Gd.IsStale(a.RepoPath(b.Path))
-	right.Diff = info(screen.SideUnified)
+	right.Diff = info(gitdiff.SideUnified)
 	if two {
-		right.Diff.Side = screen.SideNew
+		right.Diff.Side = gitdiff.SideNew
 	}
-	var leftLines []screen.Line
+	var leftLines []PaneLine
 	leftTop := 0
 
 	colors := t.Hl.Colors(b)
@@ -882,11 +882,11 @@ func (a *Core) BuildDiffPanes(t *Tab, dv *DiffView, g DiffGeom, o PaneOpts) []sc
 			}
 			if r.Changed {
 				kind := gitdiff.HunkMark(r.Hunk)
-				style := screen.StyleDiffAddSign
-				if kind == screen.MarkModified {
-					style = screen.StyleDiffModSign
+				sign := style.StyleDiffAddSign
+				if kind == style.MarkModified {
+					sign = style.StyleDiffModSign
 				}
-				m := screen.Mark{Kind: kind, Style: style}
+				m := style.Mark{Kind: kind, Style: sign}
 				ln.Marks = append(ln.Marks, m)
 				ln.Words = ColsOf(dv.NewSpans[r.New])
 			}
@@ -918,32 +918,32 @@ func (a *Core) BuildDiffPanes(t *Tab, dv *DiffView, g DiffGeom, o PaneOpts) []sc
 	right.Dim = dr
 	for i := range right.Lines {
 		if ln := &right.Lines[i]; !ln.Blank {
-			ln.Dim = dr || (dl && !two && ln.HasMark(screen.MarkDeleted))
+			ln.Dim = dr || (dl && !two && ln.HasMark(style.MarkDeleted))
 		}
 	}
 	if two {
 		for i := range leftLines {
 			leftLines[i].Dim = dl && !leftLines[i].Blank
 		}
-		return []screen.Pane{a.diffLeftPane(t, dv, g, info(screen.SideOld), leftLines, leftTop, dl), right}
+		return []Pane{a.diffLeftPane(t, dv, g, info(gitdiff.SideOld), leftLines, leftTop, dl), right}
 	}
-	return []screen.Pane{right}
+	return []Pane{right}
 }
 
 // diffLeftPane is the base side of the split diff view of t: lines from the
 // row of the base at top, gray when dim.
-func (a *Core) diffLeftPane(t *Tab, dv *DiffView, g DiffGeom, info *screen.DiffInfo, lines []screen.Line, top int, dim bool) screen.Pane {
+func (a *Core) diffLeftPane(t *Tab, dv *DiffView, g DiffGeom, info *gitdiff.DiffInfo, lines []PaneLine, top int, dim bool) Pane {
 	b := t.Buf
 	var curLine int
-	var cursors []screen.Pos
-	var selections []screen.Range
+	var cursors []buffer.Pos
+	var selections []Range
 	if lt := dv.Left; lt != nil { // the cursor and selection of the left side
 		lp := textPaneHead(lt, g.LeftW, g.H, a.EditorOpts(lt, false).PaneOpts)
 		curLine, cursors, selections = lp.CurLine, lp.Cursors, lp.Selections
 	}
-	return screen.Pane{
-		ID: basePaneID(b.Path), Kind: screen.KindDiff,
-		Title: screen.Title{
+	return Pane{
+		ID: basePaneID(b.Path), Kind: KindDiff,
+		Title: Title{
 			Text:     dv.Path,
 			ReadOnly: true,
 			Dirty:    false,
@@ -955,7 +955,7 @@ func (a *Core) diffLeftPane(t *Tab, dv *DiffView, g DiffGeom, info *screen.DiffI
 			Note:     msg.Msg{Key: "", Args: nil},
 			NoteWarn: false,
 		},
-		Viewport: screen.Viewport{
+		Viewport: style.Viewport{
 			Rows:  g.H,
 			Cols:  max(0, g.LeftW-GutterWidthFor(len(dv.Old))),
 			Left:  b.ScrollCol,
@@ -977,21 +977,21 @@ func (a *Core) diffLeftPane(t *Tab, dv *DiffView, g DiffGeom, info *screen.DiffI
 // oldLine is the line of the base that row r shows: sourceLine, as a line
 // of the buffer's side is made, with the changed parts of the line and
 // marked deleted when it is part of a change.
-func oldLine(dv *DiffView, r gitdiff.Row, o PaneOpts, unit int) screen.Line {
+func oldLine(dv *DiffView, r gitdiff.Row, o PaneOpts, unit int) PaneLine {
 	line := func(i int) []rune { return []rune(dv.Old[i]) }
 	ln := sourceLine(len(dv.Old), line, lexLine(dv.Old[r.Old], dv.Lexer), r.Old, o, unit)
 	ln.Words = ColsOf(dv.OldSpans[r.Old])
 	if r.Changed {
-		ln.Marks = []screen.Mark{{Kind: screen.MarkDeleted, Style: screen.StyleDiffDelSign}}
+		ln.Marks = []style.Mark{{Kind: style.MarkDeleted, Style: style.StyleDiffDelSign}}
 	}
 	return ln
 }
 
-// ColsOf is spans as the column ranges of a screen.Line.
-func ColsOf(spans []diff.Span) []screen.Cols {
-	var out []screen.Cols
+// ColsOf is spans as the column ranges of a PaneLine.
+func ColsOf(spans []diff.Span) []Cols {
+	var out []Cols
 	for _, s := range spans {
-		out = append(out, screen.Cols{Start: s.Start, End: s.End})
+		out = append(out, Cols{Start: s.Start, End: s.End})
 	}
 	return out
 }
@@ -999,11 +999,11 @@ func ColsOf(spans []diff.Span) []screen.Cols {
 // LexSpans splits text, one line, into runs of one syntax color, colored by
 // LexColors as a line of a tab is. With no lexer (or when lexing fails) it is
 // one run of the plain text color.
-func LexSpans(text string, lex chroma.Lexer) []screen.Span {
+func LexSpans(text string, lex chroma.Lexer) []style.Span {
 	if lc := lexLine(text, lex); lc != nil {
 		return spansOf([]rune(text), lc)
 	}
-	return []screen.Span{{
+	return []style.Span{{
 		Text:      text,
 		Style:     "",
 		Bg:        "",

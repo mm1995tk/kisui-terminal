@@ -4,8 +4,8 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/x/ansi"
+	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/cells"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/theme"
 )
@@ -13,7 +13,7 @@ import (
 // PointBubble draws the bubble of a pointing (shj point, and the stops of
 // a tour) as a box w cells wide: the heading on the top border, the text with
 // a space on each side, and the keys on the bottom border at its right end.
-func PointBubble(ov screen.Overlay, w int) []string {
+func PointBubble(ov core.Overlay, w int) []string {
 	w = max(w, 4)
 	iw := w - 2 // between the corners
 	bd := theme.BgFg(theme.CEditorBg, theme.CPoint)

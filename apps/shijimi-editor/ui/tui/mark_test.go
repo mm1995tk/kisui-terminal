@@ -10,7 +10,6 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/ctl"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/draw"
 )
 
@@ -99,9 +98,9 @@ func TestPointBubbleUnderTheNoteRow(t *testing.T) {
 // The ● of a thread of a pull request comes before the ◆ of a mark in the
 // cell left of the line number: clicking that cell opens the thread.
 func TestThreadMarkBeforeTheDiamond(t *testing.T) {
-	p := screen.Pane{
-		Kind: screen.KindText,
-		Viewport: screen.Viewport{
+	p := core.Pane{
+		Kind: core.KindText,
+		Viewport: core.Viewport{
 			Total: 10,
 			Top:   0,
 			Rows:  0,
@@ -110,7 +109,7 @@ func TestThreadMarkBeforeTheDiamond(t *testing.T) {
 		},
 		CurLine: -1,
 		ID:      "",
-		Title: screen.Title{
+		Title: core.Title{
 			Text:     "",
 			Dirty:    false,
 			ReadOnly: false,
@@ -131,9 +130,9 @@ func TestThreadMarkBeforeTheDiamond(t *testing.T) {
 		Preview:    nil,
 		Dim:        false,
 	}
-	ln := screen.Line{
+	ln := core.PaneLine{
 		No: 2,
-		Spans: []screen.Span{{
+		Spans: []core.Span{{
 			Text:      "x",
 			Style:     "",
 			Bg:        "",
@@ -143,19 +142,16 @@ func TestThreadMarkBeforeTheDiamond(t *testing.T) {
 			Strike:    false,
 			Link:      "",
 		}},
-		Marks:  []screen.Mark{{Kind: screen.MarkNote, Style: screen.StyleMark}},
+		Marks:  []core.Mark{{Kind: core.MarkNote, Style: core.StyleMark}},
 		Diag:   nil,
 		Guides: nil,
 		Bright: nil,
 		Blank:  false,
 		Words:  nil,
 		Indent: 0,
-		Band:   "",
 		Dim:    false,
-		Rule:   false,
 		Point:  false,
 		Note:   "",
-		Head:   nil,
 	}
 	o := core.EditorOpts{
 		IndentGuides: false,

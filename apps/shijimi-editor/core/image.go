@@ -18,8 +18,8 @@ import (
 	_ "golang.org/x/image/webp"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/regular"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
 
 var imageExts = map[string]bool{".png": true, ".jpg": true, ".jpeg": true, ".gif": true, ".bmp": true, ".webp": true, ".tif": true, ".tiff": true}
@@ -189,18 +189,18 @@ func (v *ImageView) RowsFor(w int) int {
 // BuildImagePane makes the Pane of the image tab t, w columns wide and h rows
 // high: what the image is (Caption, and Image when it could be read; the pixels
 // are what Image.Blob names). It changes nothing.
-func (a *Core) BuildImagePane(t *Tab, w, h int) screen.Pane {
+func (a *Core) BuildImagePane(t *Tab, w, h int) Pane {
 	v := t.Image()
-	var img *screen.ImageRef
+	var img *PaneImage
 	if v.Err == nil {
 		b := v.Img.Bounds()
-		imageRef := screen.ImageRef{Blob: BlobFile + v.Path, Width: b.Dx(), Height: b.Dy(), Format: v.Format, Size: v.Size}
+		imageRef := PaneImage{Blob: BlobFile + v.Path, Width: b.Dx(), Height: b.Dy(), Format: v.Format, Size: v.Size}
 		img = &imageRef
 	}
-	return screen.Pane{
+	return Pane{
 		ID:   v.Path,
-		Kind: screen.KindImage,
-		Title: screen.Title{
+		Kind: KindImage,
+		Title: Title{
 			Text:     v.Name(),
 			Dirty:    false,
 			ReadOnly: false,
@@ -212,7 +212,7 @@ func (a *Core) BuildImagePane(t *Tab, w, h int) screen.Pane {
 			Note:     msg.Msg{Key: "", Args: nil},
 			NoteWarn: false,
 		},
-		Viewport: screen.Viewport{
+		Viewport: style.Viewport{
 			Rows:  h,
 			Cols:  w,
 			Top:   0,

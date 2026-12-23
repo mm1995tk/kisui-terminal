@@ -10,7 +10,6 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/cells"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/theme"
 )
@@ -30,18 +29,18 @@ func changesTitle(l core.ChangesList, w int) string {
 }
 
 // statusLetter is the letter of a file's status in the list and its style.
-func statusLetter(status string) (string, screen.Style) {
+func statusLetter(status string) (string, core.Style) {
 	switch status {
 	case "added":
-		return "A", screen.StyleDiffAddSign
+		return "A", core.StyleDiffAddSign
 	case "deleted":
-		return "D", screen.StyleDiffDelSign
+		return "D", core.StyleDiffDelSign
 	case "renamed":
-		return "R", screen.StyleGitRenamed
+		return "R", core.StyleGitRenamed
 	case "binary":
-		return "B", screen.StyleLineNo
+		return "B", core.StyleLineNo
 	}
-	return "M", screen.StyleDirty
+	return "M", core.StyleDirty
 }
 
 // Changes draws the list of changed files as h lines of w cells.
@@ -115,11 +114,11 @@ func Changes(l core.ChangesList, w, h int, focused, lit bool) []string {
 }
 
 // changeBar draws the bar of a diff Pane h cells high.
-func changeBar(d *screen.DiffInfo, h int, dim bool) []string {
+func changeBar(d *core.DiffInfo, h int, dim bool) []string {
 	out := ScrollBar(d.Rows, d.Top, h, d.Hunks)
 	if dim { // HEAD has drifted from its remote: the marks lose their colors
 		for i, k := range core.BarKinds(d.Rows, h, d.Hunks) {
-			if k == screen.MarkAdded || k == screen.MarkDeleted || k == screen.MarkModified {
+			if k == core.MarkAdded || k == core.MarkDeleted || k == core.MarkModified {
 				lo, hi := core.BarRange(i, h, d.Rows)
 				bg := theme.CEditorBg
 				if hi > d.Top && lo < d.Top+h {
@@ -136,7 +135,7 @@ func changeBar(d *screen.DiffInfo, h int, dim bool) []string {
 // are on screen: a lighter background over the rows on screen and a mark per
 // change in hunks (none for a plain file or Markdown preview). All three
 // views draw their bar with it.
-func ScrollBar(total, top, h int, hunks []screen.Hunk) []string {
+func ScrollBar(total, top, h int, hunks []core.Hunk) []string {
 	kinds := core.BarKinds(total, h, hunks)
 	out := make([]string, h)
 	for i, k := range kinds {
@@ -146,13 +145,13 @@ func ScrollBar(total, top, h int, hunks []screen.Hunk) []string {
 			bg = theme.CBarView
 		}
 		switch k {
-		case screen.MarkAdded:
+		case core.MarkAdded:
 			out[i] = theme.BgFg(bg, theme.CAddSign).Render("▐")
-		case screen.MarkDeleted:
+		case core.MarkDeleted:
 			out[i] = theme.BgFg(bg, theme.CDelSign).Render("▐")
-		case screen.MarkModified:
+		case core.MarkModified:
 			out[i] = theme.BgFg(bg, theme.CModSign).Render("▐")
-		case screen.MarkNone, screen.MarkDiag, screen.MarkNote:
+		case core.MarkNone, core.MarkDiag, core.MarkNote:
 			out[i] = theme.BgFg(bg, theme.CEditorFg).Render(" ")
 		}
 	}
@@ -178,7 +177,7 @@ func DiffHint(dv *core.DiffView) string {
 
 // DiffHeader draws the header row of a diff: the file name with what was
 // added and deleted, the review note and the hint, w cells wide.
-func DiffHeader(title screen.Title, hint string, w int, dim, icons bool) string {
+func DiffHeader(title core.Title, hint string, w int, dim, icons bool) string {
 	name := " " + cells.Visible(title.Text)
 	if title.Dirty {
 		name += " ●"
@@ -215,7 +214,7 @@ func DiffHeader(title screen.Title, hint string, w int, dim, icons bool) string 
 // the base (left) or the other one, "" for none (core.CommentMark; nil is no
 // marks): the two sides number their lines apart, so a mark is asked for by
 // the row and the pane, not by a line number.
-func Diff(panes []screen.Pane, g core.DiffGeom, o core.EditorOpts, mark func(idx int, left bool) string, leftFocus bool, sep string) []string {
+func Diff(panes []core.Pane, g core.DiffGeom, o core.EditorOpts, mark func(idx int, left bool) string, leftFocus bool, sep string) []string {
 	cur := panes[len(panes)-1]
 	two := len(panes) == 2
 	bar := changeBar(cur.Diff, g.H, cur.Dim)
@@ -265,7 +264,7 @@ func Diff(panes []screen.Pane, g core.DiffGeom, o core.EditorOpts, mark func(idx
 // OldLine draws pl, a line of the base (or the space where the base has
 // none), w cells wide. mark gives the color of the ● of the line (a review
 // thread on it), which takes the place of the sign; nil is no marks.
-func OldLine(p screen.Pane, pl screen.Line, w int, mark func(row int) string) string {
+func OldLine(p core.Pane, pl core.PaneLine, w int, mark func(row int) string) string {
 	if pl.Blank {
 		return theme.BgFg(theme.CSideBg, theme.CLineNo).Render(cells.Fit("", w))
 	}
@@ -280,11 +279,11 @@ func OldLine(p screen.Pane, pl screen.Line, w int, mark func(row int) string) st
 			bg = theme.CSideBg
 		}
 		sc, words, wordBg = core.CurTheme.Dim, nil, bg
-		spans = make([]screen.Span, len(pl.Spans))
+		spans = make([]core.Span, len(pl.Spans))
 		for i, sp := range pl.Spans {
-			spans[i] = screen.Span{
+			spans[i] = core.Span{
 				Text:      sp.Text,
-				Style:     screen.StyleDim,
+				Style:     core.StyleDim,
 				Bg:        "",
 				Bold:      false,
 				Italic:    false,
@@ -361,21 +360,21 @@ func DiffHelp(help string, w int) string {
 
 // ChangedLine reports whether pl is a line of a change on the current side of
 // a diff (drawn on the added background).
-func ChangedLine(pl screen.Line) bool {
+func ChangedLine(pl core.PaneLine) bool {
 	for _, m := range pl.Marks {
-		if m.Kind == screen.MarkAdded || m.Kind == screen.MarkModified {
+		if m.Kind == core.MarkAdded || m.Kind == core.MarkModified {
 			return true
 		}
 	}
 	return false
 }
 
-func IsDeletedLine(pl screen.Line) bool { return pl.HasMark(screen.MarkDeleted) }
+func IsDeletedLine(pl core.PaneLine) bool { return pl.HasMark(core.MarkDeleted) }
 
 // drawSpans draws spans on bg, w cells wide. The runes inside words get
 // wordBg instead. The first skip cells of the line are left out (a sideways
 // scroll).
-func drawSpans(spans []screen.Span, bg string, words []screen.Cols, wordBg string, w, skip int) string {
+func drawSpans(spans []core.Span, bg string, words []core.Cols, wordBg string, w, skip int) string {
 	if w <= 0 {
 		return ""
 	}

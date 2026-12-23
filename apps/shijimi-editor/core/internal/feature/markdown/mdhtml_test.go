@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/shijimi-editor/core/cells"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
 )
 
 // mdPlain is the text of a rendered document, a row per line.
@@ -148,7 +148,7 @@ func TestMarkdownUnclosedFenceInQuote(t *testing.T) {
 }
 
 // linePlain is the text of l as it is drawn.
-func linePlain(l screen.Line) string {
+func linePlain(l style.Line) string {
 	var sb strings.Builder
 	for _, sp := range l.Spans {
 		sb.WriteString(cells.Visible(sp.Text))

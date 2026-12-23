@@ -8,6 +8,12 @@ import (
 type (
 	// HoverView is a laid-out hover popup.
 	HoverView = lspui.HoverView
+	// HoverOverlay is the hover popup with the rows in view, as it is drawn.
+	HoverOverlay = lspui.HoverOverlay
+	// HoverLine is a row of HoverOverlay.
+	HoverLine = lspui.HoverLine
+	// HoverHead is the heading of a section among those rows.
+	HoverHead = lspui.HoverHead
 	// HoverCell is one rune of the hover popup with the name of its color.
 	HoverCell = lspui.HoverCell
 	// HoverPt is a cell of the text in a hover popup.

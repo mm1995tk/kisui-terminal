@@ -2,31 +2,15 @@ package tui
 
 import (
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/msg"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/draw"
 )
 
 // cardOverlay is the open card as it shows in layout l; ok is false when the
 // editor area is too narrow for it.
-func (a *App) cardOverlay(l layout) (ov screen.Overlay, ok bool) {
+func (a *App) cardOverlay(l layout) (ov core.CardOverlay, ok bool) {
 	cols, maxH, ok := core.CardSize(l.rightW, l.editH)
 	if !ok {
-		return screen.Overlay{
-			Kind:      "",
-			Pane:      "",
-			At:        nil,
-			Title:     msg.Msg{Key: "", Args: nil},
-			Lines:     nil,
-			Items:     nil,
-			Active:    0,
-			Field:     nil,
-			View:      nil,
-			Hint:      msg.Msg{Key: "", Args: nil},
-			CopyLabel: msg.Msg{Key: "", Args: nil},
-			Images:    nil,
-			Compose:   nil,
-		}, false
+		return ov, false
 	}
 	return a.core.CardOverlay(a.core.OpenCard(), cols, maxH), true
 }
@@ -69,7 +53,7 @@ func (a *App) cardBox(l layout) (rows []string, x, y int) {
 
 // composerParts is the open comment editor as it shows in layout l: the box's
 // width, the text area as the widget draws it and the rest as an Overlay.
-func (a *App) composerParts(l layout) (w int, input []string, ov screen.Overlay) {
+func (a *App) composerParts(l layout) (w int, input []string, ov core.ComposerOverlay) {
 	w, iw := draw.ComposerWidth(l.rightW)
 	input = draw.ComposerRows(a.core.OpenComposer().Ta)
 	prevH := max(0, l.editH-(len(input)+2)-1)
@@ -84,7 +68,7 @@ func (a *App) fitComposer(l layout) {
 	}
 	_, iw := draw.ComposerWidth(l.rightW)
 	a.core.OpenComposer().Ta.SetWidth(iw)
-	if _, _, ov := a.composerParts(l); ov.Compose != nil && !ov.Compose.PreviewLabel.IsZero() {
+	if _, _, ov := a.composerParts(l); !ov.Compose.PreviewLabel.IsZero() {
 		a.sendMdImages(ov.Images, ov.View.Cols)
 	}
 }

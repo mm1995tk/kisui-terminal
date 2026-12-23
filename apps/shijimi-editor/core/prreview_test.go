@@ -11,11 +11,11 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/popup"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/prline"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/agent"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
 
 func gitOut(t *testing.T, dir string, args ...string) string {
@@ -667,7 +667,7 @@ func TestCardOverlay(t *testing.T) {
 	}
 	a.Card = &prCard
 	ov := a.CardOverlay(a.Card, 40, 4)
-	if ov.Kind != screen.OverlayReviewCard || ov.Compose != nil || ov.View == nil || ov.View.Rows != 4 || ov.View.Cols != 40 {
+	if ov.Kind != popup.OverlayReviewCard || ov.View == nil || ov.View.Rows != 4 || ov.View.Cols != 40 {
 		t.Fatalf("overlay = %+v", ov)
 	}
 	if ov.View.Top != ov.View.Total-4 || len(ov.Lines) != 4 || ov.Lines[0].No != ov.View.Top {
@@ -683,7 +683,7 @@ func TestCardOverlay(t *testing.T) {
 	if tt(ov.Hint) != tt(a.Card.hint()) {
 		t.Errorf("hint = %q", ov.Hint)
 	}
-	if ov.Pane != a.CurText().Path() || ov.At == nil || ov.At.Line != 10 {
+	if ov.Pane != a.CurText().Path() || ov.At == nil || ov.At.Row != 10 {
 		t.Errorf("a card in the pane of its file hangs on a line: %+v", ov)
 	}
 	a.Card.scroll = 0

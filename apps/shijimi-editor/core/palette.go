@@ -10,9 +10,9 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core/cells"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/paths"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/popup"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/widget"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
 
 const (
@@ -252,20 +252,20 @@ func (p *Palette) label() string {
 	return PaletteLabel(p.tr(title), prefix)
 }
 
-// Overlay is the palette as a screen.Overlay: the input field and the rows in
+// Overlay is the palette as a popup.Overlay: the input field and the rows in
 // view (MaxPaletteItems at most, scrolled so that the selected one shows) with
 // Active the selected one among them. It has no place in a pane, so it has no
 // At (the TUI centres it). It changes nothing. Drawing it as cells is
 // drawPalette's work.
-func (p *Palette) Overlay() screen.Overlay {
+func (p *Palette) Overlay() popup.Overlay {
 	title, prefix := p.head()
-	field := screen.Field{
+	field := popup.Field{
 		Prefix:      prefix,
 		Text:        p.Input.Value(),
 		Cursor:      p.Input.Position(),
 		Placeholder: p.Input.Placeholder,
 	}
-	var items []screen.Item
+	var items []popup.Item
 	start := 0
 	if p.Sel >= MaxPaletteItems {
 		start = p.Sel - MaxPaletteItems + 1
@@ -276,7 +276,7 @@ func (p *Palette) Overlay() screen.Overlay {
 		// characters as text (Visible keeps one rune for one rune, so the
 		// matched places stay).
 		label := p.tr(it.Label)
-		item := screen.Item{
+		item := popup.Item{
 			Label:   msg.S(cells.Visible(label)),
 			Detail:  msg.S(cells.Visible(p.tr(it.Detail))),
 			Matched: runeIndexes(label, it.matched),
@@ -289,20 +289,17 @@ func (p *Palette) Overlay() screen.Overlay {
 	if p.prompt.IsZero() && len(p.items) == 0 {
 		hint = msg.T("palette.nomatch")
 	}
-	return screen.Overlay{
-		Kind:      screen.OverlayPalette,
-		Title:     title,
-		Field:     &field,
-		Pane:      "",
-		At:        nil,
-		Lines:     nil,
-		Items:     items,
-		Active:    p.Sel - start,
-		View:      nil,
-		Hint:      hint,
-		CopyLabel: msg.Msg{Key: "", Args: nil},
-		Images:    nil,
-		Compose:   nil,
+	return popup.Overlay{
+		Kind:   popup.OverlayPalette,
+		Title:  title,
+		Field:  &field,
+		Pane:   "",
+		At:     nil,
+		Lines:  nil,
+		Items:  items,
+		Active: p.Sel - start,
+		View:   nil,
+		Hint:   hint,
 	}
 }
 

@@ -4,7 +4,7 @@ import (
 	"strings"
 
 	"github.com/mm1995tk/shijimi-editor/core/cells"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
 )
 
 // Text holds the graphemes that the preview draws. A grapheme takes the
@@ -14,10 +14,10 @@ type Text []mdGlyph
 type mdGlyph struct {
 	text  string
 	width int
-	style *screen.Span
+	style *style.Span
 }
 
-func Graphemes(spans []screen.Span) Text {
+func Graphemes(spans []style.Span) Text {
 	var plain strings.Builder
 	ends := make([]int, len(spans))
 	for i, sp := range spans {
@@ -76,8 +76,8 @@ func (text Text) wrap(w int, atSpaces bool) []mdWrappedLine {
 	return lines
 }
 
-func (text Text) Spans() []screen.Span {
-	var spans []screen.Span
+func (text Text) Spans() []style.Span {
+	var spans []style.Span
 	for len(text) > 0 {
 		style := text[0].style
 		var run strings.Builder

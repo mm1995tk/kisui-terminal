@@ -13,7 +13,6 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/draw"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/theme"
 )
@@ -156,7 +155,7 @@ func TestIndentGuideColorOnColoredLines(t *testing.T) {
 	o.IndentGuides = true
 	panes := a.core.BuildDiffPanes(tb, dv, a.dvGeom(a.layout()), o.PaneOpts)
 	p := panes[len(panes)-1]
-	var added screen.Line
+	var added core.PaneLine
 	for _, ln := range p.Lines {
 		if ln.No == 3 {
 			added = ln
@@ -256,7 +255,7 @@ func TestBlockGuideOnDeletedLines(t *testing.T) {
 	g.H = 1
 	tb.Buf.ScrollRow, dv.SubRow, dv.Sub = 1, 1, 1 // one row below "    a()"
 	ln := a.core.BuildDiffPanes(tb, dv, g, o)[0].Lines[0]
-	if !ln.HasMark(screen.MarkDeleted) {
+	if !ln.HasMark(core.MarkDeleted) {
 		t.Fatalf("the view does not start at the deleted line: %+v", ln)
 	}
 	if len(ln.Bright) == 0 {

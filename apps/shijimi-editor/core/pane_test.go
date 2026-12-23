@@ -5,8 +5,8 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/lsp"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
 
 func paneTab(src string) *Tab {
@@ -43,10 +43,10 @@ func TestBuildTextPane(t *testing.T) {
 		marks:  nil,
 	})
 
-	if p.Kind != screen.KindText || p.CurLine != 1 {
+	if p.Kind != KindText || p.CurLine != 1 {
 		t.Errorf("kind %q curLine %d", p.Kind, p.CurLine)
 	}
-	if want := (screen.Viewport{
+	if want := (style.Viewport{
 		Top:   1,
 		Rows:  3,
 		Cols:  40 - GutterWidth(b),
@@ -68,18 +68,18 @@ func TestBuildTextPane(t *testing.T) {
 	if l := p.Lines[1]; l.Indent != 4 || len(l.Spans) != 0 {
 		t.Errorf("blank line = %+v", l)
 	}
-	if len(p.Cursors) != 2 || p.Cursors[0] != (screen.Pos{Line: 1, Col: 5}) || p.Cursors[1] != (screen.Pos{Line: 3, Col: 4}) {
+	if len(p.Cursors) != 2 || p.Cursors[0] != (buffer.Pos{Row: 1, Col: 5}) || p.Cursors[1] != (buffer.Pos{Row: 3, Col: 4}) {
 		t.Errorf("cursors = %v", p.Cursors)
 	}
-	if len(p.Selections) != 2 || p.Selections[0] != (screen.Range{Start: screen.Pos{Line: 1, Col: 4}, End: screen.Pos{Line: 1, Col: 5}}) ||
+	if len(p.Selections) != 2 || p.Selections[0] != (Range{Start: buffer.Pos{Row: 1, Col: 4}, End: buffer.Pos{Row: 1, Col: 5}}) ||
 		p.Selections[1].Start != p.Selections[1].End {
 		t.Errorf("selections = %v", p.Selections)
 	}
 	l0 := p.Lines[0]
-	if len(l0.Diag) != 1 || l0.Diag[0].Cont || l0.Diag[0].Start != 4 || l0.Diag[0].Severity != screen.SeverityWarning {
+	if len(l0.Diag) != 1 || l0.Diag[0].Cont || l0.Diag[0].Start != 4 || l0.Diag[0].Severity != SeverityWarning {
 		t.Errorf("diag = %+v", l0.Diag)
 	}
-	if len(l0.Marks) != 1 || l0.Marks[0].Kind != screen.MarkDiag || l0.Marks[0].Style != screen.StyleDiagWarn {
+	if len(l0.Marks) != 1 || l0.Marks[0].Kind != style.MarkDiag || l0.Marks[0].Style != style.StyleDiagWarn {
 		t.Errorf("marks = %+v", l0.Marks)
 	}
 	// the diagnostic goes on to the next line, as an underline only
@@ -106,10 +106,10 @@ func TestPaneSyntaxStyles(t *testing.T) {
 		marks:        nil,
 	})
 	got := p.Lines[0].Spans
-	want := []screen.Span{
+	want := []style.Span{
 		{
 			Text:      "if",
-			Style:     screen.StyleSyntaxKeyword,
+			Style:     style.StyleSyntaxKeyword,
 			Bg:        "",
 			Bold:      false,
 			Italic:    false,
@@ -129,7 +129,7 @@ func TestPaneSyntaxStyles(t *testing.T) {
 		},
 		{
 			Text:      "x",
-			Style:     screen.StyleSyntaxString,
+			Style:     style.StyleSyntaxString,
 			Bg:        "",
 			Bold:      false,
 			Italic:    false,
@@ -146,8 +146,8 @@ func TestPaneSyntaxStyles(t *testing.T) {
 			t.Errorf("span %d = %+v, want %+v", i, got[i], want[i])
 		}
 	}
-	if StyleColor(screen.StyleSyntaxKeyword) != kw {
-		t.Errorf("keyword color = %q, want %q", StyleColor(screen.StyleSyntaxKeyword), kw)
+	if StyleColor(style.StyleSyntaxKeyword) != kw {
+		t.Errorf("keyword color = %q, want %q", StyleColor(style.StyleSyntaxKeyword), kw)
 	}
 }
 

@@ -7,7 +7,6 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/cells"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/theme"
 )
 
@@ -21,7 +20,7 @@ var mdSpanStyles = map[mdSpanKey]lipgloss.Style{}
 
 // MdLine draws l, w cells wide: the rest of the line after its spans is
 // the editor background.
-func MdLine(l screen.Line, w int) string {
+func MdLine(l core.Line, w int) string {
 	var sb strings.Builder
 	for _, sp := range l.Spans {
 		if sp.Text == "" {
