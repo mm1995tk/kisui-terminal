@@ -30,7 +30,34 @@ func runPaneRead(args []string) int {
 		fmt.Fprintln(os.Stderr, i18n.T("pane.outside"))
 		return 1
 	}
-	r, err := pane.Do(panecmd.Request{Cmd: "read", To: rd.target, Lines: rd.lines, Machine: rd.machine})
+	r, err := pane.Do(panecmd.Request{
+		Cmd:        "read",
+		To:         rd.target,
+		Lines:      rd.lines,
+		Machine:    rd.machine,
+		Pane:       "",
+		Token:      "",
+		Target:     "",
+		Dir:        "",
+		Argv:       nil,
+		Cwd:        "",
+		Env:        nil,
+		Title:      "",
+		Name:       "",
+		Text:       "",
+		Keys:       nil,
+		Workspace:  "",
+		New:        false,
+		Connection: "",
+		Variant:    "",
+		SQL:        "",
+		MaxRows:    0,
+		Command:    "",
+		Args:       nil,
+		Long:       false,
+		Probe:      false,
+		Program:    "",
+	})
 	if err != nil {
 		fmt.Fprintln(os.Stderr, paneError(err, "pane.read.failed"))
 		return 1
@@ -61,40 +88,40 @@ func parseRead(args []string) (read, bool) {
 		switch {
 		case !hasTarget && a == "--":
 			if i+2 != len(args) {
-				return read{}, false
+				return read{target: "", machine: "", lines: 0}, false
 			}
 			rd.target, hasTarget = args[i+1], true
 			i++
 		case a == "--lines" || strings.HasPrefix(a, "--lines="):
 			if hasLines {
-				return read{}, false
+				return read{target: "", machine: "", lines: 0}, false
 			}
 			hasLines = true
 			v, eq := strings.CutPrefix(a, "--lines=")
 			if !eq {
 				if i+1 >= len(args) {
-					return read{}, false
+					return read{target: "", machine: "", lines: 0}, false
 				}
 				i++
 				v = args[i]
 			}
 			n, err := strconv.Atoi(v)
 			if err != nil || n < 0 {
-				return read{}, false
+				return read{target: "", machine: "", lines: 0}, false
 			}
 			rd.lines = n
 		case isMachineFlag(a):
 			if rd.machine != "" {
-				return read{}, false
+				return read{target: "", machine: "", lines: 0}, false
 			}
 			m, n := machineFlag(args[i:])
 			if n == 0 {
-				return read{}, false
+				return read{target: "", machine: "", lines: 0}, false
 			}
 			rd.machine = m
 			i += n - 1
 		case len(a) > 0 && a[0] == '-', hasTarget:
-			return read{}, false
+			return read{target: "", machine: "", lines: 0}, false
 		default:
 			rd.target, hasTarget = a, true
 		}

@@ -66,7 +66,7 @@ func runClipboardPaste(args []string) int {
 		return code
 	}
 	return withTTY("kisui clipboard paste", func(t *kittyterm.TTY) error {
-		r := &kittyterm.TextReply{ID: kittyterm.NewID()}
+		r := &kittyterm.TextReply{ID: kittyterm.NewID(), Text: nil}
 		if err := t.Ask(kittyterm.ClipboardRead(r.ID), pasteTimeout, r.Handle); err != nil {
 			return err
 		}
@@ -153,7 +153,34 @@ func runClipboardHistory(args []string) int {
 		Entries []historyEntry `json:"entries"`
 	}
 	// the window asks a person, so "kisui serve" waits longer
-	if code := windowRunWith("clipboard history", panecmd.Request{Command: "clipboard.history", Long: true}, nil, &out); code != 0 {
+	if code := windowRunWith("clipboard history", panecmd.Request{
+		Command:    "clipboard.history",
+		Long:       true,
+		Cmd:        "",
+		Pane:       "",
+		Token:      "",
+		Target:     "",
+		Dir:        "",
+		Argv:       nil,
+		Cwd:        "",
+		Env:        nil,
+		Title:      "",
+		Name:       "",
+		To:         "",
+		Text:       "",
+		Keys:       nil,
+		Lines:      0,
+		Workspace:  "",
+		New:        false,
+		Connection: "",
+		Variant:    "",
+		SQL:        "",
+		MaxRows:    0,
+		Machine:    "",
+		Args:       nil,
+		Probe:      false,
+		Program:    "",
+	}, nil, &out); code != 0 {
 		return code
 	}
 	var err error

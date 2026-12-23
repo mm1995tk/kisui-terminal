@@ -38,7 +38,14 @@ func open(t *testing.T, c config.DBLogin) Session {
 
 func query(t *testing.T, s Session, sql string) *Result {
 	t.Helper()
-	res, err := s.Query(context.Background(), sql, QueryOptions{})
+	res, err := s.Query(context.Background(), sql, QueryOptions{
+		MaxRows:  0,
+		Offset:   0,
+		OrderBy:  0,
+		Desc:     false,
+		Schema:   "",
+		rowLimit: 0,
+	})
 	if err != nil {
 		t.Fatalf("%s: %v", sql, err)
 	}
@@ -165,7 +172,14 @@ func TestReadOnly(t *testing.T) {
 			"DELETE FROM " + name,
 			"DROP TABLE " + name,
 		} {
-			_, err := s.Query(context.Background(), sql, QueryOptions{})
+			_, err := s.Query(context.Background(), sql, QueryOptions{
+				MaxRows:  0,
+				Offset:   0,
+				OrderBy:  0,
+				Desc:     false,
+				Schema:   "",
+				rowLimit: 0,
+			})
 			e, ok := errors.AsType[*Error](err)
 			if !ok || e.Kind != KindQuery || e.SQLState != "25006" {
 				t.Errorf("%s: %v (%+v)", sql, err, e)
@@ -184,13 +198,27 @@ func TestReadOnly(t *testing.T) {
 func TestQueryError(t *testing.T) {
 	both(t, func(t *testing.T, c config.DBLogin) {
 		s := open(t, c)
-		_, err := s.Query(context.Background(), "SELECT * FROM no_such_table_here", QueryOptions{})
+		_, err := s.Query(context.Background(), "SELECT * FROM no_such_table_here", QueryOptions{
+			MaxRows:  0,
+			Offset:   0,
+			OrderBy:  0,
+			Desc:     false,
+			Schema:   "",
+			rowLimit: 0,
+		})
 		e, ok := errors.AsType[*Error](err)
 		if !ok || e.Kind != KindQuery || e.SQLState == "" || !strings.Contains(e.Message, "no_such_table_here") {
 			t.Fatalf("%v (%+v)", err, e)
 		}
 		// One request is one statement.
-		if _, err := s.Query(context.Background(), "SELECT 1; SELECT 2", QueryOptions{}); err == nil {
+		if _, err := s.Query(context.Background(), "SELECT 1; SELECT 2", QueryOptions{
+			MaxRows:  0,
+			Offset:   0,
+			OrderBy:  0,
+			Desc:     false,
+			Schema:   "",
+			rowLimit: 0,
+		}); err == nil {
 			t.Error("two statements in one request were run")
 		}
 		// The session still works after an error.
@@ -213,19 +241,40 @@ func TestRowLimit(t *testing.T) {
 		for _, readOnly := range []bool{false, true} {
 			c.ReadOnly = readOnly
 			s := open(t, c)
-			res, err := s.Query(context.Background(), numbers(c, 50), QueryOptions{MaxRows: 20})
+			res, err := s.Query(context.Background(), numbers(c, 50), QueryOptions{
+				MaxRows:  20,
+				Offset:   0,
+				OrderBy:  0,
+				Desc:     false,
+				Schema:   "",
+				rowLimit: 0,
+			})
 			if err != nil {
 				t.Fatal(err)
 			}
 			if res.RowCount != 20 || len(res.Rows) != 20 || !res.Truncated || *res.Rows[19][0] != "20" {
 				t.Errorf("read-only %v: %d rows, truncated %v", readOnly, res.RowCount, res.Truncated)
 			}
-			res, err = s.Query(context.Background(), numbers(c, 20), QueryOptions{MaxRows: 20})
+			res, err = s.Query(context.Background(), numbers(c, 20), QueryOptions{
+				MaxRows:  20,
+				Offset:   0,
+				OrderBy:  0,
+				Desc:     false,
+				Schema:   "",
+				rowLimit: 0,
+			})
 			if err != nil || res.RowCount != 20 || res.Truncated {
 				t.Errorf("read-only %v: exactly the limit: %+v, %v", readOnly, res, err)
 			}
 			// The default, and the session works after a truncated result.
-			res, err = s.Query(context.Background(), numbers(c, DefaultMaxRows+1), QueryOptions{})
+			res, err = s.Query(context.Background(), numbers(c, DefaultMaxRows+1), QueryOptions{
+				MaxRows:  0,
+				Offset:   0,
+				OrderBy:  0,
+				Desc:     false,
+				Schema:   "",
+				rowLimit: 0,
+			})
 			if err != nil || res.RowCount != DefaultMaxRows || !res.Truncated {
 				t.Errorf("read-only %v: the default limit: %v", readOnly, err)
 			}
@@ -255,7 +304,14 @@ func TestRowLimitStopsReadOnly(t *testing.T) {
 		c.ReadOnly = true
 		s := open(t, c)
 		start := time.Now()
-		res, err := s.Query(context.Background(), sql, QueryOptions{MaxRows: 5})
+		res, err := s.Query(context.Background(), sql, QueryOptions{
+			MaxRows:  5,
+			Offset:   0,
+			OrderBy:  0,
+			Desc:     false,
+			Schema:   "",
+			rowLimit: 0,
+		})
 		if err != nil || res.RowCount != 5 || !res.Truncated {
 			t.Fatalf("%+v, %v", res, err)
 		}
@@ -296,7 +352,14 @@ func TestCancel(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 		time.AfterFunc(300*time.Millisecond, cancel)
 		start := time.Now()
-		res, err := s.Query(ctx, sleep, QueryOptions{})
+		res, err := s.Query(ctx, sleep, QueryOptions{
+			MaxRows:  0,
+			Offset:   0,
+			OrderBy:  0,
+			Desc:     false,
+			Schema:   "",
+			rowLimit: 0,
+		})
 		if c.Kind == config.DBMySQL && err == nil {
 			// MySQL's sleep() does not fail when it is stopped: it returns 1.
 			if got := cells(res); !reflect.DeepEqual(got, [][]string{{"1"}}) {
@@ -326,7 +389,14 @@ func TestCancelWrite(t *testing.T) {
 		}
 		ctx, cancel := context.WithCancel(context.Background())
 		time.AfterFunc(300*time.Millisecond, cancel)
-		_, err := s.Query(ctx, slow, QueryOptions{})
+		_, err := s.Query(ctx, slow, QueryOptions{
+			MaxRows:  0,
+			Offset:   0,
+			OrderBy:  0,
+			Desc:     false,
+			Schema:   "",
+			rowLimit: 0,
+		})
 		if e, ok := errors.AsType[*Error](err); !ok || e.Kind != KindCancelled {
 			t.Errorf("%v", err)
 		}
@@ -386,7 +456,14 @@ func TestCopyIsRefused(t *testing.T) {
 		"-- load\n/* a /* nested */ comment */ Copy " + name + " FROM STDIN",
 	} {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-		_, err := s.Query(ctx, sql, QueryOptions{})
+		_, err := s.Query(ctx, sql, QueryOptions{
+			MaxRows:  0,
+			Offset:   0,
+			OrderBy:  0,
+			Desc:     false,
+			Schema:   "",
+			rowLimit: 0,
+		})
 		cancel()
 		if e, ok := errors.AsType[*Error](err); !ok || e.Kind != KindQuery || !strings.Contains(e.Message, "COPY") {
 			t.Errorf("%q: %v", sql, err)

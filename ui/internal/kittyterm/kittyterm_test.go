@@ -93,7 +93,7 @@ func TestWriteReply(t *testing.T) {
 }
 
 func TestTextReply(t *testing.T) {
-	r := &TextReply{ID: "a"}
+	r := &TextReply{ID: "a", Text: nil}
 	for _, p := range []string{
 		"type=read:status=OK:id=a",
 		"type=read:status=DATA:id=b:mime=" + enc("text/plain") + ";" + enc("other"),
@@ -109,7 +109,7 @@ func TestTextReply(t *testing.T) {
 		t.Errorf("DONE: %v %v %q", done, err, r.Text)
 	}
 	var se *StatusError
-	r = &TextReply{ID: "a"}
+	r = &TextReply{ID: "a", Text: nil}
 	if done, err := r.Handle(parsePacket("type=read:status=EPERM:id=a")); !done || !errors.As(err, &se) || se.Status != "EPERM" {
 		t.Errorf("EPERM: %v %v", done, err)
 	}
@@ -152,7 +152,7 @@ func TestAskOnAPTY(t *testing.T) {
 			}
 		}
 	}()
-	r := &TextReply{ID: NewID()}
+	r := &TextReply{ID: NewID(), Text: nil}
 	if err := tt.Ask(ClipboardRead(r.ID), 5*time.Second, r.Handle); err != nil {
 		t.Fatal(err)
 	}
@@ -168,7 +168,7 @@ func TestAskOnAPTY(t *testing.T) {
 
 	// No answer: it gives up at the time out.
 	start := time.Now()
-	if err := tt.Ask(ClipboardRead("x"), 300*time.Millisecond, (&TextReply{ID: "x"}).Handle); !errors.Is(err, ErrTimeout) {
+	if err := tt.Ask(ClipboardRead("x"), 300*time.Millisecond, (&TextReply{ID: "x", Text: nil}).Handle); !errors.Is(err, ErrTimeout) {
 		t.Errorf("no answer: %v", err)
 	}
 	if d := time.Since(start); d > 2*time.Second {

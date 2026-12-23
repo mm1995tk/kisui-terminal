@@ -79,7 +79,13 @@ func fileExtra(kind, path, mime string, fi os.FileInfo) (extraPane, error) {
 	if fk := fileKinds[kind]; fk.maxSize > 0 && fi.Size() > fk.maxSize {
 		return extraPane{}, fmt.Errorf("the %s is too large (%d bytes, at most %d): %s", kind, fi.Size(), fk.maxSize, path)
 	}
-	return extraPane{Kind: kind, Path: path, MIME: mime, Size: fi.Size()}, nil
+	return extraPane{
+		Kind: kind,
+		Path: path,
+		MIME: mime,
+		Size: fi.Size(),
+		ID:   "",
+	}, nil
 }
 
 // parseOpenURL は s が外部ブラウザで開いてよい URL（ホストのある http か https。ユーザー名とパスワードを含まない）か確かめ、整えた形を返す。
@@ -220,14 +226,26 @@ func (w *wsManager) extraOf(wsID, id string) (extraPane, bool) {
 	defer w.mu.Unlock()
 	st := w.reg[wsID]
 	if st == nil {
-		return extraPane{}, false
+		return extraPane{
+			ID:   "",
+			Kind: "",
+			Path: "",
+			MIME: "",
+			Size: 0,
+		}, false
 	}
 	for _, e := range st.allExtras() {
 		if e.ID == id {
 			return e, true
 		}
 	}
-	return extraPane{}, false
+	return extraPane{
+		ID:   "",
+		Kind: "",
+		Path: "",
+		MIME: "",
+		Size: 0,
+	}, false
 }
 
 // extraIDNum は欄の id（"x<番号>"）の番号。

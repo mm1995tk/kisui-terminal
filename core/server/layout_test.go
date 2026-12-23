@@ -27,7 +27,13 @@ func TestLayoutSplitAndPrune(t *testing.T) {
 	if m.Dir != dirRight || m.A.Pane != "a" || m.B.Pane != "c" {
 		t.Errorf("after close: %+v", m)
 	}
-	if !validLayout(n) || validLayout(&layoutNode{Dir: "right"}) || validLayout(nil) {
+	if !validLayout(n) || validLayout(&layoutNode{
+		Dir:   "right",
+		Pane:  "",
+		Ratio: 0,
+		A:     nil,
+		B:     nil,
+	}) || validLayout(nil) {
 		t.Error("validLayout")
 	}
 }
@@ -76,25 +82,49 @@ func TestLayoutBorderKeyAndRatio(t *testing.T) {
 func TestRatioBounds(t *testing.T) {
 	sizes := map[string][2]int{"a": {80, 24}, "b": {80, 24}}
 	size := func(id string) (int, int, bool) { s, ok := sizes[id]; return s[0], s[1], ok }
-	n := &layoutNode{Dir: dirRight, Ratio: 0.5, A: leaf("a"), B: leaf("b")}
+	n := &layoutNode{
+		Dir:   dirRight,
+		Ratio: 0.5,
+		A:     leaf("a"),
+		B:     leaf("b"),
+		Pane:  "",
+	}
 	lo, hi, ok := ratioBounds(n, size)
 	if !ok || lo != 20.0/160 || hi != 1-20.0/160 {
 		t.Errorf("bounds: %v %v %v", lo, hi, ok)
 	}
 	// 下に分ける Pane border は行（minSplitRows）で見る
-	n = &layoutNode{Dir: dirDown, Ratio: 0.5, A: leaf("a"), B: leaf("b")}
+	n = &layoutNode{
+		Dir:   dirDown,
+		Ratio: 0.5,
+		A:     leaf("a"),
+		B:     leaf("b"),
+		Pane:  "",
+	}
 	lo, hi, _ = ratioBounds(n, size)
 	if lo != 5.0/48 || hi != 1-5.0/48 {
 		t.Errorf("rows: %v %v", lo, hi)
 	}
 	// 大きさが分からない欄は fallback
-	n = &layoutNode{Dir: dirRight, Ratio: 0.5, A: leaf("a"), B: leaf("x")}
+	n = &layoutNode{
+		Dir:   dirRight,
+		Ratio: 0.5,
+		A:     leaf("a"),
+		B:     leaf("x"),
+		Pane:  "",
+	}
 	if lo, hi, _ := ratioBounds(n, size); lo != fallbackRatioMin || hi != fallbackRatioMax {
 		t.Errorf("fallback: %v %v", lo, hi)
 	}
 	// 両側が入らないほど小さい
 	sizes["a"], sizes["b"] = [2]int{15, 24}, [2]int{15, 24}
-	n = &layoutNode{Dir: dirRight, Ratio: 0.5, A: leaf("a"), B: leaf("b")}
+	n = &layoutNode{
+		Dir:   dirRight,
+		Ratio: 0.5,
+		A:     leaf("a"),
+		B:     leaf("b"),
+		Pane:  "",
+	}
 	if _, _, ok := ratioBounds(n, size); ok {
 		t.Error("too small must not be ok")
 	}
@@ -154,7 +184,19 @@ func TestLayoutResizeRPC(t *testing.T) {
 
 // 入れ子：B が下に分けた節なら、右の Pane border の B の最小は 20 列のまま（直交する向きは大きいほう）。
 func TestLayoutMinExtentNested(t *testing.T) {
-	n := &layoutNode{Dir: dirRight, Ratio: 0.5, A: leaf("a"), B: &layoutNode{Dir: dirDown, Ratio: 0.5, A: leaf("b"), B: leaf("c")}}
+	n := &layoutNode{
+		Dir:   dirRight,
+		Ratio: 0.5,
+		A:     leaf("a"),
+		B: &layoutNode{
+			Dir:   dirDown,
+			Ratio: 0.5,
+			A:     leaf("b"),
+			B:     leaf("c"),
+			Pane:  "",
+		},
+		Pane: "",
+	}
 	if got := layoutMinExtent(n.B, true); got != minSplitCols {
 		t.Errorf("cols of a down split: %d", got)
 	}
@@ -230,12 +272,36 @@ func TestSplitLeftUpRPC(t *testing.T) {
 
 // 入れ替えは、2 つの葉の場所だけを替える。節の向きと割合は場所のまま。
 func TestLayoutSwap(t *testing.T) {
-	n := &layoutNode{Dir: dirRight, Ratio: 0.3, A: leaf("a"), B: &layoutNode{Dir: dirDown, Ratio: 0.6, A: leaf("b"), B: leaf("c")}}
+	n := &layoutNode{
+		Dir:   dirRight,
+		Ratio: 0.3,
+		A:     leaf("a"),
+		B: &layoutNode{
+			Dir:   dirDown,
+			Ratio: 0.6,
+			A:     leaf("b"),
+			B:     leaf("c"),
+			Pane:  "",
+		},
+		Pane: "",
+	}
 	m, err := layoutSwap(n, "a", "c")
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := &layoutNode{Dir: dirRight, Ratio: 0.3, A: leaf("c"), B: &layoutNode{Dir: dirDown, Ratio: 0.6, A: leaf("b"), B: leaf("a")}}
+	want := &layoutNode{
+		Dir:   dirRight,
+		Ratio: 0.3,
+		A:     leaf("c"),
+		B: &layoutNode{
+			Dir:   dirDown,
+			Ratio: 0.6,
+			A:     leaf("b"),
+			B:     leaf("a"),
+			Pane:  "",
+		},
+		Pane: "",
+	}
 	if !layoutEqual(m, want) {
 		t.Errorf("swap: %+v", m)
 	}

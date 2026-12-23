@@ -2,6 +2,8 @@ package server
 
 import (
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -28,14 +30,68 @@ func TestPaneCmdRead(t *testing.T) {
 
 	// 24 行のペインに 40 行と、色の付いた行（行末に空白）を出す
 	script := `i=1; while [ $i -le 40 ]; do echo line$i; i=$((i+1)); done; printf '\033[31mred\033[0m   \n'; sleep 30`
-	r := do1(panecmd.Request{Cmd: "split", Dir: "right", Name: "worker", Argv: []string{"/bin/sh", "-c", script}})
+	r := do1(panecmd.Request{
+		Cmd:        "split",
+		Dir:        "right",
+		Name:       "worker",
+		Argv:       []string{"/bin/sh", "-c", script},
+		Pane:       "",
+		Token:      "",
+		Target:     "",
+		Cwd:        "",
+		Env:        nil,
+		Title:      "",
+		To:         "",
+		Text:       "",
+		Keys:       nil,
+		Lines:      0,
+		Workspace:  "",
+		New:        false,
+		Connection: "",
+		Variant:    "",
+		SQL:        "",
+		MaxRows:    0,
+		Machine:    "",
+		Command:    "",
+		Args:       nil,
+		Long:       false,
+		Probe:      false,
+		Program:    "",
+	})
 	if !r.OK {
 		t.Fatalf("split: %+v", r)
 	}
 	worker := r.ID
 	var screen panecmd.Reply
 	waitFor(t, "the output on the screen", func() bool {
-		screen = do2(panecmd.Request{Cmd: "read", To: "worker"})
+		screen = do2(panecmd.Request{
+			Cmd:        "read",
+			To:         "worker",
+			Pane:       "",
+			Token:      "",
+			Target:     "",
+			Dir:        "",
+			Argv:       nil,
+			Cwd:        "",
+			Env:        nil,
+			Title:      "",
+			Name:       "",
+			Text:       "",
+			Keys:       nil,
+			Lines:      0,
+			Workspace:  "",
+			New:        false,
+			Connection: "",
+			Variant:    "",
+			SQL:        "",
+			MaxRows:    0,
+			Machine:    "",
+			Command:    "",
+			Args:       nil,
+			Long:       false,
+			Probe:      false,
+			Program:    "",
+		})
 		return screen.OK && strings.Contains(screen.Text, "red")
 	})
 	if screen.ID != worker {
@@ -49,19 +105,127 @@ func TestPaneCmdRead(t *testing.T) {
 	}
 
 	// --lines で scrollback を遡る（id でも指せる）
-	all := do2(panecmd.Request{Cmd: "read", To: worker, Lines: 100})
+	all := do2(panecmd.Request{
+		Cmd:        "read",
+		To:         worker,
+		Lines:      100,
+		Pane:       "",
+		Token:      "",
+		Target:     "",
+		Dir:        "",
+		Argv:       nil,
+		Cwd:        "",
+		Env:        nil,
+		Title:      "",
+		Name:       "",
+		Text:       "",
+		Keys:       nil,
+		Workspace:  "",
+		New:        false,
+		Connection: "",
+		Variant:    "",
+		SQL:        "",
+		MaxRows:    0,
+		Machine:    "",
+		Command:    "",
+		Args:       nil,
+		Long:       false,
+		Probe:      false,
+		Program:    "",
+	})
 	if !all.OK || !strings.HasPrefix(all.Text, "line1\nline2\n") || !strings.HasSuffix(all.Text, "line40\nred\n") {
 		t.Errorf("read --lines 100: %+v", all)
 	}
-	some := do2(panecmd.Request{Cmd: "read", To: worker, Lines: 2})
+	some := do2(panecmd.Request{
+		Cmd:        "read",
+		To:         worker,
+		Lines:      2,
+		Pane:       "",
+		Token:      "",
+		Target:     "",
+		Dir:        "",
+		Argv:       nil,
+		Cwd:        "",
+		Env:        nil,
+		Title:      "",
+		Name:       "",
+		Text:       "",
+		Keys:       nil,
+		Workspace:  "",
+		New:        false,
+		Connection: "",
+		Variant:    "",
+		SQL:        "",
+		MaxRows:    0,
+		Machine:    "",
+		Command:    "",
+		Args:       nil,
+		Long:       false,
+		Probe:      false,
+		Program:    "",
+	})
 	if n := strings.Count(some.Text, "\n") - strings.Count(screen.Text, "\n"); !some.OK || n != 2 {
 		t.Errorf("read --lines 2 has %d more lines than the screen: %+v", n, some)
 	}
 
-	if r := do2(panecmd.Request{Cmd: "read", To: "nobody"}); r.OK || !strings.Contains(r.Error, "no pane") {
+	if r := do2(panecmd.Request{
+		Cmd:        "read",
+		To:         "nobody",
+		Pane:       "",
+		Token:      "",
+		Target:     "",
+		Dir:        "",
+		Argv:       nil,
+		Cwd:        "",
+		Env:        nil,
+		Title:      "",
+		Name:       "",
+		Text:       "",
+		Keys:       nil,
+		Lines:      0,
+		Workspace:  "",
+		New:        false,
+		Connection: "",
+		Variant:    "",
+		SQL:        "",
+		MaxRows:    0,
+		Machine:    "",
+		Command:    "",
+		Args:       nil,
+		Long:       false,
+		Probe:      false,
+		Program:    "",
+	}); r.OK || !strings.Contains(r.Error, "no pane") {
 		t.Errorf("a name that no pane has: %+v", r)
 	}
-	if r := do2(panecmd.Request{Cmd: "read", To: "worker", Lines: -1}); r.OK || !strings.Contains(r.Error, "negative") {
+	if r := do2(panecmd.Request{
+		Cmd:        "read",
+		To:         "worker",
+		Lines:      -1,
+		Pane:       "",
+		Token:      "",
+		Target:     "",
+		Dir:        "",
+		Argv:       nil,
+		Cwd:        "",
+		Env:        nil,
+		Title:      "",
+		Name:       "",
+		Text:       "",
+		Keys:       nil,
+		Workspace:  "",
+		New:        false,
+		Connection: "",
+		Variant:    "",
+		SQL:        "",
+		MaxRows:    0,
+		Machine:    "",
+		Command:    "",
+		Args:       nil,
+		Long:       false,
+		Probe:      false,
+		Program:    "",
+	}); r.OK || !strings.Contains(r.Error, "negative") {
 		t.Errorf("negative lines: %+v", r)
 	}
 }
@@ -85,7 +249,62 @@ func TestReadScreenTimeout(t *testing.T) {
 	readTimeout = 50 * time.Millisecond
 	m := newTermManager(nil)
 	// run を動かさない feed：頼みは溜まるだけで、答えが来ない
-	m.terms["t1"] = &terminal{id: "t1", name: "stuck", feed: &screenFeed{wake: make(chan struct{}, 1)}}
+	m.terms["t1"] = &terminal{
+		id:   "t1",
+		name: "stuck",
+		feed: &screenFeed{
+			wake:    make(chan struct{}, 1),
+			log:     nil,
+			mu:      sync.Mutex{},
+			ops:     nil,
+			pending: 0,
+			reset:   false,
+			closed:  false,
+			busy:    false,
+			em:      nil,
+			idle:    sync.Cond{},
+			lost:    atomic.Int64{},
+			dropped: atomic.Int64{},
+		},
+		mgr:        nil,
+		pid:        0,
+		ptmx:       nil,
+		cmd:        nil,
+		process:    nil,
+		sendMu:     sync.Mutex{},
+		inputMu:    sync.Mutex{},
+		mu:         sync.Mutex{},
+		cwd:        "",
+		wsID:       "",
+		keepOnExit: false,
+		token:      "",
+		cols:       0,
+		rows:       0,
+		title:      "",
+		ancestors:  nil,
+		alive:      false,
+		ring:       nil,
+		total:      0,
+		sent:       0,
+		acked:      0,
+		osc:        oscScan{state: 0, buf: nil},
+		modes: modeScan{
+			state:          0,
+			priv:           false,
+			bad:            false,
+			params:         nil,
+			bracketedPaste: false,
+			appCursor:      false,
+		},
+		base:     0,
+		pumpDone: nil,
+		pause: pauser{
+			mu:      sync.Mutex{},
+			pausing: false,
+			parked:  nil,
+			resume:  nil,
+		},
+	}
 	start := time.Now()
 	_, id, err := m.readScreen("stuck", 0)
 	if err == nil || !strings.Contains(err.Error(), "not ready") || id != "t1" {

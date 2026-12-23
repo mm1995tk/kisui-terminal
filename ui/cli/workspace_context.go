@@ -288,7 +288,34 @@ func runWorkspaceContextAdd(args []string) int {
 	}
 	var out contextAddOutput
 	// the window asks a person, so "kisui serve" waits longer
-	if code := windowRunWith(name, panecmd.Request{Command: "workspace.context.add", Long: true}, rq, &out); code != 0 {
+	if code := windowRunWith(name, panecmd.Request{
+		Command:    "workspace.context.add",
+		Long:       true,
+		Cmd:        "",
+		Pane:       "",
+		Token:      "",
+		Target:     "",
+		Dir:        "",
+		Argv:       nil,
+		Cwd:        "",
+		Env:        nil,
+		Title:      "",
+		Name:       "",
+		To:         "",
+		Text:       "",
+		Keys:       nil,
+		Lines:      0,
+		Workspace:  "",
+		New:        false,
+		Connection: "",
+		Variant:    "",
+		SQL:        "",
+		MaxRows:    0,
+		Machine:    "",
+		Args:       nil,
+		Probe:      false,
+		Program:    "",
+	}, rq, &out); code != 0 {
 		return code
 	}
 	fmt.Println(contextAddText(out))
@@ -317,7 +344,15 @@ func contextAddText(out contextAddOutput) string {
 		what = clean(it.Machine, contextrule.ValidName) + ": " + clean(it.Path, contextrule.ValidPath)
 	}
 	if t := clean(it.Title, contextrule.ValidTitle); t != "" {
-		what += " (" + shownContextTitle(contextInfo{Title: t, TitleFrom: it.TitleFrom}) + ")"
+		what += " (" + shownContextTitle(contextInfo{
+			Title:     t,
+			TitleFrom: it.TitleFrom,
+			Kind:      "",
+			URL:       "",
+			Machine:   "",
+			Unlisted:  false,
+			Path:      "",
+		}) + ")"
 	}
 	ws := clean(out.Workspace.Name, contextrule.ValidName)
 	if ws == "" {

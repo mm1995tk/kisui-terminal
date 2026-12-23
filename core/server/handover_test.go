@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"syscall"
 	"testing"
 	"time"
@@ -57,7 +58,20 @@ func handoverChild(sock string) int {
 	srv, err := Adopt(Options{
 		SocketPath: sock, Shj: Shj{Version: "v2", Commit: "def", Channel: "stable"},
 		CwdInterval: 20 * time.Millisecond, TreeInterval: 20 * time.Millisecond, GitInterval: 50 * time.Millisecond,
-		ProxyCADir: os.Getenv(handoverProxyDirEnv),
+		ProxyCADir:    os.Getenv(handoverProxyDirEnv),
+		Logger:        nil,
+		IdleStop:      0,
+		IdleCheck:     0,
+		StartDir:      "",
+		Shell:         "",
+		ReadDefaults:  nil,
+		PaneReachAll:  nil,
+		StatePath:     "",
+		Now:           nil,
+		DBConnections: nil,
+		DBPasswords:   nil,
+		DBHistoryDir:  "",
+		ProxyRootCAs:  nil,
 	}, f)
 	if err != nil {
 		return 1
@@ -296,7 +310,13 @@ func TestHandoverKeepsPrimaryShj(t *testing.T) {
 	_, sock := startFast(t)
 	c, _ := termClient(t, sock)
 	wsID, first := createWS(t, c)
-	r, conn := announceShj(t, sock, ctl.PrimaryHello{TermID: first, Socket: "/run/a.sock", PID: 11})
+	r, conn := announceShj(t, sock, ctl.PrimaryHello{
+		TermID:   first,
+		Socket:   "/run/a.sock",
+		PID:      11,
+		Protocol: 0,
+		Root:     "",
+	})
 	if !r.OK {
 		t.Fatalf("reply: %+v", r)
 	}
@@ -316,7 +336,13 @@ func TestHandoverKeepsPrimaryShj(t *testing.T) {
 		return p != nil && p.File == "/x/b.txt"
 	})
 	// 1 つのペインで名乗れるのは 1 つだけのまま
-	if r2, _ := announceShj(t, sock, ctl.PrimaryHello{TermID: first, Socket: "/run/b.sock", PID: 22}); r2.OK {
+	if r2, _ := announceShj(t, sock, ctl.PrimaryHello{
+		TermID:   first,
+		Socket:   "/run/b.sock",
+		PID:      22,
+		Protocol: 0,
+		Root:     "",
+	}); r2.OK {
 		t.Fatal("a second shj must be refused")
 	}
 	conn.Close()
@@ -331,7 +357,13 @@ func TestHandoverFailureKeepsOldServe(t *testing.T) {
 	ctx := context.Background()
 	wsID, first := createWS(t, c)
 	id := createTerm(t, c, map[string]any{"workspaceId": wsID})
-	_, conn := announceShj(t, sock, ctl.PrimaryHello{TermID: first, Socket: "/run/a.sock", PID: 11})
+	_, conn := announceShj(t, sock, ctl.PrimaryHello{
+		TermID:   first,
+		Socket:   "/run/a.sock",
+		PID:      11,
+		Protocol: 0,
+		Root:     "",
+	})
 
 	exe, err := os.Executable()
 	if err != nil {
@@ -444,7 +476,14 @@ func TestSuccessorEnv(t *testing.T) {
 // 引き継いだシェル（子でない）が終わったら、もう合図を送らない（pid が使い回されても別のプロセスに届かない）。
 func TestAdoptedShellExitForgetsProcess(t *testing.T) {
 	srv, _ := start(t)
-	sess, err := term.Start(term.Options{Shell: "/bin/sh", Args: []string{"-c", "exit 0"}, Cols: 80, Rows: 24})
+	sess, err := term.Start(term.Options{
+		Shell: "/bin/sh",
+		Args:  []string{"-c", "exit 0"},
+		Cols:  80,
+		Rows:  24,
+		Dir:   "",
+		Env:   nil,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -456,6 +495,37 @@ func TestAdoptedShellExitForgetsProcess(t *testing.T) {
 	tm := &terminal{
 		mgr: srv.terms, id: "t99", pid: sess.Pid(), ptmx: pollable(sess.File(), srv.log), process: p,
 		alive: true, cols: 80, rows: 24, ring: make([]byte, ringSize), feed: newScreenFeed(srv.log, 24, 80),
+		cmd:        nil,
+		sendMu:     sync.Mutex{},
+		inputMu:    sync.Mutex{},
+		mu:         sync.Mutex{},
+		cwd:        "",
+		wsID:       "",
+		keepOnExit: false,
+		token:      "",
+		title:      "",
+		name:       "",
+		ancestors:  nil,
+		total:      0,
+		sent:       0,
+		acked:      0,
+		osc:        oscScan{state: 0, buf: nil},
+		modes: modeScan{
+			state:          0,
+			priv:           false,
+			bad:            false,
+			params:         nil,
+			bracketedPaste: false,
+			appCursor:      false,
+		},
+		base:     0,
+		pumpDone: nil,
+		pause: pauser{
+			mu:      sync.Mutex{},
+			pausing: false,
+			parked:  nil,
+			resume:  nil,
+		},
 	}
 	srv.terms.mu.Lock()
 	srv.terms.terms[tm.id] = tm
@@ -540,7 +610,90 @@ func TestHandoverVersion1IsReadNotWritten(t *testing.T) {
 	if len(st.Terms) != 1 || !st.Terms[0].KeepOnExit {
 		t.Fatalf("terms: %+v", st.Terms)
 	}
-	s := &Server{}
+	s := &Server{
+		opts: Options{
+			SocketPath:    "",
+			Shj:           Shj{Version: "", Commit: "", Channel: ""},
+			Logger:        nil,
+			IdleStop:      0,
+			IdleCheck:     0,
+			StartDir:      "",
+			Shell:         "",
+			ReadDefaults:  nil,
+			PaneReachAll:  nil,
+			StatePath:     "",
+			CwdInterval:   0,
+			TreeInterval:  0,
+			GitInterval:   0,
+			Now:           nil,
+			DBConnections: nil,
+			DBPasswords:   nil,
+			DBHistoryDir:  "",
+			ProxyCADir:    "",
+			ProxyRootCAs:  nil,
+		},
+		defaults: defaults{
+			mu:       sync.Mutex{},
+			read:     false,
+			startDir: "",
+			shell:    "",
+			warned:   "",
+		},
+		log:        nil,
+		ln:         nil,
+		serverID:   "",
+		startedAt:  time.Time{},
+		mu:         sync.Mutex{},
+		sessions:   nil,
+		closed:     false,
+		lastClient: time.Time{},
+		owner:      nil,
+		wg:         sync.WaitGroup{},
+		terms:      nil,
+		ws:         nil,
+		tree:       nil,
+		rev:        0,
+		stopping:   false,
+		primary:    nil,
+		updates: windowWaits[panecmd.UpdateResult]{
+			prefix: "",
+			mu:     sync.Mutex{},
+			next:   0,
+			wait:   nil,
+		},
+		opens: windowWaits[paneOpenResult]{
+			prefix: "",
+			mu:     sync.Mutex{},
+			next:   0,
+			wait:   nil,
+		},
+		relays: windowWaits[paneRelayResult]{
+			prefix: "",
+			mu:     sync.Mutex{},
+			next:   0,
+			wait:   nil,
+		},
+		proposes: windowWaits[dbProposeResult]{
+			prefix: "",
+			mu:     sync.Mutex{},
+			next:   0,
+			wait:   nil,
+		},
+		windowRuns: windowWaits[windowRunResult]{
+			prefix: "",
+			mu:     sync.Mutex{},
+			next:   0,
+			wait:   nil,
+		},
+		mics:       micTable{mu: sync.Mutex{}, next: 0, m: nil},
+		db:         nil,
+		proxy:      nil,
+		opMu:       sync.RWMutex{},
+		ho:         nil,
+		handedOver: false,
+		adopted:    nil,
+		leaveOnce:  sync.Once{},
+	}
 	s.ws = newWSManager(s)
 	s.adoptWorkspaces(&st)
 	x := s.ws.reg["w1"]

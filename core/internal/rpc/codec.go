@@ -49,7 +49,12 @@ func (e JSON) NewCodec(r io.Reader, w io.Writer) Codec {
 	if max <= 0 {
 		max = DefaultMaxLine
 	}
-	return &lineCodec{r: bufio.NewReader(r), w: w, max: max}
+	return &lineCodec{
+		r:   bufio.NewReader(r),
+		w:   w,
+		max: max,
+		mu:  sync.Mutex{},
+	}
 }
 
 type lineCodec struct {

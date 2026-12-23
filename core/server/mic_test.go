@@ -50,7 +50,34 @@ func TestMicStream(t *testing.T) {
 	token := termToken(t, srv, first)
 
 	// probe は Window がつながっていれば OK
-	if r := paneCmdDo(t, sock, panecmd.Request{Cmd: "mic", Probe: true, Pane: first, Token: token}); !r.OK {
+	if r := paneCmdDo(t, sock, panecmd.Request{
+		Cmd:        "mic",
+		Probe:      true,
+		Pane:       first,
+		Token:      token,
+		Target:     "",
+		Dir:        "",
+		Argv:       nil,
+		Cwd:        "",
+		Env:        nil,
+		Title:      "",
+		Name:       "",
+		To:         "",
+		Text:       "",
+		Keys:       nil,
+		Lines:      0,
+		Workspace:  "",
+		New:        false,
+		Connection: "",
+		Variant:    "",
+		SQL:        "",
+		MaxRows:    0,
+		Machine:    "",
+		Command:    "",
+		Args:       nil,
+		Long:       false,
+		Program:    "",
+	}); !r.OK {
 		t.Fatalf("probe: %+v", r)
 	}
 
@@ -73,7 +100,34 @@ func TestMicStream(t *testing.T) {
 	}
 
 	// 許す
-	conn, r := micDial(t, sock, panecmd.Request{Cmd: "mic", Program: "claude", Pane: first, Token: token})
+	conn, r := micDial(t, sock, panecmd.Request{
+		Cmd:        "mic",
+		Program:    "claude",
+		Pane:       first,
+		Token:      token,
+		Target:     "",
+		Dir:        "",
+		Argv:       nil,
+		Cwd:        "",
+		Env:        nil,
+		Title:      "",
+		Name:       "",
+		To:         "",
+		Text:       "",
+		Keys:       nil,
+		Lines:      0,
+		Workspace:  "",
+		New:        false,
+		Connection: "",
+		Variant:    "",
+		SQL:        "",
+		MaxRows:    0,
+		Machine:    "",
+		Command:    "",
+		Args:       nil,
+		Long:       false,
+		Probe:      false,
+	})
 	id := startID(1)
 	c.Notify("mic.started", map[string]any{"id": id})
 	if rp := readReply(t, r); !rp.OK {
@@ -99,7 +153,34 @@ func TestMicStream(t *testing.T) {
 	})
 
 	// 断る
-	_, r = micDial(t, sock, panecmd.Request{Cmd: "mic", Program: "claude", Pane: first, Token: token})
+	_, r = micDial(t, sock, panecmd.Request{
+		Cmd:        "mic",
+		Program:    "claude",
+		Pane:       first,
+		Token:      token,
+		Target:     "",
+		Dir:        "",
+		Argv:       nil,
+		Cwd:        "",
+		Env:        nil,
+		Title:      "",
+		Name:       "",
+		To:         "",
+		Text:       "",
+		Keys:       nil,
+		Lines:      0,
+		Workspace:  "",
+		New:        false,
+		Connection: "",
+		Variant:    "",
+		SQL:        "",
+		MaxRows:    0,
+		Machine:    "",
+		Command:    "",
+		Args:       nil,
+		Long:       false,
+		Probe:      false,
+	})
 	id = startID(2)
 	c.Notify("mic.started", map[string]any{"id": id, "error": "declined"})
 	if rp := readReply(t, r); rp.OK || rp.Code != panecmd.CodeDeclined || rp.Error != "declined" {
@@ -107,7 +188,34 @@ func TestMicStream(t *testing.T) {
 	}
 
 	// Window が止めたら、接続を閉じる
-	conn, r = micDial(t, sock, panecmd.Request{Cmd: "mic", Program: "claude", Pane: first, Token: token})
+	conn, r = micDial(t, sock, panecmd.Request{
+		Cmd:        "mic",
+		Program:    "claude",
+		Pane:       first,
+		Token:      token,
+		Target:     "",
+		Dir:        "",
+		Argv:       nil,
+		Cwd:        "",
+		Env:        nil,
+		Title:      "",
+		Name:       "",
+		To:         "",
+		Text:       "",
+		Keys:       nil,
+		Lines:      0,
+		Workspace:  "",
+		New:        false,
+		Connection: "",
+		Variant:    "",
+		SQL:        "",
+		MaxRows:    0,
+		Machine:    "",
+		Command:    "",
+		Args:       nil,
+		Long:       false,
+		Probe:      false,
+	})
 	id = startID(3)
 	c.Notify("mic.started", map[string]any{"id": id})
 	if rp := readReply(t, r); !rp.OK {
@@ -122,13 +230,67 @@ func TestMicStream(t *testing.T) {
 	// 古い Window（mic を知らせない）には頼まない
 	old, _ := termClient(t, sock) // 新しくつないだ方が Window（owner）になる
 	_ = old
-	if r := paneCmdDo(t, sock, panecmd.Request{Cmd: "mic", Probe: true, Pane: first, Token: token}); r.OK || !strings.Contains(r.Error, "too old") {
+	if r := paneCmdDo(t, sock, panecmd.Request{
+		Cmd:        "mic",
+		Probe:      true,
+		Pane:       first,
+		Token:      token,
+		Target:     "",
+		Dir:        "",
+		Argv:       nil,
+		Cwd:        "",
+		Env:        nil,
+		Title:      "",
+		Name:       "",
+		To:         "",
+		Text:       "",
+		Keys:       nil,
+		Lines:      0,
+		Workspace:  "",
+		New:        false,
+		Connection: "",
+		Variant:    "",
+		SQL:        "",
+		MaxRows:    0,
+		Machine:    "",
+		Command:    "",
+		Args:       nil,
+		Long:       false,
+		Program:    "",
+	}); r.OK || !strings.Contains(r.Error, "too old") {
 		t.Fatalf("an old window: %+v", r)
 	}
 	c, _ = windowClient(t, sock, CapMic)
 
 	// 秘密が違えば断る
-	_, r = micDial(t, sock, panecmd.Request{Cmd: "mic", Pane: first, Token: "wrong"})
+	_, r = micDial(t, sock, panecmd.Request{
+		Cmd:        "mic",
+		Pane:       first,
+		Token:      "wrong",
+		Target:     "",
+		Dir:        "",
+		Argv:       nil,
+		Cwd:        "",
+		Env:        nil,
+		Title:      "",
+		Name:       "",
+		To:         "",
+		Text:       "",
+		Keys:       nil,
+		Lines:      0,
+		Workspace:  "",
+		New:        false,
+		Connection: "",
+		Variant:    "",
+		SQL:        "",
+		MaxRows:    0,
+		Machine:    "",
+		Command:    "",
+		Args:       nil,
+		Long:       false,
+		Probe:      false,
+		Program:    "",
+	})
 	if rp := readReply(t, r); rp.OK || rp.Code != panecmd.CodeNotInPane {
 		t.Fatalf("a wrong secret: %+v", rp)
 	}
@@ -140,10 +302,64 @@ func TestMicStream(t *testing.T) {
 		defer srv.mu.Unlock()
 		return srv.owner == nil
 	})
-	if r := paneCmdDo(t, sock, panecmd.Request{Cmd: "mic", Probe: true, Pane: first, Token: token}); r.OK || r.Code != panecmd.CodeNoWindow {
+	if r := paneCmdDo(t, sock, panecmd.Request{
+		Cmd:        "mic",
+		Probe:      true,
+		Pane:       first,
+		Token:      token,
+		Target:     "",
+		Dir:        "",
+		Argv:       nil,
+		Cwd:        "",
+		Env:        nil,
+		Title:      "",
+		Name:       "",
+		To:         "",
+		Text:       "",
+		Keys:       nil,
+		Lines:      0,
+		Workspace:  "",
+		New:        false,
+		Connection: "",
+		Variant:    "",
+		SQL:        "",
+		MaxRows:    0,
+		Machine:    "",
+		Command:    "",
+		Args:       nil,
+		Long:       false,
+		Program:    "",
+	}); r.OK || r.Code != panecmd.CodeNoWindow {
 		t.Fatalf("probe without a window: %+v", r)
 	}
-	_, r = micDial(t, sock, panecmd.Request{Cmd: "mic", Pane: first, Token: token})
+	_, r = micDial(t, sock, panecmd.Request{
+		Cmd:        "mic",
+		Pane:       first,
+		Token:      token,
+		Target:     "",
+		Dir:        "",
+		Argv:       nil,
+		Cwd:        "",
+		Env:        nil,
+		Title:      "",
+		Name:       "",
+		To:         "",
+		Text:       "",
+		Keys:       nil,
+		Lines:      0,
+		Workspace:  "",
+		New:        false,
+		Connection: "",
+		Variant:    "",
+		SQL:        "",
+		MaxRows:    0,
+		Machine:    "",
+		Command:    "",
+		Args:       nil,
+		Long:       false,
+		Probe:      false,
+		Program:    "",
+	})
 	if rp := readReply(t, r); rp.OK || rp.Code != panecmd.CodeNoWindow || !strings.Contains(rp.Error, "not connected") {
 		t.Fatalf("no window: %+v", rp)
 	}

@@ -336,7 +336,7 @@ func (s *Server) beginHandover() (*handoverRun, error) {
 	if s.ho != nil || s.handedOver || s.closed || s.stopping {
 		return nil, rpc.Errorf(rpc.CodeBusy, "kisui serve is stopping or handing over")
 	}
-	s.ho = &handoverRun{done: make(chan struct{})}
+	s.ho = &handoverRun{done: make(chan struct{}), committed: false}
 	return s.ho, nil
 }
 
@@ -375,7 +375,13 @@ func (s *Server) sendState(succ *successor, ver int) (int, error) {
 		return 0, handoverError(s, "collect the state", err)
 	}
 	_ = succ.conn.SetDeadline(time.Now().Add(handoverReadyTimeout))
-	if err := writeFrame(succ.conn, handoverMsg{Type: "state", State: st}); err != nil {
+	if err := writeFrame(succ.conn, handoverMsg{
+		Type:     "state",
+		State:    st,
+		Versions: nil,
+		PID:      0,
+		Error:    "",
+	}); err != nil {
 		return 0, handoverError(s, "send the state", err)
 	}
 	if err := sendFDs(succ.conn, fds); err != nil {
@@ -397,7 +403,13 @@ func (s *Server) commit(ho *handoverRun, succ *successor) {
 	s.handedOver = true
 	ho.committed = true
 	s.mu.Unlock()
-	_ = writeFrame(succ.conn, handoverMsg{Type: "go"})
+	_ = writeFrame(succ.conn, handoverMsg{
+		Type:     "go",
+		Versions: nil,
+		PID:      0,
+		Error:    "",
+		State:    nil,
+	})
 	succ.conn.Close()
 	go func() { _ = succ.cmd.Wait() }() // 新しい serve は setsid してある。終わったら刈り取るだけ
 	s.reapShells()
@@ -488,7 +500,13 @@ func (succ *successor) negotiate() (int, error) {
 	ver := pickVersion(hello.Versions)
 	if hello.Type != "hello" || ver == 0 {
 		err := fmt.Errorf("no common handover version (old %v, new %v)", []int{handoverWriteVersion}, hello.Versions)
-		_ = writeFrame(succ.conn, handoverMsg{Type: "error", Error: err.Error()})
+		_ = writeFrame(succ.conn, handoverMsg{
+			Type:     "error",
+			Error:    err.Error(),
+			Versions: nil,
+			PID:      0,
+			State:    nil,
+		})
 		return 0, err
 	}
 	return ver, nil
@@ -511,5 +529,11 @@ func RefuseHandover(f *os.File, err error) {
 	}
 	defer c.Close()
 	_ = c.SetDeadline(time.Now().Add(5 * time.Second))
-	_ = writeFrame(c, handoverMsg{Type: "error", Error: err.Error()})
+	_ = writeFrame(c, handoverMsg{
+		Type:     "error",
+		Error:    err.Error(),
+		Versions: nil,
+		PID:      0,
+		State:    nil,
+	})
 }

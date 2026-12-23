@@ -29,7 +29,12 @@ func startProxy(t *testing.T, upstream *x509.CertPool) (*Proxy, *Store, *CA, str
 		t.Fatal(err)
 	}
 	store := NewStore(nil)
-	p := New(Options{CA: ca, Store: store, RootCAs: upstream})
+	p := New(Options{
+		CA:      ca,
+		Store:   store,
+		RootCAs: upstream,
+		Log:     nil,
+	})
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -328,7 +333,7 @@ func TestStoreDropsByTotalBodySize(t *testing.T) {
 	n := MaxStoreBytes/MaxBody + 3
 	for range n {
 		f := s.begin(r, "http", "example.com", "")
-		s.update(f, func(f *flow) { f.respBody = Body{Data: big, Size: int64(len(big))} })
+		s.update(f, func(f *flow) { f.respBody = Body{Data: big, Size: int64(len(big)), Truncated: false} })
 	}
 	if got := len(s.Summaries()); got != MaxStoreBytes/MaxBody {
 		t.Errorf("kept %d flows, want %d", got, MaxStoreBytes/MaxBody)
@@ -337,10 +342,10 @@ func TestStoreDropsByTotalBodySize(t *testing.T) {
 
 func TestViewBody(t *testing.T) {
 	h := func(enc string) http.Header { return http.Header{"Content-Encoding": {enc}} }
-	if v := viewBody(Body{Data: []byte{0xff, 0x00, 0x01}, Size: 3}, http.Header{}); !v.Binary || v.Text != nil {
+	if v := viewBody(Body{Data: []byte{0xff, 0x00, 0x01}, Size: 3, Truncated: false}, http.Header{}); !v.Binary || v.Text != nil {
 		t.Errorf("binary body = %+v", v)
 	}
-	if v := viewBody(Body{Data: []byte("x"), Size: 1}, h("br")); !v.Binary || v.Encoding != "br" {
+	if v := viewBody(Body{Data: []byte("x"), Size: 1, Truncated: false}, h("br")); !v.Binary || v.Encoding != "br" {
 		t.Errorf("br body = %+v", v)
 	}
 	// 途中で切れた gzip は、読めた所まで見せる

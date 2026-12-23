@@ -25,7 +25,7 @@ type pgSession struct {
 func openPostgres(ctx context.Context, c config.DBLogin, password string) (Session, error) {
 	cfg, err := pgConfig(c)
 	if err != nil {
-		return nil, &Error{Kind: KindConnect, Message: err.Error()}
+		return nil, &Error{Kind: KindConnect, Message: err.Error(), SQLState: ""}
 	}
 	// Set after parsing, so that it is the password Passwords found and not
 	// one pgconn read from PGPASSWORD or a pgpass file by itself.
@@ -34,7 +34,7 @@ func openPostgres(ctx context.Context, c config.DBLogin, password string) (Sessi
 	defer cancel()
 	conn, err := pgconn.ConnectConfig(ctx, cfg)
 	if err != nil {
-		e := &Error{Kind: KindConnect, Message: err.Error()}
+		e := &Error{Kind: KindConnect, Message: err.Error(), SQLState: ""}
 		if pe, ok := errors.AsType[*pgconn.PgError](err); ok {
 			e.SQLState = pe.Code
 			// invalid_password: a wrong password, or a user that is not there.
@@ -127,7 +127,7 @@ func (s *pgSession) exec(ctx context.Context, sql string) error {
 
 func (s *pgSession) Query(ctx context.Context, sql string, o QueryOptions) (*Result, error) {
 	if isCopy(sql) {
-		return nil, &Error{Kind: KindQuery, Message: "COPY is not supported: there is nowhere to send its data to or take it from"}
+		return nil, &Error{Kind: KindQuery, Message: "COPY is not supported: there is nowhere to send its data to or take it from", SQLState: ""}
 	}
 	given := sql
 	sql, err := prepare(config.DBPostgres, sql, o)
@@ -379,7 +379,7 @@ func pgRow(fields []pgconn.FieldDescription, values [][]byte) []*string {
 func pgError(err error) *Error {
 	pe, ok := errors.AsType[*pgconn.PgError](err)
 	if !ok {
-		return &Error{Kind: KindQuery, Message: err.Error()}
+		return &Error{Kind: KindQuery, Message: err.Error(), SQLState: ""}
 	}
 	msg := pe.Severity + ": " + pe.Message
 	if pe.Detail != "" {

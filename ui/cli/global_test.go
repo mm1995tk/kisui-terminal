@@ -49,7 +49,13 @@ func TestDispatchRunAndSub(t *testing.T) {
 	ran := ""
 	cmds := []command{
 		{name: "proxy", args: "[-v]", help: "help.proxy", run: func(args []string) int { ran = "proxy " + strings.Join(args, " "); return 0 }, sub: []command{
-			{name: "stop", args: "<tab>", help: "help.proxy.stop", run: func(args []string) int { ran = "stop " + strings.Join(args, " "); return 0 }},
+			{
+				name: "stop",
+				args: "<tab>",
+				help: "help.proxy.stop",
+				run:  func(args []string) int { ran = "stop " + strings.Join(args, " "); return 0 },
+				sub:  nil,
+			},
 		}},
 	}
 	var out, errOut strings.Builder

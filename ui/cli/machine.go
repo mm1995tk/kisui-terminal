@@ -125,7 +125,34 @@ func runMachineAdd(args []string) int {
 	var out struct {
 		Name string `json:"name"`
 	}
-	if code := windowRunWith("machine add", panecmd.Request{Command: "machine.add", Long: true}, rq, &out); code != 0 {
+	if code := windowRunWith("machine add", panecmd.Request{
+		Command:    "machine.add",
+		Long:       true,
+		Cmd:        "",
+		Pane:       "",
+		Token:      "",
+		Target:     "",
+		Dir:        "",
+		Argv:       nil,
+		Cwd:        "",
+		Env:        nil,
+		Title:      "",
+		Name:       "",
+		To:         "",
+		Text:       "",
+		Keys:       nil,
+		Lines:      0,
+		Workspace:  "",
+		New:        false,
+		Connection: "",
+		Variant:    "",
+		SQL:        "",
+		MaxRows:    0,
+		Machine:    "",
+		Args:       nil,
+		Probe:      false,
+		Program:    "",
+	}, rq, &out); code != 0 {
 		return code
 	}
 	fmt.Println(out.Name)

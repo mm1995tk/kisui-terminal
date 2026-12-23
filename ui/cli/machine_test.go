@@ -10,8 +10,22 @@ import (
 
 func TestWriteMachineList(t *testing.T) {
 	list := []machineInfo{
-		{Name: "local", Connected: true, Status: "Connected", TerminalTabs: 2},
-		{Name: "dev", SSH: "dev-vm", Status: "Not connected", TerminalTabs: 0, Fixed: true},
+		{
+			Name:         "local",
+			Connected:    true,
+			Status:       "Connected",
+			TerminalTabs: 2,
+			SSH:          "",
+			Fixed:        false,
+		},
+		{
+			Name:         "dev",
+			SSH:          "dev-vm",
+			Status:       "Not connected",
+			TerminalTabs: 0,
+			Fixed:        true,
+			Connected:    false,
+		},
 	}
 	var b strings.Builder
 	if err := writeMachineList(&b, list); err != nil {
@@ -42,7 +56,7 @@ func TestWriteMachineList(t *testing.T) {
 
 func TestWriteTerminalInfo(t *testing.T) {
 	var b strings.Builder
-	if err := writeTerminalInfo(&b, terminalInfo{StartDir: "~/work"}); err != nil {
+	if err := writeTerminalInfo(&b, terminalInfo{StartDir: "~/work", Shell: ""}); err != nil {
 		t.Fatal(err)
 	}
 	if got := b.String(); got != "start_dir  ~/work\nshell      -\n" {

@@ -53,7 +53,34 @@ func runOpen(args []string) int {
 			}
 		}
 	}
-	if _, err := pane.Do(panecmd.Request{Cmd: "open", Target: target}); err != nil {
+	if _, err := pane.Do(panecmd.Request{
+		Cmd:        "open",
+		Target:     target,
+		Pane:       "",
+		Token:      "",
+		Dir:        "",
+		Argv:       nil,
+		Cwd:        "",
+		Env:        nil,
+		Title:      "",
+		Name:       "",
+		To:         "",
+		Text:       "",
+		Keys:       nil,
+		Lines:      0,
+		Workspace:  "",
+		New:        false,
+		Connection: "",
+		Variant:    "",
+		SQL:        "",
+		MaxRows:    0,
+		Machine:    "",
+		Command:    "",
+		Args:       nil,
+		Long:       false,
+		Probe:      false,
+		Program:    "",
+	}); err != nil {
 		fmt.Fprintln(os.Stderr, paneError(err, "open.failed"))
 		return 1
 	}

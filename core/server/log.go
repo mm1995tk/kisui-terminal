@@ -62,7 +62,12 @@ func OpenLog(path string, max int64) (io.WriteCloser, error) {
 		f.Close()
 		return nil, err
 	}
-	l := &logFile{f: f, size: st.Size(), max: max}
+	l := &logFile{
+		f:    f,
+		size: st.Size(),
+		max:  max,
+		mu:   sync.Mutex{},
+	}
 	if l.size > l.max {
 		if err := l.trim(); err != nil {
 			f.Close()

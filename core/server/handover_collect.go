@@ -8,6 +8,7 @@ import (
 	"net"
 	"slices"
 	"syscall"
+	"time"
 )
 
 // fdList は state のあとに送る fd の並び。持っているものの番号をそのまま使う（止めている間は閉じないので、
@@ -52,7 +53,29 @@ func (s *Server) collect(ver int) (*handoverState, []int, error) {
 
 // collectServer はサーバー全体のもの（serve.rpc の待ち受け・serverId・版・GUI の時刻）。
 func (s *Server) collectServer(ver int, fds *fdList) (*handoverState, error) {
-	st := &handoverState{Version: ver, SocketPath: s.opts.SocketPath, PrimaryLn: -1, ServerID: s.serverID, StartedAt: s.startedAt}
+	st := &handoverState{
+		Version:       ver,
+		SocketPath:    s.opts.SocketPath,
+		PrimaryLn:     -1,
+		ServerID:      s.serverID,
+		StartedAt:     s.startedAt,
+		FDs:           0,
+		Listener:      0,
+		PrimaryPath:   "",
+		LastClient:    time.Time{},
+		Rev:           0,
+		NextTerm:      0,
+		NextWorkspace: 0,
+		NextExtra:     0,
+		Focus:         "",
+		Terms:         nil,
+		Workspaces:    nil,
+		Links:         nil,
+		Proxy:         nil,
+		Tree:          nil,
+		TreeRev:       0,
+		GitRev:        0,
+	}
 	var err error
 	if st.Listener, err = fds.add(s.ln); err != nil {
 		return nil, err
@@ -106,7 +129,20 @@ func (s *Server) collectWorkspaces(st *handoverState) {
 	w.mu.Lock()
 	st.NextWorkspace, st.NextExtra, st.Focus = w.next, w.nextExtra, w.focus
 	for _, x := range w.reg {
-		hw := handoverWS{ID: x.id, Seq: x.seq, Focus: x.focus, FocusTerm: x.focusTerm, Label: x.label, Shell: x.shell, Gws: x.gws, Layout: x.layout, Extras: slices.Clone(x.extras)}
+		hw := handoverWS{
+			ID:        x.id,
+			Seq:       x.seq,
+			Focus:     x.focus,
+			FocusTerm: x.focusTerm,
+			Label:     x.label,
+			Shell:     x.shell,
+			Gws:       x.gws,
+			Layout:    x.layout,
+			Extras:    slices.Clone(x.extras),
+			Primary:   "",
+			Shj:       nil,
+			Shjs:      nil,
+		}
 		for _, c := range x.shjs {
 			hs := handoverShj{Pane: c.Pane, Linked: x.linked == c, Socket: c.Socket, PID: c.PID, File: c.File, Diff: c.Diff, Git: c.Git, Root: c.Root,
 				Panes: slices.Clone(c.panes), Extras: slices.Clone(c.extras)}
@@ -125,8 +161,26 @@ func (s *Server) collectTerms(st *handoverState, fds *fdList) error {
 	s.terms.mu.Unlock()
 	for _, t := range s.terms.all() {
 		t.mu.Lock()
-		ht := handoverTerm{ID: t.id, PID: t.pid, FD: -1, Cwd: t.cwd, Workspace: t.wsID, KeepOnExit: t.keepOnExit, Token: t.token,
-			Cols: t.cols, Rows: t.rows, Title: t.title, Name: t.name, Ancestors: t.ancestors, Alive: t.alive, Sent: t.sent, Acked: t.acked}
+		ht := handoverTerm{
+			ID:         t.id,
+			PID:        t.pid,
+			FD:         -1,
+			Cwd:        t.cwd,
+			Workspace:  t.wsID,
+			KeepOnExit: t.keepOnExit,
+			Token:      t.token,
+			Cols:       t.cols,
+			Rows:       t.rows,
+			Title:      t.title,
+			Name:       t.name,
+			Ancestors:  t.ancestors,
+			Alive:      t.alive,
+			Sent:       t.sent,
+			Acked:      t.acked,
+			RingStart:  0,
+			Ring:       nil,
+			Screen:     nil,
+		}
 		ht.RingStart, ht.Ring = t.ringBytes(t.oldest(), t.total)
 		ptmx := t.ptmx
 		res := t.feed.snapshot(snapshotScrollback)

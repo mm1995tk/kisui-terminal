@@ -35,7 +35,7 @@ var fileKinds = map[string]fileKind{
 		".webm": "video/webm",
 		".ogv":  "video/ogg",
 		".mkv":  "video/x-matroska",
-	}},
+	}, maxSize: 0},
 	"image": {maxSize: 64 << 20, mime: map[string]string{
 		".png":  "image/png",
 		".jpg":  "image/jpeg",

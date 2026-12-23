@@ -77,7 +77,14 @@ type proxyScopeInfo struct {
 }
 
 func (sc *proxyScope) info() proxyScopeInfo {
-	info := proxyScopeInfo{Scope: sc.key, WorkspaceID: sc.wsID, Port: sc.port(), Recording: sc.px.Intercepting(), Holding: sc.px.Holding()}
+	info := proxyScopeInfo{
+		Scope:       sc.key,
+		WorkspaceID: sc.wsID,
+		Port:        sc.port(),
+		Recording:   sc.px.Intercepting(),
+		Holding:     sc.px.Holding(),
+		CACert:      "",
+	}
 	if sc.ca != nil {
 		info.CACert = string(sc.ca.CertPEM())
 	}
@@ -94,7 +101,13 @@ type proxyManager struct {
 }
 
 func newProxyManager(srv *Server) *proxyManager {
-	return &proxyManager{srv: srv, scopes: map[string]*proxyScope{}}
+	return &proxyManager{
+		srv:    srv,
+		scopes: map[string]*proxyScope{},
+		mu:     sync.Mutex{},
+		ca:     nil,
+		closed: false,
+	}
 }
 
 // loadCA は認証局を読む（mu を持って呼ぶ）。
@@ -116,7 +129,14 @@ func (m *proxyManager) loadCA() (*proxy.CA, error) {
 
 // newScope は ln で待ち受ける scope を作る（mu を持って呼ぶ）。動かすのは serve。
 func (m *proxyManager) newScope(key, wsID string, ln net.Listener, ca *proxy.CA) *proxyScope {
-	sc := &proxyScope{key: key, wsID: wsID, ln: ln, ca: ca}
+	sc := &proxyScope{
+		key:   key,
+		wsID:  wsID,
+		ln:    ln,
+		ca:    ca,
+		px:    nil,
+		store: nil,
+	}
 	sc.store = proxy.NewStore(func(sum proxy.Summary) {
 		m.srv.notifyOwner("proxy.flow", map[string]any{"scope": key, "flow": sum})
 	})
@@ -329,7 +349,14 @@ func (ss *session) proxyRequest(req *rpc.Message) (res any, err error, handled b
 		if sc == nil {
 			return nil, noScope(), true
 		}
-		r := proxy.Resend{From: p.From, Method: p.Method, URL: p.URL, Header: p.Headers, ConnectTo: p.ConnectTo}
+		r := proxy.Resend{
+			From:      p.From,
+			Method:    p.Method,
+			URL:       p.URL,
+			Header:    p.Headers,
+			ConnectTo: p.ConnectTo,
+			Body:      nil,
+		}
 		if p.Body != nil {
 			b := []byte(*p.Body)
 			r.Body = &b
@@ -353,13 +380,20 @@ func (ss *session) proxyRequest(req *rpc.Message) (res any, err error, handled b
 		if sc == nil {
 			return nil, noScope(), true
 		}
-		r := proxy.Release{ID: p.ID}
+		r := proxy.Release{ID: p.ID, Drop: false, Edit: nil}
 		switch p.Action {
 		case "forward":
 		case "drop":
 			r.Drop = true
 		case "edit":
-			e := proxy.Resend{Method: p.Method, URL: p.URL, Header: p.Headers, ConnectTo: p.ConnectTo}
+			e := proxy.Resend{
+				Method:    p.Method,
+				URL:       p.URL,
+				Header:    p.Headers,
+				ConnectTo: p.ConnectTo,
+				From:      0,
+				Body:      nil,
+			}
 			if p.Body != nil {
 				b := []byte(*p.Body)
 				e.Body = &b

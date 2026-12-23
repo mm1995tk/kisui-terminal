@@ -57,20 +57,40 @@ func CheckSocketDir(dir string) error {
 		return err
 	}
 	if fi.Mode()&fs.ModeSymlink != 0 {
-		return &SocketDirError{Dir: dir, Problem: SocketDirSymlink}
+		return &SocketDirError{
+			Dir:     dir,
+			Problem: SocketDirSymlink,
+			Owner:   0,
+			Mode:    0,
+		}
 	}
 	if !fi.IsDir() {
-		return &SocketDirError{Dir: dir, Problem: SocketDirNotDir}
+		return &SocketDirError{
+			Dir:     dir,
+			Problem: SocketDirNotDir,
+			Owner:   0,
+			Mode:    0,
+		}
 	}
 	st, ok := fi.Sys().(*syscall.Stat_t)
 	if !ok {
 		return fmt.Errorf("%s: unknown owner", dir)
 	}
 	if st.Uid != uint32(os.Getuid()) {
-		return &SocketDirError{Dir: dir, Problem: SocketDirOwner, Owner: st.Uid}
+		return &SocketDirError{
+			Dir:     dir,
+			Problem: SocketDirOwner,
+			Owner:   st.Uid,
+			Mode:    0,
+		}
 	}
 	if perm := fi.Mode().Perm(); perm != 0o700 {
-		return &SocketDirError{Dir: dir, Problem: SocketDirMode, Mode: perm}
+		return &SocketDirError{
+			Dir:     dir,
+			Problem: SocketDirMode,
+			Mode:    perm,
+			Owner:   0,
+		}
 	}
 	return nil
 }

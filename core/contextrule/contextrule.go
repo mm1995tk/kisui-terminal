@@ -53,7 +53,13 @@ var load = sync.OnceValue(func() rule {
 	if err := json.Unmarshal(allowedJSON, &f); err != nil {
 		panic("contextrule: allowed.json: " + err.Error())
 	}
-	r := rule{urlBytes: f.Limits.URLBytes, pathBytes: f.Limits.PathBytes, titleChars: f.Limits.TitleChars, nameBytes: f.Limits.NameBytes}
+	r := rule{
+		urlBytes:   f.Limits.URLBytes,
+		pathBytes:  f.Limits.PathBytes,
+		titleChars: f.Limits.TitleChars,
+		nameBytes:  f.Limits.NameBytes,
+		allowed:    nil,
+	}
 	for _, s := range f.Allowed {
 		lo, hi, _ := strings.Cut(s, "-")
 		a, err1 := strconv.ParseUint(lo, 16, 32)

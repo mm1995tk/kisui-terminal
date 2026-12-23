@@ -116,7 +116,19 @@ func (s *Server) paneList(caller paneOrigin, self string) []panecmd.PaneInfo {
 			continue
 		}
 		t.mu.Lock()
-		p := panecmd.PaneInfo{ID: t.id, Name: t.name, Tab: t.wsID, Cwd: t.cwd, Title: t.title, Alive: t.alive, Self: t.id == self}
+		p := panecmd.PaneInfo{
+			ID:            t.id,
+			Name:          t.name,
+			Tab:           t.wsID,
+			Cwd:           t.cwd,
+			Title:         t.title,
+			Alive:         t.alive,
+			Self:          t.id == self,
+			Workspace:     "",
+			WorkspaceName: "",
+			TabName:       "",
+			OpenedFrom:    nil,
+		}
 		t.mu.Unlock()
 		// このマシンのペインのうち、このペインを作った側（系譜。panereach.go）
 		for _, o := range t.ancestors {

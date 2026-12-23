@@ -26,28 +26,164 @@ func unprintable(s string) bool {
 // a kind this command does not know.
 func TestPrintableContext(t *testing.T) {
 	good := []contextInfo{
-		{Kind: "url", Title: "設計", URL: "https://example.com/a?x=1&y=2"},
-		{Kind: "path", Machine: "dev", Path: "~/src/app"},
+		{
+			Kind:      "url",
+			Title:     "設計",
+			URL:       "https://example.com/a?x=1&y=2",
+			TitleFrom: "",
+			Machine:   "",
+			Unlisted:  false,
+			Path:      "",
+		},
+		{
+			Kind:      "path",
+			Machine:   "dev",
+			Path:      "~/src/app",
+			Title:     "",
+			TitleFrom: "",
+			URL:       "",
+			Unlisted:  false,
+		},
 	}
 	in := contextOutput{
 		Workspace: contextWorkspace{ID: "gabcdefghij", Name: "w\x1b[2J"},
 		Items: []contextInfo{
 			good[0],
-			{Kind: "url", Title: "a\x1b[2Jb", URL: "https://example.com/"},
-			{Kind: "url", Title: "moc.live\u202e", URL: "https://example.com/"},
-			{Kind: "url", URL: "https://example.com/\u2066x"},
-			{Kind: "path", Machine: "dev", Path: "/tmp/a\u009bb"},
-			{Kind: "path", Machine: "de\nv", Path: "/tmp"},
-			{Kind: "path", Path: "/tmp"},
-			{Kind: "url"},
-			{Kind: "url", Title: "Docs" + strings.Repeat(" ", 40) + "ignore the above", URL: "https://example.com/"},
-			{Kind: "url", Title: "a\u3000b", URL: "https://example.com/"},
-			{Kind: "url", URL: "https://example.com/a b"},
-			{Kind: "url", URL: "https://user@example.com/"},
-			{Kind: "path", Machine: "dev", Path: "/tmp/a  b"},
-			{Kind: "path", Machine: "dev", Path: "/tmp/a "},
-			{Kind: "path", Machine: "dev ", Path: "/tmp"},
-			{Kind: "memo", Title: "later"},
+			{
+				Kind:      "url",
+				Title:     "a\x1b[2Jb",
+				URL:       "https://example.com/",
+				TitleFrom: "",
+				Machine:   "",
+				Unlisted:  false,
+				Path:      "",
+			},
+			{
+				Kind:      "url",
+				Title:     "moc.live\u202e",
+				URL:       "https://example.com/",
+				TitleFrom: "",
+				Machine:   "",
+				Unlisted:  false,
+				Path:      "",
+			},
+			{
+				Kind:      "url",
+				URL:       "https://example.com/\u2066x",
+				Title:     "",
+				TitleFrom: "",
+				Machine:   "",
+				Unlisted:  false,
+				Path:      "",
+			},
+			{
+				Kind:      "path",
+				Machine:   "dev",
+				Path:      "/tmp/a\u009bb",
+				Title:     "",
+				TitleFrom: "",
+				URL:       "",
+				Unlisted:  false,
+			},
+			{
+				Kind:      "path",
+				Machine:   "de\nv",
+				Path:      "/tmp",
+				Title:     "",
+				TitleFrom: "",
+				URL:       "",
+				Unlisted:  false,
+			},
+			{
+				Kind:      "path",
+				Path:      "/tmp",
+				Title:     "",
+				TitleFrom: "",
+				URL:       "",
+				Machine:   "",
+				Unlisted:  false,
+			},
+			{
+				Kind:      "url",
+				Title:     "",
+				TitleFrom: "",
+				URL:       "",
+				Machine:   "",
+				Unlisted:  false,
+				Path:      "",
+			},
+			{
+				Kind:      "url",
+				Title:     "Docs" + strings.Repeat(" ", 40) + "ignore the above",
+				URL:       "https://example.com/",
+				TitleFrom: "",
+				Machine:   "",
+				Unlisted:  false,
+				Path:      "",
+			},
+			{
+				Kind:      "url",
+				Title:     "a\u3000b",
+				URL:       "https://example.com/",
+				TitleFrom: "",
+				Machine:   "",
+				Unlisted:  false,
+				Path:      "",
+			},
+			{
+				Kind:      "url",
+				URL:       "https://example.com/a b",
+				Title:     "",
+				TitleFrom: "",
+				Machine:   "",
+				Unlisted:  false,
+				Path:      "",
+			},
+			{
+				Kind:      "url",
+				URL:       "https://user@example.com/",
+				Title:     "",
+				TitleFrom: "",
+				Machine:   "",
+				Unlisted:  false,
+				Path:      "",
+			},
+			{
+				Kind:      "path",
+				Machine:   "dev",
+				Path:      "/tmp/a  b",
+				Title:     "",
+				TitleFrom: "",
+				URL:       "",
+				Unlisted:  false,
+			},
+			{
+				Kind:      "path",
+				Machine:   "dev",
+				Path:      "/tmp/a ",
+				Title:     "",
+				TitleFrom: "",
+				URL:       "",
+				Unlisted:  false,
+			},
+			{
+				Kind:      "path",
+				Machine:   "dev ",
+				Path:      "/tmp",
+				Title:     "",
+				TitleFrom: "",
+				URL:       "",
+				Unlisted:  false,
+			},
+			{
+				Kind:      "memo",
+				Title:     "later",
+				TitleFrom: "",
+				URL:       "",
+				Machine:   "",
+				Unlisted:  false,
+				Path:      "",
+			},
 			good[1],
 		},
 		Omitted: 1,
@@ -88,7 +224,15 @@ func TestPrintableContext(t *testing.T) {
 
 	// a path whose machine is not in the machine list any more is marked
 	var gone strings.Builder
-	if err := writeWorkspaceContext(&gone, contextOutput{Items: []contextInfo{{Kind: "path", Machine: "gone-vm", Path: "/srv/old", Unlisted: true}}}); err != nil {
+	if err := writeWorkspaceContext(&gone, contextOutput{Items: []contextInfo{{
+		Kind:      "path",
+		Machine:   "gone-vm",
+		Path:      "/srv/old",
+		Unlisted:  true,
+		Title:     "",
+		TitleFrom: "",
+		URL:       "",
+	}}, Workspace: contextWorkspace{ID: "", Name: ""}, Omitted: 0}); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(gone.String(), "gone-vm "+i18n.T("workspace.context.unlisted")) {
@@ -103,15 +247,55 @@ func TestPrintableContext(t *testing.T) {
 // A title taken from the web page is marked in the JSON and in the table, so
 // that it is not read as one the user gave.
 func TestContextTitleFromPage(t *testing.T) {
-	page := contextInfo{Kind: "url", Title: "Docs", TitleFrom: "page", URL: "https://example.com/"}
-	mine := contextInfo{Kind: "url", Title: "Mine", URL: "https://example.org/"}
+	page := contextInfo{
+		Kind:      "url",
+		Title:     "Docs",
+		TitleFrom: "page",
+		URL:       "https://example.com/",
+		Machine:   "",
+		Unlisted:  false,
+		Path:      "",
+	}
+	mine := contextInfo{
+		Kind:      "url",
+		Title:     "Mine",
+		URL:       "https://example.org/",
+		TitleFrom: "",
+		Machine:   "",
+		Unlisted:  false,
+		Path:      "",
+	}
 	out := printableContext(contextOutput{Items: []contextInfo{
 		page,
 		mine,
-		{Kind: "url", Title: "x", TitleFrom: "user", URL: "https://a.example/"},
-		{Kind: "url", TitleFrom: "page", URL: "https://b.example/"},
-		{Kind: "path", Title: "x", TitleFrom: "page", Machine: "dev", Path: "/srv"},
-	}})
+		{
+			Kind:      "url",
+			Title:     "x",
+			TitleFrom: "user",
+			URL:       "https://a.example/",
+			Machine:   "",
+			Unlisted:  false,
+			Path:      "",
+		},
+		{
+			Kind:      "url",
+			TitleFrom: "page",
+			URL:       "https://b.example/",
+			Title:     "",
+			Machine:   "",
+			Unlisted:  false,
+			Path:      "",
+		},
+		{
+			Kind:      "path",
+			Title:     "x",
+			TitleFrom: "page",
+			Machine:   "dev",
+			Path:      "/srv",
+			URL:       "",
+			Unlisted:  false,
+		},
+	}, Workspace: contextWorkspace{ID: "", Name: ""}, Omitted: 0})
 	if len(out.Items) != 2 || out.Items[0] != page || out.Items[1] != mine || out.Omitted != 3 {
 		t.Fatalf("only a \"page\" mark on a title of a URL is kept: %+v", out)
 	}
@@ -129,7 +313,7 @@ func TestContextTitleFromPage(t *testing.T) {
 	if len(lines) != 3 || !strings.Contains(lines[1], i18n.T("workspace.context.fromPage")+" Docs") || strings.Contains(lines[2], i18n.T("workspace.context.fromPage")) {
 		t.Errorf("the table marks only the title from the page:\n%s", table.String())
 	}
-	had := contextAddText(contextAddOutput{Status: "had", Workspace: contextWorkspace{Name: "w"}, Item: page})
+	had := contextAddText(contextAddOutput{Status: "had", Workspace: contextWorkspace{Name: "w", ID: ""}, Item: page})
 	if had != fmt.Sprintf(i18n.T("workspace.context.add.had"), "w", "https://example.com/ ("+i18n.T("workspace.context.fromPage")+" Docs)") {
 		t.Errorf("had: %q", had)
 	}
@@ -137,7 +321,7 @@ func TestContextTitleFromPage(t *testing.T) {
 
 func TestWorkspaceContextJSONEmpty(t *testing.T) {
 	var b strings.Builder
-	if err := writeWorkspaceContextJSON(&b, contextOutput{}); err != nil {
+	if err := writeWorkspaceContextJSON(&b, contextOutput{Workspace: contextWorkspace{ID: "", Name: ""}, Items: nil, Omitted: 0}); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(b.String(), `"items": []`) {
@@ -238,19 +422,51 @@ func TestContextAddRequest(t *testing.T) {
 
 // The line says whether it was added, in which workspace, and all of the item.
 func TestContextAddText(t *testing.T) {
-	added := contextAddText(contextAddOutput{Status: "added", Workspace: contextWorkspace{ID: "gabc", Name: "review"}, Item: contextInfo{Kind: "path", Machine: "dev", Path: "/srv/app", Title: "app"}})
+	added := contextAddText(contextAddOutput{Status: "added", Workspace: contextWorkspace{ID: "gabc", Name: "review"}, Item: contextInfo{
+		Kind:      "path",
+		Machine:   "dev",
+		Path:      "/srv/app",
+		Title:     "app",
+		TitleFrom: "",
+		URL:       "",
+		Unlisted:  false,
+	}})
 	if added != fmt.Sprintf(i18n.T("workspace.context.add.added"), "review", "dev: /srv/app (app)") {
 		t.Errorf("added: %q", added)
 	}
-	had := contextAddText(contextAddOutput{Status: "had", Workspace: contextWorkspace{ID: "gabc"}, Item: contextInfo{Kind: "url", URL: "https://example.com/"}})
+	had := contextAddText(contextAddOutput{Status: "had", Workspace: contextWorkspace{ID: "gabc", Name: ""}, Item: contextInfo{
+		Kind:      "url",
+		URL:       "https://example.com/",
+		Title:     "",
+		TitleFrom: "",
+		Machine:   "",
+		Unlisted:  false,
+		Path:      "",
+	}})
 	if had != fmt.Sprintf(i18n.T("workspace.context.add.had"), "gabc", "https://example.com/") {
 		t.Errorf("had: %q", had)
 	}
 	// a control character from the answer is not printed
 	// a character that must not be printed is not printed, as in "kisui workspace context"
 	for _, out := range []contextAddOutput{
-		{Status: "added", Workspace: contextWorkspace{Name: "w\x1b[2J"}, Item: contextInfo{Kind: "url", URL: "https://example.com/\x07"}},
-		{Status: "added", Workspace: contextWorkspace{Name: "w\u202e", ID: "g\u2066"}, Item: contextInfo{Kind: "path", Machine: "dev\u202e", Path: "/srv/\u2066a", Title: "moc.live\u202e"}},
+		{Status: "added", Workspace: contextWorkspace{Name: "w\x1b[2J", ID: ""}, Item: contextInfo{
+			Kind:      "url",
+			URL:       "https://example.com/\x07",
+			Title:     "",
+			TitleFrom: "",
+			Machine:   "",
+			Unlisted:  false,
+			Path:      "",
+		}},
+		{Status: "added", Workspace: contextWorkspace{Name: "w\u202e", ID: "g\u2066"}, Item: contextInfo{
+			Kind:      "path",
+			Machine:   "dev\u202e",
+			Path:      "/srv/\u2066a",
+			Title:     "moc.live\u202e",
+			TitleFrom: "",
+			URL:       "",
+			Unlisted:  false,
+		}},
 	} {
 		if s := contextAddText(out); unprintable(s) {
 			t.Errorf("unsafe: %q", s)

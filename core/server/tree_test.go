@@ -83,7 +83,13 @@ func treeEnv(t *testing.T) (c *rpc.Conn, nt *notes, root, wsid string) {
 // 知らせ続ける（変わったときだけ）。kisui は自分では git を動かさず、ファイルツリーの印はこれから作る。
 func fakeShjGit(t *testing.T, sock, term, root string) {
 	t.Helper()
-	r, conn := announceShj(t, sock, ctl.PrimaryHello{TermID: term, Socket: filepath.Join(filepath.Dir(sock), term+".sock"), PID: 4242})
+	r, conn := announceShj(t, sock, ctl.PrimaryHello{
+		TermID:   term,
+		Socket:   filepath.Join(filepath.Dir(sock), term+".sock"),
+		PID:      4242,
+		Protocol: 0,
+		Root:     "",
+	})
 	if !r.OK {
 		t.Fatalf("announce: %+v", r)
 	}
@@ -94,7 +100,12 @@ func fakeShjGit(t *testing.T, sock, term, root string) {
 		defer close(stopped)
 		var last []byte
 		for {
-			b, _ := json.Marshal(ctl.PrimaryFile{Git: gitStatusLikeShj(root)})
+			b, _ := json.Marshal(ctl.PrimaryFile{
+				Git:        gitStatusLikeShj(root),
+				File:       "",
+				Diff:       nil,
+				Restricted: false,
+			})
 			if !bytes.Equal(b, last) {
 				if _, err := conn.Write(append(b, '\n')); err != nil {
 					return
@@ -121,7 +132,7 @@ func gitStatusLikeShj(root string) *ctl.PrimaryGit {
 	if err != nil {
 		return nil
 	}
-	g := &ctl.PrimaryGit{Status: map[string]string{}}
+	g := &ctl.PrimaryGit{Status: map[string]string{}, Ignored: nil}
 	parts := strings.Split(string(out), "\x00")
 	for i := 0; i < len(parts); i++ {
 		p := parts[i]
@@ -583,7 +594,13 @@ func TestGitMarksArriveAndLeaveWithShj(t *testing.T) {
 	if err := call(t, c, "git.status", map[string]any{"workspaceId": id}, &st); err != nil || len(st.Marks) != 0 {
 		t.Fatalf("before the shj: %+v %v", st, err)
 	}
-	r, conn := announceShj(t, sock, ctl.PrimaryHello{TermID: term, Socket: filepath.Join(filepath.Dir(sock), "s.sock"), PID: 4243})
+	r, conn := announceShj(t, sock, ctl.PrimaryHello{
+		TermID:   term,
+		Socket:   filepath.Join(filepath.Dir(sock), "s.sock"),
+		PID:      4243,
+		Protocol: 0,
+		Root:     "",
+	})
 	if !r.OK {
 		t.Fatalf("announce: %+v", r)
 	}
@@ -598,8 +615,18 @@ func TestGitMarksArriveAndLeaveWithShj(t *testing.T) {
 		}
 		return m
 	}
-	sendFile(t, conn, ctl.PrimaryFile{Git: &ctl.PrimaryGit{Status: map[string]string{filepath.Join(root, "a.txt"): "??"}}})
+	sendFile(t, conn, ctl.PrimaryFile{
+		Git:        &ctl.PrimaryGit{Status: map[string]string{filepath.Join(root, "a.txt"): "??"}, Ignored: nil},
+		File:       "",
+		Diff:       nil,
+		Restricted: false,
+	})
 	waitFor(t, "the first marks", func() bool { v := marks()["a.txt"]; return v != nil && *v == "?" })
-	sendFile(t, conn, ctl.PrimaryFile{})
+	sendFile(t, conn, ctl.PrimaryFile{
+		File:       "",
+		Diff:       nil,
+		Restricted: false,
+		Git:        nil,
+	})
 	waitFor(t, "the marks gone", func() bool { v, ok := marks()["a.txt"]; return ok && v == nil })
 }

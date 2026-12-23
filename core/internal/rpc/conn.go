@@ -57,21 +57,28 @@ type Options struct {
 // NewConn は rwc の上に enc で接続を作り、読みを始める。h は nil でもよい（来た要求には method_not_found を返す）。
 // 閉じるときは Close を呼ぶ（rwc も閉じる）。
 func NewConn(rwc io.ReadWriteCloser, enc Encoding, h Handler) *Conn {
-	return NewConnWith(rwc, enc, h, Options{})
+	return NewConnWith(rwc, enc, h, Options{Ordered: nil})
 }
 
 // NewConnWith は NewConn に Options を足したもの。
 func NewConnWith(rwc io.ReadWriteCloser, enc Encoding, h Handler, o Options) *Conn {
 	ctx, cancel := context.WithCancel(context.Background())
 	c := &Conn{
-		codec:   enc.NewCodec(rwc, rwc),
-		closer:  rwc,
-		handler: h,
-		ctx:     ctx,
-		cancel:  cancel,
-		pending: map[string]chan *Message{},
-		done:    make(chan struct{}),
-		ordered: o.Ordered,
+		codec:    enc.NewCodec(rwc, rwc),
+		closer:   rwc,
+		handler:  h,
+		ctx:      ctx,
+		cancel:   cancel,
+		pending:  map[string]chan *Message{},
+		done:     make(chan struct{}),
+		ordered:  o.Ordered,
+		mu:       sync.Mutex{},
+		nextID:   0,
+		closed:   false,
+		err:      nil,
+		wg:       sync.WaitGroup{},
+		queue:    nil,
+		draining: false,
 	}
 	go c.readLoop()
 	return c
@@ -120,7 +127,13 @@ func (c *Conn) Call(ctx context.Context, method string, params, result any) erro
 		delete(c.pending, id.String())
 		c.mu.Unlock()
 	}
-	if err := c.codec.Write(&Message{ID: id, Method: method, Params: p}); err != nil {
+	if err := c.codec.Write(&Message{
+		ID:     id,
+		Method: method,
+		Params: p,
+		Result: nil,
+		Error:  nil,
+	}); err != nil {
 		forget()
 		return err
 	}
@@ -157,7 +170,13 @@ func (c *Conn) Notify(method string, params any) error {
 	if closed {
 		return ErrClosed
 	}
-	return c.codec.Write(&Message{Method: method, Params: p})
+	return c.codec.Write(&Message{
+		Method: method,
+		Params: p,
+		ID:     nil,
+		Result: nil,
+		Error:  nil,
+	})
 }
 
 func marshalParams(params any) (json.RawMessage, error) {
@@ -195,7 +214,13 @@ func (c *Conn) readLoop() {
 		if err != nil {
 			if re, ok := errors.AsType[*Error](err); ok {
 				// 1 件が壊れているだけ。id は読めないので null で返して続ける。
-				c.reply(&Message{ID: ID("null"), Error: re})
+				c.reply(&Message{
+					ID:     ID("null"),
+					Error:  re,
+					Method: "",
+					Params: nil,
+					Result: nil,
+				})
 				continue
 			}
 			c.shutdown(err)
@@ -255,7 +280,13 @@ func (c *Conn) drain() {
 
 func (c *Conn) serve(req *Message) {
 	if c.handler == nil {
-		c.reply(&Message{ID: req.ID, Error: Errorf(CodeMethodNotFound, "method not found: %s", req.Method)})
+		c.reply(&Message{
+			ID:     req.ID,
+			Error:  Errorf(CodeMethodNotFound, "method not found: %s", req.Method),
+			Method: "",
+			Params: nil,
+			Result: nil,
+		})
 		return
 	}
 	res, err := c.handler(c.ctx, req)
@@ -264,15 +295,33 @@ func (c *Conn) serve(req *Message) {
 		if !ok {
 			re = Errorf(CodeInternalError, "%v", err)
 		}
-		c.reply(&Message{ID: req.ID, Error: re})
+		c.reply(&Message{
+			ID:     req.ID,
+			Error:  re,
+			Method: "",
+			Params: nil,
+			Result: nil,
+		})
 		return
 	}
 	b, err := json.Marshal(res)
 	if err != nil {
-		c.reply(&Message{ID: req.ID, Error: Errorf(CodeInternalError, "encode result: %v", err)})
+		c.reply(&Message{
+			ID:     req.ID,
+			Error:  Errorf(CodeInternalError, "encode result: %v", err),
+			Method: "",
+			Params: nil,
+			Result: nil,
+		})
 		return
 	}
-	c.reply(&Message{ID: req.ID, Result: b})
+	c.reply(&Message{
+		ID:     req.ID,
+		Result: b,
+		Method: "",
+		Params: nil,
+		Error:  nil,
+	})
 }
 
 func (c *Conn) reply(m *Message) {

@@ -50,7 +50,7 @@ func lookupPaneDirs() paneDirs {
 	if cur, err := pointCurrent(); err == nil && cur != "" {
 		return paneDirs{kisuiDir: cur, shjDir: cur, kisuiExe: filepath.Join(cur, currentLinkKisui)}
 	}
-	d := paneDirs{shjDir: bundledShjDir()}
+	d := paneDirs{shjDir: bundledShjDir(), kisuiDir: "", kisuiExe: ""}
 	if exe := kisuiExecutable(); exe != "" {
 		d.kisuiDir, d.kisuiExe = filepath.Dir(exe), exe
 	}
@@ -85,7 +85,17 @@ func kisuiExecutable() string {
 func (s *Server) paneCmdConn(c net.Conn, line []byte) {
 	var rq panecmd.Request
 	if err := json.Unmarshal(line, &rq); err != nil {
-		replyPaneCmd(c, panecmd.Reply{Error: err.Error()})
+		replyPaneCmd(c, panecmd.Reply{
+			Error:  err.Error(),
+			OK:     false,
+			Code:   "",
+			ID:     "",
+			Update: nil,
+			Panes:  nil,
+			Text:   "",
+			DB:     nil,
+			Result: nil,
+		})
 		return
 	}
 	if rq.Cmd == "mic" && !rq.Probe && rq.Machine == "" { // 録るあいだ音を書き続ける（mic.go）
@@ -95,7 +105,17 @@ func (s *Server) paneCmdConn(c net.Conn, line []byte) {
 	s.opMu.RLock() // 引き継ぎ（handover.go）の間は待つ
 	if s.isHandedOver() {
 		s.opMu.RUnlock()
-		replyPaneCmd(c, panecmd.Reply{Error: errHandedOver.Error()})
+		replyPaneCmd(c, panecmd.Reply{
+			Error:  errHandedOver.Error(),
+			OK:     false,
+			Code:   "",
+			ID:     "",
+			Update: nil,
+			Panes:  nil,
+			Text:   "",
+			DB:     nil,
+			Result: nil,
+		})
 		return
 	}
 	r, err := s.paneCmd(rq)
@@ -111,7 +131,17 @@ func (s *Server) paneCmdConn(c net.Conn, line []byte) {
 		s.opMu.RUnlock()
 	}
 	if err != nil {
-		r = panecmd.Reply{Error: err.Error()}
+		r = panecmd.Reply{
+			Error:  err.Error(),
+			OK:     false,
+			Code:   "",
+			ID:     "",
+			Update: nil,
+			Panes:  nil,
+			Text:   "",
+			DB:     nil,
+			Result: nil,
+		}
 		if errors.Is(err, errNotAPane) {
 			r.Code = panecmd.CodeNotInPane
 		}
@@ -183,26 +213,56 @@ func (s *Server) paneCmd(rq panecmd.Request) (panecmd.Reply, error) {
 	if isDBCmd(rq) { // kisui db（dbcmd.go）
 		return s.dbCmd(rq)
 	}
-	if r, err, ok := s.paneOther(rq, paneOrigin{Pane: t.id}, t.id); ok {
+	if r, err, ok := s.paneOther(rq, paneOrigin{Pane: t.id, Server: ""}, t.id); ok {
 		return r, err
 	}
 	switch rq.Cmd {
 	case "open":
 		if panecmd.HasScheme(rq.Target) { // URL は欄にせず、GUI の手元のブラウザ（内蔵ブラウザのタブか外部ブラウザ）で開かせる
 			id, err := s.ws.openURL(wsID, rq.Target)
-			return panecmd.Reply{ID: id}, err
+			return panecmd.Reply{
+				ID:     id,
+				OK:     false,
+				Error:  "",
+				Code:   "",
+				Update: nil,
+				Panes:  nil,
+				Text:   "",
+				DB:     nil,
+				Result: nil,
+			}, err
 		}
 		e, err := paneTarget(rq.Target)
 		if err != nil {
 			return panecmd.Reply{}, err
 		}
 		id, err := s.ws.addExtra(wsID, nil, e)
-		return panecmd.Reply{ID: id}, err
+		return panecmd.Reply{
+			ID:     id,
+			OK:     false,
+			Error:  "",
+			Code:   "",
+			Update: nil,
+			Panes:  nil,
+			Text:   "",
+			DB:     nil,
+			Result: nil,
+		}, err
 	case "open-tab":
 		return s.paneOpenStart(t, rq)
 	case "split":
 		id, err := s.ws.splitFrom(wsID, rq)
-		return panecmd.Reply{ID: id}, err
+		return panecmd.Reply{
+			ID:     id,
+			OK:     false,
+			Error:  "",
+			Code:   "",
+			Update: nil,
+			Panes:  nil,
+			Text:   "",
+			DB:     nil,
+			Result: nil,
+		}, err
 	case "update":
 		return s.updateStart()
 	case "mic": // Probe（Probe でないものは paneCmdConn が micConn に渡す）
@@ -218,7 +278,17 @@ func (s *Server) paneCmd(rq panecmd.Request) (panecmd.Reply, error) {
 			return panecmd.Reply{}, err
 		}
 		s.ws.recompute() // workspace.changed で GUI に届く
-		return panecmd.Reply{ID: t.id}, nil
+		return panecmd.Reply{
+			ID:     t.id,
+			OK:     false,
+			Error:  "",
+			Code:   "",
+			Update: nil,
+			Panes:  nil,
+			Text:   "",
+			DB:     nil,
+			Result: nil,
+		}, nil
 	}
 	return panecmd.Reply{}, fmt.Errorf("unknown command: %q", rq.Cmd)
 }
@@ -230,10 +300,30 @@ func (s *Server) paneCmd(rq panecmd.Request) (panecmd.Reply, error) {
 func (s *Server) paneOther(rq panecmd.Request, caller paneOrigin, self string) (r panecmd.Reply, err error, ok bool) {
 	switch rq.Cmd {
 	case "list":
-		return panecmd.Reply{Panes: s.paneList(caller, self)}, nil, true
+		return panecmd.Reply{
+			Panes:  s.paneList(caller, self),
+			OK:     false,
+			Error:  "",
+			Code:   "",
+			ID:     "",
+			Update: nil,
+			Text:   "",
+			DB:     nil,
+			Result: nil,
+		}, nil, true
 	case "read", "send", "keys", "close":
 	default:
-		return panecmd.Reply{}, nil, false
+		return panecmd.Reply{
+			OK:     false,
+			Error:  "",
+			Code:   "",
+			ID:     "",
+			Update: nil,
+			Panes:  nil,
+			Text:   "",
+			DB:     nil,
+			Result: nil,
+		}, nil, false
 	}
 	// 相手を先に引いて、届いてよいかを確かめる。あとは id で指す（id の形の名前は付けられないので、同じペインに当たる）
 	t, err := s.reachable(caller, rq.To)
@@ -243,16 +333,56 @@ func (s *Server) paneOther(rq panecmd.Request, caller paneOrigin, self string) (
 	switch rq.Cmd {
 	case "read":
 		text, id, err := s.terms.readScreen(t.id, rq.Lines)
-		return panecmd.Reply{ID: id, Text: text}, err, true
+		return panecmd.Reply{
+			ID:     id,
+			Text:   text,
+			OK:     false,
+			Error:  "",
+			Code:   "",
+			Update: nil,
+			Panes:  nil,
+			DB:     nil,
+			Result: nil,
+		}, err, true
 	case "send":
 		id, err := s.terms.sendText(t.id, rq.Text)
-		return panecmd.Reply{ID: id}, err, true
+		return panecmd.Reply{
+			ID:     id,
+			OK:     false,
+			Error:  "",
+			Code:   "",
+			Update: nil,
+			Panes:  nil,
+			Text:   "",
+			DB:     nil,
+			Result: nil,
+		}, err, true
 	case "keys":
 		id, err := s.terms.sendKeys(t.id, rq.Keys)
-		return panecmd.Reply{ID: id}, err, true
+		return panecmd.Reply{
+			ID:     id,
+			OK:     false,
+			Error:  "",
+			Code:   "",
+			Update: nil,
+			Panes:  nil,
+			Text:   "",
+			DB:     nil,
+			Result: nil,
+		}, err, true
 	}
 	id, err := s.ws.closeByName(t.id)
-	return panecmd.Reply{ID: id}, err, true
+	return panecmd.Reply{
+		ID:     id,
+		OK:     false,
+		Error:  "",
+		Code:   "",
+		Update: nil,
+		Panes:  nil,
+		Text:   "",
+		DB:     nil,
+		Result: nil,
+	}, err, true
 }
 
 // paneTarget は kisui open の相手（URL でないもの）から欄を作る（ID は付けない）。絶対パスのファイルとして、
@@ -336,7 +466,18 @@ func (w *wsManager) splitFrom(wsID string, rq panecmd.Request) (string, error) {
 	if from, err := terms.get(rq.Pane); err == nil {
 		ancestors = w.srv.childAncestors(from)
 	}
-	t, err := terms.start(termStart{cols: 80, rows: 24, dir: dir, env: env, wsID: wsID, argv: rq.Argv, name: name, ancestors: ancestors})
+	t, err := terms.start(termStart{
+		cols:       80,
+		rows:       24,
+		dir:        dir,
+		env:        env,
+		wsID:       wsID,
+		argv:       rq.Argv,
+		name:       name,
+		ancestors:  ancestors,
+		shell:      "",
+		keepOnExit: false,
+	})
 	if err != nil {
 		return "", err
 	}

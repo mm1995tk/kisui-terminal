@@ -33,7 +33,34 @@ func runPaneSplit(args []string) int {
 		fmt.Fprintln(os.Stderr, i18n.T("pane.outside"))
 		return 1
 	}
-	rq := panecmd.Request{Cmd: "split", Dir: sp.dir, Name: sp.name}
+	rq := panecmd.Request{
+		Cmd:        "split",
+		Dir:        sp.dir,
+		Name:       sp.name,
+		Pane:       "",
+		Token:      "",
+		Target:     "",
+		Argv:       nil,
+		Cwd:        "",
+		Env:        nil,
+		Title:      "",
+		To:         "",
+		Text:       "",
+		Keys:       nil,
+		Lines:      0,
+		Workspace:  "",
+		New:        false,
+		Connection: "",
+		Variant:    "",
+		SQL:        "",
+		MaxRows:    0,
+		Machine:    "",
+		Command:    "",
+		Args:       nil,
+		Long:       false,
+		Probe:      false,
+		Program:    "",
+	}
 	if rq.Cwd, err = os.Getwd(); err != nil {
 		rq.Cwd = ""
 	}
@@ -69,13 +96,13 @@ func parseSplit(args []string) (split, bool) {
 		switch {
 		case a == "--right" || a == "--down" || a == "--left" || a == "--up":
 			if sp.dir != "" {
-				return split{}, false
+				return split{dir: "", name: "", argv: nil}, false
 			}
 			sp.dir = a[2:]
 			continue
 		case a == "--name" || strings.HasPrefix(a, "--name="):
 			if named {
-				return split{}, false
+				return split{dir: "", name: "", argv: nil}, false
 			}
 			named = true
 			if v, ok := strings.CutPrefix(a, "--name="); ok {
@@ -85,13 +112,13 @@ func parseSplit(args []string) (split, bool) {
 				sp.name = args[i]
 			}
 			if strings.TrimSpace(sp.name) == "" {
-				return split{}, false
+				return split{dir: "", name: "", argv: nil}, false
 			}
 			continue
 		case a == "--":
 			i++
 		case len(a) > 0 && a[0] == '-':
-			return split{}, false
+			return split{dir: "", name: "", argv: nil}, false
 		}
 		sp.argv = args[i:]
 		if len(sp.argv) == 0 {
@@ -119,7 +146,34 @@ func runPaneTitle(args []string) int {
 		fmt.Fprintln(os.Stderr, i18n.T("pane.outside"))
 		return 1
 	}
-	if _, err := pane.Do(panecmd.Request{Cmd: "title", Title: args[0]}); err != nil {
+	if _, err := pane.Do(panecmd.Request{
+		Cmd:        "title",
+		Title:      args[0],
+		Pane:       "",
+		Token:      "",
+		Target:     "",
+		Dir:        "",
+		Argv:       nil,
+		Cwd:        "",
+		Env:        nil,
+		Name:       "",
+		To:         "",
+		Text:       "",
+		Keys:       nil,
+		Lines:      0,
+		Workspace:  "",
+		New:        false,
+		Connection: "",
+		Variant:    "",
+		SQL:        "",
+		MaxRows:    0,
+		Machine:    "",
+		Command:    "",
+		Args:       nil,
+		Long:       false,
+		Probe:      false,
+		Program:    "",
+	}); err != nil {
 		fmt.Fprintln(os.Stderr, paneError(err, "pane.title.failed"))
 		return 1
 	}
@@ -146,7 +200,34 @@ func runPaneList(args []string) int {
 		fmt.Fprintln(os.Stderr, i18n.T("pane.outside"))
 		return 1
 	}
-	r, err := pane.Do(panecmd.Request{Cmd: "list", Machine: machine})
+	r, err := pane.Do(panecmd.Request{
+		Cmd:        "list",
+		Machine:    machine,
+		Pane:       "",
+		Token:      "",
+		Target:     "",
+		Dir:        "",
+		Argv:       nil,
+		Cwd:        "",
+		Env:        nil,
+		Title:      "",
+		Name:       "",
+		To:         "",
+		Text:       "",
+		Keys:       nil,
+		Lines:      0,
+		Workspace:  "",
+		New:        false,
+		Connection: "",
+		Variant:    "",
+		SQL:        "",
+		MaxRows:    0,
+		Command:    "",
+		Args:       nil,
+		Long:       false,
+		Probe:      false,
+		Program:    "",
+	})
 	if err != nil {
 		fmt.Fprintln(os.Stderr, paneError(err, "pane.list.failed"))
 		return 1
@@ -334,7 +415,34 @@ func runPaneTo(args []string, cmd string, least, most int, fill func(rq *panecmd
 		fmt.Fprintln(os.Stderr, i18n.T("pane.outside"))
 		return 1
 	}
-	rq := panecmd.Request{Cmd: cmd, To: args[0], Machine: machine}
+	rq := panecmd.Request{
+		Cmd:        cmd,
+		To:         args[0],
+		Machine:    machine,
+		Pane:       "",
+		Token:      "",
+		Target:     "",
+		Dir:        "",
+		Argv:       nil,
+		Cwd:        "",
+		Env:        nil,
+		Title:      "",
+		Name:       "",
+		Text:       "",
+		Keys:       nil,
+		Lines:      0,
+		Workspace:  "",
+		New:        false,
+		Connection: "",
+		Variant:    "",
+		SQL:        "",
+		MaxRows:    0,
+		Command:    "",
+		Args:       nil,
+		Long:       false,
+		Probe:      false,
+		Program:    "",
+	}
 	fill(&rq, args[1:])
 	if _, err := pane.Do(rq); err != nil {
 		fmt.Fprintln(os.Stderr, paneError(err, "pane."+cmd+".failed"))

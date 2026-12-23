@@ -172,10 +172,30 @@ func TestSocketDirErrorText(t *testing.T) {
 	for _, lang := range []string{i18n.English, i18n.Japanese} {
 		i18n.SetLang(lang)
 		for _, e := range []*SocketDirError{
-			{Dir: "/tmp/shijimi-1", Problem: SocketDirSymlink},
-			{Dir: "/tmp/shijimi-1", Problem: SocketDirNotDir},
-			{Dir: "/tmp/shijimi-1", Problem: SocketDirOwner, Owner: 4242},
-			{Dir: "/tmp/shijimi-1", Problem: SocketDirMode, Mode: 0o755},
+			{
+				Dir:     "/tmp/shijimi-1",
+				Problem: SocketDirSymlink,
+				Owner:   0,
+				Mode:    0,
+			},
+			{
+				Dir:     "/tmp/shijimi-1",
+				Problem: SocketDirNotDir,
+				Owner:   0,
+				Mode:    0,
+			},
+			{
+				Dir:     "/tmp/shijimi-1",
+				Problem: SocketDirOwner,
+				Owner:   4242,
+				Mode:    0,
+			},
+			{
+				Dir:     "/tmp/shijimi-1",
+				Problem: SocketDirMode,
+				Mode:    0o755,
+				Owner:   0,
+			},
 		} {
 			text := e.Error()
 			if !strings.Contains(text, e.Dir) || strings.Contains(text, "%!") || strings.Contains(text, "socketdir.") {

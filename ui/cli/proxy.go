@@ -48,10 +48,21 @@ func runProxy(args []string) int {
 	if err != nil {
 		return fail(err)
 	}
-	pr := &flowPrinter{out: os.Stdout, verbose: o.verbose, printed: map[int64]bool{}}
+	pr := &flowPrinter{
+		out:     os.Stdout,
+		verbose: o.verbose,
+		printed: map[int64]bool{},
+		store:   nil,
+		mu:      sync.Mutex{},
+	}
 	store := proxy.NewStore(pr.changed)
 	pr.store = store
-	p := proxy.New(proxy.Options{CA: ca, Store: store})
+	p := proxy.New(proxy.Options{
+		CA:      ca,
+		Store:   store,
+		RootCAs: nil,
+		Log:     nil,
+	})
 	if tcp, ok := ln.Addr().(*net.TCPAddr); ok && !tcp.IP.IsLoopback() {
 		fmt.Fprintf(os.Stderr, "# "+i18n.T("proxy.open")+"\n", ln.Addr())
 	}
@@ -78,7 +89,7 @@ type proxyOptions struct {
 // (or --listen=<addr>; host:port, 127.0.0.1 and a free port when it is not
 // given) and -v or --verbose. It reports false for anything else.
 func parseProxy(args []string) (proxyOptions, bool) {
-	o := proxyOptions{listen: "127.0.0.1:0"}
+	o := proxyOptions{listen: "127.0.0.1:0", verbose: false}
 	hasListen := false
 	for i := 0; i < len(args); i++ {
 		a := args[i]

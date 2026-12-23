@@ -50,7 +50,15 @@ type layoutNode struct {
 	B     *layoutNode `json:"b,omitempty"`
 }
 
-func leaf(id string) *layoutNode { return &layoutNode{Pane: id} }
+func leaf(id string) *layoutNode {
+	return &layoutNode{
+		Pane:  id,
+		Dir:   "",
+		Ratio: 0,
+		A:     nil,
+		B:     nil,
+	}
+}
 
 func (n *layoutNode) isLeaf() bool { return n != nil && n.Pane != "" }
 
@@ -88,11 +96,29 @@ func validLayout(n *layoutNode) bool {
 func splitNode(n *layoutNode, id, dir string) *layoutNode {
 	switch dir {
 	case dirLeft:
-		return &layoutNode{Dir: dirRight, Ratio: 0.5, A: leaf(id), B: n}
+		return &layoutNode{
+			Dir:   dirRight,
+			Ratio: 0.5,
+			A:     leaf(id),
+			B:     n,
+			Pane:  "",
+		}
 	case dirUp:
-		return &layoutNode{Dir: dirDown, Ratio: 0.5, A: leaf(id), B: n}
+		return &layoutNode{
+			Dir:   dirDown,
+			Ratio: 0.5,
+			A:     leaf(id),
+			B:     n,
+			Pane:  "",
+		}
 	case dirRight, dirDown:
-		return &layoutNode{Dir: dir, Ratio: 0.5, A: n, B: leaf(id)}
+		return &layoutNode{
+			Dir:   dir,
+			Ratio: 0.5,
+			A:     n,
+			B:     leaf(id),
+			Pane:  "",
+		}
 	}
 	return nil
 }
@@ -122,10 +148,22 @@ func layoutSplit(n *layoutNode, target, id, dir string) (*layoutNode, bool) {
 		return n, false
 	}
 	if a, ok := layoutSplit(n.A, target, id, dir); ok {
-		return &layoutNode{Dir: n.Dir, Ratio: n.Ratio, A: a, B: n.B}, true
+		return &layoutNode{
+			Dir:   n.Dir,
+			Ratio: n.Ratio,
+			A:     a,
+			B:     n.B,
+			Pane:  "",
+		}, true
 	}
 	if b, ok := layoutSplit(n.B, target, id, dir); ok {
-		return &layoutNode{Dir: n.Dir, Ratio: n.Ratio, A: n.A, B: b}, true
+		return &layoutNode{
+			Dir:   n.Dir,
+			Ratio: n.Ratio,
+			A:     n.A,
+			B:     b,
+			Pane:  "",
+		}, true
 	}
 	return n, false
 }
@@ -141,7 +179,13 @@ func layoutReplace(n *layoutNode, old, id string) *layoutNode {
 		}
 		return n
 	}
-	return &layoutNode{Dir: n.Dir, Ratio: n.Ratio, A: layoutReplace(n.A, old, id), B: layoutReplace(n.B, old, id)}
+	return &layoutNode{
+		Dir:   n.Dir,
+		Ratio: n.Ratio,
+		A:     layoutReplace(n.A, old, id),
+		B:     layoutReplace(n.B, old, id),
+		Pane:  "",
+	}
 }
 
 // layoutSwap は葉 x と葉 y の場所を入れ替えた木。節の向きと割合はその場所のまま変えない（割合は「場所」の
@@ -167,7 +211,13 @@ func layoutSwap(n *layoutNode, x, y string) (*layoutNode, error) {
 			}
 			return n
 		}
-		return &layoutNode{Dir: n.Dir, Ratio: n.Ratio, A: rec(n.A), B: rec(n.B)}
+		return &layoutNode{
+			Dir:   n.Dir,
+			Ratio: n.Ratio,
+			A:     rec(n.A),
+			B:     rec(n.B),
+			Pane:  "",
+		}
 	}
 	return rec(n), nil
 }
@@ -194,7 +244,13 @@ func layoutPrune(n *layoutNode, live map[string]bool, seen map[string]bool) *lay
 	case a == n.A && b == n.B:
 		return n
 	}
-	return &layoutNode{Dir: n.Dir, Ratio: n.Ratio, A: a, B: b}
+	return &layoutNode{
+		Dir:   n.Dir,
+		Ratio: n.Ratio,
+		A:     a,
+		B:     b,
+		Pane:  "",
+	}
 }
 
 // autoTarget は自動で欄を足すときに分ける欄と向き。木の最後の葉を、深さが偶数なら右に、奇数なら下に分ける。
@@ -344,13 +400,31 @@ func layoutSetRatio(n *layoutNode, key string, ratio float64) (*layoutNode, bool
 		return n, false
 	}
 	if layoutFirstPane(n.B) == key {
-		return &layoutNode{Dir: n.Dir, Ratio: ratio, A: n.A, B: n.B}, true
+		return &layoutNode{
+			Dir:   n.Dir,
+			Ratio: ratio,
+			A:     n.A,
+			B:     n.B,
+			Pane:  "",
+		}, true
 	}
 	if a, ok := layoutSetRatio(n.A, key, ratio); ok {
-		return &layoutNode{Dir: n.Dir, Ratio: n.Ratio, A: a, B: n.B}, true
+		return &layoutNode{
+			Dir:   n.Dir,
+			Ratio: n.Ratio,
+			A:     a,
+			B:     n.B,
+			Pane:  "",
+		}, true
 	}
 	if b, ok := layoutSetRatio(n.B, key, ratio); ok {
-		return &layoutNode{Dir: n.Dir, Ratio: n.Ratio, A: n.A, B: b}, true
+		return &layoutNode{
+			Dir:   n.Dir,
+			Ratio: n.Ratio,
+			A:     n.A,
+			B:     b,
+			Pane:  "",
+		}, true
 	}
 	return n, false
 }

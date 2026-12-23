@@ -83,7 +83,7 @@ func (s stmt) canWrap() bool {
 func wrapSQL(kind, sql string, offset, limit, orderBy int, desc bool) (string, error) {
 	s := scan(kind, sql)
 	if !s.canWrap() {
-		return "", &Error{Kind: KindQuery, Message: "only a SELECT can be paged"}
+		return "", &Error{Kind: KindQuery, Message: "only a SELECT can be paged", SQLState: ""}
 	}
 	// The line breaks keep a `--` comment at the end of a line of the
 	// statement from swallowing the closing parenthesis.

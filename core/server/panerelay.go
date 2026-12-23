@@ -74,7 +74,18 @@ func (s *Server) paneRelayStart(t *terminal, rq panecmd.Request) (panecmd.Reply,
 	if machine == "" {
 		return panecmd.Reply{}, errNoMachineName
 	}
-	out := paneRunRequest{Cmd: rq.Cmd, To: rq.To, Text: rq.Text, Keys: rq.Keys, Lines: rq.Lines}
+	out := paneRunRequest{
+		Cmd:       rq.Cmd,
+		To:        rq.To,
+		Text:      rq.Text,
+		Keys:      rq.Keys,
+		Lines:     rq.Lines,
+		Workspace: "",
+		New:       false,
+		Name:      "",
+		Cwd:       "",
+		Argv:      nil,
+	}
 	switch rq.Cmd {
 	case "list", "send", "keys", "close", "read":
 	case "open-tab":
@@ -89,7 +100,18 @@ func (s *Server) paneRelayStart(t *terminal, rq panecmd.Request) (panecmd.Reply,
 		if rq.Cwd != "" && !filepath.IsAbs(rq.Cwd) {
 			return panecmd.Reply{}, fmt.Errorf("not an absolute path: %s", rq.Cwd)
 		}
-		out = paneRunRequest{Cmd: rq.Cmd, Workspace: ws, New: rq.New, Name: name, Cwd: rq.Cwd, Argv: rq.Argv}
+		out = paneRunRequest{
+			Cmd:       rq.Cmd,
+			Workspace: ws,
+			New:       rq.New,
+			Name:      name,
+			Cwd:       rq.Cwd,
+			Argv:      rq.Argv,
+			To:        "",
+			Text:      "",
+			Keys:      nil,
+			Lines:     0,
+		}
 	default:
 		return panecmd.Reply{}, fmt.Errorf("%q does not take a machine", rq.Cmd)
 	}
@@ -163,7 +185,17 @@ func (ss *session) paneRunReq(req *rpc.Message) (any, error) {
 		err = fmt.Errorf("%q cannot be done from another machine", rq.Cmd)
 	}
 	if err != nil {
-		r = panecmd.Reply{Error: err.Error()}
+		r = panecmd.Reply{
+			Error:  err.Error(),
+			OK:     false,
+			Code:   "",
+			ID:     "",
+			Update: nil,
+			Panes:  nil,
+			Text:   "",
+			DB:     nil,
+			Result: nil,
+		}
 	}
 	r.OK = r.Error == ""
 	return r, nil

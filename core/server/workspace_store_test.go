@@ -142,7 +142,13 @@ func TestWorkspacesRestoredAfterShutdown(t *testing.T) {
 		t.Errorf("focused: %q, want the split pane %q", xb.Focused, xb.Terms[1])
 	}
 	// 配置も戻る（分割したペインが左）
-	if want := (&layoutNode{Dir: dirRight, Ratio: 0.5, A: leaf(xb.Terms[1]), B: leaf(xb.Terms[0])}); !layoutEqual(xb.Layout, want) {
+	if want := (&layoutNode{
+		Dir:   dirRight,
+		Ratio: 0.5,
+		A:     leaf(xb.Terms[1]),
+		B:     leaf(xb.Terms[0]),
+		Pane:  "",
+	}); !layoutEqual(xb.Layout, want) {
 		got, _ := json.Marshal(xb.Layout)
 		t.Errorf("layout: %s", got)
 	}

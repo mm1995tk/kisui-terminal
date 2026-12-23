@@ -390,19 +390,59 @@ func (p Pane) Stream(rq Request, wait time.Duration) (io.ReadCloser, Reply, erro
 	}
 	b, err := json.Marshal(rq)
 	if err != nil {
-		return fail(Reply{}, err)
+		return fail(Reply{
+			OK:     false,
+			Error:  "",
+			Code:   "",
+			ID:     "",
+			Update: nil,
+			Panes:  nil,
+			Text:   "",
+			DB:     nil,
+			Result: nil,
+		}, err)
 	}
 	if _, err := c.Write(append(b, '\n')); err != nil {
-		return fail(Reply{}, err)
+		return fail(Reply{
+			OK:     false,
+			Error:  "",
+			Code:   "",
+			ID:     "",
+			Update: nil,
+			Panes:  nil,
+			Text:   "",
+			DB:     nil,
+			Result: nil,
+		}, err)
 	}
 	br := bufio.NewReader(c)
 	line, err := br.ReadBytes('\n')
 	if err != nil {
-		return fail(Reply{}, err)
+		return fail(Reply{
+			OK:     false,
+			Error:  "",
+			Code:   "",
+			ID:     "",
+			Update: nil,
+			Panes:  nil,
+			Text:   "",
+			DB:     nil,
+			Result: nil,
+		}, err)
 	}
 	var r Reply
 	if err := json.Unmarshal(line, &r); err != nil {
-		return fail(Reply{}, err)
+		return fail(Reply{
+			OK:     false,
+			Error:  "",
+			Code:   "",
+			ID:     "",
+			Update: nil,
+			Panes:  nil,
+			Text:   "",
+			DB:     nil,
+			Result: nil,
+		}, err)
 	}
 	switch {
 	case r.OK:

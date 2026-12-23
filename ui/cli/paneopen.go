@@ -35,7 +35,34 @@ func runPaneOpen(args []string) int {
 		fmt.Fprintln(os.Stderr, i18n.T("pane.outside"))
 		return 1
 	}
-	rq := panecmd.Request{Cmd: "open-tab", Workspace: op.workspace, New: op.new, Name: op.name, Machine: op.machine}
+	rq := panecmd.Request{
+		Cmd:        "open-tab",
+		Workspace:  op.workspace,
+		New:        op.new,
+		Name:       op.name,
+		Machine:    op.machine,
+		Pane:       "",
+		Token:      "",
+		Target:     "",
+		Dir:        "",
+		Argv:       nil,
+		Cwd:        "",
+		Env:        nil,
+		Title:      "",
+		To:         "",
+		Text:       "",
+		Keys:       nil,
+		Lines:      0,
+		Connection: "",
+		Variant:    "",
+		SQL:        "",
+		MaxRows:    0,
+		Command:    "",
+		Args:       nil,
+		Long:       false,
+		Probe:      false,
+		Program:    "",
+	}
 	if op.machine != "" {
 		// the folder and the command of that machine cannot be looked up here
 		if op.cwd != "" && !filepath.IsAbs(op.cwd) {
@@ -97,18 +124,39 @@ func parseOpen(args []string) (open, bool) {
 		switch flag {
 		case "--workspace", "--name", "--cwd", "--machine":
 			if seen[flag] {
-				return open{}, false
+				return open{
+					workspace: "",
+					name:      "",
+					cwd:       "",
+					machine:   "",
+					new:       false,
+					argv:      nil,
+				}, false
 			}
 			seen[flag] = true
 			if !inline {
 				if i+1 >= len(args) {
-					return open{}, false
+					return open{
+						workspace: "",
+						name:      "",
+						cwd:       "",
+						machine:   "",
+						new:       false,
+						argv:      nil,
+					}, false
 				}
 				i++
 				value = args[i]
 			}
 			if strings.TrimSpace(value) == "" {
-				return open{}, false
+				return open{
+					workspace: "",
+					name:      "",
+					cwd:       "",
+					machine:   "",
+					new:       false,
+					argv:      nil,
+				}, false
 			}
 			switch flag {
 			case "--workspace":
@@ -123,7 +171,14 @@ func parseOpen(args []string) (open, bool) {
 			continue
 		case "--new":
 			if seen[flag] || inline {
-				return open{}, false
+				return open{
+					workspace: "",
+					name:      "",
+					cwd:       "",
+					machine:   "",
+					new:       false,
+					argv:      nil,
+				}, false
 			}
 			seen[flag] = true
 			op.new = true
@@ -133,7 +188,14 @@ func parseOpen(args []string) (open, bool) {
 		case a == "--":
 			i++
 		case len(a) > 0 && a[0] == '-':
-			return open{}, false
+			return open{
+				workspace: "",
+				name:      "",
+				cwd:       "",
+				machine:   "",
+				new:       false,
+				argv:      nil,
+			}, false
 		}
 		if i < len(args) {
 			op.argv = args[i:]

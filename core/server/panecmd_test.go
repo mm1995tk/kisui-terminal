@@ -87,13 +87,121 @@ func TestPaneCmdOpen(t *testing.T) {
 	sniffed := write("noext", "%PDF-1.4\n")
 	txt := write("a.txt", "hello")
 	open := func(target string) panecmd.Reply {
-		return paneCmdDo(t, sock, panecmd.Request{Cmd: "open", Pane: first, Token: token, Target: target})
+		return paneCmdDo(t, sock, panecmd.Request{
+			Cmd:        "open",
+			Pane:       first,
+			Token:      token,
+			Target:     target,
+			Dir:        "",
+			Argv:       nil,
+			Cwd:        "",
+			Env:        nil,
+			Title:      "",
+			Name:       "",
+			To:         "",
+			Text:       "",
+			Keys:       nil,
+			Lines:      0,
+			Workspace:  "",
+			New:        false,
+			Connection: "",
+			Variant:    "",
+			SQL:        "",
+			MaxRows:    0,
+			Machine:    "",
+			Command:    "",
+			Args:       nil,
+			Long:       false,
+			Probe:      false,
+			Program:    "",
+		})
 	}
 
 	for _, bad := range []panecmd.Request{
-		{Cmd: "open", Pane: first, Token: "wrong", Target: png},
-		{Cmd: "open", Pane: first, Target: png},
-		{Cmd: "open", Pane: "t99", Token: token, Target: png},
+		{
+			Cmd:        "open",
+			Pane:       first,
+			Token:      "wrong",
+			Target:     png,
+			Dir:        "",
+			Argv:       nil,
+			Cwd:        "",
+			Env:        nil,
+			Title:      "",
+			Name:       "",
+			To:         "",
+			Text:       "",
+			Keys:       nil,
+			Lines:      0,
+			Workspace:  "",
+			New:        false,
+			Connection: "",
+			Variant:    "",
+			SQL:        "",
+			MaxRows:    0,
+			Machine:    "",
+			Command:    "",
+			Args:       nil,
+			Long:       false,
+			Probe:      false,
+			Program:    "",
+		},
+		{
+			Cmd:        "open",
+			Pane:       first,
+			Target:     png,
+			Token:      "",
+			Dir:        "",
+			Argv:       nil,
+			Cwd:        "",
+			Env:        nil,
+			Title:      "",
+			Name:       "",
+			To:         "",
+			Text:       "",
+			Keys:       nil,
+			Lines:      0,
+			Workspace:  "",
+			New:        false,
+			Connection: "",
+			Variant:    "",
+			SQL:        "",
+			MaxRows:    0,
+			Machine:    "",
+			Command:    "",
+			Args:       nil,
+			Long:       false,
+			Probe:      false,
+			Program:    "",
+		},
+		{
+			Cmd:        "open",
+			Pane:       "t99",
+			Token:      token,
+			Target:     png,
+			Dir:        "",
+			Argv:       nil,
+			Cwd:        "",
+			Env:        nil,
+			Title:      "",
+			Name:       "",
+			To:         "",
+			Text:       "",
+			Keys:       nil,
+			Lines:      0,
+			Workspace:  "",
+			New:        false,
+			Connection: "",
+			Variant:    "",
+			SQL:        "",
+			MaxRows:    0,
+			Machine:    "",
+			Command:    "",
+			Args:       nil,
+			Long:       false,
+			Probe:      false,
+			Program:    "",
+		},
 	} {
 		if r := paneCmdDo(t, sock, bad); r.OK || r.Code != panecmd.CodeNotInPane {
 			t.Fatalf("%+v must be refused as not in a pane: %+v", bad, r)
@@ -104,7 +212,34 @@ func TestPaneCmdOpen(t *testing.T) {
 			t.Fatalf("%q must be refused: %+v", bad, r)
 		}
 	}
-	if r := paneCmdDo(t, sock, panecmd.Request{Cmd: "nope", Pane: first, Token: token}); r.OK {
+	if r := paneCmdDo(t, sock, panecmd.Request{
+		Cmd:        "nope",
+		Pane:       first,
+		Token:      token,
+		Target:     "",
+		Dir:        "",
+		Argv:       nil,
+		Cwd:        "",
+		Env:        nil,
+		Title:      "",
+		Name:       "",
+		To:         "",
+		Text:       "",
+		Keys:       nil,
+		Lines:      0,
+		Workspace:  "",
+		New:        false,
+		Connection: "",
+		Variant:    "",
+		SQL:        "",
+		MaxRows:    0,
+		Machine:    "",
+		Command:    "",
+		Args:       nil,
+		Long:       false,
+		Probe:      false,
+		Program:    "",
+	}); r.OK {
 		t.Fatal("an unknown command must be refused")
 	}
 
@@ -172,11 +307,30 @@ func TestPaneCmdOpen(t *testing.T) {
 	}
 
 	// shj が開かせた同じ種類の欄とも入れ替わり、shj が終わっても欄の中から開いたものは残る。
-	r0, conn := announceShj(t, sock, ctl.PrimaryHello{TermID: first, Socket: "/run/a.sock", PID: 11})
+	r0, conn := announceShj(t, sock, ctl.PrimaryHello{
+		TermID:   first,
+		Socket:   "/run/a.sock",
+		PID:      11,
+		Protocol: 0,
+		Root:     "",
+	})
 	if !r0.OK {
 		t.Fatalf("hello: %+v", r0)
 	}
-	rs := paneDo(t, sock, ctl.PaneRequest{Op: "open", Kind: "image", Path: png, TermID: first, PID: 11})
+	rs := paneDo(t, sock, ctl.PaneRequest{
+		Op:     "open",
+		Kind:   "image",
+		Path:   png,
+		TermID: first,
+		PID:    11,
+		ID:     "",
+		Cwd:    "",
+		URL:    "",
+		Env:    nil,
+		Text:   "",
+		Enter:  false,
+		N:      0,
+	})
 	if !rs.OK {
 		t.Fatalf("shj open: %+v", rs)
 	}
@@ -184,7 +338,20 @@ func TestPaneCmdOpen(t *testing.T) {
 		t.Fatalf("extras after the shj's image: %+v", got)
 	}
 	// shj は、自分が開かせていない欄を閉じられない。
-	if r := paneDo(t, sock, ctl.PaneRequest{Op: "close", ID: ids[mp4], TermID: first, PID: 11}); r.OK {
+	if r := paneDo(t, sock, ctl.PaneRequest{
+		Op:     "close",
+		ID:     ids[mp4],
+		TermID: first,
+		PID:    11,
+		Cwd:    "",
+		Kind:   "",
+		Path:   "",
+		URL:    "",
+		Env:    nil,
+		Text:   "",
+		Enter:  false,
+		N:      0,
+	}); r.OK {
 		t.Fatal("the shj must not close a pane it did not open")
 	}
 	conn.Close()
@@ -234,13 +401,67 @@ func TestHandoverKeepsPaneCmd(t *testing.T) {
 		t.Fatal(err)
 	}
 	open := func(target string) panecmd.Reply {
-		return paneCmdDo(t, sock, panecmd.Request{Cmd: "open", Pane: first, Token: token, Target: target})
+		return paneCmdDo(t, sock, panecmd.Request{
+			Cmd:        "open",
+			Pane:       first,
+			Token:      token,
+			Target:     target,
+			Dir:        "",
+			Argv:       nil,
+			Cwd:        "",
+			Env:        nil,
+			Title:      "",
+			Name:       "",
+			To:         "",
+			Text:       "",
+			Keys:       nil,
+			Lines:      0,
+			Workspace:  "",
+			New:        false,
+			Connection: "",
+			Variant:    "",
+			SQL:        "",
+			MaxRows:    0,
+			Machine:    "",
+			Command:    "",
+			Args:       nil,
+			Long:       false,
+			Probe:      false,
+			Program:    "",
+		})
 	}
 	r := open(png)
 	if !r.OK {
 		t.Fatalf("open: %+v", r)
 	}
-	if r := paneCmdDo(t, sock, panecmd.Request{Cmd: "title", Pane: first, Token: token, Title: "build"}); !r.OK {
+	if r := paneCmdDo(t, sock, panecmd.Request{
+		Cmd:        "title",
+		Pane:       first,
+		Token:      token,
+		Title:      "build",
+		Target:     "",
+		Dir:        "",
+		Argv:       nil,
+		Cwd:        "",
+		Env:        nil,
+		Name:       "",
+		To:         "",
+		Text:       "",
+		Keys:       nil,
+		Lines:      0,
+		Workspace:  "",
+		New:        false,
+		Connection: "",
+		Variant:    "",
+		SQL:        "",
+		MaxRows:    0,
+		Machine:    "",
+		Command:    "",
+		Args:       nil,
+		Long:       false,
+		Probe:      false,
+		Program:    "",
+	}); !r.OK {
 		t.Fatalf("title: %+v", r)
 	}
 
@@ -256,7 +477,34 @@ func TestHandoverKeepsPaneCmd(t *testing.T) {
 	if r := open("https://example.com/"); !r.OK {
 		t.Fatalf("open after handover: %+v", r)
 	}
-	if r := paneCmdDo(t, sock, panecmd.Request{Cmd: "open", Pane: first, Token: "wrong", Target: png}); r.OK {
+	if r := paneCmdDo(t, sock, panecmd.Request{
+		Cmd:        "open",
+		Pane:       first,
+		Token:      "wrong",
+		Target:     png,
+		Dir:        "",
+		Argv:       nil,
+		Cwd:        "",
+		Env:        nil,
+		Title:      "",
+		Name:       "",
+		To:         "",
+		Text:       "",
+		Keys:       nil,
+		Lines:      0,
+		Workspace:  "",
+		New:        false,
+		Connection: "",
+		Variant:    "",
+		SQL:        "",
+		MaxRows:    0,
+		Machine:    "",
+		Command:    "",
+		Args:       nil,
+		Long:       false,
+		Probe:      false,
+		Program:    "",
+	}); r.OK {
 		t.Fatal("a wrong secret must be refused after handover")
 	}
 }
@@ -276,23 +524,239 @@ func TestPaneCmdSplitAndTitle(t *testing.T) {
 	ws := func() wsInfo { return listWS(t, c).Workspaces[0] }
 
 	for _, bad := range []panecmd.Request{
-		{Cmd: "split"},
-		{Cmd: "split", Dir: "diagonal"},
-		{Cmd: "split", Dir: "right", Argv: []string{"sh"}},
-		{Cmd: "split", Dir: "right", Env: []string{"NOEQUALS"}},
-		{Cmd: "title", Title: "a\nb"},
-		{Cmd: "title", Title: strings.Repeat("あ", maxPaneName+1)},
+		{
+			Cmd:        "split",
+			Pane:       "",
+			Token:      "",
+			Target:     "",
+			Dir:        "",
+			Argv:       nil,
+			Cwd:        "",
+			Env:        nil,
+			Title:      "",
+			Name:       "",
+			To:         "",
+			Text:       "",
+			Keys:       nil,
+			Lines:      0,
+			Workspace:  "",
+			New:        false,
+			Connection: "",
+			Variant:    "",
+			SQL:        "",
+			MaxRows:    0,
+			Machine:    "",
+			Command:    "",
+			Args:       nil,
+			Long:       false,
+			Probe:      false,
+			Program:    "",
+		},
+		{
+			Cmd:        "split",
+			Dir:        "diagonal",
+			Pane:       "",
+			Token:      "",
+			Target:     "",
+			Argv:       nil,
+			Cwd:        "",
+			Env:        nil,
+			Title:      "",
+			Name:       "",
+			To:         "",
+			Text:       "",
+			Keys:       nil,
+			Lines:      0,
+			Workspace:  "",
+			New:        false,
+			Connection: "",
+			Variant:    "",
+			SQL:        "",
+			MaxRows:    0,
+			Machine:    "",
+			Command:    "",
+			Args:       nil,
+			Long:       false,
+			Probe:      false,
+			Program:    "",
+		},
+		{
+			Cmd:        "split",
+			Dir:        "right",
+			Argv:       []string{"sh"},
+			Pane:       "",
+			Token:      "",
+			Target:     "",
+			Cwd:        "",
+			Env:        nil,
+			Title:      "",
+			Name:       "",
+			To:         "",
+			Text:       "",
+			Keys:       nil,
+			Lines:      0,
+			Workspace:  "",
+			New:        false,
+			Connection: "",
+			Variant:    "",
+			SQL:        "",
+			MaxRows:    0,
+			Machine:    "",
+			Command:    "",
+			Args:       nil,
+			Long:       false,
+			Probe:      false,
+			Program:    "",
+		},
+		{
+			Cmd:        "split",
+			Dir:        "right",
+			Env:        []string{"NOEQUALS"},
+			Pane:       "",
+			Token:      "",
+			Target:     "",
+			Argv:       nil,
+			Cwd:        "",
+			Title:      "",
+			Name:       "",
+			To:         "",
+			Text:       "",
+			Keys:       nil,
+			Lines:      0,
+			Workspace:  "",
+			New:        false,
+			Connection: "",
+			Variant:    "",
+			SQL:        "",
+			MaxRows:    0,
+			Machine:    "",
+			Command:    "",
+			Args:       nil,
+			Long:       false,
+			Probe:      false,
+			Program:    "",
+		},
+		{
+			Cmd:        "title",
+			Title:      "a\nb",
+			Pane:       "",
+			Token:      "",
+			Target:     "",
+			Dir:        "",
+			Argv:       nil,
+			Cwd:        "",
+			Env:        nil,
+			Name:       "",
+			To:         "",
+			Text:       "",
+			Keys:       nil,
+			Lines:      0,
+			Workspace:  "",
+			New:        false,
+			Connection: "",
+			Variant:    "",
+			SQL:        "",
+			MaxRows:    0,
+			Machine:    "",
+			Command:    "",
+			Args:       nil,
+			Long:       false,
+			Probe:      false,
+			Program:    "",
+		},
+		{
+			Cmd:        "title",
+			Title:      strings.Repeat("あ", maxPaneName+1),
+			Pane:       "",
+			Token:      "",
+			Target:     "",
+			Dir:        "",
+			Argv:       nil,
+			Cwd:        "",
+			Env:        nil,
+			Name:       "",
+			To:         "",
+			Text:       "",
+			Keys:       nil,
+			Lines:      0,
+			Workspace:  "",
+			New:        false,
+			Connection: "",
+			Variant:    "",
+			SQL:        "",
+			MaxRows:    0,
+			Machine:    "",
+			Command:    "",
+			Args:       nil,
+			Long:       false,
+			Probe:      false,
+			Program:    "",
+		},
 	} {
 		if r := do(bad); r.OK || r.Code != "" {
 			t.Fatalf("%+v must be refused: %+v", bad, r)
 		}
 	}
-	if r := paneCmdDo(t, sock, panecmd.Request{Cmd: "split", Dir: "right", Pane: first, Token: "wrong"}); r.OK || r.Code != panecmd.CodeNotInPane {
+	if r := paneCmdDo(t, sock, panecmd.Request{
+		Cmd:        "split",
+		Dir:        "right",
+		Pane:       first,
+		Token:      "wrong",
+		Target:     "",
+		Argv:       nil,
+		Cwd:        "",
+		Env:        nil,
+		Title:      "",
+		Name:       "",
+		To:         "",
+		Text:       "",
+		Keys:       nil,
+		Lines:      0,
+		Workspace:  "",
+		New:        false,
+		Connection: "",
+		Variant:    "",
+		SQL:        "",
+		MaxRows:    0,
+		Machine:    "",
+		Command:    "",
+		Args:       nil,
+		Long:       false,
+		Probe:      false,
+		Program:    "",
+	}); r.OK || r.Code != panecmd.CodeNotInPane {
 		t.Fatalf("a wrong secret: %+v", r)
 	}
 
 	// 右に分ける（シェル）。新しい欄が右に入る
-	r := do(panecmd.Request{Cmd: "split", Dir: "right"})
+	r := do(panecmd.Request{
+		Cmd:        "split",
+		Dir:        "right",
+		Pane:       "",
+		Token:      "",
+		Target:     "",
+		Argv:       nil,
+		Cwd:        "",
+		Env:        nil,
+		Title:      "",
+		Name:       "",
+		To:         "",
+		Text:       "",
+		Keys:       nil,
+		Lines:      0,
+		Workspace:  "",
+		New:        false,
+		Connection: "",
+		Variant:    "",
+		SQL:        "",
+		MaxRows:    0,
+		Machine:    "",
+		Command:    "",
+		Args:       nil,
+		Long:       false,
+		Probe:      false,
+		Program:    "",
+	})
 	if !r.OK || r.ID == "" {
 		t.Fatalf("split right: %+v", r)
 	}
@@ -309,7 +773,34 @@ func TestPaneCmdSplitAndTitle(t *testing.T) {
 	})
 
 	// 下に分ける（コマンド）。打った欄の下に入り、コマンドの出力が出る
-	r2 := do(panecmd.Request{Cmd: "split", Dir: "down", Argv: []string{"/bin/sh", "-c", "echo from-$X; sleep 30"}, Env: []string{"X=cmd"}, Cwd: t.TempDir()})
+	r2 := do(panecmd.Request{
+		Cmd:        "split",
+		Dir:        "down",
+		Argv:       []string{"/bin/sh", "-c", "echo from-$X; sleep 30"},
+		Env:        []string{"X=cmd"},
+		Cwd:        t.TempDir(),
+		Pane:       "",
+		Token:      "",
+		Target:     "",
+		Title:      "",
+		Name:       "",
+		To:         "",
+		Text:       "",
+		Keys:       nil,
+		Lines:      0,
+		Workspace:  "",
+		New:        false,
+		Connection: "",
+		Variant:    "",
+		SQL:        "",
+		MaxRows:    0,
+		Machine:    "",
+		Command:    "",
+		Args:       nil,
+		Long:       false,
+		Probe:      false,
+		Program:    "",
+	})
 	if !r2.OK {
 		t.Fatalf("split down: %+v", r2)
 	}
@@ -319,7 +810,34 @@ func TestPaneCmdSplitAndTitle(t *testing.T) {
 	waitFor(t, "output of the command", func() bool { d, _ := nt.output(t, r2.ID); return strings.Contains(string(d), "from-cmd") })
 
 	// 左に分ける。新しい欄が打った欄の左（A）に入る
-	r3 := do(panecmd.Request{Cmd: "split", Dir: "left"})
+	r3 := do(panecmd.Request{
+		Cmd:        "split",
+		Dir:        "left",
+		Pane:       "",
+		Token:      "",
+		Target:     "",
+		Argv:       nil,
+		Cwd:        "",
+		Env:        nil,
+		Title:      "",
+		Name:       "",
+		To:         "",
+		Text:       "",
+		Keys:       nil,
+		Lines:      0,
+		Workspace:  "",
+		New:        false,
+		Connection: "",
+		Variant:    "",
+		SQL:        "",
+		MaxRows:    0,
+		Machine:    "",
+		Command:    "",
+		Args:       nil,
+		Long:       false,
+		Probe:      false,
+		Program:    "",
+	})
 	if !r3.OK {
 		t.Fatalf("split left: %+v", r3)
 	}
@@ -330,18 +848,99 @@ func TestPaneCmdSplitAndTitle(t *testing.T) {
 	// 小さい欄は分けない
 	small := createTerm(t, c, map[string]any{"workspaceId": id, "cols": 30, "rows": 8})
 	smallToken := termToken(t, srv, small)
-	if r := paneCmdDo(t, sock, panecmd.Request{Cmd: "split", Dir: "right", Pane: small, Token: smallToken}); r.OK || !strings.Contains(r.Error, "too narrow") {
+	if r := paneCmdDo(t, sock, panecmd.Request{
+		Cmd:        "split",
+		Dir:        "right",
+		Pane:       small,
+		Token:      smallToken,
+		Target:     "",
+		Argv:       nil,
+		Cwd:        "",
+		Env:        nil,
+		Title:      "",
+		Name:       "",
+		To:         "",
+		Text:       "",
+		Keys:       nil,
+		Lines:      0,
+		Workspace:  "",
+		New:        false,
+		Connection: "",
+		Variant:    "",
+		SQL:        "",
+		MaxRows:    0,
+		Machine:    "",
+		Command:    "",
+		Args:       nil,
+		Long:       false,
+		Probe:      false,
+		Program:    "",
+	}); r.OK || !strings.Contains(r.Error, "too narrow") {
 		t.Fatalf("a small pane must not split: %+v", r)
 	}
 
 	// 名前
-	if r := do(panecmd.Request{Cmd: "title", Title: "  build "}); !r.OK {
+	if r := do(panecmd.Request{
+		Cmd:        "title",
+		Title:      "  build ",
+		Pane:       "",
+		Token:      "",
+		Target:     "",
+		Dir:        "",
+		Argv:       nil,
+		Cwd:        "",
+		Env:        nil,
+		Name:       "",
+		To:         "",
+		Text:       "",
+		Keys:       nil,
+		Lines:      0,
+		Workspace:  "",
+		New:        false,
+		Connection: "",
+		Variant:    "",
+		SQL:        "",
+		MaxRows:    0,
+		Machine:    "",
+		Command:    "",
+		Args:       nil,
+		Long:       false,
+		Probe:      false,
+		Program:    "",
+	}); !r.OK {
 		t.Fatalf("title: %+v", r)
 	}
 	if got := ws().Titles; len(got) != 1 || got[first] != "build" {
 		t.Fatalf("titles: %+v", got)
 	}
-	if r := do(panecmd.Request{Cmd: "title", Title: ""}); !r.OK {
+	if r := do(panecmd.Request{
+		Cmd:        "title",
+		Title:      "",
+		Pane:       "",
+		Token:      "",
+		Target:     "",
+		Dir:        "",
+		Argv:       nil,
+		Cwd:        "",
+		Env:        nil,
+		Name:       "",
+		To:         "",
+		Text:       "",
+		Keys:       nil,
+		Lines:      0,
+		Workspace:  "",
+		New:        false,
+		Connection: "",
+		Variant:    "",
+		SQL:        "",
+		MaxRows:    0,
+		Machine:    "",
+		Command:    "",
+		Args:       nil,
+		Long:       false,
+		Probe:      false,
+		Program:    "",
+	}); !r.OK {
 		t.Fatalf("clear the title: %+v", r)
 	}
 	if got := ws().Titles; len(got) != 0 {
@@ -359,7 +958,34 @@ func TestPaneCmdUpdate(t *testing.T) {
 
 	done := make(chan panecmd.Reply, 1)
 	go func() {
-		done <- paneCmdDo(t, sock, panecmd.Request{Cmd: "update", Pane: first, Token: token})
+		done <- paneCmdDo(t, sock, panecmd.Request{
+			Cmd:        "update",
+			Pane:       first,
+			Token:      token,
+			Target:     "",
+			Dir:        "",
+			Argv:       nil,
+			Cwd:        "",
+			Env:        nil,
+			Title:      "",
+			Name:       "",
+			To:         "",
+			Text:       "",
+			Keys:       nil,
+			Lines:      0,
+			Workspace:  "",
+			New:        false,
+			Connection: "",
+			Variant:    "",
+			SQL:        "",
+			MaxRows:    0,
+			Machine:    "",
+			Command:    "",
+			Args:       nil,
+			Long:       false,
+			Probe:      false,
+			Program:    "",
+		})
 	}()
 	var id string
 	waitFor(t, "update.check", func() bool {
@@ -379,7 +1005,34 @@ func TestPaneCmdUpdate(t *testing.T) {
 	}
 
 	// 欄の外からは頼めない
-	if r := paneCmdDo(t, sock, panecmd.Request{Cmd: "update", Pane: first, Token: "wrong"}); r.OK || r.Code != panecmd.CodeNotInPane {
+	if r := paneCmdDo(t, sock, panecmd.Request{
+		Cmd:        "update",
+		Pane:       first,
+		Token:      "wrong",
+		Target:     "",
+		Dir:        "",
+		Argv:       nil,
+		Cwd:        "",
+		Env:        nil,
+		Title:      "",
+		Name:       "",
+		To:         "",
+		Text:       "",
+		Keys:       nil,
+		Lines:      0,
+		Workspace:  "",
+		New:        false,
+		Connection: "",
+		Variant:    "",
+		SQL:        "",
+		MaxRows:    0,
+		Machine:    "",
+		Command:    "",
+		Args:       nil,
+		Long:       false,
+		Probe:      false,
+		Program:    "",
+	}); r.OK || r.Code != panecmd.CodeNotInPane {
 		t.Fatalf("a wrong secret: %+v", r)
 	}
 	// GUI がつながっていなければ断る
@@ -389,7 +1042,34 @@ func TestPaneCmdUpdate(t *testing.T) {
 		defer srv.mu.Unlock()
 		return srv.owner == nil
 	})
-	if r := paneCmdDo(t, sock, panecmd.Request{Cmd: "update", Pane: first, Token: token}); r.OK || !strings.Contains(r.Error, "not connected") {
+	if r := paneCmdDo(t, sock, panecmd.Request{
+		Cmd:        "update",
+		Pane:       first,
+		Token:      token,
+		Target:     "",
+		Dir:        "",
+		Argv:       nil,
+		Cwd:        "",
+		Env:        nil,
+		Title:      "",
+		Name:       "",
+		To:         "",
+		Text:       "",
+		Keys:       nil,
+		Lines:      0,
+		Workspace:  "",
+		New:        false,
+		Connection: "",
+		Variant:    "",
+		SQL:        "",
+		MaxRows:    0,
+		Machine:    "",
+		Command:    "",
+		Args:       nil,
+		Long:       false,
+		Probe:      false,
+		Program:    "",
+	}); r.OK || !strings.Contains(r.Error, "not connected") {
 		t.Fatalf("no window: %+v", r)
 	}
 }
@@ -412,29 +1092,191 @@ func TestPaneCmdNamesAndList(t *testing.T) {
 		return paneCmdDo(t, sock, rq)
 	}
 
-	if r := do1(panecmd.Request{Cmd: "title", Title: "foo"}); !r.OK {
+	if r := do1(panecmd.Request{
+		Cmd:        "title",
+		Title:      "foo",
+		Pane:       "",
+		Token:      "",
+		Target:     "",
+		Dir:        "",
+		Argv:       nil,
+		Cwd:        "",
+		Env:        nil,
+		Name:       "",
+		To:         "",
+		Text:       "",
+		Keys:       nil,
+		Lines:      0,
+		Workspace:  "",
+		New:        false,
+		Connection: "",
+		Variant:    "",
+		SQL:        "",
+		MaxRows:    0,
+		Machine:    "",
+		Command:    "",
+		Args:       nil,
+		Long:       false,
+		Probe:      false,
+		Program:    "",
+	}); !r.OK {
 		t.Fatalf("title: %+v", r)
 	}
-	if r := do1(panecmd.Request{Cmd: "title", Title: " foo "}); !r.OK {
+	if r := do1(panecmd.Request{
+		Cmd:        "title",
+		Title:      " foo ",
+		Pane:       "",
+		Token:      "",
+		Target:     "",
+		Dir:        "",
+		Argv:       nil,
+		Cwd:        "",
+		Env:        nil,
+		Name:       "",
+		To:         "",
+		Text:       "",
+		Keys:       nil,
+		Lines:      0,
+		Workspace:  "",
+		New:        false,
+		Connection: "",
+		Variant:    "",
+		SQL:        "",
+		MaxRows:    0,
+		Machine:    "",
+		Command:    "",
+		Args:       nil,
+		Long:       false,
+		Probe:      false,
+		Program:    "",
+	}); !r.OK {
 		t.Fatalf("the own name again: %+v", r)
 	}
 	// 別のワークスペースのペインでも、同じ名前は断る
-	if r := do2(panecmd.Request{Cmd: "title", Title: "foo"}); r.OK || !strings.Contains(r.Error, "already used") || !strings.Contains(r.Error, p1) {
+	if r := do2(panecmd.Request{
+		Cmd:        "title",
+		Title:      "foo",
+		Pane:       "",
+		Token:      "",
+		Target:     "",
+		Dir:        "",
+		Argv:       nil,
+		Cwd:        "",
+		Env:        nil,
+		Name:       "",
+		To:         "",
+		Text:       "",
+		Keys:       nil,
+		Lines:      0,
+		Workspace:  "",
+		New:        false,
+		Connection: "",
+		Variant:    "",
+		SQL:        "",
+		MaxRows:    0,
+		Machine:    "",
+		Command:    "",
+		Args:       nil,
+		Long:       false,
+		Probe:      false,
+		Program:    "",
+	}); r.OK || !strings.Contains(r.Error, "already used") || !strings.Contains(r.Error, p1) {
 		t.Fatalf("a name that another pane has: %+v", r)
 	}
-	if r := do2(panecmd.Request{Cmd: "title", Title: "t42"}); r.OK || !strings.Contains(r.Error, "id") {
+	if r := do2(panecmd.Request{
+		Cmd:        "title",
+		Title:      "t42",
+		Pane:       "",
+		Token:      "",
+		Target:     "",
+		Dir:        "",
+		Argv:       nil,
+		Cwd:        "",
+		Env:        nil,
+		Name:       "",
+		To:         "",
+		Text:       "",
+		Keys:       nil,
+		Lines:      0,
+		Workspace:  "",
+		New:        false,
+		Connection: "",
+		Variant:    "",
+		SQL:        "",
+		MaxRows:    0,
+		Machine:    "",
+		Command:    "",
+		Args:       nil,
+		Long:       false,
+		Probe:      false,
+		Program:    "",
+	}); r.OK || !strings.Contains(r.Error, "id") {
 		t.Fatalf("a name like an id: %+v", r)
 	}
 	before := len(srv.terms.all())
 	for _, name := range []string{"foo", "t1", "a\nb"} {
-		if r := do2(panecmd.Request{Cmd: "split", Dir: "right", Name: name}); r.OK {
+		if r := do2(panecmd.Request{
+			Cmd:        "split",
+			Dir:        "right",
+			Name:       name,
+			Pane:       "",
+			Token:      "",
+			Target:     "",
+			Argv:       nil,
+			Cwd:        "",
+			Env:        nil,
+			Title:      "",
+			To:         "",
+			Text:       "",
+			Keys:       nil,
+			Lines:      0,
+			Workspace:  "",
+			New:        false,
+			Connection: "",
+			Variant:    "",
+			SQL:        "",
+			MaxRows:    0,
+			Machine:    "",
+			Command:    "",
+			Args:       nil,
+			Long:       false,
+			Probe:      false,
+			Program:    "",
+		}); r.OK {
 			t.Fatalf("split --name %q must be refused: %+v", name, r)
 		}
 	}
 	if n := len(srv.terms.all()); n != before {
 		t.Fatalf("a refused split must not make a pane: %d -> %d", before, n)
 	}
-	r := do2(panecmd.Request{Cmd: "split", Dir: "right", Name: " bar "})
+	r := do2(panecmd.Request{
+		Cmd:        "split",
+		Dir:        "right",
+		Name:       " bar ",
+		Pane:       "",
+		Token:      "",
+		Target:     "",
+		Argv:       nil,
+		Cwd:        "",
+		Env:        nil,
+		Title:      "",
+		To:         "",
+		Text:       "",
+		Keys:       nil,
+		Lines:      0,
+		Workspace:  "",
+		New:        false,
+		Connection: "",
+		Variant:    "",
+		SQL:        "",
+		MaxRows:    0,
+		Machine:    "",
+		Command:    "",
+		Args:       nil,
+		Long:       false,
+		Probe:      false,
+		Program:    "",
+	})
 	if !r.OK {
 		t.Fatalf("split --name bar: %+v", r)
 	}
@@ -442,25 +1284,169 @@ func TestPaneCmdNamesAndList(t *testing.T) {
 	if got := listWS(t, c).find(ws2).Titles; got[bar] != "bar" {
 		t.Fatalf("the titles of the new pane: %+v", got)
 	}
-	if r := do1(panecmd.Request{Cmd: "title", Title: "bar"}); r.OK {
+	if r := do1(panecmd.Request{
+		Cmd:        "title",
+		Title:      "bar",
+		Pane:       "",
+		Token:      "",
+		Target:     "",
+		Dir:        "",
+		Argv:       nil,
+		Cwd:        "",
+		Env:        nil,
+		Name:       "",
+		To:         "",
+		Text:       "",
+		Keys:       nil,
+		Lines:      0,
+		Workspace:  "",
+		New:        false,
+		Connection: "",
+		Variant:    "",
+		SQL:        "",
+		MaxRows:    0,
+		Machine:    "",
+		Command:    "",
+		Args:       nil,
+		Long:       false,
+		Probe:      false,
+		Program:    "",
+	}); r.OK {
 		t.Fatalf("the name of the split pane is taken: %+v", r)
 	}
 	// 名前を外せば、ほかのペインが使える
-	if r := do1(panecmd.Request{Cmd: "title", Title: ""}); !r.OK {
+	if r := do1(panecmd.Request{
+		Cmd:        "title",
+		Title:      "",
+		Pane:       "",
+		Token:      "",
+		Target:     "",
+		Dir:        "",
+		Argv:       nil,
+		Cwd:        "",
+		Env:        nil,
+		Name:       "",
+		To:         "",
+		Text:       "",
+		Keys:       nil,
+		Lines:      0,
+		Workspace:  "",
+		New:        false,
+		Connection: "",
+		Variant:    "",
+		SQL:        "",
+		MaxRows:    0,
+		Machine:    "",
+		Command:    "",
+		Args:       nil,
+		Long:       false,
+		Probe:      false,
+		Program:    "",
+	}); !r.OK {
 		t.Fatal(r)
 	}
-	if r := do2(panecmd.Request{Cmd: "title", Title: "foo"}); !r.OK {
+	if r := do2(panecmd.Request{
+		Cmd:        "title",
+		Title:      "foo",
+		Pane:       "",
+		Token:      "",
+		Target:     "",
+		Dir:        "",
+		Argv:       nil,
+		Cwd:        "",
+		Env:        nil,
+		Name:       "",
+		To:         "",
+		Text:       "",
+		Keys:       nil,
+		Lines:      0,
+		Workspace:  "",
+		New:        false,
+		Connection: "",
+		Variant:    "",
+		SQL:        "",
+		MaxRows:    0,
+		Machine:    "",
+		Command:    "",
+		Args:       nil,
+		Long:       false,
+		Probe:      false,
+		Program:    "",
+	}); !r.OK {
 		t.Fatalf("a name that was taken away: %+v", r)
 	}
 
-	l := do2(panecmd.Request{Cmd: "list"})
+	l := do2(panecmd.Request{
+		Cmd:        "list",
+		Pane:       "",
+		Token:      "",
+		Target:     "",
+		Dir:        "",
+		Argv:       nil,
+		Cwd:        "",
+		Env:        nil,
+		Title:      "",
+		Name:       "",
+		To:         "",
+		Text:       "",
+		Keys:       nil,
+		Lines:      0,
+		Workspace:  "",
+		New:        false,
+		Connection: "",
+		Variant:    "",
+		SQL:        "",
+		MaxRows:    0,
+		Machine:    "",
+		Command:    "",
+		Args:       nil,
+		Long:       false,
+		Probe:      false,
+		Program:    "",
+	})
 	if !l.OK || len(l.Panes) != 3 {
 		t.Fatalf("list: %+v", l)
 	}
 	want := []panecmd.PaneInfo{
-		{ID: p1, Tab: ws1, Alive: true},
-		{ID: p2, Name: "foo", Tab: ws2, Alive: true, Self: true},
-		{ID: bar, Name: "bar", Tab: ws2, Alive: true},
+		{
+			ID:            p1,
+			Tab:           ws1,
+			Alive:         true,
+			Name:          "",
+			Workspace:     "",
+			WorkspaceName: "",
+			TabName:       "",
+			Cwd:           "",
+			Title:         "",
+			Self:          false,
+			OpenedFrom:    nil,
+		},
+		{
+			ID:            p2,
+			Name:          "foo",
+			Tab:           ws2,
+			Alive:         true,
+			Self:          true,
+			Workspace:     "",
+			WorkspaceName: "",
+			TabName:       "",
+			Cwd:           "",
+			Title:         "",
+			OpenedFrom:    nil,
+		},
+		{
+			ID:            bar,
+			Name:          "bar",
+			Tab:           ws2,
+			Alive:         true,
+			Workspace:     "",
+			WorkspaceName: "",
+			TabName:       "",
+			Cwd:           "",
+			Title:         "",
+			Self:          false,
+			OpenedFrom:    nil,
+		},
 	}
 	for i, w := range want {
 		g := l.Panes[i]

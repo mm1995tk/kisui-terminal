@@ -38,7 +38,7 @@ func openMySQL(ctx context.Context, c config.DBLogin, password string) (Session,
 	} else {
 		cfg.Net, cfg.Addr = "tcp", net.JoinHostPort(c.Host, strconv.Itoa(c.Port))
 		if err := myTLS(cfg, c); err != nil {
-			return nil, &Error{Kind: KindConnect, Message: err.Error()}
+			return nil, &Error{Kind: KindConnect, Message: err.Error(), SQLState: ""}
 		}
 	}
 	cfg.Timeout = connectTimeout
@@ -47,9 +47,15 @@ func openMySQL(ctx context.Context, c config.DBLogin, password string) (Session,
 	cfg.Logger = &mysql.NopLogger{}
 	connector, err := mysql.NewConnector(cfg)
 	if err != nil {
-		return nil, &Error{Kind: KindConnect, Message: err.Error()}
+		return nil, &Error{Kind: KindConnect, Message: err.Error(), SQLState: ""}
 	}
-	s := &mySession{connector: connector, db: sql.OpenDB(connector), readOnly: c.ReadOnly}
+	s := &mySession{
+		connector: connector,
+		db:        sql.OpenDB(connector),
+		readOnly:  c.ReadOnly,
+		conn:      nil,
+		id:        0,
+	}
 	ctx, cancel := context.WithTimeout(ctx, connectTimeout)
 	defer cancel()
 	s.conn, err = s.db.Conn(ctx)
@@ -284,7 +290,7 @@ func myKind(name string) ColumnKind {
 // myError turns a failure into an *Error with the server's words, in the
 // form the mysql client prints: "Error 1146 (42S02): Table ... doesn't exist".
 func myError(err error) *Error {
-	e := &Error{Kind: KindQuery, Message: err.Error()}
+	e := &Error{Kind: KindQuery, Message: err.Error(), SQLState: ""}
 	if me, ok := errors.AsType[*mysql.MySQLError](err); ok {
 		e.SQLState = string(me.SQLState[:])
 		if me.SQLState == [5]byte{} {

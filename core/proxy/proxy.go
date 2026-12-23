@@ -103,7 +103,35 @@ type exchange struct {
 
 // New はプロキシを作る。Serve で待ち受けを始める。
 func New(o Options) *Proxy {
-	p := &Proxy{ca: o.CA, store: o.Store, log: o.Log, conns: make(chan net.Conn), done: make(chan struct{})}
+	p := &Proxy{
+		ca:          o.CA,
+		store:       o.Store,
+		log:         o.Log,
+		conns:       make(chan net.Conn),
+		done:        make(chan struct{}),
+		transport:   nil,
+		pinned:      nil,
+		relays:      sync.Map{},
+		rp:          nil,
+		outer:       nil,
+		inner:       nil,
+		closeOnce:   sync.Once{},
+		targets:     sync.Map{},
+		intercept:   atomic.Bool{},
+		sawConnect:  atomic.Bool{},
+		sawGone:     atomic.Bool{},
+		addr:        atomic.Value{},
+		resending:   counter{ch: nil},
+		closing:     nil,
+		stopClosing: nil,
+		hold: holder{
+			mu:    sync.Mutex{},
+			on:    false,
+			off:   nil,
+			held:  nil,
+			slots: counter{ch: nil},
+		},
+	}
 	if p.log == nil {
 		p.log = slog.New(slog.DiscardHandler)
 	}
@@ -251,7 +279,13 @@ func (p *Proxy) forward(w http.ResponseWriter, r *http.Request, scheme, host, di
 		http.Error(w, "kisui proxy: the request points at this proxy itself", http.StatusBadRequest)
 		return
 	}
-	ex := &exchange{scheme: scheme, host: host, dial: dial}
+	ex := &exchange{
+		scheme:   scheme,
+		host:     host,
+		dial:     dial,
+		flow:     nil,
+		bodyKept: false,
+	}
 	if p.store != nil && p.intercept.Load() {
 		// 止めるのを入れていれば、ここで決まるまで待つ（#411）
 		var ok bool
@@ -349,9 +383,16 @@ func (rec recorder) RoundTrip(req *http.Request) (*http.Response, error) {
 	f := ex.flow
 	if !ex.bodyKept && req.Body != nil && req.Body != http.NoBody {
 		r2 := *req
-		r2.Body = &capture{rc: req.Body, done: func(b Body, _ error) {
-			p.store.update(f, func(f *flow) { f.reqBody = b })
-		}}
+		r2.Body = &capture{
+			rc: req.Body,
+			done: func(b Body, _ error) {
+				p.store.update(f, func(f *flow) { f.reqBody = b })
+			},
+			mu:   sync.Mutex{},
+			buf:  nil,
+			size: 0,
+			once: sync.Once{},
+		}
 		req = &r2
 	}
 	resp, err := tr.RoundTrip(req)
@@ -370,14 +411,21 @@ func (rec recorder) RoundTrip(req *http.Request) (*http.Response, error) {
 		return resp, nil
 	}
 	p.store.update(f, func(f *flow) { f.status, f.respHeader = resp.StatusCode, header })
-	resp.Body = &capture{rc: resp.Body, done: func(b Body, err error) {
-		p.store.update(f, func(f *flow) {
-			f.respBody, f.duration, f.state = b, time.Since(f.start), StateDone
-			if err != nil && !errors.Is(err, context.Canceled) {
-				f.state, f.err = StateFailed, err.Error()
-			}
-		})
-	}}
+	resp.Body = &capture{
+		rc: resp.Body,
+		done: func(b Body, err error) {
+			p.store.update(f, func(f *flow) {
+				f.respBody, f.duration, f.state = b, time.Since(f.start), StateDone
+				if err != nil && !errors.Is(err, context.Canceled) {
+					f.state, f.err = StateFailed, err.Error()
+				}
+			})
+		},
+		mu:   sync.Mutex{},
+		buf:  nil,
+		size: 0,
+		once: sync.Once{},
+	}
 	return resp, nil
 }
 
@@ -529,7 +577,7 @@ func (p *Proxy) interceptTLS(client net.Conn, target string) {
 		tc.Close()
 		return
 	}
-	p.serveTunnel(tc, tunnel{target: target})
+	p.serveTunnel(tc, tunnel{target: target, plain: false})
 }
 
 // serveTunnel は、CONNECT の中の接続 c を、中の要求を読むサーバー（inner）に渡す。

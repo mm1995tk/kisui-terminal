@@ -26,7 +26,13 @@ type treeWatcher struct {
 }
 
 func newTreeWatcher(m *treeManager) *treeWatcher {
-	return &treeWatcher{m: m, ws: map[string]map[string]string{}, roots: map[string]string{}}
+	return &treeWatcher{
+		m:     m,
+		ws:    map[string]map[string]string{},
+		roots: map[string]string{},
+		mu:    sync.Mutex{},
+		run:   sync.Mutex{},
+	}
 }
 
 // rootChanged は、id の署名が root でない別のフォルダで取ったものか。mu を持って呼ぶ。

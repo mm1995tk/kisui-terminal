@@ -67,7 +67,7 @@ func (e *Error) Error() string {
 
 // Errorf は code と整形した文言から *Error を作る。
 func Errorf(code int, format string, args ...any) *Error {
-	return &Error{Code: code, Message: fmt.Sprintf(format, args...)}
+	return &Error{Code: code, Message: fmt.Sprintf(format, args...), Data: nil}
 }
 
 // ID は要求の id。JSON では数または文字列。生の JSON のまま持ち、そのまま返す。
@@ -118,7 +118,14 @@ type wire struct {
 
 // MarshalJSON は標準の形に直す。応答の result は無くても "result": null を出す。
 func (m Message) MarshalJSON() ([]byte, error) {
-	w := wire{JSONRPC: Version, ID: json.RawMessage(m.ID), Method: m.Method, Params: m.Params, Error: m.Error}
+	w := wire{
+		JSONRPC: Version,
+		ID:      json.RawMessage(m.ID),
+		Method:  m.Method,
+		Params:  m.Params,
+		Error:   m.Error,
+		Result:  nil,
+	}
 	if m.Method == "" && m.Error == nil {
 		w.Result = m.Result
 		if len(w.Result) == 0 {

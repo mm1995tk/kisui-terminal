@@ -33,7 +33,7 @@ func TestDBConnectionSameAsWindow(t *testing.T) {
 		if _, err := toml.Decode(c.Entry, &e); err != nil {
 			t.Fatalf("%q: %v", c.Entry, err)
 		}
-		_, probs := dbConnection(e, dbPermissions{})
+		_, probs := dbConnection(e, dbPermissions{byName: nil, broken: nil})
 		var got []string
 		for _, p := range probs {
 			parts := []string{p.Key, p.Code}

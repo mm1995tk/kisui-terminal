@@ -91,7 +91,14 @@ type DBAccess struct {
 // while a permission is strengthened for a time, it asks the connection
 // Elevated gives instead.
 func (c DBConnection) Access(actor DBActor) DBAccess {
-	a := DBAccess{Actor: actor, User: c.User}
+	a := DBAccess{
+		Actor:      actor,
+		User:       c.User,
+		Permission: "",
+		Run:        "",
+		Propose:    false,
+		AgentUser:  false,
+	}
 	switch actor {
 	case DBAgent:
 		a.Run, a.Propose = DBRunNone, true
@@ -146,9 +153,23 @@ func (c DBConnection) Elevated(actor DBActor) (_ DBConnection, ok bool) {
 	target.ElevateTo, target.ElevateMax = "", 0
 	switch actor {
 	case DBHuman:
-		c.Human, c.HumanElevate = target, DBPermission{}
+		c.Human, c.HumanElevate = target, DBPermission{
+			Name:       "",
+			Run:        "",
+			Propose:    false,
+			AgentUser:  "",
+			ElevateTo:  "",
+			ElevateMax: 0,
+		}
 	case DBAgent:
-		c.Agent, c.AgentElevate = target, DBPermission{}
+		c.Agent, c.AgentElevate = target, DBPermission{
+			Name:       "",
+			Run:        "",
+			Propose:    false,
+			AgentUser:  "",
+			ElevateTo:  "",
+			ElevateMax: 0,
+		}
 	}
 	return c, true
 }
@@ -204,7 +225,14 @@ func (c DBConnection) Permission(actor DBActor) DBPermission {
 	case DBAgent:
 		return c.Agent
 	}
-	return DBPermission{}
+	return DBPermission{
+		Name:       "",
+		Run:        "",
+		Propose:    false,
+		AgentUser:  "",
+		ElevateTo:  "",
+		ElevateMax: 0,
+	}
 }
 
 // DBLogin is one way to log in to a connection: where the database is, the
@@ -271,7 +299,13 @@ var dbPermissionKeys = []string{"run", "propose", "agent-user", "elevate-to", "e
 func readDBPermissions(v any, path string) (perms dbPermissions, probs []Problem) {
 	t, ok := v.(map[string]any)
 	if !ok {
-		return perms, []Problem{{File: path, Key: "db.permissions", Code: "config.err.table"}}
+		return perms, []Problem{{
+			File: path,
+			Key:  "db.permissions",
+			Code: "config.err.table",
+			Line: 0,
+			Args: nil,
+		}}
 	}
 	perms.byName, perms.broken = map[string]DBPermission{}, map[string]bool{}
 	for _, name := range slices.Sorted(maps.Keys(t)) {
@@ -281,7 +315,13 @@ func readDBPermissions(v any, path string) (perms dbPermissions, probs []Problem
 			if e.Key != "" {
 				key += "." + e.Key
 			}
-			probs = append(probs, Problem{File: path, Key: key, Code: e.Code, Args: e.Args})
+			probs = append(probs, Problem{
+				File: path,
+				Key:  key,
+				Code: e.Code,
+				Args: e.Args,
+				Line: 0,
+			})
 		}
 		if len(ps) > 0 {
 			perms.broken[name] = true
@@ -319,7 +359,13 @@ func (perms dbPermissions) checkElevateTargets(path string) (probs []Problem) {
 			if code == "" {
 				continue
 			}
-			probs = append(probs, Problem{File: path, Key: "db.permissions." + name + ".elevate-to", Code: code, Args: []any{to}})
+			probs = append(probs, Problem{
+				File: path,
+				Key:  "db.permissions." + name + ".elevate-to",
+				Code: code,
+				Args: []any{to},
+				Line: 0,
+			})
 			delete(perms.byName, name)
 			perms.broken[name] = true
 			changed = true
@@ -333,9 +379,22 @@ func (perms dbPermissions) checkElevateTargets(path string) (probs []Problem) {
 func dbPermission(name string, v any) (DBPermission, []Problem) {
 	e, ok := v.(map[string]any)
 	if !ok {
-		return DBPermission{}, []Problem{{Code: "config.err.table"}}
+		return DBPermission{
+			Name:       "",
+			Run:        "",
+			Propose:    false,
+			AgentUser:  "",
+			ElevateTo:  "",
+			ElevateMax: 0,
+		}, []Problem{{
+			Code: "config.err.table",
+			File: "",
+			Line: 0,
+			Key:  "",
+			Args: nil,
+		}}
 	}
-	d := &dbEntry{e: e}
+	d := &dbEntry{e: e, probs: nil}
 	if strings.TrimSpace(name) == "" {
 		d.bad("", "config.err.required")
 	}
@@ -344,7 +403,14 @@ func dbPermission(name string, v any) (DBPermission, []Problem) {
 			d.bad(key, "config.err.unknownperm", strings.Join(dbPermissionKeys, ", "))
 		}
 	}
-	p := DBPermission{Name: name}
+	p := DBPermission{
+		Name:       name,
+		Run:        "",
+		Propose:    false,
+		AgentUser:  "",
+		ElevateTo:  "",
+		ElevateMax: 0,
+	}
 	// `run` has no default: a permission says how far it goes.
 	if s, ok := d.str("run", true); ok {
 		if !slices.Contains(dbRuns, DBRun(s)) {
@@ -401,7 +467,14 @@ func dbPermission(name string, v any) (DBPermission, []Problem) {
 // p cannot be strengthened). readDBPermissions made sure it is there.
 func (perms dbPermissions) elevateTarget(p DBPermission) DBPermission {
 	if p.ElevateTo == "" {
-		return DBPermission{}
+		return DBPermission{
+			Name:       "",
+			Run:        "",
+			Propose:    false,
+			AgentUser:  "",
+			ElevateTo:  "",
+			ElevateMax: 0,
+		}
 	}
 	return perms.byName[p.ElevateTo]
 }

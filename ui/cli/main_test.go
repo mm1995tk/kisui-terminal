@@ -16,10 +16,28 @@ import (
 func TestDispatchAndUsage(t *testing.T) {
 	ran := ""
 	cmds := []command{
-		{name: "open", args: "<file|url>", help: "help.open", run: func(args []string) int { ran = "open " + strings.Join(args, " "); return 0 }},
-		{name: "pane", sub: []command{
-			{name: "split", help: "help.open", run: func(args []string) int { ran = "pane split"; return 3 }},
-		}},
+		{
+			name: "open",
+			args: "<file|url>",
+			help: "help.open",
+			run:  func(args []string) int { ran = "open " + strings.Join(args, " "); return 0 },
+			sub:  nil,
+		},
+		{
+			name: "pane",
+			sub: []command{
+				{
+					name: "split",
+					help: "help.open",
+					run:  func(args []string) int { ran = "pane split"; return 3 },
+					args: "",
+					sub:  nil,
+				},
+			},
+			args: "",
+			help: "",
+			run:  nil,
+		},
 	}
 	var out, errOut strings.Builder
 	if code := dispatch(cmds, "kisui", []string{"open", "a.png"}, &out, &errOut); code != 0 || ran != "open a.png" {
@@ -90,15 +108,15 @@ func TestParseSplitName(t *testing.T) {
 		want split
 		ok   bool
 	}{
-		{[]string{"--right", "--name", "foo"}, split{dir: "right", name: "foo"}, true},
+		{[]string{"--right", "--name", "foo"}, split{dir: "right", name: "foo", argv: nil}, true},
 		{[]string{"--name", "foo", "--down", "htop", "-x"}, split{dir: "down", name: "foo", argv: []string{"htop", "-x"}}, true},
 		{[]string{"--name=a b", "--left", "--", "ls"}, split{dir: "left", name: "a b", argv: []string{"ls"}}, true},
-		{[]string{"--right", "--name"}, split{}, false},
-		{[]string{"--right", "--name", ""}, split{}, false},
-		{[]string{"--right", "--name=  "}, split{}, false},
-		{[]string{"--right", "--name", "a", "--name", "b"}, split{}, false},
-		{[]string{"--name", "foo"}, split{}, false},
-		{[]string{"--right", "htop", "--name", "foo"}, split{dir: "right", argv: []string{"htop", "--name", "foo"}}, true},
+		{[]string{"--right", "--name"}, split{dir: "", name: "", argv: nil}, false},
+		{[]string{"--right", "--name", ""}, split{dir: "", name: "", argv: nil}, false},
+		{[]string{"--right", "--name=  "}, split{dir: "", name: "", argv: nil}, false},
+		{[]string{"--right", "--name", "a", "--name", "b"}, split{dir: "", name: "", argv: nil}, false},
+		{[]string{"--name", "foo"}, split{dir: "", name: "", argv: nil}, false},
+		{[]string{"--right", "htop", "--name", "foo"}, split{dir: "right", argv: []string{"htop", "--name", "foo"}, name: ""}, true},
 	} {
 		sp, ok := parseSplit(tc.args)
 		if ok != tc.ok || (ok && (sp.dir != tc.want.dir || sp.name != tc.want.name || !slices.Equal(sp.argv, tc.want.argv))) {
@@ -109,8 +127,32 @@ func TestParseSplitName(t *testing.T) {
 
 func TestWritePaneList(t *testing.T) {
 	panes := []panecmd.PaneInfo{
-		{ID: "t1", Workspace: "gabcdefghij", WorkspaceName: "作業用", Tab: "w1", TabName: "repo", Cwd: "/src/repo", Alive: true, Self: true},
-		{ID: "t2", Name: "reviewer", Tab: "w1", TabName: "repo", Cwd: "/src/repo", Title: "a\tb", Alive: false},
+		{
+			ID:            "t1",
+			Workspace:     "gabcdefghij",
+			WorkspaceName: "作業用",
+			Tab:           "w1",
+			TabName:       "repo",
+			Cwd:           "/src/repo",
+			Alive:         true,
+			Self:          true,
+			Name:          "",
+			Title:         "",
+			OpenedFrom:    nil,
+		},
+		{
+			ID:            "t2",
+			Name:          "reviewer",
+			Tab:           "w1",
+			TabName:       "repo",
+			Cwd:           "/src/repo",
+			Title:         "a\tb",
+			Alive:         false,
+			Workspace:     "",
+			WorkspaceName: "",
+			Self:          false,
+			OpenedFrom:    nil,
+		},
 	}
 	var b strings.Builder
 	if err := writePaneList(&b, panes); err != nil {
@@ -146,8 +188,32 @@ func TestWritePaneList(t *testing.T) {
 // The columns line up by the width on the screen, also with wide characters.
 func TestWritePaneListWide(t *testing.T) {
 	panes := []panecmd.PaneInfo{
-		{ID: "t1", Name: "日本語", Tab: "w1", Cwd: "/a", Alive: true},
-		{ID: "t2", Name: "ab", Tab: "w1", Cwd: "/b", Alive: true},
+		{
+			ID:            "t1",
+			Name:          "日本語",
+			Tab:           "w1",
+			Cwd:           "/a",
+			Alive:         true,
+			Workspace:     "",
+			WorkspaceName: "",
+			TabName:       "",
+			Title:         "",
+			Self:          false,
+			OpenedFrom:    nil,
+		},
+		{
+			ID:            "t2",
+			Name:          "ab",
+			Tab:           "w1",
+			Cwd:           "/b",
+			Alive:         true,
+			Workspace:     "",
+			WorkspaceName: "",
+			TabName:       "",
+			Title:         "",
+			Self:          false,
+			OpenedFrom:    nil,
+		},
 	}
 	var b strings.Builder
 	if err := writePaneList(&b, panes); err != nil {

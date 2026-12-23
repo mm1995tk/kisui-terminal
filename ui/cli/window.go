@@ -26,7 +26,34 @@ import (
 // is the words after "kisui" ("tab rename"), for the message of a failure,
 // which it writes to stderr. It returns the process exit code.
 func windowRun(name, command string, args, out any) int {
-	return windowRunWith(name, panecmd.Request{Command: command}, args, out)
+	return windowRunWith(name, panecmd.Request{
+		Command:    command,
+		Cmd:        "",
+		Pane:       "",
+		Token:      "",
+		Target:     "",
+		Dir:        "",
+		Argv:       nil,
+		Cwd:        "",
+		Env:        nil,
+		Title:      "",
+		Name:       "",
+		To:         "",
+		Text:       "",
+		Keys:       nil,
+		Lines:      0,
+		Workspace:  "",
+		New:        false,
+		Connection: "",
+		Variant:    "",
+		SQL:        "",
+		MaxRows:    0,
+		Machine:    "",
+		Args:       nil,
+		Long:       false,
+		Probe:      false,
+		Program:    "",
+	}, args, out)
 }
 
 // windowRunWith is windowRun with the request to fill (for Long: a request
@@ -84,7 +111,7 @@ type flags struct {
 // one that starts with "-"). It reports false for an unknown flag, a flag
 // given twice, or a missing value.
 func parseFlags(args []string, value, toggle []string) (flags, bool) {
-	f := flags{value: map[string]string{}, on: map[string]bool{}}
+	f := flags{value: map[string]string{}, on: map[string]bool{}, rest: nil}
 	has := func(list []string, s string) bool {
 		return slices.Contains(list, s)
 	}
@@ -96,7 +123,7 @@ func parseFlags(args []string, value, toggle []string) (flags, bool) {
 		}
 		if !strings.HasPrefix(a, "--") {
 			if len(a) > 1 && a[0] == '-' {
-				return flags{}, false
+				return flags{value: nil, on: nil, rest: nil}, false
 			}
 			f.rest = append(f.rest, a)
 			continue
@@ -105,23 +132,23 @@ func parseFlags(args []string, value, toggle []string) (flags, bool) {
 		switch {
 		case has(value, name):
 			if _, dup := f.value[name]; dup {
-				return flags{}, false
+				return flags{value: nil, on: nil, rest: nil}, false
 			}
 			if !inline {
 				if i+1 >= len(args) {
-					return flags{}, false
+					return flags{value: nil, on: nil, rest: nil}, false
 				}
 				i++
 				v = args[i]
 			}
 			if strings.TrimSpace(v) == "" {
-				return flags{}, false
+				return flags{value: nil, on: nil, rest: nil}, false
 			}
 			f.value[name] = v
 		case has(toggle, name) && !inline && !f.on[name]:
 			f.on[name] = true
 		default:
-			return flags{}, false
+			return flags{value: nil, on: nil, rest: nil}, false
 		}
 	}
 	return f, true

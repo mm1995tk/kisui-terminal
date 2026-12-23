@@ -35,16 +35,18 @@ func runAttach(args []string) int {
 	// serve's standard error is kept in a file while attach waits for it, so that
 	// the reason it could not start (a mistake in a configuration file) reaches
 	// the GUI as attach's own standard error.
-	proc := &serveProc{}
+	proc := &serveProc{done: nil, errf: ""}
 	defer proc.cleanup()
 	err = attach.Run(attach.Options{
-		SocketPath: sock,
-		LockPath:   lock,
-		Info:       attachInfo(),
-		Start:      proc.start,
-		Exited:     proc.exited,
-		In:         os.Stdin,
-		Out:        os.Stdout,
+		SocketPath:  sock,
+		LockPath:    lock,
+		Info:        attachInfo(),
+		Start:       proc.start,
+		Exited:      proc.exited,
+		In:          os.Stdin,
+		Out:         os.Stdout,
+		WaitTimeout: 0,
+		Poll:        0,
 	})
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
@@ -63,7 +65,13 @@ func attachInfo() *attach.Info {
 		return nil
 	}
 	ver, commit := buildinfo.Resolve()
-	info := &attach.Info{Executable: exe, Version: ver, Commit: commit, Channel: channelName()}
+	info := &attach.Info{
+		Executable: exe,
+		Version:    ver,
+		Commit:     commit,
+		Channel:    channelName(),
+		Env:        nil,
+	}
 	// The new serve drops the old serve's KISUI_SHJ_DIR (it points at the old
 	// shj); the one this attach was given points at the shj of its own version.
 	if dir := os.Getenv(server.EnvShjDir); dir != "" {

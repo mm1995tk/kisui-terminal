@@ -27,18 +27,36 @@ const paneTailMax = 200
 func (s *Server) paneConn(c net.Conn, line []byte) {
 	var rq ctl.PaneRequest
 	if err := json.Unmarshal(line, &rq); err != nil {
-		replyPane(c, ctl.PaneReply{Error: err.Error()})
+		replyPane(c, ctl.PaneReply{
+			Error: err.Error(),
+			OK:    false,
+			ID:    "",
+			Alive: false,
+			Lines: nil,
+		})
 		return
 	}
 	s.opMu.RLock() // 引き継ぎ（handover.go）の間は待つ
 	defer s.opMu.RUnlock()
 	if s.isHandedOver() {
-		replyPane(c, ctl.PaneReply{Error: errHandedOver.Error()})
+		replyPane(c, ctl.PaneReply{
+			Error: errHandedOver.Error(),
+			OK:    false,
+			ID:    "",
+			Alive: false,
+			Lines: nil,
+		})
 		return
 	}
 	r, err := s.ws.pane(rq)
 	if err != nil {
-		r = ctl.PaneReply{Error: err.Error()}
+		r = ctl.PaneReply{
+			Error: err.Error(),
+			OK:    false,
+			ID:    "",
+			Alive: false,
+			Lines: nil,
+		}
 	}
 	replyPane(c, r)
 }
@@ -87,26 +105,68 @@ func (w *wsManager) pane(rq ctl.PaneRequest) (ctl.PaneReply, error) {
 	switch rq.Op {
 	case "split":
 		id, err := w.splitPane(claim, wsID, rq)
-		return ctl.PaneReply{ID: id}, err
+		return ctl.PaneReply{
+			ID:    id,
+			OK:    false,
+			Error: "",
+			Alive: false,
+			Lines: nil,
+		}, err
 	case "open":
 		if rq.Kind == "browser" { // 欄は作らず、GUI の手元のブラウザ（内蔵ブラウザのタブか外部ブラウザ）で開かせる
 			id, err := w.openURL(wsID, rq.URL)
-			return ctl.PaneReply{ID: id}, err
+			return ctl.PaneReply{
+				ID:    id,
+				OK:    false,
+				Error: "",
+				Alive: false,
+				Lines: nil,
+			}, err
 		}
 		id, err := w.openExtra(claim, wsID, rq)
-		return ctl.PaneReply{ID: id}, err
+		return ctl.PaneReply{
+			ID:    id,
+			OK:    false,
+			Error: "",
+			Alive: false,
+			Lines: nil,
+		}, err
 	case "hide": // その shj のペインだけを出させる（termId。GUI はそのペインにキーを向けて、ほかを隠す）
 		w.notifyFacing(claim, "pane.hide", map[string]any{"workspaceId": wsID, "termId": claim.Pane})
-		return ctl.PaneReply{}, nil
+		return ctl.PaneReply{
+			OK:    false,
+			Error: "",
+			ID:    "",
+			Alive: false,
+			Lines: nil,
+		}, nil
 	case "explorer": // ファイルエクスプローラにキーを向けさせる。GUI の状態なので、通知するだけ
 		w.notifyFacing(claim, "explorer.focus", map[string]any{"workspaceId": wsID})
-		return ctl.PaneReply{}, nil
+		return ctl.PaneReply{
+			OK:    false,
+			Error: "",
+			ID:    "",
+			Alive: false,
+			Lines: nil,
+		}, nil
 	case "changes": // サイドバーの CHANGES にキーを向けさせる。explorer と同じく通知するだけ
 		w.notifyFacing(claim, "changes.focus", map[string]any{"workspaceId": wsID})
-		return ctl.PaneReply{}, nil
+		return ctl.PaneReply{
+			OK:    false,
+			Error: "",
+			ID:    "",
+			Alive: false,
+			Lines: nil,
+		}, nil
 	case "copied": // shj の中でマウスで選んだ文をコピーした。GUI の「コピーしました」を出させる（#703）
 		w.notifyFacing(claim, "toast.copied", map[string]any{"workspaceId": wsID})
-		return ctl.PaneReply{}, nil
+		return ctl.PaneReply{
+			OK:    false,
+			Error: "",
+			ID:    "",
+			Alive: false,
+			Lines: nil,
+		}, nil
 	case "show", "send", "tail", "alive", "close":
 	default:
 		return ctl.PaneReply{}, fmt.Errorf("unknown op: %q", rq.Op)
@@ -115,25 +175,55 @@ func (w *wsManager) pane(rq ctl.PaneRequest) (ctl.PaneReply, error) {
 		switch rq.Op {
 		case "show":
 			w.notifyFacing(claim, "pane.show", map[string]any{"workspaceId": wsID, "extraId": rq.ID})
-			return ctl.PaneReply{}, nil
+			return ctl.PaneReply{
+				OK:    false,
+				Error: "",
+				ID:    "",
+				Alive: false,
+				Lines: nil,
+			}, nil
 		case "close":
 			w.closeExtra(wsID, rq.ID)
-			return ctl.PaneReply{}, nil
+			return ctl.PaneReply{
+				OK:    false,
+				Error: "",
+				ID:    "",
+				Alive: false,
+				Lines: nil,
+			}, nil
 		}
 	}
 	if !w.ownPane(claim, rq.ID) {
 		if rq.Op == "alive" { // 閉じたあとに聞かれても、いないだけ
-			return ctl.PaneReply{}, nil
+			return ctl.PaneReply{
+				OK:    false,
+				Error: "",
+				ID:    "",
+				Alive: false,
+				Lines: nil,
+			}, nil
 		}
 		return ctl.PaneReply{}, fmt.Errorf("not a pane of this shj: %s", rq.ID)
 	}
 	if rq.Op == "close" {
 		w.closePane(claim, rq.ID)
-		return ctl.PaneReply{}, nil
+		return ctl.PaneReply{
+			OK:    false,
+			Error: "",
+			ID:    "",
+			Alive: false,
+			Lines: nil,
+		}, nil
 	}
 	pt, err := w.srv.terms.get(rq.ID)
 	if rq.Op == "alive" {
-		return ctl.PaneReply{Alive: err == nil && pt.isAlive()}, nil
+		return ctl.PaneReply{
+			Alive: err == nil && pt.isAlive(),
+			OK:    false,
+			Error: "",
+			ID:    "",
+			Lines: nil,
+		}, nil
 	}
 	if err != nil {
 		return ctl.PaneReply{}, err
@@ -151,9 +241,21 @@ func (w *wsManager) pane(rq ctl.PaneRequest) (ctl.PaneReply, error) {
 			return ctl.PaneReply{}, fmt.Errorf("terminal has exited: %s", rq.ID)
 		}
 	case "tail":
-		return ctl.PaneReply{Lines: pt.tailLines(min(max(rq.N, 1), paneTailMax))}, nil
+		return ctl.PaneReply{
+			Lines: pt.tailLines(min(max(rq.N, 1), paneTailMax)),
+			OK:    false,
+			Error: "",
+			ID:    "",
+			Alive: false,
+		}, nil
 	}
-	return ctl.PaneReply{}, nil
+	return ctl.PaneReply{
+		OK:    false,
+		Error: "",
+		ID:    "",
+		Alive: false,
+		Lines: nil,
+	}, nil
 }
 
 // splitPane は claim の shj の欄を 1 つ足して GUI に出させる。フォルダは cwd（無いか、フォルダでなければ、その shj が
@@ -177,7 +279,18 @@ func (w *wsManager) splitPane(claim *paneShj, wsID string, rq ctl.PaneRequest) (
 		return "", err
 	}
 	// shj が足すペインは、その shj が動いているペインが作ったペインとして数える（panereach.go）
-	t, err := w.srv.terms.start(termStart{cols: 80, rows: 24, dir: dir, env: env, wsID: wsID, ancestors: w.srv.paneAncestors(wsID, claim.Pane)})
+	t, err := w.srv.terms.start(termStart{
+		cols:       80,
+		rows:       24,
+		dir:        dir,
+		env:        env,
+		wsID:       wsID,
+		ancestors:  w.srv.paneAncestors(wsID, claim.Pane),
+		shell:      "",
+		argv:       nil,
+		keepOnExit: false,
+		name:       "",
+	})
 	if err != nil {
 		return "", err
 	}

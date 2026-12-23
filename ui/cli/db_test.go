@@ -21,24 +21,109 @@ func TestParseDB(t *testing.T) {
 		want    dbArgs
 		ok      bool
 	}{
-		{nil, all, dbArgs{}, true},
-		{[]string{"shop", "SELECT 1"}, all, dbArgs{rest: []string{"shop", "SELECT 1"}}, true},
-		{[]string{"--variant", "prod", "--json", "shop", "SELECT 1"}, all, dbArgs{variant: "prod", asJSON: true, rest: []string{"shop", "SELECT 1"}}, true},
-		{[]string{"shop", "--variant=prod", "--max-rows=5", "-"}, all, dbArgs{variant: "prod", maxRows: 5, rest: []string{"shop", "-"}}, true},
-		{[]string{"shop", "--max-rows", "10000", "x"}, all, dbArgs{maxRows: 10000, rest: []string{"shop", "x"}}, true},
+		{nil, all, dbArgs{
+			variant: "",
+			asJSON:  false,
+			maxRows: 0,
+			rest:    nil,
+		}, true},
+		{[]string{"shop", "SELECT 1"}, all, dbArgs{
+			rest:    []string{"shop", "SELECT 1"},
+			variant: "",
+			asJSON:  false,
+			maxRows: 0,
+		}, true},
+		{[]string{"--variant", "prod", "--json", "shop", "SELECT 1"}, all, dbArgs{
+			variant: "prod",
+			asJSON:  true,
+			rest:    []string{"shop", "SELECT 1"},
+			maxRows: 0,
+		}, true},
+		{[]string{"shop", "--variant=prod", "--max-rows=5", "-"}, all, dbArgs{
+			variant: "prod",
+			maxRows: 5,
+			rest:    []string{"shop", "-"},
+			asJSON:  false,
+		}, true},
+		{[]string{"shop", "--max-rows", "10000", "x"}, all, dbArgs{
+			maxRows: 10000,
+			rest:    []string{"shop", "x"},
+			variant: "",
+			asJSON:  false,
+		}, true},
 		// after "--", a word that starts with "-" is not a flag (an SQL comment)
-		{[]string{"shop", "--", "-- a comment\nSELECT 1", "--json"}, all, dbArgs{rest: []string{"shop", "-- a comment\nSELECT 1", "--json"}}, true},
-		{[]string{"--json"}, []string{"--json"}, dbArgs{asJSON: true}, true},
-		{[]string{"--variant", "prod"}, []string{"--json"}, dbArgs{}, false},
-		{[]string{"--json", "--json"}, all, dbArgs{}, false},
-		{[]string{"--json=1"}, all, dbArgs{}, false},
-		{[]string{"--variant"}, all, dbArgs{}, false},
-		{[]string{"--variant", " "}, all, dbArgs{}, false},
-		{[]string{"--max-rows", "0"}, all, dbArgs{}, false},
-		{[]string{"--max-rows", "10001"}, all, dbArgs{}, false},
-		{[]string{"--max-rows", "x"}, all, dbArgs{}, false},
-		{[]string{"--machine", "dev"}, all, dbArgs{}, false},
-		{[]string{"-x"}, all, dbArgs{}, false},
+		{[]string{"shop", "--", "-- a comment\nSELECT 1", "--json"}, all, dbArgs{
+			rest:    []string{"shop", "-- a comment\nSELECT 1", "--json"},
+			variant: "",
+			asJSON:  false,
+			maxRows: 0,
+		}, true},
+		{[]string{"--json"}, []string{"--json"}, dbArgs{
+			asJSON:  true,
+			variant: "",
+			maxRows: 0,
+			rest:    nil,
+		}, true},
+		{[]string{"--variant", "prod"}, []string{"--json"}, dbArgs{
+			variant: "",
+			asJSON:  false,
+			maxRows: 0,
+			rest:    nil,
+		}, false},
+		{[]string{"--json", "--json"}, all, dbArgs{
+			variant: "",
+			asJSON:  false,
+			maxRows: 0,
+			rest:    nil,
+		}, false},
+		{[]string{"--json=1"}, all, dbArgs{
+			variant: "",
+			asJSON:  false,
+			maxRows: 0,
+			rest:    nil,
+		}, false},
+		{[]string{"--variant"}, all, dbArgs{
+			variant: "",
+			asJSON:  false,
+			maxRows: 0,
+			rest:    nil,
+		}, false},
+		{[]string{"--variant", " "}, all, dbArgs{
+			variant: "",
+			asJSON:  false,
+			maxRows: 0,
+			rest:    nil,
+		}, false},
+		{[]string{"--max-rows", "0"}, all, dbArgs{
+			variant: "",
+			asJSON:  false,
+			maxRows: 0,
+			rest:    nil,
+		}, false},
+		{[]string{"--max-rows", "10001"}, all, dbArgs{
+			variant: "",
+			asJSON:  false,
+			maxRows: 0,
+			rest:    nil,
+		}, false},
+		{[]string{"--max-rows", "x"}, all, dbArgs{
+			variant: "",
+			asJSON:  false,
+			maxRows: 0,
+			rest:    nil,
+		}, false},
+		{[]string{"--machine", "dev"}, all, dbArgs{
+			variant: "",
+			asJSON:  false,
+			maxRows: 0,
+			rest:    nil,
+		}, false},
+		{[]string{"-x"}, all, dbArgs{
+			variant: "",
+			asJSON:  false,
+			maxRows: 0,
+			rest:    nil,
+		}, false},
 	} {
 		got, ok := parseDB(tc.args, tc.allowed...)
 		if ok != tc.ok || (ok && !reflect.DeepEqual(got, tc.want)) {
@@ -106,7 +191,7 @@ func TestWriteDBConnections(t *testing.T) {
 	}
 	out.Reset()
 	errs.Reset()
-	if err := writeDBConnections(&out, &errs, dbConnections{}); err != nil || out.Len() != 0 || errs.String() != i18n.T("db.connections.none")+"\n" {
+	if err := writeDBConnections(&out, &errs, dbConnections{Connections: nil, Problems: nil}); err != nil || out.Len() != 0 || errs.String() != i18n.T("db.connections.none")+"\n" {
 		t.Errorf("no connections: %q %q %v", out.String(), errs.String(), err)
 	}
 }
@@ -117,12 +202,12 @@ func TestWriteDBSchema(t *testing.T) {
 		{Name: "audit", Tables: []db.CatalogTable{
 			{Name: "users", Kind: db.TableKindView, Columns: []db.CatalogColumn{{Name: "id", Type: "integer"}}},
 		}},
-		{Name: "empty"},
+		{Name: "empty", Tables: nil},
 		{Name: "public", Tables: []db.CatalogTable{
 			{Name: "orders", Kind: db.TableKindTable, Columns: []db.CatalogColumn{{Name: "id", Type: "bigint"}}},
 			{Name: "users", Kind: db.TableKindTable, Columns: []db.CatalogColumn{{Name: "id", Type: "integer"}, {Name: "name", Type: "character varying(20)"}}},
 		}},
-	}}
+	}, DefaultSchema: nil, Truncated: false}
 	var out bytes.Buffer
 	if err := writeDBTables(&out, cat); err != nil {
 		t.Fatal(err)
@@ -163,9 +248,14 @@ func TestWriteDBResult(t *testing.T) {
 	s := func(v string) *string { return &v }
 	var out, notes bytes.Buffer
 	res := db.Result{
-		Columns:   []db.Column{{Name: "id"}, {Name: "名前"}, {Name: "note"}},
+		Columns:   []db.Column{{Name: "id", Type: "", Kind: ""}, {Name: "名前", Type: "", Kind: ""}, {Name: "note", Type: "", Kind: ""}},
 		Rows:      [][]*string{{s("1"), s("あい"), nil}, {s("20"), s(""), s("a\tb\nc\\d\x01")}},
 		Truncated: true, TruncatedCells: true,
+		RowCount:     0,
+		Wrappable:    false,
+		Offset:       0,
+		RowsAffected: nil,
+		ElapsedMs:    0,
 	}
 	if err := writeDBResult(&out, &notes, res); err != nil {
 		t.Fatal(err)
@@ -184,17 +274,47 @@ func TestWriteDBResult(t *testing.T) {
 	out.Reset()
 	notes.Reset()
 	n := int64(3)
-	if err := writeDBResult(&out, &notes, db.Result{RowsAffected: &n}); err != nil || out.String() != "3 rows changed\n" || notes.Len() != 0 {
+	if err := writeDBResult(&out, &notes, db.Result{
+		RowsAffected:   &n,
+		Columns:        nil,
+		Rows:           nil,
+		RowCount:       0,
+		Truncated:      false,
+		Wrappable:      false,
+		Offset:         0,
+		TruncatedCells: false,
+		ElapsedMs:      0,
+	}); err != nil || out.String() != "3 rows changed\n" || notes.Len() != 0 {
 		t.Errorf("no rows: %q %q %v", out.String(), notes.String(), err)
 	}
 	out.Reset()
-	if err := writeDBResult(&out, &notes, db.Result{}); err != nil || out.String() != "done\n" {
+	if err := writeDBResult(&out, &notes, db.Result{
+		Columns:        nil,
+		Rows:           nil,
+		RowCount:       0,
+		Truncated:      false,
+		Wrappable:      false,
+		Offset:         0,
+		TruncatedCells: false,
+		RowsAffected:   nil,
+		ElapsedMs:      0,
+	}); err != nil || out.String() != "done\n" {
 		t.Errorf("no rows and no count: %q %v", out.String(), err)
 	}
 	// rows, none cut
 	out.Reset()
 	notes.Reset()
-	if err := writeDBResult(&out, &notes, db.Result{Columns: []db.Column{{Name: "a"}}}); err != nil || out.String() != "a\n" || notes.String() != "(0 rows)\n" {
+	if err := writeDBResult(&out, &notes, db.Result{
+		Columns:        []db.Column{{Name: "a", Type: "", Kind: ""}},
+		Rows:           nil,
+		RowCount:       0,
+		Truncated:      false,
+		Wrappable:      false,
+		Offset:         0,
+		TruncatedCells: false,
+		RowsAffected:   nil,
+		ElapsedMs:      0,
+	}); err != nil || out.String() != "a\n" || notes.String() != "(0 rows)\n" {
 		t.Errorf("an empty table: %q %q %v", out.String(), notes.String(), err)
 	}
 }

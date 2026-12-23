@@ -113,7 +113,51 @@ func FindDB(list []DBConnection, name, variant string) (DBConnection, bool) {
 			return c, true
 		}
 	}
-	return DBConnection{}, false
+	return DBConnection{
+		Name:     "",
+		Variant:  "",
+		Kind:     "",
+		Host:     "",
+		Port:     0,
+		User:     "",
+		Database: "",
+		ReadOnly: false,
+		TLS:      "",
+		TLSCA:    "",
+		Human: DBPermission{
+			Name:       "",
+			Run:        "",
+			Propose:    false,
+			AgentUser:  "",
+			ElevateTo:  "",
+			ElevateMax: 0,
+		},
+		Agent: DBPermission{
+			Name:       "",
+			Run:        "",
+			Propose:    false,
+			AgentUser:  "",
+			ElevateTo:  "",
+			ElevateMax: 0,
+		},
+		HumanElevate: DBPermission{
+			Name:       "",
+			Run:        "",
+			Propose:    false,
+			AgentUser:  "",
+			ElevateTo:  "",
+			ElevateMax: 0,
+		},
+		AgentElevate: DBPermission{
+			Name:       "",
+			Run:        "",
+			Propose:    false,
+			AgentUser:  "",
+			ElevateTo:  "",
+			ElevateMax: 0,
+		},
+		Local: false,
+	}, false
 }
 
 // dbNameMax is the longest name of a connection, in characters.
@@ -177,7 +221,13 @@ func LoadDB(suffix string) (conns []DBConnection, probs []Problem) {
 			if l, ok := tables(v); ok {
 				lists = append(lists, fileList{path, name == localFile, l})
 			} else {
-				probs = append(probs, Problem{File: path, Key: "db.connections", Code: "config.err.tables"})
+				probs = append(probs, Problem{
+					File: path,
+					Key:  "db.connections",
+					Code: "config.err.tables",
+					Line: 0,
+					Args: nil,
+				})
 			}
 		}
 	}
@@ -257,7 +307,13 @@ func dbTable(raw map[string]any, path string) (map[string]any, []Problem) {
 	}
 	t, ok := v.(map[string]any)
 	if !ok {
-		return nil, []Problem{{File: path, Key: "db", Code: "config.err.table"}}
+		return nil, []Problem{{
+			File: path,
+			Key:  "db",
+			Code: "config.err.table",
+			Line: 0,
+			Args: nil,
+		}}
 	}
 	return t, nil
 }
@@ -274,11 +330,23 @@ func dbConnections(list []map[string]any, path string, local bool, perms dbPermi
 		cs, ps := dbConnection(e, perms)
 		name := cs[0].Name
 		if len(ps) == 0 && seen[name] {
-			ps = append(ps, Problem{Key: "name", Code: "config.err.dupname", Args: []any{name}})
+			ps = append(ps, Problem{
+				Key:  "name",
+				Code: "config.err.dupname",
+				Args: []any{name},
+				File: "",
+				Line: 0,
+			})
 		}
-		entry := dbListEntry{name: name}
+		entry := dbListEntry{name: name, conns: nil, probs: nil}
 		for _, p := range ps {
-			entry.probs = append(entry.probs, Problem{File: path, Key: key + "." + p.Key, Code: p.Code, Args: p.Args})
+			entry.probs = append(entry.probs, Problem{
+				File: path,
+				Key:  key + "." + p.Key,
+				Code: p.Code,
+				Args: p.Args,
+				Line: 0,
+			})
 		}
 		if len(ps) == 0 {
 			seen[name] = true
@@ -346,7 +414,13 @@ type dbEntry struct {
 }
 
 func (d *dbEntry) bad(key, code string, args ...any) {
-	d.probs = append(d.probs, Problem{Key: key, Code: code, Args: args})
+	d.probs = append(d.probs, Problem{
+		Key:  key,
+		Code: code,
+		Args: args,
+		File: "",
+		Line: 0,
+	})
 }
 
 // str reads a string key. ok is false when it is missing or wrong.
@@ -549,9 +623,53 @@ func (w dbWhere) fill(c *DBConnection) (ok bool) {
 // the entry gives no connection: half of the environments of a database
 // would look like the whole.
 func dbConnection(e map[string]any, perms dbPermissions) (conns []DBConnection, probs []Problem) {
-	d := &dbEntry{e: e}
+	d := &dbEntry{e: e, probs: nil}
 	d.unknown(dbKeys, "config.err.unknown")
-	base := DBConnection{Name: d.name()}
+	base := DBConnection{
+		Name:     d.name(),
+		Variant:  "",
+		Kind:     "",
+		Host:     "",
+		Port:     0,
+		User:     "",
+		Database: "",
+		ReadOnly: false,
+		TLS:      "",
+		TLSCA:    "",
+		Human: DBPermission{
+			Name:       "",
+			Run:        "",
+			Propose:    false,
+			AgentUser:  "",
+			ElevateTo:  "",
+			ElevateMax: 0,
+		},
+		Agent: DBPermission{
+			Name:       "",
+			Run:        "",
+			Propose:    false,
+			AgentUser:  "",
+			ElevateTo:  "",
+			ElevateMax: 0,
+		},
+		HumanElevate: DBPermission{
+			Name:       "",
+			Run:        "",
+			Propose:    false,
+			AgentUser:  "",
+			ElevateTo:  "",
+			ElevateMax: 0,
+		},
+		AgentElevate: DBPermission{
+			Name:       "",
+			Run:        "",
+			Propose:    false,
+			AgentUser:  "",
+			ElevateTo:  "",
+			ElevateMax: 0,
+		},
+		Local: false,
+	}
 	if s, ok := d.str("kind", true); ok {
 		if s != DBPostgres && s != DBMySQL {
 			d.bad("kind", "config.err.oneof", DBPostgres+", "+DBMySQL)
@@ -577,7 +695,7 @@ func dbConnection(e map[string]any, perms dbPermissions) (conns []DBConnection, 
 	}
 	seen := map[string]bool{}
 	for i, ve := range variants {
-		vd := &dbEntry{e: ve}
+		vd := &dbEntry{e: ve, probs: nil}
 		vd.unknown(dbVariantKeys, "config.err.unknownvariant")
 		c := base
 		c.Variant = vd.name()

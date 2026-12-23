@@ -51,7 +51,13 @@ const (
 )
 
 func Default() *Settings {
-	return &Settings{IdleStopDays: 7, UILanguage: i18n.Default, PaneReach: PaneReachOwn}
+	return &Settings{
+		IdleStopDays: 7,
+		UILanguage:   i18n.Default,
+		PaneReach:    PaneReachOwn,
+		StartDir:     "",
+		Shell:        "",
+	}
 }
 
 // Problem is one mistake in a file.
@@ -158,7 +164,13 @@ func Load(suffix string) (*Settings, error) {
 func (s *Settings) merge(raw map[string]any, path string) []Problem {
 	var probs []Problem
 	bad := func(key, code string, args ...any) {
-		probs = append(probs, Problem{File: path, Key: key, Code: code, Args: args})
+		probs = append(probs, Problem{
+			File: path,
+			Key:  key,
+			Code: code,
+			Args: args,
+			Line: 0,
+		})
 	}
 	if v, ok := raw["ui-language"]; ok {
 		if lang, ok := v.(string); !ok {
@@ -283,10 +295,22 @@ func readTOML(path string) (raw map[string]any, probs []Problem, found bool) {
 		if errors.Is(err, fs.ErrNotExist) {
 			return nil, nil, false
 		}
-		return nil, []Problem{{File: path, Code: "config.err.read", Args: []any{err.Error()}}}, false
+		return nil, []Problem{{
+			File: path,
+			Code: "config.err.read",
+			Args: []any{err.Error()},
+			Line: 0,
+			Key:  "",
+		}}, false
 	}
 	if _, err := toml.Decode(string(data), &raw); err != nil {
-		p := Problem{File: path, Code: "config.err.syntax", Args: []any{err.Error()}}
+		p := Problem{
+			File: path,
+			Code: "config.err.syntax",
+			Args: []any{err.Error()},
+			Line: 0,
+			Key:  "",
+		}
 		if pe, ok := errors.AsType[toml.ParseError](err); ok {
 			p.Line = pe.Position.Line
 			if pe.Message != "" {

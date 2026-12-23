@@ -199,7 +199,7 @@ func Open(ctx context.Context, c config.DBLogin, password string) (Session, erro
 	case config.DBMySQL:
 		return openMySQL(ctx, c, password)
 	}
-	return nil, &Error{Kind: KindConnect, Message: fmt.Sprintf("unknown kind of database: %q", c.Kind)}
+	return nil, &Error{Kind: KindConnect, Message: fmt.Sprintf("unknown kind of database: %q", c.Kind), SQLState: ""}
 }
 
 // prepare gives the statement Query sends for sql: sql itself, or sql
@@ -239,7 +239,23 @@ type collector struct {
 // newCollector makes the collector of one statement. stop is nil for a
 // session that is not read-only.
 func newCollector(o QueryOptions, cols []Column, stop func()) *collector {
-	return &collector{max: o.maxRows(), res: &Result{Columns: cols, Rows: [][]*string{}}, stop: stop}
+	return &collector{
+		max: o.maxRows(),
+		res: &Result{
+			Columns:        cols,
+			Rows:           [][]*string{},
+			RowCount:       0,
+			Truncated:      false,
+			Wrappable:      false,
+			Offset:         0,
+			TruncatedCells: false,
+			RowsAffected:   nil,
+			ElapsedMs:      0,
+		},
+		stop:    stop,
+		bytes:   0,
+		stopped: false,
+	}
 }
 
 // wants is true when the next row is to be given to add. When the result is
@@ -287,7 +303,7 @@ func stopFor(readOnly bool, st *stopper) func() {
 // errCancelled is the error of a statement that was stopped because its
 // context ended.
 func errCancelled() *Error {
-	return &Error{Kind: KindCancelled, Message: "the statement was cancelled"}
+	return &Error{Kind: KindCancelled, Message: "the statement was cancelled", SQLState: ""}
 }
 
 // Cancelled gives err as cancelled when ctx has ended: whatever a login or

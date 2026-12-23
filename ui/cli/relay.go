@@ -18,7 +18,7 @@ func runRelay(args []string) int {
 		fmt.Fprintln(os.Stderr, i18n.T("relay.usage"))
 		return 2
 	}
-	if err := relay.Run(relay.Options{In: os.Stdin, Out: os.Stdout}); err != nil {
+	if err := relay.Run(relay.Options{In: os.Stdin, Out: os.Stdout, DialTimeout: 0}); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}

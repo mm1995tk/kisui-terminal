@@ -183,7 +183,51 @@ func startPostgres(s *server) {
 	if s.err = daemon(dir, logPath, "postgres", "-D", data, "-k", dir, "-c", "listen_addresses=", "-c", "fsync=off"); s.err != nil {
 		return
 	}
-	s.conn = config.DBConnection{Name: "pg", Kind: config.DBPostgres, Host: dir, Port: 5432, User: User}
+	s.conn = config.DBConnection{
+		Name:     "pg",
+		Kind:     config.DBPostgres,
+		Host:     dir,
+		Port:     5432,
+		User:     User,
+		Variant:  "",
+		Database: "",
+		ReadOnly: false,
+		TLS:      "",
+		TLSCA:    "",
+		Human: config.DBPermission{
+			Name:       "",
+			Run:        "",
+			Propose:    false,
+			AgentUser:  "",
+			ElevateTo:  "",
+			ElevateMax: 0,
+		},
+		Agent: config.DBPermission{
+			Name:       "",
+			Run:        "",
+			Propose:    false,
+			AgentUser:  "",
+			ElevateTo:  "",
+			ElevateMax: 0,
+		},
+		HumanElevate: config.DBPermission{
+			Name:       "",
+			Run:        "",
+			Propose:    false,
+			AgentUser:  "",
+			ElevateTo:  "",
+			ElevateMax: 0,
+		},
+		AgentElevate: config.DBPermission{
+			Name:       "",
+			Run:        "",
+			Propose:    false,
+			AgentUser:  "",
+			ElevateTo:  "",
+			ElevateMax: 0,
+		},
+		Local: false,
+	}
 	s.err = waitFor(logPath, func(ctx context.Context) error {
 		cfg, err := pgconn.ParseConfig(fmt.Sprintf("host=%s port=5432 user=%s dbname=postgres", dir, User))
 		if err != nil {
@@ -222,7 +266,51 @@ func startMySQL(s *server) {
 		"--innodb-flush-log-at-trx-commit=0", "--skip-log-bin"); s.err != nil {
 		return
 	}
-	s.conn = config.DBConnection{Name: "my", Kind: config.DBMySQL, Host: sock, Port: 3306, User: User, Database: "kisui"}
+	s.conn = config.DBConnection{
+		Name:     "my",
+		Kind:     config.DBMySQL,
+		Host:     sock,
+		Port:     3306,
+		User:     User,
+		Database: "kisui",
+		Variant:  "",
+		ReadOnly: false,
+		TLS:      "",
+		TLSCA:    "",
+		Human: config.DBPermission{
+			Name:       "",
+			Run:        "",
+			Propose:    false,
+			AgentUser:  "",
+			ElevateTo:  "",
+			ElevateMax: 0,
+		},
+		Agent: config.DBPermission{
+			Name:       "",
+			Run:        "",
+			Propose:    false,
+			AgentUser:  "",
+			ElevateTo:  "",
+			ElevateMax: 0,
+		},
+		HumanElevate: config.DBPermission{
+			Name:       "",
+			Run:        "",
+			Propose:    false,
+			AgentUser:  "",
+			ElevateTo:  "",
+			ElevateMax: 0,
+		},
+		AgentElevate: config.DBPermission{
+			Name:       "",
+			Run:        "",
+			Propose:    false,
+			AgentUser:  "",
+			ElevateTo:  "",
+			ElevateMax: 0,
+		},
+		Local: false,
+	}
 	s.err = waitFor(logPath, func(ctx context.Context) error {
 		cfg := mysql.NewConfig()
 		cfg.User, cfg.Net, cfg.Addr = "root", "unix", sock

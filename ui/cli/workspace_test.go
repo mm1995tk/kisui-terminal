@@ -11,7 +11,13 @@ import (
 func TestWriteWorkspaceList(t *testing.T) {
 	list := []workspaceInfo{
 		{ID: "gabcdefghij", Name: "作業用", Tabs: 3, Current: true, Self: true},
-		{ID: "gklmnopqrst", Name: "empty", Tabs: 0},
+		{
+			ID:      "gklmnopqrst",
+			Name:    "empty",
+			Tabs:    0,
+			Current: false,
+			Self:    false,
+		},
 	}
 	var b strings.Builder
 	if err := writeWorkspaceList(&b, list); err != nil {

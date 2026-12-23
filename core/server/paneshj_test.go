@@ -8,11 +8,13 @@ import (
 	"path/filepath"
 	"reflect"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/mm1995tk/kisui-terminal/core/ctl"
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
+	"github.com/mm1995tk/kisui-terminal/core/panecmd"
 )
 
 // fakeShj は shj の制御用ソケットのふり。dir の中の name で待ち受け、受けた頼みを返す。
@@ -34,7 +36,7 @@ func fakeShj(t *testing.T, dir, name string) (sock string, asked chan ctl.Reques
 			var r ctl.Request
 			json.NewDecoder(cn).Decode(&r)
 			asked <- r
-			json.NewEncoder(cn).Encode(ctl.Response{OK: true})
+			json.NewEncoder(cn).Encode(ctl.Response{OK: true, Error: "", Message: ""})
 			cn.Close()
 		}
 	}()
@@ -89,7 +91,13 @@ func TestShjOfEveryPaneFollowsFocus(t *testing.T) {
 	linkTo := func() string { to, _ := os.Readlink(link); return to }
 
 	// 分割したペインの shj が、先に名乗る。フォーカスは、まだ知らされていない（配置の最初のペイン = first）
-	rB, connB := announceShj(t, sock, ctl.PrimaryHello{TermID: second, Socket: sockB, PID: 22})
+	rB, connB := announceShj(t, sock, ctl.PrimaryHello{
+		TermID:   second,
+		Socket:   sockB,
+		PID:      22,
+		Protocol: 0,
+		Root:     "",
+	})
 	if !rB.OK {
 		t.Fatalf("a shj in a split pane must be able to announce: %+v", rB)
 	}
@@ -101,7 +109,13 @@ func TestShjOfEveryPaneFollowsFocus(t *testing.T) {
 	if to := linkTo(); to != sockB {
 		t.Fatalf("link with one shj: %q", to)
 	}
-	rA, connA := announceShj(t, sock, ctl.PrimaryHello{TermID: first, Socket: sockA, PID: 11})
+	rA, connA := announceShj(t, sock, ctl.PrimaryHello{
+		TermID:   first,
+		Socket:   sockA,
+		PID:      11,
+		Protocol: 0,
+		Root:     "",
+	})
 	if !rA.OK {
 		t.Fatalf("a second shj in another pane of the workspace must be able to announce: %+v", rA)
 	}
@@ -113,14 +127,42 @@ func TestShjOfEveryPaneFollowsFocus(t *testing.T) {
 		t.Fatalf("link follows the shj of the focused pane: %q", to)
 	}
 	// 同じペインの 2 つ目は断る
-	if r, _ := announceShj(t, sock, ctl.PrimaryHello{TermID: second, Socket: "/run/c.sock", PID: 33}); r.OK {
+	if r, _ := announceShj(t, sock, ctl.PrimaryHello{
+		TermID:   second,
+		Socket:   "/run/c.sock",
+		PID:      33,
+		Protocol: 0,
+		Root:     "",
+	}); r.OK {
 		t.Fatal("a second shj in the same pane must be refused")
 	}
 
 	fileA, fileB := filepath.Join(repo, "a.go"), filepath.Join(repo2, "b.go")
-	sendFile(t, connA, ctl.PrimaryFile{File: fileA})
-	gitB := &ctl.PrimaryGit{Status: map[string]string{fileB: " M"}}
-	sendFile(t, connB, ctl.PrimaryFile{File: fileB, Diff: &ctl.PrimaryDiff{Files: []ctl.DiffFile{{Path: fileB, Status: "modified"}}}, Git: gitB})
+	sendFile(t, connA, ctl.PrimaryFile{
+		File:       fileA,
+		Diff:       nil,
+		Restricted: false,
+		Git:        nil,
+	})
+	gitB := &ctl.PrimaryGit{Status: map[string]string{fileB: " M"}, Ignored: nil}
+	sendFile(t, connB, ctl.PrimaryFile{
+		File: fileB,
+		Diff: &ctl.PrimaryDiff{
+			Files: []ctl.DiffFile{{
+				Path:    fileB,
+				Status:  "modified",
+				Added:   0,
+				Deleted: 0,
+				Viewed:  false,
+				Marks:   0,
+			}},
+			Selected: "",
+			Base:     "",
+			Right:    "",
+		},
+		Git:        gitB,
+		Restricted: false,
+	})
 	waitFor(t, "file of the focused shj", func() bool { p := primaryShjOf(t, c, id); return p != nil && p.File == fileA })
 	waitFor(t, "state of the other shj", func() bool {
 		srv.ws.mu.Lock()
@@ -139,7 +181,90 @@ func TestShjOfEveryPaneFollowsFocus(t *testing.T) {
 	if err := json.Unmarshal(data, &st2); err != nil {
 		t.Fatal(err)
 	}
-	next := &Server{}
+	next := &Server{
+		opts: Options{
+			SocketPath:    "",
+			Shj:           Shj{Version: "", Commit: "", Channel: ""},
+			Logger:        nil,
+			IdleStop:      0,
+			IdleCheck:     0,
+			StartDir:      "",
+			Shell:         "",
+			ReadDefaults:  nil,
+			PaneReachAll:  nil,
+			StatePath:     "",
+			CwdInterval:   0,
+			TreeInterval:  0,
+			GitInterval:   0,
+			Now:           nil,
+			DBConnections: nil,
+			DBPasswords:   nil,
+			DBHistoryDir:  "",
+			ProxyCADir:    "",
+			ProxyRootCAs:  nil,
+		},
+		defaults: defaults{
+			mu:       sync.Mutex{},
+			read:     false,
+			startDir: "",
+			shell:    "",
+			warned:   "",
+		},
+		log:        nil,
+		ln:         nil,
+		serverID:   "",
+		startedAt:  time.Time{},
+		mu:         sync.Mutex{},
+		sessions:   nil,
+		closed:     false,
+		lastClient: time.Time{},
+		owner:      nil,
+		wg:         sync.WaitGroup{},
+		terms:      nil,
+		ws:         nil,
+		tree:       nil,
+		rev:        0,
+		stopping:   false,
+		primary:    nil,
+		updates: windowWaits[panecmd.UpdateResult]{
+			prefix: "",
+			mu:     sync.Mutex{},
+			next:   0,
+			wait:   nil,
+		},
+		opens: windowWaits[paneOpenResult]{
+			prefix: "",
+			mu:     sync.Mutex{},
+			next:   0,
+			wait:   nil,
+		},
+		relays: windowWaits[paneRelayResult]{
+			prefix: "",
+			mu:     sync.Mutex{},
+			next:   0,
+			wait:   nil,
+		},
+		proposes: windowWaits[dbProposeResult]{
+			prefix: "",
+			mu:     sync.Mutex{},
+			next:   0,
+			wait:   nil,
+		},
+		windowRuns: windowWaits[windowRunResult]{
+			prefix: "",
+			mu:     sync.Mutex{},
+			next:   0,
+			wait:   nil,
+		},
+		mics:       micTable{mu: sync.Mutex{}, next: 0, m: nil},
+		db:         nil,
+		proxy:      nil,
+		opMu:       sync.RWMutex{},
+		ho:         nil,
+		handedOver: false,
+		adopted:    nil,
+		leaveOnce:  sync.Once{},
+	}
 	next.ws = newWSManager(next)
 	next.adoptWorkspaces(&st2)
 	if x := next.ws.reg[id].shjIn(second); x == nil || !reflect.DeepEqual(x.Git, gitB) {
@@ -203,7 +328,12 @@ func TestShjOfEveryPaneFollowsFocus(t *testing.T) {
 
 	// フォーカスしていないペインの shj の変化は、知らせない（サイドバーに出ているものではない）
 	before := len(nt.all("workspace.changed"))
-	sendFile(t, connA, ctl.PrimaryFile{File: ""})
+	sendFile(t, connA, ctl.PrimaryFile{
+		File:       "",
+		Diff:       nil,
+		Restricted: false,
+		Git:        nil,
+	})
 	waitFor(t, "state of the shj without the focus", func() bool {
 		srv.ws.mu.Lock()
 		defer srv.ws.mu.Unlock()
@@ -228,7 +358,20 @@ func TestShjOfEveryPaneFollowsFocus(t *testing.T) {
 	srv.ws.reg[id].shjIn(second).askedAt = time.Time{}
 	srv.ws.mu.Unlock()
 	explorers := len(nt.all("explorer.focus"))
-	if r := paneDo(t, sock, ctl.PaneRequest{Op: "explorer", TermID: second, PID: 22}); !r.OK {
+	if r := paneDo(t, sock, ctl.PaneRequest{
+		Op:     "explorer",
+		TermID: second,
+		PID:    22,
+		ID:     "",
+		Cwd:    "",
+		Kind:   "",
+		Path:   "",
+		URL:    "",
+		Env:    nil,
+		Text:   "",
+		Enter:  false,
+		N:      0,
+	}); !r.OK {
 		t.Fatalf("explorer: %+v", r)
 	}
 	if n := len(nt.all("explorer.focus")); n != explorers {
@@ -241,12 +384,38 @@ func TestShjOfEveryPaneFollowsFocus(t *testing.T) {
 	if got := <-askedB; got.Cmd != "open" || got.Path != fileB {
 		t.Errorf("asked: %+v", got)
 	}
-	if r := paneDo(t, sock, ctl.PaneRequest{Op: "explorer", TermID: second, PID: 22}); !r.OK {
+	if r := paneDo(t, sock, ctl.PaneRequest{
+		Op:     "explorer",
+		TermID: second,
+		PID:    22,
+		ID:     "",
+		Cwd:    "",
+		Kind:   "",
+		Path:   "",
+		URL:    "",
+		Env:    nil,
+		Text:   "",
+		Enter:  false,
+		N:      0,
+	}); !r.OK {
 		t.Fatalf("explorer: %+v", r)
 	}
 	waitFor(t, "a request of the shj right after the sidebar asked it", func() bool { return len(nt.all("explorer.focus")) == explorers+1 })
 	// フォーカスしていないペインの、サイドバーの shj でもない shj は、通さない
-	if r := paneDo(t, sock, ctl.PaneRequest{Op: "explorer", TermID: first, PID: 11}); !r.OK {
+	if r := paneDo(t, sock, ctl.PaneRequest{
+		Op:     "explorer",
+		TermID: first,
+		PID:    11,
+		ID:     "",
+		Cwd:    "",
+		Kind:   "",
+		Path:   "",
+		URL:    "",
+		Env:    nil,
+		Text:   "",
+		Enter:  false,
+		N:      0,
+	}); !r.OK {
 		t.Fatalf("explorer: %+v", r)
 	}
 	if n := len(nt.all("explorer.focus")); n != explorers+1 {
@@ -278,19 +447,57 @@ func TestPanesOpenedByShjOfSplitPane(t *testing.T) {
 	c, nt := termClient(t, sock)
 	id, first := createWS(t, c)
 	second := createTerm(t, c, map[string]any{"workspaceId": id})
-	_, connA := announceShj(t, sock, ctl.PrimaryHello{TermID: first, Socket: "/run/a.sock", PID: 11})
+	_, connA := announceShj(t, sock, ctl.PrimaryHello{
+		TermID:   first,
+		Socket:   "/run/a.sock",
+		PID:      11,
+		Protocol: 0,
+		Root:     "",
+	})
 	defer connA.Close()
-	rB, connB := announceShj(t, sock, ctl.PrimaryHello{TermID: second, Socket: "/run/b.sock", PID: 22})
+	rB, connB := announceShj(t, sock, ctl.PrimaryHello{
+		TermID:   second,
+		Socket:   "/run/b.sock",
+		PID:      22,
+		Protocol: 0,
+		Root:     "",
+	})
 	if !rB.OK {
 		t.Fatalf("reply: %+v", rB)
 	}
 	focusPane(t, c, id, second)
 
 	// ほかのペインの shj の名前では頼めない
-	if r := paneDo(t, sock, ctl.PaneRequest{Op: "split", TermID: second, PID: 11}); r.OK {
+	if r := paneDo(t, sock, ctl.PaneRequest{
+		Op:     "split",
+		TermID: second,
+		PID:    11,
+		ID:     "",
+		Cwd:    "",
+		Kind:   "",
+		Path:   "",
+		URL:    "",
+		Env:    nil,
+		Text:   "",
+		Enter:  false,
+		N:      0,
+	}); r.OK {
 		t.Fatal("the pid of the shj of another pane must be refused")
 	}
-	r := paneDo(t, sock, ctl.PaneRequest{Op: "split", TermID: second, PID: 22})
+	r := paneDo(t, sock, ctl.PaneRequest{
+		Op:     "split",
+		TermID: second,
+		PID:    22,
+		ID:     "",
+		Cwd:    "",
+		Kind:   "",
+		Path:   "",
+		URL:    "",
+		Env:    nil,
+		Text:   "",
+		Enter:  false,
+		N:      0,
+	})
 	if !r.OK || r.ID == "" {
 		t.Fatalf("split: %+v", r)
 	}
@@ -299,11 +506,24 @@ func TestPanesOpenedByShjOfSplitPane(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(pt.ancestors) != 1 || pt.ancestors[0] != (paneOrigin{Pane: second}) {
+	if len(pt.ancestors) != 1 || pt.ancestors[0] != (paneOrigin{Pane: second, Server: ""}) {
 		t.Errorf("the pane counts as opened by the pane of its shj: %+v", pt.ancestors)
 	}
 	// ほかの shj からは、そのペインに届かない
-	if r := paneDo(t, sock, ctl.PaneRequest{Op: "send", TermID: first, PID: 11, ID: pane, Text: "x"}); r.OK {
+	if r := paneDo(t, sock, ctl.PaneRequest{
+		Op:     "send",
+		TermID: first,
+		PID:    11,
+		ID:     pane,
+		Text:   "x",
+		Cwd:    "",
+		Kind:   "",
+		Path:   "",
+		URL:    "",
+		Env:    nil,
+		Enter:  false,
+		N:      0,
+	}); r.OK {
 		t.Fatal("a pane of another shj must not be reached")
 	}
 
@@ -315,7 +535,20 @@ func TestPanesOpenedByShjOfSplitPane(t *testing.T) {
 	// shj が開かせた、ターミナルでないペインも同じ：ほかのペインから移っても、開いた shj が相手になる
 	png := filepath.Join(t.TempDir(), "a.png")
 	write(t, png, "\x89PNG\r\n\x1a\n")
-	rx := paneDo(t, sock, ctl.PaneRequest{Op: "open", Kind: "image", Path: png, TermID: second, PID: 22})
+	rx := paneDo(t, sock, ctl.PaneRequest{
+		Op:     "open",
+		Kind:   "image",
+		Path:   png,
+		TermID: second,
+		PID:    22,
+		ID:     "",
+		Cwd:    "",
+		URL:    "",
+		Env:    nil,
+		Text:   "",
+		Enter:  false,
+		N:      0,
+	})
 	if !rx.OK || rx.ID == "" {
 		t.Fatalf("open: %+v", rx)
 	}
@@ -331,20 +564,72 @@ func TestPanesOpenedByShjOfSplitPane(t *testing.T) {
 	count := func(method string) int { return len(nt.all(method)) }
 	// フォーカスしているペインの shj ではない shj の頼みは、キーを奪わない（ペインは作るが、出す・隠す知らせは送らない）
 	e, ch, sh, hi := count("explorer.focus"), count("changes.focus"), count("pane.show"), count("pane.hide")
-	quiet := paneDo(t, sock, ctl.PaneRequest{Op: "split", TermID: first, PID: 11})
+	quiet := paneDo(t, sock, ctl.PaneRequest{
+		Op:     "split",
+		TermID: first,
+		PID:    11,
+		ID:     "",
+		Cwd:    "",
+		Kind:   "",
+		Path:   "",
+		URL:    "",
+		Env:    nil,
+		Text:   "",
+		Enter:  false,
+		N:      0,
+	})
 	if !quiet.OK || quiet.ID == "" {
 		t.Fatalf("split by the shj without the focus: %+v", quiet)
 	}
 	for _, op := range []string{"show", "hide"} {
-		if r := paneDo(t, sock, ctl.PaneRequest{Op: op, TermID: first, PID: 11, ID: quiet.ID}); !r.OK {
+		if r := paneDo(t, sock, ctl.PaneRequest{
+			Op:     op,
+			TermID: first,
+			PID:    11,
+			ID:     quiet.ID,
+			Cwd:    "",
+			Kind:   "",
+			Path:   "",
+			URL:    "",
+			Env:    nil,
+			Text:   "",
+			Enter:  false,
+			N:      0,
+		}); !r.OK {
 			t.Fatalf("%s: %+v", op, r)
 		}
 	}
 	for _, op := range []string{"explorer", "changes"} {
-		if r := paneDo(t, sock, ctl.PaneRequest{Op: op, TermID: first, PID: 11}); !r.OK {
+		if r := paneDo(t, sock, ctl.PaneRequest{
+			Op:     op,
+			TermID: first,
+			PID:    11,
+			ID:     "",
+			Cwd:    "",
+			Kind:   "",
+			Path:   "",
+			URL:    "",
+			Env:    nil,
+			Text:   "",
+			Enter:  false,
+			N:      0,
+		}); !r.OK {
 			t.Fatalf("%s: %+v", op, r)
 		}
-		if r := paneDo(t, sock, ctl.PaneRequest{Op: op, TermID: second, PID: 22}); !r.OK {
+		if r := paneDo(t, sock, ctl.PaneRequest{
+			Op:     op,
+			TermID: second,
+			PID:    22,
+			ID:     "",
+			Cwd:    "",
+			Kind:   "",
+			Path:   "",
+			URL:    "",
+			Env:    nil,
+			Text:   "",
+			Enter:  false,
+			N:      0,
+		}); !r.OK {
 			t.Fatalf("%s: %+v", op, r)
 		}
 	}
@@ -355,7 +640,20 @@ func TestPanesOpenedByShjOfSplitPane(t *testing.T) {
 		t.Errorf("a shj without the focus moved the keys: pane.show %d -> %d, pane.hide %d -> %d", sh, count("pane.show"), hi, count("pane.hide"))
 	}
 	// 隠す頼みは、頼んだ shj のペインを知らせる
-	if r := paneDo(t, sock, ctl.PaneRequest{Op: "hide", TermID: second, PID: 22}); !r.OK {
+	if r := paneDo(t, sock, ctl.PaneRequest{
+		Op:     "hide",
+		TermID: second,
+		PID:    22,
+		ID:     "",
+		Cwd:    "",
+		Kind:   "",
+		Path:   "",
+		URL:    "",
+		Env:    nil,
+		Text:   "",
+		Enter:  false,
+		N:      0,
+	}); !r.OK {
 		t.Fatalf("hide: %+v", r)
 	}
 	waitFor(t, "pane.hide with the pane of the shj", func() bool {
@@ -372,7 +670,20 @@ func TestPanesOpenedByShjOfSplitPane(t *testing.T) {
 	if _, err := srv.terms.get(second); err != nil {
 		t.Errorf("the pane of the shj stays: %v", err)
 	}
-	if got := paneDo(t, sock, ctl.PaneRequest{Op: "split", TermID: first, PID: 11}); !got.OK {
+	if got := paneDo(t, sock, ctl.PaneRequest{
+		Op:     "split",
+		TermID: first,
+		PID:    11,
+		ID:     "",
+		Cwd:    "",
+		Kind:   "",
+		Path:   "",
+		URL:    "",
+		Env:    nil,
+		Text:   "",
+		Enter:  false,
+		N:      0,
+	}); !got.OK {
 		t.Errorf("the other shj still works: %+v", got)
 	}
 }
@@ -386,13 +697,35 @@ func TestHandoverKeepsShjOfEveryPane(t *testing.T) {
 	second := createTerm(t, c, map[string]any{"workspaceId": wsID})
 	dir := filepath.Dir(sock)
 	sockA, sockB := filepath.Join(dir, "11.sock"), filepath.Join(dir, "22.sock")
-	rB, connB := announceShj(t, sock, ctl.PrimaryHello{TermID: second, Socket: sockB, PID: 22})
-	rA, connA := announceShj(t, sock, ctl.PrimaryHello{TermID: first, Socket: sockA, PID: 11})
+	rB, connB := announceShj(t, sock, ctl.PrimaryHello{
+		TermID:   second,
+		Socket:   sockB,
+		PID:      22,
+		Protocol: 0,
+		Root:     "",
+	})
+	rA, connA := announceShj(t, sock, ctl.PrimaryHello{
+		TermID:   first,
+		Socket:   sockA,
+		PID:      11,
+		Protocol: 0,
+		Root:     "",
+	})
 	if !rA.OK || !rB.OK {
 		t.Fatalf("replies: %+v %+v", rA, rB)
 	}
-	sendFile(t, connA, ctl.PrimaryFile{File: "/x/a.txt"})
-	sendFile(t, connB, ctl.PrimaryFile{File: "/x/b.txt"})
+	sendFile(t, connA, ctl.PrimaryFile{
+		File:       "/x/a.txt",
+		Diff:       nil,
+		Restricted: false,
+		Git:        nil,
+	})
+	sendFile(t, connB, ctl.PrimaryFile{
+		File:       "/x/b.txt",
+		Diff:       nil,
+		Restricted: false,
+		Git:        nil,
+	})
 	waitFor(t, "file a", func() bool { p := primaryShjOf(t, c, wsID); return p != nil && p.File == "/x/a.txt" })
 	focusPane(t, c, wsID, second)
 	waitFor(t, "file b", func() bool { p := primaryShjOf(t, c, wsID); return p != nil && p.File == "/x/b.txt" })
@@ -410,16 +743,32 @@ func TestHandoverKeepsShjOfEveryPane(t *testing.T) {
 		t.Fatalf("link after the handover: %q", to)
 	}
 	// どちらの接続も、新しい serve が読む
-	sendFile(t, connB, ctl.PrimaryFile{File: "/x/b2.txt"})
+	sendFile(t, connB, ctl.PrimaryFile{
+		File:       "/x/b2.txt",
+		Diff:       nil,
+		Restricted: false,
+		Git:        nil,
+	})
 	waitFor(t, "file b2 through the new serve", func() bool { p := primaryShjOf(t, c2, wsID); return p != nil && p.File == "/x/b2.txt" })
-	sendFile(t, connA, ctl.PrimaryFile{File: "/x/a2.txt"})
+	sendFile(t, connA, ctl.PrimaryFile{
+		File:       "/x/a2.txt",
+		Diff:       nil,
+		Restricted: false,
+		Git:        nil,
+	})
 	focusPane(t, c2, wsID, first)
 	waitFor(t, "file a2 through the new serve", func() bool {
 		p := primaryShjOf(t, c2, wsID)
 		return p != nil && p.PID == 11 && p.Pane == first && p.File == "/x/a2.txt"
 	})
 	// ペインごとに 1 つだけのまま
-	if r, _ := announceShj(t, sock, ctl.PrimaryHello{TermID: second, Socket: "/run/c.sock", PID: 33}); r.OK {
+	if r, _ := announceShj(t, sock, ctl.PrimaryHello{
+		TermID:   second,
+		Socket:   "/run/c.sock",
+		PID:      33,
+		Protocol: 0,
+		Root:     "",
+	}); r.OK {
 		t.Fatal("a second shj in the same pane must be refused")
 	}
 	connA.Close()
@@ -442,9 +791,21 @@ func TestHandoverKeepsShjOfSidebar(t *testing.T) {
 	second := createTerm(t, c, map[string]any{"workspaceId": wsID})
 	plain := createTerm(t, c, map[string]any{"workspaceId": wsID})
 	dir := filepath.Dir(sock)
-	_, connA := announceShj(t, sock, ctl.PrimaryHello{TermID: first, Socket: filepath.Join(dir, "11.sock"), PID: 11})
+	_, connA := announceShj(t, sock, ctl.PrimaryHello{
+		TermID:   first,
+		Socket:   filepath.Join(dir, "11.sock"),
+		PID:      11,
+		Protocol: 0,
+		Root:     "",
+	})
 	defer connA.Close()
-	_, connB := announceShj(t, sock, ctl.PrimaryHello{TermID: second, Socket: filepath.Join(dir, "22.sock"), PID: 22})
+	_, connB := announceShj(t, sock, ctl.PrimaryHello{
+		TermID:   second,
+		Socket:   filepath.Join(dir, "22.sock"),
+		PID:      22,
+		Protocol: 0,
+		Root:     "",
+	})
 	defer connB.Close()
 	focusPane(t, c, wsID, second)
 	focusPane(t, c, wsID, plain)

@@ -111,7 +111,17 @@ var (
 // updateStart は kisui update。GUI に update.check を送り、答えを待つ paneCmdLater を返す（待つのは呼ぶ側）。
 func (s *Server) updateStart() (panecmd.Reply, error) {
 	return askWindow(s, &s.updates, "update.check", map[string]any{}, errUpdateTimeout, func(r panecmd.UpdateResult) (panecmd.Reply, error) {
-		return panecmd.Reply{Update: &r}, nil
+		return panecmd.Reply{
+			Update: &r,
+			OK:     false,
+			Error:  "",
+			Code:   "",
+			ID:     "",
+			Panes:  nil,
+			Text:   "",
+			DB:     nil,
+			Result: nil,
+		}, nil
 	})
 }
 

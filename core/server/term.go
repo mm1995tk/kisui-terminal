@@ -63,7 +63,15 @@ type termManager struct {
 }
 
 func newTermManager(s *Server) *termManager {
-	return &termManager{srv: s, terms: map[string]*terminal{}}
+	return &termManager{
+		srv:    s,
+		terms:  map[string]*terminal{},
+		mu:     sync.Mutex{},
+		next:   0,
+		nameMu: sync.Mutex{},
+		wg:     sync.WaitGroup{},
+		closed: false,
+	}
 }
 
 // all は今あるターミナルを返す。
@@ -298,7 +306,32 @@ func (m *termManager) start(a termStart) (*terminal, error) {
 		mgr: m, id: fmt.Sprintf("t%d", m.next), pid: sess.Pid(),
 		ptmx: ptmx, cmd: cmd, process: cmd.Process, cols: a.cols, rows: a.rows, alive: true,
 		ring: make([]byte, ringSize), wsID: a.wsID, keepOnExit: a.keepOnExit, token: token, name: a.name, ancestors: a.ancestors,
-		feed: newScreenFeed(m.srv.log, a.rows, a.cols),
+		feed:    newScreenFeed(m.srv.log, a.rows, a.cols),
+		sendMu:  sync.Mutex{},
+		inputMu: sync.Mutex{},
+		mu:      sync.Mutex{},
+		cwd:     "",
+		title:   "",
+		total:   0,
+		sent:    0,
+		acked:   0,
+		osc:     oscScan{state: 0, buf: nil},
+		modes: modeScan{
+			state:          0,
+			priv:           false,
+			bad:            false,
+			params:         nil,
+			bracketedPaste: false,
+			appCursor:      false,
+		},
+		base:     0,
+		pumpDone: nil,
+		pause: pauser{
+			mu:      sync.Mutex{},
+			pausing: false,
+			parked:  nil,
+			resume:  nil,
+		},
 	}
 	t.cwd = normalizePath(a.dir) // 以後 cwd の変化を見るので、読み取った値（実パス）に合わせる
 	m.terms[t.id] = t
@@ -367,7 +400,18 @@ func (m *termManager) create(p termCreateParams) (any, error) {
 	if serr != nil {
 		return nil, serr
 	}
-	t, err := m.start(termStart{cols: p.Cols, rows: p.Rows, dir: dir, shell: sh, env: env, wsID: p.WorkspaceID})
+	t, err := m.start(termStart{
+		cols:       p.Cols,
+		rows:       p.Rows,
+		dir:        dir,
+		shell:      sh,
+		env:        env,
+		wsID:       p.WorkspaceID,
+		argv:       nil,
+		keepOnExit: false,
+		name:       "",
+		ancestors:  nil,
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -441,7 +485,7 @@ func (m *termManager) restart(t *terminal, shell *string) (any, error) {
 	t.ptmx, t.cmd, t.process, t.pid, t.alive = ptmx, cmd, cmd.Process, sess.Pid(), true
 	t.keepOnExit = false // 始めたのはシェル。終わればペインを閉じる
 	t.cwd = normalizePath(dir)
-	t.osc = oscScan{}
+	t.osc = oscScan{state: 0, buf: nil}
 	cwd, pid := t.cwd, t.pid
 	t.mu.Unlock()
 	t.startPump()

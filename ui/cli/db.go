@@ -68,19 +68,34 @@ func parseDB(args []string, allowed ...string) (dbArgs, bool) {
 			ok = ok || f == flag
 		}
 		if !ok || seen[flag] {
-			return dbArgs{}, false
+			return dbArgs{
+				variant: "",
+				asJSON:  false,
+				maxRows: 0,
+				rest:    nil,
+			}, false
 		}
 		seen[flag] = true
 		if flag == "--json" {
 			if inline {
-				return dbArgs{}, false
+				return dbArgs{
+					variant: "",
+					asJSON:  false,
+					maxRows: 0,
+					rest:    nil,
+				}, false
 			}
 			a.asJSON = true
 			continue
 		}
 		if !inline {
 			if i+1 >= len(args) {
-				return dbArgs{}, false
+				return dbArgs{
+					variant: "",
+					asJSON:  false,
+					maxRows: 0,
+					rest:    nil,
+				}, false
 			}
 			i++
 			value = args[i]
@@ -88,13 +103,23 @@ func parseDB(args []string, allowed ...string) (dbArgs, bool) {
 		switch flag {
 		case "--variant":
 			if strings.TrimSpace(value) == "" {
-				return dbArgs{}, false
+				return dbArgs{
+					variant: "",
+					asJSON:  false,
+					maxRows: 0,
+					rest:    nil,
+				}, false
 			}
 			a.variant = value
 		case "--max-rows":
 			n, err := strconv.Atoi(value)
 			if err != nil || n < 1 || n > dbMaxRows {
-				return dbArgs{}, false
+				return dbArgs{
+					variant: "",
+					asJSON:  false,
+					maxRows: 0,
+					rest:    nil,
+				}, false
 			}
 			a.maxRows = n
 		}
@@ -176,7 +201,34 @@ func runDBConnections(args []string) int {
 	return dbCommand("connections", args, panecmd.Timeout, func() (panecmd.Request, bool) {
 		var ok bool
 		a, ok = parseDB(args, "--json")
-		return panecmd.Request{Cmd: "db-connections"}, ok && len(a.rest) == 0
+		return panecmd.Request{
+			Cmd:        "db-connections",
+			Pane:       "",
+			Token:      "",
+			Target:     "",
+			Dir:        "",
+			Argv:       nil,
+			Cwd:        "",
+			Env:        nil,
+			Title:      "",
+			Name:       "",
+			To:         "",
+			Text:       "",
+			Keys:       nil,
+			Lines:      0,
+			Workspace:  "",
+			New:        false,
+			Connection: "",
+			Variant:    "",
+			SQL:        "",
+			MaxRows:    0,
+			Machine:    "",
+			Command:    "",
+			Args:       nil,
+			Long:       false,
+			Probe:      false,
+			Program:    "",
+		}, ok && len(a.rest) == 0
 	}, func(r panecmd.Reply) error {
 		if a.asJSON {
 			return writeDBJSON(os.Stdout, r.DB)
@@ -269,14 +321,95 @@ func runDBSchema(args []string) int {
 		var ok bool
 		a, ok = parseDB(args, "--json", "--variant")
 		if !ok || len(a.rest) < 1 || len(a.rest) > 2 || a.rest[0] == "" {
-			return panecmd.Request{}, false
+			return panecmd.Request{
+				Cmd:        "",
+				Pane:       "",
+				Token:      "",
+				Target:     "",
+				Dir:        "",
+				Argv:       nil,
+				Cwd:        "",
+				Env:        nil,
+				Title:      "",
+				Name:       "",
+				To:         "",
+				Text:       "",
+				Keys:       nil,
+				Lines:      0,
+				Workspace:  "",
+				New:        false,
+				Connection: "",
+				Variant:    "",
+				SQL:        "",
+				MaxRows:    0,
+				Machine:    "",
+				Command:    "",
+				Args:       nil,
+				Long:       false,
+				Probe:      false,
+				Program:    "",
+			}, false
 		}
 		if len(a.rest) == 2 {
 			if table = a.rest[1]; table == "" {
-				return panecmd.Request{}, false
+				return panecmd.Request{
+					Cmd:        "",
+					Pane:       "",
+					Token:      "",
+					Target:     "",
+					Dir:        "",
+					Argv:       nil,
+					Cwd:        "",
+					Env:        nil,
+					Title:      "",
+					Name:       "",
+					To:         "",
+					Text:       "",
+					Keys:       nil,
+					Lines:      0,
+					Workspace:  "",
+					New:        false,
+					Connection: "",
+					Variant:    "",
+					SQL:        "",
+					MaxRows:    0,
+					Machine:    "",
+					Command:    "",
+					Args:       nil,
+					Long:       false,
+					Probe:      false,
+					Program:    "",
+				}, false
 			}
 		}
-		return panecmd.Request{Cmd: "db-schema", Connection: a.rest[0], Variant: a.variant}, true
+		return panecmd.Request{
+			Cmd:        "db-schema",
+			Connection: a.rest[0],
+			Variant:    a.variant,
+			Pane:       "",
+			Token:      "",
+			Target:     "",
+			Dir:        "",
+			Argv:       nil,
+			Cwd:        "",
+			Env:        nil,
+			Title:      "",
+			Name:       "",
+			To:         "",
+			Text:       "",
+			Keys:       nil,
+			Lines:      0,
+			Workspace:  "",
+			New:        false,
+			SQL:        "",
+			MaxRows:    0,
+			Machine:    "",
+			Command:    "",
+			Args:       nil,
+			Long:       false,
+			Probe:      false,
+			Program:    "",
+		}, true
 	}, func(r panecmd.Reply) error {
 		var cat db.Catalog
 		if err := json.Unmarshal(r.DB, &cat); err != nil {
@@ -307,7 +440,7 @@ func runDBSchema(args []string) int {
 // tablesNamed is cat with only the tables named name: "table" (of any schema)
 // or "schema.table". A schema without such a table is left out.
 func tablesNamed(cat db.Catalog, name string) db.Catalog {
-	out := db.Catalog{Truncated: cat.Truncated}
+	out := db.Catalog{Truncated: cat.Truncated, Schemas: nil, DefaultSchema: nil}
 	for _, s := range cat.Schemas {
 		var tables []db.CatalogTable
 		for _, t := range s.Tables {
@@ -367,12 +500,66 @@ func runDBQuery(args []string) int {
 		var ok bool
 		a, ok = parseDB(args, "--json", "--variant", "--max-rows")
 		if !ok || len(a.rest) != 2 || a.rest[0] == "" || a.rest[1] == "" {
-			return panecmd.Request{}, false
+			return panecmd.Request{
+				Cmd:        "",
+				Pane:       "",
+				Token:      "",
+				Target:     "",
+				Dir:        "",
+				Argv:       nil,
+				Cwd:        "",
+				Env:        nil,
+				Title:      "",
+				Name:       "",
+				To:         "",
+				Text:       "",
+				Keys:       nil,
+				Lines:      0,
+				Workspace:  "",
+				New:        false,
+				Connection: "",
+				Variant:    "",
+				SQL:        "",
+				MaxRows:    0,
+				Machine:    "",
+				Command:    "",
+				Args:       nil,
+				Long:       false,
+				Probe:      false,
+				Program:    "",
+			}, false
 		}
 		if a.maxRows == 0 {
 			a.maxRows = dbDefaultRows
 		}
-		return panecmd.Request{Cmd: "db-query", Connection: a.rest[0], Variant: a.variant, SQL: a.rest[1], MaxRows: a.maxRows}, true
+		return panecmd.Request{
+			Cmd:        "db-query",
+			Connection: a.rest[0],
+			Variant:    a.variant,
+			SQL:        a.rest[1],
+			MaxRows:    a.maxRows,
+			Pane:       "",
+			Token:      "",
+			Target:     "",
+			Dir:        "",
+			Argv:       nil,
+			Cwd:        "",
+			Env:        nil,
+			Title:      "",
+			Name:       "",
+			To:         "",
+			Text:       "",
+			Keys:       nil,
+			Lines:      0,
+			Workspace:  "",
+			New:        false,
+			Machine:    "",
+			Command:    "",
+			Args:       nil,
+			Long:       false,
+			Probe:      false,
+			Program:    "",
+		}, true
 	}, func(r panecmd.Reply) error {
 		if a.asJSON {
 			return writeDBJSON(os.Stdout, r.DB)
@@ -437,9 +624,63 @@ func runDBPropose(args []string) int {
 	return dbCommand("propose", args, dbProposeTimeout, func() (panecmd.Request, bool) {
 		a, ok := parseDB(args, "--variant")
 		if !ok || len(a.rest) != 2 || a.rest[0] == "" || a.rest[1] == "" {
-			return panecmd.Request{}, false
+			return panecmd.Request{
+				Cmd:        "",
+				Pane:       "",
+				Token:      "",
+				Target:     "",
+				Dir:        "",
+				Argv:       nil,
+				Cwd:        "",
+				Env:        nil,
+				Title:      "",
+				Name:       "",
+				To:         "",
+				Text:       "",
+				Keys:       nil,
+				Lines:      0,
+				Workspace:  "",
+				New:        false,
+				Connection: "",
+				Variant:    "",
+				SQL:        "",
+				MaxRows:    0,
+				Machine:    "",
+				Command:    "",
+				Args:       nil,
+				Long:       false,
+				Probe:      false,
+				Program:    "",
+			}, false
 		}
-		return panecmd.Request{Cmd: "db-propose", Connection: a.rest[0], Variant: a.variant, SQL: a.rest[1]}, true
+		return panecmd.Request{
+			Cmd:        "db-propose",
+			Connection: a.rest[0],
+			Variant:    a.variant,
+			SQL:        a.rest[1],
+			Pane:       "",
+			Token:      "",
+			Target:     "",
+			Dir:        "",
+			Argv:       nil,
+			Cwd:        "",
+			Env:        nil,
+			Title:      "",
+			Name:       "",
+			To:         "",
+			Text:       "",
+			Keys:       nil,
+			Lines:      0,
+			Workspace:  "",
+			New:        false,
+			MaxRows:    0,
+			Machine:    "",
+			Command:    "",
+			Args:       nil,
+			Long:       false,
+			Probe:      false,
+			Program:    "",
+		}, true
 	}, func(panecmd.Reply) error {
 		_, err := fmt.Println(i18n.T("db.propose.done"))
 		return err

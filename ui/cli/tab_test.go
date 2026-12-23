@@ -51,7 +51,16 @@ func TestParseFlags(t *testing.T) {
 func TestWriteTabList(t *testing.T) {
 	tabs := []tabInfo{
 		{ID: "wabc", Name: "repo", Kind: "terminal", Workspace: "gabcdefghij", WorkspaceName: "作業用", Machine: "local", Shown: true, Self: true},
-		{ID: "tdef", Name: "Docs\tpage", Kind: "browser", Workspace: "gabcdefghij", WorkspaceName: "作業用", Machine: "local"},
+		{
+			ID:            "tdef",
+			Name:          "Docs\tpage",
+			Kind:          "browser",
+			Workspace:     "gabcdefghij",
+			WorkspaceName: "作業用",
+			Machine:       "local",
+			Shown:         false,
+			Self:          false,
+		},
 	}
 	var b strings.Builder
 	if err := writeTabList(&b, tabs); err != nil {

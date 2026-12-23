@@ -107,6 +107,14 @@ func runServe(args []string) int {
 			c, err := config.Load(buildinfo.Suffix())
 			return err == nil && c.PaneReach == config.PaneReachAll
 		},
+		IdleCheck:     0,
+		CwdInterval:   0,
+		TreeInterval:  0,
+		GitInterval:   0,
+		Now:           nil,
+		DBConnections: nil,
+		DBPasswords:   nil,
+		ProxyRootCAs:  nil,
 	}
 	var srv *server.Server
 	if handover != nil {

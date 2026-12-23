@@ -130,7 +130,13 @@ type Store struct {
 
 // NewStore は空の記録を作る。onChange は nil でよい。
 func NewStore(onChange func(Summary)) *Store {
-	return &Store{onChange: onChange}
+	return &Store{
+		onChange: onChange,
+		mu:       sync.Mutex{},
+		flows:    nil,
+		next:     0,
+		bytes:    0,
+	}
 }
 
 // Summaries は覚えている通信の一覧（古い順）。
@@ -162,7 +168,42 @@ func (s *Store) Detail(id int64) (Detail, bool) {
 			}, true
 		}
 	}
-	return Detail{}, false
+	return Detail{
+		ID:            0,
+		Time:          0,
+		Method:        "",
+		Scheme:        "",
+		Host:          "",
+		Path:          "",
+		Status:        0,
+		State:         "",
+		Error:         "",
+		ReqSize:       0,
+		RespSize:      0,
+		DurationMs:    0,
+		MIME:          "",
+		ResentFrom:    0,
+		Edited:        false,
+		Protocol:      "",
+		ConnectTo:     "",
+		ReqBodyUnread: false,
+		ReqHeaders:    nil,
+		RespHeaders:   nil,
+		ReqBody: BodyView{
+			Size:      0,
+			Truncated: false,
+			Text:      nil,
+			Binary:    false,
+			Encoding:  "",
+		},
+		RespBody: BodyView{
+			Size:      0,
+			Truncated: false,
+			Text:      nil,
+			Binary:    false,
+			Encoding:  "",
+		},
+	}, false
 }
 
 func (f *flow) summary() Summary {
@@ -171,6 +212,7 @@ func (f *flow) summary() Summary {
 		Status: f.status, State: f.state, Error: f.err,
 		ReqSize: f.reqBody.Size, RespSize: f.respBody.Size, DurationMs: f.duration.Milliseconds(),
 		ResentFrom: f.resentFrom, Edited: f.edited,
+		MIME: "",
 	}
 	if ct := f.respHeader.Get("Content-Type"); ct != "" {
 		if mt, _, err := mime.ParseMediaType(ct); err == nil {
@@ -191,7 +233,7 @@ func (s *Store) requestBody(id int64) (Body, bool) {
 			return b, true
 		}
 	}
-	return Body{}, false
+	return Body{Data: nil, Size: 0, Truncated: false}, false
 }
 
 // begin は始まった通信を足す。
@@ -217,6 +259,16 @@ func (s *Store) beginWith(r *http.Request, scheme, host, dial string, init func(
 	f := &flow{
 		start: time.Now(), method: r.Method, scheme: scheme, host: host, path: r.URL.RequestURI(),
 		proto: r.Proto, state: StatePending, reqHeader: header, dial: dial,
+		id:         0,
+		status:     0,
+		err:        "",
+		duration:   0,
+		respHeader: nil,
+		reqBody:    Body{Data: nil, Size: 0, Truncated: false},
+		respBody:   Body{Data: nil, Size: 0, Truncated: false},
+		resentFrom: 0,
+		edited:     false,
+		bodyUnread: false,
 	}
 	s.mu.Lock()
 	s.next++
@@ -284,7 +336,13 @@ func headerList(h http.Header) [][2]string {
 
 // viewBody は覚えた本文を見せる形にする。gzip・deflate は展開し、UTF-8 の字として読めるものだけ字で返す。
 func viewBody(b Body, h http.Header) BodyView {
-	v := BodyView{Size: b.Size, Truncated: b.Truncated}
+	v := BodyView{
+		Size:      b.Size,
+		Truncated: b.Truncated,
+		Text:      nil,
+		Binary:    false,
+		Encoding:  "",
+	}
 	data := b.Data
 	enc := strings.ToLower(strings.TrimSpace(h.Get("Content-Encoding")))
 	switch enc {

@@ -55,7 +55,14 @@ func isDBCmd(rq panecmd.Request) bool {
 
 // dbCmd は kisui db の頼み（--machine の付いたものは、ここに来る前に paneRelayStart が断る）。DB につなぐもの・GUI の答えを待つものは、続きを paneCmdLater で返す（行うのは呼ぶ側。読みロックの外）。
 func (s *Server) dbCmd(rq panecmd.Request) (panecmd.Reply, error) {
-	login := dbLogin{Connection: rq.Connection, Variant: rq.Variant, Actor: string(config.DBAgent)}
+	login := dbLogin{
+		Connection: rq.Connection,
+		Variant:    rq.Variant,
+		Actor:      string(config.DBAgent),
+		Password:   nil,
+		QueryID:    "",
+		from:       nil,
+	}
 	switch rq.Cmd {
 	case "db-connections":
 		return dbCmdReply(s.dbConnections(), nil)
@@ -65,7 +72,16 @@ func (s *Server) dbCmd(rq panecmd.Request) (panecmd.Reply, error) {
 		}}
 	case "db-query":
 		return panecmd.Reply{}, &paneCmdLater{run: func(ctx context.Context) (panecmd.Reply, error) {
-			return dbCmdReply(s.dbQuery(ctx, dbQueryParams{dbLogin: login, SQL: rq.SQL, MaxRows: rq.MaxRows}))
+			return dbCmdReply(s.dbQuery(ctx, dbQueryParams{
+				dbLogin: login,
+				SQL:     rq.SQL,
+				MaxRows: rq.MaxRows,
+				Offset:  0,
+				OrderBy: 0,
+				Desc:    false,
+				Rerun:   false,
+				Schema:  "",
+			}))
 		}}
 	case "db-propose":
 		return s.dbProposeStart(rq)
@@ -82,7 +98,17 @@ func dbCmdReply(res any, err error) (panecmd.Reply, error) {
 	if err != nil {
 		return panecmd.Reply{}, err
 	}
-	return panecmd.Reply{DB: b}, nil
+	return panecmd.Reply{
+		DB:     b,
+		OK:     false,
+		Error:  "",
+		Code:   "",
+		ID:     "",
+		Update: nil,
+		Panes:  nil,
+		Text:   "",
+		Result: nil,
+	}, nil
 }
 
 // dbCmdError は、db.* の間違い（*rpc.Error）を、コマンドへの返事の間違いにする。文は rpc の番号を除いた中身だけにし、
@@ -133,7 +159,17 @@ func (s *Server) dbProposeStart(rq panecmd.Request) (panecmd.Reply, error) {
 		case r.Error != "":
 			return panecmd.Reply{}, errors.New(r.Error)
 		case r.Status == "written":
-			return panecmd.Reply{}, nil
+			return panecmd.Reply{
+				OK:     false,
+				Error:  "",
+				Code:   "",
+				ID:     "",
+				Update: nil,
+				Panes:  nil,
+				Text:   "",
+				DB:     nil,
+				Result: nil,
+			}, nil
 		case r.Status == "declined":
 			return panecmd.Reply{}, &paneCmdError{code: panecmd.CodeDeclined,
 				msg: "the person at the window declined to replace the SQL in the input, so the SQL was not written"}

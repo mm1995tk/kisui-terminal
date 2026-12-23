@@ -14,7 +14,51 @@ import (
 )
 
 // rememberConn は、DB につながないテストの接続（設定に書いたことにするだけ）。
-var rememberConn = config.DBConnection{Name: "shop", Kind: config.DBPostgres, Host: "db.example.com", Port: 5432, User: "app"}
+var rememberConn = config.DBConnection{
+	Name:     "shop",
+	Kind:     config.DBPostgres,
+	Host:     "db.example.com",
+	Port:     5432,
+	User:     "app",
+	Variant:  "",
+	Database: "",
+	ReadOnly: false,
+	TLS:      "",
+	TLSCA:    "",
+	Human: config.DBPermission{
+		Name:       "",
+		Run:        "",
+		Propose:    false,
+		AgentUser:  "",
+		ElevateTo:  "",
+		ElevateMax: 0,
+	},
+	Agent: config.DBPermission{
+		Name:       "",
+		Run:        "",
+		Propose:    false,
+		AgentUser:  "",
+		ElevateTo:  "",
+		ElevateMax: 0,
+	},
+	HumanElevate: config.DBPermission{
+		Name:       "",
+		Run:        "",
+		Propose:    false,
+		AgentUser:  "",
+		ElevateTo:  "",
+		ElevateMax: 0,
+	},
+	AgentElevate: config.DBPermission{
+		Name:       "",
+		Run:        "",
+		Propose:    false,
+		AgentUser:  "",
+		ElevateTo:  "",
+		ElevateMax: 0,
+	},
+	Local: false,
+}
 
 // rememberServer は、conns を設定に書いたことにした serve。キーチェーンとパスワードのファイルは空。
 // remembered は、serve が c の（人のログインの）パスワードを覚えているか。
@@ -214,11 +258,45 @@ func TestDBRememberOnlyFromTheOwner(t *testing.T) {
 // Window がつなぎ直して db.remember で渡し直すと、人が打ち直さなくてもまた通る。渡し直したものを DB が断ったら忘れる。
 func TestDBCmdUsesTheWindowPasswordWhileItIsConnected(t *testing.T) {
 	conn := dbtest.Postgres(t)
-	conn.Agent = config.DBPermission{Name: "r", Run: config.DBRunRead, Propose: true}
+	conn.Agent = config.DBPermission{
+		Name:       "r",
+		Run:        config.DBRunRead,
+		Propose:    true,
+		AgentUser:  "",
+		ElevateTo:  "",
+		ElevateMax: 0,
+	}
 	_, sock, c, _, do := dbCmdServer(t, nil, conn)
 	ctx := context.Background()
 	agent := func() panecmd.Reply {
-		return do(panecmd.Request{Cmd: "db-query", Connection: conn.Name, SQL: "SELECT 1"})
+		return do(panecmd.Request{
+			Cmd:        "db-query",
+			Connection: conn.Name,
+			SQL:        "SELECT 1",
+			Pane:       "",
+			Token:      "",
+			Target:     "",
+			Dir:        "",
+			Argv:       nil,
+			Cwd:        "",
+			Env:        nil,
+			Title:      "",
+			Name:       "",
+			To:         "",
+			Text:       "",
+			Keys:       nil,
+			Lines:      0,
+			Workspace:  "",
+			New:        false,
+			Variant:    "",
+			MaxRows:    0,
+			Machine:    "",
+			Command:    "",
+			Args:       nil,
+			Long:       false,
+			Probe:      false,
+			Program:    "",
+		})
 	}
 	if r := agent(); r.OK || r.Code != panecmd.CodePasswordRequired {
 		t.Fatalf("before the window typed a password: %+v", r)

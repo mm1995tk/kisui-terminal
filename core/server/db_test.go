@@ -24,7 +24,7 @@ import (
 func dbServer(t *testing.T, pw *db.Passwords, conns ...config.DBConnection) *rpc.Conn {
 	t.Helper()
 	if pw == nil {
-		pw = &db.Passwords{}
+		pw = &db.Passwords{Keychain: nil, File: nil}
 	}
 	if pw.Keychain == nil {
 		pw.Keychain = func(context.Context, config.DBLogin) (string, bool) { return "", false }
@@ -103,7 +103,51 @@ func TestDBCapability(t *testing.T) {
 
 // 接続の一覧は設定に書いたものだけで、パスワードはどこから見つかったものも入らない。
 func TestDBConnections(t *testing.T) {
-	conn := config.DBConnection{Name: "prod", Kind: config.DBMySQL, Host: "db.example.com", Port: 3307, User: "reader", Database: "shop", ReadOnly: true}
+	conn := config.DBConnection{
+		Name:     "prod",
+		Kind:     config.DBMySQL,
+		Host:     "db.example.com",
+		Port:     3307,
+		User:     "reader",
+		Database: "shop",
+		ReadOnly: true,
+		Variant:  "",
+		TLS:      "",
+		TLSCA:    "",
+		Human: config.DBPermission{
+			Name:       "",
+			Run:        "",
+			Propose:    false,
+			AgentUser:  "",
+			ElevateTo:  "",
+			ElevateMax: 0,
+		},
+		Agent: config.DBPermission{
+			Name:       "",
+			Run:        "",
+			Propose:    false,
+			AgentUser:  "",
+			ElevateTo:  "",
+			ElevateMax: 0,
+		},
+		HumanElevate: config.DBPermission{
+			Name:       "",
+			Run:        "",
+			Propose:    false,
+			AgentUser:  "",
+			ElevateTo:  "",
+			ElevateMax: 0,
+		},
+		AgentElevate: config.DBPermission{
+			Name:       "",
+			Run:        "",
+			Propose:    false,
+			AgentUser:  "",
+			ElevateTo:  "",
+			ElevateMax: 0,
+		},
+		Local: false,
+	}
 	pw := &db.Passwords{
 		Keychain: func(context.Context, config.DBLogin) (string, bool) { return "keychain-secret", true },
 		File:     func(config.DBLogin) (string, bool) { return "file-secret", true },
@@ -223,7 +267,7 @@ func TestDBPasswordFromMachine(t *testing.T) {
 		for _, src := range []string{"keychain", "file"} {
 			found := dbtest.Password
 			find := func() (string, bool) { return found, true }
-			pw := &db.Passwords{}
+			pw := &db.Passwords{Keychain: nil, File: nil}
 			if src == "keychain" {
 				pw.Keychain = func(context.Context, config.DBLogin) (string, bool) { return find() }
 			} else {
@@ -422,7 +466,7 @@ func TestDBCancel(t *testing.T) {
 // SQL が動いている間も、ほかの要求（と serve の引き継ぎが待つ書きロック）は止まらない。
 func TestDBQueryDoesNotHoldTheLock(t *testing.T) {
 	conn := dbtest.Postgres(t)
-	pw := &db.Passwords{File: func(config.DBLogin) (string, bool) { return dbtest.Password, true }}
+	pw := &db.Passwords{File: func(config.DBLogin) (string, bool) { return dbtest.Password, true }, Keychain: nil}
 	pw.Keychain = func(context.Context, config.DBLogin) (string, bool) { return "", false }
 	srv, sock := startWith(t, func(o *Options) {
 		o.DBConnections = func() ([]config.DBConnection, []config.Problem) { return []config.DBConnection{conn}, nil }
