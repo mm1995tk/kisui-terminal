@@ -10,8 +10,8 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/ctl"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/lspdata"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/popup"
-	"github.com/mm1995tk/shijimi-editor/core/internal/port/lsp"
 )
 
 // pointCall sends "point" and returns the reply with the Effects of the request.
@@ -326,7 +326,7 @@ func TestPointDropsACompletionReplyForTheOldCursor(t *testing.T) {
 	a.Update(CompletionMsg{
 		Tab:   tb,
 		Start: old,
-		Items: []lsp.CompletionItem{{
+		Items: []lspdata.CompletionItem{{
 			Label:            "line",
 			Detail:           "",
 			Kind:             0,

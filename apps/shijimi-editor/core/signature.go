@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/lspdata"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/popup"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/lspui"
@@ -21,7 +22,7 @@ type SigHelp struct {
 type SignaturePopup struct {
 	tab  *Tab
 	row  int
-	Help *lsp.SignatureHelp
+	Help *lspdata.SignatureHelp
 }
 
 type signatureMsg struct {
@@ -29,7 +30,7 @@ type signatureMsg struct {
 	pos    buffer.Pos // where the request was made
 	seq    int        // a.sigSeq at the time; a closed popup bumps it
 	manual bool       // asked for with :signature; say so when there is nothing
-	help   *lsp.SignatureHelp
+	help   *lspdata.SignatureHelp
 }
 
 // signatureHelp asks the server for the signature at the cursor. Typing must
@@ -41,7 +42,7 @@ func (a *Core) signatureHelp(manual bool) []Effect {
 	}
 	pos, seq := t.Buf.Cur, a.Sig.seq+1
 	a.Sig.seq = seq
-	lp := lspPos(t.Buf, pos)
+	lp := lspdata.PosOf(t.Buf, pos)
 	req := func(ctx context.Context, c *lsp.Client, t *Tab) Event {
 		h, err := c.SignatureHelp(ctx, t.Buf.Path, lp)
 		if err != nil {

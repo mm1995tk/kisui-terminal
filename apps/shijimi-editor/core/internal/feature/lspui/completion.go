@@ -5,15 +5,15 @@ import (
 	"strings"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/lspdata"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/popup"
-	"github.com/mm1995tk/shijimi-editor/core/internal/port/lsp"
 )
 
 // FilterCompletions is the candidates of all that the typed prefix matches,
 // into items (reused): those whose filter text starts with the prefix first,
 // then those that contain it, each in the server's order.
-func FilterCompletions(items, all []lsp.CompletionItem, prefix string) []lsp.CompletionItem {
+func FilterCompletions(items, all []lspdata.CompletionItem, prefix string) []lspdata.CompletionItem {
 	prefix = strings.ToLower(prefix)
 	items = items[:0]
 	for _, it := range all {
@@ -25,7 +25,7 @@ func FilterCompletions(items, all []lsp.CompletionItem, prefix string) []lsp.Com
 			items = append(items, it)
 		}
 	}
-	isPrefix := func(it lsp.CompletionItem) bool {
+	isPrefix := func(it lspdata.CompletionItem) bool {
 		key := it.FilterText
 		if key == "" {
 			key = it.Label
@@ -64,7 +64,7 @@ var completionKinds = map[int]string{
 // candidates in view (maxH of them at most, ten at most, scrolled so that the
 // selected one sel shows) with Active the selected one among them, anchored
 // at the cell at of the pane pane.
-func CompletionOverlay(cands []lsp.CompletionItem, sel, maxH int, pane string, at buffer.Pos) popup.Overlay {
+func CompletionOverlay(cands []lspdata.CompletionItem, sel, maxH int, pane string, at buffer.Pos) popup.Overlay {
 	n := min(len(cands), maxH, 10)
 	start := 0
 	if sel >= n {

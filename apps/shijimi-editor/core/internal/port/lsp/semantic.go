@@ -2,20 +2,9 @@ package lsp
 
 import (
 	"context"
-)
 
-// SemanticToken is one token from textDocument/semanticTokens/full, resolved
-// to an absolute position and to names from the server's legend.
-//
-// Line is 0-based. StartChar and Length are in UTF-16 code units, the unit the
-// client declares in positionEncodings, so they match Position.Character.
-type SemanticToken struct {
-	Line      int
-	StartChar int
-	Length    int
-	Type      string   // e.g. "function", "type"; "" if the index is out of the legend
-	Modifiers []string // e.g. "declaration", "readonly"
-}
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/lspdata"
+)
 
 // Standard token types and modifiers of the LSP specification. They are
 // declared in initialize so that the server may use any of them.
@@ -35,7 +24,7 @@ var (
 // SemanticTokens returns the semantic tokens of the file in document order. It
 // returns nil, nil when the server has no semanticTokensProvider (or does not
 // support full requests), so callers need not check Supports first.
-func (c *Client) SemanticTokens(ctx context.Context, path string) ([]SemanticToken, error) {
+func (c *Client) SemanticTokens(ctx context.Context, path string) ([]lspdata.SemanticToken, error) {
 	if !c.Supports("semanticTokensProvider") {
 		return nil, nil
 	}
@@ -47,7 +36,7 @@ func (c *Client) SemanticTokens(ctx context.Context, path string) ([]SemanticTok
 	var res struct {
 		Data []int `json:"data"`
 	}
-	p := map[string]any{"textDocument": map[string]any{"uri": URI(path)}}
+	p := map[string]any{"textDocument": map[string]any{"uri": lspdata.URI(path)}}
 	if err := c.Call(ctx, "textDocument/semanticTokens/full", p, &res); err != nil {
 		return nil, err
 	}
@@ -72,8 +61,8 @@ func semanticLegend(provider map[string]any) (types, mods []string) {
 // decodeSemanticTokens turns the relative encoding (five integers per token:
 // deltaLine, deltaStart, length, type index, modifier bit set) into absolute
 // tokens. deltaStart is relative to the previous token only on the same line.
-func decodeSemanticTokens(data []int, types, mods []string) []SemanticToken {
-	var out []SemanticToken
+func decodeSemanticTokens(data []int, types, mods []string) []lspdata.SemanticToken {
+	var out []lspdata.SemanticToken
 	line, start := 0, 0
 	for i := 0; i+5 <= len(data); i += 5 {
 		dl, ds := data[i], data[i+1]
@@ -93,7 +82,7 @@ func decodeSemanticTokens(data []int, types, mods []string) []SemanticToken {
 				modifiers = append(modifiers, mods[b])
 			}
 		}
-		out = append(out, SemanticToken{
+		out = append(out, lspdata.SemanticToken{
 			Line:      line,
 			StartChar: start,
 			Length:    data[i+2],

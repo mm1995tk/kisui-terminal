@@ -6,8 +6,8 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/hang"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/lspdata"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
-	"github.com/mm1995tk/shijimi-editor/core/internal/port/lsp"
 )
 
 func paneTab(src string) *Tab {
@@ -28,8 +28,8 @@ func TestBuildTextPane(t *testing.T) {
 	b.Cur = buffer.Pos{Row: 1, Col: 5}
 	anchor := buffer.Pos{Row: 1, Col: 4}
 	b.Anchor = &anchor
-	diag := lsp.Diagnostic{
-		Range:    lsp.Range{Start: lsp.Position{Line: 1, Character: 4}, End: lsp.Position{Line: 2, Character: 0}},
+	diag := lspdata.Diagnostic{
+		Range:    lspdata.Range{Start: lspdata.Position{Line: 1, Character: 4}, End: lspdata.Position{Line: 2, Character: 0}},
 		Severity: 2, Message: "careful",
 		Source:          "",
 		Code:            nil,
@@ -37,7 +37,7 @@ func TestBuildTextPane(t *testing.T) {
 		CodeDescription: nil,
 	}
 	p := BuildTextPane(tb, 40, 3, PaneOpts{
-		cursorAt: b.Cur, IndentGuides: true, diags: []lsp.Diagnostic{diag},
+		cursorAt: b.Cur, IndentGuides: true, diags: []lspdata.Diagnostic{diag},
 		extras: []extraCursor{{cursor: buffer.Pos{Row: 3, Col: 4}, sel: [2]buffer.Pos{{Row: 3, Col: 4}, {Row: 3, Col: 4}}}},
 		title:  nil,
 		point:  nil,

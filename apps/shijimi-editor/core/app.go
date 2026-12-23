@@ -12,6 +12,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/config"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/extcmd"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/lspdata"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/paths"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/picture"
@@ -1046,16 +1047,16 @@ func (a *Core) handleLSPEvent(e lsp.Event) []Effect {
 		}
 	case e.Document != "":
 		if strings.HasPrefix(e.Document, "file:") {
-			if a.OpenFile(lsp.Path(e.Document)) {
+			if a.OpenFile(lspdata.Path(e.Document)) {
 				return a.SetFocus(FocusEditor)
 			}
 			return nil
 		}
 		return a.openURL(e.Document)
 	case e.URI != "":
-		p := lsp.Path(e.URI)
+		p := lspdata.Path(e.URI)
 		if a.Lsp.Diags[p] == nil {
-			a.Lsp.Diags[p] = map[string][]lsp.Diagnostic{}
+			a.Lsp.Diags[p] = map[string][]lspdata.Diagnostic{}
 		}
 		a.Lsp.Diags[p][e.Server] = e.Diagnostics
 	}

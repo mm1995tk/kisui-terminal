@@ -28,7 +28,6 @@ const module = "github.com/mm1995tk/shijimi-editor/"
 // its own; do not add one.
 var layerExceptions = []string{
 	"feature/gitdiff -> port/prhost",
-	"feature/lspui -> port/lsp",
 }
 
 // testHelpers hand tests what they need of core/internal, or stand in for the

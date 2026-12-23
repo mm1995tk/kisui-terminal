@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/lspdata"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/lsp"
 )
 
@@ -61,7 +62,7 @@ func TestLSPServerEventAsksForTheNext(t *testing.T) {
 func TestStaleSignatureReplyIsDropped(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
 	a.Sig.seq = 5
-	signatureHelp := lsp.SignatureHelp{Label: "f()", ParamStart: 0, ParamEnd: 0}
+	signatureHelp := lspdata.SignatureHelp{Label: "f()", ParamStart: 0, ParamEnd: 0}
 	a.HandleEvent(signatureMsg{
 		tab:    a.CurText(),
 		seq:    4,
@@ -72,7 +73,7 @@ func TestStaleSignatureReplyIsDropped(t *testing.T) {
 	if a.Sig.popup != nil {
 		t.Fatal("stale reply opened the popup")
 	}
-	signatureHelp2 := lsp.SignatureHelp{Label: "f()", ParamStart: 0, ParamEnd: 0}
+	signatureHelp2 := lspdata.SignatureHelp{Label: "f()", ParamStart: 0, ParamEnd: 0}
 	a.HandleEvent(signatureMsg{
 		tab:    a.CurText(),
 		seq:    5,

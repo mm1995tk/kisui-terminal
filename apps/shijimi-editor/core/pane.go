@@ -7,11 +7,11 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/hang"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/lspdata"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/markdown"
-	"github.com/mm1995tk/shijimi-editor/core/internal/port/lsp"
 )
 
 // PaneKind は Pane の中身の種類。
@@ -141,7 +141,7 @@ type PaneOpts struct {
 	extras       []extraCursor // cursors of a multi-cursor edit
 	IndentGuides bool          // fill Line.Guides
 	title        *Title        // the title row of the pane, nil = just the file name
-	diags        []lsp.Diagnostic
+	diags        []lspdata.Diagnostic
 	point        *[2]int        // the lines the pointing lights (Line.Point), first and last; nil = none
 	marks        map[int]string // the lines with a mark of an agent (shj mark) and their notes; nil = none
 	bubble       hang.Bubble    // the room for the bubble of the pointing; no rows = none
@@ -445,7 +445,7 @@ func DiagStyle(sev Severity) style.Style {
 
 // lineDiagnostics is the diagnostics that touch row, with their range in
 // runes of line. One that starts on an earlier row has Cont set.
-func lineDiagnostics(line []rune, row int, diags []lsp.Diagnostic) []LineDiagnostic {
+func lineDiagnostics(line []rune, row int, diags []lspdata.Diagnostic) []LineDiagnostic {
 	var out []LineDiagnostic
 	for _, dg := range diags {
 		if dg.Range.Start.Line > row || dg.Range.End.Line < row {
@@ -453,10 +453,10 @@ func lineDiagnostics(line []rune, row int, diags []lsp.Diagnostic) []LineDiagnos
 		}
 		s, e := 0, len(line)+1
 		if dg.Range.Start.Line == row {
-			s = lsp.FromUTF16(line, dg.Range.Start.Character)
+			s = lspdata.FromUTF16(line, dg.Range.Start.Character)
 		}
 		if dg.Range.End.Line == row {
-			e = lsp.FromUTF16(line, dg.Range.End.Character)
+			e = lspdata.FromUTF16(line, dg.Range.End.Character)
 		}
 		if e == s {
 			e = s + 1

@@ -5,10 +5,10 @@ import (
 	"github.com/alecthomas/chroma/v2/lexers"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/lspdata"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/lspui"
-	"github.com/mm1995tk/shijimi-editor/core/internal/port/lsp"
 )
 
 // HoverPopup is the hover popup of the language server (Core.Hover).
@@ -82,7 +82,7 @@ func (a *Core) hoverDiagsAt(t *Tab, pos buffer.Pos) []HoverDiag {
 	if !t.IsText() || pos.Row < 0 || pos.Row >= len(t.Buf.Lines) {
 		return nil
 	}
-	p := lspPos(t.Buf, pos)
+	p := lspdata.PosOf(t.Buf, pos)
 	var out []HoverDiag
 	for _, d := range a.Lsp.diagnostics(t.Buf.Path) {
 		if !posIn(p, d.Range) {
@@ -112,7 +112,9 @@ func (a *Core) hoverDiagsAt(t *Tab, pos buffer.Pos) []HoverDiag {
 
 // posIn reports whether p is in r; the end counts, so that the character
 // right after a range of width 0 (and the last one of a word) has it.
-func posIn(p lsp.Position, r lsp.Range) bool {
-	after := func(a, b lsp.Position) bool { return a.Line > b.Line || a.Line == b.Line && a.Character >= b.Character }
+func posIn(p lspdata.Position, r lspdata.Range) bool {
+	after := func(a, b lspdata.Position) bool {
+		return a.Line > b.Line || a.Line == b.Line && a.Character >= b.Character
+	}
 	return after(p, r.Start) && after(r.End, p)
 }

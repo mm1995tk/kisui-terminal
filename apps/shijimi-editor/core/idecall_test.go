@@ -16,8 +16,8 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/lspdata"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/ide"
-	"github.com/mm1995tk/shijimi-editor/core/internal/port/lsp"
 )
 
 // ideCall runs a tool and returns the first text block; pending replies are
@@ -314,7 +314,7 @@ func TestCompletionGoesWhenOpenFileMovesTheCursor(t *testing.T) {
 	completionPopup := CompletionPopup{
 		Tab:   tb,
 		start: buffer.Pos{Row: 1, Col: 0},
-		All: []lsp.CompletionItem{{
+		All: []lspdata.CompletionItem{{
 			Label:            "lineword",
 			Detail:           "",
 			Kind:             0,

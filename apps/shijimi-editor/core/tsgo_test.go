@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/config"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/lspdata"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/lsp"
 )
@@ -203,13 +204,13 @@ func (s *fakeServer) serve(r io.Reader, w io.WriteCloser) {
 			w.Close()
 			return
 		case "textDocument/didOpen", "textDocument/didClose":
-			s.add(note{method: m.Method, path: lsp.Path(d.URI), text: d.Text, version: d.Version})
+			s.add(note{method: m.Method, path: lspdata.Path(d.URI), text: d.Text, version: d.Version})
 		case "textDocument/didChange":
 			text := ""
 			if len(m.Params.ContentChanges) > 0 {
 				text = m.Params.ContentChanges[0].Text
 			}
-			s.add(note{method: m.Method, path: lsp.Path(d.URI), text: text, version: d.Version})
+			s.add(note{method: m.Method, path: lspdata.Path(d.URI), text: text, version: d.Version})
 		}
 	}
 }

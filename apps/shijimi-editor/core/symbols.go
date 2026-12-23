@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/lspdata"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/lsp"
 )
@@ -15,7 +16,7 @@ const symbolQueryDelay = 250 * time.Millisecond
 
 type symbolsMsg struct {
 	path string
-	syms []lsp.Symbol
+	syms []lspdata.Symbol
 }
 
 // symbolQueryMsg fires symbolQueryDelay after an edit of the picker's input.
@@ -23,7 +24,7 @@ type symbolQueryMsg struct{ seq int }
 
 type workspaceSymbolsMsg struct {
 	seq  int
-	syms []lsp.Symbol
+	syms []lspdata.Symbol
 }
 
 // queryLater schedules a symbolQueryMsg for the current input.
@@ -59,14 +60,14 @@ func (a *Core) showSymbols(m symbolsMsg) []Effect {
 		}
 	}
 	return a.Pal.Pick(msg.T("symui.title"), items, func(i int) []Effect {
-		return a.jumpTo(lsp.Location{URI: m.syms[i].URI, Range: m.syms[i].Range})
+		return a.jumpTo(lspdata.Location{URI: m.syms[i].URI, Range: m.syms[i].Range})
 	})
 }
 
 // symbolDetail is the dim text after a symbol's name: its kind, the symbol it
 // is inside, and where it is (the file too, when file is not empty).
-func symbolDetail(s lsp.Symbol, file string) msg.Msg {
-	d := lsp.SymbolKindName(s.Kind)
+func symbolDetail(s lspdata.Symbol, file string) msg.Msg {
+	d := lspdata.SymbolKindName(s.Kind)
 	if s.Container != "" {
 		d = d.Add("  ", s.Container)
 	}
@@ -79,7 +80,7 @@ func symbolDetail(s lsp.Symbol, file string) msg.Msg {
 
 // symbolPicker is the project symbol picker: its rows, and the server it asks.
 type symbolPicker struct {
-	rows   []lsp.Symbol
+	rows   []lspdata.Symbol
 	client *lsp.Client
 }
 
@@ -106,7 +107,7 @@ func (a *Core) workspaceSymbols() []Effect {
 		if i >= len(a.wsPick.rows) {
 			return nil
 		}
-		return a.jumpTo(lsp.Location{URI: a.wsPick.rows[i].URI, Range: a.wsPick.rows[i].Range})
+		return a.jumpTo(lspdata.Location{URI: a.wsPick.rows[i].URI, Range: a.wsPick.rows[i].Range})
 	})
 }
 
@@ -138,7 +139,7 @@ func (a *Core) showWorkspaceSymbols(m workspaceSymbolsMsg) {
 	for i, s := range m.syms {
 		items[i] = PaletteItem{
 			Label:   msg.S(s.Name),
-			Detail:  symbolDetail(s, a.Rel(lsp.Path(s.URI))),
+			Detail:  symbolDetail(s, a.Rel(lspdata.Path(s.URI))),
 			matched: nil,
 			index:   0,
 		}

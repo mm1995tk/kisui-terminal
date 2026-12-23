@@ -4,15 +4,15 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/lspdata"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/popup"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
-	"github.com/mm1995tk/shijimi-editor/core/internal/port/lsp"
 )
 
 func TestSignatureOverlay(t *testing.T) {
 	a := newCoreWithText(t, "f(a, b)\n")
 	a.CurText().Buf.Cur.Col = 2
-	signatureHelp := lsp.SignatureHelp{Label: "f(a int, b string)", ParamStart: 9, ParamEnd: 17}
+	signatureHelp := lspdata.SignatureHelp{Label: "f(a int, b string)", ParamStart: 9, ParamEnd: 17}
 	signaturePopup := SignaturePopup{tab: a.CurText(), row: 0, Help: &signatureHelp}
 	s := &signaturePopup
 	ov := s.Overlay()

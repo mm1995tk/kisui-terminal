@@ -2,16 +2,16 @@ package lspui
 
 import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/lspdata"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/popup"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
-	"github.com/mm1995tk/shijimi-editor/core/internal/port/lsp"
 )
 
 // SignatureOverlay is the signature help h as a popup.Overlay: one line, the
 // signature with the active parameter in its own span, anchored at at (nil:
 // nowhere) of the pane pane.
-func SignatureOverlay(h *lsp.SignatureHelp, pane string, at *buffer.Pos) popup.Overlay {
+func SignatureOverlay(h *lspdata.SignatureHelp, pane string, at *buffer.Pos) popup.Overlay {
 	rs := []rune(h.Label)
 	pre, hi, post := rs, []rune(nil), []rune(nil)
 	if h.ParamStart >= 0 && h.ParamEnd <= len(rs) && h.ParamStart < h.ParamEnd {

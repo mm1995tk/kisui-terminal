@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/lspdata"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/picture"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/widget"
@@ -13,14 +14,13 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/markdown"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/proposal"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/ide"
-	"github.com/mm1995tk/shijimi-editor/core/internal/port/lsp"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost"
 )
 
 // Token positions are UTF-16; the roles are per rune.
 func TestSemanticRolesSurrogatePair(t *testing.T) {
 	// UTF-16: a=0, 😀=1-2, b=3, c=4
-	got := SemanticRoles([]string{"a😀bc"}, []lsp.SemanticToken{
+	got := SemanticRoles([]string{"a😀bc"}, []lspdata.SemanticToken{
 		{
 			Line:      0,
 			StartChar: 3,
@@ -38,7 +38,7 @@ func TestSemanticRolesSurrogatePair(t *testing.T) {
 }
 
 func TestSemanticRolesJapanese(t *testing.T) {
-	got := SemanticRoles([]string{"あいう := 1"}, []lsp.SemanticToken{
+	got := SemanticRoles([]string{"あいう := 1"}, []lspdata.SemanticToken{
 		{
 			Line:      0,
 			StartChar: 0,
@@ -54,53 +54,53 @@ func TestSemanticRolesJapanese(t *testing.T) {
 
 func TestSemanticRole(t *testing.T) {
 	cases := []struct {
-		tok  lsp.SemanticToken
+		tok  lspdata.SemanticToken
 		text string
 		want string
 	}{
-		{tok: lsp.SemanticToken{
+		{tok: lspdata.SemanticToken{
 			Type:      "struct",
 			Line:      0,
 			StartChar: 0,
 			Length:    0,
 			Modifiers: nil,
 		}, text: "S", want: "Type"},
-		{tok: lsp.SemanticToken{
+		{tok: lspdata.SemanticToken{
 			Type:      "keyword",
 			Line:      0,
 			StartChar: 0,
 			Length:    0,
 			Modifiers: nil,
 		}, text: "return", want: "Control"},
-		{tok: lsp.SemanticToken{
+		{tok: lspdata.SemanticToken{
 			Type:      "keyword",
 			Line:      0,
 			StartChar: 0,
 			Length:    0,
 			Modifiers: nil,
 		}, text: "func", want: "Keyword"},
-		{tok: lsp.SemanticToken{
+		{tok: lspdata.SemanticToken{
 			Type:      "variable",
 			Modifiers: []string{"readonly"},
 			Line:      0,
 			StartChar: 0,
 			Length:    0,
 		}, text: "x", want: "Const"},
-		{tok: lsp.SemanticToken{
+		{tok: lspdata.SemanticToken{
 			Type:      "variable",
 			Modifiers: []string{"readonly", "defaultLibrary"},
 			Line:      0,
 			StartChar: 0,
 			Length:    0,
 		}, text: "nil", want: ""},
-		{tok: lsp.SemanticToken{
+		{tok: lspdata.SemanticToken{
 			Type:      "string",
 			Line:      0,
 			StartChar: 0,
 			Length:    0,
 			Modifiers: nil,
 		}, text: "x", want: ""},
-		{tok: lsp.SemanticToken{
+		{tok: lspdata.SemanticToken{
 			Type:      "method",
 			Line:      0,
 			StartChar: 0,
@@ -125,7 +125,7 @@ func TestSemanticOverlay(t *testing.T) {
 	h := NewHighlighter("a.go")
 	h.Apply(HighlightMsg{H: h, Version: b.Version, Gen: ThemeGen, Lines: lines,
 		Colors: LexColors(h.Lexer, ChromaStyle, lines)})
-	h.Sem.Apply(SemanticMsg{Ok: true, Lines: lines, Roles: SemanticRoles(lines, []lsp.SemanticToken{
+	h.Sem.Apply(SemanticMsg{Ok: true, Lines: lines, Roles: SemanticRoles(lines, []lspdata.SemanticToken{
 		{
 			Line:      0,
 			StartChar: 5,

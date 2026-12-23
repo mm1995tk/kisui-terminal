@@ -12,6 +12,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/config"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/lspdata"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/popup"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/regular"
@@ -28,7 +29,7 @@ type lspManager struct {
 	clients map[string]*lsp.Client // key: server name + "\x00" + root
 	failed  map[string]bool
 	events  chan lsp.Event
-	Diags   map[string]map[string][]lsp.Diagnostic // path -> server -> diags
+	Diags   map[string]map[string][]lspdata.Diagnostic // path -> server -> diags
 
 	tsgo tsgoState // the command of tsgo (tsgo.go)
 	env  tsgoEnv
@@ -42,7 +43,7 @@ func newLSPManager(cfg *config.Config, root string) *lspManager {
 		clients: map[string]*lsp.Client{},
 		failed:  map[string]bool{},
 		events:  make(chan lsp.Event, 256),
-		Diags:   map[string]map[string][]lsp.Diagnostic{},
+		Diags:   map[string]map[string][]lspdata.Diagnostic{},
 		env:     defaultTSGoEnv(),
 		start:   lsp.Start,
 		tsgo: tsgoState{
@@ -122,8 +123,8 @@ func (m *lspManager) client(t *Tab, capability string) *lsp.Client {
 	return nil
 }
 
-func (m *lspManager) diagnostics(path string) []lsp.Diagnostic {
-	var out []lsp.Diagnostic
+func (m *lspManager) diagnostics(path string) []lspdata.Diagnostic {
+	var out []lspdata.Diagnostic
 	for _, ds := range m.Diags[path] {
 		out = append(out, ds...)
 	}
@@ -144,28 +145,11 @@ func (m *lspManager) restart() {
 	m.stopAll()
 	m.clients = map[string]*lsp.Client{}
 	m.failed = map[string]bool{}
-	m.Diags = map[string]map[string][]lsp.Diagnostic{}
+	m.Diags = map[string]map[string][]lspdata.Diagnostic{}
 	m.forgetTSGo()
 }
 
 // ---- app integration ----
-
-func lspPos(b *buffer.Buffer, p buffer.Pos) lsp.Position {
-	return lsp.Position{Line: p.Row, Character: lsp.ToUTF16(b.Lines[p.Row], p.Col)}
-}
-
-func bufPos(b *buffer.Buffer, p lsp.Position) buffer.Pos {
-	row := Clamp(p.Line, 0, len(b.Lines)-1)
-	return buffer.Pos{Row: row, Col: lsp.FromUTF16(b.Lines[row], p.Character)}
-}
-
-func toEdits(b *buffer.Buffer, tes []lsp.TextEdit) []buffer.Edit {
-	out := make([]buffer.Edit, len(tes))
-	for i, te := range tes {
-		out[i] = buffer.Edit{Start: bufPos(b, te.Range.Start), End: bufPos(b, te.Range.End), Text: te.NewText}
-	}
-	return out
-}
 
 // attachLSP configures a newly opened text tab for its language and opens
 // it on the language servers.
@@ -225,7 +209,7 @@ type HoverMsg struct {
 }
 type locationsMsg struct {
 	title msg.Msg
-	locs  []lsp.Location
+	locs  []lspdata.Location
 }
 
 // CompletionMsg is the language server's completion list for Tab.
@@ -233,12 +217,12 @@ type CompletionMsg struct {
 	Tab     *Tab
 	version int
 	Start   buffer.Pos
-	Items   []lsp.CompletionItem
+	Items   []lspdata.CompletionItem
 }
-type workspaceEditMsg struct{ edit lsp.WorkspaceEdit }
+type workspaceEditMsg struct{ edit lspdata.WorkspaceEdit }
 type formatMsg struct {
 	tab   *Tab
-	edits []lsp.TextEdit
+	edits []lspdata.TextEdit
 	save  bool
 }
 type lspErrMsg struct{ err error }
@@ -268,7 +252,7 @@ func (a *Core) lspRequest(capability string, f func(ctx context.Context, c *lsp.
 
 func (a *Core) hover() []Effect {
 	return a.lspRequest("hoverProvider", func(ctx context.Context, c *lsp.Client, t *Tab) Event {
-		text, err := c.Hover(ctx, t.Buf.Path, lspPos(t.Buf, t.Buf.Cur))
+		text, err := c.Hover(ctx, t.Buf.Path, lspdata.PosOf(t.Buf, t.Buf.Cur))
 		if err != nil {
 			return lspErrMsg{err: err}
 		}
@@ -278,7 +262,7 @@ func (a *Core) hover() []Effect {
 
 func (a *Core) gotoDefinition() []Effect {
 	return a.lspRequest("definitionProvider", func(ctx context.Context, c *lsp.Client, t *Tab) Event {
-		pos := lspPos(t.Buf, t.Buf.Cur)
+		pos := lspdata.PosOf(t.Buf, t.Buf.Cur)
 		locs, err := c.Definition(ctx, t.Buf.Path, pos)
 		if err != nil {
 			return lspErrMsg{err: err}
@@ -296,10 +280,10 @@ func (a *Core) gotoDefinition() []Effect {
 }
 
 // withoutLocation returns locs minus those containing pos in the file at path.
-func withoutLocation(locs []lsp.Location, path string, pos lsp.Position) []lsp.Location {
-	var out []lsp.Location
+func withoutLocation(locs []lspdata.Location, path string, pos lspdata.Position) []lspdata.Location {
+	var out []lspdata.Location
 	for _, l := range locs {
-		if !onLocation([]lsp.Location{l}, path, pos) {
+		if !onLocation([]lspdata.Location{l}, path, pos) {
 			out = append(out, l)
 		}
 	}
@@ -307,12 +291,12 @@ func withoutLocation(locs []lsp.Location, path string, pos lsp.Position) []lsp.L
 }
 
 // onLocation reports whether pos in the file at path lies within one of locs.
-func onLocation(locs []lsp.Location, path string, pos lsp.Position) bool {
-	atOrAfter := func(a, b lsp.Position) bool {
+func onLocation(locs []lspdata.Location, path string, pos lspdata.Position) bool {
+	atOrAfter := func(a, b lspdata.Position) bool {
 		return a.Line > b.Line || (a.Line == b.Line && a.Character >= b.Character)
 	}
 	for _, l := range locs {
-		if lsp.Path(l.URI) == path && atOrAfter(pos, l.Range.Start) && atOrAfter(l.Range.End, pos) {
+		if lspdata.Path(l.URI) == path && atOrAfter(pos, l.Range.Start) && atOrAfter(l.Range.End, pos) {
 			return true
 		}
 	}
@@ -321,7 +305,7 @@ func onLocation(locs []lsp.Location, path string, pos lsp.Position) bool {
 
 func (a *Core) references() []Effect {
 	return a.lspRequest("referencesProvider", func(ctx context.Context, c *lsp.Client, t *Tab) Event {
-		locs, err := c.References(ctx, t.Buf.Path, lspPos(t.Buf, t.Buf.Cur))
+		locs, err := c.References(ctx, t.Buf.Path, lspdata.PosOf(t.Buf, t.Buf.Cur))
 		if err != nil {
 			return lspErrMsg{err: err}
 		}
@@ -338,7 +322,7 @@ func (a *Core) completion() []Effect {
 	version := t.Buf.Version
 	pos := t.Buf.Cur
 	return a.lspRequest("completionProvider", func(ctx context.Context, c *lsp.Client, t *Tab) Event {
-		items, err := c.Completion(ctx, t.Buf.Path, lspPos(t.Buf, pos))
+		items, err := c.Completion(ctx, t.Buf.Path, lspdata.PosOf(t.Buf, pos))
 		if err != nil {
 			return lspErrMsg{err: err}
 		}
@@ -363,7 +347,7 @@ func (a *Core) rename() []Effect {
 			return nil
 		}
 		return a.lspRequest("renameProvider", func(ctx context.Context, c *lsp.Client, t *Tab) Event {
-			we, err := c.Rename(ctx, t.Buf.Path, lspPos(t.Buf, pos), v)
+			we, err := c.Rename(ctx, t.Buf.Path, lspdata.PosOf(t.Buf, pos), v)
 			if err != nil {
 				return lspErrMsg{err: err}
 			}
@@ -394,11 +378,11 @@ func (a *Core) Format(save bool) []Effect {
 
 type codeActionsMsg struct {
 	client  *lsp.Client
-	actions []lsp.CodeAction
+	actions []lspdata.CodeAction
 }
 type codeActionResolvedMsg struct {
 	client *lsp.Client
-	action lsp.CodeAction
+	action lspdata.CodeAction
 }
 
 // codeAction lists the quick fixes and refactorings for the selection, or
@@ -422,16 +406,16 @@ func (a *Core) codeAction() []Effect {
 // diagnostics overlapping it. With no selection and the cursor outside every
 // diagnostic, a diagnostic on the cursor's line is used, so its fix is
 // offered without first moving onto the underlined span.
-func codeActionRange(b *buffer.Buffer, all []lsp.Diagnostic) (lsp.Range, []lsp.Diagnostic) {
+func codeActionRange(b *buffer.Buffer, all []lspdata.Diagnostic) (lspdata.Range, []lspdata.Diagnostic) {
 	s, e, sel := b.Selection()
 	if !sel {
 		s, e = b.Cur, b.Cur
 	}
-	rng := lsp.Range{Start: lspPos(b, s), End: lspPos(b, e)}
-	le := func(p, q lsp.Position) bool {
+	rng := lspdata.Range{Start: lspdata.PosOf(b, s), End: lspdata.PosOf(b, e)}
+	le := func(p, q lspdata.Position) bool {
 		return p.Line < q.Line || p.Line == q.Line && p.Character <= q.Character
 	}
-	var diags []lsp.Diagnostic
+	var diags []lspdata.Diagnostic
 	for _, d := range all {
 		if le(d.Range.Start, rng.End) && le(rng.Start, d.Range.End) {
 			diags = append(diags, d)
@@ -458,7 +442,7 @@ func (a *Core) showCodeActions(m codeActionsMsg) []Effect {
 	}
 	actions := slices.Clone(m.actions)
 	// Preferred fixes first, then the other quick fixes, then refactorings.
-	rank := func(act lsp.CodeAction) int {
+	rank := func(act lspdata.CodeAction) int {
 		switch {
 		case act.IsPreferred:
 			return 0
@@ -511,10 +495,10 @@ func (a *Core) runCodeAction(m codeActionResolvedMsg) []Effect {
 	})
 }
 
-func (a *Core) applyWorkspaceEdit(we lsp.WorkspaceEdit) {
+func (a *Core) applyWorkspaceEdit(we lspdata.WorkspaceEdit) {
 	files, n := 0, 0
 	for uri, edits := range we {
-		path := lsp.Path(uri)
+		path := lspdata.Path(uri)
 		if !a.OpenFile(path) {
 			continue
 		}
@@ -522,7 +506,7 @@ func (a *Core) applyWorkspaceEdit(we lsp.WorkspaceEdit) {
 		if t == nil || t.Kind() != TabText {
 			continue
 		}
-		t.Buf.ApplyEdits(toEdits(t.Buf, edits))
+		t.Buf.ApplyEdits(lspdata.EditsIn(t.Buf, edits))
 		files++
 		n += len(edits)
 	}
@@ -540,7 +524,7 @@ func (a *Core) showLocations(m locationsMsg) []Effect {
 	}
 	items := make([]PaletteItem, len(m.locs))
 	for i, l := range m.locs {
-		p := lsp.Path(l.URI)
+		p := lspdata.Path(l.URI)
 		items[i] = PaletteItem{
 			Label:   msg.S(fmt.Sprintf("%s:%d", a.Rel(p), l.Range.Start.Line+1)),
 			Detail:  msg.S(strings.TrimSpace(lineAt(a, p, l.Range.Start.Line))),
@@ -572,7 +556,7 @@ func lineAt(a *Core, path string, n int) string {
 func (a *Core) diagnosticPicker() []Effect {
 	type entry struct {
 		path string
-		d    lsp.Diagnostic
+		d    lspdata.Diagnostic
 	}
 	var all []entry
 	paths := make([]string, 0, len(a.Lsp.Diags))
@@ -600,7 +584,7 @@ func (a *Core) diagnosticPicker() []Effect {
 		}
 	}
 	return a.Pal.Pick(msg.T("ctx.diagnostics"), items, func(i int) []Effect {
-		return a.showLocations(locationsMsg{title: msg.T("ctx.diagnostics"), locs: []lsp.Location{{URI: lsp.URI(all[i].path), Range: all[i].d.Range}}})
+		return a.showLocations(locationsMsg{title: msg.T("ctx.diagnostics"), locs: []lspdata.Location{{URI: lspdata.URI(all[i].path), Range: all[i].d.Range}}})
 	})
 }
 
@@ -616,10 +600,10 @@ func (a *Core) gotoDiagnostic(dir int) {
 		return
 	}
 	cur := t.Buf.Cur
-	var target *lsp.Diagnostic
+	var target *lspdata.Diagnostic
 	if dir > 0 {
 		for i := range ds {
-			p := bufPos(t.Buf, ds[i].Range.Start)
+			p := lspdata.PosIn(t.Buf, ds[i].Range.Start)
 			if cur.Less(p) {
 				target = &ds[i]
 				break
@@ -630,7 +614,7 @@ func (a *Core) gotoDiagnostic(dir int) {
 		}
 	} else {
 		for i := len(ds) - 1; i >= 0; i-- {
-			p := bufPos(t.Buf, ds[i].Range.Start)
+			p := lspdata.PosIn(t.Buf, ds[i].Range.Start)
 			if p.Less(cur) {
 				target = &ds[i]
 				break
@@ -640,7 +624,7 @@ func (a *Core) gotoDiagnostic(dir int) {
 			target = &ds[len(ds)-1]
 		}
 	}
-	p := bufPos(t.Buf, target.Range.Start)
+	p := lspdata.PosIn(t.Buf, target.Range.Start)
 	t.Buf.Anchor = nil
 	t.Buf.SetCursor(p.Row, buffer.VisualCol(t.Buf.Lines[p.Row], p.Col), false)
 	a.Follow = true
@@ -653,8 +637,8 @@ func (a *Core) gotoDiagnostic(dir int) {
 type CompletionPopup struct {
 	Tab   *Tab
 	start buffer.Pos
-	All   []lsp.CompletionItem
-	Items []lsp.CompletionItem
+	All   []lspdata.CompletionItem
+	Items []lspdata.CompletionItem
 	Sel   int
 }
 
@@ -691,7 +675,7 @@ func (a *Core) acceptCompletion() {
 		text = it.Label
 	}
 	if it.TextEdit != nil {
-		start = bufPos(b, it.TextEdit.Range.Start)
+		start = lspdata.PosIn(b, it.TextEdit.Range.Start)
 		text = it.TextEdit.NewText
 	}
 	if b.Cur.Less(start) {
@@ -765,14 +749,14 @@ func (a *Core) lspStatus() string {
 }
 
 // jumpTo opens the file of l and puts the cursor at the start of its range.
-func (a *Core) jumpTo(l lsp.Location) []Effect {
+func (a *Core) jumpTo(l lspdata.Location) []Effect {
 	a.pushJump()
-	if !a.OpenFile(lsp.Path(l.URI)) {
+	if !a.OpenFile(lspdata.Path(l.URI)) {
 		return nil
 	}
 	t := a.Cur()
 	t.Buf.Anchor = nil
-	p := bufPos(t.Buf, l.Range.Start)
+	p := lspdata.PosIn(t.Buf, l.Range.Start)
 	t.Buf.SetCursor(p.Row, buffer.VisualCol(t.Buf.Lines[p.Row], p.Col), false)
 	a.Follow = true
 	return a.SetFocus(FocusEditor)
@@ -823,7 +807,7 @@ func (a *Core) handleLSPReply(ev lspReply) []Effect {
 		return a.runCodeAction(in)
 	case formatMsg:
 		if len(in.edits) > 0 {
-			in.tab.Buf.ApplyEdits(toEdits(in.tab.Buf, in.edits))
+			in.tab.Buf.ApplyEdits(lspdata.EditsIn(in.tab.Buf, in.edits))
 		}
 		if in.save {
 			return a.saveTab(in.tab)

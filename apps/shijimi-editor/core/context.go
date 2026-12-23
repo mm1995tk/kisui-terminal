@@ -5,8 +5,8 @@ import (
 	"strings"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/lspdata"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
-	"github.com/mm1995tk/shijimi-editor/core/internal/port/lsp"
 )
 
 // CtxPreview is the confirmation box shown before the context is pasted.
@@ -25,7 +25,7 @@ func diagSeverity() map[int]msg.Msg {
 // formatContext renders the current selection (or cursor line) as
 // "path:行-行", the selected text in a fence, and the diagnostics that touch
 // those lines. rows are 0-based and inclusive.
-func (a *Core) formatContext(path string, startRow, endRow int, selected string, diags []lsp.Diagnostic) string {
+func (a *Core) formatContext(path string, startRow, endRow int, selected string, diags []lspdata.Diagnostic) string {
 	var sb strings.Builder
 	if startRow == endRow {
 		fmt.Fprintf(&sb, "%s:%d", path, startRow+1)

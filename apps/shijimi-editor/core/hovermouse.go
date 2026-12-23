@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/lspdata"
 )
 
 // hoverDelay is how long the pointer must rest on a word before its hover shows.
@@ -46,7 +47,7 @@ func (a *Core) HoverDwell(msg HoverDwell) []Effect {
 		return nil // no server yet: stay silent, the pointer did not ask for an error
 	}
 	a.SyncLSP()
-	path, lp := t.Buf.Path, lspPos(t.Buf, pos)
+	path, lp := t.Buf.Path, lspdata.PosOf(t.Buf, pos)
 	mouseHover := MouseHover{Tab: t, Seq: msg.Seq, pos: pos, word: word}
 	origin := &mouseHover
 	return []Effect{RunLSP{Run: func(ctx context.Context) Event {

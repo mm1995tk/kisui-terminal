@@ -7,13 +7,13 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
-	"github.com/mm1995tk/shijimi-editor/core/internal/port/lsp"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/lspdata"
 )
 
 func TestFormatContext(t *testing.T) {
-	diags := []lsp.Diagnostic{
+	diags := []lspdata.Diagnostic{
 		{
-			Range:           lsp.Range{Start: lsp.Position{Line: 1, Character: 0}, End: lsp.Position{Line: 1, Character: 3}},
+			Range:           lspdata.Range{Start: lspdata.Position{Line: 1, Character: 0}, End: lspdata.Position{Line: 1, Character: 3}},
 			Severity:        1,
 			Message:         "bad\nmore",
 			Source:          "gopls",
@@ -22,7 +22,7 @@ func TestFormatContext(t *testing.T) {
 			CodeDescription: nil,
 		},
 		{
-			Range:           lsp.Range{Start: lsp.Position{Line: 9, Character: 0}, End: lsp.Position{Line: 9, Character: 0}},
+			Range:           lspdata.Range{Start: lspdata.Position{Line: 9, Character: 0}, End: lspdata.Position{Line: 9, Character: 0}},
 			Severity:        2,
 			Message:         "far",
 			Source:          "",

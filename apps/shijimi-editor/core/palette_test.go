@@ -7,8 +7,8 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/lspdata"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
-	"github.com/mm1995tk/shijimi-editor/core/internal/port/lsp"
 )
 
 // In a list to choose a row from, Ctrl+J goes down and Ctrl+K goes up (the
@@ -93,7 +93,7 @@ func TestListRowKeysAreCtrlJK(t *testing.T) {
 	a.OpenFile(f)
 	completionPopup := CompletionPopup{
 		Tab:   a.CurText(),
-		Items: make([]lsp.CompletionItem, 3),
+		Items: make([]lspdata.CompletionItem, 3),
 		start: buffer.Pos{Row: 0, Col: 0},
 		All:   nil,
 		Sel:   0,

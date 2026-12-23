@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -16,116 +15,22 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"unicode/utf16"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/config"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/lspdata"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 )
-
-// Position is an LSP position (UTF-16 character offset).
-type Position struct {
-	Line      int `json:"line"`
-	Character int `json:"character"`
-}
-
-// Range is an LSP range.
-type Range struct {
-	Start Position `json:"start"`
-	End   Position `json:"end"`
-}
-
-// Location is an LSP location.
-type Location struct {
-	URI   string `json:"uri"`
-	Range Range  `json:"range"`
-}
-
-// Diagnostic is an LSP diagnostic.
-type Diagnostic struct {
-	Range    Range  `json:"range"`
-	Severity int    `json:"severity,omitempty"`
-	Message  string `json:"message"`
-	Source   string `json:"source,omitempty"`
-	// Code and Data are kept verbatim so a code action request can hand the
-	// diagnostic back to the server unchanged.
-	Code json.RawMessage `json:"code,omitempty"`
-	Data json.RawMessage `json:"data,omitempty"`
-	// CodeDescription links to a page that explains Code.
-	CodeDescription *CodeDescription `json:"codeDescription,omitempty"`
-}
-
-// CodeDescription is where a diagnostic's code is explained.
-type CodeDescription struct {
-	Href string `json:"href"`
-}
-
-// CodeString is the diagnostic's code as text: a string or a number. It is
-// "" when there is none.
-func (d Diagnostic) CodeString() string {
-	if len(d.Code) == 0 {
-		return ""
-	}
-	var s string
-	if json.Unmarshal(d.Code, &s) == nil {
-		return s
-	}
-	var n json.Number
-	if json.Unmarshal(d.Code, &n) == nil {
-		return n.String()
-	}
-	return ""
-}
-
-// TextEdit is an LSP text edit.
-type TextEdit struct {
-	Range   Range  `json:"range"`
-	NewText string `json:"newText"`
-}
-
-// CompletionItem is the subset of an LSP completion item we use.
-type CompletionItem struct {
-	Label      string    `json:"label"`
-	Detail     string    `json:"detail"`
-	Kind       int       `json:"kind"`
-	InsertText string    `json:"insertText"`
-	FilterText string    `json:"filterText"`
-	SortText   string    `json:"sortText"`
-	TextEdit   *TextEdit `json:"textEdit"`
-	// InsertTextFormat 2 means snippet syntax.
-	InsertTextFormat int `json:"insertTextFormat"`
-}
-
-// WorkspaceEdit maps file URIs to edits.
-type WorkspaceEdit map[string][]TextEdit
-
-// Command is an LSP command the server runs via workspace/executeCommand.
-type Command struct {
-	Title     string            `json:"title"`
-	Command   string            `json:"command"`
-	Arguments []json.RawMessage `json:"arguments,omitempty"`
-}
-
-// CodeAction is an LSP code action (quick fix or refactoring). Raw keeps the
-// server's object for codeAction/resolve.
-type CodeAction struct {
-	Title       string
-	Kind        string
-	IsPreferred bool
-	Edit        WorkspaceEdit
-	Command     *Command
-	Raw         json.RawMessage
-}
 
 // Event is an asynchronous notification from a server.
 type Event struct {
 	Server      string
 	URI         string
-	Diagnostics []Diagnostic
+	Diagnostics []lspdata.Diagnostic
 	Message     string
 	Err         error
 	// Edit is set when the server asks the editor to apply a workspace edit
 	// (workspace/applyEdit), e.g. while running a code action's command.
-	Edit WorkspaceEdit
+	Edit lspdata.WorkspaceEdit
 	// Document is set when the server asks the editor to show a file or web
 	// page (window/showDocument).
 	Document string
@@ -257,10 +162,10 @@ func newClient(s *config.Server, root string, w io.WriteCloser, events chan<- Ev
 func (c *Client) initialize() {
 	params := map[string]any{
 		"processId": os.Getpid(),
-		"rootUri":   URI(c.Root),
+		"rootUri":   lspdata.URI(c.Root),
 		"rootPath":  c.Root,
 		"workspaceFolders": []map[string]any{
-			{"uri": URI(c.Root), "name": filepath.Base(c.Root)},
+			{"uri": lspdata.URI(c.Root), "name": filepath.Base(c.Root)},
 		},
 		"initializationOptions": c.server.Config,
 		"capabilities": map[string]any{
@@ -662,7 +567,7 @@ func (c *Client) handleRequest(id json.RawMessage, method string, params json.Ra
 		result = map[string]any{"success": true}
 	}
 	if method == "workspace/workspaceFolders" {
-		result = []map[string]any{{"uri": URI(c.Root), "name": filepath.Base(c.Root)}}
+		result = []map[string]any{{"uri": lspdata.URI(c.Root), "name": filepath.Base(c.Root)}}
 	}
 	_ = c.write(map[string]any{"id": id, "result": result})
 }
@@ -686,8 +591,8 @@ func (c *Client) handleNotification(method string, params json.RawMessage) {
 	switch method {
 	case "textDocument/publishDiagnostics":
 		var p struct {
-			URI         string       `json:"uri"`
-			Diagnostics []Diagnostic `json:"diagnostics"`
+			URI         string               `json:"uri"`
+			Diagnostics []lspdata.Diagnostic `json:"diagnostics"`
 		}
 		if json.Unmarshal(params, &p) == nil {
 			c.events <- Event{
@@ -726,36 +631,36 @@ func (c *Client) handleNotification(method string, params json.RawMessage) {
 // DidOpen notifies the server about an opened document.
 func (c *Client) DidOpen(path, languageID, text string, version int) {
 	c.document("textDocument/didOpen", map[string]any{
-		"textDocument": map[string]any{"uri": URI(path), "languageId": languageID, "version": version, "text": text},
+		"textDocument": map[string]any{"uri": lspdata.URI(path), "languageId": languageID, "version": version, "text": text},
 	})
 }
 
 // DidChange sends the full new text of a document.
 func (c *Client) DidChange(path, text string, version int) {
 	c.document("textDocument/didChange", map[string]any{
-		"textDocument":   map[string]any{"uri": URI(path), "version": version},
+		"textDocument":   map[string]any{"uri": lspdata.URI(path), "version": version},
 		"contentChanges": []map[string]any{{"text": text}},
 	})
 }
 
 // DidSave notifies the server that a document was saved.
 func (c *Client) DidSave(path string) {
-	c.document("textDocument/didSave", map[string]any{"textDocument": map[string]any{"uri": URI(path)}})
+	c.document("textDocument/didSave", map[string]any{"textDocument": map[string]any{"uri": lspdata.URI(path)}})
 }
 
 // DidClose notifies the server that a document was closed.
 func (c *Client) DidClose(path string) {
-	c.document("textDocument/didClose", map[string]any{"textDocument": map[string]any{"uri": URI(path)}})
+	c.document("textDocument/didClose", map[string]any{"textDocument": map[string]any{"uri": lspdata.URI(path)}})
 }
 
 // ---- requests ----
 
-func docPos(path string, pos Position) map[string]any {
-	return map[string]any{"textDocument": map[string]any{"uri": URI(path)}, "position": pos}
+func docPos(path string, pos lspdata.Position) map[string]any {
+	return map[string]any{"textDocument": map[string]any{"uri": lspdata.URI(path)}, "position": pos}
 }
 
 // Hover returns hover text at pos.
-func (c *Client) Hover(ctx context.Context, path string, pos Position) (string, error) {
+func (c *Client) Hover(ctx context.Context, path string, pos lspdata.Position) (string, error) {
 	var res struct {
 		Contents json.RawMessage `json:"contents"`
 	}
@@ -795,7 +700,7 @@ func hoverText(raw json.RawMessage) string {
 }
 
 // Definition returns the definition locations of the symbol at pos.
-func (c *Client) Definition(ctx context.Context, path string, pos Position) ([]Location, error) {
+func (c *Client) Definition(ctx context.Context, path string, pos lspdata.Position) ([]lspdata.Location, error) {
 	var raw json.RawMessage
 	if err := c.Call(ctx, "textDocument/definition", docPos(path, pos), &raw); err != nil {
 		return nil, err
@@ -804,7 +709,7 @@ func (c *Client) Definition(ctx context.Context, path string, pos Position) ([]L
 }
 
 // References returns all references to the symbol at pos.
-func (c *Client) References(ctx context.Context, path string, pos Position) ([]Location, error) {
+func (c *Client) References(ctx context.Context, path string, pos lspdata.Position) ([]lspdata.Location, error) {
 	p := docPos(path, pos)
 	p["context"] = map[string]any{"includeDeclaration": true}
 	var raw json.RawMessage
@@ -814,21 +719,21 @@ func (c *Client) References(ctx context.Context, path string, pos Position) ([]L
 	return parseLocations(raw), nil
 }
 
-func parseLocations(raw json.RawMessage) []Location {
-	var one Location
+func parseLocations(raw json.RawMessage) []lspdata.Location {
+	var one lspdata.Location
 	if json.Unmarshal(raw, &one) == nil && one.URI != "" {
-		return []Location{one}
+		return []lspdata.Location{one}
 	}
 	var many []struct {
-		Location
-		TargetURI            string `json:"targetUri"`
-		TargetSelectionRange Range  `json:"targetSelectionRange"`
+		lspdata.Location
+		TargetURI            string        `json:"targetUri"`
+		TargetSelectionRange lspdata.Range `json:"targetSelectionRange"`
 	}
 	json.Unmarshal(raw, &many)
-	out := make([]Location, 0, len(many))
+	out := make([]lspdata.Location, 0, len(many))
 	for _, l := range many {
 		if l.TargetURI != "" {
-			out = append(out, Location{URI: l.TargetURI, Range: l.TargetSelectionRange})
+			out = append(out, lspdata.Location{URI: l.TargetURI, Range: l.TargetSelectionRange})
 		} else {
 			out = append(out, l.Location)
 		}
@@ -836,15 +741,8 @@ func parseLocations(raw json.RawMessage) []Location {
 	return out
 }
 
-// SignatureHelp is the active signature at a call. The active parameter is
-// the rune range [ParamStart, ParamEnd) of Label; both are -1 when unknown.
-type SignatureHelp struct {
-	Label                string
-	ParamStart, ParamEnd int
-}
-
 // SignatureHelp returns the signature of the call around pos, or nil.
-func (c *Client) SignatureHelp(ctx context.Context, path string, pos Position) (*SignatureHelp, error) {
+func (c *Client) SignatureHelp(ctx context.Context, path string, pos lspdata.Position) (*lspdata.SignatureHelp, error) {
 	var raw json.RawMessage
 	if err := c.Call(ctx, "textDocument/signatureHelp", docPos(path, pos), &raw); err != nil {
 		return nil, err
@@ -852,7 +750,7 @@ func (c *Client) SignatureHelp(ctx context.Context, path string, pos Position) (
 	return parseSignatureHelp(raw), nil
 }
 
-func parseSignatureHelp(raw json.RawMessage) *SignatureHelp {
+func parseSignatureHelp(raw json.RawMessage) *lspdata.SignatureHelp {
 	var res struct {
 		Signatures []struct {
 			Label      string `json:"label"`
@@ -875,7 +773,7 @@ func parseSignatureHelp(raw json.RawMessage) *SignatureHelp {
 	if sig.Label == "" {
 		return nil
 	}
-	signatureHelp := SignatureHelp{Label: sig.Label, ParamStart: -1, ParamEnd: -1}
+	signatureHelp := lspdata.SignatureHelp{Label: sig.Label, ParamStart: -1, ParamEnd: -1}
 	out := &signatureHelp
 	n := -1
 	if sig.ActiveParameter != nil {
@@ -891,7 +789,7 @@ func parseSignatureHelp(raw json.RawMessage) *SignatureHelp {
 	var name string
 	switch {
 	case json.Unmarshal(sig.Parameters[n].Label, &span) == nil:
-		out.ParamStart, out.ParamEnd = FromUTF16(label, span[0]), FromUTF16(label, span[1])
+		out.ParamStart, out.ParamEnd = lspdata.FromUTF16(label, span[0]), lspdata.FromUTF16(label, span[1])
 	case json.Unmarshal(sig.Parameters[n].Label, &name) == nil && name != "":
 		if at := strings.Index(sig.Label, name); at >= 0 {
 			out.ParamStart = len([]rune(sig.Label[:at]))
@@ -902,24 +800,24 @@ func parseSignatureHelp(raw json.RawMessage) *SignatureHelp {
 }
 
 // Completion returns completion items at pos.
-func (c *Client) Completion(ctx context.Context, path string, pos Position) ([]CompletionItem, error) {
+func (c *Client) Completion(ctx context.Context, path string, pos lspdata.Position) ([]lspdata.CompletionItem, error) {
 	var raw json.RawMessage
 	if err := c.Call(ctx, "textDocument/completion", docPos(path, pos), &raw); err != nil {
 		return nil, err
 	}
 	var list struct {
-		Items []CompletionItem `json:"items"`
+		Items []lspdata.CompletionItem `json:"items"`
 	}
 	if json.Unmarshal(raw, &list) == nil && list.Items != nil {
 		return list.Items, nil
 	}
-	var items []CompletionItem
+	var items []lspdata.CompletionItem
 	json.Unmarshal(raw, &items)
 	return items, nil
 }
 
 // Rename returns the edits needed to rename the symbol at pos.
-func (c *Client) Rename(ctx context.Context, path string, pos Position, newName string) (WorkspaceEdit, error) {
+func (c *Client) Rename(ctx context.Context, path string, pos lspdata.Position, newName string) (lspdata.WorkspaceEdit, error) {
 	p := docPos(path, pos)
 	p["newName"] = newName
 	var raw json.RawMessage
@@ -931,18 +829,18 @@ func (c *Client) Rename(ctx context.Context, path string, pos Position, newName 
 
 // parseWorkspaceEdit reads both the "changes" and the "documentChanges"
 // forms. File operations (create, rename, delete) are skipped.
-func parseWorkspaceEdit(raw json.RawMessage) WorkspaceEdit {
+func parseWorkspaceEdit(raw json.RawMessage) lspdata.WorkspaceEdit {
 	var res struct {
-		Changes         map[string][]TextEdit `json:"changes"`
+		Changes         map[string][]lspdata.TextEdit `json:"changes"`
 		DocumentChanges []struct {
 			TextDocument struct {
 				URI string `json:"uri"`
 			} `json:"textDocument"`
-			Edits []TextEdit `json:"edits"`
+			Edits []lspdata.TextEdit `json:"edits"`
 		} `json:"documentChanges"`
 	}
 	json.Unmarshal(raw, &res)
-	we := WorkspaceEdit{}
+	we := lspdata.WorkspaceEdit{}
 	for uri, edits := range res.Changes {
 		we[uri] = append(we[uri], edits...)
 	}
@@ -956,20 +854,20 @@ func parseWorkspaceEdit(raw json.RawMessage) WorkspaceEdit {
 
 // CodeActions returns the code actions for rng, given the diagnostics that
 // overlap it.
-func (c *Client) CodeActions(ctx context.Context, path string, rng Range, diags []Diagnostic) ([]CodeAction, error) {
+func (c *Client) CodeActions(ctx context.Context, path string, rng lspdata.Range, diags []lspdata.Diagnostic) ([]lspdata.CodeAction, error) {
 	if diags == nil {
-		diags = []Diagnostic{}
+		diags = []lspdata.Diagnostic{}
 	}
 	var raw []json.RawMessage
 	err := c.Call(ctx, "textDocument/codeAction", map[string]any{
-		"textDocument": map[string]any{"uri": URI(path)},
+		"textDocument": map[string]any{"uri": lspdata.URI(path)},
 		"range":        rng,
 		"context":      map[string]any{"diagnostics": diags, "triggerKind": 1},
 	}, &raw)
 	if err != nil {
 		return nil, err
 	}
-	out := make([]CodeAction, 0, len(raw))
+	out := make([]lspdata.CodeAction, 0, len(raw))
 	for _, r := range raw {
 		if a, ok := parseCodeAction(r); ok {
 			out = append(out, a)
@@ -980,7 +878,7 @@ func (c *Client) CodeActions(ctx context.Context, path string, rng Range, diags 
 
 // parseCodeAction reads a CodeAction, or a bare Command (whose "command"
 // field is a string rather than an object). Disabled actions are dropped.
-func parseCodeAction(raw json.RawMessage) (CodeAction, bool) {
+func parseCodeAction(raw json.RawMessage) (lspdata.CodeAction, bool) {
 	var a struct {
 		Title       string          `json:"title"`
 		Kind        string          `json:"kind"`
@@ -990,7 +888,7 @@ func parseCodeAction(raw json.RawMessage) (CodeAction, bool) {
 		Command     json.RawMessage `json:"command"`
 	}
 	if json.Unmarshal(raw, &a) != nil || a.Title == "" || len(a.Disabled) > 0 {
-		return CodeAction{
+		return lspdata.CodeAction{
 			Title:       "",
 			Kind:        "",
 			IsPreferred: false,
@@ -999,12 +897,12 @@ func parseCodeAction(raw json.RawMessage) (CodeAction, bool) {
 			Raw:         nil,
 		}, false
 	}
-	var edit WorkspaceEdit
+	var edit lspdata.WorkspaceEdit
 	if len(a.Edit) > 0 {
 		edit = parseWorkspaceEdit(a.Edit)
 	}
-	var cmd Command
-	var command *Command
+	var cmd lspdata.Command
+	var command *lspdata.Command
 	var name string
 	if json.Unmarshal(a.Command, &name) == nil {
 		if json.Unmarshal(raw, &cmd) == nil {
@@ -1013,7 +911,7 @@ func parseCodeAction(raw json.RawMessage) (CodeAction, bool) {
 	} else if json.Unmarshal(a.Command, &cmd) == nil && cmd.Command != "" {
 		command = &cmd
 	}
-	return CodeAction{
+	return lspdata.CodeAction{
 		Title:       a.Title,
 		Kind:        a.Kind,
 		IsPreferred: a.IsPreferred,
@@ -1025,7 +923,7 @@ func parseCodeAction(raw json.RawMessage) (CodeAction, bool) {
 
 // ResolveCodeAction fills in an action's edit via codeAction/resolve when the
 // server left it out.
-func (c *Client) ResolveCodeAction(ctx context.Context, a CodeAction) (CodeAction, error) {
+func (c *Client) ResolveCodeAction(ctx context.Context, a lspdata.CodeAction) (lspdata.CodeAction, error) {
 	if a.Edit != nil || !c.resolvesCodeActions() {
 		return a, nil
 	}
@@ -1047,7 +945,7 @@ func (c *Client) resolvesCodeActions() bool {
 
 // ExecuteCommand asks the server to run a command. Edits the command makes
 // arrive as workspace/applyEdit requests and are reported as Events.
-func (c *Client) ExecuteCommand(ctx context.Context, cmd Command) error {
+func (c *Client) ExecuteCommand(ctx context.Context, cmd lspdata.Command) error {
 	p := map[string]any{"command": cmd.Command}
 	if len(cmd.Arguments) > 0 {
 		p["arguments"] = cmd.Arguments
@@ -1056,50 +954,11 @@ func (c *Client) ExecuteCommand(ctx context.Context, cmd Command) error {
 }
 
 // Format returns formatting edits for a document.
-func (c *Client) Format(ctx context.Context, path string, tabSize int, spaces bool) ([]TextEdit, error) {
-	var edits []TextEdit
+func (c *Client) Format(ctx context.Context, path string, tabSize int, spaces bool) ([]lspdata.TextEdit, error) {
+	var edits []lspdata.TextEdit
 	err := c.Call(ctx, "textDocument/formatting", map[string]any{
-		"textDocument": map[string]any{"uri": URI(path)},
+		"textDocument": map[string]any{"uri": lspdata.URI(path)},
 		"options":      map[string]any{"tabSize": tabSize, "insertSpaces": spaces},
 	}, &edits)
 	return edits, err
-}
-
-// ---- conversions ----
-
-// URI converts a path into a file:// URI.
-func URI(path string) string {
-	abs, _ := filepath.Abs(path)
-	url2 := url.URL{Scheme: "file", Path: abs}
-	return url2.String()
-}
-
-// Path converts a file:// URI into a path.
-func Path(uri string) string {
-	u, err := url.Parse(uri)
-	if err != nil || u.Scheme != "file" {
-		return uri
-	}
-	return u.Path
-}
-
-// ToUTF16 converts a rune column into a UTF-16 offset.
-func ToUTF16(line []rune, col int) int {
-	n := 0
-	for i := 0; i < col && i < len(line); i++ {
-		n += len(utf16.Encode([]rune{line[i]}))
-	}
-	return n
-}
-
-// FromUTF16 converts a UTF-16 offset into a rune column.
-func FromUTF16(line []rune, off int) int {
-	n := 0
-	for i, r := range line {
-		if n >= off {
-			return i
-		}
-		n += len(utf16.Encode([]rune{r}))
-	}
-	return len(line)
 }

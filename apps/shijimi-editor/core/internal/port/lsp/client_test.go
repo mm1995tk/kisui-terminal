@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/config"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/lspdata"
 )
 
 func TestHoverText(t *testing.T) {
@@ -92,7 +93,7 @@ func TestParseDocumentSymbolsFlat(t *testing.T) {
 func TestParseWorkspaceSymbols(t *testing.T) {
 	// A WorkspaceSymbol's location may carry only the uri.
 	got := parseSymbolInformation(json.RawMessage(`[{"name":"X","kind":5,"location":{"uri":"file:///x.go"}}]`), "")
-	if len(got) != 1 || got[0].URI != "file:///x.go" || SymbolKindName(got[0].Kind).Key != "sym.class" {
+	if len(got) != 1 || got[0].URI != "file:///x.go" || lspdata.SymbolKindName(got[0].Kind).Key != "sym.class" {
 		t.Errorf("got %+v", got)
 	}
 }
@@ -133,7 +134,7 @@ func TestDecodeSemanticTokens(t *testing.T) {
 		0, 0, 1, 9, 0, // unknown type index
 	}
 	got := decodeSemanticTokens(data, types, mods)
-	want := []SemanticToken{
+	want := []lspdata.SemanticToken{
 		{Line: 0, StartChar: 5, Length: 3, Type: "function", Modifiers: []string{"declaration"}},
 		{Line: 0, StartChar: 9, Length: 2, Type: "variable", Modifiers: []string{"declaration", "readonly"}},
 		{Line: 2, StartChar: 1, Length: 4, Type: "type", Modifiers: nil},
