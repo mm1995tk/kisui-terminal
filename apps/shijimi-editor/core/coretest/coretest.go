@@ -5,6 +5,7 @@ package coretest
 
 import (
 	"github.com/mm1995tk/shijimi-editor/core"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/picture"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/widget"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/markdown"
@@ -26,6 +27,16 @@ func MdRow(spans ...style.Span) core.Line { return markdown.Row(spans...) }
 
 // PlainSpan is text in the plain style (markdown.PlainSpan).
 func PlainSpan(text string) style.Span { return markdown.PlainSpan(text) }
+
+// BlobFile, with a path after it, is the Blob of an image read from that file
+// (picture.BlobFile).
+const BlobFile = picture.BlobFile
+
+// LoadImage loads the image at path (picture.Load).
+func LoadImage(path string) *core.ImageView { return picture.Load(path) }
+
+// ImageFromData is an image made of already-loaded bytes (picture.FromData).
+func ImageFromData(name string, data []byte) *core.ImageView { return picture.FromData(name, data) }
 
 // NewInputField is an empty one-line text field of at most limit runes (0 for
 // no limit) (widget.NewInputField).

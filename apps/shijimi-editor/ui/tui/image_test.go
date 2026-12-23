@@ -12,11 +12,12 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core"
+	"github.com/mm1995tk/shijimi-editor/core/coretest"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/draw"
 )
 
 func TestImageViewSendsOncePerSize(t *testing.T) {
-	core.CellW, core.CellH = 10, 20
+	core.UpdateCellSize(10, 20)
 	takeGraphics()
 	imageView := core.ImageView{
 		Path:      "a.png",
@@ -67,7 +68,7 @@ func TestImageViewFromData(t *testing.T) {
 	if err := png.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 4, 4))); err != nil {
 		t.Fatal(err)
 	}
-	v := core.NewImageViewFromData("page.png", buf.Bytes())
+	v := coretest.ImageFromData("page.png", buf.Bytes())
 	if v.Err != nil || v.Format != "png" || v.Name() != "page.png" {
 		t.Fatalf("view = %+v", v)
 	}
@@ -108,7 +109,7 @@ func TestImageViewFromData(t *testing.T) {
 }
 
 func TestBuildImagePane(t *testing.T) {
-	core.CellW, core.CellH = 10, 20
+	core.UpdateCellSize(10, 20)
 	imageView := core.ImageView{
 		Path:      "/x/a.png",
 		Img:       image.NewRGBA(image.Rect(0, 0, 400, 300)),
@@ -125,7 +126,7 @@ func TestBuildImagePane(t *testing.T) {
 	v := &imageView
 	a := appWithTabs(t, nil, core.NewImageTab(v))
 	p := a.core.BuildImagePane(a.core.Tabs[0], 30, 12)
-	want := core.PaneImage{Blob: core.BlobFile + "/x/a.png", Width: 400, Height: 300, Format: "png", Size: 2048}
+	want := core.PaneImage{Blob: coretest.BlobFile + "/x/a.png", Width: 400, Height: 300, Format: "png", Size: 2048}
 	if p.Kind != core.KindImage || p.Title.Text != "a.png" || p.Image == nil || *p.Image != want || tr(p.Caption) != "PNG  400×300  2.0 KB" {
 		t.Fatalf("pane = %+v", p)
 	}

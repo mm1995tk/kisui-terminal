@@ -356,7 +356,7 @@ func TestMarkdownImageInPreview(t *testing.T) {
 		t.Fatalf("only local images should load: %v", a.core.Previews.Images)
 	}
 	for path := range a.core.Previews.Images {
-		a.core.HandleMDImageDone(core.MdImageDoneMsg{Path: path, Stamp: a.core.Previews.Images[path].Stamp, Img: core.NewImageView(path)})
+		a.core.HandleMDImageDone(core.MdImageDoneMsg{Path: path, Stamp: a.core.Previews.Images[path].Stamp, Img: coretest.LoadImage(path)})
 	}
 	lines := a.previewLines(a.core.Tabs[0], w, 40)
 	for _, l := range lines {
@@ -412,7 +412,7 @@ func TestMarkdownImageReloadedWhenFileChanges(t *testing.T) {
 		if a.core.SyncPreview() == nil {
 			t.Fatal("expected the image to load")
 		}
-		a.core.HandleMDImageDone(core.MdImageDoneMsg{Path: path, Stamp: a.core.Previews.Images[path].Stamp, Img: core.NewImageView(path)})
+		a.core.HandleMDImageDone(core.MdImageDoneMsg{Path: path, Stamp: a.core.Previews.Images[path].Stamp, Img: coretest.LoadImage(path)})
 	}
 
 	// written in the document before the file exists
@@ -436,11 +436,11 @@ func TestMarkdownImageReloadedWhenFileChanges(t *testing.T) {
 		t.Fatal("the old image should stay shown while the new one loads")
 	}
 	// a result read before the last change is dropped
-	a.core.HandleMDImageDone(core.MdImageDoneMsg{Path: path, Stamp: old, Img: core.NewImageView(path)})
+	a.core.HandleMDImageDone(core.MdImageDoneMsg{Path: path, Stamp: old, Img: coretest.LoadImage(path)})
 	if job.Img.RowsFor(30) != first {
 		t.Fatal("stale result must be ignored")
 	}
-	a.core.HandleMDImageDone(core.MdImageDoneMsg{Path: path, Stamp: job.Stamp, Img: core.NewImageView(path)})
+	a.core.HandleMDImageDone(core.MdImageDoneMsg{Path: path, Stamp: job.Stamp, Img: coretest.LoadImage(path)})
 	if job.Img.RowsFor(30) == first {
 		t.Fatal("image should have been read again")
 	}

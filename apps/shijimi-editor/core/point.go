@@ -9,6 +9,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/ctl"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/hang"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/picture"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/agent"
 )
 
@@ -77,7 +78,7 @@ func (a *Core) pointTarget(p agent.Pointer) (agent.Pointer, msg.Msg) {
 	if err != nil || st.IsDir() {
 		return p, msg.T("ctl.point.nofile", rel)
 	}
-	if isImage(p.Path) || MediaKind(p.Path) != "" {
+	if picture.Readable(p.Path) || MediaKind(p.Path) != "" {
 		return p, msg.T("ctl.cantopen").Add(rel) // OpenFile would show it as a picture, not lines
 	}
 	open := a.openTab(p.Path)

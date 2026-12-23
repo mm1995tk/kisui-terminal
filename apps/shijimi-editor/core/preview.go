@@ -17,6 +17,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/cells"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/picture"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/markdown"
 )
@@ -66,7 +67,7 @@ type previewJobs struct {
 type previewJob struct {
 	done bool
 	Err  msg.Msg
-	Img  *ImageView
+	Img  *picture.View
 
 	// stamp is the size and modification time of an image file when it was
 	// last read; a change makes it read again.
@@ -146,7 +147,7 @@ func mdImagePath(mdPath, src string) string {
 type MdImageDoneMsg struct {
 	Path  string
 	Stamp fileStamp
-	Img   *ImageView
+	Img   *picture.View
 }
 
 // MermaidKey is the cache key of the diagram code.
@@ -232,7 +233,7 @@ func (a *Core) SyncPreview() []Effect {
 		a.Previews.Mermaid[key] = job
 		png := filepath.Join(mermaidCacheDir(), key+".png")
 		if _, err := os.Stat(png); err == nil {
-			job.done, job.Img = true, NewImageView(png)
+			job.done, job.Img = true, picture.Load(png)
 			continue
 		}
 		if strings.TrimSpace(a.Cfg.Editor.MermaidCommand) == "" {
@@ -297,7 +298,7 @@ func (pj *previewJobs) MermaidDone(m MermaidDoneMsg) {
 		job.Err = msg.Of(m.Err)
 		return
 	}
-	job.Img = NewImageView(m.png)
+	job.Img = picture.Load(m.png)
 	if job.Img.Err != nil {
 		job.Err = msg.Of(job.Img.Err)
 		job.Img = nil
@@ -341,7 +342,7 @@ func (a *Core) syncMDImages() []Effect {
 		}
 		// a job being read again keeps showing the old result until the new one arrives
 		job.Stamp = stamp
-		cmds = append(cmds, async(func() Event { return MdImageDoneMsg{Path: path, Stamp: stamp, Img: NewImageView(path)} }))
+		cmds = append(cmds, async(func() Event { return MdImageDoneMsg{Path: path, Stamp: stamp, Img: picture.Load(path)} }))
 	}
 	for path, job := range a.Previews.Images {
 		if !wanted[path] {
@@ -401,21 +402,18 @@ func (a *Core) mdImageLines(mdPath string) func(alt, src string, w int) *markdow
 				Link:      "",
 			}), w)...)}, nil
 		}
-		return jobLines(a.text, a.Previews.Images[path], BlobFile+path, w, msg.T("preview.loadingimage"), src+": ", label)
+		return jobLines(a.text, a.Previews.Images[path], picture.BlobFile+path, w, msg.T("preview.loadingimage"), src+": ", label)
 	}
 }
 
-// What a PaneImage.Blob of the preview names: a local image file, or a
-// mermaid diagram by the key of its source.
-const (
-	BlobFile    = "file:"
-	blobMermaid = "mermaid:"
-)
+// blobMermaid, with the key of its source, is the Blob of a mermaid diagram of
+// the preview. That of a local image is a picture.BlobFile.
+const blobMermaid = "mermaid:"
 
 // Image is the image that a Blob of the preview names, nil when it is
 // gone.
-func (pj *previewJobs) Image(blob string) *ImageView {
-	if path, ok := strings.CutPrefix(blob, BlobFile); ok {
+func (pj *previewJobs) Image(blob string) *picture.View {
+	if path, ok := strings.CutPrefix(blob, picture.BlobFile); ok {
 		if job := pj.Images[path]; job != nil {
 			return job.Img
 		}

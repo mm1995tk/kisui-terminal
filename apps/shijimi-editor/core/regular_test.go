@@ -1,9 +1,6 @@
 package core
 
 import (
-	"bytes"
-	"encoding/binary"
-	"hash/crc32"
 	"os"
 	"path/filepath"
 	"syscall"
@@ -21,27 +18,6 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/ide"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost"
 )
-
-// An image whose header claims more pixels than the limit is not decoded.
-func TestDecodeImageChecksTheSize(t *testing.T) {
-	pngOf := func(w, h uint32) []byte {
-		var b bytes.Buffer
-		b.Write([]byte("\x89PNG\r\n\x1a\n"))
-		ihdr := make([]byte, 13)
-		binary.BigEndian.PutUint32(ihdr[0:], w)
-		binary.BigEndian.PutUint32(ihdr[4:], h)
-		ihdr[8], ihdr[9] = 8, 6 // 8 bits, RGBA
-		binary.Write(&b, binary.BigEndian, uint32(len(ihdr)))
-		chunk := append([]byte("IHDR"), ihdr...)
-		b.Write(chunk)
-		binary.Write(&b, binary.BigEndian, crc32.ChecksumIEEE(chunk))
-		return b.Bytes()
-	}
-	v := NewImageViewFromData("big.png", pngOf(100000, 100000))
-	if v.Img != nil || v.Err == nil {
-		t.Fatalf("a huge image was decoded: %v", v.Err)
-	}
-}
 
 // The other readers of files refuse a device or a FIFO too, and the diff of an
 // untracked symlink is the path it points to, not what is there.

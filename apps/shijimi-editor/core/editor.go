@@ -7,6 +7,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/cells"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/config"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/picture"
 )
 
 type tabKind int
@@ -38,8 +39,8 @@ type headView struct {
 // field (Buf, Md, ...) read on an image tab is a nil dereference, not a zero
 // value. Ask Kind (or IsText) before reading one on a tab that may be an image.
 type Tab struct {
-	*textPart            // what a text tab has; nil on an image tab
-	img       *ImageView // the image of an image tab; nil on a text tab
+	*textPart               // what a text tab has; nil on an image tab
+	img       *picture.View // the image of an image tab; nil on a text tab
 
 	// a transient tab (VS Code: preview) gives way to the next one until
 	// kept. Both kinds can be one (an image previewed from the file tree).
@@ -74,7 +75,7 @@ type tabDiff struct {
 }
 
 // NewImageTab is a tab that shows the image v.
-func NewImageTab(v *ImageView) *Tab {
+func NewImageTab(v *picture.View) *Tab {
 	tab2 := Tab{textPart: nil, img: v, Transient: false, transientVer: 0}
 	return &tab2
 }
@@ -122,7 +123,7 @@ func (t *Tab) Kind() tabKind {
 func (t *Tab) IsText() bool { return t != nil && t.textPart != nil }
 
 // Image is the image of an image tab, or nil on a text tab.
-func (t *Tab) Image() *ImageView { return t.img }
+func (t *Tab) Image() *picture.View { return t.img }
 
 // Title is the name the tab bar shows for t.
 func (t *Tab) Title() string {

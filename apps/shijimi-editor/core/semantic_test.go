@@ -5,6 +5,7 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/picture"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/widget"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/agent"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/gitdiff"
@@ -168,7 +169,7 @@ func TestSemanticOverlay(t *testing.T) {
 // An image tab has no highlighter; asking for semantic tokens must skip it.
 func TestSemanticTabsSkipsImageTab(t *testing.T) {
 	core := Core{
-		Tabs: []*Tab{NewImageTab(NewImageView("x.png"))},
+		Tabs: []*Tab{NewImageTab(picture.Load("x.png"))},
 		sizes: Sizes{
 			ScreenW:      0,
 			ScreenH:      0,

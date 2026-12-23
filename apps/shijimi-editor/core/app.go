@@ -14,6 +14,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/paths"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/picture"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/widget"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/agent"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/gitdiff"
@@ -521,8 +522,8 @@ func (a *Core) OpenFile(path string) bool {
 				}
 			}
 		}
-		if isImage(abs) {
-			a.addTab(NewImageTab(NewImageView(abs)))
+		if picture.Readable(abs) {
+			a.addTab(NewImageTab(picture.Load(abs)))
 			a.reveal(abs)
 			return true
 		}

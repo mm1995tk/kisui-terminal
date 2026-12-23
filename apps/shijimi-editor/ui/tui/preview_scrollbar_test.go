@@ -134,7 +134,7 @@ func TestPreviewScrollBarImages(t *testing.T) {
 			tb.Md.Mode = mode
 			a.core.SyncPreview()
 			for path, job := range a.core.Previews.Images {
-				a.core.HandleMDImageDone(core.MdImageDoneMsg{Path: path, Stamp: job.Stamp, Img: core.NewImageView(path)})
+				a.core.HandleMDImageDone(core.MdImageDoneMsg{Path: path, Stamp: job.Stamp, Img: coretest.LoadImage(path)})
 			}
 			for _, width := range []int{100, 76, 120} {
 				a.Update(tea.WindowSizeMsg{Width: width, Height: 30})

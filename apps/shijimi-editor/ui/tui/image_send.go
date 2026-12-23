@@ -15,10 +15,10 @@ import (
 // The pixels of an image go to the terminal with the Kitty graphics protocol,
 // out of band, and the frame only holds the Unicode placeholder cells the
 // terminal draws the image on. core knows none of this: it holds the image
-// (core.ImageView) and what limit a picture has (core.MaxImageCells).
+// (core.ImageView) and what limit a picture has (core.LimitImageCells).
 
 func init() {
-	core.MaxImageCells = kitty.MaxCells
+	core.LimitImageCells(kitty.MaxCells)
 }
 
 // sentImage is the placement of an image the terminal holds.

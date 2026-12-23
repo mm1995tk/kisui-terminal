@@ -10,6 +10,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/mm1995tk/shijimi-editor/core"
+	"github.com/mm1995tk/shijimi-editor/core/coretest"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/mouse"
 )
 
@@ -136,7 +137,7 @@ func TestPreviewPaneImages(t *testing.T) {
 	load := func() {
 		a.core.SyncPreview()
 		for path, job := range a.core.Previews.Images {
-			a.core.HandleMDImageDone(core.MdImageDoneMsg{Path: path, Stamp: job.Stamp, Img: core.NewImageView(path)})
+			a.core.HandleMDImageDone(core.MdImageDoneMsg{Path: path, Stamp: job.Stamp, Img: coretest.LoadImage(path)})
 		}
 	}
 	p := a.core.BuildPreviewPane(a.core.Tabs[0], 30, 100)
@@ -149,7 +150,7 @@ func TestPreviewPaneImages(t *testing.T) {
 	if len(ims) != 2 {
 		t.Fatalf("images = %+v", ims)
 	}
-	want := core.BlobFile + filepath.Join(dir, "a.png")
+	want := coretest.BlobFile + filepath.Join(dir, "a.png")
 	for i, im := range ims {
 		if im.Image.Blob != want || im.Image.Width != 40 || im.Image.Height != 400 || im.Rows < 3 {
 			t.Fatalf("image %d = %+v, want %s, 40x400", i, im, want)

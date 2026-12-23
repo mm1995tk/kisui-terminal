@@ -16,9 +16,9 @@ const (
 
 // mediaKinds says which extensions (lower-case, with the dot) are of which
 // kind. The video list is the one kisui-terminal's web view can play. The image
-// list is the images the editor itself shows (imageExts) that kisui-terminal
-// also shows, so ".tif" and ".tiff" stay in the editor, and ".avif" is added
-// (the editor cannot decode it).
+// list is the images the editor itself shows (picture.Readable) that
+// kisui-terminal also shows, so ".tif" and ".tiff" stay in the editor, and
+// ".avif" is added (the editor cannot decode it).
 var mediaKinds = map[string]map[string]bool{
 	MediaVideo: {".mp4": true, ".m4v": true, ".mov": true, ".webm": true, ".ogv": true, ".mkv": true},
 	MediaImage: {".png": true, ".jpg": true, ".jpeg": true, ".gif": true, ".bmp": true, ".webp": true, ".avif": true},

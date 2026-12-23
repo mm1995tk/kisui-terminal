@@ -18,7 +18,8 @@ type ImageOf func(blob string) *core.ImageView
 // as the placeholders of the image that was sent to the terminal at that size.
 // Blank when it could not be read.
 func ImageBody(v *core.ImageView, w, h int) []string {
-	cell := [2]int{core.CellW, core.CellH}
+	cw, ch := core.CellSize()
+	cell := [2]int{cw, ch}
 	if v.Cache != nil && v.CacheW == w && v.CacheH == h && v.CacheCell == cell && v.CacheGen == core.ThemeGen {
 		return v.Cache
 	}
@@ -39,7 +40,7 @@ func ImageBody(v *core.ImageView, w, h int) []string {
 		out = append(out, blank)
 	}
 	// The cells under a transparent image show the editor background.
-	bg := fmt.Sprintf("\x1b[48;2;%sm", core.RgbParams(theme.CEditorBg))
+	bg := fmt.Sprintf("\x1b[48;2;%sm", rgbParams(theme.CEditorBg))
 	for _, line := range kitty.Placeholders(v.Id, cols, rows) {
 		if len(out) >= h {
 			break
@@ -83,4 +84,11 @@ func ImagePane(p core.Pane, iv *core.ImageView, w, h int) []string {
 		out = append(out, blank)
 	}
 	return out
+}
+
+// rgbParams is the color #rrggbb as the "r;g;b" of an SGR sequence.
+func rgbParams(hex string) string {
+	var r, g, b int
+	fmt.Sscanf(hex, "#%02x%02x%02x", &r, &g, &b)
+	return fmt.Sprintf("%d;%d;%d", r, g, b)
 }
