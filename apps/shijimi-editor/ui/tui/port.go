@@ -25,6 +25,13 @@ func (a *App) WriteClipboard(s string) {
 	}
 }
 
+// openExternal opens a URL in the browser of this machine, and isRemoteSession
+// says whether that would be seen. The tests replace them.
+var (
+	openExternal    = core.OpenExternal
+	isRemoteSession = core.IsRemoteSession
+)
+
 // OpenURL opens url and tells the core how it went (core.OpenURLResult). In the
 // primary terminal of a GUI workspace it asks the GUI, which opens the URL in the
 // browser of the machine it runs on (the editor may run on another machine, over
@@ -38,10 +45,10 @@ func (a *App) OpenURL(url string) {
 		return
 	}
 	a.later = append(a.later, func() tea.Msg {
-		if core.IsRemoteSession() {
+		if isRemoteSession() {
 			return core.OpenURLResult{URL: url, Err: core.ErrRemoteSession}
 		}
-		return core.OpenURLResult{URL: url, Err: core.OpenExternal(url)}
+		return core.OpenURLResult{URL: url, Err: openExternal(url)}
 	})
 }
 

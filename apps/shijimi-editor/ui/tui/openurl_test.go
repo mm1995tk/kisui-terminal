@@ -5,8 +5,6 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
-
-	"github.com/mm1995tk/shijimi-editor/core"
 )
 
 // runLater runs what the app queued (the result of Port.OpenURL) and feeds the
@@ -21,13 +19,13 @@ func runLater(a *App) {
 
 func TestOpenURLRunsOpener(t *testing.T) {
 	a := newTestApp(t, "x\n")
-	oldSSH := core.IsRemoteSession
-	core.IsRemoteSession = func() bool { return false }
-	defer func() { core.IsRemoteSession = oldSSH }()
+	oldSSH := isRemoteSession
+	isRemoteSession = func() bool { return false }
+	defer func() { isRemoteSession = oldSSH }()
 	var opened string
-	old := core.OpenExternal
-	core.OpenExternal = func(u string) error { opened = u; return nil }
-	defer func() { core.OpenExternal = old }()
+	old := openExternal
+	openExternal = func(u string) error { opened = u; return nil }
+	defer func() { openExternal = old }()
 
 	a.OpenURL("https://a.example")
 	runLater(a)
@@ -38,12 +36,12 @@ func TestOpenURLRunsOpener(t *testing.T) {
 
 func TestOpenURLOpenerFailureShown(t *testing.T) {
 	a := newTestApp(t, "x\n")
-	oldSSH := core.IsRemoteSession
-	core.IsRemoteSession = func() bool { return false }
-	defer func() { core.IsRemoteSession = oldSSH }()
-	old := core.OpenExternal
-	core.OpenExternal = func(string) error { return errors.New("xdg-open が失敗しました") }
-	defer func() { core.OpenExternal = old }()
+	oldSSH := isRemoteSession
+	isRemoteSession = func() bool { return false }
+	defer func() { isRemoteSession = oldSSH }()
+	old := openExternal
+	openExternal = func(string) error { return errors.New("xdg-open が失敗しました") }
+	defer func() { openExternal = old }()
 
 	a.OpenURL("https://a.example")
 	runLater(a)
@@ -56,10 +54,10 @@ func TestOpenURLOpenerFailureShown(t *testing.T) {
 // user's screen.
 func TestOpenURLOverSSHNotOpened(t *testing.T) {
 	a := newTestApp(t, "x\n")
-	oldOpen, oldSSH := core.OpenExternal, core.IsRemoteSession
-	defer func() { core.OpenExternal, core.IsRemoteSession = oldOpen, oldSSH }()
-	core.OpenExternal = func(u string) error { t.Fatalf("opened %q over SSH", u); return nil }
-	core.IsRemoteSession = func() bool { return true }
+	oldOpen, oldSSH := openExternal, isRemoteSession
+	defer func() { openExternal, isRemoteSession = oldOpen, oldSSH }()
+	openExternal = func(u string) error { t.Fatalf("opened %q over SSH", u); return nil }
+	isRemoteSession = func() bool { return true }
 
 	a.OpenURL("https://a.example")
 	runLater(a)

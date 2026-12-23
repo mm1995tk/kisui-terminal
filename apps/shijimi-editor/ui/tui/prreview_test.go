@@ -740,13 +740,13 @@ func TestCheckoutPRStashes(t *testing.T) {
 func TestReviewPRURLCommands(t *testing.T) {
 	a, _ := prApp(t)
 	a.core.Gd.Pr.URL = "https://github.com/o/r/pull/7"
-	oldOpen, oldSSH := core.OpenExternal, core.IsRemoteSession
-	defer func() { core.OpenExternal, core.IsRemoteSession = oldOpen, oldSSH }()
+	oldOpen, oldSSH := openExternal, isRemoteSession
+	defer func() { openExternal, isRemoteSession = oldOpen, oldSSH }()
 	var opened string
 	var openErr error
-	core.OpenExternal = func(u string) error { opened = u; return openErr }
+	openExternal = func(u string) error { opened = u; return openErr }
 	remote := false
-	core.IsRemoteSession = func() bool { return remote }
+	isRemoteSession = func() bool { return remote }
 	reset := func() {
 		opened, a.core.Helix.Register, a.core.Status.Msg, a.core.Status.Err = "", "", core.Msg{Key: "", Args: nil}, false
 	}

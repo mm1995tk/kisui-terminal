@@ -290,11 +290,6 @@ type locationsMsg struct {
 // CompletionMsg is the language server's completion list.
 type CompletionMsg lspui.CompletionReply
 type workspaceEditMsg struct{ edit lspdata.WorkspaceEdit }
-type formatMsg struct {
-	tab   *Tab
-	edits []lspdata.TextEdit
-	save  bool
-}
 type lspErrMsg struct{ err error }
 
 // lspReq builds the []Effect that carries out a RunLSP.
@@ -394,26 +389,6 @@ func (a *Core) rename() []Effect {
 			}
 			return workspaceEditMsg{edit: we}
 		})
-	})
-}
-
-// Format formats the current file with its formatter or language server; save
-// saves it afterwards.
-func (a *Core) Format(save bool) []Effect {
-	t := a.Cur()
-	if t == nil || t.Kind() != TabText {
-		return nil
-	}
-	if t.Lang != nil && t.Lang.Formatter != nil {
-		return a.runFormatter(t, t.Lang.Formatter, save)
-	}
-	unit := t.Buf.IndentUnit()
-	return a.lspRequest("documentFormattingProvider", func(ctx context.Context, c *lsp.Client, t *Tab) Event {
-		edits, err := c.Format(ctx, t.Buf.Path, max(1, len(unit)), unit != "\t")
-		if err != nil {
-			return lspErrMsg{err: err}
-		}
-		return formatMsg{tab: t, edits: edits, save: save}
 	})
 }
 

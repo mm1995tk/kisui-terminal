@@ -2,6 +2,8 @@ package core
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
@@ -12,9 +14,13 @@ import (
 func TestPortGetsClipboardAndURL(t *testing.T) {
 	a := newCoreWithText(t, "x\n")
 	f := a.port.(*testFront)
-	old := OpenExternal
-	OpenExternal = func(u string) error { t.Fatalf("opened %q in the core", u); return nil }
-	defer func() { OpenExternal = old }()
+	bin := t.TempDir()
+	for _, name := range []string{"xdg-open", "open"} {
+		if err := os.WriteFile(filepath.Join(bin, name), []byte("#!/bin/sh\n: > \"$0.ran\"\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("PATH", bin)
 
 	a.CopyText("hello")
 	if f.clip != "hello" || a.Helix.Register != "hello" {
@@ -25,6 +31,9 @@ func TestPortGetsClipboardAndURL(t *testing.T) {
 	}
 	if len(f.urls) != 1 || f.urls[0] != "https://a.example" || a.Status.Err {
 		t.Fatalf("url %v err %v", f.urls, a.Status.Err)
+	}
+	if ran, _ := filepath.Glob(filepath.Join(bin, "*.ran")); len(ran) != 0 {
+		t.Fatalf("opened in the core: %v", ran)
 	}
 }
 

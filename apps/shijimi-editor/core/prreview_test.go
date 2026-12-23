@@ -626,20 +626,6 @@ func TestEnterOnBaseSideThreadDoesNotMove(t *testing.T) {
 	}
 }
 
-func TestSSHDetection(t *testing.T) {
-	for _, k := range []string{"SSH_CONNECTION", "SSH_TTY"} {
-		t.Setenv("SSH_CONNECTION", "")
-		t.Setenv("SSH_TTY", "")
-		if IsRemoteSession() {
-			t.Fatal("not remote")
-		}
-		t.Setenv(k, "x")
-		if !IsRemoteSession() {
-			t.Fatalf("%s must mean remote", k)
-		}
-	}
-}
-
 func TestCardOverlay(t *testing.T) {
 	a, _ := prApp(t)
 	thread := prdata.Thread{ID: "T", Path: "a.txt", Lines: prline.Line(prline.Head, 11), Comments: []prdata.Comment{

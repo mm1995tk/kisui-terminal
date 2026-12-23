@@ -1,47 +1,12 @@
 package core
 
 import (
-	"bytes"
 	"errors"
-	"os"
-	"os/exec"
 	"regexp"
-	"runtime"
 	"strings"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 )
-
-// openers lists the commands that open a URL in the default browser, per OS.
-var openers = map[string][]string{
-	"linux":  {"xdg-open"},
-	"darwin": {"open"},
-}
-
-// OpenExternal runs the opener and waits for it, so a non-zero exit is
-// reported. It is replaced in tests.
-var OpenExternal = func(url string) error {
-	for _, name := range openers[runtime.GOOS] {
-		path, err := exec.LookPath(name)
-		if err != nil {
-			continue
-		}
-		var stderr bytes.Buffer
-		cmd := exec.Command(path, url)
-		cmd.Stderr = &stderr
-		if err := cmd.Run(); err != nil {
-			if out := strings.TrimSpace(stderr.String()); out != "" {
-				return msg.Err("open.failed", name, out)
-			}
-			return msg.Err("open.failedv", name, err)
-		}
-		return nil
-	}
-	if len(openers[runtime.GOOS]) == 0 {
-		return msg.Err("open.unsupportedos", runtime.GOOS)
-	}
-	return msg.Err("open.noopener", strings.Join(openers[runtime.GOOS], " / "))
-}
 
 // OpenURLResult is what a UI that tried to open a URL (the Port's OpenURL)
 // tells the core afterwards. Err is nil when it opened.
@@ -67,12 +32,6 @@ func (a *Core) openURL(url string) []Effect {
 	}
 	a.port.OpenURL(url)
 	return nil
-}
-
-// IsRemoteSession reports whether the editor runs over SSH. The TUI does not open
-// a browser then (ErrRemoteSession). It is replaced in tests.
-var IsRemoteSession = func() bool {
-	return os.Getenv("SSH_CONNECTION") != "" || os.Getenv("SSH_TTY") != ""
 }
 
 // copyPRURL copies the URL of the pull request being reviewed.

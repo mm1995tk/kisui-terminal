@@ -272,9 +272,9 @@ func TestGUIOpenMedia(t *testing.T) {
 // Opening a URL (the pull request's, for one) in the primary shj asks the GUI, even over SSH; the other shj uses the opener.
 func TestGUIOpenURL(t *testing.T) {
 	a := newTestApp(t, "hello")
-	oldSSH := core.IsRemoteSession
-	core.IsRemoteSession = func() bool { return true }
-	defer func() { core.IsRemoteSession = oldSSH }()
+	oldSSH := isRemoteSession
+	isRemoteSession = func() bool { return true }
+	defer func() { isRemoteSession = oldSSH }()
 	var got []core.PaneRequest
 	var fail error
 	a.SetGUIPane(func(r core.PaneRequest) (core.PaneReply, error) {
@@ -287,9 +287,9 @@ func TestGUIOpenURL(t *testing.T) {
 			Lines: nil,
 		}, fail
 	})
-	old := core.OpenExternal
-	core.OpenExternal = func(string) error { t.Fatal("the opener must not run in the GUI"); return nil }
-	defer func() { core.OpenExternal = old }()
+	old := openExternal
+	openExternal = func(string) error { t.Fatal("the opener must not run in the GUI"); return nil }
+	defer func() { openExternal = old }()
 
 	a.OpenURL("http://localhost:3000/x")
 	runLater(a)
