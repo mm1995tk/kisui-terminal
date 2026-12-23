@@ -147,8 +147,8 @@ func TestDefinitionIsGoneTo(t *testing.T) {
 	a.CurText().Buf.Cur.Row = 0
 	found = []any{place(a, 2), place(a, 3)}
 	ask(t, a, a.gotoDefinition())
-	if !a.Pal.Open || len(a.Pal.pickAll) != 2 || a.Pal.pickAll[1].Label.String() != "a.go:4" || a.Pal.pickAll[1].Detail.String() != "var y int" {
-		t.Fatalf("two: %+v", a.Pal.pickAll)
+	if !a.Pal.Open || len(a.Pal.Rows) != 2 || a.Pal.Rows[1].Label.String() != "a.go:4" || a.Pal.Rows[1].Detail.String() != "var y int" {
+		t.Fatalf("two: %+v", a.Pal.Rows)
 	}
 	a.Pal.OnPick(1)
 	if got := a.CurText().Buf.Cur.Row; got != 3 {
@@ -186,8 +186,8 @@ func TestCodeActionIsResolvedAndRun(t *testing.T) {
 		return nil
 	})
 	ask(t, a, a.codeAction())
-	if len(a.Pal.pickAll) != 2 || a.Pal.pickAll[0].Label.String() != "fix" {
-		t.Fatalf("list: %+v", a.Pal.pickAll)
+	if len(a.Pal.Rows) != 2 || a.Pal.Rows[0].Label.String() != "fix" {
+		t.Fatalf("list: %+v", a.Pal.Rows)
 	}
 	effs := ask(t, a, a.Pal.OnPick(0))
 	if got := a.CurText().Buf.Text(); got != "package b\n" {
@@ -221,8 +221,8 @@ func TestProjectSymbolsAreAskedForAsTheInputChanges(t *testing.T) {
 		t.Fatalf("effects = %#v", effs)
 	}
 	ask(t, a, a.HandleEvent(timer.Fire))
-	if len(a.Pal.pickAll) != 1 || a.Pal.pickAll[0].Label.String() != "run" || a.Pal.pickAll[0].Detail.String() != "sym.function()  a.go:3" {
-		t.Fatalf("list: %+v", a.Pal.pickAll)
+	if len(a.Pal.Rows) != 1 || a.Pal.Rows[0].Label.String() != "run" || a.Pal.Rows[0].Detail.String() != "sym.function()  a.go:3" {
+		t.Fatalf("list: %+v", a.Pal.Rows)
 	}
 	a.Pal.Close()
 	if effs := a.HandleEvent(timer.Fire); effs != nil {
@@ -254,8 +254,8 @@ func TestDiagnosticsAreSteppedThroughAndListed(t *testing.T) {
 	}
 	a.CurText().Buf.Cur = buffer.Pos{Row: 0, Col: 0}
 	a.diagnosticPicker()
-	if len(a.Pal.pickAll) != 1 || a.Pal.pickAll[0].Label.String() != "a.txt:2 hm" {
-		t.Fatalf("list: %+v", a.Pal.pickAll)
+	if len(a.Pal.Rows) != 1 || a.Pal.Rows[0].Label.String() != "a.txt:2 hm" {
+		t.Fatalf("list: %+v", a.Pal.Rows)
 	}
 	a.Pal.OnPick(0)
 	if got := a.CurText().Buf.Cur.Row; got != 1 {

@@ -75,7 +75,7 @@ func (a *Core) diffDid(outcomes []gitdiff.Outcome) []Effect {
 			a.Status.Clear()
 			items := make([]PaletteItem, len(o.Rows))
 			for i, r := range o.Rows {
-				items[i] = PaletteItem{Label: r.Label, Detail: r.Detail, matched: nil, index: 0}
+				items[i] = PaletteItem{Label: r.Label, Detail: r.Detail}
 			}
 			effs = append(effs, a.Pal.Pick(msg.T("gd.prs"), items, func(i int) []Effect {
 				return a.diffDid(a.Gd.Picked(o.Rows[i]))

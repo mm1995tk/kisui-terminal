@@ -111,13 +111,9 @@ func (a *Core) HandleSearchKey(k keys.Key) []Effect {
 	return a.searchInput(k)
 }
 
-// searchInput passes a key or a paste to the focused search field. Ctrl+V
-// pastes from the clipboard, which the window does not read.
+// searchInput passes a key or a paste to the focused search field.
 func (a *Core) searchInput(in keys.Event) []Effect {
-	if k, ok := in.(keys.Key); ok && k.String() == "ctrl+v" {
-		in = keys.Paste{Content: a.pasteText()}
-	}
-	return a.searched(a.Search.Input(in))
+	return a.searched(a.Search.Input(a.pasted(in)))
 }
 
 // SearchCaret is the screen cell where text typed into the focused field goes.

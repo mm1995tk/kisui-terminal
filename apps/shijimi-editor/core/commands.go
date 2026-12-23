@@ -198,7 +198,7 @@ func (a *Core) handleCmdlineKey(msg keys.Key) []Effect {
 
 // cmdlineInput passes a key or a paste to the command line.
 func (a *Core) cmdlineInput(msg keys.Event) []Effect {
-	a.lineInputUpdate(&a.Cmd.input, msg)
+	a.Cmd.input.Update(a.pasted(msg))
 	return nil
 }
 

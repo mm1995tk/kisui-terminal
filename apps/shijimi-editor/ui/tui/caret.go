@@ -75,7 +75,7 @@ func (a *App) caretPos(l layout) (x, y int, ok bool) {
 		return a.core.SearchCaret()
 	case a.core.Pal.Open:
 		pw := a.core.PaletteWidth()
-		return (a.w-pw)/2 + a.core.PaletteCaretCols(), 2, true
+		return (a.w-pw)/2 + a.core.Pal.CaretCols(), 2, true
 	case a.core.Find.Open:
 		return l.rightX + a.core.FindCaretCols(), l.editY - 1, true
 	case a.core.Focus == core.FocusTerminal && a.areas.showTerm:

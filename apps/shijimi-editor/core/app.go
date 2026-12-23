@@ -199,7 +199,7 @@ func build(sh *Shared, p Port, root string, single bool) (*Core, error) {
 		Lsp:      newLSPManager(cfg, root),
 		Explorer: tree,
 		shared:   sh,
-		Pal:      newPalette(),
+		Pal:      newPalette(portOrNop(p).Text),
 		Search:   search.NewPanel(cfg.Search),
 		Focus:    focus,
 		Gd:       gitdiff.NewState(),
@@ -287,7 +287,6 @@ func build(sh *Shared, p Port, root string, single bool) (*Core, error) {
 		},
 	}
 	a := &core
-	a.Pal.tr = a.text
 	if cfg.Editor.Theme != "" {
 		a.port.SetPalette(theme.OrDefault(cfg.Editor.Theme))
 	}
@@ -1051,7 +1050,7 @@ func (a *Core) HandleKey(in keys.Key) []Effect {
 		return a.HandleSearchKey(in)
 	}
 	if a.Pal.Open {
-		return a.handlePaletteKey(in)
+		return a.paletteInput(in)
 	}
 	if a.Review.Composer != nil {
 		return a.HandleComposerKey(in)
@@ -1250,82 +1249,6 @@ func (a *Core) handleCompletionKey(msg keys.Key) ([]Effect, bool) {
 	return nil, false
 }
 
-func (a *Core) handlePaletteKey(msg keys.Key) []Effect {
-	p := a.Pal
-	// A text prompt (Palette.Ask) has no list: Ctrl+J / Ctrl+K are the input's.
-	if !p.prompt.IsZero() {
-		if k := msg.String(); k == "ctrl+j" || k == "ctrl+k" {
-			return a.paletteInput(msg)
-		}
-	}
-	switch msg.String() {
-	case "esc", "ctrl+c":
-		p.Close()
-		return nil
-	case "up", "ctrl+k", "shift+tab":
-		if p.Sel > 0 {
-			p.Sel--
-		}
-		return nil
-	case "down", "ctrl+j", "tab":
-		if p.Sel < len(p.items)-1 {
-			p.Sel++
-		}
-		return nil
-	case "enter":
-		return a.submitPalette()
-	}
-	return a.paletteInput(msg)
-}
-
-// paletteInput passes a key or a paste to the palette's query.
-func (a *Core) paletteInput(msg keys.Event) []Effect {
-	p := a.Pal
-	old := p.Input.Value()
-	a.lineInputUpdate(&p.Input, msg)
-	p.Sel = 0
-	p.filter(a.Commands)
-	if p.picking && p.live && p.Input.Value() != old {
-		return a.lspDid(a.LspUI.Symbols.Typed())
-	}
-	return nil
-}
-
-func (a *Core) submitPalette() []Effect {
-	p := a.Pal
-	v := p.Input.Value()
-	p.Close()
-	if p.picking {
-		if p.Sel < len(p.items) && p.OnPick != nil {
-			return p.OnPick(p.items[p.Sel].index)
-		}
-		return nil
-	}
-	if !p.prompt.IsZero() {
-		if p.onSubmit != nil {
-			return p.onSubmit(v)
-		}
-		return nil
-	}
-	switch {
-	case strings.HasPrefix(v, ":"):
-		return a.ExecCommand(strings.TrimSpace(v[1:]))
-	case strings.HasPrefix(v, ">"):
-		if p.Sel < len(p.items) {
-			return a.Commands[p.items[p.Sel].index].run(a)
-		}
-	default:
-		if p.Sel < len(p.items) {
-			f := p.files[p.items[p.Sel].index]
-			a.pushJump()
-			if a.OpenFile(filepath.Join(a.Root, f)) {
-				return a.SetFocus(FocusEditor)
-			}
-		}
-	}
-	return nil
-}
-
 // HandleExplorerKey handles a key press while the file tree has the focus.
 func (a *Core) HandleExplorerKey(in keys.Key) []Effect {
 	key := in.String()
@@ -1365,7 +1288,7 @@ func (a *Core) handleFindKey(msg keys.Key) []Effect {
 // findInputUpdate passes a key or a paste to the find bar.
 func (a *Core) findInputUpdate(msg keys.Event) []Effect {
 	before := a.Find.Input.Value()
-	a.lineInputUpdate(&a.Find.Input, msg)
+	a.Find.Input.Update(a.pasted(msg))
 	if a.Find.Input.Value() != before {
 		a.findNext(a.Find.origin, false)
 	}

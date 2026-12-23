@@ -154,10 +154,8 @@ func (a *Core) pickMark(ms []agent.PlacedMark) []Effect {
 	items := make([]PaletteItem, len(ms))
 	for i, m := range ms {
 		items[i] = PaletteItem{
-			Label:   msg.S(fmt.Sprintf("%s:%d %s", a.Rel(m.Path), m.At+1, cells.Visible(m.Note))),
-			Detail:  msg.Msg{Key: "", Args: nil},
-			matched: nil,
-			index:   0,
+			Label:  msg.S(fmt.Sprintf("%s:%d %s", a.Rel(m.Path), m.At+1, cells.Visible(m.Note))),
+			Detail: msg.Msg{Key: "", Args: nil},
 		}
 	}
 	return a.Pal.Pick(msg.T("mark.list.title"), items, func(i int) []Effect { return a.showMark(ms[i]) })

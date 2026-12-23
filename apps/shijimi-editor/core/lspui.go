@@ -182,7 +182,7 @@ func (a *Core) lspAnswered(c *lsp.Client, outcomes []lspui.Outcome) []Effect {
 		case lspui.SymbolsWanted:
 			effs = append(effs, a.querySymbols(o)...)
 		case lspui.Relist:
-			a.Pal.setPickItems(rowItems(o.Rows))
+			a.Pal.Relist(rowItems(o.Rows))
 		case lspui.Resolve:
 			effs = append(effs, a.lspReq(func(ctx context.Context) Event {
 				r, err := c.ResolveCodeAction(ctx, o.Action)
@@ -214,10 +214,8 @@ func rowItems(rows []lspui.Row) []PaletteItem {
 	items := make([]PaletteItem, len(rows))
 	for i, r := range rows {
 		items[i] = PaletteItem{
-			Label:   r.Label,
-			Detail:  r.Detail,
-			matched: nil,
-			index:   0,
+			Label:  r.Label,
+			Detail: r.Detail,
 		}
 	}
 	return items
@@ -578,11 +576,11 @@ func (a *Core) handleLSPReply(ev lspReply) []Effect {
 	case symbolsMsg:
 		return a.lspDid(lspui.Symbols(in.syms))
 	case symbolQueryMsg:
-		if p := a.Pal; p.Open && p.live {
+		if a.Pal.Live() {
 			return a.lspDid(a.LspUI.Symbols.Settled(in.typed))
 		}
 	case workspaceSymbolsMsg:
-		if p := a.Pal; p.Open && p.live {
+		if a.Pal.Live() {
 			return a.lspDid(a.LspUI.Symbols.Take(in.asked, in.syms, a.Rel))
 		}
 	case codeActionsMsg:

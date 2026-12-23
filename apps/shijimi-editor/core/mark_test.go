@@ -573,7 +573,7 @@ func TestMarkList(t *testing.T) {
 		t.Fatal("the list did not open")
 	}
 	var labels []string
-	for _, it := range a.Pal.pickAll {
+	for _, it := range a.Pal.Rows {
 		labels = append(labels, tt(it.Label))
 	}
 	if s := strings.Join(labels, " | "); s != "a.txt:50 a50 | b.txt:3 b3" {

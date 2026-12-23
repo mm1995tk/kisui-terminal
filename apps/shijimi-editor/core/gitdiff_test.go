@@ -461,8 +461,8 @@ func TestBranchPRsPicksThePR(t *testing.T) {
 		Right: "",
 		Quiet: false,
 	})
-	if !a.Pal.Open || len(a.Pal.pickAll) != 2 {
-		t.Errorf("two PRs: open=%v items=%d", a.Pal.Open, len(a.Pal.pickAll))
+	if !a.Pal.Open || len(a.Pal.Rows) != 2 {
+		t.Errorf("two PRs: open=%v items=%d", a.Pal.Open, len(a.Pal.Rows))
 	}
 	a.Pal.Close()
 	// an answer for an older lookup is dropped

@@ -26,8 +26,8 @@ func TestThemeCommand(t *testing.T) {
 
 	a.ExecCommand("theme")
 	names := theme.Names()
-	if !a.Pal.Open || len(a.Pal.pickAll) != len(names) {
-		t.Fatalf("the list of themes: open %v, %d items", a.Pal.Open, len(a.Pal.pickAll))
+	if !a.Pal.Open || len(a.Pal.Rows) != len(names) {
+		t.Fatalf("the list of themes: open %v, %d items", a.Pal.Open, len(a.Pal.Rows))
 	}
 	a.Pal.OnPick(slices.Index(names, "dark-plus"))
 	if theme.Current() != &theme.DarkPlus || tt(a.Status.Msg) != "ex.themeis(dark-plus)" {

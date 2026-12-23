@@ -36,8 +36,8 @@ func explorerApp(t *testing.T) (*Core, string) {
 // answer types v for the question that is open.
 func answer(t *testing.T, a *Core, question, v string) {
 	t.Helper()
-	if !a.Pal.Open || a.Pal.prompt.Key != question {
-		t.Fatalf("question = %+v (open %v), want %s", a.Pal.prompt, a.Pal.Open, question)
+	if !a.Pal.Open || a.Pal.Prompt.Key != question {
+		t.Fatalf("question = %+v (open %v), want %s", a.Pal.Prompt, a.Pal.Open, question)
 	}
 	a.Pal.Input.SetValue(v)
 	pressKeys(a, "enter")

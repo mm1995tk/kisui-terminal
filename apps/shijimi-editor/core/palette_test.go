@@ -47,22 +47,16 @@ func TestListRowKeysAreCtrlJK(t *testing.T) {
 	}
 	a := newCoreAt(t.TempDir(), "")
 	a.Pal.Pick(msg.Msg{Key: "", Args: nil}, []PaletteItem{{
-		Label:   msg.Msg{Key: "", Args: nil},
-		Detail:  msg.Msg{Key: "", Args: nil},
-		matched: nil,
-		index:   0,
+		Label:  msg.Msg{Key: "", Args: nil},
+		Detail: msg.Msg{Key: "", Args: nil},
 	}, {
-		Label:   msg.Msg{Key: "", Args: nil},
-		Detail:  msg.Msg{Key: "", Args: nil},
-		matched: nil,
-		index:   0,
+		Label:  msg.Msg{Key: "", Args: nil},
+		Detail: msg.Msg{Key: "", Args: nil},
 	}, {
-		Label:   msg.Msg{Key: "", Args: nil},
-		Detail:  msg.Msg{Key: "", Args: nil},
-		matched: nil,
-		index:   0,
+		Label:  msg.Msg{Key: "", Args: nil},
+		Detail: msg.Msg{Key: "", Args: nil},
 	}}, nil)
-	a.Pal.filter(a.Commands)
+	a.FitPalette()
 	for _, c := range []struct {
 		key  keys.Key
 		want int
@@ -81,7 +75,7 @@ func TestListRowKeysAreCtrlJK(t *testing.T) {
 		Mod:         0,
 		Repeat:      false,
 	}, want: 1}, {key: ctrlN, want: 0}, {key: ctrlP, want: 0}} {
-		a.handlePaletteKey(c.key)
+		a.paletteInput(c.key)
 		if a.Pal.Sel != c.want {
 			t.Fatalf("palette %v: Sel = %d, want %d", c.key, a.Pal.Sel, c.want)
 		}
@@ -114,7 +108,7 @@ func TestPromptKeepsCtrlKEditing(t *testing.T) {
 	a := newCoreAt(t.TempDir(), "")
 	a.Pal.Ask(msg.S("name"), "foo bar", func(string) []Effect { return nil })
 	a.Pal.Input.SetCursor(3)
-	a.handlePaletteKey(keys.Key{
+	a.paletteInput(keys.Key{
 		Code:        'k',
 		Mod:         keys.ModCtrl,
 		ShiftedCode: 0,
@@ -124,5 +118,58 @@ func TestPromptKeepsCtrlKEditing(t *testing.T) {
 	})
 	if got := a.Pal.Input.Value(); got != "foo" {
 		t.Errorf("Ctrl+K in a prompt: %q, want %q", got, "foo")
+	}
+}
+
+// What is entered in the palette is done: a file is shown, a ":" line and a
+// command run, and a question answered.
+func TestPaletteAnswersAreDone(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "a.txt"), []byte("1\n2\n3\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	a := newCoreAt(dir, "")
+	enter := func(v string) {
+		t.Helper()
+		a.HandlePaste(keys.Paste{Content: v})
+		pressKeys(a, "enter")
+		if a.Pal.Open {
+			t.Fatalf("%q left the palette open", v)
+		}
+	}
+
+	a.Pal.Show(a.Root, "")
+	enter("a.txt")
+	if tb := a.CurText(); tb == nil || tb.Title() != "a.txt" || a.Focus != FocusEditor {
+		t.Fatalf("the file is not shown: %v, focus %v", tb, a.Focus)
+	}
+
+	a.Pal.Show(a.Root, "")
+	enter(":3")
+	if got := a.CurText().Buf.Cur.Row; got != 2 {
+		t.Errorf("row %d after :3, want 2", got)
+	}
+
+	var ran bool
+	a.Commands = []Command{{
+		Name: msg.S("other"),
+		Key:  msg.S(""),
+		run:  func(*Core) []Effect { t.Error("ran the wrong command"); return nil },
+	}, {
+		Name: msg.S("wanted"),
+		Key:  msg.S(""),
+		run:  func(*Core) []Effect { ran = true; return nil },
+	}}
+	a.Pal.Show(a.Root, ">")
+	enter("want")
+	if !ran {
+		t.Error("the command did not run")
+	}
+
+	var got string
+	a.Pal.Ask(msg.S("name"), "", func(v string) []Effect { got = v; return nil })
+	enter("new name")
+	if got != "new name" {
+		t.Errorf("answer %q", got)
 	}
 }

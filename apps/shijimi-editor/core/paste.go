@@ -5,7 +5,6 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/widget"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/helix"
 )
 
@@ -55,14 +54,11 @@ func (a *Core) HandlePaste(in keys.Paste) []Effect {
 	return a.edited(helix.Paste(t.Buf, in.Content))
 }
 
-// lineInputUpdate passes a key or a paste to a one-line field. Ctrl+V pastes
-// from the clipboard (the field itself does not read it).
-func (a *Core) lineInputUpdate(l *widget.InputField, in keys.Event) {
+// pasted is in as a one-line field takes it: Ctrl+V becomes a paste of the
+// clipboard, which the fields do not read.
+func (a *Core) pasted(in keys.Event) keys.Event {
 	if k, ok := in.(keys.Key); ok && k.String() == "ctrl+v" {
-		if l.Focused() {
-			l.Insert(a.pasteText())
-		}
-		return
+		return keys.Paste{Content: a.pasteText()}
 	}
-	l.Update(in)
+	return in
 }

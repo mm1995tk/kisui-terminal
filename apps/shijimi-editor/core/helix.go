@@ -173,10 +173,8 @@ func (a *Core) BufferPicker() []Effect {
 			label += " ●"
 		}
 		items[i] = PaletteItem{
-			Label:   msg.S(label),
-			Detail:  msg.S(cells.Visible(a.Rel(t.Path()))),
-			matched: nil,
-			index:   0,
+			Label:  msg.S(label),
+			Detail: msg.S(cells.Visible(a.Rel(t.Path()))),
 		}
 	}
 	return a.Pal.Pick(msg.T("helix.buffers"), items, func(i int) []Effect {
