@@ -41,7 +41,7 @@ func (a *Core) trustDid(outcomes []trust.Outcome) []Effect {
 				effs = append(effs, pr.open()...)
 			}
 		case trust.FetchPR:
-			if a.Gd.PrShown() && a.Gd.Rv.Sync.NotFetched {
+			if a.Gd.PrShown() && a.Review.Sync.NotFetched {
 				effs = append(effs, a.loadReview()...)
 			}
 		case trust.Notice:

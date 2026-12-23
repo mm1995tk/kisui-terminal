@@ -1,10 +1,6 @@
 package gitdiff
 
-import (
-	"path/filepath"
-
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
-)
+import "github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 
 // ChangesList is the list of changed files of the diff mode in the part that
 // is in view (as State.Fit left it).
@@ -37,10 +33,19 @@ type ChangeRow struct {
 	Marks   int  // marks agents left on the file (shj mark)
 }
 
-// Changes is the list of changes, h rows high with the title. top is the top
-// of the repository, and marks counts the marks agents left on a file (by
-// its absolute path).
-func (g *State) Changes(h int, top string, marks func(abs string) int) ChangesList {
+// FileNotes is what the rest of the editor has on a changed file: its review
+// in the pull request shown, and the marks agents left on it.
+type FileNotes struct {
+	Viewed  bool // marked as viewed
+	Threads int  // review threads
+	Marks   int  // marks of agents (shj mark)
+}
+
+// Changes is the list of changes, h rows high with the title. viewed counts
+// the files marked as viewed, and notes gives what there is on a file (by its
+// path from the top of the repository); what they say of a review counts only
+// while a pull request is shown.
+func (g *State) Changes(h, viewed int, notes func(path string) FileNotes) ChangesList {
 	pr := g.PrShown()
 	vis := g.Vis()
 	base := "DIFF"
@@ -49,9 +54,8 @@ func (g *State) Changes(h int, top string, marks func(abs string) int) ChangesLi
 	} else if g.Base == BasePR {
 		base = "PR"
 	}
-	viewed := 0
-	if pr {
-		viewed = g.Rv.ViewedCount(g.Files)
+	if !pr {
+		viewed = 0
 	}
 	var rows []ChangeRow
 	for i := range max(0, h-1) {
@@ -59,7 +63,7 @@ func (g *State) Changes(h int, top string, marks func(abs string) int) ChangesLi
 		if idx >= len(vis) {
 			break
 		}
-		rows = append(rows, g.changesRowOf(g.Rows[vis[idx]], pr, top, marks))
+		rows = append(rows, g.changesRowOf(g.Rows[vis[idx]], pr, notes))
 	}
 	return ChangesList{
 		Files:   len(g.Files),
@@ -76,7 +80,7 @@ func (g *State) Changes(h int, top string, marks func(abs string) int) ChangesLi
 
 // changesRowOf is row of the CHANGES list of g; pr tells whether the PR's
 // review state (viewed, stale, threads) is shown.
-func (g *State) changesRowOf(row TreeRow, pr bool, top string, marks func(abs string) int) ChangeRow {
+func (g *State) changesRowOf(row TreeRow, pr bool, notes func(path string) FileNotes) ChangeRow {
 	if row.File < 0 {
 		return ChangeRow{
 			Depth:    row.Depth,
@@ -94,11 +98,12 @@ func (g *State) changesRowOf(row TreeRow, pr bool, top string, marks func(abs st
 		}
 	}
 	f := g.Files[row.File]
-	viewed, stale, threads := false, false, 0
+	n := notes(f.Path())
+	stale := false
 	if pr {
-		viewed = g.Rv.Viewed[f.Path()]
 		stale = g.IsStale(f.Path())
-		threads = len(g.Rv.ThreadsIn(f.Path()))
+	} else {
+		n.Viewed, n.Threads = false, 0
 	}
 	return ChangeRow{
 		Depth:    row.Depth,
@@ -109,9 +114,9 @@ func (g *State) changesRowOf(row TreeRow, pr bool, top string, marks func(abs st
 		Status:   f.Status,
 		Added:    f.Added,
 		Deleted:  f.Deleted,
-		Viewed:   viewed,
+		Viewed:   n.Viewed,
 		Stale:    stale,
-		Threads:  threads,
-		Marks:    marks(filepath.Join(top, f.Path())),
+		Threads:  n.Threads,
+		Marks:    n.Marks,
 	}
 }

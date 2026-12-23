@@ -10,6 +10,8 @@ type (
 	Item = popup.Item
 	// Field is the input of an Overlay (the palette).
 	Field = popup.Field
+	// ScreenPt is a screen cell.
+	ScreenPt = popup.ScreenPt
 )
 
 // The kinds of Overlay.

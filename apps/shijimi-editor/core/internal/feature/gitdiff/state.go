@@ -36,7 +36,6 @@ type State struct {
 	Stale    map[string]bool
 	StaleAll bool
 	Drift    HeadDrift // HEAD against its remote; read only while a side is HEAD
-	Rv       Review
 }
 
 // DriftSides tells which sides of diff mode are HEAD while HEAD has drifted
@@ -141,6 +140,15 @@ func (g *State) HeadShown() bool {
 // PrShown reports whether diff mode compares with a pull request's base.
 func (g *State) PrShown() bool {
 	return g.On && g.Base == BasePR && g.Pr != nil
+}
+
+// ShownPR is the pull request whose base diff mode compares with, or nil when
+// it does not (PrShown).
+func (g *State) ShownPR() *prdata.Info {
+	if !g.PrShown() {
+		return nil
+	}
+	return g.Pr
 }
 
 // IsStale reports whether file p (from the repository top) differs from the

@@ -9,6 +9,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/ctl"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/syntax"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/review"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/search"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/ide"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/lsp"
@@ -282,12 +283,11 @@ func (a *Core) HandleEvent(ev Event) []Effect {
 	case prPulledMsg:
 		return a.handlePRPulled(ev)
 	case prReviewMsg:
-		return a.handlePRReview(ev)
+		return a.reviewed(a.Review.Take(review.Loaded(ev), a.Gd.ShownPR()))
 	case viewedMsg:
-		a.handleViewed(ev)
-		return nil
+		return a.reviewed(a.Review.TakeViewed(review.ViewedSet(ev), a.Gd.ShownPR()))
 	case reviewSentMsg:
-		return a.handleReviewSent(ev)
+		return a.reviewed(a.Review.TakeSent(review.Sent(ev), a.Gd.ShownPR()))
 	case prListMsg:
 		return a.showPRList(ev)
 	case LspEventMsg:

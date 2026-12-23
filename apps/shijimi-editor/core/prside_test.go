@@ -8,8 +8,10 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/hang"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/prdata"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/prline"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/review"
 )
 
 // The base and the head commit of a pull request number their lines apart.
@@ -126,7 +128,6 @@ func TestCardOverlayOfBaseThread(t *testing.T) {
 		prCard := PrCard{
 			Thread:    th,
 			Path:      "a.txt",
-			scroll:    0,
 			ByPointer: false,
 			At:        nil,
 		}
@@ -188,7 +189,7 @@ func TestSuggestFromOnlyTheHead(t *testing.T) {
 		Pending:  false,
 		Comments: nil,
 	}
-	if got := a.suggestFrom("a.txt", &thread); !slices.Equal(got, []string{"lineg", "lineh"}) {
+	if got := a.suggestFrom("a.txt", thread.Lines); !slices.Equal(got, []string{"lineg", "lineh"}) {
 		t.Errorf("head lines 9-10: %q", got)
 	}
 	thread2 := prdata.Thread{
@@ -201,7 +202,7 @@ func TestSuggestFromOnlyTheHead(t *testing.T) {
 		Pending:  false,
 		Comments: nil,
 	}
-	if got := a.suggestFrom("a.txt", &thread2); got != nil {
+	if got := a.suggestFrom("a.txt", thread2.Lines); got != nil {
 		t.Errorf("base lines 9-10 gave the lines %q of the file", got)
 	}
 	thread3 := prdata.Thread{
@@ -214,7 +215,7 @@ func TestSuggestFromOnlyTheHead(t *testing.T) {
 		Outdated: false,
 		Pending:  false,
 	}
-	if suggestion(&thread3) != nil {
+	if review.Suggestion(&thread3) != nil {
 		t.Error("a suggestion on a line of the base can be applied")
 	}
 }
@@ -237,10 +238,18 @@ func TestSuggestFromTheShownHead(t *testing.T) {
 	}
 	shown.Buf.Cur = buffer.Pos{Row: 9, Col: 0}
 	a.ReviewKey("c")
-	if a.Composer == nil {
+	if a.Review.Composer == nil {
 		t.Fatalf("no comment editor: %q", tt(a.Status.Msg))
 	}
-	if got := a.Composer.orig; !slices.Equal(got, []string{"changed"}) {
+	a.HandleKey(keys.Key{
+		Code:        's',
+		Mod:         keys.ModCtrl,
+		Text:        "",
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Repeat:      false,
+	})
+	if got := a.Review.Composer.Ta.Value(); got != "```suggestion\nchanged\n```\n" {
 		t.Errorf("a new comment on line 10 of HEAD starts from %q", got)
 	}
 	// editing a comment of a card goes the same way
@@ -254,7 +263,7 @@ func TestSuggestFromTheShownHead(t *testing.T) {
 		Pending:  false,
 		Comments: nil,
 	}
-	if got := a.suggestFrom("a.txt", &thread); !slices.Equal(got, []string{"changed", "linek"}) {
+	if got := a.suggestFrom("a.txt", thread.Lines); !slices.Equal(got, []string{"changed", "linek"}) {
 		t.Errorf("a thread on lines 10-11 of HEAD starts from %q", got)
 	}
 }

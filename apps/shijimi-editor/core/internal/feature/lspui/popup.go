@@ -7,13 +7,11 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/lspdata"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/popup"
 )
 
 // hoverDelay is how long the pointer must rest on a word before its hover shows.
 const hoverDelay = 500 * time.Millisecond
-
-// ScreenPt is a screen cell.
-type ScreenPt struct{ X, Y int }
 
 // WordSpan is the word under the pointer: columns [start, end) of one row. The
 // zero value is no word.
@@ -27,11 +25,11 @@ func NewWordSpan(row, start, end int) WordSpan { return WordSpan{Row: row, Start
 type HoverPopup struct {
 	Text   string
 	Scroll int
-	sec    hoverState  // the popup's diagnostics, current section and zoom
-	At     *buffer.Pos // the character a mouse-triggered popup hangs from (a place in the file, not on the screen); nil = at the cursor
-	Word   WordSpan    // word the pointer's pending or open hover belongs to
-	Cell   ScreenPt    // last cell the pointer rested on without a button
-	pos    buffer.Pos  // the character under that cell (posOK: there is one)
+	sec    hoverState     // the popup's diagnostics, current section and zoom
+	At     *buffer.Pos    // the character a mouse-triggered popup hangs from (a place in the file, not on the screen); nil = at the cursor
+	Word   WordSpan       // word the pointer's pending or open hover belongs to
+	Cell   popup.ScreenPt // last cell the pointer rested on without a button
+	pos    buffer.Pos     // the character under that cell (posOK: there is one)
 	posOK  bool
 	Seq    int // bumped on every input; stale dwell timers and replies are dropped
 }
@@ -53,7 +51,7 @@ func newHoverPopup() HoverPopup {
 		},
 		At:    nil,
 		Word:  WordSpan{Row: 0, Start: 0, End: 0},
-		Cell:  ScreenPt{X: 0, Y: 0},
+		Cell:  popup.ScreenPt{X: 0, Y: 0},
 		pos:   buffer.Pos{Row: 0, Col: 0},
 		posOK: false,
 		Seq:   0,
@@ -213,14 +211,14 @@ func (hp *HoverPopup) StaleMouse() {
 // belonged to and the cell it rested on are forgotten, and an open popup closes.
 func (hp *HoverPopup) PointerMoved() {
 	hp.StaleMouse()
-	hp.Cell = ScreenPt{X: -1, Y: -1}
+	hp.Cell = popup.ScreenPt{X: -1, Y: -1}
 	hp.posOK = false
 	hp.Close()
 }
 
 // RestedOn reports whether the pointer rested on the cell pt last time, and
 // remembers pt as the cell it rests on.
-func (hp *HoverPopup) RestedOn(pt ScreenPt) bool {
+func (hp *HoverPopup) RestedOn(pt popup.ScreenPt) bool {
 	if pt == hp.Cell {
 		return true
 	}

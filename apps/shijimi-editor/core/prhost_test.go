@@ -9,9 +9,11 @@ import (
 	"time"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/prdata"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/prline"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/review"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost/glabfake"
 )
@@ -27,31 +29,31 @@ func TestForgejoLimitsInTheEditor(t *testing.T) {
 		// a line
 		a.CurText().Buf.Cur = buffer.Pos{Row: 9, Col: 0}
 		a.ReviewKey("c")
-		if a.Composer == nil {
+		if a.Review.Composer == nil {
 			t.Fatalf("host %q: no comment on a line (%s)", host, tt(a.Status.Msg))
 		}
-		a.Composer = nil
+		a.Review.Composer = nil
 		// a range of lines
 		pos := buffer.Pos{Row: 8, Col: 0}
 		a.CurText().Buf.Anchor = &pos
 		a.CurText().Buf.Cur = buffer.Pos{Row: 9, Col: 1}
 		a.ReviewKey("c")
-		if refused := a.Composer == nil && a.Status.Msg.Key == "fj.norange"; refused != forgejo {
-			t.Errorf("host %q: a comment on a range: composer=%v msg=%s", host, a.Composer != nil, tt(a.Status.Msg))
+		if refused := a.Review.Composer == nil && a.Status.Msg.Key == "fj.norange"; refused != forgejo {
+			t.Errorf("host %q: a comment on a range: composer=%v msg=%s", host, a.Review.Composer != nil, tt(a.Status.Msg))
 		}
-		a.Composer, a.CurText().Buf.Anchor = nil, nil
+		a.Review.Composer, a.CurText().Buf.Anchor = nil, nil
 		// a whole file
 		a.ReviewKey("C")
-		if refused := a.Composer == nil && a.Status.Msg.Key == "fj.nofile"; refused != forgejo {
-			t.Errorf("host %q: a comment on a file: composer=%v msg=%s", host, a.Composer != nil, tt(a.Status.Msg))
+		if refused := a.Review.Composer == nil && a.Status.Msg.Key == "fj.nofile"; refused != forgejo {
+			t.Errorf("host %q: a comment on a file: composer=%v msg=%s", host, a.Review.Composer != nil, tt(a.Status.Msg))
 		}
-		a.Composer = nil
+		a.Review.Composer = nil
 		// the mark is said to be kept here
-		a.handleViewed(viewedMsg{
-			num:    7,
-			path:   "a.txt",
-			viewed: true,
-			err:    nil,
+		a.HandleEvent(viewedMsg{
+			Num:    7,
+			Path:   "a.txt",
+			Viewed: true,
+			Err:    nil,
 		})
 		if want := map[bool]string{true: "rv.viewedon.local.fj", false: "rv.viewedon"}[forgejo]; a.Status.Msg.Key != want {
 			t.Errorf("host %q: viewed says %s, want %s", host, a.Status.Msg.Key, want)
@@ -80,20 +82,20 @@ func TestGitLabWords(t *testing.T) {
 			}{Login: ""},
 		}
 		a.Gd.Pr = &info
-		a.handleViewed(viewedMsg{
-			num:    7,
-			path:   "a.txt",
-			viewed: true,
-			err:    nil,
+		a.HandleEvent(viewedMsg{
+			Num:    7,
+			Path:   "a.txt",
+			Viewed: true,
+			Err:    nil,
 		})
 		if got := a.Status.Msg.Key; got != want {
 			t.Errorf("viewed on host %q says %s, want %s", host, got, want)
 		}
-		a.handleViewed(viewedMsg{
-			num:    7,
-			path:   "a.txt",
-			viewed: false,
-			err:    nil,
+		a.HandleEvent(viewedMsg{
+			Num:    7,
+			Path:   "a.txt",
+			Viewed: false,
+			Err:    nil,
 		})
 		if got := a.Status.Msg.Key; got != "rv.viewedoff" {
 			t.Errorf("not viewed on host %q says %s", host, got)
@@ -276,20 +278,20 @@ func TestGitLabRequestNotTakenInTheEditor(t *testing.T) {
 		{what: "the user cannot be read", reviewers: "", failOn: "GET user"},
 	} {
 		fakeGlab(t, glabfake.NewWith(c.reviewers, c.failOn).Answer)
-		m := sendReview(root, pr, "REQUEST_CHANGES", "body", threads)
-		if m.err != nil || m.done.Key != "gl.notrequested" || len(m.sent) != 1 {
+		m := sendReview(root, pr, review.Send{Verdict: review.RequestChanges, Body: "body", Threads: threads})
+		if m.Err != nil || m.Done.Key != "gl.notrequested" || len(m.Threads) != 1 {
 			t.Errorf("%s: the end of sending is %+v", c.what, m)
 		}
 	}
 	// taken: the usual words
 	fakeGlab(t, glabfake.New().Answer)
-	if m := sendReview(root, pr, "REQUEST_CHANGES", "body", threads); m.err != nil || m.done.Key != "rv.submitted" {
+	if m := sendReview(root, pr, review.Send{Verdict: review.RequestChanges, Body: "body", Threads: threads}); m.Err != nil || m.Done.Key != "rv.submitted" {
 		t.Errorf("a request GitLab took: the end of sending is %+v", m)
 	}
 	// a comment and an approval do not ask who requested changes
-	for _, event := range []string{"COMMENT", "APPROVE"} {
+	for _, event := range []review.Verdict{review.CommentOnly, review.Approve} {
 		calls := fakeGlab(t, glabfake.NewWith(`[]`, "").Answer)
-		if m := sendReview(root, pr, event, "body", nil); m.err != nil || m.done.Key != "rv.submitted" {
+		if m := sendReview(root, pr, review.Send{Verdict: event, Body: "body", Threads: nil}); m.Err != nil || m.Done.Key != "rv.submitted" {
 			t.Errorf("%s: the end of sending is %+v", event, m)
 		}
 		for _, call := range *calls {
@@ -300,7 +302,111 @@ func TestGitLabRequestNotTakenInTheEditor(t *testing.T) {
 	}
 	// a failure stays a failure
 	fakeGlab(t, glabfake.NewWith(`[]`, "POST projects/42/merge_requests/7/draft_notes/bulk_publish").Answer)
-	if m := sendReview(root, pr, "REQUEST_CHANGES", "body", threads); m.err == nil {
+	if m := sendReview(root, pr, review.Send{Verdict: review.RequestChanges, Body: "body", Threads: threads}); m.Err == nil {
 		t.Errorf("a failed send: the end of sending is %+v", m)
+	}
+}
+
+// What is written in the editor goes to the pull request that is shown, once:
+// the review with the comments that wait, a reply and a resolved thread to the
+// thread of the card. The review is read again after each.
+func TestReviewGoesToTheHostOnce(t *testing.T) {
+	a, _ := prApp(t)
+	a.Root = glabfake.Repo(t, "https://gitlab.com/g/r.git")
+	pr := *a.Gd.Pr
+	pr.ID, pr.Host, pr.HeadRefOid = "42", prdata.GitLab, glabfake.Head
+	a.Gd.Pr = &pr
+	calls := fakeGlab(t, glabfake.New().Answer)
+	// posts are the runs that change something on the host since the last look
+	posts := func() []string {
+		var out []string
+		for _, c := range *calls {
+			if !strings.Contains(c.Args, "--method GET") {
+				out = append(out, c.String())
+			}
+		}
+		*calls = nil
+		return out
+	}
+	submit := func(text string) []Effect {
+		a.Review.Composer.Ta.SetValue(text)
+		return a.HandleKey(keys.Key{
+			Code:        keys.KeyEnter,
+			Mod:         keys.ModCtrl,
+			Text:        "",
+			ShiftedCode: 0,
+			BaseCode:    0,
+			Repeat:      false,
+		})
+	}
+	// done takes the end of sending and checks what it said and asked for
+	done := func(what string, effs []Effect, says string) {
+		t.Helper()
+		if len(effs) != 1 {
+			t.Fatalf("%s: effects = %#v", what, effs)
+		}
+		loads := a.Review.Seq
+		effs = a.HandleEvent(runOf(t, effs))
+		if a.Status.Msg.Key != says || a.Status.Err || len(effs) != 1 || a.Review.Seq != loads+1 {
+			t.Errorf("%s: says %s, %d effects, load %d after %d", what, tt(a.Status.Msg), len(effs), a.Review.Seq, loads)
+		}
+	}
+	card := func(p *prdata.Thread) {
+		c := PrCard{
+			Thread:    p,
+			Path:      p.Path,
+			ByPointer: false,
+			At:        nil,
+		}
+		a.Review.Card = &c
+	}
+	a.Review.Pending = []*prdata.Thread{{
+		Path:     "a.go",
+		Lines:    prline.Line(prline.Head, 2),
+		Comments: []prdata.Comment{{Body: "one", Author: "", Created: time.Time{}}},
+		ID:       "",
+		File:     false,
+		Resolved: false,
+		Outdated: false,
+		Pending:  true,
+	}}
+	a.ReviewKey("R")
+	effs := submit("all in all")
+	if a.Status.Msg.Key != "rv.submitting" || len(posts()) != 0 {
+		t.Errorf("sent on the main loop: %s", tt(a.Status.Msg))
+	}
+	done("review", effs, "rv.submitted")
+	drafts, published := 0, 0 // the body is a draft too
+	for _, p := range posts() {
+		if strings.Contains(p, "bulk_publish") {
+			published++
+		} else if strings.Contains(p, "merge_requests/7/draft_notes") {
+			drafts++
+		}
+	}
+	if drafts != 2 || published != 1 || len(a.Review.Pending) != 0 {
+		t.Errorf("the review: %d drafts, published %d times, %d comments wait", drafts, published, len(a.Review.Pending))
+	}
+	thread := prdata.Thread{
+		Path:     "a.go",
+		Lines:    prline.Line(prline.Head, 2),
+		Comments: []prdata.Comment{{Body: "two", Author: "", Created: time.Time{}}},
+		ID:       "ab9",
+		File:     false,
+		Resolved: false,
+		Outdated: false,
+		Pending:  false,
+	}
+	card(&thread)
+	a.areaKey(AreaCard, "r")
+	done("reply", submit("yes"), "rv.replied")
+	if got := posts(); len(got) != 1 || !strings.Contains(got[0], "projects/42/merge_requests/7/discussions/ab9/notes") || !strings.Contains(got[0], "yes") {
+		t.Errorf("the reply ran %q", got)
+	}
+	card(&thread)
+	effs, _ = a.areaKey(AreaCard, "x")
+	done("resolve", effs, "rv.resolved")
+	if got := posts(); len(got) != 1 || !strings.Contains(got[0], "projects/42/merge_requests/7/discussions/ab9") || !strings.Contains(got[0], "resolved") {
+		t.Errorf("resolving ran %q", got)
 	}
 }

@@ -375,19 +375,7 @@ func TestChangesWheelKeepsSelectionOnScreen(t *testing.T) {
 			Behind:     0,
 			NotFetched: false,
 		}},
-		Rv: gitdiff.Review{
-			Num:     0,
-			Threads: nil,
-			Pending: nil,
-			Viewed:  nil,
-			Sync: prdata.Sync{
-				Known:      false,
-				Ahead:      0,
-				Behind:     0,
-				NotFetched: false,
-			},
-			Seq: 0,
-		}}
+	}
 	g := &gitDiff2
 	var files []*diff.File
 	for i := range 10 {
@@ -938,19 +926,7 @@ func TestChangesFolderCollapse(t *testing.T) {
 			Behind:     0,
 			NotFetched: false,
 		}},
-		Rv: gitdiff.Review{
-			Num:     0,
-			Threads: nil,
-			Pending: nil,
-			Viewed:  nil,
-			Sync: prdata.Sync{
-				Known:      false,
-				Ahead:      0,
-				Behind:     0,
-				NotFetched: false,
-			},
-			Seq: 0,
-		}}
+	}
 	g := &gitDiff2
 	var files []*diff.File
 	for _, p := range []string{"a/x.go", "a/y.go", "b/z.go"} {

@@ -120,19 +120,19 @@ func TestUntrustedPRAsksAndDeclines(t *testing.T) {
 	if a.Trust.Restricted {
 		t.Fatal("Don't trust put the folder in restricted mode")
 	}
-	if got := tt(a.Gd.Rv.Sync.Text()); got != "gh.notfetched.nohead()" {
+	if got := tt(a.Review.Sync.Text()); got != "gh.notfetched.nohead()" {
 		t.Fatalf("status = %q", got)
 	}
 	// r: not asked again, still not fetched
 	settle(a, prFound(a, pr, true))
-	if a.Trust.Ask != nil || hasCommit(root, pr.HeadRefOid) || !a.Gd.Rv.Sync.NotFetched {
+	if a.Trust.Ask != nil || hasCommit(root, pr.HeadRefOid) || !a.Review.Sync.NotFetched {
 		t.Fatalf("asked = %v, fetched = %v", a.Trust.Ask != nil, hasCommit(root, pr.HeadRefOid))
 	}
 	// :trust then fetches the pull request shown
 	a.ExecCommand("trust")
 	settle(a, a.handleTrustKey("enter"))
-	if !hasCommit(root, pr.HeadRefOid) || a.Gd.Rv.Sync.NotFetched || !a.Gd.Rv.Sync.Known {
-		t.Fatalf("not fetched after :trust: sync = %+v", a.Gd.Rv.Sync)
+	if !hasCommit(root, pr.HeadRefOid) || a.Review.Sync.NotFetched || !a.Review.Sync.Known {
+		t.Fatalf("not fetched after :trust: sync = %+v", a.Review.Sync)
 	}
 }
 
@@ -146,7 +146,7 @@ func TestUntrustedPRTrustFetches(t *testing.T) {
 	if !a.Gd.PrShown() || !hasCommit(root, pr.HeadRefOid) {
 		t.Fatal("not fetched after Trust")
 	}
-	if s := a.Gd.Rv.Sync; !s.Known || s.NotFetched || tt(s.Text()) != "gh.prupdated()" {
+	if s := a.Review.Sync; !s.Known || s.NotFetched || tt(s.Text()) != "gh.prupdated()" {
 		t.Fatalf("sync = %+v", s)
 	}
 	if prFound(a, pr, true); a.Trust.Ask != nil {
@@ -164,7 +164,7 @@ func TestUntrustedPRWithHeadDoesNotPull(t *testing.T) {
 	defer a.Close()
 	prFound(a, pr, false)
 	settle(a, a.handleTrustKey("esc"))
-	s := a.Gd.Rv.Sync
+	s := a.Review.Sync
 	if !s.Known || s.Behind != 1 || tt(s.Text()) != "gh.notfetched.stale()" {
 		t.Fatalf("sync = %+v, text = %s", s, tt(s.Text()))
 	}

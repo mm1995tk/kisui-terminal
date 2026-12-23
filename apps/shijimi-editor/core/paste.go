@@ -22,8 +22,8 @@ func (a *Core) HandlePaste(in keys.Paste) []Effect {
 		return a.searchInput(in)
 	case a.Pal.Open:
 		return a.paletteInput(in)
-	case a.Composer != nil:
-		a.Composer.Ta.InsertString(in.Content)
+	case a.Review.Composer != nil:
+		a.Review.Composer.Ta.InsertString(in.Content)
 		return nil
 	case a.Confirm != nil:
 		return nil

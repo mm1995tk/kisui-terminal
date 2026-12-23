@@ -163,17 +163,16 @@ func TestCardKeyHelp(t *testing.T) {
 		Pending:  false,
 	}
 	th := &thread
-	a.Gd.Rv.Threads = []*prdata.Thread{th}
+	a.Review.Threads = []*prdata.Thread{th}
 	prCard := PrCard{
 		Thread:    th,
 		Path:      "a.txt",
-		scroll:    0,
 		ByPointer: false,
 		At:        nil,
 	}
-	a.Card = &prCard
+	a.Review.Card = &prCard
 	checkHelp(t, a, AreaCard)
-	if a.Card == nil {
+	if a.Review.Card == nil {
 		t.Fatal("closing the list closed the card")
 	}
 	label := func(key string) string {
@@ -199,8 +198,8 @@ func TestCardKeyHelp(t *testing.T) {
 	}
 	// a key not in the table closes the list and the card, and goes on to the editor
 	pressKeys(a, "l")
-	if a.Card != nil || helpKeys(a) != nil || a.CurText().Buf.Cur.Col != 1 {
-		t.Errorf("l: card=%v list=%v col=%d", a.Card != nil, helpKeys(a), a.CurText().Buf.Cur.Col)
+	if a.Review.Card != nil || helpKeys(a) != nil || a.CurText().Buf.Cur.Col != 1 {
+		t.Errorf("l: card=%v list=%v col=%d", a.Review.Card != nil, helpKeys(a), a.CurText().Buf.Cur.Col)
 	}
 }
 

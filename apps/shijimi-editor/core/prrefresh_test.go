@@ -48,7 +48,7 @@ func TestReloadPRTakesTheNewHead(t *testing.T) {
 	}
 	pr := &info
 	settle(a, prFound(a, pr, false))
-	if s := a.Gd.Rv.Sync; !a.Gd.PrShown() || !s.Known || s.Behind != 0 || s.Ahead != 0 {
+	if s := a.Review.Sync; !a.Gd.PrShown() || !s.Known || s.Behind != 0 || s.Ahead != 0 {
 		t.Fatalf("opened: shown=%v sync=%+v", a.Gd.PrShown(), s)
 	}
 
@@ -75,7 +75,7 @@ func TestReloadPRTakesTheNewHead(t *testing.T) {
 	if got := a.Gd.Pr.HeadRefOid; got != second {
 		t.Fatalf("the pull request shown still has the old head %s, want %s", got, second)
 	}
-	if s := a.Gd.Rv.Sync; !s.Known || s.Behind != 1 || s.Ahead != 0 || tt(s.Text()) != "gh.prupdated()" {
+	if s := a.Review.Sync; !s.Known || s.Behind != 1 || s.Ahead != 0 || tt(s.Text()) != "gh.prupdated()" {
 		t.Fatalf("after the push: sync = %+v, text = %s", s, tt(s.Text()))
 	}
 

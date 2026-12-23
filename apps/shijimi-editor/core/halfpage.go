@@ -51,7 +51,7 @@ func (a *Core) scrollLine(o helix.ScrollLine) bool {
 // key-release reporting does no harm.
 func (a *Core) WantKeyReleases() bool {
 	return a.Helix.Mode != ModeInsert && a.Focus == FocusEditor && a.CurText() != nil &&
-		!a.overlayOpen() && !a.Cmd.Open && !a.Find.Open && a.Proposals.Len() == 0 && a.Agent.Context == nil && a.Composer == nil
+		!a.overlayOpen() && !a.Cmd.Open && !a.Find.Open && a.Proposals.Len() == 0 && a.Agent.Context == nil && a.Review.Composer == nil
 }
 
 // scrollKeepCursor scrolls the view by n lines (Ctrl+Alt+D / Ctrl+Alt+U) and

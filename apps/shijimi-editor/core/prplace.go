@@ -73,7 +73,7 @@ func (a *Core) RowThreads(t *Tab, idx int, left bool) []*prdata.Thread {
 	if a.Gd.IsStale(p) {
 		return nil // the marks would be on the wrong lines
 	}
-	return a.Gd.Rv.MarkedAt(p, dv.RowLines(idx, left)...)
+	return a.Review.MarkedAt(p, dv.RowLines(idx, left)...)
 }
 
 // CommentMark returns the color of the mark of the review threads for each
@@ -88,12 +88,7 @@ func (a *Core) CommentMark(t *Tab) func(idx int, left bool) string {
 	if a.Gd.IsStale(p) {
 		return nil // the marks would land on the wrong lines
 	}
-	marked := map[prline.Range]bool{}
-	for _, th := range a.Gd.Rv.ThreadsIn(p) {
-		if th.MarkAt(th.Lines.End()) {
-			marked[th.Lines.End()] = true
-		}
-	}
+	marked := a.Review.MarkedLines(p)
 	if len(marked) == 0 {
 		return nil
 	}

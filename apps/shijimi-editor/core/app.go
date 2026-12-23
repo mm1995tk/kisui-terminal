@@ -29,6 +29,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/lspui"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/markdown"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/proposal"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/review"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/search"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/snippet"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/trust"
@@ -80,8 +81,6 @@ type Core struct {
 	onLeft         bool        // while a key acts on the left side of diff mode, Cur is its tab (diffleft.go)
 	Confirm        *YesNo      // a y/n question on the status line
 	Trust          folderTrust // whether the folder is trusted, and the questions about it (trust.go)
-	Card           *PrCard     // a review thread shown like a hover
-	Composer       *composer   // the editor for a review comment
 
 	Helix helix.State // the modal editing: the mode, the keys pending, the register and what "." repeats (helix.go)
 
@@ -96,6 +95,7 @@ type Core struct {
 
 	IDE       IDELink        // the Claude Code IDE integration (idecall.go)
 	Proposals proposal.State // the changes Claude Code asks to make (ideproposal.go)
+	Review    review.State   // the review of the pull request shown: its threads, the open card and the comment editor (prreview.go)
 
 	Status   StatusMsg // the message of the status line
 	closing  closeAsk  // the questions before quitting or closing a tab with unsaved changes
@@ -231,19 +231,6 @@ func build(sh *Shared, p Port, root string, single bool) (*Core, error) {
 				Behind:     0,
 				NotFetched: false,
 			}},
-			Rv: gitdiff.Review{
-				Num:     0,
-				Threads: nil,
-				Pending: nil,
-				Viewed:  nil,
-				Sync: prdata.Sync{
-					Known:      false,
-					Ahead:      0,
-					Behind:     0,
-					NotFetched: false,
-				},
-				Seq: 0,
-			},
 		}},
 		single:   single,
 		port:     portOrNop(p),
@@ -284,8 +271,7 @@ func build(sh *Shared, p Port, root string, single bool) (*Core, error) {
 		Branch:         "",
 		onLeft:         false,
 		Confirm:        nil,
-		Card:           nil,
-		Composer:       nil,
+		Review:         review.NewState(),
 		Helix: helix.State{
 			Mode:       ModeNormal,
 			Pending:    "",
@@ -1076,8 +1062,8 @@ func (a *Core) HandleKey(in keys.Key) []Effect {
 		// focus, and the key goes on to it.
 		a.LspUI.Hover.Close()
 	}
-	if a.Card != nil && a.Card.ByPointer {
-		a.Card = nil // the same for a comment card the pointer opened
+	if c := a.Review.Card; c != nil && c.ByPointer {
+		a.Review.CloseCard() // the same for a comment card the pointer opened
 	}
 	if key != "ctrl+q" {
 		a.closing.quit = false
@@ -1097,7 +1083,7 @@ func (a *Core) HandleKey(in keys.Key) []Effect {
 	if a.Pal.Open {
 		return a.handlePaletteKey(in)
 	}
-	if a.Composer != nil {
+	if a.Review.Composer != nil {
 		return a.HandleComposerKey(in)
 	}
 	if a.Confirm != nil {
@@ -1137,7 +1123,7 @@ func (a *Core) HandleKey(in keys.Key) []Effect {
 		a.GUI.changesSpace = a.Helix.InSpaceTree()
 		return cmd
 	}
-	if a.Card != nil {
+	if a.Review.Card != nil {
 		if cmd, handled := a.handleCardKey(in); handled {
 			return cmd
 		}

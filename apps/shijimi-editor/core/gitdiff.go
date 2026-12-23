@@ -184,24 +184,7 @@ func (a *Core) ShowDiff(base string, pr *prdata.Info) []Effect {
 func (a *Core) showSides(base, right string, pr *prdata.Info) []Effect {
 	a.Gd.PrSeq++
 	a.Gd.On = true
-	a.Card = nil
-	if pr != nil && a.Gd.Rv.Num != pr.Number {
-		// another pull request: what was read or written for the last one goes.
-		// Comparing with HEAD keeps it for coming back.
-		a.Gd.Rv = gitdiff.Review{
-			Num:     pr.Number,
-			Threads: nil,
-			Pending: nil,
-			Viewed:  nil,
-			Sync: prdata.Sync{
-				Known:      false,
-				Ahead:      0,
-				Behind:     0,
-				NotFetched: false,
-			},
-			Seq: 0,
-		}
-	}
+	a.Review.Show(pr)
 	a.Gd.Base, a.Gd.Right, a.Gd.Pr = base, right, pr
 	a.Gd.Stale, a.Gd.StaleAll, a.Gd.Drift = nil, false, HeadDrift{
 		Ref: "",
@@ -227,7 +210,7 @@ func (a *Core) closeDiff() []Effect {
 	a.Gd.PrSeq++
 	a.Gd.On = false
 	a.Gd.Left = false
-	a.Card = nil
+	a.Review.CloseCard()
 	if a.Focus == FocusChanges {
 		a.Focus = a.explorerFocus()
 	}
@@ -323,9 +306,9 @@ func (a *Core) HandlePRFound(m PrFoundMsg) []Effect {
 		a.askTrustForPR(open)
 		return nil
 	}
-	if rv := a.Gd.Rv; len(rv.Pending) > 0 && rv.Num != pr.Number {
+	if n := a.Review.Discards(pr.Number); n > 0 {
 		yesNo := YesNo{
-			Prompt: msg.T("gd.discardcomments", rv.Num, len(rv.Pending), pr.Number),
+			Prompt: msg.T("gd.discardcomments", a.Review.Num, n, pr.Number),
 			yes:    proceed,
 			no:     func() []Effect { a.Status.Info("gd.cancelopen", pr.Number); return nil },
 		}
@@ -459,7 +442,7 @@ type prPulledMsg struct {
 // the pull request has moved on. In a folder that is not trusted it does not
 // pull (git pull runs as the repository's config says).
 func (a *Core) ReloadPR() []Effect {
-	s := a.Gd.Rv.Sync
+	s := a.Review.Sync
 	if !(s.Known && s.Behind > 0 && s.Ahead == 0) || a.gitRestricted() {
 		return a.refreshPR() // also refreshes the title, state and comments
 	}

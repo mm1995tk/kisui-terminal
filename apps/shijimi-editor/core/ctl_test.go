@@ -19,6 +19,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/lspui"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/markdown"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/proposal"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/review"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/snippet"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/trust"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/ide"
@@ -205,25 +206,11 @@ func TestReviewToRoot(t *testing.T) {
 				Behind:     0,
 				NotFetched: false,
 			}},
-			Rv: gitdiff.Review{
-				Num:     0,
-				Threads: nil,
-				Pending: nil,
-				Viewed:  nil,
-				Sync: prdata.Sync{
-					Known:      false,
-					Ahead:      0,
-					Behind:     0,
-					NotFetched: false,
-				},
-				Seq: 0,
-			},
 		}},
-		onLeft:   false,
-		Confirm:  nil,
-		Trust:    folderTrust{State: trust.State{Restricted: false, Ask: nil}, pr: waitingPR{open: nil, seq: 0}},
-		Card:     nil,
-		Composer: nil,
+		onLeft:  false,
+		Confirm: nil,
+		Trust:   folderTrust{State: trust.State{Restricted: false, Ask: nil}, pr: waitingPR{open: nil, seq: 0}},
+		Review:  review.NewState(),
 		Helix: helix.State{
 			Mode:       ModeNormal,
 			Pending:    "",
@@ -459,7 +446,7 @@ func TestChangesOfThePRGoToTheGUIOnlyWhenItAnswersChangesPR(t *testing.T) {
 		Added:   0,
 		Deleted: 0,
 	}}
-	a.Gd.Rv.Viewed = map[string]bool{"a.txt": true}
+	a.Review.Viewed = map[string]bool{"a.txt": true}
 	d, _ = a.ChangesReport()
 	if len(d.Files) != 2 || !d.Files[0].Viewed || d.Files[1].Viewed {
 		t.Errorf("PR report viewed: %+v", d.Files)

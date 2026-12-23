@@ -6,6 +6,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/config"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/widget"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/review"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/lsp"
 )
 
@@ -58,13 +59,13 @@ func (a *Core) FindCaretCols() int {
 }
 
 // OpenCard is the review thread shown like a hover, or nil.
-func (a *Core) OpenCard() *PrCard { return a.Card }
+func (a *Core) OpenCard() *PrCard { return a.Review.Card }
 
 // OpenComposer is the review comment editor, or nil.
-func (a *Core) OpenComposer() *composer { return a.Composer }
+func (a *Core) OpenComposer() *review.Composer { return a.Review.Composer }
 
 // ComposerArea is the text area of the comment editor (a copy to draw).
-func (a *Core) ComposerArea() *widget.TextArea { return a.Composer.Ta }
+func (a *Core) ComposerArea() *widget.TextArea { return a.Review.Composer.Ta }
 
 // OtherPane is the side (0 = left) the pane that is not focused is on.
 func (ps *PaneSplit) OtherPane() int { return 1 - ps.Pane }

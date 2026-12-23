@@ -6,6 +6,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/review"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/search"
 )
 
@@ -471,13 +472,13 @@ func changesTable() areaTable {
 
 // cardTable is the table of a review card.
 func cardTable() areaTable {
-	pending := func(a *Core) bool { return a.Card.Thread.Pending }
+	pending := func(a *Core) bool { return a.Review.Card.Thread.Pending }
 	return areaTable{title: "areakey.card.title", rows: []keyNode{
 		{
 			key:   "j",
 			also:  []string{"down"},
 			label: "areakey.scrolldown",
-			run:   func(a *Core) []Effect { a.Card.scroll++; return nil },
+			run:   func(a *Core) []Effect { a.Review.Card.ScrollBy(1); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -489,7 +490,7 @@ func cardTable() areaTable {
 			key:   "k",
 			also:  []string{"up"},
 			label: "areakey.scrollup",
-			run:   func(a *Core) []Effect { a.Card.scroll = max(0, a.Card.scroll-1); return nil },
+			run:   func(a *Core) []Effect { a.Review.Card.ScrollBy(-1); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -501,7 +502,7 @@ func cardTable() areaTable {
 			key:   "ctrl+d",
 			also:  []string{"pgdown"},
 			label: "areakey.scrolldown5",
-			run:   func(a *Core) []Effect { a.Card.scroll += 5; return nil },
+			run:   func(a *Core) []Effect { a.Review.Card.ScrollBy(5); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -513,7 +514,7 @@ func cardTable() areaTable {
 			key:   "ctrl+u",
 			also:  []string{"pgup"},
 			label: "areakey.scrollup5",
-			run:   func(a *Core) []Effect { a.Card.scroll = max(0, a.Card.scroll-5); return nil },
+			run:   func(a *Core) []Effect { a.Review.Card.ScrollBy(-5); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -524,7 +525,7 @@ func cardTable() areaTable {
 		{
 			key:   "enter",
 			label: "areakey.card.goto",
-			run:   func(a *Core) []Effect { c := a.Card; a.Card = nil; return a.gotoThread(c) },
+			run:   func(a *Core) []Effect { return a.reviewed(a.Review.GotoThread()) },
 			also:  nil,
 			when:  0,
 			ok:    nil,
@@ -551,7 +552,7 @@ func cardTable() areaTable {
 			key:   "r",
 			label: "areakey.card.reply",
 			ok:    func(a *Core) bool { return !pending(a) },
-			run:   (*Core).cardReply,
+			run:   func(a *Core) []Effect { return a.reviewed(a.Review.ReplyCard()) },
 			also:  nil,
 			when:  0,
 			cmd:   "",
@@ -563,7 +564,7 @@ func cardTable() areaTable {
 			key:   "x",
 			label: "areakey.card.delete",
 			ok:    pending,
-			run:   (*Core).cardDelete,
+			run:   func(a *Core) []Effect { return a.reviewed(a.Review.DeleteCard()) },
 			also:  nil,
 			when:  0,
 			cmd:   "",
@@ -574,8 +575,8 @@ func cardTable() areaTable {
 		{
 			key:   "x",
 			label: "areakey.card.resolve",
-			ok:    func(a *Core) bool { return !pending(a) && !a.Card.Thread.Resolved },
-			run:   (*Core).cardResolve,
+			ok:    func(a *Core) bool { return !pending(a) && !a.Review.Card.Thread.Resolved },
+			run:   func(a *Core) []Effect { return a.reviewed(a.Review.ResolveCard()) },
 			also:  nil,
 			when:  0,
 			cmd:   "",
@@ -586,8 +587,8 @@ func cardTable() areaTable {
 		{
 			key:   "x",
 			label: "areakey.card.reopen",
-			ok:    func(a *Core) bool { return !pending(a) && a.Card.Thread.Resolved },
-			run:   (*Core).cardResolve,
+			ok:    func(a *Core) bool { return !pending(a) && a.Review.Card.Thread.Resolved },
+			run:   func(a *Core) []Effect { return a.reviewed(a.Review.ResolveCard()) },
 			also:  nil,
 			when:  0,
 			cmd:   "",
@@ -598,8 +599,8 @@ func cardTable() areaTable {
 		{
 			key:   "s",
 			label: "areakey.card.apply",
-			ok:    func(a *Core) bool { return !pending(a) && suggestion(a.Card.Thread) != nil },
-			run:   func(a *Core) []Effect { return a.applySuggestion(a.Card) },
+			ok:    func(a *Core) bool { return !pending(a) && review.Suggestion(a.Review.Card.Thread) != nil },
+			run:   (*Core).cardApply,
 			also:  nil,
 			when:  0,
 			cmd:   "",
@@ -611,7 +612,7 @@ func cardTable() areaTable {
 			key:   "esc",
 			also:  []string{"q"},
 			label: "areakey.card.close",
-			run:   func(a *Core) []Effect { a.Card = nil; return nil },
+			run:   func(a *Core) []Effect { a.Review.CloseCard(); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -937,13 +938,13 @@ func (a *Core) activeArea() Area {
 	switch {
 	case a.Search.Open:
 		return AreaSearch
-	case a.Pal.Open || a.Composer != nil || a.Confirm != nil:
+	case a.Pal.Open || a.Review.Composer != nil || a.Confirm != nil:
 		return AreaNone
 	case a.Proposals.Len() > 0:
 		return AreaProposal
 	case a.Agent.Context != nil || a.Cmd.Open || a.InResizeMode() || a.GUI.changesSpace:
 		return AreaNone
-	case a.Card != nil && !a.Card.ByPointer:
+	case a.Review.Card != nil && !a.Review.Card.ByPointer:
 		return AreaCard
 	}
 	switch a.Focus {

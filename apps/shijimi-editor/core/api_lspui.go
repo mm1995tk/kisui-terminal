@@ -18,8 +18,6 @@ type (
 	HoverPt = lspui.HoverPt
 	// HoverDiag is a diagnostic shown in the hover popup.
 	HoverDiag = lspui.HoverDiag
-	// ScreenPt is a screen cell.
-	ScreenPt = lspui.ScreenPt
 	// WordSpan is the word under the pointer.
 	WordSpan = lspui.WordSpan
 	// MouseHover says which pointer position a hover reply belongs to.

@@ -7,6 +7,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/popup"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/helix"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/review"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/clipboard"
 )
 
@@ -658,7 +659,7 @@ func buildSpaceTree() []keyNode {
 				label: "rv.item.approve",
 				cmd:   "review_approve",
 				when:  inFull,
-				run:   func(a *Core) []Effect { return a.startSubmit("APPROVE") },
+				run:   func(a *Core) []Effect { return a.startSubmit(review.Approve) },
 				also:  nil,
 				ok:    nil,
 				ex:    "",
@@ -670,7 +671,7 @@ func buildSpaceTree() []keyNode {
 				label: "rv.item.request",
 				cmd:   "review_request_changes",
 				when:  inFull,
-				run:   func(a *Core) []Effect { return a.startSubmit("REQUEST_CHANGES") },
+				run:   func(a *Core) []Effect { return a.startSubmit(review.RequestChanges) },
 				also:  nil,
 				ok:    nil,
 				ex:    "",
@@ -682,7 +683,7 @@ func buildSpaceTree() []keyNode {
 				label: "rv.item.commentonly",
 				cmd:   "review_comment_only",
 				when:  inFull,
-				run:   func(a *Core) []Effect { return a.startSubmit("COMMENT") },
+				run:   func(a *Core) []Effect { return a.startSubmit(review.CommentOnly) },
 				also:  nil,
 				ok:    nil,
 				ex:    "",

@@ -72,30 +72,24 @@ func (a *Core) ClickSide(sy int, double bool) []Effect {
 }
 
 // ScrollCard scrolls the open review card by d rows.
-func (a *Core) ScrollCard(d int) { a.Card.scroll = max(0, a.Card.scroll+d) }
+func (a *Core) ScrollCard(d int) { a.Review.Card.ScrollBy(d) }
 
 // CloseCard closes the review card.
-func (a *Core) CloseCard() { a.Card = nil }
+func (a *Core) CloseCard() { a.Review.CloseCard() }
 
 // ShowCard opens the review thread th of the file path as a card anchored at
 // the screen cell (x, y); byPointer says the pointer's hover opened it.
 func (a *Core) ShowCard(th *prdata.Thread, path string, x, y int, byPointer bool) {
-	screenPt := ScreenPt{X: x, Y: y}
-	prCard := PrCard{
-		Thread:    th,
-		Path:      a.RepoPath(path),
-		ByPointer: byPointer,
-		At:        &screenPt,
-		scroll:    0,
-	}
-	a.Card = &prCard
+	a.Review.OpenAt(th, a.RepoPath(path), ScreenPt{X: x, Y: y}, byPointer)
 }
 
 // CardOnThread reports whether the open card is on the thread th.
-func (a *Core) CardOnThread(th *prdata.Thread) bool { return a.Card != nil && a.Card.Thread == th }
+func (a *Core) CardOnThread(th *prdata.Thread) bool {
+	return a.Review.Card != nil && a.Review.Card.Thread == th
+}
 
 // PointerCard reports whether the open card was opened by the pointer's hover.
-func (a *Core) PointerCard() bool { return a.Card != nil && a.Card.ByPointer }
+func (a *Core) PointerCard() bool { return a.Review.Card != nil && a.Review.Card.ByPointer }
 
 // PointerRests is the pointer resting on a cell of the editor, over the
 // character at pos (ok: there is one), whose word is

@@ -40,7 +40,7 @@ func (a *Core) ChangesReport() (d *ctl.PrimaryDiff, loading bool) {
 			Status:  f.Status,
 			Added:   f.Added,
 			Deleted: f.Deleted,
-			Viewed:  pr && g.Rv.Viewed[f.Path()],
+			Viewed:  pr && a.Review.Viewed[f.Path()],
 			Marks:   a.MarkCount(filepath.Join(top, f.Path())),
 		})
 	}

@@ -110,7 +110,7 @@ func (a *Core) StatusOf() Status {
 		Position:   cur.Position,
 		Indent:     cur.Indent,
 		Language:   cur.Language,
-		Unsent:     a.Gd.statusUnsent(),
+		Unsent:     a.statusUnsent(),
 		Version:    a.build().Version,
 	}
 }
@@ -202,14 +202,6 @@ func (a *Core) statusCursor() statusCursorPart {
 	return statusCursorPart{Cursor: b.Cur, Position: pos, Indent: indent, Language: lang}
 }
 
-// statusUnsent is the count of the review comments not sent yet, or nothing.
-func (g *gitDiff) statusUnsent() msg.Msg {
-	if n := len(g.Rv.Pending); n > 0 && g.PrShown() {
-		return msg.T("app.pendingcomments", n)
-	}
-	return msg.Msg{Key: "", Args: nil}
-}
-
 // statusMsg is the message of the status line and whether it is an error.
 func (a *Core) statusMsg() (msg.Msg, bool) {
 	switch {
@@ -217,8 +209,8 @@ func (a *Core) statusMsg() (msg.Msg, bool) {
 		// the confirmation is an Overlay, drawn over the status line
 	case !a.Status.Msg.IsZero():
 		return a.Status.Msg, a.Status.Err
-	case a.Gd.PrShown() && !a.Gd.Rv.Sync.Text().IsZero():
-		return a.Gd.Rv.Sync.Text(), false
+	case a.Gd.PrShown() && !a.Review.Sync.Text().IsZero():
+		return a.Review.Sync.Text(), false
 	case !a.Gd.On:
 		return a.MarkHint(), false // the keys of the marks; diff mode has them in its row of keys (DiffHelp)
 	}

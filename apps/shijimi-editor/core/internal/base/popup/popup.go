@@ -41,6 +41,9 @@ type Overlay struct {
 	Hint msg.Msg // 枠の下の案内
 }
 
+// ScreenPt is a screen cell. What the pointer opened hangs from one.
+type ScreenPt struct{ X, Y int }
+
 // Item は一覧の 1 行（補完の候補、パレットの項目、メニューなど）。
 type Item struct {
 	Label   msg.Msg

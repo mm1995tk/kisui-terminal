@@ -30,10 +30,10 @@ func (a *Core) SignatureTab() *Tab {
 
 // CardOpen reports whether a review thread is shown (it gives way to the
 // comment editor).
-func (a *Core) CardOpen() bool { return a.Card != nil && a.Composer == nil }
+func (a *Core) CardOpen() bool { return a.Review.Card != nil && a.Review.Composer == nil }
 
 // Composing reports whether the review comment editor is open.
-func (a *Core) Composing() bool { return a.Composer != nil }
+func (a *Core) Composing() bool { return a.Review.Composer != nil }
 
 // PaletteOpen reports whether the command palette is open.
 func (a *Core) PaletteOpen() bool { return a.Pal.Open }
