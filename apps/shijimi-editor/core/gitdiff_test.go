@@ -74,6 +74,7 @@ func TestDiffViewRows(t *testing.T) {
 		Hunk:    gitdiff.HunkNone,
 		Note:    false,
 		NoteOf:  0,
+		Bubble:  false,
 	}, {
 		Old:     1,
 		New:     -1,
@@ -81,6 +82,7 @@ func TestDiffViewRows(t *testing.T) {
 		Hunk:    gitdiff.HunkDel,
 		Note:    false,
 		NoteOf:  0,
+		Bubble:  false,
 	}, {
 		Old:     2,
 		New:     1,
@@ -88,6 +90,7 @@ func TestDiffViewRows(t *testing.T) {
 		Hunk:    gitdiff.HunkNone,
 		Note:    false,
 		NoteOf:  0,
+		Bubble:  false,
 	}, {
 		Old:     3,
 		New:     2,
@@ -95,6 +98,7 @@ func TestDiffViewRows(t *testing.T) {
 		Hunk:    gitdiff.HunkNone,
 		Note:    false,
 		NoteOf:  0,
+		Bubble:  false,
 	}, {
 		Old:     -1,
 		New:     3,
@@ -102,6 +106,7 @@ func TestDiffViewRows(t *testing.T) {
 		Hunk:    gitdiff.HunkAdd,
 		Note:    false,
 		NoteOf:  0,
+		Bubble:  false,
 	}, {
 		Old:     4,
 		New:     4,
@@ -109,6 +114,7 @@ func TestDiffViewRows(t *testing.T) {
 		Hunk:    gitdiff.HunkNone,
 		Note:    false,
 		NoteOf:  0,
+		Bubble:  false,
 	}, {
 		Old:     5,
 		New:     5,
@@ -116,6 +122,7 @@ func TestDiffViewRows(t *testing.T) {
 		Hunk:    gitdiff.HunkNone,
 		Note:    false,
 		NoteOf:  0,
+		Bubble:  false,
 	}}
 	if len(dv.Rows) != len(want) {
 		t.Fatalf("split rows = %v", dv.Rows)
@@ -134,6 +141,7 @@ func TestDiffViewRows(t *testing.T) {
 		Hunk:    gitdiff.HunkDel,
 		Note:    false,
 		NoteOf:  0,
+		Bubble:  false,
 	}) || dv.Rows[4] != (gitdiff.Row{
 		Old:     -1,
 		New:     3,
@@ -141,6 +149,7 @@ func TestDiffViewRows(t *testing.T) {
 		Hunk:    gitdiff.HunkAdd,
 		Note:    false,
 		NoteOf:  0,
+		Bubble:  false,
 	}) {
 		t.Errorf("unified rows = %v", dv.Rows)
 	}
@@ -531,6 +540,7 @@ func TestChangeBarKinds(t *testing.T) {
 			Changed: false,
 			Note:    false,
 			NoteOf:  0,
+			Bubble:  false,
 		}, {
 			Hunk:    gitdiff.HunkAdd,
 			Old:     0,
@@ -538,6 +548,7 @@ func TestChangeBarKinds(t *testing.T) {
 			Changed: false,
 			Note:    false,
 			NoteOf:  0,
+			Bubble:  false,
 		}, {
 			Hunk:    gitdiff.HunkNone,
 			Old:     0,
@@ -545,6 +556,7 @@ func TestChangeBarKinds(t *testing.T) {
 			Changed: false,
 			Note:    false,
 			NoteOf:  0,
+			Bubble:  false,
 		}, {
 			Hunk:    gitdiff.HunkDel,
 			Old:     0,
@@ -552,6 +564,7 @@ func TestChangeBarKinds(t *testing.T) {
 			Changed: false,
 			Note:    false,
 			NoteOf:  0,
+			Bubble:  false,
 		},
 		{
 			Hunk:    gitdiff.HunkMod,
@@ -560,6 +573,7 @@ func TestChangeBarKinds(t *testing.T) {
 			Changed: false,
 			Note:    false,
 			NoteOf:  0,
+			Bubble:  false,
 		}, {
 			Hunk:    gitdiff.HunkNone,
 			Old:     0,
@@ -567,6 +581,7 @@ func TestChangeBarKinds(t *testing.T) {
 			Changed: false,
 			Note:    false,
 			NoteOf:  0,
+			Bubble:  false,
 		}, {
 			Hunk:    gitdiff.HunkAdd,
 			Old:     0,
@@ -574,6 +589,7 @@ func TestChangeBarKinds(t *testing.T) {
 			Changed: false,
 			Note:    false,
 			NoteOf:  0,
+			Bubble:  false,
 		}, {
 			Hunk:    gitdiff.HunkDel,
 			Old:     0,
@@ -581,6 +597,7 @@ func TestChangeBarKinds(t *testing.T) {
 			Changed: false,
 			Note:    false,
 			NoteOf:  0,
+			Bubble:  false,
 		},
 	},
 		Rev:      "",

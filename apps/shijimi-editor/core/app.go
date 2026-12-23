@@ -1840,6 +1840,7 @@ func (a *Core) EditorOpts(t *Tab, focused bool) EditorOpts {
 		extras:       extras,
 		point:        point,
 		marks:        a.marksOn(t),
+		bubble:       a.bubbleRoom(t),
 		Query:        query,
 		GutterMark:   nil,
 	}

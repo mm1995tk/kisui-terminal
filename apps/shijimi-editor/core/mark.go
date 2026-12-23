@@ -313,30 +313,35 @@ func (a *Core) ctlMarkAdd(r ctl.Request) (CtlResponse, []Effect) {
 	return CtlResponse{OK: true, Error: msg.Msg{Key: "", Args: nil}, Message: msg.Msg{Key: "", Args: nil}}, a.changeMarks(agent.PutOp(mk, lines))
 }
 
-// ---- the note rows of the plain editor ----
+// ---- the rows under the lines of the plain editor ----
 //
-// The plain editor shows a note row under each line with a mark, so its rows
-// are no longer its lines: these turn one into the other. The diff view has
-// the note rows among its display rows (DiffView.build) and needs none of
-// them.
+// The plain editor shows a note row under each line with a mark, and leaves
+// room for the bubble of the pointing, so its rows are no longer its lines:
+// these turn one into the other. The diff view has those rows among its
+// display rows (DiffView.Build) and needs none of them.
+
+// under is the rows that hang under the lines of t as it is shown now.
+func (a *Core) under(t *Tab) agent.Under {
+	return agent.Under{Notes: a.marksOn(t), Bubble: a.bubbleRoom(t)}
+}
 
 // TextRowOf is the row (0 = the first row of the text) on which the plain
-// editor shows line of t, counting the note rows above it; negative when it
+// editor shows line of t, counting the rows that hang above it; negative when it
 // is above the view.
 func (a *Core) TextRowOf(t *Tab, line int) int {
-	return agent.TextRowOf(a.marksOn(t), t.Buf.ScrollRow, line)
+	return a.under(t).RowOf(t.Buf.ScrollRow, line)
 }
 
 // TextLineAt is the line of t that the plain editor shows on row (0 = the
-// first row of the text), and whether the row is the note row under it
-// rather than the line itself. Past the end of the file the line is past the
-// last one, as without note rows.
-func (a *Core) TextLineAt(t *Tab, row int) (line int, note bool) {
-	return agent.TextLineAt(a.marksOn(t), t.Buf.ScrollRow, row)
+// first row of the text), and whether the row hangs under it (its note, the
+// room of the bubble) rather than being the line itself. Past the end of the
+// file the line is past the last one, as without such rows.
+func (a *Core) TextLineAt(t *Tab, row int) (line int, under bool) {
+	return a.under(t).LineAt(t.Buf.ScrollRow, row)
 }
 
 // plainTab is the current text tab when b is its buffer and it is shown in
-// the plain editor, whose rows have the note rows among its lines; nil in the
+// the plain editor, whose rows have those that hang under its lines among them; nil in the
 // diff view (which counts its display rows on its own) and elsewhere.
 func (a *Core) plainTab(b *buffer.Buffer) *Tab {
 	if t := a.CurText(); t != nil && t.Buf == b && a.DiffFor(t) == nil {
@@ -346,7 +351,7 @@ func (a *Core) plainTab(b *buffer.Buffer) *Tab {
 }
 
 // screenLine is the line of b the editor shows on row (0 = the first row of
-// the text), counting the note rows of the plain editor (TextLineAt).
+// the text), counting the rows under the lines of the plain editor (TextLineAt).
 func (a *Core) screenLine(b *buffer.Buffer, row int) int {
 	if t := a.plainTab(b); t != nil {
 		l, _ := a.TextLineAt(t, row)
@@ -355,9 +360,9 @@ func (a *Core) screenLine(b *buffer.Buffer, row int) int {
 	return b.ScrollRow + row
 }
 
-// keepCursorAboveNotes scrolls the plain editor of t, h rows high, further
-// down when the note rows above the cursor push it below the margin that
+// keepCursorAboveUnder scrolls the plain editor of t, h rows high, further
+// down when the rows that hang above the cursor push it below the margin that
 // EnsureCursorVisible keeps.
-func (a *Core) keepCursorAboveNotes(t *Tab, h int) {
-	t.Buf.ScrollRow = agent.ScrollAboveNotes(a.marksOn(t), t.Buf.ScrollRow, t.Buf.Cur.Row, h)
+func (a *Core) keepCursorAboveUnder(t *Tab, h int) {
+	t.Buf.ScrollRow = a.under(t).ScrollAbove(t.Buf.ScrollRow, t.Buf.Cur.Row, h)
 }

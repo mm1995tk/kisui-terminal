@@ -88,7 +88,7 @@ shj point server.go 35-37 "The request's context gets s.timeout and goes to the 
 
 - shijimi-editor opens the file and moves the cursor to the first of the lines, scrolling so that they are in view. When the file is in the CHANGES list of diff mode, it opens its diff and points at the lines of the right side (after the change).
 - The lines turn yellow for 3 seconds, with a yellow band left of the line numbers. Lines of a diff turn yellow too.
-- The text appears in a bubble under the lines (above them when there is no room below), as wide as the pane, with the heading `AI`. It stays until you press the next key in the editor or the agent points again. `Esc` only closes it; any other key closes it and then works as usual. Without text, only the lines are lit.
+- The text appears in a bubble right under the lines, as wide as the pane, with the heading `AI`. The lines below move down to make room, so the bubble does not hide them. It stays until you press the next key in the editor or the agent points again. `Esc` only closes it; any other key closes it and then works as usual. Without text, only the lines are lit.
 - The keys stay where they are: while the agent runs in the terminal panel, you go on talking to it.
 - Lines count from 1. Without a last line, it points at one line. A file that does not exist, a line outside the file, or an image, a video or a PDF is an error: `shj` writes it to standard error and exits with code 1.
 

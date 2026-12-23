@@ -5,6 +5,7 @@ import (
 
 	"github.com/alecthomas/chroma/v2"
 
+	"github.com/mm1995tk/shijimi-editor/core/internal/agent"
 	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/lsp"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
@@ -30,13 +31,15 @@ type PaneOpts struct {
 	diags        []lsp.Diagnostic
 	point        *[2]int        // the lines the pointing lights (Line.Point), first and last; nil = none
 	marks        map[int]string // the lines with a mark of an agent (shj mark) and their notes; nil = none
+	bubble       agent.Bubble   // the room for the bubble of the pointing; no rows = none
 }
 
 // BuildTextPane makes the screen.Pane of the buffer of t as it is now: the
 // lines in view (scrolled by the buffer's ScrollRow, h rows of them at most)
 // with their text split into spans by syntax color, the cursors and
 // selections, the diagnostics and the indent guides, and the note row of each
-// line with a mark (o.marks) under it. It changes nothing. w is the width of
+// line with a mark (o.marks) under it, and blank rows where the bubble of the
+// pointing goes (o.bubble). It changes nothing. w is the width of
 // the pane with the line numbers; the line numbers themselves, the widths of
 // characters and the tab stops are the drawing side's work (the mapping from
 // a screen column back to a rune is buffer.ColFromVisual).
@@ -49,6 +52,12 @@ func BuildTextPane(t *Tab, w, h int, o PaneOpts) screen.Pane {
 		p.Lines = append(p.Lines, textLine(b, colors, row, o, unit))
 		if note, ok := o.marks[row]; ok && len(p.Lines) < h {
 			p.Lines = append(p.Lines, noteLine(row, note))
+		}
+		if row != o.bubble.After {
+			continue
+		}
+		for i := 0; i < o.bubble.Rows && len(p.Lines) < h; i++ {
+			p.Lines = append(p.Lines, blankLine())
 		}
 	}
 	return p
@@ -70,6 +79,27 @@ func noteLine(row int, note string) screen.Line {
 		Dim:    false,
 		Rule:   false,
 		Point:  false,
+		Head:   nil,
+	}
+}
+
+// blankLine is a row with no line: where only the other side of a diff has
+// one, and the room for the bubble of the pointing.
+func blankLine() screen.Line {
+	return screen.Line{
+		No:     -1,
+		Blank:  true,
+		Spans:  nil,
+		Marks:  nil,
+		Diag:   nil,
+		Guides: nil,
+		Words:  nil,
+		Indent: 0,
+		Band:   "",
+		Dim:    false,
+		Rule:   false,
+		Point:  false,
+		Note:   "",
 		Head:   nil,
 	}
 }

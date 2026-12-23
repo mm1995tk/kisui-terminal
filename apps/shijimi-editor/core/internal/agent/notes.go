@@ -1,38 +1,66 @@
 package agent
 
-// The note rows of the plain editor.
+// The rows that hang under the lines of a view.
 //
-// The plain editor shows a note row under each line with a mark, so its rows
-// are no longer its lines: these turn one into the other. The diff view has
-// the note rows among its display rows and needs none of them. notes is the
-// note of each line that has one (NotesOn).
+// The editor shows a note row under each line with a mark, and leaves room for
+// the bubble of the pointing under the lines it points at, so its rows are no
+// longer its lines: these turn one into the other in the plain editor. The
+// diff view has the same rows among its display rows and needs none of them.
 
-// NotesIn is how many of the lines [from, to) have a note row.
-func NotesIn(notes map[int]string, from, to int) int {
+// Bubble is the room of the bubble of the pointing: Rows rows under line
+// After, below its note row when it has one. Rows is 0 when there is none.
+type Bubble struct{ After, Rows int }
+
+// Under is the rows that hang under the lines of a file as a view shows them.
+type Under struct {
+	Notes  map[int]string // the note of each line that has one (NotesOn)
+	Bubble Bubble
+}
+
+// At is how many rows hang under line.
+func (u Under) At(line int) int {
 	n := 0
-	for l := range notes {
-		if l >= from && l < to {
-			n++
-		}
+	if _, ok := u.Notes[line]; ok {
+		n = 1
+	}
+	if line == u.Bubble.After {
+		n += u.Bubble.Rows
 	}
 	return n
 }
 
-// TextRowOf is the row of line in a plain editor whose top line is top,
-// counting the note rows between them (negative above the view).
-func TextRowOf(notes map[int]string, top, line int) int {
-	if line >= top {
-		return line - top + NotesIn(notes, top, line)
+// In is how many rows hang under the lines [from, to).
+func (u Under) In(from, to int) int {
+	n := 0
+	for l := range u.Notes {
+		if l >= from && l < to {
+			n++
+		}
 	}
-	return line - top - NotesIn(notes, line, top)
+	if u.Bubble.After >= from && u.Bubble.After < to {
+		n += u.Bubble.Rows
+	}
+	return n
 }
 
-// TextLineAt is the line that a plain editor whose top line is top shows on
-// row (0 = the first row of the text), and whether the row is the note row
-// under it rather than the line itself. Past the end of the file the line is
-// past the last one, as without note rows.
-func TextLineAt(notes map[int]string, top, row int) (line int, note bool) {
-	if row <= 0 || len(notes) == 0 {
+// none reports whether no row hangs under any line.
+func (u Under) none() bool { return len(u.Notes) == 0 && u.Bubble.Rows == 0 }
+
+// RowOf is the row of line in a plain editor whose top line is top, counting
+// the rows that hang between them (negative above the view).
+func (u Under) RowOf(top, line int) int {
+	if line >= top {
+		return line - top + u.In(top, line)
+	}
+	return line - top - u.In(line, top)
+}
+
+// LineAt is the line that a plain editor whose top line is top shows on row
+// (0 = the first row of the text), and whether the row hangs under the line
+// (its note, the room of the bubble) rather than being the line itself. Past
+// the end of the file the line is past the last one, as without such rows.
+func (u Under) LineAt(top, row int) (line int, under bool) {
+	if row <= 0 || u.none() {
 		return top + row, false
 	}
 	r := 0
@@ -40,43 +68,36 @@ func TextLineAt(notes map[int]string, top, row int) (line int, note bool) {
 		if r == row {
 			return line, false
 		}
-		r++
-		if _, ok := notes[line]; ok {
-			if r == row {
-				return line, true
-			}
-			r++
+		r += 1 + u.At(line)
+		if r > row {
+			return line, true
 		}
 	}
 }
 
-// ScrollAboveNotes is the scroll (the top line) of a plain editor h rows high,
-// further down than top when the note rows above the cursor's line cur push
-// it below the margin that the editor keeps under it.
-func ScrollAboveNotes(notes map[int]string, top, cur, h int) int {
-	if len(notes) == 0 || h <= 0 {
+// ScrollAbove is the scroll (the top line) of a plain editor h rows high,
+// further down than top when the rows that hang above the cursor's line cur
+// push it below the margin that the editor keeps under it.
+func (u Under) ScrollAbove(top, cur, h int) int {
+	if u.none() || h <= 0 {
 		return top
 	}
 	margin := min(3, (h-1)/2)
-	for top < cur && TextRowOf(notes, top, cur) >= h-margin {
+	for top < cur && u.RowOf(top, cur) >= h-margin {
 		top++
 	}
 	return top
 }
 
-// MaxScrollNotes is the last scroll of a view h rows high over n lines of
-// which those in notes have a note row: the first line that puts the last
-// line (and its note) on the bottom row.
-func MaxScrollNotes(n, h int, notes map[int]string) int {
-	if len(notes) == 0 {
+// MaxScroll is the last scroll of a view h rows high over n lines: the first
+// line that puts the last line (and the rows under it) on the bottom row.
+func (u Under) MaxScroll(n, h int) int {
+	if u.none() {
 		return max(0, n-max(1, h)) // core.MaxScrollRow, which the loop below comes to as well
 	}
 	rows, s := 0, n
 	for s > 0 {
-		add := 1
-		if _, ok := notes[s-1]; ok {
-			add = 2
-		}
+		add := 1 + u.At(s-1)
 		if rows+add > max(1, h) {
 			break
 		}

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/mm1995tk/shijimi-editor/core/input"
+	"github.com/mm1995tk/shijimi-editor/core/internal/agent"
 	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/prhost"
 	"github.com/mm1995tk/shijimi-editor/core/internal/prline"
@@ -529,7 +530,7 @@ func TestInHunkAroundDeletion(t *testing.T) {
 	}
 	b := buffer.New()
 	b.Insert("1\n2\n3\n4\n6\n7\n8\n9\n10")
-	dv.Build(b, false, nil, 0)
+	dv.Build(b, false, agent.Under{Notes: nil, Bubble: agent.Bubble{After: 0, Rows: 0}}, 0)
 	for row, want := range map[int]bool{0: false, 1: true, 3: true, 6: true, 7: false} {
 		if got := inHunk(dv, row); got != want {
 			t.Errorf("row %d: %v", row, got)

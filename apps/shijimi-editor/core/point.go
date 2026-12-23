@@ -66,8 +66,8 @@ func (a *Core) pointAt(p Pointer, fade time.Duration) (msg.Msg, []Effect) {
 		return m, nil
 	}
 	p.Path = t.Path() // a file open through a symbolic link keeps the name it was opened by
-	a.placeAtPoint(t, p)
 	seq := a.Point.Show(p)
+	a.placeAtPoint(t, p) // once it is shown: the scroll counts the room of its bubble
 	if fade <= 0 {
 		return msg.Msg{Key: "", Args: nil}, nil
 	}
@@ -213,14 +213,15 @@ func (a *Core) scrollToPoint(t *Tab, start, end int, p Pointer) {
 		a.Follow = true // no size yet: follow the cursor once there is one
 		return
 	}
+	notes := a.marksOn(t) // the lines with a note row under them
 	bubble := 0
 	if p.HasBubble() {
-		bubble = len(agent.BubbleLines(p.Text, agent.TextW(a.TextCols()))) + 2
+		bubble = p.Room(a.TextCols(), h, start, end, notes).Rows
 	}
 	// top is the first row in view, in the rows of the view: the buffer's
 	// lines, or the diff's rows (which count the deleted lines too).
-	notes := a.marksOn(t) // the lines with a note row under them
-	row := func(line int) int { return line + agent.NotesIn(notes, 0, line) }
+	under := a.under(t)
+	row := func(line int) int { return line + under.In(0, line) }
 	dv := a.DiffFor(t)
 	if dv != nil && len(dv.NewIdx) > 0 {
 		h = diffRows(h)
@@ -265,3 +266,19 @@ func (pg *Pointing) Bubble(t *Tab) (start, end int, ok bool) {
 	}
 	return pg.BubbleIn(t.Buf.Path, len(t.Buf.Lines))
 }
+
+// bubbleRoom is the room the view of t leaves for the bubble of the pointing,
+// so that it hides no line: none unless t is the tab that shows the bubble
+// (the focused one).
+func (a *Core) bubbleRoom(t *Tab) agent.Bubble {
+	none := agent.Bubble{After: 0, Rows: 0}
+	start, end, ok := a.Point.Bubble(t)
+	if !ok || t != a.CurText() || t.leftOf != nil || a.FullPreview(t) {
+		return none
+	}
+	return a.Point.Cur().Room(a.TextCols(), a.EditRows(), start, end, a.marksOn(t))
+}
+
+// BubbleRows is how many rows the bubble of the pointing takes in t, its
+// borders included; 0 when t shows none.
+func (a *Core) BubbleRows(t *Tab) int { return a.bubbleRoom(t).Rows }

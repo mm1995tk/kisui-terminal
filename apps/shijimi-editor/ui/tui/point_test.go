@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -178,4 +179,117 @@ func TestTourStopWithoutTextDrawsTheHeadingAndKeys(t *testing.T) {
 		}
 	}
 	t.Fatalf("line 5 not in view:\n%s", strings.Join(rows, "\n"))
+}
+
+// numbered is n lines, "line 1" to "line n".
+func numbered(n int) string {
+	var sb strings.Builder
+	for i := 1; i <= n; i++ {
+		fmt.Fprintf(&sb, "line %d\n", i)
+	}
+	return sb.String()
+}
+
+// rowWith is the first of rows that has s, or -1.
+func rowWith(rows []string, s string) int {
+	return slices.IndexFunc(rows, func(r string) bool { return strings.Contains(r, s) })
+}
+
+// The bubble hides no line: the one after the lines pointed at comes under it.
+func TestPointBubbleLeavesTheLinesInView(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		lines string
+		last  int
+	}{
+		{name: "in the middle", lines: "50-52", last: 52},
+		{name: "at the top", lines: "1", last: 1},
+		{name: "near the end", lines: "98", last: 98},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			a := newTestApp(t, strings.TrimSuffix(numbered(100), "\n"))
+			point(t, a, a.core.CurText().Buf.Path, c.lines, "the words")
+			rows := frameRows(a)
+			at := rowWith(rows, "╭─ AI ─")
+			if at < 1 || at+3 >= len(rows) || !strings.Contains(rows[at-1], fmt.Sprintf("line %d ", c.last)) ||
+				!strings.Contains(rows[at+2], "╰") {
+				t.Fatalf("bubble:\n%s", strings.Join(rows, "\n"))
+			}
+			if c.last < 98 && !strings.Contains(rows[at+3], fmt.Sprintf("line %d ", c.last+1)) {
+				t.Errorf("the line after is hidden:\n%s", strings.Join(rows, "\n"))
+			}
+			keys(a, "esc") // the room goes with the bubble
+			rows = frameRows(a)
+			if at := rowWith(rows, fmt.Sprintf("line %d ", c.last)); !strings.Contains(rows[at+1], fmt.Sprintf("line %d ", c.last+1)) {
+				t.Errorf("after Esc:\n%s", strings.Join(rows, "\n"))
+			}
+		})
+	}
+}
+
+// The last line of the file still comes into view under a bubble.
+func TestScrollToTheEndUnderABubble(t *testing.T) {
+	a := newTestApp(t, strings.TrimSuffix(numbered(100), "\n"))
+	point(t, a, a.core.CurText().Buf.Path, "98", "the words")
+	a.core.WheelEditor(100)
+	rows := frameRows(a)
+	at := rowWith(rows, "╰")
+	if at < 0 || !strings.Contains(rows[at+1], "line 99 ") || !strings.Contains(rows[at+2], "line 100 ") {
+		t.Errorf("the end of the file:\n%s", strings.Join(rows, "\n"))
+	}
+}
+
+// Lines and a bubble higher than the pane: the bubble stays at the bottom, so
+// that its keys are in view, until its room is scrolled to.
+func TestPointBubbleOfLinesHigherThanThePane(t *testing.T) {
+	a := newTestApp(t, numbered(200))
+	point(t, a, a.core.CurText().Buf.Path, "50-120", "the words")
+	rows := frameRows(a)
+	if rowWith(rows, "line 50 ") < 0 || rowWith(rows, "Esc close") < 0 {
+		t.Fatalf("at first:\n%s", strings.Join(rows, "\n"))
+	}
+	a.core.CurText().Buf.ScrollRow = 115
+	rows = frameRows(a)
+	at := rowWith(rows, "╭─ AI ─")
+	if at < 1 || !strings.Contains(rows[at-1], "line 120 ") || !strings.Contains(rows[at+3], "line 121 ") {
+		t.Errorf("scrolled to its room:\n%s", strings.Join(rows, "\n"))
+	}
+	a.core.CurText().Buf.ScrollRow = 120 // past the lines
+	if rows = frameRows(a); rowWith(rows, "╭─ AI ─") >= 0 {
+		t.Errorf("scrolled past:\n%s", strings.Join(rows, "\n"))
+	}
+}
+
+// In a diff the bubble hides no line of either side.
+func TestPointBubbleLeavesTheLinesOfADiff(t *testing.T) {
+	for _, split := range []bool{true, false} {
+		a, file := gitDiffApp(t)
+		a.core.Gd.Split = split
+		frameRows(a)
+		dv := a.core.DiffFor(a.core.CurText())
+		before := len(dv.Rows)
+		point(t, a, file, "2", "the words")
+		rows := frameRows(a)
+		at := rowWith(rows, "╭─ AI ─")
+		if at < 0 {
+			t.Fatalf("no bubble (split %v):\n%s", split, strings.Join(rows, "\n"))
+		}
+		dv = a.core.DiffFor(a.core.CurText())
+		if len(dv.Rows) != before+3 {
+			t.Errorf("split %v: %d rows, %d without the bubble", split, len(dv.Rows), before)
+		}
+		for i := range 3 { // the rows under the bubble are the room, not lines
+			if r := dv.Rows[dv.NewIdx[1]+1+i]; !r.Bubble || r.New >= 0 || r.Old >= 0 {
+				t.Errorf("split %v: row %d under the line = %+v", split, i, r)
+			}
+		}
+		if g := a.dvGeom(a.layout()); at != g.Top+dv.NewIdx[1]+1-dv.Start(a.core.CurText().Buf.ScrollRow) {
+			t.Errorf("split %v: the bubble is not in its room:\n%s", split, strings.Join(rows, "\n"))
+		}
+		keys(a, "esc")
+		frameRows(a)
+		if n := len(a.core.DiffFor(a.core.CurText()).Rows); n != before {
+			t.Errorf("split %v: %d rows after Esc, want %d", split, n, before)
+		}
+	}
 }

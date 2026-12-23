@@ -185,6 +185,20 @@ func (pg *Pointing) BubbleIn(path string, n int) (start, end int, ok bool) {
 	return min(p.Start, last), min(p.End, last), true
 }
 
+// Room is the room the bubble of p takes under the lines start to end in a view
+// w cells wide and h rows high, whose lines have notes: all of its text when
+// that and the lines fit the view, otherwise what the lines leave of it (at
+// least a row of text). Rows is 0 when the view is too small for a bubble.
+func (p Pointer) Room(w, h, start, end int, notes map[int]string) Bubble {
+	if w < 8 || h < 3 {
+		return Bubble{After: end, Rows: 0}
+	}
+	lines := Under{Notes: notes, Bubble: Bubble{After: 0, Rows: 0}}
+	left := h - (end - start + 1) - lines.In(start, end+1)
+	text := min(len(BubbleLines(p.Text, TextW(w))), max(1, left-2))
+	return Bubble{After: end, Rows: text + 2} // with the borders
+}
+
 // TextW is the width of the text inside a bubble w cells wide: the
 // border and a space on each side take 4.
 func TextW(w int) int { return max(1, w-4) }

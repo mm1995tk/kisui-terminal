@@ -67,6 +67,9 @@ func (ld LineDrawer) Draw(pl screen.Line) string {
 	if pl.Note != "" {
 		return drawNoteRow(pl.Note, ld.gw, ld.gw+ld.textW)
 	}
+	if pl.Blank { // the room for the bubble of the pointing
+		return theme.StEmpty.Render(strings.Repeat(" ", ld.gw+ld.textW))
+	}
 	p, o, gw, textW, scrollCol, q, hasSel := ld.p, ld.o, ld.gw, ld.textW, ld.scrollCol, ld.q, ld.hasSel
 	row := pl.No
 	isCur := row == p.CurLine && !ld.fadeCur

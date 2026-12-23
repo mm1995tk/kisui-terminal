@@ -58,15 +58,16 @@ func TestPlaceMarkFollowsTheText(t *testing.T) {
 
 // The note rows count in the scroll: the last line can still reach the
 // bottom row.
-func TestMaxScrollNotes(t *testing.T) {
-	notes := map[int]string{97: "x", 99: "y"}
-	if got := MaxScrollNotes(100, 10, notes); got != 92 {
+func TestMaxScrollUnder(t *testing.T) {
+	none := Bubble{After: 0, Rows: 0}
+	notes := Under{Notes: map[int]string{97: "x", 99: "y"}, Bubble: none}
+	if got := notes.MaxScroll(100, 10); got != 92 {
 		t.Errorf("max scroll = %d, want 92", got)
 	}
-	if got := MaxScrollNotes(100, 10, nil); got != 90 {
+	if got := (Under{Notes: nil, Bubble: none}).MaxScroll(100, 10); got != 90 {
 		t.Errorf("max scroll without notes = %d", got)
 	}
-	if got := MaxScrollNotes(1, 1, map[int]string{0: "x"}); got != 0 {
+	if got := (Under{Notes: map[int]string{0: "x"}, Bubble: none}).MaxScroll(1, 1); got != 0 {
 		t.Errorf("max scroll of one line = %d", got)
 	}
 }

@@ -2,11 +2,13 @@ package gitdiff
 
 import (
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
 	"github.com/alecthomas/chroma/v2"
 	"github.com/alecthomas/chroma/v2/lexers"
+	"github.com/mm1995tk/shijimi-editor/core/internal/agent"
 	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/diff"
 	"github.com/mm1995tk/shijimi-editor/core/internal/trust"
@@ -26,13 +28,15 @@ const (
 // Row is one screen row of a diff view. Old/New are line indexes into the
 // base and the buffer, or -1 when that side has no line on this row. A note
 // row (Note) has no line on either side: it shows the note of the mark
-// (shj mark) on buffer line NoteOf, right under that line.
+// (shj mark) on buffer line NoteOf, right under that line. A row of the room
+// for the bubble of the pointing (Bubble) has no line either.
 type Row struct {
 	Old, New int
 	Changed  bool
 	Hunk     HunkKind
 	Note     bool
 	NoteOf   int
+	Bubble   bool
 }
 
 // inlineBudget is how many bytes of changed line pairs one build compares
@@ -55,7 +59,8 @@ type View struct {
 	Single  bool // a new file shown in one pane, with no line marked
 	ver     int
 	Split   bool
-	marks   int // the generation of the marks the note rows were placed with
+	marks   int          // the generation of the marks the note rows were placed with
+	bubble  agent.Bubble // the room for the bubble of the pointing the rows have
 	valid   bool
 	Rows    []Row
 	NewIdx  []int  // display row of every buffer line
@@ -105,6 +110,7 @@ func NewView(f *diff.File, rev, top string) View {
 		ver:      0,
 		Split:    false,
 		marks:    0,
+		bubble:   agent.Bubble{After: 0, Rows: 0},
 		valid:    false,
 		Rows:     nil,
 		NewIdx:   nil,
@@ -124,15 +130,19 @@ func splitText(s string) []string {
 }
 
 // Build compares the buffer b with the base into display rows, split (the two
-// sides side by side) or not, with a note row under each line of notes (the
-// marks, shj mark; gen is the generation of the marks).
-func (dv *View) Build(b *buffer.Buffer, split bool, notes map[int]string, gen int) {
+// sides side by side) or not, with the rows of under below their lines: the
+// notes of the marks (shj mark; gen is the generation of the marks) and the
+// room for the bubble of the pointing.
+func (dv *View) Build(b *buffer.Buffer, split bool, under agent.Under, gen int) {
 	lines := make([]string, len(b.Lines))
 	for i, l := range b.Lines {
 		lines[i] = string(l)
 	}
-	dv.ver, dv.Split, dv.marks, dv.valid = b.Version, split, gen, true
-	defer func() { dv.Hunks = HunksOf(dv.Rows) }()
+	dv.ver, dv.Split, dv.marks, dv.bubble, dv.valid = b.Version, split, gen, under.Bubble, true
+	defer func() {
+		dv.endHunkAboveBubble()
+		dv.Hunks = HunksOf(dv.Rows)
+	}()
 	dv.Rows = dv.Rows[:0]
 	dv.NewIdx = make([]int, len(lines))
 	dv.OldIdx = make([]int, len(dv.Old))
@@ -142,18 +152,36 @@ func (dv *View) Build(b *buffer.Buffer, split bool, notes map[int]string, gen in
 	dv.inline = map[[2]string]inlinePair{}
 	budget := inlineBudget
 	oi, ni := 0, 0
-	// push adds row r, and the note row under it when its buffer line has a
-	// mark; the note row belongs to the same change as the line, so that the
-	// change bar does not break there.
+	// push adds row r and the rows that hang under its buffer line; they
+	// belong to the same change as the line, so that the change bar does not
+	// break there.
 	push := func(r Row) {
 		dv.Rows = append(dv.Rows, r)
-		if _, ok := notes[r.New]; ok && r.New >= 0 {
+		if r.New < 0 {
+			return
+		}
+		if _, ok := under.Notes[r.New]; ok {
 			dv.Rows = append(dv.Rows, Row{
 				Old:     -1,
 				New:     -1,
 				Hunk:    r.Hunk,
 				Note:    true,
 				NoteOf:  r.New,
+				Bubble:  false,
+				Changed: false,
+			})
+		}
+		if r.New != under.Bubble.After {
+			return
+		}
+		for range under.Bubble.Rows {
+			dv.Rows = append(dv.Rows, Row{
+				Old:     -1,
+				New:     -1,
+				Hunk:    r.Hunk,
+				Note:    false,
+				NoteOf:  0,
+				Bubble:  true,
 				Changed: false,
 			})
 		}
@@ -171,6 +199,7 @@ func (dv *View) Build(b *buffer.Buffer, split bool, notes map[int]string, gen in
 				Hunk:    0,
 				Note:    false,
 				NoteOf:  0,
+				Bubble:  false,
 			})
 			oi++
 			ni++
@@ -209,6 +238,7 @@ func (dv *View) Build(b *buffer.Buffer, split bool, notes map[int]string, gen in
 				Hunk:    kind,
 				Note:    false,
 				NoteOf:  0,
+				Bubble:  false,
 			})
 		}
 		// the k-th deleted line pairs with the k-th added line, as split
@@ -255,10 +285,28 @@ func (dv *View) Build(b *buffer.Buffer, split bool, notes map[int]string, gen in
 	ctx(len(lines) - ni)
 }
 
+// endHunkAboveBubble takes the room of the bubble out of the change above it
+// when that change ends there, so that the change bar does not show the change
+// longer than it is. Room in the middle of a change stays part of it.
+func (dv *View) endHunkAboveBubble() {
+	first := slices.IndexFunc(dv.Rows, func(r Row) bool { return r.Bubble })
+	if first < 0 {
+		return
+	}
+	next := first + dv.bubble.Rows
+	if next < len(dv.Rows) && dv.Rows[next].Hunk == dv.Rows[first].Hunk {
+		return
+	}
+	for i := first; i < next; i++ {
+		dv.Rows[i].Hunk = HunkNone
+	}
+}
+
 // Built reports whether dv's rows are built from version ver of the buffer,
-// split or unified as split says, with the marks of generation marks.
-func (dv *View) Built(ver int, split bool, marks int) bool {
-	return dv.valid && dv.ver == ver && dv.Split == split && dv.marks == marks
+// split or unified as split says, with the marks of generation marks and the
+// room bubble for the bubble of the pointing.
+func (dv *View) Built(ver int, split bool, marks int, bubble agent.Bubble) bool {
+	return dv.valid && dv.ver == ver && dv.Split == split && dv.marks == marks && dv.bubble == bubble
 }
 
 // DropStaleSub forgets the rows below buffer line subRow that the view

@@ -5,7 +5,6 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/agent"
 	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
 )
 
@@ -31,7 +30,7 @@ func (a *Core) FitCursor(t *Tab, editW, editH int) {
 			}
 		} else if !a.FullPreview(t) { // the hidden editor is 0 wide: following it would scroll to the cursor column
 			EnsureCursorVisible(t.Buf, editW, editH)
-			a.keepCursorAboveNotes(t, editH)
+			a.keepCursorAboveUnder(t, editH)
 		}
 		a.Follow = false
 	} else {
@@ -69,7 +68,7 @@ func (a *Core) keepCursorThroughNotes(t *Tab, editH int) {
 }
 
 // cursorRowShown is the row of t's view (0 = the first row of the text) that
-// its cursor is on, counting the note rows, and the rows of the view; ok is
+// its cursor is on, counting the rows that hang under the lines, and the rows of the view; ok is
 // false where the rows are not counted so (the base side of a diff, a full
 // preview).
 func (a *Core) cursorRowShown(t *Tab, editH int) (row, h int, ok bool) {
@@ -103,7 +102,7 @@ func (a *Core) maxScrollRow(t *Tab, editH int) int {
 	if dv := a.DiffFor(t); dv != nil {
 		return dv.MaxScroll(diffRows(editH))
 	}
-	return agent.MaxScrollNotes(len(t.Buf.Lines), editH, a.marksOn(t))
+	return a.under(t).MaxScroll(len(t.Buf.Lines), editH)
 }
 
 // maxScrollRowOf is maxScrollRow for the buffer b of the current tab, with

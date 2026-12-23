@@ -698,7 +698,7 @@ func (a *Core) DiffFor(t *Tab) *DiffView {
 	}
 	dv := t.Dv
 	if !a.diffBuilt(dv, t) {
-		dv.Build(t.Buf, a.Gd.Split, a.marksOn(t), a.marks.Gen())
+		dv.Build(t.Buf, a.Gd.Split, a.under(t), a.marks.Gen())
 	}
 	if a.Gd.Left && dv.Left == nil && a.Gd.Split && !dv.Single {
 		dv.Left = newLeftTab(dv, t)
@@ -718,7 +718,7 @@ func (a *Core) DiffOf(t *Tab) *DiffView {
 		return dv
 	}
 	dv := a.newDiffView(f)
-	dv.Build(t.Buf, a.Gd.Split, a.marksOn(t), a.marks.Gen())
+	dv.Build(t.Buf, a.Gd.Split, a.under(t), a.marks.Gen())
 	return dv
 }
 
@@ -729,11 +729,11 @@ func (g *gitDiff) baseFresh(dv *DiffView, f *diff.File) bool {
 }
 
 // diffBuilt reports whether dv's rows are built from t's buffer as it is, for
-// the layout (split or unified) diff mode has now and with the marks as they
-// are.
+// the layout (split or unified) diff mode has now and with the marks and the
+// bubble of the pointing as they are.
 func (a *Core) diffBuilt(dv *DiffView, t *Tab) bool {
 	a.markList() // reads the marks when they were not yet, which moves markGen
-	return dv.Built(t.Buf.Version, a.Gd.Split, a.marks.Gen())
+	return dv.Built(t.Buf.Version, a.Gd.Split, a.marks.Gen(), a.bubbleRoom(t))
 }
 
 // newDiffView is the diff view of the changed file f against the compared
@@ -770,33 +770,30 @@ func (dv *DiffView) BarClick(b *buffer.Buffer, g DiffGeom, y int) {
 
 // TextBarClick scrolls the plain editor of t, h rows high, to the part of the
 // file that the scroll bar cell i stands for. The bar counts the rows of the
-// editor, the note rows among them (TextBarRows).
+// editor, those that hang under its lines among them (TextBarRows).
 func (a *Core) TextBarClick(t *Tab, h, i int) {
 	if i < 0 || i >= h {
 		return
 	}
 	total, _ := a.TextBarRows(t)
-	t.Buf.ScrollRow = min(lineOfRow(a.marksOn(t), len(t.Buf.Lines), BarTarget(i, h, total)), a.maxScrollRow(t, h))
+	t.Buf.ScrollRow = min(lineOfRow(a.under(t), len(t.Buf.Lines), BarTarget(i, h, total)), a.maxScrollRow(t, h))
 }
 
 // TextBarRows is the rows the scroll bar of the plain editor of t stands
-// for: all the rows of the file, its lines and the note rows under them, and
+// for: all the rows of the file, its lines and the rows that hang under them, and
 // the row of them at the top of the view.
 func (a *Core) TextBarRows(t *Tab) (total, top int) {
-	notes := a.marksOn(t)
+	under := a.under(t)
 	n := len(t.Buf.Lines)
-	return n + agent.NotesIn(notes, 0, n), t.Buf.ScrollRow + agent.NotesIn(notes, 0, t.Buf.ScrollRow)
+	return n + under.In(0, n), t.Buf.ScrollRow + under.In(0, t.Buf.ScrollRow)
 }
 
 // lineOfRow is the line of a file of n lines that row r of all its rows
-// (the lines and the note rows under those in notes) belongs to.
-func lineOfRow(notes map[int]string, n, r int) int {
+// (the lines and the rows of under below them) belongs to.
+func lineOfRow(under agent.Under, n, r int) int {
 	row := 0
 	for l := range n {
-		row++
-		if _, ok := notes[l]; ok {
-			row++
-		}
+		row += 1 + under.At(l)
 		if row > r {
 			return l
 		}
@@ -870,23 +867,8 @@ func (a *Core) BuildDiffPanes(t *Tab, dv *DiffView, g DiffGeom, o PaneOpts) []sc
 				ln.Words = ColsOf(dv.NewSpans[r.New])
 			}
 			right.Lines = append(right.Lines, ln)
-		case two:
-			right.Lines = append(right.Lines, screen.Line{
-				No:     -1,
-				Blank:  true,
-				Spans:  nil,
-				Marks:  nil,
-				Diag:   nil,
-				Guides: nil,
-				Words:  nil,
-				Indent: 0,
-				Band:   "",
-				Dim:    false,
-				Rule:   false,
-				Point:  false,
-				Note:   "",
-				Head:   nil,
-			})
+		case two || r.Bubble: // the bubble is drawn over its rows
+			right.Lines = append(right.Lines, blankLine())
 		default:
 			right.Lines = append(right.Lines, oldLine(dv, r, o, unit))
 		}
@@ -894,22 +876,7 @@ func (a *Core) BuildDiffPanes(t *Tab, dv *DiffView, g DiffGeom, o PaneOpts) []sc
 			if r.Old >= 0 {
 				leftLines = append(leftLines, oldLine(dv, r, o, unit))
 			} else {
-				leftLines = append(leftLines, screen.Line{
-					No:     -1,
-					Blank:  true,
-					Spans:  nil,
-					Marks:  nil,
-					Diag:   nil,
-					Guides: nil,
-					Words:  nil,
-					Indent: 0,
-					Band:   "",
-					Dim:    false,
-					Rule:   false,
-					Point:  false,
-					Note:   "",
-					Head:   nil,
-				})
+				leftLines = append(leftLines, blankLine())
 			}
 		}
 	}
