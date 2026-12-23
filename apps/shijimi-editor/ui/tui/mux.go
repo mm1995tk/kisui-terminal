@@ -87,10 +87,10 @@ func isMuxFallback(key string) bool {
 // closed.
 func (a *App) resolveMux() {
 	m := &a.mux
-	m.resolved, m.cfg = true, a.core.Settings()
+	m.resolved, m.cfg = true, a.core.Cfg
 	old := m.b
 	m.b = nil
-	want := tuicfg.Of(a.core.Settings()).Terminal.Multiplexer
+	want := tuicfg.Of(a.core.Cfg).Terminal.Multiplexer
 	if m.gui != nil && want == "none" {
 		a.core.Status.Info("mux.guioff.none")
 	}
@@ -142,7 +142,7 @@ func (a *App) muxOn() bool {
 	if a.core.SingleFile() {
 		return false
 	}
-	if !tuicfg.Of(a.core.Settings()).Experimental.Multiplexer {
+	if !tuicfg.Of(a.core.Cfg).Experimental.Multiplexer {
 		if a.mux.gui != nil && !a.mux.offTold {
 			a.mux.offTold = true // once, not after every message
 			a.core.Status.Info("mux.guioff.experimental")
@@ -150,7 +150,7 @@ func (a *App) muxOn() bool {
 		return false
 	}
 	a.mux.offTold = false
-	if !a.mux.resolved || a.mux.cfg != a.core.Settings() {
+	if !a.mux.resolved || a.mux.cfg != a.core.Cfg {
 		a.resolveMux()
 	}
 	return a.mux.b != nil
@@ -179,7 +179,7 @@ func (a *App) muxPaneEnv() []string {
 // muxCreate splits a new pane off the editor's pane and focuses it.
 func (a *App) muxCreate() error {
 	m := &a.mux
-	id, err := m.b.Split(a.core.RootDir(), a.muxPaneEnv())
+	id, err := m.b.Split(a.core.Root, a.muxPaneEnv())
 	if err != nil {
 		return err
 	}

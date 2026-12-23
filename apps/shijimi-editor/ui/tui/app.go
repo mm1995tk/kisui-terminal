@@ -96,6 +96,7 @@ func start(dir string, showSide bool, newCore func(*App) (*core.Core, error)) (*
 		ptr: pointerState{
 			capture:    0,
 			lastClick:  click{x: 0, y: 0, at: time.Time{}},
+			dragging:   false,
 			dragButton: false,
 			wheelAxis: wheelLock{
 				last:       time.Time{},

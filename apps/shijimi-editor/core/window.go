@@ -191,3 +191,13 @@ func (a *Core) openFileHere(path string) bool {
 	}
 	return a.OpenFile(path)
 }
+
+// OtherTab is the file of the pane that is not focused while the editor is
+// split (nil = empty or not split).
+func (a *Core) OtherTab() *Tab { return a.shownTab(a.Panes.Other) }
+
+// FocusedFirst reports whether the focused pane is the first (left) one.
+func (ps *PaneSplit) FocusedFirst() bool { return ps.Pane == 0 }
+
+// OtherPane is the side (0 = left) the pane that is not focused is on.
+func (ps *PaneSplit) OtherPane() int { return 1 - ps.Pane }

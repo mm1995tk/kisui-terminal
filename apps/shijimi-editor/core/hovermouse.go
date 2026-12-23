@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/lspdata"
 )
 
@@ -42,4 +43,13 @@ func (a *Core) HoverDwell(msg HoverDwell) []Effect {
 		}
 		return HoverMsg{Text: text, Mouse: &asked}
 	}}}
+}
+
+// PointerRests is the pointer resting on a cell of the editor, over the
+// character at pos (ok: there is one), whose word is
+// word (ok: there is one). inBox says it is on the open hover popup. It
+// starts the dwell timer for the word, or leaves a popup that the pointer is
+// reading or whose word it is still on.
+func (a *Core) PointerRests(pos buffer.Pos, word WordSpan, ok, inBox bool) []Effect {
+	return a.lspDid(a.LspUI.Hover.Rest(pos, word, ok, inBox))
 }

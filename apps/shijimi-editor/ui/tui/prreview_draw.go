@@ -12,7 +12,7 @@ func (a *App) cardOverlay(l layout) (ov core.CardOverlay, ok bool) {
 	if !ok {
 		return ov, false
 	}
-	return a.core.CardOverlay(a.core.OpenCard(), cols, maxH), true
+	return a.core.CardOverlay(a.core.Review.Card, cols, maxH), true
 }
 
 // fitCard keeps the open card's scroll inside its rows in layout l and sends
@@ -26,13 +26,13 @@ func (a *App) fitCard(l layout) {
 		return
 	}
 	a.core.FitCard(cols, maxH)
-	ov := a.core.CardOverlay(a.core.OpenCard(), cols, maxH)
+	ov := a.core.CardOverlay(a.core.Review.Card, cols, maxH)
 	a.sendMdImages(ov.Images, ov.View.Cols)
 }
 
 // cardBox lays out the open card for layout l.
 func (a *App) cardBox(l layout) (rows []string, x, y int) {
-	c := a.core.OpenCard()
+	c := a.core.Review.Card
 	ov, ok := a.cardOverlay(l)
 	if !ok {
 		return nil, 0, 0
@@ -55,7 +55,7 @@ func (a *App) cardBox(l layout) (rows []string, x, y int) {
 // width, the text area as the widget draws it and the rest as an Overlay.
 func (a *App) composerParts(l layout) (w int, input []string, ov core.ComposerOverlay) {
 	w, iw := draw.ComposerWidth(l.rightW)
-	input = draw.ComposerRows(a.core.OpenComposer().Ta)
+	input = draw.ComposerRows(a.core.Review.Composer.Ta)
 	prevH := max(0, l.editH-(len(input)+2)-1)
 	return w, input, a.core.ComposerOverlay(iw, min(prevH, 12))
 }
@@ -67,7 +67,7 @@ func (a *App) fitComposer(l layout) {
 		return
 	}
 	_, iw := draw.ComposerWidth(l.rightW)
-	a.core.OpenComposer().Ta.SetWidth(iw)
+	a.core.Review.Composer.Ta.SetWidth(iw)
 	if _, _, ov := a.composerParts(l); !ov.Compose.PreviewLabel.IsZero() {
 		a.sendMdImages(ov.Images, ov.View.Cols)
 	}
@@ -108,7 +108,7 @@ func (a *App) markerAt(l layout, x, y int) *core.PrThread {
 // IME shows its composition.
 func (a *App) composerCaret(l layout) (x, y int, ok bool) {
 	rows, bx, by := a.composerBox(l)
-	cx, cy, ok := a.core.ComposerArea().CursorCell()
+	cx, cy, ok := a.core.Review.Composer.Ta.CursorCell()
 	if !ok {
 		return 0, 0, false
 	}

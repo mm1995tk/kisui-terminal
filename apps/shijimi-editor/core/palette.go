@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/charmbracelet/x/ansi"
 	"github.com/sahilm/fuzzy"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/cells"
@@ -358,3 +359,18 @@ func runeIndexes(s string, byteOffsets []int) []int {
 
 // PaletteWidth is the width of the palette window.
 func (a *Core) PaletteWidth() int { return Clamp(a.ScreenW()*3/5, 30, 100) }
+
+// FitPalette filters the palette's list and sizes its input, while it is open.
+func (a *Core) FitPalette() {
+	if a.Pal.Open {
+		a.Pal.filter(a.Commands)
+		pw := a.PaletteWidth()
+		a.Pal.Input.SetWidth(max(1, pw-ansi.StringWidth(a.Pal.label())-2))
+	}
+}
+
+// PaletteCaretCols is how far into the palette's box (its label, then the
+// query) the cursor is, in cells.
+func (a *Core) PaletteCaretCols() int {
+	return ansi.StringWidth(a.Pal.label()) + a.Pal.Input.Caret()
+}

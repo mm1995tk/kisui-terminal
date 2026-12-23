@@ -1,15 +1,12 @@
 package core
 
-import (
-	"github.com/charmbracelet/x/ansi"
+import "github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
-)
+// How far a text tab scrolls, and the scroll that follows its cursor. The UI
+// works out the cells of a frame and hands these the numbers.
 
-// fitq.go is the part of fitting a frame (App.fit, app_draw.go) that changes
-// what core holds: the scroll that follows the cursor, the palette's list,
-// the widths of the inputs, the side bar and the proposal. App.fit works out
-// the cells and hands these the numbers.
+// FollowCursor makes the next frame scroll to the cursor.
+func (a *Core) FollowCursor() { a.Follow = true }
 
 // FitCursor scrolls t, the current text tab, to the cursor if something asked
 // to follow it (FollowCursor), and keeps the scroll inside the file. editW and
@@ -83,10 +80,6 @@ func (a *Core) cursorRowShown(t *Tab, editH int) (row, h int, ok bool) {
 	return a.TextRowOf(t, b.Cur.Row), editH, true
 }
 
-// diffRows is the rows of text the diff view shows in an editor editH rows
-// high. Its heading is in the place of the title row, so it takes none of them.
-func diffRows(editH int) int { return max(0, editH) }
-
 // maxScrollRow is the last ScrollRow of t, a text tab whose editor is editH
 // rows high. It is the one place that says how far a text tab may scroll, and
 // every way of scrolling (the wheel, the cursor, half a page, a held key, the
@@ -118,49 +111,22 @@ func (a *Core) maxScrollRowOf(b *buffer.Buffer) int {
 // editor) may still start at the last line.
 func MaxScrollRow(n, h int) int { return max(0, n-max(1, h)) }
 
-// FitPalette filters the palette's list and sizes its input, and fits the
-// project search, while they are open.
-func (a *Core) FitPalette() {
-	if a.Pal.Open {
-		a.Pal.filter(a.Commands)
-		pw := a.PaletteWidth()
-		a.Pal.Input.SetWidth(max(1, pw-ansi.StringWidth(a.Pal.label())-2))
-	}
-	if a.Search.Open {
-		a.fitSearch()
-	}
-}
-
-// FitFields sizes the find bar's input (findCells is the cells the bar has)
-// and the command line's (cmdCells), while they are open.
-func (a *Core) FitFields(findCells, cmdCells int) {
-	if a.Find.Open {
-		a.Find.Input.SetWidth(max(1, findCells-1))
-	}
-	if a.Cmd.Open {
-		a.Cmd.input.SetWidth(max(1, cmdCells-3))
+// WheelEditor scrolls the current text tab by wheel rows.
+func (a *Core) WheelEditor(wheel int) {
+	if t := a.Cur(); t != nil {
+		switch t.Kind() {
+		case TabText:
+			if a.FullPreview(t) {
+				a.WheelPreview(wheel)
+				break
+			}
+			if dv := a.DiffFor(t); dv != nil && len(dv.NewIdx) > 0 {
+				dv.Wheel(t.Buf, wheel, diffRows(a.EditRows()))
+				break
+			}
+			t.Buf.ScrollRow = Clamp(t.Buf.ScrollRow+wheel, 0, a.maxScrollRow(t, a.EditRows()))
+		case TabImage:
+			// an image does not scroll
+		}
 	}
 }
-
-// FitSide keeps the file tree's selection on screen, and fits the list of
-// changes below it in the diff mode; bodyH is the height of the side bar.
-func (a *Core) FitSide(bodyH int) {
-	if !a.GUI.treeHidden {
-		a.Explorer.EnsureVisible(a.ExplorerH() - 1)
-	}
-	if a.ChangesListShown() {
-		a.Gd.Fit(bodyH - a.ExplorerH() - 1)
-	}
-}
-
-// FitProposals fits the agent's proposal while there is one.
-func (a *Core) FitProposals() { a.Proposals.Fit(a.ProposalH()) }
-
-// ContextBodyRows is how many rows of text the context preview shows on a
-// screen sh rows high: the box takes at most sh-4 rows (at least 4), of which a
-// title row, a position row and a border are not text.
-func ContextBodyRows(sh int) int { return max(1, max(4, sh-4)-3) }
-
-// FitContext keeps the scroll of the context preview inside its text, for a
-// screen sh rows high.
-func (a *Core) FitContext(sh int) { a.Agent.FitContext(ContextBodyRows(sh)) }

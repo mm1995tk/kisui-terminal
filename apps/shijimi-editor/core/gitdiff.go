@@ -809,3 +809,7 @@ func listPRs(root, right string) []Effect {
 		return prListMsg{PRs: prs, Right: right, Err: err}
 	})
 }
+
+// diffRows is the rows of text the diff view shows in an editor editH rows
+// high. Its heading is in the place of the title row, so it takes none of them.
+func diffRows(editH int) int { return max(0, editH) }

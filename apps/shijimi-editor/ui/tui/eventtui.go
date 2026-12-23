@@ -77,7 +77,7 @@ func (a *App) handleTermEvent(ev tea.Msg) {
 	}
 	if !a.term.Running() && a.areas.showTerm {
 		a.hideTermPanel()
-		if a.core.FocusIs(core.FocusTerminal) {
+		if a.core.Focus == core.FocusTerminal {
 			a.core.SetFocus(core.FocusEditor)
 		}
 	}
@@ -88,7 +88,7 @@ func (a *App) termFailed(err error) {
 	a.core.Status.Fail(err)
 	if !a.term.Running() && a.areas.showTerm {
 		a.hideTermPanel()
-		if a.core.FocusIs(core.FocusTerminal) {
+		if a.core.Focus == core.FocusTerminal {
 			a.core.SetFocus(core.FocusEditor)
 		}
 	}

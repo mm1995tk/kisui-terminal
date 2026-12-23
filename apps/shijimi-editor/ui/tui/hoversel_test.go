@@ -158,12 +158,12 @@ func TestReleaseOnAPopupEndsTheEditorDrag(t *testing.T) {
 	l := a.layout()
 	gw := core.GutterWidth(a.core.CurText().Buf)
 	hoverMouse(a, mouse.Press, l.rightX+gw+1, l.editY+5) // in the text, below where the popup opens
-	if !a.core.IsDragging() {
+	if !a.ptr.dragging {
 		t.Fatal("the press did not start a drag")
 	}
 	bx, by := openPointerHover(t, a, "alpha beta\n")
 	hoverMouse(a, mouse.Release, bx+2, by+1) // on the heading
-	if a.core.IsDragging() {
+	if a.ptr.dragging {
 		t.Error("the release on the popup left the editor dragging")
 	}
 }

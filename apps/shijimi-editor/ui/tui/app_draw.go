@@ -20,7 +20,7 @@ func (a *App) renderTitle(t *core.Tab, w int, focused bool) string {
 }
 
 func (a *App) renderFind(w int) string {
-	return draw.Find(*a.core.Find.State(), draw.ViewField(a.core.Find.Field(), draw.InputStyleOn(theme.CPaletteBg)), w)
+	return draw.Find(*a.core.Find.State(), draw.ViewField(&a.core.Find.Input, draw.InputStyleOn(theme.CPaletteBg)), w)
 }
 
 func (a *App) renderStatus() string {
@@ -179,7 +179,7 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 		cx, cy := a.popupAnchor(t, l)
 		var box []string
 		if a.core.Completing() {
-			box = draw.Completion(a.core.CompletionOverlay(max(3, l.editH/2)))
+			box = draw.Completion(a.core.LspUI.Comp.Overlay(max(3, l.editH/2)))
 			x, y := draw.PopupPos(l.editArea(), a.w, cx, cy, box)
 			rows = core.OverlayCells(rows, box, x, y)
 		} else if x, y, ok := a.hoverPos(l); ok {
@@ -207,21 +207,21 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 
 	rows = a.renderSpaceMenu(rows, l)
 
-	if a.core.PaletteOpen() {
+	if a.core.Pal.Open {
 		pw := a.core.PaletteWidth()
-		box := draw.Palette(a.core.PaletteOverlay(), a.core.PaletteField(), pw)
+		box := draw.Palette(a.core.Pal.Overlay(), &a.core.Pal.Input, pw)
 		rows = core.OverlayCells(rows, box, (a.w-pw)/2, 1)
 	}
 
-	if a.core.SearchOpen() {
+	if a.core.Search.Open {
 		g := a.core.SearchGeom()
-		rows = core.OverlayCells(rows, draw.Search(a.core.SearchWindow(), a.core.SearchKeys(), g, a.core.Rel), g.X, g.Y)
+		rows = core.OverlayCells(rows, draw.Search(a.core.Search, a.core.SearchKeys(), g, a.core.Rel), g.X, g.Y)
 	}
 
-	if a.core.ContextOpen() {
-		rows = draw.Context(rows, a.core.ContextPreview(), a.core.ScreenW(), a.core.ScreenH())
+	if a.core.Agent.Context != nil {
+		rows = draw.Context(rows, a.core.Agent.Context, a.core.ScreenW(), a.core.ScreenH())
 	}
-	if a.core.ProposalsOpen() {
+	if a.core.Proposals.Len() > 0 {
 		p, w := a.core.Proposals.First(), core.ProposalWidth(a.w)
 		box := draw.Proposal(p, a.core.Rel(p.Path), a.core.Proposals.Len(), w, a.core.ProposalH())
 		rows = core.OverlayCells(rows, box, (a.w-w)/2, 1)
@@ -376,11 +376,13 @@ func (a *App) fit() {
 		a.core.FitCursor(t, a.editW(t, l), l.editH)
 	}
 	a.core.FitPalette()
+	a.core.FitSearch()
 	a.core.FitContext(a.h)
 	if a.areas.showTerm {
 		a.term.Fit(l.fullW, l.panelH)
 	}
-	a.core.FitFields(draw.FindInputCells(l.rightW), a.w)
+	a.core.Find.Fit(draw.FindInputCells(l.rightW))
+	a.core.Cmd.Fit(a.w)
 	if a.core.SideVisible() {
 		a.core.FitSide(l.bodyH)
 	}

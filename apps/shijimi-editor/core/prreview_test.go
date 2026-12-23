@@ -659,7 +659,7 @@ func TestCardOverlay(t *testing.T) {
 		At:        nil,
 	}
 	a.Review.Card = &prCard
-	a.ScrollCard(99)
+	a.Review.Card.ScrollBy(99)
 	ov := a.CardOverlay(a.Review.Card, 40, 4)
 	if ov.Kind != popup.OverlayReviewCard || ov.View == nil || ov.View.Rows != 4 || ov.View.Cols != 40 {
 		t.Fatalf("overlay = %+v", ov)
@@ -669,12 +669,12 @@ func TestCardOverlay(t *testing.T) {
 	}
 	// drawing keeps the scroll as it was, past the end; FitCard brings it back,
 	// so that one row up is seen at once
-	a.ScrollCard(-1)
+	a.Review.Card.ScrollBy(-1)
 	if top := a.CardOverlay(a.Review.Card, 40, 4).View.Top; top != ov.View.Top {
 		t.Errorf("CardOverlay changed the scroll: one row up shows row %d", top)
 	}
 	a.FitCard(40, 4)
-	a.ScrollCard(-1)
+	a.Review.Card.ScrollBy(-1)
 	if top := a.CardOverlay(a.Review.Card, 40, 4).View.Top; top != ov.View.Top-1 {
 		t.Errorf("one row up after FitCard shows row %d, want %d", top, ov.View.Top-1)
 	}
@@ -684,7 +684,7 @@ func TestCardOverlay(t *testing.T) {
 	if ov.Pane != a.CurText().Path() || ov.At == nil || ov.At.Row != 10 {
 		t.Errorf("a card in the pane of its file hangs on a line: %+v", ov)
 	}
-	a.ScrollCard(-99)
+	a.Review.Card.ScrollBy(-99)
 	ov = a.CardOverlay(a.Review.Card, 40, 4)
 	if got := ov.Lines[0].Spans[0].Text; got != "@r" {
 		t.Errorf("first row = %q, want the author", got)

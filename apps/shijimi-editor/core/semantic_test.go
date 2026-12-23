@@ -155,7 +155,6 @@ func TestSemanticTabsSkipsImageTab(t *testing.T) {
 		Status:    StatusMsg{Msg: msg.Msg{Key: "", Args: nil}, Err: false},
 		closing:   closeAsk{quit: false, tab: false, asked: false},
 		Follow:    false,
-		dragging:  false,
 		LineFlip:  false,
 		single:    false,
 		Panes: PaneSplit{

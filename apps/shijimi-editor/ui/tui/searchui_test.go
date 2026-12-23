@@ -89,7 +89,7 @@ func TestSearchFieldKeepsCursorCell(t *testing.T) {
 // renderSearch draws the window as the frame does and returns where it sits.
 func (a *App) renderSearch() (x, y int, box []string) {
 	g := a.core.SearchGeom()
-	return g.X, g.Y, draw.Search(a.core.SearchWindow(), a.core.SearchKeys(), g, a.core.Rel)
+	return g.X, g.Y, draw.Search(a.core.Search, a.core.SearchKeys(), g, a.core.Rel)
 }
 
 func TestSearchPanelFlow(t *testing.T) {

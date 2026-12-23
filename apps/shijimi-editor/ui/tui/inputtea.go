@@ -160,11 +160,11 @@ func (a *App) locate(x, y int, m mouse.Event) mouse.Event {
 		switch {
 		case button:
 			a.ptr.dragButton = true
-		case a.ptr.dragButton && a.core.IsDragging():
+		case a.ptr.dragButton && a.ptr.dragging:
 			// This terminal says which button a drag holds, so motion with none
 			// means the button is up: the release did not reach the editor.
 			// Without this, the pointer would go on selecting with no button held.
-			a.core.SetDragging(false)
+			a.ptr.dragging = false
 		}
 	}
 	switch {
@@ -187,7 +187,7 @@ func (a *App) locate(x, y int, m mouse.Event) mouse.Event {
 // pointerHeld reports whether something is being dragged, for the terminals
 // that report a drag as motion with no button.
 func (a *App) pointerHeld() bool {
-	return a.areas.resizing != core.ResizeNone || a.core.IsDragging() || a.term.Selecting() || a.hsel.dragging || a.term.Grabbed() || a.core.PreviewDragging()
+	return a.areas.resizing != core.ResizeNone || a.ptr.dragging || a.term.Selecting() || a.hsel.dragging || a.term.Grabbed() || a.core.PreviewDragging()
 }
 
 // regionOrigin is the screen cell that is row 0, column 0 of a region.
@@ -249,6 +249,7 @@ func (a *App) fromTea(msg tea.Msg) any {
 type pointerState struct {
 	capture    mouse.Region // the region a held pointer button is captured by (see locate)
 	lastClick  click        // the previous left press (see clicks)
+	dragging   bool         // the press began on the text of the editor, and motion selects
 	dragButton bool         // the terminal has said which button a drag holds (see locate)
 	wheelAxis  wheelLock    // the axis the current wheel gesture is locked to (see wheellock.go)
 }

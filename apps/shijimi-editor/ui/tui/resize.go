@@ -125,13 +125,12 @@ func (a *App) editorBorder(t *core.Tab) core.ResizeTarget {
 // the focused pane, a vertical border for ← → and a horizontal one for ↑ ↓.
 func (a *App) keyBorder(_ layout, across bool) core.ResizeTarget {
 	if !across {
-		if (a.core.FocusIs(core.FocusExplorer) || a.core.FocusIs(core.FocusChanges)) && a.core.SideVisible() && a.core.Gd.On && !a.core.GUI.TreeHidden() {
+		if (a.core.Focus == core.FocusExplorer || a.core.Focus == core.FocusChanges) && a.core.SideVisible() && a.core.Gd.On && !a.core.GUI.TreeHidden() {
 			return core.ResizeExplorer
 		}
 		return core.ResizeTerm
 	}
-	switch {
-	case a.core.FocusIs(core.FocusEditor):
+	if a.core.Focus == core.FocusEditor {
 		if b := a.editorBorder(a.core.CurText()); b != core.ResizeNone {
 			return b
 		}

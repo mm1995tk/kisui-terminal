@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/charmbracelet/x/ansi"
+
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/config"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
@@ -394,3 +396,21 @@ func (a *Core) ExecCommand(line string) []Effect {
 	}
 	return nil
 }
+
+// CmdlineCaretCols is how far into the command line (its prefix and the text
+// before the cursor) the cursor is, in cells.
+func (a *Core) CmdlineCaretCols() int {
+	v := []rune(a.Cmd.input.Value())
+	pos := Clamp(a.Cmd.input.Position(), 0, len(v))
+	return ansi.StringWidth(a.text(a.Cmd.prefix())) + ansi.StringWidth(string(v[:pos]))
+}
+
+// Fit sizes the input of the command line, which has w cells, while it is open.
+func (cl *CmdLine) Fit(w int) {
+	if cl.Open {
+		cl.input.SetWidth(max(1, w-3))
+	}
+}
+
+// Field is the input of the command line.
+func (cl *CmdLine) Field() *widget.InputField { return &cl.input }

@@ -65,3 +65,6 @@ func (a *Core) handleProposalKey(msg keys.Key) []Effect {
 
 // ProposalH is the height the proposal box is given.
 func (a *Core) ProposalH() int { return proposal.Height(a.ScreenH()) }
+
+// FitProposals fits the agent's proposal while there is one.
+func (a *Core) FitProposals() { a.Proposals.Fit(a.ProposalH()) }

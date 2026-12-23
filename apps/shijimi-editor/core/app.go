@@ -8,6 +8,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/charmbracelet/x/ansi"
+
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/config"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/extcmd"
@@ -99,8 +101,7 @@ type Core struct {
 	Status   StatusMsg // the message of the status line
 	closing  closeAsk  // the questions before quitting or closing a tab with unsaved changes
 	Follow   bool      // scroll to the cursor on next render
-	dragging bool
-	LineFlip bool // line numbers shown the other way (\ held, or toggled with \)
+	LineFlip bool      // line numbers shown the other way (\ held, or toggled with \)
 
 	single   bool      // 単体編集モード: 1 つのファイルだけを開き、閉じたら終了する
 	Panes    PaneSplit // the editor panes side by side (window.go)
@@ -264,7 +265,6 @@ func build(sh *Shared, p Port, root string, single bool) (*Core, error) {
 		Status:    StatusMsg{Msg: msg.Msg{Key: "", Args: nil}, Err: false},
 		closing:   closeAsk{quit: false, tab: false, asked: false},
 		Follow:    false,
-		dragging:  false,
 		LineFlip:  false,
 		Panes: PaneSplit{
 			Split:     false,
@@ -1504,3 +1504,26 @@ func (sm *StatusMsg) warnConfig(ws []config.Problem) {
 		sm.Msg, sm.Err = msg.T("config.warn.ignored", config.Summary(ws)), true
 	}
 }
+
+// Fit sizes the input of the find bar, which has w cells, while it is open.
+func (fb *FindBar) Fit(w int) {
+	if fb.Open {
+		fb.Input.SetWidth(max(1, w-1))
+	}
+}
+
+// FindCaretCols is how far into the find bar (its label, then the query) the
+// cursor is, in cells.
+func (a *Core) FindCaretCols() int {
+	return ansi.StringWidth(a.text(FindLabel())) + a.Find.Input.Caret()
+}
+
+// SingleFile reports whether this is the single file editor.
+func (a *Core) SingleFile() bool { return a.single }
+
+// FocusIn reports whether region f has the keys: it is the focused one and no
+// floating window (palette, project search) is over it.
+func (a *Core) FocusIn(f Focus) bool { return a.Focus == f && !a.overlayOpen() }
+
+// Clear clears the message on the status line.
+func (sm *StatusMsg) Clear() { sm.Msg = msg.Msg{Key: "", Args: nil} }

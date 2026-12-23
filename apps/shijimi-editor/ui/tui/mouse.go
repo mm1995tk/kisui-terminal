@@ -42,20 +42,20 @@ func (a *App) termMouse(l layout, msg mouse.Event) (cmd []core.Effect, ok bool) 
 
 // HandleMouse handles a pointer event.
 func (a *App) HandleMouse(msg mouse.Event) []core.Effect {
-	if msg.Action == mouse.Release && a.core.IsDragging() {
+	if msg.Action == mouse.Release && a.ptr.dragging {
 		// A release ends a drag in the editor, also when a popup or another
 		// part of the screen takes it.
-		defer a.core.SetDragging(false)
+		defer func() { a.ptr.dragging = false }()
 	}
 	if a.core.Trust.Ask != nil {
 		return nil // the question is answered with keys; nothing else happens until then
 	}
-	if a.core.SearchOpen() {
+	if a.core.Search.Open {
 		return a.searchMouse(msg)
 	}
-	if a.core.PaletteOpen() {
+	if a.core.Pal.Open {
 		if msg.Action == mouse.Press && msg.Button == mouse.Left {
-			a.core.ClosePalette()
+			a.core.Pal.Close()
 		}
 		return nil
 	}
@@ -84,7 +84,7 @@ func (a *App) HandleMouse(msg mouse.Event) []core.Effect {
 	}
 	// Some terminals report a drag as motion with no button; while a border
 	// or a selection is being dragged, motion is the drag whatever it says.
-	if msg.Action == mouse.Motion && msg.Button == mouse.None && a.areas.resizing == core.ResizeNone && !a.core.IsDragging() && !a.term.Selecting() && !a.hsel.dragging {
+	if msg.Action == mouse.Motion && msg.Button == mouse.None && a.areas.resizing == core.ResizeNone && !a.ptr.dragging && !a.term.Selecting() && !a.hsel.dragging {
 		return a.passiveMotion(l, msg)
 	}
 	shiftSideways := msg.Shift && a.inEditorText(l, msg) // Shift turns the vertical wheel sideways, over the text only
@@ -149,15 +149,15 @@ func (a *App) HandleMouse(msg mouse.Event) []core.Effect {
 			b:        core.HoverPt{Row: 0, Col: 0},
 		} // a press the popup does not take: whatever was selected is gone
 	}
-	if a.core.OpenCard() != nil && msg.Action == mouse.Press {
+	if a.core.Review.Card != nil && msg.Action == mouse.Press {
 		if box, bx, by := a.cardBox(l); box != nil && x >= bx && y >= by && y < by+len(box) && x < bx+ansi.StringWidth(box[0]) {
 			if wheel != 0 {
-				a.core.ScrollCard(wheel)
+				a.core.Review.Card.ScrollBy(wheel)
 			}
 			return nil // reading the card
 		}
 		if wheel == 0 {
-			a.core.CloseCard()
+			a.core.Review.CloseCard()
 		}
 	}
 	// Past the branches that keep the popup open: the pointer's hover is over.
@@ -219,10 +219,10 @@ func (a *App) HandleMouse(msg mouse.Event) []core.Effect {
 	left := msg.Button == mouse.Left
 	switch msg.Action {
 	case mouse.Release:
-		a.core.SetDragging(false)
+		a.ptr.dragging = false
 		return nil
 	case mouse.Motion:
-		if a.core.IsDragging() {
+		if a.ptr.dragging {
 			a.mouseToCursor(l, msg.Row, msg.Col, true)
 		}
 		return nil
@@ -312,7 +312,7 @@ func (a *App) pressInEditor(l layout, msg mouse.Event, double bool) []core.Effec
 	if onText := a.mouseToCursor(l, msg.Row, msg.Col, false); onText && double {
 		a.core.SelectWordAtPointer()
 	}
-	a.core.SetDragging(true)
+	a.ptr.dragging = true
 	return a.core.SetFocus(core.FocusEditor)
 }
 
@@ -359,7 +359,7 @@ func (a *App) passiveMotion(l layout, msg mouse.Event) []core.Effect {
 	if cmd, ok := a.termMouse(l, msg); ok {
 		return cmd
 	}
-	if th := a.markerAt(l, x, y); th != nil && a.core.Settings().Editor.MouseHover && a.core.FocusIs(core.FocusEditor) && !a.core.HoverBlocked() && a.areas.resizing == core.ResizeNone {
+	if th := a.markerAt(l, x, y); th != nil && a.core.Cfg.Editor.MouseHover && a.core.Focus == core.FocusEditor && !a.core.HoverBlocked() && a.areas.resizing == core.ResizeNone {
 		// resting on a comment marker shows its thread
 		if !a.core.CardOnThread(th) {
 			a.core.ShowCard(th, a.core.CurText().Buf.Path, x, y, true)
@@ -370,13 +370,13 @@ func (a *App) passiveMotion(l layout, msg mouse.Event) []core.Effect {
 	if a.core.PointerCard() {
 		// like a hover, it stays while the pointer reads it, and closes when it leaves
 		if box, bx, by := a.cardBox(l); box == nil || x < bx || y < by || y >= by+len(box) || x >= bx+ansi.StringWidth(box[0]) {
-			a.core.CloseCard()
+			a.core.Review.CloseCard()
 		}
 	}
-	if !a.core.Settings().Editor.MouseHover || a.core.HoverBlocked() || a.areas.resizing != core.ResizeNone {
+	if !a.core.Cfg.Editor.MouseHover || a.core.HoverBlocked() || a.areas.resizing != core.ResizeNone {
 		return nil
 	}
-	if !a.core.FocusIs(core.FocusEditor) {
+	if a.core.Focus != core.FocusEditor {
 		// The keys belong to another pane; a popup must not open over them.
 		if a.core.LspUI.Hover.ByPointer() {
 			a.core.LspUI.Hover.Close()
@@ -446,12 +446,12 @@ func (a *App) searchMouse(msg mouse.Event) []core.Effect {
 	}
 	switch msg.Button {
 	case mouse.WheelUp:
-		a.core.SearchScroll(-3)
+		a.core.Search.Move(-3)
 	case mouse.WheelDown:
-		a.core.SearchScroll(3)
+		a.core.Search.Move(3)
 	case mouse.Left:
 		x, y := a.screenCell(a.layout(), msg)
-		a.core.SearchClick(x, y)
+		a.core.Search.Click(x, y)
 	case mouse.None, mouse.Middle, mouse.Right, mouse.WheelLeft, mouse.WheelRight, mouse.Other:
 		// nothing to do
 	}

@@ -223,7 +223,7 @@ func TestIDEDecisionsReachTheEditor(t *testing.T) {
 	if a.Status.Msg.Key != "idep.rejected" || a.Status.Msg.Args[0] != "a.txt" || a.Status.Err {
 		t.Errorf("n: status %+v", a.Status)
 	}
-	if a.ProposalsOpen() {
+	if a.Proposals.Len() > 0 {
 		t.Error("a proposal is still open")
 	}
 }

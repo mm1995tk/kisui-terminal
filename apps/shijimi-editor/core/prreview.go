@@ -550,3 +550,24 @@ func (a *Core) statusUnsent() msg.Msg {
 	}
 	return a.Review.Unsent()
 }
+
+// CardOpen reports whether a review thread is shown (it gives way to the
+// comment editor).
+func (a *Core) CardOpen() bool { return a.Review.Card != nil && a.Review.Composer == nil }
+
+// Composing reports whether the review comment editor is open.
+func (a *Core) Composing() bool { return a.Review.Composer != nil }
+
+// ShowCard opens the review thread th of the file path as a card anchored at
+// the screen cell (x, y); byPointer says the pointer's hover opened it.
+func (a *Core) ShowCard(th *prdata.Thread, path string, x, y int, byPointer bool) {
+	a.Review.OpenAt(th, a.RepoPath(path), ScreenPt{X: x, Y: y}, byPointer)
+}
+
+// CardOnThread reports whether the open card is on the thread th.
+func (a *Core) CardOnThread(th *prdata.Thread) bool {
+	return a.Review.Card != nil && a.Review.Card.Thread == th
+}
+
+// PointerCard reports whether the open card was opened by the pointer's hover.
+func (a *Core) PointerCard() bool { return a.Review.Card != nil && a.Review.Card.ByPointer }

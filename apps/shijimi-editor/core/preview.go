@@ -208,3 +208,11 @@ func (a *Core) PreviewSelMove(t *Tab, w int, p TextPos, release bool) []Effect {
 func (a *Core) PreviewSelCols(t *Tab, w int, row int, l style.Line) (int, int) {
 	return a.Previews.SelCols(a.mdShown(t, w), row, l)
 }
+
+// WheelPreview scrolls the Markdown preview of the current tab by wheel rows
+// of the rendered document, and leaves the cursor where it is.
+func (a *Core) WheelPreview(wheel int) {
+	if t := a.Cur(); t != nil && t.Kind() == TabText && t.Md.Mode != PreviewOff {
+		t.Md.Scroll(wheel)
+	}
+}

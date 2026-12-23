@@ -604,3 +604,9 @@ func (a *Core) handleLSPReply(ev lspReply) []Effect {
 	}
 	return nil
 }
+
+// LspEvents is where the language servers send what they have to say.
+func (a *Core) LspEvents() <-chan lsp.Event { return a.Lsp.events }
+
+// CloseCompletion closes the completion popup.
+func (a *Core) CloseCompletion() { a.LspUI.Comp = nil }

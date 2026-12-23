@@ -62,3 +62,12 @@ func (a *Core) sigVisible() bool {
 	t := a.CurText()
 	return t != nil && !a.FullPreview(t) && a.LspUI.Sig.On(t.Buf)
 }
+
+// SignatureTab is the tab whose signature help is to be shown, or nil when
+// none is (a completion or a hover takes its place).
+func (a *Core) SignatureTab() *Tab {
+	if a.LspUI.Comp == nil && !a.LspUI.Hover.Open() && a.sigVisible() {
+		return a.CurText()
+	}
+	return nil
+}

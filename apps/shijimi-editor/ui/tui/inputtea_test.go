@@ -270,7 +270,7 @@ func TestMotionWithNoButtonEndsALostDrag(t *testing.T) {
 	want := a.core.CurText().Buf.SelectedText()
 	// the release is lost
 	a.Update(tea.MouseMotionMsg{X: x + 3, Y: y + 1})
-	if a.core.IsDragging() {
+	if a.ptr.dragging {
 		t.Fatal("motion with no button did not end the drag")
 	}
 	if got := a.core.CurText().Buf.SelectedText(); got != want {

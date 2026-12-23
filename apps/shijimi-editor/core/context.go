@@ -27,3 +27,12 @@ func (a *Core) SendContext() []Effect {
 
 // HandleContextKey drives the preview: Enter pastes, Esc cancels.
 func (a *Core) HandleContextKey(k keys.Key) []Effect { return a.agentDid(a.Agent.ContextKey(k)) }
+
+// ContextBodyRows is how many rows of text the context preview shows on a
+// screen sh rows high: the box takes at most sh-4 rows (at least 4), of which a
+// title row, a position row and a border are not text.
+func ContextBodyRows(sh int) int { return max(1, max(4, sh-4)-3) }
+
+// FitContext keeps the scroll of the context preview inside its text, for a
+// screen sh rows high.
+func (a *Core) FitContext(sh int) { a.Agent.FitContext(ContextBodyRows(sh)) }

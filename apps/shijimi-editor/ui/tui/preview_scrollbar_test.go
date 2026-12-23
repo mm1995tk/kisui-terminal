@@ -55,8 +55,8 @@ func TestPreviewScrollBarByMouse(t *testing.T) {
 							t.Fatalf("width %d row %d: width %d, scrollbar missing or misplaced", width, i, ansi.StringWidth(row))
 						}
 					}
-					if tb.Buf.Cur != cursor || tb.Buf.ScrollRow != scroll || a.core.IsDragging() {
-						t.Fatalf("preview changed editor: cursor %v, scroll %d, dragging %v", tb.Buf.Cur, tb.Buf.ScrollRow, a.core.IsDragging())
+					if tb.Buf.Cur != cursor || tb.Buf.ScrollRow != scroll || a.ptr.dragging {
+						t.Fatalf("preview changed editor: cursor %v, scroll %d, dragging %v", tb.Buf.Cur, tb.Buf.ScrollRow, a.ptr.dragging)
 					}
 					return bar
 				}
