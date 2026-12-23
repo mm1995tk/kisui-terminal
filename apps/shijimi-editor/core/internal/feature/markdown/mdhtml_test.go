@@ -3,9 +3,6 @@ package markdown
 import (
 	"strings"
 	"testing"
-
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/cells"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
 )
 
 // mdPlain is the text of a rendered document, a row per line.
@@ -21,7 +18,7 @@ func mdPlain(src string, w int) string {
 		DetailsName: "",
 		seq:         nil,
 		lex:         nil,
-	}, plainLex)
+	}, uncolored)
 	var rows []string
 	for _, l := range doc.Lines {
 		rows = append(rows, strings.TrimRight(linePlain(l), " "))
@@ -97,7 +94,7 @@ func TestMarkdownBrKeepsInlineStyles(t *testing.T) {
 		DetailsName: "",
 		seq:         nil,
 		lex:         nil,
-	}, plainLex)
+	}, uncolored)
 	got := mdPlain("**first<br>second** and [one<br>two](https://example.com)", 60)
 	if strings.Contains(got, "**") || strings.Contains(got, "https") || !strings.Contains(got, "first\nsecond and one\ntwo") {
 		t.Fatalf("got:\n%s", got)
@@ -145,13 +142,4 @@ func TestMarkdownUnclosedFenceInQuote(t *testing.T) {
 	if strings.Contains(got, "hidden") || !strings.Contains(got, "visible") {
 		t.Fatalf("got:\n%s", got)
 	}
-}
-
-// linePlain is the text of l as it is drawn.
-func linePlain(l style.Line) string {
-	var sb strings.Builder
-	for _, sp := range l.Spans {
-		sb.WriteString(cells.Visible(sp.Text))
-	}
-	return sb.String()
 }

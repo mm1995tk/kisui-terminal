@@ -19,6 +19,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/agent"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/lspui"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/markdown"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/proposal"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/search"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/trust"
@@ -90,9 +91,6 @@ type Core struct {
 
 	IDE IDELink // the Claude Code IDE integration (idecall.go, ideproposal.go)
 
-	// PrevSel is the text of the Markdown preview picked with the mouse.
-	PrevSel PreviewSel
-
 	Clipboard string
 	Status    StatusMsg // the message of the status line
 	closing   closeAsk  // the questions before quitting or closing a tab with unsaved changes
@@ -106,7 +104,7 @@ type Core struct {
 	Panes    PaneSplit // the editor panes side by side (window.go)
 	seenTab  *Tab      // the file shown when the last event was handled
 	Commands []Command
-	Previews previewJobs // the diagrams and images of the Markdown preview being made (preview.go)
+	Previews markdown.State // what the Markdown previews share: their diagrams and images, and the text picked in one (preview.go)
 }
 
 // New creates the core rooted at dir, optionally opening file. p is the Port of the
@@ -338,17 +336,6 @@ func build(sh *Shared, p Port, root string, single bool) (*Core, error) {
 			shown:  nil,
 			sel:    ide.SelectionTracker{},
 		},
-		PrevSel: PreviewSel{
-			On:       false,
-			Dragging: false,
-			A:        TextPos{Row: 0, Col: 0},
-			B:        TextPos{Row: 0, Col: 0},
-			tab:      nil,
-			w:        0,
-			ver:      0,
-			gen:      0,
-			details:  0,
-		},
 		Clipboard: "",
 		Status:    StatusMsg{Msg: msg.Msg{Key: "", Args: nil}, Err: false},
 		closing:   closeAsk{quit: false, tab: false, asked: false},
@@ -370,8 +357,18 @@ func build(sh *Shared, p Port, root string, single bool) (*Core, error) {
 			Prev:      nil,
 			otherPrev: nil,
 		},
-		seenTab:  nil,
-		Previews: previewJobs{Mermaid: nil, Images: nil, Gen: 0},
+		seenTab: nil,
+		Previews: markdown.State{
+			Mermaid: nil,
+			Images:  nil,
+			Gen:     0,
+			Sel: markdown.Sel{
+				On:       false,
+				Dragging: false,
+				A:        TextPos{Row: 0, Col: 0},
+				B:        TextPos{Row: 0, Col: 0},
+			},
+		},
 	}
 	a := &core
 	a.Pal.tr = a.text
@@ -1139,17 +1136,7 @@ func (a *Core) handle(msg any) []Effect {
 func (a *Core) handleInput(in keys.Event) []Effect {
 	switch msg := in.(type) {
 	case keys.Key:
-		a.PrevSel = PreviewSel{
-			On:       false,
-			Dragging: false,
-			A:        TextPos{Row: 0, Col: 0},
-			B:        TextPos{Row: 0, Col: 0},
-			tab:      nil,
-			w:        0,
-			ver:      0,
-			gen:      0,
-			details:  0,
-		}
+		a.Previews.DropSel()
 		if a.Hold.Buf != nil && !a.Hold.continues(msg) {
 			a.stopHoldScroll() // another key ends the scroll
 		}

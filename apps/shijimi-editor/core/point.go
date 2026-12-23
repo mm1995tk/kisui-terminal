@@ -118,9 +118,7 @@ func (a *Core) openPointed(p agent.Pointer) (*Tab, msg.Msg) {
 	if t == nil || !sameFile(t.Path(), p.Path) {
 		return nil, msg.T("ctl.cantopen").Add(rel)
 	}
-	if t.Md.Mode == PreviewFull {
-		t.Md.Mode, t.Md.scanned = PreviewSplit, false // the lines are not shown in the full preview
-	}
+	t.Md.ShowText() // the lines are not shown in the full preview
 	return t, msg.Msg{Key: "", Args: nil}
 }
 

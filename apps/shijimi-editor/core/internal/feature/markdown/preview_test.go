@@ -1,0 +1,160 @@
+package markdown
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+)
+
+// shownOver is the preview of a buffer with text, w columns wide.
+func shownOver(text string, w int) Shown {
+	b := buffer.New()
+	b.Insert(text)
+	b.Path = "/doc/x.md"
+	b.Cur = buffer.Pos{Row: 0, Col: 0}
+	preview := Preview{
+		Mode:        PreviewSplit,
+		cache:       nil,
+		W:           0,
+		ver:         0,
+		gen:         0,
+		Top:         0,
+		cur:         buffer.Pos{Row: 0, Col: 0},
+		detailsOpen: nil,
+		scanned:     false,
+		scanVer:     0,
+		scanBlocks:  nil,
+		scanImages:  nil,
+	}
+	return Shown{Preview: &preview, Buf: b, Width: w, Kit: testKit("")}
+}
+
+// rowsText is what the rows in view of v say, h rows high.
+func rowsText(s *State, v Shown, h int) string {
+	info, _ := s.Window(v, h)
+	var rows []string
+	for _, l := range info.Lines {
+		rows = append(rows, strings.TrimSpace(linePlain(l)))
+	}
+	return strings.Join(rows, "\n")
+}
+
+func TestPreviewModes(t *testing.T) {
+	v := shownOver("text", 20)
+	v.ShowText()
+	if v.Mode != PreviewSplit {
+		t.Fatalf("a preview beside the text: mode %v", v.Mode)
+	}
+	v.Next()
+	v.ShowText()
+	if v.Mode != PreviewSplit {
+		t.Fatalf("a full preview gives the text its place: mode %v", v.Mode)
+	}
+	for _, want := range []PreviewMode{PreviewFull, PreviewOff, PreviewSplit} {
+		if v.Next(); v.Mode != want {
+			t.Fatalf("mode %v, want %v", v.Mode, want)
+		}
+	}
+}
+
+func TestWindowFollowsTheCursorUntilScrolled(t *testing.T) {
+	s, v := newState(), shownOver(strings.Repeat("paragraph\n\n", 20), 20)
+	top := func() int {
+		info, _ := s.Window(v, 6)
+		return info.Top
+	}
+	v.Scroll(3)
+	if got := top(); got != 3 {
+		t.Fatalf("scrolled to %d, want 3", got)
+	}
+	v.Buf.Cur.Row = len(v.Buf.Lines) - 1
+	end := top()
+	info, rows := s.Window(v, 6)
+	if rows != 4 || end != info.Rows-rows {
+		t.Fatalf("the cursor on the last line: top %d of %d, %d rows", end, info.Rows, rows)
+	}
+	v.Scroll(1000)
+	if got := top(); got != end {
+		t.Fatalf("scrolled past the end to %d, want %d", got, end)
+	}
+	v.Scroll(-1000)
+	if got := top(); got != 0 {
+		t.Fatalf("scrolled past the start to %d", got)
+	}
+}
+
+func TestFitRendersAgainOnlyWhenSomethingChanged(t *testing.T) {
+	s, v := newState(), shownOver("one", 20)
+	s.Fit(v)
+	doc := v.cache
+	if s.Fit(v); v.cache != doc {
+		t.Fatal("nothing changed, and it was rendered again")
+	}
+	v.Buf.Insert("two ")
+	if s.Fit(v); v.cache == doc || !strings.Contains(rowsText(s, v, 5), "two one") {
+		t.Fatalf("the buffer changed: %q", rowsText(s, v, 5))
+	}
+	doc = v.cache
+	s.Gen++
+	if s.Fit(v); v.cache == doc {
+		t.Fatal("an image changed, and it was not rendered again")
+	}
+}
+
+func TestDragCopiesAndClickTogglesDetails(t *testing.T) {
+	s, v := newState(), shownOver("<details>\n<summary>Title text</summary>\n\nsecret\n</details>\n", 40)
+	title := strings.Index(linePlain(s.doc(v).Lines[0]), "Title")
+	at := func(col int) TextPos {
+		return TextPos{Row: 0, Col: len([]rune(linePlain(s.doc(v).Lines[0])[:title])) + col}
+	}
+
+	s.SelStart(v, at(0))
+	if outs := s.SelMove(v, at(4), false); outs != nil || !s.Sel.On {
+		t.Fatalf("a drag not released: %#v, sel %+v", outs, s.Sel)
+	}
+	if o := only[Copied](t, s.SelMove(v, at(4), true)); o.Text != "Title" {
+		t.Fatalf("copied %q", o.Text)
+	}
+	if strings.Contains(rowsText(s, v, 10), "secret") {
+		t.Fatal("a drag must not open the details")
+	}
+
+	for _, open := range []bool{true, false} {
+		s.SelStart(v, at(1))
+		if outs := s.SelMove(v, at(1), true); outs != nil {
+			t.Fatalf("a click copies nothing, got %#v", outs)
+		}
+		if got := strings.Contains(rowsText(s, v, 10), "secret"); got != open {
+			t.Fatalf("open = %v, want %v", got, open)
+		}
+	}
+}
+
+func TestSelectionEndsWithItsDocument(t *testing.T) {
+	s, v := newState(), shownOver("hello world", 40)
+	start := func() {
+		s.SelStart(v, TextPos{Row: 0, Col: 0})
+		s.SelMove(v, TextPos{Row: 0, Col: 4}, false)
+		if c0, c1 := s.SelCols(v, 0, s.doc(v).Lines[0]); c0 != 0 || c1 != 5 {
+			t.Fatalf("selected [%d, %d)", c0, c1)
+		}
+	}
+	narrow := v
+	narrow.Width = 30
+	for name, change := range map[string]func() Shown{
+		"another preview": func() Shown { return shownOver("hello world", 40) },
+		"another width":   func() Shown { return narrow },
+		"an image":        func() Shown { s.Gen++; return v },
+		"an edit":         func() Shown { v.Buf.Insert("x"); return v },
+	} {
+		start()
+		now := change()
+		if c0, c1 := s.SelCols(now, 0, s.doc(now).Lines[0]); c0 != c1 {
+			t.Errorf("%s: still drawn on [%d, %d)", name, c0, c1)
+		}
+		if outs := s.SelMove(now, TextPos{Row: 0, Col: 4}, true); outs != nil || s.Sel.Dragging {
+			t.Errorf("%s: %#v, dragging %v", name, outs, s.Sel.Dragging)
+		}
+	}
+}

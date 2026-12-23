@@ -38,7 +38,7 @@ func renderTime(src string, chooser func(int, bool) bool) (time.Duration, Doc) {
 			DetailsName: "",
 			seq:         nil,
 			lex:         nil,
-		}, plainLex)
+		}, uncolored)
 		if took := time.Since(start); i == 0 || took < best {
 			best = took
 		}
@@ -108,7 +108,7 @@ func TestNestingUpToTheLimit(t *testing.T) {
 		DetailsName: "",
 		seq:         nil,
 		lex:         nil,
-	}, plainLex)
+	}, uncolored)
 	if len(doc.Details) != mdMaxNesting {
 		t.Errorf("%d rows open and close a <details>, want %d", len(doc.Details), mdMaxNesting)
 	}

@@ -266,11 +266,10 @@ func (a *Core) HandleEvent(ev Event) []Effect {
 	case MermaidStartMsg:
 		return a.HandleMermaidStart(ev)
 	case MermaidDoneMsg:
-		a.Previews.MermaidDone(ev)
+		a.HandleMermaidDone(ev)
 		return nil
 	case MdImageDoneMsg:
-		a.HandleMDImageDone(ev)
-		return nil
+		return a.HandleMDImageDone(ev)
 	case FormatterDoneMsg:
 		return a.handleFormatterDone(ev)
 	case OpenURLResult:

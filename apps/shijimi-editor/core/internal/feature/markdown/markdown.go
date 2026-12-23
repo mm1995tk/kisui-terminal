@@ -191,7 +191,7 @@ func inlineRows(s string) []Text {
 type Doc struct {
 	Lines  []style.Line
 	Images []PreviewImage
-	// Copy says, for each of Lines, what of it copying takes (PreviewSel).
+	// Copy says, for each of Lines, what of it copying takes (Sel).
 	Copy []Copy
 	// Details are the rows of the summaries of the <details>, which a click
 	// opens and closes.

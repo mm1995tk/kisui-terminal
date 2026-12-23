@@ -39,7 +39,7 @@ func TestDetailsClosedByDefault(t *testing.T) {
 		DetailsName: "",
 		seq:         nil,
 		lex:         nil,
-	}, plainLex)
+	}, uncolored)
 	got := detailsText(doc)
 	for _, want := range []string{"before", "▸ More info  click: open", "▾ Shown  click: close", "│ visible", "after"} {
 		if !strings.Contains(got, want) {
@@ -77,7 +77,7 @@ func TestDetailsOpenedShowsNested(t *testing.T) {
 		DetailsName: "",
 		seq:         nil,
 		lex:         nil,
-	}, plainLex)
+	}, uncolored)
 	got := detailsText(doc)
 	for _, want := range []string{"▾ More info", "│ hidden text", "│ ▾ Inner", "│ │ deep", "▾ Shown"} {
 		if !strings.Contains(got, want) {
@@ -106,7 +106,7 @@ func TestDetailsOpenWithoutChooser(t *testing.T) {
 		DetailsName: "",
 		seq:         nil,
 		lex:         nil,
-	}, plainLex))
+	}, uncolored))
 	if !strings.Contains(got, "▾ More info\n") || !strings.Contains(got, "│ hidden text") || strings.Contains(got, "click") {
 		t.Fatalf("got\n%s", got)
 	}
@@ -124,7 +124,7 @@ func TestDetailsEmptySummary(t *testing.T) {
 		DetailsHint: nil,
 		seq:         nil,
 		lex:         nil,
-	}, plainLex))
+	}, uncolored))
 	if strings.TrimSpace(got) != "▸ Details" {
 		t.Fatalf("got %q", got)
 	}
@@ -142,7 +142,7 @@ func TestDetailsUnclosedTakesTheRest(t *testing.T) {
 		DetailsName: "",
 		seq:         nil,
 		lex:         nil,
-	}, plainLex))
+	}, uncolored))
 	if strings.Contains(got, "b") || strings.Contains(got, "c") || !strings.Contains(got, "▸ S") {
 		t.Fatalf("got\n%s", got)
 	}
@@ -184,7 +184,7 @@ func TestDetailsTagsInCodeAreText(t *testing.T) {
 		DetailsName: "",
 		seq:         nil,
 		lex:         nil,
-	}, plainLex))
+	}, uncolored))
 	for _, want := range []string{"<details>", "</details>", "after"} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("missing %q in\n%s", want, got)
@@ -224,7 +224,7 @@ func TestDetailsSummaryNotFromCode(t *testing.T) {
 			DetailsName: "",
 			seq:         nil,
 			lex:         nil,
-		}, plainLex)); !strings.Contains(got, "<summary>Example</summary>") {
+		}, uncolored)); !strings.Contains(got, "<summary>Example</summary>") {
 			t.Fatalf("%q: the example should stay in the body:\n%s", src, got)
 		}
 	}

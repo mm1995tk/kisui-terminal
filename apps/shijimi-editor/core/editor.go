@@ -8,6 +8,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/cells"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/config"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/picture"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/markdown"
 )
 
 type tabKind int
@@ -60,7 +61,7 @@ type textPart struct {
 
 	tabDiff // how diff mode shows the tab
 
-	Md MdPreview // the Markdown preview beside the buffer (preview.go)
+	Md markdown.Preview // the Markdown preview beside the buffer (preview.go)
 }
 
 // tabDiff is the state diff mode keeps on a text tab.
@@ -92,20 +93,7 @@ func NewTab(b *buffer.Buffer) *Tab {
 		Dv:       nil,
 		head:     headView{tab: nil, rev: ""},
 		leftOf:   nil,
-		Md: MdPreview{
-			Mode:        0,
-			cache:       nil,
-			W:           0,
-			ver:         0,
-			gen:         0,
-			Top:         0,
-			cur:         buffer.Pos{Row: 0, Col: 0},
-			detailsOpen: nil,
-			scanned:     false,
-			scanVer:     0,
-			scanBlocks:  nil,
-			scanImages:  nil,
-		},
+		Md:       markdown.Preview{Mode: PreviewOff, W: 0, Top: 0},
 	}
 	tab2 := Tab{textPart: &text, img: nil, Transient: false, transientVer: 0}
 	return &tab2

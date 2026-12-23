@@ -51,7 +51,7 @@ func (a *Core) WheelEditor(wheel int) {
 // of the rendered document, and leaves the cursor where it is.
 func (a *Core) WheelPreview(wheel int) {
 	if t := a.Cur(); t != nil && t.Kind() == TabText && t.Md.Mode != PreviewOff {
-		t.Md.Top = max(0, t.Md.Top+wheel) // BuildPreviewPane clamps it to the end
+		t.Md.Scroll(wheel)
 	}
 }
 

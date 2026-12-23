@@ -78,13 +78,13 @@ func TestPreviewDragSelectCopies(t *testing.T) {
 		if !a.toast.on {
 			t.Fatalf("full %v: no Copied notice", full)
 		}
-		if !strings.Contains(tr(a.core.Status.Msg), "15") || !a.core.PrevSel.On {
-			t.Fatalf("msg = %q sel = %+v", tr(a.core.Status.Msg), a.core.PrevSel)
+		if !strings.Contains(tr(a.core.Status.Msg), "15") || !a.core.Previews.Sel.On {
+			t.Fatalf("msg = %q sel = %+v", tr(a.core.Status.Msg), a.core.Previews.Sel)
 		}
 		drawn := a.renderFrameText()
-		a.core.PrevSel.On = false
+		a.core.Previews.Sel.On = false
 		plain := a.renderFrameText()
-		a.core.PrevSel.On = true
+		a.core.Previews.Sel.On = true
 		if drawn == plain || ansi.Strip(drawn) != ansi.Strip(plain) {
 			t.Fatalf("full %v: selection should change only the style of the text", full)
 		}
@@ -96,7 +96,7 @@ func TestPreviewDragSelectCopies(t *testing.T) {
 			Mod:         0,
 			Repeat:      false,
 		})
-		if a.core.PrevSel.On {
+		if a.core.Previews.Sel.On {
 			t.Fatal("a key press should clear the selection")
 		}
 	}
@@ -107,8 +107,8 @@ func TestPreviewClickDoesNotCopy(t *testing.T) {
 	a.core.Clipboard = "keep"
 	px, py := a.previewOrigin(a.core.CurText(), l)
 	drag(a, px+2, py, px+2, py)
-	if a.core.Clipboard != "keep" || a.core.PrevSel.On {
-		t.Fatalf("a click copied %q (sel %+v)", a.core.Clipboard, a.core.PrevSel)
+	if a.core.Clipboard != "keep" || a.core.Previews.Sel.On {
+		t.Fatalf("a click copied %q (sel %+v)", a.core.Clipboard, a.core.Previews.Sel)
 	}
 }
 

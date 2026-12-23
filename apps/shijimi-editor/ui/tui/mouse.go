@@ -72,8 +72,8 @@ func (a *App) HandleMouse(msg mouse.Event) []core.Effect {
 		}
 	}
 	if a.core.PreviewDragging() {
-		if a.previewDrag(l, msg) {
-			return nil
+		if effs, taken := a.previewDrag(l, msg); taken {
+			return effs
 		}
 	}
 	if a.hsel.dragging {
@@ -560,24 +560,19 @@ func (a *App) previewOrigin(t *core.Tab, l layout) (x, y int) {
 
 // previewDrag follows a drag that began on the text of the Markdown preview,
 // wherever the pointer goes; past the top or the bottom of the preview it
-// scrolls. It reports false when the event is not part of it.
-func (a *App) previewDrag(l layout, msg mouse.Event) bool {
+// scrolls. taken is false when the event is not part of it.
+func (a *App) previewDrag(l layout, msg mouse.Event) (effs []core.Effect, taken bool) {
 	switch {
 	case msg.Action == mouse.Press && (msg.Button == mouse.WheelUp || msg.Button == mouse.WheelDown):
-		return false // scrolling keeps the selection
+		return nil, false // scrolling keeps the selection
 	case msg.Action == mouse.Press:
-		a.core.PrevSel.Dragging = false // the release was lost
-		return false
+		a.core.Previews.Sel.Dragging = false // the release was lost
+		return nil, false
 	}
 	t := a.core.CurText()
 	if t == nil || t.Md.Mode == core.PreviewOff || a.core.Gd.FileOf(t) != nil {
-		a.core.PrevSel = core.PreviewSel{
-			On:       false,
-			Dragging: false,
-			A:        core.TextPos{Row: 0, Col: 0},
-			B:        core.TextPos{Row: 0, Col: 0},
-		}
-		return true
+		a.core.Previews.DropSel()
+		return nil, true
 	}
 	x, y := a.screenCell(l, msg)
 	px, py := a.previewOrigin(t, l)
@@ -592,6 +587,5 @@ func (a *App) previewDrag(l layout, msg mouse.Event) bool {
 		t.Md.Top++ // BuildPreviewPane keeps it inside the document
 		row = rows - 1
 	}
-	a.core.PreviewSelMove(t, w, core.TextPos{Row: t.Md.Top + row, Col: x - px}, msg.Action == mouse.Release)
-	return true
+	return a.core.PreviewSelMove(t, w, core.TextPos{Row: t.Md.Top + row, Col: x - px}, msg.Action == mouse.Release), true
 }

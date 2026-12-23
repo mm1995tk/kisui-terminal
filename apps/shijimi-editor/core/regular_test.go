@@ -14,6 +14,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/agent"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/lspui"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/markdown"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/proposal"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/ide"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost"
@@ -155,17 +156,6 @@ func TestOtherReadersReadOnlyRegularFiles(t *testing.T) {
 			shown:  nil,
 			sel:    ide.SelectionTracker{},
 		},
-		PrevSel: PreviewSel{
-			On:       false,
-			Dragging: false,
-			A:        TextPos{Row: 0, Col: 0},
-			B:        TextPos{Row: 0, Col: 0},
-			tab:      nil,
-			w:        0,
-			ver:      0,
-			gen:      0,
-			details:  0,
-		},
 		Clipboard: "",
 		Status:    StatusMsg{Msg: msg.Msg{Key: "", Args: nil}, Err: false},
 		closing:   closeAsk{quit: false, tab: false, asked: false},
@@ -190,7 +180,17 @@ func TestOtherReadersReadOnlyRegularFiles(t *testing.T) {
 		},
 		seenTab:  nil,
 		Commands: nil,
-		Previews: previewJobs{Mermaid: nil, Images: nil, Gen: 0},
+		Previews: markdown.State{
+			Mermaid: nil,
+			Images:  nil,
+			Gen:     0,
+			Sel: markdown.Sel{
+				On:       false,
+				Dragging: false,
+				A:        TextPos{Row: 0, Col: 0},
+				B:        TextPos{Row: 0, Col: 0},
+			},
+		},
 	}
 	if got := lineAt(&core, zero, 0); got != "" {
 		t.Errorf("lineAt read /dev/zero: %q", got)

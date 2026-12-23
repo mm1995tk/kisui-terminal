@@ -30,7 +30,7 @@ func TestMermaidRenderWithExternalCommand(t *testing.T) {
 	b.Path = "x.md"
 	config2 := core.Config{
 		Editor: core.ConfigEditor{
-			MermaidCommand: "cp " + core.ShellQuote(src) + " {out}",
+			MermaidCommand: "cp " + coretest.ShellQuote(src) + " {out}",
 			AutoSave:       false,
 			AutoSaveDelay:  0,
 			WatchFiles:     false,
@@ -55,8 +55,8 @@ func TestMermaidRenderWithExternalCommand(t *testing.T) {
 	if cmd := a.core.SyncPreview(); cmd == nil {
 		t.Fatal("expected a scheduled render")
 	}
-	code := core.MermaidBlocks(b.Text())[0]
-	key := a.core.MermaidKey(code)
+	code := coretest.MermaidBlocks(b.Text())[0]
+	key := coretest.MermaidKey(a.core.Cfg.Editor.MermaidCommand, code)
 	if got := a.testMedia(a.core.MermaidLines(code, 30), 30); !strings.Contains(ansi.Strip(strings.Join(got, "\n")), "描画中") {
 		t.Fatalf("pending placeholder expected: %q", got)
 	}
@@ -65,7 +65,7 @@ func TestMermaidRenderWithExternalCommand(t *testing.T) {
 	if !ok || done.Err != nil {
 		t.Fatalf("msg = %#v", msg)
 	}
-	a.core.Previews.MermaidDone(done)
+	a.core.HandleMermaidDone(done)
 	lines := a.testMedia(a.core.MermaidLines(code, 30), 30)
 	if len(lines) < 3 || strings.Contains(ansi.Strip(strings.Join(lines, "")), "mermaid") {
 		t.Fatalf("diagram expected, got %d lines", len(lines))
@@ -111,8 +111,8 @@ func TestMermaidJobRestoredAfterTabSwitch(t *testing.T) {
 	if a.core.SyncPreview() == nil {
 		t.Fatal("expected a scheduled render")
 	}
-	code := core.MermaidBlocks(a1.Text())[0]
-	key := a.core.MermaidKey(code)
+	code := coretest.MermaidBlocks(a1.Text())[0]
+	key := coretest.MermaidKey(a.core.Cfg.Editor.MermaidCommand, code)
 	a.core.Active = 1 // switch away before the timer fires
 	if cmd := a.core.HandleMermaidStart(core.MermaidStartMsg{Key: key, Code: code}); cmd != nil {
 		t.Fatal("job for a hidden tab must not start")
@@ -563,7 +563,7 @@ func TestMarkdownTableWrapsLongCells(t *testing.T) {
 
 func TestLongFenceNotClosedByShorter(t *testing.T) {
 	src := "````md\n```mermaid\ngraph TD\n```\n````\n\nafter text\n"
-	if got := core.MermaidBlocks(src); len(got) != 0 {
+	if got := coretest.MermaidBlocks(src); len(got) != 0 {
 		t.Fatalf("example inside a longer fence must not be drawn: %q", got)
 	}
 	plain := ansi.Strip(strings.Join(testMd(src, 40, core.MdOpts{
@@ -655,7 +655,7 @@ func TestCodeBlockWrapsLongLines(t *testing.T) {
 			if !ok || conts[i] != (i > 1) {
 				t.Fatalf("%q w=%d: row %d exact %v cont %v", tc.line, tc.w, i, ok, conts[i])
 			}
-			got.WriteString(core.CutCols(ansi.Strip(l), x[0], x[1]))
+			got.WriteString(coretest.CutCols(ansi.Strip(l), x[0], x[1]))
 		}
 		if want := strings.ReplaceAll(tc.line, "\t", "    "); got.String() != want {
 			t.Fatalf("w=%d: rows join to\n%q\nwant\n%q", tc.w, got.String(), want)

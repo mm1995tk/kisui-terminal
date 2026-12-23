@@ -5,7 +5,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/alecthomas/chroma/v2"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
 )
 
@@ -33,7 +32,7 @@ func TestMdWrapGraphemeWidth(t *testing.T) {
 			DetailsName: "",
 			seq:         nil,
 			lex:         nil,
-		}, plainLex).Lines
+		}, uncolored).Lines
 		if len(lines) != len(tc.want) {
 			t.Fatalf("%q at width %d: %d lines, want %d", tc.text, tc.width, len(lines), len(tc.want))
 		}
@@ -61,7 +60,7 @@ func TestMarkdownGraphemeAcrossStyles(t *testing.T) {
 		DetailsName: "",
 		seq:         nil,
 		lex:         nil,
-	}, plainLex).Lines
+	}, uncolored).Lines
 	want := []style.Span{{
 		Text:      "❤️",
 		Bold:      true,
@@ -127,7 +126,7 @@ func TestWrapIsSharedByPreviewAndAgentPanel(t *testing.T) {
 		DetailsName: "",
 		seq:         nil,
 		lex:         nil,
-	}, plainLex).Lines {
+	}, uncolored).Lines {
 		var sb strings.Builder
 		for _, sp := range l.Spans {
 			sb.WriteString(sp.Text)
@@ -137,18 +136,4 @@ func TestWrapIsSharedByPreviewAndAgentPanel(t *testing.T) {
 	if got := strings.Join(rows, "|"); got != want {
 		t.Errorf("preview = %q, want %q", got, want)
 	}
-}
-
-// plainLex leaves code uncolored: one span of the plain text.
-func plainLex(text string, _ chroma.Lexer) []style.Span {
-	return []style.Span{{
-		Text:      text,
-		Style:     "",
-		Bg:        "",
-		Bold:      false,
-		Italic:    false,
-		Underline: false,
-		Strike:    false,
-		Link:      "",
-	}}
 }

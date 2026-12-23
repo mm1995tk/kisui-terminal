@@ -1028,11 +1028,11 @@ func (a *Core) reviewMermaid() []string {
 	var out []string
 	if c := a.Card; c != nil {
 		for _, cm := range c.Thread.Comments {
-			out = append(out, MermaidBlocks(cm.Body)...)
+			out = append(out, markdown.DiagramsIn(cm.Body)...)
 		}
 	}
 	if c := a.Composer; c != nil {
-		out = append(out, MermaidBlocks(c.Ta.Value())...)
+		out = append(out, markdown.DiagramsIn(c.Ta.Value())...)
 	}
 	return out
 }
