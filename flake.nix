@@ -47,29 +47,14 @@
             overlays = [ gomod2nix.overlays.default ];
           };
 
-          treefmtEval = treefmt-nix.lib.evalModule pkgs ./flake-treefmt.nix;
-
-          # kisui のビルド・テスト・devShell で使う Go。
-          # Go 1.27.5 は標準ライブラリのセキュリティ修正（net/http・net/http/httputil・encoding/json・mime/multipart）を含む。
-          # nixpkgs の go_1_27 がまだ 1.27.4 なので、それより古いあいだだけ 1.27.5 に差し替える。
-          # nixpkgs が 1.27.5 以上になれば go_1_27 をそのまま使う。そうなったら、この差し替えは消してよい。
-          go =
-            if pkgs.lib.versionOlder pkgs.go_1_27.version "1.27.5" then
-              pkgs.go_1_27.overrideAttrs (_: {
-                version = "1.27.5";
-                src = pkgs.fetchurl {
-                  url = "https://go.dev/dl/go1.27.5.src.tar.gz";
-                  hash = "sha256-cri6xmlmaxpycG8HA7q/iTbzFhg6/UzcR5rbKlmzR3k=";
-                };
-              })
-            else
-              pkgs.go_1_27;
-
-          # golangci-lint（.golangci.yml）。kisui と同じ Go でビルドする。golangci-lint は自分をビルドした Go より
-          # 新しい go.mod の版を検査しないので、go を差し替えたあいだ（上の go）は nixpkgs のものでは止まる。
-          golangci-lint = pkgs.golangci-lint.override {
-            buildGo127Module = pkgs.buildGo127Module.override { inherit go; };
+          # gofmt も go と同じ版にする（古い gofmt は、新しい書き方のファイルを読めない）
+          treefmtEval = treefmt-nix.lib.evalModule pkgs {
+            imports = [ ./flake-treefmt.nix ];
+            programs.gofmt.package = go;
           };
+
+          # kisui のビルド・テスト・devShell で使う Go と、それに合わせた gopls・golangci-lint
+          inherit (import ./packaging/nix/go.nix { inherit pkgs; }) go gopls golangci-lint;
 
           # 版は Tauri の殻の Cargo.toml にある。上げるにはそこを直す（docs/releasing.md）
           version = (builtins.fromTOML (builtins.readFile ./ui/gui/src-tauri/Cargo.toml)).package.version;
@@ -197,7 +182,7 @@
               runtimeInputs = [
                 go
                 pkgs.gomod2nix
-                pkgs.gopls
+                gopls
                 pkgs.git
               ];
               text = "exec ${./scripts/tidy.sh}";
@@ -235,6 +220,7 @@
               pkgs
               project-name
               go
+              gopls
               golangci-lint
               ;
           };

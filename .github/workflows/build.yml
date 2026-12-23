@@ -101,7 +101,7 @@ jobs:
       # go.mod の go の行は最低の版なので、配るものはセキュリティの修正を含む版を名指しで作る（remote の GOTOOLCHAIN と揃える）
       - uses: actions/setup-go@v7.1.0
         with:
-          go-version: 1.27.5
+          go-version: 1.28.0-rc.1
           cache: false
 
       # 同梱する shj は shijimi-editor の Release のもの
@@ -227,7 +227,7 @@ jobs:
       - name: kisui を作り、shj と並べる
         env:
           VERSION: ${{ inputs.version }}
-          GOTOOLCHAIN: go1.27.5
+          GOTOOLCHAIN: go1.28rc1
         run: packaging/build-remote.sh "$VERSION" "$RUNNER_TEMP/shj" "$RUNNER_TEMP/remote"
       - uses: actions/upload-artifact@v7.0.2
         with:
