@@ -6,6 +6,7 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/popup"
+	"github.com/mm1995tk/shijimi-editor/core/internal/port/clipboard"
 )
 
 // KeyItem is one row of a list of keys (the guide of the Space tree, the `?`
@@ -1083,7 +1084,7 @@ func (a *Core) pasteSystem(after bool) []Effect {
 		return nil
 	}
 	if t := a.Cur(); t != nil && t.Kind() == TabText {
-		if s, ok := ReadSystemClipboard(); ok {
+		if s, ok := clipboard.Read(); ok {
 			a.paste(t.Buf, s, after)
 		}
 	}

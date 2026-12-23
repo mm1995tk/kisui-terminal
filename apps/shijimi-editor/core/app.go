@@ -30,6 +30,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/search"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/snippet"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/trust"
+	"github.com/mm1995tk/shijimi-editor/core/internal/port/clipboard"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/ide"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/lsp"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost"
@@ -917,7 +918,7 @@ func (a *Core) copyPath(p string, abs bool) {
 }
 
 func (a *Core) pasteText() string {
-	if s, ok := ReadSystemClipboard(); ok {
+	if s, ok := clipboard.Read(); ok {
 		return s
 	}
 	return a.Clipboard

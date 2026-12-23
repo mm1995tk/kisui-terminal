@@ -1,4 +1,6 @@
-package core
+// Package clipboard is the clipboard of the operating system, reached through
+// the helper tools that are installed (wl-copy, xclip, xsel, pbcopy).
+package clipboard
 
 import (
 	"os"
@@ -6,22 +8,22 @@ import (
 	"strings"
 )
 
-type clipTool struct {
+type tool struct {
 	copy  []string
 	paste []string
 	env   string // required environment variable, if any
 }
 
-var clipTools = []clipTool{
+var tools = []tool{
 	{copy: []string{"wl-copy"}, paste: []string{"wl-paste", "-n"}, env: "WAYLAND_DISPLAY"},
 	{copy: []string{"xclip", "-selection", "clipboard"}, paste: []string{"xclip", "-o", "-selection", "clipboard"}, env: "DISPLAY"},
 	{copy: []string{"xsel", "-ib"}, paste: []string{"xsel", "-ob"}, env: "DISPLAY"},
 	{copy: []string{"pbcopy"}, paste: []string{"pbpaste"}, env: ""},
 }
 
-func findClipTool() *clipTool {
-	for i := range clipTools {
-		t := &clipTools[i]
+func find() *tool {
+	for i := range tools {
+		t := &tools[i]
 		if t.env != "" && os.Getenv(t.env) == "" {
 			continue
 		}
@@ -32,23 +34,24 @@ func findClipTool() *clipTool {
 	return nil
 }
 
-// WriteSystemClipboard copies s to the OS clipboard when a helper tool is
-// available. Failures are ignored; the in-app clipboard is always updated.
-func WriteSystemClipboard(s string) {
-	t := findClipTool()
+// Write copies s to the clipboard, and reports whether there is a helper tool
+// for it. That the tool fails is ignored.
+func Write(s string) bool {
+	t := find()
 	if t == nil {
-		return
+		return false
 	}
 	cmd := exec.Command(t.copy[0], t.copy[1:]...)
 	cmd.Stdin = strings.NewReader(s)
 	_ = cmd.Start()
 	go cmd.Wait()
+	return true
 }
 
-// ReadSystemClipboard returns the text on the system clipboard. ok is false
-// when no clipboard helper is installed or it fails.
-func ReadSystemClipboard() (string, bool) {
-	t := findClipTool()
+// Read returns the text on the clipboard. ok is false when no helper tool is
+// installed or it fails.
+func Read() (text string, ok bool) {
+	t := find()
 	if t == nil {
 		return "", false
 	}
