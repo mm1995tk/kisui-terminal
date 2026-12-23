@@ -4,9 +4,11 @@
 package coretest
 
 import (
+	"github.com/alecthomas/chroma/v2"
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/picture"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/theme"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/widget"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/markdown"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost"
@@ -52,6 +54,15 @@ func LoadImage(path string) *core.ImageView { return picture.Load(path) }
 
 // ImageFromData is an image made of already-loaded bytes (picture.FromData).
 func ImageFromData(name string, data []byte) *core.ImageView { return picture.FromData(name, data) }
+
+// DarkPlus is the built-in theme called dark-plus.
+func DarkPlus() *core.Theme { return &theme.DarkPlus }
+
+// LightPlus is the built-in theme called light-plus.
+func LightPlus() *core.Theme { return &theme.LightPlus }
+
+// ChromaStyle is the token colors of the active theme (theme.Chroma).
+func ChromaStyle() *chroma.Style { return theme.Chroma() }
 
 // NewInputField is an empty one-line text field of at most limit runes (0 for
 // no limit) (widget.NewInputField).

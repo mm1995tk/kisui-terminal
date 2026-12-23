@@ -100,7 +100,7 @@ func (a *Core) CommentMark(t *Tab) func(idx int, left bool) string {
 	return func(idx int, left bool) string {
 		for _, l := range dv.RowLines(idx, left) {
 			if marked[l] {
-				return CurTheme.Renamed
+				return CurTheme().Renamed
 			}
 		}
 		return ""

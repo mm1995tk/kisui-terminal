@@ -540,9 +540,9 @@ func sgrColor(c vt.Color, fg, isFG bool) string {
 		return fmt.Sprintf("%d;2;%d;%d;%d", base, r, g, b)
 	}
 	// Default colors match the editor and follow the current theme.
-	rgb := theme.HexRGB(core.CurTheme.EditorBg)
+	rgb := theme.HexRGB(core.CurTheme().EditorBg)
 	if isFG {
-		rgb = theme.HexRGB(core.CurTheme.EditorFg)
+		rgb = theme.HexRGB(core.CurTheme().EditorFg)
 	}
 	return fmt.Sprintf("%d;2;%d;%d;%d", base, rgb[0], rgb[1], rgb[2])
 }

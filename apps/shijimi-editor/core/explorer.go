@@ -1,6 +1,9 @@
 package core
 
-import "github.com/mm1995tk/shijimi-editor/core/internal/feature/explorer"
+import (
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/theme"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/explorer"
+)
 
 // The file tree (core/internal/feature/explorer) in the editor: what the editor
 // does about what happened in it.
@@ -43,4 +46,4 @@ func (a *Core) newFile() []Effect {
 }
 
 // IconFor is the icon of a node of the tree in the active theme.
-func IconFor(n *Node) explorer.Icon { return explorer.IconFor(n, CurTheme.Icons) }
+func IconFor(n *Node) explorer.Icon { return explorer.IconFor(n, theme.Current().Icons) }

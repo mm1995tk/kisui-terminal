@@ -1,10 +1,9 @@
-package core
+package theme
 
 import "github.com/mm1995tk/shijimi-editor/core/internal/base/style"
 
 // Palette は、style.Style（意味の名前）→ このテーマの色の対応を返す。
-// テーマの色の表（TUI は themeTables でこれを引く）。
-// Control と IndentGuide・IndentGuideCur は空のとき、applyTheme と同じ代わりの色を使う。
+// Control と IndentGuide・IndentGuideCur は空のとき、代わりの色（Keyword と LineNo）を使う。
 func (t *Theme) Palette() style.Palette {
 	s := t.Syntax
 	control := s.Control

@@ -104,8 +104,8 @@ func TestExplorerDimsIgnoredFiles(t *testing.T) {
 	}
 	// Ignored rows are dimmed and carry no status letter.
 	var r, g, b int
-	if _, err := fmt.Sscanf(core.CurTheme.Dim, "#%02x%02x%02x", &r, &g, &b); err != nil {
-		t.Fatalf("theme Dim %q: %v", core.CurTheme.Dim, err)
+	if _, err := fmt.Sscanf(core.CurTheme().Dim, "#%02x%02x%02x", &r, &g, &b); err != nil {
+		t.Fatalf("theme Dim %q: %v", core.CurTheme().Dim, err)
 	}
 	seq := fmt.Sprintf("38;2;%d;%d;%d", r, g, b)
 	for i, n := range e.Flat {

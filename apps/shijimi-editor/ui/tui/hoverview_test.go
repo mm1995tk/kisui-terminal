@@ -21,8 +21,8 @@ func TestHoverViewCacheLaysOutOnce(t *testing.T) {
 	if v := c.get(long, nil, 40, 6, false); v.Height != 2 {
 		t.Errorf("a new size was not laid out again: height %d", v.Height)
 	}
-	core.ThemeGen++
-	if c.get(long, nil, 40, 6, false); c.gen != core.ThemeGen {
+	core.ActivateTheme(core.CurTheme())
+	if c.get(long, nil, 40, 6, false); c.gen != core.ThemeGen() {
 		t.Errorf("a new theme did not lay it out again")
 	}
 }

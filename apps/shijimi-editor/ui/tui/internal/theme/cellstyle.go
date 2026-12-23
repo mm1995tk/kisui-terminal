@@ -23,7 +23,7 @@ func StyleFor(k CellStyle) lipgloss.Style {
 	}
 	s := BgFg(k.Bg, k.Fg)
 	if k.Cursor != "" {
-		s = BgFg(k.Cursor, core.CurTheme.CursorFg)
+		s = BgFg(k.Cursor, core.CurTheme().CursorFg)
 	}
 	if k.Under != "" {
 		s = s.Underline(true)

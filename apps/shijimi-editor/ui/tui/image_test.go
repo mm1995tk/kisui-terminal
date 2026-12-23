@@ -51,7 +51,7 @@ func TestImageViewSendsOncePerSize(t *testing.T) {
 	if !strings.Contains(g, "\x1b_Ga=T,U=1,f=100,i=7,c=22,r=11,") {
 		t.Errorf("transmit not queued: %q", g[:min(len(g), 60)])
 	}
-	core.ThemeGen++ // rebuild the lines without changing the size
+	core.ActivateTheme(core.CurTheme()) // rebuild the lines without changing the size
 	a.sendImagePane(a.core.Tabs[0], 30, 12)
 	a.imageLines(a.core.Tabs[0], 30, 12)
 	if g := takeGraphics(); g != "" {

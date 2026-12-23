@@ -5,6 +5,7 @@ import (
 	"github.com/alecthomas/chroma/v2/lexers"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/theme"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/lspui"
 )
 
@@ -16,12 +17,12 @@ var hoverStyle = lspui.Style{
 		if lx == nil {
 			return nil
 		}
-		colors := LexColors(chroma.Coalesce(lx), ChromaStyle, lines)
+		colors := LexColors(chroma.Coalesce(lx), theme.Chroma(), lines)
 		out := make([][]style.Style, len(colors))
 		for i, lc := range colors {
 			out[i] = make([]style.Style, len(lc))
 			for j, c := range lc {
-				out[i][j] = syntaxStyleOf(c)
+				out[i][j] = theme.SyntaxStyle(c)
 			}
 		}
 		return out

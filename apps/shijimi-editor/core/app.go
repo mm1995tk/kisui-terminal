@@ -16,6 +16,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/paths"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/picture"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/theme"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/widget"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/worktree"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/agent"
@@ -342,7 +343,7 @@ func build(sh *Shared, p Port, root string, single bool) (*Core, error) {
 	a := &core
 	a.Pal.tr = a.text
 	if cfg.Editor.Theme != "" {
-		a.port.SetPalette(ThemeOrDefault(cfg.Editor.Theme))
+		a.port.SetPalette(theme.OrDefault(cfg.Editor.Theme))
 	}
 	return a, nil
 }
@@ -1625,12 +1626,12 @@ func (a *Core) EditorOpts(t *Tab, focused bool) EditorOpts {
 	if a.Cmd.Open && (a.Cmd.kind == "/" || a.Cmd.kind == "?") {
 		query = a.Cmd.input.Value()
 	}
-	cursorColor := CurTheme.Cursor
+	cursorColor := theme.Current().Cursor
 	switch a.Helix.Mode {
 	case ModeInsert:
-		cursorColor = CurTheme.ModeInsert
+		cursorColor = theme.Current().ModeInsert
 	case ModeSelect:
-		cursorColor = CurTheme.ModeSelect
+		cursorColor = theme.Current().ModeSelect
 	case ModeNormal:
 		// the theme's cursor color
 	}

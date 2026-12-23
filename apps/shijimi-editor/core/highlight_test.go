@@ -12,6 +12,7 @@ import (
 	"github.com/alecthomas/chroma/v2/lexers"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/theme"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/gitdiff"
 )
 
@@ -77,8 +78,8 @@ func goCommentDiffApp(t *testing.T) (*Core, *Tab) {
 	for i, l := range tb.Buf.Lines {
 		lines[i] = string(l)
 	}
-	tb.Hl.Apply(HighlightMsg{H: tb.Hl, Version: tb.Buf.Version, Gen: ThemeGen, Lines: lines,
-		Colors: LexColors(tb.Hl.Lexer, ChromaStyle, lines)})
+	tb.Hl.Apply(HighlightMsg{H: tb.Hl, Version: tb.Buf.Version, Gen: theme.Gen(), Lines: lines,
+		Colors: LexColors(tb.Hl.Lexer, theme.Chroma(), lines)})
 	return a, tb
 }
 
@@ -86,9 +87,9 @@ func goCommentDiffApp(t *testing.T) (*Core, *Tab) {
 // the tests below tell apart.
 func commentStyles(t *testing.T) (com, pre style.Style) {
 	t.Helper()
-	sc := newSyntaxColors(lexers.Get("go"), ChromaStyle)
-	com = syntaxStyleOf(sc.of(chroma.Token{Type: chroma.CommentSingle, Value: "// x"}))
-	pre = syntaxStyleOf(sc.of(chroma.Token{Type: chroma.CommentPreproc, Value: "//go:build x"}))
+	sc := newSyntaxColors(lexers.Get("go"), theme.Chroma())
+	com = theme.SyntaxStyle(sc.of(chroma.Token{Type: chroma.CommentSingle, Value: "// x"}))
+	pre = theme.SyntaxStyle(sc.of(chroma.Token{Type: chroma.CommentPreproc, Value: "//go:build x"}))
 	if com == "" || com == pre {
 		t.Fatalf("the theme does not tell a comment (%q) from a directive (%q)", com, pre)
 	}
@@ -235,8 +236,8 @@ func TestGoDirectiveColorIsTheSameInLexSpansAndLexColors(t *testing.T) {
 		if len(spans) != 1 || spans[0].Style != c.want {
 			t.Errorf("LexSpans(%q) = %+v, want one span of %q", c.line, spans, c.want)
 		}
-		col := LexColors(lex, ChromaStyle, []string{c.line})[0][0]
-		if got := syntaxStyleOf(col); got != c.want {
+		col := LexColors(lex, theme.Chroma(), []string{c.line})[0][0]
+		if got := theme.SyntaxStyle(col); got != c.want {
 			t.Errorf("LexColors(%q) = %q (%q), want %q", c.line, col, got, c.want)
 		}
 	}

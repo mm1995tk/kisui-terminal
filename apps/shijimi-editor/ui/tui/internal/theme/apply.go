@@ -44,4 +44,4 @@ func Apply(t *core.Theme) {
 }
 
 // init makes the default theme the active one before any config is read.
-func init() { Apply(core.DefaultTheme) }
+func init() { Apply(core.DefaultTheme()) }

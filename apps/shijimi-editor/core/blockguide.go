@@ -6,6 +6,7 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/theme"
 )
 
 // guideBlock is the block of the cursor: the lines between those of a pair of
@@ -96,7 +97,7 @@ func (s bracketScan) at(p buffer.Pos) int {
 	c := s.colors[p.Row][p.Col]
 	q, ok := s.quoted[c]
 	if !ok {
-		st := syntaxStyleOf(c)
+		st := theme.SyntaxStyle(c)
 		q = st == style.StyleSyntaxString || st == style.StyleSyntaxComment
 		s.quoted[c] = q
 	}

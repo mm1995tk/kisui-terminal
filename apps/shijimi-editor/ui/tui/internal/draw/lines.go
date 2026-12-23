@@ -66,7 +66,7 @@ func copyButton(title *core.Title, bw int, icons bool) string {
 	if bw == 0 {
 		return ""
 	}
-	fg := core.CurTheme.Dim
+	fg := core.CurTheme().Dim
 	if title.Copied {
 		fg = theme.CAddSign
 	}

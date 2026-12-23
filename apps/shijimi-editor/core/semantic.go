@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/theme"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/lspui"
 )
 
@@ -98,7 +99,7 @@ func (s *semanticState) Apply(m SemanticMsg) {
 // overlay draws the semantic roles over base (chroma colors, possibly nil).
 // Lines edited since the tokens were taken have no roles, like alignColors.
 func (s *semanticState) overlay(b *buffer.Buffer, base [][]string) [][]string {
-	if s.cValid && s.cVersion == b.Version && s.cStamp == s.stamp && s.cGen == ThemeGen {
+	if s.cValid && s.cVersion == b.Version && s.cStamp == s.stamp && s.cGen == theme.Gen() {
 		return s.merged
 	}
 	roles := s.roles
@@ -124,7 +125,7 @@ func (s *semanticState) overlay(b *buffer.Buffer, base [][]string) [][]string {
 		}
 		out[i] = merged
 	}
-	s.cValid, s.cVersion, s.cStamp, s.cGen, s.merged = true, b.Version, s.stamp, ThemeGen, out
+	s.cValid, s.cVersion, s.cStamp, s.cGen, s.merged = true, b.Version, s.stamp, theme.Gen(), out
 	return out
 }
 
@@ -139,7 +140,7 @@ func sameLines(lexed []string, lines [][]rune) bool {
 
 // semanticColor returns the current theme's color for a role.
 func semanticColor(role string) string {
-	s := CurTheme.Syntax
+	s := theme.Current().Syntax
 	switch role {
 	case "Type":
 		return s.Type

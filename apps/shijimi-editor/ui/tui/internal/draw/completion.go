@@ -19,7 +19,7 @@ func Completion(ov core.Overlay) []string {
 	for i, it := range ov.Items {
 		st, dim := theme.StPalette, theme.StPaletteDim
 		if i == ov.Active {
-			st, dim = theme.StPaletteSel, theme.BgFg(theme.CListSel, core.CurTheme.SubSel)
+			st, dim = theme.StPaletteSel, theme.BgFg(theme.CListSel, core.CurTheme().SubSel)
 		}
 		label := core.FitCells(" "+core.VisibleText(i18n.Text(it.Label)), w-9)
 		out = append(out, st.Render(label)+dim.Render(core.FitCells(" "+core.VisibleText(i18n.Text(it.Kind)), 9)))

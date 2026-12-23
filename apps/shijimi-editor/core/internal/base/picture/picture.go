@@ -45,7 +45,7 @@ type View struct {
 
 	CacheW, CacheH int
 	CacheCell      [2]int // cell size the cache was built for
-	CacheGen       int    // ThemeGen the cache was built for
+	CacheGen       int    // theme.Gen the cache was built for
 	Cache          []string
 }
 

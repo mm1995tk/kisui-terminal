@@ -8,6 +8,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/hang"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/lspdata"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/theme"
 )
 
 func paneTab(src string) *Tab {
@@ -94,7 +95,7 @@ func TestBuildTextPane(t *testing.T) {
 // the same color back.
 func TestPaneSyntaxStyles(t *testing.T) {
 	tb := paneTab("if x")
-	kw, str := CurTheme.Syntax.Keyword, CurTheme.Syntax.String
+	kw, str := theme.Current().Syntax.Keyword, theme.Current().Syntax.String
 	tb.Hl.colors = [][]string{{kw, kw, "", str}}
 	tb.Hl.lines = []string{"if x"}
 	tb.Hl.Version = tb.Buf.Version
@@ -149,8 +150,8 @@ func TestPaneSyntaxStyles(t *testing.T) {
 			t.Errorf("span %d = %+v, want %+v", i, got[i], want[i])
 		}
 	}
-	if StyleColor(style.StyleSyntaxKeyword) != kw {
-		t.Errorf("keyword color = %q, want %q", StyleColor(style.StyleSyntaxKeyword), kw)
+	if theme.Color(style.StyleSyntaxKeyword) != kw {
+		t.Errorf("keyword color = %q, want %q", theme.Color(style.StyleSyntaxKeyword), kw)
 	}
 }
 

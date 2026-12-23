@@ -8,6 +8,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/cells"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/config"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/picture"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/theme"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/markdown"
 )
 
@@ -179,7 +180,7 @@ type EditorOpts struct {
 
 // DiagColor is the color of a diagnostic of severity sev.
 func DiagColor(sev int) string {
-	return StyleColor(DiagStyle(Severity(sevRank(sev))))
+	return theme.Color(DiagStyle(Severity(sevRank(sev))))
 }
 
 func sevRank(s int) int {

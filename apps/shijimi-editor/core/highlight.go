@@ -8,13 +8,10 @@ import (
 	"github.com/alecthomas/chroma/v2/lexers"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/theme"
 )
 
 const maxHighlightLines = 20000
-
-// ChromaStyle holds the current theme's token colors; set by applyTheme. It
-// is replaced, never modified, so a lexing command may keep the one it read.
-var ChromaStyle *chroma.Style
 
 // highlighter colors one buffer. Lexing the whole buffer takes milliseconds,
 // and bubbletea renders after every message, so lexing runs as a command
@@ -26,7 +23,7 @@ type highlighter struct {
 
 	// The last lexing.
 	Version int        // buffer version lexed; -1 before the first
-	gen     int        // ThemeGen it was colored with
+	gen     int        // theme.Gen it was colored with
 	lines   []string   // the lines lexed
 	colors  [][]string // per-rune colors of lines ("" = default)
 
@@ -95,7 +92,7 @@ func (h *highlighter) Language() string {
 // lexed once that one is applied, so a burst of edits costs two lexings.
 func (h *highlighter) LexCmd(b *buffer.Buffer) []Effect {
 	if h.Lexer == nil || h.Running || len(b.Lines) > maxHighlightLines ||
-		h.Version == b.Version && h.gen == ThemeGen {
+		h.Version == b.Version && h.gen == theme.Gen() {
 		return nil
 	}
 	h.Running = true
@@ -106,11 +103,11 @@ func (h *highlighter) LexCmd(b *buffer.Buffer) []Effect {
 	msg := HighlightMsg{
 		H:       h,
 		Version: b.Version,
-		Gen:     ThemeGen,
+		Gen:     theme.Gen(),
 		Lines:   lines,
 		Colors:  nil,
 	}
-	lexer, style := h.Lexer, ChromaStyle
+	lexer, style := h.Lexer, theme.Chroma()
 	return async(func() Event {
 		msg.Colors = LexColors(lexer, style, lines)
 		return msg
@@ -177,7 +174,7 @@ func highlightNow(path string, b *buffer.Buffer) [][]string {
 	for i, l := range b.Lines {
 		lines[i] = string(l)
 	}
-	return LexColors(h.Lexer, ChromaStyle, lines)
+	return LexColors(h.Lexer, theme.Chroma(), lines)
 }
 
 // LexColors returns per-rune colors ("" = default) of lines under style, or

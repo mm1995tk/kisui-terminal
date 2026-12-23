@@ -100,7 +100,7 @@ func RenderItem(it core.Item, w int, selected bool) string {
 		if used+dw < w {
 			st := theme.StPaletteDim
 			if selected {
-				st = theme.BgFg(theme.CListSel, core.CurTheme.SubSel)
+				st = theme.BgFg(theme.CListSel, core.CurTheme().SubSel)
 			}
 			sb.WriteString(st.Render(d))
 			used += dw

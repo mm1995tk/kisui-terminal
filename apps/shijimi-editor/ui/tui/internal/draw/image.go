@@ -20,7 +20,7 @@ type ImageOf func(blob string) *core.ImageView
 func ImageBody(v *core.ImageView, w, h int) []string {
 	cw, ch := core.CellSize()
 	cell := [2]int{cw, ch}
-	if v.Cache != nil && v.CacheW == w && v.CacheH == h && v.CacheCell == cell && v.CacheGen == core.ThemeGen {
+	if v.Cache != nil && v.CacheW == w && v.CacheH == h && v.CacheCell == cell && v.CacheGen == core.ThemeGen() {
 		return v.Cache
 	}
 	out := make([]string, 0, h)
@@ -51,7 +51,7 @@ func ImageBody(v *core.ImageView, w, h int) []string {
 	for len(out) < h {
 		out = append(out, blank)
 	}
-	v.CacheW, v.CacheH, v.CacheCell, v.CacheGen, v.Cache = w, h, cell, core.ThemeGen, out
+	v.CacheW, v.CacheH, v.CacheCell, v.CacheGen, v.Cache = w, h, cell, core.ThemeGen(), out
 	return out
 }
 

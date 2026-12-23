@@ -3,10 +3,12 @@ package explorer
 import (
 	"path/filepath"
 	"strings"
+
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/theme"
 )
 
 // Icon is a Nerd Font glyph and its color. kind names the icon so a theme
-// can override it (IconOverride).
+// can override it (theme.IconOverride).
 type Icon struct {
 	kind  string
 	Glyph string
@@ -67,15 +69,9 @@ var iconByExt = map[string]Icon{
 	"zip": icoArchive, "tar": icoArchive, "gz": icoArchive,
 }
 
-// IconOverride replaces parts of an icon in a theme. Empty fields keep the
-// default.
-type IconOverride struct {
-	Glyph, Color string
-}
-
 // IconFor picks the icon for a tree node, with the override a theme has for
 // its kind applied.
-func IconFor(n *Node, overrides map[string]IconOverride) Icon {
+func IconFor(n *Node, overrides map[string]theme.IconOverride) Icon {
 	ic := baseIconFor(n)
 	o, ok := overrides[ic.kind]
 	if !ok {

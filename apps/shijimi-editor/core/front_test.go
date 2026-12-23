@@ -3,6 +3,7 @@ package core
 import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/config"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/theme"
 
 	"testing"
 
@@ -58,7 +59,7 @@ func (f *testFront) ImageClosed(uint32)        {}
 func (f *testFront) StartResize()              { f.resize = true; f.push() }
 func (f *testFront) ResizeKey(string)          {}
 func (f *testFront) ResetPanes()               {}
-func (f *testFront) SetPalette(t *Theme)       { ActivateTheme(t) }
+func (f *testFront) SetPalette(t *Theme)       { theme.Activate(t) }
 func (f *testFront) Text(m msg.Msg) string     { return m.String() }
 func (f *testFront) ConfigRead(*config.Config) {}
 func (f *testFront) SelectionCopied()          { f.selCopied++ }

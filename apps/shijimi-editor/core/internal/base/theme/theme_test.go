@@ -1,4 +1,4 @@
-package core
+package theme
 
 import (
 	"regexp"
@@ -7,7 +7,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
 )
 
-func TestLookupTheme(t *testing.T) {
+func TestLookup(t *testing.T) {
 	cases := map[string]string{
 		"dark-plus":                  "dark-plus",
 		"Dark_Plus":                  "dark-plus",
@@ -18,12 +18,12 @@ func TestLookupTheme(t *testing.T) {
 		"light-plus":                 "light-plus",
 	}
 	for in, want := range cases {
-		th, ok := lookupTheme(in)
+		th, ok := Lookup(in)
 		if !ok || th.Name != want {
-			t.Errorf("lookupTheme(%q) = %v, %v; want %s", in, th, ok, want)
+			t.Errorf("Lookup(%q) = %v, %v; want %s", in, th, ok, want)
 		}
 	}
-	if _, ok := lookupTheme("nope"); ok {
+	if _, ok := Lookup("nope"); ok {
 		t.Error("unknown theme should not resolve")
 	}
 }
@@ -31,7 +31,7 @@ func TestLookupTheme(t *testing.T) {
 var hexColor = regexp.MustCompile(`^#[0-9a-f]{6}$`)
 
 func TestPaletteResolvesNames(t *testing.T) {
-	for _, th := range Themes {
+	for _, th := range All {
 		p := th.Palette()
 		for _, s := range p.Styles() {
 			if !hexColor.MatchString(p[s]) {
@@ -50,7 +50,7 @@ func TestPaletteResolvesNames(t *testing.T) {
 			t.Errorf("dark-plus %s = %q, want %q", s, d[s], want)
 		}
 	}
-	// fallbacks match applyTheme: Control -> Keyword, IndentGuide -> LineNo
+	// fallbacks: Control -> Keyword, IndentGuide -> LineNo
 	g := GithubDark.Palette()
 	if g[style.StyleSyntaxControl] != GithubDark.Syntax.Keyword {
 		t.Errorf("control fallback = %q", g[style.StyleSyntaxControl])

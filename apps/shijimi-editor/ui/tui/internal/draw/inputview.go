@@ -23,10 +23,10 @@ type InputStyle struct {
 func InputStyleOn(bg string) InputStyle {
 	return InputStyle{
 		Text:        theme.BgFg(bg, theme.CEditorFg),
-		Placeholder: theme.BgFg(bg, core.CurTheme.Dim),
+		Placeholder: theme.BgFg(bg, core.CurTheme().Dim),
 		// The caret cell is reversed, so the cursor colour as the foreground
 		// ends up as the cell background.
-		Cursor: lipgloss.NewStyle().Foreground(lipgloss.Color(core.CurTheme.Cursor)).Reverse(true),
+		Cursor: lipgloss.NewStyle().Foreground(lipgloss.Color(core.CurTheme().Cursor)).Reverse(true),
 	}
 }
 

@@ -15,6 +15,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/theme"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost"
 )
@@ -1021,7 +1022,7 @@ func lexLine(text string, lex chroma.Lexer) []string {
 	if lex == nil {
 		return nil
 	}
-	if c := LexColors(lex, ChromaStyle, []string{text}); c != nil {
+	if c := LexColors(lex, theme.Chroma(), []string{text}); c != nil {
 		return c[0]
 	}
 	return nil

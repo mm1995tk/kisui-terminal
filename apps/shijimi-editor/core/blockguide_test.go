@@ -8,6 +8,7 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/hang"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/theme"
 )
 
 // brightRows are the rows of src whose guide at column col is bright with the
@@ -80,7 +81,7 @@ func TestCursorBlockGuide(t *testing.T) {
 // Brackets in strings and comments are not those of a block.
 func TestCursorBlockSkipsQuoted(t *testing.T) {
 	tb := paneTab("f {\n    '}'\n    a\n}")
-	str := CurTheme.Syntax.String
+	str := theme.Current().Syntax.String
 	colors := [][]string{nil, {"", "", "", "", str, str, str}, nil, nil}
 	got := cursorBlock(tb.Buf, colors, buffer.Pos{Row: 2, Col: 4})
 	if got == nil || *got != (guideBlock{open: 0, close: 3, col: 0}) {

@@ -10,6 +10,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/config"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/theme"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/widget"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost"
 )
@@ -366,7 +367,7 @@ func (a *Core) ExecCommand(line string) []Effect {
 		a.Explorer.Icons = a.Cfg.Editor.FileIcons
 		// No theme (or an unknown one) falls back to the default theme, as at startup.
 		if name := a.Cfg.Editor.Theme; name == "" || !a.setTheme(name) {
-			a.setTheme(DefaultTheme.Name)
+			a.setTheme(theme.Default().Name)
 			if name != "" {
 				a.Status.Fail(msg.Err("ex.unknowntheme.default", name))
 				return nil
@@ -380,10 +381,10 @@ func (a *Core) ExecCommand(line string) []Effect {
 			return a.themePicker()
 		}
 		if !a.setTheme(arg) {
-			a.Status.Fail(msg.Err("ex.unknowntheme", arg, strings.Join(themeNames(), ", ")))
+			a.Status.Fail(msg.Err("ex.unknowntheme", arg, strings.Join(theme.Names(), ", ")))
 			return nil
 		}
-		a.Status.Info("ex.themeis", CurTheme.Name)
+		a.Status.Info("ex.themeis", theme.Current().Name)
 	case "tree", "explorer":
 		a.SetSide(true)
 		return a.SetFocus(FocusExplorer)

@@ -1,15 +1,12 @@
 package core
 
 import (
-	"strings"
-
-	"github.com/alecthomas/chroma/v2"
-
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/hang"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/lspdata"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/theme"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/markdown"
 )
@@ -365,67 +362,9 @@ func spansOf(line []rune, lc []string) []style.Span {
 
 func styleAt(lc []string, i int) style.Style {
 	if i < len(lc) {
-		return syntaxStyleOf(lc[i])
+		return theme.SyntaxStyle(lc[i])
 	}
 	return ""
-}
-
-// syntaxOrder is the order in which syntax colors are looked up by color
-// when several of them have the same one.
-var syntaxOrder = []style.Style{
-	style.StyleSyntaxText, style.StyleSyntaxKeyword, style.StyleSyntaxType, style.StyleSyntaxFunction,
-	style.StyleSyntaxName, style.StyleSyntaxConst, style.StyleSyntaxString, style.StyleSyntaxNumber,
-	style.StyleSyntaxComment, style.StyleSyntaxNamespace, style.StyleSyntaxEscape, style.StyleSyntaxPreproc,
-	style.StyleSyntaxControl,
-}
-
-// themeCache holds what is derived from the current theme, rebuilt when
-// ThemeGen changes.
-var themeCache struct {
-	gen     int
-	palette style.Palette
-	byColor map[string]style.Style // normalized syntax color -> its name
-}
-
-func themeTables() {
-	if themeCache.palette != nil && themeCache.gen == ThemeGen {
-		return
-	}
-	themeCache.gen = ThemeGen
-	themeCache.palette = CurTheme.Palette()
-	themeCache.byColor = map[string]style.Style{}
-	for _, st := range syntaxOrder {
-		c := normColor(themeCache.palette[st])
-		if _, ok := themeCache.byColor[c]; c != "" && !ok {
-			themeCache.byColor[c] = st
-		}
-	}
-}
-
-func normColor(s string) string {
-	if s == "" {
-		return ""
-	}
-	return strings.ToLower(chroma.ParseColour(s).String())
-}
-
-// syntaxStyleOf is the name of the syntax color hex ("" when it is none of the
-// theme's, as for colors lexed under the theme before the last switch).
-func syntaxStyleOf(hex string) style.Style {
-	if hex == "" {
-		return ""
-	}
-	themeTables()
-	return themeCache.byColor[normColor(hex)]
-}
-
-// StyleColor is the color the current theme gives to st ("" when it has none).
-func StyleColor(st style.Style) string {
-	if st == "" {
-		return ""
-	}
-	themeTables()
-	return themeCache.palette[st]
 }
 
 // DiagStyle is the name of the color of a diagnostic of severity sev.

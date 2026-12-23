@@ -83,7 +83,7 @@ func Changes(l core.ChangesList, w, h int, focused, lit bool) []string {
 			if row.Closed {
 				mark = "▸ "
 			}
-			out = append(out, theme.BgFg(bg, core.CurTheme.SubSel).Render(core.FitCells(indent+mark+core.VisibleText(row.Name), w)))
+			out = append(out, theme.BgFg(bg, core.CurTheme().SubSel).Render(core.FitCells(indent+mark+core.VisibleText(row.Name), w)))
 			continue
 		}
 		letter, style := statusLetter(row.Status)
@@ -105,7 +105,7 @@ func Changes(l core.ChangesList, w, h int, focused, lit bool) []string {
 		}
 		nameW := max(0, w-ansi.StringWidth(indent)-2-ansi.StringWidth(notes+marks+add+del))
 		line := theme.BgFg(bg, theme.CAddSign).Render(viewed) + theme.BgFg(bg, theme.CSideFg).Render(indent[1:]) + theme.BgFg(bg, col).Bold(true).Render(letter) +
-			theme.BgFg(bg, theme.CSideFg).Render(" "+core.FitCells(name, nameW)) + theme.BgFg(bg, core.CurTheme.Renamed).Render(notes) +
+			theme.BgFg(bg, theme.CSideFg).Render(" "+core.FitCells(name, nameW)) + theme.BgFg(bg, core.CurTheme().Renamed).Render(notes) +
 			theme.BgFg(bg, theme.CMark).Render(marks) + theme.BgFg(bg, theme.CAddSign).Render(add) + theme.BgFg(bg, theme.CDelSign).Render(del)
 		out = append(out, theme.FitStyled(line, w, theme.BgFg(bg, theme.CSideFg)))
 	}
@@ -123,7 +123,7 @@ func changeBar(d *core.DiffInfo, h int, dim bool) []string {
 				if hi > d.Top && lo < d.Top+h {
 					bg = theme.CBarView
 				}
-				out[i] = theme.BgFg(bg, core.CurTheme.Dim).Render("▐")
+				out[i] = theme.BgFg(bg, core.CurTheme().Dim).Render("▐")
 			}
 		}
 	}
@@ -187,13 +187,13 @@ func DiffHeader(title core.Title, hint string, w int, dim, icons bool) string {
 	if title.ReadOnly { // the right side is HEAD
 		tag = i18n.T("gd.readonlytag")
 	}
-	noteFg := core.CurTheme.Renamed
+	noteFg := core.CurTheme().Renamed
 	if title.NoteWarn {
-		noteFg = core.CurTheme.DiagWarn
+		noteFg = core.CurTheme().DiagWarn
 	}
-	addFg, delFg, nameFg := theme.CAddSign, theme.CDelSign, core.CurTheme.Strong
+	addFg, delFg, nameFg := theme.CAddSign, theme.CDelSign, core.CurTheme().Strong
 	if dim { // HEAD has drifted from its remote: gray, with no color of its own
-		addFg, delFg, nameFg = core.CurTheme.Dim, core.CurTheme.Dim, core.CurTheme.Dim
+		addFg, delFg, nameFg = core.CurTheme().Dim, core.CurTheme().Dim, core.CurTheme().Dim
 	}
 	hw := DiffHintWidth(hint)
 	bw := TitleCopyWidth(&title, w-hw, icons) // the icon before the name
@@ -201,10 +201,10 @@ func DiffHeader(title core.Title, hint string, w int, dim, icons bool) string {
 	nw := max(0, min(ansi.StringWidth(name), w-hw-ansi.StringWidth(stats+dels+tag)))
 	head := theme.BgFg(theme.CTabBarBg, nameFg).Bold(true).Render(ansi.Truncate(name, nw, "…")) +
 		theme.BgFg(theme.CTabBarBg, addFg).Render(stats) + theme.BgFg(theme.CTabBarBg, delFg).Render(dels) +
-		theme.BgFg(theme.CTabBarBg, core.CurTheme.Dim).Render(tag) +
+		theme.BgFg(theme.CTabBarBg, core.CurTheme().Dim).Render(tag) +
 		theme.BgFg(theme.CTabBarBg, noteFg).Render(i18n.Text(title.Note))
-	return copyButton(&title, bw, icons) + theme.FitStyled(head, max(0, w-hw), theme.BgFg(theme.CTabBarBg, core.CurTheme.Strong)) +
-		theme.BgFg(theme.CTabBarBg, core.CurTheme.Dim).Render(core.FitCells(" "+hint, hw))
+	return copyButton(&title, bw, icons) + theme.FitStyled(head, max(0, w-hw), theme.BgFg(theme.CTabBarBg, core.CurTheme().Strong)) +
+		theme.BgFg(theme.CTabBarBg, core.CurTheme().Dim).Render(core.FitCells(" "+hint, hw))
 }
 
 // Diff draws the rows of the Panes of a diff (the last one is the current
@@ -277,7 +277,7 @@ func OldLine(p core.Pane, pl core.PaneLine, w int, mark func(row int) string) st
 		if IsDeletedLine(pl) {
 			bg = theme.CSideBg
 		}
-		sc, words, wordBg = core.CurTheme.Dim, nil, bg
+		sc, words, wordBg = core.CurTheme().Dim, nil, bg
 		spans = make([]core.Span, len(pl.Spans))
 		for i, sp := range pl.Spans {
 			spans[i] = core.Span{
@@ -305,9 +305,9 @@ func OldLine(p core.Pane, pl core.PaneLine, w int, mark func(row int) string) st
 // right is the right side (core.RightWork or core.RightHead).
 func CompareBar(branch string, pr *core.PrInfo, right string, w int) string {
 	bg := theme.CTabBarBg
-	dim := theme.BgFg(bg, core.CurTheme.Dim)
+	dim := theme.BgFg(bg, core.CurTheme().Dim)
 	text := theme.BgFg(bg, theme.CEditorFg)
-	strong := theme.BgFg(bg, core.CurTheme.Strong).Bold(true)
+	strong := theme.BgFg(bg, core.CurTheme().Strong).Bold(true)
 	var sb strings.Builder
 	sb.WriteString(text.Render(" "))
 	rightSide := text.Render(i18n.T("gd.worktree"))
@@ -318,14 +318,14 @@ func CompareBar(branch string, pr *core.PrInfo, right string, w int) string {
 		rightSide = strong.Render("HEAD") + dim.Render(i18n.T("gd.readonlyside"))
 	}
 	if pr != nil {
-		sb.WriteString(theme.BgFg(core.CurTheme.Renamed, core.CurTheme.CursorFg).Bold(true).Render(fmt.Sprintf(" PR #%d ", pr.Number)))
+		sb.WriteString(theme.BgFg(core.CurTheme().Renamed, core.CurTheme().CursorFg).Bold(true).Render(fmt.Sprintf(" PR #%d ", pr.Number)))
 		sb.WriteString(strong.Render(" " + core.VisibleText(pr.Title)))
 		state, col := pr.State, theme.CAddSign
 		switch {
 		case pr.IsDraft && pr.State == "OPEN":
-			state, col = "DRAFT", core.CurTheme.Dim
+			state, col = "DRAFT", core.CurTheme().Dim
 		case pr.State == "MERGED":
-			col = core.CurTheme.Renamed
+			col = core.CurTheme().Renamed
 		case pr.State == "CLOSED":
 			col = theme.CDelSign
 		}
@@ -338,7 +338,7 @@ func CompareBar(branch string, pr *core.PrInfo, right string, w int) string {
 		sb.WriteString(strong.Render(core.VisibleText(pr.BaseRefName)))
 		sb.WriteString(text.Render(i18n.T("gd.prbase")))
 	} else {
-		sb.WriteString(theme.BgFg(theme.CAccent, core.CurTheme.AccentFg).Bold(true).Render(" DIFF "))
+		sb.WriteString(theme.BgFg(theme.CAccent, core.CurTheme().AccentFg).Bold(true).Render(" DIFF "))
 		sb.WriteString(dim.Render(i18n.T("gd.comparing")))
 		sb.WriteString(strong.Render("HEAD"))
 		sb.WriteString(text.Render(" ← "))
@@ -354,7 +354,7 @@ func CompareBar(branch string, pr *core.PrInfo, right string, w int) string {
 
 // DiffHelp draws the keys of diff mode (DiffHelp) on the line below it.
 func DiffHelp(help string, w int) string {
-	return theme.BgFg(theme.CSideBg, core.CurTheme.Dim).Render(core.FitCells(help, w))
+	return theme.BgFg(theme.CSideBg, core.CurTheme().Dim).Render(core.FitCells(help, w))
 }
 
 // ChangedLine reports whether pl is a line of a change on the current side of
@@ -464,6 +464,6 @@ func HighlightText(text string, lex chroma.Lexer, bg string, spans []core.DiffSp
 // DriftBand draws the band under the compare bar that says why a side that
 // is HEAD is gray: HEAD has drifted from its remote.
 func DriftBand(text string, w int) string {
-	st := theme.BgFg(core.CurTheme.DiagWarn, theme.CEditorBg).Bold(true)
+	st := theme.BgFg(core.CurTheme().DiagWarn, theme.CEditorBg).Bold(true)
 	return st.Render(core.FitCells(" ⚠ "+text, w))
 }

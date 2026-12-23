@@ -7,6 +7,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/lspdata"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/picture"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/theme"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/widget"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/agent"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/gitdiff"
@@ -21,13 +22,13 @@ import (
 // The semantic colors go over chroma's, follow the theme, and the lines edited
 // since keep chroma's colors only.
 func TestSemanticOverlay(t *testing.T) {
-	ActivateTheme(ThemeOrDefault("dark-plus"))
+	theme.Activate(theme.OrDefault("dark-plus"))
 	b := buffer.New()
 	b.Lines = [][]rune{[]rune("type S int"), []rune("var x int")}
 	lines := []string{"type S int", "var x int"}
 	h := NewHighlighter("a.go")
-	h.Apply(HighlightMsg{H: h, Version: b.Version, Gen: ThemeGen, Lines: lines,
-		Colors: LexColors(h.Lexer, ChromaStyle, lines)})
+	h.Apply(HighlightMsg{H: h, Version: b.Version, Gen: theme.Gen(), Lines: lines,
+		Colors: LexColors(h.Lexer, theme.Chroma(), lines)})
 	h.Sem.Apply(SemanticMsg{Ok: true, Lines: lines, Roles: lspui.SemanticRoles(lines, []lspdata.SemanticToken{
 		{
 			Line:      0,
@@ -51,14 +52,14 @@ func TestSemanticOverlay(t *testing.T) {
 	if c[0][5] != "#4ec9b0" || c[1][4] != "#9cdcfe" {
 		t.Fatalf("semantic colors missing: %q %q", c[0], c[1])
 	}
-	if c[0][0] == "" || c[0][0] != LexColors(h.Lexer, ChromaStyle, lines)[0][0] {
+	if c[0][0] == "" || c[0][0] != LexColors(h.Lexer, theme.Chroma(), lines)[0][0] {
 		t.Fatalf("chroma color lost: %q", c[0])
 	}
-	ActivateTheme(ThemeOrDefault("light-plus"))
+	theme.Activate(theme.OrDefault("light-plus"))
 	if c := h.Colors(b); c[0][5] != "#267f99" {
 		t.Fatalf("theme switch not followed: %q", c[0][5])
 	}
-	ActivateTheme(ThemeOrDefault("dark-plus"))
+	theme.Activate(theme.OrDefault("dark-plus"))
 	b.Version++
 	b.Lines[1] = []rune("var y int")
 	c = h.Colors(b)

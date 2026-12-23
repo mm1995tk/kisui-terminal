@@ -1,6 +1,10 @@
 package explorer
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/theme"
+)
 
 func TestIconFor(t *testing.T) {
 	cases := []struct {
@@ -107,11 +111,11 @@ func TestIconForWithOverrides(t *testing.T) {
 		parent:   nil,
 		children: nil,
 	}
-	got := IconFor(&n, map[string]IconOverride{"go": {Color: "#123456", Glyph: ""}, "nix": {Color: "", Glyph: "N"}})
+	got := IconFor(&n, map[string]theme.IconOverride{"go": {Color: "#123456", Glyph: ""}, "nix": {Color: "", Glyph: "N"}})
 	if got.Color != "#123456" || got.Glyph != icoGo.Glyph {
 		t.Errorf("color override: got %+v", got)
 	}
-	got = IconFor(&n, map[string]IconOverride{"go": {Glyph: "G", Color: ""}})
+	got = IconFor(&n, map[string]theme.IconOverride{"go": {Glyph: "G", Color: ""}})
 	if got.Glyph != "G" || got.Color != icoGo.Color {
 		t.Errorf("glyph override: got %+v", got)
 	}

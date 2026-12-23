@@ -99,7 +99,7 @@ func Explorer(e *core.Explorer, activePath string, w, h int, focused bool) []str
 		letter := n.git
 		textSt, tail, avail := st, "", w
 		if n.ignored {
-			textSt = st.Foreground(lipgloss.Color(core.CurTheme.Dim))
+			textSt = st.Foreground(lipgloss.Color(core.CurTheme().Dim))
 		} else if letter != "" {
 			col := gitColor(letter)
 			if letter == "•" {
@@ -114,7 +114,7 @@ func Explorer(e *core.Explorer, activePath string, w, h int, focused bool) []str
 			iconSt = st.Foreground(lipgloss.Color(n.iconColor))
 		}
 		// Segments are styled separately so each keeps the row background.
-		guideSt := st.UnsetBold().Foreground(lipgloss.Color(core.CurTheme.Dim))
+		guideSt := st.UnsetBold().Foreground(lipgloss.Color(core.CurTheme().Dim))
 		head := guideSt.Render(indent) + st.Render(chevron) + iconSt.Render(n.icon)
 		lead := indent + chevron + n.icon
 		name := ansi.Truncate(n.Name, max(0, avail-ansi.StringWidth(lead)), "…")
@@ -128,11 +128,11 @@ func Explorer(e *core.Explorer, activePath string, w, h int, focused bool) []str
 func gitColor(letter string) string {
 	switch letter {
 	case "U", "A":
-		return core.CurTheme.GitAdded
+		return core.CurTheme().GitAdded
 	case "D":
-		return core.CurTheme.GitDeleted
+		return core.CurTheme().GitDeleted
 	case "R":
-		return core.CurTheme.GitAdded
+		return core.CurTheme().GitAdded
 	}
 	return theme.CDirty
 }

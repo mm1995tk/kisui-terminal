@@ -107,7 +107,7 @@ func togglesLine(s *core.SearchPanel) string {
 func fieldBox(s *core.SearchPanel, i, w int) [3]string {
 	bd := theme.BgFg(theme.CPaletteBg, theme.CBorder)
 	if i == s.Field {
-		bd = theme.BgFg(theme.CPaletteBg, core.CurTheme.Strong).Bold(true)
+		bd = theme.BgFg(theme.CPaletteBg, core.CurTheme().Strong).Bold(true)
 	}
 	title := " " + i18n.Text(core.SearchLabels()[i]) + " "
 	// The width of the input is set in fit.
@@ -148,7 +148,7 @@ func firstColumn(spans [][2]int, from, w int) int {
 func matchedRow(rel func(string) string, h *core.SearchHit, w int, selected bool) string {
 	bg, fg, dim := theme.CPaletteBg, theme.CEditorFg, theme.CLineNo
 	if selected {
-		bg, fg, dim = theme.CListSel, core.CurTheme.Strong, core.CurTheme.SubSel
+		bg, fg, dim = theme.CListSel, core.CurTheme().Strong, core.CurTheme().SubSel
 	}
 	marker := "  "
 	switch {
@@ -179,7 +179,7 @@ func viewRows(s *core.SearchPanel, rel func(string) string, w, h int) []string {
 	var out []string
 	if hit := s.Cur(); hit != nil && h > 0 {
 		v := s.View // loaded in fit
-		out = append(out, theme.BgFg(theme.CPaletteBg, core.CurTheme.Heading).Bold(true).Render(core.FitCells(fmt.Sprintf(" %s:%d", core.VisibleText(rel(hit.Path)), hit.Row+1), w)), blank)
+		out = append(out, theme.BgFg(theme.CPaletteBg, core.CurTheme().Heading).Bold(true).Render(core.FitCells(fmt.Sprintf(" %s:%d", core.VisibleText(rel(hit.Path)), hit.Row+1), w)), blank)
 
 		nd := max(3, len(strconv.Itoa(len(v.Lines))))
 		cw := max(1, w-nd-3)
@@ -222,7 +222,7 @@ func searchPlaceholder(s *core.SearchPanel, i int) string {
 	rs := []rune(i18n.Text(core.SearchPlaceholders()[i]))
 	first := theme.StPaletteDim.Render(string(rs[0]))
 	if s.In[i].Focused() {
-		first = theme.BgFg(core.CurTheme.Cursor, core.CurTheme.CursorFg).Render(string(rs[0]))
+		first = theme.BgFg(core.CurTheme().Cursor, core.CurTheme().CursorFg).Render(string(rs[0]))
 	}
 	return first + theme.StPaletteDim.Render(string(rs[1:]))
 }

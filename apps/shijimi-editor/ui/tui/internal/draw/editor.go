@@ -251,7 +251,7 @@ func (ld LineDrawer) Draw(pl core.PaneLine) string {
 			fg = lc[col]
 		}
 		if pl.Dim {
-			fg = core.CurTheme.Dim
+			fg = core.CurTheme().Dim
 		}
 		bg, under := cellBg(col), ""
 		if hd != nil && col < len(line) { // a row no diagnostic starts on is not underlined (only Cont ones touch it)

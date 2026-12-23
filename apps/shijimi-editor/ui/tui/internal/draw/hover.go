@@ -74,7 +74,7 @@ func hoverIcon(copied, icons bool) string {
 // for the others, the severity of a diagnostic, and the copy icon at the right
 // end.
 func drawHoverHead(h *core.HoverHead, w int, icons bool) string {
-	dim := core.CurTheme.Dim
+	dim := core.CurTheme().Dim
 	mark, markFg, titleFg := "○ ", dim, dim
 	if h.Focus {
 		mark, markFg, titleFg = "● ", theme.CHoverBorder, theme.CHoverFg
@@ -103,7 +103,7 @@ func drawHoverHead(h *core.HoverHead, w int, icons bool) string {
 // wide: each "name: key" with the name dim, and where the view is among the
 // lines at the right end when it scrolls.
 func drawHoverKeys(hint string, ind string, w int) string {
-	dim := core.CurTheme.Dim
+	dim := core.CurTheme().Dim
 	if iw := ansi.StringWidth(ind); iw > 0 && iw+1 < w {
 		hint = ansi.Truncate(hint, w-iw-1, "")
 	} else {
