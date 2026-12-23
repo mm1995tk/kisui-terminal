@@ -228,19 +228,19 @@ func TestToggleGitDiffAndKeys(t *testing.T) {
 
 func TestGitDiffCommand(t *testing.T) {
 	a, _ := gitDiffApp(t)
-	a.gitDiffCommand("unified")
+	a.ExecCommand("gitdiff unified")
 	if a.Gd.Split {
 		t.Error("unified")
 	}
-	a.gitDiffCommand("split")
+	a.ExecCommand("gitdiff split")
 	if !a.Gd.Split {
 		t.Error("split")
 	}
-	a.gitDiffCommand("off")
+	a.ExecCommand("gitdiff off")
 	if a.Gd.On {
 		t.Error("off")
 	}
-	a.gitDiffCommand("bogus")
+	a.ExecCommand("gitdiff bogus")
 	if !a.Status.Err {
 		t.Error("bogus accepted")
 	}
@@ -291,8 +291,8 @@ func TestFullPreviewDoesNotBlockEditingInGitDiff(t *testing.T) {
 
 	tb := a.CurText()
 	tb.Md.Mode = PreviewFull
-	if a.Gd.FileOf(tb) == nil || a.FullPreview(tb) {
-		t.Fatalf("diffFile %v fullPreview %v", a.Gd.FileOf(tb), a.FullPreview(tb))
+	if a.DiffFileOf(tb) == nil || a.FullPreview(tb) {
+		t.Fatalf("diffFile %v fullPreview %v", a.DiffFileOf(tb), a.FullPreview(tb))
 	}
 	ver := tb.Buf.Version
 	for _, k := range []string{"i", "Z"} {
@@ -346,7 +346,7 @@ func TestChangeTreeJoinsSingleChildFolders(t *testing.T) {
 }
 
 func TestChangesWheelKeepsSelectionOnScreen(t *testing.T) {
-	gitDiff2 := gitDiff{
+	gitDiff2 := gitdiff.State{
 		On:       false,
 		Base:     "",
 		Right:    "",
@@ -406,20 +406,20 @@ func TestChangesWheelKeepsSelectionOnScreen(t *testing.T) {
 func TestBranchPRsPicksThePR(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	// none: the list of every pull request is asked for
-	if cmd := a.handleBranchPRs(branchPRsMsg{
-		seq:   a.Gd.PrSeq,
-		prs:   nil,
-		err:   nil,
-		right: "",
-		quiet: false,
+	if cmd := a.HandleEvent(branchPRsMsg{
+		Seq:   a.Gd.PrSeq,
+		PRs:   nil,
+		Err:   nil,
+		Right: "",
+		Quiet: false,
 	}); cmd == nil || a.Gd.Base != BaseHead || a.Pal.Open {
 		t.Errorf("no PR for the branch: cmd=%v base=%s", cmd, a.Gd.Base)
 	}
 	// one: it is looked up at once, without a list
 	seq := a.Gd.PrSeq
-	if cmd := a.handleBranchPRs(branchPRsMsg{
-		seq: seq,
-		prs: []prdata.Summary{{
+	if cmd := a.HandleEvent(branchPRsMsg{
+		Seq: seq,
+		PRs: []prdata.Summary{{
 			Number:      4,
 			ID:          "",
 			Title:       "",
@@ -429,16 +429,16 @@ func TestBranchPRsPicksThePR(t *testing.T) {
 				Login string "json:\"login\""
 			}{Login: ""},
 		}},
-		err:   nil,
-		right: "",
-		quiet: false,
+		Err:   nil,
+		Right: "",
+		Quiet: false,
 	}); cmd == nil || a.Pal.Open || a.Gd.PrSeq == seq {
 		t.Errorf("one PR: cmd=%v pal=%v", cmd, a.Pal.Open)
 	}
 	// several: a list of just those
-	a.handleBranchPRs(branchPRsMsg{
-		seq: a.Gd.PrSeq,
-		prs: []prdata.Summary{{
+	a.HandleEvent(branchPRsMsg{
+		Seq: a.Gd.PrSeq,
+		PRs: []prdata.Summary{{
 			Number:      4,
 			ID:          "",
 			Title:       "",
@@ -457,18 +457,18 @@ func TestBranchPRsPicksThePR(t *testing.T) {
 				Login string "json:\"login\""
 			}{Login: ""},
 		}},
-		err:   nil,
-		right: "",
-		quiet: false,
+		Err:   nil,
+		Right: "",
+		Quiet: false,
 	})
 	if !a.Pal.Open || len(a.Pal.pickAll) != 2 {
 		t.Errorf("two PRs: open=%v items=%d", a.Pal.Open, len(a.Pal.pickAll))
 	}
 	a.Pal.Close()
 	// an answer for an older lookup is dropped
-	if cmd := a.handleBranchPRs(branchPRsMsg{
-		seq: a.Gd.PrSeq - 1,
-		prs: []prdata.Summary{{
+	if cmd := a.HandleEvent(branchPRsMsg{
+		Seq: a.Gd.PrSeq - 1,
+		PRs: []prdata.Summary{{
 			Number:      4,
 			ID:          "",
 			Title:       "",
@@ -478,9 +478,9 @@ func TestBranchPRsPicksThePR(t *testing.T) {
 				Login string "json:\"login\""
 			}{Login: ""},
 		}},
-		err:   nil,
-		right: "",
-		quiet: false,
+		Err:   nil,
+		Right: "",
+		Quiet: false,
 	}); cmd != nil {
 		t.Error("stale answer used")
 	}
@@ -488,14 +488,12 @@ func TestBranchPRsPicksThePR(t *testing.T) {
 
 func TestPRLookupFails(t *testing.T) {
 	a, _ := gitDiffApp(t)
-	if cmd := a.HandlePRFound(PrFoundMsg{
+	if cmd := a.HandlePRFound(PrFoundMsg(gitdiff.FindPR{
 		Seq:     a.Gd.PrSeq,
 		Num:     5,
-		err:     errString("not found"),
 		Refresh: false,
 		Right:   "",
-		Pr:      nil,
-	}); cmd != nil || !a.Status.Err {
+	}.Found(nil, errString("not found")))); cmd != nil || !a.Status.Err {
 		t.Errorf(":pr 5 failing: cmd=%v msgErr=%v", cmd, a.Status.Err)
 	}
 }
@@ -720,7 +718,7 @@ func TestInlineBudgetBoundsOneBuild(t *testing.T) {
 
 func TestStalePRLookupIsDropped(t *testing.T) {
 	a, _ := gitDiffApp(t)
-	cmd := a.findPR(0, RightWork)
+	cmd := a.ExecCommand("pr 0")
 	if cmd == nil {
 		t.Fatal("no lookup")
 	}
@@ -747,7 +745,6 @@ func TestStalePRLookupIsDropped(t *testing.T) {
 		Num:     0,
 		Refresh: false,
 		Right:   "",
-		err:     nil,
 	})
 	if a.Gd.On || a.Gd.Base == BasePR {
 		t.Errorf("a lookup answered after closing reopened the mode: on=%v base=%s", a.Gd.On, a.Gd.Base)
@@ -772,7 +769,7 @@ func TestGitDiffCommandComparesWithHead(t *testing.T) {
 		Host: "",
 	}
 	a.ShowDiff(BasePR, &info)
-	a.gitDiffCommand("")
+	a.ExecCommand("gitdiff ")
 	if !a.Gd.On || a.Gd.Base != BaseHead {
 		t.Errorf(":gitdiff with the PR base shown: on=%v base=%s", a.Gd.On, a.Gd.Base)
 	}
@@ -792,15 +789,15 @@ func TestGitDiffCommandComparesWithHead(t *testing.T) {
 		Host: "",
 	}
 	a.ShowDiff(BasePR, &info2)
-	a.gitDiffCommand("on")
+	a.ExecCommand("gitdiff on")
 	if a.Gd.Base != BaseHead {
 		t.Errorf(":gitdiff on kept base %s", a.Gd.Base)
 	}
-	a.gitDiffCommand("")
+	a.ExecCommand("gitdiff ")
 	if !a.Gd.On || a.Gd.Base != BaseHead {
 		t.Error(":gitdiff with HEAD shown closed it instead of reloading")
 	}
-	a.gitDiffCommand("off")
+	a.ExecCommand("gitdiff off")
 	if a.Gd.On {
 		t.Error(":gitdiff off did not close")
 	}
@@ -884,20 +881,18 @@ func TestReloadWithoutGhStillUpdatesList(t *testing.T) {
 	a.SetFocus(FocusChanges)
 	a.handleChangesKey(textKey("r"))
 	gen := a.Gd.Gen
-	if cmd := a.HandlePRFound(PrFoundMsg{
+	if cmd := a.HandlePRFound(PrFoundMsg(gitdiff.FindPR{
 		Seq:     a.Gd.PrSeq,
 		Num:     3,
 		Refresh: true,
-		err:     errString("gh: offline"),
 		Right:   "",
-		Pr:      nil,
-	}); cmd == nil || a.Gd.Gen == gen || !a.Status.Err {
+	}.Found(nil, errString("gh: offline")))); cmd == nil || a.Gd.Gen == gen || !a.Status.Err {
 		t.Errorf("r without gh: cmd=%v gen %d→%d msgErr=%v", cmd, gen, a.Gd.Gen, a.Status.Err)
 	}
 }
 
 func TestChangesFolderCollapse(t *testing.T) {
-	gitDiff2 := gitDiff{
+	gitDiff2 := gitdiff.State{
 		On:       false,
 		Base:     "",
 		Right:    "",

@@ -31,7 +31,7 @@ func (a *App) renderStatus() string {
 // scroll bar in its last column (the diff view has its change bar there too).
 // Zero while the Markdown preview fills the area.
 func (a *App) editW(t *core.Tab, l layout) int {
-	if a.core.Gd.FileOf(t) != nil {
+	if a.core.DiffFileOf(t) != nil {
 		return a.dvGeom(l).RightW
 	}
 	return max(0, a.editAreaW(t, l)-1)
@@ -43,7 +43,7 @@ func (a *App) editAreaW(t *core.Tab, l layout) int {
 	if !t.IsText() {
 		return l.rightW
 	}
-	if a.core.Gd.FileOf(t) != nil {
+	if a.core.DiffFileOf(t) != nil {
 		return a.dvGeom(l).RightW
 	}
 	switch t.Md.Mode {
@@ -61,7 +61,7 @@ func (a *App) editAreaW(t *core.Tab, l layout) int {
 // all of the area for a full preview, what the editor leaves beside it
 // otherwise, and 0 when none is shown (off, or the diff view in its place).
 func (a *App) previewAreaW(t *core.Tab, l layout) int {
-	if t.Md.Mode == core.PreviewOff || a.core.Gd.FileOf(t) != nil {
+	if t.Md.Mode == core.PreviewOff || a.core.DiffFileOf(t) != nil {
 		return 0
 	}
 	if t.Md.Mode == core.PreviewFull {

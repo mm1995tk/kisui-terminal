@@ -9,6 +9,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/ctl"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/syntax"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/review"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/search"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/ide"
@@ -277,7 +278,7 @@ func (a *Core) HandleEvent(ev Event) []Effect {
 	case PrFoundMsg:
 		return a.HandlePRFound(ev)
 	case branchPRsMsg:
-		return a.handleBranchPRs(ev)
+		return a.diffDid(a.Gd.TakeBranchPRs(gitdiff.BranchPRs(ev)))
 	case PrCheckedOutMsg:
 		return a.HandlePRCheckedOut(ev)
 	case prPulledMsg:
@@ -289,7 +290,7 @@ func (a *Core) HandleEvent(ev Event) []Effect {
 	case reviewSentMsg:
 		return a.reviewed(a.Review.TakeSent(review.Sent(ev), a.Gd.ShownPR()))
 	case prListMsg:
-		return a.showPRList(ev)
+		return a.diffDid(a.Gd.TakePRs(gitdiff.PRList(ev)))
 	case LspEventMsg:
 		// Ask for the next one first, so none waits while this is handled.
 		return append([]Effect{WaitLSP{From: a.LspEvents()}}, a.handleLSPEvent(lsp.Event(ev))...)

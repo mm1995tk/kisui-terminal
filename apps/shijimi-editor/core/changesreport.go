@@ -50,7 +50,7 @@ func (a *Core) ChangesReport() (d *ctl.PrimaryDiff, loading bool) {
 			d.Right = ctl.RightHead
 		}
 	}
-	if t := a.CurText(); t != nil && a.Gd.FileOf(t) != nil {
+	if t := a.CurText(); t != nil && a.DiffFileOf(t) != nil {
 		d.Selected = t.Buf.Path
 	}
 	return d, false

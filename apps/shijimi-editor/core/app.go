@@ -16,7 +16,6 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/paths"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/picture"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/prdata"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/syntax"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/theme"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/widget"
@@ -77,7 +76,7 @@ type Core struct {
 	jumps          jumplist.List // positions to return to (Ctrl+O / Ctrl+I; jumplist.go)
 	Active         int
 	Branch         string
-	Gd             gitDiff
+	Gd             gitdiff.State
 	onLeft         bool        // while a key acts on the left side of diff mode, Cur is its tab (diffleft.go)
 	Confirm        *YesNo      // a y/n question on the status line
 	Trust          folderTrust // whether the folder is trusted, and the questions about it (trust.go)
@@ -202,36 +201,7 @@ func build(sh *Shared, p Port, root string, single bool) (*Core, error) {
 		Pal:      newPalette(),
 		Search:   search.NewPanel(cfg.Search),
 		Focus:    focus,
-		Gd: gitDiff{State: gitdiff.State{
-			Split:    true,
-			On:       false,
-			Base:     "",
-			Right:    "",
-			Head:     "",
-			Rev:      "",
-			Pr:       nil,
-			Left:     false,
-			Files:    nil,
-			Rows:     nil,
-			ByAbs:    nil,
-			Sel:      0,
-			SelDir:   "",
-			Closed:   nil,
-			Scroll:   0,
-			Loading:  false,
-			Err:      msg.Msg{Key: "", Args: nil},
-			Gen:      0,
-			Ticks:    0,
-			PrSeq:    0,
-			Stale:    nil,
-			StaleAll: false,
-			Drift: HeadDrift{Ref: "", PR: false, Sync: prdata.Sync{
-				Known:      false,
-				Ahead:      0,
-				Behind:     0,
-				NotFetched: false,
-			}},
-		}},
+		Gd:       gitdiff.NewState(),
 		single:   single,
 		port:     portOrNop(p),
 		Find:     FindBar{Open: false, Input: findInput, origin: buffer.Pos{Row: 0, Col: 0}},
@@ -363,7 +333,7 @@ func (a *Core) Close() {
 // tab, or its HEAD view while diff mode shows HEAD on the right (curTab is
 // the tab itself).
 func (a *Core) Cur() *Tab {
-	t := a.Gd.shownTab(a.curTab())
+	t := a.shownTab(a.curTab())
 	if a.onLeft && t.IsText() && t.Dv != nil && t.Dv.Left != nil {
 		return t.Dv.Left // a key acts on the left side of diff mode (diffleft.go)
 	}

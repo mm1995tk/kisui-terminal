@@ -92,7 +92,7 @@ func TestSemanticTabsSkipsImageTab(t *testing.T) {
 		jumps:          jumplist.List{},
 		Active:         0,
 		Branch:         "",
-		Gd: gitDiff{State: gitdiff.State{
+		Gd: gitdiff.State{
 			On:       false,
 			Base:     "",
 			Right:    "",
@@ -121,7 +121,7 @@ func TestSemanticTabsSkipsImageTab(t *testing.T) {
 				Behind:     0,
 				NotFetched: false,
 			}},
-		}},
+		},
 		onLeft:  false,
 		Confirm: nil,
 		Trust:   folderTrust{State: trust.State{Restricted: false, Ask: nil}, pr: waitingPR{open: nil, seq: 0}},

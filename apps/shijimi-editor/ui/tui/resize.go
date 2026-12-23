@@ -111,7 +111,7 @@ func (a *App) StartResize() {
 func (a *App) editorBorder(t *core.Tab) core.ResizeTarget {
 	switch {
 	case t == nil:
-	case a.core.Gd.FileOf(t) != nil:
+	case a.core.DiffFileOf(t) != nil:
 		if a.core.SplitShown() {
 			return core.ResizeDiff
 		}

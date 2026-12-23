@@ -15,10 +15,7 @@ import (
 // bodyH is the height of the body.
 func (a *Core) WheelSide(row, bodyH, wheel int) {
 	if a.ChangesListShown() && row >= a.ExplorerH() {
-		g := &a.Gd
-		body := bodyH - a.ExplorerH() - 1
-		g.Scroll = Clamp(g.Scroll+wheel, 0, max(0, len(g.Vis())-body))
-		g.KeepSelVisible(body)
+		a.Gd.Wheel(wheel, bodyH-a.ExplorerH()-1)
 	} else {
 		a.Explorer.Wheel(wheel, a.ExplorerH()-1)
 	}
@@ -56,15 +53,10 @@ func (a *Core) WheelPreview(wheel int) {
 // press of a double click).
 func (a *Core) ClickSide(sy int, double bool) []Effect {
 	if a.ChangesListShown() && sy >= a.ExplorerH() {
-		g := &a.Gd
-		if vis, i := g.Vis(), sy-1-a.ExplorerH()+g.Scroll; sy > a.ExplorerH() && i < len(vis) {
-			r := vis[i]
-			g.SelectRow(r)
-			if g.Rows[r].File < 0 {
-				g.SetFolder(r, g.Closed[g.Rows[r].Path])
-				return a.SetFocus(FocusChanges)
+		if sy > a.ExplorerH() {
+			if outs := a.Gd.Click(sy - 1 - a.ExplorerH()); outs != nil {
+				return a.diffDid(outs)
 			}
-			return a.OpenChange(g.Files[g.Sel])
 		}
 		return a.SetFocus(FocusChanges)
 	}

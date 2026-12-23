@@ -38,6 +38,35 @@ type State struct {
 	Drift    HeadDrift // HEAD against its remote; read only while a side is HEAD
 }
 
+// NewState is diff mode closed, side by side once it opens.
+func NewState() State {
+	return State{
+		On:       false,
+		Base:     "",
+		Right:    "",
+		Head:     "",
+		Rev:      "",
+		Pr:       nil,
+		Split:    true,
+		Left:     false,
+		Files:    nil,
+		Rows:     nil,
+		ByAbs:    nil,
+		Sel:      0,
+		SelDir:   "",
+		Closed:   nil,
+		Scroll:   0,
+		Loading:  false,
+		Err:      msg.Msg{Key: "", Args: nil},
+		Gen:      0,
+		Ticks:    0,
+		PrSeq:    0,
+		Stale:    nil,
+		StaleAll: false,
+		Drift:    noDrift(),
+	}
+}
+
 // DriftSides tells which sides of diff mode are HEAD while HEAD has drifted
 // from its remote (left: the pair's left side, right: its right side) and
 // the reason. Neither is set when neither side is HEAD ("PR's base <-
@@ -56,8 +85,8 @@ func (g *State) DriftSides() (left, right bool, note msg.Msg) {
 // Apply shows the changed files of m, unless the diff mode moved on since it
 // was asked for; top is the top of the repository. When the list of a pull
 // request could not be read, the mode falls back to HEAD <- working tree so
-// that it stays usable, and the error is returned to be told.
-func (g *State) Apply(m Loaded, top string) error {
+// that it stays usable, and the error is told.
+func (g *State) Apply(m Loaded, top string) []Outcome {
 	if m.Gen != g.Gen {
 		return nil
 	}
@@ -68,7 +97,7 @@ func (g *State) Apply(m Loaded, top string) error {
 			// fall back to HEAD <- working tree so the mode stays usable
 			g.Base, g.Right, g.Pr = BaseHead, RightWork, nil
 			g.Err = msg.Msg{Key: "", Args: nil}
-			return m.Err
+			return refused(msg.Of(m.Err))
 		}
 		return nil
 	}

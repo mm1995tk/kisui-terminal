@@ -242,7 +242,7 @@ func (a *App) HandleMouse(msg mouse.Event) []core.Effect {
 	case msg.Region == mouse.RegionNone:
 		return nil // the diff mode header and help lines
 	case msg.Region == mouse.RegionEditor && msg.Row == 0 && a.diffHeaderShown():
-		if f := a.core.Gd.FileOf(a.core.Cur()); !core.DiffSingle(f) { // the header of a diff, in the place of the title row
+		if f := a.core.DiffFileOf(a.core.Cur()); !core.DiffSingle(f) { // the header of a diff, in the place of the title row
 			a.core.ToggleSplit()
 		}
 		return nil
@@ -256,7 +256,7 @@ func (a *App) HandleMouse(msg mouse.Event) []core.Effect {
 			return nil
 		}
 		if t.Kind() == core.TabText {
-			if a.core.Gd.FileOf(t) != nil {
+			if a.core.DiffFileOf(t) != nil {
 				g := a.dvGeom(l)
 				if msg.Col >= g.BarX-l.rightX {
 					if dv := a.core.DiffFor(t); dv != nil {
@@ -479,7 +479,7 @@ func (a *App) copyButtonHit(l layout, msg mouse.Event) bool {
 // diffHeaderShown reports whether the current pane shows the header of a diff
 // in the place of its title row.
 func (a *App) diffHeaderShown() bool {
-	return a.core.Gd.FileOf(a.core.Cur()) != nil
+	return a.core.DiffFileOf(a.core.Cur()) != nil
 }
 
 // hoverSelect is the left button on the hover popup's text: a press starts a
@@ -570,7 +570,7 @@ func (a *App) previewDrag(l layout, msg mouse.Event) (effs []core.Effect, taken 
 		return nil, false
 	}
 	t := a.core.CurText()
-	if t == nil || t.Md.Mode == core.PreviewOff || a.core.Gd.FileOf(t) != nil {
+	if t == nil || t.Md.Mode == core.PreviewOff || a.core.DiffFileOf(t) != nil {
 		a.core.Previews.DropSel()
 		return nil, true
 	}

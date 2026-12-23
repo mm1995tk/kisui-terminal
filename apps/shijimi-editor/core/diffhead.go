@@ -30,8 +30,8 @@ func (a *Core) curTab() *Tab {
 
 // shownTab is what is shown for t: its HEAD view while diff mode shows HEAD on
 // the right and t's file is one of the changes, t itself otherwise.
-func (g *gitDiff) shownTab(t *Tab) *Tab {
-	if t.IsText() && t.head.tab != nil && g.HeadShown() && t.head.rev == g.Head {
+func (a *Core) shownTab(t *Tab) *Tab {
+	if t.IsText() && t.head.tab != nil && a.Gd.HeadShown() && t.head.rev == a.Gd.Head {
 		return t.head.tab
 	}
 	return t

@@ -159,7 +159,7 @@ func (a *Core) lineCount(path string) (int, error) {
 // will show that), or the disk's.
 func (a *Core) shownLines(path string) ([][]rune, error) {
 	if t := a.openTab(path); t != nil {
-		return a.Gd.shownTab(t).Buf.Lines, nil
+		return a.shownTab(t).Buf.Lines, nil
 	}
 	if f := a.Gd.ByAbs[path]; a.Gd.HeadShown() && hasHeadView(f) {
 		return buffer.NewReadOnly(path, a.headText(f)).Lines, nil

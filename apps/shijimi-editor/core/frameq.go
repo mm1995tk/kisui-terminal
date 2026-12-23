@@ -14,7 +14,7 @@ func (a *Core) FocusIn(f Focus) bool { return a.Focus == f && !a.overlayOpen() }
 
 // OtherTab is the file of the pane that is not focused while the editor is
 // split (nil = empty or not split).
-func (a *Core) OtherTab() *Tab { return a.Gd.shownTab(a.Panes.Other) }
+func (a *Core) OtherTab() *Tab { return a.shownTab(a.Panes.Other) }
 
 // FocusedFirst reports whether the focused pane is the first (left) one.
 func (ps *PaneSplit) FocusedFirst() bool { return ps.Pane == 0 }

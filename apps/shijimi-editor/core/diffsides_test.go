@@ -91,9 +91,9 @@ func TestCycleSides(t *testing.T) {
 	if cmd := a.CycleSides(); cmd == nil || a.Gd.Sides() != (Sides{Left: BaseHead, Right: RightWork}) {
 		t.Fatalf("Space g x from HEAD: cmd=%v sides=%v", cmd, a.Gd.Sides())
 	}
-	a.handleBranchPRs(branchPRsMsg{
-		seq: a.Gd.PrSeq,
-		prs: []prdata.Summary{{
+	a.HandleEvent(branchPRsMsg{
+		Seq: a.Gd.PrSeq,
+		PRs: []prdata.Summary{{
 			Number:      7,
 			ID:          "",
 			Title:       "",
@@ -103,9 +103,9 @@ func TestCycleSides(t *testing.T) {
 				Login string "json:\"login\""
 			}{Login: ""},
 		}},
-		quiet: true,
-		err:   nil,
-		right: "",
+		Quiet: true,
+		Err:   nil,
+		Right: "",
 	})
 	info := prdata.Info{
 		ID:          "PR_1",
@@ -129,7 +129,6 @@ func TestCycleSides(t *testing.T) {
 		Pr:      pr,
 		Refresh: false,
 		Right:   "",
-		err:     nil,
 	})
 	if a.Gd.Sides() != (Sides{Left: BasePR, Right: RightWork}) || a.Gd.Pr != pr {
 		t.Errorf("after the lookup: sides=%v pr=%v", a.Gd.Sides(), a.Gd.Pr)
@@ -141,12 +140,12 @@ func TestCycleSides(t *testing.T) {
 func TestCycleSidesWithoutPR(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	a.CycleSides()
-	if a.handleBranchPRs(branchPRsMsg{
-		seq:   a.Gd.PrSeq,
-		quiet: true,
-		prs:   nil,
-		err:   nil,
-		right: "",
+	if a.HandleEvent(branchPRsMsg{
+		Seq:   a.Gd.PrSeq,
+		Quiet: true,
+		PRs:   nil,
+		Err:   nil,
+		Right: "",
 	}) != nil {
 		t.Error("the list of every pull request was asked for")
 	}
@@ -221,8 +220,8 @@ func TestHeadSideRefusesSaveAs(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(a.Root, "other.txt")); err == nil {
 		t.Error("other.txt was written")
 	}
-	if h := a.Cur(); !h.ReadOnlyShown() || h.Buf.Path != file || a.Gd.FileOf(h) == nil {
-		t.Errorf("HEAD view after :w: path=%q diff=%v", h.Buf.Path, a.Gd.FileOf(h) != nil)
+	if h := a.Cur(); !h.ReadOnlyShown() || h.Buf.Path != file || a.DiffFileOf(h) == nil {
+		t.Errorf("HEAD view after :w: path=%q diff=%v", h.Buf.Path, a.DiffFileOf(h) != nil)
 	}
 	if !a.Status.Err || !strings.Contains(tt(a.Status.Msg), "buffer.readonly") {
 		t.Errorf("msg = %q", tt(a.Status.Msg))
@@ -264,7 +263,7 @@ func TestPRFoundOpensWithItsRightSide(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	gitIn(t, a.Root, "checkout", "-q", "-b", "feature")
 	a.refreshBranch()
-	a.gitDiffCommand("pr-head")
+	a.ExecCommand("gitdiff pr-head")
 	info := prdata.Info{
 		Number:      7,
 		BaseRefName: "HEAD",
@@ -287,7 +286,6 @@ func TestPRFoundOpensWithItsRightSide(t *testing.T) {
 		Right:   RightHead,
 		Pr:      pr,
 		Refresh: false,
-		err:     nil,
 	})
 	if a.Gd.Sides() != (Sides{Left: BasePR, Right: RightHead}) {
 		t.Errorf("sides = %v", a.Gd.Sides())
@@ -298,7 +296,6 @@ func TestPRFoundOpensWithItsRightSide(t *testing.T) {
 		Pr:      pr,
 		Refresh: false,
 		Right:   "",
-		err:     nil,
 	})
 	if a.Gd.Sides() != (Sides{Left: BasePR, Right: RightWork}) {
 		t.Errorf("no Right: sides = %v", a.Gd.Sides())

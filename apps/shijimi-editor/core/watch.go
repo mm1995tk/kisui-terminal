@@ -6,10 +6,6 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 )
 
-// gitDiffRefreshTicks is how many watch ticks pass between refreshes of the
-// CHANGES list in diff mode.
-const gitDiffRefreshTicks = 3
-
 // watchInterval is how often open files are compared with the disk.
 const watchInterval = time.Second
 
@@ -24,14 +20,7 @@ func (a *Core) handleWatch() []Effect {
 	}
 	reload := a.checkDiskChanges()
 	a.Explorer.Tick(reload)
-	effs := []Effect{WatchTimer()}
-	if a.Gd.On {
-		a.Gd.Ticks++
-		if reload || a.Gd.Ticks%gitDiffRefreshTicks == 0 {
-			effs = append(effs, a.ReloadChanges()...)
-		}
-	}
-	return effs
+	return Batch([]Effect{WatchTimer()}, a.diffDid(a.Gd.Tick(reload)))
 }
 
 // checkDiskChanges follows edits other processes (e.g. an AI agent) made to

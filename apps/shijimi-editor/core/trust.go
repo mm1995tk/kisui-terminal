@@ -19,7 +19,7 @@ type folderTrust struct {
 
 // waitingPR is a pull request to open once the question whether to trust the
 // folder is answered, either way. seq is the lookup of pull requests it came
-// from (gitDiff.PrSeq): a later one, or closing diff mode, leaves it behind.
+// from (gitdiff.State.PrSeq): a later one, or closing diff mode, leaves it behind.
 type waitingPR struct {
 	open func() []Effect
 	seq  int

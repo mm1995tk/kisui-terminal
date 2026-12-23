@@ -368,6 +368,20 @@ func (dv *View) NearestOld(r int) int {
 	return 0
 }
 
+// FirstChange is where the first change is: line is its line of the buffer (the
+// line after it when it only deletes lines), and row the first display row of
+// it. ok is false when nothing changed.
+func (dv *View) FirstChange() (line, row int, ok bool) {
+	row = slices.IndexFunc(dv.Rows, func(r Row) bool { return r.Changed })
+	if row < 0 {
+		return 0, 0, false
+	}
+	if j := slices.IndexFunc(dv.Rows[row:], func(r Row) bool { return r.New >= 0 }); j >= 0 {
+		return dv.Rows[row+j].New, row, true
+	}
+	return len(dv.NewIdx) - 1, row, true
+}
+
 // HasNew reports whether display row r has a line on the working tree side.
 func (dv *View) HasNew(r int) bool { return r >= 0 && r < len(dv.Rows) && dv.Rows[r].New >= 0 }
 

@@ -186,7 +186,7 @@ func TestGitHubPRCommands(t *testing.T) {
 		t.Errorf("the pull requests of a branch ran gh with %q", got)
 	}
 	m, ok := listPRs(root, RightHead)[0].(Run).Run().(prListMsg)
-	if !ok || m.err != nil || len(m.prs) != 2 || m.prs[1].Number != 8 || m.right != RightHead {
+	if !ok || m.Err != nil || len(m.PRs) != 2 || m.PRs[1].Number != 8 || m.Right != RightHead {
 		t.Errorf("list = %+v", m)
 	}
 	if got, want := calls(), "pr\nlist\n--limit\n100\n--json\nnumber,title,headRefName,isDraft,author\n--\n"; got != want {
@@ -218,7 +218,7 @@ func TestGitHubPRErrors(t *testing.T) {
 	_, viewErr := prhost.View(root, 7)
 	_, branchErr := prhost.OfBranch(root, "feature")
 	list := listPRs(root, RightWork)[0].(Run).Run().(prListMsg)
-	for what, err := range map[string]error{"view": viewErr, "branch": branchErr, "list": list.err, "checkout": prhost.Checkout(root, pr)} {
+	for what, err := range map[string]error{"view": viewErr, "branch": branchErr, "list": list.Err, "checkout": prhost.Checkout(root, pr)} {
 		if err == nil || err.Error() != "gh: no pull requests found" {
 			t.Errorf("%s: err = %v", what, err)
 		}
@@ -408,5 +408,44 @@ func TestReviewGoesToTheHostOnce(t *testing.T) {
 	done("resolve", effs, "rv.resolved")
 	if got := posts(); len(got) != 1 || !strings.Contains(got[0], "projects/42/merge_requests/7/discussions/ab9") || !strings.Contains(got[0], "resolved") {
 		t.Errorf("resolving ran %q", got)
+	}
+}
+
+// Space g p asks the host for the pull requests of the branch; of several, the
+// one picked from the list is looked up.
+func TestBranchPRIsPickedFromTheHost(t *testing.T) {
+	a, _ := gitDiffApp(t)
+	root, calls := fakeGH(t, `[{"number":7,"title":"one","headRefName":"feature"},{"number":8,"title":"two","headRefName":"feature"}]`)
+	a.Root, a.Branch = root, "feature"
+	effs := a.SpaceMode("g", "p")
+	if tt(a.Status.Msg) != "gd.findingpr()" || calls() != "" {
+		t.Errorf("asked on the main loop: %s", tt(a.Status.Msg))
+	}
+	if effs := a.HandleEvent(runOf(t, effs)); effs != nil || !a.Pal.Open || !a.Status.Msg.IsZero() {
+		t.Fatalf("the list: open=%v msg=%s effects=%#v", a.Pal.Open, tt(a.Status.Msg), effs)
+	}
+	if got := calls(); !strings.HasPrefix(got, "pr\nlist\n--head\nfeature\n") {
+		t.Errorf("the pull requests of the branch ran gh with %q", got)
+	}
+	a.Pal.filter(a.Commands) // as drawing the list does
+	a.HandleKey(keys.Key{
+		Code:        keys.KeyDown,
+		Mod:         0,
+		Text:        "",
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Repeat:      false,
+	})
+	effs = a.HandleKey(keys.Key{
+		Code:        keys.KeyEnter,
+		Mod:         0,
+		Text:        "",
+		ShiftedCode: 0,
+		BaseCode:    0,
+		Repeat:      false,
+	})
+	runOf(t, effs)
+	if got := calls(); !strings.HasPrefix(got, "pr\nview\n8\n") || tt(a.Status.Msg) != "gd.findingpr()" {
+		t.Errorf("the one picked ran gh with %q (%s)", got, tt(a.Status.Msg))
 	}
 }

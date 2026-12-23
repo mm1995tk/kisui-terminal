@@ -187,6 +187,70 @@ func (g *State) ParentRow(r int) int {
 	return -1
 }
 
+// Enter opens the selected file, or opens or closes the selected folder.
+func (g *State) Enter() []Outcome {
+	if g.SelDir != "" {
+		g.SetFolder(g.SelRow(), g.Closed[g.SelDir])
+		return nil
+	}
+	return g.chooseSelected()
+}
+
+// Peek opens the selected file, or the selected folder.
+func (g *State) Peek() []Outcome {
+	if g.SelDir != "" {
+		g.SetFolder(g.SelRow(), true)
+		return nil
+	}
+	return g.chooseSelected()
+}
+
+func (g *State) chooseSelected() []Outcome {
+	if f := g.File(); f != nil {
+		return g.Choose(f)
+	}
+	return nil
+}
+
+// Parent closes the selected folder, or goes to the folder that holds the
+// selection.
+func (g *State) Parent() {
+	if len(g.Rows) == 0 {
+		return
+	}
+	r := g.SelRow()
+	if g.SelDir != "" && !g.Closed[g.SelDir] {
+		g.SetFolder(r, false)
+	} else if p := g.ParentRow(r); p >= 0 {
+		g.SelectRow(p)
+	}
+}
+
+// Click is a press on row i of the list as it is shown: it selects the row, and
+// opens the file, or opens or closes the folder. Nil means that no file is
+// chosen: the list has the keys.
+func (g *State) Click(i int) []Outcome {
+	vis := g.Vis()
+	i += g.Scroll
+	if i >= len(vis) {
+		return nil
+	}
+	r := vis[i]
+	g.SelectRow(r)
+	if g.Rows[r].File < 0 {
+		g.SetFolder(r, g.Closed[g.Rows[r].Path])
+		return nil
+	}
+	return g.Choose(g.Files[g.Sel])
+}
+
+// Wheel scrolls the list, whose body is body rows high, by d rows. The
+// selection stays in view.
+func (g *State) Wheel(d, body int) {
+	g.Scroll = clamp(g.Scroll+d, 0, max(0, len(g.Vis())-body))
+	g.KeepSelVisible(body)
+}
+
 // KeepSelVisible moves the selection onto a row inside the h rows shown from
 // scroll, after the list was scrolled.
 func (g *State) KeepSelVisible(h int) {

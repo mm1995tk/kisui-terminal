@@ -19,6 +19,20 @@ type HeadDrift struct {
 	Sync prdata.Sync // Known is false without a remote (no upstream): not drifted
 }
 
+// noDrift is HEAD without a remote to differ from.
+func noDrift() HeadDrift {
+	return HeadDrift{
+		Ref: "",
+		PR:  false,
+		Sync: prdata.Sync{
+			Known:      false,
+			Ahead:      0,
+			Behind:     0,
+			NotFetched: false,
+		},
+	}
+}
+
 // Drifted reports whether HEAD and the remote are on different commits (HEAD
 // ahead, behind or both).
 func (d HeadDrift) Drifted() bool { return d.Sync.Known && (d.Sync.Ahead > 0 || d.Sync.Behind > 0) }
@@ -52,16 +66,7 @@ func DriftOf(root string, pr *prdata.Info) HeadDrift {
 	}
 	out, err := extcmd.Run(root, nil, "git", "rev-parse", "--abbrev-ref", "@{upstream}")
 	if err != nil {
-		return HeadDrift{
-			Ref: "",
-			PR:  false,
-			Sync: prdata.Sync{
-				Known:      false,
-				Ahead:      0,
-				Behind:     0,
-				NotFetched: false,
-			},
-		}
+		return noDrift()
 	}
 	ref := strings.TrimSpace(string(out))
 	return HeadDrift{Ref: ref, Sync: prdata.SyncWith(root, ref), PR: false}

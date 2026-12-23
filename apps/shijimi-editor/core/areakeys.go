@@ -372,7 +372,7 @@ func changesTable() areaTable {
 			key:   "enter",
 			also:  []string{"o"},
 			label: "areakey.changes.open",
-			run:   (*Core).changesOpen,
+			run:   func(a *Core) []Effect { return a.diffDid(a.Gd.Enter()) },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -384,7 +384,7 @@ func changesTable() areaTable {
 			key:   "l",
 			also:  []string{"right"},
 			label: "areakey.changes.peek",
-			run:   (*Core).changesPeek,
+			run:   func(a *Core) []Effect { return a.diffDid(a.Gd.Peek()) },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -396,7 +396,7 @@ func changesTable() areaTable {
 			key:   "h",
 			also:  []string{"left"},
 			label: "areakey.tree.parent",
-			run:   func(a *Core) []Effect { return a.Gd.changesParent() },
+			run:   func(a *Core) []Effect { a.Gd.Parent(); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -1050,42 +1050,6 @@ func (a *Core) treeNext() []Effect {
 	}
 	if len(a.Tabs) > 0 {
 		return a.SetFocus(FocusEditor)
-	}
-	return nil
-}
-
-// changesOpen is Enter in CHANGES: open the file, or open or close the folder.
-func (a *Core) changesOpen() []Effect {
-	g := &a.Gd
-	if g.SelDir != "" {
-		g.SetFolder(g.SelRow(), g.Closed[g.SelDir])
-	} else if f := g.File(); f != nil {
-		return a.OpenChange(f)
-	}
-	return nil
-}
-
-// changesPeek is l in CHANGES: open the file, or expand the folder.
-func (a *Core) changesPeek() []Effect {
-	g := &a.Gd
-	if g.SelDir != "" {
-		g.SetFolder(g.SelRow(), true)
-	} else if f := g.File(); f != nil {
-		return a.OpenChange(f)
-	}
-	return nil
-}
-
-// changesParent is h in CHANGES: collapse the folder, or go to the parent.
-func (g *gitDiff) changesParent() []Effect {
-	if len(g.Rows) == 0 {
-		return nil
-	}
-	r := g.SelRow()
-	if g.SelDir != "" && !g.Closed[g.SelDir] {
-		g.SetFolder(r, false)
-	} else if p := g.ParentRow(r); p >= 0 {
-		g.SelectRow(p)
 	}
 	return nil
 }

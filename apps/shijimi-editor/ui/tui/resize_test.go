@@ -266,7 +266,7 @@ func TestResizeKeysFollowFocus(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	a.core.Gd.Split = true
 	a.areas.showTerm = true
-	if a.render(); !a.core.SplitShown() || a.core.Gd.FileOf(a.core.CurText()) == nil {
+	if a.render(); !a.core.SplitShown() || a.core.DiffFileOf(a.core.CurText()) == nil {
 		t.Skip("split is not shown")
 	}
 	l := a.layout()
@@ -318,7 +318,7 @@ func TestResizeKeysWideScreen(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	a.core.Gd.Split = true
 	a.Update(tea.WindowSizeMsg{Width: 300, Height: 300})
-	if a.render(); !a.core.SplitShown() || a.core.Gd.FileOf(a.core.CurText()) == nil {
+	if a.render(); !a.core.SplitShown() || a.core.DiffFileOf(a.core.CurText()) == nil {
 		t.Skip("split is not shown")
 	}
 	a.core.Focus = core.FocusEditor

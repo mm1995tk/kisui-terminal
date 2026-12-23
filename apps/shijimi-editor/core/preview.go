@@ -186,7 +186,7 @@ func (a *Core) PreviewBarClick(t *Tab, w, h, i int) {
 // diff mode the diff takes the whole area instead, so the buffer stays
 // visible and editable.
 func (a *Core) FullPreview(t *Tab) bool {
-	return t.IsText() && t.Md.Mode == PreviewFull && a.Gd.FileOf(t) == nil
+	return t.IsText() && t.Md.Mode == PreviewFull && a.DiffFileOf(t) == nil
 }
 
 // PreviewDragging reports whether the pointer is selecting text in the

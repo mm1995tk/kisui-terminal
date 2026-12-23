@@ -76,10 +76,10 @@ func defaultCommands() []Command {
 		{Name: msg.T("cmd.lsprestart"), Key: msg.S("Space l R"), run: func(a *Core) []Effect { return a.ExecCommand("lsp-restart") }},
 		{Name: msg.T("cmd.diffhead"), Key: msg.S("Space g h"), run: func(a *Core) []Effect { return a.OpenDiff(BaseHead) }},
 		{Name: msg.T("cmd.diffpr"), Key: msg.S("Space g p"), run: func(a *Core) []Effect { return a.OpenDiff(BasePR) }},
-		{Name: msg.T("cmd.diffclose"), Key: msg.S("Space g q"), run: func(a *Core) []Effect { return a.gitDiffCommand("off") }},
+		{Name: msg.T("cmd.diffclose"), Key: msg.S("Space g q"), run: func(a *Core) []Effect { return a.diffDid(a.Gd.Command("off")) }},
 		{Name: msg.T("cmd.diffprpick"), Key: msg.T("cmd.diffprpick.key"), run: func(a *Core) []Effect { return a.prPicker() }},
 		{Name: msg.T("cmd.diffcycle"), Key: msg.S("Space g x"), run: func(a *Core) []Effect { return a.CycleSides() }},
-		{Name: msg.T("cmd.diffprhead"), Key: msg.S(""), run: func(a *Core) []Effect { return a.gitDiffCommand("pr-head") }},
+		{Name: msg.T("cmd.diffprhead"), Key: msg.S(""), run: func(a *Core) []Effect { return a.diffDid(a.Gd.Command("pr-head")) }},
 		{Name: msg.T("cmd.diffsplit"), Key: msg.S(""), run: func(a *Core) []Effect { a.ToggleSplit(); return nil }},
 		{Name: msg.T("cmd.diffchanges"), Key: msg.S("Space g c"), run: func(a *Core) []Effect { return a.focusChangesList() }},
 		{Name: msg.T("cmd.rvcomment"), Key: msg.S("Space v c"), run: func(a *Core) []Effect { return a.ReviewCommand("c") }},
@@ -326,10 +326,10 @@ func (a *Core) ExecCommand(line string) []Effect {
 		a.closeSplit(true)
 		return nil
 	case "gitdiff", "gd", "review":
-		return a.gitDiffCommand(arg)
+		return a.diffDid(a.Gd.Command(arg))
 	case "pr":
 		if n, err := strconv.Atoi(strings.TrimPrefix(arg, "#")); err == nil {
-			return a.findPR(n, RightWork)
+			return a.diffDid(a.Gd.Compare(n))
 		}
 		return a.prPicker()
 	case "grep", "rg":

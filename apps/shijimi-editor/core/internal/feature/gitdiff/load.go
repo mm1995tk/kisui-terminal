@@ -44,7 +44,7 @@ func Load(gen int, root, base, right string, pr *prdata.Info) Loaded {
 	var shownPR *prdata.Info
 	var stale map[string]bool
 	staleAll := false
-	drift := HeadDrift{Ref: "", PR: false, Sync: prdata.Sync{Known: false, Ahead: 0, Behind: 0, NotFetched: false}}
+	drift := noDrift()
 	// msgOf is what was found so far, with err when the listing stopped
 	msgOf := func(files []*diff.File, err error) Loaded {
 		return Loaded{

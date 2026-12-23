@@ -70,7 +70,6 @@ func TestReloadPRTakesTheNewHead(t *testing.T) {
 		Refresh: true,
 		Right:   RightWork,
 		Pr:      &next,
-		err:     nil,
 	}))
 	if got := a.Gd.Pr.HeadRefOid; got != second {
 		t.Fatalf("the pull request shown still has the old head %s, want %s", got, second)

@@ -5,7 +5,6 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 )
 
 // diffleft.go is the cursor on the left side of diff mode, the base (HEAD or
@@ -29,8 +28,8 @@ func (a *Core) DiffLeft(t *Tab) *Tab {
 	if !a.Gd.Left || !a.Gd.Split || t == nil {
 		return nil
 	}
-	f := a.Gd.FileOf(t)
-	if f == nil || DiffSingle(f) || !a.Gd.baseFresh(t.Dv, f) {
+	f := a.DiffFileOf(t)
+	if f == nil || DiffSingle(f) || !a.diffFresh(t.Dv, f) {
 		return nil
 	}
 	return t.Dv.Left
@@ -54,22 +53,16 @@ func newLeftTab(dv *DiffView, t *Tab) *Tab {
 // side only in the side by side diff of a file that is in the base.
 func (a *Core) SetDiffSide(left bool) bool {
 	t := a.CurText()
-	f := a.Gd.FileOf(t)
+	f := a.DiffFileOf(t)
 	if f == nil {
 		return false
 	}
-	if left && (!a.Gd.Split || DiffSingle(f)) {
-		a.Status.InfoText(msg.T("gd.noleft"))
-		return false
+	outs, ok := a.Gd.Cross(f, left)
+	a.diffDid(outs)
+	if ok {
+		a.DiffFor(t)
 	}
-	if a.Gd.Left != left {
-		a.Helix.Mode = ModeNormal
-		a.LspUI.Comp = nil
-		a.Follow = true
-	}
-	a.Gd.Left = left
-	a.DiffFor(t)
-	return true
+	return ok
 }
 
 // FocusDiffSide is SetDiffSide for the keys: it puts the focus on the editor

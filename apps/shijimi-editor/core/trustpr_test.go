@@ -84,7 +84,6 @@ func prFound(a *Core, pr *prdata.Info, refresh bool) []Effect {
 		Refresh: refresh,
 		Right:   RightWork,
 		Pr:      pr,
-		err:     nil,
 	})
 }
 
@@ -183,7 +182,6 @@ func TestUntrustedPRWithHeadDoesNotPull(t *testing.T) {
 		Refresh: true,
 		Right:   RightWork,
 		Pr:      pr,
-		err:     nil,
 	})); a.Trust.Ask != nil || !a.Gd.PrShown() {
 		t.Fatal("r asked or closed the pull request")
 	}

@@ -398,7 +398,7 @@ func (a *Core) suggestFrom(p string, at prline.Range) []string {
 	abs := filepath.Join(a.GitTopDir(), p)
 	for _, tb := range a.Tabs {
 		if tb.Path() == abs && tb.Kind() == TabText && tb.leftOf == nil {
-			lines := a.Gd.shownTab(tb).Buf.Lines
+			lines := a.shownTab(tb).Buf.Lines
 			var out []string
 			for r := first - 1; r < last && r < len(lines); r++ {
 				out = append(out, string(lines[r]))
