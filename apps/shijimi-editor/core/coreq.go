@@ -86,4 +86,4 @@ func (cl *CmdLine) Field() *widget.InputField { return &cl.input }
 func (a *Core) SearchWindow() *SearchPanel { return a.Search }
 
 // ContextPreview is the context preview that is open (nil when none is).
-func (a *Core) ContextPreview() *CtxPreview { return a.Ctx }
+func (a *Core) ContextPreview() *CtxPreview { return a.Agent.Context }

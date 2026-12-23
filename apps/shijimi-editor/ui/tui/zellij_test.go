@@ -156,7 +156,7 @@ func TestZellijCommands(t *testing.T) {
 	}
 	f.calls = nil
 	ctxPreview := core.CtxPreview{Text: "ctx", Scroll: 0}
-	a.core.Ctx = &ctxPreview
+	a.core.Agent.Context = &ctxPreview
 	a.core.HandleContextKey(core.Key{
 		Code:        KeyEnter,
 		ShiftedCode: 0,

@@ -86,8 +86,7 @@ type Core struct {
 
 	LspUI   lspui.State // what is shown of the language servers: the hover, the completion list, the signature help and the project's symbols (lspui.go)
 	snip    *snippetSession
-	Ctx     *CtxPreview
-	Agent   agent.State // what agents show: the lines pointed at, the tour and the marks (agent.go)
+	Agent   agent.State // what agents show (the lines pointed at, the tour and the marks) and the context to send to one (agent.go)
 	copied  titleCopied // the copy icon of the title row showing a copy (titlecopy.go)
 	noteFit noteFit     // the cursor as the last frame showed it, to keep it in view when note rows come or go (FitCursor)
 
@@ -297,11 +296,11 @@ func build(sh *Shared, p Port, root string, single bool) (*Core, error) {
 		},
 		LspUI: lspui.NewState(),
 		snip:  nil,
-		Ctx:   nil,
 		Agent: agent.State{
-			Point: agent.Pointing{},
-			Tour:  nil,
-			Marks: agent.Marks{},
+			Point:   agent.Pointing{},
+			Tour:    nil,
+			Marks:   agent.Marks{},
+			Context: nil,
 		},
 		copied:    titleCopied{path: "", seq: 0},
 		noteFit:   noteFit{tab: nil, marks: 0, shown: false},
@@ -1110,7 +1109,7 @@ func (a *Core) HandleKey(in keys.Key) []Effect {
 	if a.Proposals.Len() > 0 {
 		return a.handleProposalKey(in)
 	}
-	if a.Ctx != nil {
+	if a.Agent.Context != nil {
 		return a.HandleContextKey(in)
 	}
 	if a.Cmd.Open {

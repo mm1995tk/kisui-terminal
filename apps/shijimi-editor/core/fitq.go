@@ -1,8 +1,6 @@
 package core
 
 import (
-	"strings"
-
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
@@ -165,11 +163,4 @@ func ContextBodyRows(sh int) int { return max(1, max(4, sh-4)-3) }
 
 // FitContext keeps the scroll of the context preview inside its text, for a
 // screen sh rows high.
-func (a *Core) FitContext(sh int) {
-	if a.Ctx == nil {
-		return
-	}
-	body := ContextBodyRows(sh)
-	lines := len(strings.Split(strings.TrimRight(a.Ctx.Text, "\n"), "\n"))
-	a.Ctx.Scroll = Clamp(a.Ctx.Scroll, 0, max(0, lines-body))
-}
+func (a *Core) FitContext(sh int) { a.Agent.FitContext(ContextBodyRows(sh)) }

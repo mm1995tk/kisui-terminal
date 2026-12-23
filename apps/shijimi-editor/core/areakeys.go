@@ -941,7 +941,7 @@ func (a *Core) activeArea() Area {
 		return AreaNone
 	case a.Proposals.Len() > 0:
 		return AreaProposal
-	case a.Ctx != nil || a.Cmd.Open || a.InResizeMode() || a.GUI.changesSpace:
+	case a.Agent.Context != nil || a.Cmd.Open || a.InResizeMode() || a.GUI.changesSpace:
 		return AreaNone
 	case a.Card != nil && !a.Card.ByPointer:
 		return AreaCard

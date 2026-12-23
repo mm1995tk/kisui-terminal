@@ -34,18 +34,25 @@ type Notice struct {
 	Bad bool
 }
 
+// Paste is text for the agent in the terminal: show the terminal and paste it
+// there.
+type Paste struct{ Text string }
+
 func (Save) isOutcome()   {}
 func (Goto) isOutcome()   {}
 func (Pick) isOutcome()   {}
 func (Visit) isOutcome()  {}
 func (Notice) isOutcome() {}
+func (Paste) isOutcome()  {}
 
 // said is the Notice of m, which is not an error.
 func said(m msg.Msg) []Outcome { return []Outcome{Notice{Msg: m, Bad: false}} }
 
-// State is what agents show in the editor now.
+// State is what agents show in the editor now, and what is about to be sent to
+// one.
 type State struct {
-	Point Pointing // the lines pointed at
-	Tour  *Tour    // the tour being shown; nil = none
-	Marks Marks    // the marks of the folder
+	Point   Pointing // the lines pointed at
+	Tour    *Tour    // the tour being shown; nil = none
+	Marks   Marks    // the marks of the folder
+	Context *Context // the box of the context to paste; nil = none
 }

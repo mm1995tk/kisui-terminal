@@ -6,9 +6,10 @@ import "testing"
 // step past the last stop ends it with its light.
 func TestStepTour(t *testing.T) {
 	s := State{
-		Point: Pointing{cur: nil, seq: 0},
-		Tour:  nil,
-		Marks: Marks{state: nil, gen: 0},
+		Point:   Pointing{cur: nil, seq: 0},
+		Tour:    nil,
+		Marks:   Marks{state: nil, gen: 0},
+		Context: nil,
 	}
 	show := func(v Visit) {
 		s.Point.Show(v.Pointer)
@@ -47,9 +48,10 @@ func TestStepTour(t *testing.T) {
 // Ending a tour leaves a pointing that came after its stop.
 func TestEndTourLeavesALaterPointing(t *testing.T) {
 	s := State{
-		Point: Pointing{cur: nil, seq: 0},
-		Tour:  nil,
-		Marks: Marks{state: nil, gen: 0},
+		Point:   Pointing{cur: nil, seq: 0},
+		Tour:    nil,
+		Marks:   Marks{state: nil, gen: 0},
+		Context: nil,
 	}
 	tour := NewTour([]Pointer{PointerTo("/a", 0, 0)})
 	s.Point.Show(tour.First().Pointer)

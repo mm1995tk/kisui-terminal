@@ -49,7 +49,7 @@ func (a *Core) PaletteField() *widget.InputField { return &a.Pal.Input }
 func (a *Core) SearchOpen() bool { return a.Search.Open }
 
 // ContextOpen reports whether the context preview is open.
-func (a *Core) ContextOpen() bool { return a.Ctx != nil }
+func (a *Core) ContextOpen() bool { return a.Agent.Context != nil }
 
 // ProposalsOpen reports whether an agent's changes are waiting for a decision.
 func (a *Core) ProposalsOpen() bool { return a.Proposals.Len() > 0 }

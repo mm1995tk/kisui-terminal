@@ -7,7 +7,8 @@ import (
 )
 
 // What an agent shows in the editor through the control socket: the place it
-// points at (point.go), its tour (tour.go) and its marks (mark.go). The state
+// points at (point.go), its tour (tour.go) and its marks (mark.go); and the
+// context that is sent to one (context.go). The state
 // and what follows from it are agent's (core/internal/feature/agent); these
 // files hand it the lines of the files and do what it asks for in return.
 
@@ -35,6 +36,12 @@ func (a *Core) agentDid(outcomes []agent.Outcome) []Effect {
 				a.Status.Fail(msg.ErrOf(m))
 			}
 			effs = append(effs, shown...)
+		case agent.Paste:
+			if !a.TermInPane() {
+				a.SetTerm(true)
+				a.SetFocus(FocusTerminal)
+			}
+			a.port.TermPaste(o.Text)
 		case agent.Notice:
 			a.Status.Msg, a.Status.Err = o.Msg, o.Bad
 		}

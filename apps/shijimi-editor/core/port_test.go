@@ -166,7 +166,7 @@ func TestTerminalInPane(t *testing.T) {
 		t.Fatalf("hide: runs %v shows %q", f.termRuns, f.termShows)
 	}
 	ctxPreview := CtxPreview{Text: "ctx", Scroll: 0}
-	a.Ctx = &ctxPreview
+	a.Agent.Context = &ctxPreview
 	a.HandleContextKey(keys.Key{
 		Code:        keys.KeyEnter,
 		ShiftedCode: 0,

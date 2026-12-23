@@ -16,8 +16,8 @@ func TestSendContextPreview(t *testing.T) {
 	a := mustNew(dir, f)
 	a.w, a.h = 100, 30
 	a.pushSizes()
-	if a.core.SendContext(); a.core.Ctx == nil || !strings.HasPrefix(a.core.Ctx.Text, "a.txt:1\n") {
-		t.Fatalf("ctx = %+v", a.core.Ctx)
+	if a.core.SendContext(); a.core.Agent.Context == nil || !strings.HasPrefix(a.core.Agent.Context.Text, "a.txt:1\n") {
+		t.Fatalf("ctx = %+v", a.core.Agent.Context)
 	}
 	a.core.HandleKey(core.Key{
 		Code:        KeyEsc,
@@ -27,14 +27,14 @@ func TestSendContextPreview(t *testing.T) {
 		Mod:         0,
 		Repeat:      false,
 	})
-	if a.core.Ctx != nil {
+	if a.core.Agent.Context != nil {
 		t.Errorf("esc did not close preview")
 	}
 	b := a.core.CurText().Buf
 	b.SelectRange(core.Pos{Row: 0, Col: 1}, core.Pos{Row: 1, Col: 2})
 	a.core.SendContext()
-	if a.core.Ctx == nil || !strings.HasPrefix(a.core.Ctx.Text, "a.txt:1-2\n```\nne\ntw\n```") {
-		t.Errorf("selection ctx = %+v", a.core.Ctx)
+	if a.core.Agent.Context == nil || !strings.HasPrefix(a.core.Agent.Context.Text, "a.txt:1-2\n```\nne\ntw\n```") {
+		t.Errorf("selection ctx = %+v", a.core.Agent.Context)
 	}
 	if len(a.render()) == 0 {
 		t.Errorf("empty view")
