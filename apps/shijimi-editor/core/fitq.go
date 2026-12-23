@@ -156,11 +156,7 @@ func (a *Core) FitSide(bodyH int) {
 }
 
 // FitProposals fits the agent's proposal while there is one.
-func (a *Core) FitProposals() {
-	if a.IDE.props.Len() > 0 {
-		a.IDE.PropView().fit(a)
-	}
-}
+func (a *Core) FitProposals() { a.Proposals.Fit(a.ProposalH()) }
 
 // ContextBodyRows is how many rows of text the context preview shows on a
 // screen sh rows high: the box takes at most sh-4 rows (at least 4), of which a

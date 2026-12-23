@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -105,8 +106,8 @@ func TestIDEOpenDiffAccept(t *testing.T) {
 	a.OpenFile(f)
 	args := map[string]any{"old_file_path": f, "new_file_path": f, "new_file_contents": "one\n2\nthree\n", "tab_name": "edit"}
 	ch, _, done := ideCallRaw(a, "openDiff", args)
-	if done || a.IDE.props.Len() != 1 {
-		t.Fatalf("done=%v props=%d", done, a.IDE.props.Len())
+	if done || a.Proposals.Len() != 1 {
+		t.Fatalf("done=%v props=%d", done, a.Proposals.Len())
 	}
 	a.Update(keys.Key{
 		Code:        keys.KeyEnter,
@@ -123,7 +124,7 @@ func TestIDEOpenDiffAccept(t *testing.T) {
 	if b, _ := os.ReadFile(f); string(b) != "one\ntwo\nthree\n" {
 		t.Errorf("editor wrote the file; Claude Code does that: %q", b)
 	}
-	if a.IDE.props.Len() != 0 {
+	if a.Proposals.Len() != 0 {
 		t.Error("proposal remains")
 	}
 }
@@ -155,7 +156,7 @@ func TestIDECloseAndCancel(t *testing.T) {
 		return map[string]any{"old_file_path": f, "new_file_path": f, "new_file_contents": "x\n", "tab_name": n}
 	}
 	c1, _, _ := ideCallRaw(a, "openDiff", args("one"))
-	ideCallRaw(a, "openDiff", args("two"))
+	c2, _, _ := ideCallRaw(a, "openDiff", args("two"))
 	c3, _, _ := ideCallRaw(a, "openDiff", args("three"))
 	if _, r, _ := ideCallRaw(a, "close_tab", map[string]any{"tab_name": "one"}); r.Content[0].Text != "TAB_CLOSED" {
 		t.Errorf("close_tab = %+v", r)
@@ -169,15 +170,84 @@ func TestIDECloseAndCancel(t *testing.T) {
 	if strings.Contains(a.text(a.Status.Msg), "idep.rejected") || !strings.Contains(a.text(a.Status.Msg), "idep.decided") {
 		t.Errorf("close_tab status = %q", a.Status.Msg)
 	}
-	a.IDE.cancelProposal(c3)
-	if a.IDE.props.Len() != 1 || a.IDE.props.First().Name != "two" {
-		t.Errorf("props after cancel = %d", a.IDE.props.Len())
+	a.cancelProposal(c3)
+	if a.Proposals.Len() != 1 {
+		t.Errorf("props after cancel = %d", a.Proposals.Len())
 	}
 	if _, r, _ := ideCallRaw(a, "closeAllDiffTabs", nil); r.Content[0].Text != "CLOSED_1_DIFF_TABS" {
 		t.Errorf("closeAll = %+v", r)
 	}
-	if a.IDE.props.Len() != 0 {
+	if r := <-c2; r.Content[0].Text != "DIFF_REJECTED" || r.Content[1].Text != "two" {
+		t.Errorf("the one that was left got %+v", r)
+	}
+	if len(c3) != 0 {
+		t.Errorf("the cancelled call was answered: %+v", <-c3)
+	}
+	if a.Proposals.Len() != 0 {
 		t.Error("proposals remain")
+	}
+}
+
+// The status line says what was decided, the next proposal follows, and the
+// tree shows the file the client writes after an accepted one two watch ticks
+// later.
+func TestIDEDecisionsReachTheEditor(t *testing.T) {
+	a, f := ideApp(t)
+	made := filepath.Join(a.Root, "new.txt")
+	args := func(path string) map[string]any {
+		return map[string]any{"old_file_path": path, "new_file_path": path, "new_file_contents": "x\n", "tab_name": "edit"}
+	}
+	c1, _, _ := ideCallRaw(a, "openDiff", args("new.txt"))
+	c2, _, _ := ideCallRaw(a, "openDiff", args(f))
+	pressKeys(a, "y")
+	if r := <-c1; r.Content[0].Text != "FILE_SAVED" || len(c2) != 0 {
+		t.Fatalf("y: the first got %+v", r)
+	}
+	if a.Status.Msg.Key != "idep.accepted" || a.Status.Msg.Args[0] != "new.txt" || a.Status.Err {
+		t.Errorf("y: status %+v", a.Status)
+	}
+	os.WriteFile(made, []byte("x\n"), 0o644)
+	inTree := func() bool {
+		return slices.ContainsFunc(a.Explorer.Flat, func(n *Node) bool { return n.Path == made })
+	}
+	a.Update(WatchTick{})
+	early := inTree()
+	a.Update(WatchTick{})
+	if early || !inTree() {
+		t.Errorf("in the tree after one tick: %v, after two: %v", early, inTree())
+	}
+	pressKeys(a, "n")
+	if r := <-c2; r.Content[0].Text != "DIFF_REJECTED" {
+		t.Errorf("n: the second got %+v", r)
+	}
+	if a.Status.Msg.Key != "idep.rejected" || a.Status.Msg.Args[0] != "a.txt" || a.Status.Err {
+		t.Errorf("n: status %+v", a.Status)
+	}
+	if a.ProposalsOpen() {
+		t.Error("a proposal is still open")
+	}
+}
+
+// j and k scroll the proposal, which stays inside its lines when it is drawn.
+func TestProposalKeysScroll(t *testing.T) {
+	a, f := ideApp(t)
+	resized(a, 100, 14)
+	ideCallRaw(a, "openDiff", map[string]any{"old_file_path": f, "new_file_path": f, "tab_name": "edit",
+		"new_file_contents": strings.Repeat("y\n", 30)})
+	scroll := func(ks ...string) int {
+		pressKeys(a, ks...)
+		a.FitProposals()
+		return a.Proposals.First().Scroll
+	}
+	if got := scroll("k"); got != 0 {
+		t.Errorf("above the top: %d", got)
+	}
+	if got := scroll("j", "j", "k"); got != 1 {
+		t.Errorf("scroll = %d", got)
+	}
+	a.Proposals.Scroll(99)
+	if got, want := scroll("j"), len(a.Proposals.First().Lines)-(a.ProposalH()-3); got != want {
+		t.Errorf("at the end: %d, want %d", got, want)
 	}
 }
 

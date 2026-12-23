@@ -96,7 +96,7 @@ VS Code 拡張や claudecode.nvim と同じプロトコルで、shijimi を Clau
 
 ### 道具（`tools/call`）
 
-`getCurrentSelection`、`getLatestSelection`、`getOpenEditors`、`getWorkspaceFolders`、`getDiagnostics`、`openFile`、`openDiff`、`closeAllDiffTabs`、`close_tab`、`checkDocumentDirty`、`saveDocument`。一覧は `core/ide.go` の `IDETools` です。
+`getCurrentSelection`、`getLatestSelection`、`getOpenEditors`、`getWorkspaceFolders`、`getDiagnostics`、`openFile`、`openDiff`、`closeAllDiffTabs`、`close_tab`、`checkDocumentDirty`、`saveDocument`。一覧は `core/internal/port/ide/editor.go` の `Tools` です。受けた呼び出しに答えるのは `core/idecall.go`、`openDiff` の提案を並べて判断を受けるのは `core/internal/feature/proposal` です。
 
 - `openFile` はフォーカスを動かしません（エージェントを使っているターミナルに残ります）。存在しないファイルはエラーにします。
 - `getDiagnostics` は LSP の診断です。`severity` は `Error` / `Warning` / `Information` / `Hint` です。位置は 0 始まりで、`character` は LSP の値をそのまま返します。

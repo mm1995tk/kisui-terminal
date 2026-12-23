@@ -19,13 +19,12 @@ import (
 )
 
 // IDELink is the editor's side of the Claude Code IDE integration: the server
-// cmd made, the changes an agent proposed and waits on, and the selection last
-// reported.
+// cmd made, the selection last reported, and the calls that wait for the user's
+// decision on a proposal.
 type IDELink struct {
 	server *ide.Server
-	props  proposal.Queue[chan<- ide.Reply] // agent changes waiting for the user's decision
-	shown  *ProposalView                    // the first of them as drawn (PropView)
 	sel    ide.SelectionTracker
+	asked  map[proposal.ID]chan<- ide.Reply // who gets the answer to each proposal waiting (Core.Proposals)
 }
 
 // SetServer attaches the MCP server cmd made for the program, so the
@@ -132,8 +131,8 @@ func (a *Core) tabFor(path string) *Tab {
 var lspSeverity = map[int]string{1: "Error", 2: "Warning", 3: "Information", 4: "Hint"}
 
 // handleIDE runs an IDE tool call. An answer that is ready goes out as a
-// ReplyIDE Effect; OpenDiff keeps the channel in its proposal and answers when
-// the user decides.
+// ReplyIDE Effect; openDiff keeps the channel (IDELink.asked) and answers
+// when the user decides.
 func (a *Core) handleIDE(m IDECall) []Effect {
 	res, cmd, pending := a.ideCall(m)
 	var effs []Effect
@@ -266,21 +265,16 @@ func (a *Core) ideCall(m IDECall) (res ide.Reply, cmd []Effect, pending bool) {
 		}
 		oldPath, newPath := a.ideAbs(args.OldPath), a.ideAbs(args.NewPath)
 		old, _ := regular.ReadFile(oldPath)
-		a.IDE.props.Add(proposal.New(args.TabName, oldPath, newPath, string(old), args.NewText, m.Reply))
+		a.propose(args.TabName, newPath, string(old), args.NewText, m.Reply)
 		return ide.Reply{Content: nil, Err: nil}, nil, true
 	case "closeAllDiffTabs":
-		n := a.IDE.props.Len()
-		for _, p := range a.IDE.props.All() {
-			a.closeProposal(p)
-		}
+		n := a.Proposals.Len()
+		a.decided(a.Proposals.CloseAll())
 		return ide.Reply{Content: []ide.Content{ide.Text(fmt.Sprintf("CLOSED_%d_DIFF_TABS", n))}, Err: nil}, nil, false
 	case "close_tab":
-		if named := a.IDE.props.Named(args.TabName); len(named) > 0 {
-			a.closeProposal(named[0])
-			return ide.Reply{Content: []ide.Content{ide.Text("TAB_CLOSED")}, Err: nil}, nil, false
-		}
-		// Claude Code calls close_tab to clean up after a decision, when the
-		// diff is already gone.
+		// Claude Code calls close_tab to clean up after a decision too, when
+		// the diff is already gone.
+		a.decided(a.Proposals.CloseNamed(args.TabName))
 		return ide.Reply{Content: []ide.Content{ide.Text("TAB_CLOSED")}, Err: nil}, nil, false
 	}
 	return fail("ide.unknowntool", m.Tool)

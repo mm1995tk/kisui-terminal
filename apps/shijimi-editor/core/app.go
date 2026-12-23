@@ -90,7 +90,8 @@ type Core struct {
 	copied  titleCopied // the copy icon of the title row showing a copy (titlecopy.go)
 	noteFit noteFit     // the cursor as the last frame showed it, to keep it in view when note rows come or go (FitCursor)
 
-	IDE IDELink // the Claude Code IDE integration (idecall.go, ideproposal.go)
+	IDE       IDELink        // the Claude Code IDE integration (idecall.go)
+	Proposals proposal.State // the changes Claude Code asks to make (ideproposal.go)
 
 	Clipboard string
 	Status    StatusMsg // the message of the status line
@@ -308,14 +309,10 @@ func build(sh *Shared, p Port, root string, single bool) (*Core, error) {
 			Tour:  nil,
 			Marks: agent.Marks{},
 		},
-		copied:  titleCopied{path: "", seq: 0},
-		noteFit: noteFit{tab: nil, marks: 0, shown: false},
-		IDE: IDELink{
-			server: nil,
-			props:  proposal.Queue[chan<- ide.Reply]{},
-			shown:  nil,
-			sel:    ide.SelectionTracker{},
-		},
+		copied:    titleCopied{path: "", seq: 0},
+		noteFit:   noteFit{tab: nil, marks: 0, shown: false},
+		IDE:       IDELink{server: nil, sel: ide.SelectionTracker{}, asked: nil},
+		Proposals: proposal.State{},
 		Clipboard: "",
 		Status:    StatusMsg{Msg: msg.Msg{Key: "", Args: nil}, Err: false},
 		closing:   closeAsk{quit: false, tab: false, asked: false},
@@ -1116,7 +1113,7 @@ func (a *Core) HandleKey(in keys.Key) []Effect {
 	if a.Confirm != nil {
 		return a.handleConfirmKey(key)
 	}
-	if a.IDE.props.Len() > 0 {
+	if a.Proposals.Len() > 0 {
 		return a.handleProposalKey(in)
 	}
 	if a.Ctx != nil {

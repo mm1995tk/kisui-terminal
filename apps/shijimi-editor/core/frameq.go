@@ -59,7 +59,7 @@ func (a *Core) SearchOpen() bool { return a.Search.Open }
 func (a *Core) ContextOpen() bool { return a.Ctx != nil }
 
 // ProposalsOpen reports whether an agent's changes are waiting for a decision.
-func (il *IDELink) ProposalsOpen() bool { return il.props.Len() > 0 }
+func (a *Core) ProposalsOpen() bool { return a.Proposals.Len() > 0 }
 
 // CompletionOverlay is the completion popup as an Overlay, showing at most
 // rows of its items.

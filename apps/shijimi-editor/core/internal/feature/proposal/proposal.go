@@ -1,132 +1,119 @@
 // Package proposal is the changes an agent asks to make, which wait for the
 // user's decision: what each would change, drawn as a diff, and the queue they
-// wait in. It does not answer the agent: core does, to the one each proposal
-// is from.
+// wait in. It does not answer the agent: what was decided it gives back as
+// Outcomes, and core answers.
 package proposal
 
-import (
-	"fmt"
-	"slices"
-	"strings"
+import "slices"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/diff"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
-)
+// ID tells the proposals apart, for the one who has to answer them.
+type ID int
 
-// diffContext is how many unchanged lines surround each change.
-const diffContext = 3
-
-// Line is a line of a proposal's diff.
-type Line struct {
-	Kind byte // ' ', '+', '-' or '@'
-	Text msg.Msg
+// Proposal is a change the agent asked to apply.
+type Proposal struct {
+	id      ID
+	name    string // what the agent calls it
+	Path    string // the file it changes
+	newText string
+	Lines   []Line
+	Scroll  int // the first of Lines in view
 }
 
-// Proposal is a change the agent asked to apply. From is who asked and waits
-// for the decision; only the caller knows what to do with it.
-type Proposal[From comparable] struct {
-	Name             string
-	OldPath, NewPath string
-	NewText          string
-	Lines            []Line
-	From             From
-}
-
-// New is the proposal of newText for newPath, whose old contents are oldText,
-// asked by from.
-func New[From comparable](name, oldPath, newPath, oldText, newText string, from From) *Proposal[From] {
-	p := Proposal[From]{
-		Name: name, OldPath: oldPath, NewPath: newPath, NewText: newText,
-		Lines: UnifiedDiff(oldText, newText), From: from,
-	}
-	return &p
-}
-
-func splitLines(s string) []string {
-	if s == "" {
-		return nil
-	}
-	return strings.Split(strings.TrimSuffix(s, "\n"), "\n")
-}
-
-// UnifiedDiff renders the change from oldText to newText as hunks.
-func UnifiedDiff(oldText, newText string) []Line {
-	old, cur := splitLines(oldText), splitLines(newText)
-	blocks := diff.Lines(old, cur)
-	var out []Line
-	for i := 0; i < len(blocks); {
-		// group blocks whose context windows touch
-		j := i
-		for j+1 < len(blocks) && blocks[j+1].OldStart-blocks[j].OldEnd <= 2*diffContext {
-			j++
-		}
-		first, last := blocks[i], blocks[j]
-		oStart := max(0, first.OldStart-diffContext)
-		oEnd := min(len(old), last.OldEnd+diffContext)
-		nStart := first.NewStart - (first.OldStart - oStart)
-		nEnd := last.NewEnd + (oEnd - last.OldEnd)
-		out = append(out, Line{Kind: '@', Text: msg.S(fmt.Sprintf("@@ -%d,%d +%d,%d @@", oStart+1, oEnd-oStart, nStart+1, nEnd-nStart))})
-		o := oStart
-		for _, b := range blocks[i : j+1] {
-			for ; o < b.OldStart; o++ {
-				out = append(out, Line{Kind: ' ', Text: msg.S(old[o])})
-			}
-			for ; o < b.OldEnd; o++ {
-				out = append(out, Line{Kind: '-', Text: msg.S(old[o])})
-			}
-			for n := b.NewStart; n < b.NewEnd; n++ {
-				out = append(out, Line{Kind: '+', Text: msg.S(cur[n])})
-			}
-		}
-		for ; o < oEnd; o++ {
-			out = append(out, Line{Kind: ' ', Text: msg.S(old[o])})
-		}
-		i = j + 1
-	}
-	if len(out) == 0 {
-		out = append(out, Line{Kind: ' ', Text: msg.T("idep.nochange")})
-	}
-	return out
-}
-
-// Queue is the changes waiting for the user's decision, oldest first. The
+// State is the changes waiting for the user's decision, oldest first. The
 // first is the one the user is asked about.
-type Queue[From comparable] struct{ list []*Proposal[From] }
+type State struct {
+	waiting []*Proposal
+	last    ID // the ID given last
+}
+
+// Add queues the change of the file at path from oldText to newText, which the
+// agent calls name, after the ones already waiting.
+func (s *State) Add(name, path, oldText, newText string) ID {
+	s.last++
+	p := Proposal{
+		id: s.last, name: name, Path: path, newText: newText,
+		Lines: UnifiedDiff(oldText, newText), Scroll: 0,
+	}
+	s.waiting = append(s.waiting, &p)
+	return p.id
+}
 
 // Len is how many proposals are waiting.
-func (q *Queue[From]) Len() int { return len(q.list) }
+func (s *State) Len() int { return len(s.waiting) }
 
 // First is the proposal being asked about, or nil.
-func (q *Queue[From]) First() *Proposal[From] {
-	if len(q.list) == 0 {
+func (s *State) First() *Proposal {
+	if len(s.waiting) == 0 {
 		return nil
 	}
-	return q.list[0]
+	return s.waiting[0]
 }
 
-// Add queues p after the ones already waiting.
-func (q *Queue[From]) Add(p *Proposal[From]) { q.list = append(q.list, p) }
-
-// Drop takes p out of the queue.
-func (q *Queue[From]) Drop(p *Proposal[From]) {
-	q.list = slices.DeleteFunc(q.list, func(x *Proposal[From]) bool { return x == p })
+// Accept and Reject are the user's decision on the first proposal.
+func (s *State) Accept() []Outcome {
+	p := s.First()
+	if p == nil {
+		return nil
+	}
+	s.Withdraw(p.id)
+	return []Outcome{Accepted{ID: p.id, Path: p.Path, Text: p.newText}}
 }
 
-// DropFrom takes the proposals of from out of the queue.
-func (q *Queue[From]) DropFrom(from From) {
-	q.list = slices.DeleteFunc(q.list, func(p *Proposal[From]) bool { return p.From == from })
+func (s *State) Reject() []Outcome {
+	p := s.First()
+	if p == nil {
+		return nil
+	}
+	s.Withdraw(p.id)
+	return []Outcome{Rejected{ID: p.id, Path: p.Path, Name: p.name}}
 }
 
-// Named is the proposals called name, in order.
-func (q *Queue[From]) Named(name string) []*Proposal[From] {
-	var out []*Proposal[From]
-	for _, p := range q.list {
-		if p.Name == name {
-			out = append(out, p)
-		}
+// Withdraw takes the proposal id out of the queue without a decision: the one
+// who asked is gone.
+func (s *State) Withdraw(id ID) {
+	s.waiting = slices.DeleteFunc(s.waiting, func(p *Proposal) bool { return p.id == id })
+}
+
+// CloseNamed closes the oldest proposal called name, if one is waiting.
+func (s *State) CloseNamed(name string) []Outcome {
+	i := slices.IndexFunc(s.waiting, func(p *Proposal) bool { return p.name == name })
+	if i < 0 {
+		return nil
+	}
+	return s.close(s.waiting[i])
+}
+
+// CloseAll closes every proposal that is waiting.
+func (s *State) CloseAll() []Outcome {
+	var out []Outcome
+	for _, p := range slices.Clone(s.waiting) {
+		out = append(out, s.close(p)...)
 	}
 	return out
 }
 
-// All is a copy of the waiting proposals.
-func (q *Queue[From]) All() []*Proposal[From] { return slices.Clone(q.list) }
+func (s *State) close(p *Proposal) []Outcome {
+	s.Withdraw(p.id)
+	return []Outcome{Closed{ID: p.id, Path: p.Path, Name: p.name}}
+}
+
+// Scroll moves the first proposal by d lines.
+func (s *State) Scroll(d int) {
+	if p := s.First(); p != nil {
+		p.Scroll = max(0, p.Scroll+d)
+	}
+}
+
+// Fit keeps the scroll of the first proposal inside its lines, in a box h rows
+// high. It is the part of drawing it that changes state, so it runs before
+// drawing.
+func (s *State) Fit(h int) {
+	if p := s.First(); p != nil {
+		p.Scroll = min(p.Scroll, max(0, len(p.Lines)-max(1, h-3)))
+	}
+}
+
+// Width and Height are the size of the box a proposal is drawn in, on a screen
+// of w columns or h rows.
+func Width(w int) int  { return min(max(w*4/5, 30), 140) }
+func Height(h int) int { return max(4, h-4) }

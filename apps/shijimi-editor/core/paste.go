@@ -26,7 +26,7 @@ func (a *Core) HandlePaste(in keys.Paste) []Effect {
 		return nil
 	case a.Confirm != nil:
 		return nil
-	case a.IDE.props.Len() > 0, a.Ctx != nil, a.InResizeMode():
+	case a.Proposals.Len() > 0, a.Ctx != nil, a.InResizeMode():
 		return nil
 	case a.Cmd.Open:
 		return a.cmdlineInput(in)

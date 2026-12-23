@@ -255,7 +255,7 @@ func (a *Core) HandleEvent(ev Event) []Effect {
 	case IDECall:
 		return a.handleIDE(ev)
 	case IDECancel:
-		a.IDE.cancelProposal(ev.Reply)
+		a.cancelProposal(ev.Reply)
 		return nil
 	case ChangesLoadedMsg:
 		a.ApplyChanges(ev)

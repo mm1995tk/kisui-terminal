@@ -15,7 +15,7 @@ import (
 // Proposal draws the proposal p of an edit as a box w cells wide and at most
 // maxH rows high: name is the file it changes, as the title shows it, and
 // count is how many proposals are waiting with it.
-func Proposal(p *core.ProposalView, name string, count, w, maxH int) []string {
+func Proposal(p *core.Proposal, name string, count, w, maxH int) []string {
 	body := max(1, maxH-3)
 	title := fmt.Sprintf(i18n.T("idep.title"), core.VisibleText(name))
 	if count > 1 {

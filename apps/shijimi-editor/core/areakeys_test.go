@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/prline"
-	"github.com/mm1995tk/shijimi-editor/core/internal/feature/proposal"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/search"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/ide"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost"
@@ -138,13 +137,13 @@ func TestChangesKeyHelp(t *testing.T) {
 func TestProposalKeyHelp(t *testing.T) {
 	a := newCoreWithText(t, "x\n")
 	reply := make(chan ide.Reply, 1)
-	a.IDE.props.Add(proposal.New[chan<- ide.Reply]("t", "a.txt", "a.txt", "x\n", "y\n", reply))
+	a.propose("t", "a.txt", "x\n", "y\n", reply)
 	checkHelp(t, a, AreaProposal)
-	if a.IDE.props.Len() != 1 || len(reply) != 0 {
+	if a.Proposals.Len() != 1 || len(reply) != 0 {
 		t.Fatal("Esc closing the list rejected the change")
 	}
 	pressKeys(a, "esc")
-	if a.IDE.props.Len() != 0 || len(reply) != 1 {
+	if a.Proposals.Len() != 0 || len(reply) != 1 {
 		t.Error("Esc without the list did not reject the change")
 	}
 }

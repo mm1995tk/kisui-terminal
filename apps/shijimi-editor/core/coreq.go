@@ -22,9 +22,6 @@ func (a *Core) FocusIs(f Focus) bool { return a.Focus == f }
 // FollowCursor makes the next frame scroll to the cursor.
 func (a *Core) FollowCursor() { a.Follow = true }
 
-// ProposalCount is the number of agent changes waiting for the user.
-func (il *IDELink) ProposalCount() int { return il.props.Len() }
-
 // LspEvents is where the language servers send what they have to say.
 func (a *Core) LspEvents() <-chan lsp.Event { return a.Lsp.events }
 

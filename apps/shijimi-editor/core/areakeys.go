@@ -630,7 +630,7 @@ func proposalTable() areaTable {
 			key:   "enter",
 			also:  []string{"y"},
 			label: "areakey.proposal.accept",
-			run:   func(a *Core) []Effect { a.resolveProposal(a.IDE.PropView().ideProposal, true); return nil },
+			run:   func(a *Core) []Effect { a.decided(a.Proposals.Accept()); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -642,7 +642,7 @@ func proposalTable() areaTable {
 			key:   "esc",
 			also:  []string{"ctrl+c", "n", "q"},
 			label: "areakey.proposal.reject",
-			run:   func(a *Core) []Effect { a.resolveProposal(a.IDE.PropView().ideProposal, false); return nil },
+			run:   func(a *Core) []Effect { a.decided(a.Proposals.Reject()); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -654,7 +654,7 @@ func proposalTable() areaTable {
 			key:   "j",
 			also:  []string{"down", "ctrl+d", "pgdown"},
 			label: "areakey.scrolldown",
-			run:   func(a *Core) []Effect { a.IDE.PropView().Scroll++; return nil },
+			run:   func(a *Core) []Effect { a.Proposals.Scroll(1); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -666,7 +666,7 @@ func proposalTable() areaTable {
 			key:   "k",
 			also:  []string{"up", "ctrl+u", "pgup"},
 			label: "areakey.scrollup",
-			run:   func(a *Core) []Effect { p := a.IDE.PropView(); p.Scroll = max(0, p.Scroll-1); return nil },
+			run:   func(a *Core) []Effect { a.Proposals.Scroll(-1); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -939,7 +939,7 @@ func (a *Core) activeArea() Area {
 		return AreaSearch
 	case a.Pal.Open || a.Composer != nil || a.Confirm != nil:
 		return AreaNone
-	case a.IDE.props.Len() > 0:
+	case a.Proposals.Len() > 0:
 		return AreaProposal
 	case a.Ctx != nil || a.Cmd.Open || a.InResizeMode() || a.GUI.changesSpace:
 		return AreaNone

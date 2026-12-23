@@ -1,64 +1,105 @@
 package proposal
 
 import (
+	"fmt"
+	"reflect"
 	"strings"
 	"testing"
-
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 )
 
-func TestUnifiedDiff(t *testing.T) {
-	var old, cur []string
-	for i := 1; i <= 20; i++ {
-		old = append(old, "l"+string(rune('a'+i)))
+// waiting is the state with a proposal for each name, of the change of /name
+// to "name's". Their IDs are 1, 2 and so on.
+func waiting(names ...string) *State {
+	s := State{waiting: nil, last: 0}
+	for _, n := range names {
+		s.Add(n, "/"+n, "x\n", n+"'s")
 	}
-	cur = append(cur, old...)
-	cur[10] = "CHANGED"
-	got := UnifiedDiff(strings.Join(old, "\n")+"\n", strings.Join(cur, "\n")+"\n")
-	var sb strings.Builder
-	for _, l := range got {
-		if l.Kind == '@' {
-			sb.WriteString(tt(l.Text))
-			sb.WriteString("\n")
-			continue
+	return &s
+}
+
+func check(t *testing.T, got []Outcome, want ...Outcome) {
+	t.Helper()
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %#v, want %#v", got, want)
+	}
+}
+
+// The user decides on the first; the next one follows.
+func TestDecide(t *testing.T) {
+	s := waiting("one", "two", "three")
+	if s.First().id != 1 || s.Len() != 3 {
+		t.Fatalf("first = %+v of %d", s.First(), s.Len())
+	}
+	check(t, s.Accept(), Accepted{ID: 1, Path: "/one", Text: "one's"})
+	check(t, s.Reject(), Rejected{ID: 2, Path: "/two", Name: "two"})
+	if s.First().id != 3 {
+		t.Errorf("first = %+v", s.First())
+	}
+	s.Withdraw(3)
+	if s.Len() != 0 || s.First() != nil {
+		t.Errorf("%d left", s.Len())
+	}
+	check(t, s.Accept())
+	check(t, s.Reject())
+}
+
+func TestClose(t *testing.T) {
+	s := waiting("one", "same", "same", "two")
+	check(t, s.CloseNamed("same"), Closed{ID: 2, Path: "/same", Name: "same"})
+	check(t, s.CloseNamed("none"))
+	check(t, s.CloseAll(),
+		Closed{ID: 1, Path: "/one", Name: "one"},
+		Closed{ID: 3, Path: "/same", Name: "same"},
+		Closed{ID: 4, Path: "/two", Name: "two"})
+	check(t, s.CloseAll())
+	if s.Len() != 0 {
+		t.Errorf("%d left", s.Len())
+	}
+}
+
+// The scroll stays inside the lines, and each proposal starts at its top.
+func TestScroll(t *testing.T) {
+	var text strings.Builder
+	for i := range 20 {
+		fmt.Fprintln(&text, i)
+	}
+	s := waiting()
+	s.Add("long", "/a", "", text.String()) // the hunk's head and 20 lines
+	s.Add("next", "/b", "", text.String())
+	s.Scroll(-1)
+	if s.First().Scroll != 0 {
+		t.Errorf("above the top: %d", s.First().Scroll)
+	}
+	s.Scroll(3)
+	s.Fit(10)
+	if s.First().Scroll != 3 {
+		t.Errorf("scroll = %d", s.First().Scroll)
+	}
+	s.Scroll(50)
+	s.Fit(10) // 7 rows of lines
+	if s.First().Scroll != 14 {
+		t.Errorf("at the end: %d", s.First().Scroll)
+	}
+	s.Fit(40)
+	if s.First().Scroll != 0 {
+		t.Errorf("when all lines fit: %d", s.First().Scroll)
+	}
+	s.Scroll(5)
+	s.Reject()
+	if s.First().Scroll != 0 {
+		t.Errorf("the next one starts at %d", s.First().Scroll)
+	}
+}
+
+func TestBox(t *testing.T) {
+	for w, want := range map[int]int{10: 30, 100: 80, 300: 140} {
+		if got := Width(w); got != want {
+			t.Errorf("Width(%d) = %d, want %d", w, got, want)
 		}
-		sb.WriteString(string(l.Kind))
-		sb.WriteString(tt(l.Text))
-		sb.WriteString("\n")
 	}
-	want := "@@ -8,7 +8,7 @@\n li\n lj\n lk\n-ll\n+CHANGED\n lm\n ln\n lo\n"
-	if sb.String() != want {
-		t.Errorf("diff =\n%s\nwant\n%s", sb.String(), want)
-	}
-	if d := UnifiedDiff("a\n", "a\n"); len(d) != 1 {
-		t.Errorf("no-change diff = %v", d)
-	}
-	if d := UnifiedDiff("", "x\ny\n"); tt(d[0].Text) != "@@ -1,0 +1,2 @@" || len(d) != 3 {
-		t.Errorf("new file diff = %v", d)
+	for h, want := range map[int]int{3: 4, 30: 26} {
+		if got := Height(h); got != want {
+			t.Errorf("Height(%d) = %d, want %d", h, got, want)
+		}
 	}
 }
-
-func TestQueue(t *testing.T) {
-	var q Queue[int]
-	p1 := New("one", "/a", "/a", "x\n", "y\n", 1)
-	p2 := New("two", "/b", "/b", "x\n", "y\n", 2)
-	p3 := New("three", "/c", "/c", "x\n", "y\n", 3)
-	q.Add(p1)
-	q.Add(p2)
-	q.Add(p3)
-	if q.First() != p1 || q.Len() != 3 {
-		t.Fatalf("first = %v len = %d", q.First(), q.Len())
-	}
-	q.Drop(p1)
-	if q.First() != p2 {
-		t.Errorf("first after the drop = %v", q.First())
-	}
-	q.Drop(q.Named("two")[0])
-	q.DropFrom(3)
-	if q.Len() != 0 || q.First() != nil {
-		t.Errorf("left %d", q.Len())
-	}
-}
-
-// tt is the plain text of m.
-func tt(m msg.Msg) string { return m.String() }

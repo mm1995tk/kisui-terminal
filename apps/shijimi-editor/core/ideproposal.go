@@ -6,58 +6,55 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/ide"
 )
 
-// ideProposal is a change Claude Code asked to make (openDiff); its call waits
-// for the answer on From.
-type ideProposal = proposal.Proposal[chan<- ide.Reply]
+// The changes Claude Code asks to make (openDiff;
+// core/internal/feature/proposal) in the editor: whose call waits for each, and
+// the answer it gets once the change is decided on.
 
-// ProposalView is what the TUI draws of a Proposal: the one the user is asked
-// about, and how far its diff is scrolled.
-type ProposalView struct {
-	*ideProposal
-	Scroll int
+// propose puts the change of the file at path from oldText to newText to the
+// user. reply gets the answer once they decide.
+func (a *Core) propose(name, path, oldText, newText string, reply chan<- ide.Reply) {
+	if a.IDE.asked == nil {
+		a.IDE.asked = map[proposal.ID]chan<- ide.Reply{}
+	}
+	a.IDE.asked[a.Proposals.Add(name, path, oldText, newText)] = reply
 }
 
-// PropView is the first waiting proposal as the TUI shows it; nil when none.
-// A new first proposal starts at the top.
-func (il *IDELink) PropView() *ProposalView {
-	first := il.props.First()
-	if first == nil {
-		il.shown = nil
-		return nil
-	}
-	if il.shown == nil || il.shown.ideProposal != first {
-		proposalView := ProposalView{ideProposal: first, Scroll: 0}
-		il.shown = &proposalView
-	}
-	return il.shown
+// answer answers the call that waits for the proposal id.
+func (il *IDELink) answer(id proposal.ID, r ide.Reply) {
+	il.asked[id] <- r
+	delete(il.asked, id)
 }
 
-// resolveProposal answers the agent and drops the proposal. The editor never
-// writes the file: that is left to Claude Code after FILE_SAVED.
-func (a *Core) resolveProposal(p *ideProposal, accept bool) {
-	if accept {
-		a.Status.Info("idep.accepted", a.Rel(p.NewPath))
-		a.Explorer.RefreshIn(2) // the client writes the file after this reply
-		p.From <- ide.Saved(p.NewText)
-	} else {
-		a.Status.Info("idep.rejected", a.Rel(p.NewPath))
-		p.From <- ide.Rejected(p.Name)
+// decided does what the outcomes of the proposals ask of the editor: each one
+// is told to the user and answered to the agent.
+func (a *Core) decided(outcomes []proposal.Outcome) {
+	for _, o := range outcomes {
+		switch o := o.(type) {
+		case proposal.Accepted:
+			a.Status.Info("idep.accepted", a.Rel(o.Path))
+			a.Explorer.RefreshIn(2) // the client writes the file after this reply
+			a.IDE.answer(o.ID, ide.Saved(o.Text))
+		case proposal.Rejected:
+			a.Status.Info("idep.rejected", a.Rel(o.Path))
+			a.IDE.answer(o.ID, ide.Rejected(o.Name))
+		case proposal.Closed:
+			// the call is still answered, but the user rejected nothing, so the
+			// status bar must not say so
+			a.Status.Info("idep.decided", a.Rel(o.Path))
+			a.IDE.answer(o.ID, ide.Rejected(o.Name))
+		}
 	}
-	a.IDE.props.Drop(p)
-}
-
-// closeProposal drops a proposal the agent closed itself (close_tab,
-// closeAllDiffTabs), typically after the decision was made on the Claude Code
-// side. The pending request is still answered, but the editor rejected
-// nothing, so the status bar must not say so.
-func (a *Core) closeProposal(p *ideProposal) {
-	a.Status.Info("idep.decided", a.Rel(p.NewPath))
-	p.From <- ide.Rejected(p.Name)
-	a.IDE.props.Drop(p)
 }
 
 // cancelProposal drops the proposal whose client disconnected.
-func (il *IDELink) cancelProposal(reply chan<- ide.Reply) { il.props.DropFrom(reply) }
+func (a *Core) cancelProposal(reply chan<- ide.Reply) {
+	for id, to := range a.IDE.asked {
+		if to == reply {
+			delete(a.IDE.asked, id)
+			a.Proposals.Withdraw(id)
+		}
+	}
+}
 
 // handleProposalKey drives the first pending proposal with the table of
 // AreaProposal: Enter accepts, Esc rejects.
@@ -67,10 +64,4 @@ func (a *Core) handleProposalKey(msg keys.Key) []Effect {
 }
 
 // ProposalH is the height the proposal box is given.
-func (a *Core) ProposalH() int { return max(4, a.ScreenH()-4) }
-
-// fit keeps the scroll of the proposal inside its lines. It is the part of
-// drawing the proposal that changes state, so it runs before drawing (App.fit).
-func (p *ProposalView) fit(a *Core) {
-	p.Scroll = Clamp(p.Scroll, 0, max(0, len(p.Lines)-max(1, a.ProposalH()-3)))
-}
+func (a *Core) ProposalH() int { return proposal.Height(a.ScreenH()) }

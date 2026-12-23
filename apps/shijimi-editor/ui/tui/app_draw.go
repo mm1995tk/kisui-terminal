@@ -221,9 +221,9 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 	if a.core.ContextOpen() {
 		rows = draw.Context(rows, a.core.ContextPreview(), a.core.ScreenW(), a.core.ScreenH())
 	}
-	if a.core.IDE.ProposalsOpen() {
-		p, w := a.core.IDE.PropView(), core.ProposalWidth(a.w)
-		box := draw.Proposal(p, a.core.Rel(p.NewPath), a.core.IDE.ProposalCount(), w, a.core.ProposalH())
+	if a.core.ProposalsOpen() {
+		p, w := a.core.Proposals.First(), core.ProposalWidth(a.w)
+		box := draw.Proposal(p, a.core.Rel(p.Path), a.core.Proposals.Len(), w, a.core.ProposalH())
 		rows = core.OverlayCells(rows, box, (a.w-w)/2, 1)
 	}
 	rows = a.renderKeyHelp(rows, l)
