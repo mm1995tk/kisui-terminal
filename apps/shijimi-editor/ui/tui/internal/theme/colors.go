@@ -7,7 +7,7 @@ var (
 	CEditorBg, CEditorFg, CSideBg, CSideFg, CTabBarBg, CTabInact, CTabInactFg string
 	CAccent, CLineNo, CLineNoCur, CCurLine, CSelection, CMatch, CBorder       string
 	CPaletteBg, CListSel, CListSelUnf, CDirty, CError                         string
-	CIndentGuide                                                              string
+	CIndentGuide, CIndentGuideCur                                             string
 )
 
 // Diff colors; set by Apply.

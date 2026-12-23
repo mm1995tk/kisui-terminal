@@ -301,6 +301,7 @@ func Row(spans ...screen.Span) screen.Line {
 		Marks:  nil,
 		Diag:   nil,
 		Guides: nil,
+		Bright: nil,
 		Blank:  false,
 		Words:  nil,
 		Indent: 0,

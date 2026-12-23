@@ -18,6 +18,9 @@ func Apply(t *core.Theme) {
 	if CIndentGuide = t.IndentGuide; CIndentGuide == "" {
 		CIndentGuide = t.LineNo
 	}
+	if CIndentGuideCur = t.IndentGuideCur; CIndentGuideCur == "" {
+		CIndentGuideCur = t.LineNo
+	}
 	CPaletteBg, CListSel, CListSelUnf = t.PaletteBg, t.ListSel, t.ListSelUnf
 	CDirty, CError = t.Dirty, t.Error
 

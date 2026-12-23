@@ -37,6 +37,7 @@ const (
 	StyleSelection  Style = "selection"
 	StyleMatch      Style = "match"
 	StyleIndent     Style = "indent.guide"
+	StyleIndentCur  Style = "indent.guide.cur"
 	StyleCursor     Style = "cursor"
 	StyleCursorFg   Style = "cursor.fg"
 	StyleBorder     Style = "border"

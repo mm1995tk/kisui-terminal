@@ -157,6 +157,7 @@ func TestGoCommentHasTheCommentColorEverywhere(t *testing.T) {
 		Marks:  nil,
 		Diag:   nil,
 		Guides: nil,
+		Bright: nil,
 		Blank:  false,
 		Words:  nil,
 		Indent: 0,

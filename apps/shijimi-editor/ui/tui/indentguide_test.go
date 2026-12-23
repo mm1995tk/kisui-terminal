@@ -171,3 +171,95 @@ func TestIndentGuideColorOnColoredLines(t *testing.T) {
 		t.Errorf("added line does not draw its guide in %s: %q", theme.GuideColor(theme.CAddBg), line)
 	}
 }
+
+// The guide of the block of the cursor is drawn in its own, brighter color, and
+// only that one.
+func TestBlockGuideColor(t *testing.T) {
+	b := core.NewBuffer()
+	b.Lines = nil
+	for l := range strings.SplitSeq("a {\n    b {\n        c\n\n    }\n}", "\n") {
+		b.Lines = append(b.Lines, []rune(l))
+	}
+	tb := core.NewTab(b)
+	b.Cur.Row, b.Cur.Col = 1, 6 // on the inner {
+	a := appWithTabs(t, nil, tb)
+	o := a.core.EditorOpts(tb, false)
+	o.IndentGuides = true
+	rows := draw.RenderEditor(tb, 40, len(b.Lines), o)
+	fg := func(hex string) string {
+		c := theme.HexRGB(hex)
+		return fmt.Sprintf("38;2;%d;%d;%d;", c[0], c[1], c[2])
+	}
+	// the line numbers may have the same color, so the │ has to be in it
+	drawsGuide := func(row, fg string) bool {
+		for cell := range strings.SplitSeq(row, "\x1b[m") {
+			if strings.Contains(cell, fg) && strings.Contains(cell, "│") {
+				return true
+			}
+		}
+		return false
+	}
+	bright, plain := fg(theme.CIndentGuideCur), fg(theme.CIndentGuide)
+	for i, want := range []bool{false, false, true, true, false, false} { // the blank line too
+		if got := drawsGuide(rows[i], bright); got != want {
+			t.Errorf("row %d has a bright guide = %v, want %v: %q", i, got, want, rows[i])
+		}
+	}
+	if !drawsGuide(rows[2], plain) {
+		t.Errorf("the outer guide is not in the plain color: %q", rows[2])
+	}
+}
+
+// In a unified diff a deleted line inside the block of the cursor has the bright
+// guide too, so the guide is not cut there; one after the block has none.
+func TestBlockGuideOnDeletedLines(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git がありません")
+	}
+	dir := t.TempDir()
+	gitIn(t, dir, "init", "-q")
+	file := filepath.Join(dir, "a.go")
+	os.WriteFile(file, []byte("func f() {\n    a()\n    b()\n    c()\n}\n    d()\n\n"), 0o644)
+	gitIn(t, dir, "add", ".")
+	gitIn(t, dir, "commit", "-q", "-m", "init")
+	os.WriteFile(file, []byte("func f() {\n    a()\n    c()\n}\n\n"), 0o644)
+	a := mustNew(dir, file)
+	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+	a.core.Gd.On = true
+	a.core.Gd.Base = core.BaseHead
+	a.core.Gd.Split = false
+	a.core.ApplyChanges(core.LoadChanges(a.core.Gd.Gen, a.core.Root, core.BaseHead, nil).(core.ChangesLoadedMsg))
+	tb := a.core.CurText()
+	tb.Buf.Cur.Row, tb.Buf.Cur.Col = 1, 4
+	o := a.core.EditorOpts(tb, true).PaneOpts
+	o.IndentGuides = true
+	lines := a.core.BuildDiffPanes(tb, a.core.DiffFor(tb), a.dvGeom(a.layout()), o)[0].Lines
+	want := map[string]bool{"    a()": true, "    b()": true, "    c()": true, "    d()": false}
+	for _, ln := range lines {
+		text := ""
+		for _, sp := range ln.Spans {
+			text += sp.Text
+		}
+		w, ok := want[text]
+		if ok && (len(ln.Bright) > 0) != w {
+			t.Errorf("%q bright = %v, want %v", text, ln.Bright, w)
+		}
+		delete(want, text)
+	}
+	if len(want) > 0 {
+		t.Errorf("lines not shown: %v", want)
+	}
+
+	// scrolled so that the deleted line is the first one shown
+	dv := a.core.DiffFor(tb)
+	g := a.dvGeom(a.layout())
+	g.H = 1
+	tb.Buf.ScrollRow, dv.SubRow, dv.Sub = 1, 1, 1 // one row below "    a()"
+	ln := a.core.BuildDiffPanes(tb, dv, g, o)[0].Lines[0]
+	if !ln.HasMark(screen.MarkDeleted) {
+		t.Fatalf("the view does not start at the deleted line: %+v", ln)
+	}
+	if len(ln.Bright) == 0 {
+		t.Error("the deleted line at the top of the view has no bright guide")
+	}
+}

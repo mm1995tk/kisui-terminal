@@ -54,6 +54,7 @@ func SignatureOverlay(h *lsp.SignatureHelp, pane string, at *screen.Pos) screen.
 		Marks:  nil,
 		Diag:   nil,
 		Guides: nil,
+		Bright: nil,
 		Blank:  false,
 		Words:  nil,
 		Indent: 0,

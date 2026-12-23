@@ -844,6 +844,17 @@ func (a *Core) BuildDiffPanes(t *Tab, dv *DiffView, g DiffGeom, o PaneOpts) []sc
 
 	colors := t.Hl.Colors(b)
 	unit := guideUnit(b, o)
+	block := paneBlock(b, colors, o)
+	var leftBlock *guideBlock // of the cursor of the left side
+	if lt := dv.Left; two && lt != nil {
+		lo := a.EditorOpts(lt, false).PaneOpts
+		lo.IndentGuides = o.IndentGuides
+		leftBlock = paneBlock(lt.Buf, lt.Hl.Colors(lt.Buf), lo)
+	}
+	lastNew := -1 // the last line of the buffer before the row
+	for i := min(start, len(dv.Rows)) - 1; i >= 0 && lastNew < 0; i-- {
+		lastNew = dv.Rows[i].New // -1 on a row that has none
+	}
 	notes := a.marksOn(t)
 	topOld := true
 	for i := 0; i < g.H && start+i < len(dv.Rows); i++ {
@@ -856,6 +867,10 @@ func (a *Core) BuildDiffPanes(t *Tab, dv *DiffView, g DiffGeom, o PaneOpts) []sc
 			right.Lines = append(right.Lines, noteLine(r.NoteOf, notes[r.NoteOf]))
 		case r.New >= 0:
 			ln := textLine(b, colors, r.New, o, unit)
+			lastNew = r.New
+			if block.has(r.New) {
+				block.brighten(&ln)
+			}
 			if r.Changed {
 				kind := gitdiff.HunkMark(r.Hunk)
 				style := screen.StyleDiffAddSign
@@ -870,11 +885,20 @@ func (a *Core) BuildDiffPanes(t *Tab, dv *DiffView, g DiffGeom, o PaneOpts) []sc
 		case two || r.Bubble: // the bubble is drawn over its rows
 			right.Lines = append(right.Lines, blankLine())
 		default:
-			right.Lines = append(right.Lines, oldLine(dv, r, o, unit))
+			ln := oldLine(dv, r, o, unit)
+			// a deleted line does not cut the bright guide of the lines around it
+			if block.has(lastNew) || block.has(lastNew+1) {
+				block.brighten(&ln)
+			}
+			right.Lines = append(right.Lines, ln)
 		}
 		if two {
 			if r.Old >= 0 {
-				leftLines = append(leftLines, oldLine(dv, r, o, unit))
+				ln := oldLine(dv, r, o, unit)
+				if leftBlock.has(r.Old) {
+					leftBlock.brighten(&ln)
+				}
+				leftLines = append(leftLines, ln)
 			} else {
 				leftLines = append(leftLines, blankLine())
 			}

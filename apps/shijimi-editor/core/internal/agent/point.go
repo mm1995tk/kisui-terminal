@@ -282,6 +282,7 @@ func (pg *Pointing) Overlay(w, rows int) screen.Overlay {
 			Marks:  nil,
 			Diag:   nil,
 			Guides: nil,
+			Bright: nil,
 			Blank:  false,
 			Words:  nil,
 			Indent: 0,

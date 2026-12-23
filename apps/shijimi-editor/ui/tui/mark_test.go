@@ -146,6 +146,7 @@ func TestThreadMarkBeforeTheDiamond(t *testing.T) {
 		Marks:  []screen.Mark{{Kind: screen.MarkNote, Style: screen.StyleMark}},
 		Diag:   nil,
 		Guides: nil,
+		Bright: nil,
 		Blank:  false,
 		Words:  nil,
 		Indent: 0,

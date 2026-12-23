@@ -4,7 +4,7 @@ import "github.com/mm1995tk/shijimi-editor/core/screen"
 
 // Palette は、screen.Style（意味の名前）→ このテーマの色の対応を返す。
 // テーマの色の表（TUI は themeTables でこれを引く）。
-// Control と IndentGuide は空のとき、applyTheme と同じ代わりの色を使う。
+// Control と IndentGuide・IndentGuideCur は空のとき、applyTheme と同じ代わりの色を使う。
 func (t *Theme) Palette() screen.Palette {
 	s := t.Syntax
 	control := s.Control
@@ -14,6 +14,10 @@ func (t *Theme) Palette() screen.Palette {
 	guide := t.IndentGuide
 	if guide == "" {
 		guide = t.LineNo
+	}
+	guideCur := t.IndentGuideCur
+	if guideCur == "" {
+		guideCur = t.LineNo
 	}
 	return screen.Palette{
 		screen.StyleSyntaxText: s.Text, screen.StyleSyntaxComment: s.Comment,
@@ -30,7 +34,7 @@ func (t *Theme) Palette() screen.Palette {
 		screen.StyleEditorBg: t.EditorBg, screen.StyleEditorFg: t.EditorFg,
 		screen.StyleLineNo: t.LineNo, screen.StyleLineNoCur: t.LineNoCur,
 		screen.StyleCurLine: t.CurLine, screen.StyleSelection: t.Selection, screen.StyleMatch: t.Match,
-		screen.StyleIndent: guide, screen.StyleCursor: t.Cursor, screen.StyleCursorFg: t.CursorFg,
+		screen.StyleIndent: guide, screen.StyleIndentCur: guideCur, screen.StyleCursor: t.Cursor, screen.StyleCursorFg: t.CursorFg,
 		screen.StyleBorder: t.Border, screen.StyleAccent: t.Accent, screen.StyleDirty: t.Dirty,
 		screen.StyleError: t.Error, screen.StyleStrong: t.Strong, screen.StyleDim: t.Dim,
 		screen.StyleHeading: t.Heading,

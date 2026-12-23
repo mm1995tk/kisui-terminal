@@ -157,7 +157,7 @@ multiplexer = "auto"      # "auto" / "herdr" / "tmux" / "zellij" / "cmux" / "gui
 | `editor.file-icons` | Icons in the file tree and the title row | [Files and search](files.md) |
 | `editor.mermaid-command` | Command that converts mermaid to PNG | [Preview](preview.md) |
 | `editor.watch-files` | Whether to reflect external changes | [Files and search](files.md) |
-| `editor.indent-guides.render` | Whether to draw indent guides (default true) | — |
+| `editor.indent-guides.render` | Whether to draw indent guides (default true). The guide of the block the cursor is in (the innermost brackets that span lines) is brighter | — |
 | `editor.mouse-hover` | Whether to show hover when the mouse rests on a word | [LSP](lsp.md) |
 | `editor.auto-save.after-delay` | Auto save | [Files and search](files.md) |
 | `editor.auto-save.on-switch` | No longer used. It was what `kisui serve` did with a workspace's open files when the workspace switched folders, and `kisui serve` no longer edits files. It is still accepted (`save` or `discard`) so that a file that has it keeps loading, and it is not required when auto save is off | — |
