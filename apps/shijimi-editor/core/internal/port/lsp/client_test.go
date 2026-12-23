@@ -162,6 +162,10 @@ func TestSemanticTokensUnsupported(t *testing.T) {
 		wait:               nil,
 		events:             nil,
 		dead:               nil,
+		dmu:                sync.Mutex{},
+		opened:             false,
+		failed:             false,
+		queued:             nil,
 		completionTriggers: "",
 		signatureTriggers:  "",
 	}
@@ -189,6 +193,10 @@ func TestSemanticTokensNoFull(t *testing.T) {
 			wait:               nil,
 			events:             nil,
 			dead:               nil,
+			dmu:                sync.Mutex{},
+			opened:             false,
+			failed:             false,
+			queued:             nil,
 			completionTriggers: "",
 			signatureTriggers:  "",
 		}

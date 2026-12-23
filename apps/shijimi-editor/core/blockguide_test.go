@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/hang"
 )
 
 // brightRows are the rows of src whose guide at column col is bright with the
@@ -22,6 +23,7 @@ func brightRows(t *testing.T, src string, at buffer.Pos, col int) []int {
 		diags:        nil,
 		point:        nil,
 		marks:        nil,
+		bubble:       hang.Bubble{After: 0, Rows: 0},
 	})
 	var rows []int
 	for _, ln := range p.Lines {

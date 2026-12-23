@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/hang"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/lsp"
 )
@@ -41,6 +42,7 @@ func TestBuildTextPane(t *testing.T) {
 		title:  nil,
 		point:  nil,
 		marks:  nil,
+		bubble: hang.Bubble{After: 0, Rows: 0},
 	})
 
 	if p.Kind != KindText || p.CurLine != 1 {
@@ -104,6 +106,7 @@ func TestPaneSyntaxStyles(t *testing.T) {
 		diags:        nil,
 		point:        nil,
 		marks:        nil,
+		bubble:       hang.Bubble{After: 0, Rows: 0},
 	})
 	got := p.Lines[0].Spans
 	want := []style.Span{

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/hang"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/prline"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost"
 )
@@ -150,6 +151,7 @@ func TestCardOverlayOfBaseThread(t *testing.T) {
 		diags:        nil,
 		point:        nil,
 		marks:        nil,
+		bubble:       hang.Bubble{After: 0, Rows: 0},
 	})[0].ID
 	if base == file {
 		t.Fatalf("the pane of the base has the ID of the file's: %q", base)

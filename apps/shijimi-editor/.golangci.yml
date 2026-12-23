@@ -23,6 +23,7 @@ linters:
       default-signifies-exhaustive: false
     exhaustruct_v5:
       # 外のモジュールの構造体（tea.KeyPressMsg など）は見ない
+      # パターンは、パッケージのパスを付けた型の名前の全体に合わせる（途中までのパターンはどの型にも合わない）
       explicit-mode: true
       enforce-patterns:
-        - ^github\.com/mm1995tk/shijimi-editor/
+        - ^github\.com/mm1995tk/shijimi-editor/.+
