@@ -2,13 +2,18 @@ package core
 
 import (
 	"github.com/mm1995tk/shijimi-editor/core/input"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/proposal"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/ide"
 )
+
+// ideProposal is a change Claude Code asked to make (openDiff); its call waits
+// for the answer on From.
+type ideProposal = proposal.Proposal[chan<- ide.Reply]
 
 // ProposalView is what the TUI draws of a Proposal: the one the user is asked
 // about, and how far its diff is scrolled.
 type ProposalView struct {
-	*ide.Proposal
+	*ideProposal
 	Scroll int
 }
 
@@ -20,8 +25,8 @@ func (il *IDELink) PropView() *ProposalView {
 		il.shown = nil
 		return nil
 	}
-	if il.shown == nil || il.shown.Proposal != first {
-		proposalView := ProposalView{Proposal: first, Scroll: 0}
+	if il.shown == nil || il.shown.ideProposal != first {
+		proposalView := ProposalView{ideProposal: first, Scroll: 0}
 		il.shown = &proposalView
 	}
 	return il.shown
@@ -29,27 +34,30 @@ func (il *IDELink) PropView() *ProposalView {
 
 // resolveProposal answers the agent and drops the proposal. The editor never
 // writes the file: that is left to Claude Code after FILE_SAVED.
-func (a *Core) resolveProposal(p *ide.Proposal, accept bool) {
+func (a *Core) resolveProposal(p *ideProposal, accept bool) {
 	if accept {
 		a.Status.Info("idep.accepted", a.Rel(p.NewPath))
 		a.treeTicks = treeRefreshTicks - 2 // the client writes the file after this reply
+		p.From <- ide.Saved(p.NewText)
 	} else {
 		a.Status.Info("idep.rejected", a.Rel(p.NewPath))
+		p.From <- ide.Rejected(p.Name)
 	}
-	a.IDE.props.Resolve(p, accept)
+	a.IDE.props.Drop(p)
 }
 
 // closeProposal drops a proposal the agent closed itself (close_tab,
 // closeAllDiffTabs), typically after the decision was made on the Claude Code
 // side. The pending request is still answered, but the editor rejected
 // nothing, so the status bar must not say so.
-func (a *Core) closeProposal(p *ide.Proposal) {
+func (a *Core) closeProposal(p *ideProposal) {
 	a.Status.Info("idep.decided", a.Rel(p.NewPath))
-	a.IDE.props.Close(p)
+	p.From <- ide.Rejected(p.Name)
+	a.IDE.props.Drop(p)
 }
 
 // cancelProposal drops the proposal whose client disconnected.
-func (il *IDELink) cancelProposal(reply chan<- ide.Reply) { il.props.Cancel(reply) }
+func (il *IDELink) cancelProposal(reply chan<- ide.Reply) { il.props.DropFrom(reply) }
 
 // handleProposalKey drives the first pending proposal with the table of
 // AreaProposal: Enter accepts, Esc rejects.

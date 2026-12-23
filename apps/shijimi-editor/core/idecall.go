@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/regular"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/proposal"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/ide"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
@@ -22,8 +23,8 @@ import (
 // reported.
 type IDELink struct {
 	server *ide.Server
-	props  ide.Proposals // agent changes waiting for the user's decision
-	shown  *ProposalView // the first of them as drawn (PropView)
+	props  proposal.Queue[chan<- ide.Reply] // agent changes waiting for the user's decision
+	shown  *ProposalView                    // the first of them as drawn (PropView)
 	sel    ide.SelectionTracker
 }
 
@@ -265,7 +266,7 @@ func (a *Core) ideCall(m IDECall) (res ide.Reply, cmd []Effect, pending bool) {
 		}
 		oldPath, newPath := a.ideAbs(args.OldPath), a.ideAbs(args.NewPath)
 		old, _ := regular.ReadFile(oldPath)
-		a.IDE.props.Add(ide.NewProposal(args.TabName, oldPath, newPath, string(old), args.NewText, m.Reply))
+		a.IDE.props.Add(proposal.New(args.TabName, oldPath, newPath, string(old), args.NewText, m.Reply))
 		return ide.Reply{Content: nil, Err: nil}, nil, true
 	case "closeAllDiffTabs":
 		n := a.IDE.props.Len()

@@ -13,6 +13,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/agent"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/lspui"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/proposal"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/ide"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
@@ -247,7 +248,7 @@ func TestReviewToRoot(t *testing.T) {
 		Tour:    nil,
 		IDE: IDELink{
 			server: nil,
-			props:  ide.Proposals{},
+			props:  proposal.Queue[chan<- ide.Reply]{},
 			shown:  nil,
 			sel:    ide.SelectionTracker{},
 		},

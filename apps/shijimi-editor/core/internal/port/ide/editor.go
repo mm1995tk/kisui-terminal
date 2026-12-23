@@ -1,19 +1,16 @@
 package ide
 
 import (
-	"fmt"
 	"net/url"
-	"slices"
 	"strings"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/diff"
-	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
 // The part of the Claude Code connection that is the editor's content: the
-// tools offered, the selection reported, and the changes waiting for the
-// user's decision. The server (Server, ide.go) does not depend on it: cmd
+// tools offered, the answers to them and the selection reported. The changes
+// waiting for the user's decision are proposal's
+// (core/internal/feature/proposal). The server (Server, ide.go) does not depend on it: cmd
 // makes one server for the whole program and hands it to the front end, which
 // delivers its calls to core as IDECall Events. See docs/design/gui-protocol.md.
 
@@ -65,6 +62,18 @@ func Tools() []Tool {
 type Reply struct {
 	Content []Content
 	Err     error
+}
+
+// Saved answers openDiff when the change is accepted. Claude Code writes the
+// file itself after it.
+func Saved(newText string) Reply {
+	return Reply{Content: []Content{Text("FILE_SAVED"), Text(newText)}, Err: nil}
+}
+
+// Rejected answers openDiff for the diff called name when the change is not
+// accepted, or the diff was closed.
+func Rejected(name string) Reply {
+	return Reply{Content: []Content{Text("DIFF_REJECTED"), Text(name)}, Err: nil}
 }
 
 // Pos is a position in a file, as the IDE protocol numbers it. Pos,
@@ -184,141 +193,4 @@ func SelectText(b *buffer.Buffer, start, end string) {
 		}
 	}
 	b.SelectRange(s, e)
-}
-
-// diffContext is how many unchanged lines surround each change.
-const diffContext = 3
-
-// PropLine is a line of a proposal's diff.
-type PropLine struct {
-	Kind byte // ' ', '+', '-' or '@'
-	Text msg.Msg
-}
-
-// Proposal is a change the agent asked to apply with OpenDiff. Accepting
-// answers FILE_SAVED; Claude Code then writes the file itself, as it does for
-// the VS Code extension, and the file watcher picks the change up.
-type Proposal struct {
-	Name             string
-	OldPath, NewPath string
-	NewText          string
-	Lines            []PropLine
-	reply            chan<- Reply
-}
-
-// NewProposal makes the proposal of newText for newPath, whose old contents are
-// oldText. reply gets the answer when the user decides.
-func NewProposal(name, oldPath, newPath, oldText, newText string, reply chan<- Reply) *Proposal {
-	proposal := Proposal{
-		Name: name, OldPath: oldPath, NewPath: newPath, NewText: newText,
-		Lines: UnifiedDiff(oldText, newText), reply: reply,
-	}
-	return &proposal
-}
-
-func splitLines(s string) []string {
-	if s == "" {
-		return nil
-	}
-	return strings.Split(strings.TrimSuffix(s, "\n"), "\n")
-}
-
-// UnifiedDiff renders the change from oldText to newText as hunks.
-func UnifiedDiff(oldText, newText string) []PropLine {
-	old, cur := splitLines(oldText), splitLines(newText)
-	blocks := diff.Lines(old, cur)
-	var out []PropLine
-	for i := 0; i < len(blocks); {
-		// group blocks whose context windows touch
-		j := i
-		for j+1 < len(blocks) && blocks[j+1].OldStart-blocks[j].OldEnd <= 2*diffContext {
-			j++
-		}
-		first, last := blocks[i], blocks[j]
-		oStart := max(0, first.OldStart-diffContext)
-		oEnd := min(len(old), last.OldEnd+diffContext)
-		nStart := first.NewStart - (first.OldStart - oStart)
-		nEnd := last.NewEnd + (oEnd - last.OldEnd)
-		out = append(out, PropLine{Kind: '@', Text: msg.S(fmt.Sprintf("@@ -%d,%d +%d,%d @@", oStart+1, oEnd-oStart, nStart+1, nEnd-nStart))})
-		o := oStart
-		for _, b := range blocks[i : j+1] {
-			for ; o < b.OldStart; o++ {
-				out = append(out, PropLine{Kind: ' ', Text: msg.S(old[o])})
-			}
-			for ; o < b.OldEnd; o++ {
-				out = append(out, PropLine{Kind: '-', Text: msg.S(old[o])})
-			}
-			for n := b.NewStart; n < b.NewEnd; n++ {
-				out = append(out, PropLine{Kind: '+', Text: msg.S(cur[n])})
-			}
-		}
-		for ; o < oEnd; o++ {
-			out = append(out, PropLine{Kind: ' ', Text: msg.S(old[o])})
-		}
-		i = j + 1
-	}
-	if len(out) == 0 {
-		out = append(out, PropLine{Kind: ' ', Text: msg.T("idep.nochange")})
-	}
-	return out
-}
-
-// Proposals are the changes waiting for the user's decision, oldest first.
-// The first is the one the user is asked about.
-type Proposals struct{ list []*Proposal }
-
-// Len is how many proposals are waiting.
-func (q *Proposals) Len() int { return len(q.list) }
-
-// First is the proposal being asked about, or nil.
-func (q *Proposals) First() *Proposal {
-	if len(q.list) == 0 {
-		return nil
-	}
-	return q.list[0]
-}
-
-// Add queues p after the ones already waiting.
-func (q *Proposals) Add(p *Proposal) { q.list = append(q.list, p) }
-
-// Resolve answers the agent and drops the proposal. The editor never writes
-// the file: that is left to Claude Code after FILE_SAVED.
-func (q *Proposals) Resolve(p *Proposal, accept bool) {
-	if accept {
-		p.reply <- Reply{Content: []Content{Text("FILE_SAVED"), Text(p.NewText)}, Err: nil}
-	} else {
-		p.reply <- Reply{Content: []Content{Text("DIFF_REJECTED"), Text(p.Name)}, Err: nil}
-	}
-	q.drop(p)
-}
-
-// Close drops a proposal the agent closed itself (close_tab, closeAllDiffTabs),
-// typically after the decision was made on the Claude Code side. The pending
-// request is still answered, but the editor rejected nothing.
-func (q *Proposals) Close(p *Proposal) {
-	p.reply <- Reply{Content: []Content{Text("DIFF_REJECTED"), Text(p.Name)}, Err: nil}
-	q.drop(p)
-}
-
-// Named is the proposals called name, in order.
-func (q *Proposals) Named(name string) []*Proposal {
-	var out []*Proposal
-	for _, p := range q.list {
-		if p.Name == name {
-			out = append(out, p)
-		}
-	}
-	return out
-}
-
-// All is a copy of the waiting proposals.
-func (q *Proposals) All() []*Proposal { return slices.Clone(q.list) }
-
-// Cancel drops the proposal whose client disconnected.
-func (q *Proposals) Cancel(reply chan<- Reply) {
-	q.list = slices.DeleteFunc(q.list, func(p *Proposal) bool { return p.reply == reply })
-}
-
-func (q *Proposals) drop(p *Proposal) {
-	q.list = slices.DeleteFunc(q.list, func(x *Proposal) bool { return x == p })
 }
