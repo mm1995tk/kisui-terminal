@@ -63,7 +63,7 @@ type Core struct {
 	Explorer       *explorer.Tree // the file tree (explorer.go)
 	shared         *Shared        // what the process has one of (open files, the build)
 	Pal            *Palette
-	wsPick         symbolPicker // the project symbol picker (symbols.go)
+	symbolServer   *lsp.Client // the server the open list of the project's symbols asks (symbols.go)
 	Search         *search.Panel
 	Tabs           []*Tab
 	jumps          jumpList // positions to return to (Ctrl+O / Ctrl+I; jumplist.go)
@@ -82,7 +82,7 @@ type Core struct {
 	Cmd  CmdLine // the bottom command line ("/" search, "#" go to line, "s" select; commands.go)
 	Find FindBar // the find bar (Ctrl+F in insert mode)
 
-	LspUI   lspui.State // what is shown of the language servers: the hover, the completion list and the signature help (lspui.go)
+	LspUI   lspui.State // what is shown of the language servers: the hover, the completion list, the signature help and the project's symbols (lspui.go)
 	snip    *snippetSession
 	Ctx     *CtxPreview
 	Agent   agent.State // what agents show: the lines pointed at, the tour and the marks (agent.go)
@@ -280,7 +280,7 @@ func build(sh *Shared, p Port, root string, single bool) (*Core, error) {
 		GitTop:         "",
 		releases:       false,
 		copyOnOpenFail: "",
-		wsPick:         symbolPicker{rows: nil, client: nil},
+		symbolServer:   nil,
 		Tabs:           nil,
 		jumps:          jumpList{list: nil, idx: 0},
 		Active:         0,
@@ -1338,7 +1338,7 @@ func (a *Core) paletteInput(msg keys.Event) []Effect {
 	p.Sel = 0
 	p.filter(a.Commands)
 	if p.picking && p.live && p.Input.Value() != old {
-		return p.queryLater()
+		return a.lspDid(a.LspUI.Symbols.Typed())
 	}
 	return nil
 }

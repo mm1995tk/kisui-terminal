@@ -47,10 +47,8 @@ type Palette struct {
 	pickAll   []PaletteItem
 	OnPick    func(index int) []Effect
 
-	// live is set when the list comes from a server query (see pickLive);
-	// liveSeq numbers the edits so that late answers can be told apart.
-	live    bool
-	liveSeq int
+	// live is set when the list comes from a server query (see pickLive).
+	live bool
 
 	// tr turns a message into text, for the places that match or measure words.
 	tr func(msg.Msg) string
@@ -71,7 +69,6 @@ func newPalette() *Palette {
 		pickAll:   nil,
 		OnPick:    nil,
 		live:      false,
-		liveSeq:   0,
 	}
 	return &palette
 }
@@ -324,11 +321,10 @@ func (p *Palette) Pick(title msg.Msg, items []PaletteItem, onPick func(int) []Ef
 
 // pickLive is pick for a list the language server filters: the list is not
 // fuzzy-filtered here. The caller asks the server after each edit of the
-// input (queryLater) and puts the answer in with setPickItems.
+// input (paletteInput) and puts the answer in with setPickItems.
 func (p *Palette) pickLive(title msg.Msg, onPick func(int) []Effect) []Effect {
 	cmd := p.Pick(title, nil, onPick)
 	p.live = true
-	p.liveSeq++
 	p.Input.Placeholder = msg.T("palette.typename")
 	return cmd
 }

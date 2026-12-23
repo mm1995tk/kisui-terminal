@@ -1,10 +1,12 @@
 // Package lspui is what the editor shows of the language servers: the hover
 // popup (its Markdown parsed into sections, laid out to a width, scrolled and
-// selected, and the pointer that opens it), the completion list and the
-// signature help. It takes what a server answered (core/internal/base/lspdata)
-// and the file shown, drops the answers that are stale, and gives back what is
-// left to do as Outcomes; core asks the servers and carries the outcomes out
-// (core/lspui.go). The types the UIs draw are named in core/api_lspui.go.
+// selected, and the pointer that opens it), the completion list, the signature
+// help, the lists of places, diagnostics, symbols and code actions to pick
+// from, and the roles that semantic tokens give the text. It takes what a
+// server answered (core/internal/base/lspdata) and the file shown, drops the
+// answers that are stale, and gives back what is left to do as Outcomes; core
+// asks the servers and carries the outcomes out (core/lspui.go). The types the
+// UIs draw are named in core/api_lspui.go.
 package lspui
 
 import "github.com/mm1995tk/shijimi-editor/core/internal/base/style"

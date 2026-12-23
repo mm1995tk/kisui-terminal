@@ -1,11 +1,17 @@
 package core
 
 import (
+	"context"
+	"encoding/json"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/lspdata"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/lspui"
+	"github.com/mm1995tk/shijimi-editor/core/internal/port/lsp/lsptest"
 )
 
 // answered is a core with text in insert mode, the cursor at its end, and the
@@ -74,110 +80,184 @@ func TestPointerOnAWordWaitsBeforeItsHover(t *testing.T) {
 	}
 }
 
-func TestOnLocation(t *testing.T) {
-	loc := lspdata.Location{URI: lspdata.URI("/a.go"), Range: lspdata.Range{
-		Start: lspdata.Position{Line: 3, Character: 5},
-		End:   lspdata.Position{Line: 3, Character: 10},
-	}}
-	cases := []struct {
-		path string
-		pos  lspdata.Position
-		want bool
-	}{
-		{path: "/a.go", pos: lspdata.Position{Line: 3, Character: 5}, want: true},
-		{path: "/a.go", pos: lspdata.Position{Line: 3, Character: 7}, want: true},
-		{path: "/a.go", pos: lspdata.Position{Line: 3, Character: 10}, want: true},
-		{path: "/a.go", pos: lspdata.Position{Line: 3, Character: 4}, want: false},
-		{path: "/a.go", pos: lspdata.Position{Line: 3, Character: 11}, want: false},
-		{path: "/a.go", pos: lspdata.Position{Line: 2, Character: 7}, want: false},
-		{path: "/b.go", pos: lspdata.Position{Line: 3, Character: 7}, want: false},
+// withServer is a core on a.go, which holds src, whose language server has
+// every capability and answers with answer.
+func withServer(t *testing.T, src string, answer lsptest.Answer) *Core {
+	t.Helper()
+	dir := t.TempDir()
+	f := filepath.Join(dir, "a.go")
+	if err := os.WriteFile(f, []byte(src), 0o644); err != nil {
+		t.Fatal(err)
 	}
-	for _, c := range cases {
-		if got := onLocation([]lspdata.Location{loc}, c.path, c.pos); got != c.want {
-			t.Errorf("%s %+v: got %v, want %v", c.path, c.pos, got, c.want)
+	a := newCoreAt(dir, "")
+	a.Lsp.start = lsptest.Start(map[string]any{
+		"definitionProvider":      true,
+		"codeActionProvider":      map[string]any{"resolveProvider": true},
+		"workspaceSymbolProvider": true,
+	}, answer)
+	t.Cleanup(a.Lsp.stopAll)
+	resized(a, 100, 30)
+	if !a.OpenFile(f) {
+		t.Fatal("a.go did not open")
+	}
+	a.Focus = FocusEditor
+	ready(t, a, a.CurText())
+	return a
+}
+
+// ask makes the request that effs asks for and hands the core its reply.
+func ask(t *testing.T, a *Core, effs []Effect) []Effect {
+	t.Helper()
+	if len(effs) != 1 {
+		t.Fatalf("effects = %#v (%s)", effs, a.Status.Msg)
+	}
+	r, ok := effs[0].(RunLSP)
+	if !ok {
+		t.Fatalf("effects = %#v", effs)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), LspTimeout)
+	defer cancel()
+	ev := r.Run(ctx)
+	if ev == nil {
+		return nil
+	}
+	return a.HandleEvent(ev)
+}
+
+// place is a location in the file shown, as a server writes it.
+func place(a *Core, row int) map[string]any {
+	at := lspdata.Position{Line: row, Character: 0}
+	return map[string]any{"uri": lspdata.URI(a.CurText().Buf.Path), "range": lspdata.Range{Start: at, End: at}}
+}
+
+func TestDefinitionIsGoneTo(t *testing.T) {
+	var a *Core
+	var found []any
+	a = withServer(t, "package a\n\nvar x int\nvar y int\n", func(string, json.RawMessage) any { return found })
+	ask(t, a, a.gotoDefinition())
+	if a.Status.Msg.String() != "lspui.notfound(lspui.definition())" || !a.Status.Err {
+		t.Errorf("none: %+v", a.Status)
+	}
+	found = []any{place(a, 2)}
+	ask(t, a, a.gotoDefinition())
+	if got := a.CurText().Buf.Cur.Row; got != 2 || a.Pal.Open {
+		t.Errorf("one: row %d, list %v", got, a.Pal.Open)
+	}
+	a.CurText().Buf.Cur.Row = 0
+	found = []any{place(a, 2), place(a, 3)}
+	ask(t, a, a.gotoDefinition())
+	if !a.Pal.Open || len(a.Pal.pickAll) != 2 || a.Pal.pickAll[1].Label.String() != "a.go:4" || a.Pal.pickAll[1].Detail.String() != "var y int" {
+		t.Fatalf("two: %+v", a.Pal.pickAll)
+	}
+	a.Pal.OnPick(1)
+	if got := a.CurText().Buf.Cur.Row; got != 3 {
+		t.Errorf("picked: row %d", got)
+	}
+}
+
+// The action that is picked goes back to its server for its edit, the edit is
+// made, and the server runs its command.
+func TestCodeActionIsResolvedAndRun(t *testing.T) {
+	ran := make(chan string, 1)
+	var a *Core
+	a = withServer(t, "package a\n", func(method string, params json.RawMessage) any {
+		switch method {
+		case "textDocument/codeAction":
+			return []any{
+				map[string]any{"title": "extract", "kind": "refactor"},
+				map[string]any{"title": "fix", "kind": "quickfix"},
+			}
+		case "codeAction/resolve":
+			var act map[string]any
+			json.Unmarshal(params, &act)
+			start := lspdata.Position{Line: 0, Character: 8}
+			end := lspdata.Position{Line: 0, Character: 9}
+			act["edit"] = map[string]any{"changes": map[string]any{
+				lspdata.URI(a.CurText().Buf.Path): []lspdata.TextEdit{{Range: lspdata.Range{Start: start, End: end}, NewText: "b"}},
+			}}
+			act["command"] = map[string]any{"title": "", "command": "after " + act["title"].(string)}
+			return act
+		case "workspace/executeCommand":
+			var cmd lspdata.Command
+			json.Unmarshal(params, &cmd)
+			ran <- cmd.Command
 		}
+		return nil
+	})
+	ask(t, a, a.codeAction())
+	if len(a.Pal.pickAll) != 2 || a.Pal.pickAll[0].Label.String() != "fix" {
+		t.Fatalf("list: %+v", a.Pal.pickAll)
+	}
+	effs := ask(t, a, a.Pal.OnPick(0))
+	if got := a.CurText().Buf.Text(); got != "package b\n" {
+		t.Errorf("text = %q", got)
+	}
+	ask(t, a, effs)
+	select {
+	case got := <-ran:
+		if got != "after fix" {
+			t.Errorf("ran %q", got)
+		}
+	default:
+		t.Error("the command did not run")
 	}
 }
 
-func TestWithoutLocation(t *testing.T) {
-	at := func(line, c0, c1 int) lspdata.Location {
-		return lspdata.Location{URI: lspdata.URI("/a.go"), Range: lspdata.Range{
-			Start: lspdata.Position{Line: line, Character: c0},
-			End:   lspdata.Position{Line: line, Character: c1},
-		}}
+func TestProjectSymbolsAreAskedForAsTheInputChanges(t *testing.T) {
+	var a *Core
+	a = withServer(t, "package a\n\nfunc run() {}\n", func(_ string, params json.RawMessage) any {
+		var p struct{ Query string }
+		json.Unmarshal(params, &p)
+		return []any{map[string]any{"name": p.Query + "un", "kind": 12, "location": place(a, 2)}}
+	})
+	a.workspaceSymbols()
+	effs := a.HandlePaste(keys.Paste{Content: "r"})
+	if len(effs) != 1 {
+		t.Fatalf("effects = %#v", effs)
 	}
-	pos := lspdata.Position{Line: 3, Character: 7}
-	if got := withoutLocation([]lspdata.Location{at(3, 5, 10)}, "/a.go", pos); len(got) != 0 {
-		t.Errorf("declaration only: got %v, want empty", got)
+	timer, ok := effs[0].(StartTimer)
+	if !ok {
+		t.Fatalf("effects = %#v", effs)
 	}
-	got := withoutLocation([]lspdata.Location{at(3, 5, 10), at(8, 1, 6)}, "/a.go", pos)
-	if len(got) != 1 || got[0].Range.Start.Line != 8 {
-		t.Errorf("got %v, want only the usage on line 8", got)
+	ask(t, a, a.HandleEvent(timer.Fire))
+	if len(a.Pal.pickAll) != 1 || a.Pal.pickAll[0].Label.String() != "run" || a.Pal.pickAll[0].Detail.String() != "sym.function()  a.go:3" {
+		t.Fatalf("list: %+v", a.Pal.pickAll)
+	}
+	a.Pal.Close()
+	if effs := a.HandleEvent(timer.Fire); effs != nil {
+		t.Errorf("the closed list asks: %#v", effs)
+	}
+	a.Pal.OnPick(0)
+	if got := a.CurText().Buf.Cur.Row; got != 2 {
+		t.Errorf("picked: row %d", got)
 	}
 }
 
-func TestCodeActionRange(t *testing.T) {
-	b := buffer.New()
-	b.Insert("for x {\n\treturn\n}\nnext")
-	diag := lspdata.Diagnostic{Message: "loop", Range: lspdata.Range{
-		Start: lspdata.Position{Line: 0, Character: 4},
-		End:   lspdata.Position{Line: 2, Character: 1},
-	},
-		Severity:        0,
+func TestDiagnosticsAreSteppedThroughAndListed(t *testing.T) {
+	a := newCoreWithText(t, "one\ntwo\nthree\n")
+	a.Focus = FocusEditor
+	path := a.CurText().Buf.Path
+	at := lspdata.Position{Line: 1, Character: 1}
+	a.Lsp.Diags[path] = map[string][]lspdata.Diagnostic{"s": {{
+		Range:           lspdata.Range{Start: at, End: at},
+		Severity:        2,
+		Message:         "hm",
 		Source:          "",
 		Code:            nil,
 		Data:            nil,
 		CodeDescription: nil,
+	}}}
+	pressKeys(a, "]", "d")
+	if got := a.CurText().Buf.Cur; got != (buffer.Pos{Row: 1, Col: 1}) || a.Status.Msg.String() != "hm" || !a.Follow {
+		t.Errorf("step: %+v, said %s", got, a.Status.Msg)
 	}
-	other := lspdata.Diagnostic{Message: "other", Range: lspdata.Range{
-		Start: lspdata.Position{Line: 3, Character: 0},
-		End:   lspdata.Position{Line: 3, Character: 4},
-	},
-		Severity:        0,
-		Source:          "",
-		Code:            nil,
-		Data:            nil,
-		CodeDescription: nil,
+	a.CurText().Buf.Cur = buffer.Pos{Row: 0, Col: 0}
+	a.diagnosticPicker()
+	if len(a.Pal.pickAll) != 1 || a.Pal.pickAll[0].Label.String() != "a.txt:2 hm" {
+		t.Fatalf("list: %+v", a.Pal.pickAll)
 	}
-	all := []lspdata.Diagnostic{diag, other}
-
-	// Inside the diagnostic: ask at the cursor.
-	b.Anchor = nil
-	b.Cur = buffer.Pos{Row: 1, Col: 1}
-	rng, ds := codeActionRange(b, all)
-	if rng.Start != (lspdata.Position{Line: 1, Character: 1}) || rng.End != rng.Start || len(ds) != 1 || ds[0].Message != "loop" {
-		t.Errorf("inside: %+v %+v", rng, ds)
-	}
-
-	// Before the diagnostic on the same line: use the diagnostic's range.
-	b.Cur = buffer.Pos{Row: 0, Col: 0}
-	rng, ds = codeActionRange(b, all)
-	if rng != diag.Range || len(ds) != 1 || ds[0].Message != "loop" {
-		t.Errorf("same line: %+v %+v", rng, ds)
-	}
-
-	// A selection is used as is.
-	pos := buffer.Pos{Row: 3, Col: 0}
-	b.Anchor = &pos
-	b.Cur = buffer.Pos{Row: 3, Col: 2}
-	rng, ds = codeActionRange(b, all)
-	if rng.End != (lspdata.Position{Line: 3, Character: 2}) || len(ds) != 1 || ds[0].Message != "other" {
-		t.Errorf("selection: %+v %+v", rng, ds)
-	}
-}
-
-func TestSymbolDetail(t *testing.T) {
-	s := lspdata.Symbol{
-		Name:      "Start",
-		Kind:      6,
-		Container: "Server",
-		Range:     lspdata.Range{Start: lspdata.Position{Line: 11, Character: 0}, End: lspdata.Position{Line: 0, Character: 0}},
-		URI:       "",
-	}
-	if got := tt(symbolDetail(s, "")); got != "sym.method()  Server  symui.line(12)" {
-		t.Errorf("file: %q", got)
-	}
-	if got := tt(symbolDetail(s, "a/b.go")); got != "sym.method()  Server  a/b.go:12" {
-		t.Errorf("project: %q", got)
+	a.Pal.OnPick(0)
+	if got := a.CurText().Buf.Cur.Row; got != 1 {
+		t.Errorf("picked: row %d", got)
 	}
 }

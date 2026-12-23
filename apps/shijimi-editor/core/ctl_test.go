@@ -166,7 +166,7 @@ func TestReviewToRoot(t *testing.T) {
 		Explorer:       nil,
 		shared:         nil,
 		Pal:            nil,
-		wsPick:         symbolPicker{rows: nil, client: nil},
+		symbolServer:   nil,
 		Search:         nil,
 		Tabs:           nil,
 		jumps:          jumpList{list: nil, idx: 0},

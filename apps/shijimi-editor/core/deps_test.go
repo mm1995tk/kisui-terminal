@@ -32,7 +32,7 @@ var layerExceptions = []string{
 
 // testHelpers hand tests what they need of core/internal, or stand in for the
 // outside.
-var testHelpers = []string{"core/coretest", "core/internal/port/prhost/glabfake"}
+var testHelpers = []string{"core/coretest", "core/internal/port/lsp/lsptest", "core/internal/port/prhost/glabfake"}
 
 // importsOf lists, for each package that patterns name, the packages of this
 // module it imports, both without the module's path. tests adds what its tests

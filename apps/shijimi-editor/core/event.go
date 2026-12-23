@@ -70,8 +70,7 @@ func (HoverDwell) isEvent()     {}
 
 // The language servers' side. A reply carries what the request was made for
 // (the file, a sequence number) so that a stale one can be dropped when it
-// arrives: HoverMsg, CompletionMsg and signatureMsg by lspui.State,
-// workspaceSymbolsMsg.seq and symbolQueryMsg.seq against the picker.
+// arrives, which lspui.State does.
 
 // LspEventMsg is something a server sent on its own: a diagnostic, a message,
 // an edit it wants applied, a document it wants shown.

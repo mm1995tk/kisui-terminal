@@ -2,7 +2,7 @@ package core
 
 import (
 	"context"
-	"fmt"
+	"maps"
 	"slices"
 	"sort"
 	"strings"
@@ -151,7 +151,11 @@ func (m *lspManager) restart() {
 
 // lspDid does what the outcomes of the language servers' feature ask of the
 // editor.
-func (a *Core) lspDid(outcomes []lspui.Outcome) []Effect {
+func (a *Core) lspDid(outcomes []lspui.Outcome) []Effect { return a.lspAnswered(nil, outcomes) }
+
+// lspAnswered is lspDid for what the server c answered: a code action goes
+// back to the server that offered it.
+func (a *Core) lspAnswered(c *lsp.Client, outcomes []lspui.Outcome) []Effect {
 	var effs []Effect
 	for _, o := range outcomes {
 		switch o := o.(type) {
@@ -162,11 +166,61 @@ func (a *Core) lspDid(outcomes []lspui.Outcome) []Effect {
 			effs = append(effs, StartTimer{After: hoverCopiedFor, Fire: HoverCopiedFade{copied: o}})
 		case lspui.Insert:
 			a.insertCompletion(o)
+		case lspui.Goto:
+			effs = append(effs, a.jumpTo(o.To)...)
+		case lspui.MoveCursor:
+			b := a.CurText().Buf
+			b.Anchor = nil
+			b.SetCursor(o.To.Row, buffer.VisualCol(b.Lines[o.To.Row], o.To.Col), false)
+			a.Follow = true
+		case lspui.Pick:
+			effs = append(effs, a.Pal.Pick(o.Title, rowItems(o.Rows), func(i int) []Effect {
+				return a.lspAnswered(c, o.Rows[i].Picked())
+			})...)
+		case lspui.SymbolsTyped:
+			effs = append(effs, StartTimer{After: o.After, Fire: symbolQueryMsg{typed: o}})
+		case lspui.SymbolsWanted:
+			effs = append(effs, a.querySymbols(o)...)
+		case lspui.Relist:
+			a.Pal.setPickItems(rowItems(o.Rows))
+		case lspui.Resolve:
+			effs = append(effs, a.lspReq(func(ctx context.Context) Event {
+				r, err := c.ResolveCodeAction(ctx, o.Action)
+				if err != nil {
+					return lspErrMsg{err: err}
+				}
+				return codeActionResolvedMsg{client: c, action: r}
+			})...)
+		case lspui.Edit:
+			a.applyWorkspaceEdit(o.Files)
+		case lspui.Execute:
+			a.SyncLSP()
+			effs = append(effs, a.lspReq(func(ctx context.Context) Event {
+				// the command's own edits come back as workspace/applyEdit events
+				if err := c.ExecuteCommand(ctx, o.Command); err != nil {
+					return lspErrMsg{err: err}
+				}
+				return nil
+			})...)
 		case lspui.Notice:
 			a.Status.Msg, a.Status.Err = o.Msg, o.Bad
 		}
 	}
 	return effs
+}
+
+// rowItems is rows as the palette lists them.
+func rowItems(rows []lspui.Row) []PaletteItem {
+	items := make([]PaletteItem, len(rows))
+	for i, r := range rows {
+		items[i] = PaletteItem{
+			Label:   r.Label,
+			Detail:  r.Detail,
+			matched: nil,
+			index:   0,
+		}
+	}
+	return items
 }
 
 // shownBuf is the text of the current tab, or nil when it holds none.
@@ -286,39 +340,15 @@ func (a *Core) gotoDefinition() []Effect {
 			return lspErrMsg{err: err}
 		}
 		// Already on the definition: list the usages instead, like VS Code.
-		if onLocation(locs, t.Buf.Path, pos) {
+		if lspui.OnLocation(locs, t.Buf.Path, pos) {
 			refs, err := c.References(ctx, t.Buf.Path, pos)
 			if err != nil {
 				return lspErrMsg{err: err}
 			}
-			return locationsMsg{title: msg.T("lspui.references"), locs: withoutLocation(refs, t.Buf.Path, pos)}
+			return locationsMsg{title: msg.T("lspui.references"), locs: lspui.WithoutLocation(refs, t.Buf.Path, pos)}
 		}
 		return locationsMsg{title: msg.T("lspui.definition"), locs: locs}
 	})
-}
-
-// withoutLocation returns locs minus those containing pos in the file at path.
-func withoutLocation(locs []lspdata.Location, path string, pos lspdata.Position) []lspdata.Location {
-	var out []lspdata.Location
-	for _, l := range locs {
-		if !onLocation([]lspdata.Location{l}, path, pos) {
-			out = append(out, l)
-		}
-	}
-	return out
-}
-
-// onLocation reports whether pos in the file at path lies within one of locs.
-func onLocation(locs []lspdata.Location, path string, pos lspdata.Position) bool {
-	atOrAfter := func(a, b lspdata.Position) bool {
-		return a.Line > b.Line || (a.Line == b.Line && a.Character >= b.Character)
-	}
-	for _, l := range locs {
-		if lspdata.Path(l.URI) == path && atOrAfter(pos, l.Range.Start) && atOrAfter(l.Range.End, pos) {
-			return true
-		}
-	}
-	return false
 }
 
 func (a *Core) references() []Effect {
@@ -405,106 +435,13 @@ func (a *Core) codeAction() []Effect {
 	if t == nil || t.Kind() != TabText {
 		return nil
 	}
-	rng, diags := codeActionRange(t.Buf, a.Lsp.diagnostics(t.Buf.Path))
+	rng, diags := lspui.ActionRange(t.Buf, a.Lsp.diagnostics(t.Buf.Path))
 	return a.lspRequest("codeActionProvider", func(ctx context.Context, c *lsp.Client, t *Tab) Event {
 		actions, err := c.CodeActions(ctx, t.Buf.Path, rng, diags)
 		if err != nil {
 			return lspErrMsg{err: err}
 		}
 		return codeActionsMsg{client: c, actions: actions}
-	})
-}
-
-// codeActionRange returns the range to ask code actions for and the
-// diagnostics overlapping it. With no selection and the cursor outside every
-// diagnostic, a diagnostic on the cursor's line is used, so its fix is
-// offered without first moving onto the underlined span.
-func codeActionRange(b *buffer.Buffer, all []lspdata.Diagnostic) (lspdata.Range, []lspdata.Diagnostic) {
-	s, e, sel := b.Selection()
-	if !sel {
-		s, e = b.Cur, b.Cur
-	}
-	rng := lspdata.Range{Start: lspdata.PosOf(b, s), End: lspdata.PosOf(b, e)}
-	le := func(p, q lspdata.Position) bool {
-		return p.Line < q.Line || p.Line == q.Line && p.Character <= q.Character
-	}
-	var diags []lspdata.Diagnostic
-	for _, d := range all {
-		if le(d.Range.Start, rng.End) && le(rng.Start, d.Range.End) {
-			diags = append(diags, d)
-		}
-	}
-	if len(diags) > 0 || sel {
-		return rng, diags
-	}
-	for _, d := range all {
-		if d.Range.Start.Line <= s.Row && s.Row <= d.Range.End.Line {
-			diags = append(diags, d)
-		}
-	}
-	if len(diags) > 0 {
-		rng = diags[0].Range
-	}
-	return rng, diags
-}
-
-func (a *Core) showCodeActions(m codeActionsMsg) []Effect {
-	if len(m.actions) == 0 {
-		a.Status.InfoText(msg.T("lspui.noactions"))
-		return nil
-	}
-	actions := slices.Clone(m.actions)
-	// Preferred fixes first, then the other quick fixes, then refactorings.
-	rank := func(act lspdata.CodeAction) int {
-		switch {
-		case act.IsPreferred:
-			return 0
-		case act.Kind == "quickfix" || strings.HasPrefix(act.Kind, "quickfix."):
-			return 1
-		}
-		return 2
-	}
-	sort.SliceStable(actions, func(i, j int) bool { return rank(actions[i]) < rank(actions[j]) })
-	items := make([]PaletteItem, len(actions))
-	for i, act := range actions {
-		items[i] = PaletteItem{
-			Label:   msg.S(act.Title),
-			Detail:  msg.S(act.Kind),
-			matched: nil,
-			index:   0,
-		}
-	}
-	return a.Pal.Pick(msg.T("lspui.codeactions"), items, func(i int) []Effect {
-		act := actions[i]
-		return a.lspReq(func(ctx context.Context) Event {
-			r, err := m.client.ResolveCodeAction(ctx, act)
-			if err != nil {
-				return lspErrMsg{err: err}
-			}
-			return codeActionResolvedMsg{client: m.client, action: r}
-		})
-	})
-}
-
-// runCodeAction applies the action's edit, then runs its command; the
-// command's own edits come back as workspace/applyEdit events.
-func (a *Core) runCodeAction(m codeActionResolvedMsg) []Effect {
-	if len(m.action.Edit) > 0 {
-		a.applyWorkspaceEdit(m.action.Edit)
-	}
-	cmd := m.action.Command
-	if cmd == nil {
-		if len(m.action.Edit) == 0 {
-			a.Status.InfoText(msg.T("lspui.noedit"))
-		}
-		return nil
-	}
-	a.SyncLSP()
-	return a.lspReq(func(ctx context.Context) Event {
-		if err := m.client.ExecuteCommand(ctx, *cmd); err != nil {
-			return lspErrMsg{err: err}
-		}
-		return nil
 	})
 }
 
@@ -526,30 +463,8 @@ func (a *Core) applyWorkspaceEdit(we lspdata.WorkspaceEdit) {
 	a.Status.Info("lspui.applied", files, n)
 }
 
-func (a *Core) showLocations(m locationsMsg) []Effect {
-	if len(m.locs) == 0 {
-		a.Status.Fail(msg.Err("lspui.notfound", m.title))
-		return nil
-	}
-	jump := a.jumpTo
-	if len(m.locs) == 1 {
-		return jump(m.locs[0])
-	}
-	items := make([]PaletteItem, len(m.locs))
-	for i, l := range m.locs {
-		p := lspdata.Path(l.URI)
-		items[i] = PaletteItem{
-			Label:   msg.S(fmt.Sprintf("%s:%d", a.Rel(p), l.Range.Start.Line+1)),
-			Detail:  msg.S(strings.TrimSpace(lineAt(a, p, l.Range.Start.Line))),
-			matched: nil,
-			index:   0,
-		}
-	}
-	return a.Pal.Pick(m.title, items, func(i int) []Effect { return jump(m.locs[i]) })
-}
-
-// lineAt returns line n of a file, from an open buffer when possible.
-func lineAt(a *Core, path string, n int) string {
+// lineOf returns line n of a file, from an open buffer when possible.
+func (a *Core) lineOf(path string, n int) string {
 	for _, t := range a.Tabs {
 		if t.Kind() == TabText && t.Buf.Path == path && n < len(t.Buf.Lines) {
 			return string(t.Buf.Lines[n])
@@ -566,82 +481,23 @@ func lineAt(a *Core, path string, n int) string {
 	return ""
 }
 
+// diagnosticPicker lists the diagnostics of the project, file by file.
 func (a *Core) diagnosticPicker() []Effect {
-	type entry struct {
-		path string
-		d    lspdata.Diagnostic
+	paths := slices.Sorted(maps.Keys(a.Lsp.Diags))
+	files := make([]lspui.FileDiagnostics, len(paths))
+	for i, p := range paths {
+		files[i] = lspui.FileDiagnostics{Path: p, Diags: a.Lsp.diagnostics(p)}
 	}
-	var all []entry
-	paths := make([]string, 0, len(a.Lsp.Diags))
-	for p := range a.Lsp.Diags {
-		paths = append(paths, p)
-	}
-	sort.Strings(paths)
-	for _, p := range paths {
-		for _, d := range a.Lsp.diagnostics(p) {
-			all = append(all, entry{path: p, d: d})
-		}
-	}
-	if len(all) == 0 {
-		a.Status.InfoText(msg.T("lspui.nodiag"))
-		return nil
-	}
-	items := make([]PaletteItem, len(all))
-	sevName := diagSeverity()
-	for i, e := range all {
-		items[i] = PaletteItem{
-			Label:   msg.S(fmt.Sprintf("%s:%d %s", a.Rel(e.path), e.d.Range.Start.Line+1, FirstLine(e.d.Message))),
-			Detail:  sevName[sevRank(e.d.Severity)],
-			matched: nil,
-			index:   0,
-		}
-	}
-	return a.Pal.Pick(msg.T("ctx.diagnostics"), items, func(i int) []Effect {
-		return a.showLocations(locationsMsg{title: msg.T("ctx.diagnostics"), locs: []lspdata.Location{{URI: lspdata.URI(all[i].path), Range: all[i].d.Range}}})
-	})
+	return a.lspDid(lspui.Diagnostics(files, a.Rel))
 }
 
 // gotoDiagnostic jumps to the next (dir=1) or previous (dir=-1) diagnostic.
-func (a *Core) gotoDiagnostic(dir int) {
-	t := a.Cur()
-	if t == nil || t.Kind() != TabText {
-		return
+func (a *Core) gotoDiagnostic(dir int) []Effect {
+	t := a.CurText()
+	if t == nil {
+		return nil
 	}
-	ds := a.Lsp.diagnostics(t.Buf.Path)
-	if len(ds) == 0 {
-		a.Status.InfoText(msg.T("lspui.nodiagfile"))
-		return
-	}
-	cur := t.Buf.Cur
-	var target *lspdata.Diagnostic
-	if dir > 0 {
-		for i := range ds {
-			p := lspdata.PosIn(t.Buf, ds[i].Range.Start)
-			if cur.Less(p) {
-				target = &ds[i]
-				break
-			}
-		}
-		if target == nil {
-			target = &ds[0]
-		}
-	} else {
-		for i := len(ds) - 1; i >= 0; i-- {
-			p := lspdata.PosIn(t.Buf, ds[i].Range.Start)
-			if p.Less(cur) {
-				target = &ds[i]
-				break
-			}
-		}
-		if target == nil {
-			target = &ds[len(ds)-1]
-		}
-	}
-	p := lspdata.PosIn(t.Buf, target.Range.Start)
-	t.Buf.Anchor = nil
-	t.Buf.SetCursor(p.Row, buffer.VisualCol(t.Buf.Lines[p.Row], p.Col), false)
-	a.Follow = true
-	a.Status.InfoText(msg.S(FirstLine(target.Message)))
+	return a.lspDid(lspui.StepDiagnostic(t.Buf, a.Lsp.diagnostics(t.Buf.Path), dir))
 }
 
 // Completing reports whether the completion list is open and can be used on
@@ -729,7 +585,7 @@ func (a *Core) handleLSPReply(ev lspReply) []Effect {
 		}
 		return a.lspDid(a.LspUI.Hover.Take(lspui.HoverReply(in), a.shownBuf(), diags))
 	case locationsMsg:
-		return a.showLocations(in)
+		return a.lspDid(lspui.Locations(in.title, in.locs, a.Rel, a.lineOf))
 	case CompletionMsg:
 		a.LspUI.TakeCompletion(lspui.CompletionReply(in), a.shownBuf(), a.Helix.Mode == ModeInsert)
 	case signatureMsg:
@@ -737,15 +593,19 @@ func (a *Core) handleLSPReply(ev lspReply) []Effect {
 	case workspaceEditMsg:
 		a.applyWorkspaceEdit(in.edit)
 	case symbolsMsg:
-		return a.showSymbols(in)
+		return a.lspDid(lspui.Symbols(in.syms))
 	case symbolQueryMsg:
-		return a.runSymbolQuery(in)
+		if p := a.Pal; p.Open && p.live {
+			return a.lspDid(a.LspUI.Symbols.Settled(in.typed))
+		}
 	case workspaceSymbolsMsg:
-		a.showWorkspaceSymbols(in)
+		if p := a.Pal; p.Open && p.live {
+			return a.lspDid(a.LspUI.Symbols.Take(in.asked, in.syms, a.Rel))
+		}
 	case codeActionsMsg:
-		return a.showCodeActions(in)
+		return a.lspAnswered(in.client, lspui.Actions(in.actions))
 	case codeActionResolvedMsg:
-		return a.runCodeAction(in)
+		return a.lspAnswered(in.client, lspui.Resolved(in.action))
 	case formatMsg:
 		if len(in.edits) > 0 {
 			in.tab.Buf.ApplyEdits(lspdata.EditsIn(in.tab.Buf, in.edits))

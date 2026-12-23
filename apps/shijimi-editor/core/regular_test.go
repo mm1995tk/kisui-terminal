@@ -67,7 +67,7 @@ func TestOtherReadersReadOnlyRegularFiles(t *testing.T) {
 		Explorer:       nil,
 		shared:         nil,
 		Pal:            nil,
-		wsPick:         symbolPicker{rows: nil, client: nil},
+		symbolServer:   nil,
 		Search:         nil,
 		Tabs:           nil,
 		jumps:          jumpList{list: nil, idx: 0},
@@ -185,8 +185,8 @@ func TestOtherReadersReadOnlyRegularFiles(t *testing.T) {
 			},
 		},
 	}
-	if got := lineAt(&core, zero, 0); got != "" {
-		t.Errorf("lineAt read /dev/zero: %q", got)
+	if got := core.lineOf(zero, 0); got != "" {
+		t.Errorf("lineOf read /dev/zero: %q", got)
 	}
 	f := gitdiff.UntrackedFile(zero, "zero")
 	if f == nil || f.Status != "added" || len(f.Hunks) != 1 || len(f.Hunks[0].Lines) != 1 || f.Hunks[0].Lines[0].Text != "/dev/zero" {

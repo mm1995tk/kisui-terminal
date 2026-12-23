@@ -269,14 +269,14 @@ func (a *Core) helixPending(p, key string, msg keys.Key) []Effect {
 	case "]":
 		switch key {
 		case "d":
-			a.gotoDiagnostic(1)
+			return a.gotoDiagnostic(1)
 		case "m":
 			return a.gotoMark(1)
 		}
 	case "[":
 		switch key {
 		case "d":
-			a.gotoDiagnostic(-1)
+			return a.gotoDiagnostic(-1)
 		case "m":
 			return a.gotoMark(-1)
 		}

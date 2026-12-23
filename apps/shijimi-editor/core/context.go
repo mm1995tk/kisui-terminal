@@ -18,10 +18,6 @@ type CtxPreview struct {
 // maxContextLines caps how much of a selection is sent; the rest is elided.
 const maxContextLines = 200
 
-func diagSeverity() map[int]msg.Msg {
-	return map[int]msg.Msg{1: msg.T("diag.error"), 2: msg.T("diag.warning"), 3: msg.T("diag.info"), 4: msg.T("diag.hint")}
-}
-
 // formatContext renders the current selection (or cursor line) as
 // "path:行-行", the selected text in a fence, and the diagnostics that touch
 // those lines. rows are 0-based and inclusive.
@@ -47,7 +43,7 @@ func (a *Core) formatContext(path string, startRow, endRow int, selected string,
 		if d.Range.End.Line < startRow || d.Range.Start.Line > endRow {
 			continue
 		}
-		name := a.text(diagSeverity()[sevRank(d.Severity)])
+		name := a.text(lspdata.SeverityName(d.Severity))
 		if name == "" {
 			name = a.text(msg.T("ctx.diagnostics"))
 		}

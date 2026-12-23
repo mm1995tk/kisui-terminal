@@ -9,6 +9,8 @@ import (
 	"net/url"
 	"path/filepath"
 	"unicode/utf16"
+
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 )
 
 // Position is an LSP position (UTF-16 character offset).
@@ -63,6 +65,23 @@ func (d Diagnostic) CodeString() string {
 		return n.String()
 	}
 	return ""
+}
+
+// SeverityName is the name of the severity sev of a diagnostic, as a message: a
+// diagnostic without one (0) is an error. It is empty for a number LSP does not
+// have.
+func SeverityName(sev int) msg.Msg {
+	switch sev {
+	case 0, 1:
+		return msg.T("diag.error")
+	case 2:
+		return msg.T("diag.warning")
+	case 3:
+		return msg.T("diag.info")
+	case 4:
+		return msg.T("diag.hint")
+	}
+	return msg.Msg{Key: "", Args: nil}
 }
 
 // TextEdit is an LSP text edit.
