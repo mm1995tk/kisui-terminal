@@ -24,7 +24,7 @@ func GitCommand(args ...string) *exec.Cmd {
 	return exec.Command("git", append(append([]string{}, gitSafeConfig...), args...)...)
 }
 
-// command is the command name with args to run in dir. In a folder that is not
+// Command is the command name with args to run in dir. In a folder that is not
 // trusted, a command runs only as the table of commands allows (extCommands,
 // RestrictedArgs), with the restriction; any other does not run (the error).
 func Command(dir, name string, args ...string) (*exec.Cmd, error) {
@@ -49,6 +49,9 @@ func Command(dir, name string, args ...string) (*exec.Cmd, error) {
 	return cmd, nil
 }
 
+// Run runs the command name with args in dir, with stdin (nil: none), and
+// gives what it printed. In a folder that is not trusted it runs only as
+// Command allows; a command that does not run there gives ErrRestricted.
 func Run(dir string, stdin []byte, name string, args ...string) ([]byte, error) {
 	cmd, err := Command(dir, name, args...)
 	if err != nil {
@@ -57,7 +60,7 @@ func Run(dir string, stdin []byte, name string, args ...string) ([]byte, error) 
 	return Output(cmd, stdin, name)
 }
 
-// output runs cmd (the command name) with stdin, and gives what it printed;
+// Output runs cmd (the command name) with stdin, and gives what it printed;
 // the error has the first line of what it wrote to its standard error.
 func Output(cmd *exec.Cmd, stdin []byte, name string) ([]byte, error) {
 	if stdin != nil {
