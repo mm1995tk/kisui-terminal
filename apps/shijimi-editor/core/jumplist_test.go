@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/jumplist"
 )
 
 func ctrlO(a *Core) {
@@ -60,16 +61,16 @@ func TestJumpListBackForward(t *testing.T) {
 func TestJumpListSkipsDuplicatesAndCaps(t *testing.T) {
 	a := newCoreWithText(t, "1\n2\n3\n")
 	pressKeys(a, "g", "g", "g", "g")
-	if len(a.jumps.list) != 1 {
-		t.Fatalf("same position pushed twice: %d entries", len(a.jumps.list))
+	if a.jumps.Len() != 1 {
+		t.Fatalf("same position pushed twice: %d entries", a.jumps.Len())
 	}
-	for i := range maxJumps + 20 {
+	for i := range jumplist.Max + 20 {
 		a.CurText().Buf.Cur.Row = i % 3
 		a.CurText().Buf.Cur.Col = i % 2
 		a.pushJump()
 	}
-	if len(a.jumps.list) > maxJumps {
-		t.Fatalf("jump list holds %d entries", len(a.jumps.list))
+	if a.jumps.Len() > jumplist.Max {
+		t.Fatalf("jump list holds %d entries", a.jumps.Len())
 	}
 }
 

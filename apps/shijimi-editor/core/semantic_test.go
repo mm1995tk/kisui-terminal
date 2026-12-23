@@ -12,6 +12,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/widget"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/agent"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/gitdiff"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/jumplist"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/lspui"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/markdown"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/proposal"
@@ -86,7 +87,7 @@ func TestSemanticTabsSkipsImageTab(t *testing.T) {
 		Pal:            nil,
 		symbolServer:   nil,
 		Search:         nil,
-		jumps:          jumpList{list: nil, idx: 0},
+		jumps:          jumplist.List{},
 		Active:         0,
 		Branch:         "",
 		Gd: gitDiff{State: gitdiff.State{

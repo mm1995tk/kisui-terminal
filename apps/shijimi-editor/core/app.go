@@ -23,6 +23,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/agent"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/explorer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/gitdiff"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/jumplist"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/lspui"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/markdown"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/proposal"
@@ -69,7 +70,7 @@ type Core struct {
 	symbolServer   *lsp.Client // the server the open list of the project's symbols asks (symbols.go)
 	Search         *search.Panel
 	Tabs           []*Tab
-	jumps          jumpList // positions to return to (Ctrl+O / Ctrl+I; jumplist.go)
+	jumps          jumplist.List // positions to return to (Ctrl+O / Ctrl+I; jumplist.go)
 	Active         int
 	Branch         string
 	Gd             gitDiff
@@ -279,7 +280,7 @@ func build(sh *Shared, p Port, root string, single bool) (*Core, error) {
 		copyOnOpenFail: "",
 		symbolServer:   nil,
 		Tabs:           nil,
-		jumps:          jumpList{list: nil, idx: 0},
+		jumps:          jumplist.List{},
 		Active:         0,
 		Branch:         "",
 		onLeft:         false,
