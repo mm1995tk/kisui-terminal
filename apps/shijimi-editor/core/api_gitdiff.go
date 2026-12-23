@@ -37,3 +37,7 @@ func BarKinds(total, h int, hunks []screen.Hunk) []screen.MarkKind {
 // BarTarget is the first row to show when cell i of a bar h cells high, over
 // n rows, is clicked (gitdiff.BarTarget).
 func BarTarget(i, h, n int) int { return gitdiff.BarTarget(i, h, n) }
+
+// DiffSingle reports whether f is shown in one pane: a file that is not in
+// the base (HEAD or a pull request's base) has nothing to put on the left.
+func DiffSingle(f *DiffFile) bool { return gitdiff.Single(f) }

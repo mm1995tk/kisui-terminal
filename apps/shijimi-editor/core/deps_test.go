@@ -240,10 +240,21 @@ func onlyNames(d ast.Decl) bool {
 			return false
 		}
 		_, ok = call.Fun.(*ast.SelectorExpr)
-		return ok && !slices.ContainsFunc(call.Args, func(a ast.Expr) bool {
-			_, ok := a.(*ast.Ident)
-			return !ok
+		return ok && slices.EqualFunc(paramNames(d.Type), call.Args, func(p string, a ast.Expr) bool {
+			id, ok := a.(*ast.Ident)
+			return ok && id.Name == p
 		})
 	}
 	return false
+}
+
+// paramNames is the names of the parameters of a function, in order.
+func paramNames(f *ast.FuncType) []string {
+	var out []string
+	for _, p := range f.Params.List {
+		for _, n := range p.Names {
+			out = append(out, n.Name)
+		}
+	}
+	return out
 }

@@ -689,10 +689,6 @@ func (g *gitDiff) FileOf(t *Tab) *diff.File {
 	return f
 }
 
-// DiffSingle reports whether f is shown in one pane: a file that is not in
-// the base (HEAD or a pull request's base) has nothing to put on the left.
-func DiffSingle(f *diff.File) bool { return gitdiff.Single(f) }
-
 // SplitShown reports whether the current tab's diff has a base pane.
 func (a *Core) SplitShown() bool {
 	return a.Gd.Split && !DiffSingle(a.Gd.FileOf(a.CurText()))
