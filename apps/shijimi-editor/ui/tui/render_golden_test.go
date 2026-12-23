@@ -15,8 +15,8 @@ import (
 )
 
 // These tests pin what render() draws for a few representative states, so that
-// the split of internal/ui into core and the TUI renderer (see
-// docs/design/gui-protocol.md) can be checked not to change the TUI's look.
+// a change of core or of the TUI's drawing that is not meant to change the look
+// can be checked not to.
 //
 // The frames are stored without escape sequences (colors are not compared) in
 // testdata/render/<name>.txt. After an intended change of the look, rewrite

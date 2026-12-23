@@ -1,13 +1,13 @@
-# GUI 版の設計：GUI と shj のプロトコル、`internal/ui` の切り離し方
+# GUI 版の設計：GUI と shj のプロトコル
 
-Issue #270 の設計書（親は #271）。決めるのは次の 2 つ。
+GUI（kisui-terminal）と、その中で動く `shj` の設計書（Issue #270。親は #271）。決めているのは次の 2 つ。
 
-1. GUI と shj の間のプロトコル（JSON-RPC）。
-2. `internal/ui` を「中身」と「TUI の描画」に分ける方法と順番。
+1. GUI と `kisui serve` の間のプロトコル（JSON-RPC）と、プライマリの欄の中の `shj` との連携。
+2. エディタの中身（`core`）と、TUI の描画（`ui/tui`）の境目。
 
-この文書は設計だけで、コードは変えない。実装は末尾の一覧を Issue にして進める。画面のデザインは扱わない（ユーザーと決めたモックを使う）。
+GUI と `kisui` のコードは別のリポジトリ [mm1995tk/kisui-terminal](https://github.com/mm1995tk/kisui-terminal) にある（#600）。この文書の `ui/gui/…` と `server/…` は、そのリポジトリの中の場所。このリポジトリにあるのは `core`・`ui/tui`・`ui/cli`・`cmd` で、`shj` の側を受け持つ。画面のデザインは扱わない。
 
-**2026-11-06 の方針変更（#549〜#557）**：GUI はターミナルマルチプレクサ（マシン・ワークスペース・ターミナルの欄・ファイルツリー）を受け持ち、編集は GUI のターミナルの欄の中で TUI の `shj` を動かして行う。TUI と GUI の機能を揃える方式はやめた。#557 で、GUI のファイルの欄（編集画面）と、それを支えた `kisui serve` の中の編集の部品（ワークスペースごとの `core`、画面と入力のプロトコル、制御用ソケットと Claude Code 連携、言語サーバーと整形の起動）を外した。プロトコルの `major` は 4。この文書の画面（`Screen`）を GUI へ送る話は、外したものを「（#557 で外した）」と書いて残し、今もある部分と区別する。
+GUI はターミナルマルチプレクサ（マシン・ワークスペース・ターミナルの欄・ファイルツリー）を受け持ち、編集は GUI のターミナルの欄の中で TUI の `shj` を動かして行う（#549〜#557）。GUI のファイルの欄（編集画面）と、そこへ画面を送る仕組みは #557 で外した。プロトコルの `major` は 4。
 
 ## 方針（決まっていること）
 
@@ -16,7 +16,7 @@ Issue #270 の設計書（親は #271）。決めるのは次の 2 つ。
 - 編集は GUI のターミナルの欄（プライマリ）の中で動く TUI の `shj` がする。GUI は編集画面を持たず、キーやマウスを `kisui serve` に送って編集させることもしない。Helix 風のキー操作を GUI で作り直さない（#557）。
 - GUI にしかできないもの（動画など）だけを、あとから GUI の欄として足す。
 - 「ローカル」の shj も、リモートと同じプロトコルで話す。
-- TUI は中身（`core`）と同じプロセスで動く。TUI は core の関数を直接呼び、core からの呼び出し（Port）も直接受ける。`kisui serve` は `core` を持たない（以前は、同じ境目を JSON-RPC に直すアダプターとして `core` をワークスペースごとに持っていた。#557 で外した）。
+- TUI は中身（`core`）と同じプロセスで動く。TUI は core の関数を直接呼び、core からの呼び出し（Port）も直接受ける。`kisui serve` は `core` を持たない。
 - ターミナルは「画面に何を出すか」に変換しない。PTY の出力をそのまま GUI（coneko-term）に流し、入力もそのまま PTY に流す。
 - GUI を閉じても、リモートの shj とシェルは動き続ける。7 日間（kisui-terminal の設定で変更可）どの GUI からもつながらなければ、shj は自分で止まる。
 - 2 台の GUI が同じ shj につないだら、あとからつないだほうに引き継ぐ。
@@ -44,214 +44,34 @@ Issue #270 の設計書（親は #271）。決めるのは次の 2 つ。
 
 ## 1. 中身と TUI の描画の境目
 
-この章は `core` を TUI の描画から切り出したときの設計で、今も TUI の構造として生きている。GUI が `Screen` を受け取る部分（`kisui serve` の中のアダプター、GUI の描画）は #557 で外したので、GUI に触れた文は当時の設計の記録として読む。TUI が描くためのデータは、`core` の型（`core.Pane`・`core.Overlay` など。色や行の語彙は `core/internal/base/style`）として残る。
-
-### 3 つに分ける
-
-| 部品 | 持つもの | 依存してよいもの |
+| 部品 | 持つもの | 依存してはいけないもの |
 | --- | --- | --- |
-| 中身（`core`） | 編集・補完・LSP・差分・検索・エージェントなどの状態。入力を受け取り、「画面に何を出すか」（`Screen`）を作る | `buffer`・`lsp`・`config` など。bubbletea・lipgloss・端末のマス目の幅は使わない |
-| TUI の描画 | `Screen` を文字のマス目にして描く。端末の大きさ、ペインの幅、端末の機能（キーを離した通知、カーソルの位置）を持つ | `core`、bubbletea |
-| GUI の描画（#557 で外した） | プロトコルで受け取った `Screen` を描く | プロトコルだけ（Tauri の Web 画面） |
+| 中身（`core`） | 編集・補完・LSP・差分・検索・エージェントなどの状態と、画面に出すもののデータ | bubbletea・lipgloss・`ui/` |
+| TUI の描画（`ui/tui`） | データを文字のマス目にして描く。端末の大きさ、ペインの幅、ターミナルのパネル、マルチプレクサのペイン、端末の画像 | `core/internal` の下のパッケージ（使えるのは `core` が公開した名前だけ） |
 
-`core/screen`（`Screen` のデータ型だけ。外に依存しない）を作る。`core` が作り、TUI の描画とプロトコルが読む。
+`core` の中のパッケージの分け方（`feature`・`port`・`base`）と、UI に公開する名前の置き場所は [AGENTS.md](../../AGENTS.md) の「Rules that CI or tests enforce」にある。境目は `core/deps_test.go` が見張る。`github.com/charmbracelet/x/ansi` だけは、Markdown のプレビューなどで端末のセルの幅を測る所が残るので、`core` から使ってよい。
+
+TUI は `core` と同じプロセスで動く。`ui/tui` の `App` は、端末から届いた入力を `core` の入力に、外で起きたことを `core` の `Event` に直して `Core.Update` に渡し、返ってきた `Effect` を実行する。
 
 ### core が知る相手は Port だけ
 
-境目は UI の種類によらない形にする。core は 1 つのインターフェース（以下 Port）だけを知り、TUI がそれを満たす（GUI 用のアダプターが `kisui serve` の中にあったが、#557 で外した）。UI から core へは `Input` と `core.Screen()`、core から UI へは Port の呼び出しで、どちらも相手が TUI か GUI かで形が変わらない。
+`core` は UI を 1 つのインターフェース `core.Port`（`core/port.go`）でだけ知る。TUI では `App` がそれを満たす（`ui/tui/port.go`）。メソッドの条件は 2 つ。
 
-Port のメソッドの条件は 2 つ。
+1. **どの UI でも同じ意味になる。** 「クリップボードに書く」「終了してよい」「ターミナルでこの行を走らせる」のように、`core` は意味だけを伝える。どう見せるか、どこに出すか（内蔵のパネルか、マルチプレクサのペインか）は UI が決める。
+2. **戻り値を待たない。** `core` は呼んだら先へ進む。答えが要るときは、UI が後から `Event` か `Layout` で `core` に返す。例外は、文言を訳して返す `Text` だけ。
 
-1. **どの UI でも同じ意味になる**。「通知を出す」「終了する」「クリップボードに書く」のように、UI の違いに左右されない言い方にする。「ターミナルのパネルを開く」「境目をドラッグする」のように、特定の UI の部品を前提にした言い方は入れない。
-2. **戻り値を待たない**。core は呼んだら先へ進む。答えが要るときは、UI が後から `Input` で core に返す。GUI へ運ぶときに JSON-RPC の往復を待たずに済み、TUI と GUI で core の動きが変わらない。
+できる UI とできない UI がある操作は、別の小さなインターフェースにする。例は、ファイルを UI の欄で開く `core.PaneOpener`（`core/media.go`）。
 
-運び方だけが違う。
+### 画面に出すもののデータ
 
-| | core を呼ぶ | core からの呼び出しを受ける |
-| --- | --- | --- |
-| TUI | core の関数を直接呼ぶ（同じプロセス） | Port を満たす TUI が直接受ける |
-| GUI | アダプターが JSON-RPC（`input.*` など）を受けて core の関数を呼ぶ | アダプターが Port を満たし、呼び出しを JSON-RPC の通知に直して GUI へ送る |
+`core` は描いた文字列を返さず、ペイン（`core.Pane`）、重ねて出すもの（`core.Overlay`）、ツリーや変更一覧のデータを返す。決まりは次の 4 つ。
 
-TUI 専用のものは core に置かず、`ui/tui` に出す。`ui/tui/vt` のターミナルのパネル、マルチプレクサのペイン、OSC 52、境目のドラッグ、レイアウトの状態がそうである。P12 のエクスプローラ・変更一覧・エージェントのパネルも、TUI はツリーと git のデータから自分で描く（GUI がツリーの API から描くのと同じ）。端末の画像（Kitty のグラフィックス）も TUI の都合で、core は `ui/tui/kitty` を知らない（画像の大きさの上限は TUI が `core.LimitImageCells` で伝え、画像を端末へ送る・消すのは TUI が Port の `ImageClosed` を受けて行う）。
+1. **色は名前で伝える。** `syntax.keyword`・`diag.error`・`selection` のような、テーマの上の名前を使う（`core/internal/base/style`）。名前を端末の色に直すのは TUI。
+2. **行は「文字列とスタイルの区間」の並び。** 見えている行だけを入れる。
+3. **位置は「ペインの中の行と桁」。** 画面全体の座標は TUI が持つ。バッファの中の位置は、行番号と、その行の中の文字（rune）の番号。
+4. **文言はキーと値（`core/internal/base/msg` の `Msg`）。** 訳すのは UI。`core` が言葉そのものを要るとき（検索の一致、折り返しなど）だけ、Port の `Text` で訳を借りる。
 
-単体編集モード（`single`）は core のモードのままにする。1 ファイルを閉じたときの終了は、core から UI への呼び出し（例 `Exit()`）にし、TUI はプロセスを終え、GUI のアダプターは通知に直す。
-
-Port は `core/port.go` の `core.Port` で、`WriteClipboard`・`OpenURL`・`Exit` と、レイアウトの `ShowSide`・`ShowTerm`・`ShowAgent`・`DragBorder`・`StartResize`・`ResizeKey`・`ResetPanes`、ターミナルのパネルの `TermFocus`・`TermToggle`・`TermKey`・`TermRun`・`TermPaste`・`TermClose`、マルチプレクサのペインで終わったコマンドの `CommandEnded`、画像を見せなくなったことの `ImageClosed`、テーマの色の反映の `SetPalette`、文言を訳してもらう `Text` と、設定を読んだことを伝えて UI 自身の設定（表示言語など）を取らせる `ConfigRead` を持つ。ターミナルのパネル（`ui/tui/vt`）とマルチプレクサ（herdr・tmux・zellij・cmux）のペインは tui だけが持ち、core は意味（走らせたい行、貼り付けたい文字）だけを Port で伝える（ペインのときは `core.Layout` の `TermInPane` が立ち、core はパネルの表示とフォーカスを持たずに `TermToggle`・`ShowTerm`・`TermRun`・`TermPaste` だけを呼ぶ）。tui はシェルが見せた失敗を `core.AddFailureTab`・`ClearFailure`・`KeepFailuresOf` で core へ返す。表示中かどうかは UI が `core.Layout` の入力で返す。TUI（`tui.App`）が満たし、`core.Host` は無い。`OpenURL` の結果は `core.OpenURLResult` の Event で返る。マウスは `Input`（`core.Mouse`）の形で TUI が扱う（`tui.App.HandleMouse`。画面のマス目の当たり判定のポップアップ・境目・ターミナルを済ませて、core の関数を呼ぶ）。ホバーの下の単語は core が決め（`HoverPopup.Dwelt`）、ホバーのスクロール（`HoverPopup.ScrollBy`）の上限だけは、ポップアップの大きさを知る UI が合わせる。レビューのコメントの入力欄は core の `core.TextArea` で、編集と折り返しは core が行い、UI は `Rows`・`CursorCell` を描く。キーの離しの通知は `core.ReleasesReported` の Input で core が受けて覚え、テーマの色の反映は Port の `SetPalette` で UI に頼む。`core.New`・`NewIn`・`NewSingle` は Port を受け取る。core が UI を知るのは Port だけで、`core.FrontEnd` と `headless` は無い。
-
-### 「画面に何を出すか」（`Screen`）のデータの形
-
-要点は次の 5 つ。
-
-1. **意味で伝える。** 色は RGB ではなく「テーマ上の名前」（`syntax.keyword`、`diag.error`、`selection` など）で伝える。名前と色の対応表（テーマ）は別に送る（`theme.get`）。TUI の描画は同じ名前を lipgloss のスタイルにする。
-2. **マス目に変換しない。** 行は「文字列 + スタイルの区間」で表す。文字の幅の計算と、字下げの線の引き方は描く側の仕事（ただしマウスの位置のマス目 → rune の位置の変換だけは `core` が行う。「入力」の節）。ただし見える行数と桁数は GUI が送り（`view.resize`）、スクロールや折り返しは shj が決める。等幅フォントで描く前提。
-3. **領域（region）ごとに分ける。** TUI は全部を並べて描き、GUI は必要な領域だけ受け取る（左の一覧と右下のターミナルは GUI が自前で作るので、`Screen` の購読に入れない）。
-4. **位置は「ペインの中の行と桁」。** 画面全体の座標を持たない。マウスの位置も同じ形で送る。
-5. **文言はキーと値（`msg.Msg`）。** `core` と `screen.Screen` は文言を訳さず、i18n のキーと埋める値（`core/internal/base/msg`）で持つ。訳すのは UI で、TUI は描くとき、GUI は受け取ったあとに訳す。`kisui serve` は `Msg` を訳さずに送り、翻訳の表は `i18n.get` で渡す（「画面の送り方」の表）。`Msg` の JSON は、キーの無い文字だけのもの（ファイル名、他のプログラムの文言）は文字列のまま、それ以外は `{key?, args}`（`args` の要素は文字列・数・真偽、または入れ子の `Msg`。エラーは `Msg` か文字列）。表の `%s`・`%d`・`%q`・`%v`・`%c` は GUI が埋める。`core` が言葉そのものを要るのは、検索の一致・折り返し・エージェントや git に渡す文だけで、そこは Port の `Text` で UI に訳を借りる。
-
-```go
-// core/screen（イメージ。名前と細部は実装の PR で決める）
-type Screen struct {
-    Rev     uint64      // 作るたびに増える。GUI はこれで抜けを見つける
-    AckSeq  uint64      // どの入力（Input.Seq）までがこの画面に入っているか
-    Focus   Region      // 今キーを受ける領域
-    Files   *Files      // ファイルの欄
-    Status  Status      // 状態行（モード、ツアーの今の所（shj tour。#698）、メッセージ、ブランチ、診断の数 …）
-    Cmdline *Cmdline    // ":" と "/" の入力行。無ければ nil
-    Overlay []Overlay   // 補完・ホバー・シグネチャ・確認・パレット・メニュー・レビューカード・検索の窓・エージェントの変更の承認の窓・指差しの吹き出し（shj point。#697。ツアー（shj tour。#698）の所も同じ）
-}
-
-type Files struct {
-    Panes  []Pane // 普段は 1 つ、必要なら左右に 2 つ（#264）
-    Active int
-}
-
-type Pane struct {
-    ID         string
-    Title      Title    // タイトル行（ファイル名、変更あり、読み取り専用、差分の相手 …）
-    Kind       string   // "text" | "image" | "diff" | "preview" | "welcome"
-    Viewport   Viewport // 先頭の行、行数、桁数、横スクロール量
-    Lines      []Line   // 見えている行だけ
-    Cursors    []Pos    // 複数カーソル
-    Selections []Range
-    Image      *ImageRef // Kind=="image" のとき。実体は blob.get で取る
-}
-
-type Line struct {
-    No     int          // バッファの行番号（0 始まり）
-    Spans  []Span       // {Text, Style} の並び
-    Marks  []Mark       // 行番号の横の印（git の変更、診断 …）
-    Diag   []Diagnostic // この行の診断（範囲、重さ、文言）
-    Guides []int        // インデントガイドの位置
-    Point  bool         // 指差し（shj point。#697）の行。地を黄色にし、行番号の左に帯を出す
-    Note   string       // 後で見ての印（shj mark。#699）の一言をはさむ行。No は印のある行。印のある行は Marks に "note" を持つ
-}
-```
-
-差分モード・Markdown プレビュー・画像は `Pane.Kind` で分ける。差分は左右の `Pane` を 2 つ返す。
-
-`Pos` は「バッファの行番号 + その行の中の文字（rune）の位置」。UTF-16 などへの変換は描く側がする。結合文字と全角の幅の扱いは、最初の実装 PR（P8）で確かめて固定する。
-
-### 今の `App` のフィールドの分け方
-
-分類は 3 つ。
-
-- **中身**：`core` に移す。
-- **TUI**：TUI の描画に残す（GUI では GUI が自分で持つか、いらない）。
-- **どちらでもない**：プロセス全体で 1 つ持つもの（サーバー側）。
-
-`type App struct`（`internal/ui/app.go`）の全フィールド。
-
-| フィールド | 分類 | 行き先と備考 |
-| --- | --- | --- |
-| `root`, `gitTop` | 中身 | `core` のワークスペースのフォルダ。GUI ではワークスペースごとに 1 つの `core` を持つ（フォルダ未定のあいだは、ファイルを持たない `core`） |
-| `cfg` | 中身 | サーバー全体の設定 + ワークスペースの設定を `core` が読む |
-| `keymap`, `mode`, `pending`, `count`, `lastSearch`, `searchBackward` | 中身 | キー操作の状態。`mode` は状態行の表示用に `Screen.Status` へ出す |
-| `lastIns`, `recIns`, `replaying` | 中身 | `.` の繰り返し |
-| `caret`, `cellSize` | TUI | 端末への出力と、セルのピクセル数。GUI にはいらない |
-| `caretAt` | TUI | 今は描画中に書き戻している。`Pane.Cursors` から TUI が計算する形にする |
-| `lsp` | 中身 | `lspManager`。サーバーの返事は `core` のイベントとして受ける |
-| `w`, `h` | TUI | GUI は領域ごとの大きさを `view.resize` で送る。`core` は領域ごとの行数と桁数だけ知る |
-| `focus` | 中身 | 「キーを受ける領域」は `core` が持つ（`Screen.Focus`）。GUI で押した領域は入力に付けて送る |
-| `explorer`, `treeTicks` | 中身 | TUI のツリーの選択・開閉は中身（`core.Explorer`。TUI がそこから自分で描く）。GUI のツリーは `tree.*` で別に取り、開閉は GUI が持つ |
-| `term`, `hd` | どちらでもない | ターミナルはサーバーのターミナル管理（PTY）が持つ。PTY の起動・読み書き・サイズ変更は `ui/internal/term`（`tea`・lipgloss・`vt` を使わない）に出し、TUI は `term.Session` の出力を `vt` に流して描くだけ（`tui.terminal`）。`kisui serve` のターミナル管理（`server.termManager`）も起動は `term.Start` を使い、リングバッファと `term.ack` の流量制御は `server` に残す。`hd`（herdr のペイン）と tmux・zellij・cmux のペイン（`mux*.go`）は TUI だけで使う（`core` は知らない） |
-| `pal` | 中身 | コマンドパレットの状態（`Overlay` に出す） |
-| `wsSyms`, `wsClient` | 中身 | プロジェクトのシンボル選択 |
-| `search` | 中身 | 検索パネルの状態（`Overlay` に出す。`Overlay.Search`：4 つの入力欄、オプション、状態の行、一致した行の一覧と選んだ行、そのプレビュー。TUI の `draw.Search` と同じ割り付け） |
-| `tabs`, `active` | 中身 | 開いているファイルとその順番。#262 でタブバーを無くすので、`Files.Panes` と「次のファイルへ」の操作に置き換わる |
-| `jumps`, `jumpIdx` | 中身 | ジャンプリスト |
-| `branch` | 中身 | `Screen.Status` に出す |
-| `gd` | 中身 | 差分モードの状態（`Screen.Changes` と `Pane.Kind=="diff"`） |
-| `confirm`, `confirmQuit`, `confirmClose` | 中身 | 確認の窓。`Overlay` の 1 種類にする |
-| `card`, `composer` | 中身 | レビューのスレッドと入力。`Overlay` に出す |
-| `showSide`, `showTerm`, `showAgent` | TUI | どの領域を出すかは描く側が決める。GUI は購読する領域で表す |
-| `sideWPref`, `panelHPref`, `previewPct`, `diffLeftPct`, `explorerPct`, `agentWPref`, `resizeMode`, `resizing` | TUI | ペインの大きさの調整はマス目の話 |
-| `cmdOpen`, `cmdKind`, `cmdInput`, `cmdFrom` | 中身 | `:` と `/` の行。`Screen.Cmdline` に出す。`textinput.Model`（bubbles）は外して、文字列とカーソルの自前の型にする |
-| `findOpen`, `findInput`, `findOrigin` | 中身 | 検索バー。`textinput.Model` は同じく外す |
-| `comp`, `sig`, `sigSeq`, `snip` | 中身 | 補完、シグネチャ、スニペット。`Overlay` に出す。`sigSeq` は古い返事を捨てるための番号 |
-| `hoverText`, `hoverScroll`, `hoverWord`, `hoverSeq` | 中身 | ホバー |
-| `hoverAt` | 中身 | ペインの中の行と桁（`buffer.Pos`）。P10b で直した |
-| `hoverCell` | 中身 | 今は画面の座標（`screenPt`）。ポインタが止まったマスで、重複を省くだけ |
-| `ctx` | 中身 | 文脈のプレビュー（`ctxPreview`） |
-| `ide`, `props`, `lastSel`, `sentSel` | 中身 + どちらでもない | `ide.Server` はサーバー側に 1 つ（`core` の外。`cli` が作って渡す）。提案（`props` = `core.Proposals`）と選択範囲の通知（`lastSel`, `sentSel` = `core.SelectionTracker`）、ツール一覧（`core.IDETools`）は `core`。提案のスクロールは TUI（先頭の提案は `Overlay` に出す。スクロールは core が持つ） |
-| `ag`, `sg` | 中身 | ACP のエージェントと提案パネル。`Screen.Agent` に出す |
-| `clipboard` | 中身 | 内部のレジスタ。OS のクリップボードは GUI 側（`clipboard.write` 通知と `input.paste`） |
-| `msg`, `msgErr` | 中身 | 状態行のメッセージ。`Screen.Status` に出す |
-| `follow` | 中身 | カーソルが見えるようにスクロールする印。`Viewport` を決めるときに使う |
-| `dragging` | 中身 | マウスのドラッグ（選択）の状態 |
-| `lastClick` | 中身 | ダブルクリックの判定。GUI は `clicks` を付けて送る。TUI は今の判定を残す |
-| `askReleases` | TUI | 端末にキーの離しの報告を頼んだか |
-| `releases` | 中身 | 端末が「キーを離した」を報告するか。`core.ReleasesReported` の Input で受けて覚える。GUI は最初から押す / 離すを送れる |
-| `quitting` | TUI | `tea.Quit` を返した印。`core` は「終了してよい」を Port の `Exit` で伝える |
-| `hold`, `holdSeq` | 中身 | 押しっぱなしのスクロール。タイマーは `core` のイベントにする |
-| `lineFlip` | 中身 | 行番号の反転表示 |
-| `single` | 中身 | 単体編集モード（1 ファイルだけ開き、閉じたら終了） |
-| `tabSpans`, `tabOffset` | TUI | 描画中に書き戻している値で、マウスの当たり判定に使う。#262 でタブバーごと無くなる。残る間は、TUI の描画が「描いた結果」として持ち、`core` は持たない |
-| `commands` | 中身 | `:` コマンドの表 |
-| `mermaid`, `mdImages`, `previewGen` | 中身 | プレビューの画像の生成。画像の実体は `Pane.Image` + `blob.get` |
-
-`tab` 構造体のうち、`img`（`imageView`）は中身（画像を読む）と TUI（ハーフブロック / Kitty で描く）が混ざっているので分ける。`prevCache`・`prevW` は「プレビューを何桁で作ったか」のキャッシュで、桁数は領域の大きさから来る。
-
-### 描画中の書き戻しをなくす
-
-`render` / `renderTabs` / `renderStatus` は描きながら状態を書き戻している（`tabSpans`、`tabOffset`、`caretAt`）。`Screen` を作るのは状態を変えない関数（`core.Screen()`）にして、描く側が必要な計算（タブの位置、カーソルの端末上の座標）を自分で持つ。これを最初のほうの手順にする。
-
-P13-07（#383）では、ファイルを「描く」「中身」に仕分けた。lipgloss を import するのは `split_test.go` の名簿のファイル（`*_draw.go` ほか）だけ、`layout`（ペインのマス目）を使うのは `layout.go` ほかの描く・画面のマス目を扱うファイルだけで、`core` に行くファイルは `editRows`・`textCols`（`layout.go`）のように領域の行数・桁数で尋ねる。どちらも `ui/tui/split_test.go` が見張る。
-
-P13-08（#384）では、マウスの当たり判定（`handleMouse`・`termMouse`・ホバーと検索パネルの画面のマス目の判定。`ui/tui/mouse.go`）と枠の大きさの調整（`resize.go`）を `layout` を使う tui のファイルに寄せ、`core` に行くファイルは `layout` を一切使わない。`renderFrame` は `App` のフィールドを名前で読まず、`ui/tui/frameq.go` の問い合わせ（`focusIn`・`diffMode`・`completing` …。`App` を割ったあとの `core.Screen()` と `core` の問い合わせのメソッドになる）だけを読む。見張るのは `split_test.go`（`TestRenderFrameReadsQueries`）。
-
-次に `App` を `Core`（中身。`ui/tui/app.go` の `type Core struct`）と `App`（`*Core` を埋め込み、端末だけのフィールドを持つ）に分けた。`App` に残すのは上の表で「TUI」の行のフィールド（画面の大きさ、出す領域、ペインの大きさ、端末、キーを離した報告）。`core` に行くファイルはそのフィールドを読まず、`ui/tui/frontend.go` の問い合わせ（`screenW`・`sideShown`・`setSide`・`termShown`・`termRun` …。`App` を割ったあとは `core` が前面に尋ねる呼び出しになる）を通す。`TestCoreFields` が `Core` にそのフィールドが入らないことと、`frontend.go` などの tui に残るファイル以外が読まないことを見張る。
-
-中身のファイルのメソッドは `*Core` に付け替えた。`Core` は前面（`App`）を `frontEnd`（`frontend.go`）として持ち、端末に尋ねることはそれを通す。中身のファイルに `*App` のメソッドは残っていない（`Init`・`Update` は `model.go`、描くものは `*_draw.go`）。`TestCoreMethods` が増えないことを見張る。`Core` を `core` に移すのが残りで、`mdparse.go`（Markdown の字句）から移し始めた（#384 の (3)）。
-
-色は `theme.go`（`Theme` の値だけ。`app.go` に依存しない）と `theme_apply.go`・`styles.go`（lipgloss のスタイルを作る）に割った。`Core` が選ぶのは `Theme` で、スタイルへの反映は前面の `setPalette` が行う（`TestThemeApplyIsFrontEnd` が見張る）。
-
-`styles.go` は lipgloss のスタイル（`bgfg`・`st*`）だけにし、色の値（`c*`）は `colors.go`、セルに合わせる関数（`fit`・`overlay`・`clamp`）は `cells.go` に分けた。tui のファイルが `Core` のフィールドを読まず `coreq.go`・`ptrq.go`・`fitq.go` のメソッドで尋ねる形は `TestFrontEndAsksCore` が、core 行きのファイルが `styles.go` のスタイルで描くのは `TestStylesStayInTui`が見張る。core 行きの 13 ファイルに残っていた描画（`drawAgent`・`drawPalette`・`drawSearch`・`drawHover` ほか）は `*_draw.go` に出し、データ（`Overlay`・`Pane` ほか）だけを渡す形にした。
-
-P13-09（#385）で `Core` を `core` に移し、分割を終えた。`ui/tui` の `App` は `*core.Core` を埋め込み、`tea.Model`（`Init`・`Update`・`View`。`model.go`）を持つ。`Core` は UI を `core.Port` として持ち、`App` がそれを満たす（`ui/tui/port.go`）。tui が `Core` の公開したフィールドとメソッドを使うので、上に挙げた tui の中の見張り（`TestCoreFields`・`TestCoreMethods`・`TestThemeApplyIsFrontEnd`・`TestFrontEndAsksCore`・`TestStylesStayInTui`・`TestRenderFrameReadsQueries`）はやめた。境界はパッケージで、`core/deps_test.go`（`TestNoTerminalDeps`）が、`core` が bubbletea・lipgloss・`ui/tui` に依存しないことを見張る。`github.com/charmbracelet/x/ansi` は、Markdown プレビューなどで端末のセルの幅を測る所が残るので、まだ例外にしている。tui の中には、lipgloss を import するファイルと `layout` を使うファイルを限る見張り（`ui/tui/split_test.go`）だけが残る。テストは、振る舞い（`Input` を渡して状態を見る）を `core` に、描画・レイアウト・マウスの座標・端末とマルチプレクサを `ui/tui` に置いた。
-
-（この段落は #448 より前の形の説明で、`core.Workspaces`・`core.NewIn` は #557 で外した。ワークスペースの決まり方と消え方の新しい形は「ワークスペース」の節。）P14（#306）で、1 つのプロセスが `core` を複数持てるようにした。プロセス全体で 1 つのもの（シェル連携のファイル）は `core.Shared`（`core/shared.go`）にまとめ、`core.NewIn(shared, …)` で作った `core` はそれを共有する。TUI は今までどおり `core.New` で 1 つだけ作り、`Shared` もその `core` が持つ（`Close` で閉じる）。テーマと表示の言語はもともとプロセス全体の値（`ActivateTheme`・`i18n.SetLang`）。言語は、TUI では `core.New` がそのルートの設定で決め、`kisui serve` ではホームの設定で起動時に一度だけ決める（`NewIn` は `SetLang` しない）。`kisui serve` は `core.Workspaces`（`core/workspaces.go`）でルートごとに `core` を 1 つ持ち、前面は描く画面がまだ無いので Port は `kisui serve` のサーバー（`Workspaces.SetPort`）で、大きさは GUI が送るまで 80 x 24 とする（`newHeadlessCore`）。`core` を作るのは `workspace.focus` のときで、ファイルを開いている間はシェルがいなくてもワークスペースは残り、どちらも無くなったら `core` を止める。サーバーは `core` を import せず、`server.Cores`（`ui/gui/server/cores.go`）を通して `files`・`workspace.close_files` を `core` に尋ねる。`workspace.close_files` は未保存の変更があるファイルを閉じずに残す。止まる前（idle と `server.shutdown`）には `AddBeforeStop` で全部の `core` の未保存の変更を `server.WriteBackup`（`<名前>.bk`）に書く。`core` の `Event` を回す仕組みと、`core` が `server.Workspace`（`ctl`・`ide` の届け先）になるのは、画面の配信（B9）と一緒に入れる。それまでは `Workspace.Do` が 1 つずつ `core` に触らせる。
-
-## 2. 分けていく順番
-
-どの手順も 1 つが 1 つの PR になる大きさにする。手順の最後で `go test ./...` が通り、TUI の見た目と操作が変わらないこと。
-
-#262（タブバーを消す）が先に入ると、`tabSpans`・`tabOffset` の扱いが変わる。P3 はそれを見てから始める。
-
-| # | 手順 | 依存 |
-| --- | --- | --- |
-| P1 | TUI の描画を固定するテストを足す。代表的な状態（ファイルを開いた、補完、差分モード、確認の窓、ホバー、検索）で `render()` の出力を保存して比べる。テストだけ | なし |
-| P2 | `core/screen` を作る。`Screen`・`Pane`・`Line`・`Span`・`Style`（意味の名前）・`Overlay` を定義し、テーマの名前 → 色の対応を決める。使うコードはまだ無い | なし |
-| P3 | 描画中の書き戻し（`tabSpans`・`tabOffset`・`caretAt`）をやめる。描画関数が結果を返す形にする | P1、#262 |
-| P4 | `textinput.Model`（bubbles）を自前の入力行の型に置き換える（`cmdInput`・`findInput`・パレット・検索パネル） | P1 |
-| P5 | 入力の型を作る：`Input`（Key / Mouse / Paste / Composition）。`tea.KeyPressMsg` などを `Input` に変えるアダプタを作り、キー処理を `Input` で書く。マウスは「領域 + ペインの中の行と桁」で扱い、画面全体の座標での当たり判定は TUI のアダプタに寄せる | P1 |
-| P6 | 非同期の仕組みを `tea.Cmd` から切り離す。`core` が `Event`（タイマー、LSP の返事、ファイルの変化 …）を受け取り、`Effect`（タイマーを予約、LSP に送る、終了する …）を返す形にする。まずタイマー（`hold`、`hoverSeq`、自動保存、`watch`）から | P5 |
-| P7a | LSP を `Event` / `Effect` にする（`lspManager`、サーバーの返事、診断、`sigSeq` などの古い返事を捨てる番号） | P6 |
-| P7b | 検索 / grep（`searchPanel`）を `Event` / `Effect` にする | P6 |
-| P7c | エージェント（ACP、`agentState`、提案パネル）を `Event` / `Effect` にする | P6 |
-| P7d | 制御用ソケット（`ControlHandler`、「送って返事を待つ」形）を `core` の `Event` と返事の受け渡しにする | P6 |
-| P7e | IDE（`IDEHandler`、`openDiff` のように決定まで返事を待つ呼び出しを含む）を同じ形にする | P6、P7d |
-| P8 | ファイルの欄（テキスト）を `Screen` で作る：バッファ → `Pane`（`Lines`・`Cursors`・`Selections`）。TUI の描画は `Pane` を読んで描くように変える。P1 のテストで見た目が同じことを確かめる | P2、P3 |
-| P9 | タイトル行・状態行・コマンド行を `Screen` で作る | P8 |
-| P10a | 補完のポップアップを `Overlay` にする | P8、P7a |
-| P10b | ホバーを `Overlay` にする（`hoverAt` を「ペインの中の行と桁」に直すのもここ） | P8、P7a |
-| P10c | シグネチャのポップアップを `Overlay` にする | P8、P7a |
-| P10d | スニペットの状態の表示を `Screen` にする | P8 |
-| P10e | 確認の窓（`confirm`・`confirmQuit`・`confirmClose`）を `Overlay` にする | P8 |
-| P10f | コマンドパレットを `Overlay` にする | P8、P4 |
-| P10g | メニュー（`spacemenu`）を `Overlay` にする | P8 |
-| P10h | レビューカード（`card`・`composer`）を `Overlay` にする | P8、P4 |
-| P11a | 差分モードを `Pane.Kind=="diff"` として `Screen` で作る | P8 |
-| P11b | Markdown プレビューを `Pane.Kind=="preview"` として `Screen` で作る | P8 |
-| P11c | 画像を `Pane.Kind=="image"` として `Screen` で作る（`imageView` を中身と TUI の描画に分ける） | P8 |
-| P12 | エクスプローラ・変更一覧・エージェントのパネルを TUI が自分で描く（`Screen` に入れない。core は `core.Explorer`・`Core.ChangesOf`・`Core.AgentPanelOf` でデータだけを渡す） | P8 |
-| P13 | `core` パッケージへ移す。`App` は `core` を持って、`Input` ↔ `tea` と `Screen` ↔ 描画をつなぐだけの薄い bubbletea の Model になる。`internal/ui` を `ui/tui` に改名する | P7a〜P7e、P9、P10a〜P10h、P11a〜P11c、P12 |
-| P14 | `core` が複数のワークスペースを持てるようにする（ワークスペースごとに `core` を 1 つ。TUI は今までどおり 1 つだけ作る） | P13 |
-
-- P8〜P12（P10a〜h、P11a〜c を含む）は、`Screen` を作る関数と TUI の描画関数を同じ PR で対にして変える。`Screen` を作るだけで使われない状態にしない。
-- 途中は、`App` が `core` の「まだ分けていない部分」を直接持っていてよい。分けた領域の分だけ、`render` が `Screen` を通る。
-- P6 とその後の P7a〜P7e が一番大きい。1 つの PR で全部をやらず、サブシステムごとに行う。
-
-## 3. プロトコル
+## 2. プロトコル
 
 ### 土台
 
@@ -310,7 +130,7 @@ P13-09（#385）で `Core` を `core` に移し、分割を終えた。`ui/tui` 
 
 ### ターミナル
 
-`Screen` には変換しない。PTY の出力をそのまま流す。ターミナルは**サーバー全体で持ち**、**ワークスペースごとに、プライマリターミナル 1 つと分割したターミナル 0〜5 個**を持つ。どのワークスペースに属するかは作るときに決まり、cwd からは決まらない（次の節）。
+PTY の出力をそのまま流す。ターミナルは**サーバー全体で持ち**、**ワークスペースごとに、プライマリターミナル 1 つと分割したターミナル 0〜5 個**を持つ。どのワークスペースに属するかは作るときに決まり、cwd からは決まらない（次の節）。
 
 - **プライマリターミナル**：ワークスペースを作ると同時にできる。右の欄の 1 つ目の欄。編集する `shj` はここで動かす。そのシェルの cwd がワークスペースのフォルダを決める。プライマリターミナルは `term.close` で閉じられず、ワークスペースが消えるとき（`workspace.close`）にだけ終わる。
 - **分割したターミナル**：足した 2 つ目以降（0〜5 個。合計で 6 個まで）。`term.create` で作り、`term.close` で閉じる。cwd が変わってもワークスペースには何も影響しない。
@@ -333,15 +153,15 @@ P13-09（#385）で `Core` を `core` に移し、分割を終えた。`ui/tui` 
 
 - 終わったプライマリターミナルは `alive: false` のまま残り、ワークスペースを消さない（「ワークスペース」の節の 11）。
 - JSON では base64 にするので出力が約 1.33 倍になる。MessagePack に変えれば生のバイト列で送れる。「速さが足りなければ MessagePack に」が一番効くのはここ。
-- ターミナルの中身を読む `ui/tui/vt` は TUI だけで使う。GUI ではサーバーは PTY のバイト列を中継するだけで、エミュレートしない。コマンドの終了を知らせる印（`command-end`、`shellint`）は、サーバーでは取り出さない（B6 で確かめた）。バイト列は coneko-term にそのまま届くので、印が要る機能は GUI の側（coneko-term の `registerOscHandler`）で拾う。サーバーが出力から読むのはタイトル（OSC 0 / 2）だけ。
-- GUI の側（F1）で決めた細部（`ui/gui/app/src/terminal/link.ts`）：
+- ターミナルの中身を読む `ui/tui/vt` は TUI だけで使う。GUI ではサーバーは PTY のバイト列を中継するだけで、エミュレートしない。コマンドの終了を知らせる印（`command-end`、`shellint`）は、サーバーでは取り出さない。バイト列は coneko-term にそのまま届くので、印が要る機能は GUI の側（coneko-term の `registerOscHandler`）で拾う。サーバーが出力から読むのはタイトル（OSC 0 / 2）だけ。
+- GUI の側で決めた細部（`ui/gui/app/src/terminal/link.ts`）：
   - `term.output` の `seq` は、そのかたまりの終わりのバイト数の累計。GUI は書いた分の `seq` を覚え、かたまりの始め（`seq` − 長さ）がそれより先なら欠けとみなして `term.attach`（`fromSeq` は覚えた `seq`）で取り直す。重なる分は捨てる。
   - `term.ack` は coneko-term が書き終えた（`write` のコールバックが来た）ときに返す。画面が遅れると shj が送るのを待つので、大量の出力でも WebView が詰まらない。
   - 取り直した分（最大 1 MiB）は ack の窓の外なので、coneko-term が書き終えるまでは次の `term.attach` を送らず、その間の欠けは書き終えてから 1 回だけ取り直す（coneko-term に積まれる量を「取り直し 1 回分 + ack の窓」までにする）。
   - `term.attach` の返事を待つ間に届いた `term.output` は捨てる（取り直す分に入っている）。キー入力はその間も送る（`yes` を止める Ctrl+C を落とさない）。`term.create` の返事より先に `term.output` が届くことがあるので、作ったら `term.attach`（0 から）で取り直す。
   - 右の欄に出すのは、フォーカスしているワークスペース（無ければ最初につながったマシンの最初のワークスペース）のターミナル。プライマリのシェルが終わったら知らせを出し、Enter で `term.restart` する。画面を外している間や切れている間に終わると `term.exit` が届かないので、付け直し・つなぎ直しのあとに `term.list` で生きているかを確かめ、`term.input`・`term.resize` の `not_found` も終わったものとして扱う。
-- GUI の側（F2）：帯を押して `workspace.focus` が受け付けられたら、そのワークスペースのプライマリターミナル（返事の `termId`）に切り替え、溜めた出力を全部取り直して描く（前のシェルは止めない）。どのワークスペースにも必ずプライマリターミナルがあるので、ターミナルを探して作る処理は要らない。切り替えたターミナルの大きさが画面と違えば `term.resize` で合わせる。
-- GUI の側（F4。`ui/gui/app/src/terminal/group.ts`・`grid.ts`）：右の欄には、フォーカスしているワークスペースのターミナル（プライマリ 1 つと分割したもの。6 個まで）を並べる。プライマリターミナルが 1 つ目の欄。1 個は全体、2 個は左右、3〜4 個は 2×2、5〜6 個は 3×2 で、升目が 1 つ余るとき（3 個・5 個）は最後のターミナルを 2 升ぶんの幅にする。`Ctrl+Shift+T` で `term.create` して足し（6 個なら足さない）キーを向ける。分割したターミナルのシェルが終わったら（`exit`）`term.close` してその欄を閉じ、並び直して隣にキーを向ける。プライマリターミナルのシェルが終わったら、欄を閉じず「Enter で作り直す」を出し、Enter で `term.restart` する。`Ctrl+Shift+矢印` は、キーがターミナルに向いているとき（プライマリ以外の欄を隠していないとき）だけ GUI が受けて隣へ移る。上下は今の欄の左端の列にかかる欄へ移る。今使っている欄は、上端にマシンの色の線を引く（タブの見出しは作らない）。並べたとき（2 つ以上）は、プライマリターミナルの欄の 4 辺にマシンの色の細い枠（1px）も引く（プライマリを使っているときは上端の線と両方）。1 つだけのときは枠を引かない。F2 でワークスペースを移したときは、並べるターミナルがそのワークスペースのものに替わり、今使うのはそのプライマリターミナルになる。
+- GUI の側（ワークスペースの切り替え）：帯を押して `workspace.focus` が受け付けられたら、そのワークスペースのプライマリターミナル（返事の `termId`）に切り替え、溜めた出力を全部取り直して描く（前のシェルは止めない）。どのワークスペースにも必ずプライマリターミナルがあるので、ターミナルを探して作る処理は要らない。切り替えたターミナルの大きさが画面と違えば `term.resize` で合わせる。
+- GUI の側（並べ方。`ui/gui/app/src/terminal/group.ts`・`grid.ts`）：右の欄には、フォーカスしているワークスペースのターミナル（プライマリ 1 つと分割したもの。6 個まで）を並べる。プライマリターミナルが 1 つ目の欄。1 個は全体、2 個は左右、3〜4 個は 2×2、5〜6 個は 3×2 で、升目が 1 つ余るとき（3 個・5 個）は最後のターミナルを 2 升ぶんの幅にする。`Ctrl+Shift+T` で `term.create` して足し（6 個なら足さない）キーを向ける。分割したターミナルのシェルが終わったら（`exit`）`term.close` してその欄を閉じ、並び直して隣にキーを向ける。プライマリターミナルのシェルが終わったら、欄を閉じず「Enter で作り直す」を出し、Enter で `term.restart` する。`Ctrl+Shift+矢印` は、キーがターミナルに向いているとき（プライマリ以外の欄を隠していないとき）だけ GUI が受けて隣へ移る。上下は今の欄の左端の列にかかる欄へ移る。今使っている欄は、上端にマシンの色の線を引く（タブの見出しは作らない）。並べたとき（2 つ以上）は、プライマリターミナルの欄の 4 辺にマシンの色の細い枠（1px）も引く（プライマリを使っているときは上端の線と両方）。1 つだけのときは枠を引かない。ワークスペースを移したときは、並べるターミナルがそのワークスペースのものに替わり、今使うのはそのプライマリターミナルになる。
 - GUI の側（プライマリ以外の欄を隠す。`Ctrl+Shift+M`）：そのワークスペースのプライマリで shj が動いている（`primaryShj` が `null` でない）ときだけ、プライマリ以外の欄を隠してプライマリにキーを向け、もう一度押すと戻す。動いていなければ何もしない。隠した欄のターミナルは止めず（欄を作り直さず）、戻せば元の状態で出る。隠している間は右上に隠している数を出す（タブにしない）。状態は GUI だけが持ち（ワークスペースごと。`kisui serve` には持たせない）、プライマリの shj が終わった（`primaryShj` が `null` になった）ら隠した欄を出す。`Ctrl+Shift+T` で欄を足すときも先に戻す。`mux.Backend` の `Hide`・`Show`（#553）は `pane.hide`・`pane.show` の通知で同じ状態（App.tsx の `zoomedWs`）を動かす。
 
 ### ワークスペース
@@ -424,7 +244,7 @@ GUI はターミナルのマルチプレクサで、編集はプライマリタ�
 - **ツリーで押したファイルを開く（#551）**：`shj.open` `{workspaceId, path}` → `{}`（→ shj）。`path` はワークスペースのルートからの相対パスで、`file.open` と同じ検査（`denied`・`not_found`・フォルダは `invalid_params`）をしてから、`primaryShj.socket` の制御用ソケットに `{cmd: "open", path: <絶対パス>}` を送る。`open` は `shj diff <path>` と違って差分モードに入らず、`:open` と同じにジャンプ位置を覚えてファイルを開き、キーをエディタに向ける（`path` は絶対パス。相対パスは断る）。ワークスペースに `primaryShj` が無ければ `not_found`。GUI はツリーのファイルの行を押すと `shj.open` を送り、返事が来たらプライマリターミナルを active にしてキーを向ける（断られたら、帯を押して移れなかったときと同じ所に理由を出す）。`primaryShj` が無いときはツリーを出さないので、何もしない（以前は `file.open` で GUI のファイルの欄に開いていた。#557 で外した）。ツリーの強調する行は `primaryShj.file`。動画のファイルを押したときの動きは「ターミナルでない欄（動画。#555）」。
 - **同じワークスペースのほかのターミナルから届く（#554）**：`kisui serve` は、そのワークスペースのどのターミナルにも環境変数 `SHIJIMI_GUI_WORKSPACE`（値は `workspaceId`）を渡す。名乗りが `ok` だった `shj` のソケットへのシンボリックリンクを `<ソケットのディレクトリ>/gui-<workspaceId>/primary.sock`（`ctl.GUILinkPath`。ディレクトリは 0700）に置き、`shj` が終わったら（接続が切れたら）消す。`shj diff`・`shj exec` などは、`SHIJIMI_GUI_WORKSPACE` があってそのリンクが生きていれば、`SHIJIMI_SOCKET` より先にそこへ送る。リンクが無い・切れているとき（プライマリで `shj` が動いていない）は、ふつうの探し方（`SHIJIMI_SOCKET`、herdr のリンク、生きたソケットが 1 つだけならそれ）に任せる。`kisui serve` は制御用ソケットも Claude Code 連携も持たず、`SHIJIMI_SOCKET` も IDE の環境変数も渡さないので、見つからなければエラーになる（#557。以前は `kisui serve` が受けて、フォーカスしているワークスペースの `core` に回した）。ターミナルの環境変数は起動のあとに変えられないので、ワークスペースの名前だけを環境に入れ、届く先はリンクで引く（herdr の `herdr-<ws>/` と同じ考え方）。Claude Code の IDE 連携は、プライマリの `shj` が書くロックファイルを `/ide` で選ぶ。
 - **この仕組みの範囲**：ショートカットの出し分けなどは `primaryShj` を見る後続の Issue で行う。
-- **プライマリの shj の欄（#553）**：プライマリの shj は、ターミナルのコマンド（``Ctrl+` ``・`:sh`・`:run`・`:!`・`Space t`・`Space a`）を、herdr の中で動くときと同じように「欄」に出す。`mux.Backend` の GUI 版（`ui/tui/internal/mux/gui.go`）で、欄は同じワークスペースの分割したターミナル（`term.create` と同じ上限の 6 個、フォルダは頼んだ cwd、無いかフォルダでなければワークスペースのフォルダ）。置き場所は、`term.create` で足した分割したターミナルと同じ（並びの最後。並べ方は F4 の `grid.ts`）。
+- **プライマリの shj の欄（#553）**：プライマリの shj は、ターミナルのコマンド（``Ctrl+` ``・`:sh`・`:run`・`:!`・`Space t`・`Space a`）を、herdr の中で動くときと同じように「欄」に出す。`mux.Backend` の GUI 版（`ui/tui/internal/mux/gui.go`）で、欄は同じワークスペースの分割したターミナル（`term.create` と同じ上限の 6 個、フォルダは頼んだ cwd、無いかフォルダでなければワークスペースのフォルダ）。置き場所は、`term.create` で足した分割したターミナルと同じ（並びの最後。並べ方は `grid.ts`）。
   - **頼み方**：名乗りとは別の接続で `serve-primary.rpc` につなぎ、1 行の JSON `ctl.PaneRequest`（`{op, termId, pid, ...}`）を送り、返事 1 行 `ctl.PaneReply`（`{ok, error?, id?, alive?, lines?}`）を受けて切る（herdr が毎回 CLI を呼ぶのと同じ形）。`termId` と `pid` は名乗ったときのもので、そのワークスペースの今の `primaryShj` と合わなければ断る。`op` は `split`（`cwd`・`env` で欄を足し、`id` を返す）・`alive`・`show`（`id`）・`hide`・`send`（`id`・`text`・`enter`。`enter` なら Enter を打つ）・`tail`（`id`・`n`。出力から制御列を取った最後の `n` 行。画面は持たないので近似）・`close`（`id`）・`explorer`（GUI のファイルエクスプローラにキーを向けさせる。`id` は使わない。項目を足しただけなので版は上げない）・`changes`（サイドバーの CHANGES にキーを向けさせる。`Space g c` と `cmd.diffchanges` が、返事に `changes: true` があった kisui の HEAD との差分モードで頼む。`id` は使わない。kisui-terminal#45。断られたら（古い `kisui serve`）何も動かさない）・`copied`（マウスで選んだ文をコピーした。GUI が「コピーしました」を出す。`id` は使わない。kisui-terminal#703。断られたら（古い `kisui serve`）shj が自分で画面の下の中央に出す）。`id` を取る op（`alive` 以外）は、その shj が `split` で作った欄にだけ効く（ほかの欄・プライマリには `ok: false`）。
   - **見せる・隠す**：GUI の状態なので `kisui serve` は持たず、`pane.show`・`pane.hide` を GUI に通知するだけ。`split` も `workspace.changed` のあとに `pane.show` を送る（作ったらその欄に移る）。
   - **終わるとき**：名乗りの接続が切れたら（shj が終わった・落ちた）、その shj が作った欄を全部閉じる（`term.close` と同じ）。欄の中のシェルが終わったら、GUI が分割したターミナルとして閉じる（`alive` が偽になり、次の ``Ctrl+` `` で作り直す）。
@@ -433,7 +253,7 @@ GUI はターミナルのマルチプレクサで、編集はプライマリタ�
 - **ターミナルでない欄（動画 #555）**：ターミナルでは動画を見られないので、プライマリの shj は動画のファイルを開くとき、読まずに GUI に欄を頼む。画像と PDF も同じ道で GUI の欄に開く（#607。kisui-terminal#15）。欄の種類を足せる作りにしてある。ブラウザの欄（#556）も同じ作りで足したが、kisui-terminal の #96 で外した（下の「ブラウザの URL を開く」）。
   - **欄の持ち方**：欄はプライマリの shj の持ち物で、`Workspace.extras`（`{id, kind, path, mime, size}`）で届く。`id` は `x1`・`x2` … で、ターミナルの `t…` と混ざらない。`kind` は `"video"`・`"image"`・`"pdf"`。`path` は `kisui serve` があるマシンの絶対パス、`mime` は拡張子から決めた型（動画は `.mp4`・`.m4v`・`.mov`・`.webm`・`.ogv`・`.mkv`。画像と PDF は下の「開く」）、`size` は開いたときの大きさ。変わると `workspace.changed` の `updated` で届く。名乗りの接続が切れたら（shj が終わった）、その shj の欄は全部消える（ターミナルの欄と同じ）。
   - **開く**：shj の `core` の `OpenFile` が、動画・画像・PDF の拡張子（`core.MediaKind`）で、かつ GUI のプライマリの shj（`core.PaneOpener`。TUI の `App.OpenMedia`）なら、ファイルを読まずに（画像はタブにせず）`ctl.PaneRequest` の `{op: "open", kind: "video" | "image" | "pdf", path}` を送る。画像の拡張子は `.png`・`.jpg`・`.jpeg`・`.gif`・`.bmp`・`.webp`・`.avif`（`.tif`・`.tiff` は kisui が出せないのでエディタのタブのまま）、PDF は `.pdf`。種類を足すときは `core/media.go` の `mediaKinds` に足す（`:open`・ツリー・パレットなど、ファイルを開く道は全部ここを通る）。返事は `id`。`kisui serve` は `path` が絶対パスで、その種類の拡張子の通常ファイルのときだけ受け、種類ごとの大きさの上限（今は画像 64 MiB・PDF 128 MiB。動画は上限なし）を超えると断る（`server/filekind.go`）。欄は種類ごとにワークスペースに 1 つで、同じ種類が開いてあれば新しい欄（新しい `id`）と入れ替える（開くたびに升目が増えないように。同じ動画なら欄を作り直して頭から再生する）。升目はターミナルと同じ 6 個までで、プライマリと分割したターミナルと動画・画像・PDF の欄を合わせて数える（`term.create` も同じ数え方）。足りなければ `ok: false`（shj は状態行に出す）。`workspace.changed` のあとに `pane.show` `{workspaceId, extraId}` を送る。`op: "show"`・`"close"` は欄の `id` にも効く（`send`・`tail` はターミナルだけ）。
-  - **中身**：`media.read` `{workspaceId, id, offset?, length?}` → `{mime, size, data (base64), eof}`（→ shj）。`blob.get` と同じ形で、1 回に返すのは 4 MiB まで、大きさは読むたびに調べる。`kisui serve` が読めるのは今 `extras` にある欄のファイルだけで、ほかの `id` は `not_found`。ssh の向こうの動画も、shj との同じ接続の上で GUI に届く（別のポートは要らない）。
+  - **中身**：`media.read` `{workspaceId, id, offset?, length?}` → `{mime, size, data (base64), eof}`（→ shj）。1 回に返すのは 4 MiB まで、大きさは読むたびに調べる。`kisui serve` が読めるのは今 `extras` にある欄のファイルだけで、ほかの `id` は `not_found`。ssh の向こうの動画も、shj との同じ接続の上で GUI に届く（別のポートは要らない）。
   - **閉じる**：GUI の欄の × と `Cmd+W` は `extra.close` `{workspaceId, id}` → `{}`（→ shj）。shj からも `op: "close"` で閉じられる。GUI は送ったあと、`shj` の一覧から消えるまでその欄を並べ直さない。
   - **GUI の側**：欄はターミナルと同じ升目に、ターミナルの後ろに並ぶ（`terminal/group.ts`・`TerminalGrid.tsx`。タブにはしない）。`pane.show` の `extraId` が来たら、隠していれば戻し、その欄にキーを向ける。ツリーで押したファイルの `shj.open` の返事は、その間に動画の欄が出ていたら、プライマリにキーを奪い返さない。`Ctrl+Shift+M`（隠す）と `Ctrl+Shift+矢印`（隣へ）はターミナルの欄と同じに動画の欄にも効く。
   - **再生**（`terminal/media.ts`・`VideoView.tsx`）：WebView の `<video>` に範囲を指して渡す道（独自のスキームや Service Worker）が使えないので、`media.read` を `eof` まで繰り返して 1 つの `Blob` にして渡す。取る前に `size` を見て、512 MiB を超える動画は取らず、欄にその理由を出す。キーは欄にキーが向いているときだけ受け（空白・`k` は再生と停止、`←`・`→` は 5 秒、`j`・`l` は 10 秒、`m` は消音）、Ctrl・Alt・Meta を押したキー（GUI のショートカット）は止めない。WebView が対応していない形式（WebKit の `.mkv` など）は「再生できません」と出す。
@@ -482,12 +302,12 @@ GUI はシステムの `ssh` を子プロセスとして起動する（`~/.ssh/c
 
 ### サーバーモード（`kisui serve`）の中身
 
-- `kisui serve` は `core` を持たない（P14 の `core.Workspaces` は #557 で外した）。持つのは、ワークスペース・ターミナル・ファイルツリー（`tree.*`・`git.*`）・プライマリの `shj` との連携（`serve-primary.rpc`）だけ。
+- `kisui serve` は `core` を持たない。持つのは、ワークスペース・ターミナル・ファイルツリー（`tree.*`・`git.*`）・プライマリの `shj` との連携（`serve-primary.rpc`）だけ。
 - 制御用ソケット（`ctl`）と Claude Code 連携（`ide`）は持たない。`shj diff`・`shj exec` は、プライマリの `shj` のソケットへ届く（「プライマリの shj」の節）。言語サーバーと整形も `kisui serve` では起動しない（direnv の環境を読む処理は、編集が `kisui serve` の外に出たので要らなくなり、外した）。
 - `core.Port` は `kisui serve` が満たさない。クリップボードへの書き込み（OSC 52）と URL を開く操作は、プライマリの `shj` の端末が GUI の coneko-term に送る。
 - ログは `$XDG_STATE_HOME/shijimi-editor/serve.log`（無ければ `~/.local/state/…`）。サイズが 10 MiB を超えたら先頭を捨てる。
 
-### GUI の配り方と自動更新（C8）
+### GUI の配り方と自動更新
 
 - リリースの workflow（`.github/workflows/gui-release.yml`。`release.yml` と `nightly.yml` から呼ぶ）が、Linux の AppImage（x86_64・aarch64）と macOS の署名なしの `.dmg`（universal）を作り、Tauri の updater の `latest.json` と一緒に Release に上げる。
 - 自動更新は AppImage と `.dmg` だけ（cargo の feature `updater`。workflow だけが付ける）。Nix で作る版（`nix build .#kisui-terminal`・home-manager の `programs.shijimi-editor.kisui-terminal`）は付けないので、更新は `nix flake update` と `home-manager switch` で行う。
@@ -496,19 +316,19 @@ GUI はシステムの `ssh` を子プロセスとして起動する（`~/.ssh/c
 - GUI の版は shj の版とは別で、`ui/gui/app/src-tauri/Cargo.toml` の `version`（workflow は `tauri build --config`、Nix は `TAURI_CONFIG` で入れる）。リモートに入れる shj の版（上の「ssh 越しに shj を起動する」の 1）もこれを使う。
 - 署名鍵は minisign で、パスワードは付けない（秘密鍵は 1Password にしか置かないので、足しても守りは強くならない）。workflow は 1Password のサービスアカウントで、ビルドの直前に読む。公開鍵は `tauri.conf.json` の `plugins.updater.pubkey`。
 
-## 4. あとから足せる余地
+## 3. あとから足せる余地
 
 - **新しいメソッド**は `capabilities` で見分ける。メソッドの意味を変えるときは `protocol.major` を上げる。ワークスペースをフォルダから切り離す変更（「ワークスペース」の節）は `workspace.*`・`term.*` の意味と形を変えるので、`protocol.major` を 1 つ上げる（実装は #448）。文言を `Msg` で送る変更（`screen.update` の文言が文字列から `{key, args}` になる）も形が変わるので、`protocol.major` を 3 に上げた（実装は #466）。画面と入力のメソッドを外した変更（#557）で 4 に上げた。
 
-## 5. 決めたことと理由
+## 4. 決めたことと理由
 
-- **ターミナルは `Screen` に入れない**：`ui/tui/vt` を GUI に持ち込まず、coneko-term の機能をそのまま使える。
+- **ターミナルの出力は変換せずに流す**：`ui/tui/vt` を GUI に持ち込まず、coneko-term の機能をそのまま使える。
 - **GUI の編集画面を外し、編集はプライマリの欄の中の `shj` に任せる（#557）**：TUI と GUI で同じ画面を 2 回作り続けないため。GUI がファイルの欄で `Screen` を描き、キー・IME・マウス・貼り付けを作り直す方式は、TUI に機能が増えるたびに GUI も直す必要があり、揃え続けられなかった。GUI はマシン・ワークスペース・ターミナルの欄・ファイルツリー（マルチプレクサ）に絞り、GUI にしかできないもの（動画・ブラウザ）だけを欄として足す。外すと、`kisui serve` が持っていた編集の部品（ワークスペースごとの `core`、画面と入力のメソッド、制御用ソケット、Claude Code 連携、言語サーバーと整形の起動、未保存の編集の `.bk`）も要らなくなる。
 - **`protocol.major` を 4 に上げる（#557）**：`view.*`・`screen.*`・`input.*` などを外し、`Workspace.files` を消すため。古い GUI は `incompatible_protocol` になり、GUI が新しい `shj` を入れる流れに乗る（動かない画面を出さない）。
 - **`Cmd+J`・``Ctrl+Shift+` `` を外す（#557）**：IDE モードとターミナルモードの切り替えが無くなったので、押すものが無い。右の欄は全部ターミナル（自動で並べる）で、隠す・出すは `Ctrl+Shift+M`（Mac は `Cmd+Shift+Enter`）。
 - **`Alt+R` は GUI が受けてサイドバーの境界だけを動かす（#557）**：以前は `core` がリサイズモードに入り、GUI に `resize.start` を送っていた。`core` が無いので GUI が直接入る。動かせる境界は、サイドバーとその右のターミナルの間だけになった（ファイルの欄とターミナルの境界、差分とプレビューの分割は無くなった）。
 - **`[editor.auto-save] on-switch` を必須にしない（#557）**：`kisui serve` が開いているファイルをどうするかを決めるためだけの設定だった。自動保存を切っても書かなくてよくなり、書いてある設定ファイルが読めなくなるのは避けたいので、値の検査はそのまま残して使わない。
-- **ツリーは GUI が持つ状態なので、`Screen` と別の API**：GUI は複数のワークスペースのツリーを同時に持ち、開閉は GUI の状態だから。
+- **ツリーは、`shj` のツリーと別の API にする**：GUI は複数のワークスペースのツリーを同時に持ち、開閉は GUI の状態だから。
 - **`kisui attach` と `kisui serve` を分ける**：ssh が切れても状態を残し、つなぎ直しを同じ流れ（`attach` を再実行）にするため。
 - **framing は改行区切りの JSON**：ssh の標準入出力に載せやすく、ACP・制御用ソケットと同じ。MessagePack にするときは長さ付きにする。
 - **版が違う shj を勝手に入れ替えない**：動いているシェルが消えるため。
@@ -524,81 +344,3 @@ GUI はシステムの `ssh` を子プロセスとして起動する（`~/.ssh/c
 - **設定ファイルの間違いで起動しない**：知らない項目を黙って捨てると、`start_dir` のつづりを間違えたときに `~` で始まり、原因が分からない。
 - **名前の無いファイルを作らない**：ワークスペースがフォルダ未定にもなるので、名前の無いファイルの保存先が決まらない。
 - **core と UI の境目は UI の違いを知らない形にする**：core が TUI 専用の機能（ターミナルのパネル、マルチプレクサ、境目のドラッグ、OSC 52、レイアウトの状態）を持つと、別の UI がそれを空の実装で埋めることになり、core が UI の違いを知ってしまう。UI が増えたり変わったりするたびに core を直すことにもなる。そのため core は Port（「1. 中身と TUI の描画の境目」の「core が知る相手は Port だけ」）だけを知り、TUI 専用のものは tui に出す。Port のメソッドは、どの UI でも同じ意味で、戻り値を待たない形に限る。
-
-## 6. GUI の残りの作業（起票する Issue の一覧）
-
-この文書がマージされたあと、この一覧を Issue にした。1 つが 1 PR の大きさ。親は #271。
-
-#557 で GUI のファイルの欄を外したので、B9・B10・B11 の一部と E の系列（ファイルの欄）、F3（IDE モードとターミナルモード）は、外した印を付けた。GUI はマルチプレクサに絞る方針の Issue は #549〜#557。
-
-**ワークスペースをフォルダから切り離す変更**（「ワークスペース」の節の 1〜18）は、次の Issue で進める（下の表の B7・C5・D1・F1〜F4 は、これらが済んだあとの形で作る）。
-
-| Issue | 中身 | 設計書の番号 |
-| --- | --- | --- |
-| #446 | 設定ファイルに間違いがあれば起動せず、場所・行・理由を出す | 17 |
-| #447 | 名前の無いファイルを作れなくする（`:new` に名前を必須にする） | 18 |
-| #448 | shj：ワークスペースをフォルダから切り離し、プライマリターミナルの `cd` でフォルダを切り替える（`workspace.create`・`workspace.close`・`term.restart`、`protocol.major` を上げる） | 1〜7、10、11 |
-| #449 | 同じファイルを複数のワークスペースで開いたら、メモリの写しを 1 つにして共有する（#557 で不要になった） | 8 |
-| #450 | kisui serve：ワークスペースの一覧を保存し、次に起動したときに戻す | 9 |
-| #451 | GUI：「ホストを開く」を「+ マシンを足す」にし、足したマシンだけをサイドバーに出す | 12〜14、16 |
-| #452 | GUI：マシンの見出しの [+] でワークスペースを作り、[×] で閉じ、ターミナルをワークスペースごとに出す | 2、7、10、11 |
-| #453 | GUI：手元の `config.toml` の `[[gui.machines]]` で既定のマシンを出す | 15 |
-
-### A. `internal/ui` の切り離し
-
-手順 P1〜P14（「2. 分けていく順番」）をそのまま Issue にする（表の 1 行が 1 つの Issue）。
-
-### B. shj のサーバーモード
-
-| ID | タイトル | 依存 | 中身 |
-| --- | --- | --- | --- |
-| B1 | `ui/gui/rpc`：JSON-RPC の型とメッセージの読み書き | なし | 改行区切りの JSON、要求・通知・応答・エラー、`encoding` の差し替え口、テスト用のパイプ |
-| B2 | `kisui serve`：`session.hello` / `bye` / `ping` / `server.info` | B1 | 画面を持たないプロセス、Unix ソケット、版の確認、`serverId` |
-| B3 | `kisui attach`：切り離して起動する・つなぎ直す・橋渡し | B2 | `@@shj-rpc 1@@`、`setsid`、`flock`、ソケットへのコピー |
-| B4 | 7 日で止まる + `config.toml` の `[server]` | B2 | `lastClientAt`、`idle_stop_days`、`server.shutdown`、未保存の扱い |
-| B5 | 引き継ぎ（後からつないだ GUI が勝つ） | B2 | `session.superseded`、`not_owner` |
-| B6 | ターミナル管理と `term.*` | B2 | PTY、リングバッファ、`term.ack` の流量制御、`term.attach` |
-| B7 | ワークスペースの決定と `workspace.*` | B6 | cwd の取得（Linux / macOS）、フォルダ探し、`workspace.changed`（フォルダの切り離しは #448 で作り直す） |
-| B8 | ツリーと git の印：`tree.*`・`git.*` | B7 | 1 階層の一覧、監視、`git.changed`、作成 / 名前変更 / 削除 |
-| B9 | （#557 で外した）画面の配信：`view.*`・`screen.*`・`theme.get`・`i18n.get`・`blob.get` | P9、P14、B7 | 購読、差分、`ack`、まとめて送る |
-| B10 | （#557 で外した）入力：`input.*`・`command.run`・`file.open` | P5、B9 | `seq`、IME、マウス（ペイン内の座標） |
-| B11 | （#557 で外した。`shj diff` などはプライマリの `shj` に届く。#554）制御用ソケットと Claude Code 連携をサーバーモードに載せる | P7d、P7e、B2 | `shj diff` などが動く。`clipboard.write` と `url.open` の通知 |
-
-### C. Tauri アプリの土台
-
-| ID | タイトル | 依存 | 中身 |
-| --- | --- | --- | --- |
-| C1 | Tauri の雛形、Web 画面のビルド、CI | なし | Linux / macOS でビルド、`nix build` |
-| C2 | プロトコルのクライアント（TypeScript） | B1 | 型、要求と応答の対応、通知 |
-| C3 | ssh で shj につなぐ | B3、C2 | `ssh` の起動、`~/.ssh/config` のホスト一覧、askpass を GUI で受ける |
-| C4 | 自動で再接続、状態の表示 | C3 | 切れたときの再接続、`screen.get`、一覧の状態 |
-| C5 | 前回ワークスペースがあったマシンへの自動接続 | C3 | 前回の記録の保存、起動時の接続（足したマシンの一覧は #451。ワークスペースの一覧の保存は shj の側で #450） |
-| C6 | リモートに shj を入れる | C3 | 聞く、`uname`、転送、SHA-256、`~/.cache/kisui-terminal/` |
-| C7 | 引き継がれたときの表示 | B5、C3 | 「別の GUI に移りました」と、つなぎ直しのボタン |
-| C8 | Tauri の updater と配布 | C1 | AppImage、`.dmg`（署名なし）、Nix、nightly の別名、README |
-
-### D. 左の一覧
-
-| ID | タイトル | 依存 | 中身 |
-| --- | --- | --- | --- |
-| D1 | マシンの見出しとワークスペースの帯 | B7、C3 | 一覧、フォーカス、`workspace.focus` |
-| D2 | ツリー（アイコン、縦線、git の印） | B8、D1 | `tree.list`、開閉、フォーカスを外しても覚える |
-| D3 | 上下に固定する見出しと帯 | D2 | スクロール中の固定、フォーカス外の帯は下に |
-| D4 | マシンごとの色 | D1 | 色の決め方と保存、見出しと帯の左端の線 |
-
-### E. ファイルの欄（#557 で外した）
-
-E1〜E7（画面の状態を描く、キー・IME・マウス・貼り付けを送る、タイトル行・状態行・コマンド行、ポップアップ、診断・行番号の印・インデントガイド、画像・Markdown のプレビュー・差分、ファイルを左右に 2 つ並べる）は、GUI のファイルの欄と一緒に外した。編集はプライマリの欄の中の `shj` が行う。
-
-### F. ターミナル
-
-| ID | タイトル | 依存 | 中身 |
-| --- | --- | --- | --- |
-| F1 | coneko-term で 1 つ出す | B6、C2 | `term.*`、流量制御、大きさ |
-| F2 | ワークスペースの切り替えでターミナルも切り替える | B7、D1、F1 | プライマリターミナルに切り替える（#452 で作り直す） |
-| F3 | （#557 で外した）ターミナルモード：カードの入れ替え | F1 | ``Ctrl+Shift+` ``、約 0.3 秒の動き |
-| F4 | ターミナルの自動分割と操作 | F1 | 2 個は左右、3〜4 個は 2×2、5〜6 個は 3×2。`Ctrl+Shift+T`・矢印、分割したターミナルの `exit` で閉じる（プライマリは閉じない。#452） |
-
-### 進める順番
-
-B1・B2・C1・P1・P2 が最初に始められる。P の系列と B の系列はほぼ独立なので並行できる。F は B6 が済んでから。
