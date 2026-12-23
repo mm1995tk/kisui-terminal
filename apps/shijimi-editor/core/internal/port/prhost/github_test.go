@@ -3,6 +3,8 @@ package prhost
 import (
 	"strings"
 	"testing"
+
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/prdata"
 )
 
 // A pull request whose base branch or head commit git would misread is not
@@ -10,7 +12,7 @@ import (
 func TestUsablePR(t *testing.T) {
 	oid := strings.Repeat("a", 40)
 	for _, base := range []string{"main", "release/1.2", "feature/x-y_z", "v1.0"} {
-		info := Info{
+		info := prdata.Info{
 			BaseRefName: base,
 			HeadRefOid:  oid,
 			ID:          "",
@@ -29,7 +31,7 @@ func TestUsablePR(t *testing.T) {
 			t.Errorf("a pull request onto %q is refused", base)
 		}
 	}
-	for _, bad := range []*Info{
+	for _, bad := range []*prdata.Info{
 		{
 			BaseRefName: "--upload-pack=x",
 			HeadRefOid:  oid,

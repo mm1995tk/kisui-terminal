@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/prdata"
 )
 
 // A push to the pull request shown is seen by r: the pull request read again
@@ -31,7 +31,7 @@ func TestReloadPRTakesTheNewHead(t *testing.T) {
 
 	a := newCoreAt(root, "")
 	defer a.Close()
-	info := prhost.Info{
+	info := prdata.Info{
 		Number:      7,
 		State:       "OPEN",
 		BaseRefName: "main",

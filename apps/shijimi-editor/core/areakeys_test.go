@@ -5,10 +5,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/prdata"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/prline"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/search"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/ide"
-	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost"
 )
 
 // Every table of a place is a list of leaves with a label; a key appears
@@ -152,18 +152,18 @@ func TestProposalKeyHelp(t *testing.T) {
 // comment, resolve or reopen a thread on GitHub.
 func TestCardKeyHelp(t *testing.T) {
 	a, _ := prApp(t)
-	thread := prhost.Thread{
+	thread := prdata.Thread{
 		ID:       "T",
 		Path:     "a.txt",
 		Lines:    prline.Line(prline.Head, 10),
-		Comments: []prhost.Comment{{Author: "r", Body: "x", Created: time.Time{}}},
+		Comments: []prdata.Comment{{Author: "r", Body: "x", Created: time.Time{}}},
 		File:     false,
 		Resolved: false,
 		Outdated: false,
 		Pending:  false,
 	}
 	th := &thread
-	a.Gd.Rv.Threads = []*prhost.Thread{th}
+	a.Gd.Rv.Threads = []*prdata.Thread{th}
 	prCard := PrCard{
 		Thread:    th,
 		Path:      "a.txt",

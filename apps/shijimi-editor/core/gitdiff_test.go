@@ -10,9 +10,9 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/diff"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/prdata"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/gitdiff"
-	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost"
 )
 
 func gitIn(t *testing.T, dir string, args ...string) {
@@ -259,7 +259,7 @@ func TestPRBaseFallsBackToHead(t *testing.T) {
 		Files:    nil,
 		Stale:    nil,
 		StaleAll: false,
-		Drift: HeadDrift{Ref: "", PR: false, Sync: prhost.Sync{
+		Drift: HeadDrift{Ref: "", PR: false, Sync: prdata.Sync{
 			Known:      false,
 			Ahead:      0,
 			Behind:     0,
@@ -369,7 +369,7 @@ func TestChangesWheelKeepsSelectionOnScreen(t *testing.T) {
 		PrSeq:    0,
 		Stale:    nil,
 		StaleAll: false,
-		Drift: HeadDrift{Ref: "", PR: false, Sync: prhost.Sync{
+		Drift: HeadDrift{Ref: "", PR: false, Sync: prdata.Sync{
 			Known:      false,
 			Ahead:      0,
 			Behind:     0,
@@ -380,7 +380,7 @@ func TestChangesWheelKeepsSelectionOnScreen(t *testing.T) {
 			Threads: nil,
 			Pending: nil,
 			Viewed:  nil,
-			Sync: prhost.Sync{
+			Sync: prdata.Sync{
 				Known:      false,
 				Ahead:      0,
 				Behind:     0,
@@ -431,7 +431,7 @@ func TestBranchPRsPicksThePR(t *testing.T) {
 	seq := a.Gd.PrSeq
 	if cmd := a.handleBranchPRs(branchPRsMsg{
 		seq: seq,
-		prs: []prhost.Summary{{
+		prs: []prdata.Summary{{
 			Number:      4,
 			ID:          "",
 			Title:       "",
@@ -450,7 +450,7 @@ func TestBranchPRsPicksThePR(t *testing.T) {
 	// several: a list of just those
 	a.handleBranchPRs(branchPRsMsg{
 		seq: a.Gd.PrSeq,
-		prs: []prhost.Summary{{
+		prs: []prdata.Summary{{
 			Number:      4,
 			ID:          "",
 			Title:       "",
@@ -480,7 +480,7 @@ func TestBranchPRsPicksThePR(t *testing.T) {
 	// an answer for an older lookup is dropped
 	if cmd := a.handleBranchPRs(branchPRsMsg{
 		seq: a.Gd.PrSeq - 1,
-		prs: []prhost.Summary{{
+		prs: []prdata.Summary{{
 			Number:      4,
 			ID:          "",
 			Title:       "",
@@ -738,7 +738,7 @@ func TestStalePRLookupIsDropped(t *testing.T) {
 	}
 	seq := a.Gd.PrSeq
 	a.closeDiff() // Space g h before gh answers
-	info := prhost.Info{
+	info := prdata.Info{
 		Number:      3,
 		BaseRefName: "main",
 		ID:          "",
@@ -768,7 +768,7 @@ func TestStalePRLookupIsDropped(t *testing.T) {
 
 func TestGitDiffCommandComparesWithHead(t *testing.T) {
 	a, _ := gitDiffApp(t)
-	info := prhost.Info{
+	info := prdata.Info{
 		Number:      3,
 		BaseRefName: "main",
 		ID:          "",
@@ -788,7 +788,7 @@ func TestGitDiffCommandComparesWithHead(t *testing.T) {
 	if !a.Gd.On || a.Gd.Base != BaseHead {
 		t.Errorf(":gitdiff with the PR base shown: on=%v base=%s", a.Gd.On, a.Gd.Base)
 	}
-	info2 := prhost.Info{
+	info2 := prdata.Info{
 		Number:      3,
 		BaseRefName: "main",
 		ID:          "",
@@ -827,7 +827,7 @@ func TestDiffKeysReloadAndSpaceGQCloses(t *testing.T) {
 	if cmd := a.OpenDiff(BaseHead); cmd == nil || !a.Gd.On || a.Gd.Gen == gen {
 		t.Errorf("Space g h with HEAD shown: cmd=%v on=%v gen %d→%d", cmd, a.Gd.On, gen, a.Gd.Gen)
 	}
-	info := prhost.Info{
+	info := prdata.Info{
 		Number:      3,
 		BaseRefName: "main",
 		ID:          "",
@@ -851,7 +851,7 @@ func TestDiffKeysReloadAndSpaceGQCloses(t *testing.T) {
 		if base == BaseHead {
 			a.ShowDiff(BaseHead, nil)
 		} else {
-			info2 := prhost.Info{
+			info2 := prdata.Info{
 				Number:      3,
 				BaseRefName: "main",
 				ID:          "",
@@ -877,7 +877,7 @@ func TestDiffKeysReloadAndSpaceGQCloses(t *testing.T) {
 
 func TestReloadWithoutGhStillUpdatesList(t *testing.T) {
 	a, _ := gitDiffApp(t)
-	info := prhost.Info{
+	info := prdata.Info{
 		Number:      3,
 		BaseRefName: "main",
 		ID:          "",
@@ -932,7 +932,7 @@ func TestChangesFolderCollapse(t *testing.T) {
 		PrSeq:    0,
 		Stale:    nil,
 		StaleAll: false,
-		Drift: HeadDrift{Ref: "", PR: false, Sync: prhost.Sync{
+		Drift: HeadDrift{Ref: "", PR: false, Sync: prdata.Sync{
 			Known:      false,
 			Ahead:      0,
 			Behind:     0,
@@ -943,7 +943,7 @@ func TestChangesFolderCollapse(t *testing.T) {
 			Threads: nil,
 			Pending: nil,
 			Viewed:  nil,
-			Sync: prhost.Sync{
+			Sync: prdata.Sync{
 				Known:      false,
 				Ahead:      0,
 				Behind:     0,
@@ -1011,7 +1011,7 @@ func TestChangesReloadKeepsFolderState(t *testing.T) {
 			Pr:       nil,
 			Stale:    nil,
 			StaleAll: false,
-			Drift: HeadDrift{Ref: "", PR: false, Sync: prhost.Sync{
+			Drift: HeadDrift{Ref: "", PR: false, Sync: prdata.Sync{
 				Known:      false,
 				Ahead:      0,
 				Behind:     0,

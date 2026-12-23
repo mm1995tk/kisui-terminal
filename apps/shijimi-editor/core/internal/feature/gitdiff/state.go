@@ -5,7 +5,7 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/diff"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
-	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/prdata"
 )
 
 // State is the state of diff mode.
@@ -15,7 +15,7 @@ type State struct {
 	Right   string       // the right side: RightWork (also when empty) or RightHead
 	Head    string       // the commit HEAD was when the list was read (RightHead shows it)
 	Rev     string       // revision of the left side
-	Pr      *prhost.Info // the pull request whose base is compared with (BasePR)
+	Pr      *prdata.Info // the pull request whose base is compared with (BasePR)
 	Split   bool
 	Left    bool         // the cursor is on the left side (see core/diffleft.go)
 	Files   []*diff.File // in the order of the CHANGES tree

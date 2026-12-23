@@ -10,9 +10,9 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/diff"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/extcmd"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/prdata"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/regular"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/worktree"
-	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost"
 )
 
 // Loaded is the list of changed files Load found, for the diff mode of
@@ -23,7 +23,7 @@ type Loaded struct {
 	Right    string
 	Head     string
 	Rev      string
-	Pr       *prhost.Info
+	Pr       *prdata.Info
 	Files    []*diff.File
 	Stale    map[string]bool
 	StaleAll bool
@@ -35,16 +35,16 @@ type Loaded struct {
 // pr) to right (the working tree, or HEAD) in the repository at root, for the
 // diff mode of generation gen. Files git does not track are changes of the
 // working tree only.
-func Load(gen int, root, base, right string, pr *prhost.Info) Loaded {
+func Load(gen int, root, base, right string, pr *prdata.Info) Loaded {
 	rev := EmptyTree
 	if out, err := extcmd.Run(root, nil, "git", "rev-parse", "--verify", "-q", "HEAD"); err == nil {
 		rev = strings.TrimSpace(string(out))
 	}
 	headRev := rev
-	var shownPR *prhost.Info
+	var shownPR *prdata.Info
 	var stale map[string]bool
 	staleAll := false
-	drift := HeadDrift{Ref: "", PR: false, Sync: prhost.Sync{Known: false, Ahead: 0, Behind: 0, NotFetched: false}}
+	drift := HeadDrift{Ref: "", PR: false, Sync: prdata.Sync{Known: false, Ahead: 0, Behind: 0, NotFetched: false}}
 	// msgOf is what was found so far, with err when the listing stopped
 	msgOf := func(files []*diff.File, err error) Loaded {
 		return Loaded{

@@ -13,6 +13,7 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/extcmd"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/prdata"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/prline"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost/glabfake"
 )
@@ -25,22 +26,22 @@ func TestForgejoHostKind(t *testing.T) {
 	for host, want := range map[string]string{
 		"codeberg.org":          hostGitHub, // the user says otherwise
 		"gitea.com":             hostGitea,
-		"git.example.com":       Forgejo,
+		"git.example.com":       prdata.Forgejo,
 		"code.example.com":      hostGitea,
-		"fj-work":               Forgejo,    // an alias, named by the user
-		"forgejo.example.com":   hostGitHub, // a name that looks like Forgejo is not enough
+		"fj-work":               prdata.Forgejo, // an alias, named by the user
+		"forgejo.example.com":   hostGitHub,     // a name that looks like Forgejo is not enough
 		"gitea.example.com":     hostGitHub,
 		"codeberg.org.evil.com": hostGitHub,
 		"codeberg.page":         hostGitHub,
 		"github.com":            hostGitHub,
-		"gitlab.com":            GitLab,
+		"gitlab.com":            prdata.GitLab,
 		"":                      hostGitHub,
 	} {
 		if got := prHostKind(host, named); got != want {
 			t.Errorf("prHostKind(%q) = %q, want %q", host, got, want)
 		}
 	}
-	if got := prHostKind("codeberg.org", nil); got != Forgejo {
+	if got := prHostKind("codeberg.org", nil); got != prdata.Forgejo {
 		t.Errorf("codeberg.org = %q", got)
 	}
 }
@@ -54,9 +55,9 @@ func TestForgejoHostOfFolder(t *testing.T) {
 		case githubHost:
 			return hostGitHub
 		case gitlabHost:
-			return GitLab
+			return prdata.GitLab
 		case forgejoHost:
-			return Forgejo
+			return prdata.Forgejo
 		}
 		return "?"
 	}
@@ -70,18 +71,18 @@ func TestForgejoHostOfFolder(t *testing.T) {
 		"git@github.example-corp.com:team/app.git": hostGitHub,
 		"work:o/r.git":                          hostGitHub,
 		"/srv/git/r.git":                        hostGitHub,
-		"https://gitlab.com/group/r.git":        GitLab,
-		"https://gl.example.com/group/r.git":    GitLab,
-		"https://codeberg.org/o/r.git":          Forgejo,
-		"git@codeberg.org:o/r.git":              Forgejo,
-		"ssh://git@codeberg.org/o/r.git":        Forgejo,
-		"https://gitea.com/o/r.git":             Forgejo,
-		"ssh://git@git.example.com:2222/o/r":    Forgejo,
-		"https://code.example.com/o/r.git":      Forgejo,
+		"https://gitlab.com/group/r.git":        prdata.GitLab,
+		"https://gl.example.com/group/r.git":    prdata.GitLab,
+		"https://codeberg.org/o/r.git":          prdata.Forgejo,
+		"git@codeberg.org:o/r.git":              prdata.Forgejo,
+		"ssh://git@codeberg.org/o/r.git":        prdata.Forgejo,
+		"https://gitea.com/o/r.git":             prdata.Forgejo,
+		"ssh://git@git.example.com:2222/o/r":    prdata.Forgejo,
+		"https://code.example.com/o/r.git":      prdata.Forgejo,
 		"https://forgejo.example.com/o/r.git":   hostGitHub, // nobody named it
 		"https://example.com/codeberg.org/o/r":  hostGitHub,
 		"https://codeberg.org.example.com/o/r":  hostGitHub,
-		"https://user@Codeberg.org:443/o/r.git": Forgejo,
+		"https://user@Codeberg.org:443/o/r.git": prdata.Forgejo,
 	} {
 		if got := kind(glabfake.Repo(t, url)); got != want {
 			t.Errorf("origin %q is on %s, want %s", url, got, want)
@@ -98,7 +99,7 @@ func TestForgejoHostOfFolder(t *testing.T) {
 	root = glabfake.Repo(t, "https://codeberg.org/o/r.git")
 	extcmd.Restrict(root, extcmd.Full)
 	defer extcmd.Restrict(root, extcmd.Off)
-	if got := kind(root); got != Forgejo {
+	if got := kind(root); got != prdata.Forgejo {
 		t.Errorf("a folder that is not trusted is on %s", got)
 	}
 }
@@ -129,7 +130,7 @@ func TestRestrictedTea(t *testing.T) {
 			err:    nil,
 		}
 	})
-	info := Info{
+	info := prdata.Info{
 		ID:          "7",
 		Number:      7,
 		Title:       "",
@@ -308,7 +309,7 @@ func TestForgejoPullRequests(t *testing.T) {
 	}
 	checkTea(t, "branch name", calls, "GET "+fjPulls+"?state=open&head=feat%2Fa+b%26state%3Dall%7Bowner%7D%23x&limit=50&page=1")
 
-	want := Info{
+	want := prdata.Info{
 		ID:          "7",
 		Number:      7,
 		Title:       "t",
@@ -318,7 +319,7 @@ func TestForgejoPullRequests(t *testing.T) {
 		BaseRefName: "main",
 		State:       "OPEN",
 		IsDraft:     true,
-		Host:        Forgejo,
+		Host:        prdata.Forgejo,
 		Author: struct {
 			Login string "json:\"login\""
 		}{Login: "u"},
@@ -388,7 +389,7 @@ func TestForgejoPullRequests(t *testing.T) {
 			err:    nil,
 		}
 	})
-	if pr, err := View(root, 7); err != nil || pr.Host != Forgejo {
+	if pr, err := View(root, 7); err != nil || pr.Host != prdata.Forgejo {
 		t.Errorf("viewPR in a folder on Codeberg = %+v, %v", pr, err)
 	}
 }
@@ -706,12 +707,12 @@ func TestForgejoLoadReview(t *testing.T) {
 		}
 		return a
 	})
-	info := Info{
+	info := prdata.Info{
 		ID:          "7",
 		Number:      7,
 		HeadRefOid:  head,
 		URL:         "https://codeberg.org/o/r/pulls/7",
-		Host:        Forgejo,
+		Host:        prdata.Forgejo,
 		Title:       "",
 		HeadRefName: "",
 		BaseRefName: "",
@@ -785,10 +786,10 @@ func TestForgejoLoadReview(t *testing.T) {
 	if _, err := LoadReview(root, pr); err == nil || err.Error() != "Forgejo: boom" {
 		t.Errorf("err = %v", err)
 	}
-	info2 := Info{
+	info2 := prdata.Info{
 		ID:          "x",
 		Number:      0,
-		Host:        Forgejo,
+		Host:        prdata.Forgejo,
 		Title:       "",
 		URL:         "",
 		HeadRefOid:  "",
@@ -899,13 +900,13 @@ func TestForgejoThreadLines(t *testing.T) {
 		}
 		return a
 	})
-	info := Info{
+	info := prdata.Info{
 		ID:          "7",
 		Number:      7,
 		HeadRefOid:  head,
 		BaseRefName: "main",
 		URL:         "https://codeberg.org/o/r/pulls/7",
-		Host:        Forgejo,
+		Host:        prdata.Forgejo,
 		Title:       "",
 		HeadRefName: "",
 		State:       "",
@@ -1031,13 +1032,13 @@ func TestForgejoBaseLineAfterTheBaseMoved(t *testing.T) {
 			err:    nil,
 		}
 	})
-	info := Info{
+	info := prdata.Info{
 		ID:          "7",
 		Number:      7,
 		HeadRefOid:  head,
 		BaseRefName: "main",
 		URL:         "https://codeberg.org/o/r/pulls/7",
-		Host:        Forgejo,
+		Host:        prdata.Forgejo,
 		Title:       "",
 		HeadRefName: "",
 		State:       "",
@@ -1111,13 +1112,13 @@ func TestForgejoReviewCommitIsNoOption(t *testing.T) {
 				err:    nil,
 			}
 		})
-		info := Info{
+		info := prdata.Info{
 			ID:          "7",
 			Number:      7,
 			HeadRefOid:  head,
 			BaseRefName: "main",
 			URL:         "https://codeberg.org/o/r/pulls/7",
-			Host:        Forgejo,
+			Host:        prdata.Forgejo,
 			Title:       "",
 			HeadRefName: "",
 			State:       "",
@@ -1228,12 +1229,12 @@ func TestFollowInDiff(t *testing.T) {
 // A reply goes to the request Gitea has, and where that is missing, as a
 // comment on the review of the thread (Forgejo). Resolving is Gitea's only.
 func TestForgejoReplyAndResolve(t *testing.T) {
-	info := Info{
+	info := prdata.Info{
 		ID:          "7",
 		Number:      7,
 		HeadRefOid:  fjHeadSha,
 		URL:         "https://codeberg.org/o/r/pulls/7",
-		Host:        Forgejo,
+		Host:        prdata.Forgejo,
 		Title:       "",
 		HeadRefName: "",
 		BaseRefName: "",
@@ -1334,12 +1335,12 @@ func TestForgejoReplyAndResolve(t *testing.T) {
 // not move and that no review of the user waits unsent. What a failed
 // request left is deleted.
 func TestForgejoSubmitReview(t *testing.T) {
-	info := Info{
+	info := prdata.Info{
 		ID:          "7",
 		Number:      7,
 		HeadRefOid:  fjHeadSha,
 		URL:         "https://codeberg.org/o/r/pulls/7",
-		Host:        Forgejo,
+		Host:        prdata.Forgejo,
 		Title:       "",
 		HeadRefName: "",
 		BaseRefName: "",
@@ -1351,12 +1352,12 @@ func TestForgejoSubmitReview(t *testing.T) {
 	}
 	pr := &info
 	h := forgejoHost{root: t.TempDir()}
-	threads := []*Thread{
+	threads := []*prdata.Thread{
 		{
 			Path:     "a.go",
 			Lines:    prline.Line(prline.Head, 3),
 			Pending:  true,
-			Comments: []Comment{{Body: "one", Author: "", Created: time.Time{}}},
+			Comments: []prdata.Comment{{Body: "one", Author: "", Created: time.Time{}}},
 			ID:       "",
 			File:     false,
 			Resolved: false,
@@ -1366,7 +1367,7 @@ func TestForgejoSubmitReview(t *testing.T) {
 			Path:     "dir/b c.go",
 			Lines:    prline.Lines(prline.Head, 10, 10),
 			Pending:  true,
-			Comments: []Comment{{Body: "two\n<x>", Author: "", Created: time.Time{}}},
+			Comments: []prdata.Comment{{Body: "two\n<x>", Author: "", Created: time.Time{}}},
 			ID:       "",
 			File:     false,
 			Resolved: false,
@@ -1377,7 +1378,7 @@ func TestForgejoSubmitReview(t *testing.T) {
 			Path:     "a.go",
 			Lines:    prline.Line(prline.Base, 4),
 			Pending:  true,
-			Comments: []Comment{{Body: "base", Author: "", Created: time.Time{}}},
+			Comments: []prdata.Comment{{Body: "base", Author: "", Created: time.Time{}}},
 			ID:       "",
 			File:     false,
 			Resolved: false,
@@ -1479,10 +1480,10 @@ func TestForgejoSubmitReview(t *testing.T) {
 	*calls = nil
 
 	// what Forgejo does not have is refused before anything is asked
-	if err := h.submitReview(pr, "COMMENT", "", []*Thread{{
+	if err := h.submitReview(pr, "COMMENT", "", []*prdata.Thread{{
 		Path:     "a.go",
 		File:     true,
-		Comments: []Comment{{Body: "x", Author: "", Created: time.Time{}}},
+		Comments: []prdata.Comment{{Body: "x", Author: "", Created: time.Time{}}},
 		ID:       "",
 		Lines:    prline.Range{},
 		Resolved: false,
@@ -1491,10 +1492,10 @@ func TestForgejoSubmitReview(t *testing.T) {
 	}}); err == nil || msg.Of(err).Key != "fj.nofile.pending" {
 		t.Errorf("a comment on a file: err = %v", err)
 	}
-	if err := h.submitReview(pr, "COMMENT", "", []*Thread{threads[0], {
+	if err := h.submitReview(pr, "COMMENT", "", []*prdata.Thread{threads[0], {
 		Path:     "a.go",
 		Lines:    prline.Lines(prline.Head, 2, 4),
-		Comments: []Comment{{Body: "x", Author: "", Created: time.Time{}}},
+		Comments: []prdata.Comment{{Body: "x", Author: "", Created: time.Time{}}},
 		ID:       "",
 		File:     false,
 		Resolved: false,
@@ -1662,7 +1663,7 @@ func TestForgejoCheckout(t *testing.T) {
 	h := forgejoHost{root: root}
 	branch := func() string { return glGit(t, root, "rev-parse", "--abbrev-ref", "HEAD") }
 	checkout := func(n int) error {
-		info := Info{
+		info := prdata.Info{
 			ID:          fmt.Sprint(n),
 			Number:      n,
 			Title:       "",
@@ -1740,7 +1741,7 @@ func TestForgejoCheckout(t *testing.T) {
 	glGit(t, work, "commit", "-q", "--allow-empty", "-m", "again")
 	glGit(t, work, "push", "-q", "origin", "fork:refs/pull/8/head")
 	now := glGit(t, work, "rev-parse", "fork")
-	info := Info{
+	info := prdata.Info{
 		Number:      8,
 		BaseRefName: "main",
 		ID:          "",
@@ -1766,12 +1767,12 @@ func TestForgejoViewed(t *testing.T) {
 	prSettingsFor(t, nil, t.TempDir())
 	fakeTea(t, func(string, string, string) teaAnswer { return fjList(`[]`) })
 	root, _, head := fjRepoWithHistory(t)
-	info := Info{
+	info := prdata.Info{
 		ID:          "7",
 		Number:      7,
 		HeadRefOid:  head,
 		URL:         "https://codeberg.org/o/r/pulls/7",
-		Host:        Forgejo,
+		Host:        prdata.Forgejo,
 		Title:       "",
 		HeadRefName: "",
 		BaseRefName: "",

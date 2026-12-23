@@ -6,7 +6,7 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/extcmd"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
-	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/prdata"
 )
 
 // HeadDrift is how the local HEAD stands against its remote: the branch's
@@ -16,7 +16,7 @@ import (
 type HeadDrift struct {
 	Ref  string      // the remote, as the band names it ("origin/feature", "PR #7")
 	PR   bool        // Ref is a pull request's head, which only checking out its branch brings HEAD to
-	Sync prhost.Sync // Known is false without a remote (no upstream): not drifted
+	Sync prdata.Sync // Known is false without a remote (no upstream): not drifted
 }
 
 // Drifted reports whether HEAD and the remote are on different commits (HEAD
@@ -43,11 +43,11 @@ func (d HeadDrift) Text() msg.Msg {
 // is that too while the pull request's branch is the one checked out (so a
 // push shows at once), and otherwise the pull request's head commit. A branch
 // without an upstream has no remote to differ from.
-func DriftOf(root string, pr *prhost.Info) HeadDrift {
+func DriftOf(root string, pr *prdata.Info) HeadDrift {
 	if pr != nil {
 		cur, _ := extcmd.Run(root, nil, "git", "rev-parse", "--abbrev-ref", "HEAD")
 		if strings.TrimSpace(string(cur)) != pr.HeadRefName {
-			return HeadDrift{Ref: fmt.Sprintf("PR #%d", pr.Number), PR: true, Sync: prhost.SyncWith(root, pr.HeadRefOid)}
+			return HeadDrift{Ref: fmt.Sprintf("PR #%d", pr.Number), PR: true, Sync: prdata.SyncWith(root, pr.HeadRefOid)}
 		}
 	}
 	out, err := extcmd.Run(root, nil, "git", "rev-parse", "--abbrev-ref", "@{upstream}")
@@ -55,7 +55,7 @@ func DriftOf(root string, pr *prhost.Info) HeadDrift {
 		return HeadDrift{
 			Ref: "",
 			PR:  false,
-			Sync: prhost.Sync{
+			Sync: prdata.Sync{
 				Known:      false,
 				Ahead:      0,
 				Behind:     0,
@@ -64,5 +64,5 @@ func DriftOf(root string, pr *prhost.Info) HeadDrift {
 		}
 	}
 	ref := strings.TrimSpace(string(out))
-	return HeadDrift{Ref: ref, Sync: prhost.SyncWith(root, ref), PR: false}
+	return HeadDrift{Ref: ref, Sync: prdata.SyncWith(root, ref), PR: false}
 }

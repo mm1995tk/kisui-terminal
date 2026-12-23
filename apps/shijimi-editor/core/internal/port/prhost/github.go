@@ -7,6 +7,7 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/extcmd"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/prdata"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/prline"
 )
 
@@ -14,74 +15,6 @@ import (
 
 // prFields are the fields of a pull request that fill a Info.
 const prFields = "id,number,title,url,headRefOid,headRefName,baseRefName,state,isDraft,author"
-
-// Sync is how the local HEAD stands against the pull request's head commit.
-type Sync struct {
-	Known  bool // the head commit is available locally
-	Ahead  int  // local commits not in the pull request
-	Behind int  // pull request commits not in HEAD
-	// NotFetched: the pull request was not fetched (the folder is not
-	// trusted), so the comparison uses what the repository had: the base may
-	// be old, and the head may be missing (Known false)
-	NotFetched bool
-}
-
-// Text is the status line note for the state, or "" when they agree. Not
-// fetching comes first: the list of changes itself may differ from the pull
-// request's, and r does not pull until the folder is trusted.
-func (s Sync) Text() msg.Msg {
-	switch {
-	case s.NotFetched && !s.Known:
-		return msg.T("gh.notfetched.nohead")
-	case s.NotFetched:
-		return msg.T("gh.notfetched.stale")
-	case !s.Known:
-		return msg.Msg{Key: "", Args: nil}
-	case s.Ahead > 0 && s.Behind > 0:
-		return msg.T("gh.diverged")
-	case s.Behind > 0:
-		return msg.T("gh.prupdated")
-	case s.Ahead > 0:
-		return msg.T("gh.unpushed", s.Ahead)
-	}
-	return msg.Msg{Key: "", Args: nil}
-}
-
-// SyncWith compares HEAD with the pull request's head commit oid.
-func SyncWith(root, oid string) Sync {
-	if _, err := extcmd.Run(root, nil, "git", "cat-file", "-e", oid+"^{commit}"); err != nil {
-		return Sync{
-			Known:      false,
-			Ahead:      0,
-			Behind:     0,
-			NotFetched: false,
-		}
-	}
-	out, err := extcmd.Run(root, nil, "git", "rev-list", "--left-right", "--count", "HEAD..."+oid)
-	if err != nil {
-		return Sync{
-			Known:      false,
-			Ahead:      0,
-			Behind:     0,
-			NotFetched: false,
-		}
-	}
-	var ahead, behind int
-	if _, err := fmt.Sscan(string(out), &ahead, &behind); err != nil {
-		return Sync{
-			Known:      false,
-			Ahead:      0,
-			Behind:     0,
-			NotFetched: false,
-		}
-	}
-	return Sync{
-		Known:      true,
-		Ahead:      ahead,
-		Behind:     behind,
-		NotFetched: false,
-	}
-}
 
 // githubHost is GitHub as the host of the pull requests of the repository
 // root is in: gh for the pull requests themselves, and its GraphQL API
@@ -92,27 +25,27 @@ type githubHost struct{ root string }
 // prListFields are the fields of a pull request that fill a Summary.
 const prListFields = "number,title,headRefName,isDraft,author"
 
-func (h githubHost) listPRs() ([]Summary, error) {
+func (h githubHost) listPRs() ([]prdata.Summary, error) {
 	out, err := extcmd.Run(h.root, nil, "gh", "pr", "list", "--limit", "100", "--json", prListFields)
 	if err != nil {
 		return nil, err
 	}
-	var prs []Summary
+	var prs []prdata.Summary
 	err = json.Unmarshal(out, &prs)
 	return prs, err
 }
 
-func (h githubHost) branchPRs(branch string) ([]Summary, error) {
+func (h githubHost) branchPRs(branch string) ([]prdata.Summary, error) {
 	out, err := extcmd.Run(h.root, nil, "gh", "pr", "list", "--head", branch, "--json", prListFields)
 	if err != nil {
 		return nil, err
 	}
-	var prs []Summary
+	var prs []prdata.Summary
 	err = json.Unmarshal(out, &prs)
 	return prs, err
 }
 
-func (h githubHost) viewPR(num int) (*Info, error) {
+func (h githubHost) viewPR(num int) (*prdata.Info, error) {
 	args := []string{"pr", "view"}
 	if num > 0 {
 		args = append(args, fmt.Sprint(num))
@@ -121,20 +54,20 @@ func (h githubHost) viewPR(num int) (*Info, error) {
 	if err != nil {
 		return nil, err
 	}
-	var pr Info
+	var pr prdata.Info
 	if err := json.Unmarshal(out, &pr); err != nil {
 		return nil, err
 	}
 	return &pr, nil
 }
 
-func (h githubHost) checkoutPR(pr *Info) error {
+func (h githubHost) checkoutPR(pr *prdata.Info) error {
 	_, err := extcmd.Run(h.root, nil, "gh", "pr", "checkout", fmt.Sprint(pr.Number))
 	return err
 }
 
 // fetchPR fetches the ref GitHub keeps the head of every pull request at.
-func (h githubHost) fetchPR(pr *Info) {
+func (h githubHost) fetchPR(pr *prdata.Info) {
 	extcmd.Run(h.root, nil, "git", "fetch", "--quiet", "origin", fmt.Sprintf("refs/pull/%d/head", pr.Number), "refs/heads/"+pr.BaseRefName)
 }
 
@@ -206,9 +139,9 @@ func pageVars(id, cursor string) map[string]any {
 }
 
 // loadReview reads every page of the threads and of the files.
-func (h githubHost) loadReview(pr *Info) (Review, error) {
+func (h githubHost) loadReview(pr *prdata.Info) (prdata.Review, error) {
 	viewed := map[string]bool{}
-	var threads []*Thread
+	var threads []*prdata.Thread
 	for cursor := ""; ; {
 		var resp struct {
 			Node struct {
@@ -237,23 +170,23 @@ func (h githubHost) loadReview(pr *Info) (Review, error) {
 			} `json:"node"`
 		}
 		if err := gql(h.root, threadsQuery, pageVars(pr.ID, cursor), &resp); err != nil {
-			return Review{Viewed: viewed, Threads: threads}, err
+			return prdata.Review{Viewed: viewed, Threads: threads}, err
 		}
 		rt := resp.Node.ReviewThreads
 		for _, n := range rt.Nodes {
-			var comments []Comment
+			var comments []prdata.Comment
 			for _, c := range n.Comments.Nodes {
 				who := "ghost"
 				if c.Author != nil {
 					who = c.Author.Login
 				}
-				comments = append(comments, Comment{Author: who, Body: c.Body, Created: c.CreatedAt})
+				comments = append(comments, prdata.Comment{Author: who, Body: c.Body, Created: c.CreatedAt})
 			}
 			if len(comments) == 0 {
 				continue
 			}
 			file := n.SubjectType == "FILE"
-			thread := Thread{
+			thread := prdata.Thread{
 				ID:       n.ID,
 				Path:     n.Path,
 				Resolved: n.IsResolved,
@@ -283,7 +216,7 @@ func (h githubHost) loadReview(pr *Info) (Review, error) {
 			} `json:"node"`
 		}
 		if err := gql(h.root, filesQuery, pageVars(pr.ID, cursor), &resp); err != nil {
-			return Review{Viewed: viewed, Threads: threads}, err
+			return prdata.Review{Viewed: viewed, Threads: threads}, err
 		}
 		fs := resp.Node.Files
 		for _, f := range fs.Nodes {
@@ -296,16 +229,16 @@ func (h githubHost) loadReview(pr *Info) (Review, error) {
 		}
 		cursor = fs.PageInfo.EndCursor
 	}
-	return Review{Viewed: viewed, Threads: threads}, nil
+	return prdata.Review{Viewed: viewed, Threads: threads}, nil
 }
 
-func (h githubHost) replyThread(_ *Info, id, body string) error {
+func (h githubHost) replyThread(_ *prdata.Info, id, body string) error {
 	return gql(h.root, `mutation($id: ID!, $body: String!) {
   addPullRequestReviewThreadReply(input: {pullRequestReviewThreadId: $id, body: $body}) { comment { id } }
 }`, map[string]any{"id": id, "body": body}, nil)
 }
 
-func (h githubHost) resolveThread(_ *Info, id string, resolve bool) error {
+func (h githubHost) resolveThread(_ *prdata.Info, id string, resolve bool) error {
 	m := "resolveReviewThread"
 	if !resolve {
 		m = "unresolveReviewThread"
@@ -313,7 +246,7 @@ func (h githubHost) resolveThread(_ *Info, id string, resolve bool) error {
 	return gql(h.root, `mutation($id: ID!) { `+m+`(input: {threadId: $id}) { thread { id } } }`, map[string]any{"id": id}, nil)
 }
 
-func (h githubHost) setViewed(pr *Info, path string, viewed bool) error {
+func (h githubHost) setViewed(pr *prdata.Info, path string, viewed bool) error {
 	m := "markFileAsViewed"
 	if !viewed {
 		m = "unmarkFileAsViewed"
@@ -325,7 +258,7 @@ func (h githubHost) setViewed(pr *Info, path string, viewed bool) error {
 // submitReview creates the review as a draft, fills it, then submits it; on
 // any failure the draft is deleted, so nothing half-sent stays on GitHub.
 // event is GitHub's PullRequestReviewEvent as it is.
-func (h githubHost) submitReview(pr *Info, event, body string, threads []*Thread) error {
+func (h githubHost) submitReview(pr *prdata.Info, event, body string, threads []*prdata.Thread) error {
 	// GitHub allows one draft review per person; one left over (from the web,
 	// or a send that could not clean up) would make every send fail
 	var drafts struct {

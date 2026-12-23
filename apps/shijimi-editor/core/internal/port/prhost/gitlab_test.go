@@ -14,6 +14,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/config"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/extcmd"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/prdata"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/prline"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost/glabfake"
 )
@@ -66,17 +67,17 @@ func TestPRHostKind(t *testing.T) {
 		"git.corp.example":        hostGitHub, // GitHub Enterprise, or anything
 		"work":                    hostGitHub, // the alias of an SSH host
 		"127.0.0.1":               hostGitHub,
-		"codeberg.org":            Forgejo,
+		"codeberg.org":            prdata.Forgejo,
 		"gitlab.com.evil.example": hostGitHub, // a name that looks like GitLab is not enough
 		"gitlab.example.org":      hostGitHub,
 		"mygitlab.example.com":    hostGitHub,
 		"example.com":             hostGitHub,
-		"gitlab.com":              GitLab,
-		"gitlab.example.com":      GitLab,     // named by the user
-		"git.example.com":         GitLab,     // named by the user
-		"gitlab-work":             GitLab,     // an alias, named by the user
-		"gitlab.internal":         hostGitHub, // the user says otherwise
-		"odd.example.com":         hostGitHub, // a kind this version does not know
+		"gitlab.com":              prdata.GitLab,
+		"gitlab.example.com":      prdata.GitLab, // named by the user
+		"git.example.com":         prdata.GitLab, // named by the user
+		"gitlab-work":             prdata.GitLab, // an alias, named by the user
+		"gitlab.internal":         hostGitHub,    // the user says otherwise
+		"odd.example.com":         hostGitHub,    // a kind this version does not know
 	} {
 		if got := prHostKind(host, named); got != want {
 			t.Errorf("prHostKind(%q) = %q, want %q", host, got, want)
@@ -203,7 +204,7 @@ func TestUsePRSettings(t *testing.T) {
 		Warnings:  nil,
 	}
 	UseSettings(&config2, config.Options{DirSuffix: "", Sections: nil, NoProject: false})
-	if prHostKindOf(root) != GitLab {
+	if prHostKindOf(root) != prdata.GitLab {
 		t.Error("the host the settings name is not GitLab")
 	}
 	if dir := filepath.Join(os.Getenv("XDG_STATE_HOME"), "shijimi-editor"); prSettings.stateDir != dir {
@@ -287,7 +288,7 @@ func TestGitLabMergeRequests(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := Info{
+	want := prdata.Info{
 		ID:          "42",
 		Number:      7,
 		Title:       "t",
@@ -297,7 +298,7 @@ func TestGitLabMergeRequests(t *testing.T) {
 		BaseRefName: "main",
 		State:       "OPEN",
 		IsDraft:     true,
-		Host:        GitLab,
+		Host:        prdata.GitLab,
 		Author: struct {
 			Login string "json:\"login\""
 		}{Login: "u"},
@@ -403,7 +404,7 @@ func TestGitLabCheckoutAndFetch(t *testing.T) {
 	glGit(t, server, "update-ref", "refs/pull/7/head", base) // not the ref of GitLab
 
 	h := gitlabHost{root: root}
-	info := Info{
+	info := prdata.Info{
 		ID:          "42",
 		Number:      7,
 		HeadRefOid:  head,
@@ -419,11 +420,11 @@ func TestGitLabCheckoutAndFetch(t *testing.T) {
 		Host: "",
 	}
 	pr := &info
-	if SyncWith(root, head).Known {
+	if prdata.SyncWith(root, head).Known {
 		t.Fatal("the head is there before the fetch")
 	}
 	h.fetchPR(pr)
-	if s := SyncWith(root, head); !s.Known || s.Behind != 2 || s.Ahead != 0 {
+	if s := prdata.SyncWith(root, head); !s.Known || s.Behind != 2 || s.Ahead != 0 {
 		t.Errorf("after the fetch: %+v", s)
 	}
 	if got := glGit(t, root, "rev-parse", "FETCH_HEAD"); got != head {
@@ -481,11 +482,11 @@ func TestGitLabLoadReview(t *testing.T) {
 		return page2, nil
 	})
 	prSettingsFor(t, nil, "")
-	info := Info{
+	info := prdata.Info{
 		ID:          "42",
 		Number:      7,
 		HeadRefOid:  glabfake.Head,
-		Host:        GitLab,
+		Host:        prdata.GitLab,
 		Title:       "",
 		URL:         "",
 		HeadRefName: "",
@@ -538,7 +539,7 @@ func TestGitLabLoadReview(t *testing.T) {
 func TestGitLabReplyAndResolve(t *testing.T) {
 	calls := fakeGlab(t, func(method, endpoint string) (string, error) { return `{}`, nil })
 	h := gitlabHost{root: glRepo(t)}
-	info := Info{
+	info := prdata.Info{
 		ID:          "42",
 		Number:      7,
 		HeadRefOid:  glabfake.Head,
@@ -574,7 +575,7 @@ func TestGitLabReplyAndResolve(t *testing.T) {
 			t.Errorf("thread %q was resolved", id)
 		}
 	}
-	for _, bad := range []*Info{{
+	for _, bad := range []*prdata.Info{{
 		ID:          "PR_abc",
 		Number:      7,
 		Title:       "",
@@ -821,12 +822,12 @@ func TestGitLabSubmitReview(t *testing.T) {
 	r := glabfake.New()
 	calls := fakeGlab(t, r.Answer)
 	h := gitlabHost{root: glRepo(t)}
-	info := Info{
+	info := prdata.Info{
 		ID:          "42",
 		Number:      7,
 		HeadRefOid:  glabfake.Head,
 		URL:         "https://gitlab.com/g/r/-/merge_requests/7",
-		Host:        GitLab,
+		Host:        prdata.GitLab,
 		Title:       "",
 		HeadRefName: "",
 		BaseRefName: "",
@@ -837,11 +838,11 @@ func TestGitLabSubmitReview(t *testing.T) {
 		}{Login: ""},
 	}
 	pr := &info
-	threads := []*Thread{
+	threads := []*prdata.Thread{
 		{
 			Path:     "a.go",
 			Lines:    prline.Lines(prline.Head, 2, 3),
-			Comments: []Comment{{Body: "range", Author: "", Created: time.Time{}}},
+			Comments: []prdata.Comment{{Body: "range", Author: "", Created: time.Time{}}},
 			ID:       "",
 			File:     false,
 			Resolved: false,
@@ -851,7 +852,7 @@ func TestGitLabSubmitReview(t *testing.T) {
 		{
 			Path:     "a.go",
 			Lines:    prline.Line(prline.Head, 2),
-			Comments: []Comment{{Body: "added", Author: "", Created: time.Time{}}},
+			Comments: []prdata.Comment{{Body: "added", Author: "", Created: time.Time{}}},
 			ID:       "",
 			File:     false,
 			Resolved: false,
@@ -861,7 +862,7 @@ func TestGitLabSubmitReview(t *testing.T) {
 		{
 			Path:     "a.go",
 			Lines:    prline.Line(prline.Head, 9),
-			Comments: []Comment{{Body: "unchanged", Author: "", Created: time.Time{}}},
+			Comments: []prdata.Comment{{Body: "unchanged", Author: "", Created: time.Time{}}},
 			ID:       "",
 			File:     false,
 			Resolved: false,
@@ -871,7 +872,7 @@ func TestGitLabSubmitReview(t *testing.T) {
 		{
 			Path:     "b.go",
 			Lines:    prline.Line(prline.Head, 5),
-			Comments: []Comment{{Body: "renamed", Author: "", Created: time.Time{}}},
+			Comments: []prdata.Comment{{Body: "renamed", Author: "", Created: time.Time{}}},
 			ID:       "",
 			File:     false,
 			Resolved: false,
@@ -881,7 +882,7 @@ func TestGitLabSubmitReview(t *testing.T) {
 		{
 			Path:     "b.go",
 			File:     true,
-			Comments: []Comment{{Body: "file", Author: "", Created: time.Time{}}},
+			Comments: []prdata.Comment{{Body: "file", Author: "", Created: time.Time{}}},
 			ID:       "",
 			Lines:    prline.Range{},
 			Resolved: false,
@@ -942,12 +943,12 @@ func TestGitLabSubmitReview(t *testing.T) {
 // made are deleted and its approval is taken back.
 func TestGitLabSubmitReviewFailures(t *testing.T) {
 	const mr = "projects/42/merge_requests/7"
-	info := Info{
+	info := prdata.Info{
 		ID:          "42",
 		Number:      7,
 		HeadRefOid:  glabfake.Head,
 		URL:         "https://gitlab.com/g/r/-/merge_requests/7",
-		Host:        GitLab,
+		Host:        prdata.GitLab,
 		Title:       "",
 		HeadRefName: "",
 		BaseRefName: "",
@@ -958,11 +959,11 @@ func TestGitLabSubmitReviewFailures(t *testing.T) {
 		}{Login: ""},
 	}
 	pr := &info
-	threads := []*Thread{
+	threads := []*prdata.Thread{
 		{
 			Path:     "a.go",
 			Lines:    prline.Line(prline.Head, 2),
-			Comments: []Comment{{Body: "one", Author: "", Created: time.Time{}}},
+			Comments: []prdata.Comment{{Body: "one", Author: "", Created: time.Time{}}},
 			ID:       "",
 			File:     false,
 			Resolved: false,
@@ -972,7 +973,7 @@ func TestGitLabSubmitReviewFailures(t *testing.T) {
 		{
 			Path:     "a.go",
 			Lines:    prline.Line(prline.Head, 3),
-			Comments: []Comment{{Body: "two", Author: "", Created: time.Time{}}},
+			Comments: []prdata.Comment{{Body: "two", Author: "", Created: time.Time{}}},
 			ID:       "",
 			File:     false,
 			Resolved: false,
@@ -1053,10 +1054,10 @@ func TestGitLabSubmitReviewFailures(t *testing.T) {
 	// a file that is not in the diff
 	r = glabfake.New()
 	calls = fakeGlab(t, r.Answer)
-	thread := Thread{
+	thread := prdata.Thread{
 		Path:     "zzz.go",
 		Lines:    prline.Line(prline.Head, 1),
-		Comments: []Comment{{Body: "x", Author: "", Created: time.Time{}}},
+		Comments: []prdata.Comment{{Body: "x", Author: "", Created: time.Time{}}},
 		ID:       "",
 		File:     false,
 		Resolved: false,
@@ -1120,12 +1121,12 @@ func TestGitLabSubmitReviewFailures(t *testing.T) {
 // the user is told that it is not a request for changes: nothing is undone.
 func TestGitLabRequestNotTaken(t *testing.T) {
 	root := glabfake.Repo(t, "https://gitlab.com/g/r.git")
-	info := Info{
+	info := prdata.Info{
 		ID:          "42",
 		Number:      7,
 		HeadRefOid:  glabfake.Head,
 		URL:         "https://gitlab.com/g/r/-/merge_requests/7",
-		Host:        GitLab,
+		Host:        prdata.GitLab,
 		Title:       "",
 		HeadRefName: "",
 		BaseRefName: "",
@@ -1136,10 +1137,10 @@ func TestGitLabRequestNotTaken(t *testing.T) {
 		}{Login: ""},
 	}
 	pr := &info
-	threads := []*Thread{{
+	threads := []*prdata.Thread{{
 		Path:     "a.go",
 		Lines:    prline.Line(prline.Head, 2),
-		Comments: []Comment{{Body: "one", Author: "", Created: time.Time{}}},
+		Comments: []prdata.Comment{{Body: "one", Author: "", Created: time.Time{}}},
 		ID:       "",
 		File:     false,
 		Resolved: false,
@@ -1186,7 +1187,7 @@ func TestGitLabPositionOfLargeFile(t *testing.T) {
 		Diff:      "",
 		Collapsed: false,
 	}}
-	thread := Thread{
+	thread := prdata.Thread{
 		Path:     "big.txt",
 		Lines:    prline.Line(prline.Head, 1),
 		ID:       "",
@@ -1200,7 +1201,7 @@ func TestGitLabPositionOfLargeFile(t *testing.T) {
 	if err != nil || pos["new_line"] != 1 || pos["old_line"] != nil {
 		t.Errorf("the added line: %v, %v", pos, err)
 	}
-	thread2 := Thread{
+	thread2 := prdata.Thread{
 		Path:     "big.txt",
 		Lines:    prline.Line(prline.Head, 3),
 		ID:       "",
@@ -1216,7 +1217,7 @@ func TestGitLabPositionOfLargeFile(t *testing.T) {
 	}
 	// without the commits there is no diff to read the line from
 	refs = glDiffRefs{BaseSha: strings.Repeat("0", 40), StartSha: base, HeadSha: head}
-	thread3 := Thread{
+	thread3 := prdata.Thread{
 		Path:     "big.txt",
 		Lines:    prline.Line(prline.Head, 3),
 		ID:       "",
@@ -1244,12 +1245,12 @@ func TestGitLabViewed(t *testing.T) {
 	os.WriteFile(filepath.Join(root, "-x"), []byte("x\n"), 0o644)
 	glGit(t, root, "add", ".")
 	glGit(t, root, "commit", "-qm", "one")
-	info := Info{
+	info := prdata.Info{
 		ID:          "42",
 		Number:      7,
 		HeadRefOid:  glGit(t, root, "rev-parse", "HEAD"),
 		URL:         "https://gitlab.com/g/r/-/merge_requests/7",
-		Host:        GitLab,
+		Host:        prdata.GitLab,
 		Title:       "",
 		HeadRefName: "",
 		BaseRefName: "",
@@ -1260,7 +1261,7 @@ func TestGitLabViewed(t *testing.T) {
 		}{Login: ""},
 	}
 	pr := &info
-	viewed := func(pr *Info) string {
+	viewed := func(pr *prdata.Info) string {
 		t.Helper()
 		d, err := LoadReview(root, pr)
 		if err != nil {

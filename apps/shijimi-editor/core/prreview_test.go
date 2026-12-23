@@ -14,8 +14,8 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/popup"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/prdata"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/prline"
-	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost"
 )
 
 func gitOut(t *testing.T, dir string, args ...string) string {
@@ -66,7 +66,7 @@ func prAppWith(t *testing.T, edit func(lines []string) []string) (*Core, string)
 	gitIn(t, dir, "commit", "-q", "-m", "change")
 	a := newCoreAt(dir, file)
 	resized(a, 120, 40)
-	info := prhost.Info{
+	info := prdata.Info{
 		ID:          "PR_1",
 		Number:      7,
 		Title:       "t",
@@ -146,7 +146,7 @@ func TestInHunk(t *testing.T) {
 }
 
 func TestSuggestion(t *testing.T) {
-	thread := prhost.Thread{Lines: prline.Lines(prline.Head, 2, 3), Comments: []prhost.Comment{
+	thread := prdata.Thread{Lines: prline.Lines(prline.Head, 2, 3), Comments: []prdata.Comment{
 		{Body: "前\n```suggestion\nold\n```", Author: "", Created: time.Time{}},
 		{Body: "直しました\n```suggestion\nnew1\nnew2\n```\n後", Author: "", Created: time.Time{}},
 	},
@@ -161,9 +161,9 @@ func TestSuggestion(t *testing.T) {
 	if got := suggestion(th); strings.Join(got, "|") != "new1|new2" {
 		t.Errorf("got %q", got)
 	}
-	thread2 := prhost.Thread{
+	thread2 := prdata.Thread{
 		Lines:    prline.Line(prline.Head, 1),
-		Comments: []prhost.Comment{{Body: "```suggestion\n```", Author: "", Created: time.Time{}}},
+		Comments: []prdata.Comment{{Body: "```suggestion\n```", Author: "", Created: time.Time{}}},
 		ID:       "",
 		Path:     "",
 		File:     false,
@@ -174,9 +174,9 @@ func TestSuggestion(t *testing.T) {
 	if got := suggestion(&thread2); got == nil || len(got) != 0 {
 		t.Errorf("empty suggestion: %q", got)
 	}
-	thread3 := prhost.Thread{
+	thread3 := prdata.Thread{
 		Lines:    prline.Line(prline.Head, 1),
-		Comments: []prhost.Comment{{Body: "```go\nx\n```", Author: "", Created: time.Time{}}},
+		Comments: []prdata.Comment{{Body: "```go\nx\n```", Author: "", Created: time.Time{}}},
 		ID:       "",
 		Path:     "",
 		File:     false,
@@ -191,18 +191,18 @@ func TestSuggestion(t *testing.T) {
 
 func TestCardKeys(t *testing.T) {
 	a, _ := prApp(t)
-	thread := prhost.Thread{
+	thread := prdata.Thread{
 		ID:       "T",
 		Path:     "a.txt",
 		Lines:    prline.Line(prline.Head, 10),
-		Comments: []prhost.Comment{{Author: "r", Body: "x", Created: time.Time{}}},
+		Comments: []prdata.Comment{{Author: "r", Body: "x", Created: time.Time{}}},
 		File:     false,
 		Resolved: false,
 		Outdated: false,
 		Pending:  false,
 	}
 	th := &thread
-	a.Gd.Rv.Threads = []*prhost.Thread{th}
+	a.Gd.Rv.Threads = []*prdata.Thread{th}
 	prCard := PrCard{
 		Thread:    th,
 		Path:      "a.txt",
@@ -274,34 +274,34 @@ func TestCardKeys(t *testing.T) {
 
 func TestSyncText(t *testing.T) {
 	for _, c := range []struct {
-		s    prhost.Sync
+		s    prdata.Sync
 		want string
 	}{
-		{s: prhost.Sync{
+		{s: prdata.Sync{
 			Known:      false,
 			Ahead:      0,
 			Behind:     0,
 			NotFetched: false,
 		}, want: ""},
-		{s: prhost.Sync{
+		{s: prdata.Sync{
 			Known:      true,
 			Ahead:      0,
 			Behind:     0,
 			NotFetched: false,
 		}, want: ""},
-		{s: prhost.Sync{
+		{s: prdata.Sync{
 			Known:      true,
 			Behind:     2,
 			Ahead:      0,
 			NotFetched: false,
 		}, want: "gh.prupdated()"},
-		{s: prhost.Sync{
+		{s: prdata.Sync{
 			Known:      true,
 			Ahead:      3,
 			Behind:     0,
 			NotFetched: false,
 		}, want: "gh.unpushed(3)"},
-		{s: prhost.Sync{
+		{s: prdata.Sync{
 			Known:      true,
 			Ahead:      1,
 			Behind:     1,
@@ -316,7 +316,7 @@ func TestSyncText(t *testing.T) {
 
 func TestReviewSentDropsSentComments(t *testing.T) {
 	a, _ := prApp(t)
-	thread := prhost.Thread{
+	thread := prdata.Thread{
 		Pending:  true,
 		ID:       "",
 		Path:     "",
@@ -326,7 +326,7 @@ func TestReviewSentDropsSentComments(t *testing.T) {
 		Outdated: false,
 		Comments: nil,
 	}
-	thread2 := prhost.Thread{
+	thread2 := prdata.Thread{
 		Pending:  true,
 		ID:       "",
 		Path:     "",
@@ -337,11 +337,11 @@ func TestReviewSentDropsSentComments(t *testing.T) {
 		Comments: nil,
 	}
 	t1, t2 := &thread, &thread2
-	a.Gd.Rv.Pending = []*prhost.Thread{t1, t2}
+	a.Gd.Rv.Pending = []*prdata.Thread{t1, t2}
 	a.handleReviewSent(reviewSentMsg{
 		num:  7,
 		done: msg.S("ok"),
-		sent: []*prhost.Thread{t1},
+		sent: []*prdata.Thread{t1},
 		err:  nil,
 	})
 	if len(a.Gd.Rv.Pending) != 1 || a.Gd.Rv.Pending[0] != t2 {
@@ -350,7 +350,7 @@ func TestReviewSentDropsSentComments(t *testing.T) {
 	a.handleReviewSent(reviewSentMsg{
 		num:  7,
 		err:  errString("boom"),
-		sent: []*prhost.Thread{t2},
+		sent: []*prdata.Thread{t2},
 		done: msg.Msg{Key: "", Args: nil},
 	})
 	if len(a.Gd.Rv.Pending) != 1 || !a.Status.Err {
@@ -407,7 +407,7 @@ func TestLateAnswersForAnotherPRAreDropped(t *testing.T) {
 	if !a.Gd.Rv.Viewed["a.txt"] {
 		t.Error("viewed answer not applied")
 	}
-	thread := prhost.Thread{
+	thread := prdata.Thread{
 		Pending:  true,
 		ID:       "",
 		Path:     "",
@@ -418,10 +418,10 @@ func TestLateAnswersForAnotherPRAreDropped(t *testing.T) {
 		Comments: nil,
 	}
 	p := &thread
-	a.Gd.Rv.Pending = []*prhost.Thread{p}
+	a.Gd.Rv.Pending = []*prdata.Thread{p}
 	if cmd := a.handleReviewSent(reviewSentMsg{
 		num:  99,
-		sent: []*prhost.Thread{p},
+		sent: []*prdata.Thread{p},
 		done: msg.Msg{Key: "", Args: nil},
 		err:  nil,
 	}); cmd != nil || len(a.Gd.Rv.Pending) != 1 {
@@ -429,11 +429,11 @@ func TestLateAnswersForAnotherPRAreDropped(t *testing.T) {
 	}
 	// review loads: an older one or one for another PR is dropped; the open
 	// card follows its thread into the new data
-	thread2 := prhost.Thread{
+	thread2 := prdata.Thread{
 		ID:       "T",
 		Path:     "a.txt",
 		Lines:    prline.Line(prline.Head, 10),
-		Comments: []prhost.Comment{{Body: "old", Author: "", Created: time.Time{}}},
+		Comments: []prdata.Comment{{Body: "old", Author: "", Created: time.Time{}}},
 		File:     false,
 		Resolved: false,
 		Outdated: false,
@@ -449,11 +449,11 @@ func TestLateAnswersForAnotherPRAreDropped(t *testing.T) {
 	}
 	a.Card = &prCard
 	a.Gd.Rv.Seq = 5
-	thread3 := prhost.Thread{
+	thread3 := prdata.Thread{
 		ID:       "T",
 		Path:     "a.txt",
 		Lines:    prline.Line(prline.Head, 10),
-		Comments: []prhost.Comment{{Body: "old", Author: "", Created: time.Time{}}, {Body: "reply", Author: "", Created: time.Time{}}},
+		Comments: []prdata.Comment{{Body: "old", Author: "", Created: time.Time{}}, {Body: "reply", Author: "", Created: time.Time{}}},
 		File:     false,
 		Resolved: false,
 		Outdated: false,
@@ -463,8 +463,8 @@ func TestLateAnswersForAnotherPRAreDropped(t *testing.T) {
 	a.handlePRReview(prReviewMsg{
 		seq:  4,
 		num:  7,
-		data: prhost.Review{Threads: []*prhost.Thread{fresh}, Viewed: nil},
-		sync: prhost.Sync{
+		data: prdata.Review{Threads: []*prdata.Thread{fresh}, Viewed: nil},
+		sync: prdata.Sync{
 			Known:      false,
 			Ahead:      0,
 			Behind:     0,
@@ -475,8 +475,8 @@ func TestLateAnswersForAnotherPRAreDropped(t *testing.T) {
 	a.handlePRReview(prReviewMsg{
 		seq:  5,
 		num:  8,
-		data: prhost.Review{Threads: []*prhost.Thread{fresh}, Viewed: nil},
-		sync: prhost.Sync{
+		data: prdata.Review{Threads: []*prdata.Thread{fresh}, Viewed: nil},
+		sync: prdata.Sync{
 			Known:      false,
 			Ahead:      0,
 			Behind:     0,
@@ -490,8 +490,8 @@ func TestLateAnswersForAnotherPRAreDropped(t *testing.T) {
 	a.handlePRReview(prReviewMsg{
 		seq:  5,
 		num:  7,
-		data: prhost.Review{Threads: []*prhost.Thread{fresh}, Viewed: nil},
-		sync: prhost.Sync{
+		data: prdata.Review{Threads: []*prdata.Thread{fresh}, Viewed: nil},
+		sync: prdata.Sync{
 			Known:      false,
 			Ahead:      0,
 			Behind:     0,
@@ -540,18 +540,18 @@ func TestInHunkAroundDeletion(t *testing.T) {
 
 func TestApplyEmptySuggestionDeletesLines(t *testing.T) {
 	a, file := prApp(t)
-	thread := prhost.Thread{
+	thread := prdata.Thread{
 		ID:       "T",
 		Path:     "a.txt",
 		Lines:    prline.Lines(prline.Head, 10, 11),
-		Comments: []prhost.Comment{{Body: "```suggestion\n```", Author: "", Created: time.Time{}}},
+		Comments: []prdata.Comment{{Body: "```suggestion\n```", Author: "", Created: time.Time{}}},
 		File:     false,
 		Resolved: false,
 		Outdated: false,
 		Pending:  false,
 	}
 	th := &thread
-	a.Gd.Rv.Threads = []*prhost.Thread{th}
+	a.Gd.Rv.Threads = []*prdata.Thread{th}
 	prCard := PrCard{
 		Thread:    th,
 		Path:      "a.txt",
@@ -571,11 +571,11 @@ func TestApplyEmptySuggestionDeletesLines(t *testing.T) {
 	a.Gd.Pr.HeadRefOid = gitOut(t, a.Root, "rev-parse", "HEAD")
 	a.ApplyChanges(LoadChanges(a.Gd.Gen, a.Root, BasePR, a.Gd.Pr).(ChangesLoadedMsg))
 	n := len(a.CurText().Buf.Lines) // the empty line after the last newline counts
-	thread2 := prhost.Thread{
+	thread2 := prdata.Thread{
 		ID:       "U",
 		Path:     "a.txt",
 		Lines:    prline.Line(prline.Head, n-1),
-		Comments: []prhost.Comment{{Body: "```suggestion\n```", Author: "", Created: time.Time{}}},
+		Comments: []prdata.Comment{{Body: "```suggestion\n```", Author: "", Created: time.Time{}}},
 		File:     false,
 		Resolved: false,
 		Outdated: false,
@@ -599,11 +599,11 @@ func TestApplyEmptySuggestionDeletesLines(t *testing.T) {
 
 func TestEnterOnBaseSideThreadDoesNotMove(t *testing.T) {
 	a, _ := prApp(t)
-	thread := prhost.Thread{
+	thread := prdata.Thread{
 		ID:       "T",
 		Path:     "a.txt",
 		Lines:    prline.Line(prline.Base, 15),
-		Comments: []prhost.Comment{{Body: "x", Author: "", Created: time.Time{}}},
+		Comments: []prdata.Comment{{Body: "x", Author: "", Created: time.Time{}}},
 		File:     false,
 		Resolved: false,
 		Outdated: false,
@@ -648,7 +648,7 @@ func TestSSHDetection(t *testing.T) {
 
 func TestCardOverlay(t *testing.T) {
 	a, _ := prApp(t)
-	thread := prhost.Thread{ID: "T", Path: "a.txt", Lines: prline.Line(prline.Head, 11), Comments: []prhost.Comment{
+	thread := prdata.Thread{ID: "T", Path: "a.txt", Lines: prline.Line(prline.Head, 11), Comments: []prdata.Comment{
 		{Author: "r", Body: "one\n\ntwo\n\nthree\n\nfour", Created: time.Time{}},
 		{Author: "me", Body: "reply", Created: time.Time{}},
 	},

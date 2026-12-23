@@ -8,8 +8,8 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/hang"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/prdata"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/prline"
-	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost"
 )
 
 // The base and the head commit of a pull request number their lines apart.
@@ -100,29 +100,29 @@ func TestInHunkOfTheBase(t *testing.T) {
 // the same number.
 func TestCardOverlayOfBaseThread(t *testing.T) {
 	a, tb, _ := prSidesApp(t, true)
-	thread := prhost.Thread{
+	thread := prdata.Thread{
 		ID:       "L10",
 		Path:     "a.txt",
 		Lines:    prline.Line(prline.Base, 10),
-		Comments: []prhost.Comment{{Body: "x", Author: "", Created: time.Time{}}},
+		Comments: []prdata.Comment{{Body: "x", Author: "", Created: time.Time{}}},
 		File:     false,
 		Resolved: false,
 		Outdated: false,
 		Pending:  false,
 	}
 	del := &thread
-	thread2 := prhost.Thread{
+	thread2 := prdata.Thread{
 		ID:       "L7",
 		Path:     "a.txt",
 		Lines:    prline.Lines(prline.Base, 6, 7),
-		Comments: []prhost.Comment{{Body: "x", Author: "", Created: time.Time{}}},
+		Comments: []prdata.Comment{{Body: "x", Author: "", Created: time.Time{}}},
 		File:     false,
 		Resolved: false,
 		Outdated: false,
 		Pending:  false,
 	}
 	same := &thread2
-	at := func(th *prhost.Thread) string {
+	at := func(th *prdata.Thread) string {
 		prCard := PrCard{
 			Thread:    th,
 			Path:      "a.txt",
@@ -178,7 +178,7 @@ func TestCardOverlayOfBaseThread(t *testing.T) {
 // thread on line 10 of the base does not take line 10 of the file.
 func TestSuggestFromOnlyTheHead(t *testing.T) {
 	a, _, _ := prSidesApp(t, true)
-	thread := prhost.Thread{
+	thread := prdata.Thread{
 		Path:     "a.txt",
 		Lines:    prline.Lines(prline.Head, 9, 10),
 		ID:       "",
@@ -191,7 +191,7 @@ func TestSuggestFromOnlyTheHead(t *testing.T) {
 	if got := a.suggestFrom("a.txt", &thread); !slices.Equal(got, []string{"lineg", "lineh"}) {
 		t.Errorf("head lines 9-10: %q", got)
 	}
-	thread2 := prhost.Thread{
+	thread2 := prdata.Thread{
 		Path:     "a.txt",
 		Lines:    prline.Lines(prline.Base, 9, 10),
 		ID:       "",
@@ -204,9 +204,9 @@ func TestSuggestFromOnlyTheHead(t *testing.T) {
 	if got := a.suggestFrom("a.txt", &thread2); got != nil {
 		t.Errorf("base lines 9-10 gave the lines %q of the file", got)
 	}
-	thread3 := prhost.Thread{
+	thread3 := prdata.Thread{
 		Lines:    prline.Line(prline.Base, 1),
-		Comments: []prhost.Comment{{Body: "```suggestion\nx\n```", Author: "", Created: time.Time{}}},
+		Comments: []prdata.Comment{{Body: "```suggestion\nx\n```", Author: "", Created: time.Time{}}},
 		ID:       "",
 		Path:     "",
 		File:     false,
@@ -244,7 +244,7 @@ func TestSuggestFromTheShownHead(t *testing.T) {
 		t.Errorf("a new comment on line 10 of HEAD starts from %q", got)
 	}
 	// editing a comment of a card goes the same way
-	thread := prhost.Thread{
+	thread := prdata.Thread{
 		Path:     "a.txt",
 		Lines:    prline.Lines(prline.Head, 10, 11),
 		ID:       "",

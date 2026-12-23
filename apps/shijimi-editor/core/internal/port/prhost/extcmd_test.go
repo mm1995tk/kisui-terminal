@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/extcmd"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/prdata"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost/glabfake"
 )
 
@@ -112,12 +113,12 @@ func TestRestrictedGlab(t *testing.T) {
 	glGit(t, root, "add", ".")
 	glGit(t, root, "commit", "-qm", "init")
 	glGit(t, root, "checkout", "-qb", "feature")
-	info := Info{
+	info := prdata.Info{
 		ID:          "42",
 		Number:      7,
 		HeadRefOid:  glabfake.Head,
 		BaseRefName: "main",
-		Host:        GitLab,
+		Host:        prdata.GitLab,
 		Title:       "",
 		URL:         "",
 		HeadRefName: "",
@@ -286,10 +287,10 @@ func TestGlabNamesOrigin(t *testing.T) {
 		{origin: "https://git.example.com:8443/team/app.git", upstream: "https://evil.example/x/y.git", want: "mr checkout 7 --repo https://git.example.com:8443/team/app"},
 	} {
 		root := withOrigin(c)
-		info := Info{
+		info := prdata.Info{
 			ID:          "42",
 			Number:      7,
-			Host:        GitLab,
+			Host:        prdata.GitLab,
 			Title:       "",
 			URL:         "",
 			HeadRefOid:  "",
@@ -375,10 +376,10 @@ func TestGlabSubfolder(t *testing.T) {
 			t.Errorf("origin %s: glab api ran with %v, want the endpoint %s", c.origin, got, c.api)
 		}
 		got = nil
-		info := Info{
+		info := prdata.Info{
 			ID:          "42",
 			Number:      7,
-			Host:        GitLab,
+			Host:        prdata.GitLab,
 			Title:       "",
 			URL:         "",
 			HeadRefOid:  "",

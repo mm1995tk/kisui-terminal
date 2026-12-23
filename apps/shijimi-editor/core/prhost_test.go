@@ -10,6 +10,7 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/prdata"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/prline"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost/glabfake"
@@ -19,10 +20,10 @@ import (
 // when the comment is started, and the words do not name GitHub or GitLab.
 // On GitHub the same keys work as before.
 func TestForgejoLimitsInTheEditor(t *testing.T) {
-	for _, host := range []string{"", prhost.Forgejo} {
+	for _, host := range []string{"", prdata.Forgejo} {
 		a, _ := prApp(t)
 		a.Gd.Pr.Host = host
-		forgejo := host == prhost.Forgejo
+		forgejo := host == prdata.Forgejo
 		// a line
 		a.CurText().Buf.Cur = buffer.Pos{Row: 9, Col: 0}
 		a.ReviewKey("c")
@@ -62,8 +63,8 @@ func TestForgejoLimitsInTheEditor(t *testing.T) {
 func TestGitLabWords(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	a.Gd.On, a.Gd.Base = true, BasePR
-	for host, want := range map[string]string{prhost.GitLab: "rv.viewedon.local", "": "rv.viewedon"} {
-		info := prhost.Info{
+	for host, want := range map[string]string{prdata.GitLab: "rv.viewedon.local", "": "rv.viewedon"} {
+		info := prdata.Info{
 			ID:          "42",
 			Number:      7,
 			Host:        host,
@@ -139,7 +140,7 @@ func TestGitHubPRCommands(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := prhost.Info{
+	want := prdata.Info{
 		ID:          "PR_1",
 		Number:      7,
 		Title:       "t",
@@ -196,7 +197,7 @@ func TestGitHubPRCommands(t *testing.T) {
 func TestGitHubPRErrors(t *testing.T) {
 	root, _ := fakeGH(t, "")
 	os.WriteFile(filepath.Join(filepath.Dir(os.Getenv("GH_OUT")), "gh"), []byte("#!/bin/sh\necho 'no pull requests found' >&2\necho more >&2\nexit 1\n"), 0o755)
-	info := prhost.Info{
+	info := prdata.Info{
 		Number:      7,
 		ID:          "",
 		Title:       "",
@@ -241,12 +242,12 @@ func fakeGlab(t *testing.T, answer func(method, endpoint string) (string, error)
 // words, and a failure stays a failure.
 func TestGitLabRequestNotTakenInTheEditor(t *testing.T) {
 	root := glabfake.Repo(t, "https://gitlab.com/g/r.git")
-	info := prhost.Info{
+	info := prdata.Info{
 		ID:          "42",
 		Number:      7,
 		HeadRefOid:  glabfake.Head,
 		URL:         "https://gitlab.com/g/r/-/merge_requests/7",
-		Host:        prhost.GitLab,
+		Host:        prdata.GitLab,
 		Title:       "",
 		HeadRefName: "",
 		BaseRefName: "",
@@ -257,10 +258,10 @@ func TestGitLabRequestNotTakenInTheEditor(t *testing.T) {
 		}{Login: ""},
 	}
 	pr := &info
-	threads := []*prhost.Thread{{
+	threads := []*prdata.Thread{{
 		Path:     "a.go",
 		Lines:    prline.Line(prline.Head, 2),
-		Comments: []prhost.Comment{{Body: "one", Author: "", Created: time.Time{}}},
+		Comments: []prdata.Comment{{Body: "one", Author: "", Created: time.Time{}}},
 		ID:       "",
 		File:     false,
 		Resolved: false,

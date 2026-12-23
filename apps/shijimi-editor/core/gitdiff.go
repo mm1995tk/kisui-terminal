@@ -13,6 +13,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/hang"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/prdata"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/syntax"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/textline"
@@ -56,14 +57,14 @@ type PrFoundMsg struct {
 	Num     int
 	Refresh bool
 	Right   string
-	Pr      *prhost.Info
+	Pr      *prdata.Info
 	err     error
 }
 
 // branchPRsMsg reports the open pull requests of the current branch.
 type branchPRsMsg struct {
 	seq   int
-	prs   []prhost.Summary
+	prs   []prdata.Summary
 	err   error
 	right string // the right side to open the pull request with
 	quiet bool   // the branch having none is only told
@@ -88,7 +89,7 @@ func (a *Core) ReloadChanges() []Effect {
 
 // LoadChanges lists the files of the working tree changed against base (or
 // the pull request pr), for the diff mode of generation gen.
-func LoadChanges(gen int, root, base string, pr *prhost.Info) Event {
+func LoadChanges(gen int, root, base string, pr *prdata.Info) Event {
 	return LoadSides(gen, root, base, RightWork, pr)
 }
 
@@ -96,7 +97,7 @@ func LoadChanges(gen int, root, base string, pr *prhost.Info) Event {
 // request pr) to right (the working tree, or HEAD), for the diff mode of
 // generation gen. Files git does not track are changes of the working tree
 // only.
-func LoadSides(gen int, root, base, right string, pr *prhost.Info) Event {
+func LoadSides(gen int, root, base, right string, pr *prdata.Info) Event {
 	return ChangesLoadedMsg{Loaded: gitdiff.Load(gen, root, base, right, pr)}
 }
 
@@ -174,13 +175,13 @@ func (a *Core) ToggleGitDiff() []Effect {
 
 // ShowDiff opens the diff mode of the working tree against base (or the pull
 // request pr).
-func (a *Core) ShowDiff(base string, pr *prhost.Info) []Effect {
+func (a *Core) ShowDiff(base string, pr *prdata.Info) []Effect {
 	return a.showSides(base, RightWork, pr)
 }
 
 // showSides opens the diff mode of right (RightWork or RightHead) against
 // base (or the pull request pr).
-func (a *Core) showSides(base, right string, pr *prhost.Info) []Effect {
+func (a *Core) showSides(base, right string, pr *prdata.Info) []Effect {
 	a.Gd.PrSeq++
 	a.Gd.On = true
 	a.Card = nil
@@ -192,7 +193,7 @@ func (a *Core) showSides(base, right string, pr *prhost.Info) []Effect {
 			Threads: nil,
 			Pending: nil,
 			Viewed:  nil,
-			Sync: prhost.Sync{
+			Sync: prdata.Sync{
 				Known:      false,
 				Ahead:      0,
 				Behind:     0,
@@ -205,7 +206,7 @@ func (a *Core) showSides(base, right string, pr *prhost.Info) []Effect {
 	a.Gd.Stale, a.Gd.StaleAll, a.Gd.Drift = nil, false, HeadDrift{
 		Ref: "",
 		PR:  false,
-		Sync: prhost.Sync{
+		Sync: prdata.Sync{
 			Known:      false,
 			Ahead:      0,
 			Behind:     0,
@@ -336,13 +337,13 @@ func (a *Core) HandlePRFound(m PrFoundMsg) []Effect {
 
 // openPR compares right (RightWork or RightHead) with the base of pr, whose
 // branch is checked out, and loads its review.
-func (a *Core) openPR(pr *prhost.Info, right string) []Effect {
+func (a *Core) openPR(pr *prdata.Info, right string) []Effect {
 	return Batch(a.showSides(BasePR, gitdiff.NormRight(right), pr), a.loadReview())
 }
 
 // switchToPR checks out the branch of pr with `gh pr checkout`, first asking
 // to stash uncommitted changes, then opens it.
-func (a *Core) switchToPR(pr *prhost.Info, right string) []Effect {
+func (a *Core) switchToPR(pr *prdata.Info, right string) []Effect {
 	if a.gitRestricted() {
 		a.Status.Fail(msg.Err("gd.untrustedswitch", pr.Number))
 		return nil
@@ -371,14 +372,14 @@ func (a *Core) switchToPR(pr *prhost.Info, right string) []Effect {
 // PrCheckedOutMsg reports the end of switching to a pull request's branch.
 type PrCheckedOutMsg struct {
 	seq   int
-	pr    *prhost.Info
+	pr    *prdata.Info
 	right string
 	Err   error
 }
 
 // CheckoutPR checks out the branch of pr, stashing the changes first when stash
 // is set, to open it with right as the right side.
-func (a *Core) CheckoutPR(pr *prhost.Info, stash bool, right string) []Effect {
+func (a *Core) CheckoutPR(pr *prdata.Info, stash bool, right string) []Effect {
 	if a.gitRestricted() {
 		// neither the stash nor the checkout would run
 		a.Status.Fail(msg.Err("gd.untrustedswitch", pr.Number))
@@ -649,7 +650,7 @@ func (a *Core) ExplorerH() int {
 // CompareBase is the branch checked out, the pull request whose base is the
 // left side of diff mode (nil when the left side is HEAD) and the right side
 // (RightWork or RightHead).
-func (a *Core) CompareBase() (branch string, pr *prhost.Info, right string) {
+func (a *Core) CompareBase() (branch string, pr *prdata.Info, right string) {
 	if a.Gd.Base == BasePR {
 		pr = a.Gd.Pr
 	}
@@ -1024,7 +1025,7 @@ func (a *Core) focusChangesList() []Effect {
 }
 
 type prListMsg struct {
-	prs   []prhost.Summary
+	prs   []prdata.Summary
 	right string // the right side to open the pull request picked with
 	err   error
 }

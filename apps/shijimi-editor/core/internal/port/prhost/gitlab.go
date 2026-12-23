@@ -15,6 +15,7 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/extcmd"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/prdata"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/prline"
 )
 
@@ -348,8 +349,8 @@ type glDiffRefs struct {
 	HeadSha  string `json:"head_sha"`
 }
 
-func (m glMR) summary() Summary {
-	return Summary{
+func (m glMR) summary() prdata.Summary {
+	return prdata.Summary{
 		Number:      m.IID,
 		Title:       m.Title,
 		HeadRefName: m.SourceBranch,
@@ -368,26 +369,26 @@ func (m glMR) head() string {
 	return m.SHA
 }
 
-func (h gitlabHost) openMRs(query string) ([]Summary, error) {
+func (h gitlabHost) openMRs(query string) ([]prdata.Summary, error) {
 	var mrs []glMR
 	if err := h.api("GET", glProject+"/merge_requests?state=opened&per_page=100"+query, nil, &mrs); err != nil {
 		return nil, err
 	}
-	prs := make([]Summary, 0, len(mrs))
+	prs := make([]prdata.Summary, 0, len(mrs))
 	for _, m := range mrs {
 		prs = append(prs, m.summary())
 	}
 	return prs, nil
 }
 
-func (h gitlabHost) listPRs() ([]Summary, error) { return h.openMRs("") }
+func (h gitlabHost) listPRs() ([]prdata.Summary, error) { return h.openMRs("") }
 
-func (h gitlabHost) branchPRs(branch string) ([]Summary, error) {
+func (h gitlabHost) branchPRs(branch string) ([]prdata.Summary, error) {
 	// escaped, the name has no ":" for glab to read as a placeholder
 	return h.openMRs("&source_branch=" + url.QueryEscape(branch))
 }
 
-func (h gitlabHost) viewPR(num int) (*Info, error) {
+func (h gitlabHost) viewPR(num int) (*prdata.Info, error) {
 	if num <= 0 {
 		out, err := extcmd.Run(h.root, nil, "git", "rev-parse", "--abbrev-ref", "HEAD")
 		if err != nil {
@@ -406,7 +407,7 @@ func (h gitlabHost) viewPR(num int) (*Info, error) {
 	if err := h.api("GET", fmt.Sprintf("%s/merge_requests/%d", glProject, num), nil, &m); err != nil {
 		return nil, err
 	}
-	info := Info{
+	info := prdata.Info{
 		Number:      m.IID,
 		Title:       m.Title,
 		URL:         m.WebURL,
@@ -414,7 +415,7 @@ func (h gitlabHost) viewPR(num int) (*Info, error) {
 		HeadRefName: m.SourceBranch,
 		BaseRefName: m.TargetBranch,
 		IsDraft:     m.Draft || m.WorkInProgress,
-		Host:        GitLab,
+		Host:        prdata.GitLab,
 		ID:          "",
 		State:       "",
 		Author: struct {
@@ -440,7 +441,7 @@ func (h gitlabHost) viewPR(num int) (*Info, error) {
 	return pr, nil
 }
 
-func (h gitlabHost) checkoutPR(pr *Info) error {
+func (h gitlabHost) checkoutPR(pr *prdata.Info) error {
 	server, err := h.glNamed("mr", "checkout")
 	if err != nil {
 		return err
@@ -460,13 +461,13 @@ func (h gitlabHost) checkoutPR(pr *Info) error {
 }
 
 // fetchPR fetches the ref GitLab keeps the head of every merge request at.
-func (h gitlabHost) fetchPR(pr *Info) {
+func (h gitlabHost) fetchPR(pr *prdata.Info) {
 	extcmd.Run(h.root, nil, "git", "fetch", "--quiet", "origin", fmt.Sprintf("refs/merge-requests/%d/head", pr.Number), "refs/heads/"+pr.BaseRefName)
 }
 
 // mrPath is the endpoint of the merge request pr. Its parts go into the path
 // glab is given, so they are numbers and nothing else.
-func (h gitlabHost) mrPath(pr *Info) (string, error) {
+func (h gitlabHost) mrPath(pr *prdata.Info) (string, error) {
 	if id, err := strconv.ParseInt(pr.ID, 10, 64); err != nil || id <= 0 || pr.Number <= 0 {
 		return "", msg.Err("gl.badpr")
 	}
@@ -475,7 +476,7 @@ func (h gitlabHost) mrPath(pr *Info) (string, error) {
 
 // discussionPath is the endpoint of discussion id of pr. The id of a
 // discussion is hexadecimal; any other is not put into the path.
-func (h gitlabHost) discussionPath(pr *Info, id string) (string, error) {
+func (h gitlabHost) discussionPath(pr *prdata.Info, id string) (string, error) {
 	mr, err := h.mrPath(pr)
 	if err != nil {
 		return "", err
@@ -523,9 +524,9 @@ type glDiscussion struct {
 // diff (a comment on the merge request as a whole, or what GitLab itself
 // wrote), as the review threads of GitHub do not have those either. head is
 // the head commit of the merge request: a note on another commit is outdated.
-func (d glDiscussion) thread(head string) *Thread {
+func (d glDiscussion) thread(head string) *prdata.Thread {
 	var pos *glPosition
-	thread := Thread{
+	thread := prdata.Thread{
 		ID:       d.ID,
 		Lines:    prline.None(prline.Head),
 		Path:     "",
@@ -552,7 +553,7 @@ func (d glDiscussion) thread(head string) *Thread {
 		if who == "" {
 			who = "ghost"
 		}
-		t.Comments = append(t.Comments, Comment{Author: who, Body: n.Body, Created: n.CreatedAt})
+		t.Comments = append(t.Comments, prdata.Comment{Author: who, Body: n.Body, Created: n.CreatedAt})
 	}
 	if pos == nil {
 		return nil
@@ -589,12 +590,12 @@ func (d glDiscussion) thread(head string) *Thread {
 
 // loadReview reads every page of the discussions, and the viewed marks the
 // editor keeps.
-func (h gitlabHost) loadReview(pr *Info) (Review, error) {
+func (h gitlabHost) loadReview(pr *prdata.Info) (prdata.Review, error) {
 	viewed := map[string]bool{}
-	var threads []*Thread
+	var threads []*prdata.Thread
 	mr, err := h.mrPath(pr)
 	if err != nil {
-		return Review{Viewed: viewed, Threads: threads}, err
+		return prdata.Review{Viewed: viewed, Threads: threads}, err
 	}
 	err = glPages(h, mr+"/discussions", func(ds []glDiscussion) {
 		for _, disc := range ds {
@@ -604,13 +605,13 @@ func (h gitlabHost) loadReview(pr *Info) (Review, error) {
 		}
 	})
 	if err != nil {
-		return Review{Viewed: viewed, Threads: threads}, err
+		return prdata.Review{Viewed: viewed, Threads: threads}, err
 	}
 	viewed = viewedStoreOf(pr).load(h.root, pr)
-	return Review{Viewed: viewed, Threads: threads}, nil
+	return prdata.Review{Viewed: viewed, Threads: threads}, nil
 }
 
-func (h gitlabHost) replyThread(pr *Info, id, body string) error {
+func (h gitlabHost) replyThread(pr *prdata.Info, id, body string) error {
 	disc, err := h.discussionPath(pr, id)
 	if err != nil {
 		return err
@@ -618,7 +619,7 @@ func (h gitlabHost) replyThread(pr *Info, id, body string) error {
 	return h.api("POST", disc+"/notes", map[string]any{"body": body}, nil)
 }
 
-func (h gitlabHost) resolveThread(pr *Info, id string, resolve bool) error {
+func (h gitlabHost) resolveThread(pr *prdata.Info, id string, resolve bool) error {
 	disc, err := h.discussionPath(pr, id)
 	if err != nil {
 		return err
@@ -628,7 +629,7 @@ func (h gitlabHost) resolveThread(pr *Info, id string, resolve bool) error {
 
 // setViewed keeps the mark in the editor's own notes: GitLab has no API for
 // it.
-func (h gitlabHost) setViewed(pr *Info, path string, viewed bool) error {
+func (h gitlabHost) setViewed(pr *prdata.Info, path string, viewed bool) error {
 	return viewedStoreOf(pr).set(h.root, pr, path, viewed)
 }
 
@@ -670,7 +671,7 @@ type glFileDiff struct {
 // approval is taken back, so nothing half-sent stays on GitLab. When the
 // review went out but GitLab did not make it a request for changes, the
 // error is a SentBut.
-func (h gitlabHost) submitReview(pr *Info, event, body string, threads []*Thread) error {
+func (h gitlabHost) submitReview(pr *prdata.Info, event, body string, threads []*prdata.Thread) error {
 	mr, err := h.mrPath(pr)
 	if err != nil {
 		return err
@@ -746,7 +747,7 @@ func (h gitlabHost) requestedChanges(mr string) bool {
 // sendable reports whether a review of pr (the merge request at mr) can be
 // sent now, and gives the commits its diff is between on GitLab, which the
 // places of the comments count in.
-func (h gitlabHost) sendable(mr string, pr *Info, event string) (glDiffRefs, error) {
+func (h gitlabHost) sendable(mr string, pr *prdata.Info, event string) (glDiffRefs, error) {
 	if event == "REQUEST_CHANGES" {
 		if ok, version := h.canRequestChanges(); !ok {
 			return glDiffRefs{BaseSha: "", StartSha: "", HeadSha: ""}, msg.Err("gl.norequest", version)
@@ -778,7 +779,7 @@ func (h gitlabHost) sendable(mr string, pr *Info, event string) (glDiffRefs, err
 // diff between refs, and one without a place for body when there is one. It
 // returns the ids of the drafts it made, also when it fails, so that the
 // caller can delete them.
-func (h gitlabHost) makeDrafts(mr string, refs glDiffRefs, body string, threads []*Thread) ([]int64, error) {
+func (h gitlabHost) makeDrafts(mr string, refs glDiffRefs, body string, threads []*prdata.Thread) ([]int64, error) {
 	var drafts []int64
 	draft := func(note map[string]any) error {
 		var made struct {
@@ -821,7 +822,7 @@ func (h gitlabHost) makeDrafts(mr string, refs glDiffRefs, body string, threads 
 
 // approve approves pr (the merge request at mr) and reports whether it did:
 // one who has approved stays so, as approving twice is an error.
-func (h gitlabHost) approve(mr string, pr *Info) (bool, error) {
+func (h gitlabHost) approve(mr string, pr *prdata.Info) (bool, error) {
 	var state struct {
 		UserHasApproved bool `json:"user_has_approved"`
 	}
@@ -846,7 +847,7 @@ func (h gitlabHost) approve(mr string, pr *Info) (bool, error) {
 // is read from the diff GitLab itself gives (diffs, by new path). A thread on
 // an unchanged line of the base so goes to the same place as one on that
 // line of the head.
-func (h gitlabHost) position(refs glDiffRefs, diffs map[string]glFileDiff, t *Thread) (map[string]any, error) {
+func (h gitlabHost) position(refs glDiffRefs, diffs map[string]glFileDiff, t *prdata.Thread) (map[string]any, error) {
 	f, ok := diffs[t.Path]
 	if !ok {
 		return nil, msg.Err("gl.notindiff")

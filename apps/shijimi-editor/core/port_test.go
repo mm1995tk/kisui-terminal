@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
-	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/prdata"
 )
 
 // The core hands a copy and a URL to its Port; it does not touch this machine.
@@ -73,7 +73,7 @@ func TestOpenPRURLCopiesOnFail(t *testing.T) {
 	for name, err := range map[string]error{"remote": ErrRemoteSession, "other": errors.New("boom")} {
 		a := newCoreWithText(t, "x\n")
 		f := a.port.(*testFront)
-		info := prhost.Info{
+		info := prdata.Info{
 			URL:         url,
 			ID:          "",
 			Number:      0,
@@ -99,7 +99,7 @@ func TestOpenPRURLCopiesOnFail(t *testing.T) {
 		}
 	}
 	a := newCoreWithText(t, "x\n")
-	info2 := prhost.Info{
+	info2 := prdata.Info{
 		URL:         url,
 		ID:          "",
 		Number:      0,

@@ -23,13 +23,6 @@ const module = "github.com/mm1995tk/shijimi-editor/"
 //
 // feature and port may import base, and neither the other nor one another.
 
-// layerExceptions are the imports that break the layers today, as "package ->
-// import". Each goes when its feature is changed to give and take values of
-// its own; do not add one.
-var layerExceptions = []string{
-	"feature/gitdiff -> port/prhost",
-}
-
 // testHelpers hand tests what they need of core/internal, or stand in for the
 // outside.
 var testHelpers = []string{"core/coretest", "core/internal/port/lsp/lsptest", "core/internal/port/prhost/glabfake"}
@@ -75,10 +68,8 @@ func layerOf(pkg string) (layer, name string) {
 }
 
 // Every package under core/internal is in a layer and imports only what its
-// layer may. An exception that is no longer needed fails too, so that the list
-// only gets shorter.
+// layer may.
 func TestLayersOfCore(t *testing.T) {
-	needed := map[string]bool{}
 	for pkg, imports := range importsOf(t, true, "./...") {
 		layer, name := layerOf(pkg)
 		switch layer {
@@ -95,17 +86,7 @@ func TestLayersOfCore(t *testing.T) {
 			if same || impLayer == "base" || slices.Contains(testHelpers, imp) {
 				continue
 			}
-			e := layer + "/" + name + " -> " + impLayer + "/" + impName
-			if slices.Contains(layerExceptions, e) {
-				needed[e] = true
-				continue
-			}
 			t.Errorf("%s imports %s: a package of %s imports only packages of base", pkg, imp, layer)
-		}
-	}
-	for _, e := range layerExceptions {
-		if !needed[e] {
-			t.Errorf("%s is not needed any more: take it out of layerExceptions", e)
 		}
 	}
 }

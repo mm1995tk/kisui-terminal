@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/prdata"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/prline"
 )
 
@@ -26,7 +27,7 @@ func stubGH(t *testing.T, f func(req map[string]any) string) *[]string {
 }
 
 func TestSubmitReviewBuildsAndCleansUp(t *testing.T) {
-	info := Info{
+	info := prdata.Info{
 		ID:          "PR",
 		Number:      1,
 		HeadRefOid:  "abc",
@@ -42,11 +43,11 @@ func TestSubmitReviewBuildsAndCleansUp(t *testing.T) {
 		Host: "",
 	}
 	pr := &info
-	threads := []*Thread{
+	threads := []*prdata.Thread{
 		{
 			Path:     "a.go",
 			Lines:    prline.Lines(prline.Head, 3, 5),
-			Comments: []Comment{{Body: "range", Author: "", Created: time.Time{}}},
+			Comments: []prdata.Comment{{Body: "range", Author: "", Created: time.Time{}}},
 			ID:       "",
 			File:     false,
 			Resolved: false,
@@ -56,7 +57,7 @@ func TestSubmitReviewBuildsAndCleansUp(t *testing.T) {
 		{
 			Path:     "b.go",
 			File:     true,
-			Comments: []Comment{{Body: "file", Author: "", Created: time.Time{}}},
+			Comments: []prdata.Comment{{Body: "file", Author: "", Created: time.Time{}}},
 			ID:       "",
 			Lines:    prline.Range{},
 			Resolved: false,
@@ -134,7 +135,7 @@ func TestLoadReviewReadsEveryPage(t *testing.T) {
 		}
 		return `{"data":{"node":{"files":{"pageInfo":{"hasNextPage":false},"nodes":[{"path":"b","viewerViewedState":"VIEWED"},{"path":"c","viewerViewedState":"UNVIEWED"}]}}}}`
 	})
-	info := Info{
+	info := prdata.Info{
 		ID:          "PR",
 		Number:      0,
 		Title:       "",

@@ -14,6 +14,7 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/extcmd"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/prdata"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/prline"
 )
 
@@ -248,8 +249,8 @@ func (p *fjPull) base() fjBranch {
 	return *p.Base
 }
 
-func (p *fjPull) summary() Summary {
-	return Summary{
+func (p *fjPull) summary() prdata.Summary {
+	return prdata.Summary{
 		Number:      p.Number,
 		Title:       p.Title,
 		HeadRefName: p.head().Ref,
@@ -263,8 +264,8 @@ func (p *fjPull) summary() Summary {
 
 // info is the pull request as the editor keeps it, or an error when its base
 // branch or head commit cannot be given to git.
-func (p *fjPull) info() (*Info, error) {
-	info := Info{
+func (p *fjPull) info() (*prdata.Info, error) {
+	info := prdata.Info{
 		Number:      p.Number,
 		Title:       p.Title,
 		URL:         p.HTMLURL,
@@ -272,7 +273,7 @@ func (p *fjPull) info() (*Info, error) {
 		HeadRefName: p.head().Ref,
 		BaseRefName: p.base().Ref,
 		IsDraft:     p.Draft,
-		Host:        Forgejo,
+		Host:        prdata.Forgejo,
 		ID:          "",
 		State:       "",
 		Author: struct {
@@ -319,11 +320,11 @@ func (h forgejoHost) openPulls(branch string, max int) ([]*fjPull, error) {
 	return pulls, err
 }
 
-func fjSummaries(pulls []*fjPull, err error) ([]Summary, error) {
+func fjSummaries(pulls []*fjPull, err error) ([]prdata.Summary, error) {
 	if err != nil {
 		return nil, err
 	}
-	prs := make([]Summary, 0, len(pulls))
+	prs := make([]prdata.Summary, 0, len(pulls))
 	for _, p := range pulls {
 		prs = append(prs, p.summary())
 	}
@@ -331,7 +332,7 @@ func fjSummaries(pulls []*fjPull, err error) ([]Summary, error) {
 }
 
 // listPRs gives at most 100 pull requests, as the list of GitHub does.
-func (h forgejoHost) listPRs() ([]Summary, error) {
+func (h forgejoHost) listPRs() ([]prdata.Summary, error) {
 	prs, err := fjSummaries(h.openPulls("", 100))
 	if len(prs) > 100 {
 		prs = prs[:100]
@@ -339,11 +340,11 @@ func (h forgejoHost) listPRs() ([]Summary, error) {
 	return prs, err
 }
 
-func (h forgejoHost) branchPRs(branch string) ([]Summary, error) {
+func (h forgejoHost) branchPRs(branch string) ([]prdata.Summary, error) {
 	return fjSummaries(h.openPulls(branch, fjPageSize*fjMaxPages))
 }
 
-func (h forgejoHost) viewPR(num int) (*Info, error) {
+func (h forgejoHost) viewPR(num int) (*prdata.Info, error) {
 	if num <= 0 {
 		out, err := extcmd.Run(h.root, nil, "git", "rev-parse", "--abbrev-ref", "HEAD")
 		if err != nil {
@@ -367,7 +368,7 @@ func (h forgejoHost) viewPR(num int) (*Info, error) {
 
 // pullPath is the endpoint of the pull request pr. Its number goes into the
 // path tea is given, so it is a number and nothing else.
-func (h forgejoHost) pullPath(pr *Info) (string, error) {
+func (h forgejoHost) pullPath(pr *prdata.Info) (string, error) {
 	if pr.Number <= 0 {
 		return "", msg.Err("fj.badpr")
 	}
@@ -388,7 +389,7 @@ func fjPullRef(num int) string { return fmt.Sprintf("refs/pull/%d/head", num) }
 // in a local branch of the name of its head that pulls from that ref (as
 // `gh pr checkout` sets it up). A local branch of that name that is not this
 // pull request's is left alone: that is an error.
-func (h forgejoHost) checkoutPR(pr *Info) error {
+func (h forgejoHost) checkoutPR(pr *prdata.Info) error {
 	path, err := h.pullPath(pr)
 	if err != nil {
 		return err
@@ -461,7 +462,7 @@ func (h forgejoHost) checkoutFork(num int, branch string) error {
 }
 
 // fetchPR fetches the ref Forgejo keeps the head of every pull request at.
-func (h forgejoHost) fetchPR(pr *Info) {
+func (h forgejoHost) fetchPR(pr *prdata.Info) {
 	extcmd.Run(h.root, nil, "git", "fetch", "--quiet", "origin", fjPullRef(pr.Number), "refs/heads/"+pr.BaseRefName)
 }
 
@@ -540,16 +541,16 @@ func fjThreadOf(id string) (comment, review int64, line int, path string, err er
 
 // loadReview reads the reviews and the comments of each, makes threads of
 // the comments, and adds the viewed marks the editor keeps.
-func (h forgejoHost) loadReview(pr *Info) (Review, error) {
+func (h forgejoHost) loadReview(pr *prdata.Info) (prdata.Review, error) {
 	viewed := map[string]bool{}
-	var threads []*Thread
+	var threads []*prdata.Thread
 	path, err := h.pullPath(pr)
 	if err != nil {
-		return Review{Viewed: viewed, Threads: threads}, err
+		return prdata.Review{Viewed: viewed, Threads: threads}, err
 	}
 	reviews, err := h.reviews(path)
 	if err != nil {
-		return Review{Viewed: viewed, Threads: threads}, err
+		return prdata.Review{Viewed: viewed, Threads: threads}, err
 	}
 	var comments []fjComment
 	for _, r := range reviews {
@@ -559,7 +560,7 @@ func (h forgejoHost) loadReview(pr *Info) (Review, error) {
 		}
 		var cs []fjComment
 		if err := h.api("GET", fmt.Sprintf("%s/reviews/%d/comments", path, r.ID), nil, &cs); err != nil {
-			return Review{Viewed: viewed, Threads: threads}, err
+			return prdata.Review{Viewed: viewed, Threads: threads}, err
 		}
 		for _, c := range cs {
 			// the commit goes to git: one that is no commit id is as none
@@ -572,7 +573,7 @@ func (h forgejoHost) loadReview(pr *Info) (Review, error) {
 	}
 	threads = h.threads(pr, comments)
 	viewed = viewedStoreOf(pr).load(h.root, pr)
-	return Review{Viewed: viewed, Threads: threads}, nil
+	return prdata.Review{Viewed: viewed, Threads: threads}, nil
 }
 
 func (h forgejoHost) reviews(pullPath string) ([]fjReview, error) {
@@ -588,7 +589,7 @@ func (h forgejoHost) reviews(pullPath string) ([]fjReview, error) {
 // thread, in the order they were written. Comments on a line that changed
 // since (they have another commit_id) are a thread of their own. The thread
 // is where its first comment is (thread).
-func (h forgejoHost) threads(pr *Info, comments []fjComment) []*Thread {
+func (h forgejoHost) threads(pr *prdata.Info, comments []fjComment) []*prdata.Thread {
 	slices.SortStableFunc(comments, func(a, b fjComment) int {
 		return cmp.Or(a.Created.Compare(b.Created), cmp.Compare(a.ID, b.ID))
 	})
@@ -596,8 +597,8 @@ func (h forgejoHost) threads(pr *Info, comments []fjComment) []*Thread {
 		path, commit string
 		line         int
 	}
-	byKey := map[key]*Thread{}
-	var threads []*Thread
+	byKey := map[key]*prdata.Thread{}
+	var threads []*prdata.Thread
 	for _, c := range comments {
 		k := key{path: c.Path, commit: c.CommitID, line: c.line()}
 		t := byKey[k]
@@ -606,7 +607,7 @@ func (h forgejoHost) threads(pr *Info, comments []fjComment) []*Thread {
 			byKey[k] = t
 			threads = append(threads, t)
 		}
-		t.Comments = append(t.Comments, Comment{Author: c.User.name(), Body: c.Body, Created: c.Created})
+		t.Comments = append(t.Comments, prdata.Comment{Author: c.User.name(), Body: c.Body, Created: c.Created})
 	}
 	return threads
 }
@@ -618,8 +619,8 @@ func (h forgejoHost) threads(pr *Info, comments []fjComment) []*Thread {
 // line is followed from there to the head of pr. What cannot be followed (the
 // line changed since, or git cannot tell) is outdated, so a comment is not
 // shown on a line it may not be about.
-func (h forgejoHost) thread(pr *Info, first fjComment) *Thread {
-	thread := Thread{
+func (h forgejoHost) thread(pr *prdata.Info, first fjComment) *prdata.Thread {
+	thread := prdata.Thread{
 		ID:       fjThreadID(first),
 		Path:     first.Path,
 		Lines:    prline.None(prline.Head),
@@ -666,7 +667,7 @@ func (h forgejoHost) thread(pr *Info, first fjComment) *Thread {
 // since, or the pull request was moved to another base branch. So the place
 // that is found is used only when its line is the one the comment was
 // written on (sameLine).
-func (h forgejoHost) baseLine(pr *Info, c fjComment) (line int, side prline.Side, found bool) {
+func (h forgejoHost) baseLine(pr *prdata.Info, c fjComment) (line int, side prline.Side, found bool) {
 	line = -c.line()
 	extra := max(c.ExtraLines, 0)
 	at, head := c.reviewCommit, pr.HeadRefOid
@@ -741,7 +742,7 @@ func fjHunkLine(hunk string) (text string, ok bool) {
 // mergeBase returns the commit the diff of pr started from when its head was
 // commit, as the server takes it: the last commit that the base branch and
 // commit share. Empty when git cannot tell.
-func (h forgejoHost) mergeBase(pr *Info, commit string) string {
+func (h forgejoHost) mergeBase(pr *prdata.Info, commit string) string {
 	if commit == "" || pr.BaseRefName == "" {
 		return ""
 	}
@@ -856,7 +857,7 @@ func hunkRange(header string) (oldNo, oldCount, newCount int, ok bool) {
 // (from 1.27); Forgejo has not, and takes a comment added to the review of
 // the first comment, on its line, as a reply (from 7.0), as its web page
 // sends one. A server with neither is told of.
-func (h forgejoHost) replyThread(pr *Info, id, body string) error {
+func (h forgejoHost) replyThread(pr *prdata.Info, id, body string) error {
 	path, err := h.pullPath(pr)
 	if err != nil {
 		return err
@@ -884,7 +885,7 @@ func (h forgejoHost) replyThread(pr *Info, id, body string) error {
 // resolveThread resolves the thread by its first comment, as the web page
 // does. Only Gitea has the request (from 1.26): a server without it is told
 // of.
-func (h forgejoHost) resolveThread(pr *Info, id string, resolve bool) error {
+func (h forgejoHost) resolveThread(pr *prdata.Info, id string, resolve bool) error {
 	comment, _, _, _, err := fjThreadOf(id)
 	if err != nil {
 		return err
@@ -900,7 +901,7 @@ func (h forgejoHost) resolveThread(pr *Info, id string, resolve bool) error {
 }
 
 // setViewed keeps the mark in the editor's own notes: the API has none.
-func (h forgejoHost) setViewed(pr *Info, path string, viewed bool) error {
+func (h forgejoHost) setViewed(pr *prdata.Info, path string, viewed bool) error {
 	return viewedStoreOf(pr).set(h.root, pr, path, viewed)
 }
 
@@ -914,7 +915,7 @@ var fjEvents = map[string]string{"APPROVE": "APPROVED", "REQUEST_CHANGES": "REQU
 // request fails, what it left is deleted. Only a review that is known to be
 // the user's is deleted: an administrator is shown those of others too, and
 // may delete them.
-func (h forgejoHost) submitReview(pr *Info, event, body string, threads []*Thread) error {
+func (h forgejoHost) submitReview(pr *prdata.Info, event, body string, threads []*prdata.Thread) error {
 	path, err := h.pullPath(pr)
 	if err != nil {
 		return err

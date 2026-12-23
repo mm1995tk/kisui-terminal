@@ -7,16 +7,16 @@ import (
 	"github.com/alecthomas/chroma/v2"
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/picture"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/prdata"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/theme"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/widget"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/markdown"
-	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost"
 )
 
 // SyncWith is how the local HEAD of root stands against commit oid
-// (prhost.SyncWith).
-func SyncWith(root, oid string) prhost.Sync { return prhost.SyncWith(root, oid) }
+// (prdata.SyncWith).
+func SyncWith(root, oid string) prdata.Sync { return prdata.SyncWith(root, oid) }
 
 // RenderMarkdown lays src out for a pane w columns wide, with code colored as
 // the editor colors it (markdown.Render).

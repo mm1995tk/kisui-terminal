@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/prdata"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/prline"
 )
 
@@ -113,7 +114,7 @@ func TestGitLabPositionOfBaseLines(t *testing.T) {
 		TooLarge:  false,
 	}}
 	place := func(l prline.Range) string {
-		thread := Thread{
+		thread := prdata.Thread{
 			Path:     "a.go",
 			Lines:    l,
 			ID:       "",
@@ -143,7 +144,7 @@ func TestGitLabPositionOfBaseLines(t *testing.T) {
 	if got := place(prline.Lines(prline.Base, 9, 10)); got != want {
 		t.Errorf("lines 9-10 of the base:\n%s\nwant\n%s", got, want)
 	}
-	thread := Thread{
+	thread := prdata.Thread{
 		Path:     "a.go",
 		ID:       "",
 		Lines:    prline.Range{},
@@ -160,7 +161,7 @@ func TestGitLabPositionOfBaseLines(t *testing.T) {
 
 // A comment on lines of the base goes to GitHub with side LEFT.
 func TestGitHubSubmitBaseSide(t *testing.T) {
-	info := Info{
+	info := prdata.Info{
 		ID:          "PR",
 		Number:      1,
 		HeadRefOid:  "abc",
@@ -176,11 +177,11 @@ func TestGitHubSubmitBaseSide(t *testing.T) {
 		Host: "",
 	}
 	pr := &info
-	threads := []*Thread{
+	threads := []*prdata.Thread{
 		{
 			Path:     "a.go",
 			Lines:    prline.Line(prline.Base, 9),
-			Comments: []Comment{{Body: "line", Author: "", Created: time.Time{}}},
+			Comments: []prdata.Comment{{Body: "line", Author: "", Created: time.Time{}}},
 			ID:       "",
 			File:     false,
 			Resolved: false,
@@ -190,7 +191,7 @@ func TestGitHubSubmitBaseSide(t *testing.T) {
 		{
 			Path:     "a.go",
 			Lines:    prline.Lines(prline.Base, 3, 5),
-			Comments: []Comment{{Body: "range", Author: "", Created: time.Time{}}},
+			Comments: []prdata.Comment{{Body: "range", Author: "", Created: time.Time{}}},
 			ID:       "",
 			File:     false,
 			Resolved: false,
@@ -200,7 +201,7 @@ func TestGitHubSubmitBaseSide(t *testing.T) {
 		{
 			Path:     "a.go",
 			Lines:    prline.Line(prline.Head, 9),
-			Comments: []Comment{{Body: "head", Author: "", Created: time.Time{}}},
+			Comments: []prdata.Comment{{Body: "head", Author: "", Created: time.Time{}}},
 			ID:       "",
 			File:     false,
 			Resolved: false,

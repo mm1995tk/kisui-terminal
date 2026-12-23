@@ -7,8 +7,8 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/extcmd"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/prdata"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/trust"
-	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost"
 )
 
 // settle carries out effs as the front end would: each Run is called and its
@@ -29,7 +29,7 @@ func settle(a *Core, effs []Effect) {
 // refs/pull/7/head on the remote) is one commit ahead of main. The clone is
 // on the branch feature, at main. withHead also puts the pull request's head
 // in the clone (as origin/feature), as if it had been fetched before.
-func prOrigin(t *testing.T, withHead bool) (root string, pr *prhost.Info) {
+func prOrigin(t *testing.T, withHead bool) (root string, pr *prdata.Info) {
 	t.Helper()
 	untrusted(t)
 	src := t.TempDir()
@@ -51,7 +51,7 @@ func prOrigin(t *testing.T, withHead bool) (root string, pr *prhost.Info) {
 	gitIn(t, parent, "clone", "-q", "file://"+origin, "c")
 	root = filepath.Join(parent, "c")
 	gitIn(t, root, "checkout", "-q", "-b", "feature")
-	info := prhost.Info{
+	info := prdata.Info{
 		Number:      7,
 		State:       "OPEN",
 		BaseRefName: "main",
@@ -76,7 +76,7 @@ func hasCommit(root, oid string) bool {
 }
 
 // prFound hands the core the pull request found, as the lookup would.
-func prFound(a *Core, pr *prhost.Info, refresh bool) []Effect {
+func prFound(a *Core, pr *prdata.Info, refresh bool) []Effect {
 	a.Gd.PrSeq++
 	return a.HandlePRFound(PrFoundMsg{
 		Seq:     a.Gd.PrSeq,

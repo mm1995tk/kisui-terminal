@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/prdata"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/prline"
 )
 
@@ -27,7 +28,7 @@ func ghRequests(t *testing.T, answer string) *[]string {
 // What is sent to GitHub for a reply, resolving, the viewed mark, reading the
 // review and sending one: the gh command and the whole request, to the letter.
 func TestGitHubReviewRequests(t *testing.T) {
-	info := Info{
+	info := prdata.Info{
 		ID:          "PR",
 		Number:      1,
 		HeadRefOid:  "abc",
@@ -95,11 +96,11 @@ func TestGitHubReviewRequests(t *testing.T) {
 		`{"query":"query($id: ID!, $after: String) {\n  node(id: $id) {\n    ... on PullRequest {\n      reviewThreads(first: 100, after: $after) {\n        pageInfo { hasNextPage endCursor }\n        nodes {\n          id path line startLine diffSide isResolved isOutdated subjectType\n          comments(first: 100) { nodes { body createdAt author { login } } }\n        }\n      }\n    }\n  }\n}","variables":{"id":"PR"}}`,
 		`{"query":"query($id: ID!, $after: String) {\n  node(id: $id) {\n    ... on PullRequest {\n      files(first: 100, after: $after) {\n        pageInfo { hasNextPage endCursor }\n        nodes { path viewerViewedState }\n      }\n    }\n  }\n}","variables":{"id":"PR"}}`,
 	)
-	threads := []*Thread{
+	threads := []*prdata.Thread{
 		{
 			Path:     "a.go",
 			Lines:    prline.Lines(prline.Head, 3, 5),
-			Comments: []Comment{{Body: "range", Author: "", Created: time.Time{}}},
+			Comments: []prdata.Comment{{Body: "range", Author: "", Created: time.Time{}}},
 			ID:       "",
 			File:     false,
 			Resolved: false,
@@ -109,7 +110,7 @@ func TestGitHubReviewRequests(t *testing.T) {
 		{
 			Path:     "a.go",
 			Lines:    prline.Line(prline.Head, 9),
-			Comments: []Comment{{Body: "line", Author: "", Created: time.Time{}}},
+			Comments: []prdata.Comment{{Body: "line", Author: "", Created: time.Time{}}},
 			ID:       "",
 			File:     false,
 			Resolved: false,
@@ -119,7 +120,7 @@ func TestGitHubReviewRequests(t *testing.T) {
 		{
 			Path:     "b.go",
 			File:     true,
-			Comments: []Comment{{Body: "file", Author: "", Created: time.Time{}}},
+			Comments: []prdata.Comment{{Body: "file", Author: "", Created: time.Time{}}},
 			ID:       "",
 			Lines:    prline.Range{},
 			Resolved: false,
@@ -152,7 +153,7 @@ func TestGitHubReviewRequests(t *testing.T) {
 // send deletes the draft review it made.
 func TestGitHubReviewErrors(t *testing.T) {
 	reqs := ghRequests(t, `{"errors":[{"message":"Could not resolve to a node"},{"message":"second"}]}`)
-	info := Info{
+	info := prdata.Info{
 		ID:          "PR",
 		Number:      0,
 		Title:       "",
@@ -187,7 +188,7 @@ func TestGitHubReviewErrors(t *testing.T) {
 		}
 		return []byte(`{"data":{}}`), nil
 	}
-	info2 := Info{
+	info2 := prdata.Info{
 		ID:          "PR",
 		HeadRefOid:  "abc",
 		Number:      0,
@@ -223,7 +224,7 @@ func untrusted(t *testing.T) {
 // sideLines is the place of thread th as the tests print it: the side as
 // GitHub names it, the first line of a range of lines (0 for one line) and
 // the last line (0 for a thread on no line).
-func sideLines(th *Thread) (side string, start, line int) {
+func sideLines(th *prdata.Thread) (side string, start, line int) {
 	side = ghSide(th.Lines.Side())
 	first, last, _ := th.Lines.On(th.Lines.Side())
 	if !th.Lines.Single() {

@@ -8,8 +8,8 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/ctl"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/prdata"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/search"
-	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost"
 )
 
 // sidesApp is prApp with work not committed yet: a.txt has its first line
@@ -93,7 +93,7 @@ func TestCycleSides(t *testing.T) {
 	}
 	a.handleBranchPRs(branchPRsMsg{
 		seq: a.Gd.PrSeq,
-		prs: []prhost.Summary{{
+		prs: []prdata.Summary{{
 			Number:      7,
 			ID:          "",
 			Title:       "",
@@ -107,7 +107,7 @@ func TestCycleSides(t *testing.T) {
 		err:   nil,
 		right: "",
 	})
-	info := prhost.Info{
+	info := prdata.Info{
 		ID:          "PR_1",
 		Number:      7,
 		State:       "OPEN",
@@ -265,7 +265,7 @@ func TestPRFoundOpensWithItsRightSide(t *testing.T) {
 	gitIn(t, a.Root, "checkout", "-q", "-b", "feature")
 	a.refreshBranch()
 	a.gitDiffCommand("pr-head")
-	info := prhost.Info{
+	info := prdata.Info{
 		Number:      7,
 		BaseRefName: "HEAD",
 		HeadRefName: "feature",

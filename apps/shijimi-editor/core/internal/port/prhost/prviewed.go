@@ -10,6 +10,7 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/extcmd"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/prdata"
 )
 
 // The viewed marks of the files of a pull request, for a host that does not
@@ -39,7 +40,7 @@ type viewedFile struct {
 
 // viewedStoreOf is the store of pr, named by its URL (which has the server,
 // the project and the number).
-func viewedStoreOf(pr *Info) viewedStore {
+func viewedStoreOf(pr *prdata.Info) viewedStore {
 	prSettings.Lock()
 	dir := prSettings.stateDir
 	prSettings.Unlock()
@@ -64,7 +65,7 @@ func (s viewedStore) read() viewedFile {
 }
 
 // markOf is what path is in the head commit of pr now.
-func markOf(root string, pr *Info, path string) viewedMark {
+func markOf(root string, pr *prdata.Info, path string) viewedMark {
 	blob := ""
 	// --end-of-options: the path is not read as an option
 	if out, err := extcmd.Run(root, nil, "git", "rev-parse", "--verify", "--quiet", "--end-of-options", pr.HeadRefOid+":"+path); err == nil {
@@ -74,7 +75,7 @@ func markOf(root string, pr *Info, path string) viewedMark {
 }
 
 // load returns the files of pr whose mark still holds.
-func (s viewedStore) load(root string, pr *Info) map[string]bool {
+func (s viewedStore) load(root string, pr *prdata.Info) map[string]bool {
 	viewed := map[string]bool{}
 	for path, was := range s.read().Files {
 		if was.Head == pr.HeadRefOid {
@@ -87,7 +88,7 @@ func (s viewedStore) load(root string, pr *Info) map[string]bool {
 }
 
 // set marks path of pr as viewed, or takes the mark away.
-func (s viewedStore) set(root string, pr *Info, path string, viewed bool) error {
+func (s viewedStore) set(root string, pr *prdata.Info, path string, viewed bool) error {
 	if s.file == "" {
 		return msg.Err("rv.viewed.nostate")
 	}

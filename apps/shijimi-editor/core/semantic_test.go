@@ -7,6 +7,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/lspdata"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/picture"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/prdata"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/syntax"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/theme"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/widget"
@@ -20,7 +21,6 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/snippet"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/trust"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/ide"
-	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost"
 )
 
 // A server's answer draws its colors over chroma's (the arrival of the reply
@@ -114,7 +114,7 @@ func TestSemanticTabsSkipsImageTab(t *testing.T) {
 			PrSeq:    0,
 			Stale:    nil,
 			StaleAll: false,
-			Drift: HeadDrift{Ref: "", PR: false, Sync: prhost.Sync{
+			Drift: HeadDrift{Ref: "", PR: false, Sync: prdata.Sync{
 				Known:      false,
 				Ahead:      0,
 				Behind:     0,
@@ -125,7 +125,7 @@ func TestSemanticTabsSkipsImageTab(t *testing.T) {
 				Threads: nil,
 				Pending: nil,
 				Viewed:  nil,
-				Sync: prhost.Sync{
+				Sync: prdata.Sync{
 					Known:      false,
 					Ahead:      0,
 					Behind:     0,

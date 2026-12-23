@@ -4,8 +4,8 @@ import (
 	"slices"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/prdata"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/prline"
-	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost"
 )
 
 // prplace.go is the one place that says which line of which side of a pull
@@ -64,7 +64,7 @@ func (a *Core) cursorRowLines(t *Tab) []prline.Range {
 
 // RowThreads are the review threads whose mark is on display row idx of the
 // diff of t, in the pane of the base (left) or the pane of the file.
-func (a *Core) RowThreads(t *Tab, idx int, left bool) []*prhost.Thread {
+func (a *Core) RowThreads(t *Tab, idx int, left bool) []*prdata.Thread {
 	dv := a.DiffOf(t)
 	if dv == nil || !a.Gd.PrShown() {
 		return nil
@@ -109,7 +109,7 @@ func (a *Core) CommentMark(t *Tab) func(idx int, left bool) string {
 
 // CursorOnThread reports whether the cursor of the diff of t is on the row,
 // and in the pane, that shows the mark of th.
-func (a *Core) CursorOnThread(t *Tab, th *prhost.Thread) bool {
+func (a *Core) CursorOnThread(t *Tab, th *prdata.Thread) bool {
 	if t = t.fileTab(); t == nil {
 		return false
 	}
@@ -122,7 +122,7 @@ func (a *Core) CursorOnThread(t *Tab, th *prhost.Thread) bool {
 // one pane it is at the line of the file that shows the same line (an
 // unchanged one); a deleted line is no line of that pane's buffer, and has no
 // place (at is nil).
-func (a *Core) markPlace(t *Tab, th *prhost.Thread) (pane string, at *buffer.Pos) {
+func (a *Core) markPlace(t *Tab, th *prdata.Thread) (pane string, at *buffer.Pos) {
 	pane = t.Path()
 	if th.File || th.Outdated {
 		return pane, nil
