@@ -6,6 +6,7 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/popup"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/helix"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/clipboard"
 )
 
@@ -72,6 +73,14 @@ func init() {
 	registerSpaceCommands(spaceTree, nil)
 }
 
+// spaceCommands is the leaves of the Space tree as commands, by name.
+var spaceCommands = map[string]func(a *Core) []Effect{}
+
+func isSpaceCommand(name string) bool {
+	_, ok := spaceCommands[name]
+	return ok
+}
+
 // registerSpaceCommands makes each leaf with a cmd a command that config.toml
 // can bind. The command does what the Space tree does for the leaf: it is
 // usable under the same conditions (and those of its groups), and it acts on
@@ -86,11 +95,11 @@ func registerSpaceCommands(rows []keyNode, groups []*keyNode) {
 		if n.cmd == "" {
 			continue
 		}
-		if _, dup := helixCommands[n.cmd]; dup {
+		if helix.IsCommand(n.cmd) || isSpaceCommand(n.cmd) {
 			panic("duplicate command name " + n.cmd)
 		}
 		chain := slices.Clone(groups)
-		helixCommands[n.cmd] = helixCmd{leaf: true, run: func(a *Core, _ *helixCtx) []Effect {
+		spaceCommands[n.cmd] = func(a *Core) []Effect {
 			for _, g := range chain {
 				if !a.usable(g) {
 					return nil
@@ -101,8 +110,6 @@ func registerSpaceCommands(rows []keyNode, groups []*keyNode) {
 			}
 			a.onLeft = false
 			return n.run(a)
-		},
-			multi: false,
 		}
 	}
 }
@@ -924,19 +931,13 @@ func buildSpaceTree() []keyNode {
 // Space tree ("space w"). Pending " " is the first level itself.
 func spaceGroupPending(key string) string { return "space " + key }
 
-// InSpaceTree reports whether the next key goes to the Space tree: after Space,
-// or after Space and a group key.
-func (hx *HelixState) InSpaceTree() bool {
-	return hx.Pending == " " || strings.HasPrefix(hx.Pending, "space ")
-}
-
 // spaceLevel is the level of the Space tree the next key picks from, and the
 // group it is in (nil on the first level).
-func (hx *HelixState) spaceLevel() ([]keyNode, *keyNode) {
-	if hx.Pending == " " {
+func (a *Core) spaceLevel() ([]keyNode, *keyNode) {
+	if a.Helix.Pending == " " {
 		return spaceTree, nil
 	}
-	g := findKeyNode(spaceTree, strings.TrimPrefix(hx.Pending, "space "))
+	g := findKeyNode(spaceTree, strings.TrimPrefix(a.Helix.Pending, "space "))
 	if g == nil || g.rows == nil {
 		return nil, nil
 	}
@@ -991,7 +992,7 @@ func (a *Core) usable(n *keyNode) bool {
 // clears Pending: a leaf runs, a group waits for the next key (Pending is the
 // group's). A key that is not a usable row of the level does nothing.
 func (a *Core) spaceKey(key string) []Effect {
-	rows, group := a.Helix.spaceLevel()
+	rows, group := a.spaceLevel()
 	a.Helix.Pending = ""
 	a.onLeft = false // the leader acts on the file, not on the left side of diff mode
 	if group != nil && !a.usable(group) {
@@ -1014,7 +1015,7 @@ func (a *Core) spaceKeyAllowed(key string) bool {
 	if key == "esc" {
 		return true
 	}
-	rows, _ := a.Helix.spaceLevel()
+	rows, _ := a.spaceLevel()
 	n := findKeyNode(rows, key)
 	return n != nil && a.usable(n)
 }
@@ -1036,7 +1037,7 @@ func (a *Core) SpaceMenu() (title msg.Msg, items []KeyItem, ok bool) {
 	if !a.Helix.InSpaceTree() || a.Pal.Open || a.Cmd.Open {
 		return msg.Msg{Key: "", Args: nil}, nil, false
 	}
-	rows, group := a.Helix.spaceLevel()
+	rows, group := a.spaceLevel()
 	title = msg.S(" Space")
 	if group != nil {
 		title = msg.T(group.title)
@@ -1085,7 +1086,7 @@ func (a *Core) pasteSystem(after bool) []Effect {
 	}
 	if t := a.Cur(); t != nil && t.Kind() == TabText {
 		if s, ok := clipboard.Read(); ok {
-			a.paste(t.Buf, s, after)
+			return a.edited(helix.Put(t.Buf, s, after))
 		}
 	}
 	return nil

@@ -27,8 +27,8 @@ func TestTerminalOSC52Copies(t *testing.T) {
 	tab, id := addTermTab(a)
 	tab.Write([]byte("\x1b]52;c;5pel5pys6Kqe\x07"))
 	a.Update(termpanel.OutputMsg{ID: id})
-	if a.core.Clipboard != "日本語" {
-		t.Fatalf("clipboard = %q, want 日本語", a.core.Clipboard)
+	if a.core.Helix.Register != "日本語" {
+		t.Fatalf("clipboard = %q, want 日本語", a.core.Helix.Register)
 	}
 	if a.toast.on {
 		t.Fatal("a copy by a program (OSC 52) is not a selection: no Copied notice")
@@ -40,12 +40,12 @@ func TestTerminalOSC52Copies(t *testing.T) {
 
 func TestTerminalOSC52TooLarge(t *testing.T) {
 	a := newTestApp(t, "x\n")
-	a.core.Clipboard = "keep"
+	a.core.Helix.Register = "keep"
 	tab, id := addTermTab(a)
 	tab.Write([]byte("\x1b]52;c;" + strings.Repeat("A", 3<<20) + "\x07"))
 	a.Update(termpanel.OutputMsg{ID: id})
-	if a.core.Clipboard != "keep" || !a.core.Status.Err {
-		t.Fatalf("clipboard = %q msg = %q (err=%v); want unchanged and an error", a.core.Clipboard, a.core.Status.Msg, a.core.Status.Err)
+	if a.core.Helix.Register != "keep" || !a.core.Status.Err {
+		t.Fatalf("clipboard = %q msg = %q (err=%v); want unchanged and an error", a.core.Helix.Register, a.core.Status.Msg, a.core.Status.Err)
 	}
 }
 
@@ -91,8 +91,8 @@ func TestTerminalDragSelectCopies(t *testing.T) {
 		Ctrl:   false,
 		Clicks: 0,
 	}))
-	if want := "world\n日本"; a.core.Clipboard != want {
-		t.Fatalf("clipboard = %q, want %q", a.core.Clipboard, want)
+	if want := "world\n日本"; a.core.Helix.Register != want {
+		t.Fatalf("clipboard = %q, want %q", a.core.Helix.Register, want)
 	}
 	if !a.toast.on {
 		t.Fatal("no Copied notice")
@@ -122,7 +122,7 @@ func TestTerminalClickDoesNotCopy(t *testing.T) {
 	tab, _ := addTermTab(a)
 	a.View()
 	tab.Write([]byte("hello"))
-	a.core.Clipboard = "keep"
+	a.core.Helix.Register = "keep"
 	l := a.layout()
 	a.HandleMouse(a.locate(l.rightX+1, l.panelY+2, mouse.Event{
 		Action: mouse.Press,
@@ -146,8 +146,8 @@ func TestTerminalClickDoesNotCopy(t *testing.T) {
 		Ctrl:   false,
 		Clicks: 0,
 	}))
-	if a.core.Clipboard != "keep" || a.term.Selected() {
-		t.Fatalf("clipboard = %q selected = %v; a click should not copy", a.core.Clipboard, a.term.Selected())
+	if a.core.Helix.Register != "keep" || a.term.Selected() {
+		t.Fatalf("clipboard = %q selected = %v; a click should not copy", a.core.Helix.Register, a.term.Selected())
 	}
 }
 
@@ -193,7 +193,7 @@ func TestTerminalShiftDragSelectsInMouseProgram(t *testing.T) {
 		Ctrl:   false,
 		Clicks: 0,
 	}))
-	if a.core.Clipboard != "abc" || a.term.Grabbed() {
-		t.Fatalf("clipboard = %q grab = %v, want abc copied without the program", a.core.Clipboard, a.term.Grabbed())
+	if a.core.Helix.Register != "abc" || a.term.Grabbed() {
+		t.Fatalf("clipboard = %q grab = %v, want abc copied without the program", a.core.Helix.Register, a.term.Grabbed())
 	}
 }

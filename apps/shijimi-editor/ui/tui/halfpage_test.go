@@ -35,7 +35,7 @@ func TestHalfPageScrollsWhileHeld(t *testing.T) {
 	a.render()
 	a.Update(tea.KeyboardEnhancementsMsg{Flags: ansi.KittyReportEventTypes})
 	start, screenRow := b.Cur.Row, b.Cur.Row-b.ScrollRow
-	tick := func() { a.Update(core.HoldScrollTick{Seq: a.core.HoldSeq}); a.render() }
+	tick := func() { a.Update(core.HoldScrollTick{Seq: a.core.Helix.Hold.Seq}); a.render() }
 
 	a.Update(ctrlD)
 	repeat := ctrlD
@@ -121,7 +121,7 @@ func TestScrollKeepCursorWhileHeld(t *testing.T) {
 	b.ScrollRow = b.Cur.Row - a.layout().editH/2
 	a.Update(tea.KeyboardEnhancementsMsg{Flags: ansi.KittyReportEventTypes})
 	row, scroll := b.Cur.Row, b.ScrollRow
-	tick := func() { a.Update(core.HoldScrollTick{Seq: a.core.HoldSeq}); a.render() }
+	tick := func() { a.Update(core.HoldScrollTick{Seq: a.core.Helix.Hold.Seq}); a.render() }
 
 	a.Update(ctrlAltD)
 	a.render()
@@ -149,11 +149,11 @@ func TestScrollKeepCursorWhileHeld(t *testing.T) {
 	}
 	// Ctrl+D while Ctrl+Alt+D is held is a different scroll.
 	a.Update(ctrlAltU)
-	if !a.core.Hold.Keep {
+	if !a.core.Helix.Hold.Keep {
 		t.Fatal("expected keep-cursor scroll")
 	}
 	a.Update(ctrlD)
-	if a.core.Hold.Keep {
+	if a.core.Helix.Hold.Keep {
 		t.Fatal("Ctrl+D must replace the keep-cursor scroll")
 	}
 }
@@ -165,16 +165,16 @@ func TestScrollKeepCursorStopsAtEnds(t *testing.T) {
 	a.Update(tea.KeyboardEnhancementsMsg{Flags: ansi.KittyReportEventTypes})
 	a.Update(ctrlAltD)
 	for range 400 {
-		a.Update(core.HoldScrollTick{Seq: a.core.HoldSeq})
+		a.Update(core.HoldScrollTick{Seq: a.core.Helix.Hold.Seq})
 	}
-	if a.core.Hold.Buf != nil || b.ScrollRow != len(b.Lines)-a.layout().editH {
-		t.Fatalf("scroll %d, scrolling %v; want last line at the bottom and stopped", b.ScrollRow, a.core.Hold.Buf != nil)
+	if a.core.Helix.Hold.Buf != nil || b.ScrollRow != len(b.Lines)-a.layout().editH {
+		t.Fatalf("scroll %d, scrolling %v; want last line at the bottom and stopped", b.ScrollRow, a.core.Helix.Hold.Buf != nil)
 	}
 	a.Update(ctrlAltU)
 	for range 400 {
-		a.Update(core.HoldScrollTick{Seq: a.core.HoldSeq})
+		a.Update(core.HoldScrollTick{Seq: a.core.Helix.Hold.Seq})
 	}
-	if a.core.Hold.Buf != nil || b.ScrollRow != 0 {
+	if a.core.Helix.Hold.Buf != nil || b.ScrollRow != 0 {
 		t.Fatalf("scroll %d; want 0 and stopped", b.ScrollRow)
 	}
 }
@@ -185,10 +185,10 @@ func TestHalfPageStopsAtEndOfFile(t *testing.T) {
 	a.Update(tea.KeyboardEnhancementsMsg{Flags: ansi.KittyReportEventTypes})
 	a.Update(ctrlD)
 	for range 10 {
-		a.Update(core.HoldScrollTick{Seq: a.core.HoldSeq})
+		a.Update(core.HoldScrollTick{Seq: a.core.Helix.Hold.Seq})
 	}
-	if b.Cur.Row != len(b.Lines)-1 || a.core.Hold.Buf != nil {
-		t.Fatalf("row %d, scrolling %v; want last row and stopped", b.Cur.Row, a.core.Hold.Buf != nil)
+	if b.Cur.Row != len(b.Lines)-1 || a.core.Helix.Hold.Buf != nil {
+		t.Fatalf("row %d, scrolling %v; want last row and stopped", b.Cur.Row, a.core.Helix.Hold.Buf != nil)
 	}
 }
 

@@ -125,7 +125,7 @@ func (a *Core) statusMode() (mode string, st style.Style, pending string) {
 	if pending == " " {
 		pending = "space"
 	}
-	return a.Helix.Mode.label(), modeStyleName(a.Helix.Mode), pending
+	return a.Helix.Mode.Label(), modeStyleName(a.Helix.Mode), pending
 }
 
 // statusPane is the name of the area other than the editor that has the keys.

@@ -120,8 +120,8 @@ func TestPreviewCopiesTheSelection(t *testing.T) {
 		t.Fatalf("got %#v", effs)
 	}
 	const want = "func main() {  }"
-	if a.Clipboard != want || f.clip != want || f.selCopied != 1 {
-		t.Fatalf("clipboard %q, the UI's %q, told %d times", a.Clipboard, f.clip, f.selCopied)
+	if a.Helix.Register != want || f.clip != want || f.selCopied != 1 {
+		t.Fatalf("clipboard %q, the UI's %q, told %d times", a.Helix.Register, f.clip, f.selCopied)
 	}
 	if a.Status.Msg.Key != "preview.selcopied" || a.Status.Err {
 		t.Fatalf("status %+v", a.Status)

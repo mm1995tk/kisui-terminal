@@ -91,6 +91,7 @@ func withServer(t *testing.T, src string, answer lsptest.Answer) *Core {
 	}
 	a := newCoreAt(dir, "")
 	a.Lsp.start = lsptest.Start(map[string]any{
+		"completionProvider":      map[string]any{},
 		"definitionProvider":      true,
 		"codeActionProvider":      map[string]any{"resolveProvider": true},
 		"workspaceSymbolProvider": true,

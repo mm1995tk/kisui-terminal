@@ -40,6 +40,15 @@ type Key struct {
 
 func (Key) typed() {}
 
+// Typed returns the text k types, or "" for keys that type nothing
+// (named keys and Ctrl/Alt combinations).
+func Typed(k Key) string {
+	if k.Mod.Has(ModCtrl) || k.Mod.Has(ModAlt) {
+		return ""
+	}
+	return k.Text
+}
+
 // Paste is text pasted in one piece.
 type Paste struct {
 	Content string

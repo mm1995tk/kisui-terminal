@@ -17,8 +17,8 @@ func TestPortGetsClipboardAndURL(t *testing.T) {
 	defer func() { OpenExternal = old }()
 
 	a.CopyText("hello")
-	if f.clip != "hello" || a.Clipboard != "hello" {
-		t.Fatalf("clip %q, register %q", f.clip, a.Clipboard)
+	if f.clip != "hello" || a.Helix.Register != "hello" {
+		t.Fatalf("clip %q, register %q", f.clip, a.Helix.Register)
 	}
 	if effs := a.openURL("https://a.example"); len(effs) != 0 {
 		t.Fatalf("effects %#v", effs)
@@ -94,8 +94,8 @@ func TestOpenPRURLCopiesOnFail(t *testing.T) {
 			t.Fatalf("%s: urls %v", name, f.urls)
 		}
 		a.Update(OpenURLResult{URL: url, Err: err})
-		if a.Clipboard != url || a.Status.Err {
-			t.Fatalf("%s: clip %q err %v msg %q", name, a.Clipboard, a.Status.Err, a.Status.Msg)
+		if a.Helix.Register != url || a.Status.Err {
+			t.Fatalf("%s: clip %q err %v msg %q", name, a.Helix.Register, a.Status.Err, a.Status.Msg)
 		}
 	}
 	a := newCoreWithText(t, "x\n")
@@ -118,8 +118,8 @@ func TestOpenPRURLCopiesOnFail(t *testing.T) {
 	a.openPRURL()
 	a.openURL(url)
 	a.Update(OpenURLResult{URL: url, Err: errors.New("boom")})
-	if a.Clipboard != "" || !a.Status.Err {
-		t.Fatalf("plain open copied: clip %q err %v", a.Clipboard, a.Status.Err)
+	if a.Helix.Register != "" || !a.Status.Err {
+		t.Fatalf("plain open copied: clip %q err %v", a.Helix.Register, a.Status.Err)
 	}
 }
 

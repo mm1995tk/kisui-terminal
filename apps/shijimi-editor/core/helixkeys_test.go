@@ -6,24 +6,6 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/config"
 )
 
-func TestNormalizeHelixKey(t *testing.T) {
-	for in, want := range map[string]string{
-		"C-s": "ctrl+s", "A-x": "alt+x", "S-tab": "shift+tab", "ret": "enter",
-		"C-A-x": "ctrl+alt+x", "S-a": "A", "A-S-c": "alt+C", "pageup": "pgup",
-		"F5": "f5", "minus": "-", "h": "h", "G": "G", "space": "space", "C-space": "ctrl+space",
-	} {
-		got, ok := normalizeHelixKey(in)
-		if !ok || got != want {
-			t.Errorf("normalizeHelixKey(%q) = %q, %v; want %q", in, got, ok, want)
-		}
-	}
-	for _, in := range []string{"", "C-", "X-a", "foo", "F13"} {
-		if got, ok := normalizeHelixKey(in); ok {
-			t.Errorf("normalizeHelixKey(%q) = %q, want invalid", in, got)
-		}
-	}
-}
-
 func TestHelixKeysRemap(t *testing.T) {
 	a := newCoreWithText(t, "one two\nthree\n")
 	a.Cfg.Keys = config.Keys{
@@ -71,14 +53,6 @@ func TestHelixSelectKeysInheritNormal(t *testing.T) {
 	pressKeys(a, "v", "j")
 	if _, e, ok := b.Selection(); !ok || e.Row < 1 {
 		t.Fatalf("select j should extend by line, cur = %v", b.Cur)
-	}
-}
-
-func TestHelixCommandsAllBound(t *testing.T) {
-	for k, name := range helixDefaultKeys {
-		if _, ok := helixCommands[name]; !ok {
-			t.Errorf("default key %q -> unknown command %q", k, name)
-		}
 	}
 }
 
@@ -150,7 +124,7 @@ func TestSpaceLeavesHaveCommandNames(t *testing.T) {
 				t.Errorf("Space %s (%s) has neither a command name nor a : command", p, n.label)
 			}
 			if n.cmd != "" {
-				if _, ok := helixCommands[n.cmd]; !ok {
+				if !isSpaceCommand(n.cmd) {
 					t.Errorf("Space %s: command %q is not registered", p, n.cmd)
 				}
 			}
@@ -175,8 +149,10 @@ func TestBindSpaceLeafCommand(t *testing.T) {
 }
 
 func TestHoverIsACommand(t *testing.T) {
-	if helixDefaultKeys["K"] != "hover" {
-		t.Fatalf("K = %q", helixDefaultKeys["K"])
+	a := newCoreWithText(t, "one\n")
+	pressKeys(a, "K")
+	if a.Status.Msg.Key != "lspui.noserver" {
+		t.Fatalf("K: %+v", a.Status)
 	}
 }
 
@@ -207,8 +183,8 @@ func TestBoundSpaceLeafHonoursConditions(t *testing.T) {
 	if a.Focus != before {
 		t.Fatalf("focus_changes outside diff mode moved the focus to %v", a.Focus)
 	}
-	if bd := a.Helix.keymap.normal["alt+k"]; bd.name != "hover" {
-		t.Fatalf("A-k = %+v", bd)
+	a.Update(altKey("k"))
+	if a.Status.Msg.Key != "lspui.noserver" { // reaches hover, which has no server to ask
+		t.Fatalf("A-k: %+v", a.Status)
 	}
-	a.Update(altKey("k")) // reaches hover without error
 }

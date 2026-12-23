@@ -13,6 +13,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/widget"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/agent"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/gitdiff"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/helix"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/jumplist"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/lspui"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/markdown"
@@ -124,14 +125,12 @@ func TestOtherReadersReadOnlyRegularFiles(t *testing.T) {
 		Trust:    folderTrust{State: trust.State{Restricted: false, Ask: nil}, pr: waitingPR{open: nil, seq: 0}},
 		Card:     nil,
 		Composer: nil,
-		Helix: HelixState{
-			keymap:         helixKeymap{normal: nil, sel: nil, insert: nil},
-			Mode:           0,
-			Pending:        "",
-			count:          0,
-			lastSearch:     "",
-			searchBackward: false,
-			dot:            dotRepeat{last: nil, rec: nil, replaying: false},
+		Helix: helix.State{
+			Mode:       ModeNormal,
+			Pending:    "",
+			Register:   "",
+			LastSearch: "",
+			Hold:       helix.Hold{Buf: nil, Keep: false, Seq: 0},
 		},
 		Cmd: CmdLine{
 			Open:  false,
@@ -152,21 +151,12 @@ func TestOtherReadersReadOnlyRegularFiles(t *testing.T) {
 		noteFit:   noteFit{tab: nil, marks: 0, shown: false},
 		IDE:       IDELink{server: nil, sel: ide.SelectionTracker{}, asked: nil},
 		Proposals: proposal.State{},
-		Clipboard: "",
 		Status:    StatusMsg{Msg: msg.Msg{Key: "", Args: nil}, Err: false},
 		closing:   closeAsk{quit: false, tab: false, asked: false},
 		Follow:    false,
 		dragging:  false,
-		Hold: holdScroll{
-			Buf:  nil,
-			dir:  0,
-			ext:  false,
-			code: 0,
-			Keep: false,
-		},
-		HoldSeq:  0,
-		LineFlip: false,
-		single:   false,
+		LineFlip:  false,
+		single:    false,
 		Panes: PaneSplit{
 			Split:     false,
 			Pane:      0,

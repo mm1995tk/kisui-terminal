@@ -51,7 +51,7 @@ func TestChosenLineSetsWhatIsLookedFor(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			a := newCoreWithText(t, "needle\n")
-			a.Helix.lastSearch = "before"
+			a.Helix.LastSearch = "before"
 			for _, e := range a.OpenSearchArgs("needle", false) {
 				a.HandleEvent(e.(RunSearch).Run())
 			}
@@ -65,8 +65,8 @@ func TestChosenLineSetsWhatIsLookedFor(t *testing.T) {
 				Mod:         0,
 				Repeat:      false,
 			})
-			if a.Search.Open || a.Helix.lastSearch != c.want {
-				t.Fatalf("open=%v lastSearch=%q", a.Search.Open, a.Helix.lastSearch)
+			if a.Search.Open || a.Helix.LastSearch != c.want {
+				t.Fatalf("open=%v LastSearch=%q", a.Search.Open, a.Helix.LastSearch)
 			}
 		})
 	}

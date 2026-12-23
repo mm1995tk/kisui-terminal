@@ -170,18 +170,19 @@ func (a *Core) handleCmdlineKey(msg keys.Key) []Effect {
 			return a.gotoLineInput(v)
 		}
 		if kind == "s" {
-			a.selectMatches(v)
+			if t := a.CurText(); t != nil {
+				return a.edited(a.Helix.SelectMatches(t.Buf, v))
+			}
 			return nil
 		}
 		if v != "" {
-			a.Helix.lastSearch = v
-			a.Helix.searchBackward = kind == "?"
+			a.Helix.SearchFor(v, kind == "?")
 			if t := a.CurText(); t != nil {
 				t.Buf.Cur = a.Cmd.from
 				t.Buf.Anchor = nil
+				a.pushJump()
+				return a.edited(a.Helix.Next(t.Buf, false))
 			}
-			a.pushJump()
-			a.searchNext(false)
 		}
 		return nil
 	case "backspace":

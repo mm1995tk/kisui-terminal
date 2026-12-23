@@ -51,15 +51,15 @@ func TestTitleCopyIcon(t *testing.T) {
 	if !strings.HasPrefix(row, " "+draw.GlyphTitleCopy+" a.txt") || ansi.StringWidth(row) != l.rightW {
 		t.Fatalf("title %q", row)
 	}
-	a.core.Clipboard = ""
+	a.core.Helix.Register = ""
 	pressAt(a, l.rightX+l.rightW-2, l.top) // the right end: not the icon
 	pressAt(a, l.rightX+4, l.top)          // on the path: not the icon
-	if a.core.Clipboard != "" {
-		t.Fatalf("copied %q", a.core.Clipboard)
+	if a.core.Helix.Register != "" {
+		t.Fatalf("copied %q", a.core.Helix.Register)
 	}
 	fade := fadeOf(t, pressAt(a, l.rightX+1, l.top))
-	if a.core.Clipboard != "a.txt" {
-		t.Fatalf("clipboard %q", a.core.Clipboard)
+	if a.core.Helix.Register != "a.txt" {
+		t.Fatalf("clipboard %q", a.core.Helix.Register)
 	}
 	if got, want := ansi.Strip(a.renderStatus()), fmt.Sprintf(i18n.T("app.pathcopied"), "a.txt"); !strings.Contains(got, want) {
 		t.Fatalf("status %q lacks %q", got, want)
@@ -103,8 +103,8 @@ func TestTitleCopyWord(t *testing.T) {
 	}
 	at := strings.Index(row, "a.txt")
 	pressAt(a, l.rightX+2, l.top)
-	if a.core.Clipboard != "a.txt" {
-		t.Fatalf("clipboard %q", a.core.Clipboard)
+	if a.core.Helix.Register != "a.txt" {
+		t.Fatalf("clipboard %q", a.core.Helix.Register)
 	}
 	row = ansi.Strip(a.renderTitle(a.core.Cur(), l.rightW, true))
 	if !strings.HasPrefix(row, i18n.T("title.copied")) || strings.Index(row, "a.txt") != at {
@@ -124,8 +124,8 @@ func TestTitleCopyIconAbsentAndNarrow(t *testing.T) {
 		}
 		l := a.layout()
 		pressAt(a, l.rightX+1, l.top)
-		if a.core.Clipboard != "" {
-			t.Fatalf("copied %q", a.core.Clipboard)
+		if a.core.Helix.Register != "" {
+			t.Fatalf("copied %q", a.core.Helix.Register)
 		}
 
 		b := newTestApp(t, "one\n")
@@ -160,19 +160,19 @@ func TestDiffHeaderCopyIcon(t *testing.T) {
 		t.Fatal("a press outside the icon must switch the split")
 	}
 	split = a.core.Gd.Split
-	a.core.Clipboard = ""
+	a.core.Helix.Register = ""
 	pressAt(a, l.rightX+1, l.top) // on the icon
-	if a.core.Clipboard == "" || a.core.Gd.Split != split {
-		t.Fatalf("clipboard %q split %v", a.core.Clipboard, a.core.Gd.Split)
+	if a.core.Helix.Register == "" || a.core.Gd.Split != split {
+		t.Fatalf("clipboard %q split %v", a.core.Helix.Register, a.core.Gd.Split)
 	}
 	head = ansi.Strip(diffHeader(a, l))
 	if !strings.HasPrefix(head, " "+draw.GlyphTitleCopied+" ") {
 		t.Fatalf("header after the copy %q", head)
 	}
-	a.core.Clipboard = ""
+	a.core.Helix.Register = ""
 	hint := strings.TrimSpace(draw.DiffHint(a.core.DiffFor(a.core.CurText())))
 	pressAt(a, l.rightX+ansi.StringWidth(head[:strings.Index(head, hint)])+1, l.top) // on the hint
-	if a.core.Gd.Split == split || a.core.Clipboard != "" {
+	if a.core.Gd.Split == split || a.core.Helix.Register != "" {
 		t.Fatal("a press on the hint must switch the split only")
 	}
 }

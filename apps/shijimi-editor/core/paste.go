@@ -6,6 +6,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/widget"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/helix"
 )
 
 // HandlePaste sends a bracketed paste to whatever has the keyboard, the same
@@ -51,21 +52,7 @@ func (a *Core) HandlePaste(in keys.Paste) []Effect {
 		a.Status.InfoText(msg.T("app.fullpreview"))
 		return nil
 	}
-	s := strings.ReplaceAll(in.Content, "\r\n", "\n")
-	s = strings.ReplaceAll(s, "\r", "\n")
-	a.LspUI.Comp = nil
-	a.Follow = true
-	t.Buf.ForEachCursor(func() { t.Buf.InsertBlock(s) })
-	return nil
-}
-
-// Typed returns the text a key press types, or "" for keys that type nothing
-// (named keys and Ctrl/Alt combinations).
-func Typed(msg keys.Key) string {
-	if msg.Mod.Has(keys.ModCtrl) || msg.Mod.Has(keys.ModAlt) {
-		return ""
-	}
-	return msg.Text
+	return a.edited(helix.Paste(t.Buf, in.Content))
 }
 
 // lineInputUpdate passes a key or a paste to a one-line field. Ctrl+V pastes

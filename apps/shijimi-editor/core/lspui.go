@@ -10,7 +10,6 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/config"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/lspdata"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/regular"
@@ -514,23 +513,7 @@ func (a *Core) insertCompletion(in lspui.Insert) {
 		a.snip.Start(b, start, in.Text)
 		return
 	}
-	if r := a.Helix.dot.rec; r != nil && !a.Helix.dot.replaying && start.Row == b.Cur.Row {
-		r.steps = append(r.steps, insertStep{
-			completion: true,
-			text:       in.Text,
-			back:       b.Cur.Col - start.Col,
-			key: keys.Key{
-				Code:        0,
-				ShiftedCode: 0,
-				BaseCode:    0,
-				Text:        "",
-				Mod:         0,
-				Repeat:      false,
-			},
-		})
-	}
-	b.SelectRange(start, b.Cur)
-	b.InsertBlock(in.Text)
+	a.Helix.InsertCompletion(b, start, in.Text)
 }
 
 func (a *Core) lspStatus() string {

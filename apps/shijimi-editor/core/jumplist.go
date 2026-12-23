@@ -28,6 +28,14 @@ func (a *Core) pushJump() {
 	}
 }
 
+// pushJumpFrom is pushJump when the cursor of the current file has already gone
+// away from from.
+func (a *Core) pushJumpFrom(from buffer.Pos) {
+	if l := a.curLoc(); l != nil {
+		a.jumps.Push(jumplist.Loc{Path: l.Path, Row: from.Row, Col: from.Col})
+	}
+}
+
 // jumpMove goes back (dir -1) or forward (dir +1) in the jump list, reopening
 // closed files and skipping entries whose file is gone.
 func (a *Core) jumpMove(dir int) []Effect { return a.jumped(a.jumps.Move(dir, a.curLoc())) }

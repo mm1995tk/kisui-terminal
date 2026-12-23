@@ -55,3 +55,6 @@ const (
 	KeyEscape    = keys.KeyEscape
 	KeySpace     = keys.KeySpace
 )
+
+// Typed returns the text a key press types, or "" for keys that type nothing.
+func Typed(k Key) string { return keys.Typed(k) }

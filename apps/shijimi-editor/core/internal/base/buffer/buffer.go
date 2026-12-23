@@ -804,35 +804,6 @@ func (b *Buffer) Delete() {
 	b.deleteRange(b.Cur, end)
 }
 
-// DeleteSelection removes the selected text, if any.
-func (b *Buffer) DeleteSelection() {
-	if b.refuse() {
-		return
-	}
-	if _, _, ok := b.Selection(); ok {
-		b.begin(editOther)
-		b.deleteSelection()
-	}
-}
-
-// CutLine removes the current line and returns it (with trailing newline).
-func (b *Buffer) CutLine() string {
-	if b.refuse() {
-		return ""
-	}
-	b.begin(editOther)
-	r := b.Cur.Row
-	text := string(b.Lines[r]) + "\n"
-	if len(b.Lines) == 1 {
-		b.Lines = [][]rune{{}}
-	} else {
-		b.Lines = append(b.Lines[:r:r], b.Lines[r+1:]...)
-	}
-	b.Anchor = nil
-	b.clamp()
-	return text
-}
-
 // MoveLine swaps the current line with the one above (dir=-1) or below (dir=1).
 func (b *Buffer) MoveLine(dir int) {
 	if b.refuse() {

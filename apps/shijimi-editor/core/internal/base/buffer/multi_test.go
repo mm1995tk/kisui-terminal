@@ -69,7 +69,10 @@ func TestSelectMatches(t *testing.T) {
 	if len(b.Extra()) != 1 {
 		t.Fatalf("cursors = %d", len(b.Extra())+1)
 	}
-	b.ForEachCursor(func() { b.DeleteSelection() })
+	b.ForEachCursor(func() {
+		s, e, _ := b.Selection()
+		b.DeleteRange(s, e)
+	})
 	if got := b.Text(); got != "foo \nbar \nbaz" {
 		t.Fatalf("got %q", got)
 	}

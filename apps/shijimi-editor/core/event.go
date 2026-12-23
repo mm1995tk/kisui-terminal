@@ -230,7 +230,7 @@ func (a *Core) HandleEvent(ev Event) []Effect {
 	case WatchTick:
 		return a.handleWatch()
 	case HoldScrollTick:
-		return a.holdScrollTick(ev.Seq)
+		return a.edited(a.Helix.Hold.Tick(ev.Seq))
 	case HoverDwell:
 		return a.HoverDwell(ev)
 	case SearchTick:

@@ -53,7 +53,7 @@ func (a *Core) tourStep(d int) []Effect { return a.agentDid(a.Agent.StepTour(d))
 // begun and the find bar closed.
 func (a *Core) tourHasKeys() bool {
 	return a.Agent.Tour != nil && a.Focus == FocusEditor && a.CurText() != nil &&
-		a.Helix.Mode == ModeNormal && a.Helix.Pending == "" && a.Helix.count == 0 && !a.Find.Open
+		a.Helix.Mode == ModeNormal && !a.Helix.Begun() && !a.Find.Open
 }
 
 // TourStatus is what the status line shows of the tour ("TOUR 2/5"), or

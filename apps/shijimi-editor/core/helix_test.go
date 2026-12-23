@@ -1,8 +1,10 @@
 package core
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"unicode/utf8"
 
@@ -287,5 +289,109 @@ func TestHelixMatchTextObjectMultiCursor(t *testing.T) {
 	b.ForEachCursor(func() { got = append(got, b.SelectedText()) })
 	if len(got) != 2 || got[0] != "ab" && got[0] != "ef" || got[1] != "ab" && got[1] != "ef" || got[0] == got[1] {
 		t.Fatalf("selections = %q", got)
+	}
+}
+
+// unsupported reports whether the status line says that no server has the
+// capability, which was asked for.
+func unsupported(a *Core, capability string) bool {
+	m := a.Status.Msg
+	return m.Key == "lspui.unsupported" && len(m.Args) == 1 && m.Args[0] == capability
+}
+
+// What the modal editing asks for reaches the rest of the editor.
+func TestKeysReachTheEditor(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		keys []keys.Key
+		did  func(a *Core, f *testFront) bool
+	}{
+		{name: "K", keys: []keys.Key{textKey("K")}, did: func(a *Core, _ *testFront) bool { return unsupported(a, "hoverProvider") }},
+		{name: "gd", keys: []keys.Key{textKey("gd")}, did: func(a *Core, _ *testFront) bool { return unsupported(a, "definitionProvider") }},
+		{name: "gr", keys: []keys.Key{textKey("gr")}, did: func(a *Core, _ *testFront) bool { return unsupported(a, "referencesProvider") }},
+		{name: "ga", keys: []keys.Key{textKey("ga")}, did: func(a *Core, _ *testFront) bool { return a.Status.Msg.Key == "app.nolast" }},
+		{name: "]d", keys: []keys.Key{textKey("]d")}, did: func(a *Core, _ *testFront) bool { return a.Status.Msg.Key == "lspui.nodiagfile" }},
+		{name: "[d", keys: []keys.Key{textKey("[d")}, did: func(a *Core, _ *testFront) bool { return a.Status.Msg.Key == "lspui.nodiagfile" }},
+		{name: "]m", keys: []keys.Key{textKey("]m")}, did: func(a *Core, _ *testFront) bool { return a.Status.Msg.Key == "mark.none" }},
+		{name: "[m", keys: []keys.Key{textKey("[m")}, did: func(a *Core, _ *testFront) bool { return a.Status.Msg.Key == "mark.none" }},
+		{name: "zl", keys: []keys.Key{textKey("zl")}, did: func(a *Core, _ *testFront) bool { return a.CurText().Buf.ScrollCol > 0 && !a.Follow }},
+		{name: "zlzh", keys: []keys.Key{textKey("zlzh")}, did: func(a *Core, _ *testFront) bool { return a.CurText().Buf.ScrollCol == 0 && !a.Follow }},
+		{name: "/", keys: []keys.Key{textKey("/")}, did: func(a *Core, _ *testFront) bool { return a.Cmd.Open && a.Cmd.kind == "/" }},
+		{name: "%s", keys: []keys.Key{textKey("%s")}, did: func(a *Core, _ *testFront) bool { return a.Cmd.Open && a.Cmd.kind == "s" }},
+		{name: "Space ?", keys: []keys.Key{textKey(" ?")}, did: func(a *Core, _ *testFront) bool { return a.Pal.Open }},
+		{name: "ctrl+c", keys: []keys.Key{ctrlKey('c')}, did: func(a *Core, _ *testFront) bool {
+			return strings.HasPrefix(a.CurText().Buf.Text(), "// ") && a.Follow
+		}},
+		{name: "i ctrl+f", keys: []keys.Key{textKey("i"), ctrlKey('f')}, did: func(a *Core, _ *testFront) bool { return a.Find.Open }},
+		{name: "i ctrl+x", keys: []keys.Key{textKey("i"), ctrlKey('x')}, did: func(a *Core, _ *testFront) bool { return unsupported(a, "completionProvider") }},
+		{name: "i ctrl+c ctrl+v", keys: []keys.Key{textKey("i"), ctrlKey('c'), ctrlKey('v')}, did: func(a *Core, f *testFront) bool {
+			return f.clip == wideLine && strings.HasPrefix(a.CurText().Buf.Text(), wideLine+wideLine)
+		}},
+	} {
+		dir := t.TempDir()
+		p := filepath.Join(dir, "a.zig") // a language with line comments, whose server is not installed
+		os.WriteFile(p, []byte(wideLine+"x\n"), 0o644)
+		t.Setenv("PATH", "")
+		a, f := newTestCore(t, dir, p, 100, 30)
+		f.push()
+		for _, k := range c.keys {
+			a.Update(k)
+		}
+		if !c.did(a, f) {
+			t.Errorf("%s: status %+v, text %q, scroll %d, follow %v", c.name, a.Status, a.CurText().Buf.Text(), a.CurText().Buf.ScrollCol, a.Follow)
+		}
+	}
+}
+
+// wideLine is a line longer than the screen of the tests.
+var wideLine = strings.Repeat("wide ", 60) + "\n"
+
+func ctrlKey(r rune) keys.Key {
+	return keys.Key{Code: r, Mod: keys.ModCtrl, ShiftedCode: 0, BaseCode: 0, Text: "", Repeat: false}
+}
+
+// A step that "." repeats may open another file: the insert ends there, as it
+// did when it was typed.
+func TestDotStopsInAnotherFile(t *testing.T) {
+	a := newCoreWithText(t, "one\n")
+	first := a.CurText()
+	other := filepath.Join(a.Root, "b.txt")
+	os.WriteFile(other, []byte("two\n"), 0o644)
+	a.OpenFile(other)
+	a.pushJump() // of b.txt
+	a.showInPane(0)
+	pressKeys(a, "i", "x")
+	a.Update(keys.Key{Code: keys.KeyLeft, Mod: keys.ModAlt, ShiftedCode: 0, BaseCode: 0, Text: "", Repeat: false})
+	if a.CurText().Buf.Path != other || a.Helix.Mode != ModeInsert {
+		t.Fatalf("alt+left: %s, mode %v", a.CurText().Buf.Path, a.Helix.Mode)
+	}
+	pressKeys(a, "y", "esc")
+	if first.Buf.Text() != "xone\n" || a.CurText().Buf.Text() != "ytwo\n" {
+		t.Fatalf("typed: %q, %q", first.Buf.Text(), a.CurText().Buf.Text())
+	}
+}
+
+// Typing opens the completion with one cursor, and not with several.
+func TestTypingAtSeveralCursorsAsksNothing(t *testing.T) {
+	a := withServer(t, "a\nb\n", func(string, json.RawMessage) any { return nil })
+	pressKeys(a, "i")
+	asked := func(s string) int {
+		n := 0
+		for _, e := range a.HandleKey(textKey(s)) {
+			if _, ok := e.(RunLSP); ok {
+				n++
+			}
+		}
+		return n
+	}
+	if n := asked("w") + asked("o"); n == 0 {
+		t.Error("one cursor: the completion was not asked for")
+	}
+	pressKeys(a, "esc", "C", "i")
+	if n := asked("w") + asked("o"); n != 0 {
+		t.Errorf("two cursors: asked %d times", n)
+	}
+	if got := a.CurText().Buf.Text(); strings.Count(got, "wo") != 3 {
+		t.Errorf("text %q", got)
 	}
 }

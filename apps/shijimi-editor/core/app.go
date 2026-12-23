@@ -23,6 +23,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/agent"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/explorer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/gitdiff"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/helix"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/jumplist"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/lspui"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/markdown"
@@ -81,8 +82,7 @@ type Core struct {
 	Card           *PrCard     // a review thread shown like a hover
 	Composer       *composer   // the editor for a review comment
 
-	// Helix modal state
-	Helix HelixState // the modal editing: the mode, the keys pending and what "." repeats (helix.go, helixkeys.go)
+	Helix helix.State // the modal editing: the mode, the keys pending, the register and what "." repeats (helix.go)
 
 	Cmd  CmdLine // the bottom command line ("/" search, "#" go to line, "s" select; commands.go)
 	Find FindBar // the find bar (Ctrl+F in insert mode)
@@ -96,14 +96,11 @@ type Core struct {
 	IDE       IDELink        // the Claude Code IDE integration (idecall.go)
 	Proposals proposal.State // the changes Claude Code asks to make (ideproposal.go)
 
-	Clipboard string
-	Status    StatusMsg // the message of the status line
-	closing   closeAsk  // the questions before quitting or closing a tab with unsaved changes
-	Follow    bool      // scroll to the cursor on next render
-	dragging  bool
-	Hold      holdScroll
-	HoldSeq   int  // tells the current hold-scroll tick chain from stale ones
-	LineFlip  bool // line numbers shown the other way (\ held, or toggled with \)
+	Status   StatusMsg // the message of the status line
+	closing  closeAsk  // the questions before quitting or closing a tab with unsaved changes
+	Follow   bool      // scroll to the cursor on next render
+	dragging bool
+	LineFlip bool // line numbers shown the other way (\ held, or toggled with \)
 
 	single   bool      // 単体編集モード: 1 つのファイルだけを開き、閉じたら終了する
 	Panes    PaneSplit // the editor panes side by side (window.go)
@@ -288,14 +285,12 @@ func build(sh *Shared, p Port, root string, single bool) (*Core, error) {
 		Confirm:        nil,
 		Card:           nil,
 		Composer:       nil,
-		Helix: HelixState{
-			keymap:         helixKeymap{normal: nil, sel: nil, insert: nil},
-			Mode:           0,
-			Pending:        "",
-			count:          0,
-			lastSearch:     "",
-			searchBackward: false,
-			dot:            dotRepeat{last: nil, rec: nil, replaying: false},
+		Helix: helix.State{
+			Mode:       ModeNormal,
+			Pending:    "",
+			Register:   "",
+			LastSearch: "",
+			Hold:       helix.Hold{Buf: nil, Keep: false, Seq: 0},
 		},
 		LspUI: lspui.NewState(),
 		snip:  snippet.State{},
@@ -309,20 +304,11 @@ func build(sh *Shared, p Port, root string, single bool) (*Core, error) {
 		noteFit:   noteFit{tab: nil, marks: 0, shown: false},
 		IDE:       IDELink{server: nil, sel: ide.SelectionTracker{}, asked: nil},
 		Proposals: proposal.State{},
-		Clipboard: "",
 		Status:    StatusMsg{Msg: msg.Msg{Key: "", Args: nil}, Err: false},
 		closing:   closeAsk{quit: false, tab: false, asked: false},
 		Follow:    false,
 		dragging:  false,
-		Hold: holdScroll{
-			Buf:  nil,
-			dir:  0,
-			ext:  false,
-			code: 0,
-			Keep: false,
-		},
-		HoldSeq:  0,
-		LineFlip: false,
+		LineFlip:  false,
 		Panes: PaneSplit{
 			Split:     false,
 			Pane:      0,
@@ -884,10 +870,10 @@ func (a *Core) toggleComment() {
 	}
 }
 
-// CopyText puts s in the clipboard register and on the user's clipboard (the
+// CopyText puts s in the register of the modal editing and on the user's clipboard (the
 // Port's WriteClipboard).
 func (a *Core) CopyText(s string) {
-	a.Clipboard = s
+	a.Helix.Register = s
 	a.port.WriteClipboard(s)
 }
 
@@ -921,7 +907,7 @@ func (a *Core) pasteText() string {
 	if s, ok := clipboard.Read(); ok {
 		return s
 	}
-	return a.Clipboard
+	return a.Helix.Register
 }
 
 // ---- update ----
@@ -991,7 +977,7 @@ func (a *Core) handle(msg any) []Effect {
 	case ReleasesReported:
 		a.releases = msg.On
 	case KeyReleased:
-		a.holdScrollRelease(msg.Key)
+		a.Helix.Hold.Released(msg.Key)
 		a.lineFlipRelease(msg.Key)
 	case keys.Event:
 		return a.handleInput(msg)
@@ -1008,9 +994,7 @@ func (a *Core) handleInput(in keys.Event) []Effect {
 	switch msg := in.(type) {
 	case keys.Key:
 		a.Previews.DropSel()
-		if a.Hold.Buf != nil && !a.Hold.continues(msg) {
-			a.stopHoldScroll() // another key ends the scroll
-		}
+		a.Helix.Hold.Pressed(msg) // another key ends the scroll
 		a.lineFlipOtherKey(msg)
 		a.LspUI.Hover.StaleMouse() // a pending mouse hover is stale once the user types
 		// Fast typing can deliver several runes in one message; Helix-style
@@ -1431,175 +1415,9 @@ func (a *Core) findInputUpdate(msg keys.Event) []Effect {
 	return nil
 }
 
-// handleEditorKey is the modeless editing used by Helix insert mode.
-func (a *Core) handleEditorKey(msg keys.Key) []Effect {
-	t := a.CurText()
-	if t != nil && t.Buf.HasExtra() && multiEditable(msg) {
-		a.LspUI.Comp = nil
-		t.Buf.ForEachCursor(func() { a.editorKey(t, msg) })
-		a.Follow = true
-		return nil
-	}
-	return a.editorKey(t, msg)
-}
-
-// multiEditable reports whether msg is a movement or editing key that
-// applies to every cursor.
-func multiEditable(msg keys.Key) bool {
-	if Typed(msg) != "" {
-		return true
-	}
-	switch msg.String() {
-	case "left", "right", "up", "down", "shift+left", "shift+right", "shift+up", "shift+down",
-		"home", "end", "shift+home", "shift+end", "ctrl+left", "ctrl+right", "alt+b", "alt+f",
-		"ctrl+shift+left", "ctrl+shift+right", "enter", "tab", "backspace", "ctrl+h", "delete", "space":
-		return true
-	}
-	return false
-}
-
-func (a *Core) editorKey(t *Tab, in keys.Key) []Effect {
-	if t == nil {
-		return nil
-	}
-	b := t.Buf
-	a.Follow = true
-	page := a.PageSize()
-
-	switch in.String() {
-	case "esc":
-		b.ClearSelection()
-		b.ClearExtra()
-		a.LspUI.Comp = nil
-	case "alt+left":
-		return a.jumpMove(-1)
-	case "alt+right":
-		return a.jumpMove(1)
-	case "alt+pgup":
-		a.scrollHalfScreen(t, -1)
-	case "alt+pgdown":
-		a.scrollHalfScreen(t, 1)
-	case "left":
-		b.MoveCursor(buffer.Left, false)
-	case "right":
-		b.MoveCursor(buffer.Right, false)
-	case "up":
-		b.MoveCursor(buffer.Up, false)
-	case "down":
-		b.MoveCursor(buffer.Down, false)
-	case "shift+left":
-		b.MoveCursor(buffer.Left, true)
-	case "shift+right":
-		b.MoveCursor(buffer.Right, true)
-	case "shift+up":
-		b.MoveCursor(buffer.Up, true)
-	case "shift+down":
-		b.MoveCursor(buffer.Down, true)
-	case "home":
-		b.MoveCursor(buffer.Home, false)
-	case "end":
-		b.MoveCursor(buffer.End, false)
-	case "shift+home":
-		b.MoveCursor(buffer.Home, true)
-	case "shift+end":
-		b.MoveCursor(buffer.End, true)
-	case "ctrl+left", "alt+b":
-		b.MoveCursor(buffer.WordLeft, false)
-	case "ctrl+right", "alt+f":
-		b.MoveCursor(buffer.WordRight, false)
-	case "ctrl+shift+left":
-		b.MoveCursor(buffer.WordLeft, true)
-	case "ctrl+shift+right":
-		b.MoveCursor(buffer.WordRight, true)
-	case "ctrl+home":
-		b.MoveCursor(buffer.DocStart, false)
-	case "ctrl+end":
-		b.MoveCursor(buffer.DocEnd, false)
-	case "ctrl+shift+home":
-		b.MoveCursor(buffer.DocStart, true)
-	case "ctrl+shift+end":
-		b.MoveCursor(buffer.DocEnd, true)
-	case "pgup":
-		b.MoveLines(-page, false)
-	case "pgdown":
-		b.MoveLines(page, false)
-	case "shift+pgup":
-		b.MoveLines(-page, true)
-	case "shift+pgdown":
-		b.MoveLines(page, true)
-	case "alt+up":
-		b.MoveLine(-1)
-	case "alt+down":
-		b.MoveLine(1)
-	case "enter":
-		b.Newline()
-	case "tab":
-		b.Indent()
-	case "shift+tab":
-		b.Outdent()
-	case "backspace", "ctrl+h":
-		b.Backspace()
-		a.LspUI.CompletionErased()
-	case "delete":
-		b.Delete()
-	case "ctrl+z":
-		b.Undo()
-	case "ctrl+y", "ctrl+shift+z":
-		b.Redo()
-	case "ctrl+a":
-		b.SelectAll()
-	case "ctrl+c":
-		if s := b.SelectedText(); s != "" {
-			a.CopyText(s)
-		} else {
-			a.CopyText(string(b.Lines[b.Cur.Row]) + "\n")
-		}
-		a.Status.InfoText(msg.T("app.copied"))
-	case "ctrl+x":
-		if s := b.SelectedText(); s != "" {
-			a.CopyText(s)
-			b.DeleteSelection()
-		} else {
-			a.CopyText(b.CutLine())
-		}
-	case "ctrl+v":
-		if s := a.pasteText(); s != "" {
-			b.InsertBlock(s)
-		}
-	case "ctrl+f":
-		return a.OpenFind()
-	case "ctrl+_", "ctrl+/":
-		a.toggleComment()
-	case "ctrl+space":
-		return a.completion()
-	case "f12":
-		return a.gotoDefinition()
-	case "shift+f12":
-		return a.references()
-	case "f2":
-		return a.rename()
-	case "space":
-		b.Insert(" ")
-		a.LspUI.Comp = nil
-	default:
-		if s := Typed(in); s != "" {
-			if rs := []rune(s); len(rs) == 1 {
-				b.TypeRune(rs[0])
-			} else {
-				b.Insert(s)
-			}
-			return a.afterTyping(t, []rune(s))
-		}
-	}
-	return nil
-}
-
 // afterTyping opens or refreshes the completion and signature popups.
-func (a *Core) afterTyping(t *Tab, typed []rune) []Effect {
-	if len(typed) != 1 {
-		return nil
-	}
-	return Batch(a.signatureTyped(t, typed[0]), a.completionTyped(t, typed[0]))
+func (a *Core) afterTyping(t *Tab, typed rune) []Effect {
+	return Batch(a.signatureTyped(t, typed), a.completionTyped(t, typed))
 }
 
 func (a *Core) completionTyped(t *Tab, r rune) []Effect {
@@ -1652,7 +1470,7 @@ func (a *Core) EditorOpts(t *Tab, focused bool) EditorOpts {
 		if r.HasAnchor {
 			anchor = &r.Anchor
 		}
-		c := a.Helix.cursorCell(t.Buf, anchor, r.Cur)
+		c := a.Helix.CursorCell(t.Buf, anchor, r.Cur)
 		sel := [2]buffer.Pos{c, c}
 		if r.HasAnchor && r.Anchor != r.Cur {
 			sel = [2]buffer.Pos{r.Start(), r.End()}
@@ -1663,7 +1481,7 @@ func (a *Core) EditorOpts(t *Tab, focused bool) EditorOpts {
 		Focused:     focused && !a.Find.Open && !a.Cmd.Open,
 		CursorColor: cursorColor,
 		// Helix draws the cursor on the last selected character
-		cursorAt:     a.Helix.cursorCell(t.Buf, t.Buf.Anchor, t.Buf.Cur),
+		cursorAt:     a.Helix.CursorCell(t.Buf, t.Buf.Anchor, t.Buf.Cur),
 		Relative:     a.relativeLineNumbers(),
 		IndentGuides: a.Cfg.Editor.IndentGuides,
 		title:        a.TitleOf(t),

@@ -17,8 +17,8 @@ func selectInHover(t *testing.T, a *App) {
 	hoverMouse(a, mouse.Press, bx+2, by+2)
 	hoverMouse(a, mouse.Motion, bx+2+4, by+2)
 	hoverMouse(a, mouse.Release, bx+2+4, by+2)
-	if a.core.Clipboard != "alpha" {
-		t.Fatalf("clipboard = %q", a.core.Clipboard)
+	if a.core.Helix.Register != "alpha" {
+		t.Fatalf("clipboard = %q", a.core.Helix.Register)
 	}
 }
 
@@ -77,7 +77,7 @@ func TestSelectionCopyAsksTheGUI(t *testing.T) {
 		t.Fatalf("ops %v, own notice %v", ops, a.toast.on)
 	}
 	fail = true
-	a.core.Clipboard = ""
+	a.core.Helix.Register = ""
 	a.core.LspUI.Hover.Text = ""
 	selectInHover(t, a)
 	runLater(a)
