@@ -4,17 +4,45 @@ import (
 	"fmt"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/config"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/lspdata"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/popup"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
 )
 
-// The title row, the status line and the command line (and the find bar) are
-// built as Title, Status and InputLine by the functions
-// named ...Of / ...State below, which change nothing, and drawn as cells by
-// drawTitle / drawStatus / drawCmdline, which read only what they are given
-// (and the colors of the theme).
+// StatusMsg is the message of the status line, and whether it is an error.
+type StatusMsg struct {
+	Msg msg.Msg
+	Err bool
+}
+
+// Info shows a message on the status line.
+func (sm *StatusMsg) Info(key string, args ...any) {
+	sm.Msg, sm.Err = msg.T(key, args...), false
+}
+
+// InfoText shows a message that is already built (a Msg, or msg.S for text that
+// is not translated) in the status line.
+func (sm *StatusMsg) InfoText(s msg.Msg) {
+	sm.Msg, sm.Err = s, false
+}
+
+// Fail shows err on the status line as an error.
+func (sm *StatusMsg) Fail(err error) {
+	sm.Msg, sm.Err = msg.Of(err), true
+}
+
+// Clear clears the message on the status line.
+func (sm *StatusMsg) Clear() { sm.Msg = msg.Msg{Key: "", Args: nil} }
+
+// warnConfig tells on the status line which keys of the configuration files
+// were ignored because this version does not read them (they may be for a
+// newer version), ws (config.Config.Warnings). The editor runs as usual.
+func (sm *StatusMsg) warnConfig(ws []config.Problem) {
+	if len(ws) > 0 {
+		sm.Msg, sm.Err = msg.T("config.warn.ignored", config.Summary(ws)), true
+	}
+}
 
 // Status は状態行。文言はキーと値の msg.Msg で持ち、訳すのは UI。左（モード・領域・ブランチ・診断・メッセージ）と
 // 右（位置・字下げ・言語・版）に分かれる。右は Position が空なら（テキスト以外のとき）出さない。
@@ -39,53 +67,6 @@ type Status struct {
 	Language msg.Msg    // 言語と言語サーバーの状態
 	Unsent   msg.Msg    // 未送信のレビューコメントの数
 	Version  string     // shj の版
-}
-
-// InputLine は ":" と "/" の入力行。検索バー（Ctrl+F）も同じ形で、ラベルと案内が付く。
-type InputLine struct {
-	Prefix msg.Msg // ":" か "/" か "?"（検索バーはラベル）
-	Text   string
-	Cursor int     // rune の位置
-	Hint   msg.Msg // 検索バーの右の案内
-}
-
-// TitleOf is the title row of the pane showing t: the path of the file being
-// edited relative to the root (just the name in single-file mode), and ● when
-// it is unsaved. It is nil when no file is open.
-func (a *Core) TitleOf(t *Tab) *Title {
-	if t == nil {
-		return nil
-	}
-	name := t.Title()
-	if !a.single && t.Path() != "" {
-		name = a.Rel(t.Path())
-	}
-	title := Title{
-		Text:     name,
-		Dirty:    t.dirty(),
-		Copy:     t.Path() != "",
-		Copied:   a.copied.justCopied(t.Path()),
-		ReadOnly: false,
-		Peer:     "",
-		Added:    0,
-		Deleted:  0,
-		Note:     msg.Msg{Key: "", Args: nil},
-		NoteWarn: false,
-	}
-	return &title
-}
-
-// modeStyleName is the name of the color of the mode m in the status line.
-func modeStyleName(m EditMode) style.Style {
-	switch m {
-	case ModeInsert:
-		return style.StyleModeInsert
-	case ModeSelect:
-		return style.StyleModeSelect
-	case ModeNormal:
-		// handled after the switch
-	}
-	return style.StyleModeNormal
 }
 
 // StatusOf is the status line as it is now.
@@ -113,6 +94,19 @@ func (a *Core) StatusOf() Status {
 		Unsent:     a.statusUnsent(),
 		Version:    a.build().Version,
 	}
+}
+
+// modeStyleName is the name of the color of the mode m in the status line.
+func modeStyleName(m EditMode) style.Style {
+	switch m {
+	case ModeInsert:
+		return style.StyleModeInsert
+	case ModeSelect:
+		return style.StyleModeSelect
+	case ModeNormal:
+		// handled after the switch
+	}
+	return style.StyleModeNormal
 }
 
 // statusMode is the mode the status line shows, its color and the keys of a
@@ -215,74 +209,4 @@ func (a *Core) statusMsg() (msg.Msg, bool) {
 		return a.MarkHint(), false // the keys of the marks; diff mode has them in its row of keys (DiffHelp)
 	}
 	return msg.Msg{Key: "", Args: nil}, false
-}
-
-// ConfirmOverlay is the confirmation now asked, as a popup.Overlay, or nil.
-// The question is its Title (a message). A y/n question (confirm) has the two answers as Items; "press again to
-// discard" (confirmQuit, confirmClose) has none, as the same key answers it.
-// It has no place in a pane. It changes nothing. Drawing it is drawStatus's work.
-func (a *Core) ConfirmOverlay() *popup.Overlay {
-	var title msg.Msg
-	var items []popup.Item
-	switch {
-	case a.Confirm != nil:
-		title = a.Confirm.Prompt
-		items = []popup.Item{{
-			Label:   msg.S("y"),
-			Detail:  msg.Msg{Key: "", Args: nil},
-			Kind:    msg.Msg{Key: "", Args: nil},
-			Matched: nil,
-			Group:   false,
-		}, {
-			Label:   msg.S("n"),
-			Detail:  msg.Msg{Key: "", Args: nil},
-			Kind:    msg.Msg{Key: "", Args: nil},
-			Matched: nil,
-			Group:   false,
-		}}
-	case (a.closing.quit || a.closing.tab) && !a.Status.Msg.IsZero():
-		title = a.Status.Msg
-	default:
-		return nil
-	}
-	ov := popup.Overlay{
-		Kind:   popup.OverlayConfirm,
-		Pane:   "",
-		At:     nil,
-		Title:  title,
-		Lines:  nil,
-		Items:  items,
-		Active: 0,
-		Field:  nil,
-		View:   nil,
-		Hint:   msg.Msg{Key: "", Args: nil},
-	}
-	return &ov
-}
-
-// State is the line of a find ("/", "?"), a select ("s") or Go to
-// line when it is open.
-func (cl *CmdLine) State() *InputLine {
-	if !cl.Open {
-		return nil
-	}
-	cmdline := InputLine{
-		Prefix: cl.prefix(),
-		Text:   cl.input.Value(),
-		Cursor: cl.input.Position(),
-		Hint:   msg.Msg{Key: "", Args: nil},
-	}
-	return &cmdline
-}
-
-// State is the find bar when it is open.
-func (fb *FindBar) State() *InputLine {
-	if !fb.Open {
-		return nil
-	}
-	cmdline := InputLine{
-		Prefix: FindLabel(), Text: fb.Input.Value(), Cursor: fb.Input.Position(),
-		Hint: msg.T("app.findhint"),
-	}
-	return &cmdline
 }

@@ -177,3 +177,20 @@ func ResizeExitKey(key string) bool {
 	}
 	return false
 }
+
+// ToggleTerm shows or hides the terminal panel and moves the focus with it.
+func (a *Core) ToggleTerm() []Effect {
+	if a.single {
+		return nil
+	}
+	if a.TermInPane() {
+		a.port.TermToggle()
+		return nil
+	}
+	if a.TermShown() && a.Focus == FocusTerminal {
+		a.SetTerm(false)
+		return a.SetFocus(FocusEditor)
+	}
+	a.SetTerm(true)
+	return a.SetFocus(FocusTerminal)
+}

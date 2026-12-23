@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -211,8 +212,6 @@ type locationsMsg struct {
 	locs  []lspdata.Location
 }
 
-// CompletionMsg is the language server's completion list.
-type CompletionMsg lspui.CompletionReply
 type workspaceEditMsg struct{ edit lspdata.WorkspaceEdit }
 type lspErrMsg struct{ err error }
 
@@ -265,22 +264,6 @@ func (a *Core) references() []Effect {
 			return lspErrMsg{err: err}
 		}
 		return locationsMsg{title: msg.T("lspui.references"), locs: locs}
-	})
-}
-
-func (a *Core) completion() []Effect {
-	t := a.Cur()
-	if t == nil || t.Kind() != TabText {
-		return nil
-	}
-	start := lspui.WordStart(t.Buf)
-	pos := t.Buf.Cur
-	return a.lspRequest("completionProvider", func(ctx context.Context, c *lsp.Client, t *Tab) Event {
-		items, err := c.Completion(ctx, t.Buf.Path, lspdata.PosOf(t.Buf, pos))
-		if err != nil {
-			return lspErrMsg{err: err}
-		}
-		return CompletionMsg{Buf: t.Buf, Start: start, Items: items}
 	})
 }
 
@@ -387,22 +370,6 @@ func (a *Core) gotoDiagnostic(dir int) []Effect {
 	return a.lspDid(lspui.StepDiagnostic(t.Buf, a.Lsp.Diagnostics(t.Buf.Path), dir))
 }
 
-// Completing reports whether the completion list is open and can be used on
-// what is shown.
-func (a *Core) Completing() bool { return a.LspUI.Completing(a.shownBuf()) }
-
-// insertCompletion puts the accepted candidate into the current tab, as a step
-// that "." repeats.
-func (a *Core) insertCompletion(in lspui.Insert) {
-	b, start := a.CurText().Buf, in.Start
-	a.Follow = true
-	if in.Snippet {
-		a.snip.Start(b, start, in.Text)
-		return
-	}
-	a.Helix.InsertCompletion(b, start, in.Text)
-}
-
 // lspStatus is the running servers of the current tab as the status line shows
 // them.
 func (a *Core) lspStatus() string {
@@ -481,5 +448,28 @@ func (a *Core) handleLSPReply(ev lspReply) []Effect {
 // LspEvents is where the language servers send what they have to say.
 func (a *Core) LspEvents() <-chan lsp.Event { return a.Lsp.Events() }
 
-// CloseCompletion closes the completion popup.
-func (a *Core) CloseCompletion() { a.LspUI.Comp = nil }
+func (a *Core) handleLSPEvent(e lsp.Event) []Effect {
+	switch {
+	case e.Resolved != nil:
+		a.tsgoResolved(*e.Resolved)
+	case e.Err != nil:
+		a.Status.Fail(e.Err)
+	case e.Message != "":
+		a.Status.InfoText(msg.S(fmt.Sprintf("[%s] %s", e.Server, FirstLine(e.Message))))
+	case e.Edit != nil:
+		if len(e.Edit) > 0 {
+			a.applyWorkspaceEdit(e.Edit)
+		}
+	case e.Document != "":
+		if strings.HasPrefix(e.Document, "file:") {
+			if a.OpenFile(lspdata.Path(e.Document)) {
+				return a.SetFocus(FocusEditor)
+			}
+			return nil
+		}
+		return a.openURL(e.Document)
+	case e.URI != "":
+		a.Lsp.Diagnosed(e)
+	}
+	return nil
+}

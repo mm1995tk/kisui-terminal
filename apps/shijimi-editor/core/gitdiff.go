@@ -398,8 +398,6 @@ func (a *Core) handleChangesKey(msg keys.Key) []Effect {
 	return effs
 }
 
-// ---- sidebar ----
-
 // ---- header and help lines ----
 
 // CompareBase is the branch checked out, the pull request whose base is the

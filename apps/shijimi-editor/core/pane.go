@@ -184,3 +184,29 @@ func textPaneHead(t *Tab, w, h int, o PaneOpts) Pane {
 		Dim:        false,
 	}
 }
+
+// TitleOf is the title row of the pane showing t: the path of the file being
+// edited relative to the root (just the name in single-file mode), and ● when
+// it is unsaved. It is nil when no file is open.
+func (a *Core) TitleOf(t *Tab) *Title {
+	if t == nil {
+		return nil
+	}
+	name := t.Title()
+	if !a.single && t.Path() != "" {
+		name = a.Rel(t.Path())
+	}
+	title := Title{
+		Text:     name,
+		Dirty:    t.dirty(),
+		Copy:     t.Path() != "",
+		Copied:   a.copied.justCopied(t.Path()),
+		ReadOnly: false,
+		Peer:     "",
+		Added:    0,
+		Deleted:  0,
+		Note:     msg.Msg{Key: "", Args: nil},
+		NoteWarn: false,
+	}
+	return &title
+}

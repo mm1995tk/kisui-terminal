@@ -73,25 +73,6 @@ func (a *Core) reviewed(outcomes []review.Outcome) []Effect {
 	return effs
 }
 
-// YesNo is a question answered with y or n on the status line.
-type YesNo struct {
-	Prompt  msg.Msg
-	yes, no func() []Effect
-}
-
-func (a *Core) handleConfirmKey(key string) []Effect {
-	c := a.Confirm
-	switch key {
-	case "y", "Y":
-		a.Confirm = nil
-		return c.yes()
-	case "n", "N", "esc", "ctrl+c":
-		a.Confirm = nil
-		return c.no()
-	}
-	return nil // any other key leaves the question open
-}
-
 // ---- loading ----
 
 // prReviewMsg carries the review of a pull request and how HEAD stands
@@ -272,6 +253,27 @@ func sendReview(root string, pr *prdata.Info, o review.Send) reviewSentMsg {
 }
 
 // ---- the comment card ----
+
+// CardOpen reports whether a review thread is shown (it gives way to the
+// comment editor).
+func (a *Core) CardOpen() bool { return a.Review.Card != nil && a.Review.Composer == nil }
+
+// Composing reports whether the review comment editor is open.
+func (a *Core) Composing() bool { return a.Review.Composer != nil }
+
+// ShowCard opens the review thread th of the file path as a card anchored at
+// the screen cell (x, y); byPointer says the pointer's hover opened it.
+func (a *Core) ShowCard(th *prdata.Thread, path string, x, y int, byPointer bool) {
+	a.Review.OpenAt(th, a.RepoPath(path), ScreenPt{X: x, Y: y}, byPointer)
+}
+
+// CardOnThread reports whether the open card is on the thread th.
+func (a *Core) CardOnThread(th *prdata.Thread) bool {
+	return a.Review.Card != nil && a.Review.Card.Thread == th
+}
+
+// PointerCard reports whether the open card was opened by the pointer's hover.
+func (a *Core) PointerCard() bool { return a.Review.Card != nil && a.Review.Card.ByPointer }
 
 // cardDoc lays the thread out as markdown at width w (content only): for
 // each comment a header line, then its body, with a rule between comments.
@@ -530,8 +532,6 @@ func (a *Core) reviewMermaid() []string {
 	return out
 }
 
-// ---- the mouse ----
-
 // reviewNote is what the file name line of a diff says about the review of
 // t's file: whether it differs from the pull request, and its comments
 // that have no line to sit on.
@@ -550,24 +550,3 @@ func (a *Core) statusUnsent() msg.Msg {
 	}
 	return a.Review.Unsent()
 }
-
-// CardOpen reports whether a review thread is shown (it gives way to the
-// comment editor).
-func (a *Core) CardOpen() bool { return a.Review.Card != nil && a.Review.Composer == nil }
-
-// Composing reports whether the review comment editor is open.
-func (a *Core) Composing() bool { return a.Review.Composer != nil }
-
-// ShowCard opens the review thread th of the file path as a card anchored at
-// the screen cell (x, y); byPointer says the pointer's hover opened it.
-func (a *Core) ShowCard(th *prdata.Thread, path string, x, y int, byPointer bool) {
-	a.Review.OpenAt(th, a.RepoPath(path), ScreenPt{X: x, Y: y}, byPointer)
-}
-
-// CardOnThread reports whether the open card is on the thread th.
-func (a *Core) CardOnThread(th *prdata.Thread) bool {
-	return a.Review.Card != nil && a.Review.Card.Thread == th
-}
-
-// PointerCard reports whether the open card was opened by the pointer's hover.
-func (a *Core) PointerCard() bool { return a.Review.Card != nil && a.Review.Card.ByPointer }

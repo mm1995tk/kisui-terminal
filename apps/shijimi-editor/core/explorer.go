@@ -1,6 +1,7 @@
 package core
 
 import (
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/theme"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/explorer"
 )
@@ -47,3 +48,13 @@ func (a *Core) newFile() []Effect {
 
 // IconFor is the icon of a node of the tree in the active theme.
 func IconFor(n *Node) explorer.Icon { return explorer.IconFor(n, theme.Current().Icons) }
+
+// HandleExplorerKey handles a key press while the file tree has the focus.
+func (a *Core) HandleExplorerKey(in keys.Key) []Effect {
+	key := in.String()
+	if a.Helix.InSpaceTree() {
+		return a.spaceKey(key)
+	}
+	effs, _ := a.areaKey(AreaTree, key)
+	return effs
+}

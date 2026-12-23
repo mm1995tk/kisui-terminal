@@ -181,3 +181,80 @@ func (t *Tab) reload() error {
 	t.transientVer = t.Buf.Version
 	return nil
 }
+
+// EditorOpts are the options a text pane of t is drawn with; focused says
+// whether its pane has the focus.
+func (a *Core) EditorOpts(t *Tab, focused bool) EditorOpts {
+	var point *[2]int
+	if s, e, ok := a.pointLit(t); ok {
+		point = &[2]int{s, e}
+	}
+	query := ""
+	if a.Find.Open {
+		query = a.Find.Input.Value()
+	}
+	if a.Cmd.Open && (a.Cmd.kind == "/" || a.Cmd.kind == "?") {
+		query = a.Cmd.input.Value()
+	}
+	cursorColor := theme.Current().Cursor
+	switch a.Helix.Mode {
+	case ModeInsert:
+		cursorColor = theme.Current().ModeInsert
+	case ModeSelect:
+		cursorColor = theme.Current().ModeSelect
+	case ModeNormal:
+		// the theme's cursor color
+	}
+	var extras []extraCursor
+	for _, r := range t.Buf.Extra() {
+		var anchor *buffer.Pos
+		if r.HasAnchor {
+			anchor = &r.Anchor
+		}
+		c := a.Helix.CursorCell(t.Buf, anchor, r.Cur)
+		sel := [2]buffer.Pos{c, c}
+		if r.HasAnchor && r.Anchor != r.Cur {
+			sel = [2]buffer.Pos{r.Start(), r.End()}
+		}
+		extras = append(extras, extraCursor{cursor: c, sel: sel})
+	}
+	return EditorOpts{
+		Focused:     focused && !a.Find.Open && !a.Cmd.Open,
+		CursorColor: cursorColor,
+		// Helix draws the cursor on the last selected character
+		cursorAt:     a.Helix.CursorCell(t.Buf, t.Buf.Anchor, t.Buf.Cur),
+		Relative:     a.relativeLineNumbers(),
+		IndentGuides: a.Cfg.Editor.IndentGuides,
+		title:        a.TitleOf(t),
+		diags:        a.Lsp.Diagnostics(t.Buf.Path),
+		extras:       extras,
+		point:        point,
+		marks:        a.marksOn(t),
+		bubble:       a.bubbleRoom(t),
+		Query:        query,
+		GutterMark:   nil,
+	}
+}
+
+func (a *Core) withBuf(f func(b *buffer.Buffer)) {
+	if t := a.CurText(); t != nil {
+		f(t.Buf)
+		a.Follow = true
+	}
+}
+
+// typedInto is the buffer that a key types text into, or nil: the keys are not
+// the editor's, or it is not in insert mode.
+func (a *Core) typedInto() *buffer.Buffer {
+	if t := a.CurText(); t != nil && a.Focus == FocusEditor && a.Helix.Mode == ModeInsert {
+		return t.Buf
+	}
+	return nil
+}
+
+func (a *Core) toggleComment() {
+	if t := a.CurText(); t != nil {
+		t.Buf.ToggleComment(syntax.CommentPrefix(t.Buf.Path))
+		a.Follow = true
+	}
+}
