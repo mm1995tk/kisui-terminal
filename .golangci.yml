@@ -1,0 +1,30 @@
+# golangci-lint の設定。nix flake check（checks.lint）と CI が回す。
+version: "2"
+
+run:
+  tests: true
+
+linters:
+  default: none
+  enable:
+    # enum（iota の定数）の switch が、全部の値を case に持つか。default があっても足りない値は止める。
+    - exhaustive
+    # //sumtype:decl を付けた閉じたインターフェースの型 switch が、全部の型を case に持つか。
+    - gochecksumtype
+    # このモジュールの構造体（名前の無い構造体を含む）のリテラルが、書けるフィールドを全部書いているか。
+    # ゼロ値でも書く（書き忘れと区別するため）。
+    - exhaustruct_v5
+  settings:
+    exhaustive:
+      default-signifies-exhaustive: false
+      # 外のパッケージの enum は、値が増えても kisui の動きに関係しないものだけ外す
+      ignore-types:
+        - ^reflect\.Kind$
+    gochecksumtype:
+      default-signifies-exhaustive: false
+    exhaustruct_v5:
+      # 外のモジュールの構造体（mysql.Config など）は見ない。
+      # 型の名前（パッケージのパスを含む）の全体に合う正規表現を書く。先頭だけに合うものは、何も見張らない
+      explicit-mode: true
+      enforce-patterns:
+        - ^github\.com/mm1995tk/kisui-terminal/.+

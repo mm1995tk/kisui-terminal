@@ -303,13 +303,14 @@ Nix の devShell（Go・gopls・gomod2nix・git・Node.js・Rust。Linux では 
 nix develop
 npm ci                 # Web 画面（最初と、package-lock.json が変わったとき）
 go test ./...          # kisui
+golangci-lint run      # kisui（.golangci.yml）
 npm test               # Web 画面
 cargo test             # Tauri の殻
 go build -o target/dev/kisui ./cmd/kisui   # Window が起動する kisui（SHIJIMI_KISUI）
 SHIJIMI_KISUI=$PWD/target/dev/kisui npm run tauri dev   # 動かす（devShell の外では nix run .#dev）
 npm run storybook      # 部品を 1 つずつブラウザで見る。Tauri は要らない（docs/design/storybook.md）
 nix fmt                # 全部を整形する
-nix flake check        # CI が回す検査を全部（整形・go test・ビルドとテスト）
+nix flake check        # CI が回す検査を全部（整形・golangci-lint・go test・ビルドとテスト）
 ```
 
 `tauri dev` では、ペインの中のターミナルは PATH の `shj` を使います。配るアプリは自分の `shj` を同梱します（`packaging/`）。

@@ -303,13 +303,14 @@ Use the Nix devShell (Go, gopls, gomod2nix, git, Node.js, Rust, and on Linux the
 nix develop
 npm ci                 # the web UI (once, and after package-lock.json changes)
 go test ./...          # kisui
+golangci-lint run      # kisui (.golangci.yml)
 npm test               # the web UI
 cargo test             # the Tauri shell
 go build -o target/dev/kisui ./cmd/kisui   # the kisui the window starts (SHIJIMI_KISUI)
 SHIJIMI_KISUI=$PWD/target/dev/kisui npm run tauri dev   # run it (outside the devShell: nix run .#dev)
 npm run storybook      # one component at a time in a browser, without Tauri (docs/design/storybook.md)
 nix fmt                # format everything
-nix flake check        # every check CI runs: formatting, go test, the build and its tests
+nix flake check        # every check CI runs: formatting, golangci-lint, go test, the build and its tests
 ```
 
 In `tauri dev` the terminals use the `shj` on your PATH; the built app ships its own (`packaging/`).

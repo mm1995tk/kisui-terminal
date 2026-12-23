@@ -12,6 +12,7 @@ Features and behavior changes need an agreed issue before a pull request: open o
 nix develop            # or: direnv allow
 npm ci
 go test ./...          # kisui
+golangci-lint run      # kisui (.golangci.yml)
 npm test               # the web UI
 cargo test             # the Tauri shell
 npm run storybook      # the web UI components in a browser (docs/design/storybook.md)

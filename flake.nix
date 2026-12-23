@@ -65,6 +65,12 @@
             else
               pkgs.go_1_27;
 
+          # golangci-lint（.golangci.yml）。kisui と同じ Go でビルドする。golangci-lint は自分をビルドした Go より
+          # 新しい go.mod の版を検査しないので、go を差し替えたあいだ（上の go）は nixpkgs のものでは止まる。
+          golangci-lint = pkgs.golangci-lint.override {
+            buildGo127Module = pkgs.buildGo127Module.override { inherit go; };
+          };
+
           # 版は Tauri の殻の Cargo.toml にある。上げるにはそこを直す（docs/releasing.md）
           version = (builtins.fromTOML (builtins.readFile ./ui/gui/src-tauri/Cargo.toml)).package.version;
 
@@ -224,12 +230,32 @@
             };
           };
 
-          devShells = import ./flake-shell.nix { inherit pkgs project-name go; };
+          devShells = import ./flake-shell.nix {
+            inherit
+              pkgs
+              project-name
+              go
+              golangci-lint
+              ;
+          };
           formatter = treefmtEval.config.build.wrapper;
 
           # nix flake check で回す検査。CI（check.yml）も同じものを回す
           checks = {
             formatting = treefmtEval.config.build.check self;
+            # golangci-lint run（.golangci.yml）。依存は go-test と同じく gomod2nix が用意したものを使う
+            lint = kisuiDrv.overrideAttrs (old: {
+              pname = "kisui-lint";
+              nativeCheckInputs = (old.nativeCheckInputs or [ ]) ++ [ golangci-lint ];
+              checkPhase = ''
+                runHook preCheck
+                export HOME="$TMPDIR/home"
+                export GOLANGCI_LINT_CACHE="$TMPDIR/golangci-lint"
+                mkdir -p "$HOME"
+                golangci-lint run ./...
+                runHook postCheck
+              '';
+            });
             # home-manager のモジュールの評価（packaging/nix/home-manager-module-test.nix）
             home-manager-module = import ./packaging/nix/home-manager-module-test.nix {
               inherit pkgs self system;

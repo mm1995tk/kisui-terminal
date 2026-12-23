@@ -2,6 +2,7 @@
   pkgs,
   project-name,
   go,
+  golangci-lint,
   ...
 }:
 let
@@ -19,6 +20,7 @@ in
       goEnv
       pkgs.gomod2nix
       pkgs.gopls
+      golangci-lint
       pkgs.git
       # DB に接続するテスト（core/db/dbtest）が手元に立てるサーバー。無ければ、そのテストは飛ばされる
       pkgs.postgresql
