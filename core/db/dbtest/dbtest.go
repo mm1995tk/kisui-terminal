@@ -40,7 +40,7 @@ type server struct {
 	conn config.DBConnection
 	err  error
 	skip string // why it could not be started here
-	stop func()
+
 }
 
 var (
