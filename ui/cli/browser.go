@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"strings"
 
 	"github.com/mm1995tk/kisui-terminal/core/i18n"
 )
@@ -185,7 +184,7 @@ func writeBookmarkListJSON(w io.Writer, list []bookmarkInfo) error {
 // writeBookmarkList writes the bookmarks as a table for a person: one line
 // each, the URL and the title.
 func writeBookmarkList(w io.Writer, list []bookmarkInfo) error {
-	rows := [][]string{strings.Split(i18n.Current().BrowserBookmarkListHeader(), "\t")}
+	rows := [][]string{i18n.Current().BrowserBookmarkListHeader()}
 	for _, b := range list {
 		rows = append(rows, []string{tableCell(b.URL), tableCell(b.Title)})
 	}

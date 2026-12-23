@@ -16,11 +16,15 @@ func (d Dictionary) MachineListUsage() string {
 	})
 }
 
-func (d Dictionary) MachineListHeader() string {
-	return d.pick({
-		ja: "名前\tSSH\t状態\tTAB\t備考\t詳細",
-		en: "NAME\tSSH\tSTATE\tTABS\tNOTE\tSTATUS",
-	})
+func (d Dictionary) MachineListHeader() []string {
+	return d.columns(
+		{ja: "名前", en: "NAME"},
+		same("SSH"),
+		{ja: "状態", en: "STATE"},
+		{ja: "TAB", en: "TABS"},
+		{ja: "備考", en: "NOTE"},
+		{ja: "詳細", en: "STATUS"},
+	)
 }
 
 func (d Dictionary) MachineListUp() string {

@@ -62,6 +62,20 @@ func (d Dictionary) pick(t text) string {
 	panic("i18n: unexpected language: " + string(d.lang))
 }
 
+// same is a word that is written the same in every language, such as the name
+// of a flag or an abbreviation.
+func same(word string) text { return {ja: word, en: word} }
+
+// columns is the heading row of a table, one text for each column, so that the
+// languages cannot have different numbers of columns.
+func (d Dictionary) columns(names ...text) []string {
+	row := make([]string, len(names))
+	for i, name := range names {
+		row[i] = d.pick(name)
+	}
+	return row
+}
+
 // current is the sentences in the language of this process.
 var current atomic.Pointer[Dictionary]
 

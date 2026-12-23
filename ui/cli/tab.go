@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"strings"
 
 	"github.com/mm1995tk/kisui-terminal/core/i18n"
 )
@@ -87,7 +86,7 @@ func writeTabListJSON(w io.Writer, tabs []tabInfo) error {
 // writeTabList writes the tabs as a table for a person: one line each, with a
 // "*" in front of the tab of the pane it runs in. Empty columns are "-".
 func writeTabList(w io.Writer, tabs []tabInfo) error {
-	rows := [][]string{append([]string{" "}, strings.Split(i18n.Current().TabListHeader(), "\t")...)}
+	rows := [][]string{append([]string{" "}, i18n.Current().TabListHeader()...)}
 	for _, t := range tabs {
 		mark := " "
 		if t.Self {

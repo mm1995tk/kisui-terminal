@@ -95,11 +95,17 @@ func (d Dictionary) DBHintNotFound() string {
 	})
 }
 
-func (d Dictionary) DBConnectionsHeader() string {
-	return d.pick({
-		ja: "名前\t変種\t種類\tホスト\tDB\tRUN\tPROPOSE\tELEVATED",
-		en: "NAME\tVARIANT\tKIND\tHOST\tDATABASE\tRUN\tPROPOSE\tELEVATED",
-	})
+func (d Dictionary) DBConnectionsHeader() []string {
+	return d.columns(
+		{ja: "名前", en: "NAME"},
+		{ja: "変種", en: "VARIANT"},
+		{ja: "種類", en: "KIND"},
+		{ja: "ホスト", en: "HOST"},
+		{ja: "DB", en: "DATABASE"},
+		same("RUN"),
+		same("PROPOSE"),
+		same("ELEVATED"),
+	)
 }
 
 func (d Dictionary) DBConnectionsElevated(remaining string) string {
@@ -116,11 +122,13 @@ func (d Dictionary) DBConnectionsNone() string {
 	})
 }
 
-func (d Dictionary) DBSchemaHeader() string {
-	return d.pick({
-		ja: "スキーマ\tテーブル\t種類\t列の数",
-		en: "SCHEMA\tTABLE\tKIND\tCOLUMNS",
-	})
+func (d Dictionary) DBSchemaHeader() []string {
+	return d.columns(
+		{ja: "スキーマ", en: "SCHEMA"},
+		{ja: "テーブル", en: "TABLE"},
+		{ja: "種類", en: "KIND"},
+		{ja: "列の数", en: "COLUMNS"},
+	)
 }
 
 func (d Dictionary) DBSchemaNoTable(table string) string {
@@ -256,11 +264,13 @@ func (d Dictionary) DBHistoryUsage() string {
 	})
 }
 
-func (d Dictionary) DBHistoryHeader() string {
-	return d.pick({
-		ja: "AT\\tOK\\tBY\\tSQL",
-		en: "AT\\tOK\\tBY\\tSQL",
-	})
+func (d Dictionary) DBHistoryHeader() []string {
+	return d.columns(
+		same("AT"),
+		same("OK"),
+		same("BY"),
+		same("SQL"),
+	)
 }
 
 func (d Dictionary) DBHistoryNone() string {

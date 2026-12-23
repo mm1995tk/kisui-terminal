@@ -18,11 +18,13 @@ func (d Dictionary) WorkspaceListUsage() string {
 	})
 }
 
-func (d Dictionary) WorkspaceListHeader() string {
-	return d.pick({
-		ja: "ID\t名前\tTAB\t備考",
-		en: "ID\tNAME\tTABS\tNOTE",
-	})
+func (d Dictionary) WorkspaceListHeader() []string {
+	return d.columns(
+		same("ID"),
+		{ja: "名前", en: "NAME"},
+		{ja: "TAB", en: "TABS"},
+		{ja: "備考", en: "NOTE"},
+	)
 }
 
 func (d Dictionary) WorkspaceListCurrent() string {
@@ -123,11 +125,13 @@ func (d Dictionary) WorkspaceContextUsage() string {
 	})
 }
 
-func (d Dictionary) WorkspaceContextHeader() string {
-	return d.pick({
-		ja: "KIND\tTITLE\tMACHINE\tURL / PATH",
-		en: "KIND\tTITLE\tMACHINE\tURL / PATH",
-	})
+func (d Dictionary) WorkspaceContextHeader() []string {
+	return d.columns(
+		same("KIND"),
+		same("TITLE"),
+		same("MACHINE"),
+		same("URL / PATH"),
+	)
 }
 
 func (d Dictionary) WorkspaceContextUnlisted() string {

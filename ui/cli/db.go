@@ -274,7 +274,7 @@ func writeDBConnections(w, errw io.Writer, res dbConnections) error {
 		fmt.Fprintln(errw, i18n.Current().DBConnectionsNone())
 		return nil
 	}
-	rows := [][]string{strings.Split(i18n.Current().DBConnectionsHeader(), "\t")}
+	rows := [][]string{i18n.Current().DBConnectionsHeader()}
 	for _, c := range res.Connections {
 		host := c.Host
 		if !strings.HasPrefix(host, "/") { // not a Unix socket
@@ -458,7 +458,7 @@ func tablesNamed(cat db.Catalog, name string) db.Catalog {
 // writeDBTables writes one line for each table of cat: its schema, name, kind
 // and number of columns.
 func writeDBTables(w io.Writer, cat db.Catalog) error {
-	rows := [][]string{strings.Split(i18n.Current().DBSchemaHeader(), "\t")}
+	rows := [][]string{i18n.Current().DBSchemaHeader()}
 	for _, s := range cat.Schemas {
 		for _, t := range s.Tables {
 			rows = append(rows, []string{dbCell(s.Name), dbCell(t.Name), string(t.Kind), strconv.Itoa(len(t.Columns))})

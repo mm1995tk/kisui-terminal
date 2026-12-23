@@ -301,7 +301,7 @@ func writePaneListJSON(w io.Writer, panes []panecmd.PaneInfo) error {
 // a "*" in front of the pane it runs in. Empty columns are "-".
 func writePaneList(w io.Writer, panes []panecmd.PaneInfo) error {
 	cell := tableCell
-	rows := [][]string{append([]string{" "}, strings.Split(i18n.Current().PaneListHeader(), "\t")...)}
+	rows := [][]string{append([]string{" "}, i18n.Current().PaneListHeader()...)}
 	for _, p := range panes {
 		mark := " "
 		if p.Self {

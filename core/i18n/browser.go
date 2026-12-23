@@ -170,11 +170,11 @@ func (d Dictionary) BrowserBookmarkListUsage() string {
 	})
 }
 
-func (d Dictionary) BrowserBookmarkListHeader() string {
-	return d.pick({
-		ja: "URL\t題",
-		en: "URL\tTITLE",
-	})
+func (d Dictionary) BrowserBookmarkListHeader() []string {
+	return d.columns(
+		same("URL"),
+		{ja: "題", en: "TITLE"},
+	)
 }
 
 func (d Dictionary) HelpBrowserFind() string {

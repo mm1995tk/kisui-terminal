@@ -169,7 +169,7 @@ func writeWorkspaceContextJSON(w io.Writer, out contextOutput) error {
 // writeWorkspaceContext writes the items as a table for a person: one line
 // each, with the kind, the title, the machine (of a path) and the URL or path.
 func writeWorkspaceContext(w io.Writer, out contextOutput) error {
-	rows := [][]string{strings.Split(i18n.Current().WorkspaceContextHeader(), "\t")}
+	rows := [][]string{i18n.Current().WorkspaceContextHeader()}
 	for _, it := range out.Items {
 		where := it.URL
 		if it.Kind == "path" {

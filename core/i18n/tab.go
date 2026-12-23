@@ -16,11 +16,15 @@ func (d Dictionary) TabListUsage() string {
 	})
 }
 
-func (d Dictionary) TabListHeader() string {
-	return d.pick({
-		ja: "ID\t名前\t種類\tWORKSPACE\tMACHINE\t備考",
-		en: "ID\tNAME\tKIND\tWORKSPACE\tMACHINE\tNOTE",
-	})
+func (d Dictionary) TabListHeader() []string {
+	return d.columns(
+		same("ID"),
+		{ja: "名前", en: "NAME"},
+		{ja: "種類", en: "KIND"},
+		same("WORKSPACE"),
+		same("MACHINE"),
+		{ja: "備考", en: "NOTE"},
+	)
 }
 
 func (d Dictionary) TabListShown() string {

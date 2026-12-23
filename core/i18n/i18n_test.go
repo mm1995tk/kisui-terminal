@@ -30,7 +30,6 @@ func sample(t *testing.T, typ reflect.Type, n int) (reflect.Value, []string) {
 func TestSentences(t *testing.T) {
 	dict := reflect.TypeFor[Dictionary]()
 	for m := range dict.Methods() {
-		m := m
 		for _, lang := range []Lang{En, Ja} {
 			in := []reflect.Value{reflect.ValueOf(NewDict(lang))}
 			var written [][]string
@@ -38,13 +37,20 @@ func TestSentences(t *testing.T) {
 				v, ways := sample(t, m.Type.In(n), n)
 				in, written = append(in, v), append(written, ways)
 			}
-			got := m.Func.Call(in)[0].String()
-			if strings.TrimSpace(got) == "" || strings.Contains(got, "%!") {
-				t.Errorf("%s in %s: %q", m.Name, lang, got)
+			// a heading row is a []string: every column must say something
+			got := m.Func.Call(in)[0].Interface()
+			texts, ok := got.([]string)
+			if !ok {
+				texts = []string{got.(string)}
+			}
+			if len(texts) == 0 || slices.ContainsFunc(texts, func(s string) bool {
+				return strings.TrimSpace(s) == "" || strings.ContainsAny(s, "\t") || strings.Contains(s, "%!")
+			}) {
+				t.Errorf("%s in %s: %q", m.Name, lang, texts)
 			}
 			for n, ways := range written {
-				if !slices.ContainsFunc(ways, func(w string) bool { return strings.Contains(got, w) }) {
-					t.Errorf("%s in %s lacks the argument %d: %q", m.Name, lang, n+1, got)
+				if !slices.ContainsFunc(ways, func(w string) bool { return strings.Contains(texts[0], w) }) {
+					t.Errorf("%s in %s lacks the argument %d: %q", m.Name, lang, n+1, texts[0])
 				}
 			}
 		}

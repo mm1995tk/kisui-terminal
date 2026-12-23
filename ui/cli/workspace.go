@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"strings"
 
 	"github.com/mm1995tk/kisui-terminal/core/i18n"
 )
@@ -78,7 +77,7 @@ func writeWorkspaceListJSON(w io.Writer, list []workspaceInfo) error {
 // writeWorkspaceList writes the workspaces as a table for a person: one line
 // each, with a "*" in front of the workspace of the pane it runs in.
 func writeWorkspaceList(w io.Writer, list []workspaceInfo) error {
-	rows := [][]string{append([]string{" "}, strings.Split(i18n.Current().WorkspaceListHeader(), "\t")...)}
+	rows := [][]string{append([]string{" "}, i18n.Current().WorkspaceListHeader()...)}
 	for _, g := range list {
 		mark := " "
 		if g.Self {

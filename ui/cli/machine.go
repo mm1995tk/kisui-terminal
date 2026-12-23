@@ -87,7 +87,7 @@ func writeMachineListJSON(w io.Writer, list []machineInfo) error {
 
 // writeMachineList writes the machines as a table for a person, one line each.
 func writeMachineList(w io.Writer, list []machineInfo) error {
-	rows := [][]string{strings.Split(i18n.Current().MachineListHeader(), "\t")}
+	rows := [][]string{i18n.Current().MachineListHeader()}
 	for _, m := range list {
 		state := i18n.Current().MachineListDown()
 		if m.Connected {

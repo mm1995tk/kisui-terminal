@@ -7,7 +7,6 @@ import (
 	"io"
 	"io/fs"
 	"os"
-	"strings"
 	"time"
 
 	"github.com/mm1995tk/kisui-terminal/core/i18n"
@@ -267,7 +266,7 @@ func writeDBHistory(w, errw io.Writer, entries []dbHistoryEntry) error {
 		fmt.Fprintln(errw, i18n.Current().DBHistoryNone())
 		return nil
 	}
-	rows := [][]string{strings.Split(i18n.Current().DBHistoryHeader(), "\t")}
+	rows := [][]string{i18n.Current().DBHistoryHeader()}
 	for _, e := range entries {
 		at := e.At
 		if t, err := time.Parse(time.RFC3339Nano, e.At); err == nil {

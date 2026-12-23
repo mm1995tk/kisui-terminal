@@ -116,11 +116,16 @@ func (d Dictionary) PaneListFailed(err error) string {
 	})
 }
 
-func (d Dictionary) PaneListHeader() string {
-	return d.pick({
-		ja: "ID\t名前\tワークスペース\tタブ\tCWD\tタイトル\t備考",
-		en: "ID\tNAME\tWORKSPACE\tTAB\tCWD\tTITLE\tNOTE",
-	})
+func (d Dictionary) PaneListHeader() []string {
+	return d.columns(
+		same("ID"),
+		{ja: "名前", en: "NAME"},
+		{ja: "ワークスペース", en: "WORKSPACE"},
+		{ja: "タブ", en: "TAB"},
+		same("CWD"),
+		{ja: "タイトル", en: "TITLE"},
+		{ja: "備考", en: "NOTE"},
+	)
 }
 
 func (d Dictionary) PaneListEnded() string {

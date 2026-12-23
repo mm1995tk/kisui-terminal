@@ -54,4 +54,8 @@ func TestWriteDBHistory(t *testing.T) {
 	if !strings.Contains(out.String(), `SELECT 1\nFROM t`) || !strings.Contains(out.String(), "agent") {
 		t.Errorf("one line per statement, with who ran it: %q", out.String())
 	}
+	// the heading is aligned with the columns under it
+	if lines := strings.Split(out.String(), "\n"); strings.Index(lines[0], "BY") != strings.Index(lines[1], "agent") {
+		t.Errorf("the heading and the rows do not line up: %q", out.String())
+	}
 }
