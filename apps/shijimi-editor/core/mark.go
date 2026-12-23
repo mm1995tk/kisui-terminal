@@ -10,6 +10,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/cells"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/config"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/ctl"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/hang"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/agent"
 )
@@ -321,8 +322,8 @@ func (a *Core) ctlMarkAdd(r ctl.Request) (CtlAnswer, []Effect) {
 // display rows (DiffView.Build) and needs none of them.
 
 // under is the rows that hang under the lines of t as it is shown now.
-func (a *Core) under(t *Tab) agent.Under {
-	return agent.Under{Notes: a.marksOn(t), Bubble: a.bubbleRoom(t)}
+func (a *Core) under(t *Tab) hang.Rows {
+	return hang.Rows{Notes: a.marksOn(t), Bubble: a.bubbleRoom(t)}
 }
 
 // TextRowOf is the row (0 = the first row of the text) on which the plain

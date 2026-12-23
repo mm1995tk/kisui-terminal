@@ -11,10 +11,10 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/diff"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/extcmd"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/hang"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
-	"github.com/mm1995tk/shijimi-editor/core/internal/feature/agent"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost"
 )
@@ -799,7 +799,7 @@ func (a *Core) TextBarRows(t *Tab) (total, top int) {
 
 // lineOfRow is the line of a file of n lines that row r of all its rows
 // (the lines and the rows of under below them) belongs to.
-func lineOfRow(under agent.Under, n, r int) int {
+func lineOfRow(under hang.Rows, n, r int) int {
 	row := 0
 	for l := range n {
 		row += 1 + under.At(l)

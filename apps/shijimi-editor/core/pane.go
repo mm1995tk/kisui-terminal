@@ -6,9 +6,9 @@ import (
 	"github.com/alecthomas/chroma/v2"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/hang"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
-	"github.com/mm1995tk/shijimi-editor/core/internal/feature/agent"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/markdown"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/lsp"
@@ -144,7 +144,7 @@ type PaneOpts struct {
 	diags        []lsp.Diagnostic
 	point        *[2]int        // the lines the pointing lights (Line.Point), first and last; nil = none
 	marks        map[int]string // the lines with a mark of an agent (shj mark) and their notes; nil = none
-	bubble       agent.Bubble   // the room for the bubble of the pointing; no rows = none
+	bubble       hang.Bubble    // the room for the bubble of the pointing; no rows = none
 }
 
 // BuildTextPane makes the Pane of the buffer of t as it is now: the

@@ -7,6 +7,7 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/ctl"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/hang"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/agent"
 )
@@ -266,8 +267,8 @@ func (pg *Pointing) Bubble(t *Tab) (start, end int, ok bool) {
 // bubbleRoom is the room the view of t leaves for the bubble of the pointing,
 // so that it hides no line: none unless t is the tab that shows the bubble
 // (the focused one).
-func (a *Core) bubbleRoom(t *Tab) agent.Bubble {
-	none := agent.Bubble{After: 0, Rows: 0}
+func (a *Core) bubbleRoom(t *Tab) hang.Bubble {
+	none := hang.Bubble{After: 0, Rows: 0}
 	start, end, ok := a.Point.Bubble(t)
 	if !ok || t != a.CurText() || t.leftOf != nil || a.FullPreview(t) {
 		return none

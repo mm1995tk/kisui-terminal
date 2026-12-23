@@ -27,7 +27,6 @@ const module = "github.com/mm1995tk/shijimi-editor/"
 // import". Each goes when its feature is changed to give and take values of
 // its own; do not add one.
 var layerExceptions = []string{
-	"feature/gitdiff -> feature/agent",
 	"feature/gitdiff -> port/prhost",
 	"feature/lspui -> port/lsp",
 }

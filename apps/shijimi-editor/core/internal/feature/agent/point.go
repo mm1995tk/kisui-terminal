@@ -14,6 +14,7 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/cells"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/hang"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/popup"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
@@ -191,14 +192,14 @@ func (pg *Pointing) BubbleIn(path string, n int) (start, end int, ok bool) {
 // w cells wide and h rows high, whose lines have notes: all of its text when
 // that and the lines fit the view, otherwise what the lines leave of it (at
 // least a row of text). Rows is 0 when the view is too small for a bubble.
-func (p Pointer) Room(w, h, start, end int, notes map[int]string) Bubble {
+func (p Pointer) Room(w, h, start, end int, notes map[int]string) hang.Bubble {
 	if w < 8 || h < 3 {
-		return Bubble{After: end, Rows: 0}
+		return hang.Bubble{After: end, Rows: 0}
 	}
-	lines := Under{Notes: notes, Bubble: Bubble{After: 0, Rows: 0}}
+	lines := hang.Rows{Notes: notes, Bubble: hang.Bubble{After: 0, Rows: 0}}
 	left := h - (end - start + 1) - lines.In(start, end+1)
 	text := min(len(BubbleLines(p.Text, TextW(w))), max(1, left-2))
-	return Bubble{After: end, Rows: text + 2} // with the borders
+	return hang.Bubble{After: end, Rows: text + 2} // with the borders
 }
 
 // TextW is the width of the text inside a bubble w cells wide: the

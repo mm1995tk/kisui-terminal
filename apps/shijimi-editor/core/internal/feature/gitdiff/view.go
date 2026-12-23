@@ -11,7 +11,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/diff"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/extcmd"
-	"github.com/mm1995tk/shijimi-editor/core/internal/feature/agent"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/hang"
 )
 
 // HunkKind is the kind of change a display row belongs to.
@@ -58,8 +58,8 @@ type View struct {
 	Single  bool // a new file shown in one pane, with no line marked
 	ver     int
 	Split   bool
-	marks   int          // the generation of the marks the note rows were placed with
-	bubble  agent.Bubble // the room for the bubble of the pointing the rows have
+	marks   int         // the generation of the marks the note rows were placed with
+	bubble  hang.Bubble // the room for the bubble of the pointing the rows have
 	valid   bool
 	Rows    []Row
 	NewIdx  []int  // display row of every buffer line
@@ -109,7 +109,7 @@ func NewView(f *diff.File, rev, top string) View {
 		ver:      0,
 		Split:    false,
 		marks:    0,
-		bubble:   agent.Bubble{After: 0, Rows: 0},
+		bubble:   hang.Bubble{After: 0, Rows: 0},
 		valid:    false,
 		Rows:     nil,
 		NewIdx:   nil,
@@ -132,7 +132,7 @@ func splitText(s string) []string {
 // sides side by side) or not, with the rows of under below their lines: the
 // notes of the marks (shj mark; gen is the generation of the marks) and the
 // room for the bubble of the pointing.
-func (dv *View) Build(b *buffer.Buffer, split bool, under agent.Under, gen int) {
+func (dv *View) Build(b *buffer.Buffer, split bool, under hang.Rows, gen int) {
 	lines := make([]string, len(b.Lines))
 	for i, l := range b.Lines {
 		lines[i] = string(l)
@@ -304,7 +304,7 @@ func (dv *View) endHunkAboveBubble() {
 // Built reports whether dv's rows are built from version ver of the buffer,
 // split or unified as split says, with the marks of generation marks and the
 // room bubble for the bubble of the pointing.
-func (dv *View) Built(ver int, split bool, marks int, bubble agent.Bubble) bool {
+func (dv *View) Built(ver int, split bool, marks int, bubble hang.Bubble) bool {
 	return dv.valid && dv.ver == ver && dv.Split == split && dv.marks == marks && dv.bubble == bubble
 }
 
