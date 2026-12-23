@@ -648,7 +648,7 @@ var ja = map[string]string{
 	"watch.changed2":            " — Space b r でディスクの内容を読み込みます。保存すると上書きします",
 	"watch.reflected":           "外部の変更を反映しました: %s（Space g h で差分モード）",
 
-	// A mistake in a configuration file (core/config/validate.go).
+	// A mistake in a configuration file (core/internal/base/config/validate.go).
 	"config.err.head":           "設定に間違いが %d 件あるため、shijimi-editor を起動しませんでした。直してからもう一度起動してください。",
 	"config.err.more":           "（ほか %d 件）",
 	"config.err.reload":         "設定を再読み込みしませんでした。今の設定のままです: %s",

@@ -23,11 +23,6 @@ const module = "github.com/mm1995tk/shijimi-editor/"
 //
 // feature and port may import base, and neither the other nor one another.
 
-// notInBaseYet are packages of the base layer that still lie outside
-// core/internal, where ui and cmd import them. Each moves to
-// core/internal/base and leaves this list.
-var notInBaseYet = []string{"core/config", "core/ctl"}
-
 // layerExceptions are the imports that break the layers today, as "package ->
 // import". Each goes when its feature is changed to give and take values of
 // its own; do not add one.
@@ -72,9 +67,6 @@ func importsOf(t *testing.T, tests bool, patterns ...string) map[string][]string
 // packages under it counted as the package itself (port/prhost/glabfake is
 // port, prhost). The layer is "" for core and what is in no layer.
 func layerOf(pkg string) (layer, name string) {
-	if slices.Contains(notInBaseYet, pkg) {
-		return "base", strings.TrimPrefix(pkg, "core/")
-	}
 	rest, ok := strings.CutPrefix(pkg, "core/internal/")
 	if !ok {
 		return "", pkg
@@ -176,7 +168,7 @@ func TestCoreAndPartsImportNoUI(t *testing.T) {
 func TestUIsImportOnlyCore(t *testing.T) {
 	for pkg, imports := range importsOf(t, true, "../ui/...", "../cmd/...") {
 		for _, imp := range imports {
-			if !strings.HasPrefix(imp, "core/") || imp == "core/coretest" || slices.Contains(notInBaseYet, imp) {
+			if !strings.HasPrefix(imp, "core/") || imp == "core/coretest" {
 				continue
 			}
 			t.Errorf("%s imports %s: name what it needs in core/api_*.go", pkg, imp)

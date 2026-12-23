@@ -11,7 +11,6 @@ import (
 	"sync/atomic"
 
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/config"
 )
 
 // Supported language codes.
@@ -84,7 +83,7 @@ func Text(m core.Msg) string {
 }
 
 // ErrText is the text of err: Text for an error made by msg, and for the
-// mistakes of a configuration file (a *config.Error), and its own text
+// mistakes of a configuration file (a *core.ConfigError), and its own text
 // otherwise.
 func ErrText(err error) string {
 	if err == nil {
@@ -93,7 +92,7 @@ func ErrText(err error) string {
 	if e, ok := err.(*core.MsgError); ok {
 		return Text(e.Msg)
 	}
-	if e, ok := errors.AsType[*config.Error](err); ok {
+	if e, ok := errors.AsType[*core.ConfigError](err); ok {
 		return Text(e.Msg())
 	}
 	return err.Error()

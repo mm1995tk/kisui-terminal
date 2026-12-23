@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mm1995tk/shijimi-editor/core/config"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/config"
 )
 
 // badProject makes a project whose config.toml has a mistake on line 2.

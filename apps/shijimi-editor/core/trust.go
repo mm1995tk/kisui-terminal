@@ -4,8 +4,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/mm1995tk/shijimi-editor/core/config"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/cells"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/config"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/extcmd"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/popup"

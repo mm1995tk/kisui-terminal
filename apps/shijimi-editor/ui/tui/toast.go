@@ -5,7 +5,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/mm1995tk/shijimi-editor/core/ctl"
+	"github.com/mm1995tk/shijimi-editor/core"
 )
 
 // copiedToastFor is how long the "Copied" notice stays.
@@ -34,7 +34,7 @@ type copiedToastFade struct{ seq int }
 func (a *App) SelectionCopied() {
 	if g := a.mux.gui; g != nil {
 		a.later = append(a.later, func() tea.Msg {
-			if _, err := g.Do(ctl.PaneRequest{
+			if _, err := g.Do(core.PaneRequest{
 				Op:     "copied",
 				TermID: "",
 				PID:    0,

@@ -9,15 +9,14 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/ctl"
 )
 
 // point sends "shj point" to a as the control socket does and fails the test
 // when it is refused.
 func point(t *testing.T, a *App, path, lines, text string) {
 	t.Helper()
-	ch := make(chan core.CtlResponse, 1)
-	a.Update(core.CtlRequest{Req: ctl.Request{
+	ch := make(chan core.CtlAnswer, 1)
+	a.Update(core.CtlCall{Req: core.CtlRequest{
 		Cmd:   "point",
 		Path:  path,
 		Line:  lines,
@@ -102,8 +101,8 @@ func TestTourDrawsItsBubbleAndTheStatusLine(t *testing.T) {
 	a := newTestApp(t, src.String())
 	a.core.Focus = core.FocusEditor
 	path := a.core.CurText().Buf.Path
-	ch := make(chan core.CtlResponse, 1)
-	a.Update(core.CtlRequest{Req: ctl.Request{Cmd: "tour", Stops: []ctl.TourStop{
+	ch := make(chan core.CtlAnswer, 1)
+	a.Update(core.CtlCall{Req: core.CtlRequest{Cmd: "tour", Stops: []core.TourStop{
 		{Path: path, Line: "10", Text: "first \x1bP$qm\x1b\\ stop"},
 		{Path: path, Line: "35-37", Text: "リクエストの context に s.timeout を付けて"},
 	},
@@ -157,10 +156,10 @@ func TestTourStopWithoutTextDrawsTheHeadingAndKeys(t *testing.T) {
 	a := newTestApp(t, src.String())
 	a.core.Focus = core.FocusEditor
 	path := a.core.CurText().Buf.Path
-	ch := make(chan core.CtlResponse, 1)
-	a.Update(core.CtlRequest{Req: ctl.Request{
+	ch := make(chan core.CtlAnswer, 1)
+	a.Update(core.CtlCall{Req: core.CtlRequest{
 		Cmd:   "tour",
-		Stops: []ctl.TourStop{{Path: path, Line: "5", Text: ""}, {Path: path, Line: "9", Text: ""}},
+		Stops: []core.TourStop{{Path: path, Line: "5", Text: ""}, {Path: path, Line: "9", Text: ""}},
 		Op:    "",
 		Path:  "",
 		Line:  "",

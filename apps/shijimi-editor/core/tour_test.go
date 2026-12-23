@@ -6,14 +6,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mm1995tk/shijimi-editor/core/ctl"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/ctl"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 )
 
 // tourCall sends "tour" and returns the reply with the Effects of the request.
 func tourCall(a *Core, stops ...ctl.TourStop) (ctl.Response, []Effect) {
-	ch := make(chan CtlResponse, 1)
-	effs := a.Update(CtlRequest{Req: ctl.Request{
+	ch := make(chan CtlAnswer, 1)
+	effs := a.Update(CtlCall{Req: ctl.Request{
 		Cmd:   "tour",
 		Stops: stops,
 		Op:    "",

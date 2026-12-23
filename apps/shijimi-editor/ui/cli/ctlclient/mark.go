@@ -4,16 +4,16 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/mm1995tk/shijimi-editor/core/ctl"
+	"github.com/mm1995tk/shijimi-editor/core"
 )
 
 // markRequest is the request of "shj mark" with args (after "mark"):
 // add <path> <line> <text>, list, or clear [path]. A relative path is from
 // the current directory, as in "shj point". ok is false when args are not
 // one of those forms.
-func markRequest(args []string) (req ctl.Request, ok bool, err error) {
+func markRequest(args []string) (req core.CtlRequest, ok bool, err error) {
 	if len(args) == 0 {
-		return ctl.Request{
+		return core.CtlRequest{
 			Cmd:   "",
 			Op:    "",
 			Path:  "",
@@ -22,7 +22,7 @@ func markRequest(args []string) (req ctl.Request, ok bool, err error) {
 			Stops: nil,
 		}, false, nil
 	}
-	req = ctl.Request{
+	req = core.CtlRequest{
 		Cmd:   "mark",
 		Op:    args[0],
 		Path:  "",
@@ -33,7 +33,7 @@ func markRequest(args []string) (req ctl.Request, ok bool, err error) {
 	switch args[0] {
 	case "add":
 		if len(args) < 4 {
-			return ctl.Request{
+			return core.CtlRequest{
 				Cmd:   "",
 				Op:    "",
 				Path:  "",
@@ -43,7 +43,7 @@ func markRequest(args []string) (req ctl.Request, ok bool, err error) {
 			}, false, nil
 		}
 		if req.Path, err = filepath.Abs(args[1]); err != nil {
-			return ctl.Request{
+			return core.CtlRequest{
 				Cmd:   "",
 				Op:    "",
 				Path:  "",
@@ -55,7 +55,7 @@ func markRequest(args []string) (req ctl.Request, ok bool, err error) {
 		req.Line, req.Text = args[2], strings.Join(args[3:], " ")
 	case "list":
 		if len(args) != 1 {
-			return ctl.Request{
+			return core.CtlRequest{
 				Cmd:   "",
 				Op:    "",
 				Path:  "",
@@ -66,7 +66,7 @@ func markRequest(args []string) (req ctl.Request, ok bool, err error) {
 		}
 	case "clear":
 		if len(args) > 2 {
-			return ctl.Request{
+			return core.CtlRequest{
 				Cmd:   "",
 				Op:    "",
 				Path:  "",
@@ -77,7 +77,7 @@ func markRequest(args []string) (req ctl.Request, ok bool, err error) {
 		}
 		if len(args) == 2 {
 			if req.Path, err = filepath.Abs(args[1]); err != nil {
-				return ctl.Request{
+				return core.CtlRequest{
 					Cmd:   "",
 					Op:    "",
 					Path:  "",
@@ -88,7 +88,7 @@ func markRequest(args []string) (req ctl.Request, ok bool, err error) {
 			}
 		}
 	default:
-		return ctl.Request{
+		return core.CtlRequest{
 			Cmd:   "",
 			Op:    "",
 			Path:  "",

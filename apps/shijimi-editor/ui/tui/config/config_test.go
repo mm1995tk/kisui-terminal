@@ -5,18 +5,18 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/mm1995tk/shijimi-editor/core/config"
+	"github.com/mm1995tk/shijimi-editor/core"
 )
 
-var nightly = config.Options{DirSuffix: "-nightly", Sections: []config.Section{Section(true)}, NoProject: false}
+var nightly = core.ConfigOptions{DirSuffix: "-nightly", Sections: []core.ConfigSection{Section(true)}, NoProject: false}
 
-func opts(experimental bool) config.Options {
-	return config.Options{Sections: []config.Section{Section(experimental)}, DirSuffix: "", NoProject: false}
+func opts(experimental bool) core.ConfigOptions {
+	return core.ConfigOptions{Sections: []core.ConfigSection{Section(experimental)}, DirSuffix: "", NoProject: false}
 }
 
-// load is config.Load for a configuration that must be valid.
-func load(root string, o config.Options) *Settings {
-	c, err := config.Load(root, o)
+// load is core.LoadConfig for a configuration that must be valid.
+func load(root string, o core.ConfigOptions) *Settings {
+	c, err := core.LoadConfig(root, o)
 	if err != nil {
 		panic(err)
 	}
@@ -74,7 +74,7 @@ func TestMultiplexerKeys(t *testing.T) {
 		t.Fatalf("none: %q", c.Terminal.Multiplexer)
 	}
 	os.WriteFile(filepath.Join(dir, "config.toml"), []byte("[terminal]\nmultiplexer = \"screen\"\n"), 0o644)
-	if _, err := config.Load(root, opts(false)); err == nil {
+	if _, err := core.LoadConfig(root, opts(false)); err == nil {
 		t.Fatal("an unknown multiplexer must be an error")
 	}
 }

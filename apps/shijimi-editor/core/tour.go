@@ -1,7 +1,7 @@
 package core
 
 import (
-	"github.com/mm1995tk/shijimi-editor/core/ctl"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/ctl"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/agent"
 )
@@ -18,14 +18,14 @@ import (
 // stop is checked (pointTarget) before anything changes; a stop that cannot be
 // shown is an error that names it, and the tour that was running goes on. A
 // new tour replaces the one running.
-func (a *Core) ctlTour(r ctl.Request) (CtlResponse, []Effect) {
+func (a *Core) ctlTour(r ctl.Request) (CtlAnswer, []Effect) {
 	if len(r.Stops) == 0 {
-		return CtlResponse{Error: msg.T("ctl.tour.empty"), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
+		return CtlAnswer{Error: msg.T("ctl.tour.empty"), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
 	}
 	stops := make([]Pointer, 0, len(r.Stops))
 	for i, s := range r.Stops {
-		bad := func(m msg.Msg) (CtlResponse, []Effect) {
-			return CtlResponse{Error: msg.Cat(msg.T("ctl.tour.stop", i+1), m), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
+		bad := func(m msg.Msg) (CtlAnswer, []Effect) {
+			return CtlAnswer{Error: msg.Cat(msg.T("ctl.tour.stop", i+1), m), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
 		}
 		p, m := agent.PointerOf(s.Path, s.Line, s.Text)
 		if !m.IsZero() {
@@ -40,9 +40,9 @@ func (a *Core) ctlTour(r ctl.Request) (CtlResponse, []Effect) {
 	a.Tour = agent.NewTour(stops)
 	if m, effs := a.tourShow(0); !m.IsZero() {
 		a.Tour = prev
-		return CtlResponse{Error: msg.Cat(msg.T("ctl.tour.stop", 1), m), OK: false, Message: msg.Msg{Key: "", Args: nil}}, effs
+		return CtlAnswer{Error: msg.Cat(msg.T("ctl.tour.stop", 1), m), OK: false, Message: msg.Msg{Key: "", Args: nil}}, effs
 	}
-	return CtlResponse{OK: true, Error: msg.Msg{Key: "", Args: nil}, Message: msg.Msg{Key: "", Args: nil}}, nil
+	return CtlAnswer{OK: true, Error: msg.Msg{Key: "", Args: nil}, Message: msg.Msg{Key: "", Args: nil}}, nil
 }
 
 // tourShow shows stop i of the tour as a pointing that stays lit. The answer

@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/mm1995tk/shijimi-editor/core/ctl"
+	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
 )
 
@@ -26,7 +26,7 @@ type tourStop struct {
 // readTour reads the tour in the file name ("-" is standard input): a JSON
 // array of {"path", "line", "text"}. A relative path is from the current
 // directory, as in "shj point".
-func readTour(name string) ([]ctl.TourStop, error) {
+func readTour(name string) ([]core.TourStop, error) {
 	var data []byte
 	var err error
 	if name == "-" {
@@ -41,13 +41,13 @@ func readTour(name string) ([]ctl.TourStop, error) {
 	if err := json.Unmarshal(data, &in); err != nil {
 		return nil, fmt.Errorf(i18n.T("ctl.tour.badjson"), err)
 	}
-	out := make([]ctl.TourStop, 0, len(in))
+	out := make([]core.TourStop, 0, len(in))
 	for _, s := range in {
 		abs, err := filepath.Abs(s.Path)
 		if s.Path == "" || err != nil {
 			return nil, fmt.Errorf(i18n.T("ctl.tour.badjson"), fmt.Sprintf("path %q", s.Path))
 		}
-		out = append(out, ctl.TourStop{Path: abs, Line: tourLine(s.Line), Text: s.Text})
+		out = append(out, core.TourStop{Path: abs, Line: tourLine(s.Line), Text: s.Text})
 	}
 	return out, nil
 }

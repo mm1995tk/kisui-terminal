@@ -76,13 +76,17 @@ func mergeSchema(dst, src map[string]field) map[string]field {
 // Field is what a setting must be (see Section.Schema).
 type Field = field
 
-// The types of a setting.
-var (
-	String  = fString
-	Bool    = fBool
-	Int     = fInt
-	Strings = fStrings
-)
+// String is a setting that is a text.
+func String() Field { return fString }
+
+// Bool is a setting that is true or false.
+func Bool() Field { return fBool }
+
+// Int is a setting that is a whole number.
+func Int() Field { return fInt }
+
+// Strings is a setting that is a list of texts.
+func Strings() Field { return fStrings }
 
 // Table is a table with the keys of sub.
 func Table(sub map[string]Field) Field { return table(sub) }

@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mm1995tk/shijimi-editor/core/ctl"
+	"github.com/mm1995tk/shijimi-editor/core"
 )
 
 // 環境変数があれば名乗って（つなぎっぱなし）、変数は消す。end で切れる。
@@ -21,7 +21,7 @@ func TestAnnouncePrimary(t *testing.T) {
 	}
 	t.Cleanup(func() { os.RemoveAll(dir) })
 	t.Setenv("XDG_RUNTIME_DIR", dir)
-	path, err := ctl.ServePrimarySocketPath("")
+	path, err := core.ServePrimarySocketPath("")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -30,7 +30,7 @@ func TestAnnouncePrimary(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer ln.Close()
-	got := make(chan ctl.PrimaryHello, 1)
+	got := make(chan core.PrimaryHello, 1)
 	closed := make(chan struct{})
 	go func() {
 		c, err := ln.Accept()
@@ -38,10 +38,10 @@ func TestAnnouncePrimary(t *testing.T) {
 			return
 		}
 		br := bufio.NewReader(c)
-		var h ctl.PrimaryHello
+		var h core.PrimaryHello
 		json.NewDecoder(br).Decode(&h)
 		got <- h
-		json.NewEncoder(c).Encode(ctl.PrimaryReply{
+		json.NewEncoder(c).Encode(core.PrimaryReply{
 			OK:        true,
 			Changes:   false,
 			ChangesPR: false,
@@ -54,12 +54,12 @@ func TestAnnouncePrimary(t *testing.T) {
 		close(closed)
 	}()
 
-	t.Setenv(ctl.EnvGUIPrimary, "t7")
+	t.Setenv(core.EnvGUIPrimary, "t7")
 	end, primary, _, _, _ := AnnouncePrimary("", filepath.Join(dir, "1.sock"), "/work/coneko-term")
 	if !primary {
 		t.Error("an accepted announcement is a primary")
 	}
-	if os.Getenv(ctl.EnvGUIPrimary) != "" {
+	if os.Getenv(core.EnvGUIPrimary) != "" {
 		t.Error("the variable must be removed")
 	}
 	select {
@@ -81,9 +81,9 @@ func TestAnnouncePrimary(t *testing.T) {
 // 環境変数が無ければ何もしない（つなぎにも行かない）。
 func TestAnnouncePrimaryWithoutEnv(t *testing.T) {
 	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
-	t.Setenv(ctl.EnvGUIPrimary, "")
+	t.Setenv(core.EnvGUIPrimary, "")
 	end, primary, report, _, _ := AnnouncePrimary("", "/x.sock", "/work")
-	report(ctl.PrimaryFile{
+	report(core.PrimaryFile{
 		File:       "/ignored",
 		Diff:       nil,
 		Restricted: false,
@@ -95,30 +95,30 @@ func TestAnnouncePrimaryWithoutEnv(t *testing.T) {
 	}
 }
 
-// Pane.Do sends one ctl.PaneRequest with the shj's termId and pid on a connection of its own.
+// Pane.Do sends one core.PaneRequest with the shj's termId and pid on a connection of its own.
 func TestPaneDo(t *testing.T) {
 	dir, err := os.MkdirTemp("", "shjp")
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { os.RemoveAll(dir) })
-	path := filepath.Join(dir, ctl.ServePrimaryName)
+	path := filepath.Join(dir, core.ServePrimaryName)
 	ln, err := net.Listen("unix", path)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer ln.Close()
-	got := make(chan ctl.PaneRequest, 1)
+	got := make(chan core.PaneRequest, 1)
 	go func() {
 		c, err := ln.Accept()
 		if err != nil {
 			return
 		}
 		defer c.Close()
-		var rq ctl.PaneRequest
+		var rq core.PaneRequest
 		json.NewDecoder(bufio.NewReader(c)).Decode(&rq)
 		got <- rq
-		json.NewEncoder(c).Encode(ctl.PaneReply{
+		json.NewEncoder(c).Encode(core.PaneReply{
 			OK:    rq.Op != "bad",
 			Error: "no",
 			ID:    "t5",
@@ -134,7 +134,7 @@ func TestPaneDo(t *testing.T) {
 		ChangesPR: false,
 	}
 	p := &pane
-	r, err := p.Do(ctl.PaneRequest{
+	r, err := p.Do(core.PaneRequest{
 		Op:     "split",
 		Cwd:    "/x",
 		TermID: "",
@@ -160,7 +160,7 @@ func TestPaneDo(t *testing.T) {
 func TestAnnouncePrimaryVersionRefused(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("XDG_RUNTIME_DIR", dir)
-	path, err := ctl.ServePrimarySocketPath("")
+	path, err := core.ServePrimarySocketPath("")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -169,19 +169,19 @@ func TestAnnouncePrimaryVersionRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer ln.Close()
-	got := make(chan ctl.PrimaryHello, 1)
+	got := make(chan core.PrimaryHello, 1)
 	go func() {
 		c, err := ln.Accept()
 		if err != nil {
 			return
 		}
 		defer c.Close()
-		var h ctl.PrimaryHello
+		var h core.PrimaryHello
 		json.NewDecoder(bufio.NewReader(c)).Decode(&h)
 		got <- h
-		json.NewEncoder(c).Encode(ctl.PrimaryReply{
+		json.NewEncoder(c).Encode(core.PrimaryReply{
 			Error:     "x",
-			Code:      ctl.ReplyCodeVersion,
+			Code:      core.ReplyCodeVersion,
 			Min:       3,
 			Max:       4,
 			OK:        false,
@@ -189,7 +189,7 @@ func TestAnnouncePrimaryVersionRefused(t *testing.T) {
 			ChangesPR: false,
 		})
 	}()
-	t.Setenv(ctl.EnvGUIPrimary, "t7")
+	t.Setenv(core.EnvGUIPrimary, "t7")
 	_, primary, _, _, err := AnnouncePrimary("", filepath.Join(dir, "1.sock"), "/work/coneko-term")
 	if primary {
 		t.Error("a refused announcement is not a primary")
@@ -198,7 +198,7 @@ func TestAnnouncePrimaryVersionRefused(t *testing.T) {
 	if !errors.As(err, &ve) || ve.Min != 3 || ve.Max != 4 {
 		t.Errorf("err = %v", err)
 	}
-	if h := <-got; h.Protocol != ctl.PrimaryProtocol {
+	if h := <-got; h.Protocol != core.PrimaryProtocol {
 		t.Errorf("hello: %+v", h)
 	}
 }
@@ -210,23 +210,23 @@ func TestPaneFocusExplorer(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { os.RemoveAll(dir) })
-	path := filepath.Join(dir, ctl.ServePrimaryName)
+	path := filepath.Join(dir, core.ServePrimaryName)
 	ln, err := net.Listen("unix", path)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer ln.Close()
-	got := make(chan ctl.PaneRequest, 2)
+	got := make(chan core.PaneRequest, 2)
 	go func() {
 		for i := range 2 {
 			c, err := ln.Accept()
 			if err != nil {
 				return
 			}
-			var rq ctl.PaneRequest
+			var rq core.PaneRequest
 			json.NewDecoder(bufio.NewReader(c)).Decode(&rq)
 			got <- rq
-			json.NewEncoder(c).Encode(ctl.PaneReply{
+			json.NewEncoder(c).Encode(core.PaneReply{
 				OK:    i == 0,
 				Error: `unknown op: "explorer"`,
 				ID:    "",
@@ -263,7 +263,7 @@ func TestAnnouncePrimaryChangesAndDiff(t *testing.T) {
 	}
 	t.Cleanup(func() { os.RemoveAll(dir) })
 	t.Setenv("XDG_RUNTIME_DIR", dir)
-	path, err := ctl.ServePrimarySocketPath("")
+	path, err := core.ServePrimarySocketPath("")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -272,7 +272,7 @@ func TestAnnouncePrimaryChangesAndDiff(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer ln.Close()
-	lines := make(chan ctl.PrimaryFile, 1)
+	lines := make(chan core.PrimaryFile, 1)
 	go func() {
 		c, err := ln.Accept()
 		if err != nil {
@@ -280,9 +280,9 @@ func TestAnnouncePrimaryChangesAndDiff(t *testing.T) {
 		}
 		defer c.Close()
 		br := bufio.NewReader(c)
-		var h ctl.PrimaryHello
+		var h core.PrimaryHello
 		json.NewDecoder(br).Decode(&h)
-		json.NewEncoder(c).Encode(ctl.PrimaryReply{
+		json.NewEncoder(c).Encode(core.PrimaryReply{
 			OK:        true,
 			Changes:   true,
 			ChangesPR: false,
@@ -291,18 +291,18 @@ func TestAnnouncePrimaryChangesAndDiff(t *testing.T) {
 			Min:       0,
 			Max:       0,
 		})
-		var pf ctl.PrimaryFile
+		var pf core.PrimaryFile
 		json.NewDecoder(br).Decode(&pf)
 		lines <- pf
 	}()
-	t.Setenv(ctl.EnvGUIPrimary, "t8")
+	t.Setenv(core.EnvGUIPrimary, "t8")
 	end, primary, report, pane, _ := AnnouncePrimary("", filepath.Join(dir, "1.sock"), "/work/coneko-term")
 	defer end()
 	if !primary || pane == nil || !pane.Changes {
 		t.Fatalf("primary=%v pane=%+v", primary, pane)
 	}
-	primaryDiff := ctl.PrimaryDiff{
-		Files: []ctl.DiffFile{{
+	primaryDiff := core.PrimaryDiff{
+		Files: []core.CtlDiffFile{{
 			Path:    "/w/a.go",
 			Status:  "modified",
 			Added:   2,
@@ -310,10 +310,10 @@ func TestAnnouncePrimaryChangesAndDiff(t *testing.T) {
 			Viewed:  true,
 			Marks:   0,
 		}},
-		Selected: "/w/a.go", Base: ctl.BasePR,
+		Selected: "/w/a.go", Base: core.CtlBasePR,
 		Right: "",
 	}
-	want := ctl.PrimaryFile{File: "/w/a.go", Diff: &primaryDiff,
+	want := core.PrimaryFile{File: "/w/a.go", Diff: &primaryDiff,
 		Restricted: false,
 		Git:        nil,
 	}

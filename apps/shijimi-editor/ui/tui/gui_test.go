@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/ctl"
 	tuicfg "github.com/mm1995tk/shijimi-editor/ui/tui/config"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/mux"
 )
@@ -18,11 +17,11 @@ type fakeGUI struct {
 	dead bool
 }
 
-func (f *fakeGUI) do(r ctl.PaneRequest) (ctl.PaneReply, error) {
+func (f *fakeGUI) do(r core.PaneRequest) (core.PaneReply, error) {
 	f.ops = append(f.ops, r.Op+" "+r.ID)
 	switch r.Op {
 	case "split":
-		return ctl.PaneReply{
+		return core.PaneReply{
 			OK:    true,
 			ID:    "t9",
 			Error: "",
@@ -30,7 +29,7 @@ func (f *fakeGUI) do(r ctl.PaneRequest) (ctl.PaneReply, error) {
 			Lines: nil,
 		}, nil
 	case "alive":
-		return ctl.PaneReply{
+		return core.PaneReply{
 			OK:    true,
 			Alive: !f.dead,
 			Error: "",
@@ -38,7 +37,7 @@ func (f *fakeGUI) do(r ctl.PaneRequest) (ctl.PaneReply, error) {
 			Lines: nil,
 		}, nil
 	case "tail":
-		return ctl.PaneReply{
+		return core.PaneReply{
 			OK:    true,
 			Lines: []string{"make: *** error"},
 			Error: "",
@@ -46,7 +45,7 @@ func (f *fakeGUI) do(r ctl.PaneRequest) (ctl.PaneReply, error) {
 			Alive: false,
 		}, nil
 	}
-	return ctl.PaneReply{
+	return core.PaneReply{
 		OK:    true,
 		Error: "",
 		ID:    "",
@@ -202,8 +201,8 @@ func TestGUIPaneExperimentalOff(t *testing.T) {
 }
 
 func TestGUIPaneErrors(t *testing.T) {
-	guiBackend2 := mux.GUI{Do: func(ctl.PaneRequest) (ctl.PaneReply, error) {
-		return ctl.PaneReply{
+	guiBackend2 := mux.GUI{Do: func(core.PaneRequest) (core.PaneReply, error) {
+		return core.PaneReply{
 			OK:    false,
 			Error: "",
 			ID:    "",
@@ -231,11 +230,11 @@ func TestGUIOpenMedia(t *testing.T) {
 	if ok, _ := a.OpenMedia("video", mp4); ok {
 		t.Fatal("a shj without the mux.GUI has no video view")
 	}
-	var got []ctl.PaneRequest
+	var got []core.PaneRequest
 	var fail error
-	a.SetGUIPane(func(r ctl.PaneRequest) (ctl.PaneReply, error) {
+	a.SetGUIPane(func(r core.PaneRequest) (core.PaneReply, error) {
 		got = append(got, r)
-		return ctl.PaneReply{
+		return core.PaneReply{
 			OK:    fail == nil,
 			ID:    "x1",
 			Error: "",
@@ -276,11 +275,11 @@ func TestGUIOpenURL(t *testing.T) {
 	oldSSH := core.IsRemoteSession
 	core.IsRemoteSession = func() bool { return true }
 	defer func() { core.IsRemoteSession = oldSSH }()
-	var got []ctl.PaneRequest
+	var got []core.PaneRequest
 	var fail error
-	a.SetGUIPane(func(r ctl.PaneRequest) (ctl.PaneReply, error) {
+	a.SetGUIPane(func(r core.PaneRequest) (core.PaneReply, error) {
 		got = append(got, r)
-		return ctl.PaneReply{
+		return core.PaneReply{
 			OK:    fail == nil,
 			ID:    "x1",
 			Error: "",

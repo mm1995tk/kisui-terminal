@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mm1995tk/shijimi-editor/core/ctl"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/ctl"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/agent"
@@ -18,8 +18,8 @@ import (
 // asked for are carried out.
 func markCall(t *testing.T, a *Core, op, path, line, text string) ctl.Response {
 	t.Helper()
-	ch := make(chan CtlResponse, 1)
-	effs := a.Update(CtlRequest{Req: ctl.Request{
+	ch := make(chan CtlAnswer, 1)
+	effs := a.Update(CtlCall{Req: ctl.Request{
 		Cmd:   "mark",
 		Op:    op,
 		Path:  path,
@@ -226,9 +226,9 @@ func TestMarkWriteThatFailedIsWrittenNext(t *testing.T) {
 	if err := os.Mkdir(file+".lock", 0o700); err != nil { // the lock cannot be opened
 		t.Fatal(err)
 	}
-	ch := make(chan CtlResponse, 1)
+	ch := make(chan CtlAnswer, 1)
 	failed := false
-	for _, e := range a.Update(CtlRequest{Req: ctl.Request{
+	for _, e := range a.Update(CtlCall{Req: ctl.Request{
 		Cmd:   "mark",
 		Op:    "add",
 		Path:  fa,
@@ -270,7 +270,7 @@ func TestMarkWriteThatFailedIsWrittenNext(t *testing.T) {
 // the editor's marks back to the older list.
 func TestMarkWriteEndsOutOfOrder(t *testing.T) {
 	a, fa, _ := tourApp(t)
-	ch := make(chan CtlResponse, 2)
+	ch := make(chan CtlAnswer, 2)
 	run := func(effs []Effect) Event {
 		for _, e := range effs {
 			if r, ok := e.(Run); ok {
@@ -280,7 +280,7 @@ func TestMarkWriteEndsOutOfOrder(t *testing.T) {
 		t.Fatal("no write")
 		return nil
 	}
-	first := run(a.Update(CtlRequest{Req: ctl.Request{
+	first := run(a.Update(CtlCall{Req: ctl.Request{
 		Cmd:   "mark",
 		Op:    "add",
 		Path:  fa,
@@ -288,7 +288,7 @@ func TestMarkWriteEndsOutOfOrder(t *testing.T) {
 		Text:  "x",
 		Stops: nil,
 	}, Reply: ch}))
-	second := run(a.Update(CtlRequest{Req: ctl.Request{
+	second := run(a.Update(CtlCall{Req: ctl.Request{
 		Cmd:   "mark",
 		Op:    "add",
 		Path:  fa,
@@ -307,8 +307,8 @@ func TestMarkWriteEndsOutOfOrder(t *testing.T) {
 // first.
 func TestMarkWritesKeepTheirOrder(t *testing.T) {
 	a, fa, _ := tourApp(t)
-	ch := make(chan CtlResponse, 2)
-	add := a.Update(CtlRequest{Req: ctl.Request{
+	ch := make(chan CtlAnswer, 2)
+	add := a.Update(CtlCall{Req: ctl.Request{
 		Cmd:   "mark",
 		Op:    "add",
 		Path:  fa,
@@ -316,7 +316,7 @@ func TestMarkWritesKeepTheirOrder(t *testing.T) {
 		Text:  "x",
 		Stops: nil,
 	}, Reply: ch})
-	clear := a.Update(CtlRequest{Req: ctl.Request{
+	clear := a.Update(CtlCall{Req: ctl.Request{
 		Cmd:   "mark",
 		Op:    "clear",
 		Path:  "",
@@ -339,8 +339,8 @@ func TestMarkAddKeepsItsLines(t *testing.T) {
 	a.OpenFile(fa)
 	markCall(t, a, "add", fa, "3", "three")
 	markCall(t, a, "add", fa, "4", "four")
-	ch := make(chan CtlResponse, 1)
-	effs := a.Update(CtlRequest{Req: ctl.Request{
+	ch := make(chan CtlAnswer, 1)
+	effs := a.Update(CtlCall{Req: ctl.Request{
 		Cmd:   "mark",
 		Op:    "add",
 		Path:  fa,

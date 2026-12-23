@@ -1,6 +1,6 @@
 package core
 
-import "github.com/mm1995tk/shijimi-editor/core/config"
+import "github.com/mm1995tk/shijimi-editor/core/internal/base/config"
 
 // Build is what the UI that makes the core says about the build it runs in.
 // The core does not know the release channel or where the version comes from;

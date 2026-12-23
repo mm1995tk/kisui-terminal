@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mm1995tk/shijimi-editor/core/ctl"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/ctl"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/popup"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/lsp"
@@ -16,8 +16,8 @@ import (
 
 // pointCall sends "point" and returns the reply with the Effects of the request.
 func pointCall(a *Core, path, lines, text string) (ctl.Response, []Effect) {
-	ch := make(chan CtlResponse, 1)
-	effs := a.Update(CtlRequest{Req: ctl.Request{
+	ch := make(chan CtlAnswer, 1)
+	effs := a.Update(CtlCall{Req: ctl.Request{
 		Cmd:   "point",
 		Path:  path,
 		Line:  lines,

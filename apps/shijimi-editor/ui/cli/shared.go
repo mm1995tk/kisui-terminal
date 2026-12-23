@@ -2,7 +2,6 @@ package cli
 
 import (
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/config"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/buildinfo"
 	uicfg "github.com/mm1995tk/shijimi-editor/ui/internal/config"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
@@ -13,13 +12,13 @@ import (
 // them through this file and adds nothing of its own.
 
 // Section is the settings the TUI and the GUI share, for
-// config.Options.Sections.
+// core.ConfigOptions.Sections.
 var Section = uicfg.Section
 
 // SetLangFrom selects the UI language that cfg names. It is also right for a
 // cfg that Load returned with a mistake: the settings that did read give the
 // language the mistakes are reported in.
-func SetLangFrom(cfg *config.Config) { i18n.SetLang(uicfg.Of(cfg).UILanguage) }
+func SetLangFrom(cfg *core.Config) { i18n.SetLang(uicfg.Of(cfg).UILanguage) }
 
 // T is the string for key in the selected language.
 func T(key string) string { return i18n.T(key) }

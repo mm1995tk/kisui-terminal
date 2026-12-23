@@ -648,7 +648,7 @@ var en = map[string]string{
 	"watch.changed2":            " — Space b r loads the disk contents. Saving overwrites them",
 	"watch.reflected":           "Reflected an external change: %s (Space g h for diff mode)",
 
-	// A mistake in a configuration file (core/config/validate.go).
+	// A mistake in a configuration file (core/internal/base/config/validate.go).
 	"config.err.head":           "The configuration has %d error(s), so shijimi-editor did not start. Fix them and start it again:",
 	"config.err.more":           " (and %d more)",
 	"config.err.reload":         "Config not reloaded, the current settings are kept: %s",

@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mm1995tk/shijimi-editor/core/ctl"
+	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/buildinfo"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
 )
@@ -40,26 +40,26 @@ func FindSocket() (string, error) {
 	if p := guiPrimarySocket(); p != "" {
 		return p, nil
 	}
-	if sock := os.Getenv(ctl.EnvSocket); sock != "" {
+	if sock := os.Getenv(core.EnvSocket); sock != "" {
 		return sock, nil
 	}
-	dir, err := ctl.SocketDir(buildinfo.Suffix(), false)
+	dir, err := core.SocketDir(buildinfo.Suffix(), false)
 	if err != nil {
-		return "", fmt.Errorf(i18n.T("ctl.nosocket"), ctl.EnvSocket)
+		return "", fmt.Errorf(i18n.T("ctl.nosocket"), core.EnvSocket)
 	}
 	// A directory that another user could have made or written to may hold
 	// sockets that are not this user's editors: do not connect to them.
-	if err := ctl.CheckSocketDir(dir); err != nil {
+	if err := core.CheckSocketDir(dir); err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
-			return "", fmt.Errorf(i18n.T("ctl.nosocket"), ctl.EnvSocket)
+			return "", fmt.Errorf(i18n.T("ctl.nosocket"), core.EnvSocket)
 		}
 		return "", errors.New(i18n.ErrText(err))
 	}
 	var live []string
-	if ws := os.Getenv(ctl.EnvHerdrWorkspace); ws != "" {
-		wsDir := ctl.HerdrDir(dir, ws)
-		if pane := os.Getenv(ctl.EnvHerdrPane); pane != "" {
-			if p := filepath.Join(wsDir, ctl.SafeName(pane)+".sock"); alive(p) {
+	if ws := os.Getenv(core.EnvHerdrWorkspace); ws != "" {
+		wsDir := core.HerdrDir(dir, ws)
+		if pane := os.Getenv(core.EnvHerdrPane); pane != "" {
+			if p := filepath.Join(wsDir, core.SafeSocketName(pane)+".sock"); alive(p) {
 				return p, nil
 			}
 		}
@@ -69,26 +69,26 @@ func FindSocket() (string, error) {
 	}
 	switch len(live) {
 	case 0:
-		return "", fmt.Errorf(i18n.T("ctl.nosocket"), ctl.EnvSocket)
+		return "", fmt.Errorf(i18n.T("ctl.nosocket"), core.EnvSocket)
 	case 1:
 		return live[0], nil
 	}
-	return "", fmt.Errorf(i18n.T("ctl.ambiguous"), ctl.EnvSocket, len(live), ctl.EnvSocket)
+	return "", fmt.Errorf(i18n.T("ctl.ambiguous"), core.EnvSocket, len(live), core.EnvSocket)
 }
 
 // guiPrimarySocket returns the link to the shj in the primary terminal of this
 // terminal's GUI workspace, or "" when this is not a GUI terminal or that shj
 // is not running (the link is missing or dangling).
 func guiPrimarySocket() string {
-	ws := os.Getenv(ctl.EnvGUIWorkspace)
+	ws := os.Getenv(core.EnvGUIWorkspace)
 	if ws == "" {
 		return ""
 	}
-	dir, err := ctl.SocketDir(buildinfo.Suffix(), false)
-	if err != nil || ctl.CheckSocketDir(dir) != nil {
+	dir, err := core.SocketDir(buildinfo.Suffix(), false)
+	if err != nil || core.CheckSocketDir(dir) != nil {
 		return ""
 	}
-	if p := ctl.GUILinkPath(dir, ws); alive(p) {
+	if p := core.GUILinkPath(dir, ws); alive(p) {
 		return p
 	}
 	return ""
@@ -124,30 +124,30 @@ func alive(path string) bool {
 }
 
 // Call sends req to the editor found by FindSocket.
-func Call(req ctl.Request) (ctl.Response, error) {
+func Call(req core.CtlRequest) (core.CtlResponse, error) {
 	sock, err := FindSocket()
 	if err != nil {
-		return ctl.Response{OK: false, Error: "", Message: ""}, err
+		return core.CtlResponse{OK: false, Error: "", Message: ""}, err
 	}
 	c, err := net.DialTimeout("unix", sock, 3*time.Second)
 	if err != nil {
-		return ctl.Response{OK: false, Error: "", Message: ""}, fmt.Errorf(i18n.T("ctl.connect"), sock, err)
+		return core.CtlResponse{OK: false, Error: "", Message: ""}, fmt.Errorf(i18n.T("ctl.connect"), sock, err)
 	}
 	defer c.Close()
 	_ = c.SetDeadline(time.Now().Add(10 * time.Second))
 	if err := json.NewEncoder(c).Encode(req); err != nil {
-		return ctl.Response{OK: false, Error: "", Message: ""}, err
+		return core.CtlResponse{OK: false, Error: "", Message: ""}, err
 	}
-	var resp ctl.Response
+	var resp core.CtlResponse
 	if err := json.NewDecoder(c).Decode(&resp); err != nil {
-		return ctl.Response{OK: false, Error: "", Message: ""}, err
+		return core.CtlResponse{OK: false, Error: "", Message: ""}, err
 	}
 	return resp, nil
 }
 
 // Run executes a subcommand and returns the process exit code.
 func Run(args []string, stdout, stderr func(string)) int {
-	var req ctl.Request
+	var req core.CtlRequest
 	switch args[0] {
 	case "diff":
 		if len(args) > 2 {
@@ -163,7 +163,7 @@ func Run(args []string, stdout, stderr func(string)) int {
 			}
 			path = abs
 		}
-		req = ctl.Request{
+		req = core.CtlRequest{
 			Cmd:   "diff",
 			Op:    "",
 			Path:  path,
@@ -176,7 +176,7 @@ func Run(args []string, stdout, stderr func(string)) int {
 			stderr(i18n.T("ctl.usage.exec"))
 			return 2
 		}
-		req = ctl.Request{
+		req = core.CtlRequest{
 			Cmd:   "exec",
 			Line:  strings.Join(args[1:], " "),
 			Op:    "",
@@ -194,7 +194,7 @@ func Run(args []string, stdout, stderr func(string)) int {
 			stderr(err.Error())
 			return 1
 		}
-		req = ctl.Request{
+		req = core.CtlRequest{
 			Cmd:   "point",
 			Path:  abs,
 			Line:  args[2],
@@ -212,7 +212,7 @@ func Run(args []string, stdout, stderr func(string)) int {
 			stderr(err.Error())
 			return 1
 		}
-		req = ctl.Request{
+		req = core.CtlRequest{
 			Cmd:   "tour",
 			Stops: stops,
 			Op:    "",

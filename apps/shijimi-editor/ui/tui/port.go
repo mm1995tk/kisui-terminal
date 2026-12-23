@@ -5,7 +5,6 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/config"
 	uicfg "github.com/mm1995tk/shijimi-editor/ui/internal/config"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/theme"
@@ -148,7 +147,7 @@ func (a *App) Text(m core.Msg) string { return i18n.Text(m) }
 
 // ConfigRead takes the UI language from the settings and selects it for the
 // tables the TUI translates with.
-func (a *App) ConfigRead(cfg *config.Config) { i18n.SetLang(uicfg.Of(cfg).UILanguage) }
+func (a *App) ConfigRead(cfg *core.Config) { i18n.SetLang(uicfg.Of(cfg).UILanguage) }
 
 // tr is m in the selected language, for the drawing code.
 func tr(m core.Msg) string { return i18n.Text(m) }

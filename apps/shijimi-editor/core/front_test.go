@@ -1,7 +1,7 @@
 package core
 
 import (
-	"github.com/mm1995tk/shijimi-editor/core/config"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/config"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
 
 	"testing"

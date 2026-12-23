@@ -6,10 +6,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/mm1995tk/shijimi-editor/core/config"
-	"github.com/mm1995tk/shijimi-editor/core/ctl"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/cells"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/config"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/ctl"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/agent"
 )
@@ -234,9 +234,9 @@ func (a *Core) markPicker() []Effect {
 
 // ctlMark handles "mark" of the control socket: shj mark add <path> <line>
 // <note>, shj mark list and shj mark clear [path].
-func (a *Core) ctlMark(r ctl.Request) (CtlResponse, []Effect) {
+func (a *Core) ctlMark(r ctl.Request) (CtlAnswer, []Effect) {
 	if a.single {
-		return CtlResponse{Error: msg.T("ctl.mark.single"), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
+		return CtlAnswer{Error: msg.T("ctl.mark.single"), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
 	}
 	switch r.Op {
 	case "add":
@@ -246,12 +246,12 @@ func (a *Core) ctlMark(r ctl.Request) (CtlResponse, []Effect) {
 		for _, m := range a.placedMarks() {
 			out = append(out, fmt.Sprintf("%s:%d: %s", a.Rel(m.Path), m.At+1, m.Note))
 		}
-		return CtlResponse{OK: true, Message: msg.S(strings.Join(out, "\n")), Error: msg.Msg{Key: "", Args: nil}}, nil
+		return CtlAnswer{OK: true, Message: msg.S(strings.Join(out, "\n")), Error: msg.Msg{Key: "", Args: nil}}, nil
 	case "clear":
 		path := ""
 		if r.Path != "" {
 			if !filepath.IsAbs(r.Path) {
-				return CtlResponse{Error: msg.T("ctl.cantopen").Add(r.Path), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
+				return CtlAnswer{Error: msg.T("ctl.cantopen").Add(r.Path), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
 			}
 			path = filepath.Clean(r.Path)
 			if t := a.openTab(path); t != nil {
@@ -268,25 +268,25 @@ func (a *Core) ctlMark(r ctl.Request) (CtlResponse, []Effect) {
 		if n > 0 {
 			message = msg.T("mark.cleared", n)
 		}
-		return CtlResponse{OK: true, Error: msg.Msg{Key: "", Args: nil}, Message: message}, a.changeMarks(agent.ClearOp(path))
+		return CtlAnswer{OK: true, Error: msg.Msg{Key: "", Args: nil}, Message: message}, a.changeMarks(agent.ClearOp(path))
 	}
-	return CtlResponse{Error: msg.T("ctl.unknowncmd").Add("mark " + r.Op), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
+	return CtlAnswer{Error: msg.T("ctl.unknowncmd").Add("mark " + r.Op), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
 }
 
 // ctlMarkAdd puts a mark: the line (1-based, one line) of the file must be
 // there, and the note must have words. A mark already on the line takes the
 // new note.
-func (a *Core) ctlMarkAdd(r ctl.Request) (CtlResponse, []Effect) {
+func (a *Core) ctlMarkAdd(r ctl.Request) (CtlAnswer, []Effect) {
 	n, err := strconv.Atoi(strings.TrimSpace(r.Line))
 	if err != nil || n < 1 {
-		return CtlResponse{Error: msg.T("ctl.mark.badline", r.Line), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
+		return CtlAnswer{Error: msg.T("ctl.mark.badline", r.Line), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
 	}
 	note := strings.Join(strings.Fields(r.Text), " ") // one line
 	if note == "" {
-		return CtlResponse{Error: msg.T("ctl.mark.nonote"), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
+		return CtlAnswer{Error: msg.T("ctl.mark.nonote"), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
 	}
 	if !filepath.IsAbs(r.Path) {
-		return CtlResponse{Error: msg.T("ctl.cantopen").Add(r.Path), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
+		return CtlAnswer{Error: msg.T("ctl.cantopen").Add(r.Path), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
 	}
 	p, m := a.pointTarget(Pointer{
 		Path:   r.Path,
@@ -300,17 +300,17 @@ func (a *Core) ctlMarkAdd(r ctl.Request) (CtlResponse, []Effect) {
 		Bare:   false,
 	})
 	if !m.IsZero() {
-		return CtlResponse{Error: m, OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
+		return CtlAnswer{Error: m, OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
 	}
 	lines, err := a.shownLines(p.Path)
 	if err != nil {
-		return CtlResponse{Error: msg.Cat(msg.T("ctl.cantopen"), a.Rel(p.Path), ": ", msg.Of(err)), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
+		return CtlAnswer{Error: msg.Cat(msg.T("ctl.cantopen"), a.Rel(p.Path), ": ", msg.Of(err)), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
 	}
 	mk, m := agent.NewMark(p, a.Rel(p.Path), lines, note)
 	if !m.IsZero() {
-		return CtlResponse{Error: m, OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
+		return CtlAnswer{Error: m, OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
 	}
-	return CtlResponse{OK: true, Error: msg.Msg{Key: "", Args: nil}, Message: msg.Msg{Key: "", Args: nil}}, a.changeMarks(agent.PutOp(mk, lines))
+	return CtlAnswer{OK: true, Error: msg.Msg{Key: "", Args: nil}, Message: msg.Msg{Key: "", Args: nil}}, a.changeMarks(agent.PutOp(mk, lines))
 }
 
 // ---- the rows under the lines of the plain editor ----

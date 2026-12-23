@@ -7,17 +7,17 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mm1995tk/shijimi-editor/core/config"
+	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
 )
 
-func opts() config.Options {
-	return config.Options{Sections: []config.Section{Section}, DirSuffix: "", NoProject: false}
+func opts() core.ConfigOptions {
+	return core.ConfigOptions{Sections: []core.ConfigSection{Section}, DirSuffix: "", NoProject: false}
 }
 
-// load is config.Load for a configuration that must be valid.
+// load is core.LoadConfig for a configuration that must be valid.
 func load(root string) *Settings {
-	c, err := config.Load(root, opts())
+	c, err := core.LoadConfig(root, opts())
 	if err != nil {
 		panic(err)
 	}
@@ -40,7 +40,7 @@ func TestUILanguageOption(t *testing.T) {
 		t.Fatalf("ui-language = %q, want ja", got)
 	}
 	write("ui-language = \"fr\"\n")
-	if c, err := config.Load(root, opts()); err == nil || Of(c).UILanguage != "en" {
+	if c, err := core.LoadConfig(root, opts()); err == nil || Of(c).UILanguage != "en" {
 		t.Fatalf("an unsupported language is an error, got %q, %v", Of(c).UILanguage, err)
 	}
 }
@@ -51,7 +51,7 @@ func TestUILanguageIsChecked(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	os.MkdirAll(filepath.Join(root, ".shijimi-editor"), 0o755)
 	os.WriteFile(filepath.Join(root, ".shijimi-editor", "config.toml"), []byte("ui-language = \"fr\"\n"), 0o644)
-	if _, err := config.Load(root, opts()); err == nil {
+	if _, err := core.LoadConfig(root, opts()); err == nil {
 		t.Fatal("an unsupported language must be an error")
 	}
 }
@@ -65,8 +65,8 @@ func TestMessageIsInOneLanguage(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	os.MkdirAll(filepath.Join(root, ".shijimi-editor"), 0o755)
 	os.WriteFile(filepath.Join(root, ".shijimi-editor", "config.toml"), []byte("[editor]\nwatch-files = \"yes\"\n"), 0o644)
-	_, err := config.Load(root, opts())
-	ce, ok := errors.AsType[*config.Error](err)
+	_, err := core.LoadConfig(root, opts())
+	ce, ok := errors.AsType[*core.ConfigError](err)
 	if !ok {
 		t.Fatalf("err = %v", err)
 	}
@@ -87,11 +87,11 @@ func TestKisuiKeysAreWarnings(t *testing.T) {
 	root := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	t.Setenv("HOME", t.TempDir())
-	dir, _ := config.UserDir(opts())
+	dir, _ := core.UserConfigDir(opts())
 	os.MkdirAll(dir, 0o755)
 	for _, c := range []string{"[server]\nidle_stop_days = 3\n", "[[gui.machines]]\nssh = \"dev-vm\"\n"} {
 		os.WriteFile(filepath.Join(dir, "config.toml"), []byte(c), 0o644)
-		cfg, err := config.Load(root, opts())
+		cfg, err := core.LoadConfig(root, opts())
 		if err != nil || len(cfg.Warnings) != 1 {
 			t.Errorf("%q: err = %v, warnings = %v", c, err, cfg.Warnings)
 		}

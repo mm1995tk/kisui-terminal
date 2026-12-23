@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mm1995tk/shijimi-editor/core/config"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/config"
 )
 
 func TestHoverText(t *testing.T) {

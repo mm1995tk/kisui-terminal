@@ -6,7 +6,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/mm1995tk/shijimi-editor/core/ctl"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/ctl"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/search"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/ide"
@@ -44,14 +44,14 @@ type HoldScrollTick struct{ Seq int }
 // from a stale one.
 type HoverDwell struct{ Seq int }
 
-// CtlRequest is a request that came in on the control socket. The caller waits
+// CtlCall is a request that came in on the control socket. The caller waits
 // for the answer, which the core hands back as a ReplyCtl Effect.
-type CtlRequest struct {
+type CtlCall struct {
 	Req   ctl.Request
-	Reply chan<- CtlResponse
+	Reply chan<- CtlAnswer
 }
 
-func (CtlRequest) isEvent() {}
+func (CtlCall) isEvent() {}
 
 // KeyReleased and ReleasesReported are the front end telling the App
 // about itself. They are not Events: App.update takes them before HandleEvent
@@ -139,11 +139,11 @@ type RunLSP struct {
 // delivered as an Event. It is asked again after each one.
 type WaitLSP struct{ From <-chan lsp.Event }
 
-// ReplyCtl hands the answer to a CtlRequest back to the control socket. The
+// ReplyCtl hands the answer to a CtlCall back to the control socket. The
 // channel is buffered, so carrying it out never blocks.
 type ReplyCtl struct {
-	To   chan<- CtlResponse
-	Resp CtlResponse
+	To   chan<- CtlAnswer
+	Resp CtlAnswer
 }
 
 // IDECall is a tool call from Claude Code over the IDE connection. The caller
@@ -254,7 +254,7 @@ func (a *Core) HandleEvent(ev Event) []Effect {
 	case SearchDone:
 		a.searchDone(ev)
 		return nil
-	case CtlRequest:
+	case CtlCall:
 		return a.handleCtl(ev)
 	case IDECall:
 		return a.handleIDE(ev)

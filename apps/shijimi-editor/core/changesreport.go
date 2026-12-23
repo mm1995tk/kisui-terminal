@@ -3,7 +3,7 @@ package core
 import (
 	"path/filepath"
 
-	"github.com/mm1995tk/shijimi-editor/core/ctl"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/ctl"
 )
 
 // maxDiffFiles is the most files ChangesReport tells (kisui-terminal's

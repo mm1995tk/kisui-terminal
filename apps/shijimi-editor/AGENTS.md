@@ -4,7 +4,7 @@ Instructions for coding agents working in this repository. Humans: see [CONTRIBU
 
 ## Project
 
-- shijimi-editor is a terminal IDE written in Go. The binary is `shj` (`cmd/shj`). The code is in three places that depend in one direction, `cmd` -> `ui/*` -> `core`: `core/` is the editor itself (no UI), `ui/` holds the UIs (`ui/tui`, `ui/cli`), and `cmd/` is the dispatcher of the binaries. kisui-terminal, the desktop app that runs `shj` in its panes, is a separate repository (mm1995tk/kisui-terminal) that shares no code with this one: the two meet through `docs/design/kisui-shj-protocol.md`, and the types are copied on both sides (`core/ctl` here). A package under `internal/` is for its owner's tree only.
+- shijimi-editor is a terminal IDE written in Go. The binary is `shj` (`cmd/shj`). The code is in three places that depend in one direction, `cmd` -> `ui/*` -> `core`: `core/` is the editor itself (no UI), `ui/` holds the UIs (`ui/tui`, `ui/cli`), and `cmd/` is the dispatcher of the binaries. kisui-terminal, the desktop app that runs `shj` in its panes, is a separate repository (mm1995tk/kisui-terminal) that shares no code with this one: the two meet through `docs/design/kisui-shj-protocol.md`, and the types are copied on both sides (`core/internal/base/ctl` here). A package under `internal/` is for its owner's tree only.
 - Call it **shijimi-editor** in user-facing text (README, manual, home page, release notes). Do not shorten it to "shijimi".
 
 ## Before you finish a change

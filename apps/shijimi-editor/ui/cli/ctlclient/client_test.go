@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/ctl"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/buildinfo"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
 )
@@ -28,7 +27,7 @@ func TestIsSubcommand(t *testing.T) {
 
 func TestCallWithoutSocket(t *testing.T) {
 	isolate(t)
-	if _, err := Call(ctl.Request{
+	if _, err := Call(core.CtlRequest{
 		Cmd:   "diff",
 		Op:    "",
 		Path:  "",
@@ -65,18 +64,18 @@ func TestRunExec(t *testing.T) {
 	defer os.RemoveAll(dir)
 	sock := filepath.Join(dir, "s.sock")
 	var got string
-	srv, err := core.ListenCtl(sock, func(r ctl.Request) ctl.Response {
+	srv, err := core.ListenCtl(sock, func(r core.CtlRequest) core.CtlResponse {
 		got = r.Cmd + "|" + r.Line
 		if r.Line == ":bad" {
-			return ctl.Response{Error: "no", OK: false, Message: ""}
+			return core.CtlResponse{Error: "no", OK: false, Message: ""}
 		}
-		return ctl.Response{OK: true, Message: "done", Error: ""}
+		return core.CtlResponse{OK: true, Message: "done", Error: ""}
 	}, i18n.Text)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer srv.Close()
-	t.Setenv(ctl.EnvSocket, sock)
+	t.Setenv(core.EnvSocket, sock)
 	var out, errOut []string
 	o := func(s string) { out = append(out, s) }
 	e := func(s string) { errOut = append(errOut, s) }
@@ -97,10 +96,10 @@ func TestRunExec(t *testing.T) {
 func isolate(t *testing.T) string {
 	t.Helper()
 	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
-	for _, k := range []string{ctl.EnvSocket, ctl.EnvHerdr, ctl.EnvHerdrWorkspace, ctl.EnvHerdrPane, ctl.EnvGUIWorkspace} {
+	for _, k := range []string{core.EnvSocket, core.EnvHerdr, core.EnvHerdrWorkspace, core.EnvHerdrPane, core.EnvGUIWorkspace} {
 		t.Setenv(k, "")
 	}
-	dir, err := ctl.SocketDir(buildinfo.Suffix(), true)
+	dir, err := core.SocketDir(buildinfo.Suffix(), true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,7 +108,7 @@ func isolate(t *testing.T) string {
 
 func listen(t *testing.T, path string) *core.CtlServer {
 	t.Helper()
-	srv, err := core.ListenCtl(path, func(ctl.Request) ctl.Response { return ctl.Response{OK: true, Error: "", Message: ""} }, i18n.Text)
+	srv, err := core.ListenCtl(path, func(core.CtlRequest) core.CtlResponse { return core.CtlResponse{OK: true, Error: "", Message: ""} }, i18n.Text)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -120,7 +119,7 @@ func listen(t *testing.T, path string) *core.CtlServer {
 func TestFindSocketPrefersEnv(t *testing.T) {
 	dir := isolate(t)
 	listen(t, filepath.Join(dir, "1.sock"))
-	t.Setenv(ctl.EnvSocket, "/nowhere/x.sock")
+	t.Setenv(core.EnvSocket, "/nowhere/x.sock")
 	if got, err := FindSocket(); err != nil || got != "/nowhere/x.sock" {
 		t.Fatalf("got %q, %v", got, err)
 	}
@@ -157,9 +156,9 @@ func TestFindSocketUsesTheOnlyEditor(t *testing.T) {
 
 func TestHerdrLink(t *testing.T) {
 	dir := isolate(t)
-	t.Setenv(ctl.EnvHerdr, "1")
-	t.Setenv(ctl.EnvHerdrWorkspace, "w1")
-	t.Setenv(ctl.EnvHerdrPane, "w1:p2")
+	t.Setenv(core.EnvHerdr, "1")
+	t.Setenv(core.EnvHerdrWorkspace, "w1")
+	t.Setenv(core.EnvHerdrPane, "w1:p2")
 	srv := listen(t, filepath.Join(dir, "1.sock"))
 	link := filepath.Join(dir, "herdr-w1", "w1_p2.sock")
 	if target, err := os.Readlink(link); err != nil || target != srv.Path {
@@ -170,27 +169,27 @@ func TestHerdrLink(t *testing.T) {
 		t.Fatalf("same pane: got %q, %v", got, err)
 	}
 	// Another pane of the workspace without an editor still reaches the only one.
-	t.Setenv(ctl.EnvHerdrPane, "w1:p9")
+	t.Setenv(core.EnvHerdrPane, "w1:p9")
 	if got, err := FindSocket(); err != nil || got != link {
 		t.Fatalf("other pane: got %q, %v", got, err)
 	}
-	t.Setenv(ctl.EnvHerdrPane, "")
+	t.Setenv(core.EnvHerdrPane, "")
 	if got, err := FindSocket(); err != nil || got != link {
 		t.Fatalf("no pane: got %q, %v", got, err)
 	}
 	// Another workspace does not see it, even though it is the only editor.
-	t.Setenv(ctl.EnvHerdrWorkspace, "w2")
+	t.Setenv(core.EnvHerdrWorkspace, "w2")
 	if _, err := FindSocket(); err == nil {
 		t.Fatal("other workspace: expected error")
 	}
 	// A second editor in the workspace makes the choice ambiguous.
-	t.Setenv(ctl.EnvHerdrWorkspace, "w1")
-	t.Setenv(ctl.EnvHerdrPane, "w1:p3")
+	t.Setenv(core.EnvHerdrWorkspace, "w1")
+	t.Setenv(core.EnvHerdrPane, "w1:p3")
 	second := listen(t, filepath.Join(dir, "2.sock"))
 	if got, err := FindSocket(); err != nil || got != filepath.Join(dir, "herdr-w1", "w1_p3.sock") {
 		t.Fatalf("own pane with two editors: got %q, %v", got, err)
 	}
-	t.Setenv(ctl.EnvHerdrPane, "")
+	t.Setenv(core.EnvHerdrPane, "")
 	if _, err := FindSocket(); err == nil {
 		t.Fatal("two editors in the workspace: expected error")
 	}
@@ -213,8 +212,8 @@ func TestHerdrLink(t *testing.T) {
 
 func TestHerdrLinkWithoutPane(t *testing.T) {
 	dir := isolate(t)
-	t.Setenv(ctl.EnvHerdr, "1")
-	t.Setenv(ctl.EnvHerdrWorkspace, "w1")
+	t.Setenv(core.EnvHerdr, "1")
+	t.Setenv(core.EnvHerdrWorkspace, "w1")
 	listen(t, filepath.Join(dir, "1.sock"))
 	entries, err := os.ReadDir(filepath.Join(dir, "herdr-w1"))
 	if err != nil || len(entries) != 1 || !strings.HasPrefix(entries[0].Name(), "pid-") {
@@ -224,7 +223,7 @@ func TestHerdrLinkWithoutPane(t *testing.T) {
 
 func TestNoHerdrLinkOutsideHerdr(t *testing.T) {
 	dir := isolate(t)
-	t.Setenv(ctl.EnvHerdrWorkspace, "w1")
+	t.Setenv(core.EnvHerdrWorkspace, "w1")
 	listen(t, filepath.Join(dir, "1.sock"))
 	if _, err := os.Stat(filepath.Join(dir, "herdr-w1")); !os.IsNotExist(err) {
 		t.Fatalf("link made outside herdr: %v", err)
@@ -239,8 +238,8 @@ func TestFindSocketGUIWorkspaceLink(t *testing.T) {
 	shj := filepath.Join(dir, "1.sock")
 	listen(t, serve)
 	listen(t, shj)
-	t.Setenv(ctl.EnvSocket, serve)
-	t.Setenv(ctl.EnvGUIWorkspace, "w1")
+	t.Setenv(core.EnvSocket, serve)
+	t.Setenv(core.EnvGUIWorkspace, "w1")
 
 	// まだ shj がいない。ターミナルは先に開いている。
 	if got, err := FindSocket(); err != nil || got != serve {
@@ -248,7 +247,7 @@ func TestFindSocketGUIWorkspaceLink(t *testing.T) {
 	}
 
 	// あとから shj が起動してリンクが置かれる。
-	link := ctl.GUILinkPath(dir, "w1")
+	link := core.GUILinkPath(dir, "w1")
 	if err := os.MkdirAll(filepath.Dir(link), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -258,7 +257,7 @@ func TestFindSocketGUIWorkspaceLink(t *testing.T) {
 	if got, err := FindSocket(); err != nil || got != link {
 		t.Fatalf("link: %q %v", got, err)
 	}
-	if resp, err := Call(ctl.Request{
+	if resp, err := Call(core.CtlRequest{
 		Cmd:   "diff",
 		Op:    "",
 		Path:  "",
@@ -270,14 +269,14 @@ func TestFindSocketGUIWorkspaceLink(t *testing.T) {
 	}
 
 	// 別のワークスペースのリンクは使わない。
-	t.Setenv(ctl.EnvGUIWorkspace, "w2")
+	t.Setenv(core.EnvGUIWorkspace, "w2")
 	if got, _ := FindSocket(); got != serve {
 		t.Fatalf("other workspace: %q", got)
 	}
 
 	// shj が落ちてリンクだけ残っても、serve へ戻る。
-	t.Setenv(ctl.EnvGUIWorkspace, "w3")
-	dead := ctl.GUILinkPath(dir, "w3")
+	t.Setenv(core.EnvGUIWorkspace, "w3")
+	dead := core.GUILinkPath(dir, "w3")
 	os.MkdirAll(filepath.Dir(dead), 0o700)
 	os.Symlink(filepath.Join(dir, "gone.sock"), dead)
 	if got, _ := FindSocket(); got != serve {
@@ -292,19 +291,19 @@ func TestRunPoint(t *testing.T) {
 	}
 	defer os.RemoveAll(dir)
 	sock := filepath.Join(dir, "s.sock")
-	var got ctl.Request
-	srv, err := core.ListenCtl(sock, func(r ctl.Request) ctl.Response {
+	var got core.CtlRequest
+	srv, err := core.ListenCtl(sock, func(r core.CtlRequest) core.CtlResponse {
 		got = r
 		if r.Line == "99" {
-			return ctl.Response{Error: "outside", OK: false, Message: ""}
+			return core.CtlResponse{Error: "outside", OK: false, Message: ""}
 		}
-		return ctl.Response{OK: true, Error: "", Message: ""}
+		return core.CtlResponse{OK: true, Error: "", Message: ""}
 	}, i18n.Text)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer srv.Close()
-	t.Setenv(ctl.EnvSocket, sock)
+	t.Setenv(core.EnvSocket, sock)
 	var out, errOut []string
 	o := func(s string) { out = append(out, s) }
 	e := func(s string) { errOut = append(errOut, s) }
@@ -312,7 +311,7 @@ func TestRunPoint(t *testing.T) {
 		t.Fatalf("out=%v err=%v", out, errOut)
 	}
 	abs, _ := filepath.Abs("a.go")
-	if !reflect.DeepEqual(got, ctl.Request{
+	if !reflect.DeepEqual(got, core.CtlRequest{
 		Cmd:   "point",
 		Path:  abs,
 		Line:  "3-5",
@@ -336,16 +335,16 @@ func TestRunPoint(t *testing.T) {
 func TestRunTour(t *testing.T) {
 	dir := t.TempDir()
 	sock := filepath.Join(dir, "s.sock")
-	var got ctl.Request
-	srv, err := core.ListenCtl(sock, func(r ctl.Request) ctl.Response {
+	var got core.CtlRequest
+	srv, err := core.ListenCtl(sock, func(r core.CtlRequest) core.CtlResponse {
 		got = r
-		return ctl.Response{OK: true, Error: "", Message: ""}
+		return core.CtlResponse{OK: true, Error: "", Message: ""}
 	}, i18n.Text)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer srv.Close()
-	t.Setenv(ctl.EnvSocket, sock)
+	t.Setenv(core.EnvSocket, sock)
 	var out, errOut []string
 	o := func(s string) { out = append(out, s) }
 	e := func(s string) { errOut = append(errOut, s) }
@@ -356,7 +355,7 @@ func TestRunTour(t *testing.T) {
 		t.Fatalf("out=%v err=%v", out, errOut)
 	}
 	abs, _ := filepath.Abs("a.go")
-	want := ctl.Request{Cmd: "tour", Stops: []ctl.TourStop{
+	want := core.CtlRequest{Cmd: "tour", Stops: []core.TourStop{
 		{Path: abs, Line: "35-37", Text: "the words"},
 		{Path: "/abs/b.go", Line: "12", Text: ""},
 	},
@@ -378,7 +377,7 @@ func TestRunTour(t *testing.T) {
 
 	for _, bad := range []string{`{"path": "a.go"}`, `not json`, `[{"line": "3"}]`} {
 		os.WriteFile(f, []byte(bad), 0o644)
-		got = ctl.Request{
+		got = core.CtlRequest{
 			Cmd:   "",
 			Op:    "",
 			Path:  "",

@@ -5,8 +5,8 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/mm1995tk/shijimi-editor/core/ctl"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/ctl"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/agent"
 )
@@ -32,17 +32,17 @@ type PointFade struct{ seq int }
 func (PointFade) isEvent() {}
 
 // ctlPoint handles "point" of the control socket: shj point <path> <lines> [text].
-func (a *Core) ctlPoint(r ctl.Request) (CtlResponse, []Effect) {
+func (a *Core) ctlPoint(r ctl.Request) (CtlAnswer, []Effect) {
 	p, m := agent.PointerOf(r.Path, r.Line, r.Text)
 	if !m.IsZero() {
-		return CtlResponse{Error: m, OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
+		return CtlAnswer{Error: m, OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
 	}
 	p.Title, p.Hint = msg.T("point.title"), msg.T("point.hint")
 	m, effs := a.pointAt(p, pointFade)
 	if !m.IsZero() {
-		return CtlResponse{Error: m, OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
+		return CtlAnswer{Error: m, OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
 	}
-	return CtlResponse{OK: true, Error: msg.Msg{Key: "", Args: nil}, Message: msg.Msg{Key: "", Args: nil}}, effs
+	return CtlAnswer{OK: true, Error: msg.Msg{Key: "", Args: nil}, Message: msg.Msg{Key: "", Args: nil}}, effs
 }
 
 // pointAt shows p: it opens its file (the diff of it when it is one of the

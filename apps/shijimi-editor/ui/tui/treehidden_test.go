@@ -11,7 +11,6 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/ctl"
 )
 
 // The shj in the primary terminal of a GUI workspace has no file tree: the GUI
@@ -103,7 +102,7 @@ func TestTreeHiddenNoTabSpaceLeader(t *testing.T) {
 func TestFileReporter(t *testing.T) {
 	a := newTestApp(t, "hello\n")
 	var got []string
-	a.SetFileReporter(func(f ctl.PrimaryFile) { got = append(got, f.File) })
+	a.SetFileReporter(func(f core.PrimaryFile) { got = append(got, f.File) })
 	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 	first := a.core.Cur().Path()
@@ -150,8 +149,8 @@ func TestFileReporterDiff(t *testing.T) {
 	a := newTestApp(t, "hello\n")
 	a.core.SetTreeHidden(true)
 	a.core.GUI.SetChanges(true)
-	var got []ctl.PrimaryFile
-	a.SetFileReporter(func(f ctl.PrimaryFile) { got = append(got, f) })
+	var got []core.PrimaryFile
+	a.SetFileReporter(func(f core.PrimaryFile) { got = append(got, f) })
 	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 	if len(got) != 1 || got[0].Diff != nil {
 		t.Fatalf("at the start: %+v", got)

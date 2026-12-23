@@ -1,16 +1,16 @@
 // Package config holds the setting that the UIs share and the
 // core does not read: the language of the UI text. (How things look that the
 // core draws with, such as line numbers and the theme, are the core's own
-// settings: core/config.) A UI registers Section with core/config's
-// Options.Sections and reads the value with Of.
+// settings: core.Config.) A UI registers Section in core.ConfigOptions.Sections
+// and reads the value with Of.
 package config
 
 import (
-	"github.com/mm1995tk/shijimi-editor/core/config"
+	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
 )
 
-// Name is the name of Section in config.Config.Value.
+// Name is the name of Section in core.Config.Value.
 const Name = "ui"
 
 // Settings are the shared settings of config.toml.
@@ -26,18 +26,18 @@ func Default() *Settings {
 	return &settings
 }
 
-// Section is what the UI registers in config.Options.Sections.
-var Section = config.Section{
+// Section is what the UI registers in core.ConfigOptions.Sections.
+var Section = core.ConfigSection{
 	Name: Name,
-	Schema: map[string]config.Field{
-		"ui-language": config.String.Check(checkUILanguage),
+	Schema: map[string]core.ConfigField{
+		"ui-language": core.ConfigString().Check(checkUILanguage),
 	},
-	New: func() config.Value { return Default() },
+	New: func() core.ConfigValue { return Default() },
 }
 
 // Of is the shared settings of c: the defaults when c did not read them
 // (a nil Config, or one made by hand).
-func Of(c *config.Config) *Settings {
+func Of(c *core.Config) *Settings {
 	if s, ok := c.Value(Name).(*Settings); ok {
 		return s
 	}

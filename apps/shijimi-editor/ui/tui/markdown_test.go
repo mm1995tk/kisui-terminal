@@ -12,7 +12,6 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/config"
 	"github.com/mm1995tk/shijimi-editor/core/coretest"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/draw"
 )
@@ -29,8 +28,8 @@ func TestMermaidRenderWithExternalCommand(t *testing.T) {
 	b := core.NewBuffer()
 	b.Insert("# t\n\n```mermaid\ngraph TD; A-->B\n```\n")
 	b.Path = "x.md"
-	config2 := config.Config{
-		Editor: config.Editor{
+	config2 := core.Config{
+		Editor: core.ConfigEditor{
 			MermaidCommand: "cp " + core.ShellQuote(src) + " {out}",
 			AutoSave:       false,
 			AutoSaveDelay:  0,
@@ -41,9 +40,9 @@ func TestMermaidRenderWithExternalCommand(t *testing.T) {
 			IndentGuides:   false,
 			Theme:          "",
 		},
-		Keys:      config.Keys{Normal: nil, Insert: nil, Select: nil},
-		Search:    config.Search{Exclude: nil, Include: nil},
-		PR:        config.PR{Hosts: nil},
+		Keys:      core.ConfigKeys{Normal: nil, Insert: nil, Select: nil},
+		Search:    core.ConfigSearch{Exclude: nil, Include: nil},
+		PR:        core.ConfigPR{Hosts: nil},
 		Languages: nil,
 		Servers:   nil,
 		Sources:   nil,
@@ -86,8 +85,8 @@ func TestMermaidJobRestoredAfterTabSwitch(t *testing.T) {
 	b1 := core.NewBuffer()
 	b1.Insert("other")
 	b1.Path = "b.md"
-	config2 := config.Config{
-		Editor: config.Editor{
+	config2 := core.Config{
+		Editor: core.ConfigEditor{
 			MermaidCommand: "true {in} {out}",
 			AutoSave:       false,
 			AutoSaveDelay:  0,
@@ -98,9 +97,9 @@ func TestMermaidJobRestoredAfterTabSwitch(t *testing.T) {
 			IndentGuides:   false,
 			Theme:          "",
 		},
-		Keys:      config.Keys{Normal: nil, Insert: nil, Select: nil},
-		Search:    config.Search{Exclude: nil, Include: nil},
-		PR:        config.PR{Hosts: nil},
+		Keys:      core.ConfigKeys{Normal: nil, Insert: nil, Select: nil},
+		Search:    core.ConfigSearch{Exclude: nil, Include: nil},
+		PR:        core.ConfigPR{Hosts: nil},
 		Languages: nil,
 		Servers:   nil,
 		Sources:   nil,
@@ -134,8 +133,8 @@ func TestTogglePreviewCyclesToFullWidth(t *testing.T) {
 	b := core.NewBuffer()
 	b.Insert("# 見出し\n")
 	b.Path = "x.md"
-	config2 := config.Config{
-		Editor: config.Editor{
+	config2 := core.Config{
+		Editor: core.ConfigEditor{
 			AutoSave:       false,
 			AutoSaveDelay:  0,
 			WatchFiles:     false,
@@ -146,9 +145,9 @@ func TestTogglePreviewCyclesToFullWidth(t *testing.T) {
 			IndentGuides:   false,
 			Theme:          "",
 		},
-		Keys:      config.Keys{Normal: nil, Insert: nil, Select: nil},
-		Search:    config.Search{Exclude: nil, Include: nil},
-		PR:        config.PR{Hosts: nil},
+		Keys:      core.ConfigKeys{Normal: nil, Insert: nil, Select: nil},
+		Search:    core.ConfigSearch{Exclude: nil, Include: nil},
+		PR:        core.ConfigPR{Hosts: nil},
 		Languages: nil,
 		Servers:   nil,
 		Sources:   nil,
@@ -201,8 +200,8 @@ func TestFullPreviewBlocksEditing(t *testing.T) {
 	b := core.NewBuffer()
 	b.Insert("# 見出し\n")
 	b.Path = "x.md"
-	config2 := config.Config{
-		Editor: config.Editor{
+	config2 := core.Config{
+		Editor: core.ConfigEditor{
 			AutoSave:       false,
 			AutoSaveDelay:  0,
 			WatchFiles:     false,
@@ -213,9 +212,9 @@ func TestFullPreviewBlocksEditing(t *testing.T) {
 			IndentGuides:   false,
 			Theme:          "",
 		},
-		Keys:      config.Keys{Normal: nil, Insert: nil, Select: nil},
-		Search:    config.Search{Exclude: nil, Include: nil},
-		PR:        config.PR{Hosts: nil},
+		Keys:      core.ConfigKeys{Normal: nil, Insert: nil, Select: nil},
+		Search:    core.ConfigSearch{Exclude: nil, Include: nil},
+		PR:        core.ConfigPR{Hosts: nil},
 		Languages: nil,
 		Servers:   nil,
 		Sources:   nil,
@@ -252,8 +251,8 @@ func TestFullPreviewBlocksLeaderAndInsertPaste(t *testing.T) {
 	b := core.NewBuffer()
 	b.Insert("abc\n")
 	b.Path = "x.md"
-	config2 := config.Config{
-		Editor: config.Editor{
+	config2 := core.Config{
+		Editor: core.ConfigEditor{
 			AutoSave:       false,
 			AutoSaveDelay:  0,
 			WatchFiles:     false,
@@ -264,9 +263,9 @@ func TestFullPreviewBlocksLeaderAndInsertPaste(t *testing.T) {
 			IndentGuides:   false,
 			Theme:          "",
 		},
-		Keys:      config.Keys{Normal: nil, Insert: nil, Select: nil},
-		Search:    config.Search{Exclude: nil, Include: nil},
-		PR:        config.PR{Hosts: nil},
+		Keys:      core.ConfigKeys{Normal: nil, Insert: nil, Select: nil},
+		Search:    core.ConfigSearch{Exclude: nil, Include: nil},
+		PR:        core.ConfigPR{Hosts: nil},
 		Languages: nil,
 		Servers:   nil,
 		Sources:   nil,
@@ -321,8 +320,8 @@ func TestMarkdownImageInPreview(t *testing.T) {
 	b := core.NewBuffer()
 	b.Insert("# t\n\n![図](a.png)\n\n![無い](missing.png)\n\n![外](https://example.com/x.png)\n")
 	b.Path = filepath.Join(dir, "x.md")
-	config2 := config.Config{
-		Editor: config.Editor{
+	config2 := core.Config{
+		Editor: core.ConfigEditor{
 			AutoSave:       false,
 			AutoSaveDelay:  0,
 			WatchFiles:     false,
@@ -333,9 +332,9 @@ func TestMarkdownImageInPreview(t *testing.T) {
 			IndentGuides:   false,
 			Theme:          "",
 		},
-		Keys:      config.Keys{Normal: nil, Insert: nil, Select: nil},
-		Search:    config.Search{Exclude: nil, Include: nil},
-		PR:        config.PR{Hosts: nil},
+		Keys:      core.ConfigKeys{Normal: nil, Insert: nil, Select: nil},
+		Search:    core.ConfigSearch{Exclude: nil, Include: nil},
+		PR:        core.ConfigPR{Hosts: nil},
 		Languages: nil,
 		Servers:   nil,
 		Sources:   nil,
@@ -386,8 +385,8 @@ func TestMarkdownImageReloadedWhenFileChanges(t *testing.T) {
 	b := core.NewBuffer()
 	b.Insert("![図](out.png)\n")
 	b.Path = filepath.Join(dir, "x.md")
-	config2 := config.Config{
-		Editor: config.Editor{
+	config2 := core.Config{
+		Editor: core.ConfigEditor{
 			AutoSave:       false,
 			AutoSaveDelay:  0,
 			WatchFiles:     false,
@@ -398,9 +397,9 @@ func TestMarkdownImageReloadedWhenFileChanges(t *testing.T) {
 			IndentGuides:   false,
 			Theme:          "",
 		},
-		Keys:      config.Keys{Normal: nil, Insert: nil, Select: nil},
-		Search:    config.Search{Exclude: nil, Include: nil},
-		PR:        config.PR{Hosts: nil},
+		Keys:      core.ConfigKeys{Normal: nil, Insert: nil, Select: nil},
+		Search:    core.ConfigSearch{Exclude: nil, Include: nil},
+		PR:        core.ConfigPR{Hosts: nil},
 		Languages: nil,
 		Servers:   nil,
 		Sources:   nil,

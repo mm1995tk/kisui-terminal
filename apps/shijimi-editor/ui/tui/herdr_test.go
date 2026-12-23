@@ -6,7 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mm1995tk/shijimi-editor/core/config"
 	tuicfg "github.com/mm1995tk/shijimi-editor/ui/tui/config"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/mux"
 
@@ -251,8 +250,8 @@ func TestMuxConfigReload(t *testing.T) {
 	}
 	a.mux.id, a.mux.visible = "w1-p2", true
 	// :config-reload puts a new configuration in place
-	config2 := config.Config{
-		Editor: config.Editor{
+	config2 := core.Config{
+		Editor: core.ConfigEditor{
 			AutoSave:       false,
 			AutoSaveDelay:  0,
 			WatchFiles:     false,
@@ -263,9 +262,9 @@ func TestMuxConfigReload(t *testing.T) {
 			IndentGuides:   false,
 			Theme:          "",
 		},
-		Keys:      config.Keys{Normal: nil, Insert: nil, Select: nil},
-		Search:    config.Search{Exclude: nil, Include: nil},
-		PR:        config.PR{Hosts: nil},
+		Keys:      core.ConfigKeys{Normal: nil, Insert: nil, Select: nil},
+		Search:    core.ConfigSearch{Exclude: nil, Include: nil},
+		PR:        core.ConfigPR{Hosts: nil},
 		Languages: nil,
 		Servers:   nil,
 		Sources:   nil,

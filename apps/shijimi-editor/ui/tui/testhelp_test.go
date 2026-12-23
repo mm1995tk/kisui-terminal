@@ -16,7 +16,6 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/config"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
 )
 
@@ -369,7 +368,7 @@ func splitApp(t *testing.T) (*App, []string) {
 // appWithTabs is an App whose editor, made by New on an empty folder, shows
 // tabs with the focus on the editor; cfg, when not nil, takes the place of the
 // configuration read.
-func appWithTabs(t *testing.T, cfg *config.Config, tabs ...*core.Tab) *App {
+func appWithTabs(t *testing.T, cfg *core.Config, tabs ...*core.Tab) *App {
 	t.Helper()
 	a := mustNew(t.TempDir(), "")
 	if cfg != nil {
@@ -394,6 +393,6 @@ func mustNew(dir, file string) *App {
 func testBuild() core.Build {
 	return core.Build{
 		Version: "dev",
-		Config:  config.Options{Sections: []config.Section{uicfg.Section, tuicfg.Section(false)}, DirSuffix: "", NoProject: false},
+		Config:  core.ConfigOptions{Sections: []core.ConfigSection{uicfg.Section, tuicfg.Section(false)}, DirSuffix: "", NoProject: false},
 	}
 }

@@ -8,7 +8,6 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/ctl"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/draw"
 )
 
@@ -16,8 +15,8 @@ import (
 // test when it is refused.
 func mark(t *testing.T, a *App, path, line, text string) {
 	t.Helper()
-	ch := make(chan core.CtlResponse, 1)
-	a.Update(core.CtlRequest{Req: ctl.Request{
+	ch := make(chan core.CtlAnswer, 1)
+	a.Update(core.CtlCall{Req: core.CtlRequest{
 		Cmd:   "mark",
 		Op:    "add",
 		Path:  path,

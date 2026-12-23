@@ -5,8 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/mm1995tk/shijimi-editor/core/ctl"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/ctl"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/diff"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
@@ -20,8 +20,8 @@ import (
 )
 
 func ctlCall(a *Core, r ctl.Request) ctl.Response {
-	ch := make(chan CtlResponse, 1)
-	for _, e := range a.handleCtl(CtlRequest{Req: r, Reply: ch}) {
+	ch := make(chan CtlAnswer, 1)
+	for _, e := range a.handleCtl(CtlCall{Req: r, Reply: ch}) {
 		if rc, ok := e.(ReplyCtl); ok {
 			rc.To <- rc.Resp
 		}

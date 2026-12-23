@@ -5,7 +5,7 @@ package cli
 import (
 	"fmt"
 
-	"github.com/mm1995tk/shijimi-editor/core/ctl"
+	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/buildinfo"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
 )
@@ -30,6 +30,6 @@ func Help() {
 	fmt.Println(i18n.T("help.mark"))
 	fmt.Println(i18n.T("help.skill"))
 	fmt.Println("       shj -v, --version")
-	fmt.Println(i18n.T("help.sub1") + ctl.EnvSocket + i18n.T("help.sub2"))
+	fmt.Println(i18n.T("help.sub1") + core.EnvSocket + i18n.T("help.sub2"))
 	fmt.Println(i18n.T("help.samename"))
 }

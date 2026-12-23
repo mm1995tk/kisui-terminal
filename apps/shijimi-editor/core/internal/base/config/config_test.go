@@ -500,8 +500,8 @@ func TestSections(t *testing.T) {
 	sec := Section{
 		Name: "test",
 		Schema: map[string]Field{
-			"colour": String,
-			"editor": Table(map[string]Field{"size": Int}),
+			"colour": String(),
+			"editor": Table(map[string]Field{"size": Int()}),
 		},
 		New: func() Value {
 			testValue2 := testValue{merged: nil}

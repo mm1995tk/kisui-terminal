@@ -5,17 +5,17 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/mm1995tk/shijimi-editor/core/ctl"
+	"github.com/mm1995tk/shijimi-editor/core"
 )
 
 func TestMarkRequest(t *testing.T) {
 	wd, _ := os.Getwd()
 	for _, c := range []struct {
 		args []string
-		want ctl.Request
+		want core.CtlRequest
 		ok   bool
 	}{
-		{args: []string{"add", "a.go", "37", "check", "this"}, want: ctl.Request{
+		{args: []string{"add", "a.go", "37", "check", "this"}, want: core.CtlRequest{
 			Cmd:   "mark",
 			Op:    "add",
 			Path:  filepath.Join(wd, "a.go"),
@@ -23,7 +23,7 @@ func TestMarkRequest(t *testing.T) {
 			Text:  "check this",
 			Stops: nil,
 		}, ok: true},
-		{args: []string{"list"}, want: ctl.Request{
+		{args: []string{"list"}, want: core.CtlRequest{
 			Cmd:   "mark",
 			Op:    "list",
 			Path:  "",
@@ -31,7 +31,7 @@ func TestMarkRequest(t *testing.T) {
 			Text:  "",
 			Stops: nil,
 		}, ok: true},
-		{args: []string{"clear"}, want: ctl.Request{
+		{args: []string{"clear"}, want: core.CtlRequest{
 			Cmd:   "mark",
 			Op:    "clear",
 			Path:  "",
@@ -39,7 +39,7 @@ func TestMarkRequest(t *testing.T) {
 			Text:  "",
 			Stops: nil,
 		}, ok: true},
-		{args: []string{"clear", "a.go"}, want: ctl.Request{
+		{args: []string{"clear", "a.go"}, want: core.CtlRequest{
 			Cmd:   "mark",
 			Op:    "clear",
 			Path:  filepath.Join(wd, "a.go"),
@@ -47,7 +47,7 @@ func TestMarkRequest(t *testing.T) {
 			Text:  "",
 			Stops: nil,
 		}, ok: true},
-		{args: nil, want: ctl.Request{
+		{args: nil, want: core.CtlRequest{
 			Cmd:   "",
 			Op:    "",
 			Path:  "",
@@ -55,7 +55,7 @@ func TestMarkRequest(t *testing.T) {
 			Text:  "",
 			Stops: nil,
 		}, ok: false},
-		{args: []string{"add", "a.go", "37"}, want: ctl.Request{
+		{args: []string{"add", "a.go", "37"}, want: core.CtlRequest{
 			Cmd:   "",
 			Op:    "",
 			Path:  "",
@@ -63,7 +63,7 @@ func TestMarkRequest(t *testing.T) {
 			Text:  "",
 			Stops: nil,
 		}, ok: false},
-		{args: []string{"list", "x"}, want: ctl.Request{
+		{args: []string{"list", "x"}, want: core.CtlRequest{
 			Cmd:   "",
 			Op:    "",
 			Path:  "",
@@ -71,7 +71,7 @@ func TestMarkRequest(t *testing.T) {
 			Text:  "",
 			Stops: nil,
 		}, ok: false},
-		{args: []string{"clear", "a", "b"}, want: ctl.Request{
+		{args: []string{"clear", "a", "b"}, want: core.CtlRequest{
 			Cmd:   "",
 			Op:    "",
 			Path:  "",
@@ -79,7 +79,7 @@ func TestMarkRequest(t *testing.T) {
 			Text:  "",
 			Stops: nil,
 		}, ok: false},
-		{args: []string{"remove"}, want: ctl.Request{
+		{args: []string{"remove"}, want: core.CtlRequest{
 			Cmd:   "",
 			Op:    "",
 			Path:  "",

@@ -8,7 +8,6 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/ctl"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/mouse"
 )
 
@@ -53,10 +52,10 @@ func TestSelectionCopyAsksTheGUI(t *testing.T) {
 	a := newTestApp(t, "hello world\nsecond\n")
 	var ops []string
 	fail := false
-	a.SetGUIPane(func(r ctl.PaneRequest) (ctl.PaneReply, error) {
+	a.SetGUIPane(func(r core.PaneRequest) (core.PaneReply, error) {
 		ops = append(ops, r.Op)
 		if fail {
-			return ctl.PaneReply{
+			return core.PaneReply{
 				OK:    false,
 				Error: "",
 				ID:    "",
@@ -64,7 +63,7 @@ func TestSelectionCopyAsksTheGUI(t *testing.T) {
 				Lines: nil,
 			}, errors.New("unknown op")
 		}
-		return ctl.PaneReply{
+		return core.PaneReply{
 			OK:    true,
 			Error: "",
 			ID:    "",

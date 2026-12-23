@@ -9,7 +9,6 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/ctl"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/caret"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/termpanel"
 )
@@ -39,7 +38,7 @@ type App struct {
 }
 
 // New creates the app rooted at dir, optionally opening file. A mistake in a
-// configuration file is the error (a *config.Error), and there is no app.
+// configuration file is the error (a *core.ConfigError), and there is no app.
 func New(dir, file string, b core.Build) (*App, error) {
 	abs, _ := filepath.Abs(dir)
 	return start(abs, true, func(a *App) (*core.Core, error) { return core.New(a, dir, file, b) })
@@ -110,7 +109,7 @@ func start(dir string, showSide bool, newCore func(*App) (*core.Core, error)) (*
 		askReleases: false,
 		quitting:    false,
 		later:       nil,
-		report: fileReport{to: nil, last: ctl.PrimaryFile{
+		report: fileReport{to: nil, last: core.PrimaryFile{
 			File:       "",
 			Diff:       nil,
 			Restricted: false,

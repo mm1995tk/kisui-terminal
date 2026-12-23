@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/mm1995tk/shijimi-editor/core/config"
+	"github.com/mm1995tk/shijimi-editor/core"
 )
 
 // The examples the manual and the README show must keep loading, with the
@@ -79,7 +79,7 @@ language-servers = [{ name = "my-gopls", except-features = ["format"] }]
 [language.indent]
 unit = "  "
 `)
-	if _, err := config.Load(root, configOptions()); err != nil {
+	if _, err := core.LoadConfig(root, configOptions()); err != nil {
 		t.Fatal(err)
 	}
 }

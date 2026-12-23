@@ -2,7 +2,6 @@ package cmd
 
 import (
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/config"
 	"github.com/mm1995tk/shijimi-editor/ui/cli"
 	tuicfg "github.com/mm1995tk/shijimi-editor/ui/tui/config"
 )
@@ -21,10 +20,10 @@ func coreBuild() core.Build {
 // configOptions is what the configuration is told about this build: the
 // directory, and the settings of the UIs (with the keys of kisui-terminal,
 // which reads the same file; all are accepted in every file).
-func configOptions() config.Options {
-	return config.Options{
+func configOptions() core.ConfigOptions {
+	return core.ConfigOptions{
 		DirSuffix: cli.Suffix(),
-		Sections:  []config.Section{cli.Section, tuicfg.Section(cli.IsNightly())},
+		Sections:  []core.ConfigSection{cli.Section, tuicfg.Section(cli.IsNightly())},
 		NoProject: false,
 	}
 }

@@ -5,19 +5,19 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/mm1995tk/shijimi-editor/core/ctl"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/ctl"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 )
 
 // handleCtl runs a control-socket request. The answer goes out as a ReplyCtl
 // Effect, followed by whatever the command itself asked for.
-func (a *Core) handleCtl(m CtlRequest) []Effect {
+func (a *Core) handleCtl(m CtlCall) []Effect {
 	var cmd []Effect
-	var resp CtlResponse
+	var resp CtlAnswer
 	switch m.Req.Cmd {
 	case "diff":
-		resp = CtlResponse{OK: true, Error: msg.Msg{Key: "", Args: nil}, Message: msg.Msg{Key: "", Args: nil}}
+		resp = CtlAnswer{OK: true, Error: msg.Msg{Key: "", Args: nil}, Message: msg.Msg{Key: "", Args: nil}}
 		f := a.Gd.ByAbs[m.Req.Path]
 		if m.Req.Path != "" && a.ChangesListInGUI() && !a.Gd.Loading && f != nil {
 			// A file of the list (the GUI sidebar shows it): open it as the list does,
@@ -32,7 +32,7 @@ func (a *Core) handleCtl(m CtlRequest) []Effect {
 		cmd = a.diffWithHead()
 		if m.Req.Path != "" {
 			if !a.OpenFile(m.Req.Path) {
-				resp = CtlResponse{Error: msg.T("ctl.cantopen").Add(m.Req.Path), OK: false, Message: msg.Msg{Key: "", Args: nil}}
+				resp = CtlAnswer{Error: msg.T("ctl.cantopen").Add(m.Req.Path), OK: false, Message: msg.Msg{Key: "", Args: nil}}
 				break
 			}
 			cmd = Batch(cmd, a.SetFocus(FocusEditor))
@@ -41,15 +41,15 @@ func (a *Core) handleCtl(m CtlRequest) []Effect {
 		// What the GUI file tree asks for when a file is pressed: open the file
 		// (an absolute path) and give the keys to the editor.
 		if !filepath.IsAbs(m.Req.Path) {
-			resp = CtlResponse{Error: msg.T("ctl.cantopen").Add(m.Req.Path), OK: false, Message: msg.Msg{Key: "", Args: nil}}
+			resp = CtlAnswer{Error: msg.T("ctl.cantopen").Add(m.Req.Path), OK: false, Message: msg.Msg{Key: "", Args: nil}}
 			break
 		}
 		a.pushJump()
 		if !a.OpenFile(m.Req.Path) {
-			resp = CtlResponse{Error: msg.T("ctl.cantopen").Add(m.Req.Path), OK: false, Message: msg.Msg{Key: "", Args: nil}}
+			resp = CtlAnswer{Error: msg.T("ctl.cantopen").Add(m.Req.Path), OK: false, Message: msg.Msg{Key: "", Args: nil}}
 			break
 		}
-		resp = CtlResponse{OK: true, Error: msg.Msg{Key: "", Args: nil}, Message: msg.Msg{Key: "", Args: nil}}
+		resp = CtlAnswer{OK: true, Error: msg.Msg{Key: "", Args: nil}, Message: msg.Msg{Key: "", Args: nil}}
 		cmd = a.SetFocus(FocusEditor)
 	case "exec":
 		resp, cmd = a.ctlExec(m.Req.Line)
@@ -62,7 +62,7 @@ func (a *Core) handleCtl(m CtlRequest) []Effect {
 	case "mark":
 		resp, cmd = a.ctlMark(m.Req)
 	default:
-		resp = CtlResponse{Error: msg.T("ctl.unknowncmd").Add(m.Req.Cmd), OK: false, Message: msg.Msg{Key: "", Args: nil}}
+		resp = CtlAnswer{Error: msg.T("ctl.unknowncmd").Add(m.Req.Cmd), OK: false, Message: msg.Msg{Key: "", Args: nil}}
 	}
 	return append([]Effect{ReplyCtl{To: m.Reply, Resp: resp}}, cmd...)
 }
@@ -71,7 +71,7 @@ func (a *Core) handleCtl(m CtlRequest) []Effect {
 // the shj can act on (s, r, R, x, Space and ":"): it is handled as if it was
 // pressed with the focus on our own list. It is refused unless the GUI shows
 // the list (the diff mode, with the GUI listing the changes of its base).
-func (a *Core) ctlChangesKey(line string) (CtlResponse, []Effect) {
+func (a *Core) ctlChangesKey(line string) (CtlAnswer, []Effect) {
 	var k keys.Key
 	switch line {
 	case "s", "r", "R", "x", ":":
@@ -85,17 +85,17 @@ func (a *Core) ctlChangesKey(line string) (CtlResponse, []Effect) {
 		}
 	case "space":
 	default:
-		return CtlResponse{Error: msg.T("ctl.unknowncmd").Add("changes-key " + line), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
+		return CtlAnswer{Error: msg.T("ctl.unknowncmd").Add("changes-key " + line), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
 	}
 	if !a.ChangesListInGUI() {
-		return CtlResponse{Error: msg.T("ctl.nochangeslist"), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
+		return CtlAnswer{Error: msg.T("ctl.nochangeslist"), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
 	}
 	a.GUI.changesSpace = false
 	if line == "space" {
 		a.GUI.changesSpace = true
-		return CtlResponse{OK: true, Error: msg.Msg{Key: "", Args: nil}, Message: msg.Msg{Key: "", Args: nil}}, nil
+		return CtlAnswer{OK: true, Error: msg.Msg{Key: "", Args: nil}, Message: msg.Msg{Key: "", Args: nil}}, nil
 	}
-	return CtlResponse{OK: true, Error: msg.Msg{Key: "", Args: nil}, Message: msg.Msg{Key: "", Args: nil}}, a.handleChangesKey(k)
+	return CtlAnswer{OK: true, Error: msg.Msg{Key: "", Args: nil}, Message: msg.Msg{Key: "", Args: nil}}, a.handleChangesKey(k)
 }
 
 // ReviewToRoot turns a repository-relative review path into one relative to
@@ -138,24 +138,24 @@ func agentNeedsHuman(name, arg string) bool {
 // ctlExec runs a ":" command for the control socket and reports how it went.
 // The command is the same one a person types; failures that ExecCommand only
 // shows in the status line are turned into the reply.
-func (a *Core) ctlExec(line string) (CtlResponse, []Effect) {
+func (a *Core) ctlExec(line string) (CtlAnswer, []Effect) {
 	line = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(line), ":"))
 	if line == "" {
-		return CtlResponse{Error: msg.T("ctl.emptycmd"), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
+		return CtlAnswer{Error: msg.T("ctl.emptycmd"), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
 	}
 	name, arg, _ := strings.Cut(line, " ")
 	arg = strings.TrimSpace(arg)
 	if agentForbidden[name] {
-		return CtlResponse{Error: msg.Cat(":", name, msg.T("ctl.noagent")), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
+		return CtlAnswer{Error: msg.Cat(":", name, msg.T("ctl.noagent")), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
 	}
 	switch name {
 	case "reload", "rl", "bc", "bclose", "buffer-close":
 		if t := a.curTab(); t != nil && t.dirty() {
-			return CtlResponse{Error: msg.Cat(msg.T("ctl.unsaved1"), name, msg.T("ctl.unsaved2")), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
+			return CtlAnswer{Error: msg.Cat(msg.T("ctl.unsaved1"), name, msg.T("ctl.unsaved2")), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
 		}
 	}
 	if agentNeedsHuman(name, arg) {
-		return CtlResponse{Error: msg.Cat(":", name, msg.T("ctl.needarg")), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
+		return CtlAnswer{Error: msg.Cat(":", name, msg.T("ctl.needarg")), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
 	}
 	a.Status.Msg, a.Status.Err = msg.Msg{Key: "", Args: nil}, false
 	cmd := a.ExecCommand(line)
@@ -164,34 +164,34 @@ func (a *Core) ctlExec(line string) (CtlResponse, []Effect) {
 	if a.Pal.Open || a.Cmd.Open {
 		a.Pal.Close()
 		a.Cmd.close()
-		return CtlResponse{Error: msg.Cat(":", name, msg.T("ctl.needhuman")), OK: false, Message: msg.Msg{Key: "", Args: nil}}, cmd
+		return CtlAnswer{Error: msg.Cat(":", name, msg.T("ctl.needhuman")), OK: false, Message: msg.Msg{Key: "", Args: nil}}, cmd
 	}
 	if a.Status.Err {
-		return CtlResponse{Error: a.Status.Msg, OK: false, Message: msg.Msg{Key: "", Args: nil}}, cmd
+		return CtlAnswer{Error: a.Status.Msg, OK: false, Message: msg.Msg{Key: "", Args: nil}}, cmd
 	}
-	return CtlResponse{OK: true, Message: a.Status.Msg, Error: msg.Msg{Key: "", Args: nil}}, cmd
+	return CtlAnswer{OK: true, Message: a.Status.Msg, Error: msg.Msg{Key: "", Args: nil}}, cmd
 }
 
-// CtlResponse is the answer to a control-socket request. Its texts are
+// CtlAnswer is the answer to a control-socket request. Its texts are
 // messages; the adapter of the socket turns them into text with Wire.
-type CtlResponse struct {
+type CtlAnswer struct {
 	OK      bool
 	Error   msg.Msg
 	Message msg.Msg // exec: the status line after the command
 }
 
 // Wire is r as the control socket carries it, with text translated by text.
-func (r CtlResponse) Wire(text func(msg.Msg) string) ctl.Response {
+func (r CtlAnswer) Wire(text func(msg.Msg) string) ctl.Response {
 	return ctl.Response{OK: r.OK, Error: text(r.Error), Message: text(r.Message)}
 }
 
 // ControlHandler adapts the control socket to a running front end: each
 // request is sent to the front end's Update loop (through send) as a
-// CtlRequest and the reply is awaited; text turns its messages into the UI's language.
+// CtlCall and the reply is awaited; text turns its messages into the UI's language.
 func ControlHandler(send func(any), text func(msg.Msg) string) ctl.Handler {
 	return func(req ctl.Request) ctl.Response {
-		reply := make(chan CtlResponse, 1)
-		send(CtlRequest{Req: req, Reply: reply})
+		reply := make(chan CtlAnswer, 1)
+		send(CtlCall{Req: req, Reply: reply})
 		return (<-reply).Wire(text)
 	}
 }

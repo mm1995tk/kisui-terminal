@@ -1,16 +1,16 @@
 // Package config holds the settings only the TUI reads: [terminal] and
-// [experimental]. A UI registers Section(...) with core/config's
-// Options.Sections and reads the values with Of.
+// [experimental]. A UI registers Section(...) in
+// core.ConfigOptions.Sections and reads the values with Of.
 package config
 
 import (
 	"slices"
 	"strings"
 
-	"github.com/mm1995tk/shijimi-editor/core/config"
+	"github.com/mm1995tk/shijimi-editor/core"
 )
 
-// Name is the name of the section in config.Config.Value.
+// Name is the name of the section in core.Config.Value.
 const Name = "tui"
 
 // Multiplexers are the values of [terminal] multiplexer.
@@ -58,27 +58,27 @@ func Default(experimental bool) *Settings {
 	return &settings
 }
 
-// Section is what the TUI registers in config.Options.Sections. experimental
+// Section is what the TUI registers in core.ConfigOptions.Sections. experimental
 // is the default of the [experimental] keys: the build's release channel.
-func Section(experimental bool) config.Section {
-	return config.Section{
+func Section(experimental bool) core.ConfigSection {
+	return core.ConfigSection{
 		Name: Name,
-		Schema: map[string]config.Field{
-			"experimental": config.Table(map[string]config.Field{
-				"herdr":       config.Bool,
-				"multiplexer": config.Bool,
+		Schema: map[string]core.ConfigField{
+			"experimental": core.ConfigTable(map[string]core.ConfigField{
+				"herdr":       core.ConfigBool(),
+				"multiplexer": core.ConfigBool(),
 			}),
-			"terminal": config.Table(map[string]config.Field{
-				"multiplexer": config.String.Check(checkMultiplexer),
+			"terminal": core.ConfigTable(map[string]core.ConfigField{
+				"multiplexer": core.ConfigString().Check(checkMultiplexer),
 			}),
 		},
-		New: func() config.Value { return Default(experimental) },
+		New: func() core.ConfigValue { return Default(experimental) },
 	}
 }
 
 // Of is the TUI's settings of c: the defaults of the stable channel when c did
 // not read them (a nil Config, or one made by hand).
-func Of(c *config.Config) *Settings {
+func Of(c *core.Config) *Settings {
 	if s, ok := c.Value(Name).(*Settings); ok {
 		return s
 	}

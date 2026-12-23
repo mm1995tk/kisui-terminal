@@ -5,8 +5,6 @@ import (
 	"os"
 
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/config"
-	"github.com/mm1995tk/shijimi-editor/core/ctl"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
 	tuicfg "github.com/mm1995tk/shijimi-editor/ui/tui/config"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/mux"
@@ -33,8 +31,8 @@ import (
 type muxPane struct {
 	b        mux.Backend // nil until resolved, and when the built-in terminal is used
 	resolved bool
-	cfg      *config.Config // the configuration it was resolved for; a reload makes a new one
-	id       string         // "" until a pane has been created
+	cfg      *core.Config // the configuration it was resolved for; a reload makes a new one
+	id       string       // "" until a pane has been created
 	visible  bool
 	offTold  bool // the status line already said that [experimental] multiplexer is off
 
@@ -170,7 +168,7 @@ func (a *App) muxError(err error) error {
 // integration and the control socket of this editor (as set up in cli.Main).
 func (a *App) muxPaneEnv() []string {
 	var env []string
-	for _, k := range append([]string{ctl.EnvSocket}, core.IDEEnvKeys()...) {
+	for _, k := range append([]string{core.EnvSocket}, core.IDEEnvKeys()...) {
 		if v := os.Getenv(k); v != "" {
 			env = append(env, k+"="+v)
 		}
@@ -250,13 +248,13 @@ func (a *App) muxResult(err error) {
 }
 
 // SetGUIPane makes the GUI a multiplexer that the terminal commands can use.
-// do sends a ctl.PaneRequest to "kisui serve" (ctlclient.Pane.Do). It is called
+// do sends a core.PaneRequest to "kisui serve" (ctlclient.Pane.Do). It is called
 // only for the shj that is the primary of a GUI workspace; any other shj has
 // no GUI backend and keeps the built-in terminal. New has already looked for a
 // multiplexer by then (pushLayout), so the next muxOn looks again, and what
 // that first look said on the status line (the built-in terminal, because the
 // named multiplexer is not around) no longer holds.
-func (a *App) SetGUIPane(do func(ctl.PaneRequest) (ctl.PaneReply, error)) {
+func (a *App) SetGUIPane(do func(core.PaneRequest) (core.PaneReply, error)) {
 	gui := mux.GUI{Do: do}
 	a.mux.gui = &gui
 	a.mux.resolved = false

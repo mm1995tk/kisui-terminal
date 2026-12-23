@@ -10,7 +10,6 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/config"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/mouse"
 )
 
@@ -19,8 +18,8 @@ func previewApp(t *testing.T, dir, src string) *App {
 	b := core.NewBuffer()
 	b.Insert(src)
 	b.Path = filepath.Join(dir, "x.md")
-	config2 := config.Config{
-		Editor: config.Editor{
+	config2 := core.Config{
+		Editor: core.ConfigEditor{
 			AutoSave:       false,
 			AutoSaveDelay:  0,
 			WatchFiles:     false,
@@ -31,9 +30,9 @@ func previewApp(t *testing.T, dir, src string) *App {
 			IndentGuides:   false,
 			Theme:          "",
 		},
-		Keys:      config.Keys{Normal: nil, Insert: nil, Select: nil},
-		Search:    config.Search{Exclude: nil, Include: nil},
-		PR:        config.PR{Hosts: nil},
+		Keys:      core.ConfigKeys{Normal: nil, Insert: nil, Select: nil},
+		Search:    core.ConfigSearch{Exclude: nil, Include: nil},
+		PR:        core.ConfigPR{Hosts: nil},
 		Languages: nil,
 		Servers:   nil,
 		Sources:   nil,

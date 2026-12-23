@@ -15,8 +15,6 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/config"
-	"github.com/mm1995tk/shijimi-editor/core/ctl"
 	"github.com/mm1995tk/shijimi-editor/ui/cli"
 	"github.com/mm1995tk/shijimi-editor/ui/cli/ctlclient"
 	"github.com/mm1995tk/shijimi-editor/ui/tui"
@@ -93,23 +91,23 @@ func Main() {
 	// directory that is not used (it is not this user's own private directory)
 	// is told on the status line, so the user knows why shj commands cannot
 	// find this editor.
-	path, sockErr := ctl.SocketPath(cli.Suffix())
+	path, sockErr := core.SocketPath(cli.Suffix())
 	if me, ok := errors.AsType[*core.MsgError](sockErr); ok && !single && strings.HasPrefix(me.Msg.Key, "socketdir.") {
 		app.Fail(sockErr)
 	}
 	if sockErr == nil && !single {
 		if srv, err := core.ListenCtl(path, tui.ControlHandler(p), cli.Text); err == nil {
 			closeSock = srv.Close
-			os.Setenv(ctl.EnvSocket, path)
+			os.Setenv(core.EnvSocket, path)
 			// The terminals this shj starts belong to this shj, not to the GUI workspace it may run in.
-			os.Unsetenv(ctl.EnvGUIWorkspace)
+			os.Unsetenv(core.EnvGUIWorkspace)
 			// In the primary terminal of a GUI workspace, kisui serve is told.
 			// The GUI shows the file tree then, so this shj leaves its own out.
 			endPrimary, primary, reportFile, pane, perr := ctlclient.AnnouncePrimary(cli.Suffix(), path, root)
 			app.SetTreeHidden(primary)
 			// A shj that kisui-terminal refuses for its version works like one in a pane that is not the primary.
 			if ve, ok := errors.AsType[*ctlclient.VersionError](perr); ok {
-				app.Info("gui.protocol", ctl.PrimaryProtocol, ve.Min, ve.Max)
+				app.Info("gui.protocol", core.PrimaryProtocol, ve.Min, ve.Max)
 			}
 			// The GUI tree lights the row of the file this shj shows, and lists its changes.
 			if primary {
@@ -126,7 +124,7 @@ func Main() {
 		}
 	}
 	// Whatever happened above, nothing started from here is a primary.
-	os.Unsetenv(ctl.EnvGUIPrimary)
+	os.Unsetenv(core.EnvGUIPrimary)
 	cleanup := sync.OnceFunc(func() {
 		_ = caretOut.ShowCursor()
 		app.Close()
@@ -168,7 +166,7 @@ func quitOnHangup(p *tea.Program, cleanup func(), grace time.Duration) {
 // here: the commands that run the editor report it, and the others work
 // without settings.
 func setLangFromConfig(dir string) {
-	cfg, _ := config.Load(dir, configOptions())
+	cfg, _ := core.LoadConfig(dir, configOptions())
 	cli.SetLangFrom(cfg)
 }
 
@@ -179,10 +177,10 @@ func failConfig(err error) {
 	os.Exit(1)
 }
 
-// configErrorText is err for a terminal: a *config.Error gets a heading with
+// configErrorText is err for a terminal: a *core.ConfigError gets a heading with
 // its count.
 func configErrorText(err error) string {
-	if ce, ok := errors.AsType[*config.Error](err); ok {
+	if ce, ok := errors.AsType[*core.ConfigError](err); ok {
 		return fmt.Sprintf(cli.T("config.err.head"), len(ce.Problems)) + "\n" + cli.ErrText(ce)
 	}
 	return cli.ErrText(err)
