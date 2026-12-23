@@ -1,34 +1,26 @@
-package core
+package guide
 
 import (
 	"math"
-	"slices"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/theme"
 )
 
-// guideBlock is the block of the cursor: the lines between those of a pair of
-// brackets, whose guide at column col is drawn brighter (PaneLine.Bright).
-type guideBlock struct {
-	open, close int // the rows of the brackets
-	col         int // the column of the guide: the indent of the row that opens
+// Block is the block of the cursor: the lines between those of a pair of
+// brackets, whose guide at column Col is drawn brighter.
+type Block struct {
+	Open, Close int // the rows of the brackets
+	Col         int // the column of the guide: the indent of the row that opens
 }
 
-// has reports whether row is between the brackets. A nil block has no rows.
-func (g *guideBlock) has(row int) bool {
-	return g != nil && row > g.open && row < g.close
+// Has reports whether row is between the brackets. A nil block has no rows.
+func (g *Block) Has(row int) bool {
+	return g != nil && row > g.Open && row < g.Close
 }
 
-// brighten marks the guide of the block on ln, if ln has one there.
-func (g *guideBlock) brighten(ln *PaneLine) {
-	if slices.Contains(ln.Guides, g.col) {
-		ln.Bright = []int{g.col}
-	}
-}
-
-// cursorBlock finds the innermost pair of (), [] or {} around at that spans
+// Around finds the innermost pair of (), [] or {} around at that spans
 // lines; a cursor on one of the two brackets is in their pair. Brackets that
 // colors (the highlighter's, may be nil) shows as part of a string or a
 // comment do not count. The three kinds share one depth: in code that parses
@@ -38,7 +30,7 @@ func (g *guideBlock) brighten(ln *PaneLine) {
 // side at a time, and each scan goes on from where it stopped the time
 // before: every character is read at most once, however deeply the pairs on
 // one line nest.
-func cursorBlock(b *buffer.Buffer, colors [][]string, at buffer.Pos) *guideBlock {
+func Around(b *buffer.Buffer, colors [][]string, at buffer.Pos) *Block {
 	if at.Row < 0 || at.Row >= len(b.Lines) {
 		return nil
 	}
@@ -60,7 +52,7 @@ func cursorBlock(b *buffer.Buffer, colors [][]string, at buffer.Pos) *guideBlock
 		}
 		if end.Row > open.Row {
 			col, _ := leadingWidth(b.Lines[open.Row])
-			block := guideBlock{open: open.Row, close: end.Row, col: col}
+			block := Block{Open: open.Row, Close: end.Row, Col: col}
 			return &block
 		}
 	}

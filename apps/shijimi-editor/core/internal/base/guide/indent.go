@@ -1,9 +1,11 @@
-package core
+// Package guide works out the indent guides of a text: the columns they are
+// drawn at, and the block of the cursor, whose guide is brighter.
+package guide
 
 import "github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
 
-// indentUnitWidth is the screen width of one indent level (at least 1).
-func indentUnitWidth(b *buffer.Buffer) int {
+// UnitWidth is the screen width of one indent level (at least 1).
+func UnitWidth(b *buffer.Buffer) int {
 	w := 0
 	for _, r := range b.IndentUnit() {
 		w += buffer.RuneWidth(r, w)
@@ -27,10 +29,10 @@ func leadingWidth(line []rune) (w int, blank bool) {
 	return w, true
 }
 
-// guideWidthOf is how many columns of row, one of the n lines that line
+// Width is how many columns of row, one of the n lines that line
 // gives, get indent guides: the width of its leading whitespace, or for a
 // blank line the deeper of the nearest non-blank lines above and below.
-func guideWidthOf(n int, line func(int) []rune, row int) int {
+func Width(n int, line func(int) []rune, row int) int {
 	w, blank := leadingWidth(line(row))
 	if !blank {
 		return w
@@ -51,9 +53,9 @@ func guideWidthOf(n int, line func(int) []rune, row int) int {
 	return deepest
 }
 
-// guideCols are the columns of the indent guides of a line whose guides
+// Cols are the columns of the indent guides of a line whose guides
 // reach indent columns, unit apart.
-func guideCols(indent, unit int) []int {
+func Cols(indent, unit int) []int {
 	var cols []int
 	for v := 0; v < indent; v += unit {
 		cols = append(cols, v)

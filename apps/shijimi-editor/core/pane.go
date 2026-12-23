@@ -2,11 +2,12 @@ package core
 
 import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/guide"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/hang"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/lspdata"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/syntax"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/textline"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/markdown"
 )
@@ -55,38 +56,6 @@ type Title struct {
 	NoteWarn bool    // 注記が警告（PR の先頭と作業ツリーが食い違っている）
 }
 
-// PaneLine はエディタの Pane の表示する 1 行。
-type PaneLine struct {
-	No     int // バッファの行番号（0 始まり）
-	Spans  []style.Span
-	Marks  []style.Mark // 行番号の横の印
-	Diag   []LineDiagnostic
-	Guides []int  // インデントガイドを引く桁（表示上の桁、小さい順）。文字の上でも、空行の行末より右でも引く
-	Bright []int  // Guides のうち、カーソルのあるブロック（括弧の対）の線の桁。ほかより明るい StyleIndentCur で引く
-	Blank  bool   // 行の無い表示行の空き（差分で相手側にだけ行がある所と、指差しの吹き出しが入る所）。No は -1
-	Words  []Cols // 差分で、行の中の変わった部分（rune の位置）
-	Indent int    // ガイドが及ぶ幅（桁）。空行は前後の行の深いほうから決まる。ガイドを引かないときは 0
-	Dim    bool   // 差分で、HEAD が remote とずれているときの HEAD 側の行。文字も差分の色も灰色に落として描く
-	Point  bool   // 指差し（shj point）の行。地を StylePointBg にし（差分の色より先）、行番号の左に StylePoint の帯を出す
-	Note   string // 後で見ての印（shj mark）の一言をはさむ行。No は印のある行で、Spans は空。地を StyleMarkBg、文字を StyleMark にして行の幅いっぱいに描き、行番号は出さない
-}
-
-// HasMark は行が種類 k の印を持つかを返す。
-func (l PaneLine) HasMark(k style.MarkKind) bool {
-	for _, m := range l.Marks {
-		if m.Kind == k {
-			return true
-		}
-	}
-	return false
-}
-
-// Cols は行の中の rune の範囲 [Start, End)。
-type Cols struct {
-	Start int
-	End   int
-}
-
 // Range は [Start, End) の範囲。
 type Range struct {
 	Start buffer.Pos
@@ -101,15 +70,6 @@ type PaneImage struct {
 
 	Format string // 画像の形式（png など）。Pane.Kind が KindImage のとき
 	Size   int64  // ファイルの大きさ（バイト）。同上
-}
-
-// LineDiagnostic は 1 つの診断。範囲は行の中の rune の位置。
-type LineDiagnostic struct {
-	Start    int
-	End      int
-	Severity lspdata.Severity
-	Message  string
-	Cont     bool // 前の行から続く診断。下線だけ引き、行末の文言と行番号の横の印には使わない
 }
 
 // PaneOpts is what App decides about the contents of a text pane, apart from
@@ -147,79 +107,26 @@ func BuildTextPane(t *Tab, w, h int, o PaneOpts) Pane {
 	b := t.Buf
 	p := textPaneHead(t, w, h, o)
 	colors := t.Hl.Colors(b)
-	unit := guideUnit(b, o)
-	block := paneBlock(b, colors, o)
-	for row := b.ScrollRow; row < len(b.Lines) && len(p.Lines) < h; row++ {
-		ln := textLine(b, colors, row, o, unit)
-		if block.has(row) {
-			block.brighten(&ln)
-		}
-		p.Lines = append(p.Lines, ln)
-		if note, ok := o.marks[row]; ok && len(p.Lines) < h {
-			p.Lines = append(p.Lines, noteLine(row, note))
-		}
-		if row != o.bubble.After {
-			continue
-		}
-		for i := 0; i < o.bubble.Rows && len(p.Lines) < h; i++ {
-			p.Lines = append(p.Lines, blankLine())
-		}
-	}
+	p.Lines = o.view(b).Lines(b, colors, paneBlock(b, colors, o), h)
 	return p
 }
 
-// noteLine is the note row of a mark (shj mark) on line row.
-func noteLine(row int, note string) PaneLine {
-	return PaneLine{
-		No:     row,
-		Note:   note,
-		Spans:  nil,
-		Marks:  nil,
-		Diag:   nil,
-		Guides: nil,
-		Bright: nil,
-		Blank:  false,
-		Words:  nil,
-		Indent: 0,
-		Dim:    false,
-		Point:  false,
-	}
-}
-
-// blankLine is a row with no line: where only the other side of a diff has
-// one, and the room for the bubble of the pointing.
-func blankLine() PaneLine {
-	return PaneLine{
-		No:     -1,
-		Blank:  true,
-		Spans:  nil,
-		Marks:  nil,
-		Diag:   nil,
-		Guides: nil,
-		Bright: nil,
-		Words:  nil,
-		Indent: 0,
-		Dim:    false,
-		Point:  false,
-		Note:   "",
-	}
-}
-
-// guideUnit is the step of the indent guides of b (1 when there are none).
-func guideUnit(b *buffer.Buffer, o PaneOpts) int {
+// view is how the lines of b are made with o.
+func (o PaneOpts) view(b *buffer.Buffer) textline.View {
+	unit := 0
 	if o.IndentGuides {
-		return indentUnitWidth(b)
+		unit = guide.UnitWidth(b)
 	}
-	return 1
+	return textline.View{Unit: unit, Diags: o.diags, Point: o.point, Under: hang.Rows{Notes: o.marks, Bubble: o.bubble}}
 }
 
 // paneBlock is the block of the cursor in b, nil when there is none or when o
 // asks for no indent guides.
-func paneBlock(b *buffer.Buffer, colors [][]string, o PaneOpts) *guideBlock {
+func paneBlock(b *buffer.Buffer, colors [][]string, o PaneOpts) *guide.Block {
 	if !o.IndentGuides {
 		return nil
 	}
-	return cursorBlock(b, colors, o.cursorAt)
+	return guide.Around(b, colors, o.cursorAt)
 }
 
 // textPaneHead is BuildTextPane without the lines: the title, the viewport and
@@ -276,94 +183,4 @@ func textPaneHead(t *Tab, w, h int, o PaneOpts) Pane {
 		Preview:    nil,
 		Dim:        false,
 	}
-}
-
-// textLine is the line row of b with its colors (the highlighter's, may be
-// nil), diagnostics and indent guides (unit apart, see guideUnit).
-func textLine(b *buffer.Buffer, colors [][]string, row int, o PaneOpts, unit int) PaneLine {
-	line := b.Lines[row]
-	var lc []string
-	if colors != nil && row < len(colors) {
-		lc = colors[row]
-	}
-	ln := sourceLine(len(b.Lines), func(i int) []rune { return b.Lines[i] }, lc, row, o, unit)
-	ln.Diag = lineDiagnostics(line, row, o.diags)
-	if d, ok := HeadDiagnostic(ln.Diag); ok {
-		ln.Marks = append(ln.Marks, style.Mark{Kind: style.MarkDiag, Style: lspdata.DiagStyle(d.Severity)})
-	}
-	ln.Point = o.point != nil && row >= o.point[0] && row <= o.point[1]
-	if _, ok := o.marks[row]; ok {
-		ln.Marks = append(ln.Marks, style.Mark{Kind: style.MarkNote, Style: style.StyleMark})
-	}
-	return ln
-}
-
-// sourceLine is line row of the n lines that line gives, colored by lc (the
-// per-rune colors of syntax.Colors, may be nil), with indent guides (unit apart)
-// when o asks for them. Every line of source in an editor pane is made by it:
-// a line of a tab, and either side of a diff.
-func sourceLine(n int, line func(int) []rune, lc []string, row int, o PaneOpts, unit int) PaneLine {
-	indent := 0
-	var guides []int
-	if o.IndentGuides {
-		indent = guideWidthOf(n, line, row)
-		guides = guideCols(indent, unit)
-	}
-	return PaneLine{
-		No:     row,
-		Spans:  syntax.SpansOf(line(row), lc),
-		Marks:  nil,
-		Diag:   nil,
-		Guides: guides,
-		Bright: nil,
-		Blank:  false,
-		Words:  nil,
-		Indent: indent,
-		Dim:    false,
-		Point:  false,
-		Note:   "",
-	}
-}
-
-// lineDiagnostics is the diagnostics that touch row, with their range in
-// runes of line. One that starts on an earlier row has Cont set.
-func lineDiagnostics(line []rune, row int, diags []lspdata.Diagnostic) []LineDiagnostic {
-	var out []LineDiagnostic
-	for _, dg := range diags {
-		if dg.Range.Start.Line > row || dg.Range.End.Line < row {
-			continue
-		}
-		s, e := 0, len(line)+1
-		if dg.Range.Start.Line == row {
-			s = lspdata.FromUTF16(line, dg.Range.Start.Character)
-		}
-		if dg.Range.End.Line == row {
-			e = lspdata.FromUTF16(line, dg.Range.End.Character)
-		}
-		if e == s {
-			e = s + 1
-		}
-		out = append(out, LineDiagnostic{
-			Start: s, End: e, Severity: lspdata.SeverityOf(dg.Severity),
-			Message: dg.Message, Cont: dg.Range.Start.Line < row,
-		})
-	}
-	return out
-}
-
-// HeadDiagnostic is the diagnostic that shows at the end of the line and in
-// the gutter: the most severe of those starting on the line, the first of
-// equals.
-func HeadDiagnostic(ds []LineDiagnostic) (LineDiagnostic, bool) {
-	var best LineDiagnostic
-	found := false
-	for _, d := range ds {
-		if d.Cont {
-			continue
-		}
-		if !found || d.Severity < best.Severity {
-			best, found = d, true
-		}
-	}
-	return best, found
 }

@@ -92,6 +92,27 @@ func TestBuildTextPane(t *testing.T) {
 	}
 }
 
+// The block of the cursor is lit from where the cursor is drawn, and only when
+// the pane has indent guides.
+func TestBuildTextPaneBrightGuide(t *testing.T) {
+	tb := paneTab("f {\n    a\n}")
+	for _, guides := range []bool{true, false} {
+		p := BuildTextPane(tb, 40, 3, PaneOpts{
+			cursorAt:     buffer.Pos{Row: 1, Col: 4},
+			extras:       nil,
+			IndentGuides: guides,
+			title:        nil,
+			diags:        nil,
+			point:        nil,
+			marks:        nil,
+			bubble:       hang.Bubble{After: 0, Rows: 0},
+		})
+		if got := len(p.Lines[1].Bright) == 1; got != guides {
+			t.Errorf("guides %v: line = %+v", guides, p.Lines[1])
+		}
+	}
+}
+
 // Syntax colors reach the Pane as the theme's names, and the same name gives
 // the same color back.
 func TestPaneSyntaxStyles(t *testing.T) {

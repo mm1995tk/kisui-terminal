@@ -9,11 +9,13 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/diff"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/extcmd"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/guide"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/hang"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/syntax"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/textline"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost"
 )
@@ -851,9 +853,9 @@ func (a *Core) BuildDiffPanes(t *Tab, dv *DiffView, g DiffGeom, o PaneOpts) []Pa
 	leftTop := 0
 
 	colors := t.Hl.Colors(b)
-	unit := guideUnit(b, o)
+	view := o.view(b)
 	block := paneBlock(b, colors, o)
-	var leftBlock *guideBlock // of the cursor of the left side
+	var leftBlock *guide.Block // of the cursor of the left side
 	if lt := dv.Left; two && lt != nil {
 		lo := a.EditorOpts(lt, false).PaneOpts
 		lo.IndentGuides = o.IndentGuides
@@ -872,12 +874,12 @@ func (a *Core) BuildDiffPanes(t *Tab, dv *DiffView, g DiffGeom, o PaneOpts) []Pa
 		}
 		switch {
 		case r.Note:
-			right.Lines = append(right.Lines, noteLine(r.NoteOf, notes[r.NoteOf]))
+			right.Lines = append(right.Lines, textline.Note(r.NoteOf, notes[r.NoteOf]))
 		case r.New >= 0:
-			ln := textLine(b, colors, r.New, o, unit)
+			ln := view.Line(b, colors, r.New)
 			lastNew = r.New
-			if block.has(r.New) {
-				block.brighten(&ln)
+			if block.Has(r.New) {
+				ln.Brighten(block)
 			}
 			if r.Changed {
 				kind := gitdiff.HunkMark(r.Hunk)
@@ -891,24 +893,24 @@ func (a *Core) BuildDiffPanes(t *Tab, dv *DiffView, g DiffGeom, o PaneOpts) []Pa
 			}
 			right.Lines = append(right.Lines, ln)
 		case two || r.Bubble: // the bubble is drawn over its rows
-			right.Lines = append(right.Lines, blankLine())
+			right.Lines = append(right.Lines, textline.Blank())
 		default:
-			ln := oldLine(dv, r, o, unit)
+			ln := oldLine(dv, r, view.Unit)
 			// a deleted line does not cut the bright guide of the lines around it
-			if block.has(lastNew) || block.has(lastNew+1) {
-				block.brighten(&ln)
+			if block.Has(lastNew) || block.Has(lastNew+1) {
+				ln.Brighten(block)
 			}
 			right.Lines = append(right.Lines, ln)
 		}
 		if two {
 			if r.Old >= 0 {
-				ln := oldLine(dv, r, o, unit)
-				if leftBlock.has(r.Old) {
-					leftBlock.brighten(&ln)
+				ln := oldLine(dv, r, view.Unit)
+				if leftBlock.Has(r.Old) {
+					ln.Brighten(leftBlock)
 				}
 				leftLines = append(leftLines, ln)
 			} else {
-				leftLines = append(leftLines, blankLine())
+				leftLines = append(leftLines, textline.Blank())
 			}
 		}
 	}
@@ -973,12 +975,12 @@ func (a *Core) diffLeftPane(t *Tab, dv *DiffView, g DiffGeom, info *gitdiff.Diff
 	}
 }
 
-// oldLine is the line of the base that row r shows: sourceLine, as a line
+// oldLine is the line of the base that row r shows: textline.Source, as a line
 // of the buffer's side is made, with the changed parts of the line and
 // marked deleted when it is part of a change.
-func oldLine(dv *DiffView, r gitdiff.Row, o PaneOpts, unit int) PaneLine {
+func oldLine(dv *DiffView, r gitdiff.Row, unit int) PaneLine {
 	line := func(i int) []rune { return []rune(dv.Old[i]) }
-	ln := sourceLine(len(dv.Old), line, syntax.Line(dv.Old[r.Old], dv.Lexer), r.Old, o, unit)
+	ln := textline.Source(len(dv.Old), line, syntax.Line(dv.Old[r.Old], dv.Lexer), r.Old, unit)
 	ln.Words = ColsOf(dv.OldSpans[r.Old])
 	if r.Changed {
 		ln.Marks = []style.Mark{{Kind: style.MarkDeleted, Style: style.StyleDiffDelSign}}
