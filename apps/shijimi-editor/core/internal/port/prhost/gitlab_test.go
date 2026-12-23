@@ -13,9 +13,9 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core/config"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/extcmd"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/prline"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost/glabfake"
-	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
 // The host of the URL of a remote, in the forms git takes.

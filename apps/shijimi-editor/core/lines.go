@@ -4,9 +4,9 @@ import (
 	"fmt"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/popup"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
-	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
 // The title row, the status line and the command line (and the find bar) are

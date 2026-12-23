@@ -13,7 +13,6 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/coretest"
-	"github.com/mm1995tk/shijimi-editor/core/msg"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/draw"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/mouse"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/theme"
@@ -243,7 +242,7 @@ func TestPreviewScrollBarPadsTruncatedGrapheme(t *testing.T) {
 			Copied:   false,
 			Added:    0,
 			Deleted:  0,
-			Note:     msg.Msg{Key: "", Args: nil},
+			Note:     core.Msg{Key: "", Args: nil},
 			NoteWarn: false,
 		},
 		Kind:       "",
@@ -251,7 +250,7 @@ func TestPreviewScrollBarPadsTruncatedGrapheme(t *testing.T) {
 		Cursors:    nil,
 		Selections: nil,
 		Image:      nil,
-		Caption:    msg.Msg{Key: "", Args: nil},
+		Caption:    core.Msg{Key: "", Args: nil},
 		Diff:       nil,
 		Dim:        false,
 	}

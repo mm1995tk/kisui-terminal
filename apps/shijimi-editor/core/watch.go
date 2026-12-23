@@ -3,7 +3,7 @@ package core
 import (
 	"time"
 
-	"github.com/mm1995tk/shijimi-editor/core/msg"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 )
 
 // gitDiffRefreshTicks is how many watch ticks pass between refreshes of the

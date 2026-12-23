@@ -5,7 +5,6 @@ import (
 	"strings"
 
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/cells"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/theme"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/kitty"
@@ -59,7 +58,7 @@ func ImageBody(v *core.ImageView, w, h int) []string {
 // line, then the image iv (nil: none) in the terminal (see ImageBody).
 func ImagePane(p core.Pane, iv *core.ImageView, w, h int) []string {
 	out := make([]string, 0, h)
-	out = append(out, theme.StPanelDim.Render(cells.Fit("  "+i18n.Text(p.Caption), w)))
+	out = append(out, theme.StPanelDim.Render(core.FitCells("  "+i18n.Text(p.Caption), w)))
 	if iv == nil {
 		imageView := core.ImageView{
 			Path:      "",

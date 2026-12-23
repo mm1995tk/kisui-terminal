@@ -12,7 +12,6 @@ import (
 	"charm.land/lipgloss/v2"
 
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/cells"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/theme"
 )
@@ -300,7 +299,7 @@ func (ld LineDrawer) Draw(pl core.PaneLine) string {
 			if isGuide {
 				r = '│'
 			}
-			put(k, string(cells.VisibleRune(r)))
+			put(k, string(core.VisibleRune(r)))
 			drawn += rw
 		} else if vis+rw > scrollCol {
 			put(k, strings.Repeat(" ", vis+rw-scrollCol))
@@ -329,8 +328,8 @@ func (ld LineDrawer) Draw(pl core.PaneLine) string {
 	flush()
 	// inline diagnostic message (like Helix's inline diagnostics)
 	if hd != nil && drawn+6 < textW {
-		msg := "   ● " + cells.Visible(core.FirstLine(hd.Message))
-		msg = cells.Fit(msg, textW-drawn)
+		msg := "   ● " + core.VisibleText(core.FirstLine(hd.Message))
+		msg = core.FitCells(msg, textW-drawn)
 		sb.WriteString(theme.BgFg(lineBg, core.StyleColor(core.DiagStyle(hd.Severity))).Faint(true).Render(msg))
 		drawn = textW
 	}
@@ -351,7 +350,7 @@ func (ld LineDrawer) Draw(pl core.PaneLine) string {
 // an agent, so its control characters are made visible.
 func drawNoteRow(note string, gw, w int) string {
 	lead := strings.Repeat(" ", gw) + "◆ "
-	return theme.BgFg(theme.CMarkBg, theme.CMark).Render(cells.Fit(lead+cells.Visible(note), w))
+	return theme.BgFg(theme.CMarkBg, theme.CMark).Render(core.FitCells(lead+core.VisibleText(note), w))
 }
 
 func RenderWelcome(w, h int) []string {
@@ -385,7 +384,7 @@ func RenderWelcome(w, h int) []string {
 			pad = max(0, (w-width)/2)
 			st = theme.StWelcomeH
 		}
-		out[top+i] = st.Render(cells.Fit(strings.Repeat(" ", pad)+m.text, w))
+		out[top+i] = st.Render(core.FitCells(strings.Repeat(" ", pad)+m.text, w))
 	}
 	return out
 }

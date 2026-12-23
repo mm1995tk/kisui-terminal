@@ -9,6 +9,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/diff"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/widget"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/agent"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/gitdiff"
@@ -16,7 +17,6 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/proposal"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/ide"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost"
-	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
 func ctlCall(a *Core, r ctl.Request) ctl.Response {

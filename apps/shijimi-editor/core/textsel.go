@@ -4,7 +4,7 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/x/ansi"
-	"github.com/mm1995tk/shijimi-editor/core/cells"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/cells"
 )
 
 // Text picked with the mouse in a pane that is not the editor (the Markdown

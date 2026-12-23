@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/regular"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/widget"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/agent"
@@ -19,7 +20,6 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/proposal"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/ide"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost"
-	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
 // An image whose header claims more pixels than the limit is not decoded.

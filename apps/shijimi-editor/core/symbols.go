@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/lsp"
-	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
 // symbolQueryDelay is how long the input rests before workspace/symbol is

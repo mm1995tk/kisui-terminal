@@ -6,7 +6,7 @@ import (
 
 	"testing"
 
-	"github.com/mm1995tk/shijimi-editor/core/msg"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 )
 
 // testFront is the front end a Core is tested with: a screen of a given size

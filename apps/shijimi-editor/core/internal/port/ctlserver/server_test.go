@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/shijimi-editor/core/ctl"
-	"github.com/mm1995tk/shijimi-editor/core/msg"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 )
 
 func TestServerRoundTrip(t *testing.T) {

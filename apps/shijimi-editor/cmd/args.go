@@ -3,7 +3,7 @@ package cmd
 import (
 	"os"
 
-	"github.com/mm1995tk/shijimi-editor/core/msg"
+	"github.com/mm1995tk/shijimi-editor/core"
 )
 
 // startArgs is what the arguments of a start ask for: a directory to open, or
@@ -38,12 +38,12 @@ func parseStartArgs(args []string) (startArgs, error) {
 			preview = true
 			continue
 		}
-		return startArgs{dir: ".", file: "", single: false, preview: preview}, msg.Err("cli.arg.unknown", a)
+		return startArgs{dir: ".", file: "", single: false, preview: preview}, core.MsgErr("cli.arg.unknown", a)
 	}
 	if i >= len(args) {
 		s := startArgs{dir: ".", file: "", single: false, preview: preview}
 		if preview {
-			return s, msg.Err("cli.arg.previewfile")
+			return s, core.MsgErr("cli.arg.previewfile")
 		}
 		return s, nil
 	}
@@ -51,7 +51,7 @@ func parseStartArgs(args []string) (startArgs, error) {
 	if st, err := os.Stat(path); err == nil && st.IsDir() {
 		s := startArgs{dir: path, file: "", single: false, preview: preview}
 		if preview {
-			return startArgs{dir: ".", file: "", single: false, preview: preview}, msg.Err("cli.arg.previewdir", path)
+			return startArgs{dir: ".", file: "", single: false, preview: preview}, core.MsgErr("cli.arg.previewdir", path)
 		}
 		return s, nil
 	}

@@ -3,7 +3,7 @@ package gitdiff
 import (
 	"path/filepath"
 
-	"github.com/mm1995tk/shijimi-editor/core/msg"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 )
 
 // ChangesList is the list of changed files of the diff mode in the part that

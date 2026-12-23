@@ -9,10 +9,10 @@ import (
 	"time"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/prline"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost/glabfake"
-	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
 // With a pull request of Forgejo shown, what Forgejo does not have is said

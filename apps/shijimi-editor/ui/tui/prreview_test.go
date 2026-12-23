@@ -13,7 +13,6 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/coretest"
-	"github.com/mm1995tk/shijimi-editor/core/msg"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/draw"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/mouse"
@@ -370,7 +369,7 @@ func TestSyncWith(t *testing.T) {
 
 func TestComposerNewlineAndPreview(t *testing.T) {
 	a, _ := prApp(t)
-	a.core.Compose(msg.S("t"), "", nil, func(string) []core.Effect { return nil })
+	a.core.Compose(core.MsgS("t"), "", nil, func(string) []core.Effect { return nil })
 	a.core.Composer.Ta.InsertString("# 見出し")
 	a.core.HandleComposerKey(core.Key{
 		Code:        KeyEnter,
@@ -686,7 +685,7 @@ func TestCommentOnNewFileInOnePane(t *testing.T) {
 
 func TestComposerOverlay(t *testing.T) {
 	a, _ := prApp(t)
-	a.core.Compose(msg.S("title"), "", []string{"x"}, func(string) []core.Effect { return nil })
+	a.core.Compose(core.MsgS("title"), "", []string{"x"}, func(string) []core.Effect { return nil })
 	a.core.Composer.Ta.SetValue("# 見出し\n本文")
 	ov := a.core.ComposerOverlay(30, 5)
 	if ov.Kind != core.OverlayReviewCard || tr(ov.Title) != "title" || ov.Compose.Text != "# 見出し\n本文" {
@@ -749,7 +748,7 @@ func TestReviewPRURLCommands(t *testing.T) {
 	remote := false
 	core.IsRemoteSession = func() bool { return remote }
 	reset := func() {
-		opened, a.core.Clipboard, a.core.Status.Msg, a.core.Status.Err = "", "", msg.Msg{Key: "", Args: nil}, false
+		opened, a.core.Clipboard, a.core.Status.Msg, a.core.Status.Err = "", "", core.Msg{Key: "", Args: nil}, false
 	}
 	const url = "https://github.com/o/r/pull/7"
 
@@ -788,7 +787,7 @@ func TestReviewPRURLCommands(t *testing.T) {
 
 func TestComposerDrawsCaret(t *testing.T) {
 	a, _ := prApp(t)
-	a.core.Compose(msg.S("t"), "", nil, func(string) []core.Effect { return nil })
+	a.core.Compose(core.MsgS("t"), "", nil, func(string) []core.Effect { return nil })
 	a.core.Composer.Ta.SetWidth(20)
 	st := draw.InputStyleOn(theme.CPaletteBg)
 	caret := func(s string) string { return st.Cursor.Inline(true).Render(s) }

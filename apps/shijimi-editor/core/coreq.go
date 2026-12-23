@@ -4,9 +4,9 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core/config"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/widget"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/lsp"
-	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
 // coreq.go is what the front end's pointer, layout, terminal and multiplexer

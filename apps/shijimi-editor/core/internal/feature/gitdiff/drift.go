@@ -5,8 +5,8 @@ import (
 	"strings"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/extcmd"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost"
-	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
 // HeadDrift is how the local HEAD stands against its remote: the branch's

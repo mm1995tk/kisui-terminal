@@ -11,7 +11,6 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/msg"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
 )
 
@@ -148,14 +147,14 @@ func TestRenderGolden(t *testing.T) {
 
 	t.Run("confirm", func(t *testing.T) {
 		a := goldenApp(t)
-		yesNo := core.YesNo{Prompt: msg.S("a.txt を閉じますか？ (y/n)")}
+		yesNo := core.YesNo{Prompt: core.MsgS("a.txt を閉じますか？ (y/n)")}
 		a.core.Confirm = &yesNo
 		checkGolden(t, "confirm", a)
 	})
 
 	t.Run("palette-commands", func(t *testing.T) {
 		a := goldenApp(t)
-		a.core.Commands = []core.Command{{Name: msg.S("Save"), Key: msg.S("Ctrl+S")}, {Name: msg.S("Save As"), Key: msg.S("Ctrl+Shift+S")}, {Name: msg.S("Quit"), Key: msg.S("Ctrl+Q")}}
+		a.core.Commands = []core.Command{{Name: core.MsgS("Save"), Key: core.MsgS("Ctrl+S")}, {Name: core.MsgS("Save As"), Key: core.MsgS("Ctrl+Shift+S")}, {Name: core.MsgS("Quit"), Key: core.MsgS("Ctrl+Q")}}
 		a.core.Pal.Show(a.core.Root, ">")
 		keys(a, "s", "a")
 		checkGolden(t, "palette-commands", a)
@@ -176,13 +175,13 @@ func TestRenderGolden(t *testing.T) {
 
 	t.Run("palette-prompt", func(t *testing.T) {
 		a := goldenApp(t)
-		a.core.Pal.Ask(msg.S("名前"), "abc", func(string) []core.Effect { return nil })
+		a.core.Pal.Ask(core.MsgS("名前"), "abc", func(string) []core.Effect { return nil })
 		checkGolden(t, "palette-prompt", a)
 	})
 
 	t.Run("palette-pick", func(t *testing.T) {
 		a := goldenApp(t)
-		a.core.Pal.Pick(msg.S("テーマ"), []core.PaletteItem{{Label: msg.S("dark"), Detail: msg.S("ダーク")}, {Label: msg.S("light"), Detail: msg.Msg{Key: "", Args: nil}}, {Label: msg.S("solar"), Detail: msg.Msg{Key: "", Args: nil}}}, func(int) []core.Effect { return nil })
+		a.core.Pal.Pick(core.MsgS("テーマ"), []core.PaletteItem{{Label: core.MsgS("dark"), Detail: core.MsgS("ダーク")}, {Label: core.MsgS("light"), Detail: core.Msg{Key: "", Args: nil}}, {Label: core.MsgS("solar"), Detail: core.Msg{Key: "", Args: nil}}}, func(int) []core.Effect { return nil })
 		keys(a, "l")
 		checkGolden(t, "palette-pick", a)
 	})
@@ -224,7 +223,7 @@ func TestRenderGolden(t *testing.T) {
 	t.Run("status", func(t *testing.T) {
 		a := goldenApp(t)
 		keys(a, "i", "x", "esc", "v", "l")
-		a.core.Status.Msg = msg.S("保存しました")
+		a.core.Status.Msg = core.MsgS("保存しました")
 		checkGolden(t, "status", a)
 	})
 
@@ -254,7 +253,7 @@ func (a *App) renderFrameText() string {
 func TestLineStates(t *testing.T) {
 	a := goldenApp(t)
 	keys(a, "i", "x", "esc")
-	a.core.Status.Msg, a.core.Status.Err = msg.S("失敗"), true
+	a.core.Status.Msg, a.core.Status.Err = core.MsgS("失敗"), true
 
 	if ti := a.core.TitleOf(a.core.Cur()); ti == nil || ti.Text != "a.txt" || !ti.Dirty {
 		t.Errorf("title = %+v", ti)

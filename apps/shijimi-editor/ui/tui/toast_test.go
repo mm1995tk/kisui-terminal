@@ -7,8 +7,8 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/ctl"
-	"github.com/mm1995tk/shijimi-editor/core/msg"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/mouse"
 )
 
@@ -33,7 +33,7 @@ func TestSelectionCopyShowsToast(t *testing.T) {
 	}
 	rows := strings.Split(a.render(), "\n")
 	mid := ansi.Strip(rows[len(rows)-3])
-	label := "│ " + tr(msg.T("toast.copied")) + " │"
+	label := "│ " + tr(core.MsgT("toast.copied")) + " │"
 	if i := strings.Index(mid, label); i < 0 || absInt(ansi.StringWidth(mid[:i])+ansi.StringWidth(label)/2-a.w/2) > 1 {
 		t.Fatalf("notice row: %q", mid)
 	}

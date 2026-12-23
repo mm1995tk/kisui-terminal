@@ -4,8 +4,8 @@ import (
 	"strings"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/widget"
-	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
 // HandlePaste sends a bracketed paste to whatever has the keyboard, the same

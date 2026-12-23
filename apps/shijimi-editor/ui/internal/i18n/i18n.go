@@ -10,8 +10,8 @@ import (
 	"strings"
 	"sync/atomic"
 
+	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/config"
-	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
 // Supported language codes.
@@ -68,7 +68,7 @@ func T(key string) string {
 // Text turns m into text in the selected language: the string for m.Key with
 // its Args filled in. An arg that is a Msg or an error is translated first. A Msg
 // with no key is its Args joined.
-func Text(m msg.Msg) string {
+func Text(m core.Msg) string {
 	if m.Key == "" {
 		var sb strings.Builder
 		for _, a := range m.Args {
@@ -90,7 +90,7 @@ func ErrText(err error) string {
 	if err == nil {
 		return ""
 	}
-	if e, ok := err.(*msg.Error); ok {
+	if e, ok := err.(*core.MsgError); ok {
 		return Text(e.Msg)
 	}
 	if e, ok := errors.AsType[*config.Error](err); ok {
@@ -101,7 +101,7 @@ func ErrText(err error) string {
 
 func argValue(a any) any {
 	switch v := a.(type) {
-	case msg.Msg:
+	case core.Msg:
 		return Text(v)
 	case error:
 		return ErrText(v)

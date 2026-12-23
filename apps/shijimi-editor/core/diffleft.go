@@ -5,7 +5,7 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
-	"github.com/mm1995tk/shijimi-editor/core/msg"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 )
 
 // diffleft.go is the cursor on the left side of diff mode, the base (HEAD or

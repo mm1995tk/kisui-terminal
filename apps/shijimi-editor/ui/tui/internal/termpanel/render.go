@@ -3,7 +3,7 @@ package termpanel
 import (
 	"strings"
 
-	"github.com/mm1995tk/shijimi-editor/core/cells"
+	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/theme"
 )
 
@@ -28,7 +28,7 @@ func (t *Panel) Render(w, h int, focused bool) []string {
 	tab := t.cur()
 	if tab == nil || w < 1 || body < 1 {
 		for len(out) < h {
-			out = append(out, theme.StPanel.Render(cells.Fit("", w)))
+			out = append(out, theme.StPanel.Render(core.FitCells("", w)))
 		}
 		return out[:h]
 	}

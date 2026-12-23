@@ -1,6 +1,6 @@
 package core
 
-import "github.com/mm1995tk/shijimi-editor/core/msg"
+import "github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 
 // setTheme switches the active theme by name.
 func (a *Core) setTheme(name string) bool {

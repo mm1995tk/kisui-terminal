@@ -4,8 +4,8 @@ import (
 	"path/filepath"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/diff"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost"
-	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
 // State is the state of diff mode.

@@ -1,6 +1,6 @@
 package agent
 
-import "github.com/mm1995tk/shijimi-editor/core/msg"
+import "github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 
 // The tour of an agent (shj tour, #698): the places it wants the person to
 // see, in order, which the person steps through at their own pace with n and

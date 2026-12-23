@@ -9,7 +9,6 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/ctl"
-	"github.com/mm1995tk/shijimi-editor/core/msg"
 	tuicfg "github.com/mm1995tk/shijimi-editor/ui/tui/config"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/mux"
 )
@@ -196,7 +195,7 @@ func TestGUIPaneExperimentalOff(t *testing.T) {
 	if a.muxOn() || a.core.Status.Msg.Key != "mux.guioff.experimental" {
 		t.Fatalf("expected a reason: %v", a.core.Status.Msg)
 	}
-	a.core.Status.Msg = msg.Msg{Key: "", Args: nil}
+	a.core.Status.Msg = core.Msg{Key: "", Args: nil}
 	if a.muxOn() || a.core.Status.Msg.Key != "" {
 		t.Fatal("told again")
 	}

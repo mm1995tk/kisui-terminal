@@ -9,10 +9,10 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/diff"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost"
-	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
 func gitIn(t *testing.T, dir string, args ...string) {

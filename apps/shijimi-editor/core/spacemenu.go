@@ -4,8 +4,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/popup"
-	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
 // KeyItem is one row of a list of keys (the guide of the Space tree, the `?`

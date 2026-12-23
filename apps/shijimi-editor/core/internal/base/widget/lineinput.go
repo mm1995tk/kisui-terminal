@@ -5,7 +5,7 @@ import (
 	"unicode"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
-	"github.com/mm1995tk/shijimi-editor/core/msg"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 )
 
 // lineInput is a one-line text field: the text and the caret in it. It

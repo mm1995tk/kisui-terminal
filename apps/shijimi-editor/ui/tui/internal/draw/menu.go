@@ -5,7 +5,6 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/cells"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/theme"
 )
@@ -47,7 +46,7 @@ func Menu(ov core.Overlay, maxW, maxH int) []string {
 		return nil
 	}
 	inner := w - 2
-	box := []string{theme.StPaletteBox.Render(cells.Fit(i18n.Text(ov.Title), w))}
+	box := []string{theme.StPaletteBox.Render(core.FitCells(i18n.Text(ov.Title), w))}
 	for r := range per {
 		var sb strings.Builder
 		sb.WriteString(theme.StPalette.Render(" "))

@@ -12,7 +12,6 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/msg"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/draw"
 )
 
@@ -84,7 +83,7 @@ func TestImageViewFromData(t *testing.T) {
 			Copied:   false,
 			Added:    0,
 			Deleted:  0,
-			Note:     msg.Msg{Key: "", Args: nil},
+			Note:     core.Msg{Key: "", Args: nil},
 			NoteWarn: false,
 		},
 		Kind: "",

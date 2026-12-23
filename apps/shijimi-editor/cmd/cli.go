@@ -17,7 +17,6 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/config"
 	"github.com/mm1995tk/shijimi-editor/core/ctl"
-	"github.com/mm1995tk/shijimi-editor/core/msg"
 	"github.com/mm1995tk/shijimi-editor/ui/cli"
 	"github.com/mm1995tk/shijimi-editor/ui/cli/ctlclient"
 	"github.com/mm1995tk/shijimi-editor/ui/tui"
@@ -95,7 +94,7 @@ func Main() {
 	// is told on the status line, so the user knows why shj commands cannot
 	// find this editor.
 	path, sockErr := ctl.SocketPath(cli.Suffix())
-	if me, ok := errors.AsType[*msg.Error](sockErr); ok && !single && strings.HasPrefix(me.Msg.Key, "socketdir.") {
+	if me, ok := errors.AsType[*core.MsgError](sockErr); ok && !single && strings.HasPrefix(me.Msg.Key, "socketdir.") {
 		app.Fail(sockErr)
 	}
 	if sockErr == nil && !single {

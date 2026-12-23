@@ -9,8 +9,8 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/paths"
-	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
 // riskyGitKey matches the keys of a git config that name a command which the

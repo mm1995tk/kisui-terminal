@@ -7,7 +7,6 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/config"
 	"github.com/mm1995tk/shijimi-editor/core/ctl"
-	"github.com/mm1995tk/shijimi-editor/core/msg"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
 	tuicfg "github.com/mm1995tk/shijimi-editor/ui/tui/config"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/mux"
@@ -262,7 +261,7 @@ func (a *App) SetGUIPane(do func(ctl.PaneRequest) (ctl.PaneReply, error)) {
 	a.mux.gui = &gui
 	a.mux.resolved = false
 	if isMuxFallback(a.core.Status.Msg.Key) {
-		a.core.Status.Msg = msg.Msg{Key: "", Args: nil}
+		a.core.Status.Msg = core.Msg{Key: "", Args: nil}
 	}
 }
 

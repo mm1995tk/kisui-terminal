@@ -9,7 +9,6 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/ctl"
-	"github.com/mm1995tk/shijimi-editor/core/msg"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/draw"
 )
 
@@ -118,14 +117,14 @@ func TestThreadMarkBeforeTheDiamond(t *testing.T) {
 			Copied:   false,
 			Added:    0,
 			Deleted:  0,
-			Note:     msg.Msg{Key: "", Args: nil},
+			Note:     core.Msg{Key: "", Args: nil},
 			NoteWarn: false,
 		},
 		Lines:      nil,
 		Cursors:    nil,
 		Selections: nil,
 		Image:      nil,
-		Caption:    msg.Msg{Key: "", Args: nil},
+		Caption:    core.Msg{Key: "", Args: nil},
 		Diff:       nil,
 		Preview:    nil,
 		Dim:        false,

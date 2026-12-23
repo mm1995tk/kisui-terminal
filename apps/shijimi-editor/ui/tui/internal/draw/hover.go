@@ -6,8 +6,6 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/cells"
-	"github.com/mm1995tk/shijimi-editor/core/msg"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/theme"
 )
@@ -56,7 +54,7 @@ func HoverIconWidth(icons bool) int {
 	if icons {
 		return ansi.StringWidth(GlyphTitleCopy)
 	}
-	return max(ansi.StringWidth(strings.TrimSpace(i18n.Text(msg.T("title.copy")))), ansi.StringWidth(strings.TrimSpace(i18n.Text(msg.T("title.copied")))))
+	return max(ansi.StringWidth(strings.TrimSpace(i18n.Text(core.MsgT("title.copy")))), ansi.StringWidth(strings.TrimSpace(i18n.Text(core.MsgT("title.copied")))))
 }
 
 func hoverIcon(copied, icons bool) string {
@@ -66,9 +64,9 @@ func hoverIcon(copied, icons bool) string {
 	case icons:
 		return GlyphTitleCopy
 	case copied:
-		return strings.TrimSpace(i18n.Text(msg.T("title.copied")))
+		return strings.TrimSpace(i18n.Text(core.MsgT("title.copied")))
 	}
-	return strings.TrimSpace(i18n.Text(msg.T("title.copy")))
+	return strings.TrimSpace(i18n.Text(core.MsgT("title.copy")))
 }
 
 // drawHoverHead draws the heading of a section, w cells wide: a filled mark
@@ -97,7 +95,7 @@ func drawHoverHead(h *core.HoverHead, w int, icons bool) string {
 	} else if h.Focus {
 		iconFg = theme.CHoverFg
 	}
-	icon := cells.Fit(hoverIcon(h.Copied, icons), iw)
+	icon := core.FitCells(hoverIcon(h.Copied, icons), iw)
 	return left + theme.BgFg(theme.CHoverBg, theme.CHoverFg).Render(strings.Repeat(" ", max(w-lw-iw, 0))) + theme.BgFg(theme.CHoverBg, iconFg).Render(icon)
 }
 
@@ -180,7 +178,7 @@ func Hover(ov core.HoverOverlay, cols func(no int) (s0, s1 int), icons bool) []s
 			ind += " ↓"
 		}
 	}
-	out = append(out, rule, side(drawHoverKeys(cells.Visible(i18n.Text(ov.Hint)), ind, width)))
+	out = append(out, rule, side(drawHoverKeys(core.VisibleText(i18n.Text(ov.Hint)), ind, width)))
 	out = append(out, bd.Render("╰"+strings.Repeat("─", iw)+"╯"))
 	return out
 }

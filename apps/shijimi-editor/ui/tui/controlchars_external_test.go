@@ -7,7 +7,6 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/msg"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/draw"
 )
 
@@ -32,8 +31,8 @@ func TestControlCharsFromOtherProgramsAreDrawnVisibly(t *testing.T) {
 		No: 0,
 	}
 	ov := core.Overlay{
-		Title:  msg.S(bad),
-		Hint:   msg.S(bad),
+		Title:  core.MsgS(bad),
+		Hint:   core.MsgS(bad),
 		Lines:  []core.Line{line},
 		Kind:   "",
 		Pane:   "",
@@ -44,9 +43,9 @@ func TestControlCharsFromOtherProgramsAreDrawnVisibly(t *testing.T) {
 		View:   nil,
 	}
 	item := core.Item{
-		Label:   msg.S(bad),
-		Detail:  msg.S(bad),
-		Kind:    msg.S(bad),
+		Label:   core.MsgS(bad),
+		Detail:  core.MsgS(bad),
+		Kind:    core.MsgS(bad),
 		Matched: nil,
 		Group:   false,
 	}
@@ -58,8 +57,8 @@ func TestControlCharsFromOtherProgramsAreDrawnVisibly(t *testing.T) {
 		Left:  0,
 	}
 	card := core.CardOverlay{
-		Title:  msg.S(bad),
-		Hint:   msg.S(bad),
+		Title:  core.MsgS(bad),
+		Hint:   core.MsgS(bad),
 		Lines:  []core.Line{line},
 		Kind:   "",
 		Pane:   "",
@@ -100,7 +99,7 @@ func TestControlCharsFromOtherProgramsAreDrawnVisibly(t *testing.T) {
 	compose := core.Compose{
 		Text:         "",
 		Cursor:       core.Pos{Row: 0, Col: 0},
-		PreviewLabel: msg.Msg{Key: "", Args: nil},
+		PreviewLabel: core.Msg{Key: "", Args: nil},
 	}
 	cases := map[string][]string{
 		"hover":        draw.Hover(withHint(core.NewHoverView(bad, nil, 40, 10, false).Overlay(0, 0, -1), bad), nil, false),
@@ -111,17 +110,17 @@ func TestControlCharsFromOtherProgramsAreDrawnVisibly(t *testing.T) {
 			Kind:   "",
 			Pane:   "",
 			At:     nil,
-			Title:  msg.Msg{Key: "", Args: nil},
+			Title:  core.Msg{Key: "", Args: nil},
 			Lines:  nil,
 			Active: 0,
 			Field:  nil,
 			View:   nil,
-			Hint:   msg.Msg{Key: "", Args: nil},
+			Hint:   core.Msg{Key: "", Args: nil},
 		}),
 		"palette item": {draw.RenderItem(item, 80, false)},
 		"trust": draw.Trust(core.Overlay{
-			Title:  msg.S(bad),
-			Hint:   msg.S(bad),
+			Title:  core.MsgS(bad),
+			Hint:   core.MsgS(bad),
 			Lines:  []core.Line{line},
 			Kind:   "",
 			Pane:   "",
@@ -133,8 +132,8 @@ func TestControlCharsFromOtherProgramsAreDrawnVisibly(t *testing.T) {
 		}, 60, 10),
 		"review card": draw.Card(card, a.core.Previews.Image),
 		"comment title": draw.Composer(core.ComposerOverlay{
-			Title:   msg.S(bad),
-			Hint:    msg.S(bad),
+			Title:   core.MsgS(bad),
+			Hint:    core.MsgS(bad),
 			View:    &viewport2,
 			Kind:    "",
 			Pane:    "",
@@ -148,7 +147,7 @@ func TestControlCharsFromOtherProgramsAreDrawnVisibly(t *testing.T) {
 		}, nil, a.core.Previews.Image),
 		"compare bar": {draw.CompareBar(bad, pr, core.RightWork, 300)},
 		"changes error": draw.Changes(core.ChangesList{
-			Err:     msg.S(bad),
+			Err:     core.MsgS(bad),
 			Files:   0,
 			PR:      false,
 			Viewed:  0,
@@ -204,14 +203,14 @@ func TestControlCharsFromOtherProgramsAreDrawnVisibly(t *testing.T) {
 				Copied:   false,
 				Added:    0,
 				Deleted:  0,
-				Note:     msg.Msg{Key: "", Args: nil},
+				Note:     core.Msg{Key: "", Args: nil},
 				NoteWarn: false,
 			},
 			CurLine:    0,
 			Cursors:    nil,
 			Selections: nil,
 			Image:      nil,
-			Caption:    msg.Msg{Key: "", Args: nil},
+			Caption:    core.Msg{Key: "", Args: nil},
 			Diff:       nil,
 			Preview:    nil,
 			Dim:        false,
@@ -237,6 +236,6 @@ func TestControlCharsFromOtherProgramsAreDrawnVisibly(t *testing.T) {
 }
 
 func withHint(ov core.HoverOverlay, hint string) core.HoverOverlay {
-	ov.Hint = msg.S(hint)
+	ov.Hint = core.MsgS(hint)
 	return ov
 }

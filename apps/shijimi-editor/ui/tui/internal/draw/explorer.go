@@ -7,7 +7,6 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/cells"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/theme"
 )
 
@@ -43,7 +42,7 @@ func ExplorerRows(e *core.Explorer, h int, activePath string) []ExplorerRow {
 		}
 		rows = append(rows, ExplorerRow{
 			Depth:     n.Depth(),
-			Name:      cells.Visible(n.Name),
+			Name:      core.VisibleText(n.Name),
 			dir:       n.IsDir(),
 			expanded:  n.Expanded(),
 			open:      n.Path == activePath,
@@ -61,10 +60,10 @@ func ExplorerRows(e *core.Explorer, h int, activePath string) []ExplorerRow {
 func Explorer(e *core.Explorer, activePath string, w, h int, focused bool) []string {
 	rows := ExplorerRows(e, h, activePath)
 	lines := make([]string, 0, h)
-	lines = append(lines, theme.StSideTitle.Render(cells.Fit(" EXPLORER: "+strings.ToUpper(e.RootName()), w)))
+	lines = append(lines, theme.StSideTitle.Render(core.FitCells(" EXPLORER: "+strings.ToUpper(e.RootName()), w)))
 	for i := range max(0, h-1) {
 		if i >= len(rows) {
-			lines = append(lines, theme.StSide.Render(cells.Fit("", w)))
+			lines = append(lines, theme.StSide.Render(core.FitCells("", w)))
 			continue
 		}
 		n := rows[i]

@@ -5,8 +5,8 @@ import (
 	"strings"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/lsp"
-	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
 // CtxPreview is the confirmation box shown before the context is pasted.

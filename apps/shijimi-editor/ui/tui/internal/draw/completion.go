@@ -4,7 +4,6 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/cells"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/theme"
 )
@@ -13,7 +12,7 @@ import (
 func Completion(ov core.Overlay) []string {
 	w := 20
 	for _, it := range ov.Items {
-		w = max(w, ansi.StringWidth(cells.Visible(i18n.Text(it.Label)))+10)
+		w = max(w, ansi.StringWidth(core.VisibleText(i18n.Text(it.Label)))+10)
 	}
 	w = min(w, 60)
 	out := make([]string, 0, len(ov.Items))
@@ -22,8 +21,8 @@ func Completion(ov core.Overlay) []string {
 		if i == ov.Active {
 			st, dim = theme.StPaletteSel, theme.BgFg(theme.CListSel, core.CurTheme.SubSel)
 		}
-		label := cells.Fit(" "+cells.Visible(i18n.Text(it.Label)), w-9)
-		out = append(out, st.Render(label)+dim.Render(cells.Fit(" "+cells.Visible(i18n.Text(it.Kind)), 9)))
+		label := core.FitCells(" "+core.VisibleText(i18n.Text(it.Label)), w-9)
+		out = append(out, st.Render(label)+dim.Render(core.FitCells(" "+core.VisibleText(i18n.Text(it.Kind)), 9)))
 	}
 	return out
 }

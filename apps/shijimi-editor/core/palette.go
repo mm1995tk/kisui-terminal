@@ -8,11 +8,11 @@ import (
 
 	"github.com/sahilm/fuzzy"
 
-	"github.com/mm1995tk/shijimi-editor/core/cells"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/cells"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/paths"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/popup"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/widget"
-	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
 const (

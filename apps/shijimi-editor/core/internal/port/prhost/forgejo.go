@@ -13,8 +13,8 @@ import (
 	"time"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/extcmd"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/prline"
-	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
 // Forgejo (Codeberg, or a server of one's own) and Gitea as the host of pull

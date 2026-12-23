@@ -3,8 +3,8 @@ package core
 import (
 	"testing"
 
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/popup"
-	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
 func TestConfirmOverlay(t *testing.T) {

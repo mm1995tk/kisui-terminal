@@ -1,8 +1,8 @@
 package cli
 
 import (
+	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/config"
-	"github.com/mm1995tk/shijimi-editor/core/msg"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/buildinfo"
 	uicfg "github.com/mm1995tk/shijimi-editor/ui/internal/config"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
@@ -25,7 +25,7 @@ func SetLangFrom(cfg *config.Config) { i18n.SetLang(uicfg.Of(cfg).UILanguage) }
 func T(key string) string { return i18n.T(key) }
 
 // Text is m in the selected language.
-func Text(m msg.Msg) string { return i18n.Text(m) }
+func Text(m core.Msg) string { return i18n.Text(m) }
 
 // ErrText is err in the selected language.
 func ErrText(err error) string { return i18n.ErrText(err) }

@@ -2,8 +2,8 @@ package lspui
 
 import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
-	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
 // HoverLine はホバーの表示する 1 行。文字の行、水平線、セクションの見出しのどれか。

@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/msg"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
 )
 
@@ -72,7 +71,7 @@ func TestMenusShowOperationNames(t *testing.T) {
 		}
 	}
 	for _, c := range a.core.Commands {
-		for _, m := range []msg.Msg{c.Name, c.Key} {
+		for _, m := range []core.Msg{c.Name, c.Key} {
 			if m.Key != "" && !i18n.IsOperationName(m.Key) {
 				t.Errorf("%s is shown in the command palette, but not a name of an operation in ui/internal/i18n/opnames.go", m.Key)
 			}

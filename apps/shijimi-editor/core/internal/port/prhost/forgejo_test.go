@@ -12,9 +12,9 @@ import (
 	"time"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/extcmd"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/prline"
 	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost/glabfake"
-	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
 // Which hosts are Forgejo: codeberg.org and gitea.com by their name, and a

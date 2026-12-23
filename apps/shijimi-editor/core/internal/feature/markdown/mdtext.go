@@ -3,7 +3,7 @@ package markdown
 import (
 	"strings"
 
-	"github.com/mm1995tk/shijimi-editor/core/cells"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/cells"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
 )
 

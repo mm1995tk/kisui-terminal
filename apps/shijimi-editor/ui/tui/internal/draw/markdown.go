@@ -6,7 +6,6 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/cells"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/theme"
 )
 
@@ -39,7 +38,7 @@ func MdLine(l core.Line, w int) string {
 			st = theme.BgFg(k.bg, k.fg).Bold(k.bold).Italic(k.italic).Underline(k.under).Strikethrough(k.strike)
 			mdSpanStyles[k] = st
 		}
-		sb.WriteString(st.Render(cells.Visible(sp.Text)))
+		sb.WriteString(st.Render(core.VisibleText(sp.Text)))
 	}
 	if pad := w - ansi.StringWidth(sb.String()); pad > 0 {
 		sb.WriteString(theme.StEmpty.Render(strings.Repeat(" ", pad)))

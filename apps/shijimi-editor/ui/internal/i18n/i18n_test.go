@@ -14,7 +14,7 @@ import (
 	"testing"
 	"unicode"
 
-	"github.com/mm1995tk/shijimi-editor/core/msg"
+	"github.com/mm1995tk/shijimi-editor/core"
 )
 
 func TestDefaultIsEnglish(t *testing.T) {
@@ -181,8 +181,9 @@ func TestSourceUsesTablesOnly(t *testing.T) {
 }
 
 // isKeyCall reports whether a call of sel with n arguments hands its first
-// argument to the tables as a key: i18n.T(key), msg.T(key, ...), msg.Err(key, ...)
-// and, in the core and the TUI, Core.Info(key, ...).
+// argument to the tables as a key: i18n.T(key), msg.T(key, ...), msg.Err(key, ...),
+// their names for the UIs (core.MsgT, core.MsgErr) and, in the core and the TUI,
+// Core.Info(key, ...).
 func isKeyCall(sel *ast.SelectorExpr, n int, slash string) bool {
 	id, _ := sel.X.(*ast.Ident)
 	switch sel.Sel.Name {
@@ -190,6 +191,8 @@ func isKeyCall(sel *ast.SelectorExpr, n int, slash string) bool {
 		return id != nil && (id.Name == "i18n" && n == 1 || id.Name == "msg")
 	case "Err":
 		return id != nil && id.Name == "msg"
+	case "MsgT", "MsgErr":
+		return id != nil && id.Name == "core"
 	case "Info":
 		return strings.Contains(slash, "core/") || strings.Contains(slash, "ui/tui/")
 	}
@@ -200,17 +203,17 @@ func TestMsgTextFillsArgs(t *testing.T) {
 	SetLang(English)
 	en["test.args"] = "%s has %d"
 	t.Cleanup(func() { delete(en, "test.args") })
-	m := msg.T("test.args", msg.Cat("a", "b"), 3)
+	m := core.MsgT("test.args", core.MsgCat("a", "b"), 3)
 	if got := Text(m); got != "ab has 3" {
 		t.Errorf("Text = %q", got)
 	}
-	if got := ErrText(msg.Err("test.args", msg.S("x"), 1)); got != "x has 1" {
+	if got := ErrText(core.MsgErr("test.args", core.MsgS("x"), 1)); got != "x has 1" {
 		t.Errorf("ErrText = %q", got)
 	}
-	if got := Text(msg.T("test.args", msg.Err("test.args", "y", 2), 3)); got != "y has 2 has 3" {
+	if got := Text(core.MsgT("test.args", core.MsgErr("test.args", "y", 2), 3)); got != "y has 2 has 3" {
 		t.Errorf("nested error = %q", got)
 	}
-	if got := Text(msg.S("plain").Add(" ", msg.T("test.args", "z", 4))); got != "plain z has 4" {
+	if got := Text(core.MsgS("plain").Add(" ", core.MsgT("test.args", "z", 4))); got != "plain z has 4" {
 		t.Errorf("Add = %q", got)
 	}
 }

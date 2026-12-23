@@ -19,7 +19,7 @@ import (
 	"unicode/utf16"
 
 	"github.com/mm1995tk/shijimi-editor/core/config"
-	"github.com/mm1995tk/shijimi-editor/core/msg"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 )
 
 // Position is an LSP position (UTF-16 character offset).

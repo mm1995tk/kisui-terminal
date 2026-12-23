@@ -9,7 +9,6 @@ import (
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/mux"
 
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
 // fakeCmux plays the cmux app: it records the calls and keeps the surfaces.
@@ -148,7 +147,7 @@ func TestCmuxCommands(t *testing.T) {
 		t.Fatalf("context must be pasted without Enter: %v", f.calls)
 	}
 	f.fail = "focus-panel"
-	a.core.Status.Msg = msg.Msg{Key: "", Args: nil}
+	a.core.Status.Msg = core.Msg{Key: "", Args: nil}
 	a.core.ExecCommand("sh hide")
 	if !a.core.Status.Err || !strings.Contains(tr(a.core.Status.Msg), "boom") {
 		t.Fatalf("error not shown: %q", a.core.Status.Msg)

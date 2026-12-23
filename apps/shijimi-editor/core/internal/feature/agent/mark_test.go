@@ -3,7 +3,7 @@ package agent
 import (
 	"testing"
 
-	"github.com/mm1995tk/shijimi-editor/core/msg"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 )
 
 // A file that got shorter between the check of the line and the read the

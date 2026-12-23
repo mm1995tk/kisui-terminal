@@ -8,7 +8,6 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/cells"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/theme"
 )
@@ -18,15 +17,15 @@ import (
 // count is how many proposals are waiting with it.
 func Proposal(p *core.ProposalView, name string, count, w, maxH int) []string {
 	body := max(1, maxH-3)
-	title := fmt.Sprintf(i18n.T("idep.title"), cells.Visible(name))
+	title := fmt.Sprintf(i18n.T("idep.title"), core.VisibleText(name))
 	if count > 1 {
 		title += fmt.Sprintf(i18n.T("idep.waiting"), count-1)
 	}
-	out := []string{theme.StPaletteBox.Render(cells.Fit(title, w))}
+	out := []string{theme.StPaletteBox.Render(core.FitCells(title, w))}
 	for _, l := range p.Lines[p.Scroll:min(len(p.Lines), p.Scroll+body)] {
-		text := cells.Fit(" "+string(l.Kind)+" "+cells.Visible(strings.ReplaceAll(i18n.Text(l.Text), "\t", "    ")), w)
+		text := core.FitCells(" "+string(l.Kind)+" "+core.VisibleText(strings.ReplaceAll(i18n.Text(l.Text), "\t", "    ")), w)
 		if l.Kind == '@' {
-			text = cells.Fit(" "+cells.Visible(i18n.Text(l.Text)), w)
+			text = core.FitCells(" "+core.VisibleText(i18n.Text(l.Text)), w)
 		}
 		switch l.Kind {
 		case '+':
@@ -40,7 +39,7 @@ func Proposal(p *core.ProposalView, name string, count, w, maxH int) []string {
 		}
 	}
 	if len(p.Lines) > body {
-		out = append(out, theme.StPaletteDim.Render(cells.Fit(fmt.Sprintf(i18n.T("ctx.lines"), p.Scroll+1, min(len(p.Lines), p.Scroll+body), len(p.Lines)), w)))
+		out = append(out, theme.StPaletteDim.Render(core.FitCells(fmt.Sprintf(i18n.T("ctx.lines"), p.Scroll+1, min(len(p.Lines), p.Scroll+body), len(p.Lines)), w)))
 	}
 	if ansi.StringWidth(out[0]) > w {
 		out[0] = ansi.Truncate(out[0], w, "")

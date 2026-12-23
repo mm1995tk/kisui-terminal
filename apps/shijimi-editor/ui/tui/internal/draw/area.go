@@ -4,7 +4,6 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/cells"
 )
 
 // Area is a rectangle of the screen in cells: the text of an editor pane,
@@ -65,7 +64,7 @@ func MenuOver(rows []string, ov core.Overlay, a Area) []string {
 	}
 	x := a.X + a.W - ansi.StringWidth(box[0])
 	y := a.Y + a.H - len(box)
-	return cells.Overlay(rows, box, x, max(0, y))
+	return core.OverlayCells(rows, box, x, max(0, y))
 }
 
 // DiffGeomIn is where the parts of a diff view are in the area a: the change

@@ -5,7 +5,7 @@ import (
 	"os"
 	"syscall"
 
-	"github.com/mm1995tk/shijimi-editor/core/msg"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 )
 
 // CheckSocketDir checks that dir can hold the sockets of this user: it is a

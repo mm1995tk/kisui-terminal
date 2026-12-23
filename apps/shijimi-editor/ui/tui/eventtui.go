@@ -8,7 +8,6 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
 // effectCmd turns Effects into the tea.Cmd that carries them out. An Event
@@ -71,7 +70,7 @@ func (a *App) handleTermEvent(ev tea.Msg) {
 	switch {
 	case !ok:
 	case c.TooLarge:
-		a.core.Status.Fail(msg.Err("app.termcopybig"))
+		a.core.Status.Fail(core.MsgErr("app.termcopybig"))
 	default:
 		a.core.CopyText(c.Text)
 		a.core.Status.Info("app.termcopied", utf8.RuneCountInString(c.Text))

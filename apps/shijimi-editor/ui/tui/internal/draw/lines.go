@@ -8,7 +8,6 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/cells"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/theme"
 )
@@ -71,7 +70,7 @@ func copyButton(title *core.Title, bw int, icons bool) string {
 	if title.Copied {
 		fg = theme.CAddSign
 	}
-	return theme.BgFg(theme.CTabBarBg, fg).Render(cells.Fit(titleCopyLabel(title, icons), bw))
+	return theme.BgFg(theme.CTabBarBg, fg).Render(core.FitCells(titleCopyLabel(title, icons), bw))
 }
 
 // Title draws title as a row of width w. current is whether the pane is
@@ -89,7 +88,7 @@ func Title(title *core.Title, w int, current, icons bool) string {
 		st = theme.StTabInactive // the pane without the focus
 	}
 	bw := TitleCopyWidth(title, w, icons)
-	s := copyButton(title, bw, icons) + theme.FitStyled(st.Render(" "+cells.Visible(title.Text)+mark+" "), w-bw, theme.StTabBar) // the path is cut first
+	s := copyButton(title, bw, icons) + theme.FitStyled(st.Render(" "+core.VisibleText(title.Text)+mark+" "), w-bw, theme.StTabBar) // the path is cut first
 	if n := ansi.StringWidth(s); n < w {
 		s += theme.StTabBar.Render(strings.Repeat(" ", w-n))
 	}
@@ -111,7 +110,7 @@ func Status(s core.Status, ov *core.Overlay, w int) string {
 	}
 	if !s.Tour.IsZero() {
 		// the tour and its stop, also when the bubble is closed (#698)
-		label := " " + cells.Visible(i18n.Text(s.Tour)) + " "
+		label := " " + core.VisibleText(i18n.Text(s.Tour)) + " "
 		prefix += theme.BgFg(theme.CPoint, theme.CEditorBg).Bold(true).Render(label)
 		prefixW += ansi.StringWidth(label)
 	}
@@ -120,7 +119,7 @@ func Status(s core.Status, ov *core.Overlay, w int) string {
 		leftParts = append(leftParts, i18n.Text(s.Restricted))
 	}
 	if s.Branch != "" {
-		leftParts = append(leftParts, "⎇ "+cells.Visible(s.Branch))
+		leftParts = append(leftParts, "⎇ "+core.VisibleText(s.Branch))
 	}
 	if !s.Pane.IsZero() {
 		leftParts = append(leftParts, i18n.Text(s.Pane))
@@ -144,16 +143,16 @@ func Status(s core.Status, ov *core.Overlay, w int) string {
 		if len(ov.Items) > 0 {
 			right = "" // the question must not be cut off
 		}
-		left += "   " + cells.Visible(i18n.Text(ov.Title))
+		left += "   " + core.VisibleText(i18n.Text(ov.Title))
 	case !s.Msg.IsZero():
 		if s.MsgErr {
 			st = theme.StStatusError
 		}
 		// a message can carry a file name or another program's text
-		left += "   " + cells.Visible(i18n.Text(s.Msg))
+		left += "   " + core.VisibleText(i18n.Text(s.Msg))
 	}
 	lw := w - prefixW - ansi.StringWidth(right)
-	return prefix + st.Render(cells.Fit(left, lw)+right)
+	return prefix + st.Render(core.FitCells(left, lw)+right)
 }
 
 // modeStyleOf is the lipgloss style of the mode color st.

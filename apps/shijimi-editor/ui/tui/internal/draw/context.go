@@ -7,7 +7,6 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/cells"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/theme"
 )
@@ -16,12 +15,12 @@ import (
 // of its text (Core.FitContext keeps c.Scroll within them).
 func renderContext(c *core.CtxPreview, w, body int) []string {
 	lines := strings.Split(strings.TrimRight(c.Text, "\n"), "\n")
-	out := []string{theme.StPaletteBox.Render(cells.Fit(i18n.T("ctx.title"), w))}
+	out := []string{theme.StPaletteBox.Render(core.FitCells(i18n.T("ctx.title"), w))}
 	for _, l := range lines[c.Scroll:min(len(lines), c.Scroll+body)] {
-		out = append(out, theme.StPalette.Render(cells.Fit(" "+cells.Visible(strings.ReplaceAll(l, "\t", "    ")), w)))
+		out = append(out, theme.StPalette.Render(core.FitCells(" "+core.VisibleText(strings.ReplaceAll(l, "\t", "    ")), w)))
 	}
 	if len(lines) > body {
-		out = append(out, theme.StPaletteDim.Render(cells.Fit(fmt.Sprintf(i18n.T("ctx.lines"), c.Scroll+1, min(len(lines), c.Scroll+body), len(lines)), w)))
+		out = append(out, theme.StPaletteDim.Render(core.FitCells(fmt.Sprintf(i18n.T("ctx.lines"), c.Scroll+1, min(len(lines), c.Scroll+body), len(lines)), w)))
 	}
 	return out
 }
@@ -33,5 +32,5 @@ func Context(rows []string, c *core.CtxPreview, sw, sh int) []string {
 	if ansi.StringWidth(box[0]) > w {
 		box[0] = ansi.Truncate(box[0], w, "")
 	}
-	return cells.Overlay(rows, box, (sw-w)/2, 1)
+	return core.OverlayCells(rows, box, (sw-w)/2, 1)
 }

@@ -9,7 +9,6 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/msg"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/draw"
 )
 
@@ -68,16 +67,16 @@ func TestControlCharsInNamesAreDrawnVisibly(t *testing.T) {
 	clean("file palette", a.render())
 
 	a = open()
-	yesNo := core.YesNo{Prompt: msg.S(name + " (y/n)")}
+	yesNo := core.YesNo{Prompt: core.MsgS(name + " (y/n)")}
 	a.core.Confirm = &yesNo
 	clean("confirmation", a.render())
 
 	a = open()
-	a.core.Status.Msg = msg.S(name)
+	a.core.Status.Msg = core.MsgS(name)
 	clean("status line", a.render())
 
 	a = open()
-	a.core.Pal.Ask(msg.S(name+" (y/n)"), "", func(string) []core.Effect { return nil })
+	a.core.Pal.Ask(core.MsgS(name+" (y/n)"), "", func(string) []core.Effect { return nil })
 	clean("question in the palette", a.render())
 }
 
@@ -103,7 +102,7 @@ func TestControlCharsInChangesAreDrawnVisibly(t *testing.T) {
 		Copied:   false,
 		Added:    0,
 		Deleted:  0,
-		Note:     msg.Msg{Key: "", Args: nil},
+		Note:     core.Msg{Key: "", Args: nil},
 		NoteWarn: false,
 	}, "", 60, false, true)
 	if strings.Contains(header, "\x1b[8mhidden") || !strings.Contains(header, "␛[8mhidden") {

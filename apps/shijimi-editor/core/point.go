@@ -7,8 +7,8 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core/ctl"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/agent"
-	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
 // point.go is the pointing of an agent (shj point, #697): lines of a file lit

@@ -7,7 +7,7 @@ import (
 	"io"
 	"os"
 
-	"github.com/mm1995tk/shijimi-editor/core/msg"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 )
 
 // Open opens p for reading when it is a regular file (a symlink is

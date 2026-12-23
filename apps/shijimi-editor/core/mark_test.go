@@ -9,9 +9,9 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/shijimi-editor/core/ctl"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/agent"
-	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
 // markCall sends "mark" and returns the reply; the writes of the marks file it

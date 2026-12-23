@@ -14,8 +14,8 @@ import (
 
 	"github.com/mattn/go-runewidth"
 
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/regular"
-	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
 const TabWidth = 4
