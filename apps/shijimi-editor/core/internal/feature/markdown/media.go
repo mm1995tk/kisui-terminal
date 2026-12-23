@@ -159,8 +159,9 @@ func (s *State) SyncDiagrams(command string, blocks []string) []Outcome {
 		job := newJob()
 		s.Mermaid[key] = job
 		png := filepath.Join(mermaidCacheDir(), key+".png")
-		if _, err := os.Stat(png); err == nil {
-			job.done, job.Img = true, picture.Load(png)
+		// one that cannot be read (cut short, or too large) is drawn again
+		if img := picture.Load(png); img.Err == nil {
+			job.done, job.Img = true, img
 			continue
 		}
 		if strings.TrimSpace(command) == "" {

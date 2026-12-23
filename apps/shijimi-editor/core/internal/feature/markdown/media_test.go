@@ -97,6 +97,24 @@ func TestDiagramIsDrawnOnceAfterAWait(t *testing.T) {
 	}
 }
 
+// A drawing that cannot be read says so, and the editor started next draws it
+// again.
+func TestDrawingThatCannotBeRead(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	k, blocks := testKit("echo broken > {out}"), []string{"A-->B"}
+	for range 2 {
+		s := newState()
+		wait := only[Wait](t, s.SyncDiagrams(k.Command, blocks))
+		if m := s.DiagramLines(k, "A-->B", 40); m.Image != nil || !strings.Contains(mediaText(m), "preview.rendering") {
+			t.Fatalf("before it is drawn: %q", mediaText(m))
+		}
+		s.Drawn(only[Draw](t, s.Due(wait.Diagram, k.Command, blocks)).Run())
+		if m := s.DiagramLines(k, "A-->B", 40); m.Image != nil || !strings.Contains(mediaText(m), "A-->B") || strings.Contains(mediaText(m), "preview.rendering") {
+			t.Fatalf("a drawing that cannot be read: %q", mediaText(m))
+		}
+	}
+}
+
 func TestDiagramThatLeftIsDropped(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	const command = "true {in} {out}"
