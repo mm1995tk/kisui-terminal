@@ -13,6 +13,7 @@ import { TerminalWindow } from "./TerminalWindow.tsx";
 /** 左にターミナル、右の上に名前を付けたターミナル、右の下に動画のペイン。 */
 const source: PaneSource = {
   list: [{ id: "t1" }, { id: "t2" }, { id: "t3" }],
+  coverOf: () => undefined,
   extras: [
     {
       id: "x1",

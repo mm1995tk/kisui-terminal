@@ -36,11 +36,16 @@ type extraPane struct {
 	App string `json:"app,omitempty"`
 	// Path は動画・画像・PDF のファイルの絶対パス。App のペインでは、App が開くファイルかフォルダ。
 	Path string `json:"path"`
+	// Over は、この欄を出す場所のターミナルの id（apprun.go）。その欄は並びに足さず、Window は、そのターミナルの代わりにこれを出す。
+	// 空なら、自分の場所を持つ欄。
+	Over string `json:"over,omitempty"`
 	// MIME と Size は、GUI が開けるかと、取る量を決めるため。
 	MIME string `json:"mime"`
 	Size int64  `json:"size"`
 	// EnvPath は、App に渡す PATH（開いたペインのシェルのもの）。空なら、この serve のもの。Window には送らない。
 	EnvPath string `json:"-"`
+	// Launch は、App の始め方。nil なら、Path を引数に、この serve の環境変数で始める。Window には送らない。
+	Launch *appLaunch `json:"-"`
 }
 
 // maxOpenURL は GUI に外部ブラウザで開かせる URL の長さの上限（バイト）。
@@ -90,7 +95,9 @@ func fileExtra(kind, path, mime string, fi os.FileInfo) (extraPane, error) {
 		Size:    fi.Size(),
 		ID:      "",
 		App:     "",
+		Over:    "",
 		EnvPath: "",
+		Launch:  nil,
 	}, nil
 }
 
@@ -203,8 +210,8 @@ func (w *wsManager) closeExtra(wsID, id string) {
 		}
 	}
 	w.mu.Unlock()
-	w.srv.apps.close(id)
 	w.recompute()
+	w.srv.apps.close(id) // 待っているプログラム（apprun.go）には、ペインが消えてから伝わる
 }
 
 // openURL は URL u を GUI の手元のブラウザ（内蔵ブラウザのタブか外部ブラウザ）で開かせる。欄は作らず、browser.open を GUI に通知するだけ
@@ -240,7 +247,9 @@ func (w *wsManager) extraOf(wsID, id string) (extraPane, bool) {
 			MIME:    "",
 			Size:    0,
 			App:     "",
+			Over:    "",
 			EnvPath: "",
+			Launch:  nil,
 		}, false
 	}
 	for _, e := range st.allExtras() {
@@ -255,7 +264,9 @@ func (w *wsManager) extraOf(wsID, id string) (extraPane, bool) {
 		MIME:    "",
 		Size:    0,
 		App:     "",
+		Over:    "",
 		EnvPath: "",
+		Launch:  nil,
 	}, false
 }
 

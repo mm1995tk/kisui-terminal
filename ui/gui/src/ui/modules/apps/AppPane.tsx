@@ -31,6 +31,8 @@ export function AppPane(props: {
   views: AppViews;
   view: PaneView;
   outside: AppOutside;
+  /** ペインを閉じる（App が落ちたあとの「閉じる」） */
+  onClose: () => void;
   /** AppViewProps の closeRef と同じ */
   closeRef?: (close: (() => CloseAnswer) | undefined) => void;
 }): JSX.Element {
@@ -103,6 +105,7 @@ export function AppPane(props: {
             >
               {T("button.restartApp")}
             </Button>
+            <Button onClick={() => props.onClose()}>{T("button.close")}</Button>
             <Show when={end().error}>{(why) => <pre>{why()}</pre>}</Show>
           </div>
         )}

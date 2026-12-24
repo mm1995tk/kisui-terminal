@@ -61,6 +61,7 @@ type app struct {
 	sent     int64    // app.message で送った量（seq）
 	acked    int64    // Window が app.ack で返した seq
 	unsaved  bool     // App が最後に知らせた、保存していないものがあるか（AppUnsavedLine）
+	leaves   bool     // App が、自分から終わることを知らせた（AppExitLine）。落ちた・止められたのでない
 	exitCode int      // 終了コード。App が知らせたもの（AppExitLine）で、子なら、終わったときに OS から取ったものに替える。まだなら -1
 	broken   error    // こちらから App を止めた理由
 
@@ -77,7 +78,7 @@ func newApp(m *appManager, wsID, id string, conn *net.UnixConn, stderr *os.File,
 		mgr: m, wsID: wsID, id: id, conn: conn, stderr: stderr, cmd: cmd, process: process,
 		gone: make(chan struct{}), done: make(chan struct{}),
 		mu: sync.Mutex{}, cond: nil, queue: nil, received: 0, refusing: false,
-		partial: nil, viewer: nil, views: 0, sent: 0, acked: 0, unsaved: false, exitCode: -1, broken: nil,
+		partial: nil, viewer: nil, views: 0, sent: 0, acked: 0, unsaved: false, leaves: false, exitCode: -1, broken: nil,
 		frozen: false, reading: false, writing: false, draining: false, closing: false, ended: false,
 	}
 	a.cond = sync.NewCond(&a.mu)
@@ -342,6 +343,7 @@ func (a *app) take(b []byte) {
 			messages = append(messages, line)
 		} else if _, err := fmt.Sscanf(string(line), "exit %d", &code); err == nil {
 			a.change(func() {
+				a.leaves = true
 				if !isClosed(a.gone) || a.exitCode < 0 { // OS から取ったものがあれば、そちらを使う
 					a.exitCode = code
 				}
@@ -386,13 +388,14 @@ func (a *app) finish() {
 		a.stderr.Close()
 	}
 	if !a.mgr.ended(a) {
+		a.mgr.endRun(a.id, code, reason)
 		return
 	}
 	defer a.mgr.settled(a)
 	srv := a.mgr.srv
 	srv.log.Info("app exited", "id", a.id, "pid", a.process.Pid, "code", code)
 	srv.notifyOwner("app.exit", map[string]any{"workspaceId": a.wsID, "id": a.id, "code": code, "error": reason})
-	if code == 0 {
+	if a.mgr.ranOut(a.id, code, reason, a.leaves) || code == 0 {
 		srv.ws.closeExtra(a.wsID, a.id)
 	}
 }
@@ -402,9 +405,12 @@ func (a *app) finish() {
 func (a *app) wait() int {
 	t := time.AfterFunc(appGrace, a.kill)
 	defer t.Stop()
+	a.mu.Lock()
+	leaves := a.leaves // 引き継いだ App が自分で終わった。プロセスが消えるのは待たない（待つと、終わった App が残って見える）
+	a.mu.Unlock()
 	if a.cmd != nil {
 		<-a.gone
-	} else if !isClosed(a.gone) {
+	} else if !leaves && !isClosed(a.gone) {
 		waitGone(a.process, 2*appGrace) // 引き継いだ App の watch は、間を空けて見ているので、ここで見る
 	}
 	a.mu.Lock()

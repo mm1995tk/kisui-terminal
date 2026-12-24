@@ -384,6 +384,7 @@ func (w *wsManager) closeTerminalLocked(t *terminal) (wsID string, wsClosed bool
 		}
 	}
 	w.srv.terms.closeTerm(t.id)
+	w.closeOver(t.id)
 	w.recomputeLocked()
 	return wsID, false
 }

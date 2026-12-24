@@ -1,15 +1,16 @@
 // App のペインの隣のターミナル：App（エディタなど）の頼みで出し、隠し、行を走らせる。Main Window と Detached Window の画面で使う。
 import type { AppTerminalAct } from "#gui/features/apps/port.ts";
-import type { PanePlace, TermId } from "#gui/infrastructure/rpc/protocol.ts";
+import type { TermId } from "#gui/infrastructure/rpc/protocol.ts";
 import type { TermGroup } from "./group.ts";
 
-/** App のペイン pane の隣のターミナルに頼む関数を作る。ペイン 1 つに 1 つ作り、使い続ける。 */
+/**
+ * App のペイン pane（ターミナルの場所に出している App なら、そのターミナル）の隣のターミナルに頼む関数を作る。ペイン 1 つに 1 つ作り、
+ * 使い続ける。
+ */
 export function createAppTerminal(deps: {
   pane: string;
   /** App のペインのあるタブ。無ければ undefined */
   group: () => TermGroup | undefined;
-  /** 足したペインの場所（Workspace.places）。まだ分からなければ undefined */
-  places: () => Readonly<Record<string, PanePlace>> | undefined;
   /** キーを向けているペインだけを出しているか */
   zoomed: () => boolean;
   /** キーを向けているペインだけを出す */
@@ -28,7 +29,7 @@ export function createAppTerminal(deps: {
   const { pane } = deps;
   /**
    * 足したターミナル。App のペイン 1 つに 1 つを、使い回す。画面を作り直したあとは、App のペインを下に分けて足したターミナルを、
-   * それとみなす
+   * それとみなす。App がターミナルの場所に出ているときは、人が前に分けたターミナルかもしれないので、字を打ち込む頼みではみなさない
    */
   let made: TermId | undefined;
   /** 最後の頼み。足し終わる前に次の頼みが来ても、2 つ足さないように、順に行う */
@@ -41,10 +42,12 @@ export function createAppTerminal(deps: {
   ): Promise<void> {
     const g = deps.group();
     if (!g) return;
+    const types = act === "run" || act === "paste";
+    const sure = !types || g.extras.some((x) => x.id === pane);
     const link = () =>
       g.list.find((l) => l.id === made) ??
-      g.list.find((l) => {
-        const p = deps.places()?.[l.id];
+      (sure ? g.list : []).find((l) => {
+        const p = g.placeOf(l.id);
         return p?.target === pane && p.dir === "down";
       });
     const used = link();
@@ -52,7 +55,7 @@ export function createAppTerminal(deps: {
     if (act === "hide" || (act === "toggle" && seen)) {
       // 隠すのは、App のペインだけを出すこと（ターミナルは止めない）
       if (!seen) return;
-      g.activateExtra(pane);
+      g.activatePane(pane);
       deps.zoom();
       return;
     }
@@ -61,7 +64,7 @@ export function createAppTerminal(deps: {
       made = await deps.split(env);
       if (made === undefined) return;
     }
-    if (act === "run" || act === "paste")
+    if (types)
       link()?.input(
         new TextEncoder().encode(act === "run" ? `${text}\r` : text),
       );

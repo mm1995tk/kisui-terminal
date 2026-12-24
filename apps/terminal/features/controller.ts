@@ -74,7 +74,8 @@ export function createTerminals(deps: {
   const canZoomWs = (target: string, id: WorkspaceId) => {
     if (deps.mixedZoom?.(target, id)) return true;
     const w = workspaces()[target]?.find((x) => x.id === id);
-    return !!w && 1 + w.terms.length + (w.extras?.length ?? 0) > 1;
+    const extras = w?.extras?.filter((x) => x.over === undefined) ?? [];
+    return !!w && 1 + w.terms.length + extras.length > 1;
   };
   /** ワークスペース（target, id）が、フォーカスしているペインだけを出しているか */
   const isZoomed = (target: string, id: WorkspaceId) =>
@@ -206,7 +207,7 @@ export function createTerminals(deps: {
 
   /** App のペイン（マシン・タブ・ペイン）ごとの、隣のターミナル（appTerminal.ts） */
   const appTerms = new Map<string, ReturnType<typeof createAppTerminal>>();
-  /** マシン at.target のタブ at.ws の App のペイン at.pane が、隣のターミナルに頼むこと（ui/modules/apps/view.ts の AppOutside）。 */
+  /** マシン at.target のタブ at.ws の App のペイン at.pane が、隣のターミナルに頼むこと（ui/modules/apps/view.ts の AppOutside）。at.pane は、ターミナルの場所に出している App なら、そのターミナル */
   function appTerminal(
     at: { target: string; ws: WorkspaceId; pane: string },
     act: AppTerminalAct,
@@ -220,7 +221,6 @@ export function createTerminals(deps: {
       ask = createAppTerminal({
         pane,
         group: () => groupOf(target, ws),
-        places: () => workspaces()[target]?.find((w) => w.id === ws)?.places,
         zoomed: () => isZoomed(target, ws),
         zoom: () => void zoomWs(target, ws, true),
         show: (id) => paneShow(target, ws, id),

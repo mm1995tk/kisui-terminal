@@ -62,6 +62,7 @@ function fakeGroup(
   const g = {
     list: ids.map((id) => ({ id, size: { cols: 80, rows: 24 } })),
     extras: [],
+    coverOf: () => undefined,
     titles: {},
     layout,
     activeId: ids[0],

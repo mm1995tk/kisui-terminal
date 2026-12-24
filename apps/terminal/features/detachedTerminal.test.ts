@@ -161,7 +161,6 @@ describe("createDetachedTerminal", () => {
       dispose,
     }));
     await settle();
-    assert.equal(term.places(), undefined, "状態が届くまで、分からない");
     shell.deliver({
       kind: "state",
       workspace: {
@@ -188,7 +187,6 @@ describe("createDetachedTerminal", () => {
     const ask = createAppTerminal({
       pane: "x1",
       group: term.group,
-      places: term.places,
       zoomed: () => false,
       zoom: () => {},
       show: (id) => void shown.push(id),

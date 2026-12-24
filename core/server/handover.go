@@ -112,7 +112,10 @@ type handoverState struct {
 	// Proxy はプロキシの待ち受け口（#409）。足した項目で、版は上げない（無ければ、プロキシを動かしていない）
 	Proxy []handoverProxy `json:"proxy,omitempty"`
 	// Apps は動いている App（apphandover.go）。足した項目で、版は上げない。受け取れない serve には、App が動いている間は引き継がない
-	Apps    []handoverApp                `json:"apps,omitempty"`
+	Apps []handoverApp `json:"apps,omitempty"`
+	// AppRuns は、App のペインが無くなるのを待っているプログラム（apprun.go）。足した項目で、版は上げない。Apps と同じく、受け取れない
+	// serve には引き継がない
+	AppRuns []handoverAppRun             `json:"appRuns,omitempty"`
 	Tree    map[string]map[string]string `json:"tree,omitempty"`
 	TreeRev int64                        `json:"treeRev"`
 	GitRev  int64                        `json:"gitRev"`

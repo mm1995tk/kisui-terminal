@@ -29,6 +29,11 @@ type (
 	// PaneRequest asks for a pane of the GUI, and PaneReply answers it.
 	PaneRequest = ctl.PaneRequest
 	PaneReply   = ctl.PaneReply
+	// AppRequest asks for an App of kisui-terminal in place of the terminal,
+	// AppReply answers it, and AppResult says how the App ended.
+	AppRequest = ctl.AppRequest
+	AppReply   = ctl.AppReply
+	AppResult  = ctl.AppResult
 )
 
 const (
@@ -38,6 +43,8 @@ const (
 	ReplyCodeVersion = ctl.ReplyCodeVersion
 	// CtlBasePR is PrimaryDiff.Base for a pull request.
 	CtlBasePR = ctl.BasePR
+	// OpApp is AppRequest.Op.
+	OpApp = ctl.OpApp
 )
 
 // The environment variables that say where the sockets are and what is around

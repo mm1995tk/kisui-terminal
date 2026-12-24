@@ -57,7 +57,6 @@ import {
   paneMapOf,
 } from "../../features/workspaces/tabPanes.ts";
 import type {
-  PanePlace,
   SplitDir,
   WorkspaceId,
 } from "../../infrastructure/rpc/protocol.ts";
@@ -156,14 +155,16 @@ export function DetachedWindowPage(props: {
         const contents = terminalPanes({
           keyOf: (id) => paneKey(target, ws, id),
           titleOf: (id) => term.group()?.titles[id],
-          renderExtra: ({ pane, view }) =>
+          coverOf: (id) => term.group()?.coverOf(id),
+          renderExtra: ({ pane, view, onClose }) =>
             pane.kind === "app" ? (
               <DetachedAppPane
                 pane={pane}
                 port={term.appPort(pane.id)}
                 views={props.appViews}
                 view={view}
-                outside={outsideOf(target, ws, pane.id, term.places)}
+                outside={outsideOf(target, ws, pane.over ?? pane.id)}
+                onClose={onClose}
                 closeRef={(close) => term.group()?.setCloser(pane.id, close)}
               />
             ) : (
@@ -193,20 +194,18 @@ export function DetachedWindowPage(props: {
     ),
   );
   /**
-   * マシン target のタブ ws の App のペイン pane が、この画面に頼むこと（URL を開くことは、DetachedAppPane が受ける）。places は、
-   * そのタブに足したペインの場所。足すターミナルに環境変数を渡すことは、殻が通さない（detached_term.rs）ので、渡さない。境目の位置は
-   * 記録しない
+   * マシン target のタブ ws の App のペイン pane（ターミナルの場所に出している App なら、そのターミナル）が、この画面に頼むこと
+   * （URL を開くことは、DetachedAppPane が受ける）。足すターミナルに環境変数を渡すことは、殻が通さない（detached_term.rs）ので、
+   * 渡さない。境目の位置は記録しない
    */
   function outsideOf(
     target: string,
     ws: WorkspaceId,
     pane: string,
-    places: () => Readonly<Record<string, PanePlace>> | undefined,
   ): Omit<AppOutside, "openUrl"> {
     const terminal = createAppTerminal({
       pane,
       group: () => groupOf(target, ws),
-      places,
       zoomed: () => zoom() && canZoom(target, ws),
       zoom: () => void tabPanes.setZoom(true),
       show: (id) => {

@@ -275,7 +275,11 @@ func (s *Server) primaryConn(l *primaryLink) {
 		Op  string `json:"op"`
 		Cmd string `json:"cmd"`
 	}
-	if json.Unmarshal(first, &op) == nil && op.Op != "" {
+	if json.Unmarshal(first, &op) == nil && op.Op == ctl.OpApp { // ターミナルの場所に App を出す頼み（apprun.go）
+		s.appConn(c, first)
+		return
+	}
+	if op.Op != "" {
 		s.paneConn(c, first)
 		return
 	}

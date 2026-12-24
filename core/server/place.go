@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
 )
@@ -83,7 +84,7 @@ func (w *wsManager) checkRoom(wsID string) error {
 	w.mu.Lock()
 	x := w.list[wsID]
 	w.mu.Unlock()
-	if x == nil || len(x.Extras) > 0 {
+	if x == nil || slices.ContainsFunc(x.Extras, func(e extraPane) bool { return e.Over == "" }) {
 		return nil
 	}
 	for _, id := range x.Terms {

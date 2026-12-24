@@ -370,6 +370,91 @@ describe("TermGroup", () => {
     }
   });
 
+  it("ターミナルの場所に出した App を閉じるのを断られたら、また同じ場所に出す", async () => {
+    const f = fakePort();
+    f.handlers["extra.close"] = () => {
+      throw new RpcError({
+        code: ErrorCode.Busy,
+        message: "busy",
+        data: { reason: "unsaved" },
+      });
+    };
+    const x1 = {
+      id: "x1",
+      kind: "app",
+      app: "editor",
+      over: "t2",
+      path: "/a",
+      mime: "",
+      size: 0,
+    } as const;
+    const errors: string[] = [];
+    const g = new TermGroup(
+      f.port,
+      { ...layout(["t2"]), extras: [x1] },
+      () => {},
+      (m) => errors.push(m),
+    );
+    g.closeExtra("x1");
+    assert.equal(g.coverOf("t2"), undefined);
+    await new Promise((done) => setImmediate(done));
+    assert.equal(g.coverOf("t2")?.id, "x1");
+    assert.deepEqual(extraIds(g), []);
+    assert.equal(errors.length, 1);
+  });
+
+  it("ターミナルの場所に出す App は、並びもキーの行き先も変えない。閉じる操作は App だけを閉じ、ターミナルに戻る", () => {
+    const f = fakePort();
+    f.handlers["extra.close"] = () => ({});
+    f.handlers["term.close"] = () => ({});
+    const x1 = {
+      id: "x1",
+      kind: "app",
+      app: "editor",
+      over: "t2",
+      path: "/a",
+      mime: "",
+      size: 0,
+    } as const;
+    let changes = 0;
+    const g = new TermGroup(f.port, layout(["t2"]), () => changes++);
+    g.activate("t2");
+    const before = { ids: g.paneIds, tree: g.layout, changes };
+    g.update({ ...layout(["t2"]), extras: [x1] });
+    assert.equal(changes, before.changes + 1);
+    assert.deepEqual(g.paneIds, before.ids);
+    assert.deepEqual(g.layout, before.tree);
+    assert.equal(g.activeId, "t2");
+    assert.equal(g.coverOf("t2")?.id, "x1");
+    assert.equal(g.coverOf("t1"), undefined);
+    g.update({ ...layout(["t2"]), extras: [{ ...x1 }] }); // 同じ一覧なら、作り直さない
+    assert.equal(g.coverOf("t2"), x1);
+    assert.equal(changes, before.changes + 1);
+
+    // App が受ければ、App が終わるまで出したまま
+    let asks = 0;
+    g.setCloser("x1", () => (++asks === 1 ? "asked" : "silent"));
+    assert.equal(g.closeActive(), true);
+    assert.equal(g.coverOf("t2")?.id, "x1");
+    assert.equal(g.closeActive(), true);
+    assert.equal(g.coverOf("t2"), undefined);
+    assert.deepEqual(f.calls.at(-1), {
+      method: "extra.close",
+      params: { workspaceId: "w1", id: "x1", force: true },
+    });
+    g.update({ ...layout(["t2"]), extras: [x1] }); // 返事の前に届いた古い一覧
+    assert.equal(g.coverOf("t2"), undefined);
+    g.update(layout(["t2"]));
+    assert.deepEqual(g.paneIds, before.ids);
+    assert.equal(g.closeActive(), true); // 次は、ターミナルを閉じる
+    assert.deepEqual(ids(g), ["t1"]);
+
+    // ターミナルの無い App は出さない
+    g.update({ ...layout(), extras: [x1] });
+    assert.deepEqual(g.paneIds, ["t1"]);
+    assert.equal(g.coverOf("t2"), undefined);
+  });
+
   it("隣へ移るとき、ターミナルでない欄も木に入る。欄の数に上限は無い", async () => {
     const f = fakePort();
     const x1 = {

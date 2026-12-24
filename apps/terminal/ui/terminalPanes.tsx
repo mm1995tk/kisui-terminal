@@ -8,7 +8,7 @@ import { IS_MAC } from "#gui/features/commands/guiKeys.ts";
 import type { TermLink } from "../features/link.ts";
 import { T } from "#gui/i18n/index.ts";
 import type { ExtraPane } from "#gui/infrastructure/rpc/protocol.ts";
-import { TerminalView } from "./TerminalView.tsx";
+import { CoverableTerminal } from "./CoverableTerminal.tsx";
 
 /** ターミナルでないペイン 1 つを描く部品に渡すもの。view の中身は変わるので、関数で読む。 */
 export interface ExtraPaneView {
@@ -43,6 +43,8 @@ export function terminalPanes(deps: {
   titleOf: (id: string) => string | undefined;
   /** ペイン id の通信を記録しているか（プロキシに通している印を、ペインの上の細い帯に出す） */
   proxied?: (id: string) => boolean;
+  /** ターミナル id の場所に出している App（TermGroup.coverOf） */
+  coverOf: (id: string) => ExtraPane | undefined;
   /** 画面の URL がクリックされた（#47） */
   onUrl?: (click: UrlClick) => void;
   /**
@@ -63,30 +65,27 @@ export function terminalPanes(deps: {
     drawsLater: true,
     layers: ["http"],
     render: (view) => (
-      <TerminalView
+      <CoverableTerminal
         link={link}
-        active={view.active()}
-        hidden={view.hidden()}
-        leaving={view.leaving()}
-        place={view.place()}
+        view={view}
         name={deps.titleOf(link.id)}
         proxied={deps.proxied?.(link.id)}
-        onFocus={view.onFocus}
         onUrl={deps.onUrl}
-        focusRef={view.focusRef}
-        onDrawn={view.onDrawn}
+        cover={deps.coverOf(link.id)}
+        renderCover={renderExtra}
       />
     ),
   }));
+  const renderExtra = (pane: ExtraPane, view: PaneView) =>
+    deps.renderExtra({
+      pane,
+      view,
+      onClose: () => deps.onCloseExtra(pane.id),
+      onLeave: deps.onLeaveExtra,
+    });
   const extra = contentsOf((pane: ExtraPane) => ({
     id: keyOf(pane.id),
-    render: (view) =>
-      deps.renderExtra({
-        pane,
-        view,
-        onClose: () => deps.onCloseExtra(pane.id),
-        onLeave: deps.onLeaveExtra,
-      }),
+    render: (view) => renderExtra(pane, view),
   }));
   return (links, extras) => [...links.map(terminal), ...extras.map(extra)];
 }

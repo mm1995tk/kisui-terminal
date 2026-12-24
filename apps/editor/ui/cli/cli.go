@@ -23,6 +23,7 @@ func Help() {
 	fmt.Println(i18n.T("help.single3"))
 	fmt.Println(i18n.T("help.preview"))
 	fmt.Println(i18n.T("help.dashdash"))
+	fmt.Println(i18n.T("help.tui"))
 	fmt.Println("       shj diff [path]")
 	fmt.Println(i18n.T("help.exec"))
 	fmt.Println(i18n.T("help.point"))

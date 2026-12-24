@@ -11,12 +11,15 @@ import (
 
 // Args is what the arguments of a start ask for: a directory to open, or
 // a file to edit alone (single is true), and whether to show the Markdown
-// preview beside the file when it opens.
+// preview beside the file when it opens. TUI is --tui: the editor stays in the
+// terminal, also in a pane of kisui-terminal, whose window would draw it
+// otherwise.
 type Args struct {
 	Dir     string
 	File    string
 	Single  bool
 	Preview bool
+	TUI     bool
 }
 
 // Parse reads the arguments of a start that is not a subcommand,
@@ -26,7 +29,7 @@ type Args struct {
 // file or with a directory. Arguments after the path are ignored, so that a
 // caller that passes more to $EDITOR still gets the file opened.
 func Parse(args []string) (Args, error) {
-	preview := false
+	preview, tui := false, false
 	i := 0
 	for ; i < len(args); i++ {
 		a := args[i]
@@ -41,10 +44,14 @@ func Parse(args []string) (Args, error) {
 			preview = true
 			continue
 		}
-		return Args{Dir: ".", File: "", Single: false, Preview: preview}, core.MsgErr("cli.arg.unknown", a)
+		if a == "--tui" {
+			tui = true
+			continue
+		}
+		return Args{Dir: ".", File: "", Single: false, Preview: preview, TUI: tui}, core.MsgErr("cli.arg.unknown", a)
 	}
 	if i >= len(args) {
-		s := Args{Dir: ".", File: "", Single: false, Preview: preview}
+		s := Args{Dir: ".", File: "", Single: false, Preview: preview, TUI: tui}
 		if preview {
 			return s, core.MsgErr("cli.arg.previewfile")
 		}
@@ -52,11 +59,11 @@ func Parse(args []string) (Args, error) {
 	}
 	path := args[i]
 	if st, err := os.Stat(path); err == nil && st.IsDir() {
-		s := Args{Dir: path, File: "", Single: false, Preview: preview}
+		s := Args{Dir: path, File: "", Single: false, Preview: preview, TUI: tui}
 		if preview {
-			return Args{Dir: ".", File: "", Single: false, Preview: preview}, core.MsgErr("cli.arg.previewdir", path)
+			return Args{Dir: ".", File: "", Single: false, Preview: preview, TUI: tui}, core.MsgErr("cli.arg.previewdir", path)
 		}
 		return s, nil
 	}
-	return Args{Dir: ".", File: path, Single: true, Preview: preview}, nil
+	return Args{Dir: ".", File: path, Single: true, Preview: preview, TUI: tui}, nil
 }
