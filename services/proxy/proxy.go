@@ -106,8 +106,8 @@ type exchange struct {
 	refused error
 	// cookieHost は、ループバックの別名で頼まれた要求の、元のホスト（Set-Cookie の Domain を合わせる。loopback.go）。別名でなければ ""
 	cookieHost string
-	// fromAlias は、別名のページが出した要求（Origin か Referer が別名）か、別名の行き先への要求。応答の、ページの origin と比べる
-	// ヘッダーを、別名に替える（loopback.go）
+	// fromAlias は、別名のページが出した要求か、別名の行き先への要求として、応答の、ページの origin と比べるヘッダーを別名に合わせるか
+	// （loopback.go の restore・rename）
 	fromAlias bool
 	flow      *flow // 記録しないときは nil
 	// bodyKept は、要求の本文をもう記録に入れてある（止めるときに先に読んだ・書き換えた。#411）。送るときに記録し直さない
@@ -315,7 +315,7 @@ func (p *Proxy) forward(w http.ResponseWriter, r *http.Request, scheme, host, di
 	cookieHost, fromAlias := "", false
 	if l := p.loop.Load(); l != nil {
 		aliased := l.covers(host)
-		fromAlias = l.restore(r) || aliased
+		fromAlias = l.restore(r, aliased)
 		host, dial = l.original(host), l.original(dial)
 		if aliased {
 			cookieHost, _ = splitHost(host)

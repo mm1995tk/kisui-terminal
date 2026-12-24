@@ -1,6 +1,7 @@
 package proxy
 
 import (
+	"context"
 	"encoding/json"
 	"io"
 	"net"
@@ -532,6 +533,52 @@ func TestRemotePageCannotReachThisMachine(t *testing.T) {
 	resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
 		t.Errorf("a page of this machine got %d", resp.StatusCode)
+	}
+}
+
+// リモートのマシンのページは、このマシンのコンテナーや VM・LAN のほかのマシンに、`http://localhost:…` を名乗らない（このマシンで開発中の
+// ページだけを許すサービスの応答を、読めないように）。
+func TestRemotePageDoesNotPoseAsLocalhost(t *testing.T) {
+	const policy = "frame-ancestors http://localhost:3000"
+	seen := make(chan [2]string, 1)
+	container := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		seen <- [2]string{r.Header.Get("Origin"), r.Header.Get("Referer")}
+		w.Header().Set("Access-Control-Allow-Origin", "http://localhost:3000")
+		w.Header().Set("Content-Security-Policy", policy)
+	}))
+	defer container.Close()
+	p, _, ca, addr := startProxy(t, nil)
+	// 172.17.0.2 は、自分のアドレスを持つコンテナー（guard は、このマシンのアドレスでないので通す）
+	p.connectTo = func(ctx context.Context, _ *net.Dialer, network, _ string) (net.Conn, error) {
+		var d net.Dialer
+		return d.DialContext(ctx, network, strings.TrimPrefix(container.URL, "http://"))
+	}
+	c := clientVia(t, addr, ca.Pool())
+	for remote, want := range map[bool]string{true: "", false: "http://localhost:3000"} {
+		base := p.EnableLoopback(remote)
+		origin := "http://" + base + ":3000"
+		if want == "" {
+			want = origin
+		}
+		req, err := http.NewRequest("GET", "http://172.17.0.2:8000/", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Origin", origin)
+		req.Header.Set("Referer", origin+"/")
+		resp, err := c.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if got := <-seen; got != [2]string{want, want + "/"} {
+			t.Errorf("remote %v: the container saw %q", remote, got)
+		}
+		readable := resp.Header.Get("Access-Control-Allow-Origin") == origin
+		framed := strings.Contains(resp.Header.Get("Content-Security-Policy"), base)
+		if readable == remote || framed == remote {
+			t.Errorf("remote %v: readable %v, framed %v", remote, readable, framed)
+		}
 	}
 }
 

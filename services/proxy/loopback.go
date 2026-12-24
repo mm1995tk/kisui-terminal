@@ -156,17 +156,32 @@ func splitHost(host string) (string, string) {
 
 // restore は、要求 r の中の別名（Host・ヘッダーの値・クエリ）を元のホストに戻す。行き先が別名でない要求（ページが外のサイトに
 // 出す要求の Origin・Referer・クエリに入った戻り先の URL など）も戻す：プロキシを通さないときと同じものを、行き先に見せる。
-// 本文は書き換えない。返すのは、別名のページが出した要求か。
-func (l *loopback) restore(r *http.Request) bool {
-	fromAlias := strings.Contains(r.Header.Get("Origin"), l.base) || strings.Contains(r.Header.Get("Referer"), l.base)
+// aliased は、行き先が別名か。本文は書き換えない。返すのは、別名のページの要求として、応答を直すか（rename の fromAlias）。
+//
+// リモートのマシンのページが、別名でない行き先に出す要求だけは、Origin と Referer を別名のまま送り、応答も直さない。
+// `http://localhost:…` を名乗らせると、このマシンのコンテナーや VM・LAN のほかのマシンの、開発中のページだけを許すサービスの応答を、
+// 読めてしまう（自分のアドレスを持つので、guard では見分けられない）。
+func (l *loopback) restore(r *http.Request, aliased bool) bool {
+	fromAlias := aliased || strings.Contains(r.Header.Get("Origin"), l.base) || strings.Contains(r.Header.Get("Referer"), l.base)
+	outward := !aliased && l.isRemote()
 	r.Host = l.original(r.Host)
 	r.URL.RawQuery = l.original(r.URL.RawQuery)
-	for _, vs := range r.Header {
+	for name, vs := range r.Header {
+		if outward && (name == "Origin" || name == "Referer") {
+			continue
+		}
 		for i, v := range vs {
 			vs[i] = l.original(v)
 		}
 	}
-	return fromAlias
+	return fromAlias && !outward
+}
+
+// isRemote は、別名の指す先が、リモートのマシンのループバックか。
+func (l *loopback) isRemote() bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.remote
 }
 
 // relay は、別名で頼まれた行き先（元のホスト host と、その scheme）に、実際につなぐ先。"" なら host にそのままつなぐ。
@@ -193,7 +208,7 @@ func (l *loopback) relay(host, scheme string) (string, error) {
 }
 
 // guard は、行き先につなぐ直前の確かめ（net.Dialer の ControlContext）。別名の指す先がリモートのマシンのとき、このマシン自身へは、
-// 中継の待ち受け口のほかにつながない。行き先には、別名の代わりに `http://localhost:…` の Origin を見せるので、つなぐと、リモートの
+// 中継の待ち受け口のほかにつながない。別名の行き先には `http://localhost:…` の Origin を見せるので、つなぐと、リモートの
 // マシンのページが、このマシンのサービスから、このマシンで開発中のページに見え、応答を読めてしまう。
 // 名前の書き方（127.0.0.1 を引く名前・末尾の点・10 進の IP アドレスなど）で見分けると漏れるので、名前を引いたあとの、本当につなぐ
 // アドレスを見る。
@@ -285,7 +300,7 @@ var (
 
 // rename は、WebView に返す応答のヘッダーの、ループバックを指す名前を別名に替える（記録には、行き先が返したままのものが残る）。
 // 外のサイトの応答にも使う（ログインのあとに localhost へ戻すリダイレクトなど）。cookieHost は、別名で頼まれた要求の元の
-// ホスト（別名でなければ ""）。fromAlias は、別名のページが出した要求の応答か。
+// ホスト（別名でなければ ""）。fromAlias は、別名のページの要求として直すか（restore）。
 func (l *loopback) rename(h http.Header, cookieHost string, fromAlias bool) {
 	for _, name := range urlHeaders {
 		for i, v := range h[name] {
