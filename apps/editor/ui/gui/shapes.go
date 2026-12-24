@@ -132,7 +132,7 @@ func listOf(l core.List) listView {
 func nodeOf(n core.TreeNode) treeNode {
 	return treeNode{
 		Depth: n.Depth, Fold: n.Fold, Mark: spanIf(n.Mark), Icon: spanIf(n.Icon), Label: spanOf(n.Label), Right: spansOf(n.Right),
-		Selected: n.Selected, Current: n.Current,
+		Selected: n.Selected, Current: n.Current, ID: n.ID,
 	}
 }
 

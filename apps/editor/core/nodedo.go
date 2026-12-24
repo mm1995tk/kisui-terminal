@@ -1,6 +1,15 @@
 package core
 
-import "strings"
+import (
+	"path/filepath"
+	"slices"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/cells"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/feature/explorer"
+)
 
 // NodeAct is something to do with a node of the file tree besides opening it: an
 // item of the menu that a UI opens on the node.
@@ -18,11 +27,28 @@ const (
 	NodeCd       NodeAct = "cd" // take the terminal to the folder
 )
 
-// DoNode does act with node i of all the nodes of the file tree, which it selects.
-// The tree gets the keys, and what must be asked is asked as for its keys.
-func (a *Core) DoNode(i int, act NodeAct) []Effect {
+// nodeID is which node of the file tree n is (view.Node.ID): its path from the
+// root, as JSON gives it back (it is made for every node of a frame).
+func (a *Core) nodeID(n *explorer.Node) string {
+	p := strings.TrimPrefix(n.Path, a.Root+string(filepath.Separator))
+	if !utf8.ValidString(p) {
+		p = string([]rune(p))
+	}
+	return p
+}
+
+// DoNode does act with the node id (view.Node.ID) of the file tree, which it
+// selects. The menu opened on row i of all the nodes; the tree may have changed
+// since, and a node that is not there any more is only told of. The tree gets the
+// keys, and what must be asked is asked as for its keys.
+func (a *Core) DoNode(i int, id string, act NodeAct) []Effect {
 	e := a.Explorer
-	if i < 0 || i >= len(e.Flat) {
+	is := func(n *explorer.Node) bool { return a.nodeID(n) == id }
+	if i < 0 || i >= len(e.Flat) || !is(e.Flat[i]) {
+		i = slices.IndexFunc(e.Flat, is)
+	}
+	if i < 0 {
+		a.Status.Fail(msg.Err("app.nodegone", cells.Visible(id)))
 		return nil
 	}
 	e.Sel = i

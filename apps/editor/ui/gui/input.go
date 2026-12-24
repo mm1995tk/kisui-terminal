@@ -185,7 +185,7 @@ func (s *Session) pointer(m request) []core.Effect {
 	case "nodeDo":
 		if !s.covered(true) && m.Key == core.TreeFiles {
 			c.PressElsewhere()
-			return c.DoNode(m.Row, core.NodeAct(m.Do))
+			return c.DoNode(m.Row, m.ID, core.NodeAct(m.Do))
 		}
 	case "dismiss":
 		c.Dismiss(m.Name)

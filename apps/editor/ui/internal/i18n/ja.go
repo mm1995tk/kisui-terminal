@@ -88,6 +88,7 @@ var ja = map[string]string{
 	"app.pane.changes":          "Changes",
 	"app.pane.terminal":         "Terminal",
 	"app.pane.tree":             "File tree",
+	"app.nodegone":              "もうファイルツリーにありません: %s",
 	"app.pathcopied":            "パスをコピーしました: %s",
 	"buffer.readonly":           "読み取り専用です",
 	"cmd.diffcycle":             "Diff: Switch what is compared (PR base ← working tree / PR base ← HEAD / HEAD ← working tree)",

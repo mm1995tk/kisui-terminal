@@ -293,6 +293,7 @@ type treeNode struct {
 	Right    []span    `json:"right,omitempty"`
 	Selected bool      `json:"selected,omitempty"`
 	Current  bool      `json:"current,omitempty"`
+	ID       string    `json:"id,omitempty"` // which node it is, for nodeDo
 }
 
 // splitView is a place in two. The window keeps where the border is, by its name.
@@ -403,12 +404,14 @@ type request struct {
 	// button, and leave that it is on no text any more. With Name and no Key,
 	// press, drag and release are on the text of the popup Name.
 	// node: a press on the node Row of the tree Key, or beside its nodes (no such Row).
-	// nodeDo: Do, a core.NodeAct, with the node Row of the tree Key (the menu of a node).
+	// nodeDo: Do, a core.NodeAct, with the node ID of the tree Key (the menu of a
+	// node), which was at Row when the menu opened.
 	// item: a press on the item Row (counted from the first of all) of the list
 	// List (counted from 0) of the popup Name.
 	// dismiss: a press outside the popup Name that closes it.
 	// popupScroll: the wheel over the popup Name, By rows.
 	Row    int            `json:"row"`
+	ID     string         `json:"id"`
 	Col    int            `json:"col"`
 	Clicks int            `json:"clicks"`
 	List   int            `json:"list"`

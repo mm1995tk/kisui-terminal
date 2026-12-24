@@ -191,6 +191,8 @@ export interface TreeNode {
   right?: Slice<Span>;
   selected?: boolean;
   current?: boolean;
+  /** どの項目か（メニューのある木だけ）。行がずれても変わらない。nodeDo で返す */
+  id?: string;
 }
 
 /** 境目の名前。動かした位置を、この名前ごとに覚える。 */
@@ -457,7 +459,7 @@ export type ToEditor =
   | { t: "leave" }
   /** row が -1 なら、項目の無い所 */
   | { t: "node"; key: string; row: number; clicks: number }
-  | { t: "nodeDo"; key: string; row: number; do: NodeAct }
+  | { t: "nodeDo"; key: string; row: number; id: string; do: NodeAct }
   /** list は、ポップアップの中の何番目の並びか（上から数えて 0 始まり）。row は全部の項目の中の位置 */
   | { t: "item"; name: PopupName; list: number; row: number; clicks: number }
   | { t: "dismiss"; name: PopupName }

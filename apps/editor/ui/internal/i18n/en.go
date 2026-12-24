@@ -88,6 +88,7 @@ var en = map[string]string{
 	"app.pane.changes":          "Changes",
 	"app.pane.terminal":         "Terminal",
 	"app.pane.tree":             "File tree",
+	"app.nodegone":              "Not in the file tree any more: %s",
 	"app.pathcopied":            "Copied the path: %s",
 	"buffer.readonly":           "This is read-only",
 	"cmd.diffcycle":             "Diff: Switch what is compared (PR base ← working tree / PR base ← HEAD / HEAD ← working tree)",

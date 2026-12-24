@@ -7,6 +7,7 @@ import (
 	"fmt"
 	goimage "image"
 	"image/png"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -355,9 +356,10 @@ func TestTerminal(t *testing.T) {
 // The menu of a node of the file tree does what the keys of the tree do, on that node.
 func TestMenuOfANode(t *testing.T) {
 	s, w := open(t, map[string]string{"a.txt": "x\n", "it's/b.txt": "y\n"})
+	ids := []string{"it's", "a.txt"}
 	do := func(row int, act string) {
 		t.Helper()
-		send(s, fmt.Sprintf(`{"t":"nodeDo","key":"files","row":%d,"do":%q}`, row, act))
+		send(s, fmt.Sprintf(`{"t":"nodeDo","key":"files","row":%d,"id":%q,"do":%q}`, row, ids[row], act))
 	}
 	dir := filepath.Join(s.core.Root, "it's")
 	for _, c := range []struct {
@@ -374,10 +376,6 @@ func TestMenuOfANode(t *testing.T) {
 			t.Errorf("%s: %s, want %s", c.act, got, c.want)
 		}
 	}
-	do(9, "delete")
-	if s.core.Pal.Open {
-		t.Error("a node that is not there is asked about")
-	}
 	for _, c := range []struct{ act, initial string }{
 		{act: "newFile", initial: dir + "/"}, {act: "newDir", initial: dir + "/"}, {act: "rename", initial: dir}, {act: "delete", initial: ""},
 	} {
@@ -389,6 +387,34 @@ func TestMenuOfANode(t *testing.T) {
 			t.Errorf("%s asks with %s", c.act, got)
 		}
 		press(s, "esc")
+	}
+}
+
+// What is chosen in the menu is done with the node that the menu opened on, also
+// when the tree changed under it.
+func TestMenuOfANodeThatMoved(t *testing.T) {
+	s, w := open(t, map[string]string{"a.txt": "x\n", "b.txt": "y\n"})
+	do := func(act string) { // the menu of b.txt, which was the second row
+		send(s, fmt.Sprintf(`{"t":"nodeDo","key":"files","row":1,"id":"b.txt","do":%q}`, act))
+	}
+	if err := os.WriteFile(filepath.Join(s.core.Root, "aa.txt"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s.core.Explorer.Refresh()
+	do("copyName")
+	if got := next(t, s, w, "copy"); got != `{"t":"copy","text":"b.txt"}` {
+		t.Errorf("after aa.txt came above it: %s", got)
+	}
+	if err := os.Remove(filepath.Join(s.core.Root, "b.txt")); err != nil {
+		t.Fatal(err)
+	}
+	s.core.Explorer.Refresh()
+	do("delete")
+	if s.core.Pal.Open {
+		t.Error("asks about another file when b.txt is gone")
+	}
+	if got := next(t, s, w, "foot"); !strings.Contains(got, "b.txt") {
+		t.Errorf("the status line does not tell: %s", got)
 	}
 }
 

@@ -201,12 +201,18 @@ export function TreePane(props: {
       clicks: Math.max(1, e.detail),
     });
   };
-  const [menu, setMenu] = createSignal<{ row: number; x: number; y: number }>();
+  const [menu, setMenu] = createSignal<{
+    row: number;
+    node: TreeNode;
+    x: number;
+    y: number;
+  }>();
   const onMenu = (e: MouseEvent) => {
     const row = rowAt(e);
-    if (!props.view.menu || row < 0) return;
+    const node = ui.store.nodes(key)[row];
+    if (!props.view.menu || !node) return;
     e.preventDefault();
-    setMenu({ row, x: e.clientX, y: e.clientY });
+    setMenu({ row, node, x: e.clientX, y: e.clientY });
   };
   const empty = () => {
     ui.nodesRev(key);
@@ -262,10 +268,18 @@ export function TreePane(props: {
             <PopupMenu
               x={m.x}
               y={m.y}
-              label={ui.store.nodes(key)[m.row]?.label.s ?? ""}
-              items={nodeMenu(ui.store.nodes(key)[m.row]).map((act) => ({
+              label={m.node.label.s}
+              items={nodeMenu(m.node).map((act) => ({
                 label: T(`treeMenu.${act}`),
-                run: () => ui.send({ t: "nodeDo", key, row: m.row, do: act }),
+                // 開いている間に木が変わっていても、開いたときの項目にする
+                run: () =>
+                  ui.send({
+                    t: "nodeDo",
+                    key,
+                    row: m.row,
+                    id: m.node.id ?? "",
+                    do: act,
+                  }),
               }))}
               onClose={() => {
                 setMenu(undefined);
