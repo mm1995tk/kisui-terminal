@@ -165,7 +165,7 @@ func (a *Core) CloseTabs(keep *Tab, force bool) []Effect {
 		}
 	}
 	if !force && n > 0 {
-		a.Status.Fail(msg.Err("app.closeunsavedn", n))
+		a.refuse(msg.Err("app.closeunsavedn", n))
 		return nil
 	}
 	for _, t := range a.Tabs.CloseAllBut(keep) {

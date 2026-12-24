@@ -435,6 +435,7 @@ type request struct {
 
 	// focus: the pane has the keys, or not.
 	// sideOpen: the window shows the side, or has it out of sight.
+	// discardAsked: the window asks, by itself, whether to discard the changes, or no longer.
 	On bool `json:"on"`
 
 	// opened: how an openUrl went; Error is empty when it worked.

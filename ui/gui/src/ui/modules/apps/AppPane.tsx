@@ -31,6 +31,8 @@ export function AppPane(props: {
   views: AppViews;
   view: PaneView;
   outside: AppOutside;
+  /** AppViewProps の discardAsked と同じ */
+  discardAsked?: boolean;
   /** ペインを閉じる（App が落ちたあとの「閉じる」） */
   onClose: () => void;
   /** AppViewProps の closeRef と同じ */
@@ -82,6 +84,7 @@ export function AppPane(props: {
             port={watched}
             active={view.active()}
             outside={props.outside}
+            discardAsked={props.discardAsked}
             sidebar={view.sidebar}
             focusRef={(f) => {
               focusView = f;

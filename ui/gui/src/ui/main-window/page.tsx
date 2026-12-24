@@ -407,6 +407,10 @@ function MainWindow(props: {
           tabPanes={tabPanes}
           detached={(r) => detach?.isDetached(r) ?? false}
           appViews={APP_VIEWS}
+          discardAsked={
+            workspaces.confirmClose()?.reason === "unsaved" ||
+            tabs.confirmCloseTab()?.reason === "unsaved"
+          }
           focus={workspaces.focus}
           browserTabs={browserTabs}
           pages={pages}

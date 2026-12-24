@@ -1,7 +1,9 @@
 import {
+  createEffect,
   createMemo,
   createSignal,
   For,
+  on,
   onCleanup,
   onMount,
   Show,
@@ -166,7 +168,16 @@ function Screen(
     // shj は、始まりではキーを受けていると思っている
     send({ t: "focus", on: typing.focused });
     if (sidebar) send({ t: "sideOpen", on: !sidebar.closed() });
+    // shj は、始まりでは聞いていないと思っている
+    if (props.discardAsked) send({ t: "discardAsked", on: true });
   };
+  createEffect(
+    on(
+      () => props.discardAsked ?? false,
+      (on) => send({ t: "discardAsked", on }),
+      { defer: true },
+    ),
+  );
   const size = createSizeReport({
     els: () => ({ root, mid, outer }),
     ui,

@@ -79,6 +79,8 @@ export function ContentArea(props: {
   detached: (ref: TabRef) => boolean;
   /** App のペインを描く部品（App の名前 → 部品） */
   appViews: AppViews;
+  /** 保存していないものを捨てて閉じてよいかを、Dialog で聞いている間か */
+  discardAsked: boolean;
   /** 今いるワークスペースで最後に使ったターミナルのタブ（無ければ null） */
   focus: Accessor<WorkspaceFocus | null>;
   browserTabs: BrowserTabs;
@@ -232,6 +234,7 @@ export function ContentArea(props: {
               views={props.appViews}
               view={view}
               outside={outsideOf(target, ws, pane.over ?? pane.id)}
+              discardAsked={props.discardAsked}
               onClose={onClose}
               closeRef={(close) => group()?.setCloser(pane.id, close)}
             />

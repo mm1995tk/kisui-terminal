@@ -96,11 +96,12 @@ func (a *Core) HandleKey(in keys.Key) []Effect {
 	key := in.String()
 	// The question "discard and close?" is answered by asking to close again, by
 	// any key that does it (Space b d, or a key the user bound to :bc). It ends
-	// with the first key that neither asks again nor continues a Space sequence.
+	// with the first key that neither asks again nor continues a Space sequence,
+	// and so does a refusal that names the keys that discard.
 	a.closing.asked = false
 	defer func() {
-		if !a.closing.asked && key != "q" && key != "esc" && !a.Helix.InSpaceTree() {
-			a.closing.tab = false
+		if !a.closing.asked && !a.Helix.InSpaceTree() {
+			a.closing.keep()
 		}
 	}()
 	a.Status.Msg = msg.Msg{Key: "", Args: nil}

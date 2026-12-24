@@ -193,7 +193,7 @@ func build(sh *Shared, p Port, root string, single bool) (*Core, error) {
 		IDE:       IDELink{server: nil, sel: ide.SelectionTracker{}, asked: nil},
 		Proposals: proposal.State{},
 		Status:    StatusMsg{Msg: msg.Msg{Key: "", Args: nil}, Err: false},
-		closing:   closeAsk{quit: false, tab: false, asked: false, outside: nil},
+		closing:   closeAsk{quit: false, tab: false, refused: false, asked: false, outside: nil, window: false, left: false},
 		Follow:    false,
 		LineFlip:  false,
 		Previews: markdown.State{

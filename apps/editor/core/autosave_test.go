@@ -2,6 +2,7 @@ package core
 
 import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/buffer"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/keys"
 	"os"
 	"path/filepath"
 	"testing"
@@ -52,5 +53,92 @@ func TestNewRequiresName(t *testing.T) {
 	a.Update(AutoSaveDue{tab: tb, ver: tb.Buf.Version})
 	if b, _ := os.ReadFile(want); string(b) != "x" {
 		t.Fatalf("not saved: %q", b)
+	}
+}
+
+// While the person is asked about discarding the changes, auto-save does not
+// write them: "discard" leaves the file as it was, however long the question
+// was open.
+func TestAutoSaveWaitsForQuestion(t *testing.T) {
+	type question struct {
+		ask           func(a *Core)
+		discard, keep []string // the keys that answer
+	}
+	press := func(ks ...string) func(a *Core) {
+		return func(a *Core) {
+			for _, k := range ks {
+				if k == "ctrl+q" {
+					a.Update(keys.Key{Code: 'q', Mod: keys.ModCtrl, ShiftedCode: 0, BaseCode: 0, Text: "", Repeat: false})
+					continue
+				}
+				pressKeys(a, k)
+			}
+		}
+	}
+	for name, q := range map[string]question{
+		"closing the pane":           {ask: func(a *Core) { a.Apply(a.AskQuit) }, discard: []string{"y"}, keep: []string{"n"}},
+		"Ctrl+Q":                     {ask: press("ctrl+q"), discard: []string{"ctrl+q"}, keep: []string{"esc"}},
+		"Space b d":                  {ask: press("space", "b", "d"), discard: []string{"space", "b", "d"}, keep: []string{"esc"}},
+		"Space q q, then Space q Q":  {ask: press("space", "q", "q"), discard: []string{"space", "q", "Q"}, keep: []string{"esc"}},
+		"Space b D, then each alone": {ask: press("space", "b", "D"), discard: []string{"space", "b", "d", "space", "b", "d"}, keep: []string{"esc"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			edited := func() (a *Core, tb *Tab, onDisk func() string) {
+				a = newCoreWithText(t, "one\n")
+				pressKeys(a, "i", "x", "esc")
+				tb = a.CurText()
+				path := tb.Buf.Path
+				return a, tb, func() string { b, _ := os.ReadFile(path); return string(b) }
+			}
+			due := func(tb *Tab) AutoSaveDue { return AutoSaveDue{tab: tb, ver: tb.Buf.Version} }
+
+			a, tb, onDisk := edited()
+			q.ask(a)
+			for _, k := range q.discard {
+				a.Update(due(tb)) // before each key: the answer may take several
+				press(k)(a)
+			}
+			a.Update(due(tb)) // the program may take a moment to end
+			if got := onDisk(); got != "one\n" {
+				t.Errorf("discarded, but the file has %q", got)
+			}
+
+			a, tb, onDisk = edited()
+			q.ask(a)
+			a.Update(due(tb))
+			if got := onDisk(); got != "one\n" {
+				t.Fatalf("saved while it is asked: %q", got)
+			}
+			pressKeys(a, q.keep...)
+			if tb.AutoVer != tb.Buf.Version {
+				t.Fatal("no timer is started for the changes that are kept")
+			}
+			a.Update(due(tb))
+			if got := onDisk(); got != "xone\n" || tb.Buf.Dirty {
+				t.Errorf("kept, but the file has %q", got)
+			}
+		})
+	}
+}
+
+// An answer that comes before the timer leaves the timer as it is.
+func TestAutoSaveAfterQuickAnswer(t *testing.T) {
+	a := newCoreWithText(t, "one\n")
+	pressKeys(a, "i", "x", "esc")
+	tb := a.CurText()
+	due := AutoSaveDue{tab: tb, ver: tb.AutoVer}
+	a.Apply(a.AskQuit)
+	pressKeys(a, "n")
+	if a.Update(due); tb.Buf.Dirty {
+		t.Error("the timer that was running does not save")
+	}
+}
+
+// Esc ends the question of Space b d, so that the same keys ask again.
+func TestEscEndsCloseQuestion(t *testing.T) {
+	a := newCoreWithText(t, "one\n")
+	pressKeys(a, "i", "x", "esc", "space", "b", "d", "esc", "space", "b", "d")
+	if len(a.Tabs.All()) != 1 {
+		t.Error("closed without asking again")
 	}
 }
