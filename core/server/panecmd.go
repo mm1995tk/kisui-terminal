@@ -467,6 +467,7 @@ func (w *wsManager) splitFrom(wsID string, rq panecmd.Request) (string, error) {
 		ancestors = w.srv.childAncestors(from)
 	}
 	t, err := terms.start(termStart{
+		id:         "",
 		cols:       80,
 		rows:       24,
 		dir:        dir,
