@@ -155,6 +155,7 @@ func (a *Core) ctlExec(line string) (CtlAnswer, []Effect) {
 	}
 	a.Status.Msg, a.Status.Err = msg.Msg{Key: "", Args: nil}, false
 	cmd := a.ExecCommand(line)
+	a.tellRefused() // now, not at the end of the round: the answer says it
 	// Only a key press clears this, so it must not carry over to a person.
 	a.closing.tab = false
 	if a.Pal.Open || a.Cmd.Open {

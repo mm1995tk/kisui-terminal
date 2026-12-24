@@ -58,6 +58,14 @@ type formatMsg struct {
 	save  bool
 }
 
+// formatNow formats the current file because the person asked for it.
+func (a *Core) formatNow() []Effect {
+	if a.editTab() == nil {
+		return nil
+	}
+	return a.Format(false)
+}
+
 // Format formats the current file with its formatter or language server; save
 // saves it afterwards.
 func (a *Core) Format(save bool) []Effect {

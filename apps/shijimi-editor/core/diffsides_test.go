@@ -301,3 +301,27 @@ func TestPRFoundOpensWithItsRightSide(t *testing.T) {
 		t.Errorf("no Right: sides = %v", a.Gd.Sides())
 	}
 }
+
+// HEAD on the right is refused edits like the left side of a diff, and insert
+// mode ends when the side typed in becomes HEAD.
+func TestHeadCannotBeEdited(t *testing.T) {
+	a, _ := sidesApp(t)
+	pressKeys(a, "i")
+	if a.Helix.Mode != ModeInsert {
+		t.Fatal("setup: i does not begin to insert in the working tree")
+	}
+	a.Apply(func() []Effect { return a.CycleSides() })
+	loadSides(a)
+	if !a.Cur().ReadOnlyShown() || a.Helix.Mode != ModeNormal {
+		t.Fatalf("HEAD shown: %v, mode %v", a.Cur().ReadOnlyShown(), a.Helix.Mode)
+	}
+	file := a.curTab().Buf.Text()
+	checkRefused(t, a, a.Cur(), "gd.readonly()")
+	a.Update(keys.Paste{Content: "pasted"})
+	if got := tt(a.Status.Msg); got != "gd.readonly()" {
+		t.Errorf("paste: the status line says %q", got)
+	}
+	if got := a.curTab().Buf.Text(); got != file {
+		t.Errorf("the file changed: %q", got)
+	}
+}

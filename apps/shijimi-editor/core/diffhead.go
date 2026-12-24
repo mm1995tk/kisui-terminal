@@ -34,7 +34,8 @@ func (a *Core) shownTab(t *Tab) *Tab {
 	return t
 }
 
-// ReadOnlyShown reports whether t is shown read-only: the HEAD view of a file.
+// ReadOnlyShown reports whether t is shown read-only: the HEAD view of a file,
+// or the left side of a diff.
 func (t *Tab) ReadOnlyShown() bool { return t != nil && t.Kind() == TabText && t.Buf.ReadOnly }
 
 // syncHeads gives every open tab of a changed file its HEAD view while diff
@@ -86,6 +87,17 @@ func (a *Core) heads() []*Tab {
 		}
 	}
 	return out
+}
+
+// leaveReadOnly ends insert mode when the text the cursor is in is read-only:
+// the side of the diff may have become so while it was typed in (a switch to
+// HEAD).
+func (a *Core) leaveReadOnly() {
+	if a.Helix.Mode != ModeInsert || !a.sideTab().ReadOnlyShown() {
+		return
+	}
+	a.Helix.Mode = ModeNormal
+	a.LspUI.Comp = nil
 }
 
 // tellRefused says so when the shown tab refused an edit (it is read-only).

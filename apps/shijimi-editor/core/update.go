@@ -30,6 +30,7 @@ func (a *Core) round(effs []Effect) []Effect {
 	a.KeepTransients()
 	a.settlePanes()
 	a.syncHeads()
+	a.leaveReadOnly()
 	a.tellRefused()
 	a.SyncLSP()
 	a.NotifySelection()
@@ -145,7 +146,7 @@ func (a *Core) HandleKey(in keys.Key) []Effect {
 		return a.HandleContextKey(in)
 	}
 	if a.Cmd.Open {
-		return a.keyOnSide(in, a.handleCmdlineKey)
+		return a.onSide(func(t *Tab) []Effect { return a.handleCmdlineKey(t, in) })
 	}
 	if a.InResizeMode() {
 		if ResizeExitKey(key) {
@@ -291,7 +292,7 @@ func (a *Core) HandleKey(in keys.Key) []Effect {
 			return cmd
 		}
 	}
-	return a.keyOnSide(in, a.dispatchEditorKey)
+	return a.onSide(func(t *Tab) []Effect { return a.dispatchEditorKey(t, in) })
 }
 
 // dispatchEditorKey hands a key to the editor: the find bar, or the keys of the mode.

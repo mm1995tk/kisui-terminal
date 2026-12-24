@@ -300,8 +300,8 @@ type codeActionResolvedMsg struct {
 // codeAction lists the quick fixes and refactorings for the selection, or
 // for the cursor position when nothing is selected.
 func (a *Core) codeAction() []Effect {
-	t := a.Cur()
-	if t == nil || t.Kind() != TabText {
+	t := a.editTab()
+	if t == nil {
 		return nil
 	}
 	rng, diags := lspui.ActionRange(t.Buf, a.Lsp.Diagnostics(t.Buf.Path))

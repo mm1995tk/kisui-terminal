@@ -159,8 +159,9 @@ func NewReadOnly(path, text string) *Buffer {
 	return d.NewView()
 }
 
-// refuse reports whether the buffer is read-only, noting the refused edit.
-func (b *Buffer) refuse() bool {
+// Refuse reports whether the buffer is read-only, noting the refused edit for
+// the editor to tell.
+func (b *Buffer) Refuse() bool {
 	if b.ReadOnly {
 		b.Refused = true
 	}
@@ -424,7 +425,7 @@ func (b *Buffer) begin(kind editKind) {
 
 // Undo reverts the last edit group.
 func (b *Buffer) Undo() bool {
-	if b.refuse() {
+	if b.Refuse() {
 		return false
 	}
 	if len(b.undo) == 0 {
@@ -439,7 +440,7 @@ func (b *Buffer) Undo() bool {
 
 // Redo re-applies the last undone edit group.
 func (b *Buffer) Redo() bool {
-	if b.refuse() {
+	if b.Refuse() {
 		return false
 	}
 	if len(b.redo) == 0 {
@@ -536,7 +537,7 @@ func (b *Buffer) startSelect(extend bool) {
 
 // Insert inserts text at the cursor, replacing any selection.
 func (b *Buffer) Insert(text string) {
-	if b.refuse() {
+	if b.Refuse() {
 		return
 	}
 	kind := editTyping
@@ -565,7 +566,7 @@ func isCloser(r rune) bool {
 // closing one and leaves the cursor between them (or wraps the selection);
 // a closing bracket right before the cursor is stepped over.
 func (b *Buffer) TypeRune(r rune) {
-	if b.refuse() {
+	if b.Refuse() {
 		return
 	}
 	if closer, ok := bracketPairs[r]; ok {
@@ -601,7 +602,7 @@ func (b *Buffer) TypeRune(r rune) {
 
 // InsertBlock inserts text (e.g. a paste) as its own undo step.
 func (b *Buffer) InsertBlock(text string) {
-	if b.refuse() {
+	if b.Refuse() {
 		return
 	}
 	b.insertWith(editOther, text)
@@ -655,7 +656,7 @@ const (
 
 // Newline inserts a line break, copying the current line's indentation.
 func (b *Buffer) Newline() {
-	if b.refuse() {
+	if b.Refuse() {
 		return
 	}
 	line := b.Lines[b.Cur.Row]
@@ -694,7 +695,7 @@ func (b *Buffer) IndentUnit() string {
 // Indent inserts indentation; with a multi-line selection it indents every
 // selected line.
 func (b *Buffer) Indent() {
-	if b.refuse() {
+	if b.Refuse() {
 		return
 	}
 	s, e, ok := b.Selection()
@@ -723,7 +724,7 @@ func (b *Buffer) Indent() {
 
 // Outdent removes one level of indentation from the current or selected lines.
 func (b *Buffer) Outdent() {
-	if b.refuse() {
+	if b.Refuse() {
 		return
 	}
 	s, e, ok := b.Selection()
@@ -753,7 +754,7 @@ func (b *Buffer) Outdent() {
 
 // Backspace deletes the selection or the rune before the cursor.
 func (b *Buffer) Backspace() {
-	if b.refuse() {
+	if b.Refuse() {
 		return
 	}
 	if _, _, ok := b.Selection(); ok {
@@ -784,7 +785,7 @@ func (b *Buffer) Backspace() {
 
 // Delete deletes the selection or the rune after the cursor.
 func (b *Buffer) Delete() {
-	if b.refuse() {
+	if b.Refuse() {
 		return
 	}
 	if _, _, ok := b.Selection(); ok {
@@ -806,7 +807,7 @@ func (b *Buffer) Delete() {
 
 // MoveLine swaps the current line with the one above (dir=-1) or below (dir=1).
 func (b *Buffer) MoveLine(dir int) {
-	if b.refuse() {
+	if b.Refuse() {
 		return
 	}
 	r := b.Cur.Row
@@ -823,7 +824,7 @@ func (b *Buffer) MoveLine(dir int) {
 // ToggleComment adds or removes a line comment prefix on the current or
 // selected lines.
 func (b *Buffer) ToggleComment(prefix string) {
-	if b.refuse() {
+	if b.Refuse() {
 		return
 	}
 	if prefix == "" {
@@ -1313,7 +1314,7 @@ type Edit struct {
 
 // ApplyEdits applies non-overlapping edits as one undo step.
 func (b *Buffer) ApplyEdits(edits []Edit) {
-	if b.refuse() {
+	if b.Refuse() {
 		return
 	}
 	if len(edits) == 0 {
@@ -1467,7 +1468,7 @@ func (b *Buffer) SelectionOrChar() (Pos, Pos) {
 
 // DeleteRange deletes [s, e) as one undo step and returns the removed text.
 func (b *Buffer) DeleteRange(s, e Pos) string {
-	if b.refuse() {
+	if b.Refuse() {
 		return ""
 	}
 	if !s.Less(e) {
@@ -1484,7 +1485,7 @@ func (b *Buffer) TextRange(s, e Pos) string { return b.textRange(s, e) }
 
 // InsertAt inserts text at p as one undo step, leaving the cursor after it.
 func (b *Buffer) InsertAt(p Pos, text string) {
-	if b.refuse() {
+	if b.Refuse() {
 		return
 	}
 	b.Anchor = nil
@@ -1497,7 +1498,7 @@ func (b *Buffer) InsertAt(p Pos, text string) {
 // level deeper inside a bracket: below a line that ends with an opener, and
 // above a line that starts with a closer.
 func (b *Buffer) OpenLine(below bool) {
-	if b.refuse() {
+	if b.Refuse() {
 		return
 	}
 	row := b.Cur.Row
@@ -1524,7 +1525,7 @@ func (b *Buffer) OpenLine(below bool) {
 // ReplaceChars replaces every character of the selection (or the one under
 // the cursor) with r.
 func (b *Buffer) ReplaceChars(r rune) {
-	if b.refuse() {
+	if b.Refuse() {
 		return
 	}
 	s, e := b.SelectionOrChar()
@@ -1642,7 +1643,7 @@ func (b *Buffer) MatchBracket(extend bool) {
 
 // JoinLines joins the current line (or selected lines) with the next.
 func (b *Buffer) JoinLines() {
-	if b.refuse() {
+	if b.Refuse() {
 		return
 	}
 	s, e, ok := b.Selection()

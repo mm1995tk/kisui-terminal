@@ -236,8 +236,9 @@ func (a *Core) EditorOpts(t *Tab, focused bool) EditorOpts {
 	}
 }
 
-func (a *Core) withBuf(f func(b *buffer.Buffer)) {
-	if t := a.CurText(); t != nil {
+// editBuf edits, with f, the text that the cursor is in (editTab).
+func (a *Core) editBuf(f func(b *buffer.Buffer)) {
+	if t := a.editTab(); t != nil {
 		f(t.Buf)
 		a.Follow = true
 	}

@@ -4,7 +4,6 @@ import (
 	"strings"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
 )
 
 // diffleft.go is the cursor on the left side of diff mode, the base (HEAD or
@@ -14,9 +13,11 @@ import (
 // The left side is a read-only tab of its own (DiffView.Left, made when the
 // cursor first goes there), holding the base as the diff has it, so the cursor,
 // the selection, the search and the keys of both modes work on it as they do
-// on any buffer. A key is handled with the tab it acts on as an argument
-// (keyOnSide): that one, with the cursor on the left. Everything else (drawing,
-// saving, the review, the commands of Space) keeps to the file's tab, Cur. The two sides scroll together: the view is the file's
+// on any buffer. A key or a paste is handled with the tab it acts on as an
+// argument (onSide): that one, with the cursor on the left. So are the commands
+// that edit where the cursor is (editTab), which are refused there. Everything
+// else (drawing, saving, the review, the other commands of Space) keeps to the
+// file's tab, Cur. The two sides scroll together: the view is the file's
 // buffer scroll (and sub, below), and the left tab's scroll is made from it
 // before a key and written back after it. The keys of the bottom line (a search,
 // Go to line) act on the side of the cursor in the same way.
@@ -74,27 +75,23 @@ func (a *Core) FocusDiffSide(left bool) []Effect {
 	return a.SetFocus(FocusEditor)
 }
 
-// keyHandler handles a key that acts on the text of t (nil: no tab is open).
-type keyHandler func(t *Tab, in keys.Key) []Effect
-
-// keyOnSide handles a key with handle, on the side of the diff that the cursor
-// is on.
-func (a *Core) keyOnSide(in keys.Key, handle keyHandler) []Effect {
+// onSide handles a key or a paste with handle, which is given the tab it acts
+// on (nil: no tab is open): the side of the diff that the cursor is on.
+func (a *Core) onSide(handle func(t *Tab) []Effect) []Effect {
 	t := a.Cur()
 	if l := a.DiffLeft(t); l != nil {
-		return a.keyOnLeft(t, l, in, handle)
+		return a.onLeft(t, l, handle)
 	}
-	return handle(t, in)
+	return handle(t)
 }
 
-// keyOnLeft handles in with handle, with the cursor on the left side l of the
-// diff of t.
-func (a *Core) keyOnLeft(t, l *Tab, in keys.Key, handle keyHandler) []Effect {
+// onLeft is onSide with the cursor on the left side l of the diff of t.
+func (a *Core) onLeft(t, l *Tab, handle func(t *Tab) []Effect) []Effect {
 	dv := t.Dv
 	l.Buf.ScrollCol = t.Buf.ScrollCol
 	l.Buf.ScrollRow = dv.LeftTop(t.Buf.ScrollRow)
 	top, col := l.Buf.ScrollRow, l.Buf.ScrollCol
-	effs := handle(l, in)
+	effs := handle(l)
 	if l.Buf.ScrollCol != col { // otherwise the key may have scrolled the file (to a mark)
 		t.Buf.ScrollCol = l.Buf.ScrollCol
 	}
@@ -135,6 +132,17 @@ func (a *Core) sideTab() *Tab {
 	t := a.Cur()
 	if l := a.DiffLeft(t); l != nil {
 		return l
+	}
+	return t
+}
+
+// editTab is the tab that a command that edits the text at the cursor acts on.
+// It is nil when there is none: no text is open, or the one the cursor is in is
+// read-only (a side of a diff), which the person is told.
+func (a *Core) editTab() *Tab {
+	t := a.sideTab()
+	if !t.IsText() || t.Buf.Refuse() {
+		return nil
 	}
 	return t
 }

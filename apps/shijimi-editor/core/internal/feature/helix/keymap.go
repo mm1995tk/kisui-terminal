@@ -105,6 +105,9 @@ func (s *State) run(bd binding, on Shown, ext bool, count int, hadCount bool) []
 		return []Outcome{Leaf{Name: bd.name}}
 	}
 	cmd := commands[bd.name]
+	if cmd.edits && on.Buf.Refuse() {
+		return nil
+	}
 	c := ctx{Shown: on, ext: ext, count: count, hadCount: hadCount}
 	var outs []Outcome
 	if cmd.multi {

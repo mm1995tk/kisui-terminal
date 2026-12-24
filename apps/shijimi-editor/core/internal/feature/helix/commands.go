@@ -22,9 +22,11 @@ func (c *ctx) repeat(f func()) {
 }
 
 // command is one named command. multi commands run once per cursor
-// when there are several.
+// when there are several. The ones that edit (or begin to: insert mode) do
+// nothing in a text that is read-only.
 type command struct {
 	multi bool
+	edits bool
 	run   func(s *State, c *ctx) []Outcome
 }
 
@@ -44,12 +46,19 @@ func IsCommand(name string) bool {
 }
 
 func init() {
-	// def registers a command and the keys it has by default.
-	def := func(name string, multi bool, run func(s *State, c *ctx) []Outcome, keys ...string) {
-		commands[name] = command{multi: multi, run: run}
+	register := func(name string, c command, keys []string) {
+		commands[name] = c
 		for _, k := range keys {
 			defaultKeys[k] = name
 		}
+	}
+	// def registers a command that leaves the text as it is, and the keys it has
+	// by default; edit registers one that changes it.
+	def := func(name string, multi bool, run func(s *State, c *ctx) []Outcome, keys ...string) {
+		register(name, command{multi: multi, edits: false, run: run}, keys)
+	}
+	edit := func(name string, multi bool, run func(s *State, c *ctx) []Outcome, keys ...string) {
+		register(name, command{multi: multi, edits: true, run: run}, keys)
 	}
 	// move registers a movement as move_* (extends in select mode) and
 	// extend_* (always extends). names holds the Helix suffixes, e.g.
@@ -151,8 +160,8 @@ func init() {
 			return nil
 		}
 	}
-	def("delete_selection", true, deleteSel(true), "d")
-	def("delete_selection_noyank", true, deleteSel(false), "alt+d")
+	edit("delete_selection", true, deleteSel(true), "d")
+	edit("delete_selection_noyank", true, deleteSel(false), "alt+d")
 	changeSel := func(yank bool) func(s *State, c *ctx) []Outcome {
 		return func(s *State, c *ctx) []Outcome {
 			b := c.Buf
@@ -168,32 +177,32 @@ func init() {
 			return s.enterInsert()
 		}
 	}
-	def("change_selection", true, changeSel(true), "c")
-	def("change_selection_noyank", true, changeSel(false), "alt+c")
+	edit("change_selection", true, changeSel(true), "c")
+	edit("change_selection_noyank", true, changeSel(false), "alt+c")
 	def("yank", true, func(s *State, c *ctx) []Outcome {
 		from, to := c.Buf.SelectionOrChar()
 		s.Register = c.Buf.TextRange(from, to)
 		return said(msg.T("helix.yanked", len([]rune(s.Register))))
 	}, "y")
-	def("paste_after", true, func(s *State, c *ctx) []Outcome { return Put(c.Buf, s.Register, true) }, "p")
-	def("paste_before", true, func(s *State, c *ctx) []Outcome { return Put(c.Buf, s.Register, false) }, "P")
-	def("replace_with_yanked", true, func(s *State, c *ctx) []Outcome {
+	edit("paste_after", true, func(s *State, c *ctx) []Outcome { return Put(c.Buf, s.Register, true) }, "p")
+	edit("paste_before", true, func(s *State, c *ctx) []Outcome { return Put(c.Buf, s.Register, false) }, "P")
+	edit("replace_with_yanked", true, func(s *State, c *ctx) []Outcome {
 		if from, to, ok := c.Buf.Selection(); ok {
 			c.Buf.DeleteRange(from, to)
 			c.Buf.InsertBlock(s.Register)
 		}
 		return nil
 	}, "R")
-	def("undo", false, func(s *State, c *ctx) []Outcome { c.repeat(func() { c.Buf.Undo() }); return nil }, "u")
-	def("redo", false, func(s *State, c *ctx) []Outcome { c.repeat(func() { c.Buf.Redo() }); return nil }, "U")
-	def("insert_mode", true, func(s *State, c *ctx) []Outcome {
+	edit("undo", false, func(s *State, c *ctx) []Outcome { c.repeat(func() { c.Buf.Undo() }); return nil }, "u")
+	edit("redo", false, func(s *State, c *ctx) []Outcome { c.repeat(func() { c.Buf.Redo() }); return nil }, "U")
+	edit("insert_mode", true, func(s *State, c *ctx) []Outcome {
 		if from, _, ok := c.Buf.Selection(); ok {
 			c.Buf.Cur = from
 		}
 		c.Buf.ClearSelection()
 		return s.enterInsert()
 	}, "i")
-	def("append_mode", true, func(s *State, c *ctx) []Outcome {
+	edit("append_mode", true, func(s *State, c *ctx) []Outcome {
 		b := c.Buf
 		if _, e, ok := b.Selection(); ok {
 			b.Cur = e
@@ -203,26 +212,26 @@ func init() {
 		b.ClearSelection()
 		return s.enterInsert()
 	}, "a")
-	def("insert_at_line_start", true, func(s *State, c *ctx) []Outcome {
+	edit("insert_at_line_start", true, func(s *State, c *ctx) []Outcome {
 		c.Buf.ClearSelection()
 		c.Buf.Cur.Col = 0
 		c.Buf.MoveCursor(buffer.Home, false)
 		return s.enterInsert()
 	}, "I")
-	def("insert_at_line_end", true, func(s *State, c *ctx) []Outcome {
+	edit("insert_at_line_end", true, func(s *State, c *ctx) []Outcome {
 		c.Buf.ClearSelection()
 		c.Buf.MoveCursor(buffer.End, false)
 		return s.enterInsert()
 	}, "A")
-	def("open_below", true, func(s *State, c *ctx) []Outcome { c.Buf.OpenLine(true); return s.enterInsert() }, "o")
-	def("open_above", true, func(s *State, c *ctx) []Outcome { c.Buf.OpenLine(false); return s.enterInsert() }, "O")
-	def("repeat_last_insert", false, func(s *State, c *ctx) []Outcome { return s.repeatLastInsert(c) }, ".")
-	def("indent", false, func(s *State, c *ctx) []Outcome { c.repeat(func() { indentLines(c.Buf) }); return nil }, ">")
-	def("unindent", false, func(s *State, c *ctx) []Outcome { c.repeat(c.Buf.Outdent); return nil }, "<")
-	def("join_selections", false, func(s *State, c *ctx) []Outcome { c.Buf.JoinLines(); return nil }, "J")
-	def("switch_case", true, func(s *State, c *ctx) []Outcome { changeCase(c.Buf, "~"); return nil }, "~")
-	def("switch_to_lowercase", true, func(s *State, c *ctx) []Outcome { changeCase(c.Buf, "`"); return nil }, "`")
-	def("switch_to_uppercase", true, func(s *State, c *ctx) []Outcome { changeCase(c.Buf, "alt+`"); return nil }, "alt+`")
-	def("toggle_comments", false, func(s *State, c *ctx) []Outcome { return do(ToggleComment) }, "ctrl+c")
+	edit("open_below", true, func(s *State, c *ctx) []Outcome { c.Buf.OpenLine(true); return s.enterInsert() }, "o")
+	edit("open_above", true, func(s *State, c *ctx) []Outcome { c.Buf.OpenLine(false); return s.enterInsert() }, "O")
+	edit("repeat_last_insert", false, func(s *State, c *ctx) []Outcome { return s.repeatLastInsert(c) }, ".")
+	edit("indent", false, func(s *State, c *ctx) []Outcome { c.repeat(func() { indentLines(c.Buf) }); return nil }, ">")
+	edit("unindent", false, func(s *State, c *ctx) []Outcome { c.repeat(c.Buf.Outdent); return nil }, "<")
+	edit("join_selections", false, func(s *State, c *ctx) []Outcome { c.Buf.JoinLines(); return nil }, "J")
+	edit("switch_case", true, func(s *State, c *ctx) []Outcome { changeCase(c.Buf, "~"); return nil }, "~")
+	edit("switch_to_lowercase", true, func(s *State, c *ctx) []Outcome { changeCase(c.Buf, "`"); return nil }, "`")
+	edit("switch_to_uppercase", true, func(s *State, c *ctx) []Outcome { changeCase(c.Buf, "alt+`"); return nil }, "alt+`")
+	edit("toggle_comments", false, func(s *State, c *ctx) []Outcome { return do(ToggleComment) }, "ctrl+c")
 	def("hover", false, func(s *State, c *ctx) []Outcome { return do(Hover) }, "K")
 }

@@ -85,7 +85,7 @@ func isSpaceCommand(name string) bool {
 // registerSpaceCommands makes each leaf with a cmd a command that config.toml
 // can bind. The command does what the Space tree does for the leaf: it is
 // usable under the same conditions (and those of its groups), and it acts on
-// the file, not on the left side of diff mode.
+// the file, not on the left side of diff mode (where one that edits is refused).
 func registerSpaceCommands(rows []keyNode, groups []*keyNode) {
 	for i := range rows {
 		n := &rows[i]
@@ -370,7 +370,7 @@ func buildSpaceTree() []keyNode {
 				label: "space.rename",
 				cmd:   "rename_symbol",
 				when:  textTab,
-				run:   func(a *Core) []Effect { return a.rename(a.Cur()) },
+				run:   func(a *Core) []Effect { return a.rename(a.editTab()) },
 				also:  nil,
 				ok:    nil,
 				ex:    "",
@@ -430,7 +430,7 @@ func buildSpaceTree() []keyNode {
 				label: "space.format",
 				ex:    "fmt",
 				when:  textTab,
-				run:   func(a *Core) []Effect { return a.Format(false) },
+				run:   func(a *Core) []Effect { return a.formatNow() },
 				also:  nil,
 				ok:    nil,
 				cmd:   "",
@@ -990,7 +990,8 @@ func (a *Core) usable(n *keyNode) bool {
 
 // spaceKey runs key on the level of the Space tree that Pending is at, and
 // clears Pending. What it runs acts on the file (Cur), also with the cursor on
-// the left side of a diff: a leaf runs, a group waits for the next key (Pending is the
+// the left side of a diff, except that what edits at the cursor is refused there
+// (editTab): a leaf runs, a group waits for the next key (Pending is the
 // group's). A key that is not a usable row of the level does nothing.
 func (a *Core) spaceKey(key string) []Effect {
 	rows, group := a.spaceLevel()
@@ -1080,14 +1081,12 @@ func (a *Core) copySystem() []Effect {
 // pasteSystem is Space p / Space P: paste the system clipboard after or
 // before the selection.
 func (a *Core) pasteSystem(after bool) []Effect {
-	if a.DiffLeft(a.Cur()) != nil { // the left side cannot be changed
-		a.Status.Fail(msg.Err("gd.readonlyleft"))
+	t := a.editTab()
+	if t == nil {
 		return nil
 	}
-	if t := a.Cur(); t != nil && t.Kind() == TabText {
-		if s, ok := clipboard.Read(); ok {
-			return a.edited(t, helix.Put(t.Buf, s, after))
-		}
+	if s, ok := clipboard.Read(); ok {
+		return a.edited(t, helix.Put(t.Buf, s, after))
 	}
 	return nil
 }

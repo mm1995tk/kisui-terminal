@@ -56,20 +56,20 @@ func defaultCommands() []Command {
 		{Name: msg.T("cmd.goto"), Key: msg.T("cmd.goto.key"), run: func(a *Core) []Effect { return a.openCmdLine("#") }},
 		{Name: msg.T("cmd.back"), Key: msg.S("Ctrl+O / Alt+←"), run: func(a *Core) []Effect { return a.jumpMove(a.Cur(), -1) }},
 		{Name: msg.T("cmd.forward"), Key: msg.S("Ctrl+I / Alt+→"), run: func(a *Core) []Effect { return a.jumpMove(a.Cur(), 1) }},
-		{Name: msg.T("cmd.undo"), Key: msg.S("u / Ctrl+Z"), run: func(a *Core) []Effect { a.withBuf(func(b *buffer.Buffer) { b.Undo() }); return nil }},
-		{Name: msg.T("cmd.redo"), Key: msg.S("U / Ctrl+Y"), run: func(a *Core) []Effect { a.withBuf(func(b *buffer.Buffer) { b.Redo() }); return nil }},
-		{Name: msg.T("cmd.togglecomment"), Key: msg.S("Ctrl+C / Ctrl+/"), run: func(a *Core) []Effect { a.toggleComment(a.Cur()); return nil }},
+		{Name: msg.T("cmd.undo"), Key: msg.S("u / Ctrl+Z"), run: func(a *Core) []Effect { a.editBuf(func(b *buffer.Buffer) { b.Undo() }); return nil }},
+		{Name: msg.T("cmd.redo"), Key: msg.S("U / Ctrl+Y"), run: func(a *Core) []Effect { a.editBuf(func(b *buffer.Buffer) { b.Redo() }); return nil }},
+		{Name: msg.T("cmd.togglecomment"), Key: msg.S("Ctrl+C / Ctrl+/"), run: func(a *Core) []Effect { a.toggleComment(a.editTab()); return nil }},
 		{Name: msg.T("cmd.grep"), Key: msg.S("Space /"), run: func(a *Core) []Effect { return a.OpenSearch(FQuery) }},
 		{Name: msg.T("cmd.sendcontext"), Key: msg.S("Space a"), run: func(a *Core) []Effect { return a.SendContext() }},
 		{Name: msg.T("cmd.signature"), Key: msg.S("Space l p"), run: func(a *Core) []Effect { return a.signatureHelp(a.CurText(), true) }},
 		{Name: msg.T("cmd.hover"), Key: msg.S("K"), run: func(a *Core) []Effect { return a.hover(a.Cur()) }},
 		{Name: msg.T("cmd.definition"), Key: msg.S("gd / F12"), run: func(a *Core) []Effect { return a.gotoDefinition(a.Cur()) }},
 		{Name: msg.T("cmd.references"), Key: msg.S("gr / Shift+F12"), run: func(a *Core) []Effect { return a.references(a.Cur()) }},
-		{Name: msg.T("cmd.rename"), Key: msg.S("Space l r / F2"), run: func(a *Core) []Effect { return a.rename(a.Cur()) }},
+		{Name: msg.T("cmd.rename"), Key: msg.S("Space l r / F2"), run: func(a *Core) []Effect { return a.rename(a.editTab()) }},
 		{Name: msg.T("cmd.codeaction"), Key: msg.S("Space l ."), run: func(a *Core) []Effect { return a.codeAction() }},
 		{Name: msg.T("cmd.symbols"), Key: msg.S("Space l s"), run: func(a *Core) []Effect { return a.documentSymbols() }},
 		{Name: msg.T("cmd.wsymbols"), Key: msg.S("Space l S"), run: func(a *Core) []Effect { return a.workspaceSymbols() }},
-		{Name: msg.T("cmd.format"), Key: msg.S("Space l f"), run: func(a *Core) []Effect { return a.Format(false) }},
+		{Name: msg.T("cmd.format"), Key: msg.S("Space l f"), run: func(a *Core) []Effect { return a.formatNow() }},
 		{Name: msg.T("cmd.diagnostics"), Key: msg.S("Space l d"), run: func(a *Core) []Effect { return a.diagnosticPicker() }},
 		{Name: msg.T("cmd.lsprestart"), Key: msg.S("Space l R"), run: func(a *Core) []Effect { return a.ExecCommand("lsp-restart") }},
 		{Name: msg.T("cmd.diffhead"), Key: msg.S("Space g h"), run: func(a *Core) []Effect { return a.OpenDiff(BaseHead) }},
@@ -107,7 +107,10 @@ func (a *Core) ExecCommand(line string) []Effect {
 	}
 	if n, err := strconv.Atoi(line); err == nil {
 		a.pushJump()
-		a.withBuf(func(b *buffer.Buffer) { b.GotoLine(n) })
+		if t := a.CurText(); t != nil {
+			t.Buf.GotoLine(n)
+			a.Follow = true
+		}
 		return a.SetFocus(FocusEditor)
 	}
 	name, arg, _ := strings.Cut(line, " ")
@@ -184,7 +187,7 @@ func (a *Core) ExecCommand(line string) []Effect {
 		}
 		return a.CloseTabs(a.curTab(), strings.HasSuffix(name, "!"))
 	case "fmt", "format":
-		return a.Format(false)
+		return a.formatNow()
 	case "signature", "sig":
 		return a.signatureHelp(a.CurText(), true)
 	case "action", "code-action", "ca":

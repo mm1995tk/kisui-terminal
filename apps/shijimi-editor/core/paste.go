@@ -38,14 +38,19 @@ func (a *Core) HandlePaste(in keys.Paste) []Effect {
 	case a.Focus != FocusEditor:
 		return nil
 	}
-	t := a.CurText()
-	if t == nil {
+	return a.onSide(func(t *Tab) []Effect { return a.pasteInEditor(t, in) })
+}
+
+// pasteInEditor takes a paste while the editor has the keys: it goes to the
+// find bar, or into the text of t in insert mode.
+func (a *Core) pasteInEditor(t *Tab, in keys.Paste) []Effect {
+	if !t.IsText() {
 		return nil
 	}
 	if a.Find.Open {
 		return a.findInputUpdate(t, in)
 	}
-	if a.Helix.Mode != ModeInsert {
+	if t.Buf.Refuse() || a.Helix.Mode != ModeInsert {
 		return nil
 	}
 	if a.FullPreview(t) {

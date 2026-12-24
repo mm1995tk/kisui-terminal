@@ -3,11 +3,13 @@ package core
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/jumplist"
 )
 
@@ -195,5 +197,120 @@ func TestJumpBackToAFileOnlySeenOnTheRight(t *testing.T) {
 	a.DiffFor(a.CurText()) // as drawing does
 	if a.Cur().Title() != "b.txt" || a.Cur().Buf.Cur.Row != 5 || a.sideTab().Buf.Cur.Row != 15 {
 		t.Errorf("back in %s, row %d, left side at %d", a.Cur().Title(), a.Cur().Buf.Cur.Row, a.sideTab().Buf.Cur.Row)
+	}
+}
+
+// checkRefused does each command that changes a text in a side of a diff that
+// is read-only: the cursor stays in normal mode where it was, the register keeps
+// what it had, and the person is told with why.
+func checkRefused(t *testing.T, a *Core, side *Tab, why string) {
+	t.Helper()
+	for _, ks := range [][]string{
+		{"i"},
+		{"a"},
+		{"I"},
+		{"A"},
+		{"o"},
+		{"O"},
+		{"c"},
+		{"d"},
+		{"p"},
+		{"P"},
+		{"R"},
+		{"u"},
+		{"U"},
+		{">"},
+		{"<"},
+		{"J"},
+		{"~"},
+		{"."},
+		{"r", "x"},
+		{"space", "p"},
+		{"space", "l", "r"},
+		{"space", "l", "f"},
+		{"space", "l", "."},
+	} {
+		before := side.Buf.Text()
+		side.Buf.SelectRange(buffer.Pos{Row: 1, Col: 0}, buffer.Pos{Row: 1, Col: 3})
+		a.Helix.Register = "kept"
+		a.Status.Clear()
+		pressKeys(a, ks...)
+		what := strings.Join(ks, " ")
+		if got := tt(a.Status.Msg); !a.Status.Err || got != why {
+			t.Errorf("%s: the status line says %q, want %q", what, got, why)
+		}
+		if a.Helix.Mode != ModeNormal || a.Pal.Open {
+			t.Errorf("%s: mode %v, a list open: %v", what, a.Helix.Mode, a.Pal.Open)
+		}
+		if a.Helix.Register != "kept" {
+			t.Errorf("%s: the register holds %q", what, a.Helix.Register)
+		}
+		if side.Buf.SelectedText() != "lin" || side.Buf.Text() != before {
+			t.Errorf("%s: %q is selected of %q", what, side.Buf.SelectedText(), side.Buf.Text())
+		}
+		pressKeys(a, "esc")
+	}
+}
+
+// The left side cannot be changed, and what is refused there does not go to the
+// file on the right.
+func TestTheLeftSideCannotBeEdited(t *testing.T) {
+	a, right, left := shortenedApp(t)
+	right.Buf.Insert("typed ")
+	file, version := right.Buf.Text(), right.Buf.Version
+	checkRefused(t, a, left, "gd.readonlyleft()")
+
+	for _, name := range []string{"cmd.undo()", "cmd.redo()", "cmd.togglecomment()", "cmd.rename()", "cmd.format()", "cmd.codeaction()"} {
+		i := slices.IndexFunc(a.Commands, func(c Command) bool { return tt(c.Name) == name })
+		a.Status.Clear()
+		a.Apply(func() []Effect { return a.Commands[i].run(a) })
+		if got := tt(a.Status.Msg); got != "gd.readonlyleft()" {
+			t.Errorf("%s: the status line says %q", name, got)
+		}
+	}
+	if right.Buf.Text() != file || right.Buf.Version != version {
+		t.Errorf("the file changed: %q", right.Buf.Text())
+	}
+}
+
+// A paste with the cursor on the left side is refused as a key is, after a key
+// that begins to insert too.
+func TestPasteOnTheLeftSide(t *testing.T) {
+	a, right, left := shortenedApp(t)
+	file := right.Buf.Text()
+	for _, ks := range [][]string{{}, {"i"}} {
+		pressKeys(a, ks...)
+		a.Update(keys.Paste{Content: "pasted"})
+		if right.Buf.Text() != file || strings.Contains(left.Buf.Text(), "pasted") {
+			t.Fatalf("after %v: the file is %q, the left side %q", ks, right.Buf.Text(), left.Buf.Text())
+		}
+		if got := tt(a.Status.Msg); got != "gd.readonlyleft()" {
+			t.Errorf("after %v: the status line says %q", ks, got)
+		}
+	}
+}
+
+// What is pasted into the find bar is searched on the side the cursor is on, as
+// what is typed is.
+func TestPasteInTheFindBarOnTheLeftSide(t *testing.T) {
+	a, right, left := shortenedApp(t)
+	a.OpenFind(left)
+	a.Update(keys.Paste{Content: "line 4"})
+	if got := left.Buf.SelectedText(); got != "line 4" || left.Buf.Cur.Row != 3 {
+		t.Errorf("%q is selected on the left, the cursor at %+v", got, left.Buf.Cur)
+	}
+	if right.Buf.Cur != (buffer.Pos{Row: 0, Col: 0}) || a.Status.Err {
+		t.Errorf("the file is at %+v, the status line says %q", right.Buf.Cur, tt(a.Status.Msg))
+	}
+}
+
+// A command that an agent asks for is refused with the cursor on the left side
+// too, and the answer says so.
+func TestExecIsRefusedOnTheLeftSide(t *testing.T) {
+	a, right, _ := shortenedApp(t)
+	file := right.Buf.Text()
+	got, _ := a.ctlExec("fmt")
+	if got.OK || tt(got.Error) != "gd.readonlyleft()" || right.Buf.Text() != file {
+		t.Errorf("fmt: ok %v, %q; the file is %q", got.OK, tt(got.Error), right.Buf.Text())
 	}
 }
