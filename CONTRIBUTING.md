@@ -64,4 +64,4 @@ Then commit `ui/gui/src-tauri/assets/public_suffix_list.dat`.
 - One pull request is one change. Say what changed and why.
 - `README.md` and `README.ja.md` describe the same things: change both.
 - A change to how kisui-terminal and `shj` talk (`docs/protocol.md`) changes both sides, here and in `apps/editor/`, in one pull request.
-- CI runs `nix flake check`, `nix run .#tidy` (it must leave no diff) and builds the shell with the updater. For a pull request that changes only shj (`apps/editor/`, `cmd/shj` and `cmd/shijimi`), it runs only the checks of shj.
+- CI runs `nix flake check`, `nix run .#tidy` (it must leave no diff) and builds the shell with the updater. For a pull request that changes only shj (`apps/editor/`, `cmd/shj` and `cmd/shijimi`), it runs only the checks of shj and the `go test` of kisui.

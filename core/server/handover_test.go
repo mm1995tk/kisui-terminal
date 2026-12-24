@@ -34,6 +34,9 @@ func TestMain(m *testing.M) {
 	if sock := os.Getenv(handoverChildEnv); sock != "" && len(os.Args) == 3 && os.Args[1] == "serve" && os.Args[2] == "--handover" {
 		os.Exit(handoverChild(sock))
 	}
+	if len(os.Args) == 4 && os.Args[1] == "app" && os.Args[2] == fakeAppName { // serve が始めた App（apps_test.go）
+		os.Exit(fakeApp(os.Args[3]))
+	}
 	// 欄のシェルを始めると、起動ファイルの包みと pbcopy・pbpaste をキャッシュに書き出す（writeShellInit）。
 	// ユーザーのキャッシュに書かないよう、テストの間だけのフォルダに向ける（Linux。macOS は ~/Library/Caches のまま）。
 	cache, err := os.MkdirTemp("", "kisui-server-test-cache-*")
@@ -66,6 +69,7 @@ func handoverChild(sock string) int {
 		Shell:         "",
 		ReadDefaults:  nil,
 		PaneReachAll:  nil,
+		Apps:          []string{fakeAppName},
 		StatePath:     "",
 		Now:           nil,
 		DBConnections: nil,
@@ -617,6 +621,7 @@ func TestHandoverVersion1IsReadNotWritten(t *testing.T) {
 			Shell:         "",
 			ReadDefaults:  nil,
 			PaneReachAll:  nil,
+			Apps:          nil,
 			StatePath:     "",
 			CwdInterval:   0,
 			TreeInterval:  0,

@@ -29,8 +29,8 @@ func (l *fdList) add(sc syscall.Conn) (int, error) {
 	return len(*l) - 1, nil
 }
 
-// collect は、止めた状態を handoverState と、送る fd の並びにする。
-func (s *Server) collect(ver int) (*handoverState, []int, error) {
+// collect は、止めた状態を handoverState と、送る fd の並びにする。accepts は、新しい serve が受け取れるもの（handoverMsg.Accepts）。
+func (s *Server) collect(ver int, accepts []string) (*handoverState, []int, error) {
 	var fds fdList
 	st, err := s.collectServer(ver, &fds)
 	if err != nil {
@@ -45,6 +45,9 @@ func (s *Server) collect(ver int) (*handoverState, []int, error) {
 	}
 	s.collectTree(st)
 	if err := s.collectProxy(st, &fds); err != nil {
+		return nil, nil, err
+	}
+	if err := s.collectApps(st, &fds, accepts); err != nil {
 		return nil, nil, err
 	}
 	st.FDs = len(fds)
@@ -72,6 +75,7 @@ func (s *Server) collectServer(ver int, fds *fdList) (*handoverState, error) {
 		Workspaces:    nil,
 		Links:         nil,
 		Proxy:         nil,
+		Apps:          nil,
 		Tree:          nil,
 		TreeRev:       0,
 		GitRev:        0,
@@ -143,6 +147,15 @@ func (s *Server) collectWorkspaces(st *handoverState) {
 			Primary:   "",
 			Shj:       nil,
 			Shjs:      nil,
+			AppPaths:  nil,
+		}
+		for _, e := range x.extras {
+			if e.EnvPath != "" {
+				if hw.AppPaths == nil {
+					hw.AppPaths = map[string]string{}
+				}
+				hw.AppPaths[e.ID] = e.EnvPath
+			}
 		}
 		for _, c := range x.shjs {
 			hs := handoverShj{Pane: c.Pane, Linked: x.linked == c, Socket: c.Socket, PID: c.PID, File: c.File, Diff: c.Diff, Git: c.Git, Root: c.Root,

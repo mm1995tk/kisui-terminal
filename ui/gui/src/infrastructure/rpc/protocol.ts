@@ -127,11 +127,13 @@ export interface PanePlace {
   replaces?: string;
 }
 
-/** ターミナルでない欄：動画（#555）・画像・PDF（どれもファイルを media.read で取る）と、文字（text。試作。行を text.lines で取る） */
+/** ターミナルでない欄：動画（#555）・画像・PDF（どれもファイルを media.read で取る）と、文字（text。試作。行を text.lines で取る）と、App（app。app.open で始める別のプロセス） */
 export interface ExtraPane {
   id: string;
-  kind: "video" | "image" | "pdf" | "text";
-  /** 動画・画像・PDF のファイルの絶対パス（その欄を開いたマシンのもの） */
+  kind: "video" | "image" | "pdf" | "text" | "app";
+  /** kind が "app" のときの、App の名前 */
+  app?: string;
+  /** 動画・画像・PDF のファイル、App が開いたファイルかフォルダの絶対パス（その欄を開いたマシンのもの） */
   path: string;
   /** ファイルの種類と大きさ */
   mime: string;
@@ -481,6 +483,19 @@ export interface Requests {
       rev: number;
       lines: { t: [string, string][]; g?: number[]; cut?: boolean }[];
     };
+  };
+  /**
+   * App のペインの App を始める（動いていれば、つなぐだけ）。以後、App のメッセージ（app.message）がこの接続に届く。
+   * received は、App が始まってから app.send で受けたメッセージの数。view はこの app.open の番号（app.leave で使う）
+   */
+  "app.open": {
+    params: { workspaceId: WorkspaceId; id: string };
+    result: { pid: number; received: number; view: number };
+  };
+  /** App にメッセージを送る。返事を待たずに続けて送ってよい（kisui serve は、届いた順に App に書く） */
+  "app.send": {
+    params: { workspaceId: WorkspaceId; id: string; messages: unknown[] };
+    result: Record<string, never>;
   };
   "extra.close": {
     params: { workspaceId: WorkspaceId; id: string };
@@ -1069,6 +1084,20 @@ export interface Notifications {
   notify: { level: string; text: string };
   /** 文字のペイン（試作）の、前に渡した行が古くなった（色が付いた） */
   "text.changed": { workspaceId: WorkspaceId; id: string; rev: number };
+  /** App が書いたメッセージ（続けて書いたものは 1 通にまとまる）。seq は送ったバイト数の累計（app.ack で返す） */
+  "app.message": {
+    workspaceId: WorkspaceId;
+    id: string;
+    seq: number;
+    messages: unknown[];
+  };
+  /** App が終わった。code が 0 ならペインも閉じる。そうでなければペインは残り、error に理由（標準エラー出力の終わりのほう） */
+  "app.exit": {
+    workspaceId: WorkspaceId;
+    id: string;
+    code: number;
+    error: string;
+  };
   "term.output": { termId: TermId; seq: number; data: string };
   /** `code` は、`kisui serve` が引き継いだシェル（その子でない）では分からないので無い。 */
   "term.exit": { termId: TermId; code?: number; signal?: string };
@@ -1111,6 +1140,10 @@ export function hasCapability(
 /** GUI から shj へ送る通知（返事の無いもの）。メソッド名 → パラメータ。 */
 export interface GuiNotifications {
   "term.ack": { termId: TermId; seq: number };
+  /** app.message を seq まで受け取った。返さないと、kisui serve は App の出力を読むのをやめる */
+  "app.ack": { workspaceId: WorkspaceId; id: string; seq: number };
+  /** 番号 view の app.open で見始めた App を見るのをやめた（App は動き続ける） */
+  "app.leave": { workspaceId: WorkspaceId; id: string; view: number };
   /** update.check への答え（`kisui update` に渡る。serve の panecmd.UpdateResult） */
   "update.result": { id: string } & UpdateReport;
   /** mic.start への答え。録り始めたら error 無し、断った・録れなければ理由 */

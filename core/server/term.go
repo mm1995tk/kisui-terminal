@@ -604,7 +604,7 @@ func (t *terminal) pump(ptmx *os.File, cmd *exec.Cmd, p *os.Process) {
 	} else {
 		// 引き継いだシェルはこのサーバーの子ではないので、終了コードは分からない（code を省く）。
 		// PTY が閉じた（シェルとその子が端末を手放した）あと、プロセスが無くなるのを待つ。
-		waitGone(p)
+		waitGone(p, 0)
 	}
 	ptmx.Close()
 	t.mu.Lock()
@@ -646,12 +646,13 @@ func setWinsize(f *os.File, cols, rows int) error {
 	return nil
 }
 
-// waitGone は p が無くなる（終わって刈り取られる）まで待つ。p が nil なら待たない。
-func waitGone(p *os.Process) {
+// waitGone は p が無くなる（終わって刈り取られる）まで待つ。limit が 0 でなければ、長くても limit まで。p が nil なら待たない。
+func waitGone(p *os.Process, limit time.Duration) {
 	if p == nil {
 		return
 	}
-	for d := 10 * time.Millisecond; ; d = min(d*2, time.Second) {
+	start := time.Now()
+	for d := 10 * time.Millisecond; limit == 0 || time.Since(start) < limit; d = min(d*2, time.Second) {
 		if err := p.Signal(syscall.Signal(0)); err != nil {
 			return
 		}

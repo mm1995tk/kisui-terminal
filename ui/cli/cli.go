@@ -733,13 +733,18 @@ var commands = []command{
 }
 
 // Main runs the kisui command that os.Args names and exits with its status.
-// "-v" and "--version" print the version and return.
-func Main() {
+// "-v" and "--version" print the version and return. apps are the apps that
+// kisui can run in a pane; only cmd/kisui knows them.
+func Main(apps Apps) {
+	installed = apps
 	if len(os.Args) >= 2 && (os.Args[1] == "-v" || os.Args[1] == "--version") {
 		fmt.Println("kisui " + buildinfo.Label())
 		return
 	}
 	setLang()
+	if len(os.Args) >= 3 && os.Args[1] == "app" {
+		os.Exit(runApp(os.Args[2], os.Args[3:]))
+	}
 	os.Exit(dispatch(commands, "kisui", os.Args[1:], os.Stdout, os.Stderr))
 }
 

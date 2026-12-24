@@ -64,18 +64,29 @@
           shijimiEditorDrv = mkShijimiEditor "";
           shijimiEditorNightlyDrv = mkShijimiEditor "nightly";
 
-          # kisui のソース。shj（apps/editor/ と、入り口の cmd/shj・cmd/shijimi）を除くので、shj のコードを import するとビルドが落ち、
-          # shj だけを変えても kisui は作り直さない
-          kisuiSrc = pkgs.lib.fileset.toSource {
-            root = ./.;
-            fileset = pkgs.lib.fileset.difference ./. (
-              pkgs.lib.fileset.unions [
-                ./apps/editor
-                ./cmd/shj
-                ./cmd/shijimi
-              ]
-            );
-          };
+          # kisui のソース。kisui はペインで動かす App（apps/editor/）の Go のコードを import するので、それも入れる。
+          # shj だけのもの（入り口の cmd/shj・cmd/shijimi と、apps/editor/ のテスト・文書など）は除くので、それだけを変えても
+          # kisui は作り直さない
+          kisuiSrc =
+            let
+              inherit (pkgs) lib;
+              editor = lib.fileset.unions [
+                (lib.fileset.fileFilter (f: f.hasExt "go" && !lib.hasSuffix "_test.go" f.name) ./apps/editor)
+                # Go に埋め込むファイル
+                ./apps/editor/ui/cli/ctlclient/skill/SKILL.md
+                ./apps/editor/ui/internal/buildinfo/VERSION
+              ];
+            in
+            lib.fileset.toSource {
+              root = ./.;
+              fileset = lib.fileset.difference ./. (
+                lib.fileset.unions [
+                  (lib.fileset.difference ./apps/editor editor)
+                  ./cmd/shj
+                  ./cmd/shijimi
+                ]
+              );
+            };
 
           # golangci-lint run（.golangci.yml）。依存は go test と同じく gomod2nix が用意したものを使う
           mkLint =
@@ -249,7 +260,7 @@
           # nix flake check で回す検査。CI（check.yml）も同じものを回す
           checks = {
             formatting = treefmtEval.config.build.check self;
-            lint = mkLint kisuiDrv "kisui-lint" "./...";
+            lint = mkLint kisuiDrv "kisui-lint" "./cmd/... ./core/... ./dict/... ./services/... ./ui/...";
             shijimi-editor-lint = mkLint shijimiEditorDrv "shijimi-editor-lint" "./apps/editor/... ./cmd/...";
             # home-manager のモジュールの評価（packaging/nix/home-manager-module-test.nix）
             home-manager-module = import ./packaging/nix/home-manager-module-test.nix {

@@ -51,6 +51,7 @@ func Adopt(opts Options, f *os.File) (*Server, error) {
 		PID:      0,
 		Error:    "",
 		State:    nil,
+		Accepts:  []string{acceptsApps},
 	}); err != nil {
 		return nil, err
 	}
@@ -77,6 +78,7 @@ func Adopt(opts Options, f *os.File) (*Server, error) {
 			Versions: nil,
 			PID:      0,
 			State:    nil,
+			Accepts:  nil,
 		})
 		return nil, fmt.Errorf("handover: %w", err)
 	}
@@ -86,6 +88,7 @@ func Adopt(opts Options, f *os.File) (*Server, error) {
 		Versions: nil,
 		Error:    "",
 		State:    nil,
+		Accepts:  nil,
 	}); err != nil {
 		srv.dropAdopted()
 		return nil, fmt.Errorf("handover: %w", err)
@@ -146,6 +149,20 @@ func (ft *fdTable) conn(i int, name string) (net.Conn, error) {
 	return net.FileConn(f)
 }
 
+// unixConn は i 番目の fd を Unix ソケットの接続にする。
+func (ft *fdTable) unixConn(i int, name string) (*net.UnixConn, error) {
+	c, err := ft.conn(i, name)
+	if err != nil {
+		return nil, err
+	}
+	uc, ok := c.(*net.UnixConn)
+	if !ok {
+		c.Close()
+		return nil, fmt.Errorf("%s is not a Unix socket", name)
+	}
+	return uc, nil
+}
+
 func (ft *fdTable) closeUnused() {
 	for i, fd := range ft.fds {
 		if !ft.used[i] {
@@ -197,6 +214,9 @@ func adoptState(opts Options, st *handoverState, fds []int) (_ *Server, err erro
 	}
 	srv.adoptTree(st)
 	srv.adoptProxy(st, ft)
+	if err := srv.adoptApps(st, ft); err != nil {
+		return nil, err
+	}
 	return srv, nil
 }
 
@@ -281,6 +301,9 @@ func (s *Server) adoptWorkspaces(st *handoverState) {
 			linked:    nil,
 			places:    maps.Clone(hw.Places),
 			layout:    oldLayout(hw.Layout),
+		}
+		for i, e := range x.extras {
+			x.extras[i].EnvPath = hw.AppPaths[e.ID]
 		}
 		shjs := hw.Shjs
 		if len(shjs) == 0 && hw.Shj != nil { // #551 より前の serve（版 1）から：連携は、そのときのプライマリターミナルの shj だけ
@@ -386,6 +409,9 @@ func (s *Server) startAdopted(ad *adoption) {
 	}
 	s.ws.recompute()
 	s.startAdoptedProxy()
+	for _, a := range s.apps.all() {
+		a.run()
+	}
 	for _, claim := range ad.gone {
 		s.ws.releaseShj(claim)
 	}
@@ -409,6 +435,7 @@ func (s *Server) dropAdopted() {
 	}
 	s.ln.SetUnlinkOnClose(false)
 	s.ln.Close()
+	s.dropApps()
 	s.proxy.shutdown()
 	if ad := s.adopted; ad != nil {
 		if ad.primaryLn != nil {

@@ -43,6 +43,7 @@ func startIdle(t *testing.T, idle time.Duration, clk *fakeClock) (*Server, strin
 		Shell:         "",
 		ReadDefaults:  nil,
 		PaneReachAll:  nil,
+		Apps:          nil,
 		StatePath:     "",
 		CwdInterval:   0,
 		TreeInterval:  0,

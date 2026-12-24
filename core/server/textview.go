@@ -303,5 +303,5 @@ func textTarget(target string) (extraPane, error) {
 	if err != nil {
 		return extraPane{}, err
 	}
-	return extraPane{ID: "", Kind: kindText, Path: target, MIME: "text/plain", Size: fi.Size()}, nil
+	return extraPane{ID: "", Kind: kindText, App: "", Path: target, MIME: "text/plain", Size: fi.Size(), EnvPath: ""}, nil
 }

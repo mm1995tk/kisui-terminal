@@ -192,6 +192,7 @@ func TestShjOfEveryPaneFollowsFocus(t *testing.T) {
 			Shell:         "",
 			ReadDefaults:  nil,
 			PaneReachAll:  nil,
+			Apps:          nil,
 			StatePath:     "",
 			CwdInterval:   0,
 			TreeInterval:  0,
