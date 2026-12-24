@@ -1,0 +1,46 @@
+package draw
+
+import (
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/theme"
+)
+
+// ScrollBar draws b as a column of h cells: a lighter background over the rows
+// on screen, and a mark for each change.
+func ScrollBar(b core.Scroll, h int) []string {
+	rows := min(h, b.Rows)
+	out := make([]string, h)
+	for i := range out {
+		out[i] = theme.StEmpty.Render(" ")
+	}
+	for i, k := range core.BarKinds(b.Total, rows, b.Marks) {
+		lo, hi := core.BarRange(i, rows, b.Total)
+		bg := theme.CEditorBg
+		if hi > b.Top && lo < b.Top+rows {
+			bg = theme.CBarView
+		}
+		if fg := stripeColor(k); fg == "" {
+			out[i] = theme.BgFg(bg, theme.CEditorFg).Render(" ")
+		} else if b.Dim {
+			out[i] = theme.BgFg(bg, core.CurTheme().Dim).Render("▐")
+		} else {
+			out[i] = theme.BgFg(bg, fg).Render("▐")
+		}
+	}
+	return out
+}
+
+// stripeColor is the color of the mark of a change of kind k, "" for none.
+func stripeColor(k core.MarkKind) string {
+	switch k {
+	case core.MarkAdded:
+		return theme.CAddSign
+	case core.MarkDeleted:
+		return theme.CDelSign
+	case core.MarkModified:
+		return theme.CModSign
+	case core.MarkNone, core.MarkDiag, core.MarkThread, core.MarkNote:
+		// not a change
+	}
+	return ""
+}

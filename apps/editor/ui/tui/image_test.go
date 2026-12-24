@@ -11,7 +11,6 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/draw"
 )
 
 func TestImageViewSendsOncePerSize(t *testing.T) {
@@ -32,7 +31,7 @@ func TestImageViewSendsOncePerSize(t *testing.T) {
 	}
 	v := &imageView
 	a := appWithTabs(t, nil, core.NewImageTab(v))
-	lines := a.imageLines(a.core.Tabs.All()[0], 30, 12)
+	lines := a.drawLines(a.core.Tabs.All()[0], 30, 12)
 	if g := takeGraphics(); g != "" {
 		t.Errorf("drawing sent the image")
 	}
@@ -51,7 +50,7 @@ func TestImageViewSendsOncePerSize(t *testing.T) {
 	}
 	core.ActivateTheme(core.CurTheme()) // rebuild the lines without changing the size
 	a.sendImagePane(a.core.Tabs.All()[0], 30, 12)
-	a.imageLines(a.core.Tabs.All()[0], 30, 12)
+	a.drawLines(a.core.Tabs.All()[0], 30, 12)
 	if g := takeGraphics(); g != "" {
 		t.Errorf("same size sent again")
 	}
@@ -65,42 +64,12 @@ func TestImageViewOfAFile(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "page.png")
 	writePNG(t, path, 4, 4)
-	v := mustNew(dir, path).core.Cur().Image()
+	a := mustNew(dir, path)
+	v := a.core.Cur().Image()
 	if v == nil || v.Err != nil || v.Format != "png" || v.Name() != "page.png" {
 		t.Fatalf("view = %+v", v)
 	}
-	if got := len(draw.ImagePane(core.Pane{
-		Caption: v.Info(),
-		ID:      "",
-		Title: core.Title{
-			Text:     "",
-			Dirty:    false,
-			ReadOnly: false,
-			Peer:     "",
-			Copy:     false,
-			Copied:   false,
-			Added:    0,
-			Deleted:  0,
-			Note:     core.Msg{Key: "", Args: nil},
-			NoteWarn: false,
-		},
-		Kind: "",
-		Viewport: core.Viewport{
-			Top:   0,
-			Rows:  0,
-			Cols:  0,
-			Left:  0,
-			Total: 0,
-		},
-		Lines:      nil,
-		CurLine:    0,
-		Cursors:    nil,
-		Selections: nil,
-		Image:      nil,
-		Diff:       nil,
-		Preview:    nil,
-		Dim:        false,
-	}, nil, 10, 5)); got != 5 {
+	if got := len(a.drawLines(a.core.Cur(), 10, 5)); got != 5 {
 		t.Fatalf("render lines = %d", got)
 	}
 }
@@ -157,7 +126,10 @@ func TestBuildImagePane(t *testing.T) {
 	if p.Image != nil || !strings.Contains(tr(p.Caption), "boom") {
 		t.Fatalf("pane = %+v", p)
 	}
-	lines := draw.ImagePane(p, nil, 30, 4)
+	if first := strings.TrimSpace(ansi.Strip(a.drawLines(a.core.Tabs.All()[1], 8, 4)[0])); !strings.HasSuffix(first, "…") {
+		t.Errorf("a reason that does not fit ends with %q", first)
+	}
+	lines := a.drawLines(a.core.Tabs.All()[1], 30, 4)
 	if len(lines) != 4 {
 		t.Fatalf("got %d lines", len(lines))
 	}

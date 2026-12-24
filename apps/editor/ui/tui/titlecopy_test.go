@@ -47,8 +47,8 @@ func TestTitleCopyIcon(t *testing.T) {
 	a := newTestApp(t, "one\n")
 	a.core.Cfg.Editor.FileIcons = true
 	l := a.layout()
-	row := ansi.Strip(a.renderTitle(a.core.Cur(), l.rightW, true))
-	if !strings.HasPrefix(row, " "+draw.GlyphTitleCopy+" a.txt") || ansi.StringWidth(row) != l.rightW {
+	row := ansi.Strip(a.renderTitle(a.core.Cur(), l.rightW))
+	if !strings.HasPrefix(row, " "+core.GlyphCopy+" a.txt") || ansi.StringWidth(row) != l.rightW {
 		t.Fatalf("title %q", row)
 	}
 	a.core.Helix.Register = ""
@@ -64,19 +64,19 @@ func TestTitleCopyIcon(t *testing.T) {
 	if got, want := ansi.Strip(a.renderStatus()), fmt.Sprintf(i18n.T("app.pathcopied"), "a.txt"); !strings.Contains(got, want) {
 		t.Fatalf("status %q lacks %q", got, want)
 	}
-	row = ansi.Strip(a.renderTitle(a.core.Cur(), l.rightW, true))
-	if !strings.HasPrefix(row, " "+draw.GlyphTitleCopied+" a.txt") {
+	row = ansi.Strip(a.renderTitle(a.core.Cur(), l.rightW))
+	if !strings.HasPrefix(row, " "+core.GlyphCopied+" a.txt") {
 		t.Fatalf("after the copy %q", row)
 	}
 
 	// A second copy before the timer: the first timer leaves the icon alone.
 	fade2 := fadeOf(t, pressAt(a, l.rightX+1, l.top))
 	a.core.HandleEvent(fade)
-	if row := ansi.Strip(a.renderTitle(a.core.Cur(), l.rightW, true)); !strings.HasPrefix(row, " "+draw.GlyphTitleCopied) {
+	if row := ansi.Strip(a.renderTitle(a.core.Cur(), l.rightW)); !strings.HasPrefix(row, " "+core.GlyphCopied) {
 		t.Fatalf("an older timer put the icon back: %q", row)
 	}
 	a.core.HandleEvent(fade2)
-	if row := ansi.Strip(a.renderTitle(a.core.Cur(), l.rightW, true)); !strings.HasPrefix(row, " "+draw.GlyphTitleCopy+" ") {
+	if row := ansi.Strip(a.renderTitle(a.core.Cur(), l.rightW)); !strings.HasPrefix(row, " "+core.GlyphCopy+" ") {
 		t.Fatalf("after the timer %q", row)
 	}
 }
@@ -86,7 +86,7 @@ func TestCopyRelShowsOnTheIcon(t *testing.T) {
 	a := newTestApp(t, "one\n")
 	a.core.Cfg.Editor.FileIcons = true
 	fadeOf(t, a.core.ExecCommand("copy-rel"))
-	if row := ansi.Strip(a.renderTitle(a.core.Cur(), 40, true)); !strings.HasPrefix(row, " "+draw.GlyphTitleCopied) {
+	if row := ansi.Strip(a.renderTitle(a.core.Cur(), 40)); !strings.HasPrefix(row, " "+core.GlyphCopied) {
 		t.Fatalf("title %q", row)
 	}
 }
@@ -97,7 +97,7 @@ func TestTitleCopyWord(t *testing.T) {
 	a := newTestApp(t, "one\n")
 	a.core.Cfg.Editor.FileIcons = false
 	l := a.layout()
-	row := ansi.Strip(a.renderTitle(a.core.Cur(), l.rightW, true))
+	row := ansi.Strip(a.renderTitle(a.core.Cur(), l.rightW))
 	if !strings.HasPrefix(row, i18n.T("title.copy")) {
 		t.Fatalf("title %q", row)
 	}
@@ -106,7 +106,7 @@ func TestTitleCopyWord(t *testing.T) {
 	if a.core.Helix.Register != "a.txt" {
 		t.Fatalf("clipboard %q", a.core.Helix.Register)
 	}
-	row = ansi.Strip(a.renderTitle(a.core.Cur(), l.rightW, true))
+	row = ansi.Strip(a.renderTitle(a.core.Cur(), l.rightW))
 	if !strings.HasPrefix(row, i18n.T("title.copied")) || strings.Index(row, "a.txt") != at {
 		t.Fatalf("after the copy %q", row)
 	}
@@ -119,7 +119,7 @@ func TestTitleCopyIconAbsentAndNarrow(t *testing.T) {
 		a := newTestApp(t, "one\n")
 		a.core.Cfg.Editor.FileIcons = icons
 		a.core.Cur().Buf.Path = ""
-		if bw := draw.TitleCopyWidth(a.core.TitleOf(a.core.Cur()), 40, icons); bw != 0 {
+		if bw := iconWidth(a.titleBar(a.core.Cur()), 40); bw != 0 {
 			t.Fatalf("icons=%v: no path but the icon is %d wide", icons, bw)
 		}
 		l := a.layout()
@@ -130,14 +130,14 @@ func TestTitleCopyIconAbsentAndNarrow(t *testing.T) {
 
 		b := newTestApp(t, "one\n")
 		b.core.Cfg.Editor.FileIcons = icons
-		title := b.core.TitleOf(b.core.Cur())
-		bw := draw.TitleCopyWidth(title, 100, icons)
-		narrow := bw + draw.TitleCopyMin
-		if draw.TitleCopyWidth(title, narrow, icons) != bw || draw.TitleCopyWidth(title, narrow-1, icons) != 0 {
-			t.Fatalf("icons=%v: width %d at %d", icons, draw.TitleCopyWidth(title, narrow-1, icons), narrow-1)
+		title := b.titleBar(b.core.Cur())
+		bw := iconWidth(title, 100)
+		narrow := bw + draw.ButtonRoom
+		if bw == 0 || iconWidth(title, narrow) != bw || iconWidth(title, narrow-1) != 0 {
+			t.Fatalf("icons=%v: width %d, %d at %d", icons, bw, iconWidth(title, narrow-1), narrow-1)
 		}
 		for _, w := range []int{narrow - 1, narrow} {
-			if got := ansi.StringWidth(b.renderTitle(b.core.Cur(), w, true)); got != w {
+			if got := ansi.StringWidth(b.renderTitle(b.core.Cur(), w)); got != w {
 				t.Fatalf("icons=%v w=%d: title is %d wide", icons, w, got)
 			}
 		}
@@ -151,7 +151,7 @@ func TestDiffHeaderCopyIcon(t *testing.T) {
 	a.core.Cfg.Editor.FileIcons = true
 	l := a.layout()
 	head := ansi.Strip(diffHeader(a, l))
-	if !strings.HasPrefix(head, " "+draw.GlyphTitleCopy+" ") {
+	if !strings.HasPrefix(head, " "+core.GlyphCopy+" ") {
 		t.Fatalf("header %q", head)
 	}
 	split := a.core.Gd.Split
@@ -166,11 +166,11 @@ func TestDiffHeaderCopyIcon(t *testing.T) {
 		t.Fatalf("clipboard %q split %v", a.core.Helix.Register, a.core.Gd.Split)
 	}
 	head = ansi.Strip(diffHeader(a, l))
-	if !strings.HasPrefix(head, " "+draw.GlyphTitleCopied+" ") {
+	if !strings.HasPrefix(head, " "+core.GlyphCopied+" ") {
 		t.Fatalf("header after the copy %q", head)
 	}
 	a.core.Helix.Register = ""
-	hint := strings.TrimSpace(draw.DiffHint(a.core.DiffFor(a.core.CurText())))
+	hint := i18n.T("gd.splittoggle")
 	pressAt(a, l.rightX+ansi.StringWidth(head[:strings.Index(head, hint)])+1, l.top) // on the hint
 	if a.core.Gd.Split == split || a.core.Helix.Register != "" {
 		t.Fatal("a press on the hint must switch the split only")
@@ -180,17 +180,27 @@ func TestDiffHeaderCopyIcon(t *testing.T) {
 // In a narrow pane the header never grows past the pane.
 func TestDiffHeaderNarrowKeepsWidth(t *testing.T) {
 	a, _ := gitDiffApp(t)
-	dv := a.core.DiffFor(a.core.CurText())
-	hint := draw.DiffHint(dv)
-	hw := draw.DiffHintWidth(hint)
-	title := a.core.BuildDiffPanes(a.core.CurText(), dv, a.dvGeom(a.layout()), core.PaneOpts{IndentGuides: false})[1].Title
+	hw := ansi.StringWidth(i18n.T("gd.splittoggle")) + 1
 	for _, icons := range []bool{true, false} {
-		for w := hw; w < hw+draw.TitleCopyMin+ansi.StringWidth(i18n.T("title.copied")); w++ {
-			if got := ansi.StringWidth(draw.DiffHeader(title, hint, w, false, icons)); got != w {
+		a.core.Cfg.Editor.FileIcons = icons
+		head := a.titleBar(a.core.CurText())
+		for w := hw; w < hw+draw.ButtonRoom+ansi.StringWidth(i18n.T("title.copied")); w++ {
+			if got := ansi.StringWidth(draw.Bar(head, w)); got != w {
 				t.Fatalf("icons=%v w=%d: header is %d wide", icons, w, got)
 			}
 		}
 	}
+}
+
+// iconWidth is how many cells of bar, drawn w cells wide, copy the path.
+func iconWidth(bar core.Bar, w int) int {
+	n := 0
+	for x := range w {
+		if draw.BarAction(bar, w, x) == core.PressCopyPath {
+			n++
+		}
+	}
+	return n
 }
 
 // The diff view has no title row above its header, so the header marks an
@@ -205,7 +215,7 @@ func TestDiffHeaderMarksUnsaved(t *testing.T) {
 	if head := ansi.Strip(diffHeader(a, l)); !strings.Contains(head, "a.txt ●") {
 		t.Fatalf("unsaved file not marked: %q", head)
 	}
-	if rows := a.renderPane(a.core.CurText(), l, true, true); len(rows) != l.editH+1 {
+	if rows := a.renderPane(a.core.CurText(), l, true); len(rows) != l.editH+1 {
 		t.Fatalf("pane has %d rows, want %d", len(rows), l.editH+1)
 	}
 }

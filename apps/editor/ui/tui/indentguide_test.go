@@ -17,20 +17,16 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/theme"
 )
 
-func guideRows(src string, on bool) []string {
+func guideRows(t *testing.T, src string, on bool) []string {
 	b := core.NewBuffer()
 	b.Lines = nil
 	for l := range strings.SplitSeq(src, "\n") {
 		b.Lines = append(b.Lines, []rune(l))
 	}
-	rows := draw.RenderEditor(core.NewTab(b), 40, len(b.Lines), core.EditorOpts{
-		IndentGuides: on,
-		Focused:      false,
-		Query:        "",
-		CursorColor:  "",
-		Relative:     false,
-		GutterMark:   nil,
-	})
+	tb := core.NewTab(b)
+	a := appWithTabs(t, nil, tb)
+	a.core.Cfg.Editor.IndentGuides = on
+	rows := a.drawLines(tb, 40, len(b.Lines))
 	gw := core.GutterWidth(b)
 	out := make([]string, len(rows))
 	for i, r := range rows {
@@ -41,7 +37,7 @@ func guideRows(src string, on bool) []string {
 
 func TestIndentGuides(t *testing.T) {
 	src := "func x() {\n    if ok {\n\n        f()\n    }\n}"
-	got := guideRows(src, true)
+	got := guideRows(t, src, true)
 	want := []string{
 		"func x() {",
 		"│   if ok {",
@@ -59,11 +55,11 @@ func TestIndentGuides(t *testing.T) {
 
 func TestIndentGuidesTabsAndOff(t *testing.T) {
 	src := "a {\n\tb {\n\t\tc\n\t}\n}"
-	got := guideRows(src, true)
+	got := guideRows(t, src, true)
 	if got[2] != "│   │   c" {
 		t.Errorf("tab row = %q", got[2])
 	}
-	if off := guideRows(src, false); strings.Contains(strings.Join(off, ""), "│") {
+	if off := guideRows(t, src, false); strings.Contains(strings.Join(off, ""), "│") {
 		t.Errorf("guides drawn while disabled: %q", off)
 	}
 }
@@ -164,7 +160,7 @@ func TestIndentGuideColorOnColoredLines(t *testing.T) {
 	if len(added.Guides) == 0 {
 		t.Fatalf("added line has no guides: %+v", added)
 	}
-	line := draw.NewLineDrawer(p, 60, o).Draw(added)
+	line := draw.Text(textOf(4, core.SideNew, added), 60, 1, nil)[0]
 	rgb := theme.HexRGB(theme.GuideColor(theme.CAddBg))
 	if fg := fmt.Sprintf("38;2;%d;%d;%d;", rgb[0], rgb[1], rgb[2]); !strings.Contains(line, fg+"48;2;") || !strings.Contains(ansi.Strip(line), "│") {
 		t.Errorf("added line does not draw its guide in %s: %q", theme.GuideColor(theme.CAddBg), line)
@@ -182,9 +178,8 @@ func TestBlockGuideColor(t *testing.T) {
 	tb := core.NewTab(b)
 	b.Cur.Row, b.Cur.Col = 1, 6 // on the inner {
 	a := appWithTabs(t, nil, tb)
-	o := a.core.EditorOpts(tb, false)
-	o.IndentGuides = true
-	rows := draw.RenderEditor(tb, 40, len(b.Lines), o)
+	a.core.Cfg.Editor.IndentGuides = true
+	rows := a.drawLines(tb, 40, len(b.Lines))
 	fg := func(hex string) string {
 		c := theme.HexRGB(hex)
 		return fmt.Sprintf("38;2;%d;%d;%d;", c[0], c[1], c[2])

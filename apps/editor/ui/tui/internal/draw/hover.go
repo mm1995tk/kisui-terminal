@@ -52,7 +52,7 @@ func renderCells(cs []core.HoverCell, bg string, w, s0, s1 int) string {
 // shows a copy, so the heading does not move.
 func HoverIconWidth(icons bool) int {
 	if icons {
-		return ansi.StringWidth(GlyphTitleCopy)
+		return ansi.StringWidth(core.GlyphCopy)
 	}
 	return max(ansi.StringWidth(strings.TrimSpace(i18n.Text(core.MsgT("title.copy")))), ansi.StringWidth(strings.TrimSpace(i18n.Text(core.MsgT("title.copied")))))
 }
@@ -60,9 +60,9 @@ func HoverIconWidth(icons bool) int {
 func hoverIcon(copied, icons bool) string {
 	switch {
 	case icons && copied:
-		return GlyphTitleCopied
+		return core.GlyphCopied
 	case icons:
-		return GlyphTitleCopy
+		return core.GlyphCopy
 	case copied:
 		return strings.TrimSpace(i18n.Text(core.MsgT("title.copied")))
 	}

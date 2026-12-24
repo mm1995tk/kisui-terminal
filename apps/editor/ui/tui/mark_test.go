@@ -96,81 +96,28 @@ func TestPointBubbleUnderTheNoteRow(t *testing.T) {
 // The ● of a thread of a pull request comes before the ◆ of a mark in the
 // cell left of the line number: clicking that cell opens the thread.
 func TestThreadMarkBeforeTheDiamond(t *testing.T) {
-	p := core.Pane{
-		Kind: core.KindText,
-		Viewport: core.Viewport{
-			Total: 10,
-			Top:   0,
-			Rows:  0,
-			Cols:  0,
-			Left:  0,
-		},
-		CurLine: -1,
-		ID:      "",
-		Title: core.Title{
-			Text:     "",
-			Dirty:    false,
-			ReadOnly: false,
-			Peer:     "",
-			Copy:     false,
-			Copied:   false,
-			Added:    0,
-			Deleted:  0,
-			Note:     core.Msg{Key: "", Args: nil},
-			NoteWarn: false,
-		},
-		Lines:      nil,
-		Cursors:    nil,
-		Selections: nil,
-		Image:      nil,
-		Caption:    core.Msg{Key: "", Args: nil},
-		Diff:       nil,
-		Preview:    nil,
-		Dim:        false,
+	line := func(marks ...core.Mark) string {
+		l := core.PaneLine{
+			No:     2,
+			Spans:  textRow("x").Spans,
+			Marks:  marks,
+			Diag:   nil,
+			Guides: nil,
+			Bright: nil,
+			Blank:  false,
+			Words:  nil,
+			Indent: 0,
+			Dim:    false,
+			Point:  false,
+			Note:   "",
+		}
+		return ansi.Strip(draw.Text(textOf(10, core.SideNone, l), 20, 1, nil)[0])
 	}
-	ln := core.PaneLine{
-		No: 2,
-		Spans: []core.Span{{
-			Text:      "x",
-			Style:     "",
-			Bg:        "",
-			Bold:      false,
-			Italic:    false,
-			Underline: false,
-			Strike:    false,
-			Link:      "",
-		}},
-		Marks:  []core.Mark{{Kind: core.MarkNote, Style: core.StyleMark}},
-		Diag:   nil,
-		Guides: nil,
-		Bright: nil,
-		Blank:  false,
-		Words:  nil,
-		Indent: 0,
-		Dim:    false,
-		Point:  false,
-		Note:   "",
-	}
-	o := core.EditorOpts{
-		IndentGuides: false,
-		Focused:      false,
-		Query:        "",
-		CursorColor:  "",
-		Relative:     false,
-		GutterMark:   nil,
-	}
-	if s := ansi.Strip(draw.NewLineDrawer(p, 20, o).Draw(ln)); !strings.HasPrefix(s, "◆") {
+	note, thread := core.Mark{Kind: core.MarkNote, Style: core.StyleMark}, core.Mark{Kind: core.MarkThread, Style: core.StyleGitRenamed}
+	if s := line(note); !strings.HasPrefix(s, "◆") {
 		t.Errorf("without a thread: %q", s)
 	}
-	o = core.EditorOpts{
-		IndentGuides: false,
-		Focused:      false,
-		Query:        "",
-		CursorColor:  "",
-		Relative:     false,
-		GutterMark:   func(int) string { return "#ff0000" },
-	}
-	if s := ansi.Strip(draw.NewLineDrawer(p, 20, o).Draw(ln)); !strings.HasPrefix(s, "●") {
+	if s := line(note, thread); !strings.HasPrefix(s, "●") {
 		t.Errorf("with a thread: %q", s)
 	}
 }

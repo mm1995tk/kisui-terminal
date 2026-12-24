@@ -9,7 +9,6 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/draw"
 )
 
 // A control character in a file's text or in a file name is drawn as a visible
@@ -30,7 +29,7 @@ func TestControlCharsAreDrawnVisibly(t *testing.T) {
 		t.Fatal(err)
 	}
 	e := core.NewExplorer(dir)
-	lines := renderExplorer(e, 60, 4, false, "")
+	lines := renderExplorer(t, e, 60, 4)
 	if got := strings.Join(lines, "\n"); strings.Contains(got, "\x1b[8mhidden") || !strings.Contains(got, "␛[8mhidden") {
 		t.Fatalf("explorer = %q", got)
 	}
@@ -93,18 +92,8 @@ func TestControlCharsInChangesAreDrawnVisibly(t *testing.T) {
 	if strings.Contains(list, "\x1b[8mhidden") || !strings.Contains(list, "␛[8mhidden") {
 		t.Errorf("CHANGES = %q", list)
 	}
-	header := draw.DiffHeader(core.Title{
-		Text:     name,
-		Dirty:    false,
-		ReadOnly: false,
-		Peer:     "",
-		Copy:     false,
-		Copied:   false,
-		Added:    0,
-		Deleted:  0,
-		Note:     core.Msg{Key: "", Args: nil},
-		NoteWarn: false,
-	}, "", 60, false, true)
+	a.core.CurText().Buf.Path = filepath.Join(a.core.Root, name)
+	header := diffHeader(a, a.layout())
 	if strings.Contains(header, "\x1b[8mhidden") || !strings.Contains(header, "␛[8mhidden") {
 		t.Errorf("diff header = %q", header)
 	}

@@ -15,9 +15,9 @@ import (
 )
 
 // render fits the tree to h rows and draws it, the way View does.
-func renderExplorer(e *core.Explorer, w, h int, focused bool, activePath string) []string {
+func renderExplorer(t *testing.T, e *core.Explorer, w, h int) []string {
 	e.EnsureVisible(h - 1)
-	return draw.Explorer(e, activePath, w, h, focused)
+	return draw.Tree(filesTree(t, e, h), w, h, false)
 }
 
 func TestExplorerRenderIndentGuides(t *testing.T) {
@@ -30,7 +30,7 @@ func TestExplorerRenderIndentGuides(t *testing.T) {
 	}
 	e := core.NewExplorer(dir)
 	e.Reveal(filepath.Join(dir, "a", "b", "f.txt"))
-	lines := renderExplorer(e, 40, 4, false, "")
+	lines := renderExplorer(t, e, 40, 4)
 	want := []string{" ▾ a", " │ ▾ b", " │ │   f.txt"}
 	for i, w := range want {
 		got := strings.TrimRight(ansi.Strip(lines[i+1]), " ")
@@ -51,7 +51,7 @@ func TestExplorerRenderChevronWithIcons(t *testing.T) {
 	e := core.NewExplorer(dir)
 	e.Icons = true
 	e.Toggle(e.Flat[0])
-	lines := renderExplorer(e, 40, 3, false, "")
+	lines := renderExplorer(t, e, 40, 3)
 	if got := ansi.Strip(lines[1]); !strings.HasPrefix(got, "  ") {
 		t.Fatalf("expanded dir: got %q", got)
 	}
@@ -109,7 +109,7 @@ func TestExplorerDimsIgnoredFiles(t *testing.T) {
 	}
 	seq := fmt.Sprintf("38;2;%d;%d;%d", r, g, b)
 	for i, n := range e.Flat {
-		line := renderExplorer(e, 40, len(e.Flat)+1, false, "")[i+1]
+		line := renderExplorer(t, e, 40, len(e.Flat)+1)[i+1]
 		plain := strings.TrimRight(ansi.Strip(line), " ")
 		if e.IsIgnored(n) {
 			if !strings.Contains(line, seq) {
@@ -137,11 +137,11 @@ func TestExplorerRowsInView(t *testing.T) {
 	e.Sel = 4
 	e.EnsureVisible(2) // a window of 2 rows
 	before := e.Scroll
-	rows := draw.ExplorerRows(e, 3, filepath.Join(dir, "a"))
+	rows := filesTree(t, e, 3).Nodes
 	if e.Scroll != before {
 		t.Fatalf("making the rows moved the scroll: %d -> %d", before, e.Scroll)
 	}
-	if len(rows) != 2 || !rows[1].Selected || rows[1].Name != "e" || rows[0].Selected {
+	if len(rows) != 2 || !rows[1].Selected || rows[1].Label.Text != "e" || rows[0].Selected {
 		t.Errorf("rows = %+v", rows)
 	}
 }

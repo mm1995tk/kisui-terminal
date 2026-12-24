@@ -76,10 +76,10 @@ func (a *Core) RowThreads(t *Tab, idx int, left bool) []*prdata.Thread {
 	return a.Review.MarkedAt(p, dv.RowLines(idx, left)...)
 }
 
-// CommentMark returns the color of the mark of the review threads for each
-// display row of the diff of t and pane of it (left is the pane of the
-// base), "" for a row without one. It is nil when no row has a mark.
-func (a *Core) CommentMark(t *Tab) func(idx int, left bool) string {
+// CommentMark says which display rows of the diff of t, in which pane of it
+// (left is the pane of the base), have the mark of a review thread. It is nil
+// when no row has one.
+func (a *Core) CommentMark(t *Tab) func(idx int, left bool) bool {
 	dv := a.DiffOf(t)
 	if dv == nil || !a.Gd.PrShown() || t.Buf.Path == "" {
 		return nil
@@ -92,13 +92,13 @@ func (a *Core) CommentMark(t *Tab) func(idx int, left bool) string {
 	if len(marked) == 0 {
 		return nil
 	}
-	return func(idx int, left bool) string {
+	return func(idx int, left bool) bool {
 		for _, l := range dv.RowLines(idx, left) {
 			if marked[l] {
-				return CurTheme().Renamed
+				return true
 			}
 		}
-		return ""
+		return false
 	}
 }
 

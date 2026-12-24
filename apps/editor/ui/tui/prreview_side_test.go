@@ -89,7 +89,7 @@ func TestCommentMarksPerSide(t *testing.T) {
 	tb := a.core.CurText()
 	l := a.layout()
 	g := a.dvGeom(l)
-	_, rows := a.renderDiffText(tb, a.core.DiffFor(tb), l, true)
+	rows := a.renderText(tb, l)
 	if got, want := markedLines(rows, 0, g.LeftW), []string{"8 lineh", "10 linej"}; !slices.Equal(got, want) {
 		t.Errorf("marks on the left side = %q, want %q", got, want)
 	}
@@ -102,7 +102,7 @@ func TestCommentMarksPerSide(t *testing.T) {
 	// 8, shown under its number in the file, 10)
 	a.core.Gd.Split = false
 	g = a.dvGeom(l)
-	_, rows = a.renderDiffText(tb, a.core.DiffFor(tb), l, true)
+	rows = a.renderText(tb, l)
 	if got, want := markedLines(rows, 0, g.RightW), []string{"9 lineg", "10 lineh", "10 linej"}; !slices.Equal(got, want) {
 		t.Errorf("marks of the unified diff = %q, want %q", got, want)
 	}
@@ -314,7 +314,7 @@ func TestCommentFromLeftSide(t *testing.T) {
 	}
 	l := a.layout()
 	g := a.dvGeom(l)
-	_, rows := a.renderDiffText(tb, a.core.DiffFor(tb), l, true)
+	rows := a.renderText(tb, l)
 	if got, want := markedLines(rows, 0, g.LeftW), []string{"10 linej"}; !slices.Equal(got, want) {
 		t.Errorf("marks on the left side = %q, want %q", got, want)
 	}

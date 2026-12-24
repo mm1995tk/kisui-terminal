@@ -1,6 +1,6 @@
 package gitdiff
 
-import "github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/style"
+import "github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/view"
 
 // DiffInfo は差分の Pane（core.Pane。Kind が KindDiff）の追加の項目。
 //
@@ -19,18 +19,13 @@ type DiffInfo struct {
 }
 
 // DiffSide は差分の Pane がどちら側か。
-type DiffSide string
+type DiffSide = view.Side
 
 const (
-	SideOld     DiffSide = "old"
-	SideNew     DiffSide = "new"
-	SideUnified DiffSide = "unified"
+	SideOld     = view.SideOld
+	SideNew     = view.SideNew
+	SideUnified = view.SideUnified
 )
 
-// Hunk は変更のある表示行の範囲 [Start, End)。Kind は MarkAdded（追加だけ）、MarkDeleted（削除だけ）、
-// MarkModified（両方）のどれか。
-type Hunk struct {
-	Start int
-	End   int
-	Kind  style.MarkKind
-}
+// Hunk は変更のある表示行の範囲 [Start, End)。
+type Hunk = view.Stripe

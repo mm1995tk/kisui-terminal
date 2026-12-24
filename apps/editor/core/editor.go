@@ -9,6 +9,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/lspdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/picture"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/style"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/syntax"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/theme"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/feature/markdown"
@@ -152,11 +153,10 @@ func GutterWidth(b *buffer.Buffer) int { return GutterWidthFor(len(b.Lines)) }
 // for BuildTextPane) and how it is drawn (the rest, for drawPane).
 type EditorOpts struct {
 	PaneOpts
-	Focused     bool
-	Query       string
-	CursorColor string
-	Relative    bool
-	GutterMark  func(row int) string // color of a ● before the line number (review comments), "" = none
+	Focused  bool
+	Query    string
+	Cursor   style.Style // the color of the cursors, which is the mode's
+	Relative bool
 }
 
 // DiagColor is the color of a diagnostic of severity sev.
@@ -196,12 +196,12 @@ func (a *Core) EditorOpts(t *Tab, focused bool) EditorOpts {
 	if a.Cmd.Open && (a.Cmd.kind == "/" || a.Cmd.kind == "?") {
 		query = a.Cmd.input.Value()
 	}
-	cursorColor := theme.Current().Cursor
+	cursor := style.StyleCursor
 	switch a.Helix.Mode {
 	case ModeInsert:
-		cursorColor = theme.Current().ModeInsert
+		cursor = style.StyleModeInsert
 	case ModeSelect:
-		cursorColor = theme.Current().ModeSelect
+		cursor = style.StyleModeSelect
 	case ModeNormal:
 		// the theme's cursor color
 	}
@@ -219,8 +219,8 @@ func (a *Core) EditorOpts(t *Tab, focused bool) EditorOpts {
 		extras = append(extras, extraCursor{cursor: c, sel: sel})
 	}
 	return EditorOpts{
-		Focused:     focused && !a.Find.Open && !a.Cmd.Open,
-		CursorColor: cursorColor,
+		Focused: focused && !a.Find.Open && !a.Cmd.Open,
+		Cursor:  cursor,
 		// Helix draws the cursor on the last selected character
 		cursorAt:     a.Helix.CursorCell(t.Buf, t.Buf.Anchor, t.Buf.Cur),
 		Relative:     a.relativeLineNumbers(),
@@ -232,7 +232,6 @@ func (a *Core) EditorOpts(t *Tab, focused bool) EditorOpts {
 		marks:        a.marksOn(t),
 		bubble:       a.bubbleRoom(t),
 		Query:        query,
-		GutterMark:   nil,
 	}
 }
 

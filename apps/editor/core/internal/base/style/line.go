@@ -33,7 +33,8 @@ const (
 	MarkModified MarkKind = "modified"
 	MarkDeleted  MarkKind = "deleted"
 	MarkDiag     MarkKind = "diag"
-	MarkNote     MarkKind = "note" // 後で見ての印（shj mark）。行番号の左に StyleMark の ◆ を出す
+	MarkThread   MarkKind = "thread" // レビューのコメントが付いている。行番号の左に ● を出す
+	MarkNote     MarkKind = "note"   // 後で見ての印（shj mark）。行番号の左に StyleMark の ◆ を出す
 )
 
 // Viewport は見えている範囲。

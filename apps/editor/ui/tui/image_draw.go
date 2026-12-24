@@ -26,19 +26,17 @@ func (a *App) sendMdImages(images []core.PreviewImage, w int) {
 }
 
 // sendImagePane sends the image of the image tab t, drawn in w x h cells
-// (imageLines), to the terminal.
+// (drawBody), to the terminal.
 func (a *App) sendImagePane(t *core.Tab, w, h int) {
 	if p := a.core.BuildImagePane(t, w, h); p.Image != nil {
 		sendImage(a.core.BlobImage(p.Image.Blob), w, h-1)
 	}
 }
 
-// imageLines draws the image tab t in an area w x h.
-func (a *App) imageLines(t *core.Tab, w, h int) []string {
-	p := a.core.BuildImagePane(t, w, h)
-	var iv *core.ImageView
-	if p.Image != nil {
-		iv = a.core.BlobImage(p.Image.Blob)
+// imageOf looks up the images on the text the pane of t shows.
+func (a *App) imageOf(t *core.Tab) draw.ImageOf {
+	if t.IsText() {
+		return a.core.Previews.Image
 	}
-	return draw.ImagePane(p, iv, w, h)
+	return a.core.BlobImage
 }

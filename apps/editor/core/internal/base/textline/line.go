@@ -88,6 +88,25 @@ func Blank() Line {
 	}
 }
 
+// Plain is row no of a text that is only read (a preview): its spans
+// and nothing beside them.
+func Plain(no int, spans []style.Span) Line {
+	return Line{
+		No:     no,
+		Spans:  spans,
+		Marks:  nil,
+		Diag:   nil,
+		Guides: nil,
+		Bright: nil,
+		Blank:  false,
+		Words:  nil,
+		Indent: 0,
+		Dim:    false,
+		Point:  false,
+		Note:   "",
+	}
+}
+
 // Source is line row of the n lines that line gives, colored by lc (the
 // per-rune colors of syntax.Colors, may be nil), with indent guides unit
 // columns apart (0 for none). Every line of source in an editor pane is made by

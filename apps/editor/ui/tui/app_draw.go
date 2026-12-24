@@ -13,18 +13,8 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/theme"
 )
 
-// renderTitle is the line above the editor: the path of the file being
-// edited (● when it is unsaved). Open files are listed with "Space b b".
-func (a *App) renderTitle(t *core.Tab, w int, focused bool) string {
-	return draw.Title(a.core.TitleOf(t), w, focused, a.core.Cfg.Editor.FileIcons)
-}
-
 func (a *App) renderFind(w int) string {
 	return draw.Find(*a.core.Find.State(), draw.ViewField(&a.core.Find.Input, draw.InputStyleOn(theme.CPaletteBg)), w)
-}
-
-func (a *App) renderStatus() string {
-	return draw.Status(a.core.StatusOf(), a.core.ConfirmOverlay(), a.w)
 }
 
 // editW is the width of the text of the editor: the editor area without the
@@ -76,28 +66,104 @@ func (a *App) previewW(t *core.Tab, l layout) int {
 	return max(0, a.previewAreaW(t, l)-1)
 }
 
-func (a *App) renderText(t *core.Tab, l layout, focused bool) []string {
-	if t.Md.Mode == core.PreviewFull {
-		return a.previewLines(t, a.previewAreaW(t, l), l.editH)
+// room is the room layout l has for the parts of the screen.
+func (a *App) room(l layout) core.Room {
+	other := core.PaneRoom{Cols: 0, Rows: 0, PreviewCols: 0, Diff: core.DiffGeom{Top: 0, H: 0, LeftW: 0, RightX: 0, RightW: 0, BarX: 0}}
+	if l.split {
+		other = a.paneRoom(a.core.OtherTab(), l.otherLayout())
 	}
-	ew := a.editW(t, l)
-	edit := draw.RenderEditor(t, ew, l.editH, a.core.EditorOpts(t, focused))
-	if ew < a.editAreaW(t, l) { // the scroll bar in the last column
-		total, top := a.core.TextBarRows(t) // with the note rows of the marks
-		bar := draw.ScrollBar(total, top, l.editH, nil)
-		for i := range edit {
-			edit[i] += bar[i]
+	return core.Room{Main: a.paneRoom(a.core.Cur(), l), Other: other, Split: l.split, SideRows: l.bodyH}
+}
+
+// paneRoom is the room layout l has for t in its focused pane.
+func (a *App) paneRoom(t *core.Tab, l layout) core.PaneRoom {
+	cols, preview := l.rightW, 0
+	if t.IsText() {
+		cols, preview = a.editW(t, l), a.previewW(t, l)
+	}
+	return core.PaneRoom{Cols: cols, Rows: l.editH, PreviewCols: preview, Diff: a.dvGeom(l)}
+}
+
+// drawPane draws v, what the pane of t shows, in the pane layout l gives the
+// focus to: the title row, the find bar when it is open (only the pane with
+// the focus, current, has it), and the body.
+func (a *App) drawPane(t *core.Tab, v core.View, l layout, current bool) []string {
+	rows := make([]string, 0, l.editH+2)
+	rows = append(rows, draw.Bar(headOf(v), l.rightW))
+	if a.core.Find.Open {
+		if current {
+			rows = append(rows, a.renderFind(l.rightW))
+		} else {
+			rows = append(rows, theme.StTabBar.Render(strings.Repeat(" ", l.rightW)))
 		}
 	}
-	if t.Md.Mode == core.PreviewOff {
-		return edit
+	return append(rows, a.drawBody(t, v, l, l.rightW)...)
+}
+
+// headOf is the bar above v.
+func headOf(v core.View) core.Bar {
+	switch v := v.(type) {
+	case core.Text:
+		return v.Head
+	case core.Tree:
+		return v.Head
+	case core.Split:
+		return v.Head
 	}
-	prev := a.previewLines(t, a.previewAreaW(t, l), l.editH)
-	sep := a.separator(l, core.ResizePreview)
-	for i := range edit {
-		edit[i] += sep + prev[i]
+	return core.NoBar()
+}
+
+// drawBody draws v, a part of what the pane of t shows, w cells wide and as
+// high as the text of a pane in layout l, without the bar above it.
+func (a *App) drawBody(t *core.Tab, v core.View, l layout, w int) []string {
+	switch v := v.(type) {
+	case core.Split:
+		firstW, sep := 0, ""
+		switch v.Border {
+		case core.BorderPreview:
+			firstW, sep = a.editAreaW(t, l), a.separator(l, core.ResizePreview)
+		case core.BorderDiff:
+			firstW, sep = a.dvGeom(l).LeftW, a.separator(l, core.ResizeDiff)
+		case core.BorderSide, core.BorderTree, core.BorderPanes:
+			// not in a pane
+		}
+		out, end := a.drawBody(t, v.First, l, firstW), l.editH
+		if diff, ok := v.First.(core.Text); ok && v.Border == core.BorderDiff {
+			end = len(diff.Lines) // there is nothing to tell apart below the diff
+		}
+		for i, r := range a.drawBody(t, v.Second, l, w-firstW-1) {
+			if i >= end {
+				sep = theme.StEmpty.Render(" ")
+			}
+			out[i] += sep + r
+		}
+		return out
+	case core.Tree:
+		return draw.Tree(v, w, l.editH, false)
+	case core.Text:
+		rows := draw.Text(v, w, l.editH, a.imageOf(t))
+		if v.Edit == nil && t.IsText() {
+			a.markPreview(t, v, rows, w)
+		}
+		return rows
 	}
-	return edit
+	return nil
+}
+
+// drawSide draws v, the side bar, in layout l.
+func (a *App) drawSide(v core.View, l layout) []string {
+	h, below := a.core.ExplorerH(), l.bodyH-a.core.ExplorerH()
+	switch v := v.(type) {
+	case core.Tree: // the file tree, or the list of changes in its place
+		return draw.Tree(v, l.sideW, max(h, below), h == 0 && a.borderLit(l, core.ResizeExplorer))
+	case core.Split:
+		files, _ := v.First.(core.Tree)
+		changes, _ := v.Second.(core.Tree)
+		return append(draw.Tree(files, l.sideW, h, false), draw.Tree(changes, l.sideW, below, a.borderLit(l, core.ResizeExplorer))...)
+	case core.Text:
+		// the side bar has trees only
+	}
+	return nil
 }
 
 // renderFrame draws the frame and returns, with it, where the terminal cursor
@@ -112,20 +178,19 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 	}
 	l := a.layout()
 
+	screen := a.core.Screen(a.room(l))
+
 	right := make([]string, 0, l.bodyH)
-	editorFocused := a.core.FocusIn(core.FocusEditor)
-	mine := a.renderPane(a.core.Cur(), l, true, editorFocused)
-	if l.split {
-		theirs := a.renderPane(a.core.OtherTab(), l.otherLayout(), false, false)
-		if a.core.Tabs.Side() == 0 {
-			right = append(right, draw.JoinPanes(mine, theirs, l.rightW, l.otherW)...)
-		} else {
-			right = append(right, draw.JoinPanes(theirs, mine, l.otherW, l.rightW)...)
+	if v, ok := screen.Main.(core.Split); ok && v.Border == core.BorderPanes {
+		l1, l2, t1, t2 := l, l.otherLayout(), a.core.Cur(), a.core.OtherTab()
+		if v.Active == 1 {
+			l1, l2, t1, t2 = l2, l1, t2, t1
 		}
+		first, second := a.drawPane(t1, v.First, l1, v.Active == 0), a.drawPane(t2, v.Second, l2, v.Active == 1)
+		right = append(right, draw.JoinPanes(first, second, l1.rightW, l2.rightW)...)
 	} else {
-		right = append(right, mine...)
+		right = append(right, a.drawPane(a.core.Cur(), screen.Main, l, true)...)
 	}
-	t := a.core.Cur()
 	if a.areas.showTerm {
 		panel := a.term.Render(l.fullW, l.panelH, a.core.FocusIn(core.FocusTerminal))
 		if len(panel) > 0 && a.borderLit(l, core.ResizeTerm) {
@@ -135,23 +200,11 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 	}
 
 	rows := make([]string, l.bodyH)
-	var side []string
-	activePath := ""
-	if t != nil {
-		activePath = t.Path()
-	}
-	if a.core.SideVisible() {
-		if !a.core.GUI.TreeHidden() {
-			side = draw.Explorer(a.core.Explorer, activePath, l.sideW, a.core.ExplorerH(), a.core.FocusIn(core.FocusExplorer))
-		}
-		if a.core.ChangesListShown() {
-			side = append(side, draw.Changes(a.core.ChangesOf(l.bodyH-a.core.ExplorerH()), l.sideW, l.bodyH-a.core.ExplorerH(), a.core.FocusIn(core.FocusChanges), a.borderLit(l, core.ResizeExplorer))...)
-		}
-	}
+	side := a.drawSide(screen.Side, l)
 	sideSep := a.separator(l, core.ResizeSide)
 	for i := range rows {
 		var sb strings.Builder
-		if a.core.SideVisible() {
+		if screen.Side != nil {
 			sb.WriteString(side[i])
 			sb.WriteString(sideSep)
 		}
@@ -160,13 +213,14 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 		}
 		rows[i] = sb.String()
 	}
-	if a.core.Gd.On {
-		branch, pr, right := a.core.CompareBase()
-		if _, _, note := a.core.Gd.DriftSides(); !note.IsZero() {
-			rows = append([]string{draw.DriftBand(core.VisibleText(tr(note)), a.w)}, rows...)
-		}
-		rows = append([]string{draw.CompareBar(branch, pr, right, a.w)}, rows...)
-		rows = append(rows, draw.DiffHelp(tr(a.core.DiffHelp()), a.w))
+	head := make([]string, 0, len(screen.Head)+len(rows)+len(screen.Foot))
+	for _, b := range screen.Head {
+		head = append(head, draw.Bar(b, a.w))
+	}
+	rows = append(head, rows...)
+	status := screen.Foot[len(screen.Foot)-1] // under the popups
+	for _, b := range screen.Foot[:len(screen.Foot)-1] {
+		rows = append(rows, draw.Bar(b, a.w))
 	}
 
 	// the bubble of an agent's pointing, under the lines it points at
@@ -242,8 +296,9 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 	if a.core.Cmd.Open {
 		rows = append(rows, draw.Cmdline(*a.core.Cmd.State(), draw.ViewField(a.core.Cmd.Field(), draw.InputStyleOn(theme.CEditorBg)), a.core.ScreenW()))
 	} else {
-		rows = append(rows, a.renderStatus())
+		rows = append(rows, draw.Bar(status, a.w))
 	}
+
 	return strings.Join(rows, "\n"), a.caretCursor(l)
 }
 
@@ -431,36 +486,4 @@ func (a *App) fitPaneImages(l layout) {
 // triggered, the cursor otherwise.
 func (a *App) popupAnchor(t *core.Tab, l layout) (x, y int) {
 	return a.posScreen(t, l, a.core.LspUI.Anchor(t.Buf))
-}
-
-// renderPane draws one pane: title row, the find bar row when open (only the
-// focused pane has the bar), and the body.
-func (a *App) renderPane(t *core.Tab, l layout, current, focused bool) []string {
-	rows := make([]string, 0, l.editH+2)
-	var body []string
-	if dv := a.core.DiffOf(t); dv != nil { // the header of the diff takes the place of the title row
-		var header string
-		header, body = a.renderDiffText(t, dv, l, focused)
-		rows = append(rows, header)
-	} else {
-		rows = append(rows, a.renderTitle(t, l.rightW, current))
-	}
-	if a.core.Find.Open {
-		if current {
-			rows = append(rows, a.renderFind(l.rightW))
-		} else {
-			rows = append(rows, theme.StTabBar.Render(strings.Repeat(" ", l.rightW)))
-		}
-	}
-	switch {
-	case body != nil:
-		rows = append(rows, body...)
-	case t == nil:
-		rows = append(rows, draw.RenderWelcome(l.rightW, l.editH)...)
-	case t.Kind() == core.TabImage:
-		rows = append(rows, a.imageLines(t, l.rightW, l.editH)...)
-	default:
-		rows = append(rows, a.renderText(t, l, focused)...)
-	}
-	return rows
 }

@@ -461,19 +461,12 @@ func (a *App) searchMouse(msg mouse.Event) []core.Effect {
 // copyButtonHit reports whether msg is a press on the copy icon at the start
 // of the title row of the current pane, or of the header of a diff.
 func (a *App) copyButtonHit(l layout, msg mouse.Event) bool {
-	t := a.core.Cur()
-	if t == nil {
-		return false
-	}
 	if msg.Row != 0 {
 		return false
 	}
-	w := l.rightW
-	if a.diffHeaderShown() { // the header of a diff: the hint takes its width first
-		w -= draw.DiffHintWidth(draw.DiffHint(a.core.DiffFor(t)))
-	}
-	bw := draw.TitleCopyWidth(a.core.TitleOf(t), w, a.core.Cfg.Editor.FileIcons) // the same width as draw.DiffHeader
-	return bw > 0 && msg.Col >= 0 && msg.Col < bw
+	t := a.core.Cur()
+	head := headOf(a.core.PaneView(t, a.paneRoom(t, l), true))
+	return draw.BarAction(head, l.rightW, msg.Col) == core.PressCopyPath
 }
 
 // diffHeaderShown reports whether the current pane shows the header of a diff

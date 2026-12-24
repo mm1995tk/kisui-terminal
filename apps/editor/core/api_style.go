@@ -16,22 +16,19 @@ type (
 
 // The names of colors the UIs look at. The color of any name is StyleColor.
 const (
-	StyleLineNo      = style.StyleLineNo
-	StyleBorder      = style.StyleBorder
-	StyleDirty       = style.StyleDirty
-	StyleDim         = style.StyleDim
-	StylePaletteHi   = style.StylePaletteHi
-	StyleModeInsert  = style.StyleModeInsert
-	StyleModeSelect  = style.StyleModeSelect
-	StyleGitRenamed  = style.StyleGitRenamed
-	StyleHoverHead   = style.StyleHoverHead
-	StyleMdH1        = style.StyleMdH1
-	StyleMdCode      = style.StyleMdCode
-	StyleMdCodeBg    = style.StyleMdCodeBg
-	StyleMdQuote     = style.StyleMdQuote
-	StyleDiffAddSign = style.StyleDiffAddSign
-	StyleDiffDelSign = style.StyleDiffDelSign
-	StyleMark        = style.StyleMark
+	StyleLineNo     = style.StyleLineNo
+	StyleBorder     = style.StyleBorder
+	StyleDim        = style.StyleDim
+	StylePaletteHi  = style.StylePaletteHi
+	StyleGitRenamed = style.StyleGitRenamed
+	StyleHoverHead  = style.StyleHoverHead
+	StyleMdH1       = style.StyleMdH1
+	StyleMdCode     = style.StyleMdCode
+	StyleMdCodeBg   = style.StyleMdCodeBg
+	StyleMdQuote    = style.StyleMdQuote
+	StyleMark       = style.StyleMark
+	StyleAccent     = style.StyleAccent
+	StyleStatusFg   = style.StyleStatusFg
 )
 
 // The marks beside the line numbers.
@@ -41,5 +38,6 @@ const (
 	MarkModified = style.MarkModified
 	MarkDeleted  = style.MarkDeleted
 	MarkDiag     = style.MarkDiag
+	MarkThread   = style.MarkThread
 	MarkNote     = style.MarkNote
 )

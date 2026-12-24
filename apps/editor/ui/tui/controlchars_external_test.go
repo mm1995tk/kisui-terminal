@@ -145,84 +145,37 @@ func TestControlCharsFromOtherProgramsAreDrawnVisibly(t *testing.T) {
 			Images:  nil,
 			Compose: compose,
 		}, nil, a.core.Previews.Image),
-		"compare bar": {draw.CompareBar(bad, pr, core.RightWork, 300)},
-		"changes error": draw.Changes(core.ChangesList{
-			Err:     core.MsgS(bad),
-			Files:   0,
-			PR:      false,
-			Viewed:  0,
-			Base:    "",
-			Top:     0,
-			Total:   0,
-			Loading: false,
-			Rows:    nil,
-		}, 60, 2, false, false),
-		"diagnostic": draw.TextPane(core.Pane{Kind: core.KindText, Viewport: core.Viewport{
-			Rows:  1,
-			Cols:  60,
-			Top:   0,
-			Left:  0,
-			Total: 0,
-		},
-			Lines: []core.PaneLine{{
-				Spans: []core.Span{{
-					Text:      "code",
-					Style:     "",
-					Bg:        "",
-					Bold:      false,
-					Italic:    false,
-					Underline: false,
-					Strike:    false,
-					Link:      "",
-				}},
-				Diag: []core.LineDiagnostic{{
-					Severity: core.SeverityError,
-					Message:  bad,
-					Start:    0,
-					End:      0,
-					Cont:     false,
-				}},
-				No:     0,
-				Marks:  nil,
-				Guides: nil,
-				Bright: nil,
-				Blank:  false,
-				Words:  nil,
-				Indent: 0,
-				Dim:    false,
-				Point:  false,
-				Note:   "",
+		"compare bar":   {draw.Bar(prDiff(t, pr).Head[0], 300)},
+		"changes error": draw.Tree(prDiff(t, pr).Side.(core.Split).Second.(core.Tree), 60, 2, false),
+		"diagnostic": draw.Text(textOf(1, core.SideNone, core.PaneLine{
+			Spans: []core.Span{{
+				Text:      "code",
+				Style:     "",
+				Bg:        "",
+				Bold:      false,
+				Italic:    false,
+				Underline: false,
+				Strike:    false,
+				Link:      "",
 			}},
-			ID: "",
-			Title: core.Title{
-				Text:     "",
-				Dirty:    false,
-				ReadOnly: false,
-				Peer:     "",
-				Copy:     false,
-				Copied:   false,
-				Added:    0,
-				Deleted:  0,
-				Note:     core.Msg{Key: "", Args: nil},
-				NoteWarn: false,
-			},
-			CurLine:    0,
-			Cursors:    nil,
-			Selections: nil,
-			Image:      nil,
-			Caption:    core.Msg{Key: "", Args: nil},
-			Diff:       nil,
-			Preview:    nil,
-			Dim:        false,
-		},
-			80, 1, core.EditorOpts{
-				IndentGuides: false,
-				Focused:      false,
-				Query:        "",
-				CursorColor:  "",
-				Relative:     false,
-				GutterMark:   nil,
-			}),
+			Diag: []core.LineDiagnostic{{
+				Severity: core.SeverityError,
+				Message:  bad,
+				Start:    0,
+				End:      0,
+				Cont:     false,
+			}},
+			No:     0,
+			Marks:  nil,
+			Guides: nil,
+			Bright: nil,
+			Blank:  false,
+			Words:  nil,
+			Indent: 0,
+			Dim:    false,
+			Point:  false,
+			Note:   "",
+		}), 80, 1, nil),
 	}
 	for name, rows := range cases {
 		got := strings.Join(rows, "\n")
@@ -238,4 +191,14 @@ func TestControlCharsFromOtherProgramsAreDrawnVisibly(t *testing.T) {
 func withHint(ov core.HoverOverlay, hint string) core.HoverOverlay {
 	ov.Hint = core.MsgS(hint)
 	return ov
+}
+
+// prDiff is the screen in diff mode against pr, whose changes could not be
+// read.
+func prDiff(t *testing.T, pr *core.PrInfo) core.Screen {
+	t.Helper()
+	a := mustNew(t.TempDir(), "")
+	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+	a.core.Gd.On, a.core.Gd.Base, a.core.Gd.Pr, a.core.Gd.Err = true, core.BasePR, pr, core.MsgS(bad)
+	return a.core.Screen(a.room(a.layout()))
 }
