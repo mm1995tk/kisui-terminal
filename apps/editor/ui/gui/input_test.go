@@ -224,6 +224,27 @@ func TestDragInThePreview(t *testing.T) {
 	}
 }
 
+// A press on the space around the text of the hover popup selects from its edge.
+func TestPressAroundTheHoverText(t *testing.T) {
+	s, w := open(t, map[string]string{"a.txt": "x\n"})
+	s.update(core.HoverMsg{Text: "first words\n\nsecond", Mouse: nil})
+	w.take(t, s.frame())
+	for _, c := range []struct { // row 0 is the heading
+		from, to string
+		want     string
+	}{
+		{from: `"row":-1,"col":-3`, to: `"row":1,"col":4`, want: "first"},
+		{from: `"row":1,"col":6`, to: `"row":-5,"col":-5`, want: "first w"},
+		{from: `"row":3,"col":0`, to: `"row":900,"col":900`, want: "second"},
+	} {
+		send(s, `{"t":"press","name":"hover",`+c.from+`,"clicks":1}`, `{"t":"drag","name":"hover",`+c.to+`}`, `{"t":"release","name":"hover",`+c.to+`}`)
+		var m textMsg
+		if err := json.Unmarshal([]byte(next(t, s, w, "copy")), &m); err != nil || m.Text != c.want {
+			t.Errorf("from %s to %s copies %q, want %q (%v)", c.from, c.to, m.Text, c.want, err)
+		}
+	}
+}
+
 func TestTerminal(t *testing.T) {
 	s, w := open(t, map[string]string{"a.txt": "x\n"})
 	for _, c := range []struct {

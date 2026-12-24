@@ -221,13 +221,17 @@ func noHoverSel() hoverSel {
 	return hoverSel{text: "", on: false, a: core.HoverPt{Row: 0, Col: 0}, b: core.HoverPt{Row: 0, Col: 0}}
 }
 
+// hoverPt is where the pointer is in the text of the hover popup: over the space
+// above or left of the text, at its edge.
+func hoverPt(m request) core.HoverPt { return core.HoverPt{Row: max(0, m.Row), Col: max(0, m.Col)} }
+
 // pressPopup is a press on the text of a popup.
 func (s *Session) pressPopup(m request) {
 	h := &s.core.LspUI.Hover
 	if m.Name != core.PopupHover || !h.Open() {
 		return
 	}
-	at := core.HoverPt{Row: m.Row, Col: m.Col}
+	at := hoverPt(m)
 	s.hover = hoverSel{text: h.Text, on: false, a: at, b: at}
 	s.drag.name = m.Name
 }
@@ -239,7 +243,7 @@ func (s *Session) dragPopup(m request) {
 		s.hover = noHoverSel()
 		return
 	}
-	s.hover.b = core.HoverPt{Row: max(0, m.Row), Col: max(0, m.Col)}
+	s.hover.b = hoverPt(m)
 	s.hover.on = s.hover.a != s.hover.b
 	if m.T != "release" || !s.hover.on {
 		return
