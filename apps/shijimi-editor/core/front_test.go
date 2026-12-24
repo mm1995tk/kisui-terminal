@@ -1,13 +1,13 @@
 package core
 
 import (
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/config"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/theme"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/config"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/keys"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/theme"
 
 	"testing"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/msg"
 )
 
 // testFront is the front end a Core is tested with: a screen of a given size

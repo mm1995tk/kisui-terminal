@@ -4,10 +4,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/lspdata"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/popup"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/lspdata"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/popup"
 )
 
 // hoverDelay is how long the pointer must rest on a word before its hover shows.

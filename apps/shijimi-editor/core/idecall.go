@@ -12,11 +12,11 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/lspdata"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/regular"
-	"github.com/mm1995tk/shijimi-editor/core/internal/feature/proposal"
-	"github.com/mm1995tk/shijimi-editor/core/internal/port/ide"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/lspdata"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/regular"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/feature/proposal"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/port/ide"
 )
 
 // IDELink is the editor's side of the Claude Code IDE integration: the server

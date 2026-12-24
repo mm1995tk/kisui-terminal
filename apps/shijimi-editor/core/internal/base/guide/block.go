@@ -3,9 +3,9 @@ package guide
 import (
 	"math"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/theme"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/style"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/theme"
 )
 
 // Block is the block of the cursor: the lines between those of a pair of

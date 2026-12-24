@@ -4,7 +4,7 @@
 
 ターミナルで動く統合開発環境 (TUI) です。画面の作りは VS Code に合わせています。編集操作は Helix 風のモード編集です。コマンド名は `shj` です。
 
-ホームページ: <https://mm1995tk.github.io/shijimi-editor/ja/> / 説明書（英語と日本語）: <https://mm1995tk.github.io/shijimi-editor/manual/ja/>（ソースは [`website/home/`](website/home/) と [`website/manual/`](website/manual/)）
+ホームページ: <https://mm1995tk.github.io/apps/shijimi-editor/ja/> / 説明書（英語と日本語）: <https://mm1995tk.github.io/apps/shijimi-editor/manual/ja/>（ソースは [`website/home/`](website/home/) と [`website/manual/`](website/manual/)）
 
 ## 機能
 
@@ -55,11 +55,11 @@ Forgejo と Gitea のプルリクエストでは、[tea](https://gitea.com/gitea
 "code.example.com" = "forgejo"
 ```
 
-それ以外のホストは GitHub として扱います。GitLab と Forgejo での違いはマニュアルにあります（[GitLab](https://mm1995tk.github.io/shijimi-editor/manual/ja/review/#gitlab-のマージリクエスト)、[Forgejo と Gitea](https://mm1995tk.github.io/shijimi-editor/manual/ja/review/#forgejo-と-gitea-のプルリクエスト)）。
+それ以外のホストは GitHub として扱います。GitLab と Forgejo での違いはマニュアルにあります（[GitLab](https://mm1995tk.github.io/apps/shijimi-editor/manual/ja/review/#gitlab-のマージリクエスト)、[Forgejo と Gitea](https://mm1995tk.github.io/apps/shijimi-editor/manual/ja/review/#forgejo-と-gitea-のプルリクエスト)）。
 
 ### kisui-terminal
 
-[kisui-terminal](https://github.com/mm1995tk/kisui-terminal) は、shijimi-editor と強く連携する別のアプリです。窓を欄に分け、欄にターミナル（その中で `shj`）・動画・画像・PDF・ブラウザ・ファイルツリーを置きます。リポジトリも版もリリースも別で、組み合わせを確かめた版の `shj` を同梱しています（欄の中ではその `shj` が先に動きます。自分で入れた `shj` の版には左右されません）。入れ方は kisui-terminal の README に、kisui-terminal の中での `shj` の動きは[マニュアル](https://mm1995tk.github.io/shijimi-editor/manual/ja/terminal/)にあります。
+[kisui-terminal](https://github.com/mm1995tk/kisui-terminal) は、shijimi-editor と強く連携する別のアプリです。窓を欄に分け、欄にターミナル（その中で `shj`）・動画・画像・PDF・ブラウザ・ファイルツリーを置きます。リポジトリも版もリリースも別で、組み合わせを確かめた版の `shj` を同梱しています（欄の中ではその `shj` が先に動きます。自分で入れた `shj` の版には左右されません）。入れ方は kisui-terminal の README に、kisui-terminal の中での `shj` の動きは[マニュアル](https://mm1995tk.github.io/apps/shijimi-editor/manual/ja/terminal/)にあります。
 
 ## 使い方
 

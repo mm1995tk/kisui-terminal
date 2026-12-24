@@ -1,6 +1,6 @@
 package core
 
-import "github.com/mm1995tk/shijimi-editor/core/internal/feature/explorer"
+import "github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/feature/explorer"
 
 // The file tree.
 type (

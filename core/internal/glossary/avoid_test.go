@@ -136,6 +136,10 @@ func targets(t *testing.T, dir string) []string {
 	}
 	var out []string
 	for _, f := range files {
+		// apps/shijimi-editor/ は別のアプリ（shj）で、画面の呼び名も自分の文書に持つ。用語集は kisui-terminal の語だけ
+		if strings.HasPrefix(f, "apps/shijimi-editor/") {
+			continue
+		}
 		if targetExt.MatchString(f) && f != glossaryPath && f != selfPath {
 			out = append(out, f)
 		}

@@ -3,9 +3,9 @@ package core
 import (
 	"unicode/utf8"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
-	"github.com/mm1995tk/shijimi-editor/core/internal/feature/markdown"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/style"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/feature/markdown"
 )
 
 // The Markdown preview (core/internal/feature/markdown) in the editor: what it

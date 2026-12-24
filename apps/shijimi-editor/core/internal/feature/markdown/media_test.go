@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/msg"
 )
 
 // newState is what the previews of an editor just started share.

@@ -6,8 +6,8 @@ import (
 	"github.com/alecthomas/chroma/v2"
 	"github.com/alecthomas/chroma/v2/lexers"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/theme"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/theme"
 )
 
 // maxLines is how long a text may be to be colored.

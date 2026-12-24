@@ -4,7 +4,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/lspdata"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/lspdata"
 )
 
 // controlKeywords are the keywords VS Code colors as control flow (purple in

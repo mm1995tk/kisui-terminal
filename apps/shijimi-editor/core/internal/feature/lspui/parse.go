@@ -6,9 +6,9 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/cells"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/syntax"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/cells"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/style"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/syntax"
 )
 
 // HoverCell is one rune with the name of its color (a heading's is bold).

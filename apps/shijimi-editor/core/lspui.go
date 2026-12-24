@@ -8,13 +8,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/lspdata"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/regular"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/syntax"
-	"github.com/mm1995tk/shijimi-editor/core/internal/feature/lspui"
-	"github.com/mm1995tk/shijimi-editor/core/internal/port/lsp"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/lspdata"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/regular"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/syntax"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/feature/lspui"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/port/lsp"
 )
 
 const LspTimeout = 10 * time.Second

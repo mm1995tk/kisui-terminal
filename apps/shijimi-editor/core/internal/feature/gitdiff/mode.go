@@ -4,9 +4,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/diff"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/prdata"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/diff"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/prdata"
 )
 
 // The mode: opening it, the pair of sides it compares, and closing it.

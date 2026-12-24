@@ -10,9 +10,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/extcmd"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/prdata"
-	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost/glabfake"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/extcmd"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/prdata"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/port/prhost/glabfake"
 )
 
 // A command the table does not have does not run in a folder that is not

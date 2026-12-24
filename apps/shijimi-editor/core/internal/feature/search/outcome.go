@@ -3,8 +3,8 @@ package search
 import (
 	"time"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/msg"
 )
 
 // Outcome is something that happened in the search window and that the rest of

@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/mm1995tk/shijimi-editor/core"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core"
 )
 
 // runLater runs what the app queued (the result of Port.OpenURL) and feeds the

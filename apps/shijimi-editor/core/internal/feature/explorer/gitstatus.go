@@ -7,9 +7,9 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/ctl"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/extcmd"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/worktree"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/ctl"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/extcmd"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/worktree"
 )
 
 // LoadGitStatus records git status letters for files under the root,

@@ -11,8 +11,8 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/draw"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/ui/tui/internal/draw"
 )
 
 // The line number column is a mark cell, the number and one space: the digits

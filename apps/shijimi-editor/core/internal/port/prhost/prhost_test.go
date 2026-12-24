@@ -5,9 +5,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/prdata"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/prline"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/prdata"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/prline"
 )
 
 // ghRequests replaces gh for the test: it answers every request with answer

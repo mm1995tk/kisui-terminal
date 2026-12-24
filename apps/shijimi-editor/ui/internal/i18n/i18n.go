@@ -10,7 +10,7 @@ import (
 	"strings"
 	"sync/atomic"
 
-	"github.com/mm1995tk/shijimi-editor/core"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core"
 )
 
 // Supported language codes.

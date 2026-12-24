@@ -3,10 +3,10 @@ package core
 import (
 	"strings"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
-	"github.com/mm1995tk/shijimi-editor/core/internal/feature/helix"
-	"github.com/mm1995tk/shijimi-editor/core/internal/port/clipboard"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/keys"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/feature/helix"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/port/clipboard"
 )
 
 // HandlePaste sends a bracketed paste to whatever has the keyboard, the same

@@ -6,8 +6,8 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/mouse"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/ui/tui/internal/mouse"
 )
 
 // press, drag and release send a left-button event at a screen cell.

@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/extcmd"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/prdata"
-	"github.com/mm1995tk/shijimi-editor/core/internal/feature/trust"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/extcmd"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/prdata"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/feature/trust"
 )
 
 // settle carries out effs as the front end would: each Run is called and its

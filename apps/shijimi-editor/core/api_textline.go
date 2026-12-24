@@ -1,6 +1,6 @@
 package core
 
-import "github.com/mm1995tk/shijimi-editor/core/internal/base/textline"
+import "github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/textline"
 
 // The lines of text in a Pane.
 type (

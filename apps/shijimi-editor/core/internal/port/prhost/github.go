@@ -5,10 +5,10 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/extcmd"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/prdata"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/prline"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/extcmd"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/prdata"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/prline"
 )
 
 // External commands (git, gh), and GitHub as the host of pull requests.

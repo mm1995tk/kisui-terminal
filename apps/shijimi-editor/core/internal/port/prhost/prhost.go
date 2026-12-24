@@ -11,11 +11,11 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/config"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/extcmd"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/paths"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/prdata"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/config"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/extcmd"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/paths"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/prdata"
 )
 
 // The host is behind prHost, and the rest of the editor reaches it only

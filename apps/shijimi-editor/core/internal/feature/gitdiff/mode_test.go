@@ -4,9 +4,9 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/diff"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/prdata"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/diff"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/prdata"
 )
 
 func file(path, status string) *diff.File {

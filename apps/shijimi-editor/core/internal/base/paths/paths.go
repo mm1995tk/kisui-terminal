@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/config"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/config"
 )
 
 // SkipDirs are the directories that file walks (project search, the file

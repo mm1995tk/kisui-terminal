@@ -7,11 +7,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/prdata"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/prline"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/keys"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/prdata"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/prline"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/style"
 )
 
 // pull is pull request num on host ("" is GitHub).

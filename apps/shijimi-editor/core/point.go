@@ -5,12 +5,12 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/ctl"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/hang"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/picture"
-	"github.com/mm1995tk/shijimi-editor/core/internal/feature/agent"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/ctl"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/hang"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/picture"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/feature/agent"
 )
 
 // point.go is the pointing of an agent (shj point, #697): lines of a file lit

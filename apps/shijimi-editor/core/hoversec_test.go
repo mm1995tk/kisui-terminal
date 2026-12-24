@@ -3,7 +3,7 @@ package core
 import (
 	"testing"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/feature/lspui"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/feature/lspui"
 )
 
 func TestHoverDiagnosticsOnly(t *testing.T) {

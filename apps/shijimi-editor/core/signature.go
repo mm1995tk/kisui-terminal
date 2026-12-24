@@ -3,9 +3,9 @@ package core
 import (
 	"context"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/lspdata"
-	"github.com/mm1995tk/shijimi-editor/core/internal/feature/lspui"
-	"github.com/mm1995tk/shijimi-editor/core/internal/port/lsp"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/lspdata"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/feature/lspui"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/port/lsp"
 )
 
 // signatureMsg is the signature a language server answered with.

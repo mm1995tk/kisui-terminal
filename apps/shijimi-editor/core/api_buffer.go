@@ -1,6 +1,6 @@
 package core
 
-import "github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+import "github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/buffer"
 
 // Text buffer: positions and the cell arithmetic the UIs draw with.
 type (

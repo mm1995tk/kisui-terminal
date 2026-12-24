@@ -1,15 +1,15 @@
 package core
 
 import (
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/guide"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/hang"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/lspdata"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/textline"
-	"github.com/mm1995tk/shijimi-editor/core/internal/feature/gitdiff"
-	"github.com/mm1995tk/shijimi-editor/core/internal/feature/markdown"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/guide"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/hang"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/lspdata"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/style"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/textline"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/feature/gitdiff"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/feature/markdown"
 )
 
 // PaneKind は Pane の中身の種類。

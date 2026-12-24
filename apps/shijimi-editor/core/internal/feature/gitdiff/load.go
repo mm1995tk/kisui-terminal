@@ -7,12 +7,12 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/diff"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/extcmd"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/prdata"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/regular"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/worktree"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/diff"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/extcmd"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/prdata"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/regular"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/worktree"
 )
 
 // Loaded is the list of changed files Load found, for the diff mode of

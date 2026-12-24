@@ -3,7 +3,7 @@ package tui
 import (
 	"testing"
 
-	"github.com/mm1995tk/shijimi-editor/core"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core"
 )
 
 func TestCtrlSpaceInEditor(t *testing.T) {

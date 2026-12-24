@@ -1,8 +1,8 @@
 package tui
 
 import (
-	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/draw"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/ui/tui/internal/draw"
 )
 
 // sendImage sends v (nil: none) to the terminal at the size draw.ImageBody shows it

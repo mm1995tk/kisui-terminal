@@ -1,6 +1,6 @@
 package core
 
-import "github.com/mm1995tk/shijimi-editor/core/internal/base/cells"
+import "github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/cells"
 
 // Text in terminal cells: core and the UIs measure it with the same functions
 // (package cells).

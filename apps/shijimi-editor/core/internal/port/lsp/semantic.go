@@ -3,7 +3,7 @@ package lsp
 import (
 	"context"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/lspdata"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/lspdata"
 )
 
 // Standard token types and modifiers of the LSP specification. They are

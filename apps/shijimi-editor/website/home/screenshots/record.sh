@@ -13,7 +13,7 @@ trap 'rm -rf "$work"' EXIT
 
 out() { nix build --no-link --print-out-paths "$1" | grep -v -e '-man$' -e '-doc$' -e '-info$' -e '-dev$' | head -1; }
 
-shj=$(nix build --no-link --print-out-paths "$repo#default")
+shj=$(nix build --no-link --print-out-paths "$repo#shijimi-editor")
 bash_bin=$(out nixpkgs#bashInteractive)/bin/bash
 mesa=$(out nixpkgs#mesa)
 

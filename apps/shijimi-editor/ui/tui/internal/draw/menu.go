@@ -4,9 +4,9 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/x/ansi"
-	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
-	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/theme"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/ui/internal/i18n"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/ui/tui/internal/theme"
 )
 
 // Menu draws a menu Overlay as a box of cells no wider than maxW and,

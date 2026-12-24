@@ -6,14 +6,14 @@ import (
 	"slices"
 	"time"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/ctl"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/syntax"
-	"github.com/mm1995tk/shijimi-editor/core/internal/feature/gitdiff"
-	"github.com/mm1995tk/shijimi-editor/core/internal/feature/review"
-	"github.com/mm1995tk/shijimi-editor/core/internal/feature/search"
-	"github.com/mm1995tk/shijimi-editor/core/internal/port/ide"
-	"github.com/mm1995tk/shijimi-editor/core/internal/port/lsp"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/ctl"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/keys"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/syntax"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/feature/gitdiff"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/feature/review"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/feature/search"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/port/ide"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/port/lsp"
 )
 
 // Event is something that happened outside the input: a timer firing, later a

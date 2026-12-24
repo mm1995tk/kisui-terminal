@@ -3,10 +3,10 @@ package core
 import (
 	"path/filepath"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
-	"github.com/mm1995tk/shijimi-editor/core/internal/feature/lspui"
-	"github.com/mm1995tk/shijimi-editor/core/internal/feature/palette"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/keys"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/feature/lspui"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/feature/palette"
 )
 
 // Palette is the palette (core/internal/feature/palette) with what follows its

@@ -1,11 +1,11 @@
 package textline
 
 import (
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/guide"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/hang"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/lspdata"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/guide"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/hang"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/lspdata"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/style"
 )
 
 // View is what a pane shows on the lines of a buffer besides their text.

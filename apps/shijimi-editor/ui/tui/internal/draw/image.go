@@ -4,10 +4,10 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
-	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/theme"
-	"github.com/mm1995tk/shijimi-editor/ui/tui/kitty"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/ui/internal/i18n"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/ui/tui/internal/theme"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/ui/tui/kitty"
 )
 
 // ImageOf looks up the image of a blob (core.PaneImage.Blob); nil when it

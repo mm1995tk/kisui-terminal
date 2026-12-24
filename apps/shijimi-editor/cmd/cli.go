@@ -14,12 +14,12 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/ui/cli"
-	"github.com/mm1995tk/shijimi-editor/ui/cli/ctlclient"
-	"github.com/mm1995tk/shijimi-editor/ui/tui"
-	"github.com/mm1995tk/shijimi-editor/ui/tui/caret"
-	"github.com/mm1995tk/shijimi-editor/ui/tui/kitty"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/ui/cli"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/ui/cli/ctlclient"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/ui/tui"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/ui/tui/caret"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/ui/tui/kitty"
 )
 
 // Main runs shijimi with the command-line arguments in os.Args.

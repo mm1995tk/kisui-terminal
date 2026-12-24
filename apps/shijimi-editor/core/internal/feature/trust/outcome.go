@@ -1,6 +1,6 @@
 package trust
 
-import "github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
+import "github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/msg"
 
 // Outcome is something that follows from an answer about the trust of the
 // folder, and that the rest of the editor acts on. The state here has already

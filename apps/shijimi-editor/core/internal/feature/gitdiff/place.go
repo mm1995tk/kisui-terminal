@@ -1,6 +1,6 @@
 package gitdiff
 
-import "github.com/mm1995tk/shijimi-editor/core/internal/base/prline"
+import "github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/prline"
 
 // TwoPanes reports whether the diff shows the base in a pane of its own, on
 // the left.

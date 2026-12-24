@@ -1,9 +1,9 @@
 package cmd
 
 import (
-	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/ui/cli"
-	tuicfg "github.com/mm1995tk/shijimi-editor/ui/tui/config"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/ui/cli"
+	tuicfg "github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/ui/tui/config"
 )
 
 // coreBuild is what the core is told about this build: the user's

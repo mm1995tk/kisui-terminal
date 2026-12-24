@@ -3,7 +3,7 @@ package prdata
 import (
 	"testing"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/prline"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/prline"
 )
 
 // The mark of a thread is on the last of its lines, on the side it is on, and

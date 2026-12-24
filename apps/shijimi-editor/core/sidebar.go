@@ -3,7 +3,7 @@ package core
 import (
 	"path/filepath"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/feature/gitdiff"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/feature/gitdiff"
 )
 
 // The side bar: the file tree, and in the diff mode the list of changes below

@@ -3,7 +3,7 @@ package core
 import (
 	"testing"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/config"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/config"
 )
 
 func TestHelixKeysRemap(t *testing.T) {

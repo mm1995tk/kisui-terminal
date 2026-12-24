@@ -3,7 +3,7 @@ package search
 import (
 	"strings"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/config"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/config"
 )
 
 // parseGrepArgs splits `[-x globs] [-i globs] query` (also --exclude=globs /

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/ui/internal/i18n"
 )
 
 // Tmux is the Backend for tmux. Every operation is a call of the

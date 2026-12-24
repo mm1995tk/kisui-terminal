@@ -10,7 +10,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/ctl"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/ctl"
 )
 
 // Node is a file or directory in the file tree.

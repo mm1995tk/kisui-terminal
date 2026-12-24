@@ -1,6 +1,6 @@
 package core
 
-import "github.com/mm1995tk/shijimi-editor/core/internal/feature/helix"
+import "github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/feature/helix"
 
 // EditMode is the mode of the modal editing.
 type EditMode = helix.Mode

@@ -1,6 +1,6 @@
 package core
 
-import "github.com/mm1995tk/shijimi-editor/core/internal/base/theme"
+import "github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/theme"
 
 // Theme is a complete color scheme for the UI and syntax highlighting.
 type Theme = theme.Theme

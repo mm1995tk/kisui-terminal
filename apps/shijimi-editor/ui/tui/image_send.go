@@ -8,8 +8,8 @@ import (
 
 	"golang.org/x/image/draw"
 
-	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/ui/tui/kitty"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/ui/tui/kitty"
 )
 
 // The pixels of an image go to the terminal with the Kitty graphics protocol,

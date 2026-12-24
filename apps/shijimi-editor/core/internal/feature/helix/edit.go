@@ -3,7 +3,7 @@ package helix
 import (
 	"strings"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/buffer"
 )
 
 // Put puts text before or after the selection of b (or the character at the

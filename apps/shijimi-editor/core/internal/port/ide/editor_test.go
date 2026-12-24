@@ -3,7 +3,7 @@ package ide
 import (
 	"testing"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/buffer"
 )
 
 func TestSelectText(t *testing.T) {

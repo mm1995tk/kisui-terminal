@@ -1,6 +1,6 @@
 package markdown
 
-import "github.com/mm1995tk/shijimi-editor/core/internal/base/style"
+import "github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/style"
 
 // PreviewInfo は Markdown プレビューの Pane（core.Pane。Kind が KindPreview）の中身。
 //

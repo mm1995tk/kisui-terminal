@@ -1,10 +1,10 @@
 package cli
 
 import (
-	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/ui/internal/buildinfo"
-	uicfg "github.com/mm1995tk/shijimi-editor/ui/internal/config"
-	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/ui/internal/buildinfo"
+	uicfg "github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/ui/internal/config"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/ui/internal/i18n"
 )
 
 // What cmd (the dispatcher that starts a UI) needs of the parts the UIs share

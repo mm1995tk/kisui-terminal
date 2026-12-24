@@ -1,6 +1,6 @@
 package gitdiff
 
-import "github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
+import "github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/msg"
 
 // ChangesList is the list of changed files of the diff mode in the part that
 // is in view (as State.Fit left it).

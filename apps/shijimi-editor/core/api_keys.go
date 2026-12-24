@@ -1,6 +1,6 @@
 package core
 
-import "github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
+import "github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/keys"
 
 // What the user types (keys.Event): the UI makes them and hands them to
 // Core.Update.

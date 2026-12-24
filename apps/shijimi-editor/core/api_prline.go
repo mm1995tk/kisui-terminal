@@ -1,6 +1,6 @@
 package core
 
-import "github.com/mm1995tk/shijimi-editor/core/internal/base/prline"
+import "github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/prline"
 
 // The lines of a pull request's diff that a review thread is on (PrThread.Lines):
 // a side of the diff together with the lines, which a UI cannot take apart

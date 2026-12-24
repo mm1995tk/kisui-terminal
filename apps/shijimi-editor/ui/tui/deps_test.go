@@ -22,7 +22,7 @@ var tuiParts = map[string][]string{
 }
 
 func TestTUIPartsStayBelowApp(t *testing.T) {
-	const mod = "github.com/mm1995tk/shijimi-editor/"
+	const mod = "github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/"
 	const parts = mod + "ui/tui/internal/"
 	out, err := exec.Command("go", "list", "-f", `{{.ImportPath}} {{join .Imports " "}}`, "./internal/...").Output()
 	if err != nil {

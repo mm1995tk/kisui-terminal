@@ -1,6 +1,6 @@
 package tui
 
-import "github.com/mm1995tk/shijimi-editor/ui/tui/internal/draw"
+import "github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/ui/tui/internal/draw"
 
 // pointBox is the bubble of the pointing where it is drawn: right under the
 // lines it points at in the focused pane, in the room the view leaves for it

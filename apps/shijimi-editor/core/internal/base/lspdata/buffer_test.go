@@ -3,7 +3,7 @@ package lspdata
 import (
 	"testing"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/buffer"
 )
 
 // The servers count a line in UTF-16 units, the buffer in runes.

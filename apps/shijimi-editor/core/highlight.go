@@ -3,8 +3,8 @@ package core
 import (
 	"context"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/syntax"
-	"github.com/mm1995tk/shijimi-editor/core/internal/feature/lspui"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/syntax"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/feature/lspui"
 )
 
 // HighlightMsg is a finished lexing of a tab's text.

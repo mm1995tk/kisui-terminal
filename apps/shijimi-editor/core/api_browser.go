@@ -1,6 +1,6 @@
 package core
 
-import "github.com/mm1995tk/shijimi-editor/core/internal/port/browser"
+import "github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/port/browser"
 
 // OpenExternal opens url in the browser of this machine.
 func OpenExternal(url string) error { return browser.Open(url) }

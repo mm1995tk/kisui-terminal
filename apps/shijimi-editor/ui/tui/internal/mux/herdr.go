@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/ui/internal/i18n"
 )
 
 // Herdr is the Backend for the herdr terminal multiplexer. Every

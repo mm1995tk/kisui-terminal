@@ -3,7 +3,7 @@ package cmd
 import (
 	"os"
 
-	"github.com/mm1995tk/shijimi-editor/core"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core"
 )
 
 // startArgs is what the arguments of a start ask for: a directory to open, or

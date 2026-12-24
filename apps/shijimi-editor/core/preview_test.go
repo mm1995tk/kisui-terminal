@@ -8,8 +8,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/picture"
-	"github.com/mm1995tk/shijimi-editor/core/internal/feature/markdown"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/picture"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/feature/markdown"
 )
 
 // previewFront is a testFront that records the images it is told are closed.

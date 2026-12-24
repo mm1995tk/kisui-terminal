@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/config"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/config"
 )
 
 // TypeScript and JavaScript use TypeScript 7 (the Go port, tsgo) when it is

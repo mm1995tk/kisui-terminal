@@ -3,10 +3,10 @@ package core
 import (
 	"slices"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/cells"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
-	"github.com/mm1995tk/shijimi-editor/core/internal/feature/helix"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/cells"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/keys"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/feature/helix"
 )
 
 // The modal editing (core/internal/feature/helix) in the editor: what it is

@@ -3,8 +3,8 @@ package core
 import (
 	"os"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
-	"github.com/mm1995tk/shijimi-editor/core/internal/feature/jumplist"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/feature/jumplist"
 )
 
 // The jump list (core/internal/feature/jumplist) in the editor: the positions

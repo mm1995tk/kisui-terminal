@@ -16,12 +16,12 @@ let
 in
 {
   imports = [
-    # kisui-terminal moved to its own flake, github:mm1995tk/kisui-terminal (programs.kisui-terminal).
+    # The options of kisui-terminal are in the module next to this one, homeManagerModules.kisui-terminal (programs.kisui-terminal).
     (lib.mkRemovedOptionModule [ "programs" "shijimi-editor" "kisui-terminal" ]
-      "kisui-terminal is installed from its own flake now: import homeManagerModules.default of github:mm1995tk/kisui-terminal and set programs.kisui-terminal.enable."
+      "kisui-terminal has a module of its own: import homeManagerModules.kisui-terminal of github:mm1995tk/kisui-terminal and set programs.kisui-terminal.enable."
     )
     (lib.mkRemovedOptionModule [ "programs" "shijimi-editor" "gui" ]
-      "kisui-terminal is installed from its own flake now: import homeManagerModules.default of github:mm1995tk/kisui-terminal and set programs.kisui-terminal.enable."
+      "kisui-terminal has a module of its own: import homeManagerModules.kisui-terminal of github:mm1995tk/kisui-terminal and set programs.kisui-terminal.enable."
     )
   ];
 
@@ -30,8 +30,8 @@ in
 
     package = lib.mkOption {
       type = lib.types.package;
-      default = self.packages.${pkgs.stdenv.hostPlatform.system}.default;
-      defaultText = lib.literalExpression "shijimi.packages.\${system}.default";
+      default = self.packages.${pkgs.stdenv.hostPlatform.system}.shijimi-editor;
+      defaultText = lib.literalExpression "kisui-terminal.packages.\${system}.shijimi-editor";
       description = "The shijimi package to install.";
     };
 

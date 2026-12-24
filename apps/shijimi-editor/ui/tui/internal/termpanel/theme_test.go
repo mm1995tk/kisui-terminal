@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/theme"
-	"github.com/mm1995tk/shijimi-editor/ui/tui/vt"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/ui/tui/internal/theme"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/ui/tui/vt"
 )
 
 func TestTerminalDefaultColorsFollowTheme(t *testing.T) {

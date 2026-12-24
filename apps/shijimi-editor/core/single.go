@@ -3,7 +3,7 @@ package core
 import (
 	"path/filepath"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/msg"
 )
 
 // NewSingle creates the core in single-file mode: only file is edited, with no

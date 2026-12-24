@@ -3,8 +3,8 @@ package markdown
 import (
 	"strings"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/cells"
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/cells"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/style"
 )
 
 // Text holds the graphemes that the preview draws. A grapheme takes the

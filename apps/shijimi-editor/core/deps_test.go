@@ -13,7 +13,7 @@ import (
 )
 
 // module is the import path of the repository.
-const module = "github.com/mm1995tk/shijimi-editor/"
+const module = "github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/"
 
 // The layers of core, from the top (AGENTS.md, "Layers of core"):
 //

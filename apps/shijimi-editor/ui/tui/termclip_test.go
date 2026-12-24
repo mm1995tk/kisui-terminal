@@ -4,10 +4,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/mouse"
-	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/termpanel"
-	"github.com/mm1995tk/shijimi-editor/ui/tui/vt"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/ui/tui/internal/mouse"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/ui/tui/internal/termpanel"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/ui/tui/vt"
 )
 
 // addTermTab sets a terminal shell with no PTY behind it and returns its

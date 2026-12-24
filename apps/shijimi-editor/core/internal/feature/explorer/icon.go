@@ -4,7 +4,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/theme"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/theme"
 )
 
 // Icon is a Nerd Font glyph and its color. kind names the icon so a theme
