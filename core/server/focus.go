@@ -33,13 +33,13 @@ const CapPaneFocus = "pane.focus"
 const CapPaneCwd = "pane.cwd"
 
 // focusSource は、ワークスペースのフォルダを求める元のターミナルの id。最後にフォーカスしていたターミナル focusTerm が
-// あればそれ。無ければ（Window がまだ知らせていない・そのペインが閉じた）、配置 layout の最初のターミナルのペイン。
+// あればそれ。無ければ（Window がまだ知らせていない・そのペインが閉じた）、terms（ターミナルのペイン。作った順）の最初のもの。
 // どれもターミナルでなければ ""。isTerm は、id がこのワークスペースのターミナルか。
-func focusSource(focusTerm string, layout *layoutNode, isTerm func(id string) bool) string {
+func focusSource(focusTerm string, terms []string, isTerm func(id string) bool) string {
 	if isTerm(focusTerm) {
 		return focusTerm
 	}
-	for _, id := range layoutPanes(layout) {
+	for _, id := range terms {
 		if isTerm(id) {
 			return id
 		}
@@ -85,15 +85,18 @@ func (w *wsManager) focusTermOf(wsID string) (t *terminal, ok bool) {
 	w.mu.Lock()
 	st := w.reg[wsID]
 	var focusTerm string
-	var layout *layoutNode
+	var terms []string
 	if st != nil {
-		focusTerm, layout = st.focusTerm, st.layout
+		focusTerm = st.focusTerm
+	}
+	if x := w.list[wsID]; x != nil {
+		terms = x.Terms
 	}
 	w.mu.Unlock()
 	if st == nil {
 		return nil, false
 	}
-	t, _ = w.termIn(wsID, focusSource(focusTerm, layout, func(id string) bool {
+	t, _ = w.termIn(wsID, focusSource(focusTerm, terms, func(id string) bool {
 		_, ok := w.termIn(wsID, id)
 		return ok
 	}))

@@ -452,6 +452,9 @@ func (w *wsManager) splitFrom(wsID string, rq panecmd.Request) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if err := w.srv.needWindow(); err != nil {
+		return "", err
+	}
 	// 名前が重ならないことを確かめてから、その名前で作るまでの間、ほかのペインに名前を取らせない（nameMu は recomputeMu より先に取る）
 	terms := w.srv.terms
 	terms.nameMu.Lock()
@@ -461,7 +464,7 @@ func (w *wsManager) splitFrom(wsID string, rq panecmd.Request) (string, error) {
 	}
 	w.recomputeMu.Lock()
 	defer w.recomputeMu.Unlock()
-	target, sdir, err := w.planSplit(wsID, rq.Pane, rq.Dir)
+	place, err := w.planSplit(wsID, rq.Pane, rq.Dir)
 	if err != nil {
 		return "", err
 	}
@@ -486,7 +489,7 @@ func (w *wsManager) splitFrom(wsID string, rq panecmd.Request) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	w.placePane(wsID, target, sdir, t.id)
+	w.placePane(wsID, t.id, place)
 	w.recomputeLocked() // workspace.changed が先に届くので、GUI は欄を知っている
 	w.srv.notifyOwner("pane.show", map[string]any{"workspaceId": wsID, "termId": t.id})
 	return t.id, nil

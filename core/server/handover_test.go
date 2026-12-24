@@ -156,10 +156,6 @@ func TestHandoverKeepsShellsRunning(t *testing.T) {
 	if err := c.Call(ctx, "gws.set", map[string]any{"tabs": []map[string]any{{"workspaceId": wsID, "id": "gaaaaaaaaaa", "name": "Window の名前"}}}, nil); err != nil {
 		t.Fatal(err)
 	}
-	wantLayout := listWS(t, c).Workspaces[0].Layout
-	if wantLayout.Dir != "down" {
-		t.Fatalf("layout before handover: %+v", wantLayout)
-	}
 	focusPane(t, c, wsID, id)
 	c.Call(ctx, "term.input", map[string]any{"termId": id, "data": b64("while read l; do echo \"got:$l\"; done\n")}, nil)
 	c.Call(ctx, "term.input", map[string]any{"termId": id, "data": b64("one\n")}, nil)
@@ -194,8 +190,8 @@ func TestHandoverKeepsShellsRunning(t *testing.T) {
 	if len(listed.Panes) == 0 || listed.Panes[0].Workspace != "gaaaaaaaaaa" || listed.Panes[0].WorkspaceName != "Window の名前" {
 		t.Errorf("the workspace of the window after handover: %+v", listed.Panes)
 	}
-	if got := listWS(t, c2).Workspaces[0].Layout; !layoutEqual(got, wantLayout) {
-		t.Errorf("layout after handover: %+v, want %+v", got, wantLayout)
+	if got := listWS(t, c2).Workspaces[0].Places[id]; got != beside(first, "down") {
+		t.Errorf("place after handover: %+v", got)
 	}
 	if got := listWS(t, c2).Workspaces[0].Focused; got != id {
 		t.Errorf("the focused pane after handover: %q, want %q", got, id)

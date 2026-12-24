@@ -3,7 +3,6 @@ package server
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"log/slog"
 	"os"
@@ -146,17 +145,6 @@ func TestWorkspacesRestoredAfterShutdown(t *testing.T) {
 	if xb.Focused != xb.Terms[1] {
 		t.Errorf("focused: %q, want the split pane %q", xb.Focused, xb.Terms[1])
 	}
-	// 配置も戻る（分割したペインが左）
-	if want := (&layoutNode{
-		Dir:   dirRight,
-		Ratio: 0.5,
-		A:     leaf(xb.Terms[1]),
-		B:     leaf(xb.Terms[0]),
-		Pane:  "",
-	}); !layoutEqual(xb.Layout, want) {
-		got, _ := json.Marshal(xb.Layout)
-		t.Errorf("layout: %s", got)
-	}
 	if srv2.terms.count() != 3 {
 		t.Errorf("terminals: %d", srv2.terms.count())
 	}
@@ -169,7 +157,7 @@ func TestRestoredPaneIDs(t *testing.T) {
 	data := `{"version":2,"workspaces":[` +
 		`{"id":"w1"},` +
 		`{"id":"w2","panes":[{"id":"t7"},{"id":"t2"}],"layout":{"dir":"down","ratio":0.3,"a":{"pane":"t2"},"b":{"pane":"t7"}}},` +
-		`{"id":"w3","panes":[{"id":"t7"},{"id":"pane"}]}]}`
+		`{"id":"w3","panes":[{"id":"t7"},{"id":"pane"}],"layout":{"dir":"down","ratio":0.3,"a":{"pane":"t7"},"b":{"pane":"pane"}}}]}`
 	if err := os.WriteFile(state, []byte(data), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -181,6 +169,13 @@ func TestRestoredPaneIDs(t *testing.T) {
 		if x == nil || !slices.Equal(x.Terms, want) {
 			t.Errorf("%s: %+v, want %v", id, x, want)
 		}
+	}
+	// 並びを serve が持っていた版が残した木は、ペインを同じ id で作り直せたときだけ、そのまま Window に渡す
+	if got := string(l.find("w2").Layout); got != `{"dir":"down","ratio":0.3,"a":{"pane":"t2"},"b":{"pane":"t7"}}` {
+		t.Errorf("the old layout of w2: %s", got)
+	}
+	if got := l.find("w3").Layout; got != nil {
+		t.Errorf("the old layout of w3: %s", got)
 	}
 	if id := createTerm(t, c, map[string]any{"workspaceId": "w1"}); id != "t11" {
 		t.Errorf("a new pane: %s", id)
