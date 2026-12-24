@@ -1073,6 +1073,29 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     assert.deepEqual(f.tabPanes.shown()?.tree, tree);
   });
 
+  it("並べた Tab を Detached Window に出している間は、その行に印が付き、行を押すとその Window を前に出す。中身の一部だけでも同じ", async () => {
+    const { f, ui, g, plain, leaf, detached } = await mixedStart();
+    const items = () => f.workspaces.rows()[0].tabs.items;
+    const marks = () => items().map((t) => t.detached ?? false);
+    assert.deepEqual(marks(), [false, false]);
+    const page = f.pages.shownBrowserTab()!.id;
+    for (const h of detached) h({ tab: page, label: "detached-1" });
+    assert.deepEqual(marks(), [true, false]);
+    const row = items()[0].key;
+    f.tabs.selectTab(g, items()[1].key);
+    await settle();
+    assert.equal(f.tabPanes.shown()?.active, leaf(plain));
+    // 別のタブの隣には、Window に無い中身（ターミナル）も出せない（Tab 全体が Window のもの）
+    await f.beside.port.add("tab", "left", leaf(plain));
+    assert.deepEqual(f.beside.choices(), []);
+    ui.length = 0;
+    f.tabs.selectTab(g, row);
+    await settle();
+    assert.ok(ui.includes("focusWindow detached-1"));
+    for (const h of detached) h({ tab: page, label: null });
+    assert.deepEqual(marks(), [false, false]);
+  });
+
   it("ペインの Dialog で、ターミナルの隣にブラウザのページを、その隣にターミナルを足す（#753）", async () => {
     const { f, serve } = start({ browser: true });
     await settle();

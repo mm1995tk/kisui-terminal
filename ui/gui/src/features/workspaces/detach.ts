@@ -313,8 +313,8 @@ export function createDetach(deps: {
 
   return {
     holder,
-    /** タブが Detached Window にあるか（タブの一覧の印） */
-    isDetached: (tab: TabRef): boolean => holder(tab) !== undefined,
+    /** タブ（種類の違う Pane を並べた Tab なら、並べている中身のどれか）が Detached Window にあるか */
+    isDetached: (tab: TabRef): boolean => windowOf(tab) !== undefined,
     detach,
     detachNew,
     restore,
