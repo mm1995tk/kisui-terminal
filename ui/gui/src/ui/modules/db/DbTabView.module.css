@@ -1,9 +1,7 @@
-/* DB のタブ（#347。DbTabView.tsx）を出している間の、右のペインの中身。グリッドの場所すべてを覆う */
+/* DB のタブ（#347。DbTabView.tsx）の中身。置かれた Pane いっぱいに広がる（枠は、置く側の .pane） */
 .root {
   position: absolute;
   inset: 0;
-  /* ターミナルのグリッドより上、Pane border のつまみ（layout.css の .resizer、z-index 5）より下（空のワークスペースの画面と同じ） */
-  z-index: 4;
   display: flex;
   background: var(--color-bg);
   color: var(--color-text);

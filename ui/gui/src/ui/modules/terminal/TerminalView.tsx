@@ -46,7 +46,7 @@ const DRAWN_TIMEOUT_MS = 1000;
 
 /**
  * ターミナル 1 つの欄（F1）。coneko-term で描き、shj とのやりとりは TermLink に任せる。
- * 大きさは欄に合わせ（term.fit）、変わったら term.resize を送る。並べ方は TerminalGrid（F4）が決める。
+ * 大きさは欄に合わせ（term.fit）、変わったら term.resize を送る。並べ方は PaneGrid（F4）が決める。
  */
 export function TerminalView(props: {
   /** 描くターミナル */
@@ -65,7 +65,7 @@ export function TerminalView(props: {
   onUrl?: (click: UrlClick) => void;
   /** この欄にキーを向ける関数を受け取る（欄が無くなるとき undefined で呼ぶ） */
   focusRef?: (focus: (() => void) | undefined) => void;
-  /** 前のタブのペインを、新しいタブのペインが描けるまで残しているところか（TerminalGrid。新しいペインの上に重ね、押しても何もしない） */
+  /** 前のタブのペインを、新しいタブのペインが描けるまで残しているところか（PaneGrid。新しいペインの上に重ね、押しても何もしない） */
   leaving?: boolean;
   /** 最初の画面を書き終えて、ペインを見せ始めた（kisui serve が答えないときは DRAWN_TIMEOUT_MS で見せる） */
   onDrawn?: () => void;
@@ -86,7 +86,7 @@ export function TerminalView(props: {
     theme: terminalTheme,
   });
 
-  // 最初の画面を書き終えたか。それまでの coneko-term は空（カーソルだけ）なので、ペインを見せない（TerminalGrid が前のペインを残す）
+  // 最初の画面を書き終えたか。それまでの coneko-term は空（カーソルだけ）なので、ペインを見せない（PaneGrid が前のペインを残す）
   const [drawn, setDrawn] = createSignal(false);
   let drawnTimer: ReturnType<typeof setTimeout> | undefined;
   const markDrawn = () => {

@@ -2,6 +2,7 @@
 // Pane の中身は app.ts の PaneContent で受け取り、何が動いているかは知らない。
 import {
   createEffect,
+  createMemo,
   createSignal,
   For,
   Index,
@@ -20,6 +21,7 @@ import {
   reconcileLayout,
   type Bar,
   type PaneLayout,
+  type Rect,
 } from "./tree.ts";
 import "./pane.css";
 import "./pane-grid.css";
@@ -32,13 +34,32 @@ const MIN_GRIP = 6;
 
 const pct = (v: number) => `${v * 100}%`;
 
-/**
- * Pane の並び。右の欄を全部使い、Pane を分割の木（layout）の通りに並べる。
- * zoomed の間は、キーを向けている Pane だけを見せる（ほかも作り直さずに動かし続ける）。
- */
-export function PaneGrid(props: {
-  /** 画面を読み上げるときの名前 */
-  label: string;
+/** Pane id の場所（親の中の割合 rects と、すき間から）。zoomed の間は、どの Pane も全体に広げる。 */
+function placeIn(
+  rects: ReadonlyMap<string, Rect>,
+  id: string,
+  zoomed: boolean,
+): Record<string, string> {
+  if (zoomed || rects.size <= 1) return { inset: "0" };
+  const r = rects.get(id);
+  if (!r) return { display: "none" };
+  // Pane どうしの間はすき間（Pane border のつまみの場所）。外側の縁のすき間は、この並びを置く側が空ける
+  const gap = (v: number, edge: number) =>
+    Math.abs(v - edge) < 1e-9 ? 0 : paneGap() / 2;
+  const l = gap(r.x, 0);
+  const t = gap(r.y, 0);
+  const rt = gap(r.x + r.w, 1);
+  const b = gap(r.y + r.h, 1);
+  return {
+    left: `calc(${pct(r.x)} + ${l}px)`,
+    top: `calc(${pct(r.y)} + ${t}px)`,
+    width: `calc(${pct(r.w)} - ${l + rt}px)`,
+    height: `calc(${pct(r.h)} - ${t + b}px)`,
+  };
+}
+
+/** Tab 1 つ分の Pane の並び。 */
+export interface PaneTab {
   /** 並べる Pane。木に無いものは、この順に自動の場所に置く */
   panes: readonly PaneContent[];
   /** 分割の木。無ければ Pane の数から自動で決める */
@@ -46,7 +67,23 @@ export function PaneGrid(props: {
   /** キーを向けている Pane の id */
   active: string | undefined;
   /** キーを向けている Pane だけを出しているか */
-  zoomed?: boolean;
+  zoomed: boolean;
+}
+
+/**
+ * Pane の並び。右の欄を全部使い、Pane を分割の木（layout）の通りに並べる。
+ * tab.zoomed の間は、キーを向けている Pane だけを見せる（ほかも作り直さずに動かし続ける）。
+ */
+export function PaneGrid(props: {
+  /** 画面を読み上げるときの名前 */
+  label: string;
+  /** 出している Tab */
+  tab: PaneTab;
+  /**
+   * 描いたまま見せずにおく、別の Tab（戻ったときに作り直さないため）。出しているときと同じ場所に置く
+   * （大きさが変わると、中のプログラムが描き直すため）
+   */
+  behind?: PaneTab;
   /** zoomed の間、隠している Pane の数を伝える文 */
   othersText: (hidden: number) => string;
   /** Pane を押した・Pane がフォーカスを受けた */
@@ -62,41 +99,39 @@ export function PaneGrid(props: {
   // この中にキーが向いていたか。Pane が消えるとフォーカスが外れるので、今の Pane に移すため
   let hadFocus = false;
   const focusers = new Map<PaneContent, () => void>();
-  const total = () => props.panes.length;
+  const total = () => props.tab.panes.length;
   const focusActive = () => {
-    const p = props.panes.find((x) => x.id === props.active);
+    const p = props.tab.panes.find((x) => x.id === props.tab.active);
     if (p) focusers.get(p)?.();
   };
   props.focusRef?.(focusActive);
 
-  const visible = (p: PaneContent) => !props.zoomed || p.id === props.active;
-  const tree = () =>
+  const all = () => [...props.tab.panes, ...(props.behind?.panes ?? [])];
+  /** Pane p を持つ Tab（出している Tab が先） */
+  const tabOf = (p: PaneContent): PaneTab =>
+    !props.behind || props.tab.panes.includes(p) ? props.tab : props.behind;
+  const visible = (p: PaneContent) => {
+    const t = tabOf(p);
+    return !t.zoomed || p.id === t.active;
+  };
+  const treeOf = (t: PaneTab) =>
     reconcileLayout(
-      props.layout,
-      props.panes.map((p) => p.id),
+      t.layout,
+      t.panes.map((p) => p.id),
     );
-  const rects = () => layoutRects(tree());
-  const bars = () => (props.zoomed ? [] : layoutBars(tree()));
+  const bars = () => (props.tab.zoomed ? [] : layoutBars(treeOf(props.tab)));
   // ドラッグしている Pane border（光らせる）
   const [dragKey, setDragKey] = createSignal<string>();
+  const rects = createMemo(() => layoutRects(treeOf(props.tab)));
+  const behindRects = createMemo(() =>
+    layoutRects(props.behind && treeOf(props.behind)),
+  );
   // 絶対位置で置く（木が変わっても、Pane の要素は作り直さない）
-  const place = (id: string): Record<string, string> => {
-    if (props.zoomed || rects().size <= 1) return { inset: "0" };
-    const r = rects().get(id);
-    if (!r) return { display: "none" };
-    // Pane どうしの間はすき間（Pane border のつまみの場所）。外側の縁のすき間は、この並びを置く側が空ける
-    const gap = (v: number, edge: number) =>
-      Math.abs(v - edge) < 1e-9 ? 0 : paneGap() / 2;
-    const l = gap(r.x, 0);
-    const t = gap(r.y, 0);
-    const rt = gap(r.x + r.w, 1);
-    const b = gap(r.y + r.h, 1);
-    return {
-      left: `calc(${pct(r.x)} + ${l}px)`,
-      top: `calc(${pct(r.y)} + ${t}px)`,
-      width: `calc(${pct(r.w)} - ${l + rt}px)`,
-      height: `calc(${pct(r.h)} - ${t + b}px)`,
-    };
+  const place = (p: PaneContent): Record<string, string> => {
+    const t = tabOf(p);
+    return t === props.tab
+      ? placeIn(rects(), p.id, t.zoomed)
+      : { ...placeIn(behindRects(), p.id, t.zoomed), visibility: "hidden" };
   };
 
   // つまみをつかんだ。つかんだ位置からの動きを割合にして、Pane border を動かす
@@ -129,24 +164,26 @@ export function PaneGrid(props: {
 
   // Tab を切り替えた直後、新しい Pane が描けるまで、前の Tab の Pane を前の位置・見た目のまま残す（createHold.ts）
   const { cells, heldOf, holding, frame, markDrawn } = createHold({
-    links: () => props.panes.filter((p) => p.drawsLater),
+    links: () => all().filter((p) => p.drawsLater),
     view: (p: PaneContent) => ({
-      place: place(p.id),
+      place: place(p),
       hidden: !visible(p),
-      active: p.id === props.active,
+      active: p.id === props.tab.active,
+      behind: tabOf(p) !== props.tab,
     }),
+    seen: (v) => !v.behind,
     frame: () => ({
       bars: bars(),
-      split: !props.zoomed && total() > 1,
+      split: !props.tab.zoomed && total() > 1,
     }),
   });
-  const plain = () => props.panes.filter((p) => !p.drawsLater);
+  const plain = () => all().filter((p) => !p.drawsLater);
 
   const viewOf = (p: PaneContent): PaneView => ({
-    active: () => heldOf(p)?.active ?? p.id === props.active,
+    active: () => heldOf(p)?.active ?? p.id === props.tab.active,
     hidden: () => heldOf(p)?.hidden ?? !visible(p),
     leaving: () => heldOf(p) !== undefined,
-    place: () => heldOf(p)?.place ?? place(p.id),
+    place: () => heldOf(p)?.place ?? place(p),
     onFocus: () => {
       if (!heldOf(p)) props.onActivate(p.id);
     },
@@ -224,7 +261,7 @@ export function PaneGrid(props: {
           />
         )}
       </Index>
-      <Show when={props.zoomed && total() > 1}>
+      <Show when={props.tab.zoomed && total() > 1}>
         <p class="pane-others" role="status">
           {props.othersText(total() - 1)}
         </p>

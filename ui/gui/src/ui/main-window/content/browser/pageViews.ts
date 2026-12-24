@@ -1,30 +1,32 @@
-// 内蔵ブラウザのタブ（#202）を出す場所。グリッドの場所すべてを覆い、今のワークスペースで選んでいるタブのページを出す。
-// ページそのものは、この場所に Tauri の子の webview を重ねて出す（browser.rs。外のサイトの多くは iframe に出せないため）。
+// 内蔵ブラウザのページ（#202）の、子の webview の置き場所の世話。画面の部品ではなく、BrowserPane.tsx が描く枠の四角に、
+// ページそのもの（Tauri の子の webview。browser.rs。外のサイトの多くは iframe に出せないため）を重ねて置く。
+// 1 つの Tab に、ページを 2 つ以上並べて出せる（1 ページ = 1 Pane）。
 // 子の webview は画面（DOM）より上に重なるので、ダイアログを出している間は隠し、ほかの重なるものは、それぞれが自分に付けた印
 // （data-overlay・data-overlay-top。overlay.ts の OVERLAY_SELECTORS）のとおりに避ける。
 // macOS は、浮かべるもの（Notice・リーダーの案内・メニュー・ページ内検索の欄・トースト。data-overlay）をページを縮めずに重ねる
-// （画面をページより前に出し、ページはすりガラス越しに見える。操作はできない。殻の browser_layer）。
-// 子の webview はタブごとに 1 つで、初めて出すときに作る。ほかのワークスペースに移る・グリッドに戻るときは隠すだけで、
+// （画面をページより前に出し、ページはすりガラス越しに見える。操作はできない。殻の browser_layer）。どれか 1 つのページに重なれば、
+// 出しているページのどれもが、画面の後ろに回る（画面は 1 枚なので）。
+// 子の webview はタブごとに 1 つで、初めて出すときに作る。ほかのワークスペースに移る・ほかの Tab に替えるときは隠すだけで、
 // ページはそのまま残す（戻ったときに、読んでいた所から続けられる）。タブを閉じたら壊す。
 // Detached Window へ移したタブ（#608。tab.detached）は、ページがこの Window に無い。その間は置かない・見せない・隠さない・
 // キーを向けない（殻も断る）。戻ってきたら、置き直して見せる。
-import { T } from "../../../../i18n/index.ts";
 import {
   createEffect,
   createSignal,
   onCleanup,
   onMount,
-  Show,
   untrack,
-  type JSX,
 } from "solid-js";
 
+import { T } from "../../../../i18n/index.ts";
 import { samePlace } from "../../../../features/browser/placement.ts";
 import type { InterceptKey } from "../../../../features/commands/commands.ts";
-import { Button } from "../../../components/Button.tsx";
-import { usePorts } from "../../../ports.ts";
+import type { BrowserOs } from "../../../../features/browser/os.ts";
+import { isNewTab } from "../../../../features/browser/newTab.ts";
+import type { BrowserTab } from "../../../../features/browser/tabs.ts";
 import {
   floatsOver,
+  groundPath,
   insidePane,
   mayFocusPage,
   OVERLAY_SELECTORS,
@@ -33,14 +35,6 @@ import {
   type Bounds,
   type Placement,
 } from "./overlay.ts";
-import {
-  isCertReason,
-  reasonKey,
-} from "../../../../features/browser/loadError.ts";
-import { isNewTab } from "../../../../features/browser/newTab.ts";
-import type { BrowserTab } from "../../../../features/browser/tabs.ts";
-import "#base/panes/pane.css";
-import "./browser.css";
 
 /** 子の webview 1 つの様子。 */
 interface View {
@@ -71,15 +65,41 @@ function placeOf(b: Bounds, zoom: number): Placement {
 const nothingFocused = () =>
   document.activeElement === null || document.activeElement === document.body;
 
+/** ページ 1 つの、画面に伝える様子。 */
+export interface PageStatus {
+  /** 子の webview の様子（まだ作り始めていなければ undefined） */
+  view: View["state"] | undefined;
+  /** Dialog の間などで、ページを隠しているか */
+  hidden: boolean;
+}
+
+/** createPageViews が返す持ち物。 */
+export type PageViews = ReturnType<typeof createPageViews>;
+
 /**
- * 今のワークスペースで出しているタブのページを、グリッドの場所すべてに出す（子の webview を重ねる）。
+ * 出しているタブのページを、それぞれの枠の四角に置く（子の webview を重ねる）。
  * タブごとの子の webview を、初めて出すときに作り、出さないときは隠し、閉じたタブのものは壊す。
+ * Solid の所有者の中で 1 回だけ呼ぶ。
  */
-export function BrowserArea(props: {
+export function createPageViews(props: {
+  os: Pick<
+    BrowserOs,
+    | "closeTabView"
+    | "discardTabView"
+    | "enableOverlay"
+    | "focusTab"
+    | "layerTab"
+    | "moveTab"
+    | "openTab"
+    | "showTabView"
+    | "zoomTab"
+  >;
   /** 開いているタブ全部（無くなったタブの webview を壊すため） */
-  tabs: readonly BrowserTab[];
-  /** 今のワークスペースで出しているタブ。グリッドを出していれば undefined */
-  shown: BrowserTab | undefined;
+  tabs: () => readonly BrowserTab[];
+  /** 今出しているタブ（今の Tab に並んでいるページ。出していなければ空） */
+  shown: () => readonly BrowserTab[];
+  /** shown のうち、キーを向けているタブの id（ページのほかの Pane にキーがあれば undefined） */
+  active: () => string | undefined;
   /** 画面全体の大きさ（webview の zoom。CSS ピクセルを論理ピクセルにする） */
   zoom: () => number;
   /** ページにキーがあっても受けるキー（リーダーと Shortcut） */
@@ -88,27 +108,21 @@ export function BrowserArea(props: {
    * タブの URL（元の URL）から、ページに実際に開かせる URL を得る（リモートのマシンの localhost 系は `kisui relay` の中継の URL。#203）
    */
   resolve: (tab: BrowserTab, url: string) => Promise<string>;
-  /** 読み込みが失敗したタブの「もう一度開く」（#432。開けなかった URL を開き直す。features/browser/pages.ts の navPage） */
-  onRetry: (tab: string) => void;
   /** ページを開けなかった */
   onError: (title: string, error: string) => void;
   /** タブ id のページ（子の webview）を作り終えた・作れなかった（作れなかった理由は onError で伝える） */
   onOpened: (tab: string) => void;
   onFailed: (tab: string) => void;
-  /** ページのまわり（ページの外の、枠の中）を押した。キーをページに戻してもらう */
-  onEdge: () => void;
-  /** 今出しているタブのページにキーを向ける関数を受け取る */
-  focusRef: (focus: () => void) => void;
   /** リーダーに入っているか。入っている間は、ページにキーを向けない（向けると画面がキーを失い、リーダーが閉じる。#256）。出たら向ける */
   leaderOpen: () => boolean;
   /**
    * 出していなくても、今ページ（子の webview）を作っておくタブの id（次の起動で Detached Window に開き直すタブ。#616）。
    * 作ったら隠す。作り終えた・作れなかったことは、出したタブと同じく onOpened・onFailed で知らせる
    */
-  prepare?: readonly string[];
-  /** ページの上に重ねて出すもの（ページ内検索の欄。#205）。data-overlay を付ければ、浮かべるものとして重なる */
-  children?: JSX.Element;
-}): JSX.Element {
+  prepare: () => readonly string[];
+  /** ページのまわりの地の要素（ContentArea.tsx の .page-ground）。画面をページの前に出す間だけ見え、ページの所だけ穴を空ける */
+  ground: () => HTMLElement | undefined;
+}) {
   const {
     closeTabView,
     discardTabView,
@@ -119,41 +133,50 @@ export function BrowserArea(props: {
     openTab,
     showTabView,
     zoomTab,
-  } = usePorts().browser;
-  let area!: HTMLDivElement;
+  } = props.os;
+  /** 出しているタブの枠の要素（BrowserPane.tsx） */
+  const areas = new Map<string, HTMLElement>();
   const views = new Map<string, View>();
-  const [hidden, setHidden] = createSignal(false);
-  // 出しているタブの webview の様子（案内の文に使う）
-  const [status, setStatus] = createSignal<View["state"] | undefined>();
-  const refreshStatus = () => {
-    const id = untrack(() => props.shown?.id);
-    setStatus(id === undefined ? undefined : views.get(id)?.state);
-  };
+  const [hidden, setHidden] = createSignal<ReadonlySet<string>>(new Set());
+  // webview の様子が変わるたびに進める（views は signal ではない。案内の文に使う）
+  const [viewsVersion, setViewsVersion] = createSignal(0);
+  const refreshStatus = () => setViewsVersion((v) => v + 1);
+  const isShown = (id: string) =>
+    untrack(() => props.shown().some((t) => t.id === id));
   /** 出したらキーを向けるタブ（作っている途中・隠している間に頼まれた） */
   let wantFocus: string | null = null;
   let disposed = false;
 
   /** ページの上に浮かべるものを、縮めずに重ねられるか（macOS。殻が答える）。分かるまでは false（縮めて避ける） */
   let native = false;
-  /** 今、前に出している層（画面か、そのタブのページか）。殻に頼んでいる間・出していなければ null */
-  let layer: { tab: string; front: "ui" | "page" } | null = null;
+  /** 今、前に出している層。殻に頼んでいない・ページを出していなければ null */
+  let front: "ui" | "pages" | null = null;
+  /** 画面より前に出してあるページ */
+  const inFront = new Set<string>();
   /** 見回り（tick）が最後に見た、浮かべるものがページに重なっているか（重なっている間は、ページにキーを向けない） */
   let floatingNow = false;
   let layerBusy = false;
   /** releaseLayer のたびに増やす（頼んでいる間に放した古い答えを捨てる） */
   let layerGen = 0;
 
+  /** 出しているタブ id のページを置ける四角（枠の中。CSS ピクセル）。枠がまだ無ければ undefined */
+  const areaOf = (id: string): Bounds | undefined => {
+    const el = areas.get(id);
+    return el && insidePane(rectOf(el));
+  };
+
   /**
-   * 今の様子で、ページを置く場所（殻に渡す形。隠すなら null）と、浮かべるものがページに重なっているか。
+   * 今の様子で、タブ id のページを置く場所（殻に渡す形。隠すなら null）と、浮かべるもの floats がページに重なっているか。
    * 重ねられる OS では、浮かべるものでページを縮めない（重なっているかだけ返す）。
    */
-  function bounds(): { b: Placement | null; floating: boolean } {
-    const floats = [...document.querySelectorAll(OVERLAY_SELECTORS.float)].map(
-      rectOf,
-    );
-    const modal = document.querySelector("dialog[open]") !== null;
-    const areaRect = insidePane(rectOf(area));
-    const bar = document.querySelector(OVERLAY_SELECTORS.top);
+  function bounds(
+    id: string,
+    floats: readonly Bounds[],
+    modal: boolean,
+  ): { b: Placement | null; floating: boolean } {
+    const areaRect = areaOf(id);
+    if (!areaRect) return { b: null, floating: false };
+    const bar = areas.get(id)?.querySelector(OVERLAY_SELECTORS.top);
     const barRect = bar ? rectOf(bar) : null;
     const top = barRect ? barRect.y + barRect.h - areaRect.y : 0;
     const b = pageBounds(areaRect, native ? [] : floats, modal, top);
@@ -163,6 +186,10 @@ export function BrowserArea(props: {
     };
   }
 
+  const floatRects = () =>
+    [...document.querySelectorAll(OVERLAY_SELECTORS.float)].map(rectOf);
+  const modalOpen = () => document.querySelector("dialog[open]") !== null;
+
   /** 画面を前に出している間だけ、ページの場所を透かして、すりガラスの色をかぶせる（browser.css） */
   function setFrost(on: boolean) {
     const root = document.documentElement;
@@ -170,32 +197,58 @@ export function BrowserArea(props: {
     else delete root.dataset.pageOverlay;
   }
 
+  /** 透かしている間、ページのまわりの地に、ページ ids の所だけ穴を空ける */
+  function cutGround(ids: readonly string[]) {
+    const el = props.ground();
+    if (!el || document.documentElement.dataset.pageOverlay === undefined)
+      return;
+    const path = groundPath(
+      rectOf(el),
+      ids.flatMap((id) => areaOf(id) ?? []),
+    );
+    if (el.style.clipPath !== path) el.style.clipPath = path;
+  }
+
   /**
-   * 前に出す層を、floating に合わせる。殻の切り替えが済んでから、見た目（透かし）を替える
+   * 前に出す層を、floating に合わせる。ids は、今見せているページ（1 つ以上）。殻の切り替えが済んでから、見た目（透かし）を替える
    * （先に替えると、切り替わるまでの間、ページの場所が空いて見える）。
    */
-  function setLayer(id: string, floating: boolean) {
-    const front = floating ? "ui" : "page";
-    if (!native || layerBusy || (layer?.tab === id && layer.front === front))
-      return;
+  function setLayer(ids: readonly string[], floating: boolean) {
+    if (!native || layerBusy) return;
+    // 画面を前に出すのは 1 回でよい（どのページよりも前に出る）。ページは 1 つずつ前に出す
+    const todo = floating
+      ? front === "ui"
+        ? []
+        : ids.slice(0, 1)
+      : ids.filter((id) => !inFront.has(id));
+    if (todo.length === 0) return;
     layerBusy = true;
     const gen = layerGen;
-    layerTab(id, floating)
+    Promise.all(todo.map((id) => layerTab(id, floating)))
       .then(() => {
         if (gen !== layerGen) return;
-        layer = { tab: id, front };
+        if (floating) {
+          front = "ui";
+          inFront.clear();
+        } else {
+          front = "pages";
+          for (const id of todo) inFront.add(id);
+        }
         setFrost(floating);
+        cutGround(ids);
         // 画面を前に出した（キーも画面に向いた）あと、ページを前に戻すとき、画面のどこにもキーが無ければ、ページに戻す
-        if (!floating && wantFocus === null && nothingFocused()) wantFocus = id;
+        if (!floating && wantFocus === null && nothingFocused())
+          wantFocus = untrack(props.active) ?? null;
       })
       .catch(() => {})
       .finally(() => (layerBusy = false));
   }
 
-  /** ページを出さない間（グリッド・新しいタブのページ・隠している間）は、透かしをやめる。次に出すとき、層を決め直す */
+  /** ページを 1 つも出さない間（ターミナルだけの Tab・新しいタブのページ・隠している間）は、透かしをやめる。次に出すとき、層を決め直す */
   function releaseLayer() {
     if (!native) return;
-    layer = null;
+    front = null;
+    inFront.clear();
     floatingNow = false;
     layerGen++;
     setFrost(false);
@@ -204,6 +257,7 @@ export function BrowserArea(props: {
   function hide(id: string, v: View) {
     if (v.state !== "open" || v.shown === null) return;
     v.shown = null;
+    inFront.delete(id);
     void showTabView(id, false).catch(() => {});
   }
 
@@ -219,11 +273,10 @@ export function BrowserArea(props: {
     const v: View = { state: "opening", url: tab.url, shown: null, proxy };
     views.set(tab.id, v);
     refreshStatus();
-    // 隠すときも、いったん場所の四角で作る（次の見回りで隠す）。Detached Window にあるタブは、殻がその Window の中に隠して作り、
-    // 置くのはその Window の画面なので、場所は仮のもの（隅の小さな四角）でよい
-    const at = tab.detached
-      ? placeOf({ x: 0, y: 0, w: 1, h: 1 }, props.zoom())
-      : (b ?? placeOf(insidePane(rectOf(area)), props.zoom()));
+    // 隠すときも、いったん枠の四角で作る（次の見回りで隠す）。枠の無いタブ（出していない・Detached Window にある。後のものは、
+    // 殻がその Window の中に隠して作り、置くのはその Window の画面）は、場所は仮のもの（隅の小さな四角）でよい
+    const area = tab.detached ? undefined : areaOf(tab.id);
+    const at = b ?? placeOf(area ?? { x: 0, y: 0, w: 1, h: 1 }, props.zoom());
     try {
       const url = await props.resolve(tab, tab.url);
       if (disposed || views.get(tab.id) !== v) {
@@ -272,26 +325,25 @@ export function BrowserArea(props: {
     }
     v.state = "open";
     props.onOpened(tab.id);
-    // 作り直した webview は前に来る。層を決め直させる
-    layer = null;
+    // 作った webview は、画面より前に来る。画面を前に出していたなら、出し直させる
+    if (front === "ui") front = null;
     // 作っている間にタブが Detached Window に移った（戻った）なら、殻が置いた先と画面の思い込みが違うことがあるが、
     // 移すとき・戻すときの知らせ（browser-detached）と見回りが、置き直す
     const heldElsewhere = untrack(
-      () => !!props.tabs.find((t) => t.id === tab.id)?.detached,
+      () => !!props.tabs().find((t) => t.id === tab.id)?.detached,
     );
     v.shown = heldElsewhere ? null : at;
     // 覚えていた表示の大きさ（#205）。作っている間に変えたものも、ここで当てる
-    const zoom = untrack(() => props.tabs.find((t) => t.id === tab.id)?.zoom);
+    const zoom = untrack(() => props.tabs().find((t) => t.id === tab.id)?.zoom);
     if (zoom !== undefined && zoom !== 1)
       void zoomTab(tab.id, zoom).catch(() => {});
     // 作っている間に出すタブが替わった（t j で先へ進んだ・グリッドに戻った）なら、隠す。
     // 子の webview は見える状態で作られ、見回り（tick）は今出しているタブしか見ないので、ここで隠さないとグリッドを覆ったまま残る
-    if (!heldElsewhere && untrack(() => props.shown?.id) !== tab.id)
-      hide(tab.id, v);
+    if (!heldElsewhere && !isShown(tab.id)) hide(tab.id, v);
     refreshStatus();
     // 作っている間に、タブのプロキシ（#409）が替わった（通すのをやめた・kisui serve が止まった）。下の作り直しの
     // createEffect は、作っている途中のタブを飛ばすので、ここで作り直す
-    const now = untrack(() => props.tabs.find((t) => t.id === tab.id));
+    const now = untrack(() => props.tabs().find((t) => t.id === tab.id));
     if (now && now.proxy?.port !== proxy) void recreate(now, v.shown);
   }
 
@@ -325,14 +377,14 @@ export function BrowserArea(props: {
    * 何もせず、Window が中身の無いまま残る。別の作り直しに置き換わっただけ（タブはある）なら、何もしない
    */
   function closeIfRemoved(id: string) {
-    if (untrack(() => props.tabs.some((t) => t.id === id))) return;
+    if (untrack(() => props.tabs().some((t) => t.id === id))) return;
     void closeTabView(id).catch(() => {});
   }
 
   // 閉じたタブの webview を壊す。殻がもう作ってあるタブ（ページが開いた新しい Window。#204）は、作らずにそのまま使う
   // （殻は隠して渡すので、出すタブなら見回り（tick）が置いて見せる）
   createEffect(() => {
-    for (const t of props.tabs)
+    for (const t of props.tabs())
       if (t.made && !views.has(t.id))
         views.set(t.id, {
           state: "open",
@@ -341,7 +393,7 @@ export function BrowserArea(props: {
           proxy: t.proxy?.port,
         });
     refreshStatus();
-    const alive = new Set(props.tabs.map((t) => t.id));
+    const alive = new Set(props.tabs().map((t) => t.id));
     for (const [id, v] of [...views]) {
       if (alive.has(id)) continue;
       views.delete(id);
@@ -354,13 +406,15 @@ export function BrowserArea(props: {
   // 出していないタブも作り直す（作ったあと隠す）。見回り（tick）に任せると、作り直すのは今出しているタブだけで、しかも
   // Window が隠れている間は WebView が requestAnimationFrame を止めて、見回りが動かない
   createEffect(() => {
-    for (const t of props.tabs) {
+    for (const t of props.tabs()) {
       const v = views.get(t.id);
       if (v?.state !== "open" || v.proxy === t.proxy?.port) continue;
       untrack(() => {
-        const shown = props.shown?.id === t.id;
-        if (shown) releaseLayer();
-        void recreate(t, shown ? bounds().b : null);
+        const b = isShown(t.id)
+          ? bounds(t.id, floatRects(), modalOpen()).b
+          : null;
+        inFront.delete(t.id);
+        void recreate(t, b);
       });
     }
   });
@@ -368,8 +422,8 @@ export function BrowserArea(props: {
   // 次の起動で Detached Window に開き直すタブ（#616）。出していなくても、ページを作っておく（作ったあと隠す）。
   // 隅の小さな四角で作る（見える状態で作られるので、隠すまでの間に画面を覆わないように）。Detached Window へ移すと、そこで置き直す
   createEffect(() => {
-    for (const id of props.prepare ?? []) {
-      const t = props.tabs.find((x) => x.id === id);
+    for (const id of props.prepare()) {
+      const t = props.tabs().find((x) => x.id === id);
       if (!t || t.detached || isNewTab(t) || views.has(id)) continue;
       untrack(
         () => void create(t, placeOf({ x: 0, y: 0, w: 1, h: 1 }, props.zoom())),
@@ -380,32 +434,32 @@ export function BrowserArea(props: {
   // Detached Window へ移したタブ（#608）。殻は、移すとき・戻すときにページを隠すので、「隠している」ことにしておく
   // （戻ってきて、出すタブなら、見回り（tick）が置き直して見せる）
   createEffect(() => {
-    for (const t of props.tabs) {
+    for (const t of props.tabs()) {
       if (!t.detached) continue;
       const v = views.get(t.id);
       if (v) v.shown = null;
       if (wantFocus === t.id) wantFocus = null;
-      if (layer?.tab === t.id) releaseLayer();
+      inFront.delete(t.id);
     }
   });
 
-  // 出すタブが替わったら、前のタブは隠す
-  createEffect((prev: string | undefined) => {
-    const id = props.shown?.id;
-    if (prev !== undefined && prev !== id) {
-      const v = views.get(prev);
-      if (v) hide(prev, v);
-      if (wantFocus === prev) wantFocus = null;
+  // 出すタブが替わったら、出さなくなったタブは隠す
+  createEffect((prev: readonly string[]) => {
+    const ids = props.shown().map((t) => t.id);
+    for (const id of prev) {
+      if (ids.includes(id)) continue;
+      const v = views.get(id);
+      if (v) hide(id, v);
+      if (wantFocus === id) wantFocus = null;
     }
-    refreshStatus();
-    return id;
-  }, undefined);
+    return ids;
+  }, []);
 
-  props.focusRef(() => {
-    const id = untrack(() => props.shown?.id);
-    if (!id) return;
+  /** 出しているタブ id のページにキーを向ける（作っている途中・隠している間なら、出たときに向ける）。 */
+  function focusPage(id: string) {
+    const tab = untrack(() => props.shown().find((t) => t.id === id));
     // Detached Window にあるページには、この Window からキーを向けない
-    if (untrack(() => props.shown?.detached)) return;
+    if (!tab || tab.detached) return;
     const v = views.get(id);
     if (
       v?.state === "open" &&
@@ -415,7 +469,56 @@ export function BrowserArea(props: {
       wantFocus = null;
       focusNow(id);
     } else wantFocus = id; // 重ねている間とリーダーの間は、重なりが消える・リーダーを出るのを待ち、見回りが向けられるようになってから向ける
-  });
+  }
+
+  /** 見回りの 1 つ分：タブ tab のページを、枠に合わせて置く。page は置いて見せているか、floating は浮かべるものが重なっているか。 */
+  function place(
+    tab: BrowserTab,
+    floats: readonly Bounds[],
+    modal: boolean,
+  ): { page: boolean; floating: boolean; hidden: boolean } {
+    const none = { page: false, floating: false, hidden: false };
+    // 新しいタブのページ（URL が空。#238）は、画面（NewTabPage）が描く。webview は、何かを開いて URL が決まってから作る。
+    // Detached Window にあるタブ（#608）は、ページがこの Window に無い。案内だけ出す。
+    // 枠がまだ描かれていなければ、次の見回りで置く
+    if (isNewTab(tab) || tab.detached || !areas.has(tab.id)) return none;
+    const { b, floating } = bounds(tab.id, floats, modal);
+    const hiding = { ...none, hidden: b === null };
+    const v = views.get(tab.id);
+    // 開けなかったタブは、URL を書き換えたら（URL バー）・プロキシを替えたら、作り直す
+    if (
+      !v ||
+      (v.state === "failed" &&
+        (v.url !== tab.url || v.proxy !== tab.proxy?.port))
+    ) {
+      void create(tab, b);
+      return hiding;
+    }
+    if (v.state !== "open") return hiding;
+    // 読み込みが、ページが出る前に失敗したタブ（#432）は、ページを隠して、失敗の表示を見せる。前のページが残って見えない
+    if (tab.loadError || b === null) {
+      hide(tab.id, v);
+      return hiding;
+    }
+    const wasHidden = v.shown === null;
+    if (!samePlace(v.shown, b)) {
+      void moveTab(tab.id, b).catch(() => {});
+      v.shown = b;
+    }
+    if (wasHidden) {
+      void showTabView(tab.id, true).catch(() => {});
+      // Detached Window から戻ったページは、画面より前に来ている。画面を前に出していたなら、出し直させる
+      if (front === "ui") front = null;
+      // ダイアログを閉じたあと、画面のどこにもキーが無ければ、ページに戻す
+      if (
+        wantFocus === null &&
+        nothingFocused() &&
+        untrack(props.active) === tab.id
+      )
+        wantFocus = tab.id;
+    }
+    return { page: true, floating, hidden: false };
+  }
 
   // 位置が変わるのは、大きさの変化のほかに、サイドバーの幅の変更・Notice の出し入れなどもある。
   // 出している間は毎フレーム見て、変わったときだけ殻に送る。Window の形だけが変わったとき（測った場所は同じ）は、
@@ -428,62 +531,42 @@ export function BrowserArea(props: {
       .catch(() => {});
     const tick = () => {
       raf = requestAnimationFrame(tick);
-      const tab = props.shown;
-      if (!tab) {
+      const shown = props.shown();
+      if (shown.length === 0) {
         releaseLayer();
         return;
       }
-      // 新しいタブのページ（URL が空。#238）は、画面（NewTabPage）が描く。webview は、何かを開いて URL が決まってから作る
-      if (isNewTab(tab)) {
-        releaseLayer();
-        setHidden(false);
-        return;
+      const floats = floatRects();
+      const modal = modalOpen();
+      const pages: string[] = [];
+      const hiding: string[] = [];
+      let floating = false;
+      for (const tab of shown) {
+        const r = place(tab, floats, modal);
+        if (r.page) pages.push(tab.id);
+        if (r.hidden) hiding.push(tab.id);
+        floating ||= r.floating;
       }
-      // Detached Window にあるタブ（#608）は、ページがこの Window に無い。案内だけ出す
-      if (tab.detached) {
-        releaseLayer();
-        setHidden(false);
-        return;
-      }
-      const { b, floating } = bounds();
       floatingNow = floating;
-      setHidden(b === null);
-      const v = views.get(tab.id);
-      // 開けなかったタブは、URL を書き換えたら（URL バー）・プロキシを替えたら、作り直す
+      setHidden((was) =>
+        was.size === hiding.length && hiding.every((id) => was.has(id))
+          ? was
+          : new Set(hiding),
+      );
+      if (pages.length === 0) {
+        releaseLayer();
+        return;
+      }
+      cutGround(pages);
+      setLayer(pages, floating);
       if (
-        !v ||
-        (v.state === "failed" &&
-          (v.url !== tab.url || v.proxy !== tab.proxy?.port))
+        wantFocus !== null &&
+        pages.includes(wantFocus) &&
+        mayFocusPage(floating, props.leaderOpen())
       ) {
-        void create(tab, b);
-        return;
-      }
-      if (v.state !== "open") return;
-      // 読み込みが、ページが出る前に失敗したタブ（#432）は、ページを隠して、失敗の表示（下）を見せる。前のページが残って見えない
-      if (tab.loadError) {
-        releaseLayer();
-        hide(tab.id, v);
-        return;
-      }
-      if (b === null) {
-        releaseLayer();
-        hide(tab.id, v);
-        return;
-      }
-      const wasHidden = v.shown === null;
-      if (!samePlace(v.shown, b)) {
-        void moveTab(tab.id, b).catch(() => {});
-        v.shown = b;
-      }
-      if (wasHidden) {
-        void showTabView(tab.id, true).catch(() => {});
-        // ダイアログを閉じたあと、画面のどこにもキーが無ければ、ページに戻す
-        if (wantFocus === null && nothingFocused()) wantFocus = tab.id;
-      }
-      setLayer(tab.id, floating);
-      if (wantFocus === tab.id && mayFocusPage(floating, props.leaderOpen())) {
+        const id = wantFocus;
         wantFocus = null;
-        focusNow(tab.id);
+        focusNow(id);
       }
     };
     raf = requestAnimationFrame(tick);
@@ -498,57 +581,17 @@ export function BrowserArea(props: {
     });
   });
 
-  return (
-    <div
-      class="pane browser-area"
-      ref={area}
-      hidden={!props.shown}
-      onMouseDown={(e) => {
-        if (e.target !== e.currentTarget) return;
-        e.preventDefault();
-        props.onEdge();
-      }}
-    >
-      <Show when={props.shown}>
-        {(t) => (
-          <Show
-            when={t().loadError}
-            fallback={
-              <p class="browser-note" role="status">
-                {t().detached
-                  ? T("browser.detached")
-                  : status() === "opening"
-                    ? T("browser.opening", { url: t().url })
-                    : status() === "failed"
-                      ? T("browser.failed", { url: t().url })
-                      : hidden()
-                        ? T("browser.hidden")
-                        : ""}
-              </p>
-            }
-          >
-            {(e) => (
-              // 読み込みが、ページが出る前に失敗した（#432）。ページ（子の webview）は隠してあり、開こうとした URL と理由を出す。
-              // 文字は、そのまま文字として出す（URL・OS の説明に、ページが選んだ文字が入ることがあるため）
-              <div class="browser-load-error" role="alert">
-                <h2>{T("browser.loadFailed.title")}</h2>
-                <p class="browser-load-error-url">{e().url}</p>
-                <p>{T(reasonKey(e().reason))}</p>
-                <Show when={isCertReason(e().reason)}>
-                  <p class="browser-note">{T("browser.loadFailed.certNote")}</p>
-                </Show>
-                <Show when={e().detail}>
-                  <p class="browser-note">{e().detail}</p>
-                </Show>
-                <Button variant="primary" onClick={() => props.onRetry(t().id)}>
-                  {T("browser.loadFailed.retry")}
-                </Button>
-              </div>
-            )}
-          </Show>
-        )}
-      </Show>
-      {props.children}
-    </div>
-  );
+  return {
+    /** タブ id の枠の要素を渡す（BrowserPane.tsx。枠が無くなったら undefined） */
+    setArea(id: string, el: HTMLElement | undefined) {
+      if (el) areas.set(id, el);
+      else areas.delete(id);
+    },
+    focusPage,
+    /** タブ id のページの様子（案内の文に使う） */
+    statusOf(id: string): PageStatus {
+      viewsVersion();
+      return { view: views.get(id)?.state, hidden: hidden().has(id) };
+    },
+  };
 }

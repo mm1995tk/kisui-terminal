@@ -4,6 +4,7 @@ import { describe, it } from "node:test";
 
 import {
   floatsOver,
+  groundPath,
   insidePane,
   mayFocusPage,
   OVERLAY_SELECTORS,
@@ -151,5 +152,25 @@ describe("重なるものの印（#439）", () => {
       "../../notifications/ScaleToast.tsx",
     ])
       assert.match(read(rel), /\sdata-overlay=/, rel);
+  });
+});
+
+describe("画面をページより前に出している間の、ページのまわりの地", () => {
+  const ground = { x: 300, y: 0, w: 900, h: 800 };
+
+  it("ページが無ければ、くり抜かない", () => {
+    assert.equal(groundPath(ground, []), 'path(evenodd, "M0 0h900v800h-900z")');
+  });
+
+  it("並んだページの所を、地の左上から数えた場所で 1 つずつくり抜く", () => {
+    const y = 8 + PAGE_INSET;
+    const h = 784 - PAGE_INSET;
+    assert.equal(
+      groundPath(ground, [
+        { x: 308, y: 8, w: 438, h: 784 },
+        { x: 754, y: 8, w: 438, h: 784 },
+      ]),
+      `path(evenodd, "M0 0h900v800h-900zM8 ${y}h438v${h}h-438zM454 ${y}h438v${h}h-438z")`,
+    );
   });
 });

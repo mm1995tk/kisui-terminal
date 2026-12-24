@@ -125,10 +125,10 @@ describe("メインウィンドウの CSS の並び", () => {
       "ui/main-window/layout.css",
       // Pane の枠（.pane の規則だけを持ち、中身の規則と重ならない）。中身の CSS より先に読む
       "#base/panes/pane.css",
-      "ui/main-window/content/browser/browser.css",
-      "ui/main-window/commands/LeaderMenu.module.css",
       // Pane の並びと Pane border（.pane-grid・.pane-bar・.pane-others の規則だけを持つ）
       "#base/panes/pane-grid.css",
+      "ui/main-window/content/browser/browser.css",
+      "ui/main-window/commands/LeaderMenu.module.css",
       // 字の定義（@font-face だけ）。起動のときに index.tsx が先に読むので、実際にはいちばん先に並ぶ
       "ui/styles/jetbrains-mono.css",
       "ui/styles/symbols-nerd-font.css",

@@ -13,7 +13,7 @@ import {
 import { createFileSource } from "./fileSource.ts";
 
 /**
- * 動画のペイン（#555）。ターミナルのペインと同じ升目に並ぶ（TerminalGrid）。shj が頼んだ動画を media.read で取って
+ * 動画のペイン（#555）。ターミナルのペインと同じ升目に並ぶ（PaneGrid）。shj が頼んだ動画を media.read で取って
  * <video> で再生する（取るのは fileSource.ts）。見出しの × で閉じる。キーは、このペインにキーが向いているときだけ
  * 受ける：空白と k は再生・停止、← → は 5 秒、j l は 10 秒、m は消音。GUI のショートカット
  * （リーダー・Cmd+D など）はここで止めず、いつも通り GUI が受ける。隠したら止める（音が鳴り続けないように。戻しても再開しない）。

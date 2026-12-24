@@ -3,10 +3,10 @@
 // タブのページは子の webview で、kisui-terminal の画面（メインの webview の DOM）より上に重なる。
 // そのまま重ねると、右下の Notice・リーダーの案内・右クリックのメニュー・ダイアログが隠れてしまう。そこで:
 // - ダイアログ（真ん中に出して後ろを触らせないもの）が出ている間は、ページを隠す（答えるまで、ほかの操作は止まるため）。
-// - ほかの重なるものは、自分に印（OVERLAY_SELECTORS の属性）を付けて、避け方を決める。BrowserArea.tsx は印だけを見る
+// - ほかの重なるものは、自分に印（OVERLAY_SELECTORS の属性）を付けて、避け方を決める。pageViews.ts は印だけを見る
 //   （物の種類ごとのクラス名では選ばない。避け方の振り分けを 1 か所にそろえるため。#439）。
 //   - 浮かべるもの（data-overlay。右下の Notice・リーダーの案内とキャラクター・右クリックのメニュー・ページ内検索の欄・
-//     トースト）：macOS ではページを縮めず、画面をページより前に出して、ページの上に重ねる（BrowserArea.tsx の floatsOver。
+//     トースト）：macOS ではページを縮めず、画面をページより前に出して、ページの上に重ねる（pageViews.ts の floatsOver。
 //     ページはすりガラス越しに見え、重なっている間は操作できない。Notice は閉じるまで残るので、閉じるまでページを操作できない。#439）。
 //     ほかの OS は、ページの下の端をそれの上の端まで上げて避ける（縦だけ縮める。横に縮めると、ページの組み直しで文の折り返しが
 //     変わり、読んでいた所を見失うため）。縮めると低くなりすぎる（MIN_HEIGHT より低い）ときは隠す。
@@ -16,7 +16,7 @@ import type { Bounds, Placement } from "../../../../features/browser/os.ts";
 
 export type { Bounds, Placement };
 
-/** 重なるものが自分に付ける印（属性）。BrowserArea.tsx は、この印でだけ重なるものを探す。 */
+/** 重なるものが自分に付ける印（属性）。pageViews.ts は、この印でだけ重なるものを探す。 */
 export const OVERLAY_SELECTORS = {
   /** ページの上に浮かべる（macOS は縮めずに重ねる。ほかの OS は、ページの下の端を上げて避ける） */
   float: "[data-overlay]",
@@ -68,6 +68,24 @@ export function pageBounds(
   return { x: area.x, y, w: area.w, h };
 }
 
+/**
+ * 画面をページより前に出している間の、地の形（CSS の clip-path）。ground（地の要素の四角）から、ページの枠 pages の所だけを
+ * くり抜く（くり抜いた所から、後ろのページが見える）。角の丸い枠の角からは見えないように、PAGE_INSET だけ内側をくり抜く。
+ */
+export function groundPath(ground: Bounds, pages: readonly Bounds[]): string {
+  const rect = (x: number, y: number, w: number, h: number) =>
+    `M${x} ${y}h${w}v${h}h${-w}z`;
+  const holes = pages.map((p) =>
+    rect(
+      p.x - ground.x,
+      p.y - ground.y + PAGE_INSET,
+      p.w,
+      Math.max(0, p.h - PAGE_INSET),
+    ),
+  );
+  return `path(evenodd, "${[rect(0, 0, ground.w, ground.h), ...holes].join("")}")`;
+}
+
 /** CSS ピクセルの四角を、Window の論理ピクセルにする（画面全体の大きさ zoom を掛ける）。端は整数に丸める。 */
 export function toLogical(b: Bounds, zoom: number): Bounds {
   const x = Math.round(b.x * zoom);
@@ -98,7 +116,7 @@ export function placeIn(
 
 /**
  * ページの上に浮かべる（縮めずに、ページの上に重ねる）ものが、ページを出す場所に重なっているか。
- * 重なっていれば、画面（メインの webview）をページより前に出し、ページはすりガラス越しに見せる（BrowserArea.tsx）。
+ * 重なっていれば、画面（メインの webview）をページより前に出し、ページはすりガラス越しに見せる（pageViews.ts）。
  */
 export function floatsOver(area: Bounds, floats: readonly Bounds[]): boolean {
   return floats.some((o) => o.w > 0 && o.h > 0 && overlaps(area, o));

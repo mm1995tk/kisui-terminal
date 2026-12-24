@@ -7,6 +7,11 @@
   border: var(--pane-gap) solid var(--color-ground);
 }
 
+.detached-db-pane {
+  position: absolute;
+  inset: 0;
+}
+
 /* コピーできなかったことを、少しの間だけ下に 1 行で出す */
 .detached-db-note {
   position: absolute;

@@ -1,4 +1,4 @@
-// Browser tab のページ（子の webview）ができるのを待つ人の記録（#617）。画面（BrowserArea）がページを作り終えた・作れなかったと知らせ、
+// Browser tab のページ（子の webview）ができるのを待つ人の記録（#617）。画面（pageViews）がページを作り終えた・作れなかったと知らせ、
 // 作ったばかりのタブを Detached Window へ移す操作（features/workspaces/detach.ts の detachNew）が、それを待つ。Solid にも画面にも触らない。
 
 /** 待つ人の記録を作る。 */

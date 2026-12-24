@@ -63,7 +63,6 @@ import type { SqlCompletionSource } from "../../../features/db/sqlCompletion.ts"
 import { Button } from "../../components/Button.tsx";
 import type { EditorView } from "@codemirror/view";
 import { SqlEditor } from "./SqlEditor.tsx";
-import "#base/panes/pane.css";
 import styles from "./DbTabView.module.css";
 
 /** DB のタブの画面。 */
@@ -189,7 +188,7 @@ export function DbTabView(props: {
 
   return (
     <div
-      class={`pane ${styles.root}`}
+      class={styles.root}
       role="region"
       aria-label={T("db.view.label", { connection: props.connection })}
       data-place="db"
