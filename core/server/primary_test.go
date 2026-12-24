@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"net"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -17,6 +18,8 @@ import (
 func TestPrimaryRefusesUnknownRequests(t *testing.T) {
 	t.Setenv("HOME", normalizePath(t.TempDir()))
 	_, sock := startFast(t)
+	path := filepath.Join(filepath.Dir(sock), ctl.ServePrimaryName)
+	waitFor(t, "the socket for the commands in the panes", func() bool { _, err := os.Stat(path); return err == nil })
 	for _, line := range []string{
 		`{"termId":"t1","socket":"/run/a.sock","pid":11,"protocol":1,"root":"/x"}`,
 		`{"termId":"t1","socket":"/run/a.sock","pid":11,"protocol":99}`,
@@ -24,7 +27,7 @@ func TestPrimaryRefusesUnknownRequests(t *testing.T) {
 		`not json`,
 		strings.Repeat("x", maxPrimaryLine+1),
 	} {
-		c, err := net.Dial("unix", filepath.Join(filepath.Dir(sock), ctl.ServePrimaryName))
+		c, err := net.Dial("unix", path)
 		if err != nil {
 			t.Fatal(err)
 		}
