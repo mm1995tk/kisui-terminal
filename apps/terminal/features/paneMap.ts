@@ -13,6 +13,7 @@ import {
   type Rect,
   type SplitDir,
 } from "#base/panes/tree.ts";
+import type { PaneClosed } from "./group.ts";
 
 /** 地図の 1 つのペイン。 */
 export interface PaneCell {
@@ -41,7 +42,8 @@ export interface PaneMapPort {
   /** id を dir に分けてターミナルを足す。足せたら、足した Pane の id */
   splitPane: (dir: SplitDir, id: string) => Promise<string | undefined>;
   swapPane: (id: string, dir: Direction) => boolean;
-  closePane: (id: string) => boolean;
+  /** 閉じる。"asked" なら、閉じてよいかを App が自分の Pane の中で確かめる（キーはもうそこに向けた）ので、Dialog は閉じる */
+  closePane: (id: string) => PaneClosed;
   setZoom: () => unknown;
   canZoom: () => boolean;
   /** 種類の違う Pane を並べる・外す。渡さなければできない（Detached Window） */

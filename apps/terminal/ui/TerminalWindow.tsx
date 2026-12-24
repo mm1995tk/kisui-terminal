@@ -52,6 +52,7 @@ function kindLabel({ kind, app }: Pick<PaneCell, "kind" | "app">): string {
  * 地図として並べ、1 つを選んで操作する（フォーカスを移す・分ける・隣と入れ替える・自分だけのタブに出す・閉じる・フォーカスしているペインだけを
  * 出す・リサイズモードに入る）。分けるときは、足すもの（ターミナル・ブラウザ・DB・別のタブ）を選べる。
  * Workspace switcher と同じく、選ぶだけでは実際のフォーカスは動かない。分ける・入れ替える・閉じる・隠すは押したときに行い、Dialog は開いたまま（結果が地図に出る）。
+ * App のペインを閉じるときだけは、閉じる（保存していないものを、App がペインの中で確かめる）。
  * タブを作る・閉じる・名前を変える・移すは、ここには置かない（Workspace switcher。リーダーの `t` `n`）。
  * キーは terminalWindowKey.ts、決まりは docs/key-design.md。ペインを 1 回押すと選ぶだけで、ダブルクリックでフォーカスを移す（Enter と同じ）。
  */
@@ -108,7 +109,10 @@ export function TerminalWindow(props: {
   });
 
   function close(id: string) {
-    if (props.panes.closePane(id)) acted = true;
+    const closed = props.panes.closePane(id);
+    if (closed) acted = true;
+    // App が、閉じてよいかを自分の Pane の中で確かめる。この Dialog が開いたままだと、後ろに隠れ、キーも届かない
+    if (closed === "asked") props.onCancel(acted);
   }
 
   /** 選んでいるペイン id の dir の側に、what を足す。 */

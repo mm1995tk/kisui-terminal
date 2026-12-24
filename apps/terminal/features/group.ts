@@ -59,6 +59,12 @@ function sameExtra(a: ExtraPane, b: ExtraPane): boolean {
   );
 }
 
+/**
+ * 欄を閉じる操作の結果。false：その欄が無い。true：閉じた。"asked"：App に頼んだ。App は、保存していないものがあれば、自分の欄の中で
+ * 人に確かめる（無ければ、すぐに終わって閉じる）。呼んだ側は、その欄が見えるようにして、キーを向ける
+ */
+export type PaneClosed = boolean | "asked";
+
 /** 1 つのワークスペースのターミナルの並びと、今使っている 1 つ（active）を持つ。並びか active が変わったら onChange を呼ぶ。 */
 export class TermGroup {
   private readonly port: TermPort;
@@ -427,12 +433,12 @@ export class TermGroup {
   }
 
   /** ターミナルでない欄を閉じる（欄の閉じるボタン・Cmd+W）。shj には extra.close を送る。 */
-  closeExtra(id: string): void {
+  closeExtra(id: string): PaneClosed {
     const cover = [...this.coverMap].find(([, x]) => x.id === id);
     const x = cover?.[1] ?? this.extraList.find((x) => x.id === id);
-    if (!x) return;
+    if (!x) return false;
     const answer = this.closers.get(id)?.();
-    if (answer === "asked") return;
+    if (answer === "asked") return answer;
     this.extraList = this.extraList.filter((x) => x.id !== id);
     this.coverMap = new Map([...this.coverMap].filter(([, x]) => x.id !== id));
     this.closingExtras.add(id);
@@ -455,6 +461,7 @@ export class TermGroup {
       });
     if (this.extraCurrent === id) this.extraCurrent = undefined;
     this.changed();
+    return true;
   }
 
   /** termId の欄を active にする（shj が欄を出した。#553）。無ければ false。 */
@@ -586,27 +593,21 @@ export class TermGroup {
       });
   }
 
-  /** 今使っている欄（ターミナルでも、ターミナルでない欄でも）を閉じる（Cmd+W）。閉じる欄が無ければ false。閉じたら true。 */
-  closeActive(): boolean {
+  /** 今使っている欄（ターミナルでも、ターミナルでない欄でも）を閉じる（Cmd+W）。 */
+  closeActive(): PaneClosed {
     const id = this.activeId;
     return id !== undefined && this.closePane(id);
   }
 
   /**
    * id の欄（ターミナルでも、ターミナルでない欄でも）を閉じる（ターミナルのタブの Dialog の x）。どの欄も閉じられる。
-   * 最後のターミナルを閉じると、serve がタブ（ワークスペース）ごと閉じる。その欄が無ければ false。閉じたら true。
+   * 最後のターミナルを閉じると、serve がタブ（ワークスペース）ごと閉じる。
    * App を出しているターミナルの欄なら、App だけを閉じて、ターミナルに戻る。
    */
-  closePane(id: string): boolean {
+  closePane(id: string): PaneClosed {
     const cover = this.coverMap.get(id);
-    if (cover) {
-      this.closeExtra(cover.id);
-      return true;
-    }
-    if (this.extraList.some((x) => x.id === id)) {
-      this.closeExtra(id);
-      return true;
-    }
+    if (cover) return this.closeExtra(cover.id);
+    if (this.extraList.some((x) => x.id === id)) return this.closeExtra(id);
     const l = this.links.find((x) => x.id === id);
     if (!l) return false;
     this.closeTerm(l);

@@ -325,10 +325,10 @@ describe("TermGroup", () => {
     );
     let asks = 0;
     g.setCloser("x1", () => (++asks === 1 ? "asked" : "silent"));
-    g.closeExtra("x1");
+    assert.equal(g.closePane("x1"), "asked");
     assert.deepEqual(extraIds(g), ["x1"]);
     assert.equal(f.calls.length, 0);
-    g.closeExtra("x1");
+    assert.equal(g.closePane("x1"), true);
     assert.deepEqual(extraIds(g), []);
     assert.equal(f.calls.at(-1)?.method, "extra.close");
     assert.equal(f.calls.at(-1)?.params.force, true);
@@ -434,7 +434,7 @@ describe("TermGroup", () => {
     // App が受ければ、App が終わるまで出したまま
     let asks = 0;
     g.setCloser("x1", () => (++asks === 1 ? "asked" : "silent"));
-    assert.equal(g.closeActive(), true);
+    assert.equal(g.closeActive(), "asked");
     assert.equal(g.coverOf("t2")?.id, "x1");
     assert.equal(g.closeActive(), true);
     assert.equal(g.coverOf("t2"), undefined);

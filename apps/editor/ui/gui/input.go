@@ -88,7 +88,9 @@ func (s *Session) handle(m request) {
 	case "terminalFailed":
 		s.apply(func() []core.Effect { s.core.Status.Fail(errors.New(m.Error)); return nil })
 	case "close":
-		s.apply(s.core.Quit)
+		if s.apply(s.core.AskQuit); !s.leaving {
+			s.tell(askingMsg{T: "asking"})
+		}
 	}
 }
 

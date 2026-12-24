@@ -41,5 +41,6 @@
 {"from":"shj","message":{"t":"foot","bars":[{"left":[{"s":" NOR ","fg":"cursor.fg","bg":"mode.normal","b":true},{"s":" ","fg":"status.fg"}],"right":[{"s":"4:9 (29 chars selected)   Tab   plaintext   test ","fg":"status.fg"}],"bg":"accent","shrink":1,"give":"cut"}]}}
 {"from":"window","message":{"t":"hold","key":"0.text","from":2,"to":5}}
 {"from":"window","message":{"t":"close"}}
-{"from":"shj","message":{"t":"foot","bars":[{"left":[{"s":" NOR ","fg":"cursor.fg","bg":"mode.normal","b":true},{"s":"    There are 1 unsaved files. Press Ctrl+Q again to discard them and quit","fg":"status.fg"}],"right":[{"s":"4:9 (29 chars selected)   Tab   plaintext   test ","fg":"status.fg"}],"bg":"status.error.bg","shrink":1,"give":"cut"}]}}
-{"from":"shj","message":{"t":"popups","popups":[{"name":"confirm","at":{"kind":"place","place":"foot"},"title":"There are 1 unsaved files. Press Ctrl+Q again to discard them and quit"}]}}
+{"from":"shj","message":{"t":"asking"}}
+{"from":"shj","message":{"t":"foot","bars":[{"left":[{"s":" NOR ","fg":"cursor.fg","bg":"mode.normal","b":true},{"s":"    Discard 1 unsaved files and close? (y/n)","fg":"status.fg"}],"right":[{"s":"","fg":"status.fg"}],"bg":"status.error.bg","shrink":1,"give":"cut"}]}}
+{"from":"shj","message":{"t":"popups","popups":[{"name":"confirm","at":{"kind":"place","place":"foot"},"title":"Discard 1 unsaved files and close? (y/n)","body":[{"kind":"list","items":[{"key":"y","label":[{"s":"Discard and close"}]},{"key":"n","label":[{"s":"Keep editing"}]}],"active":-1,"top":0,"total":2,"flow":"line"}]}]}}

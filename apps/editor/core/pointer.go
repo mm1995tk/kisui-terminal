@@ -246,7 +246,7 @@ func (a *Core) PressItem(name PopupName, list, row int) []Effect {
 	case PopupSearch:
 		return a.pressSearch(list, row)
 	case PopupConfirm:
-		if keys := confirmKeys(); a.Confirm != nil && row >= 0 && row < len(keys) {
+		if keys := confirmKeys(); a.yesNo() != nil && row >= 0 && row < len(keys) {
 			return a.handleConfirmKey(keys[row])
 		}
 	case PopupFind, PopupPoint, PopupHover, PopupSignature, PopupCard, PopupComposer, PopupMenu, PopupContext, PopupProposal, PopupKeys, PopupTrust, PopupCmdline:
