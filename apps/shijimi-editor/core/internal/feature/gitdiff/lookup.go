@@ -200,13 +200,17 @@ type Pulled struct {
 	Err error
 }
 
-// TakePull looks up the pull request shown again once it was pulled.
+// TakePull looks up the pull request shown again once it was pulled. With none
+// shown any more (its list could not be read meanwhile, see Apply) the list is
+// read again: HEAD has moved.
 func (g *State) TakePull(m Pulled) []Outcome {
 	switch {
 	case m.Seq != g.PrSeq:
 		return nil
 	case m.Err != nil:
 		return refused(msg.Of(m.Err))
+	case !g.PrShown():
+		return g.Reload()
 	}
 	return g.RefreshPR(false)
 }

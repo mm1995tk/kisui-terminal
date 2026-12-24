@@ -281,6 +281,24 @@ func TestCheckoutAndPull(t *testing.T) {
 	}
 }
 
+// When the list of the pull request could not be read while it was pulled, diff
+// mode compares with HEAD by the time the pull ends: there is no pull request
+// to look up again, but HEAD has moved.
+func TestPulledAfterTheListFailed(t *testing.T) {
+	g := closed()
+	g.Show(BasePR, RightWork, pull(7, "b"))
+	g.RefreshPR(true)
+	failed := loaded(g, errors.New("no"))
+	failed.Base = BasePR
+	if g.Apply(failed, ""); g.PrShown() {
+		t.Fatal("setup: the pull request is still shown")
+	}
+	outs := g.TakePull(Pulled{Seq: g.PrSeq, Err: nil})
+	if last(t, outs, 1) != (Read{Gen: g.Gen, Base: BaseHead, Right: RightWork, PR: nil}) {
+		t.Errorf("pulled: %#v", outs)
+	}
+}
+
 // The list is read again every third tick, and at once when a file changed.
 func TestTick(t *testing.T) {
 	g := closed()

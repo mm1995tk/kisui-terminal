@@ -92,3 +92,22 @@ func TestReloadPRTakesTheNewHead(t *testing.T) {
 		t.Fatalf("HEAD = %s after the pull, want %s", got, second)
 	}
 }
+
+// A pull that ends after the list of changes could not be read any more finds
+// no pull request to read again.
+func TestPullEndsAfterTheListFailed(t *testing.T) {
+	a, _ := prApp(t)
+	a.Review.Sync = prdata.Sync{Known: true, Ahead: 0, Behind: 1, NotFetched: false}
+	if a.ReloadPR(); tt(a.Status.Msg) != "gd.pulling()" {
+		t.Fatalf("setup: msg = %s", tt(a.Status.Msg))
+	}
+	gitIn(t, a.Root, "branch", "-q", "-D", "main")
+	settle(a, a.ReloadChanges())
+	if a.Gd.PrShown() {
+		t.Fatal("setup: the pull request is still shown")
+	}
+	settle(a, a.Update(prPulledMsg{Seq: a.Gd.PrSeq, Err: nil}))
+	if a.Gd.PrShown() || a.Gd.Loading || !a.Gd.Err.IsZero() {
+		t.Errorf("after the pull: %+v", a.Gd)
+	}
+}
