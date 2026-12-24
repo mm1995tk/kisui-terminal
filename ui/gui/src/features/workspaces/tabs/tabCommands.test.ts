@@ -7,7 +7,7 @@ import {
 } from "../../commands/windowRun.ts";
 import type { Machine } from "../../sessions/machines.ts";
 import { LOCAL } from "../../sessions/shell.ts";
-import { browserKey, dbKey, termKey, type GwsState } from "../model.ts";
+import { browserKey, dbKey, refKey, termKey, type GwsState } from "../model.ts";
 import type { Row } from "../rows.ts";
 import { createTabCommands, findTabs, tabEntries } from "./tabCommands.ts";
 
@@ -47,6 +47,7 @@ const row = (
     gws,
     tabs: {
       shown,
+      active: shown,
       focused,
       items: items.map(([key, title]) => ({ key, title })),
     },
@@ -82,7 +83,7 @@ function setup(
     granted?: boolean;
     askEach?: boolean;
     down?: string[];
-    close?: "closed" | "running";
+    close?: "closed" | "running" | "unsaved";
     rows?: Row[];
   } = {},
 ) {
@@ -108,7 +109,7 @@ function setup(
     anyAskEach: () => opts.askEach === true,
     tabs: {
       activateTab: (gid, ref) => calls.push(["show", gid, ref.kind]),
-      closeTabRow: (gid, key) => calls.push(["closeRow", gid, key]),
+      closeContent: (ref) => calls.push(["closeContent", refKey(ref)]),
       closeTermTabNow: async (target, ws, force) => {
         calls.push(["closeTerm", target, ws, force]);
         return opts.close ?? "closed";
@@ -339,18 +340,20 @@ describe("kisui tab の操作", () => {
     await run("tab.close", { tab: "dbmain" });
     await run("tab.close", { tab: "wbuild", force: true });
     assert.deepEqual(calls, [
-      ["closeRow", "gaaaaaaaaaa", browserKey("tpage")],
-      ["closeRow", "gbbbbbbbbbb", dbKey("dbmain")],
-      ["closeTerm", "build", "wbuild", true],
+      ["closeContent", browserKey("tpage")],
+      ["closeContent", dbKey("dbmain")],
+      ["closeTerm", "build", "wbuild", "unsaved"],
     ]);
   });
 
-  it("close：プログラムが動いている Terminal tab は、--force を案内して断る（code は busy）", async () => {
-    const { run, calls } = setup({ close: "running" });
-    const e = await refusal(() => run("tab.close", { tab: "ci" }));
-    assert.equal(e.code, "busy");
-    assert.ok(e.message.includes("--force"));
-    assert.deepEqual(calls, [["closeTerm", "build", "wbuild", false]]);
+  it("close：プログラムが動いている・保存していない App のある Terminal tab は、--force を案内して断る（code は busy）", async () => {
+    for (const close of ["running", "unsaved"] as const) {
+      const { run, calls } = setup({ close });
+      const e = await refusal(() => run("tab.close", { tab: "ci" }));
+      assert.equal(e.code, "busy");
+      assert.ok(e.message.includes("--force"));
+      assert.deepEqual(calls, [["closeTerm", "build", "wbuild", false]]);
+    }
   });
 
   it("close：「操作のたびに聞く」Pane があるうちは、リモートの Machine に手元の PC の Terminal tab を閉じさせない", async () => {

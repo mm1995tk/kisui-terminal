@@ -4,13 +4,23 @@
 // - 移す・戻すを、同じ 1 つの操作で行き来する（toggle）。
 // - Main Window でタブを選んだとき、そのタブが Detached Window にあれば、その Window を前に出す。
 // - Detached Window の画面からの頼み（タブを戻す・ワークスペースやタブを切り替える）を、Main Window で行う。
+// - 1 つの Tab に、種類やマシンの違う Pane を並べているとき（#753）は、並べた中身を全部、1 つの Window へ移す・戻す。殻の命令は中身
+//   1 つずつなので、最初の中身で作った Window に、残りを足していく。途中で移せなければ、移した分を戻す。
 // 画面にも Tauri にも触らない。殻とのやりとりは受け取った DetachOs で行い、本物は infrastructure/tauri/detach.ts にある。
 import { T } from "../../i18n/index.ts";
-import { createEffect, on, onCleanup, onMount, untrack } from "solid-js";
+import {
+  createEffect,
+  createSignal,
+  on,
+  onCleanup,
+  onMount,
+  untrack,
+} from "solid-js";
 
 import type { SwitcherStart } from "../commands/run.ts";
 import type { Problem } from "../problem.ts";
 import { refKey, type BrowserRef, type TabRef } from "./model.ts";
+import type { SavedTab } from "./restoreDetached.ts";
 
 /** 知らせを聞くのをやめる関数。 */
 type Off = () => void;
@@ -18,18 +28,31 @@ type Off = () => void;
 /** Detached Window の画面が Main Window に頼めること（殻の REQUESTS と同じ）。 */
 export type DetachedRequest = "attach" | "workspace" | "tab" | "newTab";
 
+/** 殻から Main Window の画面に届く頼み。close は、利用者が、中身を並べた Window を閉じようとしたとき（殻だけが送る）。 */
+export type DetachedAsk = DetachedRequest | "close";
+
+/** 殻から届く頼み 1 つ。label は殻が付けたもの（どの Window から来たか）。tabs は、close のとき、その Window が持っているタブ全部。 */
+export interface DetachedAskEvent {
+  label: string;
+  op: DetachedAsk;
+  tabs?: readonly SavedTab[];
+}
+
 /** 殻とのやりとり（本物は infrastructure/tauri/detach.ts）。 */
 export interface DetachOs {
-  /** タブを、新しい Detached Window へ移す。できなければ（ページがまだ無い Browser tab など）理由を付けて失敗する。 */
-  detach(tab: TabRef): Promise<void>;
-  /** タブを Main Window へ戻す（Detached Window は閉じる）。 */
+  /**
+   * タブを、新しい Detached Window（into があれば、その Window）へ移し、その Window のラベルを返す。できなければ（ページがまだ無い
+   * Browser tab など）理由を付けて失敗する。
+   */
+  detach(tab: TabRef, into?: string): Promise<string>;
+  /** タブを Main Window へ戻す（Detached Window は、持っているタブが無くなったら閉じる）。 */
   attach(tab: TabRef): Promise<void>;
+  /** Browser tab のページ（子の webview）を閉じ、持っている Detached Window からも外す。もう無ければ何もしない。 */
+  closePage(tab: BrowserRef): Promise<void>;
   /** Detached Window（label）を前に出す。 */
   focusWindow(label: string): Promise<void>;
-  /** Detached Window の画面の頼み。label は殻が付けたもの（どの Window から来たか）。 */
-  onRequest(
-    h: (e: { label: string; op: DetachedRequest }) => void,
-  ): Promise<Off>;
+  /** Detached Window の画面の頼み。 */
+  onRequest(h: (e: DetachedAskEvent) => void): Promise<Off>;
 }
 
 /**
@@ -48,6 +71,18 @@ export function windowToRaise(
   return label || undefined;
 }
 
+/** 殻の並びのタブを、記録のタブと同じ refKey の TabRef にする（題・接続は分からないので空）。 */
+function refOfSaved(t: SavedTab): TabRef {
+  switch (t.kind) {
+    case "term":
+      return { kind: "term", target: t.machine, ws: t.workspace, title: "" };
+    case "db":
+      return { kind: "db", id: t.id, target: "", connection: "" };
+    case "browser":
+      return t;
+  }
+}
+
 /** createDetach が返す持ち物。 */
 export type Detach = ReturnType<typeof createDetach>;
 
@@ -56,7 +91,9 @@ export function createDetach(deps: {
   os: DetachOs;
   /** タブを今持っている Detached Window のラベル（Main Window にあれば undefined）。signal として読める */
   holder: (tab: TabRef) => string | undefined;
-  /** Detached Window（label）が今持っているタブ（無ければ undefined）。signal として読める */
+  /** tab と 1 つの Tab に並べている中身（tab も入る。並べていなければ tab だけ）。signal として読める */
+  members: (tab: TabRef) => readonly TabRef[];
+  /** Detached Window（label）が今持っているタブ（2 つ以上なら最初のもの。無ければ undefined）。signal として読める */
   tabOf: (label: string) => TabRef | undefined;
   /** 今出しているタブ（無ければ undefined）。signal として読める */
   shown: () => TabRef | undefined;
@@ -64,6 +101,10 @@ export function createDetach(deps: {
   connected: (tab: TabRef) => boolean;
   /** タブを選んで出す（Detached Window から戻したタブを、Main Window で見られるようにする） */
   activate: (tab: TabRef) => void;
+  /** 記録にあるタブ全部。signal として読める */
+  tabs: () => readonly TabRef[];
+  /** タブ refs を全部閉じる（プログラムが動いていれば、確認の Dialog を出す） */
+  closeTabs: (refs: readonly TabRef[]) => void;
   /** Workspace switcher を出す（Detached Window で、ワークスペースやタブを切り替える操作をした） */
   openSwitcher: (start: SwitcherStart) => void;
   /** できなかったことの知らせ（見出しと本文） */
@@ -84,13 +125,54 @@ export function createDetach(deps: {
       error: e instanceof Error ? e.message : String(e),
     });
 
+  /**
+   * タブ tab か、一緒に並べている中身のどれかを持っている Detached Window のラベル（どれも Main Window にあれば undefined）。
+   * 一部だけが Window にあることがある（マシンの Dialog で接続を外すと、そのマシンのターミナルだけが Window から外れる）。Main Window は
+   * その Tab 全体を「Detached Window に出している」と扱うので、戻す・前に出すも、Tab 全体で決める。signal として読める
+   */
+  const windowOf = (tab: TabRef): string | undefined =>
+    holder(tab) ??
+    deps
+      .members(tab)
+      .map(holder)
+      .find((l) => l !== undefined);
+
+  /** タブ tab と、一緒に並べている中身を全部、1 つの新しい Detached Window へ移す。移せないものがあれば、移した分を戻して失敗する。 */
+  async function move(tab: TabRef): Promise<void> {
+    // 移せないことがあるのは、ページがまだ無い Browser tab なので、先に移す
+    const refs = [...untrack(() => deps.members(tab))].sort(
+      (a, b) => Number(b.kind === "browser") - Number(a.kind === "browser"),
+    );
+    const moved: TabRef[] = [];
+    let label: string | undefined;
+    try {
+      for (const r of refs) {
+        label = await os.detach(r, label);
+        moved.push(r);
+      }
+    } catch (e) {
+      for (const r of moved) await os.attach(r).catch(() => {});
+      throw e;
+    }
+  }
+
+  /** タブ tab と、一緒に並べている中身を全部、Main Window へ戻す。 */
+  async function moveBack(tab: TabRef): Promise<void> {
+    const refs = untrack(() =>
+      deps.members(tab).filter((r) => holder(r) !== undefined),
+    );
+    for (const r of refs) await os.attach(r);
+  }
+
   /** タブ tab を Detached Window へ移す。 */
   function detach(tab: TabRef): void {
-    if (tab.kind !== "browser" && !deps.connected(tab)) {
+    if (
+      deps.members(tab).some((r) => r.kind !== "browser" && !deps.connected(r))
+    ) {
       deps.cannot(T("cannot.detach.title"), T("cannot.detach.offline"));
       return;
     }
-    os.detach(tab).catch(fail(T("err.detach")));
+    move(tab).catch(fail(T("err.detach")));
   }
 
   /**
@@ -99,12 +181,12 @@ export function createDetach(deps: {
    * ページができなかった・待つ間にタブが閉じられたときは、黙ってやめる。移せなければ理由を断る。
    */
   async function detachNew(tab: BrowserRef): Promise<void> {
-    if (await deps.pageReady(tab)) await os.detach(tab);
+    if (await deps.pageReady(tab)) await move(tab);
   }
 
   /** タブ tab を Main Window へ戻す。 */
   function attach(tab: TabRef): void {
-    os.attach(tab).catch(fail(T("err.attach")));
+    moveBack(tab).catch(fail(T("err.attach")));
   }
 
   /**
@@ -116,22 +198,23 @@ export function createDetach(deps: {
 
   /** タブ tab を、Window を前に出さずに Detached Window へ移す（次の起動で開き直す。#616）。できなければ失敗する。 */
   async function restore(tab: TabRef): Promise<void> {
-    const key = refKey(tab);
-    quiet.add(key);
+    const refs = untrack(() => deps.members(tab));
+    for (const r of refs) quiet.add(refKey(r));
     try {
-      await os.detach(tab);
+      await move(tab);
     } catch (e) {
-      quiet.delete(key);
+      for (const r of refs) quiet.delete(refKey(r));
       throw e;
     }
     // Window が替わったことが、もう届いている（出しているタブなら、下の createEffect がもう外した）。まだ届いていなければ、
     // 届いたときに createEffect が外す（出していないタブなら、利用者がそのタブを選んだときに外す）
-    if (untrack(() => holder(tab)) !== undefined) quiet.delete(key);
+    for (const r of refs)
+      if (untrack(() => holder(r)) !== undefined) quiet.delete(refKey(r));
   }
 
   /** 移す・戻す（同じ操作で行き来する）。Detached Window にあれば戻し、Main Window にあれば移す。 */
   function toggle(tab: TabRef): void {
-    if (holder(tab) !== undefined) attach(tab);
+    if (untrack(() => windowOf(tab)) !== undefined) attach(tab);
     else detach(tab);
   }
 
@@ -140,7 +223,7 @@ export function createDetach(deps: {
    * 順に回る・番号・`kisui tab show` など）に、画面が呼ぶ。Main Window にあれば何もしない（false）。
    */
   function reveal(tab: TabRef): boolean {
-    const label = untrack(() => holder(tab));
+    const label = untrack(() => windowOf(tab));
     if (label === undefined) return false;
     os.focusWindow(label).catch(() => {});
     return true;
@@ -153,7 +236,7 @@ export function createDetach(deps: {
       // タブの種類・id と、それを持つ Window を、字にして比べる（タブの記録は作り直されることがあるので、値そのものでは比べない）
       () => {
         const t = deps.shown();
-        return t ? `${refKey(t)}\n${holder(t) ?? ""}` : "";
+        return t ? `${refKey(t)}\n${windowOf(t) ?? ""}` : "";
       },
       (now, was) => {
         const label = windowToRaise(now, was, quiet);
@@ -164,6 +247,34 @@ export function createDetach(deps: {
     ),
   );
 
+  // 閉じようとしている Window が持っていたタブのうち、まだ記録にあるもの。記録から無くなったら、Window から外す。つながっていない
+  // マシンのターミナルのタブは、閉じても記録から外れるだけで、中継（TermRelay）は Window から外さない。確認の Dialog で「終わらせて閉じる」を
+  // 押したあとも、ここで外れる。ページは、外すと Main Window に残るので、閉じる：タブの記録に合わせてページを閉じる側（pageViews.ts）は、
+  // 画面を読み込み直す前に作ったページを知らない。もう外れているタブをもう一度外しても、何も起きない（殻が断るので、失敗は捨てる）
+  const [closing, setClosing] = createSignal<readonly TabRef[]>([]);
+  createEffect(() => {
+    const wait = closing();
+    if (wait.length === 0) return;
+    const keys = new Set(deps.tabs().map(refKey));
+    const gone = wait.filter((r) => !keys.has(refKey(r)));
+    if (gone.length === 0) return;
+    setClosing((all) => all.filter((r) => !gone.includes(r)));
+    for (const r of gone)
+      (r.kind === "browser" ? os.closePage(r) : os.attach(r)).catch(() => {});
+  });
+
+  /** Window が持っているタブ held を全部閉じ、Window から外す（最後の 1 つが外れると、殻が Window を閉じる）。 */
+  function closeWindow(held: readonly SavedTab[]) {
+    const all = new Map(untrack(deps.tabs).map((r) => [refKey(r), r]));
+    const refs = held.map(refOfSaved);
+    setClosing((was) => {
+      const now = new Set(refs.map(refKey));
+      return [...was.filter((r) => !now.has(refKey(r))), ...refs];
+    });
+    const here = refs.flatMap((r) => all.get(refKey(r)) ?? []);
+    if (here.length > 0) deps.closeTabs(here);
+  }
+
   // Detached Window の画面の頼み
   const offs: Off[] = [];
   let disposed = false;
@@ -172,15 +283,19 @@ export function createDetach(deps: {
     offs.forEach((f) => f());
   });
   onMount(async () => {
-    const off = await os.onRequest(({ label, op }) => {
+    const off = await os.onRequest(({ label, op, tabs }) => {
       switch (op) {
         case "attach": {
           // どのタブかは、頼んだ Window が持っているタブで決まる（画面の言い分ではない）。戻したタブは、Main Window で見られるように出す
           const tab = untrack(() => deps.tabOf(label));
           if (!tab) return;
-          os.attach(tab).then(() => deps.activate(tab), fail(T("err.attach")));
+          moveBack(tab).then(() => deps.activate(tab), fail(T("err.attach")));
           return;
         }
+        case "close":
+          // どのタブを閉じるかは、殻の並びで決める（この画面は、読み込み直すと、どのタブがどの Window にあるかを忘れている）
+          closeWindow(tabs ?? []);
+          return;
         case "workspace":
           deps.openSwitcher("ws");
           return;

@@ -582,8 +582,8 @@ func TestPaneCmdSendKeysClose(t *testing.T) {
 	if _, err := srv.terms.get(foo); err == nil {
 		t.Fatal("the pane is still there")
 	}
-	if l := listWS(t, c).find(ws2).Layout; l.Pane != p2 {
-		t.Fatalf("layout after close: %+v", l)
+	if l := listWS(t, c).find(ws2).Terms; !slices.Equal(l, []string{p2}) {
+		t.Fatalf("panes after close: %+v", l)
 	}
 	if _, err := srv.terms.find("foo"); !errors.Is(err, errNoSuchPane) {
 		t.Fatalf("the name of a closed pane: %v", err)
@@ -1015,4 +1015,17 @@ func TestKnownKeysMatchKeyBytes(t *testing.T) {
 		}
 	}
 	dict.SetLang(dict.Default)
+}
+
+func TestHasControlChar(t *testing.T) {
+	for _, bad := range []string{"a\x15touch ~/pwned\r", "a\x03", "a\x1b[A", "a\x7f", "a\u0085b"} {
+		if !hasControlChar(bad) {
+			t.Errorf("%q must be refused", bad)
+		}
+	}
+	for _, ok := range []string{"/a b/it's", "/日本語/フォルダ"} {
+		if hasControlChar(ok) {
+			t.Errorf("%q must be allowed", ok)
+		}
+	}
 }

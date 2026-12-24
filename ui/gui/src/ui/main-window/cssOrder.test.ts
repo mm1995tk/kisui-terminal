@@ -10,6 +10,12 @@ import { describe, it } from "node:test";
 
 const src = new URL("../../", import.meta.url);
 
+/** ファイルの場所。file は ui/gui/src からの相対か、根の base/・apps/ の中（package.json の imports の #base/…・#apps/…）。 */
+const urlOf = (file: string): URL =>
+  /^#(base|apps)\//.test(file)
+    ? new URL(`../../../${file.slice(1)}`, src)
+    : new URL(file, src);
+
 /** ソースの中の、動かすときに読む import（型だけの import は、ビルドで消えるので除く）。書いた順。 */
 export function runtimeImports(text: string): string[] {
   const out: string[] = [];
@@ -18,7 +24,7 @@ export function runtimeImports(text: string): string[] {
   return out;
 }
 
-/** entry（ui/gui/src からの相対）から import を書いた順にたどり、初めて出会った順に CSS を並べる（ESM が動く順と同じ、深さ優先）。 */
+/** entry（ui/gui/src からの相対か、#base/…・#apps/…）から import を書いた順にたどり、初めて出会った順に CSS を並べる（ESM が動く順と同じ、深さ優先）。 */
 function cssOrder(entry: string): string[] {
   const seen = new Set<string>();
   const css: string[] = [];
@@ -29,10 +35,12 @@ function cssOrder(entry: string): string[] {
       css.push(file);
       return;
     }
-    const url = new URL(file, src);
+    const url = urlOf(file);
     if (!/\.tsx?$/.test(file) || !existsSync(url)) return;
     for (const spec of runtimeImports(readFileSync(url, "utf8")))
-      if (spec.startsWith("."))
+      if (/^#(base|apps)\//.test(spec)) visit(spec);
+      else if (spec.startsWith("#gui/")) visit(spec.slice("#gui/".length));
+      else if (spec.startsWith("."))
         visit(path.normalize(path.join(path.dirname(file), spec)));
   };
   visit(entry);
@@ -100,15 +108,13 @@ describe("メインウィンドウの CSS の並び", () => {
       "ui/components/key-hints.css",
       // カードの決まり（Dialog・知らせ）。常駐ツールの画面と共に使うので、ビルドでは別のファイルになる
       "ui/components/card.css",
-      "ui/main-window/commands/KeyListDialog.module.css",
+      "ui/modules/commands/KeyListDialog.module.css",
       "ui/main-window/notifications/CopiedToast.module.css",
       "ui/main-window/notifications/ScaleToast.module.css",
-      "ui/main-window/sidebar/changes/changes.css",
-      // その場の入力欄（.inline-* の規則だけを持ち、置き場のツリー・サイドバー・Workspace switcher の規則と重ならない）
+      // その場の入力欄（.inline-* の規則だけを持ち、置き場のサイドバー・Workspace switcher の規則と重ならない）
       "ui/components/inline-input.css",
-      "ui/main-window/sidebar/file-tree/tree.css",
-      // サイドバーの DB のタブの木（#374。CSS Modules なので、クラス名はほかと重ならない）
-      "ui/main-window/sidebar/db-tree/DbTree.module.css",
+      // 右クリックのメニュー（.popup-menu* の規則だけを持つ）
+      "ui/modules/popup-menu/popup-menu.css",
       "ui/main-window/sidebar/sidebar.css",
       // Dialog の Key footer の、今効く操作の行（.key-footer-* の規則だけを持ち、ほかの CSS と規則が重ならない）。Dialog が読む KeyFooter から
       "ui/components/key-footer.css",
@@ -116,26 +122,38 @@ describe("メインウィンドウの CSS の並び", () => {
       "ui/components/button.css",
       "ui/main-window/workspaces/switcher.css",
       "ui/main-window/layout.css",
-      "ui/main-window/content/browser/browser.css",
+      // Pane の枠（.pane の規則だけを持ち、中身の規則と重ならない）。中身の CSS より先に読む
+      "#base/panes/pane.css",
+      // Pane の並びと Pane border（.pane-grid・.pane-bar・.pane-others の規則だけを持つ）
+      "#base/panes/pane-grid.css",
+      "#apps/browser/ui/browser.css",
+      // 通信を記録している Pane の印（CSS Modules なので、クラス名はほかと重ならない）
+      "ui/components/ProxyMark.module.css",
       "ui/main-window/commands/LeaderMenu.module.css",
       // 字の定義（@font-face だけ）。起動のときに index.tsx が先に読むので、実際にはいちばん先に並ぶ
       "ui/styles/jetbrains-mono.css",
       "ui/styles/symbols-nerd-font.css",
-      "ui/modules/terminal/terminal.css",
+      "#apps/terminal/ui/terminal.css",
+      // App のペインの枠と、App が落ちた理由（CSS Modules なので、クラス名はほかと重ならない）
+      "ui/modules/apps/AppPane.module.css",
       "ui/main-window/content/EmptyWorkspace.module.css",
       // DB のタブの画面（#347。CSS Modules なので、クラス名はほかと重ならない）
-      "ui/modules/db/DbTabView.module.css",
+      "#apps/db/ui/DbTabView.module.css",
+      // DB のタブがサイドバーに出す木（#374。CSS Modules なので、クラス名はほかと重ならない）
+      "#apps/db/ui/tree/DbTree.module.css",
       // プロキシのパネル（#409。CSS Modules なので、クラス名はほかと重ならない）
       "ui/main-window/content/proxy/ProxyPanel.module.css",
+      // App「editor」の画面（.ed-* の規則だけを持ち、ほかの CSS と規則が重ならない）
+      "#apps/editor/window/ui/editor.css",
       // エージェントの SQL で上書きしてよいかを聞く Dialog（#382。CSS Modules なので、クラス名はほかと重ならない）
-      "ui/main-window/db/DbProposeDialog.module.css",
+      "#apps/db/ui/DbProposeDialog.module.css",
       // ssh の質問の Dialog の、マシンの行と質問の文の枠。CSS Modules なので、クラス名はほかと重ならない
       "ui/main-window/sessions/AskpassDialog.module.css",
       // ターミナルのタブの Dialog（#457）と DB のタブの Dialog（#458）。CSS Modules なので、クラス名はほかと重ならない
-      "ui/modules/terminal/TerminalWindow.module.css",
-      "ui/main-window/tab-window/DbWindow.module.css",
+      "#apps/terminal/ui/TerminalWindow.module.css",
+      "#apps/db/ui/DbWindow.module.css",
       // ブラウザのタブの Dialog（#459）。CSS Modules なので、クラス名はほかと重ならない
-      "ui/main-window/tab-window/BrowserWindow.module.css",
+      "#apps/browser/ui/BrowserWindow.module.css",
       // Workspace context の一覧の Dialog（#607）。CSS Modules なので、クラス名はほかと重ならない
       "ui/main-window/workspace-context/WorkspaceContextDialog.module.css",
     ]);
@@ -147,15 +165,8 @@ describe("メインウィンドウの CSS の並び", () => {
   it("同じクラス名を、2 つ以上の CSS ファイルが規則の相手にしていない", () => {
     const files: Record<string, string> = {};
     for (const f of cssOrder("ui/main-window/page.tsx"))
-      if (!f.endsWith(".module.css"))
-        files[f] = readFileSync(new URL(f, src), "utf8");
-    // 既に 2 つのファイルにまたがっているもの。足さない（別の Issue で分ける）
-    const known = new Set([
-      // ::after の棒を、sidebar.css と changes.css の両方が書いている（どちらも .changes-resizer::after）
-      "changes-resizer",
-    ]);
-    const shared = [...sharedClasses(files)].filter(([c]) => !known.has(c));
-    assert.deepEqual(shared, []);
+      if (!f.endsWith(".module.css")) files[f] = readFileSync(urlOf(f), "utf8");
+    assert.deepEqual([...sharedClasses(files)], []);
   });
 
   it("2 つのファイルが同じクラス名を飾っていると見つける", () => {

@@ -199,10 +199,15 @@ export function createWorkspaceCommands(deps: {
           throw new WindowCommandError(
             T("wsCli.err.closeFocus", { from: labelOf(c.from) }),
           );
-        const r = await deps.workspaces.closeWorkspaceNow(g.id, force);
-        if (r === "running")
+        const r = await deps.workspaces.closeWorkspaceNow(
+          g.id,
+          force && "unsaved",
+        );
+        if (r === "running" || r === "unsaved")
           throw new WindowCommandError(
-            T("wsCli.err.running", { name: displayName(g) }),
+            T(r === "running" ? "wsCli.err.running" : "wsCli.err.unsaved", {
+              name: displayName(g),
+            }),
             CODE_BUSY,
           );
         return { id: g.id };

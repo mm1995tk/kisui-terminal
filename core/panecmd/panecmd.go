@@ -43,6 +43,10 @@ const (
 //     runs on; no pane), or the absolute path of a file
 //     (a video, image or PDF pane, by its kind).
 //
+//   - "open-app": show the app Name ("kisui app <name>"; core/server/apps.go) in a
+//     pane, with Target (the absolute path of a file or a folder) open in it. Env
+//     has the PATH the app gets.
+//
 //   - "split": split the terminal Pane in the direction Dir ("right", "down", "left" or "up") and
 //     start a new terminal in it: its shell, or the command Argv (its first word is
 //     an absolute path; the new terminal ends with the command) in Cwd. Env is

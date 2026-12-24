@@ -15,7 +15,7 @@ name: 依存の既知の欠陥
 on:
   pull_request:
     # shj（Go）だけの変更では、Rust と npm の依存は変わらない
-    paths-ignore: ["apps/shijimi-editor/**"]
+    paths-ignore: ["apps/editor/**", "cmd/shj/**", "cmd/shijimi/**"]
   push:
     branches: [main]
   schedule:
@@ -39,7 +39,7 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - uses: cachix/install-nix-action@v32.1.0
+      - uses: cachix/install-nix-action@v32.1.1
       - uses: nix-community/cache-nix-action@v7.0.2
         with:
           primary-key: nix-audit-${{ runner.os }}-${{ hashFiles('flake.lock', '**/*.nix', 'gomod2nix.toml') }}

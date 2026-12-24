@@ -83,7 +83,8 @@ export function tabEntries(s: GwsState, rows: readonly Row[]): TabEntry[] {
   for (const row of rows) {
     const g = s.list.find((x) => x.id === row.gws);
     if (!g) continue;
-    for (const item of row.tabs.items) {
+    // 種類の違う Pane を並べた Tab は、中身を 1 つずつの Tab として指す
+    for (const item of row.tabs.items.flatMap((i) => i.members ?? i)) {
       const ref = g.tabs.find((r) => refKey(r) === item.key);
       if (!ref) continue;
       out.push({
@@ -92,8 +93,8 @@ export function tabEntries(s: GwsState, rows: readonly Row[]): TabEntry[] {
         gws: g,
         target: ref.kind === "term" ? ref.target : LOCAL,
         ref,
-        shown: row.tabs.shown === item.key,
-        focused: row.tabs.focused && row.tabs.shown === item.key,
+        shown: row.tabs.active === item.key,
+        focused: row.tabs.focused && row.tabs.active === item.key,
       });
     }
   }
@@ -190,7 +191,7 @@ export function createTabCommands(deps: {
   tabs: Pick<
     Tabs,
     | "activateTab"
-    | "closeTabRow"
+    | "closeContent"
     | "closeTermTabNow"
     | "setTabName"
     | "moveTabByStep"
@@ -312,7 +313,8 @@ export function createTabCommands(deps: {
         const e = resolve(args, c);
         const force = argFlag(args, "force");
         if (e.ref.kind !== "term") {
-          deps.tabs.closeTabRow(e.gws.id, refKey(e.ref));
+          // 違う種類の Pane と並べていても、指した中身だけを閉じる
+          deps.tabs.closeContent(e.ref);
           return { id: e.id };
         }
         // 人が「操作のたびに聞く」と決めた Pane があるうちは、リモートの Machine に、手元の PC の Terminal tab を、聞かずに閉じさせない
@@ -321,11 +323,13 @@ export function createTabCommands(deps: {
         const r = await deps.tabs.closeTermTabNow(
           e.ref.target,
           e.ref.ws,
-          force,
+          force && "unsaved",
         );
-        if (r === "running")
+        if (r === "running" || r === "unsaved")
           throw new WindowCommandError(
-            T("tabCli.err.running", { tab: e.name }),
+            T(r === "running" ? "tabCli.err.running" : "tabCli.err.unsaved", {
+              tab: e.name,
+            }),
             CODE_BUSY,
           );
         return { id: e.id };

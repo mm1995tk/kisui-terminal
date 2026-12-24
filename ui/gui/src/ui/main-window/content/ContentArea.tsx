@@ -1,16 +1,38 @@
-// 右のペイン。フォーカスしているワークスペースのターミナルを、kisui serve が持つ分割の木の通りに並べる（terminal/）。
-// 内蔵ブラウザのタブを出していれば、その場所すべてがそのページになる（browser/。URL バー・新しいタブのページ・ページ内検索もここに重ねる）。
+// 右のペイン。今の Tab の Pane（ターミナル・動画・画像・PDF・ブラウザのページ・DB）を、Pane の土台（base/panes/）で並べる。
+// どの種類の App を知っているのもここだけで、土台には PaneContent の形で渡す。
+// ブラウザのタブ・DB のタブを出している間も、ターミナルのペインは外さずに隠しておく（戻ったときに、すぐ続きが見える）。
 // 空のワークスペース（#307）を選んでいる間は、タブが無いことを伝える画面（EmptyWorkspace.tsx）で覆う。
-// DB のタブ（#347）を出している間は、その画面（ui/modules/db/DbTabView.tsx）で覆う。
-// プロキシのパネル（#409）を開いているタブでは、場所を左右に分け、右にパネル（proxy/ProxyPanel.tsx）を出す（左のターミナル・ページは縮む）。
-import { onCleanup, Show, type JSX } from "solid-js";
+// プロキシのパネル（#409）を開いているタブでは、場所を左右に分け、右にパネル（proxy/ProxyPanel.tsx）を出す（左の Pane は縮む）。
+import {
+  createMemo,
+  mapArray,
+  onCleanup,
+  onMount,
+  Show,
+  type Accessor,
+  type JSX,
+} from "solid-js";
 import { Dynamic } from "solid-js/web";
 
-import type { Bookmarks } from "../../../features/browser/bookmarksStore.ts";
-import type { Pages } from "../../../features/browser/pages.ts";
-import type { BrowserTabs } from "../../../features/browser/tabsStore.ts";
-import type { DbTabs } from "../../../features/db/controller.ts";
-import { dbLabel } from "../../../features/workspaces/model.ts";
+import type { PaneContent, PaneView } from "#base/panes/app.ts";
+import type { SidebarHost } from "#base/panes/createPaneSides.ts";
+import { PaneGrid, type PaneTab } from "#base/panes/PaneGrid.tsx";
+import { renamePanes, type PaneLayout } from "#base/panes/tree.ts";
+import type { Bookmarks } from "#apps/browser/features/bookmarksStore.ts";
+import type { Pages } from "#apps/browser/features/pages.ts";
+import type { BrowserTabs } from "#apps/browser/features/tabsStore.ts";
+import type { DbTabs } from "#apps/db/features/controller.ts";
+import {
+  browserKey,
+  dbKey,
+  dbLabel,
+  termKey,
+  type TabRef,
+} from "../../../features/workspaces/model.ts";
+import { leafRef, paneKey } from "../../../features/workspaces/mixed.ts";
+import type { WorkspaceFocus } from "../../../features/workspaces/rows.ts";
+import type { TabPanes } from "../../../features/workspaces/tabPanes.ts";
+import type { WorkspaceId } from "../../../infrastructure/rpc/protocol.ts";
 import {
   interceptKeys,
   leaderKeyName,
@@ -18,9 +40,7 @@ import {
 import { IS_MAC } from "../../../features/commands/guiKeys.ts";
 import type { ReportProblem } from "../../../features/problem.ts";
 import type { Proxy } from "../../../features/proxy/controller.ts";
-import type { Terminals } from "../../../features/terminal/controller.ts";
-import type { TermLink } from "../../../features/terminal/link.ts";
-import type { ExtraPane } from "../../../infrastructure/rpc/protocol.ts";
+import type { Terminals } from "#apps/terminal/features/controller.ts";
 import { T } from "../../../i18n/index.ts";
 import type { FocusUi } from "../focus.ts";
 import { askClipboardRead } from "../../../features/clipboard/clipboardPrompt.ts";
@@ -29,29 +49,22 @@ import { usePorts } from "../../ports.ts";
 import { copiedNotice } from "../notifications/CopiedToast.tsx";
 import { reportTermCellWidth } from "../termCell.ts";
 // CSS を持つ部品の import は、この順（ブラウザ → リーダーの案内 → ターミナル → 空のワークスペース → DB のタブ → プロキシのパネル）を変えない（理由は page.tsx）
-import { BrowserArea } from "./browser/BrowserArea.tsx";
-import { FindBar } from "./browser/FindBar.tsx";
-import { NewTabPage } from "./browser/NewTabPage.tsx";
-import { UrlBar } from "./browser/UrlBar.tsx";
+import { BrowserPane } from "#apps/browser/ui/BrowserPane.tsx";
+import { createPageViews } from "#apps/browser/ui/pageViews.ts";
 import { leaderPath } from "../commands/LeaderMenu.tsx";
-import { TerminalGrid } from "../../modules/terminal/TerminalGrid.tsx";
-import {
-  TerminalEnvContext,
-  type TerminalEnv,
-} from "../../modules/terminal/env.ts";
-import { FileView } from "./media/FileView.tsx";
-import { VideoView } from "./media/VideoView.tsx";
+import { othersText, terminalPanes } from "#apps/terminal/ui/terminalPanes.tsx";
+import { TerminalEnvContext, type TerminalEnv } from "#apps/terminal/ui/env.ts";
+import { FileView } from "#apps/media/ui/FileView.tsx";
+import { VideoView } from "#apps/media/ui/VideoView.tsx";
+import { AppPane } from "../../modules/apps/AppPane.tsx";
+import type { AppOutside, AppViews } from "../../modules/apps/view.ts";
 import { EmptyWorkspace } from "./EmptyWorkspace.tsx";
-import { DbTabView } from "../../modules/db/DbTabView.tsx";
-import { openKeyList } from "../commands/KeyListDialog.tsx";
+import { DbTabView } from "#apps/db/ui/DbTabView.tsx";
+import { DbSide } from "#apps/db/ui/tree/DbSide.tsx";
+import { openKeyList } from "../../modules/commands/KeyListDialog.tsx";
 import { ProxyPanel } from "./proxy/ProxyPanel.tsx";
 
-// Detached Window に出している Terminal tab は、Main Window では描かない（#609）。同じターミナルを 2 つの画面が描くと、大きさと、
-// 出力を書き終えた知らせ（term.ack）を取り合う。空の並びを渡して、ペインの部品を外す（シェルは止まらない）
-const NO_LINKS: readonly TermLink[] = [];
-const NO_EXTRAS: readonly ExtraPane[] = [];
-
-/** 右のペイン。ターミナルのグリッドと、内蔵ブラウザを使うときはブラウザのページ（URL バー・新しいタブのページ・ページ内検索）を出す。 */
+/** 右のペイン。今の Tab の Pane を並べる。 */
 export function ContentArea(props: {
   /** ペインの要素を受け取る */
   ref: (el: HTMLDivElement) => void;
@@ -60,6 +73,14 @@ export function ContentArea(props: {
   /** 空のワークスペース（タブが 1 つも無い。#307）を選んでいるか。タブが無いことを伝える画面を出す */
   empty: boolean;
   terminals: Terminals;
+  /** 今出している Tab の Pane */
+  tabPanes: TabPanes;
+  /** タブを Detached Window に出しているか */
+  detached: (ref: TabRef) => boolean;
+  /** App のペインを描く部品（App の名前 → 部品） */
+  appViews: AppViews;
+  /** 今いるワークスペースで最後に使ったターミナルのタブ（無ければ null） */
+  focus: Accessor<WorkspaceFocus | null>;
   browserTabs: BrowserTabs;
   pages: Pages;
   db: DbTabs;
@@ -69,42 +90,17 @@ export function ContentArea(props: {
   labelOf: (target: string) => string;
   bookmarks: Bookmarks;
   focusUi: FocusUi;
+  /** Pane の中身がサイドバーに出すものの置き場 */
+  sidebar: SidebarHost;
   /** リサイズモードで選んでいる、ペインどうしの Pane border */
   litSplit: string | undefined;
-  /** フォーカスしているワークスペースのマシンの色 */
-  accent: string | undefined;
   /** 画面全体の大きさ（webview の zoom） */
   scale: () => number;
   setFocusError: ReportProblem;
 }): JSX.Element {
   // 部品は作り直さないので、持ち物は 1 回だけ取り出す
-  const {
-    termList,
-    termDetached,
-    termLayout,
-    termGroup,
-    termActive,
-    termExtras,
-    termActiveExtra,
-    readExtra,
-    zoomed,
-  } = props.terminals;
-  const { tabs } = props.browserTabs;
-  const {
-    shownBrowserTab,
-    pageTabId,
-    newTabPageId,
-    findTab,
-    resolveFor,
-    submitUrlBar,
-    navPage,
-    pageOpened,
-    pageFailed,
-    stopPage,
-    closeFind,
-    openUrl,
-  } = props.pages;
-  const { bookmarks, firefoxBookmarks } = props.bookmarks;
+  const { terminals, tabPanes, pages, db } = props;
+  const { groupOf, termDetached, readExtra, appPort, appTerminal } = terminals;
   const { focusTerminal } = props.focusUi;
   // ターミナルのペインが、この画面に頼むこと（Main Window では、OS のクリップボード・ファイル転送・OS の通知と、人に聞く Dialog が使える）
   const ports = usePorts();
@@ -117,160 +113,273 @@ export function ContentArea(props: {
     copied: () => copiedNotice.show(),
     cellWidth: reportTermCellWidth,
   };
+  /** マシン target のタブ ws の App のペイン pane（ターミナルの場所に出していれば、そのターミナル）が、この画面に頼むこと */
+  const outsideOf = (
+    target: string,
+    ws: WorkspaceId,
+    pane: string,
+  ): AppOutside => ({
+    copy: (text) =>
+      void ports.clipboard.write({ kind: "text", text }).catch(() => {}),
+    copied: () => copiedNotice.show(),
+    openUrl: async (url, by) =>
+      by === "app"
+        ? pages.openUrlChecked(target, url, ws)
+        : pages.openUrlFor(target, url, ws),
+    terminal: (act, text, env) =>
+      appTerminal({ target, ws, pane }, act, text, env),
+    store: ports.store,
+  });
+  let ground: HTMLDivElement | undefined;
+  /** 今の Tab に並んでいる、ページのタブの id */
+  const shownIds = (kind: "browser" | "db") =>
+    (tabPanes.shown()?.refs ?? []).flatMap((r) =>
+      r.kind === kind ? r.id : [],
+    );
+  const tabOf = (id: string) =>
+    props.browserTabs.tabs().tabs.find((t) => t.id === id);
+  /** 今の Tab に出しているブラウザのタブ（ページ）。1 つの Pane だけを出している間は、それだけ */
+  const visiblePages = createMemo(() => {
+    const t = tabPanes.shown();
+    return shownIds("browser")
+      .filter((id) => !t?.zoomed || t.active === browserKey(id))
+      .flatMap((id) => tabOf(id) ?? []);
+  });
+  const pageViews = props.browser
+    ? createPageViews({
+        os: ports.browser,
+        tabs: () => props.browserTabs.tabs().tabs,
+        shown: visiblePages,
+        active: () => pages.shownBrowserTab()?.id,
+        onPageFocus: (id) => void tabPanes.activate(browserKey(id)),
+        zoom: () => props.scale(),
+        keys: () => interceptKeys(IS_MAC),
+        resolve: pages.resolveFor,
+        onError: (title, error) => props.setFocusError({ title, error }),
+        onOpened: pages.pageOpened,
+        onFailed: pages.pageFailed,
+        leaderOpen: () => leaderPath() !== null,
+        prepare: pages.preparing,
+        ground: () => ground,
+      })
+    : undefined;
+
+  // ---- Pane の中身（App ごとの描き方）----
+  const pageContents = createMemo(
+    mapArray(
+      () => (props.browser ? shownIds("browser") : []),
+      (id): PaneContent => ({
+        id: browserKey(id),
+        layers: ["http"],
+        render: (view) => (
+          <Show when={tabOf(id)}>
+            {(tab) => (
+              <BrowserPane
+                tab={tab()}
+                view={view}
+                pages={pages}
+                views={pageViews!}
+                bookmarks={props.bookmarks}
+                proxied={props.proxy.isProxiedPage(id)}
+                focusUi={props.focusUi}
+              />
+            )}
+          </Show>
+        ),
+      }),
+    ),
+  );
+  const dbContents = createMemo(
+    mapArray(
+      () => shownIds("db"),
+      (id): PaneContent => ({
+        id: dbKey(id),
+        render: (view) => (
+          <Show
+            when={!db.detachedOf(id)}
+            fallback={<NotePane view={view} text={T("db.detached")} />}
+          >
+            <DbPane
+              id={id}
+              view={view}
+              db={db}
+              labelOf={props.labelOf}
+              onLeaveSide={focusTerminal}
+            />
+          </Show>
+        ),
+      }),
+    ),
+  );
+  /** ターミナルのタブ 1 つ（マシン target の ws）の Pane。同じタブには、いつも同じものを使う（土台が Pane を作り直さないように） */
+  const madePanes = new Map<string, () => PaneContent[]>();
+  function terminalsOf(target: string, ws: WorkspaceId): PaneContent[] {
+    const key = termKey(target, ws);
+    let made = madePanes.get(key);
+    if (!made) {
+      const group = () => groupOf(target, ws);
+      const contents = terminalPanes({
+        keyOf: (id) => paneKey(target, ws, id),
+        titleOf: (id) => group()?.titles[id],
+        proxied: (id) => props.proxy.isProxiedPane(target, id),
+        coverOf: (id) => group()?.coverOf(id),
+        onUrl: pages.openUrl,
+        renderExtra: ({ pane, view, onClose, onLeave }) =>
+          pane.kind === "app" ? (
+            <AppPane
+              pane={pane}
+              port={appPort(target, ws, pane)}
+              views={props.appViews}
+              view={view}
+              outside={outsideOf(target, ws, pane.over ?? pane.id)}
+              onClose={onClose}
+              closeRef={(close) => group()?.setCloser(pane.id, close)}
+            />
+          ) : (
+            <Dynamic
+              component={pane.kind === "video" ? VideoView : FileView}
+              pane={pane}
+              read={readExtra(target, ws, pane)}
+              active={view.active()}
+              hidden={view.hidden()}
+              place={view.place()}
+              onFocus={view.onFocus}
+              onClose={onClose}
+              onLeave={onLeave}
+              focusRef={view.focusRef}
+            />
+          ),
+        onCloseExtra: (id) => group()?.closeExtra(id),
+        onLeaveExtra: () => focusTerminal(),
+      });
+      made = () => contents(group()?.list ?? [], group()?.extras ?? []);
+      madePanes.set(key, made);
+    }
+    return made();
+  }
+  // Detached Window に出している Terminal tab は、Main Window では描かない（#609）。同じターミナルを 2 つの画面が描くと、大きさと、
+  // 出力を書き終えた知らせ（term.ack）を取り合う。ペインの部品を外し（シェルは止まらない）、代わりに 1 行だけ出す
+  const DETACHED: PaneContent = {
+    id: "detached",
+    render: (view) => <NotePane view={view} text={T("terminal.detached")} />,
+  };
+  const DETACHED_TAB: PaneTab = {
+    panes: [DETACHED],
+    layout: undefined,
+    active: DETACHED.id,
+    zoomed: false,
+  };
+  /** ターミナルのタブだけの Tab */
+  const terminalTab = createMemo((): PaneTab => {
+    const f = props.focus();
+    if (!f) return { ...DETACHED_TAB, panes: [] };
+    if (termDetached()) return DETACHED_TAB;
+    const key = (id: string) => paneKey(f.target, f.id, id);
+    const g = groupOf(f.target, f.id);
+    return {
+      panes: terminalsOf(f.target, f.id),
+      layout: g?.layout && renamePanes(g.layout, key),
+      active: g?.activeId === undefined ? undefined : key(g.activeId),
+      zoomed: terminals.zoomed(),
+    };
+  });
+  /** つながっていないマシンのターミナルのタブの代わりに出す Pane（種類の違う Pane と並べているときだけ） */
+  const offline = createMemo(
+    mapArray(
+      () =>
+        (tabPanes.shown()?.refs ?? []).flatMap((r) =>
+          r.kind === "term" && !groupOf(r.target, r.ws)
+            ? JSON.stringify([r.target, r.ws])
+            : [],
+        ),
+      (at): PaneContent => {
+        const [target, ws] = JSON.parse(at) as [string, WorkspaceId];
+        return {
+          id: termKey(target, ws),
+          render: (view) => (
+            <NotePane
+              view={view}
+              text={T("terminal.offline", { machine: props.labelOf(target) })}
+            />
+          ),
+        };
+      },
+    ),
+  );
+  /** ターミナルのタブだけの Tab でないもの（ブラウザのタブ・DB のタブ・種類の違う Pane を並べた Tab）。ターミナルのタブを出していれば undefined */
+  const otherTab = createMemo((): PaneTab | undefined => {
+    const t = tabPanes.shown();
+    if (!t || (!t.mixed && t.refs[0].kind === "term")) return undefined;
+    // Detached Window に出している Tab（種類の違う Pane を並べたもの）は、Pane ごとではなく、まとめて 1 行だけ出す
+    if (t.mixed && t.refs.some(props.detached)) return DETACHED_TAB;
+    const panes = [
+      ...t.refs.flatMap((r) =>
+        r.kind === "term" ? terminalsOf(r.target, r.ws) : [],
+      ),
+      ...pageContents(),
+      ...dbContents(),
+      ...offline(),
+    ];
+    return {
+      panes,
+      layout: withOffline(
+        t.tree,
+        offline().map((p) => p.id),
+      ),
+      active: panes.some((p) => p.id === t.active)
+        ? t.active
+        : panes.find((p) => t.active && p.id === leafRef(t.active))?.id,
+      zoomed: t.zoomed,
+    };
+  });
+  /** 出している Tab の裏で、描いたまま残すターミナルのタブ（出している Tab に並んでいれば、残すものは無い） */
+  const behind = createMemo((): PaneTab | undefined => {
+    const t = otherTab() && tabPanes.shown();
+    const f = props.focus();
+    return t &&
+      f &&
+      !t.refs.some(
+        (r) => r.kind === "term" && r.target === f.target && r.ws === f.id,
+      )
+      ? terminalTab()
+      : undefined;
+  });
+  /** 今の Tab の Pane id の、傍受できる通信の層 */
+  const layersOf = (id: string) =>
+    (otherTab() ?? terminalTab()).panes.find((p) => p.id === id)?.layers ?? [];
   return (
     <div
       class="main"
       ref={props.ref}
+      onMouseDown={(e) => {
+        // すき間を押しても、キーの行き先を外さず、今のペインに向ける
+        if (e.target !== e.currentTarget) return;
+        e.preventDefault();
+        focusTerminal();
+      }}
       data-proxy-panel={props.proxy.panel() ? "" : undefined}
     >
+      <div class="page-ground" ref={ground} />
       <TerminalEnvContext.Provider value={terminalEnv}>
-        <TerminalGrid
-          links={termDetached() ? NO_LINKS : termList()}
-          layout={termLayout()}
-          titles={termGroup()?.titles}
-          active={termDetached() ? undefined : termActive()}
-          extras={termDetached() ? NO_EXTRAS : termExtras()}
-          activeExtra={termDetached() ? undefined : termActiveExtra()}
-          renderExtra={(v) => (
-            <Dynamic
-              component={v.pane.kind === "video" ? VideoView : FileView}
-              pane={v.pane}
-              read={readExtra(v.pane)}
-              active={v.active()}
-              hidden={v.hidden()}
-              place={v.place()}
-              onFocus={v.onFocus}
-              onClose={v.onClose}
-              onLeave={v.onLeave}
-              focusRef={v.focusRef}
-            />
-          )}
-          onActivateExtra={(x) => termGroup()?.activateExtra(x)}
-          onCloseExtra={(x) => termGroup()?.closeExtra(x)}
-          onLeaveExtra={() => focusTerminal()}
-          zoomed={zoomed()}
-          onBorder={(k, r) => termGroup()?.setBorder(k, r)}
+        <PaneGrid
+          label={T("terminal.label")}
+          tab={otherTab() ?? terminalTab()}
+          behind={behind()}
+          othersText={othersText}
+          onBorder={tabPanes.setBorder}
           litBorder={props.litSplit}
-          accent={props.accent}
-          onActivate={(i) => termGroup()?.setActive(i)}
-          onUrl={openUrl}
-          focusRef={(f) => props.focusUi.setTerminalFocus(f)}
+          onActivate={(id) => void tabPanes.activate(id)}
+          focusRef={(f) => props.focusUi.setPaneFocus(f)}
+          sidebar={props.sidebar}
         />
       </TerminalEnvContext.Provider>
-      <Show when={termDetached()}>
-        <p class="term-detached-note" role="status">
-          {T("terminal.detached")}
-        </p>
-      </Show>
-      <Show when={props.browser}>
-        <BrowserArea
-          tabs={tabs().tabs}
-          shown={shownBrowserTab()}
-          zoom={props.scale}
-          keys={() => interceptKeys(IS_MAC)}
-          resolve={resolveFor}
-          onRetry={(id) => navPage(id, "reload")}
-          onError={(title, error) => props.setFocusError({ title, error })}
-          onOpened={pageOpened}
-          onFailed={pageFailed}
-          focusRef={(f) => props.focusUi.setBrowserPageFocus(f)}
-          leaderOpen={() => leaderPath() !== null}
-          prepare={props.pages.preparing()}
-        >
-          <Show when={pageTabId()} keyed>
-            {(id) => (
-              <UrlBar
-                url={shownBrowserTab()?.url ?? ""}
-                onSubmit={(url) => submitUrlBar(id, url)}
-                onCancel={() => focusTerminal()}
-                onNav={(action) => {
-                  navPage(id, action);
-                  focusTerminal();
-                }}
-                canGoBack={shownBrowserTab()?.history?.back ?? false}
-                canGoForward={shownBrowserTab()?.history?.forward ?? false}
-                loading={shownBrowserTab()?.loading?.progress}
-                onStop={() => {
-                  stopPage(id);
-                  focusTerminal();
-                }}
-                focusRef={(f) => props.focusUi.setUrlBarFocus(f)}
-              />
-            )}
-          </Show>
-          <Show when={newTabPageId()} keyed>
-            {(id) => (
-              <NewTabPage
-                incognito={!!shownBrowserTab()?.incognito}
-                own={bookmarks()}
-                firefox={firefoxBookmarks()}
-                failed={props.bookmarks.failed()}
-                onOpen={(url) => submitUrlBar(id, url)}
-                focusRef={(f) => props.focusUi.setUrlBarFocus(f)}
-              />
-            )}
-          </Show>
-          <Show when={findTab()} keyed>
-            {(id) => (
-              <FindBar
-                tab={id}
-                onClose={closeFind}
-                focusRef={(f) => props.focusUi.setFindFocus(f)}
-              />
-            )}
-          </Show>
-        </BrowserArea>
-      </Show>
-      <Show when={props.db.shownDbTab()?.id} keyed>
-        {(id) => {
-          const db = props.db;
-          const ref = () => db.refOf(id);
-          return (
-            <Show
-              when={!db.detachedOf(id)}
-              fallback={
-                <DbDetachedNote focusRef={(f) => props.focusUi.setDbFocus(f)} />
-              }
-            >
-              <DbTabView
-                connection={dbLabel(ref()?.connection ?? "", ref()?.variant)}
-                machine={props.labelOf(ref()?.target ?? "")}
-                mac={IS_MAC}
-                sql={db.draftOf(id)}
-                onSql={(sql) => db.setDraft(id, sql)}
-                run={db.runOf(id)}
-                onRun={(text, from, to, into) =>
-                  void db.runSelection(id, text, from, to, into)
-                }
-                onPage={(step) => void db.stepPage(id, step)}
-                onSort={(column) => void db.sortBy(id, column)}
-                onCancel={() => db.cancel(id)}
-                onCopyCells={db.copyCells}
-                onResult={(tab) => db.showResult(id, tab)}
-                onStepResult={(step) => db.stepResultTab(id, step)}
-                onCloseResult={(tab) => void db.closeResult(id, tab)}
-                onKeepResult={(tab) => db.keepResult(id, tab)}
-                elevated={db.elevatedOf(id)}
-                completion={{
-                  dialect: db.catalogOf(id).kind ?? "postgres",
-                  catalog: db.catalogOf(id).catalog,
-                  defaultSchema:
-                    db.defaultSchemaOf(id) ??
-                    db.catalogOf(id).catalog?.defaultSchema,
-                }}
-                structure={db.structureOf(id)}
-                onView={(view) => void db.showView(id, view)}
-                focusRef={(f) => props.focusUi.setDbFocus(f)}
-              />
-            </Show>
-          );
-        }}
-      </Show>
       <Show when={props.proxy.panel()}>
         {(panel) => (
           <ProxyPanel
             panel={panel()}
             machine={props.labelOf(panel().scope.target)}
+            layers={layersOf(panel().subject.pane)}
+            onLayer={(l) => void props.proxy.toggleLayer(l)}
             onSelect={props.proxy.select}
             onStep={props.proxy.step}
             onSide={props.proxy.toggleSide}
@@ -282,7 +391,7 @@ export function ContentArea(props: {
             onDraft={props.proxy.editDraft}
             onSend={() => void props.proxy.sendEdit()}
             onCancelEdit={props.proxy.cancelEdit}
-            onHold={() => void props.proxy.toggleHold()}
+            onHold={() => void props.proxy.toggleHold(panel().subject)}
             onRelease={(action) => void props.proxy.releaseHeld(action)}
             focusRef={(f) => props.focusUi.setProxyFocus(f)}
           />
@@ -299,19 +408,115 @@ export function ContentArea(props: {
   );
 }
 
-/**
- * Detached Window に出している Database tab を選んでいる間（#611）。タブの画面は描かず（同じタブを 2 つの Window に出さない）、
- * 下のターミナルを覆って、Detached Window に出していることを 1 行だけ出す。キーはここに置く（リーダーなどが効くように）。
- */
-function DbDetachedNote(props: {
-  focusRef: (f: (() => void) | undefined) => void;
+/** 木 tree の、つながっていないターミナルのタブ（offline は、その termKey）の Pane を、1 つの Pane にまとめたもの。 */
+function withOffline(
+  tree: PaneLayout | undefined,
+  offline: readonly string[],
+): PaneLayout | undefined {
+  if (!tree || offline.length === 0) return tree;
+  // まとめる Pane は、そのタブの最初の Pane の場所に出す（ほかは、PaneGrid が重なりとして外す）
+  return renamePanes(tree, (leaf) => {
+    const key = leafRef(leaf);
+    return offline.includes(key) ? key : leaf;
+  });
+}
+
+/** DB のタブ 1 つの Pane（#347）。 */
+function DbPane(props: {
+  id: string;
+  view: PaneView;
+  db: DbTabs;
+  /** マシンの名前 */
+  labelOf: (target: string) => string;
+  /** サイドバーの木で Esc を押した（キーを SQL の入力欄に戻す） */
+  onLeaveSide: () => void;
 }): JSX.Element {
-  let el!: HTMLDivElement;
-  props.focusRef(() => el.focus());
-  onCleanup(() => props.focusRef(undefined));
+  // Pane が出ている間、タブは同じ
+  const { id, db, view } = props;
+  const ref = () => db.refOf(id);
   return (
-    <div class="db-detached-note" ref={el} tabindex="-1">
-      <p role="status">{T("db.detached")}</p>
+    <div
+      class="pane db-pane"
+      style={view.place()}
+      hidden={view.hidden()}
+      data-active={view.active() ? "" : undefined}
+      onFocusIn={view.onFocus}
+      onMouseDown={view.onFocus}
+    >
+      <DbTabView
+        connection={dbLabel(ref()?.connection ?? "", ref()?.variant)}
+        machine={props.labelOf(ref()?.target ?? "")}
+        mac={IS_MAC}
+        sql={db.draftOf(id)}
+        onSql={(sql) => db.setDraft(id, sql)}
+        run={db.runOf(id)}
+        onRun={(text, from, to, into) =>
+          void db.runSelection(id, text, from, to, into)
+        }
+        onPage={(step) => void db.stepPage(id, step)}
+        onSort={(column) => void db.sortBy(id, column)}
+        onCancel={() => db.cancel(id)}
+        onCopyCells={db.copyCells}
+        onResult={(tab) => db.showResult(id, tab)}
+        onStepResult={(step) => db.stepResultTab(id, step)}
+        onCloseResult={(tab) => void db.closeResult(id, tab)}
+        onKeepResult={(tab) => db.keepResult(id, tab)}
+        elevated={db.elevatedOf(id)}
+        completion={{
+          dialect: db.catalogOf(id).kind ?? "postgres",
+          catalog: db.catalogOf(id).catalog,
+          defaultSchema:
+            db.defaultSchemaOf(id) ?? db.catalogOf(id).catalog?.defaultSchema,
+        }}
+        structure={db.structureOf(id)}
+        onView={(v) => void db.showView(id, v)}
+        focusRef={view.focusRef}
+      />
+      <Show when={view.sidebar}>
+        {(sidebar) => (
+          <DbSide
+            sidebar={sidebar()}
+            tree={{
+              get catalog() {
+                return db.catalogOf(id);
+              },
+              get expanded() {
+                return db.expandedOf(id);
+              },
+              onToggle: (node, open) => db.toggleNode(id, node, open),
+              onPreview: (schema, table) => db.previewTable(id, schema, table),
+              get chosenSchema() {
+                return db.defaultSchemaOf(id);
+              },
+              onSchema: (option) => db.setDefaultSchema(id, option),
+              onReload: () => void db.reloadCatalog(id),
+              onLeave: () => props.onLeaveSide(),
+            }}
+          />
+        )}
+      </Show>
+    </div>
+  );
+}
+
+/**
+ * 中身の代わりに 1 行だけ出す Pane（Detached Window に出しているタブ。#609・#611。同じタブを 2 つの Window に描かない）。
+ * キーはここに置く（リーダーなどが効くように）。
+ */
+function NotePane(props: { view: PaneView; text: string }): JSX.Element {
+  let el!: HTMLDivElement;
+  const { view } = props;
+  onMount(() => view.focusRef(() => el.focus()));
+  onCleanup(() => view.focusRef(undefined));
+  return (
+    <div
+      class="pane note-pane"
+      ref={el}
+      tabindex="-1"
+      style={view.place()}
+      data-active={view.active() ? "" : undefined}
+    >
+      <p role="status">{props.text}</p>
     </div>
   );
 }

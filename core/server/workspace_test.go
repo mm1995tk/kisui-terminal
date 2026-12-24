@@ -22,8 +22,6 @@ func startFastWith(t *testing.T, mod func(*Options)) (*Server, string) {
 	t.Helper()
 	return startWith(t, func(o *Options) {
 		o.CwdInterval = 20 * time.Millisecond
-		o.TreeInterval = 20 * time.Millisecond
-		o.GitInterval = 50 * time.Millisecond
 		if mod != nil {
 			mod(o)
 		}

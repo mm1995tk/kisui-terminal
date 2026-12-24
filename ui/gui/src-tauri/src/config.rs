@@ -17,6 +17,8 @@
 //! `passkey_sites` に `.google.com`（先頭に `.`）の書き方で公開サフィックス（`.com`・`.github.io`）を書いた項目は、間違いにせず使わない
 //! （`passkey_rejected` に入れ、画面が Notice に出す。ほかの項目は使う）。
 //! `[gui.sidebar] tabs-height`（タブの段の高さの上限。サイドバーの高さに対する %。10〜90 の整数。#284）も、書いてあるファイルのものを使い、両方にあれば `config.local.toml` が勝つ。
+//! `[gui.panes] gap`（Pane どうしと、Pane と Window の端の間のすき間。px。0〜40 の整数）も、書いてあるファイルのものを使い、両方にあれば
+//! `config.local.toml` が勝つ。
 //! `[gui.context] preview`（Workspace context のメモをプレビューするコマンド。`glow {file}` のように書く。#612）も、書いてあるファイルのものを使い、
 //! 両方にあれば `config.local.toml` が勝つ。シェルを通さずに語に分け（[`split_words`]）、分けたあとで `{file}` をメモのファイルの絶対パスに
 //! 置き換える（workspace_context.rs）。読むのは手元のこの 2 つのファイルだけ（リモートのマシンの設定は読まない）。Window はこのキーを書かない。
@@ -116,6 +118,8 @@ struct Gui {
     shortcuts: Option<BTreeMap<String, String>>,
     /// サイドバー（#284）
     sidebar: Option<Sidebar>,
+    /// Pane の並べ方
+    panes: Option<Panes>,
     /// Workspace context（#612）
     context: Option<Context>,
 }
@@ -137,6 +141,16 @@ struct Sidebar {
 
 /// `[gui.sidebar] tabs-height` に書ける範囲（%）。ui/gui/src/ui/main-window/panes.ts の LIMITS.tabs と同じ。
 const TABS_HEIGHT_RANGE: std::ops::RangeInclusive<i64> = 10..=90;
+
+/// `[gui.panes]`。
+#[derive(Deserialize)]
+struct Panes {
+    /// Pane どうしと、Pane と Window の端の間のすき間（px）。書いていなければ画面の元の値（`base/panes/gap.ts`）
+    gap: Option<Spanned<i64>>,
+}
+
+/// `[gui.panes] gap` に書ける範囲（px）。
+const PANE_GAP_RANGE: std::ops::RangeInclusive<i64> = 0..=40;
 
 /// `[gui.browser]`。
 #[derive(Deserialize)]
@@ -164,6 +178,9 @@ pub struct GuiConfig {
     /// タブの段の高さの上限の元の値（`[gui.sidebar] tabs-height`。サイドバーの高さに対する %）。書いていなければ None（画面が 40 にする）
     #[serde(rename = "sidebarTabsHeight")]
     pub sidebar_tabs_height: Option<u8>,
+    /// Pane のすき間（`[gui.panes] gap`。px）。書いていなければ None。画面には命令 `pane_gap` で渡す（Detached Window の画面も使うため）
+    #[serde(skip)]
+    pub pane_gap: Option<u8>,
     /// 手元のマシンの、新しいターミナルが始まるフォルダとシェル（`[server] start_dir`・`[server] shell`）
     #[serde(rename = "localTerminal")]
     pub local_terminal: TermDefaults,
@@ -192,6 +209,7 @@ struct Parsed {
     passkey_sites: Option<PasskeySites>,
     shortcuts: Option<BTreeMap<String, String>>,
     sidebar_tabs_height: Option<u8>,
+    pane_gap: Option<u8>,
     /// `[server]` の `start_dir` と `shell`（使える形のものだけ）
     local_terminal: TermDefaults,
     /// `[gui.context] preview` を語に分けたもの
@@ -336,6 +354,9 @@ fn overlay(dir: &Path, files: [Result<Parsed, String>; 2]) -> Result<GuiConfig, 
                 if let Some(h) = p.sidebar_tabs_height {
                     out.sidebar_tabs_height = Some(h);
                 }
+                if let Some(g) = p.pane_gap {
+                    out.pane_gap = Some(g);
+                }
                 if let Some(w) = p.memo_preview {
                     out.memo_preview = Some(w);
                 }
@@ -462,6 +483,12 @@ pub fn ui_language(dir: &Path) -> &'static str {
         }
     }
     lang
+}
+
+/// Pane のすき間（`[gui.panes] gap`。px）。書いていない・設定に間違いがあるときは None（画面が元の値を使う）。
+/// 間違いは、Main Window の画面が `config_gui` の返事で出す。
+pub fn pane_gap_default() -> Option<u8> {
+    load_default().ok()?.pane_gap
 }
 
 /// 環境から設定のフォルダを決めて、画面の言葉を答える。フォルダが決まらなければ英語。
@@ -689,6 +716,10 @@ fn parse_all(text: &str) -> Result<Parsed, (Option<usize>, String)> {
         Some(h) => Some(check_tabs_height(text, &h)?),
         None => None,
     };
+    let pane_gap = match gui.panes.and_then(|p| p.gap) {
+        Some(g) => Some(check_pane_gap(text, &g)?),
+        None => None,
+    };
     let machines = match gui.machines {
         Some(entries) => Some(check_machines(text, entries)?),
         None => None,
@@ -703,6 +734,7 @@ fn parse_all(text: &str) -> Result<Parsed, (Option<usize>, String)> {
         passkey_sites,
         shortcuts,
         sidebar_tabs_height,
+        pane_gap,
         local_terminal,
         memo_preview,
     })
@@ -868,6 +900,23 @@ fn check_sites(
         }
     }
     Ok(PasskeySites { used, rejected })
+}
+
+/// `[gui.panes] gap` を確かめる（範囲外は間違いにする）。
+fn check_pane_gap(text: &str, g: &Spanned<i64>) -> Result<u8, (Option<usize>, String)> {
+    let v = *g.get_ref();
+    if PANE_GAP_RANGE.contains(&v) {
+        Ok(v as u8)
+    } else {
+        Err((
+            Some(line_of(text, g.span().start)),
+            format!(
+                "gui.panes.gap: {}〜{} の整数（px）を書きます",
+                PANE_GAP_RANGE.start(),
+                PANE_GAP_RANGE.end()
+            ),
+        ))
+    }
 }
 
 /// `[gui.sidebar] tabs-height` を確かめる（範囲外は間違いにする）。
@@ -1540,6 +1589,30 @@ mod tests {
             fs::write(
                 d.join("config.local.toml"),
                 format!("[gui.sidebar]\ntabs-height = {bad}\n"),
+            )
+            .unwrap();
+            let e = load_gui(&d).unwrap_err();
+            assert!(
+                e.starts_with(&format!("{}:2: ", d.join("config.local.toml").display())),
+                "{bad}: {e}"
+            );
+        }
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    // [gui.panes] gap。書いていなければ None、config.local.toml が勝つ。0 はすき間なし。範囲外・整数でない値は間違い
+    #[test]
+    fn pane_gap() {
+        let d = temp_dir("panes");
+        assert_eq!(load_gui(&d).unwrap().pane_gap, None);
+        fs::write(d.join("config.toml"), "[gui.panes]\ngap = 40\n").unwrap();
+        assert_eq!(load_gui(&d).unwrap().pane_gap, Some(40));
+        fs::write(d.join("config.local.toml"), "[gui.panes]\ngap = 0\n").unwrap();
+        assert_eq!(load_gui(&d).unwrap().pane_gap, Some(0));
+        for bad in ["-1", "41", "300", "4.5", "\"8\""] {
+            fs::write(
+                d.join("config.local.toml"),
+                format!("[gui.panes]\ngap = {bad}\n"),
             )
             .unwrap();
             let e = load_gui(&d).unwrap_err();

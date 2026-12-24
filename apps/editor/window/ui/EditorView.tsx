@@ -1,0 +1,276 @@
+import {
+  createMemo,
+  createSignal,
+  For,
+  onCleanup,
+  onMount,
+  Show,
+  type JSX,
+} from "solid-js";
+
+import type { Cell } from "../features/geometry.ts";
+import {
+  activePane,
+  EditorStore,
+  focusedText,
+  type Shapes,
+} from "../features/store.ts";
+import { T } from "#gui/i18n/index.ts";
+import { monoFontsReady } from "#gui/ui/styles/fonts.ts";
+import { MONO_FONT_FAMILY, TERM_FONT_SIZE } from "#gui/ui/styles/monoFont.ts";
+import type { AppViewProps } from "#gui/ui/modules/apps/view.ts";
+import { registerPasteTarget } from "#gui/ui/modules/clipboard-history/pasteTarget.ts";
+import { BarView } from "./BarView.tsx";
+import { EditorUiContext, type EditorUi } from "./context.ts";
+import { createBorders } from "./createBorders.ts";
+import { createCaret } from "./createCaret.ts";
+import { createConnection } from "./createConnection.ts";
+import { createLayout } from "./createLayout.ts";
+import { createShapes } from "./createShapes.ts";
+import { createSizeReport } from "./createSizeReport.ts";
+import { createTexts } from "./createTexts.ts";
+import { doOutside } from "./doOutside.ts";
+import { Foot } from "./Foot.tsx";
+import { offerSide } from "./offerSide.ts";
+import { MainArea } from "./Panes.tsx";
+import { PopupLayer } from "./PopupLayer.tsx";
+import { keepFocus, pressed } from "./press.ts";
+import { OuterSide, SideArea } from "./SideArea.tsx";
+import { SpanMaker } from "./spans.ts";
+import { SplitPane } from "./SplitPane.tsx";
+import type { Typing } from "./typing.ts";
+import { TypingField } from "./TypingField.tsx";
+import "./editor.css";
+
+/** 文章の行の高さ（px）。ターミナルの行と同じ。editor.css の --ed-row にも渡す。 */
+const ROW_PX = 14;
+
+/** 等幅の字の、半角 1 文字の幅（px）を測る。 */
+function measureCell(host: HTMLElement): Cell {
+  const el = document.createElement("span");
+  el.className = "ed-probe";
+  el.textContent = "0".repeat(100);
+  host.append(el);
+  const w = el.getBoundingClientRect().width / 100;
+  el.remove();
+  return { w: w || TERM_FONT_SIZE * 0.6, h: ROW_PX };
+}
+
+/** 色を、editor.css の読む変数（--ed-…）にする。 */
+function cssColors(colors: Shapes["colors"]): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(colors).map(([k, v]) => [
+      `--ed-${k.replaceAll(".", "-")}`,
+      v,
+    ]),
+  );
+}
+
+/** App「editor」の画面。編集の状態とキーの意味は shj が持ち、ここは届いた形を描いて、入力を送る。 */
+export function EditorView(props: AppViewProps): JSX.Element {
+  let host!: HTMLDivElement;
+  const [cell, setCell] = createSignal<Cell>();
+  /** shj の版が、この画面と違う */
+  const [mismatch, setMismatch] = createSignal(false);
+  onMount(() => {
+    // 字の幅を測るので、字を読み終えてから始める
+    let gone = false;
+    onCleanup(() => (gone = true));
+    void monoFontsReady.then(() => {
+      if (!gone) setCell(measureCell(host));
+    });
+  });
+  return (
+    <div
+      class="ed-view"
+      ref={host}
+      style={{
+        "--ed-font": MONO_FONT_FAMILY,
+        "--ed-font-size": `${TERM_FONT_SIZE}px`,
+        "--ed-row": `${ROW_PX}px`,
+      }}
+    >
+      <Show
+        when={!mismatch()}
+        fallback={
+          <p class="ed-stopped" role="alert">
+            {T("editor.version")}
+          </p>
+        }
+      >
+        <Show when={cell()} keyed>
+          {(c) => (
+            <Screen {...props} cell={c} onMismatch={() => setMismatch(true)} />
+          )}
+        </Show>
+      </Show>
+    </div>
+  );
+}
+
+/** 動いている shj の画面。置くとつなぎ、外すと切る。 */
+function Screen(
+  props: AppViewProps & { cell: Cell; onMismatch: () => void },
+): JSX.Element {
+  const { port, cell, outside, sidebar } = props;
+  let root!: HTMLDivElement;
+  let mid!: HTMLDivElement;
+  let foot: HTMLElement | undefined;
+  /** kisui のサイドバーに出しているもの */
+  let outer: HTMLElement | undefined;
+  let typing!: Typing;
+
+  const store = new EditorStore();
+  const { up, send, askClose, start } = createConnection(port);
+  const { take: takeShapes, ...shapes } = createShapes();
+  const { side, main, popups } = shapes;
+  const { boxOf, watch, ...layout } = createLayout(
+    () => root,
+    () => foot,
+  );
+  const { take: takeTexts, ...texts } = createTexts(() => caret.syncLater());
+  const caret = createCaret({
+    cell,
+    boxOf,
+    text: texts.text,
+    focused: () => focusedText(activePane(main())),
+    moveTo: (x, y) => typing.moveTo(x, y),
+  });
+  const { moveAsked, ...borders } = createBorders(outside.store);
+
+  const ui: EditorUi = {
+    store,
+    cell,
+    send,
+    copy: (text) => {
+      outside.copy(text);
+      outside.copied();
+    },
+    focus: () => typing.focus(),
+    openUrl: (url) => void outside.openUrl(url, "user").catch(() => {}),
+    spans: createMemo(() => new SpanMaker(shapes.colors())),
+    root: () => root,
+    ...layout,
+    ...borders,
+    ...texts,
+    imagesRev: shapes.imagesRev,
+    nodesRev: shapes.nodesRev,
+    treeTops: new Map(),
+    setCaret: caret.setCaret,
+  };
+
+  // ---- 始まりと大きさを知らせる ----
+
+  const attach = () => {
+    send({ t: "attach" });
+    // shj は、始まりではキーを受けていると思っている
+    send({ t: "focus", on: typing.focused });
+    if (sidebar) send({ t: "sideOpen", on: !sidebar.closed() });
+  };
+  const size = createSizeReport({
+    els: () => ({ root, mid, outer }),
+    ui,
+    up,
+    attach,
+  });
+
+  // ---- 届いたものを当てる ----
+
+  /** 持っていない行を使い回すように言われて、attach を送り直した */
+  let lost = false;
+  const take = (ms: readonly unknown[]) => {
+    const ch = store.apply(ms);
+    if (store.version !== undefined && !store.ready) return props.onMismatch();
+    if (ch.fresh) lost = false;
+    if (ch.lost && !lost) {
+      lost = true;
+      attach();
+    }
+    takeShapes(ch);
+    takeTexts(ch);
+    for (const o of ch.outside)
+      doOutside(o, {
+        outside,
+        send,
+        title: (title) => props.onTitle(title),
+        showSide: () => sidebar?.open(),
+        moveBorders: (asked) => moveAsked(asked, size.borders()),
+      });
+    caret.sync();
+  };
+
+  const onPress = (e: PointerEvent) => pressed(e, popups(), ui);
+
+  onMount(() => {
+    root.addEventListener("pointerdown", onPress, true);
+    onCleanup(registerPasteTarget(root, (text) => typing.paste(text)));
+    props.focusRef(() => typing.focus());
+    onCleanup(() => props.focusRef(undefined));
+    props.closeRef(() => askClose(store.ready));
+    onCleanup(() => props.closeRef(undefined));
+    watch(root);
+    if (sidebar) offerSide(sidebar, side, ui);
+    start({ up: size.restart, take });
+  });
+
+  const row = (name: "find" | "cmdline" | "confirm") =>
+    popups().find((p) => p.name === name);
+  const vars = createMemo(() => cssColors(shapes.colors()));
+  /** 編集の場所の隣に出すもの。kisui のサイドバーがあれば、そちらに出す */
+  const inPane = () => (sidebar ? null : side());
+  return (
+    <EditorUiContext.Provider value={ui}>
+      <div
+        class="ed-root"
+        role="group"
+        aria-label={T("editor.label")}
+        ref={root}
+        style={vars()}
+        onMouseDown={keepFocus}
+      >
+        <For each={shapes.head()}>{(b) => <BarView bar={b} />}</For>
+        <div class="ed-mid" ref={mid}>
+          <SplitPane
+            border="side"
+            alone={!inPane()}
+            first={
+              <Show when={inPane()}>{(v) => <SideArea view={v()} />}</Show>
+            }
+            second={
+              <Show when={main()}>
+                {(v) => <MainArea view={v()} find={row("find")} />}
+              </Show>
+            }
+          />
+        </div>
+        <Foot
+          bars={shapes.foot()}
+          cmdline={row("cmdline")}
+          confirm={row("confirm")}
+          ref={(el) => (foot = el)}
+        />
+        <PopupLayer popups={popups()} />
+        <Show when={sidebar?.place()} keyed>
+          {(place) => (
+            <OuterSide
+              place={place}
+              view={side()}
+              vars={vars()}
+              onPress={onPress}
+              ref={(el) => {
+                outer = el;
+                watch(el);
+              }}
+            />
+          )}
+        </Show>
+        <TypingField ref={(t) => (typing = t)} />
+        <Show when={!up() && main()}>
+          <div class="ed-down" role="status">
+            {T("editor.reconnecting")}
+          </div>
+        </Show>
+      </div>
+    </EditorUiContext.Provider>
+  );
+}

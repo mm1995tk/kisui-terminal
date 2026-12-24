@@ -12,9 +12,9 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/mm1995tk/kisui-terminal/core/proxy"
 	"github.com/mm1995tk/kisui-terminal/core/server"
 	"github.com/mm1995tk/kisui-terminal/dict"
+	"github.com/mm1995tk/kisui-terminal/services/proxy"
 )
 
 // runProxy is "kisui proxy": it runs the recording proxy (package proxy) by

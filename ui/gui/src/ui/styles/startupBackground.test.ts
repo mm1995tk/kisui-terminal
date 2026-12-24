@@ -7,7 +7,7 @@ const read = (rel: string) =>
   readFileSync(new URL(rel, import.meta.url), "utf8");
 
 describe("起動時の背景色", () => {
-  it("theme.css の --gh-bg・tauri.conf.json の backgroundColor・index.html・ui/modules/terminal/theme.ts が同じ値", () => {
+  it("theme.css の --gh-bg・tauri.conf.json の backgroundColor・index.html・apps/terminal/ui/theme.ts が同じ値", () => {
     const css = read("./theme.css").match(/--gh-bg:\s*(#[0-9a-fA-F]{6})/)?.[1];
     assert.ok(css, "theme.css に --gh-bg が無い");
     const want = css.toLowerCase();
@@ -28,7 +28,7 @@ describe("起動時の背景色", () => {
     );
     for (const m of inline) assert.equal(m[1].toLowerCase(), want);
 
-    const term = read("../modules/terminal/theme.ts").match(
+    const term = read("../../../../../apps/terminal/ui/theme.ts").match(
       /background:\s*"(#[0-9a-fA-F]{6})"/,
     )?.[1];
     assert.equal(term?.toLowerCase(), want);
@@ -37,7 +37,7 @@ describe("起動時の背景色", () => {
 
 describe("ページの上に重ねる間（data-page-overlay。#255）", () => {
   it("html と body のインラインの背景を !important で透かす（無いと、ページの場所が塗られてページが見えない）", () => {
-    const css = read("../main-window/content/browser/browser.css");
+    const css = read("../../../../../apps/browser/ui/browser.css");
     const rule = css.match(
       /html\[data-page-overlay\],\s*html\[data-page-overlay\] body\s*\{([^}]*)\}/,
     );

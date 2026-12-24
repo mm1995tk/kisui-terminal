@@ -1,9 +1,9 @@
-// メインウィンドウが受けるキー（入力）。リーダー（Cmd+K / Ctrl+Shift+K）と Shortcut、リサイズモードのキー、ファイルツリーから端末へ戻るキー。
+// メインウィンドウが受けるキー（入力）。リーダー（Cmd+K / Ctrl+Shift+K）と Shortcut、リサイズモードのキー。
 // 何を受けるかは、コマンドの表（features/commands/commands.ts）が決める。受けたコマンドを動かすのは runCommand（features/commands/run.ts）。
 // リーダーに入っている間は、次に押せるキーの一覧を出す（commands/LeaderMenu.tsx）。
 import { onCleanup, onMount, untrack, type Accessor } from "solid-js";
 
-import type { BrowserOs } from "../../features/browser/os.ts";
+import type { BrowserOs } from "#apps/browser/features/os.ts";
 import {
   afterKeyUp,
   IDLE,
@@ -17,12 +17,11 @@ import {
   type KeyLike,
 } from "../../features/commands/guiKeys.ts";
 import type { ShellApi } from "../../features/sessions/shell.ts";
-import type { TermGroup } from "../../features/terminal/group.ts";
+import type { TermGroup } from "#apps/terminal/features/group.ts";
 import { setLeaderPath } from "./commands/LeaderMenu.tsx";
 import type { WindowEls } from "./els.ts";
 import type { FocusUi } from "./focus.ts";
 import { resizeAction, resizeKeyName } from "./panes.ts";
-import { isLeaveExplorerKey } from "./sidebar/file-tree/explorerFocus.ts";
 
 /** createGuiKeys が返すもの。 */
 export type GuiKeys = ReturnType<typeof createGuiKeys>;
@@ -42,23 +41,35 @@ export function createGuiKeys(deps: {
   shownDbTab: Accessor<unknown>;
   /** フォーカスしているワークスペースのターミナル */
   termGroup: () => TermGroup | undefined;
+  /** 種類の違う Pane を並べた Tab を出しているか（どの Pane も見えている） */
+  mixedShown: () => boolean;
   runCommand: (c: Command) => void;
-  /** リーダーを閉じた（続けてワークスペースを移る間は出さずにいたファイルツリーを出す） */
+  /** リーダーを閉じた（続けてワークスペースを移る間は隠していた、App がサイドバーに出すものを出す） */
   endWalk: () => void;
   focusUi: Pick<
     FocusUi,
-    "focusTerminal" | "hasPageReturn" | "markPageReturn" | "returnToPageLater"
+    "hasPageReturn" | "markPageReturn" | "returnToPageLater"
   >;
 }) {
   const { els, resizeMode, resizeKey, shownBrowserTab, termGroup, runCommand } =
     deps;
   const api = deps.shell;
-  const { focusTerminal, returnToPageLater } = deps.focusUi;
+  const { returnToPageLater } = deps.focusUi;
+  /**
+   * 要素 at にキーがあるとき、Cmd+W（Mac）が今の欄を閉じるか。ページのタブ（ブラウザのタブ・DB のタブ）だけを出している間は、
+   * 見えないペインを閉じない
+   */
+  const closesPane = (at: EventTarget | null) => {
+    const mixed = deps.mixedShown();
+    if (!mixed && (shownBrowserTab() || deps.shownDbTab())) return false;
+    const card = els.main?.querySelector(":scope > .pane-grid");
+    return closeTarget(at, card, mixed || !!termGroup()) === "pane";
+  };
   // リーダー（Cmd+K / Ctrl+Shift+K）の状態。入っている間は、次に押せるキーの一覧を出す（LeaderMenu）
   let router: RouterState = IDLE;
   const setRouter = (next: RouterState) => {
     if (next.leader !== router.leader) setLeaderPath(next.leader, next.escaped);
-    // リーダーを閉じたら、続けて移る間は出さずにいたファイルツリーを、行き先のワークスペースの分だけ出す
+    // リーダーを閉じたら、続けて移る間は隠していた、App がサイドバーに出すものを出す
     if (!next.leader) deps.endWalk();
     const left = router.leader !== null && next.leader === null;
     router = next;
@@ -69,19 +80,13 @@ export function createGuiKeys(deps: {
   // 何を受けるかは、コマンドの表（commands.ts）が決める。リーダーに入っていないときは、その表のキーに当たるものだけを受け、
   // ほかのキーは今までどおりターミナル（shj やシェル）に届く
   const onGuiKey = (e: KeyboardEvent) => {
-    // 隣へ移るのは、ターミナルを並べていて、キーがターミナルに向いているときだけ
-    const card = els.main?.querySelector(":scope > .terminal");
     const routed = route(router, e, {
       mac: IS_MAC,
       dialogOpen: !!document.querySelector("dialog[open]"),
       resizeMode: resizeMode(),
       // Cmd+W（Mac）は、キーがターミナルの欄（画像・動画・PDF の欄を含む）に向いているときか、どこにも向いていないときに、
       // 今の欄だけを閉じる。どちらでも、アプリの Window は閉じない（#83）
-      // ページのタブ（ブラウザのタブ・DB のタブ）を出している間は、見えないペインを閉じない
-      inPane:
-        !shownBrowserTab() &&
-        !deps.shownDbTab() &&
-        closeTarget(e.target, card, !!termGroup()) === "pane",
+      inPane: closesPane(e.target),
       // 内蔵ブラウザのタブを出している間は、Cmd+R / Ctrl+Shift+R を読み込み直しにする
       browser: !!shownBrowserTab(),
     });
@@ -99,17 +104,6 @@ export function createGuiKeys(deps: {
       e.stopPropagation();
       if (!e.repeat || resizeAction(rname).kind !== "exit") resizeKey(rname);
       return;
-    }
-    // ファイルツリーから端末へ戻る（Esc・Ctrl+E）。メニューや Dialog の中の Esc には触らない
-    if (
-      isLeaveExplorerKey(e) &&
-      e.target instanceof Element &&
-      els.nav?.contains(e.target) &&
-      e.target.closest(".tree-row")
-    ) {
-      e.preventDefault();
-      e.stopPropagation();
-      focusTerminal();
     }
   };
   const onGuiKeyUp = () => setRouter(afterKeyUp(router));
@@ -155,11 +149,12 @@ export function createGuiKeys(deps: {
       offs.push(
         await api.onCloseRequest(() => {
           // ページのタブ（内蔵ブラウザのタブ・DB のタブ）を出している間は、見えないペインも Dialog も閉じない
-          if (untrack(shownBrowserTab) || untrack(deps.shownDbTab)) return;
-          const card = els.main?.querySelector(":scope > .terminal");
           if (
-            closeTarget(document.activeElement, card, !!termGroup()) === "pane"
-          ) {
+            !untrack(deps.mixedShown) &&
+            (untrack(shownBrowserTab) || untrack(deps.shownDbTab))
+          )
+            return;
+          if (untrack(() => closesPane(document.activeElement))) {
             runCommand({ id: "pane.close" });
           } else {
             void api.windowClose?.();

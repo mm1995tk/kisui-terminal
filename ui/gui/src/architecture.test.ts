@@ -113,6 +113,30 @@ describe("ui/gui/src の配置と依存の向き", () => {
     );
   });
 
+  it("features は、Pane の土台（base/）の画面の部品（.tsx・.css と、部品の取り決め app.ts）を読まない（規則の .ts だけ）", () => {
+    assert.deepEqual(
+      violations(
+        inDir("features"),
+        (t) =>
+          t.startsWith("#base/") &&
+          (!t.endsWith(".ts") || t.endsWith("/app.ts")),
+      ),
+      [],
+    );
+  });
+
+  it("features と infrastructure は、App（apps/）の features/ だけを読む（画面の部品は読まない）", () => {
+    assert.deepEqual(
+      violations(
+        (f) => f.startsWith("features/") || f.startsWith("infrastructure/"),
+        (t) =>
+          t.startsWith("#apps/") &&
+          !/^#apps\/(\w+|editor\/window)\/features\//.test(t),
+      ),
+      [],
+    );
+  });
+
   it("features は、ブラウザの記録（localStorage）を直に読まない（KeyValueStore で受け取る）", () => {
     const hits: string[] = [];
     for (const f of files.filter(inDir("features"))) {

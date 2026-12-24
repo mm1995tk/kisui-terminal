@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net"
 	"os"
 	"os/signal"
@@ -34,6 +35,12 @@ func TestMain(m *testing.M) {
 	if sock := os.Getenv(handoverChildEnv); sock != "" && len(os.Args) == 3 && os.Args[1] == "serve" && os.Args[2] == "--handover" {
 		os.Exit(handoverChild(sock))
 	}
+	if len(os.Args) == 4 && os.Args[1] == "app" && os.Args[2] == fakeAppName { // serve が始めた App（apps_test.go）
+		os.Exit(fakeApp(os.Args[3]))
+	}
+	if len(os.Args) == 4 && (os.Args[1] == askInTerm || os.Args[1] == askInNestedPTY) { // ターミナルの中のプログラム（apprun_test.go）
+		os.Exit(askFromTerm(os.Args[1], os.Args[2], os.Args[3]))
+	}
 	// 欄のシェルを始めると、起動ファイルの包みと pbcopy・pbpaste をキャッシュに書き出す（writeShellInit）。
 	// ユーザーのキャッシュに書かないよう、テストの間だけのフォルダに向ける（Linux。macOS は ~/Library/Caches のまま）。
 	cache, err := os.MkdirTemp("", "kisui-server-test-cache-*")
@@ -57,7 +64,7 @@ func handoverChild(sock string) int {
 	}
 	srv, err := Adopt(Options{
 		SocketPath: sock, Shj: Shj{Version: "v2", Commit: "def", Channel: "stable"},
-		CwdInterval: 20 * time.Millisecond, TreeInterval: 20 * time.Millisecond, GitInterval: 50 * time.Millisecond,
+		CwdInterval:   20 * time.Millisecond,
 		ProxyCADir:    os.Getenv(handoverProxyDirEnv),
 		Logger:        nil,
 		IdleStop:      0,
@@ -66,6 +73,7 @@ func handoverChild(sock string) int {
 		Shell:         "",
 		ReadDefaults:  nil,
 		PaneReachAll:  nil,
+		Apps:          []string{fakeAppName},
 		StatePath:     "",
 		Now:           nil,
 		DBConnections: nil,
@@ -156,10 +164,6 @@ func TestHandoverKeepsShellsRunning(t *testing.T) {
 	if err := c.Call(ctx, "gws.set", map[string]any{"tabs": []map[string]any{{"workspaceId": wsID, "id": "gaaaaaaaaaa", "name": "Window の名前"}}}, nil); err != nil {
 		t.Fatal(err)
 	}
-	wantLayout := listWS(t, c).Workspaces[0].Layout
-	if wantLayout.Dir != "down" {
-		t.Fatalf("layout before handover: %+v", wantLayout)
-	}
 	focusPane(t, c, wsID, id)
 	c.Call(ctx, "term.input", map[string]any{"termId": id, "data": b64("while read l; do echo \"got:$l\"; done\n")}, nil)
 	c.Call(ctx, "term.input", map[string]any{"termId": id, "data": b64("one\n")}, nil)
@@ -194,8 +198,8 @@ func TestHandoverKeepsShellsRunning(t *testing.T) {
 	if len(listed.Panes) == 0 || listed.Panes[0].Workspace != "gaaaaaaaaaa" || listed.Panes[0].WorkspaceName != "Window の名前" {
 		t.Errorf("the workspace of the window after handover: %+v", listed.Panes)
 	}
-	if got := listWS(t, c2).Workspaces[0].Layout; !layoutEqual(got, wantLayout) {
-		t.Errorf("layout after handover: %+v, want %+v", got, wantLayout)
+	if got := listWS(t, c2).Workspaces[0].Places[id]; got != beside(first, "down") {
+		t.Errorf("place after handover: %+v", got)
 	}
 	if got := listWS(t, c2).Workspaces[0].Focused; got != id {
 		t.Errorf("the focused pane after handover: %q, want %q", got, id)
@@ -304,52 +308,49 @@ func TestHandoverNoticesShellExit(t *testing.T) {
 	waitFor(t, "the ended pane closes", func() bool { return listTerms(t, c2)[id] == nil })
 }
 
-// ペインの shj とのつながりは、引き継ぎで切れない。引き継ぐときに読みかけだった行も落ちない。
-func TestHandoverKeepsPrimaryShj(t *testing.T) {
-	t.Setenv("HOME", normalizePath(t.TempDir()))
-	_, sock := startFast(t)
-	c, _ := termClient(t, sock)
-	wsID, first := createWS(t, c)
-	r, conn := announceShj(t, sock, ctl.PrimaryHello{
-		TermID:   first,
-		Socket:   "/run/a.sock",
-		PID:      11,
-		Protocol: 0,
-		Root:     "",
-	})
-	if !r.OK {
-		t.Fatalf("reply: %+v", r)
+// 前の版の serve が渡す、ペインの shj が名乗った接続は、受け取ってから閉じる。
+func TestAdoptClosesAnnouncedConnections(t *testing.T) {
+	dir := t.TempDir()
+	ln, err := net.Listen("unix", filepath.Join(dir, "a.sock"))
+	if err != nil {
+		t.Fatal(err)
 	}
-	conn.Write([]byte(`{"file":"/x/a.txt","diff":{"files":[{"path":"/x/a.txt","status":"added","added":3}],"selected":"/x/a.txt"}}` + "\n"))
-	waitFor(t, "file a", func() bool { p := primaryShjOf(t, c, wsID); return p != nil && p.File == "/x/a.txt" && p.Diff != nil })
-	conn.Write([]byte(`{"file":"/x/b`)) // 行の途中で引き継ぐ
-	time.Sleep(50 * time.Millisecond)
-
-	handOver(t, c, sock)
-	c2, _ := termClient(t, sock)
-	if p := primaryShjOf(t, c2, wsID); p == nil || p.PID != 11 || p.File != "/x/a.txt" || p.Diff == nil || p.Diff.Selected != "/x/a.txt" || len(p.Diff.Files) != 1 || p.Diff.Files[0].Added != 3 {
-		t.Fatalf("primaryShj after handover: %+v", p)
+	defer ln.Close()
+	shj, err := net.Dial("unix", filepath.Join(dir, "a.sock"))
+	if err != nil {
+		t.Fatal(err)
 	}
-	conn.Write([]byte(`.txt"}` + "\n"))
-	waitFor(t, "file b through the new serve", func() bool {
-		p := primaryShjOf(t, c2, wsID)
-		return p != nil && p.File == "/x/b.txt"
-	})
-	// 1 つのペインで名乗れるのは 1 つだけのまま
-	if r2, _ := announceShj(t, sock, ctl.PrimaryHello{
-		TermID:   first,
-		Socket:   "/run/b.sock",
-		PID:      22,
-		Protocol: 0,
-		Root:     "",
-	}); r2.OK {
-		t.Fatal("a second shj must be refused")
+	defer shj.Close()
+	old, err := ln.Accept()
+	if err != nil {
+		t.Fatal(err)
 	}
-	conn.Close()
-	waitFor(t, "primaryShj gone", func() bool { return primaryShjOf(t, c2, wsID) == nil })
+	f, err := old.(*net.UnixConn).File()
+	if err != nil {
+		t.Fatal(err)
+	}
+	old.Close()
+	fd, err := syscall.Dup(int(f.Fd()))
+	f.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var st handoverState
+	data := `{"version":2,"primaryListener":-1,"links":[{"workspace":"w1","pane":"t1","fd":0,"pending":"eA=="}]}`
+	if err := json.Unmarshal([]byte(data), &st); err != nil {
+		t.Fatal(err)
+	}
+	var s Server
+	if err := s.adoptPrimary(&st, newFDTable([]int{fd})); err != nil {
+		t.Fatal(err)
+	}
+	_ = shj.SetReadDeadline(time.Now().Add(5 * time.Second))
+	if _, err := shj.Read(make([]byte, 1)); !errors.Is(err, io.EOF) {
+		t.Errorf("the connection of the shj: %v", err)
+	}
 }
 
-// 引き継ぎに失敗したら、古い serve はそのまま動き続ける（シェル・出力・shj のつながりを失わない）。
+// 引き継ぎに失敗したら、古い serve はそのまま動き続ける（シェル・出力・ペインの中のコマンドの口を失わない）。
 func TestHandoverFailureKeepsOldServe(t *testing.T) {
 	t.Setenv("HOME", normalizePath(t.TempDir()))
 	srv, sock := startFast(t)
@@ -357,13 +358,7 @@ func TestHandoverFailureKeepsOldServe(t *testing.T) {
 	ctx := context.Background()
 	wsID, first := createWS(t, c)
 	id := createTerm(t, c, map[string]any{"workspaceId": wsID})
-	_, conn := announceShj(t, sock, ctl.PrimaryHello{
-		TermID:   first,
-		Socket:   "/run/a.sock",
-		PID:      11,
-		Protocol: 0,
-		Root:     "",
-	})
+	token := termToken(t, srv, first)
 
 	exe, err := os.Executable()
 	if err != nil {
@@ -397,9 +392,11 @@ func TestHandoverFailureKeepsOldServe(t *testing.T) {
 		word := "alive-" + string(rune('a'+i))
 		c.Call(ctx, "term.input", map[string]any{"termId": id, "data": b64("echo " + word + "\n")}, nil)
 		waitFor(t, tc.name+": output", func() bool { out, _ := nt.output(t, id); return bytes.Contains(out, []byte(word+"\r\n")) })
-		file := "/x/" + word
-		conn.Write([]byte(`{"file":"` + file + `"}` + "\n"))
-		waitFor(t, tc.name+": shj", func() bool { p := primaryShjOf(t, c, wsID); return p != nil && p.File == file })
+		var rq panecmd.Request
+		rq.Cmd, rq.Pane, rq.Token = "list", first, token
+		if r := paneCmdDo(t, sock, rq); !r.OK {
+			t.Fatalf("%s: kisui pane list: %+v", tc.name, r)
+		}
 		// 新しい接続も受けられる
 		c2 := dial(t, sock)
 		if err := c2.Call(ctx, "session.ping", struct{}{}, nil); err != nil {
@@ -416,7 +413,7 @@ func TestHandoverFailureKeepsOldServe(t *testing.T) {
 }
 
 // 引き継ぎの間に届いた要求は、何もせずに busy（reason: handover）で断る。古い serve を引き継いだあとに
-// 名乗ろうとした shj の接続も断る。
+// 届いた、ペインの中のコマンドの頼みも断る。
 func TestHandedOverServeRefuses(t *testing.T) {
 	srv, sock := start(t)
 	c := dial(t, sock)
@@ -436,10 +433,10 @@ func TestHandedOverServeRefuses(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer pc.Close()
-	pc.Write([]byte(`{"termId":"t1","socket":"/run/a.sock","pid":1}` + "\n"))
-	var r ctl.PrimaryReply
-	if err := json.NewDecoder(pc).Decode(&r); err != nil || r.OK {
-		t.Fatalf("hello after handover: %v %+v", err, r)
+	pc.Write([]byte(`{"cmd":"list","pane":"t1"}` + "\n"))
+	var r panecmd.Reply
+	if err := json.NewDecoder(pc).Decode(&r); err != nil || r.OK || r.Error != errHandedOver.Error() {
+		t.Fatalf("a command after the handover: %v %+v", err, r)
 	}
 }
 
@@ -502,6 +499,7 @@ func TestAdoptedShellExitForgetsProcess(t *testing.T) {
 		cwd:        "",
 		wsID:       "",
 		keepOnExit: false,
+		standIn:    false,
 		token:      "",
 		title:      "",
 		name:       "",
@@ -592,8 +590,7 @@ func TestHandoverKeepsExitRule(t *testing.T) {
 }
 
 // 渡す版は 2 だけ（プライマリターミナルの区別が無い形。#552）。版 1 しか受け取れない serve には渡さない。
-// 版 1 の状態（#552 より前の serve から）は受け取れる：ワークスペースの first と shj（#551 より前の、プライマリターミナルの shj）は、
-// そのペインの shj として読む。
+// 版 1 の状態（#552 より前の serve から）は受け取れる。
 func TestHandoverVersion1IsReadNotWritten(t *testing.T) {
 	if pickVersion([]int{1}) != 0 || pickVersion([]int{1, 2}) != 2 || pickVersion([]int{2, 3}) != 2 {
 		t.Errorf("the version to write: %d %d %d", pickVersion([]int{1}), pickVersion([]int{1, 2}), pickVersion([]int{2, 3}))
@@ -603,7 +600,8 @@ func TestHandoverVersion1IsReadNotWritten(t *testing.T) {
 	}
 	var st handoverState
 	data := `{"version":1,"terms":[{"id":"t1","workspace":"w1","primary":true,"keepOnExit":true,"cols":80,"rows":24}],
-		"workspaces":[{"id":"w1","seq":1,"primary":"t1","root":"/x","kind":"git","shj":{"socket":"/run/a.sock","pid":11,"panes":["t2"],"extras":[]}}]}`
+		"workspaces":[{"id":"w1","seq":1,"primary":"t1","root":"/x","kind":"git","layout":{"dir":"right","ratio":0.3,"a":{"pane":"t1"},"b":{"pane":"t2"}},"shj":{"socket":"/run/a.sock","pid":11,"panes":["t2"],"extras":[]},
+		"extras":[{"id":"x1","kind":"pdf","path":"/x/a.pdf"},{"id":"x2","kind":"text","path":"/x/a.go"}]}]}`
 	if err := json.Unmarshal([]byte(data), &st); err != nil {
 		t.Fatal(err)
 	}
@@ -621,10 +619,9 @@ func TestHandoverVersion1IsReadNotWritten(t *testing.T) {
 			Shell:         "",
 			ReadDefaults:  nil,
 			PaneReachAll:  nil,
+			Apps:          nil,
 			StatePath:     "",
 			CwdInterval:   0,
-			TreeInterval:  0,
-			GitInterval:   0,
 			Now:           nil,
 			DBConnections: nil,
 			DBPasswords:   nil,
@@ -651,7 +648,7 @@ func TestHandoverVersion1IsReadNotWritten(t *testing.T) {
 		wg:         sync.WaitGroup{},
 		terms:      nil,
 		ws:         nil,
-		tree:       nil,
+		apps:       nil,
 		rev:        0,
 		stopping:   false,
 		primary:    nil,
@@ -700,8 +697,18 @@ func TestHandoverVersion1IsReadNotWritten(t *testing.T) {
 	if x == nil {
 		t.Fatal("no workspace")
 	}
-	if c := x.shjIn("t1"); c == nil || c.PID != 11 || !slices.Equal(c.panes, []string{"t2"}) {
-		t.Errorf("the shj of the pane that was the first: %+v", c)
+	if len(x.extras) != 1 || x.extras[0].ID != "x1" { // この serve が知らない種類の欄は受け取らない
+		t.Errorf("extras: %+v", x.extras)
+	}
+	// 並びを serve が持っていた版の木は、そのまま Window に渡し、次の serve にも渡す
+	const layout = `{"dir":"right","ratio":0.3,"a":{"pane":"t1"},"b":{"pane":"t2"}}`
+	if got := string(buildWorkspaces([]*wsState{x}, nil, "/")["w1"].Layout); got != layout {
+		t.Errorf("the layout for the window: %s", got)
+	}
+	var next handoverState
+	s.collectWorkspaces(&next)
+	if len(next.Workspaces) != 1 || string(next.Workspaces[0].Layout) != layout {
+		t.Errorf("the layout for the next serve: %+v", next.Workspaces)
 	}
 }
 

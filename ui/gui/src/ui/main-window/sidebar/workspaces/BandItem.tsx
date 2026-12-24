@@ -1,14 +1,13 @@
-// Workspace band 1 つ。ヘッダー（BandHeader.tsx）と、中のタブの行（TabRow.tsx）、その下の部分（../Panes.tsx。ファイルツリーと CHANGES）。
+// Workspace band 1 つ。ヘッダー（BandHeader.tsx）と、中のタブの行（TabRow.tsx）、その下の部分（../Panes.tsx。Pane の App が出すもの）。
 import { T } from "../../../../i18n/index.ts";
 import { createEffect, For, on, Show, type JSX } from "solid-js";
 
 import {
-  shownIsPage,
   tabToReveal,
   type Row,
   type TabsSnapshot,
 } from "../../../../features/workspaces/rows.ts";
-import { dbTreeTabOf, type Handlers } from "../handlers.ts";
+import { appSideShown, type Handlers } from "../handlers.ts";
 import { Panes } from "../Panes.tsx";
 import { BandHeader } from "./BandHeader.tsx";
 import { grabTab, TabRow } from "./TabRow.tsx";
@@ -44,9 +43,8 @@ export function BandItem(props: Handlers & { row: Row }): JSX.Element {
     const r = props.renaming;
     return r && r.gws === props.row.gws ? r : undefined;
   };
-  // shj が動いているときは 3 段に分ける（#284）。DB のタブを出している間は、shj が動いていなくても 3 段に分ける（ファイルツリーの場所に DB の木を出すため。#374）
-  const dbShown = () => dbTreeTabOf(props, b().focused) !== undefined;
-  const sections = () => b().focused && (b().showTree || dbShown());
+  // Pane の App が出すものがある間は、段に分ける（#284）
+  const sections = () => appSideShown(props, b().focused);
   let tabRows!: HTMLUListElement;
   revealTabs(
     () => tabRows,
@@ -63,13 +61,10 @@ export function BandItem(props: Handlers & { row: Row }): JSX.Element {
       style={{ "--machine-color": props.row.color }}
       data-focused={b().focused ? "" : undefined}
       data-sections={sections() ? "" : undefined}
-      data-panes-hidden={
-        sections() && shownIsPage(tabs()) && !dbShown() ? "" : undefined
-      }
       data-health={props.row.health}
     >
       <BandHeader {...props} editing={editing()} />
-      {/* 断られた理由は、帯の下に流れで置く（下のツリーが押し下がる）。重ねると、箱の overflow: clip（#170）で切り取られる */}
+      {/* 断られた理由は、帯の下に流れで置く（下の行が押し下がる）。重ねると、箱の overflow: clip（#170）で切り取られる */}
       <Show when={editing()?.error}>
         {(e) => (
           <div class="band-rename-error" role="alert">

@@ -23,6 +23,7 @@ mod context_rule_table;
 mod cookie_check;
 mod detached_db;
 mod detached_place;
+mod detached_tab;
 mod detached_term;
 mod detached_window;
 mod download;
@@ -139,6 +140,13 @@ fn ui_language(webview: tauri::Webview) -> Result<&'static str, String> {
         caller::from_app_screen(&webview)?;
     }
     Ok(config::ui_language_default())
+}
+
+/// Pane のすき間（設定ファイルの `[gui.panes] gap`。px。書いていなければ None）。画面は起動時に 1 度だけ読む。Pane を並べる画面（Main Window・Detached Window）が呼ぶ。
+#[tauri::command]
+fn pane_gap(webview: tauri::Webview) -> Result<Option<u8>, String> {
+    caller::from_app_screen(&webview)?;
+    Ok(config::pane_gap_default())
 }
 
 /// kisui につなぐ。`target` は ssh のホスト名か `@local`。`id` は画面側が決める（イベントの宛先）。
@@ -389,6 +397,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             list_ssh_hosts,
             ui_language,
+            pane_gap,
             mascot::mascot_load,
             mascot::mascot_reload,
             mascot::mascot_commit,
@@ -412,6 +421,8 @@ fn main() {
             detached_window::detached_window_focus,
             detached_window::main_window_focus,
             detached_window::detached_request,
+            detached_tab::detached_tab_send,
+            detached_tab::detached_tab_deliver,
             detached_place::detached_saved,
             detached_place::detached_saved_drop,
             detached_db::db_detach,
@@ -438,6 +449,7 @@ fn main() {
             browser::browser_detach,
             browser::browser_attach,
             browser::detached_browser_bounds,
+            browser::detached_browser_hide,
             browser::detached_browser_focus,
             browser::detached_browser_layer,
             browser::browser_tabs_load,
@@ -510,13 +522,15 @@ fn main() {
             // Terminal tab を持つ Detached Window を利用者が閉じようとしたら、閉じるのを止めて、Main Window の画面に
             // タブを閉じるよう頼む（確認の Dialog は Main Window に出る。#609）
             // Database tab を持つ Detached Window も同じ（タブを閉じてから、Main Window の画面が Window を閉じる。#611）
+            // 種類の違う Pane を並べた Window は、中身を全部閉じるよう頼む（#753）
             if let RunEvent::WindowEvent {
                 label,
                 event: WindowEvent::CloseRequested { api, .. },
                 ..
             } = &event
             {
-                if detached_term::on_close_requested(app, label)
+                if detached_window::on_close_requested(app, label)
+                    || detached_term::on_close_requested(app, label)
                     || detached_db::on_close_requested(app, label)
                 {
                     api.prevent_close();

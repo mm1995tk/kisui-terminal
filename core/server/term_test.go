@@ -370,52 +370,6 @@ func TestTermResumesAfterOverflow(t *testing.T) {
 	})
 }
 
-// 欄の数に上限は無い。足した欄は分割の木に入り、split で場所を選べる。小さすぎる欄は分けられない。
-func TestTermSplitTree(t *testing.T) {
-	_, sock := start(t)
-	c, _ := termClient(t, sock)
-	id, first := createWS(t, c)
-	layout := func() *layoutNode { return listWS(t, c).Workspaces[0].Layout }
-	if l := layout(); !l.isLeaf() || l.Pane != first {
-		t.Fatalf("initial layout: %+v", l)
-	}
-	// 右に分ける
-	t1 := createTerm(t, c, map[string]any{"workspaceId": id, "split": map[string]any{"target": first, "dir": "right"}})
-	l := layout()
-	if l.Dir != "right" || l.A.Pane != first || l.B.Pane != t1 || l.Ratio != 0.5 {
-		t.Fatalf("after right split: %+v", l)
-	}
-	// 入れ子に下へ分ける
-	t2 := createTerm(t, c, map[string]any{"workspaceId": id, "split": map[string]any{"target": t1, "dir": "down"}})
-	l = layout()
-	if l.B.Dir != "down" || l.B.A.Pane != t1 || l.B.B.Pane != t2 {
-		t.Fatalf("after down split: %+v", l)
-	}
-	// 7 個以上開ける（split 無しは自動で足す）
-	for range 6 {
-		createTerm(t, c, map[string]any{"workspaceId": id})
-	}
-	if n := len(layoutPanes(layout())); n != 9 {
-		t.Errorf("panes in layout: %d", n)
-	}
-	// 小さい欄は分けられない
-	small := createTerm(t, c, map[string]any{"workspaceId": id, "cols": 30, "rows": 8, "split": map[string]any{"target": first, "dir": "down"}})
-	for _, dir := range []string{"right", "down"} {
-		err := c.Call(context.Background(), "term.create", map[string]any{"workspaceId": id, "cols": 80, "rows": 24, "shell": "/bin/sh", "split": map[string]any{"target": small, "dir": dir}}, nil)
-		if e, ok := err.(*rpc.Error); !ok || e.Code != rpc.CodeBusy {
-			t.Errorf("split %s of a small pane: %v", dir, err)
-		}
-	}
-	// 閉じた欄は木から消え、隣が埋める
-	if err := c.Call(context.Background(), "term.close", map[string]any{"termId": t1}, nil); err != nil {
-		t.Fatal(err)
-	}
-	waitFor(t, "closed pane leaves the layout", func() bool { return !layoutHas(layout(), t1) })
-	if !layoutHas(layout(), t2) {
-		t.Errorf("sibling lost: %+v", layout())
-	}
-}
-
 // workspace.create の closeOnExit（Workspace context のメモを書くエディタ）なら、argv のコマンドが終わると、シェルと同じに
 // ペインを閉じ、最後のペインならワークスペースも閉じる。
 func TestTermCloseOnExitCommand(t *testing.T) {
@@ -631,5 +585,99 @@ func TestTermSplitErrorCodes(t *testing.T) {
 	}
 	if err := call(map[string]any{"target": first, "dir": "diagonal"}); !isCode(err, rpc.CodeInvalidParams) {
 		t.Errorf("bad dir: %v", err)
+	}
+}
+
+// 返事を待たずに 1 文字ずつ送っても、届いた順に PTY へ書く。入力を読まないターミナルがあっても、ほかのターミナルの入力は止まらない。
+func TestTermInputOrder(t *testing.T) {
+	_, sock := start(t)
+	c, nt := termClient(t, sock)
+	stuck, id := createTerm(t, c, nil), createTerm(t, c, nil)
+	ready := func(term, command string) {
+		t.Helper()
+		if err := c.Call(context.Background(), "term.input", map[string]any{"termId": term, "data": b64(command + "\n")}, nil); err != nil {
+			t.Fatal(err)
+		}
+		waitFor(t, "the command to start", func() bool {
+			out, _ := nt.output(t, term)
+			return bytes.Contains(out, []byte("go:"))
+		})
+	}
+	ready(stuck, `stty -icanon -echo; printf 'go%s' :; sleep 60`)
+	file := filepath.Join(t.TempDir(), "typed")
+	ready(id, `stty -echo; printf 'go%s' :; head -n 1 > `+file+`; exit`)
+
+	want := strings.Repeat("0123456789", 60)
+	w := newRawClient(t, sock)
+	go func() { // 返事は読んで捨てる（読まないと、serve が返事を書けずに止まる）
+		for {
+			if _, err := w.codec.Read(); err != nil {
+				return
+			}
+		}
+	}()
+	input := func(term, data string) { w.request("term.input", map[string]any{"termId": term, "data": b64(data)}) }
+	input(stuck, strings.Repeat("x", 1<<20)) // PTY に入りきらない
+	for _, r := range want {
+		input(id, string(r))
+	}
+	input(id, "\n")
+	waitFor(t, "the line", func() bool {
+		b, _ := os.ReadFile(file)
+		return bytes.HasSuffix(b, []byte("\n"))
+	})
+	if b, _ := os.ReadFile(file); string(b) != want+"\n" {
+		t.Errorf("typed %q", b)
+	}
+}
+
+// rawClient は、返事を待たずに要求を送る Window。
+type rawClient struct {
+	t     *testing.T
+	codec rpc.Codec
+	id    int64
+}
+
+// newRawClient はつないで、session.hello を済ませる。
+func newRawClient(t *testing.T, sock string) *rawClient {
+	t.Helper()
+	conn, err := net.Dial("unix", sock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { conn.Close() })
+	client := rawClient{t: t, codec: rpc.JSON{MaxLine: 0}.NewCodec(conn, conn), id: 0}
+	w := &client
+	w.request("session.hello", hello(Protocol.Major))
+	w.wait()
+	return w
+}
+
+func (w *rawClient) request(method string, params any) {
+	w.t.Helper()
+	w.id++
+	b, err := json.Marshal(params)
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	if err := w.codec.Write(&rpc.Message{ID: rpc.IntID(w.id), Method: method, Params: b, Result: nil, Error: nil}); err != nil {
+		w.t.Fatal(err)
+	}
+}
+
+// wait は、最後に送った要求の返事まで読む。
+func (w *rawClient) wait() {
+	w.t.Helper()
+	for {
+		m, err := w.codec.Read()
+		if err != nil {
+			w.t.Fatal(err)
+		}
+		if m.IsResponse() && m.ID.String() == rpc.IntID(w.id).String() {
+			if m.Error != nil {
+				w.t.Fatal(m.Error)
+			}
+			return
+		}
 	}
 }

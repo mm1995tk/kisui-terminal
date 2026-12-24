@@ -62,14 +62,17 @@ const panel = (over: Partial<ProxyPanelState> = {}): ProxyPanelState => ({
   subject: {
     kind: "term",
     target: "@local",
-    scope: "ws:w1",
+    scope: "pane:t1",
+    pane: "p",
     tab: "t",
     ws: "w1",
+    term: "t1",
   },
   scope: {
     target: "@local",
-    scope: "ws:w1",
+    scope: "pane:t1",
     port: 41234,
+    layers: ["http"],
     flows,
     holding: false,
   },
@@ -86,6 +89,8 @@ const meta = {
   args: {
     panel: panel(),
     machine: "local",
+    layers: ["http"],
+    onLayer: () => {},
     onSelect: () => {},
     onStep: () => {},
     onSide: () => {},
@@ -132,8 +137,27 @@ export const EmptyTerminal: Story = {
     panel: panel({
       scope: {
         target: "@local",
-        scope: "ws:w1",
+        scope: "pane:t1",
         port: 41234,
+        layers: ["http"],
+        flows: [],
+        holding: false,
+      },
+      selected: undefined,
+      detail: undefined,
+    }),
+  },
+};
+
+/** HTTP を切っている（通すだけで、記録しない）。 */
+export const HttpOff: Story = {
+  args: {
+    panel: panel({
+      scope: {
+        target: "@local",
+        scope: "pane:t1",
+        port: 41234,
+        layers: [],
         flows: [],
         holding: false,
       },
@@ -151,6 +175,7 @@ export const Browser: Story = {
         kind: "browser",
         target: "@local",
         scope: "browser:t1",
+        pane: "b",
         tab: "b",
         browserTab: "t1",
       },
@@ -207,8 +232,9 @@ export const Holding: Story = {
     panel: panel({
       scope: {
         target: "@local",
-        scope: "ws:w1",
+        scope: "pane:t1",
         port: 41234,
+        layers: ["http"],
         flows: [...flows, heldFlow, { ...heldFlow, id: 9, method: "GET" }],
         holding: true,
       },
@@ -232,8 +258,9 @@ export const EditingHeld: Story = {
     panel: panel({
       scope: {
         target: "@local",
-        scope: "ws:w1",
+        scope: "pane:t1",
         port: 41234,
+        layers: ["http"],
         flows: [...flows, heldFlow],
         holding: true,
       },

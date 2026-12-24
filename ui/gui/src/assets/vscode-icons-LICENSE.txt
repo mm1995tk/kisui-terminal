@@ -1,4 +1,4 @@
-The file tree icons (ui/gui/src/ui/main-window/sidebar/file-tree/vscodeIcons.gen.ts) are
+The file tree icons (apps/editor/window/ui/vscodeIcons.gen.ts) are
 taken from vscode-icons (https://github.com/vscode-icons/vscode-icons), by
 The vscode-icons Contributors, via the npm package @iconify-json/vscode-icons.
 

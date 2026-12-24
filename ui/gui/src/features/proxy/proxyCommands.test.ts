@@ -12,6 +12,7 @@ import {
   type GwsState,
   type TabRef,
 } from "../workspaces/model.ts";
+import { paneKey } from "../workspaces/mixed.ts";
 import type { Row } from "../workspaces/rows.ts";
 import type { ProxyFail, ProxySubject } from "./controller.ts";
 import { createProxyCommands } from "./proxyCommands.ts";
@@ -54,16 +55,30 @@ const rows = [
 function setup(opts: { fail?: string; held?: number } = {}) {
   const calls: unknown[][] = [];
   const on = new Set<string>();
-  const subjectOf = (ref: TabRef): ProxySubject | undefined =>
-    ref.kind === "db"
-      ? undefined
-      : {
-          kind: ref.kind === "term" ? "term" : "browser",
-          target: LOCAL,
-          scope: ref.kind === "term" ? `ws:${ref.ws}` : `b:${ref.id}`,
-          tab:
-            ref.kind === "term" ? termKey(LOCAL, ref.ws) : browserKey(ref.id),
-        };
+  const subjectOf = (ref: TabRef): ProxySubject | undefined => {
+    if (ref.kind === "db") return undefined;
+    if (ref.kind === "browser") {
+      const key = browserKey(ref.id);
+      return {
+        kind: "browser",
+        target: LOCAL,
+        scope: `b:${ref.id}`,
+        pane: key,
+        tab: key,
+        browserTab: ref.id,
+      };
+    }
+    return termSubject(ref.ws, `t-${ref.ws}`);
+  };
+  const termSubject = (ws: string, term: string): ProxySubject => ({
+    kind: "term",
+    target: LOCAL,
+    scope: `pane:${term}`,
+    pane: paneKey(LOCAL, ws, term),
+    tab: termKey(LOCAL, ws),
+    ws,
+    term,
+  });
   const act =
     (name: string, f: (s: ProxySubject) => void) =>
     async (s: ProxySubject, ...rest: unknown[]) => {
@@ -83,7 +98,8 @@ function setup(opts: { fail?: string; held?: number } = {}) {
   const table = createProxyCommands({
     proxy: {
       subjectOf,
-      openPanelOf: act("panel", (s) => on.add(s.scope)),
+      openPanelOf: async (s, fail) =>
+        (await act("panel", () => on.add(s.scope))(s, fail)) ? s : undefined,
       closePanelOf: (s) => {
         calls.push(["close", s.scope]);
         return true;
@@ -119,11 +135,11 @@ describe("kisui proxy panel・close・stop・hold（#517）", () => {
       result: { id: "w2", on: false, holding: false },
     });
     assert.deepEqual(calls, [
-      ["panel", "ws:w2"],
+      ["panel", "pane:t-w2"],
       ["hold", "b:tpage", true],
-      ["hold", "ws:w2", false],
-      ["close", "ws:w2"],
-      ["stop", "ws:w2"],
+      ["hold", "pane:t-w2", false],
+      ["close", "pane:t-w2"],
+      ["stop", "pane:t-w2"],
     ]);
   });
 
@@ -157,8 +173,8 @@ describe("kisui proxy panel・close・stop・hold（#517）", () => {
     assert.ok(errorOf(await run("proxy.hold", { tab: "w1", off: true })));
     assert.equal(errorOf(await run("proxy.hold", { tab: "w1" })), undefined);
     assert.deepEqual(calls, [
-      ["panel", "ws:w1"],
-      ["hold", "ws:w1", true],
+      ["panel", "pane:t-w1"],
+      ["hold", "pane:t-w1", true],
     ]);
   });
 

@@ -1,6 +1,6 @@
 name: shijimi-editor のホームページとマニュアル
 
-# apps/shijimi-editor/website/（ホームページとマニュアル）が、英語と日本語でそろっていて、リンクも切れずに作れるかを確かめる。
+# apps/editor/website/（ホームページとマニュアル）が、英語と日本語でそろっていて、リンクも切れずに作れるかを確かめる。
 # main では、このリポジトリの GitHub Pages に公開する。
 #   https://mm1995tk.github.io/kisui-terminal/shijimi-editor/         … ホームページ
 #   https://mm1995tk.github.io/kisui-terminal/shijimi-editor/manual/  … マニュアル
@@ -11,11 +11,11 @@ on:
   push:
     branches: [main]
     paths:
-      - "apps/shijimi-editor/website/**"
+      - "apps/editor/website/**"
       - ".github/workflows/shijimi-editor-website.yml"
   pull_request:
     paths:
-      - "apps/shijimi-editor/website/**"
+      - "apps/editor/website/**"
       - ".github/workflows/shijimi-editor-website.yml"
   workflow_dispatch:
 
@@ -28,7 +28,7 @@ concurrency:
 
 defaults:
   run:
-    working-directory: apps/shijimi-editor
+    working-directory: apps/editor
 
 jobs:
   build:
@@ -57,7 +57,7 @@ jobs:
       - uses: actions/upload-pages-artifact@v5.0.0
         if: github.event_name != 'pull_request'
         with:
-          path: apps/shijimi-editor/_site
+          path: apps/editor/_site
 
   deploy:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'

@@ -277,6 +277,7 @@ func TestReadScreenTimeout(t *testing.T) {
 		cwd:        "",
 		wsID:       "",
 		keepOnExit: false,
+		standIn:    false,
 		token:      "",
 		cols:       0,
 		rows:       0,

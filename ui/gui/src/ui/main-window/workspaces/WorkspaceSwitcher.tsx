@@ -14,7 +14,7 @@ import type { Row } from "../../../features/workspaces/rows.ts";
 import { type RowEdit, SwitcherRow, SwitcherTabs } from "./SwitcherParts.tsx";
 import { ModalCard, CardTitle } from "../../components/Card.tsx";
 import { KeyFooter } from "../../components/KeyFooter.tsx";
-import { openKeyList } from "../commands/KeyListDialog.tsx";
+import { openKeyList } from "../../modules/commands/KeyListDialog.tsx";
 import { InlineInput } from "../../components/InlineInput.tsx";
 import type { MachineChoice } from "./SwitcherNewTab.tsx";
 import { Kbd } from "../../components/KeyHints.tsx";
@@ -28,7 +28,7 @@ import {
   type SwitcherState,
 } from "./switcherKey.ts";
 import { newTabMenuItems } from "./newTabKey.ts";
-import { PopupMenu } from "../sidebar/PopupMenu.tsx";
+import { PopupMenu } from "../../modules/popup-menu/PopupMenu.tsx";
 import { createSwitcherColumns, type Col } from "./switcherColumns.ts";
 import { createSwitcherTabActions } from "./switcherTabActions.ts";
 import { createSwitcherNewTab } from "./switcherNewTab.ts";

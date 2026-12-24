@@ -1,0 +1,252 @@
+/* サイドバーの DB のタブの木（#348・#374。DbTree.tsx）。タブの一覧の下に出る */
+.tree {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  padding: var(--space-12) var(--space-8) var(--space-12) var(--space-12);
+  overflow: hidden;
+  background: var(--color-surface);
+}
+
+.note {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+}
+
+.error {
+  margin: 0;
+  color: var(--state-danger);
+  font-size: var(--text-caption);
+  overflow-wrap: anywhere;
+}
+
+/* 行がはみ出したら、この中だけが縦にも横にもスクロールする */
+.list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  font-family: var(--font-ui);
+  font-size: var(--text-body);
+}
+/* キーのある一覧に枠を出す。:focus-visible にしない：リーダーからの移動は focus() で移すだけなので、
+   マウスで何かを押した後だと WebKit が focus-visible にせず、キーの行き先が見えなくなる */
+.tree:focus {
+  outline: var(--state-focus-ring-width) solid var(--state-focus-ring);
+  outline-offset: calc(-1 * var(--state-focus-ring-width));
+}
+
+.row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-4);
+  padding-block: var(--space-4);
+  padding-right: var(--space-4);
+  border-radius: var(--radius-4);
+  white-space: nowrap;
+  cursor: default;
+}
+/* テーブル（ビュー）は押すと中身を見るので、押せる印の指にする */
+.row[data-kind="table"],
+.row[data-kind="view"] {
+  cursor: pointer;
+}
+.row:hover {
+  background: var(--state-hover-bg);
+}
+.row[aria-selected="true"] {
+  background: var(--state-selected-bg);
+}
+/* 木の下の、木で押せるキー（DbTree.tsx）。木にキーがある間だけ出す */
+.keys {
+  display: none;
+  flex: none;
+  padding-top: var(--space-8);
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+}
+.tree:focus .keys {
+  display: block;
+}
+
+.tree:focus .row[aria-selected="true"] {
+  outline: 1px solid var(--state-selected-outline);
+  outline-offset: -1px;
+}
+
+.twist {
+  flex: none;
+  width: 1ch;
+  color: var(--color-text-muted);
+}
+
+.label {
+  color: var(--color-text);
+}
+.row[data-kind="schema"] .label {
+  color: var(--color-text-strong);
+  font-weight: var(--weight-strong);
+}
+
+/* 上の 1 行：既定のスキーマの欄（広がる）と、読み直すボタン。選ぶ一覧を開いている間は、一覧がこの行を占める */
+.bar {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.bar > * {
+  flex: 1;
+  min-width: 0;
+}
+/* 読み直すボタン（↻）。欄と同じ高さの四角 */
+.bar > .iconButton {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-8);
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: var(--text-body);
+  cursor: pointer;
+}
+.iconButton:hover {
+  color: var(--color-text-strong);
+  border-color: var(--color-text-muted);
+}
+.iconButton[aria-busy="true"] {
+  cursor: progress;
+  opacity: 0.6;
+}
+.iconButton:focus-visible {
+  outline: 1px solid var(--state-focus-ring);
+  outline-offset: -1px;
+}
+
+/* 絞り込み中に、ほかのスキーマの合うテーブルを並べる前の見出し */
+.otherHead {
+  margin: var(--space-8) 0 var(--space-2);
+  padding-left: 6px;
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+}
+
+/* サイドバーの入力欄と既定のスキーマの欄。Dialog の入力欄（card.css の .card-input）の色はカードの中でしか決まらないので、ここで決める。
+   枠と地の色で、押せる部品だと分かるようにする */
+.field {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 30px;
+  padding: 0 var(--space-8);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-8);
+  background: var(--color-field);
+  color: var(--color-text-strong);
+  font-size: var(--text-caption);
+}
+.field:focus {
+  outline: 1px solid var(--state-focus-ring);
+  outline-offset: -1px;
+}
+
+/* テーブル名の絞り込みの入力欄。右の端に、移るキー（/）を出す */
+.filterBox {
+  position: relative;
+  flex: none;
+  min-width: 0;
+}
+.filter {
+  padding-right: calc(var(--space-8) * 3);
+}
+.filterKey {
+  position: absolute;
+  top: 50%;
+  right: var(--space-8);
+  transform: translateY(-50%);
+  display: flex;
+  pointer-events: none;
+}
+
+.badge {
+  color: var(--color-text-dim);
+  font-size: var(--text-caption);
+}
+
+/* スキーマ → テーブル の 2 段を出しているときの、既定のスキーマの行の印（#378） */
+.badge[data-default] {
+  color: var(--color-accent);
+}
+
+/* 既定のスキーマの欄（押すと、その場所に DbSchemaPicker.tsx の一覧が開く）。入力欄と同じ形で、右に ▾ を出す */
+.schemaButton {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  text-align: left;
+  cursor: pointer;
+}
+.schemaButton:hover {
+  border-color: var(--color-text-muted);
+}
+.schemaName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.schemaArrow {
+  flex: none;
+  color: var(--color-text-muted);
+}
+
+/* 既定のスキーマを選ぶ所（DbSchemaPicker.tsx）。欄が絞り込みの入力欄になり、一覧（合うものが無ければその知らせ）は
+   その下に、木の前に重ねて出す（下の行をずらさない） */
+/* 一覧は .bar を基準に置く（欄の幅ではなく、読み直すボタンの上まで行の幅いっぱいに出す） */
+.picker {
+  min-width: 0;
+}
+.pickerList,
+.picker > .note {
+  position: absolute;
+  top: calc(100% + var(--space-4));
+  left: 0;
+  right: 0;
+  z-index: 10;
+  box-sizing: border-box;
+  margin: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-8);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-raised);
+}
+.pickerList {
+  max-height: 240px;
+  overflow: auto;
+  list-style: none;
+  font-size: var(--text-body);
+}
+.picker > .note {
+  padding: var(--space-8);
+}
+.pickerRow {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-8);
+  padding: var(--space-4) var(--space-8);
+  border-radius: var(--radius-4);
+  cursor: pointer;
+}
+.pickerRow[aria-selected="true"] {
+  background: var(--state-selected-bg);
+}

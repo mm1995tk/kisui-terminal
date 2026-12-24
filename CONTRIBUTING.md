@@ -1,6 +1,6 @@
 # Contributing
 
-Thank you for your interest. kisui-terminal is a small project, so the rules are short. This repository also holds shijimi-editor (`shj`), in `apps/shijimi-editor/`; what is only about it is in [apps/shijimi-editor/CONTRIBUTING.md](apps/shijimi-editor/CONTRIBUTING.md).
+Thank you for your interest. kisui-terminal is a small project, so the rules are short. This repository also holds shijimi-editor (`shj`), in `apps/editor/`; what is only about it is in [apps/editor/CONTRIBUTING.md](apps/editor/CONTRIBUTING.md).
 
 ## Issues first
 
@@ -63,5 +63,5 @@ Then commit `ui/gui/src-tauri/assets/public_suffix_list.dat`.
 
 - One pull request is one change. Say what changed and why.
 - `README.md` and `README.ja.md` describe the same things: change both.
-- A change to how kisui-terminal and `shj` talk (`docs/protocol.md`) changes both sides, here and in `apps/shijimi-editor/`, in one pull request.
-- CI runs `nix flake check`, `nix run .#tidy` (it must leave no diff) and builds the shell with the updater. For a pull request that changes only `apps/shijimi-editor/`, it runs only the checks of shj.
+- A change to how kisui-terminal and `shj` talk (`docs/protocol.md`) changes both sides, here and in `apps/editor/`, in one pull request.
+- CI runs `nix flake check`, `nix run .#tidy` (it must leave no diff) and builds the shell with the updater. For a pull request that changes only shj (`apps/editor/`, `cmd/shj` and `cmd/shijimi`), it runs only the checks of shj and the `go test` of kisui.

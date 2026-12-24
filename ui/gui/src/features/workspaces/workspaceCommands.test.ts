@@ -52,6 +52,7 @@ const row = (
     band: { focused },
     tabs: {
       shown,
+      active: shown,
       focused,
       items: items.map(([key, title]) => ({ key, title })),
     },
@@ -88,7 +89,7 @@ function setup(
     granted?: boolean;
     askEach?: boolean;
     down?: string[];
-    close?: "closed" | "running";
+    close?: "closed" | "running" | "unsaved";
     rows?: Row[];
   } = {},
 ) {
@@ -325,7 +326,7 @@ describe("kisui workspace close", () => {
     await run("workspace.close", { workspace: "review", force: true });
     assert.deepEqual(calls, [
       ["close", "gcccccccccc", false],
-      ["close", "gbbbbbbbbbb", true],
+      ["close", "gbbbbbbbbbb", "unsaved"],
     ]);
   });
 
@@ -390,6 +391,7 @@ describe("kisui workspace close（今いる Workspace）", () => {
         ...rows[3].tabs,
         focused: true,
         shown: termKey("dev-vm", "wdev2"),
+        active: termKey("dev-vm", "wdev2"),
       },
     } as Row;
     const { run, calls } = setup({ rows });

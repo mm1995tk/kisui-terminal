@@ -1,0 +1,43 @@
+import type { AppOutside } from "#gui/ui/modules/apps/view.ts";
+import type { Shares } from "../features/borders.ts";
+import type { Outside } from "../features/store.ts";
+import type { ToEditor } from "../features/wire.ts";
+
+const reason = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+/** shj に頼まれたこと o を、画面の外（to.outside）か、この画面のほかの所でする。断られたら、理由を shj に知らせる。 */
+export function doOutside(
+  o: Outside,
+  to: {
+    outside: AppOutside;
+    send(m: ToEditor): void;
+    title(title: string): void;
+    showSide(): void;
+    moveBorders(asked: Shares): void;
+  },
+): void {
+  const { outside, send } = to;
+  switch (o.do) {
+    case "copy":
+      return outside.copy(o.text);
+    case "openUrl":
+      return void outside.openUrl(o.url, "app").then(
+        () => send({ t: "opened", error: "" }),
+        (e: unknown) => send({ t: "opened", error: reason(e) }),
+      );
+    case "terminal":
+      return void outside
+        .terminal(o.act, o.text, o.env)
+        .catch((e) => send({ t: "terminalFailed", error: reason(e) }));
+    case "title":
+      return to.title(`${o.path}${o.dirty ? " ●" : ""}`);
+    case "copied":
+      return outside.copied();
+    case "showSide":
+      return to.showSide();
+    case "borders":
+      return to.moveBorders(o.shares);
+    default:
+      return o satisfies never;
+  }
+}

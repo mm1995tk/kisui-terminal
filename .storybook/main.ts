@@ -7,7 +7,10 @@ import type { StorybookConfig } from "storybook-solidjs-vite";
 const config: StorybookConfig = {
   framework: "storybook-solidjs-vite",
   // stories は部品の隣に置く（docs/design/frontend-structure.md の「部品をどこに置くか」）
-  stories: ["../ui/gui/src/**/*.stories.tsx"],
+  stories: [
+    "../ui/gui/src/**/*.stories.tsx",
+    "../apps/{browser,db,editor/window,media,terminal}/**/*.stories.tsx",
+  ],
   // 外のサービスに使い方を送らない
   core: { disableTelemetry: true },
 };

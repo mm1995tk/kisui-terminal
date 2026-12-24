@@ -3,7 +3,7 @@
 //
 // 見た目は親 #271 のモックを元に、マシンの見出しをやめて Workspace band だけを 1 列に並べる（#201）。
 // 帯は GUI のワークスペース（features/workspaces/model.ts。#231）1 つが 1 つ。中のターミナルのタブがマシンの kisui serve のワークスペース（Workspace）1 つに当たる。
-// 各帯の隅にマシンの名前と状態を出す。ツリー（D2）は ui/main-window/sidebar/file-tree/、上への固定（D3）は Sidebar.tsx、
+// 各帯の隅にマシンの名前と状態を出す。上への固定（D3）は Sidebar.tsx、
 // マシンごとの色（D4）の決め方と保存は colors.ts。
 
 import { T } from "../../i18n/index.ts";
@@ -15,8 +15,8 @@ import { LOCAL } from "../sessions/shell.ts";
 import { localLabel } from "../sessions/machines.ts";
 import type { SessionState } from "../sessions/session.ts";
 import { MACHINE_COLORS } from "../sessions/colors.ts";
-import type { BrowserTab } from "../browser/tabs.ts";
-import { tabTitle } from "../browser/tabs.ts";
+import type { BrowserTab } from "#apps/browser/features/tabs.ts";
+import { tabTitle } from "#apps/browser/features/tabs.ts";
 import {
   autoName,
   browserKey,
@@ -35,6 +35,7 @@ import {
   type TabRef,
   type TermRef,
 } from "./model.ts";
+import { displayTabs } from "./mixed.ts";
 
 /** GUI がフォーカスしているワークスペース（どのマシンの、どれか）。 */
 export interface WorkspaceFocus {
@@ -76,8 +77,6 @@ export interface Band {
   /** ツールチップに出すフォルダのパス（未定なら ""） */
   root: string;
   focused: boolean;
-  /** サイドバーが相手にする shj（primaryShj）があるか。あるときだけツリーを出す */
-  showTree: boolean;
 }
 
 /** マシン 1 台分（見出しと、その下の帯）に出すもの。 */
@@ -177,7 +176,6 @@ function autoBand(w: Workspace, focused: boolean, nth: number): Band {
       num: "",
       root: "",
       focused,
-      showTree: w.primaryShj != null,
     };
   }
   const shown = w.display || w.folder;
@@ -200,13 +198,12 @@ function autoBand(w: Workspace, focused: boolean, nth: number): Band {
     num,
     root: w.folder,
     focused,
-    showTree: w.primaryShj != null,
   };
 }
 
 /**
  * 一覧を組み立てる。targets はつないだ（つなごうとしている）つなぎ先で、この順に並べる。
- * 帯は shj の workspace.list と同じく作った順。
+ * 帯は kisui serve の workspace.list と同じく作った順。
  * colors はつなぎ先 → 色（colors.ts の machineColors）。無いつなぎ先は候補の最初の色にする。
  * labelOf は見出しの文字（省くと machineLabel）。
  * fixedOf は config.toml にだけ書いたマシンか（省くと全部 false）。
@@ -245,14 +242,14 @@ export function buildSidebar(
 
 /**
  * 今いるワークスペースが無いとき（起動した直後・今のワークスペースを閉じて移り先も無いとき）に入る GUI のワークスペースと、そこで出すターミナルのタブ。
- * マシンの shj のフォーカス（shjFocus の順）のターミナルのタブを持つワークスペースのうち、最初のもの。無ければ undefined。
- * 今いるワークスペースがあるときは、shj のフォーカスが変わっても移らない（GUI のワークスペースを決めるのは GUI。#307）。
+ * マシンの kisui serve のフォーカス（serveFocus の順）のターミナルのタブを持つワークスペースのうち、最初のもの。無ければ undefined。
+ * 今いるワークスペースがあるときは、kisui serve のフォーカスが変わっても移らない（GUI のワークスペースを決めるのは GUI。#307）。
  */
-export function gwsOfShjFocus(
+export function gwsOfServeFocus(
   state: GwsState,
-  shjFocus: Record<string, WorkspaceId | null | undefined>,
+  serveFocus: Record<string, WorkspaceId | null | undefined>,
 ): { gws: Gws; term: { target: string; ws: WorkspaceId } } | undefined {
-  for (const [target, ws] of Object.entries(shjFocus)) {
+  for (const [target, ws] of Object.entries(serveFocus)) {
     if (ws == null) continue;
     const g = gwsOfTerm(state, target, ws);
     if (g) return { gws: g, term: { target, ws } };
@@ -261,12 +258,12 @@ export function gwsOfShjFocus(
 }
 
 /**
- * どのマシンの shj もフォーカスを持っていないとき（kisui serve が workspaces.json から戻して起動した）に、入る GUI のワークスペースと、そこで出すターミナルのタブ。
+ * どのマシンの kisui serve もフォーカスを持っていないとき（kisui serve が workspaces.json から戻して起動した）に、入る GUI のワークスペースと、そこで出すターミナルのタブ。
  * つながる途中のマシンと、つながったがフォーカスを尋ね終えていないマシンがあるうちは "wait"（そのマシンが覚えているフォーカスに入れるように、待つ）。
  * 失敗・切断したマシンは待たない。待たなくてよくなったら、並びで最初の、つながっている行。無ければ undefined。
  * 行が選んだターミナルのタブ（つながっているマシンのもの）を添える。ターミナルのタブが無い行は term を付けない。
  */
-export function gwsWithoutShjFocus(
+export function gwsWithoutServeFocus(
   rows: Row[],
   machines: { health: Health; focusKnown: boolean }[],
   /** マシン以外に待つものが済んだか（マシンへのつなぎを始め終えた・内蔵ブラウザのタブを読み終えた）。false なら "wait" */
@@ -294,7 +291,7 @@ export interface Row {
   /** GUI のワークスペースの id（features/workspaces/model.ts） */
   gws: string;
   /**
-   * 今出しているターミナルのタブのマシン（band.id がそのワークスペース。ツリー・CHANGES・shj はそのタブのもの）。
+   * 今出しているターミナルのタブのマシン（band.id がそのワークスペース）。
    * ターミナルのタブが無いワークスペース（ブラウザのタブだけ #257・空 #307）は ""（band.id は GUI のワークスペースの id。ターミナルのタブは無いので、マシンの名前も出さない）
    */
   target: string;
@@ -344,6 +341,8 @@ export interface TabItem {
    * Main Window にあるタブは省く
    */
   detached?: boolean;
+  /** 種類の違う Pane を並べた Tab（mixed.ts）の、中身（並びの順）。1 つだけの Tab では省く */
+  members?: TabItem[];
   /** 行の ✕ を出すか（どのタブもいつも。最後のタブを閉じても、ワークスペースは空のまま残る。#307） */
   closable: boolean;
 }
@@ -353,6 +352,8 @@ export interface BandTabs {
   items: TabItem[];
   /** 出しているタブのキー（空のワークスペースは ""） */
   shown: string;
+  /** 出しているタブの中で、キーを向けている中身のキー（1 つだけのタブなら shown と同じ） */
+  active: string;
   /** そのワークスペースにフォーカスしているか（出しているタブを強く光らせる） */
   focused: boolean;
 }
@@ -402,19 +403,36 @@ export function gwsRows(state: GwsState, ctx: RowContext): Row[] {
               r.target === ctx.focus?.target &&
               r.ws === ctx.focus.id,
           );
-    const items = g.tabs.flatMap((r) => {
+    const made = new Map<string, TabItem>();
+    for (const r of g.tabs) {
       const item =
         r.kind === "term"
           ? termItem(r, ctx)
           : r.kind === "db"
             ? dbItem(r, ctx)
             : browserItem(r, ctx);
-      if (!item) return [];
-      return [ctx.detached?.(r) ? { ...item, detached: true } : item];
+      if (item)
+        made.set(
+          item.key,
+          ctx.detached?.(r) ? { ...item, detached: true } : item,
+        );
+    }
+    const display = displayTabs(
+      g,
+      g.tabs.filter((r) => made.has(refKey(r))),
+    );
+    const items = display.map((d) => {
+      const [first, ...rest] = d.refs.map((r) => made.get(refKey(r))!);
+      return rest.length > 0
+        ? mixedItem([first, ...rest], d.mixed?.name)
+        : first;
     });
-    const tabs = (shown: string): BandTabs => ({
+    const tabs = (active: string): BandTabs => ({
       items,
-      shown,
+      shown:
+        display.find((d) => d.refs.some((r) => refKey(r) === active))?.key ??
+        active,
+      active,
       focused,
     });
     if (!rep) {
@@ -442,13 +460,13 @@ export function gwsRows(state: GwsState, ctx: RowContext): Row[] {
         color: ctx.colorOf(rep.target),
         health: ctx.healthOf(rep.target),
         band: bandOf(g, rep, focused, ctx),
-        tabs: tabs(shownKey(rep, ctx.views[g.id], items)),
+        tabs: tabs(shownKey(rep, ctx.views[g.id], [...made.values()])),
       },
     ];
   });
 }
 
-/** ターミナルのタブが無い Workspace band（ワークスペースの名前だけ。フォルダ・ブランチ・ツリーは無い）。id は GUI のワークスペースの id。 */
+/** ターミナルのタブが無い Workspace band（ワークスペースの名前だけ。フォルダ・ブランチは無い）。id は GUI のワークスペースの id。 */
 function bandOfTermless(g: Gws, focused: boolean): Band {
   return {
     id: g.id,
@@ -465,7 +483,6 @@ function bandOfTermless(g: Gws, focused: boolean): Band {
     num: "",
     root: "",
     focused,
-    showTree: false,
   };
 }
 
@@ -500,7 +517,6 @@ function bandOf(g: Gws, rep: TermRef, focused: boolean, ctx: RowContext): Band {
     num: "",
     root: "",
     focused,
-    showTree: false,
   };
 }
 
@@ -524,6 +540,30 @@ function termItem(r: TermRef, ctx: RowContext): TabItem {
     },
     health,
     term: { target: r.target, ws: r.ws },
+    closable: true,
+  };
+}
+
+/** 種類の違う Pane を並べた Tab の行。名前は、付けた名前、無ければ中身の名前をつなげたもの。マシンの札は、中身のマシンが 1 つのときだけ出す。 */
+function mixedItem(members: [TabItem, ...TabItem[]], name?: string): TabItem {
+  const [first] = members;
+  const machines = members.flatMap((m) => m.machine ?? []);
+  const one = machines.every((m) => m.name === machines[0]?.name)
+    ? machines[0]
+    : undefined;
+  return {
+    key: first.key,
+    kind: first.kind,
+    title: name ?? members.map((m) => m.title).join(" + "),
+    path: "",
+    tip: members
+      .map((m) => (m.tip ? `${m.title}: ${m.tip}` : m.title))
+      .join("\n"),
+    incognito: members.some((m) => m.incognito),
+    ...(members.some((m) => m.proxied) ? { proxied: true } : {}),
+    ...(members.some((m) => m.mic) ? { mic: true } : {}),
+    ...(one ? { machine: one, health: one.health } : {}),
+    members,
     closable: true,
   };
 }
@@ -616,14 +656,6 @@ export function stepRow(
   const i = from === null ? -1 : rows.findIndex((r) => r.gws === from);
   if (i < 0) return (step === "next" ? rows[0] : rows[n - 1]).gws;
   return rows[(i + (step === "next" ? 1 : n - 1)) % n].gws;
-}
-
-/**
- * 出しているタブがページのタブ（ブラウザのタブか DB のタブ）か。そうなら、ファイルツリーと CHANGES を隠す（#268。DB のタブも、
- * ターミナルのフォルダとは関わらないので同じ。#347）。出しているタブのキーが items に無ければ false。
- */
-export function shownIsPage(tabs: BandTabs): boolean {
-  return tabs.items.some((i) => i.key === tabs.shown && i.kind !== "term");
 }
 
 /** タブの段が、見せるかどうかを決めるときの、ある時点のタブ（#284）。 */

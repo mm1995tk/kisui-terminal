@@ -7,7 +7,7 @@
 //! Linux は WebKitGTK の `load-failed`（と、理由が詳しい `load-failed-with-tls-errors`）、macOS は WKNavigationDelegate の
 //! `webView:didFailProvisionalNavigation:withError:`（wry の delegate のクラスに足す。browser_capture.rs と同じ手）。
 //! 受けたら、タブごとに `browser-load-failed` を画面に送る。画面は、そのタブのページを隠して、開こうとした URL と理由を出す
-//! （BrowserArea.tsx）。
+//! （pageViews.ts）。
 //!
 //! - **失敗の表示を片付ける**のは、次の読み込みを頼んだとき（`browser_go`・`browser_nav` の reload）と、ページが替わったとき
 //!   （`browser-page` の `loading`）。どちらも `clear_failure` を通り、いつも `browser-load-cleared` を送る（殻は失敗を
@@ -39,11 +39,11 @@ const EVENT_LOAD_FAILED: &str = "browser-load-failed";
 const EVENT_LOAD_CLEARED: &str = "browser-load-cleared";
 
 /// 通信を記録するプロキシ（`kisui serve` の proxy.*。Go の proxy パッケージ。#409）が、行き先につながらなかったときの
-/// 502 に付ける、理由のヘッダー（core/proxy/failure.go の FailureHeader）。値は Reason の名前（kebab-case）。
+/// 502 に付ける、理由のヘッダー（services/proxy/failure.go の FailureHeader）。値は Reason の名前（kebab-case）。
 #[cfg_attr(not(any(target_os = "linux", target_os = "macos")), allow(dead_code))]
 pub const PROXY_FAILURE_HEADER: &str = "X-Kisui-Proxy-Error";
-/// 同じ 502 に付ける、詳しい文のヘッダー（core/proxy/failure.go の FailureDetailHeader）。値は Go のエラーの文で、
-/// 表示できる ASCII だけ・長さは core/proxy/failure.go の maxFailureDetail（300 バイト）まで。画面に出す説明に使う。
+/// 同じ 502 に付ける、詳しい文のヘッダー（services/proxy/failure.go の FailureDetailHeader）。値は Go のエラーの文で、
+/// 表示できる ASCII だけ・長さは services/proxy/failure.go の maxFailureDetail（300 バイト）まで。画面に出す説明に使う。
 #[cfg_attr(not(any(target_os = "linux", target_os = "macos")), allow(dead_code))]
 pub const PROXY_FAILURE_DETAIL_HEADER: &str = "X-Kisui-Proxy-Error-Detail";
 
@@ -51,8 +51,8 @@ pub const PROXY_FAILURE_DETAIL_HEADER: &str = "X-Kisui-Proxy-Error-Detail";
 /// （切ると別の URL を開く）。長い URL で画面が埋まらないようにするのは、画面の側（browser.css）。
 const MAX_DETAIL: usize = 300;
 
-/// 失敗の理由の分類。画面は、これで言葉を選ぶ（ui/gui/src/features/browser/loadError.ts と同じ名前）。
-/// プロキシ（core/proxy/failure.go の failureReason）も、同じ名前を使う。
+/// 失敗の理由の分類。画面は、これで言葉を選ぶ（apps/browser/features/loadError.ts と同じ名前）。
+/// プロキシ（services/proxy/failure.go の failureReason）も、同じ名前を使う。
 #[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
 pub enum Reason {
@@ -124,7 +124,7 @@ fn cut(s: &str, max: usize) -> String {
 }
 
 /// 失敗を画面に知らせる。殻は失敗を覚えない：「もう一度開く」（読み込み直す）が開き直す URL は、画面が出している
-/// 失敗の表示のものだけ（ui/gui/src/features/browser/pages.ts の navPage）。
+/// 失敗の表示のものだけ（apps/browser/features/pages.ts の navPage）。
 pub fn report(app: &AppHandle, tab: &str, url: &str, reason: Reason, detail: &str) {
     crate::browser::tell_main(
         app,

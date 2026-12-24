@@ -1,11 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { borderToward } from "../../features/terminal/grid.ts";
+import { borderToward } from "#base/panes/tree.ts";
 import type { PaneLayout } from "../../infrastructure/rpc/protocol.ts";
 import {
   applyMove,
-  changesMax,
   clampBorder,
   directionOf,
   nextBorder,
@@ -18,8 +17,6 @@ import {
   rightMinWidth,
   sidebarMax,
   sizeOf,
-  termMinWidth,
-  TREE_RESERVE_HEIGHT,
   withoutSize,
   withSize,
 } from "./panes.ts";
@@ -205,36 +202,7 @@ describe("サイドバーの開け閉め", () => {
   });
 });
 
-describe("ファイルツリーと CHANGES の境目（#152）", () => {
-  it("CHANGES の高さは 44px 以上（上限は Dialog の高さで決まる）で、決めていなければ 143px", () => {
-    assert.equal(sizeOf({}, "changes"), 143);
-    assert.equal(clampBorder("changes", 10), 44);
-    assert.equal(clampBorder("changes", 9999), 9999);
-    assert.equal(clampBorder("changes", 9999, 300), 300);
-  });
-
-  it("1 回のキーで 1 行（22px）動き、端を超えない。戻すと元の高さ", () => {
-    assert.equal(sizeOf(applyMove({}, "changes", 22), "changes"), 165);
-    assert.equal(
-      sizeOf(applyMove({ changes: 50 }, "changes", -22), "changes"),
-      44,
-    );
-    const s = withSize({ sidebar: 280 }, "changes", 200);
-    assert.deepEqual(withoutSize(s, "changes"), { sidebar: 280 });
-  });
-
-  it("覚えて読み戻す。範囲外の値は捨てる", () => {
-    const s = memory();
-    saveSizes(s, { sidebar: 280, changes: 200 });
-    assert.deepEqual(loadSizes(s), { sidebar: 280, changes: 200 });
-    assert.deepEqual(
-      loadSizes(memory({ "shijimi.paneSizes": '{"changes":5}' })),
-      {},
-    );
-  });
-});
-
-describe("タブの段とファイルツリーの境目（#284）", () => {
+describe("タブの段とその下の境目（#284）", () => {
   it("高さの上限は 10〜90% に収め、決めていなければ 40%。設定の値があればそれが元の大きさ", () => {
     assert.equal(sizeOf({}, "tabs"), 40);
     assert.equal(sizeOf({}, "tabs", 25), 25);
@@ -248,8 +216,8 @@ describe("タブの段とファイルツリーの境目（#284）", () => {
     assert.equal(sizeOf(applyMove({}, "tabs", 5), "tabs"), 45);
     assert.equal(sizeOf(applyMove({ tabs: 12 }, "tabs", -5), "tabs"), 10);
     assert.equal(sizeOf(applyMove({ tabs: 88 }, "tabs", 5), "tabs"), 90);
-    const s = withSize({ changes: 200 }, "tabs", 70);
-    assert.deepEqual(withoutSize(s, "tabs"), { changes: 200 });
+    const s = withSize({ sidebar: 280 }, "tabs", 70);
+    assert.deepEqual(withoutSize(s, "tabs"), { sidebar: 280 });
     assert.equal(sizeOf(withoutSize(s, "tabs"), "tabs", 25), 25);
   });
 
@@ -265,25 +233,32 @@ describe("タブの段とファイルツリーの境目（#284）", () => {
 });
 
 describe("Dialog の大きさで決まる上限（#501）", () => {
+  // ペインのすき間
+  const gap = 8;
+  // 右の欄の左右の端のすき間
+  const edges = gap * 2;
+
   it("サイドバーの幅は、右のターミナルが 20 列残るところまで広げられる（640px で止まらない）", () => {
-    // 字の幅 7px：20 列は 140px に、余白とスクロールバーの 12px を足した 152px
-    assert.equal(termMinWidth(7), 152);
-    assert.equal(sidebarMax(2000, 7), 2000 - 152);
-    assert.ok(sidebarMax(2000, 7) > 640);
+    // 字の幅 7px：20 列は 140px に、余白とスクロールバーの 12px を足した 152px。右の欄の両端にすき間が付く
+    assert.equal(rightMinWidth(7, gap), 152 + edges);
+    assert.equal(sidebarMax(2000, 7, gap), 2000 - 152 - edges);
+    assert.ok(sidebarMax(2000, 7, gap) > 640);
     // 字が広ければ、残す幅も広がる
-    assert.equal(sidebarMax(2000, 8), 2000 - termMinWidth(8));
+    assert.equal(sidebarMax(2000, 8, gap), 2000 - rightMinWidth(8, gap));
     // Window の幅の半分の制限は無い
-    assert.ok(sidebarMax(1000, 7) > 500);
+    assert.ok(sidebarMax(1000, 7, gap) > 500);
+    // すき間が無ければ、ターミナルの幅だけ
+    assert.equal(rightMinWidth(7, 0), 152);
   });
 
   it("プロキシのパネルを開いている間は、パネルを引いたあとのターミナルが 20 列残る", () => {
-    // 20 列 152px。パネルは右の欄の 45%（いちばん狭くて 280px）
-    assert.equal(rightMinWidth(7, false), 152);
-    assert.equal(rightMinWidth(7, true), 432);
-    assert.equal(sidebarMax(2000, 7, true), 2000 - 432);
+    // 20 列 152px。パネルは右の欄の 45%（いちばん狭くて 280px）で、ターミナルとの間にすき間がある
+    assert.equal(rightMinWidth(7, gap, true), 152 + gap + 280 + edges);
+    assert.equal(sidebarMax(2000, 7, gap, true), 2000 - 440 - edges);
     // 広い欄では 45% のほうが効き、残る 55% が 20 列以上になる
-    assert.ok(rightMinWidth(30, true) * 0.55 >= termMinWidth(30));
-    assert.equal(sidebarMax(300, 7, true), 200);
+    const inner = rightMinWidth(30, gap, true) - edges;
+    assert.ok(inner * 0.55 - gap >= rightMinWidth(30, gap) - edges);
+    assert.equal(sidebarMax(300, 7, gap, true), 200);
   });
 
   it("右の欄を左右に分けているときは、どのペインにも 20 列残す", () => {
@@ -294,57 +269,51 @@ describe("Dialog の大きさで決まる上限（#501）", () => {
       a: pane("a"),
       b: pane("b"),
     });
-    // 1 ペインは 152px。均等な 2 ペインは 152 × 2 に、ペインの間の隙間（6px）を足す
-    assert.equal(termMinWidth(7), 152);
-    assert.equal(termMinWidth(7, split(0.5)), 152 * 2 + 6);
-    assert.equal(sidebarMax(2000, 7, false, split(0.5)), 2000 - (152 * 2 + 6));
+    // 1 ペインは 152px。均等な 2 ペインは 152 × 2 に、ペインの間のすき間を足す
+    const two = 152 * 2 + gap;
+    assert.equal(rightMinWidth(7, gap, false, split(0.5)), two + edges);
+    assert.equal(
+      sidebarMax(2000, 7, gap, false, split(0.5)),
+      2000 - two - edges,
+    );
     // 0.7 : 0.3 は、狭い 0.3 の側で決まる
-    assert.equal(termMinWidth(7, split(0.7)), Math.ceil((152 + 3) / 0.3));
-    assert.ok(termMinWidth(7, split(0.7)) > termMinWidth(7, split(0.5)));
-    assert.ok(sidebarMax(2000, 7, false, split(0.7)) < 2000 - 152 * 2 - 6);
+    const uneven = Math.ceil((152 + gap / 2) / 0.3);
+    assert.equal(rightMinWidth(7, gap, false, split(0.7)), uneven + edges);
+    assert.ok(uneven > two);
     // 上下に分けるだけなら、幅は 1 ペインぶん
     assert.equal(
-      termMinWidth(7, { dir: "down", ratio: 0.5, a: pane("a"), b: pane("b") }),
-      152,
+      rightMinWidth(7, gap, false, { ...split(0.5), dir: "down" }),
+      152 + edges,
     );
-    // プロキシのパネルの分は、今の決まりのまま足す（パネルは 280px 以上で、残るのは右の欄の 55% 以下）
-    assert.equal(rightMinWidth(7, true, split(0.5)), 152 * 2 + 6 + 280);
-    assert.equal(rightMinWidth(7, true), 432);
+    // プロキシのパネルの分を足す（パネルは 280px 以上で、残るのは右の欄の 55% 以下）
     assert.equal(
-      rightMinWidth(7, true, split(0.3)),
-      Math.ceil(termMinWidth(7, split(0.3)) / 0.55),
+      rightMinWidth(7, gap, true, split(0.5)),
+      two + gap + 280 + edges,
+    );
+    assert.equal(
+      rightMinWidth(7, gap, true, split(0.3)),
+      Math.ceil((uneven + gap) / 0.55) + edges,
     );
   });
 
   it("Dialog が狭くても、下限（200px）より狭くならない", () => {
-    assert.equal(sidebarMax(300, 7), 200);
-    assert.equal(sidebarMax(0, 7), 200);
+    assert.equal(sidebarMax(300, 7, gap), 200);
+    assert.equal(sidebarMax(0, 7, gap), 200);
   });
 
-  it("CHANGES の高さは、ファイルツリーなどに最低の高さが残るところまで（Dialog の高さの半分で止まらない）", () => {
-    assert.equal(changesMax(1000), 1000 - TREE_RESERVE_HEIGHT);
-    assert.ok(changesMax(1000) > 500);
-    assert.equal(changesMax(100), 44);
-  });
-
-  it("Window を小さくしたとき、覚えた幅・高さはその Window の上限に収まる", () => {
-    const wide = withSize({}, "sidebar", 1200, sidebarMax(2000, 7));
+  it("Window を小さくしたとき、覚えた幅はその Window の上限に収まる", () => {
+    const wide = withSize({}, "sidebar", 1200, sidebarMax(2000, 7, gap));
     assert.equal(sizeOf(wide, "sidebar"), 1200);
     // Dialog が狭くなった後に動かすと、その Dialog の上限から動く
-    const max = sidebarMax(800, 7);
+    const max = sidebarMax(800, 7, gap);
     assert.equal(sizeOf(applyMove(wide, "sidebar", 20, max), "sidebar"), max);
-    const tall = withSize({}, "changes", 700, changesMax(1000));
-    assert.equal(
-      sizeOf(applyMove(tall, "changes", 22, changesMax(600)), "changes"),
-      changesMax(600),
-    );
   });
 
   it("覚えておいた大きな値は捨てない", () => {
     const s = memory({
-      "shijimi.paneSizes": JSON.stringify({ sidebar: 1200, changes: 700 }),
+      "shijimi.paneSizes": JSON.stringify({ sidebar: 1200, tabs: 80 }),
     });
-    assert.deepEqual(loadSizes(s), { sidebar: 1200, changes: 700 });
+    assert.deepEqual(loadSizes(s), { sidebar: 1200, tabs: 80 });
   });
 });
 

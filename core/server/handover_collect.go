@@ -5,7 +5,6 @@ package server
 import (
 	"fmt"
 	"maps"
-	"net"
 	"slices"
 	"syscall"
 	"time"
@@ -29,22 +28,27 @@ func (l *fdList) add(sc syscall.Conn) (int, error) {
 	return len(*l) - 1, nil
 }
 
-// collect は、止めた状態を handoverState と、送る fd の並びにする。
-func (s *Server) collect(ver int) (*handoverState, []int, error) {
+// collect は、止めた状態を handoverState と、送る fd の並びにする。accepts は、新しい serve が受け取れるもの（handoverMsg.Accepts）。
+func (s *Server) collect(ver int, accepts []string) (*handoverState, []int, error) {
 	var fds fdList
 	st, err := s.collectServer(ver, &fds)
 	if err != nil {
 		return nil, nil, err
 	}
-	if err := s.collectLinks(st, &fds); err != nil {
+	if err := s.collectPrimary(st, &fds); err != nil {
 		return nil, nil, err
 	}
 	s.collectWorkspaces(st)
 	if err := s.collectTerms(st, &fds); err != nil {
 		return nil, nil, err
 	}
-	s.collectTree(st)
 	if err := s.collectProxy(st, &fds); err != nil {
+		return nil, nil, err
+	}
+	if err := s.collectApps(st, &fds, accepts); err != nil {
+		return nil, nil, err
+	}
+	if err := s.collectAppRuns(st, &fds, accepts); err != nil {
 		return nil, nil, err
 	}
 	st.FDs = len(fds)
@@ -72,9 +76,8 @@ func (s *Server) collectServer(ver int, fds *fdList) (*handoverState, error) {
 		Workspaces:    nil,
 		Links:         nil,
 		Proxy:         nil,
-		Tree:          nil,
-		TreeRev:       0,
-		GitRev:        0,
+		Apps:          nil,
+		AppRuns:       nil,
 	}
 	var err error
 	if st.Listener, err = fds.add(s.ln); err != nil {
@@ -90,8 +93,8 @@ func (s *Server) collectServer(ver int, fds *fdList) (*handoverState, error) {
 	return st, nil
 }
 
-// collectLinks は serve-primary.rpc の待ち受けと、止めた（名乗った）shj の接続。
-func (s *Server) collectLinks(st *handoverState, fds *fdList) error {
+// collectPrimary は serve-primary.rpc の待ち受け。
+func (s *Server) collectPrimary(st *handoverState, fds *fdList) error {
 	s.mu.Lock()
 	p := s.primary
 	s.mu.Unlock()
@@ -100,30 +103,11 @@ func (s *Server) collectLinks(st *handoverState, fds *fdList) error {
 	}
 	st.PrimaryPath = p.path
 	var err error
-	if st.PrimaryLn, err = fds.add(p.ln); err != nil {
-		return err
-	}
-	p.mu.Lock()
-	links := slices.Collect(maps.Values(p.links))
-	p.mu.Unlock()
-	for _, l := range links {
-		l.mu.Lock()
-		claim, ended := l.claim, l.ended
-		l.mu.Unlock()
-		uc, ok := l.conn.(*net.UnixConn)
-		if claim == nil || ended || !ok {
-			continue // 渡さない。新しい serve は、接続の無い shj を終わったものとして扱う
-		}
-		fd, err := fds.add(uc)
-		if err != nil {
-			return err
-		}
-		st.Links = append(st.Links, handoverLink{Workspace: claim.wsID, Pane: claim.Pane, FD: fd, Pending: l.pending()})
-	}
-	return nil
+	st.PrimaryLn, err = fds.add(p.ln)
+	return err
 }
 
-// collectWorkspaces はワークスペースと、連携している shj。
+// collectWorkspaces はワークスペース。
 func (s *Server) collectWorkspaces(st *handoverState) {
 	w := s.ws
 	w.mu.Lock()
@@ -138,15 +122,17 @@ func (s *Server) collectWorkspaces(st *handoverState) {
 			Shell:     x.shell,
 			Gws:       x.gws,
 			Layout:    x.layout,
+			Places:    maps.Clone(x.places),
 			Extras:    slices.Clone(x.extras),
-			Primary:   "",
-			Shj:       nil,
-			Shjs:      nil,
+			AppPaths:  nil,
 		}
-		for _, c := range x.shjs {
-			hs := handoverShj{Pane: c.Pane, Linked: x.linked == c, Socket: c.Socket, PID: c.PID, File: c.File, Diff: c.Diff, Git: c.Git, Root: c.Root,
-				Panes: slices.Clone(c.panes), Extras: slices.Clone(c.extras)}
-			hw.Shjs = append(hw.Shjs, hs)
+		for _, e := range x.extras {
+			if e.EnvPath != "" {
+				if hw.AppPaths == nil {
+					hw.AppPaths = map[string]string{}
+				}
+				hw.AppPaths[e.ID] = e.EnvPath
+			}
 		}
 		st.Workspaces = append(st.Workspaces, hw)
 	}
@@ -200,18 +186,4 @@ func (s *Server) collectTerms(st *handoverState, fds *fdList) error {
 	}
 	slices.SortFunc(st.Terms, func(a, b handoverTerm) int { return termIDNum(a.ID) - termIDNum(b.ID) })
 	return nil
-}
-
-// collectTree はツリーの監視（フォルダごとの署名）と版。
-func (s *Server) collectTree(st *handoverState) {
-	tw := s.tree.w
-	tw.mu.Lock()
-	if len(tw.ws) > 0 {
-		st.Tree = map[string]map[string]string{}
-		for id, m := range tw.ws {
-			st.Tree[id] = maps.Clone(m)
-		}
-	}
-	tw.mu.Unlock()
-	st.TreeRev, st.GitRev = s.tree.rev.Load(), s.tree.gitRev.Load()
 }

@@ -7,13 +7,11 @@ import type { JSX } from "solid-js";
 import type { PaneLayout } from "../../infrastructure/rpc/protocol.ts";
 
 import {
-  DEFAULT_SIZES,
   PROXY_PANEL_MIN_WIDTH,
   PROXY_PANEL_RATIO,
-  TREE_RESERVE_HEIGHT,
   rightMinWidth,
-  termMinWidth,
 } from "./panes.ts";
+import { paneGap } from "#base/panes/gap.ts";
 import { termCellWidth } from "./termCell.ts";
 import "./layout.css";
 
@@ -27,8 +25,6 @@ export function MainWindowLayout(props: {
   sidebarOpen: boolean;
   /** サイドバーの幅（px） */
   sidebarWidth: number;
-  /** 境目で決めた CHANGES の一覧の高さ（px）。決めていれば、行が少なくてもその高さを保つ。undefined は決めていない（元の大きさを上限に、行の数の高さまで縮む） */
-  changesHeight: number | undefined;
   /** 右の欄の配置（サイドバーの幅の上限で、どのペインにも 20 列残す。分けていなければ undefined） */
   termLayout: PaneLayout | undefined;
   /** タブの段の高さの上限（サイドバーの高さに対する %）。tabsFixed なら高さそのもの */
@@ -37,9 +33,7 @@ export function MainWindowLayout(props: {
   tabsFixed: boolean;
   /** サイドバーの境目を光らせるか */
   litSidebar: boolean;
-  /** ファイルツリーと CHANGES の境目を光らせるか */
-  litChanges: boolean;
-  /** タブの段とファイルツリーの境目を光らせるか */
+  /** タブの段とその下の境目を光らせるか */
   litTabs: boolean;
   /** フォーカスしているワークスペースのマシンの色（無ければ付けない） */
   machineColor: string | undefined;
@@ -58,19 +52,15 @@ export function MainWindowLayout(props: {
       class="app"
       ref={props.ref}
       data-resizing={props.resizing ? "" : undefined}
-      data-lit-changes={props.litChanges ? "" : undefined}
       data-lit-tabs={props.litTabs ? "" : undefined}
-      data-changes-fixed={props.changesHeight !== undefined ? "" : undefined}
       data-tabs-fixed={props.tabsFixed ? "" : undefined}
       data-sidebar={props.sidebarOpen ? "open" : "closed"}
       style={{
         "--sidebar-w": `${props.sidebarWidth}px`,
-        "--changes-h": `${props.changesHeight ?? DEFAULT_SIZES.changes}px`,
-        "--term-min-w": `${termMinWidth(termCellWidth(), props.termLayout)}px`,
+        "--term-min-w": `${rightMinWidth(termCellWidth(), paneGap(), false, props.termLayout)}px`,
         "--proxy-panel-min-w": `${PROXY_PANEL_MIN_WIDTH}px`,
         "--proxy-panel-ratio": String(PROXY_PANEL_RATIO),
-        "--right-min-w-proxy": `${rightMinWidth(termCellWidth(), true, props.termLayout)}px`,
-        "--tree-reserve-h": `${TREE_RESERVE_HEIGHT}px`,
+        "--right-min-w-proxy": `${rightMinWidth(termCellWidth(), paneGap(), true, props.termLayout)}px`,
         "--tabs-h": String(props.tabsPct),
         ...(props.machineColor
           ? { "--machine-color": props.machineColor }

@@ -45,8 +45,3 @@ export const Panes: Story = { render: () => <Frame state={base} /> };
 export const Sidebar: Story = {
   render: () => <Frame state={{ ...base, scope: "sidebar" }} />,
 };
-
-/** ファイルツリーと CHANGES の境目（その欄の S） */
-export const Tree: Story = {
-  render: () => <Frame state={{ ...base, scope: "tree" }} />,
-};

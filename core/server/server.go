@@ -1,8 +1,8 @@
 // Package server は画面を持たない常駐プロセス「kisui serve」の中身。
 // Unix ソケットで JSON-RPC を話す。設計は docs/design/gui-protocol.md の 3 章。
 //
-// 今あるメソッドは session.* / server.info / server.handover（handover.go）/ term.*（term.go）/ proxy.*（proxy.go）/ workspace.*（workspace.go）/ tree.*・git.status（tree.go、treewatch.go、gitstat.go）/
-// shj.*・pane.*（primary.go、pane.go）/ db.*（db.go）。編集は GUI のターミナルの欄の中の shj が受け持つので、画面や入力のメソッドは無い。
+// 今あるメソッドは session.* / server.info / server.handover（handover.go）/ term.*（term.go）/ proxy.*（proxy.go）/ workspace.*（workspace.go）/
+// pane.*（paneopen.go、panerelay.go、place.go）/ db.*（db.go）/ app.*（apps.go）。
 package server
 
 import (
@@ -58,6 +58,8 @@ type Options struct {
 	// serve は、このマシンの既定を使うたびに呼ぶ（shell.go の machineDefaults。設定を変えた次のターミナルから、serve を止めずに効かせる）。
 	// 読めない・間違いがある間は ok == false を返す（serve は最後に読めた値を使う）。nil なら読み直さず、StartDir・Shell のまま。
 	ReadDefaults func() (startDir, shell string, ok bool)
+	// Apps は、ペインで動かせる App の名前（apps.go）。この kisui の実行ファイルの `kisui app <名前>` が動かすもの。
+	Apps []string
 	// PaneReachAll は、設定ファイルの [server] pane_reach が "all" か（ペインの中のコマンドが、このマシンの全部のペインに届いてよいか。
 	// panereach.go）。serve は使うたびに呼ぶ（設定を変えたら、serve を止めずに効く）。読めない・間違いがある間は false を返す。
 	// nil なら、いつも false（自分が作ったペインだけ）。
@@ -66,10 +68,7 @@ type Options struct {
 	StatePath string
 	// CwdInterval はシェルの cwd を読む間隔。0 なら 1 秒。
 	CwdInterval time.Duration
-	// TreeInterval は tree.watch のフォルダを見る間隔（0 なら 1 秒）、GitInterval は git の印を取り直す間隔（0 なら 3 秒）。
-	TreeInterval time.Duration
-	GitInterval  time.Duration
-	Now          func() time.Time // nil なら time.Now。テストで差し替える
+	Now         func() time.Time // nil なら time.Now。テストで差し替える
 	// DBConnections は設定の [[db.connections]] を読む（db.* の要求のたびに呼ぶ）。nil なら config.LoadDB。
 	DBConnections func() ([]config.DBConnection, []config.Problem)
 	// DBPasswords は DB の接続のパスワードを探すもの。nil なら OS のキーチェーンと ~/.pgpass・~/.my.cnf を見る。
@@ -99,10 +98,9 @@ type Server struct {
 	wg         sync.WaitGroup
 	terms      *termManager
 	ws         *wsManager
-	tree       *treeManager
 	rev        int64                             // サーバー全体の版（mu で守る）
 	stopping   bool                              // stop が始まった
-	primary    *primaryServer                    // ペインの shj の知らせを受ける口（Serve で開く）
+	primary    *primaryServer                    // ペインの中のプログラムの頼みを受ける口（Serve で開く）
 	updates    windowWaits[panecmd.UpdateResult] // kisui update が GUI の答えを待っている（update.go）
 	opens      windowWaits[paneOpenResult]       // kisui pane open が GUI の答えを待っている（paneopen.go）
 	relays     windowWaits[paneRelayResult]      // kisui pane の --machine が GUI の答えを待っている（panerelay.go）
@@ -111,8 +109,9 @@ type Server struct {
 	mics       micTable                          // kisui arecord が Window のマイクの音を待っている（mic.go）
 	db         *dbManager                        // db.* の要求が使うもの（db.go）
 	proxy      *proxyManager                     // proxy.* の要求が使うもの（proxy.go）
+	apps       *appManager                       // App のペインのプロセス（apps.go）
 
-	// opMu は、状態を変える仕事（GUI の要求・shj の名乗りと欄の頼み・定期の見回り）を読みロックで、
+	// opMu は、状態を変える仕事（GUI の要求・ペインの中のコマンドの頼み・定期の見回り）を読みロックで、
 	// 引き継ぎ（handover.go）を書きロックで持つ。引き継ぐ間は、仕事を止めて状態を固める。
 	opMu sync.RWMutex
 	// 以下は mu で守る。
@@ -208,13 +207,13 @@ func newServer(opts Options, ln *net.UnixListener) *Server {
 		wg:         sync.WaitGroup{},
 		terms:      nil,
 		ws:         nil,
-		tree:       nil,
 		rev:        0,
 		stopping:   false,
 		primary:    nil,
 		mics:       micTable{mu: sync.Mutex{}, next: 0, m: nil},
 		db:         nil,
 		proxy:      nil,
+		apps:       nil,
 		opMu:       sync.RWMutex{},
 		ho:         nil,
 		handedOver: false,
@@ -223,9 +222,9 @@ func newServer(opts Options, ln *net.UnixListener) *Server {
 	}
 	srv.terms = newTermManager(srv)
 	srv.ws = newWSManager(srv)
-	srv.tree = newTreeManager(srv)
 	srv.db = newDBManager(opts)
 	srv.proxy = newProxyManager(srv)
+	srv.apps = newAppManager(srv)
 	return srv
 }
 
@@ -256,7 +255,6 @@ func (s *Server) Serve(ctx context.Context) error {
 	}
 	go s.watchIdle(idleDone)
 	go s.ws.watch(idleDone)
-	go s.tree.watch(idleDone)
 	if ad == nil {
 		s.startPrimary()
 	}
@@ -304,8 +302,10 @@ func (s *Server) shutdown() {
 		ss.conn.Close()
 	}
 	s.proxy.shutdown()
+	s.apps.closeAll()
 	s.stopPrimary()
 	s.terms.shutdown()
+	s.apps.waitEnding()
 	s.wg.Wait()
 }
 
@@ -328,7 +328,7 @@ func (s *Server) accept(c net.Conn) {
 	}
 	// 接続はロックを持ったまま作る。作った直後に来た要求（server.info など）が、一覧に載る前の
 	// セッションを見ないように。
-	ss.conn = rpc.NewConnWith(c, rpc.JSON{MaxLine: 0}, ss.handle, rpc.Options{Ordered: nil})
+	ss.conn = rpc.NewConnWith(c, rpc.JSON{MaxLine: 0}, ss.handle, rpc.Options{Ordered: orderedLane})
 	s.sessions[ss] = struct{}{}
 	// Add と Wait の順はこのロックで決まる。
 	s.wg.Go(func() {
@@ -343,6 +343,7 @@ func (s *Server) accept(c net.Conn) {
 		}
 		s.lastClient = s.now()
 		s.mu.Unlock()
+		s.apps.viewerGone(ss)
 		if ownerGone {
 			// プロキシで止めている要求（#411）を流す・捨てる相手がいなくなった
 			s.proxy.releaseHolds()
@@ -474,6 +475,8 @@ func (ss *session) handle(ctx context.Context, req *rpc.Message) (any, error) {
 			ss.dbProposedNotify(req.Params)
 		case "window.ran":
 			ss.windowRanNotify(req.Params)
+		case "app.ack", "app.leave":
+			ss.appNotify(req)
 		case "mic.started":
 			ss.micStartedNotify(req.Params)
 		case "mic.data":
@@ -492,16 +495,13 @@ func (ss *session) handle(ctx context.Context, req *rpc.Message) (any, error) {
 	if res, err, ok := ss.workspaceRequest(req); ok {
 		return res, err
 	}
-	if res, err, ok := ss.treeRequest(req); ok {
-		return res, err
-	}
-	if res, err, ok := ss.primaryRequest(req); ok {
-		return res, err
-	}
 	if res, err, ok := ss.mediaRequest(req); ok {
 		return res, err
 	}
 	if res, err, ok := ss.proxyRequest(req); ok {
+		return res, err
+	}
+	if res, err, ok := ss.appRequest(req); ok {
 		return res, err
 	}
 	switch req.Method {
@@ -514,7 +514,7 @@ func (ss *session) handle(ctx context.Context, req *rpc.Message) (any, error) {
 	case "session.ping":
 		return struct{}{}, nil
 	case "session.bye":
-		// GUI を閉じるだけ。shj とシェルは止めない。接続は GUI が閉じる。
+		// GUI を閉じるだけ。シェルは止めない。接続は GUI が閉じる。
 		return struct{}{}, nil
 	case "server.shutdown":
 		if err := ss.needHello(); err != nil {
@@ -540,8 +540,12 @@ func (ss *session) handle(ctx context.Context, req *rpc.Message) (any, error) {
 	return nil, rpc.Errorf(rpc.CodeMethodNotFound, "method not found: %s", req.Method)
 }
 
+func invalidParams(err error) *rpc.Error {
+	return rpc.Errorf(rpc.CodeInvalidParams, "invalid params: %v", err)
+}
+
 func errNotOwner() *rpc.Error {
-	return rpc.Errorf(rpc.CodeNotOwner, "another GUI took over this shj")
+	return rpc.Errorf(rpc.CodeNotOwner, "another GUI took over this server")
 }
 
 func (ss *session) isSuperseded() bool {
@@ -617,7 +621,7 @@ func (ss *session) helloReq(req *rpc.Message) (any, error) {
 		ServerID:     s.serverID,
 		StartedAt:    s.startedAt,
 		Supersedes:   sup,
-		Capabilities: []string{CapHandover, CapDB, CapDBPermissions, CapDBSchema, CapDBStructure, CapDBElevate, CapDBRemember, CapCreateCommand, CapCreateCloseOnExit, CapCreateShell, CapCreateRequireDir, CapTermCreateDir, CapPaneCwd, CapPaneRun, CapPaneRelayWait, CapGwsSet, CapPaneFocus, CapProxy, CapProxyResend, CapProxyHold},
+		Capabilities: []string{CapHandover, CapDB, CapDBPermissions, CapDBSchema, CapDBStructure, CapDBElevate, CapDBRemember, CapCreateCommand, CapCreateCloseOnExit, CapCreateShell, CapCreateRequireDir, CapTermCreateDir, CapPaneCwd, CapPaneRun, CapPaneRelayWait, CapGwsSet, CapPaneFocus, CapProxy, CapProxyResend, CapProxyHold, CapProxyPane},
 		Workspaces:   wsl,
 		Rev:          s.currentRev(),
 	}, nil
@@ -647,4 +651,21 @@ func (s *Server) currentRev() int64 {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.rev
+}
+
+// orderedLane は、届いた順に 1 件ずつ受ける要求の列（rpc.Options.Ordered）。打ったキーの順を守るため。
+//   - term.input と term.cd は、ターミナルごとに別の列。入力を読まないターミナルがあっても、ほかのターミナルは待たない。
+//   - app.open と app.send は 1 つの列。app.open の返事の received に、先に届いた app.send を全部数える。どちらも待つ仕事をしない。
+func orderedLane(req *rpc.Message) string {
+	switch req.Method {
+	case "app.open", "app.send":
+		return "app"
+	case "term.input", "term.cd":
+		var p struct {
+			TermID string `json:"termId"`
+		}
+		_ = json.Unmarshal(req.Params, &p) // 読めなければ、受けた所がエラーを返す
+		return "term " + p.TermID
+	}
+	return ""
 }

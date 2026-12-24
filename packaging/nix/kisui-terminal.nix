@@ -33,6 +33,17 @@ let
       ../../.storybook
       ../../ui/gui/index.html
       ../../ui/gui/src
+      # Pane の土台（どの App でも使う画面の部品と規則）
+      ../../base
+      # Tab に並べる App（apps/editor は、画面のコードと、shj とのやりとりの見本（テストが読む）だけ）
+      ../../apps/architecture.test.ts
+      ../../apps/testFiles.ts
+      ../../apps/browser
+      ../../apps/db
+      ../../apps/editor/window
+      ../../apps/editor/ui/gui/testdata
+      ../../apps/media
+      ../../apps/terminal
       # npm test が拡張機能の JavaScript の型も検査する（tsc -p extension）
       ../../extension
       # startupBackground.test.ts が窓の背景色を読む
@@ -41,7 +52,7 @@ let
       ../../ui/gui/src-tauri/src/browser_favicon.js
       # infrastructure/tauri/arrowTofu.test.ts が、ページに入れるキーのスクリプトの、豆腐を止める処理を確かめる（#285）
       ../../ui/gui/src-tauri/src/browser_keys.js
-      # features/terminal/media.test.ts が、ペインに出すファイルの種類の表（FILE_MIME）が kisui の表（fileKinds）と同じことを確かめる
+      # apps/media/features/media.test.ts が、ペインに出すファイルの種類の表（FILE_MIME）が kisui の表（fileKinds）と同じことを確かめる
       ../../core/server/filekind.go
       # features/workspace-context の allowedChars.test.ts と items.test.ts が、許す字の表の写しがもとの表と同じことと、
       # 正しい形の判定が kisui・殻と同じ答えになることを確かめる

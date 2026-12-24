@@ -49,10 +49,10 @@
             builtins.substring 0 8 (self.lastModifiedDate or "00000000")
           }.g${commit}";
 
-          # shj（apps/shijimi-editor/）。kisui-terminal に同梱するのも、shj だけを入れるのもこれ
+          # shj（apps/editor/。入り口は cmd/shj）。kisui-terminal に同梱するのも、shj だけを入れるのもこれ
           mkShijimiEditor =
             channel:
-            import ./apps/shijimi-editor/packaging/nix/shijimi-editor.nix {
+            import ./apps/editor/packaging/nix/shijimi-editor.nix {
               inherit
                 pkgs
                 go
@@ -64,12 +64,29 @@
           shijimiEditorDrv = mkShijimiEditor "";
           shijimiEditorNightlyDrv = mkShijimiEditor "nightly";
 
-          # kisui のソース。apps/shijimi-editor/ を除くので、shj のコードを import するとビルドが落ち、
-          # shj だけを変えても kisui は作り直さない
-          kisuiSrc = pkgs.lib.fileset.toSource {
-            root = ./.;
-            fileset = pkgs.lib.fileset.difference ./. ./apps/shijimi-editor;
-          };
+          # kisui のソース。kisui はペインで動かす App（apps/editor/）の Go のコードを import するので、それも入れる。
+          # shj だけのもの（入り口の cmd/shj・cmd/shijimi と、apps/editor/ のテスト・文書など）は除くので、それだけを変えても
+          # kisui は作り直さない
+          kisuiSrc =
+            let
+              inherit (pkgs) lib;
+              editor = lib.fileset.unions [
+                (lib.fileset.fileFilter (f: f.hasExt "go" && !lib.hasSuffix "_test.go" f.name) ./apps/editor)
+                # Go に埋め込むファイル
+                ./apps/editor/ui/cli/ctlclient/skill/SKILL.md
+                ./apps/editor/ui/internal/buildinfo/VERSION
+              ];
+            in
+            lib.fileset.toSource {
+              root = ./.;
+              fileset = lib.fileset.difference ./. (
+                lib.fileset.unions [
+                  (lib.fileset.difference ./apps/editor editor)
+                  ./cmd/shj
+                  ./cmd/shijimi
+                ]
+              );
+            };
 
           # golangci-lint run（.golangci.yml）。依存は go test と同じく gomod2nix が用意したものを使う
           mkLint =
@@ -106,6 +123,9 @@
                 "-X github.com/mm1995tk/kisui-terminal/core/buildinfo.Version=${version}"
                 "-X github.com/mm1995tk/kisui-terminal/core/buildinfo.Commit=${commit}"
                 "-X github.com/mm1995tk/kisui-terminal/core/buildinfo.Channel=${channel}"
+                # kisui の中で動く shj の画面（apps/editor）も、同じチャンネルの設定のフォルダを使う
+                "-X github.com/mm1995tk/kisui-terminal/apps/editor/ui/internal/buildinfo.Commit=${commit}"
+                "-X github.com/mm1995tk/kisui-terminal/apps/editor/ui/internal/buildinfo.Channel=${channel}"
               ];
               meta = {
                 description = "kisui, the server of kisui-terminal";
@@ -243,8 +263,8 @@
           # nix flake check で回す検査。CI（check.yml）も同じものを回す
           checks = {
             formatting = treefmtEval.config.build.check self;
-            lint = mkLint kisuiDrv "kisui-lint" "./...";
-            shijimi-editor-lint = mkLint shijimiEditorDrv "shijimi-editor-lint" "./apps/shijimi-editor/...";
+            lint = mkLint kisuiDrv "kisui-lint" "./cmd/... ./core/... ./dict/... ./services/... ./ui/...";
+            shijimi-editor-lint = mkLint shijimiEditorDrv "shijimi-editor-lint" "./apps/editor/... ./cmd/...";
             # home-manager のモジュールの評価（packaging/nix/home-manager-module-test.nix）
             home-manager-module = import ./packaging/nix/home-manager-module-test.nix {
               inherit pkgs self system;
@@ -307,7 +327,7 @@
                 runHook preCheck
                 export HOME="$TMPDIR/home"
                 mkdir -p "$HOME"
-                go test ./apps/shijimi-editor/...
+                go test ./apps/editor/... ./cmd/...
                 runHook postCheck
               '';
             });
@@ -319,6 +339,6 @@
     // {
       homeManagerModules.default = import ./packaging/nix/home-manager-module.nix self;
       homeManagerModules.kisui-terminal = self.homeManagerModules.default;
-      homeManagerModules.shijimi-editor = import ./apps/shijimi-editor/packaging/nix/home-manager-module.nix self;
+      homeManagerModules.shijimi-editor = import ./apps/editor/packaging/nix/home-manager-module.nix self;
     };
 }

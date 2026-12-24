@@ -28,6 +28,17 @@ func runOpen(args []string) int {
 		inPane = true
 		args = slices.Delete(slices.Clone(args), i, i+1)
 	}
+	// --app shows an app of kisui (cmd/kisui) in a pane. --text is an older name of
+	// --app editor. Neither is in the help.
+	cmd, app := "open", ""
+	if i := slices.Index(args, "--app"); i >= 0 && i+1 < len(args) {
+		cmd, app = "open-app", args[i+1]
+		args = slices.Delete(slices.Clone(args), i, i+2)
+	}
+	if i := slices.Index(args, "--text"); i >= 0 {
+		cmd, app = "open-app", "editor"
+		args = slices.Delete(slices.Clone(args), i, i+1)
+	}
 	if len(args) != 1 || args[0] == "" {
 		fmt.Fprintln(os.Stderr, dict.Current().OpenUsage())
 		return 2
@@ -38,12 +49,12 @@ func runOpen(args []string) int {
 		return 1
 	}
 	target := args[0]
-	if !panecmd.HasScheme(target) {
+	if cmd != "open" || !panecmd.HasScheme(target) {
 		if target, err = filepath.Abs(target); err != nil {
 			fmt.Fprintln(os.Stderr, dict.Current().OpenFailed(err))
 			return 1
 		}
-		if !inPane {
+		if !inPane && cmd == "open" {
 			if seq, ok := inlineImage(int(os.Stdout.Fd()), target); ok {
 				if _, err := os.Stdout.Write(seq); err != nil {
 					fmt.Fprintln(os.Stderr, dict.Current().OpenFailed(err))
@@ -53,17 +64,21 @@ func runOpen(args []string) int {
 			}
 		}
 	}
+	var env []string
+	if p, ok := os.LookupEnv("PATH"); ok && cmd == "open-app" {
+		env = []string{"PATH=" + p} // the app runs the tools (git, language servers) that this shell finds
+	}
 	if _, err := pane.Do(panecmd.Request{
-		Cmd:        "open",
+		Cmd:        cmd,
 		Target:     target,
 		Pane:       "",
 		Token:      "",
 		Dir:        "",
 		Argv:       nil,
 		Cwd:        "",
-		Env:        nil,
+		Env:        env,
 		Title:      "",
-		Name:       "",
+		Name:       app,
 		To:         "",
 		Text:       "",
 		Keys:       nil,

@@ -1,0 +1,116 @@
+import { createSignal, onCleanup, Show, type JSX } from "solid-js";
+import { Dynamic } from "solid-js/web";
+
+import type { PaneView } from "#base/panes/app.ts";
+import type {
+  AppEnd,
+  AppPort,
+  CloseAnswer,
+} from "../../../features/apps/port.ts";
+import { T } from "../../../i18n/index.ts";
+import type { ExtraPane } from "../../../infrastructure/rpc/protocol.ts";
+import { Button } from "../../components/Button.tsx";
+import type { AppOutside, AppViewProps, AppViews } from "./view.ts";
+import styles from "./AppPane.module.css";
+
+/** 描く部品の無い App の代わり。App につなぐだけで、何も描かない（App は始まり、落ちればその理由が枠に出る）。 */
+function NoView(props: AppViewProps): JSX.Element {
+  onCleanup(
+    props.port.start({ onUp() {}, onMessages() {}, onDown() {}, onExit() {} }),
+  );
+  return null;
+}
+
+/**
+ * App のペインの枠（kisui serve が別のプロセスで動かす App。docs/design/panes.md の「App を別のプロセスで動かす」）。
+ * 中身は、App の名前で views から選んだ部品が描く。App が落ちたら、部品の代わりに、理由と始め直すボタンを出す。
+ */
+export function AppPane(props: {
+  pane: ExtraPane;
+  port: AppPort;
+  views: AppViews;
+  view: PaneView;
+  outside: AppOutside;
+  /** ペインを閉じる（App が落ちたあとの「閉じる」） */
+  onClose: () => void;
+  /** AppViewProps の closeRef と同じ */
+  closeRef?: (close: (() => CloseAnswer) | undefined) => void;
+}): JSX.Element {
+  let cell!: HTMLDivElement;
+  let focusView: (() => void) | undefined;
+  const [failed, setFailed] = createSignal<AppEnd>();
+  const [title, setTitle] = createSignal("");
+  // 口とペインは、このペインが無くなるまで替わらない
+  const { pane, port, view } = props;
+  const watched: AppPort = {
+    start: (h) =>
+      port.start({
+        ...h,
+        onExit(end) {
+          h.onExit(end);
+          if (end.code === 0) return;
+          const had = cell.contains(document.activeElement);
+          setFailed(end);
+          // 打っていた所が消えるので、キーをペインに残す
+          if (had) cell.focus();
+        },
+      }),
+    send: (messages) => port.send(messages),
+  };
+  const focus = () => (focusView ?? (() => cell.focus()))();
+  view.focusRef(focus);
+  onCleanup(() => view.focusRef(undefined));
+  return (
+    <div
+      class={`pane ${styles.app}`}
+      style={view.place()}
+      hidden={view.hidden()}
+      data-active={view.active() ? "" : undefined}
+      role="group"
+      aria-label={title() || (pane.app ?? "")}
+      tabindex="-1"
+      ref={cell}
+      onFocusIn={() => view.onFocus()}
+      onPointerDown={() => view.onFocus()}
+    >
+      <Show
+        when={failed()}
+        fallback={
+          <Dynamic
+            component={props.views[pane.app ?? ""] ?? NoView}
+            pane={pane}
+            port={watched}
+            active={view.active()}
+            outside={props.outside}
+            sidebar={view.sidebar}
+            focusRef={(f) => {
+              focusView = f;
+              // 前に出していたものからフォーカスを受け継ぐ
+              if (f && document.activeElement === cell) f();
+            }}
+            closeRef={(close) => props.closeRef?.(close)}
+            onTitle={setTitle}
+          />
+        }
+      >
+        {(end) => (
+          <div class={styles.failed} role="alert">
+            <p>{T("app.failed", { app: pane.app ?? "" })}</p>
+            <Button
+              variant="primary"
+              onClick={() => {
+                // 押したボタンが消えるので、キーを新しい部品に渡せるようにする
+                cell.focus();
+                setFailed(undefined);
+              }}
+            >
+              {T("button.restartApp")}
+            </Button>
+            <Button onClick={() => props.onClose()}>{T("button.close")}</Button>
+            <Show when={end().error}>{(why) => <pre>{why()}</pre>}</Show>
+          </div>
+        )}
+      </Show>
+    </div>
+  );
+}

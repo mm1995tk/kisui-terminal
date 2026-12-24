@@ -3,9 +3,9 @@
 // 先に作る側には、後で作る側を呼ぶ関数を渡す（呼ばれるのは、全部を作り終えたあと）。
 // 外への頼みの本物（FeaturePorts）と、画面の側に頼むこと（FeatureUi・CommandUi）は、呼ぶ側（ui/main-window/page.tsx）が渡す。
 // ここには動きを書かない。画面にも Tauri にも触らない。
-import { createSignal } from "solid-js";
+import { createSignal, untrack } from "solid-js";
 
-import { createBookmarks } from "./browser/bookmarksStore.ts";
+import { createBookmarks } from "#apps/browser/features/bookmarksStore.ts";
 import { askContextAdd } from "./workspace-context/addPrompt.ts";
 import { createContextCommands } from "./workspace-context/contextCommands.ts";
 import {
@@ -22,20 +22,18 @@ import {
   refKey,
   type TabRef,
 } from "./workspaces/model.ts";
-import { watchCookieMismatch } from "./browser/cookieMismatch.ts";
-import { createDownloads } from "./browser/downloads.ts";
-import type { BrowserOs } from "./browser/os.ts";
-import { createPages } from "./browser/pages.ts";
-import { createBrowserTabs } from "./browser/tabsStore.ts";
-import { createChanges } from "./changes/controller.ts";
+import { watchCookieMismatch } from "#apps/browser/features/cookieMismatch.ts";
+import { createDownloads } from "#apps/browser/features/downloads.ts";
+import type { BrowserOs } from "#apps/browser/features/os.ts";
+import { createPages } from "#apps/browser/features/pages.ts";
+import { createBrowserTabs } from "#apps/browser/features/tabsStore.ts";
 import { createCommandRunner, type CommandUi } from "./commands/run.ts";
 import { currentTabKind } from "./commands/tabWindow.ts";
-import { createDbTabs } from "./db/controller.ts";
-import type { DbRelayOs } from "./db/detachedRelay.ts";
-import { createDbRelay } from "./db/detachedRelayStore.ts";
-import type { DbConfigFiles } from "./db/connectionForm.ts";
-import type { SaveTextFile } from "./db/export.ts";
-import { createFileTree } from "./file-tree/controller.ts";
+import { createDbTabs } from "#apps/db/features/controller.ts";
+import type { DbRelayOs } from "#apps/db/features/detachedRelay.ts";
+import { createDbRelay } from "#apps/db/features/detachedRelayStore.ts";
+import type { DbConfigFiles } from "#apps/db/features/connectionForm.ts";
+import type { SaveTextFile } from "#apps/db/features/export.ts";
 import type { KeyValueStore } from "./keyValueStore.ts";
 import type { MascotOs } from "./mascot/mascot.ts";
 import { createMascotStore } from "./mascot/mascotStore.ts";
@@ -66,10 +64,10 @@ import { createMachineCommands } from "./sessions/machineCommands.ts";
 import type { ConfigMachine } from "./sessions/machines.ts";
 import type { TermDefaults } from "./sessions/termDefaults.ts";
 import { LOCAL, type ShellApi } from "./sessions/shell.ts";
-import { createTerminals } from "./terminal/controller.ts";
-import type { TermRelayOs } from "./terminal/detachedRelay.ts";
-import { createTermRelay } from "./terminal/detachedRelayStore.ts";
-import type { OpenUrlExternally } from "./terminal/urlOpen.ts";
+import { createTerminals } from "#apps/terminal/features/controller.ts";
+import type { TermRelayOs } from "#apps/terminal/features/detachedRelay.ts";
+import { createTermRelay } from "#apps/terminal/features/detachedRelayStore.ts";
+import type { OpenUrlExternally } from "./urlOpen.ts";
 import { createUpdates, type UpdatesOs } from "./updates/store.ts";
 import { createWorkspaces } from "./workspaces/controller.ts";
 import {
@@ -84,7 +82,7 @@ import {
   createRestoreDetached,
   type RestoreDetachedOs,
 } from "./workspaces/restoreDetached.ts";
-import { createPrimaryShj } from "./workspaces/primaryShj.ts";
+import { layoutPanes } from "#base/panes/tree.ts";
 import { createProxy, type Proxy } from "./proxy/controller.ts";
 import { createTabs } from "./workspaces/tabs/controller.ts";
 import { createPaneOpen } from "./workspaces/tabs/paneOpen.ts";
@@ -92,8 +90,20 @@ import {
   createTabCommands,
   tabEntries,
 } from "./workspaces/tabs/tabCommands.ts";
-import { createDbCommands } from "./db/dbCommands.ts";
-import { createBrowserCommands } from "./browser/browserCommands.ts";
+import {
+  displayTabOf,
+  isForeignLeaf,
+  paneKey,
+  paneOfKey,
+  setMixedTree,
+  setSharedTree,
+  sharedTree,
+} from "./workspaces/mixed.ts";
+import { createBeside } from "./workspaces/beside.ts";
+import { createTabRelay, type TabRelayOs } from "./workspaces/detachedTab.ts";
+import { createTabPanes } from "./workspaces/tabPanes.ts";
+import { createDbCommands } from "#apps/db/features/dbCommands.ts";
+import { createBrowserCommands } from "#apps/browser/features/browserCommands.ts";
 import { createPaneCommands } from "./workspaces/paneCommands.ts";
 import { createWorkspaceCommands } from "./workspaces/workspaceCommands.ts";
 import type { WorkspaceId } from "../infrastructure/rpc/protocol.ts";
@@ -126,6 +136,8 @@ export interface FeaturePorts {
   termRelay?: TermRelayOs;
   /** Detached Window に置いた Database tab の中継（#611）。Tauri の無い所（テスト・Storybook）では渡さない（中継しない） */
   dbRelay?: DbRelayOs;
+  /** Detached Window に出している Tab の並びの中継（#753）。Tauri の無い所（テスト・Storybook）では渡さない（中継しない） */
+  tabRelay?: TabRelayOs;
   /** タブを Detached Window へ移す・戻す（#614）。Tauri の無い所（テスト・Storybook）では渡さない（その操作はできない） */
   detach?: DetachOs;
   /** 前の起動で Detached Window にあったタブを開き直す（#616）。Tauri の無い所（テスト・Storybook）では渡さない（開き直さない） */
@@ -142,18 +154,8 @@ export interface FeatureUi {
   forgetPageReturn(): void;
   /** 閉じているサイドバーを開ける */
   revealSidebar(): void;
-  /** ツリーの描き直しのあとで、スクロールの位置を top に戻す */
-  restoreTreeScroll(top: number): void;
   /** ページ内検索の欄の入力欄にキーを向ける */
   focusFind(): void;
-  /** shj が引数なしで起動した直後の、ツリーへのフォーカスの頼み */
-  requestStartFocus(target: string, id: WorkspaceId): void;
-  /** サイドバーのファイルツリーにキーを向ける */
-  focusExplorer(target: string, id: WorkspaceId): void;
-  /** サイドバーの CHANGES にキーを向ける */
-  focusChanges(target: string, id: WorkspaceId): void;
-  /** shj がマウスで選んだ文をコピーした：「コピーしました」を出す（ペインの shj の頼み。#703） */
-  showCopied(target: string, id: WorkspaceId): void;
   /** OS のクリップボードに入れ、書けたときだけ「コピーしました」を出す */
   copyToClipboard(text: string): Promise<void>;
   /** 変えた大きさを少しの間見せる */
@@ -212,23 +214,21 @@ export function createFeatures(deps: {
     localTerminal: deps.localTerminal,
     report: (p) => setFocusError(p),
     hooks: {
-      treeChanged: () => fileTree.changed(),
       termChanged: () => terminals.changed(),
       firstList: (target, list) => workspaces.firstList(target, list),
-      shjFocus: () => workspaces.shjFocusChanged(),
+      serveFocus: () => workspaces.serveFocusChanged(),
       termRemote: (t, ws) => termRelay?.holder(t, ws) !== undefined,
+      sharedTrees: {
+        get: (t, ws) => sharedTree(untrack(workspaces.gws), t, ws),
+        set: (t, ws, tree) =>
+          workspaces.setGws((s) => setSharedTree(s, t, ws, tree)),
+        foreign: isForeignLeaf,
+      },
       pane: (target, ev, s) =>
         routePaneEvent(
           {
             paneShow: terminals.paneShow,
             paneShowExtra: terminals.paneShowExtra,
-            requestStartFocus: (t, id) => ui.requestStartFocus(t, id),
-            focusExplorer: (t, id) => {
-              fileTree.revealCurrent(t, id);
-              ui.focusExplorer(t, id);
-            },
-            focusChanges: (t, id) => ui.focusChanges(t, id),
-            showCopied: (t, id) => ui.showCopied(t, id),
             openUrlFor: pages.openUrlFor,
             checkNow: updates.checkNow,
             openTab: (t, rq) => openTab(t, rq),
@@ -240,7 +240,6 @@ export function createFeatures(deps: {
             windowRunCancel: (from, id) => windowRun.cancel(from, id),
             micStart: (t, ev, link) => mic.start(t, ev, link),
             micStop: (t, id) => mic.stop(t, id),
-            paneHide: terminals.paneHide,
           },
           target,
           ev,
@@ -255,6 +254,7 @@ export function createFeatures(deps: {
     focus: () => workspaces.focus(),
     focusTerminal,
     detached: (t, id) => termRelay?.holder(t, id) !== undefined,
+    mixedZoom: (t, id) => tabPanes.mixedZoom(t, id),
   });
   // Detached Window に置いた Terminal tab の、kisui serve との間の中継（#609）
   const termRelay =
@@ -262,6 +262,7 @@ export function createFeatures(deps: {
     createTermRelay({
       os: ports.termRelay,
       sessions: sessions.sessions,
+      port: sessions.layoutsOf,
       workspaces: sessions.workspaces,
       // Detached Window を閉じると、そのタブも閉じる。Main Window でタブを閉じるときと同じ手順（プログラムが動いていれば確認の Dialog）
       closeTab: async (machine, ws) => {
@@ -331,40 +332,6 @@ export function createFeatures(deps: {
   });
   // 許可が終わったら（時間が来た・途中で終えた）、そのマシンの、聞いている途中の頼みを断る
   onPaneGrantEnd(cancelPaneApprovalsFrom);
-  const askPrimaryShj = createPrimaryShj({
-    sessions: sessions.sessions,
-    workspaces: sessions.workspaces,
-    isSwitching: workspaces.isSwitching,
-    extraShown: terminals.extraShown,
-    termGroup: terminals.termGroup,
-    focusTerminal,
-    setFocusError,
-  });
-  const fileTree = createFileTree({
-    sessions: sessions.sessions,
-    workspaces: sessions.workspaces,
-    trees: sessions.trees,
-    focus: workspaces.focus,
-    folderOf: workspaces.folderOf,
-    rootOf: workspaces.rootOf,
-    walking: workspaces.walking,
-    askPrimaryShj,
-    copyToClipboard: (text) => ui.copyToClipboard(text),
-    restoreScroll: (top) => ui.restoreTreeScroll(top),
-    setFocusError,
-  });
-  const changes = createChanges({
-    sessions: sessions.sessions,
-    workspaces: sessions.workspaces,
-    focus: workspaces.focus,
-    rootOf: workspaces.rootOf,
-    walking: workspaces.walking,
-    isSwitching: workspaces.isSwitching,
-    askPrimaryShj,
-    termGroup: terminals.termGroup,
-    focusTerminal,
-    setFocusError,
-  });
   const pages = createPages({
     os: ports.browser,
     browser,
@@ -404,6 +371,20 @@ export function createFeatures(deps: {
     focusTerminal,
     revealSidebar: () => ui.revealSidebar(),
     revealDetached: (ref) => void detachMade()?.reveal(ref),
+  });
+  // 今出している Tab の Pane（種類の違う Pane を並べた Tab も）。画面・ペインのコマンド・リサイズモードが使う
+  const tabPanes = createTabPanes({
+    workspaces,
+    browserTabs,
+    groupOf: terminals.groupOf,
+    termZoom: {
+      zoomed: terminals.isZoomed,
+      can: terminals.canZoomWs,
+      set: (t, ws, on) => void terminals.zoomWs(t, ws, on),
+    },
+    splitTerminal: (at, dir, opts) => terminals.splitPane(dir, at, opts),
+    closePage: (ref) => tabs.closeContent(ref),
+    focusTerminal,
   });
   // Detached Window に置いた Database tab の中継（#611）。接続と、書きかけの SQL・結果は Main Window の画面が持ったまま
   const dbRef = (id: string) =>
@@ -451,10 +432,29 @@ export function createFeatures(deps: {
       : r.kind === "db"
         ? dbRelay?.holder(r.id)
         : browserTabs.tabs().tabs.find((t) => t.id === r.id)?.detached;
+  /** タブ r と、1 つの Tab に並べている中身（r も入る） */
+  const membersOf = (r: TabRef): readonly TabRef[] => {
+    const g = gwsOfTab(workspaces.gws(), refKey(r));
+    return (g && displayTabOf(g, refKey(r))?.refs) ?? [r];
+  };
+  // Detached Window に出している Tab の並び（#753）。持ち主は Main Window の画面のまま
+  if (ports.tabRelay)
+    createTabRelay({
+      os: ports.tabRelay,
+      gws: workspaces.gws,
+      holder: holderOf,
+      titleOf: (id) => browserTabs.tabs().tabs.find((t) => t.id === id)?.title,
+      setTree: (id, tree) =>
+        workspaces.setGws((s) => setMixedTree(s, id, tree)),
+      closePage: (ref) => tabs.closeContent(ref),
+    });
   const detach = ports.detach
     ? createDetach({
         os: ports.detach,
         holder: holderOf,
+        members: membersOf,
+        tabs: () => workspaces.gws().list.flatMap((g) => g.tabs),
+        closeTabs: (refs) => tabs.closeTogether(refs),
         tabOf: (label) =>
           workspaces
             .gws()
@@ -504,6 +504,7 @@ export function createFeatures(deps: {
       os: ports.restoreDetached,
       view: {
         tabs: () => workspaces.gws().list.flatMap((g) => g.tabs),
+        members: membersOf,
         browser,
         browserReady: browserTabs.tabsReady,
         browserUrl: (id) =>
@@ -514,8 +515,9 @@ export function createFeatures(deps: {
       },
       open: async (tab) => {
         // Browser tab は、ページ（子の webview）を作ってから移す（まだ出していないタブには、ページが無い）
-        if (tab.kind === "browser" && !(await pages.preparePage(tab.id)))
-          throw new Error("cannot open the page");
+        for (const r of membersOf(tab))
+          if (r.kind === "browser" && !(await pages.preparePage(r.id)))
+            throw new Error("cannot open the page");
         // 出しているタブでも、Window を前に出さない（起動の直後は Main Window のターミナルがキーを受ける。#601）
         await restoreDetach.restore(tab);
       },
@@ -628,11 +630,38 @@ export function createFeatures(deps: {
     cannot: workspaces.cannot,
     focusTerminal,
   });
+  // 今出している Tab に、種類の違う Pane を並べる・外す（ペインの Dialog。#753）
+  const beside = createBeside({
+    workspaces,
+    browserTabs,
+    tabs,
+    db,
+    tabPanes,
+    browser: deps.browser,
+    detached: (ref) => detachMade()?.isDetached(ref) ?? false,
+    cannot: workspaces.cannot,
+    focusTerminal,
+  });
   const proxy = createProxy({
     sessions,
     workspaces,
-    pages,
-    db,
+    tabPanes,
+    terminalsOf: (target, ws) => {
+      const g = terminals.groupOf(target, ws);
+      return g && { ids: g.list.map((l) => l.id), active: g.activeId };
+    },
+    // 下に足す（パネルが場所の右側を使うので、左右に分けるより広く使える）
+    addTerminal: async ({ target, ws, term }) => {
+      const leaf = paneKey(target, ws, term);
+      const opts = { proxy: true };
+      if (layoutPanes(untrack(tabPanes.shown)?.tree).includes(leaf)) {
+        const added = await tabPanes.split("down", leaf, opts);
+        return added && paneOfKey(added)?.pane;
+      }
+      // 出していないタブ（CLI が指した）：キーは動かさない
+      const g = terminals.groupOf(target, ws);
+      return g && (await g.add("down", term, opts)) ? g.activeId : undefined;
+    },
     browserTabs,
     setFocusError,
     focusTerminal,
@@ -648,6 +677,8 @@ export function createFeatures(deps: {
   const commands = createCommandRunner({
     workspaces,
     tabs,
+    tabPanes,
+    beside,
     terminals,
     browserTabs,
     pages,
@@ -720,6 +751,7 @@ export function createFeatures(deps: {
     createPaneCommands({
       sessions,
       termGroups: sessions.termGroups,
+      tabPanes,
       gws: workspaces.gws,
       rows: workspaces.rows,
       tabs,
@@ -774,14 +806,14 @@ export function createFeatures(deps: {
     termRelay,
     browserTabs,
     workspaces,
-    fileTree,
-    changes,
     pages,
     db,
     bookmarks,
     workspaceContext,
     downloads,
     tabs,
+    tabPanes,
+    beside,
     scale,
     proxy,
     detach,

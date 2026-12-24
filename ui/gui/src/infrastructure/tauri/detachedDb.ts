@@ -1,4 +1,4 @@
-// Detached Window に置いた Database tab の中継（features/db/detachedRelay.ts）の、殻とのやりとりの本物（#611）。
+// Detached Window に置いた Database tab の中継（apps/db/features/detachedRelay.ts）の、殻とのやりとりの本物（#611）。
 // Tauri の殻（src-tauri/src/detached_db.rs）の命令と知らせ。設計は docs/design/detached-window.md の「Database tab を移す」。
 //
 // Detached Window の画面は、自分の Window 宛ての知らせだけを、自分のラベルを宛先に指定して受ける（宛先を指定しない listen は、
@@ -14,16 +14,20 @@ import type {
   FromDetachedDb,
   Refused,
   ToDetachedDb,
-} from "../../features/db/detachedRelay.ts";
+} from "#apps/db/features/detachedRelay.ts";
 
-/** Window `label`（この画面の Detached Window のラベル）の DetachedDbOs。 */
-export function tauriDetachedDb(label: string): DetachedDbOs {
+/** Window `label`（この画面の Detached Window のラベル）にある Database tab `tab` の DetachedDbOs。 */
+export function tauriDetachedDb(label: string, tab: string): DetachedDbOs {
   return {
-    send: (messages) => invoke<Refused[]>("detached_db_send", { messages }),
+    send: (messages) =>
+      invoke<Refused[]>("detached_db_send", { tab, messages }),
     onMessages: (h) =>
-      listen<ToDetachedDb[]>("detached-window-db", (e) => h(e.payload), {
-        target: label,
-      }),
+      listen<{ tab: string; messages: ToDetachedDb[] }>(
+        "detached-window-db",
+        // ほかの Database tab（同じ Window に並べたもの）宛てのものは捨てる
+        ({ payload: p }) => p.tab === tab && h(p.messages),
+        { target: label },
+      ),
     onHeld: (h) =>
       listen("detached-window-db-held", () => h(), { target: label }),
   };
@@ -33,7 +37,7 @@ export function tauriDetachedDb(label: string): DetachedDbOs {
 export const tauriDbRelay: DbRelayOs = {
   deliver: (label, tab, messages) =>
     invoke("detached_db_deliver", { label, tab, messages }),
-  closeWindow: (label) => invoke("detached_window_close", { label }),
+  release: (tab) => invoke("db_attach", { tab }),
   focusMain: () => invoke("main_window_focus"),
   focusWindow: (label) => invoke("detached_window_focus", { label }),
   onFromDetached: (h) =>

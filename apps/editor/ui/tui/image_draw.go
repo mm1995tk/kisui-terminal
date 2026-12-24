@@ -1,0 +1,41 @@
+package tui
+
+import (
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/draw"
+)
+
+// sendImage sends v (nil: none) to the terminal at the size draw.ImageBody shows it
+// in w x h cells, unless the terminal already holds it at that size. fit calls
+// it for the images about to be drawn, so drawing sends nothing.
+func sendImage(v *core.ImageView, w, h int) {
+	if v == nil || v.Err != nil || v.Img == nil || h <= 0 || w <= 0 {
+		return
+	}
+	src := v.Img.Bounds()
+	pw, ph, cols, rows := core.FitImage(src.Dx(), src.Dy(), w, h)
+	sendPixels(v, pw, ph, cols, rows)
+}
+
+// sendTextImages sends the images of a text drawn w cells wide to the terminal.
+func (a *App) sendTextImages(images []core.TextImage, w int) {
+	for _, im := range images {
+		sendImage(a.core.Previews.Image(im.Blob), max(0, w-im.Col), im.Rows)
+	}
+}
+
+// sendImagePane sends the image of the image tab t, drawn in w x h cells
+// (drawBody), to the terminal.
+func (a *App) sendImagePane(t *core.Tab, w, h int) {
+	if p := a.core.BuildImagePane(t, w, h); p.Image != nil {
+		sendImage(a.core.BlobImage(p.Image.Blob), w, h-1)
+	}
+}
+
+// imageOf looks up the images on the text the pane of t shows.
+func (a *App) imageOf(t *core.Tab) draw.ImageOf {
+	if t.IsText() {
+		return a.core.Previews.Image
+	}
+	return a.core.BlobImage
+}

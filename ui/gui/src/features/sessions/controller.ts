@@ -1,7 +1,7 @@
 // マシンへの接続の持ち物と操作（C3〜C7）。サイドバーに出るのは「ローカル」と、設定ファイルの [[gui.machines]] のマシンだけ。起動時は、そのどれにも自動でつなぐ（C5）。
 // マシンを足す・名前を変える・外す・ターミナルの始め方（始めるフォルダとシェル。termDefaults.ts）を変える（殻が config.local.toml に書く）、
 // つなぐ・切る・つなぎ直す、ssh の質問（パスワードなど）への答えを受け持つ。
-// つないだマシンごとに、接続（Session）・ツリー（WorkspaceTrees）・ターミナル（TermGroups）を 1 組ずつ持つ。
+// つないだマシンごとに、接続（Session）・ターミナル（TermGroups）を 1 組ずつ持つ。
 // 一覧やフォーカスの知らせを受けたあとにワークスペースの側ですること（フォーカスを直す・最初のワークスペースを作る・ペインの頼み）は hooks で外へ渡す。
 // 画面にも Tauri にも触らない。殻への頼み（設定ファイルへの書き込みも）は ShellApi（shell.ts）、色の記録は KeyValueStore で受け取る。
 import { T } from "../../i18n/index.ts";
@@ -18,10 +18,14 @@ import type {
   Workspace,
   WorkspaceId,
 } from "../../infrastructure/rpc/protocol.ts";
-import { WorkspaceTrees } from "../file-tree/trees.ts";
 import type { KeyValueStore } from "../keyValueStore.ts";
 import type { ReportProblem } from "../problem.ts";
-import { TermGroups } from "../terminal/group.ts";
+import { TermGroups } from "#apps/terminal/features/group.ts";
+import {
+  LayoutRecords,
+  MachineLayouts,
+  type SharedTrees,
+} from "#apps/terminal/features/layouts.ts";
 import { addAfterConnect } from "./addAfterConnect.ts";
 import { askpassMachine, type AskpassMachine } from "./askpass.ts";
 import { machineColors } from "./colors.ts";
@@ -52,18 +56,18 @@ import {
 
 /** 接続の知らせを受けたあとに、ワークスペースの側ですること。 */
 export interface SessionHooks {
-  /** ツリーの中身が変わった（描き直す） */
-  treeChanged(): void;
   /** ターミナルの並びが変わった（描き直す） */
   termChanged(): void;
   /** つないで最初に分かった一覧（マシンごとに 1 回だけ）。空なら、ワークスペースを作るかを決める */
   firstList(target: string, list: Workspace[]): void;
-  /** マシン target の shj のフォーカスが変わった */
-  shjFocus(target: string, id: WorkspaceId | null): void;
-  /** shj が端末のコマンドで頼んだこと（欄を出す・ツリーへ・URL を開く、など） */
+  /** マシン target の kisui serve のフォーカスが変わった */
+  serveFocus(target: string, id: WorkspaceId | null): void;
+  /** ペインの中のコマンドが頼んだこと（欄を出す・URL を開く、など） */
   pane(target: string, ev: PaneEvent, s: Session): void;
   /** マシン target の Terminal tab（ワークスペース ws）を、別の画面（Detached Window の画面）が描いているか（#609。TermGroup の remote）。無ければ、描いていない */
   termRemote?(target: string, ws: WorkspaceId): boolean;
+  /** 種類の違う Pane と 1 つの Tab に並んでいる Terminal tab の、並びの木（workspaces/mixed.ts）。無ければ、並べない */
+  sharedTrees?: SharedTrees;
 }
 
 /** createSessions が返す持ち物。 */
@@ -131,10 +135,11 @@ export function createSessions(deps: {
   const offStates = new Map<string, () => void>();
   /** つないで最初の一覧を見たマシン（空なら自動でワークスペースを作る。作るのは 1 回だけ） */
   const started = new Set<string>();
-  // マシンごとのツリー（D2）。中身は WorkspaceTrees が持ち、変わったら hooks.treeChanged で描き直させる
-  const trees = new Map<string, WorkspaceTrees>();
   // マシンごと・ワークスペースごとのターミナル（F1・F4）。並びが変わったら hooks.termChanged で描き直させる（TermGroup は signal ではない）
   const termGroups = new Map<string, TermGroups>();
+  // マシンごとの、ペインの並びの持ち主（layouts.ts）。ターミナルへの頼みは、ここを通す
+  const layoutRecords = new LayoutRecords(store);
+  const layouts = new Map<string, MachineLayouts<SessionState>>();
   const [asks, setAsks] = createSignal<AskpassRequest[]>([]);
   // リモートを足す Dialog を出しているか。足すためにつないでいる最中のマシン、足せなかった理由
   const [adding, setAdding] = createSignal(false);
@@ -178,8 +183,8 @@ export function createSessions(deps: {
     setConnectsBegun(true);
   });
 
-  /** マシンごとの shj のフォーカス（今いる GUI のワークスペースが無いとき、入る先を決めるのに使う）。 */
-  function shjFocuses(): Record<string, WorkspaceId | null> {
+  /** マシンごとの kisui serve のフォーカス（今いる GUI のワークスペースが無いとき、入る先を決めるのに使う）。 */
+  function serveFocuses(): Record<string, WorkspaceId | null> {
     return Object.fromEntries(
       Object.entries(sessions()).map(([t, s]) => [t, s.focus]),
     );
@@ -204,39 +209,34 @@ export function createSessions(deps: {
     const s = new Session(api, target, {
       termDefaults: () => readTermDefaults(target),
     });
-    const tr = new WorkspaceTrees({
-      request: (method, params) => s.request(method, params),
-      onChange: () => hooks.treeChanged(),
-      onError: (m) => console.warn(`[${target}] ${m}`),
+    const layout = new MachineLayouts<SessionState>({
+      target,
+      port: s,
+      records: layoutRecords,
+      changed: (list) => showWorkspaces(list),
+      shared: hooks.sharedTrees,
     });
-    trees.set(target, tr);
+    layouts.set(target, layout);
     const group = new TermGroups(
-      s,
+      layout,
       () => hooks.termChanged(),
       (m) => console.warn(`[${target}] ${m}`),
       (ws) => hooks.termRemote?.(target, ws) ?? false,
     );
     termGroups.set(target, group);
+    /** 一覧（ペインの並びは、手元の木に差し替えたもの）を、ペインと画面に渡す */
+    const showWorkspaces = (list: Workspace[]) => {
+      group.sync(list);
+      setWorkspaces((m) => ({ ...m, [target]: list }));
+    };
     const offTerm = s.onTerm((e) => group.handle(e));
     const off = s.onState((st) => {
       // つなぎ直したら、ターミナルの溜めた出力を続きから取り直す（右下に出す前なら何もしない）
       if (st.kind === "connected") group.reconnected();
       setStates((m) => ({ ...m, [target]: st }));
-      // つなぎ直したら、今のワークスペースのツリーと git の印を取り直す
-      if (st.kind === "connected") tr.reconnected();
     });
-    const offTree = s.onTreeChanged((n) => tr.handleTreeChanged(n));
-    const offGit = s.onGitChanged((n) => tr.handleGitChanged(n));
     const offWs = s.onWorkspaces((ws) => {
-      tr.retain(ws.map((w) => w.id));
-      // フォルダが切り替わった（フォーカスしているペインを移した・そのペインが別のプロジェクトへ cd した）ワークスペースは、
-      // ツリーを捨てて取り直す
-      for (const w of ws) {
-        const before = workspaces()[target]?.find((x) => x.id === w.id);
-        if (before && before.folder !== w.folder) tr.reset(w.id);
-      }
-      group.sync(ws);
-      setWorkspaces((m) => ({ ...m, [target]: ws }));
+      showWorkspaces(layout.list(ws));
       // つないで最初に分かった一覧が空なら、ワークスペースを 1 つ作る（何も無い画面から始めない。決めるのは hooks.firstList）。
       // 閉じて空になったときは作らない
       if (!started.has(target) && s.state.kind === "connected") {
@@ -244,13 +244,11 @@ export function createSessions(deps: {
         hooks.firstList(target, ws);
       }
     });
-    const offFocus = s.onFocus((id) => hooks.shjFocus(target, id));
+    const offFocus = s.onFocus((id) => hooks.serveFocus(target, id));
     const offPane = s.onPane((ev) => hooks.pane(target, ev, s));
     offStates.set(target, () => {
       offTerm();
       off();
-      offTree();
-      offGit();
       offWs();
       offFocus();
       offPane();
@@ -265,8 +263,9 @@ export function createSessions(deps: {
     if (!s) return;
     offStates.get(target)?.(); // close() の closed を一覧に書き戻させない
     offStates.delete(target);
-    trees.delete(target);
-    termGroups.delete(target); // シェルは止めない（ワークスペースは shj に残る）
+    layouts.get(target)?.dispose();
+    layouts.delete(target);
+    termGroups.delete(target); // シェルは止めない（ワークスペースは kisui serve に残る）
     started.delete(target);
     setSessions(({ [target]: _, ...rest }) => rest);
     setStates(({ [target]: _, ...rest }) => rest);
@@ -564,14 +563,15 @@ export function createSessions(deps: {
     states,
     /** マシンごとの、kisui serve のワークスペースの一覧 */
     workspaces,
-    trees,
     termGroups,
+    /** マシン target の、ペインの並びの持ち主（つないでいなければ undefined）。Detached Window の画面からの頼みも、ここを通す */
+    layoutsOf: (target: string) => layouts.get(target),
     /** マシンごとの色（D4） */
     colors,
     /** 「あと何秒」を動かすための今の時刻 */
     now,
     statusOf,
-    shjFocuses,
+    serveFocuses,
     /** 起動したとき、マシンへのつなぎを始め終えたか */
     connectsBegun,
     connect,

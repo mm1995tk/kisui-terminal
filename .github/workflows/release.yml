@@ -1,9 +1,10 @@
 name: リリース
 
 # kisui-terminal のリリース。開発の VM の release-gate（AGENTS.md の「リリース」）が週に 1 回、診断を終えたコミットを
-# 入力 ref で渡して起動する。人が起動してもよい。shj だけのリリースは shijimi-editor-release.yml。
+# 入力 ref で渡して起動する。人が起動してもよい。
+# 同じコミットの shijimi-editor（shj）も、npm と shj だけの Release に一緒に出す（shijimi-editor-release.yml）。
 #
-#   gh workflow run release.yml --ref main -f bump=<patch|minor|major> -f ref=<コミット>
+#   gh workflow run release.yml --ref main -f bump=<patch|minor|major> -f shj_bump=<patch|minor|major> -f ref=<コミット>
 #
 # - ref は diagnosed ブランチの上のもの（診断を終えたもの）に限る。
 #
@@ -12,7 +13,10 @@ name: リリース
 #   その版のコミットを main に取り込み（ref が main の先頭なら早送り、main が進んでいればマージのコミット）、
 #   main とタグを一緒に push する。次の版は main の Cargo.toml から上げるので、main に入れないと同じ版になる。
 # - タグは v<版>。GitHub の「Latest」の印が付く（自動更新が releases/latest/download/latest.json を見る）。
-# - 同梱する shj は、同じコミットの apps/shijimi-editor/ から作る。その版は Release の説明に書く。
+# - 同梱する shj は、同じコミットの apps/editor/ から作る。その版は Release の説明に書く。
+# - shj の版は kisui-terminal とは別（apps/editor/ui/internal/buildinfo/VERSION。入力 shj_bump の桁を上げる）。
+#   同じ版のコミットで上げ、タグ shj-v<版> を打ち、ブランチ shj-release（Nix と go install の利用者が追う）をそこへ進める。
+#   shj の中身が前の shj-v<版> から変わっていなければ、shj の版は上げず、shj だけの Release と npm も出さない。
 # - .dmg（macOS の Apple シリコンだけ）・kisui・shj・latest.json を上げるのは build.yml。
 #   Linux のアプリ（AppImage）と macOS の Intel は作らない。
 # - ワークフロー全体を再実行すると、版をもう 1 つ上げてしまう。build が落ちたときは、落ちたジョブだけを再実行する。
@@ -22,6 +26,14 @@ on:
     inputs:
       bump:
         description: "上げる版の桁"
+        type: choice
+        options:
+          - patch
+          - minor
+          - major
+        default: patch
+      shj_bump:
+        description: "上げる shijimi-editor（shj）の版の桁（shj が前のリリースから変わっていなければ使わない）"
         type: choice
         options:
           - patch
@@ -48,6 +60,9 @@ jobs:
     outputs:
       sha: ${{ steps.tag.outputs.sha }}
       version: ${{ steps.ver.outputs.next }}
+      # shj を出さないときは空
+      shj_version: ${{ steps.shj.outputs.next }}
+      shj_previous: ${{ steps.shj.outputs.current }}
     steps:
       - name: main 以外では実行しない
         if: github.ref != 'refs/heads/main'
@@ -82,7 +97,7 @@ jobs:
             exit 1
           fi
           # 後のジョブは、main のワークフローのまま、このコミットのファイルでビルドする。無ければ止める
-          for f in apps/shijimi-editor/packaging/build-shj.sh packaging/build-kisui.sh packaging/build-remote.sh package-lock.json ui/gui/src-tauri/tauri.conf.json; do
+          for f in apps/editor/packaging/build-shj.sh packaging/build-kisui.sh packaging/build-remote.sh apps/editor/packaging/npm/pack.sh package-lock.json ui/gui/src-tauri/tauri.conf.json; do
             if ! git cat-file -e "$sha:$f" 2>/dev/null; then
               echo "::error::$sha に $f がありません。このワークフローではリリースできない古いコミットです"
               exit 1
@@ -125,10 +140,54 @@ jobs:
           echo "next=$next" >> "$GITHUB_OUTPUT"
           echo "kisui-terminal $current から $next に上げてリリースする"
 
+      - name: shj の版を上げる
+        id: shj
+        env:
+          BUMP: ${{ inputs.shj_bump }}
+          VERSION_FILE: apps/editor/ui/internal/buildinfo/VERSION
+        run: |
+          current=$(cat "$VERSION_FILE")
+          if [[ ! "$current" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::$VERSION_FILE から X.Y.Z 形式の版を読めませんでした: $current"
+            exit 1
+          fi
+          if ! git rev-parse --verify --quiet "refs/tags/shj-v$current^{commit}" >/dev/null; then
+            echo "::error::前のリリースのタグ shj-v$current がありません（apps/editor/docs/releasing.md の「最初の 1 回」）"
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "shj-v$current" HEAD; then
+            echo "::error::出すコミットは、shj の前のリリース shj-v$current より後のものではありません"
+            exit 1
+          fi
+          if git diff --quiet "shj-v$current" HEAD -- apps/editor cmd/shj cmd/shijimi go.mod go.sum; then
+            echo "shj-v$current から shj の中身が変わっていないので、shj は出さない"
+            exit 0
+          fi
+          IFS=. read -r major minor patch <<< "$current"
+          case "$BUMP" in
+            major) major=$((major + 1)); minor=0; patch=0 ;;
+            minor) minor=$((minor + 1)); patch=0 ;;
+            patch) patch=$((patch + 1)) ;;
+          esac
+          next="$major.$minor.$patch"
+          # 1.0.0 は誤って出して取り消した版で、npm では二度と使えない。そのため、0.x から major を上げるときは 1.1.0 にする
+          if [ "$next" = 1.0.0 ]; then
+            next=1.1.0
+          fi
+          if git ls-remote --exit-code --tags origin "refs/tags/shj-v$next" >/dev/null; then
+            echo "::error::タグ shj-v$next はすでにあります"
+            exit 1
+          fi
+          echo "$next" > "$VERSION_FILE"
+          echo "current=$current" >> "$GITHUB_OUTPUT"
+          echo "next=$next" >> "$GITHUB_OUTPUT"
+          echo "shijimi-editor $current から $next に上げてリリースする"
+
       - name: コミットしてタグを打ち、main に取り込む
         id: tag
         env:
           NEXT: ${{ steps.ver.outputs.next }}
+          SHJ_NEXT: ${{ steps.shj.outputs.next }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -139,8 +198,13 @@ jobs:
           # マージのコミットを作る。版の行がぶつかったらここで落ち、何も push しない。
           git switch -q --detach origin/main
           git merge --no-edit -m "v$NEXT を main に取り込む" "v$NEXT"
-          # main とタグを同時に push する（どちらかが失敗したら両方とも失敗する）
-          git push --atomic origin HEAD:main "v$NEXT"
+          # main とタグ（shj も出すなら shj-v<版> と shj-release ブランチも）を同時に push する（どれかが失敗したら全部失敗する）
+          refs=(HEAD:main "v$NEXT")
+          if [ -n "$SHJ_NEXT" ]; then
+            git tag "shj-v$SHJ_NEXT" "v$NEXT"
+            refs+=("shj-v$SHJ_NEXT" "v$NEXT^{commit}:refs/heads/shj-release")
+          fi
+          git push --atomic origin "${refs[@]}"
 
   build:
     needs: prepare
@@ -153,3 +217,16 @@ jobs:
       ref: ${{ needs.prepare.outputs.sha }}
     secrets:
       OP_SERVICE_ACCOUNT_TOKEN_RELEASE: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN_RELEASE }}
+
+  # shj だけの Release と npm。kisui-terminal のビルドとは別に進み、片方が落ちてももう片方は出る
+  shj:
+    needs: prepare
+    if: needs.prepare.outputs.shj_version != ''
+    permissions:
+      contents: write
+      # npm の Trusted Publishing（OIDC）。npm が見るワークフローの名前は、呼ぶ側のこのファイル
+      id-token: write
+    uses: ./.github/workflows/shijimi-editor-release.yml
+    with:
+      version: ${{ needs.prepare.outputs.shj_version }}
+      previous: ${{ needs.prepare.outputs.shj_previous }}

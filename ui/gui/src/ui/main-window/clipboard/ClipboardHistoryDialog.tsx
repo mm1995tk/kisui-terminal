@@ -7,8 +7,8 @@ import { createSignal, Show, type JSX } from "solid-js";
 import { ModalCard } from "../../components/Card.tsx";
 import { HistoryPanel } from "../../modules/clipboard-history/HistoryPanel.tsx";
 import { usePorts } from "../../ports.ts";
-import { openKeyList } from "../commands/KeyListDialog.tsx";
-import { focusedPasteTarget } from "../../modules/terminal/pasteTarget.ts";
+import { openKeyList } from "../../modules/commands/KeyListDialog.tsx";
+import { focusedPasteTarget } from "../../modules/clipboard-history/pasteTarget.ts";
 
 interface Opened {
   /** 開いたときにキーが向いていた欄に貼る関数（無ければ貼れない） */

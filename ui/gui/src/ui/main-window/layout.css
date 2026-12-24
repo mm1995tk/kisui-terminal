@@ -1,5 +1,5 @@
 /* 画面全体の割り付け。左に一覧（sidebar.css）、右に残り。
-   右は全部ターミナル（F1。ui/modules/terminal/terminal.css）。編集はターミナルの欄の中の shj が受け持つ。
+   右は全部ターミナル（F1。apps/terminal/ui/terminal.css）。編集はターミナルの欄の中の shj が受け持つ。
    接続の Dialog は sessions/、知らせは notifications/（カードの決まりは ui/components/card.css）。 */
 html,
 body,
@@ -8,7 +8,7 @@ body,
   margin: 0;
 }
 
-/* ページ全体はスクロールさせない。スクロールはターミナル・ファイルツリー・CHANGES・Dialog など、中の要素だけで起こす。
+/* ページ全体はスクロールさせない。スクロールはターミナル・サイドバー・Dialog など、中の要素だけで起こす。
    overscroll-behavior は macOS の WebView の弾むスクロール（ラバーバンド）でページ全体が動くのも止める */
 html,
 body {
@@ -52,7 +52,7 @@ a {
     calc(100vw - var(--right-min-w, 144px))
   );
   /* サイドバーとの境目のつまみ（.resizer）の幅。サイドバーと右の欄の間に隙間は空けず、つまみは境目の真ん中に置く。
-     右の欄にかかる半分（2px）は端末の内側の余白（terminal.css の 4px）の上だけで、字にはかからない */
+     右の欄にかかる半分（2px）はすき間（--pane-gap）か、端末の内側の余白（terminal.css の 4px）の上だけで、字にはかからない */
   --resizer-w: 4px;
 }
 
@@ -63,18 +63,21 @@ a {
 
 .main {
   position: relative;
+  box-sizing: border-box;
   flex: 1;
   min-width: 0;
   overflow: hidden;
+  /* Pane と Window の端の間のすき間。Pane どうしのすき間と同じ広さ・同じ地 */
+  background: var(--color-ground);
+  border: var(--pane-gap) solid var(--color-ground);
   display: flex;
   flex-direction: column;
 }
 
-/* ターミナル（F1。ui/modules/terminal/terminal.css）は右の欄いっぱいに広げる */
-.main > .terminal {
+/* Pane の並び（base/panes/）は右の欄いっぱいに広げる */
+.main > .pane-grid {
   flex: 1;
   min-height: 0;
-  border-top: none;
 }
 
 /* ブロックの Pane border（#526。panes.ts）。当たりは --resizer-w で、見える線は引かない（ブロックの縁の線のまま）。
@@ -107,7 +110,7 @@ a {
 }
 
 /* プロキシのパネル（#409。content/proxy/ProxyPanel.module.css）を開いている間は、右のペインを左右に分ける：
-   パネルが右の --proxy-panel-w を使い、ターミナルは左に縮む（内蔵ブラウザのページは browser.css） */
+   パネルが右の --proxy-panel-w を使い、Pane の並びは左に縮む */
 .main[data-proxy-panel] {
   --proxy-panel-w: clamp(
     var(--proxy-panel-min-w, 280px),
@@ -116,30 +119,19 @@ a {
   );
 }
 
-.main[data-proxy-panel] > .terminal {
-  margin-right: var(--proxy-panel-w);
+.main[data-proxy-panel] > .pane-grid {
+  margin-right: calc(var(--proxy-panel-w) + var(--pane-gap));
 }
 
-/* Detached Window に出している Terminal tab を選んでいる間（#609。ContentArea.tsx）。ペインは描かず、空のターミナルの上に 1 行だけ出す */
-.main > .term-detached-note {
+/* DB のタブの Pane（ContentArea.tsx）。場所は Pane の土台が決め、中身（apps/db/ui/DbTabView.tsx）がいっぱいに広がる */
+.db-pane {
   position: absolute;
-  inset: 0;
-  margin: auto;
-  width: fit-content;
-  height: fit-content;
-  max-width: 40em;
-  font-size: 12px;
-  color: var(--gh-text-muted);
-  text-align: center;
-  pointer-events: none;
 }
 
-/* Detached Window に出している Database tab を選んでいる間（#611。ContentArea.tsx の DbDetachedNote）。タブの画面は描かず、下のターミナルを覆って 1 行だけ出す */
-.main > .db-detached-note {
+/* 中身の代わりに 1 行だけ出す Pane（Detached Window に出しているタブ。#609・#611。ContentArea.tsx の NotePane） */
+.note-pane {
   position: absolute;
-  inset: 0;
-  /* DB のタブの画面（ui/modules/db/DbTabView.module.css の .root）と同じ高さ */
-  z-index: 4;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: center;

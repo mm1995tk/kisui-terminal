@@ -7,6 +7,11 @@ export function uiLanguage(): Promise<string> {
   return invoke<string>("ui_language");
 }
 
+/** 手元の設定ファイルの `[gui.panes] gap`（Pane のすき間。px）。書いていなければ null。 */
+export function configPaneGap(): Promise<number | null> {
+  return invoke<number | null>("pane_gap");
+}
+
 /** この画面の Window のラベル（Tauri の外では undefined）。 */
 export function windowLabel(): string | undefined {
   try {
