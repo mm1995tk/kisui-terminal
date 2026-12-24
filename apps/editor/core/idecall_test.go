@@ -109,14 +109,10 @@ func TestIDEOpenDiffAccept(t *testing.T) {
 	if done || a.Proposals.Len() != 1 {
 		t.Fatalf("done=%v props=%d", done, a.Proposals.Len())
 	}
-	a.Update(keys.Key{
-		Code:        keys.KeyEnter,
-		ShiftedCode: 0,
-		BaseCode:    0,
-		Text:        "",
-		Mod:         0,
-		Repeat:      false,
-	})
+	if pressKeys(a, "enter"); a.Proposals.Len() != 1 || len(ch) != 0 {
+		t.Fatal("Enter answered")
+	}
+	pressKeys(a, "y")
 	r := <-ch
 	if len(r.Content) != 2 || r.Content[0].Text != "FILE_SAVED" || r.Content[1].Text != "one\n2\nthree\n" {
 		t.Fatalf("reply = %+v", r)

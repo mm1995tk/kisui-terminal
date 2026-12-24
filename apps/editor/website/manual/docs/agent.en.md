@@ -20,7 +20,7 @@ shijimi supports Claude Code's IDE integration protocol, the same protocol used 
 | `getOpenEditors` / `getWorkspaceFolders` | Open files / roots |
 | `getDiagnostics` | LSP diagnostics. All files if the URI is omitted |
 | `openFile` | Open a file. Select a range with `startText` / `endText` |
-| `openDiff` | Show a change as a diff. **Enter approves, Esc rejects** |
+| `openDiff` | Show a change as a diff. **`y` approves, `n` or `Esc` rejects** |
 | `closeAllDiffTabs` / `close_tab` | Reject and close pending diffs |
 | `checkDocumentDirty` / `saveDocument` | Check whether there are unsaved changes / save |
 

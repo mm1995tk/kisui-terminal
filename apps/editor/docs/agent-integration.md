@@ -100,7 +100,7 @@ VS Code 拡張や claudecode.nvim と同じプロトコルで、shijimi を Clau
 
 - `openFile` はフォーカスを動かしません（エージェントを使っているターミナルに残ります）。存在しないファイルはエラーにします。
 - `getDiagnostics` は LSP の診断です。`severity` は `Error` / `Warning` / `Information` / `Hint` です。位置は 0 始まりで、`character` は LSP の値をそのまま返します。
-- `openDiff` は人の判断が出るまで返事を保留します。差分はモーダルで表示し、Enter で `FILE_SAVED` と新しい内容を返し（ファイルは Claude Code が書き込みます。claudecode.nvim と同じ）、Esc で `DIFF_REJECTED` を返します。複数の差分は順に出します。接続が切れたら保留を破棄します。差分の編集（承認前に右側を直す）は未対応です。
+- `openDiff` は人の判断が出るまで返事を保留します。差分はモーダルで表示し、`y` で `FILE_SAVED` と新しい内容を返し（ファイルは Claude Code が書き込みます。claudecode.nvim と同じ）、`n` か Esc で `DIFF_REJECTED` を返します。複数の差分は順に出します。接続が切れたら保留を破棄します。差分の編集（承認前に右側を直す）は未対応です。
 - 通知は `selection_changed`（カーソルか選択が動いたとき。同じ値は送りません）と `at_mentioned`（`Space a`。行は 0 始まり）です。
 
 ### 決めうちした点

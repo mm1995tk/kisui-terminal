@@ -72,7 +72,7 @@ There is no tab bar. The files you have opened are kept in a list, and only the 
 | `Space b b` / Quick Open (`Space f`) | Pick from the open files / any file |
 | `ga` | Go back and forth between the last file and this one |
 | `Ctrl+O` / `Ctrl+I` | Go back / forward to where you jumped from |
-| `Space b d` | Close the current file (remove it from the list) |
+| `Space b d` | Close the current file (remove it from the list). With unsaved changes, the status line asks first: `y` discards them and closes it, `n` or `Esc` goes on editing |
 
 ## Split editor
 

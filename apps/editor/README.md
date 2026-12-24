@@ -392,7 +392,7 @@ Tools the agent can use:
 | `getOpenEditors` / `getWorkspaceFolders` | The open files / the roots |
 | `getDiagnostics` | LSP diagnostics (all files if the URI is omitted) |
 | `openFile` | Open a file (select a range with `startText` / `endText`) |
-| `openDiff` | Show a change as a diff. **Enter approves and Esc rejects.** Claude Code writes the file after you approve |
+| `openDiff` | Show a change as a diff. **`y` approves, and `n` or `Esc` rejects.** Claude Code writes the file after you approve |
 | `closeAllDiffTabs` / `close_tab` | Reject and close the diffs that are waiting |
 | `checkDocumentDirty` / `saveDocument` | Check for unsaved changes / save |
 

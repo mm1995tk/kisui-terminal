@@ -152,7 +152,7 @@ func openers() map[view.PopupName]func(a *Core) {
 			a.HandleKey(textKey("/"))
 		},
 		view.PopupConfirm: func(a *Core) {
-			yesNo := YesNo{Prompt: msg.S(nasty), yes: nil, no: nil}
+			yesNo := YesNo{Prompt: msg.S(nasty), Yes: msg.S(nasty), No: msg.S(nasty), yes: nil, no: nil}
 			a.Confirm = &yesNo
 		},
 		view.PopupComposer: func(a *Core) {

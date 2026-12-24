@@ -41,15 +41,20 @@ func TestWindowShowsWhatIsThere(t *testing.T) {
 	if err := png.Encode(&picture, goimage.NewRGBA(goimage.Rect(0, 0, 40, 20))); err != nil {
 		t.Fatal(err)
 	}
-	dir := folder(t, map[string]string{
-		"a.go": "package a\n\nfunc f() {\n\tif true {\n\t\treturn\n\t}\n}\n" + strings.Repeat("// あいう\n\nvar x = 1\n", 60),
-		"b.md": "# Title\n\n" + strings.Repeat("some words\n\n", 80), "d/c.txt": numbered(300), "p.png": picture.String(),
-	})
-	gitInit(t, dir)
-	for _, f := range []struct{ name, text string }{{name: "d/c.txt", text: "changed\n" + numbered(200) + "more\n" + numbered(80)}, {name: "new.txt", text: "x\n"}} {
-		if err := os.WriteFile(filepath.Join(dir, f.name), []byte(f.text), 0o644); err != nil {
-			t.Fatal(err)
+	// a folder for each case: the keys may delete a file
+	made := func(t *testing.T) string {
+		t.Helper()
+		dir := folder(t, map[string]string{
+			"a.go": "package a\n\nfunc f() {\n\tif true {\n\t\treturn\n\t}\n}\n" + strings.Repeat("// あいう\n\nvar x = 1\n", 60),
+			"b.md": "# Title\n\n" + strings.Repeat("some words\n\n", 80), "d/c.txt": numbered(300), "p.png": picture.String(),
+		})
+		gitInit(t, dir)
+		for _, f := range []struct{ name, text string }{{name: "d/c.txt", text: "changed\n" + numbered(200) + "more\n" + numbered(80)}, {name: "new.txt", text: "x\n"}} {
+			if err := os.WriteFile(filepath.Join(dir, f.name), []byte(f.text), 0o644); err != nil {
+				t.Fatal(err)
+			}
 		}
+		return dir
 	}
 	diff := func(t *testing.T, s *Session) {
 		s.apply(s.core.ToggleGitDiff)
@@ -75,11 +80,12 @@ func TestWindowShowsWhatIsThere(t *testing.T) {
 		{name: "panes", file: "a.go", begin: func(_ *testing.T, s *Session) {
 			s.apply(s.core.SplitOpen)
 			press(s, "esc")
-			s.apply(func() []core.Effect { s.core.OpenFile(filepath.Join(dir, "p.png")); return nil })
+			s.apply(func() []core.Effect { s.core.OpenFile(filepath.Join(s.core.Root, "p.png")); return nil })
 		}, texts: []string{"0.text", "1.text"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			r := rand.New(rand.NewPCG(uint64(seed), 1))
+			dir := made(t)
 			s := newTestSession(t, dir, filepath.Join(dir, c.file))
 			w := newWindow()
 			w.take(t, s.frame())

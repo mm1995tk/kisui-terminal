@@ -27,16 +27,13 @@ export function Foot(props: {
   );
 }
 
-/** 状態行での確認の答え（y・n）。問いの文は、状態行が出している。押しても答えられる。答えに説明があれば、状態行の上に出す。 */
+/** 状態行での確認の答え（y・n と、それぞれがすること）。問いの文は、状態行が出している。押しても答えられる。 */
 function Confirm(props: { popup: Popup }): JSX.Element {
   return (
     <For each={props.popup.body}>
       {(v, i) =>
         v.kind === "list" ? (
-          <div
-            class="ed-popup ed-confirm"
-            data-said={v.items?.some((it) => it.label?.length) ? "" : undefined}
-          >
+          <div class="ed-popup ed-confirm">
             <ListBody view={v} name="confirm" index={i()} />
           </div>
         ) : null
