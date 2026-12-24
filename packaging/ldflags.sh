@@ -28,12 +28,8 @@ ldflags() {
 # shj-<os>-<cpu>, or shj-nightly-<os>-<cpu> for a nightly.
 shj_name() {
   if [[ "$1" == *-nightly.* ]]; then
-    # kisui の中で動く shj の画面（apps/editor）も、同じチャンネルの設定のフォルダを使う
-  local editor=github.com/mm1995tk/kisui-terminal/apps/editor/ui/internal/buildinfo
-  printf 'shj-nightly-%s-%s' "$2" "$3"
+    printf 'shj-nightly-%s-%s' "$2" "$3"
   else
-    # kisui の中で動く shj の画面（apps/editor）も、同じチャンネルの設定のフォルダを使う
-  local editor=github.com/mm1995tk/kisui-terminal/apps/editor/ui/internal/buildinfo
-  printf 'shj-%s-%s' "$2" "$3"
+    printf 'shj-%s-%s' "$2" "$3"
   fi
 }
