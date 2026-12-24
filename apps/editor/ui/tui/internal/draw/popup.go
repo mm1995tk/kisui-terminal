@@ -334,7 +334,8 @@ func keysLine(hint, at string, w int) string {
 			sb.WriteString(key.Render("  "))
 		}
 		if name, k, ok := strings.Cut(part, ": "); ok {
-			sb.WriteString(dim.Render(name+": ") + key.Render(k))
+			sb.WriteString(dim.Render(name + ": "))
+			sb.WriteString(key.Render(k))
 		} else {
 			sb.WriteString(dim.Render(part))
 		}

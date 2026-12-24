@@ -83,14 +83,18 @@ func TestPopupsAreSquare(t *testing.T) {
 				if name != core.PopupHover {
 					lines = lines[:1]
 				}
-				body := []core.View{reading(20, 0, 9, lines...)}
-				switch {
-				case name == core.PopupCompletion || name == core.PopupPalette:
-					body = []core.View{listOf(0, entry("", words, words), entry("", "y", ""))}
-				case name == core.PopupMenu || name == core.PopupKeys:
-					body = []core.View{listOf(-1, entry("Ctrl+x", words, ""), entry("y", "y", ""))}
-				case name == core.PopupTrust:
-					body = append(body, listOf(1, entry("", words, ""), entry("", "y", "")))
+				text := reading(20, 0, 9, lines...)
+				picks := []core.View{listOf(0, entry("", words, words), entry("", "y", ""))}
+				keys := []core.View{listOf(-1, entry("Ctrl+x", words, ""), entry("y", "y", ""))}
+				body, ok := map[core.PopupName][]core.View{
+					core.PopupCompletion: picks,
+					core.PopupPalette:    picks,
+					core.PopupMenu:       keys,
+					core.PopupKeys:       keys,
+					core.PopupTrust:      {text, listOf(1, entry("", words, ""), entry("", "y", ""))},
+				}[name]
+				if !ok {
+					body = []core.View{text}
 				}
 				p := popupOf(name, words, words, body...)
 				if name == core.PopupComposer || name == core.PopupPalette {

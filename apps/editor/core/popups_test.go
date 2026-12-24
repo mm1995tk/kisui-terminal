@@ -435,9 +435,12 @@ func TestHitSpans(t *testing.T) {
 	got := func(hits [][2]int, from int) string {
 		out := ""
 		for _, s := range hitSpans(line, nil, hits, from) {
-			if s.Bg == style.StyleMatch {
+			switch {
+			case s.Bg == style.StyleMatch:
 				out += "[" + s.Text + "]"
-			} else {
+			case s.Text == "":
+				out += "|" // between two hits that touch
+			default:
 				out += s.Text
 			}
 		}
@@ -452,7 +455,7 @@ func TestHitSpans(t *testing.T) {
 		{hits: [][2]int{{1, 2}, {3, 4}}, from: 1, want: "[a] [b]"},
 		{hits: [][2]int{{0, 0}}, from: 0, want: "[] a b"},
 		{hits: [][2]int{{4, 4}}, from: 1, want: "a b[]"},
-		{hits: [][2]int{{1, 2}, {2, 4}}, from: 0, want: " [a][ b]"},
+		{hits: [][2]int{{1, 2}, {2, 4}}, from: 0, want: " [a]|[ b]"},
 		{hits: [][2]int{{2, 9}, {9, 12}}, from: 0, want: " a[ b]"},
 		{hits: [][2]int{{8, 9}, {9, 9}}, from: 0, want: " a b"},
 	} {

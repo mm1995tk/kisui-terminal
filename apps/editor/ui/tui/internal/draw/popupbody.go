@@ -253,7 +253,10 @@ func keyRow(l core.List, w int) string {
 		if it.Toggle == core.ToggleOn {
 			look = theme.StPaletteSel
 		}
-		sb.WriteString(theme.StPalette.Render(strings.Repeat(" ", gap)) + theme.StPaletteHi.Render(it.Key) + theme.StPalette.Render(" ") + look.Render(name))
+		sb.WriteString(theme.StPalette.Render(strings.Repeat(" ", gap)))
+		sb.WriteString(theme.StPaletteHi.Render(it.Key))
+		sb.WriteString(theme.StPalette.Render(" "))
+		sb.WriteString(look.Render(name))
 		used += n
 	}
 	return theme.FitStyled(sb.String(), w, theme.StPalette)
