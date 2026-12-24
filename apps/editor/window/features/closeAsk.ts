@@ -5,7 +5,7 @@ export const CLOSE_WAIT_MS = 2000;
 
 /**
  * Pane を閉じる頼みを、shj に回す。保存していないものがあれば shj が確かめるので、こちらから「閉じてよい」と言うのは、頼んだのに
- * 返事が無い（止まっている）ときだけ。
+ * 返事が無い（止まっている）ときだけ。確かめている間に何度頼んでも、shj はそのたびに返事をし、利用者が答えるまで閉じない。
  */
 export class CloseAsk {
   private readonly send: () => void;

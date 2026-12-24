@@ -37,6 +37,7 @@ var operationNamePrefixes = []string{
 	"rv.hint.",      // the key hints of a review card and of its input
 	"search.opt.",   // the toggles of the search window
 	"trust.choice.", // the answers to the question whether to trust the folder
+	"quit.choice.",  // the answers to the question whether to close the editor with unsaved changes
 	"point.",        // the heading and the key hints of the bubble of a pointing (shj point)
 	"hover.",        // the hover popup: the headings of its sections, the severities and the keys
 	"tour.",         // the heading and the key hints of the bubble of a tour (shj tour), and its mark on the status line

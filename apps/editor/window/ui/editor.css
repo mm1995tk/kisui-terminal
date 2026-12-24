@@ -1249,6 +1249,18 @@
   background: var(--ed-palette-bg);
 }
 
+/* 問いの文に重ねない。開いている別のポップアップより先に答えるので、その上に出す */
+.ed-confirm[data-said] {
+  right: auto;
+  left: 0;
+  bottom: 100%;
+  z-index: 6;
+}
+
+.ed-confirm .ed-toggle {
+  color: inherit;
+}
+
 .ed-confirm .ed-key-item {
   padding: 0 1ch;
   line-height: calc(var(--ed-row) + 6px);

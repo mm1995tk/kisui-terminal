@@ -325,10 +325,10 @@ describe("TermGroup", () => {
     );
     let asks = 0;
     g.setCloser("x1", () => (++asks === 1 ? "asked" : "silent"));
-    g.closeExtra("x1");
+    assert.equal(g.closePane("x1"), "asked");
     assert.deepEqual(extraIds(g), ["x1"]);
     assert.equal(f.calls.length, 0);
-    g.closeExtra("x1");
+    assert.equal(g.closePane("x1"), true);
     assert.deepEqual(extraIds(g), []);
     assert.equal(f.calls.at(-1)?.method, "extra.close");
     assert.equal(f.calls.at(-1)?.params.force, true);
@@ -353,21 +353,114 @@ describe("TermGroup", () => {
     } as const;
     // 部品がまだ関数を渡していないときも、App につながる途中で聞けないときも
     for (const closer of [undefined, () => "unready" as const]) {
-      const errors: string[] = [];
+      // 閉じた App にキーが向いていて、返事を待つ間にほかの欄へ移らなければ、キーも戻す
+      for (const [from, to, after] of [
+        ["x1", undefined, "x1"],
+        ["x1", "t2", "t2"],
+        ["t1", undefined, "t1"],
+      ] as const) {
+        const told: string[] = [];
+        const g = new TermGroup(
+          f.port,
+          { ...layout(["t2"]), extras: [x1] },
+          () => {},
+          undefined,
+          undefined,
+          (why) => void told.push(why),
+        );
+        g.activatePane(from);
+        g.setCloser("x1", closer);
+        assert.equal(g.closePane("x1"), "asked");
+        assert.deepEqual(extraIds(g), []);
+        assert.equal(g.activeId, "t1");
+        if (to) g.activatePane(to);
+        await new Promise((done) => setImmediate(done));
+        assert.deepEqual(extraIds(g), ["x1"]);
+        assert.equal(g.activeId, after);
+        const close = f.calls.filter((c) => c.method === "extra.close").at(-1);
+        assert.equal(close?.params.force, undefined);
+        assert.deepEqual(told, ["unsaved"]);
+      }
+    }
+  });
+
+  it("接続が切れていて閉じる頼みが届かなかったら、欄を戻して伝える。欄がもう無いなら、外したままにする", async () => {
+    const f = fakePort();
+    const x1 = {
+      id: "x1",
+      kind: "app",
+      app: "editor",
+      path: "/a",
+      mime: "",
+      size: 0,
+    } as const;
+    for (const [error, ids, told] of [
+      [new Error("not connected"), ["x1"], ["failed"]],
+      [new RpcError({ code: ErrorCode.NotFound, message: "gone" }), [], []],
+    ] as const) {
+      f.handlers["extra.close"] = () => {
+        throw error;
+      };
+      const got: string[] = [];
+      const now = { ...layout(["t2"]), extras: [x1] };
       const g = new TermGroup(
         f.port,
-        { ...layout(["t2"]), extras: [x1] },
+        now,
         () => {},
-        (m) => errors.push(m),
+        undefined,
+        undefined,
+        (why) => void got.push(why),
       );
-      g.setCloser("x1", closer);
-      g.closeExtra("x1");
-      assert.deepEqual(extraIds(g), []);
+      g.setCloser("x1", () => "unready");
+      g.activatePane("x1");
+      g.closeActive();
       await new Promise((done) => setImmediate(done));
-      assert.deepEqual(extraIds(g), ["x1"]);
-      assert.equal(f.calls.at(-1)?.params.force, undefined);
-      assert.equal(errors.length, 1);
+      g.update(now); // つなぎ直した
+      assert.deepEqual(extraIds(g), ids);
+      assert.deepEqual(got, told);
     }
+  });
+
+  it("ターミナルの場所に出した App を続けて 2 回閉じても、返事が来るまで、そのターミナルは閉じない", async () => {
+    const f = fakePort();
+    let refuse = () => {};
+    f.handlers["extra.close"] = () =>
+      new Promise((_, no) => {
+        refuse = () =>
+          no(
+            new RpcError({
+              code: ErrorCode.Busy,
+              message: "busy",
+              data: { reason: "unsaved" },
+            }),
+          );
+      });
+    f.handlers["term.close"] = () => ({});
+    const x1 = {
+      id: "x1",
+      kind: "app",
+      app: "editor",
+      over: "t2",
+      path: "/a",
+      mime: "",
+      size: 0,
+    } as const;
+    const g = new TermGroup(
+      f.port,
+      { ...layout(["t2"]), extras: [x1] },
+      () => {},
+    );
+    g.setCloser("x1", () => "unready");
+    g.activate("t2");
+    assert.equal(g.closeActive(), "asked");
+    assert.equal(g.closeActive(), "asked");
+    refuse();
+    await new Promise((done) => setImmediate(done));
+    assert.equal(g.coverOf("t2")?.id, "x1");
+    assert.deepEqual(
+      f.calls.map((c) => c.method).filter((m) => m.endsWith(".close")),
+      ["extra.close"],
+    );
   });
 
   it("ターミナルの場所に出した App を閉じるのを断られたら、また同じ場所に出す", async () => {
@@ -388,19 +481,21 @@ describe("TermGroup", () => {
       mime: "",
       size: 0,
     } as const;
-    const errors: string[] = [];
+    let told = 0;
     const g = new TermGroup(
       f.port,
       { ...layout(["t2"]), extras: [x1] },
       () => {},
-      (m) => errors.push(m),
+      undefined,
+      undefined,
+      () => told++,
     );
     g.closeExtra("x1");
     assert.equal(g.coverOf("t2"), undefined);
     await new Promise((done) => setImmediate(done));
     assert.equal(g.coverOf("t2")?.id, "x1");
     assert.deepEqual(extraIds(g), []);
-    assert.equal(errors.length, 1);
+    assert.equal(told, 1);
   });
 
   it("ターミナルの場所に出す App は、並びもキーの行き先も変えない。閉じる操作は App だけを閉じ、ターミナルに戻る", () => {
@@ -434,7 +529,7 @@ describe("TermGroup", () => {
     // App が受ければ、App が終わるまで出したまま
     let asks = 0;
     g.setCloser("x1", () => (++asks === 1 ? "asked" : "silent"));
-    assert.equal(g.closeActive(), true);
+    assert.equal(g.closeActive(), "asked");
     assert.equal(g.coverOf("t2")?.id, "x1");
     assert.equal(g.closeActive(), true);
     assert.equal(g.coverOf("t2"), undefined);

@@ -73,6 +73,7 @@ import {
   DetachedLeaderMenu,
 } from "./DetachedLeaderMenu.tsx";
 import { createDetachedKeys } from "./keys.ts";
+import { createNote } from "./note.ts";
 import { PagePane } from "./PagePane.tsx";
 import { createDetachedPages } from "./pages.ts";
 import { detachedTerminalEnv } from "./terminalEnv.ts";
@@ -131,6 +132,8 @@ export function DetachedWindowPage(props: {
   let root!: HTMLElement;
   let ground!: HTMLDivElement;
   const tab = createDetachedTab({ os: os.tab });
+  /** できなかったことの知らせ（少しの間だけ、Window の下に出す） */
+  const { note, tell } = createNote();
 
   // ---- 中身（種類ごと）----
   const keysOf = (kind: "term" | "db" | "browser") => () =>
@@ -151,6 +154,8 @@ export function DetachedWindowPage(props: {
         const [, target, ws] = JSON.parse(key) as [string, string, WorkspaceId];
         const term = createDetachedTerminal({
           os: os.term!({ machine: target, workspace: ws }),
+          onKept: (why) =>
+            tell(`${T("pane.kept.title")}\n${T(`pane.kept.${why}`)}`),
         });
         const contents = terminalPanes({
           keyOf: (id) => paneKey(target, ws, id),
@@ -468,14 +473,20 @@ export function DetachedWindowPage(props: {
           {T("terminal.detachedResize")}
         </p>
       </Show>
+      <Show when={note()}>
+        <p class="detached-note" role="alert">
+          {note()}
+        </p>
+      </Show>
       <Show when={dialog() && hasPanes()}>
         <TerminalWindow
           panes={paneMap}
           detached
           onDetach={() => void os.request("attach").catch(() => {})}
           onFocusPane={(id) => {
-            tabPanes.focusPane(id);
+            // 先に Dialog を閉じる（閉じると、開く前にフォーカスがあった所へ戻る）
             closeDialog();
+            tabPanes.focusPane(id);
           }}
           onResize={() => {
             closeDialog();

@@ -169,7 +169,8 @@ func (a *Core) cmdlinePopup() (p view.Popup, ok bool) {
 }
 
 // confirmPopup is the question asked on the status line. Its list is the keys
-// that answer it, when they are not the key that asked.
+// that answer it, when they are not the key that asked; those of AskQuit say what
+// they do, because the person may be coming from outside of the editor.
 func (a *Core) confirmPopup() (p view.Popup, ok bool) {
 	question, yesNo, ok := a.asked()
 	if !ok {
@@ -178,8 +179,12 @@ func (a *Core) confirmPopup() (p view.Popup, ok bool) {
 	var body []view.View
 	if yesNo {
 		var items []view.Item
-		for _, key := range confirmKeys() {
-			items = append(items, view.Item{Key: key, Mark: "", Label: nil, Detail: nil, Kind: "", Group: false, Toggle: view.ToggleNone})
+		for i, key := range confirmKeys() {
+			var label []style.Span
+			if a.closing.outside != nil {
+				label = []style.Span{view.Say(a.say(quitChoices()[i]), "")}
+			}
+			items = append(items, view.Item{Key: key, Mark: "", Label: label, Detail: nil, Kind: "", Group: false, Toggle: view.ToggleNone})
 		}
 		body = []view.View{view.List{Items: items, Active: -1, Top: 0, Total: len(items), Flow: view.FlowLine, Empty: ""}}
 	}

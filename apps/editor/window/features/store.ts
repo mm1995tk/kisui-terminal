@@ -206,6 +206,8 @@ export class EditorStore {
       case "showSide":
         ch.outside.push({ do: "showSide" });
         return;
+      case "asking":
+        return; // 届いたことだけに意味がある（closeAsk.ts）
       case "image":
         this.images.set(m.blob, m.data && `data:image/png;base64,${m.data}`);
         ch.images.add(m.blob);

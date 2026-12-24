@@ -124,6 +124,9 @@ func (a *Core) HandleKey(in keys.Key) []Effect {
 		a.keyHelp = AreaNone
 	}
 
+	if a.closing.outside != nil {
+		return a.handleConfirmKey(key)
+	}
 	if a.Trust.Ask != nil {
 		return a.handleTrustKey(key)
 	}

@@ -306,19 +306,37 @@ func TestHeldRowsAreNotMoreThanMaxHold(t *testing.T) {
 	}
 }
 
-// Closing asks about a file that is not saved, and the second time closes.
+// Closing the pane asks about a file that is not saved. However often it is asked
+// again, only the answer in the editor closes it, and the window hears each time
+// that the editor is there.
 func TestCloseAsks(t *testing.T) {
 	dir := folder(t, map[string]string{"a.txt": "a\n"})
 	s := newTestSession(t, dir, filepath.Join(dir, "a.txt"))
 	press(s, "i", "x", "esc")
-	send(s, `{"t":"close"}`)
 	w := newWindow()
-	w.take(t, s.frame())
-	if s.leaving || !strings.Contains(string(w.last["foot"]), "nsaved") {
-		t.Fatalf("leaving %v, foot %s", s.leaving, w.last["foot"])
+	ask := func() {
+		t.Helper()
+		for i := range 3 {
+			send(s, `{"t":"close"}`)
+			f := s.frame()
+			if s.leaving || !strings.Contains(string(f), `{"t":"asking"}`) {
+				t.Fatalf("close number %d: leaving %v, frame %s", i+1, s.leaving, f)
+			}
+			w.take(t, f)
+		}
+		if p := string(w.last["popups"]); !strings.Contains(p, "nsaved") || !strings.Contains(p, `"key":"y"`) {
+			t.Fatalf("popups %s", p)
+		}
 	}
-	if send(s, `{"t":"close"}`); !s.leaving {
-		t.Error("the second close does not close it")
+	s.frame()
+	ask()
+	press(s, "n")
+	if s.leaving || s.core.CurText() == nil {
+		t.Fatal("n closes it")
+	}
+	ask()
+	if press(s, "y"); !s.leaving {
+		t.Error("y does not close it")
 	}
 }
 

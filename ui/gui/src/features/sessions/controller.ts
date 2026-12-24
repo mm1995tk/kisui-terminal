@@ -83,7 +83,7 @@ export function createSessions(deps: {
   /** 手元のマシンの、新しいターミナルが始まるフォルダとシェル（起動のときに読んだもの） */
   localTerminal?: TermDefaults | null;
   hooks: SessionHooks;
-  /** できなかったこと（マシンを外せなかった）の知らせ */
+  /** できなかったこと（マシンを外せなかった・保存していないものがあってペインを閉じなかった）の知らせ */
   report?: ReportProblem;
 }) {
   const { api, store, hooks } = deps;
@@ -222,6 +222,11 @@ export function createSessions(deps: {
       () => hooks.termChanged(),
       (m) => console.warn(`[${target}] ${m}`),
       (ws) => hooks.termRemote?.(target, ws) ?? false,
+      (why) =>
+        deps.report?.({
+          title: T("pane.kept.title"),
+          error: T(`pane.kept.${why}`),
+        }),
     );
     termGroups.set(target, group);
     /** 一覧（ペインの並びは、手元の木に差し替えたもの）を、ペインと画面に渡す */

@@ -936,6 +936,8 @@ func (a *Core) areaItems(ar Area) []KeyItem {
 // AreaNone when that is not a place with its own keys.
 func (a *Core) activeArea() Area {
 	switch {
+	case a.closing.outside != nil:
+		return AreaNone
 	case a.Search.Open:
 		return AreaSearch
 	case a.Pal.Open || a.Review.Composer != nil || a.Confirm != nil:

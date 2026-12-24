@@ -1,17 +1,9 @@
-import {
-  createSignal,
-  onCleanup,
-  Show,
-  type ComponentProps,
-  type JSX,
-} from "solid-js";
+import { Show, type ComponentProps, type JSX } from "solid-js";
 
 import { AppPane } from "../modules/apps/AppPane.tsx";
 import type { AppOutside } from "../modules/apps/view.ts";
 import { refuseUrl } from "./appUrl.ts";
-
-/** 知らせを出しておく時間（ms）。 */
-const NOTE_MS = 6000;
+import { createNote } from "./note.ts";
 
 /** Detached Window に置いた App のペイン。URL は開けないので、人がリンクを押したら、ペインの下に少しの間だけ知らせを出す。 */
 export function DetachedAppPane(
@@ -19,14 +11,7 @@ export function DetachedAppPane(
     outside: Omit<AppOutside, "openUrl">;
   },
 ): JSX.Element {
-  const [note, setNote] = createSignal("");
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  onCleanup(() => clearTimeout(timer));
-  const tell = (why: string) => {
-    setNote(why);
-    clearTimeout(timer);
-    timer = setTimeout(() => setNote(""), NOTE_MS);
-  };
+  const { note, tell } = createNote();
   const outside: AppOutside = { ...props.outside, openUrl: refuseUrl(tell) };
   return (
     <>

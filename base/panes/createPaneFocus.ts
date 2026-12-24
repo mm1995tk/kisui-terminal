@@ -24,19 +24,49 @@ export function createPaneFocus(deps: {
   active: Accessor<string | undefined>;
 }): PaneFocus {
   const focusers = new Map<PaneContent, () => void>();
+  const has = (ps: readonly PaneContent[], id: string | undefined) =>
+    ps.some((p) => p.id === id);
   // この中にキーが向いていたか。Pane が消えるとフォーカスが外れるので、今の Pane に移すため
   let hadFocus = false;
   const focusActive = () => {
     const p = deps.panes().find((x) => x.id === deps.active());
     if (p) focusers.get(p)?.();
   };
+  const isLost = (el: Element | null) => !el || el === document.body;
+  /**
+   * 今の Pane にキーを向け直す。足したばかりの Pane は、開くまでキーを受けないので、届かなければ 2 フレーム後にもう一度向ける
+   * （その間に人がほかへ移っていれば、取り戻さない）
+   */
+  const refocus = () =>
+    queueMicrotask(() => {
+      const from = document.activeElement;
+      const still = () => {
+        const el = document.activeElement;
+        return el === from || isLost(el);
+      };
+      focusActive();
+      if (!still()) return;
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => still() && focusActive()),
+      );
+    });
   createEffect(
     on(
-      () => deps.panes().length,
-      (n, prev) => {
-        if (prev === undefined || n >= prev || !hadFocus) return;
-        if (deps.grid().contains(document.activeElement)) return;
-        queueMicrotask(focusActive);
+      () => ({ panes: deps.panes(), active: deps.active() }),
+      (now, was) => {
+        if (!was || !hadFocus) return;
+        const el = document.activeElement;
+        const lost = isLost(el);
+        if (!lost && !deps.grid().contains(el)) return;
+        // 数でなく中身を比べる（消えると同時に、代わりの Pane が入ることがある）
+        const gone = was.panes.some((p) => !now.panes.includes(p));
+        // 同じ Tab のまま、キーを向ける Pane が、消えて別の Pane になった（消えた Pane は、新しい Pane が描けるまで残っていて、キーも
+        // まだそこにあることがある）か、足した・戻した Pane になった
+        const moved =
+          now.panes.some((p) => was.panes.includes(p)) &&
+          now.active !== was.active &&
+          (!has(now.panes, was.active) || !has(was.panes, now.active));
+        if ((gone && lost) || moved) refocus();
       },
     ),
   );

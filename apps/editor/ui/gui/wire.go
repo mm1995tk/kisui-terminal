@@ -112,6 +112,12 @@ type copiedMsg struct {
 	T string `json:"t"` // copied
 }
 
+// askingMsg answers every close that does not end the editor at once: the person
+// is being asked. A window that hears nothing takes the editor for one that hangs.
+type askingMsg struct {
+	T string `json:"t"` // asking
+}
+
 // textMsg is text for something outside the screen: for the clipboard (copy),
 // or an address to open in a browser (openUrl).
 type textMsg struct {
@@ -435,7 +441,7 @@ type request struct {
 	// terminalFailed: why the window did not do what a terminal message asked.
 	Error string `json:"error"`
 
-	// close: the person closes the pane.
+	// close: the person closes the pane, outside of the editor.
 }
 
 type extent struct {

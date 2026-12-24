@@ -9,7 +9,7 @@ import { createSignal, onCleanup, onMount } from "solid-js";
 import { createAppPort } from "#gui/features/apps/link.ts";
 import type { AppPort } from "#gui/features/apps/port.ts";
 import { DetachedTermClient, type DetachedTermOs } from "./detachedRelay.ts";
-import { TermGroup } from "./group.ts";
+import { TermGroup, type KeptReason } from "./group.ts";
 
 /** createDetachedTerminal が返す持ち物。 */
 export type DetachedTerminal = ReturnType<typeof createDetachedTerminal>;
@@ -21,6 +21,8 @@ export type DetachedTerminal = ReturnType<typeof createDetachedTerminal>;
 export function createDetachedTerminal(deps: {
   os: DetachedTermOs;
   client?: DetachedTermClient;
+  /** ターミナルでないペインを閉じられなかった（TermGroup の onKept） */
+  onKept?: (why: KeptReason) => void;
 }) {
   const client = deps.client ?? new DetachedTermClient(deps.os);
   // ペインの並びが変わったら進める（TermGroup は signal ではない）
@@ -48,8 +50,13 @@ export function createDetachedTerminal(deps: {
       }
       group = {
         id: w.id,
-        terms: new TermGroup(client, w, changed, (m) =>
-          console.warn(`[detached terminal] ${m}`),
+        terms: new TermGroup(
+          client,
+          w,
+          changed,
+          (m) => console.warn(`[detached terminal] ${m}`),
+          undefined,
+          deps.onKept,
         ),
       };
       changed();

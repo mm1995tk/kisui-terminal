@@ -80,9 +80,11 @@ function fakeGroup(
       calls.push(`${name} border ${id} ${ratio}`);
       return true;
     },
+    /** 閉じる頼みを App が受けるペイン（自分の中で確かめる） */
+    asks: undefined as string | undefined,
     closePane(id: string) {
       calls.push(`${name} close ${id}`);
-      return true;
+      return id === g.asks ? "asked" : true;
     },
   };
   return g;
@@ -161,7 +163,7 @@ function setup(tree?: PaneLayout) {
     });
   });
   const treeNow = () => gwsOfTab(gws(), termKey("dev", "w1"))?.mixed?.[0].tree;
-  return { panes, calls, tabs, gws, treeNow, dispose };
+  return { panes, calls, groups, tabs, gws, treeNow, dispose };
 }
 
 const MIXED = right(leaf(T1), {
@@ -234,6 +236,18 @@ describe("種類の違う Pane を並べた Tab", () => {
     panes.close(B);
     panes.close(X1);
     assert.deepEqual(calls, ["closePage b1", "w9 close t1"]);
+    dispose();
+  });
+
+  it("閉じてよいかを App がペインの中で確かめるなら、そのペインにキーを向ける", () => {
+    const { panes, calls, groups, dispose } = setup();
+    groups.get(termKey("dev", "w1"))!.asks = "t2";
+    assert.equal(panes.shown()?.active, T1);
+    assert.equal(panes.close(T2), "asked");
+    assert.equal(panes.shown()?.active, T2);
+    assert.deepEqual(calls, ["w1 close t2", "w1 activate t2", "focus"]);
+    assert.equal(panes.close(T1), true);
+    assert.equal(panes.shown()?.active, T2);
     dispose();
   });
 
