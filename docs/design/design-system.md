@@ -60,7 +60,7 @@ Dialog と知らせの下のボタンは `Button` を使う（`button` に CSS �
 | `ui/components/ChoiceField.tsx`                     | 選択肢の欄（選択肢を横に並べ、各選択肢のキーを `Kbd` で出す。選択肢の数が変わる・多くなりうるものは `<select>` のまま） |
 | `ui/components/InlineInput.tsx`・`inline-input.css` | その場の入力欄（一覧の行の名前を、その行の中で変える）                                                                  |
 | `ui/components/Mark.tsx`・`mark.css`                | 札（行や見出しに添える短い印：種類・「出している」・「つながっていない」など）                                          |
-| `ui/styles/focus.css`                               | キーボードで移ったフォーカスを示す線の既定（線を自分で決めていない押せるもの）                                              |
+| `ui/styles/focus.css`                               | キーボードで移ったフォーカスを示す線の既定（線を自分で決めていない押せるもの）                                          |
 | `ui/components/KeyHints.tsx`・`key-hints.css`       | キー操作のヒント（`KeyHints`）と、キー 1 つ（`Kbd`）                                                                    |
 | `ui/components/KeyFooter.tsx`                       | Dialog の Key footer（共通フッタ）の中身（知らせ・今効く操作の行）                                                      |
 
