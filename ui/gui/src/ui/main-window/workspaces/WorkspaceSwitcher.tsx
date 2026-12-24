@@ -545,7 +545,16 @@ export function WorkspaceSwitcher(props: {
   return (
     <ModalCard
       label={T("switcher.label")}
-      closeOnOutside
+      // 名前を打っている間は、外を押すと入力欄だけが閉じる。種類のメニューも同じ
+      closeOnOutside={
+        !(
+          editing() ||
+          creating() ||
+          tabActions.editing() ||
+          newTab.creating() ||
+          newTab.choosing()
+        )
+      }
       onCancel={props.onCancel}
       header={<CardTitle>{T("switcher.title")}</CardTitle>}
       footer={
