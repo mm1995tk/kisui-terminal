@@ -181,6 +181,30 @@ func TestImage(t *testing.T) {
 	}
 }
 
+// The window may say of an image what it says of any text. An image has no lines:
+// nothing comes of it.
+func TestPointerAndScrollOnAnImage(t *testing.T) {
+	var b bytes.Buffer
+	if err := png.Encode(&b, goimage.NewRGBA(goimage.Rect(0, 0, 4, 2))); err != nil {
+		t.Fatal(err)
+	}
+	s, w := open(t, map[string]string{"a.txt": "x\n", "p.png": b.String()})
+	s.apply(func() []core.Effect { s.core.OpenFile(filepath.Join(s.core.Root, "p.png")); return nil })
+	w.take(t, s.frame())
+	if s.core.Cur().IsText() || w.lines["0.text"] == nil {
+		t.Fatal("the image is not shown")
+	}
+	for _, m := range []string{
+		`{"t":"view","key":"0.text","top":0,"left":0,"n":9}`, `{"t":"view","key":"0.text","top":7,"left":3}`, `{"t":"hold","key":"0.text","from":0,"to":300}`,
+		`{"t":"press","key":"0.text","row":2,"col":3,"clicks":1}`, `{"t":"drag","key":"0.text","row":9,"col":9}`, `{"t":"release","key":"0.text","row":9,"col":9}`,
+		`{"t":"rest","key":"0.text","row":2,"col":3}`,
+	} {
+		send(s, m)
+		w.take(t, s.frame())
+		w.same(t, s, m)
+	}
+}
+
 // A drag past the end of the preview scrolls it, and what it selects is copied.
 func TestDragInThePreview(t *testing.T) {
 	s, w := open(t, map[string]string{"a.txt": "x\n", "b.md": strings.Repeat("words\n\n", 100)})

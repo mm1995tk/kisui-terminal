@@ -168,10 +168,11 @@ func keyOfText(side int, part string) string { return fmt.Sprintf("%d.%s", side,
 
 // ---- the scroll ----
 
-// scrolled is the window saying where a text is.
+// scrolled is the window saying where a text is. An image and the first screen
+// are texts to the window too, and do not scroll.
 func (s *Session) scrolled(m request) {
 	t := s.texts[m.Key]
-	if t == nil || t.tab == nil || m.N > 0 && m.N < t.scroll {
+	if t == nil || t.tab == nil || !t.tab.IsText() || m.N > 0 && m.N < t.scroll {
 		return
 	}
 	if t.preview {
