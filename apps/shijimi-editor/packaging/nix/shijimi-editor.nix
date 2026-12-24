@@ -14,8 +14,8 @@
 let
   inherit (pkgs) lib;
   root = ../../../..;
-  # shj の版。上げるのは apps/shijimi-editor/VERSION だけ（kisui-terminal の版とは別）
-  version = lib.fileContents ../../VERSION;
+  # shj の版。書いてあるのはこのファイルだけで、shj も自分に埋め込む（kisui-terminal の版とは別）
+  version = lib.fileContents ../../ui/internal/buildinfo/VERSION;
   suffix = lib.optionalString (channel != "") "-${channel}";
   bin = "shj${suffix}";
   alias = "shijimi${suffix}";
@@ -43,9 +43,7 @@ pkgs.buildGoApplication {
   modules = root + "/gomod2nix.toml";
   subPackages = [ "apps/shijimi-editor/cmd/shj" ];
   CGO_ENABLED = 0;
-  # 実行ファイルが持つ版は X.Y.Z と channel で、「vX.Y.Z-nightly」と出る
   ldflags = [
-    "-X ${module}/ui/internal/buildinfo.Version=${version}"
     "-X ${module}/ui/internal/buildinfo.Commit=${commit}"
     "-X ${module}/ui/internal/buildinfo.Channel=${channel}"
   ];

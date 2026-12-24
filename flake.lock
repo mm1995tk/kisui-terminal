@@ -78,69 +78,7 @@
         "flake-utils": "flake-utils",
         "gomod2nix": "gomod2nix",
         "nixpkgs": "nixpkgs",
-        "shijimi-editor": "shijimi-editor",
-        "shijimi-editor-nightly": "shijimi-editor-nightly",
         "treefmt-nix": "treefmt-nix"
-      }
-    },
-    "shijimi-editor": {
-      "inputs": {
-        "flake-utils": [
-          "flake-utils"
-        ],
-        "gomod2nix": [
-          "gomod2nix"
-        ],
-        "nixpkgs": [
-          "nixpkgs"
-        ],
-        "treefmt-nix": [
-          "treefmt-nix"
-        ]
-      },
-      "locked": {
-        "lastModified": 1797017047,
-        "narHash": "sha256-OgbfKsQQIPSN1YGSoI90HN/1cbI9RqZLckKeLowJ05g=",
-        "owner": "mm1995tk",
-        "repo": "shijimi-editor",
-        "rev": "134b5282d042095fc042c1065db9874a9e63f206",
-        "type": "github"
-      },
-      "original": {
-        "owner": "mm1995tk",
-        "ref": "release",
-        "repo": "shijimi-editor",
-        "type": "github"
-      }
-    },
-    "shijimi-editor-nightly": {
-      "inputs": {
-        "flake-utils": [
-          "flake-utils"
-        ],
-        "gomod2nix": [
-          "gomod2nix"
-        ],
-        "nixpkgs": [
-          "nixpkgs"
-        ],
-        "treefmt-nix": [
-          "treefmt-nix"
-        ]
-      },
-      "locked": {
-        "lastModified": 1798062992,
-        "narHash": "sha256-vh5obBIbONDcvj1SojCWHhblBLpHGQfkn2zMDru8cIw=",
-        "owner": "mm1995tk",
-        "repo": "shijimi-editor",
-        "rev": "68eb825afce0ce843c60192750e3022e4c893a84",
-        "type": "github"
-      },
-      "original": {
-        "owner": "mm1995tk",
-        "ref": "nightly",
-        "repo": "shijimi-editor",
-        "type": "github"
       }
     },
     "systems": {

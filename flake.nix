@@ -8,23 +8,6 @@
     gomod2nix.inputs.nixpkgs.follows = "nixpkgs";
     gomod2nix.inputs.flake-utils.follows = "flake-utils";
     treefmt-nix.url = "github:numtide/treefmt-nix";
-    # 同梱する shj（shijimi-editor）。欄の中では同梱の shj が先に使われる。
-    # 安定版は release ブランチ（一番新しいリリース）、nightly 版はタグ nightly（毎日 main の最新に付け直される）を追う。
-    # update-flake.yml が毎日進める
-    shijimi-editor = {
-      url = "github:mm1995tk/shijimi-editor/release";
-      inputs.nixpkgs.follows = "nixpkgs";
-      inputs.flake-utils.follows = "flake-utils";
-      inputs.gomod2nix.follows = "gomod2nix";
-      inputs.treefmt-nix.follows = "treefmt-nix";
-    };
-    shijimi-editor-nightly = {
-      url = "github:mm1995tk/shijimi-editor/nightly";
-      inputs.nixpkgs.follows = "nixpkgs";
-      inputs.flake-utils.follows = "flake-utils";
-      inputs.gomod2nix.follows = "gomod2nix";
-      inputs.treefmt-nix.follows = "treefmt-nix";
-    };
   };
 
   outputs =
@@ -34,8 +17,6 @@
       flake-utils,
       gomod2nix,
       treefmt-nix,
-      shijimi-editor,
-      shijimi-editor-nightly,
     }:
     let
       perSystem = flake-utils.lib.eachDefaultSystem (
@@ -68,11 +49,7 @@
             builtins.substring 0 8 (self.lastModifiedDate or "00000000")
           }.g${commit}";
 
-          # 同梱する shj。安定版は入力 shijimi-editor の shj、nightly 版は入力 shijimi-editor-nightly の shj-nightly
-          shj = shijimi-editor.packages.${system}.default;
-          shjNightly = shijimi-editor-nightly.packages.${system}.shj-nightly;
-
-          # shj（apps/shijimi-editor/）。このリポジトリのソースから作る
+          # shj（apps/shijimi-editor/）。kisui-terminal に同梱するのも、shj だけを入れるのもこれ
           mkShijimiEditor =
             channel:
             import ./apps/shijimi-editor/packaging/nix/shijimi-editor.nix {
@@ -85,6 +62,7 @@
               lastModifiedDate = self.lastModifiedDate or "00000000";
             };
           shijimiEditorDrv = mkShijimiEditor "";
+          shijimiEditorNightlyDrv = mkShijimiEditor "nightly";
 
           # kisui のソース。apps/shijimi-editor/ を除くので、shj のコードを import するとビルドが落ち、
           # shj だけを変えても kisui は作り直さない
@@ -184,14 +162,14 @@
           guiDrv = import ./packaging/nix/kisui-terminal.nix {
             inherit pkgs version;
             kisui = "${kisuiDrv}/bin/kisui";
-            shj = "${shj}/bin/shj";
+            shj = "${shijimiEditorDrv}/bin/shj";
           };
           # nightly 版。kisui-terminal-nightly として、普通の版と並べて入れられる
           guiNightlyDrv = import ./packaging/nix/kisui-terminal.nix {
             inherit pkgs;
             version = nightlyVersion;
             kisui = "${kisuiNightlyDrv}/bin/kisui";
-            shj = "${shjNightly}/bin/shj-nightly";
+            shj = "${shijimiEditorNightlyDrv}/bin/shj-nightly";
             channel = "nightly";
           };
         in
@@ -203,10 +181,7 @@
             kisui = kisuiDrv;
             kisui-nightly = kisuiNightlyDrv;
             shijimi-editor = shijimiEditorDrv;
-            shijimi-editor-nightly = mkShijimiEditor "nightly";
-            # 同梱する shj（入力のまま）。リリースのワークフローが nix eval --raw .#shj.version で版を読む
-            inherit shj;
-            shj-nightly = shjNightly;
+            shijimi-editor-nightly = shijimiEditorNightlyDrv;
             emulator-wasm = emulatorWasm;
             kisui-terminal-extension = extensionDrv;
             treefmt = treefmtEval.config.build.configFile;

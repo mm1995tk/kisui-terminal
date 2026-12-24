@@ -1,4 +1,14 @@
-name: リリース
+name: shijimi-editor のリリース
+
+# shijimi-editor（shj）だけのリリース。kisui-terminal のリリース（release.yml）とは、版もタイミングも別。
+#
+#   gh workflow run shijimi-editor-release.yml --ref main -f bump=<patch|minor|major> -f ref=<コミット>
+#
+# - 版は apps/shijimi-editor/ui/internal/buildinfo/VERSION。上げたコミットに、タグ shj-v<版> を打つ（v<版> は kisui-terminal のもの）。
+# - ブランチ shj-release を最新のリリースに進める。Nix（github:mm1995tk/kisui-terminal/shj-release#shijimi-editor）と
+#   go install（…/apps/shijimi-editor/cmd/shj@shj-release）の利用者が追う。
+# - GitHub Release には Latest の印を付けない。kisui-terminal の自動更新が releases/latest を見るため。
+# - npm に publish し、同じ shj を Release にも置く。
 
 on:
   workflow_dispatch:
@@ -12,7 +22,7 @@ on:
           - major
         default: patch
       ref:
-        # 毎日のリリース判定は、nightly で 3 日以上試したコミットを渡す（docs/releasing.md）。
+        # 安定版は、nightly で 3 日以上試したコミットから作る（apps/shijimi-editor/docs/releasing.md）。
         description: "リリースするコミット（main と diagnosed ブランチの上のもの。診断を終えたコミットだけを出せる）"
         type: string
         required: true
@@ -21,7 +31,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: release
+  group: shijimi-editor-release
 
 jobs:
   release:
@@ -37,7 +47,7 @@ jobs:
 
       - uses: actions/checkout@v7.0.1
         with:
-          # release ブランチを早送りで進めるとき、git が今の release が新しいコミットの祖先だと確かめられるよう、
+          # shj-release ブランチを早送りで進めるとき、git が今の shj-release が新しいコミットの祖先だと確かめられるよう、
           # 履歴を全部取る（1 コミット分だけだと push が拒否される）。
           fetch-depth: 0
 
@@ -62,17 +72,19 @@ jobs:
             echo "::error::$target はまだ脆弱性診断を終えていません（diagnosed ブランチに含まれていない）。release-gate の朝を回してください"
             exit 1
           fi
-          # 前のリリースは main の flake.nix の version で決める（タグの並びは使わない。v1.0.1 は retract のためだけのタグ）
-          last=$(sed -n 's/^ *version = "\([0-9]*\.[0-9]*\.[0-9]*\)";$/\1/p' flake.nix)
-          if ! git merge-base --is-ancestor "v$last" "$target" || [ "$(git rev-parse "v$last^{commit}")" = "$target" ]; then
-            echo "::error::$target は前のリリース v$last より後のコミットではありません"
+          # 前のリリースは main の VERSION で決める
+          last=$(cat apps/shijimi-editor/ui/internal/buildinfo/VERSION)
+          if ! git rev-parse --verify --quiet "refs/tags/shj-v$last^{commit}" >/dev/null; then
+            echo "::error::前のリリースのタグ shj-v$last がありません（apps/shijimi-editor/docs/releasing.md の「最初の 1 回」）"
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "shj-v$last" "$target" || [ "$(git rev-parse "shj-v$last^{commit}")" = "$target" ]; then
+            echo "::error::$target は前のリリース shj-v$last より後のコミットではありません"
             exit 1
           fi
           # 後のジョブ（npm-pack）は、main のワークフローのまま、このコミットのファイルでビルドする。
-          # その置き場所がこのコミットに無ければ、タグを打つ前に止める（v0.8.0 は置き場所を変える前のコミットで、
-          # タグを打ったあとに npm-pack が落ちた）。package-lock.json は GUI を kisui-terminal に分けたとき（#602）に
-          # 無くなり、npm-pack も使わないので確かめない。
-          for f in packaging/npm/pack.sh; do
+          # その置き場所がこのコミットに無ければ、タグを打つ前に止める。
+          for f in apps/shijimi-editor/packaging/build-shj.sh apps/shijimi-editor/packaging/npm/pack.sh apps/shijimi-editor/ui/internal/buildinfo/VERSION; do
             if ! git cat-file -e "$target:$f" 2>/dev/null; then
               echo "::error::$target に $f がありません。このワークフローではリリースできない古いコミットです"
               exit 1
@@ -84,10 +96,11 @@ jobs:
         id: ver
         env:
           BUMP: ${{ inputs.bump }}
+          VERSION_FILE: apps/shijimi-editor/ui/internal/buildinfo/VERSION
         run: |
-          current=$(sed -n 's/^ *version = "\([0-9]*\.[0-9]*\.[0-9]*\)";$/\1/p' flake.nix)
-          if [ "$(printf '%s\n' "$current" | wc -l)" != 1 ] || [ -z "$current" ]; then
-            echo "::error::flake.nix から X.Y.Z 形式の version を1つ読めませんでした"
+          current=$(cat "$VERSION_FILE")
+          if [[ ! "$current" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::$VERSION_FILE から X.Y.Z 形式の版を読めませんでした: $current"
             exit 1
           fi
           IFS=. read -r major minor patch <<< "$current"
@@ -97,16 +110,15 @@ jobs:
             patch) patch=$((patch + 1)) ;;
           esac
           next="$major.$minor.$patch"
-          # 1.0.0 は誤って出して取り消した版で、npm では二度と使えない。1.0.1 は Go の retract のためだけのタグ。
-          # そのため、0.x から major を上げるときは 1.1.0 にする
+          # 1.0.0 は誤って出して取り消した版で、npm では二度と使えない。そのため、0.x から major を上げるときは 1.1.0 にする
           if [ "$next" = 1.0.0 ]; then
             next=1.1.0
           fi
-          if git ls-remote --exit-code --tags origin "refs/tags/v$next" >/dev/null; then
-            echo "::error::タグ v$next はすでにあります"
+          if git ls-remote --exit-code --tags origin "refs/tags/shj-v$next" >/dev/null; then
+            echo "::error::タグ shj-v$next はすでにあります"
             exit 1
           fi
-          sed -i "s/^\( *version = \)\"$current\";$/\1\"$next\";/" flake.nix
+          echo "$next" > "$VERSION_FILE"
           echo "current=$current" >> "$GITHUB_OUTPUT"
           echo "next=$next" >> "$GITHUB_OUTPUT"
 
@@ -116,24 +128,34 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -am "v$NEXT"
-          git tag "v$NEXT"
-          # リリースしたコミットを main に取り込む。main の flake.nix の version を上げ、次のリリースのとき
-          # release ブランチが早送りで進めるようにするため。リリースするコミットが main の最新なら早送りになる。
+          git commit -am "shj-v$NEXT"
+          git tag "shj-v$NEXT"
+          # リリースしたコミットを main に取り込む。main の VERSION を上げ、次のリリースのとき
+          # shj-release ブランチが早送りで進めるようにするため。リリースするコミットが main の最新なら早送りになる。
           git switch -q --detach origin/main
-          git merge --no-edit -m "v$NEXT を main に取り込む" "v$NEXT"
-          # main・タグ・release ブランチを同時に push する（どれかが失敗したら全部失敗する）。
-          # release ブランチは最新のリリースを指し、Nix の利用者は github:mm1995tk/shijimi-editor/release で
+          git merge --no-edit -m "shj-v$NEXT を main に取り込む" "shj-v$NEXT"
+          # main・タグ・shj-release ブランチを同時に push する（どれかが失敗したら全部失敗する）。
+          # shj-release ブランチは最新のリリースを指し、Nix と go install の利用者は、これを指して
           # main の未リリースの変更を取らずに済む。
-          git push --atomic origin HEAD:main "v$NEXT^{commit}:refs/heads/release" "v$NEXT"
+          git push --atomic origin HEAD:main "shj-v$NEXT^{commit}:refs/heads/shj-release" "shj-v$NEXT"
 
       - name: GitHub Release を作る
         env:
           GH_TOKEN: ${{ github.token }}
           CURRENT: ${{ steps.ver.outputs.current }}
           NEXT: ${{ steps.ver.outputs.next }}
-        # 前のタグを明示する（一番新しいタグの v1.0.1 は retract のためだけのもの）
-        run: gh release create "v$NEXT" --title "v$NEXT" --generate-notes --notes-start-tag "v$CURRENT" --verify-tag
+        # 変更の一覧は、apps/shijimi-editor/ を変えたコミットの題から作る（GitHub の自動生成では kisui-terminal の変更も並ぶ）。
+        # Latest の印は付けない（kisui-terminal の自動更新が releases/latest を見る）
+        run: |
+          {
+            echo "## 変わったこと"
+            echo
+            git log --no-merges --invert-grep --grep='^shj-v[0-9]' --format='- %s' "shj-v$CURRENT..shj-v$NEXT" -- apps/shijimi-editor
+            echo
+            echo "\`npm install -g shijimi-editor\` で入ります。ほかの入れ方は [README](https://github.com/$GITHUB_REPOSITORY/blob/shj-v$NEXT/apps/shijimi-editor/README.md#installation) にあります。"
+          } > "$RUNNER_TEMP/notes.md"
+          gh release create "shj-v$NEXT" --title "shijimi-editor v$NEXT" --notes-file "$RUNNER_TEMP/notes.md" \
+            --latest=false --verify-tag
 
   # 打ったタグから OS と CPU ごとの shj をビルドし、npm のパッケージ（tarball）にする。publish はしない
   npm-pack:
@@ -144,14 +166,16 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
         with:
-          ref: v${{ needs.release.outputs.next }}
+          ref: shj-v${{ needs.release.outputs.next }}
           persist-credentials: false
       # go と node は devShell のもの（手元と同じ）
       - uses: cachix/install-nix-action@v32.1.0
       - name: パッケージを作る
         env:
           NEXT: ${{ needs.release.outputs.next }}
-        run: nix develop --command packaging/npm/pack.sh "$NEXT" "$RUNNER_TEMP/npm"
+        run: |
+          nix develop --command apps/shijimi-editor/packaging/build-shj.sh stable "$RUNNER_TEMP/shj"
+          nix develop --command apps/shijimi-editor/packaging/npm/pack.sh "$NEXT" "$RUNNER_TEMP/shj" "$RUNNER_TEMP/npm"
       # tarball のまま渡す（upload-artifact は zip にするとき実行権限を落とすので、bin/shj の権限は tarball の中に残す）
       - uses: actions/upload-artifact@v7.0.2
         with:
@@ -166,7 +190,9 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      # npm の Trusted Publishing（OIDC）に使う。トークンは Secrets に置かない
+      # npm の Trusted Publishing（OIDC）に使う。トークンは Secrets に置かない。
+      # npm 側で、このリポジトリのこの workflow（shijimi-editor-release.yml）を、shijimi-editor と shijimi-editor-<os>-<cpu> の
+      # Trusted Publisher に登録しておく
       id-token: write
     steps:
       - uses: actions/setup-node@v7.2.0
@@ -216,8 +242,8 @@ jobs:
             platform="${platform#shijimi-editor-}"
             tar -xzf "$f" -O package/bin/shj > "assets/shj-$platform"
           done
-          # 取ったあとに値を確かめられるよう、checksums（sha256sum の形式）も置く。kisui-terminal が ssh 先に入れる shj は kisui-terminal の Release にある（mm1995tk/kisui-terminal。packaging/fetch-shj.sh がここから取る）
+          # 取ったあとに値を確かめられるよう、checksums（sha256sum の形式）も置く。kisui-terminal が ssh 先に入れる shj は、kisui-terminal の Release にある別のもの（build.yml）
           (cd assets && sha256sum shj-* > SHA256SUMS)
           # 再実行で上げ直せるよう、同じ名前のアセットは置き換える
-          gh release upload "v$NEXT" assets/* --clobber --repo "$GITHUB_REPOSITORY"
+          gh release upload "shj-v$NEXT" assets/* --clobber --repo "$GITHUB_REPOSITORY"
 

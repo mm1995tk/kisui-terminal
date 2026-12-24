@@ -1,41 +1,48 @@
 package buildinfo
 
 import (
+	_ "embed"
 	"regexp"
 	"runtime/debug"
-	"strconv"
 	"strings"
 )
 
-// Version and Commit are set at build time with
-// -ldflags "-X github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/ui/internal/buildinfo.Version=... -X github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/ui/internal/buildinfo.Commit=...".
+// version is the version of shj, X.Y.Z. The file next to this one is the only
+// place that says it: Nix, npm and the release workflows read it too. It is
+// not the version of the module, which go install records in the binary: that
+// one is kisui-terminal's.
+//
+//go:embed VERSION
+var version string
+
+// Commit is set at build time with
+// -ldflags "-X github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/ui/internal/buildinfo.Commit=...".
 // The channel (stable or nightly) is Channel, set the same way.
-var Version, Commit = "", ""
+var Commit = ""
 
 // Label is the build's version as shown on the status line, such as
-// "v0.1 (be64521)", or "v0.1-nightly (be64521)" on the nightly channel.
-// Values missing from ldflags come from the build info: the module version
-// recorded by go install and the commit recorded by go build.
+// "v0.1.0 (be64521)", or "v0.1.0-nightly (be64521)" on the nightly channel.
 func Label() string {
-	return formatVersion(Resolve())
+	v, c := Resolve()
+	return formatVersion(v, c, Channel)
 }
 
-// Resolve is the version and commit of this build before they are
-// formatted for the status line. Either may be empty.
-func Resolve() (version, commit string) {
-	v, c := Version, Commit
-	if bi, ok := debug.ReadBuildInfo(); ok {
-		if v == "" && bi.Main.Version != "(devel)" {
-			v = bi.Main.Version
+// Resolve is the version and commit of this build before they are formatted
+// for the status line. A commit missing from ldflags comes from the build
+// info: go build records it, and go install keeps it in the version of the
+// module. It may be empty.
+func Resolve() (v, commit string) {
+	c := Commit
+	if bi, ok := debug.ReadBuildInfo(); ok && c == "" {
+		c = buildSetting(bi, "vcs.revision")
+		if c != "" && buildSetting(bi, "vcs.modified") == "true" {
+			c += "-dirty"
 		}
 		if c == "" {
-			c = buildSetting(bi, "vcs.revision")
-			if c != "" && buildSetting(bi, "vcs.modified") == "true" {
-				c += "-dirty"
-			}
+			c = pseudoVersionCommit(bi.Main.Version)
 		}
 	}
-	return v, c
+	return strings.TrimSpace(version), c
 }
 
 func buildSetting(bi *debug.BuildInfo, key string) string {
@@ -49,30 +56,22 @@ func buildSetting(bi *debug.BuildInfo, key string) string {
 
 // pseudoVersion matches the tail go install gives an untagged commit, such as
 // the "-0.20261018160725-a2c02cb46b0c" in "v0.2.1-0.20261018160725-a2c02cb46b0c".
-var pseudoVersion = regexp.MustCompile(`(-0\.|\.0\.|-)\d{14}-([0-9a-f]{12})$`)
+var pseudoVersion = regexp.MustCompile(`(?:-0\.|\.0\.|-)\d{14}-([0-9a-f]{12})$`)
 
-func formatVersion(v, commit string) string {
-	return formatChannelVersion(v, commit, Channel)
+// pseudoVersionCommit is the commit a pseudo-version of the module names, or
+// "" for the version of a tag.
+func pseudoVersionCommit(v string) string {
+	m := pseudoVersion.FindStringSubmatch(v)
+	if m == nil {
+		return ""
+	}
+	return m[1]
 }
 
-// formatChannelVersion is formatVersion for the given channel. A channel
-// name is appended to the version, as in "v0.1-nightly (be64521)".
-func formatChannelVersion(v, commit, ch string) string {
-	// A pseudo-version names a commit after the latest tag, so it is shown as
-	// that tag plus "+", such as "v0.2.0+ (a2c02cb)".
-	if m := pseudoVersion.FindStringSubmatch(v); m != nil {
-		if commit == "" {
-			commit = m[2]
-		}
-		v = latestTag(strings.TrimSuffix(v, m[0]), m[1])
-		if v != "" {
-			v += "+"
-		}
-	}
-	label := "dev"
-	if v != "" {
-		label = "v" + strings.TrimPrefix(v, "v")
-	}
+// formatVersion puts version v, a channel name (as in "v0.1.0-nightly") and
+// the short form of commit together.
+func formatVersion(v, commit, ch string) string {
+	label := "v" + v
 	if ch != "" {
 		label += "-" + ch
 	}
@@ -87,23 +86,4 @@ func formatChannelVersion(v, commit, ch string) string {
 		hash += "-dirty"
 	}
 	return label + " (" + hash + ")"
-}
-
-// latestTag returns the tag a pseudo-version was made from, given the part
-// before its timestamp and the separator in front of the timestamp.
-// "v0.2.1" with "-0." comes from v0.2.0, "v1.0.0-rc.1" with ".0." from
-// v1.0.0-rc.1, and a "-" means no tag came before.
-func latestTag(base, sep string) string {
-	switch sep {
-	case ".0.":
-		return base
-	case "-0.":
-		i := strings.LastIndex(base, ".")
-		patch, err := strconv.Atoi(base[i+1:])
-		if i < 0 || err != nil || patch == 0 {
-			return ""
-		}
-		return base[:i+1] + strconv.Itoa(patch-1)
-	}
-	return ""
 }
