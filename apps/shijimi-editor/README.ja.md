@@ -22,6 +22,8 @@
 
 ## インストール
 
+> shijimi-editor のソースは、リポジトリ mm1995tk/shijimi-editor からここ（mm1995tk/kisui-terminal の `apps/shijimi-editor/`）に移りました。リリースと npm の nightly は、まだ元のリポジトリから出ています。入れ方が変わるのは、Nix の nightly 版だけです。
+
 ```sh
 nix run github:mm1995tk/shijimi-editor/release   # その場で起動
 nix profile install github:mm1995tk/shijimi-editor/release
@@ -35,8 +37,8 @@ npm install -g shijimi-editor                                     # shj と shij
 `main` のリリース前の変更を試すには、nightly 版を入れます。`shj` と並べて `shj-nightly`（と `shijimi-nightly`）として入り、設定は `~/.config/shijimi-editor-nightly/` を読み（そのディレクトリが無い間は `~/.config/shijimi-editor/` を読みます）、ソケットのディレクトリも別で、設定の `[experimental]`（試している途中の機能）が既定で有効です。Nix は入れる時点の最新の `main` からビルドします。npm は毎日 publish したビルド（dist-tag `nightly`、版は `X.Y.Z-nightly.<yyyymmdd>.<sha>`）を取り、同じバイナリを `shj-nightly-<os>-<cpu>` として [`nightly` の pre-release](https://github.com/mm1995tk/shijimi-editor/releases/tag/nightly) にも置いています。
 
 ```sh
-nix run github:mm1995tk/shijimi-editor#shj-nightly
-nix profile install github:mm1995tk/shijimi-editor#shj-nightly
+nix run github:mm1995tk/kisui-terminal#shijimi-editor-nightly
+nix profile install github:mm1995tk/kisui-terminal#shijimi-editor-nightly
 npm install -g shijimi-editor-nightly   # shj-nightly と shijimi-nightly を入れる（Linux と、Apple シリコンの macOS）
 npx shijimi-editor-nightly              # 入れずにその場で起動
 ```

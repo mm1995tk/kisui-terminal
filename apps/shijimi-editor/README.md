@@ -24,6 +24,8 @@ The UI is in English by default. To switch it to Japanese, set `ui-language = "j
 
 ## Installation
 
+> The source of shijimi-editor moved from the repository mm1995tk/shijimi-editor to this one (`apps/shijimi-editor/` in mm1995tk/kisui-terminal). The releases and the nightly on npm still come from the old repository. Only the way to install the nightly with Nix changes.
+
 ```sh
 nix run github:mm1995tk/shijimi-editor/release   # run it right away
 nix profile install github:mm1995tk/shijimi-editor/release
@@ -37,8 +39,8 @@ All of them get the latest release: the Nix commands follow the `release` branch
 To try the unreleased changes on `main`, install the nightly build. It installs as `shj-nightly` (and `shijimi-nightly`) next to `shj`, reads `~/.config/shijimi-editor-nightly/` (falling back to `~/.config/shijimi-editor/` while that directory does not exist), uses its own socket directory, and has the `[experimental]` settings (features being tried out) on by default. Nix builds it from the newest `main` at install time; npm takes the build published every day (the `nightly` dist-tag, version `X.Y.Z-nightly.<yyyymmdd>.<sha>`), and the same binaries are attached to the [`nightly` pre-release](https://github.com/mm1995tk/shijimi-editor/releases/tag/nightly) as `shj-nightly-<os>-<cpu>`.
 
 ```sh
-nix run github:mm1995tk/shijimi-editor#shj-nightly
-nix profile install github:mm1995tk/shijimi-editor#shj-nightly
+nix run github:mm1995tk/kisui-terminal#shijimi-editor-nightly
+nix profile install github:mm1995tk/kisui-terminal#shijimi-editor-nightly
 npm install -g shijimi-editor-nightly   # installs shj-nightly and shijimi-nightly (Linux, and macOS on Apple silicon)
 npx shijimi-editor-nightly              # run it without installing
 ```
