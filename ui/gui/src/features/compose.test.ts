@@ -599,6 +599,13 @@ function start(opts: {
       frameUrl: (id) => id,
     },
     exportFile: async () => null,
+    // どのページがどの Window にあるかは、テストが detached で知らせる
+    detach: {
+      detach: async () => "detached-1",
+      attach: async () => {},
+      focusWindow: async (label) => void ui.push(`focusWindow ${label}`),
+      onRequest: async () => () => {},
+    },
     clipboardHistory: async () => [],
     workspaceContext: context.os,
     dbConfig: {
@@ -1041,6 +1048,32 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     assert.equal(g().mixed, undefined);
     assert.equal(displayTabs(g()).length, 2);
     assert.deepEqual(f.tabPanes.shown()?.tree, { pane: leaf(first) });
+  });
+
+  it("並べた Tab を Detached Window に出している間は、Main Window から並びを分けず、タブの Dialog の代わりにその Window を前に出す（#753）", async () => {
+    const { f, ui, detached } = start({ browser: true });
+    await settle();
+    const ws = f.workspaces.focus()!.id;
+    const one = paneKey(LOCAL, ws, `t-${ws}`);
+    const page = (await f.beside.port.add("browser", "right", one))!;
+    await settle();
+    const tab = f.pages.shownBrowserTab()!.id;
+    for (const h of detached) h({ tab, label: "detached-1" });
+    await settle();
+    const tree = f.tabPanes.shown()?.tree;
+    assert.equal(f.beside.port.leave(page), false);
+    assert.equal(f.beside.port.leave(one), false);
+    assert.deepEqual(f.tabPanes.shown()?.tree, tree);
+    assert.notEqual(f.focusError(), null);
+    // ターミナルは Window に無くても、Tab 全体を Window のものとして扱う（Cmd+W で、見えないターミナルを閉じない）
+    f.tabPanes.activate(one);
+    for (const id of ["tab.window", "pane.close"] as const) {
+      ui.length = 0;
+      f.commands.runCommand({ id });
+      await settle();
+      assert.deepEqual(ui, ["focusWindow detached-1"], id);
+    }
+    assert.deepEqual(f.tabPanes.shown()?.tree, tree);
   });
 
   it("ペインの Dialog で、ターミナルの隣にブラウザのページを、その隣にターミナルを足す（#753）", async () => {

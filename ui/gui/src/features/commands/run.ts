@@ -562,6 +562,9 @@ export function createCommandRunner(deps: {
         deps.tabs.openTabMove();
         break;
       case "tab.window": {
+        // 種類の違う Pane を並べた Tab を Detached Window に出していれば、その Window を前に出す（Main Window からは Pane が見えない）
+        const shown = mixed ? deps.detach.shown() : undefined;
+        if (shown && deps.detach.reveal(shown)) break;
         // 今出しているタブの種類の Dialog を開く。ターミナルのタブの Dialog を、DB・ブラウザのタブやタブの無い所で開かない（種類ごとに、その種類の Dialog だけ）
         const kind = shownKind();
         if (!kind)

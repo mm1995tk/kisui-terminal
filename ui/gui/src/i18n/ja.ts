@@ -38,6 +38,9 @@ export const ja: Record<Key, string> = {
   "cannot.beside.title": "並べられません",
   "cannot.beside.detached":
     "別の Window に出しているタブには、ほかのペインを並べられません。先に Main Window へ戻してください（リーダーの a、d）。",
+  "cannot.leave.title": "タブに出せません",
+  "cannot.leave.detached":
+    "別の Window に出しているタブのペインは、分けられません。先に Main Window へ戻してください（リーダーの a、d）。",
   "cannot.beside.noTab":
     "このワークスペースには、並べられるほかのタブがありません。",
   "cannot.detach.title": "このタブは移せません",

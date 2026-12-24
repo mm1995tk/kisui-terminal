@@ -28,7 +28,7 @@ use tauri::{
 };
 
 use crate::caller::{from_detached, from_main, MAIN};
-use crate::detached_place::Place;
+use crate::detached_place::{Place, SavedTab};
 
 /// ラベルの始まり（画面側の ui/gui/src/features/workspaces/detachedWindow.ts・capabilities/detached-window.json と同じ）。
 pub(crate) const LABEL_PREFIX: &str = "detached-";
@@ -410,11 +410,7 @@ pub(crate) fn on_close_requested(app: &AppHandle, label: &str) -> bool {
     if held.len() < 2 {
         return false;
     }
-    let asked = app.emit_to(
-        MAIN,
-        EVENT_REQUEST,
-        serde_json::json!({ "label": label, "op": CLOSE_OP }),
-    );
+    let asked = app.emit_to(MAIN, EVENT_REQUEST, close_ask(label, &held));
     if asked.is_err() {
         return false;
     }
@@ -422,6 +418,13 @@ pub(crate) fn on_close_requested(app: &AppHandle, label: &str) -> bool {
         let _ = raise_main(app);
     }
     true
+}
+
+/// Main Window の画面に送る、Window `label` を閉じる頼み。持っているタブの並びも付ける：Main Window の画面が覚えていない
+/// （読み込み直した・マシンとの接続が切れた）ものも、画面が閉じて、この Window から外せるように。
+fn close_ask(label: &str, held: &[Held]) -> serde_json::Value {
+    let tabs: Vec<SavedTab> = held.iter().map(SavedTab::of).collect();
+    serde_json::json!({ "label": label, "op": CLOSE_OP, "tabs": tabs })
 }
 
 /// Main Window を前に出す。
@@ -558,6 +561,31 @@ mod tests {
         for op in REQUESTS {
             assert!(op.chars().all(|c| c.is_ascii_alphabetic()), "{op}");
         }
+    }
+
+    /// 閉じる頼みには、Window が持っているタブが全部、画面の SavedTab の形で付く。
+    #[test]
+    fn the_close_request_lists_the_tabs_of_the_window() {
+        let held = [
+            browser("t1"),
+            Held::Terminal {
+                machine: "@local".into(),
+                workspace: "w1".into(),
+            },
+            Held::Database("d1".into()),
+        ];
+        assert_eq!(
+            close_ask("detached-1", &held),
+            serde_json::json!({
+                "label": "detached-1",
+                "op": "close",
+                "tabs": [
+                    { "kind": "browser", "id": "t1" },
+                    { "kind": "term", "machine": "@local", "workspace": "w1" },
+                    { "kind": "db", "id": "d1" },
+                ],
+            })
+        );
     }
 
     #[test]

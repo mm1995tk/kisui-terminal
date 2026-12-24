@@ -4,7 +4,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 
 import type {
-  DetachedAsk,
+  DetachedAskEvent,
   DetachedRequest,
   DetachOs,
 } from "../../features/workspaces/detach.ts";
@@ -26,9 +26,7 @@ export const tauriDetach: DetachOs = {
   },
   focusWindow: (label) => invoke("detached_window_focus", { label }),
   onRequest: (h) =>
-    listen<{ label: string; op: DetachedAsk }>("detached-request", (e) =>
-      h(e.payload),
-    ),
+    listen<DetachedAskEvent>("detached-request", (e) => h(e.payload)),
 };
 
 /** Detached Window の画面が、Main Window の画面に頼む（殻の detached_request。タブを戻す・ワークスペースやタブを切り替える）。 */
