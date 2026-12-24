@@ -82,7 +82,7 @@ func newHolder() holder {
 }
 
 // SetHold は、クライアントの要求を行き先に送る前に止めるかを切り替える。false にすると、止めている要求は
-// そのまま流れる。記録していない間（Store が無い・SetIntercept(false)）は、入れていても止めない。
+// そのまま流れる。記録していない間（Store が無い・Recording が false）は、入れていても止めない。
 func (p *Proxy) SetHold(on bool) {
 	h := &p.hold
 	h.mu.Lock()

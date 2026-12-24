@@ -1978,6 +1978,28 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     f.proxy.toggleLayer("http");
     await settle();
     assert.deepEqual(f.proxy.panel()?.scope.layers, ["http"]);
+    // ページが開いた新しいタブは、同じ scope を使う。そのタブにも印が出る
+    const child = {
+      ...f.pages.shownBrowserTab()!,
+      id: "tchild",
+      opener: tab.id,
+    };
+    f.browserTabs.setTabs((s) => ({ ...s, tabs: [...s.tabs, child] }));
+    assert.equal(f.proxy.isProxiedPage(child.id), true);
+    f.browserTabs.setTabs((s) => ({
+      ...s,
+      tabs: s.tabs.filter((x) => x.id !== child.id),
+    }));
+    // 記録をやめてパネルを閉じたあとも、プロキシを通すのをやめられる
+    f.setFocusError(null);
+    f.proxy.toggleLayer("http");
+    await settle();
+    f.commands.runCommand({ id: "proxy.close" });
+    f.commands.runCommand({ id: "proxy.stop" });
+    await settle();
+    assert.equal(f.pages.shownBrowserTab()?.proxy, undefined);
+    assert.equal(serve(LOCAL).proxy.size, 0);
+    assert.equal(f.focusError(), null);
   });
 
   it("プロキシ：要求を止めるのを入れると、止まった要求が選ばれ、流す・書き換えて流す・捨てるを kisui serve に頼む。パネルを閉じると、止めるのをやめる（#411）", async () => {

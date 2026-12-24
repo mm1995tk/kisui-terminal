@@ -527,7 +527,10 @@ export function createProxy(deps: {
    */
   async function stopOf(s: ProxySubject, fail: ProxyFail) {
     const opened = untrack(open).some((x) => x.pane === s.pane);
-    if (!untrack(() => stateIn(s) && (isOn(s) || opened))) {
+    // ブラウザのページは、どの層も傍受していない間も、プロキシを使い続けている（やめると、プロキシ無しで読み直す）
+    if (
+      !untrack(() => stateIn(s) && (s.kind === "browser" || isOn(s) || opened))
+    ) {
       cannotTo(fail, T("cannot.proxy.notOn"));
       return false;
     }
@@ -559,8 +562,8 @@ export function createProxy(deps: {
   }
 
   /**
-   * 出しているパネルの Pane の、層 layer の傍受を切り替える（パネルの頭のボタンと `t`）。やめている間も、待ち受け口はそのままで、中身を見ず・
-   * 記録もせずに中継する（ページを読み直さず、ログインも残る）。
+   * 出しているパネルの Pane の、層 layer の傍受を切り替える（パネルの頭のボタンと `t`）。やめている間も、待ち受け口はそのままで、
+   * 記録だけをしない（ページを読み直さず、ログインも残る）。
    */
   async function toggleLayer(layer: Layer) {
     const p = untrack(panel);
@@ -1107,8 +1110,11 @@ export function createProxy(deps: {
     isProxiedPane: (target: string, term: TermId) =>
       (scopes()[scopeKey(target, paneScope(term))]?.layers.length ?? 0) > 0,
     /** ブラウザのタブ tab を通しているか（URL バーの札） */
-    isProxiedPage: (tab: string) =>
-      (scopes()[scopeKey(LOCAL, browserScope(tab))]?.layers.length ?? 0) > 0,
+    isProxiedPage: (tab: string) => {
+      // 通しているページが開いた新しいタブは、元のタブの scope を使う
+      const b = tabs().tabs.find((t) => t.id === tab);
+      return !!b && isOn(browserSubject(b));
+    },
     openPanel,
     closePanel,
     stopCurrent,
