@@ -8,6 +8,9 @@ type YesNo struct {
 	yes, no func() []Effect
 }
 
+// confirmKeys are the keys that answer the question, in the order they are shown.
+func confirmKeys() []string { return []string{"y", "n"} }
+
 // handleConfirmKey answers the y/n question.
 func (a *Core) handleConfirmKey(key string) []Effect {
 	c := a.Confirm

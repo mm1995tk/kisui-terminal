@@ -228,6 +228,33 @@ func (a *Core) Dismiss(name PopupName) {
 	}
 }
 
+// PressItem is a press on an item of a list of the popup called name: list is
+// the place of the list among those of the popup, row that of the item in all
+// of the list. It does what choosing the item with the keys does. A line of the
+// search is only selected, so that the file beside it shows it; pressing the
+// selected one opens it.
+func (a *Core) PressItem(name PopupName, list, row int) []Effect {
+	switch name {
+	case PopupCompletion:
+		if a.Completing() && a.LspUI.Comp.Select(row) {
+			return a.lspDid(a.LspUI.AcceptCompletion())
+		}
+	case PopupPalette:
+		if a.Pal.Open {
+			return a.paletteDid(a.Pal.Choose(row))
+		}
+	case PopupSearch:
+		return a.pressSearch(list, row)
+	case PopupConfirm:
+		if keys := confirmKeys(); a.Confirm != nil && row >= 0 && row < len(keys) {
+			return a.handleConfirmKey(keys[row])
+		}
+	case PopupFind, PopupPoint, PopupHover, PopupSignature, PopupCard, PopupComposer, PopupMenu, PopupContext, PopupProposal, PopupKeys, PopupTrust, PopupCmdline:
+		// chosen with the keys
+	}
+	return nil
+}
+
 // ScrollPopup is the wheel over the popup called name, by rows.
 func (a *Core) ScrollPopup(name PopupName, by int) {
 	switch name {

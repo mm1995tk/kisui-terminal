@@ -161,6 +161,15 @@ func (s *State) typed(in keys.Event, commands []Command) []Outcome {
 	return nil
 }
 
+// Choose submits the palette with the row i of the list, if there is one.
+func (s *State) Choose(i int) []Outcome {
+	if i < 0 || i >= len(s.items) {
+		return nil
+	}
+	s.Sel = i
+	return s.submit()
+}
+
 // submit closes the palette on what is typed and the row chosen.
 func (s *State) submit() []Outcome {
 	v := s.Input.Value()

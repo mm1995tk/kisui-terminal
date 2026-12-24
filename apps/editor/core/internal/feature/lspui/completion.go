@@ -103,6 +103,15 @@ func (s *State) CompletionErased() {
 // Move moves the selection by d candidates, around the ends.
 func (c *CompletionPopup) Move(d int) { c.Sel = (c.Sel + d + len(c.Items)) % len(c.Items) }
 
+// Select selects the candidate i of all of them, if there is one.
+func (c *CompletionPopup) Select(i int) bool {
+	if i < 0 || i >= len(c.Items) {
+		return false
+	}
+	c.Sel = i
+	return true
+}
+
 // AcceptCompletion closes the list to insert the selected candidate.
 func (s *State) AcceptCompletion() []Outcome {
 	c := s.Comp

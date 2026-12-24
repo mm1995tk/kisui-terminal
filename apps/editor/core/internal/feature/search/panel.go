@@ -291,6 +291,19 @@ func (p *Panel) Counts() (target, skipped int) {
 	return
 }
 
+// Press is a press on the line i of the result: it selects it, or, when it is
+// the selected one already, chooses it.
+func (p *Panel) Press(i int) []Outcome {
+	switch {
+	case i < 0 || i >= len(p.Res.Hits):
+		return nil
+	case i == p.Cursor:
+		return p.Choose()
+	}
+	p.Cursor = i
+	return nil
+}
+
 // Choose closes the window to show the selected line in the editor.
 func (p *Panel) Choose() []Outcome {
 	h := p.Cur()

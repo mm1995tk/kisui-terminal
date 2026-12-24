@@ -74,7 +74,7 @@ func (s *Session) handle(m request) {
 		s.typed(m.Text)
 	case "paste":
 		s.update(core.Paste{Content: m.Text})
-	case "press", "drag", "release", "rest", "leave", "node", "dismiss", "popupScroll", "do":
+	case "press", "drag", "release", "rest", "leave", "node", "item", "dismiss", "popupScroll", "do":
 		s.apply(func() []core.Effect { return s.pointer(m) })
 	case "blob":
 		s.sendImage(m.Blob)
@@ -179,6 +179,8 @@ func (s *Session) pointer(m request) []core.Effect {
 			c.PressElsewhere()
 			return c.PressNode(m.Key, m.Row, m.Clicks >= 2)
 		}
+	case "item":
+		return c.PressItem(m.Name, m.List, m.Row)
 	case "dismiss":
 		c.Dismiss(m.Name)
 	case "popupScroll":
