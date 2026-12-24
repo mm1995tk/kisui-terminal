@@ -1,10 +1,9 @@
 package server
 
-// 連携している shj が開かせる、ターミナルでない欄（動画・画像・PDF）と、URL を GUI の手元のブラウザ（内蔵ブラウザのタブか外部ブラウザ）で開かせる通知。設計は docs/design/gui-protocol.md の「ターミナルでないペイン」。
+// ターミナルでない欄（動画・画像・PDF・App）と、URL を GUI の手元のブラウザ（内蔵ブラウザのタブか外部ブラウザ）で開かせる通知。設計は docs/design/gui-protocol.md の「ターミナルでないペイン」。
 //
-// 欄は連携している shj（paneShj）が持つ extras で、shj が終わると一緒に消える。ctl.PaneRequest の "open" で足し、
-// "close" か GUI の extra.close で閉じる。中身は GUI が media.read で範囲を指して取る（ssh の向こうにある動画も、
-// 同じ接続で GUI に届く）。取れるのは、いま extras にあるファイルだけ。URL（kind が "browser" の要求）は欄を作らず、
+// 欄は、ペインの中の kisui open（paneopen.go）が足し、GUI の extra.close で閉じる。中身は GUI が media.read で範囲を指して取る
+// （ssh の向こうにある動画も、同じ接続で GUI に届く）。取れるのは、いま extras にあるファイルだけ。URL は欄を作らず、
 // GUI に browser.open の通知を送るだけで、ページは GUI が手元のブラウザ（内蔵ブラウザを有効にしていればワークスペースのタブ、無効なら外部ブラウザ）で開く。
 
 import (
@@ -15,12 +14,10 @@ import (
 	"io"
 	"net/url"
 	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"unicode"
 
-	"github.com/mm1995tk/kisui-terminal/core/ctl"
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
 )
 
@@ -50,26 +47,6 @@ type extraPane struct {
 
 // maxOpenURL は GUI に外部ブラウザで開かせる URL の長さの上限（バイト）。
 const maxOpenURL = 4096
-
-// newExtra は "open" の rq から欄を作る（ID は付けない）。動画・画像・PDF は絶対パスのそのファイル（種類ごとの拡張子と大きさは fileKinds）。
-func newExtra(rq ctl.PaneRequest) (extraPane, error) {
-	if _, ok := fileKinds[rq.Kind]; ok {
-		return newFileExtra(rq.Kind, rq.Path, fileMIME(rq.Kind, rq.Path))
-	}
-	return extraPane{}, fmt.Errorf("unknown pane kind: %q", rq.Kind)
-}
-
-// newFileExtra は種類 kind（fileKinds）の欄を、絶対パス path のファイルで作る。mime はそのファイルの形式で、空なら断る。
-func newFileExtra(kind, path, mime string) (extraPane, error) {
-	if !filepath.IsAbs(path) || mime == "" {
-		return extraPane{}, fmt.Errorf("not a %s: %s", kind, path)
-	}
-	fi, err := statRegular(path)
-	if err != nil {
-		return extraPane{}, err
-	}
-	return fileExtra(kind, path, mime, fi)
-}
 
 // statRegular は path を調べ、通常のファイルでなければ断る。
 func statRegular(path string) (os.FileInfo, error) {
@@ -113,29 +90,13 @@ func parseOpenURL(s string) (string, error) {
 	return u.String(), nil
 }
 
-// ownExtra は id が claim の shj の作った、ターミナルでない欄か。
-func (w *wsManager) ownExtra(claim *paneShj, id string) bool {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	return slices.ContainsFunc(claim.extras, func(e extraPane) bool { return e.ID == id })
-}
-
-// openExtra は ctl.PaneRequest の "open"。動画・画像・PDF の欄を 1 つ足して GUI に出させる（addExtra）。
-func (w *wsManager) openExtra(claim *paneShj, wsID string, rq ctl.PaneRequest) (string, error) {
-	e, err := newExtra(rq)
-	if err != nil {
-		return "", err
-	}
-	return w.addExtra(wsID, claim, e)
-}
-
-// sameKindExtra は st で kind の欄（欄の中から開いたものか、shj が開かせたもの）の id。無ければ ""。App のペインは入れ替えない
+// sameKindExtra は st で kind の欄の id。無ければ ""。App のペインは入れ替えない
 // （入れ替えると、その App の保存していない編集が失われる）ので、いつも ""。w.mu を持って呼ぶ。
 func sameKindExtra(st *wsState, kind string) string {
 	if kind == kindApp {
 		return ""
 	}
-	for _, x := range st.allExtras() {
+	for _, x := range st.extras {
 		if x.Kind == kind {
 			return x.ID
 		}
@@ -143,10 +104,9 @@ func sameKindExtra(st *wsState, kind string) string {
 	return ""
 }
 
-// addExtra は e をワークスペースの欄に足し、GUI に出させる。claim が nil なら欄の中から開いたもの（閉じるまで残る）、
-// そうでなければその shj が開かせたもの（shj が終わると消える）。欄は（App のペインを除いて）種類ごとにワークスペースに 1 つで、
-// 開いてあれば（どちらが開いたものでも）その場所で新しいものと入れ替える（開くたびに増えないように）。
-func (w *wsManager) addExtra(wsID string, claim *paneShj, e extraPane) (string, error) {
+// addExtra は e をワークスペースの欄に足し、GUI に出させる（閉じるまで残る）。欄は（App のペインを除いて）種類ごとにワークスペースに 1 つで、
+// 開いてあればその場所で新しいものと入れ替える（開くたびに増えないように）。
+func (w *wsManager) addExtra(wsID string, e extraPane) (string, error) {
 	if err := w.srv.needWindow(); err != nil {
 		return "", err
 	}
@@ -158,10 +118,6 @@ func (w *wsManager) addExtra(wsID string, claim *paneShj, e extraPane) (string, 
 		w.mu.Unlock()
 		return "", fmt.Errorf("%w: %s", errNoWorkspace, wsID)
 	}
-	if claim != nil && !st.has(claim) {
-		w.mu.Unlock()
-		return "", errors.New("the shj has ended")
-	}
 	old := sameKindExtra(st, e.Kind)
 	w.mu.Unlock()
 	if old == "" { // 入れ替えなら、欄は増えない
@@ -170,7 +126,7 @@ func (w *wsManager) addExtra(wsID string, claim *paneShj, e extraPane) (string, 
 		}
 	}
 	w.mu.Lock()
-	if w.reg[wsID] != st || (claim != nil && !st.has(claim)) || sameKindExtra(st, e.Kind) != old {
+	if w.reg[wsID] != st || sameKindExtra(st, e.Kind) != old {
 		w.mu.Unlock()
 		return "", errors.New("the panes changed; try again")
 	}
@@ -179,23 +135,12 @@ func (w *wsManager) addExtra(wsID string, claim *paneShj, e extraPane) (string, 
 	// 写しを置き換える（recompute が渡した写しと、配列を分け合わないように）
 	sameKind := func(x extraPane) bool { return e.Kind != kindApp && x.Kind == e.Kind }
 	st.extras = slices.DeleteFunc(slices.Clone(st.extras), sameKind)
-	for _, c := range st.shjs { // 種類ごとにワークスペースに 1 つ。ほかの shj が開かせたものも入れ替える
-		c.extras = slices.DeleteFunc(slices.Clone(c.extras), sameKind)
-	}
-	if claim != nil {
-		claim.extras = append(claim.extras, e)
-	} else {
-		st.extras = append(st.extras, e)
-	}
+	st.extras = append(st.extras, e)
 	w.mu.Unlock()
 	// 入れ替えでなければ、場所は Window が決める
 	w.placePane(wsID, e.ID, panePlace{Target: "", Dir: "", Replaces: old})
 	w.recomputeLocked() // workspace.changed が先に届くので、GUI は欄を知っている
-	if claim == nil {   // 欄の中から開いたもの（kisui open）は、いつも出す
-		w.srv.notifyOwner("pane.show", map[string]any{"workspaceId": wsID, "extraId": e.ID})
-	} else {
-		w.notifyFacing(claim, "pane.show", map[string]any{"workspaceId": wsID, "extraId": e.ID})
-	}
+	w.srv.notifyOwner("pane.show", map[string]any{"workspaceId": wsID, "extraId": e.ID})
 	return e.ID, nil
 }
 
@@ -205,9 +150,6 @@ func (w *wsManager) closeExtra(wsID, id string) {
 	if st := w.reg[wsID]; st != nil {
 		is := func(e extraPane) bool { return e.ID == id }
 		st.extras = slices.DeleteFunc(slices.Clone(st.extras), is)
-		for _, c := range st.shjs {
-			c.extras = slices.DeleteFunc(slices.Clone(c.extras), is)
-		}
 	}
 	w.mu.Unlock()
 	w.recompute()
@@ -252,7 +194,7 @@ func (w *wsManager) extraOf(wsID, id string) (extraPane, bool) {
 			Launch:  nil,
 		}, false
 	}
-	for _, e := range st.allExtras() {
+	for _, e := range st.extras {
 		if e.ID == id {
 			return e, true
 		}

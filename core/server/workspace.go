@@ -6,7 +6,7 @@ package server
 // 最後のターミナルのペインが閉じたとき（シェルが終わった・閉じた。termExited・closeTerminal）に消える。
 // ワークスペースのターミナルは、どれも閉じられ、終われば閉じる。
 //
-// フォルダ（File tree の根・git の印・帯の名前の元）は、ワークスペースの値としては持たない（#550）。フォーカスしているペイン
+// フォルダ（帯の名前・ブランチの元）は、ワークスペースの値としては持たない（#550）。フォーカスしているペイン
 // （Window が pane.focus で知らせる。focus.go）のシェルの cwd から、一覧を作り直すたび（recompute）に求める。
 // シェルの cwd は 1 秒に 1 回読む（poll）。フォーカスを移すか、そのペインが別のプロジェクトへ cd すると、フォルダが切り替わる。
 
@@ -47,14 +47,7 @@ type wsInfo struct {
 	// 知らされていない・そのペインがもう無いときは省く
 	Focused string   `json:"focused,omitempty"`
 	Terms   []string `json:"terms"` // ターミナルのペインの全部（作った順）
-	// Shj は、サイドバー（File tree・CHANGES）が相手にする shj（ツリーの shj。treeShj）。フォーカスしているペインの shj
-	// （そのペインの中で動いている TUI の shj。無ければ、そのペインを開いた shj。#551）。それが無ければ、最後に相手にした shj
-	// （終わっていれば、このワークスペースのほかの shj。#578）。どれも無ければ null。
-	// 項目の名前は、shj との約束（docs/protocol.md）の名前に合わせたもの
-	Shj *paneShj `json:"primaryShj"`
-	// focusShj は、フォーカスしているペインの shj（Shj の 1 つ目）。無ければ nil。キーの行き先を変える頼みを通すかを決める（faces）
-	focusShj *paneShj
-	// Extras はターミナルでない欄（連携している shj か、欄の中の kisui open が開かせた動画など。docs/design/gui-protocol.md）。
+	// Extras はターミナルでない欄（欄の中の kisui open が開かせた動画など。docs/design/gui-protocol.md）。
 	Extras []extraPane `json:"extras"`
 	// Titles は欄の名前（kisui pane title。欄の id -> 名前）。名前のある欄だけ入る
 	Titles map[string]string `json:"titles,omitempty"`
@@ -81,21 +74,15 @@ type wsState struct {
 	// focusTerm は、最後にフォーカスしていたターミナルのペインの id。フォルダはこのペインの cwd から求める
 	// （ターミナルでないペインにフォーカスしている間も、その前のターミナルのまま）。無ければ ""。w.mu で守る
 	focusTerm string
-	// shjs は、このワークスペースのペインで連携している shj（名乗った順。ペインごとに 1 つまで。primary.go）。w.mu で守る
-	shjs []*paneShj
-	// linked は、リンク（ctl.GUILinkPath）を向けている shj（wsState.relink）。無ければ nil。w.mu で守る
-	linked *paneShj
-	extras []extraPane          // 欄の中から（kisui open で）開いた、ターミナルでない欄。w.mu で守る。閉じるまで残る（shj が終わっても消えない）
-	places map[string]panePlace // 足した欄を Window がどこに置くか（wsInfo.Places）。w.mu で守る。無くなった欄の分は recompute が忘れる
-	layout json.RawMessage      // 並びを serve が持っていた版が残した分割の木（wsInfo.Layout）。作ったあとは変えない
+	extras    []extraPane          // 欄の中から（kisui open で）開いた、ターミナルでない欄。w.mu で守る。閉じるまで残る
+	places    map[string]panePlace // 足した欄を Window がどこに置くか（wsInfo.Places）。w.mu で守る。無くなった欄の分は recompute が忘れる
+	layout    json.RawMessage      // 並びを serve が持っていた版が残した分割の木（wsInfo.Layout）。作ったあとは変えない
 }
 
 type wsManager struct {
 	srv *Server
 	// recomputeMu は recompute 全体と、フォルダの切り替え・閉じる・フォーカスを 1 つずつにする（通知の順序を保つ）。
 	recomputeMu sync.Mutex
-	// linkMu は GUI のリンク（ctl.GUILinkPath）の置き換えと消去を 1 つずつにする。
-	linkMu sync.Mutex
 
 	mu        sync.Mutex
 	home      string
@@ -116,7 +103,6 @@ func newWSManager(s *Server) *wsManager {
 		reg:         map[string]*wsState{},
 		list:        map[string]*wsInfo{},
 		recomputeMu: sync.Mutex{},
-		linkMu:      sync.Mutex{},
 		mu:          sync.Mutex{},
 		next:        0,
 		nextExtra:   0,
@@ -163,33 +149,11 @@ func (w *wsManager) count() int {
 	return len(w.reg)
 }
 
-// rootOf は id のワークスペースのフォルダ（正規化済み）。無いか、フォルダ未定なら ok == false。
-// 返すのは、最後に作り直した一覧（recompute。Window に workspace.changed で知らせたもの）のフォルダ。
-// Window がツリーや git の印を頼むときのパスは、知らされたフォルダからの相対パスなので、同じものを基準にする。
-func (w *wsManager) rootOf(id string) (string, bool) {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	x := w.list[id]
-	if w.reg[id] == nil || x == nil || x.root == "" {
-		return "", false
-	}
-	return x.root, true
-}
-
 // has は id のワークスペースがあるか。
 func (w *wsManager) has(id string) bool {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	return w.reg[id] != nil
-}
-
-// tracksGit は id のワークスペースが git の印を取る対象かどうか。kind が "cwd"（目印が無い、または ~ と / そのもの）
-// のものは取らない。"shijimi" は git の中にあることがある（.git のあるフォルダの下の .shijimi-editor/）ので取る。
-func (w *wsManager) tracksGit(id string) bool {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	x := w.list[id]
-	return w.reg[id] != nil && x != nil && x.root != "" && x.Kind != nil && *x.Kind != "cwd"
 }
 
 // create はワークスペースを作り、最初のターミナルを、ワークスペース from のフォーカスしているペインのシェルの cwd
@@ -286,8 +250,6 @@ func (w *wsManager) createLocked(wsID, dir, label string, cmd tabCommand) (id, t
 		gws:       gwsRef{ID: "", Name: ""},
 		focus:     "",
 		focusTerm: "",
-		shjs:      nil,
-		linked:    nil,
 		extras:    nil,
 		places:    nil,
 		layout:    nil,
@@ -338,7 +300,7 @@ func (w *wsManager) termExited(old *terminal) {
 	}
 }
 
-// closeTerminal はターミナル id のペインを閉じる（term.close・kisui pane close・shj が開いたペインの片付け）。
+// closeTerminal はターミナル id のペインを閉じる（term.close・kisui pane close）。
 // どのペインも閉じられる。ワークスペースの最後のターミナルを閉じたら、ワークスペースも閉じる。もう無ければ何もしない。
 func (w *wsManager) closeTerminal(id string) {
 	w.recomputeMu.Lock()
@@ -417,25 +379,13 @@ func (w *wsManager) recomputeLocked() {
 		c := *st
 		c.extras = slices.Clone(c.extras)
 		c.places = maps.Clone(c.places)
-		c.shjs = make([]*paneShj, len(st.shjs))
-		for i, shj := range st.shjs {
-			cp := *shj // File は後から変わるので、写しを渡す
-			cp.panes, cp.extras = slices.Clone(cp.panes), slices.Clone(cp.extras)
-			c.shjs[i] = &cp
-		}
 		states = append(states, &c)
 	}
 	w.mu.Unlock()
 	next := buildWorkspaces(states, terms, w.home)
-	var links []*paneShj
 	w.mu.Lock()
 	for id, x := range next {
 		if st := w.reg[id]; st != nil {
-			if c := st.relink(x.Shj); c != nil {
-				links = append(links, c)
-			} else if c := st.linked; c != nil && x.Focused == c.Pane {
-				links = append(links, c) // ほかのエディタ（App）が、自分に向け替えていることがある
-			}
 			maps.DeleteFunc(st.places, func(id string, _ panePlace) bool { return !x.hasPane(id) })
 			// 無くなったペインのフォーカスは忘れる（次に知らされるまで、focusSource が代わりのペインを選ぶ）
 			st.focus = x.Focused
@@ -452,17 +402,6 @@ func (w *wsManager) recomputeLocked() {
 	}
 	added, updated, removed := diffWorkspaces(prev, next)
 	w.mu.Unlock()
-	for _, c := range links { // 向ける先が無くなったリンクは、releaseShj が消している
-		w.linkShj(c.wsID, c)
-		// 向ける先を決めてから置くまでの間に、その shj が終わっていたら（releaseShj は、忘れてからリンクを消す）、
-		// 置いたばかりのリンクを消す（終わった shj へのリンクを残さない）
-		w.mu.Lock()
-		gone := !w.reg[c.wsID].has(c)
-		w.mu.Unlock()
-		if gone {
-			w.unlinkShj(c)
-		}
-	}
 	if p := changedParams(added, updated, removed); p != nil {
 		w.srv.notifyOwner("workspace.changed", p)
 	}
@@ -475,28 +414,26 @@ func buildWorkspaces(states []*wsState, terms []*terminal, home string) map[stri
 	next := map[string]*wsInfo{}
 	for _, st := range states {
 		x := &wsInfo{
-			ID:       st.id,
-			Terms:    []string{},
-			Extras:   []extraPane{},
-			seq:      st.seq,
-			Label:    st.label,
-			cwds:     map[string]string{},
-			Folder:   nil,
-			Kind:     nil,
-			Name:     nil,
-			Display:  "",
-			Branch:   "",
-			Sha:      "",
-			Focused:  "",
-			Shj:      nil,
-			focusShj: nil,
-			Titles:   nil,
-			Places:   nil,
-			Layout:   st.layout,
-			root:     "",
+			ID:      st.id,
+			Terms:   []string{},
+			Extras:  []extraPane{},
+			seq:     st.seq,
+			Label:   st.label,
+			cwds:    map[string]string{},
+			Folder:  nil,
+			Kind:    nil,
+			Name:    nil,
+			Display: "",
+			Branch:  "",
+			Sha:     "",
+			Focused: "",
+			Titles:  nil,
+			Places:  nil,
+			Layout:  st.layout,
+			root:    "",
 		}
-		x.Extras = append(x.Extras, st.allExtras()...)
-		// 欄の中から開いたものと shj が開かせたものを、開いた順（id の番号の順）に並べる
+		x.Extras = append(x.Extras, st.extras...)
+		// 開いた順（id の番号の順）に並べる
 		slices.SortStableFunc(x.Extras, func(a, b extraPane) int { return extraIDNum(a.ID) - extraIDNum(b.ID) })
 		next[st.id] = x
 	}
@@ -543,28 +480,14 @@ func (x *wsInfo) hasPane(id string) bool {
 }
 
 // fillFolder は、一覧のワークスペース x（ペインは入れてある）に、フォーカスしているペイン（Focused）と、
-// サイドバーが相手にする shj（Shj）、その元のペインのシェルの cwd から求めたフォルダ（Folder・Kind・Name・Display・Branch・Sha）を入れる。
-// 元のペインは、フォーカスしているペイン（focusSource）。そこに shj が無ければ、ツリーの shj（treeShj）の動いているペイン（#578）。
-// フォルダも shj も、同じ 1 つのターミナルのペインから求める（サイドバーの File tree の根と、開く相手の shj がずれないように）。
-// その shj が開いたフォルダを名乗っていれば（paneShj.Root）、シェルの cwd の代わりにそれから求める（`shj coneko-term` のように
-// 引数でフォルダを渡したとき、shj が開いたフォルダと File tree の根を合わせる）。cwd が分からなければ、フォルダは未定のまま。
+// そのペイン（focusSource）のシェルの cwd から求めたフォルダ（Folder・Kind・Name・Display・Branch・Sha）を入れる。
+// cwd が分からなければ、フォルダは未定のまま。
 func fillFolder(x *wsInfo, st *wsState, home string) {
 	if x.hasPane(st.focus) {
 		x.Focused = st.focus
 	}
 	isTerm := func(id string) bool { _, ok := x.cwds[id]; return ok }
-	src := focusSource(st.focusTerm, x.Terms, isTerm)
-	x.focusShj = st.shjFor(src)
-	x.Shj = x.focusShj
-	if x.Shj == nil {
-		if c := st.treeShj(); c != nil && isTerm(c.Pane) {
-			x.Shj, src = c, c.Pane
-		}
-	}
-	cwd := x.cwds[src]
-	if x.Shj != nil && x.Shj.Root != "" {
-		cwd = x.Shj.Root
-	}
+	cwd := x.cwds[focusSource(st.focusTerm, x.Terms, isTerm)]
 	root, kind, ok := findRoot(normalizePath(cwd), home)
 	if cwd == "" || !ok {
 		return
@@ -635,7 +558,7 @@ func tildePath(p, home string) string {
 func sortWS(l []*wsInfo) { sort.Slice(l, func(i, j int) bool { return l[i].seq < l[j].seq }) }
 
 func wsEqual(a, b *wsInfo) bool {
-	return a.root == b.root && a.Focused == b.Focused && a.Label == b.Label && ptrEq(a.Kind, b.Kind) && a.Branch == b.Branch && a.Sha == b.Sha && shjEq(a.Shj, b.Shj) &&
+	return a.root == b.root && a.Focused == b.Focused && a.Label == b.Label && ptrEq(a.Kind, b.Kind) && a.Branch == b.Branch && a.Sha == b.Sha &&
 		slices.Equal(a.Terms, b.Terms) && slices.Equal(a.Extras, b.Extras) && maps.Equal(a.Titles, b.Titles) && maps.Equal(a.Places, b.Places) && bytes.Equal(a.Layout, b.Layout)
 }
 
@@ -715,7 +638,7 @@ func (w *wsManager) closeLocked(id string) {
 	w.mu.Lock()
 	var extras []extraPane
 	if st := w.reg[id]; st != nil {
-		extras = st.allExtras()
+		extras = st.extras
 	}
 	delete(w.reg, id)
 	w.mu.Unlock()
@@ -874,11 +797,4 @@ func (ss *session) workspaceRequest(req *rpc.Message) (res any, err error, handl
 	w.recomputeMu.Unlock()
 	rev := ss.srv.bumpRev()
 	return map[string]any{"rev": rev}, nil, true
-}
-
-func shjEq(a, b *paneShj) bool {
-	if a == nil || b == nil {
-		return a == b
-	}
-	return a.Pane == b.Pane && a.Socket == b.Socket && a.PID == b.PID && a.File == b.File && diffEq(a.Diff, b.Diff) && a.wsID == b.wsID
 }

@@ -4,7 +4,7 @@ package server
 //
 // kisui serve は、始めるどのターミナルにも、serve-primary.rpc の場所・ターミナルの id・そのターミナルだけの秘密を
 // 環境変数で渡す（panecmd）。コマンドは serve-primary.rpc に 1 行の panecmd.Request を送り、1 行の panecmd.Reply を受ける。
-// shj の行（docs/protocol.md）とは、cmd があるかで分ける。ソケットは 0700 のディレクトリの中なので、ほかのユーザーは
+// ほかの行（primary.go）とは、cmd があるかで分ける。ソケットは 0700 のディレクトリの中なので、ほかのユーザーは
 // つなげない。同じユーザーでも、欄の外で始まったプロセスは秘密を知らないので断られる。
 
 import (
@@ -240,7 +240,7 @@ func (s *Server) paneCmd(rq panecmd.Request) (panecmd.Reply, error) {
 		if err != nil {
 			return panecmd.Reply{}, err
 		}
-		id, err := s.ws.addExtra(wsID, nil, e)
+		id, err := s.ws.addExtra(wsID, e)
 		return panecmd.Reply{
 			ID:     id,
 			OK:     false,
@@ -512,4 +512,17 @@ func validCommand(argv, env []string) ([]string, error) {
 		}
 	}
 	return e, nil
+}
+
+// validEnv は欄に渡す環境変数（"NAME=value"）を確かめる。名前が空・"=" が無い・NUL を含むものがあれば断る。
+func validEnv(kvs []string) ([]string, error) {
+	var env []string
+	for _, kv := range kvs {
+		k, _, ok := strings.Cut(kv, "=")
+		if !ok || k == "" || strings.ContainsRune(kv, 0) {
+			return nil, fmt.Errorf("invalid env: %q", kv)
+		}
+		env = append(env, kv)
+	}
+	return env, nil
 }

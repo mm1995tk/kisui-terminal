@@ -491,14 +491,6 @@ export interface Requests {
     params: { termId: TermId; cols: number; rows: number };
     result: Record<string, never>;
   };
-  "term.cd": {
-    /**
-     * workspaceId があれば、serve は termId の代わりに、そのワークスペースのフォーカスしているターミナルのペイン
-     * （Workspace.folder を求めた元のペイン。#550）に打つ。無ければ termId のターミナルに打つ
-     */
-    params: { termId?: TermId; path: string; workspaceId?: WorkspaceId };
-    result: Record<string, never>;
-  };
   "term.input": {
     params: { termId: TermId; data: string };
     result: Record<string, never>;

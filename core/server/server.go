@@ -1,8 +1,8 @@
 // Package server は画面を持たない常駐プロセス「kisui serve」の中身。
 // Unix ソケットで JSON-RPC を話す。設計は docs/design/gui-protocol.md の 3 章。
 //
-// 今あるメソッドは session.* / server.info / server.handover（handover.go）/ term.*（term.go）/ proxy.*（proxy.go）/ workspace.*（workspace.go）/ tree.*・git.status（tree.go、treewatch.go、gitstat.go）/
-// shj.*・pane.*（primary.go、pane.go）/ db.*（db.go）/ app.*（apps.go）。編集は GUI のターミナルの欄の中の shj が受け持つので、画面や入力のメソッドは無い。
+// 今あるメソッドは session.* / server.info / server.handover（handover.go）/ term.*（term.go）/ proxy.*（proxy.go）/ workspace.*（workspace.go）/
+// pane.*（paneopen.go、panerelay.go、place.go）/ db.*（db.go）/ app.*（apps.go）。
 package server
 
 import (
@@ -68,10 +68,7 @@ type Options struct {
 	StatePath string
 	// CwdInterval はシェルの cwd を読む間隔。0 なら 1 秒。
 	CwdInterval time.Duration
-	// TreeInterval は tree.watch のフォルダを見る間隔（0 なら 1 秒）、GitInterval は git の印を取り直す間隔（0 なら 3 秒）。
-	TreeInterval time.Duration
-	GitInterval  time.Duration
-	Now          func() time.Time // nil なら time.Now。テストで差し替える
+	Now         func() time.Time // nil なら time.Now。テストで差し替える
 	// DBConnections は設定の [[db.connections]] を読む（db.* の要求のたびに呼ぶ）。nil なら config.LoadDB。
 	DBConnections func() ([]config.DBConnection, []config.Problem)
 	// DBPasswords は DB の接続のパスワードを探すもの。nil なら OS のキーチェーンと ~/.pgpass・~/.my.cnf を見る。
@@ -101,10 +98,9 @@ type Server struct {
 	wg         sync.WaitGroup
 	terms      *termManager
 	ws         *wsManager
-	tree       *treeManager
 	rev        int64                             // サーバー全体の版（mu で守る）
 	stopping   bool                              // stop が始まった
-	primary    *primaryServer                    // ペインの shj の知らせを受ける口（Serve で開く）
+	primary    *primaryServer                    // ペインの中のプログラムの頼みを受ける口（Serve で開く）
 	updates    windowWaits[panecmd.UpdateResult] // kisui update が GUI の答えを待っている（update.go）
 	opens      windowWaits[paneOpenResult]       // kisui pane open が GUI の答えを待っている（paneopen.go）
 	relays     windowWaits[paneRelayResult]      // kisui pane の --machine が GUI の答えを待っている（panerelay.go）
@@ -115,7 +111,7 @@ type Server struct {
 	proxy      *proxyManager                     // proxy.* の要求が使うもの（proxy.go）
 	apps       *appManager                       // App のペインのプロセス（apps.go）
 
-	// opMu は、状態を変える仕事（GUI の要求・shj の名乗りと欄の頼み・定期の見回り）を読みロックで、
+	// opMu は、状態を変える仕事（GUI の要求・ペインの中のコマンドの頼み・定期の見回り）を読みロックで、
 	// 引き継ぎ（handover.go）を書きロックで持つ。引き継ぐ間は、仕事を止めて状態を固める。
 	opMu sync.RWMutex
 	// 以下は mu で守る。
@@ -211,7 +207,6 @@ func newServer(opts Options, ln *net.UnixListener) *Server {
 		wg:         sync.WaitGroup{},
 		terms:      nil,
 		ws:         nil,
-		tree:       nil,
 		rev:        0,
 		stopping:   false,
 		primary:    nil,
@@ -227,7 +222,6 @@ func newServer(opts Options, ln *net.UnixListener) *Server {
 	}
 	srv.terms = newTermManager(srv)
 	srv.ws = newWSManager(srv)
-	srv.tree = newTreeManager(srv)
 	srv.db = newDBManager(opts)
 	srv.proxy = newProxyManager(srv)
 	srv.apps = newAppManager(srv)
@@ -261,7 +255,6 @@ func (s *Server) Serve(ctx context.Context) error {
 	}
 	go s.watchIdle(idleDone)
 	go s.ws.watch(idleDone)
-	go s.tree.watch(idleDone)
 	if ad == nil {
 		s.startPrimary()
 	}
@@ -502,12 +495,6 @@ func (ss *session) handle(ctx context.Context, req *rpc.Message) (any, error) {
 	if res, err, ok := ss.workspaceRequest(req); ok {
 		return res, err
 	}
-	if res, err, ok := ss.treeRequest(req); ok {
-		return res, err
-	}
-	if res, err, ok := ss.primaryRequest(req); ok {
-		return res, err
-	}
 	if res, err, ok := ss.mediaRequest(req); ok {
 		return res, err
 	}
@@ -527,7 +514,7 @@ func (ss *session) handle(ctx context.Context, req *rpc.Message) (any, error) {
 	case "session.ping":
 		return struct{}{}, nil
 	case "session.bye":
-		// GUI を閉じるだけ。shj とシェルは止めない。接続は GUI が閉じる。
+		// GUI を閉じるだけ。シェルは止めない。接続は GUI が閉じる。
 		return struct{}{}, nil
 	case "server.shutdown":
 		if err := ss.needHello(); err != nil {
@@ -553,8 +540,12 @@ func (ss *session) handle(ctx context.Context, req *rpc.Message) (any, error) {
 	return nil, rpc.Errorf(rpc.CodeMethodNotFound, "method not found: %s", req.Method)
 }
 
+func invalidParams(err error) *rpc.Error {
+	return rpc.Errorf(rpc.CodeInvalidParams, "invalid params: %v", err)
+}
+
 func errNotOwner() *rpc.Error {
-	return rpc.Errorf(rpc.CodeNotOwner, "another GUI took over this shj")
+	return rpc.Errorf(rpc.CodeNotOwner, "another GUI took over this server")
 }
 
 func (ss *session) isSuperseded() bool {

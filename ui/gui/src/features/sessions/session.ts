@@ -128,7 +128,6 @@ export type TermMethod =
   | "term.restart"
   | "term.resize"
   | "term.input"
-  | "term.cd"
   | "extra.close"
   | "layout.resize"
   | "layout.swap"

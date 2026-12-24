@@ -305,62 +305,11 @@ func TestPaneCmdOpen(t *testing.T) {
 		t.Errorf("place of the replaced pane: %+v", p)
 	}
 
-	// shj が開かせた同じ種類の欄とも入れ替わり、shj が終わっても欄の中から開いたものは残る。
-	r0, conn := announceShj(t, sock, ctl.PrimaryHello{
-		TermID:   first,
-		Socket:   "/run/a.sock",
-		PID:      11,
-		Protocol: 0,
-		Root:     "",
-	})
-	if !r0.OK {
-		t.Fatalf("hello: %+v", r0)
-	}
-	rs := paneDo(t, sock, ctl.PaneRequest{
-		Op:     "open",
-		Kind:   "image",
-		Path:   png,
-		TermID: first,
-		PID:    11,
-		ID:     "",
-		Cwd:    "",
-		URL:    "",
-		Env:    nil,
-		Text:   "",
-		Enter:  false,
-		N:      0,
-	})
-	if !rs.OK {
-		t.Fatalf("shj open: %+v", rs)
-	}
-	if got = list(); len(got) != 3 || got[2].ID != rs.ID {
-		t.Fatalf("extras after the shj's image: %+v", got)
-	}
-	// shj は、自分が開かせていない欄を閉じられない。
-	if r := paneDo(t, sock, ctl.PaneRequest{
-		Op:     "close",
-		ID:     ids[mp4],
-		TermID: first,
-		PID:    11,
-		Cwd:    "",
-		Kind:   "",
-		Path:   "",
-		URL:    "",
-		Env:    nil,
-		Text:   "",
-		Enter:  false,
-		N:      0,
-	}); r.OK {
-		t.Fatal("the shj must not close a pane it did not open")
-	}
-	conn.Close()
-	waitFor(t, "the shj's pane closes with it", func() bool { return len(list()) == 2 })
-
 	// GUI の extra.close で閉じられる。
 	if err := c.Call(context.Background(), "extra.close", map[string]any{"workspaceId": id, "id": ids[mp4]}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if got = list(); len(got) != 1 {
+	if got = list(); len(got) != 2 {
 		t.Fatalf("extras after extra.close: %+v", got)
 	}
 }

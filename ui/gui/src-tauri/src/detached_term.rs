@@ -771,8 +771,7 @@ mod tests {
             request("workspace.close", json!({ "id": "ws1" })),
             request("workspace.list", json!({})),
             request("session.hello", json!({})),
-            request("term.cd", json!({ "termId": "t1", "path": "/" })),
-            request("tree.list", json!({ "workspaceId": "ws1" })),
+            request("pane.run", json!({ "workspaceId": "ws1" })),
             request("db.query", json!({})),
             request(
                 "term.create",
@@ -936,6 +935,5 @@ mod tests {
             let r = check_request(&panes(), method, &json!({}));
             assert!(r != Err(format!("not allowed: {method}")), "{method}");
         }
-        assert!(!METHODS.iter().any(|(m, _)| *m == "term.cd"));
     }
 }

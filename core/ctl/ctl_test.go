@@ -6,13 +6,13 @@ import (
 	"testing"
 )
 
-func TestSocketPathIsSeparatePerChannel(t *testing.T) {
+func TestSocketDirIsSeparatePerChannel(t *testing.T) {
 	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
-	stable, err := SocketPath("")
+	stable, err := ServeSocketPath("")
 	if err != nil {
 		t.Fatal(err)
 	}
-	nightly, err := SocketPath("-nightly")
+	nightly, err := ServeSocketPath("-nightly")
 	if err != nil {
 		t.Fatal(err)
 	}

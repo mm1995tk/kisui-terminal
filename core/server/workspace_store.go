@@ -5,7 +5,7 @@ package server
 // 保存するのは、ワークスペースの id・ターミナルのペインそれぞれの最後の cwd・フォーカスしていたペイン・
 // つけた名前（あれば）・Window が渡したシェル（あれば）・Window が知らせた Window のワークスペース（あれば。gws.go）・並び順。
 // ワークスペースのフォルダは保存しない（フォルダは、フォーカスしているペインの cwd から求める。#550）。
-// ターミナルでないペイン（動画など）と、shj が開いたペインは保存しない（シェルが終わったペインは、serve が閉じるので一覧に無い。
+// ターミナルでないペイン（動画など）は保存しない（シェルが終わったペインは、serve が閉じるので一覧に無い。
 // kisui pane open のコマンドが終わって残したペインは保存し、作り直すとシェルになる）。
 // ワークスペースが変わるたび（recompute のたび）に、前に書いた内容と違えば書く。起動のときに読み、同じ id でワークスペースを
 // 作り直し、ペインそれぞれで、最後の cwd からシェルを始める（ペインの中で動いていたプログラムは戻らない）。
@@ -126,12 +126,12 @@ func (w *wsManager) persist() {
 }
 
 // savedPanes は、ワークスペース st（一覧では x）の保存するペイン。保存するのは、ターミナルのペインの全部
-// （shj が開いたものは、shj と一緒に閉じるので除く）。w.mu を持って呼ぶ。
+// 。w.mu を持って呼ぶ。
 func savedPanes(st *wsState, x *wsInfo) []savedPane {
 	var panes []savedPane
 	for _, id := range x.Terms {
 		cwd, ok := x.cwds[id]
-		if !ok || st.openerOf(id) != nil {
+		if !ok {
 			continue
 		}
 		panes = append(panes, savedPane{ID: id, Cwd: cwd})
