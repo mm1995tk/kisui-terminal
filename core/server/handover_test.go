@@ -652,6 +652,7 @@ func TestHandoverVersion1IsReadNotWritten(t *testing.T) {
 		wg:         sync.WaitGroup{},
 		terms:      nil,
 		ws:         nil,
+		apps:       nil,
 		tree:       nil,
 		rev:        0,
 		stopping:   false,
