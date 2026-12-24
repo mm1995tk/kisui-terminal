@@ -298,10 +298,12 @@ func (a *Core) contextPopup() (p view.Popup, ok bool) {
 	}, true
 }
 
-// proposalPopup is the change an agent asks to make, as a diff in one text.
+// proposalPopup is the change an agent asks to make, as a diff in one text. It
+// waits while a y/n question is open: that question gets the keys (HandleKey),
+// and the same y would seem to accept the change.
 func (a *Core) proposalPopup() (p view.Popup, ok bool) {
 	pr := a.Proposals.First()
-	if pr == nil {
+	if pr == nil || a.yesNo() != nil {
 		return p, false
 	}
 	rows := a.proposalRows()
