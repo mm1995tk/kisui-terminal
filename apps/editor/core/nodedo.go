@@ -79,6 +79,7 @@ func (a *Core) DoNode(i int, id string, act NodeAct) []Effect {
 			a.Status.Fail(msg.Err("app.cdcontrol", cells.Visible(n.Name)))
 			break
 		}
+		a.Status.Clear() // why the last one was refused; what refuses this one comes back
 		a.port.TermCd(n.Path)
 	}
 	return effs

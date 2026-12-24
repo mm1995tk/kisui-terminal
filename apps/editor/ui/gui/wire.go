@@ -156,6 +156,7 @@ type terminalMsg struct {
 // span is text in one look. Colors are names of the theme, or "#rrggbb".
 type span struct {
 	Text      string     `json:"s"`
+	W         int        `json:"w,omitempty"` // the cells of Text, when they are not what the window counts (widths.json)
 	Fg        core.Style `json:"fg,omitempty"`
 	Bg        core.Style `json:"bg,omitempty"`
 	Bold      bool       `json:"b,omitempty"`

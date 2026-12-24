@@ -45,18 +45,15 @@
   letter-spacing: calc(2ch - 1em);
 }
 
-/* 等幅の字に無い文字（記号・アイコン・絵文字）。送り幅によらず、後ろの文字の桁をそろえる */
-.ed-box1,
-.ed-box2 {
+/* 等幅の字に無い文字（記号・アイコン・絵文字）。送り幅によらず、後ろの文字の桁をそろえる。
+   アイコンの字は箱より少し広く、右へはみ出す（symbols-nerd-font.css）。その分が、続く文字の地の色に隠れないよう、上に重ねる */
+.ed-box {
+  position: relative;
   display: inline-block;
   width: 1ch;
   height: var(--ed-row);
   vertical-align: top;
   white-space: pre;
-}
-
-.ed-box2 {
-  width: 2ch;
 }
 
 [data-do],
@@ -938,10 +935,8 @@
   white-space: pre;
 }
 
-.ed-item .ed-box1,
-.ed-item .ed-box2,
-.ed-node .ed-box1,
-.ed-node .ed-box2 {
+.ed-item .ed-box,
+.ed-node .ed-box {
   height: 18px;
 }
 

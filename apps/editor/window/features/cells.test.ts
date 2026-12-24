@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { charAt, cut, cutStart, runsOf, widthOf } from "./cells.ts";
+import { charAt, cut, cutStart, runsOf, spansWidth, widthOf } from "./cells.ts";
 
 describe("runsOf", () => {
   it("全角の並びは wide、等幅の字に無い記号は 1 文字ずつ箱にする", () => {
@@ -32,10 +32,19 @@ describe("切る", () => {
   });
 });
 
-it("桁の場所の文字を引く。全角の右半分でも、その文字", () => {
-  const spans = [{ s: "ab" }, { s: "日x", fg: "syntax.name" }];
+it("shj が幅を決めた 1 文字は、その幅に数え、先頭の桁にだけある", () => {
+  const spans = [{ s: "a" }, { s: "か\u3099", w: 3 }, { s: "b" }];
+  assert.equal(spansWidth(spans), 5);
   assert.deepEqual(
-    [0, 1, 2, 3, 4, 5].map((c) => charAt(spans, c)),
-    ["a", "b", "日", "日", "x", ""],
+    [0, 1, 2, 3, 4].map((c) => charAt(spans, c)),
+    ["a", "か\u3099", "", "", "b"],
+  );
+});
+
+it("桁から始まる文字を引く。2 桁の文字の途中には無い（先頭の桁に描いてある）", () => {
+  const spans = [{ s: "ab" }, { s: "日🇯🇵⚠\ufe0fx", fg: "syntax.name" }];
+  assert.deepEqual(
+    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((c) => charAt(spans, c)),
+    ["a", "b", "日", "", "🇯🇵", "", "⚠\ufe0f", "", "x", ""],
   );
 });

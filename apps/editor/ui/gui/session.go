@@ -82,6 +82,7 @@ const maxWait = 8 * time.Millisecond
 // closes the editor. open is given the Port of the core; its error is returned as
 // it is, before anything is written. Nothing uses out once it has returned.
 func Serve(open func(core.Port) (*core.Core, error), in io.Reader, out io.Writer, host Host) error {
+	core.NarrowAmbiguous() // as the window draws them, whatever the locale
 	s := newSession(host)
 	c, err := open(s)
 	if err != nil {

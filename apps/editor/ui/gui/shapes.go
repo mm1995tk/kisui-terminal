@@ -19,7 +19,7 @@ func spanOf(s core.Span) span {
 		do = ""
 	}
 	return span{
-		Text: core.VisibleText(s.Text), Fg: s.Style, Bg: s.Bg, Bold: s.Bold, Italic: s.Italic, Underline: s.Underline, Strike: s.Strike, Link: link, Do: do,
+		Text: core.VisibleText(s.Text), W: 0, Fg: s.Style, Bg: s.Bg, Bold: s.Bold, Italic: s.Italic, Underline: s.Underline, Strike: s.Strike, Link: link, Do: do,
 	}
 }
 

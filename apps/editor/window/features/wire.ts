@@ -17,6 +17,8 @@ export type Color = string;
 /** 同じ見た目の文字の並び。 */
 export interface Span {
   s: string;
+  /** s の幅（桁）。画面の数え方（widths.json）と違うときだけ来る */
+  w?: number;
   fg?: Color;
   bg?: Color;
   b?: boolean;
