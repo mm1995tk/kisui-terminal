@@ -603,6 +603,7 @@ function start(opts: {
     detach: {
       detach: async () => "detached-1",
       attach: async () => {},
+      closePage: async () => {},
       focusWindow: async (label) => void ui.push(`focusWindow ${label}`),
       onRequest: async () => () => {},
     },

@@ -24,6 +24,7 @@ export const tauriDetach: DetachOs = {
     else if (tab.kind === "db") await invoke("db_attach", { tab: tab.id });
     else await invoke("browser_attach", { tab: tab.id });
   },
+  closePage: (tab) => invoke("browser_close", { tab: tab.id }),
   focusWindow: (label) => invoke("detached_window_focus", { label }),
   onRequest: (h) =>
     listen<DetachedAskEvent>("detached-request", (e) => h(e.payload)),
