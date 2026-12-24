@@ -71,6 +71,8 @@ export interface PaneSource {
   readonly layout: PaneLayout | undefined;
   readonly titles: Readonly<Record<string, string>>;
   readonly activeId: string | undefined;
+  /** ターミナル id の場所に出している App */
+  coverOf(id: string): ExtraPane | undefined;
 }
 
 /** パスの最後の部分（ファイルの名前）。 */
@@ -108,7 +110,14 @@ export function paneCells(
       hidden: zoomed && cell.id !== g.activeId,
     });
   };
-  for (const l of g.list) push({ id: l.id, kind: "terminal" });
+  for (const l of g.list) {
+    const x = g.coverOf(l.id);
+    push(
+      x
+        ? { id: l.id, kind: x.kind, file: baseName(x.path) }
+        : { id: l.id, kind: "terminal" },
+    );
+  }
   for (const x of g.extras)
     push({ id: x.id, kind: x.kind, file: baseName(x.path) });
   return out;

@@ -30,6 +30,10 @@
   margin: 0 0 var(--space-16);
 }
 
+.failed > button + button {
+  margin-left: var(--space-8);
+}
+
 /* 理由は長いことがある（panic の全部）ので、ボタンの下に置く */
 .failed > pre {
   margin: var(--space-16) 0 0;

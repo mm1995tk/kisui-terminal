@@ -135,6 +135,7 @@ describe("connectShj", () => {
     assert.deepEqual(JSON.parse(f.sent[0].text).params.capabilities, [
       "window.run",
       "mic",
+      "app.over",
     ]);
     // 他の接続の行は無視する
     f.h.line.forEach((fn) => fn({ id: "other", line: "{garbage" }));

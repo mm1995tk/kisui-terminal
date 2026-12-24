@@ -109,7 +109,7 @@ export function ContentArea(props: {
     copied: () => copiedNotice.show(),
     cellWidth: reportTermCellWidth,
   };
-  /** マシン target のタブ ws の App のペイン pane が、この画面に頼むこと */
+  /** マシン target のタブ ws の App のペイン pane（ターミナルの場所に出していれば、そのターミナル）が、この画面に頼むこと */
   const outsideOf = (
     target: string,
     ws: WorkspaceId,
@@ -209,6 +209,7 @@ export function ContentArea(props: {
         keyOf: (id) => paneKey(target, ws, id),
         titleOf: (id) => group()?.titles[id],
         proxied: (id) => props.proxy.isProxiedPane(target, id),
+        coverOf: (id) => group()?.coverOf(id),
         onUrl: pages.openUrl,
         renderExtra: ({ pane, view, onClose, onLeave }) =>
           pane.kind === "app" ? (
@@ -217,7 +218,8 @@ export function ContentArea(props: {
               port={appPort(target, ws, pane)}
               views={props.appViews}
               view={view}
-              outside={outsideOf(target, ws, pane.id)}
+              outside={outsideOf(target, ws, pane.over ?? pane.id)}
+              onClose={onClose}
               closeRef={(close) => group()?.setCloser(pane.id, close)}
             />
           ) : (

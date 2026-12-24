@@ -212,7 +212,11 @@ export class MachineLayouts<State = unknown> implements LayoutPort<State> {
 
   /** タブ w のペインだけの木。いまあるペインに合わせる。 */
   private arrange(w: Workspace): PaneLayout | undefined {
-    const ids = [...w.terms, ...(w.extras ?? []).map((x) => x.id)];
+    // ターミナルの場所に出すもの（ExtraPane.over）は、自分の場所を持たない
+    const ids = [
+      ...w.terms,
+      ...(w.extras ?? []).flatMap((x) => (x.over === undefined ? x.id : [])),
+    ];
     const whole = this.shared?.get(this.target, w.id);
     if (!whole || !this.shared || ids.length === 0) return this.own(w, ids);
     const { foreign } = this.shared;

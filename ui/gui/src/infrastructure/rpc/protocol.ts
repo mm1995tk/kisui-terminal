@@ -43,8 +43,13 @@ export interface HelloParams {
  * Window が session.hello の capabilities で知らせる印。
  * "window.run"：window.run（Window に頼む、Pane の中のコマンド。`kisui tab` など）を受けて、window.ran で答えられる。
  * "mic"：mic.start（`kisui arecord`。#717）を受けて、mic.started・mic.data・mic.stopped で答えられる。
+ * "app.over"：ターミナルの場所に App を出せる（ExtraPane.over）。
  */
-export const WINDOW_CAPABILITIES: readonly string[] = ["window.run", "mic"];
+export const WINDOW_CAPABILITIES: readonly string[] = [
+  "window.run",
+  "mic",
+  "app.over",
+];
 
 export interface HelloResult {
   protocol: ProtocolVersion;
@@ -133,6 +138,11 @@ export interface ExtraPane {
   kind: "video" | "image" | "pdf" | "app";
   /** kind が "app" のときの、App の名前 */
   app?: string;
+  /**
+   * この欄を出す場所のターミナルの id（そのターミナルで `shj` と打ったときの App）。並びには入れず、そのターミナルの代わりに出す。
+   * 無くなると、ターミナルに戻る
+   */
+  over?: TermId;
   /** 動画・画像・PDF のファイル、App が開いたファイルかフォルダの絶対パス（その欄を開いたマシンのもの） */
   path: string;
   /** ファイルの種類と大きさ */

@@ -10,6 +10,8 @@
 //   （ターミナル 1 つの流量制御・取り直し・作り直しは TermLink（link.ts）がする）。
 // - ターミナルでない欄（動画 #555・ブラウザ #556）も同じ木に入る。連携している shj が開かせたもので、
 //   Workspace.extras が決める。キーを向けているのが欄かターミナルかを extraCurrent で持つ（欄を閉じるのは closeExtra）。
+// - ターミナルの場所に出す App（ExtraPane.over。そのターミナルで `shj` と打ったとき）は、並びに入れない。並びの上ではそのターミナルの
+//   ままで（id・場所・キーの行き先・割合）、画面がターミナルの代わりに App を描く（coverOf）。閉じる操作は、App を閉じる。
 // - マシンの全ワークスペースの組は TermGroups が持つ。
 //
 // DOM を使わないので node --test で確かめられる。
@@ -45,7 +47,11 @@ export type TermLayout = Pick<Workspace, "id" | "terms"> &
 
 function sameExtra(a: ExtraPane, b: ExtraPane): boolean {
   return (
-    a.id === b.id && a.kind === b.kind && a.app === b.app && a.path === b.path
+    a.id === b.id &&
+    a.kind === b.kind &&
+    a.app === b.app &&
+    a.path === b.path &&
+    a.over === b.over
   );
 }
 
@@ -79,6 +85,8 @@ export class TermGroup {
   private readonly resizeQueued = new Map<string, number>();
   /** ターミナルでない欄（動画。#555）。並べるのはターミナルの後ろ */
   private extraList: ExtraPane[] = [];
+  /** ターミナルの場所に出している App（ターミナルの id -> App の欄） */
+  private coverMap: ReadonlyMap<TermId, ExtraPane> = new Map();
   /** キーを向けているターミナルでない欄の id。ターミナルを使っているときは undefined */
   private extraCurrent?: string;
   /** こちらから extra.close を送った欄。shj の一覧から消えるまで、並べ直さない */
@@ -162,6 +170,11 @@ export class TermGroup {
   /** キーを向けているターミナルでない欄。ターミナルを使っているときは undefined。 */
   get activeExtra(): ExtraPane | undefined {
     return this.extraList.find((x) => x.id === this.extraCurrent);
+  }
+
+  /** ターミナル id の場所に出している App。出していなければ undefined。 */
+  coverOf(id: string): ExtraPane | undefined {
+    return this.coverMap.get(id);
   }
 
   /** 欄の id（ターミナル、ターミナルでない欄の順）。 */
@@ -255,10 +268,25 @@ export class TermGroup {
     for (const id of this.closingExtras)
       if (!wantX.some((x) => x.id === id)) this.closingExtras.delete(id);
     // 変わっていない欄は同じ物のまま残す（動画の欄を作り直して、取り直さないため）
-    const nextX = wantX
+    const old = [...this.extraList, ...this.coverMap.values()];
+    const kept = wantX
       .filter((x) => !this.closingExtras.has(x.id))
-      .map((x) => this.extraList.find((o) => sameExtra(o, x)) ?? x);
+      .map((x) => old.find((o) => sameExtra(o, x)) ?? x);
+    const nextX = kept.filter((x) => x.over === undefined);
+    // 場所のターミナルがもう無いもの（serve が閉じるまでの間）は出さない
+    const nextC = new Map(
+      kept.flatMap((x) =>
+        x.over !== undefined && next.some((l) => l.id === x.over)
+          ? [[x.over, x] as const]
+          : [],
+      ),
+    );
+    const sameC =
+      nextC.size === this.coverMap.size &&
+      [...nextC].every(([id, x]) => this.coverMap.get(id) === x);
+    this.coverMap = nextC;
     const sameX =
+      sameC &&
       nextX.length === this.extraList.length &&
       nextX.every((x, i) => x === this.extraList[i]);
     const same =
@@ -388,10 +416,12 @@ export class TermGroup {
 
   /** ターミナルでない欄を閉じる（欄の閉じるボタン・Cmd+W）。shj には extra.close を送る。 */
   closeExtra(id: string): void {
-    const x = this.extraList.find((x) => x.id === id);
+    const cover = [...this.coverMap].find(([, x]) => x.id === id);
+    const x = cover?.[1] ?? this.extraList.find((x) => x.id === id);
     const closer = this.closers.get(id);
     if (!x || closer?.()) return;
     this.extraList = this.extraList.filter((x) => x.id !== id);
+    this.coverMap = new Map([...this.coverMap].filter(([, x]) => x.id !== id));
     this.closingExtras.add(id);
     this.port
       // 先に受ける関数が、すぐに閉じてよいと答えたときだけ、保存していないものがあっても閉じる
@@ -404,7 +434,8 @@ export class TermGroup {
         // 保存していないものがあると断られたら、欄を戻す（ほかの失敗は、欄がもう無い・接続が切れた）
         if (closeRefusal(e, false) !== "unsaved") return;
         this.closingExtras.delete(id);
-        if (!this.extraList.some((x) => x.id === id))
+        if (cover) this.coverMap = new Map([...this.coverMap, cover]);
+        else if (!this.extraList.some((x) => x.id === id))
           this.extraList = [...this.extraList, x];
         this.changed();
         this.onError(T("app.unsaved"));
@@ -551,8 +582,14 @@ export class TermGroup {
   /**
    * id の欄（ターミナルでも、ターミナルでない欄でも）を閉じる（ターミナルのタブの Dialog の x）。どの欄も閉じられる。
    * 最後のターミナルを閉じると、serve がタブ（ワークスペース）ごと閉じる。その欄が無ければ false。閉じたら true。
+   * App を出しているターミナルの欄なら、App だけを閉じて、ターミナルに戻る。
    */
   closePane(id: string): boolean {
+    const cover = this.coverMap.get(id);
+    if (cover) {
+      this.closeExtra(cover.id);
+      return true;
+    }
     if (this.extraList.some((x) => x.id === id)) {
       this.closeExtra(id);
       return true;

@@ -3,7 +3,10 @@ import type { AppTerminalAct } from "#gui/features/apps/port.ts";
 import type { PanePlace, TermId } from "#gui/infrastructure/rpc/protocol.ts";
 import type { TermGroup } from "./group.ts";
 
-/** App のペイン pane の隣のターミナルに頼む関数を作る。ペイン 1 つに 1 つ作り、使い続ける。 */
+/**
+ * App のペイン pane（ターミナルの場所に出している App なら、そのターミナル）の隣のターミナルに頼む関数を作る。ペイン 1 つに 1 つ作り、
+ * 使い続ける。
+ */
 export function createAppTerminal(deps: {
   pane: string;
   /** App のペインのあるタブ。無ければ undefined */
@@ -28,7 +31,7 @@ export function createAppTerminal(deps: {
   const { pane } = deps;
   /**
    * 足したターミナル。App のペイン 1 つに 1 つを、使い回す。画面を作り直したあとは、App のペインを下に分けて足したターミナルを、
-   * それとみなす
+   * それとみなす。App がターミナルの場所に出ているときは、みなさない（人が前に分けたターミナルかもしれない。行を走らせる先を間違える）
    */
   let made: TermId | undefined;
   /** 最後の頼み。足し終わる前に次の頼みが来ても、2 つ足さないように、順に行う */
@@ -43,7 +46,7 @@ export function createAppTerminal(deps: {
     if (!g) return;
     const link = () =>
       g.list.find((l) => l.id === made) ??
-      g.list.find((l) => {
+      (g.extras.some((x) => x.id === pane) ? g.list : []).find((l) => {
         const p = deps.places?.()?.[l.id];
         return p?.target === pane && p.dir === "down";
       });
@@ -52,7 +55,7 @@ export function createAppTerminal(deps: {
     if (act === "hide" || (act === "toggle" && seen)) {
       // 隠すのは、App のペインだけを出すこと（ターミナルは止めない）
       if (!seen) return;
-      g.activateExtra(pane);
+      g.activatePane(pane);
       deps.zoom();
       return;
     }

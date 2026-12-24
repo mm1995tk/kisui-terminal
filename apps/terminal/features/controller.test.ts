@@ -251,4 +251,56 @@ describe("App のペインの隣のターミナル", () => {
     assert.deepEqual(sent("term.input").at(-1)?.termId, "t2");
     again.dispose();
   });
+
+  it("ターミナルの場所に出した App は、そのターミナルを下に分ける。人が前に分けたターミナルは使わない", async () => {
+    const calls: { method: string; params: any }[] = [];
+    const port: TermPort = {
+      async request(method, params) {
+        calls.push({ method, params });
+        return (
+          method === "term.create" ? { termId: "t3", pid: 1 } : {}
+        ) as never;
+      },
+      ackTerm() {},
+    };
+    const x1 = {
+      id: "x1",
+      kind: "app",
+      app: "editor",
+      over: "t1",
+      path: "/a",
+      mime: "",
+      size: 0,
+    } as const;
+    const group = new TermGroup(
+      port,
+      { id: "w1", terms: ["t1", "t2"], extras: [x1] },
+      () => {},
+    );
+    const { terminals, dispose } = setup(
+      ws({
+        terms: ["t1", "t2"],
+        extras: [x1],
+        places: { t2: { target: "t1", dir: "down" } },
+      }),
+      group,
+    );
+    const at = { target: "local", ws: "w1", pane: "t1" };
+    const sent = (m: string) =>
+      calls.filter((c) => c.method === m).map((c) => c.params);
+
+    await terminals.appTerminal(at, "run", "make");
+    assert.deepEqual(
+      sent("term.create").map((p) => p.split),
+      [{ target: "t1", dir: "down" }],
+    );
+    assert.deepEqual(
+      sent("term.input").map((p) => p.termId),
+      ["t3"],
+    );
+    await terminals.appTerminal(at, "hide", "");
+    assert.equal(terminals.zoomed(), true);
+    assert.equal(group.activeId, "t1");
+    dispose();
+  });
 });
