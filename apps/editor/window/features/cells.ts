@@ -122,7 +122,7 @@ export function cutStart(s: string, w: number, head: string): string {
   return head + gs.slice(at).join("");
 }
 
-/** 行の文字の並び spans の、桁 col にある文字。無ければ空。 */
+/** 行の文字の並び spans の、桁 col から始まる文字。無いか、文字の途中なら空（文字は先頭の桁に描いてある）。 */
 export function charAt(
   spans: readonly Span[] | null | undefined,
   col: number,
@@ -134,12 +134,11 @@ export function charAt(
       at += w;
       continue;
     }
-    // 幅の決められた 1 文字は、先頭の桁に描く
     if (span.w !== undefined) return at === col ? span.s : "";
     if (ASCII.test(span.s)) return span.s[col - at] ?? "";
     for (const { segment: g } of segments.segment(span.s)) {
       const gw = kindOf(g).w;
-      if (col < at + gw) return g;
+      if (col < at + gw) return at === col ? g : "";
       at += gw;
     }
   }
