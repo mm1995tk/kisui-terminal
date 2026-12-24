@@ -1,7 +1,10 @@
 package markdown
 
 import (
+	"runtime"
+	"runtime/debug"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -20,13 +23,27 @@ func nestingDepth(blocks []Block) int {
 // repeatTo is s repeated up to n bytes.
 func repeatTo(s string, n int) string { return strings.Repeat(s, n/len(s)) }
 
-// renderTime is the shortest of a few renders of src, so that a moment when
-// other tests take the CPU does not count.
-func renderTime(src string, chooser func(int, bool) bool) (time.Duration, Doc) {
+// cpuTime is the CPU time this process has used. Unlike the time on the clock,
+// it does not go on while other tests have the CPU.
+func cpuTime(t *testing.T) time.Duration {
+	t.Helper()
+	var u syscall.Rusage
+	if err := syscall.Getrusage(syscall.RUSAGE_SELF, &u); err != nil {
+		t.Fatal(err)
+	}
+	return time.Duration(u.Utime.Nano() + u.Stime.Nano())
+}
+
+// renderTime is the least CPU time of a few renders of src. The garbage
+// collector stays off during a render: its work depends on more than the text.
+func renderTime(t *testing.T, src string, chooser func(int, bool) bool) (time.Duration, Doc) {
+	t.Helper()
+	defer debug.SetGCPercent(debug.SetGCPercent(-1))
 	best := time.Duration(0)
 	var doc Doc
 	for i := range 3 {
-		start := time.Now()
+		runtime.GC()
+		start := cpuTime(t)
 		doc = render(src, 80, Opts{
 			DetailsOpen: chooser,
 			Mermaid:     nil,
@@ -39,7 +56,7 @@ func renderTime(src string, chooser func(int, bool) bool) (time.Duration, Doc) {
 			seq:         nil,
 			lex:         nil,
 		}, uncolored)
-		if took := time.Since(start); i == 0 || took < best {
+		if took := cpuTime(t) - start; i == 0 || took < best {
 			best = took
 		}
 	}
@@ -48,8 +65,8 @@ func renderTime(src string, chooser func(int, bool) bool) (time.Duration, Doc) {
 
 // TestManyDetailsAreQuick looks for work that grows faster than the size of
 // the text. A render is too slow only when it takes long and also grows more
-// than twice as fast as the text: a slow machine or a busy CPU makes the
-// render slow, but not its growth.
+// than twice as fast as the text: a slow machine makes the render slow, but not
+// its growth.
 func TestManyDetailsAreQuick(t *testing.T) {
 	const size = 64 << 10
 	cases := map[string]func(n int) string{
@@ -71,7 +88,7 @@ func TestManyDetailsAreQuick(t *testing.T) {
 	for name, gen := range cases {
 		src := gen(size)
 		for how, chooser := range choosers {
-			took, doc := renderTime(src, chooser)
+			took, doc := renderTime(t, src, chooser)
 			if len(doc.Lines) == 0 {
 				t.Errorf("%s, %s: nothing is shown", name, how)
 			}
@@ -80,19 +97,7 @@ func TestManyDetailsAreQuick(t *testing.T) {
 			}
 			// A quarter of the text should take about a quarter of the time;
 			// work that grows with the square of the text takes a sixteenth.
-			// Other tests may take the CPU during one of the two measurements
-			// only, so both are taken again, in turn, before the growth counts.
-			quarter := gen(size / 4)
-			small, _ := renderTime(quarter, chooser)
-			for range 5 {
-				if took <= 8*small {
-					break
-				}
-				again, _ := renderTime(src, chooser)
-				took = min(took, again)
-				again, _ = renderTime(quarter, chooser)
-				small = min(small, again)
-			}
+			small, _ := renderTime(t, gen(size/4), chooser)
 			if took > 8*small {
 				t.Errorf("%s, %s: took %v, and %v for a quarter of the text", name, how, took, small)
 			}
