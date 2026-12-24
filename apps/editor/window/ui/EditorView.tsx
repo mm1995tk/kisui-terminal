@@ -14,7 +14,6 @@ import {
 import { IS_MAC } from "#gui/features/commands/guiKeys.ts";
 import { spot, type Box, type Cell } from "../features/geometry.ts";
 import { onRow, pressesThrough } from "../features/popups.ts";
-import type { ScrollPos } from "../features/scrollEase.ts";
 import {
   activePane,
   EditorStore,
@@ -22,6 +21,7 @@ import {
   type Outside,
   type Shapes,
 } from "../features/store.ts";
+import type { SavedScroll } from "../features/textScroll.ts";
 import type { Border, Popup, ToEditor } from "../features/wire.ts";
 import { T } from "#gui/i18n/index.ts";
 import { monoFontsReady } from "#gui/ui/styles/fonts.ts";
@@ -207,7 +207,7 @@ function Screen(
   const [layout, setLayout] = createSignal(0);
   const texts = new Map<string, PlacedText>();
   const [textsRev, setTextsRev] = createSignal(0);
-  const positions = new Map<string, ScrollPos>();
+  const positions = new Map<string, SavedScroll>();
   const [regionEl, setRegion] = createSignal<HTMLElement>();
   const boxOf = (el: HTMLElement | undefined): Box => {
     if (!el) return { left: 0, top: 0, right: 0, bottom: 0 };

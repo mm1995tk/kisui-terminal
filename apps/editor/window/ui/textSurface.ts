@@ -17,13 +17,14 @@ import {
 } from "../features/geometry.ts";
 import { rowAt } from "../features/held.ts";
 import { Holder } from "../features/hold.ts";
-import { ScrollEase, type ScrollPos } from "../features/scrollEase.ts";
+import type { ScrollPos } from "../features/scrollEase.ts";
 import type {
   EditorStore,
   HeldText,
   Row,
   ScrollAsk,
 } from "../features/store.ts";
+import { TextScroll, type SavedScroll } from "../features/textScroll.ts";
 import type { Line, Place, TextView, ToEditor } from "../features/wire.ts";
 import { ChunkRows } from "./chunkRows.ts";
 import {
@@ -37,13 +38,6 @@ import {
 } from "./rowDom.ts";
 import { ScrollBar } from "./scrollBar.ts";
 import { colorOf, SpanMaker } from "./spans.ts";
-
-/** 人がスクロールしている間、位置を shj に知らせる間隔（ms）。 */
-const REPORT_MS = 50;
-/** shj に頼まれて動いた後、落ち着いてから位置を知らせるまでの時間（ms）。続けて頼まれている間は知らせない。 */
-const SETTLE_MS = 150;
-/** 頼まれた先の行がまだ無いとき、届くのを待つ時間の上限（ms）。待つ間は、今の所を出しておく。 */
-const WAIT_LINES_MS = 250;
 
 /** 置き場の要素。 */
 export interface SurfaceEls {
@@ -88,35 +82,21 @@ export class TextSurface {
 
   private view: TextView;
   private look: RowLook;
-  /** 見えている所。スクロールの位置と大きさの控え */
-  private readonly port: TextPort = {
-    top: 0,
-    left: 0,
+  /** 見えている高さと幅（px）、行番号の場所の幅（桁） */
+  private readonly size = {
     height: 0,
     width: 0,
     // applyView が、最初に必ず当てる
     gutter: -1,
   };
-  private down = true;
+  /** 動ける端（px） */
+  private end: ScrollPos = { top: 0, left: 0 };
+  private readonly scroll: TextScroll;
   private raf = 0;
   private overlayRange = { from: 0, to: 0 };
   private readonly holder = new Holder();
-  private readonly ease = new ScrollEase();
-  /** shj に頼まれて、行が届くのを待っている位置 */
-  private waiting: { to: ScrollPos; jump: boolean; timer: number } | undefined;
   private readonly still = matchMedia("(prefers-reduced-motion: reduce)");
-  /** 自分で動かした位置。scroll の知らせが来たとき、人が動かしたものと見分ける */
-  private set: ScrollPos | undefined;
-  /** 反対側に合わせて動かした位置。反対側に返して、動きを戻さないため */
-  private led: ScrollPos | undefined;
-  private reported: ScrollPos = { top: 0, left: 0 };
-  /** 最後に受け取った、スクロールの頼みの番号 */
-  private asked = 0;
-  private reportTimer = 0;
-  private settle = 0;
   private readonly followers = new Set<() => void>();
-  /** 一緒にスクロールする文章（差分の反対側） */
-  private peer: TextSurface | undefined;
 
   constructor(o: {
     key: string;
@@ -161,24 +141,38 @@ export class TextSurface {
       },
       dress: (first, rows) => this.dress(first, rows),
     });
-    const move = (to: Partial<ScrollPos>) => {
-      this.stop();
-      this.drive({ ...this.position, ...to }, true);
-    };
+    const { scroll } = o.els;
+    this.scroll = new TextScroll(
+      {
+        write: (to) => {
+          scroll.scrollTop = to.top;
+          scroll.scrollLeft = to.left;
+          return this.read();
+        },
+        end: () => this.end,
+        has: (top) => this.has(top),
+        hold: (top) => this.hold(top),
+        moved: () => this.moved(),
+        nextFrame: () => this.schedule(),
+        still: () => this.still.matches,
+        report: (at) => this.send({ t: "view", key: this.key, ...at }),
+      },
+      o.cell,
+    );
     this.vbar = new ScrollBar(
       o.els.vbar,
       false,
-      () => this.port.top,
-      (top) => move({ top }),
+      () => this.scroll.at.top,
+      (top) => this.scroll.drag({ top }),
     );
     this.hbar = new ScrollBar(
       o.els.hbar,
       true,
-      () => this.port.left,
-      (left) => move({ left }),
+      () => this.scroll.at.left,
+      (left) => this.scroll.drag({ left }),
     );
-    o.els.scroll.addEventListener("scroll", this.onScroll, { passive: true });
-    o.els.scroll.addEventListener("wheel", this.onWheel, { passive: true });
+    scroll.addEventListener("scroll", this.onScroll, { passive: true });
+    scroll.addEventListener("wheel", this.onWheel, { passive: true });
     this.applyView();
   }
 
@@ -188,7 +182,7 @@ export class TextSurface {
 
   /** 今見えている所。 */
   get seen(): Readonly<TextPort> {
-    return this.port;
+    return { ...this.size, ...this.scroll.at };
   }
 
   /** 見えている所が動いた・大きさが変わったときに呼ぶものを足す。返す関数で外す。 */
@@ -198,28 +192,20 @@ export class TextSurface {
   }
 
   /** 差分の反対側とつなぎ、同じ位置にスクロールさせる。 */
-  link(peer: TextSurface | undefined): void {
-    this.peer = peer;
-    if (peer) this.lead({ top: peer.port.top, left: peer.port.left }, false);
+  link(peer: TextSurface): void {
+    this.scroll.link(peer.scroll);
   }
 
   /** 大きさ（px）が変わった。隠れている間は 0。 */
   resized(width: number, height: number): void {
-    const { port } = this;
-    if (width === port.width && height === port.height) return;
-    const back = port.height === 0 && port.top > 0;
-    port.width = width;
-    port.height = height;
-    if (height === 0) return;
-    this.sizeBody();
-    // 隠れている間に位置を失っていたら戻す。大きさが変わると、WebView が位置を直していることもある
-    const { scroll } = this.els;
-    if (back) scroll.scrollTop = port.top;
-    port.top = scroll.scrollTop;
-    port.left = scroll.scrollLeft;
-    this.leadPeer();
-    this.draw();
-    this.moved();
+    const { size } = this;
+    if (width === size.width && height === size.height) return;
+    size.width = width;
+    size.height = height;
+    if (height > 0) this.sizeBody();
+    // 大きさが変わると、WebView が位置を直していることがある
+    this.scroll.resized(height, this.read());
+    if (height > 0) this.moved();
   }
 
   /** 行のほか（カーソル・選択・行番号の幅・印）が変わった。 */
@@ -240,14 +226,13 @@ export class TextSurface {
   linesChanged(other: boolean): void {
     if (other) {
       this.holder.reset();
-      this.stop();
+      this.scroll.stop();
     }
     this.sizeBody();
     this.rows.update(this.held.total);
     this.overlay();
-    this.draw();
-    if (this.waiting && this.has(this.waiting.to.top)) this.go();
     this.moved();
+    this.scroll.linesCame();
   }
 
   /** 画像が届いた。 */
@@ -258,194 +243,62 @@ export class TextSurface {
   /** 最初から始まった。頼んだことを忘れる（位置は、この後 shj が決める）。 */
   renew(): void {
     this.holder.reset();
-    this.stop();
+    this.scroll.renew();
   }
 
-  /** 今の位置（px）。 */
-  get position(): ScrollPos {
-    return { top: this.port.top, left: this.port.left };
+  /** 今の位置。作り直した部品に startAt で渡す。 */
+  get position(): SavedScroll {
+    return this.scroll.saved;
   }
 
   /** 前に出していた位置から始める（置き場所が替わって作り直したとき）。 */
-  startAt(pos: ScrollPos): void {
-    this.put(pos, false);
+  startAt(pos: SavedScroll): void {
+    this.scroll.restore(pos);
   }
 
-  /**
-   * shj に頼まれて、行 top・桁 left へ動かす。jump なら続けて動かさない（別の文章に替わったとき）。
-   * 行がまだ無ければ、頼んで、届いてから動かす。
-   */
-  scrollTo({ top, left, n }: ScrollAsk, jump: boolean): void {
-    this.asked = n;
-    const to = {
-      top: Math.min(top * this.cell.h, this.maxTop()),
-      left: left * this.cell.w,
-    };
-    const goal = this.goal;
-    if (goal?.top === to.top && goal.left === to.left) return;
-    // 差分の反対側が同じ所へ動いている。つないであるので、付いて動く
-    if (this.peer?.goal?.top === to.top) return;
-    clearTimeout(this.waiting?.timer);
-    this.waiting = {
-      to,
-      jump,
-      timer: window.setTimeout(() => this.go(), WAIT_LINES_MS),
-    };
-    if (this.port.height === 0 || this.has(to.top)) this.go();
-    else this.hold(to.top);
+  /** shj に頼まれて、行 top・桁 left へ動かす。jump なら続けて動かさない（別の文章に替わったとき）。 */
+  scrollTo(to: ScrollAsk, jump: boolean): void {
+    this.scroll.ask(to, jump);
   }
 
   /** 画面の (x, y)（見えている所の左上から。px）の行と桁。 */
   at(x: number, y: number): Place {
-    return hit(x, y, this.port, this.cell);
+    return hit(x, y, this.seen, this.cell);
   }
 
   dispose(): void {
     this.els.scroll.removeEventListener("scroll", this.onScroll);
     this.els.scroll.removeEventListener("wheel", this.onWheel);
     cancelAnimationFrame(this.raf);
-    clearTimeout(this.reportTimer);
-    clearTimeout(this.settle);
-    clearTimeout(this.waiting?.timer);
-    this.peer = undefined;
+    this.scroll.dispose();
   }
 
   // ---- スクロール ----
 
-  /** 向かっている位置。 */
-  private get goal(): ScrollPos | undefined {
-    return this.ease.goal ?? this.waiting?.to;
-  }
-
-  /** 反対側に合わせて動かす。 */
-  private lead(to: ScrollPos, byUser: boolean): void {
-    this.stop();
-    this.led = to;
-    this.put(to, byUser);
-  }
-
-  private maxTop(): number {
-    return Math.max(0, this.held.total * this.cell.h - this.port.height);
+  private read(): ScrollPos {
+    const { scrollTop, scrollLeft } = this.els.scroll;
+    return { top: scrollTop, left: scrollLeft };
   }
 
   /** 位置 top（px）で見えるはずの行を、全部持っているか。 */
   private has(top: number): boolean {
     const h = this.held;
     const first = Math.floor(top / this.cell.h);
-    const last = Math.ceil((top + this.port.height) / this.cell.h);
+    const last = Math.ceil((top + this.size.height) / this.cell.h);
     return first >= h.from && Math.min(last, h.total) <= h.from + h.rows.length;
   }
 
-  /** 待っていた位置へ動き始める。 */
-  private go(): void {
-    const w = this.waiting;
-    if (!w) return;
-    clearTimeout(w.timer);
-    this.waiting = undefined;
-    const to = { ...w.to, top: Math.min(w.to.top, this.maxTop()) };
-    this.drive(
-      this.ease.start(performance.now(), this.port, to, {
-        height: this.port.height,
-        rowPx: this.cell.h,
-        still: w.jump || this.still.matches,
-      }),
-      false,
-    );
-    if (this.ease.active) this.schedule();
-    this.settleLater();
-  }
+  private readonly onWheel = () => this.scroll.halt();
 
-  /** 人がスクロールし始めたので、頼まれた動きをやめる。 */
-  private stop(): void {
-    this.ease.cancel();
-    clearTimeout(this.waiting?.timer);
-    this.waiting = undefined;
-  }
+  private readonly onScroll = () => this.scroll.scrolled(this.read());
 
-  /** 位置を動かし、反対側も同じ画面の更新で動かす。 */
-  private drive(to: ScrollPos, byUser: boolean): void {
-    this.led = undefined;
-    this.put(to, byUser);
-    this.peer?.lead(to, byUser);
-  }
-
-  /** 位置を動かす。byUser は、人が動かしたか（知らせ方が違う）。 */
-  private put(to: ScrollPos, byUser: boolean): void {
-    const { scroll } = this.els;
-    if (Math.abs(to.top - this.port.top) >= 0.5) scroll.scrollTop = to.top;
-    if (Math.abs(to.left - this.port.left) >= 0.5) scroll.scrollLeft = to.left;
-    this.set = byUser ? undefined : to;
-  }
-
-  private readonly onWheel = () => this.stop();
-
-  private readonly onScroll = () => {
-    const top = this.els.scroll.scrollTop;
-    const left = this.els.scroll.scrollLeft;
-    const { port } = this;
-    if (top === port.top && left === port.left) return;
-    if (top !== port.top) this.down = top > port.top;
-    port.top = top;
-    port.left = left;
-    const near = (p: ScrollPos | undefined) =>
-      p && Math.abs(top - p.top) < 1.5 && Math.abs(left - p.left) < 1.5;
-    if (!near(this.led)) this.led = undefined;
-    // 自分で動かした分は、落ち着いてから知らせる
-    if (near(this.set)) this.settleLater();
-    else {
-      this.set = undefined;
-      this.reportSoon();
-    }
-    this.leadPeer();
-    this.draw();
-    this.moved();
-  };
-
-  /** 見えている所が動いたことを、付いて動くものに伝える。 */
+  /** 見えている所が動いた。描き直し、付いて動くものに伝える。 */
   private moved(): void {
-    this.vbar.place(this.port.top);
-    this.hbar.place(this.port.left);
+    const { top, left } = this.scroll.at;
+    this.draw();
+    this.vbar.place(top);
+    this.hbar.place(left);
     for (const f of this.followers) f();
-  }
-
-  /** 反対側を、同じ位置に動かす。位置を書くとレイアウトが走るので、行を置き換える前に呼ぶ。 */
-  private leadPeer(): void {
-    const { peer, port } = this;
-    if (!peer || this.led) return;
-    if (
-      Math.abs(peer.port.top - port.top) >= 0.5 ||
-      Math.abs(peer.port.left - port.left) >= 0.5
-    )
-      peer.lead(this.position, !this.set);
-  }
-
-  private reportSoon(): void {
-    if (this.reportTimer) return;
-    this.reportTimer = window.setTimeout(() => {
-      this.reportTimer = 0;
-      // shj に頼まれて動いている間は、着いてから知らせる
-      if (!this.goal) this.report();
-    }, REPORT_MS);
-  }
-
-  private settleLater(): void {
-    clearTimeout(this.settle);
-    this.settle = window.setTimeout(() => {
-      if (this.ease.active || this.waiting) this.settleLater();
-      else this.report();
-    }, SETTLE_MS);
-  }
-
-  private report(): void {
-    if (this.port.height === 0) return;
-    // 行の途中で止まっているときは、少しでも見えている行を先頭とする
-    const at = {
-      top: Math.floor(this.port.top / this.cell.h + 0.02),
-      left: Math.round(this.port.left / this.cell.w),
-    };
-    if (at.top === this.reported.top && at.left === this.reported.left) return;
-    this.reported = at;
-    this.send({ t: "view", key: this.key, ...at, n: this.asked });
   }
 
   // ---- 描く ----
@@ -455,21 +308,19 @@ export class TextSurface {
     if (this.raf) return;
     this.raf = requestAnimationFrame((now) => {
       this.raf = 0;
-      const to = this.ease.at(now);
-      if (to) {
-        this.drive(to, false);
-        this.schedule();
-      }
+      this.scroll.step(now);
+      if (this.scroll.easing) this.schedule();
       this.draw();
     });
   }
 
   /** 今の位置の周りのかたまりをそろえ、足りない行を頼む。 */
   private draw(): void {
-    const { port, cell, held } = this;
-    if (port.height === 0) return;
+    const { scroll, cell, held } = this;
+    const { height } = this.size;
+    if (height === 0) return;
     if (held.total > 0) {
-      const v = { top: port.top, height: port.height, down: this.down };
+      const v = { top: scroll.at.top, height, down: scroll.down };
       if (this.rows.arrange(planDraw(v, held.total, cell.h))) this.schedule();
     }
     const range = this.rows.range();
@@ -478,18 +329,18 @@ export class TextSurface {
       range.to !== this.overlayRange.to
     )
       this.overlay();
-    this.hold(this.waiting?.to.top ?? port.top);
+    this.hold(scroll.next);
   }
 
   /** 位置 top（px）を見るのに要る行を、足りなければ頼む。 */
   private hold(top: number): void {
-    const { held, cell, port } = this;
+    const { held, cell } = this;
     const ask = this.holder.next(
       {
         from: Math.floor(top / cell.h),
-        to: Math.ceil((top + port.height) / cell.h),
+        to: Math.ceil((top + this.size.height) / cell.h),
       },
-      this.down,
+      this.scroll.down,
       { from: held.from, to: held.from + held.rows.length },
       held.total,
     );
@@ -498,13 +349,13 @@ export class TextSurface {
 
   /** view のうち、行の中身に関わらないものを当てる。 */
   private applyView(): void {
-    const { view, port, look } = this;
+    const { view, size, look } = this;
     const was = look.edit;
     const edit = view.edit;
     this.look = { ...look, edit, side: view.side ?? "" };
     const gutter = gutterCols(edit);
-    if (gutter !== port.gutter) {
-      port.gutter = gutter;
+    if (gutter !== size.gutter) {
+      size.gutter = gutter;
       this.els.body.style.setProperty("--ed-gutter", `${gutter}ch`);
       this.els.gutter.hidden = gutter === 0;
       this.sizeBody();
@@ -525,19 +376,23 @@ export class TextSurface {
   }
 
   private sizeBody(): void {
-    const { port, cell, held } = this;
+    const { size, cell, held } = this;
     const height = held.total * cell.h;
     // 幅の数え方の端数で 1 桁に満たないはみ出しが出ても、横には動かさない
-    const text = (port.gutter + held.wide) * cell.w;
-    const width = text > port.width + cell.w ? text + cell.w : 0;
+    const text = (size.gutter + held.wide) * cell.w;
+    const width = text > size.width + cell.w ? text + cell.w : 0;
+    this.end = {
+      top: Math.max(0, height - size.height),
+      left: Math.max(0, width - size.width),
+    };
     const { style } = this.els.body;
     style.height = `${height}px`;
     style.width = width ? `${width}px` : "100%";
-    style.setProperty("--ed-view", `${port.width}px`);
-    this.vbar.resize(port.height, height, port.height);
-    this.vbar.place(port.top);
-    this.hbar.resize(port.width, width, port.width);
-    this.hbar.place(port.left);
+    style.setProperty("--ed-view", `${size.width}px`);
+    this.vbar.resize(size.height, height, size.height);
+    this.vbar.place(this.scroll.at.top);
+    this.hbar.resize(size.width, width, size.width);
+    this.hbar.place(this.scroll.at.left);
     this.vbar.setMarks(
       this.view.bar,
       held.total,
