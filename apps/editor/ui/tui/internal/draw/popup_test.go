@@ -19,7 +19,7 @@ func span(text, link string) core.Span {
 // total on.
 func reading(w, top, total int, lines ...core.PaneLine) core.Text {
 	return core.Text{
-		ID: "", Head: core.NoBar(), View: core.Viewport{Top: top, Rows: len(lines), Cols: w, Left: 0, Total: total}, Lines: lines,
+		ID: "", Head: core.NoBar(), View: core.Viewport{Top: top, Rows: len(lines), Cols: w, Left: 0, Total: total}, From: top, Lines: lines,
 		Edit: nil, Side: core.SideNone, Dim: false, Images: nil, Bar: nil,
 	}
 }

@@ -95,6 +95,7 @@ func textOf(total int, side core.DiffSide, lines ...core.PaneLine) core.Text {
 		ID:     "",
 		Head:   core.NoBar(),
 		View:   core.Viewport{Top: 0, Rows: len(lines), Cols: 0, Left: 0, Total: len(lines)},
+		From:   0,
 		Lines:  lines,
 		Edit:   &edit,
 		Side:   side,
