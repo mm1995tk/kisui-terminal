@@ -18,12 +18,15 @@ export interface AppOutside {
    * "user"（人が押したリンク）なら、開けなかったことは、置かれた画面が人に知らせる
    */
   openUrl(url: string, by: "app" | "user"): Promise<void>;
-  /** 隣のターミナル（無ければ、下に分けて、環境変数 env を渡して足す） */
+  /**
+   * 隣のターミナル（無ければ、下に分けて、環境変数 env を渡して足す）。text は、run と paste では打つ文字、cd では移る先の絶対パス。
+   * cd が断られたら、画面には出さず、理由を持って失敗する
+   */
   terminal(
     act: AppTerminalAct,
     text: string,
     env?: Readonly<Record<string, string>>,
-  ): void;
+  ): Promise<void>;
   /** 部品の大きさなどの記録（この PC だけ） */
   store: KeyValueStore | undefined;
 }

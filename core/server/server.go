@@ -654,13 +654,13 @@ func (s *Server) currentRev() int64 {
 }
 
 // orderedLane は、届いた順に 1 件ずつ受ける要求の列（rpc.Options.Ordered）。打ったキーの順を守るため。
-//   - term.input は、ターミナルごとに別の列。入力を読まないターミナルがあっても、ほかのターミナルは待たない。
+//   - term.input と term.cd は、ターミナルごとに別の列。入力を読まないターミナルがあっても、ほかのターミナルは待たない。
 //   - app.open と app.send は 1 つの列。app.open の返事の received に、先に届いた app.send を全部数える。どちらも待つ仕事をしない。
 func orderedLane(req *rpc.Message) string {
 	switch req.Method {
 	case "app.open", "app.send":
 		return "app"
-	case "term.input":
+	case "term.input", "term.cd":
 		var p struct {
 			TermID string `json:"termId"`
 		}

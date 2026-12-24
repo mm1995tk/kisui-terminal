@@ -209,6 +209,9 @@ export const en = {
   "err.workspace.create": "Could not create a workspace on {machine}",
   "err.workspace.close": "Could not close {name}",
   "err.workspace.rename": "Could not rename the tab on {machine}",
+  "err.cd.send": "Could not send cd to the terminal: {error}",
+  "err.cd.running":
+    "Did not cd: a program is running in the terminal. Finish it and try again.",
   "err.url.open": "Could not open the URL",
   "err.url.scheme": "Only http and https URLs can be opened: {url}",
   "err.url.openWindow": "Could not open the URL in a Detached Window",

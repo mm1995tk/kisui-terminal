@@ -369,7 +369,7 @@ func TestMenuOfANode(t *testing.T) {
 		{row: 0, act: "copyName", of: "copy", want: `{"t":"copy","text":"it's"}`},
 		{row: 1, act: "copyRel", of: "copy", want: `{"t":"copy","text":"a.txt"}`},
 		{row: 1, act: "copyAbs", of: "copy", want: fmt.Sprintf(`{"t":"copy","text":%q}`, filepath.Join(s.core.Root, "a.txt"))},
-		{row: 0, act: "cd", of: "terminal", want: fmt.Sprintf(`{"t":"terminal","do":"run","text":%q}`, "cd '"+filepath.Dir(dir)+`/it'\''s'`)},
+		{row: 0, act: "cd", of: "terminal", want: fmt.Sprintf(`{"t":"terminal","do":"cd","text":%q}`, dir)},
 	} {
 		do(c.row, c.act)
 		if got := next(t, s, w, c.of); got != c.want {
@@ -387,6 +387,15 @@ func TestMenuOfANode(t *testing.T) {
 			t.Errorf("%s asks with %s", c.act, got)
 		}
 		press(s, "esc")
+	}
+}
+
+// The person sees why the window did not do something with the terminal.
+func TestTerminalFailed(t *testing.T) {
+	s, w := open(t, map[string]string{"a.txt": "x\n"})
+	send(s, `{"t":"terminalFailed","error":"a program is running"}`)
+	if got := next(t, s, w, "foot"); !strings.Contains(got, "a program is running") {
+		t.Errorf("the status line is %s", got)
 	}
 }
 

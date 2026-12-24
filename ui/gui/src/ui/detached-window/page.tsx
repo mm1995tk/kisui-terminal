@@ -221,7 +221,7 @@ export function DetachedWindowPage(props: {
           .catch(() => {}),
       copied: () => {},
       openUrl: () => Promise.reject(new Error(T("app.detachedUrl"))),
-      terminal: (act, text) => void terminal(act, text),
+      terminal: (act, text) => terminal(act, text),
       store: undefined,
     };
   }

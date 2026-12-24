@@ -1,11 +1,43 @@
 // App のペインの隣のターミナル：App（エディタなど）の頼みで出し、隠し、行を走らせる。Main Window と Detached Window の画面で使う。
 import type { AppTerminalAct } from "#gui/features/apps/port.ts";
+import { closeRefusal } from "#gui/features/sessions/closing.ts";
+import { T } from "#gui/i18n/index.ts";
 import type { TermId } from "#gui/infrastructure/rpc/protocol.ts";
+import { RpcError } from "#gui/infrastructure/rpc/message.ts";
 import type { TermGroup } from "./group.ts";
+import type { TermLink } from "./link.ts";
+
+/** 足したばかりのシェルが、設定ファイルのコマンドを終えるのを待つ間隔（ms）と回数。 */
+const START_WAIT_MS = 100;
+const START_TRIES = 20;
+
+const running = (e: unknown) => closeRefusal(e, false) === "running";
+
+/** ターミナル link のシェルに、フォルダ path へ移ってもらう。断られたら、人に見せる理由を持って投げる。 */
+async function cd(
+  link: TermLink | undefined,
+  path: string,
+  /** 足したばかりか */
+  fresh: boolean,
+): Promise<void> {
+  for (let left = fresh ? START_TRIES : 1; link; left--)
+    try {
+      return await link.cd(path);
+    } catch (e) {
+      if (!running(e))
+        throw new Error(
+          T("err.cd.send", {
+            error: e instanceof RpcError ? e.reason : String(e),
+          }),
+        );
+      if (left <= 1) throw new Error(T("err.cd.running"));
+      await new Promise((r) => setTimeout(r, START_WAIT_MS));
+    }
+}
 
 /**
  * App のペイン pane（ターミナルの場所に出している App なら、そのターミナル）の隣のターミナルに頼む関数を作る。ペイン 1 つに 1 つ作り、
- * 使い続ける。
+ * 使い続ける。cd が断られたら、理由を持って失敗する。
  */
 export function createAppTerminal(deps: {
   pane: string;
@@ -42,7 +74,7 @@ export function createAppTerminal(deps: {
   ): Promise<void> {
     const g = deps.group();
     if (!g) return;
-    const types = act === "run" || act === "paste";
+    const types = act === "run" || act === "paste" || act === "cd";
     const sure = !types || g.extras.some((x) => x.id === pane);
     const link = () =>
       g.list.find((l) => l.id === made) ??
@@ -59,12 +91,16 @@ export function createAppTerminal(deps: {
       deps.zoom();
       return;
     }
+    // 断られたら、キーは App に残す
+    if (used && act === "cd") await cd(used, text, false);
     if (used) deps.show(used.id);
     else {
       made = await deps.split(env);
       if (made === undefined) return;
     }
-    if (types)
+    if (act === "cd") {
+      if (!used) await cd(link(), text, true);
+    } else if (types)
       link()?.input(
         new TextEncoder().encode(act === "run" ? `${text}\r` : text),
       );

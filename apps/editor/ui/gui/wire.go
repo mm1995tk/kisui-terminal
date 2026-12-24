@@ -134,11 +134,13 @@ type imageMsg struct {
 }
 
 // terminalMsg is something to do with the terminal beside the editor: show it
-// or hide it (toggle), type Text there and run it (run) or only type it (paste).
+// or hide it (toggle), type Text there and run it (run) or only type it (paste),
+// or take its shell to the folder Text (cd), which the window refuses with
+// terminalFailed while another program runs there.
 // Env ("NAME=value") is for a terminal that is made for this.
 type terminalMsg struct {
 	T    string   `json:"t"`  // terminal
-	Do   string   `json:"do"` // toggle, show, hide, run, paste
+	Do   string   `json:"do"` // toggle, show, hide, run, paste, cd
 	Text string   `json:"text,omitempty"`
 	Env  []string `json:"env,omitempty"`
 }
@@ -428,6 +430,7 @@ type request struct {
 	On bool `json:"on"`
 
 	// opened: how an openUrl went; Error is empty when it worked.
+	// terminalFailed: why the window did not do what a terminal message asked.
 	Error string `json:"error"`
 
 	// close: the person closes the pane.

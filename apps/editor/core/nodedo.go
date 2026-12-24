@@ -79,7 +79,7 @@ func (a *Core) DoNode(i int, id string, act NodeAct) []Effect {
 			a.Status.Fail(msg.Err("app.cdcontrol", cells.Visible(n.Name)))
 			break
 		}
-		a.port.TermRun("cd " + shellQuote(n.Path))
+		a.port.TermCd(n.Path)
 	}
 	return effs
 }
@@ -90,6 +90,3 @@ func (a *Core) DoNode(i int, id string, act NodeAct) []Effect {
 func typable(path string) bool {
 	return utf8.ValidString(path) && !strings.ContainsFunc(path, unicode.IsControl)
 }
-
-// shellQuote is s as one word of a shell.
-func shellQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }

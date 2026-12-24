@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { describe, it } from "node:test";
 
+import { T } from "#gui/i18n/index.ts";
+import { ErrorCode, RpcError } from "#gui/infrastructure/rpc/message.ts";
 import type { Workspace } from "#gui/infrastructure/rpc/protocol.ts";
 import type { Session } from "#gui/features/sessions/session.ts";
 import { TermGroup, type TermGroups } from "./group.ts";
@@ -283,6 +285,72 @@ describe("App のペインの隣のターミナル", () => {
     await terminals.appTerminal(at, "hide", "");
     assert.equal(terminals.zoomed(), true);
     assert.equal(group.activeId, "t1");
+    dispose();
+  });
+
+  it("App が頼む cd は、シェルが前面にいるときだけ打つ。断られたら、キーを移さず、理由を持って失敗する", async () => {
+    const calls: { method: string; params: any }[] = [];
+    /** term.cd を断る回数 */
+    let refuse = 0;
+    const port: TermPort = {
+      async request(method, params) {
+        calls.push({ method, params });
+        if (method === "term.cd" && refuse > 0) {
+          refuse--;
+          throw new RpcError({
+            code: ErrorCode.Busy,
+            message: "a program is running in the terminal: t2",
+            data: { reason: "running" },
+          });
+        }
+        return (
+          method === "term.create" ? { termId: "t2", pid: 1 } : {}
+        ) as never;
+      },
+      ackTerm() {},
+    };
+    const x1 = {
+      id: "x1",
+      kind: "app",
+      app: "editor",
+      path: "/a",
+      mime: "",
+      size: 0,
+    } as const;
+    const group = new TermGroup(
+      port,
+      { id: "w1", terms: ["t1"], extras: [x1] },
+      () => {},
+    );
+    group.activateExtra("x1");
+    const { terminals, dispose } = setup(
+      ws({ terms: [], extras: [x1] }),
+      group,
+    );
+    const at = { target: "local", ws: "w1", pane: "x1" };
+    const sent = (m: string) =>
+      calls.filter((c) => c.method === m).map((c) => c.params);
+
+    // 足したばかりのシェルが、設定ファイルのコマンドを動かしている間は待つ
+    refuse = 1;
+    await terminals.appTerminal(at, "cd", "/a/it's");
+    const cd = { termId: "t2", path: "/a/it's" };
+    assert.deepEqual(sent("term.cd"), [cd, cd]);
+    assert.equal(group.activeId, "t2");
+
+    group.activateExtra("x1");
+    refuse = 1;
+    await assert.rejects(terminals.appTerminal(at, "cd", "/b"), {
+      message: T("err.cd.running"),
+    });
+    assert.equal(sent("term.cd").length, 3);
+    assert.equal(group.activeId, "x1");
+
+    // 断られたあとの頼みは、続けて行う
+    await terminals.appTerminal(at, "cd", "/b");
+    assert.equal(group.activeId, "t2");
+    assert.equal(sent("term.create").length, 1);
+    assert.deepEqual(sent("term.input"), []);
     dispose();
   });
 });

@@ -495,6 +495,14 @@ export interface Requests {
     params: { termId: TermId; data: string };
     result: Record<string, never>;
   };
+  /**
+   * シェルにフォルダ path へ移ってもらう（打ちかけの行は消える）。シェルのほかのプログラムが前面にいれば busy
+   * （data.reason は "running"）で、path が制御文字を含めば invalid_params で断り、何も打たない
+   */
+  "term.cd": {
+    params: { termId: TermId; path: string };
+    result: Record<string, never>;
+  };
 
   "workspace.list": {
     params: Record<string, never>;

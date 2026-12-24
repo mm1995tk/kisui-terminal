@@ -287,15 +287,12 @@ function Screen(
     outside.store?.setItem(SHARES_KEY, JSON.stringify(next));
   };
 
+  const reason = (e: unknown) => (e instanceof Error ? e.message : String(e));
   /** shj に頼まれた URL を開き、結果を知らせる。 */
   const openAsked = (url: string) =>
     void outside.openUrl(url, "app").then(
       () => send({ t: "opened", error: "" }),
-      (e: unknown) =>
-        send({
-          t: "opened",
-          error: e instanceof Error ? e.message : String(e),
-        }),
+      (e: unknown) => send({ t: "opened", error: reason(e) }),
     );
 
   const ui: EditorUi = {
@@ -474,7 +471,9 @@ function Screen(
       case "openUrl":
         return openAsked(o.url);
       case "terminal":
-        return outside.terminal(o.act, o.text, o.env);
+        return void outside
+          .terminal(o.act, o.text, o.env)
+          .catch((e) => send({ t: "terminalFailed", error: reason(e) }));
       case "title":
         return props.onTitle(`${o.path}${o.dirty ? " ●" : ""}`);
       case "copied":

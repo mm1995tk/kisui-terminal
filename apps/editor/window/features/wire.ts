@@ -360,7 +360,8 @@ export interface ImageMsg {
   data: string;
 }
 
-export type TerminalDo = "toggle" | "show" | "hide" | "run" | "paste";
+/** cd では、text が移る先の絶対パス。できなければ terminalFailed を返す */
+export type TerminalDo = "toggle" | "show" | "hide" | "run" | "paste" | "cd";
 
 export interface TerminalMsg {
   t: "terminal";
@@ -468,6 +469,7 @@ export type ToEditor =
   | { t: "blob"; blob: string }
   | { t: "focus"; on: boolean }
   | { t: "opened"; error: string }
+  | { t: "terminalFailed"; error: string }
   | { t: "close" };
 
 /** switch で場合を分け切ったことを、型で確かめる。 */

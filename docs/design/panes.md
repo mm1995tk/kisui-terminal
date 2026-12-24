@@ -104,7 +104,7 @@ ui/cli・core/・dict/（kisui の土台）   App の名前だけを受け取り
 - App は、標準入力が閉じたら、片付けてすぐ終わる。標準出力には、メッセージ（1 行 1 件の JSON）だけを書く。
 - 描く component は `AppPort`（`ui/gui/src/features/apps/port.ts`）で App とやりとりする。`onUp` が呼ばれるたび（始めた・つなぎ直した）に、App に全部をもらい直す。
 - 枠（`ui/gui/src/ui/modules/apps/AppPane.tsx`）は土台が描く。App が落ちたら、理由と、始め直すボタン・閉じるボタンを出す。
-- コピー・URL を開く・隣のターミナルは、`AppViewProps` の `outside` に頼む。隣のターミナルは、最初の頼みで App の Pane を下に分けて足し、次からは同じものを使う。
+- コピー・URL を開く・隣のターミナルは、`AppViewProps` の `outside` に頼む。隣のターミナルは、最初の頼みで App の Pane を下に分けて足し、次からは同じものを使う。シェルをフォルダへ移す頼み（`cd`）は、シェルのほかのプログラムが前面で動いていれば断られ、理由が App に返るので、App が人に見せる（Main Window でも Detached Window でも同じ）。
 - App は、ターミナルの Pane の中に出すこともできる（ターミナルで `shj` と打ったとき。[gui-protocol.md](gui-protocol.md) の「ターミナルの場所に出す App」）。Pane は増えず、閉じるとターミナルに戻る。App と描く component は、どちらに出ているかを知らない。
 - Pane を閉じる頼みは、`closeRef` に渡した関数が先に受ける。App が保存していないものを確かめ、終わる（終了コード 0）と、Pane が閉じる。Tab ごと閉じるときは確かめない。
 

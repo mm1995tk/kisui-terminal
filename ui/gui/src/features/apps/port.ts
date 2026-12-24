@@ -34,5 +34,9 @@ export interface AppPort {
   send(messages: readonly unknown[]): void;
 }
 
-/** App が、隣のターミナルに頼むこと：出してキーを向ける・隠す（toggle は、出ていれば隠す）、行を走らせる・貼る。 */
-export type AppTerminalAct = "toggle" | "show" | "hide" | "run" | "paste";
+/**
+ * App が、隣のターミナルに頼むこと：出してキーを向ける・隠す（toggle は、出ていれば隠す）、行を走らせる・貼る、シェルをフォルダへ移す（cd）。
+ * run と paste は、人が決めた行をそのまま打つ。cd は、シェルのほかのプログラムが前面にいれば断られ、打ちかけの行は消える
+ */
+export type AppTerminalAct =
+  "toggle" | "show" | "hide" | "run" | "paste" | "cd";

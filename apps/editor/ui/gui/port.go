@@ -189,6 +189,10 @@ func (s *Session) TermRun(line string) { s.terminal("run", line) }
 // TermPaste types text into the terminal.
 func (s *Session) TermPaste(text string) { s.terminal("paste", text) }
 
+// TermCd takes the shell to dir. The window answers with "terminalFailed" when it
+// cannot.
+func (s *Session) TermCd(dir string) { s.terminal("cd", dir) }
+
 // TermFocus does nothing: ShowTerm and TermToggle give the terminal the keys.
 func (s *Session) TermFocus(bool) {}
 

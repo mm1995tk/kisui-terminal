@@ -3,6 +3,7 @@ package gui
 import (
 	"bytes"
 	"encoding/base64"
+	"errors"
 	"image/png"
 	"strings"
 	"unicode/utf8"
@@ -81,6 +82,8 @@ func (s *Session) handle(m request) {
 		s.sendImage(m.Blob)
 	case "opened":
 		s.opened(m.Error)
+	case "terminalFailed":
+		s.apply(func() []core.Effect { s.core.Status.Fail(errors.New(m.Error)); return nil })
 	case "close":
 		s.apply(s.core.Quit)
 	}

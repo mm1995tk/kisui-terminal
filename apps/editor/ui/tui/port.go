@@ -115,6 +115,10 @@ func (a *App) TermPaste(s string) {
 	a.termStarted(a.term.Paste(s))
 }
 
+// TermCd does nothing: only the menu of the file tree asks for it (core.NodeCd),
+// which a terminal does not have.
+func (a *App) TermCd(string) {}
+
 // TermToggle is the toggle of Ctrl+`, Space t and :sh for the multiplexer pane
 // (the core asks only when Layout.TermInPane is set).
 func (a *App) TermToggle() {

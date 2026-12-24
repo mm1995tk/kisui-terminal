@@ -165,6 +165,14 @@ export class TermLink {
       .catch((e) => this.failed("term.input", id, e));
   }
 
+  /**
+   * シェルに、フォルダ path へ移ってもらう。打ちかけの行は消える。シェルのほかのプログラムが前面にいるなどで断られたら、何も打たずに
+   * 投げる（term.cd。理由は cdRefusal）。
+   */
+  async cd(path: string): Promise<void> {
+    await this.port.request("term.cd", { termId: this.termId, path });
+  }
+
   /** shj からの通知。 */
   handle(e: TermEvent): void {
     if (e.params.termId !== this.termId || !this.sink) return;

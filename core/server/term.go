@@ -798,7 +798,7 @@ func (s *Server) notifyOwner(method string, params any) bool {
 func (ss *session) termRequest(req *rpc.Message) (res any, err error, handled bool) {
 	m := ss.srv.terms
 	switch req.Method {
-	case "term.create", "term.list", "term.attach", "term.close", "term.restart", "term.resize", "term.input":
+	case "term.create", "term.list", "term.attach", "term.close", "term.restart", "term.resize", "term.input", "term.cd":
 	default:
 		return nil, nil, false
 	}
@@ -832,6 +832,7 @@ func (ss *session) termRequest(req *rpc.Message) (res any, err error, handled bo
 		Cols   int     `json:"cols"`
 		Rows   int     `json:"rows"`
 		Data   string  `json:"data"`
+		Path   *string `json:"path"`  // term.cd
 		Shell  *string `json:"shell"` // term.restart：始めるシェル（shell.go）
 	}
 	if err := json.Unmarshal(req.Params, &p); err != nil {
@@ -863,6 +864,25 @@ func (ss *session) termRequest(req *rpc.Message) (res any, err error, handled bo
 		t.cols, t.rows = p.Cols, p.Rows
 		t.feed.resize(p.Rows, p.Cols) // attach が返す cols・rows と書き出しの大きさをそろえるため、同じロックの中で渡す
 		t.mu.Unlock()
+		return struct{}{}, nil, true
+	case "term.cd":
+		if p.Path == nil {
+			return nil, rpc.Errorf(rpc.CodeInvalidParams, "path is required"), true
+		}
+		// 制御文字（行の編集や端末の行の規律が解釈する）を含むパスは、引用しても守れないので何も打たない
+		if hasControlChar(*p.Path) {
+			return nil, rpc.Errorf(rpc.CodeInvalidParams, "path contains control characters"), true
+		}
+		// シェルでないプログラム（vim・REPL・確認待ちなど）が前面にいるときは、打った文字がそのプログラムへの入力になる
+		if t.busy() {
+			e := rpc.Errorf(rpc.CodeBusy, "a program is running in the terminal: %s", t.id)
+			e.Data, _ = json.Marshal(map[string]any{"reason": "running"})
+			return nil, e, true
+		}
+		ptmx, _ := t.proc()
+		if err := writeInput(ptmx, cdInput(*p.Path)); err != nil {
+			return nil, rpc.Errorf(rpc.CodeNotFound, "terminal has exited: %s", t.id), true
+		}
 		return struct{}{}, nil, true
 	default: // term.input
 		b, err := base64.StdEncoding.DecodeString(p.Data)
@@ -986,6 +1006,11 @@ func hasControlChar(s string) bool {
 	return false
 }
 
+// cdInput は term.cd がシェルに打つ文字。path は 1 語になるように引用する（bash・zsh・fish で同じ意味の書き方）。打ちかけの行に続けて実行されないよう、行末へ行って行頭まで消してから打つ（Ctrl+E・Ctrl+U）。
+func cdInput(path string) []byte {
+	return []byte("\x05\x15cd -- '" + strings.ReplaceAll(path, "'", `'\''`) + "'\r")
+}
+
 func (t *terminal) isAlive() bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -1009,7 +1034,7 @@ func (m *termManager) closeTerm(id string) {
 	t.mu.Unlock()
 }
 
-// writeInput は GUI の入力（term.input）を PTY に書く。書きの期限は *os.File に付くので、kisui pane send が
+// writeInput は GUI の入力（term.input・term.cd）を PTY に書く。書きの期限は *os.File に付くので、kisui pane send が
 // 詰まった PTY のために付けた期限（panesend.go の typeIn）に、GUI の書きも当たることがある。そのときは書けなかった残りを
 // 書き直し、前と同じく読まれるまで待つ（期限切れを「ターミナルが終わった」と取り違えない）。
 func writeInput(ptmx *os.File, b []byte) error {
