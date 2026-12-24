@@ -385,7 +385,8 @@ function Screen(
   onCleanup(() => reportSize.cancel());
   const attach = () => {
     send({ t: "attach" });
-    if (document.activeElement === typingEl) send({ t: "focus", on: true });
+    // shj は、始まりではキーを受けていると思っている
+    send({ t: "focus", on: document.activeElement === typingEl });
   };
   createEffect(on([layout, shares], () => reportSize(), { defer: true }));
 
