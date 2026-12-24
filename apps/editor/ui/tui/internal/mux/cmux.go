@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/ui/internal/i18n"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/ui/internal/term"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/internal/i18n"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/internal/term"
 )
 
 // Cmux is the Backend for cmux (the macOS terminal app for coding

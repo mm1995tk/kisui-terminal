@@ -2,9 +2,9 @@
 
 [日本語](README.ja.md)
 
-kisui-terminal is a terminal-centered workspace that works closely with [shijimi-editor](apps/shijimi-editor/): it splits a window into panes and runs terminals (with `shj` inside), videos, images, PDFs and a file tree in them. The name is 汽水 (kisui, brackish water), where the shijimi clam lives.
+kisui-terminal is a terminal-centered workspace that works closely with [shijimi-editor](apps/editor/): it splits a window into panes and runs terminals (with `shj` inside), videos, images, PDFs and a file tree in them. The name is 汽水 (kisui, brackish water), where the shijimi clam lives.
 
-It is a separate app from shijimi-editor, with its own version and releases, although both live in this repository (shijimi-editor in [`apps/shijimi-editor/`](apps/shijimi-editor/)). It ships with the `shj` it was tested with, and the terminals in its panes use that `shj` first (the `shj` you install yourself is still used outside kisui-terminal). How kisui-terminal and `shj` talk to each other is written in [docs/protocol.md](docs/protocol.md); the two share no code.
+It is a separate app from shijimi-editor, with its own version and releases, although both live in this repository (shijimi-editor in [`apps/editor/`](apps/editor/)). It ships with the `shj` it was tested with, and the terminals in its panes use that `shj` first (the `shj` you install yourself is still used outside kisui-terminal). How kisui-terminal and `shj` talk to each other is written in [docs/protocol.md](docs/protocol.md); the two share no code.
 
 ## Install
 
@@ -324,7 +324,7 @@ nix flake check        # every check CI runs: formatting, golangci-lint, go test
 
 In `tauri dev` the terminals use the `shj` on your PATH; the built app ships its own (`packaging/`).
 
-The layout: `ui/gui/` is the window (Solid + TypeScript in `src/`, laid out as `ui/`, `features/` and `infrastructure/`: see [docs/design/frontend-structure.md](docs/design/frontend-structure.md); the Tauri shell in `src-tauri/`), `cmd/kisui`, `ui/cli` and `core/` are `kisui` (Go): `cmd/kisui` is only its `main`, `ui/cli` its commands, and `core/` what they run (`server/`, `attach/`, `relay/`, `proxy/`, `config/`, what kisui keeps of the agreement with `shj` (`ctl/`) and the build (`buildinfo/`); the parts only `core/` uses, such as the PTY (`term`), are in `core/internal/`). `dict/` is the sentences `kisui` shows, in each language. `emulator/` is the Rust that wraps coneko-term into the wasm `kisui serve` runs. `docs/design/` is the design history. `apps/shijimi-editor/` is shijimi-editor (`shj`), with a README and docs of its own; kisui and `shj` import nothing of each other.
+The layout: `ui/gui/` is the window (Solid + TypeScript in `src/`, laid out as `ui/`, `features/` and `infrastructure/`: see [docs/design/frontend-structure.md](docs/design/frontend-structure.md); the Tauri shell in `src-tauri/`), `cmd/kisui`, `ui/cli` and `core/` are `kisui` (Go): `cmd/kisui` is only its `main`, `ui/cli` its commands, and `core/` what they run (`server/`, `attach/`, `relay/`, `proxy/`, `config/`, what kisui keeps of the agreement with `shj` (`ctl/`) and the build (`buildinfo/`); the parts only `core/` uses, such as the PTY (`term`), are in `core/internal/`). `dict/` is the sentences `kisui` shows, in each language. `emulator/` is the Rust that wraps coneko-term into the wasm `kisui serve` runs. `docs/design/` is the design history. `apps/editor/` is shijimi-editor (`shj`; its `main` is in `cmd/shj`), with a README and docs of its own; kisui and `shj` import nothing of each other.
 
 Releases are described in [docs/releasing.md](docs/releasing.md).
 

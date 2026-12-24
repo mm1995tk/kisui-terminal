@@ -5,7 +5,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/diff"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/diff"
 )
 
 // TreeRow is one row of the CHANGES tree: a folder, or a changed file.

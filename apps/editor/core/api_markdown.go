@@ -1,6 +1,6 @@
 package core
 
-import "github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/feature/markdown"
+import "github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/feature/markdown"
 
 // The Markdown types the screen draws and the UI passes. They live in
 // markdown, which ui/ cannot import, so core names them for it.

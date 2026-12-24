@@ -3,7 +3,7 @@ package draw
 import (
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
 )
 
 // Area is a rectangle of the screen in cells: the text of an editor pane,

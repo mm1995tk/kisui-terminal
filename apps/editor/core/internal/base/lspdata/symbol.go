@@ -1,6 +1,6 @@
 package lspdata
 
-import "github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/msg"
+import "github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/msg"
 
 // Symbol is one entry of a document or workspace symbol list. Range is the
 // part to jump to (the name, for a document symbol).

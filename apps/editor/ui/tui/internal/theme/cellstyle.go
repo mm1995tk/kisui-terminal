@@ -3,7 +3,7 @@ package theme
 import (
 	"charm.land/lipgloss/v2"
 
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
 )
 
 // CellStyle is the colors of a cell of text: StyleFor turns it into a style,

@@ -4,13 +4,13 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/buffer"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/guide"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/hang"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/msg"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/syntax"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/textline"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/theme"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/buffer"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/guide"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/hang"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/syntax"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/textline"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/theme"
 )
 
 // TextView is one file shown to read, for a UI that keeps the scroll itself: the

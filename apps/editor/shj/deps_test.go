@@ -1,4 +1,4 @@
-package cmd
+package shj
 
 import (
 	"os/exec"
@@ -12,12 +12,13 @@ import (
 // terminal. The other direction is in ui/cli/deps_test.go of the repository.
 func TestNoDependencyOnKisui(t *testing.T) {
 	const module = "github.com/mm1995tk/kisui-terminal/"
-	out, err := exec.Command("go", "list", "-deps", "-test", "-f", "{{.ImportPath}}", "../...").Output()
+	out, err := exec.Command("go", "list", "-deps", "-test", "-f", "{{.ImportPath}}", "../...", "../../../cmd/shj", "../../../cmd/shijimi").Output()
 	if err != nil {
 		t.Fatalf("go list: %v", err)
 	}
 	for dep := range strings.Lines(string(out)) {
-		if p, ok := strings.CutPrefix(strings.TrimSpace(dep), module); ok && !strings.HasPrefix(p, "apps/shijimi-editor/") {
+		p, ok := strings.CutPrefix(strings.TrimSpace(dep), module)
+		if ok && !strings.HasPrefix(p, "apps/editor/") && !strings.HasPrefix(p, "cmd/sh") { // the entries, cmd/shj and cmd/shijimi
 			t.Errorf("shj imports %s", dep)
 		}
 	}

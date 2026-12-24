@@ -3,9 +3,9 @@ package gitdiff
 import (
 	"path/filepath"
 
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/diff"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/msg"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/prdata"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/diff"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/prdata"
 )
 
 // State is the state of diff mode.

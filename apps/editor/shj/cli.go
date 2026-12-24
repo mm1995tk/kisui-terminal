@@ -1,5 +1,6 @@
-// Package cmd is the entry point shared by the shj and shijimi commands.
-package cmd
+// Package shj is the shj command: its arguments, and which UI they start. The
+// entries, cmd/shj and cmd/shijimi of the repository, only call Main.
+package shj
 
 import (
 	"errors"
@@ -14,13 +15,13 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/ui/cli"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/ui/cli/ctlclient"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/ui/textview"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/ui/tui"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/ui/tui/caret"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/ui/tui/kitty"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/cli"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/cli/ctlclient"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/textview"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/caret"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/kitty"
 )
 
 // Main runs shijimi with the command-line arguments in os.Args.

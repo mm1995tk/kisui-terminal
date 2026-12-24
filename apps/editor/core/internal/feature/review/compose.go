@@ -4,12 +4,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/buffer"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/keys"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/msg"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/prdata"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/prline"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/widget"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/buffer"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/keys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/prdata"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/prline"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/widget"
 )
 
 // Composer is the input for a comment, a reply or a review body, with a

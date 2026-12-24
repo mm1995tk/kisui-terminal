@@ -3,10 +3,10 @@ package trust
 import (
 	"path/filepath"
 
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/cells"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/msg"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/popup"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/style"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/cells"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/popup"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/style"
 )
 
 // Overlay is the question about the folder root as a popup.Overlay: the title,

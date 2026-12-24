@@ -3,8 +3,8 @@ package termpanel
 import (
 	"strings"
 
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/ui/tui/internal/theme"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/theme"
 )
 
 // Render draws the panel w x h cells: its border, its tab bar and the shell

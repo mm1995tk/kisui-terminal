@@ -5,7 +5,7 @@ package snippet
 import (
 	"sort"
 
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/buffer"
 )
 
 // State is the snippet being filled in, if there is one.

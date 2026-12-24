@@ -3,9 +3,9 @@ package helix
 import (
 	"strings"
 
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/buffer"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/keys"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/buffer"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/keys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/msg"
 )
 
 // insertKey handles a key in insert mode.

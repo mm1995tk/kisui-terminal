@@ -5,8 +5,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/msg"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/syntax"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/syntax"
 )
 
 // save writes the current file, asking for a name when it has none.

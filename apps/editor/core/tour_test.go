@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/ctl"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/ctl"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/msg"
 )
 
 // tourCall sends "tour" and returns the reply with the Effects of the request.

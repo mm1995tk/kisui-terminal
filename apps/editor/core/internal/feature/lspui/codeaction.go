@@ -5,9 +5,9 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/buffer"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/lspdata"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/buffer"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/lspdata"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/msg"
 )
 
 // ActionRange returns the range of b to ask code actions for (the selection,

@@ -5,9 +5,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/ctl"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/keys"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/ctl"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/keys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/msg"
 )
 
 // handleCtl runs a control-socket request. The answer goes out as a ReplyCtl

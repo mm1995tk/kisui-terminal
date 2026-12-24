@@ -15,9 +15,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/ui/internal/buildinfo"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/ui/internal/i18n"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/internal/buildinfo"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/internal/i18n"
 )
 
 // Subcommands are matched before file paths; write "./diff" to open a file

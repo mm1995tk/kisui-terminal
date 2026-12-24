@@ -5,10 +5,10 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/cells"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/lspdata"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/msg"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/style"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/cells"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/lspdata"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/style"
 )
 
 // wrapHover wraps each logical line to w cells. A rule and a heading are left

@@ -4,12 +4,12 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/buffer"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/msg"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/popup"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/prdata"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/prline"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/style"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/buffer"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/popup"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/prdata"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/prline"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/style"
 )
 
 // Card is a thread shown like a hover popup. It takes the keys while open.

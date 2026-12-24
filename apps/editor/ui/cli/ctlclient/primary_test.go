@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
 )
 
 // 環境変数があれば名乗って（つなぎっぱなし）、変数は消す。end で切れる。

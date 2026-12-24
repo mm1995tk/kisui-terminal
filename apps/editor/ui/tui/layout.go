@@ -1,9 +1,9 @@
 package tui
 
 import (
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/ui/tui/internal/draw"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/ui/tui/internal/mouse"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/draw"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/mouse"
 )
 
 // layout.go is where the screen is laid out in terminal cells: how wide each

@@ -1,6 +1,6 @@
 package core
 
-import "github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/keys"
+import "github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/keys"
 
 // \ shows the line numbers the other way (absolute or relative, the opposite
 // of editor.line-number), so both are at hand without two columns:

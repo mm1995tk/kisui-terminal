@@ -13,10 +13,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/extcmd"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/msg"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/prdata"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/prline"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/extcmd"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/prdata"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/prline"
 )
 
 // GitLab as the host of pull requests: its merge requests.

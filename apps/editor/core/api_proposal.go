@@ -1,6 +1,6 @@
 package core
 
-import "github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/feature/proposal"
+import "github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/feature/proposal"
 
 // Proposal is a change Claude Code asks to make, which waits for the user's
 // decision.

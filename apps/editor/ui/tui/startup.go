@@ -1,6 +1,6 @@
 package tui
 
-import "github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core"
+import "github.com/mm1995tk/kisui-terminal/apps/editor/core"
 
 // What cmd sets up around the editor after New: the IDE integration, the
 // control socket and what kisui-terminal told it. Each one passes through to

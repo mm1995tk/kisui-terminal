@@ -4,15 +4,15 @@ name: shijimi-editor の nightly 版を配る
 # 定時では動かさない。毎日、release-gate（AGENTS.md の「リリース」）が診断を終えたコミットを入力 ref に渡して起動する。
 # ref は diagnosed ブランチの上のもの（診断を終えたもの）に限る。
 #
-# - npm：apps/shijimi-editor/packaging/npm/pack.sh で作った tarball を publish する。shijimi-editor-<os>-<cpu>（安定版と共有）は
+# - npm：apps/editor/packaging/npm/pack.sh で作った tarball を publish する。shijimi-editor-<os>-<cpu>（安定版と共有）は
 #   dist-tag `nightly` で、`latest` には触らない。nightly 専用の shijimi-editor-nightly は `latest` だけを今回の版に合わせる。
 #   dist-tag `nightly` は使わない。
 # - GitHub：`shj-nightly` という名前の pre-release を 1 つ持ち、毎回その assets（shj-nightly-<os>-<cpu>）と
 #   本文（版・コミット・日付）を差し替える（`nightly` は kisui-terminal の pre-release）。
-# - 前の nightly と同じコミットか、その間に shj の中身（apps/shijimi-editor/ と go.mod）が変わっていなければ何もしない
+# - 前の nightly と同じコミットか、その間に shj の中身（apps/editor/・cmd/shj と go.mod）が変わっていなければ何もしない
 #   （workflow_dispatch の force で作り直せる）。
 #
-# 版は X.Y.Z-nightly.<yyyymmdd>.<sha>。X.Y.Z は apps/shijimi-editor/ui/internal/buildinfo/VERSION で、書き換えない。
+# 版は X.Y.Z-nightly.<yyyymmdd>.<sha>。X.Y.Z は apps/editor/ui/internal/buildinfo/VERSION で、書き換えない。
 # shj-vX.Y.Z のタグは打たない（pre-release が持つタグ `shj-nightly` だけを、そのコミットに付け直す）。
 
 on:
@@ -86,14 +86,14 @@ jobs:
           FORCE: ${{ inputs.force }}
           SHA: ${{ steps.target.outputs.sha }}
         run: |
-          base=$(cat apps/shijimi-editor/ui/internal/buildinfo/VERSION)
+          base=$(cat apps/editor/ui/internal/buildinfo/VERSION)
           if [[ ! "$base" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::apps/shijimi-editor/ui/internal/buildinfo/VERSION から X.Y.Z 形式の版を読めませんでした: $base"
+            echo "::error::apps/editor/ui/internal/buildinfo/VERSION から X.Y.Z 形式の版を読めませんでした: $base"
             exit 1
           fi
           # 最初に配る前の準備が終わっていなければ止める（npm の登録が無いまま、途中まで配らないため）
           if ! git rev-parse --verify --quiet "refs/tags/shj-v$base^{commit}" >/dev/null; then
-            echo "::error::タグ shj-v$base がありません。配り始める前の準備が終わっていません（apps/shijimi-editor/docs/releasing.md の「最初の 1 回」）"
+            echo "::error::タグ shj-v$base がありません。配り始める前の準備が終わっていません（apps/editor/docs/releasing.md の「最初の 1 回」）"
             exit 1
           fi
           # 日付はコミットの日付（UTC）。Nix の nightly の版（lastModifiedDate）と同じ付け方
@@ -107,7 +107,7 @@ jobs:
           prev=$(gh release view shj-nightly --repo "$GITHUB_REPOSITORY" --json body -q .body 2>/dev/null \
             | sed -n 's/^Commit: \([0-9a-f]\{40\}\)$/\1/p' || true)
           if [ "$FORCE" != "true" ] && [ -n "$prev" ] && git cat-file -e "$prev^{commit}" 2>/dev/null \
-            && git diff --quiet "$prev" "$SHA" -- apps/shijimi-editor go.mod go.sum; then
+            && git diff --quiet "$prev" "$SHA" -- apps/editor cmd/shj cmd/shijimi go.mod go.sum; then
             echo "前の nightly（$prev）から shj の中身が変わっていないので何もしない"
             echo "skip=true" >> "$GITHUB_OUTPUT"
           else
@@ -131,8 +131,8 @@ jobs:
         env:
           VERSION: ${{ needs.check.outputs.version }}
         run: |
-          nix develop --command apps/shijimi-editor/packaging/build-shj.sh nightly "$RUNNER_TEMP/shj"
-          nix develop --command apps/shijimi-editor/packaging/npm/pack.sh "$VERSION" "$RUNNER_TEMP/shj" "$RUNNER_TEMP/npm"
+          nix develop --command apps/editor/packaging/build-shj.sh nightly "$RUNNER_TEMP/shj"
+          nix develop --command apps/editor/packaging/npm/pack.sh "$VERSION" "$RUNNER_TEMP/shj" "$RUNNER_TEMP/npm"
       # tarball のまま渡す（upload-artifact は zip にするとき実行権限を落とすので、bin/shj の権限は tarball の中に残す）
       - uses: actions/upload-artifact@v7.0.2
         with:

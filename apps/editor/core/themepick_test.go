@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/theme"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/theme"
 )
 
 // The theme command makes the UI switch (Port.SetPalette), which activates the

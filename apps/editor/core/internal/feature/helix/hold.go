@@ -3,8 +3,8 @@ package helix
 import (
 	"time"
 
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/buffer"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/keys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/buffer"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/keys"
 )
 
 // Ctrl+D / Ctrl+U move half a page. A jump makes it easy to lose the line one

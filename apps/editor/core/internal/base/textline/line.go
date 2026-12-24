@@ -7,9 +7,9 @@ package textline
 import (
 	"slices"
 
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/guide"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/style"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/syntax"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/guide"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/style"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/syntax"
 )
 
 // Line はエディタの区画の表示する 1 行。

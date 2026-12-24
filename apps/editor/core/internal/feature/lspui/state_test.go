@@ -3,10 +3,10 @@ package lspui
 import (
 	"testing"
 
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/buffer"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/lspdata"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/popup"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/style"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/buffer"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/lspdata"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/popup"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/style"
 )
 
 // typing is a buffer that holds text with the cursor at its end.

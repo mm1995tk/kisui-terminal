@@ -3,11 +3,11 @@ package core
 import (
 	"testing"
 
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/lspdata"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/picture"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/syntax"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/theme"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/feature/lspui"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/lspdata"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/picture"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/syntax"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/theme"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/feature/lspui"
 )
 
 // A server's answer draws its colors over chroma's (the arrival of the reply

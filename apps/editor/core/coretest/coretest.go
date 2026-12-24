@@ -4,9 +4,9 @@
 package coretest
 
 import (
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/prdata"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/feature/markdown"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/prdata"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/feature/markdown"
 )
 
 // SyncWith is how the local HEAD of root stands against commit oid

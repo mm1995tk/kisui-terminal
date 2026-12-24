@@ -6,9 +6,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/msg"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/picture"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/syntax"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/picture"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/syntax"
 )
 
 // Cur is the tab shown in the focused pane, or nil when there is none: the

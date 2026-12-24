@@ -4,15 +4,15 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/buffer"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/cells"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/config"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/lspdata"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/picture"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/syntax"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/theme"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/feature/markdown"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/port/lsp"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/buffer"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/cells"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/config"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/lspdata"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/picture"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/syntax"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/theme"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/feature/markdown"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/port/lsp"
 )
 
 type tabKind int

@@ -6,10 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	tuicfg "github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/ui/tui/config"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/ui/tui/internal/mux"
+	tuicfg "github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/config"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/mux"
 
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
 )
 
 type fakeHerdr struct {

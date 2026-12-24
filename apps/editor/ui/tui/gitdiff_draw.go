@@ -1,8 +1,8 @@
 package tui
 
 import (
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/ui/tui/internal/draw"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/draw"
 )
 
 // dvGeom is where the parts of the diff view of the focused pane are in

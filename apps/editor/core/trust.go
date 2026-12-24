@@ -1,10 +1,10 @@
 package core
 
 import (
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/config"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/msg"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/popup"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/feature/trust"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/config"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/popup"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/feature/trust"
 )
 
 // The trust of the folder (core/internal/feature/trust) in the editor: what is

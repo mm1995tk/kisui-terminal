@@ -2,7 +2,7 @@ package widget
 
 import (
 	"github.com/mattn/go-runewidth"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/keys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/keys"
 	"github.com/rivo/uniseg"
 )
 

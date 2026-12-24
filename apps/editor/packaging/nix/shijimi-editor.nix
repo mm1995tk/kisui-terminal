@@ -1,7 +1,7 @@
 # shijimi-editor（shj）のパッケージ。安定版（shj）と nightly 版（shj-nightly）は同じプログラムで、channel だけが違う
 # （2 つを並べて入れられるように、設定とソケットの置き場の名前が変わる。ui/internal/buildinfo）。
 #
-# go.mod はリポジトリの根に 1 つだけあり、kisui と共有する。ソースは apps/shijimi-editor/ と go.mod だけを渡すので、
+# go.mod はリポジトリの根に 1 つだけあり、kisui と共有する。ソースは apps/editor/ と入り口（cmd/shj・cmd/shijimi）と go.mod だけを渡すので、
 # kisui のコードを import するとビルドが落ちる。kisui だけを変えても、ここは作り直さない。
 {
   pkgs,
@@ -19,7 +19,7 @@ let
   suffix = lib.optionalString (channel != "") "-${channel}";
   bin = "shj${suffix}";
   alias = "shijimi${suffix}";
-  module = "github.com/mm1995tk/kisui-terminal/apps/shijimi-editor";
+  module = "github.com/mm1995tk/kisui-terminal/apps/editor";
 in
 pkgs.buildGoApplication {
   inherit go;
@@ -37,11 +37,13 @@ pkgs.buildGoApplication {
       (root + "/go.mod")
       (root + "/go.sum")
       (root + "/.golangci.yml")
-      (root + "/apps/shijimi-editor")
+      (root + "/apps/editor")
+      (root + "/cmd/shj")
+      (root + "/cmd/shijimi")
     ];
   };
   modules = root + "/gomod2nix.toml";
-  subPackages = [ "apps/shijimi-editor/cmd/shj" ];
+  subPackages = [ "cmd/shj" ];
   CGO_ENABLED = 0;
   ldflags = [
     "-X ${module}/ui/internal/buildinfo.Commit=${commit}"

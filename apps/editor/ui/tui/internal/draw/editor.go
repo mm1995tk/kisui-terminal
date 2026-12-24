@@ -11,9 +11,9 @@ import (
 
 	"charm.land/lipgloss/v2"
 
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/ui/internal/i18n"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/ui/tui/internal/theme"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/internal/i18n"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/theme"
 )
 
 // TextPane draws the Pane of a text file as exactly h lines of width w.

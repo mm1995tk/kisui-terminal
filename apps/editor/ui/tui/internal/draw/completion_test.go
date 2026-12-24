@@ -3,8 +3,8 @@ package draw
 import (
 	"testing"
 
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/ui/internal/i18n"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/internal/i18n"
 )
 
 func TestCompletionOverlay(t *testing.T) {

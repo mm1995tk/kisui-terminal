@@ -5,10 +5,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/prdata"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/prline"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/feature/search"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/port/ide"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/prdata"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/prline"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/feature/search"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/port/ide"
 )
 
 // Every table of a place is a list of leaves with a label; a key appears

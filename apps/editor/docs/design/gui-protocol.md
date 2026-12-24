@@ -5,7 +5,7 @@ GUI（kisui-terminal）と、その中で動く `shj` の設計書（Issue #270�
 1. GUI と `kisui serve` の間のプロトコル（JSON-RPC）と、プライマリの欄の中の `shj` との連携。
 2. エディタの中身（`core`）と、TUI の描画（`ui/tui`）の境目。
 
-GUI と `kisui` のコードは、このリポジトリの根にある（kisui-terminal。#600 で別のリポジトリに分け、2026-12 に 1 つに戻した）。この文書の `ui/gui/…` は根からの場所、`server/…` は根の `core/server/…`。`apps/shijimi-editor/` の下にあるのは `core`・`ui/tui`・`ui/cli`・`cmd` で、`shj` の側を受け持つ。画面のデザインは扱わない。
+GUI と `kisui` のコードは、このリポジトリの根にある（kisui-terminal。#600 で別のリポジトリに分け、2026-12 に 1 つに戻した）。この文書の `ui/gui/…` は根からの場所、`server/…` は根の `core/server/…`。`apps/editor/` の下にあるのは `core`・`ui/tui`・`ui/cli`・`cmd` で、`shj` の側を受け持つ。画面のデザインは扱わない。
 
 GUI はターミナルマルチプレクサ（マシン・ワークスペース・ターミナルの欄・ファイルツリー）を受け持ち、編集は GUI のターミナルの欄の中で TUI の `shj` を動かして行う（#549〜#557）。GUI のファイルの欄（編集画面）と、そこへ画面を送る仕組みは #557 で外した。プロトコルの `major` は 4。
 

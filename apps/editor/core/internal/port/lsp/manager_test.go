@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/config"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/lspdata"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/port/lsp"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/port/lsp/lsptest"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/config"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/lspdata"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/port/lsp"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/port/lsp/lsptest"
 )
 
 // typescript is a manager with the built-in settings, whose servers answer

@@ -1,6 +1,6 @@
 package core
 
-import "github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/popup"
+import "github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/popup"
 
 // What is shown over the panes.
 type (

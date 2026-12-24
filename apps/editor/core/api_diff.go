@@ -1,6 +1,6 @@
 package core
 
-import "github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/diff"
+import "github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/diff"
 
 // The comparison of two texts, as the state the UIs read has it.
 type (

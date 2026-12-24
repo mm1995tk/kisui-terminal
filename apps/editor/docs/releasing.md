@@ -42,7 +42,7 @@ shj の Release には、GitHub の「Latest」の印を付けません。kisui-
 
 ### 前のリリース
 
-前のリリースは、main の `apps/shijimi-editor/ui/internal/buildinfo/VERSION` で決めます（`shj-v<版>`）。タグの並びでは決めません。
+前のリリースは、main の `apps/editor/ui/internal/buildinfo/VERSION` で決めます（`shj-v<版>`）。タグの並びでは決めません。
 
 ### 候補の決め方
 
@@ -84,7 +84,7 @@ shj の Release には、GitHub の「Latest」の印を付けません。kisui-
 1. 入力 `ref` のコミット（必須）が、main と `diagnosed` ブランチ（脆弱性診断を終えた位置）の上にあり、前のリリースより後のコミットであることを確かめます。後のジョブがビルドに使うファイルがそのコミットに無ければ、タグを打つ前に止めます。
 2. そのコミットの `VERSION` を上げてコミットし、タグ `shj-vX.Y.Z` を打ちます。
 3. そのコミットを main にマージします（`ref` が main の最新なら早送り）。main・タグ・`shj-release` ブランチを一緒に push します。main にマージするのは、main の `VERSION` を上げ、次のリリースで `shj-release` ブランチを早送りで進められるようにするためです。
-4. GitHub Release を作ります。説明は、前のリリースのタグからの、`apps/shijimi-editor/` を変えたコミットの題の一覧です。
+4. GitHub Release を作ります。説明は、前のリリースのタグからの、`apps/editor/` を変えたコミットの題の一覧です。
 5. OS と CPU ごとの `shj` をビルドし、npm に publish し、GitHub Release にも `shj-<os>-<cpu>` として置きます。
 
 ## nightly 版
@@ -93,7 +93,7 @@ shj の Release には、GitHub の「Latest」の印を付けません。kisui-
 
 - nightly 版は安定版と同じプログラムで、ビルド時の `-X …/ui/internal/buildinfo.Channel=nightly` だけが違います。バイナリ名は `shj-nightly`（`shijimi-nightly` も）、設定は `~/.config/shijimi-editor-nightly/`、ソケットのディレクトリも別なので、安定版と並べて入れられます。設定の `[experimental]` の既定値は nightly 版だけ `true` です。
 - Nix：`nix build .#shijimi-editor-nightly`。版は `VERSION` の `X.Y.Z` に `-nightly.<yyyymmdd>.<sha>` を付けたものです（`X.Y.Z` はまだ出ていない次のリリースの番号ではなく、`VERSION` にある今の番号です）。`shj-nightly --version` は `vX.Y.Z-nightly (<sha>)` と出ます。
-- npm：`apps/shijimi-editor/packaging/build-shj.sh nightly <shj のフォルダ>` で作った `shj-nightly` を、`apps/shijimi-editor/packaging/npm/pack.sh X.Y.Z-nightly.<yyyymmdd>.<sha> <shj のフォルダ> <出す先>` で tarball にします。本体のパッケージは `shijimi-editor-nightly`（コマンドは `shj-nightly` と `shijimi-nightly`）、OS / CPU ごとのパッケージは名前が安定版と同じ `shijimi-editor-<os>-<cpu>` で、版だけが nightly の版です。
+- npm：`apps/editor/packaging/build-shj.sh nightly <shj のフォルダ>` で作った `shj-nightly` を、`apps/editor/packaging/npm/pack.sh X.Y.Z-nightly.<yyyymmdd>.<sha> <shj のフォルダ> <出す先>` で tarball にします。本体のパッケージは `shijimi-editor-nightly`（コマンドは `shj-nightly` と `shijimi-nightly`）、OS / CPU ごとのパッケージは名前が安定版と同じ `shijimi-editor-<os>-<cpu>` で、版だけが nightly の版です。
 - 毎日ビルドして配るのは `shijimi-editor-nightly.yml`（次の節）です。
 
 ### shijimi-editor-nightly.yml がすること
@@ -101,7 +101,7 @@ shj の Release には、GitHub の「Latest」の印を付けません。kisui-
 `.github/workflows/shijimi-editor-nightly.yml` は、`workflow_dispatch` で main で動きます。定時の `schedule` は持ちません。毎日、release-gate（`AGENTS.md` の「リリース」）が、診断を終えたコミットを入力 `ref` に渡して起動します（`gh workflow run shijimi-editor-nightly.yml -f ref=<コミット>`）。`ref` は必須です。
 
 1. 入力 `ref` のコミットが main と `diagnosed` ブランチ（release-gate が脆弱性診断を終えた位置）の上にあることを確かめ（無ければ止まります）、そのコミットに移ります。版 `X.Y.Z-nightly.<yyyymmdd>.<sha>` を決めます。`X.Y.Z` は `VERSION` の版、日付はコミットの日付（UTC）、`<sha>` は短い形です。`VERSION` は書き換えず、`shj-vX.Y.Z` のタグも打ちません。
-2. pre-release `shj-nightly` の本文の `Commit: <sha>` を読み、そこから `apps/shijimi-editor/` と `go.mod`・`go.sum` が変わっていなければ、何もせずに成功します（`workflow_dispatch` の `force` を `true` にすると、進んでいなくても作り直します）。
+2. pre-release `shj-nightly` の本文の `Commit: <sha>` を読み、そこから `apps/editor/` と `go.mod`・`go.sum` が変わっていなければ、何もせずに成功します（`workflow_dispatch` の `force` を `true` にすると、進んでいなくても作り直します）。
 3. OS と CPU ごとの `shj-nightly` をビルドし、npm に publish します。`shijimi-editor-<os>-<cpu>` は安定版と共有なので `--tag nightly` で publish し、`latest` は動かしません。`shijimi-editor-nightly` は nightly 専用なので `--tag latest` で publish し、`npm install -g shijimi-editor-nightly` が毎回の nightly の版を入れるようにします。dist-tag `nightly` は `shijimi-editor-nightly` では使いません（`npm dist-tag add` は Trusted Publishing では認証できないため。過去に付いた古い `nightly` タグは `npm dist-tag rm shijimi-editor-nightly nightly` で手で消します）。認証は `shijimi-editor-release.yml` と同じ Trusted Publishing（OIDC）で、npm 側で `shijimi-editor-nightly.yml` を `shijimi-editor-nightly` と `shijimi-editor-<os>-<cpu>` の Trusted Publisher に登録しておく必要があります（`shijimi-editor-release.yml` の登録とは別です）。
 4. pre-release `shj-nightly` を作り直します（タグ `shj-nightly` をそのコミットに付け直し、`shj-nightly-<os>-<cpu>` を assets に置き、本文に版・コミット・日付を書きます）。
 

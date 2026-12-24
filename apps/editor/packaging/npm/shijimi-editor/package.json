@@ -3,11 +3,11 @@
   "version": "0.0.0",
   "description": "VS Code-style terminal IDE with Helix keybindings",
   "license": "MIT",
-  "homepage": "https://github.com/mm1995tk/kisui-terminal/tree/main/apps/shijimi-editor",
+  "homepage": "https://github.com/mm1995tk/kisui-terminal/tree/main/apps/editor",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/mm1995tk/kisui-terminal.git",
-    "directory": "apps/shijimi-editor"
+    "directory": "apps/editor"
   },
   "bin": {
     "shj": "bin/shj.js",

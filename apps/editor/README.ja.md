@@ -22,7 +22,7 @@
 
 ## インストール
 
-> shijimi-editor のソースは、リポジトリ mm1995tk/shijimi-editor からここ（mm1995tk/kisui-terminal の `apps/shijimi-editor/`）に移りました。リリースと npm の nightly は、まだ元のリポジトリから出ています。入れ方が変わるのは、Nix の nightly 版だけです。
+> shijimi-editor のソースは、リポジトリ mm1995tk/shijimi-editor からここ（mm1995tk/kisui-terminal の `apps/editor/`）に移りました。リリースと npm の nightly は、まだ元のリポジトリから出ています。入れ方が変わるのは、Nix の nightly 版だけです。
 
 ```sh
 nix run github:mm1995tk/shijimi-editor/release   # その場で起動
@@ -326,12 +326,12 @@ PR の base は `git merge-base <PR の base> HEAD` です。開いたキーで�
 
 ## 開発
 
-ソースは、リポジトリ [mm1995tk/kisui-terminal](https://github.com/mm1995tk/kisui-terminal) の `apps/shijimi-editor/` にあります。そこの Nix の devShell を使います。direnv があれば `.envrc` で自動で入ります。`go.mod`・flake・スクリプトは kisui-terminal と共有で、リポジトリの根にあるので、コマンドはどれも根で動かします。
+ソースは、リポジトリ [mm1995tk/kisui-terminal](https://github.com/mm1995tk/kisui-terminal) の `apps/editor/` にあります。そこの Nix の devShell を使います。direnv があれば `.envrc` で自動で入ります。`go.mod`・flake・スクリプトは kisui-terminal と共有で、リポジトリの根にあるので、コマンドはどれも根で動かします。
 
 ```sh
 nix develop            # または direnv allow
-go test ./apps/shijimi-editor/...
-go build ./apps/shijimi-editor/cmd/shj
+go test ./apps/editor/...
+go build ./cmd/shj
 nix flake check        # CI が回す検査を全部（kisui-terminal の分も）
 scripts/tidy.sh        # go mod tidy / gomod2nix / go fix / nix fmt
 ```
@@ -437,7 +437,7 @@ cmux（macOS だけ。`CMUX_WORKSPACE_ID` と `CMUX_SURFACE_ID` あり）でも�
 
 ## 説明書とホームページの編集
 
-説明書は [MkDocs Material](https://squidfunk.github.io/mkdocs-material/) で `website/manual/` から作ります。ホームページは `website/home/` の素の HTML です。GitHub Pages では、ホームページは一番上に、説明書は `/manual/` の下に置きます。説明書を手元で確認するには、`apps/shijimi-editor/` で次を実行します。
+説明書は [MkDocs Material](https://squidfunk.github.io/mkdocs-material/) で `website/manual/` から作ります。ホームページは `website/home/` の素の HTML です。GitHub Pages では、ホームページは一番上に、説明書は `/manual/` の下に置きます。説明書を手元で確認するには、`apps/editor/` で次を実行します。
 
 ```sh
 pip install -r website/manual/requirements.txt

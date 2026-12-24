@@ -15,9 +15,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/config"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/extcmd"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/paths"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/config"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/extcmd"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/paths"
 )
 
 // The trust of a folder (as Workspace Trust of VS Code). Some of what a folder

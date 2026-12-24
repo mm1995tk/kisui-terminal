@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
 )
 
 // AnnouncePrimary tells "kisui serve" that this shj, whose control socket is

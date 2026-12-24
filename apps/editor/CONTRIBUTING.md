@@ -1,6 +1,6 @@
 # Contributing to shijimi
 
-Thank you for your interest in shijimi. It lives in `apps/shijimi-editor/` of the repository [mm1995tk/kisui-terminal](https://github.com/mm1995tk/kisui-terminal) and is developed by one person, so contributions are accepted as follows. You can write issues and pull requests in English or Japanese.
+Thank you for your interest in shijimi. It lives in `apps/editor/` of the repository [mm1995tk/kisui-terminal](https://github.com/mm1995tk/kisui-terminal) and is developed by one person, so contributions are accepted as follows. You can write issues and pull requests in English or Japanese.
 
 ## What to send
 
@@ -15,7 +15,7 @@ Use the Nix devShell of the repository. With direnv, `.envrc` enters it automati
 
 ```sh
 nix develop            # or: direnv allow
-go test ./apps/shijimi-editor/...
+go test ./apps/editor/...
 scripts/tidy.sh        # go mod tidy / gomod2nix / go fix / nix fmt
 nix flake check        # every check CI runs, kisui-terminal's too
 ```

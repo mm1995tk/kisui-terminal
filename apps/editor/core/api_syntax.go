@@ -3,7 +3,7 @@ package core
 import (
 	"github.com/alecthomas/chroma/v2"
 
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/syntax"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/syntax"
 )
 
 // LexSpans splits text, one line, into runs of one syntax color, colored as a

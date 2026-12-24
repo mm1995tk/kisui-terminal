@@ -24,7 +24,7 @@ The UI is in English by default. To switch it to Japanese, set `ui-language = "j
 
 ## Installation
 
-> The source of shijimi-editor moved from the repository mm1995tk/shijimi-editor to this one (`apps/shijimi-editor/` in mm1995tk/kisui-terminal). The releases and the nightly on npm still come from the old repository. Only the way to install the nightly with Nix changes.
+> The source of shijimi-editor moved from the repository mm1995tk/shijimi-editor to this one (`apps/editor/` in mm1995tk/kisui-terminal). The releases and the nightly on npm still come from the old repository. Only the way to install the nightly with Nix changes.
 
 ```sh
 nix run github:mm1995tk/shijimi-editor/release   # run it right away
@@ -328,12 +328,12 @@ The PR base is `git merge-base <PR base> HEAD`. The key you open diff mode with 
 
 ## Development
 
-The source is in `apps/shijimi-editor/` of the repository [mm1995tk/kisui-terminal](https://github.com/mm1995tk/kisui-terminal). Use the Nix devShell there. With direnv, `.envrc` enters it automatically. `go.mod`, the flake and the scripts are at the root of the repository, shared with kisui-terminal, so every command runs from there.
+The source is in `apps/editor/` of the repository [mm1995tk/kisui-terminal](https://github.com/mm1995tk/kisui-terminal). Use the Nix devShell there. With direnv, `.envrc` enters it automatically. `go.mod`, the flake and the scripts are at the root of the repository, shared with kisui-terminal, so every command runs from there.
 
 ```sh
 nix develop            # or: direnv allow
-go test ./apps/shijimi-editor/...
-go build ./apps/shijimi-editor/cmd/shj
+go test ./apps/editor/...
+go build ./cmd/shj
 nix flake check        # every check CI runs, kisui-terminal's too
 scripts/tidy.sh        # go mod tidy / gomod2nix / go fix / nix fmt
 ```
@@ -439,7 +439,7 @@ cmux (macOS only; `CMUX_WORKSPACE_ID` and `CMUX_SURFACE_ID` set) also works, wit
 
 ## Editing the manual and the home page
 
-The manual is built from `website/manual/` with [MkDocs Material](https://squidfunk.github.io/mkdocs-material/). The home page is the plain HTML in `website/home/`. On GitHub Pages the home page is at the root and the manual under `/manual/`. To preview the manual locally, run in `apps/shijimi-editor/`:
+The manual is built from `website/manual/` with [MkDocs Material](https://squidfunk.github.io/mkdocs-material/). The home page is the plain HTML in `website/home/`. On GitHub Pages the home page is at the root and the manual under `/manual/`. To preview the manual locally, run in `apps/editor/`:
 
 ```sh
 pip install -r website/manual/requirements.txt

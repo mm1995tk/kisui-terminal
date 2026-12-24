@@ -3,7 +3,7 @@ package mux
 import (
 	"errors"
 
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
 )
 
 // GUI is the Backend for the GUI. It is for the shj that runs in the

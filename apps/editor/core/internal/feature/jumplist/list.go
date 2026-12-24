@@ -2,7 +2,7 @@
 // forward among them (Ctrl+O and Ctrl+I).
 package jumplist
 
-import "github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/msg"
+import "github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/msg"
 
 // Max caps the list.
 const Max = 100

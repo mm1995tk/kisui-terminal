@@ -16,7 +16,7 @@ import (
 var version string
 
 // Commit is set at build time with
-// -ldflags "-X github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/ui/internal/buildinfo.Commit=...".
+// -ldflags "-X github.com/mm1995tk/kisui-terminal/apps/editor/ui/internal/buildinfo.Commit=...".
 // The channel (stable or nightly) is Channel, set the same way.
 var Commit = ""
 

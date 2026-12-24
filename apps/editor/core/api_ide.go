@@ -1,6 +1,6 @@
 package core
 
-import "github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/port/ide"
+import "github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/port/ide"
 
 // The server Claude Code connects to, and what its tools answer with.
 type (

@@ -3,7 +3,7 @@ package tui
 import (
 	"time"
 
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/ui/tui/internal/mouse"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/mouse"
 )
 
 // wheelIdle is how long the wheel must be quiet for a gesture to be over.

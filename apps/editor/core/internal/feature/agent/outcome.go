@@ -1,6 +1,6 @@
 package agent
 
-import "github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/msg"
+import "github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/msg"
 
 // Outcome is something that follows from what an agent showed or the person
 // did with it, and that the rest of the editor acts on. The state here opens no

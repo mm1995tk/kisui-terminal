@@ -3,7 +3,7 @@ package tui
 import (
 	"reflect"
 
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
 )
 
 // fileReport is the file the primary shj reports to kisui-terminal.

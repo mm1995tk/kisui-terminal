@@ -1,10 +1,10 @@
 # AGENTS.md
 
-Instructions for coding agents working in `apps/shijimi-editor/`, on top of the [AGENTS.md of the repository](../../AGENTS.md) (one Go module, one flake and one CI are shared with kisui-terminal). Paths below are relative to `apps/shijimi-editor/` unless they say otherwise. Humans: see [CONTRIBUTING.md](CONTRIBUTING.md) and the "Development" section of the [README](README.md).
+Instructions for coding agents working in `apps/editor/`, on top of the [AGENTS.md of the repository](../../AGENTS.md) (one Go module, one flake and one CI are shared with kisui-terminal). Paths below are relative to `apps/editor/` unless they say otherwise. Humans: see [CONTRIBUTING.md](CONTRIBUTING.md) and the "Development" section of the [README](README.md).
 
 ## Project
 
-- shijimi-editor is a terminal IDE written in Go. The binary is `shj` (`cmd/shj`). The code is in three places that depend in one direction, `cmd` -> `ui/*` -> `core`: `core/` is the editor itself (no UI), `ui/` holds the UIs (`ui/tui`, `ui/cli`), and `cmd/` is the dispatcher of the binaries. kisui-terminal, the desktop app that runs `shj` in its panes, is at the root of this repository and shares no code with `apps/shijimi-editor/` (`cmd/deps_test.go`): the two meet through `docs/design/kisui-shj-protocol.md`, and the types are copied on both sides (`core/internal/base/ctl` here). A package under `internal/` is for its owner's tree only.
+- shijimi-editor is a terminal IDE written in Go. The binary is `shj`; its entry is `cmd/shj` at the root of the repository (`cmd/shijimi` is the same under the older name), which only calls `shj.Main`. The code is in three places that depend in one direction, `shj` -> `ui/*` -> `core`: `core/` is the editor itself (no UI), `ui/` holds the UIs (`ui/tui`, `ui/cli`), and `shj/` is the command: its arguments, and which UI they start. kisui-terminal, the desktop app that runs `shj` in its panes, is at the root of this repository and shares no code with `apps/editor/` (`shj/deps_test.go`): the two meet through `docs/design/kisui-shj-protocol.md`, and the types are copied on both sides (`core/internal/base/ctl` here). A package under `internal/` is for its owner's tree only.
 - Call it **shijimi-editor** in user-facing text (README, manual, home page, release notes). Do not shorten it to "shijimi".
 
 ## Before you finish a change
@@ -12,9 +12,9 @@ Instructions for coding agents working in `apps/shijimi-editor/`, on top of the 
 Run these from the Nix devShell, at the root of the repository:
 
 ```sh
-go test ./apps/shijimi-editor/...           # must pass
-golangci-lint run ./apps/shijimi-editor/... # must report 0 issues (.golangci.yml)
-nix fmt                                # must leave no changes
+go test ./apps/editor/... ./cmd/...           # must pass
+golangci-lint run ./apps/editor/... ./cmd/... # must report 0 issues (.golangci.yml)
+nix fmt                                       # must leave no changes
 ```
 
 ## Rules that CI or tests enforce
@@ -25,7 +25,7 @@ nix fmt                                # must leave no changes
 - **Closed interfaces** (exhaustive switches): the ones marked `//sumtype:decl` are `Event`, `Effect` and `lspReply` in `core`, `Event` in `core/internal/base/keys`, and `Outcome` in the packages of `core/internal/feature`.
 - **Every field in a struct literal, in tests of `ui/`**: they cannot write a `core.Core` literal (some of its fields have types that `ui/` cannot name), so they make one with `New` (see `appWithTabs` in `ui/tui/testhelp_test.go`).
 - **How values are written** (`internal/stylecheck`, a test that type-checks every package): a struct literal names its fields (`T{A: 1}`, never `T{1}`), and a pointer to a new struct is taken from a variable (`x := T{...}` and `&x`, never `&T{...}`; `new(T)` and `var x T` are fine). A struct made in a function gets its fields where it is made: after `var x T`, `x := T{...}` or `x := new(T)`, no `x.F = ...` follows; work the values out first, then write the literal.
-- **Layers of core** (`core/deps_test.go`): `core` is the only package of the editor that `ui/` and `cmd` import (their tests may import `core/coretest` too). The parts lie under `core/internal`, in three folders, and the imports go one way, `core` -> `feature` and `port` -> `base`:
+- **Layers of core** (`core/deps_test.go`): `core` is the only package of the editor that `ui/` and `shj` import (their tests may import `core/coretest` too). The parts lie under `core/internal`, in three folders, and the imports go one way, `core` -> `feature` and `port` -> `base`:
   - `core/internal/feature`: one package for each feature, with its state, what it does, the values it gives back and the types the UI draws it from. A feature does not import another feature, nor `port`; what crosses two of them is connected by `core`. It opens no tab, moves no focus and writes no status line either: its methods change its own state and give back what is left to do as values (`Outcome`, a closed interface of the package), and one function of `core` does it (`searched` for `search`, `agentDid` for `agent`, `diffDid` for `gitdiff`).
   - `core/internal/port`: the connections to the outside (the language servers, the code hosts, the clipboard, the servers the editor runs). Only `core` imports it, and uses its types as they are, with no interface in between. It is not `core.Port` (`core/port.go`), which is what `core` asks of the UI (`docs/design/gui-protocol.md`, section 1).
   - `core/internal/base`: what the others share, one package for each concern. What decides whether something goes here is not how many use it but whether it can be written without `core`, `feature` and `port`. Packages of `base` may import one another.

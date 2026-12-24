@@ -1,6 +1,6 @@
 package core
 
-import "github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/msg"
+import "github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/msg"
 
 // closeAsk is where the questions before losing unsaved changes stand: the
 // next quit or close goes ahead when it was already asked once.

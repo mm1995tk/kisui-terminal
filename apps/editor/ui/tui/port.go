@@ -4,10 +4,10 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core"
-	uicfg "github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/ui/internal/config"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/ui/internal/i18n"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/ui/tui/internal/theme"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
+	uicfg "github.com/mm1995tk/kisui-terminal/apps/editor/ui/internal/config"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/internal/i18n"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/theme"
 )
 
 // The App is the TUI's core.Port: the core calls these directly, in the same

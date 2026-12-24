@@ -15,12 +15,12 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/ui/internal/i18n"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/ui/internal/term"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/ui/tui/internal/mouse"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/ui/tui/internal/theme"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/ui/tui/vt"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/internal/i18n"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/internal/term"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/mouse"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/theme"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/vt"
 )
 
 // termTab is the shell running on its own PTY (ui/internal/term), drawn through

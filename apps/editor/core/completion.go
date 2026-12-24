@@ -3,10 +3,10 @@ package core
 import (
 	"context"
 
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/keys"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/lspdata"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/feature/lspui"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/port/lsp"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/keys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/lspdata"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/feature/lspui"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/port/lsp"
 )
 
 // CompletionMsg is the language server's completion list.

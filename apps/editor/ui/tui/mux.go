@@ -4,10 +4,10 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/ui/internal/i18n"
-	tuicfg "github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/ui/tui/config"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/ui/tui/internal/mux"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/internal/i18n"
+	tuicfg "github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/config"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/mux"
 )
 
 // Inside a terminal multiplexer (herdr, tmux, zellij, cmux) or as the shj of the

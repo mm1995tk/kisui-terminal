@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/paths"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/paths"
 )
 
 // needGit skips the test where there is no git, and keeps the settings of the

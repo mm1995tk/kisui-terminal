@@ -3,7 +3,7 @@ package tui
 import (
 	"testing"
 
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
 )
 
 // The popup is laid out once per text and size, not on every frame and mouse

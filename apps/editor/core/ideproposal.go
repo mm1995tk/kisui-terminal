@@ -1,9 +1,9 @@
 package core
 
 import (
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/keys"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/feature/proposal"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/port/ide"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/keys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/feature/proposal"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/port/ide"
 )
 
 // The changes Claude Code asks to make (openDiff;

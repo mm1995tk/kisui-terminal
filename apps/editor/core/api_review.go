@@ -1,6 +1,6 @@
 package core
 
-import "github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/feature/review"
+import "github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/feature/review"
 
 type (
 	// PrCard is a review thread shown like a hover popup.

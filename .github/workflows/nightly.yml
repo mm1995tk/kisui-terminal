@@ -8,7 +8,7 @@ name: nightly 版を配る
 #   （0408254 など）に semver の決まりに反し、Tauri が版を読めなくなるのを避けるため（git describe と同じ付け方）。
 #   Cargo.toml は書き換えず、v<版> のタグも打たない
 #   （pre-release が持つタグ nightly だけを、そのコミットに付け直す）。
-# - 同梱する shj は、同じコミットの apps/shijimi-editor/ から作った shj-nightly。shj だけの nightly は shijimi-editor-nightly.yml。
+# - 同梱する shj は、同じコミットの apps/editor/ から作った shj-nightly。shj だけの nightly は shijimi-editor-nightly.yml。
 # - 前の nightly から出すコミットが変わらなければ何もしない（workflow_dispatch の force で作り直せる）。
 
 on:

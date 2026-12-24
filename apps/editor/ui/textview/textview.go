@@ -17,7 +17,7 @@ import (
 	"encoding/json"
 	"io"
 
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
 )
 
 // maxLines is the most lines one answer holds; the asker asks again for the rest.

@@ -8,13 +8,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/buffer"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/keys"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/prdata"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/prline"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/feature/review"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/port/prhost"
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/port/prhost/glabfake"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/buffer"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/keys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/prdata"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/prline"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/feature/review"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/port/prhost"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/port/prhost/glabfake"
 )
 
 // With a pull request of Forgejo shown, what Forgejo does not have is said

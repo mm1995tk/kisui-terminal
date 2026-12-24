@@ -1,6 +1,6 @@
 package explorer
 
-import "github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/msg"
+import "github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/msg"
 
 // Outcome is something that happened in the file tree and that the rest of the
 // editor acts on. The tree itself opens no file, moves no tab or focus, asks

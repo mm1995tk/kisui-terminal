@@ -12,7 +12,7 @@ name: リリース
 #   その版のコミットを main に取り込み（ref が main の先頭なら早送り、main が進んでいればマージのコミット）、
 #   main とタグを一緒に push する。次の版は main の Cargo.toml から上げるので、main に入れないと同じ版になる。
 # - タグは v<版>。GitHub の「Latest」の印が付く（自動更新が releases/latest/download/latest.json を見る）。
-# - 同梱する shj は、同じコミットの apps/shijimi-editor/ から作る。その版は Release の説明に書く。
+# - 同梱する shj は、同じコミットの apps/editor/ から作る。その版は Release の説明に書く。
 # - .dmg（macOS の Apple シリコンだけ）・kisui・shj・latest.json を上げるのは build.yml。
 #   Linux のアプリ（AppImage）と macOS の Intel は作らない。
 # - ワークフロー全体を再実行すると、版をもう 1 つ上げてしまう。build が落ちたときは、落ちたジョブだけを再実行する。
@@ -82,7 +82,7 @@ jobs:
             exit 1
           fi
           # 後のジョブは、main のワークフローのまま、このコミットのファイルでビルドする。無ければ止める
-          for f in apps/shijimi-editor/packaging/build-shj.sh packaging/build-kisui.sh packaging/build-remote.sh package-lock.json ui/gui/src-tauri/tauri.conf.json; do
+          for f in apps/editor/packaging/build-shj.sh packaging/build-kisui.sh packaging/build-remote.sh package-lock.json ui/gui/src-tauri/tauri.conf.json; do
             if ! git cat-file -e "$sha:$f" 2>/dev/null; then
               echo "::error::$sha に $f がありません。このワークフローではリリースできない古いコミットです"
               exit 1

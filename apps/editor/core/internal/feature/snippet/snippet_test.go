@@ -3,7 +3,7 @@ package snippet
 import (
 	"testing"
 
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/buffer"
 )
 
 // started is a buffer with text, the snippet put at its end, and the snippet.

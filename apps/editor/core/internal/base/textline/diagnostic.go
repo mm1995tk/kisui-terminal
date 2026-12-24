@@ -1,6 +1,6 @@
 package textline
 
-import "github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/lspdata"
+import "github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/lspdata"
 
 // Diagnostic は 1 つの診断。範囲は行の中の rune の位置。
 type Diagnostic struct {

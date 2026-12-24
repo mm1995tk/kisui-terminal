@@ -3,7 +3,7 @@ package core
 import (
 	"path/filepath"
 
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/msg"
 )
 
 // MinSplitW is the narrowest editor area that is split: two panes of at

@@ -13,11 +13,11 @@ import (
 )
 
 // module is the import path of the repository.
-const module = "github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/"
+const module = "github.com/mm1995tk/kisui-terminal/apps/editor/"
 
 // The layers of core, from the top (AGENTS.md, "Layers of core"):
 //
-//	core                   connects the parts, and names for ui and cmd what they may use (api_*.go)
+//	core                   connects the parts, and names for ui and shj what they may use (api_*.go)
 //	core/internal/feature  one package for each feature
 //	core/internal/port     the connections to the outside
 //	core/internal/base     what the others share
@@ -170,10 +170,10 @@ func TestCoreAndPartsImportNoUI(t *testing.T) {
 	}
 }
 
-// ui and cmd see core and nothing under it: what they may use of the parts is
+// ui and shj see core and nothing under it: what they may use of the parts is
 // named in core's api_*.go. Their tests may import core/coretest too.
 func TestUIsImportOnlyCore(t *testing.T) {
-	for pkg, imports := range importsOf(t, true, "../ui/...", "../cmd/...") {
+	for pkg, imports := range importsOf(t, true, "../ui/...", "../shj/...") {
 		for _, imp := range imports {
 			if !strings.HasPrefix(imp, "core/") || imp == "core/coretest" {
 				continue
@@ -184,7 +184,7 @@ func TestUIsImportOnlyCore(t *testing.T) {
 }
 
 // Only tests import the helpers for tests: no package's own files, under core,
-// ui or cmd.
+// ui or shj.
 func TestOnlyTestsImportTestHelpers(t *testing.T) {
 	for pkg, imports := range importsOf(t, false, "../...") {
 		for _, imp := range imports {
@@ -195,7 +195,7 @@ func TestOnlyTestsImportTestHelpers(t *testing.T) {
 	}
 }
 
-// core/api_*.go is the table of contents of what ui and cmd may use of the
+// core/api_*.go is the table of contents of what ui and shj may use of the
 // parts, one file for each package: aliases of types, constants, and functions
 // that only pass their arguments on. What does more goes to another file of
 // core.

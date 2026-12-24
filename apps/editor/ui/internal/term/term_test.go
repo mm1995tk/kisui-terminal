@@ -75,7 +75,7 @@ func TestNoTerminalDeps(t *testing.T) {
 		t.Fatalf("go list -deps: %v", err)
 	}
 	for dep := range strings.FieldsSeq(string(out)) {
-		for _, banned := range []string{"charm.land/", "github.com/charmbracelet/", "github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/ui/tui"} {
+		for _, banned := range []string{"charm.land/", "github.com/charmbracelet/", "github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui"} {
 			if strings.HasPrefix(dep, banned) {
 				t.Errorf("ui/internal/term depends on %s", dep)
 			}

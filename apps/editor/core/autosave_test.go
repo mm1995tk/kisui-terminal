@@ -1,7 +1,7 @@
 package core
 
 import (
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/buffer"
 	"os"
 	"path/filepath"
 	"testing"

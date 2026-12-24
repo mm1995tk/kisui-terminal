@@ -1,6 +1,6 @@
 package lspdata
 
-import "github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/buffer"
+import "github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/buffer"
 
 // PosOf is the position of p in b as the language servers count it.
 func PosOf(b *buffer.Buffer, p buffer.Pos) Position {

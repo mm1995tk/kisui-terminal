@@ -1,7 +1,7 @@
 package tui
 
 import (
-	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
 )
 
 // hoverSel is the mouse selection in the hover popup: a press in the popup

@@ -2,7 +2,7 @@
 // drawn at, and the block of the cursor, whose guide is brighter.
 package guide
 
-import "github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/buffer"
+import "github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/buffer"
 
 // UnitWidth is the screen width of one indent level (at least 1).
 func UnitWidth(b *buffer.Buffer) int {

@@ -1,6 +1,6 @@
 package core
 
-import "github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/style"
+import "github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/style"
 
 // How a row of text looks: names of the theme's colors, runs of text in one
 // style, rows of them, and the marks beside the line numbers.
