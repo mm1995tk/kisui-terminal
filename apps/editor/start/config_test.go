@@ -1,4 +1,4 @@
-package shj
+package start
 
 import (
 	"os"
@@ -79,7 +79,7 @@ language-servers = [{ name = "my-gopls", except-features = ["format"] }]
 [language.indent]
 unit = "  "
 `)
-	if _, err := core.LoadConfig(root, configOptions()); err != nil {
+	if _, err := core.LoadConfig(root, ConfigOptions()); err != nil {
 		t.Fatal(err)
 	}
 }

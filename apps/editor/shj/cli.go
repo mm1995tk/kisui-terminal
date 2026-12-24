@@ -16,6 +16,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/start"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/cli"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/cli/ctlclient"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/textview"
@@ -48,18 +49,18 @@ func Main() {
 				func(s string) { fmt.Println(s) },
 				func(s string) { fmt.Fprintln(os.Stderr, s) }))
 		}
-		sa, err := parseStartArgs(os.Args[1:])
+		sa, err := start.Parse(os.Args[1:])
 		if err != nil {
 			setLangFromConfig(dir)
 			fmt.Fprintln(os.Stderr, cli.ErrText(err))
 			os.Exit(2)
 		}
-		dir, file, single, preview = sa.dir, sa.file, sa.single, sa.preview
+		dir, file, single, preview = sa.Dir, sa.File, sa.Single, sa.Preview
 	}
 	var app *tui.App
 	if single {
 		var err error
-		if app, err = tui.NewSingle(file, coreBuild()); err != nil {
+		if app, err = tui.NewSingle(file, start.Build()); err != nil {
 			failConfig(err)
 		}
 		if preview {
@@ -67,7 +68,7 @@ func Main() {
 		}
 	} else {
 		var err error
-		if app, err = tui.New(dir, file, coreBuild()); err != nil {
+		if app, err = tui.New(dir, file, start.Build()); err != nil {
 			failConfig(err)
 		}
 	}
@@ -157,7 +158,7 @@ func runTextView(args []string) int {
 	}
 	// The language and the theme are the user's, as in the editor. A mistake in
 	// the settings does not stop a file from being shown.
-	cfg, _ := core.LoadConfig(filepath.Dir(args[0]), configOptions())
+	cfg, _ := core.LoadConfig(filepath.Dir(args[0]), start.ConfigOptions())
 	cli.SetLangFrom(cfg)
 	guides := true
 	if cfg != nil {
@@ -197,22 +198,13 @@ func quitOnHangup(p *tea.Program, cleanup func(), grace time.Duration) {
 // here: the commands that run the editor report it, and the others work
 // without settings.
 func setLangFromConfig(dir string) {
-	cfg, _ := core.LoadConfig(dir, configOptions())
+	cfg, _ := core.LoadConfig(dir, start.ConfigOptions())
 	cli.SetLangFrom(cfg)
 }
 
 // failConfig reports why the editor could not start and exits. A mistake in a
 // configuration file is listed with every file, line and reason.
 func failConfig(err error) {
-	fmt.Fprintln(os.Stderr, configErrorText(err))
+	fmt.Fprintln(os.Stderr, start.ErrText(err))
 	os.Exit(1)
-}
-
-// configErrorText is err for a terminal: a *core.ConfigError gets a heading with
-// its count.
-func configErrorText(err error) string {
-	if ce, ok := errors.AsType[*core.ConfigError](err); ok {
-		return fmt.Sprintf(cli.T("config.err.head"), len(ce.Problems)) + "\n" + cli.ErrText(ce)
-	}
-	return cli.ErrText(err)
 }

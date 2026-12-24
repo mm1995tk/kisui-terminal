@@ -1,4 +1,4 @@
-package shj
+package start
 
 import (
 	"os"
@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-func TestParseStartArgs(t *testing.T) {
+func TestParse(t *testing.T) {
 	dir := t.TempDir()
 	file := filepath.Join(dir, "note.md")
 	if err := os.WriteFile(file, nil, 0o644); err != nil {
@@ -15,69 +15,69 @@ func TestParseStartArgs(t *testing.T) {
 	cases := []struct {
 		name    string
 		args    []string
-		want    startArgs
+		want    Args
 		wantErr bool
 	}{
-		{name: "file", args: []string{file}, want: startArgs{
-			dir:     ".",
-			file:    file,
-			single:  true,
-			preview: false,
+		{name: "file", args: []string{file}, want: Args{
+			Dir:     ".",
+			File:    file,
+			Single:  true,
+			Preview: false,
 		}, wantErr: false},
-		{name: "directory", args: []string{dir}, want: startArgs{
-			dir:     dir,
-			file:    "",
-			single:  false,
-			preview: false,
+		{name: "directory", args: []string{dir}, want: Args{
+			Dir:     dir,
+			File:    "",
+			Single:  false,
+			Preview: false,
 		}, wantErr: false},
-		{name: "preview file", args: []string{"--preview", file}, want: startArgs{dir: ".", file: file, single: true, preview: true}, wantErr: false},
-		{name: "preview then --", args: []string{"--preview", "--", "-x.md"}, want: startArgs{dir: ".", file: "-x.md", single: true, preview: true}, wantErr: false},
-		{name: "-- then a dash name", args: []string{"--", "-x.md"}, want: startArgs{
-			dir:     ".",
-			file:    "-x.md",
-			single:  true,
-			preview: false,
+		{name: "preview file", args: []string{"--preview", file}, want: Args{Dir: ".", File: file, Single: true, Preview: true}, wantErr: false},
+		{name: "preview then --", args: []string{"--preview", "--", "-x.md"}, want: Args{Dir: ".", File: "-x.md", Single: true, Preview: true}, wantErr: false},
+		{name: "-- then a dash name", args: []string{"--", "-x.md"}, want: Args{
+			Dir:     ".",
+			File:    "-x.md",
+			Single:  true,
+			Preview: false,
 		}, wantErr: false},
-		{name: "after -- an option is a file", args: []string{"--", "--preview"}, want: startArgs{
-			dir:     ".",
-			file:    "--preview",
-			single:  true,
-			preview: false,
+		{name: "after -- an option is a file", args: []string{"--", "--preview"}, want: Args{
+			Dir:     ".",
+			File:    "--preview",
+			Single:  true,
+			Preview: false,
 		}, wantErr: false},
-		{name: "preview a missing file", args: []string{"--preview", filepath.Join(dir, "new.md")}, want: startArgs{dir: ".", file: filepath.Join(dir, "new.md"), single: true, preview: true}, wantErr: false},
-		{name: "unknown option", args: []string{"-x"}, want: startArgs{
-			dir:     "",
-			file:    "",
-			single:  false,
-			preview: false,
+		{name: "preview a missing file", args: []string{"--preview", filepath.Join(dir, "new.md")}, want: Args{Dir: ".", File: filepath.Join(dir, "new.md"), Single: true, Preview: true}, wantErr: false},
+		{name: "unknown option", args: []string{"-x"}, want: Args{
+			Dir:     "",
+			File:    "",
+			Single:  false,
+			Preview: false,
 		}, wantErr: true},
-		{name: "unknown option before file", args: []string{"--nope", file}, want: startArgs{
-			dir:     "",
-			file:    "",
-			single:  false,
-			preview: false,
+		{name: "unknown option before file", args: []string{"--nope", file}, want: Args{
+			Dir:     "",
+			File:    "",
+			Single:  false,
+			Preview: false,
 		}, wantErr: true},
-		{name: "preview alone", args: []string{"--preview"}, want: startArgs{
-			dir:     "",
-			file:    "",
-			single:  false,
-			preview: false,
+		{name: "preview alone", args: []string{"--preview"}, want: Args{
+			Dir:     "",
+			File:    "",
+			Single:  false,
+			Preview: false,
 		}, wantErr: true},
-		{name: "preview and --", args: []string{"--preview", "--"}, want: startArgs{
-			dir:     "",
-			file:    "",
-			single:  false,
-			preview: false,
+		{name: "preview and --", args: []string{"--preview", "--"}, want: Args{
+			Dir:     "",
+			File:    "",
+			Single:  false,
+			Preview: false,
 		}, wantErr: true},
-		{name: "preview a directory", args: []string{"--preview", dir}, want: startArgs{
-			dir:     "",
-			file:    "",
-			single:  false,
-			preview: false,
+		{name: "preview a directory", args: []string{"--preview", dir}, want: Args{
+			Dir:     "",
+			File:    "",
+			Single:  false,
+			Preview: false,
 		}, wantErr: true},
 	}
 	for _, c := range cases {
-		got, err := parseStartArgs(c.args)
+		got, err := Parse(c.args)
 		if (err != nil) != c.wantErr {
 			t.Errorf("%s: err = %v, want error %v", c.name, err, c.wantErr)
 			continue
