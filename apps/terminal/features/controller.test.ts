@@ -238,11 +238,15 @@ describe("App のペインの隣のターミナル", () => {
       ws({
         terms: ["t1", "t2"],
         extras: [x1],
-        places: { t2: { target: "x1", dir: "down" } },
       }),
       new TermGroup(
         port,
-        { id: "w1", terms: ["t1", "t2"], extras: [x1] },
+        {
+          id: "w1",
+          terms: ["t1", "t2"],
+          extras: [x1],
+          places: { t2: { target: "x1", dir: "down" } },
+        },
         () => {},
       ),
     );
@@ -252,7 +256,7 @@ describe("App のペインの隣のターミナル", () => {
     again.dispose();
   });
 
-  it("ターミナルの場所に出した App は、そのターミナルを下に分ける。人が前に分けたターミナルは使わない", async () => {
+  it("ターミナルの場所に出した App は、そのターミナルを下に分ける。人が前に分けたターミナルは、出すだけで、打ち込まない", async () => {
     const calls: { method: string; params: any }[] = [];
     const port: TermPort = {
       async request(method, params) {
@@ -274,14 +278,18 @@ describe("App のペインの隣のターミナル", () => {
     } as const;
     const group = new TermGroup(
       port,
-      { id: "w1", terms: ["t1", "t2"], extras: [x1] },
+      {
+        id: "w1",
+        terms: ["t1", "t2"],
+        extras: [x1],
+        places: { t2: { target: "t1", dir: "down" } },
+      },
       () => {},
     );
     const { terminals, dispose } = setup(
       ws({
         terms: ["t1", "t2"],
         extras: [x1],
-        places: { t2: { target: "t1", dir: "down" } },
       }),
       group,
     );
@@ -289,6 +297,9 @@ describe("App のペインの隣のターミナル", () => {
     const sent = (m: string) =>
       calls.filter((c) => c.method === m).map((c) => c.params);
 
+    await terminals.appTerminal(at, "show", "");
+    assert.equal(group.activeId, "t2");
+    assert.equal(sent("term.create").length, 0);
     await terminals.appTerminal(at, "run", "make");
     assert.deepEqual(
       sent("term.create").map((p) => p.split),

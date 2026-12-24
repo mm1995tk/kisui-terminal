@@ -19,6 +19,7 @@
 import type {
   ExtraPane,
   PaneLayout,
+  PanePlace,
   SplitDir,
   TermId,
   Workspace,
@@ -43,7 +44,9 @@ import { DEFAULT_SIZE, TermLink, type TermPort } from "./link.ts";
 
 /** ワークスペースのうち、ターミナルの並びを決める部分。 */
 export type TermLayout = Pick<Workspace, "id" | "terms"> &
-  Partial<Pick<Workspace, "extras" | "layout" | "titles" | "focused">>;
+  Partial<
+    Pick<Workspace, "extras" | "layout" | "titles" | "places" | "focused">
+  >;
 
 function sameExtra(a: ExtraPane, b: ExtraPane): boolean {
   return (
@@ -71,6 +74,8 @@ export class TermGroup {
   /** 欄の名前（Workspace.titles） */
   private titleMap: Readonly<Record<string, string>> = {};
   private titleKey = "";
+  /** 足したペインの場所（Workspace.places） */
+  private placeMap: Readonly<Record<string, PanePlace>> = {};
   private cache?: {
     ids: string;
     src?: PaneLayout;
@@ -187,6 +192,11 @@ export class TermGroup {
     return this.titleMap;
   }
 
+  /** 足したペイン id の場所（どのペインを、どの向きに分けたか）。分からなければ undefined */
+  placeOf(id: string): PanePlace | undefined {
+    return this.placeMap[id];
+  }
+
   /** 欄の配置（分割の木）。届いた木を、いまある欄に合わせたもの。 */
   get layout(): PaneLayout | undefined {
     const ids = this.paneIds;
@@ -264,6 +274,7 @@ export class TermGroup {
       this.titleKey = tk;
       this.titleMap = layout.titles ?? {};
     }
+    this.placeMap = layout.places ?? {};
     const wantX = layout.extras ?? [];
     for (const id of this.closingExtras)
       if (!wantX.some((x) => x.id === id)) this.closingExtras.delete(id);

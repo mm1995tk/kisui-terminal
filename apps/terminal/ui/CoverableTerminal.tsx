@@ -28,7 +28,7 @@ export function CoverableTerminal(props: {
   view.focusRef(focus);
   onCleanup(() => view.focusRef(undefined));
 
-  const terminal = (
+  const terminal = children(() => (
     <TerminalView
       link={props.link}
       active={view.active()}
@@ -44,11 +44,16 @@ export function CoverableTerminal(props: {
       focusRef={(f) => (focusTerminal = f)}
       onDrawn={view.onDrawn}
     />
-  ) as HTMLElement;
+  ));
+  /** drawn の中に、キーを向けているか */
+  const typingIn = (drawn: ReturnType<typeof children>) =>
+    drawn
+      .toArray()
+      .some((el) => el instanceof Node && el.contains(document.activeElement));
 
   function Cover(p: { pane: ExtraPane }): JSX.Element {
     // キーがターミナルに向いているときに出したら App に、App に向いているときに無くなったらターミナルに、キーを移す
-    const typing = terminal.contains(document.activeElement);
+    const typing = typingIn(terminal);
     const drawn = children(() =>
       props.renderCover(p.pane, {
         ...view,
@@ -59,18 +64,13 @@ export function CoverableTerminal(props: {
     onMount(() => typing && focus());
     onCleanup(() => {
       focusCover = undefined;
-      const inside = drawn
-        .toArray()
-        .some(
-          (el) => el instanceof Node && el.contains(document.activeElement),
-        );
-      if (inside) queueMicrotask(focus);
+      if (typingIn(drawn)) queueMicrotask(focus);
     });
     return <>{drawn()}</>;
   }
   return (
     <>
-      {terminal}
+      {terminal()}
       <Show when={props.cover} keyed>
         {(pane) => <Cover pane={pane} />}
       </Show>

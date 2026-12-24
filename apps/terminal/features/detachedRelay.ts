@@ -385,6 +385,7 @@ function layoutOf(w: Workspace): TermLayout {
     ...(w.extras ? { extras: w.extras } : {}),
     ...(w.layout ? { layout: w.layout } : {}),
     ...(w.titles ? { titles: w.titles } : {}),
+    ...(w.places ? { places: w.places } : {}),
     ...(w.focused !== undefined ? { focused: w.focused } : {}),
   };
 }

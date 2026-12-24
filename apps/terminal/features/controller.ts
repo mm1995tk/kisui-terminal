@@ -221,7 +221,6 @@ export function createTerminals(deps: {
       ask = createAppTerminal({
         pane,
         group: () => groupOf(target, ws),
-        places: () => workspaces()[target]?.find((w) => w.id === ws)?.places,
         zoomed: () => isZoomed(target, ws),
         zoom: () => void zoomWs(target, ws, true),
         show: (id) => paneShow(target, ws, id),
