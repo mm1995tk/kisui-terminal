@@ -10,8 +10,36 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
 )
 
+// The most that a message of the window can say: more cells than a screen has,
+// more pixels than a cell has, and a place past the end of any text. What the
+// editor counts from them stays a number that it can count with.
+const (
+	maxCells  = 2000
+	maxPixels = 1000
+	maxPlace  = 1 << 24
+)
+
+// within is m with its numbers inside their limits. The window is a program apart,
+// which can be newer or wrong: what it says must not end the editor, and the
+// changes that are not saved with it.
+func (m request) within() request {
+	cells := func(n int) int { return core.Clamp(n, 0, maxCells) }
+	m.Cols, m.Rows = cells(m.Cols), cells(m.Rows)
+	m.Main = extent{Cols: cells(m.Main.Cols), Rows: cells(m.Main.Rows)}
+	m.Side = extent{Cols: cells(m.Side.Cols), Rows: cells(m.Side.Rows)}
+	for b, share := range m.Borders {
+		m.Borders[b] = min(1, max(0, share))
+	}
+	m.CellW, m.CellH = min(maxPixels, max(0, m.CellW)), min(maxPixels, max(0, m.CellH))
+	for _, n := range []*int{&m.From, &m.To, &m.Top, &m.Left, &m.Row, &m.Col, &m.By} {
+		*n = core.Clamp(*n, -maxPlace, maxPlace)
+	}
+	return m
+}
+
 // handle does what the message m of the window asks.
 func (s *Session) handle(m request) {
+	m = m.within()
 	switch m.T {
 	case "attach":
 		s.forget()
@@ -172,7 +200,7 @@ func (s *Session) press(m request) []core.Effect {
 		effs = c.FocusPane(t.side)
 		s.measure() // the core has the widths of the pane that had the keys
 	}
-	if t.tab == nil || !t.tab.IsText() {
+	if t.tab != c.Cur() || !t.tab.IsText() { // another tab, which the window does not show yet, or no text
 		return effs
 	}
 	defer func() { c.Follow = false }() // what is pressed is in view: the window does not scroll for it

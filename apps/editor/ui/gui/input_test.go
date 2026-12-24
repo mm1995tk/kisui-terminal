@@ -127,6 +127,40 @@ func TestPressBeforeTheViewIsTold(t *testing.T) {
 	}
 }
 
+// A press on a text that is not in the pane any more, which the window is about to
+// be told, is not one on the text that is there now.
+func TestPressOnTheTextBefore(t *testing.T) {
+	s, _ := open(t, map[string]string{"a.txt": numbered(9), "b.txt": numbered(9)})
+	s.apply(func() []core.Effect { s.core.OpenFile(filepath.Join(s.core.Root, "b.txt")); return nil })
+	send(s, `{"t":"press","key":"0.text","row":4,"col":2,"clicks":2}`, `{"t":"drag","key":"0.text","row":6,"col":2}`)
+	if at := s.core.CurText().Buf.Cur; at.Row != 0 || at.Col != 0 {
+		t.Errorf("the cursor of the other file is at %v", at)
+	}
+	s.frame()
+	send(s, `{"t":"press","key":"0.text","row":4,"col":2,"clicks":1}`)
+	if at := s.core.CurText().Buf.Cur; at.Row != 4 {
+		t.Errorf("a press on the file that is shown puts the cursor at %v", at)
+	}
+}
+
+// Sizes that no window has do not stop the editor.
+func TestWrongSizes(t *testing.T) {
+	s, w := open(t, map[string]string{"a.txt": "x\n", "b.md": "# a\n\n---\n\n| a | b |\n|---|---|\n| c | d |\n"})
+	s.apply(func() []core.Effect { s.core.OpenFile(filepath.Join(s.core.Root, "b.md")); return nil })
+	press(s, "i", "x", "esc")
+	s.apply(s.core.TogglePreview)
+	for _, n := range []string{"-9", "2000000000000", "9000000000000000000"} {
+		size := strings.ReplaceAll(`{"t":"size","cols":N,"rows":N,"main":{"cols":N,"rows":N},"side":{"cols":N,"rows":N},"borders":{"preview":N,"panes":N},"cellW":N,"cellH":N}`, "N", n)
+		send(s, size)
+		w.take(t, s.frame())
+		press(s, "j")
+		w.take(t, s.frame())
+	}
+	if got := s.core.CurText().Buf.Text(); !strings.HasPrefix(got, "x# a") {
+		t.Errorf("the text is %q", got)
+	}
+}
+
 // The borders are the window's: the keys of the resize mode ask it to move them.
 func TestResizeKeys(t *testing.T) {
 	s, w := open(t, map[string]string{"a.txt": "x\n", "b.md": "# b\n"})

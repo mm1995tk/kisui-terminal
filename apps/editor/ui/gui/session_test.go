@@ -2,14 +2,20 @@ package gui
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
+	goimage "image"
+	"image/png"
 	"io"
+	"maps"
+	"math"
 	"math/rand/v2"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -26,12 +32,17 @@ func numbered(n int) string {
 	return sb.String()
 }
 
-// Whatever is typed and scrolled, a window that puts the messages together shows
-// what one that begins now is shown.
+// Whatever is typed, scrolled and pointed at, on every kind of tab, a window that
+// puts the messages together shows what one that begins now is shown. What the
+// window says can be far outside the text.
 func TestWindowShowsWhatIsThere(t *testing.T) {
+	var picture bytes.Buffer
+	if err := png.Encode(&picture, goimage.NewRGBA(goimage.Rect(0, 0, 40, 20))); err != nil {
+		t.Fatal(err)
+	}
 	dir := folder(t, map[string]string{
 		"a.go": "package a\n\nfunc f() {\n\tif true {\n\t\treturn\n\t}\n}\n" + strings.Repeat("// あいう\n\nvar x = 1\n", 60),
-		"b.md": "# Title\n\n" + strings.Repeat("some words\n\n", 80), "d/c.txt": numbered(300),
+		"b.md": "# Title\n\n" + strings.Repeat("some words\n\n", 80), "d/c.txt": numbered(300), "p.png": picture.String(),
 	})
 	gitInit(t, dir)
 	for _, f := range []struct{ name, text string }{{name: "d/c.txt", text: "changed\n" + numbered(200) + "more\n" + numbered(80)}, {name: "new.txt", text: "x\n"}} {
@@ -39,34 +50,91 @@ func TestWindowShowsWhatIsThere(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for seed := range uint64(6) {
-		t.Run(fmt.Sprint(seed), func(t *testing.T) {
-			r := rand.New(rand.NewPCG(seed, 1))
-			s := newTestSession(t, dir, filepath.Join(dir, []string{"a.go", "b.md", "d/c.txt"}[seed%3]))
+	diff := func(t *testing.T, s *Session) {
+		s.apply(s.core.ToggleGitDiff)
+		until(t, s, func() bool { return !s.core.Gd.Loading })
+	}
+	for seed, c := range []struct {
+		name, file string
+		begin      func(t *testing.T, s *Session)
+		texts      []string // the texts there are after begin
+	}{
+		{name: "code", file: "a.go", begin: nil, texts: []string{"0.text"}},
+		{name: "markdown", file: "b.md", begin: nil, texts: []string{"0.text"}},
+		{name: "text", file: "d/c.txt", begin: nil, texts: []string{"0.text"}},
+		{name: "code in the diff mode", file: "a.go", begin: diff, texts: []string{"0.text"}},
+		{name: "diff", file: "d/c.txt", begin: diff, texts: []string{"0.base", "0.text"}},
+		{name: "unified diff", file: "d/c.txt", begin: func(t *testing.T, s *Session) {
+			diff(t, s)
+			s.apply(func() []core.Effect { return s.core.Press(core.PressSplit) })
+		}, texts: []string{"0.text"}},
+		{name: "image", file: "p.png", begin: nil, texts: []string{"0.text"}},
+		{name: "preview", file: "b.md", begin: func(_ *testing.T, s *Session) { s.apply(s.core.TogglePreview) }, texts: []string{"0.preview", "0.text"}},
+		{name: "full preview", file: "b.md", begin: func(_ *testing.T, s *Session) { s.core.CurText().Md.Mode = core.PreviewFull }, texts: []string{"0.preview"}},
+		{name: "panes", file: "a.go", begin: func(_ *testing.T, s *Session) {
+			s.apply(s.core.SplitOpen)
+			press(s, "esc")
+			s.apply(func() []core.Effect { s.core.OpenFile(filepath.Join(dir, "p.png")); return nil })
+		}, texts: []string{"0.text", "1.text"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			r := rand.New(rand.NewPCG(uint64(seed), 1))
+			s := newTestSession(t, dir, filepath.Join(dir, c.file))
 			w := newWindow()
 			w.take(t, s.frame())
-			if seed >= 3 {
-				s.apply(s.core.ToggleGitDiff)
-				until(t, s, func() bool { return !s.core.Gd.Loading })
+			if c.begin != nil {
+				c.begin(t, s)
+				w.take(t, s.frame())
 			}
 			keys := []string{
 				"j", "j", "k", "w", "x", "d", "u", "o", "i", "a", "esc", "enter", "あ", "}", "tab", "down", "up", "pgdown", "pgup", "G", "g", "e", "v", "p", "y", "/", "n", "space",
 				"backspace", "left", "right",
 			}
+			texts := func() []string { return slices.Sorted(maps.Keys(s.texts)) }
+			if got := texts(); !slices.Equal(got, c.texts) {
+				t.Fatalf("the texts are %v, want %v", got, c.texts)
+			}
+			// anywhere is a place in the text, near its view or as far out as a number goes.
+			anywhere := func() int {
+				far := []int{math.MinInt, -1 << 40, -300, -1, 0, 29, 30, 301, 1 << 40, math.MaxInt}
+				if n := r.IntN(3 * len(far)); n < len(far) {
+					return far[n]
+				}
+				return r.IntN(80) - 10
+			}
+			point := func() (what string) {
+				ts := texts()
+				if len(ts) == 0 {
+					return ""
+				}
+				key := ts[r.IntN(len(ts))]
+				for _, m := range []string{
+					fmt.Sprintf(`{"t":"press","key":%q,"row":%d,"col":%d,"clicks":%d}`, key, anywhere(), anywhere(), 1+r.IntN(2)),
+					fmt.Sprintf(`{"t":"drag","key":%q,"row":%d,"col":%d}`, key, anywhere(), anywhere()),
+					fmt.Sprintf(`{"t":"release","key":%q,"row":%d,"col":%d}`, key, anywhere(), anywhere()),
+					fmt.Sprintf(`{"t":"view","key":%q,"top":%d,"left":%d}`, key, anywhere(), anywhere()),
+					fmt.Sprintf(`{"t":"hold","key":%q,"from":%d,"to":%d}`, key, anywhere(), anywhere()),
+					fmt.Sprintf(`{"t":"rest","key":%q,"row":%d,"col":%d}`, key, anywhere(), anywhere()),
+				} {
+					if r.IntN(2) == 0 {
+						send(s, m)
+						what += m
+					}
+				}
+				return what
+			}
 			for i := range 400 {
 				what := ""
-				switch n := r.IntN(10); {
+				switch n := r.IntN(11); {
+				case i < 60 || n == 10: // first of all on the tab of this case
+					what = point()
 				case n < 7:
 					k := keys[r.IntN(len(keys))]
 					what = "key " + k
 					press(s, k)
 				case n == 7:
-					var held []string
-					for k := range s.texts {
-						held = append(held, k)
-					}
 					top := r.IntN(300)
-					for _, k := range held {
+					for _, k := range texts() {
 						what = fmt.Sprint("scroll ", k, top)
 						send(s, fmt.Sprintf(`{"t":"hold","key":%q,"from":%d,"to":%d}`, k, max(0, top-50), top+90), fmt.Sprintf(`{"t":"view","key":%q,"top":%d,"left":0}`, k, top))
 					}
@@ -76,7 +144,7 @@ func TestWindowShowsWhatIsThere(t *testing.T) {
 						fmt.Sprintf(`{"t":"drag","key":"0.text","row":%d,"col":%d}`, r.IntN(60), r.IntN(20)), `{"t":"release"}`)
 				default:
 					what = "node"
-					send(s, fmt.Sprintf(`{"t":"node","key":"files","row":%d,"clicks":%d}`, r.IntN(5), 1+r.IntN(2)))
+					send(s, fmt.Sprintf(`{"t":"node","key":"files","row":%d,"clicks":%d}`, r.IntN(6), 1+r.IntN(2)))
 				}
 				if s.leaving {
 					t.Fatal("the editor closed")
