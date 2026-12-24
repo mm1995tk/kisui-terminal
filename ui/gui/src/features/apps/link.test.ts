@@ -101,6 +101,119 @@ const busy = (reason?: string) =>
     ...(reason ? { data: { reason } } : {}),
   });
 
+const NO_HANDLERS = {
+  onUp() {},
+  onMessages() {},
+  onDown() {},
+  onExit() {},
+};
+
+/** 要求を届いた順に扱い、返事を遅らせる kisui serve のまね（App は 1 つで、終わらない）。 */
+function lateServe() {
+  const f = fakeSession();
+  const got: unknown[] = [];
+  const replies: Asked[] = [];
+  const results = new Map<Asked, unknown>();
+  let views = 0;
+  /** 次の要求が serve に届く（返事はまだ GUI に届かない） */
+  const arrive = () => {
+    const a = f.asked.shift();
+    if (!a) return;
+    if (a.method === "app.open") results.set(a, opened(1, got.length, ++views));
+    else got.push(...(a.params.messages as unknown[]));
+    replies.push(a);
+  };
+  /** 次の返事が GUI に届く */
+  const reply = async () => {
+    const a = replies.shift();
+    await a?.ok(results.get(a));
+  };
+  return {
+    f,
+    /** App が受けたもの */
+    got,
+    arrive,
+    reply,
+    /** 全部の要求と返事が届くまで進める（返事は、出ている要求が全部届いてから） */
+    async drain() {
+      await settled();
+      while (f.asked.length + replies.length > 0) {
+        while (f.asked.length > 0) arrive();
+        await reply();
+      }
+    },
+    /** 接続が切れる。まだ届いていない要求と返事は失われる */
+    async cut() {
+      const lost = [...replies.splice(0), ...f.asked.splice(0)];
+      f.state("reconnecting");
+      for (const a of lost) await a.fail(new Error("closed"));
+    },
+  };
+}
+
+/** seed で決まる順に、始める・送る・やめる・切れる・つなぎ直すをして、App に届いたものを確かめる。 */
+async function randomRun(seed: number): Promise<void> {
+  let x = seed * 7919;
+  const below = (n: number) => {
+    x = (x * 48271) % 0x7fffffff; // MINSTD
+    return x % n;
+  };
+  const cuts = seed % 4 !== 0; // 4 回に 1 回は、切れない
+  const v = lateServe();
+  const port = createAppPort(v.f.session, AT);
+  /** つながり（start）ごとの、送った数 */
+  const sent: number[] = [];
+  let stop: (() => void) | undefined;
+  let connected = true;
+  const start = () => {
+    stop = port.start(NO_HANDLERS); // 見ているなら、前のものはやめることになる
+    sent.push(0);
+  };
+  const send = () => {
+    const link = sent.length - 1;
+    port.send([{ link, n: sent[link]++ }]);
+  };
+  const reconnect = () => {
+    connected = true;
+    v.f.state("connected");
+  };
+  start();
+  for (let i = 0; i < 60; i++) {
+    const act = below(20);
+    if (act < 7) {
+      if (stop) send();
+      else start();
+    } else if (act < 11) v.arrive();
+    else if (act < 15) await v.reply();
+    else if (act === 15) {
+      stop?.();
+      stop = undefined;
+    } else if (act === 16) start();
+    else if (!connected) reconnect();
+    else if (cuts && act === 17) {
+      connected = false;
+      await v.cut();
+    }
+    if (below(2) === 0) await settled(); // しなければ、次も同じ処理の中で起きる
+  }
+  if (!connected) reconnect();
+  if (!stop) start();
+  send();
+  await v.drain();
+
+  const got = v.got as { link: number; n: number }[];
+  sent.forEach((count, link) => {
+    const ns = got.filter((m) => m.link === link).map((m) => m.n);
+    // 切れたあとにやめたつながりは、終わりのほうが届かないことがある
+    const whole = !cuts || link === sent.length - 1;
+    assert.deepEqual(
+      ns,
+      Array.from({ length: whole ? count : ns.length }, (_, n) => n),
+      `seed ${seed}, link ${link}`,
+    );
+  });
+}
+
 describe("createAppPort", () => {
   it("app.open の返事のあとに onUp を呼び、先に届いたメッセージはそのあとに渡す", async () => {
     const f = fakeSession();
@@ -284,27 +397,61 @@ describe("createAppPort", () => {
     assert.equal(f.asked.length, 0);
   });
 
-  it("app.open の返事の前に送って見るのをやめたら、返事が来てから送る", async () => {
+  it("初めての app.open の返事の前に送って見るのをやめたら、返事を待たずに送り、app.leave は返事のあとに送る", async () => {
+    const f = fakeSession();
+    const { port, stop } = startLog(f);
+    port.send(["a"]);
+    port.send(["b"]);
+    stop();
+    await settled();
+    assert.deepEqual(f.order, ["app.open", "app.send"]);
+    await f.next("app.open").ok(opened(1, 0, 7));
+    const send = f.next("app.send");
+    assert.deepEqual(send.params.messages, ["a", "b"]);
+    await send.fail(busy()); // 断られても、何も起きない
+    assert.deepEqual(f.told, [
+      { method: "app.leave", params: { ...AT, view: 7 } },
+    ]);
+    assert.equal(f.asked.length, 0);
+  });
+
+  it("つなぎ直しの app.open の返事の前に見るのをやめたら、まだのものは捨てる", async () => {
     const f = fakeSession();
     const { port, stop } = startLog(f);
     await f.next("app.open").ok(opened(1, 5));
     port.send(["a"]);
     await settled();
-    port.send(["b"]);
     f.state("reconnecting");
     f.state("connected");
-    port.send(["c"]);
+    port.send(["b"]);
     f.asked.shift(); // 返事が来ないまま切れた app.send
     f.order.length = 0;
     stop();
-    await settled();
-    assert.deepEqual(f.order, []);
-    await f.next("app.open").ok(opened(1, 6, 2)); // a までが届いていた
-    const send = f.next("app.send");
-    assert.deepEqual(send.params.messages, ["b", "c"]);
-    assert.deepEqual(f.order, ["app.send", "app.leave"]);
-    await send.fail(busy()); // 断られても、何も起きない
+    await f.next("app.open").ok(opened(1, 6, 2));
+    assert.deepEqual(f.order, ["app.leave"]);
     assert.equal(f.asked.length, 0);
+  });
+
+  it("app.open の返事の前にやめて見始めても、切れたときに、次に送ったものが抜けない", async () => {
+    const v = lateServe();
+    const { port, stop } = startLog(v.f);
+    port.send(["x"]);
+    stop();
+    port.start(NO_HANDLERS);
+    await v.drain();
+    port.send(["a"]);
+    await v.drain();
+    await v.cut();
+    port.send(["b"]);
+    v.f.state("connected");
+    await v.drain();
+    port.send(["c"]);
+    await v.drain();
+    assert.deepEqual(v.got, ["x", "a", "b", "c"]);
+  });
+
+  it("いつ始めても・やめても・切れても、App には、つながりごとに、送った順に、抜けも重なりも無く届く", async () => {
+    for (let seed = 1; seed <= 400; seed++) await randomRun(seed);
   });
 
   it("つながっていなければ、つながってから始める", async () => {
