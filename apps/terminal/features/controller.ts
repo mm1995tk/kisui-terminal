@@ -13,6 +13,8 @@ import type {
   WorkspaceId,
 } from "#gui/infrastructure/rpc/protocol.ts";
 import type { Session } from "#gui/features/sessions/session.ts";
+import { createAppPort } from "#gui/features/apps/link.ts";
+import type { AppPort } from "#gui/features/apps/port.ts";
 import type { TextPort } from "#gui/features/text-view/port.ts";
 import type { WorkspaceFocus } from "#gui/features/workspaces/rows.ts";
 import type { TermGroup, TermGroups } from "./group.ts";
@@ -202,6 +204,15 @@ export function createTerminals(deps: {
     };
   }
 
+  /** マシン target のタブ workspaceId の、App のペインの App とやりとりする口。 */
+  function appPort(
+    target: string,
+    workspaceId: WorkspaceId,
+    pane: ExtraPane,
+  ): AppPort {
+    return createAppPort(sessions()[target], { workspaceId, id: pane.id });
+  }
+
   /**
    * マシン at.target のタブ at.ws の欄 at.pane を、右・下・左・上に分けてターミナルを足し、キーを向ける（そのタブを出しているとき）。
    * 足せたら、足した欄の id。足せなければ（小さすぎる・つながっていない）undefined。opts は TermGroup.add と同じ。
@@ -259,6 +270,7 @@ export function createTerminals(deps: {
     extraShown: () => extraShown,
     readExtra,
     textPort,
+    appPort,
     splitPane,
     openPaneIn,
   };

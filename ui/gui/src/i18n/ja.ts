@@ -640,6 +640,7 @@ export const ja: Record<Key, string> = {
   "termWindow.kind.terminal": "ターミナル",
   "termWindow.kind.video": "動画",
   "termWindow.kind.text": "文字",
+  "termWindow.kind.app": "App",
   "termWindow.kind.image": "画像",
   "termWindow.kind.pdf": "PDF",
   "termWindow.kind.browser": "ブラウザ",
@@ -1037,6 +1038,7 @@ export const ja: Record<Key, string> = {
   "file.fetchFailed": "{what}を取れませんでした：{reason}",
   "file.wrongType":
     "{what}を開けません：このペインが扱う形式のファイルではありません（{path}）",
+  "app.failed": "{app} が途中で終わりました。",
   "text.meter":
     "更新 {fps} 回/秒・最長 {worst} ms・空白 {blank} 回・取り寄せ {fetch} ms",
   "video.closePane": "動画のペインを閉じる",

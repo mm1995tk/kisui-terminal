@@ -42,7 +42,9 @@ export type TermLayout = Pick<Workspace, "id" | "terms"> &
   Partial<Pick<Workspace, "extras" | "layout" | "titles" | "focused">>;
 
 function sameExtra(a: ExtraPane, b: ExtraPane): boolean {
-  return a.id === b.id && a.kind === b.kind && a.path === b.path;
+  return (
+    a.id === b.id && a.kind === b.kind && a.app === b.app && a.path === b.path
+  );
 }
 
 /** 1 つのワークスペースのターミナルの並びと、今使っている 1 つ（active）を持つ。並びか active が変わったら onChange を呼ぶ。 */

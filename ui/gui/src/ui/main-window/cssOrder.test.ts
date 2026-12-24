@@ -138,6 +138,8 @@ describe("メインウィンドウの CSS の並び", () => {
       "#apps/terminal/ui/terminal.css",
       // 文字のペイン（試作。.text-* の規則だけを持ち、ほかの CSS と規則が重ならない）
       "ui/main-window/content/text/text.css",
+      // App のペインの枠と、App が落ちた理由（CSS Modules なので、クラス名はほかと重ならない）
+      "ui/main-window/content/apps/AppPane.module.css",
       "ui/main-window/content/EmptyWorkspace.module.css",
       // DB のタブの画面（#347。CSS Modules なので、クラス名はほかと重ならない）
       "#apps/db/ui/DbTabView.module.css",

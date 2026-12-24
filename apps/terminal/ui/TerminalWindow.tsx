@@ -40,6 +40,8 @@ function kindLabel(kind: PaneCell["kind"]): string {
       return T("termWindow.kind.pdf");
     case "text":
       return T("termWindow.kind.text");
+    case "app":
+      return T("termWindow.kind.app");
     case "browser":
       return T("termWindow.kind.browser");
     case "db":

@@ -56,6 +56,8 @@ import { TerminalEnvContext, type TerminalEnv } from "#apps/terminal/ui/env.ts";
 import { FileView } from "#apps/media/ui/FileView.tsx";
 import { VideoView } from "#apps/media/ui/VideoView.tsx";
 import { TextView } from "./text/TextView.tsx";
+import { AppPane } from "./apps/AppPane.tsx";
+import type { AppViews } from "./apps/view.ts";
 import { EmptyWorkspace } from "./EmptyWorkspace.tsx";
 import { DbTabView } from "#apps/db/ui/DbTabView.tsx";
 import { openKeyList } from "../../modules/commands/KeyListDialog.tsx";
@@ -74,6 +76,8 @@ export function ContentArea(props: {
   tabPanes: TabPanes;
   /** タブを Detached Window に出しているか */
   detached: (ref: TabRef) => boolean;
+  /** App のペインを描く部品（App の名前 → 部品） */
+  appViews: AppViews;
   /** 今いるワークスペースで最後に使ったターミナルのタブ（無ければ null） */
   focus: Accessor<WorkspaceFocus | null>;
   browserTabs: BrowserTabs;
@@ -93,7 +97,7 @@ export function ContentArea(props: {
 }): JSX.Element {
   // 部品は作り直さないので、持ち物は 1 回だけ取り出す
   const { terminals, tabPanes, pages, db } = props;
-  const { groupOf, termDetached, readExtra, textPort } = terminals;
+  const { groupOf, termDetached, readExtra, textPort, appPort } = terminals;
   const { focusTerminal } = props.focusUi;
   // ターミナルのペインが、この画面に頼むこと（Main Window では、OS のクリップボード・ファイル転送・OS の通知と、人に聞く Dialog が使える）
   const ports = usePorts();
@@ -194,7 +198,14 @@ export function ContentArea(props: {
         proxied: (id) => props.proxy.isProxiedPane(target, id),
         onUrl: pages.openUrl,
         renderExtra: ({ pane, view, onClose, onLeave }) =>
-          pane.kind === "text" ? (
+          pane.kind === "app" ? (
+            <AppPane
+              pane={pane}
+              port={appPort(target, ws, pane)}
+              views={props.appViews}
+              view={view}
+            />
+          ) : pane.kind === "text" ? (
             <TextView
               pane={pane}
               port={textPort(target, ws, pane)}
