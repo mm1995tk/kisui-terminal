@@ -25,10 +25,10 @@ func (u undoList) run() {
 }
 
 // freeze は、状態を変えるものを止める。s.opMu の書きロックを持って呼ぶ（GUI の要求などはもう止まっている）。
-// 待ち受け・名乗った shj の接続・PTY の読み・App の読み書きを、期限で止める（閉じない）。戻すときは unfreeze を呼ぶ。
+// 待ち受け・名乗った shj の接続・PTY の読み・App の読み書き・App を待つプログラムの接続を、期限で止める（閉じない）。戻すときは unfreeze を呼ぶ。
 func (s *Server) freeze() (unfreeze func(), err error) {
 	var undo undoList
-	for _, pause := range []func(*undoList) error{s.pauseListeners, s.pauseLinks, s.pauseTerms, s.pauseApps} {
+	for _, pause := range []func(*undoList) error{s.pauseListeners, s.pauseLinks, s.pauseTerms, s.pauseApps, s.pauseAppRuns} {
 		if err := pause(&undo); err != nil {
 			undo.run()
 			return nil, err

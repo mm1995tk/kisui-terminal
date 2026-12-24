@@ -386,13 +386,14 @@ func (a *app) finish() {
 		a.stderr.Close()
 	}
 	if !a.mgr.ended(a) {
+		a.mgr.endRun(a.id, code, reason)
 		return
 	}
 	defer a.mgr.settled(a)
 	srv := a.mgr.srv
 	srv.log.Info("app exited", "id", a.id, "pid", a.process.Pid, "code", code)
 	srv.notifyOwner("app.exit", map[string]any{"workspaceId": a.wsID, "id": a.id, "code": code, "error": reason})
-	if code == 0 {
+	if a.mgr.ranOut(a.id, code, reason, a.exitCode >= 0) || code == 0 {
 		srv.ws.closeExtra(a.wsID, a.id)
 	}
 }
@@ -402,9 +403,12 @@ func (a *app) finish() {
 func (a *app) wait() int {
 	t := time.AfterFunc(appGrace, a.kill)
 	defer t.Stop()
+	a.mu.Lock()
+	told := a.exitCode >= 0 // 引き継いだ App が自分で終わった。プロセスが消えるのは待たない（待つと、終わった App が残って見える）
+	a.mu.Unlock()
 	if a.cmd != nil {
 		<-a.gone
-	} else if !isClosed(a.gone) {
+	} else if !told && !isClosed(a.gone) {
 		waitGone(a.process, 2*appGrace) // 引き継いだ App の watch は、間を空けて見ているので、ここで見る
 	}
 	a.mu.Lock()

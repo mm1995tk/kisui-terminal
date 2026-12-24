@@ -362,3 +362,46 @@ type PaneReply struct {
 	Alive bool     `json:"alive,omitempty"`
 	Lines []string `json:"lines,omitempty"`
 }
+
+// OpApp is AppRequest.Op.
+const OpApp = "app"
+
+// AppRequest is the one line a program that runs in a terminal of a GUI
+// workspace sends on the primary socket to have the GUI show an App of kisui
+// (App, by name: "editor" is shj's own screen) in place of that terminal.
+// TermID is the terminal, the value of EnvGUIPrimary; PID is the asking
+// process. The App starts with the arguments Args, in the folder Cwd (absolute)
+// and with the environment Env ("NAME=value", the whole of it; EnvGUIPrimary is
+// left out of it either way).
+//
+// The server answers with one AppReply. When it is OK, the terminal is hidden
+// behind the App, and the connection stays open for as long as the App is
+// there. Then the server sends one AppResult and closes the connection, and
+// the GUI shows the terminal again. Closing the connection from the other side
+// (the asking program has ended) ends the App. When it is not OK (no window
+// that can do this is connected, the App is not known, the terminal shows an
+// App already), the server closes the connection, and the program goes on in
+// the terminal. A kisui from before this answers with a reply that is not OK
+// too, as to any Op it does not know.
+type AppRequest struct {
+	Op     string   `json:"op"` // OpApp
+	TermID string   `json:"termId"`
+	PID    int      `json:"pid"`
+	App    string   `json:"app"`
+	Args   []string `json:"args,omitempty"`
+	Cwd    string   `json:"cwd"`
+	Env    []string `json:"env,omitempty"`
+}
+
+// AppReply answers an AppRequest.
+type AppReply struct {
+	OK    bool   `json:"ok"`
+	Error string `json:"error,omitempty"`
+}
+
+// AppResult is how an App that an AppRequest started has ended: its exit code,
+// and, when that is not 0, what it wrote to its standard error.
+type AppResult struct {
+	Exit  int    `json:"exit"`
+	Error string `json:"error,omitempty"`
+}

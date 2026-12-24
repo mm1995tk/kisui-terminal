@@ -50,6 +50,9 @@ func (s *Server) collect(ver int, accepts []string) (*handoverState, []int, erro
 	if err := s.collectApps(st, &fds, accepts); err != nil {
 		return nil, nil, err
 	}
+	if err := s.collectAppRuns(st, &fds, accepts); err != nil {
+		return nil, nil, err
+	}
 	st.FDs = len(fds)
 	return st, fds, nil
 }
@@ -76,6 +79,7 @@ func (s *Server) collectServer(ver int, fds *fdList) (*handoverState, error) {
 		Links:         nil,
 		Proxy:         nil,
 		Apps:          nil,
+		AppRuns:       nil,
 		Tree:          nil,
 		TreeRev:       0,
 		GitRev:        0,

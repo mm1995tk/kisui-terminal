@@ -51,7 +51,7 @@ func Adopt(opts Options, f *os.File) (*Server, error) {
 		PID:      0,
 		Error:    "",
 		State:    nil,
-		Accepts:  []string{acceptsApps},
+		Accepts:  []string{acceptsApps, acceptsAppRuns},
 	}); err != nil {
 		return nil, err
 	}
@@ -215,6 +215,9 @@ func adoptState(opts Options, st *handoverState, fds []int) (_ *Server, err erro
 	srv.adoptTree(st)
 	srv.adoptProxy(st, ft)
 	if err := srv.adoptApps(st, ft); err != nil {
+		return nil, err
+	}
+	if err := srv.adoptAppRuns(st, ft); err != nil {
 		return nil, err
 	}
 	return srv, nil
@@ -420,6 +423,7 @@ func (s *Server) startAdopted(ad *adoption) {
 	for _, a := range s.apps.all() {
 		a.run()
 	}
+	s.startAppRuns()
 	for _, claim := range ad.gone {
 		s.ws.releaseShj(claim)
 	}

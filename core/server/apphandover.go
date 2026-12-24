@@ -151,12 +151,16 @@ func (s *Server) adoptApps(st *handoverState, ft *fdTable) error {
 	return nil
 }
 
-// dropApps は、次の serve に渡した（または、受け取ったが動かさない）App の、こちらの fd を閉じる。App は動き続ける。
+// dropApps は、次の serve に渡した（または、受け取ったが動かさない）App と、App を待つプログラムの、こちらの fd を閉じる。どちらも
+// 動き続ける。
 func (s *Server) dropApps() {
 	for _, a := range s.apps.all() {
 		a.conn.Close()
 		if a.stderr != nil {
 			a.stderr.Close()
 		}
+	}
+	for _, r := range s.apps.allRuns() {
+		r.conn.Close()
 	}
 }

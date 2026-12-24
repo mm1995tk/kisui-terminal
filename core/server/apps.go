@@ -40,11 +40,12 @@ type appManager struct {
 	ending map[*app]struct{} // ペインを閉じて、終わるのを待っている App
 	// leaving は、自分で終わって、まだペインの後片付け（app.finish）が済んでいない App。引き継ぎは、済むまで待つ
 	leaving map[*app]struct{}
-	closed  bool // shutdown が始まった。以後は始めない
+	runs    map[string]*appRun // App のペインが無くなるのを待っているプログラム（apprun.go）。ペインの id で持つ
+	closed  bool               // shutdown が始まった。以後は始めない
 }
 
 func newAppManager(srv *Server) *appManager {
-	return &appManager{srv: srv, mu: sync.Mutex{}, m: map[string]*app{}, ending: map[*app]struct{}{}, leaving: map[*app]struct{}{}, closed: false}
+	return &appManager{srv: srv, mu: sync.Mutex{}, m: map[string]*app{}, ending: map[*app]struct{}{}, leaving: map[*app]struct{}{}, runs: map[string]*appRun{}, closed: false}
 }
 
 // open は、ペイン e の App を（動いていなければ始めて）返す。
@@ -108,13 +109,16 @@ func (m *appManager) start(wsID string, e extraPane) (*app, error) {
 		mine.Close()
 		return nil, err
 	}
-	cmd := exec.Command(exe, "app", e.App, e.Path)
-	cmd.Dir = appDir(e.Path)
-	cmd.Env = append(appEnv(os.Environ()), "PWD="+cmd.Dir, EnvAppWorkspace+"="+wsID)
-	cmd.Env = append(cmd.Env, m.srv.proxy.envFor(wsID)...)
-	if e.EnvPath != "" {
-		cmd.Env = append(cmd.Env, "PATH="+e.EnvPath)
+	l := e.Launch
+	if l == nil {
+		l = &appLaunch{Args: []string{e.Path}, Dir: appDir(e.Path), Env: append(appEnv(os.Environ()), m.srv.proxy.envFor(wsID)...)}
+		if e.EnvPath != "" {
+			l.Env = append(l.Env, "PATH="+e.EnvPath)
+		}
 	}
+	cmd := exec.Command(exe, append([]string{"app", e.App}, l.Args...)...)
+	cmd.Dir = l.Dir
+	cmd.Env = append(slices.Clone(l.Env), "PWD="+l.Dir, EnvAppWorkspace+"="+wsID)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = theirs, theirs, stderr
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true} // serve に届く合図（端末の Ctrl+C など）を受けない
 	if err := cmd.Start(); err != nil {
@@ -126,12 +130,27 @@ func (m *appManager) start(wsID string, e extraPane) (*app, error) {
 	return newApp(m, wsID, e.ID, mine, stderr, cmd, cmd.Process), nil
 }
 
-// close は、ペイン id の App を終わらせる（待たない）。
+// close は、ペイン id の App を終わらせる（待たない）。ペインが無くなるのを待っているプログラムには、App が終わったら（app.finish）、
+// もう終わっていれば（落ちたあとで閉じた）すぐに伝える。
 func (m *appManager) close(id string) {
 	m.mu.Lock()
-	defer m.mu.Unlock()
-	if a := m.m[id]; a != nil {
+	a, r := m.m[id], m.runs[id]
+	if a != nil {
 		m.closeLocked(a)
+	}
+	for x := range m.ending {
+		if x.id == id {
+			r = nil
+		}
+	}
+	var code int
+	var reason string
+	if r != nil {
+		code, reason = r.code, r.reason
+	}
+	m.mu.Unlock()
+	if r != nil {
+		m.endRun(id, code, reason)
 	}
 }
 
@@ -269,7 +288,7 @@ func (s *Server) appTarget(name, target, path string) (extraPane, error) {
 	if _, err := os.Stat(appDir(target)); err != nil {
 		return extraPane{}, err
 	}
-	return extraPane{ID: "", Kind: kindApp, App: name, Path: target, MIME: "", Size: 0, EnvPath: path}, nil
+	return extraPane{ID: "", Kind: kindApp, App: name, Path: target, Over: "", MIME: "", Size: 0, EnvPath: path, Launch: nil}, nil
 }
 
 // appRequest は app.open・app.send。扱わないメソッドは handled == false。
