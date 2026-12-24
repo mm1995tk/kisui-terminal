@@ -1,0 +1,104 @@
+package review
+
+import (
+	"slices"
+
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/prdata"
+)
+
+// Verdict is what a review says of the pull request, as the hosts are asked.
+type Verdict string
+
+const (
+	Approve        Verdict = "APPROVE"
+	RequestChanges Verdict = "REQUEST_CHANGES"
+	CommentOnly    Verdict = "COMMENT"
+)
+
+func (v Verdict) name() msg.Msg {
+	switch v {
+	case Approve:
+		return msg.T("rv.event.approve")
+	case RequestChanges:
+		return msg.T("rv.event.request")
+	case CommentOnly:
+		// handled after the switch
+	}
+	return msg.T("rv.event.comment")
+}
+
+// StartSend opens the comment editor for the body of a review of pr that says
+// v. Once it is written, the review goes out with the comments that are not
+// sent yet by then.
+func (s *State) StartSend(v Verdict, pr *prdata.Info) []Outcome {
+	if pr.ID == "" {
+		return nil
+	}
+	n := len(s.Pending)
+	return s.compose(msg.T("rv.submitprompt", v.name(), n), "", nil, true, func(body string) []Outcome {
+		if v != Approve && body == "" && n == 0 {
+			return refused(msg.T("rv.needbody"))
+		}
+		return append(said(msg.T("rv.submitting")), Send{PR: s.pr, Verdict: v, Body: body, Threads: append([]*prdata.Thread(nil), s.Pending...)})
+	})
+}
+
+// Sent is how sending something about pull request Num to its host went.
+type Sent struct {
+	Num     int
+	Done    msg.Msg          // what to say when it went out
+	Threads []*prdata.Thread // the comments written here that went with it
+	Err     error
+}
+
+// Sent is how the review went to pull request num.
+func (o Send) Sent(num int, err error) Sent {
+	return Sent{Num: num, Done: msg.T("rv.submitted", o.Verdict.name()), Threads: o.Threads, Err: err}
+}
+
+// SentAs is a review that went out to pull request num, but not as it was asked
+// for: done is said in place of the usual words.
+func (o Send) SentAs(num int, done msg.Msg) Sent {
+	return Sent{Num: num, Done: done, Threads: o.Threads, Err: nil}
+}
+
+// Sent is how the reply went to pull request num.
+func (o Reply) Sent(num int, err error) Sent {
+	return Sent{Num: num, Done: msg.T("rv.replied"), Threads: nil, Err: err}
+}
+
+// Sent is how resolving the thread, or reopening it, went on pull request num.
+func (o Resolve) Sent(num int, err error) Sent {
+	done := msg.T("rv.resolved")
+	if !o.Resolve {
+		done = msg.T("rv.reopened")
+	}
+	return Sent{Num: num, Done: done, Threads: nil, Err: err}
+}
+
+// TakeSent takes how sending something went. The comments that went out are not
+// waiting any more, and the review is read again when shown (the pull request
+// diff mode compares with now; nil: none) is the one it went to.
+func (s *State) TakeSent(m Sent, shown *prdata.Info) []Outcome {
+	if m.Err != nil {
+		return refused(msg.Of(m.Err))
+	}
+	if m.Num == s.Num && len(m.Threads) > 0 {
+		var keep []*prdata.Thread
+		for _, t := range s.Pending {
+			if !slices.Contains(m.Threads, t) {
+				keep = append(keep, t)
+			}
+		}
+		s.Pending = keep
+	}
+	if s.Card != nil && s.Card.Thread.Pending {
+		s.Card = nil
+	}
+	out := said(m.Done)
+	if shown == nil || shown.Number != m.Num {
+		return out
+	}
+	return append(out, s.Load(shown)...)
+}

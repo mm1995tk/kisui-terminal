@@ -7,7 +7,7 @@ import {
 } from "../../commands/windowRun.ts";
 import type { Machine } from "../../sessions/machines.ts";
 import { LOCAL } from "../../sessions/shell.ts";
-import { browserKey, dbKey, termKey, type GwsState } from "../model.ts";
+import { browserKey, dbKey, refKey, termKey, type GwsState } from "../model.ts";
 import type { Row } from "../rows.ts";
 import { createTabCommands, findTabs, tabEntries } from "./tabCommands.ts";
 
@@ -47,6 +47,7 @@ const row = (
     gws,
     tabs: {
       shown,
+      active: shown,
       focused,
       items: items.map(([key, title]) => ({ key, title })),
     },
@@ -108,7 +109,7 @@ function setup(
     anyAskEach: () => opts.askEach === true,
     tabs: {
       activateTab: (gid, ref) => calls.push(["show", gid, ref.kind]),
-      closeTabRow: (gid, key) => calls.push(["closeRow", gid, key]),
+      closeContent: (ref) => calls.push(["closeContent", refKey(ref)]),
       closeTermTabNow: async (target, ws, force) => {
         calls.push(["closeTerm", target, ws, force]);
         return opts.close ?? "closed";
@@ -339,8 +340,8 @@ describe("kisui tab の操作", () => {
     await run("tab.close", { tab: "dbmain" });
     await run("tab.close", { tab: "wbuild", force: true });
     assert.deepEqual(calls, [
-      ["closeRow", "gaaaaaaaaaa", browserKey("tpage")],
-      ["closeRow", "gbbbbbbbbbb", dbKey("dbmain")],
+      ["closeContent", browserKey("tpage")],
+      ["closeContent", dbKey("dbmain")],
       ["closeTerm", "build", "wbuild", true],
     ]);
   });

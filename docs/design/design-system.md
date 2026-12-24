@@ -71,13 +71,13 @@ Dialog と知らせの下のボタンは `Button` を使う（`button` に CSS �
 
 ### 色
 
-| 名前の頭        | 何に使うか                                                                                                          |
-| --------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `--color-`      | 地（`bg`・`surface`・`field`）、字（`text`・`text-strong`・`text-muted`・`text-dim`）、縁、主の操作（`accent`）、幕 |
-| `--shadow-`     | 後ろを触れたまま重ねるものの影                                                                                      |
-| `--state-`      | 状態（下の「状態」）                                                                                                |
+| 名前の頭        | 何に使うか                                                                                                           |
+| --------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `--color-`      | 地（`bg`・`surface`・`field`）、字（`text`・`text-strong`・`text-muted`・`text-dim`）、縁、主の操作（`accent`）、幕  |
+| `--shadow-`     | 後ろを触れたまま重ねるものの影                                                                                       |
+| `--state-`      | 状態（下の「状態」）                                                                                                 |
 | `--syntax-`     | コードの色付け（DB のタブの SQL の入力欄の予約語・文字列・数・コメント・型の名前、補完の候補の打った字と合った部分） |
-| `--connection-` | 接続の状態（状態の丸）                                                                                              |
+| `--connection-` | 接続の状態（状態の丸）                                                                                               |
 
 - Dialog の地（`--color-bg`）の上の本文は `--color-text`、カード（`--color-surface`）の中の字は `--color-text-strong`。
 - 補いの字（ラベル・説明・状態の文）は `--color-text-muted`。さらに退かせるもの（未接続）だけ `--color-text-dim`。
@@ -89,6 +89,13 @@ Dialog と知らせの下のボタンは `Button` を使う（`button` に CSS �
 - 余白は `--space-2`・`4`・`6`・`8`・`10`・`12`・`16`・`20`（数は px）から選ぶ。モックの寸法（px）とそのまま対応させるため、名前に数を入れた。
 - 角の丸みは `--radius-4`（キーの印）・`6`（小さいアイコンのボタン）・`8`（ボタン・入力欄・行）・`12`（カード）。
 - ボタンの高さ（44px）・入力欄の高さ（40px）・Window の幅（560px）は、その部品の CSS に置く（ほかで使わないため）。
+
+### Pane の並び
+
+- Pane は、中で何が動いていても同じ枠（`base/panes/pane.css` の `.pane`）で、`--color-ground` の地の上に置く。縁は `--color-border` の 1px。2 つ以上並べている間、キーを向けている Pane に Focus frame（`--state-focus-ring`・`--state-focus-ring-width`）を引く。
+- Pane どうしの間と、Pane と Window の端の間は、同じ広さ（`--pane-gap`）を空ける。元の値は 8px で、設定の `[gui.panes] gap`（0〜40）で変わる。起動のときに `index.tsx` が殻の命令 `pane_gap` で読み、`base/panes/gap.ts` が CSS の変数と、画面の計算で使う値の両方に入れる。
+- 角の丸みは `--pane-radius`。`--radius-8` と `--pane-gap` の小さいほう（すき間が 0 なら丸めない。すき間が狭いのに角を丸めると、角に地の色の欠けが見えるため）。
+- 内蔵ブラウザのページは OS の WebView で、角を丸められない。Pane の左右と下の縁から 4px（`overlay.ts` の `PAGE_INSET`）内側に置き、丸い角の外に出ないようにする。
 
 ### 字
 
@@ -175,7 +182,7 @@ Dialog と知らせの下のボタンは `Button` を使う（`button` に CSS �
   - Key footer はいつも出す。操作が無い行も、見出しは出す。
   - Key footer に押せるボタンは出さない（枠の付いたボタンにしない）。選ぶ間の選択肢（作るタブの種類）は、Key footer ではなく、操作の場所のすぐ近くのメニュー（`PopupMenu`）に出し、Key footer には、そのキーを 1 つの項目（`t` `b` `B` `d` choose kind）にまとめて出す。
 - **引数**：
-  - `rows`：今効く操作の行（`placeKeys.ts` の `FooterRow`）。Dialog ごとのキーのファイル（`dbWindowKey.ts` の `dbWindowFooter`・`switcherKey.ts` の `switcherFooter`・`terminalWindowKey.ts` の `terminalWindowFooter`・`browserWindowKey.ts` の `browserWindowFooter`・`machineFooter.ts` の `machineDialogFooter`・`bookmarkFooter.ts` の `bookmarkDialogFooter`・`features/db/pickerKeys.ts` の `dbPickerFooter`）が、Dialog の状態から作る。選ぶだけの小さな Dialog は、`pickOnlyRows(見出し)` で見出しだけの 1 行にする。ふだんの操作の項目は `placeItem(場所, キー, 名前)` で `?` の一覧の表の行から引くので、Key footer・`?` の一覧・判定のキーがずれない。
+  - `rows`：今効く操作の行（`placeKeys.ts` の `FooterRow`）。Dialog ごとのキーのファイル（`dbWindowKey.ts` の `dbWindowFooter`・`switcherKey.ts` の `switcherFooter`・`terminalWindowKey.ts` の `terminalWindowFooter`・`browserWindowKey.ts` の `browserWindowFooter`・`machineFooter.ts` の `machineDialogFooter`・`bookmarkFooter.ts` の `bookmarkDialogFooter`・`apps/db/features/pickerKeys.ts` の `dbPickerFooter`）が、Dialog の状態から作る。選ぶだけの小さな Dialog は、`pickOnlyRows(見出し)` で見出しだけの 1 行にする。ふだんの操作の項目は `placeItem(場所, キー, 名前)` で `?` の一覧の表の行から引くので、Key footer・`?` の一覧・判定のキーがずれない。
   - `items`：まだ行の形にしていない Dialog（クリップボードの履歴・DB の履歴・DB の権限を強める Dialog）の基本操作のヒント（`basicHints`）。使う Dialog が無くなったら消す。
   - `note`：行の上に出す知らせ（操作できない理由など。`role` を付けた `CardText`）。
 - **`?` の一覧**：Dialog のキーの全部の表（今効かない操作・どの Dialog でも同じキー・別のキーを含む）。`placeKeys.ts` の表（`placeKeys()`。使うときに今の言語で作る）に書き、Dialog のキーの判定が `?` を受けて `openKeyList(場所)` を呼ぶ。Dialog の場所（`isWindowPlace`）は、その Dialog のキーだけを出す。閉じると、下の Dialog の、`?` を押す前にフォーカスがあった所へ戻る（`ModalCard` が戻す）。
@@ -211,9 +218,9 @@ Dialog と知らせの下のボタンは `Button` を使う（`button` に CSS �
 
 ## テストが見張ること
 
-| テスト                                                                                                                                                                                                                    | 見張ること                                                                                                                                                                                                                                                  |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ui/gui/src/ui/styles/tokens.test.ts`                                                                                                                                                                                     | `tokens.css` のどの値にも説明と見出しがあり、名前が重ならず、読む名前がある。`card.css`・`button.css` が色を直に書かず、パレットを直に読まず、無い名前を読まない                                                                                            |
-| `ui/gui/src/ui/components/cardHeight.test.ts`                                                                                                                                                                             | Dialog の高さの決め方（上の「Dialog の枠」の「高さ」）。中身の段の `flex-basis` が `auto` で、Dialog の高さを書き替える CSS が Workspace switcher のほかに無い。`status` の段が動かず、できなかった理由（`CardError`）を `status` に渡している              |
-| `ui/gui/src/ui/main-window/cssOrder.test.ts`                                                                                                                                                                              | メインウィンドウの CSS の並び（`button.css` を足した）                                                                                                                                                                                                      |
-| `ui/gui/src/features/commands/placeKeys.test.ts`・`ui/gui/src/ui/main-window/workspaces/switcherKey.test.ts`・`ui/gui/src/ui/main-window/tab-window/dbWindowKey.test.ts`・`ui/gui/src/features/db/connectionForm.test.ts` | 共通フッタの中身（`switcherFooter`・`dbWindowFooter`・`dbPickerFooter`。前の決まりの Dialog は `basicHints`）。Key footer に出す項目と `?` の一覧の表のキーを、その状態の Dialog のキーの判定が受けること。表の操作が、どこかの状態で Key footer に出ること |
+| テスト                                                                                                                                                                                    | 見張ること                                                                                                                                                                                                                                                  |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ui/gui/src/ui/styles/tokens.test.ts`                                                                                                                                                     | `tokens.css` のどの値にも説明と見出しがあり、名前が重ならず、読む名前がある。`card.css`・`button.css` が色を直に書かず、パレットを直に読まず、無い名前を読まない                                                                                            |
+| `ui/gui/src/ui/components/cardHeight.test.ts`                                                                                                                                             | Dialog の高さの決め方（上の「Dialog の枠」の「高さ」）。中身の段の `flex-basis` が `auto` で、Dialog の高さを書き替える CSS が Workspace switcher のほかに無い。`status` の段が動かず、できなかった理由（`CardError`）を `status` に渡している              |
+| `ui/gui/src/ui/main-window/cssOrder.test.ts`                                                                                                                                              | メインウィンドウの CSS の並び（`button.css` を足した）                                                                                                                                                                                                      |
+| `ui/gui/src/features/commands/placeKeys.test.ts`・`ui/gui/src/ui/main-window/workspaces/switcherKey.test.ts`・`apps/db/ui/dbWindowKey.test.ts`・`apps/db/features/connectionForm.test.ts` | 共通フッタの中身（`switcherFooter`・`dbWindowFooter`・`dbPickerFooter`。前の決まりの Dialog は `basicHints`）。Key footer に出す項目と `?` の一覧の表のキーを、その状態の Dialog のキーの判定が受けること。表の操作が、どこかの状態で Key footer に出ること |

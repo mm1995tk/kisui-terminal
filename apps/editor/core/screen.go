@@ -1,0 +1,288 @@
+package core
+
+import (
+	"strings"
+
+	"github.com/charmbracelet/x/ansi"
+
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/cells"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/style"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/textline"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/view"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/feature/markdown"
+)
+
+// screen.go turns the state into the shapes the UIs draw (package view): the
+// panes of the editor here, the rows above and below them in screenbars.go, the
+// side bar in screenside.go and what is over them in popups.go. A UI draws the
+// shapes and knows no feature.
+
+// PaneRoom is the room a UI has for one pane of the editor, in cells.
+type PaneRoom struct {
+	Width       int      // the whole pane: the text, the scroll bar and the preview
+	Cols        int      // the text with its line numbers; 0 while a full preview hides it
+	Rows        int      // the rows of text
+	PreviewCols int      // the text of the Markdown preview; 0 = none is shown
+	Diff        DiffGeom // the parts of the diff view
+}
+
+// Room is the room a UI has for the parts of the screen, in cells.
+type Room struct {
+	Main     PaneRoom // the pane with the focus
+	Other    PaneRoom // the other one while the editor is split
+	Split    bool     // the editor is wide enough for two panes and has them
+	SideRows int      // the height of the side bar
+}
+
+// Screen is what is on the screen now, except the popups over it and the
+// terminal panel, which is the UI's own.
+func (a *Core) Screen(r Room) view.Screen {
+	return view.Screen{
+		Head: a.headBars(),
+		Side: a.sideView(r.SideRows),
+		Main: a.mainView(r),
+		Foot: a.footBars(),
+	}
+}
+
+// say is m in the UI's language, with its control characters as signs.
+func (a *Core) say(m msg.Msg) string { return cells.Visible(a.text(m)) }
+
+func (a *Core) mainView(r Room) view.View {
+	cur := a.PaneView(a.Cur(), r.Main, true)
+	if !r.Split {
+		return cur
+	}
+	other := a.PaneView(a.OtherTab(), r.Other, false)
+	if a.Tabs.Side() == 0 {
+		return view.Split{Head: view.NoBar(), Border: view.BorderPanes, First: cur, Second: other, Active: 0}
+	}
+	return view.Split{Head: view.NoBar(), Border: view.BorderPanes, First: other, Second: cur, Active: 1}
+}
+
+// PaneView is what the pane of t shows in the room r: the file, its diff, its
+// Markdown preview, an image, or the first screen when no file is open.
+// current says whether it is the pane the editor is in.
+func (a *Core) PaneView(t *Tab, r PaneRoom, current bool) view.View {
+	focused := current && a.FocusIn(FocusEditor)
+	switch {
+	case t == nil:
+		return a.welcomeView(r)
+	case t.Kind() == TabImage:
+		return a.imageView(t, r, current)
+	}
+	if dv := a.DiffOf(t); dv != nil {
+		return a.diffView(t, dv, r, focused)
+	}
+	head := a.titleBar(a.TitleOf(t), current)
+	switch t.Md.Mode {
+	case PreviewFull:
+		return a.previewView(t, r, head)
+	case PreviewSplit:
+		return view.Split{
+			Head:   head,
+			Border: view.BorderPreview,
+			First:  a.textView(t, r, focused, view.NoBar()),
+			Second: a.previewView(t, r, view.NoBar()),
+			Active: 0,
+		}
+	case PreviewOff:
+		// handled after the switch
+	}
+	return a.textView(t, r, focused, head)
+}
+
+// editOf is what o and p say of the cursors, the selections and the line
+// numbers of a pane of text.
+func editOf(p Pane, o EditorOpts, lit bool) *view.Edit {
+	sel := make([]view.Range, len(p.Selections))
+	for i, s := range p.Selections {
+		sel[i] = view.Range(s)
+	}
+	edit := view.Edit{
+		CurLine:    p.CurLine,
+		Lit:        lit,
+		Cursors:    p.Cursors,
+		Selections: sel,
+		Cursor:     o.Cursor,
+		Focused:    o.Focused,
+		Relative:   o.Relative,
+		Numbers:    p.Viewport.Total,
+		Query:      o.Query,
+	}
+	return &edit
+}
+
+// textView is the text of t with nothing beside it.
+func (a *Core) textView(t *Tab, r PaneRoom, focused bool, head view.Bar) view.Text {
+	o := a.EditorOpts(t, focused)
+	p := BuildTextPane(t, r.Cols, r.Rows, o.PaneOpts)
+	total, top := a.TextBarRows(t) // with the rows that hang under the lines
+	vw := p.Viewport
+	vw.Top, vw.Total = top, total
+	return view.Text{
+		ID:     p.ID,
+		Head:   head,
+		View:   vw,
+		Lines:  p.Lines,
+		Edit:   editOf(p, o, true),
+		Side:   view.SideNone,
+		Dim:    false,
+		Images: nil,
+		Bar:    scrollOf(vw, nil, false),
+	}
+}
+
+func scrollOf(vw style.Viewport, marks []view.Stripe, dim bool) *view.Scroll {
+	s := view.Scroll{Total: vw.Total, Top: vw.Top, Rows: vw.Rows, Marks: marks, Dim: dim}
+	return &s
+}
+
+// diffView is the diff of t: the base and the file side by side, or one text
+// with the deleted lines among the others.
+func (a *Core) diffView(t *Tab, dv *DiffView, r PaneRoom, focused bool) view.View {
+	o := a.EditorOpts(t, focused)
+	panes := a.BuildDiffPanes(t, dv, r.Diff, o.PaneOpts)
+	onLeft := a.DiffLeft(t) != nil
+	marked := a.CommentMark(t)
+	side := func(p Pane, left bool, head view.Bar) view.Text {
+		so := o
+		so.Focused = o.Focused && left == onLeft // the cursor is on one side only
+		vw := p.Viewport
+		vw.Top, vw.Total = p.Diff.Top, p.Diff.Rows
+		if marked != nil {
+			for i := range p.Lines {
+				if marked(p.Diff.Top+i, left) && !p.Lines[i].Blank {
+					p.Lines[i].Marks = append(p.Lines[i].Marks, style.Mark{Kind: style.MarkThread, Style: style.StyleGitRenamed})
+				}
+			}
+		}
+		var bar *view.Scroll
+		if !left {
+			bar = scrollOf(vw, p.Diff.Hunks, p.Dim)
+		}
+		return view.Text{
+			ID:     p.ID,
+			Head:   head,
+			View:   vw,
+			Lines:  p.Lines,
+			Edit:   editOf(p, so, left == onLeft),
+			Side:   p.Diff.Side,
+			Dim:    p.Dim,
+			Images: nil,
+			Bar:    bar,
+		}
+	}
+	cur := panes[len(panes)-1]
+	head := a.diffBar(cur.Title, dv, cur.Dim)
+	if len(panes) == 1 {
+		return side(cur, false, head)
+	}
+	active := 1
+	if onLeft {
+		active = 0
+	}
+	return view.Split{
+		Head:   head,
+		Border: view.BorderDiff,
+		First:  side(panes[0], true, view.NoBar()),
+		Second: side(cur, false, view.NoBar()),
+		Active: active,
+	}
+}
+
+// previewView is the Markdown preview of t.
+func (a *Core) previewView(t *Tab, r PaneRoom, head view.Bar) view.Text {
+	p := a.BuildPreviewPane(t, r.PreviewCols, r.Rows)
+	return view.Text{
+		ID:     p.ID,
+		Head:   head,
+		View:   p.Viewport,
+		Lines:  plainLines(p.Preview.Lines),
+		Edit:   nil,
+		Side:   view.SideNone,
+		Dim:    false,
+		Images: TextImages(p.Preview.Images),
+		Bar:    scrollOf(p.Viewport, nil, false),
+	}
+}
+
+func plainLines(ls []style.Line) []textline.Line {
+	out := make([]textline.Line, len(ls))
+	for i, l := range ls {
+		out[i] = textline.Plain(l.No, l.Spans)
+	}
+	return out
+}
+
+// TextImages are the images of a Markdown document as the images on its text.
+func TextImages(images []markdown.PreviewImage) []view.Image {
+	out := make([]view.Image, len(images))
+	for i, im := range images {
+		out[i] = view.Image{Row: im.Row, Rows: im.Rows, Col: im.Col, Blob: im.Image.Blob, W: im.Image.Width, H: im.Image.Height}
+	}
+	return out
+}
+
+// imageView is the image tab t: a line that says what the image is, and the
+// image under it.
+func (a *Core) imageView(t *Tab, r PaneRoom, current bool) view.Text {
+	p := a.BuildImagePane(t, r.Cols, r.Rows)
+	lines := []textline.Line{textline.Plain(0, []style.Span{view.Say(ansi.Truncate("  "+a.say(p.Caption), r.Cols, "…"), style.StyleLineNo)})}
+	var images []view.Image
+	if im := p.Image; im != nil && r.Rows > 1 {
+		images = []view.Image{{Row: 1, Rows: r.Rows - 1, Col: 0, Blob: im.Blob, W: im.Width, H: im.Height}}
+	}
+	for i := 1; i < r.Rows; i++ {
+		lines = append(lines, textline.Plain(i, nil))
+	}
+	return view.Text{
+		ID:     p.ID,
+		Head:   a.titleBar(a.TitleOf(t), current),
+		View:   p.Viewport,
+		Lines:  lines,
+		Edit:   nil,
+		Side:   view.SideNone,
+		Dim:    false,
+		Images: images,
+		Bar:    nil,
+	}
+}
+
+// welcomeView is the first screen, while no file is open.
+func (a *Core) welcomeView(r PaneRoom) view.Text {
+	rows := []style.Span{view.Loud("shijimi", style.StyleHeading), view.Say("", "")}
+	for _, key := range []string{
+		"help.vs.openfile", "help.vs.palette", "help.vs.tree", "help.vs.diffpr", "help.vs.diffhead", "help.vs.terminal", "help.vs.quit",
+	} {
+		rows = append(rows, view.Say(a.say(msg.T(key)), style.StyleDim))
+	}
+	lines := make([]textline.Line, r.Rows)
+	for i := range lines {
+		lines[i] = textline.Plain(i, nil)
+	}
+	top := max(0, (r.Rows-len(rows))/2)
+	for i, s := range rows {
+		if top+i >= r.Rows {
+			break
+		}
+		pad := max(0, (r.Cols-34)/2)
+		if i == 0 {
+			pad = max(0, (r.Cols-ansi.StringWidth(s.Text))/2)
+		}
+		s.Text = ansi.Truncate(strings.Repeat(" ", pad)+s.Text, r.Cols, "…")
+		lines[top+i].Spans = []style.Span{s}
+	}
+	return view.Text{
+		ID:     "",
+		Head:   a.titleBar(nil, true),
+		View:   style.Viewport{Top: 0, Rows: r.Rows, Cols: r.Cols, Left: 0, Total: r.Rows},
+		Lines:  lines,
+		Edit:   nil,
+		Side:   view.SideNone,
+		Dim:    false,
+		Images: nil,
+		Bar:    nil,
+	}
+}

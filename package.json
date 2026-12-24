@@ -3,9 +3,14 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "imports": {
+    "#base/*": "./base/*",
+    "#apps/*": "./apps/*",
+    "#gui/*": "./ui/gui/src/*"
+  },
   "scripts": {
     "dev": "vite",
-    "test": "node node_modules/typescript/bin/tsc -p extension && node --test \"ui/gui/src/**/*.test.ts\"",
+    "test": "node node_modules/typescript/bin/tsc -p extension && node --test \"ui/gui/src/**/*.test.ts\" \"base/**/*.test.ts\" \"apps/*.test.ts\" \"apps/browser/**/*.test.ts\" \"apps/db/**/*.test.ts\" \"apps/media/**/*.test.ts\" \"apps/terminal/**/*.test.ts\"",
     "typecheck:extension": "node node_modules/typescript/bin/tsc -p extension",
     "test:extension": "node --test \"extension/**/*.test.ts\"",
     "build:extension": "node extension/build.mjs",

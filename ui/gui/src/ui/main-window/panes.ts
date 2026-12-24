@@ -4,11 +4,11 @@
 // - sidebar：サイドバーとその右の境目（サイドバーの幅 px）。値は覚えておき、GUI を起動し直しても残す。
 // - changes：サイドバーの中の、ファイルツリーと CHANGES の境目（#152）。決めるのは CHANGES の一覧の高さ（px）で、上へ動かすと高くなる。値は覚えておく。
 // - tabs：サイドバーの中の、タブの段とファイルツリーの境目（#284）。決めるのはタブの段の高さ（サイドバーの高さに対する %）で、下へ動かすと高くなる。値は覚えておく。決めていなければ、元の大きさを上限に中身の高さまで縮む（#634）。元の大きさは設定の [gui.sidebar] tabs-height（無ければ 40）。
-// - 右の欄の中の、欄どうしの Pane border（#18）：割合は kisui serve が分割の木に持つ（features/terminal/grid.ts）。ここは動かすキーだけを決める。
+// - 右の欄の中の、欄どうしの Pane border（#18）：割合は、Main Window の持つ分割の木にある（apps/terminal/features/layouts.ts）。ここは動かすキーだけを決める。
 // キー：Tab / Shift+Tab で動かす Pane border を替え、←→（h l）か↑↓（k j）で動かす。縦の Pane border は左右、横の Pane border は上下だけ効く。
 
 import { TERM_PADDING_X, TERM_SCROLLBAR_WIDTH } from "../styles/monoFont.ts";
-import { widthForPanes } from "../../features/terminal/grid.ts";
+import { widthForPanes } from "#base/panes/tree.ts";
 import type { PaneLayout } from "../../infrastructure/rpc/protocol.ts";
 import type { KeyValueStore } from "../../features/keyValueStore.ts";
 
@@ -42,7 +42,7 @@ export const KEY_STEP: Readonly<Record<Border, number>> = {
   tabs: 5, // %
 };
 
-/** 右のターミナルに最低限残す列の数（ペインを分けるときの最小の幅。features/terminal/grid.ts の MIN_COLS・core/server/layout.go の minSplitCols と同じ）。 */
+/** 右のターミナルに最低限残す列の数（ペインを分けるときの最小の幅。base/panes/tree.ts の MIN_COLS・core/server/place.go の minSplitCols と同じ）。 */
 export const MIN_TERM_COLS = 20;
 /** 右のターミナルの、字の列の外側の幅（左右の余白と、スクロールバー。coneko-term の fit が幅から引くものと同じ。styles/monoFont.ts）。 */
 export const TERM_CHROME_WIDTH = TERM_PADDING_X * 2 + TERM_SCROLLBAR_WIDTH;
@@ -50,14 +50,20 @@ export const TERM_CHROME_WIDTH = TERM_PADDING_X * 2 + TERM_SCROLLBAR_WIDTH;
 export const TREE_RESERVE_HEIGHT = 240;
 
 /**
- * 右のターミナルの、どのペインも MIN_TERM_COLS 列以上になる幅（px）。cellWidth は字 1 つの幅、tree は欄の配置（分けていなければ undefined）。
- * 左右の割合が均等でなければ、いちばん狭いペインで決まる（features/terminal/grid.ts の widthForPanes。ペインの間の隙間も引く）。
+ * どのペインも MIN_TERM_COLS 列以上になる、ペインを並べる場所の幅（px。外側のすき間は含まない）。cellWidth は字 1 つの幅、
+ * gap はペインのすき間、tree は欄の配置（分けていなければ undefined）。
+ * 左右の割合が均等でなければ、いちばん狭いペインで決まる（base/panes/tree.ts の widthForPanes。ペインの間のすき間も引く）。
  */
-export function termMinWidth(cellWidth: number, tree?: PaneLayout): number {
+function gridMinWidth(
+  cellWidth: number,
+  gap: number,
+  tree?: PaneLayout,
+): number {
   return Math.ceil(
     widthForPanes(
       tree,
       Math.ceil(MIN_TERM_COLS * cellWidth) + TERM_CHROME_WIDTH,
+      gap,
     ),
   );
 }
@@ -68,36 +74,39 @@ export const PROXY_PANEL_MIN_WIDTH = 280;
 export const PROXY_PANEL_RATIO = 0.45;
 
 /**
- * 右の欄の、残したい幅（px）。ペイン 1 つずつが 20 列残る幅（termMinWidth）。
- * プロキシのパネルを開いている間は、パネルが右の欄の右を取るので、パネルを引いたあとのターミナルが 20 列残る幅にする。
+ * 右の欄の、残したい幅（px）。ペイン 1 つずつが 20 列残る幅に、右の欄の端のすき間（左右に gap ずつ）を足す。
+ * プロキシのパネルを開いている間は、パネルと、その左のすき間が右の欄の右を取るので、それを引いたあとのターミナルが 20 列残る幅にする。
  */
 export function rightMinWidth(
   cellWidth: number,
-  proxyPanel: boolean,
+  gap: number,
+  proxyPanel = false,
   tree?: PaneLayout,
 ): number {
-  const term = termMinWidth(cellWidth, tree);
-  return proxyPanel
+  const term = gridMinWidth(cellWidth, gap, tree);
+  const inner = proxyPanel
     ? Math.max(
-        term + PROXY_PANEL_MIN_WIDTH,
-        Math.ceil(term / (1 - PROXY_PANEL_RATIO)),
+        term + gap + PROXY_PANEL_MIN_WIDTH,
+        Math.ceil((term + gap) / (1 - PROXY_PANEL_RATIO)),
       )
     : term;
+  return inner + gap * 2;
 }
 
 /**
  * Window の幅 windowWidth で、サイドバーの幅の上限。右のターミナルが MIN_TERM_COLS 列残る幅まで（下限より狭くはならない）。
- * proxyPanel は、プロキシのパネルを開いているか。tree は、欄の配置（どのペインも 20 列残す）。
+ * gap はペインのすき間、proxyPanel は、プロキシのパネルを開いているか。tree は、欄の配置（どのペインも 20 列残す）。
  */
 export function sidebarMax(
   windowWidth: number,
   cellWidth: number,
+  gap: number,
   proxyPanel = false,
   tree?: PaneLayout,
 ): number {
   return Math.max(
     LIMITS.sidebar[0],
-    Math.floor(windowWidth - rightMinWidth(cellWidth, proxyPanel, tree)),
+    Math.floor(windowWidth - rightMinWidth(cellWidth, gap, proxyPanel, tree)),
   );
 }
 
@@ -180,7 +189,7 @@ export {
   resizeAction,
   resizeKeyName,
   type ResizeAction,
-} from "../../features/terminal/resizeKeys.ts";
+} from "#apps/terminal/features/resizeKeys.ts";
 
 /**
  * sizes の動きを当てる。max は今の画面で効く上限。
@@ -204,7 +213,7 @@ export const CHANGES_BORDER = "@changes";
 export const TABS_BORDER = "@tabs";
 
 /** リサイズモードで、欄どうしの Pane border を 1 回のキーで動かす割合（動かす節の幅か高さに対する割合。`kisui pane resize` と同じ値）。 */
-export { SPLIT_KEY_STEP } from "../../features/terminal/grid.ts";
+export { SPLIT_KEY_STEP } from "#base/panes/tree.ts";
 
 const SIDEBAR_OPEN_KEY = "kisui.sidebarOpen";
 

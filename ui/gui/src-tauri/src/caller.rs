@@ -190,17 +190,21 @@ mod tests {
     #[test]
     fn every_command_checks_its_caller() {
         // Detached Window の画面からも呼べる命令
-        const APP_SCREEN: &[&str] = &["ui_language"];
+        const APP_SCREEN: &[&str] = &["ui_language", "pane_gap"];
         // Detached Window の画面だけが呼べる命令（その Window が今持っているタブについてのもの。Browser tab のページ #608 と、
         // Terminal tab の中継の頼み #609）
         const DETACHED: &[&str] = &[
             "detached_browser_bounds",
             "detached_browser_focus",
+            // 1 つの Pane だけを出している間・Dialog の間に、ページを隠す（#753）
+            "detached_browser_hide",
             // 案内をページの上に重ねる・やめる（#614）
             "detached_browser_layer",
             "detached_term_send",
             // Database tab の操作を Main Window の画面に渡してもらう頼み（#611）
             "detached_db_send",
+            // Tab の並びへの操作（Pane border・入れ替え・ページの Pane を閉じる）を Main Window の画面に渡してもらう頼み（#753）
+            "detached_tab_send",
             // タブを Main Window へ戻す・Main Window でワークスペースやタブを切り替えてもらう頼み（#614）
             "detached_request",
         ];
@@ -256,6 +260,8 @@ mod tests {
             "db_attach",
             "detached_db_deliver",
             "main_window_focus",
+            // Detached Window の画面に、Tab の並びを渡す（#753）
+            "detached_tab_deliver",
             // 前の起動で Detached Window にあったタブを聞く・捨てる（#616）
             "detached_saved",
             "detached_saved_drop",

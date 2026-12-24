@@ -21,7 +21,7 @@ ldflags() {
   printf '%s' "-s -w -X github.com/mm1995tk/kisui-terminal/core/buildinfo.Version=$base_version -X github.com/mm1995tk/kisui-terminal/core/buildinfo.Commit=$commit -X github.com/mm1995tk/kisui-terminal/core/buildinfo.Channel=$channel"
 }
 
-# shj_name VERSION OS CPU: the name of the shj that apps/shijimi-editor/packaging/build-shj.sh
+# shj_name VERSION OS CPU: the name of the shj that apps/editor/packaging/build-shj.sh
 # builds for a kisui of VERSION (and of the one install.rs puts on a remote machine):
 # shj-<os>-<cpu>, or shj-nightly-<os>-<cpu> for a nightly.
 shj_name() {

@@ -6,6 +6,8 @@
 //   Database tab はマシンにつながってから。Browser tab は覚えていたタブを読み終えて、ページを作ってから。
 // - タブが無くなっていた・移せなかったら、殻に捨てさせる（Detached Window は開かない）。つながらないマシンのタブは待ったまま
 //   （殻は、開き直していないタブも書くので、次の起動でまた待つ）。
+// - 1 つの Tab に並べていた中身（#753）は、全部が戻るのを待って、1 つの Window に一緒に開き直す（どれを並べているかは、GUI のワークスペースの
+//   記録が決める。殻は中身を 1 つずつ覚えている）。どれか 1 つでも開き直せなければ、どれも開き直さない。
 // 画面にも Tauri にも触らない。殻とのやりとりは受け取った RestoreDetachedOs で行い、本物は infrastructure/tauri/restoreDetached.ts にある。
 import { createEffect, createSignal, onMount, untrack } from "solid-js";
 
@@ -29,6 +31,8 @@ export interface RestoreDetachedOs {
 export interface RestoreView {
   /** GUI のワークスペースにあるタブ全部 */
   tabs: () => readonly TabRef[];
+  /** tab と 1 つの Tab に並べている中身（tab も入る。並べていなければ tab だけ） */
+  members: (tab: TabRef) => readonly TabRef[];
   /** 内蔵ブラウザのタブを使うか（設定の [gui.browser] enabled） */
   browser: boolean;
   /** 覚えていたブラウザのタブを読み終えたか */
@@ -50,8 +54,25 @@ export type RestoreStep =
 const WAIT: RestoreStep = { kind: "wait" };
 const DROP: RestoreStep = { kind: "drop" };
 
-/** 覚えていたタブ saved を、今の様子 v で、どうするか決める。 */
+/** タブを、殻が覚える形にする。 */
+const savedOf = (r: TabRef): SavedTab =>
+  r.kind === "term"
+    ? { kind: "term", machine: r.target, workspace: r.ws }
+    : { kind: r.kind, id: r.id };
+
+/** 覚えていたタブ saved を、今の様子 v で、どうするか決める。並べている中身があれば、全部が開き直せるようになるまで待つ。 */
 export function restoreStep(saved: SavedTab, v: RestoreView): RestoreStep {
+  const step = stepOne(saved, v);
+  if (step.kind !== "open") return step;
+  const rest = v.members(step.tab).map((r) => stepOne(savedOf(r), v));
+  return (
+    rest.find((s) => s.kind === "drop") ??
+    rest.find((s) => s.kind === "wait") ??
+    step
+  );
+}
+
+function stepOne(saved: SavedTab, v: RestoreView): RestoreStep {
   // Terminal tab は、kisui serve のワークスペースの一覧で決める（GUI のワークスペースの記録に無くても、一覧にあれば、
   // 記録に入れ直される。reconcile）。一覧が届くまでは待つ
   if (saved.kind === "term") {
@@ -135,21 +156,22 @@ export class DetachedRestorer {
   /** 今の様子で、戻ったタブを開き直し、無くなったタブを捨てる。様子（view）が変わるたびに呼ぶ。 */
   run(): void {
     for (const saved of [...this.pending]) {
-      const key = savedKey(saved);
-      if (this.busy.has(key)) continue;
+      if (this.busy.has(savedKey(saved))) continue;
       const step = restoreStep(saved, this.deps.view);
       if (step.kind === "wait") continue;
       if (step.kind === "drop") {
         this.drop(saved);
         continue;
       }
-      this.busy.add(key);
+      // 並べている中身は、一緒に移る
+      const together = this.deps.view.members(step.tab).map(savedOf);
+      for (const t of together) this.busy.add(savedKey(t));
       this.deps.open(step.tab).then(
         // 殻は、Window を作るときに覚えていたものを使い終えている
-        () => this.done(saved),
+        () => together.forEach((t) => this.done(t)),
         (e: unknown) => {
           console.warn("detached windows:", e);
-          this.drop(saved);
+          together.forEach((t) => this.drop(t));
         },
       );
     }

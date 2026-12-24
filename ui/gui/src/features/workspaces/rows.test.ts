@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { paneKey, renameMixed } from "./mixed.ts";
+import { browserKey } from "./refs.ts";
 import { describe, it } from "node:test";
 
 import type { Workspace } from "../../infrastructure/rpc/protocol.ts";
@@ -744,6 +746,66 @@ describe("gwsRows", () => {
     assert.equal(r2.band.focused, false);
   });
 
+  it("種類の違う Pane を並べた Tab は、1 行にまとめる。どの中身を出していても、その行が出しているタブになる（#753）", () => {
+    const term = { kind: "term", target: "a", ws: "a1", title: "" } as const;
+    const state: GwsState = {
+      list: [
+        {
+          id: "g1",
+          name: "",
+          num: 1,
+          tabs: [term, { kind: "browser", id: "t1" }],
+          mixed: [
+            {
+              id: "m1",
+              tree: {
+                dir: "right",
+                ratio: 0.5,
+                a: { pane: paneKey("a", "a1", "x") },
+                b: { pane: browserKey("t1") },
+              },
+            },
+          ],
+          term: { target: "a", ws: "a1" },
+        },
+      ],
+    };
+    const at = (view: string | undefined, name?: string) => {
+      const s = name ? renameMixed(state, "m1", name) : state;
+      const [r] = gwsRows(s, {
+        groups: buildSidebar(["a"], up, { a: [lists.a[0]] }, null),
+        workspaces: { a: [lists.a[0]] },
+        focus: { target: "a", id: "a1" },
+        browser: new Map([
+          [
+            "t1",
+            {
+              id: "t1",
+              target: "a",
+              workspace: "a1",
+              url: "https://x.example/",
+              title: "題",
+            },
+          ],
+        ]),
+        views: view ? { g1: view } : {},
+        labelOf: machineLabel,
+        colorOf: () => "#000",
+        healthOf: () => "up",
+      });
+      return r.tabs;
+    };
+    const t = at("t1");
+    assert.deepEqual(
+      t.items.map((i) => [i.key, i.title, i.members?.map((m) => m.kind)]),
+      [[termKey("a", "a1"), "a1 + 題", ["term", "browser"]]],
+    );
+    assert.equal(t.shown, termKey("a", "a1"));
+    assert.equal(t.active, browserKey("t1"));
+    assert.equal(at(undefined).active, termKey("a", "a1"));
+    assert.equal(at("t1", "作業").items[0].title, "作業");
+  });
+
   it("タブが 1 つも無い空のワークスペースも、名前だけの行にする（#307）。内蔵ブラウザを使っていなくても出す", () => {
     const state: GwsState = {
       list: [
@@ -908,6 +970,7 @@ describe("shownIsPage（ファイルツリーと CHANGES を隠すか）", () =>
   const tabs = (shown: string): BandTabs => ({
     items: [item("t", "term"), item("b", "browser")],
     shown,
+    active: shown,
     focused: true,
   });
   it("ターミナルのタブを出している間は隠さない", () => {

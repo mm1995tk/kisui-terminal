@@ -1,7 +1,7 @@
 result
 .direnv
 /shj
-/apps/shijimi-editor/_site
+/apps/editor/_site
 /node_modules
 /target
 /ui/gui/dist

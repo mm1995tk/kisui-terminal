@@ -1,0 +1,493 @@
+// 今出している Tab の Pane（#753）。Tab に何が並んでいるか・どの Pane にキーを向けているかを、種類によらない 1 つの形にして、
+// 画面（ContentArea）・ペインのコマンド・ペインの Dialog・リサイズモード・`kisui pane` に渡す。
+//
+// - Pane は、Window の中で重ならないキー（mixed.ts の葉）で指す。
+// - 種類やマシンの違う Pane を並べた Tab（mixed.ts の組）の並びは、ワークスペースの記録（Gws.mixed）の木を、ここで書き換える。
+//   ターミナルのタブ 1 つだけの Tab の並びは、今までどおり TermGroup（terminal/group.ts）に頼む。
+// - キーを向けている Pane は、今までの記録から決まる：ページのタブを出していれば（browser/tabs.ts の views）そのページ、そうでなければ
+//   最後に使ったターミナルのタブ（Gws.term）の、フォーカスしている Pane。
+//
+// 画面にも Tauri にも触らない。
+import {
+  batch,
+  createEffect,
+  createMemo,
+  createSignal,
+  untrack,
+} from "solid-js";
+
+import type {
+  PaneLayout,
+  WorkspaceId,
+} from "../../infrastructure/rpc/protocol.ts";
+import { showTab, showView } from "#apps/browser/features/tabs.ts";
+import type { BrowserTabs } from "#apps/browser/features/tabsStore.ts";
+import type { TermGroup } from "#apps/terminal/features/group.ts";
+import {
+  paneCells,
+  type PaneCell,
+  type PaneMapPort,
+} from "#apps/terminal/features/paneMap.ts";
+import {
+  borderToward,
+  keepPanes,
+  layoutBars,
+  layoutPanes,
+  layoutRects,
+  limitedRatio,
+  neighbor,
+  renamePanes,
+  SPLIT_KEY_STEP,
+  swapPanes,
+  withRatio,
+  type Bar,
+  type Direction,
+  type SplitDir,
+} from "#base/panes/tree.ts";
+import type { Workspaces } from "./controller.ts";
+import {
+  displayTabOf,
+  leafRef,
+  mixedOf,
+  paneKey,
+  paneOfKey,
+  setMixedTree,
+  type DisplayTab,
+} from "./mixed.ts";
+import {
+  dbRefLabel,
+  gwsOfTerm,
+  refKey,
+  shownTabKey,
+  termKey,
+  type Gws,
+  type PageRef,
+  type TabRef,
+} from "./model.ts";
+
+/** Pane border を続けて動かす間に、記録に書く間隔（ミリ秒）。動かしている割合は、木に重ねてすぐ画面に出す。 */
+const SETTLE_MS = 50;
+
+/** 今出している Tab。 */
+export interface ShownTab extends DisplayTab {
+  /** 分割の木（葉は Pane のキー）。出せる Pane が無ければ（マシンにつながっていない）undefined */
+  tree: PaneLayout | undefined;
+  /** キーを向けている Pane のキー */
+  active: string | undefined;
+  /** キーを向けている Pane だけを出しているか */
+  zoomed: boolean;
+}
+
+/** createTabPanes が返す持ち物。 */
+export type TabPanes = ReturnType<typeof createTabPanes>;
+
+/** 今出している Tab の Pane の持ち物を作る。 */
+export function createTabPanes(deps: {
+  workspaces: Pick<Workspaces, "gws" | "setGws" | "currentGws" | "enter">;
+  browserTabs: Pick<BrowserTabs, "tabs" | "setTabs">;
+  /** ターミナルのタブの Pane の並び（つながっていなければ undefined） */
+  groupOf: (target: string, ws: WorkspaceId) => TermGroup | undefined;
+  /** ターミナルのタブ 1 つだけの Tab で、フォーカスしている Pane だけを出しているか・出す */
+  termZoom: {
+    zoomed: (target: string, ws: WorkspaceId) => boolean;
+    can: (target: string, ws: WorkspaceId) => boolean;
+    set: (target: string, ws: WorkspaceId, on: boolean) => void;
+  };
+  /** ターミナルのタブの Pane を分けて、ターミナルを足す（terminal/controller.ts の splitPane） */
+  splitTerminal: (
+    at: { target: string; ws: WorkspaceId; pane: string },
+    dir: SplitDir,
+    opts?: { proxy?: boolean },
+  ) => Promise<string | undefined>;
+  /** ページのタブ（ブラウザ・DB）を閉じる */
+  closePage: (ref: PageRef) => void;
+  /** キーを向けている Pane にキーを向ける */
+  focusTerminal: () => void;
+}) {
+  const { gws, setGws, currentGws, enter } = deps.workspaces;
+  const { tabs, setTabs } = deps.browserTabs;
+  const hasBrowser = (id: string) => tabs().tabs.some((t) => t.id === id);
+
+  // ---- 動かしている Pane border（組の id と、Pane border の key → 割合）----
+  const [moving, setMoving] = createSignal<{
+    id: string;
+    ratios: ReadonlyMap<string, number>;
+  }>();
+  let settle: ReturnType<typeof setTimeout> | undefined;
+  const applyRatios = (tree: PaneLayout, ratios: ReadonlyMap<string, number>) =>
+    [...ratios].reduce((t, [k, r]) => withRatio(t, k, r) ?? t, tree);
+  function flushMoving() {
+    clearTimeout(settle);
+    settle = undefined;
+    const m = untrack(moving);
+    if (!m) return;
+    batch(() => {
+      const now = untrack(gws)
+        .list.flatMap((g) => g.mixed ?? [])
+        .find((x) => x.id === m.id);
+      if (now)
+        setGws((s) => setMixedTree(s, m.id, applyRatios(now.tree, m.ratios)));
+      setMoving(undefined);
+    });
+  }
+
+  // ---- 組で、キーを向けている Pane だけを出す ----
+  const [zoomedTabs, setZoomedTabs] = createSignal<ReadonlySet<string>>(
+    new Set(),
+  );
+  createEffect(() => {
+    const alive = new Set(
+      gws().list.flatMap((g) => (g.mixed ?? []).map((m) => m.id)),
+    );
+    setZoomedTabs((was) =>
+      [...was].every((id) => alive.has(id))
+        ? was
+        : new Set([...was].filter((id) => alive.has(id))),
+    );
+  });
+  const zoomMixed = (id: string, on: boolean) =>
+    setZoomedTabs((was) => {
+      if (was.has(id) === on) return was;
+      const next = new Set(was);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+
+  // ---- 今出している Tab ----
+  /** ターミナルのタブの、Pane のキーの木。 */
+  const termTree = (target: string, ws: WorkspaceId) => {
+    const l = deps.groupOf(target, ws)?.layout;
+    return l && renamePanes(l, (id) => paneKey(target, ws, id));
+  };
+  /** 中身 ref だけの木（Pane がまだ分からないターミナルのタブは、場所だけの葉 1 つ）。 */
+  const treeOf = (ref: TabRef): PaneLayout =>
+    (ref.kind === "term" ? termTree(ref.target, ref.ws) : undefined) ?? {
+      pane: refKey(ref),
+    };
+  /** 中身 ref の、キーを向ける Pane のキー。tree はその Tab の木 */
+  function activeLeaf(ref: TabRef, tree: PaneLayout | undefined) {
+    const key = refKey(ref);
+    const leaves = layoutPanes(tree).filter((l) => leafRef(l) === key);
+    if (ref.kind !== "term") return leaves[0];
+    const id = deps.groupOf(ref.target, ref.ws)?.activeId;
+    const leaf = id === undefined ? undefined : paneKey(ref.target, ref.ws, id);
+    return leaf !== undefined && leaves.includes(leaf) ? leaf : leaves[0];
+  }
+  /** ワークスペース g の、中身 key のある Tab。 */
+  function tabOf(g: Gws, key: string): ShownTab | undefined {
+    const d = displayTabOf(g, key);
+    const ref = d?.refs.find((r) => refKey(r) === key);
+    if (!d || !ref) return undefined;
+    if (!d.mixed) {
+      const t = ref.kind === "term" ? ref : undefined;
+      const tree = t ? termTree(t.target, t.ws) : treeOf(ref);
+      return {
+        ...d,
+        tree,
+        active: activeLeaf(ref, tree),
+        zoomed: !!t && deps.termZoom.zoomed(t.target, t.ws),
+      };
+    }
+    const now = moving();
+    // 出せないページ（内蔵ブラウザを使わないときの、ブラウザのタブ）は、並べない
+    const refs = d.refs.filter((r) => r.kind !== "browser" || hasBrowser(r.id));
+    const keys = new Set(refs.map(refKey));
+    const tree = keepPanes(
+      now?.id === d.mixed.id
+        ? applyRatios(d.mixed.tree, now.ratios)
+        : d.mixed.tree,
+      (l) => keys.has(leafRef(l)),
+    );
+    return {
+      ...d,
+      refs,
+      tree,
+      active: activeLeaf(ref, tree),
+      zoomed: zoomedTabs().has(d.mixed.id) && layoutPanes(tree).length > 1,
+    };
+  }
+  /** 今いるワークスペースで出している Tab。Tab が無ければ undefined。 */
+  const shown = createMemo((): ShownTab | undefined => {
+    const g = currentGws();
+    const key = g && shownTabKey(g, tabs().views[g.id], hasBrowser);
+    return g && key !== undefined ? tabOf(g, key) : undefined;
+  });
+
+  /** Pane leaf の中身（今出している Tab の）。 */
+  const refOf = (leaf: string): TabRef | undefined =>
+    shown()?.refs.find((r) => refKey(r) === leafRef(leaf));
+  /** Pane leaf がターミナルのタブの Pane なら、その並びと、中での id */
+  function inGroup(
+    leaf: string,
+  ): { group: TermGroup; pane: string } | undefined {
+    const p = paneOfKey(leaf);
+    const group = p && deps.groupOf(p.target, p.ws);
+    return p && group ? { group, pane: p.pane } : undefined;
+  }
+  const sizeOf = (leaf: string) => {
+    const x = inGroup(leaf);
+    return x?.group.list.find((l) => l.id === x.pane)?.size;
+  };
+
+  /**
+   * 今出している Tab の Pane leaf を、キーを向けている Pane にする（画面のキーは動かさない。Pane を押したときは、もうそこにある）。
+   * Pane がこの Tab に無ければ false。
+   */
+  function activate(leaf: string): boolean {
+    const g = untrack(currentGws);
+    const ref = untrack(() => refOf(leaf));
+    if (!g || !ref) return false;
+    if (ref.kind !== "term") {
+      setTabs((s) =>
+        ref.kind === "browser"
+          ? showTab(s, g.id, ref.id)
+          : showView(s, g.id, ref.id),
+      );
+      return true;
+    }
+    batch(() => {
+      setTabs((s) => showTab(s, g.id, null));
+      enter(g.id, { target: ref.target, ws: ref.ws });
+    });
+    const x = inGroup(leaf);
+    x?.group.activatePane(x.pane);
+    return true;
+  }
+
+  /** ターミナルのタブ（どのワークスペースのものでも）の入った Tab。無ければ undefined（`kisui pane`） */
+  const tabWith = (target: string, ws: WorkspaceId): ShownTab | undefined => {
+    const g = gwsOfTerm(gws(), target, ws);
+    return g && tabOf(g, termKey(target, ws));
+  };
+
+  /** Tab t（省くと、今出している Tab）で、Pane leaf から dir の向きの隣の Pane。 */
+  const neighborOf = (
+    leaf: string,
+    dir: Direction,
+    t = shown(),
+  ): string | undefined => {
+    return t?.tree ? neighbor(layoutRects(t.tree), leaf, dir) : undefined;
+  };
+
+  /** キーを、dir の向きの隣の Pane へ移す。1 つだけを出している間は、隣が見えないので移らない。 */
+  function move(dir: Direction): boolean {
+    const t = untrack(shown);
+    const to =
+      t?.active !== undefined && !t.zoomed
+        ? untrack(() => neighborOf(t.active!, dir))
+        : undefined;
+    if (to === undefined || !activate(to)) return false;
+    deps.focusTerminal();
+    return true;
+  }
+
+  /** Pane leaf にキーを向ける。隠している Pane なら、先に全部の Pane を戻す。Pane が無ければ false。 */
+  function focusPane(leaf: string): boolean {
+    const t = untrack(shown);
+    if (t && t.active !== leaf) setZoom(false);
+    if (!activate(leaf)) return false;
+    deps.focusTerminal();
+    return true;
+  }
+
+  /** Tab t（省くと、今出している Tab）の Pane leaf（省くと、キーを向けている Pane）を、dir の向きの隣の Pane と入れ替える。隣が無ければ false。 */
+  function swap(
+    dir: Direction,
+    leaf?: string,
+    t: ShownTab | undefined = untrack(shown),
+  ): boolean {
+    leaf ??= t?.active;
+    if (!t || leaf === undefined) return false;
+    if (!t.mixed) {
+      const x = inGroup(leaf);
+      return x ? x.group.swap(dir, x.pane) : false;
+    }
+    const from = leaf;
+    const to = untrack(() => neighborOf(from, dir, t));
+    if (to === undefined) return false;
+    flushMoving();
+    const { id } = t.mixed;
+    setGws((s) => {
+      const m = s.list.flatMap((g) => g.mixed ?? []).find((x) => x.id === id);
+      const next = m && swapPanes(m.tree, from, to);
+      return next ? setMixedTree(s, id, next) : s;
+    });
+    return true;
+  }
+
+  /** 動かせる Pane border（1 つだけを出している間は無い）。 */
+  const bars = (): Bar[] => {
+    const t = shown();
+    return !t || t.zoomed ? [] : layoutBars(t.tree);
+  };
+
+  /** key の Pane border を割合 ratio に動かす（両側が小さくなりすぎない範囲に収める）。動かせなければ false。 */
+  function setBorder(
+    key: string,
+    ratio: number,
+    t: ShownTab | undefined = untrack(shown),
+  ): boolean {
+    if (!t?.tree) return false;
+    if (!t.mixed) {
+      const x = inGroup(key);
+      return x ? x.group.setBorder(x.pane, ratio) : false;
+    }
+    const r = limitedRatio(t.tree, key, ratio, sizeOf);
+    if (r === undefined) return false;
+    const { id } = t.mixed;
+    if (untrack(moving)?.id !== id) flushMoving();
+    setMoving((was) => ({
+      id,
+      ratios: new Map([...(was?.id === id ? was.ratios : []), [key, r]]),
+    }));
+    settle ??= setTimeout(flushMoving, SETTLE_MS);
+    return true;
+  }
+
+  /** Pane leaf の、dir の向きに面した Pane border を、その向きへ steps 回分動かす（リサイズモード・`kisui pane resize`）。動かせなければ false。 */
+  function resizeToward(
+    leaf: string,
+    dir: Direction,
+    steps: number,
+    t: ShownTab | undefined = untrack(shown),
+  ): boolean {
+    if (!t?.mixed) {
+      const x = inGroup(leaf);
+      return x ? x.group.resizeToward(x.pane, dir, steps) : false;
+    }
+    const b = borderToward(t.tree, leaf, dir);
+    const cur = b && layoutBars(t.tree).find((x) => x.key === b.key)?.ratio;
+    if (!b || cur === undefined) return false;
+    const next = limitedRatio(
+      t.tree,
+      b.key,
+      cur + b.sign * steps * SPLIT_KEY_STEP,
+      sizeOf,
+    );
+    return next !== undefined && next !== cur && setBorder(b.key, next, t);
+  }
+
+  /** 1 つの Pane だけを出せるか（Pane が 2 つ以上あるか）。 */
+  const canZoom = (): boolean => {
+    const t = shown();
+    const [ref] = t?.refs ?? [];
+    if (!t || !ref) return false;
+    if (t.mixed) return layoutPanes(t.tree).length > 1;
+    return ref.kind === "term" && deps.termZoom.can(ref.target, ref.ws);
+  };
+  /** キーを向けている Pane だけを出す・全部を戻す。 */
+  function setZoom(on: boolean | "toggle" = "toggle") {
+    const t = untrack(shown);
+    if (!t || !untrack(canZoom)) return;
+    const want = on === "toggle" ? !t.zoomed : on;
+    if (want === t.zoomed) return;
+    const [ref] = t.refs;
+    if (t.mixed) {
+      zoomMixed(t.mixed.id, want);
+      deps.focusTerminal();
+    } else if (ref.kind === "term") deps.termZoom.set(ref.target, ref.ws, want);
+  }
+
+  /**
+   * Pane leaf（省くと、キーを向けている Pane）を dir に分けてターミナルを足し、キーを向ける。足せたら、足した Pane のキー。
+   * 足せなければ（小さすぎる・つながっていない・ターミナルの Pane でない）undefined。proxy なら、通信をプロキシに通すターミナルにする。
+   */
+  async function split(
+    dir: SplitDir,
+    leaf = untrack(shown)?.active,
+    opts?: { proxy?: boolean },
+  ): Promise<string | undefined> {
+    const p = leaf === undefined ? undefined : paneOfKey(leaf);
+    if (leaf === undefined || !p || !activate(leaf)) return undefined;
+    const added = await deps.splitTerminal(p, dir, opts);
+    return added === undefined ? undefined : paneKey(p.target, p.ws, added);
+  }
+
+  /** Pane leaf（省くと、キーを向けている Pane）を閉じる。ターミナルはシェルを終わらせ、ページはそのタブを閉じる。Pane が無ければ false。 */
+  function close(leaf = untrack(shown)?.active): boolean {
+    const ref = leaf === undefined ? undefined : untrack(() => refOf(leaf));
+    if (leaf === undefined || !ref) return false;
+    if (ref.kind !== "term") {
+      deps.closePage(ref);
+      return true;
+    }
+    const x = inGroup(leaf);
+    return x ? x.group.closePane(x.pane) : false;
+  }
+
+  /** ペインの Dialog に出す、今出している Tab の Pane の地図。 */
+  const cells = (): PaneCell[] => {
+    const t = shown();
+    if (!t?.tree) return [];
+    const rects = layoutRects(t.tree);
+    const known = new Map(
+      t.refs.flatMap(
+        (r): [string, Pick<PaneCell, "kind" | "title" | "file">][] => {
+          if (r.kind === "term")
+            return paneCells(deps.groupOf(r.target, r.ws), false).map((c) => [
+              paneKey(r.target, r.ws, c.id),
+              { kind: c.kind, title: c.title, file: c.file },
+            ]);
+          const title =
+            r.name ??
+            (r.kind === "db"
+              ? dbRefLabel(r)
+              : tabs().tabs.find((b) => b.id === r.id)?.title);
+          return [[refKey(r), { kind: r.kind, title: title || undefined }]];
+        },
+      ),
+    );
+    return [...rects].map(([id, rect]) => ({
+      id,
+      ...(known.get(id) ?? { kind: "terminal" as const }),
+      rect,
+      active: id === t.active,
+      hidden: t.zoomed && id !== t.active,
+    }));
+  };
+
+  return {
+    shown,
+    tabWith,
+    /** 中身 ref だけの木（組を作るとき、並べる木に使う） */
+    treeOf,
+    activate,
+    neighborOf,
+    move,
+    focusPane,
+    swap,
+    bars,
+    setBorder,
+    resizeToward,
+    canZoom,
+    setZoom,
+    split,
+    close,
+    cells,
+    /** ターミナルのタブが組に入っていれば、その組で 1 つの Pane だけを出しているか・出す（shj の頼みと `kisui pane zoom`）。組でなければ undefined */
+    mixedZoom: (
+      target: string,
+      ws: WorkspaceId,
+    ): { on: boolean; set(on: boolean): void } | undefined => {
+      const key = termKey(target, ws);
+      const m = gws().list.flatMap((g) => mixedOf(g, key) ?? [])[0];
+      return m
+        ? { on: zoomedTabs().has(m.id), set: (on) => void zoomMixed(m.id, on) }
+        : undefined;
+    },
+  };
+}
+
+/** 今出している Tab の Pane の操作を、ペインの Dialog（apps/terminal/ui/TerminalWindow.tsx）に渡す形にしたもの。 */
+export function paneMapOf(t: TabPanes): Omit<PaneMapPort, "beside"> {
+  return {
+    panes: t.cells,
+    paneNeighbor: t.neighborOf,
+    splitPane: (dir, id) => t.split(dir, id),
+    swapPane: (id, dir) => t.swap(dir, id),
+    closePane: t.close,
+    setZoom: () => t.setZoom(),
+    canZoom: t.canZoom,
+  };
+}

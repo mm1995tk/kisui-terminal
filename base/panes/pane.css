@@ -1,0 +1,24 @@
+/* Pane の枠。Pane の中で何が動いていても同じ見た目にする：地（--color-ground）の上に、角の丸い面として置く。
+   すき間は並べる側が空け、広さと角の丸みは ui/styles/tokens.css の --pane-gap・--pane-radius で決まる。
+   縁の線は、中身（URL バーなど、端まで塗るもの）の上に重ねて描く。場所（position と大きさ）は、置く側が決める。 */
+.pane {
+  border-radius: var(--pane-radius);
+  overflow: hidden;
+  /* 縁の線（下の ::after）の重なりの順を、Pane の中に閉じる */
+  isolation: isolate;
+}
+
+.pane::after {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  content: "";
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px var(--color-border);
+  pointer-events: none;
+}
+
+/* Focus frame。2 つ以上並べている間、キーを向けている Pane に引く */
+[data-split] > .pane[data-active]::after {
+  box-shadow: inset 0 0 0 var(--state-focus-ring-width) var(--state-focus-ring);
+}

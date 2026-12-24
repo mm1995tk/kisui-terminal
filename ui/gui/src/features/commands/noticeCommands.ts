@@ -5,8 +5,8 @@
 // 届く範囲：どれも remote を書かず、手元の PC の Pane の頼みだけを受ける。人のキーの行き先を変えるもの（notice.focusNotified は
 // Pane にキーを向ける）、手元の PC のファイルを開くもの（notice.openDownload）、新しい版を入れて起動し直すもの（notice.update）がある。
 import { T } from "../../i18n/index.ts";
-import type { Downloads } from "../browser/downloads.ts";
-import { focusLastNotified } from "../terminal/lastNotified.ts";
+import type { Downloads } from "#apps/browser/features/downloads.ts";
+import { focusLastNotified } from "#apps/terminal/features/lastNotified.ts";
 import type { Updates } from "../updates/store.ts";
 import type { Command } from "./commands.ts";
 import {

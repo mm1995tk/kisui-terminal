@@ -88,7 +88,12 @@ function row(
     color: m.color,
     health: opts.health ?? "up",
     band: band(gws, title, focused),
-    tabs: { items: tabs, shown: tabs[0]?.key ?? "", focused },
+    tabs: {
+      items: tabs,
+      shown: tabs[0]?.key ?? "",
+      active: tabs[0]?.key ?? "",
+      focused,
+    },
   };
 }
 

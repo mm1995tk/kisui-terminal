@@ -7,7 +7,7 @@
 #
 # VERSION is the GUI's version (X.Y.Z, or X.Y.Z-nightly.<yyyymmdd>.g<sha> for a
 # nightly); kisui gets it, since it is the GUI's server. SHJ_DIR holds the shj of
-# every OS and CPU as apps/shijimi-editor/packaging/build-shj.sh leaves them. Without "macos" it builds for the CPU
+# every OS and CPU as apps/editor/packaging/build-shj.sh leaves them. Without "macos" it builds for the CPU
 # this machine runs on (Linux). With "macos" it builds for macOS on Apple silicon
 # (aarch64-apple-darwin); macOS on Intel is not supported. Needs go.
 set -euo pipefail

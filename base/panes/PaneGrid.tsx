@@ -1,0 +1,170 @@
+// Tab の中に Pane を並べる土台。分割の木（tree.ts）のとおりに、同じ枠（pane.css）・同じすき間（gap.ts）で置く。
+// Pane の中身は app.ts の PaneContent で受け取り、何が動いているかは知らない。
+import { createMemo, For, Index, onCleanup, Show, type JSX } from "solid-js";
+
+import type { PaneContent, PaneView } from "./app.ts";
+import { createBorderDrag } from "./createBorderDrag.ts";
+import { createHold } from "./createHold.ts";
+import { createPaneFocus } from "./createPaneFocus.ts";
+import { paneGap } from "./gap.ts";
+import { barPlace, isBehind, panePlace } from "./place.ts";
+import {
+  layoutBars,
+  layoutRects,
+  reconcileLayout,
+  type PaneLayout,
+} from "./tree.ts";
+import "./pane.css";
+import "./pane-grid.css";
+
+/** Tab 1 つ分の Pane の並び。 */
+export interface PaneTab {
+  /** 並べる Pane。木に無いものは、この順に自動の場所に置く */
+  panes: readonly PaneContent[];
+  /** 分割の木。無ければ Pane の数から自動で決める */
+  layout: PaneLayout | undefined;
+  /** キーを向けている Pane の id */
+  active: string | undefined;
+  /** キーを向けている Pane だけを出しているか */
+  zoomed: boolean;
+}
+
+/**
+ * Pane の並び。右の欄を全部使い、Pane を分割の木（layout）の通りに並べる。
+ * tab.zoomed の間は、キーを向けている Pane だけを見せる（ほかも作り直さずに動かし続ける）。
+ */
+export function PaneGrid(props: {
+  /** 画面を読み上げるときの名前 */
+  label: string;
+  /** 出している Tab */
+  tab: PaneTab;
+  /**
+   * 描いたまま見せずにおく、別の Tab（戻ったときに作り直さないため）。出しているときと同じ場所に置く
+   * （大きさが変わると、中のプログラムが描き直すため）
+   */
+  behind?: PaneTab;
+  /** zoomed の間、隠している Pane の数を伝える文 */
+  othersText: (hidden: number) => string;
+  /** Pane を押した・Pane がフォーカスを受けた */
+  onActivate: (id: string) => void;
+  /** Pane border（key は tree.ts の Bar）を割合 ratio に動かす。割合の範囲は呼ぶ側が収める。渡さなければ動かせない */
+  onBorder?: (key: string, ratio: number) => void;
+  /** リサイズモードで選んでいる Pane border（key）。光らせる */
+  litBorder?: string;
+  /** キーを向けている Pane に、キーを向ける関数を受け取る */
+  focusRef?: (focusActive: () => void) => void;
+}): JSX.Element {
+  let el!: HTMLElement;
+  const grid = () => el;
+  const total = () => props.tab.panes.length;
+  const focus = createPaneFocus({
+    grid,
+    panes: () => props.tab.panes,
+    active: () => props.tab.active,
+  });
+  props.focusRef?.(focus.focusActive);
+  const drag = createBorderDrag({ grid, onBorder: () => props.onBorder });
+
+  const all = () => [...props.tab.panes, ...(props.behind?.panes ?? [])];
+  const behind = (p: PaneContent) => isBehind(props.tab, props.behind, p);
+  /** Pane p を持つ Tab（出している Tab が先） */
+  const tabOf = (p: PaneContent): PaneTab =>
+    behind(p) ? props.behind! : props.tab;
+  const visible = (p: PaneContent) => {
+    const t = tabOf(p);
+    return !t.zoomed || p.id === t.active;
+  };
+  const treeOf = (t: PaneTab) =>
+    reconcileLayout(
+      t.layout,
+      t.panes.map((p) => p.id),
+    );
+  const bars = () => (props.tab.zoomed ? [] : layoutBars(treeOf(props.tab)));
+  const rects = createMemo(() => layoutRects(treeOf(props.tab)));
+  const behindRects = createMemo(() =>
+    layoutRects(props.behind && treeOf(props.behind)),
+  );
+  // 絶対位置で置く（木が変わっても、Pane の要素は作り直さない）
+  const place = (p: PaneContent): Record<string, string> => {
+    const t = tabOf(p);
+    return behind(p)
+      ? {
+          ...panePlace(behindRects(), p.id, t.zoomed, paneGap()),
+          visibility: "hidden",
+        }
+      : panePlace(rects(), p.id, t.zoomed, paneGap());
+  };
+
+  // Tab を切り替えた直後、新しい Pane が描けるまで、前の Tab の Pane を前の位置・見た目のまま残す（createHold.ts）
+  const { cells, heldOf, holding, frame, markDrawn } = createHold({
+    links: () => all().filter((p) => p.drawsLater),
+    view: (p: PaneContent) => ({
+      place: place(p),
+      hidden: !visible(p),
+      active: p.id === props.tab.active,
+      behind: behind(p),
+    }),
+    seen: (v) => !v.behind,
+    frame: () => ({
+      bars: bars(),
+      split: !props.tab.zoomed && total() > 1,
+    }),
+  });
+  const plain = () => all().filter((p) => !p.drawsLater);
+
+  const viewOf = (p: PaneContent): PaneView => ({
+    active: () => heldOf(p)?.active ?? p.id === props.tab.active,
+    hidden: () => heldOf(p)?.hidden ?? !visible(p),
+    leaving: () => heldOf(p) !== undefined,
+    place: () => heldOf(p)?.place ?? place(p),
+    onFocus: () => {
+      if (!heldOf(p)) props.onActivate(p.id);
+    },
+    focusRef: (f) => focus.register(p, f),
+    onDrawn: () => markDrawn(p, true),
+  });
+
+  return (
+    <section
+      class="pane-grid"
+      aria-label={props.label}
+      data-holding={holding() ? "" : undefined}
+      data-split={frame().split ? "" : undefined}
+      data-empty={total() === 0 ? "" : undefined}
+      ref={el}
+      onMouseDown={focus.on.mouseDown}
+      onFocusIn={focus.on.focusIn}
+      onFocusOut={focus.on.focusOut}
+    >
+      <For each={cells()}>
+        {(p) => {
+          onCleanup(() => markDrawn(p, false));
+          return p.render(viewOf(p));
+        }}
+      </For>
+      <For each={plain()}>{(p) => p.render(viewOf(p))}</For>
+      <Index each={frame().bars}>
+        {(bar) => (
+          <div
+            class="pane-bar"
+            data-dir={bar().dir}
+            data-leaving={holding() ? "" : undefined}
+            data-lit={
+              drag.dragging() === bar().key || props.litBorder === bar().key
+                ? ""
+                : undefined
+            }
+            style={barPlace(bar(), paneGap())}
+            onPointerDown={(e) => drag.grab(bar(), e)}
+            onDblClick={() => props.onBorder?.(bar().key, 0.5)}
+          />
+        )}
+      </Index>
+      <Show when={props.tab.zoomed && total() > 1}>
+        <p class="pane-others" role="status">
+          {props.othersText(total() - 1)}
+        </p>
+      </Show>
+    </section>
+  );
+}

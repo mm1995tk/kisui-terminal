@@ -1,0 +1,233 @@
+package core
+
+import (
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/picture"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/syntax"
+)
+
+// Cur is the tab shown in the focused pane, or nil when there is none: the
+// tab, or its HEAD view while diff mode shows HEAD on the right (curTab is
+// the tab itself). In a diff it is the file whichever side the cursor is on;
+// sideTab is the side the cursor is on (diffleft.go).
+func (a *Core) Cur() *Tab {
+	return a.shownTab(a.curTab())
+}
+
+// CurText is the current tab when it holds text, or nil.
+func (a *Core) CurText() *Tab {
+	if t := a.Cur(); t != nil && t.Kind() == TabText {
+		return t
+	}
+	return nil
+}
+
+// addTab opens t as the last tab and shows it.
+func (a *Core) addTab(t *Tab) {
+	a.Tabs.Add(t)
+	a.Follow = true
+	a.Helix.Mode = ModeNormal
+}
+
+// reveal selects path in the file tree, which single-file mode does not have.
+func (a *Core) reveal(path string) {
+	if !a.single {
+		a.Explorer.Reveal(path)
+	}
+}
+
+// maxOpenSize is the largest file (in bytes) the editor opens as text.
+const maxOpenSize = 10 << 20
+
+// OpenFile shows the file at path, opening a tab for it unless one is open. It
+// reports whether the file is shown.
+func (a *Core) OpenFile(path string) bool {
+	abs, _ := filepath.Abs(path)
+	for _, t := range a.Tabs.All() {
+		if t.Path() == abs {
+			a.Tabs.Show(t)
+			t.Transient = false
+			a.reveal(abs)
+			return true
+		}
+	}
+	if st, err := os.Stat(abs); err == nil {
+		if st.IsDir() {
+			a.reveal(abs)
+			return false
+		}
+		if kind := MediaKind(abs); kind != "" {
+			if v, isV := a.port.(PaneOpener); isV {
+				if ok, err := v.OpenMedia(kind, abs); ok {
+					if err != nil {
+						a.Status.Fail(err)
+						return false
+					}
+					return true
+				}
+			}
+		}
+		if picture.Readable(abs) {
+			a.addTab(NewImageTab(picture.Load(abs)))
+			a.reveal(abs)
+			return true
+		}
+		if !st.Mode().IsRegular() {
+			a.Status.Fail(msg.Err("app.notregular", a.Rel(abs)))
+			return false
+		}
+		if st.Size() > maxOpenSize {
+			a.Status.Fail(msg.Err("app.toolarge", a.Rel(abs)))
+			return false
+		}
+	}
+	b, err := a.shared.buffers().Open(abs)
+	if err != nil {
+		a.Status.Fail(err)
+		return false
+	}
+	t := NewTab(b)
+	a.addTab(t)
+	a.attachLSP(t)
+	a.reveal(abs)
+	return true
+}
+
+// openTransient opens path as the transient tab, which takes the place of the
+// previous transient tab. A file already open is just shown as it is.
+func (a *Core) openTransient(path string) bool {
+	abs, _ := filepath.Abs(path)
+	for _, t := range a.Tabs.All() {
+		if t.Path() == abs {
+			a.Tabs.Show(t)
+			a.reveal(abs)
+			return true
+		}
+	}
+	old := slices.IndexFunc(a.Tabs.All(), func(t *Tab) bool { return t.Transient })
+	n := len(a.Tabs.All())
+	if !a.OpenFile(abs) || len(a.Tabs.All()) == n {
+		return false
+	}
+	t := a.curTab()
+	t.Transient = true
+	if t.Kind() == TabText {
+		t.transientVer = t.Buf.Version
+	}
+	if old >= 0 {
+		was := a.Tabs.All()[old]
+		a.release(was)
+		a.Tabs.Replace(was, t)
+	}
+	return true
+}
+
+// KeepTransients turns transient tabs that have been edited into normal tabs.
+func (a *Core) KeepTransients() {
+	for _, t := range a.Tabs.All() {
+		if t.Kind() == TabText && t.Transient && t.Buf.Version != t.transientVer {
+			t.Transient = false
+		}
+	}
+}
+
+// CloseTab closes the current tab; force closes it without asking about unsaved
+// changes.
+func (a *Core) CloseTab(force bool) []Effect {
+	t := a.curTab()
+	if t == nil {
+		return nil
+	}
+	if !force && t.dirty() && !a.closing.tab {
+		a.closing.tab = true
+		a.closing.asked = true
+		a.Status.Msg, a.Status.Err = msg.T("app.closeunsaved"), true
+		return nil
+	}
+	a.closing.tab = false
+	a.release(t)
+	a.Tabs.Close()
+	a.LspUI.Comp = nil
+	a.Helix.Mode = ModeNormal
+	if a.single {
+		return a.Quit()
+	}
+	if len(a.Tabs.All()) == 0 && a.Focus == FocusEditor {
+		a.Focus = a.explorerFocus()
+	}
+	return nil
+}
+
+// CloseTabs closes every tab but keep (nil keeps none). When any tab to close
+// has unsaved changes and force is off, nothing is closed.
+func (a *Core) CloseTabs(keep *Tab, force bool) []Effect {
+	if a.single {
+		return nil
+	}
+	n := 0
+	for _, t := range a.Tabs.All() {
+		if t != keep && t.dirty() {
+			n++
+		}
+	}
+	if !force && n > 0 {
+		a.Status.Fail(msg.Err("app.closeunsavedn", n))
+		return nil
+	}
+	for _, t := range a.Tabs.CloseAllBut(keep) {
+		a.release(t)
+	}
+	a.closing.tab = false
+	a.LspUI.Comp = nil
+	a.Helix.Mode = ModeNormal
+	if len(a.Tabs.All()) == 0 && a.Focus == FocusEditor {
+		a.Focus = FocusExplorer
+	}
+	return nil
+}
+
+// release lets go of what t, which is being closed, holds.
+func (a *Core) release(t *Tab) {
+	if t.Kind() == TabText && t.Lang != nil {
+		a.detachLSP(t)
+	}
+	if t.Image() != nil {
+		a.port.ImageClosed(t.Image().Id)
+	}
+	if t.Kind() == TabText {
+		t.Buf.Release()
+	}
+}
+
+// SwitchLast shows the file shown before the current one (ga). The cursor was in
+// t.
+func (a *Core) SwitchLast(t *Tab) {
+	last := a.Tabs.Last()
+	if last == nil {
+		a.Status.InfoText(msg.T("app.nolast"))
+		return
+	}
+	a.pushJumpIn(t)
+	a.showInPane(last)
+}
+
+// MovePaths follows a rename of old to v on disk: the open text and image
+// tabs on old, or on a file under old, move to the new path.
+func (a *Core) MovePaths(old, v string) {
+	for _, t := range a.Tabs.All() {
+		switch {
+		case t.Kind() == TabText && t.Buf.Path == old:
+			t.Buf.SetPath(v)
+			t.Hl = syntax.NewHighlighter(v)
+		case t.Kind() == TabText && strings.HasPrefix(t.Buf.Path, old+string(filepath.Separator)):
+			t.Buf.SetPath(v + t.Buf.Path[len(old):])
+		case t.Kind() == TabImage && t.Image().Path == old:
+			t.Image().Path = v
+		}
+	}
+}

@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { changesKey } from "../changes/keys.ts";
-import { bookmarkKey } from "../browser/bookmarks.ts";
+import { bookmarkKey } from "#apps/browser/features/bookmarks.ts";
 import { historyKey } from "../clipboard/history.ts";
 import { machineKey, pickerKey } from "../sessions/machineList.ts";
 import { contextKey } from "../workspace-context/items.ts";
-import { dbPickerKey } from "../db/pickerKeys.ts";
+import { dbPickerKey } from "#apps/db/features/pickerKeys.ts";
 import {
   basicHints,
   isHelpKey,
@@ -18,8 +18,8 @@ import {
   type Place,
 } from "./placeKeys.ts";
 import { setLang } from "../../i18n/index.ts";
-import { imageKey } from "../../ui/main-window/content/media/imageView.ts";
-import { videoKey } from "../terminal/media.ts";
+import { imageKey } from "#apps/media/ui/imageView.ts";
+import { videoKey } from "#apps/media/features/media.ts";
 import { treeKey } from "../file-tree/keys.ts";
 import { proxyEditKey, proxyPanelKey } from "../proxy/keys.ts";
 import {
@@ -28,7 +28,7 @@ import {
   dbResultKey,
   dbResultTabKey,
   dbTreeKey,
-} from "../db/keys.ts";
+} from "#apps/db/features/keys.ts";
 
 const ev = (key: string, extra: object = {}) => ({
   key,

@@ -4,16 +4,16 @@ import { describe, it } from "node:test";
 
 import { proposeDimensions } from "coneko-term";
 
-import { GAP, layoutRects } from "../../features/terminal/grid.ts";
+import { layoutRects } from "#base/panes/tree.ts";
 import type { PaneLayout } from "../../infrastructure/rpc/protocol.ts";
 import { TERM_PADDING_X, TERM_SCROLLBAR_WIDTH } from "../styles/monoFont.ts";
 import {
   MIN_TERM_COLS,
   PROXY_PANEL_MIN_WIDTH,
   PROXY_PANEL_RATIO,
+  rightMinWidth,
   sidebarMax,
   TERM_CHROME_WIDTH,
-  termMinWidth,
 } from "./panes.ts";
 import {
   cellWidthFromAdvances,
@@ -83,7 +83,7 @@ describe("字の幅（coneko-term の CanvasRenderer.measure と同じ式）", (
 describe("サイドバーの幅の上限と、ターミナルの列の数（#501）", () => {
   it("字の列の外側の幅は、terminal.css の余白とスクロールバーの幅と同じ", () => {
     const css = readFileSync(
-      new URL("../modules/terminal/terminal.css", import.meta.url),
+      new URL("../../../../../apps/terminal/ui/terminal.css", import.meta.url),
       "utf8",
     );
     const m = /\.terminal-cell\s*\{[^}]*?padding:\s*(\d+)px\s+(\d+)px/.exec(
@@ -99,29 +99,41 @@ describe("サイドバーの幅の上限と、ターミナルの列の数（#501
       for (const dpr of [1, 2, 3]) {
         for (let adv = 5; adv <= 14; adv += 0.35) {
           const cell = cellWidthFromAdvances(() => adv * dpr, dpr)!;
-          for (const [windowWidth, proxyPanel] of [800, 1024, 1440].flatMap(
-            (w) =>
-              [
-                [w, false],
-                [w, true],
-              ] as const,
+          for (const [windowWidth, proxyPanel, gap] of [
+            800, 1024, 1440,
+          ].flatMap((w) =>
+            [0, 8, 40].flatMap(
+              (g) =>
+                [
+                  [w, false, g],
+                  [w, true, g],
+                ] as const,
+            ),
           )) {
+            // 右の欄の左右の端には、すき間が付く（layout.css の .main の縁）
             const rightPane =
-              windowWidth - sidebarMax(windowWidth, cell, proxyPanel, tree);
-            // プロキシのパネルは右の欄の右を取る（layout.css の clamp(280px, 45%, 70%)）。残りがターミナル
+              windowWidth -
+              sidebarMax(windowWidth, cell, gap, proxyPanel, tree) -
+              gap * 2;
+            // 上限は下限（200px）で止まるので、右の欄が足りるときだけ確かめる
+            if (
+              rightPane + gap * 2 <
+              rightMinWidth(cell, gap, proxyPanel, tree)
+            )
+              continue;
+            // プロキシのパネルは右の欄の右を取る（layout.css の clamp(280px, 45%, 70%)）。すき間を空けた残りがターミナル
             const right = proxyPanel
               ? rightPane -
+                gap -
                 Math.max(
                   PROXY_PANEL_MIN_WIDTH,
                   Math.min(PROXY_PANEL_RATIO * rightPane, 0.7 * rightPane),
                 )
               : rightPane;
-            // 上限は下限（200px）で止まるので、右の欄が足りるときだけ確かめる
-            if (right < termMinWidth(cell, tree)) continue;
             for (const [id, r] of layoutRects(tree ?? pane("p"))) {
-              // 欄の間の隙間（GAP）は、内側の辺の半分ずつを欄から引く
-              const left = r.x > 0 ? GAP / 2 : 0;
-              const rightEdge = r.x + r.w < 1 - 1e-9 ? GAP / 2 : 0;
+              // 欄の間のすき間は、内側の辺の半分ずつを欄から引く
+              const left = r.x > 0 ? gap / 2 : 0;
+              const rightEdge = r.x + r.w < 1 - 1e-9 ? gap / 2 : 0;
               const w = r.w * right - left - rightEdge;
               const dims = proposeDimensions({
                 width: w - TERM_PADDING_X * 2,
@@ -132,7 +144,7 @@ describe("サイドバーの幅の上限と、ターミナルの列の数（#501
               });
               assert.ok(
                 dims && dims.cols >= MIN_TERM_COLS,
-                `${name} ${id} dpr=${dpr} 字=${cell} Window=${windowWidth} パネル=${proxyPanel}：${dims?.cols} 列`,
+                `${name} ${id} dpr=${dpr} 字=${cell} Window=${windowWidth} パネル=${proxyPanel} すき間=${gap}：${dims?.cols} 列`,
               );
             }
           }

@@ -1,12 +1,12 @@
 // ワークスペースの中のタブ（ターミナルのタブ・ブラウザのタブ・DB のタブ）の、追加・削除・並び順・選択・名前の変更。
-// ターミナルのタブは、マシンの kisui serve のワークスペース 1 つ。ブラウザのタブのページの中身は features/browser/、DB のタブの中身は features/db/ が持つ。
+// ターミナルのタブは、マシンの kisui serve のワークスペース 1 つ。ブラウザのタブのページの中身は apps/browser/features/、DB のタブの中身は apps/db/features/ が持つ。
 // 画面にも Tauri にも触らない。
 import { T } from "../../../i18n/index.ts";
 import { batch, createEffect, createSignal, on, untrack } from "solid-js";
 
 import { ErrorCode, RpcError } from "../../../infrastructure/rpc/message.ts";
 import type { WorkspaceId } from "../../../infrastructure/rpc/protocol.ts";
-import type { Pages } from "../../browser/pages.ts";
+import type { Pages } from "#apps/browser/features/pages.ts";
 import {
   addTab,
   closeTab,
@@ -15,9 +15,9 @@ import {
   newTabId,
   showTab,
   showView,
-} from "../../browser/tabs.ts";
-import type { BrowserTabs } from "../../browser/tabsStore.ts";
-import type { DbTabs } from "../../db/controller.ts";
+} from "#apps/browser/features/tabs.ts";
+import type { BrowserTabs } from "#apps/browser/features/tabsStore.ts";
+import type { DbTabs } from "#apps/db/features/controller.ts";
 import type { ReportProblem } from "../../problem.ts";
 import type { Sessions } from "../../sessions/controller.ts";
 import { LOCAL } from "../../sessions/shell.ts";
@@ -28,7 +28,6 @@ import {
   after,
   browserKey,
   browserOriginOf,
-  cycleKey,
   dbKey,
   dropTerm,
   gwsOfBrowser,
@@ -52,8 +51,18 @@ import {
   visibleTabs,
   dbRefLabel,
   type Gws,
+  type GwsState,
   type TabRef,
 } from "../model.ts";
+import {
+  displayTabOf,
+  displayTabs,
+  mixedOf,
+  renameMixed,
+  sameTabAfter,
+  stepDisplay,
+  type DisplayTab,
+} from "../mixed.ts";
 import { band, unsetTitle, type Step } from "../rows.ts";
 
 /** 「+」のメニューで選べるタブの種類。incognito は、シークレットのブラウザのタブ。 */
@@ -119,7 +128,7 @@ export function createTabs(deps: {
   }
   /**
    * DB のタブ（#347）を閉じる。出していたタブなら、ブラウザのタブと同じに、同じワークスペースの次のタブ（無ければ前のタブ）を出す。
-   * 書きかけの SQL を捨て、実行中の SQL を取り消すのは、記録から外れたのを見た features/db/controller.ts。
+   * 書きかけの SQL を捨て、実行中の SQL を取り消すのは、記録から外れたのを見た apps/db/features/controller.ts。
    */
   function removeDbTab(id: string) {
     const g = gwsOfDb(untrack(gws), id);
@@ -142,13 +151,18 @@ export function createTabs(deps: {
   function activateTab(gid: string, ref: TabRef) {
     const g = untrack(gws).list.find((x) => x.id === gid);
     if (!g) return;
-    if (ref.kind === "browser") setTabs((s) => showTab(s, gid, ref.id));
-    else if (ref.kind === "db") setTabs((s) => showView(s, gid, ref.id));
-    else setTabs((s) => showTab(s, gid, null));
     const f = untrack(focus);
     const inside = untrack(currentGws)?.id === gid;
-    if (ref.kind === "term") void switchWorkspace(ref.target, ref.ws);
-    else if (inside) focusTerminal();
+    if (ref.kind === "term") {
+      toTerminal(gid, () => switchWorkspace(ref.target, ref.ws));
+      return;
+    }
+    setTabs((s) =>
+      ref.kind === "browser"
+        ? showTab(s, gid, ref.id)
+        : showView(s, gid, ref.id),
+    );
+    if (inside) focusTerminal();
     else {
       const t = repTerm(g, f, (m) => states()[m]?.kind === "connected");
       if (t) void switchWorkspace(t.target, t.ws);
@@ -156,22 +170,104 @@ export function createTabs(deps: {
     }
   }
 
+  /** 種類の違う Pane を並べた Tab（mixed.ts の組）の id → 最後にキーを向けていた中身の key */
+  const lastIn = new Map<string, string>();
+  // ターミナルのタブへ移っている途中の数。Machine の返事が来るまで、出していたページを隠した Tab に留まるので、そのときのキーの
+  // 行き先は lastIn に入れない
+  const [heading, setHeading] = createSignal(0);
+  /** ワークスペース gid で、出しているページを隠し、go でターミナルのタブへ移る。 */
+  function toTerminal(gid: string, go: () => Promise<unknown>) {
+    batch(() => {
+      setHeading((n) => n + 1);
+      setTabs((s) => showTab(s, gid, null));
+    });
+    void go().finally(() => setHeading((n) => n - 1));
+  }
+  createEffect(() => {
+    if (heading() > 0) return;
+    const g = currentGws();
+    const key = currentTabKey();
+    const m = g && key !== undefined ? mixedOf(g, key) : undefined;
+    if (m) lastIn.set(m.id, key!);
+  });
+  /**
+   * Tab d を出すとき、キーを向ける中身：最後にキーを向けていたもの、無ければ最初のもの。つながっていないマシンのターミナルには
+   * 移れないので、並べているページがあれば、そちらにする。
+   */
+  const landIn = (d: DisplayTab): TabRef => {
+    const last = d.mixed && lastIn.get(d.mixed.id);
+    const want = d.refs.find((r) => refKey(r) === last) ?? d.refs[0];
+    const offline = (r: TabRef) =>
+      r.kind === "term" && untrack(states)[r.target]?.kind !== "connected";
+    return offline(want) ? (d.refs.find((r) => !offline(r)) ?? want) : want;
+  };
+
   /** サイドバーのタブの行を押した。そのワークスペースでそのタブを出し、キーをそのタブに向ける。 */
   function selectTab(gid: string, key: string) {
-    const ref = gws()
-      .list.find((g) => g.id === gid)
-      ?.tabs.find((r) => refKey(r) === key);
-    if (!ref) return;
+    const g = gws().list.find((x) => x.id === gid);
+    const d = g && displayTabOf(g, key);
+    if (!d) return;
+    const ref = landIn(d);
     activateTab(gid, ref);
     deps.revealDetached?.(ref);
   }
 
-  /** サイドバーのタブの行の ✕。ブラウザのタブはそのページを閉じ、ターミナルのタブはそのターミナルを終わらせる。 */
+  /** サイドバーのタブの行の ✕。種類の違う Pane を並べた Tab は、中身を全部閉じる。 */
   function closeTabRow(gid: string, key: string) {
-    const ref = untrack(gws)
-      .list.find((g) => g.id === gid)
-      ?.tabs.find((r) => refKey(r) === key);
-    if (!ref) return;
+    const g = untrack(gws).list.find((x) => x.id === gid);
+    const d = g && displayTabOf(g, key);
+    if (d?.mixed) void closeAll(d.refs, titleOf(gid, d.key));
+    else if (d) closeContent(d.refs[0]);
+  }
+
+  /**
+   * 種類の違う Pane を並べた Tab の中身 refs を、全部閉じる。先にターミナルのタブを順に閉じ、プログラムが動いているものがあれば、
+   * そこで止めて確認の Dialog を出す（force は、Dialog で「終わらせて閉じる」を押したとき。残りを続ける）。ページは最後に閉じる。
+   */
+  async function closeAll(
+    refs: readonly TabRef[],
+    name: string,
+    force = false,
+  ) {
+    const key = untrack(currentTabKey);
+    const shown = refs.some((r) => refKey(r) === key);
+    setFocusError(null);
+    try {
+      for (const r of refs)
+        if (
+          r.kind === "term" &&
+          (await closeTermTabNow(r.target, r.ws, force)) === "running"
+        ) {
+          setConfirmCloseTab({ refs, name });
+          return;
+        }
+      for (const r of refs) if (r.kind !== "term") closeContent(r);
+      if (shown) focusTerminal();
+    } catch (e) {
+      setFocusError({
+        title: T("err.workspace.close", { name }),
+        error: e instanceof Error ? e.message : String(e),
+      });
+    }
+  }
+
+  /** 1 つの Tab に並べた中身 refs（Detached Window が持っていたもの）を、全部閉じる。1 つだけなら、そのタブの ✕ と同じ。 */
+  function closeTogether(refs: readonly TabRef[]) {
+    const [first] = refs;
+    const g = first && gwsOfTab(untrack(gws), refKey(first));
+    const d = g && displayTabOf(g, refKey(first));
+    if (refs.length > 1 && g && d) void closeAll(refs, titleOf(g.id, d.key));
+    else if (first) closeContent(first);
+  }
+
+  /** サイドバーに出ている、Tab key の名前。 */
+  const titleOf = (gid: string, key: string): string =>
+    untrack(rows)
+      .find((r) => r.gws === gid)
+      ?.tabs.items.find((t) => t.key === key)?.title ?? "";
+
+  /** 中身 ref を閉じる。ブラウザのタブはそのページを、ターミナルのタブはそのターミナルを終わらせる。 */
+  function closeContent(ref: TabRef) {
     if (ref.kind === "term") {
       void closeTermTab(ref.target, ref.ws);
       return;
@@ -188,11 +284,19 @@ export function createTabs(deps: {
   }
 
   // 閉じる前に確認している（プログラムが動いている）ターミナルのタブ
-  const [confirmCloseTab, setConfirmCloseTab] = createSignal<{
-    target: string;
-    ws: WorkspaceId;
-    name: string;
-  } | null>(null);
+  const [confirmCloseTab, setConfirmCloseTab] = createSignal<
+    | { target: string; ws: WorkspaceId; name: string }
+    /** 種類の違う Pane を並べた Tab の、中身の全部 */
+    | { refs: readonly TabRef[]; name: string }
+    | null
+  >(null);
+  /** 確認の Dialog で「終わらせて閉じる」を押した。 */
+  function forceClose() {
+    const c = untrack(confirmCloseTab);
+    setConfirmCloseTab(null);
+    if (c && "refs" in c) void closeAll(c.refs, c.name, true);
+    else if (c) void closeTermTab(c.target, c.ws, true);
+  }
 
   /**
    * ターミナルのタブ 1 つを閉じる（サイドバーのタブの行の ✕。コマンド tab.close もこれを使う）。ワークスペースの最後のターミナルのタブも閉じられる
@@ -291,6 +395,18 @@ export function createTabs(deps: {
     gid: string,
     key: string,
   ): { current: string; auto: string } | undefined {
+    const g = untrack(gws).list.find((x) => x.id === gid);
+    const d = g && displayTabOf(g, key);
+    if (d?.mixed)
+      return {
+        current: d.mixed.name ?? "",
+        auto:
+          untrack(rows)
+            .find((r) => r.gws === gid)
+            ?.tabs.items.find((t) => t.key === d.key)
+            ?.members?.map((m) => m.title)
+            .join(" + ") ?? "",
+      };
     const ref = untrack(gws)
       .list.find((g) => g.id === gid)
       ?.tabs.find((r) => refKey(r) === key);
@@ -334,6 +450,12 @@ export function createTabs(deps: {
 
   /** Tab key の名前を name にする。名前の検査は済んでいるものとする。Terminal tab の Machine が断ったら、フォーカスのある Pane にエラーを出す。 */
   async function applyTabRename(gid: string, key: string, name: string) {
+    const g = untrack(gws).list.find((x) => x.id === gid);
+    const m = g && mixedOf(g, key);
+    if (m) {
+      setGws((s) => renameMixed(s, m.id, name));
+      return;
+    }
     const ref = untrack(gws)
       .list.find((g) => g.id === gid)
       ?.tabs.find((x) => refKey(x) === key);
@@ -447,14 +569,7 @@ export function createTabs(deps: {
       else setPickingFor(gid);
       return undefined;
     }
-    const s = sessions()[target];
-    if (!s || states()[target]?.kind !== "connected") {
-      cannot(
-        T("err.tab.add", { machine: labelOf(target) }),
-        T("cannot.tab.disconnected", { machine: labelOf(target) }),
-      );
-      return undefined;
-    }
+    if (!canAddTo(target)) return undefined;
     const id = await createMachineWorkspace(
       target,
       "err.tab.add",
@@ -467,6 +582,40 @@ export function createTabs(deps: {
       from,
     );
     return id === undefined ? undefined : termKey(target, id);
+  }
+
+  /**
+   * ワークスペース gid に、マシン target のターミナルのタブを足し、place（足した記録と、そのタブの key を受ける）で、出している Tab に並べて
+   * 出す（beside.ts。#753）。from は newTerminalTab と同じ。作ったタブの key を返す（作れなければ undefined）。
+   */
+  async function newTerminalTabBeside(
+    gid: string,
+    target: string,
+    place: (s: GwsState, key: string) => GwsState,
+    from?: WorkspaceId,
+  ): Promise<string | undefined> {
+    if (!canAddTo(target)) return undefined;
+    const id = await createMachineWorkspace(
+      target,
+      "err.tab.add",
+      (id) =>
+        setGws((x) => place(addTerm(x, gid, target, id), termKey(target, id))),
+      undefined,
+      undefined,
+      from,
+    );
+    return id === undefined ? undefined : termKey(target, id);
+  }
+
+  /** マシン target に、ターミナルのタブを足せるか。つながっていなければ、できないことを伝える。 */
+  function canAddTo(target: string): boolean {
+    if (sessions()[target] && states()[target]?.kind === "connected")
+      return true;
+    cannot(
+      T("err.tab.add", { machine: labelOf(target) }),
+      T("cannot.tab.disconnected", { machine: labelOf(target) }),
+    );
+    return false;
   }
 
   /**
@@ -519,6 +668,42 @@ export function createTabs(deps: {
           if (!was || !g || shownKeyOf(was) !== key) continue;
           const back = g.tabs.find((x) => refKey(x) === r.back);
           if (back) returnTo(g.id, back, key);
+        }
+      },
+      { defer: true },
+    ),
+  );
+  // 種類の違う Pane を並べた Tab で、キーを向けていた中身が、マシンの側で無くなった（シェルが終わった、など）ら、同じ Tab に残っている
+  // 中身を出し続ける（隣の Tab へ移らない）
+  createEffect(
+    on(
+      gws,
+      (now, before) => {
+        if (!before) return;
+        for (const g of now.list) {
+          const was = before.list.find((x) => x.id === g.id);
+          if (!was?.mixed || was === g) continue;
+          const key = shownKeyOf(was);
+          const d = key === undefined ? undefined : displayTabOf(was, key);
+          if (!d?.mixed || gwsOfTab(now, key!)) continue;
+          const back = sameTabAfter(
+            {
+              ...was,
+              tabs: was.tabs.filter(
+                (r) =>
+                  refKey(r) === key ||
+                  g.tabs.some((x) => refKey(x) === refKey(r)),
+              ),
+            },
+            key!,
+          );
+          if (back && shownKeyOf(g) !== refKey(back)) {
+            if (back.kind === "term") {
+              setGws((x) => setActiveTerm(x, back.target, back.ws));
+              setTabs((s) => showTab(s, g.id, null));
+            } else setTabs((s) => showView(s, g.id, back.id));
+          }
+          if (back && untrack(currentGws)?.id === g.id) focusTerminal();
         }
       },
       { defer: true },
@@ -696,17 +881,20 @@ export function createTabs(deps: {
     const key = currentTabKey();
     if (!g || !key) return;
     // サイドバーに出ていないタブと、つながっていないマシンのタブでは止まるので、飛ばす
-    const list = steppableTabs(
-      visibleTabs(g, hasBrowserTab),
-      (m) => states()[m]?.kind === "connected",
-      key,
+    const list = displayTabs(
+      g,
+      steppableTabs(
+        visibleTabs(g, hasBrowserTab),
+        (m) => states()[m]?.kind === "connected",
+        key,
+      ),
     );
-    const next = cycleKey({ ...g, tabs: list }, key, step);
+    const to = stepDisplay(list, key, step);
+    const next = to && landIn(to);
     if (!next) focusTerminal();
-    else if (next.kind === "term") {
-      setTabs((t) => showTab(t, g.id, null));
-      void goWorkspace(next.target, next.ws);
-    } else activateTab(g.id, next);
+    else if (next.kind === "term")
+      toTerminal(g.id, () => goWorkspace(next.target, next.ws));
+    else activateTab(g.id, next);
   }
 
   /**
@@ -743,16 +931,19 @@ export function createTabs(deps: {
     const from = gwsOfTab(s, key);
     const dest = s.list.find((g) => g.id === to);
     const next = moveTabTo(s, key, to, before);
-    const ref = from?.tabs.find((r) => refKey(r) === key);
-    if (!from || !dest || !ref || !next) return false;
+    const d = from && displayTabOf(from, key);
+    if (!from || !dest || !d || !next) return false;
     if (from.id === to) {
       setGws(next);
       return true;
     }
     const t = untrack(tabs);
     const has = (id: string) => t.tabs.some((x) => x.id === id);
-    const show =
-      mode === "go" || shownTabKey(from, t.views[from.id], has) === key;
+    // 種類の違う Pane を並べた Tab は、中身ごと移す。移動先では、最後にキーを向けていた中身にキーを向ける
+    const was = shownTabKey(from, t.views[from.id], has);
+    const shownIn = d.refs.find((r) => refKey(r) === was);
+    const show = mode === "go" || shownIn !== undefined;
+    const ref = shownIn ?? landIn(d);
     // 移動先が出していたページのタブ（ターミナルのタブが無くて、覚えずに出していたものも）。移したタブを出さないなら、これを出し続ける
     const destPage = shownPage(dest, t.views[to], has)?.id;
     batch(() => {
@@ -798,7 +989,7 @@ export function createTabs(deps: {
       cannot(T("cannot.tabMove.title"), T("cannot.tabMove.noWorkspace"));
       return;
     }
-    setMovingTab({ key, from: g.id });
+    setMovingTab({ key: displayTabOf(g, key)?.key ?? key, from: g.id });
   }
 
   /**
@@ -830,6 +1021,9 @@ export function createTabs(deps: {
     activateTab,
     selectTab,
     closeTabRow,
+    closeTogether,
+    closeContent,
+    forceClose,
     /** 閉じる前に確認している（プログラムが動いている）ターミナルのタブ */
     confirmCloseTab,
     cancelCloseTab: () => setConfirmCloseTab(null),
@@ -850,6 +1044,7 @@ export function createTabs(deps: {
     addWorkspaceTab,
     newTerminalTab,
     newTerminalTabAt,
+    newTerminalTabBeside,
     newCommandTabAt,
     createNamedTerminalTab,
     openNewBrowserTabIn,
@@ -895,8 +1090,10 @@ export function createTabs(deps: {
     /** tab.nth：サイドバーの上から n 番目（0 始まり。出ているタブだけを数える）のタブを出す */
     goNthTab(n: number) {
       const g = currentGws();
-      const ref = g ? visibleTabs(g, hasBrowserTab)[n] : undefined;
-      if (g && ref) activateTab(g.id, ref);
+      const d = g
+        ? displayTabs(g, visibleTabs(g, hasBrowserTab))[n]
+        : undefined;
+      if (g && d) activateTab(g.id, landIn(d));
     },
     /** tab.rename：今出しているタブの名前を変える */
     renameCurrentTab() {

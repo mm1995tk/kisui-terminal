@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { describe, it } from "node:test";
 
-import type { DetachOs } from "./detach.ts";
+import type { DetachedAskEvent, DetachOs } from "./detach.ts";
 import type { TabRef } from "./model.ts";
 
 // node では solid-js がサーバー用（反応しない作り）に解決されるので、ブラウザー用に向け直す
@@ -24,17 +24,35 @@ function setup() {
   const calls: string[] = [];
   const [holder, setHolder] = createSignal<string | undefined>();
   let next = 0;
+  let request: ((e: DetachedAskEvent) => void) | undefined;
+  /** 記録にあるタブ */
+  const [record, setRecord] = createSignal<readonly TabRef[]>([]);
   const os: DetachOs = {
-    detach: async () => void setHolder(`detached-${++next}`),
-    attach: async () => void setHolder(undefined),
+    detach: async () => {
+      const label = `detached-${++next}`;
+      setHolder(label);
+      return label;
+    },
+    attach: async (t) => {
+      if (t.kind === "term") calls.push(`attach ${t.ws}`);
+      setHolder(undefined);
+    },
+    closePage: async (t) => void calls.push(`page ${t.id}`),
     focusWindow: async (l) => void calls.push(`focus ${l}`),
-    onRequest: async () => () => {},
+    onRequest: async (h) => {
+      request = h;
+      return () => {};
+    },
   };
   const { d, dispose } = createRoot((dispose) => ({
     d: createDetach({
       os,
       holder: () => holder(),
-      tabOf: () => undefined,
+      members: (t) => [t],
+      tabs: record,
+      closeTabs: (refs) =>
+        void calls.push(`close ${refs.map((t) => t.kind).join(" ")}`),
+      tabOf: () => BROWSER,
       shown: () => BROWSER,
       pageReady: async () => true,
       connected: () => true,
@@ -45,7 +63,8 @@ function setup() {
     }),
     dispose,
   }));
-  return { d, calls, dispose };
+  const ask = (e: DetachedAskEvent) => request?.(e);
+  return { d, calls, dispose, ask, setRecord };
 }
 
 describe("開き直したタブの Window を前に出さない（つなぎ目。#616）", () => {
@@ -72,6 +91,47 @@ describe("開き直したタブの Window を前に出さない（つなぎ目�
     d.detach(BROWSER);
     await new Promise((r) => setTimeout(r, 0));
     assert.deepEqual(calls, ["focus detached-2"]);
+    dispose();
+  });
+});
+
+describe("種類の違う Pane を並べた Detached Window を閉じる（#753）", () => {
+  const term = (ws: string): TabRef => ({
+    kind: "term",
+    target: "dev",
+    ws,
+    title: "",
+  });
+  const close: DetachedAskEvent = {
+    label: "detached-1",
+    op: "close",
+    tabs: [
+      { kind: "term", machine: "dev", workspace: "1" },
+      { kind: "term", machine: "dev", workspace: "2" },
+      { kind: "browser", id: "b1" },
+    ],
+  };
+  const settle = () => new Promise((r) => setTimeout(r, 0));
+
+  it("殻の並びのタブを全部閉じ、記録から無くなったターミナルを Window から外す", async () => {
+    const { calls, dispose, ask, setRecord } = setup();
+    await settle();
+    setRecord([term("1"), term("2"), BROWSER]);
+    ask(close);
+    assert.deepEqual(calls, ["close term term browser"]);
+    // 確認の Dialog で答えるまで、残るものがある
+    setRecord([term("2"), BROWSER]);
+    assert.deepEqual(calls.slice(1), ["attach 1"]);
+    setRecord([]);
+    assert.deepEqual(calls.slice(1), ["attach 1", "attach 2", "page b1"]);
+    dispose();
+  });
+
+  it("もう記録に無いタブは、Window から外し、ページは殻に閉じさせる（接続が切れている間に閉じた・画面を読み込み直した）", async () => {
+    const { calls, dispose, ask } = setup();
+    await settle();
+    ask(close);
+    assert.deepEqual(calls, ["attach 1", "attach 2", "page b1"]);
     dispose();
   });
 });

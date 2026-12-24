@@ -2,7 +2,7 @@
 // - 今使っているペイン（ターミナル。内蔵ブラウザのタブを出していればそのページ、DB のタブなら SQL の入力欄）へ。
 // - サイドバーのファイルツリー・CHANGES へ（shj の Space e・Space g c。閉じているサイドバーは先に開く）。
 // - 内蔵ブラウザのページにキーがあるときに押したリーダー・Shortcut のあと、ページへ戻す。
-// 向ける先の要素は、描いた部品（TerminalGrid・BrowserArea・UrlBar・FindBar）が渡す関数で受け取る。
+// 向ける先の要素は、描いた部品（PaneGrid・UrlBar・FindBar）が渡す関数で受け取る。
 import { createEffect, on, onCleanup, untrack, type Accessor } from "solid-js";
 
 import type { WorkspaceFocus } from "../../features/workspaces/rows.ts";
@@ -17,7 +17,7 @@ import {
   explorerRow,
   startFocusStep,
 } from "./sidebar/file-tree/explorerFocus.ts";
-import { startTerminalFocus } from "../modules/terminal/startTerminalFocus.ts";
+import { startTerminalFocus } from "#apps/terminal/ui/startTerminalFocus.ts";
 import { refocusAfterGone, type KeyPlace } from "./goneTabFocus.ts";
 
 /** createFocus が返す、キーの行き先を移す操作。 */
@@ -35,7 +35,7 @@ export function createFocus(deps: {
   /** ツリーの中身が変わるたびに進む数 */
   treeVersion: Accessor<number>;
   /** 今のワークスペースで出しているブラウザのタブ（ターミナルのタブを出していれば undefined） */
-  shownBrowserTab: Accessor<unknown>;
+  shownBrowserTab: Accessor<{ id: string } | undefined>;
   /** 出しているブラウザのタブが、新しいタブのページ（#238。子の webview は無く、検索欄を画面が描く）か */
   newTabShown: Accessor<boolean>;
   /** 今のワークスペースで出している DB のタブ（#347。出していなければ undefined） */
@@ -59,12 +59,11 @@ export function createFocus(deps: {
     resizeMode,
   } = deps;
   // キーを向ける関数。描いた部品が渡す（無くなったら undefined）
-  let focusActiveTerminal: (() => void) | undefined;
-  let focusBrowserPage: (() => void) | undefined;
+  let focusActivePane: (() => void) | undefined;
   let focusFind: (() => void) | undefined;
-  let focusUrlBar: (() => void) | undefined;
+  /** ブラウザのタブの id → URL バー（新しいタブのページなら検索欄）にキーを向ける関数 */
+  const urlBars = new Map<string, () => void>();
   let focusEmpty: (() => void) | undefined;
-  let focusDb: (() => void) | undefined;
   let focusProxy: (() => void) | undefined;
 
   /** shj の Space e：フォーカスしているワークスペースなら、サイドバーのファイルツリーにキーを向ける。 */
@@ -206,41 +205,29 @@ export function createFocus(deps: {
     });
   }
 
-  /**
-   * 今使っているターミナルの欄にキーを向ける。今のワークスペースで内蔵ブラウザのタブを出していれば、そのページに向ける。
-   */
+  /** 今使っている Pane（ターミナル・ブラウザのページ・DB の SQL の入力欄など）にキーを向ける。 */
   function focusTerminal() {
-    if (untrack(shownBrowserTab)) {
-      // 新しいタブのページには、キーを向けるページ（webview）がまだ無い。検索欄に向ける
-      // （Workspace switcher などの Dialog が閉じる・画面が描かれるのを待つ）
-      if (untrack(deps.newTabShown)) {
-        focusWhenDrawn(
-          () => focusUrlBar?.(),
-          () => {
-            const a = document.activeElement;
-            return a instanceof HTMLInputElement && !a.closest("dialog");
-          },
-        );
-        return;
-      }
-      focusBrowserPage?.();
-      return;
-    }
-    // DB のタブ（#347）は、SQL の入力欄に置く（描かれるのを待つ。開いた直後は、まだ画面が出ていない）
-    if (untrack(deps.shownDbTab)) {
-      queueMicrotask(() => focusDb?.());
-      return;
-    }
-    // 空のワークスペース（#307）には、キーを向けるペインもページも無い。タブが無いことを伝える画面に置く
+    // 空のワークスペース（#307）には、キーを向ける Pane が無い。タブが無いことを伝える画面に置く
     // （描かれるのを待つ。移った直後は、まだ画面が出ていない）
     if (untrack(deps.emptyShown)) {
       queueMicrotask(() => focusEmpty?.());
       return;
     }
-    // 足した欄のターミナルが開くのを待つ（作ったばかりのワークスペースは、欄が描かれるまでもう少しかかる）
+    // ブラウザのページは、子の webview にキーを向ける。出るのを待つのも、向け直すのも pageViews.ts がする
+    if (untrack(shownBrowserTab) && !untrack(deps.newTabShown)) {
+      // Tab を替えた直後は、Pane がまだ描かれていないので、描かれるのを待つ
+      queueMicrotask(() => focusActivePane?.());
+      return;
+    }
+    // 足した Pane が開くのを待つ（作ったばかりのワークスペースは、描かれるまでもう少しかかる。新しいタブのページは、
+    // Workspace switcher などの Dialog が閉じるのも待つ）
     focusWhenDrawn(
-      () => focusActiveTerminal?.(),
-      () => !!els.main?.contains(document.activeElement),
+      () => focusActivePane?.(),
+      () => {
+        // 前の Tab の Pane に残っているキーは、まだ届いていないものとする
+        const pane = document.activeElement?.closest(".pane[data-active]");
+        return !!pane && !pane.hasAttribute("data-leaving");
+      },
     );
   }
 
@@ -281,10 +268,10 @@ export function createFocus(deps: {
   // （消えた欄が持っていたキーが body に落ちたままにしない。goneTabFocus.ts）。
   // キーが最後に入ったのがターミナルの欄か（欄が消えても focusin は来ないので、body に落ちてもこれが残る）。
   // 内蔵ブラウザのページ（子の webview）に移ると、この画面の window に blur が来る
+  const inTerminal = (el: Element) => !!el.closest(".terminal-cell");
   let keyInTerminal = false;
   const onFocusIn = (e: FocusEvent) => {
-    keyInTerminal =
-      e.target instanceof Element && !!e.target.closest(".terminal");
+    keyInTerminal = e.target instanceof Element && inTerminal(e.target);
   };
   const onBlur = () => (keyInTerminal = false);
   document.addEventListener("focusin", onFocusIn);
@@ -302,7 +289,7 @@ export function createFocus(deps: {
           const a = document.activeElement;
           if (!a || a === document.body)
             return keyInTerminal ? "terminal" : "other";
-          return a.closest(".terminal") ? "terminal" : "other";
+          return inTerminal(a) ? "terminal" : "other";
         };
         const alive = (f: WorkspaceFocus) =>
           !!untrack(workspaces)[f.target]?.some((w) => w.id === f.id);
@@ -339,7 +326,7 @@ export function createFocus(deps: {
           // キーが body にある（誰も向けていない）あいだだけ向ける。ツリーなど、ほかの自動のフォーカスが先に向けたなら、取り返さない
           const a = document.activeElement;
           if (a && a !== document.body) return "done";
-          focusActiveTerminal?.();
+          focusActivePane?.();
           return els.main?.contains(document.activeElement) ? "done" : "retry";
         },
       });
@@ -363,13 +350,9 @@ export function createFocus(deps: {
     /** 「キーを戻す先」を覚えているか */
     hasPageReturn: () => pageReturn !== undefined,
     returnToPageLater,
-    /** 今使っているターミナルのペインにキーを向ける関数を受け取る（TerminalGrid） */
-    setTerminalFocus(f: (() => void) | undefined) {
-      focusActiveTerminal = f;
-    },
-    /** 今出しているタブのページにキーを向ける関数を受け取る（BrowserArea） */
-    setBrowserPageFocus(f: () => void) {
-      focusBrowserPage = f;
+    /** 今使っている Pane にキーを向ける関数を受け取る（PaneGrid） */
+    setPaneFocus(f: () => void) {
+      focusActivePane = f;
     },
     /** ページ内検索の欄の入力欄にキーを向ける関数を受け取る（FindBar） */
     setFindFocus(f: () => void) {
@@ -378,10 +361,6 @@ export function createFocus(deps: {
     /** 空のワークスペースの画面にキーを向ける関数を受け取る（EmptyWorkspace。消えるときは undefined） */
     setEmptyFocus(f: (() => void) | undefined) {
       focusEmpty = f;
-    },
-    /** DB のタブの SQL の入力欄にキーを向ける関数を受け取る（DbTabView。消えるときは undefined） */
-    setDbFocus(f: (() => void) | undefined) {
-      focusDb = f;
     },
     /** プロキシのパネル（#409）にキーを向ける関数を受け取る（ProxyPanel。消えるときは undefined） */
     setProxyFocus(f: (() => void) | undefined) {
@@ -399,11 +378,16 @@ export function createFocus(deps: {
       focusInSidebar(() =>
         els.nav?.querySelector<HTMLElement>('[data-place="dbTree"]'),
       ),
-    /** URL バー（新しいタブのページなら検索欄）にキーを向ける関数を受け取る（UrlBar・NewTabPage） */
-    setUrlBarFocus(f: () => void) {
-      focusUrlBar = f;
+    /** ブラウザのタブ id の URL バー（新しいタブのページなら検索欄）にキーを向ける関数を受け取る（BrowserPane。消えるときは undefined） */
+    setUrlBarFocus(id: string, f: (() => void) | undefined) {
+      if (f) urlBars.set(id, f);
+      else urlBars.delete(id);
     },
     focusFind: () => focusFind?.(),
-    focusUrlBar: () => focusUrlBar?.(),
+    /** キーを向けているブラウザのタブの URL バーにキーを向ける */
+    focusUrlBar() {
+      const t = untrack(shownBrowserTab);
+      if (t) urlBars.get(t.id)?.();
+    },
   };
 }

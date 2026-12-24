@@ -4,7 +4,7 @@
 // ここでは「ターミナルのタブ」1 つになる。GUI のワークスペースは、マシンをまたいで、ターミナルのタブと内蔵ブラウザのタブと
 // DB のタブ（#347）を束ねる。ターミナルのタブでないもの（ブラウザのタブと DB のタブ）を、ここでは「ページのタブ」と呼ぶ：
 // 選ぶと、グリッドの場所すべてがそのタブの画面になる。ワークスペースごとにどのページのタブを出しているかは、
-// features/browser/tabs.ts の views が、タブの id で持つ（ブラウザのタブと DB のタブの id は重ならない。newDbTabId）。
+// apps/browser/features/tabs.ts の views が、タブの id で持つ（ブラウザのタブと DB のタブの id は重ならない。newDbTabId）。
 // ターミナルのタブは 1 つも無くてよい（ブラウザのタブだけのワークスペース。#257）。タブが 1 つも無くてもよい（空のワークスペース。#307）。
 // 最後のタブを閉じても、ワークスペースは残す（名前・id・並び順を保つ）。並びから外すのは、ワークスペースを閉じる操作（removeGws）だけ。
 // 覚えるもの：名前、サイドバーでの並び順（list の順）、中のタブとその並び順。再起動しても残す（置き場は webview の localStorage）。
@@ -16,65 +16,27 @@
 import { T } from "../../i18n/index.ts";
 import type { GwsTab, WorkspaceId } from "../../infrastructure/rpc/protocol.ts";
 import type { KeyValueStore } from "../keyValueStore.ts";
+import {
+  displayTabOf,
+  displayTabs,
+  moveDisplayTab,
+  parseMixed,
+  sameTabAfter,
+  type MixedTab,
+} from "./mixed.ts";
+import {
+  browserKey,
+  dbKey,
+  refKey,
+  termKey,
+  type BrowserRef,
+  type DbRef,
+  type PageRef,
+  type TabRef,
+  type TermRef,
+} from "./refs.ts";
 
-/** ターミナルのタブ 1 つ（どのマシンの、どのワークスペースか）。 */
-export interface TermRef {
-  kind: "term";
-  target: string;
-  ws: WorkspaceId;
-  /** 最後に分かったタブの名前（つながっていないマシンのタブを出すのに使う） */
-  title: string;
-}
-
-/** 内蔵ブラウザのタブ 1 つ（タブの中身は features/browser/tabs.ts が持つ）。 */
-export interface BrowserRef {
-  kind: "browser";
-  id: string;
-  /** タブにつけた名前（無ければ省く。出すときはこれがページの題より先） */
-  name?: string;
-}
-
-/**
- * DB のタブ 1 つ（#347）。どのマシンの kisui serve の、どの接続（そのマシンの設定の [[db.connections]] の name）の、
- * どの環境の変種か。書きかけの SQL と結果は features/db/ が持つ。マシン・接続・変種は、開いたときから変わらない。
- */
-export interface DbRef {
-  kind: "db";
-  id: string;
-  /** 接続を書いたマシン（ssh の行き先か `@local`）。そのマシンの kisui serve が DB につなぐ */
-  target: string;
-  /** そのマシンの接続の名前 */
-  connection: string;
-  /** 接続の環境の変種の名前（[[db.connections.variants]] の name）。変種の無い接続では省く */
-  variant?: string;
-  /** タブにつけた名前（無ければ省く。出すときはこれが接続の名前より先） */
-  name?: string;
-}
-
-/** 画面に出す接続の名前：変種があれば `接続 (変種)`、無ければ接続の名前。 */
-export function dbLabel(connection: string, variant?: string): string {
-  return variant ? `${connection} (${variant})` : connection;
-}
-
-/** DB のタブの接続の、画面に出す名前（dbLabel）。 */
-export function dbRefLabel(r: Pick<DbRef, "connection" | "variant">): string {
-  return dbLabel(r.connection, r.variant);
-}
-
-/** db.* の要求で DB のタブの接続を指す引数（変種の無い接続では variant を付けない）。 */
-export function dbRefParams(r: Pick<DbRef, "connection" | "variant">): {
-  connection: string;
-  variant?: string;
-} {
-  return r.variant
-    ? { connection: r.connection, variant: r.variant }
-    : { connection: r.connection };
-}
-
-export type TabRef = TermRef | BrowserRef | DbRef;
-
-/** ページのタブ（ターミナルのタブでないもの。選ぶとグリッドの場所すべてがその画面になる）。 */
-export type PageRef = BrowserRef | DbRef;
+export * from "./refs.ts";
 
 /** ワークスペース 1 つ。 */
 export interface Gws {
@@ -85,6 +47,8 @@ export interface Gws {
   num: number;
   /** 中のタブ（開いた順。種類では分けない） */
   tabs: TabRef[];
+  /** tabs のうち 2 つ以上を、1 つの Tab に並べているもの（mixed.ts）。無ければ省く */
+  mixed?: MixedTab[];
   /** 最後に使っていたターミナルのタブ（無ければ最初のもの。ターミナルのタブが無いワークスペースには無い） */
   term?: { target: string; ws: WorkspaceId };
 }
@@ -106,24 +70,6 @@ export const displayName = (g: Pick<Gws, "name" | "num">): string =>
 
 /** 名前を付けていないときの名前。 */
 export const autoName = (num: number): string => `ws${num}`;
-
-/** ターミナルのタブ（マシンと、そのマシンのワークスペース）を指すキー。 */
-export const termKey = (target: string, ws: WorkspaceId): string =>
-  JSON.stringify(["t", target, ws]);
-
-/** ブラウザのタブ（id）を指すキー。 */
-export const browserKey = (id: string): string => JSON.stringify(["b", id]);
-
-/** DB のタブ（id）を指すキー。 */
-export const dbKey = (id: string): string => JSON.stringify(["d", id]);
-
-/** タブを指すキー（サイドバーの行・出しているタブの印）。termKey・browserKey・dbKey と同じ形。 */
-export const refKey = (r: TabRef): string =>
-  r.kind === "browser"
-    ? browserKey(r.id)
-    : r.kind === "db"
-      ? dbKey(r.id)
-      : termKey(r.target, r.ws);
 
 const isTerm = (r: TabRef): r is TermRef => r.kind === "term";
 
@@ -337,16 +283,11 @@ export function moveTabBefore(
   key: string,
   before: string | null,
 ): GwsState | null {
-  const g = s.list.find((x) => x.id === id);
-  if (!g) return null;
-  const i = g.tabs.findIndex((r) => refKey(r) === key);
-  if (i < 0 || key === before) return null;
-  const tabs = placeBefore(g.tabs, i, (rest) =>
-    rest.findIndex((r) => refKey(r) === before),
-  );
-  return tabs === g.tabs
-    ? null
-    : update(s, id, (x) => ({ ...x, tabs: tabs.slice() }));
+  return s.list.some(
+    (g) => g.id === id && g.tabs.some((r) => refKey(r) === key),
+  )
+    ? moveDisplayTab(s, key, id, before)
+    : null;
 }
 
 /** タブ key（refKey）が入っているワークスペース。 */
@@ -372,18 +313,8 @@ export function moveTabTo(
 ): GwsState | null {
   const from = gwsOfTab(s, key);
   if (!from || !s.list.some((g) => g.id === to)) return null;
-  if (from.id === to) return moveTabBefore(s, to, key, before);
-  const ref = from.tabs.find((r) => refKey(r) === key)!;
-  const list = s.list.map((g): Gws => {
-    if (g.id === from.id)
-      return { ...g, tabs: g.tabs.filter((r) => r !== ref) };
-    if (g.id !== to) return g;
-    const at = g.tabs.findIndex((r) => refKey(r) === before);
-    const tabs = g.tabs.slice();
-    tabs.splice(at < 0 ? tabs.length : at, 0, ref);
-    return { ...g, tabs };
-  });
-  return passActiveTerm(s, { list });
+  const next = moveDisplayTab(s, key, to, before);
+  return next && from.id !== to ? passActiveTerm(s, next) : next;
 }
 
 /**
@@ -439,16 +370,16 @@ export function moveTabStep(
 ): GwsState | null {
   const g = s.list.find((x) => x.id === id);
   if (!g) return null;
-  const list = visible ?? g.tabs;
-  const i = list.findIndex((r) => refKey(r) === key);
+  const list = displayTabs(g, visible);
+  const i = list.findIndex((d) => d.refs.some((r) => refKey(r) === key));
   if (i < 0) return null;
   const nb = list[dir === "down" ? i + 1 : i - 1];
   if (!nb) return null;
-  if (dir === "up") return moveTabBefore(s, id, key, refKey(nb));
-  // 下へは、隣のタブのすぐ後ろ（記録の並びで、隣の次のタブの前）へ
-  const k = g.tabs.findIndex((r) => refKey(r) === refKey(nb));
-  const after = g.tabs[k + 1];
-  return moveTabBefore(s, id, key, after ? refKey(after) : null);
+  if (dir === "up") return moveTabBefore(s, id, key, nb.key);
+  // 下へは、隣の Tab のすぐ後ろ（記録の並びで、隣の次の Tab の前）へ
+  const all = displayTabs(g);
+  const k = all.findIndex((d) => d.refs.some((r) => refKey(r) === nb.key));
+  return moveTabBefore(s, id, key, all[k + 1]?.key ?? null);
 }
 
 /** 最後に使っていたターミナルのタブを覚える。 */
@@ -465,9 +396,9 @@ export function setActiveTerm(
 
 /**
  * ワークスペース g が今出しているページのタブ（ブラウザのタブか DB のタブ）。view は、ワークスペースが出すと覚えているページのタブの id
- * （features/browser/tabs.ts の views）。ターミナルのタブを出していれば undefined。ターミナルのタブが無いワークスペースは、いつもページのタブを出す
+ * （apps/browser/features/tabs.ts の views）。ターミナルのタブを出していれば undefined。ターミナルのタブが無いワークスペースは、いつもページのタブを出す
  * （view のタブが無ければ、並びで最初のページのタブ）。hasBrowser は、そのブラウザのタブがまだあるか（DB のタブは、記録にあればある）。
- * 画面に出すページ（features/browser/pages.ts・features/db/controller.ts）とサイドバーで強調する行（features/workspaces/rows.ts）は、どれもこれで決める。
+ * 画面に出すページ（apps/browser/features/pages.ts・apps/db/features/controller.ts）とサイドバーで強調する行（features/workspaces/rows.ts）は、どれもこれで決める。
  */
 export function shownPage(
   g: Gws,
@@ -629,7 +560,7 @@ export function removeGws(s: GwsState, id: string): GwsState {
 }
 
 /**
- * タブ key を閉じたあとに出すタブ。同じワークスペースの次のタブ（無ければ前）。
+ * タブ key を閉じたあとに出すタブ。同じ Tab に並んでいるもの（mixed.ts）があればそれ、無ければ、同じワークスペースの次のタブ（無ければ前）。
  * back（同じワークスペースのブラウザのタブ）を渡すと、次のタブの代わりにそれ（ページが自分を閉じたとき、開いた元へ戻る）。
  * 閉じるのがワークスペースの最後のタブなら undefined（ワークスペースは空になって残る）。
  */
@@ -640,20 +571,7 @@ export function after(g: Gws, key: string, back?: string): TabRef | undefined {
     const r = g.tabs.find((t) => t.kind === "browser" && t.id === back);
     if (r && refKey(r) !== key) return r;
   }
-  return g.tabs[i + 1] ?? g.tabs[i - 1];
-}
-
-/** タブを順に回る（次は後ろ・前は前。端では反対の端へ）。出しているタブ cur から。 */
-export function cycleKey(
-  g: Gws,
-  cur: string,
-  step: "next" | "prev",
-): TabRef | undefined {
-  const n = g.tabs.length;
-  if (n <= 1) return undefined;
-  const i = g.tabs.map(refKey).indexOf(cur);
-  const d = step === "next" ? 1 : n - 1;
-  return g.tabs[((i < 0 ? 0 : i) + d) % n];
+  return sameTabAfter(g, key) ?? g.tabs[i + 1] ?? g.tabs[i - 1];
 }
 
 /** reconcile に渡す、マシンのワークスペースの一覧（つながって一覧が分かっているマシンだけ）。 */
@@ -807,7 +725,14 @@ function passActiveTerm(before: GwsState, s: GwsState): GwsState {
     const t = g.term;
     if (!t || g.tabs.some((r) => sameTerm(r, t.target, t.ws))) return g;
     const old = before.list.find((x) => x.id === g.id);
-    const next = neighborTerm(old?.tabs ?? [], g.tabs, t);
+    // 同じ Tab に並んでいるターミナルのタブ（mixed.ts）があれば、それが先
+    const tab = old && displayTabOf(old, termKey(t.target, t.ws));
+    const next =
+      neighborTerm(
+        tab?.refs ?? [],
+        g.tabs.filter((r) => tab?.refs.some((x) => refKey(x) === refKey(r))),
+        t,
+      ) ?? neighborTerm(old?.tabs ?? [], g.tabs, t);
     const { term: _, ...rest } = g;
     return next
       ? { ...rest, term: { target: next.target, ws: next.ws } }
@@ -941,6 +866,8 @@ export function parseGws(v: unknown): GwsState {
       tabs.some((r) => sameTerm(r, t.target, t.ws))
     )
       out.term = { target: t.target, ws: t.ws };
+    const mixed = parseMixed(g.mixed, tabs);
+    if (mixed) out.mixed = mixed;
     list.push(out);
   }
   return { list };

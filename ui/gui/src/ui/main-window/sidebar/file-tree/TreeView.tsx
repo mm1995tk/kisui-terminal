@@ -6,7 +6,7 @@
 import { T } from "../../../../i18n/index.ts";
 import { Index, onCleanup, Show, type JSX } from "solid-js";
 
-import { openKeyList } from "../../commands/KeyListDialog.tsx";
+import { openKeyList } from "../../../modules/commands/KeyListDialog.tsx";
 import { InlineInput } from "../../../components/InlineInput.tsx";
 import { VSCODE_ICONS } from "./vscodeIcons.gen.ts";
 import {
