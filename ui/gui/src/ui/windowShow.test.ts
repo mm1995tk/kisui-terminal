@@ -16,6 +16,8 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 
+import { appFiles } from "#apps/testFiles.ts";
+
 /** src の中の、子が関数の <Show> の開きタグ（`<Show` から `>` まで）を返す */
 function functionChildShows(src: string): string[] {
   const out: string[] = [];
@@ -115,25 +117,36 @@ describe("Dialog の <Show>", () => {
 
   const root = new URL("../", import.meta.url);
   const all = readdirSync(root, { recursive: true, encoding: "utf8" });
-  const files = all.filter((f) => f.endsWith(".tsx")).sort();
-  // Dialog を出しているかを持つ、機能の持ち物（features/ の .ts。テストは除く）
+  const files = all
+    .filter((f) => f.endsWith(".tsx"))
+    .sort()
+    .map((f): [string, URL] => [f, new URL(f, root)])
+    .concat([...appFiles(/\.tsx$/)]);
+  // Dialog を出しているかを持つ、機能の持ち物（features/ と apps/*/features/ の .ts。テストは除く）
   const featureFiles = all
     .filter((f) => /^features\/.*\.ts$/.test(f) && !/\.test\.ts$/.test(f))
     .sort();
-  const closers = featureFiles
-    .map((f) => readFileSync(new URL(f, root), "utf8"))
+  const closers = [
+    ...featureFiles.map((f) => new URL(f, root)),
+    ...[...appFiles(/^features\/.*\.ts$/)]
+      .filter(([f]) => !/\.test\.ts$/.test(f))
+      .map(([, url]) => url),
+  ]
+    .map((url) => readFileSync(url, "utf8"))
     .join("\n");
 
   it("ui/gui/src の .tsx と、features/ の持ち物を読んでいる", () => {
-    assert.ok(files.includes("ui/main-window/page.tsx"));
-    assert.ok(files.includes("ui/main-window/workspaces/WorkspaceDialogs.tsx"));
+    const names = files.map(([f]) => f);
+    assert.ok(names.includes("ui/main-window/page.tsx"));
+    assert.ok(names.includes("ui/main-window/workspaces/WorkspaceDialogs.tsx"));
+    assert.ok(names.includes("apps/db/ui/DbDialogs.tsx"));
     assert.ok(featureFiles.includes("features/workspaces/controller.ts"));
     assert.match(closers, /setConfirmClose\(null\)/);
   });
 
-  for (const file of files) {
+  for (const [file, url] of files) {
     it(`${file} の、Dialog の <Show> は keyed`, () => {
-      const src = readFileSync(new URL(file, root), "utf8");
+      const src = readFileSync(url, "utf8");
       assert.deepEqual(unkeyedWindows(src, NOT_WINDOWS[file], closers), []);
     });
   }

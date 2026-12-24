@@ -13,7 +13,7 @@ import {
 } from "../sessions/machines.ts";
 import { LOCAL } from "../sessions/shell.ts";
 import type { PaneLayout } from "../../infrastructure/rpc/protocol.ts";
-import type { TermGroup, TermGroups } from "../terminal/group.ts";
+import type { TermGroup, TermGroups } from "#apps/terminal/features/group.ts";
 import { termKey, type GwsState } from "./model.ts";
 import { createPaneCommands, MAX_RESIZE_STEPS } from "./paneCommands.ts";
 import type { Row } from "./rows.ts";

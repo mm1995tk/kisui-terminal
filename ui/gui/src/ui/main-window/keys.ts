@@ -3,7 +3,7 @@
 // リーダーに入っている間は、次に押せるキーの一覧を出す（commands/LeaderMenu.tsx）。
 import { onCleanup, onMount, untrack, type Accessor } from "solid-js";
 
-import type { BrowserOs } from "../../features/browser/os.ts";
+import type { BrowserOs } from "#apps/browser/features/os.ts";
 import {
   afterKeyUp,
   IDLE,
@@ -17,7 +17,7 @@ import {
   type KeyLike,
 } from "../../features/commands/guiKeys.ts";
 import type { ShellApi } from "../../features/sessions/shell.ts";
-import type { TermGroup } from "../../features/terminal/group.ts";
+import type { TermGroup } from "#apps/terminal/features/group.ts";
 import { setLeaderPath } from "./commands/LeaderMenu.tsx";
 import type { WindowEls } from "./els.ts";
 import type { FocusUi } from "./focus.ts";

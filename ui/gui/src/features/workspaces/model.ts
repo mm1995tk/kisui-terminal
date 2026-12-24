@@ -4,7 +4,7 @@
 // ここでは「ターミナルのタブ」1 つになる。GUI のワークスペースは、マシンをまたいで、ターミナルのタブと内蔵ブラウザのタブと
 // DB のタブ（#347）を束ねる。ターミナルのタブでないもの（ブラウザのタブと DB のタブ）を、ここでは「ページのタブ」と呼ぶ：
 // 選ぶと、グリッドの場所すべてがそのタブの画面になる。ワークスペースごとにどのページのタブを出しているかは、
-// features/browser/tabs.ts の views が、タブの id で持つ（ブラウザのタブと DB のタブの id は重ならない。newDbTabId）。
+// apps/browser/features/tabs.ts の views が、タブの id で持つ（ブラウザのタブと DB のタブの id は重ならない。newDbTabId）。
 // ターミナルのタブは 1 つも無くてよい（ブラウザのタブだけのワークスペース。#257）。タブが 1 つも無くてもよい（空のワークスペース。#307）。
 // 最後のタブを閉じても、ワークスペースは残す（名前・id・並び順を保つ）。並びから外すのは、ワークスペースを閉じる操作（removeGws）だけ。
 // 覚えるもの：名前、サイドバーでの並び順（list の順）、中のタブとその並び順。再起動しても残す（置き場は webview の localStorage）。
@@ -396,9 +396,9 @@ export function setActiveTerm(
 
 /**
  * ワークスペース g が今出しているページのタブ（ブラウザのタブか DB のタブ）。view は、ワークスペースが出すと覚えているページのタブの id
- * （features/browser/tabs.ts の views）。ターミナルのタブを出していれば undefined。ターミナルのタブが無いワークスペースは、いつもページのタブを出す
+ * （apps/browser/features/tabs.ts の views）。ターミナルのタブを出していれば undefined。ターミナルのタブが無いワークスペースは、いつもページのタブを出す
  * （view のタブが無ければ、並びで最初のページのタブ）。hasBrowser は、そのブラウザのタブがまだあるか（DB のタブは、記録にあればある）。
- * 画面に出すページ（features/browser/pages.ts・features/db/controller.ts）とサイドバーで強調する行（features/workspaces/rows.ts）は、どれもこれで決める。
+ * 画面に出すページ（apps/browser/features/pages.ts・apps/db/features/controller.ts）とサイドバーで強調する行（features/workspaces/rows.ts）は、どれもこれで決める。
  */
 export function shownPage(
   g: Gws,

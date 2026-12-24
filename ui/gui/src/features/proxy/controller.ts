@@ -24,10 +24,10 @@ import {
   type Requests,
   type WorkspaceId,
 } from "../../infrastructure/rpc/protocol.ts";
-import type { Pages } from "../browser/pages.ts";
-import { updateTab } from "../browser/tabs.ts";
-import type { BrowserTabs } from "../browser/tabsStore.ts";
-import type { DbTabs } from "../db/controller.ts";
+import type { Pages } from "#apps/browser/features/pages.ts";
+import { updateTab } from "#apps/browser/features/tabs.ts";
+import type { BrowserTabs } from "#apps/browser/features/tabsStore.ts";
+import type { DbTabs } from "#apps/db/features/controller.ts";
 import type { Problem, ReportProblem } from "../problem.ts";
 import type { Sessions } from "../sessions/controller.ts";
 import { LOCAL } from "../sessions/shell.ts";

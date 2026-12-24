@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { moveView, type TabsState } from "../browser/tabs.ts";
+import { moveView, type TabsState } from "#apps/browser/features/tabs.ts";
 import type { KeyValueStore } from "../keyValueStore.ts";
 import {
   addBrowser,
@@ -847,7 +847,7 @@ describe("moveTabTo（タブを別のワークスペースへ移す。#308）", 
   });
 });
 
-describe("タブを移したあとに、移動先が出すタブ（moveTabTo と features/browser/tabs.ts の moveView）", () => {
+describe("タブを移したあとに、移動先が出すタブ（moveTabTo と apps/browser/features/tabs.ts の moveView）", () => {
   it("出していないブラウザのタブを、ブラウザのタブだけのワークスペースの先頭へ入れても、移動先が出すタブは替わらない", () => {
     // A = [ターミナルのタブ, b0]（ターミナルのタブを出している）、B = [b1]。出すタブは、どちらも覚えていない
     let s = addBrowser(

@@ -10,9 +10,9 @@ import { batch, createSignal, untrack } from "solid-js";
 
 import { T } from "../../i18n/index.ts";
 import type { PaneLayout, SplitDir } from "#base/panes/tree.ts";
-import type { BrowserTabs } from "../browser/tabsStore.ts";
-import type { DbTabs } from "../db/controller.ts";
-import type { Beside, What } from "../terminal/paneMap.ts";
+import type { BrowserTabs } from "#apps/browser/features/tabsStore.ts";
+import type { DbTabs } from "#apps/db/features/controller.ts";
+import type { Beside, What } from "#apps/terminal/features/paneMap.ts";
 import type { Workspaces } from "./controller.ts";
 import {
   displayTabOf,

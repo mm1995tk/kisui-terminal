@@ -8,7 +8,7 @@ import { createScrollSelected } from "../../components/scrollSelected.ts";
 import { T } from "../../../i18n/index.ts";
 import { createEffect, createSignal, For, Show, type JSX } from "solid-js";
 
-import { openKeyList } from "../commands/KeyListDialog.tsx";
+import { openKeyList } from "../../modules/commands/KeyListDialog.tsx";
 import { KeyFooter } from "../../components/KeyFooter.tsx";
 import { ModalCard, CardTitle, CardText } from "../../components/Card.tsx";
 import { machineDialogFooter } from "./machineFooter.ts";

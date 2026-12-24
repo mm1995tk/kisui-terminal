@@ -4,30 +4,34 @@
 import { T } from "../../i18n/index.ts";
 
 import type { SplitDir } from "../../infrastructure/rpc/protocol.ts";
-import type { Bookmarks } from "../browser/bookmarksStore.ts";
-import type { Downloads } from "../browser/downloads.ts";
-import type { BrowserOs } from "../browser/os.ts";
-import type { Pages } from "../browser/pages.ts";
-import { isNewTab } from "../browser/newTab.ts";
-import { showTab, type BrowserTab } from "../browser/tabs.ts";
-import type { BrowserTabs } from "../browser/tabsStore.ts";
-import { loginRefusal, NEEDS_PAGE, type BrowserOp } from "../browser/window.ts";
-import type { DbTabs } from "../db/controller.ts";
+import type { Bookmarks } from "#apps/browser/features/bookmarksStore.ts";
+import type { Downloads } from "#apps/browser/features/downloads.ts";
+import type { BrowserOs } from "#apps/browser/features/os.ts";
+import type { Pages } from "#apps/browser/features/pages.ts";
+import { isNewTab } from "#apps/browser/features/newTab.ts";
+import { showTab, type BrowserTab } from "#apps/browser/features/tabs.ts";
+import type { BrowserTabs } from "#apps/browser/features/tabsStore.ts";
+import {
+  loginRefusal,
+  NEEDS_PAGE,
+  type BrowserOp,
+} from "#apps/browser/features/window.ts";
+import type { DbTabs } from "#apps/db/features/controller.ts";
 import type { Failure, MascotStore } from "../mascot/mascotStore.ts";
 import type { ReportProblem } from "../problem.ts";
 import type { Proxy } from "../proxy/controller.ts";
 import type { Scale } from "../scale/controller.ts";
 import type { ScaleAction } from "../scale/scale.ts";
-import type { Terminals } from "../terminal/controller.ts";
+import type { Terminals } from "#apps/terminal/features/controller.ts";
 import type { Direction } from "#base/panes/tree.ts";
-import { focusLastNotified } from "../terminal/lastNotified.ts";
+import { focusLastNotified } from "#apps/terminal/features/lastNotified.ts";
 import type { Updates } from "../updates/store.ts";
 import type { WorkspaceContext } from "../workspace-context/store.ts";
 import type { Workspaces } from "../workspaces/controller.ts";
 import type { Step } from "../workspaces/rows.ts";
 import type { Detach } from "../workspaces/detach.ts";
 import type { TermRef } from "../workspaces/model.ts";
-import type { Beside } from "../terminal/paneMap.ts";
+import type { Beside } from "#apps/terminal/features/paneMap.ts";
 import type { TabPanes } from "../workspaces/tabPanes.ts";
 import type { Tabs } from "../workspaces/tabs/controller.ts";
 import type { Command, CommandId } from "./commands.ts";

@@ -10,7 +10,7 @@ import type {
 } from "../../infrastructure/rpc/protocol.ts";
 import type { ReportProblem } from "../problem.ts";
 import type { Session } from "../sessions/session.ts";
-import type { TermGroup } from "../terminal/group.ts";
+import type { TermGroup } from "#apps/terminal/features/group.ts";
 
 /** ワークスペース w のサイドバーが相手にしている shj が動いているペイン。shj がいなければ undefined。 */
 export function shjPaneOf(w: Workspace | undefined): string | undefined {

@@ -1,0 +1,88 @@
+// ターミナルのタブのペイン（ターミナルと、ターミナルでないペイン（動画・画像・PDF））を、Pane の土台（base/panes/）に渡す形
+// （PaneContent）にする。並べ方・枠・Pane border は土台が受け持つ。
+import type { JSX } from "solid-js";
+import type { UrlClick } from "coneko-term";
+
+import type { PaneContent, PaneView } from "#base/panes/app.ts";
+import { IS_MAC } from "#gui/features/commands/guiKeys.ts";
+import type { TermLink } from "../features/link.ts";
+import { T } from "#gui/i18n/index.ts";
+import type { ExtraPane } from "#gui/infrastructure/rpc/protocol.ts";
+import { TerminalView } from "./TerminalView.tsx";
+
+/** ターミナルでないペイン 1 つを描く部品に渡すもの。view の中身は変わるので、関数で読む。 */
+export interface ExtraPaneView {
+  pane: ExtraPane;
+  view: PaneView;
+  onClose: () => void;
+  /** ペインから、ターミナルへ戻る（画像のペインの Esc） */
+  onLeave: () => void;
+}
+
+/** 物ごとに 1 つだけ PaneContent を作る（土台は、同じ Pane に同じオブジェクトが渡ることを当てにする）。 */
+function contentsOf<P extends object>(make: (p: P) => PaneContent) {
+  const made = new WeakMap<P, PaneContent>();
+  return (p: P): PaneContent => {
+    const was = made.get(p);
+    if (was) return was;
+    const now = make(p);
+    made.set(p, now);
+    return now;
+  };
+}
+
+/** 1 つのペインだけを出している間、隠しているペインの数を伝える文（PaneGrid の othersText）。 */
+export const othersText = (n: number): string =>
+  T("terminal.others", { n, key: IS_MAC ? "Cmd+Shift+Enter" : "Ctrl+Shift+M" });
+
+/** ターミナルと、ターミナルでないペインを PaneContent にする関数を作る。同じペインには、いつも同じものを返す。 */
+export function terminalPanes(deps: {
+  /** ペイン id の、並べる Tab の中でのキー（分割の木の葉）。省くと id のまま */
+  keyOf?: (id: string) => string;
+  /** ペイン id の名前（kisui pane title）。ペインの上の細い帯に出す */
+  titleOf: (id: string) => string | undefined;
+  /** 画面の URL がクリックされた（#47） */
+  onUrl?: (click: UrlClick) => void;
+  /**
+   * ターミナルでないペインを描く。ペインの部品（動画・画像・PDF）は画面ごとに違うので、置く画面が渡す（Main Window は
+   * apps/media/ui/ の部品）
+   */
+  renderExtra: (p: ExtraPaneView) => JSX.Element;
+  onCloseExtra: (id: string) => void;
+  /** 画像のペインで Esc を押した（ターミナルへ戻る） */
+  onLeaveExtra: () => void;
+}): (
+  links: readonly TermLink[],
+  extras: readonly ExtraPane[],
+) => PaneContent[] {
+  const keyOf = deps.keyOf ?? ((id: string) => id);
+  const terminal = contentsOf((link: TermLink) => ({
+    id: keyOf(link.id),
+    drawsLater: true,
+    render: (view) => (
+      <TerminalView
+        link={link}
+        active={view.active()}
+        hidden={view.hidden()}
+        leaving={view.leaving()}
+        place={view.place()}
+        name={deps.titleOf(link.id)}
+        onFocus={view.onFocus}
+        onUrl={deps.onUrl}
+        focusRef={view.focusRef}
+        onDrawn={view.onDrawn}
+      />
+    ),
+  }));
+  const extra = contentsOf((pane: ExtraPane) => ({
+    id: keyOf(pane.id),
+    render: (view) =>
+      deps.renderExtra({
+        pane,
+        view,
+        onClose: () => deps.onCloseExtra(pane.id),
+        onLeave: deps.onLeaveExtra,
+      }),
+  }));
+  return (links, extras) => [...links.map(terminal), ...extras.map(extra)];
+}

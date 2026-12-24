@@ -1,6 +1,6 @@
-// Detached Window に置いた Database tab の Pane（#611・#753）。Main Window と同じ部品（ui/modules/db/DbTabView.tsx）で描く。
+// Detached Window に置いた Database tab の Pane（#611・#753）。Main Window と同じ部品（apps/db/ui/DbTabView.tsx）で描く。
 // 中身（書きかけの SQL・結果・実行中の印）は Main Window の画面が持ち、ここは Main Window の画面が渡す状態を描いて、操作を渡すだけ
-// （features/db/detachedDb.ts）。kisui serve には、Main Window の画面がつなぐ。
+// （apps/db/features/detachedDb.ts）。kisui serve には、Main Window の画面がつなぐ。
 //
 // この Window でできるのは、DB のタブの画面でできること：SQL を書く・実行する・取り消す、結果のタブ・ページ・並べ替え・
 // データと Structure の切り替え、選んだセルのコピー。スキーマとテーブルの木・DB のタブの Dialog（書き出し・履歴・権限を強める）は
@@ -9,10 +9,10 @@ import { createSignal, onCleanup, Show, type JSX } from "solid-js";
 
 import type { PaneView } from "#base/panes/app.ts";
 import { IS_MAC } from "../../features/commands/guiKeys.ts";
-import { createDetachedDb } from "../../features/db/detachedDb.ts";
-import type { DetachedDbOs } from "../../features/db/detachedRelay.ts";
+import { createDetachedDb } from "#apps/db/features/detachedDb.ts";
+import type { DetachedDbOs } from "#apps/db/features/detachedRelay.ts";
 import { T } from "../../i18n/index.ts";
-import { DbTabView } from "../modules/db/DbTabView.tsx";
+import { DbTabView } from "#apps/db/ui/DbTabView.tsx";
 
 /** Database tab 1 つの Pane。 */
 export function DbPane(props: {

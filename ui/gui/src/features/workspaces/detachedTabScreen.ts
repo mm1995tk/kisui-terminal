@@ -4,8 +4,8 @@
 // 画面にも Tauri にも触らない。記録（KeyValueStore）には書かない。
 import { batch, createSignal, onCleanup, onMount, untrack } from "solid-js";
 
-import { EMPTY_TABS, type TabsState } from "../browser/tabs.ts";
-import { Batcher } from "../terminal/detachedRelay.ts";
+import { EMPTY_TABS, type TabsState } from "#apps/browser/features/tabs.ts";
+import { Batcher } from "../batcher.ts";
 import type { DetachedTabState, FromDetachedTab } from "./detachedTab.ts";
 import { tidy } from "./mixed.ts";
 import {

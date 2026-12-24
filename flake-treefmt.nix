@@ -7,7 +7,7 @@ _: {
     enable = true;
     edition = "2021";
   };
-  # Web 画面（ui/gui/ と base/。Solid + TypeScript）と、根に置いたその設定。Markdown などには触れない
+  # Web 画面（ui/gui/・base/ と apps/ の Tab に並べる App。Solid + TypeScript）と、根に置いたその設定。Markdown などには触れない
   programs.prettier = {
     enable = true;
     includes = [
@@ -18,6 +18,15 @@ _: {
       ".storybook/*.tsx"
       "base/**/*.ts"
       "base/**/*.tsx"
+      "apps/*.ts"
+      "apps/browser/**/*.ts"
+      "apps/browser/**/*.tsx"
+      "apps/db/**/*.ts"
+      "apps/db/**/*.tsx"
+      "apps/media/**/*.ts"
+      "apps/media/**/*.tsx"
+      "apps/terminal/**/*.ts"
+      "apps/terminal/**/*.tsx"
       "ui/gui/**/*.ts"
       "ui/gui/**/*.tsx"
       "ui/gui/**/*.html"

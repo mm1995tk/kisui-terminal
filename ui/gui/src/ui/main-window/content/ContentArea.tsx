@@ -17,10 +17,10 @@ import { Dynamic } from "solid-js/web";
 import type { PaneContent, PaneView } from "#base/panes/app.ts";
 import { PaneGrid, type PaneTab } from "#base/panes/PaneGrid.tsx";
 import { renamePanes, type PaneLayout } from "#base/panes/tree.ts";
-import type { Bookmarks } from "../../../features/browser/bookmarksStore.ts";
-import type { Pages } from "../../../features/browser/pages.ts";
-import type { BrowserTabs } from "../../../features/browser/tabsStore.ts";
-import type { DbTabs } from "../../../features/db/controller.ts";
+import type { Bookmarks } from "#apps/browser/features/bookmarksStore.ts";
+import type { Pages } from "#apps/browser/features/pages.ts";
+import type { BrowserTabs } from "#apps/browser/features/tabsStore.ts";
+import type { DbTabs } from "#apps/db/features/controller.ts";
 import {
   browserKey,
   dbKey,
@@ -39,7 +39,7 @@ import {
 import { IS_MAC } from "../../../features/commands/guiKeys.ts";
 import type { ReportProblem } from "../../../features/problem.ts";
 import type { Proxy } from "../../../features/proxy/controller.ts";
-import type { Terminals } from "../../../features/terminal/controller.ts";
+import type { Terminals } from "#apps/terminal/features/controller.ts";
 import { T } from "../../../i18n/index.ts";
 import type { FocusUi } from "../focus.ts";
 import { askClipboardRead } from "../../../features/clipboard/clipboardPrompt.ts";
@@ -48,23 +48,17 @@ import { usePorts } from "../../ports.ts";
 import { copiedNotice } from "../notifications/CopiedToast.tsx";
 import { reportTermCellWidth } from "../termCell.ts";
 // CSS を持つ部品の import は、この順（ブラウザ → リーダーの案内 → ターミナル → 空のワークスペース → DB のタブ → プロキシのパネル）を変えない（理由は page.tsx）
-import { BrowserPane } from "./browser/BrowserPane.tsx";
-import { createPageViews } from "./browser/pageViews.ts";
+import { BrowserPane } from "#apps/browser/ui/BrowserPane.tsx";
+import { createPageViews } from "#apps/browser/ui/pageViews.ts";
 import { leaderPath } from "../commands/LeaderMenu.tsx";
-import {
-  othersText,
-  terminalPanes,
-} from "../../modules/terminal/terminalPanes.tsx";
-import {
-  TerminalEnvContext,
-  type TerminalEnv,
-} from "../../modules/terminal/env.ts";
-import { FileView } from "./media/FileView.tsx";
-import { VideoView } from "./media/VideoView.tsx";
+import { othersText, terminalPanes } from "#apps/terminal/ui/terminalPanes.tsx";
+import { TerminalEnvContext, type TerminalEnv } from "#apps/terminal/ui/env.ts";
+import { FileView } from "#apps/media/ui/FileView.tsx";
+import { VideoView } from "#apps/media/ui/VideoView.tsx";
 import { TextView } from "./text/TextView.tsx";
 import { EmptyWorkspace } from "./EmptyWorkspace.tsx";
-import { DbTabView } from "../../modules/db/DbTabView.tsx";
-import { openKeyList } from "../commands/KeyListDialog.tsx";
+import { DbTabView } from "#apps/db/ui/DbTabView.tsx";
+import { openKeyList } from "../../modules/commands/KeyListDialog.tsx";
 import { ProxyPanel } from "./proxy/ProxyPanel.tsx";
 
 /** 右のペイン。今の Tab の Pane を並べる。 */

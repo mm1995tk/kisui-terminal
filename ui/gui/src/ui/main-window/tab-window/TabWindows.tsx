@@ -15,7 +15,7 @@ import {
   type JSX,
 } from "solid-js";
 
-import type { PaneMapPort } from "../../../features/terminal/paneMap.ts";
+import type { PaneMapPort } from "#apps/terminal/features/paneMap.ts";
 import type { TabKind } from "../../../features/commands/tabWindow.ts";
 import type { BesideTab } from "../../../features/workspaces/beside.ts";
 import { refKey } from "../../../features/workspaces/model.ts";
@@ -23,11 +23,11 @@ import {
   paneMapOf,
   type TabPanes,
 } from "../../../features/workspaces/tabPanes.ts";
-import { TerminalWindow } from "../../modules/terminal/TerminalWindow.tsx";
-import { openKeyList } from "../commands/KeyListDialog.tsx";
-import { DbWindow } from "./DbWindow.tsx";
+import { TerminalWindow } from "#apps/terminal/ui/TerminalWindow.tsx";
+import { openKeyList } from "../../modules/commands/KeyListDialog.tsx";
+import { DbWindow } from "#apps/db/ui/DbWindow.tsx";
 import { BesidePicker } from "./BesidePicker.tsx";
-import { BrowserWindow } from "./BrowserWindow.tsx";
+import { BrowserWindow } from "#apps/browser/ui/BrowserWindow.tsx";
 
 /** タブの種類ごとの Dialog を出す。出していなければ（open が undefined）何も描かない。 */
 export function TabWindows(props: {

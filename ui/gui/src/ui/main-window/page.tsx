@@ -34,7 +34,10 @@ import { moveMachineRecords } from "../../features/sessions/moveRecords.ts";
 import { PortsContext, type Ports } from "../ports.ts";
 // ここから下の、CSS を持つ部品の import は、順を変えない。CSS の規則は import の順に並び、同じ強さの規則は後のものが勝つ。
 // 順は、キーの一覧 → トースト → サイドバー → Workspace switcher → 割り付け → ブラウザ → リーダーの案内 → ターミナル → 空のワークスペース → DB のタブ（cssOrder.test.ts が見張る）。
-import { KeyListDialog, openKeyList } from "./commands/KeyListDialog.tsx";
+import {
+  KeyListDialog,
+  openKeyList,
+} from "../modules/commands/KeyListDialog.tsx";
 import {
   CopiedToast,
   copiedNotice,
@@ -55,7 +58,7 @@ import {
   openClipboardHistory,
 } from "./clipboard/ClipboardHistoryDialog.tsx";
 import { LeaderMenu } from "./commands/LeaderMenu.tsx";
-import { BookmarkDialog } from "./content/browser/BookmarkDialog.tsx";
+import { BookmarkDialog } from "#apps/browser/ui/BookmarkDialog.tsx";
 import type { WindowEls } from "./els.ts";
 import { TransferDialog } from "./file-transfer/TransferDialog.tsx";
 import { MicDialog } from "./mic/MicDialog.tsx";
@@ -70,7 +73,7 @@ import { createPaneResize } from "./paneResize.ts";
 import { ResizeBar } from "./ResizeBar.tsx";
 import { sizeOf } from "./panes.ts";
 import { ConfigError } from "./sessions/ConfigError.tsx";
-import { DbDialogs } from "./db/DbDialogs.tsx";
+import { DbDialogs } from "#apps/db/ui/DbDialogs.tsx";
 import { SessionDialogs } from "./sessions/SessionDialogs.tsx";
 import { FileTreeDialogs } from "./sidebar/file-tree/FileTreeDialogs.tsx";
 import { TabWindows } from "./tab-window/TabWindows.tsx";

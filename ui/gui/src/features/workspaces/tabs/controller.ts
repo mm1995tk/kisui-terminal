@@ -1,12 +1,12 @@
 // ワークスペースの中のタブ（ターミナルのタブ・ブラウザのタブ・DB のタブ）の、追加・削除・並び順・選択・名前の変更。
-// ターミナルのタブは、マシンの kisui serve のワークスペース 1 つ。ブラウザのタブのページの中身は features/browser/、DB のタブの中身は features/db/ が持つ。
+// ターミナルのタブは、マシンの kisui serve のワークスペース 1 つ。ブラウザのタブのページの中身は apps/browser/features/、DB のタブの中身は apps/db/features/ が持つ。
 // 画面にも Tauri にも触らない。
 import { T } from "../../../i18n/index.ts";
 import { batch, createEffect, createSignal, on, untrack } from "solid-js";
 
 import { ErrorCode, RpcError } from "../../../infrastructure/rpc/message.ts";
 import type { WorkspaceId } from "../../../infrastructure/rpc/protocol.ts";
-import type { Pages } from "../../browser/pages.ts";
+import type { Pages } from "#apps/browser/features/pages.ts";
 import {
   addTab,
   closeTab,
@@ -15,9 +15,9 @@ import {
   newTabId,
   showTab,
   showView,
-} from "../../browser/tabs.ts";
-import type { BrowserTabs } from "../../browser/tabsStore.ts";
-import type { DbTabs } from "../../db/controller.ts";
+} from "#apps/browser/features/tabs.ts";
+import type { BrowserTabs } from "#apps/browser/features/tabsStore.ts";
+import type { DbTabs } from "#apps/db/features/controller.ts";
 import type { ReportProblem } from "../../problem.ts";
 import type { Sessions } from "../../sessions/controller.ts";
 import { LOCAL } from "../../sessions/shell.ts";
@@ -128,7 +128,7 @@ export function createTabs(deps: {
   }
   /**
    * DB のタブ（#347）を閉じる。出していたタブなら、ブラウザのタブと同じに、同じワークスペースの次のタブ（無ければ前のタブ）を出す。
-   * 書きかけの SQL を捨て、実行中の SQL を取り消すのは、記録から外れたのを見た features/db/controller.ts。
+   * 書きかけの SQL を捨て、実行中の SQL を取り消すのは、記録から外れたのを見た apps/db/features/controller.ts。
    */
   function removeDbTab(id: string) {
     const g = gwsOfDb(untrack(gws), id);

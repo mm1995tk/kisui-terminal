@@ -66,7 +66,7 @@ const pane: PaneContent = {
 
 別の Tab の Pane を、見せずに描いたまま残すときは、その Tab を `PaneGrid` の `behind` に渡す（ブラウザや DB の Tab を出している間の、ターミナル）。
 
-App の例：`ui/gui/src/ui/modules/terminal/terminalPanes.tsx`（ターミナルと、動画などのペイン）、`ui/gui/src/ui/main-window/content/browser/BrowserPane.tsx`（ブラウザのページ）。
+App の例：`apps/terminal/ui/terminalPanes.tsx`（ターミナルと、動画などのペイン）、`apps/browser/ui/BrowserPane.tsx`（ブラウザのページ）。
 
 ## 1 つの Tab に並べる
 
@@ -82,7 +82,7 @@ App の例：`ui/gui/src/ui/modules/terminal/terminalPanes.tsx`（ターミナ�
 
 ### 木の持ち主
 
-- 並べていないターミナルのタブの木は、`features/terminal/layouts.ts` の `MachineLayouts` が持つ。
+- 並べていないターミナルのタブの木は、`apps/terminal/features/layouts.ts` の `MachineLayouts` が持つ。
 - 並べたターミナルのタブの木は、組の木の一部になる。`MachineLayouts` は、増えた・消えた Pane を組の木に合わせ（`SharedTrees`）、`Workspace.layout` にはそのタブの Pane だけの木を入れる。
 - 並べるのをやめたら、そのときの Pane の並びを、`MachineLayouts` が引き継ぐ。
 

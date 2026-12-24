@@ -1,4 +1,4 @@
-// Detached Window に置いた Terminal tab の中継（features/terminal/detachedRelay.ts）の、殻とのやりとりの本物（#609）。
+// Detached Window に置いた Terminal tab の中継（apps/terminal/features/detachedRelay.ts）の、殻とのやりとりの本物（#609）。
 // Tauri の殻（src-tauri/src/detached_term.rs）の命令と知らせ。設計は docs/design/detached-window.md の「Terminal tab を移す」。
 //
 // Detached Window の画面は、自分の Window 宛ての知らせだけを、自分のラベルを宛先に指定して受ける（宛先を指定しない listen は、
@@ -15,7 +15,7 @@ import type {
   TermDetachedEvent,
   TermRelayOs,
   ToDetached,
-} from "../../features/terminal/detachedRelay.ts";
+} from "#apps/terminal/features/detachedRelay.ts";
 
 /** Window `label`（この画面の Detached Window のラベル）にある Terminal tab `tab` の DetachedTermOs。 */
 export function tauriDetachedTerm(

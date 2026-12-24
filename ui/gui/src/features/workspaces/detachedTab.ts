@@ -22,7 +22,7 @@ import {
 } from "solid-js";
 
 import { layoutPanes, readLayout, type PaneLayout } from "#base/panes/tree.ts";
-import { Batcher } from "../terminal/detachedRelay.ts";
+import { Batcher } from "../batcher.ts";
 import { mixedOf, type MixedTab } from "./mixed.ts";
 import { refKey, type Gws, type PageRef, type TabRef } from "./model.ts";
 
