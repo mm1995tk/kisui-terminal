@@ -76,18 +76,17 @@ describe("LineStore", () => {
     assert.equal(f.asked.length, 0);
   });
 
-  it("離れた所へ飛んだら、返事を待たずに、その所を頼む", async () => {
+  it("離れた所へ飛んだら、次に空いた枠で、その所を先に頼む", async () => {
     const f = fakePort();
     const s = store(f.port);
     s.look(0, 50, true);
-    const first = f.asked.length;
+    const before = f.asked.length;
+    s.look(9000, 9050, true);
+    // 同時に頼む数は、前の頼みで埋まっている
+    assert.equal(f.asked.length, before);
     await f.asked.shift()!.answer();
-    f.asked.length = 0;
-    s.look(9000, 9050, true);
-    assert.ok(first > 1);
-    // 前の頼みで枠が埋まっていても、1 つ返るたびに今の所から頼む
-    s.look(9000, 9050, true);
-    assert.ok(f.asked.every((a) => a.from >= 9000 || a.from < 3000));
+    assert.equal(f.asked.length, before);
+    assert.equal(f.asked.at(-1)!.from, 9000);
   });
 
   it("行が古くなったら、前の行を出したまま頼み直す", async () => {
