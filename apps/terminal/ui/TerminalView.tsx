@@ -373,7 +373,8 @@ export function TerminalView(props: {
           </Show>
         </div>
       </Show>
-      <div class="terminal-host" ref={host} />
+      {/* coneko-term の、打ったものを受ける見えない textarea がこの中に入る */}
+      <div class="terminal-host" ref={host} data-keys-only="" />
     </div>
   );
 }

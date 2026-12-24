@@ -62,6 +62,7 @@ Dialog と知らせの下のボタンは `Button` を使う（`button` に CSS �
 | `ui/components/InlineInput.tsx`・`inline-input.css` | その場の入力欄（一覧の行の名前を、その行の中で変える）                                                                  |
 | `ui/components/KeyHints.tsx`・`key-hints.css`       | キー操作のヒント（`KeyHints`）と、キー 1 つ（`Kbd`）                                                                    |
 | `ui/components/KeyFooter.tsx`                       | Dialog の Key footer（共通フッタ）の中身（知らせ・今効く操作の行）                                                      |
+| `ui/components/webMenu.ts`                          | 右クリックで WebView のメニューを出さない（出すのは、入力欄と、選んである字の上だけ）                                   |
 
 `theme.css` と `tokens.css` は、起動のとき `index.tsx` が読む（Storybook では `.storybook/preview.tsx`）。
 
