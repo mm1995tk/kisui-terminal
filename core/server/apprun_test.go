@@ -113,7 +113,7 @@ func cover(t *testing.T, sock string, w *appWindow, term string) (p *waiter, fil
 }
 
 func envAsk(name string) fakeAsk {
-	return fakeAsk{Echo: nil, Env: name, Lines: 0, Half: false, Stall: "", Exit: nil, Panic: false, Hang: false}
+	return fakeAsk{Echo: nil, Env: name, Lines: 0, Half: false, Stall: "", Exit: nil, Panic: false, Hang: false, Last: "", Child: false, Unsaved: nil}
 }
 
 // ターミナルの場所に出した App：頼んだプログラムの引数・フォルダ・環境変数で始まり（名乗るための変数は抜ける）、どのターミナルを
@@ -167,7 +167,7 @@ func TestAppOverTerminalClosed(t *testing.T) {
 	endedWith(t, file, "0")
 
 	p, _ = cover(t, sock, w, term)
-	crash := fakeAsk{Echo: nil, Env: "", Lines: 0, Half: false, Stall: "", Exit: nil, Panic: true, Hang: false}
+	crash := fakeAsk{Echo: nil, Env: "", Lines: 0, Half: false, Stall: "", Exit: nil, Panic: true, Hang: false, Last: "", Child: false, Unsaved: nil}
 	w.send(crash)
 	w.waitExit()
 	p.waits()
@@ -279,7 +279,7 @@ func TestHandoverKeepsAppRuns(t *testing.T) {
 	if !slices.ContainsFunc(info.Extras, func(e extraPane) bool { return e.ID == w.id && e.Over == term }) {
 		t.Errorf("the panes after the handover: %+v", info.Extras)
 	}
-	w2.send(fakeAsk{Echo: nil, Env: "", Lines: 0, Half: false, Stall: "", Exit: nil, Panic: true, Hang: false})
+	w2.send(fakeAsk{Echo: nil, Env: "", Lines: 0, Half: false, Stall: "", Exit: nil, Panic: true, Hang: false, Last: "", Child: false, Unsaved: nil})
 	w2.waitExit()
 
 	handOver(t, w2.c, sock)
