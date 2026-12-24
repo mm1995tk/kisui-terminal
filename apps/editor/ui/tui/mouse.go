@@ -48,6 +48,14 @@ func (a *App) HandleMouse(msg mouse.Event) []core.Effect {
 	if a.core.Trust.Ask != nil {
 		return nil // the question is answered with keys; nothing else happens until then
 	}
+	if msg.Action == mouse.Press && msg.Button == mouse.Left {
+		l := a.layout()
+		if b, ok := a.popup(core.PopupConfirm, l); ok {
+			if i, ok := b.Answer(a.screenCell(l, msg)); ok {
+				return a.core.PressItem(core.PopupConfirm, 0, i)
+			}
+		}
+	}
 	if a.core.Search.Open {
 		return a.searchMouse(msg)
 	}

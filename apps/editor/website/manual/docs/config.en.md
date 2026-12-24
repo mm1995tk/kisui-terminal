@@ -44,7 +44,7 @@ Some of what a folder holds is used just by opening it: the project's settings i
 
 - **Trust**: the folder opens as usual. Trusting a folder trusts the folders under it too.
 - **Trust parent folder**: trusts the folder above it, so every project in it (for example `~/src`) opens without asking.
-- **Don't trust** (or `esc`): the folder opens in Restricted Mode, and you are asked again the next time it opens.
+- **Don't trust** (or `esc`): the folder opens in Restricted Mode, and you are asked again the next time it opens. This row is picked at first, so an `Enter` pressed right away trusts nothing.
 
 In Restricted Mode, the status line says `Restricted Mode`, and:
 

@@ -240,13 +240,11 @@ func (a *Core) statusBar() view.Bar {
 	}
 	right += s.Version + " "
 	bg := style.StyleAccent
-	switch question, yesNo, ask := a.asked(); {
-	case ask:
+	switch question := a.yesNo(); {
+	case question != nil:
 		bg = style.StyleStatusErrBg
-		if yesNo {
-			right = "" // the question must not be cut off
-		}
-		said += "   " + a.say(question)
+		right = "" // the question must not be cut off
+		said += "   " + a.say(question.Prompt)
 	case !s.Msg.IsZero():
 		if s.MsgErr {
 			bg = style.StyleStatusErrBg

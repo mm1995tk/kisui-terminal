@@ -28,6 +28,15 @@ func (a *Core) explored(outcomes []explorer.Outcome) []Effect {
 			effs = append(effs, a.Pal.Ask(o.Question, o.Initial, func(v string) []Effect {
 				return a.explored(a.Explorer.Answered(o, v))
 			})...)
+		case explorer.Confirm:
+			yesNo := YesNo{
+				Prompt: o.Question,
+				Yes:    o.Yes,
+				No:     o.No,
+				yes:    func() []Effect { return a.explored(a.Explorer.Confirmed(o)) },
+				no:     nothing,
+			}
+			a.Confirm = &yesNo
 		case explorer.Renamed:
 			a.MovePaths(o.From, o.To)
 			effs = append(effs, a.explored(a.Explorer.ShowRenamed(o))...)

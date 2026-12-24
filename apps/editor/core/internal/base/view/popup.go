@@ -23,7 +23,7 @@ const (
 	PopupKeys       PopupName = "keys"       // 場所ごとのキーの一覧（?）
 	PopupTrust      PopupName = "trust"      // フォルダを信頼するか
 	PopupCmdline    PopupName = "cmdline"    // 下の入力行（"/" など）
-	PopupConfirm    PopupName = "confirm"    // 状態行での確認。状態行（Screen.Foot）も同じ文言を出す
+	PopupConfirm    PopupName = "confirm"    // 状態行での確認。問いの文は状態行（Screen.Foot）が出し、答えの並びをここに持つ
 )
 
 // Popup は画面に重ねて出すもの。Title・Fields・Body・Hint の順に、上から並べる。

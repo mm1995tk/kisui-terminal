@@ -34,6 +34,15 @@ func pressKeys(a *Core, ks ...string) {
 				Mod:         0,
 				Repeat:      false,
 			}
+		case "ctrl+c", "ctrl+q":
+			m = keys.Key{
+				Code:        rune(k[len(k)-1]),
+				ShiftedCode: 0,
+				BaseCode:    0,
+				Text:        "",
+				Mod:         keys.ModCtrl,
+				Repeat:      false,
+			}
 		case "space":
 			m = keys.Key{
 				Code:        keys.KeySpace,
@@ -235,7 +244,7 @@ func TestDotStopsWhenNoFileIsShown(t *testing.T) {
 	a.loadKeymap()
 	pressKeys(a, "i", "x", "esc", "i")
 	a.Update(f4) // asks about the unsaved change, and stays in insert mode
-	pressKeys(a, "esc")
+	pressKeys(a, "n", "esc")
 	a.ExecCommand("w")
 	pressKeys(a, ".")
 	if a.CurText() != nil || a.Helix.Mode != ModeNormal {
