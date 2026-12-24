@@ -169,6 +169,74 @@ func TestAnEditSendsWhatChanged(t *testing.T) {
 	}
 }
 
+// The rows the window asked for stay with it while it is at them, also when the
+// text grows past them, and go when the view leaves them or the text is another.
+func TestHeldRowsStay(t *testing.T) {
+	dir := folder(t, map[string]string{"a.txt": numbered(500), "b.txt": numbered(500)})
+	s := newTestSession(t, dir, filepath.Join(dir, "a.txt"))
+	w := newWindow()
+	w.take(t, s.frame())
+	holds := func(what string, from, to int) {
+		t.Helper()
+		w.take(t, s.frame())
+		if got := w.from["0.text"]; got != from || got+len(w.lines["0.text"]) != to {
+			t.Errorf("%s: the window holds %d to %d, want %d to %d", what, got, got+len(w.lines["0.text"]), from, to)
+		}
+		w.same(t, s, what)
+	}
+	press(s, "G")
+	w.take(t, s.frame())
+	send(s, `{"t":"hold","key":"0.text","from":0,"to":500}`)
+	holds("at the end", 0, 501)
+	press(s, "o")
+	b := s.frame()
+	if len(b) > 2500 {
+		t.Errorf("a new line at the end sends %d bytes", len(b))
+	}
+	w.take(t, b)
+	for range 40 { // a whole view of new lines
+		press(s, "enter")
+		w.take(t, s.frame())
+	}
+	holds("after 41 new lines", 0, 542)
+	send(s, `{"t":"hold","key":"0.text","from":100,"to":200}`, `{"t":"view","key":"0.text","top":90,"left":0}`)
+	holds("sticking out above", 60, 200)
+	send(s, `{"t":"view","key":"0.text","top":180,"left":0}`)
+	holds("sticking out below", 60, 240)
+	send(s, `{"t":"view","key":"0.text","top":400,"left":0}`)
+	holds("far away", 370, 460)
+	send(s, `{"t":"hold","key":"0.text","from":300,"to":300}`)
+	holds("nothing asked for", 370, 460)
+	send(s, `{"t":"hold","key":"0.text","from":0,"to":500}`)
+	press(s, "esc")
+	w.take(t, s.frame())
+	s.apply(func() []core.Effect { s.core.OpenFile(filepath.Join(dir, "b.txt")); return nil })
+	holds("another text", 0, 60)
+}
+
+// However far a view goes on, no more than maxHold rows are held.
+func TestHeldRowsAreNotMoreThanMaxHold(t *testing.T) {
+	dir := folder(t, map[string]string{"a.txt": numbered(2 * maxHold)})
+	s := newTestSession(t, dir, filepath.Join(dir, "a.txt"))
+	s.frame()
+	for _, c := range []struct {
+		top  int
+		want core.RowRange
+	}{
+		{top: maxHold - 10, want: core.RowRange{From: 50, To: maxHold + 50}},
+		{top: 45, want: core.RowRange{From: 15, To: maxHold + 15}},
+	} {
+		if c.top > maxHold/2 {
+			send(s, `{"t":"hold","key":"0.text","from":0,"to":9000}`)
+		}
+		send(s, fmt.Sprintf(`{"t":"view","key":"0.text","top":%d,"left":0}`, c.top))
+		s.frame()
+		if got := s.texts["0.text"].want; got != c.want {
+			t.Errorf("with the view at %d, %v are held, want %v", c.top, got, c.want)
+		}
+	}
+}
+
 // Closing asks about a file that is not saved, and the second time closes.
 func TestCloseAsks(t *testing.T) {
 	dir := folder(t, map[string]string{"a.txt": "a\n"})

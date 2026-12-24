@@ -26,6 +26,9 @@ func (s *Session) handle(m request) {
 	case "hold":
 		if t := s.texts[m.Key]; t != nil {
 			t.want = core.RowRange{From: max(0, m.From), To: min(m.To, max(0, m.From)+maxHold)}
+			if t.want.From >= t.want.To {
+				t.want = core.RowRange{From: 0, To: 0}
+			}
 		}
 	case "view":
 		s.scrolled(m)

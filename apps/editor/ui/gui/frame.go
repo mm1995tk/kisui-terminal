@@ -21,7 +21,7 @@ type text struct {
 	cols    int // the cells of its lines
 	rows    int // the rows in view
 
-	want core.RowRange // the rows the window asked to hold; none = around those in view
+	want core.RowRange // the rows the window asked to hold, and those added since (hold); none = around those in view
 	at   spot          // where the core had it when the window last knew where it is
 	held held          // the lines the window has
 	// scroll is the last scroll message of the text (scrollMsg.N).
@@ -156,13 +156,25 @@ func (s *Session) fitTab(t *core.Tab, side int, r *core.PaneRoom) {
 	}
 }
 
-// hold is the rows of the text key that the window holds from now on: those it
-// asked for, unless the view has left them.
+// hold is the rows of the text key that the window holds from now on. Those it
+// asked for stay while any of them is in view, and grow with a view that sticks
+// out of them, as when lines are added at the end. A view that has left them, and
+// another text, begin again with the rows around the view.
 func (s *Session) hold(key, id string, top, rows int) core.RowRange {
-	if t := s.texts[key]; t != nil && t.id == id && t.want.From <= top && t.want.To >= top+rows {
-		return t.want
+	around := core.RowRange{From: max(0, top-rows), To: top + 2*rows}
+	t := s.texts[key]
+	if t == nil || t.id != id || t.want.From >= top+rows || t.want.To <= top {
+		return around
 	}
-	return core.RowRange{From: max(0, top-rows), To: top + 2*rows}
+	if t.want.From > top {
+		t.want.From = around.From
+		t.want.To = min(t.want.To, t.want.From+maxHold)
+	}
+	if t.want.To < top+rows {
+		t.want.To = around.To
+		t.want.From = max(t.want.From, t.want.To-maxHold)
+	}
+	return t.want
 }
 
 // The parts of a pane that a text can be, as the ends of its key.
