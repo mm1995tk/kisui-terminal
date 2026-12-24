@@ -4,11 +4,11 @@ Instructions for coding agents working in this repository. Humans: see [CONTRIBU
 
 ## Project
 
-- This repository holds two apps: **kisui-terminal** (the root) and **shijimi-editor** (`apps/editor/`, the terminal IDE whose binary is `shj`). They share one Go module (`go.mod` at the root), one Nix flake and one CI, and have their own versions. This file is about kisui-terminal and about what the two share; read [apps/editor/AGENTS.md](apps/editor/AGENTS.md) as well before you change something in `apps/editor/`.
+- This repository holds two apps: **kisui-terminal** (the root) and **shijimi-editor** (`apps/editor/`, the terminal IDE whose binary is `shj`). They share one Go module (`go.mod` at the root), one Nix flake and one CI, and have their own versions, but are released together. This file is about kisui-terminal and about what the two share; read [apps/editor/AGENTS.md](apps/editor/AGENTS.md) as well before you change something in `apps/editor/`.
 - kisui-terminal is a terminal-centered workspace (a desktop app, Tauri) that works closely with shijimi-editor. `ui/gui/` is the window: the web UI (Solid + TypeScript) in `ui/gui/src/` and the Tauri shell (Rust) in `ui/gui/src-tauri/`. `kisui` (Go) is its server, laid out as `apps/editor/` is: `cmd/kisui` is only its `main` (`cmd/` holds the `main` of every command, `cmd/shj` and `cmd/shijimi` of shijimi-editor too), `ui/cli` its commands (`kisui serve` / `kisui attach` and the rest), and `core/` what they run (`server/`, `attach/`, `relay/`, `proxy/`, `config/`, kisui's own copy of what it shares with `shj` (`ctl/`), and in `core/internal/` the parts only `core/` uses). A package that `ui/cli` uses must be directly under `core/`, because Go does not let `ui/` import `core/internal/`. `dict/` is every sentence kisui shows, in each language; both `ui/cli` and `core/` use it, and it imports no other package of this repository. `emulator/` is the Rust that wraps coneko-term into the wasm `kisui serve` runs. `go.mod`, `package.json` and `Cargo.toml` stay at the root. `extension/` is the Firefox extension that hands a passkey login back to the built-in browser (`docs/browser-extension.md`).
 - Call it **kisui-terminal** in user-facing text (README, release notes). The editor is **shijimi-editor** (its binary is `shj`); do not shorten it to "shijimi".
 - kisui imports no Go code of `apps/editor/`, and `apps/editor/` none of kisui, so that `shj` builds and works without kisui-terminal. They meet through the agreement in `docs/protocol.md`; the types are copied on both sides (`core/ctl` here, `apps/editor/core/internal/base/ctl` there). Keep it that way (two tests, `ui/cli/deps_test.go` and `apps/editor/shj/deps_test.go`, fail otherwise, and Nix builds each of the two without the source of the other). Add a feature to the agreement by adding a field or a request; see `docs/protocol.md` for when the version goes up.
-- The `shj` kisui-terminal ships is built from `apps/editor/` at the same commit (Nix, and `apps/editor/packaging/build-shj.sh` in `build.yml`). It is not the `shj` of the releases of shijimi-editor, which come at another time.
+- The `shj` kisui-terminal ships is built from `apps/editor/` at the same commit (Nix, and `apps/editor/packaging/build-shj.sh` in `build.yml`). The release workflows of kisui-terminal also release that `shj` on its own (npm, `shj-v<version>`, `shj-nightly`).
 - `apps/editor/` was the repository mm1995tk/shijimi-editor until 2026-12, and came in with its history (as `apps/shijimi-editor/` at first; follow a file with `git log --follow`). In its files, `#123` written before that is a number of mm1995tk/shijimi-editor; in the messages of its commits it is written out (`mm1995tk/shijimi-editor#123`), and `Original-commit:` names the commit there. Write a number of that repository out in full in anything new.
 
 ## Before you finish a change
@@ -66,8 +66,8 @@ CI skips the checks of kisui and the window (Rust, npm) for a pull request that 
 
 ## Releasing
 
-- Before you release anything (run `release.yml` or `nightly.yml`, or open a pull request that changes the version), read [docs/releasing.md](docs/releasing.md) and follow it. For shijimi-editor (`shijimi-editor-release.yml`, `shijimi-editor-nightly.yml`), read [apps/editor/docs/releasing.md](apps/editor/docs/releasing.md). This includes how to choose the version: while the version is 0.x, a release that adds user-visible features raises minor, not patch.
-- The release workflows (`nightly.yml`, `release.yml`, `amo.yml`, `shijimi-editor-nightly.yml`, `shijimi-editor-release.yml`) need the input `ref` and stop unless it is on the `diagnosed` branch (where the security review, skill `release-gate`, has finished). Do not push to `diagnosed` yourself; to release something sooner, run the release-gate morning, which reviews and then releases.
+- Before you release anything (run `release.yml` or `nightly.yml`, or open a pull request that changes the version), read [docs/releasing.md](docs/releasing.md) and follow it. Both also release shijimi-editor from the same commit; its version and npm are in [apps/editor/docs/releasing.md](apps/editor/docs/releasing.md), so read that too. This includes how to choose the version: while the version is 0.x, a release that adds user-visible features raises minor, not patch.
+- The release workflows (`nightly.yml`, `release.yml`, `amo.yml`) need the input `ref` and stop unless it is on the `diagnosed` branch (where the security review, skill `release-gate`, has finished). Do not push to `diagnosed` yourself; to release something sooner, run the release-gate morning, which reviews and then releases.
 - A request such as "release it" does not override the procedure. If the request and the procedure disagree, for example on which commit to release or which part of the version to raise, tell the owner before releasing and ask which to follow.
 
 ## リリース
@@ -77,16 +77,13 @@ main に入れることと、外に出すことを分けている（skill `relea
 - 形: タグ
 - 重い CI: 無し
 - リリースのやり方:
-  - nightly: ワークフロー `nightly.yml`・毎日・承認なし
+  - nightly（shijimi-editor の nightly も一緒に出る）: ワークフロー `nightly.yml`・毎日・承認なし
   - Firefox の拡張機能: ワークフロー `amo.yml`・毎日・承認なし
-  - 安定版: ワークフロー `release.yml`（入力 `bump`）・週に 1 回・承認なし
-- まだ始めていないリリース（release-gate は起動しない。始めるときに、上の一覧へ移す。始め方は `apps/editor/docs/releasing.md` の「最初の 1 回」）:
-  - shijimi-editor の nightly: ワークフロー `shijimi-editor-nightly.yml`・毎日・承認なし
-  - shijimi-editor の安定版: ワークフロー `shijimi-editor-release.yml`（入力 `bump`）・週に 1 回・承認なし
+  - 安定版（shijimi-editor の安定版も一緒に出る）: ワークフロー `release.yml`（入力 `bump` と、shijimi-editor の桁の `shj_bump`。決め方は `docs/releasing.md` と `apps/editor/docs/releasing.md`）・週に 1 回・承認なし
 - 外に出る経路:
   - `nightly.yml`: pre-release `nightly`（.dmg・自動更新の `latest.json`・リモートに入れる kisui と shj）を作り直す。
-  - `release.yml`: 版を上げたコミットとタグ `v<版>` を main に push し、その Release（Latest。安定版の自動更新が見る）を作る。
-  - `shijimi-editor-nightly.yml`: npm の `shijimi-editor-nightly` と `shijimi-editor-<os>-<cpu>`（dist-tag `nightly`）、pre-release `shj-nightly`。
-  - `shijimi-editor-release.yml`: 版を上げたコミットとタグ `shj-v<版>` を main に push し、`shj-release` ブランチ（Nix と `go install` の利用者が追う）、その Release（Latest の印は付けない）、npm の `shijimi-editor` と `shijimi-editor-<os>-<cpu>` を出す。
+  - `release.yml`: 版を上げたコミットとタグ `v<版>`・`shj-v<版>`、`shj-release` ブランチ（shj を Nix と `go install` で入れる利用者が追う）を push し、`v<版>` の Release（Latest。安定版の自動更新が見る）を作る。
+  - `nightly.yml` が呼ぶ `shijimi-editor-nightly.yml`: npm の `shijimi-editor-nightly` と `shijimi-editor-<os>-<cpu>`（dist-tag `nightly`）、pre-release `shj-nightly`。
+  - `release.yml` が呼ぶ `shijimi-editor-release.yml`: タグ `shj-v<版>` の Release（Latest の印は付けない）、npm の `shijimi-editor` と `shijimi-editor-<os>-<cpu>` を出す。
   - `amo.yml`: `extension/` を addons.mozilla.org に出す（`extension/manifest.json` の版が公開中のものと違うときだけ）。
 - main から直接出る経路: Claude Code と Codex のプラグイン `kisui-mascot`（`agent-plugin/`・`.claude-plugin/`・`.agents/plugins/`。プラグインのマーケットプレイスは既定のブランチを読む）。ほかに、Nix の flake を ref なしで入れる利用者（`github:mm1995tk/kisui-terminal`）も main を読むが、リポジトリ全体に当たるので、ここのパスには数えない。
