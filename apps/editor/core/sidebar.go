@@ -76,6 +76,28 @@ func (a *Core) ClickSide(sy int, double bool) []Effect {
 	return a.explored(a.Explorer.Click(sy-1, double))
 }
 
+// The names of the trees of the side bar (Tree.ID).
+const (
+	TreeFiles   = "files"
+	TreeChanges = "changes"
+)
+
+// PressNode is a left press on node i of all the nodes of the tree id (double:
+// the second press of a double click). It is ClickSide for a UI that scrolls the
+// trees by itself.
+func (a *Core) PressNode(id string, i int, double bool) []Effect {
+	switch id {
+	case TreeFiles:
+		return a.explored(a.Explorer.ClickNode(i, double))
+	case TreeChanges:
+		if outs := a.Gd.ClickNode(i); outs != nil {
+			return a.diffDid(outs)
+		}
+		return a.SetFocus(FocusChanges)
+	}
+	return nil
+}
+
 // ToggleSide shows or hides the sidebar.
 func (a *Core) ToggleSide() {
 	if a.single || (a.GUI.treeHidden && !a.ChangesListShown()) {
@@ -88,9 +110,15 @@ func (a *Core) ToggleSide() {
 }
 
 // ChangesOf is the list of changes, h rows high with the title.
-func (a *Core) ChangesOf(h int) ChangesList {
+func (a *Core) ChangesOf(h int) ChangesList { return a.changesFrom(a.Gd.Scroll, max(0, h-1)) }
+
+// allChanges is the list of changes with all its rows.
+func (a *Core) allChanges() ChangesList { return a.changesFrom(0, len(a.Gd.Vis())) }
+
+// changesFrom is the list of changes: rows of it from top on.
+func (a *Core) changesFrom(first, rows int) ChangesList {
 	top := a.GitTopDir()
-	return a.Gd.Changes(h, a.Review.ViewedCount(a.Gd.Files), func(path string) gitdiff.FileNotes {
+	return a.Gd.Changes(first, rows, a.Review.ViewedCount(a.Gd.Files), func(path string) gitdiff.FileNotes {
 		return gitdiff.FileNotes{
 			Viewed:  a.Review.Viewed[path],
 			Threads: len(a.Review.ThreadsIn(path)),

@@ -10,16 +10,21 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/view"
 )
 
-// sideView is the side bar, h rows high: the file tree, and in the diff mode
+// sideView is the side bar in the room r: the file tree, and in the diff mode
 // the list of changes below it. nil while it is not on screen.
-func (a *Core) sideView(h int) view.View {
+func (a *Core) sideView(r Room) view.View {
 	if !a.SideVisible() {
 		return nil
 	}
-	if a.GUI.TreeHidden() {
-		return a.changesTree(h)
+	h, treeH := r.SideRows, a.ExplorerH()
+	fileTop, fileRows, changes := a.Explorer.Scroll, max(0, treeH-1), a.ChangesOf
+	if r.Whole {
+		fileTop, fileRows, changes = 0, len(a.Explorer.Flat), func(int) ChangesList { return a.allChanges() }
 	}
-	files := a.filesTree(a.ExplorerH())
+	if a.GUI.TreeHidden() {
+		return a.changesTree(changes(h))
+	}
+	files := a.filesTree(fileTop, fileRows)
 	if !a.ChangesListShown() {
 		return files
 	}
@@ -27,24 +32,20 @@ func (a *Core) sideView(h int) view.View {
 		Head:   view.NoBar(),
 		Border: view.BorderTree,
 		First:  files,
-		Second: a.changesTree(h - a.ExplorerH()),
+		Second: a.changesTree(changes(h - treeH)),
 		Active: 0,
 	}
 }
 
-// filesTree is the file tree, h rows high with its title.
-func (a *Core) filesTree(h int) view.Tree {
+// filesTree is the file tree: rows of its nodes from top on.
+func (a *Core) filesTree(top, rows int) view.Tree {
 	e := a.Explorer
 	open := ""
 	if t := a.Cur(); t != nil {
 		open = t.Path()
 	}
 	var nodes []view.Node
-	for i := range max(0, h-1) {
-		idx := e.Scroll + i
-		if idx >= len(e.Flat) {
-			break
-		}
+	for idx := top; idx < min(top+rows, len(e.Flat)); idx++ {
 		n := e.Flat[idx]
 		bold := n.IsDir() && idx != e.Sel
 		icon := view.Say("", "")
@@ -83,10 +84,10 @@ func (a *Core) filesTree(h int) view.Tree {
 		})
 	}
 	return view.Tree{
-		ID:      "files",
+		ID:      TreeFiles,
 		Head:    view.Caption(style.StyleSideBg, view.Loud(" EXPLORER: "+strings.ToUpper(e.RootName()), style.StyleSideTitle)),
 		Nodes:   nodes,
-		Top:     e.Scroll,
+		Top:     top,
 		Total:   len(e.Flat),
 		Focused: a.FocusIn(FocusExplorer),
 		Guides:  true,
@@ -107,9 +108,8 @@ func gitStyle(letter string) style.Style {
 	return style.StyleDirty
 }
 
-// changesTree is the list of changed files, h rows high with its title.
-func (a *Core) changesTree(h int) view.Tree {
-	l := a.ChangesOf(h)
+// changesTree is l, the list of changed files.
+func (a *Core) changesTree(l ChangesList) view.Tree {
 	empty := ""
 	if l.Total == 0 {
 		switch {
@@ -126,7 +126,7 @@ func (a *Core) changesTree(h int) view.Tree {
 		nodes[i] = changeNode(row)
 	}
 	return view.Tree{
-		ID:      "changes",
+		ID:      TreeChanges,
 		Head:    changesBar(l),
 		Nodes:   nodes,
 		Top:     l.Top,

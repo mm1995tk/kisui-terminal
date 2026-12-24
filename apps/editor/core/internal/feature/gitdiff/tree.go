@@ -229,10 +229,12 @@ func (g *State) Parent() {
 // Click is a press on row i of the list as it is shown: it selects the row, and
 // opens the file, or opens or closes the folder. Nil means that no file is
 // chosen: the list has the keys.
-func (g *State) Click(i int) []Outcome {
+func (g *State) Click(i int) []Outcome { return g.ClickNode(i + g.Scroll) }
+
+// ClickNode is Click on row i of the whole list.
+func (g *State) ClickNode(i int) []Outcome {
 	vis := g.Vis()
-	i += g.Scroll
-	if i >= len(vis) {
+	if i < 0 || i >= len(vis) {
 		return nil
 	}
 	r := vis[i]

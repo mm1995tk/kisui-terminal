@@ -105,6 +105,7 @@ func readText(id string, lines []textline.Line, top, rows, cols, total int) view
 		ID:     id,
 		Head:   view.NoBar(),
 		View:   style.Viewport{Top: top, Rows: rows, Cols: cols, Left: 0, Total: total},
+		From:   top,
 		Lines:  lines,
 		Edit:   nil,
 		Side:   view.SideNone,

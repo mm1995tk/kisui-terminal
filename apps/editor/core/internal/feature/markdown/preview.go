@@ -175,19 +175,32 @@ func (s *State) Window(v Shown, h int) (PreviewInfo, int) {
 		top = max(0, min(top, span))
 	}
 	v.Top, v.cur = top, v.Buf.Cur
-	end := min(len(all), top+rows)
+	info := doc.part(top, min(len(all), top+rows))
+	info.Top = top
+	return info, rows
+}
+
+// Part is the rows [from, to) of the document of v, wherever its preview is
+// scrolled to.
+func (s *State) Part(v Shown, from, to int) PreviewInfo {
+	doc := s.doc(v)
+	return doc.part(max(0, from), min(len(doc.Lines), to))
+}
+
+// part is the rows [top, end) of d, with the images on them.
+func (d *Doc) part(top, end int) PreviewInfo {
 	var lines []style.Line
-	for i, l := range all[top:end] {
+	for i, l := range d.Lines[top:max(top, end)] {
 		l.No = top + i
 		lines = append(lines, l)
 	}
 	images := []PreviewImage{}
-	for _, im := range doc.Images {
+	for _, im := range d.Images {
 		if im.Row < end && im.Row+im.Rows > top {
 			images = append(images, im)
 		}
 	}
-	return PreviewInfo{Top: top, Rows: len(all), Lines: lines, Images: images}, rows
+	return PreviewInfo{Top: top, Rows: len(d.Lines), Lines: lines, Images: images}
 }
 
 // detailsAt returns the ID of the <details> whose summary is on row of the

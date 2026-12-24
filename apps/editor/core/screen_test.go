@@ -12,8 +12,8 @@ import (
 )
 
 func testRoom(split bool) Room {
-	pane := PaneRoom{Width: 45, Cols: 40, Rows: 10, PreviewCols: 30, Diff: DiffGeom{Top: 0, H: 10, LeftW: 20, RightX: 21, RightW: 20, BarX: 41}}
-	return Room{Main: pane, Other: pane, Split: split, SideRows: 20}
+	pane := PaneRoom{Width: 45, Cols: 40, Rows: 10, PreviewCols: 30, Diff: DiffGeom{Top: 0, H: 10, LeftW: 20, RightX: 21, RightW: 20, BarX: 41}, Hold: RowRange{From: 0, To: 0}, HoldPreview: RowRange{From: 0, To: 0}}
+	return Room{Main: pane, Other: pane, Split: split, SideRows: 20, Whole: false}
 }
 
 func spansText(spans []style.Span) string {
