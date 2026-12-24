@@ -1,0 +1,64 @@
+# Pane の土台と App（`base/`）
+
+Tab の中に、種類の違うもの（ターミナル・動画・ブラウザのページ・DB…）を、同じ枠と同じすき間で並べるための決まり（#753）。
+
+## 言葉
+
+- **Pane**：Tab の中を分けた四角 1 つ。
+- **App**：Pane の中で動くもの。ターミナル、動画・画像・PDF、文字の表示。
+- **土台**：Pane の並び・枠・すき間・Pane border・フォーカスを受け持つコード。根の `base/` に置く。
+
+## 依存の向き
+
+```text
+起動の入り口（ui/gui/src/index.tsx と、そこから組み立てる画面）
+    │            │
+    ▼            ▼
+   App ────▶  base/
+```
+
+- `base/` は App を知らない。`base/` の外のコードを読まない（`base/architecture.test.ts` が見張る）。外のパッケージは `solid-js` だけを使う。
+- App は `base/` の取り決め（`base/panes/app.ts`）で中身を渡す。App どうしは互いを読まない。
+- 画面の文（i18n）と設定の値は、土台を使う側が渡す（`PaneGrid` の `label`・`othersText`、`gap.ts` の `setPaneGap`）。
+- 画面のコードからは `#base/…` で読む（`package.json` の `imports`）。
+
+## `base/panes/` の中
+
+| ファイル | 受け持つこと |
+| --- | --- |
+| `app.ts` | Pane の中身を渡す形（`PaneContent`）と、中身が受け取るもの（`PaneView`） |
+| `tree.ts` | 分割の木。分ける・入れ替える・隣を探す・Pane border の割合。DOM を使わない |
+| `PaneGrid.tsx`・`pane-grid.css` | Pane を木のとおりに並べる。Pane border のドラッグ、1 つの Pane だけを出す表示 |
+| `pane.css` | どの Pane も同じ枠（角の丸み・縁の線・Focus frame） |
+| `gap.ts` | すき間の広さ（設定の `[gui.panes] gap`） |
+| `createHold.ts`・`hold.ts` | Tab を切り替えた直後、新しい Pane が描けるまで前の Tab の Pane を残す |
+
+## App を Pane に入れる
+
+`PaneContent` を 1 つ作り、`PaneGrid` の `panes` に渡す。
+
+```tsx
+const pane: PaneContent = {
+  id: "t1", // Tab の中で重ならない id。分割の木の葉と同じ
+  drawsLater: true, // 最初の画面が出るまで時間がかかるなら真（view.onDrawn を呼ぶ）
+  render: (view) => (
+    <div
+      class="pane"
+      style={view.place()}
+      hidden={view.hidden()}
+      data-active={view.active() ? "" : undefined}
+      onMouseDown={view.onFocus}
+    >
+      …
+    </div>
+  ),
+};
+```
+
+- 要素にはクラス `pane` と `view.place()` を付ける。枠・角の丸み・すき間・Focus frame は土台が決めるので、App は書かない。
+- 要素の `position` は `absolute` にする（場所は、並び全体に対する割合で渡る）。
+- 同じ Pane には、いつも同じ `PaneContent` のオブジェクトを渡す。別のオブジェクトになると、土台は要素を作り直す。
+- `view.focusRef` に、その Pane にキーを向ける関数を渡す。Pane が無くなるときは `undefined` を渡す。
+- **中身は別のプロセスにあってよい。** 土台が受け取るのは四角の要素だけで、中身をどこから取るかは App が決める。ターミナルは、`kisui serve` のプロセスから届く出力を描く。
+
+App の例：`ui/gui/src/ui/modules/terminal/TerminalGrid.tsx`（ターミナルと、動画・画像・PDF・文字のペイン）。

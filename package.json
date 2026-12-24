@@ -3,9 +3,12 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "imports": {
+    "#base/*": "./base/*"
+  },
   "scripts": {
     "dev": "vite",
-    "test": "node node_modules/typescript/bin/tsc -p extension && node --test \"ui/gui/src/**/*.test.ts\"",
+    "test": "node node_modules/typescript/bin/tsc -p extension && node --test \"ui/gui/src/**/*.test.ts\" \"base/**/*.test.ts\"",
     "typecheck:extension": "node node_modules/typescript/bin/tsc -p extension",
     "test:extension": "node --test \"extension/**/*.test.ts\"",
     "build:extension": "node extension/build.mjs",

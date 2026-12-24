@@ -1,11 +1,15 @@
 // Detached Window の Terminal tab（#614）の、ペインの操作。Main Window のターミナルの持ち物（controller.ts の Terminals）の
 // うち、ターミナルのタブの Dialog（Actions for this tab）が使う口と、リサイズモード（Cmd+R / Ctrl+Shift+R）を、この Window の
-// TermGroup から作る。Main Window と同じ決まり（paneMap.ts・grid.ts・resizeKeys.ts）を使い、食い違わないようにする。
+// TermGroup から作る。Main Window と同じ決まり（paneMap.ts・base/panes/tree.ts・resizeKeys.ts）を使い、食い違わないようにする。
 // 画面にも Tauri にも触らない。
 import { createSignal } from "solid-js";
 
 import type { SplitDir } from "../../infrastructure/rpc/protocol.ts";
-import { borderToward, SPLIT_KEY_STEP, type Direction } from "./grid.ts";
+import {
+  borderToward,
+  SPLIT_KEY_STEP,
+  type Direction,
+} from "#base/panes/tree.ts";
 import type { TermGroup } from "./group.ts";
 import { paneCells } from "./paneMap.ts";
 import {
@@ -88,7 +92,7 @@ export function createDetachedPanes(deps: {
     setFocusBar(undefined);
   }
 
-  /** リサイズモードで光らせる Pane border（grid.ts の key）。無ければ undefined。 */
+  /** リサイズモードで光らせる Pane border（base/panes/tree.ts の key）。無ければ undefined。 */
   const litBorder = (): string | undefined => {
     if (!resizing()) return undefined;
     const k = byFocus() ? focusBar() : (picked() ?? undefined);

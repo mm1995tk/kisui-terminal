@@ -33,7 +33,7 @@ import {
 } from "../../../features/terminal/notify.ts";
 import { useTerminalEnv } from "./env.ts";
 import { rememberNotified } from "../../../features/terminal/lastNotified.ts";
-import "../../components/pane.css";
+import "#base/panes/pane.css";
 import "./terminal.css";
 import { terminalTheme } from "./theme.ts";
 import { throttle } from "./throttle.ts";

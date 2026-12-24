@@ -39,7 +39,7 @@ import {
 } from "../../../../features/browser/loadError.ts";
 import { isNewTab } from "../../../../features/browser/newTab.ts";
 import type { BrowserTab } from "../../../../features/browser/tabs.ts";
-import "../../../components/pane.css";
+import "#base/panes/pane.css";
 import "./browser.css";
 
 /** 子の webview 1 つの様子。 */

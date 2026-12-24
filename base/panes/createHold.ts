@@ -1,4 +1,4 @@
-// タブを切り替えた直後、新しいペインが最初の画面を描けるまで、前のタブのペインを前の位置・見た目のまま残す仕組み（TerminalGrid が使う）。
+// タブを切り替えた直後、新しいペインが最初の画面を描けるまで、前のタブのペインを前の位置・見た目のまま残す仕組み（PaneGrid が使う）。
 // ペインの要素を作り直すと、新しい coneko-term は kisui serve から画面の状態が届くまで空なので、それを見せないため。
 // どれを残すかの決まりは hold.ts（heldCells）。ここは、描けた印と、残しているペインの持ち物を Solid の計算として持つ。
 import { createMemo, createSignal, untrack, type Accessor } from "solid-js";

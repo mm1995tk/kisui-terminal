@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import type { PaneLayout } from "../../infrastructure/rpc/protocol.ts";
+import type { PaneLayout } from "./tree.ts";
 import {
   borderToward,
   clampRatio,
@@ -15,7 +15,7 @@ import {
   reconcileLayout,
   widthForPanes,
   withRatio,
-} from "./grid.ts";
+} from "./tree.ts";
 
 const leaf = (pane: string): PaneLayout => ({ pane });
 const right = (a: PaneLayout, b: PaneLayout): PaneLayout => ({

@@ -7,7 +7,7 @@ import {
   placeItem,
   type FooterRow,
 } from "../../../features/commands/placeKeys.ts";
-import type { Direction } from "../../../features/terminal/grid.ts";
+import type { Direction } from "#base/panes/tree.ts";
 import { T } from "../../../i18n/index.ts";
 
 /** Dialog の中のキーが表す動き。どれも、地図で選んでいるペインに行う。 */

@@ -13,7 +13,7 @@ import {
   TREE_RESERVE_HEIGHT,
   rightMinWidth,
 } from "./panes.ts";
-import { paneGap } from "../styles/paneGap.ts";
+import { paneGap } from "#base/panes/gap.ts";
 import { termCellWidth } from "./termCell.ts";
 import "./layout.css";
 

@@ -75,7 +75,7 @@ a {
 }
 
 /* ターミナル（F1。ui/modules/terminal/terminal.css）は右の欄いっぱいに広げる */
-.main > .terminal {
+.main > .pane-grid {
   flex: 1;
   min-height: 0;
 }
@@ -119,7 +119,7 @@ a {
   );
 }
 
-.main[data-proxy-panel] > .terminal,
+.main[data-proxy-panel] > .pane-grid,
 .main[data-proxy-panel] > .term-detached-note {
   margin-right: calc(var(--proxy-panel-w) + var(--pane-gap));
 }

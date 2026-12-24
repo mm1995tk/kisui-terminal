@@ -284,7 +284,7 @@ export function createFocus(deps: {
   let keyInTerminal = false;
   const onFocusIn = (e: FocusEvent) => {
     keyInTerminal =
-      e.target instanceof Element && !!e.target.closest(".terminal");
+      e.target instanceof Element && !!e.target.closest(".pane-grid");
   };
   const onBlur = () => (keyInTerminal = false);
   document.addEventListener("focusin", onFocusIn);
@@ -302,7 +302,7 @@ export function createFocus(deps: {
           const a = document.activeElement;
           if (!a || a === document.body)
             return keyInTerminal ? "terminal" : "other";
-          return a.closest(".terminal") ? "terminal" : "other";
+          return a.closest(".pane-grid") ? "terminal" : "other";
         };
         const alive = (f: WorkspaceFocus) =>
           !!untrack(workspaces)[f.target]?.some((w) => w.id === f.id);

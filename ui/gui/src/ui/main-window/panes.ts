@@ -8,7 +8,7 @@
 // キー：Tab / Shift+Tab で動かす Pane border を替え、←→（h l）か↑↓（k j）で動かす。縦の Pane border は左右、横の Pane border は上下だけ効く。
 
 import { TERM_PADDING_X, TERM_SCROLLBAR_WIDTH } from "../styles/monoFont.ts";
-import { widthForPanes } from "../../features/terminal/grid.ts";
+import { widthForPanes } from "#base/panes/tree.ts";
 import type { PaneLayout } from "../../infrastructure/rpc/protocol.ts";
 import type { KeyValueStore } from "../../features/keyValueStore.ts";
 
@@ -42,7 +42,7 @@ export const KEY_STEP: Readonly<Record<Border, number>> = {
   tabs: 5, // %
 };
 
-/** 右のターミナルに最低限残す列の数（ペインを分けるときの最小の幅。features/terminal/grid.ts の MIN_COLS・core/server/place.go の minSplitCols と同じ）。 */
+/** 右のターミナルに最低限残す列の数（ペインを分けるときの最小の幅。base/panes/tree.ts の MIN_COLS・core/server/place.go の minSplitCols と同じ）。 */
 export const MIN_TERM_COLS = 20;
 /** 右のターミナルの、字の列の外側の幅（左右の余白と、スクロールバー。coneko-term の fit が幅から引くものと同じ。styles/monoFont.ts）。 */
 export const TERM_CHROME_WIDTH = TERM_PADDING_X * 2 + TERM_SCROLLBAR_WIDTH;
@@ -52,7 +52,7 @@ export const TREE_RESERVE_HEIGHT = 240;
 /**
  * どのペインも MIN_TERM_COLS 列以上になる、ペインを並べる場所の幅（px。外側のすき間は含まない）。cellWidth は字 1 つの幅、
  * gap はペインのすき間、tree は欄の配置（分けていなければ undefined）。
- * 左右の割合が均等でなければ、いちばん狭いペインで決まる（features/terminal/grid.ts の widthForPanes。ペインの間のすき間も引く）。
+ * 左右の割合が均等でなければ、いちばん狭いペインで決まる（base/panes/tree.ts の widthForPanes。ペインの間のすき間も引く）。
  */
 function gridMinWidth(
   cellWidth: number,
@@ -213,7 +213,7 @@ export const CHANGES_BORDER = "@changes";
 export const TABS_BORDER = "@tabs";
 
 /** リサイズモードで、欄どうしの Pane border を 1 回のキーで動かす割合（動かす節の幅か高さに対する割合。`kisui pane resize` と同じ値）。 */
-export { SPLIT_KEY_STEP } from "../../features/terminal/grid.ts";
+export { SPLIT_KEY_STEP } from "#base/panes/tree.ts";
 
 const SIDEBAR_OPEN_KEY = "kisui.sidebarOpen";
 

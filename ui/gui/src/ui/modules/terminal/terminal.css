@@ -1,71 +1,5 @@
-/* ターミナルのカード（F1・F4）。親 #271 のモック（案：フラットな一覧）の余白に合わせる（色は theme.css の GitHub Dark）。
-   欄は分割の木（grid.ts）の通りに、地（--color-ground）の上に絶対位置で置く（位置は TerminalGrid が決める）。
-   欄の枠は、どの種類の Pane も同じ（ui/components/pane.css）。欄の間はすき間（--pane-gap）で、Pane border のつまみ
-   （.terminal-bar）はここに置き、端末の字の上には重ねない。タブ（見出しの帯）は作らない。
-   置き場所と外側のすき間は、置く側が決める（layout.css・detached-window の terminal-tab.css）。 */
-.terminal {
-  position: relative;
-  /* 自分だけの重なりの順をつくる。Pane border のつまみ（.terminal-bar、z-index 5）が外の順に混ざると、DB のタブ・ブラウザのページ・
-     空のワークスペースの画面（z-index 4）の上に、分割の線が Dialog の端まで突き出る（#420） */
-  isolation: isolate;
-  box-sizing: border-box;
-  min-height: 0;
-  background: var(--color-ground);
-}
-
-/* 欄どうしの Pane border のつまみ（#18）。当たりはすき間いっぱい。ふだんは線を引かず（境目はすき間で分かる）、ポインタを乗せている間・
-   ドラッグ中・リサイズモードで選んだ Pane border は、真ん中の線をマシンの色（--machine-color。ui/main-window/layout.tsx が .app に
-   入れる）で光らせる */
-.terminal-bar {
-  position: absolute;
-  z-index: 5;
-  touch-action: none;
-}
-
-.terminal-bar::before {
-  position: absolute;
-  content: "";
-  border-radius: 2px;
-}
-
-.terminal-bar[data-dir="right"] {
-  cursor: col-resize;
-}
-
-.terminal-bar[data-dir="right"]::before {
-  top: 0;
-  bottom: 0;
-  left: calc(50% - 2px);
-  width: 4px;
-}
-
-.terminal-bar[data-dir="down"] {
-  cursor: row-resize;
-}
-
-.terminal-bar[data-dir="down"]::before {
-  left: 0;
-  right: 0;
-  top: calc(50% - 2px);
-  height: 4px;
-}
-
-.terminal-bar:hover::before,
-.terminal-bar[data-lit]::before {
-  background: var(--machine-color, var(--gh-accent-text));
-}
-
-/* フォーカスしている欄のほかを隠しているとき、隠している数を右上に小さく出す */
-.terminal-others {
-  position: absolute;
-  top: 4px;
-  right: 10px;
-  margin: 0;
-  font-size: 11px;
-  color: var(--gh-text-muted);
-  pointer-events: none;
-}
-
+/* ターミナルのペイン（F1）と、ターミナルでないペイン（動画・画像・PDF）。親 #271 のモック（案：フラットな一覧）の余白に合わせる
+   （色は theme.css の GitHub Dark）。並べ方・枠・Pane border は Pane の土台（base/panes/）が決める */
 .terminal-cell {
   position: absolute;
   box-sizing: border-box;
@@ -93,19 +27,14 @@
 }
 
 /* 前のタブのペインを残している間は、枠と地も隠す（形の違う枠が、残したペインのすき間から見えるため） */
-.terminal[data-holding] > .terminal-cell[data-loading] {
+.pane-grid[data-holding] > .terminal-cell[data-loading] {
   opacity: 0;
 }
 
-/* タブを切り替えた直後、新しいタブのペインが描けるまで残している前のタブのペイン（createHold.ts）。新しいペインの上に重ねる。
-   Pane border のつまみも、その間は前のタブのものを見せるだけで、押せない（押すと .terminal に当たり、今のペインにキーを向ける） */
-.terminal-cell[data-leaving],
-.terminal-bar[data-leaving] {
-  pointer-events: none;
-}
-
+/* タブを切り替えた直後、新しいタブのペインが描けるまで残している前のタブのペイン（base/panes/createHold.ts）。新しいペインの上に重ねる */
 .terminal-cell[data-leaving] {
   z-index: 1;
+  pointer-events: none;
 }
 
 /* 欄の名前（kisui pane title）。欄の上の細い帯。端末の字と同じ左端にそろえる */

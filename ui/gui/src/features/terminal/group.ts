@@ -2,7 +2,7 @@
 //
 // - ワークスペースには、ターミナルが 1 つ以上ある。
 //   何があるかは kisui serve の Workspace（terms）が決め、GUI は update() で合わせる。
-// - フォーカスしているワークスペースのターミナルを全部並べる。並べ方は分割の木（Workspace.layout。grid.ts）で、
+// - フォーカスしているワークスペースのターミナルを全部並べる。並べ方は分割の木（Workspace.layout。base/panes/tree.ts）で、
 //   木は Main Window が持つ（layouts.ts。一覧の layout は、手元の木に差し替えて届く）。今使っているもの（active）に
 //   キーを向ける。最初の active は、serve が覚えているフォーカス（無ければ最初のターミナル）。
 // - Cmd+D・Cmd+Shift+D（Mac）か Ctrl+Shift+D・Ctrl+Shift+E で、今の欄を右か下に分けて増やす（add。term.create）。ターミナルのシェルが終わったら
@@ -34,7 +34,7 @@ import {
   withRatio,
   type Bar,
   type Direction,
-} from "./grid.ts";
+} from "#base/panes/tree.ts";
 import { DEFAULT_SIZE, TermLink, type TermPort } from "./link.ts";
 
 /** ワークスペースのうち、ターミナルの並びを決める部分。 */
@@ -68,7 +68,7 @@ export class TermGroup {
     tree?: PaneLayout;
   };
   private ratioRev = 0;
-  /** 動かしている Pane border の、木（layouts.ts）にまだ反映されていない割合（key は Pane border の B 側の左上の欄 id。grid.ts）。描くときは木に重ねる */
+  /** 動かしている Pane border の、木（layouts.ts）にまだ反映されていない割合（key は Pane border の B 側の左上の欄 id。base/panes/tree.ts）。描くときは木に重ねる */
   private readonly ratios = new Map<string, number>();
   /** layout.resize を送っている Pane border、送る順番を待っている最新の割合 */
   private readonly resizing = new Set<string>();
@@ -441,7 +441,7 @@ export class TermGroup {
   }
 
   /**
-   * key の Pane border（grid.ts。B 側の左上の欄 id）を割合 ratio に動かす（ドラッグ・リサイズモードのキー）。
+   * key の Pane border（base/panes/tree.ts。B 側の左上の欄 id）を割合 ratio に動かす（ドラッグ・リサイズモードのキー）。
    * 両側が最小の大きさを下回らないように収め、すぐ画面に出して、layout.resize を頼む
    * （送るのは 1 Pane border につき 1 つずつで、待つ間に動かした分は最新の 1 つだけ送る）。木（layouts.ts）が追いつくまでの間は、
    * 動かした割合を木に重ねて描く。動かせなければ（Pane border が無い・すでに小さすぎる）false。
