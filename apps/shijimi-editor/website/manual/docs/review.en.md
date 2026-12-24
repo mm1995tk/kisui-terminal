@@ -138,7 +138,7 @@ If you choose a pull request that differs from the current branch, shijimi runs 
     - `n`: cancels the switch.
 - If `gh pr checkout` fails and you stay on the original branch, the stashed changes are restored with `git stash pop`. If they cannot be restored, the status line tells you the changes are in the stash.
 - If there are unsaved files, it does not switch. Save them first.
-- If there are unsent comments for another pull request, it asks "PR #N has M unsent comments. Discard them and open PR #N? (y/n)". Merely switching the base to `HEAD` does not discard unsent comments.
+- If there are unsent comments for another pull request, it asks "PR #N has M unsent comments. Discard them and open PR #N? (y/n)". It asks in the same way while you are writing a comment or a review; answer it after the input closes. Merely switching the base to `HEAD` does not discard unsent comments.
 - In other situations (switching the base, closing diff mode, quitting shijimi), it never stashes or commits automatically.
 
 ### PR and local divergence
