@@ -1,5 +1,5 @@
 // 確かめる Dialog。一覧の行への操作でないもの（動いているプログラムがあるペインを閉じるなど）と、プログラムからの頼み（許すか）に使う。
-// 一覧の行への操作は、その行の中で聞く（ConfirmInline.tsx）。使い分けは docs/design/ui-ux-review.md の「閉じる・削除・切断」。
+// 一覧の行への操作は、その行の中で聞く（ConfirmInline.tsx）。使い分けは docs/design/ui-ux-review.md の「確定と取り消し」。
 // どの確かめる Dialog でもキーは同じ：y で実行、n と Esc でやめる、Enter では何も起きない、選択肢が 3 つある許可だけ a でいつも許す
 // （ui/components/confirmKey.ts）。ボタンの字の前に、そのキーを出す。
 import { onCleanup, onMount, Show, type JSX } from "solid-js";

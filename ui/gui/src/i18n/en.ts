@@ -1398,6 +1398,7 @@ export const en = {
   "dbConn.save": "Save",
   "dbConn.lead":
     "This is written to config.local.toml of this PC (not to config.toml). The password is not written: it is asked when you connect. Write variants and permissions in the settings file.",
+  "dbConn.removeVariants": "All the variants of {name} are deleted together. ",
   "dbConn.removeLead":
     "It is deleted from config.local.toml of this PC. DB tabs open on it can no longer run SQL.",
   "dbConn.removeLeadOverride":

@@ -56,6 +56,13 @@ export function DbConnectionPicker(props: {
   // 答えたマシンの分が後から足されても、ある行を選ぶ
   const at = () => Math.min(index(), Math.max(0, choices().length - 1));
   const editState = () => rowEditState(choices()[at()], props.local);
+  /** 聞いている行 c と一緒に消える行か（変種のある接続は、設定の同じ項目なので、変種の行が全部消える） */
+  const goesWith = (x: DbChoice) => {
+    const c = removing();
+    return (
+      !!c && x.target === c.target && x.connection.name === c.connection.name
+    );
+  };
   const removable = () =>
     editState().kind === "edit" || editState().kind === "removeOnly";
   /** 消すかを聞いている行（一覧から消えたら、聞くのをやめる） */
@@ -117,13 +124,16 @@ export function DbConnectionPicker(props: {
     choices().length === 0 ? undefined : rowEditNote(editState());
 
   /** 消すと起きること。上書きを消すと、接続は消えずに config.toml の接続に戻る */
-  const removeNote = () => {
-    const s = editState();
-    return T(
-      (s.kind === "edit" || s.kind === "removeOnly") && s.entry.overrides
-        ? "dbConn.removeLeadOverride"
-        : "dbConn.removeLead",
-    );
+  const removeNote = (c: DbChoice) => {
+    const s = rowEditState(c, props.local);
+    const overrides =
+      (s.kind === "edit" || s.kind === "removeOnly") && s.entry.overrides;
+    return [
+      choices().filter(goesWith).length > 1
+        ? T("dbConn.removeVariants", { name: c.connection.name })
+        : "",
+      T(overrides ? "dbConn.removeLeadOverride" : "dbConn.removeLead"),
+    ].join("");
   };
 
   return (
@@ -148,9 +158,11 @@ export function DbConnectionPicker(props: {
                 <Show when={note()}>{(n) => <CardText>{n()}</CardText>}</Show>
               }
             >
-              <CardText role="alert" class="confirm-note">
-                {removeNote()}
-              </CardText>
+              {(c) => (
+                <CardText role="alert" class="confirm-note">
+                  {removeNote(c())}
+                </CardText>
+              )}
             </Show>
           }
           rows={
@@ -185,7 +197,7 @@ export function DbConnectionPicker(props: {
                 class="card-row machine-row"
                 role="option"
                 aria-selected={at() === i() ? "true" : "false"}
-                data-confirming={removing() === c ? "" : undefined}
+                data-confirming={goesWith(c) ? "" : undefined}
                 title={connectionDetail(c.connection)}
                 onClick={() => {
                   // 聞いている間に別の行を押したら、問いをやめてその行を選ぶ
