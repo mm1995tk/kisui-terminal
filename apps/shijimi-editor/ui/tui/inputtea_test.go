@@ -292,3 +292,22 @@ func TestMotionWithNoButtonDragsWhereTheTerminalNeverSaysTheButton(t *testing.T)
 		t.Errorf("selected %q, want %q", got, "foo")
 	}
 }
+
+// The line that a drag started on can be deleted while the button is held; the
+// drag then goes on inside the text that is left.
+func TestDragGoesOnInATextGotShorter(t *testing.T) {
+	a := newTestApp(t, "a long first line\nb\nc\n")
+	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+	l := a.layout()
+	x, y := l.rightX+core.GutterWidth(a.core.CurText().Buf)+12, l.editY
+	a.Update(tea.MouseClickMsg{X: x, Y: y, Button: tea.MouseLeft})
+	keys(a, "x", "d")
+	if got := a.core.CurText().Buf.Text(); got != "b\nc\n" {
+		t.Fatalf("setup: the text is %q", got)
+	}
+	a.Update(tea.MouseMotionMsg{X: x, Y: y + 1, Button: tea.MouseLeft})
+	a.render()
+	if got := a.core.CurText().Buf.SelectedText(); got != "\nc" {
+		t.Errorf("selected %q", got)
+	}
+}

@@ -1031,11 +1031,12 @@ func (b *Buffer) SelectWordAtCursor() bool {
 // selected, whichever way the drag goes: dragging forward the cursor goes after
 // the character under the pointer, dragging backward the anchor goes after the
 // character the drag started on. A pointer past the end of the line stays at
-// the end.
+// the end. The text may have got shorter since the drag started: where that was
+// is kept inside it.
 func (b *Buffer) SetCursorDrag(row, vis int) {
 	d := dragOrigin{start: b.Cur, end: b.Cur}
 	if b.drag != nil {
-		d = *b.drag
+		d = dragOrigin{start: b.ClampPos(b.drag.start), end: b.ClampPos(b.drag.end)}
 	}
 	b.SetCursor(row, vis, true)
 	pos := Pos{Row: d.start.Row, Col: d.start.Col}

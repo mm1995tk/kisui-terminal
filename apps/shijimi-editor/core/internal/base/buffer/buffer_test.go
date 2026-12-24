@@ -476,6 +476,31 @@ func TestSetCursorDragFromTab(t *testing.T) {
 	}
 }
 
+// The text gets shorter while the button is held: the drag goes on from where
+// it started as far as that is still in the text.
+func TestSetCursorDragInATextGotShorter(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		text string // what is left of "one\na long line\nthree" when the pointer moves
+		row  int
+		want string
+	}{
+		{name: "the line is shorter", text: "one\na\nthree", row: 2, want: "\nt"},
+		{name: "the line is gone, pointer below", text: "one", row: 5, want: "one"},
+		{name: "the line is gone, pointer above", text: "one\ntwo", row: 0, want: "one\ntwo"},
+		{name: "nothing is left", text: "", row: 0, want: ""},
+	} {
+		b := fromText("one\na long line\nthree")
+		b.StartDrag(1, 8)
+		b.Lines = fromText(c.text).Lines
+		b.Cur = b.ClampPos(b.Cur)
+		b.SetCursorDrag(c.row, 0)
+		if got := b.SelectedText(); got != c.want {
+			t.Errorf("%s: selected %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
 // A device or a FIFO, also behind a symlink, is not read into a buffer.
 func TestOpenRefusesWhatIsNotARegularFile(t *testing.T) {
 	dir := t.TempDir()
