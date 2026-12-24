@@ -10,8 +10,8 @@
 //   - 文言は訳した後の文字列で、制御文字は見える印に替えてある（本文の Text の行だけは元の文字のまま。位置を
 //     rune で数えるため）。UI はそのまま出してよい。
 //   - 色はテーマの上の名前（style.Style）。
-//   - Span.Link が ActionPrefix で始まるものは、押せる印。UI は押されたら、その文字列を core に返す
-//     （Core.Press）。
+//   - Span.Link が ActionPrefix で始まるものは、押せる印。その後ろは操作の名前（core の Press で始まる定数）で、
+//     UI は押されたら、その名前の操作を呼ぶ。
 package view
 
 import (
@@ -111,6 +111,7 @@ type Tree struct {
 	Focused bool   // キーを受けている
 	Guides  bool   // 入れ子の線を引き、開閉の無い項目も、開閉の印の幅を空ける
 	Glyphs  bool   // 開閉の印に、アイコンのフォント（Nerd Font）の字を使う
+	Give    Give   // 名前を縮めても入りきらない行で、右端のもの（Node.Right）をどうするか
 	Empty   string // 項目が無いときの文言
 }
 
@@ -173,7 +174,7 @@ type Bar struct {
 	Give   Give         // 入りきらないときの Right の減らし方
 }
 
-// Give は、帯が入りきらないときの Right の減らし方。
+// Give は、入りきらないときの、右端のもの（Right）の減らし方。
 type Give string
 
 const (
@@ -235,7 +236,7 @@ func On(s style.Span, bg style.Style) style.Span {
 	return s
 }
 
-// Button は、押すと action を core に返す s（Core.Press）。
+// Button は、押すと action の操作をする s。
 func Button(s style.Span, action string) style.Span {
 	s.Link = ActionPrefix + action
 	return s

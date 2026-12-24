@@ -227,7 +227,7 @@ func TextImages(images []markdown.PreviewImage) []view.Image {
 // image under it.
 func (a *Core) imageView(t *Tab, r PaneRoom, current bool) view.Text {
 	p := a.BuildImagePane(t, r.Cols, r.Rows)
-	lines := []textline.Line{textline.Plain(0, []style.Span{view.Say("  "+a.say(p.Caption), style.StyleLineNo)})}
+	lines := []textline.Line{textline.Plain(0, []style.Span{view.Say(ansi.Truncate("  "+a.say(p.Caption), r.Cols, "…"), style.StyleLineNo)})}
 	var images []view.Image
 	if im := p.Image; im != nil && r.Rows > 1 {
 		images = []view.Image{{Row: 1, Rows: r.Rows - 1, Col: 0, Blob: im.Blob, W: im.Width, H: im.Height}}

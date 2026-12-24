@@ -17,6 +17,7 @@ type (
 	Scroll    = view.Scroll
 	TreeNode  = view.Node
 	Fold      = view.Fold
+	Give      = view.Give
 )
 
 // ActionPrefix begins the Span.Link of a button; what follows is one of the

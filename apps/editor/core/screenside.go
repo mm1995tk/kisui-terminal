@@ -91,6 +91,7 @@ func (a *Core) filesTree(h int) view.Tree {
 		Focused: a.FocusIn(FocusExplorer),
 		Guides:  true,
 		Glyphs:  e.Icons,
+		Give:    view.GiveNone,
 		Empty:   "",
 	}
 }
@@ -133,6 +134,7 @@ func (a *Core) changesTree(h int) view.Tree {
 		Focused: a.FocusIn(FocusChanges),
 		Guides:  false,
 		Glyphs:  false,
+		Give:    view.GiveCut,
 		Empty:   empty,
 	}
 }

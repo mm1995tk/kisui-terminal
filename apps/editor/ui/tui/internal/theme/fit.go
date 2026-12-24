@@ -14,11 +14,11 @@ func HexRGB(h string) [3]int {
 	return [3]int{int(v >> 16 & 255), int(v >> 8 & 255), int(v & 255)}
 }
 
-// FitStyled fits s into w cells and paints the padding with st.
+// FitStyled fits s into w cells and paints the padding with st, also the cell that
+// is left when the edge cuts a wide character.
 func FitStyled(s string, w int, st interface{ Render(...string) string }) string {
-	sw := ansi.StringWidth(s)
-	if sw > w {
-		return ansi.Truncate(s, w, "")
+	if ansi.StringWidth(s) > w {
+		s = ansi.Truncate(s, w, "")
 	}
-	return s + st.Render(fmt.Sprintf("%*s", w-sw, ""))
+	return s + st.Render(fmt.Sprintf("%*s", max(0, w-ansi.StringWidth(s)), ""))
 }

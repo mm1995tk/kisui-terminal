@@ -107,18 +107,20 @@ func fitBar(b core.Bar, w int) (left, right []core.Span) {
 	return cutSpans(append(left, b.Tail...), room), right
 }
 
-// cutSpans is the first w cells of spans.
+// cutSpans is the first w cells of spans. Nothing follows a span that is cut: a
+// cell left before a wide character stays free.
 func cutSpans(spans []core.Span, w int) []core.Span {
 	out := make([]core.Span, 0, len(spans))
 	for _, s := range spans {
-		if s.Text = ansi.Truncate(s.Text, max(0, w), ""); s.Text == "" {
-			if w <= 0 {
-				break
-			}
-			continue
+		full := ansi.StringWidth(s.Text)
+		s.Text = ansi.Truncate(s.Text, max(0, w), "")
+		if s.Text != "" {
+			out = append(out, s)
 		}
-		w -= ansi.StringWidth(s.Text)
-		out = append(out, s)
+		if full > w {
+			break
+		}
+		w -= full
 	}
 	return out
 }

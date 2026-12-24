@@ -70,10 +70,14 @@ func node(t core.Tree, n core.TreeNode, w int) string {
 	for _, s := range n.Right {
 		tail += draw(s, fg)
 	}
-	avail := w - ansi.StringWidth(tail)
+	rest := theme.BgFg(bg, fg)
+	avail := max(0, w-ansi.StringWidth(tail))
 	n.Label.Text = ansi.Truncate(n.Label.Text, max(0, avail-ansi.StringWidth(head)), "…")
 	line := head + draw(n.Label, fg)
-	return theme.FitStyled(line, avail, theme.BgFg(bg, fg)) + tail
+	if t.Give == core.GiveCut { // what stands before the name stays
+		avail = max(avail, ansi.StringWidth(head))
+	}
+	return theme.FitStyled(theme.FitStyled(line, avail, rest)+tail, w, rest)
 }
 
 // foldMark is the chevron before a name. In a tree with guides a name without

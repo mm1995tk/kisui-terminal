@@ -126,6 +126,9 @@ func TestBuildImagePane(t *testing.T) {
 	if p.Image != nil || !strings.Contains(tr(p.Caption), "boom") {
 		t.Fatalf("pane = %+v", p)
 	}
+	if first := strings.TrimSpace(ansi.Strip(a.drawLines(a.core.Tabs.All()[1], 8, 4)[0])); !strings.HasSuffix(first, "…") {
+		t.Errorf("a reason that does not fit ends with %q", first)
+	}
 	lines := a.drawLines(a.core.Tabs.All()[1], 30, 4)
 	if len(lines) != 4 {
 		t.Fatalf("got %d lines", len(lines))
