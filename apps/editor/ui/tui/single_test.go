@@ -110,6 +110,13 @@ func TestSingleQuitAndClose(t *testing.T) {
 	if isQuit(a.effectCmd(a.core.ExecCommand("q")...)) {
 		t.Fatal(":q quit with unsaved changes")
 	}
+	if isQuit(a.effectCmd(a.core.HandleKey(textKey("n"))...)) || a.core.CurText() == nil {
+		t.Fatal("n quit")
+	}
+	a.core.CloseTab(false)
+	if !isQuit(a.effectCmd(a.core.HandleKey(textKey("y"))...)) {
+		t.Fatal("y did not quit")
+	}
 }
 
 func TestSingleNewFileCreatedOnSave(t *testing.T) {

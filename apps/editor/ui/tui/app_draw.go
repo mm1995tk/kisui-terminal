@@ -237,10 +237,10 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 
 	for _, p := range popups {
 		switch p.Name {
-		case core.PopupFind, core.PopupCmdline, core.PopupConfirm:
+		case core.PopupFind, core.PopupCmdline:
 			// on a row of the frame, not over it: drawPane, below, and the status line
 		case core.PopupPoint, core.PopupCompletion, core.PopupHover, core.PopupSignature, core.PopupCard, core.PopupComposer, core.PopupMenu,
-			core.PopupPalette, core.PopupSearch, core.PopupContext, core.PopupProposal, core.PopupKeys, core.PopupTrust:
+			core.PopupPalette, core.PopupSearch, core.PopupContext, core.PopupProposal, core.PopupKeys, core.PopupTrust, core.PopupConfirm:
 			if b, ok := a.drawPopup(p, l); ok {
 				rows = core.OverlayCells(rows, b.Rows, b.X, b.Y)
 			}
