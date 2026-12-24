@@ -43,6 +43,9 @@ const (
 //     runs on; no pane), or the absolute path of a file
 //     (a video, image or PDF pane, by its kind).
 //
+//   - "open-text": show the text file Target (an absolute path) in a pane to read
+//     (the prototype of the editor's screen; core/server/textview.go).
+//
 //   - "split": split the terminal Pane in the direction Dir ("right", "down", "left" or "up") and
 //     start a new terminal in it: its shell, or the command Argv (its first word is
 //     an absolute path; the new terminal ends with the command) in Cwd. Env is

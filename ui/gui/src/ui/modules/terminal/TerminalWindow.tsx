@@ -37,6 +37,8 @@ function kindLabel(kind: PaneCell["kind"]): string {
       return T("termWindow.kind.image");
     case "pdf":
       return T("termWindow.kind.pdf");
+    case "text":
+      return T("termWindow.kind.text");
   }
 }
 

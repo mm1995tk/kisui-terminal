@@ -32,6 +32,21 @@ kisui-terminal（`kisui`）と、欄の中で動く shj は、版がずれるこ
 
 shj の一般の操作の仕組み（skill や herdr の連携も使う）なので、shijimi-editor が持ち主で、今は版を付けない。足すのは新しい命令（`cmd`）で、知らない命令は shj がエラーで返す。意味を変える・消す必要が出たら、そのときに版を足す。
 
+### 行を渡す口（試作）
+
+`shj --text-view <ファイル>` は、画面を描かずに、ファイルの行をデータで渡す（`ui/textview`）。GUI の編集画面の、スクロールの試作のためのもの。試作の間は、kisui と一緒に配った同じコミットの shj だけが相手なので、版は付けない。ヘルプには出さない。
+
+標準入出力で、1 行に 1 つの JSON を送り合う。標準入力が終わると、shj も終わる。
+
+| 向き | 内容 |
+| --- | --- |
+| shj → kisui | 最初に 1 回 `{event: "opened", total, cols, colors}`。開けなければ `{event: "failed", error}` を出して終わる |
+| kisui → shj | `{id, from, to}`。行 `[from, to)` を頼む |
+| shj → kisui | `{id, rev, from, lines: [{t: [[色の名前, 文字], …], g?: [桁, …], cut?}]}`。1 回に 2000 行まで。4000 文字を超える行は切って `cut` を付ける |
+| shj → kisui | `{event: "changed", rev}`。色が付いたので、前に渡した行は古い |
+
+色を付けるのは別に動かすので、最初の行は色の無いまますぐに渡せる。色の名前は `core/internal/base/style` のもの。
+
 ## 版の履歴
 
 | 版 | 内容 |

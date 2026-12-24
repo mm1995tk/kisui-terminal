@@ -122,6 +122,8 @@ describe("メインウィンドウの CSS の並び", () => {
       "ui/styles/jetbrains-mono.css",
       "ui/styles/symbols-nerd-font.css",
       "ui/modules/terminal/terminal.css",
+      // 文字のペイン（試作。.text-* の規則だけを持ち、ほかの CSS と規則が重ならない）
+      "ui/main-window/content/text/text.css",
       "ui/main-window/content/EmptyWorkspace.module.css",
       // DB のタブの画面（#347。CSS Modules なので、クラス名はほかと重ならない）
       "ui/modules/db/DbTabView.module.css",

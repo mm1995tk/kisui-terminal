@@ -631,6 +631,7 @@ export const ja: Record<Key, string> = {
     "このタブのマシンにつながっていないので、ペインを出せません。",
   "termWindow.kind.terminal": "ターミナル",
   "termWindow.kind.video": "動画",
+  "termWindow.kind.text": "文字",
   "termWindow.kind.image": "画像",
   "termWindow.kind.pdf": "PDF",
   "termWindow.focused": "フォーカス中",
@@ -995,6 +996,7 @@ export const ja: Record<Key, string> = {
   "file.kind.video": "動画",
   "file.kind.image": "画像",
   "file.kind.pdf": "PDF",
+  "file.kind.text": "文字",
   "file.kind.other": "ファイル",
   "file.closePane": "{what}のペインを閉じる",
   "file.loading": "{what}を取っています… {percent}%",
@@ -1002,6 +1004,8 @@ export const ja: Record<Key, string> = {
   "file.fetchFailed": "{what}を取れませんでした：{reason}",
   "file.wrongType":
     "{what}を開けません：このペインが扱う形式のファイルではありません（{path}）",
+  "text.meter":
+    "更新 {fps} 回/秒・最長 {worst} ms・空白 {blank} 回・取り寄せ {fetch} ms",
   "video.closePane": "動画のペインを閉じる",
   "video.unsupported": "この動画は再生できません（形式に対応していません）",
   "video.loading": "動画を取っています… {percent}%",

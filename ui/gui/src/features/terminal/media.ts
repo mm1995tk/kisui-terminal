@@ -36,7 +36,7 @@ export const MAX_VIDEO_BYTES = MAX_BYTES.video!;
 /** 欄の見出しや失敗の理由に出す、種類の呼び名。 */
 export function fileLabel(kind: string): string {
   return T(
-    kind === "video" || kind === "image" || kind === "pdf"
+    kind === "video" || kind === "image" || kind === "pdf" || kind === "text"
       ? `file.kind.${kind}`
       : "file.kind.other",
   );

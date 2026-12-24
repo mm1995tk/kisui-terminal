@@ -688,6 +688,7 @@ func TestHandoverVersion1IsReadNotWritten(t *testing.T) {
 		mics:       micTable{mu: sync.Mutex{}, next: 0, m: nil},
 		db:         nil,
 		proxy:      nil,
+		texts:      nil,
 		opMu:       sync.RWMutex{},
 		ho:         nil,
 		handedOver: false,

@@ -41,6 +41,7 @@ import {
 } from "../../modules/terminal/env.ts";
 import { FileView } from "./media/FileView.tsx";
 import { VideoView } from "./media/VideoView.tsx";
+import { TextView } from "./text/TextView.tsx";
 import { EmptyWorkspace } from "./EmptyWorkspace.tsx";
 import { DbTabView } from "../../modules/db/DbTabView.tsx";
 import { openKeyList } from "../commands/KeyListDialog.tsx";
@@ -87,6 +88,7 @@ export function ContentArea(props: {
     termExtras,
     termActiveExtra,
     readExtra,
+    textPort,
     zoomed,
   } = props.terminals;
   const { tabs } = props.browserTabs;
@@ -131,20 +133,33 @@ export function ContentArea(props: {
           active={termDetached() ? undefined : termActive()}
           extras={termDetached() ? NO_EXTRAS : termExtras()}
           activeExtra={termDetached() ? undefined : termActiveExtra()}
-          renderExtra={(v) => (
-            <Dynamic
-              component={v.pane.kind === "video" ? VideoView : FileView}
-              pane={v.pane}
-              read={readExtra(v.pane)}
-              active={v.active()}
-              hidden={v.hidden()}
-              place={v.place()}
-              onFocus={v.onFocus}
-              onClose={v.onClose}
-              onLeave={v.onLeave}
-              focusRef={v.focusRef}
-            />
-          )}
+          renderExtra={(v) =>
+            v.pane.kind === "text" ? (
+              <TextView
+                pane={v.pane}
+                port={textPort(v.pane)}
+                active={v.active()}
+                hidden={v.hidden()}
+                place={v.place()}
+                onFocus={v.onFocus}
+                onClose={v.onClose}
+                focusRef={v.focusRef}
+              />
+            ) : (
+              <Dynamic
+                component={v.pane.kind === "video" ? VideoView : FileView}
+                pane={v.pane}
+                read={readExtra(v.pane)}
+                active={v.active()}
+                hidden={v.hidden()}
+                place={v.place()}
+                onFocus={v.onFocus}
+                onClose={v.onClose}
+                onLeave={v.onLeave}
+                focusRef={v.focusRef}
+              />
+            )
+          }
           onActivateExtra={(x) => termGroup()?.activateExtra(x)}
           onCloseExtra={(x) => termGroup()?.closeExtra(x)}
           onLeaveExtra={() => focusTerminal()}
