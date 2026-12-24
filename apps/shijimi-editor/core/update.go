@@ -146,7 +146,7 @@ func (a *Core) HandleKey(in keys.Key) []Effect {
 		return a.HandleContextKey(in)
 	}
 	if a.Cmd.Open {
-		return a.handleCmdlineKey(in)
+		return a.keyOnSide(in, a.handleCmdlineKey)
 	}
 	if a.InResizeMode() {
 		if ResizeExitKey(key) {
@@ -292,10 +292,7 @@ func (a *Core) HandleKey(in keys.Key) []Effect {
 			return cmd
 		}
 	}
-	if l := a.DiffLeft(t); l != nil {
-		return a.keyOnLeft(t, l, in)
-	}
-	return a.dispatchEditorKey(in)
+	return a.keyOnSide(in, a.dispatchEditorKey)
 }
 
 // dispatchEditorKey hands a key to the editor: the find bar, or the keys of the mode.

@@ -22,6 +22,16 @@ type CmdLine struct {
 	from  buffer.Pos
 }
 
+// openCmdLine opens the line of kind (see CmdLine.open) for the text the cursor
+// is in: in a diff, that of the side it is on.
+func (a *Core) openCmdLine(kind string) []Effect {
+	t := a.sideTab()
+	if t != nil && t.Kind() != TabText {
+		t = nil
+	}
+	return a.Cmd.open(kind, t)
+}
+
 // open opens the line of kind (its first character; the rest is typed in
 // it). t is the file the cursor is in, nil when none.
 func (cl *CmdLine) open(kind string, t *Tab) []Effect {
@@ -71,7 +81,7 @@ func (a *Core) handleCmdlineKey(msg keys.Key) []Effect {
 		if v != "" {
 			a.Helix.SearchFor(v, kind == "?")
 			if t := a.CurText(); t != nil {
-				t.Buf.Cur = a.Cmd.from
+				t.Buf.Cur = t.Buf.ClampPos(a.Cmd.from) // the text may have changed since the line opened
 				t.Buf.Anchor = nil
 				a.pushJump()
 				return a.edited(a.Helix.Next(t.Buf, false))

@@ -51,9 +51,9 @@ func defaultCommands() []Command {
 		{Name: msg.T("cmd.splitfocus"), Key: msg.S("Space w h l w"), run: func(a *Core) []Effect { return a.focusOtherPane() }},
 		{Name: msg.T("cmd.splitclose"), Key: msg.S("Space w q o"), run: func(a *Core) []Effect { a.closeSplit(true); return nil }},
 		{Name: msg.T("cmd.find"), Key: msg.S("Ctrl+F / /"), run: func(a *Core) []Effect {
-			return a.Cmd.open("/", a.CurText())
+			return a.openCmdLine("/")
 		}},
-		{Name: msg.T("cmd.goto"), Key: msg.T("cmd.goto.key"), run: func(a *Core) []Effect { return a.Cmd.open("#", a.CurText()) }},
+		{Name: msg.T("cmd.goto"), Key: msg.T("cmd.goto.key"), run: func(a *Core) []Effect { return a.openCmdLine("#") }},
 		{Name: msg.T("cmd.back"), Key: msg.S("Ctrl+O / Alt+←"), run: func(a *Core) []Effect { return a.jumpMove(-1) }},
 		{Name: msg.T("cmd.forward"), Key: msg.S("Ctrl+I / Alt+→"), run: func(a *Core) []Effect { return a.jumpMove(1) }},
 		{Name: msg.T("cmd.undo"), Key: msg.S("u / Ctrl+Z"), run: func(a *Core) []Effect { a.withBuf(func(b *buffer.Buffer) { b.Undo() }); return nil }},

@@ -75,7 +75,7 @@ func (a *Core) edited(outcomes []helix.Outcome) []Effect {
 		case helix.SpaceKey:
 			effs = append(effs, a.spaceKey(o.Key)...)
 		case helix.Prompt:
-			effs = append(effs, a.Cmd.open(o.Kind, a.CurText())...)
+			effs = append(effs, a.openCmdLine(o.Kind)...)
 		case helix.Typed:
 			asked := a.afterTyping(a.CurText(), o.Rune)
 			if !o.Many { // with several cursors no popup opens; what is open or asked for still ends

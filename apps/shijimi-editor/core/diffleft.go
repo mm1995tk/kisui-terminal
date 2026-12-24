@@ -19,7 +19,8 @@ import (
 // everything else (drawing, saving, the review, the commands of Space) keeps to
 // the file's tab. The two sides scroll together: the view is the file's
 // buffer scroll (and sub, below), and the left tab's scroll is made from it
-// before a key and written back after it.
+// before a key and written back after it. The keys of the bottom line (a search,
+// Go to line) act on the side of the cursor in the same way.
 
 // DiffLeft returns the left side of the diff of t when the cursor is there, or
 // nil: the cursor is on the right side, or t has no left side (it is not a
@@ -74,14 +75,25 @@ func (a *Core) FocusDiffSide(left bool) []Effect {
 	return a.SetFocus(FocusEditor)
 }
 
-// keyOnLeft handles in with the cursor on the left side l of the diff of t.
-func (a *Core) keyOnLeft(t, l *Tab, in keys.Key) []Effect {
+// keyOnSide handles a key with handle, on the side of the diff that the cursor
+// is on.
+func (a *Core) keyOnSide(in keys.Key, handle func(in keys.Key) []Effect) []Effect {
+	t := a.Cur()
+	if l := a.DiffLeft(t); l != nil {
+		return a.keyOnLeft(t, l, in, handle)
+	}
+	return handle(in)
+}
+
+// keyOnLeft handles in with handle, with the cursor on the left side l of the
+// diff of t.
+func (a *Core) keyOnLeft(t, l *Tab, in keys.Key, handle func(in keys.Key) []Effect) []Effect {
 	dv := t.Dv
 	l.Buf.ScrollCol = t.Buf.ScrollCol
 	l.Buf.ScrollRow = dv.LeftTop(t.Buf.ScrollRow)
 	top := l.Buf.ScrollRow
 	a.onLeft = true
-	effs := a.dispatchEditorKey(in)
+	effs := handle(in)
 	a.onLeft = false
 	t.Buf.ScrollCol = l.Buf.ScrollCol
 	if l.Buf.ScrollRow != top && len(dv.OldIdx) > 0 { // a key that scrolls (Ctrl+D)
