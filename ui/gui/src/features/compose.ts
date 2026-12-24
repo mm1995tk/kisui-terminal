@@ -26,6 +26,7 @@ import { watchCookieMismatch } from "#apps/browser/features/cookieMismatch.ts";
 import { createDownloads } from "#apps/browser/features/downloads.ts";
 import type { BrowserOs } from "#apps/browser/features/os.ts";
 import { createPages } from "#apps/browser/features/pages.ts";
+import { showTab } from "#apps/browser/features/tabs.ts";
 import { createBrowserTabs } from "#apps/browser/features/tabsStore.ts";
 import { createCommandRunner, type CommandUi } from "./commands/run.ts";
 import { currentTabKind } from "./commands/tabWindow.ts";
@@ -100,6 +101,7 @@ import {
   sharedTree,
 } from "./workspaces/mixed.ts";
 import { createBeside } from "./workspaces/beside.ts";
+import { createLastTab } from "./workspaces/lastTab.ts";
 import { createTabRelay, type TabRelayOs } from "./workspaces/detachedTab.ts";
 import { createTabPanes } from "./workspaces/tabPanes.ts";
 import { createDbCommands } from "#apps/db/features/dbCommands.ts";
@@ -448,6 +450,28 @@ export function createFeatures(deps: {
         workspaces.setGws((s) => setMixedTree(s, id, tree)),
       closePage: (ref) => tabs.closeContent(ref),
     });
+  /** 今出しているタブ（種類の決め方は commands/tabWindow.ts の currentTabKind。コマンドの側と同じ） */
+  const shownTab = (): TabRef | undefined => {
+    const g = workspaces.currentGws();
+    const f = workspaces.focus();
+    const kind = currentTabKind({
+      shownBrowserTab: pages.shownBrowserTab,
+      shownDbTab: db.shownDbTab,
+      focus: workspaces.focus,
+    });
+    if (!g || !kind) return undefined;
+    const id =
+      kind === "browser"
+        ? pages.shownBrowserTab()?.id
+        : kind === "db"
+          ? db.shownDbTab()?.id
+          : undefined;
+    return g.tabs.find((r) =>
+      kind === "terminal"
+        ? r.kind === "term" && r.target === f?.target && r.ws === f.id
+        : r.kind === kind && r.id === id,
+    );
+  };
   const detach = ports.detach
     ? createDetach({
         os: ports.detach,
@@ -460,28 +484,7 @@ export function createFeatures(deps: {
             .gws()
             .list.flatMap((g) => g.tabs)
             .find((r) => holderOf(r) === label),
-        // 今出しているタブ（種類の決め方は commands/tabWindow.ts の currentTabKind。コマンドの側と同じ）
-        shown: () => {
-          const g = workspaces.currentGws();
-          const f = workspaces.focus();
-          const kind = currentTabKind({
-            shownBrowserTab: pages.shownBrowserTab,
-            shownDbTab: db.shownDbTab,
-            focus: workspaces.focus,
-          });
-          if (!g || !kind) return undefined;
-          const id =
-            kind === "browser"
-              ? pages.shownBrowserTab()?.id
-              : kind === "db"
-                ? db.shownDbTab()?.id
-                : undefined;
-          return g.tabs.find((r) =>
-            kind === "terminal"
-              ? r.kind === "term" && r.target === f?.target && r.ws === f.id
-              : r.kind === kind && r.id === id,
-          );
-        },
+        shown: shownTab,
         connected: (r) =>
           r.kind === "browser" ||
           sessions.states()[r.target]?.kind === "connected",
@@ -522,6 +525,32 @@ export function createFeatures(deps: {
         await restoreDetach.restore(tab);
       },
     });
+  // 選んでいるターミナルのタブを覚え、起動したときに戻る（ssh の先のタブは、マシンにつながって一覧に出てから）
+  const lastTab = createLastTab({
+    store,
+    gws: workspaces.gws,
+    currentGws: workspaces.currentGws,
+    shown: shownTab,
+    lastTerm: () => {
+      const f = workspaces.focus();
+      return f ? { target: f.target, ws: f.id } : undefined;
+    },
+    listOf: (target) =>
+      sessions.states()[target]?.kind === "connected"
+        ? sessions.workspaces()[target]?.map((w) => w.id)
+        : undefined,
+    known: (target) =>
+      !sessions.connectsBegun() || sessions.targets().includes(target),
+    answering: () =>
+      sessions.asks().length > 0 || sessions.installing() !== undefined,
+    show: (gid, t) => {
+      // 一覧が空のマシンにワークスペースを作った直後の、そこへ移る返事を待っていたら、それに戻されないようにする
+      workspaces.cancelSwitch();
+      browserTabs.setTabs((s) => showTab(s, gid, null));
+      workspaces.enter(gid, t);
+      focusTerminal();
+    },
+  });
   /**
    * 今出している Terminal tab（その Workspace の id・マシン・そのマシンの kisui serve のワークスペースの id）。
    * Browser tab・Database tab を出している間は、裏に Terminal tab が残っていても undefined（決め方は commands/tabWindow.ts の currentTabKind。コマンドの側と同じ）。
@@ -817,6 +846,7 @@ export function createFeatures(deps: {
     scale,
     proxy,
     detach,
+    lastTab,
     mic,
     commands,
   };

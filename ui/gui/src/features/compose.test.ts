@@ -34,7 +34,9 @@ registerHooks({
 const { createRoot } = await import("solid-js");
 const { createFeatures } = await import("./compose.ts");
 const { LOCAL } = await import("./sessions/shell.ts");
-const { browserKey, termKey, termsOf } = await import("./workspaces/model.ts");
+const { browserKey, gwsOfTerm, termKey, termsOf } =
+  await import("./workspaces/model.ts");
+const { loadLastTab } = await import("./workspaces/lastTab.ts");
 const { displayTabs, joinTab, paneKey } = await import("./workspaces/mixed.ts");
 
 /** ペインごとにプロキシに通せる kisui serve の印。 */
@@ -91,6 +93,8 @@ function fakeShell(
       refuseDir?: "form" | "missing";
       /** closeOnExit のコマンドがすぐ終わる（返事より先に、できた知らせと消えた知らせを送る） */
       exitAtOnce?: boolean;
+      /** つながるのを待たせる（済めばつながる。断れば、つながらない） */
+      connecting?: Promise<void>;
       /** closeOnExit のコマンドが、作った返事のあと、そのタブへのフォーカスの返事より先に終わる */
       exitOnFocus?: boolean;
     }
@@ -177,6 +181,7 @@ function fakeShell(
       return { ...e };
     },
     connect: async (id, target) => {
+      await initial[target]?.connecting;
       connOf.set(id, target);
       serveOf(target);
       lines.forEach((f) => f({ id, line: "@@shj-rpc 1@@" }));
@@ -540,6 +545,8 @@ function start(opts: {
   browser?: boolean;
   store?: KeyValueStore;
   stored?: StoredTabs;
+  /** 設定ファイルのマシンの ssh の行き先 */
+  machines?: string[];
 }) {
   const shell = fakeShell(opts.serves ?? {});
   const browser = fakeBrowser(opts.stored);
@@ -616,11 +623,17 @@ function start(opts: {
     },
   };
   let f!: Features;
+  let quit!: () => void;
   createRoot((dispose) => {
+    quit = dispose;
     disposers.push(dispose);
     f = createFeatures({
       ports,
-      config: [],
+      config: (opts.machines ?? []).map((ssh) => ({
+        ssh,
+        name: null,
+        local: true,
+      })),
       browser: opts.browser ?? false,
       mac: false,
       ui: featureUi,
@@ -629,6 +642,8 @@ function start(opts: {
   });
   return {
     f,
+    /** アプリを終える */
+    quit,
     ui,
     store,
     machines: shell.machines,
@@ -724,6 +739,165 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     f.commands.runCommand({ id: "workspace.last" });
     await settle();
     assert.deepEqual(f.workspaces.focus(), { target: LOCAL, id: "a" });
+  });
+
+  /** ssh の先のマシン dev と「ローカル」を持つ Window を、dev のタブ d2 を選んだまま終えたあとの、次の起動の材料。 */
+  async function quitOnRemote(
+    more?: (x: ReturnType<typeof start>) => Promise<void>,
+  ) {
+    const store = memoryStore();
+    const serves = {
+      [LOCAL]: { ids: ["a", "b"], focus: "a" },
+      dev: { ids: ["d1", "d2"], focus: "d1" },
+    };
+    const x = start({ store, serves, machines: ["dev"], browser: true });
+    await settle();
+    const g = gwsOfTerm(x.f.workspaces.gws(), "dev", "d2")!;
+    x.f.tabs.selectTab(g.id, termKey("dev", "d2"));
+    await settle();
+    await more?.(x);
+    x.quit();
+    /** 次の起動。dev へは、connect を呼ぶとつながり、fail を呼ぶとつながらない */
+    const again = (dev: { ids?: string[] } = {}) => {
+      let connect!: () => void;
+      let fail!: () => void;
+      const connecting = new Promise<void>((ok, no) => {
+        connect = ok;
+        fail = () => no(new Error("ssh"));
+      });
+      connecting.catch(() => {});
+      const y = start({
+        store,
+        serves: { ...serves, dev: { ...serves.dev, ...dev, connecting } },
+        machines: ["dev"],
+        browser: true,
+      });
+      return { ...y, connect, fail };
+    };
+    return { again };
+  }
+  const D2 = { target: "dev", id: "d2" };
+  const A = { target: LOCAL, id: "a" };
+
+  it("起動：ssh の先のタブを選んだまま終えたら、つながるまでは「ローカル」のタブを出し、つながって一覧に出たら、選んでいたタブに戻る", async () => {
+    const { again } = await quitOnRemote();
+    const { f, ui, serve, connect } = again();
+    await settle();
+    // ワークスペースも別（起動した直後は「ローカル」の kisui serve のフォーカス）
+    assert.deepEqual(f.workspaces.focus(), A);
+    ui.length = 0;
+    connect();
+    await settle();
+    assert.deepEqual(f.workspaces.focus(), D2);
+    assert.equal(serve("dev").focus, "d2");
+    assert.ok(ui.includes("focusTerminal"));
+    // 戻ったあとは、選んだとおりに移る
+    f.tabs.selectTab(
+      gwsOfTerm(f.workspaces.gws(), LOCAL, "b")!.id,
+      termKey(LOCAL, "b"),
+    );
+    await settle();
+    assert.deepEqual(f.workspaces.focus(), { target: LOCAL, id: "b" });
+  });
+
+  it("起動：つながる前にもう一度終えても・つながらなくても、選んでいた ssh の先のタブは忘れず、次の起動で戻る", async () => {
+    const { again } = await quitOnRemote();
+    const first = again();
+    await settle();
+    first.quit();
+    const second = again();
+    await settle();
+    second.fail();
+    await settle();
+    assert.deepEqual(second.f.workspaces.focus(), A);
+    second.quit();
+    const third = again();
+    await settle();
+    third.connect();
+    await settle();
+    assert.deepEqual(third.f.workspaces.focus(), D2);
+  });
+
+  it("起動：つながるのを待つ間に、人が何か操作した・別のタブが選ばれたら、戻らない。そのとき出していたタブを覚える", async () => {
+    for (const act of [
+      (x: Features) => x.lastTab.touched(),
+      (x: Features) =>
+        x.tabs.selectTab(
+          gwsOfTerm(x.workspaces.gws(), LOCAL, "b")!.id,
+          termKey(LOCAL, "b"),
+        ),
+    ]) {
+      const { again } = await quitOnRemote();
+      const { f, connect, quit } = again();
+      await settle();
+      act(f);
+      await settle();
+      const now = f.workspaces.focus();
+      assert.equal(now?.target, LOCAL);
+      connect();
+      await settle();
+      assert.deepEqual(f.workspaces.focus(), now);
+      quit();
+      const next = again();
+      next.connect();
+      await settle();
+      assert.deepEqual(next.f.workspaces.focus(), now);
+    }
+  });
+
+  it("起動：つなぐための問い（ssh の質問）に答えるのは、操作に数えない", async () => {
+    const { again } = await quitOnRemote();
+    const { f, ask, connect } = again();
+    await settle();
+    ask({
+      id: "c1",
+      target: "dev",
+      requestId: 1,
+      prompt: "Password:",
+    } as never);
+    f.lastTab.touched();
+    f.sessions.reply(1, "x");
+    connect();
+    await settle();
+    assert.deepEqual(f.workspaces.focus(), D2);
+  });
+
+  it("起動：選んでいた ssh の先のタブが閉じられていたら、出しているタブのまま、それを覚える", async () => {
+    const { again } = await quitOnRemote();
+    const { f, connect, store } = again({ ids: ["d1"] });
+    connect();
+    await settle();
+    assert.deepEqual(f.workspaces.focus(), A);
+    assert.deepEqual(loadLastTab(store), { target: LOCAL, ws: "a" });
+  });
+
+  it("起動：同じワークスペースの、種類の違う Pane を並べた Tab で、ssh の先のターミナルかページにキーを向けて終えても、その Tab に戻る", async () => {
+    for (const on of ["term", "page"] as const) {
+      const { again } = await quitOnRemote(async ({ f }) => {
+        // d2 とページを並べた Tab と、「ローカル」のタブ a を、1 つのワークスペースにまとめる
+        const g = f.workspaces.currentGws()!.id;
+        const leaf = paneKey("dev", "d2", "t-d2");
+        await f.beside.port.add("browser", "right", leaf);
+        await settle();
+        const page = f.pages.shownBrowserTab()!.id;
+        assert.ok(f.tabs.moveTabToWorkspace(termKey(LOCAL, "a"), g));
+        await settle();
+        f.tabs.activateTab(
+          g,
+          on === "page"
+            ? { kind: "browser", id: page }
+            : { kind: "term", target: "dev", ws: "d2", title: "" },
+        );
+        await settle();
+        assert.equal(f.tabPanes.shown()?.refs.length, 2);
+      });
+      const { f, connect } = again();
+      await settle();
+      assert.deepEqual(f.workspaces.focus(), A);
+      connect();
+      await settle();
+      assert.deepEqual(f.workspaces.focus(), D2, on);
+    }
   });
 
   it("Workspace switcher の名前の欄で作るタブは、フォーカスしているペインの cwd を求める（#558）", async () => {

@@ -240,8 +240,10 @@ export function createDetach(deps: {
       },
       (now, was) => {
         const label = windowToRaise(now, was, quiet);
-        // 開き直しの印は、出しているタブとして 1 度見たら外す（あとで Window が替わったとき・選び直したときは、前に出す）
-        if (now !== was) quiet.delete(now.split("\n")[0]);
+        // 開き直しの印は、出しているタブの Window として 1 度見たら外す（あとで Window が替わったとき・選び直したときは、前に出す）。
+        // まだ Window が無いうちは残す：起動したときに選んでいたタブに戻る（lastTab.ts）のが、開き直しの途中になることがある
+        const [key, held] = now.split("\n");
+        if (now !== was && held) quiet.delete(key);
         if (label) os.focusWindow(label).catch(() => {});
       },
     ),

@@ -17,6 +17,7 @@ import {
   type KeyLike,
 } from "../../features/commands/guiKeys.ts";
 import type { ShellApi } from "../../features/sessions/shell.ts";
+import { isOperationKey } from "../../features/workspaces/lastTab.ts";
 import type { TermGroup } from "#apps/terminal/features/group.ts";
 import { setLeaderPath } from "./commands/LeaderMenu.tsx";
 import type { WindowEls } from "./els.ts";
@@ -44,6 +45,8 @@ export function createGuiKeys(deps: {
   /** 種類の違う Pane を並べた Tab を出しているか（どの Pane も見えている） */
   mixedShown: () => boolean;
   runCommand: (c: Command) => void;
+  /** 人が何か操作した（キーを打った・画面を押した・スクロールした） */
+  touched: () => void;
   /** リーダーを閉じた（続けてワークスペースを移る間は隠していた、App がサイドバーに出すものを出す） */
   endWalk: () => void;
   focusUi: Pick<
@@ -80,6 +83,7 @@ export function createGuiKeys(deps: {
   // 何を受けるかは、コマンドの表（commands.ts）が決める。リーダーに入っていないときは、その表のキーに当たるものだけを受け、
   // ほかのキーは今までどおりターミナル（shj やシェル）に届く
   const onGuiKey = (e: KeyboardEvent) => {
+    if (isOperationKey(e, IS_MAC)) deps.touched();
     const routed = route(router, e, {
       mac: IS_MAC,
       dialogOpen: !!document.querySelector("dialog[open]"),
@@ -115,6 +119,11 @@ export function createGuiKeys(deps: {
   window.addEventListener("keyup", onGuiKeyUp, true);
   window.addEventListener("blur", leaveLeader);
   window.addEventListener("pointerdown", leaveLeader, true);
+  window.addEventListener("pointerdown", deps.touched, true);
+  window.addEventListener("wheel", deps.touched, {
+    capture: true,
+    passive: true,
+  });
   // await の後は Owner が無いので、onCleanup は先に登録する
   const offs: (() => void)[] = [];
   onCleanup(() => {
@@ -122,11 +131,14 @@ export function createGuiKeys(deps: {
     window.removeEventListener("keyup", onGuiKeyUp, true);
     window.removeEventListener("blur", leaveLeader);
     window.removeEventListener("pointerdown", leaveLeader, true);
+    window.removeEventListener("pointerdown", deps.touched, true);
+    window.removeEventListener("wheel", deps.touched, true);
     offs.forEach((f) => f());
   });
 
   /** ページにキーがあったときに押されたキー（リーダー・Shortcut と、リーダーに入ったあと画面に移るまでのキー）。 */
   function onPageKey(e: KeyLike) {
+    deps.touched();
     deps.focusUi.markPageReturn();
     const routed = route(router, e, {
       mac: IS_MAC,
