@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { SendQueue } from "./sendQueue.ts";
+import { EARLY_MAX, EARLY_MS, SendQueue } from "./sendQueue.ts";
 
 function setup() {
-  const s = { up: true, posted: [] as string[][] };
+  const s = { up: true, now: 0, posted: [] as string[][] };
   const { send } = new SendQueue(
     (ms) => s.posted.push(ms.map((m) => m.t)),
     () => s.up,
+    () => s.now,
   );
   return { s, send };
 }
@@ -61,5 +62,22 @@ describe("SendQueue", () => {
       ["text"],
       ["attach"],
     ]);
+  });
+
+  it("長く待ったか、たくさん打ったら、attach の前に打ったものを全部捨てる", async () => {
+    for (const [n, wait] of [
+      [1, EARLY_MS + 1],
+      [EARLY_MAX + 1, 0],
+    ] as const) {
+      const { s, send } = setup();
+      for (let i = 0; i < n; i++) send({ t: "text", text: "a" });
+      s.now = wait;
+      send({ t: "text", text: "b" });
+      send({ t: "attach" });
+      await Promise.resolve();
+      send({ t: "text", text: "c" });
+      await Promise.resolve();
+      assert.deepEqual(s.posted, [["attach"], ["text"]]);
+    }
   });
 });
