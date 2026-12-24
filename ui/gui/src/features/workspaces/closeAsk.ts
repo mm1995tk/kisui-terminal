@@ -41,7 +41,7 @@ export function worstOf(
   return got.includes("running") ? "running" : undefined;
 }
 
-/** 行の中で聞く問い（ワークスペースと、タブの 2 つの持ち主）を、画面の 1 つの場所からまとめて扱う。 */
+/** 閉じてよいかの問い（ワークスペースと、タブの 2 つの持ち主）を、画面の 1 つの場所からまとめて扱う。 */
 export function closeAsks(
   ws: {
     confirmClose: () => CloseAsk | null;
@@ -61,6 +61,11 @@ export function closeAsks(
   return {
     /** place で聞いているもの（signal として読める） */
     at,
+    /** 保存していないものを捨てて閉じてよいかを、聞いている間か（signal として読める） */
+    discarding: () =>
+      [ws.confirmClose(), tabs.confirmCloseTab()].some(
+        (a) => a?.loss === "unsaved",
+      ),
     /** place の問いに答えた */
     answer(place: AskPlace, yes: boolean) {
       const a = at(place);

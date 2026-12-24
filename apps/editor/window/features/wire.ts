@@ -474,6 +474,8 @@ export type ToEditor =
   | { t: "focus"; on: boolean }
   /** side を見せているか（見えなくしていれば、キーを side に残せない） */
   | { t: "sideOpen"; on: boolean }
+  /** 変更を捨てて閉じてよいかを、kisui が利用者に聞いている間か（その間、shj は自動で保存しない） */
+  | { t: "discardAsked"; on: boolean }
   | { t: "opened"; error: string }
   | { t: "terminalFailed"; error: string }
   | { t: "close" };

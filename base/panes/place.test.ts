@@ -2,7 +2,13 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { barPlace, draggedRatio, isBehind, panePlace } from "./place.ts";
+import {
+  barPlace,
+  draggedRatio,
+  isBehind,
+  OTHERS_HEIGHT,
+  panePlace,
+} from "./place.ts";
 import { layoutBars, layoutRects, type PaneLayout } from "./tree.ts";
 
 /** 左に a、右の上に b、右の下に c。 */
@@ -40,11 +46,17 @@ describe("panePlace", () => {
     assert.equal(panePlace(row, "b", false, 8).width, "calc(37.5% - 8px)");
   });
 
-  it("1 つだけのとき・1 つだけを出しているときは全体に広げ、木に無い Pane は出さない", () => {
+  it("1 つだけのときは全体に広げ、木に無い Pane は出さない", () => {
     const one = layoutRects({ pane: "a" });
     assert.deepEqual(panePlace(one, "a", false, 8), { inset: "0" });
-    assert.deepEqual(panePlace(rects, "b", true, 8), { inset: "0" });
+    assert.deepEqual(panePlace(one, "a", true, 8), { inset: "0" });
     assert.deepEqual(panePlace(rects, "x", false, 8), { display: "none" });
+  });
+
+  it("1 つだけを出しているときは、隠している数を出す行を上に空けて広げる", () => {
+    assert.deepEqual(panePlace(rects, "b", true, 8), {
+      inset: `${OTHERS_HEIGHT}px 0 0`,
+    });
   });
 });
 

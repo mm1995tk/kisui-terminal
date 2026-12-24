@@ -31,6 +31,7 @@ import {
   gwsOfTerm,
   shownBrowserId,
 } from "#gui/features/workspaces/model.ts";
+import { fromAlias, portOfUrl, toAlias } from "./loopback.ts";
 import { toLoadError } from "./loadError.ts";
 import { createPageWaiters } from "./pageWaiters.ts";
 import { isNewTab, NEW_TAB_URL } from "./newTab.ts";
@@ -58,6 +59,8 @@ export function createPages(deps: {
   openUrlExternally: OpenUrlExternally;
   /** ブラウザのタブを閉じる（出すタブの移り先も決める。features/workspaces/tabs/controller.ts の removeTab） */
   removeTab: (id: string, back?: string) => void;
+  /** プロキシの単位 scope に、リモートのマシンのポート port が手元の 127.0.0.1 の local に中継されていることを伝える */
+  relayToProxy: (scope: string, port: number, local: number) => Promise<void>;
   setFocusError: ReportProblem;
   /** 今使っているペイン（ブラウザのタブを出していればそのページ）にキーを向ける */
   focusTerminal: () => void;
@@ -175,12 +178,31 @@ export function createPages(deps: {
    * 戻る・進むで前の中継の URL に戻ることもあるので、対応は足すだけにし、捨てるのはタブを閉じたときだけ
    */
   const relays = new Map<string, readonly Relayed[]>();
+  /**
+   * プロキシ（#409）に通したタブが使った、ループバックの別名（loopback.ts）。通すのをやめたあとに、前のページの知らせが届くことも
+   * あるので、捨てない（通すたびに 1 つ増えるだけ）
+   */
+  const aliases = new Set<string>();
+  /** ページから届いた URL を、元の URL に戻す（プロキシの別名と、リモートのマシンの中継）。 */
+  const originalUrl = (tab: string, url: string) =>
+    unrelay(fromAlias(url, aliases), relays.get(tab));
   /** タブ tab で url を開くときに、ページに実際に開かせる URL を得て、中継の対応を覚える。 */
   async function resolveFor(
-    tab: Pick<BrowserTab, "id" | "target">,
+    tab: Pick<BrowserTab, "id" | "target" | "proxy">,
     url: string,
   ): Promise<string> {
     const opened = await resolveTabUrl(tab.target, url);
+    const { scope, loopback } = tab.proxy ?? {};
+    if (scope !== undefined && loopback !== undefined) {
+      const alias = toAlias(url, loopback);
+      if (alias !== url) {
+        // リモートのマシンのものは、中継の待ち受け口をプロキシに教える（プロキシが、別名のポートからそこへつなぐ）
+        if (relayedOf(url, opened))
+          await deps.relayToProxy(scope, portOfUrl(url), portOfUrl(opened));
+        aliases.add(loopback);
+        return alias;
+      }
+    }
     const r = relayedOf(url, opened);
     if (r) relays.set(tab.id, addRelayed(relays.get(tab.id) ?? [], r));
     return opened;
@@ -302,7 +324,7 @@ export function createPages(deps: {
       id: e.tab,
       target: from.target,
       workspace: from.workspace,
-      url: unrelay(e.url, r),
+      url: originalUrl(from.id, e.url),
       title: "",
       incognito: from.incognito,
       // 開いた元と同じデータを使うので、元がプロキシ（#409）に通していれば、同じプロキシに通る
@@ -475,7 +497,7 @@ export function createPages(deps: {
       offs.push(
         await onTabPage((e) => {
           // 中継で開いているタブは、元の URL に戻して覚える（入力欄にも元の URL を出す）
-          const url = unrelay(e.url, relays.get(e.tab));
+          const url = originalUrl(e.tab, e.url);
           // 読み込みが失敗したまま終わった知らせ（Linux の WebKitGTK は、失敗のあとに前のページの URL で「終わった」を知らせる）は、
           // タブの URL を書き換えない
           const failed =
@@ -495,7 +517,7 @@ export function createPages(deps: {
             updateTab(t, e.tab, {
               loadError: toLoadError(
                 // 中継で開いているタブは、元の URL で出す
-                { ...e, url: unrelay(e.url, relays.get(e.tab)) },
+                { ...e, url: originalUrl(e.tab, e.url) },
                 t.tabs.find((x) => x.id === e.tab)?.url ?? "",
               ),
             }),

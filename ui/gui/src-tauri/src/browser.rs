@@ -214,6 +214,8 @@ struct TabInfo {
     /// 通信を記録するプロキシ（#409）に通したタブか。ページが開いた新しい Window のタブは、開いた元と同じデータを使うので、
     /// 開いた元のものを引き継ぐ（browser_load.rs が、プロキシの失敗の応答を、読み込みの失敗として扱う）
     proxied: bool,
+    /// 通したタブで、localhost などのページを開くときの別名の土台（browser_capture.rs の `loopback_script`）。`proxied` と同じく引き継ぐ
+    loopback: Option<String>,
 }
 
 /// 開いているタブ（id → 覚えること）。
@@ -795,6 +797,7 @@ fn open_popup(
             features,
             incognito: info.incognito,
         },
+        info.loopback.as_deref(),
     );
     let v = match holder.add_child(
         builder,
@@ -889,12 +892,14 @@ struct PageScript {
 }
 
 /// タブのページに入れるスクリプト（キー・パスキー・macOS の `window.close`）。
-/// `passkey_sites` は、パスキーのサイト（設定に書いたときだけ。passkey.rs）。
+/// `passkey_sites` は、パスキーのサイト（設定に書いたときだけ。passkey.rs）。`loopback` は、プロキシに通したタブの、localhost などの
+/// 別名の土台（browser_capture.rs）。
 fn page_scripts(
     nonce: &str,
     keys: &[KeySpec],
     passkey_sites: Option<&[String]>,
     data: &Data,
+    loopback: Option<&str>,
 ) -> Vec<PageScript> {
     // macOS で、ページが開いた新しい Window は、WebKit が渡す設定（開いた元の設定の写し）で作る。スクリプトの入れ物
     // （WKUserContentController）は開いた元と同じ 1 つなので、ここで足すと開いた元のタブにも入り、重なる。
@@ -907,6 +912,13 @@ fn page_scripts(
         isolated: true,
         source: key_script(nonce, keys),
     }];
+    if let Some(base) = loopback {
+        out.push(PageScript {
+            all_frames: true,
+            isolated: false,
+            source: crate::browser_capture::loopback_script(base),
+        });
+    }
     // パスキーのサイトを設定に書いたときだけ、パスキーを捕まえるスクリプトも入れる（passkey.rs）。
     // シークレットのタブには入れない（外のブラウザから写した Cookie は外のブラウザに残り、「残さない」と食い違うため）。
     // 捕まえるスクリプトはページの世界で動かし（ページが呼ぶ navigator.credentials を差し替える）、殻に知らせるスクリプト
@@ -1152,6 +1164,7 @@ fn tab_builder(
     nonce: String,
     keys: &[KeySpec],
     data: Data,
+    loopback: Option<&str>,
 ) -> (WebviewBuilder<tauri::Wry>, Vec<PageScript>) {
     // DevTools（ブラウザのタブの Dialog の `i`。#205）はタブのページで使う（メインの webview は、release では main.rs で切る）
     let mut builder = WebviewBuilder::new(label(tab), WebviewUrl::External(first))
@@ -1164,7 +1177,7 @@ fn tab_builder(
     }
     let passkey = app.try_state::<Arc<Passkey>>();
     let sites = passkey.as_deref().map(|p| p.sites());
-    let (world, page): (Vec<_>, Vec<_>) = page_scripts(&nonce, keys, sites, &data)
+    let (world, page): (Vec<_>, Vec<_>) = page_scripts(&nonce, keys, sites, &data, loopback)
         .into_iter()
         .partition(|s| s.isolated);
     for s in page {
@@ -1183,6 +1196,7 @@ fn tab_builder(
 /// `keys` はページにキーがある間も受けるキー（リーダーと Shortcut）。`incognito` はシークレットのタブ（#204）。
 /// `proxy` があれば、通信を記録するプロキシ（127.0.0.1 のそのポート。#409）に通すタブにする（browser_capture.rs）。
 /// そのタブだけの、ディスクに残さないデータを使う。通せなければ（macOS 13 以前など）、作らずに理由を返す。
+/// `proxy_loopback` は、通すタブで localhost などのページを開くときの別名の土台（`kisui serve` の proxy.start が返す）。
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
 pub async fn browser_open(
@@ -1195,6 +1209,7 @@ pub async fn browser_open(
     incognito: bool,
     proxy: Option<u16>,
     proxy_ca: Option<String>,
+    proxy_loopback: Option<String>,
     x: f64,
     y: f64,
     w: f64,
@@ -1208,6 +1223,12 @@ pub async fn browser_open(
     }
     if !valid_keys(&keys) {
         return Err("invalid keys".into());
+    }
+    if !proxy_loopback
+        .as_deref()
+        .is_none_or(crate::browser_capture::valid_loopback)
+    {
+        return Err("invalid name for the loopback".into());
     }
     let at = Placement::new(x, y, w, h, vw, vh)?;
     let first = parse_url(&url)?;
@@ -1244,7 +1265,15 @@ pub async fn browser_open(
         return Err("the tab is already open".into());
     }
     let nonce = new_nonce()?;
-    let (builder, world_scripts) = tab_builder(&app, &tab, first, nonce.clone(), &keys, data);
+    let (builder, world_scripts) = tab_builder(
+        &app,
+        &tab,
+        first,
+        nonce.clone(),
+        &keys,
+        data,
+        proxy_loopback.as_deref(),
+    );
     // webview を作るのと、ページの外の世界のスクリプトを足すのを、メインスレッドの 1 つの処理で行う（`add_world_scripts`）
     let (pos, size) = (
         LogicalPosition::new(at.x, at.y),
@@ -1276,6 +1305,7 @@ pub async fn browser_open(
             nonce,
             root: tab.clone(),
             proxied: proxy.is_some(),
+            loopback: proxy_loopback,
         },
     );
     watch_native(&app, &v, &tab, proxy.is_some());
@@ -2457,7 +2487,7 @@ mod tests {
         let keys = vec![spec(true, true, false, false, "k", true)];
         let sites = vec!["github.com".to_string()];
         for data in [Data::Shared, Data::Incognito] {
-            let scripts = page_scripts(nonce, &keys, Some(&sites), &data);
+            let scripts = page_scripts(nonce, &keys, Some(&sites), &data, None);
             assert!(scripts.iter().any(|s| s.isolated));
             for s in &scripts {
                 assert_eq!(s.source.contains(nonce), s.isolated, "{}", s.source);
@@ -2471,8 +2501,18 @@ mod tests {
             assert_eq!(passkey, if data.incognito() { 0 } else { 2 });
         }
         // パスキーのサイトが無ければ、パスキーのスクリプトは入れない
-        let scripts = page_scripts(nonce, &keys, None, &Data::Shared);
+        let scripts = page_scripts(nonce, &keys, None, &Data::Shared, None);
         assert!(!scripts.iter().any(|s| s.source.contains("kisui-passkey")));
+        // localhost などの別名のスクリプトは、別名があるときだけ、ページの世界に入れる（ページの fetch を包むため）
+        assert!(!scripts.iter().any(|s| s.source.contains("isAlias")));
+        let base = Some("k0123.localhost");
+        let scripts = page_scripts(nonce, &keys, None, &Data::Shared, base);
+        let found: Vec<_> = scripts
+            .iter()
+            .filter(|s| s.source.contains("k0123.localhost"))
+            .collect();
+        assert_eq!(found.len(), 1);
+        assert!(!found[0].isolated && found[0].all_frames);
     }
 
     // 殻の照らし方は、ページのスクリプト（browser_keys.js の match）・画面（keyspec.ts の matchSpec）と同じ
@@ -2563,6 +2603,7 @@ mod tests {
             nonce: "abc".into(),
             root: "t1".into(),
             proxied: false,
+            loopback: None,
         };
         tabs.set("t1", info(vec![spec(true, true, false, false, "k", true)]));
         tabs.set(
@@ -2597,6 +2638,7 @@ mod tests {
             nonce: "abc".into(),
             root: "t1".into(),
             proxied,
+            loopback: None,
         };
         tabs.set("plain", info(false, false));
         tabs.set("incognito", info(true, false));

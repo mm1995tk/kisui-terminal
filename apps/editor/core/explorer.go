@@ -35,6 +35,8 @@ func (a *Core) explored(outcomes []explorer.Outcome) []Effect {
 				No:     o.No,
 				yes:    func() []Effect { return a.explored(a.Explorer.Confirmed(o)) },
 				no:     nothing,
+
+				discards: false, // deleting a file is not about what is unsaved: held until then, it would bring the file back
 			}
 			a.Confirm = &yesNo
 		case explorer.Renamed:

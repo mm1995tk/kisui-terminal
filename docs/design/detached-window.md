@@ -89,7 +89,7 @@ tauri の権限（`ui/gui/src-tauri/capabilities/`）：
 ## 利用者に見える操作（#614）
 
 - **移す・戻す**：リーダーの `d`（コマンド `tab.detach`）。Main Window にあるタブは移し、Detached Window にあるタブは戻す。`a` の Dialog（ターミナル・ブラウザ・DB）の `d` も同じ。つながっていないマシンのターミナル・DB のタブと、ページがまだ無いブラウザのタブは移さない（理由を Notice に出す）。`kisui` コマンドと Pane の中のプログラムからは、移せない・戻せない。
-- **タブの一覧の印**：サイドバーと Workspace switcher のタブの行に「Detached」の印（`.tab-detached`）。
+- **タブの一覧の印**：サイドバーと Workspace switcher のタブの行に「Detached」の印（`.tab-detached`）。種類の違う Pane を並べた Tab の行には、中身が 1 つでも Detached Window にあれば付ける。
 - **選ぶと前に出る**：Main Window で、Detached Window にあるタブを選ぶと（行を押す・順に回る・`kisui tab show` など、どの道でも。同じタブをもう一度押したときも）、その Window を前に出す。`kisui tab show` など Pane の中から来る道は、今までの `keysMayMove` の確かめを通ったときだけ動くので、Window を前に出すのも同じ確かめの内側（Pane の中のプログラムが、許されていないのに Window を動かすことはない）。
 - **Detached Window のリーダー**：Main Window と同じキーで入る。`w` `t` `n` は Main Window を前に出して Workspace switcher を開き、`a` はターミナルのタブのペインの Dialog（Main Window と同じ部品を、この Window の中に開く）、`d` は戻す。ペインを移る・入れ替える・リサイズモードに入る操作は、この Dialog の中のキーでする。案内は Window の下の 1 行。内蔵ブラウザのページの上では、macOS は、ページを縮めずに、画面をページより前に出して案内を重ねる（殻の `detached_browser_layer`。`from_detached`。引数は重ねるかどうかの真偽値だけで、相手のページは呼んだ Window が持つもの）。重ねる仕組みが無い OS は、Main Window の今の扱いに合わせ、ページの下の端を案内の行の分だけ上げる。リーダーを通さない Shortcut のうち、ペインを分ける・閉じる・隠す・リサイズモードは、その Window のターミナルが受ける。
 - **Detached Window の画面から Main Window への頼み**：殻の `detached_request`（`from_detached`）。頼めるのは、決めた 4 つ（`attach` `workspace` `tab` `newTab`）だけで、引数を持たない。どのタブかは、頼んだ Window が今持っているタブで決まる（画面からタブの id を受け取らない）。殻が頼んだ Window のラベルを付けて Main Window の画面に `detached-request` を送り、Main Window を前に出す。capability（`detached-window.json`）は広げていない。
@@ -378,7 +378,7 @@ await invoke("db_attach", { tab: tab.id });
 - **戻す**：`browser_attach`・`term_attach`・`db_attach` を、中身ごとに呼ぶ。最後の中身を手放した Window を、殻が閉じる（`release_and_close`）。
 - **中身を 1 つ閉じた**：その Pane だけが無くなり、残りの Pane が広がる。最後の中身が閉じると、Window も閉じる。
 - **利用者が Detached Window を閉じる**：中身を 2 つ以上持つ Window なら、殻は閉じるのを止め、`detached-request` の `close`（殻だけが送る。画面からは頼めない）で Main Window の画面に頼む。Main Window の画面は、Tab を閉じるときと同じ手順で、中身を全部閉じる（ターミナルでプログラムが動いていれば、確認の Dialog が Main Window に出る）。頼みには、その Window が持っている中身の並びを付け、どれを閉じるかはその並びで決める（Main Window の画面は、読み込み直すと、どの中身がどの Window にあるかを忘れている）。閉じて記録から無くなった中身は、Window からも外す：つながっていないマシンのターミナルのタブは、閉じても記録から外れるだけで、中継は Window から外さないので、ここで外さないと Window が閉じない。ページも、読み込み直す前に作ったものは画面が忘れているので、ここで殻に閉じさせる（`features/workspaces/detach.ts` の `closeWindow`）。
-- **一部だけが Detached Window に残ることがある**：マシンの Dialog で接続を外すと、そのマシンのターミナルだけが Window から外れ、つなぎ直しても Window には戻らない。Main Window は、中身が 1 つでも Window にあれば、Tab 全体を「Detached Window に出している」と扱う。`d` は残りを戻し、選ぶと Window を前に出す。この間、Main Window から並びを分けること（ペインの Dialog の `o`）は断る。
+- **一部だけが Detached Window に残ることがある**：マシンの Dialog で接続を外すと、そのマシンのターミナルだけが Window から外れ、つなぎ直しても Window には戻らない。Main Window は、中身が 1 つでも Window にあれば、Tab 全体を「Detached Window に出している」と扱う。行に印を付け、中身をほかの Tab の隣に並べることもできない。`d` は残りを戻し、選ぶと Window を前に出す。この間、Main Window から並びを分けること（ペインの Dialog の `o`）は断る。
 - **次の起動で開き直す**：殻は、中身ごとに、同じ位置と大きさを書く。どれを並べているかは、GUI のワークスペースの記録が持つので、Main Window の画面は、並べた中身が全部戻るのを待って、一緒に移す（`features/workspaces/restoreDetached.ts`）。1 つでも開き直せなければ、どれも移さない（Main Window に、並べたまま残る）。
 
 ### 並びの持ち主は Main Window の画面のまま

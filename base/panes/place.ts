@@ -7,6 +7,9 @@ import type { Bar, Rect } from "./tree.ts";
  */
 const MIN_GRIP = 6;
 
+/** 隠している Pane の数を出す行（PaneGrid.tsx の .pane-others）の高さ（px）。 */
+export const OTHERS_HEIGHT = 18;
+
 const pct = (v: number) => `${v * 100}%`;
 
 /**
@@ -19,14 +22,18 @@ export const isBehind = <P>(
   p: P,
 ): boolean => behind !== undefined && !tab.panes.includes(p);
 
-/** Pane id の場所（親の中の割合 rects と、すき間 gap から）。zoomed の間は、どの Pane も全体に広げる。 */
+/**
+ * Pane id の場所（親の中の割合 rects と、すき間 gap から）。zoomed の間は、どの Pane も全体に広げる。ただし、隠している Pane の
+ * 数を出す行の分は、上に空ける（中身の上に重ねると、App が右上に出すものと字が重なる）。
+ */
 export function panePlace(
   rects: ReadonlyMap<string, Rect>,
   id: string,
   zoomed: boolean,
   gap: number,
 ): Record<string, string> {
-  if (zoomed || rects.size <= 1) return { inset: "0" };
+  if (rects.size <= 1) return { inset: "0" };
+  if (zoomed) return { inset: `${OTHERS_HEIGHT}px 0 0` };
   const r = rects.get(id);
   if (!r) return { display: "none" };
   // Pane どうしの間はすき間（Pane border のつまみの場所）。外側の縁のすき間は、この並びを置く側が空ける

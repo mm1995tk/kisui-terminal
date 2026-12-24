@@ -12,6 +12,7 @@ import {
 } from "../../features/commands/commands.ts";
 import { IS_MAC } from "../../features/commands/guiKeys.ts";
 import { T } from "../../i18n/index.ts";
+import { Kbd } from "../components/KeyHints.tsx";
 import "./detached-menu.css";
 
 /** 案内の行の高さ（px。detached-menu.css の height と同じ） */
@@ -31,11 +32,11 @@ export function DetachedLeaderMenu(props: {
           role="status"
           aria-label={T("leader.label")}
         >
-          <kbd class="detached-menu-key">{leaderKeyName(IS_MAC)}</kbd>
+          <Kbd>{leaderKeyName(IS_MAC)}</Kbd>
           <For each={menuRows(path(), IS_MAC, props.tree)}>
             {(r) => (
               <span class="detached-menu-row">
-                <kbd class="detached-menu-key">{r.keys}</kbd>
+                <Kbd>{r.keys}</Kbd>
                 {r.label}
                 {r.group ? " ›" : ""}
               </span>

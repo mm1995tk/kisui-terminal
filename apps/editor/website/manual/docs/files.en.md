@@ -17,7 +17,7 @@
 | `Space b a` | Save to another path |
 | `Space b S` | Save all |
 
-**Auto save** is enabled by default. It saves when editing pauses for 1 second. Unnamed files are not saved. You can turn it off with `[editor.auto-save.after-delay] enable = false` (see [Configuration](config.md)).
+**Auto save** is enabled by default. It saves when editing pauses for 1 second. Unnamed files are not saved. While the editor asks whether to discard the changes, it does not save them; it does once you choose to keep them. You can turn it off with `[editor.auto-save.after-delay] enable = false` (see [Configuration](config.md)).
 
 ## File tree
 

@@ -14,8 +14,15 @@ export interface Connection {
   send(m: ToEditor): void;
   /** Pane を閉じる頼みを shj に回す。ready は、話せる版の shj だと分かっているか */
   askClose(ready: boolean): CloseAnswer;
-  /** つなぐ。呼んだ部品が外れたら切る。take は、届いたものを、1 回の描画につき 1 回までに分けて受ける */
-  start(on: { up(): void; take(ms: readonly unknown[]): void }): void;
+  /**
+   * つなぐ。呼んだ部品が外れたら切る。take は、届いたものを、1 回の描画につき 1 回までに分けて受ける。last は、切る前に最後に送るもの
+   * （外れるときに send したものは、送る前に切れて届かない）
+   */
+  start(on: {
+    up(): void;
+    take(ms: readonly unknown[]): void;
+    last(): readonly ToEditor[];
+  }): void;
 }
 
 /**
@@ -48,6 +55,8 @@ export function createConnection(port: AppPort): Connection {
         onExit: () => setUp(false),
       });
       onCleanup(() => {
+        const last = on.last();
+        if (last.length > 0) port.send(last);
         stop();
         batch.stop();
       });

@@ -127,6 +127,7 @@ describe("中身の一部だけが Detached Window にある Tab（マシンの�
       undefined,
       together,
     );
+    assert.equal(d.isDetached(TERM), true);
     assert.equal(d.reveal(TERM), true);
     d.toggle(TERM);
     await new Promise((r) => setTimeout(r, 0));

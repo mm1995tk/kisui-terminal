@@ -1729,9 +1729,9 @@ export const ja: Record<Key, string> = {
     "このタブの要求を、送る前に止めて、1 つずつ流す・書き換える・捨てる（i）",
   "proxy.hold.count": "要求を止めています · {count} 件",
   "proxy.held.note": "止めています。この要求は、まだ送っていません。",
-  "proxy.held.forward": "Forward (f)",
-  "proxy.held.edit": "Edit (e)",
-  "proxy.held.drop": "Drop (d)",
+  "proxy.held.forward": "Forward",
+  "proxy.held.edit": "Edit",
+  "proxy.held.drop": "Drop",
   "proxy.edited": "送る前に、パネルで書き換えたもの",
   "proxy.body.unread":
     "止めている間、本文は読んでいません（大きさが分からないか、記録に残せる大きさを超えています）。そのまま送ります。",
@@ -1743,7 +1743,7 @@ export const ja: Record<Key, string> = {
   "proxy.hint.http": "record HTTP",
   "proxy.hint.httpOff": "stop HTTP",
   "proxy.edit.heldTitle": "Edit and forward #{id}",
-  "proxy.edit.forward": "Forward ({key})",
+  "proxy.edit.forward": "Forward",
   "proxy.edit.body.unread":
     "止めている要求の本文は読んでいない（大きさが分からないか、記録に残せる大きさを超えています）ので、ここでは書き換えられません。そのまま送ります。",
   "cannot.proxy.noDetail":
@@ -1763,7 +1763,7 @@ export const ja: Record<Key, string> = {
     "本文は圧縮されています（{size}）。元のまま送ります。",
   "proxy.edit.body.cut":
     "本文は先頭だけを残しているので（{size}）、元のままでは送れません。ここに書いた本文を送ります。",
-  "proxy.edit.send": "Send ({key})",
+  "proxy.edit.send": "Send",
   "proxy.edit.sending": "送っています…",
   "proxy.edit.cancel": "Cancel",
   "proxy.edit.badHeader":

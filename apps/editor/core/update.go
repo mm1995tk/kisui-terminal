@@ -32,6 +32,7 @@ func (a *Core) round(effs []Effect) []Effect {
 	a.syncHeads()
 	a.leaveReadOnly()
 	a.tellRefused()
+	a.settleRefusal()
 	a.SyncLSP()
 	a.NotifySelection()
 	return Batch(effs, a.ScheduleAutoSave(), a.SyncPreview(), a.LexTabs(), a.SemanticTabs())
@@ -229,7 +230,14 @@ func (a *Core) HandleKey(in keys.Key) []Effect {
 	}
 	t := a.Cur()
 	if t == nil {
-		if key == "esc" || key == "tab" || key == "space" {
+		// The first screen: its keys are those of the Space tree.
+		if a.Helix.InSpaceTree() {
+			return a.spaceKey(key)
+		}
+		switch key {
+		case "space":
+			a.Helix.Pending = " "
+		case "esc", "tab":
 			a.SetSide(true)
 			return a.SetFocus(FocusExplorer)
 		}

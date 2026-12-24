@@ -7,7 +7,7 @@
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background: var(--gh-bg);
+  background: var(--color-bg);
 }
 .browser-area[hidden] {
   display: none;
@@ -15,8 +15,8 @@
 .browser-note {
   margin: 0;
   max-width: 40em;
-  font-size: 12px;
-  color: var(--gh-text-muted);
+  font-size: var(--text-caption);
+  color: var(--color-text-muted);
   text-align: center;
   overflow-wrap: anywhere;
 }
@@ -33,7 +33,7 @@
 }
 .browser-load-error h2 {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--text-title);
 }
 .browser-load-error p {
   margin: 0;
@@ -45,25 +45,16 @@
   -webkit-line-clamp: 4;
   overflow: hidden;
   font-family: var(--font-mono);
-  font-size: 12px;
-  color: var(--gh-text-muted);
+  font-size: var(--text-caption);
+  color: var(--color-text-muted);
 }
 
 /* ブックマークの一覧（#205。BookmarkDialog.tsx）。行は題と、右に薄く URL */
 .bookmark-rows {
   max-height: 50vh;
 }
-/* Firefox から読んだブックマークの札（#543） */
-.bookmark-source {
-  flex: none;
-  margin-left: 0.5em;
-  padding: 0 0.4em;
-  border: 1px solid currentColor;
-  border-radius: 3px;
-  font-size: 0.75em;
-  opacity: 0.6;
-}
 .bookmark-url {
+  font-family: var(--font-mono);
   flex: 0 1 auto;
   max-width: 45%;
   overflow: hidden;
@@ -81,27 +72,28 @@
   align-items: center;
   gap: 8px;
   padding: 6px 10px;
-  background: var(--gh-bg-raised);
-  border-top: 1px solid var(--gh-border);
-  font-size: 12px;
-  color: var(--gh-text-muted);
+  background: var(--color-surface);
+  border-top: 1px solid var(--color-border);
+  font-size: var(--text-caption);
+  color: var(--color-text-muted);
 }
 .find-input {
   flex: 0 1 280px;
   min-width: 80px;
   padding: 3px 6px;
-  border: 1px solid var(--gh-border);
-  border-radius: 4px;
-  background: var(--gh-bg-field);
-  color: var(--gh-text-strong);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-4);
+  background: var(--color-field);
+  color: var(--color-text-strong);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--text-body);
 }
 .find-input:focus {
   outline: 1px solid var(--state-focus-ring);
 }
 .find-input[aria-invalid="true"] {
   border-color: var(--state-danger);
+  outline-color: var(--state-danger);
 }
 .find-status {
   color: var(--state-danger);
@@ -125,8 +117,8 @@
   align-items: center;
   gap: 4px;
   padding: 6px 10px;
-  background: var(--gh-bg-raised);
-  border-bottom: 1px solid var(--gh-border);
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
 }
 /* 読み込み中の進み具合の線（#449）。バーの下の端に、バーの中だけで出す（ページはずらさず、重ねもしない） */
 .url-bar-progress {
@@ -134,7 +126,7 @@
   left: 0;
   bottom: 0;
   height: 2px;
-  background: var(--gh-accent);
+  background: var(--color-accent);
   transition: width 0.2s ease-out;
   pointer-events: none;
 }
@@ -142,10 +134,10 @@
   flex: none;
   padding: 2px 8px;
   border: none;
-  border-radius: 4px;
+  border-radius: var(--radius-4);
   background: transparent;
-  color: var(--gh-text-muted);
-  font-size: 14px;
+  color: var(--color-text-muted);
+  font-size: var(--text-input);
   cursor: pointer;
 }
 .url-bar-button:disabled {
@@ -153,25 +145,26 @@
   cursor: default;
 }
 .url-bar-button:hover:not(:disabled) {
-  background: var(--gh-bg);
-  color: var(--gh-text-strong);
+  background: var(--color-bg);
+  color: var(--color-text-strong);
 }
 .url-bar-input {
   flex: 1;
   min-width: 0;
   padding: 3px 8px;
-  border: 1px solid var(--gh-border);
-  border-radius: 4px;
-  background: var(--gh-bg-field);
-  color: var(--gh-text-strong);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-4);
+  background: var(--color-field);
+  color: var(--color-text-strong);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--text-body);
 }
 .url-bar-input:focus {
   outline: 1px solid var(--state-focus-ring);
 }
 .url-bar-input[aria-invalid="true"] {
   border-color: var(--state-danger);
+  outline-color: var(--state-danger);
 }
 
 /* 打ったものを開けなかった理由。URL バーと新しいタブのページの入力欄のすぐ下 */
@@ -188,8 +181,8 @@
   position: absolute;
   inset: 0;
   overflow-y: auto;
-  background: var(--gh-bg);
-  color: var(--gh-text);
+  background: var(--color-bg);
+  color: var(--color-text);
 }
 .newtab-inner {
   box-sizing: border-box;
@@ -202,30 +195,30 @@
 }
 .newtab-title {
   margin: 0;
-  font-size: 20px;
-  font-weight: 600;
-  color: var(--gh-text-strong);
+  font-size: var(--text-title);
+  font-weight: var(--weight-strong);
+  color: var(--color-text-strong);
   text-align: center;
 }
 .newtab-note,
 .newtab-hint,
 .newtab-empty {
   margin: 0;
-  font-size: 12px;
-  color: var(--gh-text-muted);
+  font-size: var(--text-caption);
+  color: var(--color-text-muted);
   text-align: center;
 }
 .newtab-input {
   box-sizing: border-box;
   width: 100%;
-  height: 44px;
-  padding: 0 16px;
-  border: 1px solid var(--gh-border);
-  border-radius: 22px;
-  background: var(--gh-bg-field);
-  color: var(--gh-text-strong);
+  height: 40px;
+  padding: 0 var(--space-12);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-8);
+  background: var(--color-field);
+  color: var(--color-text-strong);
   font: inherit;
-  font-size: 15px;
+  font-size: var(--text-input);
 }
 .newtab-input:focus {
   outline: 1px solid var(--state-focus-ring);
@@ -233,12 +226,13 @@
 }
 .newtab-input[aria-invalid="true"] {
   border-color: var(--state-danger);
+  outline-color: var(--state-danger);
 }
 .newtab-heading {
   margin: 18px 0 0;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--gh-text-muted);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-strong);
+  color: var(--color-text-muted);
 }
 .newtab-tiles {
   display: grid;
@@ -255,16 +249,16 @@
   gap: 2px;
   width: 100%;
   padding: 10px 12px;
-  border: 1px solid var(--gh-border);
-  border-radius: 8px;
-  background: var(--gh-bg-raised);
-  color: var(--gh-text);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-8);
+  background: var(--color-surface);
+  color: var(--color-text);
   text-align: left;
   cursor: pointer;
 }
 .newtab-tile:hover,
 .newtab-tile[aria-current="true"] {
-  background: var(--gh-bg-hover);
+  background: var(--state-hover-bg);
 }
 .newtab-tile[aria-current="true"] {
   outline: 1px solid var(--state-selected-outline);
@@ -272,6 +266,7 @@
 .newtab-tile-head {
   display: flex;
   align-items: center;
+  gap: var(--space-6);
   min-width: 0;
 }
 .newtab-tile-head .newtab-tile-name {
@@ -285,12 +280,13 @@
   white-space: nowrap;
 }
 .newtab-tile-name {
-  font-size: 13px;
-  font-weight: 600;
+  font-size: var(--text-body);
+  font-weight: var(--weight-strong);
 }
 .newtab-tile-url {
-  font-size: 11px;
-  color: var(--gh-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-label);
+  color: var(--color-text-muted);
 }
 
 /* ページの上に浮かべるもの（Notice・リーダーの案内・キャラクター・メニュー・ページ内検索の欄・トースト。data-overlay）を重ねている間（macOS。pageViews.ts の floatsOver）。
@@ -310,7 +306,7 @@ html[data-page-overlay] .pane-grid {
   background: transparent;
 }
 html[data-page-overlay] .browser-area {
-  background: color-mix(in srgb, var(--gh-bg) 55%, transparent);
+  background: color-mix(in srgb, var(--color-bg) 55%, transparent);
 }
 /* 透かしている間の、Pane のまわりの地。ページの所だけくり抜く（pageViews.ts の cutGround） */
 .page-ground {
@@ -325,7 +321,7 @@ html[data-page-overlay] .page-ground {
 
 /* ブックマークのフォルダ（#275）。一覧のダイアログの行と、新しいタブのページの幅いっぱいの見出し */
 .bookmark-folder {
-  font-weight: 600;
+  font-weight: var(--weight-strong);
 }
 .newtab-tiles > .newtab-folder-item {
   grid-column: 1 / -1;
@@ -335,12 +331,12 @@ html[data-page-overlay] .page-ground {
   max-width: 100%;
   padding: 4px 8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-6);
   background: none;
-  color: var(--gh-text-strong);
+  color: var(--color-text-strong);
   font: inherit;
-  font-size: 13px;
-  font-weight: 600;
+  font-size: var(--text-body);
+  font-weight: var(--weight-strong);
   text-align: left;
   cursor: pointer;
   overflow: hidden;
@@ -349,7 +345,7 @@ html[data-page-overlay] .page-ground {
 }
 .newtab-folder:hover,
 .newtab-folder[aria-current="true"] {
-  background: var(--gh-bg-hover);
+  background: var(--state-hover-bg);
 }
 .newtab-folder[aria-current="true"] {
   outline: 1px solid var(--state-selected-outline);

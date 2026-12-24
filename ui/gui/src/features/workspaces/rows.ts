@@ -338,7 +338,7 @@ export interface TabItem {
   term?: { target: string; ws: WorkspaceId };
   /**
    * タブが Detached Window（タブを 1 つ表示する別の Window。#606）にある。タブの行に印を出し、選ぶと Detached Window が前に出る（#614）。
-   * Main Window にあるタブは省く
+   * 種類の違う Pane を並べた Tab は、中身が 1 つでも Detached Window にあれば true。Main Window にあるタブは省く
    */
   detached?: boolean;
   /** 種類の違う Pane を並べた Tab（mixed.ts）の、中身（並びの順）。1 つだけの Tab では省く */
@@ -562,6 +562,8 @@ function mixedItem(members: [TabItem, ...TabItem[]], name?: string): TabItem {
     incognito: members.some((m) => m.incognito),
     ...(members.some((m) => m.proxied) ? { proxied: true } : {}),
     ...(members.some((m) => m.mic) ? { mic: true } : {}),
+    // 一部だけが Detached Window に残っていることもある。そのときも、Tab 全体を「出している」と扱う（detach.ts の isDetached と同じ）
+    ...(members.some((m) => m.detached) ? { detached: true } : {}),
     ...(one ? { machine: one, health: one.health } : {}),
     members,
     closable: true,

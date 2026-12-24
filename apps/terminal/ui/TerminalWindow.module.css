@@ -69,22 +69,11 @@
   white-space: nowrap;
 }
 .marks {
+  /* 今フォーカスがあるペインの札は、マシンの色（無ければアクセントの色） */
+  --badge-active: var(--pane-accent, var(--color-accent));
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-4);
-}
-.mark {
-  padding: 0 var(--space-6);
-  border: 1px solid var(--card-border);
-  border-radius: var(--radius-4);
-  color: var(--card-muted);
-  font-size: var(--text-label);
-  white-space: nowrap;
-}
-/* 今フォーカスがあるペインの印は、マシンの色（無ければアクセントの色） */
-.mark[data-focused] {
-  border-color: var(--pane-accent, var(--card-accent));
-  color: var(--card-text);
 }
 
 /* 低い箱：題・種類・印を縦に積むと切れるので、1 行に並べて、縦の中央に置く */
@@ -116,9 +105,10 @@
     display: none;
   }
 }
-/* 印の字が入らない箱：フォーカスの印は点にする。隠している印は、箱の点線と薄い字で分かるので、見せない（どちらも読み上げには残す） */
+/* 印の字が入らない箱：フォーカスの印は点にする。隠している印は、箱の点線と薄い字で分かるので、見せない（どちらも読み上げには残す）。
+   札（badge.css）の色と枠より強くなるよう、外側の class も書く */
 @container (max-width: 100px) or ((max-height: 84px) and (max-width: 180px)) {
-  .mark {
+  .cell .pane .marks > * {
     width: 8px;
     height: 8px;
     padding: 0;
@@ -127,7 +117,7 @@
     border-radius: 50%;
     font-size: 0;
   }
-  .mark[data-focused] {
+  .cell .pane .marks > [data-kind="active"] {
     background: var(--pane-accent, var(--card-accent));
   }
 }
@@ -143,7 +133,7 @@
   .kind {
     font-size: min(var(--text-caption), 68cqh);
   }
-  .mark {
+  .cell .pane .marks > * {
     border-width: 0;
   }
 }

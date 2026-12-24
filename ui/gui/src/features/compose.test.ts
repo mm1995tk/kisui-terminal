@@ -33,9 +33,11 @@ registerHooks({
 });
 const { createRoot } = await import("solid-js");
 const { createFeatures } = await import("./compose.ts");
+const { closeAsks } = await import("./workspaces/closeAsk.ts");
 const { LOCAL } = await import("./sessions/shell.ts");
-const { addDb, browserKey, dbKey, termKey, termsOf } =
+const { addDb, browserKey, dbKey, gwsOfTerm, termKey, termsOf } =
   await import("./workspaces/model.ts");
+const { loadLastTab } = await import("./workspaces/lastTab.ts");
 const { ErrorCode } = await import("../infrastructure/rpc/message.ts");
 const { displayTabs, joinTab, paneKey } = await import("./workspaces/mixed.ts");
 
@@ -71,6 +73,8 @@ interface Serve {
   >;
   /** 受けた proxy.release のパラメータ（#411。届いた順） */
   released: Record<string, unknown>[];
+  /** 受けた proxy.relay のパラメータ（届いた順） */
+  relayed: Record<string, unknown>[];
   /** 受けた workspace.create のパラメータ（届いた順） */
   created: Record<string, unknown>[];
   /** 受けた term.create のパラメータ（届いた順） */
@@ -97,6 +101,8 @@ function fakeShell(
       refuseDir?: "form" | "missing";
       /** closeOnExit のコマンドがすぐ終わる（返事より先に、できた知らせと消えた知らせを送る） */
       exitAtOnce?: boolean;
+      /** つながるのを待たせる（済めばつながる。断れば、つながらない） */
+      connecting?: Promise<void>;
       /** closeOnExit のコマンドが、作った返事のあと、そのタブへのフォーカスの返事より先に終わる */
       exitOnFocus?: boolean;
     }
@@ -136,6 +142,7 @@ function fakeShell(
         notify: (method, params) => emit({ jsonrpc: "2.0", method, params }),
         proxy: new Map(),
         released: [],
+        relayed: [],
         created: [],
         split: [],
         asked: [],
@@ -183,6 +190,7 @@ function fakeShell(
       return { ...e };
     },
     connect: async (id, target) => {
+      await initial[target]?.connecting;
       connOf.set(id, target);
       serveOf(target);
       lines.forEach((f) => f({ id, line: "@@shj-rpc 1@@" }));
@@ -347,10 +355,17 @@ function fakeShell(
             port: p.port,
             layers: p.layers,
             caCert: "CA",
+            ...(msg.params.loopback === undefined
+              ? {}
+              : { loopback: `k${msg.params.loopback}.localhost` }),
             flows: p.flows,
           });
           break;
         }
+        case "proxy.relay":
+          s.relayed.push(msg.params);
+          reply({});
+          break;
         case "proxy.stop": {
           const p = s.proxy.get(msg.params.scope);
           if (!p) fail(`no such proxy: ${msg.params.scope}`);
@@ -464,6 +479,8 @@ function fakeBrowser(
   const off = async () => () => {};
   /** 殻からの「読み込みが失敗した」の受け手（テストが知らせを送る） */
   const loadFailed: Parameters<BrowserOs["onTabLoadFailed"]>[0][] = [];
+  /** 殻からの「ページの URL が替わった」の受け手 */
+  const page: Parameters<BrowserOs["onTabPage"]>[0][] = [];
   /** 殻からの「読み込み中」「Esc が押された」の受け手 */
   const loading: Parameters<BrowserOs["onTabLoading"]>[0][] = [];
   const escape: Parameters<BrowserOs["onTabEscape"]>[0][] = [];
@@ -473,7 +490,11 @@ function fakeBrowser(
   const closed: Parameters<BrowserOs["onTabClosed"]>[0][] = [];
   const os: BrowserOs = {
     openTab: async () => {},
-    resolveTabUrl: async (_target, url) => url,
+    // 殻は、リモートのマシンの localhost を、手元の待ち受けの URL に替えて返す
+    resolveTabUrl: async (target, url) =>
+      target === LOCAL
+        ? url
+        : url.replace("//localhost:3000", "//127.0.0.1:23456"),
     moveTab: async () => {},
     showTabView: async () => {},
     focusTab: async () => {},
@@ -491,7 +512,10 @@ function fakeBrowser(
     discardTabView: async (tab) => void calls.push(`discard ${tab}`),
     loadTabs: async () => stored,
     saveTabs: async () => {},
-    onTabPage: off,
+    onTabPage: async (h) => {
+      page.push(h);
+      return () => void page.splice(page.indexOf(h), 1);
+    },
     onTabFocus: off,
     onTabTitle: off,
     onTabFavicon: off,
@@ -529,7 +553,17 @@ function fakeBrowser(
     enableOverlay: async () => false,
     layerTab: async () => {},
   };
-  return { os, calls, loadFailed, loading, escape, history, detached, closed };
+  return {
+    os,
+    calls,
+    page,
+    loadFailed,
+    loading,
+    escape,
+    history,
+    detached,
+    closed,
+  };
 }
 
 /** Workspace context（#607）を覚える殻の代わり。覚えたものを saved に持つ。 */
@@ -569,6 +603,8 @@ function start(opts: {
   browser?: boolean;
   store?: KeyValueStore;
   stored?: StoredTabs;
+  /** 設定ファイルのマシンの ssh の行き先 */
+  machines?: string[];
 }) {
   const shell = fakeShell(opts.serves ?? {});
   const browser = fakeBrowser(opts.stored);
@@ -645,11 +681,17 @@ function start(opts: {
     },
   };
   let f!: Features;
+  let quit!: () => void;
   createRoot((dispose) => {
+    quit = dispose;
     disposers.push(dispose);
     f = createFeatures({
       ports,
-      config: [],
+      config: (opts.machines ?? []).map((ssh) => ({
+        ssh,
+        name: null,
+        local: true,
+      })),
       browser: opts.browser ?? false,
       mac: false,
       ui: featureUi,
@@ -658,6 +700,8 @@ function start(opts: {
   });
   return {
     f,
+    /** アプリを終える */
+    quit,
     ui,
     store,
     machines: shell.machines,
@@ -667,6 +711,7 @@ function start(opts: {
     serve: shell.serveOf,
     browserCalls: browser.calls,
     loadFailed: browser.loadFailed,
+    page: browser.page,
     loading: browser.loading,
     escape: browser.escape,
     history: browser.history,
@@ -830,6 +875,34 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     assert.equal(f.tabs.confirmCloseTab(), null);
   });
 
+  it("保存していないものを捨ててよいかを聞いている間が分かる（ワークスペースでもタブでも。動いているプログラムのことだけなら違う）", async () => {
+    const { f } = start({
+      serves: {
+        [LOCAL]: {
+          ids: ["a", "b"],
+          focus: "a",
+          busy: { a: "unsaved", b: "running" },
+        },
+      },
+    });
+    await settle();
+    const { discarding } = closeAsks(f.workspaces, f.tabs);
+    const [ga, gb] = f.workspaces.rows();
+    assert.equal(discarding(), false);
+    await f.workspaces.askCloseWorkspace(ga.gws, "sidebar");
+    assert.equal(discarding(), true);
+    f.workspaces.answerClose(false);
+    assert.equal(discarding(), false);
+    f.tabs.closeTabRow(ga.gws, ga.tabs.items[0].key);
+    await settle();
+    assert.equal(discarding(), true);
+    f.tabs.answerCloseTab(false);
+    assert.equal(discarding(), false);
+    await f.workspaces.askCloseWorkspace(gb.gws);
+    assert.equal(f.workspaces.confirmClose()?.loss, "running");
+    assert.equal(discarding(), false);
+  });
+
   it("DB のタブは、まだ実行していない SQL があるときだけ聞いて閉じる。コメントだけなら聞かない", async () => {
     const { f } = start({
       serves: { [LOCAL]: { ids: ["a"], focus: "a", capabilities: ["db"] } },
@@ -885,6 +958,367 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     f.commands.runCommand({ id: "workspace.last" });
     await settle();
     assert.deepEqual(f.workspaces.focus(), { target: LOCAL, id: "a" });
+  });
+
+  /** ssh の先のマシン dev と「ローカル」を持つ Window を、dev のタブ d2 を選んだまま終えたあとの、次の起動の材料。 */
+  async function quitOnRemote(
+    more?: (x: ReturnType<typeof start>) => Promise<void>,
+  ) {
+    const store = memoryStore();
+    const serves = {
+      [LOCAL]: { ids: ["a", "b"], focus: "a" },
+      dev: { ids: ["d1", "d2"], focus: "d1" },
+    };
+    const x = start({ store, serves, machines: ["dev"], browser: true });
+    await settle();
+    const g = gwsOfTerm(x.f.workspaces.gws(), "dev", "d2")!;
+    x.f.tabs.selectTab(g.id, termKey("dev", "d2"));
+    await settle();
+    await more?.(x);
+    x.quit();
+    /** 次の起動。dev へは、connect を呼ぶとつながり、fail を呼ぶとつながらない。local は「ローカル」の様子（省くと、終えたときのまま） */
+    const again = (
+      dev: { ids?: string[] } = {},
+      local: { ids: string[]; focus?: string } = serves[LOCAL],
+    ) => {
+      let connect!: () => void;
+      let fail!: () => void;
+      const connecting = new Promise<void>((ok, no) => {
+        connect = ok;
+        fail = () => no(new Error("ssh"));
+      });
+      connecting.catch(() => {});
+      const y = start({
+        store,
+        serves: { [LOCAL]: local, dev: { ...serves.dev, ...dev, connecting } },
+        machines: ["dev"],
+        browser: true,
+      });
+      return { ...y, connect, fail };
+    };
+    return { again };
+  }
+  const D2 = { target: "dev", id: "d2" };
+  const A = { target: LOCAL, id: "a" };
+
+  it("起動：ssh の先のタブを選んだまま終えたら、つながるまでは「ローカル」のタブを出し、つながって一覧に出たら、選んでいたタブに戻る", async () => {
+    const { again } = await quitOnRemote();
+    const { f, ui, serve, connect } = again();
+    await settle();
+    // ワークスペースも別（起動した直後は「ローカル」の kisui serve のフォーカス）
+    assert.deepEqual(f.workspaces.focus(), A);
+    ui.length = 0;
+    connect();
+    await settle();
+    assert.deepEqual(f.workspaces.focus(), D2);
+    assert.equal(serve("dev").focus, "d2");
+    assert.ok(ui.includes("focusTerminal"));
+    // 戻ったあとは、選んだとおりに移る
+    f.tabs.selectTab(
+      gwsOfTerm(f.workspaces.gws(), LOCAL, "b")!.id,
+      termKey(LOCAL, "b"),
+    );
+    await settle();
+    assert.deepEqual(f.workspaces.focus(), { target: LOCAL, id: "b" });
+  });
+
+  it("起動：つながる前にもう一度終えても・つながらなくても、選んでいた ssh の先のタブは忘れず、次の起動で戻る", async () => {
+    const { again } = await quitOnRemote();
+    const first = again();
+    await settle();
+    first.quit();
+    const second = again();
+    await settle();
+    second.fail();
+    await settle();
+    assert.deepEqual(second.f.workspaces.focus(), A);
+    second.quit();
+    const third = again();
+    await settle();
+    third.connect();
+    await settle();
+    assert.deepEqual(third.f.workspaces.focus(), D2);
+  });
+
+  it("起動：つながるのを待つ間に、人が何か操作した・別のタブが選ばれたら、戻らない。そのとき出していたタブを覚える", async () => {
+    for (const act of [
+      (x: Features) => x.lastTab.touched(),
+      (x: Features) =>
+        x.tabs.selectTab(
+          gwsOfTerm(x.workspaces.gws(), LOCAL, "b")!.id,
+          termKey(LOCAL, "b"),
+        ),
+    ]) {
+      const { again } = await quitOnRemote();
+      const { f, connect, quit } = again();
+      await settle();
+      act(f);
+      await settle();
+      const now = f.workspaces.focus();
+      assert.equal(now?.target, LOCAL);
+      connect();
+      await settle();
+      assert.deepEqual(f.workspaces.focus(), now);
+      quit();
+      const next = again();
+      next.connect();
+      await settle();
+      assert.deepEqual(next.f.workspaces.focus(), now);
+    }
+  });
+
+  /** 「ローカル」の kisui serve がフォーカスを持たない（PC を起動し直した）。dev がつながる途中の間は、どのタブも出ない */
+  const NO_FOCUS = { ids: ["a", "b"] };
+  /** ターミナルのタブ ws を持つ「ローカル」のワークスペース */
+  const localGws = (f: Features, ws: string) =>
+    gwsOfTerm(f.workspaces.gws(), LOCAL, ws)!;
+  /** 「ローカル」の Pane の中のコマンドが、Window に頼む */
+  const ask = (
+    x: ReturnType<typeof start>,
+    command: string,
+    args: Record<string, unknown>,
+  ) =>
+    x
+      .serve(LOCAL)
+      .notify("window.run", { id: "r1", pane: "t-a", tab: "a", command, args });
+
+  /** 人がタブかワークスペースを選ぶ・作る入り口。b は、「ローカル」のタブ b へ移るもの */
+  const CHOICES: {
+    name: string;
+    b: boolean;
+    act: (x: ReturnType<typeof start>) => unknown;
+  }[] = [
+    {
+      name: "サイドバー・Workspace switcher でタブを選ぶ",
+      b: true,
+      act: ({ f }) =>
+        f.tabs.selectTab(localGws(f, "b").id, termKey(LOCAL, "b")),
+    },
+    {
+      name: "Workspace switcher でワークスペースを選ぶ",
+      b: true,
+      act: ({ f }) =>
+        f.workspaces.goRow(
+          f.workspaces.rows().find((r) => r.gws === localGws(f, "b").id)!,
+        ),
+    },
+    {
+      name: "キーで n 番目のワークスペースへ",
+      b: true,
+      act: ({ f }) =>
+        f.commands.runCommand({
+          id: "workspace.nth",
+          arg: f.workspaces
+            .rows()
+            .findIndex((r) => r.gws === localGws(f, "b").id),
+        }),
+    },
+    {
+      name: "キーで次のワークスペースへ",
+      b: false,
+      act: ({ f }) =>
+        f.commands.runCommand({ id: "workspace.step", arg: "next" }),
+    },
+    {
+      name: "kisui tab show",
+      b: true,
+      act: (x) => ask(x, "tab.show", { tab: "b" }),
+    },
+    {
+      name: "kisui workspace show",
+      b: true,
+      act: (x) =>
+        ask(x, "workspace.show", { workspace: localGws(x.f, "b").id }),
+    },
+    {
+      name: "kisui tab move-to",
+      b: true,
+      act: (x) =>
+        ask(x, "tab.moveTo", { tab: "b", workspace: localGws(x.f, "a").id }),
+    },
+    {
+      name: "ターミナルのワークスペースを作る",
+      b: false,
+      act: ({ f }) => f.workspaces.createWorkspace(LOCAL),
+    },
+    {
+      name: "ブラウザのワークスペースを作る",
+      b: false,
+      act: ({ f }) => f.workspaces.createBrowserWorkspace(),
+    },
+    {
+      name: "ターミナルのタブを足す",
+      b: false,
+      act: ({ f }) => f.tabs.addWorkspaceTab(localGws(f, "b").id, "terminal"),
+    },
+    {
+      name: "ブラウザのタブを足す",
+      b: true,
+      act: ({ f }) => f.tabs.addWorkspaceTab(localGws(f, "b").id, "browser"),
+    },
+  ];
+
+  it("起動：どのタブもまだ出ていない間に、人がタブを選ぶ・作ると、ssh の先につながっても替わらない。それを次の起動でも出す", async () => {
+    for (const { name, b, act } of CHOICES)
+      // 選んだ返事が届く前につながっても、後につながっても、同じ
+      for (const race of [false, true]) {
+        const { again } = await quitOnRemote();
+        const x = again({}, NO_FOCUS);
+        await settle();
+        assert.equal(x.f.workspaces.currentId(), null);
+        void act(x);
+        if (!race) await settle();
+        const before = race ? undefined : x.f.workspaces.currentId();
+        x.connect();
+        await settle();
+        const now = x.f.workspaces.focus();
+        const at = `${name}${race ? "（すぐつながる）" : ""}`;
+        assert.notDeepEqual(now, D2, at);
+        assert.ok(x.f.workspaces.currentId(), at);
+        if (before !== undefined)
+          assert.equal(x.f.workspaces.currentId(), before, at);
+        if (b) assert.deepEqual(now, { target: LOCAL, id: "b" }, at);
+        x.quit();
+        if (!b) continue;
+        const next = again();
+        next.connect();
+        await settle();
+        assert.deepEqual(next.f.workspaces.focus(), now, at);
+      }
+  });
+
+  it("起動：仮に出しているタブを、`kisui` コマンドで選び直す・そこにページを開くと、そのワークスペースのまま", async () => {
+    for (const act of [
+      (x: ReturnType<typeof start>) => ask(x, "tab.show", { tab: "a" }),
+      // kisui open（ページは、今いるワークスペースのタブに出る）
+      ({ f }: ReturnType<typeof start>) =>
+        f.pages.openUrlFor(LOCAL, "https://example.com/", "a"),
+    ]) {
+      const { again } = await quitOnRemote();
+      const x = again();
+      await settle();
+      assert.deepEqual(x.f.workspaces.focus(), A);
+      void act(x);
+      await settle();
+      x.connect();
+      await settle();
+      assert.deepEqual(x.f.workspaces.focus(), A, String(act));
+    }
+  });
+
+  it("起動：タブを選ばない操作・できなかった操作・アプリが自分で入ったタブは、人が選んだことに数えず、選んでいたタブに戻る", async () => {
+    for (const act of [
+      // まだ何も出ていない画面を押した
+      ({ f }: ReturnType<typeof start>) => f.lastTab.touched(),
+      // つながっていないマシンのタブを押した（できないことを伝えるだけ）
+      ({ f }: ReturnType<typeof start>) =>
+        f.tabs.selectTab(
+          gwsOfTerm(f.workspaces.gws(), "dev", "d1")!.id,
+          termKey("dev", "d1"),
+        ),
+      // Workspace switcher で、空のワークスペースを作った（移らない）
+      ({ f }: ReturnType<typeof start>) =>
+        f.workspaces.createEmptyWorkspace("x"),
+      // kisui open（ページのタブを足すだけで、移らない）
+      ({ f }: ReturnType<typeof start>) =>
+        f.pages.openUrlFor(LOCAL, "https://example.com/", "b"),
+      // kisui pane open（移らない）
+      (x: ReturnType<typeof start>) =>
+        x.serve(LOCAL).notify("pane.open", {
+          id: "o1",
+          workspace: localGws(x.f, "b").id,
+          name: "n",
+          dir: "/",
+          argv: [],
+        }),
+    ]) {
+      const { again } = await quitOnRemote();
+      const x = again({}, NO_FOCUS);
+      await settle();
+      void act(x);
+      await settle();
+      assert.equal(x.f.workspaces.currentId(), null, String(act));
+      x.connect();
+      await settle();
+      assert.deepEqual(x.f.workspaces.focus(), D2, String(act));
+    }
+    // 「ローカル」の一覧が空で、アプリが、記録にあった空のワークスペースに入った
+    const { again } = await quitOnRemote();
+    const x = again({}, { ids: [] });
+    await settle();
+    assert.ok(x.f.workspaces.currentEmpty());
+    x.connect();
+    await settle();
+    assert.deepEqual(x.f.workspaces.focus(), D2);
+    // 「ローカル」の一覧も記録も空で、アプリがワークスペースを作って入った
+    const none = await quitOnRemote(async ({ f }) => {
+      for (const ws of ["a", "b"])
+        await f.workspaces.closeWorkspace(localGws(f, ws).id);
+      await settle();
+    });
+    const y = none.again({}, { ids: [] });
+    await settle();
+    assert.equal(y.f.workspaces.focus()?.target, LOCAL);
+    // 出ている Pane にキーが向いた（画面が自分で向ける。人が押したのではない）
+    assert.ok(y.f.tabPanes.activate(y.f.tabPanes.shown()!.active!));
+    y.connect();
+    await settle();
+    assert.deepEqual(y.f.workspaces.focus(), D2);
+  });
+
+  it("起動：つなぐための問い（ssh の質問）に答えるのは、操作に数えない", async () => {
+    const { again } = await quitOnRemote();
+    const { f, ask, connect } = again();
+    await settle();
+    ask({
+      id: "c1",
+      target: "dev",
+      requestId: 1,
+      prompt: "Password:",
+    } as never);
+    f.lastTab.touched();
+    f.sessions.reply(1, "x");
+    connect();
+    await settle();
+    assert.deepEqual(f.workspaces.focus(), D2);
+  });
+
+  it("起動：選んでいた ssh の先のタブが閉じられていたら、出しているタブのまま、それを覚える", async () => {
+    const { again } = await quitOnRemote();
+    const { f, connect, store } = again({ ids: ["d1"] });
+    connect();
+    await settle();
+    assert.deepEqual(f.workspaces.focus(), A);
+    assert.deepEqual(loadLastTab(store), { target: LOCAL, ws: "a" });
+  });
+
+  it("起動：同じワークスペースの、種類の違う Pane を並べた Tab で、ssh の先のターミナルかページにキーを向けて終えても、その Tab に戻る", async () => {
+    for (const on of ["term", "page"] as const) {
+      const { again } = await quitOnRemote(async ({ f }) => {
+        // d2 とページを並べた Tab と、「ローカル」のタブ a を、1 つのワークスペースにまとめる
+        const g = f.workspaces.currentGws()!.id;
+        const leaf = paneKey("dev", "d2", "t-d2");
+        await f.beside.port.add("browser", "right", leaf);
+        await settle();
+        const page = f.pages.shownBrowserTab()!.id;
+        assert.ok(f.tabs.moveTabToWorkspace(termKey(LOCAL, "a"), g));
+        await settle();
+        f.tabs.activateTab(
+          g,
+          on === "page"
+            ? { kind: "browser", id: page }
+            : { kind: "term", target: "dev", ws: "d2", title: "" },
+        );
+        await settle();
+        assert.equal(f.tabPanes.shown()?.refs.length, 2);
+      });
+      const { f, connect } = again();
+      await settle();
+      assert.deepEqual(f.workspaces.focus(), A);
+      connect();
+      await settle();
+      assert.deepEqual(f.workspaces.focus(), D2, on);
+    }
   });
 
   it("Workspace switcher の名前の欄で作るタブは、フォーカスしているペインの cwd を求める（#558）", async () => {
@@ -1232,6 +1666,29 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
       assert.deepEqual(ui, ["focusWindow detached-1"], id);
     }
     assert.deepEqual(f.tabPanes.shown()?.tree, tree);
+  });
+
+  it("並べた Tab を Detached Window に出している間は、その行に印が付き、行を押すとその Window を前に出す。中身の一部だけでも同じ", async () => {
+    const { f, ui, g, plain, leaf, detached } = await mixedStart();
+    const items = () => f.workspaces.rows()[0].tabs.items;
+    const marks = () => items().map((t) => t.detached ?? false);
+    assert.deepEqual(marks(), [false, false]);
+    const page = f.pages.shownBrowserTab()!.id;
+    for (const h of detached) h({ tab: page, label: "detached-1" });
+    assert.deepEqual(marks(), [true, false]);
+    const row = items()[0].key;
+    f.tabs.selectTab(g, items()[1].key);
+    await settle();
+    assert.equal(f.tabPanes.shown()?.active, leaf(plain));
+    // 別のタブの隣には、Window に無い中身（ターミナル）も出せない（Tab 全体が Window のもの）
+    await f.beside.port.add("tab", "left", leaf(plain));
+    assert.deepEqual(f.beside.choices(), []);
+    ui.length = 0;
+    f.tabs.selectTab(g, row);
+    await settle();
+    assert.ok(ui.includes("focusWindow detached-1"));
+    for (const h of detached) h({ tab: page, label: null });
+    assert.deepEqual(marks(), [false, false]);
   });
 
   it("ペインの Dialog で、ターミナルの隣にブラウザのページを、その隣にターミナルを足す（#753）", async () => {
@@ -2147,6 +2604,67 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     assert.equal(f.proxy.panel(), undefined);
   });
 
+  it("プロキシ：通したタブの localhost は別名で開き、タブには元の URL が残る。リモートのマシンのものは、中継をプロキシに伝える", async () => {
+    const { f, serve, browserCalls, page } = start({
+      serves: { [LOCAL]: { ids: ["a"], focus: "a", capabilities: PROXY } },
+      browser: true,
+    });
+    await settle();
+    f.commands.runCommand({ id: "browser.new" });
+    await settle();
+    const tab = f.pages.shownBrowserTab()!;
+    const url = "http://localhost:3000/a.html?b=1";
+    f.pages.submitUrlBar(tab.id, url);
+    await settle();
+    // 通していない間は、URL を替えない
+    assert.equal(browserCalls.at(-1), `go ${tab.id} ${url}`);
+    f.commands.runCommand({ id: "proxy.panel" });
+    await settle();
+    assert.equal(
+      f.pages.shownBrowserTab()?.proxy?.loopback,
+      "klocal.localhost",
+    );
+    f.pages.submitUrlBar(tab.id, url);
+    await settle();
+    const alias = "http://klocal.localhost:3000/a.html?b=1";
+    assert.equal(browserCalls.at(-1), `go ${tab.id} ${alias}`);
+    assert.equal(f.pages.shownBrowserTab()?.url, url);
+    // ページから届く URL は、元の URL に戻す。外のサイトは変えない
+    for (const h of page)
+      h({
+        tab: tab.id,
+        url: "http://klocal.localhost:3001/next",
+        loading: true,
+      });
+    assert.equal(f.pages.shownBrowserTab()?.url, "http://localhost:3001/next");
+    f.pages.submitUrlBar(tab.id, "https://example.com/");
+    await settle();
+    assert.equal(browserCalls.at(-1), `go ${tab.id} https://example.com/`);
+    assert.deepEqual(serve(LOCAL).relayed, []);
+    // やめたあとに届いた、前のページの知らせも戻す
+    f.commands.runCommand({ id: "proxy.stop" });
+    await settle();
+    for (const h of page) h({ tab: tab.id, url: alias, loading: false });
+    assert.equal(f.pages.shownBrowserTab()?.url, url);
+
+    // リモートのマシンのワークスペースのタブ
+    f.browserTabs.setTabs((s) => ({
+      ...s,
+      tabs: s.tabs.map((t) => ({ ...t, target: "host1" })),
+    }));
+    f.commands.runCommand({ id: "proxy.panel" });
+    await settle();
+    f.pages.submitUrlBar(tab.id, url);
+    await settle();
+    assert.equal(
+      browserCalls.at(-1),
+      `go ${tab.id} http://kremote.localhost:3000/a.html?b=1`,
+    );
+    assert.deepEqual(serve(LOCAL).relayed, [
+      { scope: `browser:${tab.id}`, port: 3000, local: 23456 },
+    ]);
+  });
+
   it("プロキシ：層 http をやめると、記録をやめて待ち受け口は残り、印が消える。入れ直すと、また記録する", async () => {
     const { f, serve } = start({
       serves: { [LOCAL]: { ids: ["a"], focus: "a", capabilities: PROXY } },
@@ -2314,6 +2832,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
       scope,
       port: 40000,
       ca: "CA",
+      loopback: "klocal.localhost",
     });
     assert.equal(f.proxy.panel()?.subject.kind, "browser");
     // ターミナルのタブに移ると、そのタブのパネルは出ない（タブごとに開く）。戻ると出る

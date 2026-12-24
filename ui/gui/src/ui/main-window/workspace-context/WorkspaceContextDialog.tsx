@@ -54,6 +54,7 @@ import {
   CardTitle,
 } from "../../components/Card.tsx";
 import { Field, Input } from "../../components/Field.tsx";
+import { Badge } from "../../components/Badge.tsx";
 import { KeyFooter } from "../../components/KeyFooter.tsx";
 import { ConfirmInline } from "../../components/ConfirmInline.tsx";
 import { openKeyList } from "../../modules/commands/KeyListDialog.tsx";
@@ -149,7 +150,7 @@ function ContextRow(props: {
       onClick={props.onPick}
       onDblClick={props.onOpen}
     >
-      <span class={styles.kind}>
+      <Badge>
         {T(
           it().kind === "url"
             ? "workspaceContext.kind.url"
@@ -157,7 +158,7 @@ function ContextRow(props: {
               ? "workspaceContext.kind.memo"
               : "workspaceContext.kind.path",
         )}
-      </span>
+      </Badge>
       <span class="card-row-name">{it().title || itemText(it())}</span>
       <Show when={target()}>
         <span class={`card-row-state ${styles.target}`}>{target()}</span>

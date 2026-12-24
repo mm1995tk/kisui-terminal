@@ -141,6 +141,8 @@ func (a *Core) CloseTab(force bool) []Effect {
 		No:     msg.T("confirm.edit"),
 		yes:    func() []Effect { return a.closeTab(t) },
 		no:     nothing,
+
+		discards: true,
 	}
 	a.Confirm = &yesNo
 	return nil
@@ -178,7 +180,7 @@ func (a *Core) CloseTabs(keep *Tab, force bool) []Effect {
 		}
 	}
 	if !force && n > 0 {
-		a.Status.Fail(msg.Err("app.closeunsavedn", n))
+		a.refuse("app.closeunsavedn", n)
 		return nil
 	}
 	for _, t := range a.Tabs.CloseAllBut(keep) {

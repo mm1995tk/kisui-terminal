@@ -124,7 +124,7 @@ export function ModalCard(props: {
       }}
     >
       <Show when={header()}>
-        <header class="card-header">{header()}</header>
+        <CardHeader>{header()}</CardHeader>
       </Show>
       <div class="card-content">{props.children}</div>
       <Show when={hasStatus()}>
@@ -144,6 +144,11 @@ export function ModalCard(props: {
 /** class を足す（部品の class の後ろに、呼ぶ側の class）。 */
 const withClass = (base: string, extra: string | undefined): string =>
   extra ? `${base} ${extra}` : base;
+
+/** 上に固定する見出しの段（下に 1px の線）。ModalCard は header をこれに入れる。自分で使うのは、CardFooter と同じ中身だけ。 */
+export function CardHeader(props: { children: JSX.Element }): JSX.Element {
+  return <header class="card-header">{props.children}</header>;
+}
 
 /**
  * 下に固定する段（上に 1px の線）。ModalCard は footer をこれに入れる。

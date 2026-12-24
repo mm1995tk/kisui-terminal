@@ -1740,9 +1740,9 @@ export const en = {
     "Hold the requests of this tab before they are sent, to forward, edit or drop each one (i)",
   "proxy.hold.count": "Holding requests · {count} held",
   "proxy.held.note": "Held: this request has not been sent yet.",
-  "proxy.held.forward": "Forward (f)",
-  "proxy.held.edit": "Edit (e)",
-  "proxy.held.drop": "Drop (d)",
+  "proxy.held.forward": "Forward",
+  "proxy.held.edit": "Edit",
+  "proxy.held.drop": "Drop",
   "proxy.edited": "Edited in the panel before it was sent",
   "proxy.body.unread":
     "The body has not been read while the request is held (its size is unknown, or it is larger than the record keeps). It is sent as it is.",
@@ -1754,7 +1754,7 @@ export const en = {
   "proxy.hint.http": "record HTTP",
   "proxy.hint.httpOff": "stop HTTP",
   "proxy.edit.heldTitle": "Edit and forward #{id}",
-  "proxy.edit.forward": "Forward ({key})",
+  "proxy.edit.forward": "Forward",
   "proxy.edit.body.unread":
     "The body of the held request has not been read (its size is unknown, or it is larger than the record keeps), so it cannot be edited here. It is sent as it is.",
   "cannot.proxy.noDetail":
@@ -1774,7 +1774,7 @@ export const en = {
     "The body is compressed ({size}); it is sent as it was.",
   "proxy.edit.body.cut":
     "Only the beginning of the body ({size}) was kept, so it cannot be sent as it was. The body you write here is sent.",
-  "proxy.edit.send": "Send ({key})",
+  "proxy.edit.send": "Send",
   "proxy.edit.sending": "Sending…",
   "proxy.edit.cancel": "Cancel",
   "proxy.edit.badHeader":

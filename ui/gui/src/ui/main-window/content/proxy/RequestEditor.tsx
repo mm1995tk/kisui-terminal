@@ -11,6 +11,7 @@ import {
 } from "../../../../features/proxy/model.ts";
 import { T } from "../../../../i18n/index.ts";
 import { Button } from "../../../components/Button.tsx";
+import { Kbd } from "../../../components/KeyHints.tsx";
 import { PanelBar } from "./PanelBar.tsx";
 import styles from "./ProxyPanel.module.css";
 
@@ -74,17 +75,22 @@ export function RequestEditor(props: {
         lead={<span class={styles.section}>{title()}</span>}
         actions={
           <>
-            <Button onClick={props.onCancel}>{T("proxy.edit.cancel")}</Button>
+            <Button onClick={props.onCancel}>
+              <Kbd>Esc</Kbd>
+              {T("proxy.edit.cancel")}
+            </Button>
             <Button
               variant="primary"
               busy={props.edit.sending}
               onClick={props.onSend}
             >
-              {props.edit.sending
-                ? T("proxy.edit.sending")
-                : props.edit.held
-                  ? T("proxy.edit.forward", { key: sendKey() })
-                  : T("proxy.edit.send", { key: sendKey() })}
+              <Show
+                when={!props.edit.sending}
+                fallback={T("proxy.edit.sending")}
+              >
+                <Kbd>{sendKey()}</Kbd>
+                {T(props.edit.held ? "proxy.edit.forward" : "proxy.edit.send")}
+              </Show>
             </Button>
           </>
         }

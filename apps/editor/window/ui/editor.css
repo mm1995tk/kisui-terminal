@@ -1198,7 +1198,7 @@
 }
 
 .ed-boxed[data-focused] {
-  border-color: var(--ed-strong);
+  border-color: var(--state-focus-ring);
 }
 
 .ed-boxed-label {
