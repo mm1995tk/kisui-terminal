@@ -372,6 +372,8 @@ export const ja: Record<Key, string> = {
   "sidebar.renameTab": "Rename tab",
   "sidebar.renameTabLabel": "{title} のタブの名前を変える",
   "err.tab.add": "{machine} にターミナルのタブを足せませんでした",
+  "app.detachedUrl":
+    "この Window からは、ブラウザで開けません。Tab を Main Window に戻すと開けます。",
   "app.unsaved": "保存していない変更があるので、閉じませんでした。",
   "closeTab.label": "タブを閉じるか",
   "closeTab.title": "End the running programs?",

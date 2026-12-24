@@ -9,7 +9,6 @@ import type {
   ExtraPane,
   Requests,
   SplitDir,
-  TermId,
   Workspace,
   WorkspaceId,
 } from "#gui/infrastructure/rpc/protocol.ts";
@@ -17,6 +16,7 @@ import type { Session } from "#gui/features/sessions/session.ts";
 import { createAppPort } from "#gui/features/apps/link.ts";
 import type { AppPort, AppTerminalAct } from "#gui/features/apps/port.ts";
 import type { WorkspaceFocus } from "#gui/features/workspaces/rows.ts";
+import { createAppTerminal } from "./appTerminal.ts";
 import type { TermGroup, TermGroups } from "./group.ts";
 
 /** createTerminals が返す持ち物。 */
@@ -204,60 +204,31 @@ export function createTerminals(deps: {
     return g.activeId;
   }
 
-  /**
-   * App のペイン（マシン・タブ・ペイン）が足したターミナルの id。App のペイン 1 つに 1 つを、使い回す。Window を作り直したあとは、
-   * App のペインを下に分けて足したターミナル（Workspace.places）を、それとみなす
-   */
-  const appTerms = new Map<string, TermId>();
-  /** App のペインごとの、最後の頼み。足し終わる前に次の頼みが来ても、2 つ足さないように、順に行う */
-  const appTermWork = new Map<string, Promise<void>>();
-  /**
-   * マシン at.target のタブ at.ws の App のペイン at.pane が、隣のターミナルに頼むこと（ui/modules/apps/view.ts の AppOutside）。
-   * ターミナルが無ければ、App のペインを下に分けて、環境変数 env を渡して足す。隠すのは、App のペインだけを出すこと（ターミナルは止めない）。
-   */
+  /** App のペイン（マシン・タブ・ペイン）ごとの、隣のターミナル（appTerminal.ts） */
+  const appTerms = new Map<string, ReturnType<typeof createAppTerminal>>();
+  /** マシン at.target のタブ at.ws の App のペイン at.pane が、隣のターミナルに頼むこと（ui/modules/apps/view.ts の AppOutside）。 */
   function appTerminal(
     at: { target: string; ws: WorkspaceId; pane: string },
     act: AppTerminalAct,
     text: string,
     env?: Readonly<Record<string, string>>,
   ): Promise<void> {
-    const key = JSON.stringify([at.target, at.ws, at.pane]);
-    const work = (appTermWork.get(key) ?? Promise.resolve()).then(async () => {
-      const g = groupOf(at.target, at.ws);
-      if (!g) return;
-      const find = (id: string | undefined) => g.list.find((l) => l.id === id);
-      const places = () =>
-        workspaces()[at.target]?.find((w) => w.id === at.ws)?.places;
-      const link = () =>
-        find(appTerms.get(key)) ??
-        g.list.find((l) => {
-          const p = places()?.[l.id];
-          return p?.target === at.pane && p.dir === "down";
-        });
-      const used = link();
-      const seen = !!used && !isZoomed(at.target, at.ws);
-      if (act === "hide" || (act === "toggle" && seen)) {
-        if (!seen) return;
-        g.activateExtra(at.pane);
-        zoomWs(at.target, at.ws, true);
-        return;
-      }
-      if (used) paneShow(at.target, at.ws, used.id);
-      else {
-        const made = await splitPane("down", at, { env });
-        if (made === undefined) return;
-        appTerms.set(key, made);
-      }
-      if (act === "run" || act === "paste")
-        link()?.input(
-          new TextEncoder().encode(act === "run" ? `${text}\r` : text),
-        );
-    });
-    appTermWork.set(
-      key,
-      work.catch(() => {}),
-    );
-    return work;
+    const { target, ws, pane } = at;
+    const key = JSON.stringify([target, ws, pane]);
+    let ask = appTerms.get(key);
+    if (!ask) {
+      ask = createAppTerminal({
+        pane,
+        group: () => groupOf(target, ws),
+        places: () => workspaces()[target]?.find((w) => w.id === ws)?.places,
+        zoomed: () => isZoomed(target, ws),
+        zoom: () => void zoomWs(target, ws, true),
+        show: (id) => paneShow(target, ws, id),
+        split: (env) => splitPane("down", { target, ws, pane }, { env }),
+      });
+      appTerms.set(key, ask);
+    }
+    return ask(act, text, env);
   }
 
   /**

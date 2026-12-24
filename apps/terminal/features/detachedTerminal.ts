@@ -6,6 +6,8 @@
 // 画面にも Tauri にも触らない。殻とのやりとりは、受け取った DetachedTermOs で行う。
 import { createSignal, onCleanup, onMount } from "solid-js";
 
+import { createAppPort } from "#gui/features/apps/link.ts";
+import type { AppPort } from "#gui/features/apps/port.ts";
 import { DetachedTermClient, type DetachedTermOs } from "./detachedRelay.ts";
 import { TermGroup } from "./group.ts";
 
@@ -72,6 +74,9 @@ export function createDetachedTerminal(deps: {
       void version();
       return group?.terms;
     },
+    /** この Window のタブの、App のペイン id の App とやりとりする口 */
+    appPort: (id: string): AppPort =>
+      createAppPort(client.apps, { workspaceId: group?.id ?? "", id }),
     /** タブのマシンに、Main Window の画面がつながっているか */
     connected,
   };

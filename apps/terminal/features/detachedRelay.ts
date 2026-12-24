@@ -28,11 +28,18 @@ import {
   type ErrorObject,
 } from "#gui/infrastructure/rpc/message.ts";
 import type {
+  GuiNotifications,
   Requests,
   TermId,
   Workspace,
 } from "#gui/infrastructure/rpc/protocol.ts";
-import type { TermEvent, TermMethod } from "#gui/features/sessions/session.ts";
+import type {
+  AppEvent,
+  AppMethod,
+  TermEvent,
+  TermMethod,
+} from "#gui/features/sessions/session.ts";
+import type { AppSession } from "#gui/features/apps/link.ts";
 import type { TermLayout } from "./group.ts";
 import type { TermPort } from "./link.ts";
 
@@ -40,7 +47,11 @@ import type { TermPort } from "./link.ts";
 type Off = () => void;
 
 /** 中継できる要求（殻の detached_term.rs の METHODS と同じ。term.cd は中継しない）。 */
-export type RelayMethod = Exclude<TermMethod, "term.cd"> | "media.read";
+export type RelayMethod =
+  Exclude<TermMethod, "term.cd"> | "media.read" | AppMethod;
+
+/** App のペインについて kisui serve に知らせること。 */
+type AppNote = "app.ack" | "app.leave";
 
 /** Detached Window の画面から、Main Window の画面へ。 */
 export type FromDetached =
@@ -52,7 +63,9 @@ export type FromDetached =
   /** kisui serve への要求。返事は、同じ id の reply で届く */
   | { kind: "request"; id: number; method: RelayMethod; params: unknown }
   /** term.ack（画面が seq までの出力を書き終えた） */
-  | { kind: "ack"; termId: TermId; seq: number };
+  | { kind: "ack"; termId: TermId; seq: number }
+  /** app.ack・app.leave。app.send（request）と、送った順に届く */
+  | { kind: "app"; method: AppNote; params: GuiNotifications[AppNote] };
 
 /** Main Window の画面から、Detached Window の画面へ。 */
 export type ToDetached =
@@ -71,6 +84,8 @@ export type ToDetached =
   | { kind: "reply"; id: number; client: string; error: ErrorObject }
   /** ターミナルの通知（term.output・term.exit・term.title）。そのタブのターミナルのものだけ */
   | ({ kind: "event" } & TermEvent)
+  /** App の通知（app.message・app.exit）。そのタブの App のものだけ */
+  | ({ kind: "app" } & AppEvent)
   /** そのマシンにつなぎ直した。画面の状態を取り直す */
   | { kind: "connected" };
 
@@ -130,6 +145,10 @@ export class DetachedTermClient implements TermPort {
   private readonly stateHandlers = new Set<(s: DetachedTermState) => void>();
   private readonly eventHandlers = new Set<(e: TermEvent) => void>();
   private readonly connectedHandlers = new Set<() => void>();
+  private readonly appHandlers = new Set<(e: AppEvent) => void>();
+  private readonly linkHandlers = new Set<(s: { kind: string }) => void>();
+  /** Main Window の画面が、タブのマシンにつながっているか（最後に届いた状態） */
+  private connected = false;
   private off?: Off;
   private disposed = false;
   /** start() で hello を送ったか。それまでは要求を出せない（返事の宛先を、Main Window の画面がまだ知らない） */
@@ -197,7 +216,27 @@ export class DetachedTermClient implements TermPort {
     for (const p of pending) p.reject(new Error("the relay is closed"));
   }
 
-  request<M extends TermMethod | "media.read">(
+  /** App のペインの口（features/apps/link.ts）を、この中継の上に作るための接続。 */
+  readonly apps: AppSession = ((relay: DetachedTermClient): AppSession => ({
+    get state() {
+      return { kind: relay.connected ? "connected" : "disconnected" };
+    },
+    onState: (h) => {
+      relay.linkHandlers.add(h);
+      return () => relay.linkHandlers.delete(h);
+    },
+    onApp: (h) => {
+      relay.appHandlers.add(h);
+      return () => relay.appHandlers.delete(h);
+    },
+    request: (method, params) => relay.request(method, params),
+    notifyApp: (method, params) => {
+      if (relay.disposed || !relay.started) return;
+      relay.out.push({ kind: "app", method, params });
+    },
+  }))(this);
+
+  request<M extends TermMethod | "media.read" | AppMethod>(
     method: M,
     params: Requests[M]["params"],
   ): Promise<Requests[M]["result"]> {
@@ -255,6 +294,10 @@ export class DetachedTermClient implements TermPort {
       case "state":
         for (const h of [...this.stateHandlers])
           h({ workspace: m.workspace, connected: m.connected });
+        if (m.connected !== this.connected) {
+          this.connected = m.connected;
+          for (const h of [...this.linkHandlers]) h(this.apps.state);
+        }
         return;
       case "reply":
         // 前の画面（読み込み直す前）の要求への返事は捨てる
@@ -263,6 +306,11 @@ export class DetachedTermClient implements TermPort {
       case "event": {
         const e = { method: m.method, params: m.params } as TermEvent;
         for (const h of [...this.eventHandlers]) h(e);
+        return;
+      }
+      case "app": {
+        const e = { method: m.method, params: m.params } as AppEvent;
+        for (const h of [...this.appHandlers]) h(e);
         return;
       }
       case "connected":
@@ -314,10 +362,16 @@ export interface TermRelayOs {
 
 /** 中継が使う、接続（Session）の部分。 */
 export interface RelaySession {
-  request(method: RelayMethod, params: never): Promise<unknown>;
+  request(
+    method: Exclude<RelayMethod, AppMethod>,
+    params: never,
+  ): Promise<unknown>;
   ackTerm(termId: TermId, seq: number): void;
   readonly state: { kind: string };
 }
+
+/** 中継が使う、接続（Session）の部分のうち、App のペインのもの。 */
+export type RelayAppSession = Pick<AppSession, "request" | "notifyApp">;
 
 /** タブ（マシンと、kisui serve のワークスペース）を指すキー。 */
 const tabKey = (machine: string, workspace: string): string =>
@@ -360,6 +414,7 @@ interface Entry {
 export class TermRelay {
   private readonly os: Pick<TermRelayOs, "deliver" | "release">;
   private readonly session: (machine: string) => RelaySession | undefined;
+  private readonly appSession: (machine: string) => RelayAppSession | undefined;
   private readonly list: (machine: string) => readonly Workspace[] | undefined;
   private readonly onChange: () => void;
   private readonly entries = new Map<string, Entry>();
@@ -368,6 +423,8 @@ export class TermRelay {
     os: Pick<TermRelayOs, "deliver" | "release">;
     /** マシンの接続。つないでいないマシンは undefined */
     session: (machine: string) => RelaySession | undefined;
+    /** App のペインのことを頼む、マシンの接続。渡さなければ、App のペインは中継しない */
+    appSession?: (machine: string) => RelayAppSession | undefined;
     /** マシンのワークスペースの一覧。まだ分からなければ undefined */
     workspaces: (machine: string) => readonly Workspace[] | undefined;
     /** Detached Window にあるタブが増えた・減った */
@@ -375,6 +432,7 @@ export class TermRelay {
   }) {
     this.os = deps.os;
     this.session = deps.session;
+    this.appSession = deps.appSession ?? (() => undefined);
     this.list = deps.workspaces;
     this.onChange = deps.onChange ?? (() => {});
   }
@@ -435,6 +493,9 @@ export class TermRelay {
         case "ack":
           this.session(entry.machine)?.ackTerm(m.termId, m.seq);
           break;
+        case "app":
+          this.appSession(entry.machine)?.notifyApp(m.method, m.params);
+          break;
       }
     }
   }
@@ -448,6 +509,12 @@ export class TermRelay {
         entry.terms.has(e.params.termId)
       )
         entry.out.push({ kind: "event", ...e });
+  }
+
+  /** マシン machine の接続に届いた、App の通知。Detached Window にあるタブの App のものなら、その Window に渡す。 */
+  appEvent(machine: string, e: AppEvent): void {
+    const entry = this.entries.get(tabKey(machine, e.params.workspaceId));
+    if (entry?.ready) entry.out.push({ kind: "app", ...e });
   }
 
   /**
@@ -536,12 +603,15 @@ export class TermRelay {
       if (this.current(entry) && entry.client === client)
         entry.out.push({ kind: "reply", id, client, ...r });
     };
-    const s = this.session(entry.machine);
-    if (!s) {
+    const asked =
+      method === "app.open" || method === "app.send"
+        ? this.appSession(entry.machine)?.request(method, params as never)
+        : this.session(entry.machine)?.request(method, params as never);
+    if (!asked) {
       reply({ error: errorObject(new Error("not connected")) });
       return;
     }
-    s.request(method, params as never).then(
+    asked.then(
       (result) => {
         if (!this.current(entry)) return;
         if (method === "term.create") {

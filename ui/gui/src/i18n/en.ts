@@ -369,6 +369,8 @@ export const en = {
   "sidebar.renameTab": "Rename tab",
   "sidebar.renameTabLabel": "Rename the tab {title}",
   "err.tab.add": "Could not add a terminal tab on {machine}",
+  "app.detachedUrl":
+    "This window cannot open it in a browser. Move the tab back to the main window to open it.",
   "app.unsaved": "The pane has unsaved changes, so it was not closed.",
   "closeTab.label": "Close the tab?",
   "closeTab.title": "End the running programs?",

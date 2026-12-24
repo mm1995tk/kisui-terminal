@@ -112,7 +112,10 @@ if (label !== undefined && isDetachedWindowLabel(label)) {
     console.error("detached window: cannot load the terminal", e);
   }
   const { DetachedWindowPage } = await import("./ui/detached-window/page.tsx");
-  render(() => <DetachedWindowPage os={os} />, root);
+  // App を描く部品の登録は 1 か所だけなので、Main Window のものを渡す
+  const { APP_VIEWS } =
+    await import("./ui/main-window/content/apps/registry.ts");
+  render(() => <DetachedWindowPage os={os} appViews={APP_VIEWS} />, root);
 } else if (label === POPUP_LABEL) {
   // kisui-terminal の外から開くクリップボードの履歴の Window（clipboard_popup.rs）。
   // 履歴の一覧だけを出す（ターミナルは使わない）。Dialog は透明で、カードの丸い角の外は地を塗らない

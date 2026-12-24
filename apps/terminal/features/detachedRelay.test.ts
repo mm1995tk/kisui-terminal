@@ -5,6 +5,7 @@ import { describe, it } from "node:test";
 
 import { ErrorCode, RpcError } from "#gui/infrastructure/rpc/message.ts";
 import type { TermInfo, Workspace } from "#gui/infrastructure/rpc/protocol.ts";
+import { createAppPort } from "#gui/features/apps/link.ts";
 import type { TermEvent } from "#gui/features/sessions/session.ts";
 import {
   DetachedTermClient,
@@ -13,6 +14,7 @@ import {
   type DetachedTermState,
   type FromDetached,
   type Refused,
+  type RelayAppSession,
   type RelaySession,
   type ToDetached,
 } from "./detachedRelay.ts";
@@ -94,6 +96,15 @@ function fakeMain(
   const delivered: { label: string; messages: ToDetached[] }[] = [];
   const released: string[] = [];
   let changes = 0;
+  /** App のペインについて、kisui serve に届いたもの */
+  const appCalls: { method: string; params: any }[] = [];
+  const apps: RelayAppSession = {
+    async request(method, params) {
+      appCalls.push({ method, params });
+      return { pid: 7, received: 0, view: 1 } as never;
+    },
+    notifyApp: (method, params) => void appCalls.push({ method, params }),
+  };
   /** Detached Window の画面の側（つないでいれば、渡されたものを受ける） */
   let toDetached: ((messages: ToDetached[]) => void) | undefined;
   const relay = new TermRelay({
@@ -108,6 +119,7 @@ function fakeMain(
       },
     },
     session: (m) => sessions[m],
+    appSession: (m) => (m === "m1" ? apps : undefined),
     workspaces: (m) => list[m],
     onChange: () => changes++,
   });
@@ -119,6 +131,7 @@ function fakeMain(
     delivered,
     released,
     changes: () => changes,
+    appCalls,
     /** 渡したものの全部（まとめを開いて、順に） */
     sent: () => delivered.flatMap((d) => d.messages),
     connect(h: (messages: ToDetached[]) => void) {
@@ -654,6 +667,56 @@ describe("DetachedTermClient（Detached Window の画面の側）と TermRelay �
       main.serve.calls.map((c) => c.method),
       ["term.attach", "term.list"],
     );
+  });
+});
+
+describe("App のペインの中継", () => {
+  const at = { workspaceId: "w1", id: "x1" };
+
+  it("App とのやりとりは、送った順のまま両方に届く。ほかのタブの App のものは渡さない。切れてつなぎ直したら、App につなぎ直す", async () => {
+    const { main, client } = await fakePair();
+    const log: unknown[] = [];
+    const port = createAppPort(client.apps, at);
+    const stop = port.start({
+      onUp: () => log.push("up"),
+      onMessages: (ms) => log.push(...ms),
+      onDown: () => log.push("down"),
+      onExit: (e) => log.push(e),
+    });
+    port.send(["a"]);
+    await settle();
+    assert.deepEqual(log, ["up"]);
+    const message = (workspaceId: string, seq: number, m: unknown) =>
+      main.relay.appEvent("m1", {
+        method: "app.message",
+        params: { workspaceId, id: "x1", seq, messages: [m] },
+      });
+    message("w1", 5, "one");
+    message("w2", 5, "other");
+    await settle();
+    assert.deepEqual(log, ["up", "one"]);
+    assert.deepEqual(main.appCalls, [
+      { method: "app.open", params: at },
+      { method: "app.send", params: { ...at, messages: ["a"] } },
+      { method: "app.ack", params: { ...at, seq: 5 } },
+    ]);
+
+    const state = main.serve.session.state;
+    state.kind = "reconnecting";
+    main.relay.sessionChanged("m1");
+    await settle();
+    state.kind = "connected";
+    main.relay.sessionChanged("m1");
+    await settle();
+    assert.deepEqual(log, ["up", "one", "down", "up"]);
+    assert.equal(main.appCalls.at(-1)?.method, "app.open");
+
+    stop();
+    await settle();
+    assert.deepEqual(main.appCalls.at(-1), {
+      method: "app.leave",
+      params: { ...at, view: 1 },
+    });
   });
 });
 
