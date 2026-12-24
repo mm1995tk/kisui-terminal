@@ -5,7 +5,6 @@ import (
 	"strings"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/internal/i18n"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/theme"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/kitty"
 )
@@ -52,37 +51,6 @@ func ImageBody(v *core.ImageView, w, h int) []string {
 		out = append(out, blank)
 	}
 	v.CacheW, v.CacheH, v.CacheCell, v.CacheGen, v.Cache = w, h, cell, core.ThemeGen(), out
-	return out
-}
-
-// ImagePane draws the Pane of an image as h lines of w cells: the caption
-// line, then the image iv (nil: none) in the terminal (see ImageBody).
-func ImagePane(p core.Pane, iv *core.ImageView, w, h int) []string {
-	out := make([]string, 0, h)
-	out = append(out, theme.StPanelDim.Render(core.FitCells("  "+i18n.Text(p.Caption), w)))
-	if iv == nil {
-		imageView := core.ImageView{
-			Path:      "",
-			Img:       nil,
-			Format:    "",
-			Size:      0,
-			Err:       nil,
-			Id:        0,
-			CacheW:    0,
-			CacheH:    0,
-			CacheCell: [2]int{},
-			CacheGen:  0,
-			Cache:     nil,
-		}
-		iv = &imageView // unreadable or gone: blank
-	}
-	if h-1 > 0 {
-		out = append(out, ImageBody(iv, w, h-1)...)
-	}
-	blank := theme.StEmpty.Render(strings.Repeat(" ", max(0, w)))
-	for len(out) < h {
-		out = append(out, blank)
-	}
 	return out
 }
 

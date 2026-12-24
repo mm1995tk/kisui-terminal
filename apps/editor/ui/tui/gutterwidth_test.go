@@ -33,14 +33,7 @@ func TestGutterWidthDrawAndClick(t *testing.T) {
 	if gw := core.GutterWidth(tb.Buf); gw != 5 {
 		t.Fatalf("GutterWidth = %d, want 5", gw)
 	}
-	rows := draw.RenderEditor(tb, 30, 2, core.EditorOpts{
-		IndentGuides: false,
-		Focused:      false,
-		Query:        "",
-		CursorColor:  "",
-		Relative:     false,
-		GutterMark:   nil,
-	})
+	rows := a.drawLines(tb, 30, 2)
 	if got := strings.TrimRight(ansi.Strip(rows[0]), " "); got != "   1 abcdef" {
 		t.Errorf("drawn = %q", got)
 	}
@@ -57,38 +50,6 @@ func TestGutterWidthDrawAndClick(t *testing.T) {
 
 // The base side of the diff has the same width as the editor.
 func TestGutterWidthDiffOldLine(t *testing.T) {
-	p := core.Pane{
-		Viewport: core.Viewport{
-			Total: 120,
-			Top:   0,
-			Rows:  0,
-			Cols:  0,
-			Left:  0,
-		},
-		ID: "",
-		Title: core.Title{
-			Text:     "",
-			Dirty:    false,
-			ReadOnly: false,
-			Peer:     "",
-			Copy:     false,
-			Copied:   false,
-			Added:    0,
-			Deleted:  0,
-			Note:     core.Msg{Key: "", Args: nil},
-			NoteWarn: false,
-		},
-		Kind:       "",
-		Lines:      nil,
-		CurLine:    0,
-		Cursors:    nil,
-		Selections: nil,
-		Image:      nil,
-		Caption:    core.Msg{Key: "", Args: nil},
-		Diff:       nil,
-		Preview:    nil,
-		Dim:        false,
-	}
 	pl := core.PaneLine{
 		No: 6,
 		Spans: []core.Span{{
@@ -112,7 +73,7 @@ func TestGutterWidthDiffOldLine(t *testing.T) {
 		Point:  false,
 		Note:   "",
 	}
-	got := ansi.Strip(draw.OldLine(p, pl, 20, nil))
+	got := ansi.Strip(draw.Text(textOf(120, core.SideOld, pl), 20, 1, nil)[0])
 	if want := "   7 abc"; strings.TrimRight(got, " ") != want {
 		t.Errorf("drawn = %q, want %q", got, want)
 	}

@@ -7,7 +7,6 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/draw"
 )
 
 // Full-width characters take two cells and a tab goes to the next tab stop.
@@ -22,14 +21,7 @@ func TestPaneWideAndCombining(t *testing.T) {
 		}
 	}
 	tb := paneTab(string(line))
-	rows := draw.RenderEditor(tb, 30, 1, core.EditorOpts{
-		IndentGuides: false,
-		Focused:      false,
-		Query:        "",
-		CursorColor:  "",
-		Relative:     false,
-		GutterMark:   nil,
-	})
+	rows := appWithTabs(t, nil, tb).drawLines(tb, 30, 1)
 	if got := strings.TrimRight(string([]rune(ansi.Strip(rows[0]))[core.GutterWidth(tb.Buf):]), " "); got != "世é    x" {
 		t.Errorf("drawn = %q", got)
 	}

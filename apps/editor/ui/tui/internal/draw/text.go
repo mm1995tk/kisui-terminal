@@ -1,7 +1,7 @@
-// Package draw turns what core says to show (the panes of text and of a diff,
-// the file tree, the lists, the palettes, the search panel, the lines around
-// the editor) into the rows of the terminal UI. It reads only the values it is
-// given and the colors of the theme; App decides where they go.
+// Package draw turns what core says to show into the rows of the terminal UI:
+// a function for each shape of core.Screen (Text, Tree, Bar), and one for each
+// popup over it. It reads only the values it is given and the colors of the
+// theme; App decides where they go.
 package draw
 
 import (
@@ -9,80 +9,102 @@ import (
 	"slices"
 	"strings"
 
-	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/internal/i18n"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/theme"
 )
 
-// TextPane draws the Pane of a text file as exactly h lines of width w.
-// It reads only p and o: the cell width of characters, tab stops, the line
-// numbers and the colors of the theme are decided here.
-func TextPane(p core.Pane, w, h int, o core.EditorOpts) []string {
-	ld := NewLineDrawer(p, w, o)
+// Text draws v as exactly h lines of w cells, with its scroll bar in the last
+// column. The images on it are looked up with img. The width of characters,
+// the tab stops and the colors of the theme are decided here.
+func Text(v core.Text, w, h int, img ImageOf) []string {
+	textW := w
+	if v.Bar != nil {
+		textW = w - 1
+	}
 	out := make([]string, 0, h)
-	for i := range h {
-		if i >= len(p.Lines) {
-			out = append(out, theme.StEmpty.Render(strings.Repeat(" ", w)))
-			continue
+	switch {
+	case textW <= 0:
+	case v.Edit == nil:
+		out = readRows(v, textW, img)
+	default:
+		ld := NewLineDrawer(v, textW)
+		for _, l := range v.Lines[:min(len(v.Lines), h)] {
+			out = append(out, ld.Draw(l))
 		}
-		out = append(out, ld.Draw(p.Lines[i]))
+	}
+	for len(out) < h {
+		out = append(out, theme.StEmpty.Render(strings.Repeat(" ", max(0, textW))))
+	}
+	if v.Bar != nil && w > 0 {
+		bar := ScrollBar(*v.Bar, h)
+		for i := range out {
+			out[i] += bar[i]
+		}
 	}
 	return out
 }
 
-// LineDrawer draws the lines of one text pane (a Pane of Kind text, or the
-// changed side of a diff) as cells of the width the pane has.
+// readRows draws the lines of a text that is only read, w cells wide.
+func readRows(v core.Text, w int, img ImageOf) []string {
+	lines := make([][]core.Span, len(v.Lines))
+	for i, l := range v.Lines {
+		lines[i] = l.Spans
+	}
+	out := spanRows(lines, v.View.Top, v.Images, w, img)
+	for i := range out {
+		row := ansi.Truncate(out[i], w, "")
+		out[i] = theme.FitStyled(row, w, theme.StEmpty) // a wide character cut by the edge leaves a cell
+	}
+	return out
+}
+
+// LineDrawer draws the lines of a text with line numbers and cursors.
 type LineDrawer struct {
-	p         core.Pane
-	o         core.EditorOpts
+	p         core.TextEdit
+	diff      core.DiffSide
 	gw, textW int
 	scrollCol int
 	q         []rune
 	hasSel    bool
-	fadeCur   bool // the side of a diff that does not have the cursor: its cursor line is not lit
 }
 
-// fading is d with fadeCur set to fade.
-func (d LineDrawer) fading(fade bool) LineDrawer {
-	d.fadeCur = fade
-	return d
-}
-
-func NewLineDrawer(p core.Pane, w int, o core.EditorOpts) LineDrawer {
-	gw := core.GutterWidthFor(p.Viewport.Total)
+func NewLineDrawer(v core.Text, w int) LineDrawer {
+	gw := core.GutterWidthFor(v.Edit.Numbers)
 	return LineDrawer{
-		p: p, o: o, gw: gw, textW: max(0, w-gw), scrollCol: p.Viewport.Left,
-		q:       []rune(strings.ToLower(o.Query)),
-		hasSel:  len(p.Selections) > 0 && p.Selections[0].Start != p.Selections[0].End,
-		fadeCur: false,
+		p: *v.Edit, diff: v.Side, gw: gw, textW: max(0, w-gw), scrollCol: v.View.Left,
+		q:      []rune(strings.ToLower(v.Edit.Query)),
+		hasSel: len(v.Edit.Selections) > 0 && v.Edit.Selections[0].Start != v.Edit.Selections[0].End,
 	}
 }
 
-// Draw draws the line pl, which is one of ld.p.Lines.
+// Draw draws pl, a line of the text.
 func (ld LineDrawer) Draw(pl core.PaneLine) string {
+	if ld.diff != core.SideNone && (pl.Blank || ld.diff != core.SideOld && IsDeletedLine(pl)) {
+		return ld.oldLine(pl) // the space of a line of the other side, or a deleted line of a unified diff
+	}
 	if pl.Note != "" {
 		return drawNoteRow(pl.Note, ld.gw, ld.gw+ld.textW)
 	}
 	if pl.Blank { // the room for the bubble of the pointing
 		return theme.StEmpty.Render(strings.Repeat(" ", ld.gw+ld.textW))
 	}
-	p, o, gw, textW, scrollCol, q, hasSel := ld.p, ld.o, ld.gw, ld.textW, ld.scrollCol, ld.q, ld.hasSel
+	p, gw, textW, scrollCol, q, hasSel := ld.p, ld.gw, ld.textW, ld.scrollCol, ld.q, ld.hasSel
 	row := pl.No
-	isCur := row == p.CurLine && !ld.fadeCur
+	isCur := row == p.CurLine && p.Lit
 	lineBg := theme.CEditorBg
 	if isCur && !hasSel {
 		lineBg = theme.CCurLine
 	}
 	// a diff row keeps its own background under the cursor, so an added
 	// line stays green when the cursor is on it
-	if p.Kind == core.KindDiff && ChangedLine(pl) {
+	if ld.diff != core.SideNone && ChangedLine(pl) {
 		lineBg = theme.CAddBg
 		if pl.Dim {
 			lineBg = theme.CSideBg // HEAD has drifted from its remote: gray, not green
 		}
-	} else if p.Kind == core.KindDiff && IsDeletedLine(pl) { // the base side of a diff
+	} else if ld.diff != core.SideNone && IsDeletedLine(pl) { // the base side of a diff
 		lineBg = theme.CDelBg
 		if pl.Dim {
 			lineBg = theme.CSideBg
@@ -98,7 +120,7 @@ func (ld LineDrawer) Draw(pl core.PaneLine) string {
 		numSt = theme.BgFg(lineBg, theme.CLineNo)
 	}
 	n := row + 1
-	if o.Relative && !isCur {
+	if p.Relative && !isCur {
 		n = row - p.CurLine
 		if n < 0 {
 			n = -n
@@ -109,16 +131,7 @@ func (ld LineDrawer) Draw(pl core.PaneLine) string {
 	if d, ok := core.HeadDiagnostic(pl.Diag); ok {
 		hd = &d
 	}
-	mark := ""
-	if o.GutterMark != nil {
-		mark = o.GutterMark(row)
-	}
-	diagMark := ""
-	for _, m := range pl.Marks {
-		if m.Kind == core.MarkDiag {
-			diagMark = core.StyleColor(m.Style)
-		}
-	}
+	mark, diagMark := markColor(pl, core.MarkThread), markColor(pl, core.MarkDiag)
 	// One cell: the thread of a pull request (mark) comes before the ◆ of a
 	// mark of an agent, because clicking the cell opens the thread.
 	if pl.Point {
@@ -237,7 +250,7 @@ func (ld LineDrawer) Draw(pl core.PaneLine) string {
 		return lineBg
 	}
 	for col := 0; col <= len(line) && drawn < textW; col++ {
-		cursorHere := o.Focused && isCursor(col)
+		cursorHere := p.Focused && isCursor(col)
 		var r rune = ' '
 		rw := 1
 		if col < len(line) {
@@ -269,7 +282,7 @@ func (ld LineDrawer) Draw(pl core.PaneLine) string {
 		}
 		cursor := ""
 		if cursorHere {
-			cursor = o.CursorColor
+			cursor = core.StyleColor(p.Cursor)
 		}
 		k := theme.CellStyle{
 			Fg:     fg,
@@ -353,44 +366,12 @@ func drawNoteRow(note string, gw, w int) string {
 	return theme.BgFg(theme.CMarkBg, theme.CMark).Render(core.FitCells(lead+core.VisibleText(note), w))
 }
 
-func RenderWelcome(w, h int) []string {
-	type row struct {
-		text string
-		head bool
-	}
-	msg := []row{{text: "shijimi", head: true}, {text: "", head: false}}
-	msg = append(msg,
-		row{text: i18n.T("help.vs.openfile"), head: false},
-		row{text: i18n.T("help.vs.palette"), head: false},
-		row{text: i18n.T("help.vs.tree"), head: false},
-		row{text: i18n.T("help.vs.diffpr"), head: false},
-		row{text: i18n.T("help.vs.diffhead"), head: false},
-		row{text: i18n.T("help.vs.terminal"), head: false},
-		row{text: i18n.T("help.vs.quit"), head: false},
-	)
-	out := make([]string, h)
-	top := max(0, (h-len(msg))/2)
-	for i := range out {
-		out[i] = theme.StEmpty.Render(strings.Repeat(" ", w))
-	}
-	for i, m := range msg {
-		if top+i >= h {
-			break
+// markColor is the color of the mark of kind k on pl, "" when it has none.
+func markColor(pl core.PaneLine, k core.MarkKind) string {
+	for _, m := range pl.Marks {
+		if m.Kind == k {
+			return core.StyleColor(m.Style)
 		}
-		width := lipgloss.Width(m.text)
-		pad := max(0, (w-34)/2)
-		st := theme.StWelcome
-		if m.head {
-			pad = max(0, (w-width)/2)
-			st = theme.StWelcomeH
-		}
-		out[top+i] = st.Render(core.FitCells(strings.Repeat(" ", pad)+m.text, w))
 	}
-	return out
-}
-
-// RenderEditor draws the visible part of a buffer as exactly h lines of
-// width w: the Pane of the buffer (BuildTextPane), drawn as cells.
-func RenderEditor(t *core.Tab, w, h int, o core.EditorOpts) []string {
-	return TextPane(core.BuildTextPane(t, w, h, o.PaneOpts), w, h, o)
+	return ""
 }

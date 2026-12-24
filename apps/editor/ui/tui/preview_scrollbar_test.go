@@ -18,7 +18,7 @@ import (
 )
 
 func previewTestBar(p core.Pane, h int) []string {
-	bar := draw.ScrollBar(p.Viewport.Total, p.Viewport.Top, p.Viewport.Rows, nil)
+	bar := scrollBar(p.Viewport.Total, p.Viewport.Top, p.Viewport.Rows)
 	return append(bar, slices.Repeat([]string{theme.StEmpty.Render(" ")}, h-p.Viewport.Rows)...)
 }
 
@@ -48,7 +48,7 @@ func TestPreviewScrollBarByMouse(t *testing.T) {
 					a.fit()
 					p := a.core.BuildPreviewPane(tb, pw, l.editH)
 					bar := previewTestBar(p, l.editH)
-					rows := a.renderText(tb, l, true)
+					rows := a.renderText(tb, l)
 					for i, row := range rows {
 						if ansi.StringWidth(row) != l.rightW || !strings.HasSuffix(row, bar[i]) {
 							t.Fatalf("width %d row %d: width %d, scrollbar missing or misplaced", width, i, ansi.StringWidth(row))
@@ -143,7 +143,7 @@ func TestPreviewScrollBarImages(t *testing.T) {
 				}
 				im := p.Preview.Images[0]
 				iv := a.core.Previews.Image(im.Image.Blob)
-				rows := a.renderText(tb, l, true)
+				rows := a.renderText(tb, l)
 				if iv.CacheW != pw-im.Col {
 					t.Fatalf("image drawn at width %d, want %d", iv.CacheW, pw-im.Col)
 				}
@@ -167,7 +167,7 @@ func TestPreviewScrollBarSmallArea(t *testing.T) {
 	a := previewApp(t, t.TempDir(), "# text\n\n> quoted\n")
 	for _, w := range []int{0, 1, 2, 20} {
 		for _, h := range []int{0, 1, 2, 3, 4, 20} {
-			rows := a.previewLines(a.core.Tabs.All()[0], w, h)
+			rows := a.renderPreview(a.core.Tabs.All()[0], w, h)
 			if len(rows) != h {
 				t.Fatalf("area %dx%d: %d rows", w, h, len(rows))
 			}
@@ -195,7 +195,7 @@ func TestPreviewScrollBarGraphemeAtRightEdge(t *testing.T) {
 				prefix := strings.Repeat("x", pw-1)
 				tb.Buf.Insert(prefix + emoji)
 				p := a.core.BuildPreviewPane(tb, pw, l.editH)
-				rows := draw.Preview(p, pw+1, l.editH, a.core.Previews.Image)
+				rows := a.renderPreview(tb, pw+1, l.editH)
 				bar := previewTestBar(p, l.editH)
 				var text strings.Builder
 				for i, row := range rows {
@@ -216,42 +216,13 @@ func TestPreviewScrollBarGraphemeAtRightEdge(t *testing.T) {
 }
 
 func TestPreviewScrollBarPadsTruncatedGrapheme(t *testing.T) {
-	a := previewApp(t, t.TempDir(), "")
-	previewInfo := core.PreviewInfo{Top: 0, Rows: 0, Lines: []core.Line{textRow("x❤️")}, Images: nil}
-	p := core.Pane{
-		Lines:   nil,
-		Preview: &previewInfo,
-		Viewport: core.Viewport{
-			Total: 1,
-			Rows:  1,
-			Top:   0,
-			Cols:  0,
-			Left:  0,
-		},
-		ID: "",
-		Title: core.Title{
-			Text:     "",
-			Dirty:    false,
-			ReadOnly: false,
-			Peer:     "",
-			Copy:     false,
-			Copied:   false,
-			Added:    0,
-			Deleted:  0,
-			Note:     core.Msg{Key: "", Args: nil},
-			NoteWarn: false,
-		},
-		Kind:       "",
-		CurLine:    0,
-		Cursors:    nil,
-		Selections: nil,
-		Image:      nil,
-		Caption:    core.Msg{Key: "", Args: nil},
-		Diff:       nil,
-		Dim:        false,
-	}
-	rows := draw.Preview(p, 3, 1, a.core.Previews.Image)
-	bar := draw.ScrollBar(1, 0, 1, nil)[0]
+	text := textOf(1, core.SideNone, core.PaneLine{
+		No: 0, Spans: textRow("x❤️").Spans, Marks: nil, Diag: nil, Guides: nil, Bright: nil, Blank: false, Words: nil, Indent: 0, Dim: false, Point: false, Note: "",
+	})
+	scroll := core.Scroll{Total: 1, Top: 0, Rows: 1, Marks: nil, Dim: false}
+	text.Edit, text.Bar = nil, &scroll
+	rows := draw.Text(text, 3, 1, nil)
+	bar := scrollBar(1, 0, 1)[0]
 	if want := "x " + ansi.Strip(bar); ansi.Strip(rows[0]) != want {
 		t.Fatalf("clipped preview = %q, want %q", ansi.Strip(rows[0]), want)
 	}
@@ -261,8 +232,8 @@ func TestPreviewScrollBarWrapsTabAtRightEdge(t *testing.T) {
 	const width = 60
 	prefix := strings.Repeat("x", width-3)
 	a := previewApp(t, t.TempDir(), prefix+"\tZ")
-	rows := a.previewLines(a.core.Tabs.All()[0], width+1, 4)
-	bar := draw.ScrollBar(2, 0, 2, nil)
+	rows := a.renderPreview(a.core.Tabs.All()[0], width+1, 4)
+	bar := scrollBar(2, 0, 2)
 	for i, want := range []string{prefix, "Z"} {
 		row := ansi.Strip(strings.TrimSuffix(rows[i], bar[i]))
 		if ansi.StringWidth(row) != width || strings.TrimRight(row, " ") != want {
@@ -291,7 +262,7 @@ func TestPreviewBottomMarginInBothLayouts(t *testing.T) {
 						a.core.WheelPreview(-10000)
 					}
 					p := a.core.BuildPreviewPane(tb, pw, l.editH)
-					rows := a.renderText(tb, l, true)
+					rows := a.renderText(tb, l)
 					if len(rows) != l.editH || p.Viewport.Rows != l.editH-2 {
 						t.Fatalf("%v: height %d, text rows %d, drawn rows %d", size, l.editH, p.Viewport.Rows, len(rows))
 					}

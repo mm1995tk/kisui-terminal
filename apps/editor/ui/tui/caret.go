@@ -5,7 +5,6 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/caret"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/draw"
 )
 
 // SetCaret hands the app the output writer, which keeps the terminal's cursor
@@ -41,11 +40,9 @@ func (a *App) caretCursor(l layout) *tea.Cursor {
 func (a *App) restPos(l layout) (x, y int, ok bool) {
 	switch {
 	case a.core.Focus == core.FocusExplorer && a.core.SideVisible() && !a.core.GUI.TreeHidden():
-		for i, r := range draw.ExplorerRows(a.core.Explorer, a.core.ExplorerH(), "") {
-			if r.Selected {
-				// The first row of the sidebar is its title.
-				return sideRowX(r.Depth, l), l.top + 1 + i, true
-			}
+		if e := a.core.Explorer; e.Sel >= e.Scroll && e.Sel < min(len(e.Flat), e.Scroll+a.core.ExplorerH()-1) {
+			// The first row of the sidebar is its title.
+			return sideRowX(e.Flat[e.Sel].Depth(), l), l.top + 1 + e.Sel - e.Scroll, true
 		}
 	case a.core.Focus == core.FocusChanges && a.core.SideVisible() && a.core.ChangesListShown():
 		off := a.core.ExplorerH()

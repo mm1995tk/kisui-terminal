@@ -18,7 +18,6 @@ type (
 const (
 	OverlayCompletion = popup.OverlayCompletion
 	OverlaySignature  = popup.OverlaySignature
-	OverlayConfirm    = popup.OverlayConfirm
 	OverlayPalette    = popup.OverlayPalette
 	OverlayMenu       = popup.OverlayMenu
 	OverlayReviewCard = popup.OverlayReviewCard

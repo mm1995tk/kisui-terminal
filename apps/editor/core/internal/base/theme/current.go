@@ -119,6 +119,9 @@ func Color(st style.Style) string {
 	if st == "" {
 		return ""
 	}
+	if st[0] == '#' { // a color of its own, not a name (the icon of a file)
+		return string(st)
+	}
 	derive()
 	return derived.palette[st]
 }

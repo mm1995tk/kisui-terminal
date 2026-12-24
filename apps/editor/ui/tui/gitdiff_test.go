@@ -459,7 +459,7 @@ func TestAddedLineKeepsGreenUnderCursor(t *testing.T) {
 	}
 	// row 3 of the new file is the added line "x"
 	tb.Buf.SetCursor(3, 0, false)
-	_, lines := a.renderDiffText(tb, dv, a.layout(), true)
+	lines := a.renderText(tb, a.layout())
 	rgb := theme.HexRGB(theme.CAddBg)
 	want := fmt.Sprintf("48;2;%d;%d;%d", rgb[0], rgb[1], rgb[2])
 	var line string
@@ -525,7 +525,20 @@ func TestDiffPanes(t *testing.T) {
 // renderChanges fits the list to h rows and draws it, the way View does.
 func (a *App) renderChanges(w, h int, focused bool) []string {
 	a.core.Gd.Fit(h - 1)
-	return draw.Changes(a.core.ChangesOf(h), w, h, focused, false)
+	if focused {
+		a.core.Focus = core.FocusChanges
+	}
+	r := a.room(a.layout())
+	r.SideRows = a.core.ExplorerH() + h
+	switch v := a.core.Screen(r).Side.(type) {
+	case core.Tree:
+		return draw.Tree(v, w, h, false)
+	case core.Split:
+		return draw.Tree(v.Second.(core.Tree), w, h, false)
+	case core.Text:
+		// the side bar has trees only
+	}
+	return nil
 }
 
 func TestChangesTitleShowsBase(t *testing.T) {
@@ -647,7 +660,7 @@ func TestPlainEditorScrollBar(t *testing.T) {
 	if ew := a.editW(tb, l); ew != 39 {
 		t.Fatalf("editW = %d, want 39 (the last column is the bar)", ew)
 	}
-	for _, s := range a.renderText(tb, l, true) {
+	for _, s := range a.renderText(tb, l) {
 		if ansi.StringWidth(s) != l.rightW {
 			t.Fatalf("width %d, want %d", ansi.StringWidth(s), l.rightW)
 		}
@@ -655,7 +668,7 @@ func TestPlainEditorScrollBar(t *testing.T) {
 
 	// the rows on screen are lit, and only those
 	tb.Buf.ScrollRow = 50
-	bar := draw.ScrollBar(len(tb.Buf.Lines), tb.Buf.ScrollRow, l.editH, nil)
+	bar := scrollBar(len(tb.Buf.Lines), tb.Buf.ScrollRow, l.editH)
 	lit := 0
 	for i, c := range bar {
 		lo, hi := core.BarRange(i, l.editH, len(tb.Buf.Lines))
@@ -767,6 +780,5 @@ func TestCompareBarNamesBothSides(t *testing.T) {
 // diffHeader is the header of the diff of the current tab, drawn in the place
 // of the title row.
 func diffHeader(a *App, l layout) string {
-	h, _ := a.renderDiffText(a.core.CurText(), a.core.DiffFor(a.core.CurText()), l, false)
-	return h
+	return a.renderPane(a.core.CurText(), l, true)[0]
 }

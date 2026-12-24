@@ -1,0 +1,229 @@
+package core
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/charmbracelet/x/ansi"
+
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/cells"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/style"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/view"
+)
+
+// The copy icon at the start of a title row (Nerd Font): two squares, and the
+// same with a check in the front one for a moment after the path is copied.
+const (
+	GlyphCopy   = "\U000F0137" // nf-md-checkbox_multiple_blank_outline
+	GlyphCopied = "\U000F0139" // nf-md-checkbox_multiple_marked_outline
+)
+
+// The operations of the buttons on the screen (view.Button).
+const (
+	PressCopyPath = "copy-path"  // copy the path of the file in the pane
+	PressSplit    = "diff-split" // switch the two layouts of the diff
+)
+
+// copyButton is the button that copies the path of title: a glyph when the
+// file icons are on, otherwise a word. It is as wide when it shows a copy, so
+// the path does not move. There is none when title has no path.
+func (a *Core) copyButton(title Title) []style.Span {
+	if !title.Copy {
+		return nil
+	}
+	copyIt, copied := " "+GlyphCopy, " "+GlyphCopied
+	if !a.Cfg.Editor.FileIcons {
+		copyIt, copied = a.text(msg.T("title.copy")), a.text(msg.T("title.copied"))
+	}
+	w := max(ansi.StringWidth(copyIt), ansi.StringWidth(copied))
+	if title.Copied {
+		return []style.Span{view.Button(view.Say(cells.Fit(copied, w), style.StyleDiffAddSign), PressCopyPath)}
+	}
+	return []style.Span{view.Button(view.Say(cells.Fit(copyIt, w), style.StyleDim), PressCopyPath)}
+}
+
+// titleBar is the row above a pane: the path of the file in it (nil: none).
+// current says whether it is the pane the editor is in.
+func (a *Core) titleBar(title *Title, current bool) view.Bar {
+	if title == nil {
+		return view.Row(style.StyleTabBarBg)
+	}
+	mark := "  "
+	if title.Dirty {
+		mark = " ●"
+	}
+	name := view.On(view.Say(" "+cells.Visible(title.Text)+mark+" ", style.StyleStrong), style.StyleEditorBg)
+	if !current {
+		name = view.On(view.Say(name.Text, style.StyleTabInactFg), style.StyleTabInact)
+	}
+	return view.Row(style.StyleTabBarBg, append(a.copyButton(*title), name)...)
+}
+
+// diffBar is the row above a diff: the name of the file with what was added
+// and deleted, the note of the review, and how to switch the two layouts.
+func (a *Core) diffBar(title Title, dv *DiffView, dim bool) view.Bar {
+	name := " " + cells.Visible(title.Text)
+	if title.Dirty {
+		name += " ●"
+	}
+	nameSt, addSt, delSt, noteSt := style.StyleStrong, style.StyleDiffAddSign, style.StyleDiffDelSign, style.StyleGitRenamed
+	if dim { // HEAD has drifted from its remote: gray, with no color of its own
+		nameSt, addSt, delSt = style.StyleDim, style.StyleDim, style.StyleDim
+	}
+	if title.NoteWarn {
+		noteSt = style.StyleDiagWarn
+	}
+	tag := ""
+	if title.ReadOnly { // the right side is HEAD
+		tag = a.say(msg.T("gd.readonlytag"))
+	}
+	left := a.copyButton(title)
+	bar := view.Row(style.StyleTabBarBg, append(left,
+		view.Loud(name, nameSt),
+		view.Say(fmt.Sprintf("  +%d", title.Added), addSt),
+		view.Say(fmt.Sprintf(" -%d", title.Deleted), delSt),
+		view.Say(tag, style.StyleDim),
+	)...)
+	bar.Shrink = len(left) // the name gives way first
+	bar.Tail = []style.Span{view.Say(a.say(title.Note), noteSt)}
+	if !dv.Single { // one pane: there is nothing to switch
+		bar.Right = []style.Span{view.Button(view.Say(" "+a.say(msg.T("gd.splittoggle")), style.StyleDim), PressSplit)}
+	}
+	return bar
+}
+
+// headBars is what is above everything in diff mode: what is compared with
+// what, and why a side that is HEAD is gray.
+func (a *Core) headBars() []view.Bar {
+	if !a.Gd.On {
+		return nil
+	}
+	bars := []view.Bar{a.compareBar()}
+	if _, _, note := a.Gd.DriftSides(); !note.IsZero() {
+		bars = append(bars, view.Caption(style.StyleDiagWarn, view.Loud(" ⚠ "+a.say(note), style.StyleEditorBg)))
+	}
+	return bars
+}
+
+// compareBar says what diff mode compares: the left side <- the right side.
+func (a *Core) compareBar() view.Bar {
+	branch, pr, right := a.CompareBase()
+	rightSide := []style.Span{view.Say(a.say(msg.T("gd.worktree")), "")}
+	if branch != "" {
+		rightSide = []style.Span{view.Say(a.say(msg.T("gd.worktreebranch", branch)), "")}
+	}
+	if right == RightHead {
+		rightSide = []style.Span{view.Loud("HEAD", style.StyleStrong), view.Say(a.say(msg.T("gd.readonlyside")), style.StyleDim)}
+	}
+	left := []style.Span{view.Say(" ", "")}
+	if pr != nil {
+		state, st := pr.State, style.StyleDiffAddSign
+		switch {
+		case pr.IsDraft && pr.State == "OPEN":
+			state, st = "DRAFT", style.StyleDim
+		case pr.State == "MERGED":
+			st = style.StyleGitRenamed
+		case pr.State == "CLOSED":
+			st = style.StyleDiffDelSign
+		}
+		left = append(left,
+			view.On(view.Loud(fmt.Sprintf(" PR #%d ", pr.Number), style.StyleCursorFg), style.StyleGitRenamed),
+			view.Loud(" "+cells.Visible(pr.Title), style.StyleStrong),
+			view.Say("  ", ""),
+			view.Loud(cells.Visible(state), st),
+		)
+		if pr.Author.Login != "" {
+			left = append(left, view.Say("  @"+cells.Visible(pr.Author.Login), style.StyleDim))
+		}
+		left = append(left,
+			view.Say(a.say(msg.T("gd.comparing")), style.StyleDim),
+			view.Loud(cells.Visible(pr.BaseRefName), style.StyleStrong),
+			view.Say(a.say(msg.T("gd.prbase")), ""),
+		)
+	} else {
+		left = append(left,
+			view.On(view.Loud(" DIFF ", style.StyleStatusFg), style.StyleAccent),
+			view.Say(a.say(msg.T("gd.comparing")), style.StyleDim),
+			view.Loud("HEAD", style.StyleStrong),
+			view.Say(" ← ", ""),
+		)
+	}
+	bar := view.Row(style.StyleTabBarBg, append(left, rightSide...)...)
+	bar.Right = []style.Span{ // how to close it
+		view.Say(a.say(msg.T("gd.bar.closekey")), style.StyleDim),
+		view.Loud(a.say(msg.T("gd.bar.closeop")), style.StyleStrong),
+		view.Say(" ", ""),
+	}
+	bar.Give = view.GiveHide
+	return bar
+}
+
+// footBars is what is below everything: the keys of diff mode, and the status
+// line.
+func (a *Core) footBars() []view.Bar {
+	var bars []view.Bar
+	if a.Gd.On {
+		bars = append(bars, view.Caption(style.StyleSideBg, view.Say(a.say(a.DiffHelp()), style.StyleDim)))
+	}
+	return append(bars, a.statusBar())
+}
+
+// statusBar is the status line. A question asked there takes the place of the
+// message, in the color of an error.
+func (a *Core) statusBar() view.Bar {
+	s := a.StatusOf()
+	var left []style.Span
+	if s.Mode != "" {
+		label := " " + s.Mode + " "
+		if s.Pending != "" {
+			label = " " + s.Mode + " " + s.Pending + " "
+		}
+		left = append(left, view.On(view.Loud(label, style.StyleCursorFg), s.Style))
+	}
+	if !s.Tour.IsZero() {
+		// the tour and its stop, also when the bubble is closed (#698)
+		left = append(left, view.On(view.Loud(" "+a.say(s.Tour)+" ", style.StyleEditorBg), style.StylePoint))
+	}
+	var parts []string
+	if !s.Restricted.IsZero() {
+		parts = append(parts, a.say(s.Restricted))
+	}
+	if s.Branch != "" {
+		parts = append(parts, "⎇ "+cells.Visible(s.Branch))
+	}
+	if !s.Pane.IsZero() {
+		parts = append(parts, a.say(s.Pane))
+	}
+	if s.Errors+s.Warnings > 0 {
+		parts = append(parts, fmt.Sprintf("● %d  ▲ %d", s.Errors, s.Warnings))
+	}
+	said := " " + strings.Join(parts, "  ")
+	right := ""
+	if !s.Position.IsZero() {
+		right = fmt.Sprintf("%s   %s   %s   ", a.say(s.Position), a.say(s.Indent), a.say(s.Language))
+	}
+	if !s.Unsent.IsZero() {
+		right = a.say(s.Unsent) + right
+	}
+	right += s.Version + " "
+	bg := style.StyleAccent
+	switch ask := a.ConfirmOverlay(); {
+	case ask != nil:
+		bg = style.StyleStatusErrBg
+		if len(ask.Items) > 0 {
+			right = "" // the question must not be cut off
+		}
+		said += "   " + a.say(ask.Title)
+	case !s.Msg.IsZero():
+		if s.MsgErr {
+			bg = style.StyleStatusErrBg
+		}
+		said += "   " + a.say(s.Msg)
+	}
+	bar := view.Row(bg, append(left, view.Say(said, style.StyleStatusFg))...)
+	bar.Shrink = len(left)
+	bar.Right = []style.Span{view.Say(right, style.StyleStatusFg)}
+	bar.Give = view.GiveCut
+	return bar
+}

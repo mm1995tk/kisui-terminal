@@ -53,7 +53,7 @@ func TestStaleFileShowsMarks(t *testing.T) {
 		}
 	}
 	dv := a.core.DiffFor(a.core.CurText())
-	if mark := a.core.CommentMark(a.core.CurText()); mark == nil || mark(dv.NewIdx[9], false) == "" || mark(dv.NewIdx[8], false) != "" {
+	if mark := a.core.CommentMark(a.core.CurText()); mark == nil || !mark(dv.NewIdx[9], false) || mark(dv.NewIdx[8], false) {
 		t.Error("no marker on line 10")
 	}
 	orig, _ := os.ReadFile(file)

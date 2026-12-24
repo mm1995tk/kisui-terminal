@@ -10,19 +10,17 @@ type (
 	Sides = gitdiff.Sides
 	// HeadDrift is how the local HEAD stands against its remote.
 	HeadDrift = gitdiff.HeadDrift
-	// ChangesList is the list of changes the TUI draws.
+	// ChangesList is the list of changes.
 	ChangesList = gitdiff.ChangesList
 	// ChangeRow is a row of ChangesList.
 	ChangeRow = gitdiff.ChangeRow
-	// DiffInfo is what a Pane of a diff has besides its lines (Pane.Diff).
-	DiffInfo = gitdiff.DiffInfo
-	// DiffSide is the side of the diff a Pane shows.
+	// DiffSide is the side of the diff a text shows.
 	DiffSide = gitdiff.DiffSide
 	// Hunk is a run of rows of one kind of change.
 	Hunk = gitdiff.Hunk
 )
 
-// The sides of a diff a Pane shows (DiffInfo.Side).
+// The sides of a diff a text shows (Text.Side).
 const (
 	SideOld     = gitdiff.SideOld
 	SideNew     = gitdiff.SideNew

@@ -192,7 +192,7 @@ func TestTogglePreviewCyclesToFullWidth(t *testing.T) {
 	}
 
 	tb.Md.Mode = core.PreviewFull
-	lines := a.renderText(tb, l, true)
+	lines := a.renderText(tb, l)
 	if len(lines) != l.editH || !strings.Contains(ansi.Strip(lines[0]), "見出し") {
 		t.Fatalf("full preview: %q", lines)
 	}
@@ -351,7 +351,7 @@ func TestMarkdownImageInPreview(t *testing.T) {
 	a.core.Tabs.All()[0].Md.Mode = core.PreviewSplit
 	const w = 30
 
-	plain := func() string { return ansi.Strip(strings.Join(a.previewLines(a.core.Tabs.All()[0], w, 40), "\n")) }
+	plain := func() string { return ansi.Strip(strings.Join(a.renderPreview(a.core.Tabs.All()[0], w, 40), "\n")) }
 	if got := plain(); !strings.Contains(got, "読み込み中") || !strings.Contains(got, "🖼 図") {
 		t.Fatalf("pending placeholder expected:\n%s", got)
 	}
@@ -363,7 +363,7 @@ func TestMarkdownImageInPreview(t *testing.T) {
 		t.Fatalf("only local images should load: %v", a.core.Previews.Images)
 	}
 	loadImages(a, cmd)
-	lines := a.previewLines(a.core.Tabs.All()[0], w, 40)
+	lines := a.renderPreview(a.core.Tabs.All()[0], w, 40)
 	for _, l := range lines {
 		if ansi.StringWidth(l) != w {
 			t.Fatalf("width %d: %q", ansi.StringWidth(l), ansi.Strip(l))

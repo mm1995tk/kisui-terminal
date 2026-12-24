@@ -43,18 +43,6 @@ func (a *App) posScreen(t *core.Tab, l layout, p core.Pos) (x, y int) {
 	return x, y
 }
 
-// renderDiffText draws the diff view of t in the area l gives the file: its
-// header, which takes the place of the title row (the title row would only
-// repeat the file name), and the Panes (BuildDiffPanes) with the change bar.
-func (a *App) renderDiffText(t *core.Tab, dv *core.DiffView, l layout, focused bool) (header string, body []string) {
-	g := a.dvGeom(l)
-	opts := a.core.EditorOpts(t, focused)
-	panes := a.core.BuildDiffPanes(t, dv, g, opts.PaneOpts)
-	cur := panes[len(panes)-1]
-	header = draw.DiffHeader(cur.Title, draw.DiffHint(dv), l.rightW, cur.Dim, a.core.Cfg.Editor.FileIcons)
-	return header, draw.Diff(panes, g, opts, a.core.CommentMark(t), a.core.DiffLeft(t) != nil, a.separator(l, core.ResizeDiff))
-}
-
 // diffMouseToCursor moves the cursor to the buffer line under (x, y) in a
 // diff view. Rows that exist only on the base side snap to the next line.
 func (a *App) diffMouseToCursor(t *core.Tab, dv *core.DiffView, l layout, row, col int, extend bool) bool {

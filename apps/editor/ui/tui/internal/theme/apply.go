@@ -33,12 +33,6 @@ func Apply(t *core.Theme) {
 	CPoint, CPointBg = t.Point, t.PointBg
 	CMark, CMarkBg = t.Mark, t.MarkBg
 
-	ModeStyles = map[core.EditMode]lipgloss.Style{
-		core.ModeNormal: BgFg(t.ModeNormal, t.CursorFg).Bold(true),
-		core.ModeInsert: BgFg(t.ModeInsert, t.CursorFg).Bold(true),
-		core.ModeSelect: BgFg(t.ModeSelect, t.CursorFg).Bold(true),
-	}
-
 	cellStyles = map[CellStyle]lipgloss.Style{}
 	rebuildStyles(t)
 }
