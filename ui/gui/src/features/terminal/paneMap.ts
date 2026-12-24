@@ -31,7 +31,7 @@ export interface PaneCell {
   hidden: boolean;
 }
 
-/** ペインの Dialog が使う、Tab の Pane の操作（Main Window は workspaces/tabPanes.ts、Detached Window は detachedPanes.ts）。 */
+/** ペインの Dialog が使う、Tab の Pane の操作（workspaces/tabPanes.ts の paneMapOf）。 */
 export interface PaneMapPort {
   panes: () => PaneCell[];
   /** id から dir の向きの隣（Dialog で選ぶ Pane を動かす） */

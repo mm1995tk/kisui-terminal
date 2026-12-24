@@ -1,5 +1,5 @@
 // DB のタブ（#347）を出している間に、右のペインに出す画面。グリッドの場所すべてを覆う（ブラウザのページ・空のワークスペースの画面と同じ）。
-// Main Window と、Detached Window（#611。ui/detached-window/DbTab.tsx）の両方が使う。
+// Main Window と、Detached Window（#611。ui/detached-window/DbPane.tsx）の両方が使う。
 // 上に SQL の入力欄、その下に結果のタブの列（#404）、結果の表、件数とかかった時間を出す。
 // 中身（書きかけの SQL・結果・実行中の印）は features/db/controller.ts が持ち、ここは出すことと入力だけ。
 // スキーマとテーブルの木は、Main Window のサイドバーのファイルツリーの場所に出す（#348・#374。ui/main-window/sidebar/db-tree/DbTree.tsx）。

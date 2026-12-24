@@ -12,7 +12,7 @@
 //     変わり、読んでいた所を見失うため）。縮めると低くなりすぎる（MIN_HEIGHT より低い）ときは隠す。
 //   - 上の端のもの（data-overlay-top。URL バー。#232）：ページの上の端を下げる。
 
-import type { Bounds, Placement } from "../../../../features/browser/os.ts";
+import type { Bounds, Placement } from "../../../features/browser/os.ts";
 
 export type { Bounds, Placement };
 

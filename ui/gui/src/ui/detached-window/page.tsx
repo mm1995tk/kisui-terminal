@@ -1,13 +1,15 @@
 // Detached Window の画面（#606）。Main Window から移したタブを 1 つ表示する、別の Window の中身。
 // 設計は docs/design/detached-window.md。Window を作る・閉じる・前に出すのは Tauri の側（detached_window.rs）。
 //
-// 出せるのは、内蔵ブラウザのタブのページ（#608）と、Terminal tab（#609）と、Database tab（#611）。
-// - ページそのものは、殻がこの Window に移した子の webview で、画面（DOM）の上に重なる。この画面は、ページを出す四角
-//   （画面いっぱい）を測って殻に渡し、キーをページに向けるだけ。URL バーなどの部品は、まだ無い。
-// - Terminal tab は、ターミナルのペインを Window いっぱいに描く（TerminalTab.tsx）。
-// - Database tab は、DB のタブの画面を Window いっぱいに描く（DbTab.tsx）。中身は Main Window の画面が持つ。
+// 出すのは、Main Window の画面が渡す並び（features/workspaces/detachedTabScreen.ts）のとおりの Pane。ターミナル（#609）・内蔵ブラウザの
+// ページ（#608）・DB（#611）を、Main Window と同じ土台（base/panes/）で、Window いっぱいに並べる（種類の違う Pane を並べた Tab も。#753）。
+// - ターミナルは、Main Window と同じ部品（ui/modules/terminal/）で描く。kisui serve とのやりとりは、Main Window の画面に中継してもらう。
+//   ターミナルでないペイン（動画・画像・PDF）の中身は、まだ無い。
+// - ページそのものは、殻がこの Window に移した子の webview で、画面（DOM）の上に重なる（pages.ts）。URL バーなどの部品は、まだ無い。
+// - DB は、Main Window の画面が持つ中身を描く（DbPane.tsx）。
 // この Window での操作（リーダー。#614）：Main Window と同じキーで入り、ワークスペースやタブの切り替え（Main Window を前に出して
-// そこで行う）・タブを Main Window へ戻す・Terminal tab のペインの操作（Actions for this tab）をする（keys.ts・DetachedLeaderMenu.tsx）。
+// そこで行う）・タブを Main Window へ戻す・ペインの操作（Actions for this tab）をする（keys.ts・DetachedLeaderMenu.tsx）。
+// ペインを分ける・閉じる・フォーカスしているペインだけを出す・リサイズモードは、Main Window と同じ Shortcut（detachedKeys.ts）。
 // タブを持っていない Window では、何も出さない（地の色だけ）。
 //
 // 中身を足すときの決まり：
@@ -18,223 +20,418 @@
 // - メインウィンドウ（ui/main-window/）と常駐ツール（ui/utilities/）の部品を直に読まない。共に使う部品は ui/modules・ui/components に置く。
 import {
   createEffect,
+  createMemo,
   createSignal,
-  on,
+  mapArray,
   onCleanup,
   onMount,
   Show,
   type JSX,
 } from "solid-js";
 
-import {
-  pagePlacement,
-  type DetachedPageOs,
-} from "../../features/browser/detachedPage.ts";
-import { samePlace } from "../../features/browser/placement.ts";
-import type { Placement } from "../../features/browser/os.ts";
-import type { DetachedTermOs } from "../../features/terminal/detachedRelay.ts";
+import type { PaneContent } from "#base/panes/app.ts";
+import { PaneGrid } from "#base/panes/PaneGrid.tsx";
+import type { DetachedPageOs } from "../../features/browser/detachedPage.ts";
+import { IS_MAC, type KeyLike } from "../../features/commands/guiKeys.ts";
 import type { DetachedDbOs } from "../../features/db/detachedRelay.ts";
-import { IS_MAC } from "../../features/commands/guiKeys.ts";
+import {
+  detachedTabKey,
+  type DetachedTabOp,
+} from "../../features/terminal/detachedKeys.ts";
+import { createDetachedPanes } from "../../features/terminal/detachedPanes.ts";
+import type {
+  DetachedTermOs,
+  RelayTab,
+} from "../../features/terminal/detachedRelay.ts";
+import { createDetachedTerminal } from "../../features/terminal/detachedTerminal.ts";
 import type { DetachedRequest } from "../../features/workspaces/detach.ts";
-import { DbTab } from "./DbTab.tsx";
+import {
+  createDetachedTab,
+  type DetachedTabOs,
+} from "../../features/workspaces/detachedTabScreen.ts";
+import { paneKey } from "../../features/workspaces/mixed.ts";
+import { browserKey, dbKey, termKey } from "../../features/workspaces/model.ts";
+import {
+  createTabPanes,
+  paneMapOf,
+} from "../../features/workspaces/tabPanes.ts";
+import type { WorkspaceId } from "../../infrastructure/rpc/protocol.ts";
+import { T } from "../../i18n/index.ts";
+import { TerminalEnvContext } from "../modules/terminal/env.ts";
+import { startTerminalFocus } from "../modules/terminal/startTerminalFocus.ts";
+import {
+  othersText,
+  terminalPanes,
+} from "../modules/terminal/terminalPanes.tsx";
+import { TerminalWindow } from "../modules/terminal/TerminalWindow.tsx";
+import { DbPane } from "./DbPane.tsx";
 import {
   DETACHED_MENU_HEIGHT,
   DetachedLeaderMenu,
 } from "./DetachedLeaderMenu.tsx";
 import { createDetachedKeys } from "./keys.ts";
-import { pickControl, type TabControl } from "./tabControl.ts";
-import { TerminalTab } from "./TerminalTab.tsx";
+import { PagePane } from "./PagePane.tsx";
+import { createDetachedPages } from "./pages.ts";
+import { detachedTerminalEnv } from "./terminalEnv.ts";
+import "./detached-window.css";
 
-/**
- * ページを、画面の四角 area いっぱいに置き、area と Window の大きさが変わるたびに置き直す。
- * place は置き直す関数（again なら、同じ場所でも殻に送り直す）、stop は大きさを見るのをやめる関数。
- */
-function keepPageIn(
-  area: HTMLElement,
-  os: DetachedPageOs,
-): { place: (again?: boolean) => void; stop: () => void } {
-  /** 殻に渡した場所（同じ場所は送り直さない）。まだ置けていなければ null */
-  let placed: Placement | null = null;
-  const place = (again = false) => {
-    const r = area.getBoundingClientRect();
-    const b = pagePlacement(
-      { x: r.left, y: r.top, w: r.width, h: r.height },
-      { w: window.innerWidth, h: window.innerHeight },
-    );
-    if (!again && samePlace(placed, b)) return;
-    placed = b;
-    os.placePage(b).catch(() => {
-      // この Window にページが無い（まだ移っていない・タブを持っていない）。置かれた知らせ（onPageHeld）で置き直す
-      if (placed === b) placed = null;
-    });
-  };
-  // Window の大きさが変わったら置き直す（macOS は殻が自分で追従させるが、測り直した場所も送る。ほかの OS は、これで追従する）
-  const resized = new ResizeObserver(() => place());
-  resized.observe(area);
-  const onResize = () => place();
-  window.addEventListener("resize", onResize);
-  return {
-    place,
-    stop: () => {
-      resized.disconnect();
-      window.removeEventListener("resize", onResize);
-    },
-  };
+/** この画面が、外（Tauri の殻）に頼むこと。 */
+export interface DetachedWindowOs {
+  /** 出している Tab の並び */
+  tab: DetachedTabOs;
+  /** 内蔵ブラウザのページ */
+  page: DetachedPageOs;
+  /** Terminal tab の中継。ターミナルの部品を読み込めなかったときは渡さない（ターミナルは描かない） */
+  term?: (tab: RelayTab) => DetachedTermOs;
+  /** Database tab の中継 */
+  db: (tab: string) => DetachedDbOs;
+  /** Main Window に頼む（リーダーの操作） */
+  request: (op: DetachedRequest) => Promise<void>;
 }
 
 /**
- * Detached Window の中身。内蔵ブラウザのタブのページ（殻が重ねる子の webview）を、画面いっぱいに置く。Terminal tab を
- * 持っていれば、そのペインを描く。
- * page は、ページについて殻に頼むこと（Tauri の無い所では渡さない。何も出さない）。
- * term は、Terminal tab について殻に頼むこと（渡さなければ、Terminal tab は描かない。ターミナルの部品を読み込めなかったときも）。
- * db は、Database tab について殻に頼むこと（渡さなければ、Database tab は描かない）。
+ * 中身が出たら（shown が真になったら）、1 回だけ、キーを向けている Pane にキーを向ける。ターミナルは、フォントを読み終えて開くまでキーを
+ * 受けないので、向けられるまで 1 フレームごとに試す。利用者が先に押した・打ったら、あとから横取りしない（Main Window の
+ * 起動のときと同じ。startTerminalFocus）。tryFocus は、向けてみて、向け終えたかを返す関数。Solid の所有者の中で呼ぶ。
  */
+function focusWhenShown(shown: () => boolean, tryFocus: () => boolean): void {
+  let stop: (() => void) | undefined;
+  createEffect(() => {
+    if (!shown() || stop) return;
+    stop = startTerminalFocus({
+      nextFrame: (cb) => {
+        const h = requestAnimationFrame(cb);
+        return () => cancelAnimationFrame(h);
+      },
+      onUserInput: (cb) => {
+        window.addEventListener("keydown", cb, true);
+        window.addEventListener("pointerdown", cb, true);
+        return () => {
+          window.removeEventListener("keydown", cb, true);
+          window.removeEventListener("pointerdown", cb, true);
+        };
+      },
+      tryFocus: () => (tryFocus() ? "done" : "retry"),
+    });
+  });
+  onCleanup(() => stop?.());
+}
+
+/** Detached Window の中身。 */
 export function DetachedWindowPage(props: {
-  page?: DetachedPageOs;
-  term?: DetachedTermOs;
-  db?: DetachedDbOs;
-  /** Main Window に頼む（リーダーの操作。渡さなければ、リーダーは受けない） */
-  request?: (op: DetachedRequest) => Promise<void>;
+  os: DetachedWindowOs;
 }): JSX.Element {
-  let area!: HTMLElement;
-  // この Window のタブの中身（Terminal tab・Database tab）が渡す、キーの処理に要る状態
-  const [termControl, bindTerm] = createSignal<TabControl | undefined>();
-  const [dbControl, bindDb] = createSignal<TabControl | undefined>();
-  // Browser tab のページを持っているときの、キーの処理に渡すもの（リーダーを出たら、キーをページに戻す）
-  const [pageControl, setPageControl] = createSignal<TabControl | undefined>();
-  const either = () =>
-    pickControl({ term: termControl(), db: dbControl(), page: pageControl() });
-  // 何かのタブを持っているか。ページ（Browser tab）か、Terminal tab・Database tab
-  const hasTab = () => either() !== undefined;
+  // 部品は作り直さないので、持ち物は 1 回だけ取り出す
+  const { os } = props;
+  let root!: HTMLElement;
+  let ground!: HTMLDivElement;
+  const tab = createDetachedTab({ os: os.tab });
+
+  // ---- 中身（種類ごと）----
+  const keysOf = (kind: "term" | "db" | "browser") => () =>
+    tab
+      .refs()
+      .flatMap((r) =>
+        r.kind !== kind
+          ? []
+          : r.kind === "term"
+            ? termKey(r.target, r.ws)
+            : r.id,
+      );
+  /** この Window にある Terminal tab（termKey は同じ間、同じもの） */
+  const terminals = createMemo(
+    mapArray(
+      () => (os.term ? keysOf("term")() : []),
+      (key) => {
+        const [, target, ws] = JSON.parse(key) as [string, string, WorkspaceId];
+        const term = createDetachedTerminal({
+          os: os.term!({ machine: target, workspace: ws }),
+        });
+        const contents = terminalPanes({
+          keyOf: (id) => paneKey(target, ws, id),
+          titleOf: (id) => term.group()?.titles[id],
+          // ターミナルでないペインの中身は、この Window ではまだ描けない
+          renderExtra: ({ view }) => (
+            <div
+              class="pane detached-extra"
+              role="status"
+              hidden={view.hidden()}
+              data-active={view.active() ? "" : undefined}
+              style={view.place()}
+              onMouseDown={view.onFocus}
+            >
+              {T("terminal.detachedPane")}
+            </div>
+          ),
+          onCloseExtra: (id) => term.group()?.closeExtra(id),
+          onLeaveExtra: () => focusActive(),
+        });
+        return {
+          target,
+          ws,
+          group: term.group,
+          panes: () =>
+            contents(term.group()?.list ?? [], term.group()?.extras ?? []),
+        };
+      },
+    ),
+  );
+  const groupOf = (target: string, ws: WorkspaceId) =>
+    terminals()
+      .find((t) => t.target === target && t.ws === ws)
+      ?.group();
+
+  // ---- Pane の操作（Main Window と同じもの）----
+  /** キーを向けている Pane に、キーを向ける関数（PaneGrid から受け取る） */
+  let focusGrid: () => void = () => {};
+  const focusActive = () => focusGrid();
+  // ターミナルのタブだけのとき、キーを向けている Pane だけを出しているか（この画面だけで持つ。Main Window の同じ状態とは別）
+  const [zoom, setZoom] = createSignal(false);
+  const canZoom = (target: string, ws: WorkspaceId) => {
+    const g = groupOf(target, ws);
+    return !!g && g.list.length + g.extras.length > 1;
+  };
+  const tabPanes = createTabPanes({
+    workspaces: tab.workspaces,
+    browserTabs: tab.browserTabs,
+    groupOf,
+    termZoom: {
+      zoomed: (t, ws) => zoom() && canZoom(t, ws),
+      can: canZoom,
+      set: (_t, _ws, on) => {
+        setZoom(on);
+        focusActive();
+      },
+    },
+    splitTerminal: async (at, dir) => {
+      // 隠しているペインがあれば先に戻す（足したペインが見えないままになるため）
+      tabPanes.setZoom(false);
+      const g = groupOf(at.target, at.ws);
+      if (!g || !(await g.add(dir, at.pane))) return undefined;
+      focusActive();
+      return g.activeId;
+    },
+    closePage: tab.closePage,
+    focusTerminal: () => queueMicrotask(focusActive),
+  });
+  const resize = createDetachedPanes({ panes: tabPanes, focusActive });
+  const paneMap = paneMapOf(tabPanes);
+  const shown = tabPanes.shown;
+  /** ペインの操作（分ける・閉じる・Dialog など）ができる Tab か。ページ 1 つだけの Tab には、ペインが無い */
+  const hasPanes = () => {
+    const t = shown();
+    return !!t && (!!t.mixed || t.refs[0].kind === "term");
+  };
+  // ペインの Dialog（リーダーの a）が出ているか
+  const [dialog, setDialog] = createSignal(false);
+  const closeDialog = () => {
+    setDialog(false);
+    // 開く前にキーがあったペインは、閉じた・隠したペインのことがある。今のペインにキーを向ける
+    queueMicrotask(focusActive);
+  };
+
+  function run(op: DetachedTabOp) {
+    switch (op.kind) {
+      case "split":
+        void tabPanes.split(op.dir);
+        return;
+      case "close":
+        // 最後の Pane を閉じると、Main Window の画面が、この Window を閉じる
+        tabPanes.close();
+        return;
+      case "zoom":
+        if (tabPanes.canZoom()) tabPanes.setZoom();
+        return;
+      case "resize":
+        resize.setResizeMode(!resize.resizing());
+        return;
+    }
+  }
+
+  // ---- キー ----
   const keys = createDetachedKeys({
     mac: IS_MAC,
-    hasTab: () => !!props.request && hasTab(),
-    control: either,
-    request: (op) => void props.request?.(op).catch(() => {}),
+    hasTab: () => shown() !== undefined,
+    control: {
+      modal: dialog,
+      resizing: resize.resizing,
+      resizeKey: resize.resizeKey,
+      hasPanes,
+      openWindow: () => setDialog(true),
+      // ページの上に案内を重ねている間（macOS）は、ページを前に戻したあとで、pages.ts が戻す
+      refocus: () => {
+        if (!pages.any() || !pages.canFloat()) focusActive();
+      },
+    },
+    request: (op) => void os.request(op).catch(() => {}),
   });
-  // ページの上に案内を重ねられるか（macOS。殻の detached_browser_layer）。重ねられる OS は、ページを縮めない。
-  // 重ねられない OS は、Main Window と同じく、案内の行の分だけページの下の端を上げて避ける（ページは画面に重なる子の webview で、
-  // 案内が隠れてしまうため）。答えが来るまでは、重ねられるものとして縮めない
-  const [canFloat, setCanFloat] = createSignal(true);
+  /**
+   * リーダーを通さない Shortcut を受ける。受けたら true（ターミナルのプログラムには渡さない）。ペインの無い Tab・Dialog の間・
+   * リサイズモードの間は受けない（Dialog とリーダー（keys.ts）のキーに任せる）
+   */
+  function shortcut(e: KeyLike): boolean {
+    if (!hasPanes() || dialog() || resize.resizing()) return false;
+    const op = detachedTabKey(e, IS_MAC);
+    if (op === null) return false;
+    if (op !== "none" && !e.repeat) run(op);
+    return true;
+  }
+
+  // ---- 内蔵ブラウザのページ ----
+  const pages = createDetachedPages({
+    os: os.page,
+    floating: () => keys.leader() !== null,
+    ground: () => ground,
+    onBack: () => {
+      if (keys.leader() === null && !dialog()) focusActive();
+    },
+  });
+  const pageOnly = () => {
+    const t = shown();
+    return !!t && !t.mixed && t.refs[0].kind === "browser";
+  };
+  // ページの上に案内を重ねられない OS は、Main Window と同じく、案内の行の分だけ Pane の下の端を上げて避ける
   const reserved = () =>
-    keys.leader() !== null && pageControl() !== undefined && !canFloat()
+    keys.leader() !== null && pages.any() && !pages.canFloat()
       ? DETACHED_MENU_HEIGHT
       : 0;
 
-  onMount(() => {
-    const os = props.page;
-    if (!os) return;
-    let disposed = false;
-    const offs: (() => void)[] = [];
-    const page = keepPageIn(area, os);
-    /** キーをページに向ける。 */
-    const toPage = () => void os.focusPage().catch(() => {});
-    /** 案内をページの上に重ねている間（macOS）に、ページを前に戻す。戻したら、キーをページに向ける。 */
-    const back = () =>
-      void os
-        .layerPage(false)
-        .then(() => {
-          delete document.documentElement.dataset.pageOverlay;
-        })
-        .catch(() => {})
-        .finally(toPage);
-    // リーダーを開いた間、画面をページより前に出して、案内をページの上に重ねる（ページの大きさと場所は変えない）。
-    // 閉じたら、ページを前に戻す。ページを持っていない間は何もしない
-    createEffect(
-      on(
-        () => keys.leader() !== null,
-        (open) => {
-          if (pageControl() === undefined) return;
-          if (!open) {
-            if (canFloat()) back();
-            return;
-          }
-          if (!canFloat()) return;
-          void os
-            .layerPage(true)
-            .then((ok) => {
-              if (ok) document.documentElement.dataset.pageOverlay = "";
-              else setCanFloat(false);
-            })
-            .catch(() => {});
-        },
-        { defer: true },
+  const pagePanes = createMemo(
+    mapArray(keysOf("browser"), (id): PaneContent => ({
+      id: browserKey(id),
+      render: (view) => (
+        <PagePane
+          id={id}
+          view={view}
+          pages={pages}
+          alone={pageOnly}
+          covered={dialog}
+        />
       ),
-    );
+    })),
+  );
+  const dbPanes = createMemo(
+    mapArray(keysOf("db"), (id): PaneContent => ({
+      id: dbKey(id),
+      render: (view) => <DbPane os={os.db(id)} view={view} />,
+    })),
+  );
+  const panes = createMemo(() => [
+    ...terminals().flatMap((t) => t.panes()),
+    ...pagePanes(),
+    ...dbPanes(),
+  ]);
 
-    // Window が前に出て、画面にキーが来たら、ページに渡す（リーダーを開いている間は、案内の操作のために画面にキーを残す）
-    const onFocus = () => {
-      if (keys.leader() === null) toPage();
+  /** Pane leaf が、内蔵ブラウザのページか */
+  const isPage = (leaf: string | undefined) =>
+    leaf !== undefined && pagePanes().some((p) => p.id === leaf);
+  focusWhenShown(
+    () => panes().length > 0,
+    () => {
+      const a = document.activeElement;
+      if (a && a !== document.body) return true;
+      focusActive();
+      return isPage(shown()?.active) || root.contains(document.activeElement);
+    },
+  );
+
+  onMount(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!shortcut(e)) return;
+      e.preventDefault();
+      e.stopPropagation();
     };
+    // Window が前に出て、画面にキーが来たら、キーを向けている Pane に向ける（リーダー・Dialog・リサイズモードの間は、画面に残す）
+    const onFocus = () => {
+      if (keys.leader() !== null || dialog() || resize.resizing()) return;
+      focusActive();
+    };
+    window.addEventListener("keydown", onKey, true);
     window.addEventListener("focus", onFocus);
+    const offs: (() => void)[] = [];
+    let disposed = false;
     onCleanup(() => {
       disposed = true;
-      page.stop();
+      window.removeEventListener("keydown", onKey, true);
       window.removeEventListener("focus", onFocus);
       offs.forEach((f) => f());
     });
-
-    void (async () => {
-      const listening = [
-        // ページがこの Window に置かれた。場所を測って置き、キーを向ける
-        await os.onPageHeld(() => {
-          // 重ねている間（macOS）は、リーダーを出たときに back がキーを戻す
-          setPageControl({ refocus: () => canFloat() || toPage() });
-          page.place(true);
-          // リーダーを開いている間にページが作り直された（プロキシが替わった。#614）なら、キーは画面に残し、
-          // macOS では前に来た新しいページの上に、画面を出し直す
-          if (keys.leader() !== null) {
-            if (canFloat()) {
-              void os
-                .layerPage(true)
-                .then((ok) => {
-                  if (ok) document.documentElement.dataset.pageOverlay = "";
-                  else setCanFloat(false);
-                })
-                .catch(() => {});
-            }
-            return;
-          }
-          toPage();
-        }),
-        // ページで、リーダーか Shortcut が押された。殻は、キーをこの画面に移してから知らせる。リーダーの処理に渡す。
-        // リーダーに入った（入ったまま）なら、次のキーもこの画面で受けるので、キーをページに戻すのは出たあと
-        await os.onPageKey((e) => {
-          if (!keys.handle(e) && keys.leader() === null) toPage();
-        }),
-      ];
-      if (disposed) listening.forEach((f) => f());
-      else offs.push(...listening);
-      // 聞き始めたあとで置く（画面が動き出す前にページが置かれていたら、置かれた知らせは届いていない）
-      page.place(true);
-      toPage();
-    })().catch((e) => console.error("detached window: cannot listen", e));
+    void Promise.all([
+      // macOS のメニューの「閉じる」（Cmd+W）。メニューが先に受けたときは、キーが画面に届かないので、殻の知らせで受ける
+      os.tab.onClosePane(() => {
+        if (hasPanes() && !dialog()) run({ kind: "close" });
+      }),
+      // ページを押した。キーはもうページにある
+      os.page.onPageFocus((id) => {
+        if (keys.leader() === null) tabPanes.activate(browserKey(id));
+      }),
+      // ページで、リーダーか Shortcut が押された。殻は、キーをこの画面に移してから知らせる。リーダーに入った（入ったまま）なら、
+      // 次のキーもこの画面で受けるので、キーを Pane に戻すのは出たあと
+      os.page.onPageKey((e) => {
+        if (keys.handle(e)) return;
+        shortcut(e);
+        if (keys.leader() === null && !resize.resizing()) focusActive();
+      }),
+    ])
+      .then((fs) => (disposed ? fs.forEach((f) => f()) : offs.push(...fs)))
+      .catch((e) => console.error("detached window: cannot listen", e));
   });
 
-  // ページを出す四角。画面いっぱい（中身が無いので、大きさは置き方で決める）
   return (
     <>
+      <div class="detached-ground" ref={ground} />
       <main
+        class="detached-window"
         data-screen="detached-window"
-        ref={area}
-        style={{
-          position: "fixed",
-          inset: `0 0 ${reserved()}px 0`,
+        data-page-only={pageOnly() ? "" : undefined}
+        ref={root}
+        style={{ bottom: `${reserved()}px` }}
+        onMouseDown={(e) => {
+          // すき間を押しても、キーの行き先を外さず、今のペインに向ける
+          if (e.target !== e.currentTarget) return;
+          e.preventDefault();
+          focusActive();
         }}
-      />
-      <DetachedLeaderMenu path={keys.leader()} tree={keys.tree()} />
-      <Show when={props.term} keyed>
-        {(os) => (
-          <TerminalTab
-            os={os}
-            onAttach={() => void props.request?.("attach").catch(() => {})}
-            bind={bindTerm}
+      >
+        <TerminalEnvContext.Provider value={detachedTerminalEnv}>
+          <PaneGrid
+            label={T("terminal.label")}
+            tab={{
+              panes: panes(),
+              layout: shown()?.tree,
+              active: shown()?.active,
+              zoomed: shown()?.zoomed ?? false,
+            }}
+            othersText={othersText}
+            litBorder={resize.litBorder()}
+            onBorder={(k, r) => void tabPanes.setBorder(k, r)}
+            onActivate={(id) => void tabPanes.activate(id)}
+            focusRef={(f) => (focusGrid = f)}
           />
-        )}
+        </TerminalEnvContext.Provider>
+      </main>
+      <Show when={resize.resizing()}>
+        <p class="detached-resize-hint" role="status">
+          {T("terminal.detachedResize")}
+        </p>
       </Show>
-      <Show when={props.db} keyed>
-        {(os) => <DbTab os={os} bind={bindDb} />}
+      <Show when={dialog() && hasPanes()}>
+        <TerminalWindow
+          panes={paneMap}
+          detached
+          onDetach={() => void os.request("attach").catch(() => {})}
+          onFocusPane={(id) => {
+            tabPanes.focusPane(id);
+            closeDialog();
+          }}
+          onResize={() => {
+            closeDialog();
+            resize.setResizeMode(true);
+          }}
+          onCancel={closeDialog}
+        />
       </Show>
+      <DetachedLeaderMenu path={keys.leader()} tree={keys.tree()} />
     </>
   );
 }

@@ -11,33 +11,43 @@ import type {
   DetachedTermOs,
   FromDetached,
   Refused,
+  RelayTab,
   TermDetachedEvent,
   TermRelayOs,
   ToDetached,
 } from "../../features/terminal/detachedRelay.ts";
 
-/** Window `label`（この画面の Detached Window のラベル）の DetachedTermOs。 */
-export function tauriDetachedTerm(label: string): DetachedTermOs {
+/** Window `label`（この画面の Detached Window のラベル）にある Terminal tab `tab` の DetachedTermOs。 */
+export function tauriDetachedTerm(
+  label: string,
+  { machine, workspace }: RelayTab,
+): DetachedTermOs {
   return {
-    send: (messages) => invoke<Refused[]>("detached_term_send", { messages }),
+    send: (messages) =>
+      invoke<Refused[]>("detached_term_send", { machine, workspace, messages }),
     onMessages: (h) =>
-      listen<ToDetached[]>("detached-window-term", (e) => h(e.payload), {
-        target: label,
-      }),
+      listen<RelayTab & { messages: ToDetached[] }>(
+        "detached-window-term",
+        ({ payload: p }) => {
+          // 同じ Window に並べた、ほかの Terminal tab のもの
+          if (p.machine !== machine || p.workspace !== workspace) return;
+          h(p.messages);
+        },
+        { target: label },
+      ),
     onHeld: (h) =>
       listen("detached-window-term-held", () => h(), { target: label }),
-    onClosePane: (h) =>
-      listen("detached-window-close-pane", () => h(), { target: label }),
   };
 }
 
 /** Main Window の画面の TermRelayOs。 */
 export const tauriTermRelay: TermRelayOs = {
-  deliver: (label, messages) =>
-    invoke("detached_term_deliver", { label, messages }),
-  closeWindow: (label) => invoke("detached_window_close", { label }),
+  deliver: (label, { machine, workspace }, messages) =>
+    invoke("detached_term_deliver", { label, machine, workspace, messages }),
+  release: ({ machine, workspace }) =>
+    invoke("term_attach", { machine, workspace }),
   onFromDetached: (h) =>
-    listen<{ label: string; messages: FromDetached[] }>(
+    listen<RelayTab & { label: string; messages: FromDetached[] }>(
       "term-from-detached",
       (e) => h(e.payload),
     ),

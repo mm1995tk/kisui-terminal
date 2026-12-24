@@ -101,11 +101,10 @@ export function createDbRelay(deps: {
     if (os.onCloseRequested && closeTab)
       listening.push(
         await os.onCloseRequested((e) => {
-          // タブを閉じてから、Window を閉じる。DbRelay がその Window を覚えているかは見ない：この画面が読み込み直されたあとは、
-          // DbRelay は忘れているが、殻は覚えたまま閉じるのを止めるので、ここで閉じないと Window が残る。label は、殻が
-          // 「このタブを持っている」と確かめて付けたもの
+          // タブを閉じてから、Window から外す（殻が Window を閉じる）。DbRelay がその Window を覚えているかは見ない：この画面が
+          // 読み込み直されたあとは、DbRelay は忘れているが、殻は覚えたまま閉じるのを止めるので、ここで外さないと Window が残る
           closeTab(e.tab);
-          os.closeWindow(e.label).catch(() => {});
+          os.release(e.tab).catch(() => {});
         }),
       );
     if (disposed) listening.forEach((f) => f());

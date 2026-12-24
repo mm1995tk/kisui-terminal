@@ -26,6 +26,7 @@ import {
   dbKey,
   dbLabel,
   termKey,
+  type TabRef,
 } from "../../../features/workspaces/model.ts";
 import { leafRef, paneKey } from "../../../features/workspaces/mixed.ts";
 import type { WorkspaceFocus } from "../../../features/workspaces/rows.ts";
@@ -77,6 +78,8 @@ export function ContentArea(props: {
   terminals: Terminals;
   /** 今出している Tab の Pane */
   tabPanes: TabPanes;
+  /** タブを Detached Window に出しているか */
+  detached: (ref: TabRef) => boolean;
   /** 今いるワークスペースで最後に使ったターミナルのタブ（無ければ null） */
   focus: Accessor<WorkspaceFocus | null>;
   browserTabs: BrowserTabs;
@@ -233,16 +236,17 @@ export function ContentArea(props: {
     id: "detached",
     render: (view) => <NotePane view={view} text={T("terminal.detached")} />,
   };
+  const DETACHED_TAB: PaneTab = {
+    panes: [DETACHED],
+    layout: undefined,
+    active: DETACHED.id,
+    zoomed: false,
+  };
   /** ターミナルのタブだけの Tab */
   const terminalTab = createMemo((): PaneTab => {
     const f = props.focus();
-    if (!f || termDetached())
-      return {
-        panes: f ? [DETACHED] : [],
-        layout: undefined,
-        active: DETACHED.id,
-        zoomed: false,
-      };
+    if (!f) return { ...DETACHED_TAB, panes: [] };
+    if (termDetached()) return DETACHED_TAB;
     const key = (id: string) => paneKey(f.target, f.id, id);
     const g = groupOf(f.target, f.id);
     return {
@@ -279,6 +283,8 @@ export function ContentArea(props: {
   const otherTab = createMemo((): PaneTab | undefined => {
     const t = tabPanes.shown();
     if (!t || (!t.mixed && t.refs[0].kind === "term")) return undefined;
+    // Detached Window に出している Tab（種類の違う Pane を並べたもの）は、Pane ごとではなく、まとめて 1 行だけ出す
+    if (t.mixed && t.refs.some(props.detached)) return DETACHED_TAB;
     const panes = [
       ...t.refs.flatMap((r) =>
         r.kind === "term" ? terminalsOf(r.target, r.ws) : [],

@@ -45,8 +45,6 @@ export const ja: Record<Key, string> = {
     "タブを出していません。タブは、リーダーの n で作れます。",
   "cannot.detach.offline":
     "このタブのマシンにつながっていないので、別の Window には出せません。先につないでください。",
-  "cannot.detach.mixed":
-    "種類の違う Pane を並べたタブは、まだ別の Window に出せません。",
   "err.detach": "タブを Detached Window に移せませんでした",
   "err.attach": "タブを Main Window に戻せませんでした",
   "leader.direct.group": "Shortcuts only",

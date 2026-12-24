@@ -1,7 +1,8 @@
 //! Detached Window の位置と大きさを覚えて、次の起動で開き直す（#616）。設計は docs/design/detached-window.md の「保存の形」。
 //!
 //! - 覚えるのは殻。データのフォルダの `detached-windows.json` に、Detached Window にあるタブと、その Window の位置と大きさ
-//!   （論理ピクセル。位置は枠を含む Window の左上、大きさは中身）を書く。Detached Window のラベルは書かない（起動のたびに作り直す）。
+//!   （論理ピクセル。位置は枠を含む Window の左上、大きさは中身）を書く。1 つの Window が、並べた中身を 2 つ以上持つとき（#753）は、
+//!   中身ごとに同じ位置と大きさで書く（どれを一緒に開くかは、Main Window の画面のタブの記録が決める）。Detached Window のラベルは書かない（起動のたびに作り直す）。
 //! - 書くのは、Window がタブを持った・手放した・閉じた・動いた・大きさが変わったとき（少し待ってまとめて書く）。
 //!   Main Window が閉じたときは、Detached Window を閉じる前に今の形を書き、そのあとは書かない（閉じていく Window で消さない）。
 //! - 読むのは起動のときに 1 回。読んだもの（まだ開き直していないタブ）は、`pending` に持つ。Main Window の画面が、タブが戻ったら
@@ -355,10 +356,12 @@ fn current(app: &AppHandle, places: &Places) -> Vec<(SavedTab, Place)> {
     windows
         .labels()
         .into_iter()
-        .filter_map(|label| {
-            let held = windows.held(&label)?;
-            let place = measure(app, places, &label)?;
-            Some((SavedTab::of(&held), place))
+        .flat_map(|label| {
+            let held = windows.held(&label);
+            // 何も持っていない Window は測らない
+            let place = held.first().and_then(|_| measure(app, places, &label));
+            held.into_iter()
+                .filter_map(move |h| Some((SavedTab::of(&h), place?)))
         })
         .collect()
 }

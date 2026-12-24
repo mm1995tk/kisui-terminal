@@ -23,7 +23,11 @@ import type {
 import { showTab, showView } from "../browser/tabs.ts";
 import type { BrowserTabs } from "../browser/tabsStore.ts";
 import type { TermGroup } from "../terminal/group.ts";
-import { paneCells, type PaneCell } from "../terminal/paneMap.ts";
+import {
+  paneCells,
+  type PaneCell,
+  type PaneMapPort,
+} from "../terminal/paneMap.ts";
 import {
   borderToward,
   keepPanes,
@@ -470,5 +474,18 @@ export function createTabPanes(deps: {
         ? { on: zoomedTabs().has(m.id), set: (on) => void zoomMixed(m.id, on) }
         : undefined;
     },
+  };
+}
+
+/** 今出している Tab の Pane の操作を、ペインの Dialog（ui/modules/terminal/TerminalWindow.tsx）に渡す形にしたもの。 */
+export function paneMapOf(t: TabPanes): Omit<PaneMapPort, "beside"> {
+  return {
+    panes: t.cells,
+    paneNeighbor: t.neighborOf,
+    splitPane: t.split,
+    swapPane: (id, dir) => t.swap(dir, id),
+    closePane: t.close,
+    setZoom: () => t.setZoom(),
+    canZoom: t.canZoom,
   };
 }

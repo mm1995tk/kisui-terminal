@@ -130,6 +130,8 @@ const EVENT_DETACHED: &str = "browser-detached";
 /// Detached Window の画面に送る知らせ（名前は `detached-window-` で始める。docs/design/detached-window.md）。
 /// その Window にあるページで、リーダーか Shortcut が押された（Main Window の画面への `browser-key` に当たる）。
 const EVENT_DETACHED_KEY: &str = "detached-window-browser-key";
+/// その Window にあるページに、キーが来た（Main Window の画面への `browser-focus` に当たる）。
+const EVENT_DETACHED_FOCUS: &str = "detached-window-browser-focus";
 /// その Window にタブのページを置いた（画面は、ページを出す四角を測って `detached_browser_bounds` を呼ぶ）。
 const EVENT_DETACHED_HELD: &str = "detached-window-browser-held";
 
@@ -596,19 +598,20 @@ fn in_main(app: &AppHandle, tab: &str) -> Result<(), String> {
     }
 }
 
-/// Detached Window `label` が今持っている Browser tab と、そのページ。ページがまだその Window に移っていなければ断る。
-fn held_page(app: &AppHandle, label: &str) -> Result<(String, Webview), String> {
-    let held = app
+/// Detached Window `label` が今持っている Browser tab `tab` のページ。持っていない・ページがまだその Window に移っていないなら断る。
+fn held_page(app: &AppHandle, label: &str, tab: &str) -> Result<Webview, String> {
+    let held = Held::Browser(tab.to_string());
+    if !app
         .try_state::<DetachedWindows>()
-        .and_then(|d| d.held(label));
-    let Some(Held::Browser(tab)) = held else {
-        return Err("the detached window has no browser tab".into());
-    };
-    let v = child(app, &tab)?;
+        .is_some_and(|d| d.holds(label, &held))
+    {
+        return Err("no such browser tab in the detached window".into());
+    }
+    let v = child(app, tab)?;
     if v.window().label() != label {
         return Err("the page is not in the detached window yet".into());
     }
-    Ok((tab, v))
+    Ok(v)
 }
 
 /// 画面 `screen`（webview のラベル）にキーを向ける（子の webview にあったキーを、kisui-terminal の画面に戻す）。
@@ -711,9 +714,14 @@ fn on_new_window(
         });
     } else if is_focus_notice(&u, nonce) {
         // ページにキーが来た（browser_keys.js）。1 つの Tab にページとほかの Pane を並べていれば、画面が、キーを向けている Pane を
-        // このページにする（#753）。並べているのは Main Window の画面なので、そこへ送る
+        // このページにする（#753）。知らせるのは、そのタブを今持っている Window の画面だけ
         let tab = tab.to_string();
-        std::thread::spawn(move || tell_main(&app, EVENT_FOCUS, FocusEvent { tab }));
+        std::thread::spawn(move || match detached_holder(&app, &tab) {
+            None => tell_main(&app, EVENT_FOCUS, FocusEvent { tab }),
+            Some(label) => {
+                let _ = app.emit_to(label.as_str(), EVENT_DETACHED_FOCUS, FocusEvent { tab });
+            }
+        });
     } else if passkey::is_request(&u, nonce) {
         // ページがパスキーを求めた（browser_passkey_tell.js）。今の URL が許可サイトなら、外のブラウザで開く（passkey.rs）
         let lbl = label(tab);
@@ -1514,7 +1522,7 @@ fn destroy_page(app: &AppHandle, tabs: &Tabs, tab: &str) {
 }
 
 /// タブを閉じる（子の webview を壊す）。無ければ何もしない。
-/// Detached Window にあるタブなら、その Window も閉じる（タブを 1 つ表示する Window なので、空のまま残さない）。
+/// Detached Window にあるタブなら、その Window も閉じる（空のまま残さない。並べたほかの中身が残っていれば閉じない）。
 /// ページだけを作り直すとき（通すプロキシが替わった）は、これではなく `browser_discard` を使う。
 #[tauri::command]
 pub fn browser_close(
@@ -1531,8 +1539,9 @@ pub fn browser_close(
     destroy_page(&app, &tabs, &tab);
     if let Some(l) = holder {
         // 先にタブを手放させるので、Window が閉じても「タブを持ったまま閉じた」にはならない（`on_holder_destroyed` は動かない）
-        crate::detached_window::release_and_close(&app, &l);
-        focus_screen(&app, MAIN);
+        if crate::detached_window::release_and_close(&app, &l, &Held::Browser(tab.clone())) {
+            focus_screen(&app, MAIN);
+        }
         tell_main(&app, EVENT_DETACHED, DetachedEvent { tab, label: None });
     }
     Ok(())
@@ -1566,7 +1575,7 @@ pub(crate) fn on_holder_destroyed(app: &AppHandle, tab: &str) {
     tell_closed(app, tab);
 }
 
-/// タブのページを、新しい Detached Window へ移す（#608）。ページは作り直さず、子の webview をそのまま移す
+/// タブのページを、新しい Detached Window へ移す（#608。`into` があれば、その Window へ。並べた中身。`place_for`）。ページは作り直さず、子の webview をそのまま移す
 /// （ログインもスクロールの位置も残り、読み込み直さない）。作った Window のラベルを返す。
 /// ページがまだ無いタブ（一度も出していないタブ・新しいタブのページ）と、もう Detached Window にあるタブは断る。
 ///
@@ -1575,22 +1584,28 @@ pub(crate) fn on_holder_destroyed(app: &AppHandle, tab: &str) {
 /// 利用者に見える操作はまだ無い（開発のときに、Main Window の DevTools から呼ぶ。docs/design/detached-window.md）。
 /// メインスレッドの外で動かす（Window を作る・webview を移すのはメインスレッドで、そこで待つと止まる）。
 #[tauri::command(async)]
-pub fn browser_detach(webview: Webview, app: AppHandle, tab: String) -> Result<String, String> {
+pub fn browser_detach(
+    webview: Webview,
+    app: AppHandle,
+    tab: String,
+    into: Option<String>,
+) -> Result<String, String> {
     from_main(&webview)?;
     let v = child(&app, &tab)?;
     in_main(&app, &tab)?;
     let state = app
         .try_state::<DetachedWindows>()
         .ok_or("no detached windows")?;
-    let label = crate::detached_window::open_for(&app, &Held::Browser(tab.clone()))?;
+    let held = Held::Browser(tab.clone());
+    let label = crate::detached_window::place_for(&app, &held, into)?;
     // 移す前に持たせる。ここから先、Main Window の画面はこのタブを置けない・前に出せない（行き違いの頼みで、
     // 移したページが Main Window に戻らないように）
     let moved = state
-        .hold(&label, Held::Browser(tab.clone()))
+        .hold(&label, held.clone())
         .and_then(|()| crate::detached_window::window(&app, &label))
         .and_then(|win| v.reparent(&win).map_err(|e| e.to_string()));
     if let Err(e) = moved {
-        crate::detached_window::release_and_close(&app, &label);
+        crate::detached_window::release_and_close(&app, &label, &held);
         return Err(e);
     }
     // 前の Window での場所のまま見えないよう、Detached Window の画面が置くまで隠す。macOS の「Window の形に合わせて
@@ -1628,20 +1643,21 @@ pub fn browser_attach(webview: Webview, app: AppHandle, tab: String) -> Result<(
         return Err(e.to_string());
     }
     crate::browser_frame::forget(&app, &tab);
-    // タブを手放させてから Window を閉じる（タブは閉じない）
-    crate::detached_window::release_and_close(&app, &from);
+    // タブを手放させてから Window を閉じる（タブは閉じない。並べたほかの中身が残っていれば、Window も閉じない）
+    crate::detached_window::release_and_close(&app, &from, &Held::Browser(tab.clone()));
     tell_main(&app, EVENT_DETACHED, DetachedEvent { tab, label: None });
     Ok(())
 }
 
 /// Detached Window の画面が、自分の Window にあるタブのページを置く。`x`・`y`・`w`・`h` は画面が測ったページの四角、
 /// `vw`・`vh` はそのときの viewport の大きさ（論理ピクセル。browser_frame.rs の `Placement`）。置いたら見せる。
-/// 相手のタブは、呼んだ Window が今持っているもの（画面からタブの id を受け取らない。ほかの Window のタブを動かせない）。
+/// 相手のタブ `tab` は、呼んだ Window が今持っているものでなければ断る（ほかの Window のタブを動かせない）。
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
 pub fn detached_browser_bounds(
     app: AppHandle,
     webview: Webview,
+    tab: String,
     x: f64,
     y: f64,
     w: f64,
@@ -1651,16 +1667,25 @@ pub fn detached_browser_bounds(
 ) -> Result<(), String> {
     let label = from_detached(&webview)?;
     let at = Placement::new(x, y, w, h, vw, vh)?;
-    let (tab, v) = held_page(&app, &label)?;
+    let v = held_page(&app, &label, &tab)?;
     crate::browser_frame::place(&app, &v, &tab, &label, at)?;
     v.show().map_err(|e| e.to_string())
 }
 
+/// Detached Window の画面が、自分の Window にあるタブのページを隠す（1 つの Pane だけを出している間・Dialog を出している間。
+/// `detached_browser_bounds` で置くと、また見える）。
+#[tauri::command]
+pub fn detached_browser_hide(app: AppHandle, webview: Webview, tab: String) -> Result<(), String> {
+    let label = from_detached(&webview)?;
+    let v = held_page(&app, &label, &tab)?;
+    v.hide().map_err(|e| e.to_string())
+}
+
 /// Detached Window の画面が、自分の Window にあるタブのページにキーを向ける。
 #[tauri::command]
-pub fn detached_browser_focus(app: AppHandle, webview: Webview) -> Result<(), String> {
+pub fn detached_browser_focus(app: AppHandle, webview: Webview, tab: String) -> Result<(), String> {
     let label = from_detached(&webview)?;
-    let (_, v) = held_page(&app, &label)?;
+    let v = held_page(&app, &label, &tab)?;
     v.set_focus().map_err(|e| e.to_string())
 }
 
@@ -1668,7 +1693,7 @@ pub fn detached_browser_focus(app: AppHandle, webview: Webview) -> Result<(), St
 /// overlay なら、この Window の画面（webview）の背景を透明にして、ページより前に出し、キーも画面に向ける（ページは操作できなくなる。
 /// 動き続ける）。そうでなければ、ページを前に出す（キーを向け直すのは画面）。重ねられる OS（macOS）では true を返す。
 /// ほかの OS は何もせず false を返し、画面は、ページの下の端を上げて避ける（Main Window の `browser_layer` と同じ扱い）。
-/// 相手のページは、呼んだ Window が今持っているもの（画面からタブの id を受け取らない。引数は、重ねるかどうかの真偽値だけ）。
+/// 相手のページは、呼んだ Window が今持っているもの全部（引数は、重ねるかどうかの真偽値だけ）。1 つも無ければ断る。
 #[tauri::command]
 pub fn detached_browser_layer(
     app: AppHandle,
@@ -1676,7 +1701,10 @@ pub fn detached_browser_layer(
     overlay: bool,
 ) -> Result<bool, String> {
     let label = from_detached(&webview)?;
-    let (_, v) = held_page(&app, &label)?;
+    let pages = held_pages(&app, &label);
+    if pages.is_empty() {
+        return Err("the detached window has no page".into());
+    }
     #[cfg(target_os = "macos")]
     {
         let win = app
@@ -1691,15 +1719,31 @@ pub fn detached_browser_layer(
             s.reparent(&win).map_err(|e| e.to_string())?;
             let _ = s.set_focus();
         } else {
-            v.reparent(&win).map_err(|e| e.to_string())?;
+            for v in pages {
+                v.reparent(&win).map_err(|e| e.to_string())?;
+            }
         }
         Ok(true)
     }
     #[cfg(not(target_os = "macos"))]
     {
-        let _ = (overlay, v);
+        let _ = (overlay, pages);
         Ok(false)
     }
+}
+
+/// Detached Window `label` に今あるページ全部。
+fn held_pages(app: &AppHandle, label: &str) -> Vec<Webview> {
+    let Some(windows) = app.try_state::<DetachedWindows>() else {
+        return Vec::new();
+    };
+    let mut pages = Vec::new();
+    for held in windows.held(label) {
+        if let Held::Browser(tab) = held {
+            pages.extend(held_page(app, label, &tab));
+        }
+    }
+    pages
 }
 
 /// ページの表示の大きさの範囲（倍率。#205）。画面が選ぶ段（ui/gui/src/features/scale/scale.ts の SCALES）より広く受ける。

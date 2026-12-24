@@ -1,4 +1,6 @@
 //! Detached Window：Main Window から移したタブを 1 つ表示する、別の Window（#606）。設計は docs/design/detached-window.md。
+//! 1 つの Tab に、種類やマシンの違う Pane を並べているとき（#753。docs/design/panes.md）は、並べた中身（ターミナルのタブ・ブラウザの
+//! タブ・DB のタブ）を、1 つの Window が全部持つ。
 //!
 //! ここにあるのは、Window を作る・閉じる・前に出す命令と、殻が作ったラベルの集合と、それぞれの Window が今持っているタブ。
 //! タブを実際に移すのは、タブの種類ごとの命令（Browser tab は browser.rs の `browser_detach`・`browser_attach`。#608。
@@ -11,8 +13,8 @@
 //! - ラベルは殻が作る（`detached-<番号>`）。画面から受け取った文字をラベルにしない。内蔵ブラウザのタブ（`browser-…`）と
 //!   同じ始まりにしない（capabilities/detached-window.json の `detached-*` が、タブのページに当たらないように）。
 //! - 命令を呼んだのが Detached Window の画面かは、ラベルの形ではなく、ここが覚えているラベルの集合で確かめる（caller.rs）。
-//! - Window が今持っているタブ（`Held`）も、ここが覚える。Detached Window の画面からの命令は、呼んだ Window が持っている
-//!   タブにだけ働き、ページからの知らせのうちキーは、そのタブを持っている Window の画面にだけ送る（#608）。
+//! - Window が今持っているタブ（`Held` の並び）も、ここが覚える。Detached Window の画面からの命令は、呼んだ Window が持っている
+//!   タブにだけ働き（画面がタブを指しても、持っていなければ断る）、ページからの知らせのうちキーは、そのタブを持っている Window の画面にだけ送る（#608）。
 //! - Window は `get_window` で探す。Browser tab のページ（子の webview）を置いた Window は、tauri の `get_webview_window`
 //!   では見つからない（webview が 1 つだけの Window しか返さない）。
 //! - Main Window が閉じたら、全部閉じる（main.rs。残るとアプリが終わらない）。
@@ -34,6 +36,8 @@ pub(crate) const LABEL_PREFIX: &str = "detached-";
 const EVENT_CLOSED: &str = "detached-window-closed";
 /// Detached Window の画面が、Main Window の画面に頼んだこと（`detached_request`）を知らせるイベント。中身は `{label, op}`。
 const EVENT_REQUEST: &str = "detached-request";
+/// 利用者が、種類の違う Pane を並べた Window を閉じようとしたことを、`EVENT_REQUEST` で知らせるときの `op`（画面からは頼めない）。
+const CLOSE_OP: &str = "close";
 /// Detached Window の画面が頼める操作（`detached_request` の `op`）。引数は取らない：どのタブについてかは、頼んだ Window が持っている
 /// タブで決まる（画面から相手のタブを受け取らない）。
 /// - `attach`：このタブを Main Window へ戻す（Detached Window は閉じる）。
@@ -71,8 +75,8 @@ pub struct DetachedWindows {
 struct Inner {
     /// 次に作るラベルの番号（使い回さない）
     next: u64,
-    /// ラベル → 今持っているタブ（まだ持っていなければ None）
-    windows: BTreeMap<String, Option<Held>>,
+    /// ラベル → 今持っているタブ（まだ持っていなければ空。2 つ以上なのは、1 つの Tab に並べた中身）
+    windows: BTreeMap<String, Vec<Held>>,
     /// 前の起動の位置と大きさで開き直した Window のうち、まだ見せていないもの（見せるときにキーを取らない。#616）
     restored: BTreeSet<String>,
 }
@@ -98,18 +102,18 @@ impl DetachedWindows {
         let mut inner = self.lock();
         inner.next += 1;
         let label = format!("{LABEL_PREFIX}{}", inner.next);
-        inner.windows.insert(label.clone(), None);
+        inner.windows.insert(label.clone(), Vec::new());
         label
     }
 
-    /// ラベルを忘れる（Window が閉じた・作れなかった）。覚えていたら、そのとき持っていたタブ（無ければ `Some(None)`）。
-    pub(crate) fn forget(&self, label: &str) -> Option<Option<Held>> {
+    /// ラベルを忘れる（Window が閉じた・作れなかった）。覚えていたら、そのとき持っていたタブ。
+    pub(crate) fn forget(&self, label: &str) -> Option<Vec<Held>> {
         let was = {
             let mut inner = self.lock();
             inner.restored.remove(label);
             inner.windows.remove(label)
         };
-        if matches!(was, Some(Some(_))) {
+        if was.as_ref().is_some_and(|h| !h.is_empty()) {
             self.changed();
         }
         was
@@ -135,8 +139,9 @@ impl DetachedWindows {
         self.lock().windows.keys().cloned().collect()
     }
 
-    /// Window `label` に、タブ `held` を持たせる。Window が持てるタブは 1 つで、1 つのタブを持てる Window も 1 つ
-    /// （同じタブを 2 つの Window に出さない）。知らないラベル・もう持っている Window・もう持たれているタブは断る。
+    /// Window `label` に、タブ `held` を持たせる。1 つのタブを持てる Window は 1 つ（同じタブを 2 つの Window に出さない）。
+    /// 知らないラベル・もう持たれているタブは断る。もうタブを持っている Window に足すのは、1 つの Tab に並べた中身だけで、
+    /// どれを一緒に持たせるかは Main Window の画面が決める。
     pub(crate) fn hold(&self, label: &str, held: Held) -> Result<(), String> {
         self.hold_locked(label, held)?;
         self.changed();
@@ -145,31 +150,47 @@ impl DetachedWindows {
 
     fn hold_locked(&self, label: &str, held: Held) -> Result<(), String> {
         let mut inner = self.lock();
-        if inner.windows.values().any(|h| h.as_ref() == Some(&held)) {
+        if inner.windows.values().flatten().any(|h| *h == held) {
             return Err("the tab is already in a detached window".into());
         }
         match inner.windows.get_mut(label) {
             None => Err(format!("no detached window: {label:?}")),
-            Some(Some(_)) => Err("the detached window already has a tab".into()),
-            Some(slot) => {
-                *slot = Some(held);
+            Some(tabs) => {
+                tabs.push(held);
                 Ok(())
             }
         }
     }
 
-    /// Window `label` に、持っているタブを手放させる（Window は覚えたまま）。持っていたタブを返す。
-    pub(crate) fn release(&self, label: &str) -> Option<Held> {
-        let was = self.lock().windows.get_mut(label).and_then(Option::take);
-        if was.is_some() {
+    /// Window `label` に、タブ `held` を手放させる（Window は覚えたまま）。持っていなければ何もしない。
+    /// ほかにも持っているタブがあれば false、もう何も持っていなければ true。
+    pub(crate) fn release(&self, label: &str, held: &Held) -> bool {
+        let (released, empty) = {
+            let mut inner = self.lock();
+            let Some(tabs) = inner.windows.get_mut(label) else {
+                return true;
+            };
+            let before = tabs.len();
+            tabs.retain(|h| h != held);
+            (tabs.len() != before, tabs.is_empty())
+        };
+        if released {
             self.changed();
         }
-        was
+        empty
     }
 
-    /// Window `label` が今持っているタブ。
-    pub(crate) fn held(&self, label: &str) -> Option<Held> {
-        self.lock().windows.get(label).cloned().flatten()
+    /// Window `label` が今持っているタブ（無ければ空）。
+    pub(crate) fn held(&self, label: &str) -> Vec<Held> {
+        self.lock().windows.get(label).cloned().unwrap_or_default()
+    }
+
+    /// Window `label` が、タブ `held` を今持っているか。
+    pub(crate) fn holds(&self, label: &str, held: &Held) -> bool {
+        self.lock()
+            .windows
+            .get(label)
+            .is_some_and(|tabs| tabs.contains(held))
     }
 
     /// タブ `held` を今持っている Window のラベル。
@@ -177,7 +198,7 @@ impl DetachedWindows {
         self.lock()
             .windows
             .iter()
-            .find(|(_, h)| h.as_ref() == Some(held))
+            .find(|(_, tabs)| tabs.contains(held))
             .map(|(label, _)| label.clone())
     }
 }
@@ -242,6 +263,22 @@ pub(crate) fn open(app: &AppHandle) -> Result<String, String> {
 /// そのときの位置と大きさで作る（detached_place.rs。#616）。メインスレッドの外で呼ぶ。
 pub(crate) fn open_for(app: &AppHandle, held: &Held) -> Result<String, String> {
     open_at(app, crate::detached_place::take(app, held))
+}
+
+/// タブ `held` を移す先の Window のラベル。`into` があればその Window（1 つの Tab に並べた中身の、2 つめからを同じ Window に入れる。
+/// 殻が作ったラベルでなければ断る）、無ければ新しく作る（`open_for`）。メインスレッドの外で呼ぶ。
+pub(crate) fn place_for(
+    app: &AppHandle,
+    held: &Held,
+    into: Option<String>,
+) -> Result<String, String> {
+    let Some(label) = into else {
+        return open_for(app, held);
+    };
+    window(app, &label)?;
+    // 前の起動の位置と大きさは、最初の中身で Window を作るときに使ってある。覚えていたものだけを外す
+    let _ = crate::detached_place::take(app, held);
+    Ok(label)
 }
 
 fn open_at(app: &AppHandle, place: Option<Place>) -> Result<String, String> {
@@ -347,7 +384,7 @@ fn request(app: &AppHandle, label: &str, op: &str) -> Result<(), String> {
     // 持っているタブが無い Window（まだ移っていない・もう戻した）の頼みは、行き違いなので断る
     if !app
         .try_state::<DetachedWindows>()
-        .is_some_and(|d| d.held(label).is_some())
+        .is_some_and(|d| !d.held(label).is_empty())
     {
         return Err("the detached window has no tab".into());
     }
@@ -357,6 +394,38 @@ fn request(app: &AppHandle, label: &str, op: &str) -> Result<(), String> {
         serde_json::json!({ "label": label, "op": op }),
     )
     .map_err(|e| e.to_string())?;
+    raise_main(app)
+}
+
+/// 利用者が Window `label` を閉じようとした（main.rs の `WindowEvent::CloseRequested`。Window の閉じるボタンなど）。
+/// タブを 2 つ以上持つ Window（種類の違う Pane を並べた Tab。#753）なら、ここでは閉じずに true を返し（呼んだ側が閉じるのを止める）、
+/// Main Window の画面に Tab を閉じるよう頼む：中身が全部閉じる。ターミナルでプログラムが動いていれば、確認の Dialog が Main Window に
+/// 出るので、Main Window を前に出す。最後の中身が閉じると、この Window も閉じる（`release_and_close`）。
+/// Main Window の画面に知らせを送れなかったときは false（Window は閉じる）。
+pub(crate) fn on_close_requested(app: &AppHandle, label: &str) -> bool {
+    let Some(state) = app.try_state::<DetachedWindows>() else {
+        return false;
+    };
+    let held = state.held(label);
+    if held.len() < 2 {
+        return false;
+    }
+    let asked = app.emit_to(
+        MAIN,
+        EVENT_REQUEST,
+        serde_json::json!({ "label": label, "op": CLOSE_OP }),
+    );
+    if asked.is_err() {
+        return false;
+    }
+    if held.iter().any(|h| matches!(h, Held::Terminal { .. })) {
+        let _ = raise_main(app);
+    }
+    true
+}
+
+/// Main Window を前に出す。
+fn raise_main(app: &AppHandle) -> Result<(), String> {
     let w = app.get_window(MAIN).ok_or("no main window")?;
     let _ = w.unminimize();
     let _ = w.show();
@@ -368,21 +437,22 @@ fn request(app: &AppHandle, label: &str, op: &str) -> Result<(), String> {
 #[tauri::command(async)]
 pub fn main_window_focus(webview: Webview, app: AppHandle) -> Result<(), String> {
     from_main(&webview)?;
-    let w = app.get_window(MAIN).ok_or("no main window")?;
-    let _ = w.unminimize();
-    let _ = w.show();
-    w.set_focus().map_err(|e| e.to_string())
+    raise_main(&app)
 }
 
-/// Window `label` に持っているタブを手放させてから、その Window を閉じる（タブは閉じない。タブを Main Window へ戻した・
-/// タブだけを先に閉じたときに使う）。手放してから閉じるので、`on_destroyed` はタブを閉じない。
-pub(crate) fn release_and_close(app: &AppHandle, label: &str) {
-    if let Some(state) = app.try_state::<DetachedWindows>() {
-        state.release(label);
+/// Window `label` にタブ `held` を手放させる（タブは閉じない。タブを Main Window へ戻した・タブだけを先に閉じたときに使う）。
+/// ほかに持っているタブが無くなったら、その Window も閉じて true を返す（手放してから閉じるので、`on_destroyed` はタブを閉じない）。
+pub(crate) fn release_and_close(app: &AppHandle, label: &str, held: &Held) -> bool {
+    let empty = app
+        .try_state::<DetachedWindows>()
+        .is_none_or(|state| state.release(label, held));
+    if !empty {
+        return false;
     }
     if let Ok(w) = window(app, label) {
         let _ = w.destroy();
     }
+    true
 }
 
 /// Window `label` が閉じた（main.rs の `WindowEvent::Destroyed`）。Detached Window なら、忘れて Main Window の画面に知らせる。
@@ -395,13 +465,14 @@ pub fn on_destroyed(app: &AppHandle, label: &str) {
         return;
     };
     crate::browser_frame::forget_screen(app, label);
-    match held {
-        Some(Held::Browser(tab)) => crate::browser::on_holder_destroyed(app, &tab),
-        Some(Held::Terminal { machine, workspace }) => {
-            crate::detached_term::on_holder_destroyed(app, label, &machine, &workspace)
+    for h in held {
+        match h {
+            Held::Browser(tab) => crate::browser::on_holder_destroyed(app, &tab),
+            Held::Terminal { machine, workspace } => {
+                crate::detached_term::on_holder_destroyed(app, &machine, &workspace)
+            }
+            Held::Database(tab) => crate::detached_db::on_holder_destroyed(app, &tab),
         }
-        Some(Held::Database(tab)) => crate::detached_db::on_holder_destroyed(app, &tab),
-        None => {}
     }
     let _ = app.emit_to(MAIN, EVENT_CLOSED, label);
 }
@@ -430,7 +501,7 @@ mod tests {
         assert_eq!(a, "detached-1");
         assert_eq!(b, "detached-2");
         assert_eq!(d.labels(), [a.clone(), b.clone()]);
-        assert_eq!(d.forget(&a), Some(None));
+        assert_eq!(d.forget(&a), Some(Vec::new()));
         assert_eq!(d.forget(&a), None);
         assert!(!d.contains(&a));
         assert!(d.contains(&b));
@@ -452,31 +523,38 @@ mod tests {
         Held::Browser(tab.to_string())
     }
 
-    /// 移動であって複製ではない：Window が持てるタブは 1 つで、1 つのタブを持てる Window も 1 つ。
+    /// 移動であって複製ではない：1 つのタブを持てる Window は 1 つ。1 つの Window は、並べた中身を 2 つ以上持てる。
     #[test]
-    fn a_window_holds_one_tab_and_a_tab_is_in_one_window() {
+    fn a_tab_is_in_one_window() {
         let d = DetachedWindows::default();
         let a = d.reserve();
         let b = d.reserve();
-        assert_eq!(d.held(&a), None);
+        assert!(d.held(&a).is_empty());
         assert_eq!(d.holder(&browser("t1")), None);
         d.hold(&a, browser("t1")).unwrap();
-        assert_eq!(d.held(&a), Some(browser("t1")));
+        assert_eq!(d.held(&a), [browser("t1")]);
         assert_eq!(d.holder(&browser("t1")), Some(a.clone()));
-        // もう持っている Window に、別のタブは持たせない
-        assert!(d.hold(&a, browser("t2")).is_err());
-        // もう持たれているタブを、別の Window に持たせない
+        // もう持たれているタブを、別の Window にも、同じ Window にも持たせない
         assert!(d.hold(&b, browser("t1")).is_err());
-        assert_eq!(d.held(&b), None);
+        assert!(d.hold(&a, browser("t1")).is_err());
+        assert!(d.held(&b).is_empty());
         // 殻が作っていないラベルには持たせない
         assert!(d.hold("detached-999", browser("t2")).is_err());
         assert_eq!(d.holder(&browser("t2")), None);
+        // 並べた中身は、同じ Window が持つ
+        let db = Held::Database("d1".into());
+        d.hold(&a, db.clone()).unwrap();
+        assert_eq!(d.held(&a), [browser("t1"), db.clone()]);
+        assert_eq!(d.holder(&db), Some(a.clone()));
+        assert!(d.holds(&a, &db));
+        assert!(!d.holds(&b, &db));
     }
 
     /// Detached Window の画面が頼める操作は、決まったものだけ（引数を取らない。Window を閉じる・別のタブを動かす操作は無い）。
     #[test]
     fn a_detached_window_can_only_make_the_listed_requests() {
         assert_eq!(REQUESTS, ["attach", "workspace", "tab", "newTab"]);
+        assert!(!REQUESTS.contains(&CLOSE_OP));
         for op in REQUESTS {
             assert!(op.chars().all(|c| c.is_ascii_alphabetic()), "{op}");
         }
@@ -488,9 +566,13 @@ mod tests {
         let a = d.reserve();
         let b = d.reserve();
         d.hold(&a, browser("t1")).unwrap();
+        d.hold(&a, browser("t2")).unwrap();
+        // ほかの中身が残っている間は、Window は空でない
+        assert!(!d.release(&a, &browser("t2")));
+        assert_eq!(d.held(&a), [browser("t1")]);
         // 手放しても、Window は覚えたまま（閉じるまで、その画面からの命令の検査は通る）
-        assert_eq!(d.release(&a), Some(browser("t1")));
-        assert_eq!(d.release(&a), None);
+        assert!(d.release(&a, &browser("t1")));
+        assert!(d.release(&a, &browser("t1")));
         assert!(d.contains(&a));
         assert_eq!(d.holder(&browser("t1")), None);
         d.hold(&b, browser("t1")).unwrap();
@@ -517,8 +599,8 @@ mod tests {
         let d = DetachedWindows::default();
         let a = d.reserve();
         d.hold(&a, browser("t1")).unwrap();
-        assert_eq!(d.forget(&a), Some(Some(browser("t1"))));
+        assert_eq!(d.forget(&a), Some(vec![browser("t1")]));
         assert_eq!(d.holder(&browser("t1")), None);
-        assert_eq!(d.held(&a), None);
+        assert!(d.held(&a).is_empty());
     }
 }

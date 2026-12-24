@@ -13,11 +13,18 @@ import type { KeyLike } from "../../features/commands/guiKeys.ts";
 /** Window `label`（この画面の Detached Window のラベル）の DetachedPageOs。 */
 export function tauriDetachedPage(label: string): DetachedPageOs {
   return {
-    placePage: (b) => invoke("detached_browser_bounds", { ...b }),
-    layerPage: (overlay) => invoke("detached_browser_layer", { overlay }),
-    focusPage: () => invoke("detached_browser_focus"),
+    placePage: (tab, b) => invoke("detached_browser_bounds", { tab, ...b }),
+    hidePage: (tab) => invoke("detached_browser_hide", { tab }),
+    layerPages: (overlay) => invoke("detached_browser_layer", { overlay }),
+    focusPage: (tab) => invoke("detached_browser_focus", { tab }),
     onPageHeld: (h) =>
       listen("detached-window-browser-held", () => h(), { target: label }),
+    onPageFocus: (h) =>
+      listen<{ tab: string }>(
+        "detached-window-browser-focus",
+        (e) => h(e.payload.tab),
+        { target: label },
+      ),
     onPageKey: (h) =>
       listen<KeyLike>("detached-window-browser-key", (e) => h(e.payload), {
         target: label,
