@@ -358,7 +358,7 @@ export const ja: Record<Key, string> = {
     "このタブは Detached Window に出しています。選ぶと、その Window が前に出ます（リーダーの d で戻す）",
   "sidebar.proxied": "プロキシ",
   "sidebar.proxied.tip":
-    "このタブの HTTP・HTTPS は、記録するプロキシを通っています（リーダーの x s でやめる）",
+    "このタブに、記録するプロキシを通しているペインがあります（リーダーの x s でやめる）",
   "sidebar.closeTabLabel": "{title} のタブを閉じる",
   "sidebar.closeTabLabelIncognito": "シークレットの {title} のタブを閉じる",
   "sidebar.closeTab": "Close tab",
@@ -1665,34 +1665,46 @@ export const ja: Record<Key, string> = {
   // プロキシのパネル（#409）
   "leader.proxy.group": "Proxy",
   "leader.proxy.panel":
-    "Open the proxy panel (starts sending this tab through the proxy)",
-  "leader.proxy.close": "Close the proxy panel (the tab stays on the proxy)",
-  "leader.proxy.stop": "Stop sending this tab through the proxy",
+    "Open the proxy panel of this pane (a terminal gets a new pane that goes through the proxy)",
+  "leader.proxy.close": "Close the proxy panel (the pane stays on the proxy)",
+  "leader.proxy.stop": "Stop sending this pane through the proxy",
   "leader.proxy.hold":
-    "Hold the requests of this tab before they are sent, or stop holding them",
+    "Hold the requests of this pane before they are sent, or stop holding them",
   "place.proxy.title": "Proxy panel",
   "place.proxy.lead":
-    "今のタブの HTTP・HTTPS の通信の一覧と、選んだ通信の要求と応答。",
+    "このペインの HTTP・HTTPS の通信の一覧と、選んだ通信の要求と応答。",
   "place.proxy.side": "Switch between the request and the response",
-  "place.proxy.back": "Back to the tab (the panel stays open)",
-  "place.proxy.close": "Close the panel (the tab stays on the proxy)",
+  "place.proxy.back": "Back to the pane (the panel stays open)",
+  "place.proxy.close": "Close the panel (the pane stays on the proxy)",
   "cannot.proxy.title": "ここではプロキシを使えません",
-  "cannot.proxy.noTab":
-    "先に、ターミナルのタブかブラウザのタブを出してください。",
+  "cannot.proxy.noTab": "先に、ターミナルかブラウザのペインを選んでください。",
   "cannot.proxy.disconnected":
     "プロキシは {machine} の kisui serve が動かしますが、つながっていません。",
   "cannot.proxy.old":
-    "{machine} の kisui serve は、プロキシの無い古い版です。先に更新してください。",
-  "cannot.proxy.notOn": "このタブは、プロキシに通していません。",
+    "{machine} の kisui serve は、ペインごとにプロキシに通せない古い版です。先に更新してください。",
+  "cannot.proxy.notOn": "このペインは、プロキシに通していません。",
   "err.proxy.start": "プロキシを始められませんでした",
   "err.proxy.stop": "プロキシを止められませんでした",
+  "err.proxy.layers": "プロキシが記録する通信を切り替えられませんでした",
+  "err.proxy.addPane":
+    "プロキシに通すターミナルのペインを足せませんでした（分けるには小さすぎることがあります）。",
   "proxy.title": "Proxy",
-  "proxy.where.term": "{machine} · 127.0.0.1:{port} · このタブの新しいペイン",
-  "proxy.where.browser": "127.0.0.1:{port} · このタブ（ログインは別）",
+  "proxy.mark.hint":
+    "このペインの HTTP・HTTPS は、記録するプロキシを通っています（リーダーの x s でやめる）",
+  "proxy.layer.http": "HTTP",
+  "proxy.layer.http.hint":
+    "このペインの HTTP・HTTPS を記録する。やめている間は、プロキシを通るだけで、何も記録しない（t）",
+  "proxy.layer.sql": "SQL",
+  "proxy.layer.tcp": "TCP",
+  "proxy.layer.later": "まだ使えません",
+  "proxy.where.term": "{machine} · 127.0.0.1:{port} · このペイン",
+  "proxy.where.browser": "127.0.0.1:{port} · このペイン（ログインは別）",
   "proxy.empty.term":
-    "まだ何も通っていません。これからこのタブで開くペインに、HTTPS_PROXY とプロキシの認証局の変数が渡ります。ペインを分けて、そこで curl などを動かしてください。先に開いていたペインと、変数を読まないプログラムは通りません。",
+    "まだ何も通っていません。このペインで curl などを動かしてください。HTTPS_PROXY の変数を読まないプログラムは通りません。",
   "proxy.empty.browser":
     "まだ何も通っていません。ページは、このタブだけのデータで、プロキシを通して読み直しました。ほかのタブのログインは、ここでは見えません。ページを開くか、読み込み直してください。",
+  "proxy.empty.off":
+    "HTTP を切っているので、何も記録しません。このペインの通信は、中を読まずに通しています。記録するには、HTTP を入れてください。",
   "proxy.col.method": "メソッド",
   "proxy.col.status": "状態",
   "proxy.col.url": "ホストとパス",
@@ -1710,7 +1722,7 @@ export const ja: Record<Key, string> = {
     "本文は {encoding} で圧縮されていて、出せません（{size}）。",
   "proxy.body.truncated": "本文は {size} あり、先頭だけを残しています。",
   "proxy.hint.side": "request / response",
-  "proxy.hint.back": "back to the tab",
+  "proxy.hint.back": "back to the pane",
   "proxy.hint.edit": "edit and resend",
   "proxy.hint.send": "send",
   "proxy.hint.cancelEdit": "stop editing",
@@ -1721,6 +1733,8 @@ export const ja: Record<Key, string> = {
   "place.proxy.forward": "Forward the selected held request as it is",
   "place.proxy.drop":
     "Drop the selected held request (it is not sent; the page or the program gets 502)",
+  "place.proxy.http":
+    "Stop recording the HTTP and HTTPS of this pane, or record them again",
   "place.proxyEdit.title": "Editing a request",
   "place.proxyEdit.lead":
     "メソッド・URL・ヘッダー・本文を書き換えて、プロキシから送り直します。応答はパネルの一覧に出ます。ページやシェルには返りません。止めている要求のときは、ここで送ったものが元の要求の代わりに流れ、応答はページやシェルに返ります。",
@@ -1749,6 +1763,8 @@ export const ja: Record<Key, string> = {
   "proxy.hint.forward": "forward",
   "proxy.hint.editHeld": "edit and forward",
   "proxy.hint.drop": "drop",
+  "proxy.hint.http": "record HTTP",
+  "proxy.hint.httpOff": "stop HTTP",
   "proxy.edit.heldTitle": "Edit and forward #{id}",
   "proxy.edit.forward": "Forward ({key})",
   "proxy.edit.body.unread":

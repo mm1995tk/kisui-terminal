@@ -129,6 +129,8 @@ describe("メインウィンドウの CSS の並び", () => {
       // Pane の並びと Pane border（.pane-grid・.pane-bar・.pane-others の規則だけを持つ）
       "#base/panes/pane-grid.css",
       "#apps/browser/ui/browser.css",
+      // 通信を記録している Pane の印（CSS Modules なので、クラス名はほかと重ならない）
+      "ui/components/ProxyMark.module.css",
       "ui/main-window/commands/LeaderMenu.module.css",
       // 字の定義（@font-face だけ）。起動のときに index.tsx が先に読むので、実際にはいちばん先に並ぶ
       "ui/styles/jetbrains-mono.css",

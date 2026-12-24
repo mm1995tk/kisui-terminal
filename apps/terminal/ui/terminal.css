@@ -38,12 +38,19 @@
 }
 
 /* 欄の名前（kisui pane title）。欄の上の細い帯。端末の字と同じ左端にそろえる */
-.terminal-name {
+.terminal-head {
   flex: none;
+  display: flex;
+  gap: 8px;
+  align-items: center;
   margin: 0 0 6px;
-  overflow: hidden;
   font-size: 11px;
   line-height: 16px;
+}
+.terminal-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
   color: var(--gh-text-muted);
   text-overflow: ellipsis;
   white-space: nowrap;

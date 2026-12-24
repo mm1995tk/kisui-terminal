@@ -250,6 +250,8 @@ type termStart struct {
 	name       string // 欄の名前（kisui pane split --name）。呼ぶ側が nameMu を持って、重ならないことを確かめておく
 	// ancestors は、このペインを作ったペインの系譜（panereach.go。人が Window で開いたペインは空）
 	ancestors []paneOrigin
+	// proxy は、シェルの通信を、このペインだけのプロキシに通す印（proxy.go）
+	proxy bool
 }
 
 // paneIDFor は、始めるターミナルの id と、その番号まで使ったあとの next。want が "t<番号>" の形で、まだ無ければ want、そうでなければ
@@ -289,9 +291,21 @@ func (m *termManager) start(a termStart) (*terminal, error) {
 		return nil, rpc.Errorf(rpc.CodeBusy, "server is shutting down")
 	}
 	id, next := m.paneIDFor(a.id)
-	// プロキシに通しているワークスペース（proxy.go。#409）の新しいペインには、プロキシと認証局の環境変数を渡す
+	// プロキシに通すペイン（proxy.go。#409）には、プロキシと認証局の環境変数を渡す
 	// （頼まれた env を後ろに置くので、同じ名前は頼まれた方が勝つ）
-	env := append(m.srv.proxy.envFor(a.wsID), a.env...)
+	if a.proxy {
+		if _, err := m.srv.proxy.start(paneScopePrefix+id, id); err != nil {
+			m.mu.Unlock()
+			return nil, err
+		}
+	}
+	started := false
+	defer func() {
+		if !started {
+			m.srv.proxy.closeTerm(id)
+		}
+	}()
+	env := append(m.srv.proxy.envFor(id), a.env...)
 	// 起動する shj が自分で名乗れるように、すべての欄に渡す（値はその欄の id。KISUI_PANE と同じ）。
 	// どの欄の shj でも名乗れる（#551）。
 	env = append(slices.Clone(env), ctl.EnvGUIPrimary+"="+id)
@@ -360,6 +374,7 @@ func (m *termManager) start(a termStart) (*terminal, error) {
 	}
 	t.cwd = normalizePath(a.dir) // 以後 cwd の変化を見るので、読み取った値（実パス）に合わせる
 	m.terms[t.id] = t
+	started = true
 	t.startPump()
 	m.mu.Unlock()
 	m.srv.log.Info("term created", "termId", t.id, "pid", t.pid, "shell", sh, "cwd", a.dir, "workspace", a.wsID, "keepOnExit", a.keepOnExit)
@@ -437,6 +452,7 @@ func (m *termManager) create(p termCreateParams) (any, error) {
 		keepOnExit: false,
 		name:       "",
 		ancestors:  nil,
+		proxy:      p.Proxy,
 	})
 	if err != nil {
 		return nil, err
@@ -464,6 +480,7 @@ func (m *termManager) closeWorkspace(wsID string) {
 	}
 	m.mu.Unlock()
 	for _, t := range mine {
+		m.srv.proxy.closeTerm(t.id)
 		t.hangup()
 		t.mu.Lock()
 		t.alive = false
@@ -500,7 +517,7 @@ func (m *termManager) restart(t *terminal, shell *string) (any, error) {
 		m.mu.Unlock()
 		return nil, rpc.Errorf(rpc.CodeNotFound, "no such terminal: %s", t.id)
 	}
-	args, env := bundledShell(sh, shellEnv(sh, append(m.srv.proxy.envFor(wsID), ctl.EnvGUIPrimary+"="+t.id, ctl.EnvGUIWorkspace+"="+wsID)))
+	args, env := bundledShell(sh, shellEnv(sh, append(m.srv.proxy.envFor(t.id), ctl.EnvGUIPrimary+"="+t.id, ctl.EnvGUIWorkspace+"="+wsID)))
 	sess, err := term.Start(term.Options{Shell: sh, Args: args, Dir: dir, Env: env, Cols: cols, Rows: rows})
 	if err != nil {
 		m.mu.Unlock()
@@ -756,6 +773,8 @@ type termCreateParams struct {
 	// 使わず、このフォルダでだけ始める。~ と ~/x はこのマシンのホーム。絶対パスのフォルダでなければ、ペインを足さずに断る
 	// （workspace.create の requireDir と同じ確かめ。shell.go の requiredDir）
 	Dir *string `json:"dir"`
+	// Proxy は、このペインの通信を、このペインだけのプロキシに通して始める印（proxy.go。CapProxyPane）
+	Proxy bool `json:"proxy"`
 }
 
 // splitParams は term.create の split：欄 Target を Dir（"right"・"down"・"left"・"up"）に分けて、新しい欄を足す。
@@ -1023,6 +1042,7 @@ func (m *termManager) closeTerm(id string) {
 	m.mu.Lock()
 	delete(m.terms, id)
 	m.mu.Unlock()
+	m.srv.proxy.closeTerm(id)
 	t.hangup()
 	t.mu.Lock()
 	t.alive = false

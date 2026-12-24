@@ -510,6 +510,7 @@ const buildPlaceKeys = (): Record<Place, PlaceKeys> => ({
       row("i", T("place.proxy.hold")),
       row("f", T("place.proxy.forward")),
       row("d", T("place.proxy.drop")),
+      row("t", T("place.proxy.http")),
       row("Esc", T("place.proxy.back"), ["Escape"]),
       row("q", T("place.proxy.close")),
     ],

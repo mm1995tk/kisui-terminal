@@ -204,17 +204,18 @@ export function createTerminals(deps: {
 
   /**
    * マシン at.target のタブ at.ws の欄 at.pane を、右・下・左・上に分けてターミナルを足し、キーを向ける（そのタブを出しているとき）。
-   * 足せたら、足した欄の id。足せなければ（小さすぎる・つながっていない）undefined。
+   * 足せたら、足した欄の id。足せなければ（小さすぎる・つながっていない）undefined。opts は TermGroup.add と同じ。
    */
   async function splitPane(
     dir: SplitDir,
     at: { target: string; ws: WorkspaceId; pane: string },
+    opts?: { proxy?: boolean },
   ): Promise<string | undefined> {
     // 隠している欄があれば先に戻す（足した欄が見えないままになるため）
     zoomWs(at.target, at.ws, false);
     const g = groupOf(at.target, at.ws);
     // フォルダは kisui serve が決める（分けるペインのシェルの cwd。分からなければ start_dir）
-    if (!g || !(await g.add(dir, at.pane))) return undefined;
+    if (!g || !(await g.add(dir, at.pane, opts))) return undefined;
     focusTerminal();
     return g.activeId;
   }

@@ -1,0 +1,12 @@
+/* 通信を記録している Pane の印（ProxyMark.tsx）。サイドバーのタブの行の札（sidebar.css の .tab-proxied）と同じ形 */
+.mark {
+  flex: none;
+  align-self: center;
+  padding: 0 4px;
+  border: 1px solid var(--state-warning);
+  border-radius: 3px;
+  color: var(--state-warning);
+  font-size: 9px;
+  line-height: 13px;
+  white-space: nowrap;
+}

@@ -291,6 +291,7 @@ func (w *wsManager) restoreWorkspace(x savedWS) {
 			keepOnExit: false,
 			name:       "",
 			ancestors:  nil,
+			proxy:      false,
 		})
 		if err != nil {
 			w.srv.log.Warn("restore pane", "workspace", x.ID, "pane", p.ID, "err", err)

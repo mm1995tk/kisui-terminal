@@ -19,19 +19,19 @@ import (
 	"time"
 
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
-	"github.com/mm1995tk/kisui-terminal/core/proxy"
+	"github.com/mm1995tk/kisui-terminal/services/proxy"
 )
 
 // handoverProxyDirEnv は、引き継ぐ側の serve（handoverChild）に渡す、プロキシの認証局のフォルダ。
 const handoverProxyDirEnv = "KISUI_SERVER_TEST_PROXY_DIR"
 
 type proxyStarted struct {
-	Scope       string          `json:"scope"`
-	WorkspaceID string          `json:"workspaceId"`
-	Port        int             `json:"port"`
-	Recording   bool            `json:"recording"`
-	CACert      string          `json:"caCert"`
-	Flows       []proxy.Summary `json:"flows"`
+	Scope  string          `json:"scope"`
+	TermID string          `json:"termId"`
+	Port   int             `json:"port"`
+	Layers []string        `json:"layers"`
+	CACert string          `json:"caCert"`
+	Flows  []proxy.Summary `json:"flows"`
 }
 
 // startProxyServe は、プロキシの認証局をテストのフォルダに置く serve を動かす。roots は行き先を確かめる認証局。
@@ -101,7 +101,7 @@ func TestHelloAdvertisesProxy(t *testing.T) {
 	if err := c.Call(context.Background(), "session.hello", hello(Protocol.Major), &r); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Contains(r.Capabilities, CapProxy) || !slices.Contains(r.Capabilities, CapProxyResend) {
+	if !slices.Contains(r.Capabilities, CapProxy) || !slices.Contains(r.Capabilities, CapProxyResend) || !slices.Contains(r.Capabilities, CapProxyPane) {
 		t.Fatalf("capabilities = %v", r.Capabilities)
 	}
 }
@@ -113,7 +113,7 @@ func TestProxyRecordsAScope(t *testing.T) {
 	c, nt := termClient(t, sock)
 	ctx := context.Background()
 	st := proxyStart(t, c, map[string]any{"scope": "browser:tab1"})
-	if st.Scope != "browser:tab1" || !st.Recording || len(st.Flows) != 0 {
+	if st.Scope != "browser:tab1" || !slices.Equal(st.Layers, []string{"http"}) || len(st.Flows) != 0 {
 		t.Fatalf("proxy.start: %+v", st)
 	}
 	resp, err := viaProxy(t, st.Port, dir).Get(up.URL + "/page")
@@ -186,19 +186,19 @@ func TestProxyStartNeedsAScope(t *testing.T) {
 	_, sock, _ := startProxyServe(t, nil)
 	c, _ := termClient(t, sock)
 	ctx := context.Background()
-	for _, p := range []map[string]any{{}, {"scope": "ws:w1"}, {"scope": "has space"}} {
+	for _, p := range []map[string]any{{}, {"scope": "ws:w1"}, {"scope": "pane:t1"}, {"scope": "has space"}} {
 		if err := c.Call(ctx, "proxy.start", p, nil); !isCode(err, rpc.CodeInvalidParams) {
 			t.Errorf("proxy.start %v: %v", p, err)
 		}
 	}
-	if err := c.Call(ctx, "proxy.start", map[string]any{"workspaceId": "w404"}, nil); !isCode(err, rpc.CodeNotFound) {
-		t.Errorf("proxy.start for a missing workspace: %v", err)
+	if err := c.Call(ctx, "proxy.start", map[string]any{"termId": "t404"}, nil); !isCode(err, rpc.CodeNotFound) {
+		t.Errorf("proxy.start for a missing terminal: %v", err)
 	}
 }
 
-// ターミナルのタブ（ワークスペース）を通すと、そのあとに開いたペインにだけ、プロキシと認証局の環境変数が渡る。
-// やめると、新しいペインには渡らず、待ち受け口は中継だけを続ける。ワークスペースを閉じると、待ち受け口も閉じる。
-func TestProxyEnvForNewPanesOfAWorkspace(t *testing.T) {
+// 通すものとして作ったペインにだけ、プロキシと認証局の環境変数が渡り、同じワークスペースのほかのペインには渡らない。
+// やめると、待ち受け口は中継だけを続ける。ペインを閉じると、待ち受け口も閉じる。
+func TestProxyOfOnePane(t *testing.T) {
 	// このテストを動かす環境の変数が、ペインに引き継がれないように
 	for _, k := range []string{"HTTPS_PROXY", "SSL_CERT_FILE", "NODE_EXTRA_CA_CERTS"} {
 		t.Setenv(k, "")
@@ -208,11 +208,16 @@ func TestProxyEnvForNewPanesOfAWorkspace(t *testing.T) {
 	c, nt := termClient(t, sock)
 	ctx := context.Background()
 	wsID, first := createWS(t, c)
-	other, _ := createWS(t, c)
-	st := proxyStart(t, c, map[string]any{"workspaceId": wsID})
-	if st.Scope != "ws:"+wsID || st.WorkspaceID != wsID {
+	pane := createTerm(t, c, map[string]any{"workspaceId": wsID, "proxy": true})
+	// 作ったときに、もう通っている（ペインの最初のコマンドの通信から記録に出る）
+	if scopes := proxyScopes(t, c); len(scopes) != 1 || scopes[0].TermID != pane || !slices.Equal(scopes[0].Layers, []string{"http"}) {
+		t.Fatalf("scopes after term.create: %+v", scopes)
+	}
+	st := proxyStart(t, c, map[string]any{"termId": pane})
+	if st.Scope != "pane:"+pane || st.TermID != pane {
 		t.Fatalf("proxy.start: %+v", st)
 	}
+	beside := createTerm(t, c, map[string]any{"workspaceId": wsID, "split": map[string]any{"target": pane, "dir": "right"}})
 	echo := func(term string) string {
 		t.Helper()
 		mark := fmt.Sprintf("P-%s=", term)
@@ -235,56 +240,111 @@ func TestProxyEnvForNewPanesOfAWorkspace(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := fmt.Sprintf("[http://127.0.0.1:%d][%s][%s]", st.Port, ca.BundlePath(), ca.CertPath())
-	after := createTerm(t, c, map[string]any{"workspaceId": wsID})
-	if got := echo(after); got != want {
-		t.Errorf("a pane opened after proxy.start: %s, want %s", got, want)
+	if got := echo(pane); got != want {
+		t.Errorf("the pane with a proxy: %s, want %s", got, want)
 	}
-	// 先に開いていたペインと、ほかのワークスペースのペインには渡らない
-	if got := echo(first); got != "[][][]" {
-		t.Errorf("the pane opened before proxy.start: %s", got)
-	}
-	if got := echo(createTerm(t, c, map[string]any{"workspaceId": other})); got != "[][][]" {
-		t.Errorf("a pane of another workspace: %s", got)
+	// 先に開いていたペインと、通したペインを分けて開いたペインには渡らない
+	for _, id := range []string{first, beside} {
+		if got := echo(id); got != "[][][]" {
+			t.Errorf("a pane without a proxy (%s): %s", id, got)
+		}
+		if err := c.Call(ctx, "proxy.start", map[string]any{"termId": id}, nil); !isCode(err, rpc.CodeNotFound) {
+			t.Errorf("proxy.start for a pane without a proxy: %v", err)
+		}
 	}
 
 	if err := c.Call(ctx, "proxy.stop", map[string]any{"scope": st.Scope}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if got := echo(createTerm(t, c, map[string]any{"workspaceId": wsID})); got != "[][][]" {
-		t.Errorf("a pane opened after proxy.stop: %s", got)
-	}
 	scopes := proxyScopes(t, c)
-	if len(scopes) != 1 || scopes[0].Recording || scopes[0].Port != st.Port {
+	if len(scopes) != 1 || len(scopes[0].Layers) != 0 || scopes[0].Port != st.Port {
 		t.Fatalf("scopes after proxy.stop: %+v", scopes)
 	}
 	// 環境変数を持ったままのペインのプログラムは、まだ通信できる（プロキシは中身を見ずに中継する）
-	tr := &http.Transport{
-		Proxy:           func(*http.Request) (*url.URL, error) { return url.Parse(fmt.Sprintf("http://127.0.0.1:%d", st.Port)) },
-		TLSClientConfig: &tls.Config{RootCAs: roots},
-	}
-	defer tr.CloseIdleConnections()
-	resp, err := (&http.Client{Transport: tr, Timeout: 10 * time.Second}).Get(up.URL + "/after-stop")
-	if err != nil {
-		t.Fatalf("through the stopped proxy: %v", err)
-	}
-	resp.Body.Close()
-	var flows struct {
-		Flows []proxy.Summary `json:"flows"`
-	}
-	if err := c.Call(ctx, "proxy.flows", map[string]any{"scope": st.Scope}, &flows); err != nil || len(flows.Flows) != 0 {
-		t.Fatalf("flows recorded after proxy.stop: %v %+v", err, flows.Flows)
+	getThrough(t, up.URL+"/after-stop", st.Port, roots)
+	if n := len(proxyFlows(t, c, st.Scope)); n != 0 {
+		t.Fatalf("%d flows recorded after proxy.stop", n)
 	}
 	// 通し直すと、同じ待ち受け口で記録を続ける
-	if again := proxyStart(t, c, map[string]any{"workspaceId": wsID}); again.Port != st.Port || !again.Recording {
+	if again := proxyStart(t, c, map[string]any{"termId": pane}); again.Port != st.Port || len(again.Layers) != 1 {
 		t.Fatalf("proxy.start again: %+v", again)
 	}
 
+	if err := c.Call(ctx, "term.close", map[string]any{"termId": pane}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if scopes := proxyScopes(t, c); len(scopes) != 0 {
+		t.Fatalf("scopes after term.close: %+v", scopes)
+	}
+	// ワークスペースを閉じたときも、ペインの待ち受け口を閉じる
+	createTerm(t, c, map[string]any{"workspaceId": wsID, "proxy": true})
 	if err := c.Call(ctx, "workspace.close", map[string]any{"id": wsID, "force": true}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if scopes := proxyScopes(t, c); len(scopes) != 0 {
 		t.Fatalf("scopes after workspace.close: %+v", scopes)
 	}
+}
+
+// 傍受する層を切り替える：HTTP をやめると、待ち受け口はそのままで、中身を見ずに中継する。知らない層は断る。
+func TestProxyLayers(t *testing.T) {
+	up, roots := proxyUpstream(t)
+	_, sock, _ := startProxyServe(t, roots)
+	c, _ := termClient(t, sock)
+	ctx := context.Background()
+	st := proxyStart(t, c, map[string]any{"scope": "browser:tab1"})
+	set := func(layers ...string) ([]string, error) {
+		var r struct {
+			Layers []string `json:"layers"`
+		}
+		err := c.Call(ctx, "proxy.layers", map[string]any{"scope": st.Scope, "layers": layers}, &r)
+		return r.Layers, err
+	}
+	if got, err := set(); err != nil || len(got) != 0 {
+		t.Fatalf("turning every layer off: %v %v", got, err)
+	}
+	getThrough(t, up.URL+"/off", st.Port, roots)
+	if n := len(proxyFlows(t, c, st.Scope)); n != 0 {
+		t.Fatalf("%d flows recorded while http is off", n)
+	}
+	if err := c.Call(ctx, "proxy.hold", map[string]any{"scope": st.Scope, "on": true}, nil); !isCode(err, rpc.CodeNotFound) {
+		t.Fatalf("proxy.hold while http is off: %v", err)
+	}
+	if got, err := set("http"); err != nil || !slices.Equal(got, []string{"http"}) {
+		t.Fatalf("turning http on: %v %v", got, err)
+	}
+	if _, err := set("http", "sql"); !isCode(err, rpc.CodeInvalidParams) {
+		t.Fatalf("an unknown layer: %v", err)
+	}
+	if err := c.Call(ctx, "proxy.layers", map[string]any{"scope": "browser:none", "layers": []string{}}, nil); !isCode(err, rpc.CodeNotFound) {
+		t.Fatalf("proxy.layers of a missing scope: %v", err)
+	}
+}
+
+// getThrough は、中継だけをしているプロキシ（ポート port）を通して url を読む。行き先の証明書がそのまま届くことも確かめる。
+func getThrough(t *testing.T, target string, port int, roots *x509.CertPool) {
+	t.Helper()
+	tr := &http.Transport{
+		Proxy:           func(*http.Request) (*url.URL, error) { return url.Parse(fmt.Sprintf("http://127.0.0.1:%d", port)) },
+		TLSClientConfig: &tls.Config{RootCAs: roots},
+	}
+	defer tr.CloseIdleConnections()
+	resp, err := (&http.Client{Transport: tr, Timeout: 10 * time.Second}).Get(target)
+	if err != nil {
+		t.Fatalf("through the relaying proxy: %v", err)
+	}
+	resp.Body.Close()
+}
+
+func proxyFlows(t *testing.T, c *rpc.Conn, scope string) []proxy.Summary {
+	t.Helper()
+	var r struct {
+		Flows []proxy.Summary `json:"flows"`
+	}
+	if err := c.Call(context.Background(), "proxy.flows", map[string]any{"scope": scope}, &r); err != nil {
+		t.Fatal(err)
+	}
+	return r.Flows
 }
 
 // serve を引き継いでも、待ち受け口はそのまま使える（環境変数にポートを持つペインが通信できる）。
@@ -295,7 +355,8 @@ func TestHandoverKeepsProxyPorts(t *testing.T) {
 	_, sock := startFastWith(t, func(o *Options) { o.ProxyCADir = dir })
 	c, _ := termClient(t, sock)
 	wsID, _ := createWS(t, c)
-	st := proxyStart(t, c, map[string]any{"workspaceId": wsID})
+	pane := createTerm(t, c, map[string]any{"workspaceId": wsID, "proxy": true})
+	st := proxyStart(t, c, map[string]any{"termId": pane})
 	tab := proxyStart(t, c, map[string]any{"scope": "browser:t1"})
 	if err := c.Call(context.Background(), "proxy.stop", map[string]any{"scope": st.Scope}, nil); err != nil {
 		t.Fatal(err)
@@ -311,8 +372,8 @@ func TestHandoverKeepsProxyPorts(t *testing.T) {
 	}
 	c2, _ := termClient(t, sock)
 	scopes := proxyScopes(t, c2)
-	if len(scopes) != 2 || scopes[0].Scope != "browser:t1" || scopes[0].Port != tab.Port || !scopes[0].Recording ||
-		scopes[1].Scope != st.Scope || scopes[1].Port != st.Port || scopes[1].Recording || scopes[1].WorkspaceID != wsID {
+	if len(scopes) != 2 || scopes[0].Scope != "browser:t1" || scopes[0].Port != tab.Port || len(scopes[0].Layers) != 1 ||
+		scopes[1].Scope != st.Scope || scopes[1].Port != st.Port || len(scopes[1].Layers) != 0 || scopes[1].TermID != pane {
 		t.Fatalf("scopes after the handover: %+v", scopes)
 	}
 	// 古い serve が終わったあとも、同じポートで通り、新しい serve が記録する。GUI の接続が閉じてから少しの間は、古い serve も

@@ -69,7 +69,7 @@ ui/gui/src/
     sessions/               # 接続（Session）、マシンの記録、接続の状態の文、CLI の `kisui machine` の受け持ち（`machineCommands.ts`）
     workspaces/             # GUI のワークスペース、フォーカス、サイドバーの行の組み立て、CLI の `kisui workspace` の受け持ち（`workspaceCommands.ts`）、CLI の `kisui pane focus` などの受け持ち（`paneCommands.ts`）
       tabs/                 # 中のタブ（ターミナル・ブラウザ・DB）の追加・削除・並び順・選択、CLI の `kisui tab` の受け持ち（`tabCommands.ts`）
-    proxy/                  # プロキシのパネル（#409）：タブの通信を kisui serve のプロキシに通す、一覧と中身、CLI の `kisui proxy panel` などの受け持ち（`proxyCommands.ts`）
+    proxy/                  # プロキシのパネル（#409）：Pane 1 つの通信を kisui serve のプロキシに通す、一覧と中身、CLI の `kisui proxy panel` などの受け持ち（`proxyCommands.ts`）
     file-tree/
     changes/
     clipboard/              # クリップボードの読み取りの許可、履歴、CLI の `kisui clipboard history` の受け持ち（`historyCommand.ts`）
@@ -167,20 +167,20 @@ index.tsx ──▶ ui ──▶ features ◀── infrastructure
 
 機能の持ち物（`features/` の `create…`）を作って互いをつなぐのは `features/compose.ts` の `createFeatures`。`ui/main-window/page.tsx` はそれを呼び、この画面の表示用の状態（`keys.ts`・`focus.ts`・`paneResize.ts`・知らせ・Dialog の開閉）を作り、部品に渡す。どちらにも動きは書かない。
 
-| 持ち物                                                                                          | 受け持つこと                                                                                                                                                               |
-| ----------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `features/sessions/controller.ts`                                                               | マシンを足す・外す・名前を変える、つなぐ・切る・つなぎ直す、ssh の質問                                                                                                     |
-| `features/workspaces/controller.ts`                                                             | ワークスペースのフォーカス、作る・閉じる・移る・並べ替える・名前を変える                                                                                                   |
-| `features/workspaces/tabs/controller.ts`                                                        | タブを足す・閉じる・選ぶ・並べ替える・名前を変える                                                                                                                         |
-| `apps/browser/features/tabsStore.ts`・`pages.ts`                                                | ブラウザのタブの中身、URL を開く、ページが開いた・閉じた Dialog、ページ内検索                                                                                              |
-| `apps/browser/features/bookmarksStore.ts`・`downloads.ts`                                       | ブックマーク、ダウンロード                                                                                                                                                 |
-| `apps/db/features/controller.ts`                                                                | DB のタブの中身（書きかけの SQL・結果）、接続を選ぶ Dialog、SQL の実行と取り消し、パスワードを聞く                                                                         |
-| `features/proxy/controller.ts`                                                                  | 今のタブをプロキシに通す・やめる、パネルの開閉、通信の一覧と選んだ通信の中身（#409）、要求を書き換えて送り直す（#410）、要求を途中で止めて流す・書き換える・捨てる（#411） |
-| `apps/terminal/features/controller.ts`                                                          | フォーカスしているワークスペースのペイン、隠す・分ける                                                                                                                     |
-| `features/file-tree/controller.ts`・`features/changes/controller.ts`                            | ツリーと CHANGES の中身と操作                                                                                                                                              |
-| `features/commands/run.ts`                                                                      | コマンドの表のコマンドを動かす（リーダーの葉と Shortcut）                                                                                                                  |
-| `features/commands/windowRun.ts`                                                                | Window に頼む CLI（`kisui tab`・`kisui workspace`・`kisui browser`・`kisui machine`・`kisui pane focus` など）を、名前ごとの受け持ちに渡す（#511）                         |
-| `features/commands/globalCommands.ts`・`noticeCommands.ts`・`features/mascot/mascotCommands.ts` | Window 全体に効く Command の CLI（`kisui sidebar`・`kisui scale`、`kisui notice`、`kisui mascot`。#517）の受け持ち                                                         |
+| 持ち物                                                                                          | 受け持つこと                                                                                                                                                                                         |
+| ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `features/sessions/controller.ts`                                                               | マシンを足す・外す・名前を変える、つなぐ・切る・つなぎ直す、ssh の質問                                                                                                                               |
+| `features/workspaces/controller.ts`                                                             | ワークスペースのフォーカス、作る・閉じる・移る・並べ替える・名前を変える                                                                                                                             |
+| `features/workspaces/tabs/controller.ts`                                                        | タブを足す・閉じる・選ぶ・並べ替える・名前を変える                                                                                                                                                   |
+| `apps/browser/features/tabsStore.ts`・`pages.ts`                                                | ブラウザのタブの中身、URL を開く、ページが開いた・閉じた Dialog、ページ内検索                                                                                                                        |
+| `apps/browser/features/bookmarksStore.ts`・`downloads.ts`                                       | ブックマーク、ダウンロード                                                                                                                                                                           |
+| `apps/db/features/controller.ts`                                                                | DB のタブの中身（書きかけの SQL・結果）、接続を選ぶ Dialog、SQL の実行と取り消し、パスワードを聞く                                                                                                   |
+| `features/proxy/controller.ts`                                                                  | 今の Pane をプロキシに通す・やめる、傍受する層を切り替える、パネルの開閉、通信の一覧と選んだ通信の中身（#409）、要求を書き換えて送り直す（#410）、要求を途中で止めて流す・書き換える・捨てる（#411） |
+| `apps/terminal/features/controller.ts`                                                          | フォーカスしているワークスペースのペイン、隠す・分ける                                                                                                                                               |
+| `features/file-tree/controller.ts`・`features/changes/controller.ts`                            | ツリーと CHANGES の中身と操作                                                                                                                                                                        |
+| `features/commands/run.ts`                                                                      | コマンドの表のコマンドを動かす（リーダーの葉と Shortcut）                                                                                                                                            |
+| `features/commands/windowRun.ts`                                                                | Window に頼む CLI（`kisui tab`・`kisui workspace`・`kisui browser`・`kisui machine`・`kisui pane focus` など）を、名前ごとの受け持ちに渡す（#511）                                                   |
+| `features/commands/globalCommands.ts`・`noticeCommands.ts`・`features/mascot/mascotCommands.ts` | Window 全体に効く Command の CLI（`kisui sidebar`・`kisui scale`、`kisui notice`、`kisui mascot`。#517）の受け持ち                                                                                   |
 
 持ち物どうしは互いを呼ぶ（接続の知らせでフォーカスを直す、など）。先に作る側には、後で作る側を呼ぶ関数を渡す（`compose.ts` の `hooks` や `() => …`）。機能が画面の側に頼むこと（キーを向ける・スクロールを戻す・Dialog を出す）は、`FeatureUi`・`CommandUi` の形で `page.tsx` が渡す。
 

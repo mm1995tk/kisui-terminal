@@ -41,6 +41,8 @@ export function terminalPanes(deps: {
   keyOf?: (id: string) => string;
   /** ペイン id の名前（kisui pane title）。ペインの上の細い帯に出す */
   titleOf: (id: string) => string | undefined;
+  /** ペイン id の通信を記録しているか（プロキシに通している印を、ペインの上の細い帯に出す） */
+  proxied?: (id: string) => boolean;
   /** 画面の URL がクリックされた（#47） */
   onUrl?: (click: UrlClick) => void;
   /**
@@ -59,6 +61,7 @@ export function terminalPanes(deps: {
   const terminal = contentsOf((link: TermLink) => ({
     id: keyOf(link.id),
     drawsLater: true,
+    layers: ["http"],
     render: (view) => (
       <TerminalView
         link={link}
@@ -67,6 +70,7 @@ export function terminalPanes(deps: {
         leaving={view.leaving()}
         place={view.place()}
         name={deps.titleOf(link.id)}
+        proxied={deps.proxied?.(link.id)}
         onFocus={view.onFocus}
         onUrl={deps.onUrl}
         focusRef={view.focusRef}

@@ -11,7 +11,7 @@ import (
 // core/ctl). The other direction is in apps/editor/shj/deps_test.go.
 func TestNoDependencyOnShijimiEditor(t *testing.T) {
 	out, err := exec.Command("go", "list", "-deps", "-f", "{{.ImportPath}}",
-		"../../cmd/kisui/...", "../../core/...", "../../dict/...", "../../ui/...").Output()
+		"../../cmd/kisui/...", "../../core/...", "../../dict/...", "../../services/...", "../../ui/...").Output()
 	if err != nil {
 		t.Skipf("go list: %v", err)
 	}
