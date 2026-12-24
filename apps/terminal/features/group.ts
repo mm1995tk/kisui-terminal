@@ -25,7 +25,6 @@ import type {
   Workspace,
   WorkspaceId,
 } from "#gui/infrastructure/rpc/protocol.ts";
-import { T } from "#gui/i18n/index.ts";
 import type { CloseAnswer } from "#gui/features/apps/port.ts";
 import { closeRefusal } from "#gui/features/sessions/closing.ts";
 import type { TermEvent } from "#gui/features/sessions/session.ts";
@@ -60,8 +59,9 @@ function sameExtra(a: ExtraPane, b: ExtraPane): boolean {
 }
 
 /**
- * 欄を閉じる操作の結果。false：その欄が無い。true：閉じた。"asked"：App に頼んだ。App は、保存していないものがあれば、自分の欄の中で
- * 人に確かめる（無ければ、すぐに終わって閉じる）。呼んだ側は、その欄が見えるようにして、キーを向ける
+ * 欄を閉じる操作の結果。false：その欄が無い。true：閉じた。"asked"：App の欄を、閉じてよいか確かめている。保存していないものがあれば、
+ * App が自分の欄の中で人に確かめるか、（まだ App と話せないときは）kisui serve が断って onUnsaved で伝える。呼んだ側は、その欄と
+ * 知らせが見えるように、開いている Dialog を閉じて、その欄にキーを向ける
  */
 export type PaneClosed = boolean | "asked";
 
@@ -71,6 +71,7 @@ export class TermGroup {
   private readonly wsId: WorkspaceId;
   private readonly onChange: () => void;
   private readonly onError: (message: string) => void;
+  private readonly onUnsaved: () => void;
   private links: TermLink[] = [];
   private current?: TermLink;
   /** こちらから term.close を送ったターミナル。serve の一覧から消えるまで、並べ直さない */
@@ -126,10 +127,13 @@ export class TermGroup {
     onError: (message: string) => void = () => {},
     /** このタブを、別の画面（Detached Window の画面）が描いているか。下の「別の画面が描いている間」 */
     remote: () => boolean = () => false,
+    /** 欄を閉じるのを、保存していないものがあるので kisui serve が断った（欄は元に戻した）。人に伝える */
+    onUnsaved: () => void = () => {},
   ) {
     this.port = port;
     this.wsId = layout.id;
     this.remote = remote;
+    this.onUnsaved = onUnsaved;
     this.onChange = onChange;
     this.onError = onError;
     this.update(layout, false);
@@ -439,9 +443,13 @@ export class TermGroup {
     if (!x) return false;
     const answer = this.closers.get(id)?.();
     if (answer === "asked") return answer;
+    const active = this.extraCurrent === id;
     this.extraList = this.extraList.filter((x) => x.id !== id);
     this.coverMap = new Map([...this.coverMap].filter(([, x]) => x.id !== id));
     this.closingExtras.add(id);
+    if (active) this.extraCurrent = undefined;
+    /** 代わりにキーを向ける欄 */
+    const next = this.activeId;
     this.port
       // App に頼んでも返事が無いときだけ、保存していないものがあっても閉じる。App にまだ聞けないときは、serve が確かめる
       .request("extra.close", {
@@ -456,12 +464,13 @@ export class TermGroup {
         if (cover) this.coverMap = new Map([...this.coverMap, cover]);
         else if (!this.extraList.some((x) => x.id === id))
           this.extraList = [...this.extraList, x];
+        // キーも戻す。その間に人がほかの欄へ移っていれば、そのまま
+        if (active && this.activeId === next) this.extraCurrent = id;
         this.changed();
-        this.onError(T("app.unsaved"));
+        this.onUnsaved();
       });
-    if (this.extraCurrent === id) this.extraCurrent = undefined;
     this.changed();
-    return true;
+    return x.kind === "app" && answer !== "silent" ? "asked" : true;
   }
 
   /** termId の欄を active にする（shj が欄を出した。#553）。無ければ false。 */
@@ -640,6 +649,7 @@ export class TermGroups {
   private readonly onChange: () => void;
   private readonly onError: (message: string) => void;
   private readonly remote: (id: WorkspaceId) => boolean;
+  private readonly onUnsaved: () => void;
   private readonly groups = new Map<WorkspaceId, TermGroup>();
 
   constructor(
@@ -648,8 +658,11 @@ export class TermGroups {
     onError: (message: string) => void = () => {},
     /** ワークスペース（Terminal tab）を、別の画面（Detached Window の画面）が描いているか（TermGroup の remote） */
     remote: (id: WorkspaceId) => boolean = () => false,
+    /** 欄を閉じるのを、保存していないものがあるので kisui serve が断った（TermGroup の onUnsaved） */
+    onUnsaved: () => void = () => {},
   ) {
     this.port = port;
+    this.onUnsaved = onUnsaved;
     this.onChange = onChange;
     this.onError = onError;
     this.remote = remote;
@@ -676,8 +689,13 @@ export class TermGroups {
       else {
         this.groups.set(
           w.id,
-          new TermGroup(this.port, w, this.onChange, this.onError, () =>
-            this.remote(w.id),
+          new TermGroup(
+            this.port,
+            w,
+            this.onChange,
+            this.onError,
+            () => this.remote(w.id),
+            this.onUnsaved,
           ),
         );
         changed = true;

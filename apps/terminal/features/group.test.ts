@@ -353,20 +353,34 @@ describe("TermGroup", () => {
     } as const;
     // 部品がまだ関数を渡していないときも、App につながる途中で聞けないときも
     for (const closer of [undefined, () => "unready" as const]) {
-      const errors: string[] = [];
-      const g = new TermGroup(
-        f.port,
-        { ...layout(["t2"]), extras: [x1] },
-        () => {},
-        (m) => errors.push(m),
-      );
-      g.setCloser("x1", closer);
-      g.closeExtra("x1");
-      assert.deepEqual(extraIds(g), []);
-      await new Promise((done) => setImmediate(done));
-      assert.deepEqual(extraIds(g), ["x1"]);
-      assert.equal(f.calls.at(-1)?.params.force, undefined);
-      assert.equal(errors.length, 1);
+      // 閉じた App にキーが向いていて、返事を待つ間にほかの欄へ移らなければ、キーも戻す
+      for (const [from, to, after] of [
+        ["x1", undefined, "x1"],
+        ["x1", "t2", "t2"],
+        ["t1", undefined, "t1"],
+      ] as const) {
+        let told = 0;
+        const g = new TermGroup(
+          f.port,
+          { ...layout(["t2"]), extras: [x1] },
+          () => {},
+          undefined,
+          undefined,
+          () => told++,
+        );
+        g.activatePane(from);
+        g.setCloser("x1", closer);
+        assert.equal(g.closePane("x1"), "asked");
+        assert.deepEqual(extraIds(g), []);
+        assert.equal(g.activeId, "t1");
+        if (to) g.activatePane(to);
+        await new Promise((done) => setImmediate(done));
+        assert.deepEqual(extraIds(g), ["x1"]);
+        assert.equal(g.activeId, after);
+        const close = f.calls.filter((c) => c.method === "extra.close").at(-1);
+        assert.equal(close?.params.force, undefined);
+        assert.equal(told, 1);
+      }
     }
   });
 
@@ -388,19 +402,21 @@ describe("TermGroup", () => {
       mime: "",
       size: 0,
     } as const;
-    const errors: string[] = [];
+    let told = 0;
     const g = new TermGroup(
       f.port,
       { ...layout(["t2"]), extras: [x1] },
       () => {},
-      (m) => errors.push(m),
+      undefined,
+      undefined,
+      () => told++,
     );
     g.closeExtra("x1");
     assert.equal(g.coverOf("t2"), undefined);
     await new Promise((done) => setImmediate(done));
     assert.equal(g.coverOf("t2")?.id, "x1");
     assert.deepEqual(extraIds(g), []);
-    assert.equal(errors.length, 1);
+    assert.equal(told, 1);
   });
 
   it("ターミナルの場所に出す App は、並びもキーの行き先も変えない。閉じる操作は App だけを閉じ、ターミナルに戻る", () => {

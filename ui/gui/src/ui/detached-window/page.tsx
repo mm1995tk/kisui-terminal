@@ -73,6 +73,7 @@ import {
   DetachedLeaderMenu,
 } from "./DetachedLeaderMenu.tsx";
 import { createDetachedKeys } from "./keys.ts";
+import { createNote } from "./note.ts";
 import { PagePane } from "./PagePane.tsx";
 import { createDetachedPages } from "./pages.ts";
 import { detachedTerminalEnv } from "./terminalEnv.ts";
@@ -131,6 +132,8 @@ export function DetachedWindowPage(props: {
   let root!: HTMLElement;
   let ground!: HTMLDivElement;
   const tab = createDetachedTab({ os: os.tab });
+  /** できなかったことの知らせ（少しの間だけ、Window の下に出す） */
+  const { note, tell } = createNote();
 
   // ---- 中身（種類ごと）----
   const keysOf = (kind: "term" | "db" | "browser") => () =>
@@ -151,6 +154,8 @@ export function DetachedWindowPage(props: {
         const [, target, ws] = JSON.parse(key) as [string, string, WorkspaceId];
         const term = createDetachedTerminal({
           os: os.term!({ machine: target, workspace: ws }),
+          onUnsaved: () =>
+            tell(`${T("app.unsaved.title")}\n${T("app.unsaved.text")}`),
         });
         const contents = terminalPanes({
           keyOf: (id) => paneKey(target, ws, id),
@@ -466,6 +471,11 @@ export function DetachedWindowPage(props: {
       <Show when={resize.resizing()}>
         <p class="detached-resize-hint" role="status">
           {T("terminal.detachedResize")}
+        </p>
+      </Show>
+      <Show when={note()}>
+        <p class="detached-note" role="alert">
+          {note()}
         </p>
       </Show>
       <Show when={dialog() && hasPanes()}>

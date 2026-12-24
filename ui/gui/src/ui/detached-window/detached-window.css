@@ -101,7 +101,7 @@ html[data-page-overlay] .detached-page {
   display: none;
 }
 
-/* できなかったこと（DB のコピー・App のリンク）を、少しの間だけ Pane の下に出す */
+/* できなかったこと（DB のコピー・App のリンク・閉じられなかったペイン）を、少しの間だけ Pane か Window の下に出す */
 .detached-note {
   position: absolute;
   left: 50%;
@@ -115,4 +115,5 @@ html[data-page-overlay] .detached-page {
   background: var(--color-surface);
   color: var(--color-text);
   font-size: var(--text-caption);
+  white-space: pre-line;
 }

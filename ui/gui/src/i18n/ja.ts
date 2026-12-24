@@ -345,7 +345,9 @@ export const ja: Record<Key, string> = {
   "err.tab.add": "{machine} にターミナルのタブを足せませんでした",
   "app.detachedUrl":
     "この Window からは、ブラウザで開けません。Tab を Main Window に戻すと開けます。",
-  "app.unsaved": "保存していない変更があるので、閉じませんでした。",
+  "app.unsaved.title": "ペインを閉じませんでした",
+  "app.unsaved.text":
+    "保存していない変更があります。もう一度閉じると、どうするかをペインの中で確かめます。",
   "closeTab.label": "タブを閉じるか",
   "closeTab.title": "End the running programs?",
   "closeTab.unsaved":

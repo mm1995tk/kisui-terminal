@@ -111,7 +111,7 @@ export function TerminalWindow(props: {
   function close(id: string) {
     const closed = props.panes.closePane(id);
     if (closed) acted = true;
-    // App が、閉じてよいかを自分の Pane の中で確かめる。この Dialog が開いたままだと、後ろに隠れ、キーも届かない
+    // App のペインを閉じてよいか、人に聞くことがある。この Dialog が開いたままだと、聞く文が後ろに隠れ、キーも届かない
     if (closed === "asked") props.onCancel(acted);
   }
 

@@ -406,7 +406,7 @@ export function createTabPanes(deps: {
 
   /**
    * Pane leaf（省くと、キーを向けている Pane）を閉じる。ターミナルはシェルを終わらせ、ページはそのタブを閉じる。Pane が無ければ false。
-   * App が、閉じてよいかを自分の Pane の中で確かめるなら、そこにキーを向けて "asked"。
+   * App の Pane を閉じてよいか確かめているなら、そこにキーを向けて "asked"（PaneClosed）。
    */
   function close(leaf = untrack(shown)?.active): PaneClosed {
     const ref = leaf === undefined ? undefined : untrack(() => refOf(leaf));

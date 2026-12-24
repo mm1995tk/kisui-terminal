@@ -21,6 +21,8 @@ export type DetachedTerminal = ReturnType<typeof createDetachedTerminal>;
 export function createDetachedTerminal(deps: {
   os: DetachedTermOs;
   client?: DetachedTermClient;
+  /** ペインを閉じるのを、保存していないものがあるので断られた（TermGroup の onUnsaved） */
+  onUnsaved?: () => void;
 }) {
   const client = deps.client ?? new DetachedTermClient(deps.os);
   // ペインの並びが変わったら進める（TermGroup は signal ではない）
@@ -48,8 +50,13 @@ export function createDetachedTerminal(deps: {
       }
       group = {
         id: w.id,
-        terms: new TermGroup(client, w, changed, (m) =>
-          console.warn(`[detached terminal] ${m}`),
+        terms: new TermGroup(
+          client,
+          w,
+          changed,
+          (m) => console.warn(`[detached terminal] ${m}`),
+          undefined,
+          deps.onUnsaved,
         ),
       };
       changed();

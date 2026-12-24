@@ -115,6 +115,14 @@ describe("createPaneFocus", () => {
     s.dispose();
   });
 
+  it("消した Pane が、キーを向ける Pane として戻ってきたら、その Pane に向ける", async () => {
+    const s = setup([t1, x1], "x1");
+    assert.deepEqual(await s.show([t1], "t1", body), ["t1"]);
+    assert.deepEqual(await s.show([t1, x1], "x1"), ["x1"]);
+    assert.deepEqual(await s.show([t1, t2, x1], "x1"), []); // 足しただけの Pane には向けない
+    s.dispose();
+  });
+
   it("ほかの Pane が消えても、キーは今の Pane のまま", async () => {
     const s = setup([t1, x1], "x1");
     assert.deepEqual(await s.show([t2, x1], "x1"), []);

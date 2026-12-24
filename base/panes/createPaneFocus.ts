@@ -60,13 +60,13 @@ export function createPaneFocus(deps: {
         if (!lost && !deps.grid().contains(el)) return;
         // 数でなく中身を比べる（消えると同時に、代わりの Pane が入ることがある）
         const gone = was.panes.some((p) => !now.panes.includes(p));
-        // 同じ Tab のまま、キーを向ける Pane が替わりの Pane になった。前の Pane は、新しい Pane が描けるまで残っていて、キーもまだそこにある
-        const replaced =
+        // 同じ Tab のまま、キーを向ける Pane が、消えて別の Pane になった（消えた Pane は、新しい Pane が描けるまで残っていて、キーも
+        // まだそこにあることがある）か、足した・戻した Pane になった
+        const moved =
           now.panes.some((p) => was.panes.includes(p)) &&
           now.active !== was.active &&
-          has(was.panes, was.active) &&
-          !has(now.panes, was.active);
-        if (gone && (lost || replaced)) refocus();
+          (!has(now.panes, was.active) || !has(was.panes, now.active));
+        if ((gone && lost) || moved) refocus();
       },
     ),
   );
