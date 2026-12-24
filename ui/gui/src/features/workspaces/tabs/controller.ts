@@ -329,7 +329,10 @@ export function createTabs(deps: {
   // 聞いているタブが、ほかの理由（シェルが終わったなど）で閉じたら、聞くのをやめる
   createEffect(() => {
     const c = confirmCloseTab();
-    if (c && !c.refs.some((r) => gwsOfTab(gws(), refKey(r)))) cancelCloseTab();
+    if (!c || c.refs.some((r) => gwsOfTab(gws(), refKey(r)))) return;
+    cancelCloseTab();
+    // タブの行の中の問いに向いていたキーを、ペインに戻す
+    if (c.place === "sidebar") focusTerminal();
   });
   /** 聞くのをやめる。 */
   const cancelCloseTab = () => setConfirmCloseTab(null);

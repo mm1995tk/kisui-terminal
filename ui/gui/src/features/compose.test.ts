@@ -288,6 +288,13 @@ function fakeShell(
           s.focus = msg.params.id;
           reply({ rev: 2 });
           break;
+        case "db.connections":
+          reply({ connections: [], problems: [] });
+          break;
+        case "db.query":
+          if (msg.params.sql.includes("nope")) fail("syntax error");
+          else reply({ columns: [], rows: [], affected: 0, elapsedMs: 1 });
+          break;
         case "workspace.closeCheck":
           if (initial[target]?.noCloseCheck) fail("no such method");
           else reply({ reason: initial[target]?.busy?.[msg.params.id] ?? "" });
@@ -824,7 +831,9 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
   });
 
   it("DB のタブは、まだ実行していない SQL があるときだけ聞いて閉じる。コメントだけなら聞かない", async () => {
-    const { f } = start({ serves: { [LOCAL]: { ids: ["a"], focus: "a" } } });
+    const { f } = start({
+      serves: { [LOCAL]: { ids: ["a"], focus: "a", capabilities: ["db"] } },
+    });
     await settle();
     const gid = f.workspaces.currentGws()!.id;
     const add = (id: string) =>
@@ -846,8 +855,16 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     assert.equal(f.tabs.confirmCloseTab()?.loss, "sql");
     f.tabs.answerCloseTab(false);
     assert.deepEqual(dbTabs(), ["d1"]);
+    // ワークスペースを閉じる問いにも添える
+    await f.workspaces.askCloseWorkspace(gid);
+    assert.equal(f.workspaces.confirmClose()?.loss, "sql");
+    f.workspaces.cancelClose();
+    // 失敗した文は、まだ実行していないものと同じ
+    f.db.setDraft("d1", "select 1;\nnope");
+    await f.db.runSelection("d1", "select 1;\nnope", 0, 14);
+    assert.equal(f.db.hasUnrunSql("d1"), true);
     // 実行した文は履歴に残るので、聞かない
-    await f.db.runSelection("d1", "select 1;\n-- memo", 3, 3);
+    f.db.setDraft("d1", "select 1;\n-- memo");
     f.tabs.closeTabRow(gid, dbKey("d1"));
     assert.equal(f.tabs.confirmCloseTab(), null);
     assert.deepEqual(dbTabs(), []);

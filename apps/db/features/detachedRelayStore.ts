@@ -106,7 +106,6 @@ export function createDbRelay(deps: {
           // 読み込み直されたあとは、DbRelay は忘れているが、殻は覚えたまま閉じるのを止めるので、ここで外さないと Window が残る
           // 確認を待っている間は、Window を残す（閉じると決めて、タブが無くなったら、DbRelay が外す）
           if (closeTab(e.tab)) os.release(e.tab).catch(() => {});
-          else os.focusMain().catch(() => {});
         }),
       );
     if (disposed) listening.forEach((f) => f());

@@ -808,6 +808,11 @@ describe("TermGroup", () => {
       f.calls.filter((c) => c.method === "term.close").map((c) => c.params),
       [{ termId: "t1", keepRunning: true }, { termId: "t1" }],
     );
+    // onRunning を渡さなければ、確かめずに閉じる
+    const plain = new TermGroup(f.port, layout(["t2"]), () => {});
+    assert.equal(plain.closeActive(), true);
+    await tick();
+    assert.deepEqual(ids(plain), ["t2"]);
     // 頼みが届かなかったら、欄を残して伝える
     running = false;
     await g.add("right", "t2");

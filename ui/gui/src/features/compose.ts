@@ -3,7 +3,7 @@
 // 先に作る側には、後で作る側を呼ぶ関数を渡す（呼ばれるのは、全部を作り終えたあと）。
 // 外への頼みの本物（FeaturePorts）と、画面の側に頼むこと（FeatureUi・CommandUi）は、呼ぶ側（ui/main-window/page.tsx）が渡す。
 // ここには動きを書かない。画面にも Tauri にも触らない。
-import { createSignal, untrack } from "solid-js";
+import { createEffect, createSignal, untrack } from "solid-js";
 
 import { createBookmarks } from "#apps/browser/features/bookmarksStore.ts";
 import { askContextAdd } from "./workspace-context/addPrompt.ts";
@@ -296,6 +296,7 @@ export function createFeatures(deps: {
     micTerm: (target, ws) => mic.recording(target, ws),
     micAlways: (target) => mic.alwaysAllowed(target),
     detached: (ref) => detachMade()?.isDetached(ref) ?? false,
+    hasUnrunSql: (id) => db.hasUnrunSql(id),
   });
   const db = createDbTabs({
     store,
@@ -442,6 +443,12 @@ export function createFeatures(deps: {
     return (g && displayTabOf(g, refKey(r))?.refs) ?? [r];
   };
   // Detached Window に出している Tab の並び（#753）。持ち主は Main Window の画面のまま
+  // Detached Window の操作で、閉じてよいかを聞く Dialog を出したら、Main Window を前に出す（Dialog は Main Window に出る）
+  createEffect(() => {
+    const c = tabs.confirmCloseTab();
+    if (c?.place === "dialog" && c.refs.some((r) => holderOf(r) !== undefined))
+      ports.dbRelay?.focusMain().catch(() => {});
+  });
   if (ports.tabRelay)
     createTabRelay({
       os: ports.tabRelay,
@@ -713,6 +720,7 @@ export function createFeatures(deps: {
       gws: workspaces.gws,
       rows: workspaces.rows,
       tabs,
+      hasUnrunSql: db.hasUnrunSql,
       browser,
       granted: paneGrantActive,
       anyAskEach,
@@ -723,6 +731,7 @@ export function createFeatures(deps: {
       rows: workspaces.rows,
       workspaces,
       tabs,
+      hasUnrunSql: db.hasUnrunSql,
       browser,
       granted: paneGrantActive,
       anyAskEach,

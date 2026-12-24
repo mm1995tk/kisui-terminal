@@ -1,7 +1,7 @@
 // ワークスペースとタブにかかわる Dialog。閉じる前の確認・Workspace switcher（リーダーの w）・種類を選ぶ Dialog・マシンを選ぶ Dialog・タブを移す先を選ぶ Dialog。
 // タブの名前は、サイドバーのタブの行か、Workspace switcher の右の列の行の中で変える（sidebar/workspaces/TabRow.tsx）。
 // 何を出すかは features/workspaces/controller.ts と features/workspaces/tabs/controller.ts の状態で決まる。
-import { Show, type JSX } from "solid-js";
+import { createEffect, Show, type JSX } from "solid-js";
 
 import { T } from "../../../i18n/index.ts";
 import type { SwitcherStart } from "../../../features/commands/run.ts";
@@ -77,6 +77,10 @@ export function WorkspaceDialogs(props: {
   } = props.tabs;
   // 閉じてよいかの問い。Workspace switcher の行の操作はその行の中で、行の無い操作は Dialog で聞く
   const asks = closeAsks(props.workspaces, props.tabs);
+  // Workspace switcher を閉じた後に、失うものを調べた返事が届いたら、聞く所が無いので、聞くのをやめる
+  createEffect(() => {
+    if (asks.at("switcher") && !props.switcherOpen) asks.cancel();
+  });
   const closeSwitcher = () => props.onCloseSwitcher();
   return (
     <>

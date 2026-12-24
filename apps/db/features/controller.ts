@@ -195,10 +195,10 @@ export function createDbTabs(deps: {
     writeDrafts({ ...untrack(drafts), [id]: sql });
   }
 
-  /** タブ id で、Window を開いてから実行した文（書きかけの SQL を、まだ実行していないものがあるかだけで見分ける） */
+  /** タブ id で、Window を開いてから実行できた文（送る前にやめた文・失敗した文は、直して使うことがあるので入れない） */
   const ran = new Map<string, Set<string>>();
   /**
-   * タブ id の入力欄に、まだ実行していない文があるか（タブを閉じると失うもの。実行した文は履歴に残る）。コメントだけの文は数えない。
+   * タブ id の入力欄に、まだ実行できていない文があるか（タブを閉じると失うもの。実行した文は履歴に残る）。コメントだけの文は数えない。
    */
   function hasUnrunSql(id: string): boolean {
     const sql = untrack(drafts)[id] ?? "";
@@ -418,9 +418,6 @@ export function createDbTabs(deps: {
     const list = sqls.filter((s) => s.trim() !== "");
     if (list.length === 0 || !refOf(id)) return;
     if (untrack(runs)[id]?.running) return;
-    const done = ran.get(id) ?? new Set();
-    ran.set(id, done);
-    for (const s of list) done.add(s.trim());
     // 前の結果のために押したページ送りを、新しい SQL の結果に持ち越さない
     queuedSteps.delete(id);
     stopped.delete(id);
@@ -630,6 +627,7 @@ export function createDbTabs(deps: {
       // タブを閉じたあとに SET の結果が返ったら、残ったログインをすぐ切る
       logins.done(id, ref.target, page, result);
       if (!refOf(id)) releaseLogin(id);
+      else ran.set(id, (ran.get(id) ?? new Set()).add(page.sql.trim()));
       if (!mine()) return "gone";
       setRun(id, (r) =>
         updateTab(r, tab, (t) => settleTab(t, { result, page })),

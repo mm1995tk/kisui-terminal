@@ -117,6 +117,8 @@ export function createWorkspaces(deps: {
   micAlways?: (target: string) => boolean;
   /** タブを、Detached Window に出しているか（#614。タブの行に印を出す）。渡さなければ、出していない */
   detached?: (ref: TabRef) => boolean;
+  /** DB のタブ id に、まだ実行していない SQL があるか（ワークスペースを閉じる問いに添える）。渡さなければ、無い */
+  hasUnrunSql?: (id: string) => boolean;
 }) {
   const { store, setFocusError, focusTerminal, closeTabView } = deps;
   const {
@@ -341,7 +343,10 @@ export function createWorkspaces(deps: {
   // 聞いているワークスペースが、ほかの理由で無くなったら、聞くのをやめる
   createEffect(() => {
     const c = confirmClose();
-    if (c && !gws().list.some((g) => g.id === c.gws)) cancelClose();
+    if (!c || gws().list.some((g) => g.id === c.gws)) return;
+    cancelClose();
+    // 帯の中の問いに向いていたキーを、ペインに戻す
+    if (c.place === "sidebar") focusTerminal();
   });
   /** 聞くのをやめる。 */
   function cancelClose() {
@@ -369,7 +374,7 @@ export function createWorkspaces(deps: {
         : [],
     );
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const loss = worstOf(
+    const lost = worstOf(
       await Promise.race([
         Promise.all(checks),
         new Promise<never[]>((done) => {
@@ -379,7 +384,13 @@ export function createWorkspaces(deps: {
     );
     clearTimeout(timer);
     if (turn !== asks || !untrack(gws).list.some((x) => x.id === gid)) return;
-    setConfirmClose({ place, gws: gid, name: displayName(g), loss });
+    const sql = g.tabs.some((r) => r.kind === "db" && deps.hasUnrunSql?.(r.id));
+    setConfirmClose({
+      place,
+      gws: gid,
+      name: displayName(g),
+      loss: lost ?? (sql ? "sql" : undefined),
+    });
   }
 
   /** 閉じてよいかの問い（confirmClose）に答えた。確かめたこと（loss）までは、終わらせて閉じる。 */

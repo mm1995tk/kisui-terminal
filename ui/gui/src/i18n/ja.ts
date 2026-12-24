@@ -901,6 +901,8 @@ export const ja: Record<Key, string> = {
     "「{name}」という名前か id の Workspace がありません",
   "tabCli.err.unsaved":
     "Tab「{tab}」のアプリに、保存していない変更があるので、閉じませんでした。kisui tab close --force で、変更を捨てて閉じます。",
+  "tabCli.err.sql":
+    "Tab「{tab}」に、まだ実行していない SQL があるので、閉じませんでした。kisui tab close --force で、SQL を捨てて閉じます。",
   "tabCli.err.running":
     "Tab「{tab}」でプログラムが動いているので、閉じませんでした。kisui tab close --force で、プログラムを終わらせて閉じます。",
   "tabCli.err.askEach":
@@ -949,6 +951,8 @@ export const ja: Record<Key, string> = {
     "Workspace「{name}」には、{from} の Pane から届かない Tab があるので、閉じませんでした。Workspace を閉じると、中の Tab が全部閉じます。Window で閉じるよう、ユーザーに頼んでください。",
   "wsCli.err.unsaved":
     "Workspace「{name}」のアプリに、保存していない変更があるので、閉じませんでした。kisui workspace close --force で、変更を捨てて、Workspace と中の Tab を閉じます。",
+  "wsCli.err.sql":
+    "Workspace「{name}」の Database tab に、まだ実行していない SQL があるので、閉じませんでした。kisui workspace close --force で、SQL を捨てて、Workspace と中の Tab を閉じます。",
   "wsCli.err.running":
     "Workspace「{name}」の Terminal tab でプログラムが動いているので、閉じませんでした。kisui workspace close --force で、プログラムを終わらせて、Workspace と中の Tab を閉じます。",
   "wsCli.err.closeFocus":

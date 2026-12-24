@@ -669,6 +669,7 @@ export class TermGroup {
       .then(
         () => this.dropTerm(l),
         (e: unknown) => {
+          this.closeAsked.delete(l.id); // onRunning の中から、すぐ閉じ直せるように
           if (closeRefusal(e, force && "running") === "running")
             this.onRunning({
               title: this.titles[l.id],

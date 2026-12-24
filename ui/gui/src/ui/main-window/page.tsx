@@ -370,7 +370,10 @@ function MainWindow(props: {
           // ヘッダーの名前を押すと、ワークスペースを切り替えるポップアップ（リーダーの w）を開く
           onSwitch={() => setWsSwitcher("ws")}
           onTab={tabs.selectTab}
-          onTabClose={(gid, key) => tabs.closeTabRow(gid, key, "sidebar")}
+          onTabClose={(gid, key) => {
+            asks.cancel(); // 別の行で聞いていたら、やめる
+            tabs.closeTabRow(gid, key, "sidebar");
+          }}
           onTabRename={tabs.renameTabRow}
           tabRenaming={
             tabs.renamingTab()
@@ -385,7 +388,10 @@ function MainWindow(props: {
           browser={browser}
           onTabMove={tabs.moveTabBefore}
           appSide={appSide}
-          onClose={(gid) => void workspaces.askCloseWorkspace(gid, "sidebar")}
+          onClose={(gid) => {
+            asks.cancel();
+            void workspaces.askCloseWorkspace(gid, "sidebar");
+          }}
           asking={asks.at("sidebar")}
           onAskAnswer={(yes) => asks.answer("sidebar", yes)}
           onAskLeave={asks.cancel}

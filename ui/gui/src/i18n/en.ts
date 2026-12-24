@@ -901,6 +901,8 @@ export const en = {
   "tabCli.err.noWorkspace": 'No workspace has the name or id "{name}"',
   "tabCli.err.unsaved":
     'An app in the tab "{tab}" has unsaved changes, so it was not closed. kisui tab close --force discards them and closes the tab.',
+  "tabCli.err.sql":
+    'The tab "{tab}" has SQL that has not been run, so it was not closed. kisui tab close --force discards it and closes the tab.',
   "tabCli.err.running":
     'A program is running in the tab "{tab}", so it was not closed. kisui tab close --force ends the program and closes the tab.',
   "tabCli.err.askEach":
@@ -948,6 +950,8 @@ export const en = {
     'The workspace "{name}" has tabs that the panes of {from} may not reach, so it was not closed. Closing a workspace closes all its tabs. Ask the user to close it in the window.',
   "wsCli.err.unsaved":
     'An app in the workspace "{name}" has unsaved changes, so it was not closed. kisui workspace close --force discards them and closes the workspace and its tabs.',
+  "wsCli.err.sql":
+    'A database tab of the workspace "{name}" has SQL that has not been run, so it was not closed. kisui workspace close --force discards it and closes the workspace and its tabs.',
   "wsCli.err.running":
     'A program is running in a terminal tab of the workspace "{name}", so it was not closed. kisui workspace close --force ends the programs and closes the workspace and its tabs.',
   "wsCli.err.closeFocus":
