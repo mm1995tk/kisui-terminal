@@ -205,12 +205,21 @@ export function createWorkspaces(deps: {
     void fs.focusWorkspace(f.id).catch(() => {});
   }
 
-  /** 帯を押した。shj に workspace.focus を送り、受け付けられたら GUI のフォーカスも移す。 */
+  /** 帯を押した。前の知らせを消して、ワークスペースに移る（moveFocus）。 */
   async function focusWorkspace(target: string, id: WorkspaceId) {
+    if (!sessions()[target]) return;
+    setFocusError(null);
+    await moveFocus(target, id);
+  }
+
+  /**
+   * shj に workspace.focus を送り、受け付けられたら GUI のフォーカスも移す。移れなければ、理由を知らせる。
+   * 出ている知らせは消さない（ほかの操作の続きで移るときに、その操作が出した知らせを残すため）。
+   */
+  async function moveFocus(target: string, id: WorkspaceId) {
     const s = sessions()[target];
     if (!s) return;
     const seq = ++focusSeq; // 続けて押したら、最後に押したものだけを使う
-    setFocusError(null);
     switching = true;
     switchingTo = termKey(target, id);
     try {
@@ -306,7 +315,7 @@ export function createWorkspaces(deps: {
       if (!untrack(workspaces)[target]?.some((w) => w.id === id))
         justCreated.add(termKey(target, id));
       place(id);
-      await focusWorkspace(target, id);
+      await moveFocus(target, id); // 名前を付けられなかった知らせは、移ったあとも残す
       if (focus()?.id === id) focusTerminal();
       return id;
     } catch (e) {
