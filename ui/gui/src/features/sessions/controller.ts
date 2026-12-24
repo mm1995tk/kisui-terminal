@@ -312,8 +312,11 @@ export function createSessions(deps: {
           name: p.name ?? null,
         }).then((err) => {
           addWriting = null;
-          // 書いている間にやめた（キャンセル・Esc）なら、Dialog は閉じてある
-          if (addPending() !== p) return;
+          // 書いている間にやめた（キャンセル・Esc）か、つながりが切れた。そちらで接続は切ってあるので、書いたものだけを戻す
+          if (addPending() !== p) {
+            if (err === undefined) undoAdd(p);
+            return;
+          }
           setAddPending(null);
           if (err === undefined) {
             setAdding(false);
@@ -337,7 +340,19 @@ export function createSessions(deps: {
     });
   });
 
-  /** 「キャンセル」と Esc。つないでいる最中ならつなぐのをやめる（保存しない）。 */
+  /** 足すのをやめたあとに config.local.toml へ書き終わったマシンを、消して元に戻す。消せなければ、一覧に残るので知らせる。 */
+  function undoAdd(m: Machine) {
+    const label = labelOf(m.target);
+    void writeMachine({ kind: "remove", ssh: m.target }).then((err) => {
+      if (err !== undefined)
+        deps.report?.({
+          title: T("machine.remove.failed", { label }),
+          error: err,
+        });
+    });
+  }
+
+  /** 「キャンセル」と Esc。つないでいる最中ならつなぐのをやめる（保存しない。書いている最中だったものは、書き終わったら undoAdd が消す）。 */
   function cancelAdd() {
     const p = addPending();
     setAddPending(null);
