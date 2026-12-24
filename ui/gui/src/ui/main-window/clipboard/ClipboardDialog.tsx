@@ -4,14 +4,8 @@
 import { T } from "../../../i18n/index.ts";
 import { Show, type JSX } from "solid-js";
 
-import { Button } from "../../components/Button.tsx";
-import {
-  ModalCard,
-  CardBody,
-  CardTitle,
-  CardText,
-  CardActions,
-} from "../../components/Card.tsx";
+import { CardText } from "../../components/Card.tsx";
+import { ConfirmCard } from "../../components/ConfirmCard.tsx";
 import { describeMimes } from "../../../features/clipboard/clipboard.ts";
 import {
   canAllowReadPrompt,
@@ -44,33 +38,23 @@ function body(a: ReadAsk): JSX.Element {
   );
 }
 
-/** 頼みが無ければ何も出さない。Esc と「許さない」は断り。 */
+/** 頼みが無ければ何も出さない。 */
 export function ClipboardDialog(): JSX.Element {
   return (
     <Show when={currentReadPrompt()} keyed>
       {(ask) => (
-        <ModalCard
+        <ConfirmCard
           label={T("clipboardAsk.label")}
-          focusSelf
-          onCancel={() => ask.resolve(false)}
-          header={<CardTitle>{title(ask)}</CardTitle>}
-          footer={
-            <CardActions>
-              <Button onClick={() => ask.resolve(false)}>
-                {T("transfer.deny")}
-              </Button>
-              <Button
-                variant="primary"
-                disabled={!canAllowReadPrompt()}
-                onClick={() => ask.resolve(true)}
-              >
-                {T("clipboardAsk.allow")}
-              </Button>
-            </CardActions>
-          }
+          title={title(ask)}
+          yes={T("clipboardAsk.allow")}
+          no={T("confirm.deny")}
+          asked
+          canAllow={canAllowReadPrompt()}
+          onYes={() => ask.resolve(true)}
+          onNo={() => ask.resolve(false)}
         >
-          <CardBody>{body(ask)}</CardBody>
-        </ModalCard>
+          {body(ask)}
+        </ConfirmCard>
       )}
     </Show>
   );

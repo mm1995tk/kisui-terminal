@@ -20,6 +20,8 @@
   --gh-on-accent: #ffffff;
   --gh-btn-primary: #238636; /* 主ボタンの地（GitHub の緑のボタン） */
   --gh-btn-primary-hover: #2ea043;
+  --gh-btn-danger: #b62324; /* 消す・終わらせるボタンの地（GitHub の赤いボタン） */
+  --gh-btn-danger-hover: #da3633;
   --gh-green: #3fb950;
   --gh-yellow: #e3b341;
   --gh-red: #f85149;

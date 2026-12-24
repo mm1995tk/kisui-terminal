@@ -1,4 +1,4 @@
-// この PC の DB の接続を足す・直す・消す Dialog（DbConnectionEditor.tsx。接続を選ぶ Dialog の a・e・d）を、アプリと同じ部品・CSS・字・翻訳で出す。
+// この PC の DB の接続を足す・直す Dialog（DbConnectionEditor.tsx。接続を選ぶ Dialog の a・e）を、アプリと同じ部品・CSS・字・翻訳で出す。
 // 操作は Storybook の Actions に出る。
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { fn } from "storybook/test";
@@ -9,8 +9,6 @@ import { DbConnectionEditor } from "./DbConnectionEditor.tsx";
 
 type Args = {
   mode: DbConnForm["mode"];
-  /** 直す・消す接続が、config.toml の接続の上書き */
-  overrides?: boolean;
   /** 書けなかった理由を出す */
   rejected?: boolean;
   onSubmit: () => void;
@@ -36,7 +34,6 @@ const meta = {
       form={{
         mode: args.mode,
         name: args.mode === "add" ? undefined : "shop",
-        overrides: args.overrides ?? false,
         fields: args.mode === "add" ? emptyFields() : filled,
         busy: false,
         errors: args.rejected
@@ -66,11 +63,3 @@ export const Edit: Story = { args: { mode: "edit" } };
 
 /** 書けなかった理由を、kisui と同じキーと理由で出している。 */
 export const Rejected: Story = { args: { mode: "edit", rejected: true } };
-
-/** d：消す確かめ。 */
-export const Remove: Story = { args: { mode: "remove" } };
-
-/** d：config.toml の接続の上書きを消す確かめ（config.toml の接続に戻ると言う）。 */
-export const RemoveOverride: Story = {
-  args: { mode: "remove", overrides: true },
-};

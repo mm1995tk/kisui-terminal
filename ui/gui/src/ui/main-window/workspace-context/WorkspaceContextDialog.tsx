@@ -23,9 +23,9 @@ import {
   type JSX,
 } from "solid-js";
 
+import { takeConfirmKey } from "../../components/confirmKey.ts";
 import { moveRow } from "../../../features/sessions/machineList.ts";
 import {
-  contextConfirmKey,
   contextEntryKey,
   contextKey,
   itemFromEntry,
@@ -55,7 +55,7 @@ import {
 } from "../../components/Card.tsx";
 import { Field, Input } from "../../components/Field.tsx";
 import { KeyFooter } from "../../components/KeyFooter.tsx";
-import { Kbd } from "../../components/KeyHints.tsx";
+import { ConfirmInline } from "../../components/ConfirmInline.tsx";
 import { openKeyList } from "../../modules/commands/KeyListDialog.tsx";
 import { contextDialogFooter } from "./contextFooter.ts";
 import styles from "./WorkspaceContextDialog.module.css";
@@ -123,7 +123,7 @@ function targetText(
 
 /**
  * 一覧の 1 行（種類の札・題（無ければ URL かパス）・実際の URL か、マシンとパス）。
- * 消すかを聞いている間（removing）は、行を赤くし、右に問いとキーの y・n を出す（何を消すかを、その行の上で見せる）。
+ * 消すかを聞いている間（removing）は、行を赤くし、右に問いを出す（ConfirmInline。何を消すかを、その行の上で見せる）。
  */
 function ContextRow(props: {
   item: ContextItem;
@@ -133,6 +133,8 @@ function ContextRow(props: {
   machineOf: (target: string) => ContextMachine | undefined;
   onPick: () => void;
   onOpen: () => void;
+  /** 消すかの問いに、マウスで答えた */
+  onConfirm: (yes: boolean) => void;
 }): JSX.Element {
   const it = () => props.item;
   const target = () => targetText(it(), props.machineOf);
@@ -142,7 +144,7 @@ function ContextRow(props: {
       class={`card-row ${styles.row}`}
       role="option"
       aria-selected={props.selected ? "true" : "false"}
-      data-removing={props.removing ? "" : undefined}
+      data-confirming={props.removing ? "" : undefined}
       title={[it().title, itemText(it())].filter(Boolean).join("\n")}
       onClick={props.onPick}
       onDblClick={props.onOpen}
@@ -161,15 +163,15 @@ function ContextRow(props: {
         <span class={`card-row-state ${styles.target}`}>{target()}</span>
       </Show>
       <Show when={props.removing}>
-        <span
-          class={styles.ask}
-          role="alert"
-          aria-label={T("workspaceContext.confirmRemoveLabel", {
+        <ConfirmInline
+          ask={T("confirm.delete")}
+          label={T("confirm.deleteLabel", {
             name: it().title || itemText(it()),
           })}
-        >
-          {T("workspaceContext.confirmRemove")} <Kbd>y</Kbd> <Kbd>n</Kbd>
-        </span>
+          yes={T("confirm.keys.delete")}
+          onYes={() => props.onConfirm(true)}
+          onNo={() => props.onConfirm(false)}
+        />
       </Show>
     </li>
   );
@@ -530,18 +532,22 @@ export function WorkspaceContextDialog(props: {
     else show({ kind: "confirming", row });
   }
 
+  /** 消すかの問いに答えた（キーでも、行のボタンでも） */
+  function answerRemove(row: Row, yes: boolean) {
+    show({ kind: "list" });
+    if (yes)
+      void wait(() => props.onRemove(row.item, row.scope)).then((why) => {
+        if (why) setNote(why);
+      });
+  }
+
   function onKeyDown(e: KeyboardEvent) {
     const v = view();
     if (v.kind === "confirming") {
-      // 聞いている間は、y と n だけを受ける（Esc は Dialog が受けて、やめる）
-      const k = contextConfirmKey(e);
-      if (!k) return;
-      e.preventDefault();
-      show({ kind: "list" });
-      if (k === "yes")
-        void wait(() => props.onRemove(v.row.item, v.row.scope)).then((why) => {
-          if (why) setNote(why);
-        });
+      takeConfirmKey(e, {
+        yes: () => answerRemove(v.row, true),
+        no: () => answerRemove(v.row, false),
+      });
       return;
     }
     const k = contextKey(e);
@@ -634,14 +640,17 @@ export function WorkspaceContextDialog(props: {
               })()}
               machineOf={props.machineOf}
               onPick={() => {
-                // 聞いている間は、選んでいる行を替えない（問いは消す項目の行に出したまま）
-                if (view().kind === "confirming") return;
+                // 聞いている間に別の行を押したら、問いをやめてその行を選ぶ
+                const asked = removingRow();
+                if (asked && sameRow(asked, row)) return;
+                if (asked) show({ kind: "list" });
                 setSel(at());
                 setNote(undefined);
               }}
               onOpen={() => {
                 if (view().kind !== "confirming") act("open", row);
               }}
+              onConfirm={(yes) => answerRemove(row, yes)}
             />
           );
         }}
@@ -665,13 +674,13 @@ export function WorkspaceContextDialog(props: {
           note={
             <>
               <Show when={removingRow()?.scope === "global"}>
-                <CardText role="alert" class={styles.askNote}>
+                <CardText role="alert" class="confirm-note">
                   {T("workspaceContext.confirmRemoveGlobal")}
                 </CardText>
               </Show>
               <Show when={removingRow()?.item.kind === "memo"}>
                 {/* メモは、書いた中身のファイルも消えることを出す（#612）。問いとキーは、消す行の右と Key footer に出す */}
-                <CardText role="alert" class={styles.askNote}>
+                <CardText role="alert" class="confirm-note">
                   {T("workspaceContext.confirmRemoveMemo")}
                 </CardText>
               </Show>

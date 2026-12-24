@@ -201,11 +201,6 @@
   background: var(--card-row-active);
   color: var(--card-text);
 }
-/* 閉じる確認の行のキー（y と n だけ） */
-.switch-confirm {
-  flex: none;
-  color: var(--card-muted);
-}
 
 /* 右のタブの行のドラッグ（tabMoveDrag.ts。#308）。つかんだ行の写しがポインタについて動き、入る位置に線を出す。
    写しと線は Dialog（dialog）の中に置き、画面に固定する。ポインタは通す（下の行を調べるため） */
@@ -249,6 +244,11 @@
 .switcher-cols[data-col="tab"] .switch-tabs .tab-row[data-selected] {
   --row-bg: var(--gh-bg-selected);
   border-color: var(--gh-accent);
+}
+/* 閉じるかを確かめている行（confirm.css）。カーソルの青より優先する */
+.switcher-cols .switch-row[data-confirming][aria-selected="true"] {
+  border-color: var(--state-danger);
+  background: color-mix(in srgb, var(--state-danger) 12%, transparent);
 }
 /* 今いるタブ（を持つワークスペースの行）は、塗らずに左端の緑の帯で示す。右のタブの行の帯は sidebar.css の .tab-row[data-current] */
 .switch-row[data-current] {
