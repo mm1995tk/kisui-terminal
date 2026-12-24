@@ -59,6 +59,8 @@ Dialog と知らせの下のボタンは `Button` を使う（`button` に CSS �
 | `ui/components/Field.tsx`                           | 入力欄（`Field` がラベル、`Input` が 1 行の入力）                                                                       |
 | `ui/components/ChoiceField.tsx`                     | 選択肢の欄（選択肢を横に並べ、各選択肢のキーを `Kbd` で出す。選択肢の数が変わる・多くなりうるものは `<select>` のまま） |
 | `ui/components/InlineInput.tsx`・`inline-input.css` | その場の入力欄（一覧の行の名前を、その行の中で変える）                                                                  |
+| `ui/components/Mark.tsx`・`mark.css`                | 札（行や見出しに添える短い印：種類・「出している」・「つながっていない」など）                                          |
+| `ui/styles/focus.css`                               | キーボードで移ったフォーカスの枠の既定（枠を自分で決めていない押せるもの）                                              |
 | `ui/components/KeyHints.tsx`・`key-hints.css`       | キー操作のヒント（`KeyHints`）と、キー 1 つ（`Kbd`）                                                                    |
 | `ui/components/KeyFooter.tsx`                       | Dialog の Key footer（共通フッタ）の中身（知らせ・今効く操作の行）                                                      |
 
@@ -86,8 +88,9 @@ Dialog と知らせの下のボタンは `Button` を使う（`button` に CSS �
 ### 余白・角
 
 - 余白は `--space-2`・`4`・`6`・`8`・`10`・`12`・`16`・`20`（数は px）から選ぶ。モックの寸法（px）とそのまま対応させるため、名前に数を入れた。
-- 角の丸みは `--radius-4`（キーの印）・`6`（小さいアイコンのボタン）・`8`（ボタン・入力欄・行）・`12`（カード）。
-- ボタンの高さ（44px）・入力欄の高さ（40px）・Window の幅（560px）は、その部品の CSS に置く（ほかで使わないため）。
+- 角の丸みは `--radius-4`（キーの印・札・メニューの項目）・`6`（ボタン・小さいアイコンのボタン）・`8`（入力欄・行・メニューや案内のように浮かべる小さい箱）・`12`（カード）。
+- Dialog の一覧の行の高さは 40px（`.card-row`）。名前が等幅の一覧も同じ。
+- ボタンの高さ（32px）・入力欄の高さ（40px）・Window の幅（560px）は、その部品の CSS に置く（ほかで使わないため）。
 
 ### Pane の並び
 
@@ -98,7 +101,7 @@ Dialog と知らせの下のボタンは `Button` を使う（`button` に CSS �
 
 ### 字
 
-- 画面の字は `--font-ui`（IBM Plex Sans JP。`fonts.ts` で同梱）。コマンド・パス・長いエラー・ターミナルからコピーした字は `--font-mono`（ターミナルと同じ並び）。
+- 画面の字は `--font-ui`（IBM Plex Sans JP。`fonts.ts` で同梱）。コマンド・パス・URL・長いエラー・ターミナルからコピーした字は `--font-mono`（ターミナルと同じ並び）。
 - 大きさは役割で選ぶ：`--text-title`（Dialog の見出し）・`--text-input`（入力欄に打つ字）・`--text-body`（本文。画面の既定）・`--text-caption`（ラベル・補い・等幅）・`--text-label`（一覧の見出し・キーの印）。
 - 太さは `--weight-regular`（本文）と `--weight-strong`（見出し・主ボタン・選んでいる行）の 2 つ。`fonts.ts` は 700 も読むが、Window の画面では使っていない。
 - 折り返す本文の行の高さは `--leading-text`。
@@ -144,6 +147,7 @@ Dialog と知らせの下のボタンは `Button` を使う（`button` に CSS �
   - `disabled`：今は押せない。
   - `busy`：処理中。押せなくし、`aria-busy` を立てる。字を変えるときは呼ぶ側が children を変える（`UpdateBar` の「更新しています…」）。
   - `onClick`、`children`（字は翻訳の表から `T("…")` で引く）。
+  - 押す代わりに打てるキーがあれば、字の前に `Kbd` で出す（`y`・`Cmd+Enter` など）。字の後ろの括弧には書かない。入力して送る Dialog の主ボタン（`Enter`）と「やめる」（`Esc`）には出さない。
 - **状態**：通常・hover・フォーカス（focus-visible）・無効・処理中。
 - **操作とフォーカス**：ふつうの `button` と同じ。Tab で移り、Enter・Space で押す。ボタンはキーを足さない（Dialog のキーは Dialog が受ける）。無効・処理中のボタンにはフォーカスが移らない。
 - **組み合わせの例**：`components/Button` の `CancelAndPrimary`、下の「組み合わせの例」の Dialog。

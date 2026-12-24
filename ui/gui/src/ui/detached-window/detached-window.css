@@ -32,7 +32,7 @@
 
 /* ページが描けるまでの間に見える所 */
 .detached-page {
-  background: var(--gh-bg);
+  background: var(--color-bg);
 }
 
 /* 案内をページの上に重ねている間（macOS。pages.ts）：ページの所を透かし、ページの所だけをくり抜いた地を後ろに敷く */
@@ -65,10 +65,10 @@ html[data-page-overlay] .detached-page {
   align-items: center;
   justify-content: center;
   padding: 16px;
-  font-size: 12px;
-  color: var(--gh-text-muted);
+  font-size: var(--text-caption);
+  color: var(--color-text-muted);
   text-align: center;
-  background: var(--gh-bg);
+  background: var(--color-bg);
 }
 
 .detached-extra[hidden] {
@@ -83,11 +83,11 @@ html[data-page-overlay] .detached-page {
   z-index: 10;
   margin: 0;
   padding: 6px 12px;
-  font-size: 12px;
-  color: var(--gh-text);
-  background: var(--gh-bg-raised);
-  border: 1px solid var(--gh-border);
-  border-radius: 6px;
+  font-size: var(--text-caption);
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-8);
   transform: translateX(-50%);
 }
 
@@ -111,7 +111,7 @@ html[data-page-overlay] .detached-page {
   margin: 0;
   padding: var(--space-4) var(--space-8);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-6);
+  border-radius: var(--radius-8);
   background: var(--color-surface);
   color: var(--color-text);
   font-size: var(--text-caption);

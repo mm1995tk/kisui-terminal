@@ -14,6 +14,7 @@ import {
   CardText,
   CardTitle,
 } from "#gui/ui/components/Card.tsx";
+import { Mark } from "#gui/ui/components/Mark.tsx";
 import { KeyFooter } from "#gui/ui/components/KeyFooter.tsx";
 import "#gui/ui/components/card.css";
 import {
@@ -280,12 +281,10 @@ export function TerminalWindow(props: {
                   </Show>
                   <span class={styles.marks}>
                     <Show when={c.active}>
-                      <span class={styles.mark} data-focused="">
-                        {T("termWindow.focused")}
-                      </span>
+                      <Mark kind="active">{T("termWindow.focused")}</Mark>
                     </Show>
                     <Show when={c.hidden}>
-                      <span class={styles.mark}>{T("termWindow.hidden")}</span>
+                      <Mark>{T("termWindow.hidden")}</Mark>
                     </Show>
                   </span>
                 </div>

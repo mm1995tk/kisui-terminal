@@ -28,6 +28,7 @@ import {
   type NewTabKey,
 } from "../features/newTab.ts";
 import { urlOrSearch } from "../features/tabs.ts";
+import { Mark } from "#gui/ui/components/Mark.tsx";
 import "./browser.css";
 
 /** ブックマークが 1 つも出ないときの文（読めなかった・読み込み中・まだ無い・絞り込みに合わない）。 */
@@ -101,9 +102,7 @@ function BookmarkTiles(props: {
                     {r.bookmark.title || r.bookmark.url}
                   </span>
                   <Show when={r.bookmark.source === "firefox"}>
-                    <span class="bookmark-source">
-                      {T("bookmarks.firefox")}
-                    </span>
+                    <Mark>{T("bookmarks.firefox")}</Mark>
                   </Show>
                 </span>
                 <span class="newtab-tile-url">{r.bookmark.url}</span>

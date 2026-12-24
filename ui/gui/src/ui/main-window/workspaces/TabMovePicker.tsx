@@ -79,7 +79,7 @@ export function TabMovePicker(props: {
               >
                 <span class="card-row-name">{r.band.title}</span>
                 <span
-                  class="switch-count"
+                  class="card-row-state"
                   title={T("switcher.tabCount", { n: r.tabs.items.length })}
                 >
                   {r.tabs.items.length}

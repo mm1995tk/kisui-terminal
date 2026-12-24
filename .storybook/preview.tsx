@@ -7,6 +7,7 @@ import { createDecorator, type Preview } from "storybook-solidjs-vite";
 import { isLang, lang, setLang } from "../ui/gui/src/i18n/index.ts";
 import "../ui/gui/src/ui/styles/theme.css";
 import "../ui/gui/src/ui/styles/tokens.css";
+import "../ui/gui/src/ui/styles/focus.css";
 import "../ui/gui/src/ui/styles/fonts.ts";
 import "./preview.css";
 

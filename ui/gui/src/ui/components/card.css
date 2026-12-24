@@ -280,6 +280,8 @@
   color: var(--card-text);
   text-align: left;
   cursor: pointer;
+  /* 名前が等幅（行の高さが低い）でも、同じ高さにする */
+  min-height: 40px;
 }
 .card-row:hover {
   background: var(--card-row-active);
