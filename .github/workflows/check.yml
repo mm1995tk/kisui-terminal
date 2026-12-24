@@ -5,9 +5,9 @@ name: 検査
 #   lint           … kisui の golangci-lint run（.golangci.yml）
 #   go-test        … kisui の go test（Linux だけ）
 #   shijimi-editor-lint・shijimi-editor-go-test … shj（apps/shijimi-editor/）の同じもの
-#   kisui-terminal … nix build .#kisui-terminal（殻の cargo test も回る。同梱する shj は flake の入力 shijimi-editor のもの）
+#   kisui-terminal … nix build .#kisui-terminal（殻の cargo test も回る。同梱する shj も同じソースから作る）
 #   web-test       … Web 画面の npm test
-# apps/shijimi-editor/ だけを変えた PR では、shj の検査だけを回す（kisui と殻は shj のコードを使わないので、結果が変わらない）。
+# apps/shijimi-editor/ だけを変えた PR では、shj の検査だけを回す（kisui と殻は shj を同梱するだけで、コードは使わないので、検査の結果が変わらない）。
 # main への push では、いつも全部を回す。
 # 自動更新（feature updater）を付けた殻は Nix の版に無いので、build.yml（Nix を使わない）が作る。
 #

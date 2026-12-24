@@ -12,8 +12,8 @@ name: kisui-terminal を作って Release に上げる
 # - nightly：pre-release nightly に kisui-terminal-nightly-*（tauri.nightly.conf.json を重ねる）。
 #   updater は同じ pre-release の latest.json を見る。名前と identifier が違うので、普通の版と並べて入れられる。
 # - どちらの Release にも、リモートに入れる kisui-<os>-<cpu> と shj-<os>-<cpu>（nightly は kisui-nightly-…）と SHA256SUMS を
-#   上げる（install.rs が取る）。shj は shijimi-editor の Release の shj_version のものをそのまま同梱する（ここでは作らない）。
-#   Release の説明にその版を書く。
+#   上げる（install.rs が取る）。shj は、kisui と同じコミットの apps/shijimi-editor/ から作る（apps/shijimi-editor/packaging/build-shj.sh）。
+#   shj だけのリリース（shijimi-editor-release.yml）とは別のもの。Release の説明にその版を書く。
 # - 自動更新を持つのは、ここで作る .dmg（.app.tar.gz）だけ（cargo の feature updater）。Nix で作る版は持たない。
 #
 # 上げるもの（<名前> は kisui-terminal か kisui-terminal-nightly）:
@@ -32,10 +32,6 @@ on:
     inputs:
       version:
         description: "GUI の版（X.Y.Z か X.Y.Z-nightly.<yyyymmdd>.g<sha>）"
-        type: string
-        required: true
-      shj_version:
-        description: "同梱する shj の版（X.Y.Z か X.Y.Z-nightly.<yyyymmdd>.<sha>）。shijimi-editor の Release から取る"
         type: string
         required: true
       tag:
@@ -97,27 +93,23 @@ jobs:
       - name: npm ci
         run: npm ci
 
-      # kisui を作る Go。macOS の runner には Go が入っていないので、ここで入れる。
+      # kisui と shj を作る Go。macOS の runner には Go が入っていないので、ここで入れる。
       # 入れるのは今の安定版で、ビルドには go.mod の go の行と同じ版を GOTOOLCHAIN で取って使う（版を宣言するのは go.mod だけ）
       - uses: actions/setup-go@v7.1.0
         with:
           go-version: stable
           cache: false
 
-      # 同梱する shj は shijimi-editor の Release のもの
-      - name: shj を取ってくる
-        env:
-          SHJ_VERSION: ${{ inputs.shj_version }}
-        run: packaging/fetch-shj.sh "$SHJ_VERSION" "$RUNNER_TEMP/shj"
-
-      # GUI と一緒に配る kisui と shj（Tauri の externalBin）。kisui は GUI と同じ版・コミットで作る
-      - name: kisui を作り、shj と並べる
+      # GUI と一緒に配る kisui と shj（Tauri の externalBin）。どちらも GUI と同じコミットで作る
+      - name: kisui と shj を作って並べる
         env:
           VERSION: ${{ inputs.version }}
+          CHANNEL: ${{ inputs.channel || 'stable' }}
           TARGET: ${{ matrix.target }}
         run: |
           GOTOOLCHAIN="go$(sed -n 's/^go //p' go.mod)"
           export GOTOOLCHAIN
+          apps/shijimi-editor/packaging/build-shj.sh "$CHANNEL" "$RUNNER_TEMP/shj"
           packaging/build-kisui.sh "$VERSION" "$RUNNER_TEMP/shj" ${TARGET:+macos}
 
       # 版と（nightly なら）名前・取り先と、同梱する kisui と shj（externalBin）を、tauri build --config で重ねる設定にまとめる
@@ -217,22 +209,25 @@ jobs:
   # リモートに入れる kisui と shj（install.rs が取る）と SHA256SUMS。ssh 先は Linux の x64 と arm64、macOS の arm64。
   remote:
     runs-on: ubuntu-latest
+    outputs:
+      shj_version: ${{ steps.shj.outputs.version }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
-      - name: shj を取ってくる
-        env:
-          SHJ_VERSION: ${{ inputs.shj_version }}
-        run: packaging/fetch-shj.sh "$SHJ_VERSION" "$RUNNER_TEMP/shj"
+      - name: shj の版を読む
+        id: shj
+        run: echo "version=$(cat apps/shijimi-editor/ui/internal/buildinfo/VERSION)" >> "$GITHUB_OUTPUT"
       # Go は、go.mod の go の行と同じ版を GOTOOLCHAIN で取って使う（bundle と同じ）
-      - name: kisui を作り、shj と並べる
+      - name: kisui と shj を作って並べる
         env:
           VERSION: ${{ inputs.version }}
+          CHANNEL: ${{ inputs.channel || 'stable' }}
         run: |
           GOTOOLCHAIN="go$(sed -n 's/^go //p' go.mod)"
           export GOTOOLCHAIN
+          apps/shijimi-editor/packaging/build-shj.sh "$CHANNEL" "$RUNNER_TEMP/shj"
           packaging/build-remote.sh "$VERSION" "$RUNNER_TEMP/shj" "$RUNNER_TEMP/remote"
       - uses: actions/upload-artifact@v7.0.2
         with:
@@ -258,7 +253,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
           TAG: ${{ inputs.tag }}
-          SHJ_VERSION: ${{ inputs.shj_version }}
+          SHJ_VERSION: ${{ needs.remote.outputs.shj_version }}
           REF: ${{ inputs.ref }}
           CHANNEL: ${{ inputs.channel }}
         run: |
@@ -282,14 +277,13 @@ jobs:
             }}' > latest.json
           cat latest.json
           # Release を用意する。説明には同梱した shj の版を書く。
-          # nightly.yml は最後の「Commit:」と「Shj:」の行で前の nightly を見分けるので、形を変えない
+          # nightly.yml は最後の「Commit:」の行で前の nightly を見分けるので、形を変えない
           {
             echo "- kisui-terminal の版: \`$VERSION\`"
-            echo "- 同梱した shj の版: \`$SHJ_VERSION\`（[shijimi-editor の Release](https://github.com/mm1995tk/shijimi-editor/releases) のもの）"
+            echo "- 同梱した shj の版: \`$SHJ_VERSION\`（同じコミットの apps/shijimi-editor/ から作ったもの）"
             echo "- コミット: https://github.com/$GITHUB_REPOSITORY/commit/$REF"
             echo
             echo "Commit: $REF"
-            echo "Shj: $SHJ_VERSION"
           } > "$RUNNER_TEMP/notes.md"
           if [ "$CHANNEL" = nightly ]; then
             # nightly の pre-release は作り直す（古い assets を残さず、タグはそのコミットに付け直す）
@@ -299,7 +293,8 @@ jobs:
             gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$REF" --prerelease \
               --title "kisui-terminal nightly ($VERSION)" --notes-file "$RUNNER_TEMP/notes.md"
           elif ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$REF" \
+            # 自動更新は releases/latest を見る。このリポジトリには shj の Release（shj-v<版>）もあるので、Latest の印を明示する
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$REF" --latest \
               --title "kisui-terminal v$VERSION" --notes-file "$RUNNER_TEMP/notes.md"
           fi
           # 再実行で上げ直せるよう、同じ名前のアセットは置き換える

@@ -1,7 +1,7 @@
 name: リリース
 
 # kisui-terminal のリリース。開発の VM の release-gate（AGENTS.md の「リリース」）が週に 1 回、診断を終えたコミットを
-# 入力 ref で渡して起動する。人が起動してもよい（shijimi-editor の「毎日のリリース判定」は kisui-terminal を扱わない）。
+# 入力 ref で渡して起動する。人が起動してもよい。shj だけのリリースは shijimi-editor-release.yml。
 #
 #   gh workflow run release.yml --ref main -f bump=<patch|minor|major> -f ref=<コミット>
 #
@@ -12,8 +12,7 @@ name: リリース
 #   その版のコミットを main に取り込み（ref が main の先頭なら早送り、main が進んでいればマージのコミット）、
 #   main とタグを一緒に push する。次の版は main の Cargo.toml から上げるので、main に入れないと同じ版になる。
 # - タグは v<版>。GitHub の「Latest」の印が付く（自動更新が releases/latest/download/latest.json を見る）。
-# - 同梱する shj は、そのコミットの flake.lock が指す shijimi-editor の版（nix eval --raw .#shj.version）。
-#   どの版を同梱したかは Release の説明に書く。
+# - 同梱する shj は、同じコミットの apps/shijimi-editor/ から作る。その版は Release の説明に書く。
 # - .dmg（macOS の Apple シリコンだけ）・kisui・shj・latest.json を上げるのは build.yml。
 #   Linux のアプリ（AppImage）と macOS の Intel は作らない。
 # - ワークフロー全体を再実行すると、版をもう 1 つ上げてしまう。build が落ちたときは、落ちたジョブだけを再実行する。
@@ -49,7 +48,6 @@ jobs:
     outputs:
       sha: ${{ steps.tag.outputs.sha }}
       version: ${{ steps.ver.outputs.next }}
-      shj_version: ${{ steps.ver.outputs.shj_version }}
     steps:
       - name: main 以外では実行しない
         if: github.ref != 'refs/heads/main'
@@ -61,8 +59,6 @@ jobs:
         with:
           # main に早送りかマージで取り込めるよう、履歴を全部取る
           fetch-depth: 0
-
-      - uses: cachix/install-nix-action@v32.1.0
 
       - name: リリースするコミットに移る
         env:
@@ -86,7 +82,7 @@ jobs:
             exit 1
           fi
           # 後のジョブは、main のワークフローのまま、このコミットのファイルでビルドする。無ければ止める
-          for f in packaging/fetch-shj.sh packaging/build-kisui.sh packaging/build-remote.sh package-lock.json ui/gui/src-tauri/tauri.conf.json; do
+          for f in apps/shijimi-editor/packaging/build-shj.sh packaging/build-kisui.sh packaging/build-remote.sh package-lock.json ui/gui/src-tauri/tauri.conf.json; do
             if ! git cat-file -e "$sha:$f" 2>/dev/null; then
               echo "::error::$sha に $f がありません。このワークフローではリリースできない古いコミットです"
               exit 1
@@ -126,17 +122,8 @@ jobs:
             echo "::error::Cargo.toml と Cargo.lock の版を $current から $next に書き換えられませんでした"
             exit 1
           fi
-          # 同梱する shj の版は、そのコミットの flake.lock が指す shijimi-editor のもの（版の書き換えでは変わらない）
-          shj_version=$(nix eval --raw "git+file://$PWD?rev=$(git rev-parse HEAD)#shj.version")
-          if [[ ! "$shj_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::同梱する shj の版を X.Y.Z 形式で読めませんでした: $shj_version"
-            exit 1
-          fi
-          {
-            echo "next=$next"
-            echo "shj_version=$shj_version"
-          } >> "$GITHUB_OUTPUT"
-          echo "kisui-terminal $current から $next に上げ、shj $shj_version を同梱してリリースする"
+          echo "next=$next" >> "$GITHUB_OUTPUT"
+          echo "kisui-terminal $current から $next に上げてリリースする"
 
       - name: コミットしてタグを打ち、main に取り込む
         id: tag
@@ -162,7 +149,6 @@ jobs:
     uses: ./.github/workflows/build.yml
     with:
       version: ${{ needs.prepare.outputs.version }}
-      shj_version: ${{ needs.prepare.outputs.shj_version }}
       tag: v${{ needs.prepare.outputs.version }}
       ref: ${{ needs.prepare.outputs.sha }}
     secrets:

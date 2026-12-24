@@ -1,9 +1,8 @@
 # 依存を上げる PR を週に 1 度出す。人が確かめてマージする（自動マージはしない）。
 #   github-actions … ワークフローの action。実際に動く commit は .github/workflows/actions.lock にあり、
 #                    Dependabot は同じ PR でそれも作り直す
-#   nix            … flake.lock の input のうち、nixpkgs と shijimi-editor（同梱する shj）以外。その 3 つは
-#                    update-flake.yml が毎日上げる（nixpkgs は Hydra が通した channel を追うので待たなくてよく、
-#                    shj は shijimi-editor のリリースをそのまま同梱するため）
+#   nix            … flake.lock の input のうち、nixpkgs 以外。nixpkgs は update-flake.yml が毎日上げる
+#                    （Hydra が通した channel を追うので待たなくてよいため）
 #   gomod          … go.mod（kisui と shj）。上げたら gomod2nix.toml も作り直す（AGENTS.md の「Dependencies」）
 #   cargo          … Cargo.lock（workspace の根）。ui/gui/src-tauri/Cargo.toml の =x.y.z の固定を書き換えて上げる
 #   npm            … package-lock.json
@@ -35,8 +34,6 @@ updates:
       default-days: 7
     ignore:
       - dependency-name: nixpkgs
-      - dependency-name: shijimi-editor
-      - dependency-name: shijimi-editor-nightly
     groups:
       inputs:
         patterns: ["*"]

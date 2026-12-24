@@ -8,9 +8,8 @@ name: nightly 版を配る
 #   （0408254 など）に semver の決まりに反し、Tauri が版を読めなくなるのを避けるため（git describe と同じ付け方）。
 #   Cargo.toml は書き換えず、v<版> のタグも打たない
 #   （pre-release が持つタグ nightly だけを、そのコミットに付け直す）。
-# - 同梱する shj は、shijimi-editor の pre-release nightly の shj（その時点の版）。
-# - 前の nightly から main にコミットが無く、shijimi-editor の nightly も進んでいなければ何もしない
-#   （workflow_dispatch の force で作り直せる）。
+# - 同梱する shj は、同じコミットの apps/shijimi-editor/ から作った shj-nightly。shj だけの nightly は shijimi-editor-nightly.yml。
+# - 前の nightly から出すコミットが変わらなければ何もしない（workflow_dispatch の force で作り直せる）。
 
 on:
   workflow_dispatch:
@@ -37,7 +36,6 @@ jobs:
     outputs:
       sha: ${{ steps.ver.outputs.sha }}
       version: ${{ steps.ver.outputs.version }}
-      shj_version: ${{ steps.ver.outputs.shj_version }}
       skip: ${{ steps.ver.outputs.skip }}
     steps:
       - name: main 以外では実行しない
@@ -87,25 +85,15 @@ jobs:
           version="$base-nightly.$date.g$short"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
-          # 同梱する shj は shijimi-editor の pre-release nightly のもの。版はその本文の「- Version: `…`」
-          shj_version=$(gh release view nightly --repo mm1995tk/shijimi-editor --json body -q .body \
-            | sed -n 's/^- Version: `\(.*\)`$/\1/p')
-          if [[ ! "$shj_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-nightly\.[0-9]{8}\.[0-9a-f]+$ ]]; then
-            echo "::error::shijimi-editor の nightly の版を読めませんでした: $shj_version"
-            exit 1
-          fi
-          echo "shj_version=$shj_version" >> "$GITHUB_OUTPUT"
-
-          # 前の nightly のコミットと shj の版は pre-release の本文の「Commit:」「Shj:」から読む。
+          # 前の nightly のコミットは pre-release の本文の「Commit:」から読む。
           # pre-release が無い（最初の実行・手で消した）ときは作る
           body=$(gh release view nightly --repo "$GITHUB_REPOSITORY" --json body -q .body 2>/dev/null || true)
           prev=$(printf '%s\n' "$body" | sed -n 's/^Commit: \([0-9a-f]\{40\}\)$/\1/p')
-          prev_shj=$(printf '%s\n' "$body" | sed -n 's/^Shj: \(.*\)$/\1/p')
-          if [ "$prev" = "$sha" ] && [ "$prev_shj" = "$shj_version" ] && [ "$FORCE" != "true" ]; then
-            echo "前の nightly（$prev、shj $prev_shj）から何も進んでいないので何もしない"
+          if [ "$prev" = "$sha" ] && [ "$FORCE" != "true" ]; then
+            echo "前の nightly（$prev）と同じコミットなので何もしない"
             echo "skip=true" >> "$GITHUB_OUTPUT"
           else
-            echo "nightly $version（shj $shj_version を同梱）を作る（前の nightly: ${prev:-なし}、shj ${prev_shj:-なし}）"
+            echo "nightly $version を作る（前の nightly: ${prev:-なし}）"
             echo "skip=false" >> "$GITHUB_OUTPUT"
           fi
 
@@ -117,7 +105,6 @@ jobs:
     uses: ./.github/workflows/build.yml
     with:
       version: ${{ needs.check.outputs.version }}
-      shj_version: ${{ needs.check.outputs.shj_version }}
       tag: nightly
       ref: ${{ needs.check.outputs.sha }}
       channel: nightly

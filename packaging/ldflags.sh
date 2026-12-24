@@ -21,18 +21,9 @@ ldflags() {
   printf '%s' "-s -w -X github.com/mm1995tk/kisui-terminal/core/buildinfo.Version=$base_version -X github.com/mm1995tk/kisui-terminal/core/buildinfo.Commit=$commit -X github.com/mm1995tk/kisui-terminal/core/buildinfo.Channel=$channel"
 }
 
-# shj_tag SHJ_VERSION: the tag of the Release of shijimi-editor that has the shj of that
-# version: vX.Y.Z, or the moving pre-release nightly for X.Y.Z-nightly.<yyyymmdd>.<sha> (shijimi-editor's version, without g).
-shj_tag() {
-  if [[ "$1" == *-nightly.* ]]; then
-    printf 'nightly'
-  else
-    printf 'v%s' "$1"
-  fi
-}
-
-# shj_name SHJ_VERSION OS CPU: the name of the shj in that Release (and of the one
-# install.rs puts on a remote machine): shj-<os>-<cpu>, or shj-nightly-<os>-<cpu>.
+# shj_name VERSION OS CPU: the name of the shj that apps/shijimi-editor/packaging/build-shj.sh
+# builds for a kisui of VERSION (and of the one install.rs puts on a remote machine):
+# shj-<os>-<cpu>, or shj-nightly-<os>-<cpu> for a nightly.
 shj_name() {
   if [[ "$1" == *-nightly.* ]]; then
     printf 'shj-nightly-%s-%s' "$2" "$3"

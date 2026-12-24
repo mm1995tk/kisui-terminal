@@ -1,18 +1,19 @@
-name: nightly 版を配る
+name: shijimi-editor の nightly 版を配る
 
-# main のコミットを nightly 版として配る（#252, #254）。
+# main のコミットから、shijimi-editor（shj）だけの nightly 版を配る。kisui-terminal の nightly（nightly.yml）とは別のもの。
 # 定時では動かさない。毎日、release-gate（AGENTS.md の「リリース」）が診断を終えたコミットを入力 ref に渡して起動する。
 # ref は diagnosed ブランチの上のもの（診断を終えたもの）に限る。
 #
-# - npm：packaging/npm/pack.sh で作った tarball を publish する。shijimi-editor-<os>-<cpu>（安定版と共有）は dist-tag `nightly` で、
-#   `latest` には触らない。nightly 専用の shijimi-editor-nightly は `latest` だけを今回の版に合わせる（#260）。dist-tag `nightly` は使わない。
-# - GitHub：`nightly` という名前の pre-release を 1 つ持ち、毎回その assets（shj-nightly-<os>-<cpu>）と
-#   本文（版・コミット・日付）を差し替える。
-# - 前の nightly と同じコミットなら何もしない（workflow_dispatch の force で作り直せる）。
+# - npm：apps/shijimi-editor/packaging/npm/pack.sh で作った tarball を publish する。shijimi-editor-<os>-<cpu>（安定版と共有）は
+#   dist-tag `nightly` で、`latest` には触らない。nightly 専用の shijimi-editor-nightly は `latest` だけを今回の版に合わせる。
+#   dist-tag `nightly` は使わない。
+# - GitHub：`shj-nightly` という名前の pre-release を 1 つ持ち、毎回その assets（shj-nightly-<os>-<cpu>）と
+#   本文（版・コミット・日付）を差し替える（`nightly` は kisui-terminal の pre-release）。
+# - 前の nightly と同じコミットか、その間に shj の中身（apps/shijimi-editor/ と go.mod）が変わっていなければ何もしない
+#   （workflow_dispatch の force で作り直せる）。
 #
-# 版は X.Y.Z-nightly.<yyyymmdd>.<sha>。X.Y.Z は flake.nix の version で、flake.nix は書き換えない。
-# vX.Y.Z のタグは打たない（pre-release が持つタグ `nightly` だけを、そのコミットに付け直す）。
-# release.yml（通常のリリース）と「毎日のリリース判定」は変えない。
+# 版は X.Y.Z-nightly.<yyyymmdd>.<sha>。X.Y.Z は apps/shijimi-editor/ui/internal/buildinfo/VERSION で、書き換えない。
+# shj-vX.Y.Z のタグは打たない（pre-release が持つタグ `shj-nightly` だけを、そのコミットに付け直す）。
 
 on:
   workflow_dispatch:
@@ -30,7 +31,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: nightly
+  group: shijimi-editor-nightly
 
 jobs:
   # 版を決め、前の nightly から進んでいなければ後のジョブを飛ばす
@@ -85,12 +86,17 @@ jobs:
           FORCE: ${{ inputs.force }}
           SHA: ${{ steps.target.outputs.sha }}
         run: |
-          base=$(sed -n 's/^ *version = "\([0-9]*\.[0-9]*\.[0-9]*\)";$/\1/p' flake.nix)
-          if [ "$(printf '%s\n' "$base" | wc -l)" != 1 ] || [ -z "$base" ]; then
-            echo "::error::flake.nix から X.Y.Z 形式の version を1つ読めませんでした"
+          base=$(cat apps/shijimi-editor/ui/internal/buildinfo/VERSION)
+          if [[ ! "$base" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::apps/shijimi-editor/ui/internal/buildinfo/VERSION から X.Y.Z 形式の版を読めませんでした: $base"
             exit 1
           fi
-          # 日付はコミットの日付（UTC）。flake.nix の nightly の版（lastModifiedDate）と同じ付け方
+          # 最初に配る前の準備が終わっていなければ止める（npm の登録が無いまま、途中まで配らないため）
+          if ! git rev-parse --verify --quiet "refs/tags/shj-v$base^{commit}" >/dev/null; then
+            echo "::error::タグ shj-v$base がありません。配り始める前の準備が終わっていません（apps/shijimi-editor/docs/releasing.md の「最初の 1 回」）"
+            exit 1
+          fi
+          # 日付はコミットの日付（UTC）。Nix の nightly の版（lastModifiedDate）と同じ付け方
           date=$(TZ=UTC git log -1 --format=%cd --date=format-local:%Y%m%d)
           sha=$(git rev-parse --short HEAD)
           version="$base-nightly.$date.$sha"
@@ -98,10 +104,11 @@ jobs:
 
           # 前の nightly のコミットは pre-release の本文の「Commit: <sha>」から読む。
           # pre-release が無い（最初の実行・手で消した）ときは作る
-          prev=$(gh release view nightly --repo "$GITHUB_REPOSITORY" --json body -q .body 2>/dev/null \
+          prev=$(gh release view shj-nightly --repo "$GITHUB_REPOSITORY" --json body -q .body 2>/dev/null \
             | sed -n 's/^Commit: \([0-9a-f]\{40\}\)$/\1/p' || true)
-          if [ "$prev" = "$SHA" ] && [ "$FORCE" != "true" ]; then
-            echo "前の nightly（$prev）と同じコミットなので何もしない"
+          if [ "$FORCE" != "true" ] && [ -n "$prev" ] && git cat-file -e "$prev^{commit}" 2>/dev/null \
+            && git diff --quiet "$prev" "$SHA" -- apps/shijimi-editor go.mod go.sum; then
+            echo "前の nightly（$prev）から shj の中身が変わっていないので何もしない"
             echo "skip=true" >> "$GITHUB_OUTPUT"
           else
             echo "nightly $version を作る（前の nightly: ${prev:-なし}）"
@@ -123,7 +130,9 @@ jobs:
       - name: パッケージを作る
         env:
           VERSION: ${{ needs.check.outputs.version }}
-        run: nix develop --command packaging/npm/pack.sh "$VERSION" "$RUNNER_TEMP/npm"
+        run: |
+          nix develop --command apps/shijimi-editor/packaging/build-shj.sh nightly "$RUNNER_TEMP/shj"
+          nix develop --command apps/shijimi-editor/packaging/npm/pack.sh "$VERSION" "$RUNNER_TEMP/shj" "$RUNNER_TEMP/npm"
       # tarball のまま渡す（upload-artifact は zip にするとき実行権限を落とすので、bin/shj の権限は tarball の中に残す）
       - uses: actions/upload-artifact@v7.0.2
         with:
@@ -139,7 +148,7 @@ jobs:
     permissions:
       contents: read
       # npm の Trusted Publishing（OIDC）に使う。トークンは Secrets に置かない。
-      # npm 側で、この workflow（nightly.yml）を shijimi-editor-nightly と shijimi-editor-<os>-<cpu> の
+      # npm 側で、このリポジトリのこの workflow（shijimi-editor-nightly.yml）を shijimi-editor-nightly と shijimi-editor-<os>-<cpu> の
       # Trusted Publisher に登録しておく
       id-token: write
     steps:
@@ -179,8 +188,8 @@ jobs:
           echo "shijimi-editor の dist-tags:"
           npm view shijimi-editor dist-tags
 
-  # npm-pack がビルドした shj-nightly を、GitHub の pre-release「nightly」にも置く。
-  # pre-release は作り直す（古い assets を残さず、公開日時もその日になる）。タグ nightly はそのコミットに付け直す
+  # npm-pack がビルドした shj-nightly を、GitHub の pre-release「shj-nightly」にも置く。
+  # pre-release は作り直す（古い assets を残さず、公開日時もその日になる）。タグ shj-nightly はそのコミットに付け直す
   release:
     needs: [check, npm-pack]
     runs-on: ubuntu-latest
@@ -205,13 +214,12 @@ jobs:
             platform="${platform#shijimi-editor-}"
             tar -xzf "$f" -O package/bin/shj > "assets/shj-nightly-$platform"
           done
-          # 取ったあとに値を確かめられるよう、checksums（sha256sum の形式）も置く。kisui-terminal が ssh 先に入れる shj は kisui-terminal の nightly にある（mm1995tk/kisui-terminal）
+          # 取ったあとに値を確かめられるよう、checksums（sha256sum の形式）も置く。kisui-terminal が ssh 先に入れる shj は、kisui-terminal の Release にある別のもの（build.yml）
           (cd assets && sha256sum shj-nightly-* > SHA256SUMS)
           date=$(date -u +%Y-%m-%d)
-          # check ジョブは本文の「Commit: <sha>」の行で前の nightly を見分け、kisui-terminal の nightly.yml は
-          # 「- Version: `…`」の行で同梱する shj の版を読むので、形を変えない
+          # check ジョブは本文の「Commit: <sha>」の行で前の nightly を見分けるので、形を変えない
           {
-            echo "main のコミットを nightly 版として毎日ビルドしたものです。安定版は [Releases](https://github.com/$GITHUB_REPOSITORY/releases/latest) を見てください。"
+            echo "shijimi-editor（\`shj\`）を、main のコミットから毎日ビルドしたものです。安定版は \`npm install -g shijimi-editor\` か、\`shj-v\` で始まる [Release](https://github.com/$GITHUB_REPOSITORY/releases?q=shj-v) です。"
             echo
             echo "- Version: \`$VERSION\`"
             echo "- Commit: https://github.com/$GITHUB_REPOSITORY/commit/$SHA"
@@ -224,12 +232,12 @@ jobs:
             echo
             echo "Commit: $SHA"
           } > notes.md
-          if gh release view nightly --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release delete nightly --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
+          if gh release view shj-nightly --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release delete shj-nightly --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
           fi
-          gh release create nightly assets/* \
+          gh release create shj-nightly assets/* \
             --repo "$GITHUB_REPOSITORY" \
             --target "$SHA" \
             --prerelease \
-            --title "nightly ($VERSION)" \
+            --title "shijimi-editor nightly ($VERSION)" \
             --notes-file notes.md
