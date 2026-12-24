@@ -530,6 +530,7 @@ export function createFeatures(deps: {
     store,
     gws: workspaces.gws,
     currentGws: workspaces.currentGws,
+    arrival: workspaces.arrival,
     shown: shownTab,
     lastTerm: () => {
       const f = workspaces.focus();
@@ -547,7 +548,7 @@ export function createFeatures(deps: {
       // 一覧が空のマシンにワークスペースを作った直後の、そこへ移る返事を待っていたら、それに戻されないようにする
       workspaces.cancelSwitch();
       browserTabs.setTabs((s) => showTab(s, gid, null));
-      workspaces.enter(gid, t);
+      workspaces.enter(gid, t, "app");
       focusTerminal();
     },
   });

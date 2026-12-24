@@ -166,8 +166,10 @@ export function createTabs(deps: {
         ? showTab(s, gid, ref.id)
         : showView(s, gid, ref.id),
     );
-    if (inside) focusTerminal();
-    else {
+    if (inside) {
+      deps.workspaces.chosen();
+      focusTerminal();
+    } else {
       const t = repTerm(g, f, (m) => states()[m]?.kind === "connected");
       if (t) void switchWorkspace(t.target, t.ws);
       else showGws(gid);

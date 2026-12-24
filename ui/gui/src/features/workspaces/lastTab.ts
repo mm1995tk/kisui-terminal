@@ -4,8 +4,9 @@
 // 「ローカル」より後につながるので、ssh の先のタブを選んでいても、先に「ローカル」のタブに入る。入ると、そのワークスペースで最後に
 // 使ったターミナルのタブ（Gws.term）も書き換わり、選んでいたタブはどこにも残らない。そこで、選んでいたタブを別に覚えておき、
 // そのマシンにつながって一覧に出てから、戻る。
-// - 戻るのを待つ間に入っているタブは、仮に出しているだけなので、覚えない（つながる前に終了しても、次の起動でまた待つ）。
-// - 待つ間に、人が何か操作した・別のタブが選ばれたら、もう戻らない（見ているものを、後から替えない）。そのとき出しているタブを覚える。
+// - 戻るのを待つ間にアプリが自分で入ったタブは、仮に出しているだけなので、覚えない（つながる前に終了しても、次の起動でまた待つ）。
+// - 待つ間に、出ているタブを見て人が何か操作した・人が（`kisui` コマンドからでも）タブを選んだ・作ったら、もう戻らない（見ているものを、
+//   後から替えない）。そのとき出しているタブを覚える。どのタブもまだ出ていない間に選んだときも同じ。
 // - 起動したときは、どのワークスペースもターミナルから始める（apps/browser/features/tabs.ts の views）ので、覚えるのはターミナルのタブだけ。
 //   ページのタブを出している間は、起動したときに代わりに出すターミナルのタブを覚える。
 import { batch, createEffect } from "solid-js";
@@ -13,6 +14,7 @@ import { batch, createEffect } from "solid-js";
 import type { WorkspaceId } from "../../infrastructure/rpc/protocol.ts";
 import type { KeyLike } from "../commands/guiKeys.ts";
 import type { KeyValueStore } from "../keyValueStore.ts";
+import type { Arrival } from "./controller.ts";
 import { displayTabOf } from "./mixed.ts";
 import {
   gwsOfTerm,
@@ -102,6 +104,8 @@ export function createLastTab(deps: {
   gws: () => GwsState;
   /** 今いるワークスペース（起動した直後で、まだ無ければ undefined） */
   currentGws: () => Gws | undefined;
+  /** 今いる所を最後に決めたのは、人か、アプリか（controller.ts の arrival。決めるたびに新しい値） */
+  arrival: () => Arrival | undefined;
   /** 今出しているタブ（無ければ undefined） */
   shown: () => TabRef | undefined;
   /** 今いるワークスペースで最後に使ったターミナルのタブ */
@@ -119,6 +123,8 @@ export function createLastTab(deps: {
   let wanted = loadLastTab(deps.store);
   /** 待つ間に、仮に出しているタブを指す字（まだ何も出していなければ undefined） */
   let landed: string | undefined;
+  /** 仮に出しているタブに、アプリが入ったときの印（deps.arrival の値） */
+  let landedBy: Arrival | undefined;
 
   /** 覚えてあるタブ */
   let saved = keyOf(wanted);
@@ -148,12 +154,16 @@ export function createLastTab(deps: {
   // 出しているタブが替わったら、覚える
   createEffect(() => {
     const n = now();
+    const by = deps.arrival();
+    // 人が選んだ。移り終えるのを待たない（返事を待つ間に ssh の先につながっても、戻らない）
+    if (by?.by === "user") wanted = undefined;
     if (!n) return;
     if (wanted) {
       const arrived = keyOf(n.tab) === keyOf(wanted);
-      // 仮に出しているだけの間は、覚えない
-      if (!arrived && (landed === undefined || landed === n.at)) {
+      // アプリが入った所を仮に出しているだけの間は、覚えない（アプリが入り直したら、そこが新しい仮の所）
+      if (!arrived && (by !== landedBy || landed === n.at)) {
         landed = n.at;
+        landedBy = by;
         return;
       }
       wanted = undefined;
