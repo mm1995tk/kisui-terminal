@@ -233,7 +233,7 @@ func (w *wsManager) create(from, dir, startDir string, requireDir bool, cmd tabC
 	if !requireDir {
 		dir = w.firstDir(from, dir, startDir)
 	}
-	return w.createLocked(newWorkspaceID(), dir, "", tabCommand{argv: cmd.argv, env: env, name: name, shell: cmd.shell, closeOnExit: cmd.closeOnExit, ancestors: cmd.ancestors})
+	return w.createLocked(newWorkspaceID(), dir, "", tabCommand{paneID: "", argv: cmd.argv, env: env, name: name, shell: cmd.shell, closeOnExit: cmd.closeOnExit, ancestors: cmd.ancestors})
 }
 
 // firstDir は、requireDir でないときに、最初のターミナルを始めるフォルダを決める（recomputeMu を持って呼ぶ）。
@@ -257,6 +257,8 @@ func (w *wsManager) firstDir(from, dir, startDir string) string {
 // tabCommand は、新しいワークスペースの最初のターミナルで動かすコマンド（空ならシェル）と、その環境変数（"NAME=value"）・名前、
 // ワークスペースが覚えるシェル（Window が渡したもの。書いた形のまま。空なら無し）。
 type tabCommand struct {
+	// paneID は、最初のターミナルの id（止まった serve のワークスペースを作り直すとき。termStart.id）。空なら新しい番号を振る
+	paneID    string
 	argv, env []string
 	name      string
 	shell     string
@@ -286,7 +288,7 @@ func (w *wsManager) createLocked(wsID, dir, label string, cmd tabCommand) (id, t
 		layout:    nil,
 	}
 	w.mu.Unlock()
-	t, err := w.srv.terms.start(termStart{cols: 80, rows: 24, dir: dir, shell: w.usableShell(cmd.shell), env: cmd.env, wsID: st.id, keepOnExit: len(cmd.argv) > 0 && !cmd.closeOnExit, argv: cmd.argv, name: cmd.name, ancestors: cmd.ancestors})
+	t, err := w.srv.terms.start(termStart{id: cmd.paneID, cols: 80, rows: 24, dir: dir, shell: w.usableShell(cmd.shell), env: cmd.env, wsID: st.id, keepOnExit: len(cmd.argv) > 0 && !cmd.closeOnExit, argv: cmd.argv, name: cmd.name, ancestors: cmd.ancestors})
 	if err != nil {
 		return "", "", err
 	}
@@ -752,7 +754,7 @@ func (ss *session) workspaceRequest(req *rpc.Message) (res any, err error, handl
 		if len(req.Params) > 0 {
 			_ = json.Unmarshal(req.Params, &cp) // 形が違えば dir 無し（start_dir）
 		}
-		id, termID, err := w.create(cp.From, cp.Dir, cp.StartDir, cp.RequireDir, tabCommand{argv: cp.Argv, env: cp.Env, name: cp.Name, shell: cp.Shell, closeOnExit: cp.CloseOnExit, ancestors: w.srv.adoptLineage(cp.Ancestry)})
+		id, termID, err := w.create(cp.From, cp.Dir, cp.StartDir, cp.RequireDir, tabCommand{paneID: "", argv: cp.Argv, env: cp.Env, name: cp.Name, shell: cp.Shell, closeOnExit: cp.CloseOnExit, ancestors: w.srv.adoptLineage(cp.Ancestry)})
 		if err != nil {
 			return nil, err, true
 		}

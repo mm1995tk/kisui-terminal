@@ -34,7 +34,8 @@ func StatePath() (string, error) {
 
 // savedPane は保存するターミナルのペイン 1 つ。
 type savedPane struct {
-	// ID は保存したときのペインの id。Layout と Focus が指す。起動し直すと、ペインには新しい id を振る
+	// ID は保存したときのペインの id。Layout と Focus が指す。起動し直しても、同じ id で作り直す（Window が覚えている
+	// ペインの並びが、そのまま使えるように）
 	ID string `json:"id"`
 	// Cwd はそのシェルの最後の cwd（絶対パス）。分からなければ省く（start_dir で始める）
 	Cwd string `json:"cwd,omitempty"`
@@ -258,6 +259,7 @@ func (w *wsManager) restore() {
 	w.mu.Lock()
 	w.restoring = true
 	w.mu.Unlock()
+	w.srv.terms.reserveSaved(list)
 	for _, x := range list {
 		w.restoreWorkspace(x)
 	}
@@ -267,8 +269,9 @@ func (w *wsManager) restore() {
 	w.recomputeLocked() // 足したペインと配置を一覧に入れて、保存する
 }
 
-// restoreWorkspace は、保存していたワークスペース x を同じ id で作り直す：ペインそれぞれでシェルを始め、保存したときの
-// ペインの id を新しい id に付け替えて、配置とフォーカスを入れる。recomputeMu を持って呼ぶ（restore の途中）。
+// restoreWorkspace は、保存していたワークスペース x を同じ id で作り直す：ペインそれぞれで、保存したときと同じ id のシェルを始め、
+// 配置とフォーカスを入れる。同じ id を使えなかったペイン（id の形が違う・重なっている）は、振った id に付け替える。
+// recomputeMu を持って呼ぶ（restore の途中）。
 // 作れなければ、ログに書いて、そのワークスペースを戻さない。
 func (w *wsManager) restoreWorkspace(x savedWS) {
 	panes := x.Panes
@@ -290,6 +293,7 @@ func (w *wsManager) restoreWorkspace(x savedWS) {
 		label = ""
 	}
 	_, first, err := w.createLocked(x.ID, dirOf(panes[0]), label, tabCommand{
+		paneID:      panes[0].ID,
 		shell:       x.Shell,
 		argv:        nil,
 		env:         nil,
@@ -301,13 +305,14 @@ func (w *wsManager) restoreWorkspace(x savedWS) {
 		w.srv.log.Warn("restore workspace", "workspace", x.ID, "err", err)
 		return
 	}
-	// 保存したときの id -> 作り直したペインの id
+	// 保存したときの id -> 作り直したペインの id（ふつうは同じ）
 	ids := map[string]string{}
 	if panes[0].ID != "" {
 		ids[panes[0].ID] = first
 	}
 	for _, p := range panes[1:] {
 		t, err := w.srv.terms.start(termStart{
+			id:         p.ID,
 			cols:       80,
 			rows:       24,
 			dir:        dirOf(p),

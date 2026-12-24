@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -77,7 +78,7 @@ func TestWorkspacesRestoredAfterShutdown(t *testing.T) {
 
 	srv1, sock1 := startFastWith(t, withState)
 	c1, _ := termClient(t, sock1)
-	a, _ := createWS(t, c1) // start_dir（~）のまま
+	a, aFirst := createWS(t, c1) // start_dir（~）のまま
 	b, bFirst := createWS(t, c1)
 	cd(t, c1, bFirst, sub)
 	waitFor(t, "folder", func() bool { return folderOfWS(t, c1, b) == repo })
@@ -124,6 +125,10 @@ func TestWorkspacesRestoredAfterShutdown(t *testing.T) {
 	if len(xa.Terms) != 1 || len(xb.Terms) != 2 {
 		t.Fatalf("panes: a %+v b %+v", xa.Terms, xb.Terms)
 	}
+	// ペインの id も同じ（Window が覚えている並びが使える）。新しいペインは、保存した番号の先から振る
+	if xa.Terms[0] != aFirst || !slices.Equal(xb.Terms, []string{bFirst, bSplit}) {
+		t.Errorf("pane ids: a %v b %v, want %s and %s %s", xa.Terms, xb.Terms, aFirst, bFirst, bSplit)
+	}
 	for _, id := range []string{xa.Terms[0], xb.Terms[0], xb.Terms[1]} {
 		if !termAlive(t, c2, id) {
 			t.Errorf("pane %s is not running", id)
@@ -154,6 +159,31 @@ func TestWorkspacesRestoredAfterShutdown(t *testing.T) {
 	}
 	if srv2.terms.count() != 3 {
 		t.Errorf("terminals: %d", srv2.terms.count())
+	}
+}
+
+// 作り直すペインの id は、保存したときのもの。使えない id（形が違う・重なっている・無い）だけ、保存したどの番号よりも後の番号になる。
+func TestRestoredPaneIDs(t *testing.T) {
+	t.Setenv("HOME", normalizePath(t.TempDir()))
+	state := filepath.Join(t.TempDir(), "workspaces.json")
+	data := `{"version":2,"workspaces":[` +
+		`{"id":"w1"},` +
+		`{"id":"w2","panes":[{"id":"t7"},{"id":"t2"}],"layout":{"dir":"down","ratio":0.3,"a":{"pane":"t2"},"b":{"pane":"t7"}}},` +
+		`{"id":"w3","panes":[{"id":"t7"},{"id":"pane"}]}]}`
+	if err := os.WriteFile(state, []byte(data), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, sock := startFastWith(t, func(o *Options) { o.StatePath = state })
+	c, _ := termClient(t, sock)
+	l := listWS(t, c)
+	for id, want := range map[string][]string{"w1": {"t8"}, "w2": {"t2", "t7"}, "w3": {"t9", "t10"}} {
+		x := l.find(id)
+		if x == nil || !slices.Equal(x.Terms, want) {
+			t.Errorf("%s: %+v, want %v", id, x, want)
+		}
+	}
+	if id := createTerm(t, c, map[string]any{"workspaceId": "w1"}); id != "t11" {
+		t.Errorf("a new pane: %s", id)
 	}
 }
 

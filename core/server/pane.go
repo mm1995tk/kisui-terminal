@@ -280,6 +280,7 @@ func (w *wsManager) splitPane(claim *paneShj, wsID string, rq ctl.PaneRequest) (
 	}
 	// shj が足すペインは、その shj が動いているペインが作ったペインとして数える（panereach.go）
 	t, err := w.srv.terms.start(termStart{
+		id:         "",
 		cols:       80,
 		rows:       24,
 		dir:        dir,
