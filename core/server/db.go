@@ -313,13 +313,16 @@ func (s *Server) dbWith(ctx context.Context, p dbLogin, what string, run bool, f
 		if t != nil {
 			defer m.leaveTab(p.tab.id, t)
 			err := f(ctx, conf, t.sess)
-			if serr := t.sess.Settle(context.WithoutCancel(ctx)); serr != nil {
+			if serr := settle(ctx, t.sess); serr != nil {
 				m.dropTab(p.tab.id, t)
 				if err == nil {
 					err = serr
 				}
 			}
 			if err != nil {
+				if e, ok := errors.AsType[*db.Error](err); ok && e.Kind == db.KindLoginClosed {
+					m.dropTab(p.tab.id, t)
+				}
 				s.log.Info(what+" failed", "connection", c.Name, "variant", c.Variant, "actor", actor)
 				return dbQueryError(ctx, err, db.SourceMemory)
 			}
@@ -339,7 +342,7 @@ func (s *Server) dbWith(ctx context.Context, p dbLogin, what string, run bool, f
 		if err := f(ctx, conf, sess); err != nil || p.tab == nil || !db.KeepsState(c.Kind, p.tab.sql) {
 			return false, err
 		}
-		if err := sess.Settle(context.WithoutCancel(ctx)); err != nil {
+		if err := settle(ctx, sess); err != nil {
 			return false, err
 		}
 		// 取り消された（タブを閉じた）ものは残さない。

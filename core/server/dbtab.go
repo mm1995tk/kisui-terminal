@@ -26,8 +26,15 @@ import (
 // dbTabIdle は、残したログインを、次の文が来ないまま持っておく時間。
 const dbTabIdle = 30 * time.Minute
 
-// dbKindLoginClosed は、残したログインがもう無いので文を実行しなかった、という db_error の kind。
-const dbKindLoginClosed = "login_closed"
+// dbSettleTimeout は、文のあとの片付け（db.Session の Settle）を待つ時間。DB が返事をしないときに、タブの番を持ち続けないため。
+const dbSettleTimeout = 10 * time.Second
+
+// settle は、取り消された文のあとでも、sess の片付けをする。
+func settle(ctx context.Context, sess db.Session) error {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), dbSettleTimeout)
+	defer cancel()
+	return sess.Settle(ctx)
+}
 
 // dbTabUse は、DB のタブの文 1 つ。
 type dbTabUse struct {
@@ -52,7 +59,7 @@ type dbTab struct {
 
 func errDBLoginClosed() *rpc.Error {
 	e := rpc.Errorf(rpc.CodeDBError, "the login that held what SET left was closed, so the statement was not run; run the SET again")
-	e.Data, _ = json.Marshal(map[string]any{"kind": dbKindLoginClosed})
+	e.Data, _ = json.Marshal(map[string]any{"kind": db.KindLoginClosed})
 	return e
 }
 

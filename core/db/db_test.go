@@ -528,6 +528,39 @@ func TestSchemaOnAKeptSession(t *testing.T) {
 	}
 }
 
+// The same for MySQL: "" goes back to the database of the login, and is refused
+// when the login has none.
+func TestDatabaseOnAKeptSession(t *testing.T) {
+	c := dbtest.Login(dbtest.MySQL(t))
+	opts := func(schema string) QueryOptions {
+		return QueryOptions{MaxRows: 0, Offset: 0, OrderBy: 0, Desc: false, Schema: schema, rowLimit: 0}
+	}
+	s := open(t, c)
+	for _, x := range []struct{ sql, schema, want string }{
+		{"SELECT DATABASE()", "information_schema", "information_schema"},
+		{"SELECT DATABASE()", "", c.Database},
+		{"USE information_schema", "", ""},
+		{"SELECT DATABASE()", "", "information_schema"},
+	} {
+		res, err := s.Query(context.Background(), x.sql, opts(x.schema))
+		if err != nil {
+			t.Fatalf("%s: %v", x.sql, err)
+		}
+		if x.want != "" && cells(res)[0][0] != x.want {
+			t.Errorf("schema %q: %v, want %s", x.schema, cells(res), x.want)
+		}
+	}
+	c.Database = ""
+	s = open(t, c)
+	if _, err := s.Query(context.Background(), "SELECT 1", opts("information_schema")); err != nil {
+		t.Fatal(err)
+	}
+	_, err := s.Query(context.Background(), "SELECT 1", opts(""))
+	if e, ok := errors.AsType[*Error](err); !ok || e.Kind != KindLoginClosed {
+		t.Errorf("back to no database: %v", err)
+	}
+}
+
 // COPY is refused before it reaches the server: `COPY ... FROM STDIN` would
 // wait for ever for data.
 func TestCopyIsRefused(t *testing.T) {

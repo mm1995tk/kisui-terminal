@@ -179,6 +179,7 @@ func TestCatalogOf(t *testing.T) {
 		TruncatedCells: false,
 		RowsAffected:   nil,
 		ElapsedMs:      0,
+		LoginKept:      false,
 	}
 	cat := catalogOf(res, func(k string) TableKind {
 		if k == "v" {

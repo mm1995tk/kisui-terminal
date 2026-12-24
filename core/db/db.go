@@ -79,8 +79,8 @@ type QueryOptions struct {
 	// search_path of the login, MySQL runs USE with it. It is set before
 	// the statement, because a statement usually has a login of its own (see
 	// the package comment). On a session that ran statements before,
-	// PostgreSQL sets it only when it differs from the one before, so that a
-	// SET search_path of the user stays.
+	// it is set only when it differs from the one before, so that a SET
+	// search_path or a USE of the user stays.
 	Schema string
 	// rowLimit, when above 0, is the most rows instead of MaxRows, with no
 	// upper bound. Only the queries of this package set it (ReadCatalog),
@@ -187,6 +187,9 @@ const (
 	KindQuery ErrorKind = "query"
 	// KindCancelled: the statement was stopped because its context ended.
 	KindCancelled ErrorKind = "cancelled"
+	// KindLoginClosed: the statement was not run, because the login kept for
+	// it is gone or cannot be used for it. It needs a new login.
+	KindLoginClosed ErrorKind = "login_closed"
 )
 
 // Error is a failure of Open or Query.

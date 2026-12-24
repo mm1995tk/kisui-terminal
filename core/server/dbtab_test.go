@@ -56,7 +56,7 @@ func wantClosed(t *testing.T, what string, err error) {
 		t.Errorf("%s: the statement ran", what)
 		return
 	}
-	if code, data := dbErr(t, err); code != rpc.CodeDBError || data["kind"] != dbKindLoginClosed {
+	if code, data := dbErr(t, err); code != rpc.CodeDBError || data["kind"] != string(db.KindLoginClosed) {
 		t.Errorf("%s: %v", what, err)
 	}
 }
