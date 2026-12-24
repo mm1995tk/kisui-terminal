@@ -1,4 +1,4 @@
-import { Terminal, type UrlClick } from "coneko-term";
+import { createTerminal, type UrlClick } from "coneko-term";
 import {
   createEffect,
   createSignal,
@@ -71,7 +71,7 @@ export function TerminalView(props: {
 }): JSX.Element {
   const env = useTerminalEnv();
   let host!: HTMLDivElement;
-  const term = new Terminal({
+  const term = createTerminal({
     fontFamily: MONO_FONT_FAMILY,
     // macOS の kitty の既定（font_size 11pt）に合わせる。kitty は macOS で 1pt を 1 論理ピクセル（72dpi × 拡大率）として描くので、11pt は 11px。
     // Linux の kitty は 96dpi を基準にするので 11pt はおよそ 14.7px になる。Linux の kitty にはそろえていない
@@ -182,12 +182,12 @@ export function TerminalView(props: {
   // プログラムが、今の位置では受けないと答えたか（dropResponse の operation が null）
   let dropRefused = false;
   const dropPoint = (e: DragEvent) => {
-    const cell = term.cellSize;
+    const cell = term.cellSize();
     if (!cell) return undefined;
     return locate(
       host.getBoundingClientRect(),
       cell,
-      { cols: term.cols, rows: term.rows },
+      { cols: term.cols(), rows: term.rows() },
       { x: e.clientX, y: e.clientY },
     );
   };
@@ -207,7 +207,7 @@ export function TerminalView(props: {
   });
   const onDragOver = (e: DragEvent) => {
     const dt = e.dataTransfer;
-    if (!dt || !term.dropAccepting) return;
+    if (!dt || !term.dropAccepting()) return;
     const at = dropPoint(e);
     if (!at) return;
     e.preventDefault();
@@ -225,7 +225,7 @@ export function TerminalView(props: {
   };
   const onDrop = (e: DragEvent) => {
     const dt = e.dataTransfer;
-    if (!dt || !term.dropAccepting) return;
+    if (!dt || !term.dropAccepting()) return;
     e.preventDefault();
     const at = dropPoint(e);
     const refused = dropRefused;
@@ -267,7 +267,7 @@ export function TerminalView(props: {
   function refit() {
     if (!host.isConnected || host.clientWidth === 0) return;
     term.fit();
-    current?.resize(term.cols, term.rows);
+    current?.resize(term.cols(), term.rows());
   }
 
   // 開いて欄に合わせ終えたか。それまでは link に大きさを送らず、bind もしない
@@ -309,7 +309,7 @@ export function TerminalView(props: {
       term.open(host);
       // サイドバーの幅の上限（panes.ts）が、この字の幅で 20 列を残す
       const reportCell = () => {
-        const c = term.cellSize;
+        const c = term.cellSize();
         if (c) env.cellWidth(c.width);
       };
       reportCell();
@@ -337,7 +337,7 @@ export function TerminalView(props: {
       markDrawn();
       return;
     }
-    link.resize(term.cols, term.rows);
+    link.resize(term.cols(), term.rows());
     clearTimeout(drawnTimer);
     drawnTimer = setTimeout(markDrawn, DRAWN_TIMEOUT_MS);
     link.bind(sink);
