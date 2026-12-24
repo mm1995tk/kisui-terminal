@@ -1,5 +1,5 @@
 // リサイズモード（Cmd+R / Ctrl+Shift+R。#526）のキーの決まり。Main Window（ui/main-window/panes.ts・paneResize.ts）と、
-// Detached Window の Terminal tab（Detached Window の画面の TerminalTab.tsx。#614）の両方が使う。キーは TUI の ui/tui/resize.go と同じ。
+// Detached Window（Detached Window の画面の page.tsx。#614）の両方が使う。キーは TUI の ui/tui/resize.go と同じ。
 // DOM には触らない（node --test で確かめられる）。
 
 import { shortcutCommand } from "../commands/commands.ts";

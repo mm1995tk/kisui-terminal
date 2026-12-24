@@ -104,6 +104,10 @@ App の例：`ui/gui/src/ui/modules/terminal/terminalPanes.tsx`（ターミナ�
 - 外した中身は、元の Tab のすぐ下の Tab になる。ターミナルのタブは、分けた Pane ごと外れる。
 - Detached Window に出しているタブとは並べない。
 
+### Detached Window
+
+並べた Tab は、中身を全部、1 つの Detached Window へ移す。並びの持ち主は Main Window の画面のままで、Detached Window の画面は、渡された並びを同じ土台で描き、変えた並びを Main Window の画面に渡す（[detached-window.md](detached-window.md) の「種類の違う Pane を並べた Tab を移す」）。
+
 ### ページを押したとき
 
 ブラウザのページは OS の WebView なので、押すとキーがページに移り、画面には何も届かない。ページに入れたスクリプト（`browser_keys.js`）が、キーが来たことを殻に知らせ、画面がキーを向けている Pane をそのページにする（`browser-focus`）。知らせは、ほかの知らせと同じく nonce で守る。知らせが届く前にキーが画面に戻っていれば、捨てる。

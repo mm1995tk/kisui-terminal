@@ -217,6 +217,8 @@ Detached Window（タブを 1 つ表示する別の Window）では、リーダ�
 
 リサイズモード（1.3）の `h` `j` `k` `l`・`Tab`・`=`・`Esc` は、Detached Window のターミナルのタブでも同じ（動かせるのはペインどうしの Pane border だけ）。
 
+種類の違うペインを並べたタブ（1.3）では、`a` とペインの Shortcut が、ブラウザと DB のペインにも効く。ブラウザ・DB・別のタブを隣に足すのは、Main Window に戻してから行う（#753）。
+
 ### 1.7 kisui-terminal が割り当てていないキー
 
 次のキーは、ペインの中のプログラムか WebView に任せていて、kisui-terminal は割り当てを持たない。

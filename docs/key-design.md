@@ -99,7 +99,7 @@ Detached Window（タブを 1 つ表示する別の Window。`docs/design/detach
 | 1 | `w` | Main Window を前に出し、Workspace switcher を開く（Main Window の `w` と同じ。ワークスペースを切り替えると、Main Window にそのまま出る） |
 | 1 | `t` | Main Window を前に出し、Workspace switcher を、右のタブの列にキーを置いて開く（Main Window の `t` と同じ） |
 | 1 | `n` | Main Window を前に出し、Workspace switcher を、作るタブの種類を選ぶ間にして開く（Main Window の `n` と同じ） |
-| 1 | `a` | ターミナルのタブの Dialog（Actions for this tab）を、この Window の中に開く。ターミナルのタブを持っているときだけ。ペインの `h` `j` `k` `l` で選ぶ・`Enter` でフォーカスを移す・`H` `J` `K` `L` で入れ替える・`r` でリサイズモードは、Main Window の Dialog と同じキー（5 章の表）。ブラウザのタブ・DB のタブの Dialog は、Main Window にある（その状態を Main Window が持つため） |
+| 1 | `a` | ターミナルのタブの Dialog（Actions for this tab）を、この Window の中に開く。ターミナルのタブを持っているときだけ。ペインの `h` `j` `k` `l` で選ぶ・`Enter` でフォーカスを移す・`H` `J` `K` `L` で入れ替える・`r` でリサイズモードは、Main Window の Dialog と同じキー（5 章の表）。ブラウザのタブ・DB のタブの Dialog は、Main Window にある（その状態を Main Window が持つため）。種類の違うペインを並べたタブ（#753）では、地図にブラウザと DB のペインも並び、同じキーで選ぶ・閉じる・入れ替える。ブラウザ・DB・別のタブを隣に足すのは、Main Window に戻してから行う |
 | 1 | `d` | このタブを Main Window へ戻す。Detached Window は閉じ、Main Window でそのタブを選んで出す |
 
 `w` `t` `n` は、Detached Window に Workspace の一覧もサイドバーも無いので、Main Window を前に出して行う（Detached Window の画面は、Main Window の画面にそう頼むだけで、タブの id などは渡さない。殻の `detached_request`）。Detached Window を閉じると、そのタブも閉じる。Main Window を閉じると、Detached Window も全部閉じる。
