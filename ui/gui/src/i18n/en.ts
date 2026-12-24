@@ -1714,7 +1714,7 @@ export const en = {
   "proxy.empty.browser":
     "Nothing has passed yet. The page was reloaded through the proxy with data of its own, so the logins of the other tabs are not visible here. Open a page or reload it.",
   "proxy.empty.off":
-    "HTTP is off, so nothing is recorded. The traffic of this pane still goes through the proxy unread. Turn HTTP on to record it.",
+    "HTTP is off, so nothing is recorded. The traffic of this pane still goes through the proxy. Turn HTTP on to record it.",
   "proxy.col.method": "Method",
   "proxy.col.status": "Status",
   "proxy.col.url": "Host and path",

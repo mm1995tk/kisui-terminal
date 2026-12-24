@@ -107,16 +107,23 @@ func (sc *proxyScope) info() proxyScopeInfo {
 
 // layers は、傍受している層。
 func (sc *proxyScope) layers() []string {
-	if sc.px.Intercepting() {
+	if sc.px.Recording() {
 		return []string{layerHTTP}
 	}
 	return []string{}
 }
 
-// setLayers は、傍受する層を layers だけにする（知っている層かは checkLayers で確かめておく）。
+// setLayers は、傍受する層を layers だけにする（知っている層かは checkLayers で確かめておく）。http をやめている間、ターミナルの
+// scope は中身を見ずに中継だけをする。内蔵ブラウザのページの scope は、間に入ったまま記録だけをやめる：ページの webview は、
+// このプロキシの認証局の証明書だけを受け入れるので、中継だけにすると HTTPS のページを開けなくなる。
 func (sc *proxyScope) setLayers(layers []string) {
-	sc.px.SetIntercept(slices.Contains(layers, layerHTTP))
+	on := slices.Contains(layers, layerHTTP)
+	sc.px.SetIntercept(on || sc.browser())
+	sc.px.SetRecord(on)
 }
+
+// browser は、内蔵ブラウザのページの scope か。
+func (sc *proxyScope) browser() bool { return sc.termID == "" && sc.wsID == "" }
 
 // checkLayers は、Window の頼んだ層に、この serve の知らないものがあれば断る。
 func checkLayers(layers []string) error {
@@ -199,7 +206,7 @@ func (m *proxyManager) start(key, termID string) (*proxyScope, error) {
 		return nil, rpc.Errorf(rpc.CodeBusy, "server is shutting down")
 	}
 	if sc := m.scopes[key]; sc != nil {
-		sc.px.SetIntercept(true)
+		sc.setLayers([]string{layerHTTP})
 		return sc, nil
 	}
 	if len(m.scopes) >= maxProxyScopes {
@@ -295,12 +302,13 @@ func (m *proxyManager) list() []proxyScopeInfo {
 	return out
 }
 
-// envFor は、ターミナル termID のシェルに渡す環境変数。通していなければ（やめたあとも）nil。
+// envFor は、ターミナル termID のシェルに渡す環境変数。通すものとして作ったターミナルでなければ nil。傍受をやめている間に始め直した
+// シェルにも渡す（また傍受し始めたときに、記録に出るように）。
 func (m *proxyManager) envFor(termID string) []string {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	sc := m.scopes[paneScopePrefix+termID]
-	if sc == nil || m.ca == nil || !sc.px.Intercepting() {
+	if sc == nil || m.ca == nil {
 		return nil
 	}
 	return proxy.Env(fmt.Sprintf("127.0.0.1:%d", sc.port()), m.ca)
@@ -420,7 +428,7 @@ func (ss *session) proxyRequest(req *rpc.Message) (res any, err error, handled b
 	case "proxy.hold":
 		sc := m.get(p.Scope)
 		// 中継だけしている scope は、通していないのと同じに扱う
-		if sc == nil || !sc.px.Intercepting() {
+		if sc == nil || !sc.px.Recording() {
 			return nil, noScope(), true
 		}
 		sc.px.SetHold(p.On)
@@ -490,7 +498,7 @@ func (s *Server) collectProxy(st *handoverState, fds *fdList) error {
 		if err != nil {
 			return fmt.Errorf("proxy %s: %w", sc.key, err)
 		}
-		st.Proxy = append(st.Proxy, handoverProxy{Scope: sc.key, Term: sc.termID, Workspace: sc.wsID, Recording: sc.px.Intercepting(), FD: fd})
+		st.Proxy = append(st.Proxy, handoverProxy{Scope: sc.key, Term: sc.termID, Workspace: sc.wsID, Recording: sc.px.Recording(), FD: fd})
 	}
 	slices.SortFunc(st.Proxy, func(a, b handoverProxy) int { return strings.Compare(a.Scope, b.Scope) })
 	return nil
@@ -521,7 +529,11 @@ func (s *Server) adoptProxy(st *handoverState, ft *fdTable) {
 			continue
 		}
 		sc := m.newScope(hp.Scope, hp.Term, hp.Workspace, ln, ca)
-		sc.px.SetIntercept(hp.Recording && hp.Workspace == "")
+		if hp.Recording && hp.Workspace == "" {
+			sc.setLayers([]string{layerHTTP})
+		} else {
+			sc.setLayers(nil)
+		}
 	}
 }
 

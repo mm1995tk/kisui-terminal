@@ -286,10 +286,10 @@ func TestProxyOfOnePane(t *testing.T) {
 	}
 }
 
-// 傍受する層を切り替える：HTTP をやめると、待ち受け口はそのままで、中身を見ずに中継する。知らない層は断る。
+// 傍受する層を切り替える：HTTP をやめると、待ち受け口はそのままで、記録だけをしない。知らない層は断る。
 func TestProxyLayers(t *testing.T) {
 	up, roots := proxyUpstream(t)
-	_, sock, _ := startProxyServe(t, roots)
+	_, sock, dir := startProxyServe(t, roots)
 	c, _ := termClient(t, sock)
 	ctx := context.Background()
 	st := proxyStart(t, c, map[string]any{"scope": "browser:tab1"})
@@ -303,7 +303,12 @@ func TestProxyLayers(t *testing.T) {
 	if got, err := set(); err != nil || len(got) != 0 {
 		t.Fatalf("turning every layer off: %v %v", got, err)
 	}
-	getThrough(t, up.URL+"/off", st.Port, roots)
+	// 内蔵ブラウザのページは、プロキシの認証局の証明書だけを受け入れる。記録をやめている間も、間に入ったままにする
+	resp, err := viaProxy(t, st.Port, dir).Get(up.URL + "/off")
+	if err != nil {
+		t.Fatalf("a page while http is off: %v", err)
+	}
+	resp.Body.Close()
 	if n := len(proxyFlows(t, c, st.Scope)); n != 0 {
 		t.Fatalf("%d flows recorded while http is off", n)
 	}
