@@ -516,12 +516,17 @@ div.band-main {
   align-items: center;
   gap: 6px;
   height: var(--tab-l1-h);
-  padding-right: 46px;
+  margin-right: 46px;
   font-size: 12px;
+}
+/* 1 行目が狭いときは、マシンの名前、印の字の順に「…」で切り、タブの名前は初めの数文字ぶんを残す。種類の印とマイクの印は縮めない。
+   それでも入りきらない分は、鉛筆と ✕ に重ならないよう、手前で切る */
+button.tab-main > .tab-l1 {
+  overflow-x: clip;
 }
 .tab-title {
   flex: 1;
-  min-width: 0;
+  min-width: 2.5em;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -537,14 +542,17 @@ div.band-main {
   height: 14px;
   object-fit: contain;
 }
-/* マシンの札（アイコン・つながりの丸・マシン名をマシンの色で）。名前が長ければ札を縮める */
+/* マシンの札（アイコン・つながりの丸・マシン名をマシンの色で）。名前が長ければ札を縮める。行が狭ければ、ほかの印より先に、
+   アイコンと丸だけになるまで縮める */
 .tab-machine {
-  flex: none;
+  /* 印の字は、この札を縮めきるまで 1px も縮めない（少しでも縮むと「…」になる） */
+  flex: 0 100000 auto;
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  min-width: 0;
+  min-width: 20px;
   max-width: 45%;
+  overflow: hidden;
   font-size: 10px;
   letter-spacing: 0.02em;
 }
@@ -581,9 +589,18 @@ div.band-main {
   white-space: nowrap;
   font-family: var(--gh-mono);
 }
-/* シークレットのタブ（#204）の印。題の前に置く小さな札。題が長くても縮めない */
+/* 題の前に置く小さな札（シークレット・Detached・プロキシ）。題が長くても縮めず、行が狭くて入りきらないときだけ、字を切る */
+.tab-incognito,
+.tab-detached,
+.tab-proxied {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* シークレットのタブ（#204）の印 */
 .tab-incognito {
-  flex: none;
   padding: 0 4px;
   border: 1px solid var(--sidebar-muted);
   border-radius: 3px;
@@ -616,9 +633,8 @@ div.band-main {
   overflow: hidden;
   border-top: 2px solid var(--color-border-strong);
 }
-/* Detached Window（#606）に出しているタブの印（#614）。選ぶと、その Window が前に出る。題の前に置く小さな札 */
+/* Detached Window（#606）に出しているタブの印（#614）。選ぶと、その Window が前に出る */
 .tab-detached {
-  flex: none;
   padding: 0 4px;
   border: 1px solid var(--gh-accent-text);
   border-radius: 3px;
@@ -652,9 +668,8 @@ div.band-main {
     opacity: 0.3;
   }
 }
-/* プロキシ（#409）に通しているタブの印。パネルを閉じていても、通している間は出す。題の前に置く小さな札 */
+/* プロキシ（#409）に通しているタブの印。パネルを閉じていても、通している間は出す */
 .tab-proxied {
-  flex: none;
   padding: 0 4px;
   border: 1px solid var(--state-warning);
   border-radius: 3px;
