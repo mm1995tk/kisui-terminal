@@ -1,6 +1,7 @@
 // Workspace switcher（リーダーの `w`。WorkspaceSwitcher.tsx）の中のキー。
 // 画面の仕組み（Solid）に依らないので、node --test で確かめる。決まりは docs/key-design.md。
 
+import { confirmFooter } from "../../modules/commands/confirmFooter.ts";
 import { isComposingKey } from "../../../features/commands/ime.ts";
 import type { KeyLike } from "../../../features/commands/guiKeys.ts";
 import {
@@ -124,18 +125,6 @@ export function holdKey(e: KeyLike): HoldKey | null {
   return null;
 }
 
-/**
- * 閉じる確認（`x`・✕ のあと）の間のキー。`y` で閉じ、`n` でやめる（Esc でやめるのは Dialog 側）。
- * 確認の間は、ほかのキーは何もしない（null）。
- */
-export function confirmKey(e: KeyLike): "yes" | "no" | null {
-  if (isComposingKey(e)) return null;
-  if (e.ctrlKey || e.metaKey || e.altKey) return null;
-  if (e.key === "y") return "yes";
-  if (e.key === "n") return "no";
-  return null;
-}
-
 /** Dialog の Key footer を決める、Dialog の今の状態（上ほど先に見る）。 */
 export type SwitcherState =
   /** タブをつかんでいる（m のあと） */
@@ -166,7 +155,7 @@ export function switcherFooter(s: SwitcherState): FooterRow[] {
     case "typing":
       return typingRows(s.newTab);
     case "confirm":
-      return confirmRows();
+      return confirmFooter(T("confirm.keys.close"));
     case "tab":
       return tabRows();
     case "ws":
@@ -219,19 +208,6 @@ function typingRows(newTab: boolean): FooterRow[] {
             item(["↓"], "switcher.keys.machineList", ["ArrowDown"]),
           ]
         : [],
-    },
-  ];
-}
-
-/** ワークスペースを閉じるか確かめている間（y / n）。 */
-function confirmRows(): FooterRow[] {
-  return [
-    {
-      title: T("switcher.foot.ws"),
-      items: [
-        item(["y"], "switcher.keys.confirmYes", ["y"]),
-        item(["n"], "switcher.keys.confirmNo", ["n"]),
-      ],
     },
   ];
 }

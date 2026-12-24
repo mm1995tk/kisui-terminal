@@ -58,6 +58,23 @@ func (b Box) Action(x, y int) string {
 	return action(l.Spans[0])
 }
 
+// Answer is which answer of the question b (PopupConfirm) is under the screen cell
+// (x, y); ok is false when none is.
+func (b Box) Answer(x, y int) (i int, ok bool) {
+	list, _ := b.Of.Body[0].(core.List)
+	if !b.Has(x, y) {
+		return 0, false
+	}
+	at := b.X
+	for i, it := range list.Items {
+		from := at + keyGap(i)
+		if at += keyCells(i, it); x >= from && x < at {
+			return i, true
+		}
+	}
+	return 0, false
+}
+
 // Link is the address of the link under the screen cell (x, y), "" when there is
 // none.
 func (b Box) Link(x, y int) string {

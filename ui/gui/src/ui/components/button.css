@@ -34,6 +34,22 @@
   border-color: var(--button-border);
 }
 
+/* 主の操作のうち、消す・終わらせる・捨てるもの。置き方は primary と同じ */
+.button[data-variant="danger"] {
+  background: var(--button-danger-bg);
+  color: var(--button-danger-text);
+}
+.button[data-variant="danger"]:hover:not(:disabled) {
+  background: var(--button-danger-bg-hover);
+  border-color: var(--button-border);
+}
+
+/* 字の前に出すキー（確かめる Dialog の y・n・a）。地の色が変わっても読めるように、字と同じ色にする */
+.button .kbd {
+  border-color: color-mix(in srgb, currentColor 45%, transparent);
+  color: inherit;
+}
+
 /* 無効・処理中（aria-busy）：押せない。処理中の字（「更新しています…」など）は呼ぶ側が渡す */
 .button:disabled {
   opacity: var(--state-disabled-opacity);

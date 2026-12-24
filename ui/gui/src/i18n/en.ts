@@ -174,7 +174,7 @@ export const en = {
   "place.dbPicker.open": "Open a DB tab on the selected connection",
   "place.dbPicker.add": "Add a connection to this PC",
   "place.dbPicker.edit": "Edit the selected connection",
-  "place.dbPicker.remove": "Remove the selected connection",
+  "place.dbPicker.remove": "Delete the selected connection",
   "place.switcher.title": "Workspace switcher: workspace column",
   "place.switcher.lead":
     "Keys that work while the left (workspace) column has the keys. You can also reorder by dragging the grip at the left of a row.",
@@ -346,6 +346,17 @@ export const en = {
     "It has unsaved changes. Close it once more, and the pane asks what to do with them.",
   "pane.kept.failed":
     "The machine did not answer. Try again once the window is connected.",
+  // ---- 確かめる問い（ConfirmInline・ConfirmCard。ui/components/confirmKey.ts）----
+  "confirm.no": "Cancel",
+  "confirm.deny": "Do not allow",
+  "confirm.close": "Close?",
+  "confirm.closeLabel": "Close {name}? y: close, n: keep",
+  "confirm.delete": "Delete?",
+  "confirm.deleteLabel": "Delete {name}? y: delete, n: keep",
+  "confirm.keys.close": "close",
+  "confirm.keys.delete": "delete",
+  "confirm.keys.no": "keep",
+  "confirm.foot.asking": "Asking",
   "closeTab.label": "Close the tab?",
   "closeTab.title": "End the running programs?",
   "closeTab.unsaved":
@@ -373,7 +384,6 @@ export const en = {
   "transfer.read.itemSize": "{path} ({kind}, {size})",
   "transfer.read.list": "Files to send",
   "transfer.read.total": "{files} files, {size} in total",
-  "transfer.deny": "Do not allow",
   "mic.label": "Microphone",
   "mic.title": "Use the microphone?",
   "mic.ask":
@@ -383,7 +393,6 @@ export const en = {
     "If you allow it, the sound of the microphone goes to {machine} only while it records. While it records, the tab shows MIC.",
   "mic.alwaysNote":
     'With "Always allow on {machine}", you are not asked again on {machine}. Undo it in the Machine Dialog.',
-  "mic.deny": "Do not allow",
   "mic.once": "Allow once",
   "mic.always": "Always allow on {machine}",
   "mic.err.unavailable": "this window cannot record from a microphone",
@@ -571,7 +580,6 @@ export const en = {
   "switcher.newTab.machineGone":
     "{machine} is no longer connected. Choose another machine with Tab, or reconnect it.",
   "switcher.keys.machine": "machine",
-  "switcher.confirmClose": "Close {title}? y: close, n: cancel",
   "switcher.keys.holdMove": "where",
   "switcher.keys.holdCols": "column",
   "switcher.keys.holdDrop": "drop",
@@ -584,8 +592,6 @@ export const en = {
   "switcher.keys.hold": "grab to move",
   "switcher.keys.holdCancel": "put back",
   "switcher.keys.machineList": "machine list",
-  "switcher.keys.confirmYes": "close",
-  "switcher.keys.confirmNo": "keep",
   "switcher.foot.ws": "Workspace",
   "switcher.foot.tab": "Tab",
   "switcher.foot.window": "Dialog",
@@ -694,7 +700,7 @@ export const en = {
   "dbWindow.foot.tab": "This DB tab",
   "dbPicker.keys.add": "add",
   "dbPicker.keys.edit": "edit",
-  "dbPicker.keys.remove": "remove",
+  "dbPicker.keys.remove": "delete",
   "dbPicker.foot.selected": "Selected connection",
   "dbPicker.foot.list": "Connections of this PC",
   "dbWindow.offline": "Not connected",
@@ -838,7 +844,6 @@ export const en = {
   "paneApproval.op.close": "Close it (what runs in it ends)",
   "paneApproval.note":
     "The command, the names and the text were chosen on that machine. The name of the machine above is the one this window knows.",
-  "paneApproval.deny": "Deny",
   "paneApproval.allow": "Allow",
   "paneApproval.allowQuiet": "Allow, do not ask for this pane",
   "paneApproval.allowAsk": "Allow, ask each time",
@@ -1172,8 +1177,6 @@ export const en = {
   "workspaceContext.empty.none": "Nothing is registered yet",
   "workspaceContext.empty.loading": "Loading…",
   "workspaceContext.empty.failed": "Could not read the Workspace context",
-  "workspaceContext.confirmRemove": "Delete?",
-  "workspaceContext.confirmRemoveLabel": "Delete {name}? y: delete, n: cancel",
   "workspaceContext.confirmRemoveGlobal": "It is deleted from every workspace.",
   "workspaceContext.confirmRemoveMemo":
     "Its file, with the text you wrote, is deleted too.",
@@ -1186,8 +1189,6 @@ export const en = {
   "workspaceContext.keys.remove": "delete",
   "workspaceContext.keys.add": "add",
   "workspaceContext.keys.addMemo": "add memo",
-  "workspaceContext.keys.confirmYes": "delete",
-  "workspaceContext.keys.confirmNo": "cancel",
   "workspaceContext.foot.selected": "Selected item",
   "workspaceContext.foot.workspace": "This workspace",
   "workspaceContext.foot.global": "Global context",
@@ -1195,7 +1196,6 @@ export const en = {
   "workspaceContext.foot.addingGlobalMemo":
     "Adding a memo to the Global context",
   "workspaceContext.foot.adding": "Adding an item",
-  "workspaceContext.foot.confirming": "Deleting an item",
   "workspaceContext.foot.addingMemo": "Adding a memo",
   "workspaceContext.foot.editing": "Editing an item",
   "workspaceContext.foot.editingMemo": "Editing a memo",
@@ -1387,15 +1387,14 @@ export const en = {
   "db.picker.failed": "{machine}: could not get the connections ({error})",
   "dbConn.title.add": "Add a connection",
   "dbConn.title.edit": "Edit connection",
-  "dbConn.title.remove": "Remove connection",
   "dbConn.save": "Save",
-  "dbConn.remove": "Remove",
   "dbConn.lead":
     "This is written to config.local.toml of this PC (not to config.toml). The password is not written: it is asked when you connect. Write variants and permissions in the settings file.",
+  "dbConn.removeVariants": "All the variants of {name} are deleted together. ",
   "dbConn.removeLead":
-    "Remove {name} from config.local.toml of this PC? DB tabs open on it can no longer run SQL.",
+    "It is deleted from config.local.toml of this PC. DB tabs open on it can no longer run SQL.",
   "dbConn.removeLeadOverride":
-    "Remove {name} from config.local.toml of this PC? It goes back to the connection of the same name in config.toml.",
+    "It is deleted from config.local.toml of this PC. It goes back to the connection of the same name in config.toml.",
   "dbConn.mark.local": "in config.local.toml",
   "dbConn.field.name": "Name",
   "dbConn.field.kind": "Kind",

@@ -94,15 +94,6 @@ func (a *Core) handleInput(in keys.Event) []Effect {
 // region.
 func (a *Core) HandleKey(in keys.Key) []Effect {
 	key := in.String()
-	// The question "discard and close?" is answered by asking to close again, by
-	// any key that does it (Space b d, or a key the user bound to :bc). It ends
-	// with the first key that neither asks again nor continues a Space sequence.
-	a.closing.asked = false
-	defer func() {
-		if !a.closing.asked && key != "q" && key != "esc" && !a.Helix.InSpaceTree() {
-			a.closing.tab = false
-		}
-	}()
 	a.Status.Msg = msg.Msg{Key: "", Args: nil}
 	if a.LspUI.Sig.Open() && (key == "esc" || !a.sigVisible()) {
 		a.LspUI.Sig.Close()
@@ -115,16 +106,13 @@ func (a *Core) HandleKey(in keys.Key) []Effect {
 	if c := a.Review.Card; c != nil && c.ByPointer {
 		a.Review.CloseCard() // the same for a comment card the pointer opened
 	}
-	if key != "ctrl+q" {
-		a.closing.quit = false
-	}
 	if a.keyHelp != a.activeArea() {
 		// The `?` list of a place that no longer has the keys (the pointer moved
 		// the focus, a popup came over it) does not come back.
 		a.keyHelp = AreaNone
 	}
 
-	if a.closing.outside != nil {
+	if a.leaving != nil {
 		return a.handleConfirmKey(key)
 	}
 	if a.Trust.Ask != nil {

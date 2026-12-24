@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import type { KeyLike } from "../../../features/commands/guiKeys.ts";
+import { confirmKey } from "../../components/confirmKey.ts";
 import {
   COMMON_KEYS,
   placeKeys,
@@ -9,7 +10,6 @@ import {
 } from "../../../features/commands/placeKeys.ts";
 import {
   cannotDo,
-  contextConfirmKey,
   contextKey,
   type ContextItem,
   type ContextMachine,
@@ -133,16 +133,16 @@ describe("contextDialogFooter（Workspace context の一覧の Key footer の今
     );
   });
 
-  it("消すかを聞いている間は y と n だけで、どちらも問いの判定（contextConfirmKey）が受ける", () => {
+  it("消すかを聞いている間は y と n だけで、どちらも問いの判定（confirmKey）が受ける", () => {
     const rows = contextDialogFooter({
       mode: "confirming",
       selected: memo,
       cannotDo: can,
     });
-    assert.deepEqual(shown(rows), [["Deleting an item", ["y", "n"]]]);
+    assert.deepEqual(shown(rows), [["Asking", ["y", "n"]]]);
     for (const i of rows[0]!.items)
       for (const p of i.probes)
-        assert.notEqual(contextConfirmKey(key(p)), null, `${i.label}: ${p}`);
+        assert.notEqual(confirmKey(key(p)), null, `${i.label}: ${p}`);
   });
 
   it("足す・直す入力欄に打っている間は、見出しだけ", () => {

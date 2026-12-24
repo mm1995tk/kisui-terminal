@@ -58,7 +58,7 @@ In a pane of kisui-terminal, `shj` opens the editor in that pane: the window of 
 
 ## Quitting
 
-Press `Ctrl+Q`. You can also quit with `Space q q`.
+Press `Ctrl+Q`. With unsaved files, the status line asks first: `y` discards them and quits, `n` or `Esc` goes on editing. Pressing `Ctrl+Q` again is not an answer. You can also quit with `Space q q`, which does not quit while files are unsaved.
 
 !!! note "Files with the same name as a subcommand"
     When the first argument is `diff` or `skill`, it is treated as a subcommand.

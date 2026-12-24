@@ -714,17 +714,6 @@ export function contextKey(e: KeyLike): ContextKey | null {
 }
 
 /**
- * 消してよいかを聞いている間のキー。y は消す、n はやめる（Esc も、ModalCard を通ってやめる）。ほかのキーは受けない
- * （聞いている間に、ほかの操作をしない）。
- */
-export function contextConfirmKey(e: KeyLike): "yes" | "no" | null {
-  if (isComposingKey(e) || e.ctrlKey || e.metaKey || e.altKey) return null;
-  if (e.key === "y") return "yes";
-  if (e.key === "n") return "no";
-  return null;
-}
-
-/**
  * メモの中身を一覧の中に出している間のキー（#612）。e でそのメモを書く。Esc は、ModalCard を通って一覧に戻る。ほかのキーは、
  * 出している文の中のスクロールに任せる（受けない）。
  */
