@@ -445,7 +445,7 @@ func TestAppExit(t *testing.T) {
 func startChild(t *testing.T, w *appWindow) {
 	t.Helper()
 	before := len(w.got())
-	w.send(fakeAsk{Echo: nil, Env: "", Lines: 0, Half: false, Stall: "", Exit: nil, Panic: false, Hang: false, Last: "", Child: true})
+	w.send(fakeAsk{Echo: nil, Env: "", Lines: 0, Half: false, Stall: "", Exit: nil, Panic: false, Hang: false, Last: "", Child: true, Unsaved: nil})
 	pid := w.waitReplies(before + 1)[before].Echo
 	t.Cleanup(func() { _ = syscall.Kill(pid, syscall.SIGKILL) })
 }
@@ -707,7 +707,7 @@ func TestHandoverOfAnEndingApp(t *testing.T) {
 	file := startApp(t, w, openPane)
 	a := srv.apps.get(w.id)
 	last := file + ".go"
-	w.send(fakeAsk{Echo: nil, Env: "", Lines: 0, Half: false, Stall: "", Exit: nil, Panic: false, Hang: false, Last: last, Child: false})
+	w.send(fakeAsk{Echo: nil, Env: "", Lines: 0, Half: false, Stall: "", Exit: nil, Panic: false, Hang: false, Last: last, Child: false, Unsaved: nil})
 	waitFor(t, "the exit code", func() bool { a.mu.Lock(); defer a.mu.Unlock(); return a.exitCode == 0 })
 	handOver(t, w.c, sock)
 	w2 := newAppWindow(t, sock, w.ws, w.id)
