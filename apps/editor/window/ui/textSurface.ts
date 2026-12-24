@@ -262,6 +262,11 @@ export class TextSurface {
     this.scroll.ask(to, jump);
   }
 
+  /** 動いていれば今の所で止め、まだ shj に知らせていない位置があれば、すぐ知らせる。 */
+  reportNow(): void {
+    this.scroll.reportNow();
+  }
+
   /** 画面の (x, y)（見えている所の左上から。px）の行と桁。 */
   at(x: number, y: number): Place {
     return hit(x, y, this.seen, this.cell);

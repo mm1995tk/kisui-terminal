@@ -342,4 +342,21 @@ describe("TextScroll", () => {
       assert.deepEqual(left.views, [{ top: 3, left: 12, n: 0 }]);
     });
   });
+
+  it("reportNow は、動くのを止め、まだ知らせていない位置をすぐ知らせる", () => {
+    const b = new Box().show();
+    b.byHand({ top: 100 });
+    b.scroll.reportNow();
+    b.scroll.reportNow();
+    assert.deepEqual(b.views, [{ top: 100, left: 0, n: 0 }]);
+    b.scroll.ask(ask(115), false);
+    b.scroll.step(performance.now() + EASE_MS / 2);
+    b.scroll.reportNow();
+    assert.equal(b.scroll.easing, false);
+    const row = Math.floor(b.seen[0] + 0.02);
+    assert.ok(row > 100 && row < 115);
+    assert.deepEqual(b.views.at(-1), { top: row, left: 0, n: 1 });
+    settle(b);
+    assert.equal(b.views.length, 2);
+  });
 });

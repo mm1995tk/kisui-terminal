@@ -284,6 +284,12 @@ export class TextScroll {
 
   // ---- 知らせる ----
 
+  /** 動いているのを止め、まだ知らせていない位置があれば、すぐ知らせる。 */
+  reportNow(): void {
+    this.halt();
+    this.report();
+  }
+
   private reportSoon(): void {
     this.reportTimer ??= setTimeout(() => {
       this.reportTimer = undefined;
