@@ -22,7 +22,7 @@ type workspaceSymbolsMsg struct {
 
 // documentSymbols lists the functions, types and variables of the current file.
 func (a *Core) documentSymbols() []Effect {
-	return a.lspRequest("documentSymbolProvider", func(ctx context.Context, c *lsp.Client, t *Tab) Event {
+	return a.lspRequest(a.Cur(), "documentSymbolProvider", func(ctx context.Context, c *lsp.Client, t *Tab) Event {
 		syms, err := c.DocumentSymbols(ctx, t.Buf.Path)
 		if err != nil {
 			return lspErrMsg{err: err}

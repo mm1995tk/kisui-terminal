@@ -109,7 +109,6 @@ func registerSpaceCommands(rows []keyNode, groups []*keyNode) {
 			if !a.usable(n) {
 				return nil
 			}
-			a.onLeft = false
 			return n.run(a)
 		}
 	}
@@ -371,7 +370,7 @@ func buildSpaceTree() []keyNode {
 				label: "space.rename",
 				cmd:   "rename_symbol",
 				when:  textTab,
-				run:   (*Core).rename,
+				run:   func(a *Core) []Effect { return a.rename(a.Cur()) },
 				also:  nil,
 				ok:    nil,
 				ex:    "",
@@ -443,7 +442,7 @@ func buildSpaceTree() []keyNode {
 				label: "space.signature",
 				ex:    "signature",
 				when:  textTab,
-				run:   func(a *Core) []Effect { return a.signatureHelp(true) },
+				run:   func(a *Core) []Effect { return a.signatureHelp(a.CurText(), true) },
 				also:  nil,
 				ok:    nil,
 				cmd:   "",
@@ -475,7 +474,7 @@ func buildSpaceTree() []keyNode {
 				label: "space.marks.next",
 				cmd:   "goto_next_mark",
 				when:  notSingle,
-				run:   func(a *Core) []Effect { return a.gotoMark(1) },
+				run:   func(a *Core) []Effect { return a.gotoMark(a.CurText(), 1) },
 				also:  nil,
 				ok:    nil,
 				ex:    "",
@@ -487,7 +486,7 @@ func buildSpaceTree() []keyNode {
 				label: "space.marks.prev",
 				cmd:   "goto_prev_mark",
 				when:  notSingle,
-				run:   func(a *Core) []Effect { return a.gotoMark(-1) },
+				run:   func(a *Core) []Effect { return a.gotoMark(a.CurText(), -1) },
 				also:  nil,
 				ok:    nil,
 				ex:    "",
@@ -990,12 +989,12 @@ func (a *Core) usable(n *keyNode) bool {
 }
 
 // spaceKey runs key on the level of the Space tree that Pending is at, and
-// clears Pending: a leaf runs, a group waits for the next key (Pending is the
+// clears Pending. What it runs acts on the file (Cur), also with the cursor on
+// the left side of a diff: a leaf runs, a group waits for the next key (Pending is the
 // group's). A key that is not a usable row of the level does nothing.
 func (a *Core) spaceKey(key string) []Effect {
 	rows, group := a.spaceLevel()
 	a.Helix.Pending = ""
-	a.onLeft = false // the leader acts on the file, not on the left side of diff mode
 	if group != nil && !a.usable(group) {
 		return nil
 	}
@@ -1087,7 +1086,7 @@ func (a *Core) pasteSystem(after bool) []Effect {
 	}
 	if t := a.Cur(); t != nil && t.Kind() == TabText {
 		if s, ok := clipboard.Read(); ok {
-			return a.edited(helix.Put(t.Buf, s, after))
+			return a.edited(t, helix.Put(t.Buf, s, after))
 		}
 	}
 	return nil

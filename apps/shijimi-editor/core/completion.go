@@ -12,15 +12,14 @@ import (
 // CompletionMsg is the language server's completion list.
 type CompletionMsg lspui.CompletionReply
 
-// completion asks the language server what can be typed at the cursor.
-func (a *Core) completion() []Effect {
-	t := a.Cur()
+// completion asks the language server what can be typed at the cursor of t.
+func (a *Core) completion(t *Tab) []Effect {
 	if t == nil || t.Kind() != TabText {
 		return nil
 	}
 	start := lspui.WordStart(t.Buf)
 	pos := t.Buf.Cur
-	return a.lspRequest("completionProvider", func(ctx context.Context, c *lsp.Client, t *Tab) Event {
+	return a.lspRequest(t, "completionProvider", func(ctx context.Context, c *lsp.Client, t *Tab) Event {
 		items, err := c.Completion(ctx, t.Buf.Path, lspdata.PosOf(t.Buf, pos))
 		if err != nil {
 			return lspErrMsg{err: err}
@@ -46,11 +45,11 @@ func (a *Core) completionTyped(t *Tab, r rune) []Effect {
 	cs, _ := a.clientsFor(t)
 	for _, c := range cs {
 		if c.IsCompletionTrigger(r) {
-			return a.completion()
+			return a.completion(t)
 		}
 	}
 	if lspui.WordBegun(t.Buf, r) {
-		return a.completion()
+		return a.completion(t)
 	}
 	return nil
 }

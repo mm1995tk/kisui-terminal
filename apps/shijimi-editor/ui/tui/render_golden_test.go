@@ -212,7 +212,7 @@ func TestRenderGolden(t *testing.T) {
 
 	t.Run("find", func(t *testing.T) {
 		a := goldenApp(t)
-		drive(a, a.effectCmd(a.core.OpenFind()...))
+		drive(a, a.effectCmd(a.core.OpenFind(a.core.Cur())...))
 		keys(a, "f", "m", "t")
 		if !a.core.Find.Open {
 			t.Fatal("the find bar is not open")

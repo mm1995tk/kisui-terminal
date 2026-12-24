@@ -54,7 +54,6 @@ type Core struct {
 	jumps    jumplist.List     // positions to return to (Ctrl+O / Ctrl+I; jumplist.go)
 	Repo     worktree.Repo     // the git repository Root is in
 	Gd       gitdiff.State
-	onLeft   bool        // while a key acts on the left side of diff mode, Cur is its tab (diffleft.go)
 	Confirm  *YesNo      // a y/n question on the status line
 	Trust    folderTrust // whether the folder is trusted, and the questions about it (trust.go)
 
@@ -181,7 +180,6 @@ func build(sh *Shared, p Port, root string, single bool) (*Core, error) {
 		Tabs:     panes.State[*Tab]{},
 		jumps:    jumplist.List{},
 		Repo:     worktree.Repo{Top: "", Branch: ""},
-		onLeft:   false,
 		Confirm:  nil,
 		Review:   review.NewState(),
 		Helix: helix.State{

@@ -16,7 +16,7 @@ func TestSwitchLastFile(t *testing.T) {
 		a.OpenFile(p)
 		a.Tabs.Settle()
 	}
-	a.SwitchLast()
+	a.SwitchLast(a.Cur())
 	a.Tabs.Settle()
 	if a.Tabs.Cur().Path() != ps[0] {
 		t.Fatalf("active = %q", a.Tabs.Cur().Path())

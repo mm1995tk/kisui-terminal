@@ -53,6 +53,7 @@ func (a *Core) pointAt(p agent.Pointer, fade time.Duration) (msg.Msg, []Effect) 
 	if !m.IsZero() {
 		return m, nil
 	}
+	a.pushJump()
 	t, m := a.openPointed(p)
 	if !m.IsZero() {
 		return m, nil
@@ -106,7 +107,6 @@ func (a *Core) pointTarget(p agent.Pointer) (agent.Pointer, msg.Msg) {
 // read since pointTarget checked it).
 func (a *Core) openPointed(p agent.Pointer) (*Tab, msg.Msg) {
 	rel := a.Rel(p.Path)
-	a.pushJump()
 	if f := a.Gd.ByAbs[p.Path]; a.Gd.On && f != nil {
 		a.Gd.Left = false // the changed side, where the lines are
 	}

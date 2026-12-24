@@ -234,7 +234,7 @@ func TestFullPreviewBlocksEditing(t *testing.T) {
 	ver := b.Version
 
 	press := func(s string) {
-		a.core.HandleHelixKey(textKey(s))
+		a.core.HandleHelixKey(a.core.Cur(), textKey(s))
 	}
 	for _, k := range []string{"i", "a", "o", "d", "x", "x", "K"} {
 		press(k)
@@ -282,8 +282,8 @@ func TestFullPreviewBlocksLeaderAndInsertPaste(t *testing.T) {
 	a.core.Tabs.All()[0].Md.Mode = core.PreviewFull
 	ver := b.Version
 
-	a.core.HandleHelixKey(textKey(" "))
-	a.core.HandleHelixKey(textKey("p"))
+	a.core.HandleHelixKey(a.core.Cur(), textKey(" "))
+	a.core.HandleHelixKey(a.core.Cur(), textKey("p"))
 	if b.Version != ver || a.core.Helix.Pending != "" {
 		t.Fatalf("Space p: version %d (want %d), pending %q", b.Version, ver, a.core.Helix.Pending)
 	}

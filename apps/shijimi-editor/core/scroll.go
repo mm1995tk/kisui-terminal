@@ -102,10 +102,11 @@ func (a *Core) maxScrollRow(t *Tab, editH int) int {
 	return a.under(t).MaxScroll(len(t.Buf.Lines), editH)
 }
 
-// maxScrollRowOf is maxScrollRow for the buffer b of the current tab, with
-// the editor's height the core was given.
-func (a *Core) maxScrollRowOf(b *buffer.Buffer) int {
-	if t := a.CurText(); t != nil && t.Buf == b {
+// maxScrollRowOf is maxScrollRow for the buffer b of t, with the editor's height
+// the core was given. A held scroll goes on in b also when t is another tab by
+// then.
+func (a *Core) maxScrollRowOf(t *Tab, b *buffer.Buffer) int {
+	if t.IsText() && t.Buf == b {
 		return a.maxScrollRow(t, a.EditRows())
 	}
 	return MaxScrollRow(len(b.Lines), a.EditRows())

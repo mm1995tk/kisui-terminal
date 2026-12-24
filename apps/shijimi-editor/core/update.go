@@ -295,9 +295,9 @@ func (a *Core) HandleKey(in keys.Key) []Effect {
 }
 
 // dispatchEditorKey hands a key to the editor: the find bar, or the keys of the mode.
-func (a *Core) dispatchEditorKey(in keys.Key) []Effect {
+func (a *Core) dispatchEditorKey(t *Tab, in keys.Key) []Effect {
 	if a.Find.Open {
-		return a.handleFindKey(in)
+		return a.handleFindKey(t, in)
 	}
-	return a.HandleHelixKey(in)
+	return a.HandleHelixKey(t, in)
 }

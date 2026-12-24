@@ -109,7 +109,7 @@ func StepDiagnostic(b *buffer.Buffer, ds []lspdata.Diagnostic, dir int) []Outcom
 		}
 	}
 	return []Outcome{
-		MoveCursor{To: at(target)},
+		MoveCursor{In: b, To: at(target)},
 		Notice{Msg: msg.S(firstLine(target.Message)), Bad: false},
 	}
 }

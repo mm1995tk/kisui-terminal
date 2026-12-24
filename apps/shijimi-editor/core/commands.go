@@ -46,7 +46,7 @@ func defaultCommands() []Command {
 		{Name: msg.T("cmd.terminal"), Key: msg.S("Ctrl+`"), run: func(a *Core) []Effect { return a.ToggleTerm() }},
 		{Name: msg.T("cmd.resize"), Key: msg.S("Space w r"), run: func(a *Core) []Effect { return a.StartResize() }},
 		{Name: msg.T("cmd.resetsizes"), Key: msg.T("cmd.resetsizes.key"), run: func(a *Core) []Effect { a.ResetPanes(); return nil }},
-		{Name: msg.T("cmd.lastfile"), Key: msg.S("ga"), run: func(a *Core) []Effect { a.SwitchLast(); return nil }},
+		{Name: msg.T("cmd.lastfile"), Key: msg.S("ga"), run: func(a *Core) []Effect { a.SwitchLast(a.Cur()); return nil }},
 		{Name: msg.T("cmd.split"), Key: msg.S("Space w v"), run: func(a *Core) []Effect { return a.SplitOpen() }},
 		{Name: msg.T("cmd.splitfocus"), Key: msg.S("Space w h l w"), run: func(a *Core) []Effect { return a.focusOtherPane() }},
 		{Name: msg.T("cmd.splitclose"), Key: msg.S("Space w q o"), run: func(a *Core) []Effect { a.closeSplit(true); return nil }},
@@ -54,18 +54,18 @@ func defaultCommands() []Command {
 			return a.openCmdLine("/")
 		}},
 		{Name: msg.T("cmd.goto"), Key: msg.T("cmd.goto.key"), run: func(a *Core) []Effect { return a.openCmdLine("#") }},
-		{Name: msg.T("cmd.back"), Key: msg.S("Ctrl+O / Alt+←"), run: func(a *Core) []Effect { return a.jumpMove(-1) }},
-		{Name: msg.T("cmd.forward"), Key: msg.S("Ctrl+I / Alt+→"), run: func(a *Core) []Effect { return a.jumpMove(1) }},
+		{Name: msg.T("cmd.back"), Key: msg.S("Ctrl+O / Alt+←"), run: func(a *Core) []Effect { return a.jumpMove(a.Cur(), -1) }},
+		{Name: msg.T("cmd.forward"), Key: msg.S("Ctrl+I / Alt+→"), run: func(a *Core) []Effect { return a.jumpMove(a.Cur(), 1) }},
 		{Name: msg.T("cmd.undo"), Key: msg.S("u / Ctrl+Z"), run: func(a *Core) []Effect { a.withBuf(func(b *buffer.Buffer) { b.Undo() }); return nil }},
 		{Name: msg.T("cmd.redo"), Key: msg.S("U / Ctrl+Y"), run: func(a *Core) []Effect { a.withBuf(func(b *buffer.Buffer) { b.Redo() }); return nil }},
-		{Name: msg.T("cmd.togglecomment"), Key: msg.S("Ctrl+C / Ctrl+/"), run: func(a *Core) []Effect { a.toggleComment(); return nil }},
+		{Name: msg.T("cmd.togglecomment"), Key: msg.S("Ctrl+C / Ctrl+/"), run: func(a *Core) []Effect { a.toggleComment(a.Cur()); return nil }},
 		{Name: msg.T("cmd.grep"), Key: msg.S("Space /"), run: func(a *Core) []Effect { return a.OpenSearch(FQuery) }},
 		{Name: msg.T("cmd.sendcontext"), Key: msg.S("Space a"), run: func(a *Core) []Effect { return a.SendContext() }},
-		{Name: msg.T("cmd.signature"), Key: msg.S("Space l p"), run: func(a *Core) []Effect { return a.signatureHelp(true) }},
-		{Name: msg.T("cmd.hover"), Key: msg.S("K"), run: func(a *Core) []Effect { return a.hover() }},
-		{Name: msg.T("cmd.definition"), Key: msg.S("gd / F12"), run: func(a *Core) []Effect { return a.gotoDefinition() }},
-		{Name: msg.T("cmd.references"), Key: msg.S("gr / Shift+F12"), run: func(a *Core) []Effect { return a.references() }},
-		{Name: msg.T("cmd.rename"), Key: msg.S("Space l r / F2"), run: func(a *Core) []Effect { return a.rename() }},
+		{Name: msg.T("cmd.signature"), Key: msg.S("Space l p"), run: func(a *Core) []Effect { return a.signatureHelp(a.CurText(), true) }},
+		{Name: msg.T("cmd.hover"), Key: msg.S("K"), run: func(a *Core) []Effect { return a.hover(a.Cur()) }},
+		{Name: msg.T("cmd.definition"), Key: msg.S("gd / F12"), run: func(a *Core) []Effect { return a.gotoDefinition(a.Cur()) }},
+		{Name: msg.T("cmd.references"), Key: msg.S("gr / Shift+F12"), run: func(a *Core) []Effect { return a.references(a.Cur()) }},
+		{Name: msg.T("cmd.rename"), Key: msg.S("Space l r / F2"), run: func(a *Core) []Effect { return a.rename(a.Cur()) }},
 		{Name: msg.T("cmd.codeaction"), Key: msg.S("Space l ."), run: func(a *Core) []Effect { return a.codeAction() }},
 		{Name: msg.T("cmd.symbols"), Key: msg.S("Space l s"), run: func(a *Core) []Effect { return a.documentSymbols() }},
 		{Name: msg.T("cmd.wsymbols"), Key: msg.S("Space l S"), run: func(a *Core) []Effect { return a.workspaceSymbols() }},
@@ -186,7 +186,7 @@ func (a *Core) ExecCommand(line string) []Effect {
 	case "fmt", "format":
 		return a.Format(false)
 	case "signature", "sig":
-		return a.signatureHelp(true)
+		return a.signatureHelp(a.CurText(), true)
 	case "action", "code-action", "ca":
 		return a.codeAction()
 	case "symbol", "sym":

@@ -3,7 +3,6 @@ package core
 import (
 	"slices"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/cells"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
@@ -13,9 +12,9 @@ import (
 // The modal editing (core/internal/feature/helix) in the editor: what it is
 // told, and what the editor does about what a key asked for.
 
-// HandleHelixKey implements Helix-style modal editing for text tabs.
-func (a *Core) HandleHelixKey(in keys.Key) []Effect {
-	t := a.Cur()
+// HandleHelixKey implements Helix-style modal editing for text tabs. The key acts
+// on t.
+func (a *Core) HandleHelixKey(t *Tab, in keys.Key) []Effect {
 	if t == nil || t.Kind() != TabText {
 		return nil
 	}
@@ -27,7 +26,7 @@ func (a *Core) HandleHelixKey(in keys.Key) []Effect {
 			return nil
 		}
 	}
-	return a.edited(a.Helix.Key(in, a.shownText(t.Buf)))
+	return a.edited(t, a.Helix.Key(in, a.shownText(t)))
 }
 
 // fullPreviewKey reports whether a key may run while the Markdown preview
@@ -39,13 +38,13 @@ func (a *Core) fullPreviewKey(key string) bool {
 	return a.Helix.WithoutText(key)
 }
 
-// shownText is b as the keys of the editor need to know it.
-func (a *Core) shownText(b *buffer.Buffer) helix.Shown {
+// shownText is the text of t as the keys of the editor need to know it.
+func (a *Core) shownText(t *Tab) helix.Shown {
 	return helix.Shown{
-		Buf:      b,
+		Buf:      t.Buf,
 		Rows:     a.EditRows(),
 		Page:     a.PageSize(),
-		LineAt:   func(row int) int { return a.screenLine(b, row) },
+		LineAt:   func(row int) int { return a.screenLine(t, t.Buf, row) },
 		Releases: a.releases,
 	}
 }
@@ -53,33 +52,36 @@ func (a *Core) shownText(b *buffer.Buffer) helix.Shown {
 // PageSize is how many rows a page scroll moves.
 func (a *Core) PageSize() int { return max(1, a.EditRows()-2) }
 
-// edited does what the outcomes of the modal editing ask of the editor.
-func (a *Core) edited(outcomes []helix.Outcome) []Effect {
+// edited does what the outcomes of the modal editing in t ask of the editor.
+func (a *Core) edited(t *Tab, outcomes []helix.Outcome) []Effect {
 	var effs []Effect
 	for len(outcomes) > 0 {
 		o := outcomes[0]
 		outcomes = outcomes[1:]
+		t = a.sameSide(t)
 		switch o := o.(type) {
 		case helix.Follow:
 			a.Follow = o.Cursor
 		case helix.Notice:
 			a.Status.Msg, a.Status.Err = o.Msg, o.Bad
 		case helix.Leap:
-			a.pushJumpFrom(o.From)
+			a.pushJumpFrom(t, o.From)
 		case helix.Copied:
 			a.CopyText(o.Text)
 		case helix.Do:
-			effs = append(effs, a.helixCommand(o.What)...)
+			effs = append(effs, a.helixCommand(t, o.What)...)
 		case helix.Leaf:
 			effs = append(effs, spaceCommands[o.Name](a)...)
+			t = a.Cur()
 		case helix.Ex:
 			effs = append(effs, a.ExecCommand(o.Line)...)
 		case helix.SpaceKey:
 			effs = append(effs, a.spaceKey(o.Key)...)
+			t = a.Cur()
 		case helix.Prompt:
 			effs = append(effs, a.openCmdLine(o.Kind)...)
 		case helix.Typed:
-			asked := a.afterTyping(a.CurText(), o.Rune)
+			asked := a.afterTyping(t, o.Rune)
 			if !o.Many { // with several cursors no popup opens; what is open or asked for still ends
 				effs = append(effs, asked...)
 			}
@@ -92,14 +94,14 @@ func (a *Core) edited(outcomes []helix.Outcome) []Effect {
 		case helix.PlayOn:
 			// a loop, not a call for each step: there are as many as keys typed
 			var on helix.Shown // a step may have closed the file: with none shown, PlayOn ends the repeat
-			if t := a.CurText(); t != nil {
-				on = a.shownText(t.Buf)
+			if t.IsText() {
+				on = a.shownText(t)
 			}
 			outcomes = append(a.Helix.PlayOn(on), outcomes...)
 		case helix.HalfPage:
-			a.halfPage(o)
+			a.halfPage(t, o)
 		case helix.ScrollLine:
-			effs = append(effs, a.edited(a.Helix.Hold.Scrolled(a.scrollLine(o)))...)
+			effs = append(effs, a.edited(t, a.Helix.Hold.Scrolled(a.scrollLine(t, o)))...)
 		case helix.NextLine:
 			effs = append(effs, StartTimer{After: o.After, Fire: HoldScrollTick{Seq: o.Seq}})
 		}
@@ -107,46 +109,46 @@ func (a *Core) edited(outcomes []helix.Outcome) []Effect {
 	return effs
 }
 
-// helixCommand runs a command that a key of the modal editing asked for.
-func (a *Core) helixCommand(c helix.Command) []Effect {
+// helixCommand runs a command that a key of the modal editing in t asked for.
+func (a *Core) helixCommand(t *Tab, c helix.Command) []Effect {
 	switch c {
 	case helix.Hover:
-		return a.hover()
+		return a.hover(t)
 	case helix.Definition:
-		return a.gotoDefinition()
+		return a.gotoDefinition(t)
 	case helix.References:
-		return a.references()
+		return a.references(t)
 	case helix.Complete:
-		return a.completion()
+		return a.completion(t)
 	case helix.Rename:
-		return a.rename()
+		return a.rename(t)
 	case helix.NextDiagnostic:
-		return a.gotoDiagnostic(1)
+		return a.gotoDiagnostic(t, 1)
 	case helix.PrevDiagnostic:
-		return a.gotoDiagnostic(-1)
+		return a.gotoDiagnostic(t, -1)
 	case helix.NextMark:
-		return a.gotoMark(1)
+		return a.gotoMark(t, 1)
 	case helix.PrevMark:
-		return a.gotoMark(-1)
+		return a.gotoMark(t, -1)
 	case helix.JumpBackward:
-		return a.jumpMove(-1)
+		return a.jumpMove(t, -1)
 	case helix.JumpForward:
-		return a.jumpMove(1)
+		return a.jumpMove(t, 1)
 	case helix.LastFile:
-		a.SwitchLast()
+		a.SwitchLast(t)
 	case helix.ToggleComment:
-		a.toggleComment()
+		a.toggleComment(t)
 	case helix.ScrollLeft:
-		a.scrollHalfScreen(a.Cur(), -1)
+		a.scrollHalfScreen(t, -1)
 	case helix.ScrollRight:
-		a.scrollHalfScreen(a.Cur(), 1)
+		a.scrollHalfScreen(t, 1)
 	case helix.FlipLineNumbers:
 		a.flipLineNumbers()
 	case helix.Find:
-		return a.OpenFind()
+		return a.OpenFind(t)
 	case helix.PasteClipboard:
 		if s := a.pasteText(); s != "" {
-			a.Cur().Buf.InsertBlock(s)
+			t.Buf.InsertBlock(s)
 		}
 	}
 	return nil

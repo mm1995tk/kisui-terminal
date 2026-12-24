@@ -43,7 +43,7 @@ func (a *Core) HandlePaste(in keys.Paste) []Effect {
 		return nil
 	}
 	if a.Find.Open {
-		return a.findInputUpdate(in)
+		return a.findInputUpdate(t, in)
 	}
 	if a.Helix.Mode != ModeInsert {
 		return nil
@@ -52,7 +52,7 @@ func (a *Core) HandlePaste(in keys.Paste) []Effect {
 		a.Status.InfoText(msg.T("app.fullpreview"))
 		return nil
 	}
-	return a.edited(helix.Paste(t.Buf, in.Content))
+	return a.edited(t, helix.Paste(t.Buf, in.Content))
 }
 
 // pasted is in as a one-line field takes it: Ctrl+V becomes a paste of the

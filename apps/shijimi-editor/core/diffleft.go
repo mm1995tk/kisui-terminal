@@ -14,10 +14,9 @@ import (
 // The left side is a read-only tab of its own (DiffView.Left, made when the
 // cursor first goes there), holding the base as the diff has it, so the cursor,
 // the selection, the search and the keys of both modes work on it as they do
-// on any buffer. While a key is handled with the cursor on the left (keyOnLeft)
-// Cur gives that tab in place of the file's, so what the key does acts on it;
-// everything else (drawing, saving, the review, the commands of Space) keeps to
-// the file's tab. The two sides scroll together: the view is the file's
+// on any buffer. A key is handled with the tab it acts on as an argument
+// (keyOnSide): that one, with the cursor on the left. Everything else (drawing,
+// saving, the review, the commands of Space) keeps to the file's tab, Cur. The two sides scroll together: the view is the file's
 // buffer scroll (and sub, below), and the left tab's scroll is made from it
 // before a key and written back after it. The keys of the bottom line (a search,
 // Go to line) act on the side of the cursor in the same way.
@@ -75,27 +74,30 @@ func (a *Core) FocusDiffSide(left bool) []Effect {
 	return a.SetFocus(FocusEditor)
 }
 
+// keyHandler handles a key that acts on the text of t (nil: no tab is open).
+type keyHandler func(t *Tab, in keys.Key) []Effect
+
 // keyOnSide handles a key with handle, on the side of the diff that the cursor
 // is on.
-func (a *Core) keyOnSide(in keys.Key, handle func(in keys.Key) []Effect) []Effect {
+func (a *Core) keyOnSide(in keys.Key, handle keyHandler) []Effect {
 	t := a.Cur()
 	if l := a.DiffLeft(t); l != nil {
 		return a.keyOnLeft(t, l, in, handle)
 	}
-	return handle(in)
+	return handle(t, in)
 }
 
 // keyOnLeft handles in with handle, with the cursor on the left side l of the
 // diff of t.
-func (a *Core) keyOnLeft(t, l *Tab, in keys.Key, handle func(in keys.Key) []Effect) []Effect {
+func (a *Core) keyOnLeft(t, l *Tab, in keys.Key, handle keyHandler) []Effect {
 	dv := t.Dv
 	l.Buf.ScrollCol = t.Buf.ScrollCol
 	l.Buf.ScrollRow = dv.LeftTop(t.Buf.ScrollRow)
-	top := l.Buf.ScrollRow
-	a.onLeft = true
-	effs := handle(in)
-	a.onLeft = false
-	t.Buf.ScrollCol = l.Buf.ScrollCol
+	top, col := l.Buf.ScrollRow, l.Buf.ScrollCol
+	effs := handle(l, in)
+	if l.Buf.ScrollCol != col { // otherwise the key may have scrolled the file (to a mark)
+		t.Buf.ScrollCol = l.Buf.ScrollCol
+	}
 	if l.Buf.ScrollRow != top && len(dv.OldIdx) > 0 { // a key that scrolls (Ctrl+D)
 		dv.SetTop(t.Buf, dv.OldIdx[Clamp(l.Buf.ScrollRow, 0, len(dv.OldIdx)-1)], diffRows(a.EditRows()))
 	}
@@ -135,6 +137,19 @@ func (a *Core) sideTab() *Tab {
 		return l
 	}
 	return t
+}
+
+// sameSide is the tab that the rest of what a key does acts on, when it began
+// on t: a step of it may have shown another file, which it goes on in on the
+// same side.
+func (a *Core) sameSide(t *Tab) *Tab {
+	if t != nil && t.leftOf != nil {
+		if cur := a.CurText(); cur != nil && cur.Dv != nil && cur.Dv.Left != nil {
+			a.DiffFor(cur) // it may be out of date, and the left side with it
+		}
+		return a.sideTab()
+	}
+	return a.Cur()
 }
 
 // SelectWordAtPointer is the second press of a double click in the editor,

@@ -91,29 +91,30 @@ func (a *Core) MarkHint() msg.Msg {
 }
 
 // gotoMark moves to the next mark (d = 1) or the previous one (d = -1) after
-// the cursor, going on into the next file and round from the last mark to
+// the cursor of t, going on into the next file and round from the last mark to
 // the first.
-func (a *Core) gotoMark(d int) []Effect {
+func (a *Core) gotoMark(t *Tab, d int) []Effect {
 	if a.single {
 		return nil // single-file mode has no marks
 	}
 	path, row := "", -1
-	if t := a.CurText(); t != nil {
+	if t.IsText() {
 		path, row = t.Buf.Path, t.Buf.Cur.Row
 	}
-	return a.agentDid(agent.Step(a.placedMarks(), path, row, d))
+	return a.agentDidIn(t, agent.Step(a.placedMarks(), path, row, d))
 }
 
 // showMark opens the file of m and puts the cursor on its line, as a
 // pointing does but without the light and the bubble, and gives the keys to
 // the editor: the person moved to the mark (Space k n from the file tree, a
-// pick from the list), unlike a pointing of an agent.
-func (a *Core) showMark(m agent.PlacedMark) []Effect {
+// pick from the list), unlike a pointing of an agent. The cursor was in from.
+func (a *Core) showMark(from *Tab, m agent.PlacedMark) []Effect {
 	p, e := a.pointTarget(agent.PointerTo(m.Path, m.At, m.At))
 	if !e.IsZero() {
 		a.Status.Fail(msg.ErrOf(e))
 		return nil
 	}
+	a.pushJumpIn(from)
 	t, e := a.openPointed(p)
 	if !e.IsZero() {
 		a.Status.Fail(msg.ErrOf(e))
@@ -158,7 +159,7 @@ func (a *Core) pickMark(ms []agent.PlacedMark) []Effect {
 			Detail: msg.Msg{Key: "", Args: nil},
 		}
 	}
-	return a.Pal.Pick(msg.T("mark.list.title"), items, func(i int) []Effect { return a.showMark(ms[i]) })
+	return a.Pal.Pick(msg.T("mark.list.title"), items, func(i int) []Effect { return a.showMark(a.Cur(), ms[i]) })
 }
 
 // ctlMark handles "mark" of the control socket: shj mark add <path> <line>
@@ -252,8 +253,8 @@ func (a *Core) TextLineAt(t *Tab, row int) (line int, under bool) {
 // plainTab is the current text tab when b is its buffer and it is shown in
 // the plain editor, whose rows have those that hang under its lines among them; nil in the
 // diff view (which counts its display rows on its own) and elsewhere.
-func (a *Core) plainTab(b *buffer.Buffer) *Tab {
-	if t := a.CurText(); t != nil && t.Buf == b && a.DiffFor(t) == nil {
+func (a *Core) plainTab(t *Tab, b *buffer.Buffer) *Tab {
+	if t.IsText() && t.Buf == b && a.DiffFor(t) == nil {
 		return t
 	}
 	return nil
@@ -261,8 +262,8 @@ func (a *Core) plainTab(b *buffer.Buffer) *Tab {
 
 // screenLine is the line of b the editor shows on row (0 = the first row of
 // the text), counting the rows under the lines of the plain editor (TextLineAt).
-func (a *Core) screenLine(b *buffer.Buffer, row int) int {
-	if t := a.plainTab(b); t != nil {
+func (a *Core) screenLine(t *Tab, b *buffer.Buffer, row int) int {
+	if t := a.plainTab(t, b); t != nil {
 		l, _ := a.TextLineAt(t, row)
 		return l
 	}

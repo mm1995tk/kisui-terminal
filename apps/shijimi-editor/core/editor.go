@@ -252,8 +252,8 @@ func (a *Core) typedInto() *buffer.Buffer {
 	return nil
 }
 
-func (a *Core) toggleComment() {
-	if t := a.CurText(); t != nil {
+func (a *Core) toggleComment(t *Tab) {
+	if t.IsText() {
 		t.Buf.ToggleComment(syntax.CommentPrefix(t.Buf.Path))
 		a.Follow = true
 	}

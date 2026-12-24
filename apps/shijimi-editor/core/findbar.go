@@ -19,10 +19,9 @@ type FindBar struct {
 	origin buffer.Pos
 }
 
-// OpenFind opens the find bar on the current file.
-func (a *Core) OpenFind() []Effect {
-	t := a.CurText()
-	if t == nil {
+// OpenFind opens the find bar on the text of t.
+func (a *Core) OpenFind(t *Tab) []Effect {
+	if !t.IsText() {
 		return nil
 	}
 	a.Find.Open = true
@@ -41,46 +40,40 @@ func (fb *FindBar) close() {
 	fb.Input.Blur()
 }
 
-func (a *Core) handleFindKey(msg keys.Key) []Effect {
-	t := a.CurText()
-	if t == nil {
-		a.Find.close()
-		return nil
-	}
+func (a *Core) handleFindKey(t *Tab, msg keys.Key) []Effect {
 	switch msg.String() {
 	case "esc":
 		a.Find.close()
 		return nil
 	case "enter", "down", "f3":
-		a.findNext(t.Buf.Cur, false)
+		a.findNext(t, t.Buf.Cur, false)
 		return nil
 	case "up", "shift+tab", "shift+f3":
 		s, _, ok := t.Buf.Selection()
 		if !ok {
 			s = t.Buf.Cur
 		}
-		a.findNext(s, true)
+		a.findNext(t, s, true)
 		return nil
 	case "ctrl+f":
 		return nil
 	}
-	return a.findInputUpdate(msg)
+	return a.findInputUpdate(t, msg)
 }
 
-// findInputUpdate passes a key or a paste to the find bar.
-func (a *Core) findInputUpdate(msg keys.Event) []Effect {
+// findInputUpdate passes a key or a paste to the find bar, which searches t.
+func (a *Core) findInputUpdate(t *Tab, msg keys.Event) []Effect {
 	before := a.Find.Input.Value()
 	a.Find.Input.Update(a.pasted(msg))
 	if a.Find.Input.Value() != before {
-		a.findNext(a.Find.origin, false)
+		a.findNext(t, a.Find.origin, false)
 	}
 	return nil
 }
 
-func (a *Core) findNext(from buffer.Pos, backward bool) {
-	t := a.CurText()
+func (a *Core) findNext(t *Tab, from buffer.Pos, backward bool) {
 	q := a.Find.Input.Value()
-	if t == nil || q == "" {
+	if q == "" {
 		return
 	}
 	p, ok := t.Buf.Find(q, from, backward)

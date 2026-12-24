@@ -216,7 +216,7 @@ func TestStepDiagnosticGoesAround(t *testing.T) {
 	} {
 		b.Cur = buffer.Pos{Row: c.from, Col: 0}
 		outs := StepDiagnostic(b, ds, c.dir)
-		if len(outs) != 2 || outs[0] != (MoveCursor{To: buffer.Pos{Row: c.want, Col: 0}}) || outs[1].(Notice).Msg.String() != c.said {
+		if len(outs) != 2 || outs[0] != (MoveCursor{In: b, To: buffer.Pos{Row: c.want, Col: 0}}) || outs[1].(Notice).Msg.String() != c.said {
 			t.Errorf("from %d by %d: %+v", c.from, c.dir, outs)
 		}
 	}

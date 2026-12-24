@@ -13,8 +13,8 @@ import (
 // a word.
 
 // hover asks the language server about the word under the cursor.
-func (a *Core) hover() []Effect {
-	return a.lspRequest("hoverProvider", func(ctx context.Context, c *lsp.Client, t *Tab) Event {
+func (a *Core) hover(t *Tab) []Effect {
+	return a.lspRequest(t, "hoverProvider", func(ctx context.Context, c *lsp.Client, t *Tab) Event {
 		text, err := c.Hover(ctx, t.Buf.Path, lspdata.PosOf(t.Buf, t.Buf.Cur))
 		if err != nil {
 			return lspErrMsg{err: err}

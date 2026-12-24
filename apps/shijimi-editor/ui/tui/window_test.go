@@ -130,7 +130,7 @@ func TestSplitSwitchLastActsOnFocusedPane(t *testing.T) {
 		Mod:         0,
 		Repeat:      false,
 	})
-	a.core.SwitchLast()
+	a.core.SwitchLast(a.core.Cur())
 	a.Update(core.Key{
 		Code:        KeyEscape,
 		ShiftedCode: 0,

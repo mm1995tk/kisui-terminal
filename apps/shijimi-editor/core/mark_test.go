@@ -509,7 +509,7 @@ func TestMarkMoveFocusesTheEditor(t *testing.T) {
 	a, fa, _ := tourApp(t)
 	markCall(t, a, "add", fa, "50", "a50")
 	a.Focus = FocusExplorer
-	a.gotoMark(1)
+	a.gotoMark(a.Cur(), 1)
 	if a.Focus != FocusEditor || a.CurText().Buf.Cur.Row != 49 {
 		t.Errorf("after Space k n: focus %v, row %d", a.Focus, a.CurText().Buf.Cur.Row)
 	}

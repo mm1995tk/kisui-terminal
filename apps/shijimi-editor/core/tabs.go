@@ -13,13 +13,10 @@ import (
 
 // Cur is the tab shown in the focused pane, or nil when there is none: the
 // tab, or its HEAD view while diff mode shows HEAD on the right (curTab is
-// the tab itself).
+// the tab itself). In a diff it is the file whichever side the cursor is on;
+// sideTab is the side the cursor is on (diffleft.go).
 func (a *Core) Cur() *Tab {
-	t := a.shownTab(a.curTab())
-	if a.onLeft && t.IsText() && t.Dv != nil && t.Dv.Left != nil {
-		return t.Dv.Left // a key acts on the left side of diff mode (diffleft.go)
-	}
-	return t
+	return a.shownTab(a.curTab())
 }
 
 // CurText is the current tab when it holds text, or nil.
@@ -207,14 +204,15 @@ func (a *Core) release(t *Tab) {
 	}
 }
 
-// SwitchLast shows the file shown before the current one (ga).
-func (a *Core) SwitchLast() {
+// SwitchLast shows the file shown before the current one (ga). The cursor was in
+// t.
+func (a *Core) SwitchLast(t *Tab) {
 	last := a.Tabs.Last()
 	if last == nil {
 		a.Status.InfoText(msg.T("app.nolast"))
 		return
 	}
-	a.pushJump()
+	a.pushJumpIn(t)
 	a.showInPane(last)
 }
 

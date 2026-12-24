@@ -69,7 +69,7 @@ func (a *Core) Format(save bool) []Effect {
 		return a.runFormatter(t, t.Lang.Formatter, save)
 	}
 	unit := t.Buf.IndentUnit()
-	return a.lspRequest("documentFormattingProvider", func(ctx context.Context, c *lsp.Client, t *Tab) Event {
+	return a.lspRequest(t, "documentFormattingProvider", func(ctx context.Context, c *lsp.Client, t *Tab) Event {
 		edits, err := c.Format(ctx, t.Buf.Path, max(1, len(unit)), unit != "\t")
 		if err != nil {
 			return lspErrMsg{err: err}

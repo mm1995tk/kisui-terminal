@@ -48,8 +48,11 @@ type Notice struct {
 // Goto is the place to open and move to.
 type Goto struct{ To lspdata.Location }
 
-// MoveCursor is the place in the file shown to move to.
-type MoveCursor struct{ To buffer.Pos }
+// MoveCursor moves the cursor of In to a place in it.
+type MoveCursor struct {
+	In *buffer.Buffer
+	To buffer.Pos
+}
 
 // Pick is rows for the person to pick one from: Row.Picked says what follows.
 type Pick struct {

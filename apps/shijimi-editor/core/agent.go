@@ -18,14 +18,17 @@ type MarksSaved struct{ agent.MarksWrite }
 func (MarksSaved) isEvent() {}
 
 // agentDid does what the outcomes of the agent's feature ask of the editor.
-func (a *Core) agentDid(outcomes []agent.Outcome) []Effect {
+func (a *Core) agentDid(outcomes []agent.Outcome) []Effect { return a.agentDidIn(a.Cur(), outcomes) }
+
+// agentDidIn is agentDid for a key that acts on t.
+func (a *Core) agentDidIn(t *Tab, outcomes []agent.Outcome) []Effect {
 	var effs []Effect
 	for _, o := range outcomes {
 		switch o := o.(type) {
 		case agent.Save:
 			effs = append(effs, async(func() Event { return MarksSaved{MarksWrite: o.Write()} })...)
 		case agent.Goto:
-			effs = append(effs, a.showMark(o.Mark)...)
+			effs = append(effs, a.showMark(t, o.Mark)...)
 		case agent.Pick:
 			effs = append(effs, a.pickMark(o.Marks)...)
 		case agent.Visit:

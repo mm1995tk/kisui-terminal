@@ -11,16 +11,16 @@ import (
 
 // halfPage scrolls by half a page, for one press of Ctrl+D or Ctrl+U: the
 // cursor's line goes to the middle of the screen, or the cursor stays.
-func (a *Core) halfPage(o helix.HalfPage) {
-	b, n := a.Cur().Buf, o.Dir*a.PageSize()/2
+func (a *Core) halfPage(t *Tab, o helix.HalfPage) {
+	b, n := t.Buf, o.Dir*a.PageSize()/2
 	if o.Keep {
-		a.scrollKeepCursor(b, n, o.Extend)
+		a.scrollKeepCursor(t, b, n, o.Extend)
 		return
 	}
 	b.MoveLines(n, o.Extend)
-	b.ScrollRow = Clamp(b.Cur.Row-a.EditRows()/2, 0, a.maxScrollRowOf(b))
-	if t := a.plainTab(b); t != nil { // the note rows above push the line down
-		for top := a.maxScrollRowOf(b); b.ScrollRow < min(b.Cur.Row, top) && a.TextRowOf(t, b.Cur.Row) > a.EditRows()/2; {
+	b.ScrollRow = Clamp(b.Cur.Row-a.EditRows()/2, 0, a.maxScrollRowOf(t, b))
+	if t := a.plainTab(t, b); t != nil { // the note rows above push the line down
+		for top := a.maxScrollRowOf(t, b); b.ScrollRow < min(b.Cur.Row, top) && a.TextRowOf(t, b.Cur.Row) > a.EditRows()/2; {
 			b.ScrollRow++
 		}
 	}
@@ -30,17 +30,17 @@ func (a *Core) halfPage(o helix.HalfPage) {
 // (not at the start or end of the file). It moves the cursor and the view one
 // line together, so the cursor stays on its screen row while the text flows
 // past it.
-func (a *Core) scrollLine(o helix.ScrollLine) bool {
+func (a *Core) scrollLine(t *Tab, o helix.ScrollLine) bool {
 	b := o.Buf
 	if o.Keep {
-		return a.scrollKeepCursor(b, o.Dir, o.Extend)
+		return a.scrollKeepCursor(t, b, o.Dir, o.Extend)
 	}
 	row := b.Cur.Row
 	b.MoveLines(o.Dir, o.Extend)
 	if b.Cur.Row == row {
 		return false
 	}
-	b.ScrollRow = Clamp(b.ScrollRow+o.Dir, 0, a.maxScrollRowOf(b))
+	b.ScrollRow = Clamp(b.ScrollRow+o.Dir, 0, a.maxScrollRowOf(t, b))
 	a.Follow = true
 	return true
 }
@@ -59,20 +59,20 @@ func (a *Core) WantKeyReleases() bool {
 // the same margin that keeps the cursor in view) the cursor is pushed along
 // the edge. It reports whether the view moved; the view stops when the first
 // or the last line is at the edge of the screen.
-func (a *Core) scrollKeepCursor(b *buffer.Buffer, n int, ext bool) bool {
+func (a *Core) scrollKeepCursor(t *Tab, b *buffer.Buffer, n int, ext bool) bool {
 	h := a.EditRows()
 	if h <= 0 {
 		return false
 	}
 	old := b.ScrollRow
-	b.ScrollRow = Clamp(old+n, 0, a.maxScrollRowOf(b))
+	b.ScrollRow = Clamp(old+n, 0, a.maxScrollRowOf(t, b))
 	moved := b.ScrollRow != old
 	margin := min(3, (h-1)/2)
-	lo, hi := a.screenLine(b, margin), a.screenLine(b, h-1-margin)
+	lo, hi := a.screenLine(t, b, margin), a.screenLine(t, b, h-1-margin)
 	if b.ScrollRow == 0 {
 		lo = 0 // the top of the file has no line above to keep in view
 	}
-	if b.ScrollRow == a.maxScrollRowOf(b) {
+	if b.ScrollRow == a.maxScrollRowOf(t, b) {
 		hi = len(b.Lines) - 1 // nor does the bottom have a line below
 	}
 	row := Clamp(b.Cur.Row, lo, max(lo, hi))

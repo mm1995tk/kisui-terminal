@@ -59,7 +59,7 @@ func (a *Core) lspAnswered(c *lsp.Client, outcomes []lspui.Outcome) []Effect {
 		case lspui.Goto:
 			effs = append(effs, a.jumpTo(o.To)...)
 		case lspui.MoveCursor:
-			b := a.CurText().Buf
+			b := o.In
 			b.Anchor = nil
 			b.SetCursor(o.To.Row, buffer.VisualCol(b.Lines[o.To.Row], o.To.Col), false)
 			a.Follow = true
@@ -220,8 +220,8 @@ func (a *Core) lspReq(run func(ctx context.Context) Event) []Effect {
 	return []Effect{RunLSP{Run: run}}
 }
 
-func (a *Core) lspRequest(capability string, f func(ctx context.Context, c *lsp.Client, t *Tab) Event) []Effect {
-	t := a.Cur()
+// lspRequest asks the language server of t that has capability, with f.
+func (a *Core) lspRequest(t *Tab, capability string, f func(ctx context.Context, c *lsp.Client, t *Tab) Event) []Effect {
 	if t == nil || t.Kind() != TabText {
 		return nil
 	}
@@ -238,8 +238,8 @@ func (a *Core) lspRequest(capability string, f func(ctx context.Context, c *lsp.
 	return a.lspReq(func(ctx context.Context) Event { return f(ctx, c, t) })
 }
 
-func (a *Core) gotoDefinition() []Effect {
-	return a.lspRequest("definitionProvider", func(ctx context.Context, c *lsp.Client, t *Tab) Event {
+func (a *Core) gotoDefinition(t *Tab) []Effect {
+	return a.lspRequest(t, "definitionProvider", func(ctx context.Context, c *lsp.Client, t *Tab) Event {
 		pos := lspdata.PosOf(t.Buf, t.Buf.Cur)
 		locs, err := c.Definition(ctx, t.Buf.Path, pos)
 		if err != nil {
@@ -257,8 +257,8 @@ func (a *Core) gotoDefinition() []Effect {
 	})
 }
 
-func (a *Core) references() []Effect {
-	return a.lspRequest("referencesProvider", func(ctx context.Context, c *lsp.Client, t *Tab) Event {
+func (a *Core) references(t *Tab) []Effect {
+	return a.lspRequest(t, "referencesProvider", func(ctx context.Context, c *lsp.Client, t *Tab) Event {
 		locs, err := c.References(ctx, t.Buf.Path, lspdata.PosOf(t.Buf, t.Buf.Cur))
 		if err != nil {
 			return lspErrMsg{err: err}
@@ -267,8 +267,7 @@ func (a *Core) references() []Effect {
 	})
 }
 
-func (a *Core) rename() []Effect {
-	t := a.Cur()
+func (a *Core) rename(t *Tab) []Effect {
 	if t == nil || t.Kind() != TabText {
 		return nil
 	}
@@ -279,7 +278,7 @@ func (a *Core) rename() []Effect {
 		if v == "" || v == old {
 			return nil
 		}
-		return a.lspRequest("renameProvider", func(ctx context.Context, c *lsp.Client, t *Tab) Event {
+		return a.lspRequest(t, "renameProvider", func(ctx context.Context, c *lsp.Client, t *Tab) Event {
 			we, err := c.Rename(ctx, t.Buf.Path, lspdata.PosOf(t.Buf, pos), v)
 			if err != nil {
 				return lspErrMsg{err: err}
@@ -306,7 +305,7 @@ func (a *Core) codeAction() []Effect {
 		return nil
 	}
 	rng, diags := lspui.ActionRange(t.Buf, a.Lsp.Diagnostics(t.Buf.Path))
-	return a.lspRequest("codeActionProvider", func(ctx context.Context, c *lsp.Client, t *Tab) Event {
+	return a.lspRequest(t, "codeActionProvider", func(ctx context.Context, c *lsp.Client, t *Tab) Event {
 		actions, err := c.CodeActions(ctx, t.Buf.Path, rng, diags)
 		if err != nil {
 			return lspErrMsg{err: err}
@@ -361,10 +360,10 @@ func (a *Core) diagnosticPicker() []Effect {
 	return a.lspDid(lspui.Diagnostics(files, a.Rel))
 }
 
-// gotoDiagnostic jumps to the next (dir=1) or previous (dir=-1) diagnostic.
-func (a *Core) gotoDiagnostic(dir int) []Effect {
-	t := a.CurText()
-	if t == nil {
+// gotoDiagnostic jumps to the next (dir=1) or previous (dir=-1) diagnostic
+// of t.
+func (a *Core) gotoDiagnostic(t *Tab, dir int) []Effect {
+	if !t.IsText() {
 		return nil
 	}
 	return a.lspDid(lspui.StepDiagnostic(t.Buf, a.Lsp.Diagnostics(t.Buf.Path), dir))

@@ -11,10 +11,9 @@ import (
 // signatureMsg is the signature a language server answered with.
 type signatureMsg lspui.SignatureReply
 
-// signatureHelp asks the server for the signature at the cursor. Typing must
+// signatureHelp asks the server for the signature at the cursor of t. Typing must
 // not report a missing or starting server; only an explicit request does.
-func (a *Core) signatureHelp(manual bool) []Effect {
-	t := a.CurText()
+func (a *Core) signatureHelp(t *Tab, manual bool) []Effect {
 	if t == nil {
 		return nil
 	}
@@ -31,7 +30,7 @@ func (a *Core) signatureHelp(manual bool) []Effect {
 		return signatureMsg{Asked: asked, Help: h}
 	}
 	if manual {
-		return a.lspRequest("signatureHelpProvider", req)
+		return a.lspRequest(t, "signatureHelpProvider", req)
 	}
 	c := a.clientWith(t, "signatureHelpProvider")
 	if c == nil {
@@ -51,7 +50,7 @@ func (a *Core) signatureTyped(t *Tab, r rune) []Effect {
 	cs, _ := a.clientsFor(t)
 	for _, c := range cs {
 		if c.IsSignatureTrigger(r) {
-			return a.signatureHelp(false)
+			return a.signatureHelp(t, false)
 		}
 	}
 	return nil

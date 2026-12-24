@@ -163,18 +163,18 @@ func TestDefinitionIsGoneTo(t *testing.T) {
 	var a *Core
 	var found []any
 	a = withServer(t, "package a\n\nvar x int\nvar y int\n", func(string, json.RawMessage) any { return found })
-	ask(t, a, a.gotoDefinition())
+	ask(t, a, a.gotoDefinition(a.Cur()))
 	if a.Status.Msg.String() != "lspui.notfound(lspui.definition())" || !a.Status.Err {
 		t.Errorf("none: %+v", a.Status)
 	}
 	found = []any{place(a, 2)}
-	ask(t, a, a.gotoDefinition())
+	ask(t, a, a.gotoDefinition(a.Cur()))
 	if got := a.CurText().Buf.Cur.Row; got != 2 || a.Pal.Open {
 		t.Errorf("one: row %d, list %v", got, a.Pal.Open)
 	}
 	a.CurText().Buf.Cur.Row = 0
 	found = []any{place(a, 2), place(a, 3)}
-	ask(t, a, a.gotoDefinition())
+	ask(t, a, a.gotoDefinition(a.Cur()))
 	if !a.Pal.Open || len(a.Pal.Rows) != 2 || a.Pal.Rows[1].Label.String() != "a.go:4" || a.Pal.Rows[1].Detail.String() != "var y int" {
 		t.Fatalf("two: %+v", a.Pal.Rows)
 	}

@@ -60,7 +60,8 @@ func (cl *CmdLine) prefix() msg.Msg {
 	return msg.S(cl.kind)
 }
 
-func (a *Core) handleCmdlineKey(msg keys.Key) []Effect {
+// handleCmdlineKey handles a key of the open line, which acts on the text of t.
+func (a *Core) handleCmdlineKey(t *Tab, msg keys.Key) []Effect {
 	switch msg.String() {
 	case "esc", "ctrl+c":
 		a.Cmd.close()
@@ -70,21 +71,21 @@ func (a *Core) handleCmdlineKey(msg keys.Key) []Effect {
 		kind := a.Cmd.kind
 		a.Cmd.close()
 		if kind == "#" {
-			return a.gotoLineInput(v)
+			return a.gotoLineInput(t, v)
 		}
 		if kind == "s" {
-			if t := a.CurText(); t != nil {
-				return a.edited(a.Helix.SelectMatches(t.Buf, v))
+			if t.IsText() {
+				return a.edited(t, a.Helix.SelectMatches(t.Buf, v))
 			}
 			return nil
 		}
 		if v != "" {
 			a.Helix.SearchFor(v, kind == "?")
-			if t := a.CurText(); t != nil {
+			if t.IsText() {
 				t.Buf.Cur = t.Buf.ClampPos(a.Cmd.from) // the text may have changed since the line opened
 				t.Buf.Anchor = nil
-				a.pushJump()
-				return a.edited(a.Helix.Next(t.Buf, false))
+				a.pushJumpIn(t)
+				return a.edited(t, a.Helix.Next(t.Buf, false))
 			}
 		}
 		return nil
@@ -104,15 +105,14 @@ func (a *Core) cmdlineInput(msg keys.Event) []Effect {
 }
 
 // gotoLineInput goes to the line number typed in the line that Go to line
-// opens, and moves the focus to the editor (Go to line may be chosen while
+// opens, in t, and moves the focus to the editor (Go to line may be chosen while
 // the file tree has it). Anything but a number does nothing.
-func (a *Core) gotoLineInput(v string) []Effect {
+func (a *Core) gotoLineInput(t *Tab, v string) []Effect {
 	n, err := strconv.Atoi(strings.TrimSpace(v))
-	t := a.CurText()
-	if err != nil || n < 1 || t == nil {
+	if err != nil || n < 1 || !t.IsText() {
 		return nil
 	}
-	a.pushJump()
+	a.pushJumpIn(t)
 	t.Buf.GotoLine(n)
 	a.Follow = true
 	return a.SetFocus(FocusEditor)

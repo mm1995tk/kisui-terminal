@@ -10,51 +10,56 @@ import (
 // The jump list (core/internal/feature/jumplist) in the editor: the positions
 // it is told, and what the editor does about moving in it.
 
-// curLoc returns where the cursor is now, or nil when the active tab has
-// no file position (no tab, an image, an unsaved scratch buffer).
-func (a *Core) curLoc() *jumplist.Loc {
-	t := a.CurText()
-	if t == nil || t.Buf.Path == "" {
+// cursorLoc returns where the cursor of t is, or nil when t has no file position
+// (no tab, an image, an unsaved scratch buffer).
+func cursorLoc(t *Tab) *jumplist.Loc {
+	if !t.IsText() || t.Buf.Path == "" {
 		return nil
 	}
 	l := jumplist.Loc{Path: t.Buf.Path, Row: t.Buf.Cur.Row, Col: t.Buf.Cur.Col}
 	return &l
 }
 
-// pushJump records the current position before a far jump.
-func (a *Core) pushJump() {
-	if l := a.curLoc(); l != nil {
+// pushJump records the position in the current file before a far jump.
+func (a *Core) pushJump() { a.pushJumpIn(a.Cur()) }
+
+// pushJumpIn records the position in t before a far jump.
+func (a *Core) pushJumpIn(t *Tab) {
+	if l := cursorLoc(t); l != nil {
 		a.jumps.Push(*l)
 	}
 }
 
-// pushJumpFrom is pushJump when the cursor of the current file has already gone
-// away from from.
-func (a *Core) pushJumpFrom(from buffer.Pos) {
-	if l := a.curLoc(); l != nil {
+// pushJumpFrom is pushJumpIn when the cursor of t has already gone away from
+// from.
+func (a *Core) pushJumpFrom(t *Tab, from buffer.Pos) {
+	if l := cursorLoc(t); l != nil {
 		a.jumps.Push(jumplist.Loc{Path: l.Path, Row: from.Row, Col: from.Col})
 	}
 }
 
 // jumpMove goes back (dir -1) or forward (dir +1) in the jump list, reopening
-// closed files and skipping entries whose file is gone.
-func (a *Core) jumpMove(dir int) []Effect { return a.jumped(a.jumps.Move(dir, a.curLoc())) }
+// closed files and skipping entries whose file is gone. The cursor is in t.
+func (a *Core) jumpMove(t *Tab, dir int) []Effect {
+	return a.jumped(t, a.jumps.Move(dir, cursorLoc(t)))
+}
 
-// jumped does what the outcomes of the jump list ask of the editor.
-func (a *Core) jumped(outcomes []jumplist.Outcome) []Effect {
+// jumped does what the outcomes of the jump list ask of the editor, on the side
+// of the diff that t is on.
+func (a *Core) jumped(t *Tab, outcomes []jumplist.Outcome) []Effect {
 	var effs []Effect
 	for _, o := range outcomes {
 		switch o := o.(type) {
 		case jumplist.Show:
 			if !a.jumpable(o.To) || !a.openFileHere(o.To.Path) {
-				effs = append(effs, a.jumped(a.jumps.Gone(o))...)
+				effs = append(effs, a.jumped(t, a.jumps.Gone(o))...)
 				continue
 			}
-			t := a.CurText()
-			if t == nil {
+			shown := a.sameSide(t)
+			if !shown.IsText() {
 				continue
 			}
-			b := t.Buf
+			b := shown.Buf
 			b.Anchor = nil
 			row := min(max(o.To.Row, 0), len(b.Lines)-1)
 			b.SetCursor(row, buffer.VisualCol(b.Lines[row], o.To.Col), false)
