@@ -638,7 +638,7 @@ App は、ターミナルのほかに、ペインの中で動くプログラム�
 
 ペインのターミナルで `shj` と打つと、その場所にエディタ（App の `editor`）が出て、閉じるとターミナルに戻る。`shj` は閉じるまで終わらないので、`EDITOR=shj git commit` もできる。仕組みは特定の App によらない：ターミナルの中のプログラムが、App の名前・引数・フォルダ・環境変数を渡して頼む。取り決めは [protocol.md](../protocol.md) の `op: "app"`（`ctl.AppRequest`・`AppReply`・`AppResult`）。実装は `core/server/apprun.go`。
 
-- **頼めるとき**：`shj` は、標準入力と標準出力がそのターミナルで、自分が前面で動いているときだけ頼む。`--tui` を付けたとき、tmux・screen・zellij・herdr の中、`SHIJIMI_GUI_PRIMARY` が無いとき（kisui の外）は、頼まずにターミナルの中で動く。serve が断ったとき（下）・2 秒で答えないとき・この頼みを知らない古い serve のときも同じ。
+- **頼めるとき**：`shj` は、標準入力と標準出力がそのターミナルで、自分が前面で動いているときだけ頼む。`--tui` を付けたとき、tmux・screen・zellij・herdr の中、`SHIJIMI_GUI_PRIMARY` が無いとき（kisui の外）は、頼まずにターミナルの中で動く。引数・フォルダ・環境変数のどれかが UTF-8 でないとき（JSON では別の文字に変わる。別のファイルを開いてしまう）・serve が断ったとき（下）・2 秒で答えないとき・この頼みを知らない古い serve のときも同じ。
 - **断るとき**：Window がつながっていない、Window の `session.hello` の `capabilities` に `app.over` が無い（古い）、App の名前を知らない、フォルダが無い、そのターミナルにもう App を出している。
 - **始め方**：App のプロセスは、頼みを受けたらすぐに始める（始められなければ断る）。引数・フォルダ・環境変数は頼んだプログラムのもの。`SHIJIMI_GUI_PRIMARY` だけは外す（App が始めたプログラムが、同じターミナルを名乗らないように）。serve の環境変数は使わない。
 - **ペイン**：`Workspace.extras` の 1 つで、`over` がターミナルの id。並び（`places`・分割の木）には入れない。Window では、そのターミナルの葉の中で、ターミナルの代わりに App を描く（`TermGroup.coverOf`・`apps/terminal/ui/CoverableTerminal.tsx`）。葉の id はターミナルのままなので、分ける・入れ替える・1 つだけ出す・タブを移す・`pane.focus`・`kisui pane` は、ターミナルのペインと同じに動く。隠したターミナルは描いたまま同じ大きさに保つので、戻ったときに画面も大きさも合っている。

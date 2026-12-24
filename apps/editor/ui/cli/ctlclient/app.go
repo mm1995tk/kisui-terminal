@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"net"
 	"os"
+	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
 )
@@ -45,6 +47,11 @@ func OpenApp(suffix, app string, args []string) (p *AppPane, ok bool) {
 }
 
 func openApp(path string, rq core.AppRequest) (*AppPane, bool) {
+	// JSON would change what is not UTF-8 (the name of a file on Linux) into another text.
+	notUTF8 := func(s string) bool { return !utf8.ValidString(s) }
+	if notUTF8(rq.Cwd) || slices.ContainsFunc(rq.Args, notUTF8) || slices.ContainsFunc(rq.Env, notUTF8) {
+		return nil, false
+	}
 	c, err := net.DialTimeout("unix", path, 2*time.Second)
 	if err != nil {
 		return nil, false

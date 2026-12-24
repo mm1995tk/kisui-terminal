@@ -83,3 +83,21 @@ func TestOpenAppRefused(t *testing.T) {
 		t.Error("outside of kisui-terminal")
 	}
 }
+
+// An argument, a folder or a variable that is not UTF-8 would arrive as another
+// text, so the editor stays in the terminal, which takes the bytes as they are.
+func TestOpenAppNotUTF8(t *testing.T) {
+	const eucJP = "\xa4\xa2"
+	for what, change := range map[string]func(*core.AppRequest){
+		"an argument": func(rq *core.AppRequest) { rq.Args = []string{"--preview", eucJP + ".md"} },
+		"the folder":  func(rq *core.AppRequest) { rq.Cwd = "/" + eucJP },
+		"a variable":  func(rq *core.AppRequest) { rq.Env = append(rq.Env, "NAME="+eucJP) },
+	} {
+		path, got := serveApps(t, `{"ok":true}`)
+		rq := request("あ.txt")
+		change(&rq)
+		if _, ok := openApp(path, rq); ok {
+			t.Errorf("%s: asked for %+v", what, <-got)
+		}
+	}
+}
