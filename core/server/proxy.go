@@ -25,7 +25,7 @@ import (
 	"sync"
 
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
-	"github.com/mm1995tk/kisui-terminal/core/proxy"
+	"github.com/mm1995tk/kisui-terminal/services/proxy"
 )
 
 // CapProxy は session.hello の capabilities に入れる、proxy.* を受けられる印。
