@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/mm1995tk/kisui-terminal/core/ctl"
+	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
 )
 
@@ -124,12 +125,12 @@ func TestAppOverTerminal(t *testing.T) {
 	if e := info.Extras[0]; e.Over != term || e.App != fakeAppName || e.Path != filepath.Dir(file) {
 		t.Errorf("the pane of the app: %+v", e)
 	}
-	w.send(echo(1), envAsk("FROM_SHELL"), envAsk(panecmd.EnvPane), envAsk(ctl.EnvGUIPrimary), envAsk("PWD"))
-	got := w.waitReplies(5)
+	w.send(echo(1), envAsk("FROM_SHELL"), envAsk(panecmd.EnvPane), envAsk(ctl.EnvGUIPrimary), envAsk("PWD"), envAsk(EnvAppWorkspace))
+	got := w.waitReplies(6)
 	if got[0].Cwd != filepath.Dir(file) {
 		t.Errorf("the folder of the app: %q", got[0].Cwd)
 	}
-	for i, want := range []string{"FROM_SHELL=yes", panecmd.EnvPane + "=" + term, ctl.EnvGUIPrimary + "=", "PWD=" + filepath.Dir(file)} {
+	for i, want := range []string{"FROM_SHELL=yes", panecmd.EnvPane + "=" + term, ctl.EnvGUIPrimary + "=", "PWD=" + filepath.Dir(file), EnvAppWorkspace + "=" + w.ws} {
 		if got[i+1].Env != want {
 			t.Errorf("the environment of the app: %q, want %q", got[i+1].Env, want)
 		}
@@ -181,6 +182,29 @@ func TestAppOverTerminalClosed(t *testing.T) {
 	w.waitExit()
 	closePane()
 	p.result(2, "panic: boom")
+}
+
+// 保存していないものがあれば、確かめずには閉じない（ターミナルを名前で閉じるときも）。
+func TestAppOverTerminalUnsaved(t *testing.T) {
+	srv, sock, w, term := overServer(t)
+	p, file := cover(t, sock, w, term)
+	closePane := func(force bool) error {
+		return w.c.Call(context.Background(), "extra.close", map[string]any{"workspaceId": w.ws, "id": w.id, "force": force}, nil)
+	}
+	w.send(unsavedNow(true))
+	w.waitReplies(1)
+	if e, ok := errors.AsType[*rpc.Error](closePane(false)); !ok || string(e.Data) != `{"reason":"unsaved"}` {
+		t.Errorf("closing the pane: %v", e)
+	}
+	if _, err := srv.ws.closeByName(term); !errors.Is(err, errPaneUnsaved) || len(w.panes()) != 1 {
+		t.Errorf("closing the terminal: %v, panes %v", err, w.panes())
+	}
+	p.waits()
+	if err := closePane(true); err != nil {
+		t.Fatal(err)
+	}
+	p.result(0, "")
+	endedWith(t, file, "1")
 }
 
 // 待っているプログラムが終わる・ターミナルを閉じると、App も終わる。

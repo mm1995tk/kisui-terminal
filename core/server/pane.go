@@ -209,6 +209,9 @@ func (w *wsManager) pane(rq ctl.PaneRequest) (ctl.PaneReply, error) {
 		return ctl.PaneReply{}, fmt.Errorf("not a pane of this shj: %s", rq.ID)
 	}
 	if rq.Op == "close" {
+		if w.coverUnsaved(rq.ID) {
+			return ctl.PaneReply{}, busyError(reasonUnsaved)
+		}
 		w.closePane(claim, rq.ID)
 		return ctl.PaneReply{
 			OK:    false,

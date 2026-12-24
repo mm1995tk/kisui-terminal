@@ -210,8 +210,8 @@ func (w *wsManager) closeExtra(wsID, id string) {
 		}
 	}
 	w.mu.Unlock()
-	w.srv.apps.close(id)
 	w.recompute()
+	w.srv.apps.close(id) // 待っているプログラム（apprun.go）には、ペインが消えてから伝わる
 }
 
 // openURL は URL u を GUI の手元のブラウザ（内蔵ブラウザのタブか外部ブラウザ）で開かせる。欄は作らず、browser.open を GUI に通知するだけ

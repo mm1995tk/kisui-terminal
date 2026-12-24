@@ -33,6 +33,8 @@ type handoverApp struct {
 	Received int64  `json:"received"` // app.received
 	// ExitCode は、App がもう知らせた終了コード（app.exitCode。終わりかけの App を渡すとき）。まだなら -1。送らない serve からは nil
 	ExitCode *int `json:"exitCode,omitempty"`
+	// Leaves は、App が自分から終わることを知らせた（app.leaves）
+	Leaves bool `json:"leaves,omitempty"`
 	// Gone は、プロセスがもう終わっている（残りを読んでいる途中）。新しい serve は、使い回されうる PID のプロセスに触らない
 	Gone bool `json:"gone,omitempty"`
 	// Unsaved は、保存していないものがある（app.unsaved）
@@ -102,7 +104,7 @@ func (s *Server) collectApps(st *handoverState, fds *fdList, accepts []string) e
 		h := handoverApp{
 			Workspace: a.wsID, ID: a.id, PID: a.process.Pid, FD: -1, Stderr: -1,
 			Queue: a.queue, Partial: a.partial, Received: a.received, ExitCode: new(a.exitCode), Gone: isClosed(a.gone),
-			Unsaved: a.unsaved,
+			Unsaved: a.unsaved, Leaves: a.leaves,
 		}
 		a.mu.Unlock()
 		var err error
@@ -139,7 +141,7 @@ func (s *Server) adoptApps(st *handoverState, ft *fdTable) error {
 			return fmt.Errorf("app %s: %w", h.ID, err)
 		}
 		a := newApp(s.apps, h.Workspace, h.ID, conn, stderr, nil, p)
-		a.queue, a.partial, a.received, a.unsaved = h.Queue, h.Partial, h.Received, h.Unsaved
+		a.queue, a.partial, a.received, a.unsaved, a.leaves = h.Queue, h.Partial, h.Received, h.Unsaved, h.Leaves
 		if h.ExitCode != nil {
 			a.exitCode = *h.ExitCode
 		}
